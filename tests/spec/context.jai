@@ -35,6 +35,10 @@ library_call :: () -> string {
     return sprint("%-%", 1, 2);
 }
 
+default_allocator_proc :: (chosen := context.allocator) -> Allocator_Proc {
+    return chosen.proc;
+}
+
 read_depth :: () -> int {
     return context.depth;
 }
@@ -185,6 +189,24 @@ main :: () {
         push_context copy {
             bytes := cast(*u8) talloc(8);
             assert(bytes != null);
+        }
+    }
+
+    // The context begins with the members of `Context_Base`: the same bytes read through either type.
+    base_view := cast(*Context_Base) *context;
+
+    assert(base_view.thread_index == context.thread_index);
+    assert(base_view.allocator.proc == context.allocator.proc && base_view.logger == context.logger);
+    #assert size_of(Context) > size_of(Context_Base);
+
+    // `context.allocator` is accepted as the default value of an argument.
+    assert(default_allocator_proc() == context.allocator.proc);
+
+    {
+        copy := context;
+        copy.allocator = temp;
+        push_context copy {
+            assert(default_allocator_proc() == temp.proc);
         }
     }
 

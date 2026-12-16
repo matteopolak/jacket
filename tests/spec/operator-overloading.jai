@@ -168,6 +168,11 @@ main :: () {
     assert(f & .WRITE != 0, "set flag is nonzero");
     assert(f & .EXEC == 0, "unset flag is zero");
 
+    // Overloadable operators: overloading does not alter parsing, so precedence is unchanged.
+    mixed := a + b * 2.0;
+
+    assert(mixed.x == 7 && mixed.y == 10, "`*` still binds tighter than `+` with overloads");
+
     // Operand types: only struct operands consult the overloads.
     ia, ib := 2, 3;
 

@@ -415,6 +415,21 @@ impl Compiler {
                 elem,
                 kind: ArrayKind::Fixed(n),
             } => {
+                // A constant index into a fixed-size array is checked at compile time.
+                if !f.type_only
+                    && let Some(i) = lifetime_index
+                    && (i < 0 || i >= i128::from(n))
+                {
+                    return err(
+                        Code::ArrayIndex,
+                        index_span,
+                        format!(
+                            "Subscript is out of array bounds. (The attempted index is {i}, but the highest valid index is {}.)",
+                            i128::from(n) - 1
+                        ),
+                    );
+                }
+
                 let (_, addr) = self.storage_address(f, base_op, span)?;
 
                 if check {

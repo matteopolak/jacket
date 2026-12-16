@@ -30,6 +30,8 @@ Text_Edit :: struct {
     follow_version: int; // the buffer version and caret the view last scrolled to show
     follow_cursor: int = -1;
     caret_time: float64; // the last time the caret moved, so it is solid while moving
+    marks: [..] Text_Mark; // ranges drawn with a background or an underline: see `set_marks`
+    revision: *Signal(int); // bumped by every change, for the editor widget showing this; null when none does
 }
 
 // A coloured range of one line, produced by an editor's highlight procedure.
@@ -64,7 +66,8 @@ Highlight_Proc :: #type (line: string, spans: *[..] Highlight_Span);
 //
 // ```jai,no_run
 // marks := Text_Mark.[.{ start = 4, end = 9, color = rgb(255, 220, 0, 90) }];
-// options := Editor_Options.{ marks = marks };
+// edit: Text_Edit;
+// set_marks(*edit, marks);
 // ```
 Text_Mark :: struct {
     start: int; // byte offsets in the whole text
@@ -83,11 +86,12 @@ Editor_Options :: struct {
     size: float; // 0: the theme's code size
     line_numbers: bool;
     highlight: Highlight_Proc;
-    marks: [] Text_Mark;
     read_only: bool;
     placeholder: string; // shown in an empty field
     grow: float = 1;
     tab_width: int = 4;
+    on_change: Handler; // runs after the user's typing, pasting or undo changed the text
+    on_submit: Handler; // runs when Enter is pressed in a text field
 }
 
 // Release the text and its history.
@@ -102,6 +106,7 @@ Editor_Options :: struct {
 free :: (edit: *Text_Edit) {
     free(edit.composition.data);
     free_buffer(*edit.buffer);
+    array_free(edit.marks);
     edit.* = .{};
 }
 
@@ -117,6 +122,7 @@ free :: (edit: *Text_Edit) {
 // assert(contents(*edit) == "one\ntwo");
 // ```
 set_contents :: (edit: *Text_Edit, text: string) {
+    touch(edit);
     free(edit.composition.data);
     edit.composition = "";
     edit.composing = false;
@@ -223,6 +229,7 @@ caret_position :: (edit: *Text_Edit) -> line: int, column: int {
 // assert(edit.cursor == 3);
 // ```
 move_caret :: (edit: *Text_Edit, offset: int, extend: bool = false) {
+    touch(edit);
     edit.cursor = clamp(offset, 0, edit.buffer.length);
     if !extend edit.anchor = edit.cursor;
     edit.goal_x = -1;
@@ -241,6 +248,7 @@ move_caret :: (edit: *Text_Edit, offset: int, extend: bool = false) {
 // assert(selected_text(*edit) == "abc");
 // ```
 select_all :: (edit: *Text_Edit) {
+    touch(edit);
     edit.anchor = 0;
     edit.cursor = edit.buffer.length;
     seal_undo(*edit.buffer);
@@ -260,6 +268,7 @@ select_all :: (edit: *Text_Edit) {
 // assert(contents(*edit) == "bye");
 // ```
 insert_text :: (edit: *Text_Edit, text: string) {
+    touch(edit);
     if !text.count && !has_selection(edit) return;
 
     start, end := selection_range(edit);
@@ -294,6 +303,7 @@ insert_text :: (edit: *Text_Edit, text: string) {
 // assert(!delete_selection(*edit));
 // ```
 delete_selection :: (edit: *Text_Edit) -> bool {
+    touch(edit);
     if !has_selection(edit) return false;
 
     start, end := selection_range(edit);
@@ -404,6 +414,7 @@ offset_by :: (edit: *Text_Edit, from: int, unit: Edit_Unit, direction: int) -> i
 // assert(selected_text(*edit) == " two");
 // ```
 move_by :: (edit: *Text_Edit, unit: Edit_Unit, direction: int, extend: bool = false) {
+    touch(edit);
     // With a selection, a plain left or right collapses to that side of it.
     if !extend && has_selection(edit) && unit == .CHARACTER {
         start, end := selection_range(edit);
@@ -429,6 +440,7 @@ move_by :: (edit: *Text_Edit, unit: Edit_Unit, direction: int, extend: bool = fa
 // assert(contents(*edit) == "one ");
 // ```
 delete_by :: (edit: *Text_Edit, unit: Edit_Unit, direction: int) {
+    touch(edit);
     if delete_selection(edit) return;
 
     target := offset_by(edit, edit.cursor, unit, direction);
@@ -464,6 +476,7 @@ delete_by :: (edit: *Text_Edit, unit: Edit_Unit, direction: int) {
 // assert(line == 1);
 // ```
 move_vertically :: (ui: *UI_State, edit: *Text_Edit, lines: int, style: Text_Style, extend: bool = false) {
+    touch(edit);
     buffer := *edit.buffer;
     line := line_of_offset(buffer, edit.cursor);
     start := line_start(buffer, line);
@@ -501,6 +514,7 @@ move_vertically :: (ui: *UI_State, edit: *Text_Edit, lines: int, style: Text_Sty
 // assert(selected_text(*edit) == "world");
 // ```
 select_word_at :: (edit: *Text_Edit, offset: int) {
+    touch(edit);
     buffer := *edit.buffer;
     line := line_of_offset(buffer, offset);
     start := line_start(buffer, line);
@@ -527,6 +541,7 @@ select_word_at :: (edit: *Text_Edit, offset: int) {
 // assert(selected_text(*edit) == "two\n");
 // ```
 select_line_at :: (edit: *Text_Edit, offset: int) {
+    touch(edit);
     buffer := *edit.buffer;
     line := line_of_offset(buffer, offset);
     edit.anchor = line_start(buffer, line);
@@ -546,6 +561,7 @@ select_line_at :: (edit: *Text_Edit, offset: int) {
 // assert(!undo_edit(*edit));
 // ```
 undo_edit :: (edit: *Text_Edit) -> bool {
+    touch(edit);
     ok, cursor := undo(*edit.buffer);
     if ok {
         edit.cursor = min(cursor, edit.buffer.length);
@@ -568,6 +584,7 @@ undo_edit :: (edit: *Text_Edit) -> bool {
 // assert(contents(*edit) == "typed");
 // ```
 redo_edit :: (edit: *Text_Edit) -> bool {
+    touch(edit);
     ok, cursor := redo(*edit.buffer);
     if ok {
         edit.cursor = min(cursor, edit.buffer.length);
@@ -590,6 +607,7 @@ redo_edit :: (edit: *Text_Edit) -> bool {
 // assert(contents(*edit) == "    indented\n    ");
 // ```
 insert_newline :: (edit: *Text_Edit) {
+    touch(edit);
     line := line_of_offset(*edit.buffer, min(edit.cursor, edit.anchor));
     text := line_text(*edit.buffer, line);
     blank := 0;
@@ -618,6 +636,7 @@ insert_newline :: (edit: *Text_Edit) {
 // assert(contents(*edit) == "ab  ");
 // ```
 insert_tab :: (edit: *Text_Edit, width: int) {
+    touch(edit);
     _, column := caret_position(edit);
     count := width - column % max(width, 1);
     spaces := "        ";
@@ -843,31 +862,32 @@ paste_clipboard :: (ui: *UI_State, edit: *Text_Edit) {
     if text.count insert_text(edit, text);
 }
 
-// A multi-line text editor over `edit`: line numbers, selection, scrolling, undo and the clipboard.
-// Returns true on the frame the text changed. It fills the space it is given.
+// Replace the marks drawn over the text: search results, diagnostics, matching brackets. The editor
+// showing `edit` draws them again; nothing else changes.
 //
 // - edit: the text being edited.
-// - options: font, size, line numbers, highlighting, marks, read-only mode and tab width.
-// - loc: the call site. It identifies the widget from one frame to the next, so leave the default.
+// - marks: the new marks. They are copied.
 //
-// ```jai,no_run
-// #import "Basic";
-// #import "Extensions/UI";
-//
-// Notes :: struct {
-//     edit: Text_Edit;
-//     dirty: bool;
-// }
-//
-// main :: () {
-//     notes: Notes;
-//     run_app(.{ title = "Notes", width = 480, height = 320 }, *notes, build);
-// }
-//
-// build :: (notes: *Notes) {
-//     if text_editor(*notes.edit, .{ line_numbers = true }) notes.dirty = true;
-// }
+// ```jai
+// edit: Text_Edit;
+// defer free(*edit);
+// set_contents(*edit, "find me");
+// set_marks(*edit, Text_Mark.[.{ start = 0, end = 4, color = rgb(255, 220, 0, 90) }]);
+// assert(edit.marks.count == 1);
 // ```
+set_marks :: (edit: *Text_Edit, marks: [] Text_Mark) {
+    array_reset(*edit.marks);
+    for marks array_add(*edit.marks, it);
+    touch(edit);
+}
+
+// A multi-line text editor over `edit`: line numbers, selection, scrolling, undo and the clipboard.
+// It fills the space it is given. The text lives in `edit`, which the app owns; the editor repaints
+// when `edit` changes and its handlers `on_change` and `on_submit` run after the user's edits.
+// One editor can show a given `Text_Edit` at a time.
+//
+// - edit: the text being edited. It must outlive the editor's node.
+// - options: font, size, line numbers, highlighting, read-only mode, tab width and handlers.
 //
 // ```jai
 // doc: Text_Edit;
@@ -875,53 +895,51 @@ paste_clipboard :: (ui: *UI_State, edit: *Text_Edit) {
 // set_contents(*doc, "first line\nsecond line");
 // ui := headless();
 // defer free(*ui);
-// build := (e: *Text_Edit) {
+// mount(*ui, *doc, (e: *Text_Edit) {
 //     for column() {
 //         text_editor(e, .{ line_numbers = true });
 //     }
-// };
-// frame(*ui, *doc, build);
+// });
+// frame(*ui);
 // assert(find_role(*ui, .TEXT_EDITOR) != null);
 // ```
-text_editor :: (edit: *Text_Edit, options: Editor_Options = .{}, loc := #caller_location) -> changed: bool {
+text_editor :: (edit: *Text_Edit, options: Editor_Options = .{}) -> *Node {
     edit.single_line = false;
-    changed, _ := edit_widget(edit, options, .TEXT_EDITOR, loc);
-    return changed;
+    return edit_widget(edit, options, .TEXT_EDITOR);
 }
 
-// A single-line text field over `edit`. Returns whether the text changed and whether Enter was
-// pressed.
+// A single-line text field over `edit`. `on_change` runs after the user changed the text and
+// `on_submit` when Enter is pressed.
 //
-// - edit: the text being edited.
-// - options: placeholder, size and read-only mode. The font is always the sans one, with no line
-//   numbers and no growing.
-// - loc: the call site. It identifies the widget from one frame to the next, so leave the default.
+// - edit: the text being edited. It must outlive the field's node.
+// - options: placeholder, size, read-only mode and handlers. The font is always the sans one, with
+//   no line numbers and no growing.
 //
 // ```jai
 // name: Text_Edit;
 // defer free(*name);
 // ui := headless();
 // defer free(*ui);
-// build := (e: *Text_Edit) {
+// mount(*ui, *name, (e: *Text_Edit) {
 //     for column() {
-//         changed, submitted := text_field(e, .{ placeholder = "Your name" });
+//         text_field(e, .{ placeholder = "Your name" });
 //     }
-// };
-// frame(*ui, *name, build);
+// });
+// frame(*ui);
 // click(*ui, find_role(*ui, .TEXT_FIELD));
-// frame(*ui, *name, build);
+// frame(*ui);
 // send_text(*ui, "Ada");
-// frame(*ui, *name, build);
+// frame(*ui);
 // assert(contents(*name) == "Ada");
 // ```
-text_field :: (edit: *Text_Edit, options: Editor_Options = .{}, loc := #caller_location) -> changed: bool, submitted: bool {
+text_field :: (edit: *Text_Edit, options: Editor_Options = .{}) -> *Node {
     edit.single_line = true;
     opts := options;
     opts.font = .SANS;
     opts.line_numbers = false;
     opts.grow = 0;
 
-    return edit_widget(edit, opts, .TEXT_FIELD, loc);
+    return edit_widget(edit, opts, .TEXT_FIELD);
 }
 
 // The visible rows of an editor as (first line, last line, line height), from its last layout.
@@ -948,50 +966,71 @@ visible_lines :: (ui: *UI_State, edit: *Text_Edit, node: *Node, options: Editor_
     return first, last, line_height;
 }
 
-// Ask for a frame in `seconds` even if no input arrives (animation, a blinking caret).
-//
-// - ui: the UI to ask a frame on.
-// - seconds: how long from now. An earlier wake time already asked for is kept.
-//
-// ```jai
-// ui := headless();
-// defer free(*ui);
-// push_ui(*ui);
-// wake_in(*ui, 0.5); // ask for a frame in half a second
-// pop_ui();
-// ```
-wake_in :: (ui: *UI_State, seconds: float64) {
-    at := ui.now + seconds;
-    if ui.wake_time == 0 || at < ui.wake_time ui.wake_time = at;
-}
-
 #scope_module
 
-Editor_Paint :: struct {
+Editor_Data :: struct {
     edit: *Text_Edit;
     options: Editor_Options;
-    focused: bool;
     field: bool;
+    revision: *Signal(int);
+    blink: *Signal(int);
+}
+
+// Tell the editor showing `edit`, if any, that it changed.
+touch :: (edit: *Text_Edit) {
+    if edit.revision set(edit.revision, peek(edit.revision) + 1);
 }
 
 editor_text_style :: (ui: *UI_State, options: Editor_Options) -> Text_Style {
+    t := theme();
     size := options.size;
-    if size == 0 size = ifx options.font == .MONO then ui.theme.mono_size else ui.theme.font_size;
-    return .{ font = options.font, size = size, color = ui.theme.text };
+    if size == 0 size = ifx options.font == .MONO then t.mono_size else t.font_size;
+    return .{ font = options.font, size = size, color = t.text };
 }
 
-edit_widget :: (edit: *Text_Edit, options: Editor_Options, role: Node_Role, loc: Source_Code_Location) -> changed: bool, submitted: bool {
-    ui := context.ui;
-    t := *ui.theme;
-    field := role == .TEXT_FIELD;
-    style := editor_text_style(ui, options);
+edit_widget :: (edit: *Text_Edit, options: Editor_Options, role: Node_Role) -> *Node {
+    assert(!edit.revision, "a Text_Edit can be shown by one editor at a time");
+
+    node := widget(.LEAF, role, .{});
+    node.focusable = true;
+    node.pointer = true;
+    node.cursor = .TEXT;
+    node.paint = editor_paint;
+
+    data := scoped_new(Editor_Data);
+    data.edit = edit;
+    data.options = options;
+    data.field = role == .TEXT_FIELD;
+    data.revision = create_signal(0);
+    data.blink = create_signal(0);
+    edit.revision = data.revision;
+
+    on_cleanup(data, (data: *Editor_Data) {
+        if data.edit.revision == data.revision data.edit.revision = null;
+    });
+
+    node.paint_data = data;
+    node.on_input = .{ editor_input, data };
+
+    bind(node, data, editor_look);
+    bind(node, data, editor_value);
+    bind(node, data, editor_blink);
+
+    return node;
+}
+
+// The layout and colours that follow the theme.
+editor_look :: (data: *Editor_Data, node: *Node) {
+    ui := node.ui;
+    t := theme();
+    style := editor_text_style(ui, data.options);
     metrics := font_metrics(*ui.text, style.font, style.size);
 
     layout: Node_Style;
-    layout.grow = options.grow;
+    layout.grow = data.options.grow;
     layout.clip = true;
 
-    if field {
+    if data.field {
         layout.padding_x = t.padding;
         layout.padding_y = FIELD_PADDING_Y;
         layout.height = metrics.line_height + 2 * FIELD_PADDING_Y;
@@ -1004,99 +1043,105 @@ edit_widget :: (edit: *Text_Edit, options: Editor_Options, role: Node_Role, loc:
         layout.background = t.background;
     }
 
-    node := widget(.LEAF, role, layout, loc);
-    node.focusable = true;
-    node.pointer = true;
-    node.paint = editor_paint;
+    set_style(node, layout);
+}
 
-    paint := New(Editor_Paint,, frame_allocator(ui));
-    paint.edit = edit;
-    paint.options = options;
-    // Painting happens after build returns, so stack-local mark arrays must be copied.
-    paint.options.marks = NewArray(options.marks.count, Text_Mark,, frame_allocator(ui));
-    for options.marks paint.options.marks[it_index] = it;
+editor_value :: (data: *Editor_Data, node: *Node) {
+    get(data.revision);
 
-    node.paint_data = paint;
+    set_value(node, ifx data.field then contents(data.edit) else "");
+    set_label(node, data.options.placeholder);
+}
 
-    events := events_of(ui, node);
+// While focused, tick once per blink period so the caret is painted in the right phase.
+editor_blink :: (data: *Editor_Data, node: *Node) {
+    if !interaction_of(node).focused return;
 
-    paint.focused = events.focused;
-    paint.field = field;
+    get(data.blink);
 
-    changed := false;
-    submitted := false;
+    after(CARET_BLINK_SECONDS, handler(data, (data: *Editor_Data) {
+        set(data.blink, peek(data.blink) + 1);
+    }));
+}
+
+editor_inner :: (ui: *UI_State, data: *Editor_Data, node: *Node) -> inner: UI_Rect, gutter: float {
+    t := theme();
+    style := editor_text_style(ui, data.options);
     inner := node.rect;
 
-    if field {
+    if data.field {
         inner = .{ inner.x + t.padding, inner.y + FIELD_PADDING_Y, max(inner.w - 2 * t.padding, 0), max(inner.h - 2 * FIELD_PADDING_Y, 0) };
     }
 
-    gutter := editor_gutter(ui, edit, options, style);
-    page_lines := max(cast(int) (inner.h / metrics.line_height) - 1, 1);
-
-    if events.focused {
-        for event: ui.input.keys {
-            result := handle_key(ui, edit, event, style, options, page_lines);
-            changed = changed || result.changed;
-            submitted = submitted || result.submitted;
-            if result.handled edit.caret_time = ui.now;
-        }
-
-        // The caret blinks, so ask to be woken for the next change of phase.
-        wake_in(ui, CARET_BLINK_SECONDS);
-    }
-
-    if !events.focused && edit.composing {
-        free(edit.composition.data);
-        edit.composition = "";
-        edit.composing = false;
-    }
-
-    // The pointer places the caret and drags a selection.
-    if ui.pressed == node.id && ui.input.mouse_down {
-        text_x := ui.input.mouse_x - inner.x - gutter + edit.scroll_x;
-        text_y := ui.input.mouse_y - inner.y + edit.scroll_y;
-        line := clamp(cast(int) floor(text_y / metrics.line_height), 0, line_count(*edit.buffer) - 1);
-        offset := line_start(*edit.buffer, line) + index_at_x(*ui.text, line_text(*edit.buffer, line), style, text_x);
-
-        if !edit.dragging {
-            edit.dragging = true;
-
-            if ui.click_count >= 3 {
-                select_line_at(edit, offset);
-            } else if ui.click_count == 2 {
-                select_word_at(edit, offset);
-            } else {
-                move_caret(edit, offset, ui.input.mods.shift);
-            }
-        } else if ui.click_count == 1 {
-            edit.cursor = offset;
-            edit.goal_x = -1;
-        }
-
-        edit.caret_time = ui.now;
-        ui.wants_frame = true;
-    } else {
-        edit.dragging = false;
-    }
-
-    if events.hovered ui.input.cursor = .TEXT;
-
-    // Scrolling by wheel when nothing else took it.
-    if events.hovered && !field {
-        edit.scroll_y = max(edit.scroll_y + ui.input.scroll_dy, 0);
-        edit.scroll_x = max(edit.scroll_x + ui.input.scroll_dx, 0);
-    }
-
-    keep_caret_visible(ui, edit, inner, gutter, style, metrics, field);
-
-    node.value = frame_string(ui, ifx field then contents(edit) else "");
-    node.label = options.placeholder;
-
-    return changed, submitted;
+    return inner, editor_gutter(ui, data.edit, data.options, style);
 }
 
-// Space for line numbers (0 when they are off).
+editor_input :: (raw: *void, ui: *UI_State, node: *Node, event: Input_Event) {
+    data := cast(*Editor_Data) raw;
+    edit := data.edit;
+    options := data.options;
+    style := editor_text_style(ui, options);
+    metrics := font_metrics(*ui.text, style.font, style.size);
+    inner, gutter := editor_inner(ui, data, node);
+
+    if event.kind == {
+        case .KEY; #through;
+        case .TEXT; #through;
+        case .COMMAND; #through;
+        case .COMPOSITION;
+            page_lines := max(cast(int) (inner.h / metrics.line_height) - 1, 1);
+            result := handle_key(ui, edit, event, style, options, page_lines);
+
+            if result.handled edit.caret_time = ui.now;
+
+            touch(edit);
+
+            if result.changed && options.on_change.proc options.on_change.proc(options.on_change.data);
+            if result.submitted && options.on_submit.proc options.on_submit.proc(options.on_submit.data);
+        case .MOUSE_DOWN; #through;
+        case .MOUSE_MOVE;
+            text_x := ui.input.mouse_x - inner.x - gutter + edit.scroll_x;
+            text_y := ui.input.mouse_y - inner.y + edit.scroll_y;
+            line := clamp(cast(int) floor(text_y / metrics.line_height), 0, line_count(*edit.buffer) - 1);
+            offset := line_start(*edit.buffer, line) + index_at_x(*ui.text, line_text(*edit.buffer, line), style, text_x);
+
+            if event.kind == .MOUSE_DOWN {
+                edit.dragging = true;
+
+                if ui.click_count >= 3 {
+                    select_line_at(edit, offset);
+                } else if ui.click_count == 2 {
+                    select_word_at(edit, offset);
+                } else {
+                    move_caret(edit, offset, ui.input.mods.shift);
+                }
+            } else if edit.dragging && ui.click_count == 1 {
+                edit.cursor = offset;
+                edit.goal_x = -1;
+            }
+
+            edit.caret_time = ui.now;
+            touch(edit);
+        case .MOUSE_UP;
+            edit.dragging = false;
+        case .SCROLL;
+            if !data.field {
+                edit.scroll_y = max(edit.scroll_y + event.dy, 0);
+                edit.scroll_x = max(edit.scroll_x + event.dx, 0);
+                touch(edit);
+            }
+        case .FOCUS_LOST;
+            if edit.composing {
+                free(edit.composition.data);
+                edit.composition = "";
+                edit.composing = false;
+            }
+
+            ui.ime_active = false;
+            touch(edit);
+    }
+}
+
 editor_gutter :: (ui: *UI_State, edit: *Text_Edit, options: Editor_Options, style: Text_Style) -> float {
     if !options.line_numbers return 0;
 
@@ -1142,10 +1187,13 @@ keep_caret_visible :: (ui: *UI_State, edit: *Text_Edit, inner: UI_Rect, gutter: 
 }
 
 editor_paint :: (ui: *UI_State, node: *Node) {
-    paint := cast(*Editor_Paint) node.paint_data;
+    paint := cast(*Editor_Data) node.paint_data;
     edit := paint.edit;
     options := paint.options;
-    t := *ui.theme;
+    t := theme();
+    focused := interaction_of(node).focused;
+    get(paint.revision);
+    get(paint.blink);
     style := editor_text_style(ui, options);
     metrics := font_metrics(*ui.text, style.font, style.size);
     rect := node.rect;
@@ -1154,6 +1202,8 @@ editor_paint :: (ui: *UI_State, node: *Node) {
     if paint.field inner = .{ rect.x + t.padding, rect.y + FIELD_PADDING_Y, max(rect.w - 2 * t.padding, 0), max(rect.h - 2 * FIELD_PADDING_Y, 0) };
 
     gutter := editor_gutter(ui, edit, options, style);
+
+    keep_caret_visible(ui, edit, inner, gutter, style, metrics, paint.field);
 
     push_clip(ui, intersect(rect, node.clip));
     defer pop_clip(ui);
@@ -1173,12 +1223,12 @@ editor_paint :: (ui: *UI_State, node: *Node) {
         le := line_end(*edit.buffer, line);
         text := line_text(*edit.buffer, line);
 
-        if !paint.field && line == caret_line && !has_selection(edit) && paint.focused {
+        if !paint.field && line == caret_line && !has_selection(edit) && focused {
             draw_rect(ui, .{ inner.x + gutter, y, inner.w - gutter, metrics.line_height }, with_alpha(t.text, 0.05));
         }
 
         // Marks (search results, diagnostics) behind the text.
-        for mark: options.marks {
+        for mark: edit.marks {
             if mark.end <= ls || mark.start > le continue;
 
             from := max(mark.start, ls) - ls;
@@ -1254,13 +1304,13 @@ editor_paint :: (ui: *UI_State, node: *Node) {
     }
 
     // The placeholder of an empty field.
-    if paint.field && edit.buffer.length == 0 && !paint.focused && options.placeholder.count {
+    if paint.field && edit.buffer.length == 0 && !focused && options.placeholder.count {
         muted := style;
         muted.color = t.text_muted;
         draw_text(ui, inner.x, inner.y, options.placeholder, muted);
     }
 
-    if paint.focused && !options.read_only {
+    if focused && !options.read_only {
         offset := edit.cursor;
         if edit.composing offset = min(edit.cursor, edit.anchor);
 
@@ -1274,7 +1324,7 @@ editor_paint :: (ui: *UI_State, node: *Node) {
     }
 
     // Preedit overlays the caret without changing the document, selection or undo history.
-    if paint.focused && edit.composing {
+    if focused && edit.composing {
         offset := min(edit.cursor, edit.anchor);
         line := line_of_offset(*edit.buffer, offset);
         ls := line_start(*edit.buffer, line);
@@ -1288,7 +1338,7 @@ editor_paint :: (ui: *UI_State, node: *Node) {
     }
 
     // The caret, blinking while the editor has focus.
-    if paint.focused {
+    if focused {
         phase := cast(int) ((ui.now - edit.caret_time) / CARET_BLINK_SECONDS);
         solid := ui.now - edit.caret_time < CARET_BLINK_SECONDS;
 
@@ -1311,7 +1361,7 @@ editor_paint :: (ui: *UI_State, node: *Node) {
         draw_rect(ui, .{ inner.x + gutter - 4, inner.y, 1, inner.h }, with_alpha(t.outline, 0.6));
     }
 
-    if paint.focused && paint.field {
+    if focused && paint.field {
         draw_rect(ui, rect, .{}, t.radius, 1.5, t.accent);
     }
 }

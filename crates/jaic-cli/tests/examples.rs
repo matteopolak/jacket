@@ -14,6 +14,11 @@ const NO_FILES: &str = "reads and writes the file system, which the browser sand
 
 /// Each program, the OSes it is checked for, and why the others are left out.
 const PROGRAMS: &[(&str, &[&str], &str)] = &[
+    (
+        "android-hello/main.jai",
+        &["android"],
+        "an Android app: it builds with `jacket build --target android`",
+    ),
     ("arrays-and-strings/main.jai", ALL, ""),
     ("basics/main.jai", ALL, ""),
     ("compile-time-record/main.jai", ALL, ""),

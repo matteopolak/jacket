@@ -1,4 +1,4 @@
-// test: skip_on(.WASM, reason = "native desktop services")
+// test: skip_on(.ANDROID, .WASM, reason = "native desktop services")
 
 #load "../module.jai";
 

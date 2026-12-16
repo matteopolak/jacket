@@ -537,8 +537,8 @@ get_glyph :: (text: *Text_System, code: u32, slot: Font_Slot, size: float) -> Gl
 // Forget the cached glyphs and clear the atlas, when it ran out of room. Called at the start of a frame.
 //
 // - text: the text system whose atlas to check.
-reset_atlas_if_full :: (text: *Text_System) {
-    if !text.atlas.full return;
+reset_atlas_if_full :: (text: *Text_System) -> bool {
+    if !text.atlas.full return false;
 
     table_reset(*text.glyphs);
     array_reset(*text.atlas.pixels);
@@ -547,6 +547,7 @@ reset_atlas_if_full :: (text: *Text_System) {
     text.atlas.row_height = 0;
     text.atlas.full = false;
     text.atlas.version += 1;
+    return true;
 }
 
 #scope_module

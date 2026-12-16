@@ -1,5 +1,6 @@
 // Spec conformance: docs/language/for-expansion.md
 #import "Basic";
+#import "Hash_Table";
 
 // Definition: a `for` over a struct looks up `for_expansion`, a macro that receives the value,
 // the body and the flags and inserts the body with `#insert`. A pointer parameter is found for
@@ -74,6 +75,21 @@ for_expansion :: (g: *Grid, body: Code, flags: For_Flags) #expand {
             }) body;
             it_index += 1;
         }
+    }
+}
+
+// A `continue` replacement runs in place of the loop's `continue`.
+Skipper :: struct {
+    values: [3] int = .[4, 5, 6];
+    skipped: int;
+}
+
+for_expansion :: (s: *Skipper, body: Code, flags: For_Flags) #expand {
+    for i: 0..s.values.count - 1 {
+        `it := s.values[i];
+        #insert (continue = {
+            s.skipped += 1;
+        }) body;
     }
 }
 
@@ -157,6 +173,32 @@ main :: () {
     }
 
     assert(visited == 4 && g.removed == 2);
+
+    // A continue replacement stands in for `continue` inside the body.
+    skipper: Skipper;
+    kept := 0;
+
+    for skipper {
+        if it == 5 continue;
+        kept += it;
+    }
+
+    assert(skipper.skipped == 1 && kept == 15);
+
+    // A for expansion also handles a hash table: `for table` and a named iterator.
+    table: Table(string, int);
+    table_set(*table, "a", 1);
+    table_set(*table, "b", 2);
+    table_total := 0;
+
+    for table table_total += it;
+
+    for value, key: table {
+        assert(key.count == 1);
+        table_total += value;
+    }
+
+    assert(table_total == 6);
 
     // Nested loops: each expansion's `it` and `it_index` belong to its own loop.
     nested := 0;

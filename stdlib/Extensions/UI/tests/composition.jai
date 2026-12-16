@@ -16,15 +16,16 @@
 
         defer free(*edit);
         set_contents(*edit, "before selected after");
-        frame(*ui, *edit, build_composition);
+        mount(*ui, *edit, build_composition);
+        frame(*ui);
         click(*ui, find_role(*ui, .TEXT_EDITOR));
-        frame(*ui, *edit, build_composition);
+        frame(*ui);
         move_caret(*edit, 7);
         move_caret(*edit, 15, extend = true);
         version := edit.buffer.version;
 
         send_composition(*ui, "か");
-        frame(*ui, *edit, build_composition);
+        frame(*ui);
         expect(edit.composing);
         expect_equal(edit.composition, "か");
         expect_equal(edit.buffer.version, version);
@@ -32,12 +33,12 @@
         expect(ui.ime_active);
         expect(ui.ime_rect.h > 0);
         send_composition(*ui, "かな", cursor = 3);
-        frame(*ui, *edit, build_composition);
+        frame(*ui);
         expect_equal(edit.composition, "かな");
         expect_equal(edit.composition_cursor, 3);
         expect_equal(edit.buffer.version, version);
         send_composition(*ui, "仮名", commit = true);
-        frame(*ui, *edit, build_composition);
+        frame(*ui);
         expect(!edit.composing);
         expect_equal(contents(*edit), "before 仮名 after");
         expect(undo_edit(*edit));

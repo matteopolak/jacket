@@ -4,7 +4,7 @@ Declaring a macro, its parameters and arguments, calls and return.
 
 ## Declaration
 
-Code that uses a macro must come after the macro's declaration. A variable declared inside a macro can be referred to from another function's scope without a backtick prefix. That variable exists in both the local scope and the other function's scope, and the two are linked, which lets the other function's scope locate it. [@jblow-clips-2026-09-08-jonathan-blow-who-controls-open-source, 0:13:46] [@jblow-stream-2019-10-01-compiler-demo-macros-iteration, 2:13:01] [@jblow-stream-2019-10-01-compiler-demo-macros-iteration, 2:13:14]
+A macro declared at file scope can be called from code written before its declaration, as with any other file-scope declaration. A variable declared inside a macro can be referred to from another function's scope without a backtick prefix. That variable exists in both the local scope and the other function's scope, and the two are linked, which lets the other function's scope locate it. [@jblow-clips-2026-09-08-jonathan-blow-who-controls-open-source, 0:13:46] [@jblow-stream-2019-10-01-compiler-demo-macros-iteration, 2:13:01] [@jblow-stream-2019-10-01-compiler-demo-macros-iteration, 2:13:14]
 
 ## Calls
 
@@ -16,11 +16,7 @@ Each macro argument is a run of tokens delimited by commas, and it is not a pars
 
 ## Passing macros to procedures
 
-A macro may be given to a procedure as an argument when the procedure's parameter is compile-time, and the procedure evaluates the macro at that point. Anonymous macros can be supplied this way with values of different types. The following line passes three anonymous macros, applied to an S64, a string and a float 32 value. [@jblow-stream-2019-10-01-compiler-programming-better-error-messages, 2:18:25] [@reddit-2022-08-19-some-new-questions-about-jai-ikxsnux] [@jblow-stream-2019-10-01-compiler-programming-better-error-messages, 2:17:52]
-
-```jai
-macro of 7 and macro of hello and macro of minus 63.234
-```
+A macro may be given to a procedure as an argument when the procedure's parameter is compile-time, and the procedure evaluates the macro at that point. Anonymous macros can be supplied this way with values of different types. [@jblow-stream-2019-10-01-compiler-programming-better-error-messages, 2:18:25] [@reddit-2022-08-19-some-new-questions-about-jai-ikxsnux] [@jblow-stream-2019-10-01-compiler-programming-better-error-messages, 2:17:52]
 
 ## Return
 
@@ -28,4 +24,4 @@ A `return` inside a macro exits the macro and continues at the calling site, as 
 
 ## Placement
 
-A macro call cannot appear inside an `if` statement, because the parser performs that check. Macro calls are likewise unsupported inside a `switch`. [@jblow-stream-2020-01-08-saturday-compiler-improvement, 2:33:31] [@jblow-stream-2021-03-22-sidney-coleman-tuesdays-2, 2:40:50]
+A macro call can appear wherever a call to a procedure can: in an `if` or `while` condition, in the subject of an `if ==` case block, and inside a larger expression. [@jblow-stream-2020-01-08-saturday-compiler-improvement, 2:33:31] [@jblow-stream-2021-03-22-sidney-coleman-tuesdays-2, 2:40:50]

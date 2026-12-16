@@ -32,18 +32,19 @@ mouse_selection_clipboard_and_keyboard :: () {
         copied = "";
     }
 
-    frame(*ui, *app, build_terminal);
-    frame(*ui, *app, build_terminal);
+    mount(*ui, *app, build_terminal);
+    frame(*ui);
+    frame(*ui);
     node := find_label(*ui, "terminal");
 
     require(node != null);
     send_mouse_move(*ui, node.rect.x + 1, node.rect.y + 2);
     send_mouse_down(*ui);
-    frame(*ui, *app, build_terminal);
+    frame(*ui);
     send_mouse_move(*ui, node.rect.x + app.cell_w * 4 + 1, node.rect.y + 2);
-    frame(*ui, *app, build_terminal);
+    frame(*ui);
     send_mouse_up(*ui);
-    frame(*ui, *app, build_terminal);
+    frame(*ui);
     mods: Modifiers;
     #if OS == .MACOS mods.super = true;
     else {
@@ -52,17 +53,17 @@ mouse_selection_clipboard_and_keyboard :: () {
     }
 
     send_key(*ui, cast(Key_Code) #char "C", mods);
-    frame(*ui, *app, build_terminal);
+    frame(*ui);
     expect_equal(copied, "hello");
     app.grid.bracketed = true;
     send_key(*ui, cast(Key_Code) #char "V", mods);
-    frame(*ui, *app, build_terminal);
+    frame(*ui);
     expect_equal(string.{ app.pending.count, app.pending.data }, "\x1b[200~paste\nline\x1b[201~");
     app.pending.count = 0;
     send_key(*ui, cast(Key_Code) #char "C", .{ ctrl = true });
     send_key(*ui, .ARROW_UP);
     send_key(*ui, .ENTER);
-    frame(*ui, *app, build_terminal);
+    frame(*ui);
     expect_equal(string.{ app.pending.count, app.pending.data }, "\x03\x1b[A\r");
 } @test
 
@@ -75,7 +76,8 @@ styled_cells_render_from_the_glyph_cache :: () {
     ui := headless(.{ width = 120, height = 90, system_fonts = true });
 
     defer free(*ui);
-    frame(*ui, *app, build_terminal);
+    mount(*ui, *app, build_terminal);
+    frame(*ui);
     glyphs := 0;
     for ui.draw.cmds if it.kind == .GLYPH glyphs += 1;
 

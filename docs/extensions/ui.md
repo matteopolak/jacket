@@ -1,39 +1,44 @@
 # UI
 
-`Extensions/UI` is a native user interface library. It provides a window, its own rendering on [WebGPU](webgpu.md), FreeType text, input routing, layout and a retained widget tree. App code declares widgets with plain calls every frame. It is native only. [`examples/editor`](../../examples/editor/README.md) is a full application built on it.
+`Extensions/UI` is a native user interface library. It provides a window, its own rendering on [WebGPU](webgpu.md), FreeType text, input routing, layout and a retained widget tree. Widgets are built once, and signals drive what changes. It is native only. [`examples/editor`](../../examples/editor/README.md) is a full application built on it. The model is written up in [ui-reactive](../stdlib/ui-reactive.md).
 
 ```jai
 #import "Basic";
 #import "Extensions/UI";
 
-App :: struct { count: int; }
+Counter :: struct { count: *Signal(int); }
 
 main :: () {
-    app: App;
+    app: Counter;
     run_app(.{title = "Counter", width = 320, height = 200}, *app, build);
 }
 
-build :: (app: *App) {
+build :: (app: *Counter) {
+    app.count = create_signal(0);
     for column(.{gap = 8, padding = 16}) {
-        label(tprint("Clicked % times", app.count));
-        if button("Click me") app.count += 1;
+        label_with(app, (app: *Counter) -> string { return tprint("Clicked % times", get(app.count)); });
+        button("Click me", .{on_click = handler(app, (app: *Counter) { set(app.count, peek(app.count) + 1); })});
     }
 }
 ```
 
 The module needs the wgpu-native library in `native-libs`. The options types are `App_Options` (`title`, `width`, `height`, `theme`, `fonts`, `frame_limit`, `menus`), `Headless_Options` and `Theme`. To screenshot the gallery locally, run `jaic examples/ui-gallery/main.jai -interp -- --screenshot out.png`.
 
-## Frames and widgets
+## Signals and frames
 
-`frame(ui, app, build)` runs `process_input`, `begin_frame`, your `build`, then `end_frame`. `end_frame` sweeps unseen nodes, lays out and paints.
+`mount(ui, app, build)` runs `build` once. After that `frame(ui)` runs queued input, due timers and changed effects, then lays out and paints only what changed. It returns whether the display list changed. `run_app` runs a frame only when `needs_frame` says so (input, a due timer, a changed signal or a resize), so an idle window sleeps.
 
-`run_app` runs a frame only when an event, a request (`request_frame`, `wake_in`) or a resize needs one, so an idle window sleeps. A frame with queued input builds twice; the second build sees the input spent, so widgets above the one that reacted show no stale state.
-
-- **Keys.** A node's id is its call site, its parent and how many times that site ran under the parent this frame, so loops work without keys. Call `key(id)` before a widget in a list whose order changes. Scroll offsets, focus and per-node `state(node, T)` live in the tree by id.
-- **Containers are `for` blocks.** `for row(.{gap = 8}) { ... }` is a `for_expansion` on the value `row` returns. The body is plain code in the caller's scope. `split` runs its body twice.
-- **Widgets return what happened.** `button` returns whether it was clicked and `checkbox(*bool)` whether it changed. There are no callbacks. The app owns its data and the library owns widget state.
-- **Layout.** Layout measures bottom up and arranges top down. Rows and columns share leftover space by `grow` and place children with `align` and `justify`. `scroll` containers clip. Sizes are in points.
-- **Input.** `send_mouse_*`, `send_scroll`, `send_key` and `send_text` queue events. Hit testing uses the previous frame's rectangles, so a click reaches a widget one frame after it was drawn. Focus follows clicks to the nearest `focusable` node.
+- **Signals.** `create_signal(value)` makes a value, `get` reads it and tracks the reader, `peek` reads without tracking and `set` writes. `create_memo` caches a derived value and recomputes it once per change. `create_effect` runs code again when what it read changes. A cycle, a write inside a memo or an effect that never settles is reported as a `Reactive_Error` (`reactive_errors`) and stops.
+- **Owners.** Everything a build creates belongs to the current owner and is freed with it, newest first. Removing a widget frees its signals, effects and timers.
+- **Dynamic text and style.** `label_with(data, proc)` and `bind_text` rebuild a node's text when a signal the proc read changes. `bind(node, data, proc)` does the same for any property.
+- **Dynamic structure.** `show(data, when, when_true, when_false)` builds a branch while a condition holds. `each(...)` builds one row per key, keeps a row's nodes when the list reorders and frees them when it leaves.
+- **Containers are `for` blocks.** `for row(.{gap = 8}) { ... }` is a `for_expansion` on the value `row` returns. The body runs once, in the caller's scope.
+- **Events are handlers.** `handler(data, proc)` pairs a proc with its data. Widgets take them as options: `on_click`, `on_change`, `on_submit`. `node.on_input` gets raw events and `ui.on_key` sees every key first, for shortcuts. There are no return values to poll.
+- **Layout.** Layout measures bottom up and arranges top down. Rows and columns share leftover space by `grow` and place children with `align` and `justify`. `scroll` containers clip. Sizes are in points. A change that leaves a node's natural size alone stops at that node, and a node whose rectangle did not move is not arranged again.
+- **Paint.** Each node keeps its own draw commands. A node is recorded again only when something it read changed, and the display list is assembled from the stored commands.
+- **Input.** `send_mouse_*`, `send_scroll`, `send_key` and `send_text` queue events. Hit testing uses the previous layout's rectangles. Focus follows clicks to the nearest `focusable` node. `interaction_of(node)` is a signal of hovered, pressed and focused.
+- **Theme.** `theme()` is a tracked read, so a node that reads it repaints on `set_theme` and nothing else does.
+- **Timers.** `after(seconds, handler)` runs once, and is cancelled when its owner is freed. `next_wake` tells `run_app` how long it may sleep.
 - **Metadata.** Every node keeps its role, label and value for tests and a future accessibility export.
 
 ## Text
@@ -45,7 +50,7 @@ Text uses FreeType glyphs in a 1024x1024 shelf-packed atlas.
 - The SANS slot applies FreeType pair kerning (`pair_kerning`, cached per pixel size and pair) in measuring, drawing, selection and hit testing. MONO is never kerned.
 - There is no shaping or bidirectional text.
 
-`Text_Edit` wraps a [`Text_Buffer`](text-buffer.md) with a caret, an anchor and a scroll position. `handle_key` maps keys to it. `text_editor` is the multi-line widget, with line numbers, `Editor_Options.highlight` and `marks`. `text_field` is the single-line one.
+`Text_Edit` wraps a [`Text_Buffer`](text-buffer.md) with a caret, an anchor and a scroll position. `handle_key` maps keys to it. `text_editor` is the multi-line widget, with line numbers and `Editor_Options.highlight`; `set_marks(edit, marks)` sets its squiggles. `text_field` is the single-line one. Both repaint when the `Text_Edit` changes, and one `Text_Edit` shows in one widget at a time.
 
 ## Native menus and IME
 
@@ -63,12 +68,15 @@ Testing a build procedure needs no window or GPU:
 ui := headless(.{width = 320, height = 200});
 defer free(*ui);
 
-frame(*ui, *app, build);
+mount(*ui, *app, build);
+frame(*ui);
 click(*ui, find_label(*ui, "Click me"));
-frame(*ui, *app, build);
-expect_equal(app.count, 1);
+frame(*ui);
+expect_equal(find_role(*ui, .TEXT).text, "Clicked 1 times");
 expect_snapshot(t, layout_dump(*ui));   // the tree with roles, text and rectangles
 ```
+
+`ui.stats` counts what a frame did: `computations`, `nodes_created`, `nodes_destroyed`, `nodes_measured`, `nodes_arranged`, `nodes_painted` and `frames_drawn`. `reset_stats` zeroes them, so a test can assert that a change redid only what it should and an idle frame redid nothing. They are counts of nodes and computations, not timings.
 
 Run the module's own tests with `jacket test --path stdlib/Extensions/UI`. They use synthetic fonts and no GPU.
 
@@ -98,13 +106,14 @@ Extend `tests/driven/images.jai` when changing rendering semantics, and keep bor
 
 ## Changing it
 
-- New widget: call `widget(kind, role, style, loc)`, or `begin_container` and `end_container`, with `#caller_location`. Set what it needs on the node (`pointer`, `focusable`, `text`, `paint`), read `events_of(ui, node)` and return what happened. A `.LEAF` node's `paint_data` must outlive the frame (`frame_allocator(ui)`).
+- New widget: call `widget(kind, role, style)`, or `begin_container` and `end_container`. Set what it needs on the node (`pointer`, `focusable`, `text`, `paint`, `on_click`, `on_input`). A `.LEAF` node's `paint` and `measure` procs run under a tracker, so any signal they `get` repaints or re-measures that node alone.
 - Node style defaults live in `Theme` (`theme.jai`). Layout is in `layout.jai`, text in `text.jai`, text editing in `text_edit.jai` and rendering in `render.jai`.
 - New draw primitive: add a `Draw_Kind`, a case in `encode`, and the shader in `render.jai`.
-- A focusable widget that ends layout with zero size is reported once as a warning naming its role, label and key. `#import "Extensions/UI"(DEBUG_WARNINGS = false)` turns it off.
+- A focusable widget that ends layout with zero size is reported once as a warning naming its role and label. `#import "Extensions/UI"(DEBUG_WARNINGS = false)` turns it off.
 - Text layout changes must keep width, byte offsets, hit testing and drawing in step. Test them with a real font; synthetic metrics have no kerning.
 - Gotchas:
-  - A widget's own rectangle comes from the previous layout.
+  - A widget's own rectangle is final only after the frame that laid it out.
   - A `for_expansion` container inside a `for` named `it` needs a different loop name.
-  - Strings a node keeps must be copied with `frame_string`.
+  - A string a node keeps must outlive the frame that set it. `set_text` copies it.
+  - Read signals with `get` only inside a binding, a memo, an effect or a leaf `paint` or `measure`. A `get` in `build` reads once and tracks nothing.
   - The display list is in points, and the renderer multiplies by `ui.text.scale`.

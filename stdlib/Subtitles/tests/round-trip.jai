@@ -171,6 +171,7 @@ matches :: (scene: Scene, parsed: S.Records.Scene) -> bool {
 
         // An event with no begin time starts when its instant does.
         begin := ifx it.has_begin then it.begin else scene.instants[it.instant].time;
+
         if !it.has_begin && !scene.instants[it.instant].has_time begin = -1;
 
         if got.name != it.name || got.parameter != it.parameter || got.instant_index != it.instant return false;
@@ -188,8 +189,8 @@ consistent :: (subtitles: S.Subtitles) -> bool {
 
         for earlier: 0..it_index - 1 if subtitles.all_sections[earlier].name == it.name return false;
 
-        for it.instants {
-            for it.lines if it.type != .SPOKEN && it.type != .DIRECTION return false;
+        for instant: it.instants {
+            for line: instant.lines if line.type != .SPOKEN && line.type != .DIRECTION return false;
         }
 
         for event: it.events {
@@ -222,6 +223,7 @@ mutate :: (state: *Random_State, text: string) -> string {
 
 main :: () {
     state: Random_State;
+
     random_seed(*state, cast(u64) 20260101);
 
     push_context {
@@ -244,6 +246,7 @@ main :: () {
             assert(parsed.all_sections.count == scenes.count, "round %", round);
 
             for scenes assert(matches(it, parsed.all_sections[it_index]), "round %, scene %: %", round, it_index, text);
+
             assert(consistent(parsed), "round %", round);
             S.release_subtitles(*parsed);
             assert(parsed.all_sections.count == 0 && parsed.data.data == null);
@@ -251,9 +254,9 @@ main :: () {
             for 0..9 {
                 changed := mutate(*state, text);
                 before := errors;
-                ok, odd := S.parse_subtitles(changed, "mutated");
+                parsed_ok, odd := S.parse_subtitles(changed, "mutated");
 
-                if ok {
+                if parsed_ok {
                     accepted += 1;
                     assert(consistent(odd), "mutated script: %", changed);
                     S.release_subtitles(*odd);

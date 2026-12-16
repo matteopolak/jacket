@@ -34,8 +34,9 @@ smoke :: (frame_path: string) {
         ui := headless(.{ width = 500, height = 240, system_fonts = true });
 
         defer free(*ui);
-        frame(*ui, *app, build_terminal);
-        frame(*ui, *app, build_terminal);
+        mount(*ui, *app, build_terminal);
+        frame(*ui);
+        frame(*ui);
         check(ui.draw.cmds.count > 320, "offscreen display list includes backgrounds and glyphs");
 
         glyphs := 0;

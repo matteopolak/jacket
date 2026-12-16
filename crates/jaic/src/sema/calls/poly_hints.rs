@@ -14,6 +14,10 @@ pub(super) const CONFLICT: &str = "conflicting types for `$";
 /// `.[...]`, `.NAME`) that its parameter's type cannot take.
 pub(super) const CANNOT_INFER: &str = "argument cannot be inferred as parameter type";
 
+/// How `match_pattern` begins the message of an array argument whose kind (fixed, resizable or
+/// view) the parameter's array pattern does not take.
+pub(super) const ARRAY_KIND_MISMATCH: &str = "array kind mismatch with ";
+
 /// The variable a conflict diagnostic is about.
 pub(super) fn conflicting_variable(d: &Diagnostic) -> Option<Sym> {
     let rest = d.message.strip_prefix(CONFLICT)?;

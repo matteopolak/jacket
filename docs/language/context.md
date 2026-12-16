@@ -63,7 +63,7 @@ push_context new_context
 
 Copying the context, modifying the copy and then pushing the copy leaves subsequent code unaffected. A procedure may push a new context, and that context is popped automatically. [@context-free-2022-08-01-context-dynamic-scope-lisp-jai-odin, 0:10:43] [@context-free-2022-08-01-context-dynamic-scope-lisp-jai-odin, 0:10:32]
 
-`push_context` is permitted only with `defer pop` attached. Attaching `defer pop` to a `push_context` outside any block is a compile error. [@jblow-stream-2025-02-23-christmas-compiler-cleanup-club, 3:49:00]
+`push_context` is written with a block, `push_context ctx { ... }`, or as `push_context,defer_pop ctx;`, which keeps the context until the end of the enclosing block. A bare `push_context ctx;` is a compile error. [@jblow-stream-2025-02-23-christmas-compiler-cleanup-club, 3:49:00]
 
 ## Allocators
 

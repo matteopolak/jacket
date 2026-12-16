@@ -32,7 +32,7 @@ fn check_object(path: &Path, os: &str, cpu: &str) {
     );
 
     match os {
-        "LINUX" => {
+        "LINUX" | "ANDROID" => {
             assert_eq!(&bytes[..4], b"\x7fELF", "{}", path.display());
             assert_eq!(bytes[4], 2, "ELF64");
             assert_eq!(bytes[5], 1, "little-endian ELF");
@@ -81,6 +81,8 @@ fn workspace_options_emit_the_requested_object_format_and_machine() {
     for (os, cpu) in [
         ("LINUX", "X64"),
         ("LINUX", "ARM64"),
+        ("ANDROID", "X64"),
+        ("ANDROID", "ARM64"),
         ("MACOS", "X64"),
         ("MACOS", "ARM64"),
         ("WINDOWS", "X64"),

@@ -49,7 +49,9 @@ Theme :: struct {
 // #import "Math";
 // ui := headless(.{ theme = .LIGHT });
 // defer free(*ui);
-// assert(ui.theme.background == default_theme(.LIGHT).background);
+// push_ui(*ui);
+// assert(theme().background == default_theme(.LIGHT).background);
+// pop_ui();
 // ```
 default_theme :: (mode: Theme_Mode = .DARK) -> Theme {
     theme: Theme;
@@ -89,7 +91,8 @@ default_theme :: (mode: Theme_Mode = .DARK) -> Theme {
     return theme;
 }
 
-// Replace the theme of the UI being built.
+// Replace the theme of the UI being built. Every binding and paint procedure that read the theme
+// runs again, and nothing else does.
 //
 // - theme: the theme to use from now on.
 //
@@ -105,10 +108,13 @@ default_theme :: (mode: Theme_Mode = .DARK) -> Theme {
 // pop_ui();
 // ```
 set_theme :: (theme: Theme) {
-    context.ui.theme = theme;
+    ui := context.ui;
+    ui.theme_value = theme;
+    set(*ui.theme_cell, theme);
 }
 
-// The theme of the UI being built.
+// The theme of the UI being built. Read inside a binding or a paint procedure it makes that
+// binding depend on the theme.
 //
 // ```jai
 // ui := headless();
@@ -118,5 +124,7 @@ set_theme :: (theme: Theme) {
 // pop_ui();
 // ```
 theme :: () -> *Theme {
-    return *context.ui.theme;
+    ui := context.ui;
+    track(*ui.reactive, *ui.theme_cell);
+    return *ui.theme_cell.value;
 }

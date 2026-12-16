@@ -36,12 +36,12 @@ A function call prefixed with `#run` is evaluated at compile time. The expressio
 
 When a procedure accepts a struct value, passing a pointer to that struct can cause an implicit dereference, and a pointer to a `Format` struct is implicitly dereferenced when handed to a procedure taking that struct. [@valigo-2025-02-02-jai-metaprogramming-detecting-implicit, 2:36:36] [@valigo-2025-02-02-jai-metaprogramming-detecting-implicit, 2:38:50]
 
-## The `procedure_of` operator
+## The `#procedure_of_call` directive
 
-The `procedure_of` form, applied to a call expression, resolves the call to a particular procedure without executing it. Applying it to a procedure that does not exist is a compiler error. The example below shows `procedure_of` applied to the call `B of five`. [@jblow-stream-2020-12-03-programming-compiler-stuff-not-enough-sleep, 3:12:42] [@jblow-2018-06-06-compiler-demo-small-features-improvements, 0:54:09] [@jblow-2018-06-06-compiler-demo-small-features-improvements, 0:52:54]
+`#procedure_of_call`, applied to a call expression, resolves the call to the procedure it would run, without running it. Applying it to a name that does not exist is a compiler error. [@jblow-stream-2020-12-03-programming-compiler-stuff-not-enough-sleep, 3:12:42] [@jblow-2018-06-06-compiler-demo-small-features-improvements, 0:54:09] [@jblow-2018-06-06-compiler-demo-small-features-improvements, 0:52:54]
 
 ```jai
-resolved is procedure of call B of five
+resolved :: #procedure_of_call combine("a", "b");
 ```
 
 ## Errors

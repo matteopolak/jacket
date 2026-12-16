@@ -3,7 +3,8 @@
 // The platform loop (or a test) queues `Input_Event`s with `send_*`. At the start of a frame they
 // are applied against the previous frame's layout: the pointer hit-tests the tree to find the
 // hovered and pressed nodes, scrolling reaches the scroll container under the pointer, and
-// keyboard and text events are kept for the focused widget to read as `ui.input.keys`.
+// clicks, keys and text go to the handlers of the node that has them (`on_click`, `on_input`,
+// `ui.on_key`).
 
 // Mouse buttons.
 //
@@ -58,6 +59,7 @@ Input_Kind :: enum u8 {
     TEXT; // typed text, as one code point in `character`
     COMMAND; // a native menu item without a shortcut; its ID is in `action`
     COMPOSITION; // marked UTF-8 text, or its commit/cancellation
+    FOCUS_LOST; // sent to a node's `on_input` when it loses focus
 }
 
 // A queued input event. Keys use the `Input` module's `Key_Code` (letters are their upper case ASCII).
@@ -79,21 +81,16 @@ Input_Event :: struct {
     cancel: bool;
 }
 
-// The pointer, modifiers and the keyboard events a frame sees.
+// The queued events, the pointer and the modifiers.
 Input_State :: struct {
     events: [..] Input_Event; // queued, not yet applied
-    keys: [..] Input_Event; // this frame's KEY and TEXT events, for the focused widget
     mouse_x: float;
     mouse_y: float;
     mouse_down: bool;
     drag_start_x: float;
     drag_start_y: float;
     mods: Modifiers;
-    clicked: u64; // the node a click ended on this frame
-    double_clicked: u64;
-    scroll_dx: float; // scrolling this frame that no scroll container took
-    scroll_dy: float;
-    cursor: Cursor_Kind;
+    cursor: Cursor_Kind; // the shape the node under the pointer asks for
 }
 
 // Queue a pointer move to (`x`, `y`) in points.
@@ -106,15 +103,16 @@ Input_State :: struct {
 // ui := headless(.{ width = 320, height = 200 });
 // defer free(*ui);
 // count := 0;
-// build := (n: *int) {
+// mount(*ui, *count, (n: *int) {
 //     for column(.{ gap = 8, padding = 16 }) {
-//         label(tprint("Clicked % times", n.*));
-//         if button("Add") n.* += 1;
+//         button("Add", .{ on_click = handler(n, (n: *int) { n.* += 1; }) });
 //     }
-// };
-// frame(*ui, *count, build);
-// send_mouse_move(*ui, 20, 20);
-// frame(*ui, *count, build);
+// });
+// frame(*ui);
+// node := find_label(*ui, "Add");
+// send_mouse_move(*ui, node.rect.x + 2, node.rect.y + 2);
+// frame(*ui);
+// assert(interaction_of(node).hovered);
 // ```
 send_mouse_move :: (ui: *UI_State, x: float, y: float) {
     array_add(*ui.input.events, .{ kind = .MOUSE_MOVE, x = x, y = y });
@@ -129,18 +127,17 @@ send_mouse_move :: (ui: *UI_State, x: float, y: float) {
 // ui := headless(.{ width = 320, height = 200 });
 // defer free(*ui);
 // count := 0;
-// build := (n: *int) {
+// mount(*ui, *count, (n: *int) {
 //     for column(.{ gap = 8, padding = 16 }) {
-//         label(tprint("Clicked % times", n.*));
-//         if button("Add") n.* += 1;
+//         button("Add", .{ on_click = handler(n, (n: *int) { n.* += 1; }) });
 //     }
-// };
-// frame(*ui, *count, build);
+// });
+// frame(*ui);
 // node := find_label(*ui, "Add");
 // send_mouse_move(*ui, node.rect.x + 2, node.rect.y + 2);
 // send_mouse_down(*ui);
 // send_mouse_up(*ui);
-// frame(*ui, *count, build);
+// frame(*ui);
 // assert(count == 1);
 // ```
 send_mouse_down :: (ui: *UI_State, button: Mouse_Button = .LEFT) {
@@ -156,18 +153,17 @@ send_mouse_down :: (ui: *UI_State, button: Mouse_Button = .LEFT) {
 // ui := headless(.{ width = 320, height = 200 });
 // defer free(*ui);
 // count := 0;
-// build := (n: *int) {
+// mount(*ui, *count, (n: *int) {
 //     for column(.{ gap = 8, padding = 16 }) {
-//         label(tprint("Clicked % times", n.*));
-//         if button("Add") n.* += 1;
+//         button("Add", .{ on_click = handler(n, (n: *int) { n.* += 1; }) });
 //     }
-// };
-// frame(*ui, *count, build);
+// });
+// frame(*ui);
 // node := find_label(*ui, "Add");
 // send_mouse_move(*ui, node.rect.x + 2, node.rect.y + 2);
 // send_mouse_down(*ui);
 // send_mouse_up(*ui);
-// frame(*ui, *count, build);
+// frame(*ui);
 // assert(count == 1);
 // ```
 send_mouse_up :: (ui: *UI_State, button: Mouse_Button = .LEFT) {
@@ -183,15 +179,16 @@ send_mouse_up :: (ui: *UI_State, button: Mouse_Button = .LEFT) {
 // ```jai
 // ui := headless(.{ width = 200, height = 100 });
 // defer free(*ui);
-// build := (u: *UI_State) {
+// mount(*ui, *ui, (u: *UI_State) {
 //     for scroll(.{ height = 100 }) {
 //         for 0..29 label(tprint("line %", it));
 //     }
-// };
-// frame(*ui, *ui, build);
+// });
+// frame(*ui);
 // send_mouse_move(*ui, 50, 50);
-// send_scroll(*ui, 0, -3);
-// frame(*ui, *ui, build);
+// send_scroll(*ui, 0, 30);
+// frame(*ui);
+// assert(find_role(*ui, .SCROLL).scroll_y == 30);
 // ```
 send_scroll :: (ui: *UI_State, dx: float, dy: float) {
     array_add(*ui.input.events, .{ kind = .SCROLL, dx = dx, dy = dy });
@@ -210,17 +207,17 @@ send_scroll :: (ui: *UI_State, dx: float, dy: float) {
 // set_contents(*edit, "hi");
 // ui := headless();
 // defer free(*ui);
-// build := (e: *Text_Edit) {
+// mount(*ui, *edit, (e: *Text_Edit) {
 //     for column() {
 //         text_field(e);
 //     }
-// };
-// frame(*ui, *edit, build);
+// });
+// frame(*ui);
 // click(*ui, find_role(*ui, .TEXT_FIELD));
-// frame(*ui, *edit, build);
+// frame(*ui);
 // move_caret(*edit, 2);
 // send_key(*ui, .BACKSPACE);
-// frame(*ui, *edit, build);
+// frame(*ui);
 // assert(contents(*edit) == "h");
 // ```
 send_key :: (ui: *UI_State, key: Key_Code, mods: Modifiers = .{}, repeat: bool = false) {
@@ -237,16 +234,16 @@ send_key :: (ui: *UI_State, key: Key_Code, mods: Modifiers = .{}, repeat: bool =
 // defer free(*edit);
 // ui := headless();
 // defer free(*ui);
-// build := (e: *Text_Edit) {
+// mount(*ui, *edit, (e: *Text_Edit) {
 //     for column() {
 //         text_field(e);
 //     }
-// };
-// frame(*ui, *edit, build);
+// });
+// frame(*ui);
 // click(*ui, find_role(*ui, .TEXT_FIELD));
-// frame(*ui, *edit, build);
+// frame(*ui);
 // send_text(*ui, "hello");
-// frame(*ui, *edit, build);
+// frame(*ui);
 // assert(contents(*edit) == "hello");
 // ```
 send_text :: (ui: *UI_State, text: string) {
@@ -259,8 +256,8 @@ send_text :: (ui: *UI_State, text: string) {
     }
 }
 
-// Queues a command from a menu item with no keyboard equivalent. Read its `action` in
-// `ui.input.keys` during the next frame. This also supports windowless menu-routing tests.
+// Queues a command from a menu item with no keyboard equivalent. The focused node's `on_input`
+// receives it with the ID in `action`. This also supports windowless menu-routing tests.
 send_command :: (ui: *UI_State, action: u16) {
     array_add(*ui.input.events, .{ kind = .COMMAND, action = action });
 }
@@ -282,86 +279,72 @@ send_composition :: (ui: *UI_State, text: string, commit: bool = false, cancel: 
 
 free_input :: (input: *Input_State) {
     for input.events free(it.composition.data);
-    for input.keys free(it.composition.data);
     array_free(input.events);
-    array_free(input.keys);
 }
 
-// Apply the queued events against the previous frame's layout.
+// Apply the queued events against the layout of the last frame, calling the handlers they reach.
+// What the handlers set is picked up by the `flush` that follows.
 process_input :: (ui: *UI_State) {
     input := *ui.input;
 
-    ui.focus_previous = ui.focus;
-    input.clicked = 0;
-    input.double_clicked = 0;
-    input.scroll_dx = 0;
-    input.scroll_dy = 0;
-    for input.keys free(it.composition.data);
+    // A handler may queue more input; those events wait for the next frame.
+    events := input.events;
+    empty: [..] Input_Event;
+    input.events = empty;
 
-    array_reset(*input.keys);
-
-    for event: input.events {
+    for event: events {
         if event.kind == {
             case .MOUSE_MOVE;
                 input.mouse_x = event.x;
                 input.mouse_y = event.y;
-                ui.hover = hit_test(ui, event.x, event.y);
-                ui.wants_frame = true;
+                set_hover(ui, hit_test(ui, event.x, event.y));
+                route_to_pressed(ui, event);
             case .MOUSE_DOWN;
                 if event.button != .LEFT continue;
 
                 input.mouse_down = true;
                 input.drag_start_x = input.mouse_x;
                 input.drag_start_y = input.mouse_y;
-                ui.hover = hit_test(ui, input.mouse_x, input.mouse_y);
-                ui.pressed = ui.hover;
+                set_hover(ui, hit_test(ui, input.mouse_x, input.mouse_y));
+                set_pressed(ui, ui.hover);
                 count_clicks(ui, input.mouse_x, input.mouse_y);
-
-                // Focus goes to the nearest focusable node under the pointer, or nowhere.
-                target := focusable_at(ui, ui.hover);
-
-                ui.focus = ifx target then target.id else 0;
-                ui.wants_frame = true;
+                set_focus(ui, focusable_at(ui.hover));
+                route_to_pressed(ui, event);
             case .MOUSE_UP;
                 if event.button != .LEFT continue;
 
-                ui.hover = hit_test(ui, input.mouse_x, input.mouse_y);
+                set_hover(ui, hit_test(ui, input.mouse_x, input.mouse_y));
 
-                if ui.pressed != 0 && ui.pressed == ui.hover {
-                    input.clicked = ui.pressed;
-                    if ui.click_count >= 2 input.double_clicked = ui.pressed;
-                }
-
+                target := ui.pressed;
+                route_to_pressed(ui, event);
                 input.mouse_down = false;
-                ui.pressed = 0;
-                ui.wants_frame = true;
+                set_pressed(ui, null);
+
+                if target && target == ui.hover {
+                    click := target.on_click;
+                    if click.proc click.proc(click.data);
+
+                    double := target.on_double_click;
+                    if ui.click_count >= 2 && double.proc double.proc(double.data);
+                }
             case .SCROLL;
-                scroll_at_pointer(ui, event.dx, event.dy);
-                ui.wants_frame = true;
+                scroll_at_pointer(ui, event);
             case .KEY;
                 input.mods = event.mods;
-                array_add(*input.keys, event);
-                ui.wants_frame = true;
-            case .COMMAND;
-                array_add(*input.keys, event);
+                deliver_to_focus(ui, event);
+            case .COMMAND; #through;
             case .TEXT; #through;
             case .COMPOSITION;
-                array_add(*input.keys, event);
-                ui.wants_frame = true;
+                deliver_to_focus(ui, event);
         }
+
+        free(event.composition.data);
     }
 
-    array_reset(*input.events);
+    array_free(events);
 }
 
 finish_input :: (ui: *UI_State) {
-    for ui.input.keys free(it.composition.data);
-
-    array_reset(*ui.input.keys);
-    ui.input.scroll_dx = 0;
-    ui.input.scroll_dy = 0;
-    ui.input.clicked = 0;
-    ui.input.double_clicked = 0;
 }
 
 count_clicks :: (ui: *UI_State, x: float, y: float) {
@@ -378,17 +361,34 @@ count_clicks :: (ui: *UI_State, x: float, y: float) {
     ui.last_click_y = y;
 }
 
-// The deepest node taking pointer input at a point, using the previous layout.
-hit_test :: (ui: *UI_State, x: float, y: float) -> u64 {
-    if !ui.root return 0;
+route_to_pressed :: (ui: *UI_State, event: Input_Event) {
+    node := ui.pressed;
 
-    found := hit_node(ui.root, x, y);
-    if found return found.id;
-    return 0;
+    if node && node.on_input.proc node.on_input.proc(node.on_input.data, ui, node, event);
+}
+
+deliver_to_focus :: (ui: *UI_State, event: Input_Event) {
+    if ui.on_key.proc && ui.on_key.proc(ui.on_key.data, ui, event) return;
+
+    node := ui.focus;
+
+    if !node return;
+
+    if node.on_input.proc {
+        node.on_input.proc(node.on_input.data, ui, node, event);
+    } else if event.kind == .KEY && !event.repeat && (event.key == .ENTER || event.key == .SPACEBAR) && node.on_click.proc {
+        node.on_click.proc(node.on_click.data);
+    }
+}
+
+hit_test :: (ui: *UI_State, x: float, y: float) -> *Node {
+    if !ui.root return null;
+
+    return hit_node(ui.root, x, y);
 }
 
 hit_node :: (node: *Node, x: float, y: float) -> *Node {
-    if !contains(node.clip, x, y) return null;
+    if node.kind != .FRAGMENT && !contains(node.clip, x, y) return null;
 
     for < node.children {
         found := hit_node(it, x, y);
@@ -400,14 +400,7 @@ hit_node :: (node: *Node, x: float, y: float) -> *Node {
     return null;
 }
 
-focusable_at :: (ui: *UI_State, id: u64) -> *Node {
-    if !id return null;
-
-    found := table_find_pointer(*ui.nodes, id);
-    if !found return null;
-
-    node := found.*;
-
+focusable_at :: (node: *Node) -> *Node {
     while node {
         if node.focusable return node;
         node = node.parent;
@@ -416,37 +409,30 @@ focusable_at :: (ui: *UI_State, id: u64) -> *Node {
     return null;
 }
 
-// Scroll the innermost scroll container under the pointer; what it cannot take goes to the input.
-scroll_at_pointer :: (ui: *UI_State, dx: float, dy: float) {
-    node := ui.root;
-    target: *Node;
-    x := ui.input.mouse_x;
-    y := ui.input.mouse_y;
+// The innermost node under the pointer that takes scrolling: a scroll container scrolls itself, a
+// node with an `on_input` handler receives the event.
+scroll_at_pointer :: (ui: *UI_State, event: Input_Event) {
+    node := hit_test(ui, ui.input.mouse_x, ui.input.mouse_y);
 
     while node {
-        if node.scrolls && contains(node.clip, x, y) target = node;
-
-        next: *Node;
-
-        for < node.children {
-            if contains(it.clip, x, y) && contains(it.rect, x, y) {
-                next = it;
-                break;
-            }
+        if node.on_input.proc {
+            node.on_input.proc(node.on_input.data, ui, node, event);
+            return;
         }
 
-        node = next;
-    }
+        if node.scrolls {
+            scroll_by(node, event.dx, event.dy);
+            return;
+        }
 
-    if !target {
-        ui.input.scroll_dx += dx;
-        ui.input.scroll_dy += dy;
-        return;
+        node = node.parent;
     }
-
-    target.scroll_x += dx;
-    target.scroll_y += dy;
 }
 
-// Two clicks this close in time count as a double click.
+scroll_by :: (node: *Node, dx: float, dy: float) {
+    node.scroll_x += dx;
+    node.scroll_y += dy;
+    mark_arrange(node);
+}
+
 DOUBLE_CLICK_SECONDS :: 0.4;

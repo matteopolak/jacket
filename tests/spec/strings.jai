@@ -1,5 +1,6 @@
 // Conformance for docs/language/strings.md.
 #import "Basic";
+#import "Compiler";
 
 bytes_are :: (s: string, expected: [] u8) -> bool {
     if s.count != expected.count return false;
@@ -32,6 +33,9 @@ DONE
 PERCENT :: #string,\% DONE
 x\%y
 DONE
+
+// Build string: a null target puts the code in the main program's module scope.
+#run add_build_string("FROM_BUILD_STRING :: 5;", -1, #code,null);
 
 main :: () {
     // Representation: a count and a data pointer, named `string`.
@@ -87,6 +91,7 @@ main :: () {
 
     // Constant strings.
     assert(a_string == "Hello, Sailor!" && a_string.count == 14, "constant string");
+    #assert type_of(a_string.data) == *u8;
 
     // Escapes and literals.
     s := "a\tb\x41\d066é\0z";
@@ -102,6 +107,13 @@ main :: () {
 
     // Comparison is by length and bytes.
     assert(!("x\0y" == "x\0z") && "abc" != "ab\0" && "ab" == "ab" && "ab" != "abc", "comparison");
+
+    // Relative-pointer strings (`string~s8`) are not implemented by jaic yet: `~` is rejected by the
+    // parser, so that rule is not checked here.
+
+    // Conversion to code: a string composed at compile time becomes code.
+    #insert "inserted_from_string := 6;";
+    assert(inserted_from_string == 6 && FROM_BUILD_STRING == 5, "a string turned into code, and a build string");
 
     // Iteration yields bytes.
     total := 0;

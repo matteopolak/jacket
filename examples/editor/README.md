@@ -57,9 +57,25 @@ before changing identity, rejects another tab's canonical path, and closes/reope
 menu model, dialog outcomes and Save As. `main.jai` starts the native loop or the shared headless
 session in `smoke-session.jai`; `smoke.jai` retains the standalone interpreted entry point.
 
+The widgets are declared once. `build` runs a single time, inside `mount` (or `run_app_with`), and
+what changes afterwards is a signal that a widget reads. `open_editor(ed, ui, ...)` creates the
+signals (active tab, status text, search and prompt state, sidebar width, line numbers) and
+`Document` carries three of its own (version, dirty flag, caret) that `sync_doc` keeps current. The
+status line, the tab marks, the match count and the prompt text are `label_with`/`bind` bindings
+and the `Bool_Source` options of `tab` and `list_item`, so a keystroke repaints a label or two and
+builds nothing. The file tree and the tabs are `each` lists keyed by path and by document; the
+search bar, the prompt and the language popups are `show` branches. The one part that is built
+again is the pane under the tabs, when the active document or the line-number setting changes (a
+`Text_Edit` can be shown by one editor at a time, so its widget is taken down before the next is
+made). Shortcuts, Escape and the language keys are one `ui.on_key` handler (`global_keys`); the
+file watcher and the language server are read by a timer that arms itself with an effect and runs
+only while one of them exists. Documents closed in a handler are freed by `reap_documents` once a
+frame has taken down the widgets that showed them. The editor widget reports edits and caret moves
+only through its input handler, which `build_pane` wraps to call `sync_doc`.
+
 `lsp/module.jai` owns the stdio child, byte-counted JSON-RPC frames, request IDs, cancellation,
 URI escaping and UTF-8/UTF-16 conversion. A bounded writer queue/thread keeps writes outside UI
-frames. Frames poll both output pipes with timeout zero and parse at most 32 messages. Limits:
+frames. Each poll reads both output pipes with timeout zero and parses at most 32 messages. Limits:
 8 MiB/frame, 16 MiB queued output, 15 seconds to initialize. Shutdown kills/reaps the child and
 joins the writer. `language.jai` synchronizes document lifecycle and incremental changes; replies
 must match document, version and caret. The server starts with `trusted=false`.
@@ -81,10 +97,11 @@ This does not provide full script shaping or bidirectional layout.
 
 Add language operations in `language.jai`, checking versions before applying replies and freeing
 owned JSON. Keep the Client/Process addresses stable until shutdown. Add framing/coordinate cases
-in `tests/protocol.jai` and live-server cases in `smoke-session.jai`; never block on pipes in `build`.
+in `tests/protocol.jai` and live-server cases in `smoke-session.jai`; never block on pipes in a handler
+or timer.
 
 Add unique IDs and ASCII-letter/Shift shortcuts to `editor_menus`. Application shortcuts belong
-in `handle_shortcuts`; focused text actions already go through UI. Extend platform integration in
+in `global_keys`; focused text actions already go through UI. Extend platform integration in
 `stdlib/Extensions/Desktop/`, with its tests and `UI/tests/native-menus.jai`. Native resources
 belong to the window thread; remove menus and detach text services before destroying the window.
 Menu strings are borrowed during creation, dialog paths are owned, and App_Options borrows its
@@ -102,6 +119,7 @@ JAI_UI_FONT='/System/Library/Fonts/Supplemental/Arial.ttf' "$T/editor" .
 
 ```sh
 (cd examples/editor && jacket test -j 3)
+jaic examples/editor/main.jai -interp -- --smoke   # no GPU or linker needed
 sh examples/editor/tools/smoke.sh
 (cd stdlib/Extensions/Desktop && jacket test -j 3)
 (cd stdlib/Extensions/UI && jacket test -j 3)
@@ -110,7 +128,9 @@ sh examples/editor/tools/smoke.sh
 The smoke script builds into `T` (a removed temporary directory when unset) and runs the real binary's `--smoke`:
 editing, search, clipboard, config, menu routing/dialog fallback, Save As, composition/undo,
 real-font kerning, and live diagnostics/hover/definition/completion/synchronization/formatting.
-Absent jailsp skips live checks; `EDITOR_REQUIRE_LSP=1` makes it required for a direct run.
+Absent jailsp skips live checks; `EDITOR_REQUIRE_LSP=1` makes it required for a direct run. The
+session advances the UI's clock by a tenth of a second per frame instead of waiting, so the poll
+timers and the caret blink come due on their own.
 `EDITOR_SMOKE_GPU=1` enables optional screenshot coverage. Native UI appearance and interactive
 input methods require a desktop session; headless tests cannot verify them.
 

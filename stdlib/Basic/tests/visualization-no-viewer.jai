@@ -1,3 +1,4 @@
+// test: skip_on(.ANDROID, .WASM, reason = "the memory viewer has no transport on this target, so the first call logs that once")
 // With no viewer running the channel does not exist, which is the normal case: connecting
 // fails quietly and nothing is logged.
 B :: #import "Basic"()(MEMORY_DEBUGGER = true);

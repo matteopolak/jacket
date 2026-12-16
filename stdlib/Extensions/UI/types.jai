@@ -84,6 +84,16 @@ contains :: (rect: UI_Rect, x: float, y: float) -> bool {
     return x >= rect.x && y >= rect.y && x < rect.x + rect.w && y < rect.y + rect.h;
 }
 
+// Whether two rectangles have the same position and size.
+//
+// ```jai
+// assert(same_rect(.{ 1, 2, 3, 4 }, .{ 1, 2, 3, 4 }));
+// assert(!same_rect(.{ 1, 2, 3, 4 }, .{ 1, 2, 3, 5 }));
+// ```
+same_rect :: (a: UI_Rect, b: UI_Rect) -> bool {
+    return a.x == b.x && a.y == b.y && a.w == b.w && a.h == b.h;
+}
+
 // The overlap of two rectangles (zero-sized when they do not touch).
 //
 // - a: the first rectangle.
@@ -159,9 +169,10 @@ Layout_Justify :: enum u8 {
 // ```jai
 // ui := headless();
 // defer free(*ui);
-// frame(*ui, *ui, (u: *UI_State) {
+// mount(*ui, *ui, (u: *UI_State) {
 //     button("OK");
 // });
+// frame(*ui);
 // assert(find_role(*ui, .BUTTON).label == "OK");
 // ```
 Node_Role :: enum u8 {

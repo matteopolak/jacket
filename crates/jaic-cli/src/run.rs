@@ -572,6 +572,10 @@ fn requested_settings(cli: &Cli, options: &Options) -> BuildSettings {
         }
     }
 
+    if cli.shared_library {
+        settings.output_type = OutputType::DynamicLibrary;
+    }
+
     if cli.backtrace_on_crash {
         settings.backtrace_on_crash = Some(true);
     }

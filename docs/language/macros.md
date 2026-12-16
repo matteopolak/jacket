@@ -9,14 +9,17 @@ A macro is a procedure whose declaration carries the `#expand` directive. The di
 A macro with an empty parameter list places the directive after the parentheses. The declaration below shows this form. [@jblow-stream-2020-07-23-compiler-lets-fixing-bugs-found-by, 1:15:08] [@jblow-stream-2025-02-23-christmas-compiler-cleanup-club, 2:27:25]
 
 ```jai
-test :: () #expand
+test :: () #expand {
+    // ...
+}
 ```
 
-A procedure with a `bool` return type may carry the directive after the arrow, and its body then returns a boolean value. The declaration below shows such a procedure. [@jblow-stream-2026-07-08-mirror-beam-stream-maybe-pizza, 2:33:51]
+A procedure with a `bool` return type may carry the directive after the arrow, and its body then returns a boolean value. The declaration below shows such a macro. [@jblow-stream-2026-07-08-mirror-beam-stream-maybe-pizza, 2:33:51]
 
 ```jai
-UsePersistentInanimates :: () -> bool #expand (
-return persistent_inanimate_state I= .DONT_USE;
+is_ready :: () -> bool #expand {
+    return ready_state != .NOT_READY;
+}
 ```
 
 ## Parameters and arguments
@@ -30,17 +33,20 @@ Passing an identifier evaluates it and yields the procedure it names, so the arg
 A parameter may be declared with the type `reg`, and it can then be passed a register value. The example below declares a `reg` parameter and a `_reg` parameter, and its `#asm` body uses both. [@jblow-stream-2022-01-01-making-value-people, 3:20:00]
 
 ```jai
-add_regs :: (c:reg, d:_reg) #expand f
-#asm 1
-add c, d;
+add_regs :: (c: reg, d: _reg) #expand {
+    #asm {
+        add c, d;
+    }
+}
 ```
 
 A procedure declared with `#expand` can be supplied as an argument through a compile-time constant parameter. The example below passes `add2` to `foo` in this way. [@reddit-2022-08-20-some-new-questions-about-jai-il2z0dj]
 
 ```jai
-foo :: ($f : (u32)->u32, a : u32) -> u32 { return f(f(a)); }
-add2 :: (a : u32) -> u32 #expand { return a + 2; }
-foo(add2, 0)
+foo :: ($f: (u32) -> u32, a: u32) -> u32 { return f(f(a)); }
+add2 :: (a: u32) -> u32 #expand { return a + 2; }
+
+result := foo(add2, 0);
 ```
 
 ## Expansion
@@ -81,4 +87,4 @@ A `return` statement inside a macro transfers control to the end of the macro an
 
 Macros are not usable where a runtime value is needed. A macro cannot serve as a runtime argument to a procedure, and it cannot be stored in a variable. [@reddit-2022-08-20-some-new-questions-about-jai-il2z0dj]
 
-Imperative scopes do not accept macros, whereas declarative scopes, including the global scope, do. Declaring a macro `foreign` is an error. Calling a macro that is not a compile-time constant is an error. [@raphael-luba-2023-11-17-jai-compiler-figuring-out-wasm-situation, 5:13:10] [@jblow-stream-2019-09-04-compiler-pro-gramming-bwmv4sox3re, 1:31:27] [@tsoding-daily-2025-07-19-jai-meta-programming-wild, 0:56:36]
+A macro can be declared at file scope or inside a procedure body, and a macro declared in a procedure can use that procedure's variables. Declaring a macro `foreign` is an error. Calling a macro that is not a compile-time constant is an error. [@raphael-luba-2023-11-17-jai-compiler-figuring-out-wasm-situation, 5:13:10] [@jblow-stream-2019-09-04-compiler-pro-gramming-bwmv4sox3re, 1:31:27] [@tsoding-daily-2025-07-19-jai-meta-programming-wild, 0:56:36]

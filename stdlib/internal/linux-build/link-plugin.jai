@@ -8,7 +8,7 @@ P :: #import "Process";
 #if OS == .WINDOWS {
     Host_Api :: #import "internal/bindings/windows-api";
 } else {
-    Host_Api_Stdlib :: #import "internal/bindings/posix/stdlib";
+    Host_Api :: #import "internal/bindings/posix/stdlib";
 }
 
 Link_Plugin :: struct {
@@ -18,7 +18,7 @@ Link_Plugin :: struct {
 }
 
 toolchain_root :: () -> string {
-    value := Host_Api_Stdlib.getenv("LINUX_MULTIARCH_ROOT");
+    value := Host_Api.getenv("LINUX_MULTIARCH_ROOT");
     if !value || value[0] == 0 return normalize_root("C:/UnrealToolchains/v21_clang-15.0.1-centos7");
     return normalize_root(to_string(value));
 }

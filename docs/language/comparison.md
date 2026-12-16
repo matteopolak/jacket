@@ -28,7 +28,7 @@ Assignment copies memory from the source to the destination. A locally created a
 
 ### Pointers and assignment operators
 
-An assigning operator receives a pointer to the value being assigned. When a pointer is assigned to a destination whose type is the pointee type, Jai dereferences the pointer automatically. The bit-op family of assignment operators does not perform automatic dereferencing of pointers. [@jblow-2016-08-23-demo-operator-overloading, 0:14:27] [@valigo-2025-02-02-jai-metaprogramming-detecting-implicit, 0:00:23] [@reddit-2025-05-19-why-dont-jai-users-share-their-mt38sf7]
+An assigning operator receives a pointer to the value being assigned. A pointer is not dereferenced automatically: assigning a pointer to a destination of the pointee type is a type mismatch, and the program writes `pointer.*` to read the value. [@jblow-2016-08-23-demo-operator-overloading, 0:14:27] [@valigo-2025-02-02-jai-metaprogramming-detecting-implicit, 0:00:23] [@reddit-2025-05-19-why-dont-jai-users-share-their-mt38sf7]
 
 ### Invalid assignments
 
@@ -42,7 +42,7 @@ Comma-separated assignment is syntax only and creates no tuple at runtime. This 
 
 ### Single right-hand value and swap
 
-A comma-separated assignment whose right-hand side is one value is accepted when that value is a literal or a named constant. The form `x, y = y, x` is not supported as a swap. [@jblow-stream-2019-01-29-compiler-debugging-simplification-2, 0:29:20] [@jblow-stream-2021-07-11-someday-we-will-have-created-enough, 0:48:03]
+A comma-separated assignment whose right-hand side is one value is accepted when that value is a literal or a named constant. Both right-hand values are read before either target is written, so `x, y = y, x` swaps the two variables. [@jblow-stream-2019-01-29-compiler-debugging-simplification-2, 0:29:20] [@jblow-stream-2021-07-11-someday-we-will-have-created-enough, 0:48:03]
 
 ## Comparison
 
@@ -60,14 +60,14 @@ Strings support the `==` and `!=` operators. Equality on strings checks whether 
 
 ### Struct types
 
-Two struct types compare equal exactly when they denote one and the same struct. A compile-time comparison between two distinct struct types is an error reported by the compiler. [@jblow-stream-2020-06-22-game-programming-animation-related-stuff-7, 1:47:08] [@jblow-stream-2020-06-22-game-programming-animation-related-stuff-7, 1:44:07]
+Two struct types compare equal exactly when they denote one and the same struct, so a second name for a struct equals the original and two distinct structs are unequal even when their fields match. [@jblow-stream-2020-06-22-game-programming-animation-related-stuff-7, 1:47:08] [@jblow-stream-2020-06-22-game-programming-animation-related-stuff-7, 1:44:07]
 
 ## Inline assembly
 
 ### Register binding
 
-In `#asm` code, `x === c` associates the name `x` with the C register. [@jblow-stream-2022-05-07-late-night-apollo-time, 1:16:20]
+In `#asm` code, `x: gpr === c` associates the name `x`, a general-purpose register, with the C register. [@jblow-stream-2022-05-07-late-night-apollo-time, 1:16:20]
 
 ```jai
-x === c;
+x: gpr === c;
 ```

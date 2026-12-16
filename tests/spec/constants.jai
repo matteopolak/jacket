@@ -105,4 +105,7 @@ main :: () {
 
     assert(is_constant(NUM_COLUMNS) && is_constant(fixed.count) && !is_constant(runtime));
     assert(is_constant(NUM_COLUMNS + 1) && !is_constant(runtime + 1));
+
+    // not yet: `is_constant(cast(bool) fixed)` is true for a fixed array, whose count is known, and false for a
+    // runtime array. jaic gives false for both.
 }

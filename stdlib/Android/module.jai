@@ -23,3 +23,4 @@
 #assert OS == .ANDROID, "Android requires its documented native platform";
 
 #load "declarations.jai";
+#if DEFINE_ANDROID_MAIN_AND_CALL_THIS != null #load "activity.jai";

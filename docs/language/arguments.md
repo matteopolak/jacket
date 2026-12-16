@@ -37,7 +37,7 @@ A procedure declaration contains an arguments block. Baking moves the arguments 
 A procedure parameter whose name is prefixed with `$` is a compile-time parameter. Such an argument makes the procedure non-polymorphic, and each function the compiler produces fixes the parameter to `false` or `true` when the argument is Boolean. The compiler can tell whether an argument is constant. A Boolean compile-time parameter lets the compiler compile out parts of a procedure. The example below declares a `float64` parameter `x` and a compile-time `bool` parameter `IS_SIN`. [@jblow-stream-2020-12-04-compiler-lets-make-this-cephes-math, 2:17:01] [@jblow-stream-2020-06-22-game-programming-animation-related-stuff-7, 1:19:17] [@jblow-stream-2021-11-01-compilers-can-compile-programs, 0:15:01] [@jblow-2018-02-05-super-stream-sunday-more-compiler-debugging, 0:54:13]
 
 ```jai
-sin_or_cos :: (x: float64, $IS_SIN: bool) > float64
+sin_or_cos :: (x: float64, $IS_SIN: bool) -> float64
 ```
 
 Types count as first-class values, so a function may receive one as an argument, and a call may supply a type as its argument. A parameter declared with the type `type` receives a type value, which must be fixed during compilation, and the body of the procedure can declare variables of that type. A value created from such a parameter needs its type fixed during compilation. When the compiler knows such a type during compilation, it can fold the parameter into a constant, and the effect on the return type goes with it. [@valigo-2026-01-27-worst-thing-about-writing-c, 0:18:42] [@jblow-stream-2019-01-29-super-stream-sunday-compiler-debugging-1, 2:06:06] [@jblow-stream-2020-06-22-compiler-lets-documenting, 2:43:00] [@jblow-stream-2021-07-21-discussion-about-notes, 0:51:44] [@jblow-stream-2019-01-29-new-years-streamve-compiler-programming, 2:23:56]
@@ -58,7 +58,7 @@ Arguments of a struct are evaluated during compilation in every case, so a `$` i
 
 ## Passing arguments
 
-A struct argument travels by value unless the caller intends to change it. Internally, a by-value struct can be a pointer, yet the procedure is unable to modify it. Jai has no immutable parameters. [@valigo-2025-10-26-native-desktop-programming-immediate-mode-ui, 2:05:05] [@valigo-2025-10-26-native-desktop-programming-immediate-mode-ui, 2:06:30] [@jblow-stream-2019-01-29-super-stream-sunday-compiler-debugging-2, 3:09:01]
+A struct argument travels by value unless the caller intends to change it. Internally, a by-value struct can be a pointer, yet the procedure is unable to modify it: a parameter is read-only inside the procedure, and assigning to it is an error. [@valigo-2025-10-26-native-desktop-programming-immediate-mode-ui, 2:05:05] [@valigo-2025-10-26-native-desktop-programming-immediate-mode-ui, 2:06:30] [@jblow-stream-2019-01-29-super-stream-sunday-compiler-debugging-2, 3:09:01]
 
 Arguments of up to eight bytes are passed by value. Arguments larger than eight bytes may be handed over by reference, and in the language's semantics those references do not behave as pointers. In C terms, a large struct parameter is comparable to a const reference. Code that modifies a by-reference large struct is expected to draw an error from the compiler. [@valigo-2025-10-26-native-desktop-programming-immediate-mode-ui, 2:03:12] [@valigo-2025-10-26-native-desktop-programming-immediate-mode-ui, 2:04:09] [@valigo-2025-10-26-native-desktop-programming-immediate-mode-ui, 2:04:19]
 

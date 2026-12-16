@@ -79,6 +79,22 @@ UPPER :: #run to_upper_copy(JOINED);
 // stallable directives behave as `#run` otherwise.
 STALLED :: #run,stallable 6 * 7;
 
+// `#assert` accepts the stallable flag as well.
+#assert,stallable true;
+
+// `#run,host` uses the host's workspace; here the host is the only one.
+HOSTED :: #run,host 2 + 3;
+
+// A `#run` inside a macro definition does not execute while the definition is processed.
+never_expanded :: () #expand {
+    #run assert(false, "a macro definition does not run its #run");
+}
+
+// Within a struct, a `#run` sees the parameters fixed by each instantiation.
+Sized :: struct($N: int) {
+    doubled :: #run N * 2;
+}
+
 // `#insert #run` is the form that runs code and inserts what it returns.
 #insert #run tprint("generated_constant :: %;", BASE + 3);
 
@@ -109,6 +125,8 @@ main :: () {
     assert(OUTER_VALUE == 10);
     assert(JOINED == "alpha-beta" && UPPER == "ALPHA-BETA");
     assert(STALLED == 42);
+    assert(HOSTED == 5);
+    assert(Sized(3).doubled == 6 && Sized(10).doubled == 20);
     assert(generated_constant == 43);
 
     // A result is a compile-time constant, so it can size an array.
@@ -116,3 +134,13 @@ main :: () {
 
     assert(sized.count == 10);
 }
+
+// not yet: the page says a global written by one `#run` is reset for every `#run` (the compiler
+// clears global space at the start of each compile-time execution, as compile-time-execution.md
+// says too), but jaic keeps the value from the earlier `#run`, so the second one sees 7:
+//
+//     shared := 5;
+//     bump :: () -> int { shared += 1; return shared; }
+//     FIRST :: #run bump();
+//     SECOND :: #run bump();
+//     assert(FIRST == 6 && SECOND == 6);

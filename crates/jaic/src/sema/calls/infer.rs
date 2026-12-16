@@ -1,7 +1,7 @@
 //! Inferring `$T` bindings of a polymorphic procedure from its arguments, and matching type
 //! patterns.
 
-use super::poly_hints::{Binders, CONFLICT};
+use super::poly_hints::{ARRAY_KIND_MISMATCH, Binders, CONFLICT};
 use super::{
     ArrayKind, CallArg, Compiler, Diagnostic, E, Operand, ProcId, Result, ScopeId, Slot, Span, Sym,
     TypeId, TypeKind, Value, ast, err, header_poly_names, is_deferred, is_poly_var_arg, poly_names,
@@ -914,7 +914,7 @@ impl Compiler {
                         return err(
                             Code::CallMismatch,
                             span,
-                            format!("array kind mismatch with {}", self.ty.types.name(ty)),
+                            format!("{ARRAY_KIND_MISMATCH}{}", self.ty.types.name(ty)),
                         );
                     }
                 }

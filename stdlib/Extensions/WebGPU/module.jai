@@ -15,6 +15,8 @@
 // ```
 // @experimental
 
+// test: skip_on(.ANDROID, reason = "WebGPU has no Android window to draw to yet")
+
 #import "Basic";
 
 #if OS != .WASM {

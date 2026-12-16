@@ -2,6 +2,9 @@
 //! Every file in this folder is a module here, its own `[[test]]` in `Cargo.toml`, or a
 //! support module another file declares; `every_test_file_is_built` fails otherwise.
 
+#[cfg(unix)]
+#[path = "android_apk.rs"]
+mod android_apk;
 #[path = "assert_output.rs"]
 mod assert_output;
 #[path = "board_tests.rs"]

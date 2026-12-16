@@ -76,7 +76,7 @@ On Windows, a `#run` that brings in a file uses the Windows variant of the relev
 
 The workspace used by a `#run` is the workspace that holds the code containing it, and that run may call a procedure located in its own workspace. [@jblow-stream-2019-09-04-compiler-restructuration, 0:34:37] [@jblow-stream-2019-09-04-compiler-restructuration, 0:35:04]
 
-Writing `#run.host` makes the run use the host's shadow workspace while cross-compiling. A `#run` executing in the target workspace without `#run.host` has limited capabilities, and advanced operations may produce errors. The one-line `run return foo` can run without `#run.host` because it has no contact with the surrounding environment. The following line shows that statement. [@raphael-luba-2023-11-17-jai-compiler-figuring-out-wasm-situation, 4:15:11] [@raphael-luba-2023-11-17-jai-compiler-figuring-out-wasm-situation, 4:16:11] [@raphael-luba-2023-11-17-jai-compiler-figuring-out-wasm-situation, 4:16:14]
+Writing `#run,host` makes the run use the host's shadow workspace while cross-compiling. A `#run` executing in the target workspace without `#run,host` has limited capabilities, and advanced operations may produce errors. The one-line `run return foo` can run without `#run,host` because it has no contact with the surrounding environment. The following line shows that statement. [@raphael-luba-2023-11-17-jai-compiler-figuring-out-wasm-situation, 4:15:11] [@raphael-luba-2023-11-17-jai-compiler-figuring-out-wasm-situation, 4:16:11] [@raphael-luba-2023-11-17-jai-compiler-figuring-out-wasm-situation, 4:16:14]
 
 ```jai
 run return foo

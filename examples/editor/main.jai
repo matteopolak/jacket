@@ -39,10 +39,14 @@ main :: () {
 
     root = absolute_path(root);
 
+    ui: UI_State;
     ed: Editor;
 
-    open_editor(*ed, root, file);
-    defer close_editor(*ed);
+    open_editor(*ed, *ui, root, file);
 
-    if !run_app(.{ title = "Jacket editor", menus = editor_menus, width = 1100, height = 720 }, *ed, build) exit(1);
+    // The widgets point at the editor's documents, so the UI goes first.
+    defer close_editor(*ed);
+    defer free(*ui);
+
+    if !run_app_with(.{ title = "Jacket editor", menus = editor_menus, width = 1100, height = 720 }, *ui, *ed, build) exit(1);
 }

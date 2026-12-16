@@ -57,6 +57,8 @@ takes_float :: (v: float) -> float {
 main :: () {
     // Cast syntax: `cast(T) value`, with the destination type first.
     assert(cast(s64) 3.7 == 3 && cast(float64) 3 == 3.0);
+    // The general form names the destination type first and the value second.
+    assert(cast(s64, 3.7) == 3 && type_of(cast(u8, 5)) == u8);
     // The cast binds tighter than binary operators.
     lhs_value := 7;
     rhs_value := 2;

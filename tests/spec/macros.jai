@@ -109,6 +109,11 @@ caller_left :: () -> int {
     return 0;
 }
 
+// Macros have no declaration-order constraints: `declared_last` is used in main before this line.
+declared_last :: (x: int) -> int #expand {
+    return x + 1;
+}
+
 main :: () {
     // A macro with an empty parameter list, and one with a return type.
     hits := 0;
@@ -161,5 +166,27 @@ main :: () {
     assert(caller_continues() == 11, "return inside a macro");
     assert(caller_left() == 99, "backtick return leaves the caller");
 
+    // Macros have no declaration-order constraints.
+    assert(declared_last(1) == 2, "macro used before its declaration");
+
+    // A macro declared inside a procedure uses that procedure's variables.
+    local_base := 40;
+
+    local_add :: (x: int) -> int #expand {
+        return x + local_base;
+    }
+
+    assert(local_add(2) == 42, "macro declared in a procedure body");
+
     print("ok\n");
 }
+
+// not yet: the page declares macro parameters of the types `reg` and `_reg` that take a register
+// value, as in `add_regs :: (c: reg, d: _reg) #expand { #asm { add c, d; } }`, but jaic reports
+// `reg` as an unknown identifier.
+//
+//     add_regs :: (c: reg, d: _reg) #expand {
+//         #asm {
+//             add c, d;
+//         }
+//     }

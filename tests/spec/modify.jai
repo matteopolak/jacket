@@ -125,6 +125,20 @@ Pair :: struct(A: Type, B: Type) #modify {
     second: B;
 }
 
+// A struct named through a pointer by `#add_context` has its block run once `Context` is complete;
+// the block may reject or accept the arguments as written.
+Ring :: struct(T: Type) #modify {
+    return T != void, "T must not be void";
+} {
+    items: [4] T;
+}
+
+Entry :: struct {
+    id: int;
+}
+
+#add_context ring: *Ring(Entry);
+
 main :: () {
     // Placement and evaluation.
     assert(accept_all(1) == 1 && accept_all("s") == 1, "a block returning true accepts the call");
@@ -172,6 +186,13 @@ main :: () {
     same: Pair(int, int);
 
     assert(same.first == 0 && same.second == 0, "a struct block admits equal types");
+
+    // A struct named by `#add_context` through a pointer.
+    storage: Ring(Entry);
+
+    context.ring = *storage;
+    context.ring.items[1].id = 7;
+    assert(storage.items[1].id == 7, "a block that accepts as written works under #add_context");
 
     print("ok\n");
 }

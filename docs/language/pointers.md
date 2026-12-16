@@ -20,12 +20,12 @@ Calls must supply a pointer for every parameter declared with a pointer type. Pa
 
 ## Dereferencing
 
-The `*` operator performs pointer dereference in Jai, and an explicit dereference is a unary operator. Placing a dereference on the left of an assignment stores into the pointed-to value. The example below reads the value through `value_pointer`, replaces a negative value with zero, and writes the result back through the same pointer. [@valigo-2026-05-19-world-not-ready-jai, 0:30:41] [@valigo-2025-02-02-jai-metaprogramming-detecting-implicit, 0:22:16] [@jblow-2023-05-09-improving-invaders, 1:04:51]
+The postfix `.*` operator dereferences a pointer (`*x` takes an address, and `<<p` is a deprecated older spelling of `p.*`). Placing a dereference on the left of an assignment stores into the pointed-to value. The example below reads the value through `value_pointer`, replaces a negative value with zero, and writes the result back through the same pointer. [@valigo-2026-05-19-world-not-ready-jai, 0:30:41] [@valigo-2025-02-02-jai-metaprogramming-detecting-implicit, 0:22:16] [@jblow-2023-05-09-improving-invaders, 1:04:51]
 
 ```jai
-value := *value_pointer;
+value := value_pointer.*;
 if value < 0 value = 0;
-*value_pointer = value;
+value_pointer.* = value;
 ```
 
 ## Implicit dereference
@@ -48,9 +48,11 @@ Dereferencing a constant pointer does not produce a constant. The result of subt
 
 ## Ownership
 
-A pointer that carries an exclamation mark denotes ownership, and the compiler treats that mark as part of the pointer. Some memory ownership errors can be found statically by the compiler when ownership is stated in the pointer. Jai has no smart pointer types. [@jblow-2014-09-19-ideas-about-new-programming-language-games, 0:53:44] [@jblow-2014-09-19-ideas-about-new-programming-language-games, 0:53:32] [@steven-mccauley-2026-11-22-learning-jai-programming-episode-5, 0:41:46]
+The ownership mark is not part of the language: `*!` is rejected. It was an early design idea in which a pointer carrying an exclamation mark denotes ownership and the compiler can find some ownership errors statically. Jai has no smart pointer types. [@jblow-2014-09-19-ideas-about-new-programming-language-games, 0:53:44] [@jblow-2014-09-19-ideas-about-new-programming-language-games, 0:53:32] [@steven-mccauley-2026-11-22-learning-jai-programming-episode-5, 0:41:46]
 
 ## Relative pointers
+
+jaic does not implement relative pointers yet: `*~` is rejected by the parser, so the rules below describe Jai but are not checked by the spec tests.
 
 ### Representation
 

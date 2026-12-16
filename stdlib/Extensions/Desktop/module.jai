@@ -1,7 +1,7 @@
 // Native menus, file dialogs and opt-in text services for desktop windows.
 // @experimental
 
-// test: skip_on(.WASM, reason = "Extensions/Desktop drives native windows")
+// test: skip_on(.WASM, .ANDROID, reason = "Extensions/Desktop drives native windows, nor an Android one")
 
 #assert OS != .WASM "Extensions/Desktop drives native windows, and WebAssembly has none";
 

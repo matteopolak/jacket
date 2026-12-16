@@ -38,11 +38,11 @@ The return list may name each returned value, separated by commas, and the body 
 get_screen_index :: (manager: *Entity_Manager, position: Vector3) -> (screen_index: s32, screen_1: s32 = 0, screen_j: s32 = 0)
 ```
 
-A name in a return list is not a local variable; it only selects the return slot that a value is assigned to. A named return value that the body does not assign keeps its starting value when the procedure returns early. For a named return value of an entity type, that starting value is `null`. [@jblow-2015-03-10-arguments-return-values, 0:53:51] [@jblow-2015-03-10-arguments-return-values, 0:52:27]
+A name in a return list can be assigned in the body, and `return` can also pick a slot by name, as in `return (success = true, value = 3)`. A name that the return list does not have is an error. A named return value that the body does not assign keeps its starting value when the procedure returns early. For a named return value of an entity type, that starting value is `null`. [@jblow-2015-03-10-arguments-return-values, 0:53:51] [@jblow-2015-03-10-arguments-return-values, 0:52:27]
 
 ## Return statements
 
-A `return` with no expression ends the enclosing procedure. When the return expression is `x = x + 1`, the variable `x` is not modified, and the procedure returns the value of `x + 1`. A procedure with a single return value may use `return` to hand back that value directly. A procedure with several return values accepts a bare `return` when each of them is named. [@jblow-stream-2025-03-29-buying-melania-coin, 1:24:48] [@jblow-2015-03-10-arguments-return-values, 0:56:14] [@valigo-2024-12-28-metaprogramming-jai-implementing-odins-return-as, 0:08:05] [@valigo-2024-12-28-metaprogramming-jai-implementing-odins-return-as, 0:13:30]
+A `return` with no expression ends the enclosing procedure. A procedure with a single return value may use `return` to hand back that value directly. A procedure with several return values accepts a bare `return` when each of them is named. [@jblow-stream-2025-03-29-buying-melania-coin, 1:24:48] [@jblow-2015-03-10-arguments-return-values, 0:56:14] [@valigo-2024-12-28-metaprogramming-jai-implementing-odins-return-as, 0:08:05] [@valigo-2024-12-28-metaprogramming-jai-implementing-odins-return-as, 0:13:30]
 
 Parentheses around a return list are optional, but a procedure with several return values needs them to disambiguate when it is passed as an argument. Returning an l-value is done by returning a pointer to the value. [@jblow-2015-03-10-arguments-return-values, 0:29:04] [@jblow-stream-2020-12-04-more-kompilerkleanup, 0:33:15]
 
@@ -78,7 +78,7 @@ Enforcement of `#must` takes place during code generation rather than during typ
 
 ## Return errors
 
-Omitting a required return value from a return statement is an error, and a return statement that gives a value in a procedure with no return values is also an error. Requesting more values from a call than the procedure provides is reported as an error. When a procedure declared to return `s32` produces a `float` value, the compiler reports a number mismatch. Return values may not contain `#run` blocks. [@jblow-stream-2021-03-22-sidney-coleman-tuesdays-2, 4:10:02] [@jblow-stream-2022-07-18-line-must-be-drawn-here, 0:16:28] [@jblow-stream-2022-03-13-ui-situation, 3:20:37] [@jblow-stream-2021-07-04-aggro-situation, 1:28:26] [@jblow-stream-2025-03-19-overtime-contingency-protocol, 1:08:58]
+Omitting a required return value from a return statement is an error, and a return statement that gives a value in a procedure with no return values is also an error. Requesting more values from a call than the procedure provides is reported as an error. When a procedure declared to return `s32` produces a `float` value, the compiler reports a number mismatch. [@jblow-stream-2021-03-22-sidney-coleman-tuesdays-2, 4:10:02] [@jblow-stream-2022-07-18-line-must-be-drawn-here, 0:16:28] [@jblow-stream-2022-03-13-ui-situation, 3:20:37] [@jblow-stream-2021-07-04-aggro-situation, 1:28:26] [@jblow-stream-2025-03-19-overtime-contingency-protocol, 1:08:58]
 
 Return paths are checked recursively, with every branch of each `if` statement examined. The compiler warns when any branch fails to return, and it also warns about statements that follow a return in the same block. [@jblow-stream-2025-07-14-compiler-game-programming, 1:45:00] [@jblow-stream-2021-05-04-editing-text-files-3, 2:00:32] [@jblow-stream-2020-12-04-compiler-lets-do-math-functions-then, 4:33:44]
 

@@ -76,6 +76,10 @@ count_nodes :: (c: Code) -> int {
     return ifx root.kind == .BINARY_OPERATOR then 1 else 0;
 }
 
+evaluate :: (c: Code) -> int #expand {
+    return #insert c;
+}
+
 twice :: (c: Code) #expand {
     #insert c;
     #insert c;
@@ -107,7 +111,7 @@ main :: () {
 
     assert(#run typed.type == int);
 
-    // not yet: reading `.type` of a `#code,null` value is an error (today it gives `*void`).
+    // COMPILER: reading `.type` of a `#code,null` value should be an error; see negative/code-values-null-type.
 
     // Passing code: a Code argument is the expression itself.
     counted :: #run count_nodes(#code 1 + 2);
@@ -117,6 +121,19 @@ main :: () {
 
     twice(#code macro_total += 5);
     assert(macro_total == 10);
+
+    // The `no_block` option is accepted on `#code` and the code is inserted like any other.
+    after_block := 1;
+
+    twice(#code,no_block after_block += 1);
+    assert(after_block == 3);
+
+    // `code_of` returns the code of its argument, with the constants substituted.
+    LIMIT :: 3;
+    limit_code :: code_of(LIMIT + 1);
+
+    #assert type_of(limit_code) == Code;
+    assert(evaluate(limit_code) == 4);
 
     // Insertion adds no call: the inserted statements run in the surrounding procedure.
     twice(#code return_free_check += 1);

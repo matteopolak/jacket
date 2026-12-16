@@ -11,6 +11,9 @@ Terminal :: struct {
     headless: bool;
     cell_w: float = 9;
     cell_h: float = 20;
+    node: *Node; // the terminal widget, for its size
+    version: *Signal(int); // bumped whenever the grid, selection or view changes; the paint reads it
+    tick: *Signal(int); // bumped by the polling timer
 }
 
 close_terminal :: (app: *Terminal) {
@@ -30,8 +33,12 @@ paste :: (app: *Terminal, text: string) {
     if app.grid.bracketed queue_input(app, "\x1b[201~");
 }
 
-pump :: (app: *Terminal) {
-    if app.session.fd < 0 return;
+// Move input to the PTY and drain its output. Returns whether the grid or the view changed.
+pump :: (app: *Terminal) -> changed: bool {
+    if app.session.fd < 0 return false;
+
+    changed := false;
+    view := app.view_back;
 
     if app.sent < app.pending.count {
         text := string.{ app.pending.count - app.sent, app.pending.data + app.sent };
@@ -56,114 +63,154 @@ pump :: (app: *Terminal) {
         if n == 0 break;
 
         feed(*app.grid, .{ n, buffer.data });
+        changed = true;
     }
 
     if app.grid.replies.count {
         queue_input(app, .{ app.grid.replies.count, app.grid.replies.data });
         app.grid.replies.count = 0;
+        changed = true;
     }
 
     if app.grid.alternate app.view_back = 0;
     else app.view_back = min(app.view_back, app.grid.history.count / app.grid.cols);
 
     Pty.poll_exit(*app.session);
+
+    return changed || app.view_back != view;
 }
 
+// Tell the terminal widget that what it paints has changed.
+touch :: (app: *Terminal) {
+    if app.version set(app.version, peek(app.version) + 1);
+}
+
+// Builds the widgets once. The grid is outside the signal graph, so `version` stands for it: the
+// paint reads it, and everything that changes the grid, selection or scroll position bumps it.
 build_terminal :: (app: *Terminal) {
     ui := current_ui();
 
-    // UI may rebuild after input; draining nonblocking I/O is safe on either build.
-    if !app.headless pump(app);
-
-    ui.wake_time = ui.now + 0.016;
-    if app.eof && app.session.exited && !app.headless ui.quit = true;
+    app.version = create_signal(0);
+    app.tick = create_signal(0);
 
     for column(.{ grow = 1, background = rgb(22, 26, 34) }) {
-        label(ifx app.grid.title.count then app.grid.title else "Jacket terminal", .{ padding = 4 });
-        node := widget(.LEAF, .CUSTOM, .{ grow = 1, clip = true }, #location());
-        node.label = "terminal";
+        label_with(app, (app: *Terminal) -> string {
+            get(app.version);
+            return ifx app.grid.title.count then app.grid.title else "Jacket terminal";
+        }, .{ padding = 4 });
+
+        node := widget(.LEAF, .CUSTOM, .{ grow = 1, clip = true });
+        set_label(node, "terminal");
         node.pointer = true;
         node.focusable = true;
         node.paint = paint_terminal;
         node.paint_data = app;
-        if ui.focus == 0 focus_node(ui, node);
+        node.on_input = .{ terminal_input, app };
+        app.node = node;
+        focus_node(ui, node);
+    }
 
-        app.cell_w = max(1.0, glyph_advance(*ui.text, #char "M", .{ font = .MONO, size = 15 }));
-        cols := max(1, cast(int) (node.rect.w / app.cell_w));
-        rows := max(1, cast(int) (node.rect.h / app.cell_h));
-
-        if node.rect.w > 0 && node.rect.h > 0 && !app.headless && (cols != app.grid.cols || rows != app.grid.rows) {
-            if Pty.resize_session(*app.session, cols, rows) {
-                resize_grid(*app.grid, cols, rows);
-                app.selection_start = -1;
-                app.selection_end = -1;
-                app.view_back = 0;
-            }
-        }
-
-        terminal_input(app, ui, node);
+    // The PTY is polled by a timer that re-arms itself: the effect reads `tick`, so each tick
+    // runs it again, which disposes the spent timer and starts the next.
+    if !app.headless {
+        create_effect(app, (app: *Terminal) {
+            get(app.tick);
+            after(0.016, handler(app, (app: *Terminal) {
+                poll_terminal(app);
+                set(app.tick, peek(app.tick) + 1);
+            }));
+        });
     }
 }
 
-terminal_input :: (app: *Terminal, ui: *UI_State, node: *Node) {
-    if ui.hover == node.id {
-        app.view_back = clamp(app.view_back - cast(int) (ui.input.scroll_dy / app.cell_h), 0, ifx app.grid.alternate then 0 else app.grid.history.count / app.grid.cols);
-        ui.input.scroll_dy = 0;
-    }
+// One poll: drain the PTY, follow the widget's size and close the window when the shell is done.
+poll_terminal :: (app: *Terminal) {
+    ui := current_ui();
+    grid := *app.grid;
 
-    if ui.pressed == node.id && ui.input.mouse_down {
-        x := clamp(cast(int) ((ui.input.mouse_x - node.rect.x) / app.cell_w), 0, app.grid.cols - 1);
-        y := clamp(cast(int) ((ui.input.mouse_y - node.rect.y) / app.cell_h), 0, app.grid.rows - 1);
-        at := y * app.grid.cols + x;
+    if pump(app) touch(app);
 
-        if !app.selecting {
-            app.selection_start = at;
-            app.selecting = true;
+    if app.eof && app.session.exited ui.quit = true;
+
+    node := app.node;
+    cols := max(1, cast(int) (node.rect.w / app.cell_w));
+    rows := max(1, cast(int) (node.rect.h / app.cell_h));
+
+    if node.rect.w > 0 && node.rect.h > 0 && (cols != grid.cols || rows != grid.rows) {
+        if Pty.resize_session(*app.session, cols, rows) {
+            resize_grid(grid, cols, rows);
+            app.selection_start = -1;
+            app.selection_end = -1;
+            app.view_back = 0;
+            touch(app);
         }
+    }
+}
 
-        app.selection_end = at;
-    } else app.selecting = false;
+// Mouse, wheel and keyboard input for the terminal. It runs for keys and text while the widget
+// is focused, and for mouse events while it is pressed or, for the wheel, under the pointer.
+terminal_input :: (data: *void, ui: *UI_State, node: *Node, event: Input_Event) {
+    app := cast(*Terminal) data;
 
-    if ui.focus != node.id return;
+    if event.kind == {
+        case .SCROLL;
+            old := app.view_back;
+            app.view_back = clamp(app.view_back - cast(int) (event.dy / app.cell_h), 0, ifx app.grid.alternate then 0 else app.grid.history.count / app.grid.cols);
+            if app.view_back != old touch(app);
+        case .MOUSE_DOWN; #through;
+        case .MOUSE_MOVE;
+            if !ui.input.mouse_down return;
 
-    for *event: ui.input.keys {
-        if event.kind == .TEXT {
+            x := clamp(cast(int) ((ui.input.mouse_x - node.rect.x) / app.cell_w), 0, app.grid.cols - 1);
+            y := clamp(cast(int) ((ui.input.mouse_y - node.rect.y) / app.cell_h), 0, app.grid.rows - 1);
+            at := y * app.grid.cols + x;
+
+            if !app.selecting {
+                app.selection_start = at;
+                app.selecting = true;
+            }
+
+            app.selection_end = at;
+            touch(app);
+        case .MOUSE_UP;
+            app.selecting = false;
+        case .TEXT;
             text := U.character_utf32_to_utf8(event.character);
             queue_input(app, text);
             free(text);
-        } else if event.kind == .KEY {
-            shortcut := primary(event.mods);
-
-            #if OS != .MACOS shortcut = shortcut && event.mods.shift;
-
-            if shortcut && event.key == cast(Key_Code) #char "C" {
-                text := selected_text(app);
-                defer free(text);
-                if ui.hooks.clipboard_set ui.hooks.clipboard_set(text);
-            } else if shortcut && event.key == cast(Key_Code) #char "V" {
-                if ui.hooks.clipboard_get paste(app, ui.hooks.clipboard_get());
-            } else if event.mods.ctrl && cast(int) event.key >= 64 && cast(int) event.key <= 95 {
-                byte := cast(u8) (cast(int) event.key & 31);
-                queue_input(app, .{ 1, *byte });
-            } else {
-                text := special_key(event.key);
-                if app.grid.application_cursor && text.count == 3 && text[1] == #char "[" {
-                    // Arrow keys and Home/End use SS3 in application cursor mode.
-                    bytes: [3] u8;
-
-                    memcpy(bytes.data, text.data, 3);
-                    bytes[1] = #char "O";
-                    queue_input(app, .{ 3, bytes.data });
-                    event.kind = .COMMAND;
-                    continue;
-                }
-
-                if text.count queue_input(app, text);
-            }
-        }
-
-        event.kind = .COMMAND; // consume: a second UI build must not send the same key twice
+        case .KEY;
+            terminal_key(app, ui, event);
     }
+}
+
+terminal_key :: (app: *Terminal, ui: *UI_State, event: Input_Event) {
+    shortcut := primary(event.mods);
+
+    #if OS != .MACOS shortcut = shortcut && event.mods.shift;
+
+    if shortcut && event.key == cast(Key_Code) #char "C" {
+        text := selected_text(app);
+        defer free(text);
+        if ui.hooks.clipboard_set ui.hooks.clipboard_set(text);
+    } else if shortcut && event.key == cast(Key_Code) #char "V" {
+        if ui.hooks.clipboard_get paste(app, ui.hooks.clipboard_get());
+    } else if event.mods.ctrl && cast(int) event.key >= 64 && cast(int) event.key <= 95 {
+        byte := cast(u8) (cast(int) event.key & 31);
+        queue_input(app, .{ 1, *byte });
+    } else {
+        text := special_key(event.key);
+
+        if app.grid.application_cursor && text.count == 3 && text[1] == #char "[" {
+            // Arrow keys and Home/End use SS3 in application cursor mode.
+            bytes: [3] u8;
+
+            memcpy(bytes.data, text.data, 3);
+            bytes[1] = #char "O";
+            queue_input(app, .{ 3, bytes.data });
+        } else if text.count queue_input(app, text);
+    }
+
+    touch(app); // typing returns to the live screen
 }
 
 special_key :: (key: Key_Code) -> string {
@@ -217,6 +264,9 @@ selected_text :: (app: *Terminal) -> string {
 
 paint_terminal :: (ui: *UI_State, node: *Node) {
     app := cast(*Terminal) node.paint_data;
+
+    get(app.version); // the grid is not a signal; every change to it bumps this one
+    app.cell_w = max(1.0, glyph_advance(*ui.text, #char "M", .{ font = .MONO, size = 15 }));
 
     push_clip(ui, node.rect);
     defer pop_clip(ui);

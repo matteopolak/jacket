@@ -152,6 +152,15 @@ main :: () {
     px.* = 9;
     assert(p.x == 9, "address of a field");
 
+    // The superseded `<<p` still reads through a pointer but is deprecated in favour of `p.*`.
+    assert(<<px == 9, "the old dereference form warns and still works");
+
+    // `!` tests a number or a pointer directly.
+    zero := 0;
+    nothing: *int;
+
+    assert(!zero && !nothing && !!px && !!one, "! on numbers and pointers");
+
     // Pointer arithmetic.
     values := int.[10, 20, 30, 40];
     cursor := *values[0];

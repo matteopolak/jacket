@@ -7,6 +7,7 @@
 //! ordinary path, which is why diagnostics, hover, go to definition and rename work on a hole.
 use std::sync::Arc;
 
+use super::calls::LARGE_OVERLOAD_SET;
 use super::{Compiler, Diagnostic, ProcId, Result, Span, ast};
 use crate::ast::ExprKind as E;
 use crate::diagnostics::Code;
@@ -15,23 +16,45 @@ use crate::lexer;
 use crate::parser;
 
 impl Compiler {
+    /// The members of the large set `procs` that carry an `@Interpolates` note, in order, looked
+    /// for once, not by each call that names the set.
+    fn interpolating_members(&mut self, procs: &[ProcId]) -> Arc<[ProcId]> {
+        if let Some(found) = self.caches.interpolating.get(procs) {
+            return found;
+        }
+
+        let found: Arc<[ProcId]> = procs
+            .iter()
+            .copied()
+            .filter(|&p| self.interpolation_mode(p).is_some())
+            .collect();
+
+        self.caches.interpolating.insert(procs, found.clone());
+        found
+    }
+
+    /// The mode of `p`'s `@Interpolates` note.
+    fn interpolation_mode(&self, p: ProcId) -> Option<Mode> {
+        let decl = self
+            .pr
+            .proc_decl_notes
+            .get(&p)
+            .map_or(&[][..], Vec::as_slice);
+
+        self.proc(p)
+            .lit
+            .header
+            .notes
+            .iter()
+            .chain(decl)
+            .find_map(|n| interpolate::note_mode(&n.text))
+    }
+
     /// The mode of `p`'s `@Interpolates` note, and the index of the parameter it marks.
     fn interpolation_of(&mut self, p: ProcId, span: Span) -> Option<(usize, Mode)> {
-        let mode = {
-            let info = self.proc(p);
-            let decl = self
-                .pr
-                .proc_decl_notes
-                .get(&p)
-                .map_or(&[][..], Vec::as_slice);
+        crate::stats::INTERPOLATION_PROBES.bump();
 
-            info.lit
-                .header
-                .notes
-                .iter()
-                .chain(decl)
-                .find_map(|n| interpolate::note_mode(&n.text))?
-        };
+        let mode = self.interpolation_mode(p)?;
         // A constant parameter (`$sql: string`) has no runtime signature entry to read the type
         // from; its spelling stands in.
         let at = self.format_string_param(p, span).or_else(|| {
@@ -66,8 +89,10 @@ impl Compiler {
         // and how it is read; the others take the rewritten call or reject it like any other.
         let mut found: Option<(usize, Mode)> = None;
         let mut noted = procs[0];
+        let large = (procs.len() >= LARGE_OVERLOAD_SET).then(|| self.interpolating_members(procs));
+        let carriers = large.as_deref().unwrap_or(procs);
 
-        for &p in procs {
+        for &p in carriers {
             if let Some(this) = self.interpolation_of(p, span) {
                 match found {
                     None => {

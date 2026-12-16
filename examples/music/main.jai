@@ -66,19 +66,22 @@ main :: () {
 
     if cli.screenshot.count {
         app.offline = true;
+        ui := headless(.{ width = 1100, height = 760, system_fonts = true });
+
+        defer free(*ui);
+        mount(*ui, app, build);
+
         if app.library.tracks.count {
             enqueue(*app.queue, 0);
             app.queue.cursor = 0;
             select_track(app, 0);
+            sync_queue(app);
             while !poll_waveform(*app.wave) sleep_milliseconds(1);
 
-            app.wave_ready = true;
+            set(app.wave_ready, true);
         }
 
-        ui := headless(.{ width = 1100, height = 760, system_fonts = true });
-
-        defer free(*ui);
-        frame(*ui, app, build);
+        frame(*ui);
         if !write_screenshot(*ui, cli.screenshot) exit(1);
 
         return;

@@ -6,6 +6,7 @@ use super::model::{
 };
 use crate::diagnostics::Code;
 use crate::sema::Diagnostics;
+use crate::sema::calls::LARGE_OVERLOAD_SET;
 use crate::sema::namespaces::Expanding;
 use crate::sema::{
     Arc, Compiler, Diagnostic, FileId, HashMap, ModuleId, Result, Span, Sym, Value, ast,
@@ -263,6 +264,12 @@ impl Compiler {
     /// including when a file Code scope sees its module's declaration. Keep
     /// the entity identity so other files/importers observe that same binding.
     fn generated_placeholder(&self, scope: ScopeId, name: Sym, span: Span) -> Option<EntityId> {
+        // Without a placeholder anywhere there is nothing to find, however many entities share
+        // the name.
+        if !self.ns.placeholders_declared {
+            return None;
+        }
+
         if let Some(placeholder) = self.scope(scope).names.get(&name).and_then(|entities| {
             entities
                 .iter()
@@ -326,22 +333,47 @@ impl Compiler {
             return Ok(());
         }
 
-        let mut ids = self
+        let own: &[EntityId] = self
             .scope(scope)
             .names
             .get(&name)
-            .cloned()
-            .unwrap_or_default();
+            .map_or(&[], |ids| &ids[..]);
+        let definitions = self
+            .generated_placeholder(scope, name, span)
+            .and_then(|placeholder| self.diag.dependencies.bindings.get(&placeholder));
+        let joined;
+        let ids: &[EntityId] = match definitions {
+            Some(definitions) => {
+                joined = [own, definitions].concat();
+                &joined
+            }
+            None => own,
+        };
 
-        if let Some(placeholder) = self.generated_placeholder(scope, name, span)
-            && let Some(definitions) = self.diag.dependencies.bindings.get(&placeholder)
-        {
-            ids.extend(definitions.iter().copied());
-        }
+        // A new procedure is refused only by an entity that is not one (or an import). Each
+        // declaration of a name asks again, so the entities an earlier ask found harmless, which
+        // are the start of the list as long as it only grew behind them, are not looked at again.
+        let overloading = ids.len() >= LARGE_OVERLOAD_SET
+            && decl.is_some_and(|new| may_overload(new))
+            && definitions.is_none()
+            && self.diag.dependencies.bindings.is_empty();
+        let seen = if overloading {
+            self.caches
+                .redeclared
+                .borrow()
+                .get(&(scope, name))
+                .copied()
+                .filter(|&(count, last)| count <= ids.len() && ids[count - 1] == last)
+                .map_or(0, |(count, _)| count)
+        } else {
+            0
+        };
 
         // A placeholder permits its definition, not additional definitions after it.
         // Real declarations retain the ordinary duplicate/overload rules.
-        for id in self.diag.bound_entities(&ids) {
+        for id in self.diag.bound_entities(&ids[seen..]) {
+            crate::stats::REDECLARATION_ENTRIES.bump();
+
             match (&self.entity(id).kind, decl) {
                 (
                     EntityKind::Decl {
@@ -377,6 +409,13 @@ impl Compiler {
                 .with_label("declared again here")
                 .with_note(first, format!("`{name}` is first declared here")),
             ));
+        }
+
+        if overloading && let Some(&last) = ids.last() {
+            self.caches
+                .redeclared
+                .borrow_mut()
+                .insert((scope, name), (ids.len(), last));
         }
 
         Ok(())

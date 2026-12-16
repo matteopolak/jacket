@@ -6,7 +6,7 @@ What the Jai language and its compiler do, one page per topic. Every paragraph e
 
 - [Lexical structure](lexical.md): Tokens, literals, comments, identifiers, keywords and statement terminators. 21 rules.
 - [Variable declarations](declarations.md): Variable declarations, compound declarations, order and globals. 52 rules.
-- [Constants](constants.md): Constant declarations, compile-time constants and `#is_constant`. 27 rules.
+- [Constants](constants.md): Constant declarations, compile-time constants and `is_constant`. 27 rules.
 - [Initialization](initialization.md): Default initialization, initializers, `---` and zero values. 20 rules.
 - [Scopes and identifiers](scopes.md): Scopes, file and global scope, identifier lookup, shadowing and export. 47 rules.
 - [Scope export and visibility](scope-export.md): Exporting declarations from a scope and what is visible where. 7 rules.
@@ -48,7 +48,7 @@ What the Jai language and its compiler do, one page per topic. Every paragraph e
 - [Polymorphic structs](polymorphic-structs.md): Structs with `$` parameters and how they are instantiated. 36 rules.
 - [How polymorphic calls are matched](polymorph-solving.md): How a polymorphic call is matched, instantiated, shared and reused. 44 rules.
 - [#modify](modify.md): The `#modify` directive on procedures and structs. 25 rules.
-- [Baking arguments](baking.md): `#bake_arguments`, `#bake_values` and baked constants. 30 rules.
+- [Baking arguments](baking.md): `#bake_arguments`, `#bake_constants` and baked constants. 30 rules.
 - [Procedure overloading](overloading.md): Overloaded procedures, overload sets and how a call picks one. 60 rules.
 - [Macros](macros.md): Macros and `#expand`: declarations, parameters, arguments and return. 59 rules.
 - [Macro declarations, parameters and calls](macro-calls.md): Declaring a macro, its parameters and arguments, calls and return. 16 rules.

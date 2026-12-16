@@ -53,7 +53,7 @@ The directive can take a `scope(caller_code)` argument together with a `Code` re
 Inside a `for` expansion, the directive takes named arguments called `break`, `continue`, and `remove`, and each one replaces the corresponding loop control. The `remove` keyword can take `#assert false` as its value. A `continue` in a `for` body can be redirected to a construct of choice, and this includes vector4-style loop expansions. [@jblow-stream-2023-02-18-compiler-q-people, 1:41:21] [@jblow-2022-12-21-programming-language-q-december-2022, 1:33:23] [@jblow-stream-2019-10-01-csi-compiler-source-improvement, 3:10:40] [@jblow-stream-2019-09-04-compiler-pro-gramming, 3:58:07] [@jblow-stream-2022-07-31-value-go-brrrrrrr, 1:21:20]
 
 ```jai
-#insert body(break={break bucket;}, remove={bucket.occupied[i]=false; bucket.count-=1;});
+#insert (break = {break bucket;}, remove = {bucket.occupied[i]=false; bucket.count-=1;}) body;
 ```
 
 A statement that follows `break` in a block of an inserted macro body produces a compiler warning. By default, code given to `#insert` has no view of the surrounding loop variables. [@jblow-stream-2019-09-04-compiler-pro-gramming, 4:56:42] [@jblow-stream-2019-09-04-compiler-pro-gramming, 5:02:31]
@@ -75,7 +75,7 @@ macro :: (code: Code) #expand f
 
 ### Errors
 
-Inserting a non-constant value is rejected. A `#insert` placed outside imperative scope is an error. The compiler reports an error when there are too many recursive `#insert` directives. [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 2:36:15] [@jblow-stream-2020-12-04-programming-compiler-improvementing, 1:39:58] [@jblow-stream-2019-09-04-compiler-pro-gramming-bwmv4sox3re, 1:57:33]
+Inserting a non-constant value is rejected. An `#insert` at file scope that inserts a statement, such as an assignment, is an error, because only declarations belong there. The compiler reports an error when there are too many recursive `#insert` directives. [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 2:36:15] [@jblow-stream-2020-12-04-programming-compiler-improvementing, 1:39:58] [@jblow-stream-2019-09-04-compiler-pro-gramming-bwmv4sox3re, 1:57:33]
 
 ## Body text
 

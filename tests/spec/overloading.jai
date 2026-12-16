@@ -61,6 +61,19 @@ score :: (a: [] int) -> string {
     return "view of int";
 }
 
+// An untyped number may take the `u64` overload although it also fits the `u16` one.
+bar :: (a: u64) -> int {
+    return 3;
+}
+
+bar :: (a: u16) -> int {
+    return 1;
+}
+
+// Imported modules that define one name contribute separate overloads to a single set.
+#import,string "merged :: (a: int) -> string { return \"first module\"; }";
+#import,string "merged :: (a: string) -> string { return \"second module\"; }";
+
 // Polymorphic overloads: resolution returns the instance that the call then uses.
 width_of :: (a: $T) -> int {
     return size_of(T);
@@ -144,6 +157,10 @@ main :: () {
     view: [] int = int.[1];
 
     assert(score(view) == "view of int", "the concrete view beats the polymorphic candidate");
+
+    assert(bar(10) == 3, "an untyped literal can select the u64 overload over the u16 one");
+
+    assert(merged(1) == "first module" && merged("s") == "second module", "modules add overloads to one set");
 
     // Polymorphic overloads return the instance the call uses.
     assert(width_of(1) == 8 && width_of(cast(u8) 1) == 1 && width_of("s") == 0, "instances and plain overloads");

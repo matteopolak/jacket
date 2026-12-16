@@ -122,6 +122,8 @@ mod run_executable;
 mod runtime_config;
 #[path = "sandbox_host.rs"]
 mod sandbox_host;
+#[path = "shared_library.rs"]
+mod shared_library;
 #[path = "stack_capture.rs"]
 mod stack_capture;
 #[path = "struct_argument_conversion.rs"]

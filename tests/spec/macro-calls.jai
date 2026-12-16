@@ -96,10 +96,30 @@ main :: () {
     assert(check_all(2, -3) == -1);
     assert(check_all(-2, 3) == -1);
 
-    // A macro call can sit in a condition and an expression.
+    // Placement: a macro call can sit in a condition, a loop condition, a case subject and an expression.
     if first_positive(0, 5) == 5 count = 0;
 
     assert(count == 0);
+
+    while first_positive(count, 0) == 0 count += 1;
+    assert(count == 1);
+
+    if first_positive(0, 2) == {
+        case 2;
+            count = 20;
+        case;
+            count = -1;
+    }
+
+    assert(count == 20);
+    assert(first_positive(0, 3) + first_positive(0, 4) * 2 == 11);
+
+    // A file-scope macro can be called before the line that declares it.
+    assert(declared_after_use(4) == 8);
+}
+
+declared_after_use :: (value: int) -> int #expand {
+    return value * 2;
 }
 
 // not yet: overload resolution through the implicit cast to `Code`. With both overloads below,

@@ -41,6 +41,12 @@ pub static PLAIN_IF_CHECKS: Counter = Counter::new();
 /// Overload candidates matched against a call's arguments, whether they accepted them or not.
 pub static OVERLOAD_CANDIDATES: Counter = Counter::new();
 
+/// Entities already declared under a name that a new declaration of it was compared with.
+pub static REDECLARATION_ENTRIES: Counter = Counter::new();
+
+/// Procedures a call with a string literal looked at for an `@Interpolates` note.
+pub static INTERPOLATION_PROBES: Counter = Counter::new();
+
 /// Finished items of a scope's pending list that an expansion went over, each time it did.
 pub static PENDING_ITEMS_PASSED: Counter = Counter::new();
 
@@ -51,7 +57,7 @@ pub static HOST_TWINS_BUILT: Counter = Counter::new();
 pub static FILE_PATH_COPIES: Counter = Counter::new();
 
 /// `jaic-stat: <name> <count>` lines' contents, in the order they print.
-pub fn all() -> [(&'static str, u64); 9] {
+pub fn all() -> [(&'static str, u64); 11] {
     [
         ("pending-expansions", PENDING_EXPANSIONS.get()),
         ("type-table-passes", TYPE_TABLE_PASSES.get()),
@@ -59,6 +65,8 @@ pub fn all() -> [(&'static str, u64); 9] {
         ("struct-layout-failures", STRUCT_LAYOUT_FAILURES.get()),
         ("plain-if-checks", PLAIN_IF_CHECKS.get()),
         ("overload-candidates", OVERLOAD_CANDIDATES.get()),
+        ("redeclaration-entries", REDECLARATION_ENTRIES.get()),
+        ("interpolation-probes", INTERPOLATION_PROBES.get()),
         ("pending-items-passed", PENDING_ITEMS_PASSED.get()),
         ("file-path-copies", FILE_PATH_COPIES.get()),
         ("host-twins-built", HOST_TWINS_BUILT.get()),

@@ -11,11 +11,40 @@ Other :: struct {
 
 LIMIT :: 5;
 
+next_calls := 0;
+
+next_index :: () -> int {
+    next_calls += 1;
+    return next_calls;
+}
+
 pair :: () -> int, int {
     return 3, 4;
 }
 
 main :: () {
+    // Statement form: an assignment is also a value; chains group to the right and the target is read once.
+    chain_a, chain_b := 0, 0;
+
+    chain_a = chain_b = 5;
+    assert(chain_a == 5 && chain_b == 5);
+    negated := 0;
+    inner := 4;
+    negated = -(inner = 6);
+    assert(inner == 6 && negated == -6);
+    shifted := 1;
+    shifted_copy := (shifted <<= 2);
+    assert(shifted == 4 && shifted_copy == 4);
+    cells: [4] int;
+    step := 0;
+    cells[(step += 1)] = 9;
+    assert(step == 1 && cells[1] == 9);
+    next_calls = 0;
+    cells[next_index()] += 5;
+    assert(next_calls == 1 && cells[1] == 14);
+    cells[next_index()] = cells[next_index()] = 2;
+    assert(next_calls == 3 && cells[2] == 2 && cells[3] == 2);
+
     // Assignment operators: `:=` declares, `=` assigns and `+=` increments.
     fill_weight_total := 10;
     child_size := 4;
@@ -91,6 +120,19 @@ main :: () {
     Alias :: Point;
 
     assert(Alias == Point && Point != Other);
+
+    // Inline assembly: `x: gpr === c` binds the name `x` to the C register.
+    #if CPU == .X64 {
+        from_register := 0;
+
+        #asm {
+            x: gpr === c;
+            mov x, 5;
+            mov from_register, x;
+        }
+
+        assert(from_register == 5);
+    }
 
     // Booleans and pointers compare with `==` and `!=`.
     yes := true;

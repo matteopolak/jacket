@@ -19,7 +19,7 @@
 // }
 // ```
 
-// test: skip_on(.WASM, reason = "needs a native window, and Window_Type has no wasm target")
+// test: skip_on(.WASM, .ANDROID, reason = "needs a native window, and Window_Type has no wasm target, nor an Android one")
 
 #load "types.jai";
 

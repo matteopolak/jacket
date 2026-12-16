@@ -9,14 +9,18 @@
     S :: #import "String";
 
     Counter :: struct {
-        count: int;
+        count: *Signal(int);
     }
 
     counter_build :: (app: *Counter) {
+        app.count = create_signal(0);
+
         for column(.{ gap = 8, padding = 16 }) {
-            label(tprint("Clicked % times", app.count));
-            if button("Click me") app.count += 1;
-            if app.count > 0 && button("Reset") app.count = 0;
+            label_with(app, (a: *Counter) -> string { return tprint("Clicked % times", get(a.count)); });
+            button("Click me", .{ on_click = handler(app, (a: *Counter) { set(a.count, peek(a.count) + 1); }) });
+            show(app, (a: *Counter) -> bool { return get(a.count) > 0; }, (a: *Counter) {
+                button("Reset", .{ on_click = handler(a, (a: *Counter) { set(a.count, 0); }) });
+            });
         }
     }
 
@@ -26,22 +30,20 @@
 
         defer free(*ui);
 
-        frame(*ui, *app, counter_build);
-        expect_equal(app.count, 0);
+        mount(*ui, *app, counter_build);
+        frame(*ui);
+        expect_equal(peek(app.count), 0);
+        expect(find_label(*ui, "Reset") == null);
 
         click(*ui, find_label(*ui, "Click me"));
-        frame(*ui, *app, counter_build);
-        expect_equal(app.count, 1);
-
-        frame(*ui, *app, counter_build);
-        expect_equal(app.count, 1);
+        frame(*ui);
+        expect_equal(peek(app.count), 1);
         expect_equal(find_role(*ui, .TEXT, 0).text, "Clicked 1 times");
         expect(find_label(*ui, "Reset") != null);
 
         click(*ui, find_label(*ui, "Reset"));
-        frame(*ui, *app, counter_build);
-        expect_equal(app.count, 0);
-        frame(*ui, *app, counter_build);
+        frame(*ui);
+        expect_equal(peek(app.count), 0);
         expect(find_label(*ui, "Reset") == null);
     } @test
 
@@ -51,24 +53,23 @@
 
         defer free(*ui);
 
-        frame(*ui, *app, counter_build);
+        mount(*ui, *app, counter_build);
+        frame(*ui);
 
         // The label is declared above the button that reacts, yet it already reads the new count.
         click(*ui, find_label(*ui, "Click me"));
-        frame(*ui, *app, counter_build);
-        expect_equal(app.count, 1);
+        frame(*ui);
         expect_equal(find_role(*ui, .TEXT, 0).text, "Clicked 1 times");
-        expect(find_label(*ui, "Reset") != null);
 
-        // The rebuild after input sees the input spent: one click is one count.
+        // One click is one count.
         click(*ui, find_label(*ui, "Click me"));
-        frame(*ui, *app, counter_build);
-        expect_equal(app.count, 2);
+        frame(*ui);
+        expect_equal(peek(app.count), 2);
         expect_equal(find_role(*ui, .TEXT, 0).text, "Clicked 2 times");
 
         // A frame with no input changes nothing.
-        frame(*ui, *app, counter_build);
-        expect_equal(app.count, 2);
+        frame(*ui);
+        expect_equal(peek(app.count), 2);
     } @test
 
     columns_stack_children_with_gaps_and_padding :: () {
@@ -78,7 +79,8 @@
 
         app: Counter;
 
-        frame(*ui, *app, counter_build);
+        mount(*ui, *app, counter_build);
+        frame(*ui);
 
         label_node := find_role(*ui, .TEXT, 0);
         button_node := find_label(*ui, "Click me");
@@ -106,7 +108,8 @@
 
         dummy := 0;
 
-        frame(*ui, *dummy, build);
+        mount(*ui, *dummy, build);
+        frame(*ui);
 
         first := find_role(*ui, .GROUP, 2);
         text := find_role(*ui, .TEXT, 0);
@@ -125,16 +128,14 @@
 
         build :: (app: *int) {
             for scroll(.{ grow = 1 }) {
-                for i: 0..19 {
-                    key(i);
-                    label(tprint("row %", i));
-                }
+                for i: 0..19 label(tprint("row %", i));
             }
         }
 
         dummy := 0;
 
-        frame(*ui, *dummy, build);
+        mount(*ui, *dummy, build);
+        frame(*ui);
 
         viewport := find_role(*ui, .SCROLL, 0);
 
@@ -144,53 +145,14 @@
 
         send_mouse_move(*ui, 50, 50);
         send_scroll(*ui, 0, 35);
-        frame(*ui, *dummy, build);
-        frame(*ui, *dummy, build);
+        frame(*ui);
 
         expect_near(find(*ui, .{ text = "row 0" }).rect.y, -35.0, 0.01);
 
         // Scrolling stops at the end of the content.
         send_scroll(*ui, 0, 100000);
-        frame(*ui, *dummy, build);
-        frame(*ui, *dummy, build);
+        frame(*ui);
         expect_near(find(*ui, .{ text = "row 19" }).rect.y + 17.5, 100.0, 0.01);
-    } @test
-
-    nodes_keep_their_state_between_frames_by_key :: () {
-        ui := headless(.{ width = 200, height = 100 });
-
-        defer free(*ui);
-
-        Item :: struct {
-            id: int;
-            name: string;
-        }
-
-        items: [3] Item = .[.{ 1, "one" }, .{ 2, "two" }, .{ 3, "three" }];
-
-        build :: (items: *[3] Item) {
-            for column() {
-                for items.* {
-                    key(it.id);
-                    node := label(it.name);
-                    counter := state(node, int);
-                    counter.* += 1;
-                    // jailint: allow(temp_storage_escape): node text is read during this frame before frame temporary storage is reset.
-                    node.value = tprint("%", counter.*);
-                }
-            }
-        }
-
-        frame(*ui, *items, build);
-        frame(*ui, *items, build);
-
-        // Reordering keeps each label's state with it.
-        items = .[.{ 3, "three" }, .{ 1, "one" }, .{ 2, "two" }];
-        frame(*ui, *items, build);
-
-        expect_equal(find(*ui, .{ text = "three" }).value, "3");
-        expect_equal(find(*ui, .{ text = "one" }).value, "3");
-        expect_equal(find_role(*ui, .TEXT, 0).text, "three");
     } @test
 
     layout_dump_lists_the_tree :: (t: *Test) {
@@ -200,7 +162,8 @@
 
         app: Counter;
 
-        frame(*ui, *app, counter_build);
+        mount(*ui, *app, counter_build);
+        frame(*ui);
         expect_snapshot(t, layout_dump(*ui));
     } @test
 
@@ -210,11 +173,13 @@
         defer free(*ui);
 
         Panes :: struct {
-            position: float = 100;
+            position: *Signal(float);
         }
 
         build :: (panes: *Panes) {
-            for pane: split(.HORIZONTAL, *panes.position) {
+            panes.position = create_signal(100.0);
+
+            for pane: split(.HORIZONTAL, panes.position) {
                 if pane == 0 label("left");
                 else label("right");
             }
@@ -222,11 +187,50 @@
 
         panes: Panes;
 
-        frame(*ui, *panes, build);
-        frame(*ui, *panes, build);
+        mount(*ui, *panes, build);
+        frame(*ui);
 
         expect_near(find(*ui, .{ text = "left" }).rect.w, 100.0, 0.01);
         expect_near(find(*ui, .{ text = "right" }).rect.x, 105.0, 0.01);
+
+        set(panes.position, 150.0);
+        frame(*ui);
+        expect_near(find(*ui, .{ text = "right" }).rect.x, 155.0, 0.01);
+    } @test
+
+    dragging_the_divider_moves_it :: () {
+        ui := headless(.{ width = 400, height = 100 });
+
+        defer free(*ui);
+
+        Panes :: struct {
+            position: *Signal(float);
+        }
+
+        build :: (panes: *Panes) {
+            panes.position = create_signal(100.0);
+
+            for pane: split(.HORIZONTAL, panes.position) {
+                if pane == 0 label("left");
+                else label("right");
+            }
+        }
+
+        panes: Panes;
+
+        mount(*ui, *panes, build);
+        frame(*ui);
+
+        divider := find_role(*ui, .SEPARATOR);
+
+        send_mouse_move(*ui, divider.rect.x + 2, 50);
+        send_mouse_down(*ui);
+        send_mouse_move(*ui, 202, 50);
+        send_mouse_up(*ui);
+        frame(*ui);
+
+        expect_near(peek(panes.position), 200.0, 0.01);
+        expect_near(find(*ui, .{ text = "left" }).rect.w, 200.0, 0.01);
     } @test
 
     Warnings :: struct {
@@ -245,13 +249,12 @@
     squeezed_build :: (app: *Squeezed) {
         for column() {
             for column() {
-                key("main-editor");
-                text_editor(*app.edit);
+                text_editor(*app.edit, .{ placeholder = "main-editor" });
             }
         }
     }
 
-    a_focusable_with_no_room_is_reported_once_with_its_key :: () {
+    a_focusable_with_no_room_is_reported_once_with_its_label :: () {
         app: Squeezed;
         warnings: Warnings;
         ui := headless(.{ width = 400, height = 300 });
@@ -268,9 +271,10 @@
         captured.logger_data = *warnings;
 
         push_context captured {
-            frame(*ui, *app, squeezed_build);
-            frame(*ui, *app, squeezed_build);
-            frame(*ui, *app, squeezed_build);
+            mount(*ui, *app, squeezed_build);
+            frame(*ui);
+            frame(*ui);
+            frame(*ui);
         }
 
         editor := find_role(*ui, .TEXT_EDITOR);

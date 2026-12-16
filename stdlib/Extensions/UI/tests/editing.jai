@@ -14,24 +14,23 @@
 
     editor_build :: (app: *Editor_App) {
         for column() {
-            if text_editor(*app.edit, .{ line_numbers = true }) app.changed = true;
+            text_editor(*app.edit, .{ line_numbers = true, on_change = handler(app, (a: *Editor_App) { a.changed = true; }) });
         }
     }
 
     type :: (ui: *UI_State, app: *Editor_App, text: string) {
         send_text(ui, text);
-        frame(ui, app, editor_build);
+        frame(ui);
     }
 
     press :: (ui: *UI_State, app: *Editor_App, key: Key_Code, mods: Modifiers = .{}) {
         send_key(ui, key, mods);
-        frame(ui, app, editor_build);
+        frame(ui);
     }
 
     focused_editor :: (ui: *UI_State, app: *Editor_App) {
-        frame(ui, app, editor_build);
         click(ui, find_role(ui, .TEXT_EDITOR));
-        frame(ui, app, editor_build);
+        frame(ui);
     }
 
     typing_edits_the_focused_editor :: () {
@@ -41,6 +40,8 @@
         ui := headless(.{ width = 400, height = 300 });
 
         defer free(*ui);
+        mount(*ui, *app, editor_build);
+        frame(*ui);
 
         // Without focus, typing does nothing.
         type(*ui, *app, "ignored");
@@ -66,6 +67,8 @@
         ui := headless(.{ width = 400, height = 300 });
 
         defer free(*ui);
+        mount(*ui, *app, editor_build);
+        frame(*ui);
 
         set_contents(*app.edit, "alpha beta\n  gamma delta");
         focused_editor(*ui, *app);
@@ -108,6 +111,8 @@
         ui := headless(.{ width = 400, height = 300 });
 
         defer free(*ui);
+        mount(*ui, *app, editor_build);
+        frame(*ui);
 
         set_contents(*app.edit, "one two three");
         focused_editor(*ui, *app);
@@ -142,6 +147,8 @@
         ui := headless(.{ width = 400, height = 300 });
 
         defer free(*ui);
+        mount(*ui, *app, editor_build);
+        frame(*ui);
 
         // a, e with a combining accent, a flag, b.
         set_contents(*app.edit, "aé🇩🇪b");
@@ -168,6 +175,8 @@
         ui := headless(.{ width = 400, height = 300 });
 
         defer free(*ui);
+        mount(*ui, *app, editor_build);
+        frame(*ui);
 
         focused_editor(*ui, *app);
         type(*ui, *app, "abc");
@@ -194,6 +203,8 @@
         ui := headless(.{ width = 400, height = 300 });
 
         defer free(*ui);
+        mount(*ui, *app, editor_build);
+        frame(*ui);
 
         set_contents(*app.edit, "    indented");
         focused_editor(*ui, *app);
@@ -213,6 +224,8 @@
         ui := headless(.{ width = 400, height = 300 });
 
         defer free(*ui);
+        mount(*ui, *app, editor_build);
+        frame(*ui);
 
         ui.hooks.clipboard_set = test_clipboard_set;
         ui.hooks.clipboard_get = test_clipboard_get;
@@ -244,6 +257,8 @@
         ui := headless(.{ width = 400, height = 100 });
 
         defer free(*ui);
+        mount(*ui, *app, editor_build);
+        frame(*ui);
 
         builder: String_Builder;
         for 0..99 print_to_builder(*builder, "line %\n", it);
@@ -252,7 +267,7 @@
 
         focused_editor(*ui, *app);
         move_caret(*app.edit, 0);
-        frame(*ui, *app, editor_build);
+        frame(*ui);
         expect_equal(app.edit.scroll_y, 0.0);
 
         press(*ui, *app, .ARROW_DOWN, .{ super = true });

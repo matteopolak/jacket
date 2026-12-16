@@ -93,6 +93,10 @@ pub fn find_linker(
             .ok_or_else(|| missing(lookup, no_linker(), &[Need::Lld]));
     }
 
+    if target.os == TargetOs::Android {
+        return crate::android::linker(lookup, target);
+    }
+
     match target.toolchain().linker {
         Linker::Unix => unix(lookup, target, overrides),
         Linker::MinGw => mingw(lookup, target),

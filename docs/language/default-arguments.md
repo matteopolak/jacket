@@ -4,7 +4,7 @@ Default values, named arguments and optional arguments.
 
 ## Default parameter values
 
-A procedure parameter may carry a default, written in its declaration. The default follows `=` after the parameter's type. A pointer parameter may default to `null`. Default arguments must be constants. The declaration below gives a parameter of type `*[..]string` a default of `null` after a `bool` parameter. [@jblow-2015-03-10-arguments-return-values, 0:02:39] [@jblow-stream-2026-06-25-delivering-value-people, 1:16:20] [@jblow-stream-2025-03-05-finishing-reading-this-long-article-then, 0:50:14] [@jblow-2015-05-08-replacing-printf-part-2, 1:57:19] [@jblow-stream-2025-04-06-delivering-value-playtesters, 0:12:34]
+A procedure parameter may carry a default, written in its declaration. The default follows `=` after the parameter's type. A pointer parameter may default to `null`. A default is an ordinary expression that is evaluated at each call that omits the argument, so it may read a variable or `context` (for example `allocator := context.allocator`). The declaration below gives a parameter of type `*[..]string` a default of `null` after a `bool` parameter. [@jblow-2015-03-10-arguments-return-values, 0:02:39] [@jblow-stream-2026-06-25-delivering-value-people, 1:16:20] [@jblow-stream-2025-03-05-finishing-reading-this-long-article-then, 0:50:14] [@jblow-2015-05-08-replacing-printf-part-2, 1:57:19] [@jblow-stream-2025-04-06-delivering-value-playtesters, 0:12:34]
 
 ```jai
 start_dumping_level_previews :: (only_newer: bool, level_names: *[..]string = null) {

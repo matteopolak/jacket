@@ -142,6 +142,31 @@ NESTED :: #string JAI
 main :: () {}
 JAI
 
+check_no_output :: () {
+    // `.NO_OUTPUT` keeps the compiler from writing an executable for that workspace; with the
+    // default output type the executable is announced.
+    for output_type: Build_Options.Output_Type.[.NO_OUTPUT, .EXECUTABLE] {
+        w := compiler_create_workspace("output-type");
+        options := get_build_options(w);
+        options.output_type = output_type;
+        options.output_executable_name = "spec_metaprogram_no_output";
+        set_build_options(options, w);
+        compiler_begin_intercept(w);
+        add_build_string("main :: () {}", w);
+        wrote := false;
+
+        while true {
+            message := compiler_wait_for_message();
+
+            if message.kind == .PHASE && (cast(*Message_Phase) message).phase == .PRE_WRITE_EXECUTABLE wrote = true;
+            if message.kind == .COMPLETE break;
+        }
+
+        compiler_end_intercept(w);
+        assert(wrote == (output_type == .EXECUTABLE), "an executable is written only when output is on");
+    }
+}
+
 check_messages_and_code :: () {
     facts, code := build("observe", TARGET);
 
@@ -222,6 +247,7 @@ check_errors_and_enforcement :: () {
 }
 
 #run check_composition();
+#run check_no_output();
 #run check_messages_and_code();
 #run check_generated_code();
 #run check_errors_and_enforcement();

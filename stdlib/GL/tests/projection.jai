@@ -1,4 +1,4 @@
-// test: skip_on(.WASM, reason = "needs OpenGL, which has no wasm target")
+// test: skip_on(.ANDROID, .WASM, reason = "needs OpenGL, which has no wasm target")
 // Root-reviewed public projection; no graphics operation for address identity.
 #import "Basic";
 G :: #import "GL";

@@ -24,4 +24,4 @@ Spread passes an existing array into a variadic procedure using `..`. Spread is 
 
 ## Restrictions
 
-A procedure can have at most one variadic parameter, and it must be the last parameter. A function with a variadic argument cannot return a variadic value. Optional arguments placed after the variadic parameter are not supported. [@jblow-stream-2021-04-28-compilerino, 2:20:30] [@jblow-stream-2021-07-02-making-thing, 1:15:22] [@jblow-stream-2021-11-01-delivering-value-people-also-tea, 3:31:21] [@jblow-stream-2019-01-29-super-stream-sunday-launcher-box, 2:23:51]
+A procedure can have at most one variadic parameter, and it must be the last parameter that has no default value. A function with a variadic argument cannot return a variadic value. Parameters with default values may follow the variadic parameter; a call that omits them uses the defaults, and they can be given by name, as in `log(format, ..args, flags = .WARNING)`. [@jblow-stream-2021-04-28-compilerino, 2:20:30] [@jblow-stream-2021-07-02-making-thing, 1:15:22] [@jblow-stream-2021-11-01-delivering-value-people-also-tea, 3:31:21] [@jblow-stream-2019-01-29-super-stream-sunday-launcher-box, 2:23:51]

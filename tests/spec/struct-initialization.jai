@@ -64,6 +64,15 @@ Defaulted_Inner :: struct {
     size := 7;
 }
 
+// An untyped array literal can initialize a typed constant.
+SMALL_NUMBERS: [3] int : [1, 2, 3];
+
+// A member marked uninitialized takes no default; the others keep theirs.
+Partly_Uninitialized :: struct {
+    kept := 12;
+    scratch: [4] int = ---;
+}
+
 make_extent :: (w: int) -> Extent {
     return { w, w * 2, { 1, 2 } };
 }
@@ -151,10 +160,14 @@ main :: () {
     assert(v.x == 8, "a literal of non-constant values in imperative code");
 
     // Array literals: untyped, typed, dynamic.
+    assert(SMALL_NUMBERS[2] == 3, "an untyped literal initializes a typed constant");
     ints := int.[10, 20, 30];
     bare: [3] int = [4, 5, 6];
 
     assert(ints.count == 3 && ints[2] == 30 && bare[0] == 4, "array literals");
+    computed := int.[count, count + 1];
+
+    assert(computed[0] == 7 && computed[1] == 8, "an array literal of non-constant values in imperative code");
     typelist := string.["a", "b"];
 
     assert(typelist[1] == "b", "typed array literal");
@@ -202,6 +215,10 @@ main :: () {
     component[0] = 1;
     component[1] = 2;
     assert(component[0] + component[1] == 3, "an uninitialized array is assignable");
+
+    partly: Partly_Uninitialized;
+
+    assert(partly.kept == 12, "a member with a default keeps it beside an uninitialized one");
 
     // A generated initializer sets the declared defaults, constants included.
     d := New(Vec3);

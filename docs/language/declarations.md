@@ -4,7 +4,7 @@ Variable declarations, compound declarations, order and globals.
 
 ## Declaration forms
 
-Each declaration ties an identifier to a value. A variable declaration lists the name first, followed by a colon, the type, an equals sign, and the initial value. Leaving out the type makes the compiler take it from the value. C-style declarations are refused, and the compiler proposes the Jai form in their place. [@jblow-2015-04-09-rewriting-dependency-system, 0:14:34] [@absolute-bajoding-2026-11-19-how-declare-variables-jai, 0:00:05] [@absolute-bajoding-2026-11-19-how-declare-variables-jai, 0:00:18] [@jblow-stream-2021-03-22-sidney-coleman-tuesdays-2, 1:20:54]
+Each declaration ties an identifier to a value. A variable declaration lists the name first, followed by a colon, the type, an equals sign, and the initial value. Leaving out the type makes the compiler take it from the value. C-style declarations are refused, and the compiler should propose the Jai form in their place (jaic does not yet: see `negative/declarations-c-style-suggestion`). [@jblow-2015-04-09-rewriting-dependency-system, 0:14:34] [@absolute-bajoding-2026-11-19-how-declare-variables-jai, 0:00:05] [@absolute-bajoding-2026-11-19-how-declare-variables-jai, 0:00:18] [@jblow-stream-2021-03-22-sidney-coleman-tuesdays-2, 1:20:54]
 
 A variable declaration may take the form `name: type;`. The compiler reports that a semicolon is expected after a declaration when a struct declaration has none. The example below declares an integer named `cbp` with no value. [@jblow-stream-2019-01-29-compiler-bug-fixin-yo6vytkxboe, 1:12:35] [@jblow-stream-2021-03-22-sidney-coleman-tuesdays-2, 2:30:16]
 
@@ -55,7 +55,7 @@ Declaring a struct on the stack runs that struct's implicit constructor. A decla
 
 A variable is tied to the scope where it is declared. A variable declared inside a procedure remains in effect until the procedure finishes. Writing a name followed by a colon creates a fresh variable, which may hide an existing variable with the same identifier. A variable placed in the `constants block` is visible from every other scope in the procedure. [@jblow-clips-2026-09-08-jonathan-blow-who-controls-open-source, 0:09:41] [@understanding-types-time-2026-11-20-learning-jai-programming-episode-4, 1:23:56] [@jblow-2017-07-27-animation-control-6, 0:24:39] [@jblow-stream-2021-11-30-documentapalooza-day-2, 2:58:41]
 
-A variable declaration is not admitted among a block's declarations and belongs in the statement part of the block. Declarations are not allowed in `while`, `do while`, `for`, or `if` at present. [@jblow-stream-2019-01-29-game-engine-programming-animation-control-4, 0:11:50] [@jblow-stream-2019-01-29-compiler-programming-polymorphism-cleanup, 1:20:01] [@jblow-stream-2021-03-22-making-gains, 4:17:38]
+A variable declaration is not admitted among a block's declarations and belongs in the statement part of the block. An `if` condition cannot hold a declaration. A `while` condition can (see control flow). [@jblow-stream-2019-01-29-game-engine-programming-animation-control-4, 0:11:50] [@jblow-stream-2019-01-29-compiler-programming-polymorphism-cleanup, 1:20:01] [@jblow-stream-2021-03-22-making-gains, 4:17:38]
 
 ## Declaration order
 
@@ -71,4 +71,4 @@ Code introduced by a `#run` directive or a metaprogram can define new global var
 
 ## Redeclaration
 
-The compiler compiles code that redeclares a name. Handling of redeclarations is not yet implemented. [@valigo-2025-02-12-jai-enterprizzze-xml-opengl-edition-part, 1:16:24]
+Declaring a name twice in one scope, in a procedure or at file scope, is an error: `x is already declared in this scope`. An inner scope may reuse an outer name and hide it. [@valigo-2025-02-12-jai-enterprizzze-xml-opengl-edition-part, 1:16:24]

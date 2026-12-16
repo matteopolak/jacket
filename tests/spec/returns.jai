@@ -28,6 +28,26 @@ type_for :: ($T: Type) -> T {
     return value;
 }
 
+// A return type marked with `$` is a compile-time value that the arguments decide.
+same_as :: (x: $T) -> $T {
+    return x;
+}
+
+// A struct returned by value is copied shallowly: a pointer member still points at the original.
+Holder :: struct {
+    target: *int;
+    tag: int;
+}
+
+pass_holder :: (h: Holder) -> Holder {
+    return h;
+}
+
+// A procedure whose result is a type can name a variable's type when run at compile time.
+type_of_flag :: (flag: bool) -> Type {
+    return ifx flag then int else float;
+}
+
 // Multiple return values: parenthesized or comma separated.
 paren_pair :: () -> (int, int) {
     return 1, 2;
@@ -49,6 +69,12 @@ take_one :: (a: int) -> int {
     return a * 10;
 }
 
+// A procedure type with several results is parenthesised when more parameters follow it.
+call_pair :: (producer: () -> (int, bool), extra: int) -> int {
+    value, flag := producer();
+    return ifx flag then value + extra else extra;
+}
+
 relay :: () -> int, bool {
     a, b := one_two();
     return a, b;
@@ -59,6 +85,11 @@ named :: (x: int) -> (doubled: int, flag: bool) {
     doubled = x * 2;
     flag = x > 0;
     return doubled, flag;
+}
+
+// Array literals and types may be default values of named return values.
+shape_defaults :: () -> (list: [2] int = .[4, 5], kind: Type = int, count := 3) {
+    return;
 }
 
 // Named values may be returned in parentheses, selecting the slots by name.
@@ -179,6 +210,17 @@ main :: () {
     #assert type_of(v) == float32;
     assert(type_for(string) == "" && type_for(int) == 0, "a return type given by a compile-time value");
 
+    assert(same_as(5) == 5 && same_as("s") == "s", "a return type marked with a dollar sign");
+    target := 7;
+    original := Holder.{ target = *target, tag = 1 };
+    copied := pass_holder(original);
+
+    original.tag = 2;
+    assert(copied.target == *target && copied.tag == 1, "a returned struct is a shallow copy");
+    typed: #run type_of_flag(true) = 3;
+
+    #assert type_of(typed) == int;
+
     // Multiple return values.
     a, b := paren_pair();
     c, d := comma_pair();
@@ -189,6 +231,7 @@ main :: () {
     first, _ := one_two();
     only_first := take_one(first);
     just_one, second := relay();
+    assert(call_pair(one_two, 4) == 5, "a parenthesised result list in a parameter type");
 
     assert(first == 1 && only_first == 10 && just_one == 1 && second, "ignoring values and relaying them");
     ignored := paren_pair();
@@ -196,6 +239,9 @@ main :: () {
     assert(ignored == 1, "a caller may use only the first value");
 
     // Named return values.
+    list, kind, count := shape_defaults();
+
+    assert(list[0] == 4 && list[1] == 5 && kind == int && count == 3, "array literals and types as defaults");
     dd, ff := named(4);
 
     assert(dd == 8 && ff, "named values");

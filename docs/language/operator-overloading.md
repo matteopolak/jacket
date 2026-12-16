@@ -4,7 +4,7 @@ Defining operators for your own types.
 
 ## Declaring an overload
 
-An overload begins with `operator`, followed by the operator's name; the rest is written like a procedure. The header then gives its parameters and its result type. Each operator is represented by an identifier; `+` is represented by `plus`. Quoting a procedure's name lets the procedure act as a unary operator or a binary operator. [@jblow-2016-08-23-demo-operator-overloading, 0:03:08] [@jblow-stream-2020-07-23-compiler-lets-fixing-bugs-found-by, 1:15:27] [@jblow-2020-03-30-discussion-making-programming-language-parsers, 2:02:03] [@jblow-stream-2021-11-27-compiler-enhancement-short-morning-stream, 1:07:30] [@jblow-stream-2019-09-04-compiler-progress-report, 0:40:52]
+An overload begins with `operator`, followed by the operator itself (`operator +`, `operator []`, `operator +=`); the rest is written like a procedure: a parameter list and a result type. [@jblow-2016-08-23-demo-operator-overloading, 0:03:08] [@jblow-stream-2020-07-23-compiler-lets-fixing-bugs-found-by, 1:15:27] [@jblow-2020-03-30-discussion-making-programming-language-parsers, 2:02:03] [@jblow-stream-2021-11-27-compiler-enhancement-short-morning-stream, 1:07:30] [@jblow-stream-2019-09-04-compiler-progress-report, 0:40:52]
 
 ## Overloadable operators
 
@@ -23,7 +23,7 @@ v := va + vb;
 
 ## Overload selection
 
-When an operator is used, the compiler first checks for one of the two operators and, if no overload is found, checks the other. If `operator plus equals` and `operator plus` both exist, the more specific of the two is selected. Declaring `operator ==` at global scope does not make it visible to other code automatically. [@jblow-stream-2019-11-06-chillaxed-compiler-working-stream, 0:47:34] [@jblow-stream-2021-11-27-compiler-enhancement-short-morning-stream, 1:07:35] [@jblow-stream-2023-05-03-compiler-q-plus-chai-ice-cream, 1:13:34]
+For a compound assignment such as `a += b`, the compiler first looks for an `operator +=` that fits and, if there is none, uses `operator +`. If both exist, `operator +=` is selected. Likewise `!=` falls back to `==`. Declaring `operator ==` at global scope does not make it visible to other code automatically. [@jblow-stream-2019-11-06-chillaxed-compiler-working-stream, 0:47:34] [@jblow-stream-2021-11-27-compiler-enhancement-short-morning-stream, 1:07:35] [@jblow-stream-2023-05-03-compiler-q-plus-chai-ice-cream, 1:13:34]
 
 ## Evaluation
 
@@ -31,4 +31,4 @@ Procedure-call rules govern an overloaded operator, because overloads are implem
 
 ## Equality
 
-Overloads of `==` do not call constructors or destructors. Overloading `==` on struct types is not currently supported. [@jblow-stream-2019-01-29-demo-constructors-destructors, 1:27:08] [@jblow-stream-2023-07-13-treemap-viewer-part-5-short-stream, 0:05:32]
+Overloads of `==` do not call constructors or destructors. `operator ==` on a struct type works like any other overload, and `!=` uses it. [@jblow-stream-2019-01-29-demo-constructors-destructors, 1:27:08] [@jblow-stream-2023-07-13-treemap-viewer-part-5-short-stream, 0:05:32]

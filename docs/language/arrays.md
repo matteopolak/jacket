@@ -54,7 +54,7 @@ Mutable and immutable slices are distinct types. A resizable array is automatica
 
 Square brackets subscript an array, and the result of a subscript has the element type of the array. A subscript parses as a binary operation: the subscripted value appears on the left and the index on the right. Arrays provide an overload of `[]`, and each index operation invokes that operator function. [@jblow-stream-2020-06-22-programming-discussion-making-programming, 4:43:52] [@jblow-2024-01-26-discussion-casey-muratori-about-how-easy, 0:53:26] [@tsoding-daily-2023-08-08-wait-but-whos-debugging-debugger, 0:49:46]
 
-The `[]` form is reserved for arrays and not for pointers. Subscripting through a pointer is permitted only when the target can be subscripted, and the compiler verifies this. Before overload resolution, the compiler verifies that a subscript is an integer. An attempt to subscript a value that is not an array is reported as an error, as the example below shows. [@reddit-2022-10-21-syntax-proposal-dereferencing-i-know-it6ktvp] [@jblow-stream-2019-01-29-christmastream-compiler-programming-1, 9:15:58] [@jblow-stream-2021-03-21-compiler-programming, 4:12:26] [@jblow-stream-2021-03-21-spooky-halloween-documentating-snacks-starring, 0:20:26]
+A pointer to an element, such as the `data` of a string, can be subscripted too: the index counts elements from the pointer. Before overload resolution, the compiler verifies that a subscript is an integer. An attempt to subscript a value that is not an array is reported as an error, as the example below shows. [@reddit-2022-10-21-syntax-proposal-dereferencing-i-know-it6ktvp] [@jblow-stream-2019-01-29-christmastream-compiler-programming-1, 9:15:58] [@jblow-stream-2021-03-21-compiler-programming, 4:12:26] [@jblow-stream-2021-03-21-spooky-halloween-documentating-snacks-starring, 0:20:26]
 
 ```jai
 prev_row :: [100] int; prev_row[0] = 1;
@@ -66,7 +66,7 @@ A constant index into an array is resolved, at compile time, to the element's re
 
 ## Value semantics
 
-Arrays have value semantics: an assignment duplicates the elements. Passing an array to a procedure copies its data, and the original is not shared. A fixed-size array is not usable as a direct procedure argument. [@jblow-stream-rescuing-sidney-coleman-from-purgatory-3, 2:27:14] [@jblow-clips-2026-11-20-jonathan-blow-why-cs-declaration-syntax, 0:08:51] [@judah-2024-07-03-random-compile-time-bindings-generator-jai, 0:05:18]
+Arrays have value semantics: an assignment duplicates the elements. A fixed-size array passed to a parameter of the same fixed-size type is copied, and the procedure cannot change it. A fixed-size array passed to an array view parameter is not copied: the view reads and writes the caller's elements. [@jblow-stream-rescuing-sidney-coleman-from-purgatory-3, 2:27:14] [@jblow-clips-2026-11-20-jonathan-blow-why-cs-declaration-syntax, 0:08:51] [@judah-2024-07-03-random-compile-time-bindings-generator-jai, 0:05:18]
 
 ## Element construction and destruction
 
@@ -90,4 +90,4 @@ Bounds checking is active by default, and array bounds checks occur on all platf
 
 The checks may be disabled, or put into a fatal reporting mode. The array bounds check system cannot be hooked into. [@jblow-stream-2019-09-04-compiler-pro-gramming-important-safety-features, 2:04:14] [@jblow-stream-2022-07-11-bananas-resurrection, 3:11:06]
 
-The `noArrayBoundsCheck` directive switches off array bounds checking. Its scope is either a single expression, placed ahead of a subscript, or a whole block. The effect is fixed by source position rather than at run time, so the directive adds no run-time cost. [@jblow-2015-08-05-demo-bounds-check-here-strings-overloading, 0:06:07] [@jblow-2015-08-05-demo-bounds-check-here-strings-overloading, 0:12:08]
+The `#no_abc` directive switches off array bounds checking. Its scope is either a single expression, placed ahead of a subscript, or a whole block. The effect is fixed by source position rather than at run time, so the directive adds no run-time cost. [@jblow-2015-08-05-demo-bounds-check-here-strings-overloading, 0:06:07] [@jblow-2015-08-05-demo-bounds-check-here-strings-overloading, 0:12:08]

@@ -53,6 +53,15 @@ read_past_in_return :: (view: [] int) -> int {
     return #no_abc view[view.count];
 }
 
+// Value semantics: a fixed-size parameter gets a copy and a view parameter shares the caller's elements.
+read_fixed :: (values: [3] int) -> int {
+    return values[0] + values[2];
+}
+
+write_view :: (values: [] int) {
+    values[0] = 9;
+}
+
 identity :: (x: int) -> int {
     return x;
 }
@@ -170,6 +179,18 @@ main :: () {
     wrapped_copy := wrapped;
     wrapped_copy.items[3] = 0;
     assert(wrapped.items[3] == 4);
+
+    // A fixed-size array goes to a fixed-size parameter as a copy and to a view parameter as a view.
+    shared := int.[1, 2, 3];
+
+    assert(read_fixed(shared) == 4);
+    write_view(shared);
+    assert(shared[0] == 9 && read_fixed(shared) == 12);
+
+    // Subscripting a pointer to an element counts elements from the pointer.
+    word := "abc";
+
+    assert(word.data[1] == #char "b" && type_of(word.data[0]) == u8);
 
     // Elements of a global array are initialised before main.
     assert(global_splashes[2].strength == 3 && global_splashes[0].angle == 1.5);

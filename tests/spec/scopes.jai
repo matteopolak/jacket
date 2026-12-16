@@ -1,6 +1,19 @@
 // Conformance for docs/language/scopes.md.
 #import "Basic";
 using SP :: #import "Scope_Pack";
+using Mth :: #import "Math";
+
+// A name the program declares wins over the same name an import exports; the import stays
+// reachable through its namespace.
+PI :: 3;
+
+sqrt :: (x: float) -> float {
+    return -1;
+}
+
+Vector2 :: struct {
+    tag: int;
+}
 
 // Global scope: declarations are not stack variables, and their order does not matter.
 counter := 0;
@@ -107,6 +120,12 @@ main :: () {
 
     assert(color == .GREEN && color == Color.GREEN, "a unary dot with a known enum type");
 
+    // The program's own names win over an import's.
+    own: Vector2;
+
+    assert(PI == 3 && Mth.PI > 3.0 && sqrt(4) == -1 && Mth.sqrt(4.0) == 2.0, "own declaration wins over an import");
+    assert(type_of(own.tag) == int, "an own type wins over an imported type");
+
     // Overloads.
     assert(describe(1) == "int" && describe("s") == "string", "overloads in one scope");
 
@@ -119,6 +138,10 @@ main :: () {
     }
 
     assert(double(n) == 4, "a procedure defined before its use");
+    assert(triple(n) == 6, "a procedure of the scope may also be called before its declaration");
+    triple :: (x: int) -> int {
+        return x * 3;
+    }
 
     FIRST :: 3;
     SECOND :: FIRST + 1;

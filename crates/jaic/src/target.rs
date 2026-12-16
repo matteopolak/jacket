@@ -36,6 +36,11 @@ pub enum TargetCpu {
     Wasm,
 }
 
+/// The Android API level programs are built for: the oldest release that has the Vulkan and
+/// native-activity interfaces jaic's Android modules use. Every Android triple carries it
+/// (`aarch64-unknown-linux-android24`).
+pub const ANDROID_API_LEVEL: u32 = 24;
+
 /// The names `-os` accepts.
 pub const OS_NAMES: [&str; 6] = ["linux", "windows", "macos", "wasm", "android", "none"];
 
@@ -425,7 +430,16 @@ impl Target {
         {
             (TargetOs::MacOS, TargetAbi::Apple)
         } else if parts.contains(&"linux") && parts.iter().any(|p| p.starts_with("android")) {
-            // `aarch64-linux-android21`: Android is 64-bit here.
+            // `aarch64-linux-android24`: Android is 64-bit here.
+            if let Some(level) = parts.iter().find_map(|p| p.strip_prefix("android"))
+                && !level.is_empty()
+                && level != ANDROID_API_LEVEL.to_string()
+            {
+                return Err(format!(
+                    "unsupported Android API level in `{triple}`: jaic builds for API level {ANDROID_API_LEVEL}"
+                ));
+            }
+
             if !matches!(cpu, TargetCpu::X64 | TargetCpu::Arm64) {
                 return Err(format!(
                     "unsupported target CPU in `{triple}`: Android is built for x86_64 and aarch64"
@@ -684,7 +698,9 @@ impl std::fmt::Display for Target {
             (TargetOs::Linux, TargetAbi::Gnu) => "unknown-linux-gnu",
             (TargetOs::Linux, TargetAbi::Musl) => "unknown-linux-musl",
             (TargetOs::Linux, _) => "unknown-linux",
-            (TargetOs::Android, _) => "unknown-linux-android21",
+            (TargetOs::Android, _) => {
+                return write!(f, "{arch}-unknown-linux-android{ANDROID_API_LEVEL}");
+            }
             (TargetOs::None, _) => "none-elf",
             (TargetOs::Wasm, _) => unreachable!("a wasm OS has a wasm CPU"),
         };
@@ -737,7 +753,12 @@ impl Selection {
                 host_os == TargetOs::Windows,
             ))),
             _ if !native => Ok(None),
-            TargetOs::Android => Err("building for Android is not supported yet: -os android only checks programs".into()),
+            TargetOs::Android if matches!(cpu, TargetCpu::X64 | TargetCpu::Arm64) => {
+                Ok(Some(Target::new(TargetOs::Android, cpu)))
+            }
+            TargetOs::Android => {
+                Err("Android is built for x64 and arm64: pass -cpu x64 or -cpu arm64".into())
+            }
             TargetOs::Wasm => Ok(Some(Target::wasi())),
             _ => Err("native cross-compilation is only supported for -os windows and -os wasm; pass -target <triple> for others".into()),
         }
@@ -816,8 +837,8 @@ mod tests {
         assert!(OS_NAMES.contains(&"android"));
 
         for (triple, cpu) in [
-            ("aarch64-linux-android21", TargetCpu::Arm64),
-            ("x86_64-linux-android21", TargetCpu::X64),
+            ("aarch64-linux-android24", TargetCpu::Arm64),
+            ("x86_64-linux-android", TargetCpu::X64),
         ] {
             let target = Target::parse(triple).unwrap();
 
@@ -827,6 +848,15 @@ mod tests {
         }
 
         assert!(Target::parse("armv7-linux-androideabi").is_err());
+        assert!(
+            Target::parse("aarch64-linux-android21")
+                .unwrap_err()
+                .contains("API level 24")
+        );
+        assert_eq!(
+            Target::parse("x86_64-linux-android").unwrap().to_string(),
+            "x86_64-unknown-linux-android24"
+        );
 
         let mut options = Options::host();
 
@@ -838,6 +868,30 @@ mod tests {
         assert_eq!(
             (options.os(), options.cpu()),
             (TargetOs::Android, TargetCpu::Arm64)
+        );
+    }
+
+    #[test]
+    fn an_android_build_is_native_for_both_cpus() {
+        let build = |cpu| {
+            Selection {
+                os: Some(TargetOs::Android),
+                cpu,
+                triple: None,
+            }
+            .build_target(TargetOs::Linux, TargetCpu::X64, true)
+        };
+
+        assert_eq!(
+            build(Some(TargetCpu::Arm64)).unwrap().unwrap().to_string(),
+            "aarch64-unknown-linux-android24"
+        );
+        // Without `-cpu`, the x64 default every other OS has, which runs in the emulator.
+        assert_eq!(build(None).unwrap().unwrap().cpu, TargetCpu::X64);
+        assert!(
+            build(Some(TargetCpu::X86))
+                .unwrap_err()
+                .contains("-cpu arm64")
         );
     }
 

@@ -33,6 +33,8 @@ a_string :: "Hello, Sailor!";
 
 ## Relative-pointer strings
 
+jaic does not implement relative pointers yet: `~` is rejected by the parser, so the rule below describes Jai but is not checked by the spec tests.
+
 Values of type `string~s8` are equivalent to structs whose data member has type `pointer~s8 u8` and whose count member has type `s8`. The example below shows the declaration of an array of three such values. [@jblow-stream-2022-01-10-delivering-value-people, 1:37:01] [@jblow-stream-2022-01-10-delivering-value-people, 1:36:10]
 
 ```jai
@@ -41,7 +43,7 @@ strings: [3] string~s8;
 
 ## Format strings and interpolation
 
-Format strings mark each value position with a bare `%`, and the C `%s` convention is not used. The compiler checks each `print` format string at compile time and rejects a call whose argument count is wrong. The language has no built-in string interpolation, but a user can implement interpolation as a macro. [@jblow-2017-01-31-game-engine-programming-console-commands-cool, 0:29:12] [@tsoding-daily-2026-02-28-library-so-bad-they-created-language, 1:05:17] [@jblow-stream-2025-03-17-documentholio, 1:31:20]
+Format strings mark each value position with a bare `%`, and the C `%s` convention is not used. The compiler checks each `print` format string at compile time and warns about a call whose argument count is wrong; a call that still runs with too few arguments prints an error message for the missing value at run time. The language has no built-in string interpolation, but a user can implement interpolation as a macro. [@jblow-2017-01-31-game-engine-programming-console-commands-cool, 0:29:12] [@tsoding-daily-2026-02-28-library-so-bad-they-created-language, 1:05:17] [@jblow-stream-2025-03-17-documentholio, 1:31:20]
 
 Each `%` in a print format string takes the next argument, and `%0` acts exactly as a bare `%` does. The example below shows that `%0` and `%` each consume one argument. [@jblow-stream-2025-03-17-documentholio, 1:26:54]
 

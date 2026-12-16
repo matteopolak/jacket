@@ -184,3 +184,19 @@ main :: () { p: P; for p { } }",
         "{text}"
     );
 }
+
+#[test]
+fn an_array_of_the_wrong_kind_is_noted() {
+    let (d, text) = rendered(
+        "p :: (a: *[..] $T, x: T) {}
+p :: (a: s32, b: s32, c: s32) {}
+main :: () { v: [] s64; p(*v, 4); }",
+    );
+
+    assert!(
+        notes(&d)
+            .iter()
+            .any(|n| n.starts_with("array kind mismatch with")),
+        "{text}"
+    );
+}

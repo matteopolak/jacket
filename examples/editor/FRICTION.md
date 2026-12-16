@@ -20,7 +20,7 @@ Modules used: Basic, Math, Hash_Table, Flat_Pool, File, File_Utilities, File_Wat
 ## Library design notes
 
 - Fixed by "feat(ui): warn about focusable widgets laid out with no size": a `text_editor` needs every ancestor column to `grow`; a zero-size focusable now logs a warning once, naming its role, label and key.
-- Fixed by "fix(ui): show queued input in the frame that applies it": scripted input needed two frames; `frame` now builds a second time after a frame with input, so one `frame` shows the result.
+- Fixed by "fix(ui): show queued input in the frame that applies it": scripted input needed two frames. After the signal rewrite `frame` applies input and then flushes the effects it made stale, so one `frame` shows the result without building twice.
 - Typing ahead of a focus change: the search field must be clicked before text reaches it; shortcuts that open a field do not focus it yet.
 
 ## Tooling
@@ -30,7 +30,7 @@ Modules used: Basic, Math, Hash_Table, Flat_Pool, File, File_Utilities, File_Wat
 
 ## Fixed in the combined editor
 
-- "fix(ui): retain editor marks until frame painting": stack-local diagnostic/search mark arrays outlived the build callback. UI now snapshots them in the frame allocator; a mutation-after-declaration regression and the wave test cover the lifetime.
+- "fix(ui): retain editor marks until frame painting": stack-local diagnostic/search mark arrays outlived the build callback. Superseded by the signal rewrite: the marks are copied into the `Text_Edit` by `set_marks` and no frame allocator exists.
 
 - "fix(ui): render diagnostic underlines as clipped waves": underlines now match their documented wave shape and clip to the viewport; headless display-list tests cover them.
 - "feat(ui): cache proportional font kerning in text layout": measuring, drawing, selection and hit-testing share cached pair adjustments; real Arial and MONO tests cover the policy.
@@ -50,3 +50,6 @@ Modules used: Basic, Math, Hash_Table, Flat_Pool, File, File_Utilities, File_Wat
 - The fallback Save As prompt writes the entered path directly, without native overwrite confirmation.
 - AppKit activation is denied in this sandbox. Native menu/dialog appearance, Japanese/Chinese input, candidate selection and screen geometry need a desktop session. Windows and Linux runtime behavior is unverified on this Mac.
 - File-watcher directory registration is denied here; smoke explicitly invalidates the tree. Native watcher delivery remains unverified. GPU screenshot checks are optional and no successful rendered appearance is claimed.
+- The text editor widget has no notification for caret or selection moves, and `on_change` misses edits made through `Text_Edit` calls. The editor wraps the widget node's `on_input` to keep per-document version and caret signals; a `Text_Edit` signal for both would remove the wrapper.
+- `each` builds a new row before it disposes the old one, so a row keyed to rebuild around the same `Text_Edit` trips the one-editor assertion. The pane under the tabs is a small effect that builds into a fragment, which disposes first.
+- `show` takes a bool; rebuilding a region when a value changes (here the document and the line-number setting) needs its own effect.

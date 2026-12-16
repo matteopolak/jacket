@@ -61,6 +61,11 @@ check_getting_nodes :: () {
 
     assert(found_root && literals == 3, "the flat array holds the root and every literal");
 
+    // Syntax tree nodes: every node keeps a pointer to its load, and its source position.
+    all_loaded := true;
+    for nodes if it.enclosing_load == null || it.l0 < 1 all_loaded = false;
+    assert(all_loaded && root.enclosing_load == nodes[0].enclosing_load, "each node records the file it was loaded from");
+
     // Each call returns a copy that may be modified destructively.
     _, first := compiler_get_nodes(SAMPLE);
     for first {
@@ -111,6 +116,12 @@ check_workspace_edit :: () {
         if message.kind == .TYPECHECKED {
             for tc: (cast(*Message_Typechecked) message).procedure_bodies {
                 if !tc.expression.header || tc.expression.header.name != "original_target" || edited continue;
+
+                // The tree of a type-checked procedure carries the result type of each expression.
+                ret := cast(*Code_Return) tc.expression.block.statements[0];
+                sum := ret.arguments_unsorted[0].expression;
+
+                assert(sum.kind == .BINARY_OPERATOR && sum.type == type_info(s64), "a node records its own result type");
 
                 prefix := compiler_get_nodes(#code {
                     hits += 1;

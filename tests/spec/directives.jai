@@ -9,6 +9,11 @@ Aligned :: struct {
     c: u8;
 }
 
+// The largest alignment #align accepts is 4096.
+Page_Aligned :: struct {
+    a: u8 #align 4096;
+}
+
 // Assertions: a true condition passes, with or without a message, and an assertion can sit
 // inside a struct.
 #assert size_of(u32) == 4;
@@ -82,6 +87,20 @@ kept: int #no_reset = 9;
 Noted :: struct @Whatever @"free text" {
     a: int; @Unknown
     b: int; @First @Second
+}
+
+// Note syntax: the text ends at whitespace, a bracket group runs to its closing bracket spaces
+// included, and `,` is part of the text.
+Note_Syntax :: struct {
+    a: int; @note(hello world)
+    b: int; @Slider,0,1,1
+    c: int; @first @second(x y) @third[1 2]
+    d: int;
+}
+
+// A note can end a parameter list: the `)` closes no bracket the note opened.
+hidden_note :: (x: int @hidden) -> int {
+    return x;
 }
 
 Plain :: struct {
@@ -198,6 +217,16 @@ main :: () {
     assert(info.notes.count == 2 && info.notes[0] == "Whatever" && info.notes[1] == "free text");
     assert(info.members[0].notes.count == 1 && info.members[0].notes[0] == "Unknown");
     assert(info.members[1].notes.count == 2 && info.members[1].notes[1] == "Second");
+
+    // Note text and groups.
+    syntax := type_info(Note_Syntax);
+
+    assert(syntax.members[0].notes.count == 1 && syntax.members[0].notes[0] == "note(hello world)");
+    assert(syntax.members[1].notes.count == 1 && syntax.members[1].notes[0] == "Slider,0,1,1");
+    assert(syntax.members[2].notes.count == 3 && syntax.members[2].notes[1] == "second(x y)" && syntax.members[2].notes[2] == "third[1 2]");
+    assert(syntax.members[3].notes.count == 0);
+    assert(hidden_note(4) == 4);
+    assert(size_of(Page_Aligned) == 4096);
 
     wave := type_info(Wave);
     has_skip := false;

@@ -58,6 +58,23 @@ Reflected :: struct {
     value: int;
 }
 
+// Size and diagnostics: `#type_info_none` drops the members' type info; `#type_info_no_size_complaint` is accepted.
+Hidden_Members :: struct #type_info_none {
+    secret := 1;
+}
+
+Large_Info :: struct #type_info_no_size_complaint {
+    first := 1;
+    second: [4] int;
+}
+
+// Availability: whatever works at run time works at compile time.
+check_at_compile_time :: () {
+    assert(type_info(Point3).members.count == 3 && type_info(Point3).name == "Point3", "type info at compile time");
+}
+
+#run check_at_compile_time();
+
 only_in_table :: struct {
     q: u16;
 }
@@ -136,6 +153,9 @@ main :: () {
     r: Reflected;
 
     assert(r.mode == .LIGHT && type_of(r.mode) == Shade, "type_of in a field declaration");
+    value_info := cast(*Type_Info_Struct) type_info(type_of(r));
+
+    assert(value_info.name == "Reflected" && value_info.members.count == 2, "the type info of a value goes through its type");
 
     // Reflection: members, polymorph parameters, notes, using flags.
     m := type_info(Derived).members;
@@ -162,6 +182,12 @@ main :: () {
     for get_runtime_info().type_table if it == cast(*Type_Info) type_info(Box(u8, 5)) late = true;
 
     assert(late, "the type table contains a polymorph instance");
+
+    // Size and diagnostics.
+    hidden: Hidden_Members;
+
+    assert(type_info(Hidden_Members).members.count == 0 && hidden.secret == 1, "#type_info_none removes the members' type info");
+    assert(type_info(Large_Info).members.count == 2, "#type_info_no_size_complaint keeps the members");
 
     // No new types at run time; values of any carry their record.
     value: Any = 5;

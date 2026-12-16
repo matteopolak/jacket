@@ -5,7 +5,7 @@ Scans docs/**/*.md (whole files, plus relative link targets), the workflows and 
 .github/ (whole files) and the leading comment block of
 tools/**/*.{py,sh,ts}, Justfile, .githooks/*, fuzz/jai.dict and editors/*/*.yaml. A mention is a
 token that starts with a top-level repo folder (`tools/x.py`, `docs/tools/y.md`). Tokens with a glob,
-placeholder or variable are skipped, as are paths under GENERATED (build products, fetched corpora)
+placeholder or variable are skipped, as are paths under GENERATED or a project's target/ folder (build products, fetched corpora)
 and the ALLOW set (mentions of files that only exist in a user's checkout).
 
 Two more checks keep the docs honest. A backticked `crate::path::Item` in docs/**/*.md (`jaic::progress::mode`,
@@ -97,8 +97,12 @@ def header(text, slashes=False):
 
 
 def skipped(rel):
+    # A project's own output folder (`examples/x/target/...`) is a build product too.
     return (
-        any(c in SKIP_CHARS for c in rel) or rel.startswith(GENERATED) or rel in ALLOW
+        any(c in SKIP_CHARS for c in rel)
+        or rel.startswith(GENERATED)
+        or "/target/" in rel
+        or rel in ALLOW
     )
 
 

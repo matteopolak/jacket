@@ -15,8 +15,8 @@ pub const COLOR_NAMES: &[&str] = &["--color"];
 #[allow(clippy::doc_markdown, clippy::duplicated_attributes)]
 #[derive(Clone, Debug, Default, Args)]
 pub struct SharedFlags {
-    /// target OS: linux, windows, macos or wasm
-    #[arg(name = "-os", value = "os", needs = "an OS name: linux, windows, macos or wasm", parse = read_os, tag = "target", section = "Program")]
+    /// target OS: linux, windows, macos, wasm or android
+    #[arg(name = "-os", value = "os", needs = "an OS name: linux, windows, macos, wasm or android", parse = read_os, tag = "target", section = "Program")]
     pub os: Option<TargetOs>,
     /// target CPU: x64 or arm64
     #[arg(name = "-cpu", value = "cpu", needs = "a CPU name: x64 or arm64", parse = read_cpu, tag = "target")]
@@ -173,7 +173,7 @@ mod tests {
         assert!(parse(&["--color", "sometimes"]).is_err());
         assert_eq!(
             parse(&["-os"]).unwrap_err().message,
-            "`-os` needs an OS name: linux, windows, macos or wasm"
+            "`-os` needs an OS name: linux, windows, macos, wasm or android"
         );
     }
 
