@@ -304,6 +304,8 @@ fn a_run_in_a_branch_only_the_target_takes_stays_on_the_target() {
     }
 }
 
+// The fixture calls `sysconf`, which only a Unix host's C library has.
+#[cfg(unix)]
 #[test]
 fn a_run_on_the_target_compiler_asks_the_hosts_c_library_with_the_targets_constants() {
     // `get_number_of_processors` calls `sysconf` with the target's `_SC_NPROCESSORS_ONLN`, a

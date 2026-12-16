@@ -11,13 +11,17 @@
 //! let run = run_on_terminal(&mut echo, Size::new(24, 80), None);
 //! assert_eq!(screen(&run.output), ["hi"]);
 //! ```
-use std::os::fd::OwnedFd;
-use std::process::{Command, ExitStatus, Stdio};
-use std::time::Duration;
+use std::process::ExitStatus;
 
-use rustix::fs::{Mode, OFlags};
-use rustix::pty::{OpenptFlags, grantpt, openpt, ptsname, unlockpt};
-use rustix::termios::{Winsize, tcsetwinsize};
+#[cfg(unix)]
+mod unix;
+#[cfg(unix)]
+pub use unix::{run_on_terminal, run_with_stdout};
+
+#[cfg(windows)]
+mod windows;
+#[cfg(windows)]
+pub use windows::{run_on_terminal, run_with_stdout};
 
 /// A terminal's size in character cells.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -34,15 +38,6 @@ impl Size {
             cols,
         }
     }
-
-    fn winsize(self) -> Winsize {
-        Winsize {
-            ws_row: self.rows,
-            ws_col: self.cols,
-            ws_xpixel: 0,
-            ws_ypixel: 0,
-        }
-    }
 }
 
 /// What a program wrote to its terminal.
@@ -54,86 +49,10 @@ pub struct Run {
     pub output: Vec<u8>,
 }
 
-/// Runs `command` with its standard input, output and error on a new terminal of `size`. After
-/// the delay, if given, the terminal is resized, as a window drag does.
-///
-/// # Panics
-/// When the terminal cannot be made or the program cannot start.
-#[must_use]
-pub fn run_on_terminal(command: &mut Command, size: Size, resize: Option<(Duration, Size)>) -> Run {
-    run_with_stdout(command, size, resize, None)
-}
-
-/// [`run_on_terminal`] with the program's standard output somewhere else (`Some`): a file or a
-/// pipe, as when a build's output is redirected while its errors still go to the terminal.
-///
-/// # Panics
-/// When the terminal cannot be made or the program cannot start.
-#[must_use]
-pub fn run_with_stdout(
-    command: &mut Command,
-    size: Size,
-    resize: Option<(Duration, Size)>,
-    stdout: Option<Stdio>,
-) -> Run {
-    let master = openpt(OpenptFlags::RDWR | OpenptFlags::NOCTTY).expect("a pseudo-terminal");
-
-    grantpt(&master).unwrap();
-    unlockpt(&master).unwrap();
-    let name = ptsname(&master, Vec::new()).unwrap();
-    let slave = rustix::fs::open(
-        name.as_c_str(),
-        OFlags::RDWR | OFlags::NOCTTY | OFlags::CLOEXEC,
-        Mode::empty(),
-    )
-    .unwrap();
-
-    tcsetwinsize(&slave, size.winsize()).unwrap();
-    let copy = |fd: &OwnedFd| Stdio::from(fd.try_clone().unwrap());
-
-    command
-        .stdin(copy(&slave))
-        .stdout(stdout.unwrap_or_else(|| copy(&slave)))
-        .stderr(copy(&slave));
-    let mut child = command.spawn().expect("the program starts");
-
-    // The program's side is the only one left open (the command held copies too): the master
-    // reads until the program and its children close it.
-    command
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null());
-    drop(slave);
-
-    if let Some((after, size)) = resize {
-        let master = master.try_clone().unwrap();
-
-        std::thread::spawn(move || {
-            std::thread::sleep(after);
-            let _ = tcsetwinsize(&master, size.winsize());
-        });
-    }
-
-    let mut output = Vec::new();
-    let mut buffer = [0u8; 8192];
-
-    while let Ok(n) = rustix::io::read(&master, &mut buffer) {
-        if n == 0 {
-            break;
-        }
-
-        output.extend_from_slice(&buffer[..n]);
-    }
-
-    Run {
-        status: child.wait().unwrap(),
-        output,
-    }
-}
-
 /// The lines a terminal shows after `bytes`, without colours: a carriage return goes back to the
-/// start of the line, `ESC [ n A` up, `ESC [ K` clears to the end of the line and `ESC [ J` to
-/// the end of the screen. Trailing blank lines are dropped.
+/// start of the line; `ESC [ n A`, `B`, `C`, `D`, `G` and `H` move the cursor, `ESC [ K` clears
+/// to the end of the line and `ESC [ J` to the end of the screen (`2J` all of it). Other control
+/// codes, and titles (`ESC ]`), are skipped. Trailing blank lines are dropped.
 #[must_use]
 pub fn screen(bytes: &[u8]) -> Vec<String> {
     let text = String::from_utf8_lossy(bytes);
@@ -144,39 +63,76 @@ pub fn screen(bytes: &[u8]) -> Vec<String> {
     while let Some(c) = chars.next() {
         match c {
             '\r' => col = 0,
-            '\n' => {
-                row += 1;
-
-                if row == rows.len() {
-                    rows.push(Vec::new());
-                }
-            }
+            '\n' => row += 1,
             '\x1b' if chars.peek() == Some(&'[') => {
                 chars.next();
                 let mut params = String::new();
 
-                while let Some(&p) = chars.peek() {
-                    if p.is_ascii_digit() || p == ';' || p == '?' {
-                        params.push(p);
-                        chars.next();
-                    } else {
-                        break;
-                    }
+                while let Some(p) =
+                    chars.next_if(|p| p.is_ascii_digit() || matches!(p, ';' | '?' | '>' | '='))
+                {
+                    params.push(p);
                 }
 
-                let n: usize = params.parse().unwrap_or(1);
+                let Some(last) = chars.next() else {
+                    break;
+                };
 
-                match chars.next() {
-                    Some('A') => row = row.saturating_sub(n),
-                    Some('K') => rows[row].truncate(col),
-                    Some('J') => {
-                        rows[row].truncate(col);
-                        rows.truncate(row + 1);
+                if params.starts_with(['?', '>', '=']) {
+                    continue;
+                }
+
+                let numbers: Vec<Option<usize>> =
+                    params.split(';').map(|part| part.parse().ok()).collect();
+                let first = numbers.first().copied().flatten();
+                let amount = first.unwrap_or(1).max(1);
+
+                while rows.len() <= row {
+                    rows.push(Vec::new());
+                }
+
+                match last {
+                    'A' => row = row.saturating_sub(amount),
+                    'B' => row += amount,
+                    'C' => col += amount,
+                    'D' => col = col.saturating_sub(amount),
+                    'G' => col = amount - 1,
+                    'H' | 'f' => {
+                        row = amount - 1;
+                        col = numbers.get(1).copied().flatten().unwrap_or(1).max(1) - 1;
+                    }
+                    'K' => match first.unwrap_or(0) {
+                        0 => rows[row].truncate(col),
+                        _ => rows[row].clear(),
+                    },
+                    'J' => {
+                        if first.unwrap_or(0) == 0 {
+                            rows[row].truncate(col);
+                            rows.truncate(row + 1);
+                        } else {
+                            rows.clear();
+                            rows.push(Vec::new());
+                        }
                     }
                     _ => {}
                 }
             }
+            '\x1b' if chars.peek() == Some(&']') => {
+                // A title or another operating-system command: up to BEL or `ESC \`.
+                while let Some(c) = chars.next() {
+                    if c == '\x07' || (c == '\x1b' && chars.next_if_eq(&'\\').is_some()) {
+                        break;
+                    }
+                }
+            }
+            '\x1b' => {
+                chars.next();
+            }
             c => {
+                while rows.len() <= row {
+                    rows.push(Vec::new());
+                }
+
                 if rows[row].len() <= col {
                     rows[row].resize(col + 1, ' ');
                 }
@@ -209,5 +165,30 @@ mod tests {
         assert_eq!(screen(b"spinner\x1b[K\rline\x1b[K\r\n"), ["line"]);
         assert_eq!(screen(b"a\r\nb\r\n\x1b[2A\x1b[Jc\r\n"), ["c"]);
         assert_eq!(screen(b"abc\rx"), ["xbc"]);
+        assert_eq!(screen(b"old\x1b[2J\x1b[Hnew"), ["new"]);
+        assert_eq!(screen(b"\x1b]0;title\x07\x1b[?25l\x1b[2;3Hx"), ["", "  x"]);
+    }
+}
+
+#[cfg(all(test, windows))]
+mod windows_tests {
+    use std::process::Command;
+
+    use super::{Size, run_on_terminal, screen};
+
+    #[test]
+    fn a_program_on_a_pseudo_console_shows_what_it_prints() {
+        let mut echo = Command::new("cmd.exe");
+
+        echo.args(["/c", "echo hi"]);
+        let run = run_on_terminal(&mut echo, Size::new(24, 80), None);
+
+        assert!(run.status.success());
+        assert_eq!(
+            screen(&run.output),
+            ["hi"],
+            "{:?}",
+            String::from_utf8_lossy(&run.output)
+        );
     }
 }

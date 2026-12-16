@@ -24,7 +24,7 @@ Arguments between `-` and `--` go to a metaprogram. The program runs in the main
 ### Code form
 
 - The IR is shaped for LLVM (every local in a stack slot), so on a procedure's first call `code::build` turns each block into 16-byte `Op`s: slot loads and stores become register ops, constants fold, and compare-and-branch pairs fuse.
-- `promote.rs` turns scalar slots whose address is never taken into registers; `code/sink.rs` drops dead local stores and moves constant setup into the branch that uses it.
+- `promote.rs` turns scalar slots whose address is never taken into registers; `ir/sink.rs` drops dead local stores and moves the setup of temporaries into the branch that uses them (compiled output gets the same move, see [IR](ir.md#temporaries-a-branch-reads)).
 - Registers live on the interpreter stack, so a call allocates nothing.
 - Locations are positional: a `Loc` op sets the location of every op after it, and blocks without one inherit from the first block that branches to them.
 - The program's last-error value (`GetLastError`, `errno`) is shared with the interpreter and preserved across the interpreter's own system calls.

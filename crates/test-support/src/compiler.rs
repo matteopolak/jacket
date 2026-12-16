@@ -70,6 +70,67 @@ pub fn compile_main_file(source: &str) -> Result<(), String> {
         .map_err(|error| error.render(&compiler.src.sources).replace('\\', "/"))
 }
 
+/// A rendered diagnostic with `/` in the paths that head its lines (`path:line:column: error`),
+/// and after ` at ` in its notes, as on every other host. Backslashes in the source it quotes stay.
+///
+/// ```
+/// let text = "\\modules\\M\\module.jai:2:23: error[x]: a\n    s := \"\\n\";";
+///
+/// assert_eq!(
+///     test_support::compiler::slash_paths(text),
+///     "/modules/M/module.jai:2:23: error[x]: a\n    s := \"\\n\";"
+/// );
+/// ```
+#[must_use]
+pub fn slash_paths(text: &str) -> String {
+    text.split_inclusive('\n')
+        .map(|line| {
+            let (path, rest) = line.split_at(location_start(line).unwrap_or(0));
+
+            format!("{}{}", path.replace('\\', "/"), slash_after_at(rest))
+        })
+        .collect()
+}
+
+/// `line` with the paths that follow ` at ` (`note: called from `f` at \main.jai:2`) spelled with `/`.
+fn slash_after_at(line: &str) -> String {
+    let mut parts = line.split(" at ");
+    let mut out = parts.next().unwrap_or_default().to_string();
+
+    for part in parts {
+        let end = part.find(char::is_whitespace).unwrap_or(part.len());
+        let (token, rest) = part.split_at(end);
+        let is_location = token
+            .rsplit_once(':')
+            .is_some_and(|(_, line)| !line.is_empty() && line.bytes().all(|b| b.is_ascii_digit()));
+
+        out.push_str(" at ");
+        out.push_str(&if is_location {
+            token.replace('\\', "/")
+        } else {
+            token.to_string()
+        });
+        out.push_str(rest);
+    }
+
+    out
+}
+
+/// Where `:line:column: ` starts in `line`, the end of the path before it.
+fn location_start(line: &str) -> Option<usize> {
+    let digits =
+        |text: &str| text.len() - text.trim_start_matches(|c: char| c.is_ascii_digit()).len();
+
+    line.match_indices(':').find_map(|(at, _)| {
+        let rest = &line[at + 1..];
+        let (first, rest) = rest.split_at(digits(rest));
+        let rest = rest.strip_prefix(':')?;
+        let (second, rest) = rest.split_at(digits(rest));
+
+        (!first.is_empty() && !second.is_empty() && rest.starts_with(": ")).then_some(at)
+    })
+}
+
 /// Compile the program `main` from an in-memory file system holding `files` (path, text), with
 /// the runtime support module off. `tweak` sets any other option, such as `import_paths`; the
 /// compiler is returned for inspection.

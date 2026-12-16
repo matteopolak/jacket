@@ -40,7 +40,7 @@ At `-O0` the target machine uses FastISel, because GlobalISel was a third of cod
 - Each IR `Val` is an SSA value; blocks are emitted so the likely successor falls through, and check failure blocks go to the end. A block whose only entry is a `Jump` is emitted inside the block of that jump: fewer blocks cost every later pass less. `Slot`s are allocas in the first block. Pointers are opaque.
 - Integer semantics match the interpreter: division by zero traps, `INT_MIN / -1` wraps, shifts of `>= bits` give 0, float-to-int saturates.
 - Globals are packed structs of byte runs and relocations. Every foreign call is an indirect call typed from its `Sig`.
-- Unoptimised code inlines small copies, skips guards for constant divisors, and drops null checks it has already proven in the same block, or in the block lowered just before it when that is its only predecessor (`NullFacts`). Facts stay across such an edge in optimised code too, so a pointer is checked once along a straight run of blocks. A new instruction that writes a slot, changes a pointer or lets a slot address escape must update or reset the facts. See [compile speed](../compiler/compile-speed.md).
+- Unoptimised code inlines small copies and skips guards for constant divisors. Null checks (`ir::NullChecks`, shared with the other native backends) are skipped for an address that cannot be null (a slot, global or function, or a field of one), for a pointer an access already went through in the same block or in a block that dominates this one, and for a pointer loaded from a local variable that is known to hold one. An access at a field offset vouches for the same and larger offsets only. What each local that is only loaded and stored directly holds at the start of a block is the meet over the blocks that lead to it, found once per function, so a pointer checked before a branch, a join or a loop is not checked again inside or after it, unless some path stores another pointer to its variable. A new instruction that writes a slot, changes a pointer or lets a slot address escape must update `NullChecks::step` and the backends' calls to it. See [compile speed](../compiler/compile-speed.md).
 - `Conv::C` signatures use the real C convention for aggregates: [C ABI](c-abi.md).
 - Pointer facts come from the frontend, never from guessing:
   - A parameter in `Func::trusted` (the context, incoming aggregates) gets `nonnull`. Its index is mapped through the ABI plan (`lower/symbols.rs`), because a C aggregate may become several registers or disappear. User pointer parameters stay plain: Jai pointers may be null, and a Jai aggregate parameter may alias another argument, so there is no `noalias`.
@@ -68,6 +68,101 @@ A bounded game2d FunctionAttrs-only control compared one whole module with 30 de
 Turns `ByteLookup` and `SignMask` ([intrinsics](../language/intrinsics.md)) into the best instruction the target has, with the same result everywhere. `x86.rs` uses `pshufb` (SSSE3/AVX2/AVX-512BW), `aarch64.rs` uses NEON `tbl1`, `wasm.rs` swizzle, and `generic.rs` is the fallback and reference. Each dispatch tries backends in order; a backend returns `Ok(false)` if it does not apply. `Target::resolve` reads the real CPU name and feature string, so `+x`/`-x` features work. SVE has no backend yet.
 
 `StringCompare` (the SSE4.2 string compares of `#asm`) lowers to a call to `jaic.string_compare.<ctl>.<i|e>`, an internal helper made once per module and control byte from lane-wide vector compares. `ir::string_compare` is the reference both the helper and the interpreter follow. Keep it a call: expanded at each use, the element compares made blocks so long that LLVM's AArch64 code layout and copy propagation passes, which grow with the square of a block's length, took minutes on a few hundred uses.
+
+## Where LLVM spends its time
+
+Shares of the instructions LLVM executes, measured with `-time-passes` on the `-emit_ir` output of 21 programs (the examples, `benchmarks/runtime`, three library drivers and `focus`, built with `-o -codegen_units 1`; AArch64, LLVM 23). To repeat one:
+
+```sh
+jaic main.jai -o -codegen_units 1 -emit_ir main.ll
+opt -passes='default<O2>' -mcpu=apple-m1 -time-passes main.ll -o main.bc
+llc -O2 -mcpu=apple-m1 -filetype=obj -time-passes main.bc -o main.o
+```
+
+The optimizer is 48% of the two together and code generation 52%. The front end is 9% of a whole `-o` build of `kvdb`.
+
+| Optimizer pass | Share | Code generator pass | Share |
+| --- | --- | --- | --- |
+| InstCombine (8 runs) | 19% | Instruction selection | 34% |
+| Inliner | 10% | Greedy register allocator | 7% |
+| GVN | 9% | Live DEBUG_VALUE analysis | 6% |
+| SROA | 5% | Assembly printer | 5% |
+| SimplifyCFG | 5% | Machine scheduler | 4% |
+| JumpThreading | 4% | Loop strength reduction | 3% |
+| EarlyCSE, DSE, SLP, LICM | 3% to 4% each | Live variable analysis | 2% |
+| IndVars, MemCpyOpt | 3% each | Debug variable analysis | 2% |
+| CorrelatedPropagation, ConstraintElimination | 2% each | CodeGenPrepare, register rewriter | 1.5% each |
+
+Builds with runtime checks (`-O2`) have the same shape: InstCombine 20%, Inliner 9%, SROA 6%, instruction selection 35%. Cost per instruction is flat: procedures under 50 IR instructions cost about twice as much per instruction as ones over 1,000, and none grows faster than its size.
+
+### What in our IR costs
+
+- **Runtime checks and stack traces** (`-O2`; `-o` has neither). Without them a `kvdb` build has a third fewer instructions in code generation (instruction selection 4.0 to 2.6 billion) and the same in the optimizer, since failure blocks are small and cold. 1,987 of its 2,330 checks are null checks.
+- **Debug information** is 10% of optimizer plus code generator instructions in `-o` builds (9.8% to 11.2% over four programs) and 64% to 69% of an object file's bytes. With line tables only, 8% to 9.5% of that is gone: variables cost most. SROA turns each `dbg_declare` into one `dbg_value` per assignment of a slot piece (`kvdb`: 3,500 declarations, 21,800 records after `-O2`). At `-O0` it is the other way round: locations are 13% of code generation and variables 1%.
+- **Slots.** Every local is a stack slot. In `kvdb` the first SROA takes 8,700 allocas to 2,900, and the whole `-O2` pipeline takes the IR from 87,000 to 69,000 instructions.
+- **A failure path's arguments.** `assert(ok, "bad %", x)` built its message and argument list before the test (about 30 IR instructions, several of them stores that LLVM keeps on the passing path). [Temporaries a branch reads](../compiler/ir.md#temporaries-a-branch-reads) moves them.
+- Not a cost: `nounwind` on every function (LLVM infers it; no change in instructions on AArch64 macOS), pointer comparisons through `ptrtoint`, null checks computed on the integer address, a `zext` and `xor` for each negated flag and `getelementptr` with offset 0. Writing them the other way moved the total by 0.1%.
+
+### What was removed
+
+- **Null checks.** A check is skipped when an access already went through the same pointer on every path to it (`ir::NullChecks`). In `kvdb` 1,986 of 2,330 checks were null checks before and 1,111 are now; the programs of the table below lose 38% to 47% of theirs. Of the 875 removed in `kvdb`, the number each rule accounts for (taken from the count with that rule switched off):
+  - 389: an access at a field offset vouches for the same pointer at the same and larger offsets, and for the variable it was loaded from, so `p.b` then `p.c` is one check (before, only the exact address was remembered);
+  - 439: what a local holds at the start of a block is the meet over the blocks leading to it, so a pointer checked before an `if`, after a join or ahead of a loop is not checked again in or after it;
+  - 28: an access through the same value in a block that dominates the check;
+  - 19 more only with two of the rules together.
+
+  Kept: the first access through each pointer on each path, which is nearly all of the remaining checks (a parameter, a pointer loaded from memory or a global, an index off such a base). Results of calls were under 1% of the checks left, too few for a pass of their own.
+- **Debug information.** A lexical block that declares no variable shows a debugger what the block around it shows, so its locations use the nearest enclosing scope that declares one (`kvdb`: 2,770 blocks to 853). The variables visible at every instruction location (name, line, parameter position) and the pc ranges of every variable's scope in the object are the same before and after; at `-O0` the object's `.debug_info` is the same text, and one duplicate line-table row (same line and column, new scope) is gone. Kept, because each is something a debugger shows: the `dbg_declare` of every named variable (including `it` and `it_index`), the `dbg.addr` slot of an aggregate parameter (it keeps the parameter's address in memory for the whole procedure), and the column of every location. The `dbg_value` records SROA writes per assignment, the `epilogue_begin` rows and the type descriptions (each described once) are LLVM's or already minimal.
+
+Optimizer plus code generator instructions, billions, `-O2` builds with `-codegen_units 1`, before and after both changes (`-o` builds are within 0.5% either way, and `-O2` objects are 2% to 3% smaller):
+
+| Program | Before | After |
+| --- | --- | --- |
+| `kvdb` | 21.81 | 21.10 |
+| `http_crud` | 32.99 | 31.56 |
+| `chat` | 29.05 | 28.16 |
+| `sitegen` | 15.52 | 15.22 |
+| `chip8` | 20.94 | 20.44 |
+| `basics` | 5.94 | 5.76 |
+| `nbody` | 5.63 | 5.44 |
+| `raymarch` | 5.86 | 5.68 |
+| `editor` | 73.65 | 71.37 |
+| `game2d` | 71.01 | 68.26 |
+
+The programs of `benchmarks/runtime` execute the same number of instructions as before (within 0.5%; `open-hash` varies by 8% between runs of one binary).
+
+### The pipeline
+
+`default<O2>` stays. Taking one pass at a time out of its expanded text (`-print-pipeline-passes`) changed the instructions of optimizer plus code generator, and the object size, like this (`-o`: `kvdb`, `jaison`, `chat`; `-O2`: `kvdb`, `http_crud`, `nbody`):
+
+| Pass removed | Instructions `-o` | Instructions `-O2` | Object size (`-o` / `-O2`) |
+| --- | --- | --- | --- |
+| Inliner | -23% | -16% | -30% / -13% |
+| InstCombine | -12% | -1% | -10% / +2% |
+| FunctionAttrs | -8% | -5% | -9% / -1% |
+| MemCpyOpt | -6% | -2% | -8% / 0% |
+| GVN, DSE | -1% to -2% | -4% | 0% to -2% |
+| LICM, IndVars | -1% to -2% | -2% | 0% |
+| Full unroll | -2% | -1% | 0% |
+| TailCallElim | -1.5% | -1% | 0% |
+| MergedLoadStoreMotion | +1% | -2.4% | 0% to -2% |
+| LoopVectorize | -1% | -1% | +1% / 0% |
+| SLP vectorizer | +2% | 0% | +12% / +5% |
+| Each of about 60 others | under 1% | under 1% | |
+
+No pass is expensive and useless: the cheap ones are within the 0.5% noise of the measurement, and the ones above 1% change the code.
+
+- TailCallElim, Reassociate, JumpThreading, CorrelatedPropagation, SCCP and ConstraintElimination together are 4% of a build. Without them `calls` takes 14% more cycles and `jai-xml` executes 1.8% more instructions.
+- The unrollers are 2% to 3%. Without them `calls` executes 5% more instructions and `jai-crypto` 3.5% more, and `sieve` takes 9% fewer cycles.
+- MergedLoadStoreMotion is 2.4% of an `-O2` build and nothing of an `-o` one; the programs run the same without it.
+- Without the loop vectorizer and its helpers (LoopDistribute, LoopLoadElim, LoopInterchange), which are 1% to 2%, no benchmark is slower and `nbody` and `sieve` take 14% and 12% fewer cycles on an Apple M-series CPU. Its cost model is the target's, so the result does not carry over to x86-64 and the pass stays until that is measured.
+- `default<O1>` builds with 4% to 13% fewer instructions (code generation grows with the larger IR), but `jai-xml` executes 15% more and `nbody` takes 20% more cycles. `default<O3>` builds with 4% to 12% more and `nbody` takes 14% fewer cycles.
+- The LLVM C API cannot remove one pass from `default<O2>`. `PassBuilderOptions` only switches vectorization, unrolling, interleaving and function merging. A smaller pipeline is a pipeline string of our own, rebuilt from `-print-pipeline-passes` for every LLVM version, for a gain under 3%.
+
+### Code generator settings
+
+- `-O0` code generation of `kvdb`: FastISel 2.3 billion instructions, GlobalISel 3.4, SelectionDAG 6.3. Their objects are within 3% in size.
+- At `-O2` the machine optimization level `Less` costs the same and writes the same object as `Default`; `Aggressive` costs 4% more and writes a 1% larger one.
 
 ## Changing the backend
 

@@ -1,4 +1,4 @@
-// test: only(.LINUX,.MACOS)
+// test: only(.LINUX,.MACOS,.WINDOWS)
 // The calls that take a C format string also take a Jai format string and its arguments: the text they
 // lay out is the text `print` writes, and a `%` it holds is shown as written. `ImGuiContext` names the
 // context type.

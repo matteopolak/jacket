@@ -1,4 +1,4 @@
-// test: only(.LINUX,.MACOS)
+// test: only(.LINUX,.MACOS,.WINDOWS)
 // The calls that take a text as `text_begin` and `text_end` also take a Jai `string`, which needs no terminator: the draw
 // list adds a text, and the sizes of the whole string and of a part of it differ by what the part leaves out.
 #import "Basic";

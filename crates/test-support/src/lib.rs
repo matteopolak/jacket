@@ -27,7 +27,6 @@ pub mod process;
 pub mod repo;
 pub mod snapshot;
 pub mod status;
-#[cfg(unix)]
 pub mod terminal;
 pub mod tmp;
 pub mod toolchain;

@@ -72,9 +72,10 @@ impl<'ctx> Backend<'ctx, '_> {
 
                 // What the null checks learned holds in a block that only the block lowered
                 // just before it leads to, and a joined one is the same LLVM block.
-                if sole_pred[b].is_none() || sole_pred[b] != previous {
-                    st.checks.enter_block();
-                }
+                st.checks.enter_block(
+                    jaic::ir::BlockId(b as u32),
+                    sole_pred[b].is_some() && sole_pred[b] == previous,
+                );
 
                 if let (Some(debug), Some(dbg)) = (&self.debug, &mut st.dbg) {
                     dbg.enter_block(debug, func, &self.builder, b);

@@ -152,7 +152,13 @@ binding_ordinary_declaration :: (builder: *String_Builder, declaration: *Declara
         value: String_Builder;
 
         defer free_buffers(*value);
-        enum_printed := print_expression_to_builder(*value, declaration.expression, type, scope);
+        // A zero default of a pointer is written `null`, as in a function type.
+        normalized := declaration.*;
+
+        maybe_convert_expression_zero_to_null(*normalized);
+
+        defer if normalized.expression != declaration.expression free(normalized.expression);
+        enum_printed := print_expression_to_builder(*value, normalized.expression, type, scope);
 
         if value.failed return false;
 

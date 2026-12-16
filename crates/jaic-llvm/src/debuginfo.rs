@@ -457,6 +457,7 @@ impl<'ctx, 'p> DebugInfo<'ctx, 'p> {
             entry,
             start: (0, 0, 0),
             current: (0, 0, 0),
+            stand_in: debug.map_or_else(Vec::new, stand_in_scopes),
             scopes,
             block_entry: vec![None; func.blocks.len()],
             watch: Vec::new(),
@@ -480,6 +481,42 @@ fn first_line(func: &Func) -> Option<u32> {
         .min()
 }
 
+/// For each scope of `debug`, the scope whose lexical block stands for it. A block that declares
+/// no variable shows a debugger what the block around it shows, so every location in it uses the
+/// nearest enclosing scope that declares one (0, the procedure itself, at the outermost).
+fn stand_in_scopes(debug: &jaic::ir::FuncDebug) -> Vec<u32> {
+    let count = debug.scopes.len();
+    let mut declares = vec![false; count];
+
+    for var in &debug.vars {
+        if let Some(d) = declares.get_mut(var.scope as usize) {
+            *d = true;
+        }
+    }
+
+    (0..count)
+        .map(|start| {
+            let mut at = start;
+
+            for _ in 0..=count {
+                let parent = debug.scopes[at].parent as usize;
+
+                if at == 0 || declares[at] {
+                    return at as u32;
+                }
+
+                if parent == at || parent >= count {
+                    return 0;
+                }
+
+                at = parent;
+            }
+
+            0
+        })
+        .collect()
+}
+
 /// Per-function debug state while its body is lowered.
 pub(crate) struct FnDebug<'ctx> {
     file: Md,
@@ -488,6 +525,9 @@ pub(crate) struct FnDebug<'ctx> {
     /// (line, col, scope) at the function's start (line 0: before the first statement).
     start: (u32, u32, u32),
     current: (u32, u32, u32),
+    /// The scope whose block describes each `FuncDebug::scopes` entry: itself when it declares a
+    /// variable, else the nearest enclosing one that does (`stand_in_scopes`).
+    stand_in: Vec<u32>,
     /// `DIScope` per `FuncDebug::scopes` entry, created on first use.
     scopes: Vec<Option<Md>>,
     /// The location in effect where each IR block starts (from its first lowered predecessor).
@@ -499,7 +539,7 @@ pub(crate) struct FnDebug<'ctx> {
 
 impl<'ctx> FnDebug<'ctx> {
     fn scope(&mut self, di: &DebugInfo<'ctx, '_>, func: &Func, index: u32) -> Md {
-        let index = index as usize;
+        let index = self.stand_in.get(index as usize).map_or(index, |&s| s) as usize;
 
         if let Some(Some(s)) = self.scopes.get(index) {
             return *s;

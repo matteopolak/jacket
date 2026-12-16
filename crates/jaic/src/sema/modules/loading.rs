@@ -39,8 +39,7 @@ impl Compiler {
         let file = self.src.sources.add(path, text);
         let source = self.src.sources.get(file);
 
-        self.ed
-            .keep_source(path, &bytes, &source.text, source.lines());
+        self.ed.keep_source(path, &bytes, source);
         Ok(file)
     }
 
@@ -138,15 +137,8 @@ impl Compiler {
         if self.ed.allows_parse_ahead()
             && let Some(prepared) = self.src.ahead.as_ref().and_then(|a| a.claim(path))
         {
-            let (text, line_starts, tree) = prepared.into_parts();
-            let file = self
-                .src
-                .sources
-                .add_file(crate::source::SourceFile::with_lines(
-                    path.into(),
-                    text,
-                    line_starts,
-                ));
+            let (text, tree) = prepared.into_parts();
+            let file = self.src.sources.add(path, text);
             let ast = tree.finish(file);
 
             drop(parsing);

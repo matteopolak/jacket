@@ -122,9 +122,14 @@ fn plain_lines_have_no_control_codes() {
     } else {
         "cranelift"
     };
+    let output_name = if cfg!(windows) {
+        "hello.exe"
+    } else {
+        "hello"
+    };
     let build = |profile: &str, backend: &str| {
         format!(
-            "> hello\n  front end\n  codegen {backend}\n  link\n  output hello\n+ built {profile}"
+            "> hello\n  front end\n  codegen {backend}\n  link\n  output {output_name}\n+ built {profile}"
         )
     };
     let cases: [(&[&str], String); 4] = [

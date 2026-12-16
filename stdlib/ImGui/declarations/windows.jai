@@ -195,6 +195,20 @@ ImDrawList :: struct {
     AddNgonFilled :: (this: *ImDrawList, center: ImVec2, radius: float32, col: ImU32, num_segments: s32) -> void {
         AddNgonFilled(this, *center, radius, col, num_segments);
     }
+    AddText :: (this: *ImDrawList, pos: *ImVec2, col: ImU32, text_begin: *u8, text_end: *u8) -> void #cpp_method #foreign imgui "?AddText@ImDrawList@@QEAAXAEBUImVec2@@IPEBD1@Z";
+    AddText :: (this: *ImDrawList, pos: ImVec2, col: ImU32, text_begin: *u8, text_end: *u8 = null) -> void {
+        AddText(this, *pos, col, text_begin, text_end);
+    }
+    AddText :: (this: *ImDrawList, pos: ImVec2, col: ImU32, text: string) -> void {
+        AddText(this, pos, col, text.data, text.data + text.count);
+    }
+    AddText :: (this: *ImDrawList, font: *ImFont, font_size: float32, pos: *ImVec2, col: ImU32, text_begin: *u8, text_end: *u8, wrap_width: float32, cpu_fine_clip_rect: *ImVec4) -> void #cpp_method #foreign imgui "?AddText@ImDrawList@@QEAAXPEBUImFont@@MAEBUImVec2@@IPEBD2MPEBUImVec4@@@Z";
+    AddText :: (this: *ImDrawList, font: *ImFont, font_size: float32, pos: ImVec2, col: ImU32, text_begin: *u8, text_end: *u8 = null, wrap_width: float32 = cast(float32) (0.0), cpu_fine_clip_rect: *ImVec4 = null) -> void {
+        AddText(this, font, font_size, *pos, col, text_begin, text_end, wrap_width, cpu_fine_clip_rect);
+    }
+    AddText :: (this: *ImDrawList, font: *ImFont, font_size: float32, pos: ImVec2, col: ImU32, text: string, wrap_width: float32 = cast(float32) (0.0), cpu_fine_clip_rect: *ImVec4 = null) -> void {
+        AddText(this, font, font_size, pos, col, text.data, text.data + text.count, wrap_width, cpu_fine_clip_rect);
+    }
     AddPolyline :: (this: *ImDrawList, points: *ImVec2, num_points: s32, col: ImU32, flags: ImDrawFlags, thickness: float32) -> void #cpp_method #foreign imgui "?AddPolyline@ImDrawList@@QEAAXPEBUImVec2@@HIHM@Z";
     AddConvexPolyFilled :: (this: *ImDrawList, points: *ImVec2, num_points: s32, col: ImU32) -> void #cpp_method #foreign imgui "?AddConvexPolyFilled@ImDrawList@@QEAAXPEBUImVec2@@HI@Z";
     AddBezierCubic :: (this: *ImDrawList, p1: *ImVec2, p2: *ImVec2, p3: *ImVec2, p4: *ImVec2, col: ImU32, thickness: float32, num_segments: s32) -> void #cpp_method #foreign imgui "?AddBezierCubic@ImDrawList@@QEAAXAEBUImVec2@@000IMH@Z";
@@ -1599,6 +1613,12 @@ SetNextWindowSize :: (size: ImVec2, cond: Cond = cast(Cond) (0)) -> void {
     SetNextWindowSize(*size, cond);
 }
 
+SetNextWindowSizeConstraints :: (size_min: *ImVec2, size_max: *ImVec2, custom_callback: SizeCallback, custom_callback_data: *void) -> void #c_call #foreign imgui "?SetNextWindowSizeConstraints@ImGui@@YAXAEBUImVec2@@0P6AXPEAUImGuiSizeCallbackData@@@ZPEAX@Z";
+
+SetNextWindowSizeConstraints :: (size_min: ImVec2, size_max: ImVec2, custom_callback: SizeCallback = null, custom_callback_data: *void = null) -> void {
+    SetNextWindowSizeConstraints(*size_min, *size_max, custom_callback, custom_callback_data);
+}
+
 SetNextWindowContentSize :: (size: *ImVec2) -> void #c_call #foreign imgui "?SetNextWindowContentSize@ImGui@@YAXAEBUImVec2@@@Z";
 
 SetNextWindowContentSize :: (size: ImVec2) -> void {
@@ -1876,6 +1896,12 @@ CheckboxFlags :: (label: *u8, flags: *s32, flags_value: s32) -> bool #c_call #fo
 CheckboxFlags :: (label: *u8, flags: *u32, flags_value: u32) -> bool #c_call #foreign imgui "?CheckboxFlags@ImGui@@YA_NPEBDPEAII@Z";
 RadioButton :: (label: *u8, active: bool) -> bool #c_call #foreign imgui "?RadioButton@ImGui@@YA_NPEBD_N@Z";
 RadioButton :: (label: *u8, v: *s32, v_button: s32) -> bool #c_call #foreign imgui "?RadioButton@ImGui@@YA_NPEBDPEAHH@Z";
+ProgressBar :: (fraction: float32, size_arg: *ImVec2, overlay: *u8) -> void #c_call #foreign imgui "?ProgressBar@ImGui@@YAXMAEBUImVec2@@PEBD@Z";
+
+ProgressBar :: (fraction: float32, size_arg: ImVec2 = .{ -(1.1754943508222875e-38), 0 }, overlay: *u8 = null) -> void {
+    ProgressBar(fraction, *size_arg, overlay);
+}
+
 Bullet :: () -> void #c_call #foreign imgui "?Bullet@ImGui@@YAXXZ";
 // Widgets: Images
 //
@@ -1974,6 +2000,12 @@ VSliderInt :: (label: *u8, size: ImVec2, v: *s32, v_min: s32, v_max: s32, format
     return VSliderInt(label, *size, v, v_min, v_max, format, flags);
 }
 
+VSliderScalar :: (label: *u8, size: *ImVec2, data_type: DataType, p_data: *void, p_min: *void, p_max: *void, format: *u8, flags: SliderFlags) -> bool #c_call #foreign imgui "?VSliderScalar@ImGui@@YA_NPEBDAEBUImVec2@@HPEAXPEBX30H@Z";
+
+VSliderScalar :: (label: *u8, size: ImVec2, data_type: DataType, p_data: *void, p_min: *void, p_max: *void, format: *u8 = null, flags: SliderFlags = cast(SliderFlags) (0)) -> bool {
+    return VSliderScalar(label, *size, data_type, p_data, p_min, p_max, format, flags);
+}
+
 // Widgets: Input with Keyboard
 //
 // - If you want to use `InputText()` with std::string or any custom dynamic string type, see
@@ -1981,6 +2013,12 @@ VSliderInt :: (label: *u8, size: ImVec2, v: *s32, v_min: s32, v_max: s32, format
 // - Most of the ImGuiInputTextFlags flags are only useful for `InputText()` and not for
 //   InputFloatX, InputIntX, InputDouble etc.
 InputText :: (label: *u8, buf: *u8, buf_size: u64, flags: InputTextFlags = cast(InputTextFlags) (0), callback: InputTextCallback = null, user_data: *void = null) -> bool #c_call #foreign imgui "?InputText@ImGui@@YA_NPEBDPEAD_KHP6AHPEAUImGuiInputTextCallbackData@@@ZPEAX@Z";
+InputTextMultiline :: (label: *u8, buf: *u8, buf_size: u64, size: *ImVec2, flags: InputTextFlags, callback: InputTextCallback, user_data: *void) -> bool #c_call #foreign imgui "?InputTextMultiline@ImGui@@YA_NPEBDPEAD_KAEBUImVec2@@HP6AHPEAUImGuiInputTextCallbackData@@@ZPEAX@Z";
+
+InputTextMultiline :: (label: *u8, buf: *u8, buf_size: u64, size: ImVec2 = .{ 0, 0 }, flags: InputTextFlags = cast(InputTextFlags) (0), callback: InputTextCallback = null, user_data: *void = null) -> bool {
+    return InputTextMultiline(label, buf, buf_size, *size, flags, callback, user_data);
+}
+
 InputTextWithHint :: (label: *u8, hint: *u8, buf: *u8, buf_size: u64, flags: InputTextFlags = cast(InputTextFlags) (0), callback: InputTextCallback = null, user_data: *void = null) -> bool #c_call #foreign imgui "?InputTextWithHint@ImGui@@YA_NPEBD0PEAD_KHP6AHPEAUImGuiInputTextCallbackData@@@ZPEAX@Z";
 InputFloat :: (label: *u8, v: *float32, step: float32 = cast(float32) (0.0), step_fast: float32 = cast(float32) (0.0), format: *u8 = "%.3f".data, flags: InputTextFlags = cast(InputTextFlags) (0)) -> bool #c_call #foreign imgui "?InputFloat@ImGui@@YA_NPEBDPEAMMM0H@Z";
 InputFloat2 :: (label: *u8, v: *[2] float32, format: *u8 = "%.3f".data, flags: InputTextFlags = cast(InputTextFlags) (0)) -> bool #c_call #foreign imgui "?InputFloat2@ImGui@@YA_NPEBDQEAM0H@Z";

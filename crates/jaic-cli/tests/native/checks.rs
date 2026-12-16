@@ -4,7 +4,7 @@ use std::process::Command;
 use jaic_toolchain::quiet_crash;
 use test_support::TempDir;
 
-use super::{build_and_run, exe_path, jaic, repo_root};
+use super::{build_and_run, build_and_run_with, exe_path, jaic, repo_root};
 
 /// Arithmetic overflow checks in a native build: `Build_Options.arithmetic_overflow_check` on a
 /// workspace that writes an executable, and `#no_aoc` switching them off again.
@@ -282,14 +282,15 @@ END
     );
 }
 
-/// A pointer that passed a null check stays checked within a block only while nothing can have
-/// changed it: storing to its variable, or writing it through an address, brings the check back.
-/// Everything the lowering skips here still runs (`NullFacts` in `crates/jaic-llvm/src/lower.rs`).
+/// A pointer that passed a null check stays checked only while nothing can have changed it:
+/// storing to its variable, or writing it through an address, brings the check back, and a check
+/// on one side of a branch says nothing after the branches meet. Every case behaves the same in
+/// the interpreter and in native code at `-O0` and `-O2`.
 #[test]
 fn null_checks_skipped_after_a_check_still_catch_changes() {
     let dir = TempDir::new("native-null-elision");
     // (name, body of main, the failing line (0: runs to the end), stdout)
-    let cases: [(&str, &str, u32, &str); 6] = [
+    let cases: [(&str, &str, u32, &str); 11] = [
         (
             "fields",
             "x := Pair.{a = 1, b = 2};\n    p := *x;\n    v := p.a + p.b + p.a + p.b;\n    print(\"%\\n\", v);",
@@ -326,6 +327,36 @@ fn null_checks_skipped_after_a_check_still_catch_changes() {
             8,
             "",
         ),
+        (
+            "nulled_on_one_side_of_a_branch",
+            "x := Pair.{a = 1, b = 2};\n    p := *x;\n    flag := x.a == 1;\n    v := 0;\n    if flag { v = p.a; p = null; } else { v = p.b; }\n    w := p.a;\n    print(\"%\\n\", v + w);",
+            9,
+            "",
+        ),
+        (
+            "kept_on_both_sides_of_a_branch",
+            "x := Pair.{a = 1, b = 2};\n    p := *x;\n    flag := x.a == 1;\n    v := p.a;\n    if flag { v += p.b; } else { v += p.a; }\n    w := p.b;\n    print(\"%\\n\", v + w);",
+            0,
+            "5\n",
+        ),
+        (
+            "checked_on_a_branch_not_taken",
+            "x := Pair.{a = 1, b = 2};\n    p: *Pair;\n    flag := x.a == 2;\n    if flag { v := p.a; print(\"%\\n\", v); }\n    w := p.b;\n    print(\"%\\n\", w);",
+            8,
+            "",
+        ),
+        (
+            "nulled_in_a_loop_with_a_branch",
+            "x := Pair.{a = 1, b = 2};\n    p := *x;\n    sum := 0;\n    for 0..3 {\n        if sum >= 0 { sum += p.a; } else { sum += p.b; }\n        if it == 1 p = null;\n    }\n    print(\"%\\n\", sum);",
+            8,
+            "",
+        ),
+        (
+            "kept_through_a_loop",
+            "x := Pair.{a = 1, b = 2};\n    p := *x;\n    sum := p.a;\n    for 0..3 {\n        if it == 1 { sum += p.b; } else { sum += p.a; }\n    }\n    print(\"%\\n\", sum);",
+            0,
+            "6\n",
+        ),
     ];
 
     for (name, body, line, stdout) in cases {
@@ -336,21 +367,48 @@ fn null_checks_skipped_after_a_check_still_catch_changes() {
             format!("#import \"Basic\";\nPair :: struct {{ a: int; b: int; }}\nmain :: () {{\n    {body}\n}}\n"),
         )
         .unwrap();
-        let output = build_and_run(&source, &dir, name).unwrap();
-        let err = String::from_utf8_lossy(&output.stderr);
 
-        assert_eq!(String::from_utf8_lossy(&output.stdout), stdout, "{name}");
+        let interpreted = jaic()
+            .arg(&source)
+            .arg("-interp")
+            .current_dir(&dir)
+            .output()
+            .unwrap();
+        let outputs = [
+            ("interp", interpreted),
+            (
+                "-O0",
+                build_and_run_with(&source, &dir, name, &["-O0"]).unwrap(),
+            ),
+            (
+                "-O2",
+                build_and_run_with(&source, &dir, name, &["-O2"]).unwrap(),
+            ),
+        ];
 
-        if line == 0 {
-            assert!(output.status.success(), "{name}: failed\n{err}");
-        } else {
-            assert!(!output.status.success(), "{name}: ran to the end\n{err}");
-            assert!(
-                err.contains(&format!(
-                    "{name}.jai:{line}: error: null pointer dereference"
-                )),
-                "{name}: stderr was {err:?}"
+        for (backend, output) in outputs {
+            let err = String::from_utf8_lossy(&output.stderr);
+
+            assert_eq!(
+                String::from_utf8_lossy(&output.stdout),
+                stdout,
+                "{name} ({backend})"
             );
+
+            if line == 0 {
+                assert!(output.status.success(), "{name} ({backend}): failed\n{err}");
+            } else {
+                assert!(
+                    !output.status.success(),
+                    "{name} ({backend}): ran to the end\n{err}"
+                );
+                assert!(
+                    err.contains(&format!("{name}.jai:{line}:"))
+                        && err.contains("error")
+                        && err.contains("null pointer dereference"),
+                    "{name} ({backend}): stderr was {err:?}"
+                );
+            }
         }
     }
 }

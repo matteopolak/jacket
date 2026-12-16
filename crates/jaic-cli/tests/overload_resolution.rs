@@ -108,3 +108,13 @@ fn a_constant_inserted_into_the_scope_of_a_code_of_another_file_is_seen_by_the_m
 
     assert!(ok, "{stderr}");
 }
+
+#[test]
+fn a_scope_file_polymorphic_overload_is_nearer_than_one_exported_from_another_file() {
+    let main = "#import \"Basic\";\n#scope_file\nf :: (a: $T) -> int {\n    return 1;\n}\n\
+                g :: () { f(1); }\n#scope_export\nmain :: () { g(); }\n#load \"part.jai\";\n";
+    let part = "f :: (a: $T) -> int {\n    return 2;\n}\nh :: () { f(1); }\n";
+    let (ok, stderr) = check_two_files(main, part);
+
+    assert!(ok, "{stderr}");
+}

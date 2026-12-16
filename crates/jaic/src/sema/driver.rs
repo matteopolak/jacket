@@ -1005,6 +1005,7 @@ impl Compiler {
         self.out.drop_unreferenced_code();
         self.reject_c_library_calls_without_a_c_library()?;
         self.enable_stack_traces(Span::NONE);
+        ir::sink_initializers(&mut self.out.program);
 
         if let Some(layout) = self.out.program.stack_trace {
             crate::stack_trace::instrument(&mut self.out.program, &layout, &self.options.layout);

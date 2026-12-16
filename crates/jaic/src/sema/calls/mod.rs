@@ -14,7 +14,7 @@ use super::convert;
 use super::expr::takes_context_type;
 use super::lower::{FnCtx, MacroFrame, Operand};
 use super::procs::{ProcTarget, Signature};
-use super::scope::{BuiltinProc, EntityKind, ScopeKind, UsingEntry};
+use super::scope::{BuiltinProc, EntityKind, EntityState, Resolved, ScopeKind, UsingEntry};
 use super::{
     Arc, Compiler, Diagnostic, ModuleId, PackKey, PreludeType, ProcId, ProcTypeParams, Result,
     ScopeId, Span, Sym, TypeId, Value, asm, ast, err, ir, procs, scope, value,
@@ -574,12 +574,43 @@ impl Compiler {
         });
     }
 
-    /// The scope a declaration written in `scope` shares with the rest of its module: the module's
-    /// own for a file, `scope` for anything inside a body.
-    fn shared_scope(&self, scope: ScopeId) -> ScopeId {
+    /// Is `proc` declared after `#scope_file`? Such a procedure is an entity of its file's scope
+    /// alone, which only that file sees.
+    fn is_file_private(&self, proc: ProcId) -> bool {
+        let info = self.proc(proc);
+        // An instance of a polymorphic procedure stands for the declaration it was made from.
+        let proc = info.generic.unwrap_or(proc);
+        let s = self.scope(info.scope);
+
+        matches!(s.kind, ScopeKind::File)
+            && s.names.get(&info.name).is_some_and(|ids| {
+                ids.iter().any(|&id| {
+                    let e = self.entity(id);
+
+                    e.file_private
+                        && match &e.state {
+                            EntityState::Done(
+                                Resolved::Proc(p)
+                                | Resolved::Const {
+                                    value: Value::Proc(p),
+                                    ..
+                                },
+                            ) => *p == proc,
+                            EntityState::Done(Resolved::ProcSet(ps)) => ps.contains(&proc),
+                            _ => false,
+                        }
+                })
+            })
+    }
+
+    /// The scope a declaration written in `scope` shares with others: the module's own for a
+    /// file's exported or module-wide declaration, `scope` for a `#scope_file` one or anything
+    /// inside a body.
+    fn shared_scope(&self, proc: ProcId) -> ScopeId {
+        let scope = self.proc(proc).scope;
         let s = self.scope(scope);
 
-        if matches!(s.kind, ScopeKind::File) {
+        if matches!(s.kind, ScopeKind::File) && !self.is_file_private(proc) {
             self.ns.modules[s.module.0 as usize].scope
         } else {
             scope
@@ -642,15 +673,24 @@ impl Compiler {
                 return Err(Box::new(self.ambiguous_overloads(&best[..tied_run], span)));
             }
 
+            // A `#scope_file` procedure of the calling file is nearer than one the module shares,
+            // as a file's names are looked up before the module's.
+            let file = self.file_scope_of(scope);
+            let private =
+                |c: &Candidate| self.proc(c.proc).scope == file && self.is_file_private(c.proc);
+            let private_count = best[..tied_run].iter().filter(|c| private(c)).count();
+
+            if private_count > 0 && private_count < tied_run {
+                best[..tied_run].sort_by_key(|c| !private(c));
+                return Ok((best.swap_remove(0), true));
+            }
+
             // The files of a module declare into one scope: candidates of two of them are
             // declared together.
-            let home = self.shared_scope(self.proc(best[0].proc).scope);
+            let home = self.shared_scope(best[0].proc);
             let tied = best
                 .iter()
-                .take_while(|c| {
-                    self.candidate_rank(c) == rank
-                        && self.shared_scope(self.proc(c.proc).scope) == home
-                })
+                .take_while(|c| self.candidate_rank(c) == rank && self.shared_scope(c.proc) == home)
                 .count();
             let declared = self.proc(best[0].proc).span;
             let rivals = best[..tied]

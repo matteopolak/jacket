@@ -77,7 +77,7 @@ The language server no longer hangs or reports errors the compiler does not.
 - Diagnostics are listed in source order.
 - `jaic -check` no longer prints "Unable to connect to memory visualization channel" when no memory viewer is running.
 - The `jaic -check` warning about unwritten workspace output is coloured like other warnings and shows relative paths.
-- The build status line steps aside for all output of compile-time code, and programs it starts keep their colours.
+- The build status line steps aside for all output of compile-time code, on Windows too.
 - Build timings count only the build program as `build script`; each workspace it creates shows its own phases.
 - `Bindings_Generator` binds macros such as `SDLK_H` and `XK_H`, and no longer binds the line of `__LINE__` as a constant.
 - `Bindings_Generator` binds the `static inline` functions of a header through wrappers it writes (`static_wrapper_prefix`).

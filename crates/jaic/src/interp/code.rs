@@ -28,7 +28,6 @@ mod lower_insts;
 mod op;
 mod promote;
 mod run;
-mod sink;
 
 pub(super) use self::build::{build, fingerprint};
 pub(super) use self::op::{Code, CodeBlock, Op};

@@ -33,6 +33,22 @@ pub(super) enum Keyword {
 }
 
 impl Keyword {
+    /// The spellings `of` knows.
+    pub(super) const WORDS: [&'static str; 12] = [
+        "if",
+        "ifx",
+        "while",
+        "for",
+        "break",
+        "continue",
+        "remove",
+        "return",
+        "defer",
+        "using",
+        "push_context",
+        "case",
+    ];
+
     pub(super) fn of(word: &str) -> Option<Keyword> {
         Some(match word {
             "if" => Keyword::If,

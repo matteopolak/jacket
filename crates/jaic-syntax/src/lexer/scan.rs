@@ -8,7 +8,7 @@ use super::{Tok, Token};
 use crate::ast::Int128;
 use crate::diagnostics::Code;
 use crate::diagnostics::Diagnostic;
-use crate::intern::Sym;
+use crate::intern::{Local, Sym};
 use crate::source::{Applicability, FileId, Span, Suggestion};
 
 pub(super) struct Lexer<'a> {
@@ -30,6 +30,8 @@ pub(super) struct Lexer<'a> {
     pub(super) braces: Vec<bool>,
     /// How many of `braces` are not such `#if` blocks.
     pub(super) opaque_braces: usize,
+    /// The index in `out` of the latest `#if` directive (`usize::MAX` before the first).
+    last_if: usize,
     /// Asked every `STOP_POLL_TOKENS` tokens (`lex_stoppable`).
     pub(super) stop: Option<&'a mut dyn FnMut() -> bool>,
     /// Tokens left until `stop` is asked; `u32::MAX` (never reached in practice) without one.
@@ -129,6 +131,15 @@ static IDENT_CHAR: [bool; 256] = {
     table
 };
 
+/// `Sym::intern`, through the thread's cache when the lexer holds it.
+#[inline(always)]
+fn intern(local: &mut Option<&mut Local<'_>>, text: &str) -> Sym {
+    match local {
+        Some(local) => local.intern(text),
+        None => Sym::intern(text),
+    }
+}
+
 fn is_ident_start(c: u8) -> bool {
     c.is_ascii_alphabetic() || c == b'_' || c >= 0x80
 }
@@ -167,6 +178,7 @@ impl<'a> Lexer<'a> {
             platform: None,
             braces: Vec::new(),
             opaque_braces: 0,
+            last_if: usize::MAX,
             stop: None,
             countdown: u32::MAX,
             stopped: false,
@@ -290,6 +302,7 @@ impl<'a> Lexer<'a> {
         *self.src.get(self.at + n).unwrap_or(&0)
     }
 
+    #[inline(always)]
     fn push(&mut self, tok: Tok, start: usize) {
         if matches!(tok, Tok::Str(_))
             && let Some(regions) = self.regions.as_mut()
@@ -311,6 +324,15 @@ impl<'a> Lexer<'a> {
     }
 
     pub(super) fn run(&mut self) -> Result<(), Diagnostic> {
+        // A stoppable lexing calls out to its `stop` as it runs, which may intern.
+        if self.stop.is_some() {
+            return self.run_with(&mut None);
+        }
+
+        crate::intern::with_local(|local| self.run_with(&mut Some(local)))
+    }
+
+    fn run_with(&mut self, local: &mut Option<&mut Local<'_>>) -> Result<(), Diagnostic> {
         // Skip a UTF-8 byte order mark.
         if self.at == 0 && self.src.starts_with(&[0xEF, 0xBB, 0xBF]) {
             self.at = 3;
@@ -339,7 +361,7 @@ impl<'a> Lexer<'a> {
             let c = self.src[self.at];
 
             if is_ident_start(c) {
-                let sym = self.ident_with_separators();
+                let sym = self.ident_with_separators(local);
 
                 self.push(Tok::Ident(sym), start);
             } else if c.is_ascii_digit() || self.at_leading_dot_float() {
@@ -374,7 +396,11 @@ impl<'a> Lexer<'a> {
 
                     self.push(Tok::Str(s.into()), start);
                 } else {
-                    let sym = Sym::intern(name);
+                    let sym = intern(local, name);
+
+                    if name == "if" {
+                        self.last_if = self.out.len();
+                    }
 
                     self.push(Tok::Directive(sym), start);
                 }
@@ -494,9 +520,13 @@ impl<'a> Lexer<'a> {
     fn condition_before_brace(&self, target: PlatformTarget) -> Option<bool> {
         let brace = self.out.len().checked_sub(1)?;
         let limit = brace.saturating_sub(64);
-        let start = (limit..brace)
-            .rev()
-            .find(|&i| matches!(&self.out[i].tok, Tok::Directive(d) if d.as_str() == "if"))?;
+        // The latest `#if` in the 64 tokens before the brace.
+        let start = self.last_if;
+
+        if start < limit || start >= brace {
+            return None;
+        }
+
         let cond = &self.out[start + 1..brace];
         let mut at = 0;
         let value = fold_or(cond, &mut at, target)?;
@@ -655,11 +685,11 @@ impl<'a> Lexer<'a> {
     /// Identifiers may contain `\\` as an ignored visual separator: `group\\_fraction`. A trailing
     /// backslash pads a short name to line up with its neighbours (`arrow.to\\, x` next to
     /// `arrow.from, x`) and is dropped too.
-    fn ident_with_separators(&mut self) -> Sym {
+    fn ident_with_separators(&mut self, local: &mut Option<&mut Local<'_>>) -> Sym {
         let first = self.ident();
 
         if self.peek(0) != b'\\' {
-            return Sym::intern(first);
+            return intern(local, first);
         }
 
         let mut name = String::from(first);
@@ -680,7 +710,7 @@ impl<'a> Lexer<'a> {
             name.push_str(self.ident());
         }
 
-        Sym::intern(&name)
+        intern(local, &name)
     }
 
     fn note_comment(&mut self, start: usize, kind: CommentKind, terminated: bool) {
@@ -695,7 +725,36 @@ impl<'a> Lexer<'a> {
         }
     }
 
+    /// Steps over blanks, newlines and comments. Almost every call finds only blanks, so that
+    /// case is inline and a comment or a no-break space goes to `skip_trivia_slow`.
+    #[inline(always)]
     fn skip_trivia(&mut self) -> Result<(), Diagnostic> {
+        let rest = &self.src[self.at..];
+        let mut run = 0;
+
+        while let Some(&c) = rest.get(run) {
+            match c {
+                b'\n' => self.newline = true,
+                b' ' | b'\t' | b'\r' | 0x0c | 0x0b => {}
+                _ => break,
+            }
+
+            run += 1;
+        }
+
+        self.at += run;
+
+        if run >= SCAN_CHUNK && self.pay_scan(&mut (self.at - run)) {
+            return Ok(());
+        }
+
+        match rest.get(run) {
+            Some(b'/' | 0xc2) => self.skip_trivia_slow(),
+            _ => Ok(()),
+        }
+    }
+
+    fn skip_trivia_slow(&mut self) -> Result<(), Diagnostic> {
         loop {
             // Blanks and newlines are nearly all of the trivia: step over a run in one loop.
             let rest = &self.src[self.at..];
@@ -941,6 +1000,16 @@ impl<'a> Lexer<'a> {
         // The literal as Rust reads it: only one with digit separators is copied, to drop them.
         let source: &'a str = self.text;
         let written = &source[begin..self.at];
+
+        // Up to 19 plain digits always fit a `u64`, which is much cheaper to read than a `u128`.
+        if !is_float && !separated && written.len() <= 19 {
+            let value = written
+                .bytes()
+                .fold(0u64, |value, digit| value * 10 + u64::from(digit - b'0'));
+
+            return Ok(Tok::Int(Int128::new(u128::from(value))));
+        }
+
         let text: std::borrow::Cow<'_, str> = if separated {
             written.replace('_', "").into()
         } else {
