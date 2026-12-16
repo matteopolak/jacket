@@ -174,8 +174,7 @@ impl Compiler {
             scope = s.parent?;
         };
         let variables: Vec<(String, TypeId)> = self
-            .scope(bindings)
-            .names
+            .scope_all_names(bindings)
             .iter()
             .flat_map(|(name, ids)| ids.iter().map(move |id| (name, *id)))
             .filter_map(|(name, id)| match self.entity(id).kind {

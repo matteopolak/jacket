@@ -96,8 +96,7 @@ impl Compiler {
                 });
                 let baked_scope = self.const_scope(def_scope, consts, span);
                 let fixed: Vec<EntityId> = self
-                    .scope(baked_scope)
-                    .names
+                    .scope_all_names(baked_scope)
                     .values()
                     .flatten()
                     .copied()
@@ -110,7 +109,7 @@ impl Compiler {
                 if partial {
                     // A bound `$T` is still declared where the header writes it.
                     for (n, at) in binders {
-                        let ids = self.scope(baked_scope).names.get(&n).cloned();
+                        let ids = self.scope_names(baked_scope, n).cloned();
 
                         for id in ids.into_iter().flatten().filter(|_| bound.contains(&n)) {
                             self.entity_mut(id).span = at;

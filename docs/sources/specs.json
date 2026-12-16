@@ -99,5 +99,45 @@
   "title": "android.R.style",
   "publisher": "Android Open Source Project",
   "url": "https://developer.android.com/reference/android/R.style"
+ },
+ "spec-macos-sdk-sys-wait-h": {
+  "title": "sys/wait.h",
+  "publisher": "Apple, macOS SDK",
+  "url": "https://github.com/apple-oss-distributions/xnu/blob/main/bsd/sys/wait.h",
+  "root": "sdk",
+  "file": "usr/include/sys/wait.h",
+  "modules": ["POSIX"]
+ },
+ "spec-macos-sdk-sys-errno-h": {
+  "title": "sys/errno.h",
+  "publisher": "Apple, macOS SDK",
+  "url": "https://github.com/apple-oss-distributions/xnu/blob/main/bsd/sys/errno.h",
+  "root": "sdk",
+  "file": "usr/include/sys/errno.h",
+  "modules": ["POSIX"]
+ },
+ "spec-macos-sdk-sys-types-size-t-h": {
+  "title": "sys/_types/_size_t.h",
+  "publisher": "Apple, macOS SDK",
+  "url": "https://github.com/apple-oss-distributions/xnu/blob/main/bsd/sys/_types/_size_t.h",
+  "root": "sdk",
+  "file": "usr/include/sys/_types/_size_t.h",
+  "modules": ["POSIX"]
+ },
+ "spec-macos-sdk-sys-types-ssize-t-h": {
+  "title": "sys/_types/_ssize_t.h",
+  "publisher": "Apple, macOS SDK",
+  "url": "https://github.com/apple-oss-distributions/xnu/blob/main/bsd/sys/_types/_ssize_t.h",
+  "root": "sdk",
+  "file": "usr/include/sys/_types/_ssize_t.h",
+  "modules": ["POSIX"]
+ },
+ "spec-macos-sdk-sys-types-off-t-h": {
+  "title": "sys/_types/_off_t.h",
+  "publisher": "Apple, macOS SDK",
+  "url": "https://github.com/apple-oss-distributions/xnu/blob/main/bsd/sys/_types/_off_t.h",
+  "root": "sdk",
+  "file": "usr/include/sys/_types/_off_t.h",
+  "modules": ["POSIX"]
  }
 }

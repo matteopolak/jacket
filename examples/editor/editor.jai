@@ -303,9 +303,11 @@ open_document :: (ed: *Editor, path: string) -> *Document {
     }
 
     entered := enter_ui(ed);
+
     defer leave_ui(entered);
 
     doc := New(Document);
+
     ed.next_doc_id += 1;
     doc.id = ed.next_doc_id;
     doc.path = copy_string(full);
@@ -447,7 +449,9 @@ build :: (ed: *Editor) {
             else editor_pane(ed);
         }
 
-        show(ed, (ed: *Editor) -> bool { return get(ed.quick_open_open); }, quick_open_overlay);
+        show(ed, (ed: *Editor) -> bool {
+            return get(ed.quick_open_open);
+        }, quick_open_overlay);
     }
 }
 
@@ -568,7 +572,9 @@ tree_row :: (ed: *Editor, item: *Each_Item) {
     row.path = copy_string(entry.path);
     row.depth = entry.depth;
     row.is_directory = entry.is_directory;
-    on_cleanup(row, (row: *Tree_Row) { free(row.path.data); });
+    on_cleanup(row, (row: *Tree_Row) {
+        free(row.path.data);
+    });
 
     // A memo tells its reader only when the answer changed, so one tab switch or one folder toggle
     // updates the rows it affects and no others.
@@ -583,7 +589,9 @@ tree_row :: (ed: *Editor, item: *Each_Item) {
     });
 
     options := List_Item_Options.{ indent = row.depth * 14.0, on_click = handler(row, tree_click) };
-    options.selected = source(row, (row: *Tree_Row) -> bool { return get(row.selected); });
+    options.selected = source(row, (row: *Tree_Row) -> bool {
+        return get(row.selected);
+    });
 
     node := list_item("", options);
 
@@ -717,7 +725,11 @@ build_pane :: (ed: *Editor) {
 
     if ed.hover_doc != doc || ed.completion_doc != doc clear_language_popup(ed);
 
-    show(pane, (pane: *Pane) -> bool { return get(pane.ed.search_open); }, (pane: *Pane) { search_bar(pane.ed); });
+    show(pane, (pane: *Pane) -> bool {
+        return get(pane.ed.search_open);
+    }, (pane: *Pane) {
+        search_bar(pane.ed);
+    });
 
     options := Editor_Options.{ line_numbers = peek(ed.line_numbers), size = ed.config.font_size, highlight = highlight_jai, tab_width = ed.config.tab_width };
     node := text_editor(*doc.edit, options);
@@ -801,7 +813,9 @@ surface_row :: (style: Node_Style) -> Widget_Container {
 search_bar :: (ed: *Editor) {
     for surface_row(.{ padding = 6, gap = 8, align = .CENTER }) {
         label("Find", .{ muted = true });
-        text_field(*ed.search_query, .{ placeholder = "text or regex", on_change = handler(ed, (ed: *Editor) { bump(ed.query_rev); }), on_submit = handler(ed, search_next) });
+        text_field(*ed.search_query, .{ placeholder = "text or regex", on_change = handler(ed, (ed: *Editor) {
+            bump(ed.query_rev);
+        }), on_submit = handler(ed, search_next) });
 
         checkbox(ed.search_regex, "Regex");
 
@@ -839,7 +853,9 @@ search_previous :: (ed: *Editor) {
 // The line below the text: path, caret position and the last message.
 status_line :: (ed: *Editor) {
     for surface_row(.{ padding_x = 10, padding_y = 4, gap = 16 }) {
-        show(ed, (ed: *Editor) -> bool { return active_document(ed) != null; }, (ed: *Editor) {
+        show(ed, (ed: *Editor) -> bool {
+            return active_document(ed) != null;
+        }, (ed: *Editor) {
             label_with(ed, (ed: *Editor) -> string {
                 doc := active_document(ed);
                 if !doc return "";
@@ -864,7 +880,9 @@ status_line :: (ed: *Editor) {
         });
 
         spacer();
-        label_with(ed, (ed: *Editor) -> string { return get(ed.status); }, .{ muted = true });
+        label_with(ed, (ed: *Editor) -> string {
+            return get(ed.status);
+        }, .{ muted = true });
     }
 }
 
@@ -993,6 +1011,7 @@ toggle_directory :: (ed: *Editor, path: string) {
             remove it;
             bump(ed.expanded_rev);
             mark_tree_dirty(ed);
+
             return;
         }
     }

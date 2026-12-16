@@ -31,7 +31,17 @@ Text_Edit :: struct {
     follow_cursor: int = -1;
     caret_time: float64; // the last time the caret moved, so it is solid while moving
     marks: [..] Text_Mark; // ranges drawn with a background or an underline: see `set_marks`
-    revision: *Signal(int); // bumped by every change, for the editor widget showing this; null when none does
+    scope: *Scope; // owns the signals below; made when a widget or a reader first watches this edit
+    revision: *Signal(int); // bumped by every change; null until watched
+    caret: *Signal(int);
+    selection: *Signal(Selection_Span);
+    selected: *Signal(bool);
+}
+
+// The selected range of a `Text_Edit`, as byte offsets. With nothing selected both are the caret.
+Selection_Span :: struct {
+    start: int;
+    end: int;
 }
 
 // A coloured range of one line, produced by an editor's highlight procedure.
@@ -88,7 +98,7 @@ Editor_Options :: struct {
     highlight: Highlight_Proc;
     read_only: bool;
     placeholder: string; // shown in an empty field
-    grow: float = 1;
+    grow: float = -1; // share of spare space; -1 takes the widget's own: 1 for an editor, 0 for a field
     tab_width: int = 4;
     on_change: Handler; // runs after the user's typing, pasting or undo changed the text
     on_submit: Handler; // runs when Enter is pressed in a text field
@@ -104,6 +114,7 @@ Editor_Options :: struct {
 // free(*edit);
 // ```
 free :: (edit: *Text_Edit) {
+    dispose(edit.scope);
     free(edit.composition.data);
     free_buffer(*edit.buffer);
     array_free(edit.marks);
@@ -122,7 +133,7 @@ free :: (edit: *Text_Edit) {
 // assert(contents(*edit) == "one\ntwo");
 // ```
 set_contents :: (edit: *Text_Edit, text: string) {
-    touch(edit);
+    defer touch(edit);
     free(edit.composition.data);
     edit.composition = "";
     edit.composing = false;
@@ -181,6 +192,80 @@ selection_range :: (edit: *Text_Edit) -> start: int, end: int {
     return min(edit.cursor, edit.anchor), max(edit.cursor, edit.anchor);
 }
 
+// The caret's byte offset. Read inside a binding or a paint procedure it makes that depend on the
+// caret, and on nothing else about the text.
+//
+// - edit: the text being edited.
+//
+// ```jai
+// ui := headless(.{ width = 200, height = 100 });
+// defer free(*ui);
+// edit: Text_Edit;
+// defer free(*edit);
+// mount(*ui, *edit, (e: *Text_Edit) {
+//     label_with(e, (e: *Text_Edit) -> string {
+//         return tprint("at %", caret_of(e));
+//     });
+// });
+// insert_text(*edit, "abc");
+// frame(*ui);
+// assert(find(*ui, .{ text = "at 3" }) != null);
+// ```
+caret_of :: (edit: *Text_Edit) -> int {
+    watch(edit);
+    return get(edit.caret);
+}
+
+// The selected range as (start, end), as a tracked read. With nothing selected both are the caret.
+//
+// - edit: the text being edited.
+//
+// ```jai
+// ui := headless(.{ width = 200, height = 100 });
+// defer free(*ui);
+// edit: Text_Edit;
+// defer free(*edit);
+// set_contents(*edit, "hello");
+// mount(*ui, *edit, (e: *Text_Edit) {
+//     label_with(e, (e: *Text_Edit) -> string {
+//         start, end := selection_of(e);
+//         return tprint("% to %", start, end);
+//     });
+// });
+// select_all(*edit);
+// frame(*ui);
+// assert(find(*ui, .{ text = "0 to 5" }) != null);
+// ```
+selection_of :: (edit: *Text_Edit) -> start: int, end: int {
+    watch(edit);
+    span := get(edit.selection);
+    return span.start, span.end;
+}
+
+// Whether anything is selected, as a tracked read. It does not change while a selection moves.
+//
+// - edit: the text being edited.
+//
+// ```jai
+// ui := headless(.{ width = 200, height = 100 });
+// defer free(*ui);
+// edit: Text_Edit;
+// defer free(*edit);
+// set_contents(*edit, "hello");
+// mount(*ui, *edit, (e: *Text_Edit) {
+//     label_with(e, (e: *Text_Edit) -> string {
+//         return ifx has_selection_of(e) then "some" else "none";
+//     });
+// });
+// select_all(*edit);
+// frame(*ui);
+// assert(find(*ui, .{ text = "some" }) != null);
+// ```
+has_selection_of :: (edit: *Text_Edit) -> bool {
+    watch(edit);
+    return get(edit.selected);
+}
+
 // The selected text, valid until the next edit.
 //
 // - edit: the text being edited.
@@ -229,9 +314,10 @@ caret_position :: (edit: *Text_Edit) -> line: int, column: int {
 // assert(edit.cursor == 3);
 // ```
 move_caret :: (edit: *Text_Edit, offset: int, extend: bool = false) {
-    touch(edit);
+    defer touch(edit);
     edit.cursor = clamp(offset, 0, edit.buffer.length);
     if !extend edit.anchor = edit.cursor;
+
     edit.goal_x = -1;
     seal_undo(*edit.buffer);
 }
@@ -248,7 +334,7 @@ move_caret :: (edit: *Text_Edit, offset: int, extend: bool = false) {
 // assert(selected_text(*edit) == "abc");
 // ```
 select_all :: (edit: *Text_Edit) {
-    touch(edit);
+    defer touch(edit);
     edit.anchor = 0;
     edit.cursor = edit.buffer.length;
     seal_undo(*edit.buffer);
@@ -268,7 +354,7 @@ select_all :: (edit: *Text_Edit) {
 // assert(contents(*edit) == "bye");
 // ```
 insert_text :: (edit: *Text_Edit, text: string) {
-    touch(edit);
+    defer touch(edit);
     if !text.count && !has_selection(edit) return;
 
     start, end := selection_range(edit);
@@ -303,7 +389,7 @@ insert_text :: (edit: *Text_Edit, text: string) {
 // assert(!delete_selection(*edit));
 // ```
 delete_selection :: (edit: *Text_Edit) -> bool {
-    touch(edit);
+    defer touch(edit);
     if !has_selection(edit) return false;
 
     start, end := selection_range(edit);
@@ -414,7 +500,8 @@ offset_by :: (edit: *Text_Edit, from: int, unit: Edit_Unit, direction: int) -> i
 // assert(selected_text(*edit) == " two");
 // ```
 move_by :: (edit: *Text_Edit, unit: Edit_Unit, direction: int, extend: bool = false) {
-    touch(edit);
+    defer touch(edit);
+
     // With a selection, a plain left or right collapses to that side of it.
     if !extend && has_selection(edit) && unit == .CHARACTER {
         start, end := selection_range(edit);
@@ -440,7 +527,7 @@ move_by :: (edit: *Text_Edit, unit: Edit_Unit, direction: int, extend: bool = fa
 // assert(contents(*edit) == "one ");
 // ```
 delete_by :: (edit: *Text_Edit, unit: Edit_Unit, direction: int) {
-    touch(edit);
+    defer touch(edit);
     if delete_selection(edit) return;
 
     target := offset_by(edit, edit.cursor, unit, direction);
@@ -476,7 +563,7 @@ delete_by :: (edit: *Text_Edit, unit: Edit_Unit, direction: int) {
 // assert(line == 1);
 // ```
 move_vertically :: (ui: *UI_State, edit: *Text_Edit, lines: int, style: Text_Style, extend: bool = false) {
-    touch(edit);
+    defer touch(edit);
     buffer := *edit.buffer;
     line := line_of_offset(buffer, edit.cursor);
     start := line_start(buffer, line);
@@ -514,7 +601,7 @@ move_vertically :: (ui: *UI_State, edit: *Text_Edit, lines: int, style: Text_Sty
 // assert(selected_text(*edit) == "world");
 // ```
 select_word_at :: (edit: *Text_Edit, offset: int) {
-    touch(edit);
+    defer touch(edit);
     buffer := *edit.buffer;
     line := line_of_offset(buffer, offset);
     start := line_start(buffer, line);
@@ -541,9 +628,10 @@ select_word_at :: (edit: *Text_Edit, offset: int) {
 // assert(selected_text(*edit) == "two\n");
 // ```
 select_line_at :: (edit: *Text_Edit, offset: int) {
-    touch(edit);
+    defer touch(edit);
     buffer := *edit.buffer;
     line := line_of_offset(buffer, offset);
+
     edit.anchor = line_start(buffer, line);
     edit.cursor = ifx line + 1 < line_count(buffer) then line_start(buffer, line + 1) else buffer.length;
 }
@@ -561,7 +649,7 @@ select_line_at :: (edit: *Text_Edit, offset: int) {
 // assert(!undo_edit(*edit));
 // ```
 undo_edit :: (edit: *Text_Edit) -> bool {
-    touch(edit);
+    defer touch(edit);
     ok, cursor := undo(*edit.buffer);
     if ok {
         edit.cursor = min(cursor, edit.buffer.length);
@@ -584,7 +672,7 @@ undo_edit :: (edit: *Text_Edit) -> bool {
 // assert(contents(*edit) == "typed");
 // ```
 redo_edit :: (edit: *Text_Edit) -> bool {
-    touch(edit);
+    defer touch(edit);
     ok, cursor := redo(*edit.buffer);
     if ok {
         edit.cursor = min(cursor, edit.buffer.length);
@@ -607,7 +695,7 @@ redo_edit :: (edit: *Text_Edit) -> bool {
 // assert(contents(*edit) == "    indented\n    ");
 // ```
 insert_newline :: (edit: *Text_Edit) {
-    touch(edit);
+    defer touch(edit);
     line := line_of_offset(*edit.buffer, min(edit.cursor, edit.anchor));
     text := line_text(*edit.buffer, line);
     blank := 0;
@@ -636,10 +724,11 @@ insert_newline :: (edit: *Text_Edit) {
 // assert(contents(*edit) == "ab  ");
 // ```
 insert_tab :: (edit: *Text_Edit, width: int) {
-    touch(edit);
+    defer touch(edit);
     _, column := caret_position(edit);
     count := width - column % max(width, 1);
     spaces := "        ";
+
     insert_text(edit, string.{ min(count, spaces.count), spaces.data });
 }
 
@@ -884,7 +973,7 @@ set_marks :: (edit: *Text_Edit, marks: [] Text_Mark) {
 // A multi-line text editor over `edit`: line numbers, selection, scrolling, undo and the clipboard.
 // It fills the space it is given. The text lives in `edit`, which the app owns; the editor repaints
 // when `edit` changes and its handlers `on_change` and `on_submit` run after the user's edits.
-// One editor can show a given `Text_Edit` at a time.
+// Several editors may show one `Text_Edit`; they share its caret, selection and scroll position.
 //
 // - edit: the text being edited. It must outlive the editor's node.
 // - options: font, size, line numbers, highlighting, read-only mode, tab width and handlers.
@@ -912,8 +1001,8 @@ text_editor :: (edit: *Text_Edit, options: Editor_Options = .{}) -> *Node {
 // `on_submit` when Enter is pressed.
 //
 // - edit: the text being edited. It must outlive the field's node.
-// - options: placeholder, size, read-only mode and handlers. The font is always the sans one, with
-//   no line numbers and no growing.
+// - options: placeholder, size, read-only mode, grow and handlers. The font is always the sans one,
+//   with no line numbers. A field is as wide as its minimum unless `grow` is set.
 //
 // ```jai
 // name: Text_Edit;
@@ -937,7 +1026,6 @@ text_field :: (edit: *Text_Edit, options: Editor_Options = .{}) -> *Node {
     opts := options;
     opts.font = .SANS;
     opts.line_numbers = false;
-    opts.grow = 0;
 
     return edit_widget(edit, opts, .TEXT_FIELD);
 }
@@ -972,13 +1060,50 @@ Editor_Data :: struct {
     edit: *Text_Edit;
     options: Editor_Options;
     field: bool;
-    revision: *Signal(int);
     blink: *Signal(int);
 }
 
 // Tell the editor showing `edit`, if any, that it changed.
 touch :: (edit: *Text_Edit) {
-    if edit.revision set(edit.revision, peek(edit.revision) + 1);
+    if !edit.scope return;
+
+    start, end := selection_range(edit);
+
+    set(edit.revision, peek(edit.revision) + 1);
+    set(edit.caret, edit.cursor);
+    set(edit.selection, .{ start, end });
+    set(edit.selected, start != end);
+}
+
+// Make the signals of `edit` if they do not exist. They live in their own scope under the reactive
+// that is current, so any number of widgets and readers share them, and they are released when
+// that reactive is, or when `edit` is.
+watch :: (edit: *Text_Edit) {
+    r := context.reactive;
+
+    assert(r != null, "a Text_Edit is watched from inside a UI: call push_ui or mount first");
+
+    if edit.scope {
+        assert(edit.scope.reactive == r, "a Text_Edit can be shown by one UI at a time");
+        return;
+    }
+
+    start, end := selection_range(edit);
+
+    edit.scope = create_root_scope();
+    enter_scope(edit.scope);
+    on_cleanup(edit, (edit: *Text_Edit) {
+        edit.scope = null;
+        edit.revision = null;
+        edit.caret = null;
+        edit.selection = null;
+        edit.selected = null;
+    });
+    edit.revision = create_signal(0);
+    edit.caret = create_signal(edit.cursor);
+    edit.selection = create_signal(Selection_Span.{ start, end });
+    edit.selected = create_signal(start != end);
+    leave_scope();
 }
 
 editor_text_style :: (ui: *UI_State, options: Editor_Options) -> Text_Style {
@@ -989,7 +1114,7 @@ editor_text_style :: (ui: *UI_State, options: Editor_Options) -> Text_Style {
 }
 
 edit_widget :: (edit: *Text_Edit, options: Editor_Options, role: Node_Role) -> *Node {
-    assert(!edit.revision, "a Text_Edit can be shown by one editor at a time");
+    watch(edit);
 
     node := widget(.LEAF, role, .{});
     node.focusable = true;
@@ -1001,13 +1126,7 @@ edit_widget :: (edit: *Text_Edit, options: Editor_Options, role: Node_Role) -> *
     data.edit = edit;
     data.options = options;
     data.field = role == .TEXT_FIELD;
-    data.revision = create_signal(0);
     data.blink = create_signal(0);
-    edit.revision = data.revision;
-
-    on_cleanup(data, (data: *Editor_Data) {
-        if data.edit.revision == data.revision data.edit.revision = null;
-    });
 
     node.paint_data = data;
     node.on_input = .{ editor_input, data };
@@ -1028,6 +1147,8 @@ editor_look :: (data: *Editor_Data, node: *Node) {
 
     layout: Node_Style;
     layout.grow = data.options.grow;
+    if layout.grow < 0 layout.grow = ifx data.field then 0.0 else 1.0;
+
     layout.clip = true;
 
     if data.field {
@@ -1047,7 +1168,7 @@ editor_look :: (data: *Editor_Data, node: *Node) {
 }
 
 editor_value :: (data: *Editor_Data, node: *Node) {
-    get(data.revision);
+    get(data.edit.revision);
 
     set_value(node, ifx data.field then contents(data.edit) else "");
     set_label(node, data.options.placeholder);
@@ -1192,7 +1313,8 @@ editor_paint :: (ui: *UI_State, node: *Node) {
     options := paint.options;
     t := theme();
     focused := interaction_of(node).focused;
-    get(paint.revision);
+
+    get(edit.revision);
     get(paint.blink);
     style := editor_text_style(ui, options);
     metrics := font_metrics(*ui.text, style.font, style.size);

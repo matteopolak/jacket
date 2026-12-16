@@ -81,6 +81,11 @@ fn compile_and_run(mut cli: Cli) -> ExitCode {
         Err(code) => return code,
     };
     let fs: SharedFs = Arc::new(NativeFs);
+
+    if cli.tuning.unit_records {
+        return print_unit_records(options, fs, &path);
+    }
+
     let library = options.stdlib_root().unwrap_or(&stdlib).to_path_buf();
 
     if cli.no_check_bindings {
@@ -897,6 +902,28 @@ fn write_program(
         Ok(()) => ExitCode::SUCCESS,
         Err(message) => {
             print_error(&message);
+            ExitCode::from(1)
+        }
+    }
+}
+
+/// `-dev_unit_records`: the records of the unit whose entry file is `entry`, as the module cache
+/// would write them. The text is the same under every `JAIC_*_SCRAMBLE` seed.
+fn print_unit_records(options: jaic::sema::Options, fs: SharedFs, entry: &Path) -> ExitCode {
+    match jaic::sema::unit_cache::export_unit(options, fs, entry) {
+        Ok(records) => {
+            println!("{records:#?}");
+            ExitCode::SUCCESS
+        }
+        Err(error) => {
+            // The lines `-cache_stats` prints for a unit the cache would rerun.
+            if let Some(reasons) = error.reasons() {
+                for line in reasons {
+                    println!("{line}");
+                }
+            }
+
+            print_error(&format!("no records for `{}`: {error:?}", entry.display()));
             ExitCode::from(1)
         }
     }

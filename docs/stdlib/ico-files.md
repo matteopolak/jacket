@@ -21,7 +21,7 @@ RGB and RGBA decoded formats are accepted. Grayscale and grayscale-alpha outputs
 
 ## How pixels become an icon
 
-Both paths convert top-down straight RGBA to bottom-up BGRA before the encoder runs. File bytes, decoded pixels and conversion buffers stay owned until their consumer completes, and are then released. The caller owns only the resulting ICO.
+Both paths convert top-down straight RGBA to top-down BGRA before the encoder runs; the encoder stores the rows bottom-up, as the DIB format requires. File bytes, decoded pixels and conversion buffers stay owned until their consumer completes, and are then released. The caller owns only the resulting ICO.
 
 Resizing starts from the original pixels for each entry. It averages sRGB colors in linear light, weighted by alpha, and stores straight BGRA.
 
@@ -29,7 +29,7 @@ Colors whose stored alpha is zero become black. That includes faint colors that 
 
 The bottom-up AND mask marks exactly the resized pixels whose alpha is zero, with each mask row padded to four bytes. Windows needs that mask for fully transparent icons, because an all-zero alpha plane invokes legacy icon handling.
 
-The ICO wire layout reserves two pixel planes and two mask planes per entry. Preserve that layout when changing the encoder.
+Each entry is the 40-byte bitmap header (height doubled), one pixel plane and one mask plane, with no padding after the mask. `get_bytes_for_image` gives those sizes.
 
 ## What it relies on
 

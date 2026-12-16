@@ -181,9 +181,7 @@ fn eligible(cx: &Cx, p: &ProcSite) -> bool {
 
         for sc in [info.scope, file.scope, module_scope] {
             for &e in compiler
-                .scope(sc)
-                .names
-                .get(&info.name)
+                .scope_names(sc, info.name)
                 .into_iter()
                 .flatten()
             {

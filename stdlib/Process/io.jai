@@ -219,7 +219,7 @@ protected_write :: (fd: s32, data: *void, count: s64) -> bool, s64 {
 
     if c_pthread_sigmask(Posix_Api_Signals.SIG_SETMASK, *old, null) != 0 valid = false;
 
-    Posix_Api_Errno.set_errno(error);
+    Posix_Api_Set_Errno.set_errno(error);
     if sent < 0 return false, 0;
 
     return valid, sent;

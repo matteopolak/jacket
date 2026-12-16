@@ -629,7 +629,10 @@ impl Compiler {
                     if !found.usings.is_empty()
                         || !found.fallbacks.is_empty()
                         || found.inserted_into.is_some()
-                        || found.names.keys().any(|name| used.contains(name.as_str()))
+                        || self
+                            .scope_all_names(current)
+                            .keys()
+                            .any(|name| used.contains(name.as_str()))
                     {
                         return None;
                     }
@@ -663,7 +666,12 @@ impl Compiler {
             loop {
                 let found = compiler.scope(scope);
 
-                names.extend(found.names.keys().map(|name| name.as_str().to_owned()));
+                names.extend(
+                    compiler
+                        .scope_all_names(scope)
+                        .keys()
+                        .map(|name| name.as_str().to_owned()),
+                );
                 names.extend(
                     found
                         .imports

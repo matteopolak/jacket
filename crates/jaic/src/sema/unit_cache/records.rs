@@ -1,0 +1,326 @@
+//! What a unit's artifact holds: records of symbolic ids and plain data
+//! ([module cache](../../../../../docs/compiler/module-cache.md#step-a-writing-and-loading-a-unit)).
+//!
+//! Nothing here may hold a dense id of the process that made it (a type, entity, scope,
+//! procedure or file number, or a `Value`, which embeds them): a record is shared between
+//! compilers whose numbers differ. A test (`records_hold_no_dense_ids`) reads this file and
+//! fails if one of those types is named in it.
+
+/// A unit by what identifies it: the entry path (below the stdlib root for stdlib units) and
+/// the parameters as written.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct UnitRef {
+    pub path: String,
+    pub params: Vec<(String, SymValue)>,
+}
+
+/// An entity of a unit by name, not by number: the chain of declared names (`Table.Entry`).
+/// `ordinal` orders the entities of one name in one scope by declaration, so each overload has
+/// an identity of its own.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct EntityRef {
+    pub unit: UnitRef,
+    pub path: Vec<String>,
+    pub ordinal: u32,
+}
+
+/// A byte range of one of the unit's files, by position in the unit's file list.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct SpanRecord {
+    pub file: u32,
+    pub start: u32,
+    pub end: u32,
+}
+
+/// A type by shape (structural) or by declaration (nominal).
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum TypeRef {
+    Void,
+    Bool,
+    Int {
+        bits: u8,
+        signed: bool,
+    },
+    Float {
+        bits: u8,
+    },
+    WideFloat(WideFloatKind),
+    WideInt {
+        signed: bool,
+    },
+    String,
+    Type,
+    Any,
+    Code,
+    Scope,
+    Null,
+    CompileTimeOnly,
+    PolyParam,
+    Pointer(Box<TypeRef>),
+    Array {
+        elem: Box<TypeRef>,
+        kind: ArrayShape,
+    },
+    Proc(Box<ProcShape>),
+    /// A struct, enum or distinct type: its declaring entity, and for an instance of a
+    /// polymorphic struct the arguments.
+    Nominal {
+        entity: EntityRef,
+        args: Vec<SymValue>,
+    },
+    /// A polymorphic struct before it is given arguments.
+    PolyStruct {
+        entity: EntityRef,
+    },
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum WideFloatKind {
+    X87,
+    Binary128,
+    Binary16,
+    LongBinary128,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum ArrayShape {
+    Fixed(u64),
+    View,
+    Resizable,
+}
+
+/// The type of a procedure, as far as type identity goes.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct ProcShape {
+    pub params: Vec<TypeRef>,
+    pub returns: Vec<TypeRef>,
+    pub variadic: Option<u32>,
+    pub c_varargs: bool,
+    pub c_call: bool,
+    pub no_context: bool,
+    pub non_pod_return: bool,
+    pub cpp_method: bool,
+}
+
+/// A compile-time value in symbolic form. A `Code` or `Scope` value, and an aggregate with a
+/// pointer into something the unit does not own, cannot be written: the unit is then marked
+/// `unserializable`.
+#[derive(Clone, Debug, PartialEq)]
+pub enum SymValue {
+    Int(i128),
+    /// The bits of the float and whether it must stay `float64`.
+    Float(u64, bool),
+    Bool(bool),
+    String(Vec<u8>),
+    Type(TypeRef),
+    Null,
+    Proc(EntityRef),
+    Bytes(Vec<u8>),
+    Void,
+}
+
+impl Eq for SymValue {
+}
+
+impl std::hash::Hash for SymValue {
+    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+        std::mem::discriminant(self).hash(state);
+
+        match self {
+            SymValue::Int(v) => v.hash(state),
+            SymValue::Float(bits, wide) => (bits, wide).hash(state),
+            SymValue::Bool(v) => v.hash(state),
+            SymValue::String(v) | SymValue::Bytes(v) => v.hash(state),
+            SymValue::Type(t) => t.hash(state),
+            SymValue::Proc(e) => e.hash(state),
+            SymValue::Null | SymValue::Void => {}
+        }
+    }
+}
+
+/// A diagnostic with positions as (file index, offset).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DiagnosticRecord {
+    pub code: String,
+    pub warning: bool,
+    pub message: String,
+    pub span: Option<SpanRecord>,
+    pub label: Option<String>,
+    pub notes: Vec<(Option<SpanRecord>, String)>,
+    pub help: Vec<String>,
+}
+
+/// The parameter of a procedure signature.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ParamRecord {
+    pub name: Option<String>,
+    pub ty: TypeRef,
+    /// The default as a source range, parsed again when a call needs it.
+    pub default: Option<SpanRecord>,
+    pub variadic: bool,
+    pub using: bool,
+    pub discard: bool,
+    pub span: Option<SpanRecord>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SignatureRecord {
+    pub params: Vec<ParamRecord>,
+    pub returns: Vec<TypeRef>,
+    pub return_names: Vec<Option<String>>,
+    pub ty: TypeRef,
+    pub has_context: bool,
+    pub c_call: bool,
+    pub c_varargs: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FieldRecord {
+    pub name: Option<String>,
+    pub ty: TypeRef,
+    pub offset: u64,
+    pub align: u64,
+    pub using: bool,
+    pub as_: bool,
+    pub overlay: bool,
+    pub placed: bool,
+    /// The text of each note with where it is written.
+    pub notes: Vec<(String, Option<SpanRecord>)>,
+    pub span: Option<SpanRecord>,
+}
+
+/// A declared type with its layout.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum TypeRecord {
+    Struct {
+        is_union: bool,
+        fields: Vec<FieldRecord>,
+        size: u64,
+        align: u64,
+        span: Option<SpanRecord>,
+    },
+    Enum {
+        base: TypeRef,
+        members: Vec<(String, i128)>,
+        is_flags: bool,
+        specified: bool,
+        complete: bool,
+        span: Option<SpanRecord>,
+    },
+    Distinct {
+        base: TypeRef,
+        isa: bool,
+        from: Vec<TypeRef>,
+    },
+}
+
+/// What a resolved entity names.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Answer {
+    Const {
+        value: SymValue,
+        ty: TypeRef,
+    },
+    Proc(SignatureRecord),
+    /// An alias of an overload set.
+    ProcSet(Vec<EntityRef>),
+    Global {
+        ty: TypeRef,
+        init: Vec<u8>,
+    },
+    Type(TypeRecord),
+    /// A polymorphic procedure, macro or struct: resolved from its source on use. Nothing of
+    /// its syntax is stored, only where it is written.
+    Template(TemplateShape),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum TemplateKind {
+    Proc,
+    Macro,
+    Struct,
+}
+
+/// Where a template is written, so it can be parsed again when something uses it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct TemplateShape {
+    pub kind: TemplateKind,
+    pub declaration: SpanRecord,
+}
+
+/// How an entity was resolved when the unit was exported.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Outcome {
+    Resolved(Answer),
+    /// Resolving it failed; an importer that uses it gets this error.
+    Failed(DiagnosticRecord),
+}
+
+/// One declared name of the unit.
+#[derive(Clone, Debug, PartialEq)]
+pub struct EntityRecord {
+    pub name: String,
+    /// Where it is declared: the module scope, or the scope of one of the unit's files
+    /// (by position in the file list).
+    pub scope: ScopeSlot,
+    pub exported: bool,
+    pub file_private: bool,
+    /// Position in declaration order among the entities of the scope (not the compiler's own
+    /// `order`, which counts every entity made before).
+    pub order: u32,
+    pub ordinal: u32,
+    pub span: Option<SpanRecord>,
+    pub outcome: Outcome,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum ScopeSlot {
+    Module,
+    File(u32),
+}
+
+/// One source file of the unit.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FileRecord {
+    /// Below the unit's entry folder, with `/` separators.
+    pub path: String,
+}
+
+/// Everything importers can reach in a unit, with no process-specific number in it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct UnitRecords {
+    pub unit: UnitRef,
+    pub files: Vec<FileRecord>,
+    pub entities: Vec<EntityRecord>,
+    /// Types declared inside other types (`Table.Entry`), by entity path.
+    pub nested_types: Vec<(Vec<String>, TypeRecord)>,
+}
+
+#[cfg(test)]
+mod tests {
+    /// The record types hold no dense id of a compiler: a type named here would make a record
+    /// depend on the numbering of the process that wrote it. This reads the code above and
+    /// fails when the name of one appears outside a comment.
+    #[test]
+    fn records_hold_no_dense_ids() {
+        const FORBIDDEN: [&str; 10] = [
+            "TypeId", "EntityId", "ScopeId", "ProcId", "FileId", "Value", "ModuleId", "CodeId",
+            "FuncId", "GlobalId",
+        ];
+
+        let source = include_str!("records.rs");
+        let code = source.split("#[cfg(test)]").next().unwrap();
+
+        for (number, line) in code.lines().enumerate() {
+            let line = line.split("//").next().unwrap();
+
+            for word in line.split(|c: char| !c.is_alphanumeric() && c != '_') {
+                assert!(
+                    !FORBIDDEN.contains(&word),
+                    "records.rs:{}: `{word}` is a dense id of one compiler",
+                    number + 1
+                );
+            }
+        }
+    }
+}

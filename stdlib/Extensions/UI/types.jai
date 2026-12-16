@@ -91,6 +91,7 @@ contains :: (rect: UI_Rect, x: float, y: float) -> bool {
 // assert(!same_rect(.{ 1, 2, 3, 4 }, .{ 1, 2, 3, 5 }));
 // ```
 same_rect :: (a: UI_Rect, b: UI_Rect) -> bool {
+    // jailint: allow(float_equality): rectangles are the same only when they match exactly
     return a.x == b.x && a.y == b.y && a.w == b.w && a.h == b.h;
 }
 

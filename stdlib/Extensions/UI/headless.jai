@@ -29,7 +29,9 @@ Headless_Options :: struct {
 // mount(*ui, *count, (n: *int) {
 //     for column(.{ gap = 8, padding = 16 }) {
 //         label("Clicked");
-//         button("Add", .{ on_click = handler(n, (n: *int) { n.* += 1; }) });
+//         button("Add", .{ on_click = handler(n, (n: *int) {
+//             n.* += 1;
+//         }) });
 //     }
 // });
 // frame(*ui);
@@ -80,7 +82,9 @@ resize :: (ui: *UI_State, width: float, height: float) {
 // mount(*ui, *count, (n: *int) {
 //     for column(.{ gap = 8, padding = 16 }) {
 //         label("Clicked");
-//         button("Add", .{ on_click = handler(n, (n: *int) { n.* += 1; }) });
+//         button("Add", .{ on_click = handler(n, (n: *int) {
+//             n.* += 1;
+//         }) });
 //     }
 // });
 // frame(*ui);
@@ -108,7 +112,9 @@ Find_Query :: struct {
 // mount(*ui, *count, (n: *int) {
 //     for column(.{ gap = 8, padding = 16 }) {
 //         label("Clicked");
-//         button("Add", .{ on_click = handler(n, (n: *int) { n.* += 1; }) });
+//         button("Add", .{ on_click = handler(n, (n: *int) {
+//             n.* += 1;
+//         }) });
 //     }
 // });
 // frame(*ui);
@@ -132,7 +138,9 @@ find :: (ui: *UI_State, query: Find_Query) -> *Node {
 // mount(*ui, *count, (n: *int) {
 //     for column(.{ gap = 8, padding = 16 }) {
 //         label("Clicked");
-//         button("Add", .{ on_click = handler(n, (n: *int) { n.* += 1; }) });
+//         button("Add", .{ on_click = handler(n, (n: *int) {
+//             n.* += 1;
+//         }) });
 //     }
 // });
 // frame(*ui);
@@ -156,7 +164,9 @@ find_label :: (ui: *UI_State, label: string) -> *Node {
 // mount(*ui, *count, (n: *int) {
 //     for column(.{ gap = 8, padding = 16 }) {
 //         label("Clicked");
-//         button("Add", .{ on_click = handler(n, (n: *int) { n.* += 1; }) });
+//         button("Add", .{ on_click = handler(n, (n: *int) {
+//             n.* += 1;
+//         }) });
 //     }
 // });
 // frame(*ui);
@@ -180,7 +190,9 @@ find_role :: (ui: *UI_State, role: Node_Role, index: int = 0) -> *Node {
 // mount(*ui, *count, (n: *int) {
 //     for column(.{ gap = 8, padding = 16 }) {
 //         label("Clicked");
-//         button("Add", .{ on_click = handler(n, (n: *int) { n.* += 1; }) });
+//         button("Add", .{ on_click = handler(n, (n: *int) {
+//             n.* += 1;
+//         }) });
 //     }
 // });
 // frame(*ui);
@@ -209,7 +221,9 @@ click :: (ui: *UI_State, node: *Node) {
 // mount(*ui, *count, (n: *int) {
 //     for column(.{ gap = 8, padding = 16 }) {
 //         label("Clicked");
-//         button("Add", .{ on_click = handler(n, (n: *int) { n.* += 1; }) });
+//         button("Add", .{ on_click = handler(n, (n: *int) {
+//             n.* += 1;
+//         }) });
 //     }
 // });
 // frame(*ui);
@@ -236,7 +250,9 @@ click_at :: (ui: *UI_State, x: float, y: float) {
 // mount(*ui, *count, (n: *int) {
 //     for column(.{ gap = 8, padding = 16 }) {
 //         label("Clicked");
-//         button("Add", .{ on_click = handler(n, (n: *int) { n.* += 1; }) });
+//         button("Add", .{ on_click = handler(n, (n: *int) {
+//             n.* += 1;
+//         }) });
 //     }
 // });
 // frame(*ui);

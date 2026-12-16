@@ -68,11 +68,10 @@ erase_cell :: (g: *Grid, x: int, y: int) {
     g.cells[at] = .{ attr = g.attr };
 }
 
-// East Asian and emoji ranges have two columns; combining marks are currently ignored.
+// Columns a code point takes (0, 1 or 2) from the Unicode tables; a zero-width mark has no cell of
+// its own and is dropped.
 cell_width :: (code: u32) -> int {
-    if (code >= 0x300 && code <= 0x36f) || (code >= 0xfe00 && code <= 0xfe0f) return 0;
-    if (code >= 0x1100 && code <= 0x115f) || (code >= 0x2e80 && code <= 0xa4cf) || (code >= 0xac00 && code <= 0xd7a3) || (code >= 0xf900 && code <= 0xfaff) || (code >= 0xfe10 && code <= 0xfe6f) || (code >= 0xff01 && code <= 0xff60) || (code >= 0x1f300 && code <= 0x1faff) || (code >= 0x20000 && code <= 0x3ffff) return 2;
-    return 1;
+    return Text.code_point_width(code);
 }
 
 put_code :: (g: *Grid, code: u32) {

@@ -31,23 +31,9 @@ impl Compiler {
         let proc_depth = parent.map_or(0, |p| self.ns.scopes[p.0 as usize].proc_depth)
             + u32::from(kind == ScopeKind::Proc);
 
-        self.ns.scopes.push_new(Scope {
-            kind,
-            parent,
-            inserted_into: None,
-            module,
-            file,
-            names: HashMap::default(),
-            imports: Vec::new(),
-            pending: Vec::new(),
-            pending_done: 0,
-            index: None,
-            usings: Vec::new(),
-            using_sites: Vec::new(),
-            proc_depth,
-            proc: None,
-            fallbacks: Vec::new(),
-        });
+        self.ns
+            .scopes
+            .push_new(Scope::new(kind, parent, module, file, proc_depth));
         let id = ScopeId(self.ns.scopes.len() as u32 - 1);
 
         if matches!(kind, ScopeKind::Module | ScopeKind::File) {
@@ -82,7 +68,11 @@ impl Compiler {
 
     /// Bind `name` in `scope` to `id` as well.
     pub(in crate::sema) fn bind_name(&mut self, scope: ScopeId, name: Sym, id: EntityId) {
-        let ids = self.scope_mut(scope).names.entry(name).or_default();
+        let ids = self
+            .scope_mut(scope)
+            .names_all_mut()
+            .entry(name)
+            .or_default();
 
         ids.push(id);
 
@@ -91,11 +81,11 @@ impl Compiler {
         if let [.., before, last] = **ids
             && self.declaration_key(last) < self.declaration_key(before)
         {
-            let mut sorted = self.scope(scope).names[&name].to_vec();
+            let mut sorted = self.scope_all_names(scope)[&name].to_vec();
 
             sorted.sort_by_key(|&id| self.declaration_key(id));
             self.scope_mut(scope)
-                .names
+                .names_all_mut()
                 .insert(name, crate::few::Few::from(sorted));
         }
 
@@ -153,6 +143,26 @@ impl Compiler {
         &mut self.ns.scopes[id.0 as usize]
     }
 
+    /// The entities bound to `name` in `scope` itself, in declaration order.
+    pub fn scope_names(&self, scope: ScopeId, name: Sym) -> Option<&crate::few::Few<EntityId>> {
+        self.scope(scope).names_get(name)
+    }
+
+    /// The entities bound to `name` in `scope` itself, to be changed.
+    pub(in crate::sema) fn scope_names_mut(
+        &mut self,
+        scope: ScopeId,
+        name: Sym,
+    ) -> Option<&mut crate::few::Few<EntityId>> {
+        self.scope_mut(scope).names_get_mut(name)
+    }
+
+    /// Every name bound in `scope` itself. For code that lists a scope (suggestions, hints,
+    /// `code_export`, the language server).
+    pub fn scope_all_names(&self, scope: ScopeId) -> &HashMap<Sym, crate::few::Few<EntityId>> {
+        self.scope(scope).names_all()
+    }
+
     /// The declaration namespace, excluding synthetic Code lookup wrappers.
     pub(in crate::sema) fn binding_scope(&self, mut scope: ScopeId) -> ScopeId {
         while let Some(target) = self.scope(scope).inserted_into {
@@ -186,8 +196,7 @@ impl Compiler {
     /// completion and type-table order) takes its order from here instead.
     pub fn declared(&self, scope: ScopeId) -> Vec<(EntityId, Sym)> {
         let mut out: Vec<(EntityId, Sym)> = self
-            .scope(scope)
-            .names
+            .scope_all_names(scope)
             .iter()
             .flat_map(|(&name, ids)| ids.iter().map(move |&id| (id, name)))
             .collect();
@@ -270,7 +279,7 @@ impl Compiler {
             return None;
         }
 
-        if let Some(placeholder) = self.scope(scope).names.get(&name).and_then(|entities| {
+        if let Some(placeholder) = self.scope_names(scope, name).and_then(|entities| {
             entities
                 .iter()
                 .copied()
@@ -293,7 +302,7 @@ impl Compiler {
                 break;
             }
 
-            if let Some(entities) = info.names.get(&name) {
+            if let Some(entities) = self.scope_names(scope, name) {
                 if let Some(placeholder) = entities
                     .iter()
                     .copied()
@@ -333,11 +342,7 @@ impl Compiler {
             return Ok(());
         }
 
-        let own: &[EntityId] = self
-            .scope(scope)
-            .names
-            .get(&name)
-            .map_or(&[], |ids| &ids[..]);
+        let own: &[EntityId] = self.scope_names(scope, name).map_or(&[], |ids| &ids[..]);
         let definitions = self
             .generated_placeholder(scope, name, span)
             .and_then(|placeholder| self.diag.dependencies.bindings.get(&placeholder));

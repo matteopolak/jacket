@@ -2,10 +2,14 @@
 
 ## [Unreleased]
 
-The language server no longer hangs on build programs whose compile-time code fails, large overload sets and cross builds are much faster, and compile-time code traps heap overruns.
+jaic builds for Android, `Extensions/UI` updates only what changed, Zed gets an extension, checks are faster and lighter, and the language server no longer hangs on failing build programs.
 
 ### Highlights
 
+- `-os android` builds Android programs and `jacket build --target android` packages an APK.
+- `Extensions/UI` builds widgets once and repaints only the nodes a change touches.
+- A Zed extension highlights Jai and starts `jailsp`.
+- Checks parse less, lex less and use less memory on Linux.
 - The language server answers on projects whose build program runs compile-time code that fails, where it used to hang.
 - Calls into overload sets with hundreds of members resolve much faster.
 - Cross-target builds of programs with many `#run` blocks, such as Protobuf schemas, are many times faster.
@@ -19,6 +23,7 @@ UI signals.
 
 - `Extensions/UI` has signals, memos and effects: widgets are built once, and a change repaints only the nodes that read it.
 - `show` and `each` build and free dynamic structure, `after` sets a timer, and `bind` ties any node property to signals.
+- `Basic` has `U128` arithmetic, comparisons and shifts.
 
 #### Language and compiler
 
@@ -30,6 +35,12 @@ Compile-time code catches heap overruns.
 
 - `-os android` builds for arm64 and x86-64 Android, and `jacket build --target android` writes an APK.
 
+#### Tools and editors
+
+- A [Zed extension](docs/tools/zed-extension.md) highlights Jai with a Tree-sitter grammar and starts `jailsp`.
+- `Bindings_Generator` turns header comments into Markdown doc comments ([bindings comments](docs/tools/bindings-comments.md)).
+- The language server fades code that an unused-code lint marks.
+
 ### Changed
 
 #### Language and compiler
@@ -40,6 +51,7 @@ Top-level directives see what a build program adds.
 - Declarations made by a static `#if` keep their source order.
 - A name nothing declares is a member of the enum the context wants: `c: Cursor = ARROW;`, `f(IBEAM)`.
 - Overload errors list how many overloads were tried and the closest candidates, with why each missed.
+- A constant index outside a fixed-size array is a compile error.
 
 #### Standard library
 
@@ -53,7 +65,6 @@ Format values have one release procedure, so `free` can no longer pick the wrong
 #### Tools and editors
 
 - Symbols in backtraces and debuggers are named `name.<hash>` instead of `name.12`.
-
 - The editor no longer stops checks after a fixed time by default; `checkTimeLimit` opts in.
 - `jacket migrate` no longer renames `bubble_sort`, which `Sort` provides again.
 - Golden and compile-fail tests end with their expected output as `//= stdout`, `//= stderr` and `//= exit` sections.
@@ -68,6 +79,9 @@ Large projects no longer slow down with their size.
 - A call into an overload set is matched only against the overloads that can take its arguments.
 - A cross-target build compiles its host-side compile-time code once, not once per `#run`.
 - Nested macro expansions no longer rescan every finished item of a scope.
+- Checks skip library procedure bodies without lexing them, and a token takes 24 bytes.
+- On Linux, jaic commits memory as it uses it, so checks need much less memory.
+- `-O2` builds run a shorter LLVM pass list that drops passes which gained nothing.
 - A dynamic library workspace writes `name.so` (`name.dylib` on macOS), and a later workspace links it by its `#library` name.
 - `free_json` frees the block of a `*Json_Value` or `[] Json_Value` field. (#107, @ctzcs)
 - `Message_Phase.executable_name` ends in `.exe` on Windows, and `+Autorun` runs that file, not a stale extensionless one. (#106, @AregevDev)

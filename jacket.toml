@@ -165,6 +165,7 @@ portable = ["stdlib/**"]
 "stdlib/internal/net/socket-abi-windows.jai" = ["windows"]
 "stdlib/internal/net/socket-cmsg.jai" = ["linux", "macos"]
 "stdlib/internal/net/socket-posix.jai" = ["linux", "macos"]
+"stdlib/internal/errno-write/**" = ["linux", "macos"]
 "stdlib/internal/net/socket-windows.jai" = ["windows"]
 "stdlib/File_Watcher/inotify.jai" = ["linux"]
 "stdlib/File_Watcher/windows.jai" = ["windows"]
@@ -371,7 +372,7 @@ modules = [
 name = "Audio and video"
 modules = [
     "stdlib/Adpcm", "stdlib/Sound_Player", "stdlib/Wav_File", "stdlib/stb_vorbis",
-    "stdlib/Extensions/Audio_Stream",
+    "stdlib/Extensions/Audio_Stream", "stdlib/Extensions/Audio_Output", "stdlib/Extensions/Audio_Device",
 ]
 
 [[doc.group]]

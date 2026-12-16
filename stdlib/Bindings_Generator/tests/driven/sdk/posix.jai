@@ -1,4 +1,5 @@
 P :: #import "POSIX";
+Errno :: #import "internal/errno-write";
 
 libc :: #library,system "c";
 
@@ -11,9 +12,9 @@ check :: (value: bool) {
 }
 
 main :: () {
-    P.set_errno(cast(P.OS_Error_Code) P.ENOENT);
+    Errno.set_errno(cast(P.OS_Error_Code) P.ENOENT);
     check(P.errno() == P.ENOENT);
-    P.set_errno(cast(P.OS_Error_Code) 0);
+    Errno.set_errno(cast(P.OS_Error_Code) 0);
     missing := P.open(".work/no-such-binding-test-file", P.O_RDONLY);
 
     check(missing == -1 && P.errno() == P.ENOENT);

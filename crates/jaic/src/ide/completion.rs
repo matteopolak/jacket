@@ -88,8 +88,7 @@ impl Compiler {
             };
             let _ = self.expand_pending(sid);
             let mut names: Vec<(Sym, EntityId)> = self
-                .scope(sid)
-                .names
+                .scope_all_names(sid)
                 .iter()
                 .filter(|(n, _)| keep(n.as_str()))
                 .filter_map(|(n, ids)| Some((*n, self.ide_pick(ids.iter().copied())?)))
@@ -248,8 +247,7 @@ impl Compiler {
         let scope = self.ns.modules[m.0 as usize].scope;
         let _ = self.expand_pending(scope);
         let mut ids: Vec<EntityId> = self
-            .scope(scope)
-            .names
+            .scope_all_names(scope)
             .values()
             .filter_map(|ids| {
                 self.ide_pick(
@@ -542,7 +540,7 @@ impl Compiler {
         let mut from = scope;
 
         if let Some((file, offset)) = at {
-            while self.scope(from).names.get(first).is_some_and(|ids| {
+            while self.scope_all_names(from).get(first).is_some_and(|ids| {
                 !ids.is_empty()
                     && ids.iter().all(|&e| {
                         let e = self.entity(e);
@@ -891,8 +889,7 @@ impl Compiler {
 
         for s in scopes {
             let ids: Vec<EntityId> = self
-                .scope(s)
-                .names
+                .scope_all_names(s)
                 .values()
                 .filter_map(|v| v.first().copied())
                 .collect();

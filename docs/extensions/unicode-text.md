@@ -54,6 +54,10 @@ Ordinary normalization preserves canonical equivalence, including arbitrarily lo
 
 `Text_Buffer` re-exports these helpers and `grapheme_count`, and UI uses that shared implementation. UI hit testing keeps replacement-byte rendering for malformed text.
 
+## Column width
+
+`code_point_width(cp)` is how many terminal columns a code point takes: 0 for marks, format and control characters, line and paragraph separators and the Hangul vowel and final jamo; 2 for East Asian Wide and Fullwidth characters and emoji with emoji presentation; 1 for everything else (Ambiguous included, as most terminals draw it). Values that are not scalar values take 1, like the replacement character. `string_width(text)` adds them up like `wcswidth`, so a joined emoji sequence or a flag counts every part; it fails on invalid UTF-8 or text over `max_size`. The table, `width_data.jai`, comes from `EastAsianWidth.txt`, the emoji data, `UnicodeData.txt` and the grapheme break property by the same generator, and `width_conformance` recomputes every code point from those files.
+
 ## Requirements
 
 The runtime uses `Basic` for builders, arrays and allocation, and `Unicode` for strict UTF-8 decoding and encoding into caller storage. It needs no external runtime libraries.
@@ -80,6 +84,6 @@ python3 tools/unicode_text_conformance/fetch.py   # also part of tools/portable/
 jacket test --path stdlib/Extensions/Unicode_Text
 ```
 
-Missing suites fail the conformance tests with the command to run. The tests check every row of all four suites, the normalization-form invariants, quick-check answers, and unchanged scalars omitted from normalization Part 1 (surrogates excepted, since they are not valid UTF-8). Safety tests cover malformed input, limits, long sequences, stream-safe idempotence and allocation balance.
+Missing suites fail the conformance tests with the command to run. The tests check every row of all four suites, the width of every code point, the normalization-form invariants, quick-check answers, and unchanged scalars omitted from normalization Part 1 (surrogates excepted, since they are not valid UTF-8). Safety tests cover malformed input, limits, long sequences, stream-safe idempotence and allocation balance.
 
 `jacket bench --path stdlib/Extensions/Unicode_Text` runs separate NFC and grapheme cases over the generated mixed-script corpus. `bench/reference.py` uses Python's `unicodedata` on the same corpus. Run measurements after builds finish.

@@ -657,7 +657,7 @@ impl Compiler {
         let mut out = self.struct_scope_entities(t, name);
 
         for s in self.struct_scopes_of(t) {
-            if let Some(ids) = self.scope(s).names.get(&name) {
+            if let Some(ids) = self.scope_names(s, name) {
                 for &id in ids {
                     if matches!(&self.entity(id).kind, EntityKind::Const { .. })
                         && !out.contains(&id)
@@ -677,7 +677,7 @@ impl Compiler {
         let mut out: Vec<EntityId> = Vec::new();
 
         for s in self.struct_scopes_of(t) {
-            if let Some(ids) = self.scope(s).names.get(&name) {
+            if let Some(ids) = self.scope_names(s, name) {
                 out.extend(ids.iter().copied().filter(|&id| {
                     matches!(
                         &self.entity(id).kind,

@@ -83,7 +83,7 @@ impl<'a> Files<'a> {
     }
 
     /// The file an import of `source` in a file of `base` leads to.
-    fn imported(&self, base: &Path, source: &ImportSource) -> Option<PathBuf> {
+    pub(super) fn imported(&self, base: &Path, source: &ImportSource) -> Option<PathBuf> {
         let candidates: Vec<PathBuf> = match source {
             ImportSource::File(path) => vec![base.join(&**path)],
             ImportSource::Module(name) => {

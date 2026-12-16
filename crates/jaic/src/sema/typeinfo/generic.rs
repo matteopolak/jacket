@@ -137,7 +137,7 @@ impl Compiler {
                 crate::sema::procs::for_poly_binders(pattern, &mut |name| names.push(name));
 
                 for name in names {
-                    if !self.scope(scope).names.contains_key(&name) {
+                    if self.scope_names(scope, name).is_none() {
                         self.add_entity(
                             scope,
                             name,

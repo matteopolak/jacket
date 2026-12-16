@@ -447,7 +447,7 @@ impl Compiler {
         let p = self.proc(id);
 
         if p.bindings.is_some() {
-            format!("{}#{}", p.name, p.instance_number)
+            format!("{}#{}", p.name, p.instance_hash as u32)
         } else {
             p.name.to_string()
         }

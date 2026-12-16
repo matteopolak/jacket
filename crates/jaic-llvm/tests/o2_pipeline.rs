@@ -4,7 +4,92 @@ use std::sync::Arc;
 
 use jaic::sema::{Compiler, Options, ProgramSource, VirtualFs};
 use jaic_llvm::{OptLevel, emit_object};
-use test_support::TempDir;
+use test_support::{TempDir, process::checked, toolchain};
+
+/// The passes `o2.pipeline` leaves out of LLVM's `default<O2>` (its header names the same ones).
+const DROPPED: &[&str] = &[
+    "mldst-motion",
+    "loop-unroll-full",
+    "loop-interchange",
+    "loop-distribute",
+    "loop-sink",
+    "mergeicmps",
+    "expand-memcmp",
+    "dfa-jump-threading",
+    "libcalls-shrinkwrap",
+    "openmp-opt",
+    "openmp-opt-cgscc",
+    "coro-early",
+    "coro-split",
+    "coro-elide",
+    "coro-cleanup",
+    "coro-annotation-elide",
+    "memprof-remove-attributes",
+    "annotation2metadata",
+    "ee-instrument",
+    "cg-profile",
+    "alloc-token",
+    "transform-warning",
+    "lower-comment-string",
+    "annotation-remarks",
+];
+
+/// The name of a pass element: what comes before its `<options>` or `(children)`.
+fn pass_name(element: &str) -> &str {
+    element
+        .find(['<', '('])
+        .map_or(element, |end| &element[..end])
+}
+
+/// Splits `list` at the commas outside every `<>` and `()`.
+fn split_top_level(list: &str) -> Vec<&str> {
+    let mut parts = Vec::new();
+    let mut depth = 0_usize;
+    let mut start = 0;
+
+    for (at, c) in list.char_indices() {
+        match c {
+            '<' | '(' => depth += 1,
+            '>' | ')' => depth -= 1,
+            ',' if depth == 0 => {
+                parts.push(&list[start..at]);
+                start = at + 1;
+            }
+            _ => {}
+        }
+    }
+
+    parts.push(&list[start..]);
+    parts
+}
+
+/// `list` without the passes in [`DROPPED`], however deep they sit in the pass managers.
+fn without_dropped(list: &str) -> String {
+    let mut kept = Vec::new();
+
+    for element in split_top_level(list) {
+        if DROPPED.contains(&pass_name(element)) {
+            continue;
+        }
+
+        match element.find('(') {
+            Some(open) if element.ends_with(')') => {
+                let inner = &element[open + 1..element.len() - 1];
+                let rest = without_dropped(inner);
+
+                // A manager whose passes were all dropped goes too.
+                if rest.is_empty() && !inner.is_empty() {
+                    continue;
+                }
+
+                kept.push(format!("{}({rest})", &element[..open]));
+            }
+            _ => kept.push(element.to_string()),
+        }
+    }
+
+    kept.join(",")
+}
 
 #[test]
 fn the_o2_list_leaves_out_the_passes_that_do_not_pay() {
@@ -115,4 +200,52 @@ fn a_scalar_loop_with_a_run_time_stride_is_not_interleaved() {
             "{triple}: the loop was interleaved:\n{text}"
         );
     }
+}
+
+/// `o2.pipeline` is LLVM's `default<O2>` of the pinned release minus [`DROPPED`]: LLVM prints a
+/// different list with each release, so a bump of the pin leaves the file stale until it is
+/// rebuilt. To regenerate it, replace the lines below the header of
+/// `crates/jaic-native/src/o2.pipeline` with the list this test prints, one top-level element
+/// per line.
+#[test]
+fn the_o2_list_is_the_pinned_llvms_default_list_without_the_dropped_passes() {
+    let Some(opt) = toolchain::require_pinned_llvm("opt") else {
+        return;
+    };
+    let dir = TempDir::new("o2-list");
+    let empty = dir.join("empty.ll");
+
+    std::fs::write(&empty, "").unwrap();
+
+    let printed = checked(
+        std::process::Command::new(opt)
+            .arg("-passes=default<O2>")
+            .arg("-print-pipeline-passes")
+            .arg("-disable-verify")
+            .arg("-disable-output")
+            .arg(&empty),
+    );
+    let expected = without_dropped(printed.trim());
+    let header = include_str!("../../jaic-native/src/o2.pipeline");
+
+    for pass in DROPPED {
+        assert!(
+            header
+                .lines()
+                .any(|l| l.starts_with('#') && l.contains(pass)),
+            "`{pass}` is dropped by this test but the header of o2.pipeline does not name it"
+        );
+    }
+
+    let current: String = header
+        .lines()
+        .filter(|line| !line.starts_with('#'))
+        .collect();
+    let regenerated = split_top_level(&expected).join(",\n");
+
+    assert_eq!(
+        current, expected,
+        "crates/jaic-native/src/o2.pipeline no longer matches the pinned LLVM's `default<O2>`; \
+         replace its list (below the `#` header) with:\n{regenerated}"
+    );
 }

@@ -48,13 +48,19 @@ build :: (g: *Gallery) {
                 pick.index = i;
 
                 tab(name, .{
-                    active = source(pick, (p: *Pick) -> bool { return get(p.gallery.tab) == p.index; }),
-                    on_select = handler(pick, (p: *Pick) { set(p.gallery.tab, p.index); }),
+                    active = source(pick, (p: *Pick) -> bool {
+                        return get(p.gallery.tab) == p.index;
+                    }),
+                    on_select = handler(pick, (p: *Pick) {
+                        set(p.gallery.tab, p.index);
+                    }),
                 });
             }
         }
 
-        show(g, (g: *Gallery) -> bool { return get(g.tab) == 0; }, widgets, editor);
+        show(g, (g: *Gallery) -> bool {
+            return get(g.tab) == 0;
+        }, widgets, editor);
     }
 }
 
@@ -68,22 +74,36 @@ widgets :: (g: *Gallery) {
                     pick.index = i;
 
                     list_item(fruit, .{
-                        selected = source(pick, (p: *Pick) -> bool { return get(p.gallery.selected) == p.index; }),
-                        on_click = handler(pick, (p: *Pick) { set(p.gallery.selected, p.index); }),
+                        selected = source(pick, (p: *Pick) -> bool {
+                            return get(p.gallery.selected) == p.index;
+                        }),
+                        on_click = handler(pick, (p: *Pick) {
+                            set(p.gallery.selected, p.index);
+                        }),
                     });
                 }
             }
         } else {
             for column(.{ gap = 10, padding = 16 }) {
                 label("Widgets", .{ size = 22 });
-                label_with(g, (g: *Gallery) -> string { return tprint("You picked %", FRUIT[get(g.selected)]); }, .{ muted = true });
+                label_with(g, (g: *Gallery) -> string {
+                    return tprint("You picked %", FRUIT[get(g.selected)]);
+                }, .{ muted = true });
 
                 for row(.{ gap = 8, align = .CENTER }) {
-                    label_with(g, (g: *Gallery) -> string { return tprint("Clicked % times", get(g.count)); });
-                    button("Click me", .{ variant = .PRIMARY, on_click = handler(g, (g: *Gallery) { set(g.count, peek(g.count) + 1); }) });
+                    label_with(g, (g: *Gallery) -> string {
+                        return tprint("Clicked % times", get(g.count));
+                    });
+                    button("Click me", .{ variant = .PRIMARY, on_click = handler(g, (g: *Gallery) {
+                        set(g.count, peek(g.count) + 1);
+                    }) });
 
-                    show(g, (g: *Gallery) -> bool { return get(g.count) > 0; }, (g: *Gallery) {
-                        button("Reset", .{ on_click = handler(g, (g: *Gallery) { set(g.count, 0); }) });
+                    show(g, (g: *Gallery) -> bool {
+                        return get(g.count) > 0;
+                    }, (g: *Gallery) {
+                        button("Reset", .{ on_click = handler(g, (g: *Gallery) {
+                            set(g.count, 0);
+                        }) });
                     });
                 }
 
@@ -96,7 +116,9 @@ widgets :: (g: *Gallery) {
                     text_field(*g.name, .{
                         placeholder = "Type here",
                         grow = 1,
-                        on_change = handler(g, (g: *Gallery) { set(g.visitor, contents(*g.name)); }),
+                        on_change = handler(g, (g: *Gallery) {
+                            set(g.visitor, contents(*g.name));
+                        }),
                     });
                 }
 
@@ -116,6 +138,7 @@ editor :: (g: *Gallery) {
 main :: () {
     args := get_command_line_arguments();
     gallery: Gallery;
+
     defer free(*gallery.name);
     defer free(*gallery.code);
     gallery.name.single_line = true;

@@ -32,8 +32,8 @@ impl Compiler {
 
         while let Some(sid) = current {
             let s = self.scope(sid);
-            let mut ids: Vec<(Sym, scope::EntityId)> = s
-                .names
+            let mut ids: Vec<(Sym, scope::EntityId)> = self
+                .scope_all_names(sid)
                 .iter()
                 .flat_map(|(name, ids)| ids.iter().map(move |&id| (*name, id)))
                 .collect();

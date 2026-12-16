@@ -1,6 +1,7 @@
 // Unicode normalization and text boundaries (UCD 17.0.0).
 //
 // - [normalize] and [is_normalized] for the four normalization forms.
+// - [code_point_width] and [string_width] for the terminal columns text takes.
 // - [segments] and [next_segment] for grapheme cluster, word and sentence boundaries, with
 //   [next_grapheme], [previous_grapheme] and [grapheme_count] for moving a cursor by characters.
 //
@@ -262,8 +263,58 @@ is_normalized :: (text: string, form: Normalization_Form, options: Unicode_Text_
     return yes, .{};
 }
 
+// The number of terminal columns code point `cp` takes: 0, 1 or 2.
+//
+// - 0: combining and enclosing marks, format characters such as the zero width space and joiner,
+//   control characters, line and paragraph separators, and the Hangul vowel and final jamo that
+//   join the syllable before them.
+// - 2: East Asian Wide and Fullwidth characters and emoji with emoji presentation.
+// - 1: everything else, including East Asian Ambiguous characters, the soft hyphen, private use,
+//   unassigned code points, and values that are not Unicode scalar values.
+//
+// The table is generated from the Unicode data files by `tools/generators/gen_unicode_text.py`.
+//
+// ```jai
+// assert(code_point_width(0x41) == 1);
+// assert(code_point_width(0x4e2d) == 2);
+// assert(code_point_width(0x301) == 0);
+// ```
+code_point_width :: (cp: u32) -> s32 {
+    if cp > 0x10FFFF || (cp >= 0xD800 && cp <= 0xDFFF) return 1;
+
+    return width_values[cast(int) width_index[cp >> 8] * 256 + (cp & 255)];
+}
+
+// The number of terminal columns `text` takes: the sum of [code_point_width] over its code points,
+// as the C library's `wcswidth` counts. A joined emoji sequence or a flag therefore counts each of
+// its parts. Invalid UTF-8 fails with `.INVALID_UTF8` and the offset of the bad byte; text longer
+// than `options.max_size` fails with `.LIMIT`. Nothing allocates.
+//
+// ```jai
+// width, error := string_width("a\xe4\xb8\xadb");
+// assert(width == 4 && error.kind == .NONE);
+// ```
+string_width :: (text: string, options: Unicode_Text_Options = .{}) -> s64, Unicode_Text_Error {
+    if options.max_size < 0 return 0, .{ .INVALID_ARGUMENT, "negative limit", 0 };
+    if text.count > options.max_size return 0, .{ .LIMIT, "input limit exceeded", 0 };
+
+    total: s64;
+    at := 0;
+
+    while at < text.count {
+        cp, size, valid := decode(text, at);
+        if !valid return 0, .{ .INVALID_UTF8, "invalid UTF-8", at };
+
+        total += code_point_width(cp);
+        at += size;
+    }
+
+    return total, .{};
+}
+
 #load "segmentation.jai";
 #load "properties_data.jai";
+#load "width_data.jai";
 #load "normalization_data.jai";
 
 #scope_module

@@ -65,7 +65,7 @@ create_ico_file_from_bitmap_filename :: (bitmap_filename: string) -> string {
 
 #scope_file
 
-// The encoder consumes bottom-up BGRA and borrows it only through this call.
+// The encoder consumes top-down BGRA and borrows it only through this call.
 encode_rgba :: (pixels: *u8, width: s32, height: s32) -> string {
     count := cast(s64) width * height * 4;
     converted := cast(*u8) B.alloc(count);
@@ -76,7 +76,7 @@ encode_rgba :: (pixels: *u8, width: s32, height: s32) -> string {
 
     for row: 0..height - 1 for column : 0..width - 1 {
         input := pixels + (cast(s64) row * width + column) * 4;
-        output := converted + ((cast(s64) height - 1 - row) * width + column) * 4;
+        output := converted + (cast(s64) row * width + column) * 4;
         output[0] = input[2];
         output[1] = input[1];
         output[2] = input[0];

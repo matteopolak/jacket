@@ -22,11 +22,13 @@
 
     a_signal_reads_and_writes_its_value :: () {
         r := start();
+
         push_reactive(*r);
         defer pop_reactive();
         defer free(*r);
 
         s := create_signal(5);
+
         expect_equal(get(s), 5);
         set(s, 9);
         expect_equal(get(s), 9);
@@ -35,6 +37,7 @@
 
     an_effect_runs_once_when_created_and_again_after_flush :: () {
         r := start();
+
         push_reactive(*r);
         defer pop_reactive();
         defer free(*r);
@@ -61,6 +64,7 @@
 
     setting_an_equal_value_does_nothing :: () {
         r := start();
+
         push_reactive(*r);
         defer pop_reactive();
         defer free(*r);
@@ -78,6 +82,7 @@
 
     many_writes_before_a_flush_run_the_effect_once :: () {
         r := start();
+
         push_reactive(*r);
         defer pop_reactive();
         defer free(*r);
@@ -99,6 +104,7 @@
 
     an_effect_follows_only_the_signals_its_last_run_read :: () {
         r := start();
+
         push_reactive(*r);
         defer pop_reactive();
         defer free(*r);
@@ -129,6 +135,7 @@
 
     peek_does_not_subscribe :: () {
         r := start();
+
         push_reactive(*r);
         defer pop_reactive();
         defer free(*r);
@@ -146,6 +153,7 @@
 
     a_memo_is_lazy_and_computes_once_for_many_readers :: () {
         r := start();
+
         push_reactive(*r);
         defer pop_reactive();
         defer free(*r);
@@ -156,6 +164,7 @@
             p.memo_runs += 1;
             return get(p.a) * 2;
         });
+
         expect_equal(p.memo_runs, 0);
 
         expect_equal(get(double), 4);
@@ -171,6 +180,7 @@
 
     two_effects_reading_one_memo_compute_it_once_per_change :: () {
         r := start();
+
         push_reactive(*r);
         defer pop_reactive();
         defer free(*r);
@@ -189,8 +199,13 @@
 
         one := Reader.{ memo = double };
         two := Reader.{ memo = double };
-        create_effect(*one, (x: *Reader) { x.total = get(x.memo); });
-        create_effect(*two, (x: *Reader) { x.total = get(x.memo) + 100; });
+
+        create_effect(*one, (x: *Reader) {
+            x.total = get(x.memo);
+        });
+        create_effect(*two, (x: *Reader) {
+            x.total = get(x.memo) + 100;
+        });
         expect_equal(p.memo_runs, 1);
 
         set(p.a, 4);
@@ -202,6 +217,7 @@
 
     a_memo_that_recomputes_to_the_same_value_does_not_wake_readers :: () {
         r := start();
+
         push_reactive(*r);
         defer pop_reactive();
         defer free(*r);
@@ -219,6 +235,7 @@
         }
 
         reader := Reader.{ memo = sign };
+
         create_effect(*reader, (x: *Reader) {
             get(x.memo);
             x.runs += 1;
@@ -235,14 +252,19 @@
 
     a_diamond_runs_the_effect_once :: () {
         r := start();
+
         push_reactive(*r);
         defer pop_reactive();
         defer free(*r);
 
         p: Probe;
         p.a = create_signal(1);
-        left := create_memo(*p, (p: *Probe) -> int { return get(p.a) + 1; });
-        right := create_memo(*p, (p: *Probe) -> int { return get(p.a) * 10; });
+        left := create_memo(*p, (p: *Probe) -> int {
+            return get(p.a) + 1;
+        });
+        right := create_memo(*p, (p: *Probe) -> int {
+            return get(p.a) * 10;
+        });
 
         Join :: struct {
             left: *Memo(int);
@@ -252,6 +274,7 @@
         }
 
         join := Join.{ left = left, right = right };
+
         create_effect(*join, (j: *Join) {
             j.total = get(j.left) + get(j.right);
             j.runs += 1;
@@ -266,6 +289,7 @@
 
     string_signals_and_memos_own_their_text :: () {
         r := start();
+
         push_reactive(*r);
         defer pop_reactive();
         defer free(*r);
@@ -274,6 +298,7 @@
         upper := create_memo(name, (n: *Signal(string)) -> string {
             return tprint("<%>", get(n));
         });
+
         expect_equal(get(upper), "<ada>");
         set(name, copy_string("grace",, temp));
         expect_equal(get(upper), "<grace>");
@@ -282,6 +307,7 @@
 
     disposing_a_scope_stops_its_effects_and_runs_cleanups :: () {
         r := start();
+
         push_reactive(*r);
         defer pop_reactive();
         defer free(*r);
@@ -294,7 +320,9 @@
         create_effect(*p, (p: *Probe) {
             get(p.a);
             p.runs += 1;
-            on_cleanup(p, (p: *Probe) { p.seen += 1; });
+            on_cleanup(p, (p: *Probe) {
+                p.seen += 1;
+            });
         });
         leave_scope();
 
@@ -315,6 +343,7 @@
 
     what_an_effect_creates_is_disposed_when_it_runs_again :: () {
         r := start();
+
         push_reactive(*r);
         defer pop_reactive();
         defer free(*r);
@@ -352,12 +381,15 @@
 
     scoped_new_memory_dies_with_the_scope :: () {
         r := start();
+
         push_reactive(*r);
         defer pop_reactive();
         defer free(*r);
 
         scope := create_scope();
+
         enter_scope(scope);
+        // jailint: allow(leaked_allocation): the scope owns it and frees it in `dispose`
         cell := scoped_new(int);
         cell.* = 4;
         leave_scope();
@@ -366,6 +398,7 @@
 
     disposing_a_signal_unsubscribes_its_readers :: () {
         r := start();
+
         push_reactive(*r);
         defer pop_reactive();
         defer free(*r);
@@ -387,6 +420,7 @@
 
     a_memo_that_reads_itself_is_reported :: () {
         r := start();
+
         push_reactive(*r);
         defer pop_reactive();
         defer free(*r);
@@ -396,10 +430,13 @@
         }
 
         loop: Loop;
-        loop.self = create_memo(*loop, (l: *Loop) -> int { return get(l.self) + 1; }, "counter");
+        loop.self = create_memo(*loop, (l: *Loop) -> int {
+            return get(l.self) + 1;
+        }, "counter");
         get(loop.self);
 
         errors := reactive_errors(*r);
+
         expect_equal(errors.count, 1);
         expect(errors[0].kind == .MEMO_CYCLE);
         expect(contains_text(errors[0].message, "counter"));
@@ -407,6 +444,7 @@
 
     two_memos_that_read_each_other_are_reported_with_the_path :: () {
         r := start();
+
         push_reactive(*r);
         defer pop_reactive();
         defer free(*r);
@@ -417,11 +455,16 @@
         }
 
         pair: Pair;
-        pair.first = create_memo(*pair, (p: *Pair) -> int { return get(p.second); }, "first");
-        pair.second = create_memo(*pair, (p: *Pair) -> int { return get(p.first); }, "second");
+        pair.first = create_memo(*pair, (p: *Pair) -> int {
+            return get(p.second);
+        }, "first");
+        pair.second = create_memo(*pair, (p: *Pair) -> int {
+            return get(p.first);
+        }, "second");
         get(pair.first);
 
         errors := reactive_errors(*r);
+
         expect_equal(errors.count, 1);
         expect(errors[0].kind == .MEMO_CYCLE);
         expect(contains_text(errors[0].message, "first"));
@@ -430,6 +473,7 @@
 
     setting_a_signal_inside_a_memo_is_reported_and_dropped :: () {
         r := start();
+
         push_reactive(*r);
         defer pop_reactive();
         defer free(*r);
@@ -440,9 +484,11 @@
             set(p.a, 99);
             return 0;
         });
+
         get(bad);
 
         errors := reactive_errors(*r);
+
         expect_equal(errors.count, 1);
         expect(errors[0].kind == .WRITE_IN_MEMO);
         expect_equal(peek(p.a), 1);
@@ -450,6 +496,7 @@
 
     an_effect_that_keeps_waking_itself_is_stopped_and_reported :: () {
         r := start();
+
         push_reactive(*r);
         defer pop_reactive();
         defer free(*r);
@@ -463,6 +510,7 @@
         flush();
 
         errors := reactive_errors(*r);
+
         expect_equal(errors.count, 1);
         expect(errors[0].kind == .EFFECT_LOOP);
         expect(contains_text(errors[0].message, "ticker"));

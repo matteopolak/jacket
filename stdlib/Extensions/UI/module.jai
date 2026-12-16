@@ -24,8 +24,12 @@
 // build :: (app: *Counter) {
 //     app.count = create_signal(0);
 //     for column(.{ gap = 8, padding = 16 }) {
-//         label_with(app, (app: *Counter) -> string { return tprint("Clicked % times", get(app.count)); });
-//         button("Click me", .{ on_click = handler(app, (app: *Counter) { set(app.count, peek(app.count) + 1); }) });
+//         label_with(app, (app: *Counter) -> string {
+//             return tprint("Clicked % times", get(app.count));
+//         });
+//         button("Click me", .{ on_click = handler(app, (app: *Counter) {
+//             set(app.count, peek(app.count) + 1);
+//         }) });
 //     }
 // }
 // ```

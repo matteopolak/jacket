@@ -1,6 +1,6 @@
 # Dogfood applications
 
-Real applications written in Jai under `examples/`, to exercise the compiler, stdlib and extensions together. Each keeps a `FRICTION.md` of rough edges found while writing it. They are not in CI, except that `jaic -check` runs over their programs (`crates/jaic-cli/tests/examples.rs`).
+Real applications written in Jai under `examples/`, to exercise the compiler, stdlib and extensions together. They are not in CI, except that `jaic -check` runs over their programs (`crates/jaic-cli/tests/examples.rs`).
 
 - `examples/game2d/`: a 2D shooter plus a JSON backend. `shared/` (API types, typed client), `server/` (Http, Postgres, Tls, Json; `--listen`, `--database`, `--threads`, `--pool-size`, `--tls-cert`/`--tls-key`), `loadtest/` (Io fibers; reports throughput and p50/p99/max), `game/` (Simp, window, input, sound, zip asset pack, hot reload, `--smoke` and `--autoplay N`), and `examples/game2d/tools/assetgen/`.
 - `examples/game3d/`: one program (`game/main.jai`): `Soa` entities updated with `Extensions/SIMD`, a job system on `Thread` and `Atomics`, meshoptimizer meshes, WebGPU rendering. See its README.
@@ -9,7 +9,7 @@ Real applications written in Jai under `examples/`, to exercise the compiler, st
 - `examples/chat/`: a multi-room chat server, terminal client and command bot on `Io` fibers, with TLS, history recovery, a rate limiter, SMTP through `Mail` on an OS worker, and stats over `Shared_Memory_Channel`. `tests/` runs under `jacket test`. See its README.
 - `examples/chip8/`: a CHIP-8 and SUPER-CHIP interpreter. The CPU is a deterministic library (no files, clock or globals) checked by framebuffer hashes from `Extensions/Meow_Portable`; the window uses Simp and `Sound_Player`. See its README.
 - `examples/imageview/`: a folder image browser on `Extensions/UI`: thumbnail pages decoded on `Thread_Group` workers into a byte-capped LRU cache, zoom, pan, rotate, animation and export. See its README.
-- `examples/music/`: a music player on `Extensions/UI`: recursive library scan sorted by Vorbis tags, a queue through `Sound_Player`, streaming via `Extensions/Audio_Stream`, a waveform computed on a worker and synced `.lrc` lyrics. See its README.
+- `examples/music/`: a music player on `Extensions/UI`: recursive library scan sorted by Vorbis tags, a queue through `Audio_Output`, streaming via `Extensions/Audio_Stream`, a waveform computed on a worker and synced `.lrc` lyrics. See its README.
 - `examples/term/`: a VT terminal emulator on `Extensions/Pty` and `Extensions/UI`: cell grid, attributes, alternate screen, titles and resize. macOS and Linux; Windows only type-checks. See its README.
 - `examples/traceview/`: a viewer for `Extensions/Iprof_Trace` recordings: frame bars, a flame view, per-zone statistics, search and frame comparison. `examples/traceview/tools/record/` writes a sample trace. See its README.
 - `examples/editor/`: a native text editor on `Extensions/UI` and `Extensions/Desktop` with a `jailsp` client. See its README.
@@ -42,7 +42,7 @@ The 2D game needs a display and OpenGL, the 3D game a WebGPU-capable GPU (no win
 
 ## Adding an application
 
-Add an app as `examples/<name>/` with its own smoke script and `FRICTION.md`, then add a line to `just dogfood`. Fix compiler or stdlib problems with a test; record anything larger in `FRICTION.md`.
+Add an app as `examples/<name>/` with its own smoke script, then add a line to `just dogfood`. Fix compiler or stdlib problems with a test; record anything larger as an item in the project tracker.
 
 ## Environment variables
 

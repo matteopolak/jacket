@@ -46,12 +46,128 @@ gm_comment_source_location :: (cur: CXCursor, declaration: Location) -> Location
     return result;
 }
 
+// Whether `byte` is white space of a header.
+gm_comment_space :: (byte: u8) -> bool {
+    return byte == #char " " || byte == #char "\t" || byte == #char "\r" || byte == #char "\n";
+}
+
+// The comment of the macro at `cur`, read from its header: the comment that ends right before the macro's line and
+// starts its own line, as a block or as lines of `//`, else the comment that follows the macro on its line. A libclang
+// that does not attach comments to macros, as the one in Xcode does not, gives none. `offset` is where the comment starts.
+gm_macro_source_comment :: (cur: CXCursor) -> text: string, file: CXFile, offset: u32 {
+    generator := gm_active_generator();
+    if !generator || !generator.translation_unit return "", null, 0;
+
+    extent := clang_getCursorExtent(cur);
+    file, end_file: CXFile;
+    start, end: u32;
+
+    clang_getExpansionLocation(clang_getRangeStart(extent), *file, null, null, *start);
+    clang_getExpansionLocation(clang_getRangeEnd(extent), *end_file, null, null, *end);
+    size: u64;
+    data := clang_getFileContents(generator.translation_unit, file, *size);
+
+    if !data || file != end_file || start > end || end > size return "", null, 0;
+
+    source: string = .{ cast(s64) size, data };
+    line_start := cast(s64) start;
+
+    while line_start > 0 && source[line_start - 1] != #char "\n" line_start -= 1;
+
+    stop := line_start;
+
+    while stop > 0 && gm_comment_space(source[stop - 1]) stop -= 1;
+
+    if stop >= 4 && source[stop - 2] == #char "*" && source[stop - 1] == #char "/" {
+        open := stop - 3;
+
+        while open >= 1 && !(source[open - 1] == #char "/" && source[open] == #char "*") open -= 1;
+
+        if open >= 1 {
+            first := open - 1;
+            begin := first;
+
+            while begin > 0 && (source[begin - 1] == #char " " || source[begin - 1] == #char "\t") begin -= 1;
+            if begin == 0 || source[begin - 1] == #char "\n" return gm_text_slice(source, first, stop - first), file, cast(u32) first;
+        }
+    }
+
+    first := -1;
+    last := stop;
+
+    while stop > 0 {
+        begin := stop;
+
+        while begin > 0 && source[begin - 1] != #char "\n" begin -= 1;
+        while begin < stop && (source[begin] == #char " " || source[begin] == #char "\t") begin += 1;
+        if begin + 1 >= stop || source[begin] != #char "/" || source[begin + 1] != #char "/" break;
+
+        first = begin;
+        stop = begin;
+
+        while stop > 0 && (source[stop - 1] == #char " " || source[stop - 1] == #char "\t") stop -= 1;
+        if stop == 0 break;
+
+        stop -= 1;
+        if stop > 0 && source[stop - 1] == #char "\r" stop -= 1;
+        while stop > 0 && (source[stop - 1] == #char " " || source[stop - 1] == #char "\t") stop -= 1;
+    }
+
+    if first >= 0 return gm_text_slice(source, first, last - first), file, cast(u32) first;
+
+    index := cast(s64) end;
+
+    while index < source.count && (source[index] == #char " " || source[index] == #char "\t") index += 1;
+
+    if index + 1 >= source.count || source[index] != #char "/" return "", null, 0;
+
+    finish := index + 2;
+
+    if source[index + 1] == #char "*" {
+        while finish + 1 < source.count && !(source[finish] == #char "*" && source[finish + 1] == #char "/") finish += 1;
+        if finish + 1 >= source.count return "", null, 0;
+
+        finish += 2;
+    } else if source[index + 1] == #char "/" {
+        while finish < source.count && source[finish] != #char "\n" finish += 1;
+    } else return "", null, 0;
+
+    return gm_text_slice(source, index, finish - index), file, cast(u32) index;
+}
+
+// The `count` bytes of `text` from `from`.
+gm_text_slice :: (text: string, from: s64, count: s64) -> string {
+    return .{ count, text.data + from };
+}
+
+// The comment beside the macro at `cur` in its header, for a libclang that gives a macro no comment of its own.
+gm_fill_macro_source_comment :: (comment: *Notes.Note, cur: CXCursor, location: Location) {
+    session := gm_current_session();
+    if !session return;
+
+    text, file, offset := gm_macro_source_comment(cur);
+    text = trim(text);
+
+    if !text return;
+
+    comment.text = Generator_Session.copy_text(session, text);
+    generator := gm_active_generator();
+    beginning: Location;
+
+    clang_getExpansionLocation(clang_getLocationForOffset(generator.translation_unit, file, offset), *beginning.file, *beginning.line, *beginning.column, null);
+    if beginning.line < location.line comment.location = beginning;
+}
+
 gm_fill_native_comment :: (comment: *Notes.Note, cur: CXCursor, location: Location) {
     native := clang_Cursor_getRawCommentText(cur);
 
     defer clang_disposeString(native);
     text := trim(to_string(clang_getCString(native)));
-    if !text return;
+
+    if !text {
+        if cur.kind == .MacroDefinition gm_fill_macro_source_comment(comment, cur, location);
+        return;
+    }
 
     session := gm_current_session();
     if !session return;
@@ -1280,6 +1396,16 @@ gm_is_memberwise_construction :: (cur: CXCursor, arguments: s64) -> bool {
     return fields > 0 && fields == arguments && clang_Cursor_getNumArguments(constructor) == arguments;
 }
 
+// Does `cur` copy or move an object of a record type into a new one, with no declaration of its own? Xcode's libclang
+// shows the implicit copy of a default argument `Vec2(0, 1)` as a call with no name and the one argument.
+gm_is_copy_construction :: (cur: CXCursor, argument: CXCursor) -> bool {
+    if cur.kind != .CallExpr || clang_Cursor_isNull(clang_getCursorReferenced(cur)) == 0 return false;
+
+    type := clang_getCanonicalType(clang_getCursorType(cur));
+
+    return type.kind == .Record && clang_equalTypes(type, clang_getCanonicalType(clang_getCursorType(argument))) != 0;
+}
+
 gm_build_expression :: (cur: CXCursor, parent: CXCursor) -> *Expression {
     session := gm_current_session();
     if !session return null;
@@ -1301,6 +1427,10 @@ gm_build_expression :: (cur: CXCursor, parent: CXCursor) -> *Expression {
         value := gm_native_literal(cur, parent, false);
         if value return cast(*Expression) value;
     }
+
+    // A libclang that writes the copy of an object into a default argument wraps the construction in a call that only
+    // passes its argument on.
+    if expressions.count == 1 && gm_is_copy_construction(cur, expressions[0]) return gm_build_expression(expressions[0], cur);
 
     if cur.kind == .InitListExpr return gm_aggregate_expression(cur, expressions);
     if cur.kind == .CallExpr && gm_is_memberwise_construction(cur, expressions.count) return gm_aggregate_expression(cur, expressions);

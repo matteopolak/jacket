@@ -190,7 +190,7 @@ impl Compiler {
             .iter()
             .filter(|f| f.module == module && f.id != here)
             .find_map(|f| {
-                let ids = self.scope(f.scope).names.get(&name)?;
+                let ids = self.scope_names(f.scope, name)?;
                 let entity = ids
                     .iter()
                     .map(|&id| self.entity(id))
@@ -469,7 +469,7 @@ impl Compiler {
         while let Some(sid) = current {
             let s = self.scope(sid);
 
-            names.extend(s.names.keys().map(|n| n.as_str()));
+            names.extend(self.scope_all_names(sid).keys().map(|n| n.as_str()));
 
             for entry in &s.usings {
                 if let UsingEntry::Module(m, _) = entry {
@@ -494,7 +494,7 @@ impl Compiler {
         }
 
         for sid in module_scopes {
-            names.extend(self.scope(sid).names.keys().map(|n| n.as_str()));
+            names.extend(self.scope_all_names(sid).keys().map(|n| n.as_str()));
         }
 
         names.retain(|n| !n.starts_with("__"));
@@ -724,8 +724,7 @@ impl Compiler {
             .as_struct(ty)
             .and_then(|id| self.ty.struct_asts.get(&id))
             .map(|src| {
-                self.scope(src.scope)
-                    .names
+                self.scope_all_names(src.scope)
                     .keys()
                     .map(ToString::to_string)
                     .filter(|n| !n.starts_with("__"))

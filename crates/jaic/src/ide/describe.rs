@@ -408,7 +408,7 @@ impl Compiler {
 
         // Overloads are separate declarations of one name; the call must suit them all.
         if kind == IdeKind::Function
-            && let Some(ids) = self.scope(e.scope).names.get(&e.name)
+            && let Some(ids) = self.scope_names(e.scope, e.name)
             && ids.len() > 1
         {
             let headers: Vec<&ast::ProcHeader> = ids

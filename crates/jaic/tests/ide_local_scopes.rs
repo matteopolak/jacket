@@ -44,9 +44,7 @@ fn hidden_locals(entry: &Path) -> Vec<String> {
 
         while let Some(s) = at {
             let found = c
-                .scope(s)
-                .names
-                .get(&local.name)
+                .scope_names(s, local.name)
                 .is_some_and(|ids| ids.iter().any(|&id| c.entity(id).span == local.span));
 
             if found {

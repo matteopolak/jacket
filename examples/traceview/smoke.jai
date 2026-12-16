@@ -24,6 +24,7 @@ smoke :: (app: *App, output: string) -> bool {
     set_search(app, "work");
     frame(*ui);
     if !table_matches(*ui, app, "work") return false;
+
     stats := Model.statistics(*app.trace, peek(app.selected), "work");
 
     defer array_free(stats);
@@ -35,6 +36,7 @@ smoke :: (app: *App, output: string) -> bool {
     set_search(app, "");
     frame(*ui);
     if !table_matches(*ui, app, "") return false;
+
     renderer := create_offscreen_renderer(1100, 800);
     if renderer {
         defer close(renderer);

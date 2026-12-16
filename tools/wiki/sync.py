@@ -113,6 +113,7 @@ TOOL_GROUPS: list[tuple[str, list[Guide]]] = [
             guide("docs/tools/vscode-extension.md", "VS Code"),
             guide("docs/tools/neovim-plugin.md", "Neovim"),
             guide("docs/tools/emacs.md", "Emacs"),
+            guide("docs/tools/zed-extension.md", "Zed"),
             guide("docs/tools/workspace-trust.md", "Workspace trust"),
             guide("docs/tools/jacket-toml-in-the-editor.md", "jacket.toml in the editor"),
         ],

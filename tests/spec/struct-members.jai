@@ -103,6 +103,7 @@ main :: () {
 
     // Struct body assignment.
     ov: Overridden;
+
     assert(ov.level == 5, "an assignment in the struct body overrides the default");
 
     // Constant members.

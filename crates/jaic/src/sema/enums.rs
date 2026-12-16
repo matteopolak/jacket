@@ -153,9 +153,7 @@ impl Compiler {
             };
 
             if self
-                .scope(scope)
-                .names
-                .get(&member.name.name)
+                .scope_names(scope, member.name.name)
                 .is_some_and(|ids| {
                     ids.iter()
                         .any(|&id| matches!(self.entity(id).kind, EntityKind::EnumMember { .. }))
@@ -296,7 +294,7 @@ impl Compiler {
                 continue;
             };
 
-            if self.scope(scope).names.get(&name).is_some_and(|ids| {
+            if self.scope_names(scope, name).is_some_and(|ids| {
                 ids.iter()
                     .any(|&id| matches!(self.entity(id).kind, EntityKind::EnumMember { .. }))
             }) {

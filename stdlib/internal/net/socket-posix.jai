@@ -250,7 +250,7 @@ descriptor_byte :: (fd: s32) -> s64 {
 
 // The result of a `bind` that was refused before reaching the system: `-1`, with the socket error set to invalid argument.
 refuse_address :: () -> s32 {
-    Posix_Api_Errno.set_errno(cast(Posix_Api_Errno.OS_Error_Code) Posix_Api_Errno.EINVAL);
+    Posix_Api_Set_Errno.set_errno(cast(Posix_Api_Errno.OS_Error_Code) Posix_Api_Errno.EINVAL);
 
     return -1;
 }
@@ -259,4 +259,5 @@ refuse_address :: () -> s32 {
 #import "Basic";
 #import "internal/descriptor-set";
 Posix_Api_Errno :: #import "internal/bindings/posix/errno";
+Posix_Api_Set_Errno :: #import "internal/errno-write";
 Posix_Api_Files :: #import "internal/bindings/posix/files";

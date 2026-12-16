@@ -52,6 +52,7 @@
 
             receiver.received = event.action;
             receiver.calls += 1;
+
             return true;
         }, *receiver };
 

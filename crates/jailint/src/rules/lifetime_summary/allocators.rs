@@ -86,7 +86,7 @@ fn allocator_types(c: &Compiler) -> Option<(TypeId, TypeId)> {
     let module = c.ns.preload?;
     let scope = c.ns.modules[module.0 as usize].scope;
 
-    for entity in c.scope(scope).names.get(&Sym::intern("Allocator"))? {
+    for entity in c.scope_names(scope, Sym::intern("Allocator"))? {
         if let EntityState::Done(Resolved::Const {
             value: Value::Type(ty),
             ..

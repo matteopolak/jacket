@@ -16,7 +16,9 @@ build :: (app: *App) {
     app.search_version = create_signal(0);
     app.rows_version = create_signal(0);
 
-    on_cleanup(app, (app: *App) { array_free(app.rows); });
+    on_cleanup(app, (app: *App) {
+        array_free(app.rows);
+    });
 
     // Refill the table's rows when the frames, the order or the search change; nothing else runs.
     create_effect(app, refill_rows);
@@ -29,9 +31,15 @@ build :: (app: *App) {
         timeline(app);
 
         for row(.{ gap = 8 }) {
-            button("Previous", .{ on_click = handler(app, (app: *App) { set(app.selected, max(0, peek(app.selected) - 1)); }) });
-            button("Next", .{ on_click = handler(app, (app: *App) { set(app.selected, min(app.trace.frames.count - 1, peek(app.selected) + 1)); }) });
-            button("Use selected as baseline", .{ on_click = handler(app, (app: *App) { set(app.baseline, peek(app.selected)); }) });
+            button("Previous", .{ on_click = handler(app, (app: *App) {
+                set(app.selected, max(0, peek(app.selected) - 1));
+            }) });
+            button("Next", .{ on_click = handler(app, (app: *App) {
+                set(app.selected, min(app.trace.frames.count - 1, peek(app.selected) + 1));
+            }) });
+            button("Use selected as baseline", .{ on_click = handler(app, (app: *App) {
+                set(app.baseline, peek(app.selected));
+            }) });
             button("Swap frames", .{ on_click = handler(app, (app: *App) {
                 selected := peek(app.selected);
                 set(app.selected, peek(app.baseline));
@@ -102,6 +110,7 @@ sort_by :: (sort: *Sort_Button) {
 refill_rows :: (app: *App) {
     selected := Model.statistics(*app.trace, get(app.selected), contents(*app.search), get(app.column), get(app.descending), include_empty = true);
     baseline := Model.statistics(*app.trace, get(app.baseline));
+
     get(app.search_version);
 
     defer array_free(selected);
@@ -126,6 +135,7 @@ Timeline :: struct {
 
 timeline :: (app: *App) {
     node := widget(.LEAF, .CUSTOM, .{ height = 90 });
+
     set_label(node, "Frame timeline");
     node.pointer = true;
     node.paint = paint_timeline;
@@ -137,9 +147,11 @@ timeline :: (app: *App) {
     node.on_click = handler(line, (line: *Timeline) {
         app := line.app;
         rect := line.node.rect;
+
         if rect.w <= 0 return;
 
         fraction := (current_ui().input.mouse_x - rect.x) / rect.w;
+
         set(app.selected, clamp(cast(s64) (fraction * cast(float) app.trace.frames.count), 0, app.trace.frames.count - 1));
     });
 }
@@ -168,6 +180,7 @@ paint_timeline :: (ui: *UI_State, node: *Node) {
 
 flame :: (app: *App) {
     node := widget(.LEAF, .CUSTOM, .{});
+
     set_label(node, "Flame view");
     node.paint = paint_flame;
     node.measure = measure_flame;
@@ -239,6 +252,7 @@ cell :: (app: *App, item: *Each_Item, column: int, width: float) {
     data.column = column;
 
     node := label_with(data, cell_text);
+
     if width > 0 {
         style := node.style;
         style.width = width;
@@ -248,6 +262,7 @@ cell :: (app: *App, item: *Each_Item, column: int, width: float) {
 
 cell_text :: (cell: *Cell) -> string {
     app := cell.app;
+
     get(app.rows_version);
     index := get(cell.index);
     if index >= app.rows.count return "";

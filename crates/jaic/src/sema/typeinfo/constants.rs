@@ -16,7 +16,7 @@ impl Compiler {
             return false;
         };
 
-        self.scope(scope).names.values().flatten().any(|&id| {
+        self.scope_all_names(scope).values().flatten().any(|&id| {
             matches!(
                 &self.entity(id).kind,
                 EntityKind::Decl { decl, .. } if decl.kind == ast::DeclKind::Const
@@ -29,8 +29,7 @@ impl Compiler {
             return Vec::new();
         };
         let mut ids: Vec<EntityId> = self
-            .scope(scope)
-            .names
+            .scope_all_names(scope)
             .values()
             .flatten()
             .copied()

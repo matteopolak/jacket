@@ -113,6 +113,30 @@ set_theme :: (theme: Theme) {
     set(*ui.theme_cell, theme);
 }
 
+// Replace the theme of `ui`, whether or not it has been made current yet. A UI made with `headless`
+// or `run_app` starts with the theme its options name; this changes it at any time.
+//
+// - ui: the UI to restyle.
+// - theme: the theme to use from now on.
+//
+// ```jai
+// #import "Math";
+// ui := headless();
+// defer free(*ui);
+// custom := default_theme();
+// custom.accent = hex(0xFF5500);
+// set_theme(*ui, custom);
+// push_ui(*ui);
+// assert(theme().accent == custom.accent);
+// pop_ui();
+// ```
+set_theme :: (ui: *UI_State, theme: Theme) {
+    push_ui(ui);
+    defer pop_ui();
+
+    set_theme(theme);
+}
+
 // The theme of the UI being built. Read inside a binding or a paint procedure it makes that
 // binding depend on the theme.
 //

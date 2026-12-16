@@ -227,3 +227,85 @@ normalization_unlisted_scalars :: () {
         }
     }
 } @test
+
+// Marks every code point of the `XXXX` or `XXXX..YYYY` spans of the lines of `file` whose property
+// field (the second) is `wanted` with `value`. Fields after `;` are trimmed and `#` starts a comment.
+mark_spans :: (widths: [] u8, file: string, wanted: [] string, value: u8) {
+    text := suite(file);
+
+    defer free(text);
+    lines := split(text, #char "\n");
+
+    defer free(lines.data);
+
+    for line: lines {
+        _, body, _ := split_from_left(line, #char "#");
+        found, span, rest := split_from_left(trim(body), #char ";");
+
+        if !found continue;
+
+        property := trim(rest);
+        matched := false;
+
+        for wanted if it == property matched = true;
+
+        if !matched continue;
+
+        has_range, from, to := split_from_left(trim(span), "..");
+        first := hex(from);
+        last := first;
+
+        if has_range last = hex(to);
+
+        for cp: first..last widths[cp] = value;
+    }
+}
+
+// Recomputes every code point's terminal width from the raw UCD files, with this test's own parser,
+// and compares it with the generated table. Rule order: zero-width classes, then wide, else 1.
+width_conformance :: () {
+    widths: [..] u8;
+
+    array_resize(*widths, 0x110000);
+    defer array_free(widths);
+    for *widths it.* = 1;
+
+    mark_spans(widths, "EastAsianWidth.txt", string.["W", "F"], 2);
+    mark_spans(widths, "emoji-data.txt", string.["Emoji_Presentation"], 2);
+    mark_spans(widths, "GraphemeBreakProperty.txt", string.["V", "T"], 0);
+
+    data := suite("UnicodeData.txt");
+
+    defer free(data);
+    lines := split(data, #char "\n");
+
+    defer free(lines.data);
+
+    for line: lines {
+        fields := split(line, #char ";");
+
+        defer free(fields.data);
+        if fields.count < 3 continue;
+
+        category := fields[2];
+        if category == "Mn" || category == "Me" || category == "Cf" || category == "Cc" || category == "Zl" || category == "Zp" widths[hex(fields[0])] = 0;
+    }
+
+    // The soft hyphen is a format character that terminals draw.
+    widths[0xAD] = 1;
+
+    wrong := 0;
+
+    for cp: 0..0x10FFFF {
+        if cp >= 0xD800 && cp <= 0xDFFF continue;
+
+        got := code_point_width(cast(u32) cp);
+
+        if got != widths[cp] {
+            if wrong < 10 print("U+%: width % expected %\n", formatInt(cp, base = 16), got, widths[cp]);
+            wrong += 1;
+        }
+    }
+
+    require(wrong == 0);
+} @test

@@ -394,14 +394,18 @@ impl Compiler {
             .ns
             .scopes
             .iter()
-            .filter(|scope| {
+            .enumerate()
+            .filter(|(_, scope)| {
                 !matches!(
                     scope.kind,
                     ScopeKind::Proc | ScopeKind::Block | ScopeKind::Macro
                 )
             })
-            .map(|scope| {
-                scope.names.values().map(|ids| ids.len()).sum::<usize>()
+            .map(|(index, scope)| {
+                self.scope_all_names(crate::sema::ScopeId(index as u32))
+                    .values()
+                    .map(|ids| ids.len())
+                    .sum::<usize>()
                     + scope.imports.len()
                     + scope.usings.len()
                     + scope.pending_done

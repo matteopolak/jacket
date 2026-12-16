@@ -139,6 +139,7 @@ main :: () {
 
     assert(double(n) == 4, "a procedure defined before its use");
     assert(triple(n) == 6, "a procedure of the scope may also be called before its declaration");
+
     triple :: (x: int) -> int {
         return x * 3;
     }

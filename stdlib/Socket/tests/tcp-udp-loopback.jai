@@ -9,6 +9,7 @@
 
 #import "Socket";
 #if OS != .WINDOWS #import "POSIX";
+#if OS != .WINDOWS #import "internal/errno-write";
 
 main :: () {
     assert(socket_init(), "socket_init");

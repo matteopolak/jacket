@@ -280,7 +280,14 @@ pub(crate) fn plan(program: &Program, graph: &Graph, units: usize) -> Plan {
             }
         })
         .collect();
-    let (order, parent) = referrer_forest(&refs, nodes);
+    let by_rank = canonical_order(program);
+    let mut rank = vec![0u32; nodes];
+
+    for (r, &n) in by_rank.iter().enumerate() {
+        rank[n as usize] = r as u32;
+    }
+
+    let (order, parent) = referrer_forest(&refs, &by_rank, &rank);
     let (group, group_weight) = cut_groups(&order, &parent, &weight, units);
 
     // Largest group first, each to the lightest module.
@@ -342,8 +349,7 @@ pub(crate) fn plan(program: &Program, graph: &Graph, units: usize) -> Plan {
 
     let mut imports = choose_imports(
         program,
-        weight,
-        refs,
+        (weight, refs, &rank),
         &owner,
         &mut shared,
         &mut need,
@@ -452,7 +458,9 @@ fn reference_graph(program: &Program, foreign_func: &[Option<u32>]) -> (Vec<usiz
 /// A node with one referrer hangs under it. Following those links gives a forest (plus cycles
 /// of nodes nothing else refers to, which the walk starts at an arbitrary member). Returns the
 /// nodes parents-first, and each node's parent.
-fn referrer_forest(refs: &[Vec<u32>], nodes: usize) -> (Vec<u32>, Vec<u32>) {
+fn referrer_forest(refs: &[Vec<u32>], by_rank: &[u32], rank: &[u32]) -> (Vec<u32>, Vec<u32>) {
+    let nodes = refs.len();
+
     // Who refers to each node: none, one node, or several.
     const MANY: u32 = u32::MAX - 1;
     let mut sole = vec![NONE; nodes];
@@ -483,6 +491,14 @@ fn referrer_forest(refs: &[Vec<u32>], nodes: usize) -> (Vec<u32>, Vec<u32>) {
         }
     }
 
+    // The walk goes in canonical order, so the groups it cuts do not depend on how the
+    // functions and globals were numbered.
+    roots.sort_by_key(|&n| rank[n as usize]);
+
+    for list in &mut children {
+        list.sort_by_key(|&n| rank[n as usize]);
+    }
+
     let mut parent = vec![NONE; nodes];
     let mut order: Vec<u32> = Vec::with_capacity(nodes);
     let mut seen = vec![false; nodes];
@@ -508,13 +524,32 @@ fn referrer_forest(refs: &[Vec<u32>], nodes: usize) -> (Vec<u32>, Vec<u32>) {
         visit(r, &mut order, &mut seen, &mut parent);
     }
 
-    for n in 0..nodes as u32 {
+    for &n in by_rank {
         if !seen[n as usize] {
             visit(n, &mut order, &mut seen, &mut parent);
         }
     }
 
     (order, parent)
+}
+
+/// The nodes (functions, then globals) in an order that does not depend on how they were
+/// numbered: by their symbolic key (`Program::func_keys`, `Program::global_keys`).
+fn canonical_order(program: &Program) -> Vec<u32> {
+    let nf = program.funcs.len();
+    let key = |n: u32| -> (bool, u64) {
+        let n = n as usize;
+
+        if n < nf {
+            (false, program.func_keys.get(n).copied().unwrap_or(0))
+        } else {
+            (true, program.global_keys.get(n - nf).copied().unwrap_or(0))
+        }
+    };
+    let mut nodes: Vec<u32> = (0..(nf + program.globals.len()) as u32).collect();
+
+    nodes.sort_by_key(|&n| (key(n), n));
+    nodes
 }
 
 /// Cut subtrees where a group would outgrow its share. Returns each node's group and each
@@ -583,8 +618,7 @@ fn cut_groups(
 /// each module takes; marks what the copies in turn make shared or needed.
 fn choose_imports(
     program: &Program,
-    weight: &[usize],
-    refs: &[Vec<u32>],
+    (weight, refs, rank): (&[usize], &[Vec<u32>], &[u32]),
     owner: &[u32],
     shared: &mut [bool],
     need: &mut [Vec<bool>],
@@ -656,13 +690,22 @@ fn choose_imports(
         let priority = |n: usize, callers: &[u32]| -> u64 {
             u64::from(callers[n]) * 4096 / (weight[n] as u64 + 8)
         };
-        let mut queue: std::collections::BinaryHeap<(u64, u32)> = (0..nodes as u32)
+        // Equal priorities go to the node that comes first in the canonical order, not to the one
+        // that was numbered first.
+        let mut queue: std::collections::BinaryHeap<(u64, std::cmp::Reverse<u32>, u32)> = (0
+            ..nodes as u32)
             .filter(|&n| need[k][n as usize] && importable(n as usize))
-            .map(|n| (priority(n as usize, &callers), n))
+            .map(|n| {
+                (
+                    priority(n as usize, &callers),
+                    std::cmp::Reverse(rank[n as usize]),
+                    n,
+                )
+            })
             .collect();
         let mut imported = vec![false; nodes];
 
-        while let Some((_, n)) = queue.pop() {
+        while let Some((_, _, n)) = queue.pop() {
             let n = n as usize;
 
             if imported[n] || (n < nf && !always_inline(n) && used + weight[n] > budget) {
@@ -690,7 +733,7 @@ fn choose_imports(
                     callers[r] += 1;
 
                     if importable(r) && !imported[r] {
-                        queue.push((priority(r, &callers), r as u32));
+                        queue.push((priority(r, &callers), std::cmp::Reverse(rank[r]), r as u32));
                     }
                 }
             }
@@ -776,7 +819,14 @@ pub(crate) fn inline_cuts(program: &Program, cap: usize) -> Vec<bool> {
     let mut estimate = vec![0usize; nf];
     let mut cut = vec![false; nf];
 
-    for root in 0..nf {
+    // Visiting and breaking ties follow the functions' keys, not their numbers: where a cycle is
+    // entered decides which call in it counts as not inlined.
+    let key = |g: usize| program.func_keys.get(g).copied().unwrap_or(0);
+    let mut roots: Vec<usize> = (0..nf).collect();
+
+    roots.sort_by_key(|&g| (key(g), g));
+
+    for root in roots {
         if state[root] != 0 {
             continue;
         }
@@ -817,7 +867,9 @@ pub(crate) fn inline_cuts(program: &Program, cap: usize) -> Vec<bool> {
             let mut sum = weight[f] + parts.iter().map(|p| p.0).sum::<usize>();
 
             if sum > cap {
-                parts.sort_unstable_by_key(|&(total, g)| (std::cmp::Reverse(total), g));
+                parts.sort_unstable_by_key(|&(total, g)| {
+                    (std::cmp::Reverse(total), key(g as usize), g)
+                });
 
                 for &(total, g) in &parts {
                     if sum <= cap {
@@ -836,4 +888,85 @@ pub(crate) fn inline_cuts(program: &Program, cap: usize) -> Vec<bool> {
     }
 
     cut
+}
+
+#[cfg(test)]
+mod tests {
+    use jaic::ir::{Builder, Callee, Conv, FuncId, Linkage, Sig};
+
+    use super::*;
+
+    const FUNCS: usize = 24;
+
+    /// A program of functions of equal size that call each other, made with its functions
+    /// numbered in `order` (the function `order[0]` gets number 0). Every function keeps its key.
+    fn program(order: &[usize]) -> (Program, Vec<FuncId>) {
+        let mut program = Program::default();
+        let mut ids = vec![FuncId(0); FUNCS];
+
+        for &i in order {
+            let key = (i as u64 + 1).wrapping_mul(0x9e37_79b9_7f4a_7c15);
+
+            ids[i] = program.reserve_func(format!("f{i}"), key);
+        }
+
+        for i in 0..FUNCS {
+            let sig = Sig {
+                params: Vec::new(),
+                returns: Vec::new(),
+                conv: Conv::Jai,
+                c_varargs: false,
+                c_fixed: 0,
+                c_abi: None,
+            };
+            let mut b = Builder::new(format!("f{i}"), sig);
+
+            for callee in [(i * 7 + 1) % FUNCS, (i * 5 + 3) % FUNCS] {
+                if callee != i {
+                    b.call(Callee::Func(ids[callee]), Vec::new(), &[]);
+                }
+            }
+
+            b.ret(Vec::new());
+            let mut func = b.finish();
+
+            if i == 0 {
+                func.linkage = Linkage::Export("main".into());
+            }
+
+            program.funcs[ids[i].0 as usize] = Some(func);
+        }
+
+        (program, ids)
+    }
+
+    /// What the plan decides for each function, by the function's number in the source.
+    fn decisions(order: &[usize]) -> Vec<(u32, bool, Vec<u32>)> {
+        let (program, ids) = program(order);
+        let plan = plan(&program, &Graph::new(&program, false), 3);
+
+        (0..FUNCS)
+            .map(|i| {
+                let id = ids[i].0 as usize;
+                let imported_by: Vec<u32> = (0..plan.imports.len() as u32)
+                    .filter(|&k| plan.imports[k as usize].contains(&(id as u32)))
+                    .collect();
+
+                (plan.func_owner[id], plan.func_shared[id], imported_by)
+            })
+            .collect()
+    }
+
+    /// The division of an optimizing build among modules follows the functions' keys, so it is
+    /// the same whichever order the functions were numbered in.
+    #[test]
+    fn the_partition_does_not_follow_function_numbers() {
+        let forward: Vec<usize> = (0..FUNCS).collect();
+        let backward: Vec<usize> = (0..FUNCS).rev().collect();
+        let shuffled: Vec<usize> = (0..FUNCS).map(|i| (i * 11 + 5) % FUNCS).collect();
+        let base = decisions(&forward);
+
+        assert_eq!(decisions(&backward), base, "numbered backward");
+        assert_eq!(decisions(&shuffled), base, "numbered in another order");
+    }
 }

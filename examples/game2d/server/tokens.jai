@@ -1,6 +1,6 @@
 // Account tokens. The stdlib has no cryptographic generator, so this seeds the fast `Random`
 // generator with 16 bytes from the operating system and hands out 128 bits per token under a
-// lock. That is enough for a dogfood server and is listed in FRICTION.md.
+// lock. That is enough for a dogfood server.
 
 Token_Source :: struct {
     lock: Mutex;

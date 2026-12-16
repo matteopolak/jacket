@@ -100,7 +100,7 @@ Still growing with the set: each call copies the set's procedure list (`Operand:
 - **The interner hashes a spelling once.** The shards and each thread's cache are the same flat open-addressing `Table` (`intern.rs`) that stores the hash, so a cache miss, a shard hit and a grow never hash again. Slots come from the top bits of a multiply, because `FxHasher`'s low bits cluster under linear probing.
 - `at_leading_dot_float` checks for `.digit` before scanning back over parentheses.
 - **A `Token` is 24 bytes** (it was 40). `Tok` is a kind and a four-byte payload: a symbol, a punctuation mark, or a `Lit` index for an integer, float, string or note. The values live in `Literals`, one list per kind, which travels with the tokens in a `TokenList`. The parser reads a value with `lits.str(lit)` and the like. `lexer::tests::a_token_is_small` pins the sizes. The lexer writes 40% fewer bytes per token. On one thread with `-check -serial_parse -threads 1` the instructions fell 0.7% on `hello` (142.2 M to 141.2 M), 0.4% on a 20k-declaration synthetic (676.1 M to 673.3 M), 0.4% on POSIX core with `linux-x64.jai` (449.0 M to 447.4 M) and 0.6% on `examples/game2d/game` (1840.6 M to 1830.0 M), counted with valgrind's instruction count.
-- The interner's lookup was read for a cheaper hit and left as it is: a hit hashes once, probes one entry, compares the 32-bit tag, and then reads the spelling through the segment table to compare it. A local entry that carried the spelling's pointer would skip two loads, but it at least doubles the entry and word-load comparisons were already measured as no change.
+- The interner's lookup was read for a cheaper hit and left as it is: a hit hashes once, probes one entry, compares the 32-bit tag, and then reads the spelling through the segment table to compare it. Entries that carry the spelling (`&'static str`, 24 bytes instead of 8) were measured and not kept: `-check -serial_parse -threads 1` instructions rose on `hello` (134.35 M to 134.61 M), on POSIX (253.83 M to 254.64 M) and on the 20k-line synthetic (576.106 M to 576.117 M), and allocated bytes rose 1.7% to 5.0% (hello 56.9 MB to 57.9 MB, POSIX 83.1 MB to 87.2 MB), because every table doubles as the shards' and the thread caches' and the larger entries make them grow earlier. The two saved loads cost less than the wider probe and the bigger tables.
 - Punctuation is matched with one masked word compare; `FxHasher` reads a key's tail with two overlapping loads; identifiers, blank runs and line comments are scanned with slice loops.
 
 - **Deferred procedure bodies are not lexed.** A standard library file is lexed as the parser asks for tokens. When the parser defers a body, a byte scan finds its matching `}` and no token is made for the body. `jaic -check -serial_parse -threads 1`, instructions counted by cachegrind: hello world 153.7M to 147.4M, a 20,000-declaration module in the standard library (10,000 constants and 10,000 procedures with bodies) 394.1M to 351.9M, `#import "POSIX"` 266.6M to 266.4M, `examples/game2d/game` 1711.8M to 1686.9M. POSIX is mostly constants and foreign declarations, so there are few bodies to skip. Constant values are still lexed: the parser looks ahead of a value far enough that few of its tokens would be saved.
@@ -147,7 +147,7 @@ On `nbody.jai` built with `-o`, `opt` executes 4,348.7 M instructions for `defau
 
 The measurement also settled which unroller to keep. Without `loop-unroll<O2>` `matrix` executes 27% more instructions, `merge-sort` 5.6%, `calls` 4.6% and `nbody` 1.2%, so it stays. The full unroller that runs inside the inliner's loop changes nothing, since the later one unrolls the same loops, and `mldst-motion` changes nothing either. Dropping both unrollers, as first planned, does not meet the 1% limit.
 
-LLVM prints a new list with each release: when the LLVM version moves, regenerate the file from `opt -passes='default<O2>' -print-pipeline-passes` and drop the same passes (the header of the file names them). `crates/jaic-llvm/tests/o2_pipeline.rs` fails if a dropped pass comes back or the unroller goes.
+LLVM prints a new list with each release: when the LLVM version moves, regenerate the file from `opt -passes='default<O2>' -print-pipeline-passes` and drop the same passes (the header of the file names them). `crates/jaic-llvm/tests/o2_pipeline.rs` fails if a dropped pass comes back or the unroller goes, and runs the pinned LLVM's `opt` to check the file against its `default<O2>` minus the dropped passes. When it differs, the failure prints the list: paste it below the `#` header of the file (one top-level element per line). Run it with `cargo nextest run -p jaic-llvm --test o2_pipeline`.
 
 ### Allocator
 
@@ -169,6 +169,25 @@ Peak resident memory of `jaic -check`, before and after, on a 4-core Linux machi
 | `#import "POSIX"` | 139 MiB | 98 MiB | 178 k |
 | `examples/game2d/game` | 276 MiB | 204 MiB | 1452 k |
 
+The language server on Linux does not use mimalloc (`jailsp` runs on `LargeBlocksToOs` over glibc `malloc`; mimalloc is a Windows-only dependency of it), so there is no arena to commit as used and the setting does not apply. Peak resident memory (`VmHWM`) of `jailsp` after it publishes the diagnostics of one opened file, next to `jaic -check` of the same program, on the same 4-core machine:
+
+| Program | `jailsp` | `jaic -check` |
+| --- | --- | --- |
+| hello (`#import "Basic"`) | 91 MiB | 71 MiB |
+| `#import "POSIX"` | 103 MiB | 86 MiB |
+| `benchgen.py --lines 20000 --seed 1` | 223 MiB | 103 MiB |
+
+The server's peak is its resident size when idle (`VmHWM` equals `VmRSS` within 6 MiB), so freed pages are not held back, and `MALLOC_ARENA_MAX=1` did not change it (90 MiB for hello). The gap to `jaic -check` is the compile the server keeps for its answers.
+
+What a hello `-check` holds, by `jaic` build (Linux, 4 cores, `/proc/PID/smaps` at the peak, `valgrind --tool=massif` for the heap):
+
+| Build | Peak | `libLLVM` | `jaic` image | Anonymous | libc and others |
+| --- | --- | --- | --- | --- | --- |
+| `lazy-llvm` (release archives) | 26 MiB | not loaded | 9.4 MiB | 14.6 MiB | 2.1 MiB |
+| default (`dynamic-llvm`, development) | 67 MiB | 37.6 MiB | 9.5 MiB | 14.2 MiB | 5.9 MiB |
+
+So a development build's peak is mostly LLVM, not the compiler: the shared library's pages are the largest part, touched by the loader's relocations and static initialisers even though `-check` never calls it, and release archives never load it ([lazy backend](lazy-backend.md)). The rest is the same in both. The live heap at its peak is 10.8 MB of 61.5 MB allocated over the run (`jaic-alloc: total` 101.6 k blocks): the lowered bodies' `CallArg` lists made by `new_entity` (1.2 MB), the parser's `Arg`, `Param` and `Ident` vectors (1.8 MB between them), `ir::Builder` instruction buffers (0.5 MB), and scope tables from overload ranking (0.4 MB); 504 other sites are each under 2%. The anonymous 14.6 MiB is that heap plus the allocator's retained pages, thread stacks and the 4 KiB spelling blocks.
+
 ### Ideas tried and not adopted
 
 - **Fewer debug variable records in `-o` builds.** The `dbg_declare` records are 9.2% of `opt` plus `llc` on `nbody.jai` (8,140 M instructions with them, 7,389 M without), and jaic's own work to make them is under 0.1% of a build, so the cost is in LLVM's passes. Debugger output must stay the same, and the cheap cuts all change it: the 69 `dbg.addr` records of variables that are not in a slot are 0.7% of the total (deleting them outright, not just turning them into `dbg_value`), and they keep a parameter's address valid for the whole procedure; switching `llc` to the older variable-location pass is 3.8% of `llc` but moves the ranges in the location lists (`-experimental-debug-variable-locations=false`, compared with `llvm-dwarfdump`). Nothing was changed. The earlier measurements are in [the LLVM backend page](../native/llvm-backend.md#what-in-our-ir-costs).
@@ -179,6 +198,7 @@ Peak resident memory of `jaic -check`, before and after, on a 4-core Linux machi
 - Keeping `ir::Builder`'s entry slots in a separate buffer and its terminated-block set (now a flag of `Block`) and allocation extents in dense vectors: instructions did not move, and allocated blocks rose about 4% (a vector made for every builder, a prelude vector and a growing entry buffer per function with slots, against a hash set or map that allocates only when written). The gate counts blocks, so a change here must not raise `jaic-alloc: total`.
 - Resolving body-local names from a per-body table filled at declaration: on gen-300k a local is found after 2.0 scopes on average (56% of lookups), so a table saves one scope step and one hash probe per lookup, about 0.3% of the instructions, and has to stay right for backtick declarations (they land in the caller's scope), `using` entries (a scope with one takes the slow path), and code inserted from `#code` (its scopes declare into another scope).
 - Reserving the final `FileId` before parsing: it would make output depend on timing unless ids are reserved when the parent is declared, which leaves holes in the file table. `relocate` is small enough to keep.
+- Removing the per-struct `field_types` map. Its inserts cost 0.07% of a 20k-line synthetic `-check` (417 k of 575 M instructions for 2,302 inserts; the 2,193 `eval_type` calls beside them, the real work, are 5.0 M), not the 1% that was thought, and it is not redundant: on `hello` 555 of the 1,324 calls to `resolve_field_decl_type` hit it (769 miss), and on POSIX 737 of 3,289. Without it each hit would evaluate the field's type again.
 - Cloning a second instance of a file instead of re-parsing it, and a per-thread interner: both cost about what they save.
 - Removing the parse mutex in `split.rs`: more memory, no gain.
 - Queuing a parsed file's imports at the front of the parse queue, and comparing identifiers in the interner with word loads: no change.
@@ -239,6 +259,25 @@ Unoptimized builds can be written by LLVM, Cranelift (the default) or TPDE ([TPD
 TPDE's codegen is 0.41 to 0.50 of LLVM's and the whole build 0.73 to 0.91; its programs run in 0.67 to 0.89 of LLVM's `-O0` time. Cranelift's programs are the slowest (1.2 to 1.6 times LLVM's). With debug information on, TPDE's codegen is 0.29 to 0.40 of LLVM's, and on one thread 0.27 to 0.29.
 
 TPDE writes the object in a small fraction of the instructions LLVM's code generator runs, so building the LLVM module it reads is now its largest stage: about half its codegen work, the same as LLVM spends on it. On `gen-300k` the front end is most of TPDE's build. The [TPDE backend](../native/tpde-backend.md#speed) page has the stage breakdown.
+
+### Cranelift emit
+
+Where `-backend cranelift` spends instructions (callgrind, `-serial_parse -threads 1`, an executable build, so front end included):
+
+| Part | 20k synthetic (`benchgen.py --lines 20000 --seed 1`) | `#import "POSIX"` program |
+| --- | ---: | ---: |
+| Total | 2,026.7 M | 500.8 M |
+| Cranelift's own compile (`Context::compile`; register allocation is 259 M of the synthetic's) | 955.0 M (47.1%) | 159.0 M (31.7%) |
+| jaic's lowering to Cranelift (`function::lower`) | 266.7 M (13.2%) | 42.6 M (8.5%) |
+| Object and debug information (`emit_objects`) | 72.3 M (3.6%) | 16.8 M (3.3%) |
+
+Inside jaic's part, the instructions are almost all in Cranelift's builder: `Cx::inst` is 169.3 M, of which `load` is 28.9 M for 32,405 calls, `iconst` 23.0 M for 32,510, `store` 20.7 M for 28,123 and `iadd` 12.0 M for 18,902, and their own bodies (`Cx::inst` 13.8 M, `lower` 12.8 M) are under 1.4% of the total. The flags are already the cheapest set (`opt_level` none, the single-pass register allocator). What jaic owns and could trim:
+
+- `NullChecks::new` is 45.7 M (2.3% of the synthetic), shared with the LLVM backend: one dataflow pass per function over eight per-value vectors. Not changed: it is one fixed cost per function, and none of its steps stands out (21.1 M self, 4.8 M in zeroed allocation).
+- `MemFlagsSet::insert` hashes each load's and store's flags with the standard library's `RandomState`: 12.3 M for 77,328 inserts (0.6%). It is inside Cranelift's builder, which takes the flags by value.
+- Declaring symbols (`Symbols::declare`) is 24.7 M, 7.6 M of it Cranelift's `declare_data`, and `format_inner` for names is 4.3 M.
+
+None of these is above 2.3%, and no change is made: the emit layer is thin, and the remaining cost is Cranelift's. The way to cut more is to hand it less to compile (fewer, smaller functions), which is front end and IR work.
 
 ## Measuring and changing
 

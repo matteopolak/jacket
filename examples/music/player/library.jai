@@ -3,6 +3,9 @@ Track :: struct {
     artist: string;
     album: string;
     title: string;
+    genre: string;
+    date: string;
+    number: string; // track number as tagged
     frames: s64;
     rate: s32;
 }
@@ -29,12 +32,41 @@ free_library :: (library: *Library) {
         free(it.artist);
         free(it.album);
         free(it.title);
+        free(it.genre);
+        free(it.date);
+        free(it.number);
     }
 
     for library.errors free(it);
 
     array_free(library.tracks);
     array_free(library.errors);
+}
+
+// One line of the tags that are set: "artist - album - date - genre - track N", in temporary
+// storage; empty for an untagged track.
+track_summary :: (track: Track) -> string {
+    b: String_Builder;
+
+    parts := string.[track.artist, track.album, track.date, track.genre];
+    first := true;
+
+    for parts {
+        if !it.count continue;
+        if !first append(*b, " - ");
+
+        append(*b, it);
+        first = false;
+    }
+
+    if track.number.count {
+        if !first append(*b, " - ");
+
+        append(*b, "track ");
+        append(*b, track.number);
+    }
+
+    return builder_to_string(*b,, temp);
 }
 
 track_order :: (a: Track, b: Track) -> s64 {
@@ -79,6 +111,7 @@ collect_track :: (info: *File_Visit_Info, library: *Library) {
         path = copy_string(info.full_name), artist = copy_string(reader.artist),
         album = copy_string(reader.album),
         title = copy_string(ifx reader.title.count then reader.title else info.short_name),
+        genre = copy_string(reader.genre), date = copy_string(reader.date), number = copy_string(reader.track),
         frames = reader.frames, rate = reader.rate,
     });
 }

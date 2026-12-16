@@ -40,6 +40,7 @@
     Windows_Api :: #import "internal/bindings/windows-api";
 } else {
     Posix_Api_Errno :: #import "internal/bindings/posix/errno";
+    Posix_Api_Set_Errno :: #import "internal/errno-write";
     Posix_Api_Files :: #import "internal/bindings/posix/files";
     Posix_Api_Poll :: #import "internal/bindings/posix/poll";
     Posix_Api_Process :: #import "internal/bindings/posix/process";

@@ -477,12 +477,14 @@ impl Compiler {
         };
         let mut sets: Vec<Vec<EntityId>> = Vec::new();
 
-        for scope in &self.ns.scopes {
-            if scope.module != m {
+        for index in 0..self.ns.scopes.len() {
+            let id = ScopeId(index as u32);
+
+            if self.scope(id).module != m {
                 continue;
             }
 
-            for ids in scope.names.values() {
+            for ids in self.scope_all_names(id).values() {
                 if ids.len() > 1 {
                     sets.push(ids.to_vec());
                 }
@@ -546,6 +548,10 @@ impl Compiler {
                 break;
             }
         }
+
+        // Globals alike in all of their content were told apart by creation order: name them by
+        // what uses them now that every user is lowered.
+        self.out.program.settle_global_keys();
 
         // Root workspace setters may have changed target initialization options
         // while settling or lowering. Update the private target data last.

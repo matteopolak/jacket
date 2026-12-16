@@ -231,6 +231,7 @@ main :: () {
     first, _ := one_two();
     only_first := take_one(first);
     just_one, second := relay();
+
     assert(call_pair(one_two, 4) == 5, "a parenthesised result list in a parameter type");
 
     assert(first == 1 && only_first == 10 && just_one == 1 && second, "ignoring values and relaying them");

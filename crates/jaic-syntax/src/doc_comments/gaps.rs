@@ -10,7 +10,7 @@ use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 use super::forward::Files;
-use crate::ast::DeclKind;
+use crate::ast::{DeclKind, UsingFilter};
 use crate::docs;
 use crate::parser::ide_facts::{self, DeclClass, TopLevelKind, Visibility};
 use crate::source::FileId;
@@ -76,18 +76,40 @@ fn declares_bodiless_procs(file: &crate::ast::File) -> bool {
     })
 }
 
+/// Whether `using` with this filter brings `name` into the importing module. A `using,map` or a
+/// filter written as an expression is not followed: the names it brings cannot be read from the
+/// syntax alone.
+fn lets_through(filter: &UsingFilter, name: &str) -> bool {
+    let listed = |names: &[crate::ast::Ident]| names.iter().any(|n| n.name.as_str() == name);
+
+    match filter {
+        UsingFilter::None => true,
+        UsingFilter::Only(names) => listed(names),
+        UsingFilter::Except(names) => !listed(names),
+        UsingFilter::Map(_)
+        | UsingFilter::Computed {
+            ..
+        } => false,
+    }
+}
+
 /// Every public procedure, struct, enum, alias, type alias, constant and variable of the library in `dir`, and the module
-/// itself, with whether each has docs and an example. Sorted by file and line. Imports are found
+/// itself, with whether each has docs and an example. The modules it re-exports with
+/// `using Name :: #import "X";` count as its own. Sorted by file and line. Imports are found
 /// in the library, then `import_dirs`, then `stdlib`.
 pub fn gaps(dir: &Path, stdlib: &Path, import_dirs: &[PathBuf]) -> Vec<Entry> {
     let own = super::own_files(dir, stdlib);
     let module_file = super::canonical(&crate::paths::module_entry(dir));
-    let mut queue: Vec<PathBuf> = own;
+    let mut files = Files::new(stdlib).with_import_dirs(import_dirs);
+    // The filter of a module's own files is `None`; a file brought in by `using X :: #import`
+    // carries what that import lets through.
+    let mut queue: Vec<(PathBuf, Option<UsingFilter>)> =
+        own.into_iter().map(|file| (file, None)).collect();
     let mut seen = BTreeSet::new();
     // Every file of the library and the files they load, parsed once.
     let mut parsed_files = Vec::new();
 
-    while let Some(file) = queue.pop() {
+    while let Some((file, reexport)) = queue.pop() {
         let file = super::canonical(&file);
 
         if !seen.insert(file.clone()) {
@@ -107,8 +129,36 @@ pub fn gaps(dir: &Path, stdlib: &Path, import_dirs: &[PathBuf]) -> Vec<Entry> {
             })
             .collect();
 
-        queue.extend(loads.iter().cloned());
-        parsed_files.push((file, text, parsed, loads));
+        queue.extend(loads.iter().map(|load| (load.clone(), reexport.clone())));
+
+        // `using Name :: #import "X";` makes the names of X the module's own to importers: they
+        // are part of its API, wherever X keeps them.
+        for item in ide_facts::top_level(&parsed.file) {
+            let TopLevelKind::Import(import) = item.kind else {
+                continue;
+            };
+
+            if item.visibility != Visibility::Export || import.name.is_none() {
+                continue;
+            }
+
+            let Some(filter) = &import.using else {
+                continue;
+            };
+            let Some(found) = files.imported(base, &import.source) else {
+                continue;
+            };
+            let found_dir = found.parent().unwrap_or(Path::new("."));
+            let reached = if found.file_name().is_some_and(|n| n == "module.jai") {
+                super::own_files(found_dir, stdlib)
+            } else {
+                vec![found]
+            };
+
+            queue.extend(reached.into_iter().map(|f| (f, Some(filter.clone()))));
+        }
+
+        parsed_files.push((file, text, parsed, loads, reexport));
     }
 
     // A file that declares bodiless procedures mirrors a native API or the compiler's
@@ -117,7 +167,7 @@ pub fn gaps(dir: &Path, stdlib: &Path, import_dirs: &[PathBuf]) -> Vec<Entry> {
     // says it is generated is a binding too: its constants and types mirror the headers.
     let mut bindings: BTreeSet<PathBuf> = parsed_files
         .iter()
-        .filter(|(_, text, parsed, _)| {
+        .filter(|(_, text, parsed, ..)| {
             text.starts_with("// Generated") || declares_bodiless_procs(&parsed.file)
         })
         .map(|(file, ..)| file.clone())
@@ -127,7 +177,7 @@ pub fn gaps(dir: &Path, stdlib: &Path, import_dirs: &[PathBuf]) -> Vec<Entry> {
     while changed {
         changed = false;
 
-        for (file, _, _, loads) in &parsed_files {
+        for (file, _, _, loads, _) in &parsed_files {
             if bindings.contains(file) {
                 for load in loads {
                     changed |= bindings.insert(load.clone());
@@ -136,10 +186,9 @@ pub fn gaps(dir: &Path, stdlib: &Path, import_dirs: &[PathBuf]) -> Vec<Entry> {
         }
     }
 
-    let mut files = Files::new(stdlib).with_import_dirs(import_dirs);
     let mut out = Vec::new();
 
-    for (file, text, parsed, _) in &parsed_files {
+    for (file, text, parsed, _, reexport) in &parsed_files {
         let binding = bindings.contains(file);
         let mut first_statement = None;
 
@@ -167,6 +216,13 @@ pub fn gaps(dir: &Path, stdlib: &Path, import_dirs: &[PathBuf]) -> Vec<Entry> {
             });
 
             for name in &decl.names {
+                if !reexport
+                    .as_ref()
+                    .is_none_or(|f| lets_through(f, name.name.as_str()))
+                {
+                    continue;
+                }
+
                 out.push(Entry {
                     file: file.clone(),
                     line: text[..start].matches('\n').count() + 1,
@@ -283,6 +339,54 @@ mod tests {
         for hidden in ["hidden", "Hidden_Type", "private"] {
             assert!(module.iter().all(|r| r.1 != hidden), "{hidden} is listed");
         }
+
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn modules_re_exported_with_using_count_as_the_importing_modules_own() {
+        let dir = library(
+            "reexport",
+            &[
+                (
+                    "module.jai",
+                    "// A module.\n\nusing Part :: #import \"part\";\n\nusing,only(kept) Other :: #import \"other\";\n\nPlain :: #import \"plain\";\n\nusing,except(skipped) Rest :: #import \"rest\";\n",
+                ),
+                (
+                    "modules/part/module.jai",
+                    "// Part.\n\n#load \"more.jai\";\n\nbare :: () {}\n\n#scope_file\n\nprivate :: () {}\n",
+                ),
+                ("modules/part/more.jai", "// Documented.\nmore :: () {}\n"),
+                (
+                    "modules/other/module.jai",
+                    "kept :: () {}\n\ndropped :: () {}\n",
+                ),
+                ("modules/plain/module.jai", "unseen :: () {}\n"),
+                (
+                    "modules/rest/module.jai",
+                    "shown :: () {}\n\nskipped :: () {}\n",
+                ),
+            ],
+        );
+        let found = gaps(&dir, Path::new("/nowhere"), &[]);
+        let names: Vec<_> = found.iter().map(|e| (e.kind, e.symbol.as_str())).collect();
+
+        for want in [
+            ("procedure", "bare"),
+            ("procedure", "more"),
+            ("procedure", "kept"),
+            ("procedure", "shown"),
+        ] {
+            assert!(names.contains(&want), "{want:?} is not listed: {names:?}");
+        }
+
+        for hidden in ["private", "dropped", "unseen", "skipped"] {
+            assert!(names.iter().all(|n| n.1 != hidden), "{hidden} is listed");
+        }
+
+        let more = found.iter().find(|e| e.symbol == "more").unwrap();
+
+        assert!(more.documented && more.file.ends_with("modules/part/more.jai"));
 
         let _ = std::fs::remove_dir_all(dir);
     }

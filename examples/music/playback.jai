@@ -1,49 +1,33 @@
-SP :: #import "Sound_Player";
+Out :: #import "Extensions/Audio_Output";
+Dev :: #import "Extensions/Audio_Device";
 
-Chunk :: struct {
-    samples: [] s16;
-    data: SP.Sound_Data;
-    stream: *SP.Sound_Stream;
-    start: float64;
-    serial: s64;
-}
+// Everything is mixed to stereo at this rate; the device converts to what the hardware wants.
+OUTPUT_RATE :: 44100;
 
 Playback :: struct {
     reader: Audio.Reader;
     mixer: Mixer;
+    audio: Dev.Audio_Device;
     opened: bool;
     device: bool;
     paused: bool = true;
     volume: float = 0.6;
-    chunks: [3] Chunk;
-    serial: s64;
     position: float64;
     error: string;
 }
 
+// `p` must stay at one address while the device is open: the device calls back into it.
 init_playback :: (p: *Playback) -> bool {
-    config: SP.Sound_Player_Config;
-    // All stream reads/writes and rendering happen on the UI thread. The backend buffers
-    // ~40ms; the three application chunks hold up to half a second, never a whole track.
-    config.update_from_a_thread = false;
-    config.release_asset = release_chunk;
-    p.device = SP.sound_player_init(config);
-    for *p.chunks it.samples = NewArray(8192 * 2, s16);
+    producer := Out.Audio_Producer.{ p, producer_fill, producer_seek };
+
+    p.device = Dev.open_device(*p.audio, OUTPUT_RATE, 2, producer);
+    if p.device Out.pause(*p.audio.output);
 
     return p.device;
 }
 
-release_chunk :: (stream: *SP.Sound_Stream, data: *SP.Sound_Data) {
-    chunk := cast(*Chunk) stream.user_data_pointer;
-    if chunk chunk.stream = null;
-}
-
-stop_chunks :: (_p: *Playback) {
-    SP.stop_all_sounds_abruptly(731);
-}
-
 close_track :: (p: *Playback) {
-    stop_chunks(p);
+    if p.device Out.pause(*p.audio.output);
 
     if p.opened {
         free_mixer(*p.mixer);
@@ -57,8 +41,8 @@ close_track :: (p: *Playback) {
 
 close_playback :: (p: *Playback) {
     close_track(p);
-    SP.sound_player_shutdown();
-    for *p.chunks array_free(it.samples);
+    if p.device Dev.close_device(*p.audio);
+    p.device = false;
 }
 
 open_track :: (p: *Playback, path: string) -> bool {
@@ -75,106 +59,77 @@ open_track :: (p: *Playback, path: string) -> bool {
     }
 
     p.opened = true;
-    init_mixer(*p.mixer, *p.reader, cast(s32) SP.get_audio_sampling_rate());
+    init_mixer(*p.mixer, *p.reader, OUTPUT_RATE);
+    Out.seek(*p.audio.output, 0);
     p.paused = false;
+    Out.resume(*p.audio.output);
     pump(p);
 
     return true;
 }
 
+// Takes effect at once: what the device had queued is dropped, not played out.
 seek_playback :: (p: *Playback, seconds: float64) {
     if !p.opened return;
 
-    stop_chunks(p);
-    seek_mixer(*p.mixer, seconds);
-    p.position = p.mixer.cursor / p.reader.rate;
-    pump(p);
+    Out.seek(*p.audio.output, cast(s64) (max(seconds, cast(float64) 0) * OUTPUT_RATE));
+    p.position = cast(float64) Out.position(*p.audio.output) / OUTPUT_RATE;
 }
 
+// Stops or restarts the device itself, so the change is heard at once.
 toggle_pause :: (p: *Playback) {
     p.paused = !p.paused;
-    for *p.chunks {
-        if !it.stream continue;
-        if p.paused it.stream.user_flags |= .PAUSED_DUE_TO_MENU;
-        else it.stream.user_flags &= ~ .PAUSED_DUE_TO_MENU;
-    }
+    if !p.device return;
+
+    if p.paused Out.pause(*p.audio.output);
+    else Out.resume(*p.audio.output);
 }
 
-// Returns true once every scheduled frame has played, including the final partial chunk.
+// Keeps the device fed and the position current. Returns true once every frame has been heard.
 pump :: (p: *Playback) -> bool {
     if !p.opened return false;
 
-    first: *Chunk;
-    last: *Chunk;
+    output := *p.audio.output;
 
-    for *p.chunks {
-        if !it.stream continue;
+    Out.feed(output);
 
-        cursor := it.stream.play_cursor;
-        if cursor >= cast(float64) (it.data.nsamples_times_nchannels / 2) {
-            p.position = max(p.position, it.start + cast(float64) (it.data.nsamples_times_nchannels / 2) / p.mixer.output_rate);
-            SP.stop_stream_abruptly(*it.data);
-            continue;
-        }
-
-        if !first || it.serial < first.serial first = it;
-        if !last || it.serial > last.serial last = it;
+    if p.mixer.failed || Out.has_failed(output) {
+        p.error = "Read or decode failed; playback stopped.";
+        Out.pause(output);
+        p.paused = true;
+        return false;
     }
 
-    if first && first.stream.silent_samples_at_start_of_play == 0 {
-        p.position = first.start + first.stream.play_cursor / p.mixer.output_rate;
+    if Out.is_finished(output) {
+        p.position = cast(float64) p.reader.frames / p.reader.rate;
+        return true;
     }
 
-    for *chunk: p.chunks {
-        if chunk.stream continue;
+    p.position = cast(float64) Out.position(output) / OUTPUT_RATE;
 
-        start := p.mixer.cursor / p.reader.rate;
-        frames := mix(*p.mixer, chunk.samples);
+    return false;
+}
 
-        if p.mixer.failed {
-            p.error = "Read or decode failed; playback stopped.";
-            stop_chunks(p);
-            p.paused = true;
-            return false;
-        }
+#scope_file
 
-        if frames == 0 continue;
+// The mixer feeds the output on demand, at the current volume. The ring holds a fifth of a second,
+// so a volume change is heard after that much audio.
+producer_fill :: (data: *void, out: [] s16) -> s64 {
+    p := cast(*Playback) data;
+    if !p.opened return 0;
 
-        chunk.start = start;
-        chunk.serial = p.serial;
-        p.serial += 1;
-        chunk.data = .{ loaded = true, type = .LINEAR_SAMPLE_ARRAY,
-            nchannels = 2, sampling_rate = cast(u32) p.mixer.output_rate,
-            samples = chunk.samples.data, nsamples_times_nchannels = frames * 2 };
-        chunk.data.source_directions[0] = .FRONT_LEFT;
-        chunk.data.source_directions[1] = .FRONT_RIGHT;
-        chunk.stream = SP.make_stream(*chunk.data, .MUSIC);
-        if !chunk.stream {
-            p.error = "Could not create audio stream.";
-            return false;
-        }
+    frames := mix(*p.mixer, out, p.volume);
 
-        chunk.stream.manager_id = 731;
-        chunk.stream.user_data_pointer = chunk;
+    if p.mixer.failed return -1;
 
-        if last {
-            remaining := cast(float64) (last.data.nsamples_times_nchannels / 2) - last.stream.play_cursor;
-            chunk.stream.silent_samples_at_start_of_play = last.stream.silent_samples_at_start_of_play + cast(s64) max(cast(float64) 0, remaining);
-        }
+    return frames;
+}
 
-        if p.paused chunk.stream.user_flags |= .PAUSED_DUE_TO_MENU;
+producer_seek :: (data: *void, frame: s64) -> bool {
+    p := cast(*Playback) data;
+    if !p.opened return true;
 
-        chunk.stream.user_volume_scale = p.volume;
-        SP.start_playing(chunk.stream);
-        last = chunk;
-    }
-
-    for *p.chunks if it.stream it.stream.user_volume_scale = p.volume;
-
-    SP.update();
-    for p.chunks if it.stream return false;
-
-    p.position = cast(float64) p.reader.frames / p.reader.rate;
+    seek_mixer(*p.mixer, cast(float64) frame / OUTPUT_RATE);
 
     return true;
 }

@@ -547,6 +547,7 @@ reset_atlas_if_full :: (text: *Text_System) -> bool {
     text.atlas.row_height = 0;
     text.atlas.full = false;
     text.atlas.version += 1;
+
     return true;
 }
 

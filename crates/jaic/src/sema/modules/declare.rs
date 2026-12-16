@@ -741,8 +741,7 @@ impl Compiler {
             // distinct type).
             for id in ids {
                 if !self
-                    .scope(module_scope)
-                    .names
+                    .scope_all_names(module_scope)
                     .get(name)
                     .is_some_and(|n| n.contains(&id))
                 {

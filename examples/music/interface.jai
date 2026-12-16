@@ -68,6 +68,7 @@ select_track :: (app: *App, index: s64) {
     set(app.wave_ready, false);
     if !start_waveform(*app.wave, track.path) set(app.status, "Cannot start waveform worker.");
     if !app.offline open_track(*app.playback, track.path);
+
     sync(app);
 }
 
@@ -112,7 +113,7 @@ build :: (app: *App) {
         return lyric_at(app.lyrics, cast(s64) (get(app.position) * 1000));
     });
 
-    // Playback uses the synchronous Sound_Player producer, so it needs a steady pump. Each run of
+    // Playback pulls from the mixer when pumped, so it needs a steady pump. Each run of
     // this effect arms one timer; the effect runs again when the timer's handler sets `tick`.
     if !app.offline {
         create_effect(app, (app: *App) {
@@ -126,32 +127,64 @@ build :: (app: *App) {
 
         for row(.{ gap = 8, align = .CENTER }) {
             play := button("Play", .{ variant = .PRIMARY, on_click = handler(app, on_play) });
-            bind_text(play, app, (app: *App) -> string { return ifx get(app.paused) then "Play" else "Pause"; });
 
-            button("Next", .{ on_click = handler(app, (app: *App) { play_next(app); }) });
-            button("-10s", .{ on_click = handler(app, (app: *App) { seek_by(app, -10); }) });
-            button("+10s", .{ on_click = handler(app, (app: *App) { seek_by(app, 10); }) });
-            button("Volume -", .{ on_click = handler(app, (app: *App) { set_volume(app, app.playback.volume - 0.1); }) });
-            button("Volume +", .{ on_click = handler(app, (app: *App) { set_volume(app, app.playback.volume + 0.1); }) });
+            bind_text(play, app, (app: *App) -> string {
+                return ifx get(app.paused) then "Play" else "Pause";
+            });
 
-            label_with(app, (app: *App) -> string { return tprint("% percent", cast(int) (get(app.volume) * 100)); });
+            button("Next", .{ on_click = handler(app, (app: *App) {
+                play_next(app);
+            }) });
+            button("-10s", .{ on_click = handler(app, (app: *App) {
+                seek_by(app, -10);
+            }) });
+            button("+10s", .{ on_click = handler(app, (app: *App) {
+                seek_by(app, 10);
+            }) });
+            button("Volume -", .{ on_click = handler(app, (app: *App) {
+                set_volume(app, app.playback.volume - 0.1);
+            }) });
+            button("Volume +", .{ on_click = handler(app, (app: *App) {
+                set_volume(app, app.playback.volume + 0.1);
+            }) });
+
+            label_with(app, (app: *App) -> string {
+                return tprint("% percent", cast(int) (get(app.volume) * 100));
+            });
         }
 
         for row(.{ gap = 12 }) {
-            checkbox(app.shuffle, "Shuffle", handler(app, (app: *App) { app.queue.shuffle = peek(app.shuffle); }));
+            checkbox(app.shuffle, "Shuffle", handler(app, (app: *App) {
+                app.queue.shuffle = peek(app.shuffle);
+            }));
 
             repeat := button("Repeat: OFF", .{ on_click = handler(app, on_repeat) });
-            bind_text(repeat, app, (app: *App) -> string { return tprint("Repeat: %", get(app.repeat)); });
+
+            bind_text(repeat, app, (app: *App) -> string {
+                return tprint("Repeat: %", get(app.repeat));
+            });
 
             label_with(app, (app: *App) -> string {
                 return tprint("% tracks | % ms", app.library.tracks.count, cast(s64) (get(app.position) * 1000));
             }, .{ muted = true });
         }
 
-        show(app, (app: *App) -> bool { return get(app.error).count > 0; },
-            (app: *App) { label_with(app, (app: *App) -> string { return get(app.error); }); });
-        show(app, (app: *App) -> bool { return get(app.status).count > 0; },
-            (app: *App) { label_with(app, (app: *App) -> string { return get(app.status); }); });
+        show(app, (app: *App) -> bool {
+            return get(app.error).count > 0;
+        },
+            (app: *App) {
+                label_with(app, (app: *App) -> string {
+                    return get(app.error);
+                });
+            });
+        show(app, (app: *App) -> bool {
+            return get(app.status).count > 0;
+        },
+            (app: *App) {
+                label_with(app, (app: *App) -> string {
+                    return get(app.status);
+                });
+            });
         for app.library.errors label(it, .{ muted = true });
 
         for pane: split(.HORIZONTAL, app.split) {
@@ -212,9 +245,12 @@ library_pane :: (app: *App) {
                     }) });
 
                     list_item(tprint("% / % / %", track.artist, track.album, track.title), .{
-                        selected = source(ref, (ref: *Row_Ref) -> bool { return get(ref.app.selected) == ref.index; }),
+                        selected = source(ref, (ref: *Row_Ref) -> bool {
+                            return get(ref.app.selected) == ref.index;
+                        }),
                         on_click = handler(ref, (ref: *Row_Ref) {
                             app := ref.app;
+
                             enqueue(*app.queue, ref.index);
                             app.queue.cursor = app.queue.items.count - 1;
                             select_track(app, ref.index);
@@ -229,31 +265,55 @@ library_pane :: (app: *App) {
 
 detail_pane :: (app: *App) {
     for column(.{ gap = 8, padding = 10, grow = 1 }) {
-        show(app, (app: *App) -> bool { return get(app.selected) >= 0; }, build_track_detail,
-            (app: *App) { label("Choose a recording from the library"); });
+        show(app, (app: *App) -> bool {
+            return get(app.selected) >= 0;
+        }, build_track_detail,
+            (app: *App) {
+                label("Choose a recording from the library");
+            });
 
         label("Queue", .{ size = 18 });
 
         for scroll(.{ grow = 1 }) {
             // Rows are rebuilt together when the queue changes; their keys carry its revision.
-            each(app, (app: *App) -> int { get(app.queue_rev); return app.queue.items.count; },
-                (app: *App, i: int) -> u64 { return (cast(u64) peek(app.queue_rev) << 24) | cast(u64) i; },
+            each(app, (app: *App) -> int {
+                get(app.queue_rev);
+                return app.queue.items.count;
+            },
+                (app: *App, i: int) -> u64 {
+                    return (cast(u64) peek(app.queue_rev) << 24) | cast(u64) i;
+                },
                 queue_row);
         }
     }
 }
 
 build_track_detail :: (app: *App) {
-    label_with(app, (app: *App) -> string { return app.library.tracks[get(app.selected)].title; }, .{ size = 22 });
+    label_with(app, (app: *App) -> string {
+        return app.library.tracks[get(app.selected)].title;
+    }, .{ size = 22 });
+    label_with(app, (app: *App) -> string {
+        return track_summary(app.library.tracks[get(app.selected)]);
+    }, .{ muted = true });
     waveform_widget(app);
     label("Click waveform to seek", .{ muted = true });
 
     for scroll(.{ height = 150 }) {
-        show(app, (app: *App) -> bool { get(app.lyrics_rev); return app.lyrics.count == 0; },
-            (app: *App) { label("No synced lyrics (.lrc)", .{ muted = true }); });
+        show(app, (app: *App) -> bool {
+            get(app.lyrics_rev);
+            return app.lyrics.count == 0;
+        },
+            (app: *App) {
+                label("No synced lyrics (.lrc)", .{ muted = true });
+            });
 
-        each(app, (app: *App) -> int { get(app.lyrics_rev); return app.lyrics.count; },
-            (app: *App, i: int) -> u64 { return (cast(u64) peek(app.lyrics_rev) << 24) | cast(u64) i; },
+        each(app, (app: *App) -> int {
+            get(app.lyrics_rev);
+            return app.lyrics.count;
+        },
+            (app: *App, i: int) -> u64 {
+                return (cast(u64) peek(app.lyrics_rev) << 24) | cast(u64) i;
+            },
             lyric_row);
     }
 }
@@ -263,7 +323,9 @@ lyric_row :: (app: *App, item: *Each_Item) {
     ref.* = .{ app, peek(item.index) };
 
     list_item(app.lyrics[ref.index].text, .{
-        selected = source(ref, (ref: *Row_Ref) -> bool { return get(ref.app.current_lyric) == ref.index; }),
+        selected = source(ref, (ref: *Row_Ref) -> bool {
+            return get(ref.app.current_lyric) == ref.index;
+        }),
         on_click = handler(ref, (ref: *Row_Ref) {
             seek_playback(*ref.app.playback, cast(float64) ref.app.lyrics[ref.index].milliseconds / 1000);
             sync(ref.app);
@@ -277,7 +339,9 @@ queue_row :: (app: *App, item: *Each_Item) {
 
     for row(.{ gap = 6 }) {
         list_item(app.library.tracks[app.queue.items[ref.index]].title, .{
-            selected = source(ref, (ref: *Row_Ref) -> bool { return get(ref.app.queue_cursor) == ref.index; }),
+            selected = source(ref, (ref: *Row_Ref) -> bool {
+                return get(ref.app.queue_cursor) == ref.index;
+            }),
             on_click = handler(ref, (ref: *Row_Ref) {
                 app := ref.app;
                 app.queue.cursor = ref.index;
@@ -294,6 +358,7 @@ queue_row :: (app: *App, item: *Each_Item) {
 
 waveform_widget :: (app: *App) {
     node := widget(.LEAF, .BUTTON, .{ height = 100 });
+
     set_label(node, "Waveform");
     node.pointer = true;
     node.focusable = true;
@@ -306,10 +371,12 @@ waveform_widget :: (app: *App) {
     node.on_click = handler(seek, (seek: *Wave_Seek) {
         app := seek.app;
         selected := peek(app.selected);
+
         if selected < 0 return;
 
         fraction := clamp((current_ui().input.mouse_x - seek.node.rect.x) / max(1.0, seek.node.rect.w), 0.0, 1.0);
         track := app.library.tracks[selected];
+
         seek_playback(*app.playback, cast(float64) track.frames / track.rate * fraction);
         sync(app);
     });

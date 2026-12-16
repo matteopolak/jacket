@@ -24,8 +24,15 @@ Paren :: #import("Spec_Imports_Single");
 using,only(trim) Str :: #import "String";
 
 // Enums: every enum is its own namespace, so members of two enums can share a name.
-First_Enum :: enum { A; B; }
-Second_Enum :: enum { A; B; }
+First_Enum :: enum {
+    A;
+    B;
+}
+
+Second_Enum :: enum {
+    A;
+    B;
+}
 
 // Selective imports: only the listed names come in.
 Filtered :: #import,string "kept :: 5; hidden_one :: 6;";

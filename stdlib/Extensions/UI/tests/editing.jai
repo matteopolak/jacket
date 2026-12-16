@@ -14,7 +14,9 @@
 
     editor_build :: (app: *Editor_App) {
         for column() {
-            text_editor(*app.edit, .{ line_numbers = true, on_change = handler(app, (a: *Editor_App) { a.changed = true; }) });
+            text_editor(*app.edit, .{ line_numbers = true, on_change = handler(app, (a: *Editor_App) {
+                a.changed = true;
+            }) });
         }
     }
 

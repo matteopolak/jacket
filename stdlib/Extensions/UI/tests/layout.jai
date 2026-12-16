@@ -16,10 +16,18 @@
         app.count = create_signal(0);
 
         for column(.{ gap = 8, padding = 16 }) {
-            label_with(app, (a: *Counter) -> string { return tprint("Clicked % times", get(a.count)); });
-            button("Click me", .{ on_click = handler(app, (a: *Counter) { set(a.count, peek(a.count) + 1); }) });
-            show(app, (a: *Counter) -> bool { return get(a.count) > 0; }, (a: *Counter) {
-                button("Reset", .{ on_click = handler(a, (a: *Counter) { set(a.count, 0); }) });
+            label_with(app, (a: *Counter) -> string {
+                return tprint("Clicked % times", get(a.count));
+            });
+            button("Click me", .{ on_click = handler(app, (a: *Counter) {
+                set(a.count, peek(a.count) + 1);
+            }) });
+            show(app, (a: *Counter) -> bool {
+                return get(a.count) > 0;
+            }, (a: *Counter) {
+                button("Reset", .{ on_click = handler(a, (a: *Counter) {
+                    set(a.count, 0);
+                }) });
             });
         }
     }

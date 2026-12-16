@@ -488,7 +488,7 @@ impl Compiler {
         let mut s = Some(scope);
 
         while let Some(sid) = s {
-            if self.scope(sid).names.contains_key(&name) {
+            if self.scope_names(sid, name).is_some() {
                 return Ok(None);
             }
 

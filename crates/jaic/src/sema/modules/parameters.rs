@@ -483,9 +483,7 @@ impl Compiler {
                     // A name an earlier parameter declared (`$T: Type`, then `$f: () -> $T`) is
                     // not declared again: the value must be the one it already has.
                     let existing = self
-                        .scope(scope)
-                        .names
-                        .get(&name)
+                        .scope_names(scope, name)
                         .and_then(|ids| ids.iter().next().copied());
 
                     if let Some(existing) = existing {

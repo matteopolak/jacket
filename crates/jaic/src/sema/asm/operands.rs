@@ -19,7 +19,7 @@ impl Compiler {
             return self.preload_type(PreludeType::Reg, span);
         }
 
-        let id = self.scope(self.ns.root_scope).names[&Sym::intern("__reg")][0];
+        let id = self.scope_all_names(self.ns.root_scope)[&Sym::intern("__reg")][0];
 
         match self.resolve_entity(id)? {
             scope::Resolved::Const {
@@ -120,7 +120,7 @@ impl Compiler {
         };
         let name = decl.name.name;
 
-        if let Some(ids) = self.scope(cx.scope).names.get(&name)
+        if let Some(ids) = self.scope_names(cx.scope, name)
             && let Some(&existing) = ids.last()
             && self.pr.asm_regs.get(&existing) == Some(&kind)
             && let EntityKind::Local {

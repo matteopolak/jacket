@@ -43,7 +43,9 @@ Input_Handler :: struct {
 //
 // ```jai
 // count := 0;
-// bump := handler(*count, (n: *int) { n.* += 1; });
+// bump := handler(*count, (n: *int) {
+//     n.* += 1;
+// });
 // bump.proc(bump.data);
 // assert(count == 1);
 // ```
@@ -117,6 +119,8 @@ Node :: struct {
     content: Vector2; // size of a scroll container's content
     scroll_x: float;
     scroll_y: float;
+    split_min: float; // a split's limits on its first pane; see `first_pane_size`
+    split_max: float;
 
     // What needs doing again.
     measure_dirty: bool; // this node's own size inputs changed
@@ -189,7 +193,8 @@ UI_State :: struct {
     quit: bool;
     hooks: UI_Hooks;
     on_key: Key_Handler; // sees key, text and command events first; see `Key_Handler`
-    outer: *UI_State; // the UI that was current when this one was pushed
+    outers: [PUSH_DEPTH] *UI_State; // what was current at each `push_ui`, innermost last
+    pushed: int;
 }
 
 // Platform services the library needs but does not own, set by `run_app`. Tests leave them null.
@@ -255,7 +260,26 @@ free :: (ui: *UI_State) {
     free(*ui.text);
     free(*ui.draw);
     free_input(*ui.input);
+    outers := ui.outers;
+    pushed := ui.pushed;
+
     ui.* = .{};
+    ui.outers = outers;
+    ui.pushed = pushed;
+}
+
+// Release a UI that was allocated with `New`: everything `free` releases, then the block itself.
+//
+// - ui: the UI to release. It must not be used afterwards.
+//
+// ```jai
+// ui := New(UI_State);
+// ui.* = headless();
+// release(ui);
+// ```
+release :: (ui: *UI_State) {
+    free(ui);
+    free(cast(*void) ui);
 }
 
 // Make `ui` the current UI for the code that follows: its reactive graph receives new signals and
@@ -277,7 +301,9 @@ free :: (ui: *UI_State) {
 // pop_ui();
 // ```
 push_ui :: (ui: *UI_State) {
-    ui.outer = context.ui;
+    assert(ui.pushed < PUSH_DEPTH, "push_ui is nested too deeply");
+    ui.outers[ui.pushed] = context.ui;
+    ui.pushed += 1;
     context.ui = ui;
     push_reactive(*ui.reactive);
 
@@ -302,7 +328,9 @@ push_ui :: (ui: *UI_State) {
 // ```
 pop_ui :: () {
     pop_reactive();
-    context.ui = context.ui.outer;
+    ui := context.ui;
+    ui.pushed -= 1;
+    context.ui = ui.outers[ui.pushed];
 }
 
 // Build the app's widgets: run `build(app)` once, inside the UI's root scope. Everything it makes
@@ -369,7 +397,9 @@ frame :: (ui: *UI_State) -> bool {
 // ```jai
 // ui := headless();
 // defer free(*ui);
-// mount(*ui, *ui, (u: *UI_State) { label("x"); });
+// mount(*ui, *ui, (u: *UI_State) {
+//     label("x");
+// });
 // assert(needs_frame(*ui));
 // frame(*ui);
 // assert(!needs_frame(*ui));
@@ -411,7 +441,9 @@ reset_stats :: (ui: *UI_State) {
 // defer free(*ui);
 // fired := false;
 // mount(*ui, *fired, (f: *bool) {
-//     after(1.0, handler(f, (f: *bool) { f.* = true; }));
+//     after(1.0, handler(f, (f: *bool) {
+//         f.* = true;
+//     }));
 // });
 // ui.now = 0.5;
 // frame(*ui);
@@ -430,6 +462,7 @@ after :: (seconds: float64, handler: Handler) {
     array_add(*ui.timers, timer);
 
     erased: *void = timer;
+
     on_cleanup(erased, (data: *void) {
         timer := cast(*Timer) data;
         cancel_timer(timer.ui, timer);
@@ -578,6 +611,7 @@ set_text_style :: (node: *Node, style: Text_Style) {
 
     node.text_style = style;
 
+    // jailint: allow(float_equality): any change to the size, however small, needs a new measure
     if old.font != style.font || old.size != style.size invalidate_measure(node);
 
     invalidate_paint(node);
@@ -588,7 +622,9 @@ set_text_style :: (node: *Node, style: Text_Style) {
 // ```jai
 // ui := headless(.{ width = 200, height = 100 });
 // defer free(*ui);
-// mount(*ui, *ui, (u: *UI_State) { button("OK"); });
+// mount(*ui, *ui, (u: *UI_State) {
+//     button("OK");
+// });
 // frame(*ui);
 // click(*ui, find_label(*ui, "OK"));
 // frame(*ui);
@@ -603,7 +639,9 @@ interaction_of :: (node: *Node) -> Interaction {
 // ```jai
 // ui := headless(.{ width = 200, height = 100 });
 // defer free(*ui);
-// mount(*ui, *ui, (u: *UI_State) { button("OK"); });
+// mount(*ui, *ui, (u: *UI_State) {
+//     button("OK");
+// });
 // frame(*ui);
 // focus_node(*ui, find_label(*ui, "OK"));
 // assert(ui.focus == find_label(*ui, "OK"));
@@ -612,6 +650,7 @@ focus_node :: (ui: *UI_State, node: *Node) {
     set_focus(ui, node);
 }
 
+// A handler waiting to run once `due` passes, made by `after`. Its owner's scope releases it.
 Timer :: struct {
     due: float64;
     handler: Handler;
@@ -623,6 +662,7 @@ Timer :: struct {
 
 create_node :: (ui: *UI_State, kind: Node_Kind, role: Node_Role, style: Node_Style) -> *Node {
     node := New(Node);
+
     ui.next_id += 1;
     node.id = ui.next_id;
     node.ui = ui;
@@ -640,7 +680,10 @@ create_node :: (ui: *UI_State, kind: Node_Kind, role: Node_Role, style: Node_Sty
     invalidate_paint(node);
 
     erased: *void = node;
-    on_cleanup(erased, (data: *void) { destroy_node(cast(*Node) data); });
+
+    on_cleanup(erased, (data: *void) {
+        destroy_node(cast(*Node) data);
+    });
 
     return node;
 }
@@ -663,6 +706,7 @@ destroy_node :: (node: *Node) {
 
     if node.paint_watch dispose(node.paint_watch);
     if node.measure_watch dispose(node.measure_watch);
+
     dispose(*node.interaction);
 
     free(node.text.data);
@@ -707,7 +751,7 @@ layout_changed :: (a: Node_Style, b: Node_Style) -> bool {
     return a.gap != b.gap || a.padding != b.padding || a.padding_x != b.padding_x || a.padding_y != b.padding_y
         || a.grow != b.grow || a.width != b.width || a.height != b.height || a.min_width != b.min_width
         || a.min_height != b.min_height || a.align != b.align || a.justify != b.justify;
-}
+} @jailint_allow(float_equality) // any change to a style value, however small, needs a new layout
 
 // The node's own size inputs changed: measure it, and what contains it, again.
 invalidate_measure :: (node: *Node) {
@@ -761,6 +805,7 @@ set_focus :: (ui: *UI_State, node: *Node) {
     if ui.focus == node return;
 
     old := ui.focus;
+
     ui.focus = node;
 
     if old {
@@ -782,6 +827,7 @@ set_hover :: (ui: *UI_State, node: *Node) {
     if ui.hover == node return;
 
     old := ui.hover;
+
     ui.hover = node;
 
     if old {
@@ -803,6 +849,7 @@ set_pressed :: (ui: *UI_State, node: *Node) {
     if ui.pressed == node return;
 
     old := ui.pressed;
+
     ui.pressed = node;
 
     if old {
@@ -838,6 +885,7 @@ run_timers :: (ui: *UI_State) {
         if !due break;
 
         handler := due.handler;
+
         cancel_timer(ui, due);
         forget_cleanup(due.owner, due);
         free(due);

@@ -57,4 +57,4 @@ with native queries beside it. Tests are `Window_Creation/tests/dpi.jai`,
 `Input/tests/windows-dpi.jai` and `Simp/tests/pixel-scale.jai`. The workflow also runs the
 pure DPI rules and Windows suggested-rectangle test. Dependencies are the repo's native
 Simp/audio/image/compression libraries, Mesa on software desktops, and an optional backend
-under `server/`. See [FRICTION.md](FRICTION.md) for remaining limitations.
+under `server/`.

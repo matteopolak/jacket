@@ -84,7 +84,7 @@ create_process :: (process: *Process, args: ..string, working_directory := "", c
         waited := wait_child(supervisor, *status, 0);
 
         if waited != supervisor context.logger("process supervisor could not be reaped\n", context.logger_data, Log_Info.{ common_flags = .ERROR });
-        if launch.error != 0 Posix_Api_Errno.set_errno(cast(Posix_Api_Errno.OS_Error_Code) launch.error);
+        if launch.error != 0 Posix_Api_Set_Errno.set_errno(cast(Posix_Api_Errno.OS_Error_Code) launch.error);
 
         return false;
     }

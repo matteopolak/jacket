@@ -165,6 +165,7 @@ receive_language :: (ed: *Editor, message: *Json_Value) {
         ed.back_cursor = doc.edit.cursor;
         target := open_document(ed, path);
         at := Lsp.byte_offset(contents(*target.edit), Lsp.read_position(Lsp.get(range, "start")));
+
         select_range(target, at, at);
     } else if pending.method == "textDocument/completion" {
         clear_language_popup(ed);
@@ -265,6 +266,7 @@ format_document :: (ed: *Editor) {
     select_all(*doc.edit);
     insert_text(*doc.edit, formatted);
     at := min(cursor, doc.edit.buffer.length);
+
     select_range(doc, at, at);
     set_status(ed, "Document formatted");
 }
@@ -306,7 +308,9 @@ completion_panel :: (pane: *Pane) {
 
     for panel(.{ padding = 6, height = 160 }) {
         label("Completion filter (click an item to insert)");
-        text_field(*ed.completion_filter, .{ on_change = handler(ed, (ed: *Editor) { bump(ed.filter_rev); }) });
+        text_field(*ed.completion_filter, .{ on_change = handler(ed, (ed: *Editor) {
+            bump(ed.filter_rev);
+        }) });
 
         for scroll(.{ grow = 1 }) {
             each(pane, completion_count, completion_key, completion_row);
@@ -322,6 +326,7 @@ completion_count :: (pane: *Pane) -> int {
     get(ed.filter_rev);
 
     filter := contents(*ed.completion_filter);
+
     array_reset(*ed.completion_shown);
 
     for *item, index: ed.completions.items {
@@ -349,7 +354,9 @@ completion_row :: (pane: *Pane, item: *Each_Item) {
     row := scoped_new(Completion_Row);
     row.pane = pane;
     row.label = copy_string(Lsp.text(Lsp.get(shown, "label")));
-    on_cleanup(row, (row: *Completion_Row) { free(row.label.data); });
+    on_cleanup(row, (row: *Completion_Row) {
+        free(row.label.data);
+    });
 
     list_item(row.label, .{ on_click = handler(row, (row: *Completion_Row) {
         ed := row.pane.ed;

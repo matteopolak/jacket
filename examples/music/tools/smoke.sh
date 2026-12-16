@@ -28,6 +28,26 @@ assert f'offline frames=16000 checksum={checksum}' in (root / 'result').read_tex
 assert 'headless-ui waveform lyrics queue: ok' in (root / 'result').read_text()
 print('independent PCM checksum: ok')
 PY
+# The generated WAV carries a LIST/INFO tag list; the library must show it. Python reads the same
+# chunk independently of the Jai reader.
+python3 - "$work" <<'PYINFO'
+import pathlib, struct, sys
+data = (pathlib.Path(sys.argv[1]) / 'sweep.wav').read_bytes()
+items, at = {}, 12
+while at + 8 <= len(data):
+    tag, size = data[at:at + 4], struct.unpack('<I', data[at + 4:at + 8])[0]
+    if tag == b'LIST' and data[at + 8:at + 12] == b'INFO':
+        cursor = at + 12
+        while cursor < at + 8 + size:
+            key, length = data[cursor:cursor + 4], struct.unpack('<I', data[cursor + 4:cursor + 8])[0]
+            items[key.decode()] = data[cursor + 8:cursor + 8 + length].rstrip(b'\0').decode()
+            cursor += 8 + length + (length & 1)
+    at += 8 + size + (size & 1)
+assert items == {'INAM': 'Sine sweep', 'IART': 'Sweep Artist', 'IPRD': 'Generated Demos', 'IGNR': 'Test tone', 'ICRD': '2024', 'ITRK': '1'}, items
+PYINFO
+"$T/music" --list "$work" > "$work/wav-library"
+grep -q '^Sweep Artist | Generated Demos | Sine sweep | 8000 Hz | 8000 frames | ' "$work/wav-library" || { echo 'WAV INFO tags missing from --list' >&2; cat "$work/wav-library" >&2; exit 1; }
+echo 'WAV INFO tags: ok'
 if command -v ffmpeg >/dev/null 2>&1; then
     ffmpeg -v error -i "$work/sweep.wav" -ac 2 -c:a vorbis -strict -2 \
         -metadata artist=Artist -metadata album=Album -metadata title=Tagged "$work/tagged.ogg"

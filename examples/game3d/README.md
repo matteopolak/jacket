@@ -70,8 +70,6 @@ the far level of detail. Entities farther than `LOD_DISTANCE` use the coarse lev
 - Profile zones: add a name to `Zone` and `zone_names` in `profile.jai`. Zones may only be opened
   on the main thread.
 
-Friction found while writing it is in `FRICTION.md`.
-
 ## Software adapters and CI
 
 `--gpu-backend auto|vulkan|d3d12|metal` selects `WGPURequestAdapterOptions.backendType`;

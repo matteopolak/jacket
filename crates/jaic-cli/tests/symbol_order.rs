@@ -89,16 +89,18 @@ fn procedure_messages_dumps_and_reports_read_the_same_under_every_seed() {
     );
 }
 
-/// The names of the `twice` instances in the LLVM IR of `instance-names.jai`, built with
-/// `JAIC_PROC_SCRAMBLE=seed`.
-fn instance_symbols(seed: &str) -> Vec<String> {
-    let dir =
-        std::env::temp_dir().join(format!("jaic-instance-names-{}-{seed}", std::process::id()));
+/// The `twice` instances in the LLVM IR of `program`, built with `JAIC_PROC_SCRAMBLE=seed`, as
+/// (the parameter the definition takes, the name). An instance is told apart by its types.
+fn instance_symbols(program: &str, seed: &str) -> Vec<(String, String)> {
+    let dir = std::env::temp_dir().join(format!(
+        "jaic-instance-names-{}-{seed}-{program}",
+        std::process::id()
+    ));
     let ir = dir.join("out.ll");
 
     std::fs::create_dir_all(&dir).unwrap();
     let output = std::process::Command::new(jaic())
-        .arg(fixture("instance-names.jai"))
+        .arg(fixture(&format!("{program}.jai")))
         .args(["-serial_parse", "-backend", "llvm", "-output_path"])
         .arg(&dir)
         .arg("-emit_ir")
@@ -109,28 +111,43 @@ fn instance_symbols(seed: &str) -> Vec<String> {
 
     assert!(output.status.success(), "{output:?}");
     let text = std::fs::read_to_string(&ir).unwrap();
-    let mut names: Vec<String> = text
-        .split('"')
-        .filter(|name| name.starts_with("twice#"))
-        .map(str::to_string)
+    let mut found: Vec<(String, String)> = text
+        .lines()
+        .filter(|line| line.starts_with("define"))
+        .filter_map(|line| {
+            let name = line.split('"').nth(1).filter(|n| n.starts_with("twice#"))?;
+            let after = line.split_once(name)?.1;
+
+            Some((after.split(')').next()?.to_string(), name.to_string()))
+        })
         .collect();
 
-    names.sort();
-    names.dedup();
+    found.sort();
+    found.dedup();
     std::fs::remove_dir_all(&dir).unwrap();
-    names
+    found
 }
 
 #[test]
-fn polymorph_instances_are_numbered_within_their_procedure_under_every_seed() {
-    let base = instance_symbols("0");
+fn polymorph_instances_are_named_by_their_types_not_by_the_order_they_were_made_in() {
+    let base = instance_symbols("instance-names", "0");
 
     assert_eq!(base.len(), 2, "{base:?}");
-    assert!(
-        base[0].starts_with("twice#0.") && base[1].starts_with("twice#1."),
-        "{base:?}"
+    assert_ne!(base[0].1, base[1].1, "{base:?}");
+    assert_eq!(instance_symbols("instance-names", "7"), base);
+    // The other program makes the same two instances in the other order. Its file has another
+    // name, which the key after the instance's own hash includes, so only the hash is compared.
+    let hashes = |symbols: &[(String, String)]| -> Vec<(String, String)> {
+        symbols
+            .iter()
+            .map(|(types, name)| (types.clone(), name.split('.').next().unwrap().to_string()))
+            .collect()
+    };
+
+    assert_eq!(
+        hashes(&instance_symbols("instance-names-swapped", "0")),
+        hashes(&base)
     );
-    assert_eq!(instance_symbols("7"), base);
 }
 
 /// The LLVM IR and the executable of `function-keys.jai`, built with `JAIC_PROC_SCRAMBLE=seed`

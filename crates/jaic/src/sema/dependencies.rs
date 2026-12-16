@@ -54,9 +54,7 @@ impl Compiler {
                 let entity = self.entity(*placeholder);
 
                 !self
-                    .scope(entity.scope)
-                    .names
-                    .get(&entity.name)
+                    .scope_names(entity.scope, entity.name)
                     .is_some_and(|definitions| {
                         definitions.iter().any(|definition| {
                             !matches!(

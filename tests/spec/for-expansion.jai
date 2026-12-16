@@ -187,6 +187,7 @@ main :: () {
 
     // A for expansion also handles a hash table: `for table` and a named iterator.
     table: Table(string, int);
+
     table_set(*table, "a", 1);
     table_set(*table, "b", 2);
     table_total := 0;

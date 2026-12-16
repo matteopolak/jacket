@@ -62,7 +62,9 @@ measure :: (ui: *UI_State, node: *Node) -> bool {
 
     if node.measure_dirty || children_changed {
         old := node.natural;
+
         node.natural = natural_size(ui, node);
+        // jailint: allow(float_equality): any change to the size, however small, needs a new arrange
         changed = old.x != node.natural.x || old.y != node.natural.y;
         ui.stats.nodes_measured += 1;
 
@@ -88,7 +90,9 @@ natural_size :: (ui: *UI_State, node: *Node) -> Vector2 {
 
         if node.measure {
             if !node.measure_watch {
-                node.measure_watch = create_watch(node, (node: *Node) { invalidate_measure(node); });
+                node.measure_watch = create_watch(node, (node: *Node) {
+                    invalidate_measure(node);
+                });
             }
 
             watch_begin(node.measure_watch);
@@ -247,16 +251,16 @@ arrange_children :: (ui: *UI_State, node: *Node) {
         }
     }
 
+    main_extent := ifx horizontal then space.w else space.h;
     total_natural := 0.0;
     total_grow := 0.0;
 
-    for children {
-        total_natural += main_size(node.axis, it.natural);
+    for it, it_index: children {
+        total_natural += main_of(node, it, it_index, main_extent);
         total_grow += it.style.grow;
     }
 
     gap := style.gap;
-    main_extent := ifx horizontal then space.w else space.h;
     cross_extent := ifx horizontal then space.h else space.w;
     free := main_extent - total_natural - gap * (count - 1);
 
@@ -271,8 +275,8 @@ arrange_children :: (ui: *UI_State, node: *Node) {
 
     position := ifx horizontal then space.x + offset else space.y + offset;
 
-    for child: children {
-        main := main_size(node.axis, child.natural);
+    for child, child_index: children {
+        main := main_of(node, child, child_index, main_extent);
 
         if free > 0 && total_grow > 0 && child.style.grow > 0 {
             main += free * child.style.grow / total_grow;
@@ -304,6 +308,16 @@ arrange_children :: (ui: *UI_State, node: *Node) {
         arrange(ui, child, rect, child_clip);
         position += main + gap + extra_gap;
     }
+}
+
+// The size `child` takes along `node`'s axis before spare space is shared. The first pane of a
+// split never exceeds what leaves the second its minimum, however small the split has become.
+main_of :: (node: *Node, child: *Node, index: int, extent: float) -> float {
+    size := main_size(node.axis, child.natural);
+
+    if node.role == .SPLIT && index == 0 return first_pane_size(size, node.split_min, node.split_max, extent);
+
+    return size;
 }
 
 aligned_in :: (outer: UI_Rect, size: Vector2, horizontal: Layout_Align, vertical: Layout_Align) -> UI_Rect {

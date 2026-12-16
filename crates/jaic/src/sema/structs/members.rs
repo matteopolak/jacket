@@ -427,7 +427,7 @@ impl Compiler {
 
             self.expand_pending(scope)?;
 
-            if let Some(ids) = self.scope(scope).names.get(&name)
+            if let Some(ids) = self.scope_names(scope, name)
                 && !ids.is_empty()
             {
                 return Ok(Some(ids.to_vec()));
@@ -486,7 +486,7 @@ impl Compiler {
         let target = self.ty.types.pointee(ty).unwrap_or(ty);
 
         if let Some(&scope) = self.ty.enum_member_scopes.get(&target) {
-            return Ok(self.scope(scope).names.get(&name).is_some_and(|ids| {
+            return Ok(self.scope_names(scope, name).is_some_and(|ids| {
                 ids.iter()
                     .any(|&id| matches!(self.entity(id).kind, EntityKind::EnumMember { .. }))
             }));

@@ -1,6 +1,7 @@
 // Streaming VT parser and bounded grid. No window, PTY or UI dependencies.
 #import "Basic";
 U :: #import "Unicode";
+Text :: #import "Extensions/Unicode_Text";
 Vt :: #import "Extensions/Vt";
 #load "grid.jai";
 #load "parser.jai";

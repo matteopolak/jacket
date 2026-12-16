@@ -18,26 +18,16 @@ The target architecture for `jailsp` and the order to get there. Each claimed ga
 
 ### Measured costs
 
-All runs on the 10-core, 16 GiB dev machine while other agents were building. Absolute times are inflated by the load (shown), so the shares are the reliable part. Medians over 7 warm checks. A one-character edit is made in the entry file.
+Counts only; a machine's clock does not belong in this note. A one-character edit is made in the entry file and the check is warm (the parses are hits).
 
-**Where a warm check goes.** These numbers come from a temporary exclusive-time profiler, now removed.
+| Program | Stdlib / user bodies lowered |
+|---|---|
+| `examples/editor` | 1953 / 135 |
+| `examples/game3d` | 845 / 133 |
+| `examples/seek` | 665 / 83 |
+| `examples/traceview` | 1004 / 51 |
 
-| Program | Load | Warm check, median [min–max] | Lints | Stdlib sema (bodies + decls + loads) | User sema | Rest of compile | Stdlib / user bodies lowered |
-|---|---|---|---|---|---|---|---|
-| `examples/editor` | ~40 | 4144 ms [2831–5467] | 48.8% | 34% | 5% | 3.6% | 1953 / 135 |
-| `examples/game3d` | ~40 | 1423 ms [1215–2594] | 28.6% | 35% | 8% | 15% | 845 / 133 |
-| `examples/seek` | ~40 | 1550 ms [1247–2146] | 36% | 40% | 7% | 12% | 665 / 83 |
-| `examples/traceview` | ~40 | 1337 ms [715–2460] | 33% | 37% | 4% | 16% | 1004 / 51 |
-| `examples/editor`, quieter run | ~33 | 670 ms | 41–53% | 30–38% | 4.5% | 6–14% | 1953 / 135 |
-
-Other results from the same runs:
-- Release of build state and lowered code takes about 3%.
-- Diagnostics assembly takes 2–4%.
-- Parsing is all hits on a warm check.
-- On a cold check, parse misses take 75–235 ms, about 8% of the check.
-- A warm `editor` check makes 4.6 M allocations. A cold one makes 5.3 M.
-
-The user's own code is about 5% of a check. Lints and the stdlib account for 65–85%.
+A warm `editor` check makes 4.6 M allocations. A cold one makes 5.3 M. Parsing is all hits on a warm check. The user's own bodies are a small part of what a check lowers; the stdlib's and the lints' share of the work is what the later sections remove. The share each part takes is read from `-timings_raw` (see [compile speed](../compiler/compile-speed.md)) when a change needs it.
 
 **Memory per kept compile.** This is the live heap freed when the cache drops one compile. The base is what stays: parse reuse, indexes and the stdlib scan.
 
@@ -50,36 +40,14 @@ The user's own code is about 5% of a check. Lints and the stdlib account for 65�
 
 **Returning freed memory.** After each compile, `release_free_memory()` hands the pages it freed back to the system. On Unix, `large_alloc` maps blocks of 128 KiB and up straight from the OS and trims the heap. On Windows, jailsp runs on mimalloc with the purge delay at 0 and calls `mi_collect` (`windows_alloc.rs`), because the default process heap keeps freed pages committed.
 
-**Requests and typing against the real `jailsp`, `examples/editor/main.jai`, load 33.** Measured with a scratch driver over `tools/bench/lsp_client.py`.
+**Requests and typing against the real `jailsp`.** `tools/bench/lsp_editor.py` reports, for each action, the programs compiled and the bodies replaced (`jai/stats` counters `compiles` and `bodies`), and fails when typing in a body compiles the program or a navigation request compiles or replaces anything.
 
-| Measure | Idle | While a check runs |
-|---|---|---|
-| hover, median [range] | 37 ms [16–59] | 32 ms [10–112] |
-| completion | 33 ms [28–102] | 29 ms [23–169] |
-| semanticTokens | 5.2 ms [3.4–43] | 4.8 ms [3.2–23] |
-| edit → publish, undisturbed | 1316 ms | |
-| edit → publish, with requests sent mid-check | | 3169 ms [1412–7084] |
+What that shows:
+- **Requests are cheap because they never compile.** Hover, definition, references, highlight, rename, signature help, completion and workspace symbols each report 0 programs compiled and 0 bodies replaced, and typing 8 keys in a body compiles the program 0 times (a generated 4,000-line program in 6 files).
+- **The cost moves to diagnostics.** Every request interrupts the running check, which restarts later, so a publish after requests mid-check waits for a second run of the check.
+- **Typing at any realistic speed gets one publish, at the end.** Each stopped check is a wasted run: a session of 21 edits finishes 23 checks and stops 27.
 
-| Typing, 21 edits | Publishes | Last key → publish |
-|---|---|---|
-| 80 ms apart | 1 | 1377 ms |
-| 150 ms apart | 1 | 2833 ms |
-| 300 ms apart | 1 | 2035 ms |
-| Whole session | 23 checks finished (45.9 s) | 27 checks stopped (9.2 s thrown away, 17% of check time) |
-
-What the numbers say:
-- **Requests are fast because they never compile.** Even mid-check they answer in milliseconds.
-- **The cost moves to diagnostics.** Every request interrupts the running check, which restarts later. Requests mid-check push publish latency from 1.3 s to 3.2 s (2.4×).
-- **Typing at any realistic speed gets one publish, at the end.** Stopped checks waste about a sixth of all check time.
-
-**Serialization**, native release build, load 16–26:
-
-| Payload | Today's shape | Typed serde structs (lsp-types) |
-|---|---|---|
-| 200k semantic tokens | 11.1 ms (raw `Vec<u32>`) | 8.9 ms (same bytes) |
-| 5000 completion items | 29.1 ms (`json!` tree per item) | 5.7 ms (same bytes) |
-
-The completion gain comes from typed serialization, not from lsp-types in particular.
+Serialization is the same story: a completion list built as one `json!` tree per item allocates for every item, and typed serde structs write the same bytes without the tree. The completion gain comes from typed serialization, not from lsp-types in particular.
 
 ## 2. Target architecture
 
@@ -106,7 +74,7 @@ frames ─▶ │ documents + revisions, membership facts, job queue, │ ─▶
 
 It answers two kinds of request itself:
 - **Syntax-only requests**: folding, selection ranges, formatting, document symbols, and syntax semantic tokens.
-- **Every query on a finished compile.** Measured query costs are 0.1–6 ms in-process (hover 0.1–1.3 ms, semantic tokens 2–6 ms), so the main thread never waits on sema.
+- **Every query on a finished compile.** None of them compiles (0 programs compiled in `lsp_editor.py`), so the main thread never waits on sema.
 
 **Reader thread.** It stays as it is (native only). It only frames and forwards. It no longer touches any interrupt.
 
@@ -137,7 +105,7 @@ So `Compiler` must be `Send`, not `Sync`. That means replacing about 15 `Rc`/`Re
 
 `sema/sync_world.rs` already proves the data tables are `Send + Sync`. The thread-local `ARGUMENT_NAMES` (`sema/calls/slots.rs:13`) must move into `Compiler`, because it leaks state between compiles on one thread.
 
-**Why not keep each program on its own thread** (the original proposal)? Because then queries must run on that thread. While it is checking, a query either waits for the check (1.3–4 s here) or interrupts it, which is today's 2.4× publish penalty. Moving the finished compile to the main thread removes both. The worker keeps nothing between jobs except the shared parse cache and the stdlib snapshot (below), both of which are `Send + Sync` and read-only.
+**Why not keep each program on its own thread** (the original proposal)? Because then queries must run on that thread. While it is checking, a query either waits for the whole check or interrupts it, which delays the publish by a second run of the check. Moving the finished compile to the main thread removes both. The worker keeps nothing between jobs except the shared parse cache and the stdlib snapshot (below), both of which are `Send + Sync` and read-only.
 
 ### Message flow
 
@@ -156,7 +124,7 @@ There is one queue on the main thread. Jobs are ordered by `(priority, revision 
 | 0 | `build-facts` for an entry with no facts | Membership is pending until it runs (§ Membership) |
 | 1 | `types` for a program that owns a visible document | Diagnostics the user is looking at |
 | 2 | completion compile | Explicitly asked for |
-| 3 | `lints` (runs on the same worker after `types`) | 29–49% of a check, can publish later |
+| 3 | `lints` (runs on the same worker after `types`) | a large share of a check, can publish later |
 | 4 | `types` for other open programs, workspace diagnostics | Background |
 | 5 | warm-up, indexing | Idle work |
 
@@ -177,7 +145,7 @@ So checks are cancelled only by a newer revision or to free a worker from backgr
 - A token belongs to one job, so cancelling one program never stops another.
 - The interpreter doesn't poll the interrupt today; compile-time code stops only at the check time limit. Stage 4 adds a token poll where the interpreter checks that limit.
 
-Gain: with requests no longer cancelling checks, publish latency under requests should match the undisturbed latency. That is 1316 ms instead of 3169 ms (2.4×) on `editor`. Stale-revision cancellation still stops checks during typing. That waste is unavoidable, and it shrinks with the stdlib reuse below, because a restarted check redoes less.
+Goal: with requests no longer cancelling checks, publish latency under requests matches the undisturbed latency. Stale-revision cancellation still stops checks during typing. That waste is unavoidable, and it shrinks with the stdlib reuse below, because a restarted check redoes less.
 
 ### Lints as their own phase
 
@@ -188,7 +156,7 @@ Gain: with requests no longer cancelling checks, publish latency under requests 
 
 Both are `publishDiagnostics` for the same version, so the second replaces the first. Stage 1 carries the lints of the last stage 2 (`Session::carried_lints`), moved through the edits since (`semantic::Shift`) and dropped where an edit touched them or their same-file labels, so an edit does not clear the lints and draw them again. A settings change forgets them. A text that does not parse has no lints of its own, so the pushed and pulled full stage (`Stage::Live`) leaves the lints already shown where they are until a text that parses has its own; `Session::publications` and `diagnostics` still answer with none, as a fresh server does. Pull clients and the non-deferred paths (`Session::publications`, `diagnostics`) still answer with the full check.
 
-`Session::diagnostics` today waits for lints before publishing anything. In the target, type diagnostics publish first and lints follow in a second publish of the same version. Gain: check-to-first-publish falls by the lint share, 29–49% measured.
+`Session::diagnostics` today waits for lints before publishing anything. In the target, type diagnostics publish first and lints follow in a second publish of the same version. Goal: the first publish no longer waits for the lints.
 
 Lints still need the compile. They run on the worker that holds it, before the hand-off, so no extra copy is needed.
 
@@ -196,9 +164,9 @@ Until the new lints arrive, the first publish of a version carries the previous 
 
 ### Completion and the auto-import index
 
-A request never builds the auto-import module indexes (the stdlib's and the project's; 300–500 ms cold). While requests may not compile (`Session::defer_compiles`, which `jailsp` sets), `auto_import_items` returns nothing and marks the list incomplete until the idle warm-up (`warm_auto_import_unless_interrupted`) has read them (`Index::warm`). A file created or deleted clears the flag. The client asks again as the word grows, so only the first completion in a busy session lacks auto imports.
+A request never builds the auto-import module indexes (the stdlib's and the project's). While requests may not compile (`Session::defer_compiles`, which `jailsp` sets), `auto_import_items` returns nothing and marks the list incomplete until the idle warm-up (`warm_auto_import_unless_interrupted`) has read them (`Index::warm`). A file created or deleted clears the flag. The client asks again as the word grows, so only the first completion in a busy session lacks auto imports.
 
-The stdlib's module list is kept three ways. A session reads its scans once per request (`Sources::closure` also works out each load closure once). Sessions of one process share the list (`SharedStdlib`, `KEPT_STDLIBS`) while the stamp of every path it was read from is unchanged. Between runs, `auto_import/stdlib_store.rs` writes the same list and stamps to `<JAIC_CACHE_DIR>/jailsp/stdlib-<hash of the stdlib path>.index`, which a starting server checks with the same `SharedStdlib::is_current` and uses instead of reading and parsing the stdlib (about 0.5 s of CPU on a start). A file is used only when its header names this exact build (version, executable path, size and modification time), its format number and its checksum match; otherwise it is read as absent and rewritten once the stdlib has been read. An open document that stands in for a stdlib file, or a build's facts, keep a list out of both the process and the disk copy. Add a field to `Module` or `Decl` by extending `Writer`/`Reader` there and raising `FORMAT`.
+The stdlib's module list is kept three ways. A session reads its scans once per request (`Sources::closure` also works out each load closure once). Sessions of one process share the list (`SharedStdlib`, `KEPT_STDLIBS`) while the stamp of every path it was read from is unchanged. Between runs, `auto_import/stdlib_store.rs` writes the same list and stamps to `<JAIC_CACHE_DIR>/jailsp/stdlib-<hash of the stdlib path>.index`, which a starting server checks with the same `SharedStdlib::is_current` and uses instead of reading and parsing the stdlib (the whole stdlib read and parsed on a start). A file is used only when its header names this exact build (version, executable path, size and modification time), its format number and its checksum match; otherwise it is read as absent and rewritten once the stdlib has been read. An open document that stands in for a stdlib file, or a build's facts, keep a list out of both the process and the disk copy. Add a field to `Module` or `Decl` by extending `Writer`/`Reader` there and raising `FORMAT`.
 
 Each path's key (`canonical_key`: its real, case-true spelling, several file system calls) is remembered in `Session::keys` across requests and forgotten when a file is created or deleted (`inputs_changed`), as folder listings are. Code that has a `Session` and needs a key goes through `Sources::key`, not `canonical_key` directly, or it pays those calls again for every path.
 
@@ -208,17 +176,17 @@ A walk that needs the scan of every file under a folder (the loader graph, works
 
 A check lowers (type-checks) the body of every procedure its code reaches, and for the stdlib that is 1000–2000 bodies for 50–135 of the user's (see the profile above). Nothing the user sees comes from most of them: a non-generic stdlib procedure has a declared signature, so callers only need that.
 
-A snapshot of the checked stdlib was considered and dropped. `Compiler` is not `Clone`, the interpreter's boxed frames and host-address blocks cannot be copied without relocation, and deep-copying about 1M allocations (50–100 MB) costs roughly 40–100 ms against a 120–140 ms saving. It would also be a cache with state that can go stale. Not checking the bodies is exact: no copy, no key, no invalidation.
+A snapshot of the checked stdlib was considered and dropped. `Compiler` is not `Clone`, the interpreter's boxed frames and host-address blocks cannot be copied without relocation, and deep-copying about 1M allocations (50–100 MB) costs a copy of that size on every check. It would also be a cache with state that can go stale. Not checking the bodies is exact: no copy, no key, no invalidation.
 
-**Ceiling.** An experiment that skipped queuing non-generic stdlib bodies in `proc_func` (`sema/procs/func.rs`; `jaic -check`, release, warm, three runs each) cut front-end time and allocations:
+**Ceiling.** An experiment that skipped queuing non-generic stdlib bodies in `proc_func` (`sema/procs/func.rs`; `jaic -check`, release, warm) cut allocations:
 
-| Program | Front end before → after | Allocations before → after |
-|---|---|---|
-| `examples/editor` | 126 → 68 ms (−46%) | 2.10 M → 1.02 M |
-| `examples/chip8` | 61 → 41 ms (−33%) | 0.96 M → 0.62 M |
-| `examples/chat` | 49 → 31 ms (−36%) | 0.88 M → 0.51 M |
+| Program | Allocations before → after |
+|---|---|
+| `examples/editor` | 2.10 M → 1.02 M (−51%) |
+| `examples/chip8` | 0.96 M → 0.62 M (−35%) |
+| `examples/chat` | 0.88 M → 0.51 M (−42%) |
 
-That matches the 34–40% stdlib share. The experiment ignored the cases below, so it is an upper bound.
+The experiment ignored the cases below, so it is an upper bound.
 
 **Implemented.** `Options::defer_library_bodies` is set only by the language server (`jaic` and `jailint` check everything). In `proc_func`, a body is deferred (`BodyState::Deferred`, not queued) when its file is in the stdlib (`is_library_file`), it is not generic or a macro, and it is not an instance made from a user call site. The procedure keeps its reserved function; callers see its declared signature.
 
@@ -229,14 +197,7 @@ Anything that needs a body promotes it through `lower_body`:
 
 `ProcState::deferred_bodies` and `promoted_bodies` count the bodies left unchecked and later promoted (`Session::deferred_library_bodies`). `Session::defer_library_bodies(false)` turns the feature off and resets the cache.
 
-**Measured** (release `jailsp`, push diagnostics, 5 sessions; p50):
-
-| Workload | `did_open` | `did_change_keystroke` | `did_change_paste` |
-|---|---|---|---|
-| gen-60k | 284 → 276 ms | 311 → 295 ms | 312 → 293 ms |
-| large-25k | 194 → 180 ms | 219 → 208 ms | 225 → 207 ms |
-
-The gain is 5–8% here because these documents are mostly user code; the small-program ceiling above (33–46% of the front end) applies to documents like `examples/editor`. The lint stage lowers every deferred body, so total work per edit is unchanged and only the first publication arrives sooner.
+The gain is small on documents that are mostly user code (`gen-60k`, `large-25k` of `tools/bench`); the allocation ceiling above applies to documents like `examples/editor`. The lint stage lowers every deferred body, so total work per edit is unchanged and only the first publication arrives sooner. `ProcState::promoted_bodies` after the lints equals the bodies the lints needed; `deferred_bodies` is the rest.
 
 **Tests.** `tests/deferred_library_bodies.rs`: diagnostics, hover and definition are identical with and without the flag; a `#run` through `array_add` still runs; lints give the same findings; the compile leaves bodies deferred until the lints run; an open stdlib file is checked whole.
 
@@ -307,13 +268,9 @@ Hover, navigation and the target used for checking then follow what the build re
 
 **Untrusted workspace.** No metaprogram runs, so no membership claims are made. Each file is checked on its own with compile-time code off, as today's untrusted compile does. One note says build scripts were not run because the workspace is not trusted. The per-file not-in-program note is not shown.
 
-**Cold start.** The first build run costs about a cold check:
-- 0.9 s quiet;
-- 2.9 s for `editor` at load 33.
-
-Two things keep that small:
+**Cold start.** The first build run costs about a cold check. Two things keep that small:
 1. **Entry builds run first**, during indexing (priority 0), before warm-up or workspace diagnostics.
-2. **Facts persist.** At the end of a session, each entry's `BuildFacts` with its `sources` content stamps is written to the cache dir, keyed by entry path and options hash. At start the stamps are rehashed. That reads only the listed files, which takes milliseconds next to a check. Matching facts are used at once and the build reruns in the background to confirm. A mismatch leaves the entry pending.
+2. **Facts persist.** At the end of a session, each entry's `BuildFacts` with its `sources` content stamps is written to the cache dir, keyed by entry path and options hash. At start the stamps are rehashed. That reads only the listed files, which is a small part of a check. Matching facts are used at once and the build reruns in the background to confirm. A mismatch leaves the entry pending.
 
 Facts already carry `sources: BTreeMap<PathBuf, u64>` stamps, so no new invalidation logic is needed.
 
@@ -331,14 +288,14 @@ Facts already carry `sources: BTreeMap<PathBuf, u64>` stamps, so no new invalida
 
 ## 3. Expected gains and risks
 
-| Change | Measured basis | Expected gain | Risk |
+| Change | Basis | Goal | Risk |
 |---|---|---|---|
-| Lints as a second publish | Lints are 29–49% of a check | First publish 29–49% sooner | Two publishes per version; clients must accept a replaced set (all do) |
-| Workers + per-job tokens + queries on main | Requests mid-check: 3169 vs 1316 ms publish | Publish under requests ≈ undisturbed (−58%) | `Send` conversion touches ~15 sites; a missed thread-local leaks state (fuzzer + comparison catch it) |
-| Parallel programs | Serial today; 10 cores | Multi-entry wall time ≈ slowest program, not the sum | Memory: 34–77 MiB per compile, bounded by budget |
-| Stdlib snapshot | Stdlib sema 34–40% of a check | Up to 34–40% per check, also shrinking wasted typing work (17%) | Clone cost unknown; mutation detection must be complete or answers go wrong |
-| Facts-only membership | First build run ≈ cold check, 0.9–2.9 s | Correct membership always; persisted facts make it ~instant on restart | Pending period on a first-ever open shows fewer features |
-| Typed reply structs | Completion 29.1 → 5.7 ms for 5000 items | 5× faster completion serialization | None worth noting |
+| Lints as a second publish | Lints are a large share of a warm check (`-timings_raw`) | First publish arrives before the lints finish | Two publishes per version; clients must accept a replaced set (all do) |
+| Workers + per-job tokens + queries on main | A request mid-check restarts the check | Publish under requests ≈ undisturbed | `Send` conversion touches ~15 sites; a missed thread-local leaks state (fuzzer + comparison catch it) |
+| Parallel programs | Serial today | Multi-entry time ≈ the slowest program, not the sum | Memory: 34–77 MiB per compile, bounded by budget |
+| Stdlib snapshot | Lowered stdlib bodies (1953 for `editor`) | Fewer allocations per check, and less wasted typing work | Clone cost unknown; mutation detection must be complete or answers go wrong |
+| Facts-only membership | First build run ≈ a cold check | Correct membership always; persisted facts make it ~instant on restart | Pending period on a first-ever open shows fewer features |
+| Typed reply structs | One `json!` tree per completion item | Fewer allocations when serializing 5000 items | None worth noting |
 
 ## 4. `lsp-server` and `lsp-types`
 
@@ -366,7 +323,7 @@ So in wasm, only the message types work. The push-driven `JsonSession` does not 
 | Cancellation | `ReqQueue` only cancels registered requests. It doesn't know our job tokens. | n/a |
 | Uris | n/a | `fluent-uri` 0.1 validates but doesn't normalise, which conflicts with our normalised, file-only `DocumentUri` |
 | Semantic token edits | n/a | `SemanticTokensEdit` can't express our u32-granular edits; `Vec<SemanticToken>` needs a second vector |
-| Serialization cost | n/a | Same bytes. Completion 5× faster than our `json!` trees, but our own derived structs give the same gain. |
+| Serialization cost | n/a | Same bytes. Completion allocates far less than our `json!` trees, but our own derived structs give the same gain. |
 | Spec coverage | n/a | All 37 standard requests and 10 notifications we use exist in 0.97 without `proposed`. `CompletionList.itemDefaults` is missing (unused today). |
 | Dependencies | crossbeam-channel, log | bitflags 1.x, fluent-uri 0.1, serde_repr |
 
@@ -377,11 +334,11 @@ If lsp-types is reconsidered, pin it exactly (`=0.97.0`) and use it only for req
 - **Make sema `Send + Sync` with `Arc`/`Mutex` and query it from any thread.**
   - Lazy resolution mutates on read, so every query would lock.
   - A check makes 4.6 M allocations, which would pay for atomic refcounts.
-  - Queries are 0.1–6 ms, so concurrent reads buy nothing that moving one finished compile doesn't.
+  - Queries never compile, so concurrent reads buy nothing that moving one finished compile doesn't.
 - **Salsa-style incremental queries.**
   - Sema is a whole-program checker with `#run`, `#insert`, build metaprograms and stdlib mutation. Those side effects don't memoize.
   - It would be a rewrite of ~60k lines.
-  - The measured hot spots (lints 29–49%, stdlib 34–40%) are addressed directly above.
+  - The hot spots (the lints and the stdlib's bodies) are addressed directly above.
 - **A process per program.**
   - Every query result would cross IPC.
   - Each process repeats the 38–84 MiB base.

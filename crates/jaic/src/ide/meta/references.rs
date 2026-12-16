@@ -257,8 +257,7 @@ impl Compiler {
             return String::new();
         };
         let mut names: Vec<(Sym, EntityId)> = self
-            .scope(scope)
-            .names
+            .scope_all_names(scope)
             .iter()
             .filter_map(|(n, ids)| Some((*n, *ids.first()?)))
             .collect();
