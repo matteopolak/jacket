@@ -16,7 +16,7 @@ class LinuxCrossNativeLibs(unittest.TestCase):
             self.assertTrue(platform.startswith("linux-"))
 
     def test_only_static_archives_are_shipped(self):
-        manifest = builder.json.loads(builder.MANIFEST.read_text())
+        manifest = builder.load_manifest()
         files = builder.shipped_files(manifest, "linux-s390x")
         self.assertIn("libmbedtls.a", files)
         self.assertFalse([f for f in files if f.endswith(".so")])

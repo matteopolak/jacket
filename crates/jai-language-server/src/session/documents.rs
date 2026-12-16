@@ -47,6 +47,10 @@ pub enum Stage {
     /// Everything: the lints and what the other programs of a file find too. Always a superset
     /// of `Compile`, so it replaces it.
     Full,
+    /// `Full` as the editor is shown it: a text that does not parse has no lints of its own, so
+    /// the lints already shown stay where they are (as in `Compile`) until a text that parses
+    /// has its own, rather than all going and being drawn again.
+    Live,
 }
 
 /// Each open document's diagnostics: its address, version and what to show.
@@ -613,22 +617,31 @@ impl Session {
             self.unreachable_diagnostics(uri)
         }));
 
-        if stage == Stage::Full {
-            // Lints still being made leave the publication incomplete: it is made again
-            // once they land.
-            found.extend(
-                self.published_lint_diagnostics(uri)
-                    .ok_or(Error::CheckUnavailable)?,
-            );
-            let others = self.sibling_program_diagnostics(uri)?;
-
-            super::workspace_diagnostics::merge(&mut found, &others);
-        } else {
+        if stage == Stage::Compile {
             // Until the lints of this text are found, those of the last text stand in where
             // no edit touched them, so they are not cleared and drawn again on every edit.
             found.extend(crate::protocol::phase("carried lints", || {
                 self.carried_lints(uri)
             }));
+        } else {
+            if stage == Stage::Live
+                && self
+                    .document(uri)
+                    .is_ok_and(|doc| crate::semantic::parse_error(&doc.text).is_some())
+            {
+                found.extend(self.carried_lints(uri));
+            } else {
+                // Lints still being made leave the publication incomplete: it is made again
+                // once they land.
+                found.extend(
+                    self.published_lint_diagnostics(uri)
+                        .ok_or(Error::CheckUnavailable)?,
+                );
+            }
+
+            let others = self.sibling_program_diagnostics(uri)?;
+
+            super::workspace_diagnostics::merge(&mut found, &others);
         }
 
         // After the checks: they run the build metaprograms whose facts say what is reached.

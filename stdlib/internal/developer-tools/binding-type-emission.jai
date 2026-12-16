@@ -314,7 +314,9 @@ binding_enum_body :: (builder: *String_Builder, enumeration: *Enum) -> bool {
 
         previous = value;
 
+        ge_set_comment_subject(value.name, enumeration);
         append_prefix_comment(builder, comment, false);
+        ge_set_comment_subject("");
         append_indentation(builder);
         print_to_builder(builder, "% :: ", value.output_name);
         enum_printed := false;
@@ -422,11 +424,13 @@ binding_enum_integer_operators :: (builder: *String_Builder, enumeration: *Enum)
     if !enumeration.type return true;
 
     integer: String_Builder;
+
     defer free_buffers(*integer);
 
     if !jai_model_type(*integer, enumeration.type, enumeration.parent, 0, 0) return false;
 
     type := builder_to_string(*integer);
+
     defer free(type);
 
     name := enumeration.output_name;
@@ -475,7 +479,9 @@ binding_enum_constants :: (builder: *String_Builder, enumeration: *Enum, output_
 
         previous = value;
 
+        ge_set_comment_subject(value.name, enumeration);
         append_prefix_comment(builder, comment, false);
+        ge_set_comment_subject("");
         print_to_builder(builder, "% :: ", name);
 
         if value.expression.kind == .LITERAL {

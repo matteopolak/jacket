@@ -48,7 +48,7 @@ class RealWorkflow(unittest.TestCase):
             "tools/grpc/fixtures/typed-client.jai",
             "tools/grpc/peer.py",
             "tools/grpc/requirements.txt",
-            "tools/native/native-libs.json",
+            "tools/bindings/sources.json",
             "tools/native/mbedtls/jai_mbedtls_config.h",
             "tools/native/mbedtls/jai_mbedtls.c",
         ]:

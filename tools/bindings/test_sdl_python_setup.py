@@ -9,6 +9,7 @@ import prepare_sdl_python_tests as prepare
 from pathlib import Path
 import unittest
 from toolkit.hashing import sha256_file
+from toolkit.upstream import Manifest
 
 
 class SdlPythonSetup(unittest.TestCase):
@@ -67,12 +68,9 @@ class SdlPythonSetup(unittest.TestCase):
     def test_offline_missing_and_corrupt_cache_fail_without_download(self):
         with support.temporary_directory() as temporary:
             root = Path(temporary)
-            pin = json.loads(
-                (
-                    support.repository_root()
-                    / "tools/native_bindings/dependencies.json"
-                ).read_text()
-            )["sdl2-runtime-headers"]["archive"]
+            pin = Manifest(
+                support.repository_root() / "tools/bindings/sources.json"
+            ).pin("sdl2-runtime-headers")["archive"]
             with patch.object(
                 prepare.urllib.request,
                 "urlopen",
@@ -115,11 +113,9 @@ class SdlPythonSetup(unittest.TestCase):
         receipt = json.loads(
             (support.scratch_root() / "sdl-sdk-test-inputs.json").read_text()
         )
-        pin = json.loads(
-            (
-                support.repository_root() / "tools/native_bindings/dependencies.json"
-            ).read_text()
-        )["sdl2-runtime-headers"]["archive"]
+        pin = Manifest(
+            support.repository_root() / "tools/bindings/sources.json"
+        ).pin("sdl2-runtime-headers")["archive"]
         self.assertEqual(receipt["sha256"], pin["sha256"])
         self.assertEqual(receipt["root"], pin["root"])
         archive = Path(receipt["archive"])

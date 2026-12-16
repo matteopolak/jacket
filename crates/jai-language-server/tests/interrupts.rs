@@ -6,6 +6,8 @@ static LOCK: Mutex<()> = Mutex::new(());
 
 #[path = "interrupted_check.rs"]
 mod interrupted_check;
+#[path = "lints_kept_through_syntax_errors.rs"]
+mod lints_kept_through_syntax_errors;
 #[path = "pull_cancelled.rs"]
 mod pull_cancelled;
 #[path = "staged_diagnostics.rs"]

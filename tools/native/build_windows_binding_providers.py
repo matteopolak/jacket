@@ -14,6 +14,7 @@ from native_bindings.config import RPMALLOC_SDK_BUILD_OPTIONS
 from toolkit import llvm
 from toolkit.hashing import sha256_bytes, sha256_file
 from toolkit.host import require_tool
+from toolkit.upstream import Manifest
 from toolkit.platforms import MINGW_PREFIXES, WINDOWS_TRIPLES
 from toolkit.repo import ROOT
 
@@ -190,15 +191,13 @@ def build(target, output, readobj):
             )
         return result.stdout
 
-    pin = json.loads((ROOT / "tools/native_bindings/dependencies.json").read_text())[
-        "rpmalloc"
-    ]
+    pin = Manifest().pin("rpmalloc")
     vendor = output / "source-cache"
     prepare_source("rpmalloc", pin, vendor)
     prepared = prepare(vendor / "rpmalloc", output / "rpmalloc-source")
     inputs = {
         Path(__file__).resolve(),
-        ROOT / "tools/native_bindings/dependencies.json",
+        ROOT / "tools/bindings/sources.json",
         ROOT / "tools/native_bindings/ci-rpmalloc-profiles.json",
         ROOT / "tools/native_bindings/rpmalloc_profiles.py",
         ROOT / "tools/native_bindings/prepare_rpmalloc.py",

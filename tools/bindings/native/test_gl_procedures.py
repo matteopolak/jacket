@@ -38,7 +38,8 @@ void glXSwapIntervalEXT (int interval);
 #endif /* GLX_EXT_swap_control */
 """
 
-RAW = """GL_VERSION_1_2 :: 1;
+RAW = """// Uses [GL_KHR_debug] and [glClear].
+GL_VERSION_1_2 :: 1;
 GL_VERSION_1_3 :: 1;
 GL_KHR_debug :: 1;
 GL_TRUE :: 1;
@@ -66,6 +67,9 @@ class Declarations(unittest.TestCase):
         self.assertIn('GL_KHR_debug: bool;', self.core)
         self.assertIn('GL_VERSION_1_2: bool;', self.core)
         self.assertIn('GL_TRUE :: true;', self.text)
+
+    def test_a_comment_names_a_section_flag_in_code_since_no_constant_is_left_to_link(self):
+        self.assertIn('// Uses `GL_KHR_debug` and [glClear].', self.text)
 
     def test_a_procedure_with_a_type_is_loaded_and_one_without_is_linked(self):
         self.assertIn('glDrawRangeElements: (mode: GLenum) -> void #c_call;', self.core)

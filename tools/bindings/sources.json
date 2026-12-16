@@ -1,187 +1,1001 @@
 {
-  "format": 1,
-  "description": "Every upstream source the generated bindings are read from. `pin` says where the version, download address and hash of a source are recorded (a file, then a path in it); `latest` says how tools/bindings/sources.py finds the newest release, or why it does not. Docs: docs/tools/native-bindings.md#header-sources.",
+  "format": 2,
+  "description": "Every upstream source the repository pins, and the native libraries built from them. A source holds its repository and revision, the archive (url, sha256, root) or the files (a sha256 each) it is read from, the license files it ships, and how to find its newest release: `latest`, or `why` it has none. `url` and `root` may use {revision} and {version} (the revision cut by `version`). `libraries` are the recipes tools/native/build_native_libs.py builds. Read it through tools/toolkit/upstream.py. Docs: docs/tools/native-bindings.md#header-sources.",
   "sources": {
     "sdl3": {
-      "pin": "tools/native/native-libs.json:sources.sdl3",
+      "repository": "libsdl-org/SDL",
+      "revision": "release-3.4.18",
+      "version": "^release-(.+)$",
+      "archive": {
+        "url": "https://github.com/libsdl-org/SDL/releases/download/{revision}/SDL3-{version}.tar.gz",
+        "sha256": "9c75cf16330322c217dedd2e0609f1124f1b54b8633e763467b4684d0f4334a3",
+        "root": "SDL3-{version}"
+      },
+      "license": [
+        "LICENSE.txt",
+        {"file": "src/hidapi/LICENSE.txt", "as": "hidapi-LICENSE.txt"},
+        "src/hidapi/LICENSE-bsd.txt",
+        "src/hidapi/LICENSE-orig.txt",
+        "src/hidapi/LICENSE-gpl3.txt",
+        {"file": "src/video/yuv2rgb/LICENSE", "as": "yuv2rgb-LICENSE.txt"}
+      ],
       "latest": {
         "git": "https://github.com/libsdl-org/SDL.git",
-        "tag": "^release-3\\.\\d+\\.\\d+$",
-        "version": "^release-(.+)$"
+        "tag": "^release-3\\.\\d+\\.\\d+$"
       }
     },
     "sdl2-runtime-headers": {
-      "pin": "tools/native_bindings/dependencies.json:sdl2-runtime-headers",
+      "repository": "libsdl-org/sdl2-compat",
+      "revision": "release-2.32.70",
+      "archive": {
+        "url": "https://codeload.github.com/libsdl-org/sdl2-compat/tar.gz/refs/tags/{revision}",
+        "sha256": "e4a8bd5a7052418b8f9cb031e31927389051c22b81d9069806d70b047d856d12",
+        "root": "sdl2-compat-{revision}"
+      },
       "latest": {
         "git": "https://github.com/libsdl-org/sdl2-compat.git",
-        "tag": "^release-2\\.\\d+\\.\\d+$",
-        "version": "^release-(.+)$"
+        "tag": "^release-2\\.\\d+\\.\\d+$"
       }
     },
     "lz4": {
-      "pin": "tools/native/native-libs.json:sources.lz4",
+      "repository": "lz4/lz4",
+      "revision": "v1.10.0",
+      "version": "^v(.+)$",
+      "archive": {
+        "url": "https://github.com/lz4/lz4/releases/download/{revision}/lz4-{version}.tar.gz",
+        "sha256": "537512904744b35e232912055ccf8ec66d768639ff3abe5788d90d792ec5f48b",
+        "root": "lz4-{version}"
+      },
+      "files": {
+        "lib/lz4.c": "9396f7de527bc8435de9c7569fb7998e56545a84b4f3c2d808c0235c01774539",
+        "lib/lz4.h": "26b82efc53d1570f3b54eef02e9c4764c1ad374ff03cac04e2ced5ea4d4c552f",
+        "lib/lz4hc.c": "126cafafdb91767e6e55238298a910903851b35b2cee27ce80ae2280469ee232",
+        "lib/lz4hc.h": "e43824e8a9ba16f54100c4ccbccfa5782a858ca9ab83c48aac303fea3e76e21e",
+        "lib/LICENSE": "8b58c446121a109ccf32edc094bba3010a3d85e4ee3702950db55e4d3e87736c"
+      },
+      "license": ["lib/LICENSE"],
       "latest": {
         "git": "https://github.com/lz4/lz4.git",
-        "tag": "^v1\\.\\d+\\.\\d+$",
-        "version": "^v(.+)$"
+        "tag": "^v1\\.\\d+\\.\\d+$"
       }
     },
     "xxhash070": {
-      "pin": "tools/native/native-libs.json:sources.xxhash070",
+      "repository": "Cyan4973/xxHash",
+      "revision": "v0.7.0",
+      "files": {
+        "xxhash.c": "276a80f25635bac48bc84826afd0f76af14ed910b89b55396c78fb0fbb2b64f5",
+        "xxhash.h": "b053e67b672e8e66e3d51be6fb7b9c0c71d350220ca0a3dc8df0a59acf008a41",
+        "LICENSE": "86ec6953794503942b70fcd4f35b565d44f63f703b7037ce44dad965c4aaae91",
+        "xxh3.h": "519171910e5842acf0bdc3b561be23233b6b8ef11f1c4a6a8356b3d98374d62a"
+      },
+      "license": ["LICENSE"],
       "latest": null,
       "why": "held: the module is named for xxHash 0.7.0 and its API"
     },
     "stb": {
-      "pin": "tools/native/native-libs.json:sources.stb",
+      "repository": "nothings/stb",
+      "revision": "2c980bb59875b0d32144a71867fbdebb2f77cd20",
+      "files": {
+        "stb_image.h": "594c2fe35d49488b4382dbfaec8f98366defca819d916ac95becf3e75f4200b3",
+        "stb_image_write.h": "cbd5f0ad7a9cf4468affb36354a1d2338034f2c12473cf1a8e32053cb6914a05",
+        "deprecated/stb_image_resize.h": "6a0e75adbabb48df9031c2e39ccd97437bb226fe31e7d4a01c7bf70a18d32ec6",
+        "stb_vorbis.c": "4c7cb2ff1f7011e9d67950446b7eb9ca044f2e464d76bfbb0b84dd2e23e65636",
+        "LICENSE": "bebfe904b14301657e4e5d655c811d51fd31b97c455b9cc2d8600d6bac6cff63"
+      },
+      "license": ["LICENSE"],
       "latest": {
         "git": "https://github.com/nothings/stb.git",
         "head": true
       }
     },
     "meshoptimizer": {
-      "pin": "tools/native/native-libs.json:sources.meshoptimizer",
+      "repository": "zeux/meshoptimizer",
+      "revision": "9e1f07b159d3cb777f1c67ed31fc11fd117986f4",
+      "archive": {
+        "url": "https://github.com/zeux/meshoptimizer/archive/{revision}.tar.gz",
+        "sha256": "e753b45fbc410031bd69cb278180ae31fa0d5430d0c3e662e3a3b100467ce0b3",
+        "root": "meshoptimizer-{revision}"
+      },
+      "files": {
+        "src/meshoptimizer.h": "e3688ef553f603391747895a5c221ef1528574cc7f8173782417a96cb531f61b",
+        "src/allocator.cpp": "d2cc48691fe2f4c6d097bf7a766389cfb7f83ca14a5f747e3944332656d02254",
+        "src/clusterizer.cpp": "a2775edf77d86a9a5f0ca82f4635ce6ce741bbda79fd9a652ffc8c5dd61d3b0e",
+        "src/indexanalyzer.cpp": "bff37aecb10cefa33f3f6a217413c6ac98899c23e6de5282420c60e6baf786ec",
+        "src/indexcodec.cpp": "2b98ede67ab4731e8ab54da794c46b735d659ea360666fe66bc5725c027fff6e",
+        "src/indexgenerator.cpp": "f362cdcd8af10016333bf699347a9364335987f413f061e5b7e8cafe3b498948",
+        "src/meshletcodec.cpp": "f7bad517cb77a646ba0beef916ac42715c2fe18002f29e12c6cd4ccd5835e678",
+        "src/meshletutils.cpp": "4813a0c9e8648c6de53f317322fa17c9486ff024f186aa9d631e7c60ba96c33e",
+        "src/opacitymap.cpp": "81037b530d10aaac80a43197294aef5b27b3ccf8d1e323c5ccdc0945fc4c5d69",
+        "src/overdrawoptimizer.cpp": "a70412562f991133ce52b2833adee9de0a9029dc45312ada1eb5c2452dc4f3ee",
+        "src/partition.cpp": "cf34f00dd7a550c7b18b31c35d683ac2efb9e1d711bcec411649d311477d4b2d",
+        "src/quantization.cpp": "28282f555d42a118a6735f161b1ba78fcbe0d1810a6a337a399bd8471f79105e",
+        "src/rasterizer.cpp": "2172e0ac82359a19f2880763e2088f51b7ec361b23fb54f743b618691967dbe5",
+        "src/remesher.cpp": "51a06f9d348709b99e2f750710cc607793c8a08c5486193d8622ca2a06f67fb2",
+        "src/simplifier.cpp": "719303b6970398631e30724e8eebc6cd2e7e08b67fe8ab7cbf7eecafdaa08616",
+        "src/spatialorder.cpp": "9005ee0069ed8c56797606de80c0cd951ab55ffb608bc3af83c4e5b2517371b1",
+        "src/stripifier.cpp": "e653e6be3a9b821016a1f6a90b756b971422f1246ebd03e60b478251a288bfd4",
+        "src/tangentspace.cpp": "1ba72a59793887e870e5cc2c31b9b3d38296b436ee2fcdfb2c9e409b480e4079",
+        "src/vcacheoptimizer.cpp": "618429ef4db8ab9b16fde4e73dcf425d89452acbf103085478bc8b1761fa6689",
+        "src/vertexcodec.cpp": "6af26a85ed38daffb97d988e9704ffc257c690af05048304044bfc786699550f",
+        "src/vertexfilter.cpp": "780e7f95024b577b8adcb8ee2a2e442294ebd62a1b6aaf37627fc1ff3cac4ff3",
+        "src/vfetchoptimizer.cpp": "aa534bb8150ca27ae229c58a0dc51f85f9acccbc5d4214f4c82edd91fc08e478",
+        "LICENSE.md": "f03037ca7bad1e3eb7f4a63fa6084a8baabd5ba30d3c239a9a7f35705d873e26"
+      },
+      "license": ["LICENSE.md"],
       "latest": {
         "git": "https://github.com/zeux/meshoptimizer.git",
         "head": true
       }
     },
     "mojoshader": {
-      "pin": "tools/native/native-libs.json:sources.mojoshader",
+      "repository": "icculus/mojoshader",
+      "revision": "cf2661bcb55d9a8732e86f79922592d7efdf5383",
+      "archive": {
+        "url": "https://github.com/icculus/mojoshader/archive/{revision}.tar.gz",
+        "sha256": "a8ae7c9a7ec09e855b46b80f6dcddd65a94bb09188a53a1500fbd0381423c729",
+        "root": "mojoshader-{revision}"
+      },
+      "files": {
+        "mojoshader.h": "f4f658f0aa37c9ffebf777952d4b17a47da56a91eb00d228deb568e6835dd253",
+        "LICENSE.txt": "5ed333fa2c0bcfa3e593b69545998426cdf5ba3d100892b1387206e0565dae27"
+      },
+      "license": ["LICENSE.txt"],
       "latest": {
         "git": "https://github.com/icculus/mojoshader.git",
         "head": true
       }
     },
     "freetype": {
-      "pin": "tools/native/native-libs.json:sources.freetype",
+      "repository": "freetype/freetype",
+      "revision": "0a0221a1347e2f1e07c395263540026e9a0aa7c7",
+      "archive": {
+        "url": "https://github.com/freetype/freetype/archive/{revision}.tar.gz",
+        "sha256": "11cd478953fc1d382f20a233b8e2aed6c31b47cbf0568c4bdb3334bcc1550698",
+        "root": "freetype-{revision}"
+      },
+      "license": ["LICENSE.TXT", "docs/FTL.TXT"],
       "latest": {
         "git": "https://github.com/freetype/freetype.git",
         "head": true
       }
     },
     "raylib": {
-      "pin": "tools/native/native-libs.json:sources.raylib",
+      "repository": "raysan5/raylib",
+      "revision": "6.2",
+      "archive": {
+        "url": "https://github.com/raysan5/raylib/archive/refs/tags/{revision}.tar.gz",
+        "sha256": "df7a13129b1bec9e73a6962efff170beba310ee6eab8f94cd000b7316b4db5ee",
+        "root": "raylib-{revision}"
+      },
+      "license": ["LICENSE"],
       "latest": {
         "git": "https://github.com/raysan5/raylib.git",
         "tag": "^\\d+\\.\\d+(\\.\\d+)?$"
       }
     },
     "imgui": {
-      "pin": "tools/native_bindings/dependencies.json:imgui",
+      "repository": "ocornut/imgui",
+      "revision": "5319d1cffafd5045c4742892c38c9e5cfa23d195",
+      "archive": {
+        "url": "https://github.com/ocornut/imgui/archive/{revision}.tar.gz",
+        "sha256": "b649193495892e199ab6e8a04d281832c96f50afceade461f966ef9bcf20bde2",
+        "root": "imgui-{revision}"
+      },
+      "files": {
+        "imgui.h": "27ce505daa602cc7cb69345606b14cccd8d4bc8b248c30765093416dead73ec8"
+      },
+      "license": ["LICENSE.txt"],
       "latest": {
         "git": "https://github.com/ocornut/imgui.git",
         "head": true
       }
     },
     "rpmalloc": {
-      "pin": "tools/native_bindings/dependencies.json:rpmalloc",
+      "repository": "mjansson/rpmalloc",
+      "revision": "e4393ff85585d91400bcbad2e7266c011075b673",
+      "files": {
+        "rpmalloc/rpmalloc.c": "f9005d0e75ab052063ed8f574661557df56c161dba75277e700f1aee445a222a",
+        "rpmalloc/rpmalloc.h": "a45bfebb3122146c23b564f510d8605d32e201789e4668ea1a054da1b36f8ab1",
+        "LICENSE": "992dc09524f6c215f1ae0ff7d26e8ce548b7212df65a09919dbafc98e2323b41"
+      },
+      "license": ["LICENSE"],
       "latest": {
         "git": "https://github.com/mjansson/rpmalloc.git",
         "head": true
       }
     },
     "curl": {
-      "pin": "tools/native_bindings/dependencies.json:curl",
+      "repository": "curl/curl",
+      "revision": "curl-8_23_0",
+      "archive": {
+        "url": "https://codeload.github.com/curl/curl/tar.gz/{revision}",
+        "sha256": "d0605d5883124ef5ae64c6d2b307e1417c482b362583b57491fdf37d9a99a792",
+        "root": "curl-{revision}"
+      },
       "latest": {
         "git": "https://github.com/curl/curl.git",
         "tag": "^curl-\\d+_\\d+_\\d+$"
       }
     },
     "vulkan_headers": {
-      "pin": "tools/native_bindings/dependencies.json:vulkan_headers",
+      "repository": "KhronosGroup/Vulkan-Headers",
+      "revision": "v1.4.363",
+      "version": "^v(.+)$",
+      "archive": {
+        "url": "https://codeload.github.com/KhronosGroup/Vulkan-Headers/tar.gz/{revision}",
+        "sha256": "cbaf687d3c59b9666fe080e7f8396b6b4f4d344a768ee6b337c59852f4526b68",
+        "root": "Vulkan-Headers-{version}"
+      },
       "latest": {
         "git": "https://github.com/KhronosGroup/Vulkan-Headers.git",
         "tag": "^v1\\.\\d+\\.\\d+$"
       }
     },
     "libglvnd": {
-      "pin": "tools/native_bindings/dependencies.json:libglvnd",
+      "repository": "NVIDIA/libglvnd",
+      "revision": "v1.7.0",
+      "files": {
+        "include/GL/glx.h": "bfdd02a03fcc60e04a902107277bf42711cf325b4aeca6b9491a754923ad544f",
+        "include/GL/gl.h": "1989b51365b6d7d0c48ff6e8b181ef75e2cdf71bfb1626b1cc4362e2f54854a3",
+        "include/GL/glxext.h": "1649a24997d9bd448f52e3d59c67fc3985b04433251efb584b62ae2d4294ef36"
+      },
       "latest": {
         "git": "https://github.com/NVIDIA/libglvnd.git",
         "tag": "^v\\d+\\.\\d+\\.\\d+$"
       }
     },
     "opengl_registry": {
-      "pin": "tools/native_bindings/dependencies.json:opengl_registry",
+      "repository": "KhronosGroup/OpenGL-Registry",
+      "revision": "6af574a14089ccfee87efe230ebcdd8742859813",
+      "files": {
+        "api/GL/glcorearb.h": "65fae555a8b3b5709099837001e0c14228b3e45651e2d0fa2ad22649833921e1",
+        "api/GL/glext.h": "d7b6f15b1bb209e08bd6ada36983f8bb40429e66c24083aa2474d55205d97047",
+        "api/GL/glxext.h": "1bf92ab24793a640dd4f4072fddeb64da8730bde34fe42d2c7cf16a8bbe579a3",
+        "api/GL/wglext.h": "f6830dd670574c46dd58b119a21d857edc1dd161cba23e8644dffb6920999f68"
+      },
       "latest": {
         "git": "https://github.com/KhronosGroup/OpenGL-Registry.git",
         "head": true
       }
     },
     "egl_registry": {
-      "pin": "tools/native_bindings/dependencies.json:egl_registry",
+      "repository": "KhronosGroup/EGL-Registry",
+      "revision": "aa39a34729e6d20b0b982e279c351976a5c91075",
+      "files": {
+        "api/EGL/egl.h": "a7c24c828bf2e1a4dfe6511b4f4812b948a285eb54787074015896976d4da076",
+        "api/EGL/eglext.h": "210064270c19924a15452287a005d59a8af8b4414d22957c04b80649c1466d33",
+        "api/EGL/eglplatform.h": "25b5391655effcf363a38fa00c3154f356a3eab3d35dc067847875513cf1e441",
+        "api/KHR/khrplatform.h": "7b1e01aaa7ad8f6fc34b5c7bdf79ebf5189bb09e2c4d2e79fc5d350623d11e83"
+      },
       "latest": {
         "git": "https://github.com/KhronosGroup/EGL-Registry.git",
         "head": true
       }
     },
     "x11": {
-      "pin": "tools/native_bindings/dependencies.json:x11",
+      "repository": "mirror/libX11",
+      "revision": "libX11-1.8.12",
+      "archive": {
+        "url": "https://www.x.org/releases/individual/lib/{revision}.tar.xz",
+        "sha256": "fa026f9bb0124f4d6c808f9aef4057aad65e7b35d8ff43951cef0abe06bb9a9a",
+        "root": "{revision}"
+      },
+      "files": {
+        "include/X11/Xlib.h": "7430c535c4e2b0a31d002d5f9d8f21c6b9f7232e9aad2e297662b90c2591f64d"
+      },
       "latest": {
         "git": "https://gitlab.freedesktop.org/xorg/lib/libx11.git",
         "tag": "^libX11-\\d+\\.\\d+\\.\\d+$"
       }
     },
     "xorgproto": {
-      "pin": "tools/native_bindings/dependencies.json:xorgproto",
+      "repository": "Official X.Org release archive",
+      "revision": "xorgproto-2024.1",
+      "archive": {
+        "url": "https://www.x.org/releases/individual/proto/{revision}.tar.xz",
+        "sha256": "372225fd40815b8423547f5d890c5debc72e88b91088fbfb13158c20495ccb59",
+        "root": "{revision}"
+      },
+      "usage": "Official native X11 protocol constants for real-server regression; no new Jai exports",
       "latest": {
         "git": "https://gitlab.freedesktop.org/xorg/proto/xorgproto.git",
         "tag": "^xorgproto-\\d{4}\\.\\d+$"
       }
     },
     "libevdev": {
-      "pin": "tools/native_bindings/dependencies.json:libevdev",
+      "repository": "Official freedesktop.org release archive",
+      "revision": "libevdev-1.13.4",
+      "archive": {
+        "url": "https://www.freedesktop.org/software/libevdev/{revision}.tar.xz",
+        "sha256": "f00ab8d42ad8b905296fab67e13b871f1a424839331516642100f82ad88127cd",
+        "root": "{revision}"
+      },
+      "files": {
+        "libevdev/libevdev.h": "afb637077d8b7636e7d9d31d96614c2cd99567a74a09e99a310bb8cae54f2789",
+        "libevdev/libevdev-uinput.h": "dffa904ffdde4cc09a8275720ccc3c2899cc9b1ab3742cbd9b2f3a0e15110d5a"
+      },
       "latest": {
         "git": "https://gitlab.freedesktop.org/libevdev/libevdev.git",
         "tag": "^libevdev-\\d+\\.\\d+\\.\\d+$"
       }
     },
     "mingw_w64": {
-      "pin": "tools/native_bindings/dependencies.json:mingw_w64",
+      "repository": "mingw-w64/mingw-w64",
+      "revision": "v14.0.0",
+      "version": "^v(.+)$",
+      "archive": {
+        "url": "https://github.com/mingw-w64/mingw-w64/archive/refs/tags/{revision}.tar.gz",
+        "sha256": "d71cc644cd5a37c337f2719f3e0c79d89e8d8d5fb9e2952a62d3fa23623dc137",
+        "root": "mingw-w64-{version}"
+      },
+      "license": ["COPYING"],
       "latest": {
         "git": "https://github.com/mingw-w64/mingw-w64.git",
         "tag": "^v\\d+\\.\\d+\\.\\d+$"
       }
     },
     "win32metadata": {
-      "pin": "tools/native_bindings/dependencies.json:win32metadata",
+      "repository": "microsoft/win32metadata",
+      "revision": "v71.0.45-preview",
+      "version": "^v(.+)$",
+      "archive": {
+        "url": "https://github.com/microsoft/win32metadata/releases/download/{revision}/Microsoft.Windows.SDK.Win32Metadata.{version}.nupkg",
+        "sha256": "a41c366df498425d7e0eb0a49f26817f905fc920a81263775375da2dd099e0ca"
+      },
+      "winmd": "Windows.Win32.winmd",
+      "usage": "Which parameters of each Windows function the metadata marks optional; the Windows bindings default the trailing ones to null. The file is read, never bound",
       "latest": {
         "git": "https://github.com/microsoft/win32metadata.git",
         "tag": "^v\\d+\\.\\d+\\.\\d+-preview$"
       }
     },
     "dxc-sdk": {
-      "pin": "tools/native_bindings/dependencies.json:dxc-sdk",
+      "repository": "microsoft/DirectXShaderCompiler",
+      "revision": "v1.8.2505",
+      "files": {
+        "include/dxc/dxcapi.h": "1855295d3e9ed604a8f2b9dbd415a9d8f39f9e78b386f2f46fd00615da2cdfee",
+        "tools/clang/tools/dxcompiler/dxclibrary.cpp": "6fbfa9a82ba43962d5c042ef48d727ec7adba48529a05994d69601384caeace3",
+        "include/dxc/WinAdapter.h": "645600f7d2c5496a2ea187d218568f202f8661dc5150b1da665302196940267f",
+        "docs/SPIR-V.rst": "09cf683be5c02395deb42fb8b0b6db1ad19786ccf69854abacb0f252582d1d8a",
+        "include/dxc/Support/HLSLOptions.td": "6f99e52ff20b95f48860c70e82da37b3dfe50295b07cc3267bcb30289d818f2f"
+      },
+      "usage": "Official native SDK header and native implementation only, for COM reflection ABI and accepted buffer/ownership contracts; not a Jai compatibility check",
       "latest": {
         "git": "https://github.com/microsoft/DirectXShaderCompiler.git",
         "tag": "^v1\\.\\d+\\.\\d+$"
       }
     },
     "webgpu_headers": {
-      "pin": "tools/bindings/webgpu.json:webgpu_headers",
+      "repository": "webgpu-native/webgpu-headers",
+      "revision": "673658bc2bd70ec39fc55ebe6bb0173cf6d0a603",
+      "files": {
+        "webgpu.h": "a483031c3fed05ea5dd1c74082a71676c46c5b2b820ccca10da515c033efc997",
+        "webgpu.yml": "f9e2ef6f1b5f91ad1c077c15c6fba5f55e6f52935af2adef40bc5597b06bb5ca"
+      },
       "latest": null,
       "why": "held: it is the revision wgpu-native was built from, since webgpu.h is pre-1.0 (docs/extensions/webgpu.md)"
     },
     "debian_sysroot": {
-      "pin": "tools/native_bindings/dependencies.json:debian_sysroot",
+      "repository": "debian/bookworm",
+      "revision": "libc6-dev 2.36-9+deb12u14, linux-libc-dev 6.1.176-1",
+      "license": ["usr/share/doc/libc6-dev/copyright", "usr/share/doc/linux-libc-dev/copyright"],
+      "sysroots": {
+        "x64": {
+          "packages": [
+            {
+              "url": "https://snapshot.debian.org/archive/debian/20261201T000000Z/pool/main/g/glibc/libc6-dev_2.36-9+deb12u14_amd64.deb",
+              "sha256": "0218fc2befcd784c1b0c6292c0a137ce89fad054efaa579ad083bee0f2c01aae"
+            },
+            {
+              "url": "https://snapshot.debian.org/archive/debian/20261201T000000Z/pool/main/l/linux/linux-libc-dev_6.1.176-1_amd64.deb",
+              "sha256": "8bb258735b9dffbb111da778ebdd024750878e435ffd9dfcadcb6762ede6b4cf"
+            }
+          ]
+        },
+        "x86": {
+          "packages": [
+            {
+              "url": "https://snapshot.debian.org/archive/debian/20261201T000000Z/pool/main/g/glibc/libc6-dev_2.36-9+deb12u14_i386.deb",
+              "sha256": "c02c0adacabf53b8f34364940c7c4fe5aedaf921765e915742cc31ffc7a9d1ad"
+            },
+            {
+              "url": "https://snapshot.debian.org/archive/debian/20261201T000000Z/pool/main/l/linux/linux-libc-dev_6.1.176-1_i386.deb",
+              "sha256": "94b68e46c4df2da33b443c0f1f3ec74691e71ff54b053f0a6198d7b62d159c5e"
+            }
+          ]
+        },
+        "arm": {
+          "packages": [
+            {
+              "url": "https://snapshot.debian.org/archive/debian/20261201T000000Z/pool/main/g/glibc/libc6-dev_2.36-9+deb12u14_armhf.deb",
+              "sha256": "ca9486dc7f2dfb25c61c0c93d561c01f8abdf9866bd4c157f0ccd518295bbbb7"
+            },
+            {
+              "url": "https://snapshot.debian.org/archive/debian/20261201T000000Z/pool/main/l/linux/linux-libc-dev_6.1.176-1_armhf.deb",
+              "sha256": "5641c2f8c252bacc210abb9456deb4344357ccf32ca5821cb8ffe3a9a193a1fb"
+            }
+          ]
+        },
+        "arm64": {
+          "packages": [
+            {
+              "url": "https://snapshot.debian.org/archive/debian/20261201T000000Z/pool/main/g/glibc/libc6-dev_2.36-9+deb12u14_arm64.deb",
+              "sha256": "8bc395bf2ee9939f1a6ae395f974cffdcf541d98f99adfe89ce7e4bef36d159e"
+            },
+            {
+              "url": "https://snapshot.debian.org/archive/debian/20261201T000000Z/pool/main/l/linux/linux-libc-dev_6.1.176-1_arm64.deb",
+              "sha256": "eeca5ec13bed7206f8171fab9a48e84119dcc20cc79557f104628447a524ad10"
+            }
+          ]
+        },
+        "powerpc64": {
+          "packages": [
+            {
+              "url": "https://snapshot.debian.org/archive/debian/20261201T000000Z/pool/main/g/glibc/libc6-dev_2.36-9+deb12u14_ppc64el.deb",
+              "sha256": "b3d02b91ed9548cd527c3e56d05e25ef8593a77342f5e8c4969f79e12d7146be"
+            },
+            {
+              "url": "https://snapshot.debian.org/archive/debian/20261201T000000Z/pool/main/l/linux/linux-libc-dev_6.1.176-1_ppc64el.deb",
+              "sha256": "922e8933bd4a86ac0ecb3ee191a176ba7a312eca7778f294d66fbefc331a7f25"
+            }
+          ]
+        },
+        "s390x": {
+          "packages": [
+            {
+              "url": "https://snapshot.debian.org/archive/debian/20261201T000000Z/pool/main/g/glibc/libc6-dev_2.36-9+deb12u14_s390x.deb",
+              "sha256": "6f128e522bcd58281fcdb1c57952549ef818ebf22375ca2608126c01b3313607"
+            },
+            {
+              "url": "https://snapshot.debian.org/archive/debian/20261201T000000Z/pool/main/l/linux/linux-libc-dev_6.1.176-1_s390x.deb",
+              "sha256": "9c45d132e8c476ba50bfd5a34e17464ded3aa9b002fd873c1be1e3428a1c6bce"
+            }
+          ]
+        }
+      },
+      "usage": "The C library and kernel headers of a glibc system, one folder per CPU; the headers the Linux POSIX bindings are generated from",
       "latest": null,
       "why": "manual: the libc6-dev and linux-libc-dev packages of Debian 12, pinned by package version and hash"
     },
     "android_ndk": {
-      "pin": "tools/native_bindings/dependencies.json:android_ndk",
+      "repository": "https://developer.android.com/ndk/downloads",
+      "revision": "r27c",
+      "archive": {
+        "url": "https://dl.google.com/android/repository/android-ndk-{revision}-linux.zip",
+        "sha256": "59c2f6dc96743b5daf5d1626684640b20a6bd2b1d85b13156b90333741bad5cc",
+        "root": "android-ndk-{revision}"
+      },
+      "license": ["NOTICE", "NOTICE.toolchain"],
+      "sysroot": "toolchains/llvm/prebuilt/linux-x86_64/sysroot",
+      "native_app_glue": "sources/android/native_app_glue",
+      "usage": "The Bionic and kernel headers of the NDK sysroot, with the native app glue; the headers the Android bindings are generated from. Only the sysroot's usr/include and the glue are read",
       "latest": null,
       "why": "manual: Google publishes the NDK on its download page, with no tag to read"
     },
     "nsight_aftermath": {
-      "pin": "tools/native_bindings/dependencies.json:nsight_aftermath",
+      "repository": "NVIDIA Nsight Aftermath SDK",
+      "revision": "2026.3.0.26197 (Windows), 2026.3.1.26217 (Linux)",
+      "login_required": true,
+      "archives": {
+        "windows_x64": {
+          "url": "https://developer.nvidia.com/downloads/assets/tools/secure/nsight-aftermath-sdk/2026_3_0/windows_x64/NVIDIA_Nsight_Aftermath_SDK_2026.3.0.26197-windows_x64.zip",
+          "sha256": "e38136a60110199559b7365d3ea4ec0cb5588dc2b0f593877d864e0299659a3f"
+        },
+        "windows_arm64": {
+          "url": "https://developer.nvidia.com/downloads/assets/tools/secure/nsight-aftermath-sdk/2026_3_0/windows_arm64/nvidia_nsight_aftermath_sdk_2026.3.0.26197-windows_arm64.zip",
+          "sha256": "5fbaac04f653d397947fb4819c548c252724606a2718c540d0e68716872f9088"
+        },
+        "linux_x64": {
+          "url": "https://developer.nvidia.com/downloads/assets/tools/secure/nsight-aftermath-sdk/2026_3_1/linux_x64/nvidia_nsight_aftermath_sdk_2026.3.1.26217-linux_x64.tgz",
+          "sha256": "07b86063c680b7a2ef9b1b29d04162a9b0d50c146bd16d4d5e5abf008ca9bb99"
+        },
+        "linux_arm64": {
+          "url": "https://developer.nvidia.com/downloads/assets/tools/secure/nsight-aftermath-sdk/2026_3_1/linux_arm64/nvidia_nsight_aftermath_sdk_2026.3.1.26217-linux_arm64.tgz",
+          "sha256": "d3e60643cb2fc1e4c0dd5c207e138ce65967791bc33a2999b63c0f551183370c"
+        }
+      },
       "latest": null,
       "why": "manual: NVIDIA publishes the SDK behind a login"
+    },
+    "mimalloc": {
+      "repository": "microsoft/mimalloc",
+      "revision": "v2.2.4",
+      "version": "^v(.+)$",
+      "archive": {
+        "url": "https://github.com/microsoft/mimalloc/archive/refs/tags/{revision}.tar.gz",
+        "sha256": "754a98de5e2912fddbeaf24830f982b4540992f1bab4a0a8796ee118e0752bda",
+        "root": "mimalloc-{version}"
+      },
+      "license": ["LICENSE"],
+      "why": "held: the allocator the release builds, kept at the version it is tested with"
+    },
+    "mbedtls": {
+      "repository": "Mbed-TLS/mbedtls",
+      "revision": "mbedtls-3.6.7",
+      "archive": {
+        "url": "https://github.com/Mbed-TLS/mbedtls/releases/download/{revision}/{revision}.tar.bz2",
+        "sha256": "a7e8bcbec0e6f761b4af24f25677626b35f762f68eef79c08677a363212d11f6",
+        "root": "{revision}"
+      },
+      "license": ["LICENSE"],
+      "why": "held: the TLS library the release builds, kept at the version it is tested with"
+    },
+    "meow_hash": {
+      "repository": "cmuratori/meow_hash",
+      "revision": "aeb07a2e6341d5e81fbaa5369a066eb63a9692f6",
+      "files": {
+        "meow_hash_x64_aesni.h": "2328557212adc48ee3e8e8c9d25820a43b2fc0c48cf4296ab9b0b1ba52d376e2"
+      },
+      "license": [
+        {"file": "meow_hash_x64_aesni.h", "head": 30, "as": "LICENSE-from-header.txt"}
+      ],
+      "why": "held: the hash headers the native tests compare against"
+    },
+    "sdl2": {
+      "repository": "libsdl-org/SDL",
+      "revision": "release-2.32.10-VC",
+      "archive": {
+        "url": "https://github.com/libsdl-org/SDL/releases/download/release-2.32.10/SDL2-devel-2.32.10-VC.zip",
+        "sha256": "af347939395a58b365846aaea27391e69f9ec9d4dd650d6ac40802159b418a6e",
+        "root": "SDL2-2.32.10"
+      },
+      "license": ["LICENSE.txt"],
+      "why": "held: the official SDL2 archive for Windows that SDL is linked from"
+    },
+    "sdl2-mingw": {
+      "repository": "libsdl-org/SDL",
+      "revision": "release-2.32.10-mingw",
+      "archive": {
+        "url": "https://github.com/libsdl-org/SDL/releases/download/release-2.32.10/SDL2-devel-2.32.10-mingw.zip",
+        "sha256": "f15cff5fca62ec9381a016ef1d42a95c638cd72d2f226ba5781c76fe43dbd1ac",
+        "root": "SDL2-2.32.10"
+      },
+      "license": ["LICENSE.txt"],
+      "why": "held: the official SDL2 archive for MinGW that SDL is linked from"
+    },
+    "sdl2-headers": {
+      "repository": "libsdl-org/SDL",
+      "revision": "release-2.0.1",
+      "archive": {
+        "url": "https://codeload.github.com/libsdl-org/SDL/tar.gz/refs/tags/{revision}",
+        "sha256": "90f1d0159f4cd9599ac86725a9b5ee3cc9eb3697ca0d3790f33fac66c9ed539a",
+        "root": "SDL-{revision}"
+      },
+      "files": {
+        "include/SDL.h": "285d8e35b8380d2dddbbe3094e988cf12e8cba4725e11877706f5ad268cfe95f",
+        "include/SDL_version.h": "97fe54106d411f49af2bdb79d942533cd0151e7afe9b0c1693273f4f1dfbb8bd",
+        "include/SDL_rwops.h": "049a08f59b0acf8d49684adda6bd1f4878d2007b64cff01f6ad9f43fac49aa6f",
+        "include/SDL_rect.h": "236500556eb28305382eb142d7c0520ac1a94e7810c34db5d19e35fed43d194f",
+        "include/SDL_events.h": "178d2382155b74bd2594706dc2ff93ba2911d22e8dc911e35eb5e949ba67d4e0",
+        "include/SDL_pixels.h": "2d060297f616fa2a3eae36ad06af7b5f5616674d91c569f212073d87114ad8d5",
+        "COPYING.txt": "222d3c20d95f7e0f6874c7908bbac8e931e829161108eefae1feae61560d761f"
+      },
+      "why": "held: the SDL 2.0.1 headers the SDL ABI probe is built from"
+    },
+    "wgpu_native": {
+      "repository": "gfx-rs/wgpu-native",
+      "revision": "v29.0.1.1",
+      "files": {
+        "Cargo.lock": "9f780c3e7e792c19ae22e708cf899eb177b5696c9ab61215c6ae235adcecbdb0",
+        "LICENSE.APACHE": "a6cba85bc92e0cff7a450b1d873c0eaa2e9fc96bf472df0247a26bec77bf3ff9",
+        "LICENSE.MIT": "c7fea58d1cfe49634cd92e54fc10a9d871f4b275321a4cd8c09e449122caaeb4"
+      },
+      "license": ["LICENSE.APACHE", "LICENSE.MIT"],
+      "assets": {
+        "macos-arm64": {
+          "name": "wgpu-macos-aarch64-release.zip",
+          "sha256": "a5797a37b1adf720bcd5dcffb291edbbd5b7b14be0a3874c28e6393a655a7a3e"
+        },
+        "macos-x64": {
+          "name": "wgpu-macos-x86_64-release.zip",
+          "sha256": "8e2f7378548ddd0e2cf21e7d864dda46e953f0af724855a33778b85ead206d41"
+        },
+        "linux-arm64": {
+          "name": "wgpu-linux-aarch64-release.zip",
+          "sha256": "015fcdf1dbae82e614a783cc38017e5399ae0927a889fe9b69c9b664bc61b47a"
+        },
+        "linux-x64": {
+          "name": "wgpu-linux-x86_64-release.zip",
+          "sha256": "95a4d90c071005a98d03eab348beaa6b07e16eb00d1dcdb9f8348f75eb97ec5a"
+        },
+        "windows-x64": {
+          "name": "wgpu-windows-x86_64-msvc-release.zip",
+          "sha256": "7e67d7445c42aeb85e30f88930fd8d7d83ee769e3390aeb1ada75ebf3cf78132"
+        },
+        "windows-arm64": {
+          "name": "wgpu-windows-aarch64-msvc-release.zip",
+          "sha256": "4a876421a8c1e5fe72f849b3722214280fe485cb1c56f77f8b0c82414be5b29f"
+        }
+      },
+      "why": "held: its release carries the webgpu.yml revision that webgpu_headers pins"
+    }
+  },
+  "libraries": {
+    "SDL3": {
+      "source": "sdl3",
+      "builder": "sdl3",
+      "except": ["windows-x64-mingw", "windows-arm64-mingw"]
+    },
+    "SDL2": {
+      "prebuilt": {
+        "windows-x64": {
+          "source": "sdl2",
+          "files": {
+            "lib/x64/SDL2.lib": "SDL2.lib",
+            "lib/x64/SDL2.dll": "SDL2.dll"
+          }
+        },
+        "windows-x64-mingw": {
+          "source": "sdl2-mingw",
+          "files": {
+            "x86_64-w64-mingw32/lib/libSDL2.dll.a": "libSDL2.a",
+            "x86_64-w64-mingw32/bin/SDL2.dll": "SDL2.dll"
+          }
+        }
+      }
+    },
+    "stb_image": {
+      "source": "stb",
+      "code": "#define STB_IMAGE_IMPLEMENTATION\n#include \"stb_image.h\"\n"
+    },
+    "stb_image_write": {
+      "source": "stb",
+      "code": "#define STB_IMAGE_WRITE_IMPLEMENTATION\n#include \"stb_image_write.h\"\nvoid jai_stbiw_free(void *memory) { STBIW_FREE(memory); }\n"
+    },
+    "stb_image_resize": {
+      "source": "stb",
+      "code": "#define STB_IMAGE_RESIZE_IMPLEMENTATION\n#include \"deprecated/stb_image_resize.h\"\n"
+    },
+    "stb_vorbis": {
+      "source": "stb",
+      "code": "#include \"stb_vorbis.c\"\n"
+    },
+    "xxhash070": {
+      "source": "xxhash070",
+      "include": ["."],
+      "units": ["xxhash.c"]
+    },
+    "lz4": {
+      "source": "lz4",
+      "include": ["lib"],
+      "units": ["lib/lz4.c", "lib/lz4hc.c", "lib/lz4frame.c", "lib/xxhash.c"]
+    },
+    "mbedtls": {
+      "source": "mbedtls",
+      "include": ["include", "library"],
+      "local": "tools/native/mbedtls",
+      "local_units": ["jai_mbedtls.c"],
+      "defines": ["MBEDTLS_USER_CONFIG_FILE=\"jai_mbedtls_config.h\""],
+      "units": [
+        "library/aes.c",
+        "library/aesce.c",
+        "library/aesni.c",
+        "library/aria.c",
+        "library/asn1parse.c",
+        "library/asn1write.c",
+        "library/base64.c",
+        "library/bignum.c",
+        "library/bignum_core.c",
+        "library/bignum_mod.c",
+        "library/bignum_mod_raw.c",
+        "library/block_cipher.c",
+        "library/camellia.c",
+        "library/ccm.c",
+        "library/chacha20.c",
+        "library/chachapoly.c",
+        "library/cipher.c",
+        "library/cipher_wrap.c",
+        "library/cmac.c",
+        "library/constant_time.c",
+        "library/ctr_drbg.c",
+        "library/debug.c",
+        "library/des.c",
+        "library/dhm.c",
+        "library/ecdh.c",
+        "library/ecdsa.c",
+        "library/ecjpake.c",
+        "library/ecp.c",
+        "library/ecp_curves.c",
+        "library/ecp_curves_new.c",
+        "library/entropy.c",
+        "library/entropy_poll.c",
+        "library/error.c",
+        "library/gcm.c",
+        "library/hkdf.c",
+        "library/hmac_drbg.c",
+        "library/lmots.c",
+        "library/lms.c",
+        "library/md.c",
+        "library/md5.c",
+        "library/memory_buffer_alloc.c",
+        "library/mps_reader.c",
+        "library/mps_trace.c",
+        "library/nist_kw.c",
+        "library/oid.c",
+        "library/padlock.c",
+        "library/pem.c",
+        "library/pk.c",
+        "library/pk_ecc.c",
+        "library/pk_wrap.c",
+        "library/pkcs12.c",
+        "library/pkcs5.c",
+        "library/pkcs7.c",
+        "library/pkparse.c",
+        "library/pkwrite.c",
+        "library/platform.c",
+        "library/platform_util.c",
+        "library/poly1305.c",
+        "library/psa_crypto.c",
+        "library/psa_crypto_aead.c",
+        "library/psa_crypto_cipher.c",
+        "library/psa_crypto_client.c",
+        "library/psa_crypto_driver_wrappers_no_static.c",
+        "library/psa_crypto_ecp.c",
+        "library/psa_crypto_ffdh.c",
+        "library/psa_crypto_hash.c",
+        "library/psa_crypto_mac.c",
+        "library/psa_crypto_pake.c",
+        "library/psa_crypto_random.c",
+        "library/psa_crypto_rsa.c",
+        "library/psa_crypto_se.c",
+        "library/psa_crypto_slot_management.c",
+        "library/psa_crypto_storage.c",
+        "library/psa_util.c",
+        "library/ripemd160.c",
+        "library/rsa.c",
+        "library/rsa_alt_helpers.c",
+        "library/sha1.c",
+        "library/sha256.c",
+        "library/sha3.c",
+        "library/sha512.c",
+        "library/ssl_cache.c",
+        "library/ssl_ciphersuites.c",
+        "library/ssl_client.c",
+        "library/ssl_cookie.c",
+        "library/ssl_debug_helpers_generated.c",
+        "library/ssl_msg.c",
+        "library/ssl_ticket.c",
+        "library/ssl_tls.c",
+        "library/ssl_tls12_client.c",
+        "library/ssl_tls12_server.c",
+        "library/ssl_tls13_client.c",
+        "library/ssl_tls13_generic.c",
+        "library/ssl_tls13_keys.c",
+        "library/ssl_tls13_server.c",
+        "library/threading.c",
+        "library/timing.c",
+        "library/version.c",
+        "library/version_features.c",
+        "library/x509.c",
+        "library/x509_create.c",
+        "library/x509_crl.c",
+        "library/x509_crt.c",
+        "library/x509_csr.c",
+        "library/x509write.c",
+        "library/x509write_crt.c",
+        "library/x509write_csr.c"
+      ]
+    },
+    "meshoptimizer": {
+      "source": "meshoptimizer",
+      "support": "// The default allocator names ::operator new and delete: serve them from the C heap, so no C++ runtime library is needed.\n#include <stdlib.h>\nvoid* operator new(size_t size) { return malloc(size); }\nvoid operator delete(void* pointer) noexcept { free(pointer); }\n",
+      "units": [
+        "src/allocator.cpp",
+        "src/clusterizer.cpp",
+        "src/indexanalyzer.cpp",
+        "src/indexcodec.cpp",
+        "src/indexgenerator.cpp",
+        "src/meshletcodec.cpp",
+        "src/meshletutils.cpp",
+        "src/opacitymap.cpp",
+        "src/overdrawoptimizer.cpp",
+        "src/partition.cpp",
+        "src/quantization.cpp",
+        "src/rasterizer.cpp",
+        "src/remesher.cpp",
+        "src/simplifier.cpp",
+        "src/spatialorder.cpp",
+        "src/stripifier.cpp",
+        "src/tangentspace.cpp",
+        "src/vcacheoptimizer.cpp",
+        "src/vertexcodec.cpp",
+        "src/vertexfilter.cpp",
+        "src/vfetchoptimizer.cpp"
+      ]
+    },
+    "imgui": {
+      "source": "imgui",
+      "except": ["windows-x64-mingw", "windows-arm64-mingw"],
+      "cxx_exports": true,
+      "include": ["."],
+      "support": "// Windows: the system libraries imgui.cpp calls (IME, clipboard, shell), named for the linker so an executable that links the archive needs no extra flags.\n#if defined(_MSC_VER)\n#pragma comment(lib, \"user32\")\n#pragma comment(lib, \"imm32\")\n#pragma comment(lib, \"shell32\")\n#pragma comment(lib, \"gdi32\")\n#endif\n",
+      "units": ["imgui.cpp", "imgui_draw.cpp", "imgui_tables.cpp", "imgui_widgets.cpp", "imgui_demo.cpp"]
+    },
+    "mojoshader": {
+      "source": "mojoshader",
+      "cflags": [
+        "-Wno-int-conversion",
+        "-Wno-incompatible-pointer-types",
+        "-Wno-implicit-function-declaration"
+      ],
+      "include": ["profiles", "spirv"],
+      "defines": [
+        "MOJOSHADER_NO_VERSION_INCLUDE",
+        "MOJOSHADER_EFFECT_SUPPORT",
+        "MOJOSHADER_CHANGESET=\"git-cf2661bc\"",
+        "SUPPORT_PROFILE_HLSL=0",
+        "SUPPORT_PROFILE_METAL=0",
+        "SUPPORT_PROFILE_SPIRV=0",
+        "SUPPORT_PROFILE_GLSPIRV=0"
+      ],
+      "lemon": {
+        "program": "misc/lemon.c",
+        "template": "misc/lempar.c",
+        "grammar": "mojoshader_parser_hlsl.lemon"
+      },
+      "units": [
+        "mojoshader.c",
+        "mojoshader_common.c",
+        "mojoshader_opengl.c",
+        "mojoshader_effects.c",
+        "mojoshader_compiler.c",
+        "mojoshader_preprocessor.c",
+        "mojoshader_lexer.c",
+        "mojoshader_assembler.c",
+        "profiles/mojoshader_profile_arb1.c",
+        "profiles/mojoshader_profile_bytecode.c",
+        "profiles/mojoshader_profile_common.c",
+        "profiles/mojoshader_profile_d3d.c",
+        "profiles/mojoshader_profile_glsl.c",
+        "profiles/mojoshader_profile_hlsl.c",
+        "profiles/mojoshader_profile_metal.c",
+        "profiles/mojoshader_profile_spirv.c"
+      ]
+    },
+    "raylib": {
+      "source": "raylib",
+      "platforms": ["macos", "linux", "windows"],
+      "except": ["windows-x64-mingw", "windows-arm64-mingw"],
+      "include": ["src", "src/external/glfw/include"],
+      "defines": ["PLATFORM_DESKTOP", "GRAPHICS_API_OPENGL_33"],
+      "unit_cflags": {
+        "src/rglfw.c": {
+          "macos": ["-x", "objective-c"],
+          "linux": ["-D_GLFW_X11"]
+        }
+      },
+      "link": {
+        "macos": [
+          "-framework",
+          "Cocoa",
+          "-framework",
+          "IOKit",
+          "-framework",
+          "CoreFoundation",
+          "-framework",
+          "CoreVideo",
+          "-framework",
+          "QuartzCore"
+        ],
+        "linux": ["-ldl", "-lpthread"],
+        "windows": ["-luser32", "-lgdi32", "-lwinmm", "-lshell32"]
+      },
+      "units": [
+        "src/rcore.c",
+        "src/rshapes.c",
+        "src/rtextures.c",
+        "src/rtext.c",
+        "src/rmodels.c",
+        "src/raudio.c",
+        "src/rglfw.c"
+      ]
+    },
+    "mimalloc": {
+      "source": "mimalloc",
+      "platforms": ["macos", "linux"],
+      "include": ["include"],
+      "units": ["src/static.c"]
+    },
+    "rpmalloc": {
+      "source": "rpmalloc",
+      "platforms": ["macos", "linux", "windows"],
+      "except": ["windows-x64-mingw", "windows-arm64-mingw"],
+      "builder": "rpmalloc"
+    },
+    "binding_callback_context": {
+      "source": "repo",
+      "local": "stdlib/internal/bindings/callback-context",
+      "units": [],
+      "local_units": ["bridge.c"]
+    },
+    "jai_audio_output": {
+      "source": "repo",
+      "local": "stdlib/internal/audio/native",
+      "units": [],
+      "local_units": ["output.c"],
+      "platform_units": {
+        "macos": ["focus.m"]
+      },
+      "link": {
+        "macos": [
+          "-framework",
+          "AudioToolbox",
+          "-framework",
+          "CoreAudio",
+          "-framework",
+          "CoreFoundation",
+          "-framework",
+          "AppKit",
+          "-framework",
+          "CoreGraphics"
+        ],
+        "linux": ["-lasound"],
+        "windows": ["-lwinmm", "-luser32"]
+      }
+    },
+    "portable_clipboard": {
+      "source": "repo",
+      "platforms": ["linux"],
+      "local": "stdlib/internal/clipboard/native",
+      "units": [],
+      "local_units": ["data.c", "x11.c"],
+      "link": {
+        "linux": ["-lX11", "-pthread"]
+      }
+    },
+    "freetype": {
+      "source": "freetype",
+      "include": ["include"],
+      "defines": ["FT2_BUILD_LIBRARY"],
+      "units": [
+        "src/autofit/autofit.c",
+        "src/base/ftbase.c",
+        "src/base/ftbbox.c",
+        "src/base/ftbdf.c",
+        "src/base/ftbitmap.c",
+        "src/base/ftcid.c",
+        "src/base/ftdebug.c",
+        "src/base/ftfstype.c",
+        "src/base/ftgasp.c",
+        "src/base/ftglyph.c",
+        "src/base/ftgxval.c",
+        "src/base/ftinit.c",
+        "src/base/ftmm.c",
+        "src/base/ftotval.c",
+        "src/base/ftpatent.c",
+        "src/base/ftpfr.c",
+        "src/base/ftstroke.c",
+        "src/base/ftsynth.c",
+        "src/base/ftsystem.c",
+        "src/base/fttype1.c",
+        "src/base/ftwinfnt.c",
+        "src/bdf/bdf.c",
+        "src/cache/ftcache.c",
+        "src/cff/cff.c",
+        "src/cid/type1cid.c",
+        "src/gzip/ftgzip.c",
+        "src/lzw/ftlzw.c",
+        "src/pcf/pcf.c",
+        "src/pfr/pfr.c",
+        "src/psaux/psaux.c",
+        "src/pshinter/pshinter.c",
+        "src/psnames/psnames.c",
+        "src/raster/raster.c",
+        "src/sdf/sdf.c",
+        "src/sfnt/sfnt.c",
+        "src/smooth/smooth.c",
+        "src/svg/svg.c",
+        "src/truetype/truetype.c",
+        "src/type1/type1.c",
+        "src/type42/type42.c",
+        "src/winfonts/winfnt.c"
+      ]
     }
   },
   "host": {
     "macos_sdk": {
       "minimum_version": "27.2",
-      "note": "The SDK of the Mac that generates, found with `xcrun --show-sdk-path`: it is not downloaded. `macOS`, `Metal`, `POSIX` and SDL3 read it, so only a Mac regenerates them. The committed declarations were written with 27.2; an older SDK writes other declarations, a newer one changes `__MAC_OS_X_VERSION_*` and adds what it declares."
+      "note": "The SDK of the Mac that generates, found with `xcrun --show-sdk-path`: it is not downloaded. `macOS`, `Metal`, `POSIX` and SDL3 read it, so only a Mac regenerates them. The committed declarations were written with 27.2; an older SDK writes other declarations and a newer one adds what it declares. The headers are read for macOS at `minimum_version`, so the deployment target the output records is this one and not the version of the Mac that generates."
     }
   }
 }

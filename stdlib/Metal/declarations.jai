@@ -8220,6 +8220,8 @@ using MTLVertexStepFunction :: enum NSUInteger {
     MTLVertexStepFunctionPerPatchControlPoint :: cast(NSUInteger) (4);
 }
 
+MTLBufferLayoutStrideDynamic: NSUInteger : cast(NSUInteger) ((((9223372036854775807 * cast(u64) (2)) + cast(u64) (1))));
+
 MTLVertexBufferLayoutDescriptor :: struct {
     using #as nsobject: NSObject;
     stride :: (self: *MTLVertexBufferLayoutDescriptor) -> NSUInteger {
@@ -15103,6 +15105,8 @@ MTLHeap :: struct {
         return __objc_call_0(self, __objc_register_0("type"));
     }
 }
+
+MTLAttributeStrideStatic: NSUInteger : cast(NSUInteger) ((((9223372036854775807 * cast(u64) (2)) + cast(u64) (1))));
 
 MTLArgumentEncoder :: struct {
     setArgumentBuffer_offset :: (self: *void, argumentBuffer: *MTLBuffer, offset: NSUInteger) -> void {
@@ -23162,9 +23166,9 @@ MTL4RenderPipelineDynamicLinkingDescriptor :: struct {
 }
 
 // CAMetalDrawable represents a displayable buffer that vends an object that conforms to the
-// MTLTexture protocol that may be used to create a render target for Metal.
+// [MTLTexture] protocol that may be used to create a render target for Metal.
 //
-// Note: CAMetalLayer maintains an internal pool of textures used for display. In order for a
+// **Note:** [CAMetalLayer] maintains an internal pool of textures used for display. In order for a
 // texture to be re-used for a new CAMetalDrawable, any prior CAMetalDrawable must have been
 // deallocated and another CAMetalDrawable presented.
 CAMetalDrawable :: struct {
@@ -23190,11 +23194,9 @@ CAMetalDrawable :: struct {
 CAMetalLayer :: struct {
     using #as calayer: CALayer;
     // Get the swap queue's next available drawable. Always blocks until a drawable is available. Can
-    // return nil under the following conditions:
-    //     1) The layer has an invalid combination of drawable properties.
-    //     2) All drawables in the swap queue are in-use and the 1 second timeout
-    //        has elapsed. (except when `allowsNextDrawableTimeout' is set to NO)
-    //     3) Process is out of memory.
+    // return nil under the following conditions: 1) The layer has an invalid combination of drawable
+    // properties. 2) All drawables in the swap queue are in-use and the 1 second timeout has elapsed.
+    // (except when `allowsNextDrawableTimeout` is set to NO) 3) Process is out of memory.
     nextDrawable :: (self: *CAMetalLayer) -> *CAMetalDrawable {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";

@@ -86,3 +86,28 @@ fn flags_after_the_dashes_add_import_directories() {
 
     assert!(pages.contains("Makes a point."), "{pages}");
 }
+
+#[test]
+fn an_exported_library_constant_has_no_type_named_for_its_modifier() {
+    let Some(jacket) = tools() else {
+        return;
+    };
+    let temp = TempDir::new("doc-library-constant");
+
+    // `system` is also a documented procedure of the module, and the word after the comma of
+    // `#library,system`, which is not a name.
+    temp.write(
+        "lib/Native/module.jai",
+        "/// Runs a command.\nsystem :: (command: string) -> s32 {\n    return 0;\n}\n\n/// The native library.\nnative :: #library,system \"native\";\n",
+    );
+    let pages = pages(&jacket, &temp, &[]);
+
+    assert!(
+        pages.contains("#library,system"),
+        "the signature of the constant is missing in {pages}"
+    );
+    assert!(
+        !pages.contains("#library,<a"),
+        "the modifier `system` links to the procedure of that name in {pages}"
+    );
+}

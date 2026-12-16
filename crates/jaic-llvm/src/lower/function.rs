@@ -19,9 +19,10 @@ impl<'ctx> Backend<'ctx, '_> {
 
         // Reachable blocks in reverse post-order, so definitions precede uses.
         let order = reverse_post_order(func);
+        let (joined, sole_pred) = joined_blocks(func, &order);
         let mut blocks = vec![None; func.blocks.len()];
 
-        for &b in &order {
+        for &b in order.iter().filter(|&&b| !joined[b]) {
             blocks[b] = Some(self.ctx.append_basic_block(function, &format!("b{b}")));
         }
 
@@ -56,25 +57,52 @@ impl<'ctx> Backend<'ctx, '_> {
             dbg.declare_vars(debug, func, &st.slots, &st.vals, &st.allocas, alloca_block);
         }
 
-        for &b in &order {
-            let block = &func.blocks[b];
+        let mut previous = None;
 
+        for &first in order.iter().filter(|&&b| !joined[b]) {
             self.builder
-                .position_at_end(st.blocks[b].expect("reachable block"));
-            st.checks.enter_block();
+                .position_at_end(st.blocks[first].expect("reachable block"));
 
-            if let (Some(debug), Some(dbg)) = (&self.debug, &mut st.dbg) {
-                dbg.enter_block(debug, func, &self.builder, b);
-            }
+            // A block that only the jump ending the one before it leads to is written on, in
+            // the same LLVM block: the jump itself is not emitted.
+            let mut b = first;
 
-            for inst in &block.insts {
-                self.inst(&mut st, func, inst)?;
-            }
+            loop {
+                let block = &func.blocks[b];
 
-            self.term(&st, func, &block.term)?;
+                // What the null checks learned holds in a block that only the block lowered
+                // just before it leads to, and a joined one is the same LLVM block.
+                if sole_pred[b].is_none() || sole_pred[b] != previous {
+                    st.checks.enter_block();
+                }
 
-            if let Some(dbg) = &mut st.dbg {
-                dbg.leave_block(&block.term);
+                if let (Some(debug), Some(dbg)) = (&self.debug, &mut st.dbg) {
+                    dbg.enter_block(debug, func, &self.builder, b);
+                }
+
+                for inst in &block.insts {
+                    self.inst(&mut st, func, inst)?;
+                }
+
+                let next = match &block.term {
+                    Term::Jump(next) if joined[next.0 as usize] => Some(next.0 as usize),
+                    _ => None,
+                };
+
+                if next.is_none() {
+                    self.term(&st, func, &block.term)?;
+                }
+
+                if let Some(dbg) = &mut st.dbg {
+                    dbg.leave_block(&block.term);
+                }
+
+                previous = Some(b);
+
+                match next {
+                    Some(next) => b = next,
+                    None => break,
+                }
             }
         }
 
@@ -319,6 +347,91 @@ impl<'ctx> Backend<'ctx, '_> {
             .builder
             .build_int_z_extend_or_bit_cast(v, self.ctx.i64_type(), "")?)
     }
+}
+
+/// The blocks of `func` that follow their only predecessor, which ends in a jump to them, and
+/// the only predecessor of every block that has one. A joined block is emitted in that
+/// predecessor's LLVM block, so a straight line of IR blocks is one block for LLVM, as it would
+/// be after its first CFG simplification.
+fn joined_blocks(func: &Func, order: &[usize]) -> (Vec<bool>, Vec<Option<usize>>) {
+    let mut entries = vec![0u32; func.blocks.len()];
+
+    // The function's own entry counts as a way in.
+    entries[0] = 1;
+
+    for &b in order {
+        match &func.blocks[b].term {
+            Term::Jump(t) => entries[t.0 as usize] += 1,
+            Term::Branch {
+                then_block,
+                else_block,
+                ..
+            } => {
+                entries[then_block.0 as usize] += 1;
+                entries[else_block.0 as usize] += 1;
+            }
+            Term::Switch {
+                cases,
+                default,
+                ..
+            } => {
+                for (_, t) in cases {
+                    entries[t.0 as usize] += 1;
+                }
+
+                entries[default.0 as usize] += 1;
+            }
+            _ => {}
+        }
+    }
+
+    let mut joined = vec![false; func.blocks.len()];
+
+    for &b in order {
+        if let Term::Jump(t) = &func.blocks[b].term
+            && t.0 as usize != b
+            && entries[t.0 as usize] == 1
+        {
+            joined[t.0 as usize] = true;
+        }
+    }
+
+    // The block that is the only way into each block with one.
+    let mut sole_pred = vec![None; func.blocks.len()];
+
+    for &b in order {
+        let mut note = |t: usize| {
+            if entries[t] == 1 && t != 0 {
+                sole_pred[t] = Some(b);
+            }
+        };
+
+        match &func.blocks[b].term {
+            Term::Jump(t) => note(t.0 as usize),
+            Term::Branch {
+                then_block,
+                else_block,
+                ..
+            } => {
+                note(then_block.0 as usize);
+                note(else_block.0 as usize);
+            }
+            Term::Switch {
+                cases,
+                default,
+                ..
+            } => {
+                for (_, t) in cases {
+                    note(t.0 as usize);
+                }
+
+                note(default.0 as usize);
+            }
+            _ => {}
+        }
+    }
+
+    (joined, sole_pred)
 }
 
 /// Reachable blocks of `func` in reverse post-order, entry first.

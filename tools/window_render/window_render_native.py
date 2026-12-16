@@ -5,20 +5,20 @@ Uses repository dependency metadata; output stays inside this worker's target di
 Does not inspect worktree metadata, other checkouts, supplied binaries or credentials.
 """
 
-import json
 import platform
 import subprocess
 from toolkit.download import fetch
 from toolkit.hashing import sha256_file
 from toolkit.repo import ROOT
+from toolkit.upstream import Manifest
 from repo_output import output_dir
 
 
 def main():
     if platform.system() not in {"Darwin", "Linux"}:
         raise RuntimeError("this scoped native test builder supports macOS/Linux; Windows needs the coordinator's source-built native SDK libraries")
-    metadata = json.loads((ROOT / "tools/native/native-libs.json").read_text())
-    spec = metadata["sources"]["stb"]
+    spec = Manifest().pin("stb")
+    libraries = Manifest().libraries()
     source = output_dir("window-native-source")
     output = output_dir("window-native")
     source.mkdir(parents=True, exist_ok=True)
@@ -35,7 +35,7 @@ def main():
     shared_flag = "-dynamiclib" if platform.system() == "Darwin" else "-shared"
     for name in ["stb_image", "stb_image_write", "stb_image_resize"]:
         unit = source / f"{name}.c"
-        unit.write_text(metadata["libraries"][name]["code"])
+        unit.write_text(libraries[name]["code"])
         obj = output / f"{name}.o"
         subprocess.run(["cc", "-O2", "-fPIC", "-I", str(source), "-c", str(unit), "-o", str(obj)], check=True)
         subprocess.run(["ar", "rcs", str(output / f"lib{name}.a"), str(obj)], check=True)

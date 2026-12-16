@@ -352,7 +352,7 @@ impl JsonSession {
     /// compile's errors are not held back by the slower lints, as when they are pushed.
     pub(super) fn pull_stage(&mut self) -> Stage {
         if !self.lints_stale {
-            return Stage::Full;
+            return Stage::Live;
         }
 
         self.lints_pending = true;

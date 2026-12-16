@@ -2,7 +2,7 @@
 
     bindings(stdlib)                every library binding the shipped sources hold, with its file, line and `@native` note
     bound_names(stdlib)             name -> a file that binds it
-    providers(stdlib)               (name -> Provider, problems) for everything but the libraries built from native-libs.json
+    providers(stdlib)               (name -> Provider, problems) for everything but the libraries built from sources.json
     provider_of(name, ...)          the Provider of one bound name, or None when nothing declares it
     on_platform(provider, platform) whether a declaration applies to a release archive
 
@@ -14,16 +14,16 @@ says who provides it in a note after the `;`:
     native_runtime :: #library "crash-native/platform_io_windows_crash"; @native(runtime,windows)
 
 `@native(<kind>[,<os>...])`: the kinds are `KINDS`, and the OS names limit the archives a declaration applies to. A name
-that tools/native/native-libs.json builds carries no note. One note per name is enough, and notes of one name must agree.
+that tools/bindings/sources.json builds carries no note. One note per name is enough, and notes of one name must agree.
 The packaging recipes of `fetched`, `runtime` and `packaged` libraries are `RECIPES` below. The check is
 `tools/ci/check_native_libs.py` and the packaging `tools/native/package_native_libs.py` (docs/tools/native-libs.md).
 """
 
-import json
 import re
 from dataclasses import dataclass
 
-from native.build_native_libs import MANIFEST, rpmalloc_libraries
+from native import build_native_libs
+from native.build_native_libs import rpmalloc_libraries
 
 KINDS = ("embedded", "fetched", "runtime", "packaged", "developer", "external")
 # A binding: the directive, then (up to the `;`) the quoted library name.
@@ -35,7 +35,7 @@ NOTE = re.compile(r'@native\(([^)\s]*)\)')
 RECIPES = {
     "wgpu_native": {
         "script": "tools/bindings/fetch_wgpu_native.py",
-        "args": ["--platform", "{platform}", "--out", "{out}"],  # the pin is in tools/bindings/webgpu.json
+        "args": ["--platform", "{platform}", "--out", "{out}"],  # the pin is `wgpu_native` in tools/bindings/sources.json
     },
     "platform_io_windows_crash": {
         "script": "tools/stdlib/build_platform_io_runtime.py",
@@ -50,7 +50,7 @@ RECIPES = {
 
 @dataclass(frozen=True)
 class Provider:
-    kind: str       # "built" (native-libs.json `libraries`) or one of KINDS
+    kind: str       # "built" (sources.json `libraries`) or one of KINDS
     detail: dict    # `platforms` (OS names) and the recipe's `script` and `args`; {} for built and external
 
 
@@ -65,8 +65,8 @@ class Binding:
 
 
 def load_manifest():
-    """native-libs.json: the libraries that are built."""
-    return json.loads(MANIFEST.read_text())
+    """`tools/bindings/sources.json`: the libraries that are built, and their sources."""
+    return build_native_libs.load_manifest()
 
 
 def library_name(raw):
@@ -105,7 +105,7 @@ DEVELOPER = note("developer")
 
 def external_note(raw):
     """` @native(external)` for a system library binding that names `raw`, and "" for a library the release builds
-    (a name tools/native/native-libs.json holds carries no note). Append it right after the binding's `;`."""
+    (a name tools/bindings/sources.json holds carries no note). Append it right after the binding's `;`."""
     name = library_name(raw)
     if name in load_manifest()["libraries"] or name in rpmalloc_libraries():
         return ""

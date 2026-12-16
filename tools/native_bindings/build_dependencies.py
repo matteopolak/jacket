@@ -6,7 +6,6 @@ credentials, compiler binaries, or Jai compiler sources are involved.
 """
 
 import argparse
-import json
 from pathlib import Path
 import platform
 import shutil
@@ -20,10 +19,11 @@ from native_bindings.build_rpmalloc import build as build_rpmalloc
 from toolkit.hashing import sha256_bytes, sha256_file
 from toolkit.process import run
 from toolkit.repo import ROOT
+from toolkit.upstream import Manifest
 
 
 INPUTS = {
-    'lz4': {'lz4'}, 'xxhash070': {'xxhash'}, 'meshoptimizer': {'meshoptimizer'},
+    'lz4': {'lz4'}, 'xxhash070': {'xxhash070'}, 'meshoptimizer': {'meshoptimizer'},
     'graphics_macro_probe': set(),
     'sdl_abi_probe': {'sdl2-headers'}, 'imgui': {'imgui'},
     'sdl_runtime_abi_probe': {'sdl2-runtime-headers'},
@@ -76,7 +76,7 @@ def prepare_source(name, source, vendor):
         # primary headers would leave cached transitive headers and sources mutable.
         pinned_archive(pin['url'], pin['sha256'], pin['root'], archive_root,
                        cache=vendor / (name + '.tar.gz'), timeout=60)
-    for filename, expected in source['files'].items():
+    for filename, expected in source.get('files', {}).items():
         path = vendor / name / filename
         if not path.exists():
             if archive_root is not None:
@@ -98,7 +98,7 @@ def write_stb_units(objects):
     The sources come from the shared native manifest, so every builder of these libraries exports the same
     symbols (stb_image_write carries the `jai_stbiw_free` the Deflate cross-check test links).
     """
-    libraries = json.loads((ROOT / 'tools/native/native-libs.json').read_text())['libraries']
+    libraries = Manifest().libraries()
     units = {}
     for name in ('stb_image', 'stb_image_resize', 'stb_image_write'):
         path = objects / (name + '.c')
@@ -114,11 +114,11 @@ def main():
                         help='Build only selected real native libraries and their pinned inputs')
     args = parser.parse_args()
     vendor = ROOT / '.work/vendor'
-    manifest = json.loads((Path(__file__).with_name('dependencies.json')).read_text())
+    manifest = Manifest().pins()
     selected = library_closure(args.library or INPUTS)
-    # Preserve full-manifest validation by default. A scoped build records only
+    # The default builds every library and so validates every pin they read. A scoped build records only
     # its actual dependency closure; it is not evidence for the other SDK pins.
-    dependencies = set().union(*(INPUTS[name] for name in selected)) if args.library else set(manifest)
+    dependencies = set().union(*(INPUTS[name] for name in selected))
     for name in sorted(dependencies):
         prepare_source(name, manifest[name], vendor)
     args.output.mkdir(parents=True, exist_ok=True)
@@ -142,7 +142,7 @@ def main():
     objects.mkdir(exist_ok=True)
     units = {
         'lz4': [vendor/'lz4/lib/lz4.c', vendor/'lz4/lib/lz4hc.c'],
-        'xxhash070': [vendor/'xxhash/xxhash.c'],
+        'xxhash070': [vendor/'xxhash070/xxhash.c'],
         'meshoptimizer': sorted((vendor/'meshoptimizer/src').glob('*.cpp')),
         'binding_callback_context': [ROOT/'stdlib/internal/bindings/callback-context/bridge.c'],
         'graphics_macro_probe': [ROOT/'stdlib/Bindings_Generator/tests/driven/sdk/generated/d3d12_macro_probe.c'],

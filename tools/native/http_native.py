@@ -17,7 +17,7 @@ from toolkit.hashing import sha256_bytes, sha256_file
 
 
 def native_profile():
-    manifest = json.loads(native.MANIFEST.read_text())
+    manifest = native.load_manifest()
     library = manifest["libraries"]["mbedtls"]
     source = library["source"]
     return {

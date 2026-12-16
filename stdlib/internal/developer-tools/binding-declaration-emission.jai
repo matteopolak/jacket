@@ -20,7 +20,9 @@ binding_declaration :: (builder: *String_Builder, declaration: *Declaration, sco
     }
 
     defer if conditional generator.tab_depth -= 1;
+    ge_set_comment_subject(declaration.name);
     append_prefix_comment(builder, declaration.comment, false);
+    ge_set_comment_subject("");
     if !(flags & .NO_INDENT) append_indentation(builder);
 
     if declaration.kind == .FUNCTION print_function(builder, cast(*Function) declaration, scope, declaration.foreign_name);
@@ -281,6 +283,7 @@ binding_string_pair_overload :: (builder: *String_Builder, function: *Function, 
     print_type_to_builder(builder, type.return_type, scope, .IN_FUNCTION_RETURN);
     append(builder, " {\n ");
     if !is_void_type(type.return_type) append(builder, "return ");
+
     print_to_builder(builder, "%(", function.output_name);
 
     written = false;

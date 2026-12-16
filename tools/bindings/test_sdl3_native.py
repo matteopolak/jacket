@@ -59,7 +59,7 @@ class BuildContract(unittest.TestCase):
                 sdl.checked_archive(Path(d), True)
 
     def test_package_inventory_includes_import_license_and_metadata(self):
-        manifest = json.loads(pipeline.MANIFEST.read_text())
+        manifest = pipeline.load_manifest()
         for p in sdl.PLATFORMS:
             files = pipeline.shipped_files(manifest, p)
             self.assertIn("licenses/sdl3/LICENSE.txt", files)

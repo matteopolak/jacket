@@ -65,11 +65,11 @@ ge_comment_body :: (line: string) -> string {
     return trim_right(line, " \t\r");
 }
 
-// Whether `word` is made of fence characters only (`-`, `=`, `_`, `~`, `#`, `+` and `*`) and is at least three long.
+// Whether `word` is made of fence characters only (`-`, `=`, `_`, `~`, `#`, `+`, `/` and `*`) and is at least three long.
 ge_is_fence_word :: (word: string) -> bool {
     if word.count < 3 return false;
 
-    for c: word if c != #char "-" && c != #char "=" && c != #char "_" && c != #char "~" && c != #char "#" && c != #char "+" && c != #char "*" return false;
+    for c: word if c != #char "-" && c != #char "=" && c != #char "_" && c != #char "~" && c != #char "#" && c != #char "+" && c != #char "/" && c != #char "*" return false;
 
     return true;
 }
@@ -150,20 +150,26 @@ ge_comment_paragraph :: (builder: *String_Builder, paragraph: *String_Builder, w
     defer free(text);
     if !text.count return;
 
-    hanging := ifx begins_with(text, "- ") then "  " else "";
+    // A list inside a list starts with the spaces that nest it.
+    lead := 0;
+    while lead < text.count && text[lead] == #char " " lead += 1;
+
+    hanging := tprint("%%", slice("          ", 0, min(lead, 10)), ge_hanging(slice(text, lead, text.count - lead)));
     words := split(text, " ");
 
     defer array_free(words);
-    column := 0;
+    column := lead;
+
+    for 1..lead append(builder, " ");
 
     for word: words {
         if !word.count continue;
 
-        if column && column + 1 + word.count > width {
+        if column > lead && column + 1 + word.count > width {
             append(builder, "\n");
             append(builder, hanging);
             column = hanging.count;
-        } else if column {
+        } else if column > lead {
             append(builder, " ");
             column += 1;
         }
@@ -196,155 +202,6 @@ ge_indented_follows :: (bodies: [] string, from: int) -> bool {
     }
 
     return false;
-}
-
-// The text of a C comment as Markdown wrapped at `width`. With `blocks` off the comment is one line written after
-// a declaration, so indentation inside it is spacing, not a code block.
-ge_comment_text :: (raw: string, width: int, blocks := true) -> string {
-    normalized: String_Builder;
-
-    defer free_buffers(*normalized);
-    unix := replace(raw, "\r\n", "\n");
-
-    defer free(unix);
-    canonical := replace(unix, "\r", "\n");
-
-    defer free(canonical);
-    lines := split(canonical, "\n");
-
-    defer array_free(lines);
-
-    for line: lines {
-        append(*normalized, ge_comment_body(line));
-        append(*normalized, "\n");
-    }
-
-    clean := builder_to_string(*normalized);
-
-    defer free(clean);
-    bodies := split(trim(clean, "\r\n"), "\n");
-
-    defer array_free(bodies);
-
-    ge_open_comment_box(bodies);
-
-    output, paragraph: String_Builder;
-
-    defer free_buffers(*output);
-    defer free_buffers(*paragraph);
-    code := false;
-    fenced := false;
-    listing := false;
-
-    for body: bodies {
-        text := trim(body);
-
-        // The decoration of a header's section titles carries no text, and would be joined to the line next to it.
-        if !code && !fenced && !(blocks && (begins_with(body, "    ") || begins_with(body, "\t"))) {
-            plain := ge_strip_comment_fences(text);
-
-            if !plain.count && text.count {
-                ge_comment_paragraph(*output, *paragraph, width);
-                continue;
-            }
-
-            text = plain;
-        }
-
-        tagged := begins_with(text, "@") || begins_with(text, "\\");
-        tag, rest: string;
-
-        if tagged {
-            end := 1;
-            while end < text.count && text[end] != #char " " && text[end] != #char "\t" && text[end] != #char "[" end += 1;
-            tag = slice(text, 1, end - 1);
-            rest = trim_left(slice(text, end, text.count - end));
-        }
-
-        indented := blocks && !tagged && !code && text.count > 0 && (begins_with(body, "    ") || begins_with(body, "\t"));
-
-        // A block indented four spaces after an empty line is code to Markdown; it gets a fence so the doc says so.
-        if fenced && !indented && !(!text.count && ge_indented_follows(bodies, it_index + 1)) {
-            append(*output, "```\n");
-            fenced = false;
-        }
-
-        if code {
-            if tag == "endcode" || begins_with(text, "```") {
-                append(*output, "```\n");
-                code = false;
-            } else {
-                append(*output, body);
-                append(*output, "\n");
-            }
-
-            continue;
-        }
-
-        structural := tagged || !text.count || begins_with(text, "```") || begins_with(text, "- ") || indented;
-        if structural ge_comment_paragraph(*output, *paragraph, width);
-        // Each tag is its own Markdown block; consecutive params stay one list.
-        if tagged && !(tag == "param" && listing) ge_comment_break(*output);
-        if structural listing = tag == "param";
-
-        if !text.count {
-            append(*output, "\n");
-            continue;
-        }
-
-        if tag == "code" || begins_with(text, "```") {
-            append(*output, ifx tagged then "```c\n" else tprint("%\n", body));
-            code = true;
-            continue;
-        }
-
-        if indented {
-            if !fenced && (it_index == 0 || !trim(bodies[it_index - 1]).count) {
-                append(*output, "```\n");
-                fenced = true;
-            }
-
-            append(*output, body);
-            append(*output, "\n");
-            continue;
-        }
-
-        if tagged {
-            if tag == "brief" text = rest;
-            else if tag == "param" {
-                if begins_with(rest, "[") {
-                    end := 0;
-                    while end < rest.count && rest[end] != #char "]" end += 1;
-                    if end < rest.count rest = trim_left(slice(rest, end + 1, rest.count - end - 1));
-                }
-
-                end := 0;
-                while end < rest.count && rest[end] != #char " " && rest[end] != #char "\t" end += 1;
-
-                text = tprint("- %: %", slice(rest, 0, end), trim_left(slice(rest, end, rest.count - end)));
-            } else if tag == "return" || tag == "returns" text = tprint("Returns %", rest);
-            else if tag == "see" || tag == "sa" text = tprint("See also: %", rest);
-            else if tag == "note" || tag == "warning" || tag == "deprecated" {
-                label := ifx tag == "note" then "Note" else ifx tag == "warning" then "Warning" else "Deprecated";
-                text = tprint("**%** %", label, rest);
-            } else text = slice(text, 1, text.count - 1);
-        }
-
-        if builder_string_length(*paragraph) append(*paragraph, " ");
-
-        append(*paragraph, text);
-    }
-
-    if fenced append(*output, "```\n");
-
-    ge_comment_paragraph(*output, *paragraph, width);
-    result := builder_to_string(*output);
-    // Ignore delimiter-only edge lines, not meaningful empty lines within the doc.
-    trimmed := copy_string(trim(result, "\n\r"));
-
-    free(result);
-
-    return trimmed;
 }
 
 ge_comments_enabled :: () -> bool {
@@ -385,6 +242,15 @@ ge_comment_width :: () -> int {
     generator.comment_max_width = config.max_width;
 
     return config.max_width;
+}
+
+// Names the declaration whose comment is written next, so the comment does not link to it; an empty name ends that.
+ge_set_comment_subject :: (name: string, enumeration: *Enum = null) {
+    generator := gp_current_generator();
+    if !generator return;
+
+    generator.comment_subject = name;
+    generator.comment_enum = enumeration;
 }
 
 ge_prefix_comment :: (builder: *String_Builder, comment: Notes.Note, indent: bool) {

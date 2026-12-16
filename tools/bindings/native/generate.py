@@ -2,8 +2,8 @@
 """Generate stdlib binding modules from pinned C headers with Bindings_Generator.
 
 Fetches each module's pinned headers, runs tools/bindings/native/generate.jai on them and formats the result
-with jaifmt. A library the release builds is pinned in tools/native/native-libs.json, so its bindings match
-the library; system SDK headers are pinned in tools/native_bindings/dependencies.json.
+with jaifmt. Every source is pinned in tools/bindings/sources.json, which also holds the libraries the release builds,
+so their bindings match the library.
 Docs: docs/tools/native-bindings.md.
 
 Usage: PYTHONPATH=tools python3 tools/bindings/native/generate.py [--module M]... [--check]
@@ -27,8 +27,8 @@ import function_macros
 import member_aliases
 import notes
 import gl_procedures
+import libclang_stage
 import merge_systems
-from bindings import sources as source_manifest
 from bindings import sdl3_notices
 import winmd
 import windows_members
@@ -41,14 +41,25 @@ from toolkit import llvm
 from toolkit.host import require_tool
 from toolkit.platforms import MINGW_PREFIXES
 from toolkit.repo import ROOT, cargo_binary, jaifmt_path, stdlib_env
+from toolkit.upstream import Manifest, MANIFEST as SOURCES
 
-MANIFEST = source_manifest.Manifest()
+MANIFEST = Manifest()
 CACHE = ROOT / '.work/bindings'
 DRIVER = Path(__file__).with_name('generate.jai')
 
-# Each generated module and the sources its headers come from, named as in tools/bindings/sources.json, which says
-# where each is pinned. The headers, defines and
-# libraries of a module are in generate.jai, which names a header by its pin: `lz4/lib/lz4.h`.
+
+def macos_target(cpu='arm64'):
+    """The clang target for macOS at the deployment minimum `host.macos_sdk` of the manifest pins. Without a version
+    clang takes the one of the system it runs on, which `__MAC_OS_X_VERSION_MIN_REQUIRED` then repeats in the output.
+
+    >>> macos_target('x86_64')
+    '--target=x86_64-apple-macos27.2'
+    """
+    return f'--target={cpu}-apple-macos{MANIFEST.host("macos_sdk")["minimum_version"]}'
+
+
+# Each generated module and the sources its headers come from, named as in tools/bindings/sources.json. The
+# headers, defines and libraries of a module are in generate.jai, which names a header by its pin: `lz4/lib/lz4.h`.
 MODULES = {
     'rpmalloc': ['rpmalloc'],
     'lz4': ['lz4'],
@@ -99,6 +110,9 @@ MODULES = {
 # Modules written below another folder of the stdlib than their own name.
 FOLDERS = {'Raylib': 'Extensions/Raylib', 'SDL3': 'Extensions/SDL3', 'WebGPU': 'Extensions/WebGPU'}
 
+# The clang arguments that read SDL_syswm.h for the Mac.
+SYSWM_MACOS_ARGUMENTS = [macos_target(), '-DSDL_VIDEO_DRIVER_COCOA']
+
 # Modules whose types differ on Windows, where `long` is 32 bits. They also get `declarations/windows.jai`,
 # generated against the MinGW-w64 C library headers, which lay types out as MSVC does.
 WINDOWS = {'freetype', 'Vulkan', 'Curl', 'nvidia_aftermath', 'ImGui'}
@@ -112,8 +126,8 @@ WINDOWS_CPUS = {'x64': 'x86_64-w64-mingw32', 'arm64': 'aarch64-w64-mingw32'}
 
 # Modules written as one file per target: the module they belong to, and for each file its clang arguments.
 TARGETS = {
-    'POSIX_macos': ('POSIX', [('declarations/macos-arm64.jai', ['--target=arm64-apple-macos']),
-                              ('declarations/macos-x64.jai', ['--target=x86_64-apple-macos'])]),
+    'POSIX_macos': ('POSIX', [('declarations/macos-arm64.jai', [macos_target('arm64')]),
+                              ('declarations/macos-x64.jai', [macos_target('x86_64')])]),
 }
 
 # `POSIX_linux` is one file per CPU, each read from that CPU's glibc and kernel headers (the `debian_sysroot` pin):
@@ -278,9 +292,8 @@ def header_comment(sources):
     if not sources:
         return ('// From the headers of the macOS SDK on the host, found with `xcrun --show-sdk-path`.\n'
                 '// Regenerate with tools/bindings/native/generate.py; do not edit.\n')
-    names = ', '.join(f'{source["repository"]} {source["revision"]}' for _, source in sources)
-    manifests = ' and '.join(sorted({manifest for manifest, _ in sources}))
-    return (f'// From the headers of {names}, pinned in {manifests}.\n'
+    names = ', '.join(f'{source["repository"]} {source["revision"]}' for source in sources)
+    return (f'// From the headers of {names}, pinned in {SOURCES.relative_to(ROOT).as_posix()}.\n'
             '// Regenerate with tools/bindings/native/generate.py; do not edit.\n')
 
 
@@ -307,22 +320,6 @@ def msvc_arguments(arguments):
     MinGW-w64 headers still serve; they spell their attributes the GCC way, so the compiler says it is GCC."""
     return ['--target=x86_64-pc-windows-msvc' if a.startswith('--target=') else a for a in arguments] + [
         '-D__GNUC__=11', '-D__GNUC_MINOR__=1']
-
-
-def quote_bracketed_notes(text):
-    """`text` with a capitalised `[Word]` in a comment written as `[Word]` in code font.
-
-    Headers put short notes in square brackets, such as `[Internal]`, and shader attributes in double ones, such as
-    `[[stage_in]]`; in a doc comment a bracketed name is a link, and these name no declaration.
-    """
-    note = re.compile(r'(?<![`\w\[])\[([A-Z]\w*)\](?![`(\w\[:])')
-    # A shader's `[[attribute(0)]]` names nothing either.
-    attribute = re.compile(r'(?<![`\[])(\[\[\w+(?:\([^)\]]*\))?\]\])(?![`\]])')
-    lines = []
-    for line in text.split('\n'):
-        head, marker, comment = line.partition('//')
-        lines.append(head + marker + attribute.sub(r'`\1`', note.sub(r'`[\1]`', comment)) if marker else line)
-    return '\n'.join(lines)
 
 
 def com_identifiers(text, include):
@@ -510,7 +507,9 @@ def require_pinned_libclang():
         staged = folder / 'libclang.so'
         if not staged.is_symlink() and not staged.is_file():
             sys.exit(f'no libclang is staged in {folder.relative_to(ROOT)}; {hint}')
-        source = staged.resolve()
+        if libclang_stage.from_llvm(staged, llvm.major()) is None:
+            sys.exit(f'the staged libclang comes from {staged.resolve()}, which is not LLVM {llvm.major()}; {hint}')
+        return
     if not (source.parent / 'clang' / llvm.major()).is_dir():
         sys.exit(f'the staged libclang comes from {source}, which is not LLVM {llvm.major()}; {hint}')
 
@@ -537,7 +536,7 @@ def generate(module, jaic, jaifmt, scratch, system, clang_arguments, aftermath, 
             # A module with a file for the Mac or Windows too names the C library headers only in the Linux files.
             continue
         source = MANIFEST.pin(pin)
-        sources.append((str(MANIFEST.location(pin)[0].relative_to(ROOT)), source))
+        sources.append(source)
         if 'sysroots' in source or 'sysroot' in source or 'winmd' in source:
             continue
         folder = aftermath_headers(source, aftermath, scratch) if 'archives' in source else fetch(source, CACHE / pin)
@@ -589,7 +588,7 @@ def generate(module, jaic, jaifmt, scratch, system, clang_arguments, aftermath, 
                 print(f'{module}: {line}', file=sys.stderr)
         if wrappers is not None and not group:
             wrappers.append(wrapper_file.read_text())
-        text = quote_bracketed_notes(raw.read_text())
+        text = raw.read_text()
         if not raw_only:
             text = notes.add(text, notes.NOTES.get(module, {}))
         if module == 'dxc_compiler':
@@ -621,7 +620,7 @@ def system_readings(module, windows):
     triple, multiarch, defines = LINUX_CPUS['x64']
     root = debian_sysroot(MANIFEST.pin('debian_sysroot'), 'x64', multiarch)
     return {
-        'macos': ('OS', ['--target=arm64-apple-macos', '-isysroot', macos_sdk()], None),
+        'macos': ('OS', [macos_target(), '-isysroot', macos_sdk()], None),
         'linux': ('Operating_System_Tag.LINUX',
                   [f'--target={triple}', '-nostdlibinc', f'-isystem{root / "usr/include"}', *defines], root),
         'windows': ('Operating_System_Tag.WINDOWS', windows, None),
@@ -695,7 +694,8 @@ def main():
                 continue
             # Each declarations file, the system it is for and its extra clang arguments. The host's
             # headers stand for every system but Windows: they agree on the sizes of C's types.
-            outputs = [('generated.jai' if module == 'WebGPU' else 'declarations.jai', 'OS', [])]
+            outputs = [('generated.jai' if module == 'WebGPU' else 'declarations.jai', 'OS',
+                        [macos_target()] if module in HOST_SDK else [])]
             folder = FOLDERS.get(module, module)
             if module in TARGETS:
                 folder, targets = TARGETS[module]
@@ -747,7 +747,7 @@ def main():
                 source = MANIFEST.pin('debian_sysroot')
                 triple, multiarch, defines = LINUX_CPUS['x64']
                 root = debian_sysroot(source, 'x64', multiarch)
-                outputs = [('declarations/syswm-macos.jai', 'OS', ['--target=arm64-apple-macos', '-DSDL_VIDEO_DRIVER_COCOA']),
+                outputs = [('declarations/syswm-macos.jai', 'OS', SYSWM_MACOS_ARGUMENTS),
                            ('declarations/syswm-linux.jai', 'Operating_System_Tag.LINUX',
                             [f'--target={triple}', '-nostdlibinc', f'-isystem{root / "usr/include"}', '-DSDL_VIDEO_DRIVER_X11',
                              # SDL_config.h would include the configure script's output, which a header pin lacks:

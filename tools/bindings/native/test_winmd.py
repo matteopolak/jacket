@@ -7,12 +7,12 @@ from pathlib import Path
 import windows_parameters
 import winmd
 from toolkit.download import cache_dir
-from toolkit.repo import ROOT
+from toolkit.upstream import Manifest
 
 
 def pinned_winmd():
     """The winmd file of the pinned win32metadata release, or None when it was never downloaded."""
-    source = json.loads((ROOT / 'tools/native_bindings/dependencies.json').read_text())['win32metadata']
+    source = Manifest().pin('win32metadata')
     package = cache_dir() / 'pinned' / source['archive']['sha256']
     if not package.exists():
         return None

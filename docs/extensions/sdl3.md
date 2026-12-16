@@ -1,6 +1,6 @@
 # SDL3
 
-`#import "Extensions/SDL3"` binds the SDL3 desktop C API with C names. The older `SDL` (SDL2) module is unchanged. Targets are macOS, Linux and Windows on x64 and arm64. Licences are in `stdlib/Extensions/SDL3/`. The SDL version is pinned as `sdl3` in `tools/native/native-libs.json`, and the smoke tests check `SDL_GetVersion()` against it.
+`#import "Extensions/SDL3"` binds the SDL3 desktop C API with C names. The older `SDL` (SDL2) module is unchanged. Targets are macOS, Linux and Windows on x64 and arm64. Licences are in `stdlib/Extensions/SDL3/`. The SDL version is pinned as `sdl3` in `tools/bindings/sources.json`, and the smoke tests check `SDL_GetVersion()` against it.
 
 ## Using the bindings
 
@@ -34,7 +34,7 @@ Nothing derived is committed. `sdl3_native.py` writes the `#assert`s of `declara
 
 ## Changing it
 
-- Upgrade SDL: change the `sdl3` pin in `tools/native/native-libs.json`, the version the smoke tests expect (`run_sdl3.py`) and any macro wrapper in `macros.c` the new headers need, then regenerate.
+- Upgrade SDL: change the `sdl3` pin in `tools/bindings/sources.json`, the version the smoke tests expect (`run_sdl3.py`) and any macro wrapper in `macros.c` the new headers need, then regenerate.
 - Regenerate, on a Mac with `mingw-w64` and the staged LLVM (see [C library bindings](../tools/native-bindings.md)): `PYTHONPATH=tools python3 tools/bindings/native/generate.py --module SDL3`. It writes `declarations.jai`, `tools/native/sdl3/inline.c`, `NOTICES.txt` (the licence comment each header starts with) and `THIRD-PARTY-NOTICES.txt` (those of the library's own sources). `--check` fails on a stale file.
 - New macro wrapper: add it to `macros.c` and regenerate.
 - Tests: `PYTHONPATH=tools python3 tools/bindings/run_sdl3.py` and `python3 tools/run_tests.py -p 'test_sdl*.py'`. CI's `sdl3` job builds the libraries per platform.

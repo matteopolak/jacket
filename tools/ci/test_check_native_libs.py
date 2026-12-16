@@ -71,7 +71,7 @@ class Check(unittest.TestCase):
 
     def test_a_built_library_has_no_note(self):
         self.bind("A/module.jai", 'img :: #library,system "stb_image"; @native(external)\n')
-        self.assertTrue(any("built by tools/native/native-libs.json and also declared" in p for p in self.problems()))
+        self.assertTrue(any("built by tools/bindings/sources.json and also declared" in p for p in self.problems()))
 
     def test_comments_do_not_bind(self):
         self.bind("A/module.jai", '// x :: #library,system "mystery";\n')

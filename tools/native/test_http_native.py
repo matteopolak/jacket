@@ -1,6 +1,5 @@
 """HTTP setup/dispatch policy tests; mocked SDK builds are not native evidence."""
 
-import json
 import io
 import os
 from pathlib import Path
@@ -41,7 +40,7 @@ class HttpNativeSetupTests(unittest.TestCase):
             file.write_bytes(b"original unit-test artifact placeholder")
 
     def test_profile_reuses_full_pinned_mbedtls_contract(self):
-        manifest = json.loads(http_native.native.MANIFEST.read_text())
+        manifest = http_native.native.load_manifest()
         profile = http_native.native_profile()
         self.assertEqual(set(profile["libraries"]), {"mbedtls"})
         self.assertEqual(

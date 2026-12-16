@@ -31,10 +31,10 @@ mimalloc reads `MIMALLOC_*` environment variables at startup, for example `MIMAL
 
 ## Requirements
 
-The native library from [`tools/native/native-libs.json`](../tools/native-libs.md), and `Basic`. Tests are in `stdlib/Extensions/Mimalloc/tests`.
+The native library from [`tools/bindings/sources.json`](../tools/native-libs.md), and `Basic`. Tests are in `stdlib/Extensions/Mimalloc/tests`.
 
 ## Changing it
 
-- **Upgrade mimalloc.** Change `revision`, the URL and `sha256` of the `mimalloc` source in `tools/native/native-libs.json`, then run `PYTHONPATH=tools python3 tools/native/build_native_libs.py mimalloc`.
+- **Upgrade mimalloc.** Change `revision`, the URL and `sha256` of the `mimalloc` source in `tools/bindings/sources.json`, then run `PYTHONPATH=tools python3 tools/native/build_native_libs.py mimalloc`.
 - **New binding.** Add the `#foreign` declaration under `#scope_file` in `module.jai`. C `size_t` is `u64`, and `mi_heap_t*` is `*void`.
 - **Windows** is not supported. It would need `bcrypt` and `advapi32` at link time and a `platforms` entry.

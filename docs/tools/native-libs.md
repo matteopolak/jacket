@@ -2,7 +2,7 @@
 
 The stdlib binds libraries that no system ships: stb, lz4, meshoptimizer, FreeType, Dear ImGui, MojoShader, mbedTLS, SDL3, xxHash, mimalloc and a few of our own. `tools/native/build_native_libs.py` builds them from pinned, hash-checked sources into `target/native-libs/<os>-<arch>/`. Release archives ship the libraries for their platform, with licences under `licenses/<source>/`.
 
-The pins of the libraries are in `tools/native/native-libs.json`. The generated bindings read the headers of these libraries too, so `tools/bindings/sources.json` lists each of them with the other [header sources](native-bindings.md#header-sources), and `tools/bindings/sources.py update` moves a pin here as it moves any other.
+The pins and build recipes of the libraries are in `tools/bindings/sources.json`, the one file that pins every upstream source. The generated bindings read the headers of these libraries too, so each library's source is listed there with the other [header sources](native-bindings.md#header-sources), and `tools/bindings/sources.py update` moves a pin as it moves any other. Scripts read the file through `tools/toolkit/upstream.py`.
 
 ## Building the libraries
 
@@ -22,7 +22,7 @@ Output goes to the main checkout's `target/` even from a worktree, and `jaic` lo
 
 `jaic` searches `target/native-libs/<os>-<arch>/` when it resolves a library name, for foreign calls under `-interp` and when linking. `JAIC_NATIVE_LIBS` replaces that directory. Each folder it lists must exist. One that does not is an error before the program runs.
 
-The stb libraries in `target/production-bindings/native` (built by `tools/native_bindings/build_dependencies.py`) use the same `code` strings from `native-libs.json`. Both directories export the same symbols, such as `jai_stbiw_free`.
+The stb libraries in `target/production-bindings/native` (built by `tools/native_bindings/build_dependencies.py`) use the same `code` strings from the `libraries` of `sources.json`. Both directories export the same symbols, such as `jai_stbiw_free`.
 
 ## Not built here
 
@@ -38,25 +38,25 @@ They land in `target/native-libs/sources/<name>/<revision>/`. The checks call `s
 
 ## How the libraries are built
 
-- `tools/native/native-libs.json` pins each source: a repository and revision with a sha256 per file, or an archive URL. It also lists the licence files. A library is a C unit or a list of `units` with `include`, `defines` and `cflags`. Extra fields cover support glue, repo-local files, `platforms` and `except` limits, and `prebuilt` downloads.
+- `tools/bindings/sources.json` pins each source under `sources`: a repository and revision with an archive (URL, sha256 and the folder it unpacks to) or a sha256 per file, and the licence files. The URL and folder may use `{revision}` and `{version}`, so a bump changes the revision and the hashes only. Each library under `libraries` names its source and is a C unit or a list of `units` with `include`, `defines` and `cflags`. Extra fields cover support glue, repo-local files, `platforms` and `except` limits, and `prebuilt` downloads.
 - Units compile once with `cc -O2 -fPIC` into `lib<name>.a` and `lib<name>.dylib` or `.so`.
 - On Windows, the build uses clang with the static CRT and writes `<name>.lib` plus `<name>.dll`. MinGW cross builds produce static archives only. `jaic` finds them in `native-libs/windows-<cpu>-mingw/`.
 - `--platform linux-x86|linux-arm|linux-s390x|linux-ppc64` cross-builds static archives only, with `<prefix>-gcc` and `<prefix>-ar` (`LINUX_CROSS_PREFIXES` in `tools/toolkit/platforms.py`, Debian's `gcc-<cpu>-linux-gnu`). Libraries with their own builder or official binaries (rpmalloc, SDL3, wgpu-native) are skipped. Name the libraries you need, since a C++ library needs `g++` for that CPU.
 - The interpreter loads `<dir>/lib<name>.<dylib|so>` before the system search. The linker links `<dir>/lib<name>.a` by path, so executables are self-contained.
 - C++ libraries (meshoptimizer, ImGui) build without exceptions, RTTI or the C++ runtime. `check_no_cxx_runtime` fails the build if an object needs it.
 - mbedTLS is one library (crypto, X.509, TLS) with our config and glue in `tools/native/mbedtls/`. SDL3 is built by CMake. SDL2 on Windows x64 is the official release.
-- Each library's build writes a key of its sources to `.keys/<name>`: its manifest entry, its pinned source, the files of its `local` folder and the build scripts.
+- Each library's build writes a key of its sources to `.keys/<name>`: its entry under `libraries`, its pinned source, the files of its `local` folder and the build scripts.
 
 ## `@native` notes
 
-Every library the stdlib binds that `native-libs.json` does not build says who provides it, with a note on the line that binds it:
+Every library the stdlib binds that `sources.json` does not build says who provides it, with a note on the line that binds it:
 
 ```jai
 libm :: #library,system "m"; @native(external)
 native_runtime :: #library "crash-native/platform_io_windows_crash"; @native(runtime,windows)
 ```
 
-The form is `@native(<kind>[,<os>...])`. The OS names limit which archives the note applies to. A library that `native-libs.json` builds needs no note.
+The form is `@native(<kind>[,<os>...])`. The OS names limit which archives the note applies to. A library that `sources.json` builds needs no note.
 
 | Kind | Meaning |
 | --- | --- |

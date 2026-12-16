@@ -5,6 +5,7 @@ from pathlib import Path
 import subprocess
 from toolkit.hashing import sha256_bytes
 from toolkit.repo import ROOT
+from toolkit.upstream import Manifest
 
 PATCHES = (
     (
@@ -54,9 +55,7 @@ def patch_provenance():
 
 
 def prepare(source, destination, stop_before=None):
-    pin = json.loads((Path(__file__).with_name("dependencies.json")).read_text())[
-        "rpmalloc"
-    ]
+    pin = Manifest().pin("rpmalloc")
     destination.mkdir(parents=True, exist_ok=True)
     hashes = {}
     for name, expected in pin["files"].items():

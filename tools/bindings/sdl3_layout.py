@@ -88,5 +88,6 @@ def layout_header(declarations, system):
 
 
 def write_layout_header(system, path):
-    """Writes the layout checks of the committed bindings for `system` to `path`."""
+    """Writes the layout checks of the committed bindings for `system` to `path`, making its folder."""
+    Path(path).parent.mkdir(parents=True, exist_ok=True)
     Path(path).write_text(layout_header(DECLARATIONS.read_text(encoding="utf-8"), system), encoding="utf-8")

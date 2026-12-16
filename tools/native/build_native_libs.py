@@ -24,6 +24,7 @@ from pathlib import Path
 from repo_output import host_platform, output_dir as repo_output_dir, shared_output_dir
 from toolkit.hashing import sha256_bytes, sha256_file
 from toolkit.platforms import LINUX_CROSS_PREFIXES, MINGW_PREFIXES, WINDOWS_TRIPLES
+from toolkit import upstream
 from toolkit.repo import ROOT
 
 # Platforms that get static archives only, from `<prefix>-gcc` and `<prefix>-ar`.
@@ -34,8 +35,12 @@ def is_cross_platform(plat: str) -> bool:
     """Whether `plat` is built by a cross compiler, whatever the host."""
     return plat in CROSS_PREFIXES
 
-MANIFEST = ROOT / 'tools' / 'native' / 'native-libs.json'
+MANIFEST = upstream.MANIFEST
 
+
+def load_manifest() -> dict:
+    """The sources (as pins) and libraries of `MANIFEST`, `tools/bindings/sources.json`."""
+    return upstream.load(MANIFEST)
 
 
 def output_dir(plat: str | None = None) -> Path:
@@ -89,7 +94,7 @@ def record_key(name: str, out: Path) -> None:
     """Note in `out` what library `name` was just built from (`library_key`)."""
     keys = out / KEYS
     keys.mkdir(exist_ok=True)
-    (keys / name).write_text(library_key(name, json.loads(MANIFEST.read_text())))
+    (keys / name).write_text(library_key(name, load_manifest()))
 
 
 def missing(plat: str | None = None) -> list[str]:
@@ -97,7 +102,7 @@ def missing(plat: str | None = None) -> list[str]:
     sources: a file is absent, or the build was made from other sources (`library_key`)."""
     plat = plat or host_platform()
     out = output_dir(plat)
-    manifest = json.loads(MANIFEST.read_text())
+    manifest = load_manifest()
 
     def stale(name: str, lib: dict) -> bool:
         files = shipped_files({'libraries': {name: lib}, 'sources': manifest['sources']}, plat)
@@ -164,7 +169,7 @@ def prepare_xxhash_arm64_source(src: Path, tmp: Path) -> Path:
     Keep upstream's portable multiplication on ARM64, without changing the pin,
     cached files, hash algorithm, CRT flags, or any other platform's build.
     """
-    spec = json.loads(MANIFEST.read_text())['sources']['xxhash070']
+    spec = load_manifest()['sources']['xxhash070']
     if spec['revision'] != 'v0.7.0':
         raise RuntimeError('xxhash070: source revision changed; review the ARM64 intrinsic guard patch')
     contents = {}
@@ -275,7 +280,7 @@ def compile_units(name: str, lib: dict, src: Path, tmp: Path, plat: str) -> list
         units += [ROOT / lib['local'] / rel for rel in lib.get('local_units', [])]
         units += [ROOT / lib['local'] / rel for rel in lib.get('platform_units', {}).get(plat.split('-')[0], [])]
     if 'support' in lib:
-        # Glue the library's own sources lack (see tools/native/native-libs.json), as one more unit.
+        # Glue the library's own sources lack (see tools/bindings/sources.json), as one more unit.
         support = tmp / f'jai_{name}_support.{lib.get("support_suffix", "cpp")}'
         support.write_text(lib['support'])
         units.append(support)
@@ -496,7 +501,7 @@ def source_dir(name: str) -> Path:
     """The fetched copy of a pinned source that only tests use (`meow_hash`), for an
     include path. Stops with the fetch command when it is absent or does not match its hashes;
     nothing else stands in for it."""
-    spec = json.loads(MANIFEST.read_text())['sources'][name]
+    spec = load_manifest()['sources'][name]
     base = output_dir().parent / 'sources' / name / spec['revision']
     if not all((base / rel).is_file() and sha256_file(base / rel) == digest
                for rel, digest in spec['files'].items()):
@@ -542,7 +547,7 @@ def main() -> None:
                  f'(or cross-built for {", ".join(CROSS_PREFIXES)})')
     if plat.startswith('windows') and plat not in WINDOWS_TRIPLES and plat not in MINGW_PREFIXES:
         sys.exit(f'{plat}: not one of {", ".join([*WINDOWS_TRIPLES, *MINGW_PREFIXES])}')
-    manifest = json.loads(MANIFEST.read_text())
+    manifest = load_manifest()
     if args.fetch:
         for name in args.names:
             if name not in manifest['sources']:

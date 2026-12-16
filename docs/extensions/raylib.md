@@ -28,7 +28,7 @@ main :: () {
 
 ## Native library
 
-`jaic` links a static `libraylib` built from the pinned source (`raylib` in `tools/native/native-libs.json`) with OpenGL 3.3 and the bundled GLFW. It finds the archive through `JAIC_NATIVE_LIBS` or `target/native-libs/<platform>`. Release archives ship it in `native-libs/`. Build it for the host with:
+`jaic` links a static `libraylib` built from the pinned source (`raylib` in `tools/bindings/sources.json`) with OpenGL 3.3 and the bundled GLFW. It finds the archive through `JAIC_NATIVE_LIBS` or `target/native-libs/<platform>`. Release archives ship it in `native-libs/`. Build it for the host with:
 
 ```sh
 PYTHONPATH=tools python3 tools/native/build_native_libs.py raylib
@@ -48,5 +48,5 @@ PYTHONPATH=tools python3 tools/bindings/native/generate.py --module Raylib
 
 ## Changing it
 
-- Upgrade raylib: change the `raylib` pin and hash in `tools/native/native-libs.json`, replace `LICENSE.txt` if it changed, regenerate, and update the version in `tests/headless.jai`.
+- Upgrade raylib: change the `raylib` pin and hash in `tools/bindings/sources.json`, replace `LICENSE.txt` if it changed, regenerate, and update the version in `tests/headless.jai`.
 - Tests: `tests/headless.jai` links the library and calls procedures that need no window. `tests/window-check.jai` opens a window and draws; CI has no display, so it is only type-checked.

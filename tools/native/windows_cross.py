@@ -395,7 +395,7 @@ def verified_cross_host_bindings(directory, profiles, required, suffix):
         "tools/native_bindings/prepare_rpmalloc.py",
         "tools/native_bindings/rpmalloc_profiles.py",
         "tools/native_bindings/config.py",
-        "tools/native_bindings/dependencies.json",
+        "tools/bindings/sources.json",
         "stdlib/internal/bindings/rpmalloc-sdk/provenance.json",
         "stdlib/internal/bindings/rpmalloc-heaps/bridge.c",
         "stdlib/internal/bindings/rpmalloc-callbacks/bridge.c",
@@ -415,6 +415,7 @@ def verified_cross_host_bindings(directory, profiles, required, suffix):
             or ".." in path.parts
             or not (
                 name == "tools/native/build_ci_native_bindings.py"
+                or name == "tools/bindings/sources.json"
                 or name.startswith(
                     (
                         "tools/native_bindings/",

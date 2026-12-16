@@ -20,6 +20,7 @@ from toolkit.host import require_tool
 from repo_output import host_platform, shared_output_dir
 from toolkit.hashing import sha256_bytes, sha256_file
 from toolkit.repo import ROOT, cargo_target_dir
+from toolkit.upstream import Manifest
 
 PLAN = json.loads((ROOT / "tools/native/audio_native_plan.json").read_text())
 
@@ -124,7 +125,7 @@ def verify_object(path, entry):
 
 
 def opaque_decoder(out):
-    source = json.loads((ROOT / "tools/native/native-libs.json").read_text())["sources"]["stb"]
+    source = Manifest().pin("stb")
     cache = build_root() / "audio-native/official-c-dependencies"
     cache.mkdir(parents=True, exist_ok=True)
     for filename, destination in [("stb_vorbis.c", cache / "stb_vorbis.c"),

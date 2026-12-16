@@ -196,7 +196,7 @@ Generate_Bindings_Options :: struct #type_info_none {
     // keeps the cast. With `bind_function_like_macros`.
     function_like_macro_parameter_types: [..][2] string;
     // The functions a header defines `static`, as `static inline` helpers, have no symbol in the library. With a prefix,
-    // each is bound to a wrapper symbol named `<prefix><name>` instead, and [generate_static_wrappers] writes the C source
+    // each is bound to a wrapper symbol named `<prefix><name>` instead, and `generate_static_wrappers` writes the C source
     // of the wrappers, to compile into the library. The two options after it complete a wrapper's declaration: the
     // specifiers before its return type (`SDL_DECLSPEC` exports it) and the calling convention before its name (`SDLCALL`).
     //

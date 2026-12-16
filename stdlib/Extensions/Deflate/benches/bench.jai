@@ -7,7 +7,7 @@
 #import "stb_image_write";
 
 // A buffer goes back to the stb library that made it, since on Windows each has a static C runtime
-// with its own heap: stb_image_write's through the jai_stbiw_free that tools/native/native-libs.json
+// with its own heap: stb_image_write's through the jai_stbiw_free that tools/bindings/sources.json
 // adds to the library.
 write_library :: #library,system "stb_image_write";
 jai_stbiw_free :: (memory: *void) #foreign write_library;

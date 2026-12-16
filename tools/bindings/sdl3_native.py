@@ -20,6 +20,7 @@ from repo_output import output_dir
 from toolkit.hashing import sha256_bytes, sha256_file
 from toolkit.platforms import PLATFORMS
 from toolkit.repo import ROOT
+from toolkit.upstream import Manifest
 
 WINDOWS_ARTIFACTS = {
     "SDL3.lib": ("lib/SDL3-static.lib", "static"),
@@ -29,9 +30,7 @@ WINDOWS_ARTIFACTS = {
 
 
 def checked_archive(cache, offline=False):
-    source = json.loads((ROOT / "tools/native/native-libs.json").read_text())[
-        "sources"
-    ]["sdl3"]
+    source = Manifest().pin("sdl3")
     spec = source["archive"]
     cache.mkdir(parents=True, exist_ok=True)
     packed = cache / "SDL3-3.4.18.tar.gz"

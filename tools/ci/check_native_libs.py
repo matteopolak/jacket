@@ -4,10 +4,10 @@
     python3 tools/ci/check_native_libs.py --stdlib stdlib --platform linux-x64 [--native DIR]
 
 Scans `stdlib/` (not `tests/`) for `#library`, `#system_library`, `#foreign_library` and `#foreign_system_library`
-names and looks each up in tools/native/native-libs.json or in the `@native(<kind>)` note on the line that binds it
+names and looks each up in tools/bindings/sources.json or in the `@native(<kind>)` note on the line that binds it
 (docs/tools/native-libs.md, tools/native/provided_libs.py):
 
-- `libraries` (native-libs.json): built from pinned sources for the release (including the rpmalloc profile libraries).
+- `libraries` (sources.json): built from pinned sources for the release (including the rpmalloc profile libraries).
   With `--native`, its static archive must be in that directory (the archive's `native-libs/<platform>`),
   when the library is built for the platform. Its binding carries no note.
 - a note: `embedded` in `jaic`, `fetched` prebuilt (wgpu-native, whose archive must then be present), built into
@@ -43,7 +43,7 @@ def check(stdlib: Path, platform: str, native: Path | None, manifest: dict | Non
                             "note on the line that binds it")
             continue
         if provider.kind == "built" and name in declared:
-            problems.append(f"{path}: `{name}` is built by tools/native/native-libs.json and also declared "
+            problems.append(f"{path}: `{name}` is built by tools/bindings/sources.json and also declared "
                             f"`@native({declared[name].kind})`")
         if native is None:
             continue
