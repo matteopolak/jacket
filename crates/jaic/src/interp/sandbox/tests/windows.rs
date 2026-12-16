@@ -98,6 +98,57 @@ fn windows_file_round_trip() {
 }
 
 #[test]
+fn windows_set_end_of_file_cuts_and_extends_at_the_position() {
+    let mut h = host();
+    let name = wide("cut.txt");
+    let handle = call(
+        &mut h,
+        "CreateFileW",
+        &[name.as_ptr() as u64, 0x4000_0000, 0, 0, 2, 0x80, 0],
+    );
+    let mut done = 0u32;
+    let payload = b"abcdef";
+
+    call(
+        &mut h,
+        "WriteFile",
+        &[
+            handle,
+            payload.as_ptr() as u64,
+            payload.len() as u64,
+            &raw mut done as u64,
+            0,
+        ],
+    );
+    let mut size = 0u64;
+
+    // The end of file goes where the pointer is: two bytes, then past the old end.
+    call(&mut h, "SetFilePointerEx", &[handle, 2, 0, 0]);
+    assert_eq!(call(&mut h, "SetEndOfFile", &[handle]), 1);
+    call(&mut h, "GetFileSizeEx", &[handle, &raw mut size as u64]);
+    assert_eq!(size, 2);
+    call(&mut h, "SetFilePointerEx", &[handle, 5, 0, 0]);
+    assert_eq!(call(&mut h, "SetEndOfFile", &[handle]), 1);
+    call(&mut h, "GetFileSizeEx", &[handle, &raw mut size as u64]);
+    assert_eq!(size, 5);
+    assert_eq!(h.fs.files["/tmp/cut.txt"], b"ab\0\0\0");
+    assert_eq!(call(&mut h, "CloseHandle", &[handle]), 1);
+
+    // A closed handle fails with ERROR_INVALID_HANDLE.
+    assert_eq!(call(&mut h, "SetEndOfFile", &[handle]), 0);
+    assert_eq!(call(&mut h, "GetLastError", &[]), 6);
+
+    // A handle opened only for reading cannot be cut.
+    let reader = call(
+        &mut h,
+        "CreateFileW",
+        &[name.as_ptr() as u64, 0x8000_0000, 0, 0, 3, 0x80, 0],
+    );
+
+    assert_eq!(call(&mut h, "SetEndOfFile", &[reader]), 0);
+}
+
+#[test]
 #[allow(
     clippy::disallowed_methods,
     reason = "the sandbox's records are read back from host memory"

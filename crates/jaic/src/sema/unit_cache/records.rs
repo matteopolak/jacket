@@ -270,6 +270,13 @@ pub struct EntityRecord {
     pub order: u32,
     pub ordinal: u32,
     pub span: Option<SpanRecord>,
+    /// The whole statement that declares it, with the `;` that ends it, and the entity's
+    /// position among the names that statement declares. `None` for an entity the declaration
+    /// of another makes (the members of a `using` enum).
+    pub declaration: Option<SpanRecord>,
+    pub index: u32,
+    /// Declared without a type as an untyped literal (`X :: 5`).
+    pub untyped_const: bool,
     pub outcome: Outcome,
 }
 
@@ -284,6 +291,31 @@ pub enum ScopeSlot {
 pub struct FileRecord {
     /// Below the unit's entry folder, with `/` separators.
     pub path: String,
+    /// The file's top-level statements in order, each by the range to parse it again from.
+    pub statements: Vec<StatementRecord>,
+}
+
+/// One top-level statement of a file.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct StatementRecord {
+    /// The statement with the `;` that ends it.
+    pub range: SpanRecord,
+    pub kind: StatementKind,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum StatementKind {
+    /// A declaration: its entities are in the unit's entity records.
+    Declaration,
+    /// `#scope_file`, `#scope_export` or `#scope_module`: the visibility of what follows.
+    Scope(ScopeStatement),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ScopeStatement {
+    File,
+    Export,
+    Module,
 }
 
 /// Everything importers can reach in a unit, with no process-specific number in it.

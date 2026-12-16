@@ -98,24 +98,26 @@ load_site :: (site: *Site) -> error: string {
 
     if template_error.count > 0 return template_error;
 
-    prefix := tprint("%/", site.src);
-    out_prefix := tprint("%/", site.out);
-    paths := file_list(site.src, recursive = true);
+    // Files only, as paths below the source folder, in path order.
+    paths, listing_error, _ := list_directory(site.src, .{ recursive = true });
 
-    quick_sort(paths, compare);
+    defer free_listing(paths);
 
-    for paths {
-        if !begins_with(it, prefix) continue;
-        // The output folder may be inside the source folder.
-        if begins_with(it, out_prefix) continue;
+    if listing_error != .NONE return sprint("cannot read %", site.src);
 
-        relative := slice(it, prefix.count, it.count - prefix.count);
+    // The output folder may be inside the source folder.
+    out_prefix := tprint("%/", site.src);
+    inside := begins_with(site.out, out_prefix);
+    out_relative := ifx inside then slice(site.out, out_prefix.count, site.out.count - out_prefix.count) else "";
 
-        if is_private(relative) || is_directory(it) continue;
+    for relative: paths {
+        if inside && (relative == out_relative || begins_with(relative, tprint("%/", out_relative))) continue;
+        if is_private(relative) continue;
 
-        data, ok := read_entire_file(it);
+        path := tprint("%/%", site.src, relative);
+        data, ok := read_entire_file(path);
 
-        if !ok return sprint("cannot read %", it);
+        if !ok return sprint("cannot read %", path);
 
         if ends_with(relative, ".md") load_page(site, relative, data);
         else add_asset(*site.assets, relative, data);

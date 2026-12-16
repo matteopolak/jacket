@@ -18,6 +18,13 @@ create_native_menu :: (window: WT.Window_Type, items: [] Menu_Item) -> *Native_M
             return null;
         }
 
+        // With automatic enabling, AppKit asks the target before it shows a menu or runs a shortcut.
+        if Objc_Api.class_addMethod(target_class, Objc_Api.selector("validateMenuItem:"), cast(Objc_Api.IMP) validate_item, "c@:@") == 0 {
+            Objc_Api.objc_disposeClassPair(target_class);
+            target_class = null;
+            return null;
+        }
+
         Objc_Api.objc_registerClassPair(target_class);
     }
 
@@ -41,38 +48,62 @@ create_native_menu :: (window: WT.Window_Type, items: [] Menu_Item) -> *Native_M
     Cocoa_Window.argument_message(hide_item, "setTarget:", app);
     Cocoa_Window.release(application_menu);
 
-    for item, index: items {
-        // Group by title, including non-adjacent entries.
-        seen := false;
-        for earlier: 0..index - 1 if items[earlier].menu == item.menu seen = true;
-        if seen continue;
+    nodes := layout_menu(items);
 
+    defer free_layout(nodes);
+
+    // Menus are made first, so an entry can attach the submenu it names whatever order they were found in.
+    handles: [..] *void;
+
+    defer array_free(handles);
+    array_add(*handles, menu.handle);
+
+    for node, index: nodes if index > 0 {
         submenu := Cocoa_Window.result_message(Objc_Api.objc_getClass("NSMenu"), "new", *void);
 
-        Cocoa_Window.argument_message(submenu, "setTitle:", Cocoa_Window.native_string(item.menu));
-        Cocoa_Window.argument_message(submenu, "setAutoenablesItems:", cast(s8) 0);
-        top := add_item(menu.handle, item.menu, "", false);
+        Cocoa_Window.argument_message(submenu, "setTitle:", Cocoa_Window.native_string(node.title));
+        array_add(*handles, submenu);
+    }
 
-        Cocoa_Window.argument_message(top, "setSubmenu:", submenu);
+    track_items(menu, items);
 
-        for entry: items if entry.menu == item.menu {
-            key: string;
-            byte := entry.key + 32;
+    for node, index: nodes for entry : node.entries {
+        parent := handles[index];
 
-            if entry.key key = .{ 1, *byte };
+        if entry.submenu >= 0 {
+            top := add_item(parent, nodes[entry.submenu].title, "", false);
 
-            native := add_item(submenu, entry.title, key, true);
-
-            Cocoa_Window.argument_message(native, "setTarget:", menu.target);
-            Cocoa_Window.argument_message(native, "setTag:", cast(s64) entry.action);
-            mask: u64 = 1 << 20;
-            if entry.shift mask |= 1 << 17;
-
-            Cocoa_Window.argument_message(native, "setKeyEquivalentModifierMask:", mask);
+            Cocoa_Window.argument_message(top, "setSubmenu:", handles[entry.submenu]);
+            continue;
         }
 
-        Cocoa_Window.release(submenu);
+        item := items[entry.item];
+
+        if item.separator {
+            Cocoa_Window.argument_message(parent, "addItem:", Cocoa_Window.result_message(Objc_Api.objc_getClass("NSMenuItem"), "separatorItem", *void));
+            continue;
+        }
+
+        key: string;
+        byte := item.key + 32;
+
+        if item.key key = .{ 1, *byte };
+
+        native := add_item(parent, item.title, key, true);
+
+        Cocoa_Window.argument_message(native, "setTarget:", menu.target);
+        Cocoa_Window.argument_message(native, "setTag:", cast(s64) item.action);
+        mask: u64 = 1 << 20;
+        if item.shift mask |= 1 << 17;
+
+        Cocoa_Window.argument_message(native, "setKeyEquivalentModifierMask:", mask);
+        if item.checked Cocoa_Window.argument_message(native, "setState:", cast(s64) 1);
+
+        for *menu.states if it.action == item.action it.native = native;
     }
+
+    // Each parent item keeps its submenu.
+    for handles if it_index > 0 Cocoa_Window.release(it);
 
     register_menu(menu);
     Cocoa_Window.argument_message(app, "setMainMenu:", menu.handle);
@@ -145,6 +176,21 @@ add_item :: (menu: *void, title: string, key: string, action: bool) -> *void {
     if action selector = Objc_Api.selector("menuAction:");
 
     return send(menu, Objc_Api.selector("addItemWithTitle:action:keyEquivalent:"), Cocoa_Window.native_string(title), selector, Cocoa_Window.native_string(key));
+}
+
+show_checked :: (menu: *Native_Menu, state: *Item_State) {
+    if !state.native return;
+    Cocoa_Window.argument_message(state.native, "setState:", cast(s64) ifx state.checked then 1 else 0);
+}
+
+validate_item :: (target: *void, selector: *void, item: *void) -> s8 #c_call {
+    push_context,defer_pop;
+
+    action := cast(u16) Cocoa_Window.result_message(item, "tag", s64);
+
+    for menu: menus if menu.target == target return cast(s8) item_enabled(menu, action);
+
+    return 1;
 }
 
 menu_action :: (target: *void, selector: *void, sender: *void) #c_call {

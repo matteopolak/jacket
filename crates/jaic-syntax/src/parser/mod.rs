@@ -105,6 +105,83 @@ pub fn parse_file_stoppable(
 /// How many statements `parse_file_stoppable` parses between two questions to `stop`.
 pub const STOP_POLL_STATEMENTS: u32 = 256;
 
+/// Parses the one top-level statement in `text[range]`, the way [`parse_file_for_target`] (for a
+/// `target`) or [`parse_file`] (for none) parses it as part of the whole file: spans are offsets into `text`
+/// and name `file`, and with a `target` a procedure body stays unlexed until asked for. It is how a declaration
+/// a compiled unit remembers by its byte range is read again into another compilation's file.
+/// The range must hold exactly that statement, with the `;` that ends it, and no file-level `#if` around it.
+///
+/// ```
+/// use jaic_syntax::parser::{PlatformTarget, parse_decl_range};
+/// use jaic_syntax::source::FileId;
+///
+/// let target = PlatformTarget {
+///     os: "LINUX",
+///     cpu: "X64",
+/// };
+/// let text = "a :: 1;\nf :: () { g(); }\n".into();
+/// let stmt = parse_decl_range(FileId(3), &text, 8..25, Some(target)).unwrap();
+///
+/// assert_eq!(stmt.span.file, FileId(3));
+/// ```
+pub fn parse_decl_range(
+    file: FileId,
+    text: &std::sync::Arc<str>,
+    range: std::ops::Range<usize>,
+    target: Option<PlatformTarget>,
+) -> Result<Stmt, Diagnostic> {
+    let slice = &text[..range.end];
+
+    let Some(target) = target else {
+        let tokens = crate::lexer::lex_within(file, slice, range.clone(), true)?;
+        let mut parser = Parser::new(slice, tokens);
+        let parsed = parser.parse_stmt_recovering(None)?;
+
+        return match parsed {
+            Some(stmt) if parser.at_eof() => Ok(stmt),
+            _ => Err(not_one_statement(file, &range)),
+        };
+    };
+    let mut parser = Parser::with_tokens(
+        slice,
+        crate::lexer::LazyLexer::buffer(&slice[range.clone()]),
+        Literals::default(),
+    );
+
+    parser.platform = Some(target);
+    parser.feed = Some(Box::new(crate::lexer::LazyLexer::within(
+        file,
+        slice,
+        range.clone(),
+        target,
+    )));
+    parser.fill_ahead();
+    parser.deferred = Some(std::sync::Arc::new(deferred::BodySource::new(
+        text.clone(),
+        file,
+        Some(target),
+    )));
+
+    let parsed = parser.parse_stmt_recovering(None);
+
+    if let Some(error) = parser.finish_lexing() {
+        return Err(error);
+    }
+
+    match parsed? {
+        Some(stmt) if parser.at_eof() => Ok(stmt),
+        _ => Err(not_one_statement(file, &range)),
+    }
+}
+
+fn not_one_statement(file: FileId, range: &std::ops::Range<usize>) -> Diagnostic {
+    Diagnostic::new(
+        Code::ParseExpectedToken,
+        Span::new(file, range.start, range.end),
+        "the range does not hold exactly one statement".to_string(),
+    )
+}
+
 /// `parse_file`, for a library file whose dead file-level `#if` branches need be neither
 /// lexed nor parsed (see [`PlatformTarget`]), and whose procedure bodies are parsed on first
 /// use ([`ast::ProcLit::body`](crate::ast::ProcLit::body)).

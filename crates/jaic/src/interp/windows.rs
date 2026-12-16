@@ -30,6 +30,7 @@ pub(super) trait WindowsBackend {
     fn canonical(&self, fd: i64) -> Option<String>;
     fn contents(&self, fd: i64) -> Option<Vec<u8>>;
     fn flush(&mut self, fd: i64) -> Result<(), u64>;
+    fn truncate_fd(&mut self, fd: i64, length: i64) -> Result<(), u64>;
     fn copy_file(&mut self, from: &str, to: &str) -> Result<(), u64>;
     fn hard_link(&mut self, from: &str, to: &str) -> Result<(), u64>;
     fn cwd(&self) -> String;
@@ -454,6 +455,18 @@ impl WindowsCalls {
                     return Some(self.fail(ERROR_INVALID_HANDLE));
                 };
                 let result = backend.flush(fd);
+
+                self.win_result(result)
+            }
+            // Cuts or extends the file at the handle's current position.
+            WinFn::SetEndOfFile => {
+                let Some(fd) = self.handle_fd(backend, arg(0)) else {
+                    return Some(self.fail(ERROR_INVALID_HANDLE));
+                };
+                let result = match backend.seek(fd, 0, 1) {
+                    Some(position) => backend.truncate_fd(fd, position),
+                    None => Err(EBADF),
+                };
 
                 self.win_result(result)
             }

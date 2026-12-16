@@ -161,7 +161,7 @@ model_open :: (model: *Model, path: string) -> bool {
 
         if newline < 0 {
             recovery := tprint("%.recover", path);
-            if !write_entire_file(recovery, slice(data, 0, at)) || !atomic_file_replace_or_just_rename_if_destination_file_does_not_exist(recovery, path) return false;
+            if !write_entire_file(recovery, slice(data, 0, at)) || !replace_file(recovery, path) return false;
             break;
         }
 

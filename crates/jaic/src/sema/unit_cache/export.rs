@@ -7,10 +7,13 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
+use jaic_syntax::ast;
+
 use super::records::{
     Answer, ArrayShape, DiagnosticRecord, EntityRecord, EntityRef, FieldRecord, FileRecord,
-    Outcome, ParamRecord, ProcShape, ScopeSlot, SignatureRecord, SpanRecord, SymValue,
-    TemplateKind, TemplateShape, TypeRecord, TypeRef, UnitRecords, UnitRef, WideFloatKind,
+    Outcome, ParamRecord, ProcShape, ScopeSlot, ScopeStatement, SignatureRecord, SpanRecord,
+    StatementKind, StatementRecord, SymValue, TemplateKind, TemplateShape, TypeRecord, TypeRef,
+    UnitRecords, UnitRef, WideFloatKind,
 };
 use crate::diagnostics::{Diagnostic, Severity};
 use crate::fxhash::HashMap;
@@ -82,7 +85,7 @@ pub fn export_unit(
     compiler.export_records(module)
 }
 
-fn unit_name(entry: &Path) -> String {
+pub(super) fn unit_name(entry: &Path) -> String {
     let stem = entry.file_stem().map(|s| s.to_string_lossy().into_owned());
 
     match stem.as_deref() {
@@ -144,13 +147,14 @@ impl Compiler {
         let module_scope = data.scope;
         let mut file_records = Vec::new();
 
-        for &file in &files {
+        for (at, &file) in files.iter().enumerate() {
             let path = self
                 .src
                 .sources
                 .try_get(file)
                 .map(|f| f.path.to_path())
-                .unwrap_or_default();
+                .unwrap_or_default()
+                .to_path_buf();
             let below = match path.strip_prefix(&dir) {
                 Ok(below) => below.to_string_lossy().replace('\\', "/"),
                 Err(_) => path
@@ -159,8 +163,11 @@ impl Compiler {
                     .unwrap_or_default(),
             };
 
+            let statements = self.statement_records(file, &path, at)?;
+
             file_records.push(FileRecord {
                 path: below,
+                statements,
             });
         }
 
@@ -289,6 +296,9 @@ impl Compiler {
                 Err(diagnostic) => Outcome::Failed(self.diagnostic_record(&writer, &diagnostic)?),
             };
 
+            let (declaration, index, untyped_const) =
+                self.declaration_record(id, &file_records, &writer.files)?;
+
             entities.push(EntityRecord {
                 name,
                 scope: slot,
@@ -297,6 +307,9 @@ impl Compiler {
                 order: rank,
                 ordinal,
                 span: writer.span(span),
+                declaration,
+                index,
+                untyped_const,
                 outcome,
             });
         }
@@ -315,6 +328,126 @@ impl Compiler {
             entities,
             nested_types,
         })
+    }
+
+    /// The top-level statements of one file, each by the range to parse it again from. Only
+    /// declarations and scope statements are written: any other statement has effects the
+    /// records do not replay yet, so the unit is not exported.
+    fn statement_records(
+        &mut self,
+        file: crate::sema::FileId,
+        path: &Path,
+        at: usize,
+    ) -> Result<Vec<StatementRecord>, ExportError> {
+        let target = self.library_platform(path);
+        let text = self.src.sources.get(file).text.clone();
+        let tree = match target {
+            Some(target) => crate::parser::parse_file_for_target(file, &text, target),
+            None => crate::parser::parse_file(file, &text),
+        }
+        .map_err(|d| ExportError::Unit(Box::new(d)))?;
+        let mut out = Vec::new();
+
+        if !tree.lenient.is_empty() {
+            return Err(ExportError::Unsupported(
+                "constructs the parser reads only leniently".into(),
+            ));
+        }
+
+        for stmt in &tree.stmts {
+            let kind = match &stmt.kind {
+                ast::StmtKind::Decl(decl) => {
+                    if decl.using && decl.names.iter().any(|n| n.name.as_str() == "_") {
+                        return Err(ExportError::Unsupported("`using _ ::`".into()));
+                    }
+
+                    StatementKind::Declaration
+                }
+                ast::StmtKind::Scope(kind) => StatementKind::Scope(match kind {
+                    ast::ScopeKind::File => ScopeStatement::File,
+                    ast::ScopeKind::Export => ScopeStatement::Export,
+                    ast::ScopeKind::Module => ScopeStatement::Module,
+                }),
+                ast::StmtKind::Empty => continue,
+                _ => {
+                    return Err(ExportError::Unsupported(
+                        "a top-level statement that is not a declaration".into(),
+                    ));
+                }
+            };
+
+            // The statement's span stops before its `;`: the range to read it again takes it.
+            let (start, mut end) = (stmt.span.start as usize, stmt.span.end as usize);
+
+            while text[end..].starts_with([' ', '\t']) {
+                end += 1;
+            }
+
+            if text[end..].starts_with(';') {
+                end += 1;
+            } else {
+                end = stmt.span.end as usize;
+            }
+
+            if kind == StatementKind::Declaration
+                && let Err(error) = crate::parser::parse_decl_range(file, &text, start..end, target)
+            {
+                return Err(ExportError::Unit(Box::new(error)));
+            }
+
+            out.push(StatementRecord {
+                range: SpanRecord {
+                    file: at as u32,
+                    start: start as u32,
+                    end: end as u32,
+                },
+                kind,
+            });
+        }
+
+        Ok(out)
+    }
+
+    /// The statement that declares entity `id`, its position among that statement's names, and
+    /// whether it is an untyped constant.
+    fn declaration_record(
+        &self,
+        id: EntityId,
+        files: &[FileRecord],
+        ids: &[crate::sema::FileId],
+    ) -> Result<(Option<SpanRecord>, u32, bool), ExportError> {
+        let e = self.entity(id);
+        let EntityKind::Decl {
+            decl,
+            index,
+        } = &e.kind
+        else {
+            return Ok((None, 0, e.untyped_const));
+        };
+
+        // A member alias of a `using` enum is made by the enum's declaration.
+        if decl.span == e.span {
+            return Ok((None, *index as u32, e.untyped_const));
+        }
+
+        for (at, file) in files.iter().enumerate() {
+            for stmt in &file.statements {
+                let r = stmt.range;
+
+                if stmt.kind == StatementKind::Declaration
+                    && ids.get(at) == Some(&decl.span.file)
+                    && r.start <= decl.span.start
+                    && decl.span.end <= r.end
+                {
+                    return Ok((Some(r), *index as u32, e.untyped_const));
+                }
+            }
+        }
+
+        Err(ExportError::Unsupported(format!(
+            "a declaration of `{}` outside the unit's top-level statements",
+            e.name.as_str()
+        )))
     }
 
     fn unserializable(&mut self, writer: &Writer, detail: String) -> ExportError {

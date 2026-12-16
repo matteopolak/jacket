@@ -4,7 +4,6 @@
 
 Game_Server :: struct {
     db: Database;
-    tokens: Token_Source;
     started_ms: s64;
 }
 
@@ -63,7 +62,10 @@ create_account :: (body: Json(New_Account), server: *State(Game_Server)) -> Resp
 
     defer give_back(*server.db, connection);
 
-    token := make_token(*server.tokens);
+    token, generated := make_token();
+
+    if !generated return .{}, internal_error("cannot generate a token");
+
     result, pg_error := Pg.query_dynamic(connection, "insert into accounts (name, token) values ($1, $2) returning id", name, token);
 
     defer Pg.free(*result);

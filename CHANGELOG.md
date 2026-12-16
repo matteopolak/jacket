@@ -25,6 +25,13 @@ UI signals.
 - `show` and `each` build and free dynamic structure, `after` sets a timer, and `bind` ties any node property to signals.
 - `Basic` has `U128` arithmetic, comparisons and shifts.
 
+Files that survive a power cut.
+
+- `Extensions/File_Ops` has `file_truncate`, `file_sync`, `sync_directory` and an atomic `replace_file`; the interpreter's sandboxed files and `Extensions/Wasi_Runtime` answer them too.
+- `Extensions/Directory_List` lists a folder as sorted relative paths, can stop early and says why a listing failed.
+- `Extensions/Md5` gives MD5 as 16 raw bytes with `md5_begin`, `md5_update` and `md5_finish`.
+- `Extensions/Environment` has `temp_directory`: `TMPDIR`, then `TEMP`, then the platform default.
+
 #### Language and compiler
 
 Compile-time code catches heap overruns.

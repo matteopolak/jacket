@@ -3,48 +3,78 @@ create_native_menu :: (window: WT.Window_Type, items: [] Menu_Item) -> *Native_M
     if !window || !items.count || !valid_menu(items) return null;
     for installed: menus if installed.window == window return null;
 
-    handle := W.CreateMenu();
-    if !handle return null;
-
     menu := New(Native_Menu);
     menu.window = window;
-    menu.handle = handle;
     accelerators: [..] W.ACCEL;
 
     defer array_free(accelerators);
 
-    for item, index: items {
-        seen := false;
-        for earlier: 0..index - 1 if items[earlier].menu == item.menu seen = true;
-        if seen continue;
+    nodes := layout_menu(items);
 
-        submenu := W.CreatePopupMenu();
-        title := Text.to_utf16(item.menu);
+    defer free_layout(nodes);
 
-        defer free(title);
+    // Every menu is made before any entry is added, so an entry can attach the submenu it names.
+    handles: [..] W.HMENU;
+    attached: [..] bool;
 
-        if !submenu || !title || W.AppendMenuW(handle, W.MF_POPUP, cast(u64) submenu, title) == 0 {
-            if submenu W.DestroyMenu(submenu);
-            W.DestroyMenu(handle);
+    defer array_free(handles);
+    defer array_free(attached);
+
+    for nodes {
+        created := ifx it_index == 0 then W.CreateMenu() else W.CreatePopupMenu();
+
+        array_add(*handles, created);
+        array_add(*attached, it_index == 0);
+
+        if !created {
+            discard_menus(handles, attached);
             free(menu);
             return null;
         }
+    }
 
-        for entry: items if entry.menu == item.menu {
-            label := entry.title;
-            if entry.key label = tprint("%\tCtrl+%%", label, ifx entry.shift then "Shift+" else "", string.{ 1, *entry.key });
+    handle := handles[0];
+
+    menu.handle = handle;
+    track_items(menu, items);
+
+    for node, index: nodes for entry : node.entries {
+        parent := handles[index];
+        ok := false;
+
+        if entry.submenu >= 0 {
+            title := Text.to_utf16(nodes[entry.submenu].title);
+
+            defer free(title);
+
+            ok = title && W.AppendMenuW(parent, W.MF_POPUP, cast(u64) handles[entry.submenu], title) != 0;
+            if ok attached[entry.submenu] = true;
+        } else if items[entry.item].separator {
+            ok = W.AppendMenuW(parent, W.MF_SEPARATOR, 0, null) != 0;
+        } else {
+            entry_item := items[entry.item];
+            label := entry_item.title;
+
+            if entry_item.key label = tprint("%\tCtrl+%%", label, ifx entry_item.shift then "Shift+" else "", string.{ 1, *entry_item.key });
 
             wide := Text.to_utf16(label);
 
             defer free(wide);
 
-            if !wide || W.AppendMenuW(submenu, 0, entry.action, wide) == 0 {
-                W.DestroyMenu(handle);
-                free(menu);
-                return null;
-            }
+            ok = wide && W.AppendMenuW(parent, ifx entry_item.checked then W.MF_CHECKED else 0, entry_item.action, wide) != 0;
 
-            if entry.key array_add(*accelerators, .{ fVirt = cast(u8) (W.FVIRTKEY | W.FCONTROL | (ifx entry.shift then W.FSHIFT else 0)), key = entry.key, cmd = entry.action });
+            if ok {
+                for *menu.states if it.action == entry_item.action it.parent = parent;
+
+                if entry_item.key array_add(*accelerators, .{ fVirt = cast(u8) (W.FVIRTKEY | W.FCONTROL | (ifx entry_item.shift then W.FSHIFT else 0)), key = entry_item.key, cmd = entry_item.action });
+            }
+        }
+
+        if !ok {
+            discard_menus(handles, attached);
+            free_states(menu);
+            free(menu);
+            return null;
         }
     }
 
@@ -52,6 +82,7 @@ create_native_menu :: (window: WT.Window_Type, items: [] Menu_Item) -> *Native_M
         menu.accelerators = W.CreateAcceleratorTableW(accelerators.data, cast(s32) accelerators.count);
         if !menu.accelerators {
             W.DestroyMenu(handle);
+            free_states(menu);
             free(menu);
             return null;
         }
@@ -61,8 +92,11 @@ create_native_menu :: (window: WT.Window_Type, items: [] Menu_Item) -> *Native_M
 
     if W.SetMenu(window, handle) == 0 {
         if menu.accelerators W.DestroyAcceleratorTable(menu.accelerators);
+
         W.DestroyMenu(handle);
+        free_states(menu);
         free(menu);
+
         return null;
     }
 
@@ -71,6 +105,7 @@ create_native_menu :: (window: WT.Window_Type, items: [] Menu_Item) -> *Native_M
         W.DestroyMenu(handle);
         if menu.accelerators W.DestroyAcceleratorTable(menu.accelerators);
 
+        free_states(menu);
         free(menu);
 
         return null;
@@ -94,9 +129,30 @@ destroy_native_menu :: (menu: *Native_Menu) {
     unregister_menu(menu);
 }
 
+// Destroys the menus a failed creation made: those inside the menu bar go with it, the others one by one.
+discard_menus :: (handles: [] W.HMENU, attached: [] bool) {
+    for handles if it && it_index > 0 && !attached[it_index] W.DestroyMenu(it);
+    if handles[0] W.DestroyMenu(handles[0]);
+}
+
+// Runs the predicates, so the entries a menu shows, or a shortcut would run, are enabled as the program says. `popup`
+// limits it to the entries of one menu; null runs every predicate.
+refresh_enabled :: (menu: *Native_Menu, popup: W.HMENU) {
+    for state: menu.states if state.enabled && (!popup || state.parent == popup) {
+        W.EnableMenuItem(state.parent, state.action, cast(u32) (W.MF_BYCOMMAND | ifx state.enabled(state.action) then W.MF_ENABLED else W.MF_GRAYED));
+    }
+}
+
+show_checked :: (menu: *Native_Menu, state: *Item_State) {
+    if !state.parent return;
+    W.CheckMenuItem(state.parent, state.action, cast(u32) (W.MF_BYCOMMAND | ifx state.checked then W.MF_CHECKED else W.MF_UNCHECKED));
+}
+
 // Called before TranslateMessage; consumed accelerators must not also become keyboard/text input.
 translate_accelerator :: (message: *W.MSG) -> bool {
     for menu: menus if message.hwnd == menu.window && menu.accelerators {
+        // A disabled entry's shortcut does nothing, so the entries are brought up to date before a key is looked up.
+        if message.message == W.WM_KEYDOWN || message.message == W.WM_SYSKEYDOWN refresh_enabled(menu, null);
         if W.TranslateAcceleratorW(menu.window, menu.accelerators, message) != 0 return true;
     }
 

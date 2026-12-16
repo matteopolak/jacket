@@ -6,9 +6,7 @@ F :: #import "File";
 
 // Two font files that share a name and sit in different folders are two fonts.
 main :: () {
-    base := environment_variable("TMPDIR");
-    if base == "" base = environment_variable("TEMP");
-    if base == "" base = "/tmp";
+    base := temp_directory();
 
     stamp, _ := to_milliseconds(current_time_monotonic());
     root := sprint("%/simp-font-cache-%", base, stamp);

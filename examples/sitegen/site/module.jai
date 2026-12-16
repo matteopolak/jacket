@@ -14,6 +14,7 @@
 #import "String";
 #import "File";
 #import "File_Utilities";
+#import "Extensions/Directory_List";
 #import "Hash_Table";
 #import "Sort";
 #import "Xar";

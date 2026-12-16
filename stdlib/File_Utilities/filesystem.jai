@@ -4,9 +4,7 @@
 // ```jai
 // #import "Extensions/Environment";
 // #import "File";
-// base := environment_variable("TMPDIR");
-// if base == "" base = environment_variable("TEMP");
-// if base == "" base = "/tmp";
+// base := temp_directory();
 // root := tprint("%/jai-doc-is-directory", base);
 // file := tprint("%/file", root);
 // defer {
@@ -56,9 +54,7 @@ is_directory :: (path: string) -> bool, success: bool {
 // ```jai
 // #import "Extensions/Environment";
 // #import "File";
-// base := environment_variable("TMPDIR");
-// if base == "" base = environment_variable("TEMP");
-// if base == "" base = "/tmp";
+// base := temp_directory();
 // root := tprint("%/jai-doc-visit-files", base);
 // defer {
 //     file_delete(tprint("%/top", root));
@@ -107,9 +103,7 @@ visit_files :: (dir_name: string, recursive: bool, user_data: $T, proc: (info: *
 // ```jai
 // #import "Extensions/Environment";
 // #import "File";
-// base := environment_variable("TMPDIR");
-// if base == "" base = environment_variable("TEMP");
-// if base == "" base = "/tmp";
+// base := temp_directory();
 // path := tprint("%/jai-doc-exists.txt", base);
 // defer file_delete(path);
 // assert(!file_exists(path));
@@ -137,9 +131,7 @@ file_exists :: (path: string) -> bool {
 // ```jai
 // #import "Extensions/Environment";
 // #import "File";
-// base := environment_variable("TMPDIR");
-// if base == "" base = environment_variable("TEMP");
-// if base == "" base = "/tmp";
+// base := temp_directory();
 // path := tprint("%/jai-doc-modtime.txt", base);
 // defer file_delete(path);
 //
@@ -170,9 +162,7 @@ file_modtime_and_size :: (file_path: string) -> (modtime: Apollo_Time, size: s64
 // ```jai
 // #import "Extensions/Environment";
 // #import "File";
-// base := environment_variable("TMPDIR");
-// if base == "" base = environment_variable("TEMP");
-// if base == "" base = "/tmp";
+// base := temp_directory();
 // path := tprint("%/jai-doc-file-modtime.txt", base);
 // defer file_delete(path);
 // assert(write_entire_file(path, "x"));
@@ -195,9 +185,7 @@ file_modtime :: (file_path: string) -> (modtime: Apollo_Time, file_exists: bool)
 // ```jai
 // #import "Extensions/Environment";
 // #import "File";
-// base := environment_variable("TMPDIR");
-// if base == "" base = environment_variable("TEMP");
-// if base == "" base = "/tmp";
+// base := temp_directory();
 // source := tprint("%/jai-doc-copy-source.txt", base);
 // dest := tprint("%/jai-doc-copy-dest.txt", base);
 // defer {
@@ -261,9 +249,7 @@ copy_file :: (source: string, dest: string, silent := true) -> bool {
 // ```jai
 // #import "Extensions/Environment";
 // #import "File";
-// base := environment_variable("TMPDIR");
-// if base == "" base = environment_variable("TEMP");
-// if base == "" base = "/tmp";
+// base := temp_directory();
 // current := tprint("%/jai-doc-replace.txt", base);
 // fresh := tprint("%/jai-doc-replace.new", base);
 // defer {
@@ -295,9 +281,7 @@ atomic_file_replace_or_just_rename_if_destination_file_does_not_exist :: (old_fi
 // ```jai
 // #import "Extensions/Environment";
 // #import "File";
-// base := environment_variable("TMPDIR");
-// if base == "" base = environment_variable("TEMP");
-// if base == "" base = "/tmp";
+// base := temp_directory();
 // root := tprint("%/jai-doc-file-list", base);
 // defer {
 //     file_delete(tprint("%/a.txt", root));
@@ -344,9 +328,7 @@ file_list :: (path: string, recursive := false, follow_directory_symlinks := tru
 // ```jai
 // #import "Extensions/Environment";
 // #import "File";
-// base := environment_variable("TMPDIR");
-// if base == "" base = environment_variable("TEMP");
-// if base == "" base = "/tmp";
+// base := temp_directory();
 // source := tprint("%/jai-doc-copy-tree", base);
 // dest := tprint("%/jai-doc-copy-tree-copy", base);
 // defer {

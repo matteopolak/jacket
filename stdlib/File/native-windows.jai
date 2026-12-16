@@ -28,9 +28,7 @@ File :: struct {
 //
 // ```jai,only(windows)
 // #import "Extensions/Environment";
-// base := environment_variable("TMPDIR");
-// if base == "" base = environment_variable("TEMP");
-// if base == "" base = "/tmp";
+// base := temp_directory();
 // path := tprint("%/jai-doc-file-open.txt", base);
 // defer file_delete(path);
 //
@@ -93,9 +91,7 @@ is_valid :: (file: File) -> bool {
 //
 // ```jai,only(windows)
 // #import "Extensions/Environment";
-// base := environment_variable("TMPDIR");
-// if base == "" base = environment_variable("TEMP");
-// if base == "" base = "/tmp";
+// base := temp_directory();
 // path := tprint("%/jai-doc-close.bin", base);
 // defer file_delete(path);
 // assert(write_entire_file(path, "x"));
@@ -125,9 +121,7 @@ file_close :: (file: *File) {
 //
 // ```jai,only(windows)
 // #import "Extensions/Environment";
-// base := environment_variable("TMPDIR");
-// if base == "" base = environment_variable("TEMP");
-// if base == "" base = "/tmp";
+// base := temp_directory();
 // path := tprint("%/jai-doc-file-read.bin", base);
 // defer file_delete(path);
 //
@@ -176,9 +170,7 @@ file_read :: (f: File, vdata: *void, bytes_to_read: s64) -> (success: bool, tota
 //
 // ```jai,only(windows)
 // #import "Extensions/Environment";
-// base := environment_variable("TMPDIR");
-// if base == "" base = environment_variable("TEMP");
-// if base == "" base = "/tmp";
+// base := temp_directory();
 // path := tprint("%/jai-doc-write-bytes.bin", base);
 // defer file_delete(path);
 // file, ok := file_open(path, for_writing = true);
@@ -211,9 +203,7 @@ file_write :: (file: *File, data: *void, length: s64) -> bool {
 //
 // ```jai,only(windows)
 // #import "Extensions/Environment";
-// base := environment_variable("TMPDIR");
-// if base == "" base = environment_variable("TEMP");
-// if base == "" base = "/tmp";
+// base := temp_directory();
 // path := tprint("%/jai-doc-flush.bin", base);
 // defer file_delete(path);
 // file, ok := file_open(path, for_writing = true);
@@ -234,9 +224,7 @@ file_flush :: (file: File) -> bool {
 //
 // ```jai,only(windows)
 // #import "Extensions/Environment";
-// base := environment_variable("TMPDIR");
-// if base == "" base = environment_variable("TEMP");
-// if base == "" base = "/tmp";
+// base := temp_directory();
 // path := tprint("%/jai-doc-length.bin", base);
 // defer file_delete(path);
 // assert(write_entire_file(path, "abcdef"));
@@ -259,9 +247,7 @@ file_length :: (file: File) -> s64, bool {
 //
 // ```jai,only(windows)
 // #import "Extensions/Environment";
-// base := environment_variable("TMPDIR");
-// if base == "" base = environment_variable("TEMP");
-// if base == "" base = "/tmp";
+// base := temp_directory();
 // path := tprint("%/jai-doc-position.bin", base);
 // defer file_delete(path);
 // assert(write_entire_file(path, "abcdef"));
@@ -289,9 +275,7 @@ file_current_position :: (f: File) -> s64, bool {
 //
 // ```jai,only(windows)
 // #import "Extensions/Environment";
-// base := environment_variable("TMPDIR");
-// if base == "" base = environment_variable("TEMP");
-// if base == "" base = "/tmp";
+// base := temp_directory();
 // path := tprint("%/jai-doc-file-seek.bin", base);
 // defer file_delete(path);
 //
@@ -330,9 +314,7 @@ file_seek :: (file: File, pos: s64, type: Seek_Type) -> (success: bool) {
 //
 // ```jai,only(windows)
 // #import "Extensions/Environment";
-// base := environment_variable("TMPDIR");
-// if base == "" base = environment_variable("TEMP");
-// if base == "" base = "/tmp";
+// base := temp_directory();
 // path := tprint("%/jai-doc-set-position.bin", base);
 // defer file_delete(path);
 // assert(write_entire_file(path, "abcdef"));
@@ -354,9 +336,7 @@ file_set_position :: (f: File, pos: s64) -> bool {
 //
 // ```jai,only(windows)
 // #import "Extensions/Environment";
-// base := environment_variable("TMPDIR");
-// if base == "" base = environment_variable("TEMP");
-// if base == "" base = "/tmp";
+// base := temp_directory();
 // path := tprint("%/jai-doc-delete.bin", base);
 // defer file_delete(path);
 // assert(write_entire_file(path, "x"));
@@ -376,9 +356,7 @@ file_delete :: (filename: string) -> bool {
 //
 // ```jai,only(windows)
 // #import "Extensions/Environment";
-// base := environment_variable("TMPDIR");
-// if base == "" base = environment_variable("TEMP");
-// if base == "" base = "/tmp";
+// base := temp_directory();
 // path := tprint("%/jai-doc-move.bin", base);
 // defer file_delete(path);
 // to := tprint("%.moved", path);
@@ -408,9 +386,7 @@ file_move :: (name_old: string, name_new: string) -> bool {
 //
 // ```jai,only(windows)
 // #import "Extensions/Environment";
-// base := environment_variable("TMPDIR");
-// if base == "" base = environment_variable("TEMP");
-// if base == "" base = "/tmp";
+// base := temp_directory();
 // path := tprint("%/jai-doc-link.bin", base);
 // defer file_delete(path);
 // other := tprint("%.link", path);
@@ -438,9 +414,7 @@ file_link :: (link: string, filepath: string) -> bool {
 //
 // ```jai,only(windows)
 // #import "Extensions/Environment";
-// base := environment_variable("TMPDIR");
-// if base == "" base = environment_variable("TEMP");
-// if base == "" base = "/tmp";
+// base := temp_directory();
 // path := tprint("%/jai-doc-rmdir.bin", base);
 // defer file_delete(path);
 // directory := tprint("%.dir", path);
@@ -461,9 +435,7 @@ delete_directory :: (dirname: string) -> bool {
 //
 // ```jai,only(windows)
 // #import "Extensions/Environment";
-// base := environment_variable("TMPDIR");
-// if base == "" base = environment_variable("TEMP");
-// if base == "" base = "/tmp";
+// base := temp_directory();
 // root := tprint("%/jai-doc-make-directory", base);
 // leaf := tprint("%/a/b", root);
 // defer {

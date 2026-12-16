@@ -21,7 +21,7 @@ pub(in crate::sema) enum FileLoadState {
 }
 
 impl Compiler {
-    fn read_source(&mut self, path: &Path, span: Span) -> Result<FileId> {
+    pub(in crate::sema) fn read_source(&mut self, path: &Path, span: Span) -> Result<FileId> {
         let Some(bytes) = self.src.fs.read(path) else {
             return Err(Box::new(self.src.unreadable_file(path, span)));
         };
@@ -200,7 +200,10 @@ impl Compiler {
     /// The platform to read `path` for when it belongs to the standard library, whose dead
     /// file-level `#if` branches are then skipped while parsing. User code is parsed in full, so
     /// a syntax error in code the target does not build is still reported.
-    fn library_platform(&mut self, path: &Path) -> Option<crate::parser::PlatformTarget> {
+    pub(in crate::sema) fn library_platform(
+        &mut self,
+        path: &Path,
+    ) -> Option<crate::parser::PlatformTarget> {
         let stdlib = self.options.stdlib_root()?.to_path_buf();
 
         if !path.starts_with(self.src.canon(&stdlib)) {

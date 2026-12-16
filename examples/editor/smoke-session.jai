@@ -58,8 +58,7 @@ read_text :: (path: string) -> string {
 }
 
 run_smoke :: (gpu_frame: bool = false) {
-    base := environment_variable("TMPDIR");
-    if !base.count base = "/tmp";
+    base := temp_directory();
 
     root := tprint("%/jacket-editor-smoke-%", base, to_milliseconds(current_time_monotonic()));
 

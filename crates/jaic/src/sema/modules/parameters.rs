@@ -80,7 +80,7 @@ impl Compiler {
     }
 
     /// Give a module instance's not-yet-used program parameters the values imports set.
-    pub(super) fn apply_program_params(&mut self, module: ModuleId) {
+    pub(in crate::sema) fn apply_program_params(&mut self, module: ModuleId) {
         let Some(path) = self.ns.modules[module.0 as usize].path.clone() else {
             return;
         };

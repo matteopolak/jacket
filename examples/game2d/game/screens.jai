@@ -171,11 +171,14 @@ game_run :: (game: *Game) {
         accumulator += min(frame_time, 0.25);
         game.time += frame_time;
 
-        update_window_events();
+        Desktop.update_events();
 
         for events_this_frame {
             if it.type == .QUIT game.quit = true;
         }
+
+        // Simp re-reads the window's size and scale only when one of them changed.
+        if get_window_resizes().count || Desktop.scale_events.count update_window(game.renderer.window);
 
         update_gamepad();
 

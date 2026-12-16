@@ -36,7 +36,11 @@ their path, so the import says the code is jaic-only:
 | `#import "Extensions/Frame_Arena";` | Fixed-capacity per-frame arenas, including a double-frame pair ([docs](../../docs/extensions/frame-arena.md)) |
 | `#import "Extensions/Stack_Allocator";` | A last-in, first-out allocator with `mark` and `rewind` ([docs](../../docs/extensions/stack-allocator.md)) |
 | `#import "Extensions/Simple_Package";` | `free_package`, which releases a `Simple_Package` `Load_Package` after `init_from_file` ([docs](../../docs/extensions/simple-package.md)) |
+| `#import "Extensions/Android_App";` | The window, assets and system log of an Android native activity, on top of `Android` ([docs](../../docs/extensions/android-app.md)) |
 | `#import "Extensions/File_Map";` | `unmap_entire_file`, which releases what `File`'s `map_entire_file_start` returned ([docs](../../docs/extensions/file-map.md)) |
+| `#import "Extensions/File_Ops";` | `file_truncate`, `file_sync`, `sync_directory` and an atomic `replace_file` ([docs](../../docs/extensions/file-ops.md)) |
+| `#import "Extensions/Directory_List";` | Sorted, relative folder listings that can stop early and report why they failed ([docs](../../docs/extensions/directory-list.md)) |
+| `#import "Extensions/Md5";` | MD5 as a raw 16-byte digest, with `md5_begin`, `md5_update` and `md5_finish` ([docs](../../docs/extensions/md5.md)) |
 | `#import "Extensions/Hash_Map";` | An opt-in hash map that stores each key once and probes sixteen slots per step (`Map.insert`, `find`, `get`, `entry`, `delete`) |
 | `#import "Extensions/Jai_Format";` | The Jai source formatter behind `jaifmt` (text in, text out) |
 | `#import "Extensions/Web";` | Compile-time HTML components, reusable page buffers, concurrent static-site writing and internal-link checks |

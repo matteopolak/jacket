@@ -5,6 +5,8 @@
 #[cfg(unix)]
 #[path = "android_apk.rs"]
 mod android_apk;
+#[path = "android_check.rs"]
+mod android_check;
 #[path = "assert_output.rs"]
 mod assert_output;
 #[path = "board_tests.rs"]

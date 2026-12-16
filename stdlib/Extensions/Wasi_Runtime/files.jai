@@ -15,6 +15,8 @@
 
 wasi_fd_close :: (fd: s32) -> s32 #foreign wasi "fd_close";
 wasi_fd_seek :: (fd: s32, offset: s64, whence: s32, position: u32) -> s32 #foreign wasi "fd_seek";
+wasi_fd_sync :: (fd: s32) -> s32 #foreign wasi "fd_sync";
+wasi_fd_filestat_set_size :: (fd: s32, size: u64) -> s32 #foreign wasi "fd_filestat_set_size";
 wasi_fd_filestat_get :: (fd: s32, result: u32) -> s32 #foreign wasi "fd_filestat_get";
 wasi_fd_readdir :: (fd: s32, buffer: u32, buffer_bytes: u32, cookie: u64, used: u32) -> s32 #foreign wasi "fd_readdir";
 wasi_fd_fdstat_get :: (fd: s32, result: u32) -> s32 #foreign wasi "fd_fdstat_get";
@@ -442,6 +444,25 @@ wasi_lseek :: (fd: s32, offset: s64, whence: s32) -> s64 #c_call {
     code := wasi_fd_seek(fd, offset, whence, offset32(*position));
     if code != 0 return failed(code);
     return cast,no_check(s64) position;
+}
+
+#program_export "fsync"
+wasi_fsync :: (fd: s32) -> s32 #c_call {
+    code := wasi_fd_sync(fd);
+    if code != 0 return failed(code);
+    return 0;
+}
+
+#program_export "ftruncate"
+wasi_ftruncate :: (fd: s32, length: s64) -> s32 #c_call {
+    if length < 0 {
+        error_number = EINVAL;
+        return -1;
+    }
+
+    code := wasi_fd_filestat_set_size(fd, cast,no_check(u64) length);
+    if code != 0 return failed(code);
+    return 0;
 }
 
 #program_export "fstat"

@@ -2,7 +2,7 @@
 
 `Extensions/Desktop` adds native menus, file dialogs and IME text input to windows made by `Window_Creation`. It is `@experimental`.
 
-It works on macOS and Windows. On Linux, `create_native_menu` returns null, dialogs return `UNSUPPORTED` and composition is off, so apps need shortcuts and in-app prompts.
+It works on macOS and Windows. On Linux, `create_native_menu` returns null and dialogs return `UNSUPPORTED`, so apps need shortcuts and in-app prompts. Text composition works on Linux through the X input method.
 
 ```jai
 #import "Extensions/Desktop";
@@ -31,18 +31,55 @@ Apps on [UI](ui.md) do not call this directly. Set `App_Options.menus` and the a
 
 `get_pixel_scale(window)` returns the desktop scale of a window as a multiple of 96 DPI: 2 on a Retina display, 1.25 at 120 DPI. Window sizes and input coordinates keep the window system's units; use the scale for fonts and UI. It works on macOS, Windows and Linux.
 
+### Scale changes
+
+`watch_pixel_scale(window)` reports a change of the window's scale in `scale_events`, filled by each `update_events`. Each `Scale_Event` has the window and the new scale, and a window has at most one per pump. Use it instead of reading `get_pixel_scale` every frame:
+
+```jai
+watch_pixel_scale(window);
+while running {
+    update_events();
+    if scale_events.count || get_window_resizes().count update_window(window);   // Simp
+}
+```
+
+- macOS: the window's backing-properties notification, sent when it moves to a display with another scale.
+- Windows: `WM_DPICHANGED`.
+- Linux: a change of the root window's `RESOURCE_MANAGER` property, which is where `Xft.dpi` lives. Xlib has one scale per screen, so a window never changes scale by moving. RandR is not used.
+
+Only `update_events` sees these changes. The plain `Input` pump drops them.
+
+## Closing a window
+
+`close_window(window)` closes a window made by `Window_Creation` on macOS, Windows and Linux. It detaches composition, ends the scale watch, drops queued events for the window and then destroys it, so programs that listen to the window lifecycle hear about it as on any other close. Call `destroy_native_menu` first, on the window thread. Closing twice is harmless on Linux; on Windows and macOS the window must not be used afterwards.
+
 ## Menus
 
 `Menu_Item` is a flat entry:
 
-- `menu` groups items into top-level menus.
+- `menu` groups items into top-level menus. A path such as `"File/Open Recent"` makes a submenu, placed where its first item appears. Part names cannot be empty.
 - `action` is a unique nonzero id.
 - `key` is an uppercase letter: Cmd on macOS, Ctrl on Windows.
 - `shift` adds Shift.
+- `separator` draws a divider. It takes no title, action, key, check mark or predicate.
+- `checked` shows a check mark at first. `set_menu_item_checked(menu, action, checked)` changes it and `is_menu_item_checked` reads it. Choosing an item does not toggle its mark; the program does that when it takes the action.
+- `enabled` is a predicate, `(action: u16) -> bool`, run when the user opens the menu or presses the item's shortcut. A disabled item's shortcut does nothing. Without one the item is always enabled.
+
+```jai
+ITEMS :: Menu_Item.[
+    .{menu = "File", title = "New", action = 1, key = #char "N"},
+    .{menu = "File/Open Recent", title = "notes.txt", action = 2},
+    .{menu = "File", separator = true},
+    .{menu = "File", title = "Save", action = 3, key = #char "S", enabled = has_changes},
+    .{menu = "View", title = "Grid", action = 4, checked = true},
+];
+```
 
 `valid_menu` checks the model without a window server. A click or shortcut queues its `action`, and `poll_native_menu` takes them one at a time.
 
-macOS uses one NSMenu per application. Windows uses a menu bar plus an accelerator table per window, translated before `TranslateMessage`, so a consumed shortcut is not also a key press.
+Linux has no native menus, so none of this applies there: `create_native_menu` still returns null.
+
+macOS uses one NSMenu per application. Predicates answer AppKit's `validateMenuItem:`, so they run for a shortcut too. Windows uses a menu bar plus an accelerator table per window, runs predicates on `WM_INITMENUPOPUP` and before a key press is looked up, translated before `TranslateMessage`, so a consumed shortcut is not also a key press.
 
 ## File dialogs
 
@@ -54,7 +91,7 @@ macOS uses one NSMenu per application. Windows uses a menu bar plus an accelerat
 
 ## Events
 
-`update_events` wraps `Input.update_window_events`. On macOS it filters AppKit's event retrieval for the length of the pump; on Windows it subclasses the window procedure. Programs that never import this module keep the plain `Input` behaviour.
+`update_events` wraps `Input.update_window_events`. On macOS it filters AppKit's event retrieval for the length of the pump; on Windows it subclasses the window procedure; on Linux it sets a filter that `Input` offers each X11 event to, for the length of the pump. Programs that never import this module keep the plain `Input` behaviour.
 
 ## Text composition
 
@@ -65,10 +102,14 @@ macOS uses one NSMenu per application. Windows uses a menu bar plus an accelerat
 - `cursor` is a UTF-8 byte offset, and `-1` is the end.
 - Callbacks that fire between pumps wait in a queue.
 - macOS swaps the content view's class for one that implements NSTextInputClient. Windows reads IMM32.
+- Linux uses the X input method (XIM) that Xlib opens, and the same events. Text typed into a window with text input on is a committed event, and `Input` does not also see it as TEXT_INPUT. Shortcuts (Ctrl, Alt or the logo key held) and keys that make no text, such as BackSpace and the arrows, stay with `Input`.
+  - When the input method can call the program back, the preedit is reported as it changes. When it only offers finished text, as Xlib's built-in method does, dead keys and compose sequences still commit but there is no preedit.
+  - The first use calls `setlocale(LC_CTYPE, "")`, which Xlib needs to decode text. With no input method on the machine, `set_text_input_rect` does nothing and typed text keeps arriving as TEXT_INPUT.
+  - The candidate list's position is the input method's decision. The caret given to `set_text_input_rect` is passed on as the spot, which only some input methods use.
 
 ## Teardown
 
-Before destroying the window, call `destroy_native_menu` and then `detach_text_input(window)`, both on the window thread. Detach restores the original view class or window procedure and frees the window's queued text.
+Before destroying the window, call `destroy_native_menu`, then `close_window(window)`, both on the window thread. Closing detaches text input, which restores the original view class or window procedure and frees the window's queued text. `detach_text_input` alone is still available when the window outlives the text service.
 
 ## Requirements
 

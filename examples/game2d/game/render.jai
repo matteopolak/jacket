@@ -33,6 +33,7 @@ renderer_open_window :: (r: *Renderer, scale: s64) -> bool {
 
     prepare_window(r.window, 0);
     set_render_target(r.window, .LEFT_HANDED);
+    Desktop.watch_pixel_scale(r.window);
 
     return true;
 }

@@ -278,7 +278,17 @@ impl<'a> LazyLexer<'a> {
     }
 
     pub(crate) fn new(file: FileId, text: &'a str, target: PlatformTarget) -> Self {
-        let mut lexer = Lexer::new(file, text, 0);
+        Self::within(file, text, 0..text.len(), target)
+    }
+
+    /// A lazy lexer over `text[range]`, whose spans are offsets into `text`.
+    pub(crate) fn within(
+        file: FileId,
+        text: &'a str,
+        range: std::ops::Range<usize>,
+        target: PlatformTarget,
+    ) -> Self {
+        let mut lexer = Lexer::within(file, text, range, 0);
 
         lexer.platform = Some(target);
         lexer.lazy = true;

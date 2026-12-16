@@ -108,7 +108,7 @@ store_open :: (store: *Store, path: string) -> Opened {
         opened.status = .RECOVERED;
         opened.dropped_bytes = log.count - at;
 
-        if !cut_log(path, slice(log, 0, at)) {
+        if !cut_log(path, at) {
             opened.status = .IO_ERROR;
             store_close(store);
 
@@ -150,8 +150,8 @@ store_get :: (store: *Store, key: string) -> string, bool {
     return item.value, true;
 }
 
-// Sets `key` to `value`. The record is on disk (handed to the operating system) before the index
-// changes, so the index never holds a value the log would lose.
+// Sets `key` to `value`. The record is synced to the device before the index changes, so the
+// index never holds a value the log would lose, even in a power cut.
 store_put :: (store: *Store, key: string, value: string) -> Write_Status {
     if !valid_key(key) || value.count > MAX_VALUE_SIZE return .INVALID;
     if !append(store, .PUT, key, value) return .IO_ERROR;
@@ -190,8 +190,9 @@ store_scan :: (store: *Store, prefix: string) -> [] Item {
 
 // Rewrites the log with one record for each live key, in key order, and swaps it in. The new log
 // is built beside the old one and renamed over it, so a crash during compaction leaves either the
-// old log or the new one, never a mixture. A leftover `.compact` file from a crash is overwritten
-// by the next compaction.
+// old log or the new one, never a mixture. The new log is synced before the rename and the folder
+// after it, so a power cut cannot bring back the old log once this returns. A leftover `.compact`
+// file from a crash is overwritten by the next compaction.
 store_compact :: (store: *Store) -> Compaction {
     result: Compaction;
     result.bytes_before = store.log_size;
@@ -213,7 +214,7 @@ store_compact :: (store: *Store) -> Compaction {
         size += record.count;
     }
 
-    written = file_flush(out) && written;
+    written = file_sync(out) && written;
     file_close(*out);
 
     if !written {
@@ -224,7 +225,7 @@ store_compact :: (store: *Store) -> Compaction {
 
     file_close(*store.log);
 
-    swapped := replace_file(rewritten, store.path);
+    swapped := replace_file(rewritten, store.path) && sync_directory(containing_folder(store.path));
 
     if !swapped file_delete(rewritten);
 
@@ -244,7 +245,12 @@ store_compact :: (store: *Store) -> Compaction {
 
 #scope_file
 
-replace_file :: atomic_file_replace_or_just_rename_if_destination_file_does_not_exist;
+// The folder `path` is in, for syncing a rename: "." for a bare file name.
+containing_folder :: (path: string) -> string {
+    folder := path_strip_filename(path);
+
+    return ifx folder.count then folder else ".";
+}
 
 open_log :: (store: *Store) -> bool {
     ok: bool;
@@ -254,21 +260,17 @@ open_log :: (store: *Store) -> bool {
     return ok && file_seek(store.log, 0, .END);
 }
 
-// Replaces the log with `kept`, its valid prefix. There is no way to shorten a file in place, so
-// the prefix is written beside it and renamed over it, which is no less safe: a crash during
-// recovery leaves the old log, torn tail and all, for the next open to recover again.
-cut_log :: (path: string, kept: string) -> bool {
-    beside := tprint("%.recover", path);
+// Cuts the log to `kept` bytes, its valid prefix, and syncs the cut. The bytes before the cut are
+// not touched, so a crash during recovery leaves the log with its torn tail, or without it, and
+// the next open recovers again.
+cut_log :: (path: string, kept: s64) -> bool {
+    log, opened := file_open(path, for_writing = true, keep_existing_content = true);
 
-    if !write_entire_file(beside, kept) return false;
+    if !opened return false;
 
-    if !replace_file(beside, path) {
-        file_delete(beside);
+    defer file_close(*log);
 
-        return false;
-    }
-
-    return true;
+    return file_truncate(log, kept) && file_sync(log);
 }
 
 append :: (store: *Store, kind: Record_Kind, key: string, value: string) -> bool {
@@ -276,7 +278,7 @@ append :: (store: *Store, kind: Record_Kind, key: string, value: string) -> bool
 
     defer free(record);
 
-    if !file_write(*store.log, record) || !file_flush(store.log) return false;
+    if !file_write(*store.log, record) || !file_sync(store.log) return false;
 
     store.log_size += record.count;
     store.log_records += 1;

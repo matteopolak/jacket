@@ -41,7 +41,15 @@ Put an `android/` folder next to `jacket.toml` to change the package:
 
 Use `jaic` directly for one library: `jaic -os android -cpu arm64 -shared -exe libapp.so main.jai`.
 
-An Android App Bundle (`.aab`) is not made yet; only APKs are.
+## App Bundle
+
+```sh
+jacket build --target android --bundle
+```
+
+This also writes `target/out/android/<profile>/<name>.aab`, next to the APK, for stores that take a bundle. It holds one module, `base`, with the manifest, resources, assets and both libraries, laid out as the [bundle format](https://developer.android.com/guide/app-bundle/app-bundle-format) says. It needs `jarsigner` from a JDK (the same JDK that makes the debug key) and signs with the debug key. Upload a bundle signed with your own key to a store; this one is for testing the layout, with `bundletool` for example.
+
+`jacket check --target android` type-checks for Android (`-os android`) without an SDK or NDK.
 
 ## The program
 
@@ -56,7 +64,7 @@ app_main :: () {
 }
 ```
 
-The procedure runs on its own thread with a context and temporary storage. When it returns, the activity finishes. `print` and `log` write to logcat. A full sample is in `examples/android-hello`.
+The procedure runs on its own thread with a context and temporary storage. When it returns, the activity finishes. `print` and `log` write to logcat. `Extensions/Android_App` waits for the window, reads assets and writes to the log ([docs](../extensions/android-app.md)). A full sample is in `examples/android-hello`.
 
 ## Run
 

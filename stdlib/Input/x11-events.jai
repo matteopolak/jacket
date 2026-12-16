@@ -15,6 +15,8 @@ update_window_events :: () {
         native: XEvent;
 
         XNextEvent(display, *native);
+        if Hooks.filter && Hooks.filter(display, *native) continue;
+
         window := native.xany.window;
         if !Link.window_is_ours(display, window) continue;
 
@@ -38,6 +40,7 @@ update_window_events :: () {
 #scope_module
 #import "X11";
 Link :: #import "internal/window/x11-link";
+Hooks :: #import "internal/input/x11-hooks";
 Cursor :: #import "internal/input/cursor-mode";
 Connection :: #import "internal/window/connection";
 

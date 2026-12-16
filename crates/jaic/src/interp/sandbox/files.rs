@@ -1,6 +1,6 @@
 //! File descriptors and path operations over the virtual file system.
 
-use super::{EBADF, EEXIST, EINVAL, ENOENT, Host, LibcFn, SandboxHost, read_bytes};
+use super::{EBADF, EEXIST, EINVAL, EISDIR, ENOENT, Host, LibcFn, SandboxHost, read_bytes};
 
 impl SandboxHost {
     /// File descriptors and paths: `open`, `read`, `write`, `stat`, `rename`, ...
@@ -83,6 +83,21 @@ impl SandboxHost {
                 Some(n) => n as u64,
                 None => self.set_errno(EBADF),
             },
+            // Nothing is buffered below the descriptors, so a sync only has to name an open one.
+            LibcFn::Fsync | LibcFn::Fdatasync => {
+                if self.fds.contains_key(&(arg(0) as i32 as i64)) {
+                    0
+                } else {
+                    self.set_errno(EBADF)
+                }
+            }
+            LibcFn::Ftruncate | LibcFn::Ftruncate64 => {
+                let result = self
+                    .truncate_fd(arg(0) as i32 as i64, arg(1) as i64)
+                    .map(|()| 0);
+
+                self.libc_result(result)
+            }
             LibcFn::Lseek | LibcFn::Lseek64 => {
                 match self.seek(arg(0) as i32 as i64, arg(1) as i64, arg(2)) {
                     Some(p) => p as u64,
@@ -149,6 +164,11 @@ impl SandboxHost {
 
         if !self.fs.exists_file(from) {
             return Err(ENOENT);
+        }
+
+        // A file does not replace a directory.
+        if self.fs.is_dir(to) {
+            return Err(EISDIR);
         }
 
         self.fs.load(from);

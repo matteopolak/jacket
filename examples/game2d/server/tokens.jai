@@ -1,45 +1,30 @@
-// Account tokens. The stdlib has no cryptographic generator, so this seeds the fast `Random`
-// generator with 16 bytes from the operating system and hands out 128 bits per token under a
-// lock. That is enough for a dogfood server.
+// Account tokens: a version 4 UUID from `Extensions/Uuid`, whose bytes come from the operating
+// system's secure random generator (`getentropy`, or `BCryptGenRandom` on Windows). The token is its
+// 32 hex digits, 122 of them random bits (the version and variant take six). Every token asks the
+// system afresh, so there is no seed or lock to guard, and one token says nothing about the next.
+//
+// The standard library's secure generator is private to it, and a UUID is the public piece that
+// draws from it.
 
-Token_Source :: struct {
-    lock: Mutex;
-    state: R.Random_State;
-}
+// A new token in temporary storage, or `false` when the system could not give random bytes. Never
+// fall back to a weaker source: a guessable token is a stolen account.
+make_token :: () -> string, bool {
+    id, error := Uuid.uuid_v4();
 
-token_source_init :: (source: *Token_Source) -> bool {
-    init(*source.lock);
+    if error.kind != .NONE return "", false;
 
-    seed: [16] u8;
-    file, opened := file_open("/dev/urandom", log_errors = false);
+    digits := "0123456789abcdef";
+    token := alloc_string(32,, temp);
 
-    if !opened return false;
+    for id.bytes {
+        token[it_index * 2] = digits[it >> 4];
+        token[it_index * 2 + 1] = digits[it & 15];
+    }
 
-    defer file_close(*file);
-
-    ok, received := file_read(file, seed.data, seed.count);
-
-    if !ok || received != seed.count return false;
-
-    R.random_seed(*source.state, (cast(*u64) seed.data).*);
-    R.random_seed(*source.state, (cast(*u64) (seed.data + 8)).* ^ R.random_get(*source.state));
-
-    return true;
-}
-
-make_token :: (source: *Token_Source) -> string {
-    lock(*source.lock);
-
-    high := R.random_get(*source.state);
-    low := R.random_get(*source.state);
-
-    unlock(*source.lock);
-
-    return tprint("%%", FormatInt.{ value = high, base = 16, minimum_digits = 16 }, FormatInt.{ value = low, base = 16, minimum_digits = 16 });
+    return token, true;
 }
 
 #scope_file
 
-#import "Thread";
-#import "File";
-R :: #import "Random";
+#import "Basic";
+Uuid :: #import "Extensions/Uuid";

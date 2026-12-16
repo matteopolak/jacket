@@ -3565,7 +3565,7 @@ run_command :: (l: *Loop, name: string) -> Command_Status {
 
             if found && begins_with(arg, "|") {
                 psql.gpipe = copy_string(advance(arg, 1));
-                psql.gfile = sprint("%/psql-pipe-%", ifx environment_variable("TMPDIR") then environment_variable("TMPDIR") else "/tmp", POSIX.getpid());
+                psql.gfile = sprint("%/psql-pipe-%", temp_directory(), POSIX.getpid());
             } else if found {
                 psql.gfile = arg;
             }

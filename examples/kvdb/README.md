@@ -33,9 +33,11 @@ check(4) kind(1) key size(4) value size(4) key value
 
 `check` is the first four bytes of the MD5 digest of everything after it. Opening the store replays the log from the start; the last record for a key wins. The index holds the values, so reads never touch the disk.
 
-A crash can leave half a record at the end. Replay stops at the first record that is cut short, or whole but failing its checksum with nothing after it, and rewrites the log without it (there is no truncate in `File`, so the valid prefix is written beside the log and renamed over it). A record that fails its checksum with more records behind it did not come from a crash: the open fails with `CORRUPT` and the file is left alone.
+A crash can leave half a record at the end. Replay stops at the first record that is cut short, or whole but failing its checksum with nothing after it, and cuts the log back to its valid prefix with `file_truncate`. A record that fails its checksum with more records behind it did not come from a crash: the open fails with `CORRUPT` and the file is left alone.
 
-`compact` writes one record per live key, in key order, to `kvdb.log.compact` and renames it over the log, so a crash during compaction leaves the old log or the new one.
+`compact` writes one record per live key, in key order, to `kvdb.log.compact`, syncs it and renames it over the log with `replace_file`, so a crash during compaction leaves the old log or the new one.
+
+A write is acknowledged only after `file_sync` returned, so a power cut cannot lose a write the client was told about. Compaction syncs the folder after the rename as well.
 
 The server runs on one `Io` scheduler: a fiber accepts, a fiber serves each client. A request runs from its first byte to its reply without waiting, so requests never overlap and the store needs no lock. One consequence: `COMPACT` and large writes hold up the other clients.
 
