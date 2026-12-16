@@ -96,6 +96,17 @@ impl Operation {
         )
     }
 
+    /// Tells the module cache's detector what the operation does to the module that called it:
+    /// code handed out is `code-export`, any other operation outside the read-only list
+    /// (`get_build_options` is on it) is `compiler-api`.
+    fn note_unit_event(self, events: &mut crate::interp::unit_events::UnitEvents) {
+        if matches!(self, Self::GetNodes | Self::GetCode) {
+            events.code_export();
+        } else if self.is_effect() && self != Self::GetOptions {
+            events.compiler_api(self.name());
+        }
+    }
+
     fn records(self) -> bool {
         matches!(
             self,

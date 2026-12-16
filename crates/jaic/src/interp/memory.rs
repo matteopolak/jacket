@@ -313,28 +313,16 @@ impl Interp {
         Ok(())
     }
 
-    /// A trap when the host's `memcpy`, `memmove`, `memset`, `memcmp`, `strlen`, `strcmp` or
-    /// `strncmp` stand-in would touch poisoned heap memory (`heap_arena`): the same overrun and
-    /// use-after-free traps an interpreted load or store gets. The stand-ins read and write host
-    /// memory directly, so the check runs before them, over the bytes each one would touch.
-    pub(super) fn check_libc_heap(&self, symbol: &str, args: &[u64]) -> Res<()> {
-        if !self.heap.present() {
-            return Ok(());
-        }
-
+    /// A trap when a host `memcpy`, `memmove`, `memset`, `memcmp`, `strlen`, `strcmp` or
+    /// `strncmp` stand-in would touch memory an interpreted load or store may not: the null page,
+    /// an address no memory has, read-only data (for a write), the stack of a procedure that has
+    /// returned, or a freed block or the guard after one (`heap_arena`). The stand-ins read and
+    /// write host memory directly, so the check runs before them, over exactly the bytes each one
+    /// would touch, and the trap names the call.
+    pub(super) fn check_libc_access(&self, symbol: &str, args: &[u64]) -> Res<()> {
         let arg = |i: usize| args.get(i).copied().unwrap_or(0);
-        let range = |access: &str, at: u64, len: u64| -> Res<()> {
-            let (Ok(len), host) = (usize::try_from(len), self.host_addr(at)) else {
-                return Ok(());
-            };
-            let poison = self.heap.poison_in(host, len);
-
-            if poison != 0 {
-                return self.heap_trap(access, at, poison);
-            }
-
-            Ok(())
-        };
+        let range =
+            |access: &str, at: u64, len: u64| self.check_libc_range(symbol, access, at, len);
 
         match symbol {
             "memcpy" | "memmove" => {
@@ -346,35 +334,37 @@ impl Interp {
                 range("read", arg(0), arg(2))?;
                 range("read", arg(1), arg(2))
             }
-            "strlen" | "strcmp" | "strncmp" => {
+            "strlen" => {
+                let mut n = 0;
+
+                loop {
+                    range("read", arg(0).wrapping_add(n), 1)?;
+
+                    if self.peek(arg(0).wrapping_add(n), 1) == 0 {
+                        return Ok(());
+                    }
+
+                    n += 1;
+                }
+            }
+            "strcmp" | "strncmp" => {
                 let limit = if symbol == "strncmp" {
                     arg(2)
                 } else {
                     u64::MAX
                 };
-                let strings = if symbol == "strlen" {
-                    1
-                } else {
-                    2
-                };
                 let mut n = 0;
 
                 // Walk the strings as the stand-in does, up to the byte it stops at.
                 while n < limit {
-                    let mut ended = true;
-                    let first = self.peek_heap_byte(arg(0), n);
+                    let (a, b) = (arg(0).wrapping_add(n), arg(1).wrapping_add(n));
 
-                    for i in 0..strings {
-                        let at = arg(i) + n;
-                        let Some(byte) = self.peek_heap_byte(arg(i), n) else {
-                            continue;
-                        };
+                    range("read", a, 1)?;
+                    range("read", b, 1)?;
 
-                        range("read", at, 1)?;
-                        ended &= byte == 0;
-                    }
+                    let x = self.peek(a, 1);
 
-                    if first.is_none() || ended {
+                    if x != self.peek(b, 1) || x == 0 {
                         break;
                     }
 
@@ -387,13 +377,58 @@ impl Interp {
         }
     }
 
-    /// The byte `n` bytes after `at`, if it is inside the heap arena.
-    fn peek_heap_byte(&self, at: u64, n: u64) -> Option<u8> {
-        let host = self.host_addr(at.wrapping_add(n));
+    /// `check_libc_access` for the `len` bytes at `at` that `symbol` reads or writes (`access`).
+    fn check_libc_range(&self, symbol: &str, access: &str, at: u64, len: u64) -> Res<()> {
+        if len == 0 {
+            return Ok(());
+        }
 
-        self.heap
-            .contains(host)
-            .then(|| self.peek(at.wrapping_add(n), 1) as u8)
+        self.check_range(access, at, len).map_err(|trap| {
+            trap.map_message(|message| format!("{message} (in the call to `{symbol}`)"))
+        })
+    }
+
+    fn check_range(&self, access: &str, at: u64, len: u64) -> Res<()> {
+        if at < 4096 {
+            return self.null_trap(null_access(access, at));
+        }
+
+        let host = self.host_addr(at);
+        let past = at.checked_add(len);
+
+        let (Ok(size), Some(past)) = (usize::try_from(len), past) else {
+            return self.trap(format!(
+                "{access} through an address no memory has ({at:#x})"
+            ));
+        };
+
+        if past > self.addresses.data_limit() {
+            return self.trap(format!(
+                "{access} through an address no memory has ({at:#x})"
+            ));
+        }
+
+        if access == "write" && self.read_only.overlaps(host, size) {
+            return self.refused_store(at);
+        }
+
+        if self.dead_stack(host) || self.dead_stack(host + len - 1) {
+            return self.dead_stack_trap(access, at);
+        }
+
+        let poison = self.heap.poison_in(host, size);
+
+        if poison != 0 {
+            return self.heap_trap(access, at, poison);
+        }
+
+        if !self.probe.accessible(host, size, access == "write") {
+            return self.trap(format!(
+                "{access} through an address no memory has ({at:#x})"
+            ));
+        }
+
+        Ok(())
     }
 
     /// A trap when interpreted code would read from `addr` in the stack of a procedure that has

@@ -338,7 +338,7 @@ impl Compiler {
                 )
                 && let Some(bytes) = image.bytes.get(0..8)
             {
-                let count = self.options.layout.read_u64(bytes);
+                let count = self.options.layout().read_u64(bytes);
 
                 vt = self.ty.types.array(elem, ArrayKind::Fixed(count));
             }

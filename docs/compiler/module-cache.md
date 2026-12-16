@@ -1,6 +1,6 @@
 # Module cache and incremental compilation
 
-Status: design. Nothing here is implemented.
+Status: design. Step 0 is built ([results](#step-0-results)); the rest is not.
 
 Every compile today parses and declares every module it imports again, and checks the library bodies it reaches. On `examples/` that is about half of compile time, and `jailsp` pays it for each program it indexes although most import the same modules. This note designs a cache of module artifacts in a `jaic` format, used by `jaic`, `jacket build` and `jailsp`, and the steps that build it.
 
@@ -204,6 +204,52 @@ A hit unit has no syntax trees. Whatever needs one (a body not yet in the artifa
 
 The language server asks the same store. It writes **interface-only** artifacts (it leaves library bodies unchecked), and `jaic` adds bodies to them later through sidecar blocks. A hit gives a library unit's declarations without parsing or declaring, which is the half of compile time that today repeats for every program the server indexes. User files that are open still go through the normal path so facts, hover and diagnostics are recorded; units from the stdlib or other packages record no facts. This replaces `SharedParseReuse`'s role for library files: the parse reuse stays for open and project files.
 
+### Step (a): writing and loading a unit
+
+Step (a) runs only inside `jailsp`, with an in-memory store. It fixes the two things the rest of the plan depends on: what a unit's records hold, and how a loaded unit's names reach the scopes that look them up.
+
+**Making an artifact.** An artifact is not a snapshot of whatever the first program happened to resolve, which would make it depend on that program. `export_unit` builds it in an export compile of its own: a `Compiler` that loads only the unit, with the target and options of the compile that asked, declares it, and resolves every declaration of its module and file scopes. It checks no procedure bodies (the server leaves library bodies unchecked already). Then it writes a record for each entity. The result depends only on the base key and the dependencies the observation frames recorded, so any compile that asks gets the same bytes. A declaration whose resolution fails is not an error here, because a program that never names it compiles today; its record holds the diagnostic, and an importer that uses it gets that error. A unit with an error outside any declaration (in its imports, an `#if` condition or a `#run` at top level) is not exported.
+
+The unit's own imports are loaded the same way and become import edges. An import is resolved through the store first, so exporting `Basic` loads `Runtime_Support` from its artifact when that one exists.
+
+**Records.** A record holds only symbolic ids and plain data. The record types are written so they cannot hold a dense id: they have no field of type `TypeId`, `EntityId`, `ScopeId`, `ProcId`, `FileId` or `Value`, and a test walks the types to keep it that way. Values are stored as `SymValue`, the symbolic form of `Value` from the [ABI](#the-jaic-abi). In step (a) the records stay Rust values in the store; step (b) encodes them, so the encoding is chosen when there is a disk format to measure, and nothing about the records changes.
+
+Each entity's record is one of:
+
+| Record | Holds | Becomes, on load |
+| --- | --- | --- |
+| Resolved | name, scope (module or file index), exported, file-private, order, span (file index and byte range), the resolved answer in symbolic form | an entity in state `Done` |
+| Failed | the same, and the diagnostic with symbolic positions | an entity in state `Failed` |
+| Template | the same, and the template shape | an entity whose resolution makes the polymorphic procedure or struct from its shape |
+| Import | name, the import edge | an entity whose module is loaded when the name is used |
+
+A resolved answer is a constant (`SymValue` and `TypeRef`), a procedure (signature, flags, foreign name or symbol), a global (type, initial bytes, relocations), a type (struct, enum or alias layout, with the members' own records), a library, or a module.
+
+**Syntax.** A loaded entity still carries `EntityKind::Decl`, because about 60 places in sema read the declaration's syntax (hover, a procedure header, a struct's notes). In step (a) the store keeps each unit's parsed files as the parse trees `SharedParseReuse` already shares between compiles, so an entity points at the same `ast::Decl` the export compile used, at no cost. From step (b) the trees are not stored: each record keeps its declaration's byte range, and the declaration is parsed when first asked for, which is the lazy parsing of top-level declarations planned for the parser. The entity's syntax is the same either way, so nothing in sema can tell the difference.
+
+**Loading.** `load_module_request` looks up the base key and validates the entry (file stamps, import edges' interface hashes, the recorded options and program parameters). On a hit, `import_unit` makes the `Module`, its module scope and one file scope per file, in file order, with their imports and `using` entries taken from the import edges. The edges' modules stay unresolved (`ImportEntry::module` is `None`) until something looks through them, as today. It replays the unit's effects in load order: `#add_context` declarations, `#library` and `#program_export` entries, and the program parameters it set. It makes no entities.
+
+**Lazy names.** A loaded scope fills its names on demand. `Scope::names` becomes private to the scope module, and every read goes through two calls:
+
+- `scope_names(scope, name)` answers the entities bound to one name. The first time a name is asked in a loaded scope, it makes that name's entities from their records, in record order, and adds them to the scope. A name the unit does not declare costs one lookup in the unit's name index.
+- `scope_all_names(scope)` makes every remaining entity of the scope first. Only code that lists a scope calls it: suggestions, enum and namespace hints, `code_export` and the language server's completion and outline. Most of these run when there is an error or a request for a list.
+
+Making a loaded entity does not change `declaration_generation`. The name was always declared; it is only made late. So no cache that depends on the generation is dropped, and an item waiting for a new declaration is not retried because of it. Entity ids follow the order names are asked, which step 0 made invisible in the output.
+
+About 45 places read `names` today. They move to the two calls in one commit, before any loading exists, so the change can be checked against today's output alone.
+
+**Resolving a loaded entity.** `resolve_entity` of a `Done` entity returns its answer, as for any entity. Making the answer maps each symbolic id to a dense one on first use (the per-`Compiler` maps of the ABI): a `TypeRef` finds or creates its `TypeId` and `StructInfo` from the type's record, an `EntityRef` makes the entity by name in its unit, and a procedure gets a `ProcInfo` whose signature comes from the record. The procedure's body is not checked, so it stays `BodyState::Deferred`, as library bodies are in the server today. A template resolves as today, from its syntax, because instances are not cached before step (d).
+
+**What step (a) does not cover.** Procedure bodies and `#run` results (step (c)), instances (step (d)) and the disk store (step (b)) are out. Units that the detector marks as rerun are never exported. A unit whose export compile reads an option the observation frames do not record is caught by the options mutation test, not trusted.
+
+**Order of work.** Each part lands on its own, with its test first:
+
+1. `Scope::names` behind `scope_names` and `scope_all_names`, with no loading. Test: every existing test, unchanged.
+2. Record types, `SymValue` and the dense-id-free check, and `export_unit` for a unit with no imports. Test: an export of a small unit under each `JAIC_*_SCRAMBLE` setting gives equal records.
+3. `import_unit` and lazy names for constants, globals, types and procedure signatures, in a test harness that exports a unit and imports it into a fresh `Compiler`. Test: the round trip in the milestone table, on the stdlib's modules.
+4. Import edges, effects and templates. Test: the round trip on modules that import others, use `#add_context` and declare polymorphic procedures.
+5. The store in `jailsp`, shared by workers, with validation. Test: the editor tests run twice, cold and warm, with equal results, and the targets in the milestone table.
+
 ### Machine code
 
 Cranelift and TPDE at `-O0` generate each function independently, given the symbol and signature of its callees. So the cache can hold a function's object code keyed by `hash(Func, backend id, target, debug and check options)`, with relocations to callees by stable symbol name, and the unit's functions and instances are emitted from those pieces. Data (constants, type info) is emitted per unit with deduplicating sections. Optimized builds are cached per codegen unit in step (f), below. Per-unit machine code must be measured against the extra link time of many objects; if it costs more than it saves, functions are packed into one object per build in a stable order.
@@ -230,12 +276,33 @@ Each step ships alone and is measured. Targets are goals to check, not results. 
 | Step | What | Risk | Test | Target |
 | --- | --- | --- | --- | --- |
 | 0 | Id-independent output (symbol names, trace hash, partition order from symbolic ids). The symbolic ids and the observation frames (options, probes), the reason-code detector, `-cache_stats`, **with no cache**: it prints which units would be rerun, for the stdlib and the corpus (run in `tools/bench`). | Symbol and hash changes visible in backtraces. Observation frames cost a bit set per option read. | The scramble tests; the options mutation test; the list of rerun units compared with the allowed list. | No compile slowdown above 1%. A list of rerun units whose size decides the plan: if more than about 5% of imported stdlib modules are rerun, fix them before step (b). |
-| (a) | `export_unit` and `import_unit`, in memory, in `jailsp` (an `Arc` store shared by workers). Interface and effects only, no bodies. Exercises the whole symbolic ABI with no disk. | The largest: loading entities lazily into scopes and `module_lookup`. | Round trip: compile, export, import into a fresh `Compiler`, and compare every hover, definition and diagnostic for the unit's users with an uncached compile (the existing editor tests, run twice). `JAIC_TYPE_SCRAMBLE` and `JAIC_PROC_SCRAMBLE`. | `jailsp` second-and-later compiles of programs importing already seen modules: declare-and-load phase at most a quarter of today's; a check of a stdlib-only program at least 1.6x faster; editor limits (10 ms) unchanged. |
+| (a) | `export_unit` and `import_unit`, in memory, in `jailsp` (an `Arc` store shared by workers). Interface and effects only, no bodies. Exercises the whole symbolic ABI with no disk. Parts and order: [step (a)](#step-a-writing-and-loading-a-unit). | The largest: loading entities lazily into scopes and `module_lookup`. | Round trip: compile, export, import into a fresh `Compiler`, and compare every hover, definition and diagnostic for the unit's users with an uncached compile (the existing editor tests, run twice). `JAIC_TYPE_SCRAMBLE` and `JAIC_PROC_SCRAMBLE`. | `jailsp` second-and-later compiles of programs importing already seen modules: declare-and-load phase at most a quarter of today's; a check of a stdlib-only program at least 1.6x faster; editor limits (10 ms) unchanged. |
 | (b) | On-disk store: manifest, validation, atomic writes, eviction, `jaic -cache`. Interfaces only; bodies are still checked. The test harnesses (`test-support` for the Rust suites, `jacket test`) point every compile of one run at a single store, so tests in temporary folders share units instead of each starting cold. | Stale hits (wrong dependencies); disk errors. | Differential run above; kill the writer at random; eight processes at once on one store; flip each option; edit each file kind; corrupt bytes. Fuzzed edit sequences (rename, add and remove a declaration, change a signature, toggle `#if`, change a module parameter) compared with a clean compile. | Warm `jaic -check` of the `examples/` at least 1.6x faster; a cold compile that writes at most 5% slower; total instructions of the `jaic-cli` suite and the stdlib `jacket test` run measured before and after. |
 | (c) | Body cache with early cutoff: bodies in artifacts and in sidecars, the `body_hash` and `interface_hash` split, `#run` results with the functions they ran. Also covers the program's own bodies by entity and source hash. | Wrong cutoff leaving a stale body or `#run` result. | An edit-sequence fuzzer that makes body-only, signature-only, template-body and constant edits and checks the set of rebuilt units against the expected set, and the results against a clean compile. | Edit of one body: front end at most 30% of a full compile. Unchanged recompile: the front end is the program's own parse and declare. |
 | (d) | Template shapes and the instance store: instances as sidecar files under their home unit, `jacket cache warm`. | Instance keys missing something the body observed. | Compare instance bodies with and without the store over every instantiation in the corpus; instances of types from edited units must miss. | A second program using the same `Array`, `Hash_Table` and `String_Builder` instances spends near no time checking them; check time of `examples/` down by the share instances took (measured in step 0). |
 | (e) | Machine code per function at `-O0` (Cranelift, TPDE, and LLVM at `-O0` if it holds up). | Many small objects raise link time; debug info across units. | Identical executables with and without the cache and after edits; a program's output and `-emit_ir` identical. | `-O0` rebuild after a one-line edit at most 40% of a full build, link time not counted. |
 | (f) | Optimized builds per codegen unit: stable module-based units, cached objects, ThinLTO with its cache in the store. | Slower generated code than whole-program optimization; ThinLTO through the C API. | Identical program output with and without the cache and after edits; runtime instructions and cycles of `benchmarks/runtime` compared with today's single-unit `-O2`. | `-O2` rebuild after a one-line edit at most 25% of a full `-O2` build, link time not counted; runtime within 2% of single-unit `-O2`, or the step applies only to `-o` and development profiles. |
+
+## Step 0 results
+
+Built and measured on Linux x86-64; the corpus counts are not done (see below).
+
+- **Symbols and hashes.** Function symbols, trace hashes and the flat partition order follow a symbolic key (module, file path below the entry folder, source offset, name, instance number). The scramble test gaps function numbers as well as procedure and type numbers and requires identical IR and executable. Global names are `{name}.{key}` with a key hashed from the global's name, layout, bytes (sampled when large) and relocation targets; globals alike in all of it are told apart by creation order. Still following dense ids: the optimizing partitioner's node order, and the instance number, which is the order instances were made in; step (d) replaces it with a hash of the instance key.
+- **Detector.** `host-call`, `compiler-api`, `code-export`, `run-trap`, `cycle`, `foreign-write` and `host-twin` are recorded; `unserializable` is not. Attribution is to the module a `#run` is written in. It sees only what runs: a constant whose `#run` nothing reached is not evaluated, so it is not marked.
+- **Rerun list.** Importing each top-level stdlib module (192 modules) reruns 2, both `cycle`. Checking the stdlib's own test programs reaches 263 modules and reruns 9 (3.4%, under the 5% bar):
+
+| Module | Reason |
+| --- | --- |
+| `Debug_Info`, `internal/debug-info-model` | `cycle` |
+| `Android/Toolchain`, `internal/android-toolchain` | `cycle` |
+| `Extensions/Protobuf/Schema` | `host-call` (file and directory reads) |
+| `Extensions/Web` | `host-call` (file reads), `code-export` |
+| `GetRect`, `GetRect_LeftHanded` | `host-call` (file reads) |
+| `Print_Vars` | `code-export` |
+
+  Other-OS modules and programs that fail on purpose are not counted. The examples with a `main.jai` have no rerun module.
+- **Observation frames.** `Options` is read through accessors (writes still go to the fields). A frame is open around each procedure body lowering and each `#run`; the options read inside it are added to the module the code is written in, and `-cache_stats` prints them as `reads <module> <options>`. The options mutation test builds the fixture with and without `-no_runtime_checks`, requires the IR to differ, and requires the module to have read the check options (and not read ones it cannot depend on). Reads are recorded per procedure and per run, not per module declaration, so a module's set is the union over its bodies.
+- **Not done.** `corpus/upstream` is not in this checkout and there is no sandbox here, so the corpus counts are not taken.
 
 ## 8. Open questions
 
@@ -258,5 +325,95 @@ Measurements to run alongside the steps. Each decides a design choice, so record
 1. **Link time share.** How much of a `-O0` and an `-O2` rebuild is linking, for focus, the examples and kvdb, with the system linker, `lld` and `mold` (Linux). If linking dominates after step (e), a faster default linker is the next lever.
 2. **Split debug information.** `-gsplit-dwarf` on Linux and leaving debug information in the objects on macOS (no `dsymutil` at build time), and how much link time each saves.
 3. **Module-based units against whole-program `-O2`.** The runtime cost of step (f)'s split, before it is built: emit IR, split by module with `llvm-split`, run ThinLTO with the LLVM tools, and compare.
+
+### Results of experiments 1 to 3
+
+Measured on x86-64 Linux with LLVM 23 (`lld`, `ld.bfd` 2.42 through `cc`, `mold`) and the `jaic` of this commit. This machine exposes no hardware counters: `perf stat -e instructions:u,cycles:u` prints `<not supported>` for both. So every count below is user-space instructions executed (`valgrind --tool=cachegrind --cache-sim=no`, the `I refs` line, as `tools/bench/gate.py` counts), and **cycles were not measured**. Instructions are total work across threads, so they do not show what a parallel linker gains in elapsed time. No wall-clock time is recorded. In experiment 1 `jaic` ran with `-threads 1 -serial_parse`.
+
+#### 1. Link time share
+
+Method: `jaic main.jai -O0` and `-O2 -exe x -linker spy.sh`, where `spy.sh` copies the objects and writes the link command, then links. Instructions of `jaic` itself are counted with the link left out. Then the saved link command is run under `valgrind --trace-children=yes` (the `cc` driver, `collect2` and the linker added up) with `cc`, `cc -fuse-ld=lld` and `cc -fuse-ld=mold -Wl,--no-fork`. A rebuild after a one-line edit changes one string in the program's own code. `jaic` keeps nothing between builds today, so a rebuild repeats a full build: its counts are within 0.1% of the full build's, and its link is the same size.
+
+`-O0` (the default unoptimized backend; `-O0` and no flag give identical codegen counts), instructions in millions:
+
+| Program | `jaic` | link `ld.bfd` | link `lld` | link `mold` | link share bfd / lld / mold |
+| --- | ---: | ---: | ---: | ---: | --- |
+| `kvdb` | 1,609 | 157.6 | 66.6 | 109.1 | 8.9% / 4.0% / 6.4% |
+| `editor` | 4,546 | 2,101.8 | 511.8 | 766.4 | 31.6% / 10.1% / 14.4% |
+| `game2d/game` | 4,736 | 536.8 | 146.8 | 242.1 | 10.2% / 3.0% / 4.9% |
+
+`-O2`:
+
+| Program | `jaic` | link `ld.bfd` | link `lld` | link `mold` | link share bfd / lld / mold |
+| --- | ---: | ---: | ---: | ---: | --- |
+| `kvdb` | 22,425 | 124.0 | 55.7 | 103.0 | 0.5% / 0.2% / 0.5% |
+| `editor` | 80,586 | 2,014.3 | 481.1 | 745.9 | 2.4% / 0.6% / 0.9% |
+| `game2d/game` | 71,992 | 421.4 | 116.0 | 214.5 | 0.6% / 0.2% / 0.3% |
+
+Findings:
+
+- At `-O2` linking is under 3% of a build with any linker. It does not matter for step (f).
+- At `-O0` the system linker takes 9% to 32% of a build, and the share grows with the static libraries on the line (`editor` links `wgpu-native`). After step (e) makes code generation cheaper the share rises further.
+- `lld` does the same link in 24% to 45% of the instructions of `ld.bfd`. `mold` does 36% to 83% (valgrind runs its worker threads one at a time, so a gain in elapsed time is not seen here).
+- **Recommendation:** use `lld` by default for `-O0` links on Linux when it is found, and keep the system linker as the fallback. It cuts the link by 55% to 75% with no change to the objects. `mold` is not worth a second path before elapsed time (not measured here) shows it ahead of `lld`.
+
+#### 2. Split debug information
+
+Method: `jaic` has no `-gsplit-dwarf`, so it was measured through the LLVM tools. `jaic -emit_ir x.ll -codegen_units 1` at `-O0`, then `llc -O0 -fast-isel -relocation-model=pic -filetype=obj` once as is and once with `-split-dwarf-file=x.dwo -split-dwarf-output=x.dwo`. At `-O2` the IR first goes through `opt -passes='default<O2>'` and `llc -O2`. Both objects are linked with the saved link command of experiment 1. These are LLVM-backend objects, not the Cranelift objects an unoptimized `jaic` build writes, so the link counts differ from experiment 1.
+
+| Program | Debug sections in objects (bytes), plain / split | Link instructions (M), `ld.bfd` plain / split | `lld` plain / split | `mold` plain / split |
+| --- | --- | --- | --- | --- |
+| `kvdb` `-O0` | 253,233 / 137,612 | 126.5 / 119.6 (-5.5%) | 56.5 / 54.2 (-4.1%) | 103.5 / 100.7 (-2.7%) |
+| `kvdb` `-O2` | 478,263 / 133,292 | 124.5 / 111.9 (-10.2%) | 55.8 / 52.5 (-5.9%) | 103.6 / 99.5 (-3.9%) |
+| `editor` `-O0` | 717,135 / 397,371 | 1,997.9 / 1,979.7 (-0.9%) | 479.8 / 474.1 (-1.2%) | 744.8 / 736.0 (-1.2%) |
+| `game2d` `-O0` | 790,246 / 434,354 | 432.4 / 410.7 (-5.0%) | 118.2 / 111.3 (-5.8%) | 215.7 / 207.9 (-3.6%) |
+
+`gdb` on `kvdb` (`-O0`, `lld`): with breakpoints in three procedures, 30 commands (`bt`, `info args`, `info locals`, `print` of strings and structs, `ptype`, `up`, `info frame`, `finish`, `info scope`) printed the same text for the plain and the split executable. The split executable shows no variables, and breakpoints on lines do not resolve, when `x.dwo` is moved away: it must stay where the object was made (`DW_AT_comp_dir` and `DW_AT_dwo_name`).
+
+- **Recommendation:** do not add `-gsplit-dwarf` for link time. It saves 1% to 10% of a link that is already small next to `lld`'s saving, it adds a `.dwo` file to keep next to the executable, and a debugger finds no variables without it. Revisit it only if debug info grows by an order of magnitude. On macOS the question stays open: it needs a Mac.
+
+#### 3. Module-based units against whole-program `-O2`
+
+Method: `jaic main.jai -O2 -no_debug_info -codegen_units 1 -emit_ir p.ll` writes the IR before the optimizer, and the same command with debug info gives each function's source file (function names are equal in both). A script groups functions by module (a `stdlib/<Module>` folder, a folder below the program's root, or `main`, taken from the `DIFile` of each function), packs small modules in name order until a unit has 2,000 IR lines (`mod`) or not at all (`fine`), cuts none larger, makes symbols used from another unit `hidden` and writes one `.ll` per unit. The module-level assembly of the fiber switch goes into every unit that calls it, because its labels are local to one object. Each unit runs `opt -passes='thinlto-pre-link<O2>' -module-summary -module-hash`, and `clang -flto=thin -O2 -fuse-ld=lld` links the bitcode. `llvm-split` was not used: it divides by what refers to what, not by module.
+
+Variants, all run under `valgrind --tool=cachegrind`: `A` today's single-unit `jaic -O2 -codegen_units 1`; `D` today's default partitioned `jaic -O2`; `one` the same external pipeline with one unit (the control for the tools); `mod` and `fine` as above. The output of each variant was compared with the output of `A`; they were equal except `threads`, whose output differs between runs of the same binary (a count of waits for a slot).
+
+Runtime instructions (millions unless small). `mod/one` is the cost of the split itself:
+
+| Program | `A` | `D` vs `A` | `one` | `mod` vs `one` | `fine` vs `one` | units `mod` / `fine` |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| `benchmarks/runtime/calls.jai` | 388.7 | 0.0% | 334.7 | 0.000% | 0.000% | 4 / 7 |
+| `matrix` | 2,172.4 | -5.0% | 2,172.4 | 0.000% | 0.000% | 4 / 7 |
+| `merge-sort` | 3,848.6 | -0.2% | 3,845.9 | 0.000% | 0.000% | 4 / 7 |
+| `nbody` | 274.8 | 0.0% | 274.8 | 0.000% | 0.000% | 4 / 7 |
+| `open-hash` | 276.4 | 0.0% | 276.4 | 0.000% | 0.000% | 4 / 7 |
+| `sieve` | 1,134.1 | 0.0% | 1,134.1 | 0.000% | 0.000% | 4 / 7 |
+| `examples/kvdb` (scripted session of 47 commands) | 27.28 | +0.7% | 26.29 | +0.19% | +0.32% | 16 / 26 |
+| `examples/game2d` (`--smoke`) | 31.70 | 0.0% | 31.52 | +0.17% | +0.17% | 30 / 47 |
+| `examples/sitegen` (demo site) | 2.02 | +0.6% | 2.05 | +0.47% | +0.48% | 14 / 25 |
+| `examples/seek` (two searches) | 9.64 | +1.4% | 9.63 | **+2.64%** | +2.67% | 14 / 25 |
+| `examples/raymarch` | 3.51 | 0.0% | 3.51 | +0.005% | +0.004% | 4 / 10 |
+| 12 small examples (`arrays-and-strings`, `basics`, `compile-time-record`, `files`, `machine`, `memory`, `metaprogramming`, `polymorphism`, `runtime-safety`, `sum`, `type-variants`, `using-records`) | 0.28 to 0.48 | within 0.3% | | -0.02% to +0.12% | -0.04% to +0.12% | 3 to 7 / 7 to 13 |
+| `examples/threads` | 2.11 | 0.0% | 2.12 | +0.13% | +0.15% | 5 / 9 |
+
+Findings:
+
+- The split costs nothing on the six `benchmarks/runtime` programs, which are one file each, so all hot code is in one unit. They say nothing about cross-module inlining. The examples that have several modules cost 0.0% to 0.5%, except `seek` at 2.6%, which is above step (f)'s 2% limit. Today's partitioned build is within 1.4% of the single unit on every program (and 5.0% faster on `matrix`), so ThinLTO by module loses about what the build already gives up.
+- Pipeline control: `A` and `one` differ by a constant of about 28,000 to 57,000 instructions on every small program and by -14% on `calls` (`A` 388.7 M, `one` 334.7 M). That is the difference between `jaic`'s own optimizer path and `opt` plus `lld` ThinLTO on one module, not the split, and it was not investigated. The split is judged against `one`.
+- Not run: `benchmarks/runtime-projects` (its drivers copy `corpus/upstream` libraries, which may only be compiled inside the `tools/bench` sandbox), `editor` (needs a window), and `imageview`, `music`, `term`, `chat`, `chip8`, `http`, `traceview` and the GPU examples (windows, audio or network).
+
+Units an edit would invalidate: the units are linked once with `-Wl,--thinlto-cache-dir`, one line is edited in place (and restored), the program is lowered and split again and linked with the same cache. The number of new cache entries is the number of units that were optimized again. Edits: `own` is a string in the program's own entry file; `append` changes a condition of `String_Builder`'s `append` in `Basic`; `leaf` changes the range of `is_digit` in `Basic`. In every case exactly one unit's IR text changed (the split is stable under these edits; unit counts are the same before and after).
+
+| Program | Units `mod` / `fine` | `own`, `mod` / `fine` | `append`, `mod` / `fine` | `leaf`, `mod` / `fine` |
+| --- | --- | --- | --- | --- |
+| `kvdb` | 16 / 26 | 3 / 9 | 15 / 20 | 15 / 20 |
+| `game2d/game` | 30 / 47 | 11 / 11 | 27 / 36 | 27 / 36 |
+| `editor` | 31 / 43 | 14 / 14 | 29 / 33 | 29 / 33 |
+
+An earlier `leaf` edit (`c <= '9'` to `c < ':'`) re-optimized no unit: `opt` writes the same bitcode for both, so an edit that the optimizer reads as the same program costs nothing.
+
+- LLVM's cache key (`computeLTOCacheKey`) holds the hash of **every module a unit imports from**, not of the functions it imported. A unit that imports even one function from a changed module is optimized again. Every unit of a Jai program imports from `Basic`, so an edit to one function of `Basic` re-optimizes 77% to 94% of the units, and an edit to the program's own code 19% to 45%. The design's statement that LLVM's cache "keys each result by the unit and the exact functions it imported" is wrong for this cache, and step (f)'s target of 25% of a full `-O2` build holds only for an edit in a module nothing else imports from.
+- **Recommendation:** step (f) is worth building for `-o` and development profiles, where its runtime loss (0% to 0.5% except one example) does not matter. Do not rely on LLVM's cache for the 25% target. Key each unit's object by its own IR hash plus the hashes of the exact function bodies it imported, taken from the import lists of the ThinLTO index (`ModuleSummaryIndex`, through the C API), so an edit to a function re-optimizes the unit that holds it and the units that imported that function. This needs a measurement of how many units import a typical function, which this experiment did not make. Keep `-O2` releases whole-program until `seek`'s 2.6% is explained.
+
 4. **A process that stays running.** `jacket watch` (or a build server shared with `jailsp`) keeps decoded units in memory between builds, so a rebuild reads nothing from disk. Measure what disk decoding costs after step (b) before deciding.
 5. **Prebuilt stdlib units in releases** (open question 9): their size, and how long a first build of a new project takes with and without them.

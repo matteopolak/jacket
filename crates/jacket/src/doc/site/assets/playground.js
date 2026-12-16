@@ -20,6 +20,9 @@ import {
   squiggles as drawSquiggles,
   HOVER,
   hoverTip,
+  placeTip,
+  rolesOf,
+  tokensOf,
 } from './editor-lsp.mjs';
 
 /**
@@ -94,11 +97,15 @@ function markdown(text) {
     .join('\n');
 }
 
-/** The coloured HTML for a file, by its extension. @param {string} name @param {string} text */
-function colour(name, text) {
+/**
+ * The coloured HTML for a file, by its extension. `roles` is what the language server says each
+ * name of a Jai file is (by `line:character`); without it only the syntax colours.
+ * @param {string} name @param {string} text @param {Map<string, string>} [roles]
+ */
+function colour(name, text, roles) {
   if (name.endsWith('.toml')) return toml(text);
   if (name.endsWith('.md')) return markdown(text);
-  return window.jacketHighlight(text);
+  return window.jacketHighlight(text, roles);
 }
 
 /** Where the site's assets are; set when the page mounts. */
@@ -369,6 +376,39 @@ export function mount() {
 
   // The editor ---------------------------------------------------------------------------------
 
+  /**
+   * The server's colours for the names of each Jai file: `{ text, roles }` of the text it
+   * coloured, by the file's name (a library file by its uri).
+   * @type {Map<string, { text: string, roles: Map<string, string> }>}
+   */
+  const coloured = new Map();
+
+  /**
+   * The roles to draw `text` with: the server's, carried over an edit for the lines it left
+   * alone. Without a checked program there are none, and only the syntax colours show.
+   * @param {string} name @param {string} text
+   */
+  function rolesFor(name, text) {
+    const was = coloured.get(name);
+    if (!was) return undefined;
+    if (was.text === text) return was.roles;
+    return window.jacketCarried({ ...was, hints: new Map() }, text).roles;
+  }
+
+  /** Asks the server what each name of the file is, and draws them if the text is still as it was. @param {string} name @param {string} text */
+  async function colourNames(name, text) {
+    try {
+      const roles = new Map();
+      const tokens = await tokensOf(server, name);
+      for (const [row, character, , role] of rolesOf(tokens))
+        roles.set(row + ':' + character, role);
+      coloured.set(name, { text, roles });
+      if (!viewing && work.active === name && area.value === text) paint();
+    } catch {
+      coloured.delete(name);
+    }
+  }
+
   /** The diagnostics to mark: the run's, else the language server's. */
   function marks() {
     return found.length ? found : Object.values(live).flat();
@@ -378,7 +418,11 @@ export function mount() {
   function paint() {
     const text = area.value;
     code.innerHTML =
-      colour(viewing ? viewing.name : work.active, text) + (text.endsWith('\n') ? ' ' : '');
+      colour(
+        viewing ? viewing.name : work.active,
+        text,
+        viewing ? undefined : rolesFor(work.active, text),
+      ) + (text.endsWith('\n') ? ' ' : '');
     const lines = text.split('\n').length;
     const flags = viewing ? new Map() : flagged(marks(), work.active);
     gutter.textContent = '';
@@ -982,6 +1026,10 @@ export function mount() {
         const messages = await server.sync(
           Object.fromEntries(Object.entries(work.files).filter(([n]) => n.endsWith('.jai'))),
         );
+        const name = work.active;
+        const text = area.value;
+        if (!viewing && name.endsWith('.jai') && server.has(name, text))
+          void colourNames(name, text);
         if (!messages.length) return;
         showLive(messages);
         refreshBulb();
@@ -1303,11 +1351,23 @@ export function mount() {
       if (!text && !messages.length) return;
       renderTip(text ?? '', messages);
       popover.show(key);
+      // The editor clips what sticks out of it, and the page may scroll it partly out of view: the
+      // popover stays inside the part of the editor that is on screen.
       const host = /** @type {HTMLElement} */ (tip.offsetParent).getBoundingClientRect();
-      const left = Math.min(Math.max(8, x - host.left), host.width - tip.offsetWidth - 8);
-      const above = y - host.top - tip.offsetHeight - 12;
-      tip.style.left = left + 'px';
-      tip.style.top = (above > 4 ? above : y - host.top + 18) + 'px';
+      tip.style.maxHeight = '';
+      const place = placeTip(
+        { x, y },
+        { width: tip.offsetWidth, height: tip.offsetHeight },
+        {
+          left: Math.max(0, host.left),
+          top: Math.max(0, host.top),
+          right: Math.min(innerWidth, host.right),
+          bottom: Math.min(innerHeight, host.bottom),
+        },
+      );
+      tip.style.maxHeight = place.maxHeight + 'px';
+      tip.style.left = place.left - host.left + 'px';
+      tip.style.top = place.top - host.top + 'px';
     }, HOVER.rest);
   });
   // Leaving the text for the popover keeps it, so its contents can be selected and scrolled.

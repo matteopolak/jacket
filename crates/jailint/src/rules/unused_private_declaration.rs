@@ -46,6 +46,7 @@ pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
     summary: "a `#scope_file` declaration that nothing in its file uses",
     check,
     scope: super::Scope::File,
+    fades: true,
 };
 
 pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {

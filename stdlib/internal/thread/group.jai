@@ -216,8 +216,8 @@ clock_seconds :: () -> float64 {
 
         return cast(float64) counter / cast(float64) frequency;
     } else {
-        value: Posix_Api.timespec;
-        result := Posix_Api.clock_gettime(cast(Posix_Api.clockid_t) Posix_Api.CLOCK_MONOTONIC, *value);
+        value: Posix_Api_Types.timespec;
+        result := Posix_Api_Time.clock_gettime(cast(Posix_Api_Time.clockid_t) Posix_Api_Time.CLOCK_MONOTONIC, *value);
         if !sdk_ok(result, "thread group clock query failed") c_abort();
         return cast(float64) value.tv_sec + cast(float64) value.tv_nsec / 1000000000.0;
     }

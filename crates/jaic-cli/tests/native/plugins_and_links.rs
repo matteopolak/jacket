@@ -809,10 +809,43 @@ fn write_messages_name_the_file_with_its_extension() {
     );
 }
 
-/// A workspace that asks for a dynamic library gets a shared object with the default (unoptimized)
-/// code generator: the unwind table names the exported procedure without a position-dependent
-/// relocation, which a linker refuses in a shared object.
-#[cfg(target_os = "linux")]
+/// The file a dynamic library workspace named `made` writes: the platform's shared library
+/// extension is appended (`made.so`, `made.dylib`) with no `lib` prefix, as programs that load
+/// the result by name expect.
+#[cfg(unix)]
+const MADE: &str = if cfg!(target_os = "macos") {
+    "made.dylib"
+} else {
+    "made.so"
+};
+
+/// A metaprogram that builds `lib.jai` as the dynamic library `made`, then a program from
+/// `main.jai` in a second workspace.
+#[cfg(unix)]
+const BUILD_LIBRARY_THEN_PROGRAM: &str = "#import \"Basic\";\n#import \"Compiler\";\n\n\
+     build :: () {\n\
+     \x20   w := compiler_create_workspace();\n\
+     \x20   options := get_build_options(w);\n\
+     \x20   options.output_type = .DYNAMIC_LIBRARY;\n\
+     \x20   options.output_executable_name = \"made\";\n\
+     \x20   set_build_options(options, w);\n\
+     \x20   compiler_begin_intercept(w);\n\
+     \x20   add_build_file(\"lib.jai\", w);\n\
+     \x20   for 0..100000 {\n\
+     \x20       message := compiler_wait_for_message();\n\
+     \x20       if !message break;\n\
+     \x20       if message.kind == .COMPLETE break;\n\
+     \x20   }\n\
+     \x20   compiler_end_intercept(w);\n\
+     \x20   MAIN_WORKSPACE\n\
+     \x20   set_build_options_dc(.{do_output = false});\n\
+     }\n\n#run build();\n";
+
+/// A workspace that asks for a dynamic library gets a shared object named `made.so` (`made.dylib`
+/// on a Mac), built with the default (unoptimized) code generator: on Linux the unwind table
+/// names the exported procedure without a position-dependent relocation, which a linker refuses
+/// in a shared object.
+#[cfg(unix)]
 #[test]
 fn a_dynamic_library_workspace_links_as_a_shared_object() {
     let dir = TempDir::new("native-dynamic-library");
@@ -824,23 +857,7 @@ fn a_dynamic_library_workspace_links_as_a_shared_object() {
     .unwrap();
     std::fs::write(
         dir.join("meta.jai"),
-        "#import \"Basic\";\n#import \"Compiler\";\n\n\
-         build :: () {\n\
-         \x20   w := compiler_create_workspace();\n\
-         \x20   options := get_build_options(w);\n\
-         \x20   options.output_type = .DYNAMIC_LIBRARY;\n\
-         \x20   options.output_executable_name = \"made\";\n\
-         \x20   set_build_options(options, w);\n\
-         \x20   compiler_begin_intercept(w);\n\
-         \x20   add_build_file(\"lib.jai\", w);\n\
-         \x20   for 0..100000 {\n\
-         \x20       message := compiler_wait_for_message();\n\
-         \x20       if !message break;\n\
-         \x20       if message.kind == .COMPLETE break;\n\
-         \x20   }\n\
-         \x20   compiler_end_intercept(w);\n\
-         \x20   set_build_options_dc(.{do_output = false});\n\
-         }\n\n#run build();\n",
+        BUILD_LIBRARY_THEN_PROGRAM.replace("MAIN_WORKSPACE\n", ""),
     )
     .unwrap();
     let output = jaic()
@@ -854,7 +871,60 @@ fn a_dynamic_library_workspace_links_as_a_shared_object() {
         "{}",
         String::from_utf8_lossy(&output.stderr)
     );
-    let library = std::fs::read(dir.join("made")).unwrap();
+    let library = std::fs::read(dir.join(MADE)).unwrap();
 
-    assert_eq!(&library[..4], b"\x7fELF");
+    if cfg!(target_os = "macos") {
+        assert_eq!(&library[..4], &[0xcf, 0xfa, 0xed, 0xfe]);
+    } else {
+        assert_eq!(&library[..4], b"\x7fELF");
+    }
+
+    assert!(!dir.join("made").exists(), "the bare name is not written");
+}
+
+/// A later workspace links the library an earlier one built by its `#library` name, the way the
+/// Way to Jai's dynamic library example does, and the program runs it.
+#[cfg(unix)]
+#[test]
+fn a_later_workspace_links_the_dynamic_library_by_library_name() {
+    let dir = TempDir::new("native-dynamic-library-link");
+
+    std::fs::write(
+        dir.join("lib.jai"),
+        "#program_export\nlib_hello :: () #no_context { write_string(\"Hello Sailor!\\n\"); }\n",
+    )
+    .unwrap();
+    std::fs::write(
+        dir.join("main.jai"),
+        "made :: #library,no_static_library \"made\";\n\
+         lib_hello :: () #no_context #elsewhere made;\n\n\
+         main :: () { lib_hello(); }\n",
+    )
+    .unwrap();
+    std::fs::write(
+        dir.join("meta.jai"),
+        BUILD_LIBRARY_THEN_PROGRAM.replace(
+            "MAIN_WORKSPACE",
+            "w2 := compiler_create_workspace();\n\
+             \x20   options2 := get_build_options(w2);\n\
+             \x20   options2.output_executable_name = \"program\";\n\
+             \x20   set_build_options(options2, w2);\n\
+             \x20   add_build_file(\"main.jai\", w2);",
+        ),
+    )
+    .unwrap();
+    let output = jaic()
+        .args(["meta.jai", "-interp"])
+        .current_dir(&dir)
+        .output()
+        .unwrap();
+
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let run = Command::new(dir.join("program")).output().unwrap();
+
+    assert_eq!(String::from_utf8_lossy(&run.stdout), "Hello Sailor!\n");
 }

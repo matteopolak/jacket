@@ -658,6 +658,29 @@ export function hoverTip(tip) {
   };
 }
 
+/** The gap kept between a popover and the edges it must stay inside, and from the pointer. */
+const TIP_MARGIN = 8;
+
+/**
+ * Where a popover goes so that it stays inside `bounds` (the viewport cut to the editor's scroll
+ * container): above the pointer when it fits, else below, else on the roomier side with its
+ * height cut to the room (`maxHeight`, for the popover to scroll). It is moved in at the sides.
+ * @param {{ x: number, y: number }} pointer @param {{ width: number, height: number }} size
+ * @param {{ left: number, top: number, right: number, bottom: number }} bounds
+ * @returns {{ left: number, top: number, maxHeight: number }}
+ */
+export function placeTip(pointer, size, bounds) {
+  const above = pointer.y - 12 - bounds.top - TIP_MARGIN;
+  const below = bounds.bottom - (pointer.y + 18) - TIP_MARGIN;
+  const up = size.height <= above || (size.height > below && above >= below);
+  const room = Math.max(0, up ? above : below);
+  const height = Math.min(size.height, room);
+  const top = up ? pointer.y - 12 - height : pointer.y + 18;
+  const far = bounds.right - TIP_MARGIN - size.width;
+  const left = Math.max(bounds.left + TIP_MARGIN, Math.min(pointer.x, far));
+  return { left, top, maxHeight: room };
+}
+
 /** Text with `code` spans as elements. @param {HTMLElement} into @param {string} text @param {(code: string) => string} highlight */
 export function inlineCode(into, text, highlight) {
   for (const [n, part] of text.split('`').entries()) {

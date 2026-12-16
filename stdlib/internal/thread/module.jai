@@ -19,8 +19,16 @@ else #load "synchronization.jai";
 #if LOAD_THREAD_GROUP #load "group.jai";
 #scope_module
 #import "Basic";
-#if OS == .WINDOWS Windows_Api :: #import "internal/bindings/windows-api";
-else Posix_Api :: #import "internal/bindings/posix-core";
+
+#if OS == .WINDOWS {
+    Windows_Api :: #import "internal/bindings/windows-api";
+} else {
+    Posix_Api_Errno :: #import "internal/bindings/posix/errno";
+    Posix_Api_Threads :: #import "internal/bindings/posix/threads";
+    Posix_Api_Time :: #import "internal/bindings/posix/time";
+    Posix_Api_Types :: #import "internal/bindings/posix/types";
+}
+
 #if OS == .MACOS M :: #import "internal/thread/native-macos";
 
 Crash :: #import "internal/runtime/crash-report";

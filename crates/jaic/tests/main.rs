@@ -150,6 +150,8 @@ mod layout;
 mod lexer_target_tags;
 #[path = "lexicon_json.rs"]
 mod lexicon_json;
+#[path = "libc_stand_in_bounds.rs"]
+mod libc_stand_in_bounds;
 #[path = "library_bodies.rs"]
 mod library_bodies;
 #[path = "library_phases.rs"]
@@ -262,6 +264,8 @@ mod struct_arguments;
 mod struct_default_overrides;
 #[path = "struct_diagnostics.rs"]
 mod struct_diagnostics;
+#[path = "struct_field_fastpath.rs"]
+mod struct_field_fastpath;
 #[path = "struct_using_module.rs"]
 mod struct_using_module;
 #[path = "symmetric_procedures.rs"]

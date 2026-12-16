@@ -4,7 +4,7 @@ use jaic::ast::walk::{Node, walk_node};
 use jaic::ast::{Block, Decl, Expr, ExprKind as E, File, ProcHeader, Stmt, StmtKind as S};
 use jaic::ide::{Found, IdeCast, IdeExprFact};
 use jaic::intern::Sym;
-use jaic::lexer::{Comment, CommentKind, P, Tok, Token};
+use jaic::lexer::{Comment, CommentKind, P, Tok};
 use jaic::sema::{Compiler, EntityId, ProcId};
 use jaic::source::{FileId, LineIndex, Span};
 use jaic::types::TypeId;
@@ -16,7 +16,7 @@ pub(crate) struct Cx<'a> {
     pub text: &'a str,
     /// The line index of `text`.
     pub lines: &'a LineIndex,
-    pub tokens: &'a [Token],
+    pub tokens: &'a jaic::lexer::TokenList,
     /// The file's comments, in order (from `jaic::lexer::lex_with_trivia`).
     pub comments: &'a [Comment],
     /// The file's top-level statements.
@@ -86,7 +86,7 @@ impl<'a> Cx<'a> {
         compiler: &'a Compiler,
         text: &'a str,
         ast: &'a File,
-        tokens: &'a [Token],
+        tokens: &'a jaic::lexer::TokenList,
         comments: &'a [Comment],
         imports: Vec<crate::rules::unused_import::Unused>,
         run: &'a crate::rules::RunState,
@@ -727,6 +727,10 @@ pub trait Recorded {
     /// Whether the compiler saw `e` referred to. `false` without lint facts.
     fn is_used(&self, e: EntityId) -> bool;
 
+    /// Whether `e` is a local whose declaration failed to check: the compiler declared it as a
+    /// stand-in, so nothing it recorded about the local is a finding.
+    fn failed_to_check(&self, e: EntityId) -> bool;
+
     /// The type of the expression at `span`, when every check of it agreed.
     fn type_at(&self, span: Span) -> Option<TypeId> {
         self.expr_fact(span)
@@ -746,6 +750,12 @@ impl Recorded for Compiler {
 
     fn is_used(&self, e: EntityId) -> bool {
         self.ed.facts().is_some_and(|i| i.used.contains(&e))
+    }
+
+    fn failed_to_check(&self, e: EntityId) -> bool {
+        self.ed
+            .facts()
+            .is_some_and(|i| i.failed_locals.contains(&e))
     }
 }
 

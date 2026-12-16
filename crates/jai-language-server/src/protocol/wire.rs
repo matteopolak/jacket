@@ -289,6 +289,11 @@ impl serde::Serialize for DiagnosticWire<'_> {
             DiagnosticCode::Deprecated => map.serialize_entry("tags", &[2])?,
             DiagnosticCode::Lint(rule) => {
                 map.serialize_entry("codeDescription", &Entry("href", jailint::rule_url(rule)))?;
+
+                // `DiagnosticTag.Unnecessary`: the editor fades what nothing uses.
+                if jailint::fades(rule) {
+                    map.serialize_entry("tags", &[1])?;
+                }
             }
             _ => {}
         }
@@ -761,5 +766,38 @@ mod deprecated_tests {
                 .get("tags")
                 .is_none()
         );
+    }
+
+    #[test]
+    fn a_finding_of_an_unused_rule_is_faded_and_other_lints_are_not() {
+        let at = Position {
+            line: 0,
+            character: 0,
+        };
+        let lint = |rule| Diagnostic {
+            range: Range {
+                start: at,
+                end: at,
+            },
+            severity: DiagnosticSeverity::Warning,
+            code: DiagnosticCode::Lint(rule),
+            message: "m".into(),
+            related: Vec::new(),
+        };
+
+        for rule in [
+            "unused_variable",
+            "unused_parameter",
+            "unused_import",
+            "unused_private_declaration",
+            "unused_note",
+            "unused_suppression",
+        ] {
+            assert_eq!(diagnostic_wire(&lint(rule))["tags"], json!([1]), "{rule}");
+        }
+
+        for rule in ["unused_result", "redundant_cast", "needless_bool"] {
+            assert!(diagnostic_wire(&lint(rule)).get("tags").is_none(), "{rule}");
+        }
     }
 }

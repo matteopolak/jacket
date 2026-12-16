@@ -27,14 +27,14 @@
 catch_interrupts :: () {
     #if OS != .WINDOWS {
         if compare_and_swap(*interrupt_installed, 0, 1) {
-            action: POSIX.sigaction_t;
+            action: POSIX_Signals.sigaction_t;
 
             action.sa_sigaction = interrupt_handler;
             action.sa_flags = FLAG_SIGINFO;
-            POSIX.sigemptyset(*action.sa_mask);
+            POSIX_Signals.sigemptyset(*action.sa_mask);
 
-            POSIX.sigaction(SIGNAL_INT, *action, null);
-            POSIX.sigaction(SIGNAL_TERM, *action, null);
+            POSIX_Signals.sigaction(SIGNAL_INT, *action, null);
+            POSIX_Signals.sigaction(SIGNAL_TERM, *action, null);
         }
     }
 }
@@ -74,7 +74,7 @@ SIGNAL_INT :: 2;
 SIGNAL_TERM :: 15;
 
 #if OS != .WINDOWS {
-    interrupt_handler :: (signal: s32, info: *POSIX.siginfo_t, secret: *void) #c_call {
+    interrupt_handler :: (signal: s32, info: *POSIX_Signals.siginfo_t, secret: *void) #c_call {
         // A plain store: the handler has no context, and a word-sized store is atomic enough.
         interrupt_flag = 1;
     }

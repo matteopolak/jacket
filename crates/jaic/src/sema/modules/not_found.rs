@@ -86,7 +86,7 @@ impl Compiler {
     pub(super) fn module_not_found(&self, name: &str, from_dir: &Path, span: Span) -> Diagnostic {
         let mut dirs = vec![from_dir.join("modules")];
 
-        dirs.extend(self.options.import_paths.iter().cloned());
+        dirs.extend(self.options.import_paths().iter().cloned());
         dirs.dedup();
         let mut available: Vec<String> = dirs
             .iter()

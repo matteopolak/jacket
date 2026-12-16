@@ -138,7 +138,7 @@ class RealWorkflow(unittest.TestCase):
             "crates/jaic-cli-args/src/options.rs",
             "stdlib/Basic/module.jai",
             "stdlib/Math/module.jai",
-            "stdlib/POSIX/declarations.jai",
+            "stdlib/POSIX/module.jai",
             "stdlib/internal/runtime/x.jai",
             "tests/compiler/native/c-aggregate-abi/main.jai",
         ]:

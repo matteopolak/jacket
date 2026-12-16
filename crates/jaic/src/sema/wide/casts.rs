@@ -461,7 +461,7 @@ impl Compiler {
             return Ok(Err(op));
         }
 
-        if self.options.cast_bounds_check == 0
+        if self.options.cast_bounds_check() == 0
             || f.type_only
             || op.is_const()
             || (tmin <= smin && smax <= tmax)
@@ -536,7 +536,7 @@ impl Compiler {
             let size = self.ty.types.size_of(self.ty.types.repr(to));
             let code = ir::cast_check_code(size, tsigned, ssigned);
             let code = f.b.iconst(Ty::I64, code);
-            let fatal = self.options.cast_bounds_check == 2;
+            let fatal = self.options.cast_bounds_check() == 2;
 
             self.emit_check_failed(f, ir::CheckReason::CastOverflow, value, code, fatal, span)?;
 

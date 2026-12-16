@@ -421,7 +421,7 @@ sent_params :: (sent: [] u8) -> [] Sent_Param, ok: bool {
 
             at += 2;
 
-            for 0..count - 1 {
+            for 0..cast(s64) count - 1 {
                 array_add(*oids, u32_at(at));
                 at += 4;
             }

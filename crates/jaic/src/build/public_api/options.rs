@@ -294,7 +294,7 @@ fn get(cx: &Call, interp: &mut Interp, ws: i64, at: u64) -> Result<TypeId, Trap>
             let (os, cpu) = (settings.os, settings.cpu);
             let options = &registry.env.options;
 
-            (os.unwrap_or(options.os), cpu.unwrap_or(options.cpu))
+            (os.unwrap_or(options.os()), cpu.unwrap_or(options.cpu()))
         };
         let os = match os {
             crate::target::TargetOs::Windows => crate::builtin_keys::OsTag::Windows as u64,
@@ -321,7 +321,7 @@ fn get(cx: &Call, interp: &mut Interp, ws: i64, at: u64) -> Result<TypeId, Trap>
 
             crate::build::registry::import_search_path(
                 &settings,
-                &registry.env.options.import_paths,
+                registry.env.options.import_paths(),
             )
             .iter()
             .map(|folder| folder.display().to_string())

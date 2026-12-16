@@ -763,6 +763,7 @@ dependencies = [
  "jaic",
  "jaic-toolchain",
  "libloading",
+ "libmimalloc-sys",
 ]
 
 [[package]]

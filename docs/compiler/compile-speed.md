@@ -30,6 +30,21 @@ Choices in the front end:
 - **A name that is not found skips the cycle report** unless some item has waited on a constant still being computed (`Epochs::items_blocked`); building the list of every import to search cost 1.8% of the `gen-300k` front end.
 - **Compound assignment to a local or a resolved global** (`x += 1`) takes the target's type from the variable instead of checking the target once more to learn it, before it looks for an `operator +=`. On `gen-60k` the front end makes 2.4% fewer allocations for locals (1195 k to 1167 k, 1560 M to 1545 M instructions) and 1.8% fewer for globals (1167 k to 1146 k, 1545 M to 1532 M); on `gen-300k` 2.9% and 2.2% fewer (4949 k to 4807 k to 4703 k, 6355 M to 6279 M to 6214 M instructions).
 - **A conversion site measures its expression only when a suggestion needs it.** `convert::Site` keeps the expression and works out its written extent (parentheses included) and whether it reads as one unit when a wrap suggestion is built, not at each conversion. On `gen-60k` the front end runs 1.9% fewer instructions (1532 M to 1503 M) and on `gen-300k` 2.2% fewer (6214 M to 6075 M).
+- **One pass looks for both TYPECHECKED names.** Adding a file asks whether its text spells `Message_Typechecked` or `compiler_get_nodes` anywhere, comments and strings included, since those set the flags `may_export_typed_code` reads. That was two `str::contains` passes over every file; it is now one search that moves a window of 18 bytes by a table of what two bytes can follow (`names_in`), and skips a name it no longer needs. Instructions with `-check -serial_parse -threads 1`: hello 153.71 M to 153.29 M, 20k constants 287.65 M to 287.04 M, POSIX `linux-x64-core.jai` and `linux-x64.jai` 438.55 M to 437.69 M, `examples/game2d/game` 1712.02 M to 1708.94 M. Deriving the facts from lexer tokens would change which files set the flags (the lexer skips comments and dead platform branches, and not every added file is lexed), and scanning on first read saves nothing: the first checked body reads the flags, and by then every loaded file must have been scanned.
+- **A field's builtin type name is read, not checked as an expression.** `eval_type` looks a bare name up like any other name and, when the one thing it finds is a root-scope type constant (`s32`, `u8`, `string`), answers with that type. A struct, procedure or block that declares the name, a `using` field's constant and a polymorphic parameter all shadow it, because the lookup finds them first. Checking the name as an expression built a function context, a scope and an operand: about 3.7 k instructions a field, now about 1 k. The type is recorded for typed code export exactly as checking the expression records it. With the editor attached the name is checked as an expression, since the editor watches each one.
+- **A lookup from a struct body skips the body when it holds nothing under the name.** A struct scope with no `using` field, no imports or `using`s, nothing pending and no entry for the name is passed over like a block scope, so the lookup starts at the file or module scope and reuses what that scope remembered (`caches.scope_hits`).
+- **A constant layout `#assert` is answered without evaluating a constant.** `size_of(T) == N`, `align_of(T) == N`, `offset_of(T, "a.b") == N` and `offset_of(T.a) == N`, with `T` a type name and `N` an integer literal, are compared directly (`constant_layout_condition`). Anything else, any error and an attached editor take the general path, so failures read the same. It records the types of the call, the literal and the comparison for typed code export in the order checking them does, so a program that names the typed message still gains. A top-level `#assert` and one in a struct body share `eval_assert_condition`. The check cost about 5.3 k instructions each; most of what is left is laying out the struct on its first use.
+- **The per-struct field type map stays.** After the changes above its inserts are about 1% of the synthetic below, so a cheaper store would not repay the change.
+
+  Instructions of `jaic -check -serial_parse -threads 1`, before and after the three changes above:
+
+  | Program | Before | After |
+  | --- | --- | --- |
+  | hello world | 153.7 M | 149.0 M |
+  | 20,000 declarations: 5,000 four-field structs, each with a `size_of`, an `offset_of` and an `align_of` assert | 618.9 M | 466.3 M |
+  | `#import "POSIX"` (core and `linux-x64.jai`, 2,172 asserts) | 266.4 M | 246.5 M |
+  | `examples/game2d/game` | 1,711.9 M | 1,653.8 M |
+
 - **Missing module names are remembered** per `namespace_generation`, so repeated misses don't re-walk re-exports.
 - **A block knows it was terminated** (`Block::terminated`), so `ir::Builder::push` reads a flag of the block it is writing instead of probing a set, and a block's first instruction reserves room for eight (`FIRST_BLOCK_INSTS`) instead of growing from four.
 - **Escape analysis reads a function once** unless a fact arrived after an instruction asked for it (`ir/escapes.rs`): a use laid out before its definition, or a load before the store it follows.
@@ -69,12 +84,28 @@ Every file of a module writes its own `#import "Basic";` into the module scope, 
 
 - **The interner hashes a spelling once.** The shards and each thread's cache are the same flat open-addressing `Table` (`intern.rs`) that stores the hash, so a cache miss, a shard hit and a grow never hash again. Slots come from the top bits of a multiply, because `FxHasher`'s low bits cluster under linear probing.
 - `at_leading_dot_float` checks for `.digit` before scanning back over parentheses.
-- A `Token` is 40 bytes: `Tok::Int` holds a `u64` (the lexer rejects larger literals), since a `u128` makes the enum 16-byte aligned.
+- **A `Token` is 24 bytes** (it was 40). `Tok` is a kind and a four-byte payload: a symbol, a punctuation mark, or a `Lit` index for an integer, float, string or note. The values live in `Literals`, one list per kind, which travels with the tokens in a `TokenList`. The parser reads a value with `lits.str(lit)` and the like. `lexer::tests::a_token_is_small` pins the sizes. The lexer writes 40% fewer bytes per token. On one thread with `-check -serial_parse -threads 1` the instructions fell 0.7% on `hello` (142.2 M to 141.2 M), 0.4% on a 20k-declaration synthetic (676.1 M to 673.3 M), 0.4% on POSIX core with `linux-x64.jai` (449.0 M to 447.4 M) and 0.6% on `examples/game2d/game` (1840.6 M to 1830.0 M), counted with valgrind's instruction count.
+- The interner's lookup was read for a cheaper hit and left as it is: a hit hashes once, probes one entry, compares the 32-bit tag, and then reads the spelling through the segment table to compare it. A local entry that carried the spelling's pointer would skip two loads, but it at least doubles the entry and word-load comparisons were already measured as no change.
 - Punctuation is matched with one masked word compare; `FxHasher` reads a key's tail with two overlapping loads; identifiers, blank runs and line comments are scanned with slice loops.
+
+- **Deferred procedure bodies are not lexed.** A standard library file is lexed as the parser asks for tokens. When the parser defers a body, a byte scan finds its matching `}` and no token is made for the body. `jaic -check -serial_parse -threads 1`, instructions counted by cachegrind: hello world 153.7M to 147.4M, a 20,000-declaration module in the standard library (10,000 constants and 10,000 procedures with bodies) 394.1M to 351.9M, `#import "POSIX"` 266.6M to 266.4M, `examples/game2d/game` 1711.8M to 1686.9M. POSIX is mostly constants and foreign declarations, so there are few bodies to skip. Constant values are still lexed: the parser looks ahead of a value far enough that few of its tokens would be saved.
 
 ### Interpreter speed
 
 Compile-time code is mostly standard-library code, so its cost is interpreted instructions (`-profile`). Fixing a stdlib path often beats tuning the interpreter: `String_Builder` appends and `array_resize` clearing (one `memset` for plain-data elements) are examples. See [interpreter](interpreter.md#code-form).
+
+Where the dispatch goes, from cachegrind (`I refs` of `jaic -check -serial_parse -threads 1`) and callgrind on a build with line tables, on two `#run`-heavy programs (a loop of 20,000 Collatz walks, about 10 M ops; a table of 30,000 records built with `tprint` and `array_add`, about 28 M ops). The front end alone is 154 M instructions for the first.
+
+- **Division by a constant** was 20% of the loop's instructions: `DivImm` called `Interp::divide`, which matched on operation and type and built a `Result` per op. A 64-bit division or remainder by a constant that is not zero is now one of four ops (`SDivImm`, `SRemImm`, `UDivImm`, `URemImm`) with nothing left to look at when it runs. A narrower type, or a zero divisor, keeps `DivImm`, whose failure path is out of line (`divide_by_zero`).
+- **Calls** are the cost of the table program, about 70 instructions per call outside the callee's own ops, in `run_code`, the setup of `run_ops` and `enter`/`leave_frame`, plus `trace_enter` when the program keeps stack traces. Several small changes there (iterator-free argument copies) moved nothing and were dropped. A real gain needs callees to run in the caller's loop instead of a nested `run_ops`; that touches traps, suspension and the profile, and is not done.
+- **Loads and stores** spend 12 to 15 instructions on the checks for dead stack frames and freed heap blocks. They stay: they are what reports a use after return or after free.
+- The `examples/` programs that use `#run` (`compile-time-record`, `metaprogramming/compile_time.jai`, `raymarch`) spend nearly everything in the lexer and the module index, not the interpreter, and are unchanged.
+
+| Program | Instructions before | After |
+| --- | --- | --- |
+| `#run` loop of Collatz walks (`-check`) | 664.9 M | 523.4 M |
+| `#run` table of 30,000 records (`-check`) | 2,076.6 M | 2,071.3 M |
+| `examples/compile-time-record` (`-check`) | 153.6 M | 153.6 M |
 
 ### Debug builds: link
 
@@ -99,6 +130,20 @@ The global allocator is `memory_limit::CountingAllocator<A>`, which counts live 
 
 On macOS the `mimalloc` crate's `override` feature also replaces `malloc` and `free`, so LLVM's C++ allocations use mimalloc too. That registers a malloc zone whose `reinit_lock` hook is null, which crashed every `fork` (compile-time `run_command`). `jaic_llvm::fix_malloc_zone_for_fork` (`malloc_zone.rs`) patches it first thing in `main`.
 
+### Peak memory on Linux
+
+`jaic -check` of a hello world peaked at about 125 MiB on Linux, well above macOS and Windows. The cause was mimalloc's arena setting `arena_eager_commit`, whose default commits the arena eagerly wherever the OS overcommits, which is Linux only. Every 4 MiB segment was committed whole, and the pages of freed blocks stayed resident until a delayed purge, which a short compile never reaches. The thread count, the stacks, mapped files and the data itself were not the cause: the same compile on one parse thread saved about 30 MiB, not the whole gap, and the data is about 70 MB of requested blocks.
+
+`jaic-native` (`allocator.rs`) now sets `arena_eager_commit` to 0 from a loader initialiser, because the arena is made at the first allocation, before `main`. Memory is committed as it is used, as on the other systems. `tests/arena_commit.rs` checks the setting.
+
+Peak resident memory of `jaic -check`, before and after, on a 4-core Linux machine. `jaic-alloc: total` blocks did not change.
+
+| Program | Before | After | Blocks |
+| --- | --- | --- | --- |
+| hello (`#import "Basic"`) | 125 MiB | 82 MiB | 109 k |
+| `#import "POSIX"` | 139 MiB | 98 MiB | 178 k |
+| `examples/game2d/game` | 276 MiB | 204 MiB | 1452 k |
+
 ### Ideas tried and not adopted
 
 - Queuing `#load`/`#import` from the token stream right after lexing: it only helps the one workload that starves the parse workers and costs a little on the rest.
@@ -112,6 +157,26 @@ On macOS the `mimalloc` crate's `override` feature also replaces `malloc` and `f
 - Queuing a parsed file's imports at the front of the parse queue, and comparing identifiers in the interner with word loads: no change.
 - Overlapping codegen with the front end: nothing in `Program` is final until the workspace completes, because metaprograms can still change it.
 - Reusing objects between builds: not implemented. Source-module identity is insufficient for a library cache (generated specializations can depend on user types and constants, internal symbols contain program indices, and `partition::flat` balances the complete program). Keying the exact LLVM module after lowering keeps names and partitions, but a symbol-renumbering insertion misses every unit, it pays lowering, serialization and hashing on every build, and a prototype did not reach a 10% reduction in instructions on both nontrivial applications. A key must cover the compiler and LLVM identities, target/CPU/features, ABI, optimization, check and sanitizer settings, globals, relocations and debug data; reused objects must be copied to each output's retained object paths so macOS debug maps survive. `jaic_native::backend::stamp` checks ABI compatibility only. See [LLVM proof boundaries](../native/llvm-backend.md#additional-facts-proof-boundary).
+- Linking, split debug information and module-based optimized units were measured, not built ([module cache](module-cache.md#results-of-experiments-1-to-3)): `lld` links the same objects in 24% to 45% of the instructions of `ld.bfd`; `-gsplit-dwarf` saves 1% to 10% of a link; ThinLTO by module costs 0.0% to 0.5% of runtime instructions on most programs and 2.6% on `seek`, and re-optimizes 77% to 94% of the units after an edit to a widely imported function.
+
+### Module cache, step 0
+
+Internal symbols, stack trace hashes and the order `partition::flat` fills units in come from a function's symbolic key (`sema/symbolic.rs`), not from its `FuncId`. The key hashes the module, the file's path below the module's entry folder, the source offset, the name and the instance number. `JAIC_PROC_SCRAMBLE` now leaves gaps between function numbers too, and the IR and executable of `tests/fixtures/symbol-order/function-keys.jai` are the same under every seed.
+
+Instructions of `-check -serial_parse -threads 1`, valgrind, same features, before and after:
+
+| Program | before | after |
+| --- | ---: | ---: |
+| hello | 153,549,879 | 153,754,694 |
+| `benchgen.py --lines 20000 --seed 1` | 585,642,074 | 586,731,506 |
+| `import "POSIX"` | 265,806,963 | 266,122,093 |
+| `examples/game2d/game` | 1,708,223,346 | 1,711,243,283 |
+
+All are within 0.2% (the table includes the option accessors and observation frames). A first version found each function's file by scanning the file list and built the path text each time, which cost 1.2% on game2d; the key of a file is now worked out once.
+
+Build options are read through accessors on `Options` (`sema/options_access.rs`). Each field is classified as observed, target or ignored, and the classification is checked by an exhaustive pattern. Reading an observed option sets a bit in the open frame, and a frame is open around each body lowering and each `#run`. The first version looked the bit up by name at every read and cost 3.5% to 5.7%; the bit is now a compile-time constant.
+
+`-cache_stats` prints each imported module as `cached` or `rerun <reason>` (`sema/cache_report.rs`); the detector records during every compile, which the counts above include. Global names are `{name}.{key}` (`Program::add_global`): the key hashes the name, size, alignment, bytes (a sample of large ones) and relocation targets, and alike globals are separated by creation order. Counting alike globals matters: probing for a free key one by one cost 2% on game2d.
 
 ### Front-end changes measured
 

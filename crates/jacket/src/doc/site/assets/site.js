@@ -1266,6 +1266,7 @@
     return word === 'inline' || word === 'no_inline' || value.charAt(0) === '(' ? 'f' : 'v';
   }
   window.jacketHighlight = highlight;
+  window.jacketCarried = carried;
   // Where a code block draws its text, measured from the page's own layout so it holds at any
   // width, with long lines wrapped and inlay hints (`.ih`) drawn between the characters. The text
   // is the block's text nodes in order, less those in hidden elements (lines a block leaves out)

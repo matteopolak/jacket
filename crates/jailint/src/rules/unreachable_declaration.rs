@@ -56,6 +56,7 @@ pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
     summary: "a top-level declaration that nothing reachable from the program's roots uses",
     check,
     scope: super::Scope::File,
+    fades: false,
 };
 
 /// A declaration the program never reaches.
@@ -313,7 +314,9 @@ pub(crate) fn analyze(
                 Tok::Ident(name) if !recorded.contains(&(file, token.span.start)) => {
                     vec![name.as_str()]
                 }
-                Tok::Note(note) => note
+                Tok::Note(note) => tokens
+                    .literals()
+                    .note(*note)
                     .split(|c: char| !(c.is_alphanumeric() || c == '_'))
                     .collect(),
                 _ => continue,
@@ -336,7 +339,9 @@ pub(crate) fn analyze(
         for token in &tokens {
             let words: Vec<&str> = match &token.tok {
                 Tok::Ident(name) => vec![name.as_str()],
-                Tok::Note(note) => note
+                Tok::Note(note) => tokens
+                    .literals()
+                    .note(*note)
                     .split(|c: char| !(c.is_alphanumeric() || c == '_'))
                     .collect(),
                 _ => continue,

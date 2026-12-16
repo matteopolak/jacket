@@ -858,7 +858,7 @@ impl Compiler {
             args,
         } = boxed;
         // A sketch's stand-ins meet no condition.
-        let holds = self.eval_static_condition_as(scope, cond, None);
+        let holds = self.eval_assert_condition(scope, cond);
 
         if self.ed.sketching() {
             return Ok(());

@@ -23,6 +23,7 @@ pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
     summary: "`cast,force` where the value already has the type or the conversion widens",
     check,
     scope: super::Scope::Procedure,
+    fades: false,
 };
 
 pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {

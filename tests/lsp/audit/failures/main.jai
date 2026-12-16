@@ -5,5 +5,5 @@ Record :: struct {
 main :: () {
     record: Record;
     invalid := record.missing;
-    valid := record.value;
+    _valid := record.value;
 }

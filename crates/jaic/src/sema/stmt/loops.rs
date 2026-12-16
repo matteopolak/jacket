@@ -392,8 +392,10 @@ impl Compiler {
         let (_, end) = self.rvalue(f, bv, b.span)?;
         let t = self.ir_ty(ty).unwrap();
         let signed = self.ty.types.int_info(ty).is_some_and(|i| i.1);
-        let it =
-            f.b.alloca(t.size(&self.options.layout), t.size(&self.options.layout));
+        let it = f.b.alloca(
+            t.size(&self.options.layout()),
+            t.size(&self.options.layout()),
+        );
         let idx = f.b.alloca(8, 8);
 
         f.b.store(
@@ -532,8 +534,14 @@ impl Compiler {
 
     /// Whether a `for_expansion :: (x: *T, ...)` iterates a struct value through its address:
     /// true unless an overload takes this very type by value (overloads for other types in
-    /// the same set do not count).
-    fn for_expansion_wants_pointer(&mut self, procs: &[ProcId], cty: TypeId) -> bool {
+    /// the same set do not count). A collection with an address, such as a variable or a member, takes
+    /// the pointer overload even then; a value without one takes the by-value overload.
+    fn for_expansion_wants_pointer(
+        &mut self,
+        procs: &[ProcId],
+        cty: TypeId,
+        addressable: bool,
+    ) -> bool {
         let mut by_value = false;
         let mut by_pointer = false;
 
@@ -545,7 +553,7 @@ impl Compiler {
             }
         }
 
-        by_pointer && !by_value
+        by_pointer && (!by_value || addressable)
     }
 
     /// Whether some overload in `procs` takes `cty` as its first parameter, by value or
@@ -701,7 +709,8 @@ impl Compiler {
 
         if for_.iterator.is_some() || is_struct {
             let procs = self.for_expansion_procs(scope, for_, &op, span)?;
-            let wants_pointer = self.for_expansion_wants_pointer(&procs, cty);
+            let wants_pointer =
+                self.for_expansion_wants_pointer(&procs, cty, matches!(op, Operand::Place { .. }));
             let op = if wants_pointer && !self.ty.types.is_pointer(cty) {
                 let (_, addr) = self.storage_address(f, op, span)?;
 

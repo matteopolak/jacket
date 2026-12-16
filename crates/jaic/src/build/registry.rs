@@ -248,7 +248,7 @@ impl Workspaces {
             decode(raw).ok_or_else(|| format!("internal: {option:?} has no value {raw}"))
         }
 
-        let current_cpu = self.env.options.cpu;
+        let current_cpu = self.env.options.cpu();
         let s = self.workspace_settings(id)?;
 
         match option {
@@ -412,7 +412,7 @@ pub(crate) fn isolated_host_environment(
     options: Options,
     fs: SharedFs,
 ) -> (SharedWorkspaces, Box<dyn Host>) {
-    let host = (parent.borrow().env.make_host)(options.os, options.layout.is_foreign_memory());
+    let host = (parent.borrow().env.make_host)(options.os(), options.layout().is_foreign_memory());
     let factory_parent = parent.clone();
     let report_parent = parent.clone();
     let command_line = parent.borrow().env.command_line.clone();
@@ -529,8 +529,8 @@ pub(super) fn new_compiler(shared: &SharedWorkspaces, id: i64) -> Result<Box<Com
         let mut reg = shared.borrow_mut();
         let settings = reg.ws(id)?.settings.clone();
         let options = reg.env.options.clone();
-        let os = settings.os.unwrap_or(options.os);
-        let host = (reg.env.make_host)(os, options.layout.is_foreign_memory());
+        let os = settings.os.unwrap_or(options.os());
+        let host = (reg.env.make_host)(os, options.layout().is_foreign_memory());
 
         (settings, options, reg.env.fs.clone(), host)
     };
@@ -539,7 +539,7 @@ pub(super) fn new_compiler(shared: &SharedWorkspaces, id: i64) -> Result<Box<Com
     // it builds: only the editor's own program leaves library bodies unchecked.
     options.defer_library_bodies = false;
 
-    options.import_paths = import_search_path(&settings, &options.import_paths);
+    options.import_paths = import_search_path(&settings, options.import_paths());
 
     if let Some(os) = settings.os {
         options.os = os;
@@ -595,7 +595,7 @@ pub(super) fn new_compiler(shared: &SharedWorkspaces, id: i64) -> Result<Box<Com
     }
 
     if let Some(which) = &settings.runtime_support_definitions {
-        if options.os == TargetOs::None && *which == RuntimeSupport::EntryPointAndInit {
+        if options.os() == TargetOs::None && *which == RuntimeSupport::EntryPointAndInit {
             return Err("`runtime_support_definitions = .ENTRY_POINT_AND_INIT` defines a system entry point, and a freestanding target (`os_target = .NONE`) has none\nhelp: use `.ONLY_INIT` (or `.AUTO`), or `.OMIT` to write the start-up code yourself".into());
         }
 
@@ -607,7 +607,7 @@ pub(super) fn new_compiler(shared: &SharedWorkspaces, id: i64) -> Result<Box<Com
 
     if let Some(on) = settings.backtrace_on_crash {
         // WebAssembly has no signals to catch (`docs/language/build-system.md`).
-        options.backtrace_on_crash = on && options.os != TargetOs::Wasm;
+        options.backtrace_on_crash = on && options.os() != TargetOs::Wasm;
     }
 
     let mut compiler = Box::new(Compiler::new(options, fs));

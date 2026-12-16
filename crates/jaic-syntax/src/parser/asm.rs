@@ -128,7 +128,7 @@ impl Parser<'_> {
             } else {
                 let mut mode = None;
 
-                if let Tok::Ident(name) = self.tok().clone()
+                if let Tok::Ident(name) = *self.tok()
                     && self.span().start == bang.end
                     && matches!(name.as_str(), "n" | "d" | "u" | "z")
                 {
@@ -154,9 +154,9 @@ impl Parser<'_> {
     fn parse_asm_size(&mut self) -> PResult<Option<AsmSize>> {
         if self.eat(P::Dot) {
             let span = self.span();
-            let name = match self.tok().clone() {
+            let name = match *self.tok() {
                 Tok::Ident(name) => name,
-                Tok::Int(bits) => Sym::intern(&bits.get().to_string()),
+                Tok::Int(bits) => Sym::intern(&self.lits.int(bits).get().to_string()),
                 _ => return Err(self.expected("operand size", "after `.`")),
             };
 
@@ -204,14 +204,14 @@ impl Parser<'_> {
         let pin = if self.at_asm_pin(0) {
             self.bump();
             self.bump();
-            Some(match self.tok().clone() {
+            Some(match *self.tok() {
                 Tok::Ident(name) => AsmPin::Name(Ident {
                     name,
                     span: self.bump(),
                 }),
                 Tok::Int(index) => {
                     self.bump();
-                    AsmPin::Index(index.get())
+                    AsmPin::Index(self.lits.int(index).get())
                 }
                 _ => return Err(self.expected("register name or number", "after `===`")),
             })

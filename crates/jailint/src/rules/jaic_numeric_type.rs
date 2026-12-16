@@ -24,6 +24,7 @@ pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
     summary: "`s128`, `u128`, `float16` or `float128`, jaic extension number types",
     check,
     scope: super::Scope::File,
+    fades: false,
 };
 
 /// The built-in number types that only jaic has.

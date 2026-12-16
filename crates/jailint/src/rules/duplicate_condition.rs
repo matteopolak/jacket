@@ -25,6 +25,7 @@ pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
     summary: "an `else if` that repeats an earlier condition",
     check,
     scope: super::Scope::Procedure,
+    fades: false,
 };
 
 pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {

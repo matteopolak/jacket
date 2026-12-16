@@ -120,6 +120,26 @@ pub(super) fn visit(op: &mut Op, pool: &mut [u32], f: &mut impl FnMut(Use, &mut 
             a,
             ..
         }
+        | Op::SDivImm {
+            dst,
+            a,
+            ..
+        }
+        | Op::SRemImm {
+            dst,
+            a,
+            ..
+        }
+        | Op::UDivImm {
+            dst,
+            a,
+            ..
+        }
+        | Op::URemImm {
+            dst,
+            a,
+            ..
+        }
         | Op::CmpImm {
             dst,
             a,
@@ -322,6 +342,10 @@ fn pure(op: &Op) -> bool {
             | Op::Sub { .. }
             | Op::Mul { .. }
             | Op::MulImm { .. }
+            | Op::SDivImm { .. }
+            | Op::SRemImm { .. }
+            | Op::UDivImm { .. }
+            | Op::URemImm { .. }
             | Op::Cmp { .. }
             | Op::CmpImm { .. }
             | Op::Bin { .. }

@@ -1,18 +1,22 @@
 // Native socket declarations for android.
 #scope_file
-#import "internal/bindings/posix-api";
-Posix_Api :: #import "internal/bindings/posix-api";
+#import "internal/bindings/posix/types";
+#import "internal/bindings/posix/signals";
+#import "internal/bindings/posix/sockets";
+Posix_Api_Poll :: #import "internal/bindings/posix/poll";
+Posix_Api_Sockets :: #import "internal/bindings/posix/sockets";
+Posix_Api_Types :: #import "internal/bindings/posix/types";
 
 libc :: #system_library "libc"; @native(external)
 #scope_export
 
-addrinfo :: Posix_Api.addrinfo;
+addrinfo :: Posix_Api_Sockets.addrinfo;
 
-AI :: Posix_Api.AI;
+AI :: Posix_Api_Sockets.AI;
 
-cmsghdr :: Posix_Api.cmsghdr;
+cmsghdr :: Posix_Api_Sockets.cmsghdr;
 
-fd_set :: Posix_Api.fd_set;
+fd_set :: Posix_Api_Poll.fd_set;
 
 group_filter :: struct {
     struct {
@@ -34,45 +38,45 @@ group_filter :: struct {
     }
 }
 
-group_req :: Posix_Api.group_req;
+group_req :: Posix_Api_Sockets.group_req;
 
-group_source_req :: Posix_Api.group_source_req;
+group_source_req :: Posix_Api_Sockets.group_source_req;
 
-hostent :: Posix_Api.hostent;
+hostent :: Posix_Api_Sockets.hostent;
 
-if_nameindex :: Posix_Api.if_nameindex;
+if_nameindex :: Posix_Api_Sockets.if_nameindex;
 
-ifaddrs :: Posix_Api.ifaddrs;
+ifaddrs :: Posix_Api_Sockets.ifaddrs;
 
-in6_addr :: Posix_Api.in6_addr;
+in6_addr :: Posix_Api_Sockets.in6_addr;
 
-in6_flowlabel_req :: Posix_Api.in6_flowlabel_req;
+in6_flowlabel_req :: Posix_Api_Sockets.in6_flowlabel_req;
 
-ip_mreq :: Posix_Api.ip_mreq;
+ip_mreq :: Posix_Api_Sockets.ip_mreq;
 
-IPPROTO :: Posix_Api.IPPROTO;
+IPPROTO :: Posix_Api_Sockets.IPPROTO;
 
-ipv6_mreq :: Posix_Api.ipv6_mreq;
+ipv6_mreq :: Posix_Api_Sockets.ipv6_mreq;
 
-mmsghdr :: Posix_Api.mmsghdr;
+mmsghdr :: Posix_Api_Sockets.mmsghdr;
 
-MSG :: Posix_Api.MSG;
+MSG :: Posix_Api_Sockets.MSG;
 
-msghdr :: Posix_Api.msghdr;
+msghdr :: Posix_Api_Sockets.msghdr;
 
-netent :: Posix_Api.netent;
+netent :: Posix_Api_Sockets.netent;
 
-protoent :: Posix_Api.protoent;
+protoent :: Posix_Api_Sockets.protoent;
 
-SCM :: Posix_Api.SCM;
+SCM :: Posix_Api_Sockets.SCM;
 
-servent :: Posix_Api.servent;
+servent :: Posix_Api_Sockets.servent;
 
-SOCK :: Posix_Api.SOCK;
+SOCK :: Posix_Api_Sockets.SOCK;
 
-sockaddr_in :: Posix_Api.sockaddr_in;
+sockaddr_in :: Posix_Api_Sockets.sockaddr_in;
 
-sockaddr_in6 :: Posix_Api.sockaddr_in6;
+sockaddr_in6 :: Posix_Api_Sockets.sockaddr_in6;
 
 sockaddr_storage :: struct {
     struct {
@@ -85,19 +89,19 @@ sockaddr_storage :: struct {
     }
 }
 
-TCP_2 :: Posix_Api.TCP_2;
+TCP_2 :: Posix_Api_Sockets.TCP_2;
 
-tcphdr :: Posix_Api.tcphdr;
+tcphdr :: Posix_Api_Sockets.tcphdr;
 
-ucred :: Posix_Api.ucred;
+ucred :: Posix_Api_Sockets.ucred;
 
 __cmsg_nxthdr :: (__msg: *msghdr, __cmsg: *cmsghdr) -> *cmsghdr #foreign libc;
 
-__FD_CLR_chk :: Posix_Api.__FD_CLR_chk;
+__FD_CLR_chk :: Posix_Api_Poll.__FD_CLR_chk;
 
-__FD_ISSET_chk :: Posix_Api.__FD_ISSET_chk;
+__FD_ISSET_chk :: Posix_Api_Poll.__FD_ISSET_chk;
 
-__FD_SET_chk :: Posix_Api.__FD_SET_chk;
+__FD_SET_chk :: Posix_Api_Poll.__FD_SET_chk;
 
 __get_h_errno :: () -> *s32 #foreign libc;
 
@@ -173,9 +177,9 @@ herror :: (__s: *u8) -> void #foreign libc;
 
 hstrerror :: (__error: s32) -> *u8 #foreign libc;
 
-htonl :: Posix_Api.htonl;
+htonl :: Posix_Api_Types.htonl;
 
-htons :: Posix_Api.htons;
+htons :: Posix_Api_Types.htons;
 
 if_freenameindex :: (__ptr: *if_nameindex) -> void #foreign libc;
 
@@ -213,11 +217,11 @@ inet_pton :: (__af: s32, __src: *u8, __dst: *void) -> s32 #foreign libc;
 
 listen :: (__fd: s32, __backlog: s32) -> s32 #foreign libc;
 
-ntohl :: Posix_Api.ntohl;
+ntohl :: Posix_Api_Types.ntohl;
 
-ntohs :: Posix_Api.ntohs;
+ntohs :: Posix_Api_Types.ntohs;
 
-pselect :: Posix_Api.pselect;
+pselect :: Posix_Api_Poll.pselect;
 
 pselect64 :: (__max_fd_plus_one: s32, __read_fds: *fd_set, __write_fds: *fd_set, __exception_fds: *fd_set, __timeout: *timespec, __mask: *sigset64_t) -> s32 #foreign libc;
 
@@ -229,7 +233,7 @@ recvmmsg :: (__fd: s32, __msgs: *mmsghdr, __msg_count: u32, __flags: MSG, __time
 
 recvmsg :: (__fd: s32, __msg: *msghdr, __flags: MSG) -> s64 #foreign libc;
 
-select :: Posix_Api.select;
+select :: Posix_Api_Poll.select;
 
 send :: (__fd: s32, __buf: *void, __n: u64, __flags: MSG) -> s64 #foreign libc;
 
@@ -387,25 +391,25 @@ EAI_SOCKTYPE :: 10;
 
 EAI_SYSTEM :: 11;
 
-fd_mask :: Posix_Api.fd_mask;
+fd_mask :: Posix_Api_Poll.fd_mask;
 
-FD_SETSIZE :: Posix_Api.FD_SETSIZE;
+FD_SETSIZE :: Posix_Api_Poll.FD_SETSIZE;
 
 HOST_NOT_FOUND :: 1;
 
-in_addr_t :: Posix_Api.in_addr_t;
+in_addr_t :: Posix_Api_Types.in_addr_t;
 
-in_addr :: Posix_Api.in_addr;
+in_addr :: Posix_Api_Types.in_addr;
 
-SHUT :: Posix_Api.SHUT;
+SHUT :: Posix_Api_Sockets.SHUT;
 
-sockaddr :: Posix_Api.sockaddr;
+sockaddr :: Posix_Api_Sockets.sockaddr;
 
-linger :: Posix_Api.linger;
+linger :: Posix_Api_Sockets.linger;
 
-ip_mreqn :: Posix_Api.ip_mreqn;
+ip_mreqn :: Posix_Api_Sockets.ip_mreqn;
 
-in_pktinfo :: Posix_Api.in_pktinfo;
+in_pktinfo :: Posix_Api_Sockets.in_pktinfo;
 
 IN_CLASSA_HOST :: 0xffffffff & ~IN_CLASSA_NET;
 
@@ -437,7 +441,7 @@ IN_LOOPBACKNET :: 127;
 
 IN_MULTICAST_NET :: 0xe0000000;
 
-in_port_t :: Posix_Api.in_port_t;
+in_port_t :: Posix_Api_Sockets.in_port_t;
 
 INADDR_ALLHOSTS_GROUP :: 0xe0000001;
 
@@ -555,21 +559,21 @@ IP_XFRM_POLICY :: 17;
 
 IPPORT_RESERVED :: 1024;
 
-IPV6_2292DSTOPTS :: Posix_Api.IPV6_2292DSTOPTS;
+IPV6_2292DSTOPTS :: Posix_Api_Sockets.IPV6_2292DSTOPTS;
 
-IPV6_2292HOPLIMIT :: Posix_Api.IPV6_2292HOPLIMIT;
+IPV6_2292HOPLIMIT :: Posix_Api_Sockets.IPV6_2292HOPLIMIT;
 
-IPV6_2292HOPOPTS :: Posix_Api.IPV6_2292HOPOPTS;
+IPV6_2292HOPOPTS :: Posix_Api_Sockets.IPV6_2292HOPOPTS;
 
-IPV6_2292PKTINFO :: Posix_Api.IPV6_2292PKTINFO;
+IPV6_2292PKTINFO :: Posix_Api_Sockets.IPV6_2292PKTINFO;
 
-IPV6_2292PKTOPTIONS :: Posix_Api.IPV6_2292PKTOPTIONS;
+IPV6_2292PKTOPTIONS :: Posix_Api_Sockets.IPV6_2292PKTOPTIONS;
 
-IPV6_2292RTHDR :: Posix_Api.IPV6_2292RTHDR;
+IPV6_2292RTHDR :: Posix_Api_Sockets.IPV6_2292RTHDR;
 
-IPV6_ADD_MEMBERSHIP :: Posix_Api.IPV6_ADD_MEMBERSHIP;
+IPV6_ADD_MEMBERSHIP :: Posix_Api_Sockets.IPV6_ADD_MEMBERSHIP;
 
-IPV6_ADDR_PREFERENCES :: Posix_Api.IPV6_ADDR_PREFERENCES;
+IPV6_ADDR_PREFERENCES :: Posix_Api_Sockets.IPV6_ADDR_PREFERENCES;
 
 IPV6_ADDR_SCOPE_GLOBAL :: 0x0e;
 
@@ -583,207 +587,207 @@ IPV6_ADDR_SCOPE_ORGLOCAL :: 0x08;
 
 IPV6_ADDR_SCOPE_SITELOCAL :: 0x05;
 
-IPV6_ADDRFORM :: Posix_Api.IPV6_ADDRFORM;
+IPV6_ADDRFORM :: Posix_Api_Sockets.IPV6_ADDRFORM;
 
-IPV6_AUTHHDR :: Posix_Api.IPV6_AUTHHDR;
+IPV6_AUTHHDR :: Posix_Api_Sockets.IPV6_AUTHHDR;
 
-IPV6_AUTOFLOWLABEL :: Posix_Api.IPV6_AUTOFLOWLABEL;
+IPV6_AUTOFLOWLABEL :: Posix_Api_Sockets.IPV6_AUTOFLOWLABEL;
 
-IPV6_CHECKSUM :: Posix_Api.IPV6_CHECKSUM;
+IPV6_CHECKSUM :: Posix_Api_Sockets.IPV6_CHECKSUM;
 
-IPV6_DONTFRAG :: Posix_Api.IPV6_DONTFRAG;
+IPV6_DONTFRAG :: Posix_Api_Sockets.IPV6_DONTFRAG;
 
-IPV6_DROP_MEMBERSHIP :: Posix_Api.IPV6_DROP_MEMBERSHIP;
+IPV6_DROP_MEMBERSHIP :: Posix_Api_Sockets.IPV6_DROP_MEMBERSHIP;
 
-IPV6_DSTOPTS :: Posix_Api.IPV6_DSTOPTS;
+IPV6_DSTOPTS :: Posix_Api_Sockets.IPV6_DSTOPTS;
 
-IPV6_FL_A_GET :: Posix_Api.IPV6_FL_A_GET;
+IPV6_FL_A_GET :: Posix_Api_Sockets.IPV6_FL_A_GET;
 
-IPV6_FL_A_PUT :: Posix_Api.IPV6_FL_A_PUT;
+IPV6_FL_A_PUT :: Posix_Api_Sockets.IPV6_FL_A_PUT;
 
-IPV6_FL_A_RENEW :: Posix_Api.IPV6_FL_A_RENEW;
+IPV6_FL_A_RENEW :: Posix_Api_Sockets.IPV6_FL_A_RENEW;
 
-IPV6_FL_F_CREATE :: Posix_Api.IPV6_FL_F_CREATE;
+IPV6_FL_F_CREATE :: Posix_Api_Sockets.IPV6_FL_F_CREATE;
 
-IPV6_FL_F_EXCL :: Posix_Api.IPV6_FL_F_EXCL;
+IPV6_FL_F_EXCL :: Posix_Api_Sockets.IPV6_FL_F_EXCL;
 
-IPV6_FL_F_REFLECT :: Posix_Api.IPV6_FL_F_REFLECT;
+IPV6_FL_F_REFLECT :: Posix_Api_Sockets.IPV6_FL_F_REFLECT;
 
-IPV6_FL_F_REMOTE :: Posix_Api.IPV6_FL_F_REMOTE;
+IPV6_FL_F_REMOTE :: Posix_Api_Sockets.IPV6_FL_F_REMOTE;
 
-IPV6_FL_S_ANY :: Posix_Api.IPV6_FL_S_ANY;
+IPV6_FL_S_ANY :: Posix_Api_Sockets.IPV6_FL_S_ANY;
 
-IPV6_FL_S_EXCL :: Posix_Api.IPV6_FL_S_EXCL;
+IPV6_FL_S_EXCL :: Posix_Api_Sockets.IPV6_FL_S_EXCL;
 
-IPV6_FL_S_NONE :: Posix_Api.IPV6_FL_S_NONE;
+IPV6_FL_S_NONE :: Posix_Api_Sockets.IPV6_FL_S_NONE;
 
-IPV6_FL_S_PROCESS :: Posix_Api.IPV6_FL_S_PROCESS;
+IPV6_FL_S_PROCESS :: Posix_Api_Sockets.IPV6_FL_S_PROCESS;
 
-IPV6_FL_S_USER :: Posix_Api.IPV6_FL_S_USER;
+IPV6_FL_S_USER :: Posix_Api_Sockets.IPV6_FL_S_USER;
 
-IPV6_FLOWINFO :: Posix_Api.IPV6_FLOWINFO;
+IPV6_FLOWINFO :: Posix_Api_Sockets.IPV6_FLOWINFO;
 
-IPV6_FLOWINFO_FLOWLABEL :: Posix_Api.IPV6_FLOWINFO_FLOWLABEL;
+IPV6_FLOWINFO_FLOWLABEL :: Posix_Api_Sockets.IPV6_FLOWINFO_FLOWLABEL;
 
-IPV6_FLOWINFO_PRIORITY :: Posix_Api.IPV6_FLOWINFO_PRIORITY;
+IPV6_FLOWINFO_PRIORITY :: Posix_Api_Sockets.IPV6_FLOWINFO_PRIORITY;
 
-IPV6_FLOWINFO_SEND :: Posix_Api.IPV6_FLOWINFO_SEND;
+IPV6_FLOWINFO_SEND :: Posix_Api_Sockets.IPV6_FLOWINFO_SEND;
 
-IPV6_FLOWLABEL_MGR :: Posix_Api.IPV6_FLOWLABEL_MGR;
+IPV6_FLOWLABEL_MGR :: Posix_Api_Sockets.IPV6_FLOWLABEL_MGR;
 
-IPV6_FREEBIND :: Posix_Api.IPV6_FREEBIND;
+IPV6_FREEBIND :: Posix_Api_Sockets.IPV6_FREEBIND;
 
-IPV6_HDRINCL :: Posix_Api.IPV6_HDRINCL;
+IPV6_HDRINCL :: Posix_Api_Sockets.IPV6_HDRINCL;
 
-IPV6_HOPLIMIT :: Posix_Api.IPV6_HOPLIMIT;
+IPV6_HOPLIMIT :: Posix_Api_Sockets.IPV6_HOPLIMIT;
 
-IPV6_HOPOPTS :: Posix_Api.IPV6_HOPOPTS;
+IPV6_HOPOPTS :: Posix_Api_Sockets.IPV6_HOPOPTS;
 
-IPV6_IPSEC_POLICY :: Posix_Api.IPV6_IPSEC_POLICY;
+IPV6_IPSEC_POLICY :: Posix_Api_Sockets.IPV6_IPSEC_POLICY;
 
-IPV6_JOIN_ANYCAST :: Posix_Api.IPV6_JOIN_ANYCAST;
+IPV6_JOIN_ANYCAST :: Posix_Api_Sockets.IPV6_JOIN_ANYCAST;
 
 IPV6_JOIN_GROUP :: IPV6_ADD_MEMBERSHIP;
 
-IPV6_LEAVE_ANYCAST :: Posix_Api.IPV6_LEAVE_ANYCAST;
+IPV6_LEAVE_ANYCAST :: Posix_Api_Sockets.IPV6_LEAVE_ANYCAST;
 
 IPV6_LEAVE_GROUP :: IPV6_DROP_MEMBERSHIP;
 
-IPV6_MINHOPCOUNT :: Posix_Api.IPV6_MINHOPCOUNT;
+IPV6_MINHOPCOUNT :: Posix_Api_Sockets.IPV6_MINHOPCOUNT;
 
-IPV6_MTU :: Posix_Api.IPV6_MTU;
+IPV6_MTU :: Posix_Api_Sockets.IPV6_MTU;
 
-IPV6_MTU_DISCOVER :: Posix_Api.IPV6_MTU_DISCOVER;
+IPV6_MTU_DISCOVER :: Posix_Api_Sockets.IPV6_MTU_DISCOVER;
 
-IPV6_MULTICAST_ALL :: Posix_Api.IPV6_MULTICAST_ALL;
+IPV6_MULTICAST_ALL :: Posix_Api_Sockets.IPV6_MULTICAST_ALL;
 
-IPV6_MULTICAST_HOPS :: Posix_Api.IPV6_MULTICAST_HOPS;
+IPV6_MULTICAST_HOPS :: Posix_Api_Sockets.IPV6_MULTICAST_HOPS;
 
-IPV6_MULTICAST_IF :: Posix_Api.IPV6_MULTICAST_IF;
+IPV6_MULTICAST_IF :: Posix_Api_Sockets.IPV6_MULTICAST_IF;
 
-IPV6_MULTICAST_LOOP :: Posix_Api.IPV6_MULTICAST_LOOP;
+IPV6_MULTICAST_LOOP :: Posix_Api_Sockets.IPV6_MULTICAST_LOOP;
 
-IPV6_NEXTHOP :: Posix_Api.IPV6_NEXTHOP;
+IPV6_NEXTHOP :: Posix_Api_Sockets.IPV6_NEXTHOP;
 
-IPV6_ORIGDSTADDR :: Posix_Api.IPV6_ORIGDSTADDR;
+IPV6_ORIGDSTADDR :: Posix_Api_Sockets.IPV6_ORIGDSTADDR;
 
-IPV6_PATHMTU :: Posix_Api.IPV6_PATHMTU;
+IPV6_PATHMTU :: Posix_Api_Sockets.IPV6_PATHMTU;
 
-IPV6_PKTINFO :: Posix_Api.IPV6_PKTINFO;
+IPV6_PKTINFO :: Posix_Api_Sockets.IPV6_PKTINFO;
 
-IPV6_PMTUDISC_DO :: Posix_Api.IPV6_PMTUDISC_DO;
+IPV6_PMTUDISC_DO :: Posix_Api_Sockets.IPV6_PMTUDISC_DO;
 
-IPV6_PMTUDISC_DONT :: Posix_Api.IPV6_PMTUDISC_DONT;
+IPV6_PMTUDISC_DONT :: Posix_Api_Sockets.IPV6_PMTUDISC_DONT;
 
-IPV6_PMTUDISC_INTERFACE :: Posix_Api.IPV6_PMTUDISC_INTERFACE;
+IPV6_PMTUDISC_INTERFACE :: Posix_Api_Sockets.IPV6_PMTUDISC_INTERFACE;
 
-IPV6_PMTUDISC_OMIT :: Posix_Api.IPV6_PMTUDISC_OMIT;
+IPV6_PMTUDISC_OMIT :: Posix_Api_Sockets.IPV6_PMTUDISC_OMIT;
 
-IPV6_PMTUDISC_PROBE :: Posix_Api.IPV6_PMTUDISC_PROBE;
+IPV6_PMTUDISC_PROBE :: Posix_Api_Sockets.IPV6_PMTUDISC_PROBE;
 
-IPV6_PMTUDISC_WANT :: Posix_Api.IPV6_PMTUDISC_WANT;
+IPV6_PMTUDISC_WANT :: Posix_Api_Sockets.IPV6_PMTUDISC_WANT;
 
-IPV6_PREFER_SRC_CGA :: Posix_Api.IPV6_PREFER_SRC_CGA;
+IPV6_PREFER_SRC_CGA :: Posix_Api_Sockets.IPV6_PREFER_SRC_CGA;
 
-IPV6_PREFER_SRC_COA :: Posix_Api.IPV6_PREFER_SRC_COA;
+IPV6_PREFER_SRC_COA :: Posix_Api_Sockets.IPV6_PREFER_SRC_COA;
 
-IPV6_PREFER_SRC_HOME :: Posix_Api.IPV6_PREFER_SRC_HOME;
+IPV6_PREFER_SRC_HOME :: Posix_Api_Sockets.IPV6_PREFER_SRC_HOME;
 
-IPV6_PREFER_SRC_NONCGA :: Posix_Api.IPV6_PREFER_SRC_NONCGA;
+IPV6_PREFER_SRC_NONCGA :: Posix_Api_Sockets.IPV6_PREFER_SRC_NONCGA;
 
-IPV6_PREFER_SRC_PUBLIC :: Posix_Api.IPV6_PREFER_SRC_PUBLIC;
+IPV6_PREFER_SRC_PUBLIC :: Posix_Api_Sockets.IPV6_PREFER_SRC_PUBLIC;
 
-IPV6_PREFER_SRC_PUBTMP_DEFAULT :: Posix_Api.IPV6_PREFER_SRC_PUBTMP_DEFAULT;
+IPV6_PREFER_SRC_PUBTMP_DEFAULT :: Posix_Api_Sockets.IPV6_PREFER_SRC_PUBTMP_DEFAULT;
 
-IPV6_PREFER_SRC_TMP :: Posix_Api.IPV6_PREFER_SRC_TMP;
+IPV6_PREFER_SRC_TMP :: Posix_Api_Sockets.IPV6_PREFER_SRC_TMP;
 
-IPV6_PRIORITY_10 :: Posix_Api.IPV6_PRIORITY_10;
+IPV6_PRIORITY_10 :: Posix_Api_Sockets.IPV6_PRIORITY_10;
 
-IPV6_PRIORITY_11 :: Posix_Api.IPV6_PRIORITY_11;
+IPV6_PRIORITY_11 :: Posix_Api_Sockets.IPV6_PRIORITY_11;
 
-IPV6_PRIORITY_12 :: Posix_Api.IPV6_PRIORITY_12;
+IPV6_PRIORITY_12 :: Posix_Api_Sockets.IPV6_PRIORITY_12;
 
-IPV6_PRIORITY_13 :: Posix_Api.IPV6_PRIORITY_13;
+IPV6_PRIORITY_13 :: Posix_Api_Sockets.IPV6_PRIORITY_13;
 
-IPV6_PRIORITY_14 :: Posix_Api.IPV6_PRIORITY_14;
+IPV6_PRIORITY_14 :: Posix_Api_Sockets.IPV6_PRIORITY_14;
 
-IPV6_PRIORITY_15 :: Posix_Api.IPV6_PRIORITY_15;
+IPV6_PRIORITY_15 :: Posix_Api_Sockets.IPV6_PRIORITY_15;
 
-IPV6_PRIORITY_8 :: Posix_Api.IPV6_PRIORITY_8;
+IPV6_PRIORITY_8 :: Posix_Api_Sockets.IPV6_PRIORITY_8;
 
-IPV6_PRIORITY_9 :: Posix_Api.IPV6_PRIORITY_9;
+IPV6_PRIORITY_9 :: Posix_Api_Sockets.IPV6_PRIORITY_9;
 
-IPV6_PRIORITY_BULK :: Posix_Api.IPV6_PRIORITY_BULK;
+IPV6_PRIORITY_BULK :: Posix_Api_Sockets.IPV6_PRIORITY_BULK;
 
-IPV6_PRIORITY_CONTROL :: Posix_Api.IPV6_PRIORITY_CONTROL;
+IPV6_PRIORITY_CONTROL :: Posix_Api_Sockets.IPV6_PRIORITY_CONTROL;
 
-IPV6_PRIORITY_FILLER :: Posix_Api.IPV6_PRIORITY_FILLER;
+IPV6_PRIORITY_FILLER :: Posix_Api_Sockets.IPV6_PRIORITY_FILLER;
 
-IPV6_PRIORITY_INTERACTIVE :: Posix_Api.IPV6_PRIORITY_INTERACTIVE;
+IPV6_PRIORITY_INTERACTIVE :: Posix_Api_Sockets.IPV6_PRIORITY_INTERACTIVE;
 
-IPV6_PRIORITY_RESERVED1 :: Posix_Api.IPV6_PRIORITY_RESERVED1;
+IPV6_PRIORITY_RESERVED1 :: Posix_Api_Sockets.IPV6_PRIORITY_RESERVED1;
 
-IPV6_PRIORITY_RESERVED2 :: Posix_Api.IPV6_PRIORITY_RESERVED2;
+IPV6_PRIORITY_RESERVED2 :: Posix_Api_Sockets.IPV6_PRIORITY_RESERVED2;
 
-IPV6_PRIORITY_UNATTENDED :: Posix_Api.IPV6_PRIORITY_UNATTENDED;
+IPV6_PRIORITY_UNATTENDED :: Posix_Api_Sockets.IPV6_PRIORITY_UNATTENDED;
 
-IPV6_PRIORITY_UNCHARACTERIZED :: Posix_Api.IPV6_PRIORITY_UNCHARACTERIZED;
+IPV6_PRIORITY_UNCHARACTERIZED :: Posix_Api_Sockets.IPV6_PRIORITY_UNCHARACTERIZED;
 
-IPV6_RECVDSTOPTS :: Posix_Api.IPV6_RECVDSTOPTS;
+IPV6_RECVDSTOPTS :: Posix_Api_Sockets.IPV6_RECVDSTOPTS;
 
-IPV6_RECVERR :: Posix_Api.IPV6_RECVERR;
+IPV6_RECVERR :: Posix_Api_Sockets.IPV6_RECVERR;
 
-IPV6_RECVERR_RFC4884 :: Posix_Api.IPV6_RECVERR_RFC4884;
+IPV6_RECVERR_RFC4884 :: Posix_Api_Sockets.IPV6_RECVERR_RFC4884;
 
-IPV6_RECVFRAGSIZE :: Posix_Api.IPV6_RECVFRAGSIZE;
+IPV6_RECVFRAGSIZE :: Posix_Api_Sockets.IPV6_RECVFRAGSIZE;
 
-IPV6_RECVHOPLIMIT :: Posix_Api.IPV6_RECVHOPLIMIT;
+IPV6_RECVHOPLIMIT :: Posix_Api_Sockets.IPV6_RECVHOPLIMIT;
 
-IPV6_RECVHOPOPTS :: Posix_Api.IPV6_RECVHOPOPTS;
+IPV6_RECVHOPOPTS :: Posix_Api_Sockets.IPV6_RECVHOPOPTS;
 
-IPV6_RECVORIGDSTADDR :: Posix_Api.IPV6_RECVORIGDSTADDR;
+IPV6_RECVORIGDSTADDR :: Posix_Api_Sockets.IPV6_RECVORIGDSTADDR;
 
-IPV6_RECVPATHMTU :: Posix_Api.IPV6_RECVPATHMTU;
+IPV6_RECVPATHMTU :: Posix_Api_Sockets.IPV6_RECVPATHMTU;
 
-IPV6_RECVPKTINFO :: Posix_Api.IPV6_RECVPKTINFO;
+IPV6_RECVPKTINFO :: Posix_Api_Sockets.IPV6_RECVPKTINFO;
 
-IPV6_RECVRTHDR :: Posix_Api.IPV6_RECVRTHDR;
+IPV6_RECVRTHDR :: Posix_Api_Sockets.IPV6_RECVRTHDR;
 
-IPV6_RECVTCLASS :: Posix_Api.IPV6_RECVTCLASS;
+IPV6_RECVTCLASS :: Posix_Api_Sockets.IPV6_RECVTCLASS;
 
-IPV6_ROUTER_ALERT :: Posix_Api.IPV6_ROUTER_ALERT;
+IPV6_ROUTER_ALERT :: Posix_Api_Sockets.IPV6_ROUTER_ALERT;
 
-IPV6_ROUTER_ALERT_ISOLATE :: Posix_Api.IPV6_ROUTER_ALERT_ISOLATE;
+IPV6_ROUTER_ALERT_ISOLATE :: Posix_Api_Sockets.IPV6_ROUTER_ALERT_ISOLATE;
 
-IPV6_RTHDR :: Posix_Api.IPV6_RTHDR;
+IPV6_RTHDR :: Posix_Api_Sockets.IPV6_RTHDR;
 
-IPV6_RTHDRDSTOPTS :: Posix_Api.IPV6_RTHDRDSTOPTS;
+IPV6_RTHDRDSTOPTS :: Posix_Api_Sockets.IPV6_RTHDRDSTOPTS;
 
-IPV6_TCLASS :: Posix_Api.IPV6_TCLASS;
+IPV6_TCLASS :: Posix_Api_Sockets.IPV6_TCLASS;
 
-IPV6_TLV_CALIPSO :: Posix_Api.IPV6_TLV_CALIPSO;
+IPV6_TLV_CALIPSO :: Posix_Api_Sockets.IPV6_TLV_CALIPSO;
 
-IPV6_TLV_HAO :: Posix_Api.IPV6_TLV_HAO;
+IPV6_TLV_HAO :: Posix_Api_Sockets.IPV6_TLV_HAO;
 
-IPV6_TLV_IOAM :: Posix_Api.IPV6_TLV_IOAM;
+IPV6_TLV_IOAM :: Posix_Api_Sockets.IPV6_TLV_IOAM;
 
-IPV6_TLV_JUMBO :: Posix_Api.IPV6_TLV_JUMBO;
+IPV6_TLV_JUMBO :: Posix_Api_Sockets.IPV6_TLV_JUMBO;
 
-IPV6_TLV_PAD1 :: Posix_Api.IPV6_TLV_PAD1;
+IPV6_TLV_PAD1 :: Posix_Api_Sockets.IPV6_TLV_PAD1;
 
-IPV6_TLV_PADN :: Posix_Api.IPV6_TLV_PADN;
+IPV6_TLV_PADN :: Posix_Api_Sockets.IPV6_TLV_PADN;
 
-IPV6_TLV_ROUTERALERT :: Posix_Api.IPV6_TLV_ROUTERALERT;
+IPV6_TLV_ROUTERALERT :: Posix_Api_Sockets.IPV6_TLV_ROUTERALERT;
 
-IPV6_TRANSPARENT :: Posix_Api.IPV6_TRANSPARENT;
+IPV6_TRANSPARENT :: Posix_Api_Sockets.IPV6_TRANSPARENT;
 
-IPV6_UNICAST_HOPS :: Posix_Api.IPV6_UNICAST_HOPS;
+IPV6_UNICAST_HOPS :: Posix_Api_Sockets.IPV6_UNICAST_HOPS;
 
-IPV6_UNICAST_IF :: Posix_Api.IPV6_UNICAST_IF;
+IPV6_UNICAST_IF :: Posix_Api_Sockets.IPV6_UNICAST_IF;
 
-IPV6_V6ONLY :: Posix_Api.IPV6_V6ONLY;
+IPV6_V6ONLY :: Posix_Api_Sockets.IPV6_V6ONLY;
 
-IPV6_XFRM_POLICY :: Posix_Api.IPV6_XFRM_POLICY;
+IPV6_XFRM_POLICY :: Posix_Api_Sockets.IPV6_XFRM_POLICY;
 
 IPX_TYPE :: 1;
 
@@ -917,7 +921,7 @@ PF_WANPIPE :: AF_WANPIPE;
 
 PF_X25 :: AF_X25;
 
-sa_family_t :: Posix_Api.sa_family_t;
+sa_family_t :: Posix_Api_Types.sa_family_t;
 
 SO_ACCEPTCONN :: 30;
 
@@ -1079,7 +1083,7 @@ SO_WIFI_STATUS :: 41;
 
 SO_ZEROCOPY :: 60;
 
-socklen_t :: Posix_Api.socklen_t;
+socklen_t :: Posix_Api_Types.socklen_t;
 
 SOL_AAL :: 265;
 

@@ -48,13 +48,13 @@ impl Compiler {
     pub fn load_bootstrap(&mut self) -> Result<()> {
         let span = Span::NONE;
 
-        if let Some(preload) = self.options.preload.clone() {
+        if let Some(preload) = self.options.preload().clone() {
             let m = self.load_module(lang_items::modules::PRELUDE, &preload, Vec::new(), span)?;
 
             self.ns.preload = Some(m);
         }
 
-        if self.options.runtime_support {
+        if self.options.runtime_support() {
             let Some(entry) = self.runtime_support_entry() else {
                 return err(
                     Code::RuntimeConfigurationInvalid,
@@ -70,12 +70,12 @@ impl Compiler {
                 ),
                 (
                     Sym::intern("DEFINE_INITIALIZATION"),
-                    Value::Bool(self.options.runtime_initialization),
+                    Value::Bool(self.options.runtime_initialization()),
                     TypeId::BOOL,
                 ),
                 (
                     Sym::intern("ENABLE_BACKTRACE_ON_CRASH"),
-                    Value::Bool(self.options.backtrace_on_crash),
+                    Value::Bool(self.options.backtrace_on_crash()),
                     TypeId::BOOL,
                 ),
             ];
@@ -97,9 +97,9 @@ impl Compiler {
 
         let mut roots: Vec<PathBuf> = Vec::new();
 
-        roots.extend(self.options.preload.clone());
+        roots.extend(self.options.preload().clone());
 
-        if self.options.runtime_support {
+        if self.options.runtime_support() {
             roots.extend(self.runtime_support_entry());
         }
 
@@ -369,7 +369,7 @@ impl Compiler {
         };
         let scope = self.ns.modules[m.0 as usize].scope;
         let has_entry = !self
-            .lookup(scope, Sym::intern(&self.options.entry_point))?
+            .lookup(scope, Sym::intern(self.options.entry_point()))?
             .is_empty();
         let mut i = 0;
 
@@ -386,7 +386,7 @@ impl Compiler {
         // procedures: it starts at a symbol of its own. A hosted one starts at the runtime's
         // `main`, which calls the entry point, so without one (only `#run` and `#assert`
         // directives) there is nothing to lower.
-        let starts_by_itself = self.options.os == TargetOs::None && !self.pr.exports.is_empty();
+        let starts_by_itself = self.options.os() == TargetOs::None && !self.pr.exports.is_empty();
 
         if !has_entry && !starts_by_itself {
             return Ok(false);
@@ -556,7 +556,7 @@ impl Compiler {
             self.options.dead_code = mode;
         }
 
-        if self.options.dead_code == DeadCode::All {
+        if self.options.dead_code() == DeadCode::All {
             return Ok(());
         }
 
@@ -610,7 +610,7 @@ impl Compiler {
 
     /// Whether unreferenced declarations of `module` are type-checked.
     fn checks_unreferenced_in(&self, module: ModuleId) -> bool {
-        match self.options.dead_code {
+        match self.options.dead_code() {
             DeadCode::None => true,
             DeadCode::ModulesOnly => Some(module) == self.ns.main_module,
             DeadCode::All => false,
@@ -761,7 +761,7 @@ impl Compiler {
     fn waits_for_a_call(&self, id: ProcId) -> bool {
         let p = self.proc(id);
 
-        self.options.dead_code == DeadCode::ModulesOnly
+        self.options.dead_code() == DeadCode::ModulesOnly
             && matches!(
                 self.scope(p.scope).kind,
                 ScopeKind::Module | ScopeKind::File
@@ -848,7 +848,7 @@ impl Compiler {
             );
         };
         let scope = self.ns.modules[m.0 as usize].scope;
-        let name = self.options.entry_point.clone();
+        let name = self.options.entry_point().clone();
         let ids = self.lookup(scope, Sym::intern(&name))?;
 
         for id in ids {
@@ -893,7 +893,7 @@ impl Compiler {
 
     /// Tell the interpreter where `context.stack_trace` is and how to name source files.
     pub(super) fn enable_stack_traces(&mut self, span: Span) {
-        if !self.options.stack_trace {
+        if !self.options.stack_trace() {
             return;
         }
 
@@ -932,7 +932,7 @@ impl Compiler {
             .preload_type(PreludeType::StackTraceProcedureInfo, span)
             .ok()?;
         let location = self.location_layout(span).ok()?;
-        let layout = self.options.layout;
+        let layout = self.options.layout();
         let (pointer, view) = (layout.ptr_bytes(), layout.builtins().view.size);
         let field = |s: &mut Self, ty: TypeId, name: &str, size: u64| -> Option<u64> {
             let (offset, fty) = s.member_offset(ty, name, span).ok()??;
@@ -1011,7 +1011,7 @@ impl Compiler {
             crate::stack_trace::instrument(&mut self.out.program, &layout, &self.options.layout);
         }
 
-        if self.options.debug_info {
+        if self.options.debug_info() {
             self.collect_debug_types();
         }
 
@@ -1022,7 +1022,7 @@ impl Compiler {
     /// library provides (`write`, `malloc`) is a compile error naming it, not a link error or a
     /// stub. Bind a board's own symbols with `#elsewhere`, or a static library of your own.
     fn reject_c_library_calls_without_a_c_library(&self) -> Result<()> {
-        if self.options.os != TargetOs::None {
+        if self.options.os() != TargetOs::None {
             return Ok(());
         }
 
@@ -1117,7 +1117,7 @@ impl Compiler {
                     let scope = self.ns.modules[m.0 as usize].scope;
 
                     !self
-                        .lookup(scope, Sym::intern(&self.options.entry_point))?
+                        .lookup(scope, Sym::intern(self.options.entry_point()))?
                         .is_empty()
                 }
                 None => false,

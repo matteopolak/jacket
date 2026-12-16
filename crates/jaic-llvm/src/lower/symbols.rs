@@ -71,7 +71,7 @@ impl<'ctx, 'p> Backend<'ctx, 'p> {
         let lowered = self.lower_sig(&func.sig);
         let name = match &func.linkage {
             IrLinkage::Export(name) => name.clone(),
-            IrLinkage::Internal => format!("{}.{i}", func.name),
+            IrLinkage::Internal => self.program.func_symbol(i),
         };
         let f = self
             .module
@@ -336,7 +336,7 @@ impl<'ctx, 'p> Backend<'ctx, 'p> {
             let name = g
                 .export
                 .clone()
-                .unwrap_or_else(|| format!("{}.g{i}", g.name));
+                .unwrap_or_else(|| self.program.global_symbol(i));
             let gv = self.module.add_global(ty, None, &name);
 
             gv.set_linkage(Linkage::External);

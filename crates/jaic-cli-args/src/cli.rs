@@ -358,6 +358,9 @@ pub struct Cli {
     /// print the wall time of each phase as `jaic-timing:` lines, for tools
     #[arg(name = "-timings_raw", section = "Diagnostics and output")]
     pub timings_raw: bool,
+    /// print each imported module as `cached` or `rerun <reason>`: what a module cache could not serve
+    #[arg(name = "-cache_stats", section = "Diagnostics and output")]
+    pub cache_stats: bool,
     /// link with this program instead of the one found for the target (also JAIC_LINKER)
     #[arg(
         name = "-linker",

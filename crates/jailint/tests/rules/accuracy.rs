@@ -599,3 +599,27 @@ fn typed_rules_run_on_the_statements_before_a_failure() {
     assert_eq!(lints.len(), 1, "{}", rendered(&lints, &text, &path));
     assert_eq!(&text[lints[0].start..lints[0].end], "n + 0");
 }
+
+#[test]
+fn unused_variable_leaves_a_declaration_that_failed_to_check_alone() {
+    // `bad` has no value the compiler could check, so the error is what to fix first; `fine` is
+    // unused for certain.
+    let dir = TempDir::new("jailint-failed-declaration");
+    let path = dir.join("failed.jai");
+
+    std::fs::write(
+        &path,
+        "#import \"Basic\";\n\
+         broken :: () {\n\
+         \x20   bad: int = \"text\";\n\
+         \x20   fine := 1;\n\
+         }\n\
+         main :: () { broken(); }\n",
+    )
+    .unwrap();
+
+    let (lints, text) = lint_failing(&path, &[("unused_variable", Level::Warn)]);
+
+    assert_eq!(lints.len(), 1, "{}", rendered(&lints, &text, &path));
+    assert_eq!(&text[lints[0].start..lints[0].end], "fine");
+}

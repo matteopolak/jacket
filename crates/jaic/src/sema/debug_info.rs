@@ -17,7 +17,7 @@ use crate::types::{ArrayKind, LayoutState, TypeId, TypeKind};
 impl Compiler {
     /// Start the debug side table of a procedure body being lowered.
     pub(super) fn begin_func_debug(&mut self, f: &mut FnCtx, id: ProcId, span: Span) {
-        if !self.options.debug_info {
+        if !self.options.debug_info() {
             return;
         }
 
@@ -135,7 +135,7 @@ impl Compiler {
 
     /// Record a program global variable.
     pub(super) fn debug_global(&mut self, global: ir::GlobalId, name: Sym, ty: TypeId, span: Span) {
-        if !self.options.debug_info {
+        if !self.options.debug_info() {
             return;
         }
 

@@ -34,8 +34,10 @@ impl Parser<'_> {
 
     /// At offset `n`: ``[`]name {, name} :``, `::` or `:=`, an `operator` declaration, or a
     /// mixed list such as `a=, b := f()` / `a:, b = f()`.
-    pub(super) fn decl_ahead(&self, n: usize) -> bool {
+    pub(super) fn decl_ahead(&mut self, n: usize) -> bool {
         let mut i = n;
+
+        self.ensure(i);
 
         if matches!(self.tok_at(i), Tok::Punct(P::Backtick)) {
             i += 1;
@@ -48,6 +50,8 @@ impl Parser<'_> {
         let (mut declared_marker, mut assigned_marker, mut place) = (false, false, false);
 
         loop {
+            self.ensure(i + 1);
+
             if i > n && matches!(self.tok_at(i), Tok::Punct(P::Backtick)) {
                 i += 1;
             }
@@ -64,6 +68,8 @@ impl Parser<'_> {
                 }
                 _ => i += 1,
             }
+
+            self.ensure(i + 1);
 
             match (self.tok_at(i), self.tok_at(i + 1)) {
                 (Tok::Punct(P::Eq), Tok::Punct(P::Comma | P::ColonEq)) => {
@@ -94,10 +100,12 @@ impl Parser<'_> {
 
     /// For a name at offset `n` followed by members, indexes and dereferences (`t.items[i].*`),
     /// the offset after them.
-    fn place_end(&self, n: usize) -> Option<usize> {
+    fn place_end(&mut self, n: usize) -> Option<usize> {
         let mut i = n + 1;
 
         loop {
+            self.ensure(i + 1);
+
             match self.tok_at(i) {
                 Tok::Punct(P::Dot) if matches!(self.tok_at(i + 1), Tok::Ident(_)) => i += 2,
                 Tok::Punct(P::DotStar) => i += 1,
@@ -108,10 +116,12 @@ impl Parser<'_> {
     }
 
     /// Offset after leading `using[,filter]` / `#as` modifiers if a declaration follows them.
-    pub(super) fn decl_modifiers_end(&self, n: usize) -> Option<usize> {
+    pub(super) fn decl_modifiers_end(&mut self, n: usize) -> Option<usize> {
         let mut i = n;
 
         loop {
+            self.ensure(i);
+
             if self.kw_at(i) == Some("using") {
                 i = self.using_filter_end(i + 1);
             } else if matches!(self.directive_at(i), Some("as" | "no_reset")) {
@@ -125,10 +135,14 @@ impl Parser<'_> {
     }
 
     /// Offset after an optional `,only(..)` / `,except(..)` / `,map(..)` starting at offset `n`.
-    fn using_filter_end(&self, n: usize) -> usize {
+    fn using_filter_end(&mut self, n: usize) -> usize {
+        self.ensure(n + 1);
+
         if !(self.at_n(n, P::Comma) && self.kw_at(n + 1).is_some_and(is_using_filter)) {
             return n;
         }
+
+        self.ensure(n + 2);
 
         if self.at_n(n + 2, P::DotBracket) {
             return self.bracket_end(n + 2).unwrap_or(n);
@@ -149,18 +163,27 @@ impl Parser<'_> {
     }
 
     /// For a filter written as a bare expression, the offset where the declaration after it begins.
-    fn computed_filter_end(&self, from: usize) -> Option<usize> {
+    fn computed_filter_end(&mut self, from: usize) -> Option<usize> {
         let mut depth = 0usize;
 
         for i in from.. {
+            self.ensure(i);
+
             match self.tok_at(i) {
                 Tok::Punct(P::LParen | P::LBracket | P::LBrace | P::DotBracket | P::DotBrace) => {
                     depth += 1;
+                    continue;
                 }
-                Tok::Punct(P::RParen | P::RBracket | P::RBrace) => depth = depth.checked_sub(1)?,
+                Tok::Punct(P::RParen | P::RBracket | P::RBrace) => {
+                    depth = depth.checked_sub(1)?;
+                    continue;
+                }
                 Tok::Punct(P::Semi) | Tok::Eof => return None,
-                _ if depth == 0 && i > from && self.decl_ahead(i) => return Some(i),
                 _ => {}
+            }
+
+            if depth == 0 && i > from && self.decl_ahead(i) {
+                return Some(i);
             }
         }
 
@@ -219,10 +242,12 @@ impl Parser<'_> {
     }
 
     /// For `operator <punct>... ::` starting at the first punctuation token, the offset of `::`.
-    fn operator_end(&self, from: usize) -> Option<usize> {
+    fn operator_end(&mut self, from: usize) -> Option<usize> {
         let mut i = from;
 
         while i < from + 4 {
+            self.ensure(i);
+
             match self.tok_at(i) {
                 Tok::Punct(P::ColonColon) if i > from => return Some(i),
                 Tok::Punct(P::Colon | P::ColonEq | P::ColonColon | P::Comma | P::Semi | P::Dot) => {
@@ -559,8 +584,8 @@ impl Parser<'_> {
                     });
                     self.bump();
 
-                    if deprecated && let Tok::Str(message) = self.tok() {
-                        decl.rare_mut().deprecated_message = Some(message.clone());
+                    if deprecated && let Tok::Str(message) = *self.tok() {
+                        decl.rare_mut().deprecated_message = Some(self.lits.str(message).clone());
                         self.bump();
                     }
                 }
@@ -588,7 +613,7 @@ impl Parser<'_> {
     pub(super) fn parse_foreign_symbol(&mut self) -> ForeignName {
         match self.tok() {
             Tok::Str(s) => {
-                let name = String::from_utf8_lossy(s).into_owned();
+                let name = String::from_utf8_lossy(self.lits.str(*s)).into_owned();
 
                 self.bump();
                 ForeignName::Named(name.into())

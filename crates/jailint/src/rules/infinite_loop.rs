@@ -36,6 +36,7 @@ pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
     summary: "a `while` whose condition nothing in the loop changes",
     check,
     scope: super::Scope::Procedure,
+    fades: false,
 };
 
 pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {

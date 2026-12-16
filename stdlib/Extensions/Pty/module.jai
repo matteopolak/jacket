@@ -28,17 +28,17 @@ open_session :: (shell: string, command: string = "", cols: int = 80, rows: int 
     #if OS == .MACOS || OS == .LINUX {
         if cols < 1 || rows < 1 || cols > 65535 || rows > 65535 return result, false;
 
-        fd := posix_openpt(P.O_RDWR | P.O_NOCTTY);
+        fd := posix_openpt(P_Files.O_RDWR | P_Files.O_NOCTTY);
         if fd < 0 return result, false;
 
         if grantpt(fd) != 0 || unlockpt(fd) != 0 {
-            P.close(fd);
+            P_Files.close(fd);
             return result, false;
         }
 
         name := ptsname(fd);
         if !name {
-            P.close(fd);
+            P_Files.close(fd);
             return result, false;
         }
 
@@ -58,7 +58,7 @@ open_session :: (shell: string, command: string = "", cols: int = 80, rows: int 
 
         defer array_free(env);
         #if OS == .MACOS inherited := native_environment().*;
-        else inherited := P.environ;
+        else inherited := P_Files.environ;
         index := 0;
         while inherited[index] {
             entry := inherited[index];
@@ -69,44 +69,44 @@ open_session :: (shell: string, command: string = "", cols: int = 80, rows: int 
         array_add(*env, cast(*u8) "TERM=xterm-256color\0".data);
         array_add(*env, cast(*u8) null);
 
-        slave := P.open(name, P.O_RDWR | P.O_NOCTTY);
+        slave := P_Files.open(name, P_Files.O_RDWR | P_Files.O_NOCTTY);
         if slave < 0 {
-            P.close(fd);
+            P_Files.close(fd);
             return result, false;
         }
 
         size := Window_Size.{ cast(u16) rows, cast(u16) cols, 0, 0 };
         if native_ioctl(fd, SET_SIZE, *size) != 0 {
-            P.close(slave);
-            P.close(fd);
+            P_Files.close(slave);
+            P_Files.close(fd);
             return result, false;
         }
 
-        pid := P.fork();
+        pid := P_Files.fork();
         if pid == 0 {
-            P.close(fd);
-            if P.setsid() < 0 P._exit(126);
-            if native_ioctl(slave, SET_CTTY, cast(*void) null) < 0 P._exit(126);
-            for i: 0..2 if P.dup2(slave, cast(s32) i) < 0 P._exit(126);
-            if slave > 2 P.close(slave);
+            P_Files.close(fd);
+            if P_Files.setsid() < 0 P_Files._exit(126);
+            if native_ioctl(slave, SET_CTTY, cast(*void) null) < 0 P_Files._exit(126);
+            for i: 0..2 if P_Files.dup2(slave, cast(s32) i) < 0 P_Files._exit(126);
+            if slave > 2 P_Files.close(slave);
 
-            P.execve(shell_z, args.data, env.data);
-            P._exit(127);
+            P_Files.execve(shell_z, args.data, env.data);
+            P_Files._exit(127);
         }
 
-        P.close(slave);
+        P_Files.close(slave);
 
         if pid < 0 {
-            P.close(fd);
+            P_Files.close(fd);
             return result, false;
         }
 
-        if P.fcntl(fd, P.F_SETFL, P.O_NONBLOCK) < 0 || P.fcntl(fd, P.F_SETFD, P.FD_CLOEXEC) < 0 {
-            P.close(fd);
-            P.kill(pid, P.SIGKILL);
+        if P_Files.fcntl(fd, P_Files.F_SETFL, P_Files.O_NONBLOCK) < 0 || P_Files.fcntl(fd, P_Files.F_SETFD, P_Files.FD_CLOEXEC) < 0 {
+            P_Files.close(fd);
+            P_Signals.kill(pid, P_Signals.SIGKILL);
             status: s32;
 
-            P.waitpid(pid, *status, 0);
+            P_Process.waitpid(pid, *status, 0);
 
             return result, false;
         }
@@ -122,8 +122,8 @@ open_session :: (shell: string, command: string = "", cols: int = 80, rows: int 
 // The caller owns `buffer`. `poll_exit` separately reports the child's exit status.
 read_session :: (session: *Session, buffer: [] u8) -> int {
     #if OS == .MACOS || OS == .LINUX {
-        n := P.read(session.fd, buffer.data, cast(P.size_t) buffer.count);
-        if n < 0 && (c_errno_address().* == P.EAGAIN || c_errno_address().* == P.EINTR) return 0;
+        n := P_Files.read(session.fd, buffer.data, cast(P_Types.size_t) buffer.count);
+        if n < 0 && (c_errno_address().* == P_Errno.EAGAIN || c_errno_address().* == P_Errno.EINTR) return 0;
         if n <= 0 return -1;
         return n;
     } else return -1;
@@ -133,7 +133,7 @@ read_session :: (session: *Session, buffer: [] u8) -> int {
 // Keep the unwritten suffix and retry next frame.
 write_session :: (session: *Session, text: string) -> int {
     #if OS == .MACOS || OS == .LINUX {
-        n := P.write(session.fd, text.data, cast(P.size_t) text.count);
+        n := P_Files.write(session.fd, text.data, cast(P_Types.size_t) text.count);
         return max(0, n);
     } else return 0;
 }
@@ -151,7 +151,7 @@ resize_session :: (session: *Session, cols: int, rows: int) -> bool {
 poll_exit :: (session: *Session) -> bool {
     #if OS == .MACOS || OS == .LINUX {
         if !session.exited && session.pid > 0 {
-            if P.waitpid(session.pid, *session.status, P.WNOHANG) == session.pid session.exited = true;
+            if P_Process.waitpid(session.pid, *session.status, P_Process.WNOHANG) == session.pid session.exited = true;
         }
     }
 
@@ -161,12 +161,12 @@ poll_exit :: (session: *Session) -> bool {
 // Closes the master, terminates a remaining child and reaps it. Safe on an empty session.
 close_session :: (session: *Session) {
     #if OS == .MACOS || OS == .LINUX {
-        if session.fd >= 0 P.close(session.fd);
+        if session.fd >= 0 P_Files.close(session.fd);
 
         if session.pid > 0 && !session.exited {
-            P.kill(-session.pid, P.SIGHUP);
-            P.kill(session.pid, P.SIGKILL);
-            P.waitpid(session.pid, *session.status, 0);
+            P_Signals.kill(-session.pid, P_Signals.SIGHUP);
+            P_Signals.kill(session.pid, P_Signals.SIGKILL);
+            P_Process.waitpid(session.pid, *session.status, 0);
         }
     }
 
@@ -176,7 +176,11 @@ close_session :: (session: *Session) {
 #scope_file
 #if OS == .MACOS || OS == .LINUX {
     #import "String";
-    P :: #import "POSIX";
+    P_Errno :: #import "internal/bindings/posix/errno";
+    P_Files :: #import "internal/bindings/posix/files";
+    P_Process :: #import "internal/bindings/posix/process";
+    P_Signals :: #import "internal/bindings/posix/signals";
+    P_Types :: #import "internal/bindings/posix/types";
     #import "internal/libc";
 
     libc :: #library,system "c";

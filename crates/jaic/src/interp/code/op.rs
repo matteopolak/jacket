@@ -88,6 +88,28 @@ pub(in crate::interp) enum Op {
         a: u32,
         b: u32,
     },
+    /// 64-bit division and remainder by a constant that is not zero, which cannot fail: no
+    /// type or operation to look at when it runs.
+    SDivImm {
+        dst: u32,
+        a: u32,
+        imm: i32,
+    },
+    SRemImm {
+        dst: u32,
+        a: u32,
+        imm: i32,
+    },
+    UDivImm {
+        dst: u32,
+        a: u32,
+        imm: i32,
+    },
+    URemImm {
+        dst: u32,
+        a: u32,
+        imm: i32,
+    },
     DivImm {
         op: BinOp,
         ty: Ty,

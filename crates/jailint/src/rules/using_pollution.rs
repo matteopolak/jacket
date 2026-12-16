@@ -42,6 +42,7 @@ pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
     summary: "a `using` of a struct whose members share names with parameters, locals or globals already in scope",
     check,
     scope: super::Scope::Procedure,
+    fades: false,
 };
 
 pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {

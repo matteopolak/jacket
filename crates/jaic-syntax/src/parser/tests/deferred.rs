@@ -244,16 +244,17 @@ fn jai_files(dir: &Path, out: &mut Vec<PathBuf>) {
     }
 }
 
-/// Every standard library file reads the same with its bodies and values parsed on first use as
+/// Every standard library and example file reads the same with its bodies and values parsed on first use as
 /// parsed with the file, for each platform: the same tree and the same lenient constructs, none
 /// of them inside a deferred body or value.
 #[test]
 fn deferred_parts_of_the_standard_library_match_a_full_parse() {
-    let stdlib = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../stdlib");
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let mut files = Vec::new();
 
-    jai_files(&stdlib, &mut files);
+    jai_files(&root.join("stdlib"), &mut files);
     assert!(files.len() > 100, "found the standard library");
+    jai_files(&root.join("examples"), &mut files);
 
     let targets = [
         ("LINUX", "X64"),
@@ -288,4 +289,110 @@ fn deferred_parts_of_the_standard_library_match_a_full_parse() {
     }
 
     assert!(compared > 400, "compared {compared} parses");
+}
+
+/// Skipping a body in the text, as the parse of a library file does, must give what lexing it
+/// gives: the same end for braces in strings, comments and here-strings.
+#[test]
+fn braces_in_strings_and_comments_do_not_end_a_deferred_body() {
+    let src = concat!(
+        "a :: () { s := \"}\"; /* } */ t := \"\\\"}\"; // }\n}\n",
+        "b :: () { /* { /* } */ } */ u := #string END\n}\nEND\n; }\n",
+        "c :: () { x: int @\"}\"; w := .{ 1, 2 }; if x { y(); } }\n",
+        "d :: () -> int { return 0; }\n",
+    );
+    let file = parse_file_for_target(FileId(0), &src.into(), TARGET).expect("parses");
+    let procs = procs(&file);
+
+    assert_eq!(procs.len(), 4);
+
+    for lit in &procs {
+        assert!(lit.body_pending());
+        assert!(
+            lit.body_findings().error.is_none(),
+            "{:?}",
+            lit.body_findings().error
+        );
+    }
+
+    let ends: Vec<_> = procs
+        .iter()
+        .map(|lit| src[..lit.body_span().unwrap().end as usize].lines().count())
+        .collect();
+
+    assert_eq!(ends, [2, 6, 7, 8]);
+    assert_eq!(procs[0].body().unwrap().stmts.len(), 2);
+    assert_eq!(procs[1].body().unwrap().stmts.len(), 1);
+}
+
+/// A body that does not end is read as the lexer reads it, so the file gives the error a full
+/// parse gives, not one made up by the skip.
+#[test]
+fn an_unterminated_body_gives_the_error_a_full_parse_gives() {
+    for src in [
+        "f :: () { x := 1;",
+        "f :: () { x := 1; if y { z(); }",
+        "f :: () { x := \"}; }",
+        "f :: () { /* } }",
+        "f :: () { s := #string END\n}\n",
+        "f :: () { g(1,; }\nh :: () { }\n",
+        "g :: () { }\nf :: () {",
+        "f :: () { @a( }",
+    ] {
+        let text: Arc<str> = src.into();
+        let full = parse_library_file(FileId(0), &text, TARGET, false).unwrap_err();
+        let lazy = parse_library_file(FileId(0), &text, TARGET, true);
+        // A body with a syntax error is found when it is read, so read every body.
+        let lazy = match lazy {
+            Ok(file) => procs(&file)
+                .iter()
+                .find_map(|lit| lit.body_findings().error.cloned())
+                .unwrap_or_else(|| panic!("{src:?} parsed")),
+            Err(error) => error,
+        };
+
+        assert_eq!(
+            (&lazy.message, lazy.code, lazy.span),
+            (&full.message, full.code, full.span),
+            "{src:?}"
+        );
+    }
+}
+
+/// A lexical error inside a skipped body is found when the body is read, with the span lexing
+/// the file would give.
+#[test]
+fn a_lexical_error_in_a_skipped_body_is_found_when_it_is_read() {
+    let src = "f :: () {\n    x := \"\\q\";\n}\ng :: () { }\n";
+    let text: Arc<str> = src.into();
+    let full = parse_library_file(FileId(0), &text, TARGET, false).unwrap_err();
+    let file = parse_file_for_target(FileId(0), &text, TARGET).expect("the header parses");
+    let [f, g] = procs(&file).try_into().unwrap();
+
+    assert!(g.body_findings().error.is_none());
+
+    let error = f.body_findings().error.expect("the body does not lex");
+
+    assert_eq!((&error.message, error.code), (&full.message, full.code));
+    assert_eq!(error.span, full.span);
+}
+
+/// Literals made before and after a skipped body keep their values, and a body read later
+/// holds its own.
+#[test]
+fn literals_around_a_skipped_body_keep_their_values() {
+    let src = concat!(
+        "a :: \"one\"; b :: 1; c :: 2.5; @note_a d :: 3;\n",
+        "f :: () { s := \"inside\"; n := 99; g := 7.5; }\n",
+        "e :: \"two\"; h :: 4; i :: 6.5; @note_b j :: 5;\n",
+    );
+    let text: Arc<str> = src.into();
+    let full = parse_library_file(FileId(1), &text, TARGET, false).expect("parses");
+    let lazy = parse_library_file(FileId(1), &text, TARGET, true).expect("parses");
+
+    let [f] = procs(&lazy).try_into().unwrap();
+
+    assert!(f.body_pending());
+    assert_eq!(shape(&full), shape(&lazy));
+    assert_eq!(f.body().unwrap().stmts.len(), 3);
 }

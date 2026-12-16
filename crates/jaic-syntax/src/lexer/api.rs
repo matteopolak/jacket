@@ -2,7 +2,7 @@
 use std::sync::Arc;
 
 use super::scan::Lexer;
-use super::{Tok, Token};
+use super::{Literals, Tok, Token, TokenList};
 use crate::diagnostics::Diagnostic;
 use crate::source::{FileId, Span};
 
@@ -14,11 +14,11 @@ fn expected_tokens(text: &str) -> usize {
 }
 
 /// Splits `text` into tokens, ending with [`Tok::Eof`]. Stops at the first lexical error.
-pub fn lex(file: FileId, text: &str) -> Result<Vec<Token>, Diagnostic> {
+pub fn lex(file: FileId, text: &str) -> Result<TokenList, Diagnostic> {
     let mut lx = Lexer::new(file, text, expected_tokens(text));
 
     lx.run()?;
-    Ok(lx.out)
+    Ok(lx.finish())
 }
 
 /// `lex` for text a program produced at compile time, which can be of any size. `stop` is asked
@@ -28,12 +28,12 @@ pub fn lex_stoppable(
     file: FileId,
     text: &str,
     stop: &mut dyn FnMut() -> bool,
-) -> Result<Option<Vec<Token>>, Diagnostic> {
+) -> Result<Option<TokenList>, Diagnostic> {
     let mut lx = Lexer::new(file, text, expected_tokens(text));
 
     lx.set_stop(stop);
     lx.run()?;
-    Ok((!lx.stopped).then_some(lx.out))
+    Ok((!lx.stopped).then(|| lx.finish()))
 }
 
 /// The platform a library file is read for. File-level `#if` conditions made only of `OS` and
@@ -88,12 +88,12 @@ pub fn lex_for_target(
     file: FileId,
     text: &str,
     target: PlatformTarget,
-) -> Result<Vec<Token>, Diagnostic> {
+) -> Result<TokenList, Diagnostic> {
     let mut lx = Lexer::new(file, text, expected_tokens(text));
 
     lx.platform = Some(target);
     lx.run()?;
-    Ok(lx.out)
+    Ok(lx.finish())
 }
 
 /// `lex` of `text[range]`, a run of whole tokens that lexing all of `text` made, the first of
@@ -105,33 +105,33 @@ pub(crate) fn lex_within(
     text: &str,
     range: std::ops::Range<usize>,
     newline: bool,
-) -> Result<Vec<Token>, Diagnostic> {
+) -> Result<TokenList, Diagnostic> {
     let mut lx = Lexer::within(file, text, range.clone(), expected_tokens(&text[range]));
 
     lx.newline = newline;
     lx.run()?;
-    Ok(lx.out)
+    Ok(lx.finish())
 }
 
 /// Editor-only lexing. Retain good tokens, report lexical errors, and restart after
 /// the malformed literal's line. Offsets always refer to the original UTF-8 text.
-pub fn lex_ide(file: FileId, text: &str) -> (Vec<Token>, Vec<Diagnostic>) {
+pub fn lex_ide(file: FileId, text: &str) -> (TokenList, Vec<Diagnostic>) {
     let mut lx = Lexer::new(file, text, expected_tokens(text));
     let errors = lx.recover();
 
-    (lx.out, errors)
+    (lx.finish(), errors)
 }
 
 /// `lex_ide` for editor recovery after an ordinary string ran past its line by mistake: every
 /// ordinary string ends at the end of its line, so none can swallow the lines after it. A valid
 /// multiline literal in the text is reported as unterminated.
-pub fn lex_ide_line_strings(file: FileId, text: &str) -> (Vec<Token>, Vec<Diagnostic>) {
+pub fn lex_ide_line_strings(file: FileId, text: &str) -> (TokenList, Vec<Diagnostic>) {
     let mut lx = Lexer::new(file, text, expected_tokens(text));
 
     lx.line_strings = true;
     let errors = lx.recover();
 
-    (lx.out, errors)
+    (lx.finish(), errors)
 }
 
 /// A comment found by `lex_with_trivia`.
@@ -167,12 +167,14 @@ impl Comment {
 /// Editor lexing (as `lex_ide`) that also returns every comment, in source order. The token
 /// stream is exactly `lex_ide`'s; comments inside strings are never reported, and an
 /// unterminated block comment is returned with `terminated: false` besides its error.
-pub fn lex_with_trivia(file: FileId, text: &str) -> (Vec<Token>, Vec<Comment>, Vec<Diagnostic>) {
+pub fn lex_with_trivia(file: FileId, text: &str) -> (TokenList, Vec<Comment>, Vec<Diagnostic>) {
     let mut lx = Lexer::new(file, text, expected_tokens(text));
 
     lx.comments = Some(Vec::new());
     let errors = lx.recover();
-    (lx.out, lx.comments.unwrap_or_default(), errors)
+    let comments = lx.comments.take().unwrap_or_default();
+
+    (lx.finish(), comments, errors)
 }
 
 /// A text lexed once for the features that read around a cursor (completion and its
@@ -188,19 +190,24 @@ pub struct Lexed {
 /// share rather than copy: a 25k-line file's are 10 MB.
 #[derive(Clone)]
 pub struct Tokens {
-    all: Arc<Vec<Token>>,
+    all: Arc<TokenList>,
     len: usize,
 }
 
 impl Tokens {
     /// `all`'s tokens, leaving out an end marker at the end.
-    pub fn new(all: Arc<Vec<Token>>) -> Self {
+    pub fn new(all: Arc<TokenList>) -> Self {
         let len = all.len() - usize::from(all.last().is_some_and(|t| t.tok == Tok::Eof));
 
         Self {
             all,
             len,
         }
+    }
+
+    /// The values of the literal tokens.
+    pub fn literals(&self) -> &Literals {
+        self.all.literals()
     }
 }
 
@@ -246,4 +253,113 @@ pub fn lexical_regions(file: FileId, text: &str) -> Result<Vec<Span>, Diagnostic
     lx.regions = Some(Vec::new());
     lx.run()?;
     Ok(lx.regions.unwrap())
+}
+
+/// A library file's lexer that the parser drives: it makes tokens as the parser comes to need
+/// them, and can step over a body or value the parser defers instead of making its tokens.
+///
+/// The tokens, and the [`Literals`] their values are in, are the parser's own, which it passes
+/// in. Each call leaves them as a complete lexing would to that point, except that a skipped
+/// body is its `{` and `}` only.
+pub(crate) struct LazyLexer<'a> {
+    lexer: Lexer<'a>,
+    done: bool,
+    began: bool,
+    error: Option<Diagnostic>,
+}
+
+/// How many tokens past what was asked for the lexer may make in one call.
+pub(super) const FILL_BATCH: usize = 32;
+
+impl<'a> LazyLexer<'a> {
+    /// An empty token list with room for the tokens of `text`.
+    pub(crate) fn buffer(text: &str) -> Vec<Token> {
+        Vec::with_capacity(text.len() / 3 + 16)
+    }
+
+    pub(crate) fn new(file: FileId, text: &'a str, target: PlatformTarget) -> Self {
+        let mut lexer = Lexer::new(file, text, 0);
+
+        lexer.platform = Some(target);
+        lexer.lazy = true;
+
+        Self {
+            lexer,
+            done: false,
+            began: false,
+            error: None,
+        }
+    }
+
+    /// Whether the end of the text, or a lexical error, was reached: no token will be added.
+    pub(crate) fn done(&self) -> bool {
+        self.done
+    }
+
+    pub(crate) fn take_error(&mut self) -> Option<Diagnostic> {
+        self.error.take()
+    }
+
+    /// Adds tokens to `toks` until it holds `want`, or the lexing is done. It goes on past
+    /// `want` for a while, to spare the next call, but stops just after a `{` once it holds
+    /// `want`: the tokens of a body are not made before the parser says whether it wants them.
+    /// With `pause` it stops after a `{` even before then.
+    pub(crate) fn fill(
+        &mut self,
+        toks: &mut Vec<Token>,
+        lits: &mut Literals,
+        want: usize,
+        pause: bool,
+    ) {
+        if self.done || toks.len() >= want {
+            return;
+        }
+
+        std::mem::swap(&mut self.lexer.out, toks);
+        std::mem::swap(&mut self.lexer.lits, lits);
+
+        if !self.began {
+            self.began = true;
+            self.lexer.begin();
+        }
+
+        let lexer = &mut self.lexer;
+        let result = crate::intern::with_local(|local| lexer.run_to(&mut Some(local), want, pause));
+
+        match result {
+            Ok(done) => self.done = done,
+            Err(error) => {
+                let at = self.lexer.src.len();
+
+                self.lexer.out.push(Token {
+                    tok: Tok::Eof,
+                    span: Span::new(self.lexer.file, at, at),
+                    newline_before: false,
+                });
+                self.error = Some(error);
+                self.done = true;
+            }
+        }
+
+        std::mem::swap(&mut self.lexer.out, toks);
+        std::mem::swap(&mut self.lexer.lits, lits);
+    }
+
+    /// At the `{` that is `toks[open]`: drops the tokens after it and steps over the body to
+    /// its matching `}`, which becomes `toks[open + 1]`. False, with nothing changed, when the
+    /// body is one the lexer reads itself (`skip::skip_body`) or the lexer cannot go back.
+    pub(crate) fn skip_body(&mut self, toks: &mut Vec<Token>, open: usize) -> bool {
+        std::mem::swap(&mut self.lexer.out, toks);
+
+        let skipped = self.lexer.skip_body_at(open);
+
+        std::mem::swap(&mut self.lexer.out, toks);
+
+        if skipped {
+            self.done = false;
+            self.error = None;
+        }
+
+        skipped
+    }
 }

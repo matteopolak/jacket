@@ -80,7 +80,7 @@ impl Compiler {
                 }
             }
             "get_cpu_cycle_count" => {
-                if self.options.cpu == TargetCpu::Wasm {
+                if self.options.cpu() == TargetCpu::Wasm {
                     return err(
                         Code::CallNoArchitecturalCycle,
                         span,

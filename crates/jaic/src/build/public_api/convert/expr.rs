@@ -420,76 +420,78 @@ impl Convert<'_, '_> {
         let start = self.mark();
         let value = self.num(at, ty, "_u64")?;
         let negative = self.has(at, ty, "value_flags", "MINUS_SIGN")?;
-        let (negate, kind) = if self.has(at, ty, "value_flags", "FLOAT")? {
-            let spelling = self.float_spelling(at, ty, value)?;
-            let (negate, digits) = match spelling.strip_prefix('-') {
-                Some(digits) => (true, digits.to_owned()),
-                None => (false, spelling),
-            };
+        let (negate, kind) =
+            if self.has(at, ty, "value_flags", "FLOAT")? {
+                let spelling = self.float_spelling(at, ty, value)?;
+                let (negate, digits) = match spelling.strip_prefix('-') {
+                    Some(digits) => (true, digits.to_owned()),
+                    None => (false, spelling),
+                };
 
-            if negate {
-                self.word("-");
-            }
+                if negate {
+                    self.word("-");
+                }
 
-            let span = self.word(&digits);
-            let Some(Tok::Float(value)) = crate::lexer::lex(PLACEHOLDER_FILE, &digits)
-                .ok()
-                .and_then(|tokens| tokens.into_iter().next())
-                .map(|token| token.tok)
-            else {
-                return Err(Trap::new("edited float literal does not spell a float"));
-            };
+                let span = self.word(&digits);
+                let Some(value) = crate::lexer::lex(PLACEHOLDER_FILE, &digits).ok().and_then(
+                    |tokens| match tokens.first()?.tok {
+                        Tok::Float(lit) => Some(tokens.literals().float(lit)),
+                        _ => None,
+                    },
+                ) else {
+                    return Err(Trap::new("edited float literal does not spell a float"));
+                };
 
-            (negate, mk(ExprKind::float_literal(value, &digits), span))
-        } else if self.has(at, ty, "value_flags", "HEX")?
-            || self.has(at, ty, "value_flags", "BINARY")?
-        {
-            let magnitude = if negative {
-                value.wrapping_neg()
+                (negate, mk(ExprKind::float_literal(value, &digits), span))
+            } else if self.has(at, ty, "value_flags", "HEX")?
+                || self.has(at, ty, "value_flags", "BINARY")?
+            {
+                let magnitude = if negative {
+                    value.wrapping_neg()
+                } else {
+                    value
+                };
+
+                if negative {
+                    self.word("-");
+                }
+
+                let spelling = if self.has(at, ty, "value_flags", "BINARY")? {
+                    format!("0b{magnitude:b}")
+                } else {
+                    format!("0x{magnitude:x}")
+                };
+                let span = self.word(&spelling);
+
+                (
+                    negative,
+                    mk(
+                        ExprKind::Int(Int128::new(magnitude.into()), ast::Spelling::Radix),
+                        span,
+                    ),
+                )
             } else {
-                value
+                let negate = negative && (value as i64) < 0;
+                let magnitude = if negate {
+                    (value as i64).unsigned_abs()
+                } else {
+                    value
+                };
+
+                if negate {
+                    self.word("-");
+                }
+
+                let span = self.word(&magnitude.to_string());
+
+                (
+                    negate,
+                    mk(
+                        ExprKind::Int(Int128::new(magnitude.into()), ast::Spelling::Decimal),
+                        span,
+                    ),
+                )
             };
-
-            if negative {
-                self.word("-");
-            }
-
-            let spelling = if self.has(at, ty, "value_flags", "BINARY")? {
-                format!("0b{magnitude:b}")
-            } else {
-                format!("0x{magnitude:x}")
-            };
-            let span = self.word(&spelling);
-
-            (
-                negative,
-                mk(
-                    ExprKind::Int(Int128::new(magnitude.into()), ast::Spelling::Radix),
-                    span,
-                ),
-            )
-        } else {
-            let negate = negative && (value as i64) < 0;
-            let magnitude = if negate {
-                (value as i64).unsigned_abs()
-            } else {
-                value
-            };
-
-            if negate {
-                self.word("-");
-            }
-
-            let span = self.word(&magnitude.to_string());
-
-            (
-                negate,
-                mk(
-                    ExprKind::Int(Int128::new(magnitude.into()), ast::Spelling::Decimal),
-                    span,
-                ),
-            )
-        };
 
         Ok(if negate {
             mk(

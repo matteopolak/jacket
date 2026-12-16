@@ -21,10 +21,10 @@ POSIX_THREADS :: OS == .LINUX || OS == .MACOS || OS == .IOS || OS == .ANDROID;
 } else {
     // The system lock inside a [Mutex].
     // Sources: [@valigo-2025-10-26-native-desktop-programming-immediate-mode-ui, 2:20:03], [@jblow-stream-2021-07-02-making-thing, 3:22:50]
-    Per_OS_Critical_Section_Type :: Posix_Api.pthread_mutex_t;
+    Per_OS_Critical_Section_Type :: Posix_Api_Types.pthread_mutex_t;
     // The system condition variable inside a [Condition_Variable].
     // Sources: [@valigo-2025-10-26-native-desktop-programming-immediate-mode-ui, 2:20:32]
-    Per_OS_Condition_Variable_Type :: Posix_Api.pthread_cond_t;
+    Per_OS_Condition_Variable_Type :: Posix_Api_Types.pthread_cond_t;
 }
 
 // What `wait_for` returns: `.SUCCESS` when it took a count, `.TIMEOUT` when the time ran out and `.ERROR` when the wait failed.
@@ -93,7 +93,7 @@ Condition_Variable :: struct {
     // A counter threads can wait on; see the Windows variant.
     // Sources: [@arjenwitteveen/jai-midi, platforms/linux.jai:302], [@kujukuju/jaiparallel, module.jai:202], [@tsoding/voronoi-browser, voronoi.jai:276]
     Semaphore :: struct {
-        semaphore: Posix_Api.sem_t;
+        semaphore: Posix_Api_Threads.sem_t;
     }
 }
 
@@ -108,7 +108,7 @@ Condition_Variable :: struct {
     // The pthread behind a `Thread` and the semaphores that track whether it is running.
     // Sources: [@valigo-2025-10-26-native-desktop-programming-immediate-mode-ui, 2:20:03], [@jblow-stream-2021-07-02-making-thing, 3:02:24], [@jblow-stream-2021-05-15-bugsnax-from-mailbag, 1:07:44]
     Thread_Os_Specific :: struct {
-        thread_handle: Posix_Api.pthread_t;
+        thread_handle: Posix_Api_Types.pthread_t;
         is_alive_semaphore: Semaphore;
         suspended_semaphore: Semaphore;
         is_done: bool;

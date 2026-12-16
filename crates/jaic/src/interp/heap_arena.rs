@@ -66,18 +66,6 @@ impl HeapView {
         shadow: 0,
     };
 
-    /// The arena exists: there is memory to poison.
-    #[inline(always)]
-    pub(crate) fn present(self) -> bool {
-        self.len != 0
-    }
-
-    /// `host` is inside the arena's reserved region.
-    #[inline(always)]
-    pub(crate) fn contains(self, host: u64) -> bool {
-        host.wrapping_sub(self.base) < self.len
-    }
-
     /// The shadow bits of the granule holding `host`: `0` for memory the program may use.
     #[inline(always)]
     pub(crate) fn poison(self, host: u64) -> u8 {

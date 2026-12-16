@@ -24,6 +24,7 @@ pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
     summary: "a comparison an unsigned value always passes or fails (`u >= 0`)",
     check,
     scope: super::Scope::Procedure,
+    fades: false,
 };
 
 pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {

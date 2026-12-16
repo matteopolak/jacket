@@ -529,8 +529,15 @@ impl Compiler {
         let mut bindings = self.ty.poly_structs[ps.0 as usize].baked.clone();
         let mut key = Vec::new();
         let mut cases = Vec::new();
+        // A parameter whose type names a later one (`$N: I, $I: Type = u32`) is bound after the
+        // others; its bindings and key values then return to declaration order.
+        let order = binding_order(&lit);
+        let mut by_param = ParamBindings::new(lit.params.len());
 
-        for (i, p) in lit.params.iter().enumerate() {
+        for &i in &order {
+            let p = &lit.params[i];
+
+            by_param.start(i, &mut bindings, &mut key);
             let pname = p.name.map_or_else(|| Sym::intern("_"), |n| n.name);
 
             // `x: $T`: the argument's type binds `T` (also `[$N] $T` and other patterns).
@@ -685,6 +692,8 @@ impl Compiler {
             bindings.push((pname, value, ty));
         }
 
+        by_param.finish(&mut bindings, &mut key);
+
         if let Some(block) = &lit.modify {
             let baked = self.ty.poly_structs[ps.0 as usize].baked.len();
             let params = bindings.split_off(baked);
@@ -749,6 +758,85 @@ impl Compiler {
             .insert(cache_key, t);
         Ok(t)
     }
+}
+
+/// What one parameter of a polymorphic struct bound: its names and its instance key values.
+type ParamBound = (Vec<(Sym, Value, TypeId)>, Vec<Value>);
+
+/// What each parameter bound, kept apart as the parameters are bound out of declaration order
+/// ([`binding_order`]) and put back in declaration order at the end.
+struct ParamBindings {
+    bound: Vec<ParamBound>,
+    /// The parameter being bound, and the lengths of the bindings and key when it started.
+    open: Option<(usize, usize, usize)>,
+}
+
+impl ParamBindings {
+    fn new(params: usize) -> Self {
+        Self {
+            bound: vec![Default::default(); params],
+            open: None,
+        }
+    }
+
+    /// Starts binding parameter `i`: what was added since the last start was the previous one's.
+    fn start(&mut self, i: usize, bindings: &mut Vec<(Sym, Value, TypeId)>, key: &mut Vec<Value>) {
+        self.close(bindings, key);
+        self.open = Some((i, bindings.len(), key.len()));
+    }
+
+    fn close(&mut self, bindings: &mut Vec<(Sym, Value, TypeId)>, key: &mut Vec<Value>) {
+        if let Some((param, b, k)) = self.open.take() {
+            self.bound[param] = (bindings.split_off(b), key.split_off(k));
+        }
+    }
+
+    /// Ends the last parameter and appends every parameter's bindings and key in declaration
+    /// order.
+    fn finish(mut self, bindings: &mut Vec<(Sym, Value, TypeId)>, key: &mut Vec<Value>) {
+        self.close(bindings, key);
+
+        for (b, k) in self.bound {
+            bindings.extend(b);
+            key.extend(k);
+        }
+    }
+}
+
+/// The order a polymorphic struct's parameters are bound in: declaration order, except that a
+/// parameter whose type names a later parameter comes after the parameters it may name.
+fn binding_order(lit: &ast::StructLit) -> Vec<usize> {
+    let names_later = |i: usize| {
+        let Some(ty) = &lit.params[i].ty else {
+            return false;
+        };
+        let later: Vec<Sym> = lit.params[i + 1..]
+            .iter()
+            .filter_map(|p| p.name.map(|n| n.name))
+            .collect();
+        let mut found = false;
+
+        ast::walk::walk_node(
+            ast::walk::Node::Expr(ty),
+            &mut Vec::new(),
+            &mut |node, _| {
+                if let Some(ast::Expr {
+                    kind: ast::ExprKind::Ident(name),
+                    ..
+                }) = node.expr()
+                {
+                    found |= later.contains(name);
+                }
+
+                !found
+            },
+        );
+        found
+    };
+    let (deferred, plain): (Vec<usize>, Vec<usize>) =
+        (0..lit.params.len()).partition(|&i| names_later(i));
+
+    plain.into_iter().chain(deferred).collect()
 }
 
 impl TypeState {

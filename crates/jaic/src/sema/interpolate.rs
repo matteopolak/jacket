@@ -229,16 +229,14 @@ impl Compiler {
             Box::new(d)
         };
         let mut tokens = lexer::lex(file, text).map_err(remap)?;
+
         // Tokens carry spans of `text`; the parser's own errors and the tree it builds get the
         // spans of the file.
-        let mut kept = Vec::with_capacity(tokens.len());
-
-        for mut token in tokens.drain(..) {
+        for token in tokens.iter_mut() {
             token.span = moved(token.span);
-            kept.push(token);
         }
 
-        parser::parse_expression(text, kept).map_err(|mut d| {
+        parser::parse_expression(text, tokens).map_err(|mut d| {
             d.clear_suggestions();
             Box::new(d)
         })

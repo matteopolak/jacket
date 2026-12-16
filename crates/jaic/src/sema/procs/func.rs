@@ -148,7 +148,8 @@ impl Compiler {
         } else if !self.proc(id).lit.has_body() {
             if header.flags.intrinsic() || header.flags.compiler() {
                 // Intrinsics are expanded at call sites; a reference as a value gets a wrapper later.
-                let func = self.out.program.reserve_func(name.to_string());
+                let key = self.proc_key(id);
+                let func = self.out.program.reserve_func(name.to_string(), key);
 
                 self.pr.procs[id.0 as usize].body_state = BodyState::Queued;
                 crate::sema::body_probe::enqueued(id.0);
@@ -176,7 +177,8 @@ impl Compiler {
                 return Ok(target);
             }
 
-            let func = self.out.program.reserve_func_with_sig(display, ir_sig);
+            let key = self.proc_key(id);
+            let func = self.out.program.reserve_func_with_sig(display, ir_sig, key);
 
             if self.ed.type_probe {
                 self.pr.procs[id.0 as usize].probed_body = true;
@@ -267,7 +269,8 @@ impl Compiler {
     fn entry_point_wrapper(&mut self, id: ProcId, span: Span) -> Result<ir::FuncId> {
         let sig = self.signature(id, span)?;
         let ir_sig = self.ir_sig(sig.ty, span)?;
-        let func = self.out.program.reserve_func("__entry_point".into());
+        let key = self.proc_key(id);
+        let func = self.out.program.reserve_func("__entry_point".into(), key);
 
         // Set before the body is made, for a `main` that reaches the entry point again.
         self.pr.set_proc_target(id, ProcTarget::Func(func));
@@ -330,7 +333,7 @@ impl Compiler {
         let main_sig = self.signature(main, span)?;
 
         if !main_sig.params.is_empty() {
-            let name = &self.options.entry_point;
+            let name = &self.options.entry_point();
 
             return err(
                 Code::ProcMust,
@@ -356,7 +359,7 @@ impl Compiler {
         };
 
         if let Some(kind) = kind {
-            let name = &self.options.entry_point;
+            let name = &self.options.entry_point();
 
             return err(
                 Code::ProcMust,
@@ -373,7 +376,7 @@ impl Compiler {
         };
 
         if !returns_status {
-            let name = &self.options.entry_point;
+            let name = &self.options.entry_point();
 
             return err(
                 Code::ProcMust,
@@ -386,7 +389,7 @@ impl Compiler {
             return err(
                 Code::ProcMustBody,
                 self.proc(main).span,
-                format!("`{}` must have a body", self.options.entry_point),
+                format!("`{}` must have a body", self.options.entry_point()),
             );
         };
         let main_ir = self.ir_sig(main_sig.ty, span)?;
@@ -412,8 +415,8 @@ impl Compiler {
                     let have = f.b.val_ty(r);
 
                     match have
-                        .size(&self.options.layout)
-                        .cmp(&want.size(&self.options.layout))
+                        .size(&self.options.layout())
+                        .cmp(&want.size(&self.options.layout()))
                     {
                         std::cmp::Ordering::Greater => f.b.conv(ir::ConvOp::Trunc, have, want, r),
                         std::cmp::Ordering::Less => {

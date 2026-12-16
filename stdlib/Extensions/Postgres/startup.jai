@@ -273,17 +273,17 @@ negotiate_tls :: (c: *Connection, config: Config) -> Pg_Error {
             file_seek(file, 0, .END);
             file_write(*file, tprint("%\n", line));
         } else {
-            fd := POSIX.open(temp_c_string(path), POSIX.O_WRONLY | POSIX.O_APPEND | POSIX.O_CREAT, cast(POSIX.mode_t) 0x180); // 0600
+            fd := POSIX_Files.open(temp_c_string(path), POSIX_Files.O_WRONLY | POSIX_Files.O_APPEND | POSIX_Files.O_CREAT, cast(POSIX_Types.mode_t) 0x180); // 0600
             if fd < 0 {
                 _, reason := System.get_error_value_and_string();
                 print_error_line(tprint("WARNING: could not open SSL key logging file \"%\": %", path, reason));
                 return;
             }
 
-            defer POSIX.close(fd);
+            defer POSIX_Files.close(fd);
 
             text := tprint("%\n", line);
-            if POSIX.write(fd, text.data, cast(POSIX.size_t) text.count) < 0 {
+            if POSIX_Files.write(fd, text.data, cast(POSIX_Types.size_t) text.count) < 0 {
                 _, reason := System.get_error_value_and_string();
                 print_error_line(tprint("WARNING: could not write to SSL key logging file \"%\": %", path, reason));
             }

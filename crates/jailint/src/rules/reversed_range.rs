@@ -19,6 +19,7 @@ pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
     summary: "a range whose start is above its end, which never runs",
     check,
     scope: super::Scope::Procedure,
+    fades: false,
 };
 
 pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {

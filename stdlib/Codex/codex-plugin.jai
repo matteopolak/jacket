@@ -81,7 +81,12 @@ log_help :: (p: *Metaprogram_Plugin) {
 #import "File";
 Relative :: #import "Relative_Pointers";
 Offsets :: #import "internal/containers/offset-slots";
-#if OS == .MACOS || OS == .LINUX || OS == .ANDROID Codex_POSIX :: #import "internal/bindings/posix-api";
+
+#if OS == .MACOS || OS == .LINUX || OS == .ANDROID {
+    Codex_POSIX_Time :: #import "internal/bindings/posix/time";
+    Codex_POSIX_Types :: #import "internal/bindings/posix/types";
+}
+
 #if OS == .WINDOWS Codex_Windows :: #import "internal/bindings/windows-api";
 
 Codex_State :: struct {
@@ -115,8 +120,8 @@ codex_timestamp :: () -> Apollo_Time, bool #no_aoc {
     seconds, nanoseconds: s64;
 
     #if OS == .MACOS || OS == .LINUX || OS == .ANDROID {
-        now: Codex_POSIX.timespec;
-        if Codex_POSIX.clock_gettime(cast(Codex_POSIX.clockid_t) Codex_POSIX.CLOCK_REALTIME, *now) != 0 return APOLLO_TIME_INVALID, false;
+        now: Codex_POSIX_Types.timespec;
+        if Codex_POSIX_Time.clock_gettime(cast(Codex_POSIX_Time.clockid_t) Codex_POSIX_Time.CLOCK_REALTIME, *now) != 0 return APOLLO_TIME_INVALID, false;
         seconds = now.tv_sec;
         nanoseconds = now.tv_nsec;
     } else #if OS == .WINDOWS {

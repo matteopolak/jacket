@@ -46,6 +46,17 @@ struct ParseContext {
     file_level_depth: u16,
 }
 
+impl ParseContext {
+    /// The state of `parser`, when each part is small enough to keep.
+    fn of(parser: &Parser<'_>) -> Option<Self> {
+        Some(Self {
+            depth: u16::try_from(parser.depth).ok()?,
+            static_if_depth: u16::try_from(parser.static_if_depth).ok()?,
+            file_level_depth: u16::try_from(parser.file_level_depth).ok()?,
+        })
+    }
+}
+
 /// Tokens of a file stepped over while it was parsed.
 #[derive(Clone)]
 struct DeferredRange {
@@ -66,11 +77,7 @@ impl DeferredRange {
             start: parser.toks[first].span.start,
             end: parser.toks[last].span.end,
             newline: parser.toks[first].newline_before,
-            context: ParseContext {
-                depth: u16::try_from(parser.depth).ok()?,
-                static_if_depth: u16::try_from(parser.static_if_depth).ok()?,
-                file_level_depth: u16::try_from(parser.file_level_depth).ok()?,
-            },
+            context: ParseContext::of(parser)?,
         })
     }
 
@@ -308,17 +315,47 @@ impl Parser<'_> {
         }
 
         let open = self.pos;
+
+        // A parse that lexes as it goes steps over the body in the text, making no tokens for
+        // it, unless it holds `#import` or does not end where a scan can tell, which the
+        // tokens below find.
+        if self.feed.is_some() {
+            ParseContext::of(self)?;
+
+            let skipped = self
+                .feed
+                .as_mut()
+                .is_some_and(|feed| feed.skip_body(&mut self.toks, open));
+
+            if skipped {
+                self.paren_closes.take();
+
+                let body = DeferredBody {
+                    range: DeferredRange::new(self, open, open + 1)?,
+                    parsed: OnceLock::new(),
+                };
+
+                self.pos = open + 2;
+                self.fill_ahead();
+
+                return Some(body);
+            }
+        }
+
         let mut depth = 0usize;
         let mut close = None;
+        let mut at = open;
 
-        for (i, token) in crate::work::counted(&self.toks[open..]).enumerate() {
-            match &token.tok {
+        while self.reach(at) {
+            crate::work::visit(1);
+
+            match &self.toks[at].tok {
                 Tok::Punct(P::LBrace | P::DotBrace) => depth += 1,
                 Tok::Punct(P::RBrace) => {
                     depth -= 1;
 
                     if depth == 0 {
-                        close = Some(open + i);
+                        close = Some(at);
                         break;
                     }
                 }
@@ -326,6 +363,8 @@ impl Parser<'_> {
                 Tok::Eof => return None,
                 _ => {}
             }
+
+            at += 1;
         }
 
         let close = close?;
@@ -335,6 +374,7 @@ impl Parser<'_> {
         };
 
         self.pos = close + 1;
+        self.fill_ahead();
         Some(body)
     }
 
@@ -371,8 +411,12 @@ impl Parser<'_> {
         let mut depth = 0usize;
         let mut last = None;
 
-        for (i, token) in crate::work::counted(&self.toks[first..]).enumerate() {
-            let at = first + i;
+        let mut at = first;
+
+        while self.reach(at) {
+            crate::work::visit(1);
+
+            let token = &self.toks[at];
 
             match &token.tok {
                 Tok::Punct(P::LParen | P::LBracket | P::DotBracket | P::DotBrace) => {
@@ -409,6 +453,8 @@ impl Parser<'_> {
                 Tok::Eof => return None,
                 _ => {}
             }
+
+            at += 1;
         }
 
         let last = last?;
@@ -416,7 +462,9 @@ impl Parser<'_> {
         // A full parse reads an operator after the body as more of the expression, and a
         // directive on the same line as a declaration flag.
         if aggregate {
-            let next = &self.toks[last + 1];
+            self.reach(last + 1);
+
+            let next = &self.toks[(last + 1).min(self.toks.len() - 1)];
             let ends = match &next.tok {
                 Tok::Punct(P::Semi | P::RBrace) | Tok::Eof | Tok::Note(_) => true,
                 Tok::Ident(_) | Tok::Directive(_) => next.newline_before,
@@ -434,6 +482,7 @@ impl Parser<'_> {
         };
 
         self.pos = last + 1;
+        self.fill_ahead();
         Some(value)
     }
 }

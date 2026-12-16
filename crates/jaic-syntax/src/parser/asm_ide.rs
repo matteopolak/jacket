@@ -193,7 +193,8 @@ pub fn asm_blocks(text: &str) -> Vec<AsmBlockSyntax> {
 /// Parses `text[start..end]` as one statement (to the cursor, say): the editor completes
 /// what is before the cursor, so it asks about a statement cut there.
 pub fn parse_asm_statement(text: &str, start: usize, end: usize) -> AsmStmtSyntax {
-    let (mut tokens, _) = lexer::lex_ide(FILE, text.get(start..end).unwrap_or(""));
+    let (tokens, _) = lexer::lex_ide(FILE, text.get(start..end).unwrap_or(""));
+    let (mut tokens, _) = tokens.into_parts();
 
     tokens.retain(|t| t.tok != Tok::Eof);
 

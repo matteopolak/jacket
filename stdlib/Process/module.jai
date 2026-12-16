@@ -35,5 +35,15 @@
 
 #scope_module
 #import "Basic";
-#if OS == .WINDOWS Windows_Api :: #import "internal/bindings/windows-api";
-else Posix_Api :: #import "internal/bindings/posix-api";
+
+#if OS == .WINDOWS {
+    Windows_Api :: #import "internal/bindings/windows-api";
+} else {
+    Posix_Api_Errno :: #import "internal/bindings/posix/errno";
+    Posix_Api_Files :: #import "internal/bindings/posix/files";
+    Posix_Api_Poll :: #import "internal/bindings/posix/poll";
+    Posix_Api_Process :: #import "internal/bindings/posix/process";
+    Posix_Api_Signals :: #import "internal/bindings/posix/signals";
+    Posix_Api_Time :: #import "internal/bindings/posix/time";
+    Posix_Api_Types :: #import "internal/bindings/posix/types";
+}

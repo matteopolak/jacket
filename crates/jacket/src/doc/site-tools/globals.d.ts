@@ -2,7 +2,11 @@
 interface Window {
   jacketRestore: () => void;
   /** Colours Jai code as the examples are, as HTML. */
-  jacketHighlight: (code: string) => string;
+  jacketHighlight: (code: string, roles?: Map<string, string>, hints?: Map<string, string>) => string;
+  jacketCarried: (
+    was: { text: string; roles: Map<string, string>; hints: Map<string, string> },
+    text: string,
+  ) => { text: string; roles: Map<string, string>; hints: Map<string, string> };
   jacketCaret: (area: HTMLTextAreaElement, pre: HTMLElement, signal?: AbortSignal) => void;
   jacketFollow: (area: HTMLTextAreaElement, pre: HTMLElement) => void;
   /** Where a code block draws the offsets of its text, wrapped and with its inlay hints. */

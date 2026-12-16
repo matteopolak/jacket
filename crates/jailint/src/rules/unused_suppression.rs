@@ -33,6 +33,7 @@ pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
     summary: "a name in a `// jailint: allow(...)` comment or `@jailint_allow` note that silences nothing",
     check,
     scope: super::Scope::File,
+    fades: true,
 };
 
 pub(crate) fn check(_cx: &Cx, _out: &mut Vec<Finding>) {

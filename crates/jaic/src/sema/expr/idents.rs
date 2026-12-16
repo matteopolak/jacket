@@ -17,7 +17,7 @@ impl Compiler {
     /// the target's format. Compile-time code of a cross build is a different compiler with the
     /// host's format, and its results are converted (`host_import.rs`).
     pub(in crate::sema) fn long_double_type(&mut self) -> TypeId {
-        match self.options.long_double {
+        match self.options.long_double() {
             Some(crate::wide_float::WideFloat::Binary128) if self.options.own_long_double => {
                 self.ty.types.intern(TypeKind::WideFloat(
                     crate::wide_float::WideFloat::LongBinary128,

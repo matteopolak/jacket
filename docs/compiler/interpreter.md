@@ -23,7 +23,7 @@ Arguments between `-` and `--` go to a metaprogram. The program runs in the main
 
 ### Code form
 
-- The IR is shaped for LLVM (every local in a stack slot), so on a procedure's first call `code::build` turns each block into 16-byte `Op`s: slot loads and stores become register ops, constants fold, and compare-and-branch pairs fuse.
+- The IR is shaped for LLVM (every local in a stack slot), so on a procedure's first call `code::build` turns each block into 16-byte `Op`s: slot loads and stores become register ops, constants fold, and compare-and-branch pairs fuse. A 64-bit division or remainder by a non-zero constant is its own op, so it never looks at its type at run time.
 - `promote.rs` turns scalar slots whose address is never taken into registers; `ir/sink.rs` drops dead local stores and moves the setup of temporaries into the branch that uses them (compiled output gets the same move, see [IR](ir.md#temporaries-a-branch-reads)).
 - Registers live on the interpreter stack, so a call allocates nothing.
 - Locations are positional: a `Loc` op sets the location of every op after it, and blocks without one inherit from the first block that branches to them.
@@ -39,7 +39,7 @@ Arguments between `-` and `--` go to a metaprogram. The program runs in the main
 
 ### Hosts
 
-`Host::foreign` can implement a foreign symbol itself. `SandboxHost` (`interp/sandbox.rs`) is the browser's operating system: a virtual clock, an in-memory file system over a read-only base, one CPU and the heap. `jaic -interp -os wasm file.jai` runs a program on it natively. The sandbox heap marks freed blocks and a 16-byte guard after every block; loads, stores and the `memcpy`, `memset`, `memcmp`, `strlen` and `strcmp` stand-ins trap on them as a use after free or heap buffer overflow (`Interp::check_libc_heap`). Its paths start at `/`; on a Windows host it names a drive's files `/C:/...`, so `C:/a` and `/C:/a` are one file, and `host_path` turns a sandbox path back into the host's.
+`Host::foreign` can implement a foreign symbol itself. `SandboxHost` (`interp/sandbox.rs`) is the browser's operating system: a virtual clock, an in-memory file system over a read-only base, one CPU and the heap. `jaic -interp -os wasm file.jai` runs a program on it natively. The sandbox heap marks freed blocks and a 16-byte guard after every block; loads, stores and the `memcpy`, `memmove`, `memset`, `memcmp`, `strlen`, `strcmp` and `strncmp` stand-ins trap on them as a use after free or heap buffer overflow. The stand-ins check every byte they touch before they run (`Interp::check_libc_access`): the null page, an address no memory has, a write to read-only data, the stack of a procedure that has returned, and the heap guards. The trap is the one an interpreted access gets, with ``(in the call to `strlen`)`` added. Its paths start at `/`; on a Windows host it names a drive's files `/C:/...`, so `C:/a` and `/C:/a` are one file, and `host_path` turns a sandbox path back into the host's.
 
 The editor compiles one program for every target, so the sandbox also stands in for Windows and Objective-C calls a metaprogram makes. Process creation and shared memory fail with `EPERM` instead of trapping. An unknown call traps with "unavailable".
 

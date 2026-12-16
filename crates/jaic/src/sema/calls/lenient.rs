@@ -74,7 +74,7 @@ impl Compiler {
             return;
         };
         let scope = self.ns.modules[module.0 as usize].scope;
-        let entry = Sym::intern(&self.options.entry_point);
+        let entry = Sym::intern(self.options.entry_point());
         let Ok(ids) = self.lookup(scope, entry) else {
             return;
         };
@@ -98,7 +98,7 @@ impl Compiler {
             return;
         };
         let span = first.span;
-        let name = self.options.entry_point.clone();
+        let name = self.options.entry_point().clone();
         let d = Diagnostic::new(
             Code::MainReturnsValue,
             span,
@@ -401,7 +401,12 @@ impl Compiler {
         let is_struct = |s: &Self, t: TypeId| matches!(s.ty.types.kind(t), TypeKind::Struct(_));
         let has_struct = [lhs.ty(), rhs.ty()].into_iter().any(|t| is_struct(self, t));
 
-        if !has_struct {
+        // An operand of unknown type (its declaration failed, and says why) has no overloads to miss.
+        let unknown = [lhs.ty(), rhs.ty()]
+            .into_iter()
+            .any(|t| self.is_stand_in(t));
+
+        if !has_struct || unknown {
             return Ok(());
         }
 

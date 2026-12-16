@@ -8,6 +8,7 @@ pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
     summary: "a variable read after a call freed it (`free(p); use(p);`, or a wrapper that frees)",
     check,
     scope: super::Scope::Procedure,
+    fades: false,
 };
 
 pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {

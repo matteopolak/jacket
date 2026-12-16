@@ -12,7 +12,7 @@ Overload resolution for the expansion works as it does for ordinary functions, a
 
 ## Signature
 
-The first parameter of a `for_expansion` macro is the iterated value, and it may be passed by value. The compiler also looks for expansions that take it by pointer, and auto-dereference makes such expansions callable with a value. Two `Scope` parameters follow `body: Code` and `flags: For_Flags`, conventionally named `iterators` and `body_scope`. Written on one line, the signature is `(array: *$T/NSArray, body: Code, flags: For_Flags, iterators: Scope, body_scope: Scope)`. [@corpus-commits-2026-12-04-update-big-jai-version-kevinw-peel] [@jblow-stream-2019-10-01-compiler-demo-macros-iteration, 1:59:49] [@jblow-stream-2019-09-04-compiler-pro-gramming-d6ajle5j5ae, 4:13:52]
+The first parameter of a `for_expansion` macro is the iterated value, and it may be passed by value. The compiler also looks for expansions that take it by pointer, and auto-dereference makes such expansions callable with a value. Two `Scope` parameters follow `body: Code` and `flags: For_Flags`, conventionally named `iterators` and `body_scope`. Written on one line, the signature is `(array: *$T/NSArray, body: Code, flags: For_Flags, iterators: Scope, body_scope: Scope)`. [@corpus-commits-2026-12-04-update-big-jai-version-kevinw-peel] [@jblow-stream-2019-10-01-compiler-demo-macros-iteration, 1:59:49] [@jblow-stream-2019-09-04-compiler-pro-gramming-d6ajle5j5ae, 4:13:52] When a type has expansions for both the value and the pointer, a loop over a variable or member uses the pointer one, and a loop over a value with no address, such as a call's result, uses the by-value one. [@shadowcurse/tempest, src/main.jai:760]
 
 ## Loop syntax
 

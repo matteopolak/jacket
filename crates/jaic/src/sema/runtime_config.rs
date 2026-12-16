@@ -192,10 +192,10 @@ impl Compiler {
                 crate::build::runtime_storage_setting(
                     &workspaces,
                     self.meta.workspace,
-                    self.options.temporary_storage_size,
+                    self.options.temporary_storage_size(),
                 )
             })
-            .unwrap_or((true, self.options.temporary_storage_size))
+            .unwrap_or((true, self.options.temporary_storage_size()))
     }
 
     pub(super) fn runtime_storage_operand(
@@ -219,8 +219,8 @@ impl Compiler {
             let global = self.out.program.add_global(ir::Global {
                 name: super::private_names::TEMPORARY_STORAGE_SIZE_LABEL.into(),
                 size: 8,
-                align: self.options.layout.int_align_of(8),
-                init: self.options.layout.s64_bytes(size),
+                align: self.options.layout().int_align_of(8),
+                init: self.options.layout().s64_bytes(size),
                 relocs: Vec::new(),
                 read_only: true,
                 export: None,
@@ -417,7 +417,7 @@ impl Compiler {
         }
 
         let target_runtime =
-            has_runtime && self.options.runtime_support && self.options.runtime_initialization;
+            has_runtime && self.options.runtime_support() && self.options.runtime_initialization();
         let usage = if target_runtime && self.runtime_storage_usage_matters(size) {
             self.target_runtime_storage_usage()?
         } else {
@@ -453,14 +453,15 @@ impl Compiler {
                 "nondefault temporary_storage_size requires the target runtime to consume TEMPORARY_STORAGE_SIZE or the private runtime configuration getter",
             ).with_note(Span::NONE, format!(
                 "workspace {}; temporary storage {} bytes; system entry {}; initialization {}; exported target procedures {}; private configuration reader lowered {}",
-                self.meta.workspace, size, self.options.runtime_entry_point,
-                self.options.runtime_initialization, exports,
+                self.meta.workspace, size, self.options.runtime_entry_point(),
+                self.options.runtime_initialization(), exports,
                 self.out.runtime_storage_global.is_some(),
             ))));
         }
 
         if let Some(global) = self.out.runtime_storage_global {
-            self.out.program.globals[global.0 as usize].init = self.options.layout.s64_bytes(size);
+            self.out.program.globals[global.0 as usize].init =
+                self.options.layout().s64_bytes(size);
             self.ct
                 .interp
                 .refresh_global(&self.out.program, global)
@@ -481,6 +482,12 @@ impl Compiler {
 }
 
 impl Output {
+    /// Whether using the declaration `id` carries runtime storage constants into the code that
+    /// names it.
+    pub(super) fn reads_runtime_storage(&self, id: scope::EntityId) -> bool {
+        self.runtime_storage_dependencies.entities.contains_key(&id)
+    }
+
     pub(super) fn begin_runtime_storage_dependencies(&mut self) {
         self.runtime_storage_dependencies.captures.push(Vec::new());
     }
@@ -556,7 +563,7 @@ mod tests {
              Unrelated :: 3;\n\
              main :: () {}\n",
         );
-        let size = compiler.options.temporary_storage_size;
+        let size = compiler.options.temporary_storage_size();
         let known = &compiler.out.runtime_storage_dependencies;
         let recorded = |name: &str| {
             compiler

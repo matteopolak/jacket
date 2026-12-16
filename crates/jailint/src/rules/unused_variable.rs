@@ -9,7 +9,7 @@
 //! polymorphic body and through macro expansions elsewhere (a backticked name). As a guard
 //! for code the compiler did not check (`#if` branches left out, `#asm`), a variable whose
 //! name appears anywhere else in its block is never reported. In a body that failed to check,
-//! only variables declared before the failure are judged; `#expand` macros are skipped.
+//! only variables declared before the failure are judged, and not a variable whose own declaration failed to check; `#expand` macros are skipped.
 use jaic::ast::walk::{Node, walk};
 use jaic::ast::{DeclKind, Expr, ExprKind as E, StmtKind as S};
 
@@ -24,6 +24,7 @@ pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
     summary: "a local variable that is never used",
     check,
     scope: super::Scope::Procedure,
+    fades: true,
 };
 
 pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
@@ -33,7 +34,8 @@ pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
 
     for p in cx.checked_procs() {
         // A body that failed to check still has its facts for the statements before the
-        // failure; a declaration the compiler never reached has none and is not reported.
+        // failure; a declaration the compiler never reached has none and is not reported, nor
+        // is one whose own check failed.
         if p.is_macro {
             continue;
         }
@@ -83,8 +85,9 @@ pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
                         && Some(cx.locals(name.span))
                             .filter(|e| !e.is_empty())
                             .is_some_and(|ents| {
-                                !ents.iter().any(|&e| cx.compiler.is_used(e))
-                                    && !cx.mentions(name.name, block.start, block.end, name.span)
+                                !ents.iter().any(|&e| {
+                                    cx.compiler.is_used(e) || cx.compiler.failed_to_check(e)
+                                }) && !cx.mentions(name.name, block.start, block.end, name.span)
                             })
                 })
                 .collect();

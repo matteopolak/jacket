@@ -177,6 +177,23 @@ def settle(editor: Editor) -> int:
         count = now
 
 
+def quiet(editor: Editor, polls: int = 3, limit: float = 60) -> None:
+    """Returns once the server has stopped compiling and replacing bodies for `polls` checks in a row (or after
+    `limit` seconds). An edit's bodies are replaced in the background after it, so what lands during the next
+    request is not that request's work."""
+    seen = work(editor)
+    steady = 0
+    deadline = time.monotonic() + limit
+
+    for _ in range(int(limit / 0.2)):
+        if steady >= polls or time.monotonic() > deadline:
+            return
+        time.sleep(0.2)
+        now = work(editor)
+        steady = steady + 1 if now == seen else 0
+        seen = now
+
+
 def run(server: str, spec: str, keys: int, rounds: int, timeout: float) -> dict:
     lines, _, files = spec.partition('x')
     program = GeneratedWorkspace(spec, int(lines), int(files or 1))
@@ -371,6 +388,7 @@ def navigation(editor: Editor, doc: Path, rounds: int, times: dict, asked: dict)
         times['completion name'].append(editor.request('textDocument/completion', at(
             {'line': line, 'character': len(indent) + len(prefix)}, context={'triggerKind': 1}))[0])
         editor.change(doc, replace_edit(line, 0, line + 1, 0, ''), text)
+        quiet(editor)
 
 
 def percentile(samples: list[float], fraction: float) -> float:

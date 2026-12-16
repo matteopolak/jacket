@@ -24,13 +24,13 @@ impl Compiler {
         }
 
         let mut options = self.options.clone();
-        let host = options.host;
+        let host = options.host_platform();
 
-        options.own_long_double = host.long_double != options.long_double;
+        options.own_long_double = host.long_double != options.long_double();
         (options.os, options.cpu, options.long_double) = (host.os, host.cpu, host.long_double);
         options.msvc = host.msvc;
         options.layout = host.layout;
-        let layout = options.layout;
+        let layout = options.layout();
         let mut host = Compiler::new(options.clone(), self.src.fs.clone());
 
         host.src.sources = self.src.sources.clone().into();

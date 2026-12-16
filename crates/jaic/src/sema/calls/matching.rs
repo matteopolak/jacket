@@ -295,8 +295,9 @@ impl Compiler {
         Ok(None)
     }
 
-    /// How many arguments matched a bare polymorphic struct parameter (`r: *Reflector`)
-    /// only through an `#as` member. The parameter takes the argument's own type, but the
+    /// How many `#as` or `using` steps the arguments took to match a bare polymorphic struct
+    /// parameter (`r: *Reflector`), so an overload for a nearer base beats one for a farther one.
+    /// The parameter takes the argument's own type, but the
     /// match costs like the `#as` conversion it stands for, so an overload taking the
     /// argument's type directly (`r: *$R`) still wins (n00bmind/reflector's overload test).
     fn as_base_matches(
@@ -333,10 +334,9 @@ impl Compiler {
             };
 
             if let Some(ps) = self.ident_poly_struct(scope, *name)?
-                && let Some(base) = self.instance_or_as_base(ps, ty)
-                && base != ty
+                && let Some((_, steps)) = self.instance_or_as_base_at(ps, ty)
             {
-                count += 1;
+                count += steps;
             }
         }
 

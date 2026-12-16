@@ -754,7 +754,7 @@ impl Builder<'_> {
                     _ => {}
                 }
 
-                chains.entry((span, region)).or_insert(chain);
+                keep_shortest(chains, (span, region), chain);
             }
 
             if let Kind::Mutation(mutation) = effect.kind
@@ -794,7 +794,7 @@ impl Builder<'_> {
                 mutation.first = resolve(mutation.first);
                 mutation.second = resolve(mutation.second);
                 ops.push(Op::Mutate(region, mutation, span));
-                chains.insert((span, region), chain.clone());
+                keep_shortest(chains, (span, region), chain.clone());
             }
 
             if effect.kind != Kind::Resize || effect.guard.is_some() {
@@ -806,7 +806,7 @@ impl Builder<'_> {
 
                 if grown.get(&span) != Some(&r) {
                     ops.push(Op::Grow(r, span));
-                    chains.insert((span, r), chain);
+                    keep_shortest(chains, (span, r), chain);
                 }
             }
         }
@@ -960,4 +960,58 @@ fn address_queries(cx: &Cx, body: &LifetimeBody, summaries: &Summaries) -> HashS
     }
 
     spans
+}
+
+/// Records `chain` as the explanation of the effect at `key`, unless one that is shorter, or
+/// equal in length and earlier in the source, is already recorded. A call has several effects on
+/// one region, found in no fixed order; the explanation must not depend on which came first.
+fn keep_shortest(
+    chains: &mut HashMap<(Span, usize), Vec<(Span, bool)>>,
+    key: (Span, usize),
+    chain: Vec<(Span, bool)>,
+) {
+    let rank = |c: &[(Span, bool)]| {
+        (
+            c.len(),
+            c.iter().map(|&(s, call)| (s, call)).collect::<Vec<_>>(),
+        )
+    };
+
+    match chains.get(&key) {
+        Some(old) if rank(old) <= rank(&chain) => {}
+        _ => {
+            chains.insert(key, chain);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn at(start: u32) -> Span {
+        Span {
+            file: jaic::source::FileId::default(),
+            start,
+            end: start + 1,
+        }
+    }
+
+    /// The effects of a call arrive in no fixed order; the chain kept is the same either way.
+    #[test]
+    fn the_shortest_chain_is_kept_whatever_the_order() {
+        let key = (at(0), 0);
+        let direct = vec![(at(0), false)];
+        let through = vec![(at(0), false), (at(5), true), (at(9), true)];
+        let mut first = HashMap::default();
+        let mut second = HashMap::default();
+
+        keep_shortest(&mut first, key, direct.clone());
+        keep_shortest(&mut first, key, through.clone());
+        keep_shortest(&mut second, key, through);
+        keep_shortest(&mut second, key, direct.clone());
+
+        assert_eq!(first[&key], direct);
+        assert_eq!(second[&key], direct);
+    }
 }

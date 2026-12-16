@@ -221,7 +221,11 @@ impl Recorder for Editor {
         if let Some(facts) = &mut self.facts {
             let recorded = facts.errors.get(count..).unwrap_or(&[]).to_vec();
 
-            facts.provisional_errors.insert(id, recorded);
+            // This attempt's errors replace the earlier attempt's: those are the oldest
+            // equal ones, so they go first.
+            if let Some(earlier) = facts.provisional_errors.insert(id, recorded) {
+                forget_errors_like(facts, &earlier);
+            }
         }
     }
 
@@ -233,15 +237,7 @@ impl Recorder for Editor {
             return;
         };
 
-        for error in &earlier {
-            if let Some(at) = facts
-                .errors
-                .iter()
-                .position(|e| e.span == error.span && e.message == error.message)
-            {
-                facts.errors.remove(at);
-            }
-        }
+        forget_errors_like(facts, &earlier);
     }
 
     #[inline]
@@ -467,5 +463,72 @@ impl Recorder for Editor {
         dead.sort_by_key(|s| (s.start, s.end));
         dead.dedup();
         ide.note_body_walk(body, &dead);
+    }
+}
+
+/// Drops one recorded error equal to each of `gone` (the same span and message), the oldest
+/// first.
+fn forget_errors_like(facts: &mut IdeFacts, gone: &[Diagnostic]) {
+    for error in gone {
+        if let Some(at) = facts
+            .errors
+            .iter()
+            .position(|e| e.span == error.span && e.message == error.message)
+        {
+            facts.errors.remove(at);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn error(at: u32) -> Diagnostic {
+        let span = Span {
+            file: FileId(0),
+            start: at,
+            end: at + 1,
+        };
+
+        Diagnostic::new(Code::CallMismatch, span, "does not match")
+    }
+
+    /// A body that fails several attempts before it lowers leaves none of its attempts' errors.
+    #[test]
+    fn a_body_that_fails_twice_and_then_lowers_keeps_no_error() {
+        let mut editor = Editor::default();
+        let body = ProcId(7);
+
+        editor.record(IdeFacts::default());
+
+        for _ in 0..2 {
+            let mark = editor.error_count();
+
+            editor.error(&error(3));
+            editor.error(&error(9));
+            editor.body_failed(body, mark);
+        }
+
+        editor.body_lowered(body);
+        assert_eq!(editor.error_count(), 0);
+    }
+
+    /// The errors of a body that is still failing are those of its last attempt only.
+    #[test]
+    fn a_body_that_fails_again_keeps_the_errors_of_its_last_attempt() {
+        let mut editor = Editor::default();
+        let body = ProcId(7);
+
+        editor.record(IdeFacts::default());
+
+        for _ in 0..3 {
+            let mark = editor.error_count();
+
+            editor.error(&error(3));
+            editor.body_failed(body, mark);
+        }
+
+        assert_eq!(editor.error_count(), 1);
     }
 }

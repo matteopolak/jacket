@@ -49,7 +49,7 @@ impl Compiler {
                     // MSVC returns a member function's struct through a pointer after `this`,
                     // whatever its size.
                     c_abi.ret_after_this =
-                        p.cpp_method && self.options.msvc && !p.params.is_empty();
+                        p.cpp_method && self.options.msvc() && !p.params.is_empty();
                     c_abi.ret_indirect = p.non_pod_return || c_abi.ret_after_this;
                 }
 
@@ -181,7 +181,7 @@ impl Compiler {
                 ..
             } => {
                 let array = self.ty.types.builtins().resizable;
-                let proc_pointer = self.options.layout.ptr_bytes();
+                let proc_pointer = self.options.layout().ptr_bytes();
 
                 out.push((base + array.count, Ty::I64));
                 out.push((base + array.data, Ty::Ptr));

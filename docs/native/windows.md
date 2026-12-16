@@ -39,7 +39,7 @@ GCC's MinGW-w64 only targets x64. For arm64 use [llvm-mingw](https://github.com/
 
 `Runtime_Support_Crash_Handler` supports both CPUs: x64 uses `StackWalk64`, arm64 uses `RtlVirtualUnwind2` (Windows 11 / Server 2022 or later). The crash runtime is C built from source, never stored: `tools/native/windows_cross.py build --stdlib` builds the DLL and its import library (`--import-library`) into `stdlib/internal/runtime/crash-native/` before cross-compiling and copies the DLL beside the executables. `BuildCpp` and `Autorun` need a Windows host.
 
-A Windows executable, DLL or static library gets `.exe`, `.dll` or `.lib` unless its name already ends in it or `append_executable_filename_extension` is off. `Message_Phase.executable_name` carries the name with the extension, and `Autorun` runs the path the `POST_WRITE_EXECUTABLE` message reported; `run_build_result_of_workspace` applies the same rule to the workspace's build options.
+A Windows executable, DLL or static library gets `.exe`, `.dll` or `.lib` unless its name already ends in it or `append_executable_filename_extension` is off. `Message_Phase.executable_name` carries the name with the extension, and `Autorun` runs the path the `POST_WRITE_EXECUTABLE` message reported; `run_build_result_of_workspace` applies the same rule to the workspace's build options. On Linux and macOS a dynamic library gets `.so` or `.dylib` the same way (`app` becomes `app.so`, with no `lib` prefix) and an executable gets nothing.
 
 ## Changing the Windows support
 

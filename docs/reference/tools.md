@@ -104,6 +104,7 @@ By default jaic builds a native executable. Options may come before or after the
 | Option | Meaning |
 | --- | --- |
 | `-timings_raw` | print the wall time of each phase as `jaic-timing:` lines, for tools |
+| `-cache_stats` | print each imported module as `cached` or `rerun <reason>`: what a module cache could not serve |
 | `-no_color` | no colour in diagnostics |
 | `-msvc_format` | one `path(line,col): error: message` line per diagnostic |
 | `-A <code>` | allow a warning: print nothing (`warnings` for all; `jacket explain` lists the codes) |

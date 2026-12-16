@@ -90,7 +90,7 @@
             cbase := to_c_string(base);
 
             defer free(cbase);
-            descriptor := Posix_Api.open(cbase, Posix_Api.O_RDONLY | Posix_Api.O_DIRECTORY | Posix_Api.O_NOFOLLOW);
+            descriptor := Posix_Api_Files.open(cbase, Posix_Api_Files.O_RDONLY | Posix_Api_Files.O_DIRECTORY | Posix_Api_Files.O_NOFOLLOW);
             if descriptor < 0 return "", false;
 
             start: s64;
@@ -104,28 +104,28 @@
                 if part == "." || !part.count continue;
 
                 if part == ".." {
-                    _ := Posix_Api.close(descriptor);
+                    _ := Posix_Api_Files.close(descriptor);
                     return "", false;
                 }
 
                 cname := to_c_string(part);
-                flags: s32 = Posix_Api.O_RDONLY | Posix_Api.O_NOFOLLOW | Posix_Api.O_NONBLOCK;
+                flags: s32 = Posix_Api_Files.O_RDONLY | Posix_Api_Files.O_NOFOLLOW | Posix_Api_Files.O_NONBLOCK;
 
-                if end < name.count flags |= Posix_Api.O_DIRECTORY;
+                if end < name.count flags |= Posix_Api_Files.O_DIRECTORY;
 
-                next := Posix_Api.openat(descriptor, cname, flags);
+                next := Posix_Api_Files.openat(descriptor, cname, flags);
 
                 free(cname);
-                _ := Posix_Api.close(descriptor);
+                _ := Posix_Api_Files.close(descriptor);
 
                 if next < 0 return "", false;
 
                 descriptor = next;
             }
 
-            file.handle = Posix_Api.fdopen(descriptor, "rb");
+            file.handle = Posix_Api_Files.fdopen(descriptor, "rb");
             if !file.handle {
-                _ := Posix_Api.close(descriptor);
+                _ := Posix_Api_Files.close(descriptor);
                 return "", false;
             }
         }
@@ -151,7 +151,10 @@
 #if OS != .WASM {
     File :: #import "File";
     #if OS == .WINDOWS Files :: #import "internal/files/windows-view";
-    #if OS != .WINDOWS Posix_Api :: #import "internal/bindings/posix-api";
+
+    #if OS != .WINDOWS {
+        Posix_Api_Files :: #import "internal/bindings/posix/files";
+    }
 
     hex_digit :: (c: u8) -> s64 {
         if c >= #char "0" && c <= #char "9" return c - #char "0";

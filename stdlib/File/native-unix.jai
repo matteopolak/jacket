@@ -13,7 +13,7 @@
 // ```
 // Sources: [@jblow-stream-2021-03-22-sidney-coleman-tuesdays-2, 5:00:22], [@jblow-stream-2020-06-22-programming-compiler-stuff, 1:41:49], [@jblow-stream-2019-09-04-compiler-cleanups-restructurings, 2:12:00]
 File :: struct {
-    handle: *Posix_Api.FILE;
+    handle: *Posix_Api_Files.FILE;
 }
 
 // Opens the file `name` and returns it with `true`, or a closed file and `false` when that fails.
@@ -73,12 +73,12 @@ file_open :: (name: string, for_writing := false, keep_existing_content := false
     cmode := to_c_string(mode);
 
     defer free(cmode);
-    handle := Posix_Api.fopen(cname, cmode);
+    handle := Posix_Api_Files.fopen(cname, cmode);
     if !handle && for_writing && keep_existing_content {
         // The file does not exist yet: update mode cannot create it, so create it empty.
         create_mode := to_c_string("w+b");
         defer free(create_mode);
-        handle = Posix_Api.fopen(cname, create_mode);
+        handle = Posix_Api_Files.fopen(cname, create_mode);
     }
 
     if !handle && log_errors context.logger("file_open failed\n", context.logger_data, Log_Info.{ common_flags = .ERROR });
@@ -106,7 +106,7 @@ file_open :: (name: string, for_writing := false, keep_existing_content := false
 // Sources: [@valigo-2025-11-05-systems-programming-linux-jai-test-runner, 2:03:19], [@valigo-2025-10-26-native-desktop-programming-immediate-mode-ui, 0:42:50], [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 1:51:27]
 file_close :: (file: *File) {
     if file.handle {
-        result := Posix_Api.fclose(file.handle);
+        result := Posix_Api_Files.fclose(file.handle);
         if result != 0 context.logger("file_close failed\n", context.logger_data, Log_Info.{ common_flags = .ERROR });
     }
 
@@ -154,8 +154,8 @@ is_valid :: (file: File) -> bool {
 // Sources: [@valigo-2025-11-05-systems-programming-linux-jai-test-runner, 2:02:23], [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 1:51:10], [@jblow-stream-2022-07-06-bananas-resurrections, 0:31:04]
 file_read :: (f: File, vdata: *void, bytes_to_read: s64) -> (success: bool, total_read: s64) {
     if bytes_to_read <= 0 || !vdata || !f.handle return false, 0;
-    count := Posix_Api.fread(vdata, 1, cast(Posix_Api.size_t) bytes_to_read, f.handle);
-    return Posix_Api.ferror(f.handle) == 0, cast(s64) count;
+    count := Posix_Api_Files.fread(vdata, 1, cast(Posix_Api_Types.size_t) bytes_to_read, f.handle);
+    return Posix_Api_Files.ferror(f.handle) == 0, cast(s64) count;
 }
 
 // The position of the next read or write, in bytes from the start of the file, and whether it could be read.
@@ -180,7 +180,7 @@ file_read :: (f: File, vdata: *void, bytes_to_read: s64) -> (success: bool, tota
 // Sources: [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 1:51:10], [@jblow-stream-2022-07-06-bananas-resurrections, 0:31:09], [@jblow-stream-2021-03-22-making-gains, 2:52:58]
 file_current_position :: (f: File) -> s64, bool {
     if !f.handle return 0, false;
-    position := Posix_Api.ftello(f.handle);
+    position := Posix_Api_Files.ftello(f.handle);
     return position, position >= 0;
 }
 
@@ -205,7 +205,7 @@ file_current_position :: (f: File) -> s64, bool {
 // ```
 // Sources: [@valigo-2025-11-05-systems-programming-linux-jai-test-runner, 2:03:22], [@valigo-2025-10-26-native-desktop-programming-immediate-mode-ui, 0:42:50], [@valigo-2025-10-25-native-desktop-programming-immediate-mode-ui, 1:01:38]
 file_set_position :: (f: File, pos: s64) -> bool {
-    return f.handle != null && pos >= 0 && Posix_Api.fseeko(f.handle, pos, Posix_Api.SEEK_SET) == 0;
+    return f.handle != null && pos >= 0 && Posix_Api_Files.fseeko(f.handle, pos, Posix_Api_Files.SEEK_SET) == 0;
 }
 
 // Moves by `pos` bytes relative to `.START`, `.CURRENT` or `.END` of the file. A negative `pos` goes backwards. Returns
@@ -239,12 +239,12 @@ file_seek :: (file: File, pos: s64, type: Seek_Type) -> (success: bool) {
     if !file.handle return false;
 
     origin: s32;
-    if type == .START origin = Posix_Api.SEEK_SET;
-    else if type == .CURRENT origin = Posix_Api.SEEK_CUR;
-    else if type == .END origin = Posix_Api.SEEK_END;
+    if type == .START origin = Posix_Api_Files.SEEK_SET;
+    else if type == .CURRENT origin = Posix_Api_Files.SEEK_CUR;
+    else if type == .END origin = Posix_Api_Files.SEEK_END;
     else return false;
 
-    return Posix_Api.fseeko(file.handle, pos, origin) == 0;
+    return Posix_Api_Files.fseeko(file.handle, pos, origin) == 0;
 }
 
 // The size of the file in bytes and whether it could be read. The position is put back where it was.
@@ -268,7 +268,7 @@ file_seek :: (file: File, pos: s64, type: Seek_Type) -> (success: bool) {
 file_length :: (file: File) -> (length: s64, success: bool) {
     current, ok := file_current_position(file);
     if !ok return 0, false;
-    if Posix_Api.fseeko(file.handle, 0, Posix_Api.SEEK_END) != 0 return 0, false;
+    if Posix_Api_Files.fseeko(file.handle, 0, Posix_Api_Files.SEEK_END) != 0 return 0, false;
 
     length, end_ok := file_current_position(file);
     restored := file_set_position(file, current);
@@ -297,7 +297,7 @@ file_length :: (file: File) -> (length: s64, success: bool) {
 // ```
 // Sources: [@valigo-2025-11-05-systems-programming-linux-jai-test-runner, 2:04:15], [@valigo-2025-10-26-native-desktop-programming-immediate-mode-ui, 0:42:50], [@valigo-2025-10-22-advanced-jai-metaprogramming, 0:18:54]
 file_flush :: (file: File) -> bool {
-    return file.handle != null && Posix_Api.fflush(file.handle) == 0;
+    return file.handle != null && Posix_Api_Files.fflush(file.handle) == 0;
 }
 
 // Writes `length` bytes at `data` at the current position. Returns `false` for a closed file, a negative `length`, `null`
@@ -324,8 +324,8 @@ file_flush :: (file: File) -> bool {
 file_write :: (file: *File, data: *void, length: s64) -> bool {
     if !file.handle || length < 0 || (!data && length > 0) return false;
     if length == 0 return true;
-    count := Posix_Api.fwrite(data, 1, cast(Posix_Api.size_t) length, file.handle);
-    return count == cast(Posix_Api.size_t) length && Posix_Api.ferror(file.handle) == 0;
+    count := Posix_Api_Files.fwrite(data, 1, cast(Posix_Api_Types.size_t) length, file.handle);
+    return count == cast(Posix_Api_Types.size_t) length && Posix_Api_Files.ferror(file.handle) == 0;
 }
 
 // Renames the file or directory `name_old` to `name_new`. Returns `false` if that fails.
@@ -362,7 +362,7 @@ file_move :: (name_old: string, name_new: string) -> bool {
 
     defer free(new);
 
-    return Posix_Api.rename(old, new) == 0;
+    return Posix_Api_Files.rename(old, new) == 0;
 }
 
 // Deletes the file `filename`; `false` if it does not exist or is a directory (see `delete_directory`).
@@ -385,7 +385,7 @@ file_delete :: (filename: string) -> bool {
 
     name := to_c_string(filename);
     defer free(name);
-    return Posix_Api.unlink(name) == 0;
+    return Posix_Api_Files.unlink(name) == 0;
 }
 
 // Creates the hard link `linkpath` to the existing file `filepath`, so both names are one file. Note the order: the new
@@ -417,7 +417,7 @@ file_link :: (linkpath: string, filepath: string) -> bool {
 
     defer free(target);
 
-    return Posix_Api.link(target, link) == 0;
+    return Posix_Api_Files.link(target, link) == 0;
 }
 
 // Removes the directory `dirname` if it is empty. Returns `false` if it is missing, not empty, or not a directory.
@@ -441,7 +441,7 @@ delete_directory :: (dirname: string) -> bool {
 
     name := to_c_string(dirname);
     defer free(name);
-    return Posix_Api.rmdir(name) == 0;
+    return Posix_Api_Files.rmdir(name) == 0;
 }
 
 // Makes sure the directory `name` exists and returns whether it does afterwards: an existing directory is a success, a file
@@ -487,15 +487,15 @@ make_directory_if_it_does_not_exist :: (name: string, recursive := false) -> dir
     cname := to_c_string(name);
 
     defer free(cname);
-    if Posix_Api.mkdir(cname, cast(Posix_Api.mode_t) 511) == 0 return true;
+    if Posix_Api_Files.mkdir(cname, cast(Posix_Api_Types.mode_t) 511) == 0 return true;
 
     #if OS == .WASM {
-        directory := Posix_Api.opendir(cname);
+        directory := Posix_Api_Files.opendir(cname);
         if !directory return false;
-        return Posix_Api.closedir(directory) == 0;
+        return Posix_Api_Files.closedir(directory) == 0;
     } else {
-        stat: Posix_Api.stat_t;
-        return Posix_Api.stat(cname, *stat) == 0 && Posix_Api.S_ISDIR(stat.st_mode);
+        stat: Posix_Api_Files.stat_t;
+        return Posix_Api_Files.stat(cname, *stat) == 0 && Posix_Api_Files.S_ISDIR(stat.st_mode);
     }
 }
 
@@ -523,9 +523,9 @@ get_absolute_path :: inline (relative_path: string) -> string, success: bool {
     name := to_c_string(relative_path);
 
     defer free(name);
-    resolved := Posix_Api.realpath(name, null);
+    resolved := Posix_Api_Stdlib.realpath(name, null);
     if !resolved {
-        if Posix_Api.errno() != cast(Posix_Api.OS_Error_Code) Posix_Api.ENOENT return "", false;
+        if Posix_Api_Errno.errno() != cast(Posix_Api_Errno.OS_Error_Code) Posix_Api_Errno.ENOENT return "", false;
 
         return lexical_absolute_path(relative_path);
     }
@@ -596,5 +596,14 @@ add_path_parts :: (parts: *[..] string, path: string) {
     }
 }
 
-#if OS == .WASM Posix_Api :: #import "internal/files/wasi-libc";
-else Posix_Api :: #import "internal/bindings/posix-api";
+#if OS == .WASM {
+    Posix_Api_Errno :: #import "internal/files/wasi-libc";
+    Posix_Api_Files :: #import "internal/files/wasi-libc";
+    Posix_Api_Stdlib :: #import "internal/files/wasi-libc";
+    Posix_Api_Types :: #import "internal/files/wasi-libc";
+} else {
+    Posix_Api_Errno :: #import "internal/bindings/posix/errno";
+    Posix_Api_Files :: #import "internal/bindings/posix/files";
+    Posix_Api_Stdlib :: #import "internal/bindings/posix/stdlib";
+    Posix_Api_Types :: #import "internal/bindings/posix/types";
+}

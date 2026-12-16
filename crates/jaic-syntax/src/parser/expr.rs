@@ -401,9 +401,9 @@ impl Parser<'_> {
                     self.bump();
                     let member = if self.operator_name_follows() {
                         self.parse_operator_name()?
-                    } else if let Tok::Str(text) = self.tok() {
+                    } else if let Tok::Str(text) = *self.tok() {
                         // `a.b."c"`: a member named by a string literal.
-                        let name = Sym::intern(&String::from_utf8_lossy(text));
+                        let name = Sym::intern(&String::from_utf8_lossy(self.lits.str(text)));
                         let span = self.bump();
 
                         Ident {
@@ -556,7 +556,7 @@ impl Parser<'_> {
     }
 
     /// At `name =` (`Some(true)`) or `a.b[i] =` (`Some(false)`).
-    fn named_arg_ahead(&self) -> Option<bool> {
+    fn named_arg_ahead(&mut self) -> Option<bool> {
         if !matches!(self.tok_at(0), Tok::Ident(_)) {
             return None;
         }
@@ -564,6 +564,8 @@ impl Parser<'_> {
         let mut i = 1;
 
         loop {
+            self.ensure(i + 1);
+
             match (self.tok_at(i), self.tok_at(i + 1)) {
                 (Tok::Punct(P::Dot), Tok::Ident(_)) => i += 2,
                 (Tok::Punct(P::LBracket), _) => i = self.bracket_end(i)?,
@@ -574,10 +576,12 @@ impl Parser<'_> {
     }
 
     /// Offset just past the `]` matching the `[` at offset `n`.
-    pub(super) fn bracket_end(&self, n: usize) -> Option<usize> {
+    pub(super) fn bracket_end(&mut self, n: usize) -> Option<usize> {
         let mut depth = 0usize;
 
         for i in n.. {
+            self.ensure(i);
+
             match self.tok_at(i) {
                 Tok::Punct(P::LBracket | P::DotBracket) => depth += 1,
                 Tok::Punct(P::RBracket) => {
@@ -618,11 +622,15 @@ impl Parser<'_> {
     pub(super) fn parse_primary(&mut self) -> PResult<Expr> {
         let span = self.span();
 
-        match self.tok().clone() {
+        match *self.tok() {
             Tok::Int(v) => {
                 self.bump();
                 let text = self.literal_text(span);
-                Ok(mk(ExprKind::int_literal(v.get(), text), span))
+
+                Ok(mk(
+                    ExprKind::int_literal(self.lits.int(v).get(), text),
+                    span,
+                ))
             }
             Tok::Float(v) => {
                 self.bump();
@@ -632,11 +640,11 @@ impl Parser<'_> {
                 }
 
                 let text = self.literal_text(span);
-                Ok(mk(ExprKind::float_literal(v, text), span))
+                Ok(mk(ExprKind::float_literal(self.lits.float(v), text), span))
             }
             Tok::Str(s) => {
                 self.bump();
-                Ok(mk(ExprKind::Str(s), span))
+                Ok(mk(ExprKind::Str(self.lits.str(s).clone()), span))
             }
             Tok::Ident(name) => self.parse_ident_primary(name),
             Tok::Directive(name) => self.parse_directive_expr(name.as_str()),
@@ -796,7 +804,7 @@ impl Parser<'_> {
     /// At `{` in expression position: `{ a = 1, b = 2 }` and `{1, .A}` are struct literals
     /// written without the dot, a block has `;`s or starts with a statement keyword. A lambda's
     /// body (`x => { ... }`) is always a block.
-    fn brace_is_struct_literal(&self) -> bool {
+    fn brace_is_struct_literal(&mut self) -> bool {
         if self.at_n(1, P::RBrace) {
             return true;
         }
@@ -840,11 +848,13 @@ impl Parser<'_> {
     }
 
     /// At `{`: whether the last thing inside the braces is a block (`{ ... }`, not `.{ ... }`).
-    fn brace_ends_in_block(&self) -> bool {
+    fn brace_ends_in_block(&mut self) -> bool {
         let mut openers = Vec::new();
         let mut last_closed = None;
 
         for i in 0.. {
+            self.ensure(i);
+
             match self.tok_at(i) {
                 Tok::Punct(
                     p @ (P::LBrace | P::DotBrace | P::LParen | P::LBracket | P::DotBracket),
@@ -871,10 +881,12 @@ impl Parser<'_> {
 
     /// At `{`: the first `;` or `,` directly inside the braces, `None` when there is neither.
     /// An unclosed brace counts as holding statements.
-    fn brace_separator(&self) -> Option<P> {
+    fn brace_separator(&mut self) -> Option<P> {
         let mut depth = 0usize;
 
         for i in 0.. {
+            self.ensure(i);
+
             match self.tok_at(i) {
                 Tok::Punct(P::LBrace | P::DotBrace | P::LParen | P::LBracket | P::DotBracket) => {
                     depth += 1;
@@ -962,7 +974,7 @@ impl Parser<'_> {
     /// a directive (`#run`), `*`, `[`, `(`, `$` or `..`, while nothing that can follow a literal starts that way
     /// (`;`, `,`, `)`, `}`, an operator, `then`, `else`, ...). `[..]` is always a type, and so is a group where an array size starts (`[[N] T] U` is not a size). A literal
     /// followed by another bracket group, as in `[1, 2][0]`, is a literal only when it holds a comma.
-    fn bracket_is_literal(&self) -> bool {
+    fn bracket_is_literal(&mut self) -> bool {
         if self.pos == self.array_size_at || (self.at_n(1, P::DotDot) && self.at_n(2, P::RBracket))
         {
             return false;
@@ -971,6 +983,8 @@ impl Parser<'_> {
         let Some(end) = self.bracket_end(0) else {
             return false;
         };
+
+        self.ensure(end);
 
         match self.tok_at(end) {
             Tok::Ident(name) => matches!(

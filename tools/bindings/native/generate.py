@@ -10,6 +10,7 @@ Usage: PYTHONPATH=tools python3 tools/bindings/native/generate.py [--module M]..
 """
 
 import argparse
+import concurrent.futures
 import hashlib
 import io
 import json
@@ -26,6 +27,7 @@ from pathlib import Path
 import function_macros
 import member_aliases
 import notes
+import part_imports
 import gl_procedures
 import libclang_stage
 import merge_systems
@@ -112,6 +114,18 @@ FOLDERS = {'Raylib': 'Extensions/Raylib', 'SDL3': 'Extensions/SDL3', 'WebGPU': '
 
 # The clang arguments that read SDL_syswm.h for the Mac.
 SYSWM_MACOS_ARGUMENTS = [macos_target(), '-DSDL_VIDEO_DRIVER_COCOA']
+
+# The POSIX declarations are written as parts (the `POSIX_PARTS` groups of generate.jai), each a module of its own below
+# `internal/bindings/posix`, per system: `<part>/declarations/<system>-<cpu>.jai` with the parts it names imported, and
+# `<part>/declarations/<system>.jai`, which loads the file of the target. `PARALLEL` generator runs go side by side.
+PARTED = {'POSIX_macos': 'macos', 'POSIX_linux': 'linux', 'POSIX_android': 'android'}
+PARTS_FOLDER = 'internal/bindings/posix'
+PARALLEL = 3
+
+# The condition that selects a CPU's file: the compiler constant that tells it apart.
+CPU_CONDITIONS = {'x64': 'CPU == .X64', 'arm64': 'CPU == .ARM64', 'x86': 'ARCHITECTURE == .X86',
+                  'arm': 'ARCHITECTURE == .ARM', 'powerpc64': 'ARCHITECTURE == .POWERPC64',
+                  's390x': 'ARCHITECTURE == .S390X'}
 
 # Modules whose types differ on Windows, where `long` is 32 bits. They also get `declarations/windows.jai`,
 # generated against the MinGW-w64 C library headers, which lay types out as MSVC does.
@@ -569,12 +583,12 @@ def generate(module, jaic, jaifmt, scratch, system, clang_arguments, aftermath, 
     groups = subprocess.run([exe, '--groups', module], cwd=ROOT, env=stdlib_env(), capture_output=True, text=True,
                             check=True).stdout.split()
     texts = {}
-    # The module's own file first, then each group of its declarations: the generator writes the declarations of
-    # one group per run.
-    for group in ['', *groups]:
+    wrapper_file = scratch / (module + '-wrappers.c')
+
+    def write(group):
+        """The text of one group of the module's declarations, or of the module's own file for the empty group."""
         raw = scratch / (module + (f'-{group}' if group else '') + '.jai')
         selection = [f'--group={group}'] if group else []
-        wrapper_file = scratch / (module + '-wrappers.c')
         if wrappers is not None and not group:
             selection.append(f'--wrappers={wrapper_file}')
         done = subprocess.run([exe, *selection, module, str(raw), str(header), *folders, *extra],
@@ -602,12 +616,22 @@ def generate(module, jaic, jaifmt, scratch, system, clang_arguments, aftermath, 
             text += '\n#scope_export\n' + function_macros.declarations(
                 module, lambda pin, header: (Path(pinned[pin]) / header).read_text(errors='replace'),
                 lambda pin, folder: sorted(str(path.relative_to(pinned[pin])) for path in (Path(pinned[pin]) / folder).glob('*.h')))
-        texts[group] = text
+        return text
+
+    # The module's own file first, then each group of its declarations: the generator writes the declarations of
+    # one group per run. A module in `PARTED` has all its declarations in groups, which run side by side.
+    order = groups if module in PARTED else ['', *groups]
+    with concurrent.futures.ThreadPoolExecutor(max_workers=PARALLEL if module in PARTED else 1) as pool:
+        for group, text in zip(order, pool.map(write, order)):
+            texts[group] = text
     if raw_only:
         return texts['']
     for group, text in texts.items():
         texts[group] = subprocess.run([str(jaifmt), '--stdin', '--config', str(ROOT / 'jacket.toml')],
                                       input=text, capture_output=True, text=True, check=True).stdout
+    if module in PARTED:
+        parts.update(texts)
+        return ''
     # The members public code needs go in the formatted text, which is the file as written.
     texts[''] = member_aliases.add(texts[''], member_aliases.ALIASES.get(module, []))
     if parts is not None:
@@ -625,6 +649,41 @@ def system_readings(module, windows):
                   [f'--target={triple}', '-nostdlibinc', f'-isystem{root / "usr/include"}', *defines], root),
         'windows': ('Operating_System_Tag.WINDOWS', windows, None),
     }
+
+
+def math_names():
+    """The names the `Math` module declares: a part imports it only when it uses one (`INT8_MIN :: S8_MIN`)."""
+    names = set()
+    for file in (ROOT / 'stdlib/Math').glob('*.jai'):
+        names |= part_imports.definitions(file.read_text())
+    return names
+
+
+def written_by_hand(parts):
+    """The text of the files beside the generated ones of each of `parts` (`extras.jai`, `stat.jai`): what a part
+    declares by hand."""
+    folder = ROOT / 'stdlib' / PARTS_FOLDER
+    return {part: ''.join(file.read_text() for file in sorted((folder / part).glob('*.jai')) if file.name != 'module.jai')
+            for part in parts}
+
+
+def target_loader(targets):
+    """The file that loads, for each of the files `targets` (`linux-x64.jai`), the one for the CPU being compiled for.
+
+    >>> print(target_loader(['linux-x64.jai', 'linux-x86.jai']), end='')
+    // Generated by tools/bindings/native/generate.py; do not edit.
+    <BLANKLINE>
+    #if CPU == .X64 {
+        #load "linux-x64.jai";
+    }
+    <BLANKLINE>
+    #if ARCHITECTURE == .X86 {
+        #load "linux-x86.jai";
+    }
+    """
+    blocks = [f'#if {CPU_CONDITIONS[target[:-len(".jai")].split("-", 1)[1]]} {{\n    #load "{target}";\n}}\n'
+              for target in targets]
+    return '// Generated by tools/bindings/native/generate.py; do not edit.\n\n' + '\n'.join(blocks)
 
 
 def group_file(name, group):
@@ -797,6 +856,21 @@ def main():
                         out.write_bytes(content.encode('utf-8'))
                         print('wrote ' + str(out.relative_to(ROOT)))
                 continue
+            def emit(files):
+                for file, content in files.items():
+                    out = ROOT / 'stdlib' / folder / file
+                    if args.check:
+                        if not out.is_file() or out.read_text() != content:
+                            stale.append(str(out.relative_to(ROOT)))
+                    else:
+                        out.parent.mkdir(parents=True, exist_ok=True)
+                        out.write_text(content)
+                        print('wrote ' + str(out.relative_to(ROOT)))
+
+            if module in PARTED:
+                folder = PARTS_FOLDER
+            loaded = {}
+            math = math_names() if module in PARTED else set()
             for name, system, clang_arguments in outputs:
                 parts = {}
                 text = generate(module, jaic, jaifmt, Path(scratch), system, clang_arguments, args.aftermath_sdk,
@@ -805,16 +879,26 @@ def main():
                     text = subprocess.run([str(jaifmt), '--stdin', '--config', str(ROOT / 'jacket.toml')],
                                           input=rpmalloc_profiles.sdk_module(text), capture_output=True, text=True,
                                           check=True).stdout
-                files = {name: text, **{group_file(name, group): part for group, part in parts.items()}}
-                for file, content in files.items():
-                    out = ROOT / 'stdlib' / folder / file
-                    if args.check:
-                        if not out.is_file() or out.read_text() != content:
-                            stale.append(str(out.relative_to(ROOT)))
-                    else:
-                        out.parent.mkdir(exist_ok=True)
-                        out.write_text(content)
-                        print('wrote ' + str(out.relative_to(ROOT)))
+                if module in PARTED:
+                    target = name.rsplit('/', 1)[-1]
+                    # Each part keeps from the module's preamble what it uses.
+                    used = {part: part_imports.drop_unused_import(part_imports.drop_unused_private(content), 'Math', math)
+                            for part, content in parts.items() if not part_imports.is_empty(content)}
+                    present = part_imports.separate_enum_names(used)
+                    imports = part_imports.dependencies(present, written_by_hand(present))
+                    files = {f'{part}/declarations/{target}': subprocess.run(
+                                 [str(jaifmt), '--stdin', '--config', str(ROOT / 'jacket.toml')],
+                                 input=part_imports.add_imports(content, imports[part]), capture_output=True,
+                                 text=True, check=True).stdout
+                             for part, content in present.items()}
+                    for part in present:
+                        loaded.setdefault(part, []).append(target)
+                else:
+                    files = {name: text, **{group_file(name, group): part for group, part in parts.items()}}
+                emit(files)
+            if module in PARTED:
+                emit({f'{part}/declarations/{PARTED[module]}.jai': target_loader(targets)
+                      for part, targets in loaded.items()})
     if stale:
         sys.exit('Stale generated bindings:\n' + '\n'.join(stale))
 

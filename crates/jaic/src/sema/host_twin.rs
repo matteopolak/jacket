@@ -178,17 +178,17 @@ impl Compiler {
     /// on the way: then the error is the program's own.
     fn build_twin(&mut self) -> std::result::Result<Box<Compiler>, (Box<Diagnostic>, bool)> {
         crate::stats::HOST_TWINS_BUILT.bump();
-        let host = self.options.host;
+        let host = self.options.host_platform();
         let (os, cpu) = (host.os, host.cpu);
         let mut options: Options = self.options.clone();
 
         options.os = os;
         options.cpu = cpu;
-        options.own_long_double = host.long_double != options.long_double;
+        options.own_long_double = host.long_double != options.long_double();
         options.long_double = host.long_double;
         options.msvc = host.msvc;
         options.layout = host.layout;
-        let layout = options.layout;
+        let layout = options.layout();
         let mut twin = Box::new(Compiler::new(options, self.src.fs.clone()));
 
         twin.meta.twin = true;
@@ -236,7 +236,17 @@ impl Compiler {
         flags: &[ast::Ident],
         span: Span,
     ) -> Result<Option<Vec<Operand>>> {
-        if !self.host_twin_wanted(flags) || self.runs_need_target(span) {
+        if !self.host_twin_wanted(flags) {
+            return Ok(None);
+        }
+
+        if self.runs_need_target(span) {
+            self.note_unit(
+                span,
+                super::Reason::HostTwin,
+                "works on state the target program owns".into(),
+            );
+
             return Ok(None);
         }
 
@@ -300,6 +310,12 @@ impl Compiler {
             // of; whatever it wrote there is meaningless. Every later run stays on the target,
             // so none of them sees the twin's copy.
             self.ct.twin.unavailable = true;
+            self.note_unit(
+                span,
+                super::Reason::HostTwin,
+                "needs the target program".into(),
+            );
+
             return Ok(None);
         }
 

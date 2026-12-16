@@ -8,6 +8,7 @@ pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
     summary: "a pointer used after its storage moves or its element becomes invalid",
     check,
     scope: super::Scope::Procedure,
+    fades: false,
 };
 
 fn check(cx: &Cx, out: &mut Vec<Finding>) {

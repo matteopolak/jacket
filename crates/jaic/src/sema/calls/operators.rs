@@ -661,7 +661,11 @@ impl Compiler {
             .collect();
         let procs = self.operand_operator_candidates(scope, binop_text(op), &tys)?;
 
-        if reports_failure && !procs.is_empty() {
+        // An operand whose type the editor could not work out (the declaration that gave it one
+        // failed, and says why) matches no overload, and that says nothing about the overloads.
+        let unknown = tys.iter().any(|&t| self.is_stand_in(t));
+
+        if reports_failure && !procs.is_empty() && !unknown {
             // No overload takes the struct operands: say so without naming a candidate, and
             // list the candidates as notes.
             let names: Vec<String> = args

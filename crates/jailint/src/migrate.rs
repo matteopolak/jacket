@@ -280,7 +280,7 @@ impl Work {
 /// that changes the file makes the next lookup lex it afresh.
 #[derive(Default)]
 struct TokenCache {
-    files: BTreeMap<PathBuf, (u64, Vec<Token>)>,
+    files: BTreeMap<PathBuf, (u64, jaic::lexer::TokenList)>,
     /// How many times a file was lexed (for the tests).
     #[cfg(test)]
     lexed: usize,

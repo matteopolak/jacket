@@ -65,10 +65,18 @@ impl Compiler {
 
         loop {
             let s = self.scope(start);
+            // A struct body is as plain when it holds no `using` field, nothing is pending in
+            // it and the name is not one of its own (checked below with the other kinds).
+            let plain = match s.kind {
+                ScopeKind::Proc | ScopeKind::Block => true,
+                ScopeKind::Struct(_) => s.pending_done >= s.pending.len(),
+                _ => false,
+            };
 
-            if !matches!(s.kind, ScopeKind::Proc | ScopeKind::Block)
+            if !plain
                 || !s.usings.is_empty()
                 || !s.imports.is_empty()
+                || (matches!(s.kind, ScopeKind::Struct(_)) && self.has_using_field(start))
             {
                 break;
             }

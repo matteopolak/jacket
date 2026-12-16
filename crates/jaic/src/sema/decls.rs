@@ -1,6 +1,7 @@
 //! Resolving global declarations: constants, globals, types, libraries.
+use super::code_export::Expression;
 use super::lower::{Operand, Origin};
-use super::scope::{Builtin, EntityKind, EntityState, Resolved};
+use super::scope::{Builtin, EntityKind, EntityState, Found, Resolved};
 use super::value::LibraryId;
 use super::{
     Arc, Compiler, Diagnostic, EntityId, FileId, Result, ScopeId, Span, Sym, TypeId, Value, ast,
@@ -195,25 +196,30 @@ impl Compiler {
     }
 
     fn target_constant(&mut self, sym: Sym, span: Span) -> Result<Resolved> {
-        let (host_os, host_cpu) = (self.options.host.os, self.options.host.cpu);
+        let (host_os, host_cpu) = (
+            self.options.host_platform().os,
+            self.options.host_platform().cpu,
+        );
         let (enum_name, member) = match sym.as_str() {
             "OS" => (
                 "Operating_System_Tag",
-                crate::target::os_member(self.options.os),
+                crate::target::os_member(self.options.os()),
             ),
             "BUILD_OS" => ("Operating_System_Tag", crate::target::os_member(host_os)),
-            "CPU" => ("CPU_Tag", crate::target::cpu_member(self.options.cpu)),
+            "CPU" => ("CPU_Tag", crate::target::cpu_member(self.options.cpu())),
             "BUILD_CPU" => ("CPU_Tag", crate::target::cpu_member(host_cpu)),
             "ARCHITECTURE" => (
                 "Architecture",
                 crate::target::architecture_member(
-                    self.options.cpu,
-                    self.options.layout.ptr_bytes() as u32,
+                    self.options.cpu(),
+                    self.options.layout().ptr_bytes() as u32,
                 ),
             ),
             "IS_CROSS_COMPILING" => {
                 return Ok(Resolved::Const {
-                    value: Value::Bool((self.options.os, self.options.cpu) != (host_os, host_cpu)),
+                    value: Value::Bool(
+                        (self.options.os(), self.options.cpu()) != (host_os, host_cpu),
+                    ),
                     ty: TypeId::BOOL,
                 });
             }
@@ -241,9 +247,9 @@ impl Compiler {
             }
             "TEMPORARY_STORAGE_SIZE" => {
                 self.out
-                    .note_runtime_storage_dependencies(&[self.options.temporary_storage_size]);
+                    .note_runtime_storage_dependencies(&[self.options.temporary_storage_size()]);
                 return Ok(Resolved::Const {
-                    value: Value::Int(self.options.temporary_storage_size as i128),
+                    value: Value::Int(self.options.temporary_storage_size() as i128),
                     ty: TypeId::S64,
                 });
             }
@@ -834,8 +840,89 @@ impl Compiler {
 
     /// Evaluate a type expression.
     pub fn eval_type(&mut self, scope: ScopeId, expr: &ast::Expr) -> Result<TypeId> {
+        if let ast::ExprKind::Ident(name) = expr.kind
+            && let Some(ty) = self.builtin_type_named(scope, name)?
+        {
+            self.record_expression_type_in(
+                Expression::constant_in(scope),
+                expr.span,
+                TypeId::TYPE,
+                false,
+            );
+
+            return Ok(ty);
+        }
+
         let op = self.eval_const(scope, expr, Some(TypeId::TYPE))?;
         self.operand_as_type(op, expr.span)
+    }
+
+    /// The type a plain name means when it is a builtin type name (`s32`, `u8`, `string`) that
+    /// no declaration nearer than the root scope hides, so a field's type is read without the
+    /// thunk, scope and operand that checking an expression builds. Anything else, and every
+    /// compile with an editor attached, is checked as an expression. The type is recorded for
+    /// typed code export as checking the expression records it.
+    fn builtin_type_named(&mut self, scope: ScopeId, name: Sym) -> Result<Option<TypeId>> {
+        if self.ed.is_live() {
+            return Ok(None);
+        }
+
+        let Found::Entities(ids) = self.lookup_full(scope, name)? else {
+            return Ok(None);
+        };
+
+        Ok(match ids[..] {
+            [id] => {
+                let entity = self.entity(id);
+
+                match entity.kind {
+                    EntityKind::Const {
+                        value: Value::Type(ty),
+                        ..
+                    } if entity.scope == self.ns.root_scope => Some(ty),
+                    _ => None,
+                }
+            }
+            _ => None,
+        })
+    }
+
+    /// [`Self::builtin_type_named`], and also the type a struct, enum or union written at the
+    /// top of a file or module is, once resolved. The caller has checked that nothing watches
+    /// the expression. The use of a deprecated name is still reported.
+    pub(in crate::sema) fn plain_type_named(
+        &mut self,
+        scope: ScopeId,
+        name: Sym,
+        span: Span,
+    ) -> Result<Option<TypeId>> {
+        let Found::Entities(ids) = self.lookup_full(scope, name)? else {
+            return Ok(None);
+        };
+        let [id] = ids[..] else {
+            return Ok(None);
+        };
+
+        match &self.entity(id).kind {
+            EntityKind::Const {
+                value: Value::Type(ty),
+                ..
+            } => Ok(Some(*ty)),
+            EntityKind::Decl {
+                ..
+            } if !self.out.reads_runtime_storage(id) => {
+                self.warn_deprecated_names(&ids, name, span);
+
+                match self.resolve_entity(id)? {
+                    Resolved::Const {
+                        value: Value::Type(ty),
+                        ..
+                    } => Ok(Some(ty)),
+                    _ => Ok(None),
+                }
+            }
+            _ => Ok(None),
+        }
     }
 
     /// The base of a `#type` directive declared at `scope` and the types it lists in `#from`.
@@ -986,6 +1073,26 @@ impl Compiler {
     /// `eval_static_condition`, with `what` starting the error for a variable read (`None`
     /// allows variables: a `#assert` executes its condition, so it may read what compile-time
     /// code wrote).
+    /// Whether the condition of an `#assert` holds: the layout comparisons bindings write by
+    /// the thousand are answered directly (`Self::constant_layout_condition`), the rest are
+    /// evaluated as a constant that may read compile-time state.
+    pub(in crate::sema) fn eval_assert_condition(
+        &mut self,
+        scope: ScopeId,
+        expr: &ast::Expr,
+    ) -> Result<bool> {
+        // `#if #exists` reads this flag while a layout is computed.
+        let outer = std::mem::replace(&mut self.epochs.in_static_condition, true);
+        let direct = self.constant_layout_condition(scope, expr);
+
+        self.epochs.in_static_condition = outer;
+
+        match direct? {
+            Some(holds) => Ok(holds),
+            None => self.eval_static_condition_as(scope, expr, None),
+        }
+    }
+
     pub fn eval_static_condition_as(
         &mut self,
         scope: ScopeId,

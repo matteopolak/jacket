@@ -20,6 +20,8 @@ mod build_facts;
 mod build_file_entries;
 #[path = "build_metaprograms.rs"]
 mod build_metaprograms;
+#[path = "call_mismatch_anchor.rs"]
+mod call_mismatch_anchor;
 #[path = "call_snippets.rs"]
 mod call_snippets;
 #[path = "callback_arguments.rs"]
@@ -177,6 +179,8 @@ mod no_compile_in_requests;
 mod note_readers;
 #[path = "note_readers_deferred.rs"]
 mod note_readers_deferred;
+#[path = "operator_on_unknown_operand.rs"]
+mod operator_on_unknown_operand;
 #[path = "outline.rs"]
 mod outline;
 #[path = "package_versions.rs"]

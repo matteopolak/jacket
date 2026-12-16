@@ -1,0 +1,62 @@
+import re
+import unittest
+
+from toolkit.repo import ROOT
+
+STDLIB = ROOT / "stdlib"
+PARTS = STDLIB / "internal/bindings/posix"
+
+IMPORT = re.compile(r'^\s*(?:#if [^{]*? |else )?(\w+) :: #import "internal/bindings/posix/([\w-]+)";', re.M)
+# The parts of the declarations that the code every program loads may import: the rest is parsed only by the
+# programs that name it.
+ALWAYS_LOADED_PARTS = {"errno", "files", "memory", "threads", "time", "types"}
+ALWAYS_LOADED = [
+    "Basic",
+    "Shared_Memory_Channel",
+    "Unmapping_Allocator",
+    "internal/allocation",
+    "internal/thread",
+]
+
+
+def library_files():
+    """The files of the library that import a part, with the alias and the part of each import."""
+    for file in STDLIB.rglob("*.jai"):
+        relative = file.relative_to(STDLIB)
+        if relative.parts[:3] == ("internal", "bindings", "posix") or "tests" in relative.parts:
+            continue
+        found = IMPORT.findall(file.read_text())
+        if found:
+            yield file, found
+
+
+class PosixParts(unittest.TestCase):
+    """The POSIX declarations are parts (`internal/bindings/posix/<part>`), and each library module imports just the
+    parts it names."""
+
+    def test_posix_imports_every_part(self):
+        imported = set(re.findall(r'#import "internal/bindings/posix/([\w-]+)"', (STDLIB / "POSIX/module.jai").read_text()))
+        self.assertEqual(imported, {folder.name for folder in PARTS.iterdir() if folder.is_dir()})
+
+    def test_a_library_module_names_something_of_each_part_it_imports(self):
+        for file, imports in library_files():
+            # An import at module scope is used by the other files of the module.
+            text = "".join(sibling.read_text() for sibling in file.parent.glob("*.jai"))
+            for alias, part in imports:
+                with self.subTest(file=str(file.relative_to(ROOT)), part=part):
+                    self.assertRegex(text, rf"\b{alias}\.", f"{alias} (the {part} part) is never named")
+
+    def test_the_modules_every_program_loads_import_only_the_small_parts(self):
+        # Basic, the allocators and the threads are in every program's prelude: one of them importing the sockets or
+        # the files of another system would make every program parse them.
+        for folder in ALWAYS_LOADED:
+            for file in (STDLIB / folder).rglob("*.jai"):
+                if "tests" in file.relative_to(STDLIB).parts:
+                    continue
+                for _, part in IMPORT.findall(file.read_text()):
+                    with self.subTest(file=str(file.relative_to(ROOT)), part=part):
+                        self.assertIn(part, ALWAYS_LOADED_PARTS)
+
+
+if __name__ == "__main__":
+    unittest.main()

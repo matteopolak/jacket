@@ -208,8 +208,8 @@ impl Compiler {
         }
 
         Some(crate::parser::PlatformTarget {
-            os: crate::target::os_member(self.options.os),
-            cpu: crate::target::cpu_member(self.options.cpu),
+            os: crate::target::os_member(self.options.os()),
+            cpu: crate::target::cpu_member(self.options.cpu()),
         })
     }
 
@@ -398,15 +398,15 @@ impl Compiler {
         // The public protocol name denotes the selected bootstrap even when a local
         // module happens to have that name. Otherwise its types and storage diverge.
         if BootstrapModule::named(name) == Some(BootstrapModule::Preload)
-            && let Some(preload) = &self.options.preload
+            && let Some(preload) = &self.options.preload()
         {
             return Some(preload.clone());
         }
 
         find_module_in(
             &*self.src.fs,
-            &self.options.import_paths,
-            &self.options.package_imports,
+            self.options.import_paths(),
+            self.options.package_imports(),
             name,
             from_dir,
         )

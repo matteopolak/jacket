@@ -125,19 +125,19 @@ Wrapper_Allocation :: struct {
         return S.get_error_string(code);
     }
 } else {
-    Posix_Api :: #import "internal/bindings/posix-core";
+    Posix_Api_Errno :: #import "internal/bindings/posix/errno";
 
-    OS_Error_Code :: Posix_Api.OS_Error_Code;
+    OS_Error_Code :: Posix_Api_Errno.OS_Error_Code;
 
     #import "internal/libc";
 
     last_error :: () -> OS_Error_Code {
-        return Posix_Api.errno();
+        return Posix_Api_Errno.errno();
     }
 
     allocation_overflow :: () -> OS_Error_Code {
-        Posix_Api.set_errno(Posix_Api.ENOMEM);
-        return Posix_Api.ENOMEM;
+        Posix_Api_Errno.set_errno(Posix_Api_Errno.ENOMEM);
+        return Posix_Api_Errno.ENOMEM;
     }
 
     error_description :: (code: OS_Error_Code) -> string {
@@ -195,7 +195,7 @@ allocate :: (wrapper: *Unmapping_Allocator, bytes: s64) -> *void {
         if !Virtual_Memory.release(base, cast(u64) total) report_failure(last_error());
 
         report_failure(error);
-        #if OS != .WINDOWS Posix_Api.set_errno(error);
+        #if OS != .WINDOWS Posix_Api_Errno.set_errno(error);
 
         return null;
     }

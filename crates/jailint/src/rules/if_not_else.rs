@@ -28,6 +28,7 @@ pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
     summary: "an `if` or `ifx` with a negated condition and an `else`",
     check,
     scope: super::Scope::Procedure,
+    fades: false,
 };
 
 pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {

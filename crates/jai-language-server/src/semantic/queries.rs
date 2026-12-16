@@ -538,7 +538,19 @@ impl Analysis {
             Some((span.start as usize, span.end as usize))
         };
         let here = at(d.span).is_some();
-        // A diagnostic elsewhere shows at its first note in this file, with that note's text.
+
+        // A problem in another source of the project shows in that file, at its own span: here
+        // it would be an error at a place that is not wrong (the declaration a call mismatched).
+        if !here
+            && self
+                .doc_span(d.span)
+                .is_some_and(|s| s.file != file && self.compiler.ide_records_source(s.file))
+        {
+            return None;
+        }
+
+        // A diagnostic in code the project does not hold (a module's) shows at its first note in
+        // this file, with that note's text.
         let at_note = (!here)
             .then(|| {
                 d.secondary_labels()

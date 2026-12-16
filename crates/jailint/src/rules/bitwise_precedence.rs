@@ -29,6 +29,7 @@ pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
     summary: "a bitwise operator that binds differently than in C (`1 << n - 1`)",
     check,
     scope: super::Scope::Procedure,
+    fades: false,
 };
 
 pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {

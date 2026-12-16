@@ -314,8 +314,8 @@ impl Keys<'_> {
             p.name.as_str().to_string(),
             self.scope(p.scope),
             join_opt(bindings.as_deref()),
-            format!("{:?}", self.c.options.os),
-            format!("{:?}", self.c.options.cpu),
+            format!("{:?}", self.c.options.os()),
+            format!("{:?}", self.c.options.cpu()),
         ]);
 
         self.active.remove(&tag);

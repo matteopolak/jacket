@@ -23,16 +23,16 @@ get_working_directory :: () -> result: string {
 
         assert(memory != null);
 
-        if Posix_Api.getcwd(memory, cast(Posix_Api.size_t) capacity) {
+        if Posix_Api_Files.getcwd(memory, cast(Posix_Api_Types.size_t) capacity) {
             result := copy_string(to_string(memory));
             free(memory);
             return result;
         }
 
-        error := Posix_Api.errno();
+        error := Posix_Api_Errno.errno();
 
         free(memory);
-        if error != cast(Posix_Api.OS_Error_Code) Posix_Api.ERANGE return "";
+        if error != cast(Posix_Api_Errno.OS_Error_Code) Posix_Api_Errno.ERANGE return "";
 
         assert(capacity <= 0x3fffffffffffffff);
         capacity *= 2;
@@ -52,7 +52,7 @@ set_working_directory :: (s: string) -> bool {
     if !Native_Path.is_valid(s) return false;
     name := to_c_string(s);
     defer free(name);
-    return Posix_Api.chdir(name) == 0;
+    return Posix_Api_Files.chdir(name) == 0;
 }
 
 // Ends the program now with `status` as its exit code. Deferred statements and cleanup do not run.
@@ -73,16 +73,19 @@ exit :: (status: s32) {
 // Sources: [@valigo-2025-10-26-native-desktop-programming-immediate-mode-ui, 3:10:53], [@jblow-stream-2019-09-04-compiler-pro-gramming-important-safety-features, 1:41:58], [@jblow-stream-2019-09-04-compiler-programming-this-going-be-stand, 2:05:39]
 sleep_milliseconds :: (milliseconds: s32) {
     assert(milliseconds >= 0);
-    remaining: Posix_Api.timespec;
+    remaining: Posix_Api_Types.timespec;
     remaining.tv_sec = milliseconds / 1000;
     remaining.tv_nsec = cast(type_of(remaining.tv_nsec)) (milliseconds % 1000) * 1000000;
-    while Posix_Api.nanosleep(*remaining, *remaining) != 0 {
-        assert(Posix_Api.errno() == cast(Posix_Api.OS_Error_Code) Posix_Api.EINTR, "nanosleep failed");
+    while Posix_Api_Time.nanosleep(*remaining, *remaining) != 0 {
+        assert(Posix_Api_Errno.errno() == cast(Posix_Api_Errno.OS_Error_Code) Posix_Api_Errno.EINTR, "nanosleep failed");
     }
 }
 
 #scope_file
-Posix_Api :: #import "internal/bindings/posix-core";
+Posix_Api_Errno :: #import "internal/bindings/posix/errno";
+Posix_Api_Files :: #import "internal/bindings/posix/files";
+Posix_Api_Time :: #import "internal/bindings/posix/time";
+Posix_Api_Types :: #import "internal/bindings/posix/types";
 Native_Path :: #import "internal/native-path";
 
 #import "internal/libc";

@@ -34,6 +34,7 @@ pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
     summary: "a value kept between two constant bounds by hand instead of with `clamp`",
     check,
     scope: super::Scope::Procedure,
+    fades: false,
 };
 
 pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {

@@ -2,6 +2,8 @@
 //! Every file in this folder is a module here, its own `[[test]]` in `Cargo.toml`, or a
 //! support module another file declares; `every_test_file_is_built` fails otherwise.
 
+#[path = "arena_commit.rs"]
+mod arena_commit;
 #[path = "argument_order.rs"]
 mod argument_order;
 #[path = "asm_syscall.rs"]
@@ -18,6 +20,8 @@ mod build_profile;
 mod build_status;
 #[path = "build_strings.rs"]
 mod build_strings;
+#[path = "cache_stats.rs"]
+mod cache_stats;
 #[path = "callable_provenance.rs"]
 mod callable_provenance;
 #[path = "cli.rs"]

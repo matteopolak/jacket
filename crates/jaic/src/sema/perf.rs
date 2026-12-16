@@ -170,7 +170,7 @@ impl Compiler {
             dumps.push(format!(
                 "Dump of {} ({path}:{line}), jaic IR:\n{}",
                 info.name.as_str(),
-                body.listing()
+                self.out.program.listing(body)
             ));
         }
 

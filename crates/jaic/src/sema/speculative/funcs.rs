@@ -214,9 +214,17 @@ impl Compiler {
     pub(super) fn reserve_local_funcs(&mut self, funcs: Vec<LocalFunc>) -> Vec<(ir::FuncId, bool)> {
         funcs
             .into_iter()
-            .map(|f| match self.proc(f.proc).target {
-                Some(ProcTarget::Func(known)) => (known, false),
-                _ => (self.out.program.reserve_func_with_sig(f.name, f.sig), true),
+            .map(|f| {
+                if let Some(ProcTarget::Func(known)) = self.proc(f.proc).target {
+                    return (known, false);
+                }
+
+                let key = self.proc_key(f.proc);
+
+                (
+                    self.out.program.reserve_func_with_sig(f.name, f.sig, key),
+                    true,
+                )
             })
             .collect()
     }

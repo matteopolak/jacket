@@ -6,7 +6,9 @@ use super::{
 };
 use crate::diagnostics::Code;
 use crate::intern::Sym;
+use crate::sema::code_export::Expression;
 use crate::sema::lower::Origin;
+use crate::sema::scope;
 
 impl Compiler {
     pub(super) fn check_builtin(
@@ -122,6 +124,140 @@ impl Compiler {
             value: Value::Int(v as i128),
             untyped: true,
             origin: Origin::Computed,
+        })
+    }
+
+    /// Whether `cond` is `size_of(T) == N`, `align_of(T) == N`, `offset_of(T, "member") == N` or
+    /// `offset_of(T.member) == N` with `T` the name of a type and `N` an integer literal, and
+    /// if so whether it holds. Bindings write thousands of these, and the general check builds
+    /// a function context, a scope and an operand for each. `None` means the condition is
+    /// anything else, or the editor is attached; the caller then checks it as an expression,
+    /// which also gives the errors this does not.
+    pub(in crate::sema) fn constant_layout_condition(
+        &mut self,
+        scope: ScopeId,
+        cond: &ast::Expr,
+    ) -> Result<Option<bool>> {
+        let E::Binary(ast::BinOp::Eq, lhs, rhs) = &cond.kind else {
+            return Ok(None);
+        };
+        let (
+            E::Call {
+                callee,
+                args,
+                ..
+            },
+            E::Int(wanted, _),
+        ) = (&lhs.kind, &rhs.kind)
+        else {
+            return Ok(None);
+        };
+        let (E::Ident(name), Some(wanted)) = (&callee.kind, i64::try_from(wanted.get()).ok())
+        else {
+            return Ok(None);
+        };
+
+        if self.ed.is_live()
+            || args.is_empty()
+            || args.len() > 2
+            || args
+                .iter()
+                .any(|a| a.name.is_some() || a.target.is_some() || a.context || a.spread)
+        {
+            return Ok(None);
+        }
+
+        let Some(b) = self.builtin_proc_named(scope, *name)? else {
+            return Ok(None);
+        };
+        let span = lhs.span;
+        // Typed code export reads what checking the condition records of each part of it.
+        let at = Expression::constant_in(scope);
+        let found = match (b, &args[..]) {
+            (BuiltinProc::SizeOf | BuiltinProc::AlignOf, [arg]) => {
+                let E::Ident(ty_name) = &arg.value.kind else {
+                    return Ok(None);
+                };
+                let Some(ty) = self.plain_type_named(scope, *ty_name, arg.value.span)? else {
+                    return Ok(None);
+                };
+
+                self.record_expression_type_in(at, arg.value.span, TypeId::TYPE, false);
+
+                if b == BuiltinProc::SizeOf {
+                    self.size_of(ty, span)?
+                } else {
+                    self.align_of(ty, span)?
+                }
+            }
+            (BuiltinProc::OffsetOf, [arg]) => {
+                let E::Member(base, field) = &arg.value.kind else {
+                    return Ok(None);
+                };
+                let E::Ident(ty_name) = &base.kind else {
+                    return Ok(None);
+                };
+                let Some(ty) = self.plain_type_named(scope, *ty_name, base.span)? else {
+                    return Ok(None);
+                };
+
+                self.record_expression_type_in(at, base.span, TypeId::TYPE, false);
+
+                let Some((offset, _)) = self.member_offset(ty, field.name.as_str(), span)? else {
+                    return Ok(None);
+                };
+
+                offset
+            }
+            (BuiltinProc::OffsetOf, [arg, member]) => {
+                let (E::Ident(ty_name), E::Str(path)) = (&arg.value.kind, &member.value.kind)
+                else {
+                    return Ok(None);
+                };
+                let Some(mut ty) = self.plain_type_named(scope, *ty_name, arg.value.span)? else {
+                    return Ok(None);
+                };
+
+                self.record_expression_type_in(at, arg.value.span, TypeId::TYPE, false);
+
+                let path = String::from_utf8_lossy(path);
+                let mut offset = 0;
+
+                for part in path.split('.') {
+                    let Some((o, t)) = self.member_offset(ty, part, span)? else {
+                        return Ok(None);
+                    };
+
+                    offset += o;
+                    ty = t;
+                }
+
+                offset
+            }
+            _ => return Ok(None),
+        };
+
+        self.record_expression_type_in(at, lhs.span, TypeId::S64, false);
+        self.record_expression_type_in(at, rhs.span, TypeId::S64, false);
+        self.record_expression_type_in(at, lhs.span, TypeId::S64, true);
+        self.record_expression_type_in(at, rhs.span, TypeId::S64, true);
+        self.record_expression_type_in(at, cond.span, TypeId::BOOL, false);
+
+        Ok(Some(i128::from(found) == i128::from(wanted)))
+    }
+
+    /// The builtin procedure `name` means from `scope`, when nothing hides it.
+    fn builtin_proc_named(&mut self, scope: ScopeId, name: Sym) -> Result<Option<BuiltinProc>> {
+        let scope::Found::Entities(ids) = self.lookup_full(scope, name)? else {
+            return Ok(None);
+        };
+
+        Ok(match ids[..] {
+            [id] => match self.entity(id).kind {
+                scope::EntityKind::Builtin(scope::Builtin::Proc(p)) => Some(p),
+                _ => None,
+            },
+            _ => None,
         })
     }
 

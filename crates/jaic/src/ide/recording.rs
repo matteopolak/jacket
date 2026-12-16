@@ -48,9 +48,9 @@ impl Compiler {
         (cached.epoch == self.ide_missing_module_epoch()
             && cached.wanted == wanted
             && cached.dir == dir
-            && cached.import_paths == self.options.import_paths
-            && cached.preload == self.options.preload)
-            .then(|| cached.error.clone())
+            && cached.import_paths == *self.options.import_paths()
+            && cached.preload == *self.options.preload())
+        .then(|| cached.error.clone())
     }
 
     pub(crate) fn ide_record_missing_module(
@@ -69,8 +69,8 @@ impl Compiler {
             epoch: self.ide_missing_module_epoch(),
             wanted: wanted.into(),
             dir: dir.into(),
-            import_paths: self.options.import_paths.clone(),
-            preload: self.options.preload.clone(),
+            import_paths: self.options.import_paths().clone(),
+            preload: self.options.preload().clone(),
             error: Box::new(error.clone()),
         };
 

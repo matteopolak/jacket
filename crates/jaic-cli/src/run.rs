@@ -235,6 +235,18 @@ fn compile_and_run(mut cli: Cli) -> ExitCode {
         }
     }
 
+    if cli.cache_stats {
+        for unit in compiler.cache_report() {
+            for line in unit.lines() {
+                println!("{line}");
+            }
+
+            if let Some(line) = unit.options_line() {
+                println!("{line}");
+            }
+        }
+    }
+
     match cli.mode {
         Mode::Check => {
             jaic::progress::finish("checked", "", "");

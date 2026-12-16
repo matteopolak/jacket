@@ -95,7 +95,7 @@ Tools are built from this checkout (`jailint` through cargo, `jaifmt` rebuilt wh
 
 Cargo is needed to build `jaic`, `jailint` and `rust-spacing`, run `rustfmt` and check lock files. When it is missing the hook fails with an install hint. Set `JACKET_HOOKS_NO_CARGO=1` to opt out: those steps are skipped, nothing is built, and `jaifmt` (`target/jaifmt` or `JACKET_JAIFMT`) and `jailint` must already exist (otherwise the hook warns and skips their checks, as above). With `JACKET_HOOKS_NO_CARGO=1` a prebuilt `target/debug/rust-spacing` must already exist (otherwise the hook warns and skips its check). Everything else still runs: shellcheck, actionlint, repo checks, the editor check. No CI job runs the hooks today; a job that does and has no Rust should set it.
 
-A new per-system file under `stdlib/internal` (imports `windows-api`, `posix-api`, X11, or `#assert`s an OS) must be listed in `[lint.portability.platforms]` in `jacket.toml`, or the `platform_leak` check fails. Tests: `tools/ci/test_pre_commit_hook.py`.
+A new per-system file under `stdlib/internal` (imports `windows-api`, a part of `posix`, X11, or `#assert`s an OS) must be listed in `[lint.portability.platforms]` in `jacket.toml`, or the `platform_leak` check fails. Tests: `tools/ci/test_pre_commit_hook.py`.
 
 ## Pre-push hook
 

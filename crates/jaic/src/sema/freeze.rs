@@ -58,7 +58,7 @@ impl Compiler {
         let at = offset as usize;
 
         match agg.bytes.get(at..at + 8) {
-            Some(bytes) => Ok(self.options.layout.read_u64(bytes)),
+            Some(bytes) => Ok(self.options.layout().read_u64(bytes)),
             None => self.ct.program_u64(addr, span),
         }
     }
@@ -66,10 +66,10 @@ impl Compiler {
     /// The pointer a frozen value holds at `offset`, which `agg` copied from `addr` a moment ago.
     fn frozen_ptr(&self, agg: &Aggregate, offset: u64, addr: u64, span: Span) -> Result<u64> {
         let at = offset as usize;
-        let size = self.options.layout.pointer_size as usize;
+        let size = self.options.layout().pointer_size as usize;
 
         match agg.bytes.get(at..at + size) {
-            Some(bytes) => Ok(self.options.layout.read_ptr(bytes)),
+            Some(bytes) => Ok(self.options.layout().read_ptr(bytes)),
             None => self.ct.program_ptr(addr, span),
         }
     }
@@ -85,7 +85,7 @@ impl Compiler {
     fn clear_frozen_ptr(&self, agg: &mut Aggregate, offset: u64) {
         let at = offset as usize;
 
-        agg.bytes[at..at + self.options.layout.pointer_size as usize].fill(0);
+        agg.bytes[at..at + self.options.layout().pointer_size as usize].fill(0);
     }
 
     /// Turn pointers inside a value read from interpreter memory into relocations,
@@ -308,13 +308,13 @@ impl Compiler {
     /// global, null when it points at memory only the interpreter holds. Other words are data.
     /// See `holds_host_address` for what counts as an address.
     fn freeze_union_words(&mut self, agg: &mut Aggregate, offset: u64, size: u64) -> Result<()> {
-        let word = self.options.layout.ptr_bytes();
+        let word = self.options.layout().ptr_bytes();
 
         for at in (offset..offset + size / word * word).step_by(word as usize) {
             let Some(bytes) = agg.bytes.get(at as usize..(at + word) as usize) else {
                 break;
             };
-            let p = self.options.layout.read_ptr(bytes);
+            let p = self.options.layout().read_ptr(bytes);
 
             if p == 0 || self.ct.interp.is_integer_address(p) {
                 continue;
@@ -405,7 +405,7 @@ impl Compiler {
         }
 
         let align = if elem == TypeId::VOID {
-            self.options.layout.pointer_align as u64
+            self.options.layout().pointer_align as u64
         } else {
             self.align_of(elem, span)?
         };

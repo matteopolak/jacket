@@ -35,6 +35,7 @@ pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
     summary: "a `defer` in a loop body that cleans up something from outside the loop",
     check,
     scope: super::Scope::Procedure,
+    fades: false,
 };
 
 pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {

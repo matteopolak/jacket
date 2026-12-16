@@ -262,7 +262,7 @@ make_icns :: (input_path: string, output_path: string) -> bool {
 
         defer B.free(native);
 
-        if !Posix_Api.mkdtemp(native) {
+        if !Posix_Api_Files.mkdtemp(native) {
             report("icon conversion temporary directory creation failed\n");
             return false;
         }
@@ -304,7 +304,7 @@ free_plist :: () {
     S :: #import "String";
     F :: #import "File";
     P :: #import "Process";
-    Posix_Api :: #import "internal/bindings/posix-api";
+    Posix_Api_Files :: #import "internal/bindings/posix/files";
 
     tool_path :: (path: string) -> string {
         if S.is_absolute_path(path) return B.copy_string(path);
