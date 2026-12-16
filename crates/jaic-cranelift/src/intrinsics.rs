@@ -345,6 +345,12 @@ impl Cx<'_, '_> {
                 let (a, b, c) = (arg(self, 0)?, arg(self, 1)?, arg(self, 2)?);
                 vec![self.b.ins().fma(a, b, c)]
             }
+            Intrinsic::MulWide => {
+                let (x, y) = (arg(self, 0)?, arg(self, 1)?);
+                let high = self.b.ins().umulhi(x, y);
+
+                vec![high, self.b.ins().imul(x, y)]
+            }
             Intrinsic::Popcount => vec![self.unary(args[0], |b, x| b.ins().popcnt(x))?],
             Intrinsic::Ctlz => vec![self.unary(args[0], |b, x| b.ins().clz(x))?],
             Intrinsic::Cttz => vec![self.unary(args[0], |b, x| b.ins().ctz(x))?],
@@ -438,6 +444,8 @@ impl Cx<'_, '_> {
             | Intrinsic::X86Fence(_)
             | Intrinsic::X86Pause
             | Intrinsic::X86Prefetch(_)
+            | Intrinsic::X86Sha(_)
+            | Intrinsic::ArmSha(_)
             | Intrinsic::Syscall => return self.x86_machine(op, args),
         })
     }
@@ -448,6 +456,36 @@ impl Cx<'_, '_> {
     /// results in a stack slot to read back, as does the success flag of `rdrand` and `rdseed`;
     /// `syscall` reads its number and arguments from one.
     fn x86_machine(&mut self, op: Intrinsic, args: &[Val]) -> R<Vec<Value>> {
+        // A SHA extension instruction runs only where the procedure says the machine has it;
+        // anywhere else the caller computes it with ordinary operations.
+        if let Intrinsic::X86Sha(_) | Intrinsic::ArmSha(_) = op {
+            let (helper, usable) = match op {
+                Intrinsic::X86Sha(sha) => (
+                    Helper::Sha(sha),
+                    self.sh.arch.is_x86_64() && crate::data::has_feature(self.func, sha.feature()),
+                ),
+                Intrinsic::ArmSha(sha) => (
+                    Helper::ArmSha(sha),
+                    self.sh.arch.is_aarch64() && crate::data::has_feature(self.func, sha.feature()),
+                ),
+                _ => unreachable!("matched above"),
+            };
+
+            if !usable {
+                return Ok(vec![self.b.ins().iconst(types::I8, 0)]);
+            }
+
+            let mut call = Vec::with_capacity(4);
+
+            for &a in args {
+                call.push(self.get(a)?);
+            }
+
+            self.call_helper(helper, &call);
+
+            return Ok(vec![self.b.ins().iconst(types::I8, 1)]);
+        }
+
         if !self.sh.arch.is_x86_64() {
             return Err(self.unsupported(format!("the `#asm` instruction {op:?}")));
         }
@@ -527,6 +565,9 @@ impl Cx<'_, '_> {
 
                 self.call_helper(Helper::Prefetch(hint), &[address]);
                 Ok(vec![])
+            }
+            Intrinsic::X86Sha(_) | Intrinsic::ArmSha(_) => {
+                unreachable!("handled before the architecture check")
             }
             Intrinsic::Syscall => {
                 let words = self.call_temp(8 * args.len() as u64, 8);

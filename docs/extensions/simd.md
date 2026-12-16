@@ -28,7 +28,7 @@ print("%\n", reduce_add(a));                       // 9
 `cpu_features()` and `best_vector_tier()` detect the CPU.
 
 ```jai
-f := cpu_features();            // sse42, avx2, avx512, neon, sve
+f := cpu_features();            // sse42, avx2, avx512, neon, sve, sha, sha2, sha512
 tier := best_vector_tier();     // .BASELINE, .SSE42, .AVX2, .AVX512 or .SVE
 ```
 
@@ -60,6 +60,29 @@ Pitfalls:
 - `lookup` is not faster in an AVX2 version, because it lowers for the build's features.
 - Do not dispatch tiny procedures: under about 64 bytes the indirect call costs more than it saves.
 - To test a version, call it directly, and call AVX2 code only where `cpu_features().avx2` is true.
+
+## SHA instructions
+
+`sha256h`, `sha1c`, `sha512h` and the rest of the arm64 SHA-1, SHA-256 and SHA-512 instructions, and `sha256rnds2`, `sha1rnds4` and the rest of the x86-64 SHA-NI instructions, are procedures on `u32x4` and `u64x2`. Each compiles to its instruction in a build for a CPU that has it, and in a procedure declared `#target_features` for it. Anywhere else, including the interpreter and other architectures, it computes the same result with ordinary operations.
+
+| Instructions | Procedures | Target feature | Ask with |
+| --- | --- | --- | --- |
+| x86-64 SHA-NI | `sha1rnds4`, `sha1nexte`, `sha1msg1`, `sha1msg2`, `sha256rnds2`, `sha256msg1`, `sha256msg2` | `sha` | `can_call_x86_sha()`, `cpu_features().sha` |
+| arm64 SHA-1 and SHA-256 | `sha1c`, `sha1p`, `sha1m`, `sha1h`, `sha1su0`, `sha1su1`, `sha256h`, `sha256h2`, `sha256su0`, `sha256su1` | `sha2` | `can_call_arm_sha2()`, `cpu_features().sha2` |
+| arm64 SHA-512 | `sha512h`, `sha512h2`, `sha512su0`, `sha512su1` | `sha3` | `can_call_arm_sha512()`, `cpu_features().sha512` |
+
+The procedures are compiled for their feature, so call them only where the processor has it, as for any `#target_features` procedure. `can_call_*` is true wherever the portable code runs (compile-time execution, the other architecture) and where the processor has the feature. Operands are in the order of Intel's intrinsics for x86 and of the Arm C language extensions for arm64, with lane 0 the low bits.
+
+```jai,ignore
+// Four SHA-256 rounds with Arm's instructions, else the same rounds in portable code.
+rounds :: (abcd: u32x4, efgh: u32x4, wk: u32x4) -> u32x4, u32x4 #target_features "sha2" {
+    return sha256h(abcd, efgh, wk), sha256h2(efgh, abcd, wk);
+}
+
+abcd, efgh = rounds(abcd, efgh, wk);   // only where can_call_arm_sha2()
+```
+
+`tests/sha.jai` computes SHA-1, SHA-256 and SHA-512 digests with each set and compares every procedure's results on random operands with the portable code's, so a build that runs the instructions is checked against them. `jaic-cli/tests/native/sha_procedures.rs` checks that the executables of both backends hold the instructions. Both are skipped on a CPU that lacks the feature: the SHA-NI digests run on GitHub's x86-64 runners.
 
 ## Testing dispatch
 

@@ -31,7 +31,7 @@ runs:
         flags="CARGO_TARGET_$(echo "$TRIPLE" | tr 'a-z-' 'A-Z_')_RUSTFLAGS"
         echo "$flags=-C target-feature=+crt-static" >> "$GITHUB_ENV"
         echo "CARGO_BUILD_TARGET=$TRIPLE" >> "$GITHUB_ENV"
-    - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
       with: {node-version: '24'}
     # Downloaded each run (install_pinned.py llvm-release): the archive is ~0.9 GB and a cached copy buys nothing over the download.
     - name: Install the official LLVM release

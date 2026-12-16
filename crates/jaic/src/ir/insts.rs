@@ -40,6 +40,90 @@ pub enum X86Prefetch {
     NonTemporal,
 }
 
+/// An x86 SHA extension instruction (`sha256rnds2`, ...), the operation of an
+/// [`Intrinsic::X86Sha`]. The operands are 16-byte values in memory, in the layout of the
+/// instruction's `xmm` registers.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum X86Sha {
+    /// `sha1rnds4` with the function number `0..=3` (the immediate, taken modulo 4).
+    Sha1Rnds4(u8),
+    Sha1Nexte,
+    Sha1Msg1,
+    Sha1Msg2,
+    /// Two SHA-256 rounds; the message words plus constants are the third source (`xmm0`).
+    Sha256Rnds2,
+    Sha256Msg1,
+    Sha256Msg2,
+}
+
+impl X86Sha {
+    /// The target feature a procedure needs to run the instruction.
+    #[must_use]
+    pub fn feature(self) -> &'static str {
+        "sha"
+    }
+
+    /// How many source addresses the instruction takes after the destination address: two, or
+    /// three for `sha256rnds2`.
+    #[must_use]
+    pub fn sources(self) -> usize {
+        if self == X86Sha::Sha256Rnds2 {
+            3
+        } else {
+            2
+        }
+    }
+}
+
+/// An Arm SHA-1, SHA-256 or SHA-512 instruction, the operation of an [`Intrinsic::ArmSha`]. The
+/// operands are in the order of the C intrinsics of the Arm C language extensions
+/// (`vsha256hq_u32(hash_abcd, hash_efgh, wk)`), which is the order of the instruction's registers
+/// (`Vd`, `Vn`, `Vm`). Vectors are 16-byte values in memory, a scalar is 4 bytes.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum ArmSha {
+    /// `(abcd, e: scalar, wk)`: four SHA-1 rounds with the choose, parity and majority functions.
+    Sha1c,
+    Sha1p,
+    Sha1m,
+    /// `(x: scalar)`: `x` rotated left by 30.
+    Sha1h,
+    Sha1su0,
+    Sha1su1,
+    /// `(abcd, efgh, wk)`: four SHA-256 rounds, the new `abcd`.
+    Sha256h,
+    /// `(efgh, abcd, wk)`: the new `efgh`.
+    Sha256h2,
+    Sha256su0,
+    Sha256su1,
+    /// SHA-512: two rounds on `u64` pairs.
+    Sha512h,
+    Sha512h2,
+    Sha512su0,
+    Sha512su1,
+}
+
+impl ArmSha {
+    /// How many source addresses the instruction takes after the destination address.
+    #[must_use]
+    pub fn sources(self) -> usize {
+        match self {
+            ArmSha::Sha1h => 1,
+            ArmSha::Sha1su1 | ArmSha::Sha256su0 | ArmSha::Sha512su0 => 2,
+            _ => 3,
+        }
+    }
+
+    /// The target feature a procedure needs to run the instruction: `sha2` for SHA-1 and
+    /// SHA-256, `sha3` for SHA-512.
+    #[must_use]
+    pub fn feature(self) -> &'static str {
+        match self {
+            ArmSha::Sha512h | ArmSha::Sha512h2 | ArmSha::Sha512su0 | ArmSha::Sha512su1 => "sha3",
+            _ => "sha2",
+        }
+    }
+}
+
 /// Built-in operations with backend-specific implementations.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Intrinsic {
@@ -104,6 +188,16 @@ pub enum Intrinsic {
         width: Ty,
     },
     X86Fence(X86Fence),
+    /// `(dst, a, b)` or, for `sha256rnds2`, `(dst, a, b, wk)`, all addresses of 16 bytes -> I8:
+    /// when the backend can run the SHA extension instruction here (the target, or the function
+    /// by `#target_features` or an `#asm SHA` block, has it) it stores the result of `op` on
+    /// `a`, `b` (and `wk`) at `dst` and gives 1. Otherwise it stores nothing and gives 0, and
+    /// the caller computes the result with ordinary operations. The interpreter always gives 0.
+    X86Sha(X86Sha),
+    /// `(dst, a, ..)`: the addresses of the destination and of `op.sources()` operands -> I8,
+    /// like [`Intrinsic::X86Sha`] for an Arm SHA instruction: 1 when it ran, 0 when the backend
+    /// or the function's features lack it (the caller then computes the result).
+    ArmSha(ArmSha),
     X86Pause,
     /// One memory-address argument; a cache hint, not a data load or memory fence.
     X86Prefetch(X86Prefetch),
@@ -145,6 +239,9 @@ pub enum Intrinsic {
     USubOverflow,
     SMulOverflow,
     UMulOverflow,
+    /// `(a: I64, b: I64) -> (high: I64, low: I64)`: the full 128-bit product of two unsigned
+    /// 64-bit integers. One widening multiply on native targets.
+    MulWide,
     /// Operations on a float wider than `float64` (`float128`, or C's x87 `long double`), on
     /// values in memory; see `WideOp` for the operands.
     Wide(WideOp, WideFloat),

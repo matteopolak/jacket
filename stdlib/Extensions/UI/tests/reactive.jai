@@ -420,6 +420,47 @@
         free(reader);
     } @test
 
+    freeing_a_signal_unsubscribes_its_readers_and_frees_it :: () {
+        r := start();
+
+        push_reactive(*r);
+        defer pop_reactive();
+        defer free(*r);
+
+        p: Probe;
+        p.a = signal(1);
+        reader := effect(*p, (p: *Probe) {
+            get(p.a);
+            p.runs += 1;
+        });
+
+        free(p.a);
+        flush();
+        expect_equal(p.runs, 1);
+        expect_equal(r.root.owned.count, 1); // only the effect is left in the root scope
+        free(reader);
+    } @test
+
+    freeing_a_memo_unsubscribes_its_readers_and_frees_it :: () {
+        r := start();
+
+        push_reactive(*r);
+        defer pop_reactive();
+        defer free(*r);
+
+        p: Probe;
+        p.a = signal(2);
+        double := memo(*p, (p: *Probe) -> int {
+            return get(p.a) * 2;
+        });
+
+        expect_equal(get(double), 4);
+
+        free(double);
+        expect_equal(p.a.observers.count, 0);
+        expect_equal(r.root.owned.count, 1); // only the signal is left in the root scope
+    } @test
+
     a_memo_that_reads_itself_is_reported :: () {
         r := start();
 

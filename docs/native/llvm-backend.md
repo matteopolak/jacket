@@ -67,6 +67,8 @@ A bounded game2d FunctionAttrs-only control compared one whole module with 30 de
 
 Turns `ByteLookup` and `SignMask` ([intrinsics](../language/intrinsics.md)) into the best instruction the target has, with the same result everywhere. `x86.rs` uses `pshufb` (SSSE3/AVX2/AVX-512BW), `aarch64.rs` uses NEON `tbl1`, `wasm.rs` swizzle, and `generic.rs` is the fallback and reference. Each dispatch tries backends in order; a backend returns `Ok(false)` if it does not apply. `Target::resolve` reads the real CPU name and feature string, so `+x`/`-x` features work. SVE has no backend yet.
 
+`X86Sha` (the x86 SHA instructions of `#asm` and `Extensions/SIMD`) and `ArmSha` (`aarch64.rs`, `llvm.aarch64.crypto.*`, with the `sha2` and `sha3` features) tries `x86::sha` with the function's own target: `Target::extended` applies the procedure's `#target_features` to the machine's, so a procedure with `sha` gets `llvm.x86.sha*` and any other gets `0`, which makes the caller compute the result ([#asm](../compiler/asm.md#sha-instructions)).
+
 `StringCompare` (the SSE4.2 string compares of `#asm`) lowers to a call to `jaic.string_compare.<ctl>.<i|e>`, an internal helper made once per module and control byte from lane-wide vector compares. `ir::string_compare` is the reference both the helper and the interpreter follow. Keep it a call: expanded at each use, the element compares made blocks so long that LLVM's AArch64 code layout and copy propagation passes, which grow with the square of a block's length, took minutes on a few hundred uses.
 
 ## Where LLVM spends its time

@@ -290,26 +290,36 @@ fn settle_for_metaprogram(compiler: &mut Compiler) -> crate::sema::Result<()> {
 /// that needs code the metaprogram adds stays queued and is reported once lowered. A workspace
 /// no metaprogram intercepts has no one to report to, so its bodies are lowered when reached.
 fn lower_for_metaprogram(compiler: &mut Compiler) {
-    if !compiler.epochs.code_may_arrive || typechecked_contents(compiler) == Contents::Nothing {
+    if !compiler.epochs.code_may_arrive || !typechecked_named(compiler) {
         return;
     }
 
     compiler.lower_source_bodies();
 }
 
-/// What `TYPECHECKED` records carry: nothing unless a source names the message, and no
-/// procedure bodies unless a source can read one.
-fn typechecked_contents(compiler: &Compiler) -> Contents {
+/// Whether a source of another workspace names the `TYPECHECKED` message at all.
+fn typechecked_named(compiler: &Compiler) -> bool {
     // Only the sources of the build's other workspaces can read this one's messages.
-    let outside = compiler.src.sources.typechecked_use_outside();
+    compiler.src.sources.typechecked_use_outside() & crate::source::TYPECHECKED_NAMED != 0
+}
 
-    if outside & crate::source::TYPECHECKED_NAMED == 0 {
+/// What `TYPECHECKED` records carry: nothing unless a source names the message, and no
+/// procedure bodies unless checked code of another workspace reads one (`procedure_bodies`,
+/// `all`, `body_or_null`, the nodes under an item, or reflection over their types). It also hands
+/// the export what that code reads of code records, so what only an unread member holds is not
+/// built.
+fn contents_to_export(compiler: &mut Compiler) -> Contents {
+    let reads = compiler.src.sources.node_reads_outside();
+    let contents = if !typechecked_named(compiler) {
         Contents::Nothing
-    } else if outside & crate::source::TYPECHECKED_BODIES != 0 {
+    } else if reads.reads_bodies() {
         Contents::Everything
     } else {
         Contents::WithoutBodies
-    }
+    };
+
+    compiler.set_node_reads(reads);
+    contents
 }
 
 fn file_event(kind: i64, record: i64) -> Event {
@@ -348,7 +358,7 @@ fn export_checked_events(
         file_events.push(file_event(kind, record));
     }
 
-    let contents = typechecked_contents(compiler);
+    let contents = contents_to_export(compiler);
 
     // After the final lowering too: procedure bodies are reported once lowered.
     if matches!(result, Ok(Stage::Checked | Stage::Done))
@@ -390,7 +400,7 @@ fn finish_lowering(
             // Checking what nothing reaches lowered more bodies: they are reported too, as the
             // last TYPECHECKED message.
             if finished.is_ok() && intercepted {
-                let contents = typechecked_contents(compiler);
+                let contents = contents_to_export(compiler);
                 let mut records = Records::lend(&mut shared.borrow_mut().records);
 
                 if let Some(message) = compiler.export_typechecked_with(&mut records, contents) {

@@ -200,6 +200,8 @@ mod operator_literal_operands;
 mod operator_visibility;
 #[path = "overload_defaults.rs"]
 mod overload_defaults;
+#[path = "overload_exact_match.rs"]
+mod overload_exact_match;
 #[path = "overload_literal_fit.rs"]
 mod overload_literal_fit;
 #[path = "overload_near_misses.rs"]

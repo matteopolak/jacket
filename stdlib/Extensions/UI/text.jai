@@ -89,6 +89,10 @@ Text_System :: struct {
     kerning: Table(u64, float); // pair adjustments in device pixels
     atlas: Atlas;
     scale: float = 1; // device pixels per point
+    runs: Table(u64, *Shaped_Run); // strings already shaped, by font, size and text
+    pool: Small_Pool; // where the shaped runs live
+    glyph_lookups: int; // `get_glyph` calls since the system was made, for tests and benches
+    kerning_lookups: int; // `pair_kerning` calls that reached the cache
 }
 
 // Open the font file at `path` into the next slot. Returns false when it cannot be read or parsed.
@@ -145,6 +149,7 @@ load_font_data :: (text: *Text_System, data: string, name: string = "") -> bool 
     }
 
     array_add(*text.fonts, font);
+    clear_runs(text);
 
     return true;
 }
@@ -163,6 +168,7 @@ load_font_data :: (text: *Text_System, data: string, name: string = "") -> bool 
 // ```
 add_synthetic_font :: (text: *Text_System) {
     array_add(*text.fonts, New(Font));
+    clear_runs(text);
 }
 
 #scope_export
@@ -269,6 +275,7 @@ release_fonts_from :: (text: *Text_System, first: int) {
         font := text.fonts[text.fonts.count - 1];
 
         text.fonts.count -= 1;
+        clear_runs(text);
 
         if font.face FT_Done_Face(font.face);
 
@@ -297,6 +304,9 @@ free :: (text: *Text_System) {
     deinit(*text.glyphs);
     deinit(*text.metrics);
     deinit(*text.kerning);
+    clear_runs(text);
+    deinit(*text.runs);
+    pool_release(*text.pool);
     array_free(text.atlas.pixels);
     text.* = .{};
 }
@@ -313,6 +323,7 @@ free :: (text: *Text_System) {
 // ```
 set_scale :: (text: *Text_System, scale: float) {
     text.scale = max(scale, 0.25);
+    clear_runs(text);
 }
 
 // Ascent, descent and line height of a font slot at `size` points.
@@ -398,6 +409,8 @@ pair_kerning :: (text: *Text_System, left: u32, right: u32, style: Text_Style) -
 
     pixels := pixel_size(text, style.size);
     if pixels > 65535 return 0;
+
+    text.kerning_lookups += 1;
 
     key := (cast(u64) pixels << 42) | ((cast(u64) left) << 21) | cast(u64) right;
     cached := table_find_pointer(*text.kerning, key);
@@ -519,6 +532,8 @@ index_at_x :: (text: *Text_System, string_to_measure: string, style: Text_Style,
 // - slot: which font to prefer.
 // - size: the font size in points.
 get_glyph :: (text: *Text_System, code: u32, slot: Font_Slot, size: float) -> Glyph {
+    text.glyph_lookups += 1;
+
     index := font_index(text, slot);
     pixels := pixel_size(text, size);
 
@@ -541,6 +556,7 @@ reset_atlas_if_full :: (text: *Text_System) -> bool {
     if !text.atlas.full return false;
 
     table_reset(*text.glyphs);
+    clear_runs(text);
     array_reset(*text.atlas.pixels);
     text.atlas.pen_x = 0;
     text.atlas.pen_y = 0;
@@ -653,3 +669,165 @@ SYNTHETIC_ASCENT :: 0.8;
 SYNTHETIC_DESCENT :: 0.2;
 SYNTHETIC_ADVANCE :: 0.6;
 SYNTHETIC_LINE_HEIGHT :: 1.25;
+
+#scope_module
+
+// A string laid out once: where each visible glyph goes and how wide the whole is. Measuring a node
+// and drawing it both read one, so each glyph and kerning pair is looked up once per string, not
+// once per use.
+Shaped_Glyph :: struct {
+    x: float; // from the start of the string, in points
+    glyph: Glyph;
+}
+
+Shaped_Run :: struct {
+    text: string; // a copy; the run is looked up by a hash of it
+    font: Font_Slot;
+    size: float;
+    width: float; // as `text_width` measures it
+    drawn: float; // how far drawing moves the pen
+    glyphs: [..] Shaped_Glyph;
+}
+
+TEXT_RUNS_MAX :: 32768; // runs kept; the cache starts over when it is full
+TEXT_RUN_BYTES_MAX :: 256; // longer strings are shaped for one use and not kept
+
+// The run for `string` in `style`: from the cache, or shaped now. A string too long to keep gets a
+// run in temporary storage. The run is good until the cache is next cleared, so use it at once.
+shaped_run :: (text: *Text_System, string_to_shape: string, style: Text_Style) -> *Shaped_Run {
+    keep := string_to_shape.count <= TEXT_RUN_BYTES_MAX;
+    key: u64;
+
+    if keep {
+        key = run_key(string_to_shape, style);
+        found := table_find_pointer(*text.runs, key);
+
+        if found {
+            run := found.*;
+            if run.text == string_to_shape && run.font == style.font && run.size == style.size return run;
+        }
+    }
+
+    run: *Shaped_Run;
+
+    if keep {
+        run = pool_new(*text.pool, Shaped_Run);
+        run.glyphs.allocator = pool_allocator(*text.pool);
+
+        copy := cast(*u8) pool_take(*text.pool, string_to_shape.count);
+
+        memcpy(copy, string_to_shape.data, string_to_shape.count);
+        run.text = .{ string_to_shape.count, copy };
+    } else {
+        run = cast(*Shaped_Run) alloc(size_of(Shaped_Run), temp);
+        Initialize(run);
+        run.glyphs.allocator = temp;
+        run.text = string_to_shape;
+    }
+
+    run.font = style.font;
+    run.size = style.size;
+    shape(text, run, string_to_shape, style);
+
+    if keep {
+        old := table_find_pointer(*text.runs, key);
+        if old free_run(old.*);
+        else if text.runs.count >= TEXT_RUNS_MAX {
+            clear_runs(text);
+        }
+
+        table_set(*text.runs, key, run);
+    }
+
+    return run;
+} @jailint_allow(float_equality) // a run belongs to exactly the size it was shaped at
+
+shape :: (text: *Text_System, run: *Shaped_Run, string_to_shape: string, style: Text_Style) {
+    pen := 0.0;
+    total := 0.0;
+    previous: u32;
+    i := 0;
+
+    font := text.fonts[font_index(text, style.font)];
+    real := font && font.face;
+
+    while i < string_to_shape.count {
+        code, size := decode_at(string_to_shape, i);
+
+        i += size;
+
+        kern := pair_kerning(text, previous, code, style);
+
+        previous = code;
+
+        pen += kern;
+        total += kern;
+
+        if code == #char "\t" {
+            tab := 4 * glyph_advance(text, #char " ", style);
+            pen += tab;
+            total += tab;
+            continue;
+        }
+
+        if code < 32 {
+            total += glyph_advance(text, code, style);
+            continue;
+        }
+
+        glyph := get_glyph(text, code, style.font, style.size);
+        advance := ifx real then glyph.advance / text.scale else style.size * SYNTHETIC_ADVANCE;
+
+        total += advance;
+
+        if glyph.visible array_add(*run.glyphs, .{ x = pen, glyph = glyph });
+
+        pen += advance;
+    }
+
+    run.width = total;
+    run.drawn = pen;
+}
+
+run_key :: (s: string, style: Text_Style) -> u64 {
+    hash: u64 = 14695981039346656037;
+
+    for 0..s.count - 1 {
+        hash = (hash ^ s.data[it]) * 1099511628211;
+    }
+
+    hash = (hash ^ cast(u64) style.font) * 1099511628211;
+    size := style.size;
+
+    hash = (hash ^ cast(u64) (cast(*u32) *size).*) * 1099511628211;
+
+    return hash;
+}
+
+free_run :: (run: *Shaped_Run) {
+    pool_free(run.text.data);
+    array_free(run.glyphs);
+    pool_free(run);
+}
+
+// Forget every shaped run. Called when something a run depends on changes: the fonts, the scale or
+// the glyph atlas.
+clear_runs :: (text: *Text_System) {
+    for text.runs free_run(it);
+    table_reset(*text.runs);
+}
+
+#scope_export
+
+// Width of `string_to_measure` in points, from the cache of shaped runs: the same number as
+// `text_width`, looked up once per string, font and size instead of per glyph.
+//
+// ```jai
+// ui := headless();
+// defer free(*ui);
+// style := Text_Style.{ size = 10 };
+// assert(shaped_width(*ui.text, "abcde", style) == text_width(*ui.text, "abcde", style));
+// ```
+shaped_width :: (text: *Text_System, string_to_measure: string, style: Text_Style) -> float {
+    return shaped_run(text, string_to_measure, style).width;
+}

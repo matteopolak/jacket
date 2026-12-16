@@ -184,13 +184,14 @@ label :: (text: string, options: Text_Options = .{}) -> *Node {
 
     node := widget(.TEXT, .TEXT, style);
 
+    // Its text names it, so it keeps no copy as a label (see `label_of`).
     set_text(node, text);
-    set_label(node, text);
 
     look := scoped_new(Text_Look);
+    look.node = node;
     look.options = options;
-    bind(node, look, (look: *Text_Look, node: *Node) {
-        set_text_style(node, resolve_text(look.options));
+    effect(look, (look: *Text_Look) {
+        set_text_style(look.node, resolve_text(look.options));
     });
 
     return node;
@@ -233,7 +234,6 @@ label :: (data: *$D, text: (*D) -> string, options: Text_Options = .{}) -> *Node
     effect(b, (b: *Text_Bind) {
         text := b.text(b.data);
         set_text(b.node, text);
-        set_label(b.node, text);
     });
 
     return node;
@@ -874,6 +874,7 @@ tab_node :: (text: string, active: Flag, dirty: Flag, options: Tab_Options) -> *
 }
 
 Text_Look :: struct {
+    node: *Node;
     options: Text_Options;
 }
 

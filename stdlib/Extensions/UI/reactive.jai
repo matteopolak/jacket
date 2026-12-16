@@ -60,6 +60,7 @@ Reactive :: struct {
     flush_id: int;
     outers: [PUSH_DEPTH] *Reactive; // what was current at each `push_reactive`, innermost last
     pushed: int;
+    pool: Small_Pool; // where cells, and the arrays they own, are made
 }
 
 #add_context reactive: *Reactive;
@@ -143,6 +144,8 @@ free :: (reactive: *Reactive) {
     outers := reactive.outers;
     pushed := reactive.pushed;
 
+    pool_release(*reactive.pool);
+
     reactive.* = .{};
     reactive.outers = outers;
     reactive.pushed = pushed;
@@ -168,7 +171,7 @@ signal :: (value: $T, name: string = "") -> *Signal(T) {
 
     assert(r != null, "signal needs a current Reactive: call push_reactive first");
 
-    s := New(Signal(T));
+    s := pool_new(*r.pool, Signal(T));
 
     adopt(r, s, .SIGNAL, name);
     assign(*s.value, value);
@@ -253,7 +256,7 @@ memo :: (data: *$D, fn: (*D) -> $T, name: string = "") -> *Memo(T) {
 
     assert(r != null, "memo needs a current Reactive: call push_reactive first");
 
-    m := New(Memo(T));
+    m := pool_new(*r.pool, Memo(T));
 
     adopt(r, m, .MEMO, name);
     m.state = .DIRTY;
@@ -328,7 +331,7 @@ effect :: (data: *$D, fn: (*D), name: string = "") -> *Effect {
 
     assert(r != null, "effect needs a current Reactive: call push_reactive first");
 
-    e := New(Effect);
+    e := pool_new(*r.pool, Effect);
 
     adopt(r, e, .EFFECT, name);
     e.state = .DIRTY;
@@ -365,7 +368,7 @@ scope :: (name: string = "") -> *Scope {
 
     assert(r != null, "scope needs a current Reactive: call push_reactive first");
 
-    s := New(Scope);
+    s := pool_new(*r.pool, Scope);
 
     adopt(r, s, .SCOPE, name);
 
@@ -429,6 +432,44 @@ free :: (s: *Scope) {
     dispose_cell(s);
 }
 
+// Free a signal before its scope does. Whatever read it stops depending on it.
+//
+// ```jai
+// reactive: Reactive;
+// push_reactive(*reactive);
+// defer pop_reactive();
+// defer free(*reactive);
+//
+// count := signal(1);
+// free(count);
+// ```
+free :: (s: *Signal($T)) {
+    dispose_cell(s);
+}
+
+// Free a memo before its scope does. Whatever read it stops depending on it, and it stops
+// depending on what it read.
+//
+// ```jai
+// reactive: Reactive;
+// push_reactive(*reactive);
+// defer pop_reactive();
+// defer free(*reactive);
+//
+// base := signal(2);
+// Source :: struct {
+//     base: *Signal(int);
+// }
+// source := Source.{ base };
+// double := memo(*source, (s: *Source) -> int {
+//     return get(s.base) * 2;
+// });
+// free(double);
+// ```
+free :: (m: *Memo($T)) {
+    dispose_cell(m);
+}
+
 // Free an effect and everything it created on its last run. It does not run again.
 //
 // ```jai
@@ -488,11 +529,11 @@ on_cleanup :: (data: *$D, proc: (*D)) {
 // counter.* += 1;
 // ```
 scoped_new :: ($T: Type) -> *T {
-    item := New(T);
+    item := pool_new(*context.reactive.pool, T);
     erased: *void = item;
 
     on_cleanup(erased, (item: *void) {
-        free(item);
+        pool_free(item);
     });
 
     return item;
@@ -647,7 +688,7 @@ create_root_scope :: () -> *Scope {
     r := context.reactive;
     r.root.reactive = r;
 
-    s := New(Scope);
+    s := pool_new(*r.pool, Scope);
     s.kind = .SCOPE;
     s.reactive = r;
     s.owner = *r.root;
@@ -670,7 +711,7 @@ EFFECT_RUN_LIMIT :: 32;
 
 create_watch :: (data: *$D, fn: (*D)) -> *Watch {
     r := context.reactive;
-    w := New(Watch);
+    w := pool_new(*r.pool, Watch);
 
     // A watch belongs to the node that tracks with it, which disposes it.
     w.kind = .WATCH;
@@ -683,14 +724,19 @@ create_watch :: (data: *$D, fn: (*D)) -> *Watch {
     return w;
 }
 
+// What was read becomes `previous`; the memory `previous` held is reused to record the next run.
+swap_sources :: (cell: *Cell) {
+    spare := cell.previous;
+    cell.previous = cell.sources;
+    cell.sources = spare;
+    cell.sources.count = 0;
+}
+
 watch_begin :: (w: *Watch) {
     r := w.reactive;
 
     w.state = .CLEAN;
-    w.previous = w.sources;
-    empty: [..] *Cell;
-
-    w.sources = empty;
+    swap_sources(w);
     w.saved = r.current;
     r.current = w;
 }
@@ -706,6 +752,13 @@ adopt :: (r: *Reactive, cell: *Cell, kind: Cell_Kind, name: string) {
     cell.kind = kind;
     cell.reactive = r;
     cell.name = name;
+    allocator := pool_allocator(*r.pool);
+
+    cell.owned.allocator = allocator;
+    cell.cleanups.allocator = allocator;
+    cell.sources.allocator = allocator;
+    cell.previous.allocator = allocator;
+    cell.observers.allocator = allocator;
     cell.owner = owner_of(r);
     cell.depth = cell.owner.depth + 1;
     array_add(*cell.owner.owned, cell);
@@ -768,7 +821,7 @@ dispose_cell :: (cell: *Cell) {
     array_free(cell.sources);
     array_free(cell.observers);
     array_free(cell.previous);
-    if !cell.embedded free(cast(*void) cell);
+    if !cell.embedded pool_free(cell);
 }
 
 dispose_contents :: (cell: *Cell) {
@@ -812,7 +865,7 @@ finish_tracking :: (cell: *Cell) {
         if !array_find(cell.sources, old) remove_value(*old.observers, cell);
     }
 
-    array_reset(*cell.previous);
+    array_reset_keeping_memory(*cell.previous);
 }
 
 mark :: (r: *Reactive, cell: *Cell, state: Cell_State) {
@@ -885,10 +938,7 @@ recompute :: (r: *Reactive, cell: *Cell) {
 
     dispose_contents(cell);
 
-    cell.previous = cell.sources;
-    empty: [..] *Cell;
-
-    cell.sources = empty;
+    swap_sources(cell);
 
     outer_current := r.current;
     outer_owner := r.owner;

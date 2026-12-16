@@ -353,6 +353,8 @@ impl Sched {
 pub(in crate::interp) struct Shared {
     pub(super) sched: Mutex<Sched>,
     pub(super) cv: Condvar,
+    /// Raised while a thread waits for the baton (`Interp::baton_wanted`).
+    pub(super) wanted: std::sync::Arc<std::sync::atomic::AtomicBool>,
 }
 
 #[cfg(test)]

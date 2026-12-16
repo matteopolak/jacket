@@ -25,7 +25,7 @@ Text_Edit :: struct {
     goal_x: float = -1; // x position vertical movement tries to keep; -1 when not set
     scroll_x: float; // how far the view is scrolled, in points
     scroll_y: float;
-    single_line: bool; // Enter is "submit" and line breaks are not accepted
+    single_line: bool; // line breaks are refused, whichever widget shows this edit
     dragging: bool; // a mouse drag is selecting
     follow_version: int; // the buffer version and caret the view last scrolled to show
     follow_cursor: int = -1;
@@ -102,6 +102,7 @@ Editor_Options :: struct {
     tab_width: int = 4;
     on_change: Handler; // runs after the user's typing, pasting or undo changed the text
     on_submit: Handler; // runs when Enter is pressed in a text field
+    single_line: bool; // behave as a field: Enter submits and line breaks are refused; `text_field` sets it
 }
 
 // Release the text and its history.
@@ -354,13 +355,18 @@ select_all :: (edit: *Text_Edit) {
 // assert(contents(*edit) == "bye");
 // ```
 insert_text :: (edit: *Text_Edit, text: string) {
+    insert_filtered(edit, text, edit.single_line);
+}
+
+// Insert `text` in place of the selection, without its line breaks when `single_line`.
+insert_filtered :: (edit: *Text_Edit, text: string, single_line: bool) {
     defer touch(edit);
     if !text.count && !has_selection(edit) return;
 
     start, end := selection_range(edit);
     insertion := text;
 
-    if edit.single_line insertion = without_breaks(text);
+    if single_line insertion = without_breaks(text);
 
     if end > start {
         replace(*edit.buffer, start, end - start, insertion);
@@ -769,6 +775,7 @@ Key_Result :: struct {
 handle_key :: (ui: *UI_State, edit: *Text_Edit, event: Input_Event, style: Text_Style, options: Editor_Options, page_lines: int) -> Key_Result {
     result: Key_Result;
     version := edit.buffer.version;
+    single := edit.single_line || options.single_line;
 
     if event.kind == .COMPOSITION {
         result.handled = true;
@@ -782,7 +789,7 @@ handle_key :: (ui: *UI_State, edit: *Text_Edit, event: Input_Event, style: Text_
 
         if event.commit {
             if was_composing begin_group(*edit.buffer);
-            insert_text(edit, event.composition);
+            insert_filtered(edit, event.composition, single);
             if was_composing end_group(*edit.buffer);
         } else if !event.cancel {
             edit.composition = copy_string(event.composition);
@@ -813,7 +820,7 @@ handle_key :: (ui: *UI_State, edit: *Text_Edit, event: Input_Event, style: Text_
         buffer: [4] u8;
         n := Utf8.encode(event.character, buffer.data);
 
-        insert_text(edit, string.{ n, buffer.data });
+        insert_filtered(edit, string.{ n, buffer.data }, single);
         result.handled = true;
         result.changed = edit.buffer.version != version;
 
@@ -836,11 +843,11 @@ handle_key :: (ui: *UI_State, edit: *Text_Edit, event: Input_Event, style: Text_
             move_by(edit, ifx line_unit then Edit_Unit.LINE else (ifx word then Edit_Unit.WORD else Edit_Unit.CHARACTER), 1, extend);
         case .ARROW_UP;
             if mac && mods.super move_by(edit, .DOCUMENT, -1, extend);
-            else if edit.single_line move_by(edit, .DOCUMENT, -1, extend);
+            else if single move_by(edit, .DOCUMENT, -1, extend);
             else move_vertically(ui, edit, -1, style, extend);
         case .ARROW_DOWN;
             if mac && mods.super move_by(edit, .DOCUMENT, 1, extend);
-            else if edit.single_line move_by(edit, .DOCUMENT, 1, extend);
+            else if single move_by(edit, .DOCUMENT, 1, extend);
             else move_vertically(ui, edit, 1, style, extend);
         case .PAGE_UP;
             move_vertically(ui, edit, -page_lines, style, extend);
@@ -859,13 +866,13 @@ handle_key :: (ui: *UI_State, edit: *Text_Edit, event: Input_Event, style: Text_
 
             delete_by(edit, ifx word then Edit_Unit.WORD else Edit_Unit.CHARACTER, 1);
         case .ENTER;
-            if edit.single_line {
+            if single {
                 result.submitted = true;
             } else if !options.read_only {
                 insert_newline(edit);
             }
         case .TAB;
-            if edit.single_line || options.read_only {
+            if single || options.read_only {
                 result.handled = false;
             } else {
                 insert_tab(edit, options.tab_width);
@@ -883,7 +890,7 @@ handle_key :: (ui: *UI_State, edit: *Text_Edit, event: Input_Event, style: Text_
                     case cast(Key_Code) #char "A"; select_all(edit);
                     case cast(Key_Code) #char "C"; copy_selection(ui, edit);
                     case cast(Key_Code) #char "X"; if !options.read_only cut_selection(ui, edit);
-                    case cast(Key_Code) #char "V"; if !options.read_only paste_clipboard(ui, edit);
+                    case cast(Key_Code) #char "V"; if !options.read_only paste_clipboard(ui, edit, single);
                     case cast(Key_Code) #char "Z";
                         if mods.shift redo_edit(edit);
                         else undo_edit(edit);
@@ -937,6 +944,7 @@ cut_selection :: (ui: *UI_State, edit: *Text_Edit) {
 //
 // - ui: the UI whose clipboard hooks and text measuring to use.
 // - edit: the text being edited.
+// - single_line: drop the clipboard's line breaks, as a text field does.
 //
 // ```jai,no_run
 // edit: Text_Edit;
@@ -945,10 +953,10 @@ cut_selection :: (ui: *UI_State, edit: *Text_Edit) {
 // defer free(*ui);
 // paste_clipboard(*ui, *edit); // inserts the clipboard text at the caret
 // ```
-paste_clipboard :: (ui: *UI_State, edit: *Text_Edit) {
+paste_clipboard :: (ui: *UI_State, edit: *Text_Edit, single_line: bool = false) {
     if !ui.hooks.clipboard_get return;
     text := ui.hooks.clipboard_get();
-    if text.count insert_text(edit, text);
+    if text.count insert_filtered(edit, text, edit.single_line || single_line);
 }
 
 // Replace the marks drawn over the text: search results, diagnostics, matching brackets. The editor
@@ -993,7 +1001,6 @@ set_marks :: (edit: *Text_Edit, marks: [] Text_Mark) {
 // assert(find_role(*ui, .TEXT_EDITOR) != null);
 // ```
 text_editor :: (edit: *Text_Edit, options: Editor_Options = .{}) -> *Node {
-    edit.single_line = false;
     return edit_widget(edit, options, .TEXT_EDITOR);
 }
 
@@ -1022,8 +1029,8 @@ text_editor :: (edit: *Text_Edit, options: Editor_Options = .{}) -> *Node {
 // assert(contents(*name) == "Ada");
 // ```
 text_field :: (edit: *Text_Edit, options: Editor_Options = .{}) -> *Node {
-    edit.single_line = true;
     opts := options;
+    opts.single_line = true;
     opts.font = .SANS;
     opts.line_numbers = false;
 

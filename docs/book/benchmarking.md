@@ -200,6 +200,7 @@ The top level holds `schema`, `os`, `cpu`, `confidence_level`, `noise_threshold_
 | `r_squared`, `outliers` | fit quality; counts as `high_mild`, `high_severe`, `low_mild`, `low_severe` |
 | `mb_per_s`, `items_per_s` | throughput, when set |
 | `allocs_per_iteration`, `alloc_bytes_per_iteration` | allocations per iteration |
+| `instructions_per_iteration`, `instructions_error` | instructions per iteration, for a benchmark that called `count_instructions(b)`; `null` and the reason when the machine cannot count them |
 | `paused` | the benchmark pauses its clock inside the loop |
 | `sample_iterations`, `sample_ns` | the raw samples |
 | `baseline` | with `--baseline`: `change` (a fraction), `change_percent`, `p_value`, `verdict` |

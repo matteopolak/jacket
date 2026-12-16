@@ -157,6 +157,14 @@ fn assign_op(op: ast::AssignOp) -> i64 {
 }
 
 impl Exporter<'_> {
+    /// Whether checked compile-time code can read the member `field` of the code record `record`
+    /// (always, outside a TYPECHECKED message).
+    pub(super) fn reads(&self, record: &str, field: &str) -> bool {
+        self.c
+            .as_deref()
+            .is_none_or(|c| c.meta.export.reads(record, field))
+    }
+
     fn eval_type(&mut self, expr: &ast::Expr) -> Option<TypeId> {
         if self.unbound_params > 0 {
             return None;

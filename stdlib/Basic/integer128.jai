@@ -221,24 +221,16 @@ operator >> :: (a: S128, count: s64) -> S128 #no_aoc {
     return .{ (a.low >> count) | (cast,no_check(u64) a.high << (64 - count)), a.high >> count };
 }
 
-// Multiplies two 64-bit numbers without losing the top half: the 128-bit product comes back as `high` and `low`.
+// Multiplies two 64-bit numbers without losing the top half: the 128-bit product comes back as `high` and `low`. This is
+// one widening multiply on every target (`umulh` and `mul` on arm64, `mul` on x86-64), and the interpreter computes it with
+// a 128-bit product.
 //
 // ```jai
 // high, low := multiply_64bits_with_overflow(0xffffffffffffffff, 2);
 // assert(high == 1 && low == 0xfffffffffffffffe);
 // ```
 // Sources: [@wz-wahffle/n64, src/cpu-instrs.jai:147], [@lunatoid/rematch, modules/Rematch/match.jai:856], [@daseinphaos/rematch, modules/Rematch/match.jai:915]
-multiply_64bits_with_overflow :: (a: u64, b: u64) -> (high: u64, low: u64) #no_aoc {
-    a0 := a & 0xffffffff;
-    a1 := a >> 32;
-    b0 := b & 0xffffffff;
-    b1 := b >> 32;
-    w0 := a0 * b0;
-    t := a1 * b0 + (w0 >> 32);
-    w1 := (t & 0xffffffff) + a0 * b1;
-
-    return a1 * b1 + (t >> 32) + (w1 >> 32), (w1 << 32) | (w0 & 0xffffffff);
-}
+multiply_64bits_with_overflow :: (a: u64, b: u64) -> (high: u64, low: u64) #intrinsic;
 
 // Widens an unsigned integer (`u8` to `u64`) to a `U128`.
 //

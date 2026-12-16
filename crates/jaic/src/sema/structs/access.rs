@@ -257,6 +257,11 @@ impl Compiler {
             self.find_member_in(target, name, span, &mut Vec::new())?
         {
             let a = self.apply_path(f, addr, &path);
+
+            if let Some((s, index)) = origin {
+                self.note_member_read(s, index);
+            }
+
             let parameters = origin
                 .and_then(|origin| self.pr.callable_fields.get(&origin))
                 .cloned();

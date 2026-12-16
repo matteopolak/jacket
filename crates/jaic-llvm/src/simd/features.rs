@@ -27,9 +27,15 @@ pub(crate) enum Feature {
     Avx512f,
     Avx512bw,
     Avx512vbmi,
+    /// The SHA-1 and SHA-256 instructions (`sha256rnds2`, ...).
+    Sha,
     Neon,
     Sve,
     Sve2,
+    /// The SHA-1 and SHA-256 instructions (`sha256h`, ...).
+    Sha2,
+    /// The SHA-512 and SHA-3 instructions (`sha512h`, ...).
+    Sha3,
     Simd128,
     RelaxedSimd,
 }
@@ -56,7 +62,7 @@ impl Family {
 }
 
 impl Feature {
-    const ALL: [Feature; 14] = [
+    const ALL: [Feature; 17] = [
         Feature::Sse2,
         Feature::Ssse3,
         Feature::Sse41,
@@ -66,9 +72,12 @@ impl Feature {
         Feature::Avx512f,
         Feature::Avx512bw,
         Feature::Avx512vbmi,
+        Feature::Sha,
         Feature::Neon,
         Feature::Sve,
         Feature::Sve2,
+        Feature::Sha2,
+        Feature::Sha3,
         Feature::Simd128,
         Feature::RelaxedSimd,
     ];
@@ -85,9 +94,12 @@ impl Feature {
             Feature::Avx512f => "avx512f",
             Feature::Avx512bw => "avx512bw",
             Feature::Avx512vbmi => "avx512vbmi",
+            Feature::Sha => "sha",
             Feature::Neon => "neon",
             Feature::Sve => "sve",
             Feature::Sve2 => "sve2",
+            Feature::Sha2 => "sha2",
+            Feature::Sha3 => "sha3",
             Feature::Simd128 => "simd128",
             Feature::RelaxedSimd => "relaxed-simd",
         }
@@ -103,8 +115,11 @@ impl Feature {
             | Feature::Avx2
             | Feature::Avx512f
             | Feature::Avx512bw
-            | Feature::Avx512vbmi => Family::X86,
-            Feature::Neon | Feature::Sve | Feature::Sve2 => Family::Aarch64,
+            | Feature::Avx512vbmi
+            | Feature::Sha => Family::X86,
+            Feature::Neon | Feature::Sve | Feature::Sve2 | Feature::Sha2 | Feature::Sha3 => {
+                Family::Aarch64
+            }
             Feature::Simd128 | Feature::RelaxedSimd => Family::Wasm,
         }
     }
@@ -120,6 +135,8 @@ impl Feature {
             Feature::Avx512f => Some(Feature::Avx2),
             Feature::Avx512bw => Some(Feature::Avx512f),
             Feature::Avx512vbmi => Some(Feature::Avx512bw),
+            Feature::Sha => Some(Feature::Sse2),
+            Feature::Sha3 => Some(Feature::Sha2),
             Feature::Sve2 => Some(Feature::Sve),
             Feature::RelaxedSimd => Some(Feature::Simd128),
             _ => None,
@@ -162,6 +179,27 @@ impl FeatureSet {
     }
 }
 
+impl FeatureSet {
+    /// Applies each `+x` and `-x` of the LLVM feature string `features` of `family`, in order;
+    /// names of other families and unknown names are skipped.
+    fn apply(&mut self, family: Family, features: &str) {
+        for item in features.split(',') {
+            let item = item.trim();
+            let (on, name) = match (item.strip_prefix('+'), item.strip_prefix('-')) {
+                (Some(n), _) => (true, n),
+                (_, Some(n)) => (false, n),
+                _ => continue,
+            };
+
+            match Feature::from_name(name) {
+                Some(f) if f.family() == family && on => self.enable(f),
+                Some(f) if f.family() == family => self.disable(f),
+                _ => {}
+            }
+        }
+    }
+}
+
 /// What the target machine has: its architecture family and vector features.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct Target {
@@ -183,26 +221,29 @@ impl Target {
             set.enable(f);
         }
 
-        for item in features.split(',') {
-            let item = item.trim();
-            let (on, name) = match (item.strip_prefix('+'), item.strip_prefix('-')) {
-                (Some(n), _) => (true, n),
-                (_, Some(n)) => (false, n),
-                _ => continue,
-            };
-
-            match Feature::from_name(name) {
-                Some(f) if f.family() == family && on => set.enable(f),
-                Some(f) if f.family() == family => set.disable(f),
-                _ => {}
-            }
+        if family == Family::X86 && x86_cpu_has_sha(cpu) {
+            set.enable(Feature::Sha);
         }
+
+        // The Apple cores from the M1 have the SHA-512 and SHA-3 instructions, and so SHA-256.
+        if family == Family::Aarch64 && cpu.starts_with("apple-m") {
+            set.enable(Feature::Sha3);
+        }
+
+        set.apply(family, features);
 
         Target {
             family,
             features: set,
             big_endian: matches!(arch, Arch::S390x | Arch::PowerPc64),
         }
+    }
+
+    /// This machine with the items of the LLVM feature string `extra` (`+sha`, `-avx2`) applied,
+    /// as for a function declared `#target_features`.
+    pub(crate) fn extended(mut self, extra: &str) -> Target {
+        self.features.apply(self.family, extra);
+        self
     }
 
     pub(crate) fn has(self, f: Feature) -> bool {
@@ -229,6 +270,7 @@ fn known_extra(family: Family, name: &str) -> bool {
         "pclmul",
         "aes",
         "gfni",
+        "sha",
         "avx512f",
         "avx512bw",
         "avx512vl",
@@ -241,7 +283,8 @@ fn known_extra(family: Family, name: &str) -> bool {
     ];
 
     const AARCH64: &[&str] = &[
-        "neon", "sve", "sve2", "crc", "aes", "sha2", "dotprod", "i8mm", "bf16", "lse", "fp16",
+        "neon", "sve", "sve2", "crc", "aes", "sha2", "sha3", "dotprod", "i8mm", "bf16", "lse",
+        "fp16",
     ];
 
     const WASM: &[&str] = &["simd128", "relaxed-simd"];
@@ -283,6 +326,41 @@ pub(crate) fn function_features(arch: Arch, base: &str, extra: &str) -> Option<S
     }
 
     any.then_some(all)
+}
+
+/// Whether the LLVM x86 CPU `cpu` has the SHA extensions (the Atom line from Goldmont, Ice Lake
+/// and later Intel cores, and Zen). `native` needs no entry: its feature string lists `+sha`.
+fn x86_cpu_has_sha(cpu: &str) -> bool {
+    let cpu = cpu.to_ascii_lowercase();
+
+    cpu.starts_with("znver")
+        || [
+            "goldmont",
+            "goldmont-plus",
+            "tremont",
+            "gracemont",
+            "cannonlake",
+            "icelake-client",
+            "icelake-server",
+            "tigerlake",
+            "rocketlake",
+            "sapphirerapids",
+            "emeraldrapids",
+            "graniterapids",
+            "graniterapids-d",
+            "diamondrapids",
+            "alderlake",
+            "raptorlake",
+            "meteorlake",
+            "arrowlake",
+            "arrowlake-s",
+            "lunarlake",
+            "pantherlake",
+            "sierraforest",
+            "grandridge",
+            "clearwaterforest",
+        ]
+        .contains(&cpu.as_str())
 }
 
 /// The vector features a named CPU has, beyond the architecture's baseline (SSE2 on x86-64,
@@ -448,6 +526,33 @@ mod tests {
         assert!(x86("icelake-client", "").has(Feature::Avx512vbmi));
         assert!(!x86("sandybridge", "").has(Feature::Avx2));
         assert!(x86("sandybridge", "").has(Feature::Ssse3));
+    }
+
+    #[test]
+    fn sha_extensions_come_from_the_cpu_or_the_feature_string() {
+        assert!(!x86("x86-64", "").has(Feature::Sha));
+        assert!(!x86("skylake", "").has(Feature::Sha));
+        assert!(x86("znver2", "").has(Feature::Sha));
+        assert!(x86("icelake-client", "").has(Feature::Sha));
+        assert!(x86("goldmont", "").has(Feature::Sha));
+        assert!(x86("x86-64", "+sha").has(Feature::Sha));
+        assert!(!x86("znver2", "-sha").has(Feature::Sha));
+        // A function's `#target_features` add to the machine's.
+        assert!(x86("x86-64", "").extended("+sha").has(Feature::Sha));
+        assert!(!x86("x86-64", "").extended("+sha,-sha").has(Feature::Sha));
+        assert!(!Target::resolve(Arch::Aarch64, "", "+sha").has(Feature::Sha));
+
+        let arm = |cpu, features| Target::resolve(Arch::Aarch64, cpu, features);
+
+        assert!(!arm("generic", "").has(Feature::Sha2));
+        assert!(
+            arm("generic", "+sha2").has(Feature::Sha2)
+                && !arm("generic", "+sha2").has(Feature::Sha3)
+        );
+        assert!(arm("generic", "+sha3").has(Feature::Sha2));
+        assert!(arm("apple-m1", "").has(Feature::Sha3));
+        assert!(!arm("apple-m1", "-sha2").has(Feature::Sha3));
+        assert!(!x86("x86-64", "+sha2").has(Feature::Sha2));
     }
 
     #[test]

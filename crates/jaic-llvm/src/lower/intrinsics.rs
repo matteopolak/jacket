@@ -17,12 +17,24 @@ use super::{Backend, R};
 
 impl<'ctx> Backend<'ctx, '_> {
     /// What the SIMD intrinsics (`ByteLookup`, `SignMask`) lower through: see `simd`.
-    fn simd_cx(&self) -> crate::simd::Cx<'_, 'ctx> {
+    fn simd_cx<'a>(&'a self, st: &'a FnState<'ctx>) -> crate::simd::Cx<'a, 'ctx> {
         crate::simd::Cx {
             ctx: self.ctx,
             builder: &self.builder,
             module: self.module,
-            target: &self.simd,
+            target: &st.target,
+        }
+    }
+
+    /// What the target machine has, with the `#target_features` of `func` applied.
+    pub(super) fn function_target(&self, func: &jaic::ir::Func) -> crate::simd::Target {
+        match func
+            .target_features
+            .as_deref()
+            .and_then(|extra| crate::simd::function_features(self.arch, "", extra))
+        {
+            Some(extra) => self.simd.extended(&extra),
+            None => self.simd,
         }
     }
 
@@ -73,7 +85,8 @@ impl<'ctx> Backend<'ctx, '_> {
             | Intrinsic::SSubOverflow
             | Intrinsic::USubOverflow
             | Intrinsic::SMulOverflow
-            | Intrinsic::UMulOverflow => self.intrinsic_math(st, op, args, want),
+            | Intrinsic::UMulOverflow
+            | Intrinsic::MulWide => self.intrinsic_math(st, op, args, want),
             Intrinsic::ReturnAddress
             | Intrinsic::CpuId
             | Intrinsic::X86Xgetbv
@@ -102,13 +115,13 @@ impl<'ctx> Backend<'ctx, '_> {
             Intrinsic::ByteLookup(width) => {
                 let (dst, table, idx) = (ptr_arg(0)?, ptr_arg(1)?, ptr_arg(2)?);
 
-                crate::simd::byte_lookup(&self.simd_cx(), width, dst, table, idx)?;
+                crate::simd::byte_lookup(&self.simd_cx(st), width, dst, table, idx)?;
                 Ok(vec![])
             }
             Intrinsic::StringCompare(ctl, explicit) => {
                 let length = |i: usize| self.coerce(args[i], Ty::I32).map(|v| v.into_int_value());
                 let r = crate::simd::string_compare(
-                    &self.simd_cx(),
+                    &self.simd_cx(st),
                     (ctl, explicit),
                     (ptr_arg(0)?, ptr_arg(1)?),
                     (length(2)?, length(3)?),
@@ -117,8 +130,25 @@ impl<'ctx> Backend<'ctx, '_> {
                 Ok(r.into_iter().map(Into::into).collect())
             }
             Intrinsic::SignMask(width) => {
-                let mask = crate::simd::sign_mask(&self.simd_cx(), width, ptr_arg(0)?)?;
+                let mask = crate::simd::sign_mask(&self.simd_cx(st), width, ptr_arg(0)?)?;
                 Ok(vec![mask.into()])
+            }
+            Intrinsic::X86Sha(_) | Intrinsic::ArmSha(_) => {
+                let ptrs = args
+                    .iter()
+                    .enumerate()
+                    .map(|(i, _)| ptr_arg(i))
+                    .collect::<R<Vec<_>>>()?;
+                let cx = self.simd_cx(st);
+                let done = match op {
+                    Intrinsic::X86Sha(sha) => crate::simd::x86_sha(&cx, sha, &ptrs)?,
+                    Intrinsic::ArmSha(sha) => crate::simd::arm_sha(&cx, sha, &ptrs)?,
+                    _ => unreachable!("matched above"),
+                };
+
+                Ok(vec![
+                    self.ctx.i8_type().const_int(u64::from(done), false).into(),
+                ])
             }
             Intrinsic::IsCompileTime => {
                 let ty = want.first().copied().unwrap_or(Ty::I8);
@@ -487,6 +517,24 @@ impl<'ctx> Backend<'ctx, '_> {
                     .ok_or("fma produced no value")?;
 
                 Ok(vec![v])
+            }
+            Intrinsic::MulWide => {
+                // Widen, multiply, and split: LLVM selects `mul` and `umulh` or the
+                // x86-64 `mul` that leaves the high half in `rdx`.
+                let wide = self.ctx.i128_type();
+                let x = self.as_int(args[0])?;
+                let y = self.as_int(args[1])?;
+                let x = b.build_int_z_extend(x, wide, "")?;
+                let y = b.build_int_z_extend(y, wide, "")?;
+                let product = b.build_int_mul(x, y, "")?;
+                let shift = wide.const_int(64, false);
+                let high = b.build_right_shift(product, shift, false, "")?;
+                let i64t = self.ctx.i64_type();
+
+                Ok(vec![
+                    b.build_int_truncate(high, i64t, "")?.into(),
+                    b.build_int_truncate(product, i64t, "")?.into(),
+                ])
             }
             Intrinsic::Popcount | Intrinsic::Bswap => {
                 let name = if op == Intrinsic::Popcount {

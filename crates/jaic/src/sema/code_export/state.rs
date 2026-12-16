@@ -1,8 +1,8 @@
 //! State kept across exports: modified statements, expression types and the pending procedures.
 use crate::ide::Recorder;
 use crate::sema::{
-    Arc, EntityId, FileId, HashMap, HashSet, ModuleId, PathBuf, ProcId, ScopeId, Span, Sym, TypeId,
-    ast,
+    Arc, Compiler, EntityId, FileId, HashMap, HashSet, ModuleId, PathBuf, ProcId, ScopeId, Span,
+    Sym, TypeId, ast,
 };
 
 /// A body given to `compiler_modify_procedure`: the body record, its new statements and the
@@ -45,6 +45,13 @@ pub struct ExportState {
     pub(super) exporting_body: Option<ProcId>,
     /// Set while the export leaves procedure bodies out of their headers.
     pub(super) omit_bodies: bool,
+    /// What checked compile-time code of the other workspaces reads of code records
+    /// (`Compiler::set_node_reads`).
+    pub(super) node_reads: Option<jaic_syntax::source::NodeReads>,
+    /// Set during the export of a TYPECHECKED message: members nothing reads are left out.
+    pub(super) gating: bool,
+    /// Whether a struct is a code record, by struct (its name when it is).
+    pub(super) record_structs: HashMap<crate::types::StructId, Option<Sym>>,
     pub(super) reported_bodies: HashSet<ProcId>,
     /// Records of this compiler's own type descriptors (`__address`), by type.
     pub(super) own_types: HashMap<TypeId, i64>,
@@ -152,6 +159,16 @@ impl ExpressionTypes {
 }
 
 impl ExportState {
+    /// Whether the member `field` of the record `record` is read, or does not need to be
+    /// (outside a TYPECHECKED message everything is exported).
+    pub(super) fn reads(&self, record: &str, field: &str) -> bool {
+        !self.gating
+            || self
+                .node_reads
+                .as_ref()
+                .is_none_or(|reads| reads.wants(record, field))
+    }
+
     pub(in crate::sema) fn expression_types_mut(
         &mut self,
         owner: ExpressionOwner,
@@ -295,6 +312,54 @@ impl crate::sema::Compiler {
             types.refine(span, ty);
         } else {
             types.record(span, ty);
+        }
+    }
+}
+
+impl Compiler {
+    /// The code record `s` is, by name (`Code_Declaration`, `Typechecked`), or `None`.
+    fn code_record_name(&mut self, s: crate::types::StructId) -> Option<Sym> {
+        if let Some(&known) = self.meta.export.record_structs.get(&s) {
+            return known;
+        }
+
+        let name = self.ty.types.struct_info(s).name;
+        let text = name.as_str();
+        let base = text.split('(').next().unwrap_or(text);
+        let record = (base.starts_with("Code_")
+            || matches!(base, "Typechecked" | "Message_Typechecked"))
+        .then(|| Sym::intern(base));
+
+        self.meta.export.record_structs.insert(s, record);
+        record
+    }
+
+    /// Checked code reads member `index` of struct `s`: if `s` is a code record, remember it,
+    /// so a TYPECHECKED message of another workspace builds only what its code reads.
+    pub(in crate::sema) fn note_member_read(&mut self, s: crate::types::StructId, index: usize) {
+        let Some(record) = self.code_record_name(s) else {
+            return;
+        };
+        let Some(field) = self.ty.types.struct_info(s).fields[index].name else {
+            return;
+        };
+
+        self.src
+            .sources
+            .note_node_read(&format!("{record}.{field}"));
+    }
+
+    /// Checked code asks for the type information of `ty` (`type_info`, boxing into `Any`): it
+    /// can read every member of a code record that way, through a pointer to one as well.
+    pub(in crate::sema) fn note_type_reflected(&mut self, ty: TypeId) {
+        let ty = self.ty.types.pointee(ty).unwrap_or(ty);
+        let ty = self.ty.types.repr_struct(ty);
+        let Some(s) = self.ty.types.as_struct(ty) else {
+            return;
+        };
+
+        if let Some(record) = self.code_record_name(s) {
+            self.src.sources.note_node_read(&format!("{record}.*"));
         }
     }
 }

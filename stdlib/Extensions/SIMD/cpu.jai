@@ -14,6 +14,14 @@ Cpu_Features :: struct {
     neon: bool;
     // arm64: SVE, reported only where it is cheap to ask (Linux).
     sve: bool;
+    // x64: the SHA-1 and SHA-256 instructions (SHA-NI), used by `sha256rnds2` and its family.
+    sha: bool;
+    // arm64: the SHA-1 and SHA-256 instructions (`sha2`), used by `sha256h` and its family. Asked of
+    // Linux, Android and macOS.
+    sha2: bool;
+    // arm64: the SHA-512 instructions (`sha3`), used by `sha512h` and its family. Asked of Linux,
+    // Android and macOS.
+    sha512: bool;
 }
 
 // The best vector instruction set a processor has, in the order code is picked: each tier has
@@ -120,6 +128,13 @@ detect :: () {
 
         found.sse42 = (ecx & (1 << 20)) != 0;
 
+        if highest >= 7 {
+            _a7, ebx7, _c7, _d7 := cpuid(7, 0);
+
+            // SHA-NI is `ebx` bit 29 of leaf 7; it needs no operating system support.
+            found.sha = (ebx7 & (1 << 29)) != 0;
+        }
+
         os_saves_state := (ecx & (1 << 27)) != 0;
         has_avx := (ecx & (1 << 28)) != 0;
 
@@ -153,6 +168,32 @@ detect :: () {
         #if OS == .LINUX || OS == .ANDROID {
             // AT_HWCAP is 16; HWCAP_SVE is bit 22.
             found.sve = (c_getauxval(16) & (1 << 22)) != 0;
+
+            // HWCAP_SHA1 is bit 5, HWCAP_SHA2 bit 6 and HWCAP_SHA512 bit 21.
+            hardware := c_getauxval(16);
+
+            found.sha2 = (hardware & (1 << 5)) != 0 && (hardware & (1 << 6)) != 0;
+            found.sha512 = found.sha2 && (hardware & (1 << 21)) != 0;
+        }
+
+        #if OS == .MACOS {
+            found.sha2 = mac_has_feature("hw.optional.arm.FEAT_SHA1\0") && mac_has_feature("hw.optional.arm.FEAT_SHA256\0");
+            found.sha512 = found.sha2 && mac_has_feature("hw.optional.arm.FEAT_SHA512\0");
+        }
+    }
+
+    #if OS == .MACOS {
+        libc :: #system_library "libc"; @native(external)
+        c_sysctlbyname :: (name: *u8, old: *void, old_size: *u64, new: *void, new_size: u64) -> s32 #foreign libc "sysctlbyname";
+
+        // Whether the 0-terminated sysctl `name` reads as 1.
+        mac_has_feature :: (name: string) -> bool {
+            value: s32;
+            size: u64 = size_of(s32);
+
+            if c_sysctlbyname(name.data, *value, *size, null, 0) != 0 return false;
+
+            return value == 1;
         }
     }
 

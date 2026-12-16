@@ -323,14 +323,23 @@ impl Compiler {
                     // A candidate whose parameter types are written out beats one that infers
                     // them when its conversions are mild (`f(x: s64)` takes an `s32` before
                     // `f(x: $T)`, and a `*G` before `f(g: G)` would take `$T`); an integer made
-                    // a float does not. Constants (`$text: string`) infer nothing, so they do not
+                    // a float does not. A header that gives its polymorphs a shape
+                    // (`f(s: *Signal($T))`) is as written out as any: it ranks by conversion
+                    // cost with the rest, so it beats `f(m: *void)`, and loses a tie to a
+                    // plain header. Constants (`$text: string`) infer nothing, so they do not
                     // count against a candidate.
                     let key = |c: &Candidate| {
                         let header = &self.proc(c.proc).lit.header;
-                        let mild = super::slots::header_poly_names(header).is_empty()
+                        let plain = super::slots::header_poly_names(header).is_empty();
+                        let written = (plain || super::slots::header_shapes_polymorphs(header))
                             && c.cost < crate::sema::convert::INT_TO_FLOAT;
 
-                        (u32::from(!mild), c.cost, c.fit)
+                        (
+                            u32::from(!written),
+                            c.cost,
+                            u32::from(written && !plain),
+                            c.fit,
+                        )
                     };
 
                     match best.first() {

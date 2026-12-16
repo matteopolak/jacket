@@ -46,10 +46,14 @@ impl Interp {
             self.layout.pointer_size,
         );
 
+        self.baton_wanted = shared.wanted.clone();
         self.shared = Some(shared.clone());
-        // Another thread may want the baton from now on.
-        self.multi = true;
         shared
+    }
+
+    /// Whether a thread is waiting for the baton.
+    pub(in crate::interp) fn baton_requested(&mut self) -> bool {
+        self.shared().lock().urgent > 0
     }
 
     pub(super) fn with_sched<R>(&mut self, f: impl FnOnce(&mut Sched) -> R) -> R {
@@ -267,6 +271,8 @@ impl Interp {
         // In the program's window when it has one, so addresses of the thread's locals fit its
         // pointers.
         let stack = self.new_stack(self.stack_bytes(THREAD_STACK) / 8)?;
+
+        self.multi = true;
         let shared = self.shared();
         let id = {
             let mut s = shared.lock();

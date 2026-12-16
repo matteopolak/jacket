@@ -227,9 +227,12 @@ Extensions/Android_App macos-x64: Extensions/Android_App/module.jai: #assert fai
 Extensions/Android_App wasm: Extensions/Android_App/module.jai: #assert failed: Extensions/Android_App builds only for Android
 Extensions/Android_App windows-arm64: Extensions/Android_App/module.jai: #assert failed: Extensions/Android_App builds only for Android
 Extensions/Android_App windows-x64: Extensions/Android_App/module.jai: #assert failed: Extensions/Android_App builds only for Android
-Extensions/Desktop android-arm64: Extensions/Desktop/module.jai: module `internal/window/pixel-scale` has no exported member `get_pixel_scale`
-Extensions/Desktop android-x64: Extensions/Desktop/module.jai: module `internal/window/pixel-scale` has no exported member `get_pixel_scale`
-Extensions/Desktop wasm: Extensions/Desktop/module.jai: #assert failed: Extensions/Desktop drives native windows, and WebAssembly has none
+Extensions/Audio_Device android-arm64: Extensions/Audio_Device/module.jai: #assert failed: Extensions/Audio_Device builds for macOS, Linux and Windows, where Extensions/SDL3 runs
+Extensions/Audio_Device android-x64: Extensions/Audio_Device/module.jai: #assert failed: Extensions/Audio_Device builds for macOS, Linux and Windows, where Extensions/SDL3 runs
+Extensions/Audio_Device wasm: Extensions/Audio_Device/module.jai: #assert failed: Extensions/Audio_Device builds for macOS, Linux and Windows, where Extensions/SDL3 runs
+Extensions/Desktop android-arm64: Extensions/Desktop/module.jai: #assert failed: Extensions/Desktop drives native windows on macOS, Windows and Linux
+Extensions/Desktop android-x64: Extensions/Desktop/module.jai: #assert failed: Extensions/Desktop drives native windows on macOS, Windows and Linux
+Extensions/Desktop wasm: Extensions/Desktop/module.jai: #assert failed: Extensions/Desktop drives native windows on macOS, Windows and Linux
 Extensions/Io wasm: Extensions/Io/module.jai: #assert failed: Extensions/Io needs fibers, and WebAssembly code cannot switch stacks
 Extensions/Io_Uring android-arm64: Extensions/Io_Uring/module.jai: #assert failed: Extensions/Io_Uring is Linux only: io_uring is a Linux kernel interface
 Extensions/Io_Uring android-x64: Extensions/Io_Uring/module.jai: #assert failed: Extensions/Io_Uring is Linux only: io_uring is a Linux kernel interface
@@ -251,8 +254,8 @@ Extensions/SDL3 android-arm64: Extensions/SDL3/module.jai: #assert failed: Exten
 Extensions/SDL3 android-x64: Extensions/SDL3/module.jai: #assert failed: Extensions/SDL3 supports macOS, Linux and Windows x64/arm64
 Extensions/SDL3 wasm: Extensions/SDL3/module.jai: #assert failed: SDL3 supports x64 and arm64 release targets
 Extensions/Tls wasm: Extensions/Tls/module.jai: #assert failed: Extensions/Tls runs on fibers over Io, and WebAssembly has neither
-Extensions/UI android-arm64: Clipboard/module.jai: #assert failed: Clipboard requires macOS, Windows or Linux/X11
-Extensions/UI android-x64: Clipboard/module.jai: #assert failed: Clipboard requires macOS, Windows or Linux/X11
+Extensions/UI android-arm64: Extensions/Desktop/module.jai: #assert failed: Extensions/Desktop drives native windows on macOS, Windows and Linux
+Extensions/UI android-x64: Extensions/Desktop/module.jai: #assert failed: Extensions/Desktop drives native windows on macOS, Windows and Linux
 Extensions/UI wasm: Extensions/UI/module.jai: #assert failed: Extensions/UI needs a native window and GPU, and has no WebAssembly backend yet
 Extensions/Wasi_Runtime android-arm64: Extensions/Wasi_Runtime/module.jai: #assert failed: Wasi_Runtime is only for wasm targets
 Extensions/Wasi_Runtime android-x64: Extensions/Wasi_Runtime/module.jai: #assert failed: Wasi_Runtime is only for wasm targets

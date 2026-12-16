@@ -1,6 +1,8 @@
-//! x86-64: `pshufb` in its 128, 256 (AVX2) and 512-bit (AVX-512BW) forms.
+//! x86-64: `pshufb` in its 128, 256 (AVX2) and 512-bit (AVX-512BW) forms, and the SHA
+//! extension instructions.
 
-use inkwell::values::{PointerValue, VectorValue};
+use inkwell::values::{BasicMetadataValueEnum, PointerValue, VectorValue};
+use jaic::ir::X86Sha;
 
 use super::features::{Family, Feature};
 use super::{Cx, R};
@@ -48,5 +50,49 @@ pub(super) fn byte_lookup<'ctx>(
         )?;
         cx.call(intrinsic, &[], &[table.into(), sat.into()])
     })?;
+    Ok(true)
+}
+
+/// A SHA extension instruction on the 16-byte values at `ptrs` (destination, then the sources):
+/// the instruction itself when the function has the `sha` feature.
+pub(super) fn sha<'ctx>(cx: &Cx<'_, 'ctx>, op: X86Sha, ptrs: &[PointerValue<'ctx>]) -> R<bool> {
+    if cx.target.family != Family::X86 || !cx.target.has(Feature::Sha) {
+        return Ok(false);
+    }
+
+    let name = match op {
+        X86Sha::Sha1Rnds4(_) => "llvm.x86.sha1rnds4",
+        X86Sha::Sha1Nexte => "llvm.x86.sha1nexte",
+        X86Sha::Sha1Msg1 => "llvm.x86.sha1msg1",
+        X86Sha::Sha1Msg2 => "llvm.x86.sha1msg2",
+        X86Sha::Sha256Rnds2 => "llvm.x86.sha256rnds2",
+        X86Sha::Sha256Msg1 => "llvm.x86.sha256msg1",
+        X86Sha::Sha256Msg2 => "llvm.x86.sha256msg2",
+    };
+    let words = cx.ctx.i32_type().vec_type(4);
+    let bytes = cx.ctx.i8_type().vec_type(16);
+    let mut args: Vec<BasicMetadataValueEnum<'ctx>> = Vec::with_capacity(4);
+
+    for &p in &ptrs[1..=op.sources()] {
+        let v = cx
+            .builder
+            .build_bit_cast(cx.load_bytes(p, 16)?, words, "")?;
+
+        args.push(v.into());
+    }
+
+    if let X86Sha::Sha1Rnds4(function) = op {
+        args.push(
+            cx.ctx
+                .i8_type()
+                .const_int(u64::from(function & 3), false)
+                .into(),
+        );
+    }
+
+    let result = cx.call(name, &[], &args)?;
+    let result = cx.builder.build_bit_cast(result, bytes, "")?;
+
+    cx.store_bytes(ptrs[0], result)?;
     Ok(true)
 }

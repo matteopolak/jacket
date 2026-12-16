@@ -58,6 +58,11 @@ impl Interp {
     /// is a decrement; every 1024th step (and an empty budget) takes `tick_slow`.
     #[inline(always)]
     fn tick(&mut self) -> Res<()> {
+        // A C thread that called a thunk waits for the baton.
+        if self.baton_wanted.load(std::sync::atomic::Ordering::Relaxed) {
+            self.offer_baton()?;
+        }
+
         match self.step_budget.as_mut() {
             Some(left) if *left & 1023 != 0 => {
                 *left -= 1;
@@ -66,6 +71,24 @@ impl Interp {
             Some(_) => self.tick_slow(),
             None => Ok(()),
         }
+    }
+
+    /// Offer the baton to a thread waiting for it when no per-block check does (`multi` off).
+    /// The flag goes down once no thread waits, so the steps after cost one load.
+    #[cold]
+    #[inline(never)]
+    fn offer_baton(&mut self) -> Res<()> {
+        #[cfg(not(target_arch = "wasm32"))]
+        if !self.multi {
+            if self.baton_requested() {
+                self.preempt()?;
+            } else {
+                self.baton_wanted
+                    .store(false, std::sync::atomic::Ordering::Release);
+            }
+        }
+
+        Ok(())
     }
 
     #[cold]

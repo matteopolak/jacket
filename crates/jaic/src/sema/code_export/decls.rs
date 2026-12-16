@@ -160,7 +160,10 @@ impl Exporter<'_> {
         statement: bool,
         extra_flags: i64,
     ) -> i64 {
-        let type_inst = d.ty.as_ref().map_or(0, |t| self.type_inst(t));
+        let type_inst =
+            d.ty.as_ref()
+                .filter(|_| self.reads("Code_Declaration", "type_inst"))
+                .map_or(0, |t| self.type_inst(t));
         let expression = match expression {
             Some(e) => e,
             None => match d.value.get() {
@@ -496,7 +499,11 @@ impl Exporter<'_> {
 
         self.unbound_params += usize::from(polymorphic);
 
-        let block = self.block(&lit.body, 2, lit.span);
+        let block = if self.reads("Code_Struct", "block") {
+            self.block(&lit.body, 2, lit.span)
+        } else {
+            0
+        };
 
         self.unbound_params -= usize::from(polymorphic);
 

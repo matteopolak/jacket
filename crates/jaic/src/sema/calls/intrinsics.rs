@@ -72,6 +72,7 @@ impl Compiler {
             "round" => ir::Intrinsic::Round,
             "trunc" => ir::Intrinsic::Trunc,
             "abs" | "fabs" => ir::Intrinsic::Fabs,
+            "multiply_64bits_with_overflow" => ir::Intrinsic::MulWide,
             "rdtsc" => {
                 self.require_x86_64("rdtsc", span)?;
 
@@ -106,6 +107,7 @@ impl Compiler {
                     ir::Intrinsic::SignMask(width)
                 }
             }
+            other if sha_intrinsic(other).is_some() => sha_call(other, values.len(), sig, span)?,
             other => {
                 return err(
                     Code::CallUnknownIntrinsic,
@@ -147,6 +149,18 @@ impl Compiler {
                     "declare it as `{name} :: (x: float64) -> float64 #intrinsic;`"
                 )),
             ));
+        }
+
+        if op == ir::Intrinsic::MulWide
+            && (values.len() != 2
+                || returns.as_slice() != [Ty::I64, Ty::I64]
+                || sig.params.iter().any(|p| self.ir_ty(p.ty) != Some(Ty::I64)))
+        {
+            return err(
+                Code::CallWideMultiplySignature,
+                span,
+                "a wide multiply intrinsic takes two 64-bit integers and returns the high and low halves",
+            );
         }
 
         if matches!(
@@ -510,6 +524,67 @@ fn width_error(span: Span, message: String) -> Diagnostic {
         .with_help("write the width as a literal: `16`, `32` or `64`")
 }
 
+/// Checks a SHA intrinsic's signature: the destination and operand addresses, and a `bool` result.
+fn sha_call(name: &str, args: usize, sig: &Signature, span: Span) -> Result<ir::Intrinsic> {
+    let op = sha_intrinsic(name).expect("checked by the caller");
+    let sources = sha_sources(op);
+
+    if args != sources + 1 || sig.returns != [TypeId::BOOL] {
+        return err(
+            Code::CallRequiresNoArguments,
+            span,
+            format!(
+                "`{name}` takes {} addresses (the destination and the operands) and returns a `bool`",
+                sources + 1
+            ),
+        );
+    }
+
+    Ok(op)
+}
+
+/// The number of operand addresses a SHA operation reads, besides its destination.
+fn sha_sources(op: ir::Intrinsic) -> usize {
+    match op {
+        ir::Intrinsic::X86Sha(sha) => sha.sources(),
+        ir::Intrinsic::ArmSha(sha) => sha.sources(),
+        _ => unreachable!("only SHA operations have SHA sources"),
+    }
+}
+
+/// The SHA instruction an intrinsic procedure named `name` stands for (`Extensions/SIMD`).
+fn sha_intrinsic(name: &str) -> Option<ir::Intrinsic> {
+    use ir::{ArmSha as A, X86Sha as X};
+
+    Some(match name {
+        "x86_sha1rnds4_0" => ir::Intrinsic::X86Sha(X::Sha1Rnds4(0)),
+        "x86_sha1rnds4_1" => ir::Intrinsic::X86Sha(X::Sha1Rnds4(1)),
+        "x86_sha1rnds4_2" => ir::Intrinsic::X86Sha(X::Sha1Rnds4(2)),
+        "x86_sha1rnds4_3" => ir::Intrinsic::X86Sha(X::Sha1Rnds4(3)),
+        "x86_sha1nexte" => ir::Intrinsic::X86Sha(X::Sha1Nexte),
+        "x86_sha1msg1" => ir::Intrinsic::X86Sha(X::Sha1Msg1),
+        "x86_sha1msg2" => ir::Intrinsic::X86Sha(X::Sha1Msg2),
+        "x86_sha256rnds2" => ir::Intrinsic::X86Sha(X::Sha256Rnds2),
+        "x86_sha256msg1" => ir::Intrinsic::X86Sha(X::Sha256Msg1),
+        "x86_sha256msg2" => ir::Intrinsic::X86Sha(X::Sha256Msg2),
+        "arm_sha1c" => ir::Intrinsic::ArmSha(A::Sha1c),
+        "arm_sha1p" => ir::Intrinsic::ArmSha(A::Sha1p),
+        "arm_sha1m" => ir::Intrinsic::ArmSha(A::Sha1m),
+        "arm_sha1h" => ir::Intrinsic::ArmSha(A::Sha1h),
+        "arm_sha1su0" => ir::Intrinsic::ArmSha(A::Sha1su0),
+        "arm_sha1su1" => ir::Intrinsic::ArmSha(A::Sha1su1),
+        "arm_sha256h" => ir::Intrinsic::ArmSha(A::Sha256h),
+        "arm_sha256h2" => ir::Intrinsic::ArmSha(A::Sha256h2),
+        "arm_sha256su0" => ir::Intrinsic::ArmSha(A::Sha256su0),
+        "arm_sha256su1" => ir::Intrinsic::ArmSha(A::Sha256su1),
+        "arm_sha512h" => ir::Intrinsic::ArmSha(A::Sha512h),
+        "arm_sha512h2" => ir::Intrinsic::ArmSha(A::Sha512h2),
+        "arm_sha512su0" => ir::Intrinsic::ArmSha(A::Sha512su0),
+        "arm_sha512su1" => ir::Intrinsic::ArmSha(A::Sha512su1),
+        _ => return None,
+    })
+}
+
 fn intrinsic_memory_effects(
     op: ir::Intrinsic,
 ) -> Option<crate::ide::lifetimes::LifetimeMemoryEffects> {
@@ -546,6 +621,15 @@ fn intrinsic_memory_effects(
             writes: 0,
             count: None,
         }),
+        ir::Intrinsic::X86Sha(_) | ir::Intrinsic::ArmSha(_) => {
+            let sources = sha_sources(op);
+
+            Some(Memory {
+                reads: ((1u16 << (sources + 1)) - 2) as u8,
+                writes: 0b1,
+                count: None,
+            })
+        }
         ir::Intrinsic::SignMask(_) => Some(Memory {
             reads: 0b1,
             writes: 0,

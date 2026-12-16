@@ -62,6 +62,21 @@ mod vec;
 
 // Small IR helpers
 
+/// `features` (a `#target_features` list) with `name` in it.
+fn add_feature(features: Option<String>, name: &str) -> String {
+    match features {
+        Some(list)
+            if list
+                .split(',')
+                .any(|f| f.trim().trim_start_matches('+') == name) =>
+        {
+            list
+        }
+        Some(list) if !list.trim().is_empty() => format!("{list},{name}"),
+        _ => name.to_string(),
+    }
+}
+
 impl Compiler {
     pub(super) fn check_asm(
         &mut self,
@@ -86,6 +101,12 @@ impl Compiler {
                 .any(|f| f.name.as_str().starts_with(prefix))
         };
         let vex = has("AVX");
+
+        // A block that names the SHA extensions lets native code use them in this procedure;
+        // that the machine has them is the program's to check (`cpuid`).
+        if has("SHA") {
+            f.b.func.target_features = Some(add_feature(f.b.func.target_features.take(), "sha"));
+        }
 
         self.pr.asm_pins.clear();
         let mut cx = AsmCtx {

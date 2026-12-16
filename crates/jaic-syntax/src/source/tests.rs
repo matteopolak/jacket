@@ -474,84 +474,6 @@ fn typing_a_newline_after_a_carriage_return_updates_the_index() {
 }
 
 #[test]
-fn procedure_bodies_are_readable_only_by_names_in_code() {
-    let reads = |files: &[(&str, &str)]| {
-        let mut map = SourceMap::default();
-
-        for (path, text) in files {
-            map.add(*path, (*text).into());
-        }
-
-        map.reads_procedure_bodies()
-    };
-
-    assert!(!reads(&[(
-        "/app/a.jai",
-        "m: *Message_Typechecked; m.declarations;"
-    )]));
-    // Comments and the Compiler module's own declarations do not count.
-    assert!(!reads(&[
-        (
-            "/app/a.jai",
-            "// walks subexpressions\n/* body_or_null /* all */ */ x := 1;"
-        ),
-        (
-            "/lib/Compiler/workspace.jai",
-            "f :: (b: *Code_Procedure_Body) #compiler;"
-        ),
-        (
-            "/lib/Compiler/contract-records.jai",
-            "procedure_bodies: []Typechecked;"
-        ),
-        ("/app/b.jai", "name := \"http://all\"; calls := all_calls;"),
-    ]));
-    // A comment after a here-string is still a comment; its text is not.
-    assert!(!reads(&[(
-        "/app/a.jai",
-        "m: *Message_Typechecked; s :: #string END\nx // y\nEND\n// what all do\n"
-    )]));
-    assert!(reads(&[(
-        "/app/a.jai",
-        "m: *Message_Typechecked; s :: #string END\nh.body_or_null\nEND\n"
-    )]));
-
-    for text in [
-        "for m.procedure_bodies print();",
-        "h.body_or_null",
-        "t.subexpressions",
-        "b: *Code_Procedure_Body;",
-        "for m.all {}",
-        // In code after a string that holds a comment marker.
-        "print(\"// %\", t.subexpressions);",
-        "m: *Message_Typechecked; for all {}",
-    ] {
-        assert!(reads(&[("/app/a.jai", text)]), "{text}");
-    }
-
-    // A file added later is looked at too.
-    let mut map = SourceMap::default();
-
-    map.add("/app/a.jai", "x := 1;".into());
-    assert!(!map.reads_procedure_bodies());
-    map.add("/app/b.jai", "h.body_or_null".into());
-    assert!(map.reads_procedure_bodies());
-}
-
-#[test]
-fn readers_of_procedure_bodies_are_found_in_every_map_of_the_build() {
-    let usage = TypecheckedUse::default();
-    let mut host = SourceMap::default();
-    let mut workspace = SourceMap::default();
-
-    host.share_typechecked_use(usage.clone());
-    workspace.share_typechecked_use(usage);
-    workspace.add("/app/main.jai", "x := 1;".into());
-    assert!(!workspace.reads_procedure_bodies());
-    host.add("/app/build.jai", "for m.procedure_bodies {}".into());
-    assert!(workspace.reads_procedure_bodies());
-}
-
-#[test]
 fn a_workspace_is_not_read_by_its_own_sources() {
     let usage = TypecheckedUse::default();
     let mut host = SourceMap::default();
@@ -574,8 +496,6 @@ fn a_workspace_is_not_read_by_its_own_sources() {
         "m: *Message_Typechecked; m.declarations;".into(),
     );
     assert_eq!(outside(&workspace), TYPECHECKED_NAMED);
-    host.add("/app/bodies.jai", "h.body_or_null".into());
-    assert_eq!(outside(&workspace), TYPECHECKED_NAMED | TYPECHECKED_BODIES);
 }
 
 #[test]
@@ -675,7 +595,7 @@ fn a_replaced_file_is_dropped_once_no_other_map_reads_it() {
     let first: Arc<str> = Arc::from("first");
     let a = map.add("a.jai", first.clone());
 
-    map.reads_procedure_bodies();
+    map.typechecked_use_outside();
     map.replace_text(a, Arc::from("second"));
     assert_eq!(Arc::strong_count(&first), 1);
 
@@ -702,4 +622,35 @@ fn lines_are_indexed_on_first_use() {
     assert_eq!(file.line_text(3), "three");
     assert!(file.lines.get().is_some());
     assert_eq!(file.lines(), &LineIndex::new(&text));
+}
+
+#[test]
+fn reads_of_code_records_belong_to_the_map_that_read_them() {
+    let usage = TypecheckedUse::default();
+    let mut host = SourceMap::default();
+    let mut workspace = SourceMap::default();
+
+    host.share_typechecked_use(usage.clone());
+    workspace.share_typechecked_use(usage);
+    host.note_node_read("Code_Declaration.name");
+    workspace.note_node_read("Code_Declaration.expression");
+    workspace.note_node_read("Code_Struct.*");
+
+    let seen = workspace.node_reads_outside();
+
+    assert!(seen.wants("Code_Declaration", "name"));
+    assert!(
+        !seen.wants("Code_Declaration", "expression"),
+        "a workspace's own reads do not count"
+    );
+    assert!(!seen.wants("Code_Struct", "block"));
+
+    let seen = host.node_reads_outside();
+
+    assert!(
+        seen.wants("Code_Struct", "block"),
+        "a reflected type reads every member"
+    );
+    assert!(seen.wants("Code_Declaration", "expression"));
+    assert!(!seen.wants("Code_Declaration", "name"));
 }

@@ -332,8 +332,22 @@ impl Exporter<'_> {
         let h = &lit.header;
         let sig = resolved.as_ref().and_then(|(_, s)| s.clone());
         let procedure = resolved.as_ref().map(|(p, _)| *p);
-        let (arguments, usings) = self.proc_parameters(h, procedure, sig.as_deref());
-        let returns = self.proc_returns(h, sig.as_deref());
+        // A header whose body is left out needs its parameters and returns only for a reader of them.
+        let headers_alone = self
+            .c
+            .as_deref()
+            .is_some_and(|c| c.meta.export.gating && c.meta.export.omit_bodies);
+        let (arguments, usings) =
+            if headers_alone && !self.reads("Code_Procedure_Header", "arguments") {
+                (Vec::new(), Vec::new())
+            } else {
+                self.proc_parameters(h, procedure, sig.as_deref())
+            };
+        let returns = if headers_alone && !self.reads("Code_Procedure_Header", "returns") {
+            Vec::new()
+        } else {
+            self.proc_returns(h, sig.as_deref())
+        };
 
         let mut notes: Vec<&ast::Note> = h.notes.iter().collect();
 

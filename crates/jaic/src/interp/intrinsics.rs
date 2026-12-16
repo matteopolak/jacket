@@ -82,6 +82,8 @@ impl Interp {
                     .mul_add(f64::from_bits(a[1]), f64::from_bits(a[2]))
                     .to_bits()
             }),
+            // The instruction is native-code only: the caller computes it with ordinary operations.
+            I::X86Sha(_) | I::ArmSha(_) => Rets::one(0),
             I::ReturnAddress => Rets::one(0),
             I::CycleCounter => {
                 self.effects += 1;
@@ -184,6 +186,11 @@ impl Interp {
                 let limit = 1i128 << (bits - 1);
 
                 Rets::one((r < -limit || r >= limit) as u64)
+            }
+            I::MulWide => {
+                let product = a[0] as u128 * a[1] as u128;
+
+                Rets::from(vec![(product >> 64) as u64, product as u64])
             }
             I::UAddOverflow | I::USubOverflow | I::UMulOverflow => {
                 let bits = (a[2] as u32 * 8).min(64);

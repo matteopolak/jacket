@@ -10,6 +10,12 @@ use super::{Fx, R, ty};
 impl Fx<'_, '_> {
     pub(super) fn machine(&mut self, op: Intrinsic, args: &[Val]) -> R<Vec<(u32, Ty)>> {
         Ok(match op {
+            // No SHA extension instruction here: the caller computes it with ordinary operations.
+            Intrinsic::Pause | Intrinsic::X86Pause => {
+                self.call_code("jaic.pause", &machine_code::X64_PAUSE, &[], None);
+                vec![]
+            }
+            Intrinsic::X86Sha(_) | Intrinsic::ArmSha(_) => vec![(self.f.konst(Ty::I8, 0), Ty::I8)],
             Intrinsic::X86Timestamp {
                 aux: true,
             } => {

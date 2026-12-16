@@ -27,4 +27,6 @@ pub(super) struct FnState<'ctx> {
     /// that byte tests the `i1` itself, which keeps the compare and the branch adjacent for
     /// instruction selection.
     pub(super) flags: Vec<Option<IntValue<'ctx>>>,
+    /// What the target machine has, with this function's `#target_features` applied.
+    pub(super) target: crate::simd::Target,
 }

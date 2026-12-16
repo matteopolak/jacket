@@ -19,6 +19,8 @@ mod formatter_fixtures;
 mod jaifmt_and_windows;
 #[path = "native/plugins_and_links.rs"]
 mod plugins_and_links;
+#[path = "native/sha_procedures.rs"]
+mod sha_procedures;
 mod wasm_target;
 #[path = "native/wide_scalars.rs"]
 mod wide_scalars;
@@ -701,7 +703,8 @@ fn stdin_lines_are_read_natively() {
     );
 }
 
-/// `#asm` lowers to portable IR, so the instruction tests (expectations recorded on x86 hardware, or
+/// `#asm` lowers to portable IR (the x86 SHA extensions only run as instructions where the procedure
+/// names them and the machine has them), so the instruction tests (expectations recorded on x86 hardware, or
 /// hand-computed for AVX-512) must also pass in compiled code on any host, arm64 included.
 #[test]
 fn asm_instructions_run_natively() {
@@ -718,6 +721,33 @@ const ASM_TESTS: [&str; 7] = [
     "asm-string-compare",
     "asm-string-compare-operands",
 ];
+
+/// The SHA extension instructions run as instructions with each backend where the processor has
+/// them (x86-64 with SHA-NI, as GitHub's runners do). Elsewhere the program says why it did not
+/// run them, and so does the test.
+#[test]
+fn asm_sha_instructions_run_where_the_processor_has_them() {
+    let dir = TempDir::new("native-asm-sha");
+    let source = repo_root().join("tests/compiler/regressions/asm-sha-hardware.jai");
+
+    for (name, args) in [
+        ("llvm", &[][..]),
+        ("cranelift", &["-backend", "cranelift"][..]),
+    ] {
+        let output = build_and_run_with(&source, &dir, name, args).unwrap();
+        let stdout = String::from_utf8_lossy(&output.stdout);
+
+        assert!(
+            stdout == "ok\n" || stdout.starts_with("skip: "),
+            "{name}: {stdout}{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+
+        if stdout != "ok\n" {
+            eprintln!("{name}: SHA instructions not run: {}", stdout.trim_end());
+        }
+    }
+}
 
 /// The same with TPDE (docs/native/tpde-backend.md), except the string compares, which it
 /// refuses.

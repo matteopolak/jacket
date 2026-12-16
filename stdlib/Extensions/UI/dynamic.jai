@@ -116,7 +116,9 @@ Each_Item :: struct {
 //
 // - data: passed to all three procedures.
 // - count: how many rows there are.
-// - key: the key of the row at an index. Keys must be unique; a repeated key builds its own row.
+// - key: the key of the row at an index. Keys must be unique; a repeated key builds its own row. Pass
+//   null, or use the form without `key`, to match rows by index: a row stays for as long as its index
+//   is in the list.
 // - row: builds the row's widgets. `item.index` follows the row's position.
 //
 // ```jai
@@ -163,13 +165,41 @@ each :: (data: *$D, count: (*D) -> int, key: (*D, int) -> u64, row: (*D, *Each_I
 
     on_cleanup(erased, (data: *void) {
         e := cast(*Each) data;
-        for e.rows free(it);
+        for e.rows pool_free(it);
         array_free(e.rows);
     });
 
     push_scope(e.holder);
     effect(e, each_update);
     pop_scope();
+}
+
+// An `each` whose rows are matched by index: row `i` is the row built for index `i`. The list grows
+// by building rows at the end and shrinks by disposing the last ones. A row follows its data through
+// signals, so it does not need a key when rows are only added and removed at the end.
+//
+// ```jai
+// ui := headless(.{ width = 200, height = 200 });
+// defer free(*ui);
+// Page :: struct {
+//     rows: *Signal(int);
+// }
+// page: Page;
+// mount(*ui, *page, (p: *Page) {
+//     p.rows = signal(2);
+//     each(p, (p: *Page) -> int {
+//         return get(p.rows);
+//     }, (p: *Page, item: *Each_Item) {
+//         label(tprint("row %", item.key));
+//     });
+// });
+// frame(*ui);
+// set(page.rows, 3);
+// frame(*ui);
+// assert(find_label(*ui, "row 2") != null);
+// ```
+each :: (data: *$D, count: (*D) -> int, row: (*D, *Each_Item)) {
+    each(data, count, null, row);
 }
 
 #scope_module
@@ -227,7 +257,7 @@ each_update :: (e: *Each) {
     keys: [..] u64;
     keys.allocator = temp;
 
-    for 0..count - 1 array_add(*keys, e.key(e.data, it));
+    for 0..count - 1 array_add(*keys, ifx e.key then e.key(e.data, it) else cast(u64) it);
 
     known: Table(u64, int);
     known.allocator = temp;
@@ -256,7 +286,7 @@ each_update :: (e: *Each) {
         if it.claimed continue;
 
         free(it.scope);
-        free(it);
+        pool_free(it);
     }
 
     array_reset(*e.rows);
@@ -270,7 +300,7 @@ each_update :: (e: *Each) {
 }
 
 build_row :: (e: *Each, key: u64, index: int) -> *Each_Row {
-    row := New(Each_Row);
+    row := pool_new(*context.reactive.pool, Each_Row);
     row.item.key = key;
 
     push_scope(e.holder);
@@ -323,7 +353,7 @@ reorder :: (e: *Each) {
 
     if same return;
 
-    array_reset(*e.fragment.children);
+    array_reset_keeping_memory(*e.fragment.children);
     for e.rows array_add(*e.fragment.children, it.fragment);
 
     touch_structure(e.fragment);
