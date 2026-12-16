@@ -675,3 +675,5 @@ main :: () {
     test_misc();
     print("asm ok\n");
 }
+
+// test.required_cpu: "x64"

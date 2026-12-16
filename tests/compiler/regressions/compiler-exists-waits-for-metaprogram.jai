@@ -50,3 +50,5 @@ JAI
     assert(added);
     print("ok\n");
 }
+
+// test.interpreter_only: true

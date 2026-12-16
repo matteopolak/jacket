@@ -58,7 +58,14 @@ fn compile(main: &str) -> (Result<(), Box<Diagnostic>>, Vec<Diagnostic>, Compile
     fs.insert("/modules/Hidden/module.jai", HIDDEN.as_bytes());
     fs.insert("/modules/Picky/module.jai", PICKY.as_bytes());
     fs.insert("/main.jai", main.as_bytes());
+    // The reflection types a `#modify` reads.
+    fs.insert(
+        "/prelude/module.jai",
+        test_support::bootstrap::BOOTSTRAP.as_bytes(),
+    );
     let mut options = Options::host();
+
+    options.preload = Some("/prelude/module.jai".into());
 
     options.runtime_support = false;
     options.import_paths = vec![PathBuf::from("/modules")];
@@ -224,7 +231,7 @@ fn a_unary_operator_nothing_reaches_still_fails() {
 }
 
 #[test]
-fn a_mismatch_names_the_operands_and_lists_the_overloads_as_notes() {
+fn a_mismatch_names_the_operands_and_the_overload_count() {
     let (result, _, compiler) = compile(
         "V :: #import \"Vec\";
         using V;
@@ -240,11 +247,11 @@ fn a_mismatch_names_the_operands_and_lists_the_overloads_as_notes() {
         "{text}"
     );
     assert!(!text.contains("in call to"), "{text}");
-    assert!(text.contains("`operator +` is declared here"), "{text}");
+    assert!(text.contains("among"), "{text}");
 }
 
 #[test]
-fn many_overloads_are_listed_up_to_a_few_and_the_rest_counted() {
+fn many_overloads_are_counted_and_unrelated_ones_get_no_note() {
     let overloads: String = (0..6)
         .map(|i| format!("S{i} :: struct {{ n: int; }} operator + :: (a: S{i}, b: S{i}) -> S{i} {{ return a; }}\n"))
         .collect();
@@ -257,12 +264,11 @@ fn many_overloads_are_listed_up_to_a_few_and_the_rest_counted() {
         .expect_err("no overload takes both")
         .render(&compiler.src.sources);
 
-    assert_eq!(
-        text.matches("`operator +` is declared here").count(),
-        3,
+    assert!(
+        text.contains("no `operator +` for `S0` and `Other` among 6 overloads"),
         "{text}"
     );
-    assert!(text.contains("and 3 more `operator +` overloads"), "{text}");
+    assert!(!text.contains("is declared here"), "{text}");
 }
 
 fn import_suggestions(d: &Diagnostic) -> Vec<String> {

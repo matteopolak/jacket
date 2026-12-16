@@ -19,3 +19,6 @@ main :: () {
     if size_of(Anim.joints.Entry) != 16 exit(2);
     print("ok\n");
 }
+
+// test.unsupported_modes: ["wasm-interp", "wasm-native"]
+// test.required_capabilities: ["native Basic.exit assertion/termination path"]

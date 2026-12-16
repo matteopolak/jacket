@@ -223,3 +223,5 @@ main :: () {
 
     assert(reached == 2);
 }
+
+// test.interpreter_only: true

@@ -22,3 +22,5 @@ main :: () {
     update(*slot, 7);
     assert(slot.value == 7);
 }
+
+// test.uses_dead_code_elimination: true

@@ -21,3 +21,6 @@ main :: () {
     arr: [..] *Type_Info_Struct;
     Push(*arr, xx p.t);
 }
+
+// test.unsupported_modes: ["wasm-interp", "wasm-native"]
+// test.required_capabilities: ["native Basic.exit assertion/termination path"]

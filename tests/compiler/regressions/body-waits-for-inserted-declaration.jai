@@ -19,3 +19,6 @@ main :: () {
     if uses() != 5 exit(1);
     print("ok\n");
 }
+
+// test.unsupported_modes: ["wasm-interp", "wasm-native"]
+// test.required_capabilities: ["native Basic.exit assertion/termination path"]

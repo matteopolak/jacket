@@ -9,3 +9,5 @@ sometimes :: (x: int) -> int {
 main :: () {
     sometimes(1);
 }
+
+// test.warning_contains: "not all control paths return a value"

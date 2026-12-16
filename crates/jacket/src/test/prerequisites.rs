@@ -48,7 +48,7 @@ struct Setup {
 /// others are skipped once it has run, [`prepare_with`]), but each is checked for the files its
 /// tests read. A test of a new generated directory needs an entry here; the test
 /// `every_generated_directory_the_stdlib_tests_read_has_a_setup` finds a missing one.
-const SETUPS: [Setup; 9] = [
+const SETUPS: [Setup; 13] = [
     Setup {
         what: "the fixture data",
         script: "tools/portable/build_portable.py",
@@ -97,6 +97,46 @@ const SETUPS: [Setup; 9] = [
         below: None,
         under: Under::Output,
         outputs: &["pack-conformance/expected.jai"],
+        before_build: true,
+    },
+    Setup {
+        what: "the Linear conformance data",
+        script: "tools/stdlib_conformance/linear.py",
+        args: &[],
+        mentions: &["linear-conformance/"],
+        below: None,
+        under: Under::Output,
+        outputs: &["linear-conformance/expected.jai"],
+        before_build: true,
+    },
+    Setup {
+        what: "the Geometry conformance data",
+        script: "tools/stdlib_conformance/geometry.py",
+        args: &[],
+        mentions: &["geometry-conformance/"],
+        below: None,
+        under: Under::Output,
+        outputs: &["geometry-conformance/expected.jai"],
+        before_build: true,
+    },
+    Setup {
+        what: "the Noise conformance data",
+        script: "tools/stdlib_conformance/noise.py",
+        args: &[],
+        mentions: &["noise-conformance/"],
+        below: None,
+        under: Under::Output,
+        outputs: &["noise-conformance/expected.jai"],
+        before_build: true,
+    },
+    Setup {
+        what: "the Math numeric test program",
+        script: "tools/numerics/expected.py",
+        args: &[],
+        mentions: &["math-conformance/"],
+        below: None,
+        under: Under::Output,
+        outputs: &["math-conformance/numeric.jai"],
         before_build: true,
     },
     Setup {

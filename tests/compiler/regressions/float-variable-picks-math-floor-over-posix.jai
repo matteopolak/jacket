@@ -14,3 +14,7 @@ main :: () {
 
     print("ok\n");
 }
+
+// test.unsupported_modes: ["wasm-interp", "wasm-native"]
+// test.required_capabilities: ["POSIX imports"]
+// test.required_os: ["linux", "macos"]

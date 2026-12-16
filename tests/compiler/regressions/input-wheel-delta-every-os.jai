@@ -9,3 +9,6 @@ main :: () {
     assert(notches == 0);
     print("ok\n");
 }
+
+// test.unsupported_modes: ["wasm-interp", "wasm-native"]
+// test.required_capabilities: ["a native window handle type (Window_Type has no wasm target)"]

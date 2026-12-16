@@ -8,3 +8,6 @@ mac :: (x: int) #expand {
 main :: () {
     f := mac;
 }
+
+// test.mode: "check-fail"
+// test.diagnostic_contains: "cannot be used as a procedure value"

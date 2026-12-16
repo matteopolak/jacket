@@ -12,3 +12,6 @@ f :: (a: float) -> int {
 main :: () {
     f("s");
 }
+
+// test.mode: "check-fail"
+// test.diagnostic_contains: "no overload of `f` matches these arguments"

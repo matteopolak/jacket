@@ -41,6 +41,7 @@ mod lenient;
 mod lenient_forms;
 mod macro_expand;
 mod matching;
+mod near_miss;
 mod operators;
 mod overload_sets;
 mod poly_hints;
@@ -52,6 +53,7 @@ pub(super) use operators::Overloaded;
 pub(crate) use operators::binop_text;
 
 pub(super) use self::infer::own_instance_key;
+pub(in crate::sema) use self::near_miss::among;
 pub(in crate::sema) use self::overload_sets::{LARGE_OVERLOAD_SET, OverloadSet};
 pub(super) use self::slots::header_poly_names;
 use self::slots::{c_vararg_promote, is_poly_var_arg, poly_names};
@@ -869,14 +871,14 @@ impl Compiler {
             let mut d = Diagnostic::new(
                 Code::CallNoOverloadMatchesArguments,
                 span,
-                format!("no overload of `{name}` matches these arguments"),
+                format!(
+                    "no overload of `{name}` matches these arguments{}",
+                    near_miss::among(procs.len())
+                ),
             );
 
-            for (i, &p) in procs.iter().enumerate().take(8) {
-                d = d.with_note(
-                    self.proc(p).span,
-                    errors.get(i).map(|e| e.message.clone()).unwrap_or_default(),
-                );
+            for (header, reason) in self.near_miss_notes(procs, &args, &errors, &[], span) {
+                d = d.with_note(header, reason);
             }
 
             return Err(Box::new(d));

@@ -168,6 +168,19 @@ impl Literals {
     pub fn note(&self, lit: Lit) -> &Arc<str> {
         &self.notes[lit.0 as usize]
     }
+
+    /// Whether tokens `a` and `b` of this table spell the same thing: literals are equal when
+    /// their values are (`==` on `Tok` compares which value each holds, which differs between
+    /// two `1`s).
+    pub fn same(&self, a: Tok, b: Tok) -> bool {
+        match (a, b) {
+            (Tok::Int(a), Tok::Int(b)) => self.int(a) == self.int(b),
+            (Tok::Float(a), Tok::Float(b)) => self.float(a).to_bits() == self.float(b).to_bits(),
+            (Tok::Str(a), Tok::Str(b)) => self.str(a) == self.str(b),
+            (Tok::Note(a), Tok::Note(b)) => self.note(a) == self.note(b),
+            _ => a == b && !matches!(a, Tok::Int(_) | Tok::Float(_) | Tok::Str(_) | Tok::Note(_)),
+        }
+    }
 }
 
 /// The tokens of a lexing and the [`Literals`] their `Int`, `Float`, `Str` and `Note` kinds point

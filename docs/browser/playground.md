@@ -81,7 +81,7 @@ The build is offline, locked and non-incremental, and needs 2 GiB free. `--jaic 
 
 To try a build, run `jacket doc --runtime <bundle dir> --out <site>` and serve `<site>` with `python3 tools/dev/doc_serve.py --directory <site>`. The playground is at `<site>/playground`. The native test is `cargo test -p jai-wasm play`.
 
-`check_playground_stdlib.ts` runs every stdlib and regression test through `engine.play` with a fresh instance. A test that needs something the browser lacks skips that part with a runtime `if OS == .WASM`. A test with nothing left to run lists the modes in `unsupported_modes` of its `tests/manifest.json` row. `PLAYGROUND_VERBOSE=1` prints one test's output.
+`check_playground_stdlib.ts` runs every stdlib and regression test through `engine.play` with a fresh instance. A test that needs something the browser lacks skips that part with a runtime `if OS == .WASM`. A test with nothing left to run lists the modes in `unsupported_modes` in a `// test.unsupported_modes: [...]` line at the end of its file. `PLAYGROUND_VERBOSE=1` prints one test's output.
 
 Other commands:
 

@@ -37,3 +37,5 @@ JAI
     assert(instances == 2, "TYPECHECKED reported % bodies of `pass`, not its 2 instances", instances);
     print("ok\n");
 }
+
+// test.interpreter_only: true

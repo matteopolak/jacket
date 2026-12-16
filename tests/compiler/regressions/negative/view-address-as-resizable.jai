@@ -6,3 +6,7 @@ main :: () {
     view: [] int = int.[1, 2, 3];
     array_add(*view, 4);
 }
+
+// test.mode: "check-fail"
+// test.diagnostic_contains: "array kind mismatch with [] s64"
+// test.positive_baseline: "view-to-resizable"

@@ -60,3 +60,6 @@ main :: () {
     // A procedure type prints with its #c_call marker.
     assert(contains(tprint("%", type_of(compare_ints)), "#c_call"));
 }
+
+// test.unsupported_modes: ["wasm-interp", "wasm-native"]
+// test.required_capabilities: ["host libc for compile-time foreign calls"]

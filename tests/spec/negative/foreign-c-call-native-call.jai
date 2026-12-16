@@ -11,3 +11,6 @@ from_c :: () #c_call {
 main :: () {
     from_c();
 }
+
+// test.mode: "check-fail"
+// test.diagnostic_contains: "cannot call `native` without a context (use push_context in #c_call code)"

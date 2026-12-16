@@ -1,12 +1,13 @@
-// Compares against values computed in Python by tools/generators/generate_geometry_expected.py,
-// in exact fractions. Regenerate tests/data/expected.jai with
-// `PYTHONPATH=tools python3 tools/generators/generate_geometry_expected.py`.
+// Compares against values computed in Python by tools/stdlib_conformance/geometry.py, in exact
+// fractions, which `jacket test` runs into the output directory.
 #import "Basic";
 #import "Extensions/Testing";
 #import "Extensions/Linear";
 #import "Extensions/Geometry";
 #import "Math";
-#load "data/expected.jai";
+Env_Output :: #import "Extensions/Environment";
+Env_Output_File :: #import "File";
+#insert #run Env_Output_File.read_entire_file(Env_Output.output_path("geometry-conformance/expected.jai"));
 
 v3 :: (a: [3] float64) -> Vec3 {
     return .{ cast(float) a[0], cast(float) a[1], cast(float) a[2] };

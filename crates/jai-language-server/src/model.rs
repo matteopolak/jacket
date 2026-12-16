@@ -202,6 +202,9 @@ pub struct CompletionData {
     /// The file declaring the item, and the offset of the declaration's name in it.
     pub path: String,
     pub offset: usize,
+    /// The offset in `path` of the declaration the item names, when the docs come from the same
+    /// file: where its scope directive is read.
+    pub declaration: Option<usize>,
 }
 
 /// The completion items at a place.

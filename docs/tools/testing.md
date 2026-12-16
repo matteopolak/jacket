@@ -19,7 +19,7 @@ Rust test helpers and the snapshot workflow (`INSTA_UPDATE=always`) are in [the 
 |---|---|
 | `corpus` | `tests/corpus/manifest.json` cases with a `runtime` record |
 | `negative` | `kind: negative` manifest cases: check mode, non-zero exit, recorded text in stderr |
-| `regressions` | `tests/compiler/regressions/*.jai`, refined by the folder's `manifest.json` |
+| `regressions` | `tests/compiler/regressions/*.jai`, refined by `// test.` directive lines at the end of each file |
 | `examples` | `tests/corpus/examples.json`, one folder per example in `examples/` |
 | `upstream` | `corpus/upstreams.json` ([upstream corpus](upstream-corpus.md)) |
 | a path | that file |
@@ -102,7 +102,7 @@ cargo run --release --manifest-path fuzz/harness/Cargo.toml --example replay -- 
 
 - `run.sh` gives each worker and the parent an equal share of three quarters of the machine's memory as libFuzzer's `-rss_limit_mb`, up to 4 GiB, so the workers together stay under the machine's memory and an over-limit input is reported as an out-of-memory finding instead of a kernel kill ("deadly signal").
 - Compile-time code and `main` run in the playground sandbox. `BLOCK_BUDGET` stops loops. The interpreter uses real memory, so an input building a pointer from an integer can crash the fuzzer without a compiler bug; the compiler's own reads of program memory go through `Interp::read`/`write`.
-- Corpora are built by `fuzz/seed_corpus.py` and not committed; CI caches them. A target whose input is not source text (`"seeds": "raw"` in `targets.json`) starts from the files in `fuzz/seeds_raw/<target>/`, which `cargo test` also runs (`harness/tests/raw_seeds.rs`).
+- Corpora are built by `fuzz/seed_corpus.py` and not committed; CI keeps each nightly corpus as a two-week artifact of `fuzz.yml` (`.github/actions/fuzz-corpus` restores the newest), not as a cache entry, so the corpora never use up the cache budget. A target whose input is not source text (`"seeds": "raw"` in `targets.json`) starts from the files in `fuzz/seeds_raw/<target>/`, which `cargo test` also runs (`harness/tests/raw_seeds.rs`).
 - Every fixed crash gets its minimized input in `fuzz/regressions/<target>/` and a test next to the fix.
 - CI: `fuzz-regressions` in `ci.yml` replays the saved inputs; `fuzz.yml` fuzzes nightly, one job per target.
 - `fuzz-weekly.yml` fuzzes `interp`, `check`, `metaprogram` and `generated` under AddressSanitizer, and writes a coverage table of each target's corpus to the run summary (`tools/fuzz/coverage_summary.py`; the full per-file report is an artifact). Locally: `FUZZ_SANITIZER=address fuzz/run.sh interp 300`.
@@ -115,7 +115,7 @@ To add a target: `pub fn <name>(data: &[u8])` in `harness/src/lib.rs`, a file in
 
 Stdlib tests run under [`jacket test`](jacket-test.md) (every folder under `[test] paths` in `jacket.toml`): natively, interpreted, at `-O2`, as WebAssembly on Linux x64 (`tools/ci/stdlib_jacket_test.sh`) and under sanitizers (`stdlib_jacket_sanitize.sh`). Put a module's tests in its `tests/` directory.
 
-`tools/stdlib/stdlib_runtime.py` runs the compiler regressions in `tests/compiler/regressions/` in modes `interp`, `native`, `wasm-interp`, `wasm-native` and `check`. Each top-level `*.jai` is a case that must build and exit 0. The folder's `manifest.json` refines cases (expected output, platform, unsupported modes); `interpreter_only: true` marks a metaprogram that works at compile time. The `check` mode runs `-check -no_dce`, checking code nothing calls; `uses_dead_code_elimination: true` drops `-no_dce` for a case that leaves uncalled code broken on purpose. The checked-operand metadata regression is also covered by `crates/jaic-cli/tests/code_roundtrips.rs`, which compiles and runs it at native O0/O2.
+`tools/stdlib/stdlib_runtime.py` runs the compiler regressions in `tests/compiler/regressions/` in modes `interp`, `native`, `wasm-interp`, `wasm-native` and `check`. Each top-level `*.jai` is a case that must build and exit 0. Directive lines at the end of a file, `// test.KEY: JSON`, refine its case (expected output, platform, unsupported modes; the keys are listed in `tools/stdlib/stdlib_test_catalog.py`). A file in a sub-directory is a case only when it has directives, named by its path (`negative/private-name`). They sit at the end so the program's line numbers stay put; `interpreter_only: true` marks a metaprogram that works at compile time. The `check` mode runs `-check -no_dce`, checking code nothing calls; `uses_dead_code_elimination: true` drops `-no_dce` for a case that leaves uncalled code broken on purpose. The checked-operand metadata regression is also covered by `crates/jaic-cli/tests/code_roundtrips.rs`, which compiles and runs it at native O0/O2.
 
 ```sh
 PYTHONPATH=tools python3 tools/native/build_native_libs.py

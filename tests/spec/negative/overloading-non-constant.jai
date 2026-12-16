@@ -8,3 +8,6 @@ f :: (a: int) -> int {
 f := 5;
 
 main :: () {}
+
+// test.mode: "check-fail"
+// test.diagnostic_contains: "already declared in this scope"

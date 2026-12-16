@@ -53,7 +53,7 @@ Skipped so far, by reason:
 
 ## Scheduled runs
 
-`.github/workflows/fuzz.yml` builds one matrix from the discovered modules (`stdlib_fuzz.py --matrix` prints it, ten modules to a job), so a new module is fuzzed nightly with no edit. Each module gets an engine run (`--time`, default 120 s, or the `stdlib_seconds` input) with ASan, and its corpus is cached between runs.
+`.github/workflows/fuzz.yml` builds one matrix from the discovered modules (`stdlib_fuzz.py --matrix` prints it, ten modules to a job), so a new module is fuzzed nightly with no edit. Each module gets an engine run (`--time`, default 120 s, or the `stdlib_seconds` input) with ASan, and its corpus is kept between runs as an artifact (two weeks, as for the other targets).
 
 ## Stored cases
 

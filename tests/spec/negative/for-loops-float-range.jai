@@ -5,3 +5,6 @@ main :: () {
         print("%\n", it);
     }
 }
+
+// test.mode: "check-fail"
+// test.diagnostic_contains: "type mismatch: expected `s64`, found `float64`"

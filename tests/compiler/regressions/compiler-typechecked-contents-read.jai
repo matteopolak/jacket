@@ -41,3 +41,5 @@ JAI
     assert(saw_point && saw_square && saw_main_body);
     print("ok\n");
 }
+
+// test.interpreter_only: true

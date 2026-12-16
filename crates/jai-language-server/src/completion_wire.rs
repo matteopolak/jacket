@@ -79,6 +79,7 @@ impl Serialize for Item<'_> {
                     document: &data.document,
                     path: &data.path,
                     offset: data.offset,
+                    declaration: data.declaration,
                 },
             )?;
         }
@@ -158,6 +159,8 @@ struct Data<'a> {
     document: &'a str,
     path: &'a str,
     offset: usize,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    declaration: Option<usize>,
 }
 
 /// The edit an item makes, nearly every item's.

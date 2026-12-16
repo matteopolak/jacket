@@ -52,3 +52,5 @@ notes_of :: ($name: Code) -> [..] string #expand {
 main :: () {
     print("ok\n");
 }
+
+// test.interpreter_only: true

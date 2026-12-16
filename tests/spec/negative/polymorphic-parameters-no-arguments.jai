@@ -8,3 +8,6 @@ f :: (a: $T) -> int {
 main :: () {
     f();
 }
+
+// test.mode: "check-fail"
+// test.diagnostic_contains: "could not infer polymorphic type"

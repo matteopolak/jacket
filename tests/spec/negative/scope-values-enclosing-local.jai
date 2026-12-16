@@ -16,3 +16,6 @@ main :: () {
 
     nested();
 }
+
+// test.mode: "check-fail"
+// test.diagnostic_contains: "cannot access local `value` of an enclosing procedure"

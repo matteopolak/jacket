@@ -10,3 +10,6 @@ main :: () {
         case 4; print("four\n");
     }
 }
+
+// test.mode: "check-fail"
+// test.diagnostic_contains: "Conditions listed by 'case' must be constant."

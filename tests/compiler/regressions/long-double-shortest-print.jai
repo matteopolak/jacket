@@ -20,3 +20,6 @@ main :: () {
 
     print("ok\n");
 }
+
+// test.required_cpu: "x64"
+// test.required_os: ["linux", "macos"]

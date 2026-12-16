@@ -80,3 +80,7 @@ main :: () {
 
     print("ok\n");
 }
+
+// test.unsupported_modes: ["wasm-interp", "wasm-native"]
+// test.required_capabilities: ["native Basic.exit assertion/termination path"]
+// test.interpreter_only: true

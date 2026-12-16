@@ -623,7 +623,7 @@ catalog! {
         CallProcedureMatchesPossible = "call-procedure-matches-possible", Error,
             "Procedure call matches <…> possible overloads: `<name>` is ambiguous for these arguments.";
         CallNoOverloadMatchesArguments = "call-no-overload-matches-arguments", Error,
-            "no overload of `<name>` matches these arguments";
+            "no overload of `<name>` matches these arguments among <N> overloads";
         CallTypeCannotOperand = "call-type-cannot-operand", Error,
             "a type cannot be an operand of an overloaded operator";
         UnsupportedOperation = "unsupported-operation", Error,

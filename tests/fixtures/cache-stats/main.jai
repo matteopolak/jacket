@@ -11,6 +11,8 @@
 outer :: #run () -> int {
     getenv("HOME");
     return sixteen();
-}();
+} ();
 
-main :: () { print("% % % %\n", nine, has_home, made, outer); }
+main :: () {
+    print("% % % % %\n", nine, has_home, made, outer, a_and_b());
+}

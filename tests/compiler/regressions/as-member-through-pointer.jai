@@ -121,3 +121,6 @@ resource_id :: (r: *Resource) -> int {
 
     assert(resource_id(*g) == 11);
 }
+
+// test.unsupported_modes: ["wasm-interp", "wasm-native"]
+// test.required_capabilities: ["native Basic.exit assertion/termination path"]

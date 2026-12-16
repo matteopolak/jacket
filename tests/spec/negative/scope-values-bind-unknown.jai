@@ -11,3 +11,6 @@ main :: () {
         print("hi\n");
     });
 }
+
+// test.mode: "check-fail"
+// test.diagnostic_contains: "`missing` is not declared here, so there is nothing to bind"

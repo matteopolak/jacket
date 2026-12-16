@@ -9,3 +9,6 @@ main :: () {
     add_to(*n);
     print("%\n", n);
 }
+
+// test.mode: "check-fail"
+// test.diagnostic_contains: "in call to `add_to`: missing argument for parameter `amount`"

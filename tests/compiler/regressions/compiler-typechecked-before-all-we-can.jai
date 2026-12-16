@@ -56,3 +56,5 @@ JAI
 
     print("ok\n");
 }
+
+// test.interpreter_only: true

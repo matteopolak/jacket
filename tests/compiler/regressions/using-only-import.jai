@@ -18,3 +18,6 @@ main :: () {
     builder: String_Builder; // jailint: allow(unused_variable) names a listed type
     print("ok\n");
 }
+
+// test.unsupported_modes: ["wasm-interp", "wasm-native"]
+// test.required_capabilities: ["native Basic.exit assertion/termination path"]

@@ -268,3 +268,6 @@ main :: () {
     assert(FILLED_IN == 17, "a placeholder defined by added source");
     print("ok\n");
 }
+
+// test.interpreter_only: true
+// test.warning_contains: "workspaces: this warning is expected"

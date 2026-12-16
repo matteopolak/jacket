@@ -8,3 +8,6 @@ Box :: struct(T: Type) {
 main :: () {
     b: Box(5);
 }
+
+// test.mode: "check-fail"
+// test.diagnostic_contains: "expected a type, found constant 5"

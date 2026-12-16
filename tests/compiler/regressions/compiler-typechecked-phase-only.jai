@@ -35,3 +35,5 @@ JAI
     assert(typechecked > 0 && settled > 0);
     print("ok\n");
 }
+
+// test.interpreter_only: true

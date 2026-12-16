@@ -42,3 +42,5 @@ JAI
     assert(seen >= 2, "saw % headers", seen);
     print("ok\n");
 }
+
+// test.interpreter_only: true

@@ -113,8 +113,8 @@ impl Session {
                 .into_iter()
                 .zip(documented)
                 .map(
-                    |(s, (documentation, parameter_docs))| SignatureInformation {
-                        label: s.label,
+                    |(s, (documentation, parameter_docs, scope))| SignatureInformation {
+                        label: crate::scope_directive::prefixed(scope, &s.label),
                         parameters: s.params,
                         documentation,
                         parameter_docs,

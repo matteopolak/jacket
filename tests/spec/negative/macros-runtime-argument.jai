@@ -12,3 +12,6 @@ takes :: (p: (int) -> ()) {
 main :: () {
     takes(mac);
 }
+
+// test.mode: "check-fail"
+// test.diagnostic_contains: "cannot be used as a procedure value"

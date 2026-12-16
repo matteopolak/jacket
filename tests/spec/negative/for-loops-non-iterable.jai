@@ -6,3 +6,6 @@ main :: () {
         print("%\n", it);
     }
 }
+
+// test.mode: "check-fail"
+// test.diagnostic_contains: "cannot iterate over a value of type bool"

@@ -71,6 +71,18 @@ operator - :: (a: S128, b: S128) -> S128 #no_aoc {
     return .{ a.low - b.low, a.high - b.high - borrow };
 }
 
+// Adds `a` and `b`. The sum wraps around on overflow.
+//
+// ```jai
+// assert(U128.{ 0xffffffffffffffff, 0 } + U128.{ 1, 0 } == U128.{ 0, 1 });
+// ```
+// Sources: [@mimhufford/adventofcode, 2015/2015.jai:11], [@rluba/jai-postgres, module.jai:406], [@arjenwitteveen/jai-midi, platforms/linux.jai:400]
+operator + :: (a: U128, b: U128) -> U128 #no_aoc {
+    low := a.low + b.low;
+    carry: u64 = ifx low < a.low then cast(u64) 1 else 0;
+    return .{ low, a.high + b.high + carry };
+}
+
 // Subtracts `b` from `a`. The difference wraps around on underflow.
 // Sources: [@mimhufford/adventofcode, 2015/2015.jai:10], [@konnortimmons1297/code_searcher, code_search.jai:820], [@qiekn/enigmash, src/main.jai:35]
 operator - :: (a: U128, b: U128) -> U128 #no_aoc {
@@ -78,12 +90,88 @@ operator - :: (a: U128, b: U128) -> U128 #no_aoc {
     return .{ a.low - b.low, a.high - b.high - borrow };
 }
 
+// Returns whether `a` and `b` are the same 128-bit value.
+// Sources: [@valigo-2025-02-28-bootstrapping-my-jai-opengl-loader, 1:04:23], [@ahmedqarmout2/raylib-jai, examples/shaders/shaders_hot_reloading.jai:64], [@judah-caruso/jai-hot-reload, source/host.jai:59]
+operator == :: inline (a: U128, b: U128) -> bool {
+    return a.low == b.low && a.high == b.high;
+}
+
+// Returns whether `a` is less than `b`.
+// Sources: [@dsvdiniz/habit-tracker, habit-tracker.jai:223]
+operator < :: (a: U128, b: U128) -> bool {
+    if a.high != b.high return a.high < b.high;
+    return a.low < b.low;
+}
+
+// Returns whether `a` is less than or equal to `b`.
+// Sources: [@creikey/fastcord, build.jai:823]
+operator <= :: (a: U128, b: U128) -> bool {
+    if a.high != b.high return a.high < b.high;
+    return a.low <= b.low;
+}
+
+// Returns whether `a` is greater than `b`.
+// Sources: [@qiekn/enigmash, src/game/session.jai:292], [@dsvdiniz/habit-tracker, habit-tracker.jai:215], [@lunatoid/rematch, modules/Rematch/match.jai:569]
+operator > :: (a: U128, b: U128) -> bool {
+    if a.high != b.high return a.high > b.high;
+    return a.low > b.low;
+}
+
+// Returns whether `a` is greater than or equal to `b`.
+// Sources: [@clorl/chai-8, main.jai:69]
+operator >= :: (a: U128, b: U128) -> bool {
+    if a.high != b.high return a.high > b.high;
+    return a.low >= b.low;
+}
+
+// Multiplies `a` by `b`. The product wraps around on overflow.
+//
+// ```jai
+// assert(U128.{ 6, 0 } * U128.{ 7, 0 } == U128.{ 42, 0 });
+// ```
+// Sources: [@mimhufford/adventofcode, 2019/22.jai:35], [@jai-ports/libwebm, src/cpp_transpiler_runtime.jai:1340]
+operator * :: (a: U128, b: U128) -> U128 #no_aoc {
+    high, low := multiply_64bits_with_overflow(a.low, b.low);
+
+    return .{ low, high + a.high * b.low + a.low * b.high };
+}
+
+// Shifts `a` left by `count` bits. A count outside 0 to 127 stops the program.
+//
+// ```jai
+// assert(U128.{ 1, 0 } << 64 == U128.{ 0, 1 });
+// ```
+// Sources: [@jai-ports/libwebm, src/cpp_transpiler_runtime.jai:223], [@jai-ports/libwebm, src/cpp_transpiler_runtime.jai:229]
+operator << :: (a: U128, count: s64) -> U128 #no_aoc {
+    assert(count >= 0 && count < 128, "a U128 shifts by 0 to 127 bits, not %", count);
+
+    if count == 0 return a;
+    if count >= 64 return .{ 0, a.low << (count - 64) };
+
+    return .{ a.low << count, (a.high << count) | (a.low >> (64 - count)) };
+}
+
+// Shifts `a` right by `count` bits, filling with zeros. A count outside 0 to 127 stops the program.
+//
+// ```jai
+// assert(U128.{ 0, 1 } >> 64 == U128.{ 1, 0 });
+// ```
+// Sources: [@mimhufford/adventofcode, 2019/22.jai:74], [@jai-ports/libwebm, src/cpp_transpiler_runtime.jai:224]
+operator >> :: (a: U128, count: s64) -> U128 #no_aoc {
+    assert(count >= 0 && count < 128, "a U128 shifts by 0 to 127 bits, not %", count);
+
+    if count == 0 return a;
+    if count >= 64 return .{ a.high >> (count - 64), 0 };
+
+    return .{ (a.low >> count) | (a.high << (64 - count)), a.high >> count };
+}
+
 // Multiplies `a` by `b`. The product wraps around on overflow.
 //
 // ```jai
 // assert(to_s128(-6) * to_s128(7) == to_s128(-42));
 // ```
-// Sources: [@mimhufford/adventofcode, 2019/22.jai:35]
+// Sources: [@mimhufford/adventofcode, 2019/22.jai:35], [@jai-ports/libwebm, src/cpp_transpiler_runtime.jai:1340]
 operator * :: (a: S128, b: S128) -> S128 #no_aoc {
     high, low := multiply_64bits_with_overflow(a.low, b.low);
     cross := cast,no_check(u64) a.high * b.low + a.low * cast,no_check(u64) b.high;
@@ -103,12 +191,27 @@ operator - :: (a: S128) -> S128 #no_aoc {
     return .{ low, 0 - a.high - borrow };
 }
 
+// Shifts `a` left by `count` bits. A count outside 0 to 127 stops the program.
+//
+// ```jai
+// assert(to_s128(1) << 64 == S128.{ 0, 1 });
+// ```
+// Sources: [@jai-ports/libwebm, src/cpp_transpiler_runtime.jai:223], [@jai-ports/libwebm, src/cpp_transpiler_runtime.jai:229]
+operator << :: (a: S128, count: s64) -> S128 #no_aoc {
+    assert(count >= 0 && count < 128, "an S128 shifts by 0 to 127 bits, not %", count);
+
+    if count == 0 return a;
+    if count >= 64 return .{ 0, cast,no_check(s64) (a.low << (count - 64)) };
+
+    return .{ a.low << count, cast,no_check(s64) ((cast,no_check(u64) a.high << count) | (a.low >> (64 - count))) };
+}
+
 // Shifts `a` right by `count` bits, keeping its sign. A count outside 0 to 127 stops the program.
 //
 // ```jai
 // assert(to_s128(-8) >> 1 == to_s128(-4));
 // ```
-// Sources: [@mimhufford/adventofcode, 2019/22.jai:74]
+// Sources: [@mimhufford/adventofcode, 2019/22.jai:74], [@jai-ports/libwebm, src/cpp_transpiler_runtime.jai:224]
 operator >> :: (a: S128, count: s64) -> S128 #no_aoc {
     assert(count >= 0 && count < 128, "an S128 shifts by 0 to 127 bits, not %", count);
 

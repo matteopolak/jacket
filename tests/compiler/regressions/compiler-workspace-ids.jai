@@ -19,3 +19,5 @@ main :: () {
 }
 
 #import "Basic";
+
+// test.interpreter_only: true

@@ -19,3 +19,6 @@ main :: () {
     if Kind.Last != 3 exit(3);
     print("%\n", Kind.Beta);
 }
+
+// test.unsupported_modes: ["wasm-interp", "wasm-native"]
+// test.required_capabilities: ["native Basic.exit assertion/termination path"]

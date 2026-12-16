@@ -15,3 +15,7 @@
 main :: () {
     print("unused\n");
 }
+
+// test.mode: "check-fail"
+// test.diagnostic_contains: "error during compile-time execution: set_build_options: workspace `late options` already has source; set its build options before adding any"
+// test.interpreter_only: true

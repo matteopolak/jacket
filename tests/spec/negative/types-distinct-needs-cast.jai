@@ -7,3 +7,6 @@ main :: () {
     b: u32 = 3;
     h = b;
 }
+
+// test.mode: "check-fail"
+// test.diagnostic_contains: "type mismatch: expected `Handle`, found `u32`"

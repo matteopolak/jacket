@@ -8,3 +8,6 @@ Box :: struct(A: int, B: int) {
 main :: () {
     b: Box(1);
 }
+
+// test.mode: "check-fail"
+// test.diagnostic_contains: "missing argument for parameter `B`"

@@ -10,3 +10,6 @@ main :: () {
     x := 1;
     using pt;
 }
+
+// test.mode: "check-fail"
+// test.diagnostic_contains: "`x` is already declared in this scope"

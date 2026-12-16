@@ -10,3 +10,6 @@ make :: () -> (int, int) -> int {
 }
 
 main :: () {}
+
+// test.mode: "check-fail"
+// test.diagnostic_contains: "a procedure type in a return type must be parenthesised"

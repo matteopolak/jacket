@@ -4,3 +4,6 @@
 main :: () {
     x: $T = 1;
 }
+
+// test.mode: "check-fail"
+// test.diagnostic_contains: "unknown identifier `T`"

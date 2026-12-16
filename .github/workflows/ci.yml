@@ -107,6 +107,28 @@ jobs:
           JOBS: ${{ inputs.jobs }}
           TIER: ${{ inputs.tier }}
         run: python3 tools/ci/ci_changes.py
+      # The seconds each stdlib test took (tools/ci/test_times.py), for the `time:K/N` partitions. The newest
+      # table `record-test-times` saved on main is restored here once and handed to this run's shards as an
+      # artifact, so every shard splits the tests by the same table even when main saves a newer one meanwhile.
+      - id: times
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .work/test-times.json
+          key: jacket-test-times-none
+          restore-keys: jacket-test-times-
+      - name: Publish the test-times table
+        # With no saved table yet (a new repository, or the cache expired) every test weighs the same.
+        run: |
+          mkdir -p .work
+          if [[ ! -s .work/test-times.json ]]; then
+            echo '::notice::no saved test-times table: the time:K/N partitions weigh every test the same'
+            echo '{}' > .work/test-times.json
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: jacket-test-times-table
+          path: .work/test-times.json
+          retention-days: 1
   docs:
     # Runs for every change, docs-only ones too.
     if: contains(fromJSON(needs.changes.outputs.jobs), 'docs')
@@ -984,6 +1006,10 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: {persist-credentials: false}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: jacket-test-times-table
+          path: tools/ci
       - uses: ./.github/actions/setup-unix
         with:
           leg: ${{ strategy.job-index }}
@@ -1068,7 +1094,7 @@ jobs:
         if: ${{ always() && !cancelled() && matrix.shard == 'suites' && matrix.platform == 'linux-x64' }}
         run: PYTHONPATH=tools python3 tools/fuzz/stdlib_fuzz.py --replay --jaic target/release/jaic --no-sandbox
       - name: Keep the seconds each stdlib test took
-        # The input of tools/ci/test_times.py, which builds tools/ci/test-times.json for `time:K/N` partitions.
+        # The input of tools/ci/test_times.py, which `record-test-times` turns into the table for `time:K/N` partitions.
         if: ${{ always() && !cancelled() && matrix.jacket_test }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -1205,6 +1231,34 @@ jobs:
             target/toml-conformance/statements.json
             target/toml-conformance/inventory.json
           if-no-files-found: error
+
+  record-test-times:
+    # Saves the seconds each stdlib test took, for the `time:K/N` partitions of later runs (the `changes` job
+    # restores the newest). Only a complete run on main records: a run of the changed tests alone would
+    # leave the others out, and a pull request must not overwrite the table the others read.
+    name: record the stdlib test times
+    needs: [changes, stdlib-runtime]
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && needs.changes.outputs.stdlib_changed == '' && needs.stdlib-runtime.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: jacket-test-times-*
+          path: ${{ runner.temp }}/times
+      - name: Merge the JUnit files
+        run: |
+          mkdir -p .work
+          find "$RUNNER_TEMP/times" -name '*.xml' | grep -q . || { echo "::error::no test-times JUnit files were uploaded"; exit 1; }
+          python3 tools/ci/test_times.py "$RUNNER_TEMP/times" > .work/test-times.json
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .work/test-times.json
+          key: jacket-test-times-${{ github.run_id }}-${{ github.run_attempt }}
 
   images-ui-intel:
     name: image portability and UI readback (macos-x64)
@@ -1400,6 +1454,10 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: {persist-credentials: false}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: jacket-test-times-table
+          path: tools/ci
       - uses: ./.github/actions/setup-unix
         with:
           leg: ${{ strategy.job-index }}
@@ -2094,6 +2152,10 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: {persist-credentials: false}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: jacket-test-times-table
+          path: tools/ci
       - name: Keep temporary files on drive D
         # C: has far less room than D:, and the test programs and their debug info are large.
         # The arm64 runners have no D:, so they keep the default.

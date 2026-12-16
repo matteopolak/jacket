@@ -8,13 +8,10 @@ use super::{
 use crate::ast::ExprKind as E;
 use crate::diagnostics::Code;
 use crate::ide::Recorder;
+use crate::sema::TypeState;
 use crate::sema::binary::Binary;
 use crate::sema::convert::Site;
 use crate::sema::expr::{takes_context_type, takes_sibling_type};
-use crate::sema::{ModuleId, TypeState};
-
-/// How many declarations of the overloads a "no `operator`" error points at; the rest are counted.
-const MAX_OPERATOR_NOTES: usize = 3;
 
 /// One way to call the `operator` overloads of a binary operator.
 struct OperatorAttempt {
@@ -677,12 +674,13 @@ impl Compiler {
                 Code::CallNoOperator,
                 span,
                 format!(
-                    "no `operator {text}` for {}",
+                    "no `operator {text}` for {}{}",
                     names
                         .iter()
                         .map(|n| format!("`{n}`"))
                         .collect::<Vec<_>>()
-                        .join(" and ")
+                        .join(" and "),
+                    super::among(procs.len())
                 ),
             );
 
@@ -690,30 +688,10 @@ impl Compiler {
                 d = d.with_note(Span::NONE, message);
             }
 
-            let closest = self.closest_operator_overloads(&procs, &tys);
+            let homes = self.operand_homes(&tys);
 
-            for &p in closest.iter().take(MAX_OPERATOR_NOTES) {
-                let header = self.proc(p).lit.header.span;
-
-                d = d.with_note(header, format!("`operator {text}` is declared here"));
-            }
-
-            if let Some(more) = closest
-                .len()
-                .checked_sub(MAX_OPERATOR_NOTES)
-                .filter(|&n| n > 0)
-            {
-                d = d.with_note(
-                    Span::NONE,
-                    format!(
-                        "and {more} more `operator {text}` overload{}",
-                        if more == 1 {
-                            ""
-                        } else {
-                            "s"
-                        }
-                    ),
-                );
+            for (header, reason) in self.near_miss_notes(&procs, &args, &[], &homes, span) {
+                d = d.with_note(header, reason);
             }
 
             let rewrite = self.operator_rewrite(node, span, false, false);
@@ -729,20 +707,6 @@ impl Compiler {
         }
 
         Ok(Overloaded::Declined(rejections))
-    }
-
-    /// `procs` with the overloads declared beside an operand's struct first: those are the ones a
-    /// user who wrote the operands most likely meant to call.
-    fn closest_operator_overloads(&self, procs: &[ProcId], tys: &[TypeId]) -> Vec<ProcId> {
-        let homes: Vec<ModuleId> = tys
-            .iter()
-            .filter_map(|&t| self.ty.struct_home_scope(t))
-            .map(|home| self.scope(home).module)
-            .collect();
-        let mut ranked = procs.to_vec();
-
-        ranked.sort_by_key(|&p| !homes.contains(&self.scope(self.proc(p).scope).module));
-        ranked
     }
 
     /// Does any of `procs` accept `args`? Nothing is emitted.

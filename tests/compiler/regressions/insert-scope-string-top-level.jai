@@ -48,3 +48,5 @@ JAI
     compiler_end_intercept(w);
     assert(found, "Proxy was not reported");
 }
+
+// test.interpreter_only: true

@@ -54,7 +54,9 @@ fn hovers_are_markdown_when_the_client_renders_it() {
     let value = markdown["value"].as_str().unwrap();
 
     assert!(
-        value.starts_with("```jai\nanswer :: () -> int {return 42;}\n```\n\nSource syntax"),
+        value.starts_with(
+            "```jai\n#scope_export answer :: () -> int {return 42;}\n```\n\nSource syntax"
+        ),
         "{value}"
     );
 
@@ -68,7 +70,9 @@ fn hovers_are_markdown_when_the_client_renders_it() {
         let value = plain["value"].as_str().unwrap();
 
         assert!(
-            value.starts_with("answer :: () -> int {return 42;}\n\nSource syntax declaration."),
+            value.starts_with(
+                "#scope_export answer :: () -> int {return 42;}\n\nSource syntax declaration."
+            ),
             "{value}"
         );
     }

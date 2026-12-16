@@ -34,3 +34,6 @@ node_modules/
 /bugs/
 /CLEANROOM.md
 /playground/
+
+# The stdlib test-times table CI restores from its cache (tools/ci/test_times.py).
+/tools/ci/test-times.json

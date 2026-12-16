@@ -1,11 +1,10 @@
 //! A program's internal functions and globals never share a symbol name.
 //!
-//! Both are named `<name>.<index>` once, and indices of functions and globals count apart, so a
-//! function and a global with the same source name could land on the same text. Which of the two
-//! then kept the name and which LLVM renamed (`next_id.245.1`) depended on the order each code
-//! module happened to declare them in, so the modules of a split build disagreed about the
-//! symbol: two objects defined one global, and another referred to a name nothing defined (an
-//! ELF linker reports both).
+//! Both are named `<name>.<key>`, and a function and a global with the same source name must not
+//! land on the same text. If they did, which of the two kept the name and which LLVM renamed
+//! (`next_id.245.1`) would depend on the order each code module happened to declare them in, so
+//! the modules of a split build would disagree about the symbol: two objects would define one
+//! global, and another would refer to a name nothing defined (an ELF linker reports both).
 use test_support::{TempDir, backend as support};
 
 const SOURCE: &str = r"
@@ -69,6 +68,5 @@ fn a_global_and_a_function_of_one_name_get_different_symbols() {
 
     for g in &globals {
         assert!(!functions.contains(g), "{g} names a global and a function");
-        assert!(g.rsplit('.').next().unwrap().starts_with('g'), "{g}");
     }
 }

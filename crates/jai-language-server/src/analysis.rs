@@ -4,7 +4,7 @@ use jaic::diagnostics::{Diagnostic as CompilerDiagnostic, Severity};
 use jaic::intern::Sym;
 use jaic::lexer::{P, Tok};
 use jaic::parser::Syntax;
-use jaic::parser::ide_facts::{self};
+use jaic::parser::ide_facts::{self, Visibility};
 
 use crate::{
     Diagnostic, DiagnosticCode, DiagnosticSeverity, DocumentUri, Limits, SymbolKind,
@@ -63,6 +63,8 @@ pub(crate) struct Placement {
     pub parent: Option<usize>,
     pub local: bool,
     pub private: bool,
+    /// The scope directive a top-level declaration is under; `None` for any other.
+    pub visibility: Option<Visibility>,
 }
 
 #[derive(Clone)]
@@ -77,6 +79,8 @@ pub(crate) struct SymbolRow {
     /// A parameter of the procedure `parent`, not a variable declared in its body.
     pub parameter: bool,
     pub file_private: bool,
+    /// The scope directive a top-level declaration is under (`scope_directive`).
+    pub visibility: Option<Visibility>,
     pub readonly: bool,
 }
 

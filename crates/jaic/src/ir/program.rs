@@ -274,7 +274,69 @@ impl Program {
     /// layout, bytes and what the bytes point at), never from its number; two globals that are
     /// alike in all of it are told apart by the order they were made in.
     pub fn add_global(&mut self, global: Global) -> GlobalId {
-        let content = self.global_content_key(&global);
+        let key = self.claim_global_key(self.global_content_key(&global));
+
+        self.globals.push(global);
+        self.global_keys.push(key);
+        GlobalId(self.globals.len() as u32 - 1)
+    }
+
+    /// Points global `id` at `relocs` and names it again by them. For a global copied from
+    /// another program: its pointers can be remapped only after the globals they name are
+    /// copied too, which needs `id` already, so it is added with none (`add_global` reads the
+    /// keys of the globals its pointers name, and these would be the other program's).
+    pub fn set_global_relocs(&mut self, id: GlobalId, relocs: Vec<Reloc>) {
+        self.globals[id.0 as usize].relocs = relocs;
+        self.rekey_globals(&[id]);
+    }
+
+    /// Names `ids` again from their current bytes and pointers, for globals whose content
+    /// changed after `add_global` (a pointer the compiler's memory held became a relocation).
+    /// A global that points at another of `ids` is keyed after it, so the keys do not depend on
+    /// the order of `ids`; one in a cycle sees the other's key as 0.
+    pub fn rekey_globals(&mut self, ids: &[GlobalId]) {
+        for id in ids {
+            self.used_global_keys
+                .remove(&self.global_keys[id.0 as usize]);
+            self.global_keys[id.0 as usize] = 0;
+        }
+
+        let mut seen = crate::fxhash::HashSet::default();
+
+        for &id in ids {
+            self.rekey_global(id, &mut seen);
+        }
+    }
+
+    /// `rekey_globals` for one global, after the globals it points at that are not keyed yet.
+    fn rekey_global(&mut self, id: GlobalId, seen: &mut crate::fxhash::HashSet<GlobalId>) {
+        if !seen.insert(id) {
+            return;
+        }
+
+        let targets: Vec<GlobalId> = self.globals[id.0 as usize]
+            .relocs
+            .iter()
+            .filter_map(|reloc| match reloc.target {
+                RelocTarget::Global(target) => Some(target),
+                _ => None,
+            })
+            .collect();
+
+        for target in targets {
+            if self.global_keys[target.0 as usize] == 0 {
+                self.rekey_global(target, seen);
+            }
+        }
+
+        let content = self.global_content_key(&self.globals[id.0 as usize]);
+
+        self.global_keys[id.0 as usize] = self.claim_global_key(content);
+    }
+
+    /// The key for a global whose content key is `content`: that key, or the next free one
+    /// when an alike global has it.
+    fn claim_global_key(&mut self, content: u64) -> u64 {
         let mut key = content;
 
         if !self.used_global_keys.insert(key) {
@@ -291,9 +353,7 @@ impl Program {
             }
         }
 
-        self.globals.push(global);
-        self.global_keys.push(key);
-        GlobalId(self.globals.len() as u32 - 1)
+        key
     }
 
     fn global_content_key(&self, g: &Global) -> u64 {

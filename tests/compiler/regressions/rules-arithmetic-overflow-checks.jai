@@ -51,3 +51,5 @@ main :: () {
     assert(y == -2, "s8 multiply wraps");
     print("ok\n");
 }
+
+// test.interpreter_only: true

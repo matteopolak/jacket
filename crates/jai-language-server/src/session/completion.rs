@@ -596,6 +596,7 @@ impl Session {
                     document: uri.as_str().to_owned(),
                     path: path.clone(),
                     offset: docs.start as usize,
+                    declaration: (name.decl.file == docs.file).then_some(name.decl.start as usize),
                 });
                 // Names that fit the expected type come first; the order within each group is
                 // the usual one.
@@ -642,6 +643,12 @@ impl Session {
                 for item in &mut items {
                     if let Some(data) = &item.data {
                         item.documentation = self.completion_documentation_in(data, &mut texts);
+
+                        if let Some(scoped) =
+                            self.completion_scoped_detail_in(data, &item.detail, &mut texts)
+                        {
+                            item.detail = scoped;
+                        }
                     }
                 }
             }
@@ -727,7 +734,7 @@ impl Session {
                     items.entry(name.to_owned()).or_insert(CompletionItem {
                         label: name.into(),
                         kind,
-                        detail: Self::source_detail(text, row).into(),
+                        detail: Self::scoped_detail(text, row),
                         ..CompletionItem::default()
                     });
                 } else if visible && items.len() >= self.limits.completions {

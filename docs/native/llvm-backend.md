@@ -133,7 +133,7 @@ The programs of `benchmarks/runtime` execute the same number of instructions as 
 
 ### The pipeline
 
-`default<O2>` stays. Taking one pass at a time out of its expanded text (`-print-pipeline-passes`) changed the instructions of optimizer plus code generator, and the object size, like this (`-o`: `kvdb`, `jaison`, `chat`; `-O2`: `kvdb`, `http_crud`, `nbody`):
+`-O2` runs [its own list](../compiler/compile-speed.md#the--o2-pass-list), `default<O2>` without the passes the table marks as unneeded. The table is from before it. Taking one pass at a time out of its expanded text (`-print-pipeline-passes`) changed the instructions of optimizer plus code generator, and the object size, like this (`-o`: `kvdb`, `jaison`, `chat`; `-O2`: `kvdb`, `http_crud`, `nbody`):
 
 | Pass removed | Instructions `-o` | Instructions `-O2` | Object size (`-o` / `-O2`) |
 | --- | --- | --- | --- |
@@ -157,7 +157,13 @@ No pass is expensive and useless: the cheap ones are within the 0.5% noise of th
 - MergedLoadStoreMotion is 2.4% of an `-O2` build and nothing of an `-o` one; the programs run the same without it.
 - Without the loop vectorizer and its helpers (LoopDistribute, LoopLoadElim, LoopInterchange), which are 1% to 2%, no benchmark is slower and `nbody` and `sieve` take 14% and 12% fewer cycles on an Apple M-series CPU. Its cost model is the target's, so the result does not carry over to x86-64 and the pass stays until that is measured.
 - `default<O1>` builds with 4% to 13% fewer instructions (code generation grows with the larger IR), but `jai-xml` executes 15% more and `nbody` takes 20% more cycles. `default<O3>` builds with 4% to 12% more and `nbody` takes 14% fewer cycles.
-- The LLVM C API cannot remove one pass from `default<O2>`. `PassBuilderOptions` only switches vectorization, unrolling, interleaving and function merging. A smaller pipeline is a pipeline string of our own, rebuilt from `-print-pipeline-passes` for every LLVM version, for a gain under 3%.
+- The LLVM C API cannot remove one pass from `default<O2>`. `PassBuilderOptions` only switches vectorization, unrolling, interleaving and function merging. A smaller pipeline is a pipeline string of our own, rebuilt from `-print-pipeline-passes` for every LLVM version, for a gain under 3%. `-O2` now does this: `crates/jaic-native/src/o2.pipeline`, 0.8% fewer instructions in the optimizer for the passes it drops.
+
+### The loop vectorizer on AArch64
+
+On AArch64 the loop vectorizer interleaves a scalar loop it does not vectorize four times. The inner loop of `sieve` (`while at <= limit { flags[at] = true; at += step; }`, a stride known only at run time) then gets a division in front of it to count the trips, four address multiplies per round and a remainder loop. Most of its trips are short, so `sieve` executes 39% more instructions than with the interleaving off (7.97 M against 5.74 M on a 300,000-entry sieve, run with `qemu-aarch64 -one-insn-per-tb`, AArch64 Linux, generic CPU). x86-64 already declines the loop. `set_vectorizer_options` (`machine.rs`) sets LLVM's `-force-target-max-scalar-interleave=1`, which `PassBuilderOptions` has no setter for; vectorized loops keep their interleaving. Instructions of the six programs of `benchmarks/runtime` on x86-64 are unchanged.
+
+`nbody` is different: the vectorizer lowers its instructions (2.48 M against 2.71 M with vectorization off, same scale), so the slowdown reported on Apple M-series does not show in instruction counts. With `-mcpu=apple-m1` the vectorizer picks width 2 and interleave 4 for the `for b: bodies` loop, where the generic CPU gets interleave 2. The loop divides twice per round; whether the M-series core runs two-lane divides at the rate of one, which instruction counts cannot show, is the open question. Not confirmed: the cycles of `nbody` and `sieve` on an Apple M-series CPU, because this work had no Mac, and cycles on any AArch64 CPU, because neither the container nor `qemu` has hardware counters.
 
 ### Code generator settings
 

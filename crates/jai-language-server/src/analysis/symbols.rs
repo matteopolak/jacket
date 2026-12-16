@@ -30,6 +30,7 @@ impl Analysis {
                             parent: None,
                             local: false,
                             private,
+                            visibility: Some(item.visibility),
                         },
                         context,
                     );
@@ -47,6 +48,7 @@ impl Analysis {
                                 local: false,
                                 parameter: false,
                                 file_private: private,
+                                visibility: None,
                                 readonly: true,
                             },
                             context,
@@ -94,6 +96,7 @@ impl Analysis {
             parent,
             local,
             private,
+            visibility,
         } = place;
         let (kind, readonly) = Self::kind_of(decl);
 
@@ -109,6 +112,7 @@ impl Analysis {
                     local,
                     parameter: false,
                     file_private: private,
+                    visibility,
                     readonly,
                 },
                 context,
@@ -136,6 +140,7 @@ impl Analysis {
                                     local: true,
                                     parameter: true,
                                     file_private: true,
+                                    visibility: None,
                                     readonly: false,
                                 },
                                 context,
@@ -165,6 +170,7 @@ impl Analysis {
                                         local: false,
                                         parameter: false,
                                         file_private: true,
+                                        visibility: None,
                                         readonly: true,
                                     },
                                     context,
@@ -220,6 +226,7 @@ impl Analysis {
                                 local: false,
                                 parameter: false,
                                 file_private: true,
+                                visibility: None,
                                 readonly,
                             },
                             context,
@@ -289,6 +296,7 @@ impl Analysis {
                         parent,
                         local: true,
                         private: true,
+                        visibility: None,
                     },
                     context,
                 );
@@ -327,6 +335,7 @@ impl Analysis {
                             local: true,
                             parameter: false,
                             file_private: true,
+                            visibility: None,
                             readonly: false,
                         },
                         context,

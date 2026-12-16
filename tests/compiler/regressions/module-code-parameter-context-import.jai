@@ -8,3 +8,6 @@ main :: () {
     assert(bump() == 1);
     assert(bump() == 2);
 }
+
+// test.unsupported_modes: ["wasm-interp", "wasm-native"]
+// test.required_capabilities: ["native threads"]

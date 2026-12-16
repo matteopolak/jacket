@@ -20,3 +20,6 @@ main :: () {
         print("body");
     });
 }
+
+// test.mode: "check-fail"
+// test.diagnostic_contains: "this scope is not open here"

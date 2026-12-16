@@ -57,3 +57,5 @@ quoted_effect :: () -> int {
 
     assert(literal.type == type_info(s64));
 }
+
+// test.interpreter_only: true

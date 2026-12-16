@@ -66,3 +66,5 @@ JAI
     assert(!failed, "the generated module did not compile");
     set_build_options_dc(.{ do_output = false });
 };
+
+// test.interpreter_only: true

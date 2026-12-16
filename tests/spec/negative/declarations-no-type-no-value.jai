@@ -5,3 +5,6 @@ main :: () {
     value :=;
     print("done\n");
 }
+
+// test.mode: "check-fail"
+// test.diagnostic_contains: "expected expression, found `;`"

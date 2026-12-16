@@ -49,3 +49,6 @@ main :: () {
 
     assert(RUNS_AT_COMPILE_TIME);
 }
+
+// test.interpreter_only: true
+// test.warning_contains: "compiler-interface: this warning is expected"

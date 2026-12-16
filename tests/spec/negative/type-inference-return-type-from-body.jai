@@ -7,3 +7,6 @@ doubled :: (x: int) {
 main :: () {
     doubled(2);
 }
+
+// test.mode: "check-fail"
+// test.diagnostic_contains: "too many return values (procedure returns 0)"

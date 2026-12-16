@@ -147,7 +147,7 @@ fn alias_document_symbol_source_details_use_stored_key() {
         symbols[0].detail,
         s.document_symbols(&stored).unwrap()[0].detail
     );
-    assert_eq!(symbols[0].detail, "answer :: 42");
+    assert_eq!(symbols[0].detail, "#scope_export answer :: 42");
 }
 
 #[test]

@@ -8,3 +8,6 @@ f :: (a: $T) #modify {
 main :: () {
     f(1);
 }
+
+// test.mode: "check-fail"
+// test.diagnostic_contains: "expected `bool`"

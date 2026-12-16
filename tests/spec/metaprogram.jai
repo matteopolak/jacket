@@ -233,3 +233,5 @@ main :: () {
     assert(poke() == 1, "the same code runs in the built program");
     print("ok\n");
 }
+
+// test.interpreter_only: true

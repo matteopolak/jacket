@@ -36,3 +36,5 @@
 main :: () {
     print("ok\n");
 }
+
+// test.interpreter_only: true

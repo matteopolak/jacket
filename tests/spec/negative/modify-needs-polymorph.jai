@@ -10,3 +10,6 @@ plain :: (a: int) -> int #modify {
 main :: () {
     plain(1);
 }
+
+// test.mode: "check-fail"
+// test.diagnostic_contains: "`#modify` needs polymorph variables"

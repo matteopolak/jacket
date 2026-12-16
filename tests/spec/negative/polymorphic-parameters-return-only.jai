@@ -8,3 +8,6 @@ make :: () -> $T {
 main :: () {
     x := make();
 }
+
+// test.mode: "check-fail"
+// test.diagnostic_contains: "unknown identifier `T`"

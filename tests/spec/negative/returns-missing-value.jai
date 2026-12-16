@@ -7,3 +7,6 @@ needs_value :: () -> int {
 main :: () {
     needs_value();
 }
+
+// test.mode: "check-fail"
+// test.diagnostic_contains: "missing return value"

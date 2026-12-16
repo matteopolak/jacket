@@ -429,3 +429,7 @@ main :: () {
     assert(TOTAL == 10 && type_of(NARROW) == Type && NARROW == u8);
     assert(SHADE == .LIGHT && HALF == 0.5);
 }
+
+// test.unsupported_modes: ["wasm-interp", "wasm-native"]
+// test.required_capabilities: ["native Process import and compile-time child process"]
+// test.interpreter_only: true

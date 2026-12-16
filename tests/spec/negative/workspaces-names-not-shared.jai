@@ -16,3 +16,7 @@ make :: (name: string, source: string) {
 
 main :: () {
 }
+
+// test.mode: "check-fail"
+// test.diagnostic_contains: "unknown identifier `only_here`"
+// test.interpreter_only: true

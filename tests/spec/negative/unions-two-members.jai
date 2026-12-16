@@ -8,3 +8,6 @@ Bits :: union {
 main :: () {
     b := Bits.{ i = 1, f = 2 };
 }
+
+// test.mode: "check-fail"
+// test.diagnostic_contains: "this value overlaps another in the literal of union Bits"

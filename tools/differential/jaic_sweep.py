@@ -3,7 +3,7 @@
 
 Usage: tools/differential/jaic_sweep.py [--jaic PATH] [--filter TEXT] [--verbose] SET...
 Sets: corpus (tests/corpus/positive with expected runtime), negative (tests/corpus/negative:
-`jaic -check` must fail and report the recorded text), regressions (tests/compiler/regressions, described by its manifest.json rows; run must succeed), examples (tests/corpus/examples.json:
+`jaic -check` must fail and report the recorded text), regressions (tests/compiler/regressions, refined by the `// test.` directives ending each file; run must succeed), examples (tests/corpus/examples.json:
 example workspaces (examples/<name>), whose stdout must contain the listed lines), upstream
 (`cases` in corpus/upstreams.json: upstream project entry points that must pass, with the output the
 project documents where a case has an `expect` record), or file paths.

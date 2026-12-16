@@ -106,14 +106,17 @@ fn hover_of_a_baked_procedure_is_its_remaining_header() {
     let decl = hover(&s, at_nth(text, "double_it ::", 0, 2));
     let used = hover(&s, at_nth(text, "double_it(4", 0, 2));
 
-    assert_eq!(decl, "double_it :: (value: int) -> int");
-    assert_eq!(used, "double_it :: (value: int) -> int");
+    assert_eq!(decl, "#scope_export double_it :: (value: int) -> int");
+    assert_eq!(used, "#scope_export double_it :: (value: int) -> int");
     let help = s
         .signature_help(&uri(), at_nth(text, "double_it(4", 0, 10))
         .unwrap()
         .expect("signature help");
 
-    assert_eq!(help.signatures[0].label, "double_it :: (value: int) -> int");
+    assert_eq!(
+        help.signatures[0].label,
+        "#scope_export double_it :: (value: int) -> int"
+    );
 }
 
 #[test]
@@ -510,11 +513,11 @@ fn hover_of_a_pointer_constant_leaves_out_its_address() {
     s.open(uri(), 1, text.into()).unwrap();
     assert_eq!(
         hover(&s, at_nth(text, "BLOCK ::", 0, 1)),
-        "BLOCK : *void : ..."
+        "#scope_export BLOCK : *void : ..."
     );
     assert_eq!(
         hover(&s, at_nth(text, "NONE ::", 0, 1)),
-        "NONE : *void : null"
+        "#scope_export NONE : *void : null"
     );
 }
 

@@ -8,3 +8,6 @@ Narrow :: struct {
 main :: () {
     n: Narrow;
 }
+
+// test.mode: "check-fail"
+// test.diagnostic_contains: "#assert failed: `size_of(s64) <= 4` is false"

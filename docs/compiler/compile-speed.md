@@ -124,6 +124,16 @@ No single optimizer pass dominates, and turning off vectorization, unrolling or 
 
 More modules compile faster but the programs run slower (measured on `jaison` and `jai-xml` from `benchmarks/runtime-projects`), and a larger import budget for each module did not recover it. So the two constants stay. Time inside the threaded build can't be had from `-time-passes` (a global lock); run `opt` and `llc` on a single-module `-emit_ir` file instead.
 
+### The `-O2` pass list
+
+`-O2` (and `-o`) runs a list of our own, `crates/jaic-native/src/o2.pipeline`: LLVM 23's `default<O2>` as `-print-pipeline-passes` prints it, without the passes that gain nothing on `benchmarks/runtime` and the examples that run headless. Left out: MergedLoadStoreMotion, the early full unroller, LoopInterchange, LoopDistribute, LoopSink, MergeICmps, ExpandMemCmp, DFAJumpThreading, LibCallsShrinkWrap, and the passes for OpenMP, coroutines, instrumentation and profiles, which Jai code never gives work. `-O1`, `-O3`, `-Os` and `-Oz` keep LLVM's lists.
+
+On `nbody.jai` built with `-o`, `opt` executes 4,348.7 M instructions for `default<O2>` and 4,313.4 M for the list (0.8% fewer); the whole build, front end included, 0.4% fewer. The programs execute the same instructions as before, within 0.02% on each of the six programs of `benchmarks/runtime` and four examples.
+
+The measurement also settled which unroller to keep. Without `loop-unroll<O2>` `matrix` executes 27% more instructions, `merge-sort` 5.6%, `calls` 4.6% and `nbody` 1.2%, so it stays. The full unroller that runs inside the inliner's loop changes nothing, since the later one unrolls the same loops, and `mldst-motion` changes nothing either. Dropping both unrollers, as first planned, does not meet the 1% limit.
+
+LLVM prints a new list with each release: when the LLVM version moves, regenerate the file from `opt -passes='default<O2>' -print-pipeline-passes` and drop the same passes (the header of the file names them). `crates/jaic-llvm/tests/o2_pipeline.rs` fails if a dropped pass comes back or the unroller goes.
+
 ### Allocator
 
 The global allocator is `memory_limit::CountingAllocator<A>`, which counts live bytes for `JAIC_MEMORY_LIMIT` and forwards to `A`. `A` is mimalloc through the `jaic-cli` feature `mimalloc`, on with both LLVM features. It is faster overall at the cost of some peak memory.
@@ -145,6 +155,8 @@ Peak resident memory of `jaic -check`, before and after, on a 4-core Linux machi
 | `examples/game2d/game` | 276 MiB | 204 MiB | 1452 k |
 
 ### Ideas tried and not adopted
+
+- **Fewer debug variable records in `-o` builds.** The `dbg_declare` records are 9.2% of `opt` plus `llc` on `nbody.jai` (8,140 M instructions with them, 7,389 M without), and jaic's own work to make them is under 0.1% of a build, so the cost is in LLVM's passes. Debugger output must stay the same, and the cheap cuts all change it: the 69 `dbg.addr` records of variables that are not in a slot are 0.7% of the total (deleting them outright, not just turning them into `dbg_value`), and they keep a parameter's address valid for the whole procedure; switching `llc` to the older variable-location pass is 3.8% of `llc` but moves the ranges in the location lists (`-experimental-debug-variable-locations=false`, compared with `llvm-dwarfdump`). Nothing was changed. The earlier measurements are in [the LLVM backend page](../native/llvm-backend.md#what-in-our-ir-costs).
 
 - Queuing `#load`/`#import` from the token stream right after lexing: it only helps the one workload that starves the parse workers and costs a little on the rest.
 - A bump arena for worker allocations: every `dealloc` in the process then compares against the arena range, slowing the other workloads and the serial path, and dropped trees never return memory.

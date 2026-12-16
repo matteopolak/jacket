@@ -6,6 +6,10 @@ use std::path::Path;
 
 use jaic::fxhash::HashMap;
 use jaic::ide::meta::IdeSignature;
+use jaic::parser::ide_facts::Visibility;
+
+/// A signature's docs, its parameters' docs and the scope of its declaration.
+pub(crate) type SignatureDocs = (Option<String>, Vec<Option<String>>, Option<Visibility>);
 
 use crate::analysis::Span;
 use crate::docs::{self, Site};
@@ -356,17 +360,18 @@ impl Session {
 
     // Signature help and completion
 
-    /// The docs of each signature and of each of its parameters.
+    /// The docs of each signature and of each of its parameters, and the scope its declaration
+    /// is under when it is a top-level one.
     pub(crate) fn signature_docs(
         &self,
         uri: &DocumentUri,
         signatures: &[IdeSignature],
         kind: MarkupKind,
-    ) -> Vec<(Option<String>, Vec<Option<String>>)> {
+    ) -> Vec<SignatureDocs> {
         let none = || {
             signatures
                 .iter()
-                .map(|s| (None, vec![None; s.params.len()]))
+                .map(|s| (None, vec![None; s.params.len()], None))
                 .collect()
         };
         let Ok(doc) = self.document(uri) else {
@@ -374,7 +379,14 @@ impl Session {
         };
 
         // (file, offset of the declaration, the procedure's docs, each parameter's docs)
-        type Raw = Option<(String, usize, Option<String>, Vec<Option<String>>)>;
+        type Raw = Option<(
+            String,
+            usize,
+            Option<String>,
+            Vec<Option<String>>,
+            Option<Visibility>,
+        )>;
+
         let raws: Vec<Raw> = self
             .with_semantic_or_older(uri, &doc.text, |a, _| {
                 Some(
@@ -394,7 +406,9 @@ impl Session {
                                 })
                                 .collect();
 
-                            Some((path, start, docs::above(&text, start), params))
+                            let scope = crate::scope_directive::visibility_at(&text, start);
+
+                            Some((path, start, docs::above(&text, start), params, scope))
                         })
                         .collect(),
                 )
@@ -408,8 +422,8 @@ impl Session {
         raws.into_iter()
             .zip(signatures)
             .map(|(raw, s)| {
-                let Some((path, start, proc_doc, params)) = raw else {
-                    return (None, vec![None; s.params.len()]);
+                let Some((path, start, proc_doc, params, scope)) = raw else {
+                    return (None, vec![None; s.params.len()], None);
                 };
                 let mut all: Vec<String> = Vec::new();
 
@@ -422,7 +436,7 @@ impl Session {
                     .map(|p| p.as_ref().and_then(|_| rendered.next()))
                     .collect();
 
-                (proc_doc, params)
+                (proc_doc, params, scope)
             })
             .collect()
     }
@@ -440,14 +454,7 @@ impl Session {
         texts: &mut jaic::fxhash::HashMap<String, Option<String>>,
     ) -> Option<String> {
         let document = DocumentUri::parse(&data.document).ok()?;
-
-        if !texts.contains_key(&data.path) {
-            let file = DocumentUri::from_path(Path::new(&data.path)).ok()?;
-
-            texts.insert(data.path.clone(), self.source(&file));
-        }
-
-        let text = texts.get(&data.path)?.as_deref()?;
+        let text = self.cached_source(&data.path, texts)?;
         let raw = docs::declaration(text, data.offset)?;
 
         self.render_docs(
@@ -458,5 +465,44 @@ impl Session {
             MarkupKind::Markdown,
         )
         .pop()
+    }
+
+    /// The text of the file at `path`, read once into `texts`.
+    fn cached_source<'t>(
+        &self,
+        path: &str,
+        texts: &'t mut jaic::fxhash::HashMap<String, Option<String>>,
+    ) -> Option<&'t str> {
+        if !texts.contains_key(path) {
+            let file = DocumentUri::from_path(Path::new(path)).ok()?;
+
+            texts.insert(path.to_owned(), self.source(&file));
+        }
+
+        texts.get(path)?.as_deref()
+    }
+
+    /// `detail` with the scope directive of the declaration a completion item stands for in
+    /// front; `None` for a declaration that is not top-level, or when `detail` has one.
+    pub fn completion_scoped_detail(&self, data: &CompletionData, detail: &str) -> Option<String> {
+        self.completion_scoped_detail_in(data, detail, &mut jaic::fxhash::HashMap::default())
+    }
+
+    /// [`Self::completion_scoped_detail`] for the items of one list (see
+    /// [`Self::completion_documentation_in`]).
+    pub(crate) fn completion_scoped_detail_in(
+        &self,
+        data: &CompletionData,
+        detail: &str,
+        texts: &mut jaic::fxhash::HashMap<String, Option<String>>,
+    ) -> Option<String> {
+        if detail.starts_with('#') {
+            return None;
+        }
+
+        let text = self.cached_source(&data.path, texts)?;
+        let scope = crate::scope_directive::visibility_at(text, data.declaration?)?;
+
+        Some(crate::scope_directive::prefixed(Some(scope), detail))
     }
 }

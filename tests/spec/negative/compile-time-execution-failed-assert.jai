@@ -6,3 +6,6 @@
 main :: () {
     print("done\n");
 }
+
+// test.mode: "check-fail"
+// test.diagnostic_contains: "#assert failed: `1 + 1 == 3` is false"

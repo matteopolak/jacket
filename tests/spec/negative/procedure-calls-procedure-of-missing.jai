@@ -5,3 +5,6 @@ main :: () {
     g :: #procedure_of_call missing(1);
     h := g;
 }
+
+// test.mode: "check-fail"
+// test.diagnostic_contains: "unknown identifier `missing`"

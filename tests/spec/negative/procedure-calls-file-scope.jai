@@ -6,3 +6,6 @@ f :: () {}
 f();
 
 main :: () {}
+
+// test.mode: "check-fail"
+// test.diagnostic_contains: "not allowed at file scope"

@@ -17,3 +17,6 @@ main :: () {
     d: Both;
     d.id = 1;
 }
+
+// test.mode: "check-fail"
+// test.diagnostic_contains: "the name `id` is brought in twice"

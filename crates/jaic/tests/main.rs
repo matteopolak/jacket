@@ -202,6 +202,8 @@ mod operator_visibility;
 mod overload_defaults;
 #[path = "overload_literal_fit.rs"]
 mod overload_literal_fit;
+#[path = "overload_near_misses.rs"]
+mod overload_near_misses;
 #[path = "parser_hints.rs"]
 mod parser_hints;
 #[path = "placed_literal_members.rs"]

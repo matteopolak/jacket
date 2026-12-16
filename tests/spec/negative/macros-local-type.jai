@@ -11,3 +11,6 @@ main :: () {
     makes_type();
     x: Local;
 }
+
+// test.mode: "check-fail"
+// test.diagnostic_contains: "unknown identifier `Local`"

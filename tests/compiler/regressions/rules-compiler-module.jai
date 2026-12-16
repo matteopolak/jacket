@@ -159,3 +159,5 @@ main :: () {
     assert(info.type_table.data == table.data && info.type_table.count == table.count, "compiler.19: same table");
     print("ok\n");
 }
+
+// test.interpreter_only: true

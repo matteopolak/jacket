@@ -10,3 +10,6 @@ main :: () {
     p := *v;
     take(p);
 }
+
+// test.mode: "check-fail"
+// test.diagnostic_contains: "does not match parameter type"

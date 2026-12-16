@@ -8,3 +8,6 @@ f :: (a: $T) -> T {
 main :: () {
     g := f;
 }
+
+// test.mode: "check-fail"
+// test.diagnostic_contains: "needs arguments to determine its types"

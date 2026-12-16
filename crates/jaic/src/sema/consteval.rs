@@ -405,6 +405,11 @@ impl Compiler {
 
             self.out.program.globals[global.0 as usize].relocs = relocs;
         }
+
+        // Named at `add_global` by those addresses, so the names would differ with them too.
+        let ids: Vec<ir::GlobalId> = batch.iter().map(|&(global, _)| global).collect();
+
+        self.out.program.rekey_globals(&ids);
     }
 
     /// Context pointer used by compile-time code (allocated and initialized once).

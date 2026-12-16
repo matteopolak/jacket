@@ -61,7 +61,7 @@ Algorithms and file formats that are published openly (RFCs, papers, the Unicode
 | Ease | `stdlib/Extensions/Ease/` (`LICENSE-penner`) | Robert Penner's easing equations | MIT and 3-Clause BSD | The standard curves |
 | Ease tests | `stdlib/Extensions/Ease/tests/` (`LICENSE-web-platform-tests`) | web-platform-tests `css/css-easing` | BSD 3-Clause | Translated cases and reference bezier |
 | Noise | `stdlib/Extensions/Noise/` (`LICENSE-opensimplex2`) | KdotJPG/OpenSimplex2, commit 4cd120d3 | CC0 | Simplex noise and its gradient tables |
-| Perlin noise | `stdlib/Extensions/Noise/gradient.jai`, `tools/generators/generate_noise_expected.py` | Ken Perlin, `ImprovedNoise.java` (2002) | Published with a copyright line and no license | Seed 0 uses the 256-number permutation listed there; the expected-value generator is written from the SIGGRAPH 2002 paper, not ported |
+| Perlin noise | `stdlib/Extensions/Noise/gradient.jai`, `tools/stdlib_conformance/noise.py` | Ken Perlin, `ImprovedNoise.java` (2002) | Published with a copyright line and no license | Seed 0 uses the 256-number permutation listed there; the expected-value generator is written from the SIGGRAPH 2002 paper, not ported |
 | Geometry | `stdlib/Extensions/Geometry/` | Ericson, *Real-Time Collision Detection*; Moller-Trumbore; Arvo | Published algorithms | Closest point on a triangle, segment-triangle test, transformed boxes |
 | Geometry tests | `stdlib/Extensions/Geometry/tests/threejs.jai` (`three.js-LICENSE`) | mrdoob/three.js `test/unit/src/math`, commit 8c808ac8 | MIT | Translated tests |
 | Spatial | `stdlib/Extensions/Spatial/bvh.jai` (`LICENSE-box2d`) | Box2D dynamic tree, erincatto/box2d, commit 178495ba | MIT | Insertion cost, sibling choice and rotations follow its design |

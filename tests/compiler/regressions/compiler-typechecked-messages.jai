@@ -129,3 +129,5 @@ JAI
     assert(saw_settings && saw_versions && saw_work);
     print("ok\n");
 }
+
+// test.interpreter_only: true

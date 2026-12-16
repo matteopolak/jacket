@@ -8,3 +8,5 @@ after :: () -> int {
 main :: () {
     after();
 }
+
+// test.warning_contains: "statements in block after `return` are never reached"

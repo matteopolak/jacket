@@ -14,3 +14,6 @@ main :: () {
     b: B = xx a;
     print("%\n", b.y);
 }
+
+// test.mode: "check-fail"
+// test.diagnostic_contains: "cannot cast A to B"

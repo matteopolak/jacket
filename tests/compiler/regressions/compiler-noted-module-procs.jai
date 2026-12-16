@@ -53,3 +53,6 @@ JAI
 }
 
 main :: () {}
+
+// test.interpreter_only: true
+// test.uses_dead_code_elimination: true

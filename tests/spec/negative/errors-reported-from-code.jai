@@ -8,3 +8,6 @@ check_name :: (name: string) {
 #run check_name("forbidden");
 
 main :: () {}
+
+// test.mode: "check-fail"
+// test.diagnostic_contains: "the name `forbidden` is not allowed here"

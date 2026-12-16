@@ -6,3 +6,7 @@
 main :: () {
     update(3);
 }
+
+// test.mode: "check-fail"
+// test.diagnostic_contains: "unknown identifier `Missing_Buffer`"
+// test.positive_baseline: "inserted-procedure-bodies-wait"

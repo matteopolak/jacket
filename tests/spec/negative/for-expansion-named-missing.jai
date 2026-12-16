@@ -13,3 +13,6 @@ main :: () {
     b: Bag;
     for: missing_expansion b print("%\n", it);
 }
+
+// test.mode: "check-fail"
+// test.diagnostic_contains: "no `missing_expansion` is visible for iterating over Bag"

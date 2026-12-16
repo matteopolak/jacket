@@ -62,6 +62,7 @@ GENERATED = (
     "node_modules/",
     "tools/corpus/regex_rust/target",
     "editors/vscode/jacket-vscode.vsix",
+    "tools/ci/test-times.json",
 )
 # Mentions of files that exist only in a user's project, or relative to some other folder.
 ALLOW = {"tools/build.jai", "tests/driven"}

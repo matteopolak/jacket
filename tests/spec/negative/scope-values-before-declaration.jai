@@ -9,3 +9,6 @@ main :: () {
     print("%\n", read());
     later := 7;
 }
+
+// test.mode: "check-fail"
+// test.diagnostic_contains: "`later` is not declared in the given `Scope` or any scope enclosing it"

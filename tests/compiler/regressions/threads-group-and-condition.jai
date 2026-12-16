@@ -87,3 +87,6 @@ main :: () {
     destroy(*sem);
     print("ok\n");
 }
+
+// test.unsupported_modes: ["wasm-interp", "wasm-native"]
+// test.required_capabilities: ["native Thread public module guard and synchronization"]
