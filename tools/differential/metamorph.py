@@ -434,6 +434,16 @@ def shuffle(program: Program, rng: random.Random) -> Program | None:
             if order != group:
                 break
         slot_of.update(zip(group, order))
+    # Overloads of a name keep their order: it settles a tie among them and which one a bare `$F` binds.
+    by_name: dict[str, set[int]] = {}
+    for k, c in enumerate(layout.chunks):
+        for name in c.names:
+            by_name.setdefault(name, set()).add(k)
+    for members in by_name.values():
+        if len(members) > 1:
+            spots = sorted(k for k, src in slot_of.items() if src in members)
+            sources = sorted(src for src in slot_of.values() if src in members)
+            slot_of.update(zip(spots, sources))
     if all(a == b for a, b in slot_of.items()):
         return None
     origins = source_origin(program, rel, layout)
@@ -458,7 +468,10 @@ def relocatable(layout: Layout, k: int) -> bool:
     """Whether chunk `k` is a plain declaration that may leave its file: not an import or load, and not a
     named module (`M :: #import "M"`), which other directives such as `#poke_name` refer to by position."""
     c = layout.chunks[k]
-    return c.movable and c.kinds == {"decl"} and not MODULE_BINDING.search("".join(layout.lines[c.lo:c.hi + 1]))
+    # An overload moved away from the others changes the order of the set.
+    overloaded = any(name in other.names for j, other in enumerate(layout.chunks) if j != k for name in c.names)
+    return c.movable and c.kinds == {"decl"} and not MODULE_BINDING.search("".join(layout.lines[c.lo:c.hi + 1])) \
+        and not overloaded
 
 
 FILE_SENSITIVE = re.compile(r"#filepath|#file\b|#location|#caller_location|#line\b|#this\b|\bcaller_location\b")
@@ -522,6 +535,42 @@ METAPROGRAM = re.compile(r"compiler_create_workspace|add_build_|compiler_begin_i
                          r'#import\s*\(?\s*"(?:Compiler|Default_Metaprogram|Metaprogram_Plugins|Check|Autorun)"|current_workspace|#compiler')
 
 
+DIRECTIVE_RUNS = re.compile(r"^\s*#(?:run|assert|poke_name)\b", re.M)
+
+
+def eager_words(program: Program, files: list[str], rel: str, layout: Layout, moved: set[int]) -> set[str]:
+    """The words the program reads before any procedure body runs once the chunks `moved` of `rel` have
+    left it: declarations, import arguments and directives read their names when they are reached."""
+    starts = line_starts("".join(layout.lines))
+    gone = [(starts[layout.chunks[k].lo], starts[layout.chunks[k].hi + 1]) for k in moved]
+    words: set[str] = set()
+    # A directive that runs code compiles the bodies it reaches before the string is added.
+    runs = any(DIRECTIVE_RUNS.search(program.read(f)) for f in files)
+    for f in files:
+        text = program.read(f)
+        sig = significant(lex(text))
+        bodies = [] if runs else [(sig[m].start, sig[e].end) for m, e, _ in proc_bodies(text, sig)]
+        for t in sig:
+            if t.kind != "ident" or any(a <= t.start < b for a, b in bodies):
+                continue
+            if f == rel and any(a <= t.start < b for a, b in gone):
+                continue
+            words.add(text[t.start:t.end])
+    return words
+
+
+def settled_moves(program: Program, files: list[str], rel: str, layout: Layout, moved: set[int]) -> set[int]:
+    """The chunks of `moved` that nothing reads before the string that declares them is added."""
+    moved = set(moved)
+    for _ in range(len(moved) + 1):
+        words = eager_words(program, files, rel, layout, moved)
+        keep = {k for k in moved if not set(layout.chunks[k].names) & words}
+        if keep == moved:
+            break
+        moved = keep
+    return moved
+
+
 @transform("build_string")
 def build_string(program: Program, rng: random.Random) -> Program | None:
     """Move some declarations into a string a build program adds with `add_build_string`.
@@ -549,6 +598,9 @@ def build_string(program: Program, rng: random.Random) -> Program | None:
         return None
     movable = [k for k, c in enumerate(layout.chunks) if relocatable(layout, k) and "main" not in c.names]
     moved = set(rng.sample(movable, rng.randint(1, len(movable))))
+    moved = settled_moves(program, files, rel, layout, moved)
+    if not moved:
+        return None
     origins = source_origin(program, rel, layout)
     lines, origin, string_lines, string_origin, cursor = [], [], [], [], 0
     for k, c in enumerate(layout.chunks):
@@ -603,8 +655,10 @@ def wrap_if(program: Program, rng: random.Random) -> Program | None:
 def max_depth(lines: list[str]) -> int:
     depth = deepest = 0
     for line in lines:
-        depth += line.count("{") + line.count("(") + line.count("[") - line.count("}") - line.count(")") - line.count("]")
-        deepest = max(deepest, depth)
+        for c in line:
+            depth += c in "{(["
+            depth -= c in "})]"
+            deepest = max(deepest, depth)
     return deepest
 
 
@@ -701,6 +755,9 @@ def comments(program: Program, rng: random.Random) -> Program | None:
 
 # Renaming locals.
 
+# Words that start a statement and can be followed by `:` (`for: tree.Walk range ...`): not locals.
+STATEMENT_WORDS = {"for", "if", "while", "else", "defer", "return", "using", "push_context", "case", "then", "break", "continue", "remove"}
+
 BLOCKING = {"using", "struct", "enum", "union", "macro", "enum_flags"}
 BLOCKING_DIRECTIVES = {"#insert", "#code", "#bake", "#bake_arguments", "#expand", "#asm", "#caller_code", "#procedure_name", "#run_and_insert",
                        "#insert_internal", "#compile_time"}
@@ -758,7 +815,7 @@ def local_declarations(text: str, sig: list[Tok], lo: int, hi: int):
 
     for k in range(lo + 1, hi):
         t = sig[k]
-        if t.kind != "ident":
+        if t.kind != "ident" or s(k) in STATEMENT_WORDS:
             continue
         prev = s(k - 1) if k > lo else ""
         # `x := ...`, `x : T = ...`, `x, y := ...` at the start of a statement
@@ -838,9 +895,11 @@ def renameable(text: str, sig: list[Tok], lo: int, hi: int, globals_: set[str]) 
     def s(k):
         return text[sig[k].start:sig[k].end] if 0 <= k < len(sig) else ""
 
+    # A macro can read a local through its name in a string (`"%account.id"`).
+    quoted = {w for t in sig[lo:hi + 1] if t.kind in ("string", "here") for w in IDENT.findall(text[t.start:t.end])}
     result: dict[str, list[int]] = {}
     for name, decls in local_declarations(text, sig, lo, hi).items():
-        if len(name) < 3 or name in globals_ or name.startswith("__meta") or name == "it" or name.startswith("it_"):
+        if len(name) < 3 or name in globals_ or name in quoted or name.startswith("__meta") or name == "it" or name.startswith("it_"):
             continue
         scopes = [(d, scope_end(text, sig, d, hi)) for d in decls]
         occurrences = [k for k in range(lo, hi + 1) if sig[k].kind == "ident" and s(k) == name]
@@ -880,7 +939,11 @@ def rename_locals(program: Program, rng: random.Random) -> Program | None:
     rng.shuffle(files)
     all_text = "\n".join(program.read(f) for f in files)
     taken = {m.group() for m in IDENT.finditer(all_text)}
-    top_names: set[str] = set()
+    top_names: set[str] = {"context"}
+    if "#scope_caller" in all_text or "Scope" in all_text:
+        # A scope value reaches the locals of its procedure by name (`caller.value`).
+        top_names |= set(re.findall(r"\.\s*([A-Za-z_][A-Za-z0-9_]*)", all_text))
+    top_names |= set(re.findall(r"`\s*([A-Za-z_][A-Za-z0-9_]*)", all_text))  # a macro reads these from its caller
     for f in files:
         for c in analyze(program.read(f)).chunks:
             top_names.update(c.names)
@@ -916,10 +979,24 @@ def rename_locals(program: Program, rng: random.Random) -> Program | None:
     return None
 
 
+def open_literal(text: str) -> bool:
+    """Whether `text` ends inside a string or a block comment."""
+    for t in lex(text):
+        piece = text[t.start:t.end]
+        if t.kind == "string" and (len(piece) < 2 or not piece.endswith('"')):
+            return True
+        if t.kind == "comment" and piece.startswith("/*") and not piece.endswith("*/"):
+            return True
+    return False
+
+
 def apply(program: Program, names: list[str], rng: random.Random, modules=UNUSED_MODULES) -> Program | None:
     """The program after the named transformations in turn (those that do not apply are skipped);
     None when none applied. `build_string` goes last: it changes how the program is compiled."""
     order = [n for n in names if n != "build_string"] + [n for n in names if n == "build_string"]
+    # Text added after a literal or comment that never closes is part of it.
+    if any(open_literal(program.read(f)) for f in program.project_files()):
+        return None
     result, done = program, 0
     for name in order:
         fn = TRANSFORMS[name]
@@ -975,7 +1052,7 @@ HARNESS_FILE = "__meta_harness.jai"
 
 # Diagnostics
 
-DIAGNOSTIC = re.compile(r"^(?P<file><added string \d+>|[^\s:<][^:\n]*?):(?P<line>\d+):(?P<col>\d+): (?P<sev>error|warning|note)(?:\[(?P<code>[^\]]*)\])?: (?P<msg>.*)$")
+DIAGNOSTIC = re.compile(r"^(?P<file><added string \d+>|<scratch>[^:\n]*?|[^\s:<][^:\n]*?):(?P<line>\d+):(?P<col>\d+): (?P<sev>error|warning|note)(?:\[(?P<code>[^\]]*)\])?: (?P<msg>.*)$")
 POSITION = re.compile(r"(?P<file><added string \d+>|[^\s:'\"(<]+\.jai):(?P<line>\d+)(?::(?P<col>\d+))?")
 STRING_FILE = re.compile(r"<added string \d+>")
 

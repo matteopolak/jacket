@@ -171,13 +171,15 @@ impl Compiler {
                     ast::CodeBody::Expr(_) => &[],
                 };
 
+                let home = self.insert_home(scope, target, code_scope);
+
                 for stmt in statements {
                     if let S::Decl(decl) = &stmt.kind
                         && decl.kind == ast::DeclKind::Const
                         && !decl.backtick
                         && f.hoisted_consts.insert((inner, decl.id))
                     {
-                        let _ = self.declare_local_consts(code_scope, code_scope, decl);
+                        let _ = self.declare_local_consts(home, home, decl);
                     }
                 }
             }
@@ -276,6 +278,42 @@ impl Compiler {
 
     /// Keep inserted declarations' canonical entities and captured lookup scope,
     /// while making their bindings visible in the receiving lexical scope.
+    /// Where constants inserted at `code_scope` are declared. A file's scope holds what is private
+    /// to it (`#scope_file`); the rest of what a file declares is the module's, and so is what is
+    /// inserted into the scope of a `Code` named `target` that the module's own scope declares.
+    fn insert_home(
+        &mut self,
+        scope: ScopeId,
+        target: Option<&ast::Expr>,
+        code_scope: ScopeId,
+    ) -> ScopeId {
+        let Some(ast::Expr {
+            kind: ast::ExprKind::Ident(name),
+            ..
+        }) = target
+        else {
+            return code_scope;
+        };
+
+        if self.scope(code_scope).kind != ScopeKind::File {
+            return code_scope;
+        }
+
+        let named = self.lookup(scope, *name).unwrap_or_default();
+        let module = self.scope(code_scope).module;
+        let module_scope = self.ns.modules[module.0 as usize].scope;
+
+        if named.iter().any(|&id| {
+            let entity = self.entity(id);
+
+            entity.scope == module_scope && !entity.file_private
+        }) {
+            module_scope
+        } else {
+            code_scope
+        }
+    }
+
     fn publish_insert_scope(&mut self, source: ScopeId, target: ScopeId, at: Span) -> Result<()> {
         // Declaration/hoisting order determines which collision is diagnosed first.
         let mut publish = Vec::new();

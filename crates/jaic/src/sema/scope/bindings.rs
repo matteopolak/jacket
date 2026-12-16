@@ -359,17 +359,23 @@ impl Compiler {
                 _ => continue,
             }
 
+            // The one written later is the repeat, whichever was entered first (a declaration
+            // in a `#if` is entered after those written below it).
+            let earlier = self.entity(id).span;
+            let (again, first) = if earlier.file == span.file && earlier.start > span.start {
+                (earlier, span)
+            } else {
+                (span, earlier)
+            };
+
             return Err(Box::new(
                 Diagnostic::new(
                     Code::AlreadyDeclaredScope,
-                    span,
+                    again,
                     format!("`{name}` is already declared in this scope"),
                 )
                 .with_label("declared again here")
-                .with_note(
-                    self.entity(id).span,
-                    format!("`{name}` is first declared here"),
-                ),
+                .with_note(first, format!("`{name}` is first declared here")),
             ));
         }
 

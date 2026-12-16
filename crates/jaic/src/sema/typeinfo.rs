@@ -32,7 +32,8 @@ mod tag {
     pub(super) const TYPE: i128 = 13;
     pub(super) const POLYMORPHIC_VARIABLE: i128 = 12;
     pub(super) const CODE: i128 = 14;
-    pub(super) const VARIANT: i128 = 17;
+    pub(super) const SCOPE: i128 = 17;
+    pub(super) const VARIANT: i128 = 18;
 }
 
 /// The descriptor of a kind of type: the Preload struct that describes it and the
@@ -68,9 +69,8 @@ pub(in crate::sema) fn descriptor_of(kind: &TypeKind) -> (PreludeType, i128) {
         TypeKind::Code => (PreludeType::TypeInfo, tag::CODE),
         TypeKind::Distinct(_) => (PreludeType::TypeInfoVariant, tag::VARIANT),
         TypeKind::CompileTimeOnly => (PreludeType::TypeInfo, tag::OVERLOAD_SET),
-        // Never built: `type_info_global` refuses a `Scope`, which has no runtime form, so no
-        // tag names it.
-        TypeKind::Scope => (PreludeType::TypeInfo, tag::OVERLOAD_SET),
+        // Never built: `type_info_global` refuses a `Scope`, which has no runtime form.
+        TypeKind::Scope => (PreludeType::TypeInfo, tag::SCOPE),
         TypeKind::PolyParam => (PreludeType::TypeInfo, tag::POLYMORPHIC_VARIABLE),
     }
 }

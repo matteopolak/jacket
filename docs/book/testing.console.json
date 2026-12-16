@@ -51,11 +51,11 @@
     [
       {
         "command": "jacket test --exact compile_fail/needs_text",
-        "output": "\u001b[1m> slugs\u001b[0m  \u001b[2mtest . 1 test . 1 threads\u001b[0m\n  \u001b[32m+\u001b[0m compile_fail/needs_text      \u001b[2m187 ms\u001b[0m\n\u001b[32m+\u001b[0m 1 passed in \u001b[1m0.19 s\u001b[0m"
+        "output": "\u001b[1m> slugs\u001b[0m  \u001b[2mtest . 1 test . 1 threads\u001b[0m\n  \u001b[32m+\u001b[0m compile_fail/needs_text      \u001b[2m185 ms\u001b[0m\n\u001b[32m+\u001b[0m 1 passed in \u001b[1m0.19 s\u001b[0m"
       },
       {
-        "command": "sed -n '/^\\/\\/= stderr/,$p' tests/compile_fail/needs_text.jai",
-        "output": "//= stderr\n//| needs_text.jai:4:13: error[call-mismatch]: in call to `slugify`: argument of type `s64` does not match parameter type `string`\n//|         slugify(42);\n//|                 ^^\n//| ../../module.jai:10:12: note: `slugify` is declared here\n//|     slugify :: (title: string) -> string {\n//|                ^^^^^^^^^^^^^^^^^^^^^^^^^\n//| help: to turn a number into text, format it: `tprint(\"%\", value)` (from Basic)\n//|"
+        "command": "cat tests/compile_fail/needs_text.jai",
+        "output": "#import \"slugs\";\n\nmain :: () {\n    slugify(42);\n}\n\n//= stderr\n//| needs_text.jai:4:13: error[call-mismatch]: in call to `slugify`: argument of type `s64` does not match parameter type `string`\n//|         slugify(42);\n//|                 ^^\n//| ../../module.jai:10:12: note: `slugify` is declared here\n//|     slugify :: (title: string) -> string {\n//|                ^^^^^^^^^^^^^^^^^^^^^^^^^\n//| help: to turn a number into text, format it: `tprint(\"%\", value)` (from Basic)\n//|"
       }
     ],
     [

@@ -353,6 +353,8 @@ impl Compiler {
             .plain_items()
             .partition_point(|&i| i < finished);
 
+        let mut expanded = false;
+
         for at in first..self.scope(scope).plain_items().len() {
             let i = self.scope(scope).plain_items()[at];
 
@@ -404,7 +406,14 @@ impl Compiler {
             }
 
             self.scope_mut(scope).pending[i].state = PendingState::Done;
+            expanded = true;
             result?;
+        }
+
+        // What an expansion declared can be a conditional of its own (`#if true { #if c {...} }`)
+        // or what an earlier waiting conditional needs: go over the plain items again.
+        if expanded {
+            return self.expand_plain_ifs(scope);
         }
 
         Ok(())

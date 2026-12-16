@@ -404,7 +404,7 @@ jacket test --accept needs_text     # writes the //= stderr section of needs_tex
 ```console cwd=../examples/testing/more/slugs
 $ jacket test --exact compile_fail/needs_text
 > slugs  test . 1 test . 1 threads
-  + compile_fail/needs_text      187 ms
+  + compile_fail/needs_text      185 ms
 + 1 passed in 0.19 s
 $ cat tests/compile_fail/needs_text.jai
 #import "slugs";

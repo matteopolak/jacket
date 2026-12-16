@@ -574,6 +574,18 @@ impl Compiler {
         });
     }
 
+    /// The scope a declaration written in `scope` shares with the rest of its module: the module's
+    /// own for a file, `scope` for anything inside a body.
+    fn shared_scope(&self, scope: ScopeId) -> ScopeId {
+        let s = self.scope(scope);
+
+        if matches!(s.kind, ScopeKind::File) {
+            self.ns.modules[s.module.0 as usize].scope
+        } else {
+            scope
+        }
+    }
+
     /// The best of the ranked candidates, and whether another is as good (the editor keeps the
     /// whole overload set then). Equally good candidates declared together as different
     /// procedures are an error when the call does not say which one it means: an argument has no
@@ -630,10 +642,15 @@ impl Compiler {
                 return Err(Box::new(self.ambiguous_overloads(&best[..tied_run], span)));
             }
 
-            let home = self.proc(best[0].proc).scope;
+            // The files of a module declare into one scope: candidates of two of them are
+            // declared together.
+            let home = self.shared_scope(self.proc(best[0].proc).scope);
             let tied = best
                 .iter()
-                .take_while(|c| self.candidate_rank(c) == rank && self.proc(c.proc).scope == home)
+                .take_while(|c| {
+                    self.candidate_rank(c) == rank
+                        && self.shared_scope(self.proc(c.proc).scope) == home
+                })
                 .count();
             let declared = self.proc(best[0].proc).span;
             let rivals = best[..tied]

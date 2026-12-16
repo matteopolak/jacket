@@ -276,6 +276,9 @@ def normalizer(dest: Path, top: Path, cwd: Path):
     def normalize(path: str) -> str:
         if meta.STRING_FILE.fullmatch(path):
             return path
+        # Output is scrubbed (`scrub`) before it is read.
+        if path.startswith("<scratch>/"):
+            path = str(dest / path[len("<scratch>/"):])
         p = Path(path) if os.path.isabs(path) else Path(os.path.normpath(cwd / path))
         for base, prefix in roots:
             try:
