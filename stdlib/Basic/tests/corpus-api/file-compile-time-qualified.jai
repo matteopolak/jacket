@@ -10,3 +10,7 @@ F :: #import "File";
 main :: () {
     print("ok\n");
 }
+
+//= stdout
+//| ok
+//= stderr

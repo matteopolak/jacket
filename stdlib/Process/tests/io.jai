@@ -30,3 +30,6 @@ main :: () {
     C.deinit(*process);
     print("ok\n");
 }
+
+//= stdout
+//| ok

@@ -7,3 +7,7 @@ main :: () {
     incorrectly_narrowed := cast(s16) encoded;
     print("%\n", incorrectly_narrowed);
 }
+
+//= stdout
+//= stderr
+//= exit 1

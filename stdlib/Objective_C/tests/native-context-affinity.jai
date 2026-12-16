@@ -20,3 +20,5 @@ main :: () {
     assert(get_marker() == 123, "late Objective-C initialization must preserve native thread-local state");
     print("ok\n");
 }
+
+//= exit 0

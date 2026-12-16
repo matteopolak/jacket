@@ -20,3 +20,6 @@ main :: () {
     assert(values.count == 100 && values[99] == 49.5);
     array_free(values);
 }
+
+//= stdout
+//= stderr

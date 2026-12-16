@@ -59,3 +59,6 @@ main :: () {
     assert(U.atomic_file_replace_or_just_rename_if_destination_file_does_not_exist("foundation-filesystem-test/replaced", "foundation-filesystem-test/dest/content"));
     print("ok\n");
 }
+
+//= stdout
+//| ok

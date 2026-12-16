@@ -30,3 +30,11 @@ main :: () {
     status := Service.call(UPPER, "runtime");
     print("%\n", status);
 }
+
+//= stdout
+//| OK HELLO
+//| OK AGAIN
+//| FAILED no table
+//| UNAVAILABLE no database
+//| FAILED
+//| UNAVAILABLE

@@ -64,3 +64,6 @@ main :: () {
     assert(F.file_delete("portable-text-handler.tmp"));
     print("ok\n");
 }
+
+//= stdout
+//| ok

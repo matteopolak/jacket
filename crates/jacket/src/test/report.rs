@@ -319,7 +319,7 @@ impl Reporter {
         }
     }
 
-    /// A line for each expected-output file the case wrote because it was missing.
+    /// A line for each test file the case wrote expected output into because it had none.
     fn created(&self, outcome: &Outcome) {
         let Some(ui) = &self.ui else {
             return;

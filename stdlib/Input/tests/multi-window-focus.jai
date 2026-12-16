@@ -68,3 +68,5 @@ main :: () {
 
 #scope_file
 #load "support/macos-fixtures.jai";
+
+//= exit 0

@@ -41,3 +41,7 @@ main :: () {
     assert(q == b);
     print("ok\n");
 }
+
+//= stdout
+//| ok
+//= stderr

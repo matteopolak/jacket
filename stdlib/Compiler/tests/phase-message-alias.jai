@@ -9,3 +9,7 @@ main :: () {
     assert(message.kind == .PHASE);
     print("ok\n");
 }
+
+//= stdout
+//| ok
+//= stderr

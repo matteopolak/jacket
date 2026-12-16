@@ -63,3 +63,6 @@ main :: () {
     assert(!A.IsAtomicScalar(string));
     print("ok\n");
 }
+
+//= stdout
+//| ok

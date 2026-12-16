@@ -26,3 +26,7 @@ monotonic_seconds :: () -> float64 {
         return cast(float64) value.tv_sec + cast(float64) value.tv_nsec / 1000000000.0;
     }
 }
+
+//= stdout
+//| ok
+//= stderr

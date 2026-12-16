@@ -43,3 +43,7 @@ main :: () {
     assert(keepalive_milliseconds(4294968, 7) == 0xffffffff && keepalive_milliseconds(0x7fffffff, 7) == 0xffffffff);
     print("ok\n");
 }
+
+//= stdout
+//| ok
+//= stderr

@@ -281,3 +281,5 @@ main :: () {
     check_enum_compute();
     print("generator naming contracts passed\n");
 }
+
+//= exit 0

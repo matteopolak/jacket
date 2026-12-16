@@ -10,3 +10,7 @@ main :: () {
     assert(h != G.get_hash(loc, -2));
     print("widget hash ok\n");
 }
+
+//= stdout
+//| widget hash ok
+//= exit 0

@@ -101,3 +101,6 @@ main :: () {
     assert(count == 2 && bytes == 5 + page);
     print("ok\n");
 }
+
+//= stdout
+//| ok

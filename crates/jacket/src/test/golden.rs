@@ -1,13 +1,16 @@
-//! Golden-output tests (`tests/name.jai` with `name.stdout`, `name.stderr`, `name.exit`) and
-//! compile-fail tests (`tests/compile_fail/name.jai` with `name.stderr`).
+//! Golden-output tests (`tests/name.jai` with the expected output in a block at the end of the
+//! file, see `jaic::test_expectations`) and compile-fail tests (`tests/compile_fail/name.jai`,
+//! whose block holds the diagnostics).
 //!
 //! Output is compared after `\r\n` becomes `\n`. In a compile-fail test's diagnostics the
 //! test's folder is written `$DIR`, the standard library's `$STDLIB` and the project folder's
-//! `$ROOT`, so expected files do not depend on where the repository is. `--accept` writes what the program printed into the
-//! expected files instead of comparing (for a golden test, into those that exist, `.stdout` at
-//! least).
+//! `$ROOT`, so expected output does not depend on where the repository is. `--accept` rewrites
+//! the block with what the program printed instead of comparing (for a golden test, the
+//! sections that exist).
 use std::path::{Path, PathBuf};
 use std::time::Duration;
+
+use jaic::test_expectations::{Expectations, Stream};
 
 use super::build::{Toolchain, compile_output, path_text, program_and_args, stage_dlls};
 use super::deps_store::Program;
@@ -34,65 +37,101 @@ pub(crate) struct Checked {
     pub created: Vec<PathBuf>,
 }
 
+impl Checked {
+    /// Notes that the expected output in `source` was rewritten (once, however many sections).
+    fn accept(&mut self, source: &Path) {
+        if !self.accepted.iter().any(|done| done == source) {
+            self.accepted.push(source.to_path_buf());
+        }
+    }
+}
+
 fn normalized(bytes: &[u8]) -> String {
     String::from_utf8_lossy(bytes).replace("\r\n", "\n")
 }
 
-/// Whether a golden program's output is checked, or with `accept` rewritten, against `file`. A
-/// program with no such file is not checked, and `accept` does not create one. A crash prints
-/// a native stack with addresses that change from run to run, so `accept` leaves the file a
-/// crashing program has as it is (`crashed`).
+/// Whether a golden program's output is checked, or with `accept` rewritten, against its
+/// expected output (`present`). A program with no such section is not checked, and `accept`
+/// does not create one. A crash prints a native stack with addresses that change from run to
+/// run, so `accept` leaves the section a crashing program has as it is (`crashed`).
 ///
 /// ```ignore
-/// assert!(!compares_stream(Path::new("missing.stdout"), true, false));
+/// assert!(!compares_stream(false, true, false));
 /// ```
-fn compares_stream(file: &Path, accept: bool, crashed: bool) -> bool {
-    file.is_file() && !(accept && crashed)
+fn compares_stream(present: bool, accept: bool, crashed: bool) -> bool {
+    present && !(accept && crashed)
 }
 
-/// The other outputs a test may print instead of the one in `path`: `path.2`, `path.3`, ... in
-/// order, for output that depends on the host (a sound device that is or is not present).
-fn alternatives(path: &Path) -> Vec<PathBuf> {
-    (2..100)
-        .map(|n| PathBuf::from(format!("{}.{n}", path.display())))
-        .take_while(|p| p.is_file())
-        .collect()
+/// The expected output in `source`, or why it does not read.
+fn expectations(source: &Path) -> Result<Expectations, String> {
+    let text = std::fs::read_to_string(source)
+        .map_err(|e| format!("could not read {}: {e}", source.display()))?;
+
+    Expectations::parse(&text).map_err(|problem| {
+        format!(
+            "the expected output at the end of {}: {problem}",
+            file_name(source)
+        )
+    })
 }
 
-/// Compares `got` to the expected file at `path` (or to any of its `alternatives`), or writes it
-/// there with `accept`; `accept` writes only an output that none of the existing files has, so a
-/// passing golden is never rewritten.
-fn expect_text(path: &Path, got: &str, what: &str, accept: bool, checked: &mut Checked) {
-    let others = alternatives(path);
-    let matches = |file: &Path| std::fs::read(file).is_ok_and(|b| normalized(&b) == got);
+/// Rewrites the expected output in `source` with `change`; false when the file did not take it.
+fn rewrite(source: &Path, change: impl FnOnce(&mut Expectations)) -> bool {
+    let Ok(mut found) = expectations(source) else {
+        return false;
+    };
+
+    change(&mut found);
+    std::fs::write(source, found.render()).is_ok()
+}
+
+/// Compares `got` to the expected output of `stream` in `source` (or to any alternative of it),
+/// or writes it there with `accept`; `accept` writes only an output that none of the existing
+/// ones has, so a passing golden is never rewritten.
+fn expect_text(
+    source: &Path,
+    stream: Stream,
+    got: &str,
+    what: &str,
+    accept: bool,
+    checked: &mut Checked,
+) {
+    let found = match expectations(source) {
+        Ok(found) => found,
+        Err(problem) => {
+            checked.problems.push(problem);
+            return;
+        }
+    };
+    let outputs: Vec<String> = found
+        .outputs(stream)
+        .into_iter()
+        .map(|text| normalized(text.as_bytes()))
+        .collect();
 
     if accept {
-        if matches(path) || others.iter().any(|f| matches(f)) {
+        if outputs.iter().any(|want| want == got) {
             return;
         }
 
-        if std::fs::write(path, got).is_ok() {
-            checked.accepted.push(path.to_path_buf());
+        if rewrite(source, |found| found.set_output(stream, got)) {
+            checked.accept(source);
         }
 
         return;
     }
 
-    let want = std::fs::read(path)
-        .map(|b| normalized(&b))
-        .unwrap_or_default();
-
-    if want != got && !others.iter().any(|f| matches(f)) {
-        let more = if others.is_empty() {
-            String::new()
-        } else {
-            format!(" and {} alternative output(s)", others.len())
+    if !outputs.iter().any(|want| want == got) {
+        let want = outputs.first().map_or("", String::as_str);
+        let more = match outputs.len() {
+            0 | 1 => String::new(),
+            n => format!(" and {} alternative output(s)", n - 1),
         };
 
         checked.problems.push(format!(
-            "{what} differs from {}{more}:\n{}",
-            file_name(path),
-            super::diff::lines(&want, got)
+            "{what} differs from the expected output in {}{more}:\n{}",
+            file_name(source),
+            super::diff::lines(want, got)
         ));
     }
 }
@@ -621,18 +660,21 @@ pub(super) fn golden(
         Ending::Exited(code) => Some(code),
         _ => None,
     };
-    let exit_file = source.with_extension("exit");
-    let want_code: i32 = std::fs::read_to_string(&exit_file)
-        .ok()
-        .and_then(|t| t.trim().parse().ok())
-        .unwrap_or(0);
+    let expected = match expectations(source) {
+        Ok(expected) => expected,
+        Err(problem) => {
+            checked.problems.push(problem);
+            return checked;
+        }
+    };
+    let want_code = expected.exit().unwrap_or(0);
 
-    if accept && exit_file.is_file() {
+    if accept && expected.exit().is_some() {
         if let Some(code) = code
             && code != want_code
-            && std::fs::write(&exit_file, format!("{code}\n")).is_ok()
+            && rewrite(source, |found| found.set_exit(code))
         {
-            checked.accepted.push(exit_file.clone());
+            checked.accept(source);
         }
     } else if code != Some(want_code) {
         checked.problems.push(format!(
@@ -641,11 +683,10 @@ pub(super) fn golden(
         ));
     }
 
-    let stdout_file = source.with_extension("stdout");
-
-    if compares_stream(&stdout_file, accept, false) {
+    if compares_stream(!expected.outputs(Stream::Stdout).is_empty(), accept, false) {
         expect_text(
-            &stdout_file,
+            source,
+            Stream::Stdout,
             &normalized(&checked.stdout),
             "standard output",
             accept,
@@ -663,11 +704,14 @@ pub(super) fn golden(
         }
     }
 
-    let stderr_file = source.with_extension("stderr");
-
-    if compares_stream(&stderr_file, accept, checked.crashed) {
+    if compares_stream(
+        !expected.outputs(Stream::Stderr).is_empty(),
+        accept,
+        checked.crashed,
+    ) {
         expect_text(
-            &stderr_file,
+            source,
+            Stream::Stderr,
             &normalized(&checked.stderr),
             "standard error",
             accept,
@@ -813,8 +857,8 @@ pub(super) struct Folders<'a> {
     pub project: &'a Path,
 }
 
-/// Type-checks the compile-fail test `source`: it must fail, printing its `.stderr` (or, with
-/// `compile_fail(text)`, diagnostics that contain the text). A missing `.stderr` is written from
+/// Type-checks the compile-fail test `source`: it must fail, printing its expected diagnostics (or, with
+/// `compile_fail(text)`, diagnostics that contain the text). Missing expected diagnostics are written from
 /// what the compiler printed when `create_missing` (`--create-missing`), else it fails.
 pub(super) fn compile_fail(
     source: &Path,
@@ -867,7 +911,14 @@ pub(super) fn compile_fail(
         folders.project,
         &imports,
     );
-    let expected = source.with_extension("stderr");
+    let found = match expectations(source) {
+        Ok(found) => found,
+        Err(problem) => {
+            checked.problems.push(problem);
+            return checked;
+        }
+    };
+    let has_diagnostics = !found.outputs(Stream::Stderr).is_empty();
 
     if let Some(part) = &options.diagnostic_contains {
         if !got.contains(part.as_str()) {
@@ -875,20 +926,21 @@ pub(super) fn compile_fail(
                 .problems
                 .push(format!("the diagnostics do not contain `{part}`:\n{got}"));
         }
-    } else if expected.is_file() || accept {
+    } else if has_diagnostics || accept {
         expect_text(
-            &expected,
+            source,
+            Stream::Stderr,
             &got,
             "the diagnostic output",
             accept,
             &mut checked,
         );
-    } else if create_missing && std::fs::write(&expected, &got).is_ok() {
-        checked.created.push(expected);
+    } else if create_missing && rewrite(source, |found| found.set_output(Stream::Stderr, &got)) {
+        checked.created.push(source.to_path_buf());
     } else {
         checked.problems.push(format!(
-            "{} is missing; `jacket test --create-missing` writes it from these diagnostics:\n{got}",
-            file_name(&expected)
+            "{} has no expected diagnostics; `jacket test --create-missing` writes them from these diagnostics:\n{got}",
+            file_name(source)
         ));
     }
 
@@ -1080,30 +1132,29 @@ mod tests {
 
     #[test]
     fn accepting_creates_no_golden_and_keeps_a_crash_stderr() {
-        let dir = std::env::temp_dir().join(format!("jacket-stream-{}", std::process::id()));
+        assert!(!compares_stream(false, true, false));
+        assert!(!compares_stream(false, false, false));
+        assert!(compares_stream(true, true, false));
+        assert!(compares_stream(true, false, true));
+        assert!(!compares_stream(true, true, true));
+    }
+
+    fn scratch(name: &str, text: &str) -> (PathBuf, PathBuf) {
+        let dir = std::env::temp_dir().join(format!("jacket-{name}-{}", std::process::id()));
 
         std::fs::create_dir_all(&dir).unwrap();
-        let missing = dir.join("none.stdout");
-        let present = dir.join("some.stderr");
+        let source = dir.join("t.jai");
 
-        std::fs::write(&present, "crash signal 11 at 0x1\n").unwrap();
-        assert!(!compares_stream(&missing, true, false));
-        assert!(!compares_stream(&missing, false, false));
-        assert!(compares_stream(&present, true, false));
-        assert!(compares_stream(&present, false, true));
-        assert!(!compares_stream(&present, true, true));
-        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::write(&source, text).unwrap();
+        (dir, source)
     }
 
     #[test]
     fn any_alternative_output_passes() {
-        let dir = std::env::temp_dir().join(format!("jacket-alt-{}", std::process::id()));
-
-        std::fs::create_dir_all(&dir).unwrap();
-        let expected = dir.join("t.stdout");
-
-        std::fs::write(&expected, "opened\n").unwrap();
-        std::fs::write(dir.join("t.stdout.2"), "unavailable\n").unwrap();
+        let (dir, source) = scratch(
+            "alt",
+            "main :: () {}\n\n//= stdout\n//| opened\n//= stdout\n//| unavailable\n",
+        );
 
         for (got, passes) in [
             ("opened\n", true),
@@ -1112,55 +1163,89 @@ mod tests {
         ] {
             let mut checked = Checked::default();
 
-            expect_text(&expected, got, "standard output", false, &mut checked);
+            expect_text(
+                &source,
+                Stream::Stdout,
+                got,
+                "standard output",
+                false,
+                &mut checked,
+            );
             assert_eq!(checked.problems.is_empty(), passes, "{got}");
         }
 
         // Accepting keeps the outputs that exist and adds nothing for them.
         let mut checked = Checked::default();
+        let before = std::fs::read_to_string(&source).unwrap();
 
         expect_text(
-            &expected,
+            &source,
+            Stream::Stdout,
             "unavailable\n",
             "standard output",
             true,
             &mut checked,
         );
         assert!(checked.accepted.is_empty());
-        assert_eq!(std::fs::read_to_string(&expected).unwrap(), "opened\n");
+        assert_eq!(std::fs::read_to_string(&source).unwrap(), before);
         let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
-    fn accepting_leaves_a_passing_golden_untouched() {
-        let dir = std::env::temp_dir().join(format!("jacket-accept-{}", std::process::id()));
-
-        std::fs::create_dir_all(&dir).unwrap();
-        let expected = dir.join("t.stdout");
-
-        // Windows line endings compare equal after normalising, so the file is already right.
-        std::fs::write(&expected, "one\r\ntwo\r\n").unwrap();
+    fn accepting_rewrites_the_block_in_place() {
+        let (dir, source) = scratch(
+            "accept",
+            "main :: () {}\n\n//= stdout\n//| one\n//| two\n//= exit 0\n",
+        );
         let mut checked = Checked::default();
 
+        // A passing golden is left as it is.
         expect_text(
-            &expected,
+            &source,
+            Stream::Stdout,
             "one\ntwo\n",
             "standard output",
             true,
             &mut checked,
         );
         assert!(checked.accepted.is_empty());
-        assert_eq!(std::fs::read(&expected).unwrap(), b"one\r\ntwo\r\n");
 
         expect_text(
-            &expected,
+            &source,
+            Stream::Stdout,
             "changed\n",
             "standard output",
             true,
             &mut checked,
         );
-        assert_eq!(checked.accepted, std::slice::from_ref(&expected));
-        assert_eq!(std::fs::read_to_string(&expected).unwrap(), "changed\n");
+        assert!(rewrite(&source, |found| found.set_exit(2)));
+        assert_eq!(checked.accepted, std::slice::from_ref(&source));
+        assert_eq!(
+            std::fs::read_to_string(&source).unwrap(),
+            "main :: () {}\n\n//= stdout\n//| changed\n//= exit 2\n"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_block_that_does_not_read_fails_the_test() {
+        let (dir, source) = scratch("broken", "main :: () {}\n\n//= stdot\n");
+        let mut checked = Checked::default();
+
+        expect_text(
+            &source,
+            Stream::Stdout,
+            "x\n",
+            "standard output",
+            false,
+            &mut checked,
+        );
+        assert_eq!(checked.problems.len(), 1);
+        assert!(
+            checked.problems[0].contains("stdot"),
+            "{:?}",
+            checked.problems
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

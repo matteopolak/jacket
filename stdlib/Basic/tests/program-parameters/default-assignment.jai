@@ -11,3 +11,5 @@ main :: () {
 }
 
 #import "Basic";
+
+//= exit 0

@@ -10,3 +10,5 @@ main :: () {
     assert(size == 24 && stride == 8);
     print("ok\n");
 }
+
+//= exit 0

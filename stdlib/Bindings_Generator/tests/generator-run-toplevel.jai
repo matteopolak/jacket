@@ -146,3 +146,5 @@ main :: () {
     assert(context.generator == prior && namespace_ignored == 2);
     print("toplevel ok\n");
 }
+
+//= exit 0

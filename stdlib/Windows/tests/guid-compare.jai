@@ -13,3 +13,5 @@ main :: () {
     b.Data4[7] += 1;
     assert(!(a == b), "one differing byte makes them unequal");
 }
+
+//= exit 0

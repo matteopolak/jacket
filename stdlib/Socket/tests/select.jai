@@ -9,3 +9,7 @@ main :: () {
     assert(S.select(0, null, null, null, *timeout) == 0);
     print("ok\n");
 }
+
+//= stdout
+//| ok
+//= stderr

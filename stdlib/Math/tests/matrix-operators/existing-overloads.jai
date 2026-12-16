@@ -20,3 +20,7 @@ main :: () {
     assert(matrix._11 == 2 && matrix._12 == 3 && matrix._21 == 4 && matrix._22 == 5);
     print("ok\n");
 }
+
+//= stdout
+//| ok
+//= stderr

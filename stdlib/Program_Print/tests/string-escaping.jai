@@ -21,3 +21,6 @@ main :: () {
     assert(printed && builder_to_string(*expression_builder) == "47");
     print("ok\n");
 }
+
+//= stdout
+//| ok

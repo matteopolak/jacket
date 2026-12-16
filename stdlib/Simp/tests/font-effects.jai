@@ -88,3 +88,5 @@ main :: () {
     assert(filtered.temporary_glyphs[0].glyph_index_within_font == 6);
     print("ok\n");
 }
+
+//= exit 0

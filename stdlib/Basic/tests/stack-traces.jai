@@ -62,3 +62,7 @@ main :: () {
     free(message);
     print("ok\n");
 }
+
+//= stdout
+//| ok
+//= stderr

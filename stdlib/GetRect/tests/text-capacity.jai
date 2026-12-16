@@ -19,3 +19,10 @@ main :: () {
     assert(state.pending_result_actions == 0 && state.active);
     print("text capacity rejection ok\n");
 }
+
+//= stdout
+//| text capacity rejection ok
+//= stderr
+//| GetRect text input: rejected input because capacity was exceeded
+//| GetRect text input: rejected input because capacity was exceeded
+//= exit 0

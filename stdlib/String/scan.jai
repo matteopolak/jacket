@@ -82,7 +82,15 @@ scan :: (format: string, text: string) -> bool, [] Any {
 // assert(scan2("1.25%", "%f%%", *ratio) && ratio == 1.25);
 // assert(scan2("1.23456789012345", "%f", *precise) && precise == 1.23456789012345);
 // ```
-// Sources: [@tackwin/iceescape, src/Terrain.jai:93], [@tackwin/ground, Win32_Database.jai:70], [@hadopire/adventofcode_2025, d08.jai:138]
+//
+// A `%` that no directive letter follows reads the type of its argument, and the byte after it is
+// literal text:
+//
+// ```jai
+// major, minor: s32;
+// assert(scan2("GL_VERSION_4_5", "GL_VERSION_%_%", *major, *minor) && major == 4 && minor == 5);
+// ```
+// Sources: [@tackwin/iceescape, src/Terrain.jai:93], [@tackwin/ground, Win32_Database.jai:70], [@hadopire/adventofcode_2025, d08.jai:138], [@focus-editor/focus, modules/Linux_Display/GL.jai:413]
 scan2 :: (text: string, format: string, args: ..Any) -> bool {
     rest := text;
     cursor: s64;
@@ -99,17 +107,20 @@ scan2 :: (text: string, format: string, args: ..Any) -> bool {
             continue;
         }
 
-        if cursor == format.count return false;
-
-        directive := format[cursor];
-
-        cursor += 1;
+        directive: u8;
+        if cursor < format.count directive = format[cursor];
 
         if directive == #char "%" {
+            cursor += 1;
             if rest.count == 0 || rest[0] != #char "%" return false;
             advance(*rest);
             continue;
         }
+
+        // A `%` that no directive letter follows takes its type from the argument; the next byte of
+        // `format` is literal text.
+        inferred := !is_scan_directive(directive);
+        if !inferred cursor += 1;
 
         if argument >= args.count return false;
 
@@ -117,6 +128,8 @@ scan2 :: (text: string, format: string, args: ..Any) -> bool {
         if !destination.type || !destination.value_pointer || destination.type.type != .POINTER return false;
 
         pointee := (cast(*Type_Info_Pointer) destination.type).pointer_to;
+        if inferred directive = scan_directive_for(pointee);
+
         wide_float := pointee.type == .FLOAT && pointee.runtime_size == 8;
         value, ok := scan_value(directive, *rest, wide_float);
 
@@ -129,6 +142,20 @@ scan2 :: (text: string, format: string, args: ..Any) -> bool {
 }
 
 #scope_file
+is_scan_directive :: (directive: u8) -> bool {
+    return directive == #char "d" || directive == #char "i" || directive == #char "f" || directive == #char "b" || directive == #char "s";
+}
+
+// The directive that reads a value into a `pointee`; 0 when no directive does.
+scan_directive_for :: (pointee: *Type_Info) -> u8 {
+    if pointee.type == .INTEGER return #char "i";
+    if pointee.type == .FLOAT return #char "f";
+    if pointee.type == .BOOL return #char "b";
+    if pointee.type == .STRING return #char "s";
+
+    return 0;
+}
+
 temporary_value :: (value: $T) -> Any {
     pointer := cast(*T) talloc(size_of(T));
     assert(pointer != null);

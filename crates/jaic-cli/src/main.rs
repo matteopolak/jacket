@@ -493,6 +493,9 @@ fn install_panic_hook() {
     let default = std::panic::take_hook();
 
     std::panic::set_hook(Box::new(move |info| {
+        // What the program wrote comes out first, and the report goes to the real terminal.
+        jaic::progress::release();
+
         let message = info
             .payload()
             .downcast_ref::<&str>()

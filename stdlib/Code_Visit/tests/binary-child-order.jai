@@ -19,3 +19,6 @@ main :: () {
     assert(children[1] == cast(*Compiler.Code_Node) right);
     print("ok\n");
 }
+
+//= stdout
+//| ok

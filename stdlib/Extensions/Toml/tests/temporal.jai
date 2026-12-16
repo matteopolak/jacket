@@ -73,3 +73,5 @@ check_fixed_fields :: () {
         free_toml(*doc);
     }
 }
+
+//= exit 0

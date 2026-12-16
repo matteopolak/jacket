@@ -12,3 +12,7 @@ main :: () {
     assert(H.fnv1a_hash(null, 0, h = cast(u64) 17) == 17);
     print("ok\n");
 }
+
+//= stdout
+//| ok
+//= stderr

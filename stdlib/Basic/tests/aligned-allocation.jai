@@ -46,3 +46,7 @@ main :: () {
     free(memory);
     print("ok\n");
 }
+
+//= stdout
+//| ok
+//= stderr

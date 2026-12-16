@@ -6,3 +6,5 @@ WT :: #import "Window_Type";
 main :: () {
     GL.gl_create_context(WT.INVALID_WINDOW);
 }
+
+//= exit 0

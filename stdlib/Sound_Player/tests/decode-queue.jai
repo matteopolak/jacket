@@ -29,3 +29,5 @@ main :: () {
     sound_player_shutdown();
     print("ok\n");
 }
+
+//= exit 0

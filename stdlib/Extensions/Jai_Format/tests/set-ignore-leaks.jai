@@ -31,3 +31,5 @@ main :: () {
     assert(tally.outstanding == 0, tprint("% allocations were not released", tally.outstanding));
     print("ok\n");
 }
+
+//= exit 0

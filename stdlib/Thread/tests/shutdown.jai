@@ -38,3 +38,7 @@ main :: () {
     T.destroy(*state.gate);
     print("ok\n");
 }
+
+//= stdout
+//| ok
+//= stderr

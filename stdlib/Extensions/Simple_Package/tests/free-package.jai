@@ -33,3 +33,5 @@ main :: () {
     defer D.deinit(*report);
     B.assert(report.sorted_summaries.count == 0, "% leaks", report.sorted_summaries.count);
 }
+
+//= exit 0

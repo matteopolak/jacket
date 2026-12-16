@@ -84,3 +84,7 @@ main :: () {
     D.free(shared);
     B.print("ok\n");
 }
+
+//= stdout
+//| ok
+//= stderr

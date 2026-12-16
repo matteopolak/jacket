@@ -288,3 +288,5 @@ main :: () {
     Io.io_run(root);
     print("ok\n");
 }
+
+//= exit 0

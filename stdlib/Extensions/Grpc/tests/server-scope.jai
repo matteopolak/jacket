@@ -186,3 +186,5 @@ main :: () {
     run_server(*app, exercise);
     print("ok\n");
 }
+
+//= exit 0

@@ -22,3 +22,10 @@ main :: () {
     defer M.CFRelease(empty);
     print("empty length: %\n", M.CFStringGetLength(empty));
 }
+
+//= stdout
+//| string type: true
+//| length: 5
+//| copied: true
+//| text: héllo
+//| empty length: 0

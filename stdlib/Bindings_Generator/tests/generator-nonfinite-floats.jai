@@ -23,3 +23,5 @@ main :: () {
     assert(contains(text, "UNBOUNDED :: 0h7F800000;"), "INFINITY is the bits of a float32 infinity");
     assert(contains(text, "HALF :: "), "a finite float is still a number");
 }
+
+//= exit 0

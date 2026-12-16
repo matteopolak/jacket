@@ -321,3 +321,5 @@ main :: () {
     assert(leftovers_finished == 5, "leftovers ended: %", leftovers_finished);
     print("ok\n");
 }
+
+//= exit 0

@@ -21,3 +21,5 @@ main :: () {
     assert(contains(text, "b: u32 #align 1;"), "the second member");
     assert(contains(text, "#assert(align_of(packed) == 1);"), "the record is not aligned");
 }
+
+//= exit 0

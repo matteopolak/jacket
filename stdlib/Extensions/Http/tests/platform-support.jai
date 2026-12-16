@@ -5,3 +5,5 @@ main :: () {
     assert(supported(), "native Http tests must not silently skip an implemented Io backend");
     finish();
 }
+
+//= exit 0

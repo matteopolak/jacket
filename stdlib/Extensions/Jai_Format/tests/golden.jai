@@ -613,3 +613,5 @@ check_self_formatted :: () {
         if output != source report_difference(path, source, output);
     }
 }
+
+//= exit 0

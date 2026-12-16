@@ -14,3 +14,5 @@ main :: () {
     assert(upload != null && release != null && allocate != null && update != null && supports != null && file != null && memory != null);
     print("ok\n");
 }
+
+//= exit 0

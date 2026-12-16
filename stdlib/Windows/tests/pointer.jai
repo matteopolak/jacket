@@ -106,3 +106,5 @@ scenario :: (first: W.HWND, second: W.HWND) -> bool {
 
     return true;
 }
+
+//= exit 0

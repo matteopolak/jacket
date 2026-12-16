@@ -86,3 +86,5 @@ main :: () {
     exercise_heap(65536);
     exercise_heap(262144);
 }
+
+//= exit 0

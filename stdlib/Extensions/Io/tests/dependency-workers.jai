@@ -45,3 +45,5 @@ main :: () {
     Io.io_run(files);
     print("ok\n");
 }
+
+//= exit 0

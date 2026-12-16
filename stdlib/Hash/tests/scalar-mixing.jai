@@ -20,3 +20,7 @@ main :: () {
     assert(Hash.fnv1a_hash(value) == (value ^ Hash.FNV_64_OFFSET_BIAS) * Fnv.FNV_ROUND_MULTIPLIER);
     print("ok\n");
 }
+
+//= stdout
+//| ok
+//= stderr

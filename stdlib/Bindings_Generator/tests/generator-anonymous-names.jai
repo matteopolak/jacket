@@ -22,3 +22,5 @@ main :: () {
     assert(contains(text, "__bitfield_anonymous_0_0: u32"), "the bit-field unit of the first record is named after its position");
     assert(contains(text, "__bitfield_anonymous_1_1: u32"), "the bit-field unit of the second record has another name");
 }
+
+//= exit 0

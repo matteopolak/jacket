@@ -3,3 +3,5 @@ main :: () {
     // the CRT text mode's implicit newline translation.
     write_strings("o", "k", "\n");
 }
+
+//= exit 0

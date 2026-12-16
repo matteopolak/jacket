@@ -43,3 +43,7 @@ main :: () {
 Item :: struct {
     count: int;
 }
+
+//= stdout
+//| ok
+//= stderr

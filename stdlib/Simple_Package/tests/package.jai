@@ -176,3 +176,5 @@ main :: () {
     assert(type_info(P.Entry_Info).name == "Entry_Info");
     print("ok\n");
 }
+
+//= exit 0

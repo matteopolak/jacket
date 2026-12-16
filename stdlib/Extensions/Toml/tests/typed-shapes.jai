@@ -86,3 +86,5 @@ main :: () {
     check("[items]\nname = 'a'\n", .TYPE);
     print("ok\n");
 }
+
+//= exit 0

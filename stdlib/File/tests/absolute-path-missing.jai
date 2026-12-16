@@ -49,3 +49,6 @@ main :: () {
     assert(!empty_ok);
     print("ok\n");
 }
+
+//= stdout
+//| ok

@@ -74,3 +74,5 @@ main :: () {
     assert(text == "17");
     print("macro-print ok\n");
 }
+
+//= exit 0

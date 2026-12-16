@@ -479,8 +479,8 @@ jacket test [OPTIONS] [FILTER]... [-- <FLAGS>...]
 | `--check-only` | Only type-check the tests and doc examples, without building or running them: with `--os`, those for that target from any machine |
 | `--no-doc` | Leave the doc tests out |
 | `--keep-temp` | Keep every test's temporary folder (failed tests keep theirs anyway) |
-| `--accept` | Write what golden and compile-fail tests printed into their expected files, and keep the snapshots that differ or are new |
-| `--create-missing` | Write the missing `.stderr` of compile-fail tests from what the compiler printed, and change nothing else (a missing one fails otherwise) |
+| `--accept` | Write what golden and compile-fail tests printed into the expected output at the end of their files, and keep the snapshots that differ or are new |
+| `--create-missing` | Write the missing expected diagnostics of compile-fail tests from what the compiler printed, and change nothing else (missing ones fail otherwise) |
 | `--review` | Go through the pending `.snap.new` snapshots one by one (only lists them without a terminal) |
 | `--seed <N>` | The seed property tests start from [default: random for each run, shown with a failure] |
 | `-h, --help` | Print help (see a summary with '-h') |
@@ -550,8 +550,8 @@ jacket bench [OPTIONS] [FILTER]... [-- <FLAGS>...]
 | `--check-only` | Only type-check the tests and doc examples, without building or running them: with `--os`, those for that target from any machine |
 | `--no-doc` | Leave the doc tests out |
 | `--keep-temp` | Keep every test's temporary folder (failed tests keep theirs anyway) |
-| `--accept` | Write what golden and compile-fail tests printed into their expected files, and keep the snapshots that differ or are new |
-| `--create-missing` | Write the missing `.stderr` of compile-fail tests from what the compiler printed, and change nothing else (a missing one fails otherwise) |
+| `--accept` | Write what golden and compile-fail tests printed into the expected output at the end of their files, and keep the snapshots that differ or are new |
+| `--create-missing` | Write the missing expected diagnostics of compile-fail tests from what the compiler printed, and change nothing else (missing ones fail otherwise) |
 | `--review` | Go through the pending `.snap.new` snapshots one by one (only lists them without a terminal) |
 | `--seed <N>` | The seed property tests start from [default: random for each run, shown with a failure] |
 | `--samples <N>` | Samples per benchmark, over `@samples` [default: 50] |

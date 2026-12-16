@@ -82,3 +82,6 @@ main :: () {
     exercise(s64);
     write_string("ok\n");
 }
+
+//= stdout
+//| ok

@@ -30,3 +30,5 @@ main :: () {
     assert(contains(text, "second :: (self: *QualifiedHolder) -> *QualifiedRoot"), "Root<Protocol> * is a pointer to Root");
     assert(contains(text, "items :: (self: *QualifiedUser) -> *QualifiedList"), "List<id<Protocol>> * is a pointer to List");
 }
+
+//= exit 0

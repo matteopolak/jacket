@@ -28,3 +28,7 @@ main :: () {
     assert(repeated_flags == runtime_flags && repeated_name.data == runtime_name.data && repeated_name == runtime_name);
     print("ok\n");
 }
+
+//= stdout
+//| ok
+//= stderr

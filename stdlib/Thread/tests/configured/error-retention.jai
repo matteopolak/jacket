@@ -46,3 +46,7 @@ main :: () {
     T.destroy(*semaphore);
     print("ok\n");
 }
+
+//= stdout
+//| ok
+//= stderr

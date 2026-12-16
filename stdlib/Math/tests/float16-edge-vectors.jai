@@ -42,3 +42,7 @@ main :: () {
     assert(cast(float32) (one) == 1.0);
     print("ok\n");
 }
+
+//= stdout
+//| ok
+//= stderr

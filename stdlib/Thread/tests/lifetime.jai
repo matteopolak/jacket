@@ -24,3 +24,7 @@ main :: () {
     assert(thread.index == 0);
     print("ok\n");
 }
+
+//= stdout
+//| ok
+//= stderr

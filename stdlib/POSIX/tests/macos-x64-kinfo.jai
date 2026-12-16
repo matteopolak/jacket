@@ -5,3 +5,5 @@ P :: #import "POSIX";
 main :: () {
     #assert size_of(P.kinfo_proc) > 0;
 }
+
+//= exit 0

@@ -20,3 +20,5 @@ main :: () {
     assert(contains(text, "ASSOC_ALL :: cast(u32) (0xffffffff);"), "a parenthesized negative constant keeps the low bits of its type");
     assert(contains(text, "PLAIN :: cast(u32)"), "another constant is an ordinary cast");
 }
+
+//= exit 0

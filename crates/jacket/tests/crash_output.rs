@@ -26,9 +26,8 @@ fn golden_killed_by_a_signal_shows_output_and_native_stack() {
 
     std::fs::create_dir_all(&tests).unwrap();
     std::fs::write(project.join("jacket.toml"), "[project]\n").unwrap();
-    std::fs::write(tests.join("boom.jai"), PROGRAM).unwrap();
-    // An expected-output file makes it a golden test: built and run alone.
-    std::fs::write(tests.join("boom.stdout"), "").unwrap();
+    // Expected output makes it a golden test: built and run alone.
+    std::fs::write(tests.join("boom.jai"), format!("{PROGRAM}\n//= stdout\n")).unwrap();
     let out = Command::new(env!("CARGO_BIN_EXE_jacket"))
         .arg("test")
         .current_dir(&project)

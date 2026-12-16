@@ -92,3 +92,11 @@ main :: () {
     assert(released == 19 && last_streamed > 0 && priority_calls == 1);
     print("ok\n");
 }
+
+//= stdout
+//| native-device-opened
+//| ok
+//= stdout
+//| native-device-unavailable
+//| ok
+//= stderr

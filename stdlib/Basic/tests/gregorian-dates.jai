@@ -33,3 +33,7 @@ main :: () {
     assert(total == 146097);
     print("ok\n");
 }
+
+//= stdout
+//| ok
+//= stderr

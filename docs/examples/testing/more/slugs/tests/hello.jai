@@ -2,5 +2,10 @@
 #import "slugs";
 
 main :: () {
-    print("%\n", slugify("Hello, Golden World"));
+    slug := slugify("Hello, Golden World");
+    defer free(slug);
+    print("%\n", slug);
 }
+
+//= stdout
+//| hello-golden-world

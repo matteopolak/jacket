@@ -18,3 +18,5 @@ main :: () {
     // checks the OS-visible result after this source-built program exits.
     print("ok\n");
 }
+
+//= exit 0

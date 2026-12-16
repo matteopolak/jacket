@@ -115,3 +115,8 @@ main :: () {
     release(immediate);
     release(device);
 }
+
+//= stdout
+//| device created
+//| buffer mismatches: 0
+//| pixel: 255 0 0 255

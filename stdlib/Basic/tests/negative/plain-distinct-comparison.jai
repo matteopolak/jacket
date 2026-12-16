@@ -14,3 +14,5 @@ main :: () {
     b := Plain.{ 2 };
     result := a < b; // jailint: allow(unused_variable) the call itself is what is tested
 }
+
+//= exit 0

@@ -168,3 +168,7 @@ main :: () {
     assert(p.b == 2);
     print("algebra overloads ok\n");
 }
+
+//= stdout
+//| algebra overloads ok
+//= exit 0

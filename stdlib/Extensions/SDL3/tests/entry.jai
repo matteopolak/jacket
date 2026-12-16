@@ -44,3 +44,5 @@ main :: () {
     assert(calls == 2);
     print("SDL3 main and application callbacks passed\n");
 }
+
+//= exit 0

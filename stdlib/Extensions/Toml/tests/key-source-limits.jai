@@ -103,3 +103,5 @@ main :: () {
     assert(ledger.live == 0 && ledger.sizes.count == 0 && ledger.zero_frees == 1);
     deinit(*ledger.sizes);
 }
+
+//= exit 0

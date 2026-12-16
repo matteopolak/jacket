@@ -263,6 +263,7 @@ impl Interp {
                         self.note_read(a[1], a[2]);
                     }
 
+                    self.charge_bytes(a[2])?;
                     // Like a load or store, a copy goes through the program's pointers directly,
                     // so a bad one faults as it would natively.
                     self.memory()
@@ -282,6 +283,7 @@ impl Interp {
                     };
 
                     self.check_writable(a[0], len)?;
+                    self.charge_bytes(a[2])?;
                     self.memory().fill(self.host_addr(a[0]), a[1] as u8, len);
                 }
 

@@ -16,3 +16,7 @@ main :: () {
     assert(message == "Native clipboard transport is unavailable for this target; no local substitute was used");
     print("named pasteboard provider explicitly unavailable\n");
 }
+
+//= stdout
+//| named pasteboard provider explicitly unavailable
+//= exit 0

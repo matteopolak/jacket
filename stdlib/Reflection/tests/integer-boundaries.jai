@@ -67,3 +67,6 @@ main :: () {
     assert(kind == .POSITIVE);
     print("ok\n");
 }
+
+//= stdout
+//| ok

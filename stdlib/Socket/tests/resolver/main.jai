@@ -52,3 +52,7 @@ libc :: #library,system "libc";
 sdk_h_errno: s32 #elsewhere libc "h_errno";
 sdk_in6addr_any: S.in6_addr #elsewhere libc "in6addr_any";
 sdk_in6addr_loopback: S.in6_addr #elsewhere libc "in6addr_loopback";
+
+//= stdout
+//| ok
+//= stderr

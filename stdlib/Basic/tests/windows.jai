@@ -36,3 +36,7 @@ main :: () {
     print("ok\n");
     exit(0);
 }
+
+//= stdout
+//| ok
+//= stderr

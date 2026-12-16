@@ -33,3 +33,7 @@ main :: () {
     assert(dropped == 4, "io_run_threads returned before every drop ran");
     print("ok\n");
 }
+
+//= stdout
+//| ok
+//= exit 0

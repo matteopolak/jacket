@@ -55,3 +55,5 @@ main :: () {
 
     assert(no_key.count == 0 && limit_before_encoding.kind == .LIMIT);
 }
+
+//= exit 0

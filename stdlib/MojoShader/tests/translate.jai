@@ -88,3 +88,5 @@ main :: () {
     MOJOSHADER_freeParseData(nonsense);
     print("mojoshader ok\n");
 }
+
+//= exit 0

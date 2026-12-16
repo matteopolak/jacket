@@ -21,3 +21,5 @@ check_console :: () {
 }
 
 main :: () {}
+
+//= exit 0

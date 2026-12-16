@@ -11,3 +11,5 @@ main :: () {
     config.target_sdk_level = 34;
     assert(config.target_sdk_level == 34 && A.ANDROID_SDK_LEVEL == 31);
 }
+
+//= exit 0

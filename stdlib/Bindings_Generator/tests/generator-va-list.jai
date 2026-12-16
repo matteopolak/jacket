@@ -24,3 +24,5 @@ main :: () {
     assert(!contains(text, "__builtin_va_list"), "the builtin list type is not written");
     assert(!contains(text, "__gnuc_va_list ::"), "the typedef of the builtin list type is not written");
 }
+
+//= exit 0

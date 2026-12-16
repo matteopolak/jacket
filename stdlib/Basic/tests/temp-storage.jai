@@ -39,3 +39,7 @@ main :: () {
     reset_temporary_storage();
     print("ok\n");
 }
+
+//= stdout
+//| ok
+//= stderr

@@ -89,3 +89,5 @@ main :: () {
         assert(blended, "linear filtering blends across the seam");
     }
 }
+
+//= exit 0

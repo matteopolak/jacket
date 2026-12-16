@@ -89,3 +89,5 @@ capture_error :: (message: string, _data: *void, info: Log_Info) {
     assert(message.count > 0 && (info.common_flags & .ERROR) != 0);
     logged += 1;
 }
+
+//= exit 0

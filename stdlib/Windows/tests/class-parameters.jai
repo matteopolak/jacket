@@ -18,3 +18,5 @@ main :: () {
     assert(ok && width == 240 && height == 120);
     print("ok\n");
 }
+
+//= exit 0

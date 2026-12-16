@@ -64,3 +64,5 @@ main :: () {
     SameOutput.flush(true);
     if context.allocator.proc != allocator.proc || context.allocator.data != allocator.data abort();
 }
+
+//= exit 0

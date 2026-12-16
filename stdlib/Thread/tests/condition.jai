@@ -57,3 +57,7 @@ main :: () {
     T.destroy(*state.mutex);
     print("ok\n");
 }
+
+//= stdout
+//| ok
+//= stderr

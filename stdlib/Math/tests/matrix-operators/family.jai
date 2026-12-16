@@ -80,3 +80,7 @@ main :: () {
     assert(a2._11 == 2 && aa._14 == 4 && a4._44 == 17);
     print("ok\n");
 }
+
+//= stdout
+//| ok
+//= stderr

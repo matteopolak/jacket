@@ -75,3 +75,5 @@ main :: () {
 }
 
 #import "Math";
+
+//= exit 0

@@ -43,3 +43,5 @@ main :: () {
     assert(diagnostics == 2 && GL.gl.glGetError() == GL.GL_NO_ERROR);
     print("ok\n");
 }
+
+//= exit 0

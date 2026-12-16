@@ -37,3 +37,6 @@ main :: () {
     assert(!ok);
     print("ok\n");
 }
+
+//= stdout
+//| ok

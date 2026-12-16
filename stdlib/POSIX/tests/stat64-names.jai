@@ -17,3 +17,6 @@ main :: () {
     assert(info.st_size == 12, "the size is the file's");
     print("ok\n");
 }
+
+//= stdout
+//| ok

@@ -13,3 +13,12 @@ main :: () {
 
     print(format);
 }
+
+//= stdout
+//| plain
+//| bytes 6
+//| 100%
+//| 1 and two
+//| from a variable
+//= stderr
+//| to stderr

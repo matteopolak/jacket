@@ -896,8 +896,8 @@ class StdlibNarrowing(unittest.TestCase):
     def narrowed(self, files, env=None):
         return ci_changes.stdlib_changed(files, env or self.PR)
 
-    def test_module_sources_and_golden_outputs_narrow(self):
-        files = ["stdlib/Sort/module.jai", "stdlib/Sort/tests/a.stdout"]
+    def test_module_sources_and_golden_tests_narrow(self):
+        files = ["stdlib/Sort/module.jai", "stdlib/Sort/tests/a.jai"]
         self.assertEqual(json.loads(self.narrowed(files)), files)
 
     def test_anything_else_runs_everything(self):

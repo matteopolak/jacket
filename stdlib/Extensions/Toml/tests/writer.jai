@@ -79,3 +79,5 @@ check_print_style :: () {
     assert(get(again.root, "integer").integer == 255);
     assert(get(again.root, "date").temporal.year == 2024);
 }
+
+//= exit 0

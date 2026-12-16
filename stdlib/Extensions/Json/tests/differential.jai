@@ -290,3 +290,5 @@ main :: () {
     #if OS != .WASM check(stats.parsed > 500 && stats.reparsed > 500 && stats.unindexable > 20, "the index paths were exercised");
     assert(failures == 0);
 }
+
+//= exit 0

@@ -241,3 +241,5 @@ main :: () {
     found, index = B.array_find(times, B.seconds_to_apollo(2));
     B.assert(found && index == 1);
 }
+
+//= exit 0

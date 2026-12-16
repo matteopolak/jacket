@@ -27,3 +27,5 @@ main :: () {
     assert(!contains(text, "Unused__"), "a system type nothing names stays out");
     assert(!contains(text, "HUNUSED"), "a system typedef nothing names stays out");
 }
+
+//= exit 0

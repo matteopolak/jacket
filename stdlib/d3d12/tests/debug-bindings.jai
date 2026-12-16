@@ -8,3 +8,6 @@ main :: () {
     assert(size_of(D3D12.ID3D12InfoQueue) > 0);
     print("ok\n");
 }
+
+//= stdout
+//| ok

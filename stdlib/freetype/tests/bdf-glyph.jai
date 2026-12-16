@@ -88,3 +88,5 @@ main :: () {
     assert(FT_Done_FreeType(library) == 0, "FT_Done_FreeType");
     print("freetype ok\n");
 }
+
+//= exit 0

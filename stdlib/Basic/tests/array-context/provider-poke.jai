@@ -16,3 +16,5 @@ check :: () -> bool {
 
 #assert check();
 main :: () {}
+
+//= exit 0

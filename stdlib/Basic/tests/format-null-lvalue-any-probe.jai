@@ -14,3 +14,8 @@ main :: () {
     print("%\n", pointer.*);
     print("unreachable\n");
 }
+
+//= stdout
+//| 7
+//| true
+//= stderr

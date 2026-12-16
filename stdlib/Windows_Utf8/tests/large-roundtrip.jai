@@ -34,3 +34,7 @@ main :: () {
     print("round trip: ok\n");
     print("utf-16 units: %\n", expected_units);
 }
+
+//= stdout
+//| round trip: ok
+//| utf-16 units: 125000

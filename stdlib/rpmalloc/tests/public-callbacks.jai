@@ -253,3 +253,5 @@ main :: () {
     RPM.finalize();
     assert(context_pointer() == null);
 }
+
+//= exit 0

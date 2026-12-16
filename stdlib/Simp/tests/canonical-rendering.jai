@@ -72,3 +72,7 @@ load :: (texture: *S.Texture, memory: [] u8, srgb: bool, build_mipmaps: bool) ->
 
     return true;
 }
+
+//= stdout
+//| canonical rendering types and metrics ok
+//= exit 0

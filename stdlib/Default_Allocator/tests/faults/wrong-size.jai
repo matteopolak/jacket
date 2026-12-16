@@ -2,3 +2,5 @@
 // Resizes a block while claiming it was larger than it is. The C-backed fallback checks the same
 // claim; `../stack-addresses.jai` covers it on every target.
 #load "../heaps.jai";
+
+//= stdout

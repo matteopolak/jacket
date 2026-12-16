@@ -161,3 +161,5 @@ main :: () {
     run_server(*fallback_app, reject_fallback);
     finish();
 }
+
+//= exit 0

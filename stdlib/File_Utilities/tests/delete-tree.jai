@@ -60,3 +60,6 @@ main :: () {
         return P.symlink(ctarget, clink) == 0;
     }
 }
+
+//= stdout
+//| ok

@@ -131,8 +131,10 @@ fn a_librarys_test_program_lints_as_a_program_with_its_own_modules_folder() {
         &[
             ("Lib/module.jai", ""),
             ("Lib/tests/unit.jai", "#import \"Lib\";"),
-            ("Lib/tests/group/golden.jai", "#import \"Helper\";"),
-            ("Lib/tests/group/golden.stdout", ""),
+            (
+                "Lib/tests/group/golden.jai",
+                "#import \"Helper\";\n\n//= stdout\n",
+            ),
             ("Lib/tests/group/modules/Helper/module.jai", ""),
             ("Lib/tests/group/part.jai", ""),
         ],

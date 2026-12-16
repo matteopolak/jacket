@@ -30,3 +30,7 @@ main :: () {
     assert(!b.llvm_options.enable_loop_vectorization && !b.llvm_options.enable_split_modules);
     print("ok\n");
 }
+
+//= stdout
+//| ok
+//= stderr

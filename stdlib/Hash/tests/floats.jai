@@ -25,3 +25,7 @@ main :: () {
     assert(H.get_hash(wide, 7) == H.sdbm_hash(*wide, 8, 7));
     print("ok\n");
 }
+
+//= stdout
+//| ok
+//= stderr

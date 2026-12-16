@@ -69,3 +69,7 @@ main :: () {
     assert(digest[0] == 0xa9 && digest[1] == 0x99 && digest[19] == 0x9d);
     print("ok\n");
 }
+
+//= stdout
+//| store bytes 103
+//| ok

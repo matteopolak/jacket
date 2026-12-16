@@ -115,3 +115,6 @@ main :: () {
 
     write_string("ok\n");
 }
+
+//= stdout
+//| ok

@@ -372,14 +372,9 @@ READ_BY_TESTS = ["docs/tools/jailint.md"]
 
 
 # What a change must be for the stdlib's `jacket test` runs to narrow to the tests it can affect
-# (select_tests.py asks jacket which): module sources and the expected output of golden tests.
-# Anything else, in or out of stdlib, runs every test. Integration branches run every test too.
-NARROW_STDLIB = [
-    "stdlib/**.jai",
-    "stdlib/**/tests/**.stdout",
-    "stdlib/**/tests/**.stderr",
-    "stdlib/**/tests/**.exit",
-]
+# (select_tests.py asks jacket which): module sources, which hold the expected output of golden
+# tests. Anything else, in or out of stdlib, runs every test. Integration branches run every test too.
+NARROW_STDLIB = ["stdlib/**.jai"]
 FULL_REFS = {"refs/heads/main", "refs/heads/staging"}
 # `jacket test --changed` takes one flag per file: a large change is not worth narrowing.
 NARROW_STDLIB_LIMIT = 100

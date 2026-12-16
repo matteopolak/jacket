@@ -85,3 +85,5 @@ capture_cleanup :: (message: string, _data: *void, info: Log_Info) {
 }
 
 #if OS == .WINDOWS W :: #import "Windows";
+
+//= exit 0

@@ -97,3 +97,6 @@ check_fixture :: () {
 
     assert(checked == 312);
 }
+
+//= stdout
+//| ok

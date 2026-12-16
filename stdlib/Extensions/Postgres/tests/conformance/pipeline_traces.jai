@@ -577,3 +577,5 @@ test_disallowed_in_pipeline :: (db: *Pg.Connection) {
 
     expect(values.count == 1 && values[0] == "1", "a query after the pipeline");
 }
+
+//= exit 0

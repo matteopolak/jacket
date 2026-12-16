@@ -96,3 +96,7 @@ main :: () {
     assert(stopped && value == 91 && !group.initted);
     print("ok\n");
 }
+
+//= stdout
+//| ok
+//= stderr

@@ -11,3 +11,6 @@ main :: () {
     print("%\n", builder_to_string(*builder,, temp));
     print("%\n", type_to_string(null));
 }
+
+//= stdout
+//= stderr

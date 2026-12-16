@@ -82,3 +82,5 @@ main :: () {
 
     print("target triples passed\n");
 }
+
+//= exit 0

@@ -44,7 +44,7 @@ visualization_last_update: u64;
 
 #if VISUALIZATION_NATIVE {
     Visualization_Channel :: #import "Shared_Memory_Channel";
-    #if OS != .WINDOWS Visualization_POSIX :: #import "internal/bindings/posix-api";
+    #if OS != .WINDOWS Visualization_POSIX :: #import "internal/bindings/posix-core";
 
     visualization_channel: Visualization_Channel.Write_Channel;
 }

@@ -21,3 +21,6 @@ main :: () {
     assert(!success);
     print("ok\n");
 }
+
+//= stdout
+//| ok

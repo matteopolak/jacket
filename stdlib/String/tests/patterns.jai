@@ -26,6 +26,16 @@ scan2_rejects_values_that_do_not_fit_or_have_no_target :: () {
     expect(!scan2("1", "%d", empty));
 } @test
 
+scan2_reads_the_type_of_an_argument_for_a_bare_percent :: () {
+    major, minor: s32;
+    ratio: float;
+    flag: bool;
+
+    expect(scan2("GL_VERSION_3_3", "GL_VERSION_%_%", *major, *minor) && major == 3 && minor == 3);
+    expect(!scan2("4.5 (Core Profile) Mesa", "%.%", *major, *minor) && major == 4 && minor == 5);
+    expect(scan2("1.5 true", "% %", *ratio, *flag) && ratio == 1.5 && flag);
+} @test
+
 scan_returns_the_values_it_read :: () {
     ok, values := scan("%d %s", "-8 \"yes\"");
 

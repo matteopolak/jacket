@@ -10,3 +10,5 @@ main :: () {
     value: Value;
     Json.free_json(*value);
 }
+
+//= exit 0

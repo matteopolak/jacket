@@ -88,6 +88,9 @@ pub struct ProcInfo {
     /// The function or foreign symbol of the procedure, once it has one.
     pub target: Option<ProcTarget>,
     pub body_state: BodyState,
+    /// A contextual type probe gave the procedure its target and left the body unqueued
+    /// (`Compiler::queue_probed_body` queues it when the program uses it).
+    pub probed_body: bool,
     /// Instances of a polymorphic procedure, by the values bound to its compile-time parameters.
     pub instances: HashMap<Vec<InstanceKeyValue>, ProcId>,
     /// For instances: scope with the polymorphic bindings (parent = defining scope).
@@ -134,6 +137,7 @@ impl ProcInfo {
             sig_resolving: false,
             target: None,
             body_state: BodyState::NotNeeded,
+            probed_body: false,
             instances: HashMap::default(),
             bindings: None,
             instantiated_at: Span::NONE,

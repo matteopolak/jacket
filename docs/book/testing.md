@@ -322,7 +322,7 @@ Where `jacket test` looks is set by `[test] paths` in `jacket.toml`, else the ne
 
 ## Golden output
 
-A program that prints, or exits with a status, can be tested without any checks. Put a `.jai` file with a `main` in `tests/` and write the expected output beside it:
+A program that prints, or exits with a status, can be tested without any checks. Put a `.jai` file with a `main` in `tests/` and write the expected output at the end of the file, in comment lines. `//= stdout` opens the expected standard output, and each `//|` line after it is one line of it:
 
 ```jai fragment
 // slugs/tests/hello.jai
@@ -330,16 +330,16 @@ A program that prints, or exits with a status, can be tested without any checks.
 #import "slugs";
 
 main :: () {
-    print("%\n", slugify("Hello, Golden World"));
+    slug := slugify("Hello, Golden World");
+    defer free(slug);
+    print("%\n", slug);
 }
+
+//= stdout
+//| hello-golden-world
 ```
 
-```console cwd=../examples/testing/more/slugs
-$ cat tests/hello.stdout
-hello-golden-world
-```
-
-The program is built and run alone. It passes when its exit status equals `hello.exit` (0 if there is none) and its standard output and error equal `hello.stdout` and `hello.stderr`. Only the files that exist are compared. `exits.exit` holds the status on one line, for a program that must fail:
+The program is built and run alone. It passes when its exit status is 0 and its standard output equals the `//= stdout` section. `//= stderr` checks standard error the same way, and a stream with no section is not compared. `//= exit 3` is the status, for a program that must fail:
 
 ```jai fragment
 // slugs/tests/exits.jai
@@ -349,14 +349,13 @@ main :: () {
     print("bad input\n");
     exit(3);
 }
+
+//= stdout
+//| bad input
+//= exit 3
 ```
 
-```console cwd=../examples/testing/more/slugs
-$ cat tests/exits.exit
-3
-```
-
-A golden test whose program now prints something else fails with the difference. Here `stale.stdout` still holds an older slug:
+A golden test whose program now prints something else fails with the difference. Here `stale.jai` still expects an older slug:
 
 ```console cwd=../examples/testing/more/slugs
 $ jacket test --exact stale
@@ -365,7 +364,7 @@ $ jacket test --exact stale
 x 0 passed . 1 failed in 0.32 s
 
 stale  tests/stale.jai:1 (FAIL)
-  standard output differs from stale.stdout:
+  standard output differs from the expected output in stale.jai:
   --- want
   +++ got
   - hello-world
@@ -375,18 +374,17 @@ stale  tests/stale.jai:1 (FAIL)
   rerun: jacket test --exact 'stale'
 ```
 
-When the output changes on purpose, rewrite the files instead of editing them:
+When the output changes on purpose, let `jacket test` rewrite the block instead of editing it by hand:
 
 ```sh
-touch tests/hello.stdout       # a new golden test needs one expected file to exist
 jacket test --accept stale
 ```
 
-A bare `--accept` rewrites every golden file, so narrow it with a filter.
+`--accept` rewrites the sections that exist, so a new golden test needs one (`//= stdout` alone expects no output). A bare `--accept` rewrites every golden test, so narrow it with a filter.
 
 ### Programs that must not compile
 
-A file in `tests/compile_fail/` must fail to type-check, with exactly the diagnostics in `name.stderr`:
+A file in `tests/compile_fail/` must fail to type-check, with exactly the diagnostics in its `//= stderr` section:
 
 ```jai fragment
 // slugs/tests/compile_fail/needs_text.jai
@@ -398,27 +396,35 @@ main :: () {
 ```
 
 ```sh
-jacket test --accept needs_text     # writes needs_text.stderr
+jacket test --accept needs_text     # writes the //= stderr section of needs_text.jai
 ```
 
-A first run writes a missing `.stderr` by itself and prints `CREATED` with its path, so `--accept` is for changing one that exists. When the `CI` environment variable is set, a missing file fails the test instead.
+`--accept` is also how to change diagnostics that exist. Without a `//= stderr` section the test fails, and `jacket test --create-missing` adds the section and prints `CREATED` with the file's path.
 
 ```console cwd=../examples/testing/more/slugs
 $ jacket test --exact compile_fail/needs_text
 > slugs  test . 1 test . 1 threads
   + compile_fail/needs_text      187 ms
 + 1 passed in 0.19 s
-$ cat tests/compile_fail/needs_text.stderr
-needs_text.jai:4:13: error[call-mismatch]: in call to `slugify`: argument of type `s64` does not match parameter type `string`
-        slugify(42);
-                ^^
-../../module.jai:10:12: note: `slugify` is declared here
-    slugify :: (title: string) -> string {
-               ^^^^^^^^^^^^^^^^^^^^^^^^^
-help: to turn a number into text, format it: `tprint("%", value)` (from Basic)
+$ cat tests/compile_fail/needs_text.jai
+#import "slugs";
+
+main :: () {
+    slugify(42);
+}
+
+//= stderr
+//| needs_text.jai:4:13: error[call-mismatch]: in call to `slugify`: argument of type `s64` does not match parameter type `string`
+//|         slugify(42);
+//|                 ^^
+//| ../../module.jai:10:12: note: `slugify` is declared here
+//|     slugify :: (title: string) -> string {
+//|                ^^^^^^^^^^^^^^^^^^^^^^^^^
+//| help: to turn a number into text, format it: `tprint("%", value)` (from Basic)
+//|
 ```
 
-The folder of the test is written as `$DIR` and the standard library as `$STDLIB` where they appear, so the file is the same on every machine. To check only that a message appears, put `// test: compile_fail("does not match")` at the top of the file and skip the `.stderr`.
+The folder of the test is written as `$DIR` and the standard library as `$STDLIB` where they appear, so the section is the same on every machine. To check only that a message appears, put `// test: compile_fail("does not match")` at the top of the file and skip the `//= stderr` section.
 
 ## Snapshots
 

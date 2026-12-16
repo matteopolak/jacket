@@ -45,3 +45,7 @@ count_error :: (message: string, data: *void, info: Log_Info) {
     count := cast(*int) data;
     count.* += 1;
 }
+
+//= stdout
+//| ok
+//= stderr

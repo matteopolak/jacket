@@ -44,3 +44,6 @@ main :: () {
     assert(F.file_delete(name));
     print("ok\n");
 }
+
+//= stdout
+//| ok

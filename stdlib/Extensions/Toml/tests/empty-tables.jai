@@ -46,3 +46,5 @@ main :: () {
     assert(second == dom_text, second);
     print("ok\n");
 }
+
+//= exit 0

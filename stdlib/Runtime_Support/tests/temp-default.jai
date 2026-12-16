@@ -15,3 +15,7 @@ main :: () {
     R.__jai_runtime_fini(other);
     print("ok\n");
 }
+
+//= stdout
+//| ok
+//= stderr

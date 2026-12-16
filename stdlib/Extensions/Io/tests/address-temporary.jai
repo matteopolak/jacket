@@ -29,3 +29,5 @@ main :: () {
     assert(text == "[2001:db8::1]:443");
     assert(counter.allocations == before, "IPv6 output leaked a caller-owned allocation");
 }
+
+//= exit 0

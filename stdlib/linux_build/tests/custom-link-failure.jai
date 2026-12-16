@@ -48,3 +48,5 @@ run_missing_linker :: (output_directory: string) {
     C.compiler_end_intercept(w);
     write_string("missing linker failure observed\n");
 }
+
+//= exit 0

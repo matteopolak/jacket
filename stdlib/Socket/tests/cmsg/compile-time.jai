@@ -31,3 +31,5 @@ verify :: () -> bool {
 }
 
 main :: () {}
+
+//= exit 0

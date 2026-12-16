@@ -91,3 +91,5 @@ slice_of :: (data: [] u8, count: s64) -> [] u8 {
     result.count = count;
     return result;
 }
+
+//= exit 0

@@ -62,3 +62,6 @@ main :: () {
     assert(early() == 83 && context.remap_number == 55);
     print("ok\n");
 }
+
+//= stdout
+//| ok

@@ -54,3 +54,6 @@ main :: () {
     else assert(File_Utilities.path_to_string(path) == "../orchard/oak/");
     print("ok\n");
 }
+
+//= stdout
+//| ok

@@ -701,7 +701,7 @@ jobs:
       - name: Install npm dependencies
         working-directory: editors/vscode
         run: pnpm install --frozen-lockfile --ignore-scripts
-      - name: Lint (oxlint, tsc, generated grammar and schemas up to date)
+      - name: Lint (oxlint, tsc, files generated with the grammar up to date)
         working-directory: editors/vscode
         run: pnpm run lint
       - name: Unit and grammar tests

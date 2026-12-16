@@ -45,7 +45,7 @@ fmt check="false" staged="false" lang="all" jobs=default_jobs *paths:
 lint fix="false" staged="false" release="false" lang="all" os="" jobs=default_jobs *paths:
     {{ py }} tools/dev/dev.py lint -j {{ jobs }} --lang {{ lang }} {{ if os != "" { "--os " + os } else { "" } }} {{ if release == "true" { "--release" } else { "" } }} {{ if fix == "true" { "--fix" } else { "" } }} {{ if staged == "true" { "--staged" } else { "" } }} {{ paths }}
 
-# Check that the VS Code extension's generated grammar and schemas are current (skipped without node 24).
+# Check that the files generated from the VS Code grammar script are current (skipped without node 24).
 [group('check')]
 editor:
     {{ py }} tools/dev/dev.py editor

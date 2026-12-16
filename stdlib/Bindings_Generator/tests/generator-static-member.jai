@@ -23,3 +23,5 @@ main :: () {
     assert(!contains(text, "total"), "the static member is not a field");
     assert(!contains(text, "scratch"), "the static array is not a field");
 }
+
+//= exit 0

@@ -71,3 +71,7 @@ main :: () {
     assert(errors == 2 && explicit.free_memblocks_on_reset);
     print("ok\n");
 }
+
+//= stdout
+//| ok
+//= stderr

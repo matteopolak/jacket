@@ -43,3 +43,17 @@ main :: () {
     assert(copy == "onetw" && buffer_to_string(*buffer,, temp) == "tw\no\nTHREE!");
     print("ok\n");
 }
+
+//= stdout
+//| start lines=3 length=14
+//| after split lines=4
+//| after join lines=3 first=[onetw]
+//| text=onetw
+//| o
+//| THREE!|
+//| range=[onetw] from=6 missing=-1
+//| last=[THREE!] count=3
+//| copy=[onetw] buffer=[tw
+//| o
+//| THREE!]
+//| ok

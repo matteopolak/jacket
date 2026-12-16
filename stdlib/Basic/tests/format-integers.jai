@@ -27,3 +27,7 @@ main :: () {
     assert(sprint("plain text") == "plain text");
     print("ok\n");
 }
+
+//= stdout
+//| ok
+//= stderr

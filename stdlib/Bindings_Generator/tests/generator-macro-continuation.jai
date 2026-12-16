@@ -20,3 +20,5 @@ main :: () {
     print("%\n", text);
     assert(contains(text, "CONTINUED_ALL ::"), "the multi-line macro is bound");
 }
+
+//= exit 0

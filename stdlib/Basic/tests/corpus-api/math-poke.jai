@@ -28,3 +28,7 @@ main :: () {
     assert(alias == canonical);
     print("ok\n");
 }
+
+//= stdout
+//| ok
+//= stderr

@@ -18,7 +18,7 @@ Files live in the gitignored `corpus/upstream/`. The committed `corpus/upstreams
 
 ## Sweep cases
 
-Each entry of `corpus/upstreams.json` holds the repository'"'"'s pin, its `cases` (one per line) and its `smoke` checks. A case is listed under the repository it reads; its `path` starts with that repository'"'"'s folder (`owner--repo`), or for a driver case that writes its own `files`, the first `link` names the repository. The file is hand-edited except for the pin fields, which `fetch_upstreams.py` rewrites in a fixed layout and keeps the lists intact. Generated sweep results live apart, in `tools/corpus/sweep-status-*.json`.
+Each entry of `corpus/upstreams.json` holds the repository'"'"'s pin, its `cases` (one per line) and its `smoke` checks. A case is listed under the repository it reads; its `path` starts with that repository'"'"'s folder (`owner--repo`), or for a driver case that writes its own `files`, the first `link` names the repository. The file is hand-edited except for the pin fields, which `fetch_upstreams.py` rewrites in a fixed layout and keeps the lists intact.
 
 ```json
 {"repository": "o/r", "revision": "<sha>", "latest_jai_change": "...", "source_of_truth": "...", "selection": "recent-source", "file_count": 12,
@@ -46,14 +46,6 @@ Working entry points are cases, run by the sweep ([testing](testing.md)). Heavy 
 - `JAIC_UPSTREAM_CASES=<file>` reads cases from another manifest or from a plain JSON list of cases, for triage.
 - A case that uses `#target_features` passes with a warning.
 
-## Sweep status
-
-`tools/corpus/sweep-status-<platform>.json` records what compiles on each host: one line per case, `"case-id": "pass|fail|disabled|unavailable|built-only"`, sorted. A sweep run with `--status` (interpreted, over `upstream`) rewrites the entries of the cases it ran and keeps the others, and `corpus_updates.py pull --sweep` refreshes it for the cases it touches.
-
-```sh
-python3 tools/differential/jaic_sweep.py --jaic target/release/jaic --status upstream
-```
-
 ## Nightly sweep
 
 `.github/workflows/upstream-corpus.yml` runs every enabled case of `corpus/upstreams.json` each night, on Linux (bwrap, windowed programs under `xvfb-run`) and macOS (`sandbox-exec`, windowed programs only built), in four shards each. Each shard sweeps interpreted, then natively for `run` cases (`--native --mode run`). Run cases must exit 0 and match their `expect`. `$GITHUB_STEP_SUMMARY` counts outcomes per mode and lists failures, and the `--results` files are uploaded as artifacts.
@@ -73,7 +65,7 @@ PYTHONPATH=tools python3 tools/corpus/upstream_smoke.py --jaic target/release/ja
 PYTHONPATH=tools python3 tools/corpus/upstream_smoke.py --jaic target/release/jaic --filter focus -v
 ```
 
-Each check copies its project into a scratch directory and runs steps in order. Step `kind`: `jaic` (`outputs` must exist, `contains`/`ordered`/`not_contains`), `run` (default; `stdin`, `exit`), `gui` (still running after `seconds`, and the screen changed), `serve` (free port via `{port}`, fetch `get`), `lsp` (`initialize` over stdio). `needs`, `only` and `skip` limit steps; a check with no steps is a documented skip. Servers, editors and games need `serve` or `gui`, never a bare `run`. GUI programs run under `xvfb-run` on Linux, with Mesa's software `opengl32.dll` beside them on Windows.
+Each check copies its project into a scratch directory and runs steps in order. Step `kind`: `jaic` (`outputs` must exist, `contains`/`ordered`/`not_contains`), `run` (default; `stdin`, `exit`), `gui` (still running after `seconds`, and the screen changed), `serve` (free port via `{port}`, fetch `get`), `lsp` (`initialize` over stdio). `needs`, `only` and `skip` limit steps; a check with no steps is a documented skip. Servers, editors and games need `serve` or `gui`, never a bare `run`. GUI programs run under `xvfb-run` on Linux, with Mesa's software `opengl32.dll` beside them on Windows. A bare X server has no window manager, so before a `gui` step the check creates the atoms a window manager would (`desktop_atoms` in `upstream_smoke.py`) and holds them for the step; a program that only looks atoms up would get atom 0 and be stopped by `BadAtom`.
 
 A check that fails on purpose, because jaic applies a strict rule, records it in `expected_failure`: `{"reason": "...", "output_contains": "..."}`, or a map from platform name (or `"*"`) to that. While the check fails with output containing `output_contains` its status is `xfail` and the job stays green. A failure with other output is `FAIL`. A check that passes is `XPASS` and fails the job until the entry is removed. The summary line counts `xfail` and `XPASS`.
 

@@ -16,3 +16,5 @@ main :: () {
     T.thread_start(*thread);
     T.thread_deinit(*thread);
 }
+
+//= stdout

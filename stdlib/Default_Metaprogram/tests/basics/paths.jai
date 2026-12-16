@@ -12,3 +12,6 @@ main :: () {
     assert(D.is_absolute_path("x:relative"));
     print("ok\n");
 }
+
+//= stdout
+//| ok

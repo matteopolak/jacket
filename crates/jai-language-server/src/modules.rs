@@ -115,8 +115,11 @@ impl Sources<'_> {
             .stdlib_root()
             .map(|dir| self.key(dir));
 
-        if let Some(library) = jaic::test_notes::test_program_root(root, |p| self.is_file(p))
-            .filter(|dir| self.is_file(&dir.join("module.jai")))
+        if let Some(library) = jaic::test_notes::test_program_root(root, |p| {
+            self.read(p)
+                .is_some_and(|text| jaic::test_expectations::Expectations::is_present(&text))
+        })
+        .filter(|dir| self.is_file(&dir.join("module.jai")))
         {
             deps.push(library.join("module.jai"));
 

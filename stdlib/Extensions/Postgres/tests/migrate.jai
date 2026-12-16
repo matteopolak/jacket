@@ -170,3 +170,7 @@ test_migrate :: (port: u16) {
 
     assert(notices.count == 0, "the migrations sent notices: %", notices);
 }
+
+//= stdout
+//| ok
+//= stderr

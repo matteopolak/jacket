@@ -72,3 +72,5 @@ main :: () {
         assert(P.fcntl(fds[0], P.F_GETFL) == previous);
     });
 }
+
+//= exit 0

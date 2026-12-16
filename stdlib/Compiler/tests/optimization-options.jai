@@ -21,3 +21,7 @@ main :: () {
     assert(options.emit_debug_info == .NONE && !options.llvm_options.preserve_debug_info);
     print("ok\n");
 }
+
+//= stdout
+//| ok
+//= stderr

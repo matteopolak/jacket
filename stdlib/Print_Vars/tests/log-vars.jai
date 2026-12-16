@@ -37,3 +37,9 @@ main :: () {
     assert(text == "value = -42  (s64)\nflag  = true (bool)\n");
     print("ok\n");
 }
+
+//= stdout
+//| logged once=true text=value = -42 (s64)
+//| builder text: value = -42  (s64)
+//| flag  = true (bool)
+//| ok

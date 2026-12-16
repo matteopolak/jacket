@@ -50,3 +50,7 @@ main :: () {
     assert(dependent == "Dependent(first=7)");
     print("ok\n");
 }
+
+//= stdout
+//| ok
+//= stderr

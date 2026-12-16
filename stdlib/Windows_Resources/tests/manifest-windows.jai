@@ -24,3 +24,5 @@ main :: () {
         free(xml);
     }
 }
+
+//= exit 0

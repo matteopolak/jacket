@@ -5,3 +5,6 @@ S :: #import "Socket";
 main :: () {
     S.CMSG_ALIGN(-1);
 }
+
+//= stdout
+//= stderr

@@ -113,13 +113,11 @@ def jacket_test_roots(root=ROOT, compiler=None, jacket=None):
 
 def golden_sources(root=ROOT, compiler=None, jacket=None):
     """The golden test programs of every test root: the `tests/*.jai` files with an
-    expected-output file beside them that are not compile-fail tests."""
+    expected output at their end (`//= stdout`, `//= stderr` or `//= exit CODE`) that are not
+    compile-fail tests."""
     for folder in sorted(jacket_test_roots(root, compiler, jacket)):
         for source in sorted((folder / "tests").glob("*.jai")):
-            expected = any(
-                source.with_suffix(suffix).is_file()
-                for suffix in (".stdout", ".stderr", ".exit")
-            )
+            expected = re.search(r"^//= (stdout|stderr|exit)\b", source.read_text(), re.M)
             notes = " ".join(header_notes(source))
             # Tests that expect a compile-time failure or only check themselves say so in a note.
             driver = source.relative_to(root).as_posix() in COMPILE_TIME_DRIVERS

@@ -11,3 +11,7 @@ main :: () {
 
     print("not reached %\n", q.low);
 }
+
+//= stdout
+//| before
+//= exit 1

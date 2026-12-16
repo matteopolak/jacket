@@ -68,3 +68,6 @@ main :: () {
 
     print("ok\n");
 }
+
+//= stdout
+//| ok

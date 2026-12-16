@@ -29,3 +29,5 @@ main :: () {
     assert(found, "applying the DPI rectangle must produce the existing resize record");
     print("ok\n");
 }
+
+//= exit 0

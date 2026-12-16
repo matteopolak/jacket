@@ -40,3 +40,6 @@ main :: () {
     assert(P.decode(*self) == cast(*u8) *self);
     print("ok\n");
 }
+
+//= stdout
+//| ok

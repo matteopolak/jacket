@@ -26,3 +26,5 @@ main :: () {
     assert(!contains(text, "SIGNED_HIGH :: cast(u"), "a signed value is not written unsigned");
     assert(contains(text, "FLAG_PAIR :: cast(u32) (0xc0000000);"), "an expression of unsigned constants keeps their type");
 }
+
+//= exit 0

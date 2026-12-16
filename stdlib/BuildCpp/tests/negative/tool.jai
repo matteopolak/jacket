@@ -19,3 +19,9 @@ F :: #import "File";
 }
 
 main :: () {}
+
+//= stderr
+//| tool.jai:18:13: error[metaprogram-report]: BuildCpp tool failed (/missing-portable-c-compiler): -1
+//|         assert(!B.build_cpp_executable(output, source, compiler_executable_path = "/missing-portable-c-compiler"));
+//|                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+//|

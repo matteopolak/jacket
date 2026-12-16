@@ -9,3 +9,5 @@ main :: () {
     // Deliberately exercise the allocator's double-free trap.
     allocator.proc(.FREE, 0, 0, memory, allocator.data); // jailint: allow(double_free)
 }
+
+//= stdout

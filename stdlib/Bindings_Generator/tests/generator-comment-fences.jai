@@ -31,3 +31,5 @@ main :: () {
     assert(contains(text, "// Text wrapped inside a box ends with the box's edge, which is not part of it.\nboxed_text: s32;"), "the right edge of a box is dropped");
     assert(contains(text, "// A list item - with a dash and ---- inside the sentence.\nkept_inline: s32;"), "dashes inside text are kept");
 }
+
+//= exit 0

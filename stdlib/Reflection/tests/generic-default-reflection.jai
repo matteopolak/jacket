@@ -26,3 +26,6 @@ main :: () {
     assert(original == 1 && evaluated == 4);
     print("ok\n");
 }
+
+//= stdout
+//| ok

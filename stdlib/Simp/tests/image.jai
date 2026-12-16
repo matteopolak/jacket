@@ -61,3 +61,5 @@ main :: () {
 
     print("simp-image: ok\n");
 }
+
+//= exit 0

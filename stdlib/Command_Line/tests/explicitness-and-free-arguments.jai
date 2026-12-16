@@ -23,3 +23,6 @@ main :: () {
     assert(free_args.count == 0);
     print("ok\n");
 }
+
+//= stdout
+//| ok

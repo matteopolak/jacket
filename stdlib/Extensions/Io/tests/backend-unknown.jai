@@ -26,3 +26,6 @@ main :: () {
         print("ran\n");
     });
 }
+
+//= stdout
+//= exit 1

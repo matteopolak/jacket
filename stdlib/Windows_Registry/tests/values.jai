@@ -100,3 +100,13 @@ main :: () {
     check(status == W.ERROR_FILE_NOT_FOUND, "the deleted key is gone");
     print("deleted\n");
 }
+
+//= stdout
+//| product name: Windows
+//| major version: 10
+//| missing key: file not found
+//| string: hello registry
+//| dword: 0x1badcafe
+//| wide dword: 0x1badcafe type 4
+//| child key: child
+//| deleted

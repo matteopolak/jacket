@@ -14,3 +14,5 @@ main :: () {
     found, index := B.array_find(items, Parcel.{ 2 });
     B.assert(found && index == 0);
 }
+
+//= exit 0

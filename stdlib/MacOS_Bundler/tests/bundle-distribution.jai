@@ -56,3 +56,6 @@ main :: () {
     assert(plain_ok && S.contains(plain, "CFBundleExecutable") && !S.contains(plain, "LSBackgroundOnly"));
     print("ok %\n", other);
 }
+
+//= stdout
+//| ok plain.app

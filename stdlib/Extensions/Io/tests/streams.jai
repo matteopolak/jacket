@@ -584,3 +584,5 @@ main :: () {
 
     print("ok (backend %)\n", last_backend);
 }
+
+//= exit 0

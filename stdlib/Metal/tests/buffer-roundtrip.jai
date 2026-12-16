@@ -41,3 +41,10 @@ main :: () {
     print("copy first byte: %\n", copied_bytes[0]);
     print("copy last byte: %\n", copied_bytes[15]);
 }
+
+//= stdout
+//| length: 16
+//| write matches: true
+//| copy length: 16
+//| copy first byte: 1
+//| copy last byte: 241

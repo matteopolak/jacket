@@ -4,3 +4,6 @@
 #import "Basic";
 
 #run print("computed at compile time\n");
+
+//= stdout
+//| computed at compile time

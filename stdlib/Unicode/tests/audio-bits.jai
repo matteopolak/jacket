@@ -58,3 +58,6 @@ main :: () {
     assert(bits[0] && !bits[64]);
     print("ok\n");
 }
+
+//= stdout
+//| ok

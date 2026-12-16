@@ -83,3 +83,5 @@ main :: () {
     assert(S.SDL_RWFromFile(path, "rb") == null);
     assert(S.SDL_GetError() != null && S.SDL_GetError()[0] != 0);
 }
+
+//= exit 0

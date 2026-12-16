@@ -1,5 +1,5 @@
-//! A compile-fail test with no `.stderr` fails, whatever `CI` says; with `--create-missing` it gets
-//! one from what the compiler printed, and the run says so.
+//! A compile-fail test with no expected diagnostics fails, whatever `CI` says; with `--create-missing` it
+//! gets them from what the compiler printed, and the run says so.
 use std::path::Path;
 use std::process::{Command, Output};
 
@@ -40,25 +40,25 @@ fn text(out: &Output) -> String {
 }
 
 #[test]
-fn create_missing_writes_a_missing_compile_fail_stderr() {
+fn create_missing_writes_missing_compile_fail_diagnostics() {
     if toolchain::jaic_beside(Path::new(env!("CARGO_BIN_EXE_jacket"))).is_none() {
         return;
     }
 
     let project = project();
-    let expected = project.join("tests/compile_fail/bad.stderr");
+    let source = project.join("tests/compile_fail/bad.jai");
 
     let first = run(&project, true);
     let shown = text(&first);
 
     assert!(first.status.success(), "{shown}");
     assert!(shown.contains("created "), "{shown}");
-    assert!(shown.contains("bad.stderr"), "{shown}");
+    assert!(shown.contains("bad.jai"), "{shown}");
     assert!(
-        std::fs::read_to_string(&expected)
+        std::fs::read_to_string(&source)
             .unwrap()
-            .contains("error"),
-        "the written file holds the diagnostics"
+            .contains("//= stderr\n//| "),
+        "the file ends with the diagnostics"
     );
 
     // The next run, without the flag, compares against what the first wrote.
@@ -69,7 +69,7 @@ fn create_missing_writes_a_missing_compile_fail_stderr() {
 }
 
 #[test]
-fn a_missing_stderr_fails_and_is_not_written_without_the_flag() {
+fn missing_diagnostics_fail_and_are_not_written_without_the_flag() {
     if toolchain::jaic_beside(Path::new(env!("CARGO_BIN_EXE_jacket"))).is_none() {
         return;
     }
@@ -79,6 +79,13 @@ fn a_missing_stderr_fails_and_is_not_written_without_the_flag() {
     let shown = text(&out);
 
     assert!(!out.status.success(), "{shown}");
-    assert!(shown.contains("bad.stderr is missing"), "{shown}");
-    assert!(!project.join("tests/compile_fail/bad.stderr").exists());
+    assert!(
+        shown.contains("bad.jai has no expected diagnostics"),
+        "{shown}"
+    );
+    assert!(
+        !std::fs::read_to_string(project.join("tests/compile_fail/bad.jai"))
+            .unwrap()
+            .contains("//="),
+    );
 }

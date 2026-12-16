@@ -1,5 +1,4 @@
 //! Calls out to foreign symbols and native code, and the thunks that let C call back in.
-use output::{DESCRIPTOR_WRITES, is_quiet, reaches_terminal};
 #[cfg(unix)]
 use reach::other_posix_library;
 use reach::{Reach, reach};
@@ -13,7 +12,6 @@ use super::trap::{Trap, TrapKind};
 use super::{Interp, Res, native, probe, proc_addr, sandbox};
 use crate::ir::{self, ForeignId, FuncId, Program};
 
-mod output;
 mod reach;
 
 /// C functions whose calls leave nothing observable outside the interpreter's memory, so a
@@ -113,10 +111,6 @@ const KEEPS_MEMORY: u8 = 2;
 
 /// The call can have effects outside the interpreter's memory.
 const OBSERVABLE: u8 = 4;
-
-/// The call may write to the terminal (`reaches_terminal` decides per call), so the build
-/// status line goes down first.
-const WRITES_OUTPUT: u8 = 8;
 
 /// The symbol is one the interpreter may answer itself or watch (`is_special`): the others go
 /// straight to native code.
@@ -364,10 +358,6 @@ impl Interp {
             flags |= OBSERVABLE;
         }
 
-        if DESCRIPTOR_WRITES.contains(&symbol) || !is_quiet(symbol) {
-            flags |= WRITES_OUTPUT;
-        }
-
         if is_special(symbol) {
             flags |= SPECIAL;
         }
@@ -412,10 +402,6 @@ impl Interp {
             self.effects += 1;
         }
 
-        if effects & WRITES_OUTPUT != 0 && reaches_terminal(symbol, args) {
-            crate::progress::before_output();
-        }
-
         if effects & SPECIAL != 0 {
             if let Some(result) = self.executable_path_foreign(symbol, args) {
                 return result.map(Rets::from);
@@ -458,6 +444,8 @@ impl Interp {
         }
 
         if self.host.answers_foreign() {
+            self.check_libc_heap(symbol, args)?;
+
             let (addresses, layout) = (self.addresses, self.layout);
 
             if let Some(result) =
@@ -466,6 +454,9 @@ impl Interp {
                 })
             {
                 let exits = ends_process(symbol);
+                let work = self.host.take_work();
+
+                self.charge_bytes(work)?;
 
                 return result.map(Rets::from).map_err(|m| {
                     Trap::new(m).at(self.loc).of_kind(
@@ -506,6 +497,10 @@ impl Interp {
             }
             _ => None,
         };
+
+        // What the call prints reaches the terminal through the build status's relay, which
+        // takes the status line down for it; where there is none, the line goes down first.
+        crate::progress::before_foreign_call();
         let addr = self.foreign_addr(program, id)?;
 
         if matches!(

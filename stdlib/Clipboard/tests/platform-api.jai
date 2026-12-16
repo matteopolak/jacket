@@ -9,3 +9,6 @@ main :: () {
 
     assert(get != null && text != null && bitmap != null);
 }
+
+//= stdout
+//= stderr

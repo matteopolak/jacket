@@ -9,3 +9,7 @@ main :: () {
     assert(info.alignment == align_of(Record));
     print("ok\n");
 }
+
+//= stdout
+//| ok
+//= stderr

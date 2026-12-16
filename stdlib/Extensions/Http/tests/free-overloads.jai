@@ -56,3 +56,5 @@ main :: () {
 
     assert(missing.kind == .STATUS && missing.status == 404);
 }
+
+//= exit 0

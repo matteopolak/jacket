@@ -35,3 +35,6 @@ main :: () {
     assert(found_dot && found_dotdot, "'.' and '..' are listed");
     print("ok\n");
 }
+
+//= stdout
+//| ok

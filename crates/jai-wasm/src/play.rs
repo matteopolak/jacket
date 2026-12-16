@@ -828,6 +828,31 @@ mod tests {
     }
 
     #[test]
+    fn budget_covers_the_bytes_a_program_allocates() {
+        // Each block is a gigabyte the heap hands out and clears: a hundred of them are minutes
+        // of work for a handful of steps.
+        let mut files = BTreeMap::new();
+
+        files.insert(
+            "main.jai".to_string(),
+            b"#import \"Basic\";\nmain :: () { for 0..100 { s := talloc(1 << 30); } }\n".to_vec(),
+        );
+        let started = std::time::Instant::now();
+        let r = run_with(
+            &files,
+            "main.jai",
+            PlayOptions {
+                budget: Some(100_000),
+                ..PlayOptions::default()
+            },
+        );
+        let text = format!("{:?}{}", r.diagnostics, r.rendered);
+
+        assert!(text.contains("execution budget exhausted"), "{text}");
+        assert!(started.elapsed().as_secs() < 30, "{:?}", started.elapsed());
+    }
+
+    #[test]
     fn budget_covers_the_workspaces_a_metaprogram_compiles() {
         // A workspace's compiler had no budget of its own, so an endless `#run` in a program
         // that a metaprogram compiled hung the playground.

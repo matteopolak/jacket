@@ -103,3 +103,5 @@ main :: () {
     SDL_QuitSubSystem(.SDL_INIT_TIMER);
     assert(SDL_WasInit(SDL_INIT_TIMER) == 0);
 }
+
+//= exit 0

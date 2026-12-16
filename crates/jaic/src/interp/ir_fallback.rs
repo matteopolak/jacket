@@ -232,7 +232,7 @@ impl Interp {
                                     self.exec(program, f, argv)?
                                 } else {
                                     // Native code of unknown purpose may print.
-                                    crate::progress::before_output();
+                                    crate::progress::before_foreign_call();
                                     self.call_native(
                                         program,
                                         addr,

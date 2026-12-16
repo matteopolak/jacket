@@ -51,3 +51,5 @@ main :: () {
     T.table_reset(*D.ignored_asserts);
     print("ok\n");
 }
+
+//= exit 0

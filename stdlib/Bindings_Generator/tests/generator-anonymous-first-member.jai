@@ -21,3 +21,5 @@ main :: () {
     assert(contains(text, "offset_of(Info, \"page_size\") == 4"), "the member after the union is checked at its C offset");
     assert(!contains(text, "page_size: u32 #align"), "the member after the union takes no alignment of the record");
 }
+
+//= exit 0

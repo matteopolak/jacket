@@ -75,3 +75,5 @@ main :: () {
     count := cast(*s64) data;
     count.* += 1;
 }
+
+//= exit 0

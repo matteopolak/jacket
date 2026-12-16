@@ -3,3 +3,10 @@
 Api :: #import "Extensions/Protobuf/Schema"(TEXT = "syntax='proto2'; message B { extensions 100 to 110; optional int32 x = 1; extend B { optional int32 x = 100; } }");
 
 main :: () {}
+
+//= stderr
+//| ../../Schema/module.jai:99:9: error[metaprogram-report]: field and nested type have the same name
+//|     #insert #run proto_generate_schema();
+//|             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+//| note: reported for <text.proto>:1:53
+//|

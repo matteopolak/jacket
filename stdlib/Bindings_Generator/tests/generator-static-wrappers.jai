@@ -46,3 +46,5 @@ main :: () {
     assert(contains(source, "EXPORT Point CALL JAI_point_origin(void) { return point_origin(); }"), "a function with no parameters takes void");
     assert(!contains(source, "point_count"), "a function with a symbol has no wrapper");
 }
+
+//= exit 0

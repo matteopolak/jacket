@@ -207,15 +207,123 @@ impl Compiler {
             Some(op) => Ok(op),
             // The older spelling of `#Context`. A `Context` declared in scope was found above.
             None if name.as_str() == "Context" => Ok(Operand::Type(self.context_type(span)?)),
-            None => Err(Box::new(
-                Diagnostic::new(
-                    Code::UnknownIdentifier,
-                    span,
-                    format!("unknown identifier `{name}`"),
-                )
-                .with_data(Data::Scope(scope.0)),
-            )),
+            None => Err(self.unknown_identifier(scope, name, span).into()),
         }
+    }
+
+    /// The error for `name`, which nothing in `scope` declares. The help for a name that is a
+    /// member of an enum is added where the error is reported (`with_name_suggestion`).
+    fn unknown_identifier(&self, scope: ScopeId, name: Sym, span: Span) -> Diagnostic {
+        Diagnostic::new(
+            Code::UnknownIdentifier,
+            span,
+            format!("unknown identifier `{name}`"),
+        )
+        .with_data(Data::Scope(scope.0))
+    }
+
+    /// `e` with its bare member names written as `.NAME`, when it is one (`READ`) or flag
+    /// arithmetic on them only (`READ | ~WRITE`), the shape of `.READ | ~.WRITE`, which
+    /// overloads take as one deferred argument.
+    fn bare_flags_expr(&mut self, scope: ScopeId, e: &ast::Expr) -> Result<Option<ast::Expr>> {
+        match &e.kind {
+            E::Ident(_) => self.bare_member_expr(scope, e, None),
+            E::Unary(ast::UnOp::BitNot, x) => {
+                let Some(x) = self.bare_flags_expr(scope, x)? else {
+                    return Ok(None);
+                };
+
+                Ok(Some(ast::Expr {
+                    kind: E::Unary(ast::UnOp::BitNot, Box::new(x)),
+                    ..e.clone()
+                }))
+            }
+            E::Binary(op @ (ast::BinOp::BitOr | ast::BinOp::BitAnd | ast::BinOp::BitXor), a, b) => {
+                let (Some(a), Some(b)) = (
+                    self.bare_flags_expr(scope, a)?,
+                    self.bare_flags_expr(scope, b)?,
+                ) else {
+                    return Ok(None);
+                };
+
+                Ok(Some(ast::Expr {
+                    kind: E::Binary(*op, Box::new(a), Box::new(b)),
+                    ..e.clone()
+                }))
+            }
+            _ => Ok(None),
+        }
+    }
+
+    /// `args` with each bare member name (see `bare_member_expr`) written as `.NAME`, or `None`
+    /// when no argument is one.
+    pub(in crate::sema) fn bare_member_args(
+        &mut self,
+        scope: ScopeId,
+        args: &[ast::Arg],
+    ) -> Result<Option<Vec<ast::Arg>>> {
+        let mut spelled: Option<Vec<ast::Arg>> = None;
+
+        for (i, arg) in args.iter().enumerate() {
+            if let Some(value) = self.bare_flags_expr(scope, &arg.value)? {
+                spelled.get_or_insert_with(|| args.to_vec())[i].value = value;
+            }
+        }
+
+        Ok(spelled)
+    }
+
+    /// Whether `ty`, when it is an enum, has a member `name`.
+    fn enum_with_member(&mut self, ty: Option<TypeId>, name: Sym) -> Result<bool> {
+        match ty {
+            Some(t) if matches!(self.ty.types.kind(t), TypeKind::Enum(_)) => {
+                self.type_has_member(t, name)
+            }
+            _ => Ok(false),
+        }
+    }
+
+    /// `.NAME` for the expression `e` written as the bare name `NAME`, when nothing in scope is
+    /// called `NAME` and `NAME` is a member of the enum `wanted`. Without `wanted` (a call
+    /// argument whose overloads, or a comparison whose other side, decide the type) some enum
+    /// has to have such a member. The result is checked as `.NAME` is; a name that fits the
+    /// type it gets is then reported as an unknown identifier.
+    pub(in crate::sema) fn bare_member_expr(
+        &mut self,
+        scope: ScopeId,
+        e: &ast::Expr,
+        wanted: Option<TypeId>,
+    ) -> Result<Option<ast::Expr>> {
+        let E::Ident(name) = &e.kind else {
+            return Ok(None);
+        };
+
+        if !matches!(self.lookup_full(scope, *name)?, Found::Entities(ids) if ids.is_empty()) {
+            return Ok(None);
+        }
+
+        let member = match wanted {
+            Some(t) => self.enum_with_member(Some(t), *name)?,
+            None => self
+                .ty
+                .types
+                .enums
+                .iter()
+                .any(|info| info.members.iter().any(|(n, _)| n == name)),
+        };
+
+        if !member {
+            return Ok(None);
+        }
+
+        Ok(Some(ast::Expr {
+            kind: E::InferredMember(ast::Ident {
+                name: *name,
+                span: e.span,
+            }),
+            span: e.span,
+            parens: e.parens,
+        }))
     }
 
     /// `scope.name` for a `Scope` value: `name` resolved as an identifier written in `target`
@@ -681,10 +789,17 @@ impl Compiler {
     pub(super) fn check_inferred_member(
         &mut self,
         f: &mut FnCtx,
-        _scope: ScopeId,
+        scope: ScopeId,
         name: &ast::Ident,
         expected: Option<TypeId>,
+        bare: bool,
     ) -> Result<Operand> {
+        // A bare name (see `bare_member_expr`) that is no member of the type wanted is no
+        // `.NAME` the reader wrote: it is a name nothing declares.
+        if bare && !self.enum_with_member(expected, name.name)? {
+            return Err(self.unknown_identifier(scope, name.name, name.span).into());
+        }
+
         let Some(t) = expected else {
             return Err(Box::new(
                 Diagnostic::new(Code::CannotInferType,

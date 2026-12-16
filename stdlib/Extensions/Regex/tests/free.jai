@@ -62,3 +62,6 @@ main :: () {
     assert(tracking.outstanding == 0);
     print("ok\n");
 }
+
+//= stdout
+//| ok

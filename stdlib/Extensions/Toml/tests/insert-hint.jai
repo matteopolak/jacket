@@ -145,3 +145,5 @@ check_quota_reuse :: () {
     assert(get(doc.root, "after-limit") == next);
     free_toml(*doc);
 }
+
+//= exit 0

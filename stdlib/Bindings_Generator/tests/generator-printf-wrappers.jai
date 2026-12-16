@@ -45,3 +45,5 @@ main :: () {
     defer free(unwrapped);
     assert(!contains(unwrapped, "_CFormat"), "`generate_printf_wrappers` turns the wrappers off");
 }
+
+//= exit 0

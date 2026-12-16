@@ -391,7 +391,10 @@ pub(super) fn compile(
 
     // The metaprogram failed, ran out of budget, or was cut short by the wall-clock limit.
     let unfinished = !ran_to_the_end || stopped;
-    let base_paths = (env.options)(root).import_paths;
+    // What the compile was handed, `dirs` included: a build file that passes its own workspace's
+    // `import_path` on to the program it creates (`jacket.toml`'s folders among them) did not add
+    // those, and the next run is handed them again.
+    let base_paths = options().import_paths;
     let mut recorded: Vec<(i64, BuiltProgram)> = Vec::new();
     let mut others: Vec<Checked> = built
         .take()

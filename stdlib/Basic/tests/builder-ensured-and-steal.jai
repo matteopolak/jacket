@@ -58,3 +58,7 @@ main :: () {
     free_buffers(*failure);
     print("ok\n");
 }
+
+//= stdout
+//| ok
+//= stderr

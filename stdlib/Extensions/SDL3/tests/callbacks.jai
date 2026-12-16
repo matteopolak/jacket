@@ -86,3 +86,5 @@ main :: () {
     assert(SDL_PointInRect(*point, *rect));
     print("SDL3 callbacks and macros passed\n");
 }
+
+//= exit 0

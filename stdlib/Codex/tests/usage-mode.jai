@@ -12,3 +12,5 @@ main :: () {
     assert(size_of(Reader.Header_Record) == size_of(Writer.Header_Record));
     print("ok\n");
 }
+
+//= exit 0

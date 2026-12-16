@@ -7,3 +7,9 @@ main :: () {
     finish();
     print("ERROR: execution continued after failed finish\n");
 }
+
+//= stdout
+//| FAIL: independent WASM termination control
+//| 1 failure(s)
+//= stderr
+//= exit 1

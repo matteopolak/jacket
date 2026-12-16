@@ -7,3 +7,5 @@ main :: () {
     assert(text == "1.25");
     print("canonical float formatting ok\n");
 }
+
+//= exit 0

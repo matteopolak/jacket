@@ -33,3 +33,6 @@ main :: () {
     assert(!is_initialized(*builder));
     print("ok\n");
 }
+
+//= stdout
+//| ok

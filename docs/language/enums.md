@@ -74,6 +74,28 @@ A unary dot before an enum identifier selects that enum value when the context f
 if x == .INTEGER then { ... }
 ```
 
+### Bare member names
+
+Where the context fixes the enum type, a member can also be written without the dot. A bare name is a member only when nothing in scope has that name: a local, parameter, global, constant or import of the same spelling keeps its meaning. It works wherever `.NAME` does with a known enum type, including flag enums:
+
+```jai
+Cursor :: enum { ARROW; IBEAM; WAIT; }
+Access :: enum_flags { READ; WRITE; }
+
+set :: (c: Cursor, a: Access = READ) { }
+
+main :: () {
+    c: Cursor = ARROW;             // the declaration's type is `Cursor`
+    set(IBEAM, READ | WRITE);      // arguments, defaults, overloads
+    if c == WAIT { }               // comparisons and `case` labels
+    cursors := Cursor.[ARROW, IBEAM];
+
+    ARROW := Cursor.WAIT;          // from here `ARROW` is this variable
+}
+```
+
+A name that is a member of no enum the context allows stays an unknown identifier. When it is a member of another enum in scope, the error says which one.
+
 ### Array indices
 
 An enum value can index an array when its enum type is written fully qualified. The leading-dot form cannot be used as an array index. When the subscript type is an integer, a unary-dot value used as a subscript cannot be resolved, because the enum type is unknown. [@jblow-stream-2024-11-06-compiler-q-september-2024, 2:33:21] [@jblow-stream-2024-11-06-compiler-q-september-2024, 2:33:26] [@jblow-stream-2021-03-22-compiler-fixins, 0:41:10]

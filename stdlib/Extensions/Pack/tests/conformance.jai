@@ -1,5 +1,5 @@
 // Conformance tests for Extensions/Pack against values computed in Python by
-// tools/generators/generate_pack_expected.py:
+// tools/pack_conformance/generate.py, which `jacket test` runs into the output directory:
 //
 // - all 65,536 half bit patterns decoded, and float32 values encoded to half (including every kind
 //   of tie), checked against the IEEE binary16 codec of Python's `struct`;
@@ -10,14 +10,15 @@
 //   value, infinity kept, NaN to NaN), which Vulkan's "Floating-Point Format Conversions" permits;
 // - RGB9E5 encoding and decoding by the shared-exponent algorithm of EXT_texture_shared_exponent
 //   section 3.8.1 in exact rational arithmetic, including NaN, infinity and denormals.
-//
-// Regenerate tests/data/expected.jai with
-// `PYTHONPATH=tools python3 tools/generators/generate_pack_expected.py`.
+
+Env_Output :: #import "Extensions/Environment";
+Env_Output_File :: #import "File";
 #import "Basic";
 #import "Extensions/Testing";
 #import "Extensions/Linear";
 #import "Extensions/Pack";
-#load "data/expected.jai";
+
+#insert #run Env_Output_File.read_entire_file(Env_Output.output_path("pack-conformance/expected.jai"));
 
 // The numbers in a table of hexadecimal words separated by white space.
 hex_words :: (text: string) -> [..] u64 {

@@ -250,3 +250,5 @@ text :: (target: *Texture) {
 
     release_font(font);
 }
+
+//= exit 0

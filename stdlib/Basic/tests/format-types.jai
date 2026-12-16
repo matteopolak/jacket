@@ -18,3 +18,7 @@ main :: () {
     assert(type_to_string(type_info((s64, bool) -> string)) == "procedure (s64, bool) -> string");
     print("ok\n");
 }
+
+//= stdout
+//| ok
+//= stderr

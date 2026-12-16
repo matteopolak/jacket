@@ -37,3 +37,5 @@ same_desc :: (desc: Compiler.D3D12_SHADER_DESC) -> D3D12.D3D12_SHADER_DESC {
 }
 
 main :: () {}
+
+//= exit 0

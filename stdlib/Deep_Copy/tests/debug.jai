@@ -11,3 +11,6 @@ main :: () {
     free(copy);
     print("ok\n");
 }
+
+//= stdout
+//| ok

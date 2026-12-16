@@ -39,3 +39,7 @@ main :: () {
     ignore_any(zero.*);
     print("continued\n");
 }
+
+//= stdout
+//| continued
+//= stderr

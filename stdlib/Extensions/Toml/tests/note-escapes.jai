@@ -15,3 +15,5 @@ main :: () {
     defer free(text);
     assert(text == "\"say \\\"hi\\\"\\u0009then\" = \"x\"\n", text);
 }
+
+//= exit 0

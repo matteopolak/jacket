@@ -10,3 +10,6 @@ main :: () {
     B.assert(a < b);
     B.print("ok\n");
 }
+
+//= stdout
+//| ok

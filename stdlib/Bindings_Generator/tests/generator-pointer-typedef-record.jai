@@ -21,3 +21,5 @@ main :: () {
     assert(contains(text, "_anonymous_handle :: struct"), "the record takes a name from the typedef");
     assert(contains(text, "anonymous_handle :: *_anonymous_handle"), "the typedef names a pointer to it");
 }
+
+//= exit 0

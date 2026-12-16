@@ -59,3 +59,7 @@ prefix :: (header: *[32] u8, count: s64) -> [] u8 {
 
     print("ok\n");
 }
+
+//= stdout
+//| ok
+//= stderr

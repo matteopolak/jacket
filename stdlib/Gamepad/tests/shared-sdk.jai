@@ -15,3 +15,5 @@ main :: () {
     assert(SDL.SDL_GameControllerEventState(-1) == before, "gamepad initialization changed a caller event policy");
     print("ok\n");
 }
+
+//= exit 0

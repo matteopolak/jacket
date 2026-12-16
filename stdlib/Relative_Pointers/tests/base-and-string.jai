@@ -52,3 +52,9 @@ main :: () {
     assert(view.count == 0);
     print("ok\n");
 }
+
+//= stdout
+//| explicit base offset=-12 matches=true
+//| copied string=hello  points into copy=true
+//| empty count=0
+//| ok

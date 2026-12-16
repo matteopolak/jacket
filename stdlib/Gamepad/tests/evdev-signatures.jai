@@ -238,3 +238,5 @@ main :: () {
     assert(size_of(G.libevdev) == 0 && size_of(G.libevdev_uinput) == 0);
     print("ok\n");
 }
+
+//= exit 0

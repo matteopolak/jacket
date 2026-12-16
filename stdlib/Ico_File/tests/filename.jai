@@ -166,3 +166,5 @@ main :: () {
     assert(errors == 6);
     print("ok\n");
 }
+
+//= exit 0

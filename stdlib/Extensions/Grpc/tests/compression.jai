@@ -51,3 +51,5 @@ main :: () {
     assert(used == 5 && failure == .TOO_LARGE && bounded.payload.count == 0);
     print("ok\n");
 }
+
+//= exit 0

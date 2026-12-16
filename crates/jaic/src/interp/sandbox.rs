@@ -356,6 +356,8 @@ pub struct SandboxHost {
     /// Write order across the two streams: `(to_stderr, bytes)` runs, adjacent runs merged.
     pub order: Vec<(bool, usize)>,
     allocations: HashMap<u64, (ZeroedBlock, usize)>,
+    /// Bytes handed out, copied or filled since `take_work`.
+    work: u64,
     /// The program's window, when its pointers are narrower than the host's: where everything
     /// the stand-ins hand the program comes from.
     window: Option<std::sync::Arc<super::Window>>,
@@ -498,6 +500,8 @@ impl SandboxHost {
     /// A zeroed 16-byte aligned block, or null when the request cannot be met (like `malloc`;
     /// an infallible allocation would abort the whole compiler on `alloc(1 << 60)`).
     fn alloc(&mut self, size: usize) -> u64 {
+        self.work = self.work.saturating_add(size as u64);
+
         let Some(block) = ZeroedBlock::in_heap(self.window.as_ref(), size, 16) else {
             return 0;
         };
@@ -785,6 +789,10 @@ impl Host for SandboxHost {
         self.has_stopped()
     }
 
+    fn take_work(&mut self) -> u64 {
+        std::mem::take(&mut self.work)
+    }
+
     fn write(&mut self, bytes: &[u8], to_stderr: bool) {
         if bytes.is_empty() {
             return;
@@ -927,6 +935,10 @@ impl Host for SharedHost {
 
     fn stop_requested(&self) -> bool {
         self.0.borrow().has_stopped()
+    }
+
+    fn take_work(&mut self) -> u64 {
+        self.0.borrow_mut().take_work()
     }
 
     fn service(&mut self, service: &str, request: &[u8]) -> crate::service::ServiceReply {

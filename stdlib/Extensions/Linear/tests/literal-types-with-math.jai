@@ -20,3 +20,14 @@ main :: () {
     print("mix(float64): % %\n", mix(f, 2, 0.5), type_of(mix(f, 2, 0.5)));
     print("recip(float64): % %\n", recip(f), type_of(recip(f)));
 }
+
+//= stdout
+//| abs(s32): 4 s32
+//| abs(s64): 3 s64
+//| abs(float64): 1.5 float64
+//| min(u32, 3): 3 u32
+//| max(u32, 3): 9 u32
+//| clamp(u32, 1, 4): 4 u32
+//| sign(u32): 1 u32
+//| mix(float64): 0.25 float64
+//| recip(float64): -0.666667 float64

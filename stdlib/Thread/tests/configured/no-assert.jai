@@ -14,3 +14,6 @@ main :: () {
     print("%\n", T.wait_for(*semaphore, 0) == .SUCCESS);
     T.destroy(*semaphore);
 }
+
+//= stdout
+//| true

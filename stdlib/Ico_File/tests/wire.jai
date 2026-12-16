@@ -60,3 +60,5 @@ main :: () {
     assert(Files.write_entire_file(rgb_path, small));
     print("ok\n");
 }
+
+//= exit 0

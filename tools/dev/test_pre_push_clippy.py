@@ -55,15 +55,15 @@ class ChangedFilesTests(unittest.TestCase):
 
 
 class StdlibTests(unittest.TestCase):
-    def test_stdlib_sources_and_golden_outputs_need_their_tests(self):
-        files = {"stdlib/Basic/module.jai", "stdlib/Csv/tests/a.stdout", "stdlib/Csv/data.bin", "docs/a.md"}
+    def test_stdlib_sources_need_their_tests(self):
+        files = {"stdlib/Basic/module.jai", "stdlib/Csv/tests/a.jai", "stdlib/Csv/data.bin", "docs/a.md"}
         with mock.patch("shutil.which", return_value=None):
             self.assertEqual(pre_push_clippy.required(files), [pre_push_clippy.STDLIB_TESTS])
-        self.assertEqual(pre_push_clippy.stdlib_files(files), ["stdlib/Basic/module.jai", "stdlib/Csv/tests/a.stdout"])
+        self.assertEqual(pre_push_clippy.stdlib_files(files), ["stdlib/Basic/module.jai", "stdlib/Csv/tests/a.jai"])
 
     def test_a_change_runs_the_tests_of_its_module(self):
         files = ["stdlib/Print_Vars/tests/log-vars.jai", "stdlib/Windows_Utf8/tests/basics/main.jai",
-                 "stdlib/Extensions/Json/module.jai", "stdlib/Extensions/Json/tests/basics.stdout"]
+                 "stdlib/Extensions/Json/module.jai", "stdlib/Extensions/Json/tests/basics.jai"]
         self.assertEqual(pre_push_clippy.stdlib_roots(files),
                          ["stdlib/Extensions/Json", "stdlib/Print_Vars", "stdlib/Windows_Utf8"])
 

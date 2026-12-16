@@ -7,3 +7,5 @@ main :: () {
     ensure_contiguous_space(*builder, 1);
     advance_through_ensured_space(*builder, 2);
 }
+
+//= stdout

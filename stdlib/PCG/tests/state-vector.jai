@@ -15,3 +15,6 @@ main :: () {
     assert(PCG.random_get_within_bound(*state, 17) < 17);
     print("ok\n");
 }
+
+//= stdout
+//| ok

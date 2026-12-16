@@ -52,3 +52,7 @@ main :: () {
     assert(M.MeowU64From(hash, 0) == lo && M.MeowU64From(hash, 1) == hi);
     print("ok\n");
 }
+
+//= stdout
+//| ok
+//= stderr

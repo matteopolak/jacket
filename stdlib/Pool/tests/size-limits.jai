@@ -57,3 +57,6 @@ main :: () {
     assert(tracking.live == 0);
     print("ok\n");
 }
+
+//= stdout
+//| ok

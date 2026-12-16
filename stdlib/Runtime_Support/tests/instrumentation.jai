@@ -6,3 +6,7 @@ main :: () {
     R.__instrumentation_second();
     write_string("ok\n");
 }
+
+//= stdout
+//| ok
+//= stderr

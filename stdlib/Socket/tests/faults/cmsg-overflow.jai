@@ -5,3 +5,6 @@ S :: #import "Socket";
 main :: () {
     S.CMSG_LEN(0x100000000);
 }
+
+//= stdout
+//= stderr

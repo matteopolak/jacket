@@ -21,3 +21,6 @@ main :: () {
     assert(Math.PI64 > 3.141592653589 && Math.PI64 < 3.141592653590); // jailint: allow(approx_constant)
     print("ok\n");
 }
+
+//= stdout
+//| ok

@@ -8,3 +8,6 @@ main :: () {
     assert(Facade.measure(text = "abcd") == 4);
     print("ok\n");
 }
+
+//= stdout
+//| ok

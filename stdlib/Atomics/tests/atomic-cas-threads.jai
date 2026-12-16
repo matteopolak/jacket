@@ -69,3 +69,6 @@ main :: () {
     assert(shared.decrement == 0 && shared.zeros == 1);
     print("ok\n");
 }
+
+//= stdout
+//| ok

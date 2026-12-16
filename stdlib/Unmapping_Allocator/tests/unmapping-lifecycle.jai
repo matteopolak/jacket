@@ -72,3 +72,7 @@ main :: () {
 
 #scope_file
 #if OS == .WINDOWS W :: #import "Windows";
+
+//= stdout
+//| ok
+//= stderr

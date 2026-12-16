@@ -29,3 +29,5 @@ main :: () {
 
     array_reset(*doc.kept);
 }
+
+//= exit 0

@@ -66,3 +66,5 @@ main :: () {
     leave_error_pending();
     print("ok\n");
 }
+
+//= exit 0

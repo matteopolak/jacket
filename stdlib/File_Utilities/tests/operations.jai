@@ -38,3 +38,6 @@ main :: () {
     assert(F.delete_directory("portable-tree"));
     print("ok\n");
 }
+
+//= stdout
+//| ok

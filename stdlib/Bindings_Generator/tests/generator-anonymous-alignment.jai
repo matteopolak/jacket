@@ -19,3 +19,5 @@ main :: () {
     print("%\n", text);
     assert(contains(text, "} #align 16;"), "the record's alignment is written on the union");
 }
+
+//= exit 0

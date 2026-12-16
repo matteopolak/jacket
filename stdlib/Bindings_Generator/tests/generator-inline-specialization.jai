@@ -25,3 +25,5 @@ main :: () {
     assert(!contains(text, "helper"), "an inline function is left out");
     assert(!contains(text, "identifier_of"), "an inline specialization of a template is left out");
 }
+
+//= exit 0

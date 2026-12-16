@@ -57,3 +57,5 @@ verify_phase :: () {
 main :: () {
     print("ok\n");
 }
+
+//= exit 0

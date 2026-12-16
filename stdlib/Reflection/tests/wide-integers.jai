@@ -44,3 +44,11 @@ main :: () {
     print("above u64: %\n", wide == (cast(u128) 1 << 64));
     assert(wide == (cast(u128) 1 << 64));
 }
+
+//= stdout
+//| s128 low: true
+//| rest: tail
+//| s128 high: true
+//| u128 top: true
+//| unchanged: true
+//| above u64: true

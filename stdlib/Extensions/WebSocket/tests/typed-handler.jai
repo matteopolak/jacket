@@ -54,3 +54,5 @@ main :: () {
     free(*codec);
     assert(codec.role == .SERVER);
 }
+
+//= exit 0

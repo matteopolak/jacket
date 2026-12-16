@@ -7,3 +7,9 @@ main :: () {
     assert(ok);
     free(path);
 }
+
+//= stderr
+//| second-private-import-in-loaded-file.jai:6:17: error[unknown-identifier]: unknown identifier `Hidden_File`
+//|         path, ok := Hidden_File.get_absolute_path(".");
+//|                     ^^^^^^^^^^^
+//|

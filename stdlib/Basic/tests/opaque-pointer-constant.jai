@@ -7,3 +7,5 @@ main :: () {
 }
 
 #import "Basic";
+
+//= stdout

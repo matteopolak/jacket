@@ -7,3 +7,7 @@ main :: () {
 
     print("explicit precision rounding ok\n");
 }
+
+//= stdout
+//| explicit precision rounding ok
+//= exit 0

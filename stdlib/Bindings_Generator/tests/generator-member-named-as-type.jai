@@ -26,3 +26,5 @@ main :: () {
     assert(contains(text, "offset_of(Holder, \"Mode_\")"), "the checks use the new name");
     assert(!contains(text, "Mode: Mode"), "no member is named as its own type");
 }
+
+//= exit 0

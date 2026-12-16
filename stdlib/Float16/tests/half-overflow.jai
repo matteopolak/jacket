@@ -6,3 +6,5 @@ main :: () {
     H.float32_to_float16(70000.0);
     print("overflow assertion was missed\n");
 }
+
+//= stdout

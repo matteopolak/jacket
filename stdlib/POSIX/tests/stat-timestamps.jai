@@ -23,3 +23,6 @@ main :: () {
     assert(info.st_mtime.tv_sec > 1000000000, "a recent time");
     print("ok\n");
 }
+
+//= stdout
+//| ok

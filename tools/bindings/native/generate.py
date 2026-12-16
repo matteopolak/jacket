@@ -24,6 +24,7 @@ import tempfile
 from pathlib import Path
 
 import function_macros
+import member_aliases
 import notes
 import gl_procedures
 import merge_systems
@@ -608,6 +609,8 @@ def generate(module, jaic, jaifmt, scratch, system, clang_arguments, aftermath, 
     for group, text in texts.items():
         texts[group] = subprocess.run([str(jaifmt), '--stdin', '--config', str(ROOT / 'jacket.toml')],
                                       input=text, capture_output=True, text=True, check=True).stdout
+    # The members public code needs go in the formatted text, which is the file as written.
+    texts[''] = member_aliases.add(texts[''], member_aliases.ALIASES.get(module, []))
     if parts is not None:
         parts.update({group: text for group, text in texts.items() if group})
     return texts['']

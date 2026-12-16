@@ -27,3 +27,5 @@ main :: () {
     assert(I.events_this_frame.count == 0);
     print("signed wheel propagation ok\n");
 }
+
+//= exit 0

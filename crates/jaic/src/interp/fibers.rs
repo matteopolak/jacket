@@ -468,6 +468,7 @@ impl Interp {
         let has_root = at != key && self.fibers.get(&at).is_some_and(|r| r.exec.is_some());
 
         if !has_root {
+            crate::progress::release();
             eprintln!("error in a fiber: {}", trap.message);
             std::process::exit(1);
         }

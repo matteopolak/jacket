@@ -792,3 +792,7 @@ test_lines_and_state :: () {
     assert(name == "c");
     scan_finish(*s);
 }
+
+//= stdout
+//| ok
+//= stderr

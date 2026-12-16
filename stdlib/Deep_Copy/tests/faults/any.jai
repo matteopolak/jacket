@@ -6,3 +6,5 @@ main :: () {
     value: Any = integer;
     D.Deep_Copy(*value, .{});
 }
+
+//= stdout

@@ -296,6 +296,7 @@ fn report_and_exit(what: &str) -> bool {
     let out = unsafe { &mut *REPORT.0.get() };
 
     write_report(current, what, out);
+    crate::progress::release_now();
     sys::write_stderr(&out.bytes[..out.len]);
     sys::exit_now(CRASH_STATUS)
 }

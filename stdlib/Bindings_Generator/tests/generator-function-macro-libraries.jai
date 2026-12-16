@@ -46,3 +46,5 @@ main :: () {
 
     for expected assert(contains(text, it), "missing:\n%", it);
 }
+
+//= exit 0

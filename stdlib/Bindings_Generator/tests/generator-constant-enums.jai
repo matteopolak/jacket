@@ -27,3 +27,5 @@ main :: () {
     assert(!contains(text, "Handle :: enum"), "a typedef with no constants is not an enum");
     assert(contains(text, "Usage_Read:"), "each constant is still declared under its C name");
 }
+
+//= exit 0

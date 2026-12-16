@@ -79,3 +79,6 @@ main :: () {
     assert(has_pointer(type_info(*s64)) && !has_pointer(type_info(Pair)));
     print("ok\n");
 }
+
+//= stdout
+//| ok

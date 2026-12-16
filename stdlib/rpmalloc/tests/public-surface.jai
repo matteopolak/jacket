@@ -28,3 +28,6 @@ main :: () {
     allocator.proc(.SHUTDOWN, 0, 0, null, null);
     print("ok\n");
 }
+
+//= stdout
+//| ok

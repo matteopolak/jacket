@@ -274,3 +274,5 @@ SQL
     expect(db, "select blobs::text || ids::text || prices::text || spans::text || empty::text from shapes", "{\"\\\\x0001\",\"\\\\x\"}{a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11}{1.50}{\"1 mon\"}{}");
     expect(db, "select doc::text || plain::text || (note is null)::text || after::text from shapes", "{\"theme\": \"solar\"}{\"k\":  1}true{5,6}");
 }
+
+//= exit 0

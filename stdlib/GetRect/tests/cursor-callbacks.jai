@@ -38,3 +38,7 @@ left_cursor :: (image: L.Pointer_Image, widget: *Left_Widget) {
     assert(image == .DRAGGING_FREE && widget == expected_left);
     left_calls += 1;
 }
+
+//= stdout
+//| caller cursor callbacks ok
+//= exit 0

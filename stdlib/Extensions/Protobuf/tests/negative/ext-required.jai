@@ -3,3 +3,10 @@
 Api :: #import "Extensions/Protobuf/Schema"(TEXT = "syntax='proto2'; message B { extensions 100 to 110; } extend B { required int32 x = 100; }");
 
 main :: () {}
+
+//= stderr
+//| ../../Schema/module.jai:99:9: error[metaprogram-report]: extensions cannot be required or maps
+//|     #insert #run proto_generate_schema();
+//|             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+//| note: reported for <text.proto>:1:66
+//|

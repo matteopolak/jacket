@@ -6,3 +6,5 @@ sum :: (values: [] s64) -> s64 {
 
     return total;
 }
+
+//= exit 0

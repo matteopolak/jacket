@@ -7,3 +7,8 @@ main :: () {
     print("date % %\n", DATE_INFINITY, DATE_MINUS_INFINITY);
     print("timestamp % %\n", TIMESTAMP_INFINITY, TIMESTAMP_MINUS_INFINITY);
 }
+
+//= stdout
+//| date 2147483647 -2147483648
+//| timestamp 9223372036854775807 -9223372036854775808
+//= stderr

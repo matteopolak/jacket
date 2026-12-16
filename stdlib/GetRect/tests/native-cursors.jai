@@ -14,3 +14,7 @@ main :: () {
 
     print("native cursor lifecycle ok\n");
 }
+
+//= stdout
+//| native cursor lifecycle ok
+//= exit 0

@@ -475,6 +475,7 @@ fn thunk_addr(_: usize, _: usize) -> usize {
 
 /// Abandon the process: an error inside a callback cannot unwind through C frames.
 fn fatal(message: &str) -> ! {
+    crate::progress::release();
     eprintln!("error: in a procedure called from C: {message}");
     std::process::exit(1)
 }

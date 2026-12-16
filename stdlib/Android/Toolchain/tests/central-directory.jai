@@ -87,3 +87,6 @@ run_cases :: () {
     }
 
 }
+
+//= stdout
+//| ok

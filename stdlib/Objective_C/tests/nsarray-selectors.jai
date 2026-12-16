@@ -44,3 +44,13 @@ main :: () {
     print("is NSString: %\n", query(cast(*void) items[0], sel_register("isKindOfClass:"), cast(*void) objc_getClass("NSString")) != NO);
     print("is NSArray: %\n", query(cast(*void) array, sel_register("isKindOfClass:"), cast(*void) objc_getClass("NSArray")) != NO);
 }
+
+//= stdout
+//| count: 3
+//| second: two
+//| contains two: true
+//| contains four: false
+//| responds to length: true
+//| responds to nonexistent: false
+//| is NSString: true
+//| is NSArray: true

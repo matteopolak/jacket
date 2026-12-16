@@ -22,3 +22,7 @@ main :: () {
     assert(Matrix3_Identity == Matrix3_Identity && Matrix2_Identity == Matrix2_Identity);
     print("ok\n");
 }
+
+//= stdout
+//| ok
+//= stderr

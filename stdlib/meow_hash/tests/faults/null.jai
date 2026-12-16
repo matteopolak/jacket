@@ -5,3 +5,6 @@ main :: () {
     #asm { pxor value:, value; }
     M.MeowHash(M.MeowDefaultSeed, 1, null, value);
 }
+
+//= stdout
+//= stderr

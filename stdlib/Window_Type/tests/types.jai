@@ -37,3 +37,5 @@ main :: () {
     assert(state.coordinate_system == .RIGHT_HANDED);
     print("ok\n");
 }
+
+//= exit 0

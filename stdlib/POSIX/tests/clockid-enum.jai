@@ -21,3 +21,6 @@ main :: () {
     assert(second.tv_sec >= first.tv_sec, "the clock does not run backwards");
     print("ok\n");
 }
+
+//= stdout
+//| ok

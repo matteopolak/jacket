@@ -82,7 +82,7 @@ sleep_milliseconds :: (milliseconds: s32) {
 }
 
 #scope_file
-Posix_Api :: #import "internal/bindings/posix-api";
+Posix_Api :: #import "internal/bindings/posix-core";
 Native_Path :: #import "internal/native-path";
 
 #import "internal/libc";

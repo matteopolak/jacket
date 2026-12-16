@@ -10,3 +10,5 @@ main :: () {
     assert(args[3] == "quote\" and slash\\");
     print("ok\n");
 }
+
+//= exit 0

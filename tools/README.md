@@ -261,7 +261,6 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | `generate_jai_lexer_contract.py` | Emit the Jai_Lexer module's token types and its keyword and punctuation tables from the compiler's lexer. | tools |
 | `generate_linear_expected.py` | Write the expected values for the Extensions/Linear tests, computed without the module. | tools |
 | `generate_noise_expected.py` | Write the expected values for the Extensions/Noise tests, computed without the module. | tools |
-| `generate_pack_expected.py` | Write the expected values for the Extensions/Pack tests, computed without the module. | tools |
 | `generate_reference_docs.py` | Write the reference pages under docs/reference/ from the tools' own definitions. | tools |
 | `generate_tools_index.py` | Write tools/README.md: every entry-point script under tools/ with its purpose and who runs it. | tools |
 | `generate_version_files.py` | Write the checked-in copies of the compiler version from the root Cargo.toml. | tools |
@@ -317,6 +316,12 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | `build_rpmalloc.py` | Compile all real allocator domains from prepared pinned SDK/owned adapters. | tools |
 | `configure_rpmalloc.py` | Select the reviewed raw heap source profile in an OWNED/staged stdlib tree. | - |
 | `prepare_rpmalloc.py` | Build-only, hash-checked fixes to official pinned C sources. Never edit vendor. | tools |
+
+## `pack_conformance/`
+
+| Script | What it does | Called by |
+| --- | --- | --- |
+| `generate.py` | Write the expected values for the Extensions/Pack tests, computed without the module. | - |
 
 ## `pg_conformance/`
 

@@ -237,3 +237,5 @@ chunk :: (b: *Builder, kind: string, body: [] u8) {
 
     for shift: 0..3 put8(b, crc >> ((3 - shift) * 8));
 }
+
+//= exit 0

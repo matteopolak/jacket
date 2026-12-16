@@ -100,3 +100,10 @@ main :: () {
     sound_player_shutdown();
     print("ok\n");
 }
+
+//= stdout
+//| ok
+//= stdout
+//| native-device-unavailable
+//| ok
+//= stderr

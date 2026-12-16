@@ -27,3 +27,5 @@ main :: () {
     assert(!contains(text, "COMMAND_LINE_SWITCH"), "a command-line switch is not bound");
     assert(!contains(text, "COMMAND_LINE_VALUE"), "a command-line value is not bound");
 }
+
+//= exit 0

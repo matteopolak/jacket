@@ -36,3 +36,6 @@ main :: () {
     free(kept);
     print("ok\n");
 }
+
+//= stdout
+//| ok

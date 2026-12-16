@@ -12,3 +12,6 @@ main :: () {
     assert((Options.ALL & .WRITE) != 0);
     print("ok\n");
 }
+
+//= stdout
+//| ok

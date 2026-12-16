@@ -23,3 +23,5 @@ main :: () {
     assert(contains(text, "hidden_pointer: *Hidden") && contains(text, "hidden_table_pointer"), "pointers to the incomplete record are still emitted");
     assert(!contains(text, "hidden_class:") && !contains(text, "hidden_tag_class:") && !contains(text, "hidden_table:"), "incomplete variables are omitted");
 }
+
+//= exit 0

@@ -30,3 +30,11 @@ main :: () {
     M.CFRelease(array);
     for i: 0..2 M.CFRelease(values[i]);
 }
+
+//= stdout
+//| count: 3
+//| second length: 3
+//| array type: true
+//| string type: true
+//| array is not string: true
+//| retain count: 1

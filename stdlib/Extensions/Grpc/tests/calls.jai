@@ -98,3 +98,5 @@ main :: () {
     run_server(*app, exercise);
     finish();
 }
+
+//= exit 0

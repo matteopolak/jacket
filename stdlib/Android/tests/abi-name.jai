@@ -12,3 +12,6 @@ main :: () {
     #assert !#exists(A.Impl) && !#exists(A.B);
     print("ok\n");
 }
+
+//= stdout
+//| ok

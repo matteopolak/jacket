@@ -72,3 +72,11 @@ main :: () {
     assert(released == 1 && data.nchannels == 2 && data.sampling_rate == 44100);
     print("ok\n");
 }
+
+//= stdout
+//| native-device-opened
+//| ok
+//= stdout
+//| native-device-unavailable
+//| ok
+//= stderr

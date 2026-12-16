@@ -108,3 +108,5 @@ main :: () {
     assert(!invalid_ok && invalid.images.count == 0);
     print("ok\n");
 }
+
+//= exit 0

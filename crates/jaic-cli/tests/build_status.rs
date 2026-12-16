@@ -294,8 +294,9 @@ fn live_status_steps_aside_for_output() {
     assert!(last.starts_with("\x1b[32m+\x1b[0m checked in "), "{text:?}");
 }
 
-/// Output from a foreign call that is not a known writer (here a shell the `#run` starts) steps
-/// aside for the status line too.
+/// Where the program's output is not relayed (here standard error is a pipe, with the live status
+/// forced on), the line goes down before every foreign call, so a shell the `#run` starts steps
+/// aside for it too.
 #[cfg(unix)]
 #[test]
 fn live_status_steps_aside_for_a_child_process() {

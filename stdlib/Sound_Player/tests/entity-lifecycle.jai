@@ -92,3 +92,11 @@ main :: () {
     assert(released == 7);
     print("ok\n");
 }
+
+//= stdout
+//| native-device-opened
+//| ok
+//= stdout
+//| native-device-unavailable
+//| ok
+//= stderr

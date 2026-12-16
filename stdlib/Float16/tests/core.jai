@@ -66,3 +66,7 @@ main :: () {
     assert(r.x == 0 && r.y == 1 && r.z == 0);
     print("numerics core ok\n");
 }
+
+//= stdout
+//| numerics core ok
+//= exit 0

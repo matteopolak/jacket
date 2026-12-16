@@ -29,3 +29,5 @@ main :: () {
     assert(bind(listener, cast(*sockaddr) *loopback, size_of(sockaddr_in)) == 0);
     print("ok\n");
 }
+
+//= exit 0

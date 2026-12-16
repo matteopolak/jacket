@@ -29,3 +29,5 @@ main :: () {
     assert(F.write_entire_file(path, *builder));
     print("discovery report written for independent Windows SDK comparison\n");
 }
+
+//= exit 0

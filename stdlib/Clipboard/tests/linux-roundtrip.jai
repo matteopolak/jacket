@@ -20,3 +20,7 @@ main :: () {
     free(actual);
     print("ok\n");
 }
+
+//= stdout
+//| ok
+//= stderr

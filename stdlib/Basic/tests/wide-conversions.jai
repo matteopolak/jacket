@@ -32,3 +32,7 @@ main :: () {
     assert(error && q.low == S128_ERROR.low && q.high == S128_ERROR.high && r.low == S128_ERROR.low);
     print("ok\n");
 }
+
+//= stdout
+//| ok
+//= stderr

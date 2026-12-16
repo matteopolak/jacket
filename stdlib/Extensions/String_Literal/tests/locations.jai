@@ -62,3 +62,5 @@ expect :: (what: string, got: string, wanted: string) {
     print("FAIL %: got %, wanted %\n", what, got, wanted);
     failures += 1;
 }
+
+//= exit 0

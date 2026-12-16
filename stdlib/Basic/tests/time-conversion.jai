@@ -118,3 +118,7 @@ main :: () {
 #scope_file
 #if OS == .MACOS || OS == .LINUX || OS == .ANDROID Native_Time :: #import "POSIX";
 #if OS == .WINDOWS Native_Filetime :: #import "Windows";
+
+//= stdout
+//| ok
+//= stderr

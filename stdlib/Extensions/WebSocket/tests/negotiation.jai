@@ -20,3 +20,5 @@ main :: () {
     _, error = ws_negotiate("permessage-deflate,", .CLIENT);
     assert(error.kind == .HANDSHAKE);
 }
+
+//= exit 0

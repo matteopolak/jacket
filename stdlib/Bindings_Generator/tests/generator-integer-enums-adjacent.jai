@@ -54,3 +54,5 @@ main :: () {
     assert(!contains(text, "ia_apart :: enum"), "macros that do not follow the typedef make no enum");
     assert(notes.count == 1 && contains(notes[0], "IA_LIMIT_") && contains(notes[0], "ia_count"), "the run after `ia_count` is reported");
 }
+
+//= exit 0

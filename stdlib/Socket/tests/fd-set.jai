@@ -15,3 +15,7 @@ main :: () {
     assert(S.FD_ISSET(capacity - 1, *set) == 0);
     print("ok\n");
 }
+
+//= stdout
+//| ok
+//= stderr

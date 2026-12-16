@@ -77,3 +77,7 @@ main :: () {
     free(text);
     print("numeric edges ok\n");
 }
+
+//= stdout
+//| numeric edges ok
+//= exit 0

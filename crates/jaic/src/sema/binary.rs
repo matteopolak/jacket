@@ -54,6 +54,27 @@ impl Compiler {
             return self.check_logical(f, scope, op, a, b, span);
         }
 
+        // `x == ARROW`, `Flags.A | B`: an operand that is a member of the enum on its other
+        // side, written without the dot.
+        let (bare_a, bare_b) = if is_comparison(op) || is_bitwise(op) {
+            (
+                self.bare_member_expr(scope, a, None)?,
+                self.bare_member_expr(scope, b, None)?,
+            )
+        } else {
+            (None, None)
+        };
+        let node = Binary {
+            op,
+            a: bare_a.as_ref().unwrap_or(a),
+            b: bare_b.as_ref().unwrap_or(b),
+        };
+        let Binary {
+            a,
+            b,
+            ..
+        } = node;
+
         // `cast(float32) ((ifx c then a else b) & mask)`: a float target cannot be the type of an
         // operand of an operator that floats lack, so it does not reach the operands (an `ifx`
         // would widen to it, and the operator would then fail on a float).

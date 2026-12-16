@@ -154,3 +154,5 @@ changed_allocator :: () {
     free_toml(*doc);
     check(tally.outstanding == 0, "setters and inserts use the captured allocator");
 }
+
+//= exit 0

@@ -51,3 +51,7 @@ main :: () {
     assert(context.marker == 55);
     print("ok\n");
 }
+
+//= stdout
+//| ok
+//= stderr

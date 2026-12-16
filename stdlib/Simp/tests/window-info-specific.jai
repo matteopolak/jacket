@@ -34,3 +34,7 @@ main :: () {
 
     print("ok\n");
 }
+
+//= stdout
+//| ok
+//= exit 0

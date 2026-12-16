@@ -94,3 +94,7 @@ main :: () {
     assert(verify());
     print("ok\n");
 }
+
+//= stdout
+//| ok
+//= stderr

@@ -27,3 +27,5 @@ main :: () {
     defer close(watcher);
     print("ok\n");
 }
+
+//= exit 0

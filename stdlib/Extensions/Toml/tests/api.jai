@@ -77,3 +77,5 @@ main :: () {
     assert(limit_error.kind == .LIMIT && limited.root == null);
     print("ok\n");
 }
+
+//= exit 0

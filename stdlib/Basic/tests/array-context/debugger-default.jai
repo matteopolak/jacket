@@ -45,3 +45,5 @@ main :: () {
     B.assert(count == 0 && bytes == 0);
     B.deinit(*report);
 }
+
+//= exit 0

@@ -31,3 +31,5 @@ main :: () {
     assert(!contains(text, "unknown_member"), "a path that names no member is not an alias");
     assert(!contains(text, "unknown_record"), "a path from no member is not an alias");
 }
+
+//= exit 0

@@ -50,3 +50,7 @@ main :: () {
     assert(!group.initted && group.worker_info.count == 0);
     print("ok\n");
 }
+
+//= stdout
+//| ok
+//= stderr

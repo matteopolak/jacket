@@ -38,3 +38,5 @@ main :: () {
     defer free(together);
     check(together, "both");
 }
+
+//= exit 0

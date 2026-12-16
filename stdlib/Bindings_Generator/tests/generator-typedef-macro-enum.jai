@@ -37,3 +37,5 @@ main :: () {
     assert(contains(text, "\n CLM_MONO :: MONO;"), "and gets the macro's name");
     assert(contains(text, "first: clk_t"), "a record's member takes the enum");
 }
+
+//= exit 0

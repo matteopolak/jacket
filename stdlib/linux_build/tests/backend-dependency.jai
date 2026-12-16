@@ -20,3 +20,5 @@ run_backend_dependency :: () {
     assert(flags == 0);
     C.set_build_options_dc(.{ do_output = false, write_added_strings = false });
 }
+
+//= exit 0

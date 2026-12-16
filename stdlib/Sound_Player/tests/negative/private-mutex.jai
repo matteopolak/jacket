@@ -4,3 +4,9 @@
 main :: () {
     pointer := *sound_mutex;
 }
+
+//= stderr
+//| private-mutex.jai:5:17: error[unknown-identifier]: unknown identifier `sound_mutex`
+//|         pointer := *sound_mutex;
+//|                     ^^^^^^^^^^^
+//|

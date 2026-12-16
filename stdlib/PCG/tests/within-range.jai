@@ -26,3 +26,6 @@ main :: () {
     assert(PCG.random_get_within_range(*state, 2, 2) == 2);
     print("ok\n");
 }
+
+//= stdout
+//| ok

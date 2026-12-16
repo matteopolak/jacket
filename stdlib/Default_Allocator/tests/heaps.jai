@@ -138,3 +138,6 @@ concurrent_allocations :: (thread: *T.Thread) -> s64 {
 
     return 0;
 }
+
+//= stdout
+//| ok

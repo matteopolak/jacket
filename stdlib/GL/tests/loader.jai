@@ -18,3 +18,5 @@ main :: () {
     assert(address != null, "native GL symbol must be loaded");
     print("resolved native glGetStringi\n");
 }
+
+//= exit 0

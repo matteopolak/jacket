@@ -22,3 +22,5 @@ main :: () {
     assert(contains(text, "HANDLER_IGNORE :: cast(handler_t)"), "the ignoring handler is written as a handler");
     assert(contains(text, "HANDLER_ERROR :: cast,trunc(handler_t)"), "the error handler is written with all its bits");
 }
+
+//= exit 0

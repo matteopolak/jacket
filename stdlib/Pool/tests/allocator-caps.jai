@@ -65,3 +65,6 @@ main :: () {
 }
 
 #if CPU != .X64 && OS != .NN_SWITCH2 D :: #import "Default_Allocator";
+
+//= stdout
+//| ok

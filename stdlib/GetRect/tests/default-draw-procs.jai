@@ -20,3 +20,7 @@ main :: () {
     assert(G.draw_procs.immediate_quad == null);
     print("default draw procs ok\n");
 }
+
+//= stdout
+//| default draw procs ok
+//= exit 0

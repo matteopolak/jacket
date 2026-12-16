@@ -23,3 +23,5 @@ main :: () {
     assert(high_signed_word(0x80008000) == -32768);
     print("ok\n");
 }
+
+//= exit 0

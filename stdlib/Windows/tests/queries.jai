@@ -10,3 +10,5 @@ main :: () {
     assert(dimensions != null && pointer != null && global_pointer != null);
     print("ok\n");
 }
+
+//= exit 0

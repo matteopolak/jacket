@@ -29,3 +29,7 @@ main :: () {
     assert(lane(a, 1) == (left[1] ^ right[1]));
     print("ok\n");
 }
+
+//= stdout
+//| ok
+//= stderr

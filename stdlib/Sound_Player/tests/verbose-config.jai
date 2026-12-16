@@ -24,3 +24,5 @@ main :: () {
     assert(notices == 1, "default configuration must not emit verbose notices");
     print("ok\n");
 }
+
+//= exit 0

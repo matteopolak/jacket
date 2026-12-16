@@ -26,3 +26,5 @@ main :: () {
     assert(contains(text, "d: *[2] [3] s32"), "a two-dimensional array parameter points to the whole array");
     assert(contains(text, "e: *[3] s32"), "an array of unknown length points to its first row");
 }
+
+//= exit 0

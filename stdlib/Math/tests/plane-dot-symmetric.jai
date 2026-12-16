@@ -10,3 +10,6 @@ main :: () {
     assert(plane_dot(xyz(0, 0, 0), p) == -2);
     print("ok\n");
 }
+
+//= stdout
+//| ok

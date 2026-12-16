@@ -33,3 +33,6 @@ main :: () {
     assert(old() == 13 && atomic_load(*procedure)() == 47);
     print("ok\n");
 }
+
+//= stdout
+//| ok

@@ -57,3 +57,5 @@ main :: () {
     assert(contains(given, "DEFAULT_SCREEN_OF :: inline (display: *Display) -> *Screen_Info {\n    return SCREEN_OF(display, (cast(Private_Display) display).default_screen);\n}"), "a macro that calls a bound one");
     assert(contains(given, "CLEAR_SCREEN :: inline (screen: *Screen_Info) {\n    screen.width = 0;\n}"), "a statement list continued over lines, with given types");
 }
+
+//= exit 0

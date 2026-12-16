@@ -14,3 +14,5 @@ main :: () {
     assert(result.origin.x == 12 && result.origin.y == 34);
     assert(result.size.width == 56 && result.size.height == 78);
 }
+
+//= exit 0

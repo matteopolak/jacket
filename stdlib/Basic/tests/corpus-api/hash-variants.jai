@@ -48,3 +48,7 @@ main :: () {
     deinit(*table);
     print("ok\n");
 }
+
+//= stdout
+//| ok
+//= stderr

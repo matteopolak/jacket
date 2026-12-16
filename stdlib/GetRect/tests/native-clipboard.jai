@@ -51,3 +51,7 @@ main :: () {
     assert(empty.count == 0);
     print("native clipboard ok\n");
 }
+
+//= stdout
+//| native clipboard ok
+//= exit 0

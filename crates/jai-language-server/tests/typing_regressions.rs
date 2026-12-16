@@ -855,3 +855,87 @@ fn a_type_after_a_call_cut_short_while_typing_is_still_a_type() {
         );
     });
 }
+
+/// A module that is not found is reported where the import is, whichever body asked for a name
+/// first: editing that body keeps the report.
+#[test]
+fn a_body_edit_keeps_the_error_of_a_missing_import_the_old_body_found() {
+    on_big_stack(|| {
+        let before = "#import \"Basic\";\n#import \"Using_Alias_Outer\";\nUA :: #import \"Using_Alias_Outer\";\n#import \"Using_Global\";\nUG :: #import \"Using_Global\";\n\nmain :: () {\n    load_procs();\n    assert(answer() == 42);\n    assert(UG.answer() == 42);\n    assert(UA.inner_value() == 21);\n    print(\"ok\\n\");\n}\n";
+        let after = before.replace("assert(UG.answer()", "sert(UG.answer()");
+        let mut edited = open(before);
+
+        let _ = edited.diagnostics(&uri());
+
+        edited
+            .change(
+                &uri(),
+                2,
+                &[TextChange {
+                    range: None,
+                    range_length: None,
+                    text: after.clone(),
+                }],
+            )
+            .unwrap();
+        let fresh = open(&after);
+
+        assert_eq!(messages(&edited), messages(&fresh));
+        assert!(messages(&fresh).len() > 3, "{:?}", messages(&fresh));
+    });
+}
+
+/// A call that is unclosed and closed again makes the instance of the polymorphic procedure it
+/// calls anew: its body is colored as a fresh session colors it.
+#[test]
+fn an_instance_made_by_an_edited_body_is_colored_like_a_fresh_one() {
+    on_big_stack(|| {
+        let text = "Config :: struct { value: u8; extra: int = 6; }\nread :: ($config: Config) -> int { return cast(int) config.value + config.extra; }\nprogram_result :: () -> int {\n    return read(.{value=7}) + read(Config.{extra=6, value=7})\n}\nmain :: () { exit(cast(s32) program_result()); }\n#import \"Basic\";\n";
+        let close = position(text, text.find("})\n").unwrap() + 1);
+        let after_close = Position {
+            character: close.character + 1,
+            ..close
+        };
+        let mut session = open(text);
+
+        let _ = session.diagnostics(&uri());
+
+        for (version, (from, to)) in [(close, after_close), (close, close)]
+            .into_iter()
+            .enumerate()
+        {
+            session
+                .change(
+                    &uri(),
+                    version as i32 + 2,
+                    &[TextChange {
+                        range: Some(Range {
+                            start: from,
+                            end: to,
+                        }),
+                        range_length: None,
+                        text: if version == 0 {
+                            ""
+                        } else {
+                            ")"
+                        }
+                        .into(),
+                    }],
+                )
+                .unwrap();
+            let _ = session.diagnostics(&uri());
+        }
+
+        let fresh = open(text);
+        let int = position(text, text.find("cast(int)").unwrap() + 5);
+
+        assert_eq!(
+            kind_at(&fresh, int.line, int.character),
+            Some(SemanticTokenKind::Type)
+        );
+        assert_eq!(
+            session.semantic_tokens(&uri()).unwrap(),
+            fresh.semantic_tokens(&uri()).unwrap()
+        );
+    });
+}

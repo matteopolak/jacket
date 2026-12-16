@@ -169,3 +169,6 @@ main :: () {
     parse_values();
     print("ok\n");
 }
+
+//= stdout
+//| ok

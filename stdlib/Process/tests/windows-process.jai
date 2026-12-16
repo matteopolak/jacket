@@ -170,3 +170,5 @@ wait_child :: (child: *P.Process, timeout: s64) -> bool, bool, u32 {
     ok, result := P.get_process_result(child, timeout);
     return ok, result.type == .EXITED, cast,no_check(u32) result.exit_code;
 }
+
+//= exit 0

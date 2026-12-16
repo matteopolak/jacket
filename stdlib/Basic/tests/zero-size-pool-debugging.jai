@@ -50,3 +50,7 @@ main :: () {
     exercise();
     print("ok\n");
 }
+
+//= stdout
+//| ok
+//= stderr

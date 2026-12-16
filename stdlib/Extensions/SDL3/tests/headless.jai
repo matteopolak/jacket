@@ -43,3 +43,5 @@ main :: () {
     assert(SDL_ClearError());
     print("SDL3 headless passed\n");
 }
+
+//= exit 0

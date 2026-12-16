@@ -14,3 +14,5 @@ main :: () {
     assert(I.events_this_frame[0].text_input_count == 0);
     print("ok\n");
 }
+
+//= exit 0

@@ -73,3 +73,6 @@ main :: () {
     assert(probe.allocations == probe.frees && probe.bytes == 0);
     print("ok\n");
 }
+
+//= stdout
+//| ok

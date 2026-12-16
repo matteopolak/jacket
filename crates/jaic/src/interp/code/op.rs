@@ -325,6 +325,9 @@ pub(in crate::interp) struct CodeBlock {
     /// The first op, and one past the last (the ending included).
     pub start: u32,
     pub end: u32,
+    /// The location in effect at the first op (`Code::loc_at`), found once when the code is
+    /// made: a run that watches blocks reads it on every entry.
+    pub loc: Option<(u32, u32, u32)>,
 }
 
 /// A procedure ready to run, plus what identifies the IR it was made from.

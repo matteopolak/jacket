@@ -16,3 +16,6 @@ main :: () {
     assert(A.atomic_add(*unsigned_counter, 5) == 1 && unsigned_counter == 6);
     print("ok\n");
 }
+
+//= stdout
+//| ok

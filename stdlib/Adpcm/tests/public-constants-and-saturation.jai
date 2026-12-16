@@ -31,3 +31,6 @@ main :: () {
     assert(negative.index == 87);
     print("ok\n");
 }
+
+//= stdout
+//| ok

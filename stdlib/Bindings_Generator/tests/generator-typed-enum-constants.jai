@@ -30,3 +30,5 @@ main :: () {
     assert(contains(text, "\nEC_FLAG_A :: 1;"), "a constant of another enum is still untyped");
     assert(contains(text, "\nEC_MODE_SLOW :: 2;"), "so is one of an enum that is not flags");
 }
+
+//= exit 0

@@ -36,3 +36,6 @@ main :: () {
     assert(counter.resizes == 1 && counter.frees == 1);
     print("ok\n");
 }
+
+//= stdout
+//| ok

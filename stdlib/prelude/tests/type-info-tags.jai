@@ -51,3 +51,9 @@ main :: () {
     print("%\n", name_of(type_info(Type)));
     print("%\n", name_of(type_info(string)));
 }
+
+//= stdout
+//| true
+//| number
+//| compile-time
+//| other

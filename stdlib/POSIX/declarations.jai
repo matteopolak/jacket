@@ -193,29 +193,30 @@ set_errno :: inline (value: OS_Error_Code) #no_context {
     }
 }
 
-// Each platform's own declarations, parsed only when compiling for it.
+// Each platform's own declarations, parsed only when compiling for it. On Linux this is the `core` file of each CPU
+// (the rest is `declarations-extended.jai`, loaded by `internal/bindings/posix-api`).
 #if OS == .LINUX && CPU == .X64 {
-    #load "declarations/linux-x64.jai";
+    #load "declarations/linux-x64-core.jai";
 }
 
 #if OS == .LINUX && CPU == .ARM64 {
-    #load "declarations/linux-arm64.jai";
+    #load "declarations/linux-arm64-core.jai";
 }
 
 #if OS == .LINUX && ARCHITECTURE == .X86 {
-    #load "declarations/linux-x86.jai";
+    #load "declarations/linux-x86-core.jai";
 }
 
 #if OS == .LINUX && ARCHITECTURE == .ARM {
-    #load "declarations/linux-arm.jai";
+    #load "declarations/linux-arm-core.jai";
 }
 
 #if OS == .LINUX && ARCHITECTURE == .POWERPC64 {
-    #load "declarations/linux-powerpc64.jai";
+    #load "declarations/linux-powerpc64-core.jai";
 }
 
 #if OS == .LINUX && ARCHITECTURE == .S390X {
-    #load "declarations/linux-s390x.jai";
+    #load "declarations/linux-s390x-core.jai";
 }
 
 #if OS == .ANDROID && CPU == .ARM64 {

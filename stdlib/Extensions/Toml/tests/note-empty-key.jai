@@ -21,3 +21,5 @@ main :: () {
     defer free_toml(*doc);
     assert(doc.value == "yes" && doc.count == 2);
 }
+
+//= exit 0

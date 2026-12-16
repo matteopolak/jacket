@@ -45,3 +45,7 @@ main :: () {
     assert(M.isnan(M.length(M.xy(M.FLOAT32_INFINITY, M.FLOAT32_NAN))));
     print("IEEE normalization ok\n");
 }
+
+//= stdout
+//| IEEE normalization ok
+//= exit 0

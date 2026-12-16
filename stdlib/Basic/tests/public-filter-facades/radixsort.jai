@@ -13,3 +13,7 @@ main :: () {
     assert(type_info(R.RadixSort) == type_info(Again.RadixSort));
     print("ok\n");
 }
+
+//= stdout
+//| ok
+//= stderr

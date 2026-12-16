@@ -7,3 +7,9 @@
 main :: () {
     bytes := allocate_bytes(4);
 }
+
+//= stderr
+//| private-allocate-bytes.jai:8:14: error[unknown-identifier]: unknown identifier `allocate_bytes`
+//|         bytes := allocate_bytes(4);
+//|                  ^^^^^^^^^^^^^^
+//|

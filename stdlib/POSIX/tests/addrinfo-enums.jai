@@ -15,3 +15,6 @@ main :: () {
     assert(cast(u32) hints.ai_protocol == P.IPPROTO_TCP, "the protocol is the macro's value");
     print("ok\n");
 }
+
+//= stdout
+//| ok

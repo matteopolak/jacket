@@ -45,7 +45,7 @@ Use a fresh output directory per run; `result.json` from an earlier run is never
 
 The manual-only `image-conformance` CI job runs everything on Linux and uploads no corpus files. Windows native legs run `portable_data`, including `GetIconInfo` mask extraction and `DrawIconEx` compositing on x64 and ARM64. UI acceptance uses WebGPU renderer readback; a missing adapter is a skip, never a pass.
 
-Standalone regression programs need `.exit` expectations so Jacket runs them separately. `check_registration.py` runs `jpeg_dnl`, `jpeg_structure`, `jpeg_padding`, `qoi_framing` and `Ico_File::gdi` through Jacket in interpreted, sanitized native, optimized native and WASI modes; a missing ID or skipped case fails.
+Standalone regression programs need a `//= exit` section so Jacket runs them separately. `check_registration.py` runs `jpeg_dnl`, `jpeg_structure`, `jpeg_padding`, `qoi_framing` and `Ico_File::gdi` through Jacket in interpreted, sanitized native, optimized native and WASI modes; a missing ID or skipped case fails.
 
 ## Pins
 

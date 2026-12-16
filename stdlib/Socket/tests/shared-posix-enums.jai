@@ -22,3 +22,7 @@ main :: () {
     assert(type_of(SHUT.RD) == type_of(SHUT.WR));
     assert(cast(u32) SHUT.RDWR == 2);
 }
+
+//= stdout
+//| flags 5 socktype 1 protocol 6
+//| message flags 6

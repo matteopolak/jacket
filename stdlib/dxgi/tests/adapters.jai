@@ -70,3 +70,9 @@ main :: () {
     W.IUnknown_Release(cast(*W.IUnknown) factory4);
     W.IUnknown_Release(cast(*W.IUnknown) factory);
 }
+
+//= stdout
+//| enumeration ended with NOT_FOUND
+//| warp vendor: 0x1414
+//| warp is software: true
+//| warp dedicated video memory: 0

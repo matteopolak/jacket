@@ -155,3 +155,5 @@ main :: () {
 
     assert(passed > 0, "no backend ran");
 }
+
+//= exit 0

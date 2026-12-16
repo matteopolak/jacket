@@ -13,3 +13,6 @@ main :: () {
     assert(EPOLLIN & EPOLLNVAL == 0, "it is its own bit");
     print("ok\n");
 }
+
+//= stdout
+//| ok

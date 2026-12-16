@@ -36,3 +36,5 @@ main :: () {
     check("[[items]]\nname = 'a'\n[[more]]\nk = 1\n[[more]]\nk = 1\nk = 2\n", .DUPLICATE, "$[\"more\"][1][\"k\"]");
     print("ok\n");
 }
+
+//= exit 0

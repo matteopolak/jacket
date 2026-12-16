@@ -89,3 +89,5 @@ main :: () {
     Io.io_run(entry, null);
     print("ok\n");
 }
+
+//= exit 0

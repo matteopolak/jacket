@@ -81,3 +81,6 @@ set_build_options :: (options: Build_Options, w: Workspace = -1, loc := #caller_
 main :: () {
     print("ok\n");
 }
+
+//= stdout
+//| ok

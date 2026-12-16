@@ -40,3 +40,10 @@ main :: () {
     print("after second release: %\n", retain_count(object));
     release(object);
 }
+
+//= stdout
+//| new: 1
+//| after retain: 2
+//| after second retain: 3
+//| after release: 2
+//| after second release: 1

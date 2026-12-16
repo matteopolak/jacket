@@ -73,9 +73,11 @@ pub(crate) struct ProcSite<'a> {
 }
 
 impl ProcSite<'_> {
-    /// Type facts recorded for this body describe it fully and mean the same in every check.
+    /// Type facts recorded for this body mean the same in every check. A body that failed to
+    /// check keeps the facts of what was checked before the failure; what was not has none, and
+    /// a rule that reads a missing fact skips it.
     pub(crate) fn typed(&self) -> bool {
-        self.clean && !self.poly && !self.is_macro
+        !self.poly && !self.is_macro
     }
 }
 

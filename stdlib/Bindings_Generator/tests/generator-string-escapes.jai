@@ -20,3 +20,5 @@ main :: () {
     assert(contains(text, "MAGIC :: \"\\x7fDOF\\x07\";"), "octal escapes are hex");
     assert(contains(text, "QUOTE ::"), "the second macro is written");
 }
+
+//= exit 0

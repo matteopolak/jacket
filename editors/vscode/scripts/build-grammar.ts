@@ -2,7 +2,8 @@
 // identifier and keyword patterns are spelled once and shared by the rules that need them.
 //
 //   node scripts/build-grammar.ts           # regenerate
-//   node scripts/build-grammar.ts --check   # fail if the committed JSON is stale
+//   node scripts/build-grammar.ts --check   # fail if the committed package.json, vim and emacs word lists are stale
+// The grammar JSON itself is generated, not committed.
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -519,14 +520,6 @@ if (elispStart < 0 || elispStop < elispStart) {
 const elispOut = elispText.slice(0, elispStart + elispBegin.length) + elispGenerated + elispText.slice(elispStop);
 
 if (process.argv.includes("--check")) {
-  let current = "";
-  try {
-    current = readFileSync(output, "utf8");
-  } catch {}
-  if (current !== text) {
-    console.error("syntaxes/jai.tmLanguage.json is stale: run `node scripts/build-grammar.ts`");
-    process.exit(1);
-  }
   if (manifestText !== manifestOut) {
     console.error("package.json's embeddedLanguages are stale: run `node scripts/build-grammar.ts`");
     process.exit(1);

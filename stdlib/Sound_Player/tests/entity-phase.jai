@@ -78,3 +78,11 @@ main :: () {
     sound_player_shutdown();
     print("ok\n");
 }
+
+//= stdout
+//| native-device-opened
+//| ok
+//= stdout
+//| native-device-unavailable
+//| ok
+//= stderr

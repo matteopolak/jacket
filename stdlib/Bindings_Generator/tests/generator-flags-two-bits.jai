@@ -25,3 +25,5 @@ main :: () {
     assert(contains(text, "widget_flags :: enum_flags u32 {"), "two bits under a name for flags are flags");
     assert(contains(text, "plain_kind :: enum u32 {"), "two values under another name are an enum");
 }
+
+//= exit 0

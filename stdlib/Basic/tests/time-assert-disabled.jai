@@ -21,3 +21,7 @@ main :: () {
     B.assert(Off.compare_apollo_times(monotonic, upper) < 0);
     B.print("ok\n");
 }
+
+//= stdout
+//| ok
+//= stderr

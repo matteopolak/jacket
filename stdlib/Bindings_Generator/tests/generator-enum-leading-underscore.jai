@@ -22,3 +22,5 @@ main :: () {
     assert(contains(text, "__IS_upper :: cast(u32) (1)"), "the value keeps its underscores when another has the same name without them");
     assert(contains(text, "_IS_upper :: cast(u32) (4)"), "the other keeps its single underscore");
 }
+
+//= exit 0

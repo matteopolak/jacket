@@ -10,3 +10,6 @@ main :: () {
     assert(PATH.count > 0);
     print("ok\n");
 }
+
+//= stdout
+//| ok

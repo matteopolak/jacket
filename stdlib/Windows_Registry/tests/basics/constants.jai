@@ -24,3 +24,5 @@ W :: #import "Windows";
 #assert cast(u64) W.HKEY_PERFORMANCE_NLSTEXT == 0xffffffff80000060;
 
 main :: () {}
+
+//= exit 0

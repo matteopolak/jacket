@@ -10,6 +10,7 @@ an `expected_failure`.
 
 
 import argparse
+import contextlib
 import dataclasses
 from decimal import Decimal
 import json
@@ -254,8 +255,64 @@ def read_pipe_text(path):
         return ""
 
 
+# Atoms every window manager creates. An X server of its own (Xvfb) has none, and a program that
+# looks them up without creating them (`XInternAtom(..., only_if_exists)`) is sent atom 0, which the
+# server rejects with `BadAtom`.
+DESKTOP_ATOMS = (
+    "UTF8_STRING", "CLIPBOARD", "TARGETS", "MULTIPLE", "INCR",
+    "WM_PROTOCOLS", "WM_DELETE_WINDOW",
+    "_NET_WM_NAME", "_NET_WM_ICON_NAME", "_NET_WM_ICON", "_NET_WM_STATE",
+    "_NET_WM_STATE_FULLSCREEN", "_NET_WM_STATE_MAXIMIZED_HORZ", "_NET_WM_STATE_MAXIMIZED_VERT",
+    "_NET_WM_STATE_DEMANDS_ATTENTION",
+)
+
+
+@contextlib.contextmanager
+def desktop_atoms():
+    """Create `DESKTOP_ATOMS` on the X server of `$DISPLAY`, and keep them for the whole block.
+
+    The server forgets its atoms when its last client disconnects (Xvfb without `-noreset`), so
+    the connection stays open to the end of the block. Does nothing without a display or libX11.
+
+    ```python
+    with desktop_atoms():
+        run_program_that_opens_a_window()
+    ```
+    """
+    import ctypes
+
+    x11 = None
+    display = None
+    if os.environ.get("DISPLAY") and sys.platform.startswith("linux"):
+        try:
+            x11 = ctypes.CDLL("libX11.so.6")
+        except OSError:
+            x11 = None
+    if x11 is not None:
+        x11.XOpenDisplay.restype = ctypes.c_void_p
+        x11.XOpenDisplay.argtypes = [ctypes.c_char_p]
+        x11.XInternAtom.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_int]
+        x11.XSync.argtypes = [ctypes.c_void_p, ctypes.c_int]
+        x11.XCloseDisplay.argtypes = [ctypes.c_void_p]
+        display = x11.XOpenDisplay(None)
+    if display:
+        for name in DESKTOP_ATOMS:
+            x11.XInternAtom(display, name.encode(), 0)
+        x11.XSync(display, 0)
+    try:
+        yield
+    finally:
+        if display:
+            x11.XCloseDisplay(display)
+
+
 def gui_step(step, ctx):
     """Start a windowed program, let it run, require it to stay up and draw, then stop it."""
+    with desktop_atoms():
+        return run_gui_step(step, ctx)
+
+
+def run_gui_step(step, ctx):
     argv = expand(step["argv"], ctx)
     env = {**ctx["env"], **step.get("env", {})}
     if not WINDOWS:

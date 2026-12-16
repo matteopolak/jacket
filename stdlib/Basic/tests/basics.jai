@@ -35,3 +35,7 @@ main :: () {
     assert(a.count == 0 && a.data == null && a.allocated == 0);
     print("% % % %\n", -42, true, "text", cast(u32) 55);
 }
+
+//= stdout
+//| -42 true text 55
+//= stderr

@@ -1,7 +1,7 @@
-//! Working out the entry programs of a workspace reads a folder once, not once per file in it:
-//! the expected-output files a test program may have beside it are looked up in the folder's
-//! listing. Scanning a project's files is shared out over threads; the names found are the same
-//! whichever finishes first. These are call counts and results, not timings.
+//! Working out the entry programs of a workspace reads each file below `tests/` once, to see
+//! whether it ends with expected output. Scanning a project's files is shared out over threads;
+//! the names found are the same whichever finishes first. These are call counts and results,
+//! not timings.
 use std::path::Path;
 use std::sync::Arc;
 
@@ -11,23 +11,20 @@ use jaic::shared::Lock;
 use serde_json::json;
 use test_support::lsp::{environment, project, uri_of};
 
-/// Counts the lookups of expected-output files.
+/// Counts the reads of the files below `tests/plain`.
 #[derive(Default)]
 struct Counting(Lock<usize>);
 
 impl FileSystem for Counting {
     fn read(&self, path: &Path) -> Option<Vec<u8>> {
+        if path.components().any(|part| part.as_os_str() == "plain") {
+            *self.0.borrow_mut() += 1;
+        }
+
         NativeFs.read(path)
     }
 
     fn is_file(&self, path: &Path) -> bool {
-        if path
-            .extension()
-            .is_some_and(|e| e == "stdout" || e == "stderr" || e == "exit")
-        {
-            *self.0.borrow_mut() += 1;
-        }
-
         NativeFs.is_file(path)
     }
 
@@ -45,15 +42,14 @@ impl FileSystem for Counting {
 }
 
 #[test]
-fn test_programs_are_found_from_folder_listings() {
+fn test_programs_are_found_by_reading_each_file_once() {
     const PROGRAMS: usize = 40;
     let mut files = vec![
         ("main.jai".to_string(), "main :: () {}\n".to_string()),
         (
             "tests/golden/with_output.jai".to_string(),
-            "main :: () {}\n".to_string(),
+            "main :: () {}\n\n//= stdout\n".to_string(),
         ),
-        ("tests/golden/with_output.stdout".to_string(), String::new()),
     ];
 
     for n in 0..PROGRAMS {
@@ -91,11 +87,11 @@ fn test_programs_are_found_from_folder_listings() {
         json.background_work().unwrap();
     }
 
-    let lookups = *fs.0.borrow();
+    let reads = *fs.0.borrow();
 
     assert!(
-        lookups < PROGRAMS,
-        "{lookups} lookups of expected-output files for {PROGRAMS} files in one folder"
+        reads <= PROGRAMS * 3,
+        "{reads} reads of {PROGRAMS} files in one folder: more than one each for indexing, the program graph and the test check"
     );
 }
 

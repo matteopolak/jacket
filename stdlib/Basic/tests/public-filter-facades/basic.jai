@@ -21,3 +21,7 @@ main :: () {
     assert(type_info(B.Apollo_Time) == type_info(Again.Apollo_Time));
     print("ok\n");
 }
+
+//= stdout
+//| ok
+//= stderr

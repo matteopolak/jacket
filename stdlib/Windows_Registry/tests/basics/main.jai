@@ -93,3 +93,5 @@ main :: () {
         print("ok\n");
     } else assert(false, "Registry execution requires actual Windows");
 }
+
+//= exit 0

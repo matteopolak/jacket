@@ -17,3 +17,6 @@ main :: () {
     assert(Vulkan.VK_API_VERSION_1_0 == 4194304);
     print("ok\n");
 }
+
+//= stdout
+//| ok

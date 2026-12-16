@@ -216,3 +216,6 @@ main :: () {
     assert(failures == 0);
     print("ok\n");
 }
+
+//= stdout
+//| ok

@@ -155,3 +155,6 @@ main :: () {
     assert(errors == 2);
     print("ok\n");
 }
+
+//= stdout
+//| ok

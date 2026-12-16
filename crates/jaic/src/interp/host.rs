@@ -151,6 +151,12 @@ pub trait Host: Send {
         None
     }
 
+    /// The bytes of bulk work (memory handed out and cleared, copied or filled) the host did since
+    /// it was last asked; the interpreter charges them to its step budget.
+    fn take_work(&mut self) -> u64 {
+        0
+    }
+
     /// Asked now and then while code runs: whether the embedder wants execution to stop (the
     /// wall-clock limit of an editor's check passed). Execution then traps with
     /// `TrapKind::Stopped`, and so does every later run on the host. Takes `&self` so the

@@ -120,3 +120,5 @@ main :: () {
     DestroyContext(ctx);
     print("imgui ok\n");
 }
+
+//= exit 0

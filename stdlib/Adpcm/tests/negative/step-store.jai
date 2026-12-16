@@ -5,3 +5,9 @@ A :: #import "Adpcm";
 main :: () {
     A.step_table[0] = 0;
 }
+
+//= stderr
+//| step-store.jai:6:5: error[cannot-assign-constant]: cannot assign into the constant `A.step_table`
+//|         A.step_table[0] = 0;
+//|         ^^^^^^^^^^^^^^^
+//|

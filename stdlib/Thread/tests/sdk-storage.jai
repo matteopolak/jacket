@@ -38,3 +38,7 @@ main :: () {
     assert(thread_sdk_creation_control() == 0);
     print("ok\n");
 }
+
+//= stdout
+//| ok
+//= stderr

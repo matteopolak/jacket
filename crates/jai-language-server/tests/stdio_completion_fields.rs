@@ -2,7 +2,7 @@
 //! The real server over stdio, in a project folder, answering an explicit completion
 //! (`triggerKind: Invoked`, no prefix) after edits typed the way a user types: the fields of a
 //! struct literal that are not set yet, and the parameters of a call that are not given yet.
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use serde_json::json;
 use test_support::lsp::uri_of;
@@ -105,8 +105,10 @@ impl Editor {
         done: impl Fn(&[String]) -> bool,
     ) -> Vec<String> {
         let mut labels = Vec::new();
+        // A sanitizer build takes several times as long to check the project as a release build.
+        let deadline = Instant::now() + Duration::from_secs(180);
 
-        for _ in 0..12 {
+        while Instant::now() < deadline {
             self.next += 1;
             let id = self.next;
 

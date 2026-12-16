@@ -97,3 +97,5 @@ check_program :: (executable: string) {
     defer free(errors);
     assert(result.type == .EXITED && result.exit_code == 0 && !timed && output == "answer 42\r\n" && errors == "");
 }
+
+//= exit 0

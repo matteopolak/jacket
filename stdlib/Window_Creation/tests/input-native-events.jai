@@ -484,3 +484,5 @@ main :: () {
         return shown_serial() == hand_serial;
     }
 }
+
+//= exit 0

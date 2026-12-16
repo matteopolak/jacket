@@ -193,6 +193,8 @@ Output_Group :: struct {
     names: [] string;
     // Selects every declaration made in a header whose path holds one of these.
     paths: [] string;
+    // Does not select a declaration made in a header whose path holds one of these, whatever `paths` says.
+    except_paths: [] string;
 }
 
 MODULES :: Module.[
@@ -475,6 +477,9 @@ MODULES :: Module.[
     .{
         name = "POSIX_linux",
         host_sdk = true,
+        // What the library's own always-loaded code needs (time, errno, files, memory maps, threads) goes to the `core`
+        // file, which `internal/bindings/posix-core` loads alone; the rest stays in the module's own file.
+        groups = .[.{ name = "core", paths = .["/time.h", "/errno.h", "/unistd.h", "/fcntl.h", "/dirent.h", "/stdio.h", "/sys/mman.h", "/sys/stat.h", "/sys/types.h", "/sys/syscall.h", "/pthread.h", "/semaphore.h", "/sched.h", "/bits/types.h", "/bits/types/", "/bits/thread-shared-types", "/obstack.h", "/limits.h", "/bits/local_lim", "/bits/posix1_lim", "/bits/posix2_lim", "/bits/xopen_lim", "/bits/stdio_lim", "/bits/uio_lim", "/linux/limits.h", "/linux/stat.h", "/bits/atomic_wide_counter", "/bits/struct_mutex", "/bits/struct_rwlock", "/bits/time", "/bits/errno", "/bits/confname", "/bits/mman", "/bits/fcntl", "/bits/stat", "/bits/struct_stat", "/bits/syscall", "/bits/sched", "/bits/cpu-set", "/bits/setjmp", "/bits/pthread", "/bits/semaphore", "/bits/posix", "/bits/environments", "/bits/unistd", "/bits/select", "/bits/dirent", "/bits/endian", "/bits/stdint", "/bits/wordsize", "/bits/typesizes", "/bits/byteswap", "/bits/uintn", "/bits/stdio", "/bits/libc-header", "/asm/errno", "/asm-generic/errno", "/asm/unistd", "/asm-generic/mman", "/asm/mman", "/asm/types", "/asm-generic/types", "/asm-generic/int-ll64", "/asm/bitsperlong", "/asm-generic/bitsperlong", "/linux/errno"], except_paths = .["/res_state", "/struct_semid", "/struct_shmid", "/struct_msqid", "/struct_osockaddr", "/struct_timeb"] }],
         // The flags, type and protocol of `addrinfo` hold the values of the macros that the headers name them with.
         member_types = .[.["addrinfo", "ai_flags", "AI"], .["addrinfo", "ai_socktype", "__socket_type"], .["addrinfo", "ai_protocol", "IPPROTO"]],
         bit_enums_are_flags = true,
@@ -1420,6 +1425,7 @@ group_of :: (module: *Module, decl: *B.Declaration) -> string {
         if group.paths.count && decl.location.file {
             location := B.to_string(decl.location);
 
+            for group.except_paths if contains(location, it) continue group;
             for group.paths if contains(location, it) return group.name;
         }
     }
@@ -1431,6 +1437,8 @@ group_of :: (module: *Module, decl: *B.Declaration) -> string {
 leave_out :: (state: *Visit_State, decl: *B.Declaration, parent: *B.Declaration) -> bool {
     // Each run writes one group, the rest are left out of its file.
     if !parent && state.module.groups.count && group_of(state.module, decl) != state.group {
+        // Another group's declaration is still named as the module names it, for the declarations here that use it.
+        apply_renames(state.module, decl, parent);
         decl.decl_flags |= .OMIT_FROM_OUTPUT;
         return true;
     }
@@ -1577,6 +1585,11 @@ rename_wrapper :: (module: *Module, decl: *B.Declaration) {
     decl.output_name = slice(decl.name, module.wrapper_prefix.count, decl.name.count - module.wrapper_prefix.count);
 }
 
+// A record or typedef the module renames is written under its new name.
+apply_renames :: (module: *Module, decl: *B.Declaration, parent: *B.Declaration) {
+    if !parent && (decl.kind == .STRUCT || decl.kind == .DECLARATION) for module.renames if it[0] == decl.name decl.output_name = it[1];
+}
+
 visit :: (decl: *B.Declaration, parent: *B.Declaration, data: *void) -> B.Declaration_Visit_Result {
     state := cast(*Visit_State) data;
 
@@ -1590,7 +1603,7 @@ visit :: (decl: *B.Declaration, parent: *B.Declaration, data: *void) -> B.Declar
     // The methods of an Objective-C class are sent through the runtime; the module's library only names the framework.
     if parent && state.module.objective_c && decl.kind == .FUNCTION && !decl.library decl.library = state.library;
 
-    if !parent && (decl.kind == .STRUCT || decl.kind == .DECLARATION) for state.module.renames if it[0] == decl.name decl.output_name = it[1];
+    apply_renames(state.module, decl, parent);
 
     if !parent && decl.kind == .STRUCT for state.module.record_aliases if it[0] == decl.name {
         decl.decl_flags |= .OMIT_FROM_OUTPUT;

@@ -27,3 +27,7 @@ main :: () {
     context.handling_assertion_failure = false;
     print("ok\n");
 }
+
+//= stdout
+//| ok
+//= stderr

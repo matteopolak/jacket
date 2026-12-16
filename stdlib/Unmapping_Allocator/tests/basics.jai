@@ -97,3 +97,7 @@ concurrent_allocations :: (thread: *T.Thread) -> s64 {
 libc :: #system_library "libc";
 native_memset :: (memory: *void, byte: s32, count: u64) -> *void #foreign libc "memset";
 native_signal :: (signal: s32, handler: *void) -> *void #foreign libc "signal";
+
+//= stdout
+//| ok
+//= stderr

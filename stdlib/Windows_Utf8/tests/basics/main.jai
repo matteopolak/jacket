@@ -74,3 +74,7 @@ fail_allocation :: (mode: Allocator_Mode, requested_size: s64, old_size: s64, ol
     assert(mode == .ALLOCATE);
     return null;
 }
+
+//= stdout
+//| ok
+//= exit 0

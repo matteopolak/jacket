@@ -6,3 +6,5 @@ main :: () {
     node.next = *node;
     pack_stack_trace(*node);
 }
+
+//= stdout

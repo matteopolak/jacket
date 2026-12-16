@@ -24,3 +24,5 @@ main :: () {
     assert(contains(text, "takes_reserved :: (callback: reserved_callback, _context: *void)"), "the function's parameter is renamed");
     assert(contains(text, "takes_named :: (callback: named_callback)"), "a pointer to a named function type is the procedure type");
 }
+
+//= exit 0
