@@ -50,6 +50,12 @@ Has_One_Default_One_Param :: struct($A: int, $B := 7) {
 }
 
 default_count :: 3;
+default_source := 5;
+
+// A default is evaluated at each call that omits the argument.
+read_source :: (n := default_source) -> int {
+    return n;
+}
 
 main :: () {
     // Default parameter values.
@@ -92,10 +98,15 @@ main :: () {
     assert(type_of(explicit) != type_of(omitted));
     assert(type_of(omitted) == Has_One_Default_One_Param(5, 7));
 
-    // A default is a constant: a named constant is accepted.
+    // A named constant is accepted as a default.
     use_constant :: (n := default_count) -> int {
         return n;
     }
 
     assert(use_constant() == 3 && use_constant(4) == 4);
+
+    // A default is not frozen at the declaration: it reads the variable at the call.
+    assert(read_source() == 5);
+    default_source = 8;
+    assert(read_source() == 8 && read_source(1) == 1);
 }

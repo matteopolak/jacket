@@ -12,7 +12,7 @@ token->ident_is_backticked = true;
 
 ## Outside macros
 
-Outside a macro, a backtick has no meaning, except on `push_context`. [@jblow-stream-2019-10-01-compiler-demo-macros-iteration, 2:44:21] [@jblow-2019-08-18-compiler-q-macros-iteration, 0:10:55]
+Outside a macro, a backtick has nothing to refer to, and a backticked name there is an error. A backtick on `push_context` is covered below. [@jblow-stream-2019-10-01-compiler-demo-macros-iteration, 2:44:21] [@jblow-2019-08-18-compiler-q-macros-iteration, 0:10:55]
 
 ## Name resolution in macros
 

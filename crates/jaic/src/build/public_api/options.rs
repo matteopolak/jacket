@@ -537,6 +537,7 @@ fn set(cx: &Call, interp: &mut Interp, ws: i64, at: u64, ty: TypeId) -> Result<(
             value = match (option, member) {
                 (Number::OsTarget, Some("WINDOWS")) => crate::builtin_keys::OsTag::Windows as u64,
                 (Number::OsTarget, Some("LINUX")) => crate::builtin_keys::OsTag::Linux as u64,
+                (Number::OsTarget, Some("ANDROID")) => crate::builtin_keys::OsTag::Android as u64,
                 (Number::OsTarget, Some("MACOS")) => crate::builtin_keys::OsTag::MacOS as u64,
                 (Number::OsTarget, Some("WASM")) => crate::builtin_keys::OsTag::Wasm as u64,
                 (Number::OsTarget, Some("NONE")) => crate::builtin_keys::OsTag::None as u64,

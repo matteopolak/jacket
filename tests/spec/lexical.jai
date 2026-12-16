@@ -18,9 +18,11 @@ main :: () {
     five := 5;
 
     assert(five - -2 == 7);
-    assert(five - -2 == 7);
+    assert(five --2 == 7);
 
     // Statement terminators: blocks end statements without a semicolon, and extra semicolons are fine.
+    five += 0;;
+    ;
     if true {
         five += 1;
     }
@@ -34,6 +36,12 @@ main :: () {
     assert(1_000_000 == 1000000);
     assert(BIG == 9223372036854775807);
     assert(0xFFFF_FFFF_FFFF_FFFF == 0xFFFF_FFFF_FFFF_FFFF);
+
+    // A decimal literal reaches the largest u64, and the lowest s64 is a negated literal.
+    top: u64 = 18446744073709551615;
+    bottom: s64 = -9223372036854775808;
+
+    assert(top == ~cast(u64) 0 && bottom == -BIG - 1);
 
     // A hexadecimal literal can fill all the bits of an unsigned type.
     all_bits: u64 = 0xFFFF_FFFF_FFFF_FFFF;

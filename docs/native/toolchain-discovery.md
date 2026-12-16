@@ -23,6 +23,7 @@ Cross and bare-metal builds need tools beyond `jaic`: a linker for the target, t
 | Host | macOS: `cc`; Linux: `cc`; Windows: `link.exe` | the system's |
 | Cross Linux | `cc --target=T --ld-path=<ld.lld>`, or the GNU cross driver | the system sysroot (`/usr/<gnu-triple>`), else the cached one |
 | Windows from macOS or Linux | `lld-link` or the MinGW driver | MinGW import libraries |
+| Android | the NDK's `clang` with `lld`, found by `ANDROID_NDK_HOME` or `ANDROID_NDK_ROOT` | the NDK's sysroot, API level 24 (see [Android](../tools/android.md)) |
 | wasm32, wasm64 | `wasm-ld` | none |
 | Bare metal and boards | `ld.lld` | builtins, below; the board's linker script |
 

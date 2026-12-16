@@ -209,6 +209,14 @@ main :: () {
 
     assert(IMMUTABLE == 12);
 
+    // Compound declarations: any number of names, each a declaration of its own.
+    one, two, three := 1, 2.5, "three";
+
+    #assert type_of(one) == int && type_of(two) == float32 && type_of(three) == string;
+    assert(one == 1 && two == 2.5 && three == "three");
+    two = 4.5;
+    assert(two == 4.5 && one == 1);
+
     // Compound declarations: one expression can initialise several new variables.
     left, right := 1, "two";
 

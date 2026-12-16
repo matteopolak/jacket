@@ -607,7 +607,20 @@ static void numeric_macro(Generator *g, CXCursor cursor) {
     fail(g, cursor, "macro is not a supported numeric constant expression");
   } else if (clang_EvalResult_getKind(value) == CXEval_Float &&
              !isfinite(clang_EvalResult_getAsDouble(value))) {
-    fail(g, cursor, "nonfinite floating macro requires an explicit bit representation");
+    /* Infinity and NaN have no decimal spelling: they are written as the bits of the float. */
+    double wide = clang_EvalResult_getAsDouble(value);
+    if (clang_Type_getSizeOf(clang_getCanonicalType(clang_getCursorType(variable))) == 4) {
+      float narrow = (float)wide;
+      uint32_t bits;
+      memcpy(&bits, &narrow, sizeof bits);
+      append(&g->output, "%s :: 0h%08X;\n\n", name, (unsigned)bits);
+    } else {
+      uint64_t bits;
+      memcpy(&bits, &wide, sizeof bits);
+      append(&g->output, "%s :: 0h%016llX;\n\n", name, (unsigned long long)bits);
+    }
+    if (g->macro_names.count) append(&g->macro_names, ",");
+    append(&g->macro_names, "%s", name);
   } else {
     append(&g->output, "%s :: cast(", name);
     type_text(g, &g->output, clang_getCanonicalType(clang_getCursorType(variable)), cursor, 0);

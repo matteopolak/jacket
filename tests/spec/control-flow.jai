@@ -380,9 +380,7 @@ main :: () {
 
     assert(truth == 1);
 
-    // not yet: `if` as an expression does not parse (`ifx` is the expression form). The check would be
-    //     chosen := if flag { x := 4; x * 2; } else { 0; };
-    //     assert(chosen == 8);
+    // `if` is a statement, not an expression: negative/control-flow-if-expression. `ifx` is the expression form.
 
     // ifx: the ternary form, with `then`, with `else` only, and without `else`.
     assert((ifx flag then 1 else 2) == 1 && (ifx !flag then 1 else 2) == 2);
@@ -406,6 +404,18 @@ main :: () {
     };
 
     assert(blocked == 6);
+
+    // An `ifx` written as a statement, with blocks that end in statements, runs as an `if` and gives no value.
+    branch := 0;
+
+    ifx flag { branch = 1; } else { branch = 2; }
+    assert(branch == 1);
+
+    // switch: the condition is evaluated even when the switch has no cases.
+    only_chosen = 0;
+
+    if pick(3) == {}
+    assert(only_chosen == 3);
 
     // switch: `if x == { case ... }` matches integers, strings, enums, bools and floats, and breaks by default.
     text_hit := "";

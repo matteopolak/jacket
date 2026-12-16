@@ -4,7 +4,7 @@ Procedures that run at compile time and compiler-provided procedures.
 
 ## Procedures
 
-A procedure marked `compiler` must correspond directly to a routine built into the compiler, so arbitrary procedures cannot carry that marking. Routines are not compiled on the fly during program execution. [@jblow-stream-2021-03-22-compiler-fixins, 0:59:25] [@jblow-2018-01-13-libraries-discussion, 1:06:20]
+A procedure marked `#compiler` stands for a routine built into the compiler. Declaring one the compiler does not provide is accepted, but running it at compile time is an error (`unsupported compiler operation`). Calling any such routine when the program runs stops the program, because the compiler is not there. Routines are not compiled on the fly during program execution. [@jblow-stream-2021-03-22-compiler-fixins, 0:59:25] [@jblow-2018-01-13-libraries-discussion, 1:06:20]
 
 ## Compiler functions
 

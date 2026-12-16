@@ -80,6 +80,21 @@ Every file of a module writes its own `#import "Basic";` into the module scope, 
 - `finalize_runtime_configuration` skips its walk over reachable IR when the temporary storage size is the default and nothing was captured at another size.
 - `param_is_code` caches by procedure, type span and name, and finds the type a plain name stands for by looking it up (one declared type), not by evaluating it as an expression with a thunk context.
 
+### Large overload sets
+
+A name declared many times (a generated binding, a serializer with one `write` per type) should cost a call the same however many overloads it has, where the answer does not depend on them. Costs below are `valgrind --tool=cachegrind` instructions of `jaic -check -serial_parse` on a synthetic program: N procedures `f :: (a: s64, x: S_i)` and 1,000 calls `f(k, S_j.{})`.
+
+- **A struct argument at any of the first four positions narrows the set**, not only the first. A struct converts only to its own type and the types of its `#as` and `using` members, so only the members whose parameter at that position is one of those, or is not a plain struct, can take it. The narrowings of several arguments are intersected. If no narrowed member accepts the call, every member is tried, so diagnostics are unchanged. The 1,000 calls cost 508 M instructions at N = 100 and 4,977 M at N = 1,000 (each call built the failure message of every other member); now 35 M and 54 M.
+- **A name's earlier declarations are not compared with again.** For a name with 16 or more entities, `check_redeclared` remembers how many entities a new procedure was compared with and which was last, and compares with only those after. Declaring N procedures of one name was N²/2 comparisons, and is now N. A placeholder, a binding or a declaration that is not a procedure takes the full comparison.
+- **Placeholder lookup is skipped when no placeholder was declared** (`placeholders_declared`); it scanned every entity of the name.
+- **`expand_interpolation` asks only the members that carry an `@Interpolates` note.** For a set of 16 or more, `interpolating_members` finds them once (`caches.interpolating`), not each string-literal call reading every member's notes.
+
+`jaic-stat: redeclaration-entries` and `interpolation-probes` count the comparisons and note reads; `crates/jaic-cli/tests/overload_resolution.rs` holds them, and the candidates matched, to growth with the calls, not with the set.
+
+Still growing with the set: each call copies the set's procedure list (`Operand::Procs` is a `Vec`) and compares it with the remembered one, about 20 instructions per member per call (77 k per call at N = 2,000).
+
+`jacket test --check-only --os linux Protobuf` checks its large program (`tests/generator.jai`) in 662.6 M instructions, 660.5 M before: its overload sets are small, so these changes do not change it. The unit also finished before them, so the reported failure to finish was not reproduced here.
+
 ### Lexer and interner
 
 - **The interner hashes a spelling once.** The shards and each thread's cache are the same flat open-addressing `Table` (`intern.rs`) that stores the hash, so a cache miss, a shard hit and a grow never hash again. Slots come from the top bits of a multiply, because `FxHasher`'s low bits cluster under linear probing.

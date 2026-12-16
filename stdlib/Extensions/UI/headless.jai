@@ -26,21 +26,20 @@ Headless_Options :: struct {
 // ui := headless(.{ width = 320, height = 200 });
 // defer free(*ui);
 // count := 0;
-// build := (n: *int) {
+// mount(*ui, *count, (n: *int) {
 //     for column(.{ gap = 8, padding = 16 }) {
-//         label(tprint("Clicked % times", n.*));
-//         if button("Add") n.* += 1;
+//         label("Clicked");
+//         button("Add", .{ on_click = handler(n, (n: *int) { n.* += 1; }) });
 //     }
-// };
-// frame(*ui, *count, build);
+// });
+// frame(*ui);
 // assert(find_label(*ui, "Add") != null);
 // ```
 headless :: (options: Headless_Options = .{}) -> UI_State {
     ui: UI_State;
 
-    init(*ui.frame_pool, 256 * 1024 * 1024);
     ui.size = .{ options.width, options.height };
-    ui.theme = default_theme(options.theme);
+    ui.theme_value = default_theme(options.theme);
     set_scale(*ui.text, options.scale);
 
     if options.system_fonts {
@@ -68,7 +67,8 @@ headless :: (options: Headless_Options = .{}) -> UI_State {
 // ```
 resize :: (ui: *UI_State, width: float, height: float) {
     ui.size = .{ width, height };
-    ui.wants_frame = true;
+    ui.layout_pending = true;
+    ui.paint_pending = true;
 }
 
 // How `find` picks a node: every field that is set must match.
@@ -77,13 +77,13 @@ resize :: (ui: *UI_State, width: float, height: float) {
 // ui := headless(.{ width = 320, height = 200 });
 // defer free(*ui);
 // count := 0;
-// build := (n: *int) {
+// mount(*ui, *count, (n: *int) {
 //     for column(.{ gap = 8, padding = 16 }) {
-//         label(tprint("Clicked % times", n.*));
-//         if button("Add") n.* += 1;
+//         label("Clicked");
+//         button("Add", .{ on_click = handler(n, (n: *int) { n.* += 1; }) });
 //     }
-// };
-// frame(*ui, *count, build);
+// });
+// frame(*ui);
 // node := find(*ui, .{ role = .BUTTON, match_role = true });
 // assert(node != null && node.label == "Add");
 // assert(find(*ui, .{ text = "no such text" }) == null);
@@ -105,14 +105,14 @@ Find_Query :: struct {
 // ui := headless(.{ width = 320, height = 200 });
 // defer free(*ui);
 // count := 0;
-// build := (n: *int) {
+// mount(*ui, *count, (n: *int) {
 //     for column(.{ gap = 8, padding = 16 }) {
-//         label(tprint("Clicked % times", n.*));
-//         if button("Add") n.* += 1;
+//         label("Clicked");
+//         button("Add", .{ on_click = handler(n, (n: *int) { n.* += 1; }) });
 //     }
-// };
-// frame(*ui, *count, build);
-// text := find(*ui, .{ text = "Clicked 0 times" });
+// });
+// frame(*ui);
+// text := find(*ui, .{ text = "Clicked" });
 // assert(text != null);
 // ```
 find :: (ui: *UI_State, query: Find_Query) -> *Node {
@@ -129,13 +129,13 @@ find :: (ui: *UI_State, query: Find_Query) -> *Node {
 // ui := headless(.{ width = 320, height = 200 });
 // defer free(*ui);
 // count := 0;
-// build := (n: *int) {
+// mount(*ui, *count, (n: *int) {
 //     for column(.{ gap = 8, padding = 16 }) {
-//         label(tprint("Clicked % times", n.*));
-//         if button("Add") n.* += 1;
+//         label("Clicked");
+//         button("Add", .{ on_click = handler(n, (n: *int) { n.* += 1; }) });
 //     }
-// };
-// frame(*ui, *count, build);
+// });
+// frame(*ui);
 // assert(find_label(*ui, "Add") != null);
 // assert(find_label(*ui, "Remove") == null);
 // ```
@@ -153,14 +153,14 @@ find_label :: (ui: *UI_State, label: string) -> *Node {
 // ui := headless(.{ width = 320, height = 200 });
 // defer free(*ui);
 // count := 0;
-// build := (n: *int) {
+// mount(*ui, *count, (n: *int) {
 //     for column(.{ gap = 8, padding = 16 }) {
-//         label(tprint("Clicked % times", n.*));
-//         if button("Add") n.* += 1;
+//         label("Clicked");
+//         button("Add", .{ on_click = handler(n, (n: *int) { n.* += 1; }) });
 //     }
-// };
-// frame(*ui, *count, build);
-// assert(find_role(*ui, .TEXT).text == "Clicked 0 times");
+// });
+// frame(*ui);
+// assert(find_role(*ui, .TEXT).text == "Clicked");
 // assert(find_role(*ui, .BUTTON) != null);
 // ```
 find_role :: (ui: *UI_State, role: Node_Role, index: int = 0) -> *Node {
@@ -177,15 +177,15 @@ find_role :: (ui: *UI_State, role: Node_Role, index: int = 0) -> *Node {
 // ui := headless(.{ width = 320, height = 200 });
 // defer free(*ui);
 // count := 0;
-// build := (n: *int) {
+// mount(*ui, *count, (n: *int) {
 //     for column(.{ gap = 8, padding = 16 }) {
-//         label(tprint("Clicked % times", n.*));
-//         if button("Add") n.* += 1;
+//         label("Clicked");
+//         button("Add", .{ on_click = handler(n, (n: *int) { n.* += 1; }) });
 //     }
-// };
-// frame(*ui, *count, build);
+// });
+// frame(*ui);
 // click(*ui, find_label(*ui, "Add"));
-// frame(*ui, *count, build);
+// frame(*ui);
 // assert(count == 1);
 // ```
 click :: (ui: *UI_State, node: *Node) {
@@ -206,16 +206,16 @@ click :: (ui: *UI_State, node: *Node) {
 // ui := headless(.{ width = 320, height = 200 });
 // defer free(*ui);
 // count := 0;
-// build := (n: *int) {
+// mount(*ui, *count, (n: *int) {
 //     for column(.{ gap = 8, padding = 16 }) {
-//         label(tprint("Clicked % times", n.*));
-//         if button("Add") n.* += 1;
+//         label("Clicked");
+//         button("Add", .{ on_click = handler(n, (n: *int) { n.* += 1; }) });
 //     }
-// };
-// frame(*ui, *count, build);
+// });
+// frame(*ui);
 // button_node := find_label(*ui, "Add");
 // click_at(*ui, button_node.rect.x + 2, button_node.rect.y + 2);
-// frame(*ui, *count, build);
+// frame(*ui);
 // assert(count == 1);
 // ```
 click_at :: (ui: *UI_State, x: float, y: float) {
@@ -233,13 +233,13 @@ click_at :: (ui: *UI_State, x: float, y: float) {
 // ui := headless(.{ width = 320, height = 200 });
 // defer free(*ui);
 // count := 0;
-// build := (n: *int) {
+// mount(*ui, *count, (n: *int) {
 //     for column(.{ gap = 8, padding = 16 }) {
-//         label(tprint("Clicked % times", n.*));
-//         if button("Add") n.* += 1;
+//         label("Clicked");
+//         button("Add", .{ on_click = handler(n, (n: *int) { n.* += 1; }) });
 //     }
-// };
-// frame(*ui, *count, build);
+// });
+// frame(*ui);
 // dump := layout_dump(*ui);
 // assert(dump.count > 0);
 // print("%", dump);
@@ -253,7 +253,7 @@ layout_dump :: (ui: *UI_State) -> string {
 #scope_file
 
 find_in :: (node: *Node, query: Find_Query, skipped: *int) -> *Node {
-    matches := true;
+    matches := node.kind != .FRAGMENT;
     if query.label.count && node.label != query.label matches = false;
     if query.text.count && node.text != query.text matches = false;
     if query.match_role && node.role != query.role matches = false;
@@ -273,6 +273,11 @@ find_in :: (node: *Node, query: Find_Query, skipped: *int) -> *Node {
 }
 
 dump_node :: (builder: *String_Builder, node: *Node, depth: int) {
+    if node.kind == .FRAGMENT {
+        for node.children dump_node(builder, it, depth);
+        return;
+    }
+
     for 1..depth append(builder, "  ");
 
     print_to_builder(builder, "% ", node.role);

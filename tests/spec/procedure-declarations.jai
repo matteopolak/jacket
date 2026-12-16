@@ -18,6 +18,13 @@ store_one :: (value: *int) {
     value.* = 1;
 }
 
+// A signature without a body names a procedure type only with `#type`.
+Predicate :: #type (r: int) -> bool;
+
+is_positive :: (r: int) -> bool {
+    return r > 0;
+}
+
 // Parameters and return values: named returns, defaults, a trailing comma in the list.
 halve :: (n: int) -> (half: int, rest: int) {
     half = n / 2;
@@ -86,6 +93,17 @@ later_constant_proc :: () -> int {
     return 8;
 }
 
+// Header restrictions: `#this` may name the enclosing struct in a member procedure's header.
+Counter :: struct {
+    n: int;
+
+    bump :: (c: *#this, by: int) -> int {
+        c.n += by;
+
+        return c.n;
+    }
+}
+
 main :: () {
     // Declaration syntax.
     assert(add(1, 2) == 3 && ping() == "ping", "the forms with and without parameters");
@@ -94,6 +112,11 @@ main :: () {
     handler = store_one;
     handler(*n);
     assert(n == 1, "a procedure value holds a procedure");
+
+    // A signature without a body.
+    pred: Predicate = is_positive;
+
+    assert(pred(1) && !pred(-1), "#type names a procedure type");
 
     // Parameters and return values.
     h, r := halve(7);
@@ -118,6 +141,10 @@ main :: () {
     assert(is_even(10) && is_odd(7) && !is_even(3), "mutual recursion");
     assert(sum_fields(*(Point.{ 3, 4 })) == 7, "automatic dereference in a body");
     assert(later_user() == 8, "a later constant is reachable");
+
+    ctr: Counter;
+
+    assert(Counter.bump(*ctr, 2) == 2 && ctr.n == 2, "#this in a member procedure's header");
 
     print("ok\n");
 }

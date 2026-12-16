@@ -31,10 +31,13 @@ main :: () {
     set_contents(*app.open_path, cli.path);
     set_contents(*app.export_path, "export.png");
 
-    if !open_target(*app, cli.path) {
-        print("%\n", app.status);
+    if !file_exists(cli.path) && !is_directory(cli.path) {
+        print("File or folder does not exist\n");
         exit(1);
     }
+
+    // `build` opens it once the signals exist; a folder that cannot be read shows in the status line.
+    app.initial = cli.path;
 
     if !run_app(.{ title = "Imageview", width = 1100, height = 760 }, *app, build) exit(1);
 }

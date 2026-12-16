@@ -15,6 +15,16 @@ copy_without_context :: (dest: *void, source: *void, count: s64) #c_call {
     memcpy(dest, source, count);
 }
 
+popcnt_of :: (value: $T) -> T {
+    result: T = ---;
+
+    #asm {
+        popcnt?T result, value;
+    }
+
+    return result;
+}
+
 main :: () {
     // Calls resolve like other procedure calls.
     assert(size_of(type_of(reverse_bits)) == size_of(*void));
@@ -103,5 +113,47 @@ main :: () {
         }
 
         assert(counted == 5);
+
+        // Operand sizes: a dot and an integer gives the size.
+        bits16: u16 = 0b1011;
+        counted16: u16 = ---;
+
+        #asm {
+            popcnt.16 counted16, bits16;
+        }
+
+        assert(counted16 == 3);
+
+        // `?` takes the size from a higher-level identifier: a type or a constant integer.
+        assert(popcnt_of(cast(u32) 0b111) == 3);
+
+        size :: 32;
+        sum: u32 = 5;
+        addend: u32 = 6;
+
+        #asm {
+            add?size sum, addend;
+        }
+
+        assert(sum == 11);
+
+        // Registers: a block does not open a scope, so a register declared in one
+        // block is visible to the next block.
+        doubled: u64 = 0;
+
+        #asm {
+            mov.q scratch:, 5;
+        }
+
+        #asm {
+            add.q scratch, scratch;
+            mov.q doubled, scratch;
+        }
+
+        assert(doubled == 10);
+
+        // Feature sets: flags after the directive.
+        #asm AVX, AVX2 {
+        }
     }
 }

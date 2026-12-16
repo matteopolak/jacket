@@ -1,4 +1,4 @@
-// test: skip_on(.WASM, reason = "needs a native window, and Window_Type has no wasm target") serial
+// test: skip_on(.ANDROID, .WASM, reason = "needs a native window, and Window_Type has no wasm target") serial
 // High-DPI drawing: the window reports its pixel scale, the viewport covers the whole framebuffer while
 // the application keeps drawing in window units, and linear filtering blends a magnified texture.
 #import "Basic";

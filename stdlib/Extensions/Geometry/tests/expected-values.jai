@@ -7,6 +7,7 @@
 #import "Math";
 Env_Output :: #import "Extensions/Environment";
 Env_Output_File :: #import "File";
+
 #insert #run Env_Output_File.read_entire_file(Env_Output.output_path("geometry-conformance/expected.jai"));
 
 v3 :: (a: [3] float64) -> Vec3 {

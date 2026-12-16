@@ -24,15 +24,15 @@ Compile-time execution uses the Jai calling convention. It relies on ordinary co
 
 ## Evaluation of expressions
 
-By default, the compiler evaluates expressions during compilation. An expression free of side effects and independent of runtime inputs may be computed by the compiler, with its result placed in the program. Conditions resolved during compilation have no runtime cost. The example below shows a call to `factorial(5)` that is evaluated before the linker runs. [@hn-2022-11-23-porting-58k-lines-d-c-jai-33722903] [@tsoding-daily-2021-06-03-what-functions-actually-compile, 1:26:17] [@jblow-stream-2019-01-29-compiler-debugging-simplification-4, 0:32:04] [@wookash-podcast-2026-01-24-jonathan-blow-sips-golden-monkey-talks, 1:25:00]
+The compiler computes an expression that `#run` marks, and places the result in the program. Conditions resolved during compilation have no runtime cost. The example below shows a call to `factorial(5)` that is evaluated before the program is linked. [@hn-2022-11-23-porting-58k-lines-d-c-jai-33722903] [@tsoding-daily-2021-06-03-what-functions-actually-compile, 1:26:17] [@jblow-stream-2019-01-29-compiler-debugging-simplification-4, 0:32:04] [@wookash-podcast-2026-01-24-jonathan-blow-sips-golden-monkey-talks, 1:25:00]
 
 ```jai
-factorial(5)
+#run factorial(5)
 ```
 
 ## Directives and text substitution
 
-The `running at compile time` directive is not part of the language. There is no built-in way to substitute text at compile time. Code and files read while `#run` is processed may end up in the output binary. [@jblow-stream-2021-10-05-compiler-go-brrrrrrrr, 2:02:30] [@jblow-2017-02-07-compiler-debugging-x64-stuff-implicit-cast, 2:41:37] [@jblow-2022-12-21-programming-language-q-december-2022, 0:04:30]
+`#run` is the directive that runs code at compile time. Data that the code computes or reads from files is in the output binary only when the program uses the result, for example as a constant or a global initializer. [@jblow-stream-2021-10-05-compiler-go-brrrrrrrr, 2:02:30] [@jblow-2017-02-07-compiler-debugging-x64-stuff-implicit-cast, 2:41:37] [@jblow-2022-12-21-programming-language-q-december-2022, 0:04:30]
 
 ## Compile-time procedures
 
@@ -40,11 +40,11 @@ A value supplied as a type argument must be fixed during compilation, and a proc
 
 ### Runtime functions
 
-A runtime function is generated during compilation but executes only at runtime. The body of code given to a compile-time function can be inspected and changed. Generated compile-time procedures are placed in a scope, and the compiler offers no way to choose which scope. A runtime call to a compile-time procedure makes the compiler report a panic. [@software-unscripted-2025-11-15-jonathan-blow-programming-language-design, 0:21:35] [@jblow-stream-2019-09-04-4th-compily-compiler-programming-xkf9n3f5lby, 3:35:44] [@jblow-stream-2023-01-30-new-gameplay-code-stuff-megaspoilers, 1:17:51] [@jblow-2017-01-31-game-engine-programming-console-commands-cool, 2:37:35]
+A runtime function is generated during compilation but executes only at runtime. The body of code given to a compile-time function can be inspected and changed. Code added to the program with `add_build_string` goes to the top level of the program unless a scope is given. A call at run time to a routine that exists only inside the compiler stops the program with an error. [@software-unscripted-2025-11-15-jonathan-blow-programming-language-design, 0:21:35] [@jblow-stream-2019-09-04-4th-compily-compiler-programming-xkf9n3f5lby, 3:35:44] [@jblow-stream-2023-01-30-new-gameplay-code-stuff-megaspoilers, 1:17:51] [@jblow-2017-01-31-game-engine-programming-console-commands-cool, 2:37:35]
 
 ## Values returned from compile-time execution
 
-Values of integer, float, and enum kinds can be returned. A pointer to type information for a struct whose definition is incomplete can be returned. An array returned by compile-time execution is converted back into a syntax tree. Arrays whose elements are C-call procedures cannot be returned, and relative strings are not among the values compile-time execution can return. Compile-time programs accept arrays as input. [@jblow-stream-2021-05-25-editing-text-files-2, 1:03:16] [@jblow-2023-05-15-treemap-viewer-part-7-last, 0:25:08] [@jblow-stream-2023-01-31-compilermans, 2:12:38] [@jblow-stream-2021-05-25-editing-text-files-2, 1:37:00] [@jblow-2017-01-30-compiler-programming-crash-fix, 0:44:00] [@jblow-stream-2021-05-25-editing-text-files-2, 1:09:30]
+Values of integer, float, and enum kinds can be returned. Strings, types, structs and arrays can be returned too; the result is stored in the program as constant data. Arrays whose elements are C-call procedures cannot be returned, and relative strings are not among the values compile-time execution can return. Compile-time programs accept arrays as input. [@jblow-stream-2021-05-25-editing-text-files-2, 1:03:16] [@jblow-2023-05-15-treemap-viewer-part-7-last, 0:25:08] [@jblow-stream-2023-01-31-compilermans, 2:12:38] [@jblow-stream-2021-05-25-editing-text-files-2, 1:37:00] [@jblow-2017-01-30-compiler-programming-crash-fix, 0:44:00] [@jblow-stream-2021-05-25-editing-text-files-2, 1:09:30]
 
 ## Global state and data
 

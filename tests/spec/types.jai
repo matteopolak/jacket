@@ -55,6 +55,16 @@ which :: (x: float64) -> int {
     return 64;
 }
 
+// A type passed by value, an anonymous struct type among them.
+size_of_type :: (t: Type) -> s64 {
+    return (cast(*Type_Info) t).runtime_size;
+}
+
+// A parameter of type Any does not make the procedure polymorphic.
+is_int :: (value: Any) -> bool {
+    return value.type == type_info(int);
+}
+
 // A type computed during compilation.
 pick_type :: (wide: bool) -> Type {
     return ifx wide then s64 else s16;
@@ -87,6 +97,7 @@ main :: () {
 
     held := type_of(anonymous);
 
+    assert(size_of_type(type_of(anonymous)) == 8 && size_of_type(s16) == 2, "a type, an anonymous struct type included, is passed by value");
     assert(held != Type && (cast(*Type_Info) held).runtime_size == 8, "an anonymous struct type is a value");
 
     // Types at run time: no new types come into being, and values compare.
@@ -219,6 +230,10 @@ main :: () {
     assert(a1.type == type_info(int) && a2.type == type_info(string), "type information in any.type");
     assert((cast(*int) a1.value_pointer).* == 5 && (cast(*string) a2.value_pointer).* == "text", "the address of the value in value_pointer");
     assert(size_of(Any) == 16, "two pointers");
+    #assert type_of(a1.type) == *Type_Info && type_of(a1.value_pointer) == *void;
+    as_proc: (Any) -> bool = is_int;
+
+    assert(as_proc(3) && !as_proc("s") && as_proc(a1), "an Any parameter keeps one procedure, not one per type");
     from_float: Any = 2.5;
 
     assert(from_float.type.type == .FLOAT, "any holds floats too");

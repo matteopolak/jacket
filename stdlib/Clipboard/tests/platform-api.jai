@@ -1,4 +1,4 @@
-// test: skip_on(.WASM, reason = "Clipboard supports only macOS, Windows and Linux/X11") serial
+// test: skip_on(.ANDROID, .WASM, reason = "Clipboard supports only macOS, Windows and Linux/X11") serial
 #import "Basic";
 #import "Clipboard";
 

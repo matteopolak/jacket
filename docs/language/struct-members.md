@@ -24,21 +24,21 @@ Struct bodies may contain assignment statements. An assignment to a member writt
 
 ## Constant members
 
-A constant member takes no storage in a struct instance; its storage is global, so instances do not hold their own copy of it. A struct whose members are all `const` is accepted without an error. A reference to a non-constant member made with no instance is rejected by the compiler. [@jblow-stream-2019-09-04-learning-adts-clojure-transpiled-wasm-aws, 1:41:25] [@jblow-2016-03-17-demo-structs-parameters, 0:53:11] [@jblow-stream-2019-01-29-super-stream-sunday-compiler-debugging-1, 0:53:54] [@jblow-stream-2021-03-21-spooky-halloween-documentating-snacks-starring, 2:17:11]
+A constant member takes no storage in a struct instance; its storage is global, so instances do not hold their own copy of it. A struct whose members are all `const` is accepted without an error. Reading a non-constant member through the struct's name, with no instance, is rejected by the compiler; `type_of(Piece.rank)` is allowed because it asks only for the member's type. [@jblow-stream-2019-09-04-learning-adts-clojure-transpiled-wasm-aws, 1:41:25] [@jblow-2016-03-17-demo-structs-parameters, 0:53:11] [@jblow-stream-2019-01-29-super-stream-sunday-compiler-debugging-1, 0:53:54] [@jblow-stream-2021-03-21-spooky-halloween-documentating-snacks-starring, 2:17:11]
 
 ## Memory layout
 
 Members are laid out in memory following the order in which they are declared. Deleting an unused member can break code that depends on how the struct is arranged in memory. A deprecated member stays in the struct and enlarges it when the program runs. [@jblow-stream-2019-09-04-compiler-restructuration, 0:15:03] [@jblow-stream-2019-01-29-christmastream-compiler-programming-1, 8:40:08] [@jblow-stream-2019-09-04-game-development-do-list-infinity-minus-yzdqge3bg08, 2:28:01]
 
-A member whose size is zero, such as one of type `void` or a `[0]` array, may occupy no bytes. The line below uses `place` to specify the placement of the field `mi`. [@x-2026-08-13-2087703915341176917] [@valigo-2025-01-18-jai-game-tools-programming-windows-edition, 5:28:37]
+A member whose size is zero, such as one of type `void` or a `[0]` array, may occupy no bytes. `#overlay(name)` before a member makes it start at the same offset as the member `name`, so the two share storage; the older `#place` directive is deprecated in its favor. The line below overlays `mi` on `whole`. [@x-2026-08-13-2087703915341176917] [@valigo-2025-01-18-jai-game-tools-programming-windows-edition, 5:28:37]
 
 ```jai
-place mi;
+#overlay(whole) mi: u16;
 ```
 
 ## Member access
 
-The dot operator reaches members of a struct held through a pointer as well as members of a struct held directly, and pointers to structs are dereferenced automatically. Struct subscripting takes precedence, so `s.a[b]` subscripts the array field `a` of `s`. A struct member can be reached by its index. Fields of a struct can be iterated over. Accessing a member that the type does not define is an error reported by the compiler. [@the-audio-programmer-2023-04-17-chowdsp-coding-livestream-9-jai-real, 1:23:26] [@jblow-stream-2025-02-27-we-have-been-kicking-compiler-butt, 0:22:06] [@jblow-2024-01-26-discussion-casey-muratori-about-how-easy, 0:55:35] [@x-2019-11-04-1191276319297830913] [@jblow-stream-2021-08-26-juicing-2, 4:07:58] [@jblow-2023-05-15-treemap-viewer-part-3, 0:01:41]
+The dot operator reaches members of a struct held through a pointer as well as members of a struct held directly, and pointers to structs are dereferenced automatically. Struct subscripting takes precedence, so `s.a[b]` subscripts the array field `a` of `s`. A struct's type information lists its members, and each can be reached by its index. Fields of a struct can be iterated over. Accessing a member that the type does not define is an error reported by the compiler. [@the-audio-programmer-2023-04-17-chowdsp-coding-livestream-9-jai-real, 1:23:26] [@jblow-stream-2025-02-27-we-have-been-kicking-compiler-butt, 0:22:06] [@jblow-2024-01-26-discussion-casey-muratori-about-how-easy, 0:55:35] [@x-2019-11-04-1191276319297830913] [@jblow-stream-2021-08-26-juicing-2, 4:07:58] [@jblow-2023-05-15-treemap-viewer-part-3, 0:01:41]
 
 ## Pointers to structs
 

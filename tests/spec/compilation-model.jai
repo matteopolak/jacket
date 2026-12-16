@@ -59,6 +59,16 @@ called_before_a_metaprogram_adds_it :: () -> int {
 
 #run add_build_string("added_by_string :: () -> int { return 21; }", -1);
 
+// A generic procedure is checked where it is used, so a flaw in its body appears at a use and not before.
+never_used_generic :: (value: $T) {
+    value.no_such_member();
+}
+
+// The default metaprogram checks calls that give a format fewer arguments than it names; this is a warning.
+too_few_arguments :: () -> string {
+    return tprint("% %", 1);
+}
+
 // The compiler runs the default metaprogram under every compile: the workspace has the options it set.
 #run {
     options := get_build_options();
@@ -106,3 +116,4 @@ JAI
 }
 
 // test.interpreter_only: true
+// test.warning_contains: "incorrect number of arguments supplied to `tprint`"

@@ -184,6 +184,26 @@ vars! {
         default: "`lib/clang/<version>/lib/<triple>/libclang_rt.builtins.a` in the build's LLVM",
         summary: "The compiler-rt builtins a freestanding build links: one archive. Also the `-compiler_rt` flag.",
     }
+    ANDROID_NDK_HOME {
+        name: "ANDROID_NDK_HOME", group: Settings, readers: [Jaic, Jacket],
+        default: "`ANDROID_NDK_ROOT`, else no NDK: an Android build stops and says how to get one",
+        summary: "The root folder of the Android NDK (the one with `toolchains/llvm`), whose clang and lld link programs built for Android.",
+    }
+    ANDROID_NDK_ROOT {
+        name: "ANDROID_NDK_ROOT", group: Settings, readers: [Jaic, Jacket],
+        default: "unset",
+        summary: "The older name of `ANDROID_NDK_HOME`, read when that one is not set.",
+    }
+    ANDROID_HOME {
+        name: "ANDROID_HOME", group: Settings, readers: [Jacket],
+        default: "`ANDROID_SDK_ROOT`, else no SDK: `jacket build --target android` stops and says how to get one",
+        summary: "The Android SDK folder (the one with `build-tools` and `platforms`), whose `aapt2`, `zipalign` and `apksigner` package an APK.",
+    }
+    ANDROID_SDK_ROOT {
+        name: "ANDROID_SDK_ROOT", group: Settings, readers: [Jacket],
+        default: "unset",
+        summary: "The older name of `ANDROID_HOME`, read when that one is not set.",
+    }
     MEMORY_LIMIT {
         name: "JAIC_MEMORY_LIMIT", group: Settings, readers: [Jaic],
         default: "unset: the program's own `malloc` calls stop at the machine's physical memory",

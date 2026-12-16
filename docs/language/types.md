@@ -120,7 +120,7 @@ value : bool = 0;
 
 ## any
 
-A value whose type is unknown until run time can be stored in `any`. A single `any` can hold a string as well as values of other types. Its type information is stored in `any.type`, and the address of its value is stored in `any.value`. [@jblow-stream-2019-01-29-demo-implicit-polymorphism-stronger-type-info, 0:24:54] [@tsoding-daily-2026-06-11-stealing-ideas-from-nixos, 0:10:22] [@tsoding-daily-2026-06-11-stealing-ideas-from-nixos, 0:11:46] [@jblow-2015-05-08-replacing-printf-part-3, 1:39:35]
+A value whose type is unknown until run time can be stored in `any`. A single `any` can hold a string as well as values of other types. Its type information is stored in `any.type`, and the address of its value is stored in `any.value_pointer`. [@jblow-stream-2019-01-29-demo-implicit-polymorphism-stronger-type-info, 0:24:54] [@tsoding-daily-2026-06-11-stealing-ideas-from-nixos, 0:10:22] [@tsoding-daily-2026-06-11-stealing-ideas-from-nixos, 0:11:46] [@jblow-2015-05-08-replacing-printf-part-3, 1:39:35]
 
 The compiler treats `any` as a struct with special handling. Any value converts implicitly to `any`, and the first field holds a pointer to type information while the second is an untyped pointer to the data. [@jblow-stream-2020-12-03-compiler-bug-fixin-maybe-string-surgery, 0:50:50] [@jblow-2015-02-12-demo-run-time-compile-time-type, 0:12:48] [@jblow-2015-02-12-demo-run-time-compile-time-type, 0:12:34]
 
@@ -130,7 +130,7 @@ In embedded builds without run-time type information, the type information carri
 
 ## optional
 
-Given a `Code` argument, `optional` produces a result whose type is the type of that argument. The example below shows the signature of `optional`, whose result type is `code.type`. [@reddit-2026-07-20-optional-chaining-jai-1v1ljmd]
+`optional` is not predefined: naming it without a declaration is an unknown identifier. A program can write such a helper itself; given a `Code` argument, it produces a result whose type is the type of that argument. The example below shows the signature of `optional`, whose result type is `code.type`. [@reddit-2026-07-20-optional-chaining-jai-1v1ljmd]
 
 ```jai
 optional :: ($code: Code) -> code.type

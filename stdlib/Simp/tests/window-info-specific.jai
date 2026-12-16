@@ -1,4 +1,4 @@
-// test: skip_on(.WASM, reason = "needs Window_Creation, which has no wasm target") serial
+// test: skip_on(.ANDROID, .WASM, reason = "needs Window_Creation, which has no wasm target") serial
 // `Window_Info.specific` holds what the window's platform draws with: the GLX window on Linux, the device context
 // on Windows. Both are set once the window has been drawn into, and a window drawn into later has its own.
 #import "Basic";

@@ -14,6 +14,12 @@ Piece :: struct {
     rank: int = 3;
 }
 
+// Struct body assignment: a statement in the body overrides the member's default.
+Overridden :: struct {
+    level := 1;
+    level = 5;
+}
+
 // Constant members take no storage in instances.
 Sized :: struct {
     LIMIT :: 40;
@@ -32,6 +38,12 @@ Ordered :: struct {
     b: u8;
     nothing: [0] u8;
     c: u8;
+}
+
+// Members can share storage with an earlier one through `#overlay`.
+Shared :: struct {
+    whole: u32;
+    #overlay(whole) low: u16;
 }
 
 // Member access: subscripting binds to the member first.
@@ -89,10 +101,15 @@ main :: () {
 
     assert(!q.first_move && q.rank == 3, "a literal overrides one default and keeps the rest");
 
+    // Struct body assignment.
+    ov: Overridden;
+    assert(ov.level == 5, "an assignment in the struct body overrides the default");
+
     // Constant members.
     assert(Sized.LIMIT == 40 && Sized.NAME == "sized", "constant members are reached through the type");
     assert(size_of(Sized) == 4, "constant members take no storage");
     assert(All_Constants.A + All_Constants.B == 3, "a struct of only constants is accepted");
+    #assert type_of(Piece.rank) == int;
     sz: Sized;
 
     assert(sz.LIMIT == 40, "a constant is also reachable through an instance");
@@ -103,6 +120,12 @@ main :: () {
     assert(info.members[0].offset_in_bytes == 0 && info.members[1].offset_in_bytes == 1, "declaration order");
     assert(info.members[3].offset_in_bytes == info.members[2].offset_in_bytes, "a zero-size member takes no bytes");
     assert(size_of(Ordered) == 3 && size_of([0] u8) == 0, "zero-size members add nothing to the size");
+
+    // #overlay shares storage.
+    sh: Shared;
+    sh.whole = 0x0001_0002;
+
+    assert(size_of(Shared) == 4 && sh.low == 2, "an overlaid member starts at the same offset");
 
     // Member access through a pointer or directly; the pointer is dereferenced automatically.
     t: Table;
@@ -122,6 +145,7 @@ main :: () {
     for type_info(Table).members array_add(*names, it.name);
 
     assert(names.count == 2 && names[0] == "cells" && names[1] == "count", "fields are iterable");
+    assert(type_info(Table).members[1].name == "count", "a member is reached by its index in the type information");
 
     // Pointers to structs.
     c := Child.{ id = 11 };

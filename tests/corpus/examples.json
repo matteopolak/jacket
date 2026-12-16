@@ -392,6 +392,20 @@
       "args": []
     },
     {
+      "id": "android-hello",
+      "bundle": false,
+      "directory": "examples/android-hello",
+      "main": "main.jai",
+      "title": "Android hello",
+      "summary": "A native activity that logs one line to logcat; build it with jacket build --target android (Android only).",
+      "mode": "check",
+      "args": [
+        "-os",
+        "android"
+      ],
+      "stdout_contains": []
+    },
+    {
       "id": "chat",
       "directory": "examples/chat",
       "main": "main.jai",

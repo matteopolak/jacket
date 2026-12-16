@@ -32,6 +32,8 @@
 // assert(reader_release_channel(*reader));
 // ```
 
+// test: skip_on(.ANDROID, reason = "Shared_Memory_Channel has no Android shared-memory mapping")
+
 #assert OS == .MACOS || OS == .LINUX || OS == .WINDOWS, "Shared_Memory_Channel requires native shared-memory mappings";
 
 #load "channel-types.jai";

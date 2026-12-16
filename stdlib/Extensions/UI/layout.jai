@@ -1,52 +1,21 @@
-// Layout: one measure pass (children's natural sizes, bottom up) and one arrange pass (rectangles,
-// top down). Rows and columns share leftover space by `grow`; scroll containers give their content
-// room to be larger than the viewport and shift it by the scroll offset.
+// Layout: measure bottom up, arrange top down, and only where something changed.
+//
+// A node is measured when its own size inputs changed (`measure_dirty`) or a child's size did. A
+// node places its children again when its own rectangle changed, its children changed size or were
+// added or removed, or its style changed. Everything else keeps the rectangle it has.
 
-// Measure and arrange the whole tree for the window's size. `end_frame` calls it; call it again
-// only after changing a node by hand.
-//
-// - ui: the UI whose tree to lay out.
-//
-// ```jai
-// ui := headless(.{ width = 200, height = 100 });
-// defer free(*ui);
-// push_ui(*ui);
-// begin_frame(*ui);
-// button("OK");
-// while ui.stack.count > 1 end_container(*ui);
-// layout_tree(*ui); // end_frame does this for you
-// pop_ui();
-// assert(find_label(*ui, "OK").rect.w > 0);
-// ```
+#scope_module
+
 layout_tree :: (ui: *UI_State) {
+    if !ui.layout_pending return;
+
     root := ui.root;
+    window := UI_Rect.{ 0, 0, ui.size.x, ui.size.y };
 
     measure(ui, root);
-    root.rect = .{ 0, 0, ui.size.x, ui.size.y };
-    root.clip = root.rect;
-    arrange_children(ui, root);
-}
 
-// A focusable widget with no room is reported once: it cannot be seen or clicked, and nothing else says why. The usual cause is
-// a column or row that is not given `grow`, so its children get only their natural size and a widget that has none (a text
-// editor) gets nothing. Called by `end_frame` when `DEBUG_WARNINGS` is on.
-//
-// - ui: the UI whose nodes to check.
-warn_zero_size_focusables :: (ui: *UI_State) {
-    for node: ui.nodes {
-        if !node.focusable || node.warned_zero_size continue;
-        if node.rect.w > 0 && node.rect.h > 0 continue;
-
-        node.warned_zero_size = true;
-
-        name := tprint("%", node.role);
-        if node.label.count name = tprint("% \"%\"", name, node.label);
-        if node.key_name.count name = tprint("% (key %)", name, node.key_name);
-
-        message := tprint("UI: the focusable % has a zero-size rect (% x %), so it cannot be seen, clicked or focused; give the column or row around it `grow`, or the widget a size\n", name, node.rect.w, node.rect.h);
-
-        context.logger(message, context.logger_data, Log_Info.{ common_flags = .WARNING });
-    }
+    arrange(ui, root, window, window);
+    ui.layout_pending = false;
 }
 
 #scope_file
@@ -59,7 +28,54 @@ pad_y :: (style: Node_Style) -> float {
     return 2 * (style.padding + style.padding_y);
 }
 
-measure :: (ui: *UI_State, node: *Node) {
+// The nodes the container lays out: its children, with fragments replaced by theirs.
+children_of :: (node: *Node) -> [] *Node {
+    if node.layout_children_stale {
+        array_reset(*node.layout_children);
+        collect_children(node, *node.layout_children);
+        node.layout_children_stale = false;
+    }
+
+    return node.layout_children;
+}
+
+collect_children :: (node: *Node, into: *[..] *Node) {
+    for node.children {
+        if it.kind == .FRAGMENT collect_children(it, into);
+        else array_add(into, it);
+    }
+}
+
+// Returns whether the node's natural size changed.
+measure :: (ui: *UI_State, node: *Node) -> bool {
+    if !node.measure_dirty && !node.sub_measure return false;
+
+    children_changed := false;
+
+    if node.kind == .CONTAINER {
+        for children_of(node) {
+            if measure(ui, it) children_changed = true;
+        }
+    }
+
+    changed := false;
+
+    if node.measure_dirty || children_changed {
+        old := node.natural;
+        node.natural = natural_size(ui, node);
+        changed = old.x != node.natural.x || old.y != node.natural.y;
+        ui.stats.nodes_measured += 1;
+
+        if children_changed mark_arrange(node);
+    }
+
+    node.measure_dirty = false;
+    node.sub_measure = false;
+
+    return changed;
+}
+
+natural_size :: (ui: *UI_State, node: *Node) -> Vector2 {
     style := node.style;
     size := Vector2.{ 0, 0 };
 
@@ -69,25 +85,34 @@ measure :: (ui: *UI_State, node: *Node) {
         size.y = metrics.line_height + pad_y(style);
     } else if node.kind == .LEAF {
         size = node.paint_size;
-    } else {
-        for node.children measure(ui, it);
 
-        count := node.children.count;
+        if node.measure {
+            if !node.measure_watch {
+                node.measure_watch = create_watch(node, (node: *Node) { invalidate_measure(node); });
+            }
+
+            watch_begin(node.measure_watch);
+            size = node.measure(ui, node);
+            watch_end(node.measure_watch);
+        }
+    } else if node.kind == .CONTAINER {
+        children := children_of(node);
+        count := children.count;
 
         if node.axis == .STACK {
-            for node.children {
+            for children {
                 size.x = max(size.x, it.natural.x);
                 size.y = max(size.y, it.natural.y);
             }
         } else if node.axis == .HORIZONTAL {
-            for node.children {
+            for children {
                 size.x += it.natural.x;
                 size.y = max(size.y, it.natural.y);
             }
 
             if count > 1 size.x += style.gap * (count - 1);
         } else {
-            for node.children {
+            for children {
                 size.y += it.natural.y;
                 size.x = max(size.x, it.natural.x);
             }
@@ -95,7 +120,6 @@ measure :: (ui: *UI_State, node: *Node) {
             if count > 1 size.y += style.gap * (count - 1);
         }
 
-        // A scroll container is as large as its content, but never forces its parent to be.
         node.content = size;
 
         if node.scrolls {
@@ -112,7 +136,8 @@ measure :: (ui: *UI_State, node: *Node) {
 
     size.x = max(size.x, style.min_width);
     size.y = max(size.y, style.min_height);
-    node.natural = size;
+
+    return size;
 }
 
 main_size :: (axis: Layout_Axis, v: Vector2) -> float {
@@ -125,16 +150,59 @@ cross_size :: (axis: Layout_Axis, v: Vector2) -> float {
     return v.x;
 }
 
-// Place `node` at `rect`, clipped to `clip`, then its children.
+// Give `node` its rectangle. Does nothing when the rectangle and the clip are the ones it has and
+// nothing below it changed.
 arrange :: (ui: *UI_State, node: *Node, rect: UI_Rect, clip: UI_Rect) {
+    visible := intersect(rect, clip);
+    moved := !same_rect(rect, node.rect) || !same_rect(visible, node.clip);
+
+    if !moved && !node.arrange_dirty && !node.sub_arrange return;
+
     node.rect = rect;
-    node.clip = intersect(rect, clip);
-    arrange_children(ui, node);
+    node.clip = visible;
+
+    if moved || node.arrange_dirty invalidate_paint(node);
+
+    if moved || node.arrange_dirty {
+        ui.stats.nodes_arranged += 1;
+        #if DEBUG_WARNINGS warn_zero_size(node);
+        arrange_children(ui, node);
+    } else {
+        // Only a descendant needs placing: visit the children that say so.
+        child_clip := child_clip_of(node);
+
+        for children_of(node) {
+            if it.arrange_dirty || it.sub_arrange arrange(ui, it, it.rect, child_clip);
+        }
+    }
+
+    node.arrange_dirty = false;
+    node.sub_arrange = false;
+}
+
+child_clip_of :: (node: *Node) -> UI_Rect {
+    if node.style.clip || node.scrolls return intersect(node.rect, node.clip);
+    return node.clip;
+}
+
+warn_zero_size :: (node: *Node) {
+    if !node.focusable || node.warned_zero_size return;
+    if node.rect.w > 0 && node.rect.h > 0 return;
+
+    node.warned_zero_size = true;
+
+    name := tprint("%", node.role);
+    if node.label.count name = tprint("% \"%\"", name, node.label);
+
+    message := tprint("UI: the focusable % has a zero-size rect (% x %), so it cannot be seen, clicked or focused; give the column or row around it `grow`, or the widget a size\n", name, node.rect.w, node.rect.h);
+
+    context.logger(message, context.logger_data, Log_Info.{ common_flags = .WARNING });
 }
 
 arrange_children :: (ui: *UI_State, node: *Node) {
     style := node.style;
-    count := node.children.count;
+    children := children_of(node);
+    count := children.count;
 
     if !count return;
 
@@ -142,12 +210,10 @@ arrange_children :: (ui: *UI_State, node: *Node) {
     pad_top := style.padding + style.padding_y;
     inner := UI_Rect.{ node.rect.x + pad_left, node.rect.y + pad_top, max(node.rect.w - pad_x(style), 0), max(node.rect.h - pad_y(style), 0) };
 
-    child_clip := node.clip;
-
-    if style.clip || node.scrolls child_clip = intersect(inner_clip(node), node.clip);
+    child_clip := child_clip_of(node);
 
     if node.axis == .STACK {
-        for child: node.children {
+        for child: children {
             rect := inner;
             if style.align != .STRETCH rect = aligned_in(inner, child.natural, style.align, style.align);
             arrange(ui, child, rect, child_clip);
@@ -158,7 +224,6 @@ arrange_children :: (ui: *UI_State, node: *Node) {
 
     horizontal := node.axis == .HORIZONTAL;
 
-    // A scroll container lays children out in a space as large as its content.
     space := inner;
     scroll_offset := 0.0;
 
@@ -185,7 +250,7 @@ arrange_children :: (ui: *UI_State, node: *Node) {
     total_natural := 0.0;
     total_grow := 0.0;
 
-    for node.children {
+    for children {
         total_natural += main_size(node.axis, it.natural);
         total_grow += it.style.grow;
     }
@@ -206,14 +271,13 @@ arrange_children :: (ui: *UI_State, node: *Node) {
 
     position := ifx horizontal then space.x + offset else space.y + offset;
 
-    for child: node.children {
+    for child: children {
         main := main_size(node.axis, child.natural);
 
         if free > 0 && total_grow > 0 && child.style.grow > 0 {
             main += free * child.style.grow / total_grow;
         }
 
-        // Overflowing content shrinks the children that asked to grow.
         if free < 0 && child.style.grow > 0 && total_grow > 0 {
             main = max(main + free * child.style.grow / total_grow, 0);
         }
@@ -242,11 +306,6 @@ arrange_children :: (ui: *UI_State, node: *Node) {
     }
 }
 
-inner_clip :: (node: *Node) -> UI_Rect {
-    return node.rect;
-}
-
-// A rectangle of `size` placed inside `outer` with the given alignments.
 aligned_in :: (outer: UI_Rect, size: Vector2, horizontal: Layout_Align, vertical: Layout_Align) -> UI_Rect {
     rect := UI_Rect.{ outer.x, outer.y, size.x, size.y };
 

@@ -2,6 +2,7 @@
 #import "Basic";
 #import "String";
 #import "File";
+#import "Math";
 Images :: #import "Extensions/Image";
 #import "Extensions/UI";
 Args :: #import "Extensions/Args";
@@ -27,13 +28,26 @@ HELP :: Args.Help(Cli).{
     search = "Initial case-sensitive zone name filter",
 };
 
+// The trace and the search text are plain data; everything the view changes is a signal, created
+// by `build` and read by the widgets that show it.
 App :: struct {
     trace: Trace.Trace;
-    selected: s64;
-    baseline: s64;
-    column: Model.Sort_Column = .TOTAL;
-    descending: bool = true;
     search: Text_Edit;
+
+    // Where the view starts, from the command line.
+    first_selected: s64;
+    first_baseline: s64;
+    first_search: string;
+
+    selected: *Signal(s64);
+    baseline: *Signal(s64);
+    column: *Signal(Model.Sort_Column);
+    descending: *Signal(bool);
+    search_version: *Signal(int); // bumped when the search text changes
+
+    // The table's rows: refilled by one effect when its inputs change; `rows_version` tells `each`.
+    rows: [..] Table_Row;
+    rows_version: *Signal(int);
 }
 
 #load "view.jai";
@@ -55,7 +69,7 @@ main :: () {
         exit(2);
     }
 
-    app := App.{ trace = trace, selected = cli.selected, baseline = cli.compare };
+    app := App.{ trace = trace, first_selected = cli.selected, first_baseline = cli.compare };
     app.search.single_line = true;
     set_contents(*app.search, cli.search);
     defer free(*app.search);

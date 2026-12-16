@@ -75,8 +75,14 @@ main :: () {
     fixed.items = .[1.5, 2];
     assert(sum_pair(fixed) == 3.5);
 
-    // not yet: `#bake_values` is not a directive (`#bake_arguments` bakes values the same way), so this
-    // check stays a comment because the block would not parse:
-    //     muller_by_value :: #bake_values multiplier(b = -9);
-    //     assert(muller_by_value(2) == -18);
+    // Partial struct bake: the arguments left over are given afterwards.
+    Three :: #bake_constants Pair(N = 3);
+    three: Three(float);
+
+    three.items = .[1, 2, 3.5];
+    assert(three.items.count == 3 && sum_pair(three) == 6.5);
+
+    // An expression that evaluates to a constant can be baked.
+    sum_ten :: #bake_arguments proc(x = 3 + 2 * 3);
+    assert(sum_ten(1) == 91);
 }

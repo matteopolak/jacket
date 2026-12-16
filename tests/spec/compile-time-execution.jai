@@ -324,6 +324,14 @@ pick_shade :: () -> Shade {
 
 SHADE :: #run pick_shade();
 
+// A procedure may require that an argument is fixed at compile time.
+bits_in :: ($N: int) -> int {
+    storage: [N] u8;
+    return storage.count;
+}
+
+BITS :: #run bits_in(6);
+
 HALF :: #run -> float64 {
     return 0.5;
 };
@@ -428,6 +436,9 @@ main :: () {
     assert(SIZE_AT_COMPILE_TIME == size_of(Sized));
     assert(TOTAL == 10 && type_of(NARROW) == Type && NARROW == u8);
     assert(SHADE == .LIGHT && HALF == 0.5);
+
+    // A compile-time argument is fixed by the call; the same procedure also runs at run time.
+    assert(BITS == 6 && bits_in(3) == 3);
 }
 
 // test.unsupported_modes: ["wasm-interp", "wasm-native"]

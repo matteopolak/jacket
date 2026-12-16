@@ -4,14 +4,11 @@
     #import "Extensions/UI";
     #import "Extensions/Testing";
 
-    build_local_marks :: (edit: *Text_Edit) {
-        marks := Text_Mark.[.{ start = 0, end = 3, color = rgb(231, 17, 44) }];
-        for column(.{ grow = 1 }) text_editor(edit, .{ marks = marks });
-        // The declaration is complete: later reuse of the caller's memory cannot change paint.
-        marks[0].color = rgb(12, 34, 56);
+    build_editor :: (edit: *Text_Edit) {
+        for column(.{ grow = 1 }) text_editor(edit);
     }
 
-    editor_marks_are_retained_for_painting :: () {
+    set_marks_copies_the_marks_for_painting :: () {
         ui := headless(.{ width = 200, height = 100 });
 
         defer free(*ui);
@@ -19,7 +16,14 @@
 
         defer free(*edit);
         set_contents(*edit, "abc");
-        frame(*ui, *edit, build_local_marks);
+        mount(*ui, *edit, build_editor);
+
+        marks := Text_Mark.[.{ start = 0, end = 3, color = rgb(231, 17, 44) }];
+        set_marks(*edit, marks);
+
+        // The marks are copied: later reuse of the caller's memory cannot change paint.
+        marks[0].color = rgb(12, 34, 56);
+        frame(*ui);
         found := false;
         for ui.draw.cmds if it.kind == .RECT && it.color == rgb(231, 17, 44) found = true;
 

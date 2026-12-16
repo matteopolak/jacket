@@ -58,6 +58,22 @@ With_Field :: struct {
     last: int;
 }
 
+// A static if may insert an overload into a data scope.
+With_Overload :: struct {
+    pick :: (a: int) -> int {
+        return 1;
+    }
+
+    #if true {
+        pick :: (a: float) -> int {
+            return 2;
+        }
+    }
+}
+
+// A symbol referenced inside a static if is looked up outward through the enclosing scopes.
+OUTER_LIMIT :: 5;
+
 // Evaluation: per instantiation of a polymorphic procedure and of a polymorphic struct.
 size_name :: (x: $T) -> string {
     #if size_of(T) == 1 {
@@ -85,6 +101,10 @@ excluded :: () -> int {
     #if 1 == 2 {
         x: Type_That_Is_Missing;
         x.nothing = missing_procedure();
+    }
+
+    #if false {
+        #asm { not_an_instruction rax, rbx, 9; }
     }
 
     return 3;
@@ -118,6 +138,12 @@ main :: () {
     assert(w.added == 5 && !#exists(w.removed) && size_of(With_Field) == 24, "a static if inside a struct adds a field in place");
     assert(type_info(With_Field).members[1].name == "added", "at its lexical position");
 
+    assert(With_Overload.pick(1) == 1 && With_Overload.pick(1.0) == 2, "an overload inserted into a data scope");
+
+    #if true {
+        assert(OUTER_LIMIT == 5 && count == 4, "names are found outward from inside a static if");
+    }
+
     // Evaluation: once per instantiation.
     assert(size_name(cast(u8) 1) == "byte" && size_name(1) == "word" && size_name(cast(s16) 1) == "other", "static if per procedure instantiation");
     bs: Box(string);
@@ -126,7 +152,7 @@ main :: () {
     assert(bs.is_text && size_of(Box(string)) == 24 && size_of(Box(int)) == 8, "static if per struct instantiation");
 
     // Restrictions.
-    assert(excluded() == 3, "excluded code need not type-check");
+    assert(excluded() == 3, "excluded code need not type-check, nor assemble");
 
     print("ok\n");
 }

@@ -24,10 +24,10 @@ for foo: VALUES { ... }
 
 ## Loop body insertion
 
-The expanded body becomes code that is part of the loop, rather than the result of an automatic function call. A `for_expansion` macro inserts its loop body with `#insert body()`, which also invokes that body. [@jblow-stream-2020-12-03-programming-compiler-bugs-then-maybe-game, 4:12:02] [@jblow-stream-2019-09-04-compiler-pro-gramming, 3:03:14]
+The expanded body becomes code that is part of the loop, rather than the result of an automatic function call. A `for_expansion` macro inserts its loop body with `#insert body;`. [@jblow-stream-2020-12-03-programming-compiler-bugs-then-maybe-game, 4:12:02] [@jblow-stream-2019-09-04-compiler-pro-gramming, 3:03:14]
 
 ```jai
-#insert body()
+#insert body;
 ```
 
 A `for` loop over a custom type is turned directly into the expansion, with no scope placed around the call. The expansion may also choose different generated code at compile time from a value passed to it. A for expansion copies the array when it is called. [@jblow-stream-2019-09-04-compiler-pro-gramming, 1:10:52] [@nuno-afonso-2020-01-29-joy-programming-jai-part-9-macros, 0:17:02] [@jblow-stream-2020-06-22-metaprogramming-soa-stuff, 2:58:54]
@@ -46,10 +46,10 @@ it_index := base_index + i;
 
 ## Loop controls
 
-Code in a `for_expansion` that contains no loop and does not map the loop controls can cause an infinite loop. Replacements for loop controls are passed to `#insert body` as named arguments. [@jblow-stream-2021-07-30-harvey-dent-can-we-trust-him, 2:05:25] [@jblow-stream-2019-09-04-compiler-pro-gramming, 5:09:47]
+Code in a `for_expansion` that contains no loop and does not map the loop controls can cause an infinite loop. Replacements for loop controls are passed to `#insert` as named arguments, written in parentheses before the code value. [@jblow-stream-2021-07-30-harvey-dent-can-we-trust-him, 2:05:25] [@jblow-stream-2019-09-04-compiler-pro-gramming, 5:09:47]
 
 ```jai
-#insert body(break=(break bucket;), remove={bucket.occupied[i]=false; bucket.count-=1;});
+#insert (break = {break bucket;}, remove = {bucket.occupied[i]=false; bucket.count-=1;}) body;
 ```
 
 ## Joint children

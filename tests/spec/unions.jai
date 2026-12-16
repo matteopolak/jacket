@@ -138,6 +138,12 @@ main :: () {
     init := Bits.{ f = 1.0 };
 
     assert(init.i == 1065353216, "a literal that initializes one member");
+    first := Bits.{ 7 };
+
+    assert(first.i == 7, "a positional literal sets the first member");
+    one_byte := Mixed.{ small = 9 };
+
+    assert(one_byte.small == 9 && one_byte.big[1] == 0 && one_byte.wide == 9, "the other members see the same storage");
 
     // Tagged unions: represented as a struct; the tag is its first member.
     info := type_info(Item);

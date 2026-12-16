@@ -5,6 +5,11 @@
 // Foreign libraries: a library is declared at top level and foreign procedures name it.
 libc :: #system_library "libc";
 
+// #library names a library shipped with the code; a foreign procedure can name it as well.
+libc_shipped :: #library "libc";
+
+strlen_shipped :: (s: *u8) -> u64 #foreign libc_shipped "strlen";
+
 strlen :: (s: *u8) -> u64 #foreign libc;
 labs :: (x: s64) -> s64 #foreign libc;
 qsort :: (base: *void, count: u64, size: u64, compare: (*void, *void) -> s32 #c_call) #foreign libc;
@@ -37,6 +42,7 @@ from_c_with_context :: () #c_call {
 main :: () {
     // A foreign procedure runs the C implementation.
     assert(strlen("hello".data) == 5);
+    assert(strlen_shipped("hello".data) == 5);
     assert(labs(-7) == 7 && labs(9) == 9);
 
     // A #c_call procedure is passed as a callback and called back from C.

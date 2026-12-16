@@ -1,29 +1,55 @@
 //! A call among many procedures of one name is matched against the few that can take its
 //! arguments, not against every one.
-use std::{fs, process::Command};
+use std::{
+    fs,
+    process::Command,
+    sync::atomic::{AtomicUsize, Ordering},
+};
+
+/// A folder name no other run of this process uses, since tests run in parallel.
+fn unique_dir(stem: &str) -> std::path::PathBuf {
+    static NEXT: AtomicUsize = AtomicUsize::new(0);
+
+    std::env::temp_dir().join(format!(
+        "{stem}-{}-{}",
+        std::process::id(),
+        NEXT.fetch_add(1, Ordering::Relaxed)
+    ))
+}
 
 /// Overload candidates matched while checking a program of `n` procedures named `area`, each
 /// taking its own struct, and one call to each. `extra` adds procedures of the same name that
 /// take other kinds of parameter, which a call cannot rule out by its argument's type.
 fn candidates(n: usize, extra: &str) -> u64 {
-    let dir = std::env::temp_dir().join(format!("overload-resolution-{}-{n}", std::process::id()));
+    candidates_after(n, extra, "", "")
+}
 
-    fs::create_dir_all(&dir).unwrap();
+/// [`candidates`] with `lead_param` written before each procedure's struct parameter and `lead_arg`
+/// before each call's struct argument, so the struct is not the first.
+fn candidates_after(n: usize, extra: &str, lead_param: &str, lead_arg: &str) -> u64 {
     let mut text = String::new();
 
     for i in 0..n {
         text += &format!("Kind_{i} :: struct {{ v: s64; }}\n");
-        text += &format!("area :: (x: Kind_{i}) -> s64 {{ return x.v + {i}; }}\n");
+        text += &format!("area :: ({lead_param}x: Kind_{i}) -> s64 {{ return x.v + {i}; }}\n");
     }
 
     text += extra;
     text += "main :: () {\n    total: s64;\n";
 
     for i in 0..n {
-        text += &format!("    total += area(Kind_{i}.{{ v = {i} }});\n");
+        text += &format!("    total += area({lead_arg}Kind_{i}.{{ v = {i} }});\n");
     }
 
     text += "}\n";
+    stat_of(&text, "overload-candidates")
+}
+
+/// The `jaic-stat: <name>` count of `-check` on a program written as `text`.
+fn stat_of(text: &str, name: &str) -> u64 {
+    let dir = unique_dir("overload-resolution");
+
+    fs::create_dir_all(&dir).unwrap();
     fs::write(dir.join("main.jai"), text).unwrap();
 
     let output = Command::new(env!("CARGO_BIN_EXE_jaic"))
@@ -41,15 +67,23 @@ fn candidates(n: usize, extra: &str) -> u64 {
     assert!(output.status.success(), "{stderr}");
     stderr
         .lines()
-        .find_map(|line| line.strip_prefix("jaic-stat: overload-candidates "))
+        .find_map(|line| line.strip_prefix(&format!("jaic-stat: {name} ")))
         .and_then(|count| count.trim().parse().ok())
-        .unwrap_or_else(|| panic!("no `jaic-stat: overload-candidates` line in {stderr}"))
+        .unwrap_or_else(|| panic!("no `jaic-stat: {name}` line in {stderr}"))
 }
 
 #[test]
 fn a_call_is_not_matched_against_every_overload_of_its_name() {
     // Matching each call against each procedure would add 120 * 120 - 60 * 60 = 10,800 matches.
     let more = candidates(120, "") - candidates(60, "");
+
+    assert!(more < 8 * 60, "{more} more candidates for 60 more calls");
+}
+
+#[test]
+fn a_struct_argument_after_the_first_narrows_the_overloads_too() {
+    let more =
+        candidates_after(120, "", "n: s64, ", "1, ") - candidates_after(60, "", "n: s64, ", "1, ");
 
     assert!(more < 8 * 60, "{more} more candidates for 60 more calls");
 }
@@ -65,9 +99,65 @@ fn overloads_that_a_type_cannot_rule_out_are_still_tried() {
     assert!(more < 8 * 60, "{more} more candidates for 60 more calls");
 }
 
+/// `n` procedures named `emit`, each taking its own struct, and `calls` calls with a string
+/// literal that pass no `@Interpolates` parameter.
+fn emit_program(n: usize, calls: usize, note: bool) -> String {
+    let mut text = String::new();
+
+    for i in 0..n {
+        text += &format!("Kind_{i} :: struct {{ v: s64; }}\n");
+        text += &format!("emit :: (x: Kind_{i}, label: string) -> s64 {{ return x.v + {i}; }}\n");
+    }
+
+    if note {
+        text += "emit :: (x: string, label: string) -> s64 { return x.count; } @Interpolates(\"sql\")\n";
+    }
+
+    text += "main :: () {\n    total: s64;\n";
+
+    for i in 0..calls {
+        text += &format!(
+            "    total += emit(Kind_{}.{{ v = 1 }}, \"label\");\n",
+            i % n
+        );
+    }
+
+    text + "}\n"
+}
+
+#[test]
+fn declaring_one_more_overload_does_not_compare_it_with_every_earlier_one() {
+    // Comparing each new procedure with each earlier one would add 120 * 119 / 2 - 60 * 59 / 2 = 5,370.
+    let entries = |n| stat_of(&emit_program(n, 0, false), "redeclaration-entries");
+    let more = entries(120) - entries(60);
+
+    assert!(
+        more < 8 * 60,
+        "{more} more comparisons for 60 more procedures"
+    );
+}
+
+#[test]
+fn a_call_with_a_string_literal_does_not_look_at_every_overload_for_a_note() {
+    let probes = |n| stat_of(&emit_program(n, n, false), "interpolation-probes");
+    let more = probes(120) - probes(60);
+
+    assert!(more < 8 * 60, "{more} more probes for 60 more calls");
+}
+
+#[test]
+fn an_overload_with_an_interpolation_note_is_still_found_among_many() {
+    let probes = stat_of(&emit_program(40, 40, true), "interpolation-probes");
+
+    assert!(
+        probes >= 40,
+        "{probes} probes: the noted overload was never asked"
+    );
+}
+
 /// `jaic -check` of `main.jai` and `part.jai` (which `main.jai` loads) written beside each other.
 fn check_two_files(main: &str, part: &str) -> (bool, String) {
-    let dir = std::env::temp_dir().join(format!("overload-two-files-{}", std::process::id()));
+    let dir = unique_dir("overload-two-files");
 
     fs::create_dir_all(&dir).unwrap();
     fs::write(dir.join("main.jai"), main).unwrap();

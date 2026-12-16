@@ -10,8 +10,8 @@
     }
 
     squiggle_build :: (app: *Squiggle_App) {
-        marks := Text_Mark.[.{ start = 0, end = 3, color = rgb(231, 17, 44), underline = true }];
-        for column(.{ grow = 1 }) text_editor(*app.edit, .{ marks = marks });
+        set_marks(*app.edit, Text_Mark.[.{ start = 0, end = 3, color = rgb(231, 17, 44), underline = true }]);
+        for column(.{ grow = 1 }) text_editor(*app.edit);
     }
 
     diagnostic_underlines_draw_a_wave :: () {
@@ -22,7 +22,8 @@
         ui := headless(.{ width = 200, height = 100 });
 
         defer free(*ui);
-        frame(*ui, *app, squiggle_build);
+        mount(*ui, *app, squiggle_build);
+        frame(*ui);
         count := 0;
         low: float = 1000;
         high: float;

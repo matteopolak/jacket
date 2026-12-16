@@ -1,4 +1,4 @@
-// test: skip_on(.WASM, reason = "needs Window_Creation, which has no wasm target") serial
+// test: skip_on(.ANDROID, .WASM, reason = "needs Window_Creation, which has no wasm target") serial
 // `find_window_info` returns what Simp keeps for a window it has drawn into, and null for any other.
 #import "Basic";
 #import "Window_Creation";

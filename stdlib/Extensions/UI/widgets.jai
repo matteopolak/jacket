@@ -3,18 +3,22 @@
 // A container is declared with `for`: `for row(.{gap = 8}) { ... }` opens the row, runs the body
 // once and closes the row, also when the body `break`s. The body is ordinary code in the
 // caller's scope, so it can use the caller's locals without closures.
+//
+// Widgets are declared once, in the build procedure. What changes afterwards is bound to signals:
+// `label_with`, `bind` and the `Bool_Source` options read signals and update their node alone.
 
 // An open container, returned by `row`, `column` and the other containers so `for` can close it.
 //
 // ```jai
 // ui := headless();
 // defer free(*ui);
-// frame(*ui, *ui, (u: *UI_State) {
+// mount(*ui, *ui, (u: *UI_State) {
 //     for row(.{ gap = 8 }) {
 //         label("a");
 //         label("b");
 //     }
 // });
+// frame(*ui);
 // assert(find_label(*ui, "b") != null);
 // ```
 Widget_Container :: struct {
@@ -34,117 +38,120 @@ for_expansion :: (container: Widget_Container, body: Code, flags: For_Flags) #ex
 // A container that lays its children out left to right.
 //
 // - style: layout and paint options for the container.
-// - loc: the call site. It identifies the widget from one frame to the next, so leave the default.
 //
 // ```jai
 // ui := headless();
 // defer free(*ui);
-// frame(*ui, *ui, (u: *UI_State) {
+// mount(*ui, *ui, (u: *UI_State) {
 //     for row(.{ gap = 10 }) {
 //         label("left");
 //         label("right");
 //     }
 // });
+// frame(*ui);
 // assert(find_label(*ui, "right").rect.x > find_label(*ui, "left").rect.x);
 // ```
-row :: (style: Node_Style = .{}, loc := #caller_location) -> Widget_Container {
-    return .{ begin_container(.HORIZONTAL, .GROUP, style, loc) };
+row :: (style: Node_Style = .{}) -> Widget_Container {
+    return .{ begin_container(.HORIZONTAL, .GROUP, style) };
 }
 
 // A container that lays its children out top to bottom.
 //
 // - style: layout and paint options for the container.
-// - loc: the call site. It identifies the widget from one frame to the next, so leave the default.
 //
 // ```jai
 // ui := headless();
 // defer free(*ui);
-// frame(*ui, *ui, (u: *UI_State) {
+// mount(*ui, *ui, (u: *UI_State) {
 //     for column(.{ gap = 10 }) {
 //         label("top");
 //         label("bottom");
 //     }
 // });
+// frame(*ui);
 // assert(find_label(*ui, "bottom").rect.y > find_label(*ui, "top").rect.y);
 // ```
-column :: (style: Node_Style = .{}, loc := #caller_location) -> Widget_Container {
-    return .{ begin_container(.VERTICAL, .GROUP, style, loc) };
+column :: (style: Node_Style = .{}) -> Widget_Container {
+    return .{ begin_container(.VERTICAL, .GROUP, style) };
 }
 
 // A container whose children overlap, each filling it (or placed by `align`).
 //
 // - style: layout and paint options for the container.
-// - loc: the call site. It identifies the widget from one frame to the next, so leave the default.
 //
 // ```jai
 // ui := headless();
 // defer free(*ui);
-// frame(*ui, *ui, (u: *UI_State) {
-//     for stack() {
+// mount(*ui, *ui, (u: *UI_State) {
+//     for stack(.{ width = 100, height = 50 }) {
 //         label("under");
 //         label("over");
 //     }
 // });
-// assert(find_label(*ui, "under").rect.y == find_label(*ui, "over").rect.y);
+// frame(*ui);
+// assert(find_label(*ui, "over").rect.y == find_label(*ui, "under").rect.y);
 // ```
-stack :: (style: Node_Style = .{}, loc := #caller_location) -> Widget_Container {
-    return .{ begin_container(.STACK, .GROUP, style, loc) };
+stack :: (style: Node_Style = .{}) -> Widget_Container {
+    return .{ begin_container(.STACK, .GROUP, style) };
 }
 
-// A column on the theme's panel colour.
+// A column on the theme's surface colour. The colour follows the theme when it changes.
 //
-// - style: layout and paint options. A `background` set here replaces the panel colour.
-// - loc: the call site. It identifies the widget from one frame to the next, so leave the default.
+// - style: layout and paint options for the container.
 //
 // ```jai
 // ui := headless();
 // defer free(*ui);
-// frame(*ui, *ui, (u: *UI_State) {
-//     for panel(.{ padding = 12 }) {
-//         label("Settings");
+// mount(*ui, *ui, (u: *UI_State) {
+//     for panel(.{ padding = 8 }) {
+//         label("inside");
 //     }
 // });
-// assert(find_label(*ui, "Settings") != null);
+// frame(*ui);
+// assert(find_label(*ui, "inside").rect.x == 8);
 // ```
-panel :: (style: Node_Style = .{}, loc := #caller_location) -> Widget_Container {
-    s := style;
-    if s.background.w == 0 s.background = context.ui.theme.surface;
-    return .{ begin_container(.VERTICAL, .GROUP, s, loc) };
+panel :: (style: Node_Style = .{}) -> Widget_Container {
+    node := begin_container(.VERTICAL, .GROUP, style);
+
+    if style.background.w == 0 {
+        bind(node, node, (node: *Node, bound: *Node) {
+            s := node.style;
+            s.background = theme().surface;
+            set_style(node, s);
+        });
+    }
+
+    return .{ node };
 }
 
-// A column whose content scrolls vertically (horizontally with `axis = .HORIZONTAL`) when it is
-// larger than the space it is given. Give it `grow = 1` or a fixed size.
+// A container that clips its children and scrolls them with the wheel when they do not fit.
 //
 // - style: layout and paint options for the container.
-// - axis: the scrolling direction.
-// - loc: the call site. It identifies the widget from one frame to the next, so leave the default.
+// - axis: which way it scrolls.
 //
 // ```jai
-// ui := headless(.{ width = 200, height = 100 });
+// ui := headless();
 // defer free(*ui);
-// frame(*ui, *ui, (u: *UI_State) {
-//     for scroll(.{ height = 100 }) {
+// mount(*ui, *ui, (u: *UI_State) {
+//     for scroll(.{ height = 50 }) {
 //         for 0..19 label(tprint("line %", it));
 //     }
 // });
-// assert(find_role(*ui, .SCROLL) != null);
+// frame(*ui);
+// assert(find_role(*ui, .SCROLL).content.y > 50);
 // ```
-scroll :: (style: Node_Style = .{}, axis: Layout_Axis = .VERTICAL, loc := #caller_location) -> Widget_Container {
-    node := begin_container(axis, .SCROLL, style, loc);
+scroll :: (style: Node_Style = .{}, axis: Layout_Axis = .VERTICAL) -> Widget_Container {
+    node := begin_container(axis, .SCROLL, style);
     node.scrolls = true;
     node.pointer = true;
     return .{ node };
 }
 
-// Options for text: all optional.
+// What a text widget needs beyond its string.
 //
 // ```jai
-// ui := headless();
-// defer free(*ui);
-// frame(*ui, *ui, (u: *UI_State) {
-//     label("big and quiet", .{ size = 24, muted = true });
-// });
-// assert(find_role(*ui, .TEXT).text_style.size == 24);
+// options := Text_Options.{ size = 22, muted = true };
+// assert(options.grow == 0);
 // ```
 Text_Options :: struct {
     size: float; // points; 0 is the theme's size
@@ -157,41 +164,68 @@ Text_Options :: struct {
 
 // One line of text.
 //
-// - text: the text to show. It is copied for the frame.
-// - options: size, colour, font and spacing.
-// - loc: the call site. It identifies the widget from one frame to the next, so leave the default.
+// - text: the text. It is copied.
+// - options: size, colour and font.
 //
 // ```jai
 // ui := headless();
 // defer free(*ui);
-// frame(*ui, *ui, (u: *UI_State) {
+// mount(*ui, *ui, (u: *UI_State) {
 //     label("Hello");
 // });
-// assert(find_label(*ui, "Hello") != null);
+// frame(*ui);
+// assert(find_role(*ui, .TEXT).text == "Hello");
 // ```
-label :: (text: string, options: Text_Options = .{}, loc := #caller_location) -> *Node {
-    ui := context.ui;
+label :: (text: string, options: Text_Options = .{}) -> *Node {
     style: Node_Style;
     style.grow = options.grow;
     style.padding = options.padding;
 
-    node := widget(.TEXT, .TEXT, style, loc);
-    node.text = frame_string(ui, text);
-    node.label = node.text;
-    node.text_style = resolve_text(ui, options);
+    node := widget(.TEXT, .TEXT, style);
+    set_text(node, text);
+    set_label(node, text);
+
+    look := scoped_new(Text_Look);
+    look.options = options;
+    bind(node, look, (look: *Text_Look, node: *Node) {
+        set_text_style(node, resolve_text(look.options));
+    });
 
     return node;
 }
 
-// Looks of a button.
+// A line of text that follows signals. `text(data)` runs as an effect: it reads signals with `get`
+// and the node's text is replaced when any of them changes, with nothing else rebuilt.
+//
+// - data: passed to `text`.
+// - text: returns the text. The node copies it.
+// - options: size, colour and font.
 //
 // ```jai
 // ui := headless();
 // defer free(*ui);
-// frame(*ui, *ui, (u: *UI_State) {
-//     button("Save", .{ variant = .PRIMARY });
-//     button("Cancel", .{ variant = .SUBTLE });
+// Counter :: struct { count: *Signal(int); }
+// counter: Counter;
+// mount(*ui, *counter, (c: *Counter) {
+//     c.count = create_signal(0);
+//     label_with(c, (c: *Counter) -> string { return tprint("Clicked % times", get(c.count)); });
 // });
+// frame(*ui);
+// assert(find_role(*ui, .TEXT).text == "Clicked 0 times");
+// set(counter.count, 3);
+// frame(*ui);
+// assert(find_role(*ui, .TEXT).text == "Clicked 3 times");
+// ```
+label_with :: (data: *$D, text: (*D) -> string, options: Text_Options = .{}) -> *Node {
+    node := label("", options);
+    bind_text(node, data, text);
+    return node;
+}
+
+// How a button looks.
+//
+// ```jai
+// assert(Button_Variant.PRIMARY != .NORMAL);
 // ```
 Button_Variant :: enum u8 {
     NORMAL;
@@ -202,44 +236,495 @@ Button_Variant :: enum u8 {
 // Options for `button`.
 //
 // ```jai
-// ui := headless();
-// defer free(*ui);
-// frame(*ui, *ui, (u: *UI_State) {
-//     button("Delete", .{ enabled = false });
-// });
-// assert(find_label(*ui, "Delete") != null);
+// options := Button_Options.{ variant = .PRIMARY, grow = 1 };
+// assert(options.enabled);
 // ```
 Button_Options :: struct {
     variant: Button_Variant;
     grow: float;
     width: float;
     enabled: bool = true;
+    on_click: Handler; // runs when the button is clicked, or Enter or Space press it while focused
 }
 
-// A push button. Returns true on the frame it was clicked (or Enter or Space pressed while focused).
+// A push button.
 //
-// - text: the caption. It is copied for the frame.
-// - options: look, size and whether it is enabled.
-// - loc: the call site. It identifies the widget from one frame to the next, so leave the default.
+// - text: the caption. It is copied.
+// - options: variant, size and the click handler.
 //
 // ```jai
-// ui := headless(.{ width = 320, height = 200 });
+// ui := headless(.{ width = 200, height = 100 });
 // defer free(*ui);
-// count := 0;
-// build := (n: *int) {
-//     for column(.{ gap = 8, padding = 16 }) {
-//         label(tprint("Clicked % times", n.*));
-//         if button("Add") n.* += 1;
-//     }
-// };
-// frame(*ui, *count, build);
-// click(*ui, find_label(*ui, "Add"));
-// frame(*ui, *count, build);
-// assert(count == 1);
+// clicks := 0;
+// mount(*ui, *clicks, (n: *int) {
+//     button("Go", .{ on_click = handler(n, (n: *int) { n.* += 1; }) });
+// });
+// frame(*ui);
+// click(*ui, find_label(*ui, "Go"));
+// frame(*ui);
+// assert(clicks == 1);
 // ```
-button :: (text: string, options: Button_Options = .{}, loc := #caller_location) -> clicked: bool {
+button :: (text: string, options: Button_Options = .{}) -> *Node {
+    node := widget(.TEXT, .BUTTON, .{});
+    set_text(node, text);
+    set_label(node, text);
+    node.focusable = options.enabled;
+    node.pointer = options.enabled;
+    if options.enabled node.on_click = options.on_click;
+
+    look := scoped_new(Button_Look);
+    look.options = options;
+    bind(node, look, button_look);
+
+    return node;
+}
+
+// A check box with an optional caption, over a boolean signal. A click toggles the signal and then
+// runs `on_change`.
+//
+// - value: the signal the box shows and flips.
+// - text: the caption. It is copied.
+// - on_change: runs after the box was toggled by the user.
+//
+// ```jai
+// ui := headless(.{ width = 200, height = 100 });
+// defer free(*ui);
+// Form :: struct { on: *Signal(bool); }
+// form: Form;
+// mount(*ui, *form, (f: *Form) {
+//     f.on = create_signal(false);
+//     checkbox(f.on, "Enabled");
+// });
+// frame(*ui);
+// click(*ui, find_role(*ui, .CHECKBOX));
+// frame(*ui);
+// assert(peek(form.on));
+// assert(find_role(*ui, .CHECKBOX).value == "checked");
+// ```
+checkbox :: (value: *Signal(bool), text: string = "", on_change: Handler = .{}) -> *Node {
+    t := theme();
+
+    style: Node_Style;
+    style.gap = t.gap / 2;
+    style.align = .CENTER;
+    node := begin_container(.HORIZONTAL, .CHECKBOX, style);
+
+    defer end_container(context.ui);
+
+    data := scoped_new(Checkbox_Data);
+    data.value = value;
+    data.on_change = on_change;
+
+    node.focusable = true;
+    node.pointer = true;
+    node.on_click = handler(data, (data: *Checkbox_Data) {
+        set(data.value, !peek(data.value));
+        if data.on_change.proc data.on_change.proc(data.on_change.data);
+    });
+    set_label(node, text);
+
+    bind(node, data, (data: *Checkbox_Data, node: *Node) {
+        set_value(node, ifx get(data.value) then "checked" else "unchecked");
+    });
+
+    box := widget(.LEAF, .CUSTOM, .{});
+    box.paint_size = .{ 16, 16 };
+    box.paint = checkbox_paint;
+    box.paint_data = data;
+
+    if text.count label(text);
+
+    return node;
+}
+
+// Whether something is true, as a constant or as a procedure that reads signals. Widgets that look
+// different when something holds (a selected item, an active tab) read it as an effect, so the
+// widget updates alone when the signals the procedure reads change.
+//
+// ```jai
+// flag := true;
+// on := Bool_Source.{ fixed = true };
+// assert(read(on));
+// ```
+Bool_Source :: struct {
+    fixed: bool;
+    proc: (data: *void) -> bool;
+    data: *void;
+}
+
+// A `Bool_Source` that calls `proc(data)`.
+//
+// ```jai
+// flag := true;
+// on := source(*flag, (f: *bool) -> bool { return f.*; });
+// assert(read(on));
+// ```
+source :: (data: *$D, proc: (*D) -> bool) -> Bool_Source {
+    return .{ proc = cast((data: *void) -> bool) proc, data = data };
+}
+
+// The current value of `s`. Inside an effect this subscribes to what the procedure reads.
+read :: (s: Bool_Source) -> bool {
+    if s.proc return s.proc(s.data);
+    return s.fixed;
+}
+
+// Options for `list_item`.
+//
+// ```jai
+// options := List_Item_Options.{ indent = 12 };
+// assert(!read(options.selected));
+// ```
+List_Item_Options :: struct {
+    selected: Bool_Source;
+    indent: float;
+    on_click: Handler;
+}
+
+// A selectable row of text.
+//
+// - text: the caption. It is copied.
+// - options: whether it is selected, its indent and its click handler.
+//
+// ```jai
+// ui := headless(.{ width = 200, height = 100 });
+// defer free(*ui);
+// mount(*ui, *ui, (u: *UI_State) {
+//     list_item("Apple", .{ selected = .{ fixed = true } });
+// });
+// frame(*ui);
+// assert(find_label(*ui, "Apple").value == "selected");
+// ```
+list_item :: (text: string, options: List_Item_Options = .{}) -> *Node {
+    node := widget(.TEXT, .LIST_ITEM, .{});
+    set_text(node, text);
+    set_label(node, text);
+    node.pointer = true;
+    node.on_click = options.on_click;
+
+    look := scoped_new(List_Item_Look);
+    look.options = options;
+    bind(node, look, list_item_look);
+
+    return node;
+}
+
+// A one point rule across the parent's axis.
+separator :: () {
     ui := context.ui;
-    t := *ui.theme;
+    parent := ui.stack[ui.stack.count - 1];
+
+    style: Node_Style;
+    style.background = theme().outline;
+    if parent.axis == .HORIZONTAL style.width = 1;
+    else style.height = 1;
+
+    node := widget(.LEAF, .SEPARATOR, style);
+
+    bind(node, node, (node: *Node, bound: *Node) {
+        s := node.style;
+        s.background = theme().outline;
+        set_style(node, s);
+    });
+}
+
+// Empty space that takes `grow` shares of what is left over.
+//
+// ```jai
+// ui := headless(.{ width = 200, height = 50 });
+// defer free(*ui);
+// mount(*ui, *ui, (u: *UI_State) {
+//     for row() {
+//         spacer();
+//         label("end");
+//     }
+// });
+// frame(*ui);
+// assert(find_label(*ui, "end").rect.x > 100);
+// ```
+spacer :: (grow: float = 1) {
+    style: Node_Style;
+    style.grow = grow;
+    widget(.LEAF, .GROUP, style);
+}
+
+// A row of tabs.
+//
+// ```jai
+// ui := headless(.{ width = 300, height = 100 });
+// defer free(*ui);
+// mount(*ui, *ui, (u: *UI_State) {
+//     for tab_bar() {
+//         tab("One", .{ active = .{ fixed = true } });
+//         tab("Two");
+//     }
+// });
+// frame(*ui);
+// assert(find_label(*ui, "One").value == "selected");
+// ```
+tab_bar :: (style: Node_Style = .{}) -> Widget_Container {
+    s := style;
+    s.clip = true;
+    node := begin_container(.HORIZONTAL, .TAB_LIST, s);
+
+    if style.background.w == 0 {
+        bind(node, node, (node: *Node, bound: *Node) {
+            s := node.style;
+            s.background = theme().surface;
+            set_style(node, s);
+        });
+    }
+
+    return .{ node };
+}
+
+// Options for `tab`.
+//
+// ```jai
+// options := Tab_Options.{ closable = true };
+// assert(!read(options.active));
+// ```
+Tab_Options :: struct {
+    active: Bool_Source; // the tab is the selected one
+    dirty: Bool_Source; // unsaved changes: shown as a dot
+    closable: bool;
+    on_select: Handler; // the tab was clicked
+    on_close: Handler; // its close button was clicked
+}
+
+// One tab in a `tab_bar`.
+//
+// - text: the caption. It is copied.
+// - options: whether it is active or dirty, and the handlers for a click and for its close button.
+//
+// ```jai
+// ui := headless(.{ width = 300, height = 100 });
+// defer free(*ui);
+// mount(*ui, *ui, (u: *UI_State) {
+//     for tab_bar() {
+//         tab("Notes", .{ closable = true });
+//     }
+// });
+// frame(*ui);
+// assert(find_label(*ui, "Close") != null);
+// ```
+tab :: (text: string, options: Tab_Options = .{}) -> *Node {
+    t := theme();
+
+    style: Node_Style;
+    style.padding_x = t.padding + 2;
+    style.padding_y = TAB_PADDING;
+    style.gap = TAB_PADDING;
+    style.align = .CENTER;
+    node := begin_container(.HORIZONTAL, .TAB, style);
+
+    defer end_container(context.ui);
+
+    node.pointer = true;
+    node.on_click = options.on_select;
+    set_label(node, text);
+
+    look := scoped_new(Tab_Look);
+    look.options = options;
+    bind(node, look, tab_look);
+
+    caption := label(text);
+    bind(caption, look, (look: *Tab_Look, caption: *Node) {
+        style := caption.text_style;
+        style.color = ifx read(look.options.active) then theme().text else theme().text_muted;
+        set_text_style(caption, style);
+    });
+
+    if options.closable {
+        close := widget(.TEXT, .BUTTON, .{ padding_x = 3 });
+        set_label(close, "Close");
+        close.pointer = true;
+        close.on_click = options.on_close;
+
+        close_look := scoped_new(Tab_Look);
+        close_look.options = options;
+        bind(close, close_look, (look: *Tab_Look, close: *Node) {
+            dirty := read(look.options.dirty);
+            set_text(close, ifx dirty then "●" else "×");
+
+            hot := interaction_of(close).hovered || dirty;
+            set_text_style(close, .{ size = theme().font_size, color = ifx hot then theme().text else theme().text_muted });
+        });
+    } else {
+        dot := widget(.TEXT, .TEXT, .{});
+        bind(dot, look, (look: *Tab_Look, dot: *Node) {
+            set_text(dot, ifx read(look.options.dirty) then "●" else "");
+            set_text_style(dot, .{ size = theme().font_size, color = theme().text });
+        });
+    }
+
+    return node;
+}
+
+// An open split, returned by `split` so `for` can lay out its two panes.
+//
+// ```jai
+// ui := headless(.{ width = 400, height = 100 });
+// defer free(*ui);
+// Layout :: struct { width: *Signal(float); }
+// layout: Layout;
+// mount(*ui, *layout, (l: *Layout) {
+//     l.width = create_signal(100.0);
+//     for pane: split(.HORIZONTAL, l.width) {
+//         if pane == 0 label("left");
+//         else label("right");
+//     }
+// });
+// frame(*ui);
+// assert(find_label(*ui, "left") != null && find_label(*ui, "right") != null);
+// ```
+Split_Pane :: struct {
+    node: *Node;
+    position: *Signal(float);
+    axis: Layout_Axis;
+    min_size: float;
+    max_size: float;
+}
+
+// Options for `split`.
+//
+// ```jai
+// options := Split_Options.{ min = 120 };
+// assert(options.max == 0);
+// ```
+Split_Options :: struct {
+    min: float = 80; // the smallest the first pane may be
+    max: float; // the largest the first pane may be (0: no limit)
+}
+
+// Two panes with a draggable divider. `for pane: split(...)` runs its body twice, with `it` 0 for
+// the first pane and 1 for the second, so a body picks what goes in each.
+//
+// - axis: `.HORIZONTAL` puts the panes side by side.
+// - position: the signal that holds the first pane's size; the divider sets it as it is dragged.
+// - options: limits on the first pane.
+split :: (axis: Layout_Axis, position: *Signal(float), options: Split_Options = .{}) -> Split_Pane {
+    node := begin_container(axis, .SPLIT, .{ grow = 1 });
+
+    if peek(position) < options.min set(position, options.min);
+
+    return .{ node, position, axis, options.min, options.max };
+}
+
+for_expansion :: (s: Split_Pane, body: Code, flags: For_Flags) #expand {
+    ui := context.ui;
+
+    defer end_container(ui);
+
+    first_style: Node_Style;
+    first_style.clip = true;
+
+    first := begin_container(.VERTICAL, .GROUP, first_style);
+    look := scoped_new(Split_Look);
+    look.position = s.position;
+    look.horizontal = s.axis == .HORIZONTAL;
+    bind(first, look, (look: *Split_Look, first: *Node) {
+        style := first.style;
+
+        if look.horizontal style.width = get(look.position);
+        else style.height = get(look.position);
+
+        set_style(first, style);
+    });
+    `it := 0;
+    #insert body;
+    end_container(ui);
+
+    divider(s);
+
+    begin_container(.VERTICAL, .GROUP, .{ grow = 1, clip = true });
+    `it = 1;
+    #insert body;
+    end_container(ui);
+}
+
+// The draggable bar between the two panes of a split. `for` over a split places it itself.
+divider :: (s: Split_Pane) {
+    horizontal := s.axis == .HORIZONTAL;
+
+    style: Node_Style;
+
+    if horizontal style.width = DIVIDER_WIDTH;
+    else style.height = DIVIDER_WIDTH;
+
+    node := widget(.LEAF, .SEPARATOR, style);
+    node.pointer = true;
+    node.cursor = ifx horizontal then Cursor_Kind.RESIZE_HORIZONTAL else Cursor_Kind.RESIZE_VERTICAL;
+    node.paint = divider_paint;
+
+    data := scoped_new(Divider_Data);
+    data.split = s.node;
+    data.position = s.position;
+    data.horizontal = horizontal;
+    data.min_size = s.min_size;
+    data.max_size = s.max_size;
+    node.on_input = .{ divider_input, data };
+}
+
+#scope_module
+
+Text_Look :: struct {
+    options: Text_Options;
+}
+
+Button_Look :: struct {
+    options: Button_Options;
+}
+
+List_Item_Look :: struct {
+    options: List_Item_Options;
+}
+
+Tab_Look :: struct {
+    options: Tab_Options;
+}
+
+Split_Look :: struct {
+    position: *Signal(float);
+    horizontal: bool;
+}
+
+Checkbox_Data :: struct {
+    value: *Signal(bool);
+    on_change: Handler;
+}
+
+Divider_Data :: struct {
+    split: *Node;
+    position: *Signal(float);
+    horizontal: bool;
+    min_size: float;
+    max_size: float;
+}
+
+resolve_text :: (options: Text_Options) -> Text_Style {
+    t := theme();
+    style: Text_Style;
+    style.font = options.font;
+    style.size = options.size;
+
+    if style.size == 0 style.size = ifx options.font == .MONO then t.mono_size else t.font_size;
+
+    if options.color.w > 0 {
+        style.color = options.color;
+    } else if options.muted {
+        style.color = t.text_muted;
+    } else {
+        style.color = t.text;
+    }
+
+    return style;
+}
+
+button_look :: (look: *Button_Look, node: *Node) {
+    t := theme();
+    options := look.options;
+    interaction := interaction_of(node);
 
     style: Node_Style;
     style.padding_x = t.padding + 2;
@@ -248,19 +733,12 @@ button :: (text: string, options: Button_Options = .{}, loc := #caller_location)
     style.grow = options.grow;
     style.width = options.width;
 
-    node := widget(.TEXT, .BUTTON, style, loc);
-    node.text = frame_string(ui, text);
-    node.label = node.text;
-    node.focusable = options.enabled;
-    node.pointer = options.enabled;
-    node.text_style = .{ size = t.font_size, color = t.text };
-
-    events := events_of(ui, node);
+    text_style := Text_Style.{ size = t.font_size, color = t.text };
     base: Color;
 
     if options.variant == .PRIMARY {
         base = t.accent;
-        node.text_style.color = t.accent_text;
+        text_style.color = t.accent_text;
     } else if options.variant == .NORMAL {
         base = t.surface_raised;
     }
@@ -268,466 +746,62 @@ button :: (text: string, options: Button_Options = .{}, loc := #caller_location)
     color := base;
 
     if !options.enabled {
-        node.text_style.color = t.text_muted;
-    } else if events.pressed {
+        text_style.color = t.text_muted;
+    } else if interaction.pressed {
         color = ifx options.variant == .PRIMARY then mix_color(base, hex(0x000000), 0.15) else t.surface_pressed;
-    } else if events.hovered {
+    } else if interaction.hovered {
         color = ifx options.variant == .PRIMARY then mix_color(base, hex(0xFFFFFF), 0.12) else t.surface_hover;
     }
 
-    node.style.background = color;
+    style.background = color;
 
-    if events.focused && options.enabled {
-        node.style.border = 1;
-        node.style.border_color = t.accent;
+    if interaction.focused && options.enabled {
+        style.border = 1;
+        style.border_color = t.accent;
     }
 
-    clicked := events.clicked && options.enabled;
-    if events.focused && options.enabled && activated_by_keyboard(ui) clicked = true;
-
-    return clicked;
+    set_style(node, style);
+    set_text_style(node, text_style);
 }
 
-// A checkbox with a caption. Returns true on the frame the value changed.
-//
-// - value: the flag to show and toggle. It is changed in place.
-// - text: a caption next to the box. Empty for none.
-// - loc: the call site. It identifies the widget from one frame to the next, so leave the default.
-//
-// ```jai
-// on := false;
-// ui := headless();
-// defer free(*ui);
-// build := (value: *bool) {
-//     checkbox(value, "Dark mode");
-// };
-// frame(*ui, *on, build);
-// click(*ui, find_role(*ui, .CHECKBOX));
-// frame(*ui, *on, build);
-// assert(on);
-// ```
-checkbox :: (value: *bool, text: string = "", loc := #caller_location) -> changed: bool {
-    ui := context.ui;
-    t := *ui.theme;
+list_item_look :: (look: *List_Item_Look, node: *Node) {
+    t := theme();
+    selected := read(look.options.selected);
 
     style: Node_Style;
-    style.gap = t.gap / 2;
-    style.align = .CENTER;
-    node := begin_container(.HORIZONTAL, .CHECKBOX, style, loc);
-
-    defer end_container(ui);
-
-    node.focusable = true;
-    node.pointer = true;
-    node.label = frame_string(ui, text);
-    node.value = ifx value.* then "checked" else "unchecked";
-
-    events := events_of(ui, node);
-    changed := events.clicked || (events.focused && activated_by_keyboard(ui));
-
-    if changed value.* = !value.*;
-
-    box := widget(.LEAF, .CUSTOM, .{}, #location());
-    box.paint_size = .{ 16, 16 };
-    box.paint = checkbox_paint;
-    box.paint_data = value;
-
-    if text.count label(text);
-
-    return changed;
-}
-
-// A row in a list or tree: highlighted when `selected`, indented by `indent` points. Returns true
-// when clicked.
-//
-// - text: the row's text. It is copied for the frame.
-// - selected: whether to draw it highlighted.
-// - indent: extra space on the left, in points.
-// - loc: the call site. It identifies the widget from one frame to the next, so leave the default.
-//
-// ```jai
-// selected := -1;
-// ui := headless();
-// defer free(*ui);
-// build := (choice: *int) {
-//     for column() {
-//         for 0..2 {
-//             if list_item(tprint("Item %", it), choice.* == it) choice.* = it;
-//         }
-//     }
-// };
-// frame(*ui, *selected, build);
-// click(*ui, find_label(*ui, "Item 1"));
-// frame(*ui, *selected, build);
-// assert(selected == 1);
-// ```
-list_item :: (text: string, selected: bool = false, indent: float = 0, loc := #caller_location) -> clicked: bool {
-    ui := context.ui;
-    t := *ui.theme;
-
-    style: Node_Style;
-    style.padding_x = t.padding;
+    style.padding_x = t.padding + look.options.indent;
     style.padding_y = 3;
     style.radius = 3;
-    node := widget(.TEXT, .LIST_ITEM, style, loc);
-    node.text = frame_string(ui, text);
-    node.label = node.text;
-    node.pointer = true;
-    node.focusable = false;
-    node.style.padding_x += indent;
-    node.text_style = .{ size = t.font_size, color = t.text };
-
-    events := events_of(ui, node);
 
     if selected {
-        node.style.background = with_alpha(t.accent, 0.35);
-        node.value = "selected";
-    } else if events.hovered {
-        node.style.background = t.surface_hover;
+        style.background = with_alpha(t.accent, 0.35);
+    } else if interaction_of(node).hovered {
+        style.background = t.surface_hover;
     }
 
-    return events.clicked;
+    set_style(node, style);
+    set_text_style(node, .{ size = t.font_size, color = t.text });
+    set_value(node, ifx selected then "selected" else "");
 }
 
-// A horizontal rule in a column (a vertical one in a row).
-//
-// - loc: the call site. It identifies the widget from one frame to the next, so leave the default.
-//
-// ```jai
-// ui := headless();
-// defer free(*ui);
-// frame(*ui, *ui, (u: *UI_State) {
-//     for column() {
-//         label("above");
-//         separator();
-//         label("below");
-//     }
-// });
-// assert(find_role(*ui, .SEPARATOR) != null);
-// ```
-separator :: (loc := #caller_location) {
-    ui := context.ui;
-    parent := ui.stack[ui.stack.count - 1];
+tab_look :: (look: *Tab_Look, node: *Node) {
+    t := theme();
+    active := read(look.options.active);
 
-    style: Node_Style;
-    style.background = ui.theme.outline;
-    if parent.axis == .HORIZONTAL style.width = 1;
-    else style.height = 1;
-
-    widget(.LEAF, .SEPARATOR, style, loc);
-}
-
-// Empty space that grows to fill what is left in its row or column.
-//
-// - grow: its share of the leftover space.
-// - loc: the call site. It identifies the widget from one frame to the next, so leave the default.
-//
-// ```jai
-// ui := headless(.{ width = 300, height = 40 });
-// defer free(*ui);
-// frame(*ui, *ui, (u: *UI_State) {
-//     for row(.{ width = 300 }) {
-//         label("left");
-//         spacer(); // pushes what follows to the right edge
-//         label("right");
-//     }
-// });
-// assert(find_label(*ui, "right").rect.x > 200);
-// ```
-spacer :: (grow: float = 1, loc := #caller_location) {
-    style: Node_Style;
-    style.grow = grow;
-    widget(.LEAF, .GROUP, style, loc);
-}
-
-// A row of tabs.
-//
-// - style: layout and paint options for the container.
-// - loc: the call site. It identifies the widget from one frame to the next, so leave the default.
-//
-// ```jai
-// ui := headless();
-// defer free(*ui);
-// frame(*ui, *ui, (u: *UI_State) {
-//     for tab_bar() {
-//         tab("One", true);
-//         tab("Two", false);
-//     }
-// });
-// assert(find_role(*ui, .TAB_LIST) != null);
-// ```
-tab_bar :: (style: Node_Style = .{}, loc := #caller_location) -> Widget_Container {
-    s := style;
-    if s.background.w == 0 s.background = context.ui.theme.surface;
-    s.clip = true;
-    return .{ begin_container(.HORIZONTAL, .TAB_LIST, s, loc) };
-}
-
-// What a click on a tab did.
-//
-// ```jai
-// result := Tab_Result.NONE;
-// assert(result != .SELECT && result != .CLOSE);
-// ```
-Tab_Result :: enum u8 {
-    NONE;
-    SELECT; // the tab was clicked
-    CLOSE; // its close button was clicked
-}
-
-// Options for `tab`.
-//
-// ```jai
-// ui := headless();
-// defer free(*ui);
-// frame(*ui, *ui, (u: *UI_State) {
-//     for tab_bar() {
-//         tab("main.jai", true, .{ dirty = true, closable = true });
-//     }
-// });
-// ```
-Tab_Options :: struct {
-    dirty: bool; // unsaved changes: shown as a dot
-    closable: bool;
-}
-
-// One tab in a `tab_bar`, drawn selected when `active`.
-//
-// - text: the tab's title. It is copied for the frame.
-// - active: whether this is the selected tab.
-// - options: whether it shows an unsaved dot or a close button.
-// - loc: the call site. It identifies the widget from one frame to the next, so leave the default.
-//
-// ```jai
-// current := 0;
-// ui := headless();
-// defer free(*ui);
-// build := (selected: *int) {
-//     for tab_bar() {
-//         if tab("One", selected.* == 0) == .SELECT selected.* = 0;
-//         if tab("Two", selected.* == 1) == .SELECT selected.* = 1;
-//     }
-// };
-// frame(*ui, *current, build);
-// click(*ui, find_label(*ui, "Two"));
-// frame(*ui, *current, build);
-// assert(current == 1);
-// ```
-tab :: (text: string, active: bool, options: Tab_Options = .{}, loc := #caller_location) -> Tab_Result {
-    ui := context.ui;
-    t := *ui.theme;
-
-    style: Node_Style;
-    style.padding_x = t.padding + 2;
-    style.padding_y = TAB_PADDING;
-    style.gap = TAB_PADDING;
-    style.align = .CENTER;
+    style := node.style;
     style.background = ifx active then t.background else t.surface;
-    node := begin_container(.HORIZONTAL, .TAB, style, loc);
+    if !active && interaction_of(node).hovered style.background = t.surface_hover;
 
-    defer end_container(ui);
-
-    node.pointer = true;
-    node.label = frame_string(ui, text);
-    node.value = ifx active then "selected" else "";
-
-    events := events_of(ui, node);
-    if !active && events.hovered node.style.background = t.surface_hover;
-
-    label(text, .{ muted = !active });
-
-    result := Tab_Result.NONE;
-    if events.clicked result = .SELECT;
-
-    if options.closable {
-        glyph := ifx options.dirty then "●" else "×";
-        close := widget(.TEXT, .BUTTON, .{ padding_x = 3 }, #location());
-        close.text = glyph;
-        close.label = "Close";
-        close.pointer = true;
-        close.text_style = .{ size = t.font_size, color = ifx options.dirty then t.text else t.text_muted };
-
-        close_events := events_of(ui, close);
-        if close_events.hovered close.text_style.color = t.text;
-        if close_events.clicked result = .CLOSE;
-    } else if options.dirty {
-        dot := widget(.TEXT, .TEXT, .{}, #location());
-        dot.text = "●";
-        dot.text_style = .{ size = t.font_size, color = t.text };
-    }
-
-    return result;
-}
-
-// An open split: the two panes are visited with `for pane: split(...)`.
-//
-// ```jai
-// width: float = 150.0;
-// ui := headless(.{ width = 400, height = 200 });
-// defer free(*ui);
-// frame(*ui, *width, (w: *float) {
-//     for pane: split(.HORIZONTAL, w) {
-//         if pane == 0 label("left pane");
-//         else label("right pane");
-//     }
-// });
-// assert(find_label(*ui, "left pane") != null);
-// ```
-Split_Pane :: struct {
-    node: *Node;
-    position: *float;
-    axis: Layout_Axis;
-    min_size: float;
-}
-
-// Options for `split`.
-//
-// ```jai
-// options := Split_Options.{ min = 100, max = 300 };
-// assert(options.min == 100);
-// ```
-Split_Options :: struct {
-    min: float = 80; // the smallest the first pane may be
-    max: float; // the largest the first pane may be (0: no limit)
-}
-
-// Two panes with a draggable divider. `position` is the first pane's size along `axis`
-// (HORIZONTAL puts the panes side by side); the app keeps it so it can be saved. Use
-// `for pane: split(.HORIZONTAL, *width) { if pane == 0 { ... } else { ... } }`.
-//
-// - axis: the direction the panes sit in.
-// - position: the first pane's size in points. It is clamped to the options' limits and updated
-//   while the divider is dragged.
-// - options: the smallest and largest size of the first pane.
-// - loc: the call site. It identifies the widget from one frame to the next, so leave the default.
-//
-// ```jai
-// width: float = 150.0;
-// ui := headless(.{ width = 400, height = 200 });
-// defer free(*ui);
-// frame(*ui, *width, (w: *float) {
-//     for pane: split(.HORIZONTAL, w, .{ min = 100 }) {
-//         if pane == 0 label("files");
-//         else label("editor");
-//     }
-// });
-// assert(width == 150);
-// ```
-split :: (axis: Layout_Axis, position: *float, options: Split_Options = .{}, loc := #caller_location) -> Split_Pane {
-    node := begin_container(axis, .SPLIT, .{}, loc);
-    node.style.grow = 1;
-
-    extent := ifx axis == .HORIZONTAL then node.rect.w else node.rect.h;
-    limit := ifx options.max > 0 then options.max else (ifx extent > 0 then extent - options.min else 100000.0);
-
-    position.* = clamp(position.*, options.min, max(limit, options.min));
-
-    return .{ node, position, axis, options.min };
-}
-
-// Visit pane 0, the divider, then pane 1; `it` is the pane number.
-//
-// - s: the split being visited.
-// - body: the `for` body. It runs once per pane, with `it` set to the pane number.
-// - flags: the `for` flags. Unused.
-for_expansion :: (s: Split_Pane, body: Code, flags: For_Flags) #expand {
-    ui := context.ui;
-
-    defer end_container(ui);
-
-    horizontal := s.axis == .HORIZONTAL;
-
-    first_style: Node_Style;
-    first_style.clip = true;
-    if horizontal first_style.width = s.position.*;
-    else first_style.height = s.position.*;
-
-    begin_container(.VERTICAL, .GROUP, first_style, #location());
-    `it := 0;
-    #insert body;
-    end_container(ui);
-
-    divider(s);
-
-    begin_container(.VERTICAL, .GROUP, .{ grow = 1, clip = true }, #location());
-    `it = 1;
-    #insert body;
-    end_container(ui);
-}
-
-// Draws and drags the divider between split panes.
-//
-// - s: the split the divider belongs to.
-// - loc: the call site. It identifies the widget from one frame to the next, so leave the default.
-//
-// ```jai,no_run
-// // split() draws it for you; a custom layout calls it between its own panes
-// width: float = 150.0;
-// for pane: split(.HORIZONTAL, *width) {
-//     label("pane");
-// }
-// ```
-divider :: (s: Split_Pane, loc := #caller_location) {
-    ui := context.ui;
-    horizontal := s.axis == .HORIZONTAL;
-
-    style: Node_Style;
-
-    if horizontal style.width = DIVIDER_WIDTH;
-    else style.height = DIVIDER_WIDTH;
-
-    node := widget(.LEAF, .SEPARATOR, style, loc);
-    node.pointer = true;
-    node.paint = divider_paint;
-    node.paint_data = null;
-
-    events := events_of(ui, node);
-
-    if events.pressed {
-        start := ifx horizontal then ui.input.mouse_x else ui.input.mouse_y;
-        origin := ifx horizontal then s.node.rect.x else s.node.rect.y;
-        s.position.* = max(start - origin - 2, s.min_size);
-        ui.wants_frame = true;
-    }
-
-    ui.input.cursor = ifx events.hovered || events.pressed then (ifx horizontal then Cursor_Kind.RESIZE_HORIZONTAL else Cursor_Kind.RESIZE_VERTICAL) else ui.input.cursor;
-}
-
-#scope_module
-
-resolve_text :: (ui: *UI_State, options: Text_Options) -> Text_Style {
-    style: Text_Style;
-    style.font = options.font;
-    style.size = options.size;
-
-    if style.size == 0 style.size = ifx options.font == .MONO then ui.theme.mono_size else ui.theme.font_size;
-
-    if options.color.w > 0 {
-        style.color = options.color;
-    } else if options.muted {
-        style.color = ui.theme.text_muted;
-    } else {
-        style.color = ui.theme.text;
-    }
-
-    return style;
-}
-
-// Enter or Space pressed this frame: how a focused button or checkbox is activated.
-activated_by_keyboard :: (ui: *UI_State) -> bool {
-    for ui.input.keys {
-        if it.kind == .KEY && !it.repeat && (it.key == .ENTER || it.key == .SPACEBAR) return true;
-    }
-
-    return false;
+    set_style(node, style);
+    set_value(node, ifx active then "selected" else "");
 }
 
 checkbox_paint :: (ui: *UI_State, node: *Node) {
-    t := *ui.theme;
-    value := cast(*bool) node.paint_data;
+    t := theme();
+    data := cast(*Checkbox_Data) node.paint_data;
     r := node.rect;
 
-    if value.* {
+    if get(data.value) {
         draw_rect(ui, r, t.accent, 3);
         mark := Text_Style.{ size = 13, color = t.accent_text };
         width := text_width(*ui.text, "✓", mark);
@@ -738,21 +812,34 @@ checkbox_paint :: (ui: *UI_State, node: *Node) {
 }
 
 divider_paint :: (ui: *UI_State, node: *Node) {
+    t := theme();
     r := node.rect;
     horizontal := r.w < r.h;
     line := ifx horizontal then UI_Rect.{ r.x + r.w / 2, r.y, 1, r.h } else UI_Rect.{ r.x, r.y + r.h / 2, r.w, 1 };
 
-    draw_rect(ui, line, ui.theme.outline);
+    draw_rect(ui, line, t.outline);
 
-    if contains(r, ui.input.mouse_x, ui.input.mouse_y) || ui.pressed == node.id {
-        draw_rect(ui, r, with_alpha(ui.theme.accent, 0.25));
-    }
+    interaction := interaction_of(node);
+    if interaction.hovered || interaction.pressed draw_rect(ui, r, with_alpha(t.accent, 0.25));
+}
+
+divider_input :: (data: *void, ui: *UI_State, node: *Node, event: Input_Event) {
+    d := cast(*Divider_Data) data;
+
+    if event.kind != .MOUSE_MOVE && event.kind != .MOUSE_DOWN return;
+
+    start := ifx d.horizontal then ui.input.mouse_x else ui.input.mouse_y;
+    origin := ifx d.horizontal then d.split.rect.x else d.split.rect.y;
+    extent := ifx d.horizontal then d.split.rect.w else d.split.rect.h;
+
+    limit := ifx d.max_size > 0 then d.max_size else extent - d.min_size;
+
+    set(d.position, clamp(start - origin - 2, d.min_size, max(limit, d.min_size)));
 }
 
 mix_color :: (a: Color, b: Color, t: float) -> Color {
     return .{ a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t, a.w + (b.w - a.w) * t };
 }
 
-// Padding inside a tab, and the grab width of a split's divider, in points.
 TAB_PADDING :: 6;
 DIVIDER_WIDTH :: 5;

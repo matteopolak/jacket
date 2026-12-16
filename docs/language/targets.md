@@ -22,7 +22,7 @@ Each target that differs from the current operating system or CPU gets its own t
 
 ## Platform-dependent code
 
-When only the CPU target is changed while compiling on macOS, OS-dependent code still takes the macOS branches. The name TARGET_IS_LITTLE_ENDIAN can appear in an assertion that requires a little-endian target. [@raphael-luba-2023-11-17-jai-compiler-figuring-out-wasm-situation, 0:53:00] [@jblow-2022-01-18-game-engine-programming-simple-package-format, 2:11:29]
+When only the CPU target is changed while compiling on macOS, OS-dependent code still takes the macOS branches. jaic predefines no byte-order constant; a program that needs one declares it from `CPU`, such as `TARGET_IS_LITTLE_ENDIAN :: CPU == .X64 || CPU == .ARM64;`, and can then require a little-endian target with the assertion below. [@raphael-luba-2023-11-17-jai-compiler-figuring-out-wasm-situation, 0:53:00] [@jblow-2022-01-18-game-engine-programming-simple-package-format, 2:11:29]
 
 ```jai
 #assert(TARGET_IS_LITTLE_ENDIAN);
@@ -30,7 +30,7 @@ When only the CPU target is changed while compiling on macOS, OS-dependent code 
 
 ## WebAssembly
 
-Selecting WASM as the operating-system target is accepted, with the CPU target left custom. WASM32 is not a supported target, and WASM64 is the only supported WebAssembly variant. Building for WebAssembly requires memory 64 support to be enabled. Struct arguments on WASM follow the System V ABI, whichever platform hosts the compilation. [@raphael-luba-2023-11-17-jai-compiler-figuring-out-wasm-situation, 1:30:23] [@tsoding-daily-2025-01-18-jai-situation-insane, 0:03:31] [@tsoding-daily-2025-01-18-jai-situation-insane, 0:03:41] [@raphael-luba-2023-11-16-jai-compiler-figuring-out-wasm-situation-jfadhzhge8, 0:32:03]
+Selecting WASM as the operating-system target is accepted, with the CPU target left custom. WASM32 is not a supported target, and WASM64 is the only supported WebAssembly variant: a WASM workspace reports `ARCHITECTURE` as `.WASM64`. Building for WebAssembly requires memory 64 support to be enabled. Struct arguments on WASM follow the System V ABI, whichever platform hosts the compilation. [@raphael-luba-2023-11-17-jai-compiler-figuring-out-wasm-situation, 1:30:23] [@tsoding-daily-2025-01-18-jai-situation-insane, 0:03:31] [@tsoding-daily-2025-01-18-jai-situation-insane, 0:03:41] [@raphael-luba-2023-11-16-jai-compiler-figuring-out-wasm-situation-jfadhzhge8, 0:32:03]
 
 ## iOS
 

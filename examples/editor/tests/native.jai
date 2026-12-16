@@ -10,22 +10,44 @@ menu_model_has_unique_commands_and_shortcuts :: (t: *Test) {
     expect_equal(editor_menus[11].menu, "View");
 } @test
 
+// An editor with its state in `ui` and no widgets: what the dialog and Save As code needs.
+state_only :: (ui: *UI_State, ed: *Editor) {
+    ed.ui = ui;
+    push_ui(ui);
+    init_state(ed);
+    pop_ui();
+}
+
 cancel_does_not_open_fallback :: (t: *Test) {
+    ui := headless();
     ed: Editor;
-    ed.quick_open_open = true;
+
+    defer {
+        free(*ui);
+        close_editor(*ed);
+    }
+
+    state_only(*ui, *ed);
+    set(ed.quick_open_open, true);
     apply_dialog_result(*ed, .SAVE, .{ status = .CANCELLED });
-    expect(!ed.quick_open_open);
+    expect(!peek(ed.quick_open_open));
     expect_equal(ed.docs.count, 0);
 } @test
 
 unsupported_and_failed_dialogs_use_the_right_prompt :: (t: *Test) {
+    ui := headless();
     ed: Editor;
-    ed.quick_open_path.single_line = true;
-    defer free(*ed.quick_open_path);
+
+    defer {
+        free(*ui);
+        close_editor(*ed);
+    }
+
+    state_only(*ui, *ed);
     apply_dialog_result(*ed, .SAVE, .{ status = .UNSUPPORTED });
-    expect(ed.quick_open_open && ed.prompt_kind == .SAVE);
+    expect(peek(ed.quick_open_open) && peek(ed.prompt_kind) == .SAVE);
     apply_dialog_result(*ed, .FOLDER, .{ status = .FAILED });
-    expect(ed.quick_open_open && ed.prompt_kind == .FOLDER);
+    expect(peek(ed.quick_open_open) && peek(ed.prompt_kind) == .FOLDER);
 } @test
 
 save_as_only_changes_identity_after_success :: (t: *Test) {
@@ -38,15 +60,18 @@ save_as_only_changes_identity_after_success :: (t: *Test) {
     renamed := tprint("%/renamed.txt", root);
 
     write_entire_file(original, "original");
+    ui := headless();
     ed: Editor;
-    ed.root = root;
-    defer free(ed.status);
-    doc := open_document(*ed, original);
+
+    state_only(*ui, *ed);
+    ed.root = copy_string(root);
 
     defer {
-        close_document_data(doc);
-        array_free(ed.docs);
+        free(*ui);
+        close_editor(*ed);
     }
+
+    doc := open_document(*ed, original);
 
     set_contents(*doc.edit, "changed");
     expect(!save_document_as(*ed, tprint("%/missing/fail.txt", root)));

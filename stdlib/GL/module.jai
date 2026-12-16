@@ -14,7 +14,7 @@
 // glClear(GL_COLOR_BUFFER_BIT);
 // ```
 
-// test: skip_on(.WASM, reason = "GL has no wasm target")
+// test: skip_on(.WASM, .ANDROID, reason = "GL has no wasm target, nor an Android one")
 
 #module_parameters(
     // Logs GL errors.

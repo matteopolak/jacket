@@ -90,6 +90,12 @@ pub struct NameCaches {
     /// The procedures that the declarations of each large overload set resolve to
     /// (`Compiler::entities_operand`), by the declarations, once the set has passed its checks.
     pub(in crate::sema) set_procs: SliceMemo<EntityId, Arc<[ProcId]>>,
+    /// For a name in a scope, how many of its entities, ending in which, a new procedure
+    /// declared under it has been compared with (`Compiler::check_redeclared`).
+    pub(in crate::sema) redeclared: RefCell<HashMap<(ScopeId, Sym), (usize, EntityId)>>,
+    /// The members of each large overload set that carry an `@Interpolates` note, by the
+    /// procedures of the set (`Compiler::interpolating_members`).
+    pub(in crate::sema) interpolating: SliceMemo<ProcId, Arc<[ProcId]>>,
     /// What calls need to know about each large overload set (`Compiler::overload_set`), by the
     /// procedures of the set.
     pub(in crate::sema) overload_sets: SliceMemo<ProcId, Arc<super::calls::OverloadSet>>,

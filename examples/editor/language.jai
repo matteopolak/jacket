@@ -1,10 +1,11 @@
 // Main-thread LSP integration. Replies carry a document version and caret snapshot.
 clear_language_popup :: (ed: *Editor) {
     free(ed.hover);
-    ed.hover = "";
+    ed.hover = string.{};
     ed.hover_doc = null;
     free_json(*ed.completions);
     ed.completion_doc = null;
+    bump(ed.popup_rev);
 }
 
 sync_language :: (ed: *Editor) {
@@ -33,14 +34,13 @@ sync_language :: (ed: *Editor) {
         doc.lsp_version = version;
         free_json(*doc.diagnostics);
         array_reset(*doc.diagnostic_marks);
+        bump(doc.diagnostics_rev);
         if doc == active_document(ed) clear_language_popup(ed);
     }
 }
 
-update_language :: (ed: *Editor) {
-    active := active_document(ed);
-    if ed.hover_doc && (ed.hover_doc != active || ed.hover_version != active.edit.buffer.version || ed.hover_cursor != active.edit.cursor) clear_language_popup(ed);
-
+// Read what the server sent and send what changed. A timer calls it: see `poll_tick`.
+poll_language :: (ed: *Editor) {
     client := *ed.language;
     if !client.running return;
 
@@ -66,7 +66,6 @@ update_language :: (ed: *Editor) {
     }
 
     sync_language(ed);
-    wake_in(current_ui(), 0.03);
 }
 
 receive_language :: (ed: *Editor, message: *Json_Value) {
@@ -91,13 +90,16 @@ receive_language :: (ed: *Editor, message: *Json_Value) {
             free(encoded);
             array_reset(*doc.diagnostic_marks);
             text := contents(*doc.edit);
+            error_color := theme().error;
 
             for *diagnostic: doc.diagnostics.items {
                 range := Lsp.get(diagnostic, "range");
                 a := Lsp.byte_offset(text, Lsp.read_position(Lsp.get(range, "start")));
                 b := Lsp.byte_offset(text, Lsp.read_position(Lsp.get(range, "end")));
-                array_add(*doc.diagnostic_marks, .{ start = a, end = max(a + 1, b), color = current_ui().theme.error, underline = true });
+                array_add(*doc.diagnostic_marks, .{ start = a, end = max(a + 1, b), color = error_color, underline = true });
             }
+
+            bump(doc.diagnostics_rev);
         }
 
         return;
@@ -148,6 +150,7 @@ receive_language :: (ed: *Editor, message: *Json_Value) {
         ed.hover_doc = doc;
         ed.hover_cursor = doc.edit.cursor;
         ed.hover_version = doc.edit.buffer.version;
+        bump(ed.popup_rev);
     } else if pending.method == "textDocument/definition" {
         location := result;
         if result.kind == .ARRAY location = at(result, 0);
@@ -161,8 +164,8 @@ receive_language :: (ed: *Editor, message: *Json_Value) {
         ed.back_path = copy_string(doc.path);
         ed.back_cursor = doc.edit.cursor;
         target := open_document(ed, path);
-        target.edit.cursor = Lsp.byte_offset(contents(*target.edit), Lsp.read_position(Lsp.get(range, "start")));
-        target.edit.anchor = target.edit.cursor;
+        at := Lsp.byte_offset(contents(*target.edit), Lsp.read_position(Lsp.get(range, "start")));
+        select_range(target, at, at);
     } else if pending.method == "textDocument/completion" {
         clear_language_popup(ed);
         items := result;
@@ -181,6 +184,8 @@ receive_language :: (ed: *Editor, message: *Json_Value) {
         while ed.completion_start > 0 && identifier_byte(text[ed.completion_start - 1]) ed.completion_start -= 1;
 
         set_contents(*ed.completion_filter, Str.slice(text, ed.completion_start, ed.completion_end - ed.completion_start));
+        bump(ed.filter_rev);
+        bump(ed.popup_rev);
     }
 }
 
@@ -217,21 +222,16 @@ language_request :: (ed: *Editor, method: string) {
     Lsp.request(*ed.language, method, tprint("{\"textDocument\":{\"uri\":%},\"position\":{\"line\":%,\"character\":%}}", Lsp.quote(uri), pos.line, pos.character), uri, doc.edit.buffer.version, doc.edit.cursor);
 }
 
-language_keys :: (ed: *Editor, ui: *UI_State) {
-    for event: ui.input.keys {
-        if event.kind != .KEY continue;
-        if event.key == .F1 language_request(ed, "textDocument/hover");
-        if event.key == .F12 language_request(ed, "textDocument/definition");
-        if event.key == .SPACEBAR && event.mods.ctrl language_request(ed, "textDocument/completion");
+// The keys that ask the language server for something. `global_keys` offers each key press.
+language_key :: (ed: *Editor, event: Input_Event) {
+    if event.key == .F1 language_request(ed, "textDocument/hover");
+    if event.key == .F12 language_request(ed, "textDocument/definition");
+    if event.key == .SPACEBAR && event.mods.ctrl language_request(ed, "textDocument/completion");
 
-        if event.key == .ARROW_LEFT && event.mods.alt && ed.back_path.count {
-            doc := open_document(ed, ed.back_path);
-            doc.edit.cursor = min(ed.back_cursor, doc.edit.buffer.length);
-            doc.edit.anchor = doc.edit.cursor;
-        }
-
-        if event.key == cast(Key_Code) #char "F" && primary(event.mods) && event.mods.shift format_document(ed);
-        if event.key == .ESCAPE clear_language_popup(ed);
+    if event.key == .ARROW_LEFT && event.mods.alt && ed.back_path.count {
+        doc := open_document(ed, ed.back_path);
+        at := min(ed.back_cursor, doc.edit.buffer.length);
+        select_range(doc, at, at);
     }
 }
 
@@ -264,53 +264,149 @@ format_document :: (ed: *Editor) {
 
     select_all(*doc.edit);
     insert_text(*doc.edit, formatted);
-    doc.edit.cursor = min(cursor, doc.edit.buffer.length);
-    doc.edit.anchor = doc.edit.cursor;
+    at := min(cursor, doc.edit.buffer.length);
+    select_range(doc, at, at);
     set_status(ed, "Document formatted");
 }
 
-language_panel :: (ed: *Editor, doc: *Document) {
-    if ed.hover.count {
-        for panel(.{ padding = 8 }) label(ed.hover);
-    }
+// The hover text, the completion list and the diagnostics of the document in `pane`. Each shows
+// and hides itself: the panel is declared once.
+language_panel :: (pane: *Pane) {
+    show(pane, (pane: *Pane) -> bool {
+        get(pane.ed.popup_rev);
+        return pane.ed.hover.count > 0;
+    }, (pane: *Pane) {
+        for panel(.{ padding = 8 }) {
+            label_with(pane.ed, (ed: *Editor) -> string {
+                get(ed.popup_rev);
+                return ed.hover;
+            });
+        }
+    });
 
-    if ed.completion_doc == doc && ed.completion_version == doc.edit.buffer.version && ed.completion_end == doc.edit.cursor {
-        for panel(.{ padding = 6, height = 160 }) {
-            label("Completion filter (click an item to insert)");
-            text_field(*ed.completion_filter);
-            filter := contents(*ed.completion_filter);
+    show(pane, (pane: *Pane) -> bool {
+        ed := pane.ed;
+        doc := pane.doc;
 
-            for scroll(.{ grow = 1 }) {
-                for *item: ed.completions.items {
-                    name := Lsp.text(Lsp.get(item, "label"));
-                    if !Str.contains(name, filter) continue;
+        get(ed.popup_rev);
+        get(doc.version);
+        get(doc.caret);
 
-                    key(name);
+        return ed.completion_doc == doc && ed.completion_version == doc.edit.buffer.version && ed.completion_end == doc.edit.cursor;
+    }, completion_panel);
 
-                    if list_item(name, false) {
-                        apply_completion(ed, doc, item);
-                        break;
-                    }
-                }
-            }
+    show(pane, (pane: *Pane) -> bool {
+        get(pane.doc.diagnostics_rev);
+        return pane.doc.diagnostics.items.count > 0;
+    }, diagnostics_panel);
+}
+
+completion_panel :: (pane: *Pane) {
+    ed := pane.ed;
+
+    for panel(.{ padding = 6, height = 160 }) {
+        label("Completion filter (click an item to insert)");
+        text_field(*ed.completion_filter, .{ on_change = handler(ed, (ed: *Editor) { bump(ed.filter_rev); }) });
+
+        for scroll(.{ grow = 1 }) {
+            each(pane, completion_count, completion_key, completion_row);
         }
     }
+}
 
-    if doc.diagnostics.items.count {
-        for panel(.{ height = 110, padding = 6 }) {
-            label(tprint("Diagnostics (%)", doc.diagnostics.items.count));
+// The items that pass the filter, as indexes into the server's list.
+completion_count :: (pane: *Pane) -> int {
+    ed := pane.ed;
 
-            for scroll(.{ grow = 1 }) {
-                for *diagnostic: doc.diagnostics.items {
-                    pos := Lsp.read_position(Lsp.get(Lsp.get(diagnostic, "range"), "start"));
-                    if list_item(tprint("%:%  %", pos.line + 1, pos.character + 1, Lsp.text(Lsp.get(diagnostic, "message"))), false) {
-                        doc.edit.cursor = Lsp.byte_offset(contents(*doc.edit), pos);
-                        doc.edit.anchor = doc.edit.cursor;
-                    }
-                }
+    get(ed.popup_rev);
+    get(ed.filter_rev);
+
+    filter := contents(*ed.completion_filter);
+    array_reset(*ed.completion_shown);
+
+    for *item, index: ed.completions.items {
+        if Str.contains(Lsp.text(Lsp.get(item, "label")), filter) array_add(*ed.completion_shown, index);
+    }
+
+    return ed.completion_shown.count;
+}
+
+completion_key :: (pane: *Pane, index: int) -> u64 {
+    item := *pane.ed.completions.items[pane.ed.completion_shown[index]];
+
+    return hash_text(Lsp.text(Lsp.get(item, "label")));
+}
+
+// A completion row keeps its label, not a pointer into the list: the server may send another.
+Completion_Row :: struct {
+    pane: *Pane;
+    label: string;
+}
+
+completion_row :: (pane: *Pane, item: *Each_Item) {
+    shown := *pane.ed.completions.items[pane.ed.completion_shown[peek(item.index)]];
+
+    row := scoped_new(Completion_Row);
+    row.pane = pane;
+    row.label = copy_string(Lsp.text(Lsp.get(shown, "label")));
+    on_cleanup(row, (row: *Completion_Row) { free(row.label.data); });
+
+    list_item(row.label, .{ on_click = handler(row, (row: *Completion_Row) {
+        ed := row.pane.ed;
+
+        for *candidate: ed.completions.items {
+            if Lsp.text(Lsp.get(candidate, "label")) == row.label {
+                apply_completion(ed, row.pane.doc, candidate);
+                return;
             }
         }
+    }) });
+}
+
+diagnostics_panel :: (pane: *Pane) {
+    for panel(.{ height = 110, padding = 6 }) {
+        label_with(pane, (pane: *Pane) -> string {
+            get(pane.doc.diagnostics_rev);
+            return tprint("Diagnostics (%)", pane.doc.diagnostics.items.count);
+        });
+
+        for scroll(.{ grow = 1 }) {
+            each(pane, (pane: *Pane) -> int {
+                get(pane.doc.diagnostics_rev);
+                return pane.doc.diagnostics.items.count;
+            }, diagnostic_key, diagnostic_row);
+        }
     }
+}
+
+diagnostic_key :: (pane: *Pane, index: int) -> u64 {
+    diagnostic := *pane.doc.diagnostics.items[index];
+    pos := Lsp.read_position(Lsp.get(Lsp.get(diagnostic, "range"), "start"));
+
+    return hash_text(Lsp.text(Lsp.get(diagnostic, "message")), cast(u64) (pos.line * 4096 + pos.character) + 1);
+}
+
+// A diagnostic row keeps where it points, so a click needs nothing from the list.
+Diagnostic_Row :: struct {
+    pane: *Pane;
+    line: int;
+    character: int;
+}
+
+diagnostic_row :: (pane: *Pane, item: *Each_Item) {
+    diagnostic := *pane.doc.diagnostics.items[peek(item.index)];
+    pos := Lsp.read_position(Lsp.get(Lsp.get(diagnostic, "range"), "start"));
+
+    row := scoped_new(Diagnostic_Row);
+    row.pane = pane;
+    row.line = pos.line;
+    row.character = pos.character;
+
+    list_item(tprint("%:%  %", pos.line + 1, pos.character + 1, Lsp.text(Lsp.get(diagnostic, "message"))), .{ on_click = handler(row, (row: *Diagnostic_Row) {
+        doc := row.pane.doc;
+        at := Lsp.byte_offset(contents(*doc.edit), .{ line = row.line, character = row.character });
+        select_range(doc, at, at);
+    }) });
 }
 
 apply_completion :: (ed: *Editor, doc: *Document, item: *Json_Value) {
@@ -349,9 +445,9 @@ apply_completion :: (ed: *Editor, doc: *Document, item: *Json_Value) {
         insertion = Lsp.text(Lsp.get(edit, "newText"));
     }
 
-    doc.edit.anchor = start;
-    doc.edit.cursor = end;
+    select_range(doc, start, end);
     insert_text(*doc.edit, insertion);
+    sync_doc(doc);
     clear_language_popup(ed);
 }
 

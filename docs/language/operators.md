@@ -46,11 +46,11 @@ The addition operator applies to numbers and does not apply to strings. Jai has 
 
 ## Equality
 
-Comparisons of struct or array operands do not call an overloaded `==`. The language does not generate `==` for structs automatically. A `==` whose left side is `float64` and whose right side is `int` is reported as an error. [@jblow-stream-2021-11-13-late-night-compiler-fixprovements, 2:07:57] [@jblow-2023-05-15-treemap-viewer-part-5, 0:01:25] [@jblow-2017-02-01-game-engine-programming-animation-playback, 1:11:49]
+The language does not generate `==` for structs: comparing two structs needs an `operator ==` for them, and without one it is an error. Arrays cannot be compared with `==` at all. [@jblow-stream-2021-11-13-late-night-compiler-fixprovements, 2:07:57] [@jblow-2023-05-15-treemap-viewer-part-5, 0:01:25] [@jblow-2017-02-01-game-engine-programming-animation-playback, 1:11:49]
 
 ## Boolean and logical operators
 
-Boolean operators use short-circuit evaluation. Logical operators test each operand for truth on its own. Applying `not` requires an explicit cast to `bool`. An overloaded `!` may turn a value into a boolean, and the overload's return type must be `bool`. [@understanding-types-time-2026-11-20-learning-jai-programming-episode-4, 0:05:22] [@jblow-stream-2019-01-29-compiler-bug-fixin-yo6vytkxboe, 3:34:54] [@jblow-stream-2021-03-24-making-gains, 2:01:10] [@valentin-ignatev-2026-04-16-ai-jai-future-programming, 0:36:31]
+Boolean operators use short-circuit evaluation. Logical operators test each operand for truth on its own. `!` tests a number, a pointer or a string directly, with no cast to `bool`. An overloaded `!` may turn a struct into a boolean, and the overload's return type must be `bool`. [@understanding-types-time-2026-11-20-learning-jai-programming-episode-4, 0:05:22] [@jblow-stream-2019-01-29-compiler-bug-fixin-yo6vytkxboe, 3:34:54] [@jblow-stream-2021-03-24-making-gains, 2:01:10] [@valentin-ignatev-2026-04-16-ai-jai-future-programming, 0:36:31]
 
 ## Rotations
 
@@ -64,7 +64,7 @@ Constant expressions are always evaluated at compile time. A unary or binary ope
 
 Taking an address uses a star attached to the operand, not one attached to the declaration. The compiler supplies storage automatically for some values whose address is taken. Applying the address operator to a field of a global struct, or to a struct literal, gives a pointer that is constant at compile time. [@jblow-clips-2026-11-20-jonathan-blow-why-cs-declaration-syntax, 0:13:35] [@jblow-stream-2023-05-03-compiler-q-plus-chai-ice-cream, 0:59:55] [@jblow-stream-2020-12-03-programming-compiler-stuff-not-enough-sleep, 0:36:01]
 
-The unary `*` also applies to types, not only to values. The postfix `.*` operator is unary. Use of the superseded dereference form is an error. [@jblow-clips-2026-02-09-jonathan-blow-metaprogramming, 0:04:15] [@jblow-stream-2020-12-03-programming-compiler-stuff-maybe-ship, 5:36:43] [@valigo-2025-02-02-jai-metaprogramming-detecting-implicit, 1:05:35]
+The unary `*` also applies to types, not only to values. The postfix `.*` operator is unary. The older prefix form `<<p` still works but is deprecated and produces a warning; write `p.*`. [@jblow-clips-2026-02-09-jonathan-blow-metaprogramming, 0:04:15] [@jblow-stream-2020-12-03-programming-compiler-stuff-maybe-ship, 5:36:43] [@valigo-2025-02-02-jai-metaprogramming-detecting-implicit, 1:05:35]
 
 ## Pointer arithmetic and casts
 

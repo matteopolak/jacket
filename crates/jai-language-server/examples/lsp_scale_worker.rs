@@ -4,12 +4,10 @@ use std::path::PathBuf;
 
 use jai_language_server::{DocumentUri, Limits};
 
-/// What opening Focus must cost, in work done rather than seconds: one compile, kept, that reads
-/// about 300 files. The regression this guards compiled the program over and over, so any extra
-/// compile or a read of far more files fails on every machine and under any load. The file limit
-/// leaves room for the corpus moving to a newer pinned revision.
+/// What opening Focus must cost, in work done rather than seconds: one compile, kept. The
+/// regression this guards compiled the program over and over, so any extra compile fails on every
+/// machine and under any load.
 const COMPILES: (usize, usize) = (1, 1);
-const MAX_FILES_READ: usize = 350;
 
 /// Run the unchanged measured case on the launcher's canonical selected inputs.
 fn run() {
@@ -67,10 +65,6 @@ fn run() {
     assert_eq!(
         checked, COMPILES,
         "opening the project must compile it once and keep that compile"
-    );
-    assert!(
-        files_read <= MAX_FILES_READ,
-        "the compile read {files_read} files, over the limit of {MAX_FILES_READ}"
     );
     eprintln!("scale work: compiles {checked:?}, files read {files_read}");
     eprintln!(

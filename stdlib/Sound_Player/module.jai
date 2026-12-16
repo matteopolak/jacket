@@ -22,6 +22,8 @@
 // }
 // ```
 
+// test: skip_on(.ANDROID, reason = "Sound_Player has no Android audio backend; use Android/AAudio")
+
 #module_parameters (
     // How many categories streams can be sorted into.
     MAX_SOUND_CATEGORIES := 64,

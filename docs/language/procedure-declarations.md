@@ -6,10 +6,11 @@ Declaring procedures: headers, bodies, signatures and notes.
 
 A procedure declaration begins with the procedure name, followed by `::` and a parameter list in parentheses. A return type, when present, is written after `->` following the parameter list. A braced body, when present, follows the signature. The keyword `proc` is not part of this form. [@andreherman-2026-11-18-pong-from-scratch-jai-1, 0:03:54] [@cakez-2023-11-27-i-tried-jai-can-it-replace, 0:09:08] [@jblow-stream-2024-10-05-vrholio, 0:27:41] [@jblow-stream-2025-03-29-buying-melania-coin, 1:15:31] [@reddit-2026-10-03-im-building-gui-framework-jai-writing-pdojmrr] [@karl-zylinski-2025-08-04-watch-odin-programmer-try-jai-live, 0:04:24]
 
-A declaration may end after its signature. The example below declares a procedure with one parameter and a `bool` return type, and it writes no body. [@jblow-stream-2026-07-08-mirror-beam-stream-maybe-pizza, 1:59:29] [@jblow-stream-2023-07-06-blowing-off-steam-by-working-stupid-yejcsohslr0, 2:31:54]
+A signature without a body is not a procedure. In a constant, `name :: (r: int) -> bool;` is an error: write `#type (r: int) -> bool` to name a procedure type, or add a directive such as `#foreign` for a procedure defined elsewhere. [@jblow-stream-2026-07-08-mirror-beam-stream-maybe-pizza, 1:59:29] [@jblow-stream-2023-07-06-blowing-off-steam-by-working-stupid-yejcsohslr0, 2:31:54]
 
 ```jai
-is_left_handed :: (r: Accumulated_Reflections) -> bool
+is_left_handed :: (r: Accumulated_Reflections) -> bool #foreign;
+Predicate :: #type (r: int) -> bool;
 ```
 
 A procedure with no parameters is written with an empty parameter list, `()`, followed by its braced body. The example below opens the body of such a procedure. [@jblow-stream-2021-12-08-new-rewind-ui-streaming-as-long, 0:18:13] [@jblow-stream-2021-12-08-new-rewind-ui-streaming-as-long, 2:30:26]
@@ -64,4 +65,4 @@ A procedure body can dereference pointers automatically. Resubmitting a body can
 
 ## Header restrictions
 
-Using `this` inside a procedure header is illegal, because it makes the header's type and the type of `this` depend on each other. A header must not produce a struct instantiation that depends on the struct's size, and that size dependency should be produced by the body. The compiler determines whether a procedure is polymorphic while parsing, but a procedure with struct arguments can be unrecognized as polymorphic at that stage. [@jblow-stream-2022-03-15-delivering-value-people, 1:09:36] [@jblow-stream-2019-09-04-working-that-compiler-stuff-3, 4:56:12] [@jblow-stream-2019-09-04-compiler-cleanup-patrol, 0:24:49]
+A procedure declared inside a struct may name the struct with `#this` in its header. A header that makes the struct's own type depend on that procedure's type would be circular, so keep such dependencies in the body. A header must not produce a struct instantiation that depends on the struct's size, and that size dependency should be produced by the body. The compiler determines whether a procedure is polymorphic while parsing, but a procedure with struct arguments can be unrecognized as polymorphic at that stage. [@jblow-stream-2022-03-15-delivering-value-people, 1:09:36] [@jblow-stream-2019-09-04-working-that-compiler-stuff-3, 4:56:12] [@jblow-stream-2019-09-04-compiler-cleanup-patrol, 0:24:49]

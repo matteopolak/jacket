@@ -382,11 +382,12 @@ impl Compiler {
         }
 
         self.collect_module_asm()?;
-        // A freestanding program with no entry point still has code to lower when it exports
-        // procedures: it starts at a symbol of its own. A hosted one starts at the runtime's
-        // `main`, which calls the entry point, so without one (only `#run` and `#assert`
-        // directives) there is nothing to lower.
-        let starts_by_itself = self.options.os() == TargetOs::None && !self.pr.exports.is_empty();
+        // A freestanding program, or a shared library, with no entry point still has code to
+        // lower when it exports procedures: it starts at a symbol of its own. A hosted
+        // executable starts at the runtime's `main`, which calls the entry point, so without
+        // one (only `#run` and `#assert` directives) there is nothing to lower.
+        let starts_by_itself = (self.options.os() == TargetOs::None || self.writes_a_library())
+            && !self.pr.exports.is_empty();
 
         if !has_entry && !starts_by_itself {
             return Ok(false);
@@ -447,6 +448,16 @@ impl Compiler {
         }
 
         Ok(true)
+    }
+
+    /// Whether the top-level program is built as a shared library (`-shared`).
+    fn writes_a_library(&self) -> bool {
+        let Some(workspaces) = self.ct.interp.workspaces() else {
+            return false;
+        };
+
+        workspaces.borrow().top_level_settings().output_type
+            == crate::builtin_keys::OutputType::DynamicLibrary
     }
 
     /// Whether the top-level program turned its output off (`do_output = false`).

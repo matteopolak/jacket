@@ -622,6 +622,7 @@ impl Interp {
         let name = |os| match os {
             crate::target::TargetOs::MacOS => "macOS",
             crate::target::TargetOs::Windows => "Windows",
+            crate::target::TargetOs::Android => "Android",
             _ => "Linux",
         };
         let foreign = &program.foreigns[id.0 as usize];

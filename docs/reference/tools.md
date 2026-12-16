@@ -50,7 +50,7 @@ By default jaic builds a native executable. Options may come before or after the
 | `-no_dce` | type-check unreferenced module code too |
 | `-no_check` | accepted and ignored: jaic does not run the Check plugin unless asked |
 | `-no_check_bindings` | set CHECK_BINDINGS=false on a +Check plugin, if there is one |
-| `-os <os>` | target OS: linux, windows, macos or wasm |
+| `-os <os>` | target OS: linux, windows, macos, wasm or android |
 | `-cpu <cpu>` | target CPU: x64 or arm64 |
 | `-target <triple>` | build for an LLVM target triple (overrides -os and -cpu) |
 | `-import_dir <dir>` | also look for modules in &lt;dir&gt; (repeatable; short form -I) |
@@ -75,6 +75,7 @@ By default jaic builds a native executable. Options may come before or after the
 | `-no_inline` | do not inline procedures |
 | `-no_split` | generate code as one module instead of several |
 | `-backend <name>` | the code generator: cranelift (the default for unoptimized builds), llvm (the default for optimized ones) or tpde (unoptimized x86-64 Linux builds); what cranelift cannot build goes to llvm (docs/native/cranelift-backend.md, docs/native/tpde-backend.md) |
+| `-shared` | build a shared library of the `#program_export` procedures instead of an executable (it needs no `main`); name it with `-exe` |
 | `-no_backtrace_on_crash` | leave the crash handler out of the program |
 | `-backtrace_on_crash` | install the crash handler (a metaprogram's setting wins; -no_backtrace_on_crash overrides) |
 | `-linker <program>` | link with this program instead of the one found for the target (also JAIC_LINKER) |
@@ -243,7 +244,7 @@ jailint [options] [paths...]
 
 | Option | Meaning |
 | --- | --- |
-| `-os <os>` | target OS: linux, windows, macos or wasm |
+| `-os <os>` | target OS: linux, windows, macos, wasm or android |
 | `-cpu <cpu>` | target CPU: x64 or arm64 |
 | `-target <triple>` | build for an LLVM target triple (overrides -os and -cpu) |
 | `-import_dir <dir>` | also look for modules in &lt;dir&gt; (repeatable; short form -I) |
@@ -467,7 +468,7 @@ jacket test [OPTIONS] [FILTER]... [-- <FLAGS>...]
 | `--partition <SPEC>` | Run one part of the tests: `hash:K/N` (by name), `count:K/N` (by position) or `time:K/N` (parts of about equal time, from `--partition-times`) |
 | `--partition-times <FILE>` | A JSON object of seconds per test name, which `--partition time:K/N` balances the parts by |
 | `--interp` | Run the tests in jaic's interpreter |
-| `--os <OS>` | Target OS, as jaic's -os (also spelt `-os`) [possible values: linux, windows, macos, wasm] |
+| `--os <OS>` | Target OS, as jaic's -os (also spelt `-os`) [possible values: linux, windows, macos, wasm, android] |
 | `--cpu <CPU>` | Target CPU, as jaic's -cpu (also spelt `-cpu`) |
 | `--runner <COMMAND>` | Command that runs test programs built for another target (`node tools/wasi_run.ts`) |
 | `--target <NAME>` | A `[target.NAME]` of jacket.toml or an LLVM triple: builds for it, and runs the tests with its runner unless `--runner` is given |
@@ -538,7 +539,7 @@ jacket bench [OPTIONS] [FILTER]... [-- <FLAGS>...]
 | `--partition <SPEC>` | Run one part of the tests: `hash:K/N` (by name), `count:K/N` (by position) or `time:K/N` (parts of about equal time, from `--partition-times`) |
 | `--partition-times <FILE>` | A JSON object of seconds per test name, which `--partition time:K/N` balances the parts by |
 | `--interp` | Run the tests in jaic's interpreter |
-| `--os <OS>` | Target OS, as jaic's -os (also spelt `-os`) [possible values: linux, windows, macos, wasm] |
+| `--os <OS>` | Target OS, as jaic's -os (also spelt `-os`) [possible values: linux, windows, macos, wasm, android] |
 | `--cpu <CPU>` | Target CPU, as jaic's -cpu (also spelt `-cpu`) |
 | `--runner <COMMAND>` | Command that runs test programs built for another target (`node tools/wasi_run.ts`) |
 | `--target <NAME>` | A `[target.NAME]` of jacket.toml or an LLVM triple: builds for it, and runs the tests with its runner unless `--runner` is given |
@@ -643,6 +644,10 @@ Path lists use the platform separator (`:` on Linux and macOS, `;` on Windows). 
 
 | Variable | Meaning | When unset | Read by |
 | --- | --- | --- | --- |
+| `ANDROID_HOME` | The Android SDK folder (the one with `build-tools` and `platforms`), whose `aapt2`, `zipalign` and `apksigner` package an APK. | `ANDROID_SDK_ROOT`, else no SDK: `jacket build --target android` stops and says how to get one | jacket |
+| `ANDROID_NDK_HOME` | The root folder of the Android NDK (the one with `toolchains/llvm`), whose clang and lld link programs built for Android. | `ANDROID_NDK_ROOT`, else no NDK: an Android build stops and says how to get one | jaic, jacket |
+| `ANDROID_NDK_ROOT` | The older name of `ANDROID_NDK_HOME`, read when that one is not set. | unset | jaic, jacket |
+| `ANDROID_SDK_ROOT` | The older name of `ANDROID_HOME`, read when that one is not set. | unset | jacket |
 | `JACKET_CHECK_TIME_LIMIT` | Seconds one program check may take when the linter or language server runs compile-time code (`0`: no limit). CI sets it to `0`. | none | jailint, jailsp |
 | `JACKET_NO_UPDATE_CHECK` | Any non-empty value stops `jacket` and `jailsp` from looking for a newer release in the background and from telling you about one (docs/tools/update-notice.md). | unset | jacket, jailsp |
 | `JACKET_OUTPUT_DIR` | Relocates the build output directory (the `native-libs/` lookup and `jacket test --coverage` reports follow it). A relative path is below the checkout the tools and standard library are in, not the working directory. | `target/` in the project | jaic, jacket |

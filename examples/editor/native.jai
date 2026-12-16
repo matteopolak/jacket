@@ -33,13 +33,13 @@ request_path :: (ed: *Editor, ui: *UI_State, kind: Dialog_Kind) {
 }
 
 apply_dialog_result :: (ed: *Editor, kind: Dialog_Kind, result: Dialog_Result) {
-    ed.quick_open_open = false;
+    set(ed.quick_open_open, false);
 
     if result.status == .ACCEPTED {
         use_selected_path(ed, kind, result.path);
     } else if result.status == .UNSUPPORTED || result.status == .FAILED {
-        ed.prompt_kind = kind;
-        ed.quick_open_open = true;
+        set(ed.prompt_kind, kind);
+        set(ed.quick_open_open, true);
         set_contents(*ed.quick_open_path, "");
     }
 }
@@ -77,7 +77,11 @@ use_selected_path :: (ed: *Editor, kind: Dialog_Kind, path: string) -> bool {
     for ed.expanded free(it);
 
     array_reset(*ed.expanded);
-    ed.tree_dirty = true;
+    bump(ed.root_rev);
+    bump(ed.expanded_rev);
+    mark_tree_dirty(ed);
+    plan_poll(ed);
+    bump(ed.tick);
 
     return true;
 }
@@ -114,6 +118,7 @@ save_document_as :: (ed: *Editor, path: string) -> bool {
     doc.lsp_text = "";
     free_json(*doc.diagnostics);
     array_reset(*doc.diagnostic_marks);
+    bump(doc.diagnostics_rev);
     clear_language_popup(ed);
 
     free(doc.path);
@@ -122,7 +127,9 @@ save_document_as :: (ed: *Editor, path: string) -> bool {
     doc.name = name;
     doc.saved_version = doc.edit.buffer.version;
     doc.close_armed = false;
-    ed.tree_dirty = true;
+    sync_doc(doc);
+    bump(ed.docs_rev);
+    mark_tree_dirty(ed);
     sync_language(ed);
     if doc.lsp_version >= 0 Lsp.send(*ed.language, "textDocument/didSave", tprint("{\"textDocument\":{\"uri\":%}}", Lsp.quote(Lsp.uri(doc.path))));
 

@@ -79,6 +79,25 @@ make :: ($T: Type) -> T {
     return value;
 }
 
+// `$$` bakes the argument when it is a constant and takes it at runtime otherwise.
+maybe_baked :: ($$n: int) -> int {
+    return n * 2;
+}
+
+// Each distinct value of a baked parameter is its own instance (the array length differs).
+length_for :: ($N: int) -> int {
+    storage: [N] int;
+    return storage.count;
+}
+
+// A default for a result-only type variable comes from `#modify`.
+default_made :: () -> $T #modify {
+    T = int;
+} {
+    value: T;
+    return value;
+}
+
 main :: () {
     // Compile-time parameters.
     assert(repeat_count(4) == 4, "baked N is a constant");
@@ -99,7 +118,13 @@ main :: () {
     assert(runtime_args(3, 4) == 12, "a baked parameter takes no runtime argument");
     assert(call_twice(inc, 1) == 3 && call_twice(dbl, 3) == 12, "a $f parameter bakes the procedure");
 
+    k := 5;
+
+    assert(maybe_baked(3) == 6 && maybe_baked(k) == 10, "$$ accepts a constant or a runtime value");
+    assert(length_for(2) == 2 && length_for(3) == 3, "each baked value is its own instance");
+
     // Return types.
+    #assert type_of(default_made()) == int;
     m := make(float);
 
     #assert type_of(m) == float;

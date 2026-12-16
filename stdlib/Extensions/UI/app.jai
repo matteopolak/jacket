@@ -24,19 +24,20 @@ App_Window :: struct {
     frames: int;
 }
 
-// Open a window and run `build` for every frame until the window closes. `app` is passed to `build`
-// each frame. Returns false when the window or the GPU could not be set up.
+// Open a window, run `build` once and run frames until the window closes. A frame runs only when
+// there is work: input, a stale effect, a node to lay out or paint, or a due timer. Returns false
+// when the window or the GPU could not be set up.
 //
 // - options: window title, size, theme, fonts and an optional frame limit.
-// - app: your app state, passed to `build` each frame.
-// - build: declares the widgets for a frame.
+// - app: your app state, passed to `build`. It must outlive the call.
+// - build: declares the widgets and the signals they read.
 //
 // ```jai,no_run
 // #import "Basic";
 // #import "Extensions/UI";
 //
 // Counter :: struct {
-//     count: int;
+//     count: *Signal(int);
 // }
 //
 // main :: () {
@@ -45,24 +46,10 @@ App_Window :: struct {
 // }
 //
 // build :: (app: *Counter) {
-//     if button(tprint("Clicked % times", app.count)) app.count += 1;
-// }
-// ```
-//
-// ```jai,no_run
-// App :: struct {
-//     count: int;
-// }
-//
-// main :: () {
-//     app: App;
-//     run_app(.{ title = "Counter", width = 320, height = 200 }, *app, build);
-// }
-//
-// build :: (app: *App) {
+//     app.count = create_signal(0);
 //     for column(.{ gap = 8, padding = 16 }) {
-//         label(tprint("Clicked % times", app.count));
-//         if button("Click me") app.count += 1;
+//         label_with(app, (app: *Counter) -> string { return tprint("Clicked % times", get(app.count)); });
+//         button("Click me", .{ on_click = handler(app, (app: *Counter) { set(app.count, peek(app.count) + 1); }) });
 //     }
 // }
 // ```
@@ -81,8 +68,8 @@ run_app :: (options: App_Options, app: *$T, build: (app: *T)) -> bool {
 //
 // - options: window title, size, theme, fonts and an optional frame limit.
 // - ui: the UI to run. It is not freed on return.
-// - app: your app state, passed to `build` each frame.
-// - build: declares the widgets for a frame.
+// - app: your app state, passed to `build`.
+// - build: declares the widgets and the signals they read.
 //
 // ```jai,no_run
 // main :: () {
@@ -104,8 +91,7 @@ run_app_with :: (options: App_Options, ui: *UI_State, app: *$T, build: (app: *T)
 
     defer destroy_native_menu(menu);
 
-    init(*ui.frame_pool, 256 * 1024 * 1024);
-    ui.theme = default_theme(options.theme);
+    ui.theme_value = default_theme(options.theme);
 
     if options.fonts {
         error := load_system_fonts(*ui.text);
@@ -129,6 +115,7 @@ run_app_with :: (options: App_Options, ui: *UI_State, app: *$T, build: (app: *T)
 
     set_scale(*ui.text, scale);
     ui.size = .{ cast(float) point_w, cast(float) point_h };
+    mount(ui, app, build);
 
     renderer := create_window_renderer(window, pixel_w, pixel_h);
 
@@ -163,7 +150,8 @@ run_app_with :: (options: App_Options, ui: *UI_State, app: *$T, build: (app: *T)
             point_w, point_h = window_points(window);
             resize_target(renderer, pixel_w, pixel_h);
             set_scale(*ui.text, ifx point_w > 0 then cast(float) pixel_w / point_w else 1.0);
-            ui.size = .{ cast(float) point_w, cast(float) point_h };
+            resize(ui, cast(float) point_w, cast(float) point_h);
+            invalidate_all_paint(ui.root);
             must_draw = true;
         }
 
@@ -187,23 +175,24 @@ run_app_with :: (options: App_Options, ui: *UI_State, app: *$T, build: (app: *T)
             if index < events_this_frame.count translate_event(ui, events_this_frame[index]);
         }
 
-        wanted := ui.input.events.count > 0 || ui.wants_frame || must_draw || (ui.wake_time > 0 && ui.now >= ui.wake_time);
-
-        if !wanted {
+        if !needs_frame(ui) && !must_draw {
             sleep_milliseconds(4);
             continue;
         }
 
+        redraw := must_draw;
         must_draw = false;
         reset_temporary_storage();
-        frame(ui, app, build);
+        drew := frame(ui);
         set_text_input_rect(window, ui.ime_active, ui.ime_rect.x, ui.ime_rect.y, ui.ime_rect.h);
 
-        if present(renderer, ui, ui.theme.background) {
-            frames += 1;
-        } else {
-            must_draw = true;
-            sleep_milliseconds(16);
+        if drew || redraw {
+            if present(renderer, ui, ui.theme_value.background) {
+                frames += 1;
+            } else {
+                must_draw = true;
+                sleep_milliseconds(16);
+            }
         }
 
         if options.frame_limit > 0 && frames >= options.frame_limit break;
@@ -275,7 +264,7 @@ translate_event :: (ui: *UI_State, event: Event) {
 
             array_add(*ui.input.events, .{ kind = .TEXT, character = event.utf32, mods = mods });
         case .WINDOW;
-            if event.window_event_type == .LOST_FOCUS ui.focus = 0;
+            if event.window_event_type == .LOST_FOCUS set_focus(ui, null);
         case .MOUSE_WHEEL;
             #if OS == .MACOS {
                 amount := -cast(float) event.wheel_delta;

@@ -2,6 +2,10 @@
 #import "Basic";
 #import "String";
 
+// Identity across modules: two files each declare a struct named `Shape`.
+First :: #import,file "support/structs-shape-a.jai";
+Second :: #import,file "support/structs-shape-b.jai";
+
 // Declaration: a semicolon after the declaration is accepted; compile-time arguments.
 Plain :: struct {
     x: int;
@@ -16,6 +20,14 @@ Pair :: struct(T: Type) {
 Many :: struct {
     a, b, c: s32;
     d: float64;
+}
+
+// A struct holds data; a procedure declared in its body is a constant of the struct's scope, not a method.
+Counter :: struct {
+    n: int;
+    double :: (x: int) -> int {
+        return x * 2;
+    }
 }
 
 Slide :: struct {
@@ -100,10 +112,11 @@ Holder_Of :: struct(T: Type, N: int) {
 // Empty structs are allowed.
 Empty :: struct {}
 
-// Type information lists a struct's members.
+// Type information lists a struct's members and its constant members.
 Informed :: struct {
     first: u8;
     second: float32;
+    LIMIT :: 5;
 }
 
 main :: () {
@@ -128,6 +141,8 @@ main :: () {
     show: Slideshow;
     show.slides = slides;
     assert(show.slides.count == 2 && show.slides[1].id == 2, "array of pointers member");
+
+    assert(Counter.double(4) == 8 && size_of(Counter) == 8, "a procedure in a struct body is not a method and takes no storage");
 
     // Pointers to structs: dereference gives the struct value.
     ptr := *pl;
@@ -157,6 +172,7 @@ main :: () {
 
     // Identity.
     assert(Left != Right && Plain == Plain, "distinct declarations are distinct types");
+    assert(First.Shape != Second.Shape, "equal names and members in different modules are different types");
     assert(type_info(Left) != type_info(Right), "distinct type info");
     assert(size_of(Left) == size_of(Right), "same layout");
 
@@ -176,6 +192,9 @@ main :: () {
 
     anon.u = 5;
     assert(anon.u == 5 && size_of(type_of(anon)) == 16, "a variable of an anonymous struct type");
+    same := anon;
+    assert(type_of(same) == type_of(anon) && same.u == 5, "the type of an unnamed struct is inferred");
+    assert(size_of(struct { a: int; b: s8; }) == 16, "a struct type written where no declaration holds it");
 
     // Struct scope and body.
     sc: Scoped;
@@ -199,9 +218,11 @@ main :: () {
     // Type information.
     info := type_info(Informed);
 
-    assert(info.type == .STRUCT && info.members.count == 2, "type info lists members");
+    assert(info.type == .STRUCT && info.members.count == 3, "type info lists members and constants");
     assert(info.members[0].name == "first" && info.members[1].name == "second", "member names");
     assert(info.members[1].type == type_info(float32), "member types");
+    assert(info.members[2].name == "LIMIT" && (info.members[2].flags & .CONSTANT) != 0, "a constant member is listed and flagged");
+    assert((info.members[0].flags & .CONSTANT) == 0, "an instance member is not flagged constant");
 
     print("ok\n");
 }

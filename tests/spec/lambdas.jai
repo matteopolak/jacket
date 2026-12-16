@@ -81,7 +81,3 @@ main :: () {
     bump();
     assert(n == 2);
 }
-
-// not yet: the page writes a quick lambda with the `->` operator, as in
-// `array_find(test_array, (element) -> array_find(element.a, 1))`, but jaic reads `->` after a
-// parameter list as a return type and accepts only `=>`.

@@ -55,7 +55,7 @@ A scope keeps its names in a collection, and every name keeps the overloads atta
 
 Statement order is significant in an imperative scope: statements are read from top to bottom and take effect in that order. Processing an imperative scope in sequence is required, because a `#run` placed later or an `if` condition can depend on constants declared before it. [@jblow-stream-2021-03-21-spooky-halloween-documentating-snacks-starring, 1:18:35] [@jblow-stream-2019-01-29-night-time-compiler-improvement-stream, 2:51:18] [@jblow-stream-2019-09-04-compiler-pro-gramming-bwmv4sox3re, 4:11:35]
 
-In an imperative scope, a procedure must be defined before the statement that uses it. Types and procedures cannot all be defined inside one imperative scope, since types cannot be forward declared. [@jblow-stream-2019-01-29-compiler-improvement-stream, 0:17:32] [@jblow-stream-2019-01-29-compiler-improvement-stream, 1:19:52]
+In an imperative scope, a variable must be declared before the statement that uses it. A procedure or constant declared in the scope may be used before its declaration. [@jblow-stream-2019-01-29-compiler-improvement-stream, 0:17:32] [@jblow-stream-2019-01-29-compiler-improvement-stream, 1:19:52]
 
 ## Declarative scopes
 

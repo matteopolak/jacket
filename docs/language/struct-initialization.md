@@ -42,7 +42,7 @@ The rules for naming members in a struct literal are stricter than those for nam
 
 ### Forms
 
-An untyped array literal takes the form `[a, b, c]`, with no leading dot. An untyped literal can initialise a typed constant. The form `.[a, b, c]` with a leading dot is no longer part of the language. [@corpus-commits-2026-12-01-array-syntax-yanchith-editor] [@jblow-stream-value, 2:37:57]
+An untyped array literal takes the form `[a, b, c]`, with no leading dot. An untyped literal can initialise a typed constant. The older form `.[a, b, c]` with a leading dot is dropped from newer Jai; jaic still accepts it. [@corpus-commits-2026-12-01-array-syntax-yanchith-editor] [@jblow-stream-value, 2:37:57]
 
 An array literal can be an element of a typed struct literal, and an array of typed struct literals keeps its type prefix while the struct literals inside it omit the dot. A typed array literal keeps its type before the dot, as in this declaration. [@corpus-commits-2026-12-01-array-syntax-yanchith-editor] [@corpus-commits-2026-12-04-3-remove-extra-dot-syntax-dbechrd-jai] [@jblow-stream-2022-07-07-bananas-resurrections, 3:21:13]
 
@@ -58,7 +58,7 @@ moves: [..] string;
 
 ### Elements
 
-Each value in an array literal is a constant of the element type, and array literals are flat, so they cannot recurse into a tree. The compiler derives an array literal's type from its elements by type-checking them, and it type-checks the literal while resolving whether types match. Array literals with non-constant values are unsupported, and the compiler gives no clear diagnostic for them. A literal with fewer elements than the required size is an error. [@reddit-2023-02-10-transcript-december-2022-qa-j7yhgr7] [@jblow-stream-2023-08-23-compiler-short-stream, 0:17:49] [@jblow-stream-2021-11-01-delivering-value-people-also-tea, 1:07:30] [@jblow-stream-2023-05-03-compiler-q-plus-chai-ice-cream, 1:47:34] [@jblow-stream-2021-03-22-sidney-coleman-tuesdays-2, 3:03:56]
+Each value in an array literal is a constant of the element type, and array literals are flat, so they cannot recurse into a tree. The compiler derives an array literal's type from its elements by type-checking them, and it type-checks the literal while resolving whether types match. Array literals with non-constant values were unsupported in Jai; jaic accepts them in imperative code. A literal with fewer elements than the required size is an error. [@reddit-2023-02-10-transcript-december-2022-qa-j7yhgr7] [@jblow-stream-2023-08-23-compiler-short-stream, 0:17:49] [@jblow-stream-2021-11-01-delivering-value-people-also-tea, 1:07:30] [@jblow-stream-2023-05-03-compiler-q-plus-chai-ice-cream, 1:47:34] [@jblow-stream-2021-03-22-sidney-coleman-tuesdays-2, 3:03:56]
 
 ### Overloads
 

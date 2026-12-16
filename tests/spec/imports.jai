@@ -16,6 +16,17 @@ FromDir :: #import,dir "modules/Spec_Imports_Counter";
 FromFile :: #import,file "modules/Spec_Imports_Single.jai";
 Inline :: #import,string "inline_value :: 77; inline_twice :: (x: int) -> int { return x * 2; }";
 
+// The module name and file path may also be written in parentheses.
+Paren :: #import("Spec_Imports_Single");
+#load("support/imports_loaded.jai");
+
+// Named and selective imports: `using,only` brings just the listed names of a named import.
+using,only(trim) Str :: #import "String";
+
+// Enums: every enum is its own namespace, so members of two enums can share a name.
+First_Enum :: enum { A; B; }
+Second_Enum :: enum { A; B; }
+
 // Selective imports: only the listed names come in.
 Filtered :: #import,string "kept :: 5; hidden_one :: 6;";
 
@@ -25,7 +36,7 @@ using,only(kept) Filtered;
 program_constant :: 9;
 
 // #load brings a source file into this file's namespace, in either direction.
-#load "support/imports_loaded.jai";
+// (The parenthesised form above already loaded it; a file is loaded once.)
 
 // Scope directives: they govern the code after them until another one replaces them.
 exported_here :: 1;
@@ -73,6 +84,21 @@ main :: () {
 
     // Selective import.
     assert(kept == 5 && Filtered.hidden_one == 6);
+    assert(trim("  a ") == "a" && !#exists(ends_with));
+
+    // The parenthesised forms behave like the plain ones.
+    assert(Paren.single_value == 11);
+
+    // An import inside a procedure body acts on the module scope, not only the body.
+    {
+        #import "Math";
+        assert(abs(-2) == 2);
+    }
+
+    assert(abs(-3) == 3);
+
+    // Enum members live in the enum's namespace.
+    assert(First_Enum.B == xx 1 && Second_Enum.A == xx 0);
 
     // Loads share the namespace both ways.
     assert(loaded_answer() == 10);

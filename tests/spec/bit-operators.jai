@@ -43,7 +43,7 @@ main :: () {
     negative: s32 = -16;
 
     assert(negative >> 2 == -4);
-    // not yet: `,logical` on `>>` and `>>=` and `,small` on a shift do not parse. The checks would be
+    // COMPILER: `,logical` on `>>` and `>>=` and `,small` on a shift do not parse yet. The checks would be
     //     assert(negative >>,logical 28 == 0xf);
     //     signed_value >>=,logical 1;  (-1 becomes 0x7fff_ffff)
     //     assert(base <<,small variable == 48);

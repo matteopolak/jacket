@@ -16,7 +16,7 @@ Slideshow :: struct {
 }
 ```
 
-A struct has no private or protected members. Structs hold data and cannot contain procedure declarations. Jai has no class construct separate from structs. [@nuno-afonso-2020-01-10-joy-programming-jai-part-6-complex, 0:04:07] [@the-audio-programmer-2023-03-01-chowdsp-coding-livestream-5-plugin-development, 0:08:38] [@jblow-2018-02-12-game-engine-programming-editor-ui-work, 1:51:08]
+A struct has no private or protected members. Structs hold data and have no methods. A procedure declared in a struct body is a constant in the struct's scope: it is called as `Counter.double(4)`, takes no storage in an instance and gets no implicit `this`. Jai has no class construct separate from structs. [@nuno-afonso-2020-01-10-joy-programming-jai-part-6-complex, 0:04:07] [@the-audio-programmer-2023-03-01-chowdsp-coding-livestream-5-plugin-development, 0:08:38] [@jblow-2018-02-12-game-engine-programming-editor-ui-work, 1:51:08]
 
 ## Pointers to structs
 
@@ -24,7 +24,7 @@ A member may have a pointer type, which is written with `*` before the type name
 
 ## Nested and recursive structs
 
-A struct may hold other structs as members, and one of its fields can be a pointer that points at the struct's own type. A struct cannot contain itself by value, because such a struct would have infinite size, so value recursion is not supported. A struct also cannot be declared inside itself. [@jblow-stream-2020-06-22-compiler-lets-documenting, 1:28:21] [@steven-mccauley-2026-11-23-learning-jai-programming-episode-6, 0:58:23] [@jblow-stream-2025-02-23-christmas-compiler-cleanup-club, 1:22:37] [@jblow-stream-2019-09-04-compiler-cleanups-restructurings, 2:25:07]
+A struct may hold other structs as members, and one of its fields can be a pointer that points at the struct's own type. A struct cannot contain itself by value, because such a struct would have infinite size, so value recursion is not supported. A struct also cannot be declared inside itself, so an anonymous struct member that holds the outer type by value is rejected too. [@jblow-stream-2020-06-22-compiler-lets-documenting, 1:28:21] [@steven-mccauley-2026-11-23-learning-jai-programming-episode-6, 0:58:23] [@jblow-stream-2025-02-23-christmas-compiler-cleanup-club, 1:22:37] [@jblow-stream-2019-09-04-compiler-cleanups-restructurings, 2:25:07]
 
 ## Default values and initializers
 
@@ -58,11 +58,11 @@ Declaring a struct sets up a scope. The struct itself stands for data that may c
 
 ## Statements in a struct body
 
-Statements in a struct body may assign to members without declaring anything. A `static if` is also accepted as a statement in a struct scope. An `assert` may appear inside a struct. Within a struct declaration, an `if` branch decides which members are added or removed. A parse error results when an assignment inside a struct declaration refers to an identifier that is not constant. [@jblow-2018-01-13-constexpr-fix-assert-fix-if-fix, 1:05:32] [@jblow-stream-2019-01-29-compiler-programming-6, 1:30:40] [@hn-2023-09-03-focus-simple-fast-text-editor-written-37368898] [@jblow-stream-2019-01-29-night-time-compiler-crash-fixes, 0:19:07]
+Statements in a struct body may assign to members without declaring anything. A `static if` is also accepted as a statement in a struct scope. An `assert` may appear inside a struct. Within a struct declaration, an `if` branch decides which members are added or removed. It is an error when an assignment inside a struct declaration refers to a variable, because the value must be constant. [@jblow-2018-01-13-constexpr-fix-assert-fix-if-fix, 1:05:32] [@jblow-stream-2019-01-29-compiler-programming-6, 1:30:40] [@hn-2023-09-03-focus-simple-fast-text-editor-written-37368898] [@jblow-stream-2019-01-29-night-time-compiler-crash-fixes, 0:19:07]
 
 ## Modifying structs
 
-Adding members to a struct that already exists is not permitted. At present, a metaprogram is unable to alter what a struct body contains. [@jblow-stream-2020-07-23-compiler-pro-gramming-pipeline-cleanup-stuff, 1:40:27] [@jblow-stream-2019-01-29-christmastream-compiler-programming-1, 8:32:24]
+Adding members to a struct that already exists is not permitted: declaring the same name again is an error. At present, a metaprogram is unable to alter what a struct body contains. [@jblow-stream-2020-07-23-compiler-pro-gramming-pipeline-cleanup-stuff, 1:40:27] [@jblow-stream-2019-01-29-christmastream-compiler-programming-1, 8:32:24]
 
 ## Empty structs
 
@@ -70,12 +70,12 @@ Empty struct declarations are allowed. An empty struct reference can be neither 
 
 ## Non-instantiable structs
 
-A non-instantiable struct may not be instantiated in Jai, and the compiler rejects an attempt to instantiate one. [@jblow-stream-2019-01-29-compiler-work-using-improvements-fc8hxrfms2i, 1:34:41] [@jblow-stream-2019-01-29-compiler-work-using-improvements-fc8hxrfms2i, 1:43:56]
+A struct that cannot be instantiated, such as a polymorphic struct named without its arguments, is rejected when a variable of it is declared. [@jblow-stream-2019-01-29-compiler-work-using-improvements-fc8hxrfms2i, 1:34:41] [@jblow-stream-2019-01-29-compiler-work-using-improvements-fc8hxrfms2i, 1:43:56]
 
 ## Comparison
 
-Applying `==` to a struct or to an array is reported as an error by the compiler, so equality comparison with `==` is not supported for structs at present. [@jblow-stream-2021-11-13-late-night-compiler-fixprovements, 1:45:39] [@jblow-stream-2021-03-21-morning-compiler-programming, 2:59:44]
+Applying `==` to a struct or to an array is reported as an error by the compiler, so equality comparison with `==` is not supported for structs or arrays at present. [@jblow-stream-2021-11-13-late-night-compiler-fixprovements, 1:45:39] [@jblow-stream-2021-03-21-morning-compiler-programming, 2:59:44]
 
 ## Type information
 
-A struct's type information also lists its constant members. The `type info struct` form lists a struct's members with their names and types. The type information structures stand for every type a program can express, and no new types can be made while the program runs. Unless it is stored in its own data, a struct carries no type information. [@jblow-stream-2020-06-22-metaprogramming-soa-stuff, 2:20:31] [@valigo-2025-11-05-systems-programming-linux-jai-test-runner, 2:25:56] [@jblow-2017-07-23-q-implicit-polymorphism-stronger-type-info, 0:06:53] [@reddit-2020-05-08-compiler-lets-documenting-fpwit8r]
+A struct's type information also lists its constant members, flagged `.CONSTANT`. The `type info struct` form lists a struct's members with their names and types. The type information structures stand for every type a program can express, and no new types can be made while the program runs. Unless it is stored in its own data, a struct carries no type information. [@jblow-stream-2020-06-22-metaprogramming-soa-stuff, 2:20:31] [@valigo-2025-11-05-systems-programming-linux-jai-test-runner, 2:25:56] [@jblow-2017-07-23-q-implicit-polymorphism-stronger-type-info, 0:06:53] [@reddit-2020-05-08-compiler-lets-documenting-fpwit8r]

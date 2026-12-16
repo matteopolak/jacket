@@ -83,6 +83,10 @@ Table :: struct {
     name: string;
 }
 
+inlined_one :: inline (v: int) -> int {
+    return v + 1;
+}
+
 // Calling convention: #c_call with C-sized parameters.
 c_style :: (n_code: s32, wparam: u64, lparam: s64) -> s64 #c_call {
     return n_code + xx wparam + lparam;
@@ -96,6 +100,13 @@ old_api :: (x: int) -> int #deprecated "use new_api" {
 quiet :: (x: int) -> int #no_debug {
     return x * 3;
 }
+
+// Declaration: a header may depend on a declaration that comes later.
+widen :: (v: Later_Type) -> Later_Type {
+    return v + 1;
+}
+
+Later_Type :: s64;
 
 main :: () {
     // Procedure values.
@@ -134,12 +145,28 @@ main :: () {
     assert(at == here + 1, "the call site line");
     assert(ends_with(file_of_caller(), "procedures.jai"), "the call site file");
 
+    // Declaration: the header names a type declared after the procedure.
+    assert(widen(1) == 2, "header depends on a later declaration");
+
     // Body.
     assert(classify(-1) == "negative" && classify(0) == "zero" && classify(5) == "positive", "early return");
 
     // Calls.
     assert(size_of_type(int) == 8 && size_of_type(float) == 0, "a type passed as a value");
     assert(called_by_call(1.0) == 2, "#procedure_of_call");
+
+    // Calls: a procedure may be used before its declaration within an imperative scope.
+    assert(declared_below(2) == 4, "a local procedure used before its declaration");
+    declared_below :: (v: int) -> int {
+        return v * 2;
+    }
+
+    // A procedure value may be called with inlining disabled.
+    assert(no_inline add_one(1) == 2 && no_inline apply(f, 1) == 2, "a call with inlining disabled");
+    assert(no_inline inlined_one(1) == 2, "no_inline on an inline procedure");
+    through := add_one;
+
+    assert(no_inline through(1) == 2, "a procedure value called with inlining disabled");
 
     // Procedures in structs.
     h := Host.build(4);

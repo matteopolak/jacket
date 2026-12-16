@@ -15,7 +15,7 @@
 // }
 // ```
 
-// test: skip_on(.WASM, reason = "Window_Creation has no wasm target")
+// test: skip_on(.WASM, .ANDROID, reason = "Window_Creation has no wasm target, nor an Android one")
 
 #module_parameters(
     // The sample count of new windows.

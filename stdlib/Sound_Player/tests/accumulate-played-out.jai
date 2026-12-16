@@ -1,4 +1,4 @@
-// test: skip_on(.WASM, reason = "needs the Thread module, which has no wasm target (no OS threads)")
+// test: skip_on(.ANDROID, .WASM, reason = "needs the Thread module, which has no wasm target (no OS threads)")
 // `accumulate_stream` returns true once a non-repeating stream has played past its end.
 #import "Basic";
 #import "Sound_Player";

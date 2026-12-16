@@ -27,6 +27,10 @@ pub(super) fn set_coverage_options(fuzzer: bool) {
                 "-sanitizer-coverage-level=2",
                 "-sanitizer-coverage-trace-pc-guard",
                 "-sanitizer-coverage-pc-table",
+                // Pruning leaves a block that only runs after another one without a counter,
+                // so the reader would give its lines to whichever counted block is placed
+                // before it.
+                "-sanitizer-coverage-prune-blocks=0",
             ]
         };
 

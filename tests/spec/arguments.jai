@@ -93,6 +93,20 @@ Foo :: enum {
     B;
 }
 
+// Implicit context: a call's `,,` modifier replaces part of the context for that call only.
+counting_allocator_proc :: (mode: Allocator_Mode, size: s64, old_size: s64, old_memory: *void, data: *void) -> *void {
+    if mode == .ALLOCATE {
+        counter := cast(*int) data;
+        counter.* += 1;
+    }
+
+    return context.default_allocator.proc(mode, size, old_size, old_memory, context.default_allocator.data);
+}
+
+make_big :: () -> *Big {
+    return New(Big);
+}
+
 pick :: (foo: Foo) -> int {
     return cast(int) foo;
 }
@@ -158,12 +172,30 @@ main :: () {
     assert(context.log_level == .VERY_VERBOSE);
     context.log_level = previous;
 
+    // A `,, allocator = ...` after the arguments makes this call allocate through that allocator.
+    allocation_count := 0;
+    counted := Allocator.{ counting_allocator_proc, *allocation_count };
+    through := make_big(,, allocator = counted);
+
+    assert(allocation_count == 1);
+
+    plain := make_big();
+
+    assert(allocation_count == 1);
+    free(through,, allocator = context.default_allocator);
+    free(plain);
+
     // Struct parameters: values are constants and defaults apply when omitted.
     small: Buffer(4);
     full: Buffer(4, 1);
 
     assert(small.data.count == 4 && small.fill == 7 && full.fill == 1);
     assert(size_of(Buffer(9)) == 9);
+
+    // Struct arguments can be given by name.
+    named: Buffer(Fill = 3, N = 5);
+
+    assert(named.data.count == 5 && named.fill == 3);
 
     // Passing arguments: a large struct is passed as a copy.
     big := Big.{ 1, 2, 3, 4 };

@@ -2,6 +2,7 @@
 // and the program only has to build.
 #import "Basic";
 #import "Compiler";
+#import "String";
 
 SOURCE :: #string JAI
 #import "Basic";
@@ -73,9 +74,27 @@ check_build_options :: () {
     assert(after.additional_linker_arguments.count == 2 && after.additional_linker_arguments[1] == "-lz");
 
     #if false {
-        // not yet: Build_Options has no `shorten_filenames_in_error_messages` field.
+        // COMPILER: Build_Options has no `shorten_filenames_in_error_messages` field yet.
         options.shorten_filenames_in_error_messages = true;
     }
+
+    // Checks are options: bounds, cast and arithmetic overflow checks each have a field that round trips.
+    check_options := get_build_options(w);
+
+    check_options.array_bounds_check = .OFF;
+    check_options.arithmetic_overflow_check = .FATAL;
+    set_build_options(check_options, w);
+    check_back := get_build_options(w);
+
+    assert(check_back.array_bounds_check == .OFF && check_back.arithmetic_overflow_check == .FATAL);
+    assert(untouched.array_bounds_check == .ON && untouched.output_type == .EXECUTABLE);
+
+    // The command-line arguments given to the metaprogram are a field of the options.
+    assert(type_of(own.compile_time_command_line) == [] string);
+
+    // Module search paths: the `modules` folder next to the main file comes first and the standard library last.
+    assert(own.import_path.count >= 2 && ends_with(own.import_path[0], "modules"));
+    assert(own.import_path[own.import_path.count - 1] != own.import_path[0]);
 
     // Module search paths are an option.
     array_reset(*options.import_path);

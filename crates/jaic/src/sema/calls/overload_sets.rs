@@ -6,9 +6,10 @@
 //! them can take the first argument at all. A set shorter than [`LARGE_OVERLOAD_SET`] is looked at
 //! member by member, as there is nothing to save.
 //!
-//! The first argument narrows the set: a struct converts only to its own type and to the types of
-//! its `#as` and `using` members, so only the procedures whose first parameter is one of those can
-//! take it. Procedures whose first parameter is of any other kind are always matched.
+//! A struct argument narrows the set: a struct converts only to its own type and to the types of
+//! its `#as` and `using` members, so only the procedures whose parameter at its position is one of
+//! those can take it. Procedures whose parameter there is of any other kind are always matched.
+//! Each of the first [`NARROWED_POSITIONS`] positions is indexed this way.
 use std::sync::Arc;
 
 use super::CallArg;
@@ -19,6 +20,9 @@ use crate::types::{ArrayKind, TypeKind};
 
 /// Sets of this many procedures are summarized, and are resolved once, not by every call.
 pub(in crate::sema) const LARGE_OVERLOAD_SET: usize = 16;
+
+/// How many leading parameter positions are indexed by struct type.
+const NARROWED_POSITIONS: usize = 4;
 
 /// A fact about the parameter an argument lands on, for the members of a set taken together:
 /// true when any member has it there.
@@ -66,12 +70,19 @@ fn merge_hint(have: &mut Option<TypeId>, ty: TypeId) {
     };
 }
 
+/// The members of a set told apart by the parameter at one position.
+#[derive(Default)]
+struct Lane {
+    /// Procedures whose parameter here is not a plain struct type, in set order.
+    open: Vec<u32>,
+    /// Procedures whose parameter here is the struct type, in set order.
+    by_struct: HashMap<TypeId, Vec<u32>>,
+}
+
 /// An overload set seen as a whole. Positions are indexes into the set.
 pub(in crate::sema) struct OverloadSet {
-    /// Procedures whose first parameter is not a plain struct type, in set order.
-    open: Vec<u32>,
-    /// Procedures whose first parameter is the struct type, in set order.
-    by_struct: HashMap<TypeId, Vec<u32>>,
+    /// By parameter position.
+    lanes: Vec<Lane>,
     /// Parameters declared `#discard`.
     discard: ParamFlags,
     /// Whether a parameter defaults to the caller's code.
@@ -112,20 +123,32 @@ impl Compiler {
 
     fn summarize(&mut self, procs: &[ProcId]) -> OverloadSet {
         let mut set = OverloadSet {
-            open: Vec::new(),
-            by_struct: HashMap::default(),
+            lanes: Vec::new(),
             discard: ParamFlags::default(),
             wants_caller_code: false,
             code: Some(ParamFlags::default()),
             floats: Some(FloatHints::default()),
         };
 
+        let positions = procs
+            .iter()
+            .map(|&proc| self.proc(proc).lit.header.params.len())
+            .max()
+            .unwrap_or(0)
+            .min(NARROWED_POSITIONS);
+
+        set.lanes.resize_with(positions, Lane::default);
+
         for (at, &proc) in procs.iter().enumerate() {
             let at = at as u32;
 
-            match self.plain_struct_first_param(proc) {
-                Some(ty) => set.by_struct.entry(ty).or_default().push(at),
-                None => set.open.push(at),
+            let structs = self.plain_struct_params(proc);
+
+            for (position, lane) in set.lanes.iter_mut().enumerate() {
+                match structs.get(position).copied().flatten() {
+                    Some(ty) => lane.by_struct.entry(ty).or_default().push(at),
+                    None => lane.open.push(at),
+                }
             }
 
             let lit = self.proc(proc).lit.clone();
@@ -343,38 +366,61 @@ impl Compiler {
             return None;
         }
 
-        let first = args.first()?;
-
-        if first.name.is_some() || first.spread {
-            return None;
-        }
-
-        // A typed value; a literal that adapts to its parameter has no type to rule procedures out by.
-        let Some(
-            Operand::Value {
-                ty, ..
-            }
-            | Operand::Place {
-                ty, ..
-            }
-            | Operand::Const {
-                ty,
-                untyped: false,
-                ..
-            },
-        ) = &first.op
-        else {
-            return None;
-        };
-        let targets = self.struct_conversion_targets(*ty)?;
         let set = self.overload_set(procs)?;
-        let mut at: Vec<u32> = set.open.clone();
+        let mut keep: Option<Vec<u32>> = None;
 
-        for target in targets {
-            at.extend(set.by_struct.get(&target).into_iter().flatten());
+        // Positional arguments land on the parameter at their own index; a name or a spread
+        // makes later positions unknown.
+        for (position, arg) in args.iter().enumerate().take(set.lanes.len()) {
+            if arg.name.is_some() || arg.spread {
+                break;
+            }
+
+            // A typed value; a literal that adapts to its parameter has no type to rule procedures out by.
+            let Some(
+                Operand::Value {
+                    ty, ..
+                }
+                | Operand::Place {
+                    ty, ..
+                }
+                | Operand::Const {
+                    ty,
+                    untyped: false,
+                    ..
+                },
+            ) = &arg.op
+            else {
+                continue;
+            };
+            let lane = &set.lanes[position];
+
+            // No member takes a struct here, so no type rules any out.
+            if lane.by_struct.is_empty() {
+                continue;
+            }
+
+            let Some(targets) = self.struct_conversion_targets(*ty) else {
+                continue;
+            };
+            let mut at: Vec<u32> = lane.open.clone();
+
+            for target in targets {
+                at.extend(lane.by_struct.get(&target).into_iter().flatten());
+            }
+
+            at.sort_unstable();
+
+            keep = Some(match keep {
+                None => at,
+                Some(have) => have
+                    .into_iter()
+                    .filter(|i| at.binary_search(i).is_ok())
+                    .collect(),
+            });
         }
 
-        at.sort_unstable();
+        let at = keep?;
 
         // Nothing is ruled out when every procedure stays.
         (at.len() < procs.len()).then(|| at.into_iter().map(|i| procs[i as usize]).collect())
@@ -415,13 +461,13 @@ impl Compiler {
         Some(found)
     }
 
-    /// The struct type `proc` takes as its first parameter, when it is an ordinary procedure with
-    /// one that matches nothing but that type and its members.
-    fn plain_struct_first_param(&mut self, proc: ProcId) -> Option<TypeId> {
+    /// The struct type `proc` takes at each of its first [`NARROWED_POSITIONS`] parameters, when it
+    /// is an ordinary procedure with one that matches nothing but that type and its members.
+    fn plain_struct_params(&mut self, proc: ProcId) -> Vec<Option<TypeId>> {
         let p = self.proc(proc);
 
         if p.is_poly || p.is_macro {
-            return None;
+            return Vec::new();
         }
 
         let header = &p.lit.header;
@@ -431,13 +477,20 @@ impl Compiler {
             .iter()
             .any(|param| param.baked || param.auto_bake || param.variadic)
         {
-            return None;
+            return Vec::new();
         }
 
         let span = p.span;
-        let sig = self.signature(proc, span).ok()?;
-        let ty = sig.params.first()?.ty;
+        let Ok(sig) = self.signature(proc, span) else {
+            return Vec::new();
+        };
 
-        matches!(self.ty.types.kind(ty), TypeKind::Struct(_)).then_some(ty)
+        sig.params
+            .iter()
+            .take(NARROWED_POSITIONS)
+            .map(|param| {
+                matches!(self.ty.types.kind(param.ty), TypeKind::Struct(_)).then_some(param.ty)
+            })
+            .collect()
     }
 }

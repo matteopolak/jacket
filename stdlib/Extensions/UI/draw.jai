@@ -14,6 +14,7 @@ Draw_Kind :: enum u8 {
     IMAGE; // an RGBA8 raster, borrowed until rendering finishes
     GLYPH; // a quad sampling the glyph atlas, tinted with `color`
     CLIP; // sets the clip rectangle for what follows
+    CLIP_RESTORE; // inside a node's own drawing: back to the clip in force around the node
 }
 
 // One display list entry.
@@ -36,7 +37,8 @@ Draw_Cmd :: struct {
     uv: Vector4; // u0, v0, u1, v1 for a glyph
 }
 
-// The display list of a frame plus the clip stack used while building it.
+// The display list of a frame plus the clip stack used while building it. The frame's list is put
+// together from the drawing each node keeps, so only nodes that changed record again.
 //
 // ```jai
 // ui := headless();
@@ -96,7 +98,7 @@ draw_rect :: (ui: *UI_State, rect: UI_Rect, color: Color, radius: float = 0, bor
     if rect.w <= 0 || rect.h <= 0 return;
     if color.w <= 0 && (border <= 0 || border_color.w <= 0) return;
 
-    array_add(*ui.draw.cmds, .{ kind = .RECT, rect = rect, color = color, border_color = border_color, radius = radius, border = border });
+    array_add(sink_of(ui), .{ kind = .RECT, rect = rect, color = color, border_color = border_color, radius = radius, border = border });
 }
 
 // Draw one line of `text` with its top left at (`x`, `y`) and return its width in points.
@@ -159,7 +161,7 @@ draw_text_baseline :: (ui: *UI_State, x: float, baseline: float, text: string, s
             px := round_half_up(pen * scale + glyph.left);
             py := round_half_up(baseline * scale - glyph.top);
             rect := UI_Rect.{ px / scale, py / scale, glyph.width / scale, glyph.height / scale };
-            array_add(*ui.draw.cmds, .{ kind = .GLYPH, rect = rect, color = style.color, uv = .{ glyph.u0, glyph.v0, glyph.u1, glyph.v1 } });
+            array_add(sink_of(ui), .{ kind = .GLYPH, rect = rect, color = style.color, uv = .{ glyph.u0, glyph.v0, glyph.u1, glyph.v1 } });
         }
 
         pen += glyph_advance(*ui.text, code, style);
@@ -182,10 +184,10 @@ draw_text_baseline :: (ui: *UI_State, x: float, baseline: float, text: string, s
 // ```
 push_clip :: (ui: *UI_State, rect: UI_Rect) {
     current := rect;
-    if ui.draw.clips.count current = intersect(current, ui.draw.clips[ui.draw.clips.count - 1]);
+    if ui.local_clips.count current = intersect(current, ui.local_clips[ui.local_clips.count - 1]);
 
-    array_add(*ui.draw.clips, current);
-    array_add(*ui.draw.cmds, .{ kind = .CLIP, rect = current });
+    array_add(*ui.local_clips, current);
+    array_add(sink_of(ui), .{ kind = .CLIP, rect = current });
 }
 
 // End the innermost `push_clip`.
@@ -199,28 +201,58 @@ push_clip :: (ui: *UI_State, rect: UI_Rect) {
 // pop_clip(*ui);
 // ```
 pop_clip :: (ui: *UI_State) {
-    if !ui.draw.clips.count return;
+    if !ui.local_clips.count return;
 
-    pop(*ui.draw.clips);
+    pop(*ui.local_clips);
 
-    // With no clip left the rectangle covers the window.
-    rect := UI_Rect.{ 0, 0, ui.size.x, ui.size.y };
-    if ui.draw.clips.count rect = ui.draw.clips[ui.draw.clips.count - 1];
-
-    array_add(*ui.draw.cmds, .{ kind = .CLIP, rect = rect });
+    if ui.local_clips.count {
+        array_add(sink_of(ui), .{ kind = .CLIP, rect = ui.local_clips[ui.local_clips.count - 1] });
+    } else if ui.sink {
+        // Recording a node: the clip around the node is not known yet.
+        array_add(ui.sink, .{ kind = .CLIP_RESTORE });
+    } else {
+        array_add(*ui.draw.cmds, .{ kind = .CLIP, rect = .{ 0, 0, ui.size.x, ui.size.y } });
+    }
 }
 
 #scope_module
 
-paint_tree :: (ui: *UI_State) {
-    reset_draw_list(*ui.draw);
-    array_add(*ui.draw.cmds, .{ kind = .CLIP, rect = .{ 0, 0, ui.size.x, ui.size.y } });
-
-    paint_node(ui, ui.root);
+sink_of :: (ui: *UI_State) -> *[..] Draw_Cmd {
+    if ui.sink return ui.sink;
+    return *ui.draw.cmds;
 }
 
-paint_node :: (ui: *UI_State, node: *Node) {
+// Record again every node whose drawing is stale, then put the frame's display list together from
+// the drawing of all nodes. Returns whether anything was recorded.
+paint_tree :: (ui: *UI_State) -> bool {
+    if !ui.paint_pending return false;
+
+    ui.paint_pending = false;
+
+    dirty := ui.dirty_paint;
+    empty: [..] *Node;
+    ui.dirty_paint = empty;
+
+    for dirty {
+        it.paint_dirty = false;
+        record_node(ui, it);
+    }
+
+    array_free(dirty);
+
+    assemble(ui);
+    ui.stats.frames_drawn += 1;
+
+    return true;
+}
+
+record_node :: (ui: *UI_State, node: *Node) {
     style := node.style;
+
+    array_reset(*node.cmds);
+    array_reset(*ui.local_clips);
+    ui.sink = *node.cmds;
+    ui.stats.nodes_painted += 1;
 
     if style.background.w > 0 || style.border > 0 {
         draw_rect(ui, node.rect, style.background, style.radius, style.border, style.border_color);
@@ -230,15 +262,61 @@ paint_node :: (ui: *UI_State, node: *Node) {
         pad := style.padding;
         draw_text(ui, node.rect.x + pad + style.padding_x, node.rect.y + pad + style.padding_y, node.text, node.text_style);
     } else if node.kind == .LEAF && node.paint {
+        if !node.paint_watch {
+            node.paint_watch = create_watch(node, (node: *Node) { invalidate_paint(node); });
+        }
+
+        watch_begin(node.paint_watch);
         node.paint(ui, node);
+        watch_end(node.paint_watch);
     }
 
-    clip := style.clip || node.scrolls;
-    if clip push_clip(ui, node.rect);
+    ui.sink = null;
+    array_reset(*ui.local_clips);
+}
 
-    for node.children paint_node(ui, it);
+assemble :: (ui: *UI_State) {
+    reset_draw_list(*ui.draw);
+    array_add(*ui.draw.cmds, .{ kind = .CLIP, rect = .{ 0, 0, ui.size.x, ui.size.y } });
 
-    if clip pop_clip(ui);
+    assemble_node(ui, ui.root);
+}
+
+assemble_node :: (ui: *UI_State, node: *Node) {
+    list := *ui.draw;
+
+    for cmd: node.cmds {
+        if cmd.kind != .CLIP_RESTORE {
+            array_add(*list.cmds, cmd);
+            continue;
+        }
+
+        rect := UI_Rect.{ 0, 0, ui.size.x, ui.size.y };
+        if list.clips.count rect = list.clips[list.clips.count - 1];
+
+        array_add(*list.cmds, .{ kind = .CLIP, rect = rect });
+    }
+
+    clip := node.style.clip || node.scrolls;
+
+    if clip {
+        current := node.rect;
+        if list.clips.count current = intersect(current, list.clips[list.clips.count - 1]);
+
+        array_add(*list.clips, current);
+        array_add(*list.cmds, .{ kind = .CLIP, rect = current });
+    }
+
+    for node.children assemble_node(ui, it);
+
+    if clip {
+        pop(*list.clips);
+
+        rect := UI_Rect.{ 0, 0, ui.size.x, ui.size.y };
+        if list.clips.count rect = list.clips[list.clips.count - 1];
+
+        array_add(*list.cmds, .{ kind = .CLIP, rect = rect });
+    }
 }
 
 #scope_export
@@ -257,5 +335,5 @@ paint_node :: (ui: *UI_State, node: *Node) {
 draw_image :: (ui: *UI_State, rect: UI_Rect, image: Image) {
     if rect.w <= 0 || rect.h <= 0 || image.width <= 0 || image.height <= 0 return;
     if image.format != .RGBA8 || image.pixels.count != cast(s64) image.width * image.height * 4 return;
-    array_add(*ui.draw.cmds, .{ kind = .IMAGE, rect = rect, image = image, color = .{ 1, 1, 1, 1 }, uv = .{ 0, 0, 1, 1 } });
+    array_add(sink_of(ui), .{ kind = .IMAGE, rect = rect, image = image, color = .{ 1, 1, 1, 1 }, uv = .{ 0, 0, 1, 1 } });
 }

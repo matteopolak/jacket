@@ -8,7 +8,7 @@ Declarations are public by default, and a declaration is exported into the scope
 
 ## Visibility
 
-Declarations in the export scope are visible to whoever exports them. Restoring the public scope makes the code that follows it available to `import` and `load`. [@jblow-stream-2021-04-18-game-gramming-pro-edition, 2:49:16] [@steven-mccauley-2026-11-22-learning-jai-programming-episode-5, 0:30:17]
+Declarations in the export scope are visible to whoever imports or loads the file that holds them. Restoring the public scope makes the code that follows it available to `import` and `load`. [@jblow-stream-2021-04-18-game-gramming-pro-edition, 2:49:16] [@steven-mccauley-2026-11-22-learning-jai-programming-episode-5, 0:30:17]
 
 ## Assignment after export
 

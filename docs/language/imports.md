@@ -38,7 +38,7 @@ Math :: #import "Math";
 A parenthesized list after the module name holds module parameters, and a second parenthesized list holds program parameters. The second list can also hold `MEMORY_DEBUGGER=true`, which enables the memory debugger. An empty first list is written `()`, which imports the module with no module parameters. [@jblow-stream-2021-07-02-making-thing, 1:00:26] [@jblow-stream-2022-01-01-making-value-people, 2:07:33] [@jblow-stream-2022-01-01-making-value-people, 1:10:18]
 
 ```jai
-#import "Basic"()(ENABLE_ASSERT-false);
+#import "Basic"()(ENABLE_ASSERT=false);
 ```
 
 ### Named and selective imports
@@ -97,7 +97,7 @@ Each load directive sits in an enclosing scope and sends its declarations to a t
 
 A namespace is a named scope whose contents have global storage. When a struct instance is bound into a namespace, its variables can be reached through that namespace. Two procedures with identical names and parameters can occupy separate namespaces. Bringing both into a single namespace by import is an error, because calls would be ambiguous. [@jblow-stream-2019-01-29-compiler-work-using-improvements, 2:17:00] [@jblow-2018-06-06-game-engine-programming-settable-starting-level, 0:33:34] [@jblow-2018-05-29-wrong-turn-part-1, 0:31:00]
 
-Namespacing does not yet work for polymorphic declarations, though it works for non-polymorphic ones. Every enum forms its own namespace. Enum values therefore need no prefix and do not clash with other names. [@jblow-stream-2019-01-29-demo-implicit-polymorphism-stronger-type-info, 0:39:31] [@jblow-2014-11-12-namespaces-using-part-1, 0:46:49] [@jblow-stream-2020-12-04-programming-lets-try-make-diagonal-lily, 1:10:00]
+Namespacing does not yet work for polymorphic declarations, though it works for non-polymorphic ones. Every enum forms its own namespace. Members of two enums can therefore share a name, and an enum member does not clash with other names. [@jblow-stream-2019-01-29-demo-implicit-polymorphism-stronger-type-info, 0:39:31] [@jblow-2014-11-12-namespaces-using-part-1, 0:46:49] [@jblow-stream-2020-12-04-programming-lets-try-make-diagonal-lily, 1:10:00]
 
 ## Errors
 
@@ -109,4 +109,4 @@ A module that cannot be found in any module search directory is an error. An imp
 
 Certain circular import arrangements, including chains running through several modules, are not handled. In those cases, undeclared identifiers may be reported in place of the cycle. Cycles between imported modules go undetected, because module-level dependency tracking is absent. [@jblow-stream-2020-12-04-programming-getting-compiler-ready-next, 1:45:21] [@jblow-stream-2020-12-04-programming-getting-compiler-ready-next, 1:53:06] [@x-2021-06-24-1408159418072453120]
 
-A struct body cannot contain an import directive at present. While an import is still incomplete, identifier resolution cannot choose between procedures that share a name, because more of them may still be imported. Names from a module are undeclared until the module that declares them is imported. [@jblow-stream-2019-09-04-compiler-big-structural-changes, 0:15:16] [@jblow-stream-2019-09-04-working-that-compiler-stuff, 1:00:58] [@valigo-2025-02-28-bootstrapping-my-jai-opengl-loader, 3:36:19]
+While an import is still incomplete, identifier resolution cannot choose between procedures that share a name, because more of them may still be imported. Names from a module are undeclared until the module that declares them is imported. [@jblow-stream-2019-09-04-compiler-big-structural-changes, 0:15:16] [@jblow-stream-2019-09-04-working-that-compiler-stuff, 1:00:58] [@valigo-2025-02-28-bootstrapping-my-jai-opengl-loader, 3:36:19]

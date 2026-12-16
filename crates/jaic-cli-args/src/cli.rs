@@ -320,6 +320,10 @@ pub struct Cli {
     /// `-codegen_units`, `-parse_threads`, `-profile` and the `-dev_*` flags (`tuning.rs`).
     #[arg(flatten)]
     pub tuning: tuning::Tuning,
+    /// build a shared library of the `#program_export` procedures instead of an executable (it
+    /// needs no `main`); name it with `-exe`
+    #[arg(name = "-shared", section = "Output (building only)")]
+    pub shared_library: bool,
     /// leave the crash handler out of the program
     #[arg(name = "-no_backtrace_on_crash")]
     pub no_backtrace_on_crash: bool,

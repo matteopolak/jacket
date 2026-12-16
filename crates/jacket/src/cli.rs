@@ -349,7 +349,7 @@ pub(crate) struct TestArgs {
     #[arg(long)]
     pub interp: bool,
     /// Target OS, as jaic's -os (also spelt `-os`)
-    #[arg(long, value_name = "OS", value_parser = ["linux", "windows", "macos", "wasm"])]
+    #[arg(long, value_name = "OS", value_parser = ["linux", "windows", "macos", "wasm", "android"])]
     pub os: Option<String>,
     /// Target CPU, as jaic's -cpu (also spelt `-cpu`)
     #[arg(long, value_name = "CPU", value_parser = parse_cpu)]
@@ -628,6 +628,16 @@ mod tests {
         assert_eq!(
             got,
             args(&["test", "--os", "wasm", "--cpu=arm64", "--", "-os", "x"])
+        );
+    }
+
+    #[test]
+    fn test_takes_android_as_a_target_os() {
+        let parsed = <Cli as clap::Parser>::try_parse_from(["jacket", "test", "--os", "android"])
+            .expect("`--os android` parses");
+
+        assert!(
+            matches!(parsed.command, Command::Test(ref test) if test.os.as_deref() == Some("android"))
         );
     }
 

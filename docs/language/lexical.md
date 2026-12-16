@@ -14,13 +14,13 @@ A variable declared with the triple-dash form is left uninitialized. The example
 
 ## Statement terminators
 
-Semicolons may be used as terminators, but a program does not need them. [@reddit-2022-10-15-it-weird-be-fluent-language-that-ise9mnz]
+A statement ends with a semicolon, so a declaration or expression statement that has none is an error. A statement that ends in a block, such as an `if`, a loop or a procedure body, needs no semicolon after the closing brace, and a stray extra semicolon is accepted. [@reddit-2022-10-15-it-weird-be-fluent-language-that-ise9mnz]
 
 ## Integer literals
 
 A binary integer literal begins with the prefix `0b`. Hexadecimal notation can express values outside the range the lexer accepts. [@jblow-stream-2022-01-10-delivering-value-people, 2:37:04] [@jblow-stream-rescuing-sidney-coleman-from-purgatory-3, 4:35:01]
 
-The lexer accepts 9223372036854775807 as an `s64` literal. It rejects -9223372036854775808, and it also rejects integer literals whose values would have type `u64`. [@jblow-stream-2021-03-22-compiler-fixins, 5:00:49] [@jblow-stream-2021-03-22-sidney-coleman-tuesdays, 0:10:51] [@jblow-stream-2021-03-22-compiler-fixins, 5:01:26]
+An integer literal may be as large as 18446744073709551615, the largest `u64`; a larger one is an error. A literal that does not fit the type it is given is an error too, so `x: u8 = 256;` is rejected. [@jblow-stream-2021-03-22-compiler-fixins, 5:00:49] [@jblow-stream-2021-03-22-sidney-coleman-tuesdays, 0:10:51] [@jblow-stream-2021-03-22-compiler-fixins, 5:01:26]
 
 An integer literal determines its type independently. A cast can then change that type. [@jblow-stream-2020-06-22-programming-compiler-stuff-struct-literals, 0:50:22]
 

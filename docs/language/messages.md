@@ -43,7 +43,7 @@ The compiler delivers messages in a defined order through a conceptual interface
 
 Compilation and type-checking events can be hooked by a build script, which processes them while the compiler runs. Through the messages it receives, a metaprogram can read or change code. A metaprogram can also follow status reports about the target program during the build. [@tsoding-daily-2025-01-18-jai-situation-insane, 1:06:36] [@nwcpp-northwest-c-2024-10-22-productive-programming-jai-programming-language, 0:34:59] [@jblow-stream-2021-03-22-finest-worksong-exhuming-mccarthy-strange-one-m5ghhq8wlec, 1:25:44]
 
-The default metaprogram begins interception by calling `compiler begin intercept`. Interception can be restricted to declarations that have notes, or it can cover every message. [@lambdaconf-2025-07-09-jonathan-blow-jai-demo-design-explanation, 0:12:17] [@jblow-stream-2019-01-29-compiler-progress-report-demo, 1:55:21]
+The default metaprogram begins interception by calling `compiler_begin_intercept`. Interception can be restricted to declarations that have notes, or it can cover every message. [@lambdaconf-2025-07-09-jonathan-blow-jai-demo-design-explanation, 0:12:17] [@jblow-stream-2019-01-29-compiler-progress-report-demo, 1:55:21]
 
 A build script can have the compiler supply messages each time code is type checked. A metaprogram can request messages, route them to modules, and finish compilation when the message announcing completion arrives. [@valigo-2026-11-27-it-doesnt-have-be-this-bad, 0:07:43] [@gamelab-conference-2018-07-13-gamelab2018-jon-blows-design-decisions-creating, 0:35:06]
 

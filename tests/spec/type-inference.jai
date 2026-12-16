@@ -26,6 +26,23 @@ Vec :: struct {
     y: float;
 }
 
+Faded :: struct {
+    opacity := 1.0;
+}
+
+with_default :: (opacity := 1.0) -> float32 {
+    #assert type_of(opacity) == float32;
+    return opacity;
+}
+
+// Inference phase: a declaration whose type depends on a name that is resolved later waits for it.
+doubled_later :: later_seed * 2;
+later_seed :: #run compute_seed();
+
+compute_seed :: () -> s16 {
+    return 21;
+}
+
 main :: () {
     float_defaults();
     // Variables and constants.
@@ -87,6 +104,10 @@ main :: () {
 
     assert(deep[0].x == 5, "a typed array literal infers its elements");
 
+    // Inference phase: the dependent global took its type from the later declaration.
+    #assert type_of(doubled_later) == s16;
+    assert(doubled_later == 42, "inference waits for a name that is still being resolved");
+
     // Procedures: parameters and the return type are written, not inferred from the body.
     infer_param :: (x: $T) -> T {
         return x;
@@ -116,6 +137,12 @@ main :: () {
         assert(takes_f32(plain) == 0.1);
         assert(takes_f64(folded) == 3.0);
         #assert type_of(plain) == float32;
+
+        // A member and a parameter inferred from a float constant are float32 too.
+        faded: Faded;
+
+        #assert type_of(faded.opacity) == float32;
+        assert(faded.opacity == 1.0 && with_default() == 1.0, "member and parameter defaults");
 
         // A declared type wins.
         wide: float64 = 0.1;

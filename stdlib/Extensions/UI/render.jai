@@ -300,7 +300,7 @@ write_screenshot :: (ui: *UI_State, path: string) -> bool {
 
     defer close(r);
 
-    image := render_to_image(r, ui, ui.theme.background);
+    image := render_to_image(r, ui, ui.theme_value.background);
 
     defer array_free(image.pixels);
     if !image.pixels.count return false;

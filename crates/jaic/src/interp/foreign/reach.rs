@@ -135,7 +135,12 @@ pub(super) fn reach(program: &Program, foreign: &ir::Foreign) -> Option<Reach> {
 
     let posix = |os| matches!(os, TargetOs::Linux | TargetOs::MacOS);
 
-    if !(posix(target) && posix(host)) {
+    // Android's bionic is a POSIX library whose streams, descriptors and paths mean what they
+    // mean in glibc's on its 64-bit targets. `posix::native` does not answer it in its ABI, so
+    // anything past those procedures is refused.
+    let bionic = target == TargetOs::Android && posix(host);
+
+    if !(posix(target) && posix(host) || bionic) {
         return Some(Reach::Refused);
     }
 
@@ -148,7 +153,7 @@ pub(super) fn reach(program: &Program, foreign: &ir::Foreign) -> Option<Reach> {
     }
 
     #[cfg(unix)]
-    if let Some(fun) = posix::native::PosixFn::from_name(symbol) {
+    if !bionic && let Some(fun) = posix::native::PosixFn::from_name(symbol) {
         return Some(Reach::Answered(fun));
     }
 
@@ -217,5 +222,23 @@ mod tests {
 
         assert_eq!(reach(&program, &foreign), None);
         assert!(other_posix_library(&program).is_none());
+    }
+
+    #[test]
+    fn android_streams_and_paths_are_called_natively_on_a_linux_host() {
+        let (mut program, mut foreign) = program(crate::sema::compiler_host().1);
+
+        program.target_os = Some(crate::target::TargetOs::Android);
+        foreign.symbol = "fopen".into();
+
+        let (host, _) = crate::sema::compiler_host();
+        let expected = match host {
+            crate::target::TargetOs::Linux | crate::target::TargetOs::MacOS => Some(Reach::Native),
+            _ => Some(Reach::Refused),
+        };
+
+        assert_eq!(reach(&program, &foreign), expected);
+        foreign.symbol = "stat".into();
+        assert_eq!(reach(&program, &foreign), Some(Reach::Refused));
     }
 }

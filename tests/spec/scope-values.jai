@@ -342,6 +342,12 @@ main :: () {
 
     assert(log == 212121, "defer in inserted code");
 
+    // A procedure name may repeat across inserted strings when the parameter types differ.
+    #insert "same :: (a: int) -> int { return 1; }";
+    #insert "same :: (a: float) -> int { return 2; }";
+
+    assert(same(1) == 1 && same(1.0) == 2, "inserted strings declare overloads");
+
     // A later binding of a name replaces the earlier one.
     q := 5;
 

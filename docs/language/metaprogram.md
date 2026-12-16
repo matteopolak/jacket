@@ -17,7 +17,7 @@ Handing the compiler a plain source file in the terminal runs no metaprogram by 
 The `#compiler` directive can be placed on a procedure declaration. The example below shows a procedure named `write_string` whose declaration carries `#no_context` and `#compiler`. [@jblow-stream-2022-07-07-bananas-resurrections, 2:58:15]
 
 ```jai
-write_string :: (s: string) #no_context #compiler (
+write_string :: (s: string) #no_context #compiler;
 ```
 
 ## Execution
@@ -57,7 +57,7 @@ A metaprogram can declare variables and fill placeholders with values produced d
 
 ## Composition and workspaces
 
-One metaprogram may construct a second one. A metaprogram can start new workspaces, each compiling another program or a fragment of one. When a metaprogram compiles the main program, that compilation runs in its own workspace and can use different settings. A metaprogram lets the programmer choose where executables are placed. Setting `Build_Options.do_output` to `false` prevents the compiler from producing an executable for that workspace. [@jblow-stream-2019-01-29-compiler-demo-small-features-improvements, 1:24:01] [@jblow-stream-2020-12-03-programming-3, 1:26:37] [@jblow-stream-2019-09-04-full-stack-parser-combinators-websockets, 5:33:27] [@jblow-stream-2019-01-29-programming-slideshow-software-from-scratch-0qdfsluqkv0, 0:23:12] [@valigo-2026-06-16-power-simplicity-jai, 0:09:10]
+One metaprogram may construct a second one. A metaprogram can start new workspaces, each compiling another program or a fragment of one. When a metaprogram compiles the main program, that compilation runs in its own workspace and can use different settings. A metaprogram lets the programmer choose where executables are placed. Setting the workspace's `output_type` to `.NO_OUTPUT` prevents the compiler from producing an executable for that workspace, and a running build can turn output off with `do_output = false` in the options it passes to `set_build_options_dc`. [@jblow-stream-2019-01-29-compiler-demo-small-features-improvements, 1:24:01] [@jblow-stream-2020-12-03-programming-3, 1:26:37] [@jblow-stream-2019-09-04-full-stack-parser-combinators-websockets, 5:33:27] [@jblow-stream-2019-01-29-programming-slideshow-software-from-scratch-0qdfsluqkv0, 0:23:12] [@valigo-2026-06-16-power-simplicity-jai, 0:09:10]
 
 ## Libraries and build output
 

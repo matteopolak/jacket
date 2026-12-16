@@ -76,6 +76,14 @@ Generated :: enum {
     LAST;
 }
 
+// A static if inside an enum body adds members.
+Conditional :: enum {
+    BASE;
+    #if true {
+        EXTRA;
+    }
+}
+
 Sc :: enum s32 {
     FIRST;
     LAST;
@@ -90,6 +98,22 @@ Rank :: enum {
 
 Ticket :: struct(order: Rank = .FIRST) {
     seats: int;
+}
+
+Cursor :: enum {
+    ARROW;
+    IBEAM;
+    WAIT;
+}
+
+Access :: enum_flags {
+    READ;
+    WRITE;
+}
+
+// Bare member names: where the context fixes the enum type, the dot can be left off.
+set_cursor :: (c: Cursor, a: Access = READ) -> int {
+    return cast(int) c * 10 + cast(int) a;
 }
 
 Holder :: struct {
@@ -175,6 +199,30 @@ main :: () {
     h.kind = .LARGE;
     assert(h.kind == .LARGE && h.kind != .SMALL);
 
+    // Bare member names work in declarations, arguments, defaults, comparisons, case labels
+    // and array literals, including flag enums.
+    cursor: Cursor = ARROW;
+
+    assert(cursor == .ARROW);
+    assert(set_cursor(IBEAM, READ | WRITE) == 13);
+    assert(set_cursor(WAIT) == 21);
+    cursors := Cursor.[ARROW, IBEAM];
+
+    assert(cursors[1] == .IBEAM);
+    bare_hit := false;
+
+    if cursor == {
+        case ARROW; bare_hit = true;
+        case; bare_hit = false;
+    }
+
+    assert(bare_hit && cursor != WAIT);
+
+    // A bare name is a member only when nothing in scope has that name.
+    ARROW := Cursor.WAIT;
+
+    assert(ARROW == .WAIT && cursor == .ARROW);
+
     // Member access: the leading dot, or the qualified name, with the type known from context.
     r := Rank.SECOND;
 
@@ -224,6 +272,9 @@ main :: () {
     d: Ticket();
 
     assert(d.order == .FIRST);
+
+    // A static if in the body adds its members.
+    assert(cast(int) Conditional.EXTRA == 1);
 
     // A member's value may name the enum itself.
     assert(cast(s32) Sc.IPV6 == 51);

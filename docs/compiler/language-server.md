@@ -130,7 +130,7 @@ cargo run -p jai-language-server --bin jailsp
 
 ## Protected upstream scale gate
 
-The registered upstream scale test always launches `tools/lsp/scale_sandbox.py`. That owning bench adapter requires confinement and executes the private `lsp_scale_worker` example; input environment markers cannot select an unconfined child. Canonical source/stdlib arguments preserve document and config identity. The worker checks the work opening the project does, not how long it takes: exactly one compile, kept, and at most 350 files read (Focus reads about 300), plus the selected prelude check and the coverage checks. Both counts are the same on every machine and under any load; a regression that compiled the program again, or read far more files, fails them.
+The registered upstream scale test always launches `tools/lsp/scale_sandbox.py`. That owning bench adapter requires confinement and executes the private `lsp_scale_worker` example; input environment markers cannot select an unconfined child. Canonical source/stdlib arguments preserve document and config identity. The worker checks the work opening the project does, not how long it takes: exactly one compile, kept, plus the selected prelude check and the coverage checks. The count is the same on every machine and under any load; a regression that compiled the program again fails it. The worker prints how many files the compile read.
 
 Build the private worker before a focused run:
 

@@ -23,6 +23,9 @@ zero_global: int;
 zero_record: Record;
 constant_global := 12 + 30;
 
+// `---` on a global also skips the default; the program writes it before reading it.
+raw_global: int = ---;
+
 main :: () {
     // Default initialization: every variable starts at zero, pointers at null.
     i: int;
@@ -54,6 +57,9 @@ main :: () {
     raw: int = ---;
     raw = 5;
     assert(raw == 5);
+
+    raw_global = 8;
+    assert(raw_global == 8);
 
     buffer: [16] u8 = ---;
 

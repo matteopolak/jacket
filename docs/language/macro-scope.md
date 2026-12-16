@@ -23,9 +23,10 @@ The macro receives the body of the expansion as an argument and is responsible f
 A macro may run and place declarations before they enter the scope, and their entry into the scope is deferred until they are inferred. The example below shows a macro whose body declares a member of type `Thing` and prints it. [@jblow-stream-2023-07-08-compilerino, 1:32:56] [@jblow-stream-2025-02-23-christmas-compiler-cleanup-club, 1:51:01]
 
 ```jai
-InsertMember :: () #expand
-thing: Thing;
-print("%\n", thing);
+InsertMember :: () #expand {
+    thing: Thing;
+    print("%\n", thing);
+}
 ```
 
 ## Expansion blocks and scope
@@ -60,7 +61,7 @@ While a hygienic macro executes, its code is linked both to the macro and to the
 
 ### Macro scope
 
-A macro's scope holds its own names and is transparent to defers. When a macro is scoped, it may refer to identifiers in an enclosing scope while its contents remain confined. Expanding a macro opens a separate scope, so `return` in the macro body exits the outer scope unless a backslash is applied so that it is inserted into the outer scope. [@jblow-2019-08-18-compiler-demo-macros-iteration, 0:28:00] [@valigo-2025-01-17-releasing-else-return-macros-today, 4:08:44] [@tsoding-daily-2026-07-10-making-adaptable-music-player, 1:15:10]
+A macro's scope holds its own names and is transparent to defers. When a macro is scoped, it may refer to identifiers in an enclosing scope while its contents remain confined. Expanding a macro opens a separate scope, so a `return` in the macro body leaves only the macro. To leave the procedure that called the macro, write `return,invoker`; the older form `` `return `` still works but is deprecated. [@jblow-2019-08-18-compiler-demo-macros-iteration, 0:28:00] [@valigo-2025-01-17-releasing-else-return-macros-today, 4:08:44] [@tsoding-daily-2026-07-10-making-adaptable-music-player, 1:15:10]
 
 ## Exports
 

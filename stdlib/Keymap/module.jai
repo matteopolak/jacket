@@ -3,7 +3,7 @@
 // A [Keymap_Set] holds named [Keymap]s. Register procedures with [add_proc], bind keys with [load_from_file], and pass input events to
 // [handle_event].
 
-// test: skip_on(.WASM, reason = "needs the native SDL library, which has no wasm build")
+// test: skip_on(.WASM, .ANDROID, reason = "needs the native SDL library, which has no wasm build, nor an Android one")
 
 #import "Basic";
 #import "Input";

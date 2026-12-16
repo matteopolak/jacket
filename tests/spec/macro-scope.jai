@@ -64,12 +64,13 @@ uses_global :: (v: int) -> int #expand {
     return v + GLOBAL_STEP;
 }
 
-// A macro declared inside a function sees that function's constants.
+// A macro declared inside a function sees that function's constants and variables.
 enclosing :: () -> int {
     base :: 7;
+    extra := 100;
 
     add_base :: (v: int) -> int #expand {
-        return v + base;
+        return v + base + extra;
     }
 
     return add_base(1);
@@ -128,7 +129,7 @@ main :: () {
 
     // Name lookup in the body.
     assert(uses_global(5) == 15);
-    assert(enclosing() == 8);
+    assert(enclosing() == 108);
 
     insert_member();
     assert(thing.n == 4);

@@ -3,33 +3,35 @@
 //
 // Windows, rendering and text are our own: the window comes from `Window_Creation`, drawing from
 // `Extensions/WebGPU` (Metal, Vulkan or D3D12 natively, the page's WebGPU in the playground) and
-// text from FreeType into a glyph atlas. The widget tree is retained and keyed but declared with
-// plain calls every frame, so the app owns its data and the library owns scroll offsets, focus and
-// cursors. Containers are `for` blocks.
+// text from FreeType into a glyph atlas. Widgets are built once. What changes over time lives in
+// signals (`create_signal`, `create_memo`), and each text, style or paint that reads one is
+// redone alone when it changes. A frame with nothing changed does nothing. Containers are `for`
+// blocks.
 //
 // ```jai,no_run
 // #import "Basic";
 // #import "Extensions/UI";
 //
-// App :: struct {
-//     count: int;
+// Counter :: struct {
+//     count: *Signal(int);
 // }
 //
 // main :: () {
-//     app: App;
+//     app: Counter;
 //     run_app(.{ title = "Counter", width = 320, height = 200 }, *app, build);
 // }
 //
-// build :: (app: *App) {
+// build :: (app: *Counter) {
+//     app.count = create_signal(0);
 //     for column(.{ gap = 8, padding = 16 }) {
-//         label(tprint("Clicked % times", app.count));
-//         if button("Click me") app.count += 1;
+//         label_with(app, (app: *Counter) -> string { return tprint("Clicked % times", get(app.count)); });
+//         button("Click me", .{ on_click = handler(app, (app: *Counter) { set(app.count, peek(app.count) + 1); }) });
 //     }
 // }
 // ```
 //
-// Tests drive the same `build` procedures without a window or a GPU (`headless`, `frame`, `click`,
-// `layout_dump`).
+// Tests build the same procedures without a window or a GPU (`headless`, `mount`, `frame`,
+// `click`, `layout_dump`) and count the work a change causes in `ui.stats`.
 
 // test: skip_on(.WASM, reason = "Extensions/UI has no WebAssembly backend")
 
@@ -57,6 +59,7 @@ Utf8 :: #import "Extensions/Utf8";
 
 #assert OS != .WASM "Extensions/UI needs a native window and GPU, and has no WebAssembly backend yet";
 
+#load "reactive.jai";
 #load "types.jai";
 #load "theme.jai";
 #load "text.jai";
@@ -64,6 +67,7 @@ Utf8 :: #import "Extensions/Utf8";
 #load "tree.jai";
 #load "layout.jai";
 #load "draw.jai";
+#load "dynamic.jai";
 #load "widgets.jai";
 #load "text_edit.jai";
 #load "headless.jai";

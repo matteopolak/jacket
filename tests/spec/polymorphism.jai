@@ -95,6 +95,16 @@ widest :: (a: $T, b: T) -> T {
     return ifx a > b then a else b;
 }
 
+// Nested matches: polymorphic patterns nest, and each variable is solved from the argument.
+Pair :: struct(A: Type, B: Type) {
+    first: A;
+    second: B;
+}
+
+firsts_count :: (items: [] Pair($A, [$N] $B)) -> int {
+    return items.count * N;
+}
+
 main :: () {
     // poly.2: $T inferred from arguments.
     assert(bigger(3, 4) == 4, "bigger ints");
@@ -171,6 +181,11 @@ main :: () {
     large: s64 = 7;
 
     assert(widest(large, small) == 7, "a smaller numeric argument converts into the other's type");
+
+    // Nested matches.
+    pairs := Pair(int, [3] float).[.{ 1, .[1, 2, 3] }, .{ 2, .[4, 5, 6] }];
+
+    assert(firsts_count(pairs) == 6, "nested polymorphic patterns are solved together");
 
     print("ok\n");
 }

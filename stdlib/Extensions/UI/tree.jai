@@ -1,92 +1,150 @@
-// The retained, keyed widget tree and the frame cycle.
+// The retained widget tree and the frame cycle.
 //
-// A frame is `begin_frame`, the app's `build` procedure declaring widgets, then `end_frame`
-// (layout). Widgets are matched with the previous frame's by id, so what a node remembers (scroll
-// offset, focus, a widget's typed state slot) survives. An id comes from the call site, the parent
-// and a count of repeats of that call site under the parent, or from `key(...)`.
+// A widget is declared once, by a call in the app's build procedure or in a branch of `show` or
+// `each`. Its node lives until the scope it was made in is disposed. After that only bindings
+// (`bind`, `label_with`) and tracked paint and measure procedures run again, when a signal they
+// read changes. See docs/stdlib/ui-reactive.md.
 
 // How a node lays out and paints.
 Node_Kind :: enum u8 {
     CONTAINER; // lays out children
     TEXT; // one line of text
     LEAF; // a size and a custom `paint`
+    FRAGMENT; // no layout of its own: its children belong to the nearest container above it
 }
 
-// A procedure that paints a node's rectangle. It may use `ui.draw` freely.
+// A procedure that records a node's drawing. It runs with signal tracking on: a signal it reads
+// makes the node paint again when the signal changes. It may use `draw_rect` and the other draw
+// procedures.
 Paint_Proc :: #type (ui: *UI_State, node: *Node);
 
-// One widget in the tree. App code reads it through `widget`'s result and the test helpers; the
-// library fills it in.
+// A procedure that gives a LEAF's natural size. It runs with tracking on: a signal it reads makes
+// the leaf measure again when the signal changes.
+Measure_Proc :: #type (ui: *UI_State, node: *Node) -> Vector2;
+
+// A procedure and the data it is called with. Make one with `handler`.
+Handler :: struct {
+    proc: (data: *void);
+    data: *void;
+}
+
+// A handler for the input events routed to a node: keys, text, composition and commands while the
+// node is focused, and mouse events while it is pressed or, for scrolls, under the pointer.
+Input_Handler :: struct {
+    proc: (data: *void, ui: *UI_State, node: *Node, event: Input_Event);
+    data: *void;
+}
+
+// A `Handler` that calls `proc(data)`.
+//
+// - data: passed to `proc`. It must outlive the node the handler is given to; `scoped_new` makes
+//   data that does.
+// - proc: what to run.
+//
+// ```jai
+// count := 0;
+// bump := handler(*count, (n: *int) { n.* += 1; });
+// bump.proc(bump.data);
+// assert(count == 1);
+// ```
+handler :: (data: *$D, proc: (*D)) -> Handler {
+    return .{ cast((data: *void)) proc, data };
+}
+
+// A handler for keys and commands before the focused node sees them: global shortcuts. It returns
+// true when it used the event, which then goes no further. Set `ui.on_key` to install one.
+//
+// ```jai
+// ui := headless();
+// defer free(*ui);
+// seen := 0;
+// ui.on_key = .{ (data: *void, ui: *UI_State, event: Input_Event) -> bool {
+//     (cast(*int) data).* += 1;
+//     return true;
+// }, *seen };
+// send_text(*ui, "x");
+// frame(*ui);
+// assert(seen == 1);
+// ```
+Key_Handler :: struct {
+    proc: (data: *void, ui: *UI_State, event: Input_Event) -> bool;
+    data: *void;
+}
+
+// What the pointer and keyboard are doing to a node. It is a signal on the node: read it inside a
+// `bind` or a paint procedure and the node updates when it changes.
+Interaction :: struct {
+    hovered: bool;
+    pressed: bool; // the primary button is down on it
+    focused: bool;
+}
+
+// One widget in the tree. App code gets one from each widget procedure and passes it to the
+// setters; the library fills in the rest.
 Node :: struct {
     id: u64;
+    ui: *UI_State;
     parent: *Node;
     children: [..] *Node;
-    seen: int; // the frame that last declared this node
+    layout_children: [..] *Node; // `children` with fragments replaced by their children
+    layout_children_stale: bool;
 
-    // Declared every frame.
     kind: Node_Kind;
     role: Node_Role;
     axis: Layout_Axis;
     style: Node_Style;
-    text: string;
+    text: string; // owned: set with `set_text`
     text_style: Text_Style;
-    label: string; // names the widget to tests and a later accessibility export
-    value: string; // the widget's current value, for the same
+    label: string; // owned: names the widget to tests and a later accessibility export
+    value: string; // owned: the widget's current value, for the same
     focusable: bool;
-    key_name: string; // the text of the `key` call that named this node this frame, for warnings (debug only)
     pointer: bool; // takes mouse input (hover, press)
     scrolls: bool; // a scroll container
+    cursor: Cursor_Kind;
     paint: Paint_Proc;
-    paint_data: *void; // valid while the frame's build runs and until the next frame
-    paint_size: Vector2; // natural size of a LEAF
+    measure: Measure_Proc;
+    paint_data: *void; // lives as long as the node: `scoped_new` makes it
+    paint_size: Vector2; // natural size of a LEAF without a `measure`
+    on_click: Handler;
+    on_double_click: Handler;
+    on_input: Input_Handler;
+    interaction: Signal(Interaction);
 
     // Computed by layout.
     natural: Vector2;
     rect: UI_Rect;
     clip: UI_Rect; // the visible part, after the clips of ancestors
     content: Vector2; // size of a scroll container's content
-
-    // Kept between frames.
     scroll_x: float;
     scroll_y: float;
-    warned_zero_size: bool; // a zero-size focusable has been reported
-    state: *void; // see `state`
-    state_free: (data: *void);
-    state_size: int;
-    repeats: Table(u64, int); // call sites seen under this node this frame
+
+    // What needs doing again.
+    measure_dirty: bool; // this node's own size inputs changed
+    sub_measure: bool; // a descendant needs measuring
+    arrange_dirty: bool; // this node's children need placing
+    sub_arrange: bool; // a descendant needs placing
+    paint_dirty: bool;
+    warned_zero_size: bool;
+
+    cmds: [..] Draw_Cmd; // this node's own drawing, in absolute points
+    paint_watch: *Watch;
+    measure_watch: *Watch;
 }
 
-// What happened to a node this frame, from the input events routed to it.
-//
-// ```jai
-// ui := headless(.{ width = 320, height = 200 });
-// defer free(*ui);
-// count := 0;
-// build := (n: *int) {
-//     for column(.{ gap = 8, padding = 16 }) {
-//         label(tprint("Clicked % times", n.*));
-//         if button("Add") n.* += 1;
-//     }
-// };
-// frame(*ui, *count, build);
-// node := find_label(*ui, "Add");
-// click(*ui, node);
-// frame(*ui, *count, build);
-// events := events_of(*ui, find_label(*ui, "Add"));
-// assert(events.hovered);
-// ```
-Node_Events :: struct {
-    hovered: bool;
-    pressed: bool; // the primary button is down on it
-    clicked: bool; // the primary button went down and up on it
-    double_clicked: bool;
-    focused: bool;
-    focus_gained: bool;
-    focus_lost: bool;
+// What a frame did, counted since the last `reset_stats`. Tests assert on these; they count work,
+// not time.
+Frame_Stats :: struct {
+    computations: int; // memo and effect runs
+    nodes_created: int;
+    nodes_destroyed: int;
+    nodes_measured: int; // nodes whose natural size was computed again
+    nodes_arranged: int; // nodes that placed their children again
+    nodes_painted: int; // nodes that recorded their drawing again
+    frames_drawn: int; // frames that produced a new display list
 }
 
-// All the state of one UI: its tree, fonts, input and the frame being drawn. Create one with
-// `headless` or let `run_app` make it.
+// All the state of one UI: its tree, fonts, input and display list. Create one with `headless` or
+// let `run_app` make it. It must not move once `mount` or `frame` has been called on it.
 //
 // ```jai
 // ui := headless(.{ width = 640, height = 480 });
@@ -98,24 +156,24 @@ UI_State :: struct {
     ime_active: bool;
     ime_rect: UI_Rect; // focused editable caret in logical window points
     text: Text_System;
-    theme: Theme;
+    reactive: Reactive;
+    theme_value: Theme; // the theme until the UI is first made current
+    theme_cell: Signal(Theme);
+    initialized: bool;
     root: *Node;
-    nodes: Table(u64, *Node);
-    stack: [..] *Node;
-    frame: int;
+    stack: [..] *Node; // the containers being built, innermost last
+    next_id: u64;
     size: Vector2; // logical window size
-    frame_pool: Flat_Pool;
-    key_pending: bool;
-    key_value: u64;
-    key_name: string;
     input: Input_State;
-    draw: Draw_List;
+    draw: Draw_List; // the display list of the last frame that drew
+    sink: *[..] Draw_Cmd; // where `draw_rect` and the others record
+    local_clips: [..] UI_Rect;
+    stats: Frame_Stats;
 
     // Interaction.
-    hover: u64;
-    pressed: u64;
-    focus: u64;
-    focus_previous: u64;
+    hover: *Node;
+    pressed: *Node;
+    focus: *Node;
     pressed_button: Mouse_Button;
     click_count: int;
     last_click_time: float64;
@@ -123,11 +181,14 @@ UI_State :: struct {
     last_click_y: float;
     now: float64; // seconds, set by the platform loop
 
-    // Asks for another frame even without input (animation, blinking caret).
-    wants_frame: bool;
-    wake_time: float64; // the time of the next frame that is wanted without input (0: none)
+    // Pending work.
+    layout_pending: bool;
+    paint_pending: bool;
+    dirty_paint: [..] *Node;
+    timers: [..] *Timer;
     quit: bool;
     hooks: UI_Hooks;
+    on_key: Key_Handler; // sees key, text and command events first; see `Key_Handler`
     outer: *UI_State; // the UI that was current when this one was pushed
 }
 
@@ -171,7 +232,7 @@ current_ui :: () -> *UI_State {
     return context.ui;
 }
 
-// Release everything a UI owns.
+// Release everything a UI owns: every node, signal, effect and timer made under it.
 //
 // - ui: the UI to release. It is reset to empty.
 //
@@ -180,125 +241,25 @@ current_ui :: () -> *UI_State {
 // free(*ui);
 // ```
 free :: (ui: *UI_State) {
-    for ui.nodes free_node(it);
+    if ui.initialized {
+        push_ui(ui);
+        dispose(*ui.theme_cell);
+        free(*ui.reactive);
+        pop_ui();
+    }
 
-    deinit(*ui.nodes);
+    array_free(ui.timers);
     array_free(ui.stack);
+    array_free(ui.dirty_paint);
+    array_free(ui.local_clips);
     free(*ui.text);
     free(*ui.draw);
     free_input(*ui.input);
-    fini(*ui.frame_pool);
     ui.* = .{};
 }
 
-// Start a frame: reset the per-frame arena, clear the display list and open the root container.
-//
-// - ui: the UI to start a frame on.
-//
-// ```jai
-// ui := headless();
-// defer free(*ui);
-// push_ui(*ui);
-// begin_frame(*ui);
-// label("hello");
-// end_frame(*ui);
-// pop_ui();
-// assert(find_role(*ui, .TEXT).text == "hello");
-// ```
-begin_frame :: (ui: *UI_State) {
-    ui.frame += 1;
-    ui.wants_frame = false;
-    ui.ime_active = false;
-    ui.wake_time = 0;
-
-    reset(*ui.frame_pool);
-    reset_atlas_if_full(*ui.text);
-    reset_draw_list(*ui.draw);
-    array_reset(*ui.stack);
-
-    root := claim_node(ui, 1, null);
-    root.kind = .CONTAINER;
-    root.axis = .STACK;
-    root.role = .GROUP;
-    root.style = .{};
-    root.rect = .{ 0, 0, ui.size.x, ui.size.y };
-    ui.root = root;
-    array_add(*ui.stack, root);
-}
-
-// Finish the frame: drop nodes nobody declared, lay the tree out and fix focus.
-//
-// - ui: the UI whose frame is done.
-//
-// ```jai
-// ui := headless(.{ width = 200, height = 100 });
-// defer free(*ui);
-// push_ui(*ui);
-// begin_frame(*ui);
-// button("OK");
-// end_frame(*ui);
-// pop_ui();
-// assert(find_label(*ui, "OK").rect.w > 0);
-// ```
-end_frame :: (ui: *UI_State) {
-    while ui.stack.count > 1 end_container(ui);
-
-    sweep_unseen(ui);
-    layout_tree(ui);
-    #if DEBUG_WARNINGS warn_zero_size_focusables(ui);
-    paint_tree(ui);
-}
-
-// Run one frame with the app's `build` procedure.
-//
-// Queued input is applied first, against the previous frame's layout, and `build` reacts to it
-// while it runs (`button` returns `true`, a text editor takes the typed text). A widget declared
-// above the one that reacted has already been drawn from the old state, so when the frame had input
-// it builds once more with the input spent: what you queued shows in the tree and the layout when
-// `frame` returns. `build` therefore runs twice on such a frame, and the second run sees no clicks,
-// keys or focus changes. A frame without input builds once.
-//
-// - ui: the UI to run the frame on.
-// - app: your app state, passed to `build`.
-// - build: declares the widgets for the frame.
-//
-// ```jai
-// ui := headless(.{ width = 320, height = 200 });
-// defer free(*ui);
-// count := 0;
-// build := (n: *int) {
-//     for column(.{ gap = 8, padding = 16 }) {
-//         label(tprint("Clicked % times", n.*));
-//         if button("Add") n.* += 1;
-//     }
-// };
-// frame(*ui, *count, build);
-// click(*ui, find_label(*ui, "Add"));
-// frame(*ui, *count, build);
-// assert(count == 1);
-// ```
-frame :: (ui: *UI_State, app: *$T, build: (app: *T)) {
-    push_ui(ui);
-    defer pop_ui();
-
-    had_input := ui.input.events.count > 0;
-
-    process_input(ui);
-    begin_frame(ui);
-    build(app);
-    end_frame(ui);
-    finish_input(ui);
-
-    if !had_input return;
-
-    ui.focus_previous = ui.focus;
-    begin_frame(ui);
-    build(app);
-    end_frame(ui);
-    finish_input(ui);
-}
-
-// Make `ui` the current UI for the code that follows (a second window, or tests).
+// Make `ui` the current UI for the code that follows: its reactive graph receives new signals and
+// its tree new widgets. `frame` and `mount` do this themselves.
 //
 // - ui: the UI to make current.
 //
@@ -318,6 +279,17 @@ frame :: (ui: *UI_State, app: *$T, build: (app: *T)) {
 push_ui :: (ui: *UI_State) {
     ui.outer = context.ui;
     context.ui = ui;
+    push_reactive(*ui.reactive);
+
+    if !ui.initialized {
+        ui.initialized = true;
+        embed_signal(*ui.theme_cell, *ui.reactive, ui.theme_value);
+
+        root := create_node(ui, .CONTAINER, .GROUP, .{});
+        root.axis = .STACK;
+        ui.root = root;
+        array_add(*ui.stack, root);
+    }
 }
 
 // Restore the UI that was current before the matching `push_ui`.
@@ -329,134 +301,195 @@ push_ui :: (ui: *UI_State) {
 // pop_ui();
 // ```
 pop_ui :: () {
+    pop_reactive();
     context.ui = context.ui.outer;
 }
 
-// Give the next widget an explicit key, for items in a list whose order changes. Without it a
-// widget in a loop is identified by its position in the loop.
+// Build the app's widgets: run `build(app)` once, inside the UI's root scope. Everything it makes
+// lives until `free(*ui)`, or until the branch of `show` or `each` that it is in is disposed.
 //
-// - value: anything that identifies the item and stays the same as the list changes.
+// - ui: the UI to build into.
+// - app: your app state, passed to `build`. It must outlive the UI.
+// - build: declares the widgets and the signals they read.
 //
 // ```jai
-// Item :: struct {
-//     id: int;
-//     name: string;
-// }
-// items := Item.[.{ 7, "seven" }, .{ 9, "nine" }];
-//
-// ui := headless();
+// ui := headless(.{ width = 320, height = 200 });
 // defer free(*ui);
-// frame(*ui, *items, (list: *[2] Item) {
-//     for column() {
-//         for list.* {
-//             key(it.id);
-//             label(it.name);
-//         }
-//     }
+// mount(*ui, *ui, (u: *UI_State) {
+//     label("hello");
 // });
-// assert(find_label(*ui, "nine") != null);
+// frame(*ui);
+// assert(find_role(*ui, .TEXT).text == "hello");
 // ```
-key :: (value: $T) {
-    ui := context.ui;
-    ui.key_pending = true;
-    ui.key_value = hash_any(value);
-    #if DEBUG_WARNINGS ui.key_name = frame_string(ui, tprint("%", value));
+mount :: (ui: *UI_State, app: *$T, build: (app: *T)) {
+    push_ui(ui);
+    defer pop_ui();
+
+    build(app);
 }
 
-// The retained value of type `T` stored on a node, created zeroed on first use and kept until the
-// node leaves the tree.
+// Run one frame: apply queued input, run due timers, run the effects that signals made stale, then
+// lay out and paint what changed. A frame where nothing changed does none of that work. Returns
+// whether the display list changed, which is whether the window needs presenting again.
 //
-// - node: the node that keeps the value.
-// - $T: the type stored. A node holding a value of another size has it replaced by a zeroed one.
+// - ui: the UI to run the frame on.
+//
+// ```jai
+// ui := headless(.{ width = 320, height = 200 });
+// defer free(*ui);
+// mount(*ui, *ui, (u: *UI_State) {
+//     button("Add");
+// });
+// assert(frame(*ui));
+// assert(!frame(*ui)); // nothing changed
+// ```
+frame :: (ui: *UI_State) -> bool {
+    push_ui(ui);
+    defer pop_ui();
+
+    process_input(ui);
+    run_timers(ui);
+    flush(*ui.reactive);
+
+    // The glyph atlas started over, so every recorded glyph points at the wrong place.
+    if reset_atlas_if_full(*ui.text) invalidate_all_paint(ui.root);
+
+    layout_tree(ui);
+    drew := paint_tree(ui);
+
+    finish_input(ui);
+    ui.stats.computations = ui.reactive.computations;
+
+    return drew;
+}
+
+// Whether `frame` has work to do: queued input, a stale effect, a node waiting to be laid out or
+// painted, or a timer that is due.
 //
 // ```jai
 // ui := headless();
 // defer free(*ui);
-// push_ui(*ui);
-// begin_frame(*ui);
-// node := widget(.LEAF, .CUSTOM, .{ width = 10, height = 10 }, #location());
-// clicks := state(node, int);
-// clicks.* += 1;
-// assert(state(node, int).* == 1);
-// end_frame(*ui);
-// pop_ui();
+// mount(*ui, *ui, (u: *UI_State) { label("x"); });
+// assert(needs_frame(*ui));
+// frame(*ui);
+// assert(!needs_frame(*ui));
 // ```
-state :: (node: *Node, $T: Type) -> *T {
-    if node.state && node.state_size == size_of(T) return cast(*T) node.state;
+needs_frame :: (ui: *UI_State) -> bool {
+    if ui.input.events.count > 0 || ui.layout_pending || ui.paint_pending || ui.text.atlas.full return true;
+    if ui.initialized && reactive_pending(*ui.reactive) return true;
 
-    if node.state && node.state_free node.state_free(node.state);
-    else if node.state free(node.state);
-
-    node.state = New(T);
-    node.state_size = size_of(T);
-
-    return cast(*T) node.state;
+    wake := next_wake(ui);
+    return wake > 0 && ui.now >= wake;
 }
 
-// Declare a widget: find or create its node, make it the next child of the open container and
-// return it. This is what the library's own widgets use; a custom widget calls it too.
+// The time of the earliest timer, or 0 when there is none.
+next_wake :: (ui: *UI_State) -> float64 {
+    wake: float64;
+
+    for ui.timers {
+        if wake == 0 || it.due < wake wake = it.due;
+    }
+
+    return wake;
+}
+
+// Zero the counters in `ui.stats`.
+reset_stats :: (ui: *UI_State) {
+    ui.stats = .{};
+    ui.reactive.computations = 0;
+}
+
+// Run `handler` once the UI's clock has passed `seconds` from now. The timer is cancelled when the
+// scope it was made in is disposed. It runs from `frame`, so set `ui.now` to move a headless
+// clock.
 //
-// - kind: whether the node is text, a leaf with a paint callback, or a container.
+// - seconds: how long to wait.
+// - handler: what to run.
+//
+// ```jai
+// ui := headless();
+// defer free(*ui);
+// fired := false;
+// mount(*ui, *fired, (f: *bool) {
+//     after(1.0, handler(f, (f: *bool) { f.* = true; }));
+// });
+// ui.now = 0.5;
+// frame(*ui);
+// assert(!fired);
+// ui.now = 1.5;
+// frame(*ui);
+// assert(fired);
+// ```
+after :: (seconds: float64, handler: Handler) {
+    ui := context.ui;
+    timer := New(Timer);
+    timer.due = ui.now + seconds;
+    timer.handler = handler;
+    timer.ui = ui;
+    timer.owner = owner_of(context.reactive);
+    array_add(*ui.timers, timer);
+
+    erased: *void = timer;
+    on_cleanup(erased, (data: *void) {
+        timer := cast(*Timer) data;
+        cancel_timer(timer.ui, timer);
+        free(timer);
+    });
+}
+
+// The frame's current time in seconds.
+ui_time :: () -> float64 {
+    return context.ui.now;
+}
+
+// Declare a widget: make its node, as the next child of the open container, and return it. It is
+// destroyed when the scope that is current now is disposed. This is what the library's own widgets
+// use; a custom widget calls it too.
+//
+// - kind: whether the node is text, a leaf with a paint callback, a container or a fragment.
 // - role: what the widget is.
 // - style: layout and paint options.
-// - loc: the call site. It identifies the node from one frame to the next, so pass the caller's
-//   location.
 //
 // ```jai
 // ui := headless();
 // defer free(*ui);
 // push_ui(*ui);
-// begin_frame(*ui);
-// node := widget(.LEAF, .CUSTOM, .{ width = 40, height = 20 }, #location());
-// node.label = "swatch";
-// end_frame(*ui);
+// node := widget(.LEAF, .CUSTOM, .{ width = 40, height = 20 });
+// node.paint_size = .{ 40, 20 };
 // pop_ui();
 // assert(node.kind == .LEAF);
 // ```
-widget :: (kind: Node_Kind, role: Node_Role, style: Node_Style, loc: Source_Code_Location) -> *Node {
+widget :: (kind: Node_Kind, role: Node_Role, style: Node_Style) -> *Node {
     ui := context.ui;
     parent := ui.stack[ui.stack.count - 1];
-    node := declare_node(ui, parent, hash_location(loc));
+    node := create_node(ui, kind, role, style);
 
-    node.kind = kind;
-    node.role = role;
-    node.style = style;
-    node.axis = .VERTICAL;
-    node.text = "";
-    node.label = "";
-    node.value = "";
-    node.focusable = false;
-    node.pointer = false;
-    node.scrolls = false;
-    node.paint = null;
-    node.paint_data = null;
-    node.paint_size = .{};
+    node.parent = parent;
+    array_add(*parent.children, node);
+    touch_structure(parent);
 
     return node;
 }
 
-// Open a container as the current parent; `end_container` closes it. Containers written with `for` do both.
+// Open a container as the current parent; `end_container` closes it. Containers written with `for`
+// do both.
 //
 // - axis: which way the children are laid out.
 // - role: what the container is.
 // - style: layout and paint options.
-// - loc: the call site. It identifies the node from one frame to the next, so pass the caller's
-//   location.
 //
 // ```jai
 // ui := headless();
 // defer free(*ui);
 // push_ui(*ui);
-// begin_frame(*ui);
-// begin_container(.VERTICAL, .GROUP, .{ gap = 4 }, #location());
+// begin_container(.VERTICAL, .GROUP, .{ gap = 4 });
 // label("inside");
 // end_container(*ui);
-// end_frame(*ui);
 // pop_ui();
 // assert(find_role(*ui, .TEXT).text == "inside");
 // ```
-begin_container :: (axis: Layout_Axis, role: Node_Role, style: Node_Style, loc: Source_Code_Location) -> *Node {
-    node := widget(.CONTAINER, role, style, loc);
+begin_container :: (axis: Layout_Axis, role: Node_Role, style: Node_Style) -> *Node {
+    node := widget(.CONTAINER, role, style);
     node.axis = axis;
     array_add(*context.ui.stack, node);
     return node;
@@ -470,236 +503,344 @@ begin_container :: (axis: Layout_Axis, role: Node_Role, style: Node_Style, loc: 
 // ui := headless();
 // defer free(*ui);
 // push_ui(*ui);
-// begin_frame(*ui);
-// begin_container(.HORIZONTAL, .GROUP, .{}, #location());
+// begin_container(.HORIZONTAL, .GROUP, .{});
 // end_container(*ui);
-// end_frame(*ui);
 // pop_ui();
 // ```
 end_container :: (ui: *UI_State) {
     if ui.stack.count > 1 pop(*ui.stack);
 }
 
-// The allocator of the per-frame arena: memory that lives until the next frame begins.
-//
-// - ui: the UI whose frame arena to use.
+// Replace the node's text. Equal text does nothing; otherwise the node measures and paints again.
 //
 // ```jai
 // ui := headless();
 // defer free(*ui);
-// scratch := alloc(16,, frame_allocator(*ui)); // freed when the next frame begins
-// assert(scratch != null);
+// push_ui(*ui);
+// node := label("one");
+// set_text(node, "two");
+// pop_ui();
+// assert(node.text == "two");
 // ```
-frame_allocator :: (ui: *UI_State) -> Allocator {
-    return .{ flat_pool_allocator_proc, *ui.frame_pool };
+set_text :: (node: *Node, text: string) {
+    if node.text == text return;
+
+    replace_string(*node.text, text);
+    invalidate_measure(node);
+    invalidate_paint(node);
 }
 
-// A copy of `text` that lives until the next frame, for strings a node keeps.
-//
-// - ui: the UI whose frame arena holds the copy.
-// - text: the string to copy.
+// Replace the node's label, which names it to tests and a later accessibility export.
+set_label :: (node: *Node, label: string) {
+    replace_string(*node.label, label);
+}
+
+// Replace the node's value, for the same.
+set_value :: (node: *Node, value: string) {
+    replace_string(*node.value, value);
+}
+
+// Replace the node's style. What changed decides the work: size, spacing and alignment fields
+// measure and place again; colours, border and radius paint again.
 //
 // ```jai
 // ui := headless();
 // defer free(*ui);
-// copy := frame_string(*ui, "kept until the next frame");
-// assert(copy == "kept until the next frame");
+// push_ui(*ui);
+// node := label("x");
+// style := node.style;
+// style.background = rgb(10, 20, 30);
+// set_style(node, style);
+// pop_ui();
+// assert(node.style.background == rgb(10, 20, 30));
 // ```
-frame_string :: (ui: *UI_State, text: string) -> string {
-    if !text.count return "";
+set_style :: (node: *Node, style: Node_Style) {
+    old := node.style;
 
-    result: string;
-    result.count = text.count;
-    result.data = get(*ui.frame_pool, text.count);
-    memcpy(result.data, text.data, text.count);
+    if memcmp(*old, *style, size_of(Node_Style)) == 0 return;
 
-    return result;
+    node.style = style;
+
+    if layout_changed(old, style) {
+        invalidate_measure(node);
+        mark_arrange(node);
+    }
+
+    invalidate_paint(node);
 }
 
-// What happened to `node` this frame.
-//
-// - ui: the UI the node belongs to.
-// - node: the node to look up.
+// Replace the node's text style. A different font or size measures again; a different colour only
+// paints again.
+set_text_style :: (node: *Node, style: Text_Style) {
+    old := node.text_style;
+
+    if memcmp(*old, *style, size_of(Text_Style)) == 0 return;
+
+    node.text_style = style;
+
+    if old.font != style.font || old.size != style.size invalidate_measure(node);
+
+    invalidate_paint(node);
+}
+
+// The node's pointer and keyboard state. Read it inside a `bind` or a paint procedure.
 //
 // ```jai
-// ui := headless(.{ width = 320, height = 200 });
+// ui := headless(.{ width = 200, height = 100 });
 // defer free(*ui);
-// count := 0;
-// build := (n: *int) {
-//     for column(.{ gap = 8, padding = 16 }) {
-//         label(tprint("Clicked % times", n.*));
-//         if button("Add") n.* += 1;
-//     }
-// };
-// frame(*ui, *count, build);
-// events := events_of(*ui, find_label(*ui, "Add"));
-// assert(!events.clicked);
+// mount(*ui, *ui, (u: *UI_State) { button("OK"); });
+// frame(*ui);
+// click(*ui, find_label(*ui, "OK"));
+// frame(*ui);
+// assert(interaction_of(find_label(*ui, "OK")).focused);
 // ```
-events_of :: (ui: *UI_State, node: *Node) -> Node_Events {
-    events: Node_Events;
-    events.hovered = ui.hover == node.id;
-    events.pressed = ui.pressed == node.id && ui.input.mouse_down;
-    events.clicked = ui.input.clicked == node.id;
-    events.double_clicked = ui.input.double_clicked == node.id;
-    events.focused = ui.focus == node.id;
-    events.focus_gained = ui.focus == node.id && ui.focus_previous != node.id;
-    events.focus_lost = ui.focus_previous == node.id && ui.focus != node.id;
-
-    return events;
+interaction_of :: (node: *Node) -> Interaction {
+    return get(*node.interaction);
 }
 
 // Give keyboard focus to `node`.
 //
-// - ui: the UI the node belongs to.
-// - node: the node to focus.
-//
 // ```jai
-// ui := headless(.{ width = 320, height = 200 });
+// ui := headless(.{ width = 200, height = 100 });
 // defer free(*ui);
-// count := 0;
-// build := (n: *int) {
-//     for column(.{ gap = 8, padding = 16 }) {
-//         label(tprint("Clicked % times", n.*));
-//         if button("Add") n.* += 1;
-//     }
-// };
-// frame(*ui, *count, build);
-// focus_node(*ui, find_label(*ui, "Add"));
-// frame(*ui, *count, build);
-// assert(events_of(*ui, find_label(*ui, "Add")).focused);
+// mount(*ui, *ui, (u: *UI_State) { button("OK"); });
+// frame(*ui);
+// focus_node(*ui, find_label(*ui, "OK"));
+// assert(ui.focus == find_label(*ui, "OK"));
 // ```
 focus_node :: (ui: *UI_State, node: *Node) {
-    if ui.focus == node.id return;
-    ui.focus = node.id;
-    ui.wants_frame = true;
+    set_focus(ui, node);
 }
 
-// Ask for another frame (animation, a blinking caret).
-//
-// ```jai,no_run
-// // inside a build procedure, while something animates:
-// request_frame();
-// ```
-request_frame :: () {
-    context.ui.wants_frame = true;
-}
-
-// The frame's current time in seconds.
-//
-// ```jai,no_run
-// // inside a build procedure:
-// seconds := ui_time();
-// ```
-ui_time :: () -> float64 {
-    return context.ui.now;
+Timer :: struct {
+    due: float64;
+    handler: Handler;
+    ui: *UI_State;
+    owner: *Cell;
 }
 
 #scope_module
 
-hash_location :: (loc: Source_Code_Location) -> u64 {
-    h: u64 = FNV_OFFSET;
-    h = (h ^ cast(u64) loc.fully_pathed_filename.data) * FNV_PRIME;
-    h = (h ^ cast(u64) loc.line_number) * FNV_PRIME;
-    h = (h ^ cast(u64) loc.character_number) * FNV_PRIME;
+create_node :: (ui: *UI_State, kind: Node_Kind, role: Node_Role, style: Node_Style) -> *Node {
+    node := New(Node);
+    ui.next_id += 1;
+    node.id = ui.next_id;
+    node.ui = ui;
+    node.kind = kind;
+    node.role = role;
+    node.style = style;
+    node.axis = .VERTICAL;
+    node.measure_dirty = true;
+    node.layout_children_stale = true;
 
-    return h;
-}
+    embed_signal(*node.interaction, *ui.reactive, .{});
 
-hash_any :: (value: $T) -> u64 {
-    h: u64 = FNV_OFFSET;
+    ui.stats.nodes_created += 1;
+    invalidate_measure(node);
+    invalidate_paint(node);
 
-    #if T == string {
-        for 0..value.count - 1 h = (h ^ value.data[it]) * FNV_PRIME;
-    } else {
-        bytes := cast(*u8) *value;
-        for 0..size_of(T) - 1 h = (h ^ bytes[it]) * FNV_PRIME;
-    }
-
-    return h;
-}
-
-mix :: (a: u64, b: u64) -> u64 {
-    h := (a ^ (b + 0x9E3779B97F4A7C15 + (a << 6) + (a >> 2))) * FNV_PRIME;
-    return h ^ (h >> 29);
-}
-
-declare_node :: (ui: *UI_State, parent: *Node, site: u64) -> *Node {
-    id: u64;
-    key_name: string;
-
-    if ui.key_pending {
-        id = mix(parent.id, ui.key_value);
-        ui.key_pending = false;
-        key_name = ui.key_name;
-        ui.key_name = "";
-    } else {
-        count := table_find_pointer(*parent.repeats, site);
-
-        if count {
-            count.* += 1;
-            id = mix(mix(parent.id, site), cast(u64) count.*);
-        } else {
-            table_set(*parent.repeats, site, 0);
-            id = mix(parent.id, site);
-        }
-    }
-
-    node := claim_node(ui, id, parent);
-    node.key_name = key_name;
-
-    array_add(*parent.children, node);
+    erased: *void = node;
+    on_cleanup(erased, (data: *void) { destroy_node(cast(*Node) data); });
 
     return node;
 }
 
-claim_node :: (ui: *UI_State, id: u64, parent: *Node) -> *Node {
-    existing := table_find_pointer(*ui.nodes, id);
-    node: *Node;
+destroy_node :: (node: *Node) {
+    ui := node.ui;
 
-    if existing {
-        node = existing.*;
-    } else {
-        node = New(Node);
-        node.id = id;
-        table_set(*ui.nodes, id, node);
+    if node.parent {
+        remove_value(*node.parent.children, node);
+        touch_structure(node.parent);
     }
 
-    node.parent = parent;
-    node.seen = ui.frame;
-    array_reset(*node.children);
-    table_reset_keeping_memory(*node.repeats);
+    for child: node.children child.parent = null;
 
-    return node;
-}
+    if ui.hover == node ui.hover = null;
+    if ui.pressed == node ui.pressed = null;
+    if ui.focus == node ui.focus = null;
 
-free_node :: (node: *Node) {
-    if node.state && node.state_free node.state_free(node.state);
-    else if node.state free(node.state);
+    if node.paint_dirty remove_value(*ui.dirty_paint, node);
 
+    if node.paint_watch dispose(node.paint_watch);
+    if node.measure_watch dispose(node.measure_watch);
+    dispose(*node.interaction);
+
+    free(node.text.data);
+    free(node.label.data);
+    free(node.value.data);
     array_free(node.children);
-    deinit(*node.repeats);
+    array_free(node.layout_children);
+    array_free(node.cmds);
+
+    ui.stats.nodes_destroyed += 1;
+
+    if ui.root == node {
+        ui.root = null;
+        array_reset(*ui.stack);
+    }
+
     free(node);
 }
 
-sweep_unseen :: (ui: *UI_State) {
-    dead: [..] u64;
-    dead.allocator = temp;
+invalidate_all_paint :: (node: *Node) {
+    invalidate_paint(node);
+    for node.children invalidate_all_paint(it);
+}
 
-    for node, id: ui.nodes {
-        if node.seen != ui.frame array_add(*dead, id);
-    }
-
-    for id: dead {
-        found := table_find_pointer(*ui.nodes, id);
-
-        if ui.focus == id ui.focus = 0;
-        if ui.hover == id ui.hover = 0;
-        if ui.pressed == id ui.pressed = 0;
-
-        free_node(found.*);
-        table_remove(*ui.nodes, id);
+remove_value :: (array: *[..] *Node, item: *Node) {
+    for array.* {
+        if it == item {
+            array_ordered_remove_by_index(array, it_index);
+            return;
+        }
     }
 }
 
-FNV_OFFSET :: 1469598103934665603;
-FNV_PRIME :: 1099511628211;
+replace_string :: (target: *string, text: string) {
+    free(target.data);
+    target.* = ifx text.count then copy_string(text) else "";
+
+    if !text.count target.data = null;
+}
+
+layout_changed :: (a: Node_Style, b: Node_Style) -> bool {
+    return a.gap != b.gap || a.padding != b.padding || a.padding_x != b.padding_x || a.padding_y != b.padding_y
+        || a.grow != b.grow || a.width != b.width || a.height != b.height || a.min_width != b.min_width
+        || a.min_height != b.min_height || a.align != b.align || a.justify != b.justify;
+}
+
+// The node's own size inputs changed: measure it, and what contains it, again.
+invalidate_measure :: (node: *Node) {
+    node.measure_dirty = true;
+    node.ui.layout_pending = true;
+
+    parent := node.parent;
+
+    while parent {
+        parent.sub_measure = true;
+        parent = parent.parent;
+    }
+}
+
+mark_arrange :: (node: *Node) {
+    node.arrange_dirty = true;
+    node.ui.layout_pending = true;
+
+    parent := node.parent;
+
+    while parent {
+        parent.sub_arrange = true;
+        parent = parent.parent;
+    }
+}
+
+invalidate_paint :: (node: *Node) {
+    if node.paint_dirty || node.kind == .FRAGMENT return;
+
+    node.paint_dirty = true;
+    node.ui.paint_pending = true;
+    array_add(*node.ui.dirty_paint, node);
+}
+
+// Children were added, removed or reordered under `node`.
+touch_structure :: (node: *Node) {
+    container := node;
+
+    while container.kind == .FRAGMENT && container.parent {
+        container.layout_children_stale = true;
+        container = container.parent;
+    }
+
+    container.layout_children_stale = true;
+    invalidate_measure(container);
+    mark_arrange(container);
+    invalidate_paint(container);
+}
+
+set_focus :: (ui: *UI_State, node: *Node) {
+    if ui.focus == node return;
+
+    old := ui.focus;
+    ui.focus = node;
+
+    if old {
+        interaction := peek(*old.interaction);
+        interaction.focused = false;
+        set(*old.interaction, interaction);
+
+        if old.on_input.proc old.on_input.proc(old.on_input.data, ui, old, .{ kind = .FOCUS_LOST });
+    }
+
+    if node {
+        interaction := peek(*node.interaction);
+        interaction.focused = true;
+        set(*node.interaction, interaction);
+    }
+}
+
+set_hover :: (ui: *UI_State, node: *Node) {
+    if ui.hover == node return;
+
+    old := ui.hover;
+    ui.hover = node;
+
+    if old {
+        interaction := peek(*old.interaction);
+        interaction.hovered = false;
+        set(*old.interaction, interaction);
+    }
+
+    if node {
+        interaction := peek(*node.interaction);
+        interaction.hovered = true;
+        set(*node.interaction, interaction);
+    }
+
+    ui.input.cursor = ifx node then node.cursor else Cursor_Kind.ARROW;
+}
+
+set_pressed :: (ui: *UI_State, node: *Node) {
+    if ui.pressed == node return;
+
+    old := ui.pressed;
+    ui.pressed = node;
+
+    if old {
+        interaction := peek(*old.interaction);
+        interaction.pressed = false;
+        set(*old.interaction, interaction);
+    }
+
+    if node {
+        interaction := peek(*node.interaction);
+        interaction.pressed = true;
+        set(*node.interaction, interaction);
+    }
+}
+
+cancel_timer :: (ui: *UI_State, timer: *Timer) {
+    for ui.timers {
+        if it == timer {
+            array_ordered_remove_by_index(*ui.timers, it_index);
+            break;
+        }
+    }
+}
+
+run_timers :: (ui: *UI_State) {
+    while true {
+        due: *Timer;
+
+        for ui.timers {
+            if it.due <= ui.now && (!due || it.due < due.due) due = it;
+        }
+
+        if !due break;
+
+        handler := due.handler;
+        cancel_timer(ui, due);
+        forget_cleanup(due.owner, due);
+        free(due);
+        handler.proc(handler.data);
+    }
+}

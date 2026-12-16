@@ -30,8 +30,11 @@ clipboard_set :: (text: string) {
 
 both_modifiers :: Modifiers.{ ctrl = true, super = true };
 
+// Run one frame. The UI's clock moves a tenth of a second per frame, so its timers (the poll of
+// the watcher and the language server, the caret blink) come due without waiting for real time.
 step :: (ui: *UI_State, ed: *Editor) {
-    frame(ui, ed, build);
+    ui.now += 0.1;
+    frame(ui);
 }
 
 press :: (ui: *UI_State, ed: *Editor, key: Key_Code, mods: Modifiers = .{}) {
@@ -70,16 +73,16 @@ run_smoke :: (gpu_frame: bool = false) {
     write_entire_file(notes, "alpha beta\nalpha 42\nbeta 7\n");
 
     ed: Editor;
-
-    open_editor(*ed, root);
-    if !ed.language.running check(Str.contains(ed.status, "not found"), "missing server leaves an editor status message");
-
-    free(ed.config_file.data);
-    ed.config_file = copy_string(config);
-
     ui := headless(.{ width = 900, height = 600 });
     ui.hooks.clipboard_get = clipboard_get;
     ui.hooks.clipboard_set = clipboard_set;
+
+    open_editor(*ed, *ui, root);
+    if !ed.language.running check(Str.contains(peek(ed.status), "not found"), "missing server leaves an editor status message");
+
+    free(ed.config_file.data);
+    ed.config_file = copy_string(config);
+    mount(*ui, *ed, build);
 
     step(*ui, *ed);
     step(*ui, *ed);
@@ -126,6 +129,7 @@ run_smoke :: (gpu_frame: bool = false) {
     step(*ui, *ed);
     check(!doc.edit.composing && is_dirty(doc), "IME commit modifies the document");
     check(undo_edit(*doc.edit) && contents(*doc.edit) == saved, "one undo removes the complete IME commit");
+    sync_doc(doc);
     send_composition(*ui, "discard");
     step(*ui, *ed);
     send_composition(*ui, "", cancel = true);
@@ -154,7 +158,7 @@ run_smoke :: (gpu_frame: bool = false) {
     open_document(*ed, "notes.txt");
     step(*ui, *ed);
     step(*ui, *ed);
-    check(ed.docs.count == 2 && ed.active == 1, "second tab opens and is active");
+    check(ed.docs.count == 2 && peek(ed.active) == 1, "second tab opens and is active");
 
     // Search: plain text, then a regex.
     shortcut(*ui, *ed, #char "F");
@@ -165,22 +169,21 @@ run_smoke :: (gpu_frame: bool = false) {
     step(*ui, *ed);
     check(ed.search_marks.count == 2, "plain search finds two matches");
 
-    ed.search_regex = true;
-    free(*ed.search_query);
-    ed.search_query.single_line = true;
-    set_contents(*ed.search_query, "[0-9]+");
-    step(*ui, *ed);
+    set(ed.search_regex, true);
+    set_search_query(*ed, "[0-9]+");
     step(*ui, *ed);
     check(ed.search_marks.count == 2, "regex search finds the two numbers");
+    check(find_label(*ui, "2 matches") != null, "the match count is shown");
 
-    set_contents(*ed.search_query, "(");
-    step(*ui, *ed);
+    set_search_query(*ed, "(");
     step(*ui, *ed);
     check(ed.search_error.count > 0, "invalid regex reports an error");
-    ed.search_open = false;
+    set(ed.search_open, false);
+    step(*ui, *ed);
+    check(find_label(*ui, "Find") == null && ed.search_marks.count == 0, "closing the search bar clears the marks");
 
     // Closing the modified first tab needs a second request.
-    ed.active = 0;
+    set(ed.active, 0);
     close_active(*ed);
     check(ed.docs.count == 2, "closing a modified tab asks first");
     close_active(*ed);
@@ -188,8 +191,7 @@ run_smoke :: (gpu_frame: bool = false) {
 
     // Files appear on disk and the tree picks them up.
     write_entire_file(tprint("%/later.jai", root), "x :: 1;\n");
-    ed.tree_dirty = true;
-    step(*ui, *ed);
+    mark_tree_dirty(*ed);
     step(*ui, *ed);
     check(find_label(*ui, "  later.jai") != null, "new file shows in the tree");
 
@@ -210,10 +212,14 @@ run_smoke :: (gpu_frame: bool = false) {
     step(*ui, *ed);
     check(ed.config.line_numbers != before, "View menu action follows the shortcut path once");
     apply_dialog_result(*ed, .SAVE, .{ status = .CANCELLED });
-    check(!ed.quick_open_open, "cancelled dialog does not open the fallback");
+    step(*ui, *ed);
+    check(!peek(ed.quick_open_open) && find_label(*ui, "Save as (absolute, or relative to the folder)") == null, "cancelled dialog does not open the fallback");
     apply_dialog_result(*ed, .SAVE, .{ status = .UNSUPPORTED });
-    check(ed.quick_open_open && ed.prompt_kind == .SAVE, "unsupported save dialog opens Save As prompt");
-    ed.quick_open_open = false;
+    step(*ui, *ed);
+    check(peek(ed.quick_open_open) && peek(ed.prompt_kind) == .SAVE, "unsupported save dialog opens Save As prompt");
+    check(find_label(*ui, "Save as (absolute, or relative to the folder)") != null, "the Save As prompt is on screen");
+    press(*ui, *ed, .ESCAPE);
+    check(!peek(ed.quick_open_open), "Escape closes the prompt");
     renamed := tprint("%/renamed.txt", root);
 
     check(save_document_as(*ed, renamed), "Save As writes a new path");
@@ -222,10 +228,12 @@ run_smoke :: (gpu_frame: bool = false) {
     if gpu_frame {
         // One frame on the GPU with real fonts: the picture must contain more than the background.
         gpu := headless(.{ width = 900, height = 600, system_fonts = true });
+        shown: Editor;
 
-        ed.active = 0;
-        frame(*gpu, *ed, build);
-        frame(*gpu, *ed, build);
+        open_editor(*shown, *gpu, root, hello, language = false);
+        mount(*gpu, *shown, build);
+        step(*gpu, *shown);
+        step(*gpu, *shown);
         shot := tprint("%/frame.png", root);
 
         if write_screenshot(*gpu, shot) {
@@ -236,6 +244,7 @@ run_smoke :: (gpu_frame: bool = false) {
         }
 
         free(*gpu);
+        close_editor(*shown);
     } else {
         print("skip  GPU frame (set EDITOR_SMOKE_GPU=1 to enable)\n");
     }
@@ -304,8 +313,7 @@ language_smoke :: (ui: *UI_State, ed: *Editor, root: string) {
     for *diagnostic: doc.diagnostics.items if Lsp.number(Lsp.get(diagnostic, "severity")) == 1 type_errors += 1;
 
     check(type_errors > 0 && doc.diagnostic_marks.count > 0, "type error arrives as diagnostics and squiggles");
-    doc.edit.cursor = find_index_from_left(source, "identity(7)") + 2;
-    doc.edit.anchor = doc.edit.cursor;
+    select_range(doc, find_index_from_left(source, "identity(7)") + 2, find_index_from_left(source, "identity(7)") + 2);
     language_request(ed, "textDocument/hover");
     wait_language(ui, ed);
     check(contains(ed.hover, "identity"), "hover text arrives from jailsp");
@@ -324,7 +332,7 @@ language_smoke :: (ui: *UI_State, ed: *Editor, root: string) {
     check(ed.language.pending.count == 1 && ed.language.next_id == next + 2, "new request cancels its predecessor and uses a fresh id");
     wait_language(ui, ed);
     check(ed.completions.items.count > 0, "completion items arrive from jailsp");
-    set_contents(*ed.completion_filter, "identity");
+    set_completion_filter(ed, "identity");
     step(ui, ed);
     item := find_label(ui, "identity");
 
@@ -335,6 +343,7 @@ language_smoke :: (ui: *UI_State, ed: *Editor, root: string) {
         step(ui, ed);
         check(contents(*doc.edit) == source && doc.edit.cursor == find_index_from_left(source, "identity(7)") + 8, "completion click replaces the whole identifier using its textEdit");
         undo_edit(*doc.edit);
+        sync_doc(doc);
     }
 
     // A late response from an older version must never change the hover.
@@ -348,6 +357,7 @@ language_smoke :: (ui: *UI_State, ed: *Editor, root: string) {
     // Unsaved incremental replacement removes the error, including shifted UTF-16 columns.
     select_all(*doc.edit);
     insert_text(*doc.edit, "// é😀\nidentity :: (value: int) -> int { return value; }\nmain :: () { result := identity(7); }\n");
+    sync_doc(doc);
 
     for 0..1499 {
         step(ui, ed);
@@ -362,8 +372,9 @@ language_smoke :: (ui: *UI_State, ed: *Editor, root: string) {
     before := copy_string(contents(*doc.edit));
 
     format_document(ed);
-    check(Str.contains(ed.status, "formatted"), "format document uses the shared formatter");
+    check(Str.contains(peek(ed.status), "formatted"), "format document uses the shared formatter");
     undo_edit(*doc.edit);
+    sync_doc(doc);
     check(contents(*doc.edit) == before, "format document is one undoable edit");
     free(before);
     renamed := tprint("%/renamed-language.jai", root);

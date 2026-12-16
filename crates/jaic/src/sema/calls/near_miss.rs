@@ -1,6 +1,6 @@
 //! Why a call that no overload takes missed each candidate, and which few misses are worth
 //! noting: one shared ranking for procedure calls, operators and `for_expansion`.
-use super::poly_hints::CANNOT_INFER;
+use super::poly_hints::{ARRAY_KIND_MISMATCH, CANNOT_INFER};
 use super::slots::{assign_slots, header_poly_names};
 use super::{CallArg, Slot};
 use crate::diagnostics::Code;
@@ -158,7 +158,16 @@ impl Compiler {
         span: Span,
     ) -> Option<NearMiss> {
         let header = self.proc(proc).lit.header.clone();
-        let sig = self.signature(proc, span).ok()?;
+        // A declaration the language rejects cannot take any call: say what is wrong with it.
+        let sig = match self.signature(proc, span) {
+            Ok(sig) => sig,
+            Err(declaration) => {
+                return Some(NearMiss {
+                    rank: 0,
+                    reason: declaration.message,
+                });
+            }
+        };
         let is_macro = self.proc(proc).is_macro;
         let runtime = (0..header.params.len()).filter(|&i| !header.params[i].baked);
         let mut miss = None;
@@ -261,14 +270,25 @@ impl Compiler {
 }
 
 /// A reason the candidate gave itself: a literal argument the parameter's type cannot take, with
-/// the member that did not fit, or what its `#modify` turned the arguments down for.
+/// the member that did not fit, an array of a kind its pattern does not take, what its `#modify`
+/// turned the arguments down for, or what a metaprogram report made while building the
+/// arguments' types said.
 fn own_reason(error: &Diagnostic) -> Option<NearMiss> {
+    if error.code == Code::MetaprogramReport {
+        return Some(NearMiss {
+            rank: 0,
+            reason: error.message.clone(),
+        });
+    }
+
     let literal = error
         .message
         .strip_prefix(CANNOT_INFER)
         .is_some_and(|reason| reason.contains(": "));
+    let array_kind =
+        error.code == Code::CallMismatch && error.message.starts_with(ARRAY_KIND_MISMATCH);
 
-    (literal || error.code == Code::ModifyRejectedArguments).then(|| NearMiss {
+    (literal || array_kind || error.code == Code::ModifyRejectedArguments).then(|| NearMiss {
         rank: 3,
         reason: error.message.clone(),
     })

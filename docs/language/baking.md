@@ -1,6 +1,6 @@
 # Baking arguments
 
-`#bake_arguments`, `#bake_values` and baked constants.
+`#bake_arguments`, `#bake_constants` and baked constants.
 
 ## Argument baking
 
@@ -20,10 +20,10 @@ bar := #bake_arguments foo(N = 4, T = float);
 
 ## Value baking
 
-A named argument may be supplied to `#bake_values` for a parameter of the procedure being baked. Arguments to a value bake can each be omitted. A `#bake_values` directive yields a procedure in which a specified argument is pre-applied, so the caller no longer supplies a baked value when the procedure is called. The declaration below gives the `b` parameter of `multiplier` the value `-9`. [@jblow-stream-2019-01-29-compiler-debugging-simplification-programming, 1:54:34] [@jblow-stream-2019-01-29-compiler-debugging-simplification-programming, 1:27:46] [@jblow-2015-04-02-polymorphic-procedures-part-2, 0:48:18] [@jblow-stream-2019-01-29-compiler-programming-more-polymorphism-cleanup, 1:42:21]
+A named argument may be supplied to `#bake_arguments` for a parameter of the procedure being baked. Arguments to a value bake can each be omitted. A value bake yields a procedure in which a specified argument is pre-applied, so the caller no longer supplies a baked value when the procedure is called. The declaration below gives the `b` parameter of `multiplier` the value `-9`. [@jblow-stream-2019-01-29-compiler-debugging-simplification-programming, 1:54:34] [@jblow-stream-2019-01-29-compiler-debugging-simplification-programming, 1:27:46] [@jblow-2015-04-02-polymorphic-procedures-part-2, 0:48:18] [@jblow-stream-2019-01-29-compiler-programming-more-polymorphism-cleanup, 1:42:21]
 
 ```jai
-muller :: #bake_values multiplier(b = -9);
+muller :: #bake_arguments multiplier(b = -9);
 ```
 
 ## Polymorphic baking
@@ -40,7 +40,7 @@ A value baked into a procedure yields a newly compiled copy of that procedure at
 
 ## Baking structs
 
-Argument baking applies to structs, and a struct literal is baked by default. A bake directive may partly bake a struct, and the parameters left over are provided afterwards. Giving a struct its arguments, to obtain its baked-down form, is done wholly at compile time, and those arguments must be constant. [@jblow-stream-2021-03-22-compiler-fixins, 5:01:29] [@kevin-finn-2021-08-02-experimenting-before-after-hooks-writing-specs, 0:44:20] [@jblow-stream-2021-12-10-documenting-continued, 0:46:36] [@jblow-stream-2021-12-10-documenting-continued, 0:26:23]
+Argument baking applies to structs, and a struct literal is baked by default. `#bake_constants` may partly bake a struct, and the parameters left over are provided afterwards. Giving a struct its arguments, to obtain its baked-down form, is done wholly at compile time, and those arguments must be constant. [@jblow-stream-2021-03-22-compiler-fixins, 5:01:29] [@kevin-finn-2021-08-02-experimenting-before-after-hooks-writing-specs, 0:44:20] [@jblow-stream-2021-12-10-documenting-continued, 0:46:36] [@jblow-stream-2021-12-10-documenting-continued, 0:26:23]
 
 ## Errors and constraints
 
@@ -50,5 +50,5 @@ The compiler checks named value-bake arguments during type checking, and a misma
 
 ```jai
 multiplier :: (a: float, b: float) -> float { return a * b; }
-muller :: #bake_values multiplier(b = "hello")
+muller :: #bake_arguments multiplier(b = "hello")
 ```
