@@ -1,6 +1,6 @@
 // test: skip_on(.ANDROID, .WASM, reason = "needs the native SDL library, which has no wasm build")
 #import "Basic";
-Env_Output :: #import "Extensions/Environment";
+Env_Output :: #import "Extensions/System";
 K :: #import "Keymap";
 I :: #import "Input";
 #import "Bucket_Array";

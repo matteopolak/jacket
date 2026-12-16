@@ -7,7 +7,7 @@ S :: #import "String";
 P :: #import "Process";
 W :: #import "Windows";
 Wide :: #import "Windows_Utf8";
-#import "Extensions/Environment";
+#import "Extensions/System";
 
 run_contract :: () {
     assert(B.is_native_msvc(B.default_compiler(false)), "this fixture requires the installed MSVC toolset");

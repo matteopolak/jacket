@@ -7,8 +7,7 @@
 
 #import "Basic";
 #import "String";
-#import "File";
-#import "Extensions/File_Ops";
+F :: #import "Extensions/File";
 #import "Sort";
 #import "Hash_Table";
 #import "md5";

@@ -10,7 +10,7 @@ clear_feature :: (leaves: *[11] u32, flag: M.x86_Feature_Flag) {
     leaves.*[position / 32] &= ~(cast(u32) 1 << (position % 32));
 }
 
-#import "Extensions/Environment";
+#import "Extensions/System";
 
 #if OS_IS_UNIX {
     F :: #import "File";

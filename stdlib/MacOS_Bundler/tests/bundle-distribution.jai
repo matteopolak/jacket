@@ -6,7 +6,7 @@ F :: #import "File";
 S :: #import "String";
 P :: #import "Process";
 M :: #import "MacOS_Bundler";
-#import "Extensions/Environment";
+#import "Extensions/System";
 
 command :: (args: ..string) {
     status := P.run_command(..args);

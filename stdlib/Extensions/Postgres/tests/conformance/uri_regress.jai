@@ -11,7 +11,7 @@
 #import "Basic";
 #import "String";
 POSIX :: #import "POSIX";
-#import "Extensions/Environment";
+#import "Extensions/System";
 Pg :: #import "Extensions/Postgres";
 
 write_fd :: (fd: s32, text: string) {

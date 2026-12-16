@@ -59,7 +59,7 @@ zoned_iso :: () {
     assert(be.kind == .NONE && bare.offset.seconds == 19800);
 } @test
 
-ZEnv :: #import "Extensions/Environment";
+ZEnv :: #import "Extensions/System";
 
 zoned_historical_days :: () {
     root := ZEnv.output_directory();

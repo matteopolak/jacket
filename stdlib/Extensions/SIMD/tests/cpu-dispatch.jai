@@ -4,7 +4,7 @@
 
 #import "Basic";
 SIMD :: #import "Extensions/SIMD";
-Bytes :: #import "Extensions/Byte_Search";
+Bytes :: #import "Extensions/Text";
 Compiler :: #import "Compiler";
 
 failures := 0;

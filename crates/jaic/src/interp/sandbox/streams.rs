@@ -15,6 +15,7 @@ impl SandboxHost {
                     read: plus || !matches!(first, Some('w' | 'a')),
                     write: plus || matches!(first, Some('w' | 'a')),
                     create: matches!(first, Some('w' | 'a')),
+                    exclusive: first == Some('w') && mode.contains('x'),
                     truncate: first == Some('w'),
                     append: first == Some('a'),
                     ..Open::default()

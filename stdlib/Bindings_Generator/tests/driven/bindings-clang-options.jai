@@ -1,7 +1,7 @@
 #import "Basic";
 B :: #import "Bindings_Generator";
 
-Native_Search :: #import "Extensions/Environment";
+Native_Search :: #import "Extensions/System";
 Native_Compiler :: #import "Compiler";
 
 #run Native_Compiler.compiler_add_library_search_directory(Native_Search.output_directory());

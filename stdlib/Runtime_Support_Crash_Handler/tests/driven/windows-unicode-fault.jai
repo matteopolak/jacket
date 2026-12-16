@@ -1,7 +1,7 @@
 // A native fault under a procedure whose name is not ASCII, so the crash provider writes that
 // name in its stack. check_platform_io.py runs it with stderr on a pipe (the bytes must be exact)
 // and on a console at code page 437 (the cells must show the characters).
-Env_Output :: #import "Extensions/Environment";
+Env_Output :: #import "Extensions/System";
 Compiler_Output :: #import "Compiler";
 
 unicode_fault_─_é :: no_inline () -> u32 {

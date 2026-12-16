@@ -9,9 +9,9 @@
 // permissions (see `docs/native/wasm-target.md`).
 //
 // ```jai
-// #import "Extensions/Environment";
+// Files :: #import "Extensions/File";
 // #import "File";
-// base := temp_directory();
+// base := Files.temp_root();
 // path := tprint("%/jai-doc-file-utilities.txt", base);
 // defer file_delete(path);
 //
@@ -38,9 +38,9 @@
     // may leave part of the tree behind.
     //
     // ```jai
-    // #import "Extensions/Environment";
+    // Files :: #import "Extensions/File";
     // #import "File";
-    // base := temp_directory();
+    // base := Files.temp_root();
     // root := tprint("%/jai-doc-delete-tree", base);
     //
     // assert(make_directory_if_it_does_not_exist(tprint("%/a/b", root), recursive = true));

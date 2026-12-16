@@ -410,6 +410,15 @@ impl PosixAbi {
         }
     }
 
+    /// `UTIME_NOW` and `UTIME_OMIT`: the special `tv_nsec` values of `utimensat`.
+    pub(super) fn utime_now_and_omit(self) -> (i64, i64) {
+        if self.darwin {
+            (-1, -2)
+        } else {
+            ((1 << 30) - 1, (1 << 30) - 2)
+        }
+    }
+
     /// `AT_SYMLINK_NOFOLLOW`.
     pub(super) fn at_no_follow(self) -> u64 {
         if self.darwin {

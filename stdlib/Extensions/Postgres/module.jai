@@ -74,7 +74,7 @@
 #import "String";
 #import "Math";
 #import "File";
-Utf8 :: #import "Extensions/Utf8";
+Utf8 :: #import "Extensions/Text";
 Io :: #import "Extensions/Io";
 Json_Module :: #import "Extensions/Json";
 
@@ -87,7 +87,7 @@ Json_Module :: #import "Extensions/Json";
 Sha :: #import "internal/crypto/sha";
 Hmac :: #import "internal/crypto/hmac";
 Random :: #import "internal/crypto/random";
-Md5 :: #import "md5";
+Digest :: #import "Extensions/Digest";
 
 #if OS != .WINDOWS {
     POSIX_Files :: #import "internal/bindings/posix/files";
@@ -96,7 +96,7 @@ Md5 :: #import "md5";
 
 Base64 :: #import "Base64";
 System :: #import "System";
-#import "Extensions/Environment";
+#import "Extensions/System";
 
 #load "wire.jai";
 #load "encoders.jai";

@@ -11,7 +11,7 @@
 #import "Extensions/Geometry";
 #import "Extensions/Spatial";
 #import "Math";
-Env_Output :: #import "Extensions/Environment";
+Env_Output :: #import "Extensions/System";
 Env_Output_File :: #import "File";
 
 #insert #run Env_Output_File.read_entire_file(Env_Output.output_path("spatial-conformance/expected.jai"));
@@ -99,9 +99,11 @@ shuffle :: (order: [] int, seed: u64) {
 
 fill_tree :: (bvh: *Bvh($N, float32, int), scene: Scene_Row, scene_index: int, layout: Layout) {
     items := scene_items(N, scene);
+
     defer array_free(items);
 
     order: [..] int;
+
     defer array_free(order);
     for items array_add(*order, it_index);
 
@@ -154,6 +156,7 @@ fill_tree :: (bvh: *Bvh($N, float32, int), scene: Scene_Row, scene_index: int, l
 
 check_queries :: (s: *$S, $N: int, scene: Scene_Row, scene_index: int, label: string) {
     found: [..] int;
+
     defer array_free(found);
 
     for i: 0..scene.area_count - 1 {
@@ -162,6 +165,7 @@ check_queries :: (s: *$S, $N: int, scene: Scene_Row, scene_index: int, label: st
         found.count = 0;
         query(s, box_of_row(N, row.low, row.high), *found);
         got, once := mask_of(found);
+
         expect(got == row.hits && once, tprint("% %", label, describe(scene_index, tprint("area %", i), got, row.hits)));
     }
 
@@ -172,6 +176,7 @@ check_queries :: (s: *$S, $N: int, scene: Scene_Row, scene_index: int, label: st
         found.count = 0;
         query_radius(s, vec_of(N, row.center), cast(float32) row.radius, *found);
         got, once := mask_of(found);
+
         expect(got == wanted && once, tprint("% %", label, describe(scene_index, tprint("radius %", i), got, wanted)));
 
         found.count = 0;
@@ -186,6 +191,7 @@ check_queries :: (s: *$S, $N: int, scene: Scene_Row, scene_index: int, label: st
         found.count = 0;
         query(s, Segment(N, float32).{ vec_of(N, row.a), vec_of(N, row.b) }, *found);
         got, once := mask_of(found);
+
         expect(got == row.hits && once, tprint("% %", label, describe(scene_index, tprint("segment %", i), got, row.hits)));
     }
 
@@ -196,6 +202,7 @@ check_queries :: (s: *$S, $N: int, scene: Scene_Row, scene_index: int, label: st
             found.count = 0;
             query(s, Triangle3.{ vec_of(3, row.a), vec_of(3, row.b), vec_of(3, row.c) }, *found);
             got, once := mask_of(found);
+
             expect(got == row.hits && once, tprint("% %", label, describe(scene_index, tprint("triangle %", i), got, row.hits)));
         }
     }
@@ -219,6 +226,7 @@ shrunk_box :: ($N: int, row: Box_Row) -> Aabb(N, float32) {
         low := cast(float32) row.low[i];
         high := cast(float32) row.high[i];
         s := min(0.25, (high - low) / 2);
+
         box.min.e[i] = low + s;
         box.max.e[i] = high - s;
     }
@@ -232,6 +240,7 @@ exact_shape :: ($N: int, handle: int, ray: Ray(N, float32), limit: float32, data
 
     // The tree only offers items whose boxes the ray meets before the limit, and the limit only shrinks.
     if d.calls > 0 && limit > d.last_limit d.bad += 1;
+
     d.calls += 1;
     d.last_limit = limit;
 
@@ -239,6 +248,7 @@ exact_shape :: ($N: int, handle: int, ray: Ray(N, float32), limit: float32, data
     if !whole_hit || whole.distance > limit d.bad += 1;
 
     hit, ok := raycast(ray, shrunk_box(N, row), limit);
+
     return hit.distance, ok;
 }
 
@@ -262,7 +272,9 @@ check_rays :: (bvh: *Bvh($N, float32, int), scene: Scene_Row, scene_index: int, 
         at := tprint("% scene % (%) ray % limit %", label, scene_index, FLAVOR_NAMES[scene.flavor], i, row.limit);
 
         handle, distance, found := raycast_boxes(bvh, ray, limit);
+
         expect(found == row.found, tprint("%: found % wanted %", at, found, row.found));
+
         if found && row.found {
             expect(near(distance, row.distance), tprint("%: distance % wanted %", at, distance, row.distance));
             expect((row.tied >> cast(u64) item_of(handle)) & 1 == 1, tprint("%: item % is not among the nearest %x", at, item_of(handle), row.tied));
@@ -277,6 +289,7 @@ check_rays :: (bvh: *Bvh($N, float32, int), scene: Scene_Row, scene_index: int, 
         }
 
         expect(found == row.exact_found, tprint("%: exact found % wanted %", at, found, row.exact_found));
+
         if found && row.exact_found {
             expect(near(distance, row.exact_distance), tprint("%: exact distance % wanted %", at, distance, row.exact_distance));
             expect((row.exact_tied >> cast(u64) item_of(handle)) & 1 == 1, tprint("%: exact item % is not among the nearest %x", at, item_of(handle), row.exact_tied));
@@ -288,13 +301,14 @@ check_rays :: (bvh: *Bvh($N, float32, int), scene: Scene_Row, scene_index: int, 
 
 check_frustums :: (bvh: *Bvh(3, float32, int), scene: Scene_Row, scene_index: int, label: string) {
     found: [..] int;
+
     defer array_free(found);
 
     for i: 0..scene.frustum_count - 1 {
         row := FRUSTUMS[scene.frustums + i];
         m: Mat4;
 
-        for r: 0..3 for c: 0..3 m.e[c * 4 + r] = cast(float32) row.matrix[r * 4 + c];
+        for r: 0..3 for c : 0..3 m.e[c * 4 + r] = cast(float32) row.matrix[r * 4 + c];
 
         found.count = 0;
         query_frustum(bvh, frustum_zo(Frustum, m), *found);
@@ -328,6 +342,7 @@ check_scene_on_grid :: ($N: int, scene: Scene_Row, scene_index: int, cell: float
     defer deinit(*grid);
 
     order: [..] int;
+
     defer array_free(order);
     for 0..scene.item_count - 1 array_add(*order, it);
     if shuffled shuffle(order, cast(u64) scene_index + 77);
@@ -445,6 +460,7 @@ a_tree_with_half_its_items_deleted_and_inserted_again_keeps_the_exact_answers ::
 // Applies the steps of one sequence to a grid or a tree and checks the answers after each.
 check_edits :: (s: *$S, $N: int, edit: Edit_Row, edit_index: int, label: string, rebuild_every: int) {
     found: [..] int;
+
     defer array_free(found);
 
     probe := box_of_row(N, edit.probe_low, edit.probe_high);
@@ -478,11 +494,13 @@ check_edits :: (s: *$S, $N: int, edit: Edit_Row, edit_index: int, label: string,
 
         expect(count == op.count, tprint("%: % items wanted %", at, count, op.count));
         listed := op.kind == 0 || (op.kind == 2 && op.ok);
+
         expect(contains(s, handle_of(op.handle)) == listed, tprint("%: contains wanted %", at, listed));
 
         found.count = 0;
         query(s, probe, *found);
         got, once := mask_of(found);
+
         expect(got == op.box_hits && once, tprint("%: box %x wanted %x", at, got, op.box_hits));
 
         found.count = 0;
@@ -492,7 +510,9 @@ check_edits :: (s: *$S, $N: int, edit: Edit_Row, edit_index: int, label: string,
 
         #if S == Bvh(N, float32, int) {
             handle, distance, hit := raycast_boxes(s, ray);
+
             expect(hit == op.ray_found, tprint("%: ray found % wanted %", at, hit, op.ray_found));
+
             if hit && op.ray_found {
                 expect(near(distance, op.ray_distance), tprint("%: ray distance % wanted %", at, distance, op.ray_distance));
                 expect((op.ray_tied >> cast(u64) item_of(handle)) & 1 == 1, tprint("%: ray item % not among %x", at, item_of(handle), op.ray_tied));
@@ -522,6 +542,7 @@ check_edits_on_tree :: ($N: int, edit: Edit_Row, edit_index: int, built: bool, r
 
     scene := Scene_Row.{ dims = N, items = edit.items, item_count = edit.item_count };
     items := scene_items(N, scene);
+
     defer array_free(items);
 
     if built {

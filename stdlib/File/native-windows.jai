@@ -27,8 +27,8 @@ File :: struct {
 // open. A failure is logged as an error through `context.logger` only when `log_errors` is `true`.
 //
 // ```jai,only(windows)
-// #import "Extensions/Environment";
-// base := temp_directory();
+// Files :: #import "Extensions/File";
+// base := Files.temp_root();
 // path := tprint("%/jai-doc-file-open.txt", base);
 // defer file_delete(path);
 //
@@ -90,8 +90,8 @@ is_valid :: (file: File) -> bool {
 // twice is safe. A failure to close is logged and leaves the handle as it was.
 //
 // ```jai,only(windows)
-// #import "Extensions/Environment";
-// base := temp_directory();
+// Files :: #import "Extensions/File";
+// base := Files.temp_root();
 // path := tprint("%/jai-doc-close.bin", base);
 // defer file_delete(path);
 // assert(write_entire_file(path, "x"));
@@ -120,8 +120,8 @@ file_close :: (file: *File) {
 // fails with `0` bytes. A read error gives `false` with the bytes that did arrive. The position moves by `total_read`.
 //
 // ```jai,only(windows)
-// #import "Extensions/Environment";
-// base := temp_directory();
+// Files :: #import "Extensions/File";
+// base := Files.temp_root();
 // path := tprint("%/jai-doc-file-read.bin", base);
 // defer file_delete(path);
 //
@@ -169,8 +169,8 @@ file_read :: (f: File, vdata: *void, bytes_to_read: s64) -> (success: bool, tota
 // `data` with a positive length, or a write error (then an unknown part of the bytes may be in the file). A `length` of `0` succeeds.
 //
 // ```jai,only(windows)
-// #import "Extensions/Environment";
-// base := temp_directory();
+// Files :: #import "Extensions/File";
+// base := Files.temp_root();
 // path := tprint("%/jai-doc-write-bytes.bin", base);
 // defer file_delete(path);
 // file, ok := file_open(path, for_writing = true);
@@ -202,8 +202,8 @@ file_write :: (file: *File, data: *void, length: s64) -> bool {
 // Asks the system to write the file's buffers to the device (`FlushFileBuffers`); returns `false` for a closed file or on an error.
 //
 // ```jai,only(windows)
-// #import "Extensions/Environment";
-// base := temp_directory();
+// Files :: #import "Extensions/File";
+// base := Files.temp_root();
 // path := tprint("%/jai-doc-flush.bin", base);
 // defer file_delete(path);
 // file, ok := file_open(path, for_writing = true);
@@ -223,8 +223,8 @@ file_flush :: (file: File) -> bool {
 // The size of the file in bytes and whether it could be read. The position does not change.
 //
 // ```jai,only(windows)
-// #import "Extensions/Environment";
-// base := temp_directory();
+// Files :: #import "Extensions/File";
+// base := Files.temp_root();
 // path := tprint("%/jai-doc-length.bin", base);
 // defer file_delete(path);
 // assert(write_entire_file(path, "abcdef"));
@@ -246,8 +246,8 @@ file_length :: (file: File) -> s64, bool {
 // A closed file gives `(0, false)`.
 //
 // ```jai,only(windows)
-// #import "Extensions/Environment";
-// base := temp_directory();
+// Files :: #import "Extensions/File";
+// base := Files.temp_root();
 // path := tprint("%/jai-doc-position.bin", base);
 // defer file_delete(path);
 // assert(write_entire_file(path, "abcdef"));
@@ -274,8 +274,8 @@ file_current_position :: (f: File) -> s64, bool {
 // `false` for a closed file or when the result would be before the start. Going past the end is allowed.
 //
 // ```jai,only(windows)
-// #import "Extensions/Environment";
-// base := temp_directory();
+// Files :: #import "Extensions/File";
+// base := Files.temp_root();
 // path := tprint("%/jai-doc-file-seek.bin", base);
 // defer file_delete(path);
 //
@@ -313,8 +313,8 @@ file_seek :: (file: File, pos: s64, type: Seek_Type) -> (success: bool) {
 // Moves to byte `pos` counted from the start of the file. Returns `false` for a closed file or a negative `pos`.
 //
 // ```jai,only(windows)
-// #import "Extensions/Environment";
-// base := temp_directory();
+// Files :: #import "Extensions/File";
+// base := Files.temp_root();
 // path := tprint("%/jai-doc-set-position.bin", base);
 // defer file_delete(path);
 // assert(write_entire_file(path, "abcdef"));
@@ -335,8 +335,8 @@ file_set_position :: (f: File, pos: s64) -> bool {
 // module opened can be deleted while open.
 //
 // ```jai,only(windows)
-// #import "Extensions/Environment";
-// base := temp_directory();
+// Files :: #import "Extensions/File";
+// base := Files.temp_root();
 // path := tprint("%/jai-doc-delete.bin", base);
 // defer file_delete(path);
 // assert(write_entire_file(path, "x"));
@@ -355,8 +355,8 @@ file_delete :: (filename: string) -> bool {
 // `File_Utilities.atomic_file_replace_or_just_rename_if_destination_file_does_not_exist`.
 //
 // ```jai,only(windows)
-// #import "Extensions/Environment";
-// base := temp_directory();
+// Files :: #import "Extensions/File";
+// base := Files.temp_root();
 // path := tprint("%/jai-doc-move.bin", base);
 // defer file_delete(path);
 // to := tprint("%.moved", path);
@@ -385,8 +385,8 @@ file_move :: (name_old: string, name_new: string) -> bool {
 // comes first. Fails if `link` exists, on a directory, or across volumes or on a file system without hard links.
 //
 // ```jai,only(windows)
-// #import "Extensions/Environment";
-// base := temp_directory();
+// Files :: #import "Extensions/File";
+// base := Files.temp_root();
 // path := tprint("%/jai-doc-link.bin", base);
 // defer file_delete(path);
 // other := tprint("%.link", path);
@@ -413,8 +413,8 @@ file_link :: (link: string, filepath: string) -> bool {
 // To remove a folder with its content, see `File_Utilities.delete_directory_tree`.
 //
 // ```jai,only(windows)
-// #import "Extensions/Environment";
-// base := temp_directory();
+// Files :: #import "Extensions/File";
+// base := Files.temp_root();
 // path := tprint("%/jai-doc-rmdir.bin", base);
 // defer file_delete(path);
 // directory := tprint("%.dir", path);
@@ -434,8 +434,8 @@ delete_directory :: (dirname: string) -> bool {
 // Both `/` and `\` work as separators.
 //
 // ```jai,only(windows)
-// #import "Extensions/Environment";
-// base := temp_directory();
+// Files :: #import "Extensions/File";
+// base := Files.temp_root();
 // root := tprint("%/jai-doc-make-directory", base);
 // leaf := tprint("%/a/b", root);
 // defer {

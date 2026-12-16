@@ -2,7 +2,7 @@
 #import "Basic";
 B :: #import "BuildCpp";
 F :: #import "File";
-#import "Extensions/Environment";
+#import "Extensions/System";
 
 #run {
     directory := output_path("portable-tests/cpp-failure");

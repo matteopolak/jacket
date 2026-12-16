@@ -60,7 +60,7 @@ find_visual_studio_in_a_ridiculous_garbage_way :: () -> (library_path := "", lin
 }
 
 #scope_file
-Environment :: #import "Extensions/Environment";
+Environment :: #import "Extensions/System";
 Files :: #import "File";
 Utilities :: #import "File_Utilities";
 Strings :: #import "String";

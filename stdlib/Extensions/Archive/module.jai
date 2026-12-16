@@ -572,7 +572,7 @@ error_text :: (error: Archive_Error) -> string {
 #import "String";
 #import "Sort";
 Deflate :: #import "Extensions/Deflate";
-Utf8 :: #import "Extensions/Utf8";
+Utf8 :: #import "Extensions/Text";
 Map :: #import "Extensions/Hash_Map";
 
 problem :: (kind: Archive_Error_Kind, message: string, offset: s64 = 0, entry := "") -> Archive_Error {

@@ -1,6 +1,6 @@
 // An enum value that does not start with its enum's name still drops the configured `strip_prefixes`.
 #import "Basic";
-#import "Extensions/Environment";
+#import "Extensions/System";
 #import "File";
 #import "String";
 B :: #import "Bindings_Generator";

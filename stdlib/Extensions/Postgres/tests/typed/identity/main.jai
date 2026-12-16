@@ -6,7 +6,7 @@ Pg :: #import "Extensions/Postgres";
 
 using Pg; // `for` over a result finds its `for_expansion` only with the namespace in scope
 
-#import "Extensions/Environment";
+#import "Extensions/System";
 #load "db/schema.jai";
 
 takes_user :: (user: User) -> string {

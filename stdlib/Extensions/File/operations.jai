@@ -1,0 +1,490 @@
+// What a path is, and changing it: stat, make, copy, move, remove.
+
+// What the system knows about `path`. With `follow_links` false a link is described itself (`Kind.LINK`) instead of what
+// it points at.
+//
+// ```jai
+// folder := make_temp_dir("jai-doc-stat-");
+// defer remove_temp_dir(*folder);
+// path := join(folder.path, "s.txt");
+//
+// assert(!failed(write_text(path, "12345")));
+// info, failure := stat(path);
+// assert(!failed(failure) && info.kind == .FILE && info.size == 5 && info.modified_ns > 0);
+// _, missing := stat(join(folder.path, "nope"));
+// assert(missing.error == .NOT_FOUND);
+// ```
+stat :: (path: string, follow_links := true) -> Info, Fs_Failure {
+    if path.count == 0 return .{}, .{ .INVALID, 0, path };
+
+    return sys_stat(path, follow_links);
+}
+
+// Whether something is at `path` (a link to nothing counts as nothing).
+exists :: (path: string) -> bool {
+    _, failure := stat(path);
+
+    return !failed(failure);
+}
+
+// Whether `path` is a file, after following links.
+is_file :: (path: string) -> bool {
+    info, failure := stat(path);
+
+    return !failed(failure) && info.kind == .FILE;
+}
+
+// Whether `path` is a folder, after following links.
+is_directory :: (path: string) -> bool {
+    info, failure := stat(path);
+
+    return !failed(failure) && info.kind == .DIRECTORY;
+}
+
+// The folder the program runs in, as a string from `context.allocator`.
+working_directory :: () -> string, Fs_Failure {
+    return sys_working_directory();
+}
+
+// Creates the folder `path`. Fails with `EXISTS` when something is there, unless `parents` is true: then missing folders
+// on the way are created too and an existing folder is not an error (a file in the way still is).
+//
+// ```jai
+// folder := make_temp_dir("jai-doc-make-dir-");
+// defer remove_temp_dir(*folder);
+// deep := join(folder.path, "a/b/c");
+//
+// assert(make_dir(deep).error == .NOT_FOUND);
+// assert(!failed(make_dir(deep, parents = true)));
+// assert(!failed(make_dir(deep, parents = true)));
+// assert(make_dir(deep).error == .EXISTS);
+// assert(is_directory(deep));
+// ```
+make_dir :: (path: string, parents := false) -> Fs_Failure {
+    if path.count == 0 return .{ .INVALID, 0, path };
+
+    if !parents return sys_make_dir(path);
+
+    failure := sys_make_dir(path);
+
+    if !failed(failure) return .{};
+
+    if failure.error == .EXISTS {
+        if is_directory(path) return .{};
+
+        return failure;
+    }
+
+    if failure.error != .NOT_FOUND return failure;
+
+    above := parent(path);
+
+    if above.count == 0 || above == path return failure;
+
+    up := make_dir(above, true);
+
+    if failed(up) return up;
+
+    failure = sys_make_dir(path);
+
+    if failure.error == .EXISTS && is_directory(path) return .{};
+
+    return failure;
+}
+
+// Erases the file or link `path`, or the empty folder `path`. A link is removed, not what it points at.
+erase :: (path: string) -> Fs_Failure {
+    info, failure := stat(path, follow_links = false);
+
+    if failed(failure) return failure;
+
+    if info.kind == .DIRECTORY return sys_remove_dir(path);
+
+    return sys_remove_file(path);
+}
+
+// Removes `path` and everything below it. Links are removed, never followed, so nothing outside the tree is touched. It
+// goes on after a failure and returns the first one.
+//
+// ```jai
+// folder := make_temp_dir("jai-doc-remove-tree-");
+// defer remove_temp_dir(*folder);
+// deep := join(folder.path, "a/b");
+//
+// assert(!failed(make_dir(deep, parents = true)));
+// assert(!failed(write_text(join(deep, "f.txt"), "x")));
+// assert(erase(join(folder.path, "a")).error == .NOT_EMPTY);
+// assert(!failed(remove_tree(join(folder.path, "a"))));
+// assert(!exists(join(folder.path, "a")));
+// ```
+remove_tree :: (path: string) -> Fs_Failure {
+    info, failure := stat(path, follow_links = false);
+
+    if failed(failure) return failure;
+    if info.kind != .DIRECTORY return sys_remove_file(path);
+
+    names: [..] string;
+
+    defer {
+        for names free(it);
+        array_free(names);
+    }
+
+    first := sys_list_names(path, *names);
+
+    for names {
+        problem := remove_tree(join(path, it));
+
+        if failed(problem) && !failed(first) first = problem;
+    }
+
+    problem := sys_remove_dir(path);
+
+    if failed(problem) && !failed(first) first = problem;
+
+    return first;
+}
+
+// Copies the content of the file `from` to `to`. With `overwrite` false it fails with `EXISTS` when `to` is there.
+// Only the bytes are copied: the new file has the usual permissions and a new modification time. A failure leaves no
+// half-written `to` that did not exist before.
+//
+// ```jai
+// folder := make_temp_dir("jai-doc-copy-");
+// defer remove_temp_dir(*folder);
+// a := join(folder.path, "a.txt");
+// b := join(folder.path, "b.txt");
+//
+// assert(!failed(write_text(a, "data")));
+// assert(!failed(copy(a, b)));
+// assert(copy(a, b).error == .EXISTS);
+// assert(!failed(copy(a, b, overwrite = true)));
+// text, _ := read_text(b);
+// defer free(text);
+// assert(text == "data");
+// ```
+copy :: (from: string, to: string, overwrite := false) -> Fs_Failure {
+    source, failure := open(from, .READ);
+
+    if failed(failure) return failure;
+
+    defer close(*source);
+
+    info, stat_failure := sys_stat(from, true);
+
+    if !failed(stat_failure) && info.kind == .DIRECTORY return .{ .IS_A_DIRECTORY, 0, from };
+
+    // Over an existing file the copy goes beside it first, so a failure leaves the old file alone.
+    target := to;
+
+    if overwrite && exists(to) target = tprint("%.part%", to, temp_suffix());
+
+    destination, open_failure := open(target, ifx overwrite && target == to then Open_Mode.REPLACE else Open_Mode.CREATE_NEW);
+
+    if failed(open_failure) return open_failure;
+
+    block := cast(*u8) alloc(65536);
+
+    defer free(block);
+
+    problem: Fs_Failure;
+
+    while true {
+        got, read_failure := sys_read(source.handle, block, 65536);
+
+        if failed(read_failure) {
+            problem = read_failure;
+            problem.path = from;
+            break;
+        }
+
+        if got == 0 break;
+
+        write_failure := sys_write(destination.handle, block, got);
+
+        if failed(write_failure) {
+            problem = write_failure;
+            problem.path = to;
+            break;
+        }
+    }
+
+    close_failure := close(*destination);
+
+    if !failed(problem) problem = close_failure;
+
+    // The copy has the permissions of the original (a new file would get the process's default).
+    #if OS != .WASM {
+        if !failed(problem) && !failed(stat_failure) problem = sys_set_permissions(target, info.permissions);
+    }
+
+    if !failed(problem) && target != to problem = sys_rename(target, to);
+
+    if failed(problem) {
+        // Only a file this call made is removed.
+        if target != to || !overwrite sys_remove_file(target);
+
+        return problem;
+    }
+
+    return .{};
+}
+
+// Copies the folder `from` and everything in it to `to`, which is created (with its parents) and may already exist. Files
+// that are already in `to` fail with `EXISTS` unless `overwrite` is true. Links and special files are skipped. Copying a
+// folder into itself fails with `INVALID`.
+//
+// ```jai
+// folder := make_temp_dir("jai-doc-copy-tree-");
+// defer remove_temp_dir(*folder);
+// source := join(folder.path, "src");
+//
+// assert(!failed(make_dir(join(source, "inner"), parents = true)));
+// assert(!failed(write_text(join(source, "inner/f.txt"), "deep")));
+// assert(!failed(copy_tree(source, join(folder.path, "dst"))));
+// text, _ := read_text(join(folder.path, "dst/inner/f.txt"));
+// defer free(text);
+// assert(text == "deep");
+// ```
+copy_tree :: (from: string, to: string, overwrite := false) -> Fs_Failure {
+    info, failure := stat(from);
+
+    if failed(failure) return failure;
+    if info.kind != .DIRECTORY return .{ .NOT_A_DIRECTORY, 0, from };
+
+    from_absolute, from_failure := absolute(from);
+    to_absolute, to_failure := absolute(to);
+
+    if failed(from_failure) return from_failure;
+    if failed(to_failure) return to_failure;
+    if is_within(to_absolute, from_absolute) return .{ .INVALID, 0, to };
+
+    made := make_dir(to, parents = true);
+
+    if failed(made) return made;
+
+    State :: struct {
+        from: string;
+        to: string;
+        overwrite: bool;
+        first: Fs_Failure;
+    }
+
+    state := State.{ from, to, overwrite, .{} };
+
+    visit :: (entry: *Entry, state: *State) -> Walk_Step {
+        target := join(state.to, entry.path);
+        problem: Fs_Failure;
+
+        if entry.kind == .DIRECTORY {
+            problem = make_dir(target);
+
+            if problem.error == .EXISTS && is_directory(target) problem = .{};
+        } else if entry.kind == .FILE {
+            problem = copy(join(state.from, entry.path), target, state.overwrite);
+        }
+
+        if failed(problem) && !failed(state.first) state.first = problem;
+
+        return .CONTINUE;
+    }
+
+    walked := walk(from, .{ recursive = true, include_directories = true }, *state, visit);
+
+    if failed(state.first) return state.first;
+
+    return walked;
+}
+
+// Moves `from` to `to`. With `overwrite` false it fails with `EXISTS` when `to` is there (checked first, so another
+// program can still create it in between). A file moved across volumes is copied and then removed; a folder cannot be,
+// and fails with `CROSS_DEVICE`.
+//
+// ```jai
+// folder := make_temp_dir("jai-doc-move-");
+// defer remove_temp_dir(*folder);
+// a := join(folder.path, "a.txt");
+// b := join(folder.path, "b.txt");
+//
+// assert(!failed(write_text(a, "x")));
+// assert(!failed(move(a, b)));
+// assert(!exists(a) && exists(b));
+// ```
+move :: (from: string, to: string, overwrite := false) -> Fs_Failure {
+    _, source_failure := stat(from, follow_links = false);
+
+    if failed(source_failure) return source_failure;
+
+    if !overwrite {
+        _, there := stat(to, follow_links = false);
+
+        if !failed(there) return .{ .EXISTS, 0, to };
+    }
+
+    failure := sys_rename(from, to);
+
+    if failure.error != .CROSS_DEVICE return failure;
+
+    info, _ := stat(from, follow_links = false);
+
+    if info.kind != .FILE return failure;
+
+    copied := copy(from, to, overwrite);
+
+    if failed(copied) return copied;
+
+    return sys_remove_file(from);
+}
+
+// Moves the file `from` to `to` in one step of the file system, replacing `to` when it exists: a reader finds the old
+// content or the new. Both must be on the same volume; a missing `from` fails and leaves `to` alone. To change a file
+// safely by hand: write a second file in the same folder, `sync` it, `replace`, then `sync_directory` on the folder.
+// (`write_all` does all that for you.)
+//
+// ```jai
+// folder := make_temp_dir("jai-doc-replace-");
+// defer remove_temp_dir(*folder);
+// a := join(folder.path, "a.txt");
+// b := join(folder.path, "b.txt");
+//
+// assert(!failed(write_text(a, "new")));
+// assert(!failed(write_text(b, "old")));
+// assert(!failed(replace(a, b)));
+// text, _ := read_text(b);
+// defer free(text);
+// assert(text == "new");
+// ```
+replace :: (from: string, to: string) -> Fs_Failure {
+    return sys_rename(from, to);
+}
+
+// Sets when the content of `path` was last changed, in nanoseconds since 1970-01-01 UTC, the unit of `Info.modified_ns`. The
+// system may keep less precision than that. A link is followed. Not on wasm: the name does not exist there.
+//
+// ```jai,skip_on(wasm)
+// folder := make_temp_dir("jai-doc-modified-");
+// defer remove_temp_dir(*folder);
+// path := join(folder.path, "a.txt");
+// assert(!failed(write_text(path, "a")));
+// assert(!failed(set_modified(path, 1500000000 * 1000000000)));
+// info, _ := stat(path);
+// assert(info.modified_ns == 1500000000 * 1000000000);
+// ```
+#if OS != .WASM {
+    set_modified :: (path: string, modified_ns: s64) -> Fs_Failure {
+        if !path.count return .{ .INVALID, 0, path };
+
+        return sys_set_modified(path, modified_ns);
+    }
+
+    // Sets the permission bits of `path`, as `chmod` writes them, in hex because Jai has no octal literal: `0x1A4` is `0o644`, `0x1ED` is `0o755`. Only the lowest twelve bits are used.
+    // Windows has only a read-only flag: a file without the owner's write bit (`0x80`) becomes read-only, and any other
+    // bit is ignored. Not on wasm: the name does not exist there.
+    //
+    // ```jai,skip_on(wasm)
+    // folder := make_temp_dir("jai-doc-permissions-");
+    // defer remove_temp_dir(*folder);
+    // path := join(folder.path, "a.txt");
+    // assert(!failed(write_text(path, "a")));
+    // assert(!failed(set_permissions(path, 0x124)));
+    // info, _ := stat(path);
+    // assert(info.permissions & 0x80 == 0);
+    // assert(!failed(set_permissions(path, 0x1A4)));
+    // ```
+    set_permissions :: (path: string, permissions: u32) -> Fs_Failure {
+        if !path.count return .{ .INVALID, 0, path };
+
+        return sys_set_permissions(path, permissions);
+    }
+
+    // Makes a symbolic link at `path` that holds the text `target`. The text is kept as given: a relative one is read from the
+    // folder of the link, and it need not name anything yet. Fails with `EXISTS` when `path` is taken. On Windows a link
+    // needs the right to make one (developer mode, or an administrator). Not on wasm: the name does not exist there.
+    //
+    // ```jai,skip_on(wasm)
+    // folder := make_temp_dir("jai-doc-link-");
+    // defer remove_temp_dir(*folder);
+    // path := join(folder.path, "a.txt");
+    // assert(!failed(write_text(path, "data")));
+    // link := join(folder.path, "link");
+    // failure := make_link(link, "a.txt");
+    // if !failed(failure) {
+    //     assert(is_file(link)); // stat follows it
+    //     info, _ := stat(link, follow_links = false);
+    //     assert(info.kind == .LINK);
+    // }
+    // ```
+    make_link :: (path: string, target: string) -> Fs_Failure {
+        if !path.count || !target.count return .{ .INVALID, 0, path };
+
+        return sys_make_link(path, target);
+    }
+
+    // Makes `path` a second name for the file `existing`: both then name one file, and `same_file` says so. The file must
+    // exist and be on the same volume as `path`. Not on wasm: the name does not exist there.
+    //
+    // ```jai,skip_on(wasm)
+    // folder := make_temp_dir("jai-doc-hard-link-");
+    // defer remove_temp_dir(*folder);
+    // a := join(folder.path, "a.txt");
+    // b := join(folder.path, "b.txt");
+    // assert(!failed(write_text(a, "data")));
+    // assert(!failed(make_hard_link(a, b)));
+    // same, _ := same_file(a, b);
+    // assert(same);
+    // ```
+    make_hard_link :: (existing: string, path: string) -> Fs_Failure {
+        if !existing.count || !path.count return .{ .INVALID, 0, path };
+
+        return sys_make_hard_link(existing, path);
+    }
+
+    // The text a symbolic link holds, from `context.allocator`; free it with `free`. Fails with `INVALID` when `path` is not a
+    // link and `NOT_FOUND` when nothing is there. Windows gives the target with `/`. Not on wasm: the name does not exist there.
+    //
+    // ```jai,skip_on(wasm)
+    // folder := make_temp_dir("jai-doc-read-link-");
+    // defer remove_temp_dir(*folder);
+    // link := join(folder.path, "link");
+    // if !failed(make_link(link, "nowhere/yet")) {
+    //     target, failure := read_link(link);
+    //     defer free(target);
+    //     assert(!failed(failure) && target == "nowhere/yet");
+    // }
+    // ```
+    read_link :: (path: string) -> string, Fs_Failure {
+        if !path.count return "", .{ .INVALID, 0, path };
+
+        return sys_read_link(path);
+    }
+
+    // Whether `a` and `b` name the same file: the same path, or a hard link, or a path through a link. Both must exist.
+    // Not on wasm: the name does not exist there.
+    //
+    // ```jai,skip_on(wasm)
+    // folder := make_temp_dir("jai-doc-same-");
+    // defer remove_temp_dir(*folder);
+    // a := join(folder.path, "a.txt");
+    // b := join(folder.path, "b.txt");
+    // assert(!failed(write_text(a, "x")));
+    // assert(!failed(write_text(b, "x")));
+    // same, failure := same_file(a, join(folder.path, "../", file_name(folder.path), "a.txt"));
+    // assert(!failed(failure) && same);
+    // different, _ := same_file(a, b);
+    // assert(!different);
+    // ```
+    same_file :: (a: string, b: string) -> bool, Fs_Failure {
+        if !a.count return false, .{ .INVALID, 0, a };
+        if !b.count return false, .{ .INVALID, 0, b };
+
+        first_device, first_number, failure := sys_identity(a);
+
+        if failed(failure) return false, failure;
+
+        second_device, second_number, second := sys_identity(b);
+
+        if failed(second) return false, second;
+
+        return first_device == second_device && first_number == second_number, .{};
+    }
+}

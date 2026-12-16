@@ -5,7 +5,7 @@
     #import "Basic";
     #import "String";
     #import "Extensions/Testing";
-    #import "Extensions/Environment";
+    #import "Extensions/System";
     #load "sample-support.inc";
 
     #scope_export

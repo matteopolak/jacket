@@ -329,8 +329,8 @@ modules = [
     "stdlib/Text_File_Handler", "stdlib/Subtitles", "stdlib/Extensions/Csv", "stdlib/Extensions/Json", "stdlib/Extensions/Toml",
     "stdlib/Extensions/Regex", "stdlib/Extensions/Jai_Format", "stdlib/Extensions/Text_Buffer",
     "stdlib/Extensions/Protobuf", "stdlib/Extensions/Protobuf/Schema",
-    "stdlib/Extensions/Byte_Search", "stdlib/Extensions/String_Literal", "stdlib/Extensions/Web",
-    "stdlib/Extensions/Unicode_Text", "stdlib/Extensions/Utf8", "stdlib/Extensions/Uuid", "stdlib/Extensions/Vt",
+    "stdlib/Extensions/Text", "stdlib/Extensions/String_Literal", "stdlib/Extensions/Web",
+    "stdlib/Extensions/Unicode_Text", "stdlib/Extensions/Uuid", "stdlib/Extensions/Vt",
     "stdlib/Extensions/Time",
 ]
 
@@ -339,9 +339,8 @@ name = "Files and OS"
 modules = [
     "stdlib/File", "stdlib/File_Utilities", "stdlib/File_Watcher", "stdlib/Process",
     "stdlib/System", "stdlib/Clipboard", "stdlib/Command_Line", "stdlib/Simple_Package",
-    "stdlib/Extensions/Args", "stdlib/Extensions/Environment", "stdlib/Extensions/Assets", "stdlib/Extensions/Pty",
-    "stdlib/Extensions/Simple_Package", "stdlib/Extensions/File_Map", "stdlib/Extensions/File_Ops",
-    "stdlib/Extensions/Directory_List",
+    "stdlib/Extensions/Args", "stdlib/Extensions/System", "stdlib/Extensions/Assets", "stdlib/Extensions/Pty",
+    "stdlib/Extensions/Simple_Package", "stdlib/Extensions/File",
 ]
 
 [[doc.group]]
@@ -379,8 +378,8 @@ modules = [
 [[doc.group]]
 name = "Compression and hashing"
 modules = [
-    "stdlib/Crc", "stdlib/Hash", "stdlib/md5", "stdlib/xxHash", "stdlib/meow_hash", "stdlib/Extensions/Meow_Portable", "stdlib/lz4",
-    "stdlib/Extensions/Deflate", "stdlib/Extensions/Archive", "stdlib/Extensions/Md5",
+    "stdlib/Crc", "stdlib/Hash", "stdlib/md5", "stdlib/xxHash", "stdlib/meow_hash", "stdlib/Extensions/Digest", "stdlib/lz4",
+    "stdlib/Extensions/Deflate", "stdlib/Extensions/Archive",
 ]
 
 [[doc.group]]

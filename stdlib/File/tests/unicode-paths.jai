@@ -1,6 +1,5 @@
 #import "Basic";
 F :: #import "File";
-M :: #import "Extensions/File_Map";
 
 #if OS == .WINDOWS {
     View :: #import "internal/files/windows-view";
@@ -98,7 +97,10 @@ main :: () {
     info, map_ok := F.map_entire_file_start(moved);
 
     assert(map_ok && info.data == "a\0Z\r\nc");
-    M.unmap_entire_file(*info);
+    assert(F.map_entire_file_end(*info));
+    assert(info.data.count == 0);
+    // A second release finds nothing to do.
+    assert(F.map_entire_file_end(*info));
 
     assert(F.write_entire_file(moved, ""));
     data, read_ok = F.read_entire_file(moved, true);

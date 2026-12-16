@@ -333,7 +333,7 @@ decode_image_as :: (data: [] u8, format: Pixel_Format, options := Decode_Options
 #import "String";
 #import "Extensions/Deflate";
 #import "Extensions/SIMD";
-Byte_Search :: #import "Extensions/Byte_Search";
+Byte_Search :: #import "Extensions/Text";
 
 #scope_export
 #load "convert.jai";

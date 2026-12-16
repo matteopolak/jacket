@@ -12,10 +12,8 @@
 
 #import "Basic";
 #import "String";
-#import "File";
-#import "File_Utilities";
+F :: #import "Extensions/File";
 #import "Sort";
-#import "Extensions/Directory_List";
 #import "Thread";
 Regex :: #import "Extensions/Regex";
 

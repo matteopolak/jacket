@@ -1,7 +1,7 @@
 // Run with jacket bench --path benchmarks/stdlib.
 #import "Extensions/Testing";
 #import "Basic";
-#load "../../../stdlib/Extensions/Byte_Search/module.jai";
+#load "../../../stdlib/Extensions/Text/search.jai";
 
 TEXT_BYTES :: 8 * 1024 * 1024;
 

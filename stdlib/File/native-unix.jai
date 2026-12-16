@@ -30,8 +30,8 @@ File :: struct {
 // is `true`, also logged as an error through `context.logger`.
 //
 // ```jai
-// #import "Extensions/Environment";
-// base := temp_directory();
+// Files :: #import "Extensions/File";
+// base := Files.temp_root();
 // path := tprint("%/jai-doc-file-open.txt", base);
 // defer file_delete(path);
 //
@@ -88,8 +88,8 @@ file_open :: (name: string, for_writing := false, keep_existing_content := false
 // twice is safe. Buffered output is written first; a failure to do so is logged, and the file is closed all the same.
 //
 // ```jai
-// #import "Extensions/Environment";
-// base := temp_directory();
+// Files :: #import "Extensions/File";
+// base := Files.temp_root();
 // path := tprint("%/jai-doc-close.bin", base);
 // defer file_delete(path);
 // assert(write_entire_file(path, "x"));
@@ -127,8 +127,8 @@ is_valid :: (file: File) -> bool {
 // with the bytes that did arrive. The position moves by `total_read`.
 //
 // ```jai
-// #import "Extensions/Environment";
-// base := temp_directory();
+// Files :: #import "Extensions/File";
+// base := Files.temp_root();
 // path := tprint("%/jai-doc-file-read.bin", base);
 // defer file_delete(path);
 //
@@ -156,8 +156,8 @@ file_read :: (f: File, vdata: *void, bytes_to_read: s64) -> (success: bool, tota
 // A closed file gives `(0, false)`. See `file_tell` for the same answer with the results swapped.
 //
 // ```jai
-// #import "Extensions/Environment";
-// base := temp_directory();
+// Files :: #import "Extensions/File";
+// base := Files.temp_root();
 // path := tprint("%/jai-doc-position.bin", base);
 // defer file_delete(path);
 // assert(write_entire_file(path, "abcdef"));
@@ -180,8 +180,8 @@ file_current_position :: (f: File) -> s64, bool {
 // A position past the end is allowed; a write there fills the gap with zero bytes on most file systems.
 //
 // ```jai
-// #import "Extensions/Environment";
-// base := temp_directory();
+// Files :: #import "Extensions/File";
+// base := Files.temp_root();
 // path := tprint("%/jai-doc-set-position.bin", base);
 // defer file_delete(path);
 // assert(write_entire_file(path, "abcdef"));
@@ -202,8 +202,8 @@ file_set_position :: (f: File, pos: s64) -> bool {
 // `false` for a closed file or when the result would be before the start. Going past the end is allowed, as in `file_set_position`.
 //
 // ```jai
-// #import "Extensions/Environment";
-// base := temp_directory();
+// Files :: #import "Extensions/File";
+// base := Files.temp_root();
 // path := tprint("%/jai-doc-file-seek.bin", base);
 // defer file_delete(path);
 //
@@ -239,8 +239,8 @@ file_seek :: (file: File, pos: s64, type: Seek_Type) -> (success: bool) {
 // It reports the size of a regular file; a pipe or terminal has none and fails.
 //
 // ```jai
-// #import "Extensions/Environment";
-// base := temp_directory();
+// Files :: #import "Extensions/File";
+// base := Files.temp_root();
 // path := tprint("%/jai-doc-length.bin", base);
 // defer file_delete(path);
 // assert(write_entire_file(path, "abcdef"));
@@ -266,8 +266,8 @@ file_length :: (file: File) -> (length: s64, success: bool) {
 // to other readers of the file but does not force them to disk. `file_close` flushes too.
 //
 // ```jai
-// #import "Extensions/Environment";
-// base := temp_directory();
+// Files :: #import "Extensions/File";
+// base := Files.temp_root();
 // path := tprint("%/jai-doc-flush.bin", base);
 // defer file_delete(path);
 // file, ok := file_open(path, for_writing = true);
@@ -289,8 +289,8 @@ file_flush :: (file: File) -> bool {
 // A `length` of `0` succeeds. The bytes are buffered; see `file_flush`.
 //
 // ```jai
-// #import "Extensions/Environment";
-// base := temp_directory();
+// Files :: #import "Extensions/File";
+// base := Files.temp_root();
 // path := tprint("%/jai-doc-write-bytes.bin", base);
 // defer file_delete(path);
 // file, ok := file_open(path, for_writing = true);
@@ -317,8 +317,8 @@ file_write :: (file: *File, data: *void, length: s64) -> bool {
 // everywhere, see `File_Utilities.atomic_file_replace_or_just_rename_if_destination_file_does_not_exist`.
 //
 // ```jai
-// #import "Extensions/Environment";
-// base := temp_directory();
+// Files :: #import "Extensions/File";
+// base := Files.temp_root();
 // path := tprint("%/jai-doc-move.bin", base);
 // defer file_delete(path);
 // to := tprint("%.moved", path);
@@ -349,8 +349,8 @@ file_move :: (name_old: string, name_new: string) -> bool {
 // Other open handles on the file keep working until closed on Unix targets.
 //
 // ```jai
-// #import "Extensions/Environment";
-// base := temp_directory();
+// Files :: #import "Extensions/File";
+// base := Files.temp_root();
 // path := tprint("%/jai-doc-delete.bin", base);
 // defer file_delete(path);
 // assert(write_entire_file(path, "x"));
@@ -370,8 +370,8 @@ file_delete :: (filename: string) -> bool {
 // name comes first. Fails if `linkpath` exists, if `filepath` is a directory, or across file systems.
 //
 // ```jai
-// #import "Extensions/Environment";
-// base := temp_directory();
+// Files :: #import "Extensions/File";
+// base := Files.temp_root();
 // path := tprint("%/jai-doc-link.bin", base);
 // defer file_delete(path);
 // other := tprint("%.link", path);
@@ -400,8 +400,8 @@ file_link :: (linkpath: string, filepath: string) -> bool {
 // To remove a folder with its content, see `File_Utilities.delete_directory_tree`.
 //
 // ```jai
-// #import "Extensions/Environment";
-// base := temp_directory();
+// Files :: #import "Extensions/File";
+// base := Files.temp_root();
 // path := tprint("%/jai-doc-rmdir.bin", base);
 // defer file_delete(path);
 // directory := tprint("%.dir", path);
@@ -426,8 +426,8 @@ delete_directory :: (dirname: string) -> bool {
 // separators. A failure part-way through a recursive call leaves the parents it made.
 //
 // ```jai
-// #import "Extensions/Environment";
-// base := temp_directory();
+// Files :: #import "Extensions/File";
+// base := Files.temp_root();
 // root := tprint("%/jai-doc-make-directory", base);
 // leaf := tprint("%/a/b", root);
 // defer {

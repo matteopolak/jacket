@@ -19,5 +19,5 @@ stb_image
 Ico_File
 Srgb
 
-Extensions/Meow_Portable
+Extensions/Digest
 Extensions/Grpc

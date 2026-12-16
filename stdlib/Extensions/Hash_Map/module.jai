@@ -17,9 +17,38 @@
 // loops instead (wasm targets always do), which gives the same answers.
 #module_parameters(SCALAR_GROUPS := false);
 
-// A hash map from `Key` to `Value`. Strings and anything `Hash.get_hash` handles work as keys
-// out of the box; pass `hash` and `equal` for other types. The zero value is an empty map that
-// allocates on the first insert; free it with [free].
+// A hash map from `Key` to `Value`. Integers, enums, bools, pointers, strings and floats work as keys out of the box
+// (a struct is hashed as its bytes, and needs an `equal`); pass `hash` and `equal` for anything else. `hash` is a `(Key) -> u64` that mixes
+// well at both ends: the low bits pick the slot and the top seven bits are the tag. `fx_hash`, `xxh64`, `fnv1a` and
+// `meow` of `Extensions/Digest` fit directly. The zero value is an empty map that allocates on the first insert; free it
+// with [free].
+//
+// A custom key and a named hash:
+//
+// ```jai
+// Hash_Map :: #import "Extensions/Hash_Map";
+// Digest :: #import "Extensions/Digest";
+//
+// Point :: struct {
+//     x, y: s32;
+// }
+// point_hash :: (p: Point) -> u64 {
+//     return Digest.combine(Digest.fx_hash(p.x), Digest.fx_hash(p.y));
+// }
+// point_equal :: (a: Point, b: Point) -> bool {
+//     return a.x == b.x && a.y == b.y;
+// }
+// points: Hash_Map.Map(Point, string, hash = point_hash, equal = point_equal);
+// defer Hash_Map.free(*points);
+//
+// Hash_Map.insert(*points, .{ 1, 2 }, "a");
+// assert(Hash_Map.get(*points, .{ 1, 2 }) == "a");
+//
+// by_name: Hash_Map.Map(string, int, hash = Digest.fnv1a);
+// defer Hash_Map.free(*by_name);
+// Hash_Map.insert(*by_name, "x", 1);
+// assert(Hash_Map.get(*by_name, "x") == 1);
+// ```
 //
 // ```jai
 // Hash_Map :: #import "Extensions/Hash_Map";
@@ -30,7 +59,7 @@
 // Hash_Map.insert(*map, "one", 1);
 // assert(map.count == 1 && Hash_Map.get(*map, "one") == 1);
 // ```
-Map :: struct(Key: Type, Value: Type, hash: (Key) -> u32 = null, equal: (Key, Key) -> bool = null) {
+Map :: struct(Key: Type, Value: Type, hash: (Key) -> u64 = null, equal: (Key, Key) -> bool = null) {
     // Entries in the map. Read only.
     count: int;
     // Slots in the map: zero before the first insert, then a power of two, at least GROUP_SIZE.
@@ -53,13 +82,9 @@ Map :: struct(Key: Type, Value: Type, hash: (Key) -> u32 = null, equal: (Key, Ke
 
     #if hash {
         hash_function :: hash;
-    } else #if Key == string {
-        hash_function :: (key: string) -> u32 {
-            return hash_text(key);
-        }
     } else {
-        hash_function :: (key: Key) -> u32 {
-            return Hash.get_hash(key);
+        hash_function :: (key: Key) -> u64 {
+            return default_hash(key);
         }
     }
     #if equal {
@@ -379,7 +404,7 @@ for_expansion :: (map: *$T/Map, body: Code, flags: For_Flags) #expand {
 // How many slots a group holds. A map has at least this many.
 GROUP_SIZE :: 16;
 
-Hash :: #import "Hash";
+Digest :: #import "Extensions/Digest";
 SIMD :: #import "Extensions/SIMD";
 
 // Groups up to which a rebuild keeps its fill counts on the stack.
@@ -444,51 +469,34 @@ block_size :: inline (map: *Map) -> s64 {
     return map.capacity + map.capacity * size_of(map.Entry);
 }
 
-// The default hash of a string key: eight bytes per step, where `Hash.get_hash` takes one. The
-// length is part of the hash, and the last bytes are read as one overlapping word, so no byte
-// is visited twice by a loop.
-hash_text :: (text: string) -> u32 #no_aoc {
-    data := text.data;
-    count := text.count;
-    state: u64 = cast(u64) count * 0x9E3779B97F4A7C15 + 0x2545F4914F6CDD1D;
+// The default hash of a key: integers, enums, bools and pointers use `fx_hash`, strings use `xxh3`, and any other key (a
+// struct, an array of numbers) is hashed as the bytes of the value, so it has to hold no padding bytes that differ between
+// equal keys and no pointer to content that equality looks at; pass `hash` and `equal` for those.
+default_hash :: (key: $K) -> u64 {
+    #if K == string {
+        return Digest.xxh3(key);
+    } else #if type_info(K).type == .INTEGER || type_info(K).type == .ENUM || type_info(K).type == .BOOL || type_info(K).type == .POINTER {
+        return Digest.fx_hash(key);
+    } else #if type_info(K).type == .FLOAT {
+        // Equal floats must hash alike, and positive and negative zero are equal.
+        number: float64 = key;
 
-    if count >= 8 {
-        at := 0;
+        if number == 0 number = 0;
 
-        while at + 8 < count {
-            state = (state ^ (cast(*u64) (data + at)).*) * 0xFF51AFD7ED558CCD;
-            state ^= state >> 32;
-            at += 8;
-        }
+        return Digest.fx_hash((cast(*u64) *number).*);
+    } else {
+        copy := key;
 
-        state = (state ^ (cast(*u64) (data + count - 8)).*) * 0xFF51AFD7ED558CCD;
-    } else if count >= 4 {
-        low: u64 = (cast(*u32) data).*;
-        high: u64 = (cast(*u32) (data + count - 4)).*;
-        word := low | (high << 32);
-
-        state = (state ^ word) * 0xFF51AFD7ED558CCD;
-    } else if count > 0 {
-        first: u64 = data[0];
-        middle: u64 = data[count / 2];
-        last: u64 = data[count - 1];
-        word := first | (middle << 8) | (last << 16);
-
-        state = (state ^ word) * 0xFF51AFD7ED558CCD;
+        return Digest.fx_hash(([] u8).{ size_of(K), cast(*u8) *copy });
     }
-
-    state ^= state >> 32;
-    state *= 0xC4CEB9FE1A85EC53;
-
-    return cast(u32) (state >> 32);
 }
 
-// The hash is spread once more here, so that a weak user hash still gives a good first group
-// (the low bits of `start`) and a good tag (the top seven bits).
+// The hash is used as it comes: the low bits pick the first group, and the top seven bits are the tag. A hash that
+// leaves either end weak still gives right answers, only slower.
 split_hash :: (map: *Map, key: map.Key) -> (start: s64, tag: u8) #no_aoc {
-    spread: u64 = cast(u64) map.hash_function(key) * 0x9E3779B97F4A7C15;
-    spread ^= spread >> 32;
-    return cast(s64) (spread & 0xFFFFFFFF), cast(u8) (spread >> 57);
+    hash := map.hash_function(key);
+
+    return cast(s64) (hash & 0x7FFFFFFFFFFFFFFF), cast(u8) (hash >> 57);
 }
 
 // Probing visits groups at offsets 0, 1, 3, 6, ... from the first one, which reaches every

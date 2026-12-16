@@ -1,9 +1,9 @@
 // Whether something exists at `path`: a file or a directory. `false` for an empty path, a path with a NUL byte, or text that is not valid UTF-8.
 //
 // ```jai,only(windows)
-// #import "Extensions/Environment";
+// Files :: #import "Extensions/File";
 // #import "File";
-// base := temp_directory();
+// base := Files.temp_root();
 // path := tprint("%/jai-doc-exists.txt", base);
 // defer file_delete(path);
 // assert(!file_exists(path));
@@ -51,9 +51,9 @@ file_modtime_and_size :: (file_path: string) -> (modtime: Apollo_Time, size: s64
 // When the file was last written, and whether it exists; the same as `file_modtime_and_size` without the size.
 //
 // ```jai,only(windows)
-// #import "Extensions/Environment";
+// Files :: #import "Extensions/File";
 // #import "File";
-// base := temp_directory();
+// base := Files.temp_root();
 // path := tprint("%/jai-doc-file-modtime.txt", base);
 // defer file_delete(path);
 // assert(write_entire_file(path, "x"));

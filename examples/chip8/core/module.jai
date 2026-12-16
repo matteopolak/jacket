@@ -1,7 +1,7 @@
 // Deterministic CHIP-8/SUPER-CHIP machine. Timers advance only through advance_time.
 #import "Basic";
 #import "PCG";
-M :: #import "Extensions/Meow_Portable";
+M :: #import "Extensions/Digest";
 
 Quirks :: struct {
     shift_vy: bool;
@@ -353,6 +353,6 @@ draw :: (m: *Machine, px: int, py: int, n: int) {
 
 // Hash all framebuffer cells, including the zeroed inactive region, on any CPU.
 frame_hash :: (m: *Machine) -> u64, u64 {
-    digest := M.hash_bytes(m.pixels);
+    digest := M.meow_lanes(m.pixels);
     return digest[0], digest[1];
 }

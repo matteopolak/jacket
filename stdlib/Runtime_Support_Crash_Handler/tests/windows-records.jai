@@ -1,5 +1,5 @@
 // test: check_only
-Env_Output :: #import "Extensions/Environment";
+Env_Output :: #import "Extensions/System";
 Compiler_Output :: #import "Compiler";
 #import "Basic";
 #if OS == .WINDOWS C :: #import "Runtime_Support_Crash_Handler";

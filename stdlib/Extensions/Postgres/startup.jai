@@ -557,12 +557,9 @@ answer_authentication :: (c: *Connection, config: Config, user: string, code: u3
             if r.bad return protocol_error(c, "a short MD5 request");
             if !config.password return auth_error(c, "the server asked for a password, and none was given");
 
-            inner := Md5.md5(join(config.password, user,, temp));
+            inner := md5_text(join(config.password, user,, temp));
+            outer := md5_text(join(inner, cast(string) salt,, temp));
 
-            defer free(inner);
-            outer := Md5.md5(join(inner, cast(string) salt,, temp));
-
-            defer free(outer);
             begin_message(c, #char "p");
             put_bytes(*c.out, "md5");
             put_cstring(*c.out, outer);

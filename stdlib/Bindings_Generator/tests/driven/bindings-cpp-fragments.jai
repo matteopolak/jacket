@@ -1,7 +1,7 @@
 #import "Basic";
 #import "File";
 B :: #import "Bindings_Generator";
-#import "Extensions/Environment";
+#import "Extensions/System";
 
 main :: () {
     args := get_command_line_arguments();

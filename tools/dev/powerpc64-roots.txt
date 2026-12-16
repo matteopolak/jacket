@@ -17,10 +17,10 @@ Deep_Copy
 Default_Allocator
 Extensions/Args
 Extensions/Assets
-Extensions/Byte_Search
+Extensions/Text
 Extensions/Csv
 Extensions/Desktop
-Extensions/Environment
+Extensions/System
 Extensions/Fuzz
 Extensions/Gltf
 Extensions/Hash_Map
@@ -29,7 +29,6 @@ Extensions/Io_Uring
 Extensions/Iprof_Trace
 Extensions/Jai_Format
 Extensions/Json
-Extensions/Meow_Portable
 Extensions/SIMD
 Extensions/String_Literal
 Extensions/Text_Buffer

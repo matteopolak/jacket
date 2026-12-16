@@ -3,7 +3,7 @@
 // The server is single-threaded.
 #import "Basic";
 #import "String";
-#import "Extensions/Environment";
+#import "Extensions/System";
 Simple :: #import "smari--jai-simplehttp"(USE_LOGGING = false);
 
 #load "store.jai";

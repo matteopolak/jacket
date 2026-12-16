@@ -2,7 +2,7 @@
 // With `static_wrapper_prefix`, the functions a header defines `static` are bound to wrapper symbols named for
 // them, and `generate_static_wrappers` writes the C source that exports each one.
 #import "Basic";
-#import "Extensions/Environment";
+#import "Extensions/System";
 #import "File";
 #import "String";
 B :: #import "Bindings_Generator";

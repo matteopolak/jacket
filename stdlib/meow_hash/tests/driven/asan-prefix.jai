@@ -1,7 +1,7 @@
 // Sanitized-only harness: check a poisoned prefix and exact suffix boundary inside an owned allocation.
 #import "Basic";
 M :: #import "meow_hash";
-P :: #import "Extensions/Meow_Portable";
+P :: #import "Extensions/Digest";
 
 libc :: #system_library "libc"; @native(external)
 poison :: (address: *void, size: u64) #foreign libc "__asan_poison_memory_region";
@@ -21,7 +21,7 @@ main :: () {
 
         for 0..count - 1 source[it] = cast,trunc(u8) (it * 73 + count);
 
-        expected := P.hash_bytes(([] u8).{ count, source });
+        expected := P.meow_lanes(([] u8).{ count, source });
 
         poison(base, cast(u64) (offset + 16));
         poison(source + count, 16);

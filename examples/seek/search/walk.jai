@@ -12,14 +12,14 @@ list_files :: (options: Options) -> files: [..] string, errors: [..] string {
     if roots.count == 0 roots = string.["."];
 
     for roots {
-        if is_directory(it) {
+        if F.is_directory(it) {
             state.root = it;
 
             // Each folder comes back in path order, so only the roots need ordering among themselves.
-            if visit_directory(it, .{ recursive = true, skip_hidden_directories = true }, *state, collect) != .NONE {
+            if F.failed(F.walk(it, .{ recursive = true, skip_hidden_directories = true }, *state, collect)) {
                 array_add(*state.errors, heap_print("%: cannot read folder", it));
             }
-        } else if file_exists(it) {
+        } else if F.exists(it) {
             if glob_any(options.globs, it) array_add(*state.files, copy_string(it));
         } else {
             array_add(*state.errors, heap_print("%: no such file or folder", it));
@@ -41,12 +41,12 @@ Walk_State :: struct {
     errors: [..] string;
 }
 
-collect :: (entry: *Directory_Entry, state: *Walk_State) -> bool {
+collect :: (entry: *F.Entry, state: *Walk_State) -> F.Walk_Step {
     full := tprint("%/%", state.root, entry.path);
 
     if glob_any(state.globs, full) array_add(*state.files, copy_string(full));
 
-    return true;
+    return .CONTINUE;
 }
 
 // `files` is sorted, so equal names are neighbours.

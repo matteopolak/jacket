@@ -14,7 +14,7 @@ Item :: struct {
 
 Store :: struct {
     path: string;
-    log: File;
+    log: F.Stream;
     index: Table(string, Item);
 
     // Bytes in the log, and how many records they hold, live or not.
@@ -72,9 +72,9 @@ store_open :: (store: *Store, path: string) -> Opened {
     store.path = copy_string(path);
 
     opened: Opened;
-    log, exists := read_entire_file(path);
+    log, read_failure := F.read_text(path);
 
-    if !exists log = "";
+    if F.failed(read_failure) log = "";
 
     defer free(log);
 
@@ -135,7 +135,7 @@ store_close :: (store: *Store) {
 
     deinit(*store.index);
 
-    if is_valid(store.log) file_close(*store.log);
+    F.close(*store.log);
 
     free(store.path);
     store.* = .{};
@@ -199,9 +199,9 @@ store_compact :: (store: *Store) -> Compaction {
 
     items := store_scan(store, "");
     rewritten := tprint("%.compact", store.path);
-    out, opened := file_open(rewritten, for_writing = true);
+    out, opened := F.open(rewritten, .REPLACE);
 
-    if !opened return result;
+    if F.failed(opened) return result;
 
     size := 0;
     written := true;
@@ -210,24 +210,24 @@ store_compact :: (store: *Store) -> Compaction {
         record := encode_record(.PUT, it.key, it.value);
         defer free(record);
 
-        written = written && file_write(*out, record);
+        written = written && !F.failed(F.write_string(*out, record));
         size += record.count;
     }
 
-    written = file_sync(out) && written;
-    file_close(*out);
+    written = !F.failed(F.sync(*out)) && written;
+    written = !F.failed(F.close(*out)) && written;
 
     if !written {
-        file_delete(rewritten);
+        F.erase(rewritten);
 
         return result;
     }
 
-    file_close(*store.log);
+    F.close(*store.log);
 
-    swapped := replace_file(rewritten, store.path) && sync_directory(containing_folder(store.path));
+    swapped := !F.failed(F.replace(rewritten, store.path)) && !F.failed(F.sync_directory(containing_folder(store.path)));
 
-    if !swapped file_delete(rewritten);
+    if !swapped F.erase(rewritten);
 
     if swapped {
         store.log_size = size;
@@ -247,30 +247,30 @@ store_compact :: (store: *Store) -> Compaction {
 
 // The folder `path` is in, for syncing a rename: "." for a bare file name.
 containing_folder :: (path: string) -> string {
-    folder := path_strip_filename(path);
+    folder := F.parent(path);
 
     return ifx folder.count then folder else ".";
 }
 
 open_log :: (store: *Store) -> bool {
-    ok: bool;
+    failure: F.Fs_Failure;
 
-    store.log, ok = file_open(store.path, for_writing = true, keep_existing_content = true);
+    store.log, failure = F.open(store.path, .APPEND);
 
-    return ok && file_seek(store.log, 0, .END);
+    return !F.failed(failure);
 }
 
 // Cuts the log to `kept` bytes, its valid prefix, and syncs the cut. The bytes before the cut are
 // not touched, so a crash during recovery leaves the log with its torn tail, or without it, and
 // the next open recovers again.
 cut_log :: (path: string, kept: s64) -> bool {
-    log, opened := file_open(path, for_writing = true, keep_existing_content = true);
+    log, opened := F.open(path, .READ_WRITE);
 
-    if !opened return false;
+    if F.failed(opened) return false;
 
-    defer file_close(*log);
+    defer F.close(*log);
 
-    return file_truncate(log, kept) && file_sync(log);
+    return !F.failed(F.truncate(*log, kept)) && !F.failed(F.sync(*log));
 }
 
 append :: (store: *Store, kind: Record_Kind, key: string, value: string) -> bool {
@@ -278,7 +278,7 @@ append :: (store: *Store, kind: Record_Kind, key: string, value: string) -> bool
 
     defer free(record);
 
-    if !file_write(*store.log, record) || !file_sync(store.log) return false;
+    if F.failed(F.write_string(*store.log, record)) || F.failed(F.sync(*store.log)) return false;
 
     store.log_size += record.count;
     store.log_records += 1;

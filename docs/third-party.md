@@ -17,7 +17,7 @@ Algorithms and file formats that are published openly (RFCs, papers, the Unicode
 | Lucide icons | `crates/jacket/src/doc/site/assets/icons.svg`, `site.css` | lucide-static 0.468.0 | ISC (notice in `icons.svg`) | Copied icons in the docs site |
 | Raylib declarations | `stdlib/Extensions/Raylib/` (`LICENSE.txt`) | raysan5/raylib, release 6.2 | zlib | Declarations generated from the public headers; the native library, with its bundled GLFW, ships in archives |
 | Native libraries | `tools/bindings/sources.json` | SDL3, raylib, stb, mimalloc, rpmalloc, xxHash, lz4, mbedtls, meshoptimizer, meow_hash, FreeType, Dear ImGui, MojoShader, wgpu-native, each at a pinned revision | Each project's own, copied to `licenses/<name>/` in every archive | Built or downloaded at release time and shipped in `native-libs/`; `licenses/wgpu-native/THIRD_PARTY_RUST.txt` holds the notices of wgpu-native's Rust crates |
-| Meow hash | `stdlib/internal/hash/meow/`, `stdlib/Extensions/Meow_Portable/` (`LICENSE-meow_hash`) | cmuratori/meow_hash, commit aeb07a2e | zlib | Hash logic adapted from the C source; test vectors are output of that source |
+| Meow hash | `stdlib/internal/hash/meow/`, `stdlib/Extensions/Digest/` (`LICENSE-meow_hash`) | cmuratori/meow_hash, commit aeb07a2e | zlib | Hash logic adapted from the C source; test vectors are output of that source |
 | webgpu-headers | `stdlib/Extensions/WebGPU/` (`LICENSE-webgpu-headers`) | webgpu-native/webgpu-headers, commit 673658bc | BSD 3-Clause | `generated.jai` is generated from its `webgpu.yml` |
 | TPDE | `crates/tpde-sys/vendor/` (`LICENSES/`, `deps/*/LICENSE`, `SOURCE.txt`) | tpde2/tpde with its fadec, disarm and spdlog submodules, at the commits in `SOURCE.txt` | Apache-2.0 WITH LLVM-exception; fadec and disarm BSD 3-Clause; spdlog MIT | Copied source of the `-backend tpde` code generator, built only with the `tpde` feature ([TPDE backend](native/tpde-backend.md)) |
 | io_uring ABI | `stdlib/Extensions/Io_Uring/bindings.jai` | Linux `io_uring.h`, v7.0 | (GPL-2.0 WITH Linux-syscall-note) OR MIT, used under MIT | Constants and struct layouts generated from the header |
@@ -43,7 +43,7 @@ Algorithms and file formats that are published openly (RFCs, papers, the Unicode
 | Time | `stdlib/Extensions/Time/` (`LICENSE-jiff-MIT`, `LICENSE-jiff-UNLICENSE`) | BurntSushi/jiff, commit cc6b064d | Unlicense OR MIT | Types, names and behaviour follow jiff |
 | Json | `stdlib/Extensions/Json/` | serde, serde_json | MIT OR Apache-2.0 | Attribute names and encoding rules follow serde_json |
 | Regex | `stdlib/Extensions/Regex/` | rust-lang/regex | MIT OR Apache-2.0 | Syntax and matching rules follow the crate |
-| Byte_Search | `stdlib/Extensions/Byte_Search/` | memchr crate; Crochemore and Perrin's Two-Way | Unlicense OR MIT; the algorithm is published | The job of memchr and memmem |
+| Text (search) | `stdlib/Extensions/Text/` | memchr crate; Crochemore and Perrin's Two-Way | Unlicense OR MIT; the algorithm is published | The job of memchr and memmem |
 | Hash_Map | `stdlib/Extensions/Hash_Map/` | Abseil SwissTable; hashbrown | Apache-2.0; MIT OR Apache-2.0 | Sixteen-slot probing |
 | Tlsf | `stdlib/Extensions/Tlsf/` | Masmano, Ripoll, Crespo and Real, 2004 | A published algorithm | The two-level segregated fit design |
 | Number text | `stdlib/Extensions/Json/number.jai`, `pow5.jai`, `pow10.jai`, `stdlib/Basic/` | Lemire (Eisel-Lemire, fast_float); Giulietti (Schubfach) | Published algorithms; tables built by their recipes | Float parsing and shortest printing |

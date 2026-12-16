@@ -1,4 +1,4 @@
-#import "Extensions/Utf8";
+#import "Extensions/Text";
 
 WS_OPCODES :: u8.[0, 1, 2, 8, 9, 10];
 

@@ -2,7 +2,7 @@
 // tools/stdlib_conformance/word_boundary.py, which `jacket test` runs into the output directory
 // before building this file, and inserted here: every pair of sixteen edge values, then random pairs.
 B :: #import "Basic";
-Env_Output :: #import "Extensions/Environment";
+Env_Output :: #import "Extensions/System";
 Env_Output_File :: #import "File";
 
 using,only(.["<", ">", ">=", "=="]) B;

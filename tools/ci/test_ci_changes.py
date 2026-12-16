@@ -527,7 +527,7 @@ class JobSelection(unittest.TestCase):
         for path in (
             "stdlib/Extensions/Image/jpeg.jai",
             "stdlib/Extensions/Image/png.jai",
-            "stdlib/Extensions/Byte_Search/module.jai",
+            "stdlib/Extensions/Text/search.jai",
             "stdlib/Extensions/Deflate/module.jai",
             "stdlib/Basic/module.jai",
             "tools/portable/image_conformance/manifest.json",

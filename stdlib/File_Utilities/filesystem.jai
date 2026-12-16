@@ -2,9 +2,9 @@
 // permission, or a NUL byte in it) gives `(false, false)`, so `success` tells a file from nothing at all.
 //
 // ```jai
-// #import "Extensions/Environment";
+// Files :: #import "Extensions/File";
 // #import "File";
-// base := temp_directory();
+// base := Files.temp_root();
 // root := tprint("%/jai-doc-is-directory", base);
 // file := tprint("%/file", root);
 // defer {
@@ -52,9 +52,9 @@ is_directory :: (path: string) -> bool, success: bool {
 // with `had_error` set and makes the result `false`, but the walk goes on.
 //
 // ```jai
-// #import "Extensions/Environment";
+// Files :: #import "Extensions/File";
 // #import "File";
-// base := temp_directory();
+// base := Files.temp_root();
 // root := tprint("%/jai-doc-visit-files", base);
 // defer {
 //     file_delete(tprint("%/top", root));
@@ -101,9 +101,9 @@ visit_files :: (dir_name: string, recursive: bool, user_data: $T, proc: (info: *
 // so a link whose target is missing does not count. `false` also for an empty path or one with a NUL byte.
 //
 // ```jai
-// #import "Extensions/Environment";
+// Files :: #import "Extensions/File";
 // #import "File";
-// base := temp_directory();
+// base := Files.temp_root();
 // path := tprint("%/jai-doc-exists.txt", base);
 // defer file_delete(path);
 // assert(!file_exists(path));
@@ -129,9 +129,9 @@ file_exists :: (path: string) -> bool {
 // A directory's size is whatever the system reports for it.
 //
 // ```jai
-// #import "Extensions/Environment";
+// Files :: #import "Extensions/File";
 // #import "File";
-// base := temp_directory();
+// base := Files.temp_root();
 // path := tprint("%/jai-doc-modtime.txt", base);
 // defer file_delete(path);
 //
@@ -160,9 +160,9 @@ file_modtime_and_size :: (file_path: string) -> (modtime: Apollo_Time, size: s64
 // When the file was last written, and whether it exists; the same as `file_modtime_and_size` without the size.
 //
 // ```jai
-// #import "Extensions/Environment";
+// Files :: #import "Extensions/File";
 // #import "File";
-// base := temp_directory();
+// base := Files.temp_root();
 // path := tprint("%/jai-doc-file-modtime.txt", base);
 // defer file_delete(path);
 // assert(write_entire_file(path, "x"));
@@ -183,9 +183,9 @@ file_modtime :: (file_path: string) -> (modtime: Apollo_Time, file_exists: bool)
 // Windows a failure is logged only when it is `false`, and passing it keeps code the same on every target.
 //
 // ```jai
-// #import "Extensions/Environment";
+// Files :: #import "Extensions/File";
 // #import "File";
-// base := temp_directory();
+// base := Files.temp_root();
 // source := tprint("%/jai-doc-copy-source.txt", base);
 // dest := tprint("%/jai-doc-copy-dest.txt", base);
 // defer {
@@ -247,9 +247,9 @@ copy_file :: (source: string, dest: string, silent := true) -> bool {
 // second file in the same folder and move it over the old one.
 //
 // ```jai
-// #import "Extensions/Environment";
+// Files :: #import "Extensions/File";
 // #import "File";
-// base := temp_directory();
+// base := Files.temp_root();
 // current := tprint("%/jai-doc-replace.txt", base);
 // fresh := tprint("%/jai-doc-replace.new", base);
 // defer {
@@ -279,9 +279,9 @@ atomic_file_replace_or_just_rename_if_destination_file_does_not_exist :: (old_fi
 // string and then the array. A missing folder or a read error is logged, and the files found before it are still returned.
 //
 // ```jai
-// #import "Extensions/Environment";
+// Files :: #import "Extensions/File";
 // #import "File";
-// base := temp_directory();
+// base := Files.temp_root();
 // root := tprint("%/jai-doc-file-list", base);
 // defer {
 //     file_delete(tprint("%/a.txt", root));
@@ -326,9 +326,9 @@ file_list :: (path: string, recursive := false, follow_directory_symlinks := tru
 // part-way leaves what was copied so far.
 //
 // ```jai
-// #import "Extensions/Environment";
+// Files :: #import "Extensions/File";
 // #import "File";
-// base := temp_directory();
+// base := Files.temp_root();
 // source := tprint("%/jai-doc-copy-tree", base);
 // dest := tprint("%/jai-doc-copy-tree-copy", base);
 // defer {

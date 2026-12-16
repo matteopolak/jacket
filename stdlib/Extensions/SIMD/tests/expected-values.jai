@@ -6,9 +6,8 @@
 #import "Basic";
 #import "Extensions/Testing";
 #import "Extensions/SIMD";
-Env_Output :: #import "Extensions/Environment";
+Env_Output :: #import "Extensions/System";
 Env_Output_File :: #import "File";
-
 
 // `cases` rows of the widest vector of the type (64 bytes), one array per result. A narrower vector
 // uses the first lanes of each row. The comparison, reduction and counting results are for each
@@ -125,6 +124,7 @@ check_width :: ($T: Type, $B: Type, $N: int, d: Lane_Data(T, B), w: int) {
         for op: 0..5 {
             want := d.cmp[(op * widths + w) * d.cases + c];
             bits := to_bits(masks[op]);
+
             if !expect(bits == want, tprint("% case % of % lanes: to_bits is %, want %", names[op], c, N, hex(bits), hex(want))) return;
             if !expect(count_true(masks[op]) == bit_count(want), tprint("% case %: count_true", names[op], c)) return;
 
@@ -136,6 +136,7 @@ check_width :: ($T: Type, $B: Type, $N: int, d: Lane_Data(T, B), w: int) {
 
             any_want := want != 0;
             all_want := want == full;
+
             if !expect(any(masks[op]) == any_want && all(masks[op]) == all_want && none(masks[op]) == !any_want, tprint("% case %: any/all/none of %", names[op], c, hex(want))) return;
         }
 
@@ -169,7 +170,7 @@ check_width :: ($T: Type, $B: Type, $N: int, d: Lane_Data(T, B), w: int) {
 
     #if !float_lanes(T) {
         // Shifts by counts below, at and above the lane width, and negative.
-        for count, k: d.shift_counts for c: 0..shift_cases - 1 {
+        for count, k: d.shift_counts for c : 0..shift_cases - 1 {
             a := row(V, d.a, c);
             at := (k * shift_cases + c) * NB;
 
@@ -207,16 +208,36 @@ check_type :: ($T: Type, $B: Type, d: Lane_Data(T, B)) {
     #if NB >= 64 check_width(T, B, 64, d, 5);
 }
 
-lanes_u8 :: () { check_type(u8, u8, U8_DATA); } @test
-lanes_s8 :: () { check_type(s8, u8, S8_DATA); } @test
-lanes_u16 :: () { check_type(u16, u16, U16_DATA); } @test
-lanes_s16 :: () { check_type(s16, u16, S16_DATA); } @test
-lanes_u32 :: () { check_type(u32, u32, U32_DATA); } @test
-lanes_s32 :: () { check_type(s32, u32, S32_DATA); } @test
-lanes_u64 :: () { check_type(u64, u64, U64_DATA); } @test
-lanes_s64 :: () { check_type(s64, u64, S64_DATA); } @test
-lanes_f32 :: () { check_type(float32, u32, F32_DATA); } @test
-lanes_f64 :: () { check_type(float64, u64, F64_DATA); } @test
+lanes_u8 :: () {
+    check_type(u8, u8, U8_DATA);
+} @test
+lanes_s8 :: () {
+    check_type(s8, u8, S8_DATA);
+} @test
+lanes_u16 :: () {
+    check_type(u16, u16, U16_DATA);
+} @test
+lanes_s16 :: () {
+    check_type(s16, u16, S16_DATA);
+} @test
+lanes_u32 :: () {
+    check_type(u32, u32, U32_DATA);
+} @test
+lanes_s32 :: () {
+    check_type(s32, u32, S32_DATA);
+} @test
+lanes_u64 :: () {
+    check_type(u64, u64, U64_DATA);
+} @test
+lanes_s64 :: () {
+    check_type(s64, u64, S64_DATA);
+} @test
+lanes_f32 :: () {
+    check_type(float32, u32, F32_DATA);
+} @test
+lanes_f64 :: () {
+    check_type(float64, u64, F64_DATA);
+} @test
 
 // Eight lanes at a time from `source` converted to `D`, against the patterns Python gives.
 check_convert :: ($S: Type, $SB: Type, $D: Type, $DB: Type, source: [] SB, want: [] DB, what: string) {
@@ -226,9 +247,13 @@ check_convert :: ($S: Type, $SB: Type, $D: Type, $DB: Type, source: [] SB, want:
     }
 }
 
-conversions :: () { verify_conversions(); } @test
+conversions :: () {
+    verify_conversions();
+} @test
 
-shuffles :: () { verify_shuffles(); } @test
+shuffles :: () {
+    verify_shuffles();
+} @test
 
 // A 16-byte table lookup at every width: an index of 16 or more gives 0, and each 16 bytes of a
 // wide vector use the same table.

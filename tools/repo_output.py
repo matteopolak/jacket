@@ -2,7 +2,7 @@
 
 Everything lives under `<repo>/target/` (already ignored, shared with cargo). Set
 `JACKET_OUTPUT_DIR` to relocate it; a relative value is below this checkout (`ROOT`), not the
-working directory, as `jacket test` and `Extensions/Environment` read it. Git worktrees reuse expensive downloads and native builds
+working directory, as `jacket test` and `Extensions/System` read it. Git worktrees reuse expensive downloads and native builds
 through `shared_output_dir()`, which resolves to the main checkout's directory.
 """
 

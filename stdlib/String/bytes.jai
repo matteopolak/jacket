@@ -786,7 +786,7 @@ SUBSTRING_PROBE :: 64;
 SUBSTRING_VECTOR_MIN :: 256;
 
 #scope_file
-Search :: #import "Extensions/Byte_Search";
+Search :: #import "Extensions/Text";
 
 vector_find :: no_inline (s: string, byte: u8, start: s64) -> s64 {
     return Search.find(s, byte, start);

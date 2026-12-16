@@ -1,6 +1,6 @@
 // A C++ record with a base that has no virtual functions is generated: the base is a member when the derived fields start after it, and its fields are repeated when they start inside its padding.
 #import "Basic";
-#import "Extensions/Environment";
+#import "Extensions/System";
 #import "File";
 #import "String";
 B :: #import "Bindings_Generator";

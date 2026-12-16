@@ -2,7 +2,7 @@
 // BENCH_PORT and BENCH_THREADS (default 4) come from tools/bench/http_compare.py.
 #import "Basic";
 #import "String";
-#import "Extensions/Environment";
+#import "Extensions/System";
 Hyper :: #import "rluba--hyperserve";
 
 #load "store.jai";

@@ -15,7 +15,7 @@ STORE_MAPPED_FILENAMES :: false;
 // Sources: [@valigo-2025-11-05-systems-programming-linux-jai-test-runner, 2:04:00], [@gmoshkin/dotfiles, jai/modules/My_File.jai:125]
 #if OS_IS_UNIX DUMB_LINUX_FAILURE_NUMBER :: 0x7fffffffffffffff;
 
-// A whole file's bytes, as `map_entire_file_start` returns them: `data` is the content, and the record must go back to `unmap_entire_file` of `Extensions/File_Map`.
+// A whole file's bytes, as `map_entire_file_start` returns them: `data` is the content, and `map_entire_file_end` gives it back.
 //
 // On Windows the bytes are a read-only view of the file (`map_info` holds the mapping) and writing to them faults;
 // elsewhere they are a copy in memory from `context.allocator`. Code should treat `data` as read-only on both.
@@ -31,8 +31,8 @@ Map_File_Info :: struct {
 // position first. Both orders are kept because programs rely on each.
 //
 // ```jai
-// #import "Extensions/Environment";
-// base := temp_directory();
+// Files :: #import "Extensions/File";
+// base := Files.temp_root();
 // path := tprint("%/jai-doc-tell.bin", base);
 // defer file_delete(path);
 // assert(write_entire_file(path, "abc"));
@@ -53,8 +53,8 @@ file_tell :: (file: File) -> (success: bool, position: s64) {
 // An empty string succeeds without touching the file. After a failure part of the data may have been written.
 //
 // ```jai
-// #import "Extensions/Environment";
-// base := temp_directory();
+// Files :: #import "Extensions/File";
+// base := Files.temp_root();
 // path := tprint("%/jai-doc-write-string.bin", base);
 // defer file_delete(path);
 // file, ok := file_open(path, for_writing = true);
@@ -77,8 +77,8 @@ file_write :: inline (file: *File, data: string) -> bool {
 // on failure, and it is still the caller's to free with `free_buffers`.
 //
 // ```jai
-// #import "Extensions/Environment";
-// base := temp_directory();
+// Files :: #import "Extensions/File";
+// base := Files.temp_root();
 // path := tprint("%/jai-doc-write-builder.bin", base);
 // defer file_delete(path);
 // builder: String_Builder;
@@ -117,8 +117,8 @@ file_write :: (file: *File, builder: *String_Builder, do_reset := true) -> bool 
 // result can go to C. The string comes from `context.allocator` and the caller frees it; the file stays open, at its end.
 //
 // ```jai
-// #import "Extensions/Environment";
-// base := temp_directory();
+// Files :: #import "Extensions/File";
+// base := Files.temp_root();
 // path := tprint("%/jai-doc-read-rest.bin", base);
 // defer file_delete(path);
 //
@@ -176,8 +176,8 @@ read_entire_file :: (f: File, zero_terminated := false) -> string, bool {
 // Nothing is printed for a missing file: the result says so. `log_errors = true` reports it through `context.logger`.
 //
 // ```jai
-// #import "Extensions/Environment";
-// base := temp_directory();
+// Files :: #import "Extensions/File";
+// base := Files.temp_root();
 // path := tprint("%/jai-doc-read-entire.txt", base);
 // defer file_delete(path);
 //
@@ -204,8 +204,8 @@ read_entire_file :: (name: string, zero_terminated := false, log_errors := false
 // To change a file without ever exposing a partial result, write a second file and `file_move` it into place.
 //
 // ```jai
-// #import "Extensions/Environment";
-// base := temp_directory();
+// Files :: #import "Extensions/File";
+// base := Files.temp_root();
 // path := tprint("%/jai-doc-write-entire.txt", base);
 // defer file_delete(path);
 //
@@ -249,22 +249,20 @@ write_entire_file :: (name: string, builder: *String_Builder, do_reset := true) 
 
 // Gives a file's whole content as `Map_File_Info.data`; returns `ok` as `false` and empty data when the file cannot be read.
 //
-// The content is read-only and must be released with `unmap_entire_file` of `Extensions/File_Map`. On Windows it is mapped, so a large file costs
-// no copy and the file stays open until the end call; elsewhere it is read into memory, as `read_entire_file` does.
+// The content is read-only; give the record back with `map_entire_file_end` when done. On Windows it is mapped, so a large file costs
+// no copy and the file stays open while the view lives; elsewhere it is read into memory, as `read_entire_file` does.
 // `log_errors = true` reports an open failure through `context.logger`.
 //
 // ```jai
-// #import "Extensions/Environment";
-// #import "Extensions/File_Map";
-// base := temp_directory();
+// Files :: #import "Extensions/File";
+// base := Files.temp_root();
 // path := tprint("%/jai-doc-map-file.txt", base);
 // defer file_delete(path);
 //
 // assert(write_entire_file(path, "mapped text"));
 // info, ok := map_entire_file_start(path);
 // assert(ok && info.data == "mapped text");
-// unmap_entire_file(*info);
-// assert(info.data.count == 0);
+// assert(map_entire_file_end(*info));
 // ```
 // Sources: [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 1:51:47]
 map_entire_file_start :: (name: string, log_errors := false) -> Map_File_Info, bool {
@@ -274,6 +272,35 @@ map_entire_file_start :: (name: string, log_errors := false) -> Map_File_Info, b
     } else {
         data, ok := read_entire_file(name, log_errors = log_errors);
         return .{ data = data }, ok;
+    }
+}
+
+// Gives back what `map_entire_file_start` returned, and leaves `info` empty: on Windows the view and its file are closed;
+// elsewhere the memory the content was read into is freed, with the allocator that was `context.allocator` when it was read.
+// Returns `false` if the system refuses to close the view. Releasing an empty record, or one already released, does nothing
+// and returns `true`.
+//
+// ```jai
+// Files :: #import "Extensions/File";
+// path := tprint("%/jai-doc-map-release.txt", Files.temp_root());
+// defer file_delete(path);
+//
+// assert(write_entire_file(path, "mapped"));
+// info, ok := map_entire_file_start(path);
+// assert(ok && info.data == "mapped");
+// assert(map_entire_file_end(*info));
+// assert(info.data.count == 0);
+// assert(map_entire_file_end(*info));
+// ```
+map_entire_file_end :: (info: *Map_File_Info) -> bool {
+    #if USE_MAP_FILE {
+        released := View.release_view(*info.map_info);
+        info.data = "";
+        return released;
+    } else {
+        if info.data.data free(info.data.data);
+        info.data = "";
+        return true;
     }
 }
 
