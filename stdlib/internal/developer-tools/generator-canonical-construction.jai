@@ -177,6 +177,70 @@ gm_fill_native_comment :: (comment: *Notes.Note, cur: CXCursor, location: Locati
     if before.line != 0 comment.location = before;
 }
 
+// Whether `source[at]` is white space.
+gm_is_space_byte :: (source: string, at: s64) -> bool {
+    return at < source.count && (source[at] == #char " " || source[at] == #char "\t" || source[at] == #char "\n" || source[at] == #char "\r");
+}
+
+// libclang attaches no comment to a parameter, so the comment after one (`int v /**< [in] the value */`, or `///<` after
+// its comma) is read from the source: `/**<` and `/*!<` up to `*/`, or the lines that start with `///<` or `//!<`.
+gm_fill_parameter_comment :: (comment: *Notes.Note, cur: CXCursor) {
+    if comment.text.count return;
+
+    session := gm_current_session();
+    generator := gp_current_generator();
+
+    if !session || !generator || !generator.translation_unit return;
+
+    file: CXFile;
+    offset: u32;
+
+    clang_getSpellingLocation(clang_getRangeEnd(clang_getCursorExtent(cur)), *file, null, null, *offset);
+    if !file return;
+
+    size: u64;
+    data := clang_getFileContents(generator.translation_unit, file, *size);
+
+    if !data || offset >= size return;
+
+    source := string.{ cast(s64) size, data };
+    at := cast(s64) offset;
+
+    while gm_is_space_byte(source, at) at += 1;
+
+    if at < source.count && source[at] == #char "," {
+        at += 1;
+        while gm_is_space_byte(source, at) at += 1;
+    }
+
+    rest := slice(source, at, source.count - at);
+
+    if begins_with(rest, "/**<") || begins_with(rest, "/*!<") {
+        close := find_index_from_left(rest, "*/");
+        if close < 0 return;
+
+        comment.text = Generator_Session.copy_text(session, slice(rest, 0, close + 2));
+
+        return;
+    }
+
+    if !begins_with(rest, "///<") && !begins_with(rest, "//!<") return;
+
+    marker := slice(rest, 0, 4);
+    lines: [..] string;
+    lines.allocator = temp;
+
+    while begins_with(rest, marker) {
+        end := find_index_from_left(rest, #char "\n");
+        if end < 0 end = rest.count;
+
+        array_add(*lines, trim_right(slice(rest, 0, end), "\r"));
+        rest = trim_left(slice(rest, end, rest.count - end));
+    }
+
+    comment.text = Generator_Session.copy_text(session, join(..lines, separator = "\n"));
+}
+
 gm_scope_index :: (session: *Generator_Session.Session, declaration: *Declaration) -> int {
     for state, index: session.scope_states if state.declaration == declaration return index;
     return -1;
@@ -893,6 +957,8 @@ gm_build_variable :: (cur: CXCursor, parent: CXCursor, is_argument: bool, functi
 
     declaration := gm_build_declaration(cur, parent, false);
     flags: Declaration_Flags;
+
+    if declaration && is_argument gm_fill_parameter_comment(*declaration.comment, cur);
 
     if declaration && is_argument && function declaration.parent = cast(*Declaration) function;
 

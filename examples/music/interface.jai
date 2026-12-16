@@ -93,22 +93,22 @@ tick :: (app: *App) {
 }
 
 build :: (app: *App) {
-    app.selected = create_signal(cast(s64) -1);
-    app.status = create_signal("");
-    app.error = create_signal("");
-    app.position = create_signal(cast(float64) 0);
-    app.paused = create_signal(true);
-    app.volume = create_signal(app.playback.volume);
-    app.wave_ready = create_signal(false);
-    app.lyrics_rev = create_signal(0);
-    app.queue_rev = create_signal(0);
-    app.queue_cursor = create_signal(app.queue.cursor);
-    app.shuffle = create_signal(app.queue.shuffle);
-    app.repeat = create_signal(app.queue.repeat);
-    app.split = create_signal(cast(float) 330);
-    app.tick = create_signal(0);
+    app.selected = signal(cast(s64) -1);
+    app.status = signal("");
+    app.error = signal("");
+    app.position = signal(cast(float64) 0);
+    app.paused = signal(true);
+    app.volume = signal(app.playback.volume);
+    app.wave_ready = signal(false);
+    app.lyrics_rev = signal(0);
+    app.queue_rev = signal(0);
+    app.queue_cursor = signal(app.queue.cursor);
+    app.shuffle = signal(app.queue.shuffle);
+    app.repeat = signal(app.queue.repeat);
+    app.split = signal(cast(float) 330);
+    app.tick = signal(0);
 
-    app.current_lyric = create_memo(app, (app: *App) -> s64 {
+    app.current_lyric = memo(app, (app: *App) -> s64 {
         get(app.lyrics_rev);
         return lyric_at(app.lyrics, cast(s64) (get(app.position) * 1000));
     });
@@ -116,7 +116,7 @@ build :: (app: *App) {
     // Playback pulls from the mixer when pumped, so it needs a steady pump. Each run of
     // this effect arms one timer; the effect runs again when the timer's handler sets `tick`.
     if !app.offline {
-        create_effect(app, (app: *App) {
+        effect(app, (app: *App) {
             get(app.tick);
             after(PUMP_SECONDS, handler(app, tick));
         });
@@ -128,8 +128,11 @@ build :: (app: *App) {
         for row(.{ gap = 8, align = .CENTER }) {
             play := button("Play", .{ variant = .PRIMARY, on_click = handler(app, on_play) });
 
-            bind_text(play, app, (app: *App) -> string {
-                return ifx get(app.paused) then "Play" else "Pause";
+            bind(play, app, (app: *App, node: *Node) {
+                text := ifx get(app.paused) then "Play" else "Pause";
+
+                set_text(node, text);
+                set_label(node, text);
             });
 
             button("Next", .{ on_click = handler(app, (app: *App) {
@@ -148,7 +151,7 @@ build :: (app: *App) {
                 set_volume(app, app.playback.volume + 0.1);
             }) });
 
-            label_with(app, (app: *App) -> string {
+            label(app, (app: *App) -> string {
                 return tprint("% percent", cast(int) (get(app.volume) * 100));
             });
         }
@@ -160,11 +163,14 @@ build :: (app: *App) {
 
             repeat := button("Repeat: OFF", .{ on_click = handler(app, on_repeat) });
 
-            bind_text(repeat, app, (app: *App) -> string {
-                return tprint("Repeat: %", get(app.repeat));
+            bind(repeat, app, (app: *App, node: *Node) {
+                text := tprint("Repeat: %", get(app.repeat));
+
+                set_text(node, text);
+                set_label(node, text);
             });
 
-            label_with(app, (app: *App) -> string {
+            label(app, (app: *App) -> string {
                 return tprint("% tracks | % ms", app.library.tracks.count, cast(s64) (get(app.position) * 1000));
             }, .{ muted = true });
         }
@@ -173,7 +179,7 @@ build :: (app: *App) {
             return get(app.error).count > 0;
         },
             (app: *App) {
-                label_with(app, (app: *App) -> string {
+                label(app, (app: *App) -> string {
                     return get(app.error);
                 });
             });
@@ -181,7 +187,7 @@ build :: (app: *App) {
             return get(app.status).count > 0;
         },
             (app: *App) {
-                label_with(app, (app: *App) -> string {
+                label(app, (app: *App) -> string {
                     return get(app.status);
                 });
             });
@@ -244,10 +250,9 @@ library_pane :: (app: *App) {
                         sync_queue(ref.app);
                     }) });
 
-                    list_item(tprint("% / % / %", track.artist, track.album, track.title), .{
-                        selected = source(ref, (ref: *Row_Ref) -> bool {
-                            return get(ref.app.selected) == ref.index;
-                        }),
+                    list_item(tprint("% / % / %", track.artist, track.album, track.title), memo(ref, (ref: *Row_Ref) -> bool {
+                        return get(ref.app.selected) == ref.index;
+                    }), .{
                         on_click = handler(ref, (ref: *Row_Ref) {
                             app := ref.app;
 
@@ -289,10 +294,10 @@ detail_pane :: (app: *App) {
 }
 
 build_track_detail :: (app: *App) {
-    label_with(app, (app: *App) -> string {
+    label(app, (app: *App) -> string {
         return app.library.tracks[get(app.selected)].title;
     }, .{ size = 22 });
-    label_with(app, (app: *App) -> string {
+    label(app, (app: *App) -> string {
         return track_summary(app.library.tracks[get(app.selected)]);
     }, .{ muted = true });
     waveform_widget(app);
@@ -322,10 +327,9 @@ lyric_row :: (app: *App, item: *Each_Item) {
     ref := scoped_new(Row_Ref);
     ref.* = .{ app, peek(item.index) };
 
-    list_item(app.lyrics[ref.index].text, .{
-        selected = source(ref, (ref: *Row_Ref) -> bool {
-            return get(ref.app.current_lyric) == ref.index;
-        }),
+    list_item(app.lyrics[ref.index].text, memo(ref, (ref: *Row_Ref) -> bool {
+        return get(ref.app.current_lyric) == ref.index;
+    }), .{
         on_click = handler(ref, (ref: *Row_Ref) {
             seek_playback(*ref.app.playback, cast(float64) ref.app.lyrics[ref.index].milliseconds / 1000);
             sync(ref.app);
@@ -338,10 +342,9 @@ queue_row :: (app: *App, item: *Each_Item) {
     ref.* = .{ app, peek(item.index) };
 
     for row(.{ gap = 6 }) {
-        list_item(app.library.tracks[app.queue.items[ref.index]].title, .{
-            selected = source(ref, (ref: *Row_Ref) -> bool {
-                return get(ref.app.queue_cursor) == ref.index;
-            }),
+        list_item(app.library.tracks[app.queue.items[ref.index]].title, memo(ref, (ref: *Row_Ref) -> bool {
+            return get(ref.app.queue_cursor) == ref.index;
+        }), .{
             on_click = handler(ref, (ref: *Row_Ref) {
                 app := ref.app;
                 app.queue.cursor = ref.index;

@@ -7,6 +7,7 @@ from typing import Protocol
 
 import benchgen
 from bench.results import ROOT
+from repo_output import upstream_root
 
 
 @dataclass(frozen=True)
@@ -17,6 +18,8 @@ class Prepared:
     document: Path
     also: tuple[Path, ...]
     watch_file: Path | None
+    # Folders the server may read when it runs in the bench sandbox (`CorpusWorkspace`); empty when it runs as is.
+    reads: tuple[Path, ...] = ()
 
 
 class LspWorkload(Protocol):
@@ -59,10 +62,26 @@ class RepositoryWorkspace:
         return Prepared(ROOT, ROOT / self.document, tuple(ROOT / p for p in self.also), None)
 
 
+@dataclass(frozen=True)
+class CorpusWorkspace:
+    """An upstream project from the corpus, opened at its root with one of its source files as the document.
+    Corpus code is untrusted and may run compile-time code, so the server runs in the bench sandbox (`cmd_lsp`),
+    which reads only the project and the server's own install."""
+    name: str
+    project: str
+    document: str
+    default: bool = False
+
+    def prepare(self, scratch: Path) -> Prepared:
+        root = upstream_root() / self.project
+        return Prepared(root, root / self.document, (), None, reads=(root,))
+
+
 WORKLOADS: list[LspWorkload] = [
     GeneratedWorkspace('gen-60k', 60_000, 12),
     GeneratedWorkspace('gen-240k', 240_000, 48, default=False),
     GeneratedWorkspace('large-25k', 25_000, 1),
     GeneratedWorkspace('large-100k', 100_000, 1, default=False),
     RepositoryWorkspace(),
+    CorpusWorkspace('focus', 'focus-editor--focus', 'src/buffer.jai'),
 ]

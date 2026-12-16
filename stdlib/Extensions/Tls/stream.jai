@@ -10,7 +10,7 @@ Tls_Stream :: struct {
     reader: Io.Reader;
     writer: Io.Writer;
 
-    ssl: *void;
+    ssl: *mbedtls_ssl_context;
 
     // The running fiber's context, saved before every call into the library, so the callbacks the
     // library makes (which are `#c_call`) can run Jai code and park the fiber.
@@ -124,23 +124,40 @@ tls_connect :: (config: *Tls_Config, reader: Io.Reader, writer: Io.Writer, serve
         mbedtls_ssl_set_export_keys_cb(stream.ssl, log_key, stream);
     }
 
-    if server_name.count > 0 {
-        status := mbedtls_ssl_set_hostname(stream.ssl, temp_c_string(server_name));
+    // RFC 6066 section 3: the name sent is a host name without a trailing dot, and never an address.
+    // The library sends the name it checks, so an address is checked here, against the iPAddress
+    // entries of the certificate (RFC 9525 section 6.4), and the library is told there is no name.
+    name := server_name;
+
+    if name.count > 1 && name[name.count - 1] == #char "." name.count -= 1;
+
+    literal := is_address_literal(name);
+
+    if name.count > 0 && !literal {
+        status := mbedtls_ssl_set_hostname(stream.ssl, temp_c_string(name));
 
         if status != 0 {
             release_stream(stream);
 
             return null, from_library(.CONFIG, status);
         }
-    } else if !native.check_name {
+    } else if literal || !native.check_name {
         // The library refuses to check a chain without a name unless told, once, that there is none.
         mbedtls_ssl_set_hostname(stream.ssl, null);
     }
 
     error = run_handshake(stream);
 
+    if error.kind == .NONE && literal && native.name_in_library {
+        error = verify_address(stream, name);
+    }
+
+    if error.kind == .NONE && !literal && name.count > 0 && native.name_in_library {
+        error = verify_has_dns_names(stream);
+    }
+
     if error.kind == .NONE && native.external_verify {
-        error = verify_externally(stream, native, ifx native.check_name then server_name else "");
+        error = verify_externally(stream, native, ifx native.check_name then name else "");
     }
 
     if error.kind != .NONE {
@@ -232,7 +249,7 @@ peer_certificate_der :: (stream: *Tls_Stream) -> [] u8 {
     certificate := mbedtls_ssl_get_peer_cert(stream.ssl);
     if !certificate return .[];
 
-    length: Size;
+    length: u64;
     der := jai_tls_crt_der(certificate, *length);
 
     return .{ cast(s64) length, der };
@@ -361,7 +378,7 @@ read :: (stream: *Tls_Stream, buffer: [] u8) -> s64, Io.Io_Error {
         if stream.broken != .NONE return 0, stream.broken;
         if stream.peer_closed return 0, .NONE;
 
-        result, error := call_library(stream, .READ, buffer.data, cast(Size) buffer.count);
+        result, error := call_library(stream, .READ, buffer.data, cast(u64) buffer.count);
 
         if error != .NONE return 0, error;
 
@@ -372,18 +389,18 @@ read :: (stream: *Tls_Stream, buffer: [] u8) -> s64, Io.Io_Error {
 
         if result > 0 return result, .NONE;
 
-        if result == ERR_SSL_PEER_CLOSE_NOTIFY {
+        if result == MBEDTLS_ERR_SSL_PEER_CLOSE_NOTIFY {
             stream.peer_closed = true;
 
             return 0, .NONE;
         }
 
         // The library reports a connection that ended without close_notify as a read of 0 bytes.
-        if result == 0 return 0, fail(stream, ERR_SSL_CONN_EOF);
+        if result == 0 return 0, fail(stream, MBEDTLS_ERR_SSL_CONN_EOF);
 
-        if result == ERR_SSL_RECEIVED_NEW_SESSION_TICKET continue;
+        if result == MBEDTLS_ERR_SSL_RECEIVED_NEW_SESSION_TICKET continue;
 
-        if result == ERR_SSL_WANT_READ {
+        if result == MBEDTLS_ERR_SSL_WANT_READ {
             error = wait_for_input(stream);
 
             if error != .NONE return 0, error;
@@ -422,7 +439,7 @@ write_some :: (stream: *Tls_Stream, bytes: [] u8) -> s64, Io.Io_Error {
             return 0, stream.broken;
         }
 
-        result, error := call_library(stream, .WRITE, bytes.data + taken, cast(Size) (bytes.count - taken));
+        result, error := call_library(stream, .WRITE, bytes.data + taken, cast(u64) (bytes.count - taken));
 
         if error != .NONE {
             // What the library already made is on its way: report it, the next call meets the error.
@@ -447,7 +464,7 @@ write_some :: (stream: *Tls_Stream, bytes: [] u8) -> s64, Io.Io_Error {
 
         if error != .NONE return 0, error;
 
-        if result == ERR_SSL_WANT_READ {
+        if result == MBEDTLS_ERR_SSL_WANT_READ {
             error = wait_for_input(stream);
 
             if error != .NONE return 0, error;
@@ -455,7 +472,7 @@ write_some :: (stream: *Tls_Stream, bytes: [] u8) -> s64, Io.Io_Error {
             continue;
         }
 
-        if result == ERR_SSL_RECEIVED_NEW_SESSION_TICKET continue;
+        if result == MBEDTLS_ERR_SSL_RECEIVED_NEW_SESSION_TICKET continue;
 
         return 0, fail(stream, result);
     }
@@ -693,7 +710,7 @@ Library_Call :: enum u8 {
     CLOSE_NOTIFY;
 }
 
-open_stream :: (conf: *void, reader: Io.Reader, writer: Io.Writer) -> *Tls_Stream, Tls_Error {
+open_stream :: (conf: *mbedtls_ssl_config, reader: Io.Reader, writer: Io.Writer) -> *Tls_Stream, Tls_Error {
     ssl := jai_tls_ssl_new();
 
     if !ssl return null, make_error(.CONFIG, "out of memory");
@@ -747,7 +764,7 @@ leave :: (stream: *Tls_Stream) {
 
 // One call into the library, with the stream locked and the fiber's context saved for the
 // callbacks. Returns the library's result, or the error of waiting for the lock.
-call_library :: (stream: *Tls_Stream, call: Library_Call, buffer: *u8, length: Size) -> s32, Io.Io_Error {
+call_library :: (stream: *Tls_Stream, call: Library_Call, buffer: *u8, length: u64) -> s32, Io.Io_Error {
     // A close does not queue behind a fiber that is in the middle of a send: closing the
     // connection is what ends that send.
     if call == .CLOSE_NOTIFY {
@@ -801,7 +818,7 @@ fail :: (stream: *Tls_Stream, result: s32) -> Io.Io_Error {
     if stream.io_error != .NONE {
         stream.failure = io_error(stream.io_error);
         stream.broken = stream.io_error;
-    } else if result == ERR_SSL_CONN_EOF {
+    } else if result == MBEDTLS_ERR_SSL_CONN_EOF {
         stream.failure = make_error(.TRUNCATED, "the connection ended without close_notify", result, .CONNECTION_RESET);
         stream.broken = .CONNECTION_RESET;
     } else {
@@ -817,7 +834,7 @@ fail :: (stream: *Tls_Stream, result: s32) -> Io.Io_Error {
 // fiber that made the call (`stream.fiber_context`). The send callback takes the bytes at once and
 // `flush` writes them after the call; the receive callback may park the fiber only for a source
 // that cannot say when it is readable.
-bio_send :: (context_data: *void, buffer: *u8, length: Size) -> s32 #c_call {
+bio_send :: (context_data: *void, buffer: *u8, length: u64) -> s32 #c_call {
     stream := cast(*Tls_Stream) context_data;
 
     push_context stream.fiber_context {
@@ -843,17 +860,19 @@ KEY_LOG_LABELS :: string.[
     "CLIENT_TRAFFIC_SECRET_0", "SERVER_TRAFFIC_SECRET_0",
 ];
 
-log_key :: (data: *void, type: s32, secret: *u8, secret_length: Size, client_random: *u8, server_random: *u8, prf: s32) #c_call {
+log_key :: (data: *void, type: mbedtls_ssl_key_export_type, secret: *u8, secret_length: u64, client_random: *[32] u8, server_random: *[32] u8, prf: mbedtls_tls_prf_types) #c_call {
     stream := cast(*Tls_Stream) data;
 
     push_context stream.fiber_context {
-        if type < 0 || type >= KEY_LOG_LABELS.count return;
+        label := cast(s64) type;
+
+        if label < 0 || label >= KEY_LOG_LABELS.count return;
 
         builder: String_Builder;
         builder.allocator = temp;
-        append(*builder, KEY_LOG_LABELS[type]);
+        append(*builder, KEY_LOG_LABELS[label]);
         append(*builder, " ");
-        append_hex(*builder, client_random, 32);
+        append_hex(*builder, cast(*u8) client_random, 32);
         append(*builder, " ");
         append_hex(*builder, secret, cast(s64) secret_length);
         stream.key_log_proc(builder_to_string(*builder,, temp), stream.key_log_data);
@@ -870,7 +889,7 @@ append_hex :: (builder: *String_Builder, bytes: *u8, count: s64) {
     }
 }
 
-bio_receive :: (context_data: *void, buffer: *u8, length: Size) -> s32 #c_call {
+bio_receive :: (context_data: *void, buffer: *u8, length: u64) -> s32 #c_call {
     stream := cast(*Tls_Stream) context_data;
     result: s32;
 
@@ -879,7 +898,7 @@ bio_receive :: (context_data: *void, buffer: *u8, length: Size) -> s32 #c_call {
             result = serve_ahead(stream, buffer, length);
         } else if stream.can_wait && !stream.ready {
             // Nothing is known to be there: have the fiber wait outside the library.
-            result = ERR_SSL_WANT_READ;
+            result = MBEDTLS_ERR_SSL_WANT_READ;
         } else {
             stream.ready = false;
 
@@ -913,10 +932,10 @@ bio_receive :: (context_data: *void, buffer: *u8, length: Size) -> s32 #c_call {
                 // The deadline passed or the fiber was canceled between the wait and this read.
                 // The library has lost nothing, so let it ask again: the wait outside reports the
                 // same error, and the stream stays usable.
-                result = ERR_SSL_WANT_READ;
+                result = MBEDTLS_ERR_SSL_WANT_READ;
             } else if error != .NONE {
                 stream.io_error = error;
-                result = ERR_NET_RECV_FAILED;
+                result = MBEDTLS_ERR_NET_RECV_FAILED;
             } else if stream.can_wait {
                 stream.ahead_start = 0;
                 stream.ahead_end = count;
@@ -942,7 +961,7 @@ READ_AHEAD_MIN :: 16 * 1024;
 READ_AHEAD_MAX :: 64 * 1024;
 
 // Hands the library up to `length` of the bytes read ahead, and frees the buffer when they are used up.
-serve_ahead :: (stream: *Tls_Stream, buffer: *u8, length: Size) -> s32 {
+serve_ahead :: (stream: *Tls_Stream, buffer: *u8, length: u64) -> s32 {
     count := min(stream.ahead_end - stream.ahead_start, cast(s64) length);
 
     memcpy(buffer, stream.ahead.data + stream.ahead_start, count);
@@ -963,7 +982,7 @@ serve_ahead :: (stream: *Tls_Stream, buffer: *u8, length: Size) -> s32 {
 
 // Records the name a client sent (the library tells the server before it picks a certificate) and
 // accepts every name.
-sni_callback :: (data: *void, ssl: *void, name: *u8, length: Size) -> s32 #c_call {
+sni_callback :: (data: *void, ssl: *mbedtls_ssl_context, name: *u8, length: u64) -> s32 #c_call {
     stream := cast(*Tls_Stream) jai_tls_ssl_user(ssl);
 
     count := cast(s64) length;
@@ -1079,7 +1098,7 @@ run_handshake :: (stream: *Tls_Stream) -> Tls_Error {
         if flush_error != .NONE && result != 0 return io_error(flush_error);
         if result == 0 return ifx flush_error != .NONE then io_error(flush_error) else Tls_Error.{};
 
-        if result == ERR_SSL_WANT_READ {
+        if result == MBEDTLS_ERR_SSL_WANT_READ {
             error = wait_for_input(stream);
 
             if error != .NONE return io_error(error);
@@ -1096,11 +1115,11 @@ run_handshake :: (stream: *Tls_Stream) -> Tls_Error {
 handshake_failure :: (stream: *Tls_Stream, result: s32) -> Tls_Error {
     if stream.io_error != .NONE return io_error(stream.io_error);
 
-    if result == ERR_X509_CERT_VERIFY_FAILED {
+    if result == MBEDTLS_ERR_X509_CERT_VERIFY_FAILED {
         return verify_failure(mbedtls_ssl_get_verify_result(stream.ssl));
     }
 
-    if result == ERR_SSL_CONN_EOF {
+    if result == MBEDTLS_ERR_SSL_CONN_EOF {
         return make_error(.IO, "the peer closed the connection during the handshake", result, .CONNECTION_RESET);
     }
 
@@ -1121,11 +1140,66 @@ verify_failure :: (flags: u32) -> Tls_Error {
 
     if text.count > 0 && buffer[text.count - 1] == #char ";" text.count -= 1;
 
-    error := make_error(.VERIFY, text, ERR_X509_CERT_VERIFY_FAILED);
+    error := make_error(.VERIFY, text, MBEDTLS_ERR_X509_CERT_VERIFY_FAILED);
 
     error.verify_flags = flags;
 
     return error;
+}
+
+// Whether `name` is an IPv4 or IPv6 address, not a host name (no port, no brackets, no zone).
+is_address_literal :: (name: string) -> bool {
+    if name.count == 0 return false;
+
+    colons := 0;
+
+    for name {
+        if it == #char "[" || it == #char "%" return false;
+        if it == #char ":" colons += 1;
+    }
+
+    if colons == 1 return false;
+
+    _, ok := Io.parse_address(name);
+
+    return ok;
+}
+
+// A server certificate must list the address a client connected by as an iPAddress (RFC 9525
+// section 6.4); a dNSName that looks like the address does not count.
+verify_address :: (stream: *Tls_Stream, name: string) -> Tls_Error {
+    address, ok := Io.parse_address(name);
+
+    if !ok return verify_failure(MBEDTLS_X509_BADCERT_CN_MISMATCH);
+
+    wanted: [] u8 = .{ ifx address.family == .IPV4 then 4 else 16, address.bytes.data };
+
+    names: Certificate_Names;
+
+    defer free_certificate_names(*names);
+
+    if !certificate_names(peer_certificate_der(stream), *names) return verify_failure(MBEDTLS_X509_BADCERT_CN_MISMATCH);
+
+    for names.addresses {
+        if it.count == wanted.count && memcmp(it.data, wanted.data, wanted.count) == 0 return .{};
+    }
+
+    return verify_failure(MBEDTLS_X509_BADCERT_CN_MISMATCH);
+}
+
+// A host name is matched against the dNSName entries only (RFC 9525 section 6.3): the library falls
+// back to the subject's common name for a certificate without a subject alternative name, which
+// this refuses.
+verify_has_dns_names :: (stream: *Tls_Stream) -> Tls_Error {
+    names: Certificate_Names;
+
+    defer free_certificate_names(*names);
+
+    if !certificate_names(peer_certificate_der(stream), *names) || names.dns.count == 0 {
+        return verify_failure(MBEDTLS_X509_BADCERT_CN_MISMATCH);
+    }
+
+    return .{};
 }
 
 // The client's second look at the server's certificate chain, by the verifier the config names
@@ -1138,7 +1212,7 @@ verify_externally :: (stream: *Tls_Stream, native: *Tls_Native, server_name: str
     certificate := mbedtls_ssl_get_peer_cert(stream.ssl);
 
     while certificate {
-        length: Size;
+        length: u64;
         der := jai_tls_crt_der(certificate, *length);
 
         array_add(*chain, .{ cast(s64) length, der });

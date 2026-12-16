@@ -9,23 +9,23 @@ Table_Row :: struct {
 }
 
 build :: (app: *App) {
-    app.selected = create_signal(app.first_selected);
-    app.baseline = create_signal(app.first_baseline);
-    app.column = create_signal(Model.Sort_Column.TOTAL);
-    app.descending = create_signal(true);
-    app.search_version = create_signal(0);
-    app.rows_version = create_signal(0);
+    app.selected = signal(app.first_selected);
+    app.baseline = signal(app.first_baseline);
+    app.column = signal(Model.Sort_Column.TOTAL);
+    app.descending = signal(true);
+    app.search_version = signal(0);
+    app.rows_version = signal(0);
 
     on_cleanup(app, (app: *App) {
         array_free(app.rows);
     });
 
     // Refill the table's rows when the frames, the order or the search change; nothing else runs.
-    create_effect(app, refill_rows);
+    effect(app, refill_rows);
 
     for column(.{ padding = 12, gap = 8 }) {
         label("Traceview / Iprof", .{ size = 22 });
-        label_with(app, (app: *App) -> string {
+        label(app, (app: *App) -> string {
             return tprint("% frames · % zones · selected % · baseline %", app.trace.frames.count, app.trace.names.count, get(app.selected), get(app.baseline));
         });
         timeline(app);
@@ -47,7 +47,7 @@ build :: (app: *App) {
             }) });
         }
 
-        label_with(app, (app: *App) -> string {
+        label(app, (app: *App) -> string {
             selected := get(app.selected);
             baseline := get(app.baseline);
             selected_ns := app.trace.frames[selected].duration;
@@ -251,7 +251,7 @@ cell :: (app: *App, item: *Each_Item, column: int, width: float) {
     data.index = item.index;
     data.column = column;
 
-    node := label_with(data, cell_text);
+    node := label(data, cell_text);
 
     if width > 0 {
         style := node.style;

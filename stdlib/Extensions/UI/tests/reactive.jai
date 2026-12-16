@@ -27,7 +27,7 @@
         defer pop_reactive();
         defer free(*r);
 
-        s := create_signal(5);
+        s := signal(5);
 
         expect_equal(get(s), 5);
         set(s, 9);
@@ -43,8 +43,8 @@
         defer free(*r);
 
         p: Probe;
-        p.a = create_signal(1);
-        create_effect(*p, (p: *Probe) {
+        p.a = signal(1);
+        effect(*p, (p: *Probe) {
             p.seen = get(p.a);
             p.runs += 1;
         });
@@ -70,8 +70,8 @@
         defer free(*r);
 
         p: Probe;
-        p.a = create_signal(3);
-        create_effect(*p, (p: *Probe) {
+        p.a = signal(3);
+        effect(*p, (p: *Probe) {
             get(p.a);
             p.runs += 1;
         });
@@ -88,9 +88,9 @@
         defer free(*r);
 
         p: Probe;
-        p.a = create_signal(0);
-        p.b = create_signal(0);
-        create_effect(*p, (p: *Probe) {
+        p.a = signal(0);
+        p.b = signal(0);
+        effect(*p, (p: *Probe) {
             p.seen = get(p.a) + get(p.b);
             p.runs += 1;
         });
@@ -110,9 +110,9 @@
         defer free(*r);
 
         p: Probe;
-        p.a = create_signal(0); // the switch
-        p.b = create_signal(10);
-        create_effect(*p, (p: *Probe) {
+        p.a = signal(0); // the switch
+        p.b = signal(10);
+        effect(*p, (p: *Probe) {
             p.runs += 1;
             if get(p.a) == 0 p.seen = get(p.b);
             else p.seen = -1;
@@ -141,8 +141,8 @@
         defer free(*r);
 
         p: Probe;
-        p.a = create_signal(1);
-        create_effect(*p, (p: *Probe) {
+        p.a = signal(1);
+        effect(*p, (p: *Probe) {
             p.seen = peek(p.a);
             p.runs += 1;
         });
@@ -159,8 +159,8 @@
         defer free(*r);
 
         p: Probe;
-        p.a = create_signal(2);
-        double := create_memo(*p, (p: *Probe) -> int {
+        p.a = signal(2);
+        double := memo(*p, (p: *Probe) -> int {
             p.memo_runs += 1;
             return get(p.a) * 2;
         });
@@ -186,8 +186,8 @@
         defer free(*r);
 
         p: Probe;
-        p.a = create_signal(1);
-        double := create_memo(*p, (p: *Probe) -> int {
+        p.a = signal(1);
+        double := memo(*p, (p: *Probe) -> int {
             p.memo_runs += 1;
             return get(p.a) * 2;
         });
@@ -200,10 +200,10 @@
         one := Reader.{ memo = double };
         two := Reader.{ memo = double };
 
-        create_effect(*one, (x: *Reader) {
+        effect(*one, (x: *Reader) {
             x.total = get(x.memo);
         });
-        create_effect(*two, (x: *Reader) {
+        effect(*two, (x: *Reader) {
             x.total = get(x.memo) + 100;
         });
         expect_equal(p.memo_runs, 1);
@@ -223,8 +223,8 @@
         defer free(*r);
 
         p: Probe;
-        p.a = create_signal(3);
-        sign := create_memo(*p, (p: *Probe) -> int {
+        p.a = signal(3);
+        sign := memo(*p, (p: *Probe) -> int {
             if get(p.a) > 0 return 1;
             return -1;
         });
@@ -236,7 +236,7 @@
 
         reader := Reader.{ memo = sign };
 
-        create_effect(*reader, (x: *Reader) {
+        effect(*reader, (x: *Reader) {
             get(x.memo);
             x.runs += 1;
         });
@@ -258,11 +258,11 @@
         defer free(*r);
 
         p: Probe;
-        p.a = create_signal(1);
-        left := create_memo(*p, (p: *Probe) -> int {
+        p.a = signal(1);
+        left := memo(*p, (p: *Probe) -> int {
             return get(p.a) + 1;
         });
-        right := create_memo(*p, (p: *Probe) -> int {
+        right := memo(*p, (p: *Probe) -> int {
             return get(p.a) * 10;
         });
 
@@ -275,7 +275,7 @@
 
         join := Join.{ left = left, right = right };
 
-        create_effect(*join, (j: *Join) {
+        effect(*join, (j: *Join) {
             j.total = get(j.left) + get(j.right);
             j.runs += 1;
         });
@@ -294,8 +294,8 @@
         defer pop_reactive();
         defer free(*r);
 
-        name := create_signal("ada");
-        upper := create_memo(name, (n: *Signal(string)) -> string {
+        name := signal("ada");
+        upper := memo(name, (n: *Signal(string)) -> string {
             return tprint("<%>", get(n));
         });
 
@@ -305,7 +305,7 @@
         expect_equal(get(name), "grace");
     } @test
 
-    disposing_a_scope_stops_its_effects_and_runs_cleanups :: () {
+    freeing_a_scope_stops_its_effects_and_runs_cleanups :: () {
         r := start();
 
         push_reactive(*r);
@@ -313,18 +313,18 @@
         defer free(*r);
 
         p: Probe;
-        p.a = create_signal(1);
-        scope := create_scope();
+        p.a = signal(1);
+        inner := scope();
 
-        enter_scope(scope);
-        create_effect(*p, (p: *Probe) {
+        push_scope(inner);
+        effect(*p, (p: *Probe) {
             get(p.a);
             p.runs += 1;
             on_cleanup(p, (p: *Probe) {
                 p.seen += 1;
             });
         });
-        leave_scope();
+        pop_scope();
 
         expect_equal(p.runs, 1);
         expect_equal(p.seen, 0);
@@ -334,7 +334,7 @@
         expect_equal(p.runs, 2);
         expect_equal(p.seen, 1); // the first run's cleanup ran before the second run
 
-        dispose(scope);
+        free(inner);
         expect_equal(p.seen, 2);
         set(p.a, 3);
         flush();
@@ -356,13 +356,13 @@
         }
 
         o: Outer;
-        o.trigger = create_signal(0);
-        o.inner_source = create_signal(0);
+        o.trigger = signal(0);
+        o.inner_source = signal(0);
 
-        create_effect(*o, (o: *Outer) {
+        effect(*o, (o: *Outer) {
             get(o.trigger);
             o.outer_runs += 1;
-            create_effect(o, (o: *Outer) {
+            effect(o, (o: *Outer) {
                 get(o.inner_source);
                 o.inner_runs += 1;
             });
@@ -386,17 +386,17 @@
         defer pop_reactive();
         defer free(*r);
 
-        scope := create_scope();
+        inner := scope();
 
-        enter_scope(scope);
-        // jailint: allow(leaked_allocation): the scope owns it and frees it in `dispose`
+        push_scope(inner);
+        // jailint: allow(leaked_allocation): the scope owns it and frees it when it is freed
         cell := scoped_new(int);
         cell.* = 4;
-        leave_scope();
-        dispose(scope); // the leak check fails the test if `cell` survives
+        pop_scope();
+        free(inner); // the leak check fails the test if `cell` survives
     } @test
 
-    disposing_a_signal_unsubscribes_its_readers :: () {
+    freeing_a_scope_unsubscribes_the_readers_of_its_signals :: () {
         r := start();
 
         push_reactive(*r);
@@ -404,18 +404,20 @@
         defer free(*r);
 
         p: Probe;
-        p.a = create_signal(1);
-        scope := create_scope();
-        reader := create_effect(*p, (p: *Probe) {
+        inner := scope();
+
+        push_scope(inner);
+        p.a = signal(1);
+        pop_scope();
+        reader := effect(*p, (p: *Probe) {
             get(p.a);
             p.runs += 1;
         });
 
-        dispose(p.a);
+        free(inner);
         flush();
         expect_equal(p.runs, 1);
-        dispose(reader);
-        dispose(scope);
+        free(reader);
     } @test
 
     a_memo_that_reads_itself_is_reported :: () {
@@ -430,16 +432,16 @@
         }
 
         loop: Loop;
-        loop.self = create_memo(*loop, (l: *Loop) -> int {
+        loop.self = memo(*loop, (l: *Loop) -> int {
             return get(l.self) + 1;
         }, "counter");
         get(loop.self);
 
-        errors := reactive_errors(*r);
+        found := errors(*r);
 
-        expect_equal(errors.count, 1);
-        expect(errors[0].kind == .MEMO_CYCLE);
-        expect(contains_text(errors[0].message, "counter"));
+        expect_equal(found.count, 1);
+        expect(found[0].kind == .MEMO_CYCLE);
+        expect(contains_text(found[0].message, "counter"));
     } @test
 
     two_memos_that_read_each_other_are_reported_with_the_path :: () {
@@ -455,20 +457,20 @@
         }
 
         pair: Pair;
-        pair.first = create_memo(*pair, (p: *Pair) -> int {
+        pair.first = memo(*pair, (p: *Pair) -> int {
             return get(p.second);
         }, "first");
-        pair.second = create_memo(*pair, (p: *Pair) -> int {
+        pair.second = memo(*pair, (p: *Pair) -> int {
             return get(p.first);
         }, "second");
         get(pair.first);
 
-        errors := reactive_errors(*r);
+        found := errors(*r);
 
-        expect_equal(errors.count, 1);
-        expect(errors[0].kind == .MEMO_CYCLE);
-        expect(contains_text(errors[0].message, "first"));
-        expect(contains_text(errors[0].message, "second"));
+        expect_equal(found.count, 1);
+        expect(found[0].kind == .MEMO_CYCLE);
+        expect(contains_text(found[0].message, "first"));
+        expect(contains_text(found[0].message, "second"));
     } @test
 
     setting_a_signal_inside_a_memo_is_reported_and_dropped :: () {
@@ -479,18 +481,18 @@
         defer free(*r);
 
         p: Probe;
-        p.a = create_signal(1);
-        bad := create_memo(*p, (p: *Probe) -> int {
+        p.a = signal(1);
+        bad := memo(*p, (p: *Probe) -> int {
             set(p.a, 99);
             return 0;
         });
 
         get(bad);
 
-        errors := reactive_errors(*r);
+        found := errors(*r);
 
-        expect_equal(errors.count, 1);
-        expect(errors[0].kind == .WRITE_IN_MEMO);
+        expect_equal(found.count, 1);
+        expect(found[0].kind == .WRITE_IN_MEMO);
         expect_equal(peek(p.a), 1);
     } @test
 
@@ -502,22 +504,22 @@
         defer free(*r);
 
         p: Probe;
-        p.a = create_signal(0);
-        create_effect(*p, (p: *Probe) {
+        p.a = signal(0);
+        effect(*p, (p: *Probe) {
             p.runs += 1;
             set(p.a, get(p.a) + 1);
         }, "ticker");
         flush();
 
-        errors := reactive_errors(*r);
+        found := errors(*r);
 
-        expect_equal(errors.count, 1);
-        expect(errors[0].kind == .EFFECT_LOOP);
-        expect(contains_text(errors[0].message, "ticker"));
+        expect_equal(found.count, 1);
+        expect(found[0].kind == .EFFECT_LOOP);
+        expect(contains_text(found[0].message, "ticker"));
         expect(p.runs < 100);
 
-        clear_reactive_errors(*r);
-        expect_equal(reactive_errors(*r).count, 0);
+        clear_errors(*r);
+        expect_equal(errors(*r).count, 0);
     } @test
 
     contains_text :: (text: string, needle: string) -> bool {

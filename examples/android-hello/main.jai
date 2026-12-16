@@ -2,9 +2,9 @@
 // `jacket build --target android`, install `target/out/android/debug/hello.apk`, and read the
 // line with `adb logcat -s jai`.
 #import "Basic";
-Android :: #import "Android"()(DEFINE_ANDROID_MAIN_AND_CALL_THIS = app_main);
+App :: #import "Extensions/Android_App"(MAIN = app_main);
 
 app_main :: () {
-    Android.__android_log_write(cast(s32) Android.android_LogPriority.INFO, "jai", "JAI_ANDROID_HELLO: hello from Jai");
+    App.log_write(.INFO, "jai", "JAI_ANDROID_HELLO: hello from Jai");
     print("JAI_ANDROID_HELLO: and through print\n");
 }

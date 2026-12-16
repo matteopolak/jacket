@@ -28,7 +28,19 @@ pub struct Builder {
     object_bytes: crate::fxhash::HashMap<Val, u64>,
     /// Entry copies of aggregate parameters, made by `param_copy`.
     param_copies: Vec<ParamCopy>,
+    /// The integer constants defined so far in `const_block`, which `iconst` hands out again
+    /// instead of defining the same one twice.
+    consts: [(Ty, u64, Val); BLOCK_CONSTS],
+    const_len: usize,
+    const_block: BlockId,
+    /// The last store, if nothing that could change memory has run since: the block, the
+    /// address, the class stored and the value.
+    last_store: Option<(BlockId, Val, Ty, Val)>,
 }
+
+/// Constants remembered per block: a lookup scans them, so a block that defines more forgets
+/// the oldest.
+const BLOCK_CONSTS: usize = 8;
 
 /// The results of a call or intrinsic: values allocated one after another.
 #[derive(Clone, Debug)]
@@ -104,6 +116,10 @@ impl Builder {
             last_loc: None,
             object_bytes: crate::fxhash::HashMap::default(),
             param_copies: Vec::new(),
+            consts: [(Ty::I8, 0, Val(0)); BLOCK_CONSTS],
+            const_len: 0,
+            const_block: BlockId(0),
+            last_store: None,
         }
     }
 
@@ -294,6 +310,65 @@ impl Builder {
             self.current = dead;
         }
 
+        match &inst {
+            Inst::Store {
+                ty,
+                addr,
+                value,
+            } => self.last_store = Some((self.current, *addr, *ty, *value)),
+            // These leave memory as it is.
+            Inst::IConst {
+                ..
+            }
+            | Inst::FConst {
+                ..
+            }
+            | Inst::Bin {
+                ..
+            }
+            | Inst::Un {
+                ..
+            }
+            | Inst::Cmp {
+                ..
+            }
+            | Inst::Conv {
+                ..
+            }
+            | Inst::SlotAddr {
+                ..
+            }
+            | Inst::GlobalAddr {
+                ..
+            }
+            | Inst::FuncAddr {
+                ..
+            }
+            | Inst::ForeignAddr {
+                ..
+            }
+            | Inst::Load {
+                ..
+            }
+            | Inst::PtrAdd {
+                ..
+            }
+            | Inst::Loc {
+                ..
+            } => {}
+            Inst::StackAlloc {
+                ..
+            }
+            | Inst::Copy {
+                ..
+            }
+            | Inst::Zero {
+                ..
+            }
+            | Inst::Call(_)
+            | Inst::Intrinsic(_) => self.last_store = None,
+        }
+
         let insts = &mut self.func.blocks[self.current.0 as usize].insts;
 
         if insts.capacity() == 0 {
@@ -315,8 +390,24 @@ impl Builder {
         block.terminated = true;
     }
 
-    /// Defines an integer constant of class `ty` from the raw bits `value`.
+    /// Defines an integer constant of class `ty` from the raw bits `value`, or returns the one
+    /// the current block already defined: a block is straight-line code, so that value is
+    /// available wherever this one would be.
     pub fn iconst(&mut self, ty: Ty, value: u64) -> Val {
+        let cache = !self.is_terminated();
+
+        if cache {
+            if self.const_block != self.current {
+                self.const_len = 0;
+                self.const_block = self.current;
+            } else if let Some(&(.., known)) = self.consts[..self.const_len]
+                .iter()
+                .find(|&&(t, v, _)| t == ty && v == value)
+            {
+                return known;
+            }
+        }
+
         let dst = self.new_val(ty);
 
         self.push(Inst::IConst {
@@ -324,6 +415,17 @@ impl Builder {
             ty,
             value,
         });
+
+        if cache {
+            if self.const_len == BLOCK_CONSTS {
+                self.consts.copy_within(1.., 0);
+                self.const_len -= 1;
+            }
+
+            self.consts[self.const_len] = (ty, value, dst);
+            self.const_len += 1;
+        }
+
         dst
     }
 
@@ -458,8 +560,19 @@ impl Builder {
         dst
     }
 
-    /// Defines the `ty` value stored at `addr`.
+    /// Defines the `ty` value stored at `addr`: the value just stored there, when the store is
+    /// the last thing in the block that wrote memory.
     pub fn load(&mut self, ty: Ty, addr: Val) -> Val {
+        if let Some((block, at, stored, value)) = self.last_store
+            && block == self.current
+            && at == addr
+            && stored == ty
+            && self.val_ty(value) == ty
+            && !self.is_terminated()
+        {
+            return value;
+        }
+
         let dst = self.new_val(ty);
 
         self.push(Inst::Load {
@@ -736,6 +849,100 @@ mod tests {
         assert!(b.func.blocks[0].insts.capacity() > FIRST_BLOCK_INSTS);
         // A block nothing was pushed to takes no memory.
         assert_eq!(b.func.blocks[untouched.0 as usize].insts.capacity(), 0);
+    }
+
+    #[test]
+    fn a_block_defines_each_integer_constant_once() {
+        let mut b = empty("constants");
+        let eight = b.iconst(Ty::I64, 8);
+
+        assert_eq!(b.iconst(Ty::I64, 8), eight);
+        assert_ne!(b.iconst(Ty::I32, 8), eight);
+        assert_ne!(b.iconst(Ty::I64, 9), eight);
+
+        let next = b.new_block();
+
+        b.jump(next);
+        b.switch_to(next);
+
+        // Another block may not be entered through the first, so it defines its own.
+        let again = b.iconst(Ty::I64, 8);
+
+        assert_ne!(again, eight);
+        assert_eq!(b.iconst(Ty::I64, 8), again);
+
+        // Code after a terminator goes to a fresh dead block, which defines its own too.
+        b.ret(Vec::new());
+        let dead = b.iconst(Ty::I64, 8);
+
+        assert_ne!(dead, again);
+
+        let defined = b
+            .finish()
+            .blocks
+            .iter()
+            .map(|block| block.insts.len())
+            .collect::<Vec<_>>();
+
+        assert_eq!(defined, [3, 1, 1]);
+    }
+
+    fn loads(b: Builder) -> usize {
+        b.finish()
+            .blocks
+            .iter()
+            .flat_map(|block| &block.insts)
+            .filter(|inst| matches!(inst, Inst::Load { .. }))
+            .count()
+    }
+
+    #[test]
+    fn a_load_right_after_a_store_to_the_same_address_is_the_stored_value() {
+        let mut b = empty("forward");
+        let slot = b.slot(8, 8);
+        let addr = b.slot_addr(slot);
+        let value = b.iconst(Ty::I64, 5);
+
+        b.store(Ty::I64, addr, value);
+        assert_eq!(b.load(Ty::I64, addr), value);
+        // Still there for the next load, until something else is written.
+        assert_eq!(b.load(Ty::I64, addr), value);
+        assert_eq!(loads(b), 0);
+    }
+
+    #[test]
+    fn a_load_is_kept_when_anything_may_have_changed_the_memory() {
+        let mut b = empty("kept");
+        let (slot, other) = (b.slot(8, 8), b.slot(8, 8));
+        let (addr, elsewhere) = (b.slot_addr(slot), b.slot_addr(other));
+        let value = b.iconst(Ty::I64, 5);
+
+        // Another address may be the same memory.
+        b.store(Ty::I64, addr, value);
+        b.store(Ty::I64, elsewhere, value);
+        assert_ne!(b.load(Ty::I64, addr), value);
+
+        // A different class reads other bytes.
+        b.store(Ty::I64, addr, value);
+        assert_ne!(b.load(Ty::I32, addr), value);
+
+        // A copy writes memory, and so does whatever a call runs.
+        b.store(Ty::I64, addr, value);
+        b.copy(addr, elsewhere, 8);
+        assert_ne!(b.load(Ty::I64, addr), value);
+        b.store(Ty::I64, addr, value);
+        b.zero(addr, 8);
+        assert_ne!(b.load(Ty::I64, addr), value);
+
+        // Another block may be entered from elsewhere.
+        b.store(Ty::I64, addr, value);
+
+        let next = b.new_block();
+
+        b.jump(next);
+        b.switch_to(next);
+        assert_ne!(b.load(Ty::I64, addr), value);
+        assert_eq!(loads(b), 5);
     }
 
     #[test]

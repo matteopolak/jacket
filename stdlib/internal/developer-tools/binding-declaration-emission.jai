@@ -21,7 +21,10 @@ binding_declaration :: (builder: *String_Builder, declaration: *Declaration, sco
 
     defer if conditional generator.tab_depth -= 1;
     ge_set_comment_subject(declaration.name);
-    append_prefix_comment(builder, declaration.comment, false);
+    comment := declaration.comment;
+    if declaration.kind == .FUNCTION comment = ge_with_parameter_comments(comment, cast(*Function) declaration);
+
+    append_prefix_comment(builder, comment, false);
     ge_set_comment_subject("");
     if !(flags & .NO_INDENT) append_indentation(builder);
 

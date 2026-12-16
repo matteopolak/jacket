@@ -114,7 +114,7 @@ Editor_Options :: struct {
 // free(*edit);
 // ```
 free :: (edit: *Text_Edit) {
-    dispose(edit.scope);
+    free(edit.scope);
     free(edit.composition.data);
     free_buffer(*edit.buffer);
     array_free(edit.marks);
@@ -203,7 +203,7 @@ selection_range :: (edit: *Text_Edit) -> start: int, end: int {
 // edit: Text_Edit;
 // defer free(*edit);
 // mount(*ui, *edit, (e: *Text_Edit) {
-//     label_with(e, (e: *Text_Edit) -> string {
+//     label(e, (e: *Text_Edit) -> string {
 //         return tprint("at %", caret_of(e));
 //     });
 // });
@@ -227,7 +227,7 @@ caret_of :: (edit: *Text_Edit) -> int {
 // defer free(*edit);
 // set_contents(*edit, "hello");
 // mount(*ui, *edit, (e: *Text_Edit) {
-//     label_with(e, (e: *Text_Edit) -> string {
+//     label(e, (e: *Text_Edit) -> string {
 //         start, end := selection_of(e);
 //         return tprint("% to %", start, end);
 //     });
@@ -253,7 +253,7 @@ selection_of :: (edit: *Text_Edit) -> start: int, end: int {
 // defer free(*edit);
 // set_contents(*edit, "hello");
 // mount(*ui, *edit, (e: *Text_Edit) {
-//     label_with(e, (e: *Text_Edit) -> string {
+//     label(e, (e: *Text_Edit) -> string {
 //         return ifx has_selection_of(e) then "some" else "none";
 //     });
 // });
@@ -825,7 +825,7 @@ handle_key :: (ui: *UI_State, edit: *Text_Edit, event: Input_Event, style: Text_
     mac := OS == .MACOS;
     word := ifx mac then mods.alt else mods.ctrl;
     line_unit := mac && mods.super;
-    command := primary(mods);
+    command := primary_held(mods);
 
     result.handled = true;
 
@@ -1091,7 +1091,7 @@ watch :: (edit: *Text_Edit) {
     start, end := selection_range(edit);
 
     edit.scope = create_root_scope();
-    enter_scope(edit.scope);
+    push_scope(edit.scope);
     on_cleanup(edit, (edit: *Text_Edit) {
         edit.scope = null;
         edit.revision = null;
@@ -1099,11 +1099,11 @@ watch :: (edit: *Text_Edit) {
         edit.selection = null;
         edit.selected = null;
     });
-    edit.revision = create_signal(0);
-    edit.caret = create_signal(edit.cursor);
-    edit.selection = create_signal(Selection_Span.{ start, end });
-    edit.selected = create_signal(start != end);
-    leave_scope();
+    edit.revision = signal(0);
+    edit.caret = signal(edit.cursor);
+    edit.selection = signal(Selection_Span.{ start, end });
+    edit.selected = signal(start != end);
+    pop_scope();
 }
 
 editor_text_style :: (ui: *UI_State, options: Editor_Options) -> Text_Style {
@@ -1126,7 +1126,7 @@ edit_widget :: (edit: *Text_Edit, options: Editor_Options, role: Node_Role) -> *
     data.edit = edit;
     data.options = options;
     data.field = role == .TEXT_FIELD;
-    data.blink = create_signal(0);
+    data.blink = signal(0);
 
     node.paint_data = data;
     node.on_input = .{ editor_input, data };

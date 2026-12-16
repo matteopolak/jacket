@@ -28,6 +28,8 @@ Moving spans costs what the program costs because a span is a byte offset into i
 
 The rest of the planned work fits the same units. Rechecking only what a signature edit changed is a dependency list per declaration. Bodies on demand check a body when a request first needs it. The shared module base shares the parses and checks of modules that several programs read.
 
+A program a metaprogram built (a project's `first.jai` or `build.jai`) is edited the same way, as long as the metaprogram itself did not load the edited file.
+
 **What still costs more than one body.** References, rename and workspace symbols cost what their matches cost. A signature edit costs what the bodies that use it cost. An edit inside code that generates code (`#run`, `#insert`, macros) checks again what it generated. Opening a program checks all of it once.
 
 **Rejected:**

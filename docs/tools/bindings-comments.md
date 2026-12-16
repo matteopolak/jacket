@@ -138,7 +138,9 @@ Tags end in a colon (`@description:`), arguments are `name ::` entries under `@i
 | In the header | In the Jai comment |
 | --- | --- |
 | `\brief text`, `\details`, `@description:` | the text, as its own paragraph |
-| `\param[in] x text` | `- x: text`; `[out]` gives `- x: (output) text`, `[in,out]` `(input and output)` |
+| `\param[in] x text`, `\param [out] x text` (LLVM's spacing) | `- x: text`; `[out]` gives `- x: (output) text`, `[in,out]` `(input and output)` |
+| `\param x,y text`, `\param x, y text` | `- x, y: text` |
+| a comment after a parameter: `int v /**< [in] text */`, `int v, ///< text` | the same list item, with the other parameter lines and before `Returns` |
 | `@name: text` (kernel-doc), `name : text` indented (the name may be up to three capitalized words, as `Mac OS X :`), `name :: text` under `@input:` | `- name: text` |
 | `\return`, `\returns`, `@return:`, `return :` | `Returns text` |
 | `\retval V text` | `- Returns `V`: text` |
@@ -147,7 +149,10 @@ Tags end in a colon (`@description:`), arguments are `name ::` entries under `@i
 | `Note : text`, `Warning: text`, `Note 2 :` | the same labelled paragraph |
 | `\par Title` | `**Title**`, then the text as a paragraph |
 | `\li text`, `\arg text`, `* text` | `- text` |
-| `\code ... \endcode`, `\code{.cpp}` | a fence with the language (`c` by default) |
+| `\code ... \endcode`, `\code{.cpp}` | a fence with the language (`c` by default); the indentation the lines share is dropped |
+| `\startuml`, `\dot`, `\msc`, `\mermaid` and their `\end` | a fence named `plantuml`, `dot`, `msc` or `mermaid` |
+| `\htmlonly`, `\latexonly`, `\manonly`, `\rtfonly`, `\xmlonly`, `\docbookonly` up to their `\end` | dropped with the lines inside: they are for one output format |
+| a line that ends in a colon, then lines indented three or more spaces further (Google's example style) | a fence (`c` or `text`), when the lines read as code; sentences stay a paragraph |
 | `\verbatim`, a block indented four spaces after an empty line, `<pre>` | a fence: `c` when the lines end like C, otherwise `text`; an indented block of sentences is a paragraph |
 | `<table>` | a `text` fence with one line per row, the cells apart by ` | ` |
 | `<ul>`, `<ol>`, `<li>` | `- item` lines, a list inside a list indented two spaces |
@@ -157,20 +162,30 @@ Tags end in a colon (`@description:`), arguments are `name ::` entries under `@i
 | `@abstract`, `@discussion`, `@result` (HeaderDoc) | the same as `\brief`, `\details`, `\return` |
 | `@return` or `@ref` in the middle of a sentence | the word |
 | `` `name' `` (GNU quotes) | `` `name` `` |
-| `\c x`, `\p x`, `\a x` | `` `x` `` |
+| `\c x`, `\p x`, `\a x`, `\cite x` | `` `x` `` |
+| `\f$ x \f$`, `\f[ x \f]`, `\f( x \f)` | `` `x` `` |
+| `\emoji smile` | `:smile:` |
+| `\n` | a space |
+| `\$`, `\|`, `\@`, `\#`, `\<`, `\>`, `\&`, `\%`, `\"`, `\\` | the character |
+| `\image html file "caption"` | the caption as a paragraph; no caption, nothing (the file is not part of the output) |
+| `\xrefitem key "Heading" "List" text` | `**Heading:** text` |
 | `\e x`, `<i>`, `<em>` | `*x*`; `<b>`, `\b` give `**x**`; `<tt>`, `<code>` give code |
 | `\ref X`, `@ref X`, `@FT_Name`, `\copydoc X` | `[X]` when bound, else `` `X` ``; `\copydoc` writes `See [X].` |
+| `\ref X "title"` | `title ([X])`, or the title alone when `X` is not bound |
 | an identifier with an underscore or `()` in prose (`SDL_GetError()`, `VK_X`) | `[Name]` when the output binds a type, procedure or macro of that name, else code (an enum value is always code) |
 | a CamelCase name that the output binds (`ImGuiContext`) | `[Name]`; it is left as it is otherwise |
+| `TODO(name): text`, `TODO: text`, `FIXME: text`, `Deprecated: text` | `**To do (name):** text`, `**To do:** text`, `**Fix:** text`, `**Deprecated:** text` |
+| `| a | b |` rows, `# Heading` lines, `<h1>` to `<h6>` | the rows and the heading each on a line of their own, `<h2>` as `## Title` |
+| `&copy;`, `&reg;`, `&trade;`, `&hellip;`, `&ndash;`, `&mdash;` | the character |
 | `[Internal]`, `[BETA API]`, `[[stage_in]]` | `` `[Internal]` `` and `` `[[stage_in]]` `` (not links) |
 | `@mystery text` | kept as written, as a paragraph |
-| `\defgroup`, `\ingroup`, `\name`, `\file`, `\author`, `\fn`, `\struct`, `@section:`, `@order:` and the like | dropped, with the paragraph of the tag that names a place or a declaration |
+| `\defgroup`, `\ingroup`, `\name` and `@name Title`, `\file`, `\author`, `\fn`, `\struct`, `@section:`, `@order:` and the like | dropped, with the paragraph of the tag that names a place or a declaration |
 | a line only of `name() :` | dropped: it names the declaration below |
 | a banner, a separator (`////`, `----`, `****`), a box's edge, the `*` column | dropped |
-| a license or copyright notice | the whole comment is dropped |
+| a license or copyright notice, including LLVM's file header (`Part of the LLVM Project, under the Apache License`, `SPDX-License-Identifier`) | the whole comment is dropped |
 | an empty comment | no comment |
 
-Text is joined by Markdown rules and wrapped at `[format].max-width` of the nearest `jacket.toml`. A trailing member comment is one line.
+Text is joined by Markdown rules and wrapped at `[format].max-width` of the nearest `jacket.toml`. A trailing member comment is one line; its `<` marker (`///<`, `//!<`, `/**<`, `/*!<`) is not part of the text. libclang attaches no comment to a parameter, so the generator reads the `/**<`, `/*!<`, `///<` or `//!<` comment after a parameter (and after its comma) from the source.
 
 ### Examples
 
@@ -226,11 +241,21 @@ Every command of Doxygen's command reference, and what a header comment that use
 | `\code`, `\verbatim` and their `\end` | a fence |
 | `\c`, `\p` | code; `\a`, `\e`, `\em` italic; `\b` bold |
 | `\ref`, `\copydoc`, `\copybrief`, `\copydetails`, `\link X text \endlink` | `[X]` when bound, else code; a `\copydoc` alone in a line is `See [X].` |
-| `\defgroup`, `\addtogroup`, `\weakgroup`, `\ingroup`, `\name`, `\cond`, `\endcond`, `\internal`, `\endinternal`, `\if`-family ends, `\parblock`, `\anchor`, `\overload`, `\noop`, `\hideinitializer` and the other display switches | the line is dropped |
+| `\defgroup`, `\addtogroup`, `\weakgroup`, `\ingroup`, `\name`, `\cond`, `\endcond`, `\internal`, `\endinternal`, `\if`-family ends, `\parblock`, `\anchor`, `\overload`, `\noop`, `\hideinitializer`, `\public`, `\private`, `\protected`, `\static`, `\pure`, the `\...section` and `\show...`/`\hide...` switches, the `\...graph` switches | the line is dropped |
+| `\include`, `\snippet`, `\dontinclude`, `\skip`, `\until`, `\line`, `\htmlinclude`, `\verbinclude`, `\dotfile` and the other commands that pull in a file | the line is dropped: the file is not part of the output |
+| `\startuml`, `\dot`, `\msc`, `\mermaid`, `\htmlonly` and the other `\...only` blocks, `\image`, `\xrefitem`, `\f$`, `\emoji`, `\cite`, `\n` | as in the table above |
 | `\file`, `\author`, `\authors`, `\date`, `\version`, `\copyright`, `\fn`, `\var`, `\typedef`, `\def`, `\struct`, `\union`, `\enum`, `\class`, `\namespace`, `\interface`, `\protocol`, `\category`, `\concept`, `\package`, `\property`, `\page`, `\mainpage`, `\section`, `\subsection`, `\example` | the paragraph is dropped |
 
-Doxygen's include, graph, diagram and format-only commands (`\dot`, `\htmlonly`, `\include`, `\snippet`, `\cite`, `\emoji`, `\xrefitem`) do not occur in the bound headers; an unknown command keeps its words.
+None of the include, diagram, format-only, `\image`, `\xrefitem`, formula, `\emoji` and `\cite` commands occur in the bound headers. They are handled because Doxygen defines them and a header that follows its reference may use them; an unknown command keeps its words.
 
 ## Style guides
 
-Doxygen's command reference defines the commands above, and says a comment's first sentence or `\brief` is its summary. The Google C++ style guide asks for a comment before a declaration that says what it is for and how to use it, with `//` or `/* */` used consistently, and prescribes no tags. LLVM's coding standard writes `///` Doxygen where the first sentence is the summary (`\brief` is optional), `\p` for a parameter name, `\param` and `\returns` each in their own paragraph, `\code` for examples and `[out]` or `[in,out]` for output parameters. The generator reads all three: the first paragraph stays first, and the commands above become the list and lines of a Jai doc.
+Checked against Doxygen's "Documenting the code" chapter and command reference, the Google C++ style guide's comment section and LLVM's coding standards on comments.
+
+- **Doxygen.** `/** */`, `/*! */`, `///` and `//!` open a comment block. `///<`, `//!<`, `/**<` and `/*!<` document the member before them, and so does a comment after a parameter (`int v /**< [in] text */`). A `///@{` group and `\name` are dropped. The commands are in the tables above; the ones that include a file, draw a graph or write for one output format have no place in a Jai doc and are dropped.
+- **Google C++.** Comments are `//` or `/* */`. An example is written under a line that ends in a colon, indented, with no empty line before it: that is a fence. `TODO(name): text` and `Deprecated: text` are labelled paragraphs. Argument names in backticks stay as they are.
+- **LLVM.** The `//===---===//` file header carries the license and is dropped, as is the `llvm-c` `|*` box. `\p` is code, `\param [out] name` and `\returns` are list items and `Returns`, and a `\code` example indented three spaces is a fence with no indentation.
+
+## Not regenerated
+
+`lz4`, `xxHash`, `stb_image`, `stb_image_write`, `stb_image_resize`, `stb_vorbis`, `WebGPU` and `Linux` were regenerated. The other bindings read headers the build environment could not download, so they keep the comments of the last run; the next `generate.py` run changes them as the tables above say.

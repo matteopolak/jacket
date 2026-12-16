@@ -14,9 +14,9 @@ main :: () {
 }
 
 build :: (app: *Counter) {
-    app.count = create_signal(0);
+    app.count = signal(0);
     for column(.{gap = 8, padding = 16}) {
-        label_with(app, (app: *Counter) -> string { return tprint("Clicked % times", get(app.count)); });
+        label(app, (app: *Counter) -> string { return tprint("Clicked % times", get(app.count)); });
         button("Click me", .{on_click = handler(app, (app: *Counter) { set(app.count, peek(app.count) + 1); })});
     }
 }
@@ -28,9 +28,9 @@ The module needs the wgpu-native library in `native-libs`. The options types are
 
 `mount(ui, app, build)` runs `build` once. After that `frame(ui)` runs queued input, due timers and changed effects, then lays out and paints only what changed. It returns whether the display list changed. `run_app` runs a frame only when `needs_frame` says so (input, a due timer, a changed signal or a resize), so an idle window sleeps.
 
-- **Signals.** `create_signal(value)` makes a value, `get` reads it and tracks the reader, `peek` reads without tracking and `set` writes. `create_memo` caches a derived value and recomputes it once per change. `create_effect` runs code again when what it read changes. A cycle, a write inside a memo or an effect that never settles is reported as a `Reactive_Error` (`reactive_errors`) and stops.
+- **Signals.** `signal(value)` makes a value, `get` reads it and tracks the reader, `peek` reads without tracking and `set` writes. `memo` caches a derived value and recomputes it once per change. `effect` runs code again when what it read changes. A cycle, a write inside a memo or an effect that never settles is reported as a `Reactive_Error` (`errors`) and stops.
 - **Owners.** Everything a build creates belongs to the current owner and is freed with it, newest first. Removing a widget frees its signals, effects and timers.
-- **Dynamic text and style.** `label_with(data, proc)` and `bind_text` rebuild a node's text when a signal the proc read changes. `bind(node, data, proc)` does the same for any property.
+- **Dynamic text and style.** `label(data, proc)` makes a text node that rebuilds its text when a signal the proc read changes. `bind(node, data, proc)` does the same for any property, such as the text of a button.
 - **Dynamic structure.** `show(data, when, when_true, when_false)` builds a branch while a condition holds. `each(...)` builds one row per key, keeps a row's nodes when the list reorders and frees them when it leaves.
 - **Containers are `for` blocks.** `for row(.{gap = 8}) { ... }` is a `for_expansion` on the value `row` returns. The body runs once, in the caller's scope.
 - **Events are handlers.** `handler(data, proc)` pairs a proc with its data. Widgets take them as options: `on_click`, `on_change`, `on_submit`. `node.on_input` gets raw events and `ui.on_key` sees every key first, for shortcuts. There are no return values to poll.

@@ -13,14 +13,14 @@
     }
 
     tally_build :: (t: *Tally) {
-        t.count = create_signal(0);
-        t.doubled = create_memo(t, (t: *Tally) -> int {
+        t.count = signal(0);
+        t.doubled = memo(t, (t: *Tally) -> int {
             t.memo_runs += 1;
             return get(t.count) * 2;
         });
 
         for column(.{ gap = 8, padding = 16 }) {
-            label_with(t, (t: *Tally) -> string {
+            label(t, (t: *Tally) -> string {
                 return tprint("Clicked % times", get(t.count));
             });
             button("Add", .{ on_click = handler(t, (t: *Tally) {
@@ -127,16 +127,16 @@
         defer free(*ui);
 
         mount(*ui, *t, (t: *Tally) {
-            t.count = create_signal(1);
-            t.doubled = create_memo(t, (t: *Tally) -> int {
+            t.count = signal(1);
+            t.doubled = memo(t, (t: *Tally) -> int {
                 t.memo_runs += 1;
                 return get(t.count) * 2;
             });
 
-            label_with(t, (t: *Tally) -> string {
+            label(t, (t: *Tally) -> string {
                 return tprint("first %", get(t.doubled));
             });
-            label_with(t, (t: *Tally) -> string {
+            label(t, (t: *Tally) -> string {
                 return tprint("second %", get(t.doubled));
             });
         });
@@ -168,13 +168,13 @@
     }
 
     list_build :: (list: *List) {
-        list.version = create_signal(0);
+        list.version = signal(0);
 
         for 0..99 {
             row := New(Row);
             row.key = cast(u64) it + 1;
-            row.text = create_signal(tprint("row %", it));
-            row.height = create_signal(0.0);
+            row.text = signal(tprint("row %", it));
+            row.height = signal(0.0);
             array_add(*list.rows, row);
         }
 
@@ -186,7 +186,7 @@
                 return l.rows[index].key;
             }, (l: *List, item: *Each_Item) {
                 row := row_for(l, item.key);
-                node := label_with(row, (r: *Row) -> string {
+                node := label(row, (r: *Row) -> string {
                     return get(r.text);
                 });
 
@@ -295,15 +295,15 @@
     }
 
     toggle_build :: (t: *Toggle) {
-        t.on = create_signal(false);
-        t.label_signal = create_signal("one");
+        t.on = signal(false);
+        t.label_signal = signal("one");
 
         for column() {
             show(t, (t: *Toggle) -> bool {
                 return get(t.on);
             }, (t: *Toggle) {
                 for row() {
-                    label_with(t, (t: *Toggle) -> string {
+                    label(t, (t: *Toggle) -> string {
                         return get(t.label_signal);
                     });
                     button("Inside");
@@ -360,7 +360,7 @@
         loop: Loop;
 
         mount(*ui, *loop, (l: *Loop) {
-            l.n = create_signal(0);
+            l.n = signal(0);
             node := label("x");
 
             bind(node, l, (l: *Loop, node: *Node) {
@@ -369,10 +369,10 @@
         });
         frame(*ui);
 
-        errors := reactive_errors(*ui.reactive);
+        found := errors(*ui.reactive);
 
-        expect_equal(errors.count, 1);
-        expect(errors[0].kind == .EFFECT_LOOP);
+        expect_equal(found.count, 1);
+        expect(found[0].kind == .EFFECT_LOOP);
         expect(!needs_frame(*ui) || true);
     } @test
 
@@ -389,7 +389,7 @@
         ticks: Ticks;
 
         mount(*ui, *ticks, (t: *Ticks) {
-            t.on = create_signal(true);
+            t.on = signal(true);
             show(t, (t: *Ticks) -> bool {
                 return get(t.on);
             }, (t: *Ticks) {

@@ -14,6 +14,8 @@ mod auto_import_cold_index;
 mod baked_default_names;
 #[path = "bare_enum_members.rs"]
 mod bare_enum_members;
+#[path = "body_edit_in_built_program.rs"]
+mod body_edit_in_built_program;
 #[path = "build_facts.rs"]
 mod build_facts;
 #[path = "build_file_entries.rs"]

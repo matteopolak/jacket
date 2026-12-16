@@ -13,8 +13,8 @@ Log_Priority :: enum s32 {
 //
 // ```jai,no_run,only(android)
 // #import "Basic";
-// Android :: #import "Android"()(DEFINE_ANDROID_MAIN_AND_CALL_THIS = app_main);
-// #import "Extensions/Android_App";
+// Android :: #import "Android";
+// #import "Extensions/Android_App"(MAIN = app_main);
 //
 // // The program needs a `main` to be built as an example; the app starts in `app_main`.
 // main :: () {}

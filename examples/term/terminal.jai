@@ -90,11 +90,11 @@ touch :: (app: *Terminal) {
 build_terminal :: (app: *Terminal) {
     ui := current_ui();
 
-    app.version = create_signal(0);
-    app.tick = create_signal(0);
+    app.version = signal(0);
+    app.tick = signal(0);
 
     for column(.{ grow = 1, background = rgb(22, 26, 34) }) {
-        label_with(app, (app: *Terminal) -> string {
+        label(app, (app: *Terminal) -> string {
             get(app.version);
             return ifx app.grid.title.count then app.grid.title else "Jacket terminal";
         }, .{ padding = 4 });
@@ -114,7 +114,7 @@ build_terminal :: (app: *Terminal) {
     // The PTY is polled by a timer that re-arms itself: the effect reads `tick`, so each tick
     // runs it again, which disposes the spent timer and starts the next.
     if !app.headless {
-        create_effect(app, (app: *Terminal) {
+        effect(app, (app: *Terminal) {
             get(app.tick);
             after(0.016, handler(app, (app: *Terminal) {
                 poll_terminal(app);
@@ -189,7 +189,7 @@ terminal_input :: (data: *void, ui: *UI_State, node: *Node, event: Input_Event) 
 }
 
 terminal_key :: (app: *Terminal, ui: *UI_State, event: Input_Event) {
-    shortcut := primary(event.mods);
+    shortcut := primary_held(event.mods);
 
     #if OS != .MACOS shortcut = shortcut && event.mods.shift;
 

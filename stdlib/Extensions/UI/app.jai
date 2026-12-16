@@ -31,6 +31,8 @@ App_Window :: struct {
 // - options: window title, size, theme, fonts and an optional frame limit.
 // - app: your app state, passed to `build`. It must outlive the call.
 // - build: declares the widgets and the signals they read.
+// - custom_ui: a UI the caller owns, to set the theme or hooks first or to inspect it after. It is
+//   not freed on return. When null, `run_app` makes one and releases it.
 //
 // ```jai,no_run
 // #import "Basic";
@@ -46,9 +48,9 @@ App_Window :: struct {
 // }
 //
 // build :: (app: *Counter) {
-//     app.count = create_signal(0);
+//     app.count = signal(0);
 //     for column(.{ gap = 8, padding = 16 }) {
-//         label_with(app, (app: *Counter) -> string {
+//         label(app, (app: *Counter) -> string {
 //             return tprint("Clicked % times", get(app.count));
 //         });
 //         button("Click me", .{ on_click = handler(app, (app: *Counter) {
@@ -57,31 +59,26 @@ App_Window :: struct {
 //     }
 // }
 // ```
-run_app :: (options: App_Options, app: *$T, build: (app: *T)) -> bool {
-    ui := New(UI_State);
-
-    defer release(ui);
-
-    return run_app_with(options, ui, app, build);
-}
-
-// Like `run_app`, for a UI the caller owns (to set the theme or hooks first, or to inspect it after).
 //
-// - options: window title, size, theme, fonts and an optional frame limit.
-// - ui: the UI to run. It is not freed on return.
-// - app: your app state, passed to `build`.
-// - build: declares the widgets and the signals they read.
+// With a UI of your own:
 //
 // ```jai,no_run
 // main :: () {
 //     ui := headless();
 //     app: int;
-//     run_app_with(.{ title = "Custom UI" }, *ui, *app, (n: *int) {
+//     run_app(.{ title = "Custom UI" }, *app, (n: *int) {
 //         label("hi");
-//     });
+//     }, *ui);
 // }
 // ```
-run_app_with :: (options: App_Options, ui: *UI_State, app: *$T, build: (app: *T)) -> bool {
+run_app :: (options: App_Options, app: *$T, build: (app: *T), custom_ui: *UI_State = null) -> bool {
+    ui := custom_ui;
+    owned := ui == null;
+
+    if owned ui = New(UI_State);
+
+    defer if owned release(ui);
+
     window := create_window(options.width, options.height, options.title);
     if !window return false;
 
@@ -263,7 +260,7 @@ translate_event :: (ui: *UI_State, event: Event) {
             }
         case .TEXT_INPUT;
             // Shortcuts (Cmd+C, Ctrl+V) arrive as text too; they are keys, not typing.
-            if primary(mods) && !mods.alt return;
+            if primary_held(mods) && !mods.alt return;
 
             array_add(*ui.input.events, .{ kind = .TEXT, character = event.utf32, mods = mods });
         case .WINDOW;

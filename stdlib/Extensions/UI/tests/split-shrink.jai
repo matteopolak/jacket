@@ -11,7 +11,7 @@
     }
 
     panes_build :: (panes: *Panes) {
-        panes.position = create_signal(300.0);
+        panes.position = signal(300.0);
 
         for pane: split(.HORIZONTAL, panes.position, .{ min = 80 }) {
             if pane == 0 label("left");

@@ -128,6 +128,19 @@ def file_uri(path: Path) -> str:
     return path.resolve().as_uri()
 
 
+def server_pid(pid: int) -> int:
+    """`pid`, or the process it runs the server in: bubblewrap (the Linux sandbox) forks the command, and the
+    sandbox process only waits for it."""
+    for _ in range(8):
+        if not Path(f'/proc/{pid}/comm').exists() or Path(f'/proc/{pid}/comm').read_text().strip() != 'bwrap':
+            break
+        children = Path(f'/proc/{pid}/task/{pid}/children')
+        if not children.exists() or not (kids := children.read_text().split()):
+            break
+        pid = int(kids[0])
+    return pid
+
+
 class Client:
     """A jailsp process and the JSON-RPC conversation with it. A reader thread timestamps every message the
     moment it is decoded, so waiting in the main thread does not add polling delay."""
@@ -308,7 +321,7 @@ class Client:
 
     def sample(self) -> dict | None:
         """The server's CPU seconds (user, system) and RSS now, or None when they cannot be read."""
-        pid = self.process.pid
+        pid = server_pid(self.process.pid)
         if self.job:
             user, kernel = self.job.cpu_seconds()
             return {'cpu_user': user, 'cpu_sys': kernel, 'rss_mib': self.working_set_bytes() / 2**20}

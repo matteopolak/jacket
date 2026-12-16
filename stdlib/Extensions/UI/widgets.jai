@@ -5,7 +5,8 @@
 // caller's scope, so it can use the caller's locals without closures.
 //
 // Widgets are declared once, in the build procedure. What changes afterwards is bound to signals:
-// `label_with`, `bind` and the `Bool_Source` options read signals and update their node alone.
+// the `label` that takes a text procedure, `bind`, and the selected, active and dirty flags of
+// `list_item` and `tab` read signals and update their node alone.
 
 // An open container, returned by `row`, `column` and the other containers so `for` can close it.
 //
@@ -210,8 +211,8 @@ label :: (text: string, options: Text_Options = .{}) -> *Node {
 // }
 // counter: Counter;
 // mount(*ui, *counter, (c: *Counter) {
-//     c.count = create_signal(0);
-//     label_with(c, (c: *Counter) -> string {
+//     c.count = signal(0);
+//     label(c, (c: *Counter) -> string {
 //         return tprint("Clicked % times", get(c.count));
 //     });
 // });
@@ -221,9 +222,20 @@ label :: (text: string, options: Text_Options = .{}) -> *Node {
 // frame(*ui);
 // assert(find_role(*ui, .TEXT).text == "Clicked 3 times");
 // ```
-label_with :: (data: *$D, text: (*D) -> string, options: Text_Options = .{}) -> *Node {
+label :: (data: *$D, text: (*D) -> string, options: Text_Options = .{}) -> *Node {
     node := label("", options);
-    bind_text(node, data, text);
+
+    b := scoped_new(Text_Bind);
+    b.node = node;
+    b.data = data;
+    b.text = cast((data: *void) -> string) text;
+
+    effect(b, (b: *Text_Bind) {
+        text := b.text(b.data);
+        set_text(b.node, text);
+        set_label(b.node, text);
+    });
+
     return node;
 }
 
@@ -302,7 +314,7 @@ button :: (text: string, options: Button_Options = .{}) -> *Node {
 // }
 // form: Form;
 // mount(*ui, *form, (f: *Form) {
-//     f.on = create_signal(false);
+//     f.on = signal(false);
 //     checkbox(f.on, "Enabled");
 // });
 // frame(*ui);
@@ -337,7 +349,6 @@ checkbox :: (value: *Signal(bool), text: string = "", on_change: Handler = .{}) 
         set_value(node, ifx get(data.value) then "checked" else "unchecked");
     });
 
-    // jailint: allow(leaked_allocation): the parent node owns it and frees it with the tree
     box := widget(.LEAF, .CUSTOM, .{});
     box.paint_size = .{ 16, 16 };
     box.paint = checkbox_paint;
@@ -348,79 +359,100 @@ checkbox :: (value: *Signal(bool), text: string = "", on_change: Handler = .{}) 
     return node;
 }
 
-// Whether something is true, as a constant or as a procedure that reads signals. Widgets that look
-// different when something holds (a selected item, an active tab) read it as an effect, so the
-// widget updates alone when the signals the procedure reads change.
-//
-// ```jai
-// flag := true;
-// on := Bool_Source.{ fixed = true };
-// assert(read(on));
-// ```
-Bool_Source :: struct {
-    fixed: bool;
-    proc: (data: *void) -> bool;
-    data: *void;
-}
-
-// A `Bool_Source` that calls `proc(data)`.
-//
-// ```jai
-// flag := true;
-// on := source(*flag, (f: *bool) -> bool {
-//     return f.*;
-// });
-// assert(read(on));
-// ```
-source :: (data: *$D, proc: (*D) -> bool) -> Bool_Source {
-    return .{ proc = cast((data: *void) -> bool) proc, data = data };
-}
-
-// The current value of `s`. Inside an effect this subscribes to what the procedure reads.
-read :: (s: Bool_Source) -> bool {
-    if s.proc return s.proc(s.data);
-    return s.fixed;
-}
-
 // Options for `list_item`.
 //
 // ```jai
 // options := List_Item_Options.{ indent = 12 };
-// assert(!read(options.selected));
+// assert(options.indent == 12);
 // ```
 List_Item_Options :: struct {
-    selected: Bool_Source;
     indent: float;
     on_click: Handler;
 }
 
-// A selectable row of text.
+// A row of text that is never selected.
 //
 // - text: the caption. It is copied.
-// - options: whether it is selected, its indent and its click handler.
+// - options: its indent and its click handler.
 //
 // ```jai
 // ui := headless(.{ width = 200, height = 100 });
 // defer free(*ui);
 // mount(*ui, *ui, (u: *UI_State) {
-//     list_item("Apple", .{ selected = .{ fixed = true } });
+//     list_item("Apple", .{ indent = 8 });
+// });
+// frame(*ui);
+// assert(find_label(*ui, "Apple").value == "");
+// ```
+list_item :: (text: string, options: List_Item_Options = .{}) -> *Node {
+    return list_item_node(text, .{}, options);
+}
+
+// A selectable row of text that is selected while `selected` is true.
+//
+// - text: the caption. It is copied.
+// - selected: whether the row is selected.
+// - options: its indent and its click handler.
+//
+// ```jai
+// ui := headless(.{ width = 200, height = 100 });
+// defer free(*ui);
+// mount(*ui, *ui, (u: *UI_State) {
+//     list_item("Apple", true);
 // });
 // frame(*ui);
 // assert(find_label(*ui, "Apple").value == "selected");
 // ```
-list_item :: (text: string, options: List_Item_Options = .{}) -> *Node {
-    node := widget(.TEXT, .LIST_ITEM, .{});
+list_item :: (text: string, selected: bool, options: List_Item_Options = .{}) -> *Node {
+    return list_item_node(text, flag(selected), options);
+}
 
-    set_text(node, text);
-    set_label(node, text);
-    node.pointer = true;
-    node.on_click = options.on_click;
+// A selectable row of text that follows a signal: the row updates alone when `selected` is set.
+//
+// ```jai
+// ui := headless(.{ width = 200, height = 100 });
+// defer free(*ui);
+// Page :: struct {
+//     picked: *Signal(bool);
+// }
+// page: Page;
+// mount(*ui, *page, (p: *Page) {
+//     p.picked = signal(false);
+//     list_item("Apple", p.picked);
+// });
+// frame(*ui);
+// set(page.picked, true);
+// frame(*ui);
+// assert(find_label(*ui, "Apple").value == "selected");
+// ```
+list_item :: (text: string, selected: *Signal(bool), options: List_Item_Options = .{}) -> *Node {
+    return list_item_node(text, flag(selected), options);
+}
 
-    look := scoped_new(List_Item_Look);
-    look.options = options;
-    bind(node, look, list_item_look);
-
-    return node;
+// A selectable row of text that follows a memo, such as "the selected index is this row's".
+//
+// ```jai
+// ui := headless(.{ width = 200, height = 100 });
+// defer free(*ui);
+// Page :: struct {
+//     index: *Signal(int);
+//     picked: *Memo(bool);
+// }
+// page: Page;
+// mount(*ui, *page, (p: *Page) {
+//     p.index = signal(0);
+//     p.picked = memo(p, (p: *Page) -> bool {
+//         return get(p.index) == 1;
+//     });
+//     list_item("Apple", p.picked);
+// });
+// frame(*ui);
+// set(page.index, 1);
+// frame(*ui);
+// assert(find_label(*ui, "Apple").value == "selected");
+// ```
+list_item :: (text: string, selected: *Memo(bool), options: List_Item_Options = .{}) -> *Node {
+    return list_item_node(text, flag(selected), options);
 }
 
 // A one point rule across the parent's axis.
@@ -469,7 +501,7 @@ spacer :: (grow: float = 1) {
 // defer free(*ui);
 // mount(*ui, *ui, (u: *UI_State) {
 //     for tab_bar() {
-//         tab("One", .{ active = .{ fixed = true } });
+//         tab("One", true);
 //         tab("Two");
 //     }
 // });
@@ -496,20 +528,18 @@ tab_bar :: (style: Node_Style = .{}) -> Widget_Container {
 //
 // ```jai
 // options := Tab_Options.{ closable = true };
-// assert(!read(options.active));
+// assert(options.closable);
 // ```
 Tab_Options :: struct {
-    active: Bool_Source; // the tab is the selected one
-    dirty: Bool_Source; // unsaved changes: shown as a dot
     closable: bool;
     on_select: Handler; // the tab was clicked
     on_close: Handler; // its close button was clicked
 }
 
-// One tab in a `tab_bar`.
+// A tab that is never active and never dirty.
 //
 // - text: the caption. It is copied.
-// - options: whether it is active or dirty, and the handlers for a click and for its close button.
+// - options: whether it can be closed, and the handlers for a click and for its close button.
 //
 // ```jai
 // ui := headless(.{ width = 300, height = 100 });
@@ -523,59 +553,102 @@ Tab_Options :: struct {
 // assert(find_label(*ui, "Close") != null);
 // ```
 tab :: (text: string, options: Tab_Options = .{}) -> *Node {
-    t := theme();
+    return tab_node(text, .{}, .{}, options);
+}
 
-    style: Node_Style;
-    style.padding_x = t.padding + 2;
-    style.padding_y = TAB_PADDING;
-    style.gap = TAB_PADDING;
-    style.align = .CENTER;
-    node := begin_container(.HORIZONTAL, .TAB, style);
+// A tab that is the selected one while `active` is true.
+//
+// ```jai
+// ui := headless(.{ width = 300, height = 100 });
+// defer free(*ui);
+// mount(*ui, *ui, (u: *UI_State) {
+//     for tab_bar() {
+//         tab("One", true);
+//         tab("Two", false);
+//     }
+// });
+// frame(*ui);
+// assert(find_label(*ui, "One").value == "selected");
+// assert(find_label(*ui, "Two").value == "");
+// ```
+tab :: (text: string, active: bool, options: Tab_Options = .{}) -> *Node {
+    return tab_node(text, flag(active), .{}, options);
+}
 
-    defer end_container(context.ui);
+// A tab that follows a signal: it updates alone when `active` is set.
+//
+// ```jai
+// ui := headless(.{ width = 300, height = 100 });
+// defer free(*ui);
+// Page :: struct {
+//     open: *Signal(bool);
+// }
+// page: Page;
+// mount(*ui, *page, (p: *Page) {
+//     p.open = signal(false);
+//     for tab_bar() {
+//         tab("One", p.open);
+//     }
+// });
+// frame(*ui);
+// set(page.open, true);
+// frame(*ui);
+// assert(find_label(*ui, "One").value == "selected");
+// ```
+tab :: (text: string, active: *Signal(bool), options: Tab_Options = .{}) -> *Node {
+    return tab_node(text, flag(active), .{}, options);
+}
 
-    node.pointer = true;
-    node.on_click = options.on_select;
-    set_label(node, text);
+// A tab that follows a memo, such as "the active document is this tab's".
+//
+// ```jai
+// ui := headless(.{ width = 300, height = 100 });
+// defer free(*ui);
+// Page :: struct {
+//     index: *Signal(int);
+//     open: *Memo(bool);
+// }
+// page: Page;
+// mount(*ui, *page, (p: *Page) {
+//     p.index = signal(0);
+//     p.open = memo(p, (p: *Page) -> bool {
+//         return get(p.index) == 0;
+//     });
+//     for tab_bar() {
+//         tab("One", p.open);
+//     }
+// });
+// frame(*ui);
+// assert(find_label(*ui, "One").value == "selected");
+// ```
+tab :: (text: string, active: *Memo(bool), options: Tab_Options = .{}) -> *Node {
+    return tab_node(text, flag(active), .{}, options);
+}
 
-    look := scoped_new(Tab_Look);
-    look.options = options;
-    bind(node, look, tab_look);
-
-    caption := label(text);
-
-    bind(caption, look, (look: *Tab_Look, caption: *Node) {
-        style := caption.text_style;
-        style.color = ifx read(look.options.active) then theme().text else theme().text_muted;
-        set_text_style(caption, style);
-    });
-
-    if options.closable {
-        close := widget(.TEXT, .BUTTON, .{ padding_x = 3 });
-
-        set_label(close, "Close");
-        close.pointer = true;
-        close.on_click = options.on_close;
-
-        close_look := scoped_new(Tab_Look);
-        close_look.options = options;
-        bind(close, close_look, (look: *Tab_Look, close: *Node) {
-            dirty := read(look.options.dirty);
-            set_text(close, ifx dirty then "●" else "×");
-
-            hot := interaction_of(close).hovered || dirty;
-            set_text_style(close, .{ size = theme().font_size, color = ifx hot then theme().text else theme().text_muted });
-        });
-    } else {
-        dot := widget(.TEXT, .TEXT, .{});
-
-        bind(dot, look, (look: *Tab_Look, dot: *Node) {
-            set_text(dot, ifx read(look.options.dirty) then "●" else "");
-            set_text_style(dot, .{ size = theme().font_size, color = theme().text });
-        });
-    }
-
-    return node;
+// A tab with an unsaved-changes dot. `active` and `dirty` are each a bool, a signal or a memo of
+// bool; the tab follows them.
+//
+// - active: the tab is the selected one.
+// - dirty: the tab has unsaved changes and shows a dot.
+//
+// ```jai
+// ui := headless(.{ width = 300, height = 100 });
+// defer free(*ui);
+// Page :: struct {
+//     edited: *Signal(bool);
+// }
+// page: Page;
+// mount(*ui, *page, (p: *Page) {
+//     p.edited = signal(true);
+//     for tab_bar() {
+//         tab("Notes", true, p.edited, .{ closable = true });
+//     }
+// });
+// frame(*ui);
+// assert(find_label(*ui, "Close") != null);
+// ```
+tab :: (text: string, active: $A, dirty: $D, options: Tab_Options) -> *Node {
+    return tab_node(text, flag(active), flag(dirty), options);
 }
 
 // An open split, returned by `split` so `for` can lay out its two panes.
@@ -588,7 +661,7 @@ tab :: (text: string, options: Tab_Options = .{}) -> *Node {
 // }
 // layout: Layout;
 // mount(*ui, *layout, (l: *Layout) {
-//     l.width = create_signal(100.0);
+//     l.width = signal(100.0);
 //     for pane: split(.HORIZONTAL, l.width) {
 //         if pane == 0 label("left");
 //         else label("right");
@@ -679,7 +752,6 @@ divider :: (s: Split_Pane) {
     if horizontal style.width = DIVIDER_WIDTH;
     else style.height = DIVIDER_WIDTH;
 
-    // jailint: allow(leaked_allocation): the parent node owns it and frees it with the tree
     node := widget(.LEAF, .SEPARATOR, style);
     node.pointer = true;
     node.cursor = ifx horizontal then Cursor_Kind.RESIZE_HORIZONTAL else Cursor_Kind.RESIZE_VERTICAL;
@@ -696,6 +768,111 @@ divider :: (s: Split_Pane) {
 
 #scope_module
 
+// Whether something is true: a constant, a signal or a memo of bool. A widget that reads it inside
+// an effect updates alone when the signal changes.
+Flag :: struct {
+    cell: *Cell;
+    fixed: bool;
+}
+
+flag :: (value: bool) -> Flag {
+    return .{ fixed = value };
+}
+
+flag :: (s: *Signal(bool)) -> Flag {
+    return .{ cell = s };
+}
+
+flag :: (m: *Memo(bool)) -> Flag {
+    return .{ cell = m };
+}
+
+read_flag :: (f: Flag) -> bool {
+    if !f.cell return f.fixed;
+    if f.cell.kind == .SIGNAL return get(cast(*Signal(bool)) f.cell);
+
+    return get(cast(*Memo(bool)) f.cell);
+}
+
+Text_Bind :: struct {
+    node: *Node;
+    data: *void;
+    text: (data: *void) -> string;
+}
+
+list_item_node :: (text: string, selected: Flag, options: List_Item_Options) -> *Node {
+    node := widget(.TEXT, .LIST_ITEM, .{});
+
+    set_text(node, text);
+    set_label(node, text);
+    node.pointer = true;
+    node.on_click = options.on_click;
+
+    look := scoped_new(List_Item_Look);
+    look.selected = selected;
+    look.indent = options.indent;
+    bind(node, look, list_item_look);
+
+    return node;
+}
+
+tab_node :: (text: string, active: Flag, dirty: Flag, options: Tab_Options) -> *Node {
+    t := theme();
+
+    style: Node_Style;
+    style.padding_x = t.padding + 2;
+    style.padding_y = TAB_PADDING;
+    style.gap = TAB_PADDING;
+    style.align = .CENTER;
+    node := begin_container(.HORIZONTAL, .TAB, style);
+
+    defer end_container(context.ui);
+
+    node.pointer = true;
+    node.on_click = options.on_select;
+    set_label(node, text);
+
+    look := scoped_new(Tab_Look);
+    look.active = active;
+    look.dirty = dirty;
+    bind(node, look, tab_look);
+
+    caption := label(text);
+
+    bind(caption, look, (look: *Tab_Look, caption: *Node) {
+        style := caption.text_style;
+        style.color = ifx read_flag(look.active) then theme().text else theme().text_muted;
+        set_text_style(caption, style);
+    });
+
+    if options.closable {
+        close := widget(.TEXT, .BUTTON, .{ padding_x = 3 });
+
+        set_label(close, "Close");
+        close.pointer = true;
+        close.on_click = options.on_close;
+
+        close_look := scoped_new(Tab_Look);
+        close_look.dirty = dirty;
+        bind(close, close_look, (look: *Tab_Look, close: *Node) {
+            dirty := read_flag(look.dirty);
+            set_text(close, ifx dirty then "●" else "×");
+
+            hot := interaction_of(close).hovered || dirty;
+            set_text_style(close, .{ size = theme().font_size, color = ifx hot then theme().text else theme().text_muted });
+        });
+    } else {
+        dot := widget(.TEXT, .TEXT, .{});
+
+        bind(dot, look, (look: *Tab_Look, dot: *Node) {
+            set_text(dot, ifx read_flag(look.dirty) then "●" else "");
+            set_text_style(dot, .{ size = theme().font_size, color = theme().text });
+        });
+    }
+
+    return node;
+}
+
 Text_Look :: struct {
     options: Text_Options;
 }
@@ -705,11 +882,13 @@ Button_Look :: struct {
 }
 
 List_Item_Look :: struct {
-    options: List_Item_Options;
+    selected: Flag;
+    indent: float;
 }
 
 Tab_Look :: struct {
-    options: Tab_Options;
+    active: Flag;
+    dirty: Flag;
 }
 
 Split_Look :: struct {
@@ -794,10 +973,10 @@ button_look :: (look: *Button_Look, node: *Node) {
 
 list_item_look :: (look: *List_Item_Look, node: *Node) {
     t := theme();
-    selected := read(look.options.selected);
+    selected := read_flag(look.selected);
 
     style: Node_Style;
-    style.padding_x = t.padding + look.options.indent;
+    style.padding_x = t.padding + look.indent;
     style.padding_y = 3;
     style.radius = 3;
 
@@ -814,7 +993,7 @@ list_item_look :: (look: *List_Item_Look, node: *Node) {
 
 tab_look :: (look: *Tab_Look, node: *Node) {
     t := theme();
-    active := read(look.options.active);
+    active := read_flag(look.active);
 
     style := node.style;
     style.background = ifx active then t.background else t.surface;

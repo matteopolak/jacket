@@ -3,6 +3,7 @@
 //! `textDocument/documentLink`, semantic tokens). The text-level work is in `docs`; this
 //! resolves link names through the type checker and renders for the client's format.
 use std::path::Path;
+use std::sync::Arc;
 
 use jaic::fxhash::HashMap;
 use jaic::ide::meta::IdeSignature;
@@ -451,7 +452,7 @@ impl Session {
     pub(crate) fn completion_documentation_in(
         &self,
         data: &CompletionData,
-        texts: &mut jaic::fxhash::HashMap<String, Option<String>>,
+        texts: &mut jaic::fxhash::HashMap<String, Option<Arc<str>>>,
     ) -> Option<String> {
         let document = DocumentUri::parse(&data.document).ok()?;
         let text = self.cached_source(&data.path, texts)?;
@@ -471,15 +472,15 @@ impl Session {
     fn cached_source<'t>(
         &self,
         path: &str,
-        texts: &'t mut jaic::fxhash::HashMap<String, Option<String>>,
-    ) -> Option<&'t str> {
+        texts: &'t mut jaic::fxhash::HashMap<String, Option<Arc<str>>>,
+    ) -> Option<&'t Arc<str>> {
         if !texts.contains_key(path) {
             let file = DocumentUri::from_path(Path::new(path)).ok()?;
 
-            texts.insert(path.to_owned(), self.source(&file));
+            texts.insert(path.to_owned(), self.source(&file).map(Arc::from));
         }
 
-        texts.get(path)?.as_deref()
+        texts.get(path)?.as_ref()
     }
 
     /// `detail` with the scope directive of the declaration a completion item stands for in
@@ -494,7 +495,7 @@ impl Session {
         &self,
         data: &CompletionData,
         detail: &str,
-        texts: &mut jaic::fxhash::HashMap<String, Option<String>>,
+        texts: &mut jaic::fxhash::HashMap<String, Option<Arc<str>>>,
     ) -> Option<String> {
         if detail.starts_with('#') {
             return None;

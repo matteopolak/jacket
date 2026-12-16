@@ -279,6 +279,39 @@ Inside jaic's part, the instructions are almost all in Cranelift's builder: `Cx:
 
 None of these is above 2.3%, and no change is made: the emit layer is thin, and the remaining cost is Cranelift's. The way to cut more is to hand it less to compile (fewer, smaller functions), which is front end and IR work.
 
+### What the lowered IR holds
+
+Counted on the finished `ir::Program` of the 20k-line synthetic (`benchgen.py --lines 20000 --seed 1`, 20,281 lines): 1,288 functions, 12,997 blocks, 164,724 instructions (8.1 per source line) and 17,223 `Loc` markers. By kind: 33,082 loads, 33,040 integer constants, 28,668 stores, 15,362 binary operations, 14,795 slot addresses, 11,972 pointer additions, 8,495 conversions, 5,867 global addresses, 4,459 compares, 3,764 calls, 3,394 copies. `hello` and the POSIX program have the same shape, 23.3 k instructions each, because the library code they load is most of it. What was wasted, before the changes below:
+
+| Waste | Count on the synthetic |
+| --- | ---: |
+| Integer constants defined again in the same function | 16,394 of 33,040 |
+| Loads right after a store to the same address | 3,443 of 33,082 |
+| Loads right after another load of the same address | 1,921 |
+| Blocks that only jump | 780 |
+| Jumps to a block with one predecessor | 2,090 |
+| Operations on constants only (foldable) | 867 |
+| Pure results nothing reads | 234 |
+| Slots that are only written | 1,084 of 15,176 |
+
+The written-only slots are named variables, which `ir::sink` leaves for the debugger, and the foldable operations and unread results are under 1% of the instructions, so they were left.
+
+What changed, as instructions of `-serial_parse -threads 1` (valgrind) for an executable build, before and after:
+
+| Program | Cranelift | LLVM |
+| --- | --- | --- |
+| hello | 379.95 M to 378.74 M (-0.32%) | 657.17 M to 655.12 M (-0.31%) |
+| 20k synthetic | 2,033.32 M to 2,001.11 M (-1.59%) | 3,567.08 M to 3,522.41 M (-1.25%) |
+| POSIX | 502.17 M to 500.16 M (-0.40%) | 780.80 M to 779.23 M (-0.20%) |
+
+- **A block defines each integer constant once** (`Builder::iconst`): a later request for the same class and value in the same block gets the first one. It remembers the last eight, so a lookup is a short scan, and it forgets them at a block change, since a block can be entered from elsewhere.
+- **A load right after a store reuses the stored value** (`Builder::load`): when the store went to the same address with the same class, and nothing that can write memory (another store, a copy, a zeroing, a call, an intrinsic) came between. The slot is still written, so the debugger sees it.
+- **The null-check analysis stops after one pass over a function without loops**: `NullChecks::new` walked the blocks a second time only to confirm the first, and so did its dominator step. It saves 5% of that function, 2.5 M instructions on the synthetic.
+
+The program the synthetic builds runs 1.2% fewer instructions with Cranelift (7.815 M to 7.722 M) and 1.4% with LLVM (5.883 M to 5.802 M), and prints the same checksum. The cost is on `-check`, which lowers bodies and gains nothing from smaller IR: +0.33% on hello (135.05 M to 135.50 M), +0.37% on the synthetic (579.70 M to 581.84 M) and +0.19% on POSIX, with 0.06% to 0.15% fewer allocated blocks. Not adopted: room for 32 values and four slots when a `Builder` is made, which raised blocks on all three programs (hello 92.8 k to 93.9 k) and moved instructions by less than 0.1% either way.
+
+Front-end allocation on the sema thread of the synthetic's `-check` (callgrind with a profile per thread) is 10.6% of its 391.8 M instructions, not 16 to 18%: `malloc` 4.7%, `realloc` 3.2%, `free` 2.7%. No site is above 0.15%: the largest are the `Vec` growth steps of `emit_call`, `entities_operand`, `check_proc_return`, `call_results` and `Builder::alloca` (each 0.1% to 0.15%), and `mark_defers` is 0.08%. Relocating a parsed file (`ast::relocate`) is 4.2 M instructions, 1.1% of the sema thread. None of these was changed.
+
 ## Measuring and changing
 
 - Measure with `jaic x.jai -exe out -timings_raw` on an idle machine, five or more warm runs, alternating the old and new compiler and comparing medians. `PYTHONPATH=tools python3 tools/bench/main.py compile` runs corpus projects and `benchmarks/compile/` ([benchmarks](../tools/benchmarks.md)); `tools/benchgen.py --lines 600000 --files 120 --seed 1` makes a large generated program.

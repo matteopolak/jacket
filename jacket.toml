@@ -340,7 +340,8 @@ modules = [
     "stdlib/File", "stdlib/File_Utilities", "stdlib/File_Watcher", "stdlib/Process",
     "stdlib/System", "stdlib/Clipboard", "stdlib/Command_Line", "stdlib/Simple_Package",
     "stdlib/Extensions/Args", "stdlib/Extensions/Environment", "stdlib/Extensions/Assets", "stdlib/Extensions/Pty",
-    "stdlib/Extensions/Simple_Package", "stdlib/Extensions/File_Map",
+    "stdlib/Extensions/Simple_Package", "stdlib/Extensions/File_Map", "stdlib/Extensions/File_Ops",
+    "stdlib/Extensions/Directory_List",
 ]
 
 [[doc.group]]
@@ -364,7 +365,7 @@ modules = [
     "stdlib/GL", "stdlib/Simp", "stdlib/GetRect", "stdlib/GetRect_LeftHanded",
     "stdlib/Window_Creation", "stdlib/Window_Type", "stdlib/Input", "stdlib/Keymap",
     "stdlib/Gamepad", "stdlib/Gamepad/SDL_Input_Map", "stdlib/Icon", "stdlib/Ico_File",
-    "stdlib/ImGui", "stdlib/SDL", "stdlib/Extensions/SDL3", "stdlib/Extensions/UI", "stdlib/Extensions/Desktop",
+    "stdlib/ImGui", "stdlib/SDL", "stdlib/Extensions/SDL3", "stdlib/Extensions/UI", "stdlib/Extensions/Desktop", "stdlib/Extensions/Android_App",
     "stdlib/Extensions/Image", "stdlib/Extensions/WebGPU", "stdlib/Extensions/Gltf", "stdlib/Extensions/Raylib",
 ]
 
@@ -379,7 +380,7 @@ modules = [
 name = "Compression and hashing"
 modules = [
     "stdlib/Crc", "stdlib/Hash", "stdlib/md5", "stdlib/xxHash", "stdlib/meow_hash", "stdlib/Extensions/Meow_Portable", "stdlib/lz4",
-    "stdlib/Extensions/Deflate", "stdlib/Extensions/Archive",
+    "stdlib/Extensions/Deflate", "stdlib/Extensions/Archive", "stdlib/Extensions/Md5",
 ]
 
 [[doc.group]]

@@ -419,6 +419,10 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | `geometry.py` | Write the expected values for the Extensions/Geometry tests, computed without the module. | - |
 | `linear.py` | Write the expected values for the Extensions/Linear tests, computed without the module. | - |
 | `noise.py` | Write the expected values for the Extensions/Noise tests, computed without the module. | - |
+| `spatial.py` | Write the expected values for the Extensions/Spatial tests, computed without the module. | - |
+| `tls.py` | Write the expected host name matching answers for the Extensions/Tls tests, computed without the module. | - |
+| `simd.py` | Write the expected values for the Extensions/SIMD tests, computed without the module. | - |
+| `word_boundary.py` | Write the expected values for the Basic S128 comparison test, computed without the module. | - |
 
 ## `time_conformance/`
 

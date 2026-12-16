@@ -4,8 +4,8 @@
 #import "Basic";
 
 #if OS == .ANDROID {
-    Android :: #import "Android"()(DEFINE_ANDROID_MAIN_AND_CALL_THIS = app_main);
-    App :: #import "Extensions/Android_App";
+    Android :: #import "Android";
+    App :: #import "Extensions/Android_App"(MAIN = app_main);
 
     app_main :: () {
         App.log_write(.INFO, "jai", "starting");

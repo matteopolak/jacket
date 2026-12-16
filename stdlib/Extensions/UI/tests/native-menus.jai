@@ -17,7 +17,7 @@
 
         expect(event.kind == .KEY);
         expect(event.key == cast(Key_Code) #char "S");
-        expect(primary(event.mods) && event.mods.shift);
+        expect(primary_held(event.mods) && event.mods.shift);
         send_menu_action(*ui, items, 999);
         expect_equal(ui.input.events.count, 1);
     } @test

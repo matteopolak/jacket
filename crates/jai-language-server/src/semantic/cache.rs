@@ -1017,7 +1017,6 @@ impl Cache {
                 && a.root == root
                 && a.dirs == dirs
                 && a.usable
-                && a.others.is_empty()
                 // Stopped before it was done: facts are missing that an edit might need.
                 && (!a.errors.is_empty() || a.complete);
 

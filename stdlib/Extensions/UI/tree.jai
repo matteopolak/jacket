@@ -2,7 +2,7 @@
 //
 // A widget is declared once, by a call in the app's build procedure or in a branch of `show` or
 // `each`. Its node lives until the scope it was made in is disposed. After that only bindings
-// (`bind`, `label_with`) and tracked paint and measure procedures run again, when a signal they
+// (`bind`, `label(data, proc)`) and tracked paint and measure procedures run again, when a signal they
 // read changes. See docs/stdlib/ui-reactive.md.
 
 // How a node lays out and paints.
@@ -156,7 +156,7 @@ Frame_Stats :: struct {
 // assert(ui.size.x == 640);
 // ```
 UI_State :: struct {
-    native_window: Window_Type; // valid only during run_app_with; zero for headless UIs
+    native_window: Window_Type; // valid only during run_app; zero for headless UIs
     ime_active: bool;
     ime_rect: UI_Rect; // focused editable caret in logical window points
     text: Text_System;
@@ -248,7 +248,7 @@ current_ui :: () -> *UI_State {
 free :: (ui: *UI_State) {
     if ui.initialized {
         push_ui(ui);
-        dispose(*ui.theme_cell);
+        dispose_cell(*ui.theme_cell);
         free(*ui.reactive);
         pop_ui();
     }
@@ -406,7 +406,7 @@ frame :: (ui: *UI_State) -> bool {
 // ```
 needs_frame :: (ui: *UI_State) -> bool {
     if ui.input.events.count > 0 || ui.layout_pending || ui.paint_pending || ui.text.atlas.full return true;
-    if ui.initialized && reactive_pending(*ui.reactive) return true;
+    if ui.initialized && pending(*ui.reactive) return true;
 
     wake := next_wake(ui);
     return wake > 0 && ui.now >= wake;
@@ -704,10 +704,10 @@ destroy_node :: (node: *Node) {
 
     if node.paint_dirty remove_value(*ui.dirty_paint, node);
 
-    if node.paint_watch dispose(node.paint_watch);
-    if node.measure_watch dispose(node.measure_watch);
+    if node.paint_watch dispose_cell(node.paint_watch);
+    if node.measure_watch dispose_cell(node.measure_watch);
 
-    dispose(*node.interaction);
+    dispose_cell(*node.interaction);
 
     free(node.text.data);
     free(node.label.data);

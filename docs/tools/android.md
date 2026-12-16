@@ -47,24 +47,24 @@ Use `jaic` directly for one library: `jaic -os android -cpu arm64 -shared -exe l
 jacket build --target android --bundle
 ```
 
-This also writes `target/out/android/<profile>/<name>.aab`, next to the APK, for stores that take a bundle. It holds one module, `base`, with the manifest, resources, assets and both libraries, laid out as the [bundle format](https://developer.android.com/guide/app-bundle/app-bundle-format) says. It needs `jarsigner` from a JDK (the same JDK that makes the debug key) and signs with the debug key. Upload a bundle signed with your own key to a store; this one is for testing the layout, with `bundletool` for example.
+This also writes `target/out/android/<profile>/<name>.aab`, next to the APK, for stores that take a bundle. It holds one module, `base`, with the manifest, resources, assets and both libraries, laid out as the [bundle format](https://developer.android.com/guide/app-bundle/app-bundle-format) says. It needs `jarsigner` from a JDK (the same JDK that makes the debug key) and signs with the debug key. Upload a bundle signed with your own key to a store; this one is for testing, with [`bundletool`](https://github.com/google/bundletool/releases): `bundletool validate --bundle=hello.aab` accepts it and `bundletool build-apks` makes a split for each CPU. The manifest carries `versionCode` 1 and `versionName` 1.0, which a bundle needs.
 
 `jacket check --target android` type-checks for Android (`-os android`) without an SDK or NDK.
 
 ## The program
 
-`stdlib/Android` starts a native activity. Import it with the procedure to run:
+`Extensions/Android_App` starts a native activity. Import it with the procedure to run:
 
 ```jai
 #import "Basic";
-Android :: #import "Android"()(DEFINE_ANDROID_MAIN_AND_CALL_THIS = app_main);
+App :: #import "Extensions/Android_App"(MAIN = app_main);
 
 app_main :: () {
-    Android.__android_log_write(cast(s32) Android.android_LogPriority.INFO, "jai", "hello");
+    App.log_write(.INFO, "jai", "hello");
 }
 ```
 
-The procedure runs on its own thread with a context and temporary storage. When it returns, the activity finishes. `print` and `log` write to logcat. `Extensions/Android_App` waits for the window, reads assets and writes to the log ([docs](../extensions/android-app.md)). A full sample is in `examples/android-hello`.
+The procedure runs on its own thread with a context and temporary storage. When it returns, the activity finishes. `print` and `log` write to logcat. It also waits for the window, reads assets and writes to the log ([docs](../extensions/android-app.md)); `Android` holds only the NDK bindings. A full sample is in `examples/android-hello`.
 
 ## Run
 

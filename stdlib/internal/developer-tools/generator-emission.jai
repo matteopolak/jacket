@@ -50,7 +50,11 @@ ge_comment_body :: (line: string) -> string {
 
     if begins_with(start, "/*") {
         line = slice(start, 2, start.count - 2);
-        if begins_with(line, "*") || begins_with(line, "!") line = slice(line, 1, line.count - 1);
+        if begins_with(line, "*") || begins_with(line, "!") {
+            line = slice(line, 1, line.count - 1);
+            // `/**<` and `/*!<` document the member before them.
+            if begins_with(line, "<") line = slice(line, 1, line.count - 1);
+        }
     } else if begins_with(start, "//") {
         line = slice(start, 2, start.count - 2);
         if begins_with(line, "/") || begins_with(line, "!") line = slice(line, 1, line.count - 1);
@@ -251,6 +255,99 @@ ge_set_comment_subject :: (name: string, enumeration: *Enum = null) {
 
     generator.comment_subject = name;
     generator.comment_enum = enumeration;
+}
+
+// The lines of `comment` that start with a tag whose text follows the parameters: `\return`, `\retval`, `\throws`, `\sa`.
+ge_is_closing_tag :: (line: string) -> bool {
+    text := trim(ge_comment_body(line));
+    if text.count < 2 || (text[0] != #char "\\" && text[0] != #char "@") return false;
+
+    word, _ := ge_split_word(slice(text, 1, text.count - 1));
+    word = to_lower_copy(word);
+
+    return word == "return" || word == "returns" || word == "result" || word == "retval" || word == "throw" || word == "throws" || word == "exception" || word == "sa" || word == "see";
+}
+
+// `comment`, the comment above a function, with a `\param` line for each parameter that has a comment of its own
+// (`int v /**< [in] the value */`). The lines go before the first `\return` or the like, or at the end.
+ge_with_parameter_comments :: (comment: Notes.Note, function: *Function) -> Notes.Note {
+    if !function || !function.type || !function.type.type_of_function return comment;
+
+    lines: [..] string;
+    lines.allocator = temp;
+
+    for argument: function.type.type_of_function.arguments {
+        if !argument || !argument.comment.text.count continue;
+
+        words: String_Builder;
+        words.allocator = temp;
+
+        for line: split(argument.comment.text, "\n") {
+            body := trim(ge_comment_body(line));
+            if !body.count continue;
+
+            if builder_string_length(*words) append(*words, " ");
+            append(*words, body);
+        }
+
+        described := builder_to_string(*words);
+        if !described.count continue;
+
+        direction := "";
+
+        if begins_with(described, "[") {
+            close := find_index_from_left(described, #char "]");
+
+            if close > 0 {
+                direction = slice(described, 0, close + 1);
+                described = trim_left(slice(described, close + 1, described.count - close - 1));
+            }
+        }
+
+        name := ifx argument.output_name.count then argument.output_name else argument.name;
+
+        array_add(*lines, tprint("\\param% % %", direction, name, described));
+    }
+
+    if !lines.count return comment;
+
+    existing := split(comment.text, "\n");
+    insert := existing.count;
+
+    for line, index: existing {
+        if ge_is_closing_tag(line) {
+            insert = index;
+            break;
+        }
+    }
+
+    // The end of a `/** ... */` block is its last line: the lines go in front of it.
+    if insert == existing.count && existing.count && trim(existing[existing.count - 1]) == "*/" insert -= 1;
+
+    result: String_Builder;
+    result.allocator = temp;
+
+    for 0..insert - 1 {
+        append(*result, existing[it]);
+        append(*result, "\n");
+    }
+
+    for lines {
+        append(*result, "// ");
+        append(*result, it);
+        append(*result, "\n");
+    }
+
+    for insert..existing.count - 1 {
+        append(*result, existing[it]);
+        if it + 1 < existing.count append(*result, "\n");
+    }
+
+    merged := comment;
+    merged.text = builder_to_string(*result);
+    if merged.location.line == 0 merged.location.line = 1;
+
+    return merged;
 }
 
 ge_prefix_comment :: (builder: *String_Builder, comment: Notes.Note, indent: bool) {

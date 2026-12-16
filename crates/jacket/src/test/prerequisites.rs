@@ -48,7 +48,7 @@ struct Setup {
 /// others are skipped once it has run, [`prepare_with`]), but each is checked for the files its
 /// tests read. A test of a new generated directory needs an entry here; the test
 /// `every_generated_directory_the_stdlib_tests_read_has_a_setup` finds a missing one.
-const SETUPS: [Setup; 13] = [
+const SETUPS: [Setup; 17] = [
     Setup {
         what: "the fixture data",
         script: "tools/portable/build_portable.py",
@@ -120,6 +120,26 @@ const SETUPS: [Setup; 13] = [
         before_build: true,
     },
     Setup {
+        what: "the Tls host name conformance data",
+        script: "tools/stdlib_conformance/tls.py",
+        args: &[],
+        mentions: &["tls-conformance/"],
+        below: None,
+        under: Under::Output,
+        outputs: &["tls-conformance/expected.jai"],
+        before_build: true,
+    },
+    Setup {
+        what: "the Spatial conformance data",
+        script: "tools/stdlib_conformance/spatial.py",
+        args: &[],
+        mentions: &["spatial-conformance/"],
+        below: None,
+        under: Under::Output,
+        outputs: &["spatial-conformance/expected.jai"],
+        before_build: true,
+    },
+    Setup {
         what: "the Noise conformance data",
         script: "tools/stdlib_conformance/noise.py",
         args: &[],
@@ -127,6 +147,26 @@ const SETUPS: [Setup; 13] = [
         below: None,
         under: Under::Output,
         outputs: &["noise-conformance/expected.jai"],
+        before_build: true,
+    },
+    Setup {
+        what: "the SIMD conformance data",
+        script: "tools/stdlib_conformance/simd.py",
+        args: &[],
+        mentions: &["simd-conformance/"],
+        below: None,
+        under: Under::Output,
+        outputs: &["simd-conformance/expected.jai"],
+        before_build: true,
+    },
+    Setup {
+        what: "the Basic word boundary comparison cases",
+        script: "tools/stdlib_conformance/word_boundary.py",
+        args: &[],
+        mentions: &["word-boundary-conformance/"],
+        below: None,
+        under: Under::Output,
+        outputs: &["word-boundary-conformance/expected.jai"],
         before_build: true,
     },
     Setup {
@@ -199,6 +239,18 @@ pub(super) fn output_override(root: &Path) -> Option<PathBuf> {
     jacket_config::env::output_dir_below(root, jacket_config::env::OUTPUT_DIR.os())
 }
 
+/// Whether `output` exists and was written after `script` last changed. A script whose time cannot
+/// be read does not make the output stale.
+fn is_newer_than(output: &Path, script: &Path) -> bool {
+    let Ok(written) = std::fs::metadata(output).and_then(|m| m.modified()) else {
+        return false;
+    };
+
+    std::fs::metadata(script)
+        .and_then(|m| m.modified())
+        .map_or(true, |changed| written >= changed)
+}
+
 /// `source` with its comments dropped, as jaic's lexer finds them (block comments nest, and a
 /// `//` inside a string is not one).
 fn without_comments(source: &str) -> String {
@@ -226,32 +278,37 @@ impl Setup {
                 .is_some_and(|dir| file.starts_with(stdlib.join(dir)))
     }
 
-    /// Whether every output is there, below the output directory `output` or the checkout `root`.
+    /// Whether every output is there, below the output directory `output` or the checkout `root`,
+    /// and, for generated data, no older than its script: a script that changed is run again.
     fn built(&self, root: &Path, output: &Path) -> bool {
         let base = match self.under {
             Under::Output => output,
             Under::Checkout => root,
         };
 
-        self.outputs
-            .iter()
-            .all(|file| match file.strip_suffix('*') {
-                Some(prefix) => {
-                    let path = base.join(prefix);
-                    let (Some(folder), Some(stem)) = (path.parent(), path.file_name()) else {
-                        return false;
-                    };
+        self.outputs.iter().all(|file| {
+            if let Some(prefix) = file.strip_suffix('*') {
+                let path = base.join(prefix);
+                let (Some(folder), Some(stem)) = (path.parent(), path.file_name()) else {
+                    return false;
+                };
 
-                    std::fs::read_dir(folder).is_ok_and(|entries| {
-                        entries.flatten().any(|e| {
-                            e.file_name()
-                                .to_string_lossy()
-                                .starts_with(&*stem.to_string_lossy())
-                        })
+                std::fs::read_dir(folder).is_ok_and(|entries| {
+                    entries.flatten().any(|e| {
+                        e.file_name()
+                            .to_string_lossy()
+                            .starts_with(&*stem.to_string_lossy())
                     })
+                })
+            } else {
+                let path = base.join(file);
+
+                match self.under {
+                    Under::Output => is_newer_than(&path, &root.join(self.script)),
+                    Under::Checkout => path.exists(),
                 }
-                None => base.join(file).exists(),
-            })
+            }
+        })
     }
 }
 
@@ -746,6 +803,37 @@ mod tests {
             ["mbedtls", "debug-native/developer_tools_debug"]
         );
         assert!(missing_libraries("library 'x' is fine").is_empty());
+    }
+
+    #[test]
+    fn generated_data_older_than_its_script_is_built_again() {
+        let root = std::env::temp_dir().join(format!("jacket-stale-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let output = root.join("target");
+        let setup = SETUPS
+            .iter()
+            .find(|s| s.script == "tools/stdlib_conformance/tls.py")
+            .unwrap();
+        let script = root.join(setup.script);
+        let data = output.join("tls-conformance/expected.jai");
+
+        std::fs::create_dir_all(script.parent().unwrap()).unwrap();
+        std::fs::create_dir_all(data.parent().unwrap()).unwrap();
+        std::fs::write(&data, "").unwrap();
+        std::fs::write(&script, "").unwrap();
+        let old = std::time::SystemTime::now() - std::time::Duration::from_secs(60);
+
+        std::fs::File::options()
+            .write(true)
+            .open(&data)
+            .unwrap()
+            .set_modified(old)
+            .unwrap();
+
+        assert!(!setup.built(&root, &output));
+        std::fs::write(&data, "x").unwrap();
+        assert!(setup.built(&root, &output));
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     #[test]

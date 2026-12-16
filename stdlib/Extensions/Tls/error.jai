@@ -34,7 +34,7 @@ Tls_Error :: struct {
     // For IO, and the closest `Io_Error` for the other kinds that end a read or write.
     io: Io.Io_Error;
     code: s32;
-    // For VERIFY with mbedTLS's own verification: its result bits (`X509_BADCERT_*`), else 0.
+    // For VERIFY with mbedTLS's own verification: its result bits (`MBEDTLS_X509_BADCERT_*`), else 0.
     verify_flags: u32;
     // For a fatal alert the peer sent: its description number (RFC 8446, section 6; `alert_name`
     // spells it), else 0.
@@ -178,7 +178,7 @@ from_library :: (kind: Tls_Error_Kind, code: s32) -> Tls_Error {
 from_stream :: (stream: *Tls_Stream, kind: Tls_Error_Kind, code: s32) -> Tls_Error {
     error := from_library(kind, code);
 
-    if code == ERR_SSL_FATAL_ALERT_MESSAGE {
+    if code == MBEDTLS_ERR_SSL_FATAL_ALERT_MESSAGE {
         alert := jai_tls_ssl_alert(stream.ssl);
 
         if alert > 0 {

@@ -103,3 +103,5 @@ main :: () {
     // Inside an enum, a macro is named in code: the doc of a value does not find it.
     assert(contains(text, "// Below `LINK_LIMIT`, which is a macro.\n FIRST ::"), "a macro in an enum value's comment is code");
 }
+
+//= exit 0

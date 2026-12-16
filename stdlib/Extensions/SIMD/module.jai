@@ -274,15 +274,26 @@ max :: inline (a: Vector($T, $N), b: Vector(T, N)) -> Vector(T, N) {
     return result;
 }
 
-// The absolute value of each lane. The most negative integer stays itself, as it has no
-// positive counterpart.
+// The absolute value of each lane: for floats the lane with its sign bit cleared, so -0 gives +0.
+// The most negative integer stays itself, as it has no positive counterpart.
 abs :: inline (a: Vector($T, $N)) -> Vector(T, N) #no_aoc #modify {
     return is_signed_or_float(T), "abs needs signed or float lanes";
 } {
     result: Vector(T, N) = ---;
 
     #if is_float(T) {
-        for 0..N - 1 result.lanes[it] = ifx a.lanes[it] < 0 then -a.lanes[it] else a.lanes[it];
+        // Clearing the sign bit is IEEE 754's abs: -0 becomes +0, which a comparison with 0 would miss.
+        for 0..N - 1 {
+            result.lanes[it] = a.lanes[it];
+
+            #if size_of(T) == 4 {
+                bits := cast(*u32) *result.lanes[it];
+                bits.* = bits.* & 0x7FFF_FFFF;
+            } else {
+                bits := cast(*u64) *result.lanes[it];
+                bits.* = bits.* & 0x7FFF_FFFF_FFFF_FFFF;
+            }
+        }
     } else {
         for 0..N - 1 result.lanes[it] = ifx a.lanes[it] < 0 then 0 - a.lanes[it] else a.lanes[it];
     }

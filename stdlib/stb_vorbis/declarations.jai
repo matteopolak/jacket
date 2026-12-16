@@ -145,12 +145,21 @@ stb_vorbis_stream_length_in_seconds :: (f: *stb_vorbis) -> float32 #c_call #fore
 stb_vorbis_get_frame_float :: (f: *stb_vorbis, channels: *s32, output: ***float32) -> s32 #c_call #foreign libstb_vorbis;
 stb_vorbis_get_frame_short_interleaved :: (f: *stb_vorbis, num_c: s32, buffer: *s16, num_shorts: s32) -> s32 #c_call #foreign libstb_vorbis;
 stb_vorbis_get_frame_short :: (f: *stb_vorbis, num_c: s32, buffer: **s16, num_samples: s32) -> s32 #c_call #foreign libstb_vorbis;
-// Channel coercion rules: Let M be the number of channels requested, and N the number of channels
-// present, and Cn be the nth channel; let stereo L be the sum of all L and center channels, and
-// stereo R be the sum of all R and center channels (channel assignment from the vorbis spec). M N
-// output 1 k sum(Ck) for all k 2 * stereo L, stereo R k l k > l, the first l channels, then 0s k l
-// k <= l, the first k channels Note that this is not _good_ surround etc. mixing at all! It's just
-// so you get something useful.
+// Channel coercion rules:
+//
+// ```text
+// Let M be the number of channels requested, and N the number of channels present,
+// and Cn be the nth channel; let stereo L be the sum of all L and center channels,
+// and stereo R be the sum of all R and center channels (channel assignment from the
+// vorbis spec).
+//     M    N       output
+//     1    k      sum(Ck) for all k
+//     2    *      stereo L, stereo R
+//     k    l      k > l, the first l channels, then 0s
+//     k    l      k <= l, the first k channels
+// Note that this is not _good_ surround etc. mixing at all! It's just so
+// you get something useful.
+// ```
 stb_vorbis_get_samples_float_interleaved :: (f: *stb_vorbis, channels: s32, buffer: *float32, num_floats: s32) -> s32 #c_call #foreign libstb_vorbis;
 stb_vorbis_get_samples_float :: (f: *stb_vorbis, channels: s32, buffer: **float32, num_samples: s32) -> s32 #c_call #foreign libstb_vorbis;
 stb_vorbis_get_samples_short_interleaved :: (f: *stb_vorbis, channels: s32, buffer: *s16, num_shorts: s32) -> s32 #c_call #foreign libstb_vorbis;

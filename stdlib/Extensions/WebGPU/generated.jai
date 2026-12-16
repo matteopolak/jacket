@@ -704,10 +704,8 @@ WGPUSurfaceCapabilities :: struct {
     presentModes: *WGPUPresentMode;
     // Array count for `alphaModes`. The `INIT` macro sets this to 0.
     alphaModeCount: u64;
-    // A list of supported [WGPUCompositeAlphaMode] values.
-    //
-    // `WGPUCompositeAlphaMode_Auto` will be an alias for the first element and will never be present
-    // in this array.
+    // A list of supported [WGPUCompositeAlphaMode] values. `WGPUCompositeAlphaMode_Auto` will be an
+    // alias for the first element and will never be present in this array.
     //
     // The `INIT` macro sets this to `NULL`.
     alphaModes: *WGPUCompositeAlphaMode;
@@ -1206,9 +1204,7 @@ WGPULimits :: struct {
 // Default values can be set using `WGPU_RENDER_PASS_COLOR_ATTACHMENT_INIT` as initializer.
 WGPURenderPassColorAttachment :: struct {
     nextInChain: *WGPUChainedStruct #align 8;
-    // If `NULL`, indicates a hole in the parent
-    //
-    // `WGPURenderPassDescriptor::colorAttachments` array.
+    // If `NULL`, indicates a hole in the parent `WGPURenderPassDescriptor::colorAttachments` array.
     //
     // The `INIT` macro sets this to `NULL`.
     view: WGPUTextureView;
@@ -2853,10 +2849,8 @@ WGPUDeviceLostCallback :: #type (device: *WGPUDevice, reason: WGPUDeviceLostReas
 //   If the `status` is not `WGPUPopErrorScopeStatus_Success`, this is `WGPUErrorType_NoError`.
 //
 // - message: If the `status` is not `WGPUPopErrorScopeStatus_Success` **or** the `type` is not
-//   `WGPUErrorType_NoError`, this is a non-empty
-//
-// `LocalizableHumanReadableMessageString`; otherwise, this is an empty string. This parameter is
-// `PassedWithoutOwnership`.
+//   `WGPUErrorType_NoError`, this is a non-empty `LocalizableHumanReadableMessageString`;
+//   otherwise, this is an empty string. This parameter is `PassedWithoutOwnership`.
 WGPUPopErrorScopeCallback :: #type (status: WGPUPopErrorScopeStatus, type: WGPUErrorType, message: WGPUStringView, userdata1: *void, userdata2: *void) -> void #c_call;
 // See also `CallbackError`.
 //

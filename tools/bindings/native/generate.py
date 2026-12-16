@@ -11,6 +11,7 @@ Usage: PYTHONPATH=tools python3 tools/bindings/native/generate.py [--module M]..
 
 import argparse
 import concurrent.futures
+import difflib
 import hashlib
 import io
 import json
@@ -66,6 +67,7 @@ MODULES = {
     'rpmalloc': ['rpmalloc'],
     'lz4': ['lz4'],
     'xxHash': ['xxhash070'],
+    'mbedtls': ['mbedtls'],
     'stb_image': ['stb'],
     'stb_image_resize': ['stb'],
     'stb_image_write': ['stb'],
@@ -184,6 +186,29 @@ MERGED = {'SDL3'}
 
 # The C source of the wrappers for what a `MERGED` module's headers define `static`, which its native library is built with.
 WRAPPERS = {'SDL3': 'tools/native/sdl3/inline.c'}
+
+# Modules that read a header of this repository besides their pinned ones (named `@repo/...`).
+REPO_HEADERS = {'mbedtls'}
+
+# The Linux CPUs `Extensions/Tls` runs on (mbedTLS has no 32-bit build). One `declarations.jai` serves every system and
+# CPU, so the generator also reads the library's headers for each of them and stops when a reading differs from the
+# host's: a layout that depends on the system would need a file of its own.
+MBEDTLS_LINUX_CPUS = ('x64', 'arm64', 'powerpc64', 's390x')
+
+
+def layout_readings(windows):
+    """How `mbedtls` is read besides the host: (name, system, clang arguments, sysroot)."""
+    readings = [('macos-x64', 'OS', [macos_target('x86_64')], None),
+                ('windows-x64', 'Operating_System_Tag.WINDOWS', windows, None),
+                ('windows-arm64', 'Operating_System_Tag.WINDOWS',
+                 ['--target=aarch64-w64-mingw32' if a.startswith('--target=') else a for a in windows], None)]
+    for cpu in MBEDTLS_LINUX_CPUS:
+        triple, multiarch, defines = LINUX_CPUS[cpu]
+        root = debian_sysroot(MANIFEST.pin('debian_sysroot'), cpu, multiarch)
+        readings.append((f'linux-{cpu}', 'Operating_System_Tag.LINUX',
+                         [f'--target={triple}', '-nostdlibinc', f'-isystem{root / "usr/include"}', *defines], root))
+    return readings
+
 
 # The parts of the GL module's declarations that gl_procedures.py merges into `GL`'s own output.
 GL_PARTS = {'GL_WGL', 'GL_GLX'}
@@ -557,7 +582,7 @@ def generate(module, jaic, jaifmt, scratch, system, clang_arguments, aftermath, 
         folders.append(f'{pin}={folder}')
     if module in HOST_SDK:
         folders.append('sdk=' + macos_sdk())
-    if module in MERGED:
+    if module in MERGED or module in REPO_HEADERS:
         # The wrappers of the module's macros are a C file of the repository, read as a header.
         folders.append(f'repo={ROOT}')
     if sdk:
@@ -732,7 +757,7 @@ def main():
     require_pinned_libclang()
     stale = []
     modules = args.module or [m for m in MODULES if m not in GL_PARTS]
-    windows = windows_arguments() if (WINDOWS | WINDOWS_ONLY | MERGED | {'GL', 'SDL_syswm'}).intersection(modules) else []
+    windows = windows_arguments() if (WINDOWS | WINDOWS_ONLY | MERGED | {'GL', 'SDL_syswm', 'mbedtls'}).intersection(modules) else []
     with tempfile.TemporaryDirectory() as scratch:
         for module in modules:
             if module == 'nvidia_aftermath' and not args.aftermath_sdk:
@@ -816,6 +841,9 @@ def main():
                            ('declarations/syswm-windows.jai', 'Operating_System_Tag.WINDOWS',
                             [*windows, '-DSDL_VIDEO_DRIVER_WINDOWS'])]
                 sysroots['declarations/syswm-linux.jai'] = root
+            if module == 'mbedtls':
+                folder = 'internal/bindings/mbedtls'
+                outputs = [('module.jai', 'OS', [macos_target()] if sys.platform == 'darwin' else [])]
             if module == 'rpmalloc':
                 folder = 'internal/bindings/rpmalloc-sdk'
                 outputs = [('module.jai', 'OS', [])]
@@ -875,6 +903,13 @@ def main():
                 parts = {}
                 text = generate(module, jaic, jaifmt, Path(scratch), system, clang_arguments, args.aftermath_sdk,
                                 sdk=sysroots.get(name), parts=parts)
+                if module == 'mbedtls':
+                    for reading, other_system, arguments, root in layout_readings(windows):
+                        other = generate(module, jaic, jaifmt, Path(scratch), other_system, arguments, None, sdk=root)
+                        if other != text:
+                            difference = list(difflib.unified_diff(text.splitlines(), other.splitlines(), 'host', reading, lineterm='', n=0))
+                            sys.exit(f'{module}: the headers read for {reading} give other declarations than the host\'s, so a layout '
+                                     'depends on the system and each system needs a file of its own:\n' + '\n'.join(difference[:40]))
                 if module == 'rpmalloc':
                     text = subprocess.run([str(jaifmt), '--stdin', '--config', str(ROOT / 'jacket.toml')],
                                           input=rpmalloc_profiles.sdk_module(text), capture_output=True, text=True,

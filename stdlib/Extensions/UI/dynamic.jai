@@ -2,7 +2,7 @@
 //
 // A binding is an effect. Whatever it reads with `get` it depends on, so only the property it sets
 // is updated when a signal changes. `show` and `each` run their branches and rows once, inside
-// scopes of their own, and dispose them when the condition flips or the key goes away.
+// scopes of their own, and free them when the condition flips or the key goes away.
 
 // Run `proc(data, node)` as an effect: it runs now and again whenever a signal or memo it read
 // changes. It sets what depends on those signals with the node setters (`set_text`, `set_style`,
@@ -21,7 +21,7 @@
 // }
 // page: Page;
 // mount(*ui, *page, (p: *Page) {
-//     p.title = create_signal("Home");
+//     p.title = signal("Home");
 //     node := label("");
 //     bind(node, p, (p: *Page, node: *Node) {
 //         set_text(node, get(p.title));
@@ -39,44 +39,8 @@ bind :: (node: *Node, data: *$D, proc: (*D, *Node)) {
     b.data = data;
     b.proc = cast((data: *void, node: *Node)) proc;
 
-    create_effect(b, (b: *Bind) {
+    effect(b, (b: *Bind) {
         b.proc(b.data, b.node);
-    });
-}
-
-// Bind the node's text to `text(data)`: the node's text and label are replaced when a signal the
-// procedure reads changes. `label_with` is a label made with this.
-//
-// - node: a text node.
-// - data: passed to `text`.
-// - text: returns the new text. The node copies it.
-//
-// ```jai
-// ui := headless();
-// defer free(*ui);
-// Page :: struct {
-//     n: *Signal(int);
-// }
-// page: Page;
-// mount(*ui, *page, (p: *Page) {
-//     p.n = create_signal(1);
-//     bind_text(button("Count"), p, (p: *Page) -> string {
-//         return tprint("Count %", get(p.n));
-//     });
-// });
-// frame(*ui);
-// assert(find_role(*ui, .BUTTON).text == "Count 1");
-// ```
-bind_text :: (node: *Node, data: *$D, text: (*D) -> string) {
-    b := scoped_new(Text_Bind);
-    b.node = node;
-    b.data = data;
-    b.text = cast((data: *void) -> string) text;
-
-    create_effect(b, (b: *Text_Bind) {
-        text := b.text(b.data);
-        set_text(b.node, text);
-        set_label(b.node, text);
     });
 }
 
@@ -98,7 +62,7 @@ bind_text :: (node: *Node, data: *$D, text: (*D) -> string) {
 // }
 // page: Page;
 // mount(*ui, *page, (p: *Page) {
-//     p.signed_in = create_signal(false);
+//     p.signed_in = signal(false);
 //     show(p, (p: *Page) -> bool {
 //         return get(p.signed_in);
 //     },
@@ -122,11 +86,11 @@ show :: (data: *$D, condition: (*D) -> bool, when_true: (*D), when_false: (*D) =
     s.when_true = cast((data: *void)) when_true;
     s.when_false = cast((data: *void)) when_false;
     s.fragment = widget(.FRAGMENT, .GROUP, .{});
-    s.wanted = create_memo(s, (s: *Show) -> bool {
+    s.wanted = memo(s, (s: *Show) -> bool {
         return s.condition(s.data);
     });
 
-    create_effect(s, (s: *Show) {
+    effect(s, (s: *Show) {
         branch := ifx get(s.wanted) then s.when_true else s.when_false;
 
         if branch build_in(s.fragment, s.data, branch);
@@ -167,7 +131,7 @@ Each_Item :: struct {
 // array_add(*page.ids, 10);
 // array_add(*page.ids, 20);
 // mount(*ui, *page, (p: *Page) {
-//     p.version = create_signal(0);
+//     p.version = signal(0);
 //     each(p, (p: *Page) -> int {
 //         get(p.version);
 //         return p.ids.count;
@@ -193,7 +157,7 @@ each :: (data: *$D, count: (*D) -> int, key: (*D, int) -> u64, row: (*D, *Each_I
     e.key = cast((data: *void, index: int) -> u64) key;
     e.row = cast((data: *void, item: *Each_Item)) row;
     e.fragment = widget(.FRAGMENT, .GROUP, .{});
-    e.holder = create_scope();
+    e.holder = scope();
 
     erased: *void = e;
 
@@ -203,9 +167,9 @@ each :: (data: *$D, count: (*D) -> int, key: (*D, int) -> u64, row: (*D, *Each_I
         array_free(e.rows);
     });
 
-    enter_scope(e.holder);
-    create_effect(e, each_update);
-    leave_scope();
+    push_scope(e.holder);
+    effect(e, each_update);
+    pop_scope();
 }
 
 #scope_module
@@ -214,12 +178,6 @@ Bind :: struct {
     node: *Node;
     data: *void;
     proc: (data: *void, node: *Node);
-}
-
-Text_Bind :: struct {
-    node: *Node;
-    data: *void;
-    text: (data: *void) -> string;
 }
 
 Show :: struct {
@@ -297,7 +255,7 @@ each_update :: (e: *Each) {
     for e.rows {
         if it.claimed continue;
 
-        dispose(it.scope);
+        free(it.scope);
         free(it);
     }
 
@@ -315,14 +273,14 @@ build_row :: (e: *Each, key: u64, index: int) -> *Each_Row {
     row := New(Each_Row);
     row.item.key = key;
 
-    enter_scope(e.holder);
-    row.scope = create_scope();
-    leave_scope();
+    push_scope(e.holder);
+    row.scope = scope();
+    pop_scope();
 
-    enter_scope(row.scope);
-    defer leave_scope();
+    push_scope(row.scope);
+    defer pop_scope();
 
-    row.item.index = create_signal(index);
+    row.item.index = signal(index);
 
     ui := context.ui;
 

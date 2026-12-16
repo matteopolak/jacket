@@ -138,7 +138,10 @@
 
 #scope_module
 
-#load "bindings.jai";
+// The mbedTLS declarations, generated from its headers, and the glue the library is built with.
+#import "internal/bindings/mbedtls";
+
+#assert(size_of(*void) == 8, "Extensions/Tls binds mbedTLS, which has no 32-bit build");
 
 #if OS == .MACOS {
     #load "trust_macos.jai";

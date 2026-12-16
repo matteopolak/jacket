@@ -11,8 +11,8 @@
 // defer pop_reactive();
 // defer free(*reactive);
 //
-// count := create_signal(1);
-// double := create_memo(count, (c: *Signal(int)) -> int {
+// count := signal(1);
+// double := memo(count, (c: *Signal(int)) -> int {
 //     return get(c) * 2;
 // });
 // assert(get(double) == 2);
@@ -41,7 +41,7 @@ Reactive_Error :: struct {
 // reactive: Reactive;
 // reactive.quiet = true; // do not log reported errors
 // push_reactive(*reactive);
-// signal := create_signal(0);
+// count := signal(0);
 // pop_reactive();
 // free(*reactive);
 // ```
@@ -52,7 +52,7 @@ Reactive :: struct {
     root: Cell;
     current: *Cell; // the computation whose reads are being tracked
     owner: *Cell; // the scope that owns what is created now
-    owners: [..] *Cell; // `enter_scope` stack
+    owners: [..] *Cell; // `push_scope` stack
     stack: [..] *Cell; // computations running, outermost first
     queue: [..] *Cell; // stale effects, shallowest first
     errors: [..] Reactive_Error;
@@ -64,14 +64,14 @@ Reactive :: struct {
 
 #add_context reactive: *Reactive;
 
-// A value that can change. Make one with `create_signal`.
+// A value that can change. Make one with `signal`.
 Signal :: struct(T: Type) {
     using cell: Cell;
     value: T;
 }
 
 // A value derived from other values, computed when read and only if an input changed. Make one with
-// `create_memo`.
+// `memo`.
 Memo :: struct(T: Type) {
     using cell: Cell;
     value: T;
@@ -79,14 +79,14 @@ Memo :: struct(T: Type) {
     data: *void;
 }
 
-// A procedure that runs again when what it read changes. Make one with `create_effect`.
+// A procedure that runs again when what it read changes. Make one with `effect`.
 Effect :: struct {
     using cell: Cell;
     fn: (data: *void);
     data: *void;
 }
 
-// Owns what is created while it is current. Make one with `create_scope`.
+// Owns what is created while it is current. Make one with `scope`.
 Scope :: struct {
     using cell: Cell;
 }
@@ -94,7 +94,7 @@ Scope :: struct {
 // How many times one `Reactive` or UI can be pushed while it is already pushed.
 PUSH_DEPTH :: 16;
 
-// Make `reactive` the one that `create_signal` and the rest use, until `pop_reactive`.
+// Make `reactive` the one that `signal` and the rest use, until `pop_reactive`.
 //
 // ```jai
 // reactive: Reactive;
@@ -122,7 +122,7 @@ pop_reactive :: () {
 // ```jai
 // reactive: Reactive;
 // push_reactive(*reactive);
-// create_signal(1);
+// signal(1);
 // pop_reactive();
 // free(*reactive);
 // ```
@@ -159,14 +159,14 @@ free :: (reactive: *Reactive) {
 // defer pop_reactive();
 // defer free(*reactive);
 //
-// label := create_signal("one");
+// label := signal("one");
 // set(label, "two");
 // assert(get(label) == "two");
 // ```
-create_signal :: (value: $T, name: string = "") -> *Signal(T) {
+signal :: (value: $T, name: string = "") -> *Signal(T) {
     r := context.reactive;
 
-    assert(r != null, "create_signal needs a current Reactive: call push_reactive first");
+    assert(r != null, "signal needs a current Reactive: call push_reactive first");
 
     s := New(Signal(T));
 
@@ -203,7 +203,7 @@ peek :: (s: *Signal($T)) -> T {
 // defer pop_reactive();
 // defer free(*reactive);
 //
-// n := create_signal(1);
+// n := signal(1);
 // set(n, 2);
 // assert(peek(n) == 2);
 // ```
@@ -236,22 +236,22 @@ set :: (s: *Signal($T), value: T) {
 // defer pop_reactive();
 // defer free(*reactive);
 //
-// a := create_signal(2);
-// b := create_signal(3);
+// a := signal(2);
+// b := signal(3);
 // Pair :: struct {
 //     a: *Signal(int);
 //     b: *Signal(int);
 // }
 // pair := Pair.{ a, b };
-// sum := create_memo(*pair, (p: *Pair) -> int {
+// sum := memo(*pair, (p: *Pair) -> int {
 //     return get(p.a) + get(p.b);
 // });
 // assert(get(sum) == 5);
 // ```
-create_memo :: (data: *$D, fn: (*D) -> $T, name: string = "") -> *Memo(T) {
+memo :: (data: *$D, fn: (*D) -> $T, name: string = "") -> *Memo(T) {
     r := context.reactive;
 
-    assert(r != null, "create_memo needs a current Reactive: call push_reactive first");
+    assert(r != null, "memo needs a current Reactive: call push_reactive first");
 
     m := New(Memo(T));
 
@@ -309,24 +309,24 @@ peek :: (m: *Memo($T)) -> T {
 // defer pop_reactive();
 // defer free(*reactive);
 //
-// n := create_signal(0);
+// n := signal(0);
 // seen := 0;
 // Watch :: struct {
 //     n: *Signal(int);
 //     seen: *int;
 // }
 // watch := Watch.{ n, *seen };
-// create_effect(*watch, (w: *Watch) {
+// effect(*watch, (w: *Watch) {
 //     w.seen.* = get(w.n);
 // });
 // set(n, 7);
 // flush();
 // assert(seen == 7);
 // ```
-create_effect :: (data: *$D, fn: (*D), name: string = "") -> *Effect {
+effect :: (data: *$D, fn: (*D), name: string = "") -> *Effect {
     r := context.reactive;
 
-    assert(r != null, "create_effect needs a current Reactive: call push_reactive first");
+    assert(r != null, "effect needs a current Reactive: call push_reactive first");
 
     e := New(Effect);
 
@@ -335,8 +335,8 @@ create_effect :: (data: *$D, fn: (*D), name: string = "") -> *Effect {
     e.fn = cast((data: *void)) fn;
     e.data = data;
     e.compute = (cell: *Cell) -> bool {
-        effect := cast(*Effect) cell;
-        effect.fn(effect.data);
+        e := cast(*Effect) cell;
+        e.fn(e.data);
         return false;
     };
 
@@ -345,7 +345,7 @@ create_effect :: (data: *$D, fn: (*D), name: string = "") -> *Effect {
     return e;
 }
 
-// A new scope, owned by the current scope. Make it current with `enter_scope`; `dispose` frees
+// A new scope, owned by the current scope. Make it current with `push_scope`; `free` frees
 // everything created in it.
 //
 // ```jai
@@ -354,16 +354,16 @@ create_effect :: (data: *$D, fn: (*D), name: string = "") -> *Effect {
 // defer pop_reactive();
 // defer free(*reactive);
 //
-// scope := create_scope();
-// enter_scope(scope);
-// create_signal(1);
-// leave_scope();
-// dispose(scope);
+// inner := scope();
+// push_scope(inner);
+// signal(1);
+// pop_scope();
+// free(inner);
 // ```
-create_scope :: (name: string = "") -> *Scope {
+scope :: (name: string = "") -> *Scope {
     r := context.reactive;
 
-    assert(r != null, "create_scope needs a current Reactive: call push_reactive first");
+    assert(r != null, "scope needs a current Reactive: call push_reactive first");
 
     s := New(Scope);
 
@@ -372,47 +372,83 @@ create_scope :: (name: string = "") -> *Scope {
     return s;
 }
 
-// Make `scope` the owner of what is created next, until `leave_scope`.
-enter_scope :: (scope: *Scope) {
-    r := scope.reactive;
+// Make `target` the owner of what is created next, until `pop_scope`.
+//
+// ```jai
+// reactive: Reactive;
+// push_reactive(*reactive);
+// defer pop_reactive();
+// defer free(*reactive);
+//
+// inner := scope();
+// push_scope(inner);
+// signal(1); // owned by `inner`
+// pop_scope();
+// ```
+push_scope :: (target: *Scope) {
+    r := target.reactive;
     array_add(*r.owners, r.owner);
-    r.owner = scope;
+    r.owner = target;
 }
 
-// Go back to the owner that was current before the matching `enter_scope`.
-leave_scope :: () {
+// Go back to the owner that was current before the matching `push_scope`.
+//
+// ```jai
+// reactive: Reactive;
+// push_reactive(*reactive);
+// defer pop_reactive();
+// defer free(*reactive);
+//
+// inner := scope();
+// push_scope(inner);
+// pop_scope();
+// assert(context.reactive.owner == null);
+// ```
+pop_scope :: () {
     r := context.reactive;
     r.owner = pop(*r.owners);
 }
 
-// Free `cell` (a signal, memo, effect or scope) and everything it owns, newest first, running their
-// cleanups. Whatever read a signal or memo that is disposed stops depending on it. Disposing null
-// does nothing. Do not dispose a computation from inside its own run.
-dispose :: (cell: *Cell) {
-    if !cell return;
+// Free a scope and everything created in it, newest first, running their cleanups. Whatever read
+// a signal or memo that is freed stops depending on it. Freeing null does nothing. Do not free a
+// scope from inside a computation it owns.
+//
+// ```jai
+// reactive: Reactive;
+// push_reactive(*reactive);
+// defer pop_reactive();
+// defer free(*reactive);
+//
+// inner := scope();
+// push_scope(inner);
+// signal(1);
+// pop_scope();
+// free(inner);
+// ```
+free :: (s: *Scope) {
+    dispose_cell(s);
+}
 
-    r := cell.reactive;
-
-    assert(!cell.running, "a computation cannot dispose itself while it runs");
-
-    dispose_contents(cell);
-
-    for cell.sources remove_value(*it.observers, cell);
-
-    for cell.observers remove_value(*it.sources, cell);
-
-    if cell.queued remove_value(*r.queue, cell);
-
-    if cell.owner remove_value(*cell.owner.owned, cell);
-
-    if cell.release cell.release(cell);
-
-    array_free(cell.owned);
-    array_free(cell.cleanups);
-    array_free(cell.sources);
-    array_free(cell.observers);
-    array_free(cell.previous);
-    if !cell.embedded free(cell);
+// Free an effect and everything it created on its last run. It does not run again.
+//
+// ```jai
+// reactive: Reactive;
+// push_reactive(*reactive);
+// defer pop_reactive();
+// defer free(*reactive);
+//
+// Watch :: struct {
+//     runs: int;
+// }
+// watch: Watch;
+// run := effect(*watch, (w: *Watch) {
+//     w.runs += 1;
+// });
+// free(run);
+// assert(watch.runs == 1);
+// ```
+free :: (e: *Effect) {
+    dispose_cell(e);
 }
 
 // Run `proc(data)` when the current scope or effect run is disposed or runs again. Cleanups of one
@@ -425,29 +461,18 @@ dispose :: (cell: *Cell) {
 // defer free(*reactive);
 //
 // closed := false;
-// scope := create_scope();
-// enter_scope(scope);
+// inner := scope();
+// push_scope(inner);
 // on_cleanup(*closed, (c: *bool) {
 //     c.* = true;
 // });
-// leave_scope();
-// dispose(scope);
+// pop_scope();
+// free(inner);
 // assert(closed);
 // ```
 on_cleanup :: (data: *$D, proc: (*D)) {
     r := context.reactive;
     array_add(*owner_of(r).cleanups, .{ cast((data: *void)) proc, data });
-}
-
-// Drop the cleanup registered on `owner` for `data`, without running it. For a resource that was
-// released early.
-forget_cleanup :: (owner: *Cell, data: *void) {
-    for owner.cleanups {
-        if it.data == data {
-            array_ordered_remove_by_index(*owner.cleanups, it_index);
-            return;
-        }
-    }
 }
 
 // Zeroed memory for one `T`, freed when the current scope or effect run is disposed or runs again.
@@ -506,23 +531,64 @@ flush :: (r: *Reactive) {
     }
 }
 
-// The errors reported since the last `clear_reactive_errors`.
-reactive_errors :: (r: *Reactive) -> [] Reactive_Error {
+// The errors reported since the last `clear_errors`.
+//
+// ```jai
+// reactive: Reactive;
+// reactive.quiet = true;
+// push_reactive(*reactive);
+// defer pop_reactive();
+// defer free(*reactive);
+//
+// assert(errors(*reactive).count == 0);
+// ```
+errors :: (r: *Reactive) -> [] Reactive_Error {
     return r.errors;
 }
 
 // Forget the reported errors.
-clear_reactive_errors :: (r: *Reactive) {
+//
+// ```jai
+// reactive: Reactive;
+// reactive.quiet = true;
+// push_reactive(*reactive);
+// defer pop_reactive();
+// defer free(*reactive);
+//
+// clear_errors(*reactive);
+// assert(errors(*reactive).count == 0);
+// ```
+clear_errors :: (r: *Reactive) {
     for r.errors free(it.message.data);
     array_reset(*r.errors);
 }
 
 // Whether any effect is waiting to run.
-reactive_pending :: (r: *Reactive) -> bool {
+//
+// ```jai
+// reactive: Reactive;
+// push_reactive(*reactive);
+// defer pop_reactive();
+// defer free(*reactive);
+//
+// assert(!pending(*reactive));
+// ```
+pending :: (r: *Reactive) -> bool {
     return r.queue.count > 0;
 }
 
 #scope_module
+
+// Drop the cleanup registered on `owner` for `data`, without running it. For a resource that was
+// released early.
+forget_cleanup :: (owner: *Cell, data: *void) {
+    for owner.cleanups {
+        if it.data == data {
+            array_ordered_remove_by_index(*owner.cleanups, it_index);
+            return;
+        }
+    }
+}
 
 Cell_Kind :: enum u8 {
     SIGNAL;
@@ -591,7 +657,7 @@ create_root_scope :: () -> *Scope {
     return s;
 }
 
-// Make a signal that lives inside a larger value, such as a node. `dispose` unlinks it but does not
+// Make a signal that lives inside a larger value, such as a node. `free` unlinks it but does not
 // free it, and it has no owner.
 embed_signal :: (s: *Signal($T), r: *Reactive, value: T) {
     s.kind = .SIGNAL;
@@ -678,11 +744,38 @@ memo_step :: (m: *Memo($T)) -> bool {
     return true;
 }
 
+dispose_cell :: (cell: *Cell) {
+    if !cell return;
+
+    r := cell.reactive;
+
+    assert(!cell.running, "a computation cannot be freed while it runs");
+
+    dispose_contents(cell);
+
+    for cell.sources remove_value(*it.observers, cell);
+
+    for cell.observers remove_value(*it.sources, cell);
+
+    if cell.queued remove_value(*r.queue, cell);
+
+    if cell.owner remove_value(*cell.owner.owned, cell);
+
+    if cell.release cell.release(cell);
+
+    array_free(cell.owned);
+    array_free(cell.cleanups);
+    array_free(cell.sources);
+    array_free(cell.observers);
+    array_free(cell.previous);
+    if !cell.embedded free(cast(*void) cell);
+}
+
 dispose_contents :: (cell: *Cell) {
     while cell.owned.count {
         child := pop(*cell.owned);
         child.owner = null;
-        dispose(child);
+        dispose_cell(child);
     }
 
     while cell.cleanups.count {
@@ -828,7 +921,7 @@ describe :: (cell: *Cell) -> string {
     return "unnamed";
 }
 
-report_cycle :: (r: *Reactive, memo: *Cell) {
+report_cycle :: (r: *Reactive, target: *Cell) {
     builder: String_Builder;
 
     append(*builder, "memo cycle: ");
@@ -836,14 +929,14 @@ report_cycle :: (r: *Reactive, memo: *Cell) {
     started := false;
 
     for r.stack {
-        if it == memo started = true;
+        if it == target started = true;
         if !started continue;
 
         append(*builder, describe(it));
         append(*builder, " -> ");
     }
 
-    append(*builder, describe(memo));
+    append(*builder, describe(target));
 
     report(r, .MEMO_CYCLE, builder_to_string(*builder,, temp));
 }

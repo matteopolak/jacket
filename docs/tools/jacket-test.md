@@ -274,7 +274,7 @@ Missing inputs that can be built are prepared once before the run:
 
 - the fixture data and the machine fixture;
 - the conformance data the Time, Csv, Unicode_Text, Archive and Gltf (validator) tests read;
-- the expected values of the Pack, Linear, Geometry and Noise tests and the program of the Math numeric test, which the tests read as they compile, so they are made before the programs are built (`tools/pack_conformance/generate.py`, `tools/stdlib_conformance/`, `tools/numerics/expected.py`);
+- the expected values of the Pack, Linear, Geometry, Noise, Spatial, Tls host name, SIMD and Basic word boundary tests and the program of the Math numeric test, which the tests read as they compile, so they are made before the programs are built (`tools/pack_conformance/generate.py`, `tools/stdlib_conformance/`, `tools/numerics/expected.py`);
 - the Debug helper.
 
 All but those values and the helper come from one `build_portable.py data` run, which downloads pinned archives. A test needs a setup when its code (comments ignored) names the setup's fixture directory. Inputs are looked for in `JACKET_OUTPUT_DIR` when set, else in `target/`. The Gltf sample models are not part of `data`. Fetch them with `tools/gltf_conformance/fetch.py --samples`.
