@@ -114,3 +114,29 @@ def merge(texts, order=None, conditions=JAI_CONDITIONS):
             out.append(split[base][anchor])
         starts = {system: stops[system] + 1 for system in order}
     return ''.join(out).rstrip('\n') + '\n'
+
+
+def fold(produced, classify, order, conditions=JAI_CONDITIONS):
+    """The files `produced` (name to text) with the ones that read the same module for several systems or CPUs
+    written once: `classify(name)` gives `(file, key)` for a file that is one reading of `file`, or None for a file
+    that stands alone. Returns the merged files (name to text) and the names of the files they replace.
+
+    >>> merged, replaced = fold({'a-x64.jai': 'A :: 1;\\n', 'a-arm64.jai': 'A :: 1;\\n', 'b.jai': 'B :: 1;\\n'},
+    ...                         lambda name: (name[:-len('.jai')].rsplit('-', 1)[0] + '.jai', name[:-len('.jai')].rsplit('-', 1)[1])
+    ...                         if '-' in name else None, ['x64', 'arm64'], {'x64': 'CPU == .X64', 'arm64': 'CPU == .ARM64'})
+    >>> merged, replaced
+    ({'a.jai': 'A :: 1;\\n'}, ['a-x64.jai', 'a-arm64.jai'])
+    """
+    readings = {}
+    replaced = []
+    for name, text in produced.items():
+        found = classify(name)
+        if found is not None:
+            file, key = found
+            readings.setdefault(file, {})[key] = text
+            replaced.append(name)
+    merged = {}
+    for file, texts in readings.items():
+        keys = [key for key in order if key in texts]
+        merged[file] = merge(texts, order=keys, conditions=conditions)
+    return merged, replaced

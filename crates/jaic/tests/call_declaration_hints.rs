@@ -1,7 +1,7 @@
 //! Notes, help and fixes on errors in calls, declarations and assignments: the callee's
 //! signature, where a name was first declared, how to assign to a constant or an argument,
 //! what a struct literal is missing, and the counts of names and values. See
-//! docs/compiler/diagnostics.md.
+//! docs/maintainers/compiler/diagnostics.md.
 use jaic::diagnostics::Diagnostic;
 use jaic::sema::Compiler;
 use jaic::source::{Applicability, Span};

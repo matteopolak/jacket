@@ -14,12 +14,7 @@
 
 #assert OS == .WINDOWS || OS == .LINUX || OS == .MACOS, "Vulkan requires its documented native platform";
 
-#if OS == .WINDOWS {
-    #load "declarations/windows.jai";
+// One file for every system, with each difference on Windows in an `#if OS == .WINDOWS` block.
+#load "declarations.jai";
 
-    #if !VK_NO_PROTOTYPES #load "declarations/windows-prototypes.jai";
-} else {
-    #load "declarations.jai";
-
-    #if !VK_NO_PROTOTYPES #load "declarations-prototypes.jai";
-}
+#if !VK_NO_PROTOTYPES #load "declarations-prototypes.jai";

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fail when a public standard-library declaration has no doc comment (docs/tools/stdlib-doc-gaps.md).
+"""Fail when a public standard-library declaration has no doc comment (docs/maintainers/tools/stdlib-doc-gaps.md).
 
 Usage: tools/ci/check_stdlib_docs.py [--update] [--report [--examples] [--top N] [--module NAME]]
 
@@ -191,7 +191,7 @@ def main() -> int:
     known = {key(m, r) for m, rows in everything.items() for r in rows}
     errors = []
     for k in sorted(missing - allowed):
-        errors.append(f"undocumented public declaration: {k}\n  add a doc comment directly above it (docs/compiler/doc-comments.md)")
+        errors.append(f"undocumented public declaration: {k}\n  add a doc comment directly above it (docs/tools/doc-comments.md)")
     for k in sorted(allowed - missing):
         why = "is now documented" if k in known else "no longer exists"
         errors.append(f"{k} {why}; remove it from tools/ci/undocumented_stdlib.txt (python3 tools/ci/check_stdlib_docs.py --update)")

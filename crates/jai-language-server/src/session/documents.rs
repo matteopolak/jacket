@@ -95,16 +95,18 @@ impl Session {
             self.forget_lints();
         }
 
+        let text: Arc<str> = Arc::from(text);
+        let key = crate::semantic::text_key(&text);
         let index = LineIndex::new(&text);
         let document = if crate::lints::is_config(&uri) {
-            Document::new(version, text, index)
+            Document::new(version, text, key, index)
         } else if self.parses.on_thread() {
-            self.parses.opened(&uri, version, Arc::from(text.as_str()));
-            Document::waiting(version, text, index)
+            self.parses.opened(&uri, version, text.clone(), key);
+            Document::waiting(version, text, key, index)
         } else {
-            let parse = super::parsing::parse(&uri, &text, None, self.limits, false);
+            let parse = super::parsing::parse(&uri, &text, key, None, self.limits, false);
 
-            Document::parsed(version, text, index, parse)
+            Document::parsed(version, text, key, index, parse)
         };
         let map = if crate::lints::is_config(&uri) {
             &mut self.lint_configs
@@ -145,7 +147,9 @@ impl Session {
         }
 
         let old_bytes = document.text.len() + uri.as_str().len();
-        let mut text = document.text.clone();
+        let mut text = document.text.to_string();
+
+        crate::semantic::copied(text.len());
         let mut index = document.index.clone();
 
         for change in changes {
@@ -172,14 +176,17 @@ impl Session {
         }
 
         if self.lint_configs.contains_key(uri) {
+            let key = crate::semantic::text_key(&text);
+
             self.lint_configs
-                .insert(uri.clone(), Document::new(version, text, index));
+                .insert(uri.clone(), Document::new(version, text.into(), key, index));
+
             return Ok(());
         }
 
         // A change that leaves the text as it was (an editor reverting to the saved text, say) has
         // nothing to check again.
-        if text == document.text {
+        if *text == *document.text {
             if let Some(document) = self.documents.get_mut(uri) {
                 document.version = version;
             }
@@ -187,14 +194,19 @@ impl Session {
             return Ok(());
         }
 
+        // The one copy the text is shared from: the parse, the requests and the compiles hold
+        // it, none makes their own.
+        crate::semantic::copied(text.len());
+        let text: Arc<str> = Arc::from(text);
+        let key = crate::semantic::text_key(&text);
         let document = if self.parses.on_thread() {
-            self.parses.edited(uri, version, Arc::from(text.as_str()));
-            Document::waiting(version, text, index)
+            self.parses.edited(uri, version, text.clone(), key);
+            Document::waiting(version, text, key, index)
         } else {
-            let before = Some((document.text.as_str(), document.lexical_damage.as_slice()));
-            let parse = super::parsing::parse(uri, &text, before, self.limits, false);
+            let before = Some((&*document.text, document.lexical_damage.as_slice()));
+            let parse = super::parsing::parse(uri, &text, key, before, self.limits, false);
 
-            Document::parsed(version, text, index, parse)
+            Document::parsed(version, text, key, index, parse)
         };
 
         self.buffer_changed(Path::new(uri.path()), false);
@@ -214,7 +226,8 @@ impl Session {
         let key = self.document_uri(uri).ok_or(Error::MissingDocument)?;
 
         if let Some(config) = self.lint_configs.get(&key) {
-            self.saved_configs.insert(key.clone(), config.text.clone());
+            self.saved_configs
+                .insert(key.clone(), config.text.to_string());
             self.file_changed(Path::new(key.path()), false);
             self.forget_lints();
             self.rebuild();
@@ -291,7 +304,7 @@ impl Session {
             }
 
             match parse {
-                Some(parse) if parse.analysis.key == crate::semantic::text_key(&document.text) => {
+                Some(parse) if parse.analysis.key == document.key => {
                     document.take(parse);
                 }
                 Some(_) => continue,
@@ -328,7 +341,7 @@ impl Session {
             self.environment.as_ref().is_some_and(|env| {
                 env.fs
                     .read(Path::new(uri.path()))
-                    .is_some_and(|bytes| String::from_utf8_lossy(&bytes) == doc.text)
+                    .is_some_and(|bytes| String::from_utf8_lossy(&bytes) == *doc.text)
             })
         });
 

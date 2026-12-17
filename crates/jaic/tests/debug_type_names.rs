@@ -1,6 +1,6 @@
 //! Debug information nests a struct declared in another's body inside its owner, so each
 //! `Box(T)` has its own `Item` and a debugger never takes one for the other
-//! (docs/native/debug-info.md).
+//! (docs/targets/debug-info.md).
 
 use std::collections::BTreeSet;
 use std::path::Path;

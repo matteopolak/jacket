@@ -1,5 +1,5 @@
 //! The module cache's units: the records a unit exports and what writes them
-//! ([module cache](../../../../../docs/compiler/module-cache.md)).
+//! ([module cache](../../../../../docs/maintainers/compiler/module-cache.md)).
 pub mod codec;
 mod export;
 mod import;

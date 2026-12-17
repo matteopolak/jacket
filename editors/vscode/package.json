@@ -10,7 +10,7 @@
     "color": "#1e1e1e",
     "theme": "dark"
   },
-  "homepage": "https://github.com/matteopolak/jacket/blob/main/docs/tools/vscode-extension.md",
+  "homepage": "https://github.com/matteopolak/jacket/blob/main/docs/editors/vscode-extension.md",
   "repository": {
     "type": "git",
     "url": "https://github.com/matteopolak/jacket.git",

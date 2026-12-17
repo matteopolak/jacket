@@ -205,7 +205,7 @@ def tools_page():
         sub("explain"),
         "### Debugger visualizers\n",
         "`jacket debugger` prints where the LLDB, GDB and natvis visualizers are and the line that loads each. "
-        "[Debugger visualizers](../tools/debugger-visualizers.md) shows what they display.\n",
+        "[Debugger visualizers](../targets/debugger-visualizers.md) shows what they display.\n",
         sub("debugger"),
         "### Migrating old code\n",
         "`jacket migrate` rewrites code written for an older Jai to the current language. It prints "

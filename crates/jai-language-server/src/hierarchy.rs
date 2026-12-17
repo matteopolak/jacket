@@ -365,7 +365,7 @@ impl Session {
         let old = self.call_graphs.borrow().get(uri).cloned();
 
         if old.as_ref().is_some_and(|graph| {
-            graph.generation == self.semantic_revision() && graph.file.text.as_ref() == doc.text
+            graph.generation == self.semantic_revision() && graph.file.text.as_ref() == &*doc.text
         }) {
             return old;
         }

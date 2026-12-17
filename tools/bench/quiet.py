@@ -230,7 +230,7 @@ def purge_caches() -> tuple[bool, str]:
     """Drop the OS file cache (`purge` on macOS). (done, note): the note says why not when it could not.
 
     `purge` needs root. Without it, `sudo -n` is tried, which works when a sudoers rule allows
-    `/usr/sbin/purge` without a password (see docs/tools/benchmarks.md); it never prompts.
+    `/usr/sbin/purge` without a password (see docs/maintainers/tools/benchmarks.md); it never prompts.
     """
     if sys.platform == 'win32':
         return False, 'Windows cannot drop its file cache without an elevated memory tool'

@@ -1,6 +1,6 @@
 # Pty
 
-`Extensions/Pty` runs nonblocking pseudoterminal sessions on macOS and Linux: start a shell, read its output, send input, resize and reap, without blocking a UI frame. It is `@experimental`. The [terminal example](../tools/dogfood.md) is built on it. On Windows `open_session` returns false (no ConPTY support).
+`Extensions/Pty` runs nonblocking pseudoterminal sessions on macOS and Linux: start a shell, read its output, send input, resize and reap, without blocking a UI frame. It is `@experimental`. The [terminal example](../maintainers/tools/dogfood.md) is built on it. On Windows `open_session` returns false (no ConPTY support).
 
 ```jai
 Pty :: #import "Extensions/Pty";
@@ -26,9 +26,3 @@ if ok {
 - `close_session` closes the master, ends a running child and reaps it. It is safe on an empty session.
 
 Do not copy a live `Session`. Pass a pointer.
-
-## Changing it
-
-- Platform calls are behind `#scope_file` at the bottom of `module.jai`. Windows support would be a ConPTY branch with the same five procedures.
-- Depends on `Basic` and the POSIX libc.
-- Tests: `jacket test --path stdlib/Extensions/Pty` (spawns `/bin/sh`).

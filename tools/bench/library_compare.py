@@ -88,6 +88,33 @@ def native_libraries(env: dict[str, str]) -> dict[str, str]:
     return env
 
 
+def native_engines(project: Path, libraries: list[str]) -> list[str]:
+    """Keeps in `project` the native-<library>.jai files of the libraries asked for and removes the others (`jacket
+    bench` runs every file of benches/); returns the libraries that stay. `native-common.jai` is shared and stays."""
+    wanted = []
+    for path in sorted((project / 'benches').glob('native-*.jai')):
+        library = path.stem.removeprefix('native-')
+        if library == 'common':
+            continue
+        if library in libraries:
+            wanted.append(library)
+        else:
+            path.unlink()
+    return wanted
+
+
+def build_natives(source: Path, wanted: list[str], folder: Path) -> list[str]:
+    """Builds the shims of `wanted` (native/build.py, which needs the network for the pinned CTRE and the Rust crates,
+    and stops with an install hint when a toolchain or library is missing) into `folder`; returns the linker
+    arguments that find them. The shims are our code, so they are built and loaded like any native library."""
+    engines = sorted({'rust' if library.startswith('rust') else library for library in wanted})
+    result = subprocess.run([sys.executable, '-I', str(source / 'native' / 'build.py'), '--out', str(folder),
+                             '--engines', ','.join(engines)], check=False)
+    if result.returncode != 0:
+        sys.exit(f'library_compare: the native shims for {", ".join(engines)} did not build (see above)')
+    return ['-link_arg', f'-L{folder}', '-link_arg', f'-Wl,-rpath,{folder}']
+
+
 def run(name: str, args: argparse.Namespace) -> tuple[dict, bool]:
     """Run `benchmarks/compare/NAME`; return the `jacket bench --format json` document and whether a benchmark failed."""
     source = COMPARE / name
@@ -98,14 +125,16 @@ def run(name: str, args: argparse.Namespace) -> tuple[dict, bool]:
     with tempfile.TemporaryDirectory(prefix=f'library-compare-{name}-') as folder:
         scratch = Path(folder).resolve()
         project = scratch / 'project'
-        shutil.copytree(source, project)
+        shutil.copytree(source, project, ignore=shutil.ignore_patterns('native'))
+        natives = native_engines(project, args.libraries.split(','))
+        native_flags = build_natives(source, natives, scratch / 'native-shims') if natives else []
         shims = write_shims(scratch, source)
         libpq = [Path(libpq_directory())] if uses_libpq(source) else []
         sandbox = sandbox_for(jacket, upstream, scratch, [source, *libpq], loopback=name in LOOPBACK)
         command = [str(jacket), 'bench', '--path', str(project), '--format', 'json',
                    *args.bench_arguments, '--',
                    *(['-import_dir', str(shims)] if shims else []), '-import_dir', str(upstream),
-                   *[flag for directory in libpq for flag in ('-link_arg', f'-L{directory}')], *args.compiler_flags]
+                   *[flag for directory in libpq for flag in ('-link_arg', f'-L{directory}')], *native_flags, *args.compiler_flags]
         env = native_libraries(environment(scratch))
         result = subprocess.run(sandbox.wrap(command), cwd=project, env=env,
                                 stdout=subprocess.PIPE, stderr=None, text=True)
@@ -144,13 +173,17 @@ def write_shims(scratch: Path, source: Path) -> Path | None:
 # Rematch hands `Unicode.character_utf32_to_utf8` a string of count 0 to fill, and the stdlib's version
 # asserts that the string has room for the character. The comparison measures Rematch with that
 # check left out: a `Unicode` module in a scratch import dir, searched before the stdlib, is the stdlib's
-# own source minus the four capacity asserts. Nothing else of it changes.
+# own source minus the four capacity asserts. Nothing else of it changes, except that the stdlib-internal
+# `utf8-limits` module it imports (a module outside the stdlib may not import internal ones) is copied next to it.
 def relaxed_unicode(folder: Path) -> None:
-    source = (ROOT / 'stdlib' / 'internal' / 'unicode' / 'module.jai').read_text(encoding='utf-8')
-    kept = [line for line in source.splitlines() if 'preallocated_string.count >=' not in line]
     module = folder / 'Unicode'
     module.mkdir(parents=True)
-    (module / 'module.jai').write_text('\n'.join(kept) + '\n', encoding='utf-8')
+    for path in sorted((ROOT / 'stdlib' / 'Unicode').glob('*.jai')):
+        kept = [line for line in path.read_text(encoding='utf-8').splitlines() if 'preallocated_string.count >=' not in line]
+        text = '\n'.join(kept) + '\n'
+        text = text.replace('#import "internal/codecs/utf8-limits";', '#import,file "utf8-limits.jai";')
+        (module / path.name).write_text(text, encoding='utf-8')
+    shutil.copy(ROOT / 'stdlib' / 'internal' / 'codecs' / 'utf8-limits.jai', module / 'utf8-limits.jai')
 
 
 def uses_libpq(source: Path) -> bool:

@@ -381,7 +381,7 @@ impl Session {
             .iter()
             .map(|(u, d)| {
                 let open = Open {
-                    text: d.text.as_str(),
+                    text: d.text.as_ref(),
                     document: Some(d),
                 };
 
@@ -431,11 +431,7 @@ pub(crate) fn memo_key(keys: &jaic::paths::CanonCache, env: &Environment, path: 
 }
 
 pub(crate) fn hash(text: &str) -> u64 {
-    use std::hash::{Hash, Hasher};
-    let mut h = jaic::fxhash::FxHasher::default();
-
-    text.hash(&mut h);
-    h.finish()
+    crate::semantic::text_hash(text.as_bytes())
 }
 
 /// Filesystem identity for index keys, including unsaved or not-yet-created files.

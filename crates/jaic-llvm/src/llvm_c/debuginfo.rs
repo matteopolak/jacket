@@ -1,6 +1,6 @@
 //! Debug-info metadata through the LLVM-C `DIBuilder` API, which inkwell's wrappers cannot
 //! drive (forward-declared struct types, LLVM 19+ debug records). The handles are the
-//! module-level contract in [`super`]. See `docs/native/debug-info.md`.
+//! module-level contract in [`super`]. See `docs/targets/debug-info.md`.
 use std::ffi::c_char;
 
 use inkwell::basic_block::BasicBlock;

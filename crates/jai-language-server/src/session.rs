@@ -16,7 +16,12 @@ use crate::{DocumentUri, Limits, analysis::Analysis, position::LineIndex};
 
 pub(crate) struct Document {
     pub(crate) version: i32,
-    pub(crate) text: String,
+    /// Shared with whatever works on this version of the text (a parse on a thread, a request's
+    /// compile), so none of them copies it.
+    pub(crate) text: Arc<str>,
+    /// `semantic::text_key(text)`, worked out once when the text arrives: nothing hashes the
+    /// text of a document again.
+    pub(crate) key: (u64, usize),
     pub(crate) index: LineIndex,
     /// Whether `text` has an `#asm` block anywhere, worked out on first use.
     pub(crate) asm: OnceCell<bool>,
@@ -43,9 +48,10 @@ pub(crate) struct Document {
 
 impl Document {
     /// `text`, of which nothing is made yet.
-    pub(crate) fn new(version: i32, text: String, index: LineIndex) -> Self {
+    pub(crate) fn new(version: i32, text: Arc<str>, key: (u64, usize), index: LineIndex) -> Self {
         Self {
             version,
+            key,
             text,
             index,
             asm: OnceCell::new(),
@@ -62,16 +68,27 @@ impl Document {
     }
 
     /// `text`, whose parse is being made on a thread.
-    pub(crate) fn waiting(version: i32, text: String, index: LineIndex) -> Self {
+    pub(crate) fn waiting(
+        version: i32,
+        text: Arc<str>,
+        key: (u64, usize),
+        index: LineIndex,
+    ) -> Self {
         Self {
             parsing: true,
-            ..Self::new(version, text, index)
+            ..Self::new(version, text, key, index)
         }
     }
 
     /// `text` with its parse.
-    pub(crate) fn parsed(version: i32, text: String, index: LineIndex, parse: Parse) -> Self {
-        let mut document = Self::new(version, text, index);
+    pub(crate) fn parsed(
+        version: i32,
+        text: Arc<str>,
+        key: (u64, usize),
+        index: LineIndex,
+        parse: Parse,
+    ) -> Self {
+        let mut document = Self::new(version, text, key, index);
 
         document.take(parse);
         document
@@ -81,7 +98,7 @@ impl Document {
     pub(crate) fn take(&mut self, parse: Parse) {
         // The doc comment lookups on this thread (hover, completion, the code in comments) read
         // this lexing rather than lexing the text again.
-        jaic::docs::share_lexed(&Arc::from(self.text.as_str()), &parse.syntax.lexed);
+        jaic::docs::share_lexed(&self.text, &parse.syntax.lexed);
         self.syntax = OnceCell::from(parse.syntax);
         self.ide_syntax = parse.ide_syntax.map_or_else(OnceCell::new, OnceCell::from);
         self.lexical_damage = parse.damage;
@@ -128,13 +145,25 @@ impl Document {
             .get_or_init(|| Syntax::new(jaic::source::FileId(0), &self.ide_text()))
     }
 
+    /// [`Self::ide_text`] as the bytes a compile is given: the document's own allocation when
+    /// nothing is masked, else the masked copy.
+    pub(crate) fn ide_bytes(&self) -> Arc<[u8]> {
+        match crate::lexical_recovery::mask(&self.text, &self.lexical_damage) {
+            Some(masked) => {
+                crate::semantic::copied(masked.len());
+                Arc::from(masked.as_bytes())
+            }
+            None => Arc::from(self.text.clone()),
+        }
+    }
+
     pub(crate) fn ide_text(&self) -> Cow<'_, str> {
         crate::lexical_recovery::mask(&self.text, &self.lexical_damage)
-            .map_or(Cow::Borrowed(self.text.as_str()), Cow::Owned)
+            .map_or(Cow::Borrowed(self.text.as_ref()), Cow::Owned)
     }
 
     pub(crate) fn same_positions(&self, text: &str) -> bool {
-        self.text == text || (!self.lexical_damage.is_empty() && self.ide_text().as_ref() == text)
+        &*self.text == text || (!self.lexical_damage.is_empty() && self.ide_text().as_ref() == text)
     }
 
     pub(crate) fn has_asm(&self) -> bool {
@@ -153,7 +182,7 @@ impl Document {
 /// the document as it is now.
 pub(crate) struct Parsed {
     pub(crate) analysis: Rc<Analysis>,
-    pub(crate) text: Rc<str>,
+    pub(crate) text: Arc<str>,
 }
 
 /// The tokens whose span holds `byte` (touching it at either end), in order, found by binary
@@ -298,7 +327,7 @@ pub struct Session {
 }
 
 /// The lints of a document's last full publication and the text they were for.
-pub(crate) type PublishedLints = (Rc<str>, Vec<jailint::Lint>);
+pub(crate) type PublishedLints = (Arc<str>, Vec<jailint::Lint>);
 
 /// The open files, the root file and the module folders of a compile.
 type CompileInputs = (semantic::Buffers, PathBuf, Vec<PathBuf>);

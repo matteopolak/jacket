@@ -11,7 +11,7 @@ fuzz/Cargo.lock that carry that version, and renames CHANGELOG.md's `## [Unrelea
 It refuses notes that break tools/ci/check_changelog.py's length limits.
 The generated copies (jaifmt/version.jai, editors/nvim/lua/jai/version.lua) are rewritten by
 tools/generators/generate_version_files.py, which this runs last. editors/vscode/package.json is left
-alone: the release workflow stamps its version (docs/tools/releases.md).
+alone: the release workflow stamps its version (docs/maintainers/tools/releases.md).
 """
 import argparse
 import datetime
@@ -125,7 +125,7 @@ def main():
     print(f"{old} -> {args.version}")
     if not args.no_verify:
         verify(ROOT)
-    print("Now fill in the CHANGELOG.md section (docs/tools/releases.md), commit, tag and push the tag.")
+    print("Now fill in the CHANGELOG.md section (docs/maintainers/tools/releases.md), commit, tag and push the tag.")
 
 
 if __name__ == "__main__":

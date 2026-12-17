@@ -5,7 +5,7 @@
 //! links LLVM's objects. It covers what an `-O0` build of a native program needs; anything else
 //! (optimized builds, sanitizers, other targets, `#asm`-only instructions...) is an
 //! [`Error::Unsupported`] naming the construct, and the driver builds with LLVM instead
-//! (`docs/native/cranelift-backend.md`).
+//! (`docs/maintainers/native/cranelift-backend.md`).
 mod abi;
 mod checks;
 mod codeview;
@@ -513,7 +513,7 @@ pub(crate) struct Shared<'a> {
     pub(crate) arch: jaic::abi::Arch,
     pub(crate) layout: jaic::layout::DataLayout,
     pub(crate) symbols: &'a Symbols,
-    /// Whether to write debug information (`docs/native/debug-info.md`).
+    /// Whether to write debug information (`docs/targets/debug-info.md`).
     pub(crate) debug_info: bool,
 }
 

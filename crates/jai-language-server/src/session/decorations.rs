@@ -12,7 +12,7 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use super::Session;
-use crate::semantic::{Shift, text_hash};
+use crate::semantic::Shift;
 use crate::{DocumentUri, InlayHint, Range, SemanticToken};
 
 /// Type hint answers kept per document: one per range the editor showed.
@@ -108,11 +108,7 @@ impl Session {
 
         let doc = self.document(uri).ok()?;
         let kept = self.kept_decorations.borrow();
-        let (kept, fit) = kept.about(
-            uri,
-            text_hash(doc.text.as_bytes()),
-            self.semantic_revision(),
-        )?;
+        let (kept, fit) = kept.about(uri, doc.key.0, self.semantic_revision())?;
         let answer = pick(kept)?;
 
         if matches!(fit, Fit::Older) {
@@ -132,7 +128,7 @@ impl Session {
         let Ok(doc) = self.document(uri) else {
             return;
         };
-        let text = text_hash(doc.text.as_bytes());
+        let text = doc.key.0;
         let revision = self.semantic_revision();
 
         store(
@@ -239,13 +235,13 @@ impl Session {
             .good_hints
             .entry(uri.clone())
             .or_insert_with(|| GoodHints {
-                text: doc.text.clone().into(),
+                text: doc.text.clone(),
                 ranges: Vec::new(),
             });
 
         // Ranges asked of another text are about it, not this one.
         if *good.text != *doc.text {
-            good.text = doc.text.clone().into();
+            good.text = doc.text.clone();
             good.ranges.clear();
         }
 

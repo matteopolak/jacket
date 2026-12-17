@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Turn the repository's docs into the pages of the GitHub wiki, mechanically (docs/tools/wiki.md).
+"""Turn the repository's docs into the pages of the GitHub wiki, mechanically (docs/maintainers/tools/wiki.md).
 
 Four sections: Learn (docs/book), the language reference (docs/language, citations as numbered links), the tools
 (the user guides in TOOL_GROUPS) and the standard library (one page per module, from `jaic -doc_model`). Nobody
@@ -83,18 +83,35 @@ TOOL_GROUPS: list[tuple[str, list[Guide]]] = [
         "The toolchain",
         [
             guide("docs/features.md", "Features"),
+            guide("docs/tools/install.md", "Install"),
             guide("docs/tools/prerequisites.md", "Prerequisites"),
             guide("docs/tools/jacket.md", "jacket"),
             guide("docs/tools/cli.md", "jaic command line"),
+            guide("docs/tools/diagnostics.md", "Diagnostics"),
             guide("docs/tools/jacket-test.md", "jacket test"),
             guide("docs/tools/jacket-bench.md", "jacket bench"),
             guide("docs/tools/jacket-doc.md", "jacket doc", "What it needs"),
             guide("docs/tools/jacket-migrate.md", "jacket migrate"),
-            guide("docs/tools/dependencies.md", "Dependencies", "Survey of existing projects"),
+            guide("docs/tools/dependencies.md", "Dependencies"),
             guide("docs/tools/build-profiles.md", "Build profiles"),
             guide("docs/extensions/build-profile.md", "Build profiles in a metaprogram"),
             guide("docs/tools/output-folder.md", "Output folder"),
             guide("docs/tools/update-notice.md", "Update notice"),
+            guide("docs/tools/playground.md", "Playground"),
+        ],
+    ),
+    (
+        "Targets",
+        [
+            guide("docs/targets/README.md", "Targets"),
+            guide("docs/targets/windows.md", "Windows"),
+            guide("docs/targets/android.md", "Android"),
+            guide("docs/targets/wasm-target.md", "WebAssembly"),
+            guide("docs/targets/embedded.md", "Embedded"),
+            guide("docs/targets/toolchain-discovery.md", "Toolchain discovery"),
+            guide("docs/targets/sanitizers.md", "Sanitizers"),
+            guide("docs/targets/debug-info.md", "Debug information"),
+            guide("docs/targets/debugger-visualizers.md", "Debugger visualizers"),
         ],
     ),
     (
@@ -104,18 +121,18 @@ TOOL_GROUPS: list[tuple[str, list[Guide]]] = [
             guide("docs/tools/jaifmt-rules.md", "Format rules"),
             guide("docs/tools/jailint.md", "jailint"),
             guide("docs/reference/lint-rules.md", "Lint rules", split=True),
-            guide("docs/tools/argdef.md", "argdef"),
         ],
     ),
     (
         "Editors",
         [
-            guide("docs/tools/vscode-extension.md", "VS Code"),
-            guide("docs/tools/neovim-plugin.md", "Neovim"),
-            guide("docs/tools/emacs.md", "Emacs"),
-            guide("docs/tools/zed-extension.md", "Zed"),
-            guide("docs/tools/workspace-trust.md", "Workspace trust"),
-            guide("docs/tools/jacket-toml-in-the-editor.md", "jacket.toml in the editor"),
+            guide("docs/editors/language-server.md", "Language server"),
+            guide("docs/editors/vscode-extension.md", "VS Code"),
+            guide("docs/editors/neovim-plugin.md", "Neovim"),
+            guide("docs/editors/emacs.md", "Emacs"),
+            guide("docs/editors/zed-extension.md", "Zed"),
+            guide("docs/editors/workspace-trust.md", "Workspace trust"),
+            guide("docs/editors/jacket-toml-in-the-editor.md", "jacket.toml in the editor"),
         ],
     ),
     (

@@ -1,6 +1,6 @@
 //! DWARF for jaic's own code generators (Cranelift and TPDE): line tables,
 //! procedures, lexical scopes, variables, globals and types, written with `gimli` as LLVM's `-O0`
-//! debug information describes them (`docs/native/debug-info.md`).
+//! debug information describes them (`docs/targets/debug-info.md`).
 //!
 //! A backend tags each instruction with an index into its function's [`SrcLoc`] table and
 //! reports the code range of every tag, the function's size and the frame offset of each
@@ -749,7 +749,7 @@ impl<'p, S> Writer<'p, S> {
                 );
                 let mut base = self.ty(*base);
 
-                // An `enum_flags` names its base `enum_flags <base>` (docs/tools/debugger-visualizers.md).
+                // An `enum_flags` names its base `enum_flags <base>` (docs/targets/debugger-visualizers.md).
                 if *flags && let Some(inner) = base {
                     let name = format!("enum_flags {}", base_type.map_or("", |t| t.name.as_str()));
                     let id = self.add(dw::DW_TAG_typedef, &name);

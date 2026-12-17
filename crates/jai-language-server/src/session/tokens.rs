@@ -57,7 +57,7 @@ impl Session {
     ) -> Result<Vec<SemanticToken>, Error> {
         let (uri, doc) = self.document_entry(uri)?;
         let touches = |span: Span| span.start <= within.end && span.end >= within.start;
-        let text = doc.text.as_str();
+        let text = doc.text.as_ref();
         let analysis = &self
             .analysis_for(uri)
             .expect("opened document has analysis");

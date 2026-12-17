@@ -61,36 +61,46 @@ impl TargetLines {
     }
 }
 
-/// How an editor should color the declaration a link leads to.
-fn target_kind(names: usize, text: &str, start: usize, end: usize) -> (SemanticTokenKind, bool) {
-    let after = text.get(end..).unwrap_or("").trim_start();
+/// How much of the text after a declared name is read to tell what it declares.
+const DECLARATION_WINDOW: usize = 256;
 
-    if let Some(value) = after.strip_prefix("::") {
-        let value = value.trim_start();
-        let word = value
-            .split(|c: char| !(jaic::lexicon::is_identifier_char(c) || c == '#'))
-            .next()
-            .unwrap_or("");
+/// How an editor should color the declaration a link leads to, from the tokens after its name
+/// at `end` in `text`: `name :: struct`, `name :: (`, `name :: #import`, `name ::;`.
+fn target_kind(names: usize, text: &str, end: usize) -> (SemanticTokenKind, bool) {
+    use jaic::lexer::{P, Tok};
+    let rest = text.get(end..).unwrap_or("");
+    let window = &rest[..rest.floor_char_boundary(DECLARATION_WINDOW)];
+    // A cut in the middle of a token only spoils the last one, which is never needed.
+    let lexed = jaic::lexer::lex_ide(jaic::source::FileId(0), window).0;
+    let mut tokens = lexed.iter().map(|t| t.tok).filter(|tok| *tok != Tok::Eof);
+    let first = tokens.next();
 
-        return match word {
-            "struct" | "enum" | "enum_flags" | "union" | jaic::lexicon::spelled::TYPE => {
+    if first == Some(Tok::Punct(P::ColonColon)) {
+        return match tokens.next() {
+            Some(Tok::Ident(word))
+                if matches!(word.as_str(), "struct" | "enum" | "enum_flags" | "union") =>
+            {
                 (SemanticTokenKind::Type, false)
             }
-            jaic::lexicon::spelled::IMPORT => (SemanticTokenKind::Namespace, false),
-            "inline" | "no_inline" | jaic::lexicon::spelled::EXPAND => {
+            Some(Tok::Directive(name)) if name.as_str() == jaic::lexicon::directive::TYPE => {
+                (SemanticTokenKind::Type, false)
+            }
+            Some(Tok::Directive(name)) if name.as_str() == jaic::lexicon::directive::IMPORT => {
+                (SemanticTokenKind::Namespace, false)
+            }
+            Some(Tok::Ident(word)) if matches!(word.as_str(), "inline" | "no_inline") => {
                 (SemanticTokenKind::Function, false)
             }
-            _ if value.starts_with('(') => (SemanticTokenKind::Function, false),
-            _ if names > 1 && (value.is_empty() || value.starts_with(';')) => {
-                (SemanticTokenKind::EnumMember, true)
+            Some(Tok::Directive(name)) if name.as_str() == jaic::lexicon::directive::EXPAND => {
+                (SemanticTokenKind::Function, false)
             }
+            Some(Tok::Punct(P::LParen)) => (SemanticTokenKind::Function, false),
+            None | Some(Tok::Punct(P::Semi)) if names > 1 => (SemanticTokenKind::EnumMember, true),
             _ => (SemanticTokenKind::Variable, true),
         };
     }
 
-    let _ = start;
-
-    if after.starts_with(';') || after.starts_with(',') || after.is_empty() {
+    if matches!(first, None | Some(Tok::Punct(P::Semi | P::Comma))) {
         return if names > 1 {
             (SemanticTokenKind::EnumMember, true)
         } else {
@@ -330,8 +340,8 @@ impl Session {
     ) -> Vec<(Span, SemanticTokenKind, bool)> {
         self.resolved_sites(uri)
             .into_iter()
-            .map(|(site, (_, text, start, end))| {
-                let (kind, readonly) = target_kind(site.names.len(), &text, start, end);
+            .map(|(site, (_, text, _, end))| {
+                let (kind, readonly) = target_kind(site.names.len(), &text, end);
                 (Span::new(site.label.0, site.label.1), kind, readonly)
             })
             .collect()
@@ -541,6 +551,29 @@ impl Session {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn kind(text: &str, name: &str, names: usize) -> (SemanticTokenKind, bool) {
+        target_kind(names, text, text.find(name).unwrap() + name.len())
+    }
+
+    #[test]
+    fn a_link_is_colored_like_what_it_declares() {
+        use SemanticTokenKind::*;
+
+        assert_eq!(kind("P :: struct { x: s64; }", "P", 1), (Type, false));
+        assert_eq!(kind("T :: #type s64;", "T", 1), (Type, false));
+        assert_eq!(kind("M :: #import \"Basic\";", "M", 1), (Namespace, false));
+        assert_eq!(kind("f :: (a: s64) {}", "f", 1), (Function, false));
+        assert_eq!(kind("f :: inline (a: s64) {}", "f", 1), (Function, false));
+        assert_eq!(kind("m :: () #expand {}", "m", 1), (Function, false));
+        assert_eq!(kind("N :: 4;", "N", 1), (Variable, true));
+        assert_eq!(
+            kind("A :: enum { first; second; }", "first", 2),
+            (EnumMember, true)
+        );
+        assert_eq!(kind("x : s64 = 1;", "x", 1), (Variable, false));
+        assert_eq!(kind("S :: struct { x: s64; }", "x", 2), (Property, false));
+    }
 
     #[test]
     fn links_into_one_file_index_its_lines_once() {

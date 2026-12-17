@@ -1,5 +1,5 @@
 # Thresholds for the workspace lints in the root `Cargo.toml` (`[workspace.lints.clippy]`).
-# `excessive_nesting` fires on blocks nested deeper than this. See docs/tools/development.md.
+# `excessive_nesting` fires on blocks nested deeper than this. See docs/maintainers/tools/development.md.
 excessive-nesting-threshold = 7
 cognitive-complexity-threshold = 40
 # A ratchet: set just above the longest function left after the splits.

@@ -69,7 +69,7 @@ fn compile_and_run(mut cli: Cli) -> ExitCode {
 
     if let Err(error) = check_input(&cli.file) {
         // An input that cannot be read is a failure of the command (1), not a mistake in
-        // its arguments (2); see docs/compiler/diagnostics.md.
+        // its arguments (2); see docs/maintainers/compiler/diagnostics.md.
         print_cli_error(error);
         return ExitCode::from(1);
     }

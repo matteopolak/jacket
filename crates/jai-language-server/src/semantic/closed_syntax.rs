@@ -56,11 +56,12 @@ impl ClosedSyntax {
     /// `text`, read as `uri`, built under `limits`.
     pub(crate) fn build(uri: DocumentUri, text: &str, limits: Limits) -> Self {
         let syntax = jaic::parser::Syntax::new(FileId(0), text);
-        let built = crate::analysis::Analysis::build(text, &syntax, &uri, limits);
+        let key = super::text_key(text);
+        let built = crate::analysis::Analysis::build(text, key, &syntax, &uri, limits);
 
         ClosedSyntax {
             uri,
-            stamp: super::text_hash(text.as_bytes()),
+            stamp: key.0,
             diagnostics: built.diagnostics,
             loads: built.loads,
         }

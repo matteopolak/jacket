@@ -6,7 +6,7 @@ described by the program's own `Type_Info` records; the offsets below are their 
 64-bit target (stdlib/prelude/reflection.jai). `LAYOUTS` lists them by struct and member so a
 debugger session can compare them with the debug information (`jai-check-layouts`).
 
-See docs/tools/debugger-visualizers.md.
+See docs/targets/debugger-visualizers.md.
 """
 
 import struct

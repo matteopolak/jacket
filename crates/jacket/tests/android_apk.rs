@@ -52,7 +52,7 @@ fn sdk() -> Option<std::path::PathBuf> {
         .filter(|dir| dir.is_dir());
 
     if found.is_none() {
-        let why = "ANDROID_HOME does not name an Android SDK (docs/tools/android.md says how to install one)";
+        let why = "ANDROID_HOME does not name an Android SDK (docs/targets/android.md says how to install one)";
 
         assert!(!toolchain::strict(), "{why}");
         toolchain::skip(why);

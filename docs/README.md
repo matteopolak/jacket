@@ -1,58 +1,47 @@
 # Documentation
 
-Jacket is a toolchain for the Jai language. `jaic` is the compiler (lexer, parser, type checker, interpreter, LLVM backend for native code and WebAssembly, metaprogramming API). `jailsp`, `jaifmt` and `jailint` share its front end, and `jacket` runs them all from one `jacket.toml`. The standard library in `stdlib/` is written in Jai. The API reference is at https://jacket.matteopolak.com.
+Jacket is a toolchain for the Jai language: the compiler `jaic`, the build tool `jacket`, the language server `jailsp`, the formatter `jaifmt`, the linter `jailint`, and a standard library written in Jai. The API reference is at https://jacket.matteopolak.com.
 
-To learn the language and the tools in order, read [the book](book/README.md). For what exists, start with [features](features.md), the [command line](tools/cli.md) and [install channels](tools/releases.md#install-channels). Contributors: [CONTRIBUTING.md](../CONTRIBUTING.md) and [development](tools/development.md).
+New to Jai or Jacket? Install it ([install channels](tools/install.md)) and read [the book](book/README.md), which teaches the language and the tools with programs you can run on the page. [Features](features.md) lists everything Jacket supports, with a link to each feature's page.
 
-## Reference
+## Learn
 
-Generated from the code by `tools/generators/generate_reference_docs.py`: [tools](reference/tools.md) (every flag, and the environment variables declared in [the registry](tools/environment.md)) and [lint rules](reference/lint-rules.md). The docs site's [front page](reference/home.md).
+- [The book](book/README.md): from a first program to metaprogramming, testing, benchmarking, dependencies and other targets.
 
-## Tools and editors
+## The language
 
-- [jacket](tools/jacket.md), [build profiles](tools/build-profiles.md) ([in a metaprogram](extensions/build-profile.md), [build recipes](book/build-recipes.md)), [jaic command line](tools/cli.md), [jacket test](tools/jacket-test.md), [jacket bench](tools/jacket-bench.md), [jacket doc](tools/jacket-doc.md) ([site assets](tools/doc-site-assets.md)), [jacket migrate](tools/jacket-migrate.md), [dependencies](tools/dependencies.md), [output folder and `jacket clean`](tools/output-folder.md), [update notice](tools/update-notice.md).
-- [jaifmt](tools/jaifmt.md) ([rules](tools/jaifmt-rules.md)), [jailint](tools/jailint.md), [argdef](tools/argdef.md) (option parsing, help and completions).
-- Editors: [VS Code](tools/vscode-extension.md), [Neovim](tools/neovim-plugin.md), [Emacs](tools/emacs.md), [Zed](tools/zed-extension.md), [Helix](tools/other-editors.md), [workspace trust](tools/workspace-trust.md), [`jacket.toml` in the editor](tools/jacket-toml-in-the-editor.md).
-- [Environment variables](tools/environment.md), [prerequisites](tools/prerequisites.md), [community chat](tools/community-chat.md).
+- [Language reference](language/index.md): one page per topic, each citing the public source of its rules.
+- [Compile-time execution](language/compile-time-execution.md), [the compiler interface](language/compiler-interface.md) and [build programs](language/build-system.md).
+- Additions of `jaic`: [float constants](extensions/float-locals.md) and [distinct integer types](extensions/distinct-from.md).
+- [Code, video and post sources](sources/README.md) that the reference cites.
 
-## Language
+## Tools
 
-The [language reference](language/index.md) describes the language one topic per page, and cites the public source of each rule. jaic's own additions are in [extensions](extensions/README.md).
+- [`jacket`](tools/jacket.md) and its [`jacket.toml`](tools/jacket.md#jackettoml), [build profiles](tools/build-profiles.md) ([in a metaprogram](extensions/build-profile.md)), the [output folder](tools/output-folder.md), [dependencies](tools/dependencies.md) and the [update notice](tools/update-notice.md).
+- [`jaic` command line](tools/cli.md), [diagnostics](tools/diagnostics.md), [stack traces](tools/stack-traces.md), [compile-time limits](tools/compile-time-limits.md) and [doc comments](tools/doc-comments.md).
+- [`jacket test`](tools/jacket-test.md), [`jacket bench`](tools/jacket-bench.md), [`jacket doc`](tools/jacket-doc.md) and [`jacket migrate`](tools/jacket-migrate.md).
+- [`jaifmt`](tools/jaifmt.md) ([settings](tools/jaifmt-rules.md)) and [`jailint`](tools/jailint.md).
+- [The playground](tools/playground.md).
+- [Install](tools/install.md), [prerequisites](tools/prerequisites.md), [environment variables](tools/environment.md) and [community chat](tools/community-chat.md).
+- [C bindings](tools/native-bindings.md) ([header comments](tools/bindings-comments.md)) and [bundled native libraries](tools/native-libs.md).
 
-## Metaprogramming
+The [command-line reference](reference/tools.md) lists every flag and environment variable, and the [lint rules](reference/lint-rules.md) list every rule. Both are generated from the code by `tools/generators/generate_reference_docs.py`. The docs site's [front page](reference/home.md) is in the same folder.
 
-The [language reference](language/index.md) covers compile-time execution, the compiler interface, workspaces and type info. See also [build profiles in a metaprogram](extensions/build-profile.md).
+## Editors
 
-## Compiler
+[Editors](editors/README.md) covers the [language server](editors/language-server.md), [VS Code](editors/vscode-extension.md), [Neovim](editors/neovim-plugin.md), [Emacs](editors/emacs.md), [Zed](editors/zed-extension.md), [Helix](editors/other-editors.md), [workspace trust](editors/workspace-trust.md) and [`jacket.toml` in the editor](editors/jacket-toml-in-the-editor.md).
 
-- Overview: [architecture and crates](compiler/architecture.md), [lazy code generation backend](compiler/lazy-backend.md), [project structure](compiler/project.md), [lexicon](compiler/lexicon.md), [prelude selection](compiler/prelude-selection.md), [command-line driver](compiler/command-line-driver.md).
-- Front end: [parser](compiler/parser.md), [sema](compiler/sema.md), [module cache](compiler/module-cache.md), [polymorph reporting](compiler/polymorph-reporting.md), [file identity](compiler/file-identity.md), [source positions](compiler/source-positions.md).
-- Back end: [IR](compiler/ir.md), [interpreter](compiler/interpreter.md), [interpreter memory model](compiler/interpreter-memory-model.md), [fibers](compiler/fibers.md), [`#asm`](compiler/asm.md), [integer arithmetic](compiler/integer-arithmetic.md), [compile-time limits](compiler/compile-time-limits.md), [compile-time code on the host](compiler/compile-time-host-execution.md), [targets](compiler/targets.md), [toolchain](compiler/toolchain.md), [stack traces](compiler/stack-traces.md), [compile speed](compiler/compile-speed.md).
-- Diagnostics and editors: [diagnostics](compiler/diagnostics.md), [doc comments](compiler/doc-comments.md), [language server](compiler/language-server.md), [IDE facts](compiler/ide-facts.md), [note readers](compiler/note-readers.md), [saved configuration](compiler/saved-configuration.md), [surface audit](compiler/audit/README.md).
-- [Compiler and stdlib contract](compiler/stdlib-contract.md).
+## Targets
 
-## Native and browser
+[Targets and native builds](targets/README.md) covers [Windows](targets/windows.md), [Android](targets/android.md), [WebAssembly](targets/wasm-target.md), [embedded boards](targets/embedded.md), [other targets](book/other-targets.md), [toolchain discovery](targets/toolchain-discovery.md), [sanitizers](targets/sanitizers.md), [debug information](targets/debug-info.md) and [debugger visualizers](targets/debugger-visualizers.md).
 
-- [LLVM backend](native/llvm-backend.md), [Cranelift backend](native/cranelift-backend.md), [TPDE backend](native/tpde-backend.md), [C ABI](native/c-abi.md), [C++ vtables](native/cpp-vtables.md), [linking](native/native-linking.md), [debug info](native/debug-info.md) and [debugger visualizers](tools/debugger-visualizers.md), [sanitizers](native/sanitizers.md), [crash runtime build](native/crash-runtime-build.md).
-- [Windows](native/windows.md), [Windows console colors](native/windows-console-colors.md).
-- [WebAssembly](native/wasm-target.md), [per-CPU Linux POSIX bindings](native/linux-cpu-bindings.md), [embedded and freestanding targets](native/embedded.md), [bindings for another target](native/bindings-targets.md), [toolchain discovery](native/toolchain-discovery.md).
-- [Browser build and playground](browser/playground.md).
+## Standard library and extensions
 
-## Standard library
+- The [API reference](https://jacket.matteopolak.com) documents every module of `stdlib/`.
+- [Extensions](extensions/README.md): one page per module that only Jacket has, and [how they are organized](extensions/organization.md).
+- [PostgreSQL](postgres/README.md): the client, typed queries, the ORM, schemas and migrations.
+- How parts of the standard library behave: [default allocator](stdlib/default-allocator.md), [memory debugger](stdlib/memory-debugger.md), [float conversion](stdlib/float-conversion.md), [MeowHash input safety](stdlib/meow-hash-safety.md), [ICO files](stdlib/ico-files.md), [GetRect default font](stdlib/getrect-default-font.md), [Simp text](stdlib/simp-text.md), [reactive UI](stdlib/ui-reactive.md) and [Android APK signing](stdlib/android-apk-signing.md).
 
-- [Writing stdlib doc comments](stdlib/doc-comments.md): what each module and item comment says, and how examples are checked. [Code sources](sources/README.md) cited from those comments.
-- [Extensions](extensions/README.md): one page per module that only Jacket has (Http, Json, Toml, Time, Postgres, UI and the rest).
-- Postgres: [overview](postgres/design.md), [typed queries](postgres/typed-queries.md), [ORM and COPY](postgres/orm.md), [schema and diff](postgres/schema.md), [migrations](postgres/migrations.md), [managed server](postgres/managed.md), [conformance and load test](postgres/conformance.md).
-- Writing a module: [API guidelines for Extensions](stdlib/api-guidelines.md).
-- Internals: [default allocator](stdlib/default-allocator.md), [memory debugger](stdlib/memory-debugger.md), [native layout](stdlib/native-layout.md), [float conversion](stdlib/float-conversion.md), [crypto helpers](stdlib/crypto.md), [MeowHash input safety](stdlib/meow-hash-safety.md), [ICO files](stdlib/ico-files.md), [GetRect default font](stdlib/getrect-default-font.md), [Android APK signing](stdlib/android-apk-signing.md), [Simp text effects and font cache](stdlib/simp-text.md).
-- [Third-party native libraries](tools/native-libs.md), [C library bindings](tools/native-bindings.md) ([header comment styles](tools/bindings-comments.md)), [Unicode tables](tools/regex-unicode-tables.md).
+## Contributing
 
-## Building and testing
-
-- Workflow: [development](tools/development.md), [Rust style](tools/rust-style.md), [testing](tools/testing.md), [test harness](tools/test-harness.md), [tools layout](tools/tools-layout.md), [tools scripts](tools/tools-scripts.md), [CI job selection and wall time](tools/ci-job-selection.md), [action pins](tools/action-pins.md), [pin updates](tools/pin-updates.md), [scheduled checks](tools/scheduled-checks.md), [LLVM setup](tools/llvm-setup.md), [Linux container](tools/linux-container.md), [the GitHub wiki](tools/wiki.md), [generated images](tools/generated-images.md) ([README captures](assets/readme/screens.md)).
-- Quality: [diagnostic coverage](tools/diagnostic-coverage.md), [stdlib doc gaps](tools/stdlib-doc-gaps.md), [determinism](tools/determinism.md), [metamorphic tests](tools/metamorphic.md), [coverage](tools/coverage.md), [Rust coverage](tools/rust-coverage.md), [sanitizers and Miri](tools/sanitizers.md), [unsafe code](tools/unsafe-code.md), [mutation testing](tools/mutation-testing.md).
-- Language server: [project indexing](tools/lsp-project-indexing.md), [inclusion-graph audit](tools/lsp-graph-audit.md), [requests after an edit](tools/lsp-edits.md), [typing sessions](tools/lsp-fuzzing.md), [edit replay](tools/lsp-replay.md), [language server comparison](tools/lsp-compare.md).
-- Fuzzing: [stdlib fuzzing](tools/stdlib-fuzzing.md).
-- Performance: [benchmarks and profiling](tools/benchmarks.md), [benchmarks on the wiki](tools/wiki-benchmarks.md), [stdlib benchmarks](tools/stdlib-benchmarks.md), [library comparisons](tools/library-comparisons.md), [performance gate](tools/perf-gate.md).
-- Conformance: [image codecs](tools/image-conformance.md), [gRPC interoperability](tools/grpc-interop.md).
-- Corpus and releases: [upstream corpus](tools/upstream-corpus.md), [bindings corpus](tools/bindings-corpus.md), [dogfood applications](tools/dogfood.md), [releases](tools/releases.md), [release smoke tests](tools/release-smoke.md), [distro smoke tests](tools/distro-smoke.md), [Windows probe](tools/windows-probe.md), [license](license.md), [third-party material](third-party.md).
+[CONTRIBUTING.md](../CONTRIBUTING.md) starts contributors. The [maintainer documentation](maintainers/README.md) covers the compiler's internals, development, testing, CI and releases. [License](license.md) and [third-party material](third-party.md).

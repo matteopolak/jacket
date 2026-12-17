@@ -37,9 +37,3 @@ while running {
 - `Frame_Arena.poison_on_reset`.
 - `init(arena, capacity, backing)` takes the block from `backing`, which defaults to `context.allocator`.
 - `init_in_memory` takes memory you own.
-
-## Changing it
-
-- Alignment and bump logic are in `allocate` in `module.jai`. Keep the overflow-safe comparison (`size > capacity - start`).
-- For a deeper history of three or more frames, generalize `Double_Frame_Arena.arenas` and `current_index`. `previous` and `owns` assume two.
-- The module depends on `Basic`. `jacket bench --path stdlib/Extensions/Frame_Arena` runs its benchmark.

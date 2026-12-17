@@ -31,10 +31,3 @@ PYTHONPATH=tools python3 tools/native/build_native_libs.py SDL3 --platform <plat
 ## Checking the layouts
 
 Nothing derived is committed. `sdl3_native.py` writes the `#assert`s of `declarations.jai` that apply to the platform it builds as C `_Static_assert`s (`tools/bindings/sdl3_layout.py`) and compiles them into the smoke program, so the C compiler of each platform (MSVC on Windows) checks the layout that clang computed. `run_sdl3.py` checks that the built library exports every symbol the bindings name for that platform, and that the installed headers are the pinned source's. The CI `sdl3` job runs both on all six platforms.
-
-## Changing it
-
-- Upgrade SDL: change the `sdl3` pin in `tools/bindings/sources.json`, the version the smoke tests expect (`run_sdl3.py`) and any macro wrapper in `macros.c` the new headers need, then regenerate.
-- Regenerate, on a Mac with `mingw-w64` and the staged LLVM (see [C library bindings](../tools/native-bindings.md)): `PYTHONPATH=tools python3 tools/bindings/native/generate.py --module SDL3`. It writes `declarations.jai`, `tools/native/sdl3/inline.c`, `NOTICES.txt` (the licence comment each header starts with) and `THIRD-PARTY-NOTICES.txt` (those of the library's own sources). `--check` fails on a stale file.
-- New macro wrapper: add it to `macros.c` and regenerate.
-- Tests: `PYTHONPATH=tools python3 tools/bindings/run_sdl3.py` and `python3 tools/run_tests.py -p 'test_sdl*.py'`. CI's `sdl3` job builds the libraries per platform.

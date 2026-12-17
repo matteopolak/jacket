@@ -74,7 +74,7 @@ By default jaic builds a native executable. Options may come before or after the
 | `-no_runtime_checks` | leave out stack traces and the bounds, null-pointer, overflow and cast checks, as -o does, at any optimization level (`-O3 -no_runtime_checks`) |
 | `-no_inline` | do not inline procedures |
 | `-no_split` | generate code as one module instead of several |
-| `-backend <name>` | the code generator: cranelift (the default for unoptimized builds), llvm (the default for optimized ones) or tpde (unoptimized x86-64 Linux builds); what cranelift cannot build goes to llvm (docs/native/cranelift-backend.md, docs/native/tpde-backend.md) |
+| `-backend <name>` | the code generator: cranelift (the default for unoptimized builds), llvm (the default for optimized ones) or tpde (unoptimized x86-64 Linux builds); what cranelift cannot build goes to llvm (docs/maintainers/native/cranelift-backend.md, docs/maintainers/native/tpde-backend.md) |
 | `-shared` | build a shared library of the `#program_export` procedures instead of an executable (it needs no `main`); name it with `-exe` |
 | `-no_backtrace_on_crash` | leave the crash handler out of the program |
 | `-backtrace_on_crash` | install the crash handler (a metaprogram's setting wins; -no_backtrace_on_crash overrides) |
@@ -83,7 +83,7 @@ By default jaic builds a native executable. Options may come before or after the
 | `-compiler_rt <file>` | the compiler builtins archive a freestanding link uses (also JAIC_COMPILER_RT) |
 | `-link_arg <argument>` | an argument for the linker, in `ld.lld`'s spelling; repeat it for each argument. It is translated for the linker in use (`--gc-sections` is `/OPT:REF` for `link.exe`) |
 | `-sanitize <list>` | address, undefined and/or fuzzer, comma-separated |
-| `-coverage` | record line and function coverage (docs/tools/coverage.md) |
+| `-coverage` | record line and function coverage (docs/maintainers/tools/coverage.md) |
 | `-deps_file <file>` | after the compile, write the source files it read to the file, as -deps lists them |
 | `-emit_references <file>` | with -check, write one JSON line to the file for each use, in the program's own files, of a standard library declaration (its module, name, kind and where it is declared and used) |
 | `-no_workspace_output` | (-interp only) do not write what a metaprogram's workspaces ask for |
@@ -345,7 +345,7 @@ jacket explain [CODE]
 
 ### Debugger visualizers
 
-`jacket debugger` prints where the LLDB, GDB and natvis visualizers are and the line that loads each. [Debugger visualizers](../tools/debugger-visualizers.md) shows what they display.
+`jacket debugger` prints where the LLDB, GDB and natvis visualizers are and the line that loads each. [Debugger visualizers](../targets/debugger-visualizers.md) shows what they display.
 
 Print where the debugger visualizers are and the line that loads each (LLDB, GDB, natvis)
 

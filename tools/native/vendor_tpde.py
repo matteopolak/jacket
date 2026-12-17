@@ -1,4 +1,4 @@
-"""Copy the pinned TPDE sources into `crates/tpde-sys/vendor/` (docs/native/tpde-backend.md).
+"""Copy the pinned TPDE sources into `crates/tpde-sys/vendor/` (docs/maintainers/native/tpde-backend.md).
 
     PYTHONPATH=tools python3 tools/native/vendor_tpde.py [--commit HASH]
 

@@ -1,5 +1,5 @@
 # jaic (with its code generation library), jacket, jailsp and jailint, built with the LLVM 23 backend and
-# installed next to `stdlib/` the way the release archives lay them out (see docs/tools/releases.md).
+# installed next to `stdlib/` the way the release archives lay them out (see docs/maintainers/tools/releases.md).
 {
   lib,
   stdenv,
@@ -67,7 +67,7 @@ rustPlatform.buildRustPackage {
   cargoLock.lockFile = ../Cargo.lock;
   # jaic writes native code through `libjaic_backend`, a library it opens on the first build
   # that needs it, so `-check`, `-interp` and the other tools never load LLVM
-  # (docs/compiler/lazy-backend.md). `--no-default-features` turns off jaic's in-process LLVM;
+  # (docs/maintainers/compiler/lazy-backend.md). `--no-default-features` turns off jaic's in-process LLVM;
   # jailint keeps the feature its binary needs.
   cargoBuildFlags = [
     "-p"

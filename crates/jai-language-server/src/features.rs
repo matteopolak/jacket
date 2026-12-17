@@ -387,70 +387,87 @@ fn inline_insert(text: &str, span: Span, code: &str) -> Option<(Span, String)> {
     Some((span, format!("({code})")))
 }
 
-/// The call whose argument list the cursor at `byte` is in: the `(` offset, the callee chain
-/// (`Module.name` → [Module, name]), the argument index, and the name of a `name =` argument.
-fn open_call(text: &str, byte: usize) -> Option<(usize, Vec<&str>, usize, Option<String>)> {
-    let bytes = text.as_bytes();
-    let mut depth = 0i32;
-    let mut commas = 0usize;
-    let mut at = byte.min(bytes.len());
-    let mut current_start = byte;
+/// The call whose argument list the cursor is in.
+struct OpenCall<'a> {
+    /// Where the `(` is.
+    open: usize,
+    /// Where the callee's first name starts.
+    callee_start: usize,
+    /// The callee chain (`Module.name` → [Module, name]).
+    chain: Vec<&'a str>,
+    /// The index of the argument the cursor is in.
+    argument: usize,
+    /// The name of a `name =` argument.
+    named: Option<&'a str>,
+}
+
+/// The call whose argument list the cursor at `byte` is in, looking back no further than a few
+/// thousand bytes. `tokens` are `text`'s, so a string or a comment never reads as a bracket or
+/// a comma.
+fn open_call<'a>(
+    text: &'a str,
+    tokens: &[jaic::lexer::Token],
+    byte: usize,
+) -> Option<OpenCall<'a>> {
+    use jaic::lexer::{P, Tok};
+    let punct = |at: usize| match tokens[at].tok {
+        Tok::Punct(p) => Some(p),
+        _ => None,
+    };
+    let spelling = |at: usize| &text[tokens[at].span.start as usize..tokens[at].span.end as usize];
+    // The tokens that start before the cursor.
+    let before = tokens.partition_point(|t| (t.span.start as usize) < byte);
     let limit = byte.saturating_sub(4096);
+    let mut depth = 0usize;
+    let mut commas = 0usize;
+    let mut argument_start = None;
+    let mut open = None;
 
-    while at > limit {
-        at -= 1;
+    for at in (0..before).rev() {
+        if (tokens[at].span.end as usize) <= limit {
+            break;
+        }
 
-        match bytes[at] {
-            b')' | b']' | b'}' => depth += 1,
-            b'(' | b'[' | b'{' if depth > 0 => depth -= 1,
-            b'(' => break,
-            b'[' | b'{' | b';' => return None,
-            b',' if depth == 0 => {
-                if commas == 0 {
-                    current_start = at + 1;
-                }
-
-                commas += 1;
+        match punct(at) {
+            Some(P::RParen | P::RBracket | P::RBrace) => depth += 1,
+            Some(P::LParen | P::LBracket | P::LBrace | P::DotBrace | P::DotBracket)
+                if depth > 0 =>
+            {
+                depth -= 1;
             }
-            b'"' => {
-                // Skip back over a string literal on this line.
-                let line = jaic::source::line_start(text, at);
-
-                at = text[line..at].rfind('"').map_or(at, |q| line + q);
+            Some(P::LParen) => {
+                open = Some(at);
+                break;
+            }
+            Some(P::LBracket | P::LBrace | P::DotBrace | P::DotBracket | P::Semi) => return None,
+            Some(P::Comma) if depth == 0 => {
+                argument_start.get_or_insert(at + 1);
+                commas += 1;
             }
             _ => {}
         }
     }
 
-    if bytes.get(at) != Some(&b'(') {
-        return None;
-    }
-
-    if commas == 0 {
-        current_start = at + 1;
-    }
-
-    let ident = |b: u8| b.is_ascii_alphanumeric() || b == b'_' || b >= 0x80;
+    let open = open?;
+    let argument_start = argument_start.unwrap_or(open + 1);
     let mut chain = Vec::new();
-    let mut end = at;
+    let mut first = open;
+    let mut end = open;
 
-    loop {
-        let mut s = end;
+    // The names the `(` follows, joined by dots.
+    while let Some(name) = end
+        .checked_sub(1)
+        .filter(|&at| matches!(tokens[at].tok, Tok::Ident(_)))
+    {
+        chain.push(spelling(name));
+        first = name;
 
-        while s > 0 && ident(bytes[s - 1]) {
-            s -= 1;
-        }
-
-        if s == end || bytes[s].is_ascii_digit() {
-            break;
-        }
-
-        chain.push(&text[s..end]);
-
-        if s > 0 && bytes[s - 1] == b'.' {
-            end = s - 1;
-        } else {
-            break;
+        match name
+            .checked_sub(1)
+            .filter(|&dot| punct(dot) == Some(P::Dot))
+        {
+            Some(dot) => end = dot,
+            None => break,
         }
     }
 
@@ -459,17 +476,24 @@ fn open_call(text: &str, byte: usize) -> Option<(usize, Vec<&str>, usize, Option
     }
 
     chain.reverse();
-    let current = text[current_start..byte].trim_start();
-    let named = current.split_once('=').and_then(|(n, rest)| {
-        let n = n.trim();
+    let named = match (tokens.get(argument_start), tokens.get(argument_start + 1)) {
+        (Some(name), Some(eq))
+            if argument_start + 1 < before
+                && matches!(name.tok, Tok::Ident(_))
+                && eq.tok == Tok::Punct(P::Eq) =>
+        {
+            Some(spelling(argument_start))
+        }
+        _ => None,
+    };
 
-        (!rest.starts_with('=')
-            && !n.is_empty()
-            && n.chars().all(jaic::lexicon::is_identifier_char))
-        .then(|| n.to_string())
-    });
-
-    Some((at, chain, commas, named))
+    Some(OpenCall {
+        open: tokens[open].span.start as usize,
+        callee_start: tokens[first].span.start as usize,
+        chain,
+        argument: commas,
+        named,
+    })
 }
 
 /// The type written in a parameter snippet (`name: Type = default`), or `None` for `..` varargs.
@@ -496,22 +520,40 @@ fn ambiguous_params(params: &[String]) -> Vec<bool> {
 mod tests {
     use super::*;
 
+    fn call_at(text: &str, byte: usize) -> Option<OpenCall<'_>> {
+        let tokens = jaic::lexer::lex_ide(jaic::source::FileId(0), text).0;
+
+        open_call(text, &tokens, byte)
+    }
+
     #[test]
     fn open_calls_find_the_callee_and_argument() {
         let text = "x := Math.clamp(a, f(b, c), ";
-        let (open, chain, arg, named) = open_call(text, text.len()).unwrap();
+        let call = call_at(text, text.len()).unwrap();
 
-        assert_eq!(&text[open..=open], "(");
-        assert_eq!(chain, ["Math", "clamp"]);
-        assert_eq!(arg, 2);
-        assert_eq!(named, None);
+        assert_eq!(&text[call.open..=call.open], "(");
+        assert_eq!(call.chain, ["Math", "clamp"]);
+        assert_eq!(&text[call.callee_start..][..4], "Math");
+        assert_eq!(call.argument, 2);
+        assert_eq!(call.named, None);
         let text = "f(1, scale = ";
 
-        assert_eq!(
-            open_call(text, text.len()).unwrap().3.as_deref(),
-            Some("scale")
-        );
-        assert!(open_call("if (a", 5).is_none());
+        assert_eq!(call_at(text, text.len()).unwrap().named, Some("scale"));
+        assert!(call_at("if (a", 5).is_none());
+    }
+
+    #[test]
+    fn strings_and_comments_hold_no_brackets_or_commas() {
+        let text = "f(\"a, (b\", g(1) /* ), */, ";
+        let call = call_at(text, text.len()).unwrap();
+
+        assert_eq!(call.chain, ["f"]);
+        assert_eq!(call.argument, 2);
+        assert_eq!(call_at("f(1); g", 7).map(|c| c.chain.len()), None);
+        // Past a struct literal's braces.
+        let text = "f(Vec2.{1, 2}, ";
+
+        assert_eq!(call_at(text, text.len()).unwrap().argument, 1);
     }
 
     #[test]

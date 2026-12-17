@@ -10,8 +10,8 @@ too slow to interpret). The tests run through `cargo miri nextest run --profile 
 (.config/nextest.toml): each in its own interpreter, so one that reaches something Miri cannot do
 fails alone instead of ending the run, and one that runs for minutes is cut off and reported.
 `--check` lists the tests (under Miri, so it shares the run's build) and fails when an entry has no
-reason or matches no test, so the list cannot go stale. See docs/tools/unsafe-code.md and
-docs/tools/sanitizers.md.
+reason or matches no test, so the list cannot go stale. See docs/maintainers/tools/unsafe-code.md and
+docs/maintainers/tools/sanitizers.md.
 """
 
 import os

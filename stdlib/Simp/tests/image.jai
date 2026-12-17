@@ -2,7 +2,7 @@
 // Calls into each prebuilt third-party library a release archive ships (stb_image,
 // stb_image_write, stb_image_resize, stb_vorbis) through Simp and the bindings, without a window.
 // Exits with 0 when every call worked; release.yml runs it from the unpacked archive with
-// `jaic -interp` and as a `jaic` executable (docs/tools/releases.md).
+// `jaic -interp` and as a `jaic` executable (docs/maintainers/tools/releases.md).
 #import "Basic";
 #import "File";
 Simp :: #import "Simp";

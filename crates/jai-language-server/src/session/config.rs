@@ -104,6 +104,12 @@ impl Session {
         self.semantic.borrow().counts()
     }
 
+    /// The hashes made and bytes copied for text on this thread so far (for tests and the
+    /// benchmark): an edit hashes its document once and copies it into one shared text.
+    pub fn text_work(&self) -> crate::semantic::TextWork {
+        crate::semantic::text_work()
+    }
+
     /// The compiles so far and what they cost, interrupted ones included (`jai/stats`).
     pub fn compile_work(&self) -> crate::semantic::CompileWork {
         self.semantic.borrow().work()
@@ -489,7 +495,7 @@ impl Session {
             files: self
                 .documents
                 .iter()
-                .map(|(uri, doc)| (uri.path().to_owned(), doc.text.clone()))
+                .map(|(uri, doc)| (uri.path().to_owned(), doc.text.to_string()))
                 .collect(),
         }
     }
@@ -497,10 +503,10 @@ impl Session {
     /// The document's text with every change so far. Fails when it is not open.
     pub fn document_text(&self, uri: &DocumentUri) -> Result<&str, Error> {
         if let Some((_, config)) = self.config_document(uri) {
-            return Ok(config.text.as_str());
+            return Ok(config.text.as_ref());
         }
 
-        Ok(self.document(uri)?.text.as_str())
+        Ok(self.document(uri)?.text.as_ref())
     }
 
     /// The version the client last sent for the document. Fails when it is not open.

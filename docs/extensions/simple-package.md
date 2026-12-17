@@ -18,8 +18,3 @@ free_package(*pack);
 - Bytes handed to `init_from_memory` stay yours; the reader records that it did not allocate them (`owns_data`).
 
 Entry names and payload views point into `package.data` and dangle after the call.
-
-## Changing it
-
-- `free_package` is implemented in `stdlib/Simple_Package/read.jai`. `Extensions/Simple_Package` only exports it, because `Simple_Package` lists only the names it exports.
-- The readers in the same folder set `Load_Package.owns_data`. A new reader that allocates `data` must set it.

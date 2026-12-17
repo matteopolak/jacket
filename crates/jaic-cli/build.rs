@@ -5,7 +5,7 @@
 //! the source tree) and re-made only when the C sources change. `src/crash_runtime.rs` unpacks
 //! them into the user cache on first use and adds that directory to the library search path.
 //! Targets without a POSIX crash runtime (Windows, cross builds) embed nothing.
-//! See docs/native/crash-runtime-build.md.
+//! See docs/maintainers/native/crash-runtime-build.md.
 
 // A build script reads cargo's variables and the C toolchain's, not the tools' own, and cannot
 // depend on the crate that declares those (`jacket_config::env`).

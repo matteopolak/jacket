@@ -227,129 +227,111 @@ pub(crate) fn wrap_signatures(code: &str) -> String {
         .join("\n")
 }
 
-/// Tracks string literals while scanning; true when `c` is inside or part of one.
-struct Strings {
-    quoted: bool,
-    escaped: bool,
-}
+/// `line`'s tokens, and for each bracket token the index of its closing one (`None` for the other
+/// tokens, and for a bracket the line never closes); `None` when `line` does not lex.
+fn bracketed(line: &str) -> Option<(Vec<jaic::lexer::Token>, Vec<Option<usize>>)> {
+    use jaic::lexer::{P, Tok};
+    let mut tokens: Vec<_> = jaic::lexer::lex(jaic::source::FileId(0), line)
+        .ok()?
+        .iter()
+        .copied()
+        .collect();
 
-impl Strings {
-    fn skips(&mut self, c: char) -> bool {
-        if self.quoted {
-            match c {
-                _ if self.escaped => self.escaped = false,
-                '\\' => self.escaped = true,
-                '"' => self.quoted = false,
-                _ => {}
+    tokens.retain(|t| t.tok != Tok::Eof);
+    let mut closing = vec![None; tokens.len()];
+    let mut open = Vec::new();
+
+    for (at, token) in tokens.iter().enumerate() {
+        match token.tok {
+            Tok::Punct(P::LParen | P::LBracket | P::LBrace | P::DotBrace | P::DotBracket) => {
+                open.push(at);
             }
-
-            return true;
-        }
-
-        if c == '"' {
-            self.quoted = true;
-            return true;
-        }
-
-        false
-    }
-}
-
-/// The index of the delimiter closing the one at `open`, skipping string literals.
-fn closing(text: &str, open: usize) -> Option<usize> {
-    let mut depth = 0usize;
-    let mut strings = Strings {
-        quoted: false,
-        escaped: false,
-    };
-
-    for (at, c) in text[open..].char_indices() {
-        if strings.skips(c) {
-            continue;
-        }
-
-        match c {
-            '(' | '[' | '{' => depth += 1,
-            ')' | ']' | '}' => {
-                depth = depth.checked_sub(1)?;
-
-                if depth == 0 {
-                    return Some(open + at);
-                }
-            }
+            Tok::Punct(P::RParen | P::RBracket | P::RBrace) => closing[open.pop()?] = Some(at),
             _ => {}
         }
     }
 
-    None
+    Some((tokens, closing))
 }
 
-/// `text` cut at its commas outside any bracket or string, trimmed, without empty parts.
-fn split_top_level(text: &str) -> Vec<&str> {
+/// The text of each run of `tokens[from..to]` between commas outside any bracket, without
+/// empty runs.
+fn split_top_level<'a>(
+    line: &'a str,
+    (tokens, closing): (&[jaic::lexer::Token], &[Option<usize>]),
+    from: usize,
+    to: usize,
+) -> Vec<&'a str> {
+    use jaic::lexer::{P, Tok};
     let mut parts = Vec::new();
-    let (mut depth, mut start) = (0i32, 0);
-    let mut strings = Strings {
-        quoted: false,
-        escaped: false,
-    };
-
-    for (at, c) in text.char_indices() {
-        if strings.skips(c) {
-            continue;
+    let mut start = from;
+    let mut push = |first: usize, end: usize| {
+        if first < end {
+            parts.push(&line[tokens[first].span.start as usize..tokens[end - 1].span.end as usize]);
         }
+    };
+    let mut at = from;
 
-        match c {
-            '(' | '[' | '{' => depth += 1,
-            ')' | ']' | '}' => depth -= 1,
-            ',' if depth == 0 => {
-                parts.push(&text[start..at]);
+    while at < to {
+        match tokens[at].tok {
+            Tok::Punct(P::Comma) => {
+                push(start, at);
                 start = at + 1;
             }
+            // Over the brackets: what is inside belongs to the run.
+            Tok::Punct(P::LParen | P::LBracket | P::LBrace | P::DotBrace | P::DotBracket) => {
+                at = closing[at].unwrap_or(at);
+            }
             _ => {}
         }
+
+        at += 1;
     }
 
-    parts.push(&text[start..]);
+    push(start, to);
     parts
-        .into_iter()
-        .map(str::trim)
-        .filter(|p| !p.is_empty())
-        .collect()
 }
 
 fn wrap_signature(line: &str) -> String {
+    use jaic::lexer::{P, Tok};
+
     if line.chars().count() <= SIGNATURE_WIDTH {
         return line.to_string();
     }
 
-    let Some(open) = line.find('(') else {
+    let Some((tokens, closing)) = bracketed(line) else {
         return line.to_string();
     };
-    let head = &line[..open];
-
+    let Some(open) = tokens.iter().position(|t| t.tok == Tok::Punct(P::LParen)) else {
+        return line.to_string();
+    };
     // Only `name :: (` and `name :: struct (`: a call in produced code is left alone.
-    let is_header = head.rfind("::").is_some_and(|at| {
-        !head.contains('"')
-            && matches!(
-                head[at + 2..].trim(),
-                "" | "struct" | "union" | "#type" | "inline"
-            )
+    let kind = open.checked_sub(1).filter(|&at| match tokens[at].tok {
+        Tok::Ident(name) => matches!(name.as_str(), "struct" | "union" | "inline"),
+        Tok::Directive(name) => name.as_str() == "type",
+        _ => false,
     });
+    let is_header = kind
+        .unwrap_or(open)
+        .checked_sub(1)
+        .is_some_and(|at| tokens[at].tok == Tok::Punct(P::ColonColon))
+        && !tokens[..open].iter().any(|t| matches!(t.tok, Tok::Str(_)));
 
     if !is_header {
         return line.to_string();
     }
 
-    let Some(close) = closing(line, open) else {
+    let Some(close) = closing[open] else {
         return line.to_string();
     };
-    let params = split_top_level(&line[open + 1..close]);
+    let lexed = (tokens.as_slice(), closing.as_slice());
+    let params = split_top_level(line, lexed, open + 1, close);
 
     if params.is_empty() {
         return line.to_string();
     }
 
-    let mut out = format!("{}(\n", &line[..open]);
+    let mut out = format!("{}(\n", &line[..tokens[open].span.start as usize]);
 
     for param in params {
         out.push_str(&format!("    {param},\n"));
@@ -357,12 +339,16 @@ fn wrap_signature(line: &str) -> String {
 
     out.push(')');
 
-    let tail = &line[close + 1..];
+    let tail = &line[tokens[close].span.end as usize..];
 
-    match tail.trim_start().strip_prefix("->") {
-        Some(results) if tail.chars().count() + 1 > SIGNATURE_WIDTH => {
+    match tokens.get(close + 1) {
+        Some(arrow)
+            if arrow.tok == Tok::Punct(P::Arrow) && tail.chars().count() + 1 > SIGNATURE_WIDTH =>
+        {
+            let results = split_top_level(line, lexed, close + 2, tokens.len());
+
             out.push_str(" -> ");
-            out.push_str(&split_top_level(results).join(",\n    "));
+            out.push_str(&results.join(",\n    "));
         }
         _ => out.push_str(tail),
     }

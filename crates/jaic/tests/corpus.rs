@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 #[test]
-#[ignore = "sweeps whole corpora; run explicitly (see docs/tools/testing.md)"]
+#[ignore = "sweeps whole corpora; run explicitly (see docs/maintainers/tools/testing.md)"]
 fn corpus_sweep() {
     // `JAIC_CORPUS_ROOT` points the sweep at another checkout (the corpora are gitignored).
     let root = jacket_config::env::CORPUS_ROOT.os().map_or_else(

@@ -8,7 +8,7 @@
 //! ```
 //!
 //! A doc comment is the run of `//` lines directly above a declaration (see
-//! [doc comments](../compiler/doc-comments.md)); with a blank line between them it is an
+//! [doc comments](../tools/doc-comments.md)); with a blank line between them it is an
 //! ordinary comment, and hover, completion and the generated docs show nothing. Usually an
 //! edit left the gap behind.
 //!

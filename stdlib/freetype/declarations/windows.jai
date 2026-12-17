@@ -1769,8 +1769,11 @@ FT_ListNodeRec_ :: struct {
     data: *void;
 }
 
-// Many elements and objects in FreeType are listed through an [FT_List] record (see [FT_ListRec]).
-// As its name suggests, an `FT_ListNode` is a handle to a single list element.
+// ```text
+// Many elements and objects in FreeType are listed through an @FT_List
+// record (see @FT_ListRec).  As its name suggests, an FT_ListNode is a
+// handle to a single list element.
+// ```
 FT_ListNode :: *FT_ListNodeRec_;
 
 // A structure used to hold a simple doubly-linked list. These are used in many parts of FreeType.

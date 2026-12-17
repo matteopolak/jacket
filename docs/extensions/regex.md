@@ -30,7 +30,9 @@
 Time per iteration; the ratio is to jacket_static, lower is faster. Apple M5, 16 GB, macOS 27.2; 2026-12-02; jacket f93816aee; `library_compare.py regex --libraries jacket_static,jacket,uniform,rematch`.
 <!-- /bench-results:regex -->
 
-`benchmarks/compare/regex` runs the same patterns over generated ASCII text: a log parse with captures, a log filter without, email and URL extraction, and searches for names and `[a-zA-Z]+ing`. `jacket_static` is `Regex.Static`, `jacket` is `Regex.compile`. Jacket's DFA skips to where a match can start; Uniform runs its NFA over every byte and Rematch backtracks from every start. Compiling a pattern is where the others tie or win. See [library comparisons](../tools/library-comparisons.md).
+`benchmarks/compare/regex` runs the same patterns over generated ASCII text: a log parse with captures, a log filter without, email and URL extraction, and searches for names and `[a-zA-Z]+ing`. `jacket_static` is `Regex.Static`, `jacket` is `Regex.compile`. Jacket's DFA skips to where a match can start; Uniform runs its NFA over every byte and Rematch backtracks from every start. Compiling a pattern is where the others tie or win. See [library comparisons](../maintainers/tools/library-comparisons.md). `benches/features.jai` in the same folder runs what only Jacket can: Unicode scripts (`\p{Greek}`), `\b`, case-insensitive literals and typed captures, each as `jacket_static` and `jacket`.
+
+The native engines run the same workloads through C-ABI shims in `benchmarks/compare/regex/native` (Rust regex and its dense DFA, RE2, PCRE2, CTRE and Hyperscan), bound from `benches/native-<library>.jai`. `native/build.py` builds them: the Rust crates from `Cargo.lock`, CTRE at a pinned commit, and RE2, PCRE2 and Hyperscan as installed (found with pkg-config; it stops and says what to install when one is missing). Each shim finds the same counts as Jacket or the run stops. They differ in what they match: RE2, CTRE and Hyperscan's `\w` and `\b` are ASCII, the Rust DFA has no captures or Unicode `\b`, and Hyperscan has no captures, so its `log_parse` is a match test. CTRE compiles its patterns with the C++ build, so it has no `compile_email`. The shims are our code and run outside the sandbox that holds the community sources; the Jacket-only workloads (`search_dates`, `search_greek`, `search_words`, `search_nocase`, `search_literal`, `capture_dates`) show `n/a` for every other column.
 
 ## Matching
 
@@ -88,15 +90,3 @@ Run-time `Regex` values share a mutable DFA cache, so give each thread its own `
 ## Credits
 
 The syntax and matching rules follow Rust's [regex](https://github.com/rust-lang/regex) crate (MIT OR Apache-2.0). `tests/fixtures/differential_cases.jai` records what regex 1.13.1 matched. The Unicode tables come from the Unicode Character Database; its license is `LICENSE-unicode.txt` in `stdlib/Extensions/Regex/`. See [Third-party material](../third-party.md) for every credit in the repository.
-
-## Changing it
-
-Sources are in `stdlib/Extensions/Regex/` (`syntax.jai`, `program.jai`, `search.jai`, `onepass.jai`, `nfa.jai`, `dfa.jai`, `generate.jai`), tests in `tests/`.
-
-- **Syntax:** `parse_*` in `syntax.jai`. Add cases to `tests/matching.jai` and to the corpus generator's atoms.
-- **Look-around assertion:** add it to `Look`, `look_holds` (`nfa.jai`), `look_holds_between` (`dfa.jai`) and `compute_byte_classes`.
-- **Type inference:** `infer_kind`, `number_shape`, `groups_members`, `groups_fill`, `into_fill` in `generate.jai`. The emitted code is plain Jai text; print it to debug.
-- **One-pass rules:** `explore` and `fill_state`. Never accept a conflicting pattern; a wrong table shows up in the differential test or the `fill_slots` assert.
-- **Skips:** `dfa_skip` and its constants. A skip may only move to positions where no match can start; if unsure, return `state = UNKNOWN`.
-- Keep `tests/differential.jai` passing (`tests/data/differential_cases.jai`). Set `DEFAULT_STATE_LIMIT` to 3 temporarily to force the Pike VM.
-- Regenerate the corpus with `tools/corpus/gen_regex_corpus.py` (see `--help`). Unicode data is described in [Regex Unicode tables](../tools/regex-unicode-tables.md).

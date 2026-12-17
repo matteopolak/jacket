@@ -450,6 +450,9 @@ MODULES :: Module.[
             .{ name = "FT_HAS_KERNING", parameters = .["FT_Face"], result = "bool" },
             .{ name = "FT_HAS_COLOR", parameters = .["FT_Face"], result = "bool" },
         ],
+        // On Linux `ptrdiff_t` and the other system types the declarations name are the ones of the CPU's headers.
+        linux_bind_referenced_types = true,
+        linux_preamble = "#import \"Math\";\nlibfreetype :: #library,system \"freetype\";",
         preamble = "#import \"Math\";\nptrdiff_t :: s64;\nlibfreetype :: #library,system \"freetype\";",
     },
     .{

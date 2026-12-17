@@ -111,27 +111,6 @@ A program that imports `Math` or `Basic` as well calls these without qualifying 
 
 `look_at_rh`, `look_at_lh`, `look_to_rh` and `look_to_lh` build a view as a `Mat4` or an `Affine3`. As a `Mat3` or `Quat` they give only the rotation, and `look_to_rh(Quat, direction, up)` takes no eye. None of the projections flip Y; for Vulkan's Y-down clip space, scale Y by -1.
 
-## Tests
-
-The tests are in `stdlib/Extensions/Linear/tests/`:
-
-- `scalars.jai` checks the scalar functions against `Math` and `Basic` on random inputs, `with-math.jai` and `with-math-last.jai` call the shared names with both modules imported, and `additions.jai` covers `%`, `recip`, `midpoint`, `move_towards`, `Mat / scalar`, one-number scales, `Quat` `normalize_or` and the rotation-only `look_at`.
-- `vectors.jai`, `matrices.jai`, `quaternions.jai`, `affine.jai`, `cameras.jai` and `euler.jai` are translated from glam's own tests; `tests/LICENSE-glam` holds glam's license.
-- `padded.jai` runs every `Mat3A` and `Affine3A` operation against the packed type; `gameplay.jai` covers frustums, rotation vectors, `slerp`, Euclidean remainders and 2D placements; `literal-types.jai` checks the types that bare literals get.
-- `properties.jai` checks invariants on random inputs, such as `inverse(m) * m` being the identity and Euler angles reading back unchanged.
-- `expected-values.jai` compares against values computed in Python: exact fractions for integer matrices, and float64 for rotations, slerp, placements and projections.
-- `compile_fail/` checks the messages for mixed element types, bad swizzles and size mismatches.
-
-```sh
-jacket test --path stdlib/Extensions/Linear
-```
-
-`tools/stdlib_conformance/linear.py` computes the expected values the tests read. It needs only the Python standard library, and `jacket test` runs it into `target/linear-conformance/` before building the tests, so nothing is committed. To write the file by hand:
-
-```sh
-PYTHONPATH=tools python3 tools/stdlib_conformance/linear.py
-```
-
 ## Pitfalls
 
 - `normalize(v)` multiplies by a `float32` reciprocal of the length, as glam does. `Math` divides each element in `float64`, so the results can differ in the last bit; compare with `approx_equal`.

@@ -67,9 +67,9 @@ pub struct Options {
     pub target: Option<BuildTarget>,
     /// Also write the textual LLVM IR (before optimization) to this path.
     pub emit_ir: Option<PathBuf>,
-    /// Emit native debug information (DWARF; see `docs/native/debug-info.md`).
+    /// Emit native debug information (DWARF; see `docs/targets/debug-info.md`).
     pub debug_info: bool,
-    /// Sanitizer instrumentation (`docs/native/sanitizers.md`).
+    /// Sanitizer instrumentation (`docs/targets/sanitizers.md`).
     pub sanitize: Sanitize,
     /// LLVM CPU name (`llvm_options.target_system_cpu`); `None`: the oldest CPU the triple runs
     /// on (`baseline_cpu`), `"native"`: the build machine's CPU and features.
@@ -144,7 +144,7 @@ pub struct Sanitize {
     pub undefined: bool,
     /// `SanitizerCoverage` `trace-pc-guard` and `pc-table` for line and function coverage; the
     /// link adds `runtime/coverage.c`, which writes the blocks that ran at exit
-    /// (`docs/tools/coverage.md`).
+    /// (`docs/maintainers/tools/coverage.md`).
     pub coverage: bool,
     /// Coverage instrumentation for libFuzzer (`SanitizerCoverage`: inline 8-bit counters, a PC
     /// table and comparison tracing). [`link`] adds libFuzzer without its `main`, so the program

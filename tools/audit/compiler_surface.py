@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Builds docs/compiler/audit/surface.tsv: the language surface jaic implements and the public
+"""Builds docs/maintainers/compiler/audit/surface.tsv: the language surface jaic implements and the public
 evidence for each item.
 
 The items come from the parser and checker sources (`crates/jaic-syntax`, `crates/jaic/src`),
@@ -9,7 +9,7 @@ never from the docs. Evidence comes from three places:
 - the claim files of the public videos and posts (`$JACKET_SOURCES/claims`),
 - the stdlib citation manifests (`docs/sources/citations`), for names of the `Compiler` module.
 
-    JACKET_SOURCES=<sources folder> python3 -I tools/audit/compiler_surface.py CORPUS.json docs/compiler/audit/surface.tsv
+    JACKET_SOURCES=<sources folder> python3 -I tools/audit/compiler_surface.py CORPUS.json docs/maintainers/compiler/audit/surface.tsv
 """
 
 import glob

@@ -59,9 +59,3 @@ The module depends on `Basic`, `Pool`, `Thread`, `File`, `Sort`, `Extensions/Has
 ## Assets
 
 `content_stamp(bytes)` returns 8 hex digits, the top half of FNV-1a 64, for `?v=` cache busting. `compact_css` and `compact_js` drop comments and blank or edge whitespace. They do not minify.
-
-## Changing it
-
-- Template parsing and the generated code are in `template.jai`; the generated code calls `compile_template` and `Template.*`. The HTML states are the `Mode` enum, and a new hole context needs a mode and an escape rule.
-- New compile errors get a case in `tests/negative/` with its `//= stderr` section.
-- Every public declaration needs a doc comment with an example. `jacket test stdlib/Extensions/Web` runs them and `tests/suite.jai`.

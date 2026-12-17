@@ -1,4 +1,4 @@
-//! Seeded typing sessions over source files; see docs/tools/lsp-fuzzing.md.
+//! Seeded typing sessions over source files; see docs/maintainers/tools/lsp-fuzzing.md.
 //!
 //! ```text
 //! cargo run --release -p jai-language-server --example typing_fuzz -- \

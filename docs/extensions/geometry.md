@@ -96,12 +96,6 @@ Why the gaps are there: a ray meets a 3D segment only by coincidence, so use a t
 - `fit_orthographic_zo(box, direction, up)` and `fit_orthographic_no` build the view-projection of a light looking along `direction` that just holds `box`, for depth 0 to 1 and -1 to 1. `fit_frustum(Frustum, box, direction, up)` gives its frustum.
 - `frustum_zo` and `frustum_no` take every projection Linear builds: perspective and orthographic, right- and left-handed, finite and infinite reverse-Z.
 
-## Tests
-
-The module is checked against independent formulations on random shapes (ray casts against face planes, overlaps against distances, distances against searches), against hand-written edge cases, and against expected values from `tools/stdlib_conformance/geometry.py` (run by `jacket test` into `target/geometry-conformance/`), which computes ray, box, sphere and segment cases in exact fractions.
-
-`tests/threejs.jai` is a translation of three.js's Ray, Box3, Sphere, Plane, Triangle and Frustum unit tests (MIT license, kept in `tests/three.js-LICENSE`). The file header names the commit and how each three.js convention maps to this module's. Plane offsets have the opposite sign.
-
 ## Credits
 
 The closest-point-on-triangle tests follow Christer Ericson's *Real-Time Collision Detection*, the segment-triangle test is Moller-Trumbore, and transformed boxes use Arvo's method. See [Third-party material](../third-party.md) for every credit in the repository.

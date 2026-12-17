@@ -101,23 +101,3 @@ With a `db/migrations` folder, queries are described in a database built from th
 6. **Run.** `typed.jai` expands to a call that uses a cached named statement. It is parsed once per connection and then only bound. `plan = .CUSTOM` uses the unnamed statement.
 
 Cache entries are JSON with columns, parameters, dependencies and a schema fingerprint. An entry is good when its `schema_hash` (from `db/migrations/*.sql`) matches. With a URL, dependency fingerprints are re-checked. Offline, a hash mismatch is stale.
-
-## What it relies on
-
-The wire client, `Json`, `Service` and `Io`, and SHA-256. Tests are `tests/typed_scan.jai` (offline) and `tests/typed/run.sh` (needs `JAI_PG_TEST_PORT`).
-
-## Changing it
-
-- **Placeholder syntax:** `sql_scan.jai`. Keep `rewrite_placeholders` and `source_offset_of` in step.
-- **Nullability rules:** `describe.jai`.
-- **Cache format:** `entry.jai`. Entries record `ENTRY_FORMAT`. Bump it when the description, the `%` rewrite or the alias syntax changes, and old files are described again.
-- **Schema database naming and pruning:** `schema_databases.jai`. Statement cache: `statements.jai`.
-- **Macros:** `#expand` with `@Interpolates("sql")` in `typed.jai`.
-- **Row decoding** (`read_row_code`) and the copy in `fetch_all` (`copy_size_code`, `copy_into_code`) are written per row type at compile time. A new kind of owned member (a string, array or pointer is one) goes in `copy_needed` and both generators.
-
-Gotchas:
-
-- `Rows` buffers the whole result. `fetch_all` copies rows and everything they point to into one block that outlives `free`.
-- `query_one`, `query_opt` and `query_scalar` return values in temporary storage.
-- Alias type overrides resolve in the module's scope, so user types in `Sql_Json(T)` overrides need `query_as`.
-- Unreachable databases are silent in the editor and errors in builds.

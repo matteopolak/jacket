@@ -6,7 +6,7 @@ set -eo pipefail
 exe=""
 if [ "$RUNNER_OS" = "Windows" ]; then exe=".exe"; fi
 # Code generation is a library beside jaic, opened on the first build that writes native code
-# (docs/compiler/lazy-backend.md).
+# (docs/maintainers/compiler/lazy-backend.md).
 case "$RUNNER_OS" in
   macOS) backend="libjaic_backend.dylib" ;;
   Windows) backend="jaic_backend.dll" ;;
@@ -15,7 +15,7 @@ esac
 dir="jacket-$NAME"
 mkdir -p "$dir"
 out="target/pgo/dist"
-# Symbol tables are about a tenth of the macOS binary (docs/tools/releases.md,
+# Symbol tables are about a tenth of the macOS binary (docs/maintainers/tools/releases.md,
 # "Binary size"). Stripped after PGO and BOLT, which need them. macOS: local symbols
 # only, then the ad-hoc signature arm64 requires is made again. Windows: the
 # symbols are in the .pdb, which the archive does not ship.
@@ -34,7 +34,7 @@ cp LICENSE LICENSE-EXCEPTION "$dir/"
 python3 tools/ci/third_party_page.py --output "$dir/THIRD_PARTY.md"
 # The Rust crates linked into the tools, with their license texts (tools/ci/rust_notices.py).
 python3 tools/ci/rust_notices.py --output "$dir/THIRD_PARTY_RUST.txt"
-# The debugger visualizers; `jacket debugger` prints how to load them (docs/tools/debugger-visualizers.md).
+# The debugger visualizers; `jacket debugger` prints how to load them (docs/targets/debugger-visualizers.md).
 cp -R editors/debugger "$dir/debugger"
 rm -rf "$dir/debugger/__pycache__"
 # The native libraries the packaged stdlib binds, as tools/bindings/sources.json declares them
@@ -42,7 +42,7 @@ rm -rf "$dir/debugger/__pycache__"
 # the Windows crash runtime built into stdlib/ (the DLL is what `jaic -interp` and a metaprogram
 # load, the static archive what built programs link), wgpu-native (pinned and checksum-verified),
 # the C libraries built from pinned sources (static and shared, each with its licence under
-# licenses/), and what Bindings_Generator's generate_bindings needs at run time (docs/tools/releases.md,
+# licenses/), and what Bindings_Generator's generate_bindings needs at run time (docs/maintainers/tools/releases.md,
 # "Bindings_Generator"). It ends by checking that every library the packaged stdlib binds is in the
 # archive, built into jaic, or the system's on purpose. macOS: the libraries are built for the
 # oldest macOS the jaic binary runs on, not the runner's.

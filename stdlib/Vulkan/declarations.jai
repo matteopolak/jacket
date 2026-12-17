@@ -2020,6 +2020,46 @@ VK_KHR_RAY_QUERY_EXTENSION_NAME :: "VK_KHR_ray_query";
 VK_EXT_mesh_shader :: 1;
 VK_EXT_MESH_SHADER_SPEC_VERSION :: 1;
 VK_EXT_MESH_SHADER_EXTENSION_NAME :: "VK_EXT_mesh_shader";
+
+#if OS == .WINDOWS {
+    // `VK_KHR_win32_surface` is a preprocessor guard. Do not pass it to API calls.
+    VK_KHR_win32_surface :: 1;
+    VK_KHR_WIN32_SURFACE_SPEC_VERSION :: 6;
+    VK_KHR_WIN32_SURFACE_EXTENSION_NAME :: "VK_KHR_win32_surface";
+    // `VK_KHR_external_memory_win32` is a preprocessor guard. Do not pass it to API calls.
+    VK_KHR_external_memory_win32 :: 1;
+    VK_KHR_EXTERNAL_MEMORY_WIN32_SPEC_VERSION :: 1;
+    VK_KHR_EXTERNAL_MEMORY_WIN32_EXTENSION_NAME :: "VK_KHR_external_memory_win32";
+    // `VK_KHR_win32_keyed_mutex` is a preprocessor guard. Do not pass it to API calls.
+    VK_KHR_win32_keyed_mutex :: 1;
+    VK_KHR_WIN32_KEYED_MUTEX_SPEC_VERSION :: 1;
+    VK_KHR_WIN32_KEYED_MUTEX_EXTENSION_NAME :: "VK_KHR_win32_keyed_mutex";
+    // `VK_KHR_external_semaphore_win32` is a preprocessor guard. Do not pass it to API calls.
+    VK_KHR_external_semaphore_win32 :: 1;
+    VK_KHR_EXTERNAL_SEMAPHORE_WIN32_SPEC_VERSION :: 1;
+    VK_KHR_EXTERNAL_SEMAPHORE_WIN32_EXTENSION_NAME :: "VK_KHR_external_semaphore_win32";
+    // `VK_KHR_external_fence_win32` is a preprocessor guard. Do not pass it to API calls.
+    VK_KHR_external_fence_win32 :: 1;
+    VK_KHR_EXTERNAL_FENCE_WIN32_SPEC_VERSION :: 1;
+    VK_KHR_EXTERNAL_FENCE_WIN32_EXTENSION_NAME :: "VK_KHR_external_fence_win32";
+    // `VK_NV_external_memory_win32` is a preprocessor guard. Do not pass it to API calls.
+    VK_NV_external_memory_win32 :: 1;
+    VK_NV_EXTERNAL_MEMORY_WIN32_SPEC_VERSION :: 1;
+    VK_NV_EXTERNAL_MEMORY_WIN32_EXTENSION_NAME :: "VK_NV_external_memory_win32";
+    // `VK_NV_win32_keyed_mutex` is a preprocessor guard. Do not pass it to API calls.
+    VK_NV_win32_keyed_mutex :: 1;
+    VK_NV_WIN32_KEYED_MUTEX_SPEC_VERSION :: 2;
+    VK_NV_WIN32_KEYED_MUTEX_EXTENSION_NAME :: "VK_NV_win32_keyed_mutex";
+    // `VK_EXT_full_screen_exclusive` is a preprocessor guard. Do not pass it to API calls.
+    VK_EXT_full_screen_exclusive :: 1;
+    VK_EXT_FULL_SCREEN_EXCLUSIVE_SPEC_VERSION :: 4;
+    VK_EXT_FULL_SCREEN_EXCLUSIVE_EXTENSION_NAME :: "VK_EXT_full_screen_exclusive";
+    // `VK_NV_acquire_winrt_display` is a preprocessor guard. Do not pass it to API calls.
+    VK_NV_acquire_winrt_display :: 1;
+    VK_NV_ACQUIRE_WINRT_DISPLAY_SPEC_VERSION :: 1;
+    VK_NV_ACQUIRE_WINRT_DISPLAY_EXTENSION_NAME :: "VK_NV_acquire_winrt_display";
+}
+
 VkBool32 :: u32;
 VkDeviceAddress :: u64;
 VkDeviceSize :: u64;
@@ -30854,7 +30894,199 @@ VkDrawMeshTasksIndirectCommandEXT :: struct {
 
 PFN_vkCmdDrawMeshTasksEXT :: #type (commandBuffer: VkCommandBuffer, groupCountX: u32, groupCountY: u32, groupCountZ: u32) -> void #c_call;
 PFN_vkCmdDrawMeshTasksIndirectEXT :: #type (commandBuffer: VkCommandBuffer, buffer: VkBuffer, offset: VkDeviceSize, drawCount: u32, stride: u32) -> void #c_call;
-PFN_vkCmdDrawMeshTasksIndirectCountEXT :: #type (commandBuffer: VkCommandBuffer, buffer: VkBuffer, offset: VkDeviceSize, countBuffer: VkBuffer, countBufferOffset: VkDeviceSize, maxDrawCount: u32, stride: u32) -> void #c_call;
+
+#if OS == .WINDOWS {
+    PFN_vkCmdDrawMeshTasksIndirectCountEXT :: #type (commandBuffer: VkCommandBuffer, buffer: VkBuffer, offset: VkDeviceSize, countBuffer: VkBuffer, countBufferOffset: VkDeviceSize, maxDrawCount: u32, stride: u32) -> void #c_call;
+    VkWin32SurfaceCreateFlagsKHR :: VkFlags;
+
+    VkWin32SurfaceCreateInfoKHR :: struct {
+        sType: VkStructureType #align 8;
+        pNext: *void;
+        flags: VkWin32SurfaceCreateFlagsKHR;
+        hinstance: HINSTANCE;
+        hwnd: HWND;
+    }
+
+    PFN_vkCreateWin32SurfaceKHR :: #type (instance: VkInstance, pCreateInfo: *VkWin32SurfaceCreateInfoKHR, pAllocator: *VkAllocationCallbacks, pSurface: *VkSurfaceKHR) -> VkResult #c_call;
+    PFN_vkGetPhysicalDeviceWin32PresentationSupportKHR :: #type (physicalDevice: VkPhysicalDevice, queueFamilyIndex: u32) -> VkBool32 #c_call;
+
+    VkImportMemoryWin32HandleInfoKHR :: struct {
+        sType: VkStructureType #align 8;
+        pNext: *void;
+        handleType: VkExternalMemoryHandleTypeFlagBits;
+        handle: HANDLE;
+        name: LPCWSTR;
+    }
+
+    VkExportMemoryWin32HandleInfoKHR :: struct {
+        sType: VkStructureType #align 8;
+        pNext: *void;
+        pAttributes: *SECURITY_ATTRIBUTES;
+        dwAccess: u32;
+        name: LPCWSTR;
+    }
+
+    VkMemoryWin32HandlePropertiesKHR :: struct {
+        sType: VkStructureType #align 8;
+        pNext: *void;
+        memoryTypeBits: u32;
+    }
+
+    VkMemoryGetWin32HandleInfoKHR :: struct {
+        sType: VkStructureType #align 8;
+        pNext: *void;
+        memory: VkDeviceMemory;
+        handleType: VkExternalMemoryHandleTypeFlagBits;
+    }
+
+    PFN_vkGetMemoryWin32HandleKHR :: #type (device: VkDevice, pGetWin32HandleInfo: *VkMemoryGetWin32HandleInfoKHR, pHandle: *HANDLE) -> VkResult #c_call;
+    PFN_vkGetMemoryWin32HandlePropertiesKHR :: #type (device: VkDevice, handleType: VkExternalMemoryHandleTypeFlagBits, handle: HANDLE, pMemoryWin32HandleProperties: *VkMemoryWin32HandlePropertiesKHR) -> VkResult #c_call;
+
+    VkWin32KeyedMutexAcquireReleaseInfoKHR :: struct {
+        sType: VkStructureType #align 8;
+        pNext: *void;
+        acquireCount: u32;
+        pAcquireSyncs: *VkDeviceMemory;
+        pAcquireKeys: *u64;
+        pAcquireTimeouts: *u32;
+        releaseCount: u32;
+        pReleaseSyncs: *VkDeviceMemory;
+        pReleaseKeys: *u64;
+    }
+
+    VkImportSemaphoreWin32HandleInfoKHR :: struct {
+        sType: VkStructureType #align 8;
+        pNext: *void;
+        semaphore: VkSemaphore;
+        flags: VkSemaphoreImportFlags;
+        handleType: VkExternalSemaphoreHandleTypeFlagBits;
+        handle: HANDLE;
+        name: LPCWSTR;
+    }
+
+    VkExportSemaphoreWin32HandleInfoKHR :: struct {
+        sType: VkStructureType #align 8;
+        pNext: *void;
+        pAttributes: *SECURITY_ATTRIBUTES;
+        dwAccess: u32;
+        name: LPCWSTR;
+    }
+
+    VkD3D12FenceSubmitInfoKHR :: struct {
+        sType: VkStructureType #align 8;
+        pNext: *void;
+        waitSemaphoreValuesCount: u32;
+        pWaitSemaphoreValues: *u64;
+        signalSemaphoreValuesCount: u32;
+        pSignalSemaphoreValues: *u64;
+    }
+
+    VkSemaphoreGetWin32HandleInfoKHR :: struct {
+        sType: VkStructureType #align 8;
+        pNext: *void;
+        semaphore: VkSemaphore;
+        handleType: VkExternalSemaphoreHandleTypeFlagBits;
+    }
+
+    PFN_vkImportSemaphoreWin32HandleKHR :: #type (device: VkDevice, pImportSemaphoreWin32HandleInfo: *VkImportSemaphoreWin32HandleInfoKHR) -> VkResult #c_call;
+    PFN_vkGetSemaphoreWin32HandleKHR :: #type (device: VkDevice, pGetWin32HandleInfo: *VkSemaphoreGetWin32HandleInfoKHR, pHandle: *HANDLE) -> VkResult #c_call;
+
+    VkImportFenceWin32HandleInfoKHR :: struct {
+        sType: VkStructureType #align 8;
+        pNext: *void;
+        fence: VkFence;
+        flags: VkFenceImportFlags;
+        handleType: VkExternalFenceHandleTypeFlagBits;
+        handle: HANDLE;
+        name: LPCWSTR;
+    }
+
+    VkExportFenceWin32HandleInfoKHR :: struct {
+        sType: VkStructureType #align 8;
+        pNext: *void;
+        pAttributes: *SECURITY_ATTRIBUTES;
+        dwAccess: u32;
+        name: LPCWSTR;
+    }
+
+    VkFenceGetWin32HandleInfoKHR :: struct {
+        sType: VkStructureType #align 8;
+        pNext: *void;
+        fence: VkFence;
+        handleType: VkExternalFenceHandleTypeFlagBits;
+    }
+
+    PFN_vkImportFenceWin32HandleKHR :: #type (device: VkDevice, pImportFenceWin32HandleInfo: *VkImportFenceWin32HandleInfoKHR) -> VkResult #c_call;
+    PFN_vkGetFenceWin32HandleKHR :: #type (device: VkDevice, pGetWin32HandleInfo: *VkFenceGetWin32HandleInfoKHR, pHandle: *HANDLE) -> VkResult #c_call;
+
+    VkImportMemoryWin32HandleInfoNV :: struct {
+        sType: VkStructureType #align 8;
+        pNext: *void;
+        handleType: VkExternalMemoryHandleTypeFlagsNV;
+        handle: HANDLE;
+    }
+
+    VkExportMemoryWin32HandleInfoNV :: struct {
+        sType: VkStructureType #align 8;
+        pNext: *void;
+        pAttributes: *SECURITY_ATTRIBUTES;
+        dwAccess: u32;
+    }
+
+    PFN_vkGetMemoryWin32HandleNV :: #type (device: VkDevice, memory: VkDeviceMemory, handleType: VkExternalMemoryHandleTypeFlagsNV, pHandle: *HANDLE) -> VkResult #c_call;
+
+    VkWin32KeyedMutexAcquireReleaseInfoNV :: struct {
+        sType: VkStructureType #align 8;
+        pNext: *void;
+        acquireCount: u32;
+        pAcquireSyncs: *VkDeviceMemory;
+        pAcquireKeys: *u64;
+        pAcquireTimeoutMilliseconds: *u32;
+        releaseCount: u32;
+        pReleaseSyncs: *VkDeviceMemory;
+        pReleaseKeys: *u64;
+    }
+
+    VkFullScreenExclusiveEXT :: enum u32 {
+        DEFAULT_EXT :: cast(u32) (0);
+        VK_FULL_SCREEN_EXCLUSIVE_DEFAULT_EXT :: DEFAULT_EXT;
+        ALLOWED_EXT :: cast(u32) (1);
+        VK_FULL_SCREEN_EXCLUSIVE_ALLOWED_EXT :: ALLOWED_EXT;
+        DISALLOWED_EXT :: cast(u32) (2);
+        VK_FULL_SCREEN_EXCLUSIVE_DISALLOWED_EXT :: DISALLOWED_EXT;
+        APPLICATION_CONTROLLED_EXT :: cast(u32) (3);
+        VK_FULL_SCREEN_EXCLUSIVE_APPLICATION_CONTROLLED_EXT :: APPLICATION_CONTROLLED_EXT;
+        MAX_ENUM_EXT :: cast(u32) (2147483647);
+        VK_FULL_SCREEN_EXCLUSIVE_MAX_ENUM_EXT :: MAX_ENUM_EXT;
+    }
+
+    VkSurfaceFullScreenExclusiveInfoEXT :: struct {
+        sType: VkStructureType #align 8;
+        pNext: *void;
+        fullScreenExclusive: VkFullScreenExclusiveEXT;
+    }
+
+    VkSurfaceCapabilitiesFullScreenExclusiveEXT :: struct {
+        sType: VkStructureType #align 8;
+        pNext: *void;
+        fullScreenExclusiveSupported: VkBool32;
+    }
+
+    VkSurfaceFullScreenExclusiveWin32InfoEXT :: struct {
+        sType: VkStructureType #align 8;
+        pNext: *void;
+        hmonitor: HMONITOR;
+    }
+
+    PFN_vkGetPhysicalDeviceSurfacePresentModes2EXT :: #type (physicalDevice: VkPhysicalDevice, pSurfaceInfo: *VkPhysicalDeviceSurfaceInfo2KHR, pPresentModeCount: *u32, pPresentModes: *VkPresentModeKHR) -> VkResult #c_call;
+    PFN_vkAcquireFullScreenExclusiveModeEXT :: #type (device: VkDevice, swapchain: VkSwapchainKHR) -> VkResult #c_call;
+    PFN_vkReleaseFullScreenExclusiveModeEXT :: #type (device: VkDevice, swapchain: VkSwapchainKHR) -> VkResult #c_call;
+    PFN_vkGetDeviceGroupSurfacePresentModes2EXT :: #type (device: VkDevice, pSurfaceInfo: *VkPhysicalDeviceSurfaceInfo2KHR, pModes: *VkDeviceGroupPresentModeFlagsKHR) -> VkResult #c_call;
+    PFN_vkAcquireWinrtDisplayNV :: #type (physicalDevice: VkPhysicalDevice, display: VkDisplayKHR) -> VkResult #c_call;
+    PFN_vkGetWinrtDisplayNV :: #type (physicalDevice: VkPhysicalDevice, deviceRelativeId: u32, pDisplay: *VkDisplayKHR) -> VkResult #c_call;
+} else {
+    PFN_vkCmdDrawMeshTasksIndirectCountEXT :: #type (commandBuffer: VkCommandBuffer, buffer: VkBuffer, offset: VkDeviceSize, countBuffer: VkBuffer, countBufferOffset: VkDeviceSize, maxDrawCount: u32, stride: u32) -> void #c_call;
+}
 
 #scope_file
 #assert(size_of(VkExtent2D) == 8);
@@ -41402,3 +41634,139 @@ PFN_vkCmdDrawMeshTasksIndirectCountEXT :: #type (commandBuffer: VkCommandBuffer,
 #assert(offset_of(VkDrawMeshTasksIndirectCommandEXT, "groupCountX") == 0);
 #assert(offset_of(VkDrawMeshTasksIndirectCommandEXT, "groupCountY") == 4);
 #assert(offset_of(VkDrawMeshTasksIndirectCommandEXT, "groupCountZ") == 8);
+
+#if OS == .WINDOWS {
+    #assert(size_of(VkWin32SurfaceCreateInfoKHR) == 40);
+    #assert(align_of(VkWin32SurfaceCreateInfoKHR) == 8);
+    #assert(offset_of(VkWin32SurfaceCreateInfoKHR, "sType") == 0);
+    #assert(offset_of(VkWin32SurfaceCreateInfoKHR, "pNext") == 8);
+    #assert(offset_of(VkWin32SurfaceCreateInfoKHR, "flags") == 16);
+    #assert(offset_of(VkWin32SurfaceCreateInfoKHR, "hinstance") == 24);
+    #assert(offset_of(VkWin32SurfaceCreateInfoKHR, "hwnd") == 32);
+    #assert(size_of(VkImportMemoryWin32HandleInfoKHR) == 40);
+    #assert(align_of(VkImportMemoryWin32HandleInfoKHR) == 8);
+    #assert(offset_of(VkImportMemoryWin32HandleInfoKHR, "sType") == 0);
+    #assert(offset_of(VkImportMemoryWin32HandleInfoKHR, "pNext") == 8);
+    #assert(offset_of(VkImportMemoryWin32HandleInfoKHR, "handleType") == 16);
+    #assert(offset_of(VkImportMemoryWin32HandleInfoKHR, "handle") == 24);
+    #assert(offset_of(VkImportMemoryWin32HandleInfoKHR, "name") == 32);
+    #assert(size_of(VkExportMemoryWin32HandleInfoKHR) == 40);
+    #assert(align_of(VkExportMemoryWin32HandleInfoKHR) == 8);
+    #assert(offset_of(VkExportMemoryWin32HandleInfoKHR, "sType") == 0);
+    #assert(offset_of(VkExportMemoryWin32HandleInfoKHR, "pNext") == 8);
+    #assert(offset_of(VkExportMemoryWin32HandleInfoKHR, "pAttributes") == 16);
+    #assert(offset_of(VkExportMemoryWin32HandleInfoKHR, "dwAccess") == 24);
+    #assert(offset_of(VkExportMemoryWin32HandleInfoKHR, "name") == 32);
+    #assert(size_of(VkMemoryWin32HandlePropertiesKHR) == 24);
+    #assert(align_of(VkMemoryWin32HandlePropertiesKHR) == 8);
+    #assert(offset_of(VkMemoryWin32HandlePropertiesKHR, "sType") == 0);
+    #assert(offset_of(VkMemoryWin32HandlePropertiesKHR, "pNext") == 8);
+    #assert(offset_of(VkMemoryWin32HandlePropertiesKHR, "memoryTypeBits") == 16);
+    #assert(size_of(VkMemoryGetWin32HandleInfoKHR) == 32);
+    #assert(align_of(VkMemoryGetWin32HandleInfoKHR) == 8);
+    #assert(offset_of(VkMemoryGetWin32HandleInfoKHR, "sType") == 0);
+    #assert(offset_of(VkMemoryGetWin32HandleInfoKHR, "pNext") == 8);
+    #assert(offset_of(VkMemoryGetWin32HandleInfoKHR, "memory") == 16);
+    #assert(offset_of(VkMemoryGetWin32HandleInfoKHR, "handleType") == 24);
+    #assert(size_of(VkWin32KeyedMutexAcquireReleaseInfoKHR) == 72);
+    #assert(align_of(VkWin32KeyedMutexAcquireReleaseInfoKHR) == 8);
+    #assert(offset_of(VkWin32KeyedMutexAcquireReleaseInfoKHR, "sType") == 0);
+    #assert(offset_of(VkWin32KeyedMutexAcquireReleaseInfoKHR, "pNext") == 8);
+    #assert(offset_of(VkWin32KeyedMutexAcquireReleaseInfoKHR, "acquireCount") == 16);
+    #assert(offset_of(VkWin32KeyedMutexAcquireReleaseInfoKHR, "pAcquireSyncs") == 24);
+    #assert(offset_of(VkWin32KeyedMutexAcquireReleaseInfoKHR, "pAcquireKeys") == 32);
+    #assert(offset_of(VkWin32KeyedMutexAcquireReleaseInfoKHR, "pAcquireTimeouts") == 40);
+    #assert(offset_of(VkWin32KeyedMutexAcquireReleaseInfoKHR, "releaseCount") == 48);
+    #assert(offset_of(VkWin32KeyedMutexAcquireReleaseInfoKHR, "pReleaseSyncs") == 56);
+    #assert(offset_of(VkWin32KeyedMutexAcquireReleaseInfoKHR, "pReleaseKeys") == 64);
+    #assert(size_of(VkImportSemaphoreWin32HandleInfoKHR) == 48);
+    #assert(align_of(VkImportSemaphoreWin32HandleInfoKHR) == 8);
+    #assert(offset_of(VkImportSemaphoreWin32HandleInfoKHR, "sType") == 0);
+    #assert(offset_of(VkImportSemaphoreWin32HandleInfoKHR, "pNext") == 8);
+    #assert(offset_of(VkImportSemaphoreWin32HandleInfoKHR, "semaphore") == 16);
+    #assert(offset_of(VkImportSemaphoreWin32HandleInfoKHR, "flags") == 24);
+    #assert(offset_of(VkImportSemaphoreWin32HandleInfoKHR, "handleType") == 28);
+    #assert(offset_of(VkImportSemaphoreWin32HandleInfoKHR, "handle") == 32);
+    #assert(offset_of(VkImportSemaphoreWin32HandleInfoKHR, "name") == 40);
+    #assert(size_of(VkExportSemaphoreWin32HandleInfoKHR) == 40);
+    #assert(align_of(VkExportSemaphoreWin32HandleInfoKHR) == 8);
+    #assert(offset_of(VkExportSemaphoreWin32HandleInfoKHR, "sType") == 0);
+    #assert(offset_of(VkExportSemaphoreWin32HandleInfoKHR, "pNext") == 8);
+    #assert(offset_of(VkExportSemaphoreWin32HandleInfoKHR, "pAttributes") == 16);
+    #assert(offset_of(VkExportSemaphoreWin32HandleInfoKHR, "dwAccess") == 24);
+    #assert(offset_of(VkExportSemaphoreWin32HandleInfoKHR, "name") == 32);
+    #assert(size_of(VkD3D12FenceSubmitInfoKHR) == 48);
+    #assert(align_of(VkD3D12FenceSubmitInfoKHR) == 8);
+    #assert(offset_of(VkD3D12FenceSubmitInfoKHR, "sType") == 0);
+    #assert(offset_of(VkD3D12FenceSubmitInfoKHR, "pNext") == 8);
+    #assert(offset_of(VkD3D12FenceSubmitInfoKHR, "waitSemaphoreValuesCount") == 16);
+    #assert(offset_of(VkD3D12FenceSubmitInfoKHR, "pWaitSemaphoreValues") == 24);
+    #assert(offset_of(VkD3D12FenceSubmitInfoKHR, "signalSemaphoreValuesCount") == 32);
+    #assert(offset_of(VkD3D12FenceSubmitInfoKHR, "pSignalSemaphoreValues") == 40);
+    #assert(size_of(VkSemaphoreGetWin32HandleInfoKHR) == 32);
+    #assert(align_of(VkSemaphoreGetWin32HandleInfoKHR) == 8);
+    #assert(offset_of(VkSemaphoreGetWin32HandleInfoKHR, "sType") == 0);
+    #assert(offset_of(VkSemaphoreGetWin32HandleInfoKHR, "pNext") == 8);
+    #assert(offset_of(VkSemaphoreGetWin32HandleInfoKHR, "semaphore") == 16);
+    #assert(offset_of(VkSemaphoreGetWin32HandleInfoKHR, "handleType") == 24);
+    #assert(size_of(VkImportFenceWin32HandleInfoKHR) == 48);
+    #assert(align_of(VkImportFenceWin32HandleInfoKHR) == 8);
+    #assert(offset_of(VkImportFenceWin32HandleInfoKHR, "sType") == 0);
+    #assert(offset_of(VkImportFenceWin32HandleInfoKHR, "pNext") == 8);
+    #assert(offset_of(VkImportFenceWin32HandleInfoKHR, "fence") == 16);
+    #assert(offset_of(VkImportFenceWin32HandleInfoKHR, "flags") == 24);
+    #assert(offset_of(VkImportFenceWin32HandleInfoKHR, "handleType") == 28);
+    #assert(offset_of(VkImportFenceWin32HandleInfoKHR, "handle") == 32);
+    #assert(offset_of(VkImportFenceWin32HandleInfoKHR, "name") == 40);
+    #assert(size_of(VkExportFenceWin32HandleInfoKHR) == 40);
+    #assert(align_of(VkExportFenceWin32HandleInfoKHR) == 8);
+    #assert(offset_of(VkExportFenceWin32HandleInfoKHR, "sType") == 0);
+    #assert(offset_of(VkExportFenceWin32HandleInfoKHR, "pNext") == 8);
+    #assert(offset_of(VkExportFenceWin32HandleInfoKHR, "pAttributes") == 16);
+    #assert(offset_of(VkExportFenceWin32HandleInfoKHR, "dwAccess") == 24);
+    #assert(offset_of(VkExportFenceWin32HandleInfoKHR, "name") == 32);
+    #assert(size_of(VkFenceGetWin32HandleInfoKHR) == 32);
+    #assert(align_of(VkFenceGetWin32HandleInfoKHR) == 8);
+    #assert(offset_of(VkFenceGetWin32HandleInfoKHR, "sType") == 0);
+    #assert(offset_of(VkFenceGetWin32HandleInfoKHR, "pNext") == 8);
+    #assert(offset_of(VkFenceGetWin32HandleInfoKHR, "fence") == 16);
+    #assert(offset_of(VkFenceGetWin32HandleInfoKHR, "handleType") == 24);
+    #assert(size_of(VkImportMemoryWin32HandleInfoNV) == 32);
+    #assert(align_of(VkImportMemoryWin32HandleInfoNV) == 8);
+    #assert(offset_of(VkImportMemoryWin32HandleInfoNV, "sType") == 0);
+    #assert(offset_of(VkImportMemoryWin32HandleInfoNV, "pNext") == 8);
+    #assert(offset_of(VkImportMemoryWin32HandleInfoNV, "handleType") == 16);
+    #assert(offset_of(VkImportMemoryWin32HandleInfoNV, "handle") == 24);
+    #assert(size_of(VkExportMemoryWin32HandleInfoNV) == 32);
+    #assert(align_of(VkExportMemoryWin32HandleInfoNV) == 8);
+    #assert(offset_of(VkExportMemoryWin32HandleInfoNV, "sType") == 0);
+    #assert(offset_of(VkExportMemoryWin32HandleInfoNV, "pNext") == 8);
+    #assert(offset_of(VkExportMemoryWin32HandleInfoNV, "pAttributes") == 16);
+    #assert(offset_of(VkExportMemoryWin32HandleInfoNV, "dwAccess") == 24);
+    #assert(size_of(VkWin32KeyedMutexAcquireReleaseInfoNV) == 72);
+    #assert(align_of(VkWin32KeyedMutexAcquireReleaseInfoNV) == 8);
+    #assert(offset_of(VkWin32KeyedMutexAcquireReleaseInfoNV, "sType") == 0);
+    #assert(offset_of(VkWin32KeyedMutexAcquireReleaseInfoNV, "pNext") == 8);
+    #assert(offset_of(VkWin32KeyedMutexAcquireReleaseInfoNV, "acquireCount") == 16);
+    #assert(offset_of(VkWin32KeyedMutexAcquireReleaseInfoNV, "pAcquireSyncs") == 24);
+    #assert(offset_of(VkWin32KeyedMutexAcquireReleaseInfoNV, "pAcquireKeys") == 32);
+    #assert(offset_of(VkWin32KeyedMutexAcquireReleaseInfoNV, "pAcquireTimeoutMilliseconds") == 40);
+    #assert(offset_of(VkWin32KeyedMutexAcquireReleaseInfoNV, "releaseCount") == 48);
+    #assert(offset_of(VkWin32KeyedMutexAcquireReleaseInfoNV, "pReleaseSyncs") == 56);
+    #assert(offset_of(VkWin32KeyedMutexAcquireReleaseInfoNV, "pReleaseKeys") == 64);
+    #assert(size_of(VkSurfaceFullScreenExclusiveInfoEXT) == 24);
+    #assert(align_of(VkSurfaceFullScreenExclusiveInfoEXT) == 8);
+    #assert(offset_of(VkSurfaceFullScreenExclusiveInfoEXT, "sType") == 0);
+    #assert(offset_of(VkSurfaceFullScreenExclusiveInfoEXT, "pNext") == 8);
+    #assert(offset_of(VkSurfaceFullScreenExclusiveInfoEXT, "fullScreenExclusive") == 16);
+    #assert(size_of(VkSurfaceCapabilitiesFullScreenExclusiveEXT) == 24);
+    #assert(align_of(VkSurfaceCapabilitiesFullScreenExclusiveEXT) == 8);
+    #assert(offset_of(VkSurfaceCapabilitiesFullScreenExclusiveEXT, "sType") == 0);
+    #assert(offset_of(VkSurfaceCapabilitiesFullScreenExclusiveEXT, "pNext") == 8);
+    #assert(offset_of(VkSurfaceCapabilitiesFullScreenExclusiveEXT, "fullScreenExclusiveSupported") == 16);
+    #assert(size_of(VkSurfaceFullScreenExclusiveWin32InfoEXT) == 24);
+    #assert(align_of(VkSurfaceFullScreenExclusiveWin32InfoEXT) == 8);
+    #assert(offset_of(VkSurfaceFullScreenExclusiveWin32InfoEXT, "sType") == 0);
+    #assert(offset_of(VkSurfaceFullScreenExclusiveWin32InfoEXT, "pNext") == 8);
+    #assert(offset_of(VkSurfaceFullScreenExclusiveWin32InfoEXT, "hmonitor") == 16);
+}

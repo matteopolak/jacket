@@ -222,6 +222,12 @@ fn shared_parses() -> jaic::parser::SharedParseReuse {
 }
 
 impl Cache {
+    /// Tells the cache the hash of an open document's text, so a compile keyed by it does not
+    /// read the text through again.
+    pub(crate) fn note_text_hash(&mut self, text: &Arc<[u8]>, hash: u64) {
+        self.text_hashes.note(text, hash);
+    }
+
     /// Whether compiles leave unobservable library bodies unchecked. A change drops every
     /// compile kept, which were made under the other setting.
     pub(crate) fn set_defer_library_bodies(&mut self, on: bool) {

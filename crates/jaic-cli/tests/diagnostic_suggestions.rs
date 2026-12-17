@@ -1,6 +1,6 @@
 //! How `jaic` prints the suggestions of a diagnostic (`jaic::source::Suggestion`): each is a
 //! `help:` line, with the changed code under it in the rich layouts. Diagnostics without a
-//! suggestion keep their plain `help:` lines. See docs/compiler/diagnostics.md.
+//! suggestion keep their plain `help:` lines. See docs/maintainers/compiler/diagnostics.md.
 use std::process::Command;
 
 use test_support::TempDir;

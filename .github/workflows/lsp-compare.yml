@@ -1,10 +1,10 @@
 name: lsp-compare
-# Nightly language-server comparison with the compiler over every file `jaic -check` accepts (docs/tools/lsp-compare.md).
+# Nightly language-server comparison with the compiler over every file `jaic -check` accepts (docs/maintainers/tools/lsp-compare.md).
 # A finding missing from tools/lsp/compare-known.json fails the shard; `projects` does the same for whole projects
-# (tools/lsp/project-compare-known.json).
+# (tools/lsp/project-compare-known.json). One `build` job builds the programs and the other jobs download them.
 on:
   schedule:
-    - cron: '47 4 * * *'
+    - cron: '13 5 * * *'
   workflow_dispatch:
     inputs:
       sets:
@@ -18,7 +18,40 @@ env:
   # tools/ holds the folders the Python scripts import from (`from toolkit.repo import ROOT`).
   PYTHONPATH: ${{ github.workspace }}/tools
 jobs:
+  build:
+    # jaic, jaifmt, jailsp and the two examples, built once for every job below (each of the six used to build
+    # them: the same release build six times over).
+    name: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      CARGO_INCREMENTAL: '0'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      - uses: ./.github/actions/setup-unix
+        with:
+          leg: build
+          alsa: 'true'
+      - name: Build jaic, jaifmt, the language server and the examples
+        run: |
+          python3 tools/dev/dev.py build --release --no-native
+          cargo build --release --locked -p jai-language-server --bins --example lsp_compare --example ide_coverage
+      # The paths start at `target/` (their common folder); upload-artifact drops the execute bit.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: lsp-binaries
+          path: |
+            target/release/jaic
+            target/release/jailsp
+            target/release/examples/lsp_compare
+            target/release/examples/ide_coverage
+            target/jaifmt
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 1
   compare:
+    needs: build
     name: compare shard ${{ matrix.shard }}/4
     runs-on: ubuntu-24.04
     timeout-minutes: 90
@@ -36,10 +69,12 @@ jobs:
         with:
           leg: ${{ strategy.job-index }}
           alsa: 'true'
-      - name: Build jaic, jaifmt and the comparison
-        run: |
-          python3 tools/dev/dev.py build --release --no-native
-          cargo build --release --locked -p jai-language-server --example lsp_compare
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: lsp-binaries
+          path: ${{ github.workspace }}/target
+      - name: Mark the downloaded programs executable
+        run: chmod +x target/release/jaic target/release/jailsp target/release/examples/* target/jaifmt
       - name: Run the comparison
         run: python3 tools/lsp/compare.py --sets "$SETS" --shard ${{ matrix.shard }}/4 --jobs "$(nproc)" --out target/lsp-compare
       - name: Upload the reports
@@ -50,8 +85,9 @@ jobs:
           path: target/lsp-compare
           if-no-files-found: ignore
   projects:
+    needs: build
     # Whole projects opened as an editor does, against `jaic -check`, three times each with the CPU
-    # contended (docs/tools/lsp-compare.md#whole-projects).
+    # contended (docs/maintainers/tools/lsp-compare.md#whole-projects).
     name: whole projects
     runs-on: ubuntu-24.04
     timeout-minutes: 90
@@ -64,10 +100,12 @@ jobs:
         with:
           leg: ${{ strategy.job-index }}
           alsa: 'true'
-      - name: Build jaic and the language server
-        run: |
-          python3 tools/dev/dev.py build --release --no-native
-          cargo build --release --locked -p jai-language-server
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: lsp-binaries
+          path: ${{ github.workspace }}/target
+      - name: Mark the downloaded programs executable
+        run: chmod +x target/release/jaic target/release/jailsp target/release/examples/* target/jaifmt
       - name: Compare the projects
         run: python3 tools/lsp/project_compare.py --sets repo --runs 3 --stress 4 --out target/project-compare
       - name: Upload the reports
@@ -78,8 +116,9 @@ jobs:
           path: target/project-compare
           if-no-files-found: ignore
   graph-fixtures:
+    needs: build
     # The inclusion-graph audit over the repository's own two-entry project and metaprogram
-    # workspace, in shuffled open orders (docs/tools/lsp-graph-audit.md).
+    # workspace, in shuffled open orders (docs/maintainers/tools/lsp-graph-audit.md).
     name: graph audit fixtures
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -92,10 +131,12 @@ jobs:
         with:
           leg: ${{ strategy.job-index }}
           alsa: 'true'
-      - name: Build jaic and the audit
-        run: |
-          python3 tools/dev/dev.py build --release --no-native
-          cargo build --release --locked -p jai-language-server --example ide_coverage
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: lsp-binaries
+          path: ${{ github.workspace }}/target
+      - name: Mark the downloaded programs executable
+        run: chmod +x target/release/jaic target/release/jailsp target/release/examples/* target/jaifmt
       - name: Audit the fixtures
         run: |
           fixtures=tools/lsp/fixtures/graph

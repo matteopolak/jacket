@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Builds, tests and runs jaic on Linux (x86-64 or arm64) inside an Apple `container` VM, with no
-# network. See docs/tools/linux-container.md.
+# network. See docs/maintainers/tools/linux-container.md.
 #
 #   tools/dev/linux_x64.sh build [cargo args...]
 #   tools/dev/linux_x64.sh test [cargo test args...]

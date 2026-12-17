@@ -1,6 +1,6 @@
 # Audio_Output and Audio_Device
 
-`Extensions/Audio_Output` moves audio from a source to a player with pause and seek that take effect at once. It holds no device, so its logic is tested without hardware. `Extensions/Audio_Device` is a player on SDL3. Both are `@experimental`. The [music player](../tools/dogfood.md) uses them.
+`Extensions/Audio_Output` moves audio from a source to a player with pause and seek that take effect at once. It holds no device, so its logic is tested without hardware. `Extensions/Audio_Device` is a player on SDL3. Both are `@experimental`. The [music player](../maintainers/tools/dogfood.md) uses them.
 
 ```jai
 Out :: #import "Extensions/Audio_Output";

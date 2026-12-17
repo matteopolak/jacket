@@ -1,5 +1,5 @@
 // Foreign calls returning C structs of every shape, and #c_call procedures returning them to C
-// (interpreter and native). Generated; see docs/native/c-abi.md.
+// (interpreter and native). Generated; see docs/maintainers/native/c-abi.md.
 #import "Basic";
 
 returns :: #library "libreturns";

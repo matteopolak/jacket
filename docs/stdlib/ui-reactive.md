@@ -249,17 +249,6 @@ What the benchmarks showed:
 - The display list is kept between frames. Each node remembers where its commands sit in it, and a node that only changed what it draws is written over its old commands (`commands_written`), with no other node visited (`nodes_assembled` is 0). The list is put together again from every node (`nodes_assembled`) only when nodes came, went or moved in the tree, the window changed size, or a node that clips, or that now draws a different number of commands, was repainted. A scroll, a resize and a row that changes length therefore still cost by the number of nodes, which is what `virtual_list` bounds.
 - A one-row change in a plain list costs the same at any length: about 7K to 8K instructions at any length (12.7K before the pool and the text cache), and the same counts of nodes measured, arranged, painted and commands written. Each container keeps a list of the children that changed (`pending_measure`, `pending_arrange`); `measure` and `arrange` visit those children and the containers above them, and nothing else (`layout_visits` in the frame's stats). A scroll or a resize of a plain list still visits every node, which is what `virtual_list` bounds.
 
-## Tests
-
-New tests in `stdlib/Extensions/UI/tests/`:
-
-- `reactive.jai`: signals, memos, effects, scopes, flush rounds, equality cutoff, cycles and leaks, without a window.
-- `updates.jai`: a counter app updates one text node; a list update lays out only the changed rows; a frame with no change does no work, also in a list of 1 000 rows; one row's text changing touches the same nodes in lists of 10, 1 000 and 5 000 rows; one row's change costs the same in nodes visited, measured, arranged, painted and commands written in lists of 100, 1 000 and 10 000 rows; building a row takes at most 24 blocks and asks the heap for almost nothing; a memo shared by two labels computes once; removing widgets frees them; `each` without a key; a tab's contents are built when it is first shown.
-- `virtual.jai`: only the rows in view exist; the extent is the whole list; scrolling builds the rows that arrive and disposes the ones that leave; one page of scrolling and one changed row touch the same nodes in lists of 100, 10k and 100k rows; rows keep their nodes when the list changes around them; focus and selection follow a key out of view and back; `scroll_to`; rows of measured heights settle to the exact extent; resizing builds the rows the new size shows; an idle list does no work; freeing the UI frees the list.
-- `text-cache.jai`: a row looks each glyph up at most once; a thousand rows with the same text share one run; text seen before is not looked up again; a new scale shapes again; the cache stays within its bound.
-
-Every other test, and the examples, move to the new API.
-
 ## Not done
 
 - A texture cache for `draw_image` (left for later). The renderer makes a texture for each image on every frame it draws. Keeping them needs a way to say that an image's pixels changed, which `Image` does not have, and a GPU to check it on; neither the benchmarks nor the examples ran into it, so it stays an open item.

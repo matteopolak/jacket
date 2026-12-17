@@ -121,7 +121,7 @@ impl Compiler {
 
     /// Write the `notes` view field of `desc` from `notes`. An editor compile gives each note
     /// its own bytes with its place, so the note watch sees which compile-time code reads it
-    /// ([note readers](../../../../../docs/compiler/note-readers.md)).
+    /// ([note readers](../../../../../docs/maintainers/compiler/note-readers.md)).
     pub(super) fn set_notes_view(
         &mut self,
         agg: &mut Aggregate,

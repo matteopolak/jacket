@@ -213,7 +213,7 @@ fn c_structs_by_value() {
 /// `#c_call` procedures C reads from memory instead of its arguments (a struct field, a global, a
 /// `qsort` comparator in a struct), called by C on the interpreter's thread and on threads C
 /// starts, and called back through the stored pointer by Jai code. `jaic -interp` gives such
-/// procedures native thunk addresses (docs/compiler/interpreter.md). Skipped when no C compiler
+/// procedures native thunk addresses (docs/maintainers/compiler/interpreter.md). Skipped when no C compiler
 /// is installed.
 #[test]
 fn c_call_procedures_stored_in_memory() {
@@ -282,7 +282,7 @@ fn c_call_procedures_stored_in_memory() {
 /// A `#c_call` procedure that a thread C started calls may block on Jai threads under `jaic -interp`
 /// (a mutex, a condition variable, a join, a sleep), callbacks nest in C calls on every kind of
 /// thread, and a Jai thread keeps running while another one waits in a long C call; the output
-/// matches the native build (docs/compiler/interpreter.md). Deadlocks among Jai threads,
+/// matches the native build (docs/maintainers/compiler/interpreter.md). Deadlocks among Jai threads,
 /// and between a C thread's callback and a Jai thread, are reported. Skipped when no C compiler
 /// is installed.
 #[test]
@@ -1011,7 +1011,7 @@ fn c_long_double() {
 }
 
 /// Build each `(name, expected)` program in `dir` with tpde, where this jaic has it, and
-/// check what it prints (docs/native/tpde-backend.md).
+/// check what it prints (docs/maintainers/native/tpde-backend.md).
 fn tpde_runs(dir: &Path, programs: &[(&str, &str)]) {
     if !cfg!(all(
         feature = "tpde",

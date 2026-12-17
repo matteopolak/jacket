@@ -1,5 +1,5 @@
 //! `import_unit`: declare a unit from its records instead of parsing and resolving it
-//! ([module cache](../../../../../docs/compiler/module-cache.md#step-a-writing-and-loading-a-unit)).
+//! ([module cache](../../../../../docs/maintainers/compiler/module-cache.md#step-a-writing-and-loading-a-unit)).
 //!
 //! The unit's statements are read again one at a time from the byte ranges the records keep,
 //! into this compile's own files, and declared by the code that declares them from source, so

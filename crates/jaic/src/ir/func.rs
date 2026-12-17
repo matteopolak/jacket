@@ -194,7 +194,7 @@ impl FuncOrigin {
     }
 }
 
-/// Debug information of one procedure, for the native backend (`docs/native/debug-info.md`).
+/// Debug information of one procedure, for the native backend (`docs/targets/debug-info.md`).
 #[derive(Clone, Debug, Default)]
 pub struct FuncDebug {
     /// Procedure name as written (polymorph instances share it).

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Line and function coverage for `jaic -coverage` programs (docs/tools/coverage.md).
+"""Line and function coverage for `jaic -coverage` programs (docs/maintainers/tools/coverage.md).
 
   report.py ingest --exe EXE RUN.cov... --out DIR/name.json   fold runs of one executable into
                                                               per-line and per-function hits
@@ -25,7 +25,7 @@ from toolkit.repo import ROOT
 
 
 def llvm_tool(name):
-    """`name` from the LLVM jaic links against (docs/tools/llvm-setup.md), else Homebrew's, else PATH."""
+    """`name` from the LLVM jaic links against (docs/maintainers/tools/llvm-setup.md), else Homebrew's, else PATH."""
     found = llvm.tool(name)
     if found:
         return found

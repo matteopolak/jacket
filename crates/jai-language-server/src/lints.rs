@@ -129,7 +129,7 @@ impl Session {
         let together: Vec<std::path::PathBuf> = self
             .documents
             .iter()
-            .filter(|(_, d)| crate::semantic::parse_error(&d.text).is_none())
+            .filter(|(_, d)| crate::semantic::parse_error_keyed(&d.text, d.key).is_none())
             .map(|(u, _)| Path::new(u.path()))
             .filter(|p| self.lint_config(p).is_some_and(|c| c.root == config.root))
             .map(Path::to_path_buf)
@@ -151,7 +151,7 @@ impl Session {
                 return None;
             }
 
-            if crate::semantic::parse_error(&doc.text).is_some() {
+            if crate::semantic::parse_error_keyed(&doc.text, doc.key).is_some() {
                 return Some(Vec::new());
             }
 
@@ -218,7 +218,7 @@ impl Session {
         if let Ok((key, doc)) = self.document_entry(uri)
             && !jaic::interrupt::fired()
         {
-            let found = (std::rc::Rc::from(doc.text.as_str()), lints.clone());
+            let found = (doc.text.clone(), lints.clone());
 
             self.published_lints.borrow_mut().insert(key.clone(), found);
         }
@@ -251,7 +251,7 @@ impl Session {
             if let Ok((key, doc)) = self.document_entry(uri)
                 && !jaic::interrupt::fired()
             {
-                let found = (std::rc::Rc::from(doc.text.as_str()), lints.clone());
+                let found = (doc.text.clone(), lints.clone());
 
                 self.published_lints.borrow_mut().insert(key.clone(), found);
             }
@@ -300,7 +300,7 @@ impl Session {
             return Vec::new();
         };
         let shift = crate::semantic::Shift::between(text.as_bytes(), doc.text.as_bytes());
-        let now: std::sync::Arc<str> = doc.text.as_str().into();
+        let now = doc.text.clone();
         let moved = |label: &mut jailint::SecondaryLabel| {
             if label.path != uri.path() {
                 return Some(());

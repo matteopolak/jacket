@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Build jaic, jailsp and jailint with profile-guided optimisation, and optionally BOLT.
 
-Steps (docs/tools/releases.md):
+Steps (docs/maintainers/tools/releases.md):
   1. build instrumented binaries (`-Cprofile-generate`) into <target-dir>/pgo/instrumented;
   2. run the training workload in this repository with them (sweep sets, native builds,
      benchmarks, jailint over a stdlib subset, a scripted jailsp session);
@@ -14,7 +14,7 @@ The results are copied to --out (default <target-dir>/pgo/dist).
 With `--llvm lazy` (release archives) code generation is a second artefact, the library
 `libjaic_backend` (crate `jaic-backend`, LLVM linked statically into it). It is built, profiled,
 BOLTed and shipped beside `jaic`, which opens it when a build writes native code
-(docs/compiler/lazy-backend.md).
+(docs/maintainers/compiler/lazy-backend.md).
 
 Usage: tools/dev/build_pgo.py [--llvm dynamic|static|lazy|none] [--bolt] [--jobs N] [--out DIR]
 """
@@ -128,7 +128,7 @@ def bolt_tool(name, llvm_bin):
     found = llvm.tool(name)
     if not found:
         sys.exit(
-            f"build_pgo: {name} not found; install the LLVM release (docs/tools/llvm-setup.md) "
+            f"build_pgo: {name} not found; install the LLVM release (docs/maintainers/tools/llvm-setup.md) "
             "or pass --llvm-bin (its bin directory)"
         )
     return found
@@ -166,7 +166,7 @@ def pgo_works(target):
     Not on arm64 Windows (with the pinned nightly): processes that merge into an existing .profraw
     crash in lprofMergeValueProfData, and with value profiling off the files they write are
     still rejected by llvm-profdata ("symbol name is empty"). That target gets a plain release
-    build. See docs/tools/releases.md.
+    build. See docs/maintainers/tools/releases.md.
     """
     return not (target.startswith("aarch64") and "windows" in target)
 
@@ -183,7 +183,7 @@ def cargo_build(args, target_dir, flags):
         "-j",
         str(args.jobs),
     ]
-    # TPDE (`-backend tpde`, docs/native/tpde-backend.md) is built into `jaic` itself, whichever
+    # TPDE (`-backend tpde`, docs/maintainers/native/tpde-backend.md) is built into `jaic` itself, whichever
     # way LLVM is linked; it needs the LLVM install's clang to build, not to run.
     tpde = bool(args.tpde) and args.llvm != "none"
     cli = LLVM_FEATURES[args.llvm]

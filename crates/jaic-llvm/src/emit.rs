@@ -264,7 +264,7 @@ fn emit_module(
 
     if leak {
         // The process links and exits next: tearing down a large module takes about as long as
-        // writing its object (`docs/compiler/compile-speed.md`).
+        // writing its object (`docs/maintainers/compiler/compile-speed.md`).
         std::mem::forget(module);
         std::mem::forget(context);
         std::mem::forget(machine);

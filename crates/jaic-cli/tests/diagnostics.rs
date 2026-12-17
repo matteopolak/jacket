@@ -1,6 +1,6 @@
 //! What `jaic` tells the user when something goes wrong: runtime check failures with their
 //! call stack, compile errors with suggestions, and command-line mistakes.
-//! The message style is described in docs/compiler/diagnostics.md.
+//! The message style is described in docs/maintainers/compiler/diagnostics.md.
 use test_support::TempDir;
 #[path = "diagnostics/commands.rs"]
 mod commands;

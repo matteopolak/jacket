@@ -23,9 +23,3 @@ Grapheme helpers are re-exported from [Unicode_Text](unicode-text.md) and follow
 - Loaded text lives in `original`, which is never modified. Typing goes into `added`, which is append only.
 - `pieces` are ordered `{from_added, start, length}` runs. An edit splits at most two.
 - `line_starts` is a sorted offset array, so `line_of_offset` is a binary search.
-
-## Changing it
-
-- The piece table is in `module.jai` and undo is in `history.jai`.
-- New merge rule: edit `merge_into` in `history.jai`, and keep `mergeable` in step.
-- Tests: `jacket test --path stdlib/Extensions/Text_Buffer`.

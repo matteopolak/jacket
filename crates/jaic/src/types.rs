@@ -54,7 +54,7 @@ pub enum TypeKind {
         bits: u8,
     },
     /// A float wider than `float64`: `float128` (IEEE binary128), or C's x87 `long double`
-    /// (`#jaic_type long_double`, see `docs/native/c-abi.md#long-double`). Its values live in
+    /// (`#jaic_type long_double`, see `docs/maintainers/native/c-abi.md#long-double`). Its values live in
     /// 16 bytes of memory, like a small struct.
     WideFloat(crate::wide_float::WideFloat),
     /// `s128` or `u128`. Like a wide float, its values live in 16 bytes of memory and every

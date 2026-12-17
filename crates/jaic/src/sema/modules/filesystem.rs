@@ -116,7 +116,7 @@ impl PackageImports {
 /// The folders an `#import "Name"` written in a file of `from_dir` searches, in order: the
 /// `modules` folder next to that file, the `import_paths` of the innermost package holding the
 /// file, then each of the program's `import_paths` (a project's own folders, then `-import_dir`
-/// folders, then the standard library last; see `docs/compiler/project.md`).
+/// folders, then the standard library last; see `docs/maintainers/compiler/project.md`).
 /// The program's list serves every file: a file of the standard library resolves a name exactly
 /// as the module that loads it does, so a project's replacement for a library module is seen by
 /// all of the library or by none of it. A package's own folders reach only its own files, so a

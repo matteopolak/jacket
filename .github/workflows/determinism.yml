@@ -2,7 +2,7 @@ name: determinism
 # Nightly on Linux, weekly (Sundays, after the other nightly jobs have released the scarce macOS
 # runners) on macOS too, and by hand: compiling the local test programs must give the same diagnostics, IR, machine
 # code and language-server answers whatever the thread and codegen-unit settings and however often
-# it is repeated (tools/differential/determinism.py, docs/tools/determinism.md).
+# it is repeated (tools/differential/determinism.py, docs/maintainers/tools/determinism.md).
 on:
   schedule:
     - cron: '30 7 * * *'

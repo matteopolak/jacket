@@ -1,7 +1,7 @@
 name: performance gate
 # Allocation counts (`jaic -timings_raw`) and instructions executed (valgrind cachegrind) of a few fixed
 # compiles must stay within a few percent of tools/bench/gate-baseline.json. Unlike wall-clock time
-# (compile-bench.yml) they do not move with runner noise. docs/tools/perf-gate.md explains how to
+# (compile-bench.yml) they do not move with runner noise. docs/maintainers/tools/perf-gate.md explains how to
 # update the baseline, which "update" does on the runner so the numbers match the gate's.
 on:
   pull_request:
@@ -86,7 +86,7 @@ jobs:
       - uses: ./.github/actions/upstream-cache
         if: always()
         with: {job: perf-gate, save: 'true'}
-      # The lazy pair release archives ship (docs/compiler/lazy-backend.md), so the gate counts
+      # The lazy pair release archives ship (docs/maintainers/compiler/lazy-backend.md), so the gate counts
       # what a release runs, including opening the backend library.
       - name: Build the release compiler
         run: >-
@@ -105,7 +105,7 @@ jobs:
           path: tools/bench/gate-baseline.json
   scaling:
     # Each shape of tools/scalegen.py at four sizes, instructions counted under valgrind; fails when the
-    # cost grows faster than the size (tools/bench/scaling.py, docs/tools/perf-gate.md#scaling).
+    # cost grows faster than the size (tools/bench/scaling.py, docs/maintainers/tools/perf-gate.md#scaling).
     name: scaling (ubuntu-24.04)
     if: ${{ !inputs.update }}
     runs-on: ubuntu-24.04

@@ -62,10 +62,6 @@ assert(pbkdf2_hmac(.SHA256, password, random_salt, 600000, verifier));
 
 `fx_hash`, `xxh3`, `xxh64`, `fnv1a` and `meow` each take a key (an integer, enum, `bool`, pointer, `string` or `[] u8`) and return a `u64`, so they can be named where a hash is wanted (`hash = fx_hash`). `combine(a, b)` mixes two hashes for a key with several parts. `meow_lanes(bytes, seed)` gives the two published 64-bit lanes of Meow hash 0.5; the code follows Meow's zlib-licensed scalar algorithm (the license is `LICENSE-meow_hash` in the module).
 
-## Tests against published data
-
-`tests/sha-conformance.jai` checks SHA-1, SHA-224, SHA-256, SHA-384, SHA-512 and SHA-512/256 against NIST's byte-oriented CAVP vectors: every short and long message (whole and in two pieces) and the Monte Carlo test. `tests/checksum-conformance.jai` checks the check value of CRC-32/ISO-HDLC and CRC-32/ISCSI from the reveng CRC catalogue, both CRCs and Adler-32 over many inputs, and XXH32, XXH64 and XXH3 (seed 0) at every length and seed of xxHash's `sanity_test_vectors.h`. `tools/digest_conformance/fetch.py` pins the sources and checks each catalogue entry against a bit-by-bit CRC of its parameters; `jacket test` runs it when the data is missing.
-
 ## Moved
 
 `Md5`'s `md5_begin`, `md5_update`, `md5_finish`, `md5_digest` and `md5_hex` are `begin(.MD5)`, `update`, `finish`, `digest(.MD5, ...)` and `to_hex`. `Meow_Portable.hash_bytes` is `meow_lanes`. The RFC 1321 vectors and the Meow tests moved with them.

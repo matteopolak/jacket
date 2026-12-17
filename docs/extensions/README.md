@@ -16,7 +16,7 @@
 | `System` | environment variables, running programs with captured output and exit status, host and user name | [system](system.md) |
 | `Member_Overlays` | members the bindings generator adds to a record, laid over one it has | [native bindings](../tools/native-bindings.md) |
 | `Testing` | `@test` procedures, checks, subtests and a leak-checking allocator, run by `jacket test` | [testing](testing.md) |
-| `Fuzz` | deterministic argument generators and procedure fuzz runners | [stdlib fuzzing](../tools/stdlib-fuzzing.md) |
+| `Fuzz` | deterministic argument generators and procedure fuzz runners | [fuzz](fuzz.md) |
 | `Args` | typed, compile-time-generated command-line parser (clap-like); `jaifmt` uses it | [args](args.md) |
 | `Regex` | Rust-`regex` syntax and semantics, linear time; `Regex.Static` patterns give typed groups | [regex](regex.md) |
 | `Toml` | TOML 1.1 values, parsing and semantic writing; formatter configuration | [toml](toml.md), [typed](toml-typed.md) |
@@ -35,7 +35,7 @@
 | `Pty` | nonblocking pseudoterminal sessions on macOS and Linux: spawn, read, write, resize, reap; `@experimental` | [pty](pty.md) |
 | `Iprof_Trace` | records Iprof zones as nested per-frame timelines and saves/loads them in a small binary format (`.jipt`); `@experimental` | [iprof-trace](iprof-trace.md) |
 | `Assets` | `load_asset`: a program's files from disk natively, over `fetch` in the playground | [assets](assets.md) |
-| `Grpc` | TLS HTTP/2 RPC client/server, all four modes and typed generated services | [gRPC](grpc.md), [independent interop](../tools/grpc-interop.md) |
+| `Grpc` | TLS HTTP/2 RPC client/server, all four modes and typed generated services | [gRPC](grpc.md), [independent interop](../maintainers/tools/grpc-interop.md) |
 | `WebSocket` | RFC 6455 messages, permessage-deflate and fiber client/server upgrades | [websocket](websocket.md) |
 | `Http` | sans-IO HTTP/1.x codec, plus a fiber server and client | [codec](http-codec.md), [server](http-server.md), [client](http-client.md), [HTTP/2](http2.md) |
 | `SIMD` | portable fixed-width vectors | [simd](simd.md) |
@@ -71,7 +71,7 @@
 | `Postgres` | PostgreSQL client on fibers: TLS, SCRAM(-PLUS)/MD5 auth, extended and simple queries, text and binary codecs | [postgres](postgres.md) |
 | `Web` | static sites: compile-time HTML templates, components, a parallel page writer and link check; `jacket doc`'s theme | [web](web.md) |
 | `String_Literal` | the source location of a byte of a string literal's value, for exact compile-time error spans | [string-literal](string-literal.md) |
-| `Wasi_Runtime` | C library entry points and `_start` for `-os wasm`; jaic adds it itself | [wasm target](../native/wasm-target.md) |
+| `Wasi_Runtime` | C library entry points and `_start` for `-os wasm`; jaic adds it itself | [wasm target](../targets/wasm-target.md) |
 
 Compiler behaviour that goes beyond the language: [untyped float constants are float64, and variables declared from one are float32](float-locals.md); [distinct types that take other integers as their own bits with `#from`](distinct-from.md).
 
@@ -86,12 +86,3 @@ Procedures in these modules follow the same rules, so code that uses one reads l
 - **Who frees.** Results come from `context.allocator` and belong to you. Text from `error_text` is in temporary storage.
 - **Milliseconds.** Every duration is an integer number of milliseconds. A negative value (`Io.NO_DEADLINE`) means no limit.
 - **Diagnostics.** Each module has at most one `<module>_statistics()`, meant for tests only.
-
-## Changing it
-
-- **New module.** Add `stdlib/Extensions/<Name>/module.jai`, a row in the table above, and a page here if the module needs design notes. Nothing in the compiler lists modules. Tests enumerate modules as `Extensions/<Name>` in `tests/compiler/stdlib-targets.txt`.
-- **Compiler-backed type.** Add a name to `jaic_type` in `sema/expr/idents.rs`. Programs name it with `#jaic_type name`, as with C's `long double` (`#jaic_type long_double`).
-- **Names.** Do not reuse a name that `stdlib/` declares. Those names belong in `stdlib/`.
-- **Module lookup.** `#import "Extensions/Uuid"` is a module name containing a `/`. It is joined onto each search directory (`find_module_in` in `crates/jaic/src/sema/modules.rs`). `Extensions/` itself is not searched, so `#import "Uuid";` fails with a help line that names the right import.
-- **Editor help.** An unknown identifier that an extension declares gets the import as a quick fix, and `#import "` completion lists the folder.
-- **Conventions.** Keep helpers below `#scope_module`. Record public renames in the `Breaking changes` table of `CHANGELOG.md`.

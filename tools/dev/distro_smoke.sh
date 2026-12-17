@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Installs a jacket release in a clean container per Linux distribution and runs the everyday
 # commands (run, build, new, test, fmt, lint, toolchain), with Apple `container`. See
-# docs/tools/distro-smoke.md.
+# docs/maintainers/tools/distro-smoke.md.
 #
 #   tools/dev/distro_smoke.sh [DISTRO...]          every distro, or the ones named
 #   tools/dev/distro_smoke.sh --list               the distro names

@@ -1,5 +1,5 @@
 //! What a unit's artifact holds: records of symbolic ids and plain data
-//! ([module cache](../../../../../docs/compiler/module-cache.md#step-a-writing-and-loading-a-unit)).
+//! ([module cache](../../../../../docs/maintainers/compiler/module-cache.md#step-a-writing-and-loading-a-unit)).
 //!
 //! Nothing here may hold a dense id of the process that made it (a type, entity, scope,
 //! procedure or file number, or a `Value`, which embeds them): a record is shared between

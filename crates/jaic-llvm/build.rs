@@ -43,7 +43,7 @@ fn require_static_crt_for_static_llvm() {
     panic!(
         "linking the static LLVM on Windows needs the static C runtime: set {variable}=\"-C target-feature=+crt-static\" \
          and pass --target {}; without it the build links but crashes in free on the first native build. \
-         See docs/native/windows.md.",
+         See docs/targets/windows.md.",
         var("TARGET")
     );
 }

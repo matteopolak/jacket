@@ -10,7 +10,7 @@
     python3 tools/bench/main.py fmt
 
 Every subcommand writes JSON and a Markdown summary (default: target/bench/<subcommand>.{json,md}) and,
-with --compare OLD.json, exits 1 when something got slower or bigger. See docs/tools/benchmarks.md.
+with --compare OLD.json, exits 1 when something got slower or bigger. See docs/maintainers/tools/benchmarks.md.
 """
 from __future__ import annotations
 

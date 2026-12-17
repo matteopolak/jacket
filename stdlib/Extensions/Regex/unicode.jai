@@ -1,6 +1,6 @@
 // Unicode lookups for the regex engines: property names to code point ranges, the Perl classes
 // and simple case folding. The tables live in unicode_data.jai (generated, see
-// docs/tools/regex-unicode-tables.md) as compact text and are decoded one set at a time.
+// docs/maintainers/tools/regex-unicode-tables.md) as compact text and are decoded one set at a time.
 
 #scope_module
 

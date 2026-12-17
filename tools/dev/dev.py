@@ -16,7 +16,7 @@
     python3 tools/dev/dev.py test [--suite cargo|tools|all] [-p CRATE] [-j N] [filter...]
 
 The recipes in the Justfile are thin wrappers; this file holds the logic so that CI and a local
-shell run the same commands. Hooks run it on the system Python (3.9 on macOS), see docs/tools/tools-layout.md.
+shell run the same commands. Hooks run it on the system Python (3.9 on macOS), see docs/maintainers/tools/tools-layout.md.
 """
 from __future__ import annotations
 
@@ -183,7 +183,7 @@ HELPER_SUFFIX = {"darwin": "dylib", "win32": "dll"}.get(sys.platform, "so")
 def llvm_help() -> str:
     var = llvm.sys_prefix_var()
     return (f"install LLVM {llvm.major_minor()} and point {var} at it (macOS: `brew install llvm@{llvm.major()}` then "
-            f"`export {var}=\"$(brew --prefix llvm@{llvm.major()})\"`); see docs/tools/llvm-setup.md")
+            f"`export {var}=\"$(brew --prefix llvm@{llvm.major()})\"`); see docs/maintainers/tools/llvm-setup.md")
 
 
 def llvm_prefix() -> tuple[Path | None, str | None]:
@@ -872,7 +872,7 @@ def check_jai(hook: Hook, jai: list[str]) -> None:
         jaifmt = hook_jaifmt(hook)
         if jaifmt is None:
             hook_warn("no jaifmt built from this checkout (`python3 tools/dev/dev.py build`, see "
-                      "docs/tools/development.md#pre-commit-hook); skipping the Jai format check")
+                      "docs/maintainers/tools/development.md#pre-commit-hook); skipping the Jai format check")
         else:
             hook.say("jaifmt --check")
             # The export of the staged blobs, as it will be committed.
@@ -884,7 +884,7 @@ def check_jai(hook: Hook, jai: list[str]) -> None:
         if jailint is None:
             if not hook.failed:
                 hook_warn("no jailint built from this checkout's sources (cargo build -p jailint, see "
-                          "docs/tools/development.md#pre-commit-hook); skipping the Jai lint check")
+                          "docs/maintainers/tools/development.md#pre-commit-hook); skipping the Jai lint check")
             return
         # Linting needs the whole program around a file, so it reads the working tree.
         _, changed = run_captured(["git", "diff", "--name-only", "--", *jai])
@@ -950,7 +950,7 @@ def check_python(hook: Hook, python: list[str]) -> None:
     if hook.skipped("ruff"):
         return
     if not shutil.which("ruff"):
-        hook_warn("ruff not found (pip install ruff, see docs/tools/development.md#pre-commit-hook); "
+        hook_warn("ruff not found (pip install ruff, see docs/maintainers/tools/development.md#pre-commit-hook); "
                   "skipping the Python lint check")
         return
     hook.say("ruff check")
@@ -1001,7 +1001,7 @@ def check_editor(hook: Hook) -> None:
 
 
 def cmd_precommit(args) -> int:
-    """Format and lint the staged files only (the git pre-commit hook; docs/tools/development.md#pre-commit-hook)."""
+    """Format and lint the staged files only (the git pre-commit hook; docs/maintainers/tools/development.md#pre-commit-hook)."""
     listed = run_captured(["git", "-c", "core.quotepath=off", "diff", "--cached", "--name-only", "--diff-filter=ACMR"])
     everything = tracked([f for f in listed[1].split("\n") if f]) if listed[0] == 0 else []
     if not everything:

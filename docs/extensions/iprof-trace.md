@@ -1,6 +1,6 @@
 # Iprof_Trace
 
-`Extensions/Iprof_Trace` records what Iprof measures as a timeline: every zone invocation per frame, nested, in nanoseconds. It also defines a small binary file format (`.jipt`) to save and load the timeline. Iprof's own reports do not change. The module is `@experimental`. [traceview](../tools/dogfood.md) reads the files.
+`Extensions/Iprof_Trace` records what Iprof measures as a timeline: every zone invocation per frame, nested, in nanoseconds. It also defines a small binary file format (`.jipt`) to save and load the timeline. Iprof's own reports do not change. The module is `@experimental`. [traceview](../maintainers/tools/dogfood.md) reads the files.
 
 ```jai
 I :: #import "Iprof"(IMPORT_MODE = .CLIENT, MANUAL_MODE = true, USE_GRAPHICS = false);
@@ -37,10 +37,3 @@ defer free_trace(*trace);
 - Keep the `Recorder` at a fixed address while it is attached.
 - Capture storage grows until you stop, so keep captures bounded.
 - Recording and Iprof reports require Iprof's native monotonic clock, which WebAssembly lacks. Trace serialization and validation work on WebAssembly, including files recorded on a native target.
-
-## Changing it
-
-- Iprof's private zone and frame code calls a small observer (`observer/module.jai`) with each clock sample it already takes (zone enter, zone exit, frame end). With no recorder attached, that is one null check per call. The hook is private; new public declarations stay in this extension.
-- Capture and frame splitting live in `module.jai`, and serialization in `format.jai`. A format change needs a new magic version and round-trip plus malformed-input tests.
-- Depends on `Basic`, `File` and `String`. A client imports `Iprof` to produce samples.
-- Tests: `jacket test --path stdlib/Extensions/Iprof_Trace`. Adding `--interp --os wasm` checks the portable format; the two tests that produce live clock samples declare `@skip_on(.WASM)`. Keep format-only tests independent of Iprof's clock.

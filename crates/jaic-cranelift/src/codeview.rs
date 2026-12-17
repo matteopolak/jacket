@@ -1,7 +1,7 @@
 //! `CodeView` for Cranelift's Windows objects: `.debug$S` (procedures, lexical blocks, variables,
 //! globals, line tables, file table) and `.debug$T` (types), from the same line and scope data
 //! as the DWARF of `jaic-dwarf`. The records follow what LLVM's `CodeView` writer gives the
-//! LLVM backend's `-O0` builds (`docs/native/debug-info.md`): type names are the natvis ones
+//! LLVM backend's `-O0` builds (`docs/targets/debug-info.md`): type names are the natvis ones
 //! (`jaic_native::codeview_names`), Jai's scalar names are `S_UDT` aliases of the simple types,
 //! and structs are referred to through forward declarations, completed after their fields.
 //!
@@ -997,7 +997,7 @@ impl<'p> Writer<'p> {
                 let base_type = program.debug_types.get(base);
                 let mut under = self.ty(*base).map_or(T_VOID, |b| b.complete);
 
-                // An `enum_flags` names its base `enum_flags <base>` (docs/tools/debugger-visualizers.md).
+                // An `enum_flags` names its base `enum_flags <base>` (docs/targets/debugger-visualizers.md).
                 if *flags && under != T_VOID {
                     let base_name = base_type.map_or("", |t| t.name.as_str());
 

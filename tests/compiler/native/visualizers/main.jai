@@ -1,4 +1,4 @@
-// Debugger visualizer fixture (crates/jaic-cli/tests/visualizers.rs, docs/tools/debugger-visualizers.md).
+// Debugger visualizer fixture (crates/jaic-cli/tests/visualizers.rs, docs/targets/debugger-visualizers.md).
 // The tests stop at the line marked `stop here` and print every local of `main`.
 #import "Basic";
 #import "Hash_Table";

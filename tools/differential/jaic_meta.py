@@ -5,13 +5,13 @@ Usage: tools/differential/jaic_meta.py --jaic PATH [--seed N] [--rounds N] [--tr
                                         [--jobs N] [--shard K/N] [--time-budget SECONDS] [--out DIR] [--no-reduce] SET...
 Sets: positive, negative (tests/corpus), regressions, semantics (tests/compiler), examples, gen:SEED:COUNT
 (tools/differential/jaigen.py programs), upstream:COUNT[:SEED] (a seeded sample of the reviewed upstream
-corpus, every compile inside the sandbox of docs/tools/upstream-corpus.md), or file paths.
+corpus, every compile inside the sandbox of docs/maintainers/tools/upstream-corpus.md), or file paths.
 
 For each program the tool compiles the original with `jaic -check`, applies each transformation of
 tools/differential/metamorph.py (and one stack of several) with a seed, compiles the result and compares:
 exit status, diagnostics (positions mapped back to the original), compile-time output and, for programs
 that run, the output of `jaic -interp`. A mismatch is confirmed once more, reduced to a small program and
-saved under --out. Exit status 1 when a confirmed mismatch is found. docs/tools/metamorphic.md explains
+saved under --out. Exit status 1 when a confirmed mismatch is found. docs/maintainers/tools/metamorphic.md explains
 every transformation and why it must not change the result.
 """
 from __future__ import annotations

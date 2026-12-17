@@ -38,13 +38,4 @@ A describe says nothing about nulls, so the macro works them out:
 
 - The client that runs in your program is the same one macros use to describe statements. Compile-time code has full host access, so there is no second implementation.
 - Describe requests go to the server you name (`DATABASE_URL`) or to a [managed](managed.md) private one. Answers are cached in `db/queries`, so CI and offline builds need no server.
-- The editor gets the same answers from a long-lived `jaic -interp` worker that a trusted workspace starts ([workspace trust](../tools/workspace-trust.md)). Ordinary `#run` code in the editor stays sandboxed.
-
-## What it relies on
-
-[Io](../extensions/io-engine.md), [Tls](../extensions/tls.md), [Json](../extensions/json.md), SHA-256, HMAC and PBKDF2 from [Digest](../extensions/digest.md), and the compile-time `Service` worker for the editor.
-
-## Changing it
-
-- A column has one Jai type everywhere (typed queries, `generate`, `copy`). Change `jai_type_of` once.
-- Tests that need a server read `JAI_PG_TEST_PORT`. The PostgreSQL suites are in [conformance](conformance.md).
+- The editor gets the same answers from a long-lived `jaic -interp` worker that a trusted workspace starts ([workspace trust](../editors/workspace-trust.md)). Ordinary `#run` code in the editor stays sandboxed.

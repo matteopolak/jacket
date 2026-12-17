@@ -1,5 +1,5 @@
 //! `jacket toolchain`: what each target needs from this machine, found by the same lookup a build
-//! runs, so the listing and a build always agree. See `docs/native/toolchain-discovery.md`.
+//! runs, so the listing and a build always agree. See `docs/targets/toolchain-discovery.md`.
 pub(crate) mod add;
 mod fetch;
 pub(crate) mod line;

@@ -512,7 +512,7 @@ fn doc_format_is_checked_like_format() {
 
 /// A target table says what the project is, never how one machine builds it: a key that names a
 /// linker, archiver, sysroot or builtins file is unknown, so `jacket.toml` stays portable
-/// (`docs/native/toolchain-discovery.md`).
+/// (`docs/targets/toolchain-discovery.md`).
 #[test]
 fn a_target_table_has_no_keys_that_name_a_machines_tools() {
     let text = r#"

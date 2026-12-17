@@ -29,11 +29,9 @@ impl Session {
             }
 
             let outline = document.take_outline();
-            let kept = self.analysis_for(uri).filter(|a| {
-                outline.is_none()
-                    && a.loads.is_empty()
-                    && a.key == crate::semantic::text_key(&document.text)
-            });
+            let kept = self
+                .analysis_for(uri)
+                .filter(|a| outline.is_none() && a.loads.is_empty() && a.key == document.key);
 
             if let Some(kept) = kept {
                 analyses.insert(uri.clone(), kept.clone());
@@ -41,14 +39,16 @@ impl Session {
             }
 
             let mut analysis = outline.unwrap_or_else(|| {
-                let mut analysis = Analysis::build(
-                    &document.ide_text(),
-                    document.ide_syntax(),
-                    uri,
-                    self.limits,
-                );
+                let ide = document.ide_text();
+                // With damage masked out, what is analysed is not the document's text.
+                let built_key = match ide {
+                    Cow::Borrowed(_) => document.key,
+                    Cow::Owned(_) => crate::semantic::text_key(&ide),
+                };
+                let mut analysis =
+                    Analysis::build(&ide, built_key, document.ide_syntax(), uri, self.limits);
 
-                analysis.key = crate::semantic::text_key(&document.text);
+                analysis.key = document.key;
                 analysis
             });
 
@@ -79,7 +79,7 @@ impl Session {
             if analysis.complete && !known {
                 let parsed = super::Parsed {
                     analysis: analysis.clone(),
-                    text: Rc::from(self.documents[uri].text.as_str()),
+                    text: self.documents[uri].text.clone(),
                 };
 
                 replaced.extend(self.parsed.insert(uri.clone(), parsed).map(|p| p.analysis));
@@ -203,22 +203,37 @@ impl Session {
 
     /// Whether `text` is the open document's own buffer, not a copy or an edited probe.
     fn is_own_text(&self, uri: &DocumentUri, text: &str) -> bool {
-        self.document(uri)
-            .is_ok_and(|d| std::ptr::eq(d.text.as_str(), text))
+        self.document(uri).is_ok_and(|d| {
+            std::ptr::eq(d.text.as_ptr(), text.as_ptr()) && d.text.len() == text.len()
+        })
     }
 
     fn work_out_inputs(&self, uri: &DocumentUri, text: &str) -> Option<CompileInputs> {
         let environment = self.environment.as_ref()?;
+        let mut known = Vec::new();
         let files: BTreeMap<PathBuf, Arc<[u8]>> = self
             .documents
             .iter()
             .map(|(u, d)| {
-                let view = if u == uri {
-                    // An edit whose lines lex clean leaves a clean text clean, so the copy needs no
-                    // lexing of its own.
-                    let damage = if text == d.text {
-                        d.lexical_damage.clone()
-                    } else if crate::lexical_recovery::lexes_clean(&d.text, &d.syntax().lexed, text)
+                let same = u != uri
+                    || (std::ptr::eq(text.as_ptr(), d.text.as_ptr()) && text.len() == d.text.len())
+                    || text == &*d.text;
+
+                if same {
+                    // The document's own allocation, not a copy; its key is its hash.
+                    let bytes = d.ide_bytes();
+
+                    if d.lexical_damage.is_empty() {
+                        known.push((bytes.clone(), d.key.0));
+                    }
+
+                    return (PathBuf::from(u.path()), bytes);
+                }
+
+                // An edit whose lines lex clean leaves a clean text clean, so the copy needs no
+                // lexing of its own.
+                let damage =
+                    if crate::lexical_recovery::lexes_clean(&d.text, &d.syntax().lexed, text)
                         == Some(true)
                     {
                         Vec::new()
@@ -230,15 +245,21 @@ impl Session {
                             &d.lexical_damage,
                         )
                     };
+                let view = crate::lexical_recovery::mask(text, &damage)
+                    .map_or(Cow::Borrowed(text), Cow::Owned);
 
-                    crate::lexical_recovery::mask(text, &damage)
-                        .map_or(Cow::Borrowed(text), Cow::Owned)
-                } else {
-                    d.ide_text()
-                };
+                crate::semantic::copied(view.len());
                 (PathBuf::from(u.path()), Arc::from(view.as_bytes()))
             })
             .collect();
+
+        {
+            let mut cache = self.semantic.borrow_mut();
+
+            for (bytes, hash) in &known {
+                cache.note_text_hash(bytes, *hash);
+            }
+        }
 
         self.run_unrecorded_builds(uri, &files);
         // Which program the document is in does not hang on its text: the last answer's, for

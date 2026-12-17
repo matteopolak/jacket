@@ -1,5 +1,5 @@
 //! `jaic -os wasm`: wasm64 modules linked by wasm-ld, run under node's WASI
-//! (docs/native/wasm-target.md). Each test is skipped, with a note, when node or wasm-ld is
+//! (docs/targets/wasm-target.md). Each test is skipped, with a note, when node or wasm-ld is
 //! missing, except on CI (`CI` is set), where a missing tool fails.
 use std::path::Path;
 use std::process::{Command, Output, Stdio};
@@ -169,7 +169,7 @@ fn wasm_allocation_heavy_program() {
 }
 
 /// Playground examples as WASI commands: the threads example runs on green threads
-/// (docs/native/wasm-target.md), the files example reads its own folder, and all print what the
+/// (docs/targets/wasm-target.md), the files example reads its own folder, and all print what the
 /// browser prints. The WebGPU imports are left unresolved (`--unknown-imports-trap`);
 /// `Wasi_Runtime`'s `jai_host_provides` says there is no page, so the GPU example skips itself
 /// without calling them.

@@ -1,4 +1,4 @@
-//! Debugger visualizers (`docs/tools/debugger-visualizers.md`): each test builds
+//! Debugger visualizers (`docs/targets/debugger-visualizers.md`): each test builds
 //! `tests/compiler/native/visualizers/main.jai` at `-O0`, stops a real debugger at the line
 //! marked `// stop here` with the visualizers in `editors/debugger/` loaded, prints every local
 //! of `main` and compares the text with a golden file beside the fixture. Every backend must give

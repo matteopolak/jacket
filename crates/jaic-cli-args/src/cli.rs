@@ -66,9 +66,9 @@ pub enum CodegenBackend {
     /// LLVM: every build; the default for optimized ones.
     Llvm,
     /// Cranelift: unoptimized native builds only, and their default
-    /// (`docs/native/cranelift-backend.md`).
+    /// (`docs/maintainers/native/cranelift-backend.md`).
     Cranelift,
-    /// jaic IR compiled by TPDE: unoptimized x86-64 Linux builds (`docs/native/tpde-backend.md`).
+    /// jaic IR compiled by TPDE: unoptimized x86-64 Linux builds (`docs/maintainers/native/tpde-backend.md`).
     /// A build it cannot write fails.
     Tpde,
 }
@@ -309,7 +309,7 @@ pub struct Cli {
     pub no_split: bool,
     /// the code generator: cranelift (the default for unoptimized builds), llvm (the default
     /// for optimized ones) or tpde (unoptimized x86-64 Linux builds); what cranelift cannot build
-    /// goes to llvm (docs/native/cranelift-backend.md, docs/native/tpde-backend.md)
+    /// goes to llvm (docs/maintainers/native/cranelift-backend.md, docs/maintainers/native/tpde-backend.md)
     #[arg(
         name = "-backend",
         value = "name",
@@ -405,7 +405,7 @@ pub struct Cli {
     /// address, undefined and/or fuzzer, comma-separated
     #[arg(name = "-sanitize", value = "list", needs = "address, undefined and/or fuzzer, comma-separated", with = add_sanitizer)]
     pub sanitize: Vec<String>,
-    /// record line and function coverage (docs/tools/coverage.md)
+    /// record line and function coverage (docs/maintainers/tools/coverage.md)
     #[arg(name = "-coverage")]
     pub coverage: bool,
     /// after the compile, write the source files it read to the file, as -deps lists them

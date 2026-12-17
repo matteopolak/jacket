@@ -1,5 +1,5 @@
 //! Debug information for native builds: what the LLVM backend needs to describe
-//! variables, lexical scopes and types to a debugger (`docs/native/debug-info.md`).
+//! variables, lexical scopes and types to a debugger (`docs/targets/debug-info.md`).
 //!
 //! Recording is off unless `Options::debug_info` is set (by `jaic`), so the
 //! interpreter-only paths pay nothing. Procedures get an `ir::FuncDebug` side table;

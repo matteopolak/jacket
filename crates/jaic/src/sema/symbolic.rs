@@ -1,5 +1,5 @@
 //! Symbolic keys: hashes of what a function is, not of where it was numbered
-//! ([module cache](../../../../docs/compiler/module-cache.md#the-jaic-abi)).
+//! ([module cache](../../../../docs/maintainers/compiler/module-cache.md#the-jaic-abi)).
 //!
 //! `FuncId`, `ProcId` and `TypeId` follow the order the compiler happens to meet things in, and
 //! a cache hit changes that order. A function's key is built from its module, the file it is

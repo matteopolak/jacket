@@ -8,7 +8,7 @@ Shown: `string` as text, `[] T` and `[..] T` as their elements, `Any` as `(type)
 `Type` and `*Type_Info` as the type they describe, Jai enums by member name (`A | B` for
 `enum_flags`), `Table` as its entries and `String_Builder` as its text.
 `jai-check-layouts` compares the Type_Info offsets these use with the debug information.
-See docs/tools/debugger-visualizers.md.
+See docs/targets/debugger-visualizers.md.
 """
 
 import os

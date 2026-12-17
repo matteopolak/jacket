@@ -6,7 +6,7 @@ The version and checksums come from the release itself: its tag and its SHA256SU
     python3 tools/dev/render_packages.py --version 0.3.0 --sums SHA256SUMS --out packages
 
 writes packages/homebrew/jacket.rb and packages/scoop/jacket.json.
-See docs/tools/releases.md.
+See docs/maintainers/tools/releases.md.
 """
 
 

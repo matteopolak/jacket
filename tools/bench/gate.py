@@ -3,7 +3,7 @@
 
 Usage: tools/bench/gate.py [--jaic PATH] [--baseline FILE] [--update] [--threshold PCT] [--no-instructions]
 
-Wall-clock time is too noisy on shared runners to gate on (docs/tools/benchmarks.md). These counts are not:
+Wall-clock time is too noisy on shared runners to gate on (docs/maintainers/tools/benchmarks.md). These counts are not:
 for a fixed workload, flags and binary, the allocation counts `jaic -timings_raw` reports (`jaic-alloc:` lines) and
 the instructions valgrind's cachegrind executes are the same on every run. Each workload (hello world, generated
 programs up to 60,000 lines, example programs from the repository and reviewed upstream projects; `-check`
@@ -11,7 +11,7 @@ and native builds) is run
 single-threaded; the metrics are compared with
 `tools/bench/gate-baseline.json`, kept per platform (`linux-x86_64`), and a metric that grew by more than its
 threshold fails. A platform without a baseline, or without valgrind for the instruction counts, skips what it
-cannot measure. Explained in docs/tools/perf-gate.md, including how to update the baseline.
+cannot measure. Explained in docs/maintainers/tools/perf-gate.md, including how to update the baseline.
 """
 
 import argparse
@@ -74,7 +74,7 @@ build :: () {
 '''
 # Example programs checked as they are, from the repository (their own folders, not copies).
 REAL_PROGRAMS = ("game2d/game", "editor", "sitegen", "kvdb")
-# Reviewed upstream projects (docs/tools/perf-gate.md#upstream-projects): one entry file each, checked in a
+# Reviewed upstream projects (docs/maintainers/tools/perf-gate.md#upstream-projects): one entry file each, checked in a
 # sandboxed copy of its project. Each entry is {"path": "<owner>--<repo>/<entry>.jai", "args": [jaic arguments]}.
 CORPUS_LIST = ROOT / "tools/bench/gate-corpus.json"
 ALLOC = re.compile(r"^jaic-alloc: total (\d+) (\d+)$", re.M)
@@ -309,7 +309,7 @@ def main() -> int:
     for line in regressions:
         print(f"REGRESSION {line}", file=sys.stderr)
     if regressions:
-        print("If the growth is intended, update the baseline (docs/tools/perf-gate.md).", file=sys.stderr)
+        print("If the growth is intended, update the baseline (docs/maintainers/tools/perf-gate.md).", file=sys.stderr)
     return 1 if regressions else 0
 
 

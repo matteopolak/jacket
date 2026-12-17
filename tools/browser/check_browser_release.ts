@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Checks a staged browser bundle and executes its own engine.mjs and Wasm, never a source-tree copy.
 // The bundle is the compiler module plus embedder glue and the example workspaces; there is no UI
-// (docs/browser/playground.md).
+// (docs/maintainers/browser-bundle.md).
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFile, readdir, lstat, writeFile } from 'node:fs/promises';

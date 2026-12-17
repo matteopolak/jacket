@@ -8,7 +8,7 @@
 //! metaprogram that wanted it was removed or never sees the declaration. A note counts as
 //! read when compile-time code of the check (a `#run`, or a build metaprogram intercepting a
 //! workspace) loaded or copied its text, or compared it equal to something (see
-//! `docs/compiler/note-readers.md`). Notes the compiler reads itself (`@PrintLike`, `@Cold`,
+//! `docs/maintainers/compiler/note-readers.md`). Notes the compiler reads itself (`@PrintLike`, `@Cold`,
 //! `@Section(...)` and the like), the declaration notes the rules read (`LINT_NOTES`), the
 //! notes other tools read (`TOOL_NOTES`: `@test`, `@native`) and `@jailint_allow` are not
 //! reported. Neither are notes in a file whose check did not finish, or in an untrusted

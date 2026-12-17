@@ -4,7 +4,7 @@
 # MESA_VERSION and the per-CPU MESA_SHA256_X64 / MESA_SHA256_ARM64 pin the mmozeiko/build-mesa
 # release (.github/workflows/ci.yml). The archive holds one self-contained opengl32.dll with
 # llvmpipe linked in; copy it next to a program (Windows loads opengl32.dll from there before
-# System32) and set GALLIUM_DRIVER=llvmpipe. See docs/tools/development.md.
+# System32) and set GALLIUM_DRIVER=llvmpipe. See docs/maintainers/tools/development.md.
 set -euo pipefail
 
 cpu=${1:?usage: install_ci_mesa_windows.sh CPU DIR}

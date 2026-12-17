@@ -1,5 +1,5 @@
 //! The host twin: a second compiler, with the host `OS` and `CPU`, that runs plain `#run` code
-//! when this one cross-compiles. See `docs/compiler/compile-time-host-execution.md`.
+//! when this one cross-compiles. See `docs/maintainers/compiler/compile-time-host-execution.md`.
 use super::lower::Operand;
 use super::scope::ScopeKind;
 use super::{

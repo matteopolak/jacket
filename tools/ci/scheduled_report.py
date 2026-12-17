@@ -40,7 +40,7 @@ SHOWN_JOBS = 5
 # New repositories listed before the rest are counted, and the age after which a discovery result is called old.
 SHOWN_NEW = 25
 DISCOVERY_STALE = timedelta(days=3)
-ADDING_PROJECTS = "https://github.com/matteopolak/jacket/blob/main/docs/tools/upstream-corpus.md#adding-projects"
+ADDING_PROJECTS = "https://github.com/matteopolak/jacket/blob/main/docs/maintainers/tools/upstream-corpus.md#adding-projects"
 
 
 @dataclass(frozen=True)
@@ -108,7 +108,7 @@ def corpus_section(rows: list[corpus_updates.Row]) -> list[str]:
     changed = corpus_updates.changed(rows)
     lines = ["", "## Corpus updates", "",
              f"{corpus_updates.summary(rows, corpus_updates.held_count())} "
-             "([how to look at and pull them](https://github.com/matteopolak/jacket/blob/main/docs/tools/upstream-corpus.md"
+             "([how to look at and pull them](https://github.com/matteopolak/jacket/blob/main/docs/maintainers/tools/upstream-corpus.md"
              "#keeping-pins-current))."]
     if changed:
         lines += ["", "| Repository | Commits behind | Changed pinned files | Newest commit | Compare |",
@@ -197,7 +197,7 @@ def page(runs: list[Run], never: list[Workflow], behind: list[pins.Row], now: da
     lines += ["", "## Tool pins", ""]
     if behind:
         lines += ["These pins are behind the latest stable upstream release "
-                  "([how to move one](https://github.com/matteopolak/jacket/blob/main/docs/tools/pin-updates.md)):",
+                  "([how to move one](https://github.com/matteopolak/jacket/blob/main/docs/maintainers/tools/pin-updates.md)):",
                   "", "| Pin | Pinned | Latest | File |", "| --- | --- | --- | --- |"]
         lines += [f"| {r.name} | `{r.pinned}` | {r.latest} | `{r.where}` |" for r in behind]
     else:

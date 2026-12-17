@@ -10,7 +10,7 @@ Jacket builds for new targets. Audio no longer crackles.
 
 ### Highlights
 
-- New targets: WebAssembly and ARMv7 Linux ([targets](docs/compiler/targets.md)).
+- New targets: WebAssembly and ARMv7 Linux ([targets](docs/maintainers/compiler/targets.md)).
 
 ### Added
 
@@ -65,7 +65,7 @@ class Notes(unittest.TestCase):
         text = GOOD.replace("### Fixed", "### Fixes")
         self.assertEqual(cc.problems(text), ["unknown section `### Fixes`: use Highlights, Added, Changed or Fixed, in that order"])
         many = "".join(f"- Highlight {n}.\n" for n in range(13))
-        text = GOOD.replace("- New targets: WebAssembly and ARMv7 Linux ([targets](docs/compiler/targets.md)).\n", many)
+        text = GOOD.replace("- New targets: WebAssembly and ARMv7 Linux ([targets](docs/maintainers/compiler/targets.md)).\n", many)
         self.assertEqual(cc.problems(text), ["Highlights has 13 bullets, the limit is 12"])
 
     def test_a_long_table_cell_fails(self):

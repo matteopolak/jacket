@@ -13,7 +13,7 @@
 #                    testing against local archives with a file:// URL; needs JAI_VERSION.
 #
 # Running it again installs the requested (or latest) version, points the symlinks at it and
-# removes the versions it installed before. See docs/tools/releases.md.
+# removes the versions it installed before. See docs/tools/install.md.
 set -eu
 
 REPO="matteopolak/jacket"

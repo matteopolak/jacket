@@ -1,6 +1,6 @@
 name: discover upstreams
 # Daily, and by hand: lists public Jai repositories the upstream corpus does not know yet
-# (tools/corpus/discover_upstreams.py, docs/tools/upstream-corpus.md) in the job summary and saves the
+# (tools/corpus/discover_upstreams.py, docs/maintainers/tools/upstream-corpus.md) in the job summary and saves the
 # result as the `discovered` artifact, which the scheduled report turns into the wiki's "New repositories"
 # table. It opens no issues and pushes nothing.
 on:

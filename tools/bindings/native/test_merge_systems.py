@@ -73,5 +73,92 @@ class Merge(unittest.TestCase):
         self.assertEqual(merged, 'int a(void);\n#if !(defined(_WIN32))\nint b(void);\n#endif\n')
 
 
+CPUS = {'x64': 'CPU == .X64', 'arm64': 'CPU == .ARM64', 'x86': 'ARCHITECTURE == .X86'}
+
+
+def resolve(merged, cpu, conditions=CPUS):
+    """The text `merged` stands for on `cpu`: the branches of its top-level `#if` blocks on a condition of `conditions`
+    that hold, without blank lines. An `#if` on anything else is part of the declarations and is kept as it is."""
+    def known(condition):
+        condition = condition.strip()
+        if condition.startswith('!(') and condition.endswith(')'):
+            return known(condition[2:-1])
+        return all(part.strip() in conditions.values() for part in condition.split('||'))
+
+    def holds(condition):
+        condition = condition.strip()
+        if condition.startswith('!(') and condition.endswith(')'):
+            return not holds(condition[2:-1])
+        return any(conditions[cpu] == part.strip() for part in condition.split('||'))
+
+    lines, taken, chosen = [], False, True
+    inside = False
+    verbatim = False
+    for line in merged.splitlines():
+        if verbatim:
+            lines.append(line)
+            verbatim = line != '}'
+        elif line.startswith('#if ') and not known(line[len('#if '):-len(' {')]):
+            lines.append(line)
+            verbatim = True
+        elif line.startswith('#if '):
+            inside = True
+            chosen = holds(line[len('#if '):-len(' {')])
+            taken = chosen
+        elif line.startswith('} else #if '):
+            chosen = not taken and holds(line[len('} else #if '):-len(' {')])
+            taken = taken or chosen
+        elif line.startswith('} else {'):
+            chosen = not taken
+        elif line == '}' and inside:
+            inside, chosen = False, True
+        elif chosen:
+            lines.append(line[4:] if inside and line.startswith('    ') else line)
+    return [line for line in lines if line.strip()]
+
+
+class ManyCpus(unittest.TestCase):
+    TEXTS = {
+        'x64': 'A :: 1;\nL :: s64;\nW :: s32;\nC :: 3;\n',
+        'arm64': 'A :: 1;\nL :: s64;\nW :: u32;\nC :: 3;\n',
+        'x86': 'A :: 1;\nL :: s32;\nW :: s32;\nC :: 3;\nX :: 9;\n',
+    }
+
+    def test_each_cpu_gets_back_the_declarations_it_was_read_with(self):
+        merged = merge_systems.merge(self.TEXTS, order=['x64', 'arm64', 'x86'], conditions=CPUS)
+        for cpu, text in self.TEXTS.items():
+            self.assertEqual(resolve(merged, cpu), [line for line in text.splitlines() if line.strip()], cpu)
+
+    def test_what_all_cpus_share_is_written_once(self):
+        merged = merge_systems.merge(self.TEXTS, order=['x64', 'arm64', 'x86'], conditions=CPUS)
+        self.assertEqual(merged.count('A :: 1;'), 1)
+        self.assertEqual(merged.count('C :: 3;'), 1)
+
+    def test_identical_readings_are_the_text_itself(self):
+        text = 'A :: 1;\nB :: 2;\n'
+        self.assertEqual(merge_systems.merge({'x64': text, 'arm64': text, 'x86': text}, order=['x64', 'arm64', 'x86'], conditions=CPUS), text)
+
+
+class Fold(unittest.TestCase):
+    @staticmethod
+    def classify(name):
+        stem, _, cpu = name[:-len('.jai')].rpartition('-')
+        return (stem + '.jai', cpu) if cpu in CPUS else None
+
+    def test_the_readings_of_a_file_become_one_and_other_files_stay(self):
+        produced = {'d/linux-x64.jai': 'A :: 1;\n', 'd/linux-arm64.jai': 'A :: 2;\n', 'd/other.jai': 'B :: 1;\n'}
+        merged, replaced = merge_systems.fold(produced, self.classify, ['x64', 'arm64'], CPUS)
+        self.assertEqual(list(merged), ['d/linux.jai'])
+        self.assertEqual(resolve(merged['d/linux.jai'], 'arm64'), ['A :: 2;'])
+        self.assertEqual(replaced, ['d/linux-x64.jai', 'd/linux-arm64.jai'])
+
+    def test_groups_of_a_module_are_folded_each_on_its_own(self):
+        produced = {'d-x64.jai': 'A :: 1;\n', 'd-arm64.jai': 'A :: 1;\n',
+                    'e-x64.jai': 'B :: 1;\n', 'e-arm64.jai': 'B :: 2;\n'}
+        merged, _ = merge_systems.fold(produced, self.classify, ['x64', 'arm64'], CPUS)
+        self.assertEqual(merged['d.jai'], 'A :: 1;\n')
+        self.assertEqual(resolve(merged['e.jai'], 'arm64'), ['B :: 2;'])
+
+
 if __name__ == '__main__':
     unittest.main()

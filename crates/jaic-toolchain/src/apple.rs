@@ -2,7 +2,7 @@
 //! `libclang.dylib`, found the way `xcode-select -p` finds the developer folder.
 //!
 //! No crate finds these without starting `xcrun`, and starting it costs what the direct `ld` link
-//! saves (`docs/native/native-linking.md`), so the folders are read here, through [`Host`].
+//! saves (`docs/maintainers/native/native-linking.md`), so the folders are read here, through [`Host`].
 use std::path::{Path, PathBuf};
 
 use jacket_config::env;
@@ -74,7 +74,7 @@ fn select_note() -> String {
 
 /// The selected toolchain's library folder, which must hold `libclang.dylib`. The
 /// `Bindings_Generator` parses headers with it, and the release archive does not carry a second
-/// copy (docs/tools/releases.md). Only the selected developer folder is searched, so the
+/// copy (docs/maintainers/tools/releases.md). Only the selected developer folder is searched, so the
 /// toolchain's other libraries are never picked up by name and another Xcode is never used.
 pub fn libclang_dir(host: &dyn Host) -> Result<PathBuf, Missing> {
     let developer = developer_dir(host);

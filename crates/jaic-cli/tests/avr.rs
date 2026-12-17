@@ -1,6 +1,6 @@
 //! Programs for the Arduino Uno (`ATmega328P`, 2-byte pointers) built with
 //! `Extensions/Embedded/Boards/Arduino_Uno` and run under `qemu-system-avr`
-//! (docs/native/embedded.md#avr-arduino-uno).
+//! (docs/targets/embedded.md#avr-arduino-uno).
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};

@@ -10,7 +10,7 @@ project documents where a case has an `expect` record), or file paths.
 
 --native builds each `run` case with `jaic` and runs the executable instead, with the
 same expectations; --sanitize address,undefined (implies --native) instruments those builds and
-fails a case on any sanitizer report (docs/native/sanitizers.md).
+fails a case on any sanitizer report (docs/targets/sanitizers.md).
 """
 
 import argparse
@@ -51,7 +51,7 @@ UPSTREAM_INTERPRETER_ONLY = {}
 # Upstream cases with `"review": "pending"`: unreviewed code that only runs inside a sandbox.
 UPSTREAM_PENDING = set()
 
-# Upstream cases are confined (docs/tools/upstream-corpus.md, "Sandbox"): UPSTREAM_IDS are their
+# Upstream cases are confined (docs/maintainers/tools/upstream-corpus.md, "Sandbox"): UPSTREAM_IDS are their
 # ids, SANDBOX the run's settings (None when unconfined), and `_case.box` the (sandbox, scratch)
 # of the case the current thread is running, which run_limited wraps every command in.
 UPSTREAM_IDS = set()
@@ -399,7 +399,7 @@ def symbolizer():
     return llvm.tool("llvm-symbolizer")
 
 
-# `--coverage DIR`: where each native run's ingested coverage goes (docs/tools/coverage.md).
+# `--coverage DIR`: where each native run's ingested coverage goes (docs/maintainers/tools/coverage.md).
 COVERAGE_DIR = None
 
 

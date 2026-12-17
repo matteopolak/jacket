@@ -1,6 +1,6 @@
 # Comments in the bound C headers
 
-`Bindings_Generator` copies the comment above a C declaration (or after a member) into the Jai declaration as a doc comment ([doc comments](../compiler/doc-comments.md)). This page lists the comment styles the bound headers use, how often each occurs, and what the generator writes for each. The rules are one transform, `ge_comment_text` in `stdlib/internal/developer-tools/generator-comment-markdown.jai`, with no per-library switch.
+`Bindings_Generator` copies the comment above a C declaration (or after a member) into the Jai declaration as a doc comment ([doc comments](doc-comments.md)). This page lists the comment styles the bound headers use, how often each occurs, and what the generator writes for each. The rules are one transform, `ge_comment_text` in `stdlib/internal/developer-tools/generator-comment-markdown.jai`, with no per-library switch.
 
 ## Counting
 

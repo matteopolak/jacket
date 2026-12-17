@@ -3,7 +3,7 @@
 //! `jaic` built without LLVM opens this library the first time a build writes native code
 //! (`jaic_native::backend`). It exports three functions: the stamp that says which sources and
 //! compiler built it, the version of the LLVM it links, and the emit entry point. Everything else stays inside; see
-//! `docs/compiler/lazy-backend.md`.
+//! `docs/maintainers/compiler/lazy-backend.md`.
 #![allow(unsafe_code)]
 
 use std::ffi::c_void;

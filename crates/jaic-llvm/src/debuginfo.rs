@@ -10,7 +10,7 @@
 //! inkwell's debug-info wrappers cannot build forward-declared (replaceable) struct types
 //! and return dangling handles for LLVM 19+ debug records, so this module talks to the
 //! LLVM-C `DIBuilder` API directly, through `crate::llvm_c::debuginfo`.
-//! See `docs/native/debug-info.md`.
+//! See `docs/targets/debug-info.md`.
 
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};
@@ -255,7 +255,7 @@ impl<'ctx, 'p> DebugInfo<'ctx, 'p> {
                 let mut base_md = self.ty(*base).unwrap_or(std::ptr::null_mut());
 
                 // An `enum_flags` names its base `enum_flags <base>`, which the debugger
-                // visualizers read (docs/tools/debugger-visualizers.md).
+                // visualizers read (docs/targets/debugger-visualizers.md).
                 if *flags && !base_md.is_null() {
                     let base_name = base_type.map_or("", |t| t.name.as_str());
                     let flags_name = format!("enum_flags {base_name}");

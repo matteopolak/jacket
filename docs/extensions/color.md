@@ -61,22 +61,6 @@ The conversions to and from `Vec3` and `Vec4` use [Linear](linear.md). Color kee
 - **`luminance`** is the WCAG relative luminance; **`contrast_ratio`** is the WCAG 2 ratio from 1 to 21.
 - **Operators.** The linear, premultiplied and Oklab types have `+`, `-` and `* float32`, so [Ease](ease.md) can animate them. `Srgb8` and `Srgba8` have `==`.
 
-## Tests
-
-The tests are in `stdlib/Extensions/Color/tests`. Run them with `jacket test --path stdlib/Extensions/Color`.
-
-- `transfer.jai`: round trips of all 256 bytes, known decode and encode values, rounding at the midpoints.
-- `floats.jai`: the encoded and linear float forms, round trips of every byte, and `hex` constants. `compile_fail/` checks the message for text that is not a color.
-- `css-color.jai`: cases translated from web-platform-tests `css/css-color` (HSL, HWB, hex and `color-mix()` results), the CSS Color Level 4 sample code translated line by line and compared over the RGB cube, and the XYZ and Oklab table from Björn Ottosson's Oklab post. The file's first lines name the sources.
-- `generated.jai`: seeded colors with linear, Oklab, Oklch, HSL, HSV, luminance and contrast values from an independent implementation. Regenerate it with:
-
-```sh
-PYTHONPATH=tools python3 tools/generators/gen_color_cases.py
-PYTHONPATH=tools python3 tools/generators/gen_color_cases.py --check
-```
-
-The generator uses only the Python standard library: exact fractions for the sRGB-to-XYZ matrix and 64-bit floats for the rest. It formats its output with the repository's `jaifmt`. Change `SEED` or `COUNT` in the script for other colors.
-
 ## Credits
 
 Oklab and Oklch are by Bjorn Ottosson ([A perceptual color space for image processing](https://bottosson.github.io/posts/oklab/)); his code is under the MIT License, in `stdlib/Extensions/Color/LICENSE-oklab`. The color spaces and conversions follow CSS Color Module Level 4. `tests/css-color.jai` translates cases from web-platform-tests (BSD 3-Clause, `tests/LICENSE-web-platform-tests`) and the CSS Color 4 sample code (W3C Software and Document License, `tests/LICENSE-w3c-css-color`). See [Third-party material](../third-party.md) for every credit in the repository.

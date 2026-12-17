@@ -10,7 +10,7 @@
 // A trap (`unreachable`, an out-of-bounds access, a stack overflow) prints `wasm trap: ...` and
 // exits 134, like an abort. A module that imports something the host lacks prints
 // `wasm link error: ...` and exits 127, unless `--unknown-imports-trap` (as in wasmtime) resolves
-// each missing function import to one that traps when called. See docs/native/wasm-target.md.
+// each missing function import to one that traps when called. See docs/targets/wasm-target.md.
 import { readFileSync, realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { WASI } from 'node:wasi';

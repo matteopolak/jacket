@@ -337,7 +337,7 @@ impl Session {
             return None;
         }
 
-        Some(document.text == text)
+        Some(&*document.text == text)
     }
 
     /// The completion items at `position`. A `jacket.toml` gets manifest completion. Fails when
@@ -673,7 +673,7 @@ impl Session {
             .declarations(uri)
             .expect("opened document has analysis");
         // The rows may be of older text: the cursor is asked about where it was in that text.
-        let fresh = std::ptr::eq(own_text, doc.text.as_str());
+        let fresh = std::ptr::eq(own_text, doc.text.as_ref());
         let own_byte =
             semantic::Shift::between(own_text.as_bytes(), doc.text.as_bytes()).to_old_or_edit(byte);
         let prefix = self
@@ -707,7 +707,7 @@ impl Session {
             } else {
                 (
                     &self.analyses[candidate].rows,
-                    self.documents[candidate].text.as_str(),
+                    self.documents[candidate].text.as_ref(),
                 )
             };
 

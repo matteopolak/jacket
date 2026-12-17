@@ -4,7 +4,7 @@ declarations their own files use.
 
 The projects are third-party and unreviewed: every `jaic` run goes through `bench.sandbox.Sandbox`
 (no network, writes only to the run's scratch folder, reads limited to the system, the `jaic` build,
-the stdlib and the project), as the upstream sweep does ([upstream corpus](../../docs/tools/upstream-corpus.md#sandbox)).
+the stdlib and the project), as the upstream sweep does ([upstream corpus](../../docs/maintainers/tools/upstream-corpus.md#sandbox)).
 A platform without a sandbox refuses unless `--no-sandbox` is passed.
 
     PYTHONPATH=tools python3 tools/corpus/stdlib_references.py --jaic target/release/jaic --out refs

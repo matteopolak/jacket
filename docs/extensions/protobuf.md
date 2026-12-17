@@ -47,7 +47,7 @@
 Time per iteration; the ratio is to jacket, lower is faster. Apple M5, 16 GB, macOS 27.2; 2026-12-02; jacket f93816aee; `library_compare.py protobuf --libraries jacket,borrow,unchecked,jai_protobuf`.
 <!-- /bench-results:protobuf -->
 
-`benchmarks/compare/protobuf` runs the same schema and values through both libraries, after checking that each decodes the other's bytes: a mixed message, 1 MiB of packed `fixed32`, 64 levels of nesting (not in jai-protobuf), 1,000 log lines and 2,000 tracing spans. `borrow` points strings into the input as jai-protobuf does, and `unchecked` is `borrow` without the UTF-8 check, the closest match to jai-protobuf. Jacket encodes 2.5 to 3 times faster; decoding like for like (`unchecked`), it is as fast on small messages and faster on logs and spans. The default decode copies and checks every string, which costs 15 to 20% on string-heavy messages. `benchmarks/compare/protobuf/cpp/build.py` runs the same shapes through Google's C++ library. See [library comparisons](../tools/library-comparisons.md).
+`benchmarks/compare/protobuf` runs the same schema and values through both libraries, after checking that each decodes the other's bytes: a mixed message, 1 MiB of packed `fixed32`, 64 levels of nesting (not in jai-protobuf), 1,000 log lines and 2,000 tracing spans. `borrow` points strings into the input as jai-protobuf does, and `unchecked` is `borrow` without the UTF-8 check, the closest match to jai-protobuf. Jacket encodes 2.5 to 3 times faster; decoding like for like (`unchecked`), it is as fast on small messages and faster on logs and spans. The default decode copies and checks every string, which costs 15 to 20% on string-heavy messages. `benchmarks/compare/protobuf/cpp/build.py` runs the same shapes through Google's C++ library. See [library comparisons](../maintainers/tools/library-comparisons.md).
 
 ## Encoding and decoding a message
 
@@ -255,7 +255,7 @@ When `GRPC` is false, service bodies are skipped.
 
 Each service exposes typed client and server contexts, method descriptors, unary call conveniences and a `Handlers` and `register` server API. Handlers and their state belong to the caller and must outlive all registered requests. Generated adapters use the same message types and the common Grpc runtime. They do not regenerate a separate Schema module or duplicate framing.
 
-See the [independent peer procedure](../tools/grpc-interop.md) for the required generated-client and generated-server interoperability matrix.
+See the [independent peer procedure](../maintainers/tools/grpc-interop.md) for the required generated-client and generated-server interoperability matrix.
 
 ## Not supported
 
@@ -289,22 +289,3 @@ python3 -I tools/protobuf_schemas/measure.py --jaic target/release/jaic --json o
 ```
 
 Schemas are cached in `target/protobuf-schemas`, and scratch output goes to `target/protobuf-schemas-out` (`--cache`, `--out`, `$PROTOBUF_SCHEMAS_CACHE`). `--protoc` and `--jai-protobuf` add sandboxed protoc and jai-protobuf rows; they need `--protoc-path` or `$PROTOC`, and `--protobuf-src` or `$PROTOBUF_SRC`. `--cxx-include DIR` adds extra C++ headers.
-
-## Changing it
-
-- **Grammar:** `Schema/lexer.jai` and `Schema/parser.jai`.
-- **Schema checks and naming:** `Schema/resolve.jai`.
-- **Features and syntax defaults:** `Schema/features.jai`. A new edition is a new set of defaults there.
-- **What a message generates:** `Schema/emit.jai`.
-- **Wire primitives, bounds, depth and UTF-8:** `wire.jai`.
-- **Decode memory:** `storage.jai` (chunk sizes, arena growth, which frees are skipped). Run the ownership tests in `tests/suite.jai` and compare peak memory with `bench.jai` after any change.
-- **Well-known types:** `Schema/well_known/schemas.jai`, as our own text.
-- **Generated size:** keep it small. Every program that imports a schema compiles what `emit.jai` writes, so new per-field logic goes into a runtime helper, not into the generated text.
-- **Tests:** `stdlib/Extensions/Protobuf/tests/` (hex fixtures, spec cases and Fuzz properties), with schema errors in `negative/`.
-
-### How generation works
-
-- **Generation:** `Schema/module.jai` runs `#insert #run` over the module parameters. Each file is lexed and parsed, and imports are loaded into one graph, deduplicated by real path. Then `resolve.jai` handles scoping, names and checks, and `emit.jai` writes the Jai.
-- **Generated code:** each message gets constants `proto_size`, `proto_encode`, `proto_merge`, `proto_free` and `proto_equal`. `Proto.encode(T)` calls `T.proto_encode`, so one runtime serves every schema module. A field is one call to a polymorphic runtime helper (`size_field`, `encode_field` and so on) with the tag folded to a constant. Map entries share one `Entry_Codec(K, V, ...)`.
-- **Encoding:** a size pass fills a cache of nested message sizes, then one exact-size write runs front to back.
-- **Decoding:** a loop per message checks tags in field order, then falls back to a switch on the field number. Every length is checked against the bytes left before anything is sliced or allocated. Copied payloads and the decode arena live in `storage.jai`. A top-level message's `proto_extra` record links its blocks; the record sits in the first block, and a nested message gets one only when it has unknown fields.

@@ -32,7 +32,7 @@ pub(crate) use self::edited::Placement;
 pub(crate) use self::jobs::Priority;
 pub(crate) use self::overlay::{Reads, meaning_stamp};
 pub(crate) use self::parses::text_key;
-pub(crate) use self::parses::{note_parse, parse_error};
+pub(crate) use self::parses::{note_parse, parse_error, parse_error_keyed};
 pub(crate) use self::queries::CheckFinding;
 pub(crate) use self::queries::EvalCost;
 pub(crate) use self::queries::LimitKind;
@@ -119,10 +119,48 @@ pub struct SemanticAnalysisContext {
     pub workspace_id: Option<i64>,
 }
 
-/// A hash of a buffer's bytes, to tell later whether it changed.
+/// What the session has done with text on this thread: hashes made and bytes they read, and
+/// bytes copied to make or share a text.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct TextWork {
+    /// Hashes made (`text_hash`).
+    pub hashes: usize,
+    /// Bytes those hashes read.
+    pub hashed_bytes: usize,
+    /// Bytes copied to make a document's text or the texts a compile is given.
+    pub copied_bytes: usize,
+}
+
+thread_local! {
+    static TEXT_WORK: std::cell::Cell<TextWork> = const { std::cell::Cell::new(TextWork {
+        hashes: 0,
+        hashed_bytes: 0,
+        copied_bytes: 0,
+    }) };
+}
+
+/// The work done on text on this thread so far.
+pub(crate) fn text_work() -> TextWork {
+    TEXT_WORK.get()
+}
+
+/// Counts `bytes` copied into a text.
+pub(crate) fn copied(bytes: usize) {
+    let mut work = TEXT_WORK.get();
+
+    work.copied_bytes += bytes;
+    TEXT_WORK.set(work);
+}
+
+/// The one hash of a text's bytes in this crate, to tell later whether it changed.
 pub(crate) fn text_hash(bytes: &[u8]) -> u64 {
     use std::hash::Hasher;
     let mut h = jaic::fxhash::FxHasher::default();
+    let mut work = TEXT_WORK.get();
+
+    work.hashes += 1;
+    work.hashed_bytes += bytes.len();
+    TEXT_WORK.set(work);
 
     h.write(bytes);
     h.finish()

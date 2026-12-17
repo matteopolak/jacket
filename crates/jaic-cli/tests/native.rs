@@ -30,7 +30,7 @@ mod x86_machine;
 const JAIC: &str = env!("CARGO_BIN_EXE_jaic");
 
 /// A `jaic` command. `JACKET_TEST_CODEGEN_UNITS=N` (set by the CI sweep that divides every native
-/// build into parts, docs/native/llvm-backend.md) starts it with `-codegen_units N -backend llvm`,
+/// build into parts, docs/maintainers/native/llvm-backend.md) starts it with `-codegen_units N -backend llvm`,
 /// since only LLVM divides a build; a test that pins its own count or backend passes the flag
 /// again later, and the last one wins.
 fn jaic() -> Command {
@@ -157,14 +157,14 @@ fn corpus_runs_natively_like_the_interpreter() {
     corpus_runs_natively_with("native-corpus", &["-backend", "llvm"]);
 }
 
-/// The Cranelift code generator (docs/native/cranelift-backend.md) builds every corpus program
+/// The Cranelift code generator (docs/maintainers/native/cranelift-backend.md) builds every corpus program
 /// that LLVM does into one that behaves the same.
 #[test]
 fn corpus_runs_natively_with_cranelift() {
     corpus_runs_natively_with("native-corpus-cranelift", &["-backend", "cranelift"]);
 }
 
-/// The same with TPDE (docs/native/tpde-backend.md).
+/// The same with TPDE (docs/maintainers/native/tpde-backend.md).
 #[test]
 #[cfg(all(feature = "tpde", target_os = "linux", target_arch = "x86_64"))]
 fn corpus_runs_natively_with_tpde() {
@@ -522,13 +522,13 @@ fn compiler_and_abi_regressions_run_natively() {
     regressions_run_natively_with("native-stdlib-tests", &["-backend", "llvm"]);
 }
 
-/// The same with the Cranelift code generator (docs/native/cranelift-backend.md).
+/// The same with the Cranelift code generator (docs/maintainers/native/cranelift-backend.md).
 #[test]
 fn compiler_and_abi_regressions_run_natively_with_cranelift() {
     regressions_run_natively_with("native-stdlib-tests-cranelift", &["-backend", "cranelift"]);
 }
 
-/// The same with TPDE (docs/native/tpde-backend.md).
+/// The same with TPDE (docs/maintainers/native/tpde-backend.md).
 #[test]
 #[cfg(all(feature = "tpde", target_os = "linux", target_arch = "x86_64"))]
 fn compiler_and_abi_regressions_run_natively_with_tpde() {
@@ -542,7 +542,7 @@ fn examples_run_the_same_with_cranelift() {
     examples_run_the_same_with("cranelift");
 }
 
-/// The same with TPDE (docs/native/tpde-backend.md).
+/// The same with TPDE (docs/maintainers/native/tpde-backend.md).
 #[test]
 #[cfg(all(feature = "tpde", target_os = "linux", target_arch = "x86_64"))]
 fn examples_run_the_same_with_tpde() {
@@ -749,7 +749,7 @@ fn asm_sha_instructions_run_where_the_processor_has_them() {
     }
 }
 
-/// The same with TPDE (docs/native/tpde-backend.md), except the string compares, which it
+/// The same with TPDE (docs/maintainers/native/tpde-backend.md), except the string compares, which it
 /// refuses.
 #[test]
 #[cfg(all(feature = "tpde", target_os = "linux", target_arch = "x86_64"))]
