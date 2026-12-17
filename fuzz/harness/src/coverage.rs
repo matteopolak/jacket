@@ -7,8 +7,8 @@
 //! rows are in address order, and each block's lines are valid indexes into the lines found.
 use std::path::PathBuf;
 
-use jacket_dep::coverage::lines::{block_lines, block_sites, parse_line_table};
-use jacket_dep::coverage::{Blocks, Run, parse_run};
+use jacket_dep::coverage_run::lines::{block_lines, block_sites, parse_line_table};
+use jacket_dep::coverage_run::{Blocks, Run, parse_run};
 
 pub fn coverage(data: &[u8]) {
     let (run, table) = match data.iter().position(|&b| b == 0xff) {

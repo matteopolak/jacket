@@ -160,8 +160,751 @@ _SS_SIZE :: 128;
 
 #if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
     _SS_PADSIZE :: 122;
+    SO_TIMESTAMP :: 63;
+    SO_TIMESTAMPNS :: 64;
+    SO_TIMESTAMPING :: 65;
+    SO_RCVTIMEO :: 66;
+    SO_SNDTIMEO :: 67;
+
+    sockaddr_storage :: struct {
+        ss_family: sa_family_t #align 4;
+        __ss_padding: [122] u8;
+        __ss_align: u32;
+    }
+
+    __SOCKADDR_ARG :: union {
+        __sockaddr__: *sockaddr #align 4;
+        __sockaddr_at__: *sockaddr_at;
+        __sockaddr_ax25__: *sockaddr_ax25;
+        __sockaddr_dl__: *sockaddr_dl;
+        __sockaddr_eon__: *sockaddr_eon;
+        __sockaddr_in__: *sockaddr_in;
+        __sockaddr_in6__: *sockaddr_in6;
+        __sockaddr_inarp__: *sockaddr_inarp;
+        __sockaddr_ipx__: *sockaddr_ipx;
+        __sockaddr_iso__: *sockaddr_iso;
+        __sockaddr_ns__: *sockaddr_ns;
+        __sockaddr_un__: *sockaddr_un;
+        __sockaddr_x25__: *sockaddr_x25;
+    }
+
+    __CONST_SOCKADDR_ARG :: union {
+        __sockaddr__: *sockaddr #align 4;
+        __sockaddr_at__: *sockaddr_at;
+        __sockaddr_ax25__: *sockaddr_ax25;
+        __sockaddr_dl__: *sockaddr_dl;
+        __sockaddr_eon__: *sockaddr_eon;
+        __sockaddr_in__: *sockaddr_in;
+        __sockaddr_in6__: *sockaddr_in6;
+        __sockaddr_inarp__: *sockaddr_inarp;
+        __sockaddr_ipx__: *sockaddr_ipx;
+        __sockaddr_iso__: *sockaddr_iso;
+        __sockaddr_ns__: *sockaddr_ns;
+        __sockaddr_un__: *sockaddr_un;
+        __sockaddr_x25__: *sockaddr_x25;
+    }
+
+    // Multicast group request.
+    group_req :: struct {
+        // Interface index.
+        gr_interface: u32 #align 4;
+        // Group address.
+        gr_group: sockaddr_storage;
+    }
+
+    group_source_req :: struct {
+        // Interface index.
+        gsr_interface: u32 #align 4;
+        // Group address.
+        gsr_group: sockaddr_storage;
+        // Source address.
+        gsr_source: sockaddr_storage;
+    }
+
+    group_filter :: struct {
+        // Interface index.
+        gf_interface: u32 #align 4;
+        // Group address.
+        gf_group: sockaddr_storage;
+        // Filter mode.
+        gf_fmode: u32;
+        // Number of source addresses.
+        gf_numsrc: u32;
+        // Source addresses.
+        gf_slist: [1] sockaddr_storage;
+    }
+
+    tcp_md5sig :: struct {
+        tcpm_addr: sockaddr_storage #align 4; // Address associated.
+        tcpm_flags: u8; // Extension flags.
+        tcpm_prefixlen: u8; // Address prefix.
+        tcpm_keylen: u16; // Key length.
+        __tcpm_pad: u32; // Zero.
+        tcpm_key: [80] u8; // Key (binary).
+    }
+
+    rpcent :: struct {
+        r_name: *u8 #align 4;
+        r_aliases: **u8;
+        r_number: s32;
+    }
+
+    netent :: struct {
+        n_name: *u8 #align 4;
+        n_aliases: **u8;
+        n_addrtype: s32;
+        n_net: u32;
+    }
+
+    // Description of data base entry for a single host.
+    hostent :: struct {
+        h_name: *u8 #align 4; // Official name of host.
+        h_aliases: **u8; // Alias list.
+        h_addrtype: s32; // Host address type.
+        h_length: s32; // Length of address.
+        h_addr_list: **u8; // List of addresses from name server.
+    }
+
+    // Description of data base entry for a single service.
+    servent :: struct {
+        s_name: *u8 #align 4; // Official service name.
+        s_aliases: **u8; // Alias list.
+        s_port: s32; // Port number.
+        s_proto: *u8; // Protocol to use.
+    }
+
+    // Description of data base entry for a single service.
+    protoent :: struct {
+        p_name: *u8 #align 4; // Official protocol name.
+        p_aliases: **u8; // Alias list.
+        p_proto: s32; // Protocol number.
+    }
+
+    // Structure to contain information about address of a service provider.
+    addrinfo :: struct {
+        ai_flags: AI #align 4; // Input flags.
+        ai_family: s32; // Protocol family for socket.
+        ai_socktype: __socket_type; // Socket type.
+        ai_protocol: IPPROTO; // Protocol for socket.
+        ai_addrlen: socklen_t; // Length of socket address.
+        ai_addr: *sockaddr; // Socket address for socket.
+        ai_canonname: *u8; // Canonical name for service location.
+        ai_next: *addrinfo; // Pointer to next in list.
+    }
+
+    // Structure used as control block for asynchronous lookup.
+    gaicb :: struct {
+        ar_name: *u8 #align 4; // Name to look up.
+        ar_service: *u8; // Service name.
+        ar_request: *addrinfo; // Additional request specification.
+        ar_result: *addrinfo; // Pointer to result.
+        // The following are internal elements.
+        __return: s32;
+        __glibc_reserved: [5] s32;
+    }
+
+    // The `getifaddrs` function generates a linked list of these structures. Each element of the list
+    // describes one network interface.
+    ifaddrs :: struct {
+        ifa_next: *ifaddrs #align 4; // Pointer to the next structure.
+        ifa_name: *u8; // Name of this network interface.
+        ifa_flags: u32; // Flags as from SIOCGIFFLAGS ioctl.
+        ifa_addr: *sockaddr; // Network address of this interface.
+        ifa_netmask: *sockaddr; // Netmask of this interface.
+        ifa_ifu: union {
+            ifu_broadaddr: *sockaddr #align 4; // Broadcast address of this interface.
+            ifu_dstaddr: *sockaddr; // Point-to-point destination address.
+        };
+        ifa_data: *void; // Address-specific data (may be unused).
+        #overlay (ifa_ifu.ifu_broadaddr) ifa_broadaddr: *sockaddr;
+        #overlay (ifa_ifu.ifu_dstaddr) ifa_dstaddr: *sockaddr;
+    }
+
+    if_nameindex :: struct {
+        if_index: u32 #align 4; // 1, 2, ...
+        if_name: *u8; // null terminated name: "eth0", ...
+    }
+
+    // The ifaddr structure contains information about one address of an interface. They are maintained
+    // by the different address families, are allocated and attached when an address is set, and are
+    // linked together so all addresses for an interface can be located.
+    ifaddr :: struct {
+        ifa_addr: sockaddr #align 4; // Address of interface.
+        ifa_ifu: union {
+            ifu_broadaddr: sockaddr #align 2;
+            ifu_dstaddr: sockaddr;
+        };
+        ifa_ifp: *iface; // Back-pointer to interface.
+        ifa_next: *ifaddr; // Next address for interface.
+        #overlay (ifa_ifu.ifu_broadaddr) ifa_broadaddr: sockaddr;
+        #overlay (ifa_ifu.ifu_dstaddr) ifa_dstaddr: sockaddr;
+    }
+
+    // Device mapping structure. I'd just gone off and designed a beautiful scheme using only loadable
+    // modules with arguments for driver options and along come the PCMCIA people 8)
+    //
+    // Ah well. The `get()` side of this is good for WDSETUP, and it'll be handy for debugging things.
+    // The set side is fine for now and being very small might be worth keeping for clean configuration.
+    ifmap :: struct {
+        mem_start: u32 #align 4;
+        mem_end: u32;
+        base_addr: u16;
+        irq: u8;
+        dma: u8;
+        port: u8;
+    }
+
+    // Interface request structure used for socket ioctl's. All interface ioctl's must have parameter
+    // definitions which begin with `ifr_name`. The remainder may be interface specific.
+    ifreq :: struct {
+        ifr_ifrn: union {
+            ifrn_name: [16] u8 #align 1; // Interface name, e.g. "en0".
+        } #align 4;
+        ifr_ifru: union {
+            ifru_addr: sockaddr #align 4;
+            ifru_dstaddr: sockaddr;
+            ifru_broadaddr: sockaddr;
+            ifru_netmask: sockaddr;
+            ifru_hwaddr: sockaddr;
+            ifru_flags: s16;
+            ifru_ivalue: s32;
+            ifru_mtu: s32;
+            ifru_map: ifmap;
+            ifru_slave: [16] u8; // Just fits the size
+            ifru_newname: [16] u8;
+            ifru_data: __caddr_t;
+        };
+        #overlay (ifr_ifrn.ifrn_name) ifr_name: [16] u8;
+        #overlay (ifr_ifru.ifru_hwaddr) ifr_hwaddr: sockaddr;
+        #overlay (ifr_ifru.ifru_addr) ifr_addr: sockaddr;
+        #overlay (ifr_ifru.ifru_dstaddr) ifr_dstaddr: sockaddr;
+        #overlay (ifr_ifru.ifru_broadaddr) ifr_broadaddr: sockaddr;
+        #overlay (ifr_ifru.ifru_netmask) ifr_netmask: sockaddr;
+        #overlay (ifr_ifru.ifru_flags) ifr_flags: s16;
+        #overlay (ifr_ifru.ifru_ivalue) ifr_metric: s32;
+        #overlay (ifr_ifru.ifru_mtu) ifr_mtu: s32;
+        #overlay (ifr_ifru.ifru_map) ifr_map: ifmap;
+        #overlay (ifr_ifru.ifru_slave) ifr_slave: [16] u8;
+        #overlay (ifr_ifru.ifru_data) ifr_data: __caddr_t;
+        #overlay (ifr_ifru.ifru_ivalue) ifr_ifindex: s32;
+        #overlay (ifr_ifru.ifru_ivalue) ifr_bandwidth: s32;
+        #overlay (ifr_ifru.ifru_ivalue) ifr_qlen: s32;
+        #overlay (ifr_ifru.ifru_newname) ifr_newname: [16] u8;
+    }
+
+    // Structure used in SIOCGIFCONF request. Used to retrieve interface configuration for machine
+    // (useful for programs which must know all networks accessible).
+    ifconf :: struct {
+        ifc_len: s32 #align 4; // Size of buffer.
+        ifc_ifcu: union {
+            ifcu_buf: __caddr_t #align 4;
+            ifcu_req: *ifreq;
+        };
+        #overlay (ifc_ifcu.ifcu_buf) ifc_buf: __caddr_t;
+        #overlay (ifc_ifcu.ifcu_req) ifc_req: *ifreq;
+    }
+
+    // This structure gets passed by the SIOCADDRT and SIOCDELRT calls.
+    rtentry :: struct {
+        rt_pad1: u32 #align 4;
+        rt_dst: sockaddr; // Target address.
+        rt_gateway: sockaddr; // Gateway addr ([RTF_GATEWAY]).
+        rt_genmask: sockaddr; // Target network mask (IP).
+        rt_flags: u16;
+        rt_pad2: s16;
+        rt_pad3: u32;
+        rt_tos: u8;
+        rt_class: u8;
+        rt_pad4: s16;
+        rt_metric: s16; // +1 for binary compatibility!
+        rt_dev: *u8; // Forcing the device at add.
+        rt_mtu: u32; // Per route MTU/Window.
+        rt_window: u32; // Window clamping.
+        rt_irtt: u16; // Initial RTT.
+    }
+
+    in6_rtmsg :: struct {
+        rtmsg_dst: in6_addr #align 4;
+        rtmsg_src: in6_addr;
+        rtmsg_gateway: in6_addr;
+        rtmsg_type: u32;
+        rtmsg_dst_len: u16;
+        rtmsg_src_len: u16;
+        rtmsg_metric: u32;
+        rtmsg_info: u32;
+        rtmsg_flags: u32;
+        rtmsg_ifindex: s32;
+    }
+
+    arpd_request :: struct {
+        req: u16 #align 4; // Request type.
+        ip: u32; // IP address of entry.
+        dev: u32; // Device entry is tied to.
+        stamp: u32;
+        updated: u32;
+        ha: [7] u8; // Hardware address.
+    }
+
+    __ns_msg :: struct {
+        _msg: *u8 #align 4;
+        _eom: *u8;
+        _id: u16;
+        _flags: u16;
+        _counts: [4] u16;
+        _sections: [4] *u8;
+        _sect: ns_sect;
+        _rrnum: s32;
+        _msg_ptr: *u8;
+    }
+
+    __ns_rr :: struct {
+        name: [1025] u8 #align 4;
+        type: u16;
+        rr_class: u16;
+        ttl: u32;
+        rdlength: u16;
+        rdata: *u8;
+    }
+
+    ns_tsig_key :: struct {
+        name: [1025] u8 #align 4;
+        alg: [1025] u8;
+        data: *u8;
+        len: s32;
+    }
+
+    ns_tcp_tsig_state :: struct {
+        counter: s32 #align 4;
+        key: *dst_key;
+        ctx: *void;
+        sig: [512] u8;
+        siglen: s32;
+    }
+
+    __res_state :: struct {
+        retrans: s32 #align 4;
+        retry: s32;
+        options: u32;
+        nscount: s32;
+        nsaddr_list: [3] sockaddr_in;
+        id: u16;
+        dnsrch: [7] *u8;
+        defdname: [256] u8;
+        pfcode: u32;
+        __bitfield: u32;
+        /*
+         ndots: u32; /* 4 bits */
+         nsort: u32; /* 4 bits */
+         ipv6_unavail: u32; /* 1 bits */
+         unused: u32; /* 23 bits */
+        */
+        sort_list: [10] struct {
+            addr: in_addr #align 4;
+            mask: u32;
+        };
+        __glibc_unused_qhook: *void;
+        __glibc_unused_rhook: *void;
+        res_h_errno: s32;
+        _vcsock: s32;
+        _flags: u32;
+        _u: union {
+            pad: [52] u8 #align 4;
+            _ext: struct {
+                nscount: u16 #align 4;
+                nsmap: [3] u16;
+                nssocks: [3] s32;
+                nscount6: u16;
+                nsinit: u16;
+                nsaddrs: [3] *sockaddr_in6;
+                __glibc_reserved: [2] u32;
+            };
+        };
+    }
+
+    res_sym :: struct {
+        number: s32 #align 4; // Identifying number, like [T_MX]
+        name: *u8; // Its symbolic name, like "MX"
+        humanname: *u8; // Its fun name, like "mail exchanger"
+    }
+
+    __b64_ntop :: (unknown0: *u8, unknown1: u32, unknown2: *u8, unknown3: u32) -> s32 #c_call #foreign libc;
+    __b64_pton :: (unknown0: *u8, unknown1: *u8, unknown2: u32) -> s32 #c_call #foreign libc;
+    __p_option :: (__option: u32) -> *u8 #c_call #foreign libc;
+    __res_hostalias :: (unknown0: res_state, unknown1: *u8, unknown2: *u8, unknown3: u32) -> *u8 #c_call #foreign libc;
 } else {
     _SS_PADSIZE :: 118;
+    // on 64-bit and x32, avoid the ?: operator
+    SO_TIMESTAMP :: SO_TIMESTAMP_OLD;
+    SO_TIMESTAMPNS :: SO_TIMESTAMPNS_OLD;
+    SO_TIMESTAMPING :: SO_TIMESTAMPING_OLD;
+    SO_RCVTIMEO :: SO_RCVTIMEO_OLD;
+    SO_SNDTIMEO :: SO_SNDTIMEO_OLD;
+
+    sockaddr_storage :: struct {
+        ss_family: sa_family_t #align 8;
+        __ss_padding: [118] u8;
+        __ss_align: u64;
+    }
+
+    __SOCKADDR_ARG :: union {
+        __sockaddr__: *sockaddr #align 8;
+        __sockaddr_at__: *sockaddr_at;
+        __sockaddr_ax25__: *sockaddr_ax25;
+        __sockaddr_dl__: *sockaddr_dl;
+        __sockaddr_eon__: *sockaddr_eon;
+        __sockaddr_in__: *sockaddr_in;
+        __sockaddr_in6__: *sockaddr_in6;
+        __sockaddr_inarp__: *sockaddr_inarp;
+        __sockaddr_ipx__: *sockaddr_ipx;
+        __sockaddr_iso__: *sockaddr_iso;
+        __sockaddr_ns__: *sockaddr_ns;
+        __sockaddr_un__: *sockaddr_un;
+        __sockaddr_x25__: *sockaddr_x25;
+    }
+
+    __CONST_SOCKADDR_ARG :: union {
+        __sockaddr__: *sockaddr #align 8;
+        __sockaddr_at__: *sockaddr_at;
+        __sockaddr_ax25__: *sockaddr_ax25;
+        __sockaddr_dl__: *sockaddr_dl;
+        __sockaddr_eon__: *sockaddr_eon;
+        __sockaddr_in__: *sockaddr_in;
+        __sockaddr_in6__: *sockaddr_in6;
+        __sockaddr_inarp__: *sockaddr_inarp;
+        __sockaddr_ipx__: *sockaddr_ipx;
+        __sockaddr_iso__: *sockaddr_iso;
+        __sockaddr_ns__: *sockaddr_ns;
+        __sockaddr_un__: *sockaddr_un;
+        __sockaddr_x25__: *sockaddr_x25;
+    }
+
+    // Multicast group request.
+    group_req :: struct {
+        // Interface index.
+        gr_interface: u32 #align 8;
+        // Group address.
+        gr_group: sockaddr_storage;
+    }
+
+    group_source_req :: struct {
+        // Interface index.
+        gsr_interface: u32 #align 8;
+        // Group address.
+        gsr_group: sockaddr_storage;
+        // Source address.
+        gsr_source: sockaddr_storage;
+    }
+
+    group_filter :: struct {
+        // Interface index.
+        gf_interface: u32 #align 8;
+        // Group address.
+        gf_group: sockaddr_storage;
+        // Filter mode.
+        gf_fmode: u32;
+        // Number of source addresses.
+        gf_numsrc: u32;
+        // Source addresses.
+        gf_slist: [1] sockaddr_storage;
+    }
+
+    tcp_md5sig :: struct {
+        tcpm_addr: sockaddr_storage #align 8; // Address associated.
+        tcpm_flags: u8; // Extension flags.
+        tcpm_prefixlen: u8; // Address prefix.
+        tcpm_keylen: u16; // Key length.
+        __tcpm_pad: u32; // Zero.
+        tcpm_key: [80] u8; // Key (binary).
+    }
+
+    rpcent :: struct {
+        r_name: *u8 #align 8;
+        r_aliases: **u8;
+        r_number: s32;
+    }
+
+    netent :: struct {
+        n_name: *u8 #align 8;
+        n_aliases: **u8;
+        n_addrtype: s32;
+        n_net: u32;
+    }
+
+    // Description of data base entry for a single host.
+    hostent :: struct {
+        h_name: *u8 #align 8; // Official name of host.
+        h_aliases: **u8; // Alias list.
+        h_addrtype: s32; // Host address type.
+        h_length: s32; // Length of address.
+        h_addr_list: **u8; // List of addresses from name server.
+    }
+
+    // Description of data base entry for a single service.
+    servent :: struct {
+        s_name: *u8 #align 8; // Official service name.
+        s_aliases: **u8; // Alias list.
+        s_port: s32; // Port number.
+        s_proto: *u8; // Protocol to use.
+    }
+
+    // Description of data base entry for a single service.
+    protoent :: struct {
+        p_name: *u8 #align 8; // Official protocol name.
+        p_aliases: **u8; // Alias list.
+        p_proto: s32; // Protocol number.
+    }
+
+    // Structure to contain information about address of a service provider.
+    addrinfo :: struct {
+        ai_flags: AI #align 8; // Input flags.
+        ai_family: s32; // Protocol family for socket.
+        ai_socktype: __socket_type; // Socket type.
+        ai_protocol: IPPROTO; // Protocol for socket.
+        ai_addrlen: socklen_t; // Length of socket address.
+        ai_addr: *sockaddr; // Socket address for socket.
+        ai_canonname: *u8; // Canonical name for service location.
+        ai_next: *addrinfo; // Pointer to next in list.
+    }
+
+    // Structure used as control block for asynchronous lookup.
+    gaicb :: struct {
+        ar_name: *u8 #align 8; // Name to look up.
+        ar_service: *u8; // Service name.
+        ar_request: *addrinfo; // Additional request specification.
+        ar_result: *addrinfo; // Pointer to result.
+        // The following are internal elements.
+        __return: s32;
+        __glibc_reserved: [5] s32;
+    }
+
+    // The `getifaddrs` function generates a linked list of these structures. Each element of the list
+    // describes one network interface.
+    ifaddrs :: struct {
+        ifa_next: *ifaddrs #align 8; // Pointer to the next structure.
+        ifa_name: *u8; // Name of this network interface.
+        ifa_flags: u32; // Flags as from SIOCGIFFLAGS ioctl.
+        ifa_addr: *sockaddr; // Network address of this interface.
+        ifa_netmask: *sockaddr; // Netmask of this interface.
+        ifa_ifu: union {
+            ifu_broadaddr: *sockaddr #align 8; // Broadcast address of this interface.
+            ifu_dstaddr: *sockaddr; // Point-to-point destination address.
+        };
+        ifa_data: *void; // Address-specific data (may be unused).
+        #overlay (ifa_ifu.ifu_broadaddr) ifa_broadaddr: *sockaddr;
+        #overlay (ifa_ifu.ifu_dstaddr) ifa_dstaddr: *sockaddr;
+    }
+
+    if_nameindex :: struct {
+        if_index: u32 #align 8; // 1, 2, ...
+        if_name: *u8; // null terminated name: "eth0", ...
+    }
+
+    // The ifaddr structure contains information about one address of an interface. They are maintained
+    // by the different address families, are allocated and attached when an address is set, and are
+    // linked together so all addresses for an interface can be located.
+    ifaddr :: struct {
+        ifa_addr: sockaddr #align 8; // Address of interface.
+        ifa_ifu: union {
+            ifu_broadaddr: sockaddr #align 2;
+            ifu_dstaddr: sockaddr;
+        };
+        ifa_ifp: *iface; // Back-pointer to interface.
+        ifa_next: *ifaddr; // Next address for interface.
+        #overlay (ifa_ifu.ifu_broadaddr) ifa_broadaddr: sockaddr;
+        #overlay (ifa_ifu.ifu_dstaddr) ifa_dstaddr: sockaddr;
+    }
+
+    // Device mapping structure. I'd just gone off and designed a beautiful scheme using only loadable
+    // modules with arguments for driver options and along come the PCMCIA people 8)
+    //
+    // Ah well. The `get()` side of this is good for WDSETUP, and it'll be handy for debugging things.
+    // The set side is fine for now and being very small might be worth keeping for clean configuration.
+    ifmap :: struct {
+        mem_start: u64 #align 8;
+        mem_end: u64;
+        base_addr: u16;
+        irq: u8;
+        dma: u8;
+        port: u8;
+    }
+
+    // Interface request structure used for socket ioctl's. All interface ioctl's must have parameter
+    // definitions which begin with `ifr_name`. The remainder may be interface specific.
+    ifreq :: struct {
+        ifr_ifrn: union {
+            ifrn_name: [16] u8 #align 1; // Interface name, e.g. "en0".
+        } #align 8;
+        ifr_ifru: union {
+            ifru_addr: sockaddr #align 8;
+            ifru_dstaddr: sockaddr;
+            ifru_broadaddr: sockaddr;
+            ifru_netmask: sockaddr;
+            ifru_hwaddr: sockaddr;
+            ifru_flags: s16;
+            ifru_ivalue: s32;
+            ifru_mtu: s32;
+            ifru_map: ifmap;
+            ifru_slave: [16] u8; // Just fits the size
+            ifru_newname: [16] u8;
+            ifru_data: __caddr_t;
+        };
+        #overlay (ifr_ifrn.ifrn_name) ifr_name: [16] u8;
+        #overlay (ifr_ifru.ifru_hwaddr) ifr_hwaddr: sockaddr;
+        #overlay (ifr_ifru.ifru_addr) ifr_addr: sockaddr;
+        #overlay (ifr_ifru.ifru_dstaddr) ifr_dstaddr: sockaddr;
+        #overlay (ifr_ifru.ifru_broadaddr) ifr_broadaddr: sockaddr;
+        #overlay (ifr_ifru.ifru_netmask) ifr_netmask: sockaddr;
+        #overlay (ifr_ifru.ifru_flags) ifr_flags: s16;
+        #overlay (ifr_ifru.ifru_ivalue) ifr_metric: s32;
+        #overlay (ifr_ifru.ifru_mtu) ifr_mtu: s32;
+        #overlay (ifr_ifru.ifru_map) ifr_map: ifmap;
+        #overlay (ifr_ifru.ifru_slave) ifr_slave: [16] u8;
+        #overlay (ifr_ifru.ifru_data) ifr_data: __caddr_t;
+        #overlay (ifr_ifru.ifru_ivalue) ifr_ifindex: s32;
+        #overlay (ifr_ifru.ifru_ivalue) ifr_bandwidth: s32;
+        #overlay (ifr_ifru.ifru_ivalue) ifr_qlen: s32;
+        #overlay (ifr_ifru.ifru_newname) ifr_newname: [16] u8;
+    }
+
+    // Structure used in SIOCGIFCONF request. Used to retrieve interface configuration for machine
+    // (useful for programs which must know all networks accessible).
+    ifconf :: struct {
+        ifc_len: s32 #align 8; // Size of buffer.
+        ifc_ifcu: union {
+            ifcu_buf: __caddr_t #align 8;
+            ifcu_req: *ifreq;
+        };
+        #overlay (ifc_ifcu.ifcu_buf) ifc_buf: __caddr_t;
+        #overlay (ifc_ifcu.ifcu_req) ifc_req: *ifreq;
+    }
+
+    // This structure gets passed by the SIOCADDRT and SIOCDELRT calls.
+    rtentry :: struct {
+        rt_pad1: u64 #align 8;
+        rt_dst: sockaddr; // Target address.
+        rt_gateway: sockaddr; // Gateway addr ([RTF_GATEWAY]).
+        rt_genmask: sockaddr; // Target network mask (IP).
+        rt_flags: u16;
+        rt_pad2: s16;
+        rt_pad3: u64;
+        rt_tos: u8;
+        rt_class: u8;
+        rt_pad4: [3] s16;
+        rt_metric: s16; // +1 for binary compatibility!
+        rt_dev: *u8; // Forcing the device at add.
+        rt_mtu: u64; // Per route MTU/Window.
+        rt_window: u64; // Window clamping.
+        rt_irtt: u16; // Initial RTT.
+    }
+
+    in6_rtmsg :: struct {
+        rtmsg_dst: in6_addr #align 8;
+        rtmsg_src: in6_addr;
+        rtmsg_gateway: in6_addr;
+        rtmsg_type: u32;
+        rtmsg_dst_len: u16;
+        rtmsg_src_len: u16;
+        rtmsg_metric: u32;
+        rtmsg_info: u64;
+        rtmsg_flags: u32;
+        rtmsg_ifindex: s32;
+    }
+
+    arpd_request :: struct {
+        req: u16 #align 8; // Request type.
+        ip: u32; // IP address of entry.
+        dev: u64; // Device entry is tied to.
+        stamp: u64;
+        updated: u64;
+        ha: [7] u8; // Hardware address.
+    }
+
+    __ns_msg :: struct {
+        _msg: *u8 #align 8;
+        _eom: *u8;
+        _id: u16;
+        _flags: u16;
+        _counts: [4] u16;
+        _sections: [4] *u8;
+        _sect: ns_sect;
+        _rrnum: s32;
+        _msg_ptr: *u8;
+    }
+
+    __ns_rr :: struct {
+        name: [1025] u8 #align 8;
+        type: u16;
+        rr_class: u16;
+        ttl: u32;
+        rdlength: u16;
+        rdata: *u8;
+    }
+
+    ns_tsig_key :: struct {
+        name: [1025] u8 #align 8;
+        alg: [1025] u8;
+        data: *u8;
+        len: s32;
+    }
+
+    ns_tcp_tsig_state :: struct {
+        counter: s32 #align 8;
+        key: *dst_key;
+        ctx: *void;
+        sig: [512] u8;
+        siglen: s32;
+    }
+
+    __res_state :: struct {
+        retrans: s32 #align 8;
+        retry: s32;
+        options: u64;
+        nscount: s32;
+        nsaddr_list: [3] sockaddr_in;
+        id: u16;
+        dnsrch: [7] *u8;
+        defdname: [256] u8;
+        pfcode: u64;
+        __bitfield: u32;
+        /*
+         ndots: u32; /* 4 bits */
+         nsort: u32; /* 4 bits */
+         ipv6_unavail: u32; /* 1 bits */
+         unused: u32; /* 23 bits */
+        */
+        sort_list: [10] struct {
+            addr: in_addr #align 4;
+            mask: u32;
+        };
+        __glibc_unused_qhook: *void;
+        __glibc_unused_rhook: *void;
+        res_h_errno: s32;
+        _vcsock: s32;
+        _flags: u32;
+        _u: union {
+            pad: [52] u8 #align 8;
+            _ext: struct {
+                nscount: u16 #align 8;
+                nsmap: [3] u16;
+                nssocks: [3] s32;
+                nscount6: u16;
+                nsinit: u16;
+                nsaddrs: [3] *sockaddr_in6;
+                __glibc_reserved: [2] u32;
+            };
+        };
+    }
+
+    res_sym :: struct {
+        number: s32 #align 8; // Identifying number, like [T_MX]
+        name: *u8; // Its symbolic name, like "MX"
+        humanname: *u8; // Its fun name, like "mail exchanger"
+    }
+
+    __b64_ntop :: (unknown0: *u8, unknown1: u64, unknown2: *u8, unknown3: u64) -> s32 #c_call #foreign libc;
+    __b64_pton :: (unknown0: *u8, unknown1: *u8, unknown2: u64) -> s32 #c_call #foreign libc;
+    __p_option :: (__option: u64) -> *u8 #c_call #foreign libc;
+    __res_hostalias :: (unknown0: res_state, unknown1: *u8, unknown2: *u8, unknown3: u64) -> *u8 #c_call #foreign libc;
 }
 
 MSG_OOB :: 1;
@@ -188,16 +931,6 @@ MSG_FASTOPEN :: 536870912;
 MSG_CMSG_CLOEXEC :: 1073741824;
 SCM_RIGHTS :: 1;
 SCM_CREDENTIALS :: 2;
-
-#if ARCHITECTURE == .POWERPC64 {
-    SO_RCVLOWAT :: 16;
-    SO_SNDLOWAT :: 17;
-    SO_RCVTIMEO_OLD :: 18;
-    SO_SNDTIMEO_OLD :: 19;
-    SO_PASSCRED :: 20;
-    SO_PEERCRED :: 21;
-}
-
 // Socket-level I/O control calls.
 FIOSETOWN :: 0x8901;
 SIOCSPGRP :: 0x8902;
@@ -226,7 +959,14 @@ SO_LINGER :: 13;
 SO_BSDCOMPAT :: 14;
 SO_REUSEPORT :: 15;
 
-#if !(ARCHITECTURE == .POWERPC64) {
+#if ARCHITECTURE == .POWERPC64 {
+    SO_PASSCRED :: 20;
+    SO_PEERCRED :: 21;
+    SO_RCVLOWAT :: 16;
+    SO_SNDLOWAT :: 17;
+    SO_RCVTIMEO_OLD :: 18;
+    SO_SNDTIMEO_OLD :: 19;
+} else {
     SO_PASSCRED :: 16;
     SO_PEERCRED :: 17;
     SO_RCVLOWAT :: 18;
@@ -294,22 +1034,6 @@ SO_BUF_LOCK :: 72;
 SO_RESERVE_MEM :: 73;
 SO_TXREHASH :: 74;
 SO_RCVMARK :: 75;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    SO_TIMESTAMP :: 63;
-    SO_TIMESTAMPNS :: 64;
-    SO_TIMESTAMPING :: 65;
-    SO_RCVTIMEO :: 66;
-    SO_SNDTIMEO :: 67;
-} else {
-    // on 64-bit and x32, avoid the ?: operator
-    SO_TIMESTAMP :: SO_TIMESTAMP_OLD;
-    SO_TIMESTAMPNS :: SO_TIMESTAMPNS_OLD;
-    SO_TIMESTAMPING :: SO_TIMESTAMPING_OLD;
-    SO_RCVTIMEO :: SO_RCVTIMEO_OLD;
-    SO_SNDTIMEO :: SO_SNDTIMEO_OLD;
-}
-
 SCM_TIMESTAMP :: SO_TIMESTAMP;
 SCM_TIMESTAMPNS :: SO_TIMESTAMPNS;
 SCM_TIMESTAMPING :: SO_TIMESTAMPING;
@@ -969,10 +1693,588 @@ ICMP_PARAMPROB_OPTABSENT :: 1; // req. opt. absent
     IP6F_OFF_MASK :: 0xfff8; // mask out offset from _offlg
     IP6F_RESERVED_MASK :: 0x0006; // reserved bits in `ip6f_offlg`
     IP6F_MORE_FRAG :: 0x0001; // more-fragments flag
+    IP6_ALERT_RSVP :: 0x0001;
+    IP6_ALERT_AN :: 0x0002;
+    ND_NA_FLAG_ROUTER :: cast(u32) (0x80000000);
+    ND_NA_FLAG_SOLICITED :: 0x40000000;
+    ND_NA_FLAG_OVERRIDE :: 0x20000000;
+    ICMP6_RR_PCOUSE_FLAGS_DECRVLTIME :: cast(u32) (0x80000000);
+    ICMP6_RR_PCOUSE_FLAGS_DECRPLTIME :: 0x40000000;
+    ICMP6_RR_RESULT_FLAGS_OOB :: 0x0002;
+    ICMP6_RR_RESULT_FLAGS_FORBIDDEN :: 0x0001;
+
+    // TCP header. Per RFC 793, September, 1981.
+    tcphdr :: struct {
+        using anonymous_0: union {
+            using anonymous_0_0: struct {
+                th_sport: u16 #align 4; // source port
+                th_dport: u16; // destination port
+                th_seq: tcp_seq; // sequence number
+                th_ack: tcp_seq; // acknowledgement number
+                __bitfield_anonymous_0_0: u8;
+                /*
+                 th_off: u8; /* 4 bits */ // data offset
+                 th_x2: u8; /* 4 bits */ // (unused)
+                */
+                th_flags: u8;
+                th_win: u16; // window
+                th_sum: u16; // checksum
+                th_urp: u16; // urgent pointer
+            };
+            using anonymous_0_1: struct {
+                source: u16 #align 4;
+                dest: u16;
+                seq: u32;
+                ack_seq: u32;
+                __bitfield_anonymous_0_1: u16;
+                /*
+                 doff: u16; /* 4 bits */
+                 res1: u16; /* 4 bits */
+                 res2: u16; /* 2 bits */
+                 urg: u16; /* 1 bits */
+                 ack: u16; /* 1 bits */
+                 psh: u16; /* 1 bits */
+                 rst: u16; /* 1 bits */
+                 syn: u16; /* 1 bits */
+                 fin: u16; /* 1 bits */
+                */
+                window: u16;
+                check: u16;
+                urg_ptr: u16;
+            };
+        };
+    }
+
+    timestamp :: struct {
+        len: u8 #align 4;
+        ptr: u8;
+        __bitfield: u16;
+        /*
+         overflow: u32; /* 4 bits */
+         flags: u32; /* 4 bits */
+        */
+        data: [9] u32;
+    }
+
+    iphdr :: struct {
+        __bitfield: u8 #align 4;
+        /*
+         version: u32; /* 4 bits */
+         ihl: u32; /* 4 bits */
+        */
+        tos: u8;
+        tot_len: u16;
+        id: u16;
+        frag_off: u16;
+        ttl: u8;
+        protocol: u8;
+        check: u16;
+        saddr: u32;
+        daddr: u32;
+    }
+
+    // Structure of an internet header, naked of options.
+    ip :: struct {
+        __bitfield: u8 #align 4;
+        /*
+         ip_v: u32; /* 4 bits */ // version
+         ip_hl: u32; /* 4 bits */ // header length
+        */
+        ip_tos: u8; // type of service
+        ip_len: u16; // total length
+        ip_id: u16; // identification
+        ip_off: u16; // fragment offset field
+        ip_ttl: u8; // time to live
+        ip_p: u8; // protocol
+        ip_sum: u16; // checksum
+        ip_src: in_addr; // source and dest address
+        ip_dst: in_addr; // source and dest address
+    }
+
+    // Time stamp option structure.
+    ip_timestamp :: struct {
+        ipt_code: u8 #align 4; // [IPOPT_TS]
+        ipt_len: u8; // size of structure (variable)
+        ipt_ptr: u8; // index of current entry
+        __bitfield: u8;
+        /*
+         ipt_oflw: u32; /* 4 bits */ // overflow counter
+         ipt_flg: u32; /* 4 bits */ // flags, see below
+        */
+        data: [9] u32;
+    }
+
+    HEADER :: struct {
+        __bitfield: u32 #align 4;
+        /*
+         id: u32; /* 16 bits */
+         qr: u32; /* 1 bits */
+         opcode: u32; /* 4 bits */
+         aa: u32; /* 1 bits */
+         tc: u32; /* 1 bits */
+         rd: u32; /* 1 bits */
+         ra: u32; /* 1 bits */
+         unused: u32; /* 1 bits */
+         ad: u32; /* 1 bits */
+         cd: u32; /* 1 bits */
+         rcode: u32; /* 4 bits */
+        */
+        __bitfield_1: u32;
+        /*
+         qdcount: u32; /* 16 bits */
+         ancount: u32; /* 16 bits */
+        */
+        __bitfield_2: u32;
+        /*
+         nscount: u32; /* 16 bits */
+         arcount: u32; /* 16 bits */
+        */
+    }
+
+    IP6F :: enum u32 {
+        OFF_MASK :: cast(u32) (0xfff8); // mask out offset from _offlg
+        IP6F_OFF_MASK :: OFF_MASK;
+        RESERVED_MASK :: cast(u32) (0x0006); // reserved bits in `ip6f_offlg`
+        IP6F_RESERVED_MASK :: RESERVED_MASK;
+        MORE_FRAG :: cast(u32) (0x0001); // more-fragments flag
+        IP6F_MORE_FRAG :: MORE_FRAG;
+    }
+
+    IP6 :: enum u32 {
+        ALERT_MLD :: cast(u32) (0x0000);
+        IP6_ALERT_MLD :: ALERT_MLD;
+        ALERT_RSVP :: cast(u32) (0x0001);
+        IP6_ALERT_RSVP :: ALERT_RSVP;
+        ALERT_AN :: cast(u32) (0x0002);
+        IP6_ALERT_AN :: ALERT_AN;
+    }
+
+    ICMP6 :: enum u32 {
+        FILTER :: cast(u32) (1);
+        ICMP6_FILTER :: FILTER;
+
+        FILTER_BLOCK :: cast(u32) (1);
+        ICMP6_FILTER_BLOCK :: FILTER_BLOCK;
+        FILTER_PASS :: cast(u32) (2);
+        ICMP6_FILTER_PASS :: FILTER_PASS;
+        FILTER_BLOCKOTHERS :: cast(u32) (3);
+        ICMP6_FILTER_BLOCKOTHERS :: FILTER_BLOCKOTHERS;
+        FILTER_PASSONLY :: cast(u32) (4);
+        ICMP6_FILTER_PASSONLY :: FILTER_PASSONLY;
+
+        DST_UNREACH :: cast(u32) (1);
+        ICMP6_DST_UNREACH :: DST_UNREACH;
+        PACKET_TOO_BIG :: cast(u32) (2);
+        ICMP6_PACKET_TOO_BIG :: PACKET_TOO_BIG;
+        TIME_EXCEEDED :: cast(u32) (3);
+        ICMP6_TIME_EXCEEDED :: TIME_EXCEEDED;
+        PARAM_PROB :: cast(u32) (4);
+        ICMP6_PARAM_PROB :: PARAM_PROB;
+
+        INFOMSG_MASK :: cast(u32) (0x80); // all informational messages
+        ICMP6_INFOMSG_MASK :: INFOMSG_MASK;
+
+        ECHO_REQUEST :: cast(u32) (128);
+        ICMP6_ECHO_REQUEST :: ECHO_REQUEST;
+        ECHO_REPLY :: cast(u32) (129);
+        ICMP6_ECHO_REPLY :: ECHO_REPLY;
+
+        DST_UNREACH_NOROUTE :: cast(u32) (0x0); // no route to destination
+        ICMP6_DST_UNREACH_NOROUTE :: DST_UNREACH_NOROUTE;
+        // communication with destination administratively prohibited
+        DST_UNREACH_ADMIN :: cast(u32) (1);
+        ICMP6_DST_UNREACH_ADMIN :: DST_UNREACH_ADMIN;
+        DST_UNREACH_BEYONDSCOPE :: cast(u32) (2); // beyond scope of source address
+        ICMP6_DST_UNREACH_BEYONDSCOPE :: DST_UNREACH_BEYONDSCOPE;
+        DST_UNREACH_ADDR :: cast(u32) (3); // address unreachable
+        ICMP6_DST_UNREACH_ADDR :: DST_UNREACH_ADDR;
+        DST_UNREACH_NOPORT :: cast(u32) (4); // bad port
+        ICMP6_DST_UNREACH_NOPORT :: DST_UNREACH_NOPORT;
+
+        TIME_EXCEED_TRANSIT :: cast(u32) (0x0); // Hop Limit == 0 in transit
+        ICMP6_TIME_EXCEED_TRANSIT :: TIME_EXCEED_TRANSIT;
+        TIME_EXCEED_REASSEMBLY :: cast(u32) (1); // Reassembly time out
+        ICMP6_TIME_EXCEED_REASSEMBLY :: TIME_EXCEED_REASSEMBLY;
+
+        PARAMPROB_HEADER :: cast(u32) (0x0); // erroneous header field
+        ICMP6_PARAMPROB_HEADER :: PARAMPROB_HEADER;
+        PARAMPROB_NEXTHEADER :: cast(u32) (1); // unrecognized Next Header
+        ICMP6_PARAMPROB_NEXTHEADER :: PARAMPROB_NEXTHEADER;
+        PARAMPROB_OPTION :: cast(u32) (2); // unrecognized IPv6 option
+        ICMP6_PARAMPROB_OPTION :: PARAMPROB_OPTION;
+
+        ROUTER_RENUMBERING :: cast(u32) (138);
+        ICMP6_ROUTER_RENUMBERING :: ROUTER_RENUMBERING;
+
+        // Router renumbering flags
+        RR_FLAGS_TEST :: cast(u32) (0x80);
+        ICMP6_RR_FLAGS_TEST :: RR_FLAGS_TEST;
+        RR_FLAGS_REQRESULT :: cast(u32) (0x40);
+        ICMP6_RR_FLAGS_REQRESULT :: RR_FLAGS_REQRESULT;
+        RR_FLAGS_FORCEAPPLY :: cast(u32) (0x20);
+        ICMP6_RR_FLAGS_FORCEAPPLY :: RR_FLAGS_FORCEAPPLY;
+        RR_FLAGS_SPECSITE :: cast(u32) (0x10);
+        ICMP6_RR_FLAGS_SPECSITE :: RR_FLAGS_SPECSITE;
+        RR_FLAGS_PREVDONE :: cast(u32) (0x08);
+        ICMP6_RR_FLAGS_PREVDONE :: RR_FLAGS_PREVDONE;
+
+        RR_PCOUSE_RAFLAGS_ONLINK :: cast(u32) (0x20);
+        ICMP6_RR_PCOUSE_RAFLAGS_ONLINK :: RR_PCOUSE_RAFLAGS_ONLINK;
+        RR_PCOUSE_RAFLAGS_AUTO :: cast(u32) (0x10);
+        ICMP6_RR_PCOUSE_RAFLAGS_AUTO :: RR_PCOUSE_RAFLAGS_AUTO;
+
+        RR_PCOUSE_FLAGS_DECRVLTIME :: cast(u32) (0x80000000);
+        ICMP6_RR_PCOUSE_FLAGS_DECRVLTIME :: RR_PCOUSE_FLAGS_DECRVLTIME;
+        RR_PCOUSE_FLAGS_DECRPLTIME :: cast(u32) (0x40000000);
+        ICMP6_RR_PCOUSE_FLAGS_DECRPLTIME :: RR_PCOUSE_FLAGS_DECRPLTIME;
+
+        RR_RESULT_FLAGS_OOB :: cast(u32) (0x0002);
+        ICMP6_RR_RESULT_FLAGS_OOB :: RR_RESULT_FLAGS_OOB;
+        RR_RESULT_FLAGS_FORBIDDEN :: cast(u32) (0x0001);
+        ICMP6_RR_RESULT_FLAGS_FORBIDDEN :: RR_RESULT_FLAGS_FORBIDDEN;
+    }
+
+    ND :: enum u32 {
+        ROUTER_SOLICIT :: cast(u32) (133);
+        ND_ROUTER_SOLICIT :: ROUTER_SOLICIT;
+        ROUTER_ADVERT :: cast(u32) (134);
+        ND_ROUTER_ADVERT :: ROUTER_ADVERT;
+        NEIGHBOR_SOLICIT :: cast(u32) (135);
+        ND_NEIGHBOR_SOLICIT :: NEIGHBOR_SOLICIT;
+        NEIGHBOR_ADVERT :: cast(u32) (136);
+        ND_NEIGHBOR_ADVERT :: NEIGHBOR_ADVERT;
+        REDIRECT :: cast(u32) (137);
+        ND_REDIRECT :: REDIRECT;
+
+        RA_FLAG_MANAGED :: cast(u32) (0x80);
+        ND_RA_FLAG_MANAGED :: RA_FLAG_MANAGED;
+        RA_FLAG_OTHER :: cast(u32) (0x40);
+        ND_RA_FLAG_OTHER :: RA_FLAG_OTHER;
+        RA_FLAG_HOME_AGENT :: cast(u32) (0x20);
+        ND_RA_FLAG_HOME_AGENT :: RA_FLAG_HOME_AGENT;
+
+        NA_FLAG_ROUTER :: cast(u32) (0x80000000);
+        ND_NA_FLAG_ROUTER :: NA_FLAG_ROUTER;
+        NA_FLAG_SOLICITED :: cast(u32) (0x40000000);
+        ND_NA_FLAG_SOLICITED :: NA_FLAG_SOLICITED;
+        NA_FLAG_OVERRIDE :: cast(u32) (0x20000000);
+        ND_NA_FLAG_OVERRIDE :: NA_FLAG_OVERRIDE;
+
+        OPT_SOURCE_LINKADDR :: cast(u32) (1);
+        ND_OPT_SOURCE_LINKADDR :: OPT_SOURCE_LINKADDR;
+        OPT_TARGET_LINKADDR :: cast(u32) (2);
+        ND_OPT_TARGET_LINKADDR :: OPT_TARGET_LINKADDR;
+        OPT_PREFIX_INFORMATION :: cast(u32) (3);
+        ND_OPT_PREFIX_INFORMATION :: OPT_PREFIX_INFORMATION;
+        OPT_REDIRECTED_HEADER :: cast(u32) (4);
+        ND_OPT_REDIRECTED_HEADER :: OPT_REDIRECTED_HEADER;
+        OPT_MTU :: cast(u32) (5);
+        ND_OPT_MTU :: OPT_MTU;
+        OPT_RTR_ADV_INTERVAL :: cast(u32) (7);
+        ND_OPT_RTR_ADV_INTERVAL :: OPT_RTR_ADV_INTERVAL;
+        OPT_HOME_AGENT_INFO :: cast(u32) (8);
+        ND_OPT_HOME_AGENT_INFO :: OPT_HOME_AGENT_INFO;
+
+        OPT_PI_FLAG_ONLINK :: cast(u32) (0x80);
+        ND_OPT_PI_FLAG_ONLINK :: OPT_PI_FLAG_ONLINK;
+        OPT_PI_FLAG_AUTO :: cast(u32) (0x40);
+        ND_OPT_PI_FLAG_AUTO :: OPT_PI_FLAG_AUTO;
+        OPT_PI_FLAG_RADDR :: cast(u32) (0x20);
+        ND_OPT_PI_FLAG_RADDR :: OPT_PI_FLAG_RADDR;
+    }
 } else {
     IP6F_OFF_MASK :: 0xf8ff; // mask out offset from _offlg
     IP6F_RESERVED_MASK :: 0x0600; // reserved bits in `ip6f_offlg`
     IP6F_MORE_FRAG :: 0x0100; // more-fragments flag
+    IP6_ALERT_RSVP :: 0x0100;
+    IP6_ALERT_AN :: 0x0200;
+    ND_NA_FLAG_ROUTER :: 0x00000080;
+    ND_NA_FLAG_SOLICITED :: 0x00000040;
+    ND_NA_FLAG_OVERRIDE :: 0x00000020;
+    ICMP6_RR_PCOUSE_FLAGS_DECRVLTIME :: 0x80;
+    ICMP6_RR_PCOUSE_FLAGS_DECRPLTIME :: 0x40;
+    ICMP6_RR_RESULT_FLAGS_OOB :: 0x0200;
+    ICMP6_RR_RESULT_FLAGS_FORBIDDEN :: 0x0100;
+
+    // TCP header. Per RFC 793, September, 1981.
+    tcphdr :: struct {
+        using anonymous_0: union {
+            using anonymous_0_0: struct {
+                th_sport: u16 #align 4; // source port
+                th_dport: u16; // destination port
+                th_seq: tcp_seq; // sequence number
+                th_ack: tcp_seq; // acknowledgement number
+                __bitfield_anonymous_0_0: u8;
+                /*
+                 th_x2: u8; /* 4 bits */ // (unused)
+                 th_off: u8; /* 4 bits */ // data offset
+                */
+                th_flags: u8;
+                th_win: u16; // window
+                th_sum: u16; // checksum
+                th_urp: u16; // urgent pointer
+            };
+            using anonymous_0_1: struct {
+                source: u16 #align 4;
+                dest: u16;
+                seq: u32;
+                ack_seq: u32;
+                __bitfield_anonymous_0_1: u16;
+                /*
+                 res1: u16; /* 4 bits */
+                 doff: u16; /* 4 bits */
+                 fin: u16; /* 1 bits */
+                 syn: u16; /* 1 bits */
+                 rst: u16; /* 1 bits */
+                 psh: u16; /* 1 bits */
+                 ack: u16; /* 1 bits */
+                 urg: u16; /* 1 bits */
+                 res2: u16; /* 2 bits */
+                */
+                window: u16;
+                check: u16;
+                urg_ptr: u16;
+            };
+        };
+    }
+
+    timestamp :: struct {
+        len: u8 #align 4;
+        ptr: u8;
+        __bitfield: u16;
+        /*
+         flags: u32; /* 4 bits */
+         overflow: u32; /* 4 bits */
+        */
+        data: [9] u32;
+    }
+
+    iphdr :: struct {
+        __bitfield: u8 #align 4;
+        /*
+         ihl: u32; /* 4 bits */
+         version: u32; /* 4 bits */
+        */
+        tos: u8;
+        tot_len: u16;
+        id: u16;
+        frag_off: u16;
+        ttl: u8;
+        protocol: u8;
+        check: u16;
+        saddr: u32;
+        daddr: u32;
+    }
+
+    // Structure of an internet header, naked of options.
+    ip :: struct {
+        __bitfield: u8 #align 4;
+        /*
+         ip_hl: u32; /* 4 bits */ // header length
+         ip_v: u32; /* 4 bits */ // version
+        */
+        ip_tos: u8; // type of service
+        ip_len: u16; // total length
+        ip_id: u16; // identification
+        ip_off: u16; // fragment offset field
+        ip_ttl: u8; // time to live
+        ip_p: u8; // protocol
+        ip_sum: u16; // checksum
+        ip_src: in_addr; // source and dest address
+        ip_dst: in_addr; // source and dest address
+    }
+
+    // Time stamp option structure.
+    ip_timestamp :: struct {
+        ipt_code: u8 #align 4; // [IPOPT_TS]
+        ipt_len: u8; // size of structure (variable)
+        ipt_ptr: u8; // index of current entry
+        __bitfield: u8;
+        /*
+         ipt_flg: u32; /* 4 bits */ // flags, see below
+         ipt_oflw: u32; /* 4 bits */ // overflow counter
+        */
+        data: [9] u32;
+    }
+
+    HEADER :: struct {
+        __bitfield: u32 #align 4;
+        /*
+         id: u32; /* 16 bits */
+         rd: u32; /* 1 bits */
+         tc: u32; /* 1 bits */
+         aa: u32; /* 1 bits */
+         opcode: u32; /* 4 bits */
+         qr: u32; /* 1 bits */
+         rcode: u32; /* 4 bits */
+         cd: u32; /* 1 bits */
+         ad: u32; /* 1 bits */
+         unused: u32; /* 1 bits */
+         ra: u32; /* 1 bits */
+        */
+        __bitfield_1: u32;
+        /*
+         qdcount: u32; /* 16 bits */
+         ancount: u32; /* 16 bits */
+        */
+        __bitfield_2: u32;
+        /*
+         nscount: u32; /* 16 bits */
+         arcount: u32; /* 16 bits */
+        */
+    }
+
+    IP6F :: enum u32 {
+        OFF_MASK :: cast(u32) (0xf8ff); // mask out offset from _offlg
+        IP6F_OFF_MASK :: OFF_MASK;
+        RESERVED_MASK :: cast(u32) (0x0600); // reserved bits in `ip6f_offlg`
+        IP6F_RESERVED_MASK :: RESERVED_MASK;
+        MORE_FRAG :: cast(u32) (0x0100); // more-fragments flag
+        IP6F_MORE_FRAG :: MORE_FRAG;
+    }
+
+    IP6 :: enum u32 {
+        ALERT_MLD :: cast(u32) (0x0000);
+        IP6_ALERT_MLD :: ALERT_MLD;
+        ALERT_RSVP :: cast(u32) (0x0100);
+        IP6_ALERT_RSVP :: ALERT_RSVP;
+        ALERT_AN :: cast(u32) (0x0200);
+        IP6_ALERT_AN :: ALERT_AN;
+    }
+
+    ICMP6 :: enum u32 {
+        FILTER :: cast(u32) (1);
+        ICMP6_FILTER :: FILTER;
+
+        FILTER_BLOCK :: cast(u32) (1);
+        ICMP6_FILTER_BLOCK :: FILTER_BLOCK;
+        FILTER_PASS :: cast(u32) (2);
+        ICMP6_FILTER_PASS :: FILTER_PASS;
+        FILTER_BLOCKOTHERS :: cast(u32) (3);
+        ICMP6_FILTER_BLOCKOTHERS :: FILTER_BLOCKOTHERS;
+        FILTER_PASSONLY :: cast(u32) (4);
+        ICMP6_FILTER_PASSONLY :: FILTER_PASSONLY;
+
+        DST_UNREACH :: cast(u32) (1);
+        ICMP6_DST_UNREACH :: DST_UNREACH;
+        PACKET_TOO_BIG :: cast(u32) (2);
+        ICMP6_PACKET_TOO_BIG :: PACKET_TOO_BIG;
+        TIME_EXCEEDED :: cast(u32) (3);
+        ICMP6_TIME_EXCEEDED :: TIME_EXCEEDED;
+        PARAM_PROB :: cast(u32) (4);
+        ICMP6_PARAM_PROB :: PARAM_PROB;
+
+        INFOMSG_MASK :: cast(u32) (0x80); // all informational messages
+        ICMP6_INFOMSG_MASK :: INFOMSG_MASK;
+
+        ECHO_REQUEST :: cast(u32) (128);
+        ICMP6_ECHO_REQUEST :: ECHO_REQUEST;
+        ECHO_REPLY :: cast(u32) (129);
+        ICMP6_ECHO_REPLY :: ECHO_REPLY;
+
+        DST_UNREACH_NOROUTE :: cast(u32) (0x0); // no route to destination
+        ICMP6_DST_UNREACH_NOROUTE :: DST_UNREACH_NOROUTE;
+        // communication with destination administratively prohibited
+        DST_UNREACH_ADMIN :: cast(u32) (1);
+        ICMP6_DST_UNREACH_ADMIN :: DST_UNREACH_ADMIN;
+        DST_UNREACH_BEYONDSCOPE :: cast(u32) (2); // beyond scope of source address
+        ICMP6_DST_UNREACH_BEYONDSCOPE :: DST_UNREACH_BEYONDSCOPE;
+        DST_UNREACH_ADDR :: cast(u32) (3); // address unreachable
+        ICMP6_DST_UNREACH_ADDR :: DST_UNREACH_ADDR;
+        DST_UNREACH_NOPORT :: cast(u32) (4); // bad port
+        ICMP6_DST_UNREACH_NOPORT :: DST_UNREACH_NOPORT;
+
+        TIME_EXCEED_TRANSIT :: cast(u32) (0x0); // Hop Limit == 0 in transit
+        ICMP6_TIME_EXCEED_TRANSIT :: TIME_EXCEED_TRANSIT;
+        TIME_EXCEED_REASSEMBLY :: cast(u32) (1); // Reassembly time out
+        ICMP6_TIME_EXCEED_REASSEMBLY :: TIME_EXCEED_REASSEMBLY;
+
+        PARAMPROB_HEADER :: cast(u32) (0x0); // erroneous header field
+        ICMP6_PARAMPROB_HEADER :: PARAMPROB_HEADER;
+        PARAMPROB_NEXTHEADER :: cast(u32) (1); // unrecognized Next Header
+        ICMP6_PARAMPROB_NEXTHEADER :: PARAMPROB_NEXTHEADER;
+        PARAMPROB_OPTION :: cast(u32) (2); // unrecognized IPv6 option
+        ICMP6_PARAMPROB_OPTION :: PARAMPROB_OPTION;
+
+        ROUTER_RENUMBERING :: cast(u32) (138);
+        ICMP6_ROUTER_RENUMBERING :: ROUTER_RENUMBERING;
+
+        // Router renumbering flags
+        RR_FLAGS_TEST :: cast(u32) (0x80);
+        ICMP6_RR_FLAGS_TEST :: RR_FLAGS_TEST;
+        RR_FLAGS_REQRESULT :: cast(u32) (0x40);
+        ICMP6_RR_FLAGS_REQRESULT :: RR_FLAGS_REQRESULT;
+        RR_FLAGS_FORCEAPPLY :: cast(u32) (0x20);
+        ICMP6_RR_FLAGS_FORCEAPPLY :: RR_FLAGS_FORCEAPPLY;
+        RR_FLAGS_SPECSITE :: cast(u32) (0x10);
+        ICMP6_RR_FLAGS_SPECSITE :: RR_FLAGS_SPECSITE;
+        RR_FLAGS_PREVDONE :: cast(u32) (0x08);
+        ICMP6_RR_FLAGS_PREVDONE :: RR_FLAGS_PREVDONE;
+
+        RR_PCOUSE_RAFLAGS_ONLINK :: cast(u32) (0x20);
+        ICMP6_RR_PCOUSE_RAFLAGS_ONLINK :: RR_PCOUSE_RAFLAGS_ONLINK;
+        RR_PCOUSE_RAFLAGS_AUTO :: cast(u32) (0x10);
+        ICMP6_RR_PCOUSE_RAFLAGS_AUTO :: RR_PCOUSE_RAFLAGS_AUTO;
+
+        RR_PCOUSE_FLAGS_DECRVLTIME :: cast(u32) (0x80);
+        ICMP6_RR_PCOUSE_FLAGS_DECRVLTIME :: RR_PCOUSE_FLAGS_DECRVLTIME;
+        RR_PCOUSE_FLAGS_DECRPLTIME :: cast(u32) (0x40);
+        ICMP6_RR_PCOUSE_FLAGS_DECRPLTIME :: RR_PCOUSE_FLAGS_DECRPLTIME;
+
+        RR_RESULT_FLAGS_OOB :: cast(u32) (0x0200);
+        ICMP6_RR_RESULT_FLAGS_OOB :: RR_RESULT_FLAGS_OOB;
+        RR_RESULT_FLAGS_FORBIDDEN :: cast(u32) (0x0100);
+        ICMP6_RR_RESULT_FLAGS_FORBIDDEN :: RR_RESULT_FLAGS_FORBIDDEN;
+    }
+
+    ND :: enum u32 {
+        ROUTER_SOLICIT :: cast(u32) (133);
+        ND_ROUTER_SOLICIT :: ROUTER_SOLICIT;
+        ROUTER_ADVERT :: cast(u32) (134);
+        ND_ROUTER_ADVERT :: ROUTER_ADVERT;
+        NEIGHBOR_SOLICIT :: cast(u32) (135);
+        ND_NEIGHBOR_SOLICIT :: NEIGHBOR_SOLICIT;
+        NEIGHBOR_ADVERT :: cast(u32) (136);
+        ND_NEIGHBOR_ADVERT :: NEIGHBOR_ADVERT;
+        REDIRECT :: cast(u32) (137);
+        ND_REDIRECT :: REDIRECT;
+
+        RA_FLAG_MANAGED :: cast(u32) (0x80);
+        ND_RA_FLAG_MANAGED :: RA_FLAG_MANAGED;
+        RA_FLAG_OTHER :: cast(u32) (0x40);
+        ND_RA_FLAG_OTHER :: RA_FLAG_OTHER;
+        RA_FLAG_HOME_AGENT :: cast(u32) (0x20);
+        ND_RA_FLAG_HOME_AGENT :: RA_FLAG_HOME_AGENT;
+
+        NA_FLAG_ROUTER :: cast(u32) (0x00000080);
+        ND_NA_FLAG_ROUTER :: NA_FLAG_ROUTER;
+        NA_FLAG_SOLICITED :: cast(u32) (0x00000040);
+        ND_NA_FLAG_SOLICITED :: NA_FLAG_SOLICITED;
+        NA_FLAG_OVERRIDE :: cast(u32) (0x00000020);
+        ND_NA_FLAG_OVERRIDE :: NA_FLAG_OVERRIDE;
+
+        OPT_SOURCE_LINKADDR :: cast(u32) (1);
+        ND_OPT_SOURCE_LINKADDR :: OPT_SOURCE_LINKADDR;
+        OPT_TARGET_LINKADDR :: cast(u32) (2);
+        ND_OPT_TARGET_LINKADDR :: OPT_TARGET_LINKADDR;
+        OPT_PREFIX_INFORMATION :: cast(u32) (3);
+        ND_OPT_PREFIX_INFORMATION :: OPT_PREFIX_INFORMATION;
+        OPT_REDIRECTED_HEADER :: cast(u32) (4);
+        ND_OPT_REDIRECTED_HEADER :: OPT_REDIRECTED_HEADER;
+        OPT_MTU :: cast(u32) (5);
+        ND_OPT_MTU :: OPT_MTU;
+        OPT_RTR_ADV_INTERVAL :: cast(u32) (7);
+        ND_OPT_RTR_ADV_INTERVAL :: OPT_RTR_ADV_INTERVAL;
+        OPT_HOME_AGENT_INFO :: cast(u32) (8);
+        ND_OPT_HOME_AGENT_INFO :: OPT_HOME_AGENT_INFO;
+
+        OPT_PI_FLAG_ONLINK :: cast(u32) (0x80);
+        ND_OPT_PI_FLAG_ONLINK :: OPT_PI_FLAG_ONLINK;
+        OPT_PI_FLAG_AUTO :: cast(u32) (0x40);
+        ND_OPT_PI_FLAG_AUTO :: OPT_PI_FLAG_AUTO;
+        OPT_PI_FLAG_RADDR :: cast(u32) (0x20);
+        ND_OPT_PI_FLAG_RADDR :: OPT_PI_FLAG_RADDR;
+    }
 }
 
 IP6OPT_TYPE_SKIP :: 0x00;
@@ -989,15 +2291,6 @@ IP6OPT_TUNNEL_LIMIT :: 0x04;
 IP6OPT_ROUTER_ALERT :: 0x05;
 IP6OPT_JUMBO_LEN :: 6;
 IP6_ALERT_MLD :: 0x0000;
-
-#if ARCHITECTURE == .S390X {
-    IP6_ALERT_RSVP :: 0x0001;
-    IP6_ALERT_AN :: 0x0002;
-} else {
-    IP6_ALERT_RSVP :: 0x0100;
-    IP6_ALERT_AN :: 0x0200;
-}
-
 // ```text
 // 	IEEE 802.3 Ethernet magic constants.  The frame sizes omit the preamble
 // 	and FCS/CRC (frame check sequence).
@@ -1261,17 +2554,6 @@ ND_REDIRECT :: 137;
 ND_RA_FLAG_MANAGED :: 0x80;
 ND_RA_FLAG_OTHER :: 0x40;
 ND_RA_FLAG_HOME_AGENT :: 0x20;
-
-#if ARCHITECTURE == .S390X {
-    ND_NA_FLAG_ROUTER :: cast(u32) (0x80000000);
-    ND_NA_FLAG_SOLICITED :: 0x40000000;
-    ND_NA_FLAG_OVERRIDE :: 0x20000000;
-} else {
-    ND_NA_FLAG_ROUTER :: 0x00000080;
-    ND_NA_FLAG_SOLICITED :: 0x00000040;
-    ND_NA_FLAG_OVERRIDE :: 0x00000020;
-}
-
 ND_OPT_SOURCE_LINKADDR :: 1;
 ND_OPT_TARGET_LINKADDR :: 2;
 ND_OPT_PREFIX_INFORMATION :: 3;
@@ -1295,19 +2577,6 @@ RPM_PCO_CHANGE :: 2;
 RPM_PCO_SETGLOBAL :: 3;
 ICMP6_RR_PCOUSE_RAFLAGS_ONLINK :: 0x20;
 ICMP6_RR_PCOUSE_RAFLAGS_AUTO :: 0x10;
-
-#if ARCHITECTURE == .S390X {
-    ICMP6_RR_PCOUSE_FLAGS_DECRVLTIME :: cast(u32) (0x80000000);
-    ICMP6_RR_PCOUSE_FLAGS_DECRPLTIME :: 0x40000000;
-    ICMP6_RR_RESULT_FLAGS_OOB :: 0x0002;
-    ICMP6_RR_RESULT_FLAGS_FORBIDDEN :: 0x0001;
-} else {
-    ICMP6_RR_PCOUSE_FLAGS_DECRVLTIME :: 0x80;
-    ICMP6_RR_PCOUSE_FLAGS_DECRPLTIME :: 0x40;
-    ICMP6_RR_RESULT_FLAGS_OOB :: 0x0200;
-    ICMP6_RR_RESULT_FLAGS_FORBIDDEN :: 0x0100;
-}
-
 IGMP_MINLEN :: 8;
 IGMP_MEMBERSHIP_QUERY :: 0x11; // membership query
 IGMP_V1_MEMBERSHIP_REPORT :: 0x12; // Ver. 1 membership report
@@ -1612,20 +2881,6 @@ sockaddr :: struct {
     sa_data: [14] u8;
 }
 
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    sockaddr_storage :: struct {
-        ss_family: sa_family_t #align 4;
-        __ss_padding: [122] u8;
-        __ss_align: u32;
-    }
-} else {
-    sockaddr_storage :: struct {
-        ss_family: sa_family_t #align 8;
-        __ss_padding: [118] u8;
-        __ss_align: u64;
-    }
-}
-
 MSG :: enum_flags u32 {
     OOB :: cast(u32) (1);
     MSG_OOB :: OOB;
@@ -1705,72 +2960,6 @@ SHUT :: enum u32 {
     SHUT_WR :: WR;
     RDWR :: cast(u32) (2); // No more receptions or transmissions.
     SHUT_RDWR :: RDWR;
-}
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    __SOCKADDR_ARG :: union {
-        __sockaddr__: *sockaddr #align 4;
-        __sockaddr_at__: *sockaddr_at;
-        __sockaddr_ax25__: *sockaddr_ax25;
-        __sockaddr_dl__: *sockaddr_dl;
-        __sockaddr_eon__: *sockaddr_eon;
-        __sockaddr_in__: *sockaddr_in;
-        __sockaddr_in6__: *sockaddr_in6;
-        __sockaddr_inarp__: *sockaddr_inarp;
-        __sockaddr_ipx__: *sockaddr_ipx;
-        __sockaddr_iso__: *sockaddr_iso;
-        __sockaddr_ns__: *sockaddr_ns;
-        __sockaddr_un__: *sockaddr_un;
-        __sockaddr_x25__: *sockaddr_x25;
-    }
-
-    __CONST_SOCKADDR_ARG :: union {
-        __sockaddr__: *sockaddr #align 4;
-        __sockaddr_at__: *sockaddr_at;
-        __sockaddr_ax25__: *sockaddr_ax25;
-        __sockaddr_dl__: *sockaddr_dl;
-        __sockaddr_eon__: *sockaddr_eon;
-        __sockaddr_in__: *sockaddr_in;
-        __sockaddr_in6__: *sockaddr_in6;
-        __sockaddr_inarp__: *sockaddr_inarp;
-        __sockaddr_ipx__: *sockaddr_ipx;
-        __sockaddr_iso__: *sockaddr_iso;
-        __sockaddr_ns__: *sockaddr_ns;
-        __sockaddr_un__: *sockaddr_un;
-        __sockaddr_x25__: *sockaddr_x25;
-    }
-} else {
-    __SOCKADDR_ARG :: union {
-        __sockaddr__: *sockaddr #align 8;
-        __sockaddr_at__: *sockaddr_at;
-        __sockaddr_ax25__: *sockaddr_ax25;
-        __sockaddr_dl__: *sockaddr_dl;
-        __sockaddr_eon__: *sockaddr_eon;
-        __sockaddr_in__: *sockaddr_in;
-        __sockaddr_in6__: *sockaddr_in6;
-        __sockaddr_inarp__: *sockaddr_inarp;
-        __sockaddr_ipx__: *sockaddr_ipx;
-        __sockaddr_iso__: *sockaddr_iso;
-        __sockaddr_ns__: *sockaddr_ns;
-        __sockaddr_un__: *sockaddr_un;
-        __sockaddr_x25__: *sockaddr_x25;
-    }
-
-    __CONST_SOCKADDR_ARG :: union {
-        __sockaddr__: *sockaddr #align 8;
-        __sockaddr_at__: *sockaddr_at;
-        __sockaddr_ax25__: *sockaddr_ax25;
-        __sockaddr_dl__: *sockaddr_dl;
-        __sockaddr_eon__: *sockaddr_eon;
-        __sockaddr_in__: *sockaddr_in;
-        __sockaddr_in6__: *sockaddr_in6;
-        __sockaddr_inarp__: *sockaddr_inarp;
-        __sockaddr_ipx__: *sockaddr_ipx;
-        __sockaddr_iso__: *sockaddr_iso;
-        __sockaddr_ns__: *sockaddr_ns;
-        __sockaddr_un__: *sockaddr_un;
-        __sockaddr_x25__: *sockaddr_x25;
-    }
 }
 
 // Internet address.
@@ -2003,42 +3192,6 @@ ipv6_mreq :: struct {
     ipv6mr_interface: u32;
 }
 
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // Multicast group request.
-    group_req :: struct {
-        // Interface index.
-        gr_interface: u32 #align 4;
-        // Group address.
-        gr_group: sockaddr_storage;
-    }
-
-    group_source_req :: struct {
-        // Interface index.
-        gsr_interface: u32 #align 4;
-        // Group address.
-        gsr_group: sockaddr_storage;
-        // Source address.
-        gsr_source: sockaddr_storage;
-    }
-} else {
-    // Multicast group request.
-    group_req :: struct {
-        // Interface index.
-        gr_interface: u32 #align 8;
-        // Group address.
-        gr_group: sockaddr_storage;
-    }
-
-    group_source_req :: struct {
-        // Interface index.
-        gsr_interface: u32 #align 8;
-        // Group address.
-        gsr_group: sockaddr_storage;
-        // Source address.
-        gsr_source: sockaddr_storage;
-    }
-}
-
 // Full-state filter operations.
 ip_msfilter :: struct {
     // IP multicast address of group.
@@ -2051,34 +3204,6 @@ ip_msfilter :: struct {
     imsf_numsrc: u32;
     // Source addresses.
     imsf_slist: [1] in_addr;
-}
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    group_filter :: struct {
-        // Interface index.
-        gf_interface: u32 #align 4;
-        // Group address.
-        gf_group: sockaddr_storage;
-        // Filter mode.
-        gf_fmode: u32;
-        // Number of source addresses.
-        gf_numsrc: u32;
-        // Source addresses.
-        gf_slist: [1] sockaddr_storage;
-    }
-} else {
-    group_filter :: struct {
-        // Interface index.
-        gf_interface: u32 #align 8;
-        // Group address.
-        gf_group: sockaddr_storage;
-        // Filter mode.
-        gf_fmode: u32;
-        // Number of source addresses.
-        gf_numsrc: u32;
-        // Source addresses.
-        gf_slist: [1] sockaddr_storage;
-    }
 }
 
 // IPv6 packet information.
@@ -2094,92 +3219,6 @@ ip6_mtuinfo :: struct {
 }
 
 tcp_seq :: u32;
-
-#if ARCHITECTURE == .S390X {
-    // TCP header. Per RFC 793, September, 1981.
-    tcphdr :: struct {
-        using anonymous_0: union {
-            using anonymous_0_0: struct {
-                th_sport: u16 #align 4; // source port
-                th_dport: u16; // destination port
-                th_seq: tcp_seq; // sequence number
-                th_ack: tcp_seq; // acknowledgement number
-                __bitfield_anonymous_0_0: u8;
-                /*
-                 th_off: u8; /* 4 bits */ // data offset
-                 th_x2: u8; /* 4 bits */ // (unused)
-                */
-                th_flags: u8;
-                th_win: u16; // window
-                th_sum: u16; // checksum
-                th_urp: u16; // urgent pointer
-            };
-            using anonymous_0_1: struct {
-                source: u16 #align 4;
-                dest: u16;
-                seq: u32;
-                ack_seq: u32;
-                __bitfield_anonymous_0_1: u16;
-                /*
-                 doff: u16; /* 4 bits */
-                 res1: u16; /* 4 bits */
-                 res2: u16; /* 2 bits */
-                 urg: u16; /* 1 bits */
-                 ack: u16; /* 1 bits */
-                 psh: u16; /* 1 bits */
-                 rst: u16; /* 1 bits */
-                 syn: u16; /* 1 bits */
-                 fin: u16; /* 1 bits */
-                */
-                window: u16;
-                check: u16;
-                urg_ptr: u16;
-            };
-        };
-    }
-} else {
-    // TCP header. Per RFC 793, September, 1981.
-    tcphdr :: struct {
-        using anonymous_0: union {
-            using anonymous_0_0: struct {
-                th_sport: u16 #align 4; // source port
-                th_dport: u16; // destination port
-                th_seq: tcp_seq; // sequence number
-                th_ack: tcp_seq; // acknowledgement number
-                __bitfield_anonymous_0_0: u8;
-                /*
-                 th_x2: u8; /* 4 bits */ // (unused)
-                 th_off: u8; /* 4 bits */ // data offset
-                */
-                th_flags: u8;
-                th_win: u16; // window
-                th_sum: u16; // checksum
-                th_urp: u16; // urgent pointer
-            };
-            using anonymous_0_1: struct {
-                source: u16 #align 4;
-                dest: u16;
-                seq: u32;
-                ack_seq: u32;
-                __bitfield_anonymous_0_1: u16;
-                /*
-                 res1: u16; /* 4 bits */
-                 doff: u16; /* 4 bits */
-                 fin: u16; /* 1 bits */
-                 syn: u16; /* 1 bits */
-                 rst: u16; /* 1 bits */
-                 psh: u16; /* 1 bits */
-                 ack: u16; /* 1 bits */
-                 urg: u16; /* 1 bits */
-                 res2: u16; /* 2 bits */
-                */
-                window: u16;
-                check: u16;
-                urg_ptr: u16;
-            };
-        };
-    }
-}
 
 TCP :: enum u32 {
     ESTABLISHED :: cast(u32) (1);
@@ -2260,26 +3299,6 @@ tcp_info :: struct {
     tcpi_total_retrans: u32;
 }
 
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    tcp_md5sig :: struct {
-        tcpm_addr: sockaddr_storage #align 4; // Address associated.
-        tcpm_flags: u8; // Extension flags.
-        tcpm_prefixlen: u8; // Address prefix.
-        tcpm_keylen: u16; // Key length.
-        __tcpm_pad: u32; // Zero.
-        tcpm_key: [80] u8; // Key (binary).
-    }
-} else {
-    tcp_md5sig :: struct {
-        tcpm_addr: sockaddr_storage #align 8; // Address associated.
-        tcpm_flags: u8; // Extension flags.
-        tcpm_prefixlen: u8; // Address prefix.
-        tcpm_keylen: u16; // Key length.
-        __tcpm_pad: u32; // Zero.
-        tcpm_key: [80] u8; // Key (binary).
-    }
-}
-
 // For socket repair options.
 tcp_repair_opt :: struct {
     opt_code: u32 #align 4;
@@ -2323,199 +3342,12 @@ tcp_repair_window :: struct {
         length: u32; // In/out: number of bytes to map/mapped.
         recv_skip_hint: u32; // Out: amount of bytes to skip.
     }
-
-    rpcent :: struct {
-        r_name: *u8 #align 4;
-        r_aliases: **u8;
-        r_number: s32;
-    }
-
-    netent :: struct {
-        n_name: *u8 #align 4;
-        n_aliases: **u8;
-        n_addrtype: s32;
-        n_net: u32;
-    }
-
-    // Description of data base entry for a single host.
-    hostent :: struct {
-        h_name: *u8 #align 4; // Official name of host.
-        h_aliases: **u8; // Alias list.
-        h_addrtype: s32; // Host address type.
-        h_length: s32; // Length of address.
-        h_addr_list: **u8; // List of addresses from name server.
-    }
-
-    // Description of data base entry for a single service.
-    servent :: struct {
-        s_name: *u8 #align 4; // Official service name.
-        s_aliases: **u8; // Alias list.
-        s_port: s32; // Port number.
-        s_proto: *u8; // Protocol to use.
-    }
-
-    // Description of data base entry for a single service.
-    protoent :: struct {
-        p_name: *u8 #align 4; // Official protocol name.
-        p_aliases: **u8; // Alias list.
-        p_proto: s32; // Protocol number.
-    }
-
-    // Structure to contain information about address of a service provider.
-    addrinfo :: struct {
-        ai_flags: AI #align 4; // Input flags.
-        ai_family: s32; // Protocol family for socket.
-        ai_socktype: __socket_type; // Socket type.
-        ai_protocol: IPPROTO; // Protocol for socket.
-        ai_addrlen: socklen_t; // Length of socket address.
-        ai_addr: *sockaddr; // Socket address for socket.
-        ai_canonname: *u8; // Canonical name for service location.
-        ai_next: *addrinfo; // Pointer to next in list.
-    }
-
-    // Structure used as control block for asynchronous lookup.
-    gaicb :: struct {
-        ar_name: *u8 #align 4; // Name to look up.
-        ar_service: *u8; // Service name.
-        ar_request: *addrinfo; // Additional request specification.
-        ar_result: *addrinfo; // Pointer to result.
-        // The following are internal elements.
-        __return: s32;
-        __glibc_reserved: [5] s32;
-    }
-} else #if ARCHITECTURE == .ARM {
-    // For use with [TCP_ZEROCOPY_RECEIVE].
-    tcp_zerocopy_receive :: struct {
-        address: u64 #align 8; // In: address of mapping.
-        length: u32; // In/out: number of bytes to map/mapped.
-        recv_skip_hint: u32; // Out: amount of bytes to skip.
-    }
-
-    rpcent :: struct {
-        r_name: *u8 #align 4;
-        r_aliases: **u8;
-        r_number: s32;
-    }
-
-    netent :: struct {
-        n_name: *u8 #align 4;
-        n_aliases: **u8;
-        n_addrtype: s32;
-        n_net: u32;
-    }
-
-    // Description of data base entry for a single host.
-    hostent :: struct {
-        h_name: *u8 #align 4; // Official name of host.
-        h_aliases: **u8; // Alias list.
-        h_addrtype: s32; // Host address type.
-        h_length: s32; // Length of address.
-        h_addr_list: **u8; // List of addresses from name server.
-    }
-
-    // Description of data base entry for a single service.
-    servent :: struct {
-        s_name: *u8 #align 4; // Official service name.
-        s_aliases: **u8; // Alias list.
-        s_port: s32; // Port number.
-        s_proto: *u8; // Protocol to use.
-    }
-
-    // Description of data base entry for a single service.
-    protoent :: struct {
-        p_name: *u8 #align 4; // Official protocol name.
-        p_aliases: **u8; // Alias list.
-        p_proto: s32; // Protocol number.
-    }
-
-    // Structure to contain information about address of a service provider.
-    addrinfo :: struct {
-        ai_flags: AI #align 4; // Input flags.
-        ai_family: s32; // Protocol family for socket.
-        ai_socktype: __socket_type; // Socket type.
-        ai_protocol: IPPROTO; // Protocol for socket.
-        ai_addrlen: socklen_t; // Length of socket address.
-        ai_addr: *sockaddr; // Socket address for socket.
-        ai_canonname: *u8; // Canonical name for service location.
-        ai_next: *addrinfo; // Pointer to next in list.
-    }
-
-    // Structure used as control block for asynchronous lookup.
-    gaicb :: struct {
-        ar_name: *u8 #align 4; // Name to look up.
-        ar_service: *u8; // Service name.
-        ar_request: *addrinfo; // Additional request specification.
-        ar_result: *addrinfo; // Pointer to result.
-        // The following are internal elements.
-        __return: s32;
-        __glibc_reserved: [5] s32;
-    }
 } else {
     // For use with [TCP_ZEROCOPY_RECEIVE].
     tcp_zerocopy_receive :: struct {
         address: u64 #align 8; // In: address of mapping.
         length: u32; // In/out: number of bytes to map/mapped.
         recv_skip_hint: u32; // Out: amount of bytes to skip.
-    }
-
-    rpcent :: struct {
-        r_name: *u8 #align 8;
-        r_aliases: **u8;
-        r_number: s32;
-    }
-
-    netent :: struct {
-        n_name: *u8 #align 8;
-        n_aliases: **u8;
-        n_addrtype: s32;
-        n_net: u32;
-    }
-
-    // Description of data base entry for a single host.
-    hostent :: struct {
-        h_name: *u8 #align 8; // Official name of host.
-        h_aliases: **u8; // Alias list.
-        h_addrtype: s32; // Host address type.
-        h_length: s32; // Length of address.
-        h_addr_list: **u8; // List of addresses from name server.
-    }
-
-    // Description of data base entry for a single service.
-    servent :: struct {
-        s_name: *u8 #align 8; // Official service name.
-        s_aliases: **u8; // Alias list.
-        s_port: s32; // Port number.
-        s_proto: *u8; // Protocol to use.
-    }
-
-    // Description of data base entry for a single service.
-    protoent :: struct {
-        p_name: *u8 #align 8; // Official protocol name.
-        p_aliases: **u8; // Alias list.
-        p_proto: s32; // Protocol number.
-    }
-
-    // Structure to contain information about address of a service provider.
-    addrinfo :: struct {
-        ai_flags: AI #align 8; // Input flags.
-        ai_family: s32; // Protocol family for socket.
-        ai_socktype: __socket_type; // Socket type.
-        ai_protocol: IPPROTO; // Protocol for socket.
-        ai_addrlen: socklen_t; // Length of socket address.
-        ai_addr: *sockaddr; // Socket address for socket.
-        ai_canonname: *u8; // Canonical name for service location.
-        ai_next: *addrinfo; // Pointer to next in list.
-    }
-
-    // Structure used as control block for asynchronous lookup.
-    gaicb :: struct {
-        ar_name: *u8 #align 8; // Name to look up.
-        ar_service: *u8; // Service name.
-        ar_request: *addrinfo; // Additional request specification.
-        ar_result: *addrinfo; // Pointer to result.
-        // The following are internal elements.
-        __return: s32;
-        __glibc_reserved: [5] s32;
     }
 }
 
@@ -2523,52 +3355,6 @@ tcp_repair_window :: struct {
 sockaddr_un :: struct {
     sun_family: sa_family_t #align 2;
     sun_path: [108] u8; // Path name.
-}
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // The `getifaddrs` function generates a linked list of these structures. Each element of the list
-    // describes one network interface.
-    ifaddrs :: struct {
-        ifa_next: *ifaddrs #align 4; // Pointer to the next structure.
-        ifa_name: *u8; // Name of this network interface.
-        ifa_flags: u32; // Flags as from SIOCGIFFLAGS ioctl.
-        ifa_addr: *sockaddr; // Network address of this interface.
-        ifa_netmask: *sockaddr; // Netmask of this interface.
-        ifa_ifu: union {
-            ifu_broadaddr: *sockaddr #align 4; // Broadcast address of this interface.
-            ifu_dstaddr: *sockaddr; // Point-to-point destination address.
-        };
-        ifa_data: *void; // Address-specific data (may be unused).
-        #overlay (ifa_ifu.ifu_broadaddr) ifa_broadaddr: *sockaddr;
-        #overlay (ifa_ifu.ifu_dstaddr) ifa_dstaddr: *sockaddr;
-    }
-
-    if_nameindex :: struct {
-        if_index: u32 #align 4; // 1, 2, ...
-        if_name: *u8; // null terminated name: "eth0", ...
-    }
-} else {
-    // The `getifaddrs` function generates a linked list of these structures. Each element of the list
-    // describes one network interface.
-    ifaddrs :: struct {
-        ifa_next: *ifaddrs #align 8; // Pointer to the next structure.
-        ifa_name: *u8; // Name of this network interface.
-        ifa_flags: u32; // Flags as from SIOCGIFFLAGS ioctl.
-        ifa_addr: *sockaddr; // Network address of this interface.
-        ifa_netmask: *sockaddr; // Netmask of this interface.
-        ifa_ifu: union {
-            ifu_broadaddr: *sockaddr #align 8; // Broadcast address of this interface.
-            ifu_dstaddr: *sockaddr; // Point-to-point destination address.
-        };
-        ifa_data: *void; // Address-specific data (may be unused).
-        #overlay (ifa_ifu.ifu_broadaddr) ifa_broadaddr: *sockaddr;
-        #overlay (ifa_ifu.ifu_dstaddr) ifa_dstaddr: *sockaddr;
-    }
-
-    if_nameindex :: struct {
-        if_index: u32 #align 8; // 1, 2, ...
-        if_name: *u8; // null terminated name: "eth0", ...
-    }
 }
 
 // Standard interface flags.
@@ -2609,518 +3395,6 @@ IFF :: enum_flags u32 {
     IFF_AUTOMEDIA :: AUTOMEDIA;
     DYNAMIC :: cast(u32) (32768); // Dialup device with changing addresses.
     IFF_DYNAMIC :: DYNAMIC;
-}
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // The ifaddr structure contains information about one address of an interface. They are maintained
-    // by the different address families, are allocated and attached when an address is set, and are
-    // linked together so all addresses for an interface can be located.
-    ifaddr :: struct {
-        ifa_addr: sockaddr #align 4; // Address of interface.
-        ifa_ifu: union {
-            ifu_broadaddr: sockaddr #align 2;
-            ifu_dstaddr: sockaddr;
-        };
-        ifa_ifp: *iface; // Back-pointer to interface.
-        ifa_next: *ifaddr; // Next address for interface.
-        #overlay (ifa_ifu.ifu_broadaddr) ifa_broadaddr: sockaddr;
-        #overlay (ifa_ifu.ifu_dstaddr) ifa_dstaddr: sockaddr;
-    }
-
-    // Device mapping structure. I'd just gone off and designed a beautiful scheme using only loadable
-    // modules with arguments for driver options and along come the PCMCIA people 8)
-    //
-    // Ah well. The `get()` side of this is good for WDSETUP, and it'll be handy for debugging things.
-    // The set side is fine for now and being very small might be worth keeping for clean configuration.
-    ifmap :: struct {
-        mem_start: u32 #align 4;
-        mem_end: u32;
-        base_addr: u16;
-        irq: u8;
-        dma: u8;
-        port: u8;
-    }
-
-    // Interface request structure used for socket ioctl's. All interface ioctl's must have parameter
-    // definitions which begin with `ifr_name`. The remainder may be interface specific.
-    ifreq :: struct {
-        ifr_ifrn: union {
-            ifrn_name: [16] u8 #align 1; // Interface name, e.g. "en0".
-        } #align 4;
-        ifr_ifru: union {
-            ifru_addr: sockaddr #align 4;
-            ifru_dstaddr: sockaddr;
-            ifru_broadaddr: sockaddr;
-            ifru_netmask: sockaddr;
-            ifru_hwaddr: sockaddr;
-            ifru_flags: s16;
-            ifru_ivalue: s32;
-            ifru_mtu: s32;
-            ifru_map: ifmap;
-            ifru_slave: [16] u8; // Just fits the size
-            ifru_newname: [16] u8;
-            ifru_data: __caddr_t;
-        };
-        #overlay (ifr_ifrn.ifrn_name) ifr_name: [16] u8;
-        #overlay (ifr_ifru.ifru_hwaddr) ifr_hwaddr: sockaddr;
-        #overlay (ifr_ifru.ifru_addr) ifr_addr: sockaddr;
-        #overlay (ifr_ifru.ifru_dstaddr) ifr_dstaddr: sockaddr;
-        #overlay (ifr_ifru.ifru_broadaddr) ifr_broadaddr: sockaddr;
-        #overlay (ifr_ifru.ifru_netmask) ifr_netmask: sockaddr;
-        #overlay (ifr_ifru.ifru_flags) ifr_flags: s16;
-        #overlay (ifr_ifru.ifru_ivalue) ifr_metric: s32;
-        #overlay (ifr_ifru.ifru_mtu) ifr_mtu: s32;
-        #overlay (ifr_ifru.ifru_map) ifr_map: ifmap;
-        #overlay (ifr_ifru.ifru_slave) ifr_slave: [16] u8;
-        #overlay (ifr_ifru.ifru_data) ifr_data: __caddr_t;
-        #overlay (ifr_ifru.ifru_ivalue) ifr_ifindex: s32;
-        #overlay (ifr_ifru.ifru_ivalue) ifr_bandwidth: s32;
-        #overlay (ifr_ifru.ifru_ivalue) ifr_qlen: s32;
-        #overlay (ifr_ifru.ifru_newname) ifr_newname: [16] u8;
-    }
-
-    // Structure used in SIOCGIFCONF request. Used to retrieve interface configuration for machine
-    // (useful for programs which must know all networks accessible).
-    ifconf :: struct {
-        ifc_len: s32 #align 4; // Size of buffer.
-        ifc_ifcu: union {
-            ifcu_buf: __caddr_t #align 4;
-            ifcu_req: *ifreq;
-        };
-        #overlay (ifc_ifcu.ifcu_buf) ifc_buf: __caddr_t;
-        #overlay (ifc_ifcu.ifcu_req) ifc_req: *ifreq;
-    }
-
-    // This structure gets passed by the SIOCADDRT and SIOCDELRT calls.
-    rtentry :: struct {
-        rt_pad1: u32 #align 4;
-        rt_dst: sockaddr; // Target address.
-        rt_gateway: sockaddr; // Gateway addr ([RTF_GATEWAY]).
-        rt_genmask: sockaddr; // Target network mask (IP).
-        rt_flags: u16;
-        rt_pad2: s16;
-        rt_pad3: u32;
-        rt_tos: u8;
-        rt_class: u8;
-        rt_pad4: s16;
-        rt_metric: s16; // +1 for binary compatibility!
-        rt_dev: *u8; // Forcing the device at add.
-        rt_mtu: u32; // Per route MTU/Window.
-        rt_window: u32; // Window clamping.
-        rt_irtt: u16; // Initial RTT.
-    }
-
-    in6_rtmsg :: struct {
-        rtmsg_dst: in6_addr #align 4;
-        rtmsg_src: in6_addr;
-        rtmsg_gateway: in6_addr;
-        rtmsg_type: u32;
-        rtmsg_dst_len: u16;
-        rtmsg_src_len: u16;
-        rtmsg_metric: u32;
-        rtmsg_info: u32;
-        rtmsg_flags: u32;
-        rtmsg_ifindex: s32;
-    }
-
-    timestamp :: struct {
-        len: u8 #align 4;
-        ptr: u8;
-        __bitfield: u16;
-        /*
-         flags: u32; /* 4 bits */
-         overflow: u32; /* 4 bits */
-        */
-        data: [9] u32;
-    }
-
-    iphdr :: struct {
-        __bitfield: u8 #align 4;
-        /*
-         ihl: u32; /* 4 bits */
-         version: u32; /* 4 bits */
-        */
-        tos: u8;
-        tot_len: u16;
-        id: u16;
-        frag_off: u16;
-        ttl: u8;
-        protocol: u8;
-        check: u16;
-        saddr: u32;
-        daddr: u32;
-    }
-
-    // Structure of an internet header, naked of options.
-    ip :: struct {
-        __bitfield: u8 #align 4;
-        /*
-         ip_hl: u32; /* 4 bits */ // header length
-         ip_v: u32; /* 4 bits */ // version
-        */
-        ip_tos: u8; // type of service
-        ip_len: u16; // total length
-        ip_id: u16; // identification
-        ip_off: u16; // fragment offset field
-        ip_ttl: u8; // time to live
-        ip_p: u8; // protocol
-        ip_sum: u16; // checksum
-        ip_src: in_addr; // source and dest address
-        ip_dst: in_addr; // source and dest address
-    }
-
-    // Time stamp option structure.
-    ip_timestamp :: struct {
-        ipt_code: u8 #align 4; // [IPOPT_TS]
-        ipt_len: u8; // size of structure (variable)
-        ipt_ptr: u8; // index of current entry
-        __bitfield: u8;
-        /*
-         ipt_flg: u32; /* 4 bits */ // flags, see below
-         ipt_oflw: u32; /* 4 bits */ // overflow counter
-        */
-        data: [9] u32;
-    }
-} else #if ARCHITECTURE == .S390X {
-    // The ifaddr structure contains information about one address of an interface. They are maintained
-    // by the different address families, are allocated and attached when an address is set, and are
-    // linked together so all addresses for an interface can be located.
-    ifaddr :: struct {
-        ifa_addr: sockaddr #align 8; // Address of interface.
-        ifa_ifu: union {
-            ifu_broadaddr: sockaddr #align 2;
-            ifu_dstaddr: sockaddr;
-        };
-        ifa_ifp: *iface; // Back-pointer to interface.
-        ifa_next: *ifaddr; // Next address for interface.
-        #overlay (ifa_ifu.ifu_broadaddr) ifa_broadaddr: sockaddr;
-        #overlay (ifa_ifu.ifu_dstaddr) ifa_dstaddr: sockaddr;
-    }
-
-    // Device mapping structure. I'd just gone off and designed a beautiful scheme using only loadable
-    // modules with arguments for driver options and along come the PCMCIA people 8)
-    //
-    // Ah well. The `get()` side of this is good for WDSETUP, and it'll be handy for debugging things.
-    // The set side is fine for now and being very small might be worth keeping for clean configuration.
-    ifmap :: struct {
-        mem_start: u64 #align 8;
-        mem_end: u64;
-        base_addr: u16;
-        irq: u8;
-        dma: u8;
-        port: u8;
-    }
-
-    // Interface request structure used for socket ioctl's. All interface ioctl's must have parameter
-    // definitions which begin with `ifr_name`. The remainder may be interface specific.
-    ifreq :: struct {
-        ifr_ifrn: union {
-            ifrn_name: [16] u8 #align 1; // Interface name, e.g. "en0".
-        } #align 8;
-        ifr_ifru: union {
-            ifru_addr: sockaddr #align 8;
-            ifru_dstaddr: sockaddr;
-            ifru_broadaddr: sockaddr;
-            ifru_netmask: sockaddr;
-            ifru_hwaddr: sockaddr;
-            ifru_flags: s16;
-            ifru_ivalue: s32;
-            ifru_mtu: s32;
-            ifru_map: ifmap;
-            ifru_slave: [16] u8; // Just fits the size
-            ifru_newname: [16] u8;
-            ifru_data: __caddr_t;
-        };
-        #overlay (ifr_ifrn.ifrn_name) ifr_name: [16] u8;
-        #overlay (ifr_ifru.ifru_hwaddr) ifr_hwaddr: sockaddr;
-        #overlay (ifr_ifru.ifru_addr) ifr_addr: sockaddr;
-        #overlay (ifr_ifru.ifru_dstaddr) ifr_dstaddr: sockaddr;
-        #overlay (ifr_ifru.ifru_broadaddr) ifr_broadaddr: sockaddr;
-        #overlay (ifr_ifru.ifru_netmask) ifr_netmask: sockaddr;
-        #overlay (ifr_ifru.ifru_flags) ifr_flags: s16;
-        #overlay (ifr_ifru.ifru_ivalue) ifr_metric: s32;
-        #overlay (ifr_ifru.ifru_mtu) ifr_mtu: s32;
-        #overlay (ifr_ifru.ifru_map) ifr_map: ifmap;
-        #overlay (ifr_ifru.ifru_slave) ifr_slave: [16] u8;
-        #overlay (ifr_ifru.ifru_data) ifr_data: __caddr_t;
-        #overlay (ifr_ifru.ifru_ivalue) ifr_ifindex: s32;
-        #overlay (ifr_ifru.ifru_ivalue) ifr_bandwidth: s32;
-        #overlay (ifr_ifru.ifru_ivalue) ifr_qlen: s32;
-        #overlay (ifr_ifru.ifru_newname) ifr_newname: [16] u8;
-    }
-
-    // Structure used in SIOCGIFCONF request. Used to retrieve interface configuration for machine
-    // (useful for programs which must know all networks accessible).
-    ifconf :: struct {
-        ifc_len: s32 #align 8; // Size of buffer.
-        ifc_ifcu: union {
-            ifcu_buf: __caddr_t #align 8;
-            ifcu_req: *ifreq;
-        };
-        #overlay (ifc_ifcu.ifcu_buf) ifc_buf: __caddr_t;
-        #overlay (ifc_ifcu.ifcu_req) ifc_req: *ifreq;
-    }
-
-    // This structure gets passed by the SIOCADDRT and SIOCDELRT calls.
-    rtentry :: struct {
-        rt_pad1: u64 #align 8;
-        rt_dst: sockaddr; // Target address.
-        rt_gateway: sockaddr; // Gateway addr ([RTF_GATEWAY]).
-        rt_genmask: sockaddr; // Target network mask (IP).
-        rt_flags: u16;
-        rt_pad2: s16;
-        rt_pad3: u64;
-        rt_tos: u8;
-        rt_class: u8;
-        rt_pad4: [3] s16;
-        rt_metric: s16; // +1 for binary compatibility!
-        rt_dev: *u8; // Forcing the device at add.
-        rt_mtu: u64; // Per route MTU/Window.
-        rt_window: u64; // Window clamping.
-        rt_irtt: u16; // Initial RTT.
-    }
-
-    in6_rtmsg :: struct {
-        rtmsg_dst: in6_addr #align 8;
-        rtmsg_src: in6_addr;
-        rtmsg_gateway: in6_addr;
-        rtmsg_type: u32;
-        rtmsg_dst_len: u16;
-        rtmsg_src_len: u16;
-        rtmsg_metric: u32;
-        rtmsg_info: u64;
-        rtmsg_flags: u32;
-        rtmsg_ifindex: s32;
-    }
-
-    timestamp :: struct {
-        len: u8 #align 4;
-        ptr: u8;
-        __bitfield: u16;
-        /*
-         overflow: u32; /* 4 bits */
-         flags: u32; /* 4 bits */
-        */
-        data: [9] u32;
-    }
-
-    iphdr :: struct {
-        __bitfield: u8 #align 4;
-        /*
-         version: u32; /* 4 bits */
-         ihl: u32; /* 4 bits */
-        */
-        tos: u8;
-        tot_len: u16;
-        id: u16;
-        frag_off: u16;
-        ttl: u8;
-        protocol: u8;
-        check: u16;
-        saddr: u32;
-        daddr: u32;
-    }
-
-    // Structure of an internet header, naked of options.
-    ip :: struct {
-        __bitfield: u8 #align 4;
-        /*
-         ip_v: u32; /* 4 bits */ // version
-         ip_hl: u32; /* 4 bits */ // header length
-        */
-        ip_tos: u8; // type of service
-        ip_len: u16; // total length
-        ip_id: u16; // identification
-        ip_off: u16; // fragment offset field
-        ip_ttl: u8; // time to live
-        ip_p: u8; // protocol
-        ip_sum: u16; // checksum
-        ip_src: in_addr; // source and dest address
-        ip_dst: in_addr; // source and dest address
-    }
-
-    // Time stamp option structure.
-    ip_timestamp :: struct {
-        ipt_code: u8 #align 4; // [IPOPT_TS]
-        ipt_len: u8; // size of structure (variable)
-        ipt_ptr: u8; // index of current entry
-        __bitfield: u8;
-        /*
-         ipt_oflw: u32; /* 4 bits */ // overflow counter
-         ipt_flg: u32; /* 4 bits */ // flags, see below
-        */
-        data: [9] u32;
-    }
-} else {
-    // The ifaddr structure contains information about one address of an interface. They are maintained
-    // by the different address families, are allocated and attached when an address is set, and are
-    // linked together so all addresses for an interface can be located.
-    ifaddr :: struct {
-        ifa_addr: sockaddr #align 8; // Address of interface.
-        ifa_ifu: union {
-            ifu_broadaddr: sockaddr #align 2;
-            ifu_dstaddr: sockaddr;
-        };
-        ifa_ifp: *iface; // Back-pointer to interface.
-        ifa_next: *ifaddr; // Next address for interface.
-        #overlay (ifa_ifu.ifu_broadaddr) ifa_broadaddr: sockaddr;
-        #overlay (ifa_ifu.ifu_dstaddr) ifa_dstaddr: sockaddr;
-    }
-
-    // Device mapping structure. I'd just gone off and designed a beautiful scheme using only loadable
-    // modules with arguments for driver options and along come the PCMCIA people 8)
-    //
-    // Ah well. The `get()` side of this is good for WDSETUP, and it'll be handy for debugging things.
-    // The set side is fine for now and being very small might be worth keeping for clean configuration.
-    ifmap :: struct {
-        mem_start: u64 #align 8;
-        mem_end: u64;
-        base_addr: u16;
-        irq: u8;
-        dma: u8;
-        port: u8;
-    }
-
-    // Interface request structure used for socket ioctl's. All interface ioctl's must have parameter
-    // definitions which begin with `ifr_name`. The remainder may be interface specific.
-    ifreq :: struct {
-        ifr_ifrn: union {
-            ifrn_name: [16] u8 #align 1; // Interface name, e.g. "en0".
-        } #align 8;
-        ifr_ifru: union {
-            ifru_addr: sockaddr #align 8;
-            ifru_dstaddr: sockaddr;
-            ifru_broadaddr: sockaddr;
-            ifru_netmask: sockaddr;
-            ifru_hwaddr: sockaddr;
-            ifru_flags: s16;
-            ifru_ivalue: s32;
-            ifru_mtu: s32;
-            ifru_map: ifmap;
-            ifru_slave: [16] u8; // Just fits the size
-            ifru_newname: [16] u8;
-            ifru_data: __caddr_t;
-        };
-        #overlay (ifr_ifrn.ifrn_name) ifr_name: [16] u8;
-        #overlay (ifr_ifru.ifru_hwaddr) ifr_hwaddr: sockaddr;
-        #overlay (ifr_ifru.ifru_addr) ifr_addr: sockaddr;
-        #overlay (ifr_ifru.ifru_dstaddr) ifr_dstaddr: sockaddr;
-        #overlay (ifr_ifru.ifru_broadaddr) ifr_broadaddr: sockaddr;
-        #overlay (ifr_ifru.ifru_netmask) ifr_netmask: sockaddr;
-        #overlay (ifr_ifru.ifru_flags) ifr_flags: s16;
-        #overlay (ifr_ifru.ifru_ivalue) ifr_metric: s32;
-        #overlay (ifr_ifru.ifru_mtu) ifr_mtu: s32;
-        #overlay (ifr_ifru.ifru_map) ifr_map: ifmap;
-        #overlay (ifr_ifru.ifru_slave) ifr_slave: [16] u8;
-        #overlay (ifr_ifru.ifru_data) ifr_data: __caddr_t;
-        #overlay (ifr_ifru.ifru_ivalue) ifr_ifindex: s32;
-        #overlay (ifr_ifru.ifru_ivalue) ifr_bandwidth: s32;
-        #overlay (ifr_ifru.ifru_ivalue) ifr_qlen: s32;
-        #overlay (ifr_ifru.ifru_newname) ifr_newname: [16] u8;
-    }
-
-    // Structure used in SIOCGIFCONF request. Used to retrieve interface configuration for machine
-    // (useful for programs which must know all networks accessible).
-    ifconf :: struct {
-        ifc_len: s32 #align 8; // Size of buffer.
-        ifc_ifcu: union {
-            ifcu_buf: __caddr_t #align 8;
-            ifcu_req: *ifreq;
-        };
-        #overlay (ifc_ifcu.ifcu_buf) ifc_buf: __caddr_t;
-        #overlay (ifc_ifcu.ifcu_req) ifc_req: *ifreq;
-    }
-
-    // This structure gets passed by the SIOCADDRT and SIOCDELRT calls.
-    rtentry :: struct {
-        rt_pad1: u64 #align 8;
-        rt_dst: sockaddr; // Target address.
-        rt_gateway: sockaddr; // Gateway addr ([RTF_GATEWAY]).
-        rt_genmask: sockaddr; // Target network mask (IP).
-        rt_flags: u16;
-        rt_pad2: s16;
-        rt_pad3: u64;
-        rt_tos: u8;
-        rt_class: u8;
-        rt_pad4: [3] s16;
-        rt_metric: s16; // +1 for binary compatibility!
-        rt_dev: *u8; // Forcing the device at add.
-        rt_mtu: u64; // Per route MTU/Window.
-        rt_window: u64; // Window clamping.
-        rt_irtt: u16; // Initial RTT.
-    }
-
-    in6_rtmsg :: struct {
-        rtmsg_dst: in6_addr #align 8;
-        rtmsg_src: in6_addr;
-        rtmsg_gateway: in6_addr;
-        rtmsg_type: u32;
-        rtmsg_dst_len: u16;
-        rtmsg_src_len: u16;
-        rtmsg_metric: u32;
-        rtmsg_info: u64;
-        rtmsg_flags: u32;
-        rtmsg_ifindex: s32;
-    }
-
-    timestamp :: struct {
-        len: u8 #align 4;
-        ptr: u8;
-        __bitfield: u16;
-        /*
-         flags: u32; /* 4 bits */
-         overflow: u32; /* 4 bits */
-        */
-        data: [9] u32;
-    }
-
-    iphdr :: struct {
-        __bitfield: u8 #align 4;
-        /*
-         ihl: u32; /* 4 bits */
-         version: u32; /* 4 bits */
-        */
-        tos: u8;
-        tot_len: u16;
-        id: u16;
-        frag_off: u16;
-        ttl: u8;
-        protocol: u8;
-        check: u16;
-        saddr: u32;
-        daddr: u32;
-    }
-
-    // Structure of an internet header, naked of options.
-    ip :: struct {
-        __bitfield: u8 #align 4;
-        /*
-         ip_hl: u32; /* 4 bits */ // header length
-         ip_v: u32; /* 4 bits */ // version
-        */
-        ip_tos: u8; // type of service
-        ip_len: u16; // total length
-        ip_id: u16; // identification
-        ip_off: u16; // fragment offset field
-        ip_ttl: u8; // time to live
-        ip_p: u8; // protocol
-        ip_sum: u16; // checksum
-        ip_src: in_addr; // source and dest address
-        ip_dst: in_addr; // source and dest address
-    }
-
-    // Time stamp option structure.
-    ip_timestamp :: struct {
-        ipt_code: u8 #align 4; // [IPOPT_TS]
-        ipt_len: u8; // size of structure (variable)
-        ipt_ptr: u8; // index of current entry
-        __bitfield: u8;
-        /*
-         ipt_flg: u32; /* 4 bits */ // flags, see below
-         ipt_oflw: u32; /* 4 bits */ // overflow counter
-        */
-        data: [9] u32;
-    }
 }
 
 // UDP header as specified by RFC 768, August 1980.
@@ -3379,26 +3653,6 @@ arpreq_old :: struct {
     arp_netmask: sockaddr; // Netmask (only for proxy arps).
 }
 
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    arpd_request :: struct {
-        req: u16 #align 4; // Request type.
-        ip: u32; // IP address of entry.
-        dev: u32; // Device entry is tied to.
-        stamp: u32;
-        updated: u32;
-        ha: [7] u8; // Hardware address.
-    }
-} else {
-    arpd_request :: struct {
-        req: u16 #align 8; // Request type.
-        ip: u32; // IP address of entry.
-        dev: u64; // Device entry is tied to.
-        stamp: u64;
-        updated: u64;
-        ha: [7] u8; // Hardware address.
-    }
-}
-
 // Ethernet Address Resolution Protocol.
 //
 // See RFC 826 for protocol description. Structure below is adapted to resolving internet addresses.
@@ -3616,32 +3870,6 @@ __ns_sect :: enum u32 {
 
 ns_sect :: __ns_sect;
 
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    __ns_msg :: struct {
-        _msg: *u8 #align 4;
-        _eom: *u8;
-        _id: u16;
-        _flags: u16;
-        _counts: [4] u16;
-        _sections: [4] *u8;
-        _sect: ns_sect;
-        _rrnum: s32;
-        _msg_ptr: *u8;
-    }
-} else {
-    __ns_msg :: struct {
-        _msg: *u8 #align 8;
-        _eom: *u8;
-        _id: u16;
-        _flags: u16;
-        _counts: [4] u16;
-        _sections: [4] *u8;
-        _sect: ns_sect;
-        _rrnum: s32;
-        _msg_ptr: *u8;
-    }
-}
-
 ns_msg :: __ns_msg;
 
 _ns_flagdata :: struct {
@@ -3650,26 +3878,6 @@ _ns_flagdata :: struct {
 }
 
 _ns_flagdata_: *_ns_flagdata #elsewhere libc "_ns_flagdata";
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    __ns_rr :: struct {
-        name: [1025] u8 #align 4;
-        type: u16;
-        rr_class: u16;
-        ttl: u32;
-        rdlength: u16;
-        rdata: *u8;
-    }
-} else {
-    __ns_rr :: struct {
-        name: [1025] u8 #align 8;
-        type: u16;
-        rr_class: u16;
-        ttl: u32;
-        rdlength: u16;
-        rdata: *u8;
-    }
-}
 
 ns_rr :: __ns_rr;
 
@@ -3764,38 +3972,6 @@ __ns_update_operation :: enum u32 {
 }
 
 ns_update_operation :: __ns_update_operation;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    ns_tsig_key :: struct {
-        name: [1025] u8 #align 4;
-        alg: [1025] u8;
-        data: *u8;
-        len: s32;
-    }
-
-    ns_tcp_tsig_state :: struct {
-        counter: s32 #align 4;
-        key: *dst_key;
-        ctx: *void;
-        sig: [512] u8;
-        siglen: s32;
-    }
-} else {
-    ns_tsig_key :: struct {
-        name: [1025] u8 #align 8;
-        alg: [1025] u8;
-        data: *u8;
-        len: s32;
-    }
-
-    ns_tcp_tsig_state :: struct {
-        counter: s32 #align 8;
-        key: *dst_key;
-        ctx: *void;
-        sig: [512] u8;
-        siglen: s32;
-    }
-}
 
 __ns_type :: enum u32 {
     invalid :: cast(u32) (0);
@@ -4012,224 +4188,7 @@ __ns_cert_types :: enum u32 {
 
 ns_cert_types :: __ns_cert_types;
 
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    HEADER :: struct {
-        __bitfield: u32 #align 4;
-        /*
-         id: u32; /* 16 bits */
-         rd: u32; /* 1 bits */
-         tc: u32; /* 1 bits */
-         aa: u32; /* 1 bits */
-         opcode: u32; /* 4 bits */
-         qr: u32; /* 1 bits */
-         rcode: u32; /* 4 bits */
-         cd: u32; /* 1 bits */
-         ad: u32; /* 1 bits */
-         unused: u32; /* 1 bits */
-         ra: u32; /* 1 bits */
-        */
-        __bitfield_1: u32;
-        /*
-         qdcount: u32; /* 16 bits */
-         ancount: u32; /* 16 bits */
-        */
-        __bitfield_2: u32;
-        /*
-         nscount: u32; /* 16 bits */
-         arcount: u32; /* 16 bits */
-        */
-    }
-
-    __res_state :: struct {
-        retrans: s32 #align 4;
-        retry: s32;
-        options: u32;
-        nscount: s32;
-        nsaddr_list: [3] sockaddr_in;
-        id: u16;
-        dnsrch: [7] *u8;
-        defdname: [256] u8;
-        pfcode: u32;
-        __bitfield: u32;
-        /*
-         ndots: u32; /* 4 bits */
-         nsort: u32; /* 4 bits */
-         ipv6_unavail: u32; /* 1 bits */
-         unused: u32; /* 23 bits */
-        */
-        sort_list: [10] struct {
-            addr: in_addr #align 4;
-            mask: u32;
-        };
-        __glibc_unused_qhook: *void;
-        __glibc_unused_rhook: *void;
-        res_h_errno: s32;
-        _vcsock: s32;
-        _flags: u32;
-        _u: union {
-            pad: [52] u8 #align 4;
-            _ext: struct {
-                nscount: u16 #align 4;
-                nsmap: [3] u16;
-                nssocks: [3] s32;
-                nscount6: u16;
-                nsinit: u16;
-                nsaddrs: [3] *sockaddr_in6;
-                __glibc_reserved: [2] u32;
-            };
-        };
-    }
-} else #if ARCHITECTURE == .S390X {
-    HEADER :: struct {
-        __bitfield: u32 #align 4;
-        /*
-         id: u32; /* 16 bits */
-         qr: u32; /* 1 bits */
-         opcode: u32; /* 4 bits */
-         aa: u32; /* 1 bits */
-         tc: u32; /* 1 bits */
-         rd: u32; /* 1 bits */
-         ra: u32; /* 1 bits */
-         unused: u32; /* 1 bits */
-         ad: u32; /* 1 bits */
-         cd: u32; /* 1 bits */
-         rcode: u32; /* 4 bits */
-        */
-        __bitfield_1: u32;
-        /*
-         qdcount: u32; /* 16 bits */
-         ancount: u32; /* 16 bits */
-        */
-        __bitfield_2: u32;
-        /*
-         nscount: u32; /* 16 bits */
-         arcount: u32; /* 16 bits */
-        */
-    }
-
-    __res_state :: struct {
-        retrans: s32 #align 8;
-        retry: s32;
-        options: u64;
-        nscount: s32;
-        nsaddr_list: [3] sockaddr_in;
-        id: u16;
-        dnsrch: [7] *u8;
-        defdname: [256] u8;
-        pfcode: u64;
-        __bitfield: u32;
-        /*
-         ndots: u32; /* 4 bits */
-         nsort: u32; /* 4 bits */
-         ipv6_unavail: u32; /* 1 bits */
-         unused: u32; /* 23 bits */
-        */
-        sort_list: [10] struct {
-            addr: in_addr #align 4;
-            mask: u32;
-        };
-        __glibc_unused_qhook: *void;
-        __glibc_unused_rhook: *void;
-        res_h_errno: s32;
-        _vcsock: s32;
-        _flags: u32;
-        _u: union {
-            pad: [52] u8 #align 8;
-            _ext: struct {
-                nscount: u16 #align 8;
-                nsmap: [3] u16;
-                nssocks: [3] s32;
-                nscount6: u16;
-                nsinit: u16;
-                nsaddrs: [3] *sockaddr_in6;
-                __glibc_reserved: [2] u32;
-            };
-        };
-    }
-} else {
-    HEADER :: struct {
-        __bitfield: u32 #align 4;
-        /*
-         id: u32; /* 16 bits */
-         rd: u32; /* 1 bits */
-         tc: u32; /* 1 bits */
-         aa: u32; /* 1 bits */
-         opcode: u32; /* 4 bits */
-         qr: u32; /* 1 bits */
-         rcode: u32; /* 4 bits */
-         cd: u32; /* 1 bits */
-         ad: u32; /* 1 bits */
-         unused: u32; /* 1 bits */
-         ra: u32; /* 1 bits */
-        */
-        __bitfield_1: u32;
-        /*
-         qdcount: u32; /* 16 bits */
-         ancount: u32; /* 16 bits */
-        */
-        __bitfield_2: u32;
-        /*
-         nscount: u32; /* 16 bits */
-         arcount: u32; /* 16 bits */
-        */
-    }
-
-    __res_state :: struct {
-        retrans: s32 #align 8;
-        retry: s32;
-        options: u64;
-        nscount: s32;
-        nsaddr_list: [3] sockaddr_in;
-        id: u16;
-        dnsrch: [7] *u8;
-        defdname: [256] u8;
-        pfcode: u64;
-        __bitfield: u32;
-        /*
-         ndots: u32; /* 4 bits */
-         nsort: u32; /* 4 bits */
-         ipv6_unavail: u32; /* 1 bits */
-         unused: u32; /* 23 bits */
-        */
-        sort_list: [10] struct {
-            addr: in_addr #align 4;
-            mask: u32;
-        };
-        __glibc_unused_qhook: *void;
-        __glibc_unused_rhook: *void;
-        res_h_errno: s32;
-        _vcsock: s32;
-        _flags: u32;
-        _u: union {
-            pad: [52] u8 #align 8;
-            _ext: struct {
-                nscount: u16 #align 8;
-                nsmap: [3] u16;
-                nssocks: [3] s32;
-                nscount6: u16;
-                nsinit: u16;
-                nsaddrs: [3] *sockaddr_in6;
-                __glibc_reserved: [2] u32;
-            };
-        };
-    }
-}
-
 res_state :: *__res_state;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    res_sym :: struct {
-        number: s32 #align 4; // Identifying number, like [T_MX]
-        name: *u8; // Its symbolic name, like "MX"
-        humanname: *u8; // Its fun name, like "mail exchanger"
-    }
-} else {
-    res_sym :: struct {
-        number: s32 #align 8; // Identifying number, like [T_MX]
-        name: *u8; // Its symbolic name, like "MX"
-        humanname: *u8; // Its fun name, like "mail exchanger"
-    }
-}
 
 // Things involving an internal (static) resolver context.
 __res_state_ :: () -> *__res_state #c_call #foreign libc "__res_state";
@@ -4252,15 +4211,6 @@ res_dnok :: (unknown0: *u8) -> s32 #c_call #foreign libc;
 __sym_ston :: (unknown0: *res_sym, unknown1: *u8, unknown2: *s32) -> s32 #c_call #foreign libc;
 __sym_ntos :: (unknown0: *res_sym, unknown1: s32, unknown2: *s32) -> *u8 #c_call #foreign libc;
 __sym_ntop :: (unknown0: *res_sym, unknown1: s32, unknown2: *s32) -> *u8 #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    __b64_ntop :: (unknown0: *u8, unknown1: u32, unknown2: *u8, unknown3: u32) -> s32 #c_call #foreign libc;
-    __b64_pton :: (unknown0: *u8, unknown1: *u8, unknown2: u32) -> s32 #c_call #foreign libc;
-} else {
-    __b64_ntop :: (unknown0: *u8, unknown1: u64, unknown2: *u8, unknown3: u64) -> s32 #c_call #foreign libc;
-    __b64_pton :: (unknown0: *u8, unknown1: *u8, unknown2: u64) -> s32 #c_call #foreign libc;
-}
-
 __loc_aton :: (__ascii: *u8, __binary: *u8) -> s32 #c_call #foreign libc;
 __loc_ntoa :: (__binary: *u8, __ascii: *u8) -> *u8 #c_call #foreign libc;
 dn_skipname :: (unknown0: *u8, unknown1: *u8) -> s32 #c_call #foreign libc;
@@ -4274,13 +4224,6 @@ __p_cdnname :: (unknown0: *u8, unknown1: *u8, unknown2: s32, unknown3: *FILE) ->
 __p_cdname :: (unknown0: *u8, unknown1: *u8, unknown2: *FILE) -> *u8 #c_call #foreign libc;
 __p_fqnname :: (__cp: *u8, __msg: *u8, unknown2: s32, unknown3: *u8, unknown4: s32) -> *u8 #c_call #foreign libc;
 __p_fqname :: (unknown0: *u8, unknown1: *u8, unknown2: *FILE) -> *u8 #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    __p_option :: (__option: u32) -> *u8 #c_call #foreign libc;
-} else {
-    __p_option :: (__option: u64) -> *u8 #c_call #foreign libc;
-}
-
 __dn_count_labels :: (unknown0: *u8) -> s32 #c_call #foreign libc;
 dn_comp :: (unknown0: *u8, unknown1: *u8, unknown2: s32, unknown3: **u8, unknown4: **u8) -> s32 #c_call #foreign libc;
 dn_expand :: (unknown0: *u8, unknown1: *u8, unknown2: *u8, unknown3: *u8, unknown4: s32) -> s32 #c_call #foreign libc;
@@ -4289,13 +4232,6 @@ __res_nameinquery :: (unknown0: *u8, unknown1: s32, unknown2: s32, unknown3: *u8
 __res_queriesmatch :: (unknown0: *u8, unknown1: *u8, unknown2: *u8, unknown3: *u8) -> s32 #c_call #foreign libc;
 __res_ninit :: (unknown0: res_state) -> s32 #c_call #foreign libc;
 __fp_resstat :: (unknown0: res_state, unknown1: *FILE) -> void #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    __res_hostalias :: (unknown0: res_state, unknown1: *u8, unknown2: *u8, unknown3: u32) -> *u8 #c_call #foreign libc;
-} else {
-    __res_hostalias :: (unknown0: res_state, unknown1: *u8, unknown2: *u8, unknown3: u64) -> *u8 #c_call #foreign libc;
-}
-
 res_nquery :: (unknown0: res_state, unknown1: *u8, unknown2: s32, unknown3: s32, unknown4: *u8, unknown5: s32) -> s32 #c_call #foreign libc;
 res_nsearch :: (unknown0: res_state, unknown1: *u8, unknown2: s32, unknown3: s32, unknown4: *u8, unknown5: s32) -> s32 #c_call #foreign libc;
 res_nquerydomain :: (unknown0: res_state, unknown1: *u8, unknown2: *u8, unknown3: s32, unknown4: s32, unknown5: *u8, unknown6: s32) -> s32 #c_call #foreign libc;
@@ -6418,26 +6354,6 @@ ICMP :: enum u32 {
     ICMP_PARAMPROB_OPTABSENT :: PARAMPROB_OPTABSENT;
 }
 
-#if ARCHITECTURE == .S390X {
-    IP6F :: enum u32 {
-        OFF_MASK :: cast(u32) (0xfff8); // mask out offset from _offlg
-        IP6F_OFF_MASK :: OFF_MASK;
-        RESERVED_MASK :: cast(u32) (0x0006); // reserved bits in `ip6f_offlg`
-        IP6F_RESERVED_MASK :: RESERVED_MASK;
-        MORE_FRAG :: cast(u32) (0x0001); // more-fragments flag
-        IP6F_MORE_FRAG :: MORE_FRAG;
-    }
-} else {
-    IP6F :: enum u32 {
-        OFF_MASK :: cast(u32) (0xf8ff); // mask out offset from _offlg
-        IP6F_OFF_MASK :: OFF_MASK;
-        RESERVED_MASK :: cast(u32) (0x0600); // reserved bits in `ip6f_offlg`
-        IP6F_RESERVED_MASK :: RESERVED_MASK;
-        MORE_FRAG :: cast(u32) (0x0100); // more-fragments flag
-        IP6F_MORE_FRAG :: MORE_FRAG;
-    }
-}
-
 IP6OPT :: enum u32 {
     TYPE_SKIP :: cast(u32) (0x00);
     IP6OPT_TYPE_SKIP :: TYPE_SKIP;
@@ -6467,26 +6383,6 @@ IP6OPT :: enum u32 {
 
     JUMBO_LEN :: cast(u32) (6);
     IP6OPT_JUMBO_LEN :: JUMBO_LEN;
-}
-
-#if ARCHITECTURE == .S390X {
-    IP6 :: enum u32 {
-        ALERT_MLD :: cast(u32) (0x0000);
-        IP6_ALERT_MLD :: ALERT_MLD;
-        ALERT_RSVP :: cast(u32) (0x0001);
-        IP6_ALERT_RSVP :: ALERT_RSVP;
-        ALERT_AN :: cast(u32) (0x0002);
-        IP6_ALERT_AN :: ALERT_AN;
-    }
-} else {
-    IP6 :: enum u32 {
-        ALERT_MLD :: cast(u32) (0x0000);
-        IP6_ALERT_MLD :: ALERT_MLD;
-        ALERT_RSVP :: cast(u32) (0x0100);
-        IP6_ALERT_RSVP :: ALERT_RSVP;
-        ALERT_AN :: cast(u32) (0x0200);
-        IP6_ALERT_AN :: ALERT_AN;
-    }
 }
 
 ETHERTYPE :: enum u32 {
@@ -6709,178 +6605,6 @@ ARPD :: enum u32 {
     ARPD_FLUSH :: FLUSH;
 }
 
-#if ARCHITECTURE == .S390X {
-    ICMP6 :: enum u32 {
-        FILTER :: cast(u32) (1);
-        ICMP6_FILTER :: FILTER;
-
-        FILTER_BLOCK :: cast(u32) (1);
-        ICMP6_FILTER_BLOCK :: FILTER_BLOCK;
-        FILTER_PASS :: cast(u32) (2);
-        ICMP6_FILTER_PASS :: FILTER_PASS;
-        FILTER_BLOCKOTHERS :: cast(u32) (3);
-        ICMP6_FILTER_BLOCKOTHERS :: FILTER_BLOCKOTHERS;
-        FILTER_PASSONLY :: cast(u32) (4);
-        ICMP6_FILTER_PASSONLY :: FILTER_PASSONLY;
-
-        DST_UNREACH :: cast(u32) (1);
-        ICMP6_DST_UNREACH :: DST_UNREACH;
-        PACKET_TOO_BIG :: cast(u32) (2);
-        ICMP6_PACKET_TOO_BIG :: PACKET_TOO_BIG;
-        TIME_EXCEEDED :: cast(u32) (3);
-        ICMP6_TIME_EXCEEDED :: TIME_EXCEEDED;
-        PARAM_PROB :: cast(u32) (4);
-        ICMP6_PARAM_PROB :: PARAM_PROB;
-
-        INFOMSG_MASK :: cast(u32) (0x80); // all informational messages
-        ICMP6_INFOMSG_MASK :: INFOMSG_MASK;
-
-        ECHO_REQUEST :: cast(u32) (128);
-        ICMP6_ECHO_REQUEST :: ECHO_REQUEST;
-        ECHO_REPLY :: cast(u32) (129);
-        ICMP6_ECHO_REPLY :: ECHO_REPLY;
-
-        DST_UNREACH_NOROUTE :: cast(u32) (0x0); // no route to destination
-        ICMP6_DST_UNREACH_NOROUTE :: DST_UNREACH_NOROUTE;
-        // communication with destination administratively prohibited
-        DST_UNREACH_ADMIN :: cast(u32) (1);
-        ICMP6_DST_UNREACH_ADMIN :: DST_UNREACH_ADMIN;
-        DST_UNREACH_BEYONDSCOPE :: cast(u32) (2); // beyond scope of source address
-        ICMP6_DST_UNREACH_BEYONDSCOPE :: DST_UNREACH_BEYONDSCOPE;
-        DST_UNREACH_ADDR :: cast(u32) (3); // address unreachable
-        ICMP6_DST_UNREACH_ADDR :: DST_UNREACH_ADDR;
-        DST_UNREACH_NOPORT :: cast(u32) (4); // bad port
-        ICMP6_DST_UNREACH_NOPORT :: DST_UNREACH_NOPORT;
-
-        TIME_EXCEED_TRANSIT :: cast(u32) (0x0); // Hop Limit == 0 in transit
-        ICMP6_TIME_EXCEED_TRANSIT :: TIME_EXCEED_TRANSIT;
-        TIME_EXCEED_REASSEMBLY :: cast(u32) (1); // Reassembly time out
-        ICMP6_TIME_EXCEED_REASSEMBLY :: TIME_EXCEED_REASSEMBLY;
-
-        PARAMPROB_HEADER :: cast(u32) (0x0); // erroneous header field
-        ICMP6_PARAMPROB_HEADER :: PARAMPROB_HEADER;
-        PARAMPROB_NEXTHEADER :: cast(u32) (1); // unrecognized Next Header
-        ICMP6_PARAMPROB_NEXTHEADER :: PARAMPROB_NEXTHEADER;
-        PARAMPROB_OPTION :: cast(u32) (2); // unrecognized IPv6 option
-        ICMP6_PARAMPROB_OPTION :: PARAMPROB_OPTION;
-
-        ROUTER_RENUMBERING :: cast(u32) (138);
-        ICMP6_ROUTER_RENUMBERING :: ROUTER_RENUMBERING;
-
-        // Router renumbering flags
-        RR_FLAGS_TEST :: cast(u32) (0x80);
-        ICMP6_RR_FLAGS_TEST :: RR_FLAGS_TEST;
-        RR_FLAGS_REQRESULT :: cast(u32) (0x40);
-        ICMP6_RR_FLAGS_REQRESULT :: RR_FLAGS_REQRESULT;
-        RR_FLAGS_FORCEAPPLY :: cast(u32) (0x20);
-        ICMP6_RR_FLAGS_FORCEAPPLY :: RR_FLAGS_FORCEAPPLY;
-        RR_FLAGS_SPECSITE :: cast(u32) (0x10);
-        ICMP6_RR_FLAGS_SPECSITE :: RR_FLAGS_SPECSITE;
-        RR_FLAGS_PREVDONE :: cast(u32) (0x08);
-        ICMP6_RR_FLAGS_PREVDONE :: RR_FLAGS_PREVDONE;
-
-        RR_PCOUSE_RAFLAGS_ONLINK :: cast(u32) (0x20);
-        ICMP6_RR_PCOUSE_RAFLAGS_ONLINK :: RR_PCOUSE_RAFLAGS_ONLINK;
-        RR_PCOUSE_RAFLAGS_AUTO :: cast(u32) (0x10);
-        ICMP6_RR_PCOUSE_RAFLAGS_AUTO :: RR_PCOUSE_RAFLAGS_AUTO;
-
-        RR_PCOUSE_FLAGS_DECRVLTIME :: cast(u32) (0x80000000);
-        ICMP6_RR_PCOUSE_FLAGS_DECRVLTIME :: RR_PCOUSE_FLAGS_DECRVLTIME;
-        RR_PCOUSE_FLAGS_DECRPLTIME :: cast(u32) (0x40000000);
-        ICMP6_RR_PCOUSE_FLAGS_DECRPLTIME :: RR_PCOUSE_FLAGS_DECRPLTIME;
-
-        RR_RESULT_FLAGS_OOB :: cast(u32) (0x0002);
-        ICMP6_RR_RESULT_FLAGS_OOB :: RR_RESULT_FLAGS_OOB;
-        RR_RESULT_FLAGS_FORBIDDEN :: cast(u32) (0x0001);
-        ICMP6_RR_RESULT_FLAGS_FORBIDDEN :: RR_RESULT_FLAGS_FORBIDDEN;
-    }
-} else {
-    ICMP6 :: enum u32 {
-        FILTER :: cast(u32) (1);
-        ICMP6_FILTER :: FILTER;
-
-        FILTER_BLOCK :: cast(u32) (1);
-        ICMP6_FILTER_BLOCK :: FILTER_BLOCK;
-        FILTER_PASS :: cast(u32) (2);
-        ICMP6_FILTER_PASS :: FILTER_PASS;
-        FILTER_BLOCKOTHERS :: cast(u32) (3);
-        ICMP6_FILTER_BLOCKOTHERS :: FILTER_BLOCKOTHERS;
-        FILTER_PASSONLY :: cast(u32) (4);
-        ICMP6_FILTER_PASSONLY :: FILTER_PASSONLY;
-
-        DST_UNREACH :: cast(u32) (1);
-        ICMP6_DST_UNREACH :: DST_UNREACH;
-        PACKET_TOO_BIG :: cast(u32) (2);
-        ICMP6_PACKET_TOO_BIG :: PACKET_TOO_BIG;
-        TIME_EXCEEDED :: cast(u32) (3);
-        ICMP6_TIME_EXCEEDED :: TIME_EXCEEDED;
-        PARAM_PROB :: cast(u32) (4);
-        ICMP6_PARAM_PROB :: PARAM_PROB;
-
-        INFOMSG_MASK :: cast(u32) (0x80); // all informational messages
-        ICMP6_INFOMSG_MASK :: INFOMSG_MASK;
-
-        ECHO_REQUEST :: cast(u32) (128);
-        ICMP6_ECHO_REQUEST :: ECHO_REQUEST;
-        ECHO_REPLY :: cast(u32) (129);
-        ICMP6_ECHO_REPLY :: ECHO_REPLY;
-
-        DST_UNREACH_NOROUTE :: cast(u32) (0x0); // no route to destination
-        ICMP6_DST_UNREACH_NOROUTE :: DST_UNREACH_NOROUTE;
-        // communication with destination administratively prohibited
-        DST_UNREACH_ADMIN :: cast(u32) (1);
-        ICMP6_DST_UNREACH_ADMIN :: DST_UNREACH_ADMIN;
-        DST_UNREACH_BEYONDSCOPE :: cast(u32) (2); // beyond scope of source address
-        ICMP6_DST_UNREACH_BEYONDSCOPE :: DST_UNREACH_BEYONDSCOPE;
-        DST_UNREACH_ADDR :: cast(u32) (3); // address unreachable
-        ICMP6_DST_UNREACH_ADDR :: DST_UNREACH_ADDR;
-        DST_UNREACH_NOPORT :: cast(u32) (4); // bad port
-        ICMP6_DST_UNREACH_NOPORT :: DST_UNREACH_NOPORT;
-
-        TIME_EXCEED_TRANSIT :: cast(u32) (0x0); // Hop Limit == 0 in transit
-        ICMP6_TIME_EXCEED_TRANSIT :: TIME_EXCEED_TRANSIT;
-        TIME_EXCEED_REASSEMBLY :: cast(u32) (1); // Reassembly time out
-        ICMP6_TIME_EXCEED_REASSEMBLY :: TIME_EXCEED_REASSEMBLY;
-
-        PARAMPROB_HEADER :: cast(u32) (0x0); // erroneous header field
-        ICMP6_PARAMPROB_HEADER :: PARAMPROB_HEADER;
-        PARAMPROB_NEXTHEADER :: cast(u32) (1); // unrecognized Next Header
-        ICMP6_PARAMPROB_NEXTHEADER :: PARAMPROB_NEXTHEADER;
-        PARAMPROB_OPTION :: cast(u32) (2); // unrecognized IPv6 option
-        ICMP6_PARAMPROB_OPTION :: PARAMPROB_OPTION;
-
-        ROUTER_RENUMBERING :: cast(u32) (138);
-        ICMP6_ROUTER_RENUMBERING :: ROUTER_RENUMBERING;
-
-        // Router renumbering flags
-        RR_FLAGS_TEST :: cast(u32) (0x80);
-        ICMP6_RR_FLAGS_TEST :: RR_FLAGS_TEST;
-        RR_FLAGS_REQRESULT :: cast(u32) (0x40);
-        ICMP6_RR_FLAGS_REQRESULT :: RR_FLAGS_REQRESULT;
-        RR_FLAGS_FORCEAPPLY :: cast(u32) (0x20);
-        ICMP6_RR_FLAGS_FORCEAPPLY :: RR_FLAGS_FORCEAPPLY;
-        RR_FLAGS_SPECSITE :: cast(u32) (0x10);
-        ICMP6_RR_FLAGS_SPECSITE :: RR_FLAGS_SPECSITE;
-        RR_FLAGS_PREVDONE :: cast(u32) (0x08);
-        ICMP6_RR_FLAGS_PREVDONE :: RR_FLAGS_PREVDONE;
-
-        RR_PCOUSE_RAFLAGS_ONLINK :: cast(u32) (0x20);
-        ICMP6_RR_PCOUSE_RAFLAGS_ONLINK :: RR_PCOUSE_RAFLAGS_ONLINK;
-        RR_PCOUSE_RAFLAGS_AUTO :: cast(u32) (0x10);
-        ICMP6_RR_PCOUSE_RAFLAGS_AUTO :: RR_PCOUSE_RAFLAGS_AUTO;
-
-        RR_PCOUSE_FLAGS_DECRVLTIME :: cast(u32) (0x80);
-        ICMP6_RR_PCOUSE_FLAGS_DECRVLTIME :: RR_PCOUSE_FLAGS_DECRVLTIME;
-        RR_PCOUSE_FLAGS_DECRPLTIME :: cast(u32) (0x40);
-        ICMP6_RR_PCOUSE_FLAGS_DECRPLTIME :: RR_PCOUSE_FLAGS_DECRPLTIME;
-
-        RR_RESULT_FLAGS_OOB :: cast(u32) (0x0200);
-        ICMP6_RR_RESULT_FLAGS_OOB :: RR_RESULT_FLAGS_OOB;
-        RR_RESULT_FLAGS_FORBIDDEN :: cast(u32) (0x0100);
-        ICMP6_RR_RESULT_FLAGS_FORBIDDEN :: RR_RESULT_FLAGS_FORBIDDEN;
-    }
-}
-
 MLD :: enum u32 {
     LISTENER_QUERY :: cast(u32) (130);
     MLD_LISTENER_QUERY :: LISTENER_QUERY;
@@ -6888,106 +6612,6 @@ MLD :: enum u32 {
     MLD_LISTENER_REPORT :: LISTENER_REPORT;
     LISTENER_REDUCTION :: cast(u32) (132);
     MLD_LISTENER_REDUCTION :: LISTENER_REDUCTION;
-}
-
-#if ARCHITECTURE == .S390X {
-    ND :: enum u32 {
-        ROUTER_SOLICIT :: cast(u32) (133);
-        ND_ROUTER_SOLICIT :: ROUTER_SOLICIT;
-        ROUTER_ADVERT :: cast(u32) (134);
-        ND_ROUTER_ADVERT :: ROUTER_ADVERT;
-        NEIGHBOR_SOLICIT :: cast(u32) (135);
-        ND_NEIGHBOR_SOLICIT :: NEIGHBOR_SOLICIT;
-        NEIGHBOR_ADVERT :: cast(u32) (136);
-        ND_NEIGHBOR_ADVERT :: NEIGHBOR_ADVERT;
-        REDIRECT :: cast(u32) (137);
-        ND_REDIRECT :: REDIRECT;
-
-        RA_FLAG_MANAGED :: cast(u32) (0x80);
-        ND_RA_FLAG_MANAGED :: RA_FLAG_MANAGED;
-        RA_FLAG_OTHER :: cast(u32) (0x40);
-        ND_RA_FLAG_OTHER :: RA_FLAG_OTHER;
-        RA_FLAG_HOME_AGENT :: cast(u32) (0x20);
-        ND_RA_FLAG_HOME_AGENT :: RA_FLAG_HOME_AGENT;
-
-        NA_FLAG_ROUTER :: cast(u32) (0x80000000);
-        ND_NA_FLAG_ROUTER :: NA_FLAG_ROUTER;
-        NA_FLAG_SOLICITED :: cast(u32) (0x40000000);
-        ND_NA_FLAG_SOLICITED :: NA_FLAG_SOLICITED;
-        NA_FLAG_OVERRIDE :: cast(u32) (0x20000000);
-        ND_NA_FLAG_OVERRIDE :: NA_FLAG_OVERRIDE;
-
-        OPT_SOURCE_LINKADDR :: cast(u32) (1);
-        ND_OPT_SOURCE_LINKADDR :: OPT_SOURCE_LINKADDR;
-        OPT_TARGET_LINKADDR :: cast(u32) (2);
-        ND_OPT_TARGET_LINKADDR :: OPT_TARGET_LINKADDR;
-        OPT_PREFIX_INFORMATION :: cast(u32) (3);
-        ND_OPT_PREFIX_INFORMATION :: OPT_PREFIX_INFORMATION;
-        OPT_REDIRECTED_HEADER :: cast(u32) (4);
-        ND_OPT_REDIRECTED_HEADER :: OPT_REDIRECTED_HEADER;
-        OPT_MTU :: cast(u32) (5);
-        ND_OPT_MTU :: OPT_MTU;
-        OPT_RTR_ADV_INTERVAL :: cast(u32) (7);
-        ND_OPT_RTR_ADV_INTERVAL :: OPT_RTR_ADV_INTERVAL;
-        OPT_HOME_AGENT_INFO :: cast(u32) (8);
-        ND_OPT_HOME_AGENT_INFO :: OPT_HOME_AGENT_INFO;
-
-        OPT_PI_FLAG_ONLINK :: cast(u32) (0x80);
-        ND_OPT_PI_FLAG_ONLINK :: OPT_PI_FLAG_ONLINK;
-        OPT_PI_FLAG_AUTO :: cast(u32) (0x40);
-        ND_OPT_PI_FLAG_AUTO :: OPT_PI_FLAG_AUTO;
-        OPT_PI_FLAG_RADDR :: cast(u32) (0x20);
-        ND_OPT_PI_FLAG_RADDR :: OPT_PI_FLAG_RADDR;
-    }
-} else {
-    ND :: enum u32 {
-        ROUTER_SOLICIT :: cast(u32) (133);
-        ND_ROUTER_SOLICIT :: ROUTER_SOLICIT;
-        ROUTER_ADVERT :: cast(u32) (134);
-        ND_ROUTER_ADVERT :: ROUTER_ADVERT;
-        NEIGHBOR_SOLICIT :: cast(u32) (135);
-        ND_NEIGHBOR_SOLICIT :: NEIGHBOR_SOLICIT;
-        NEIGHBOR_ADVERT :: cast(u32) (136);
-        ND_NEIGHBOR_ADVERT :: NEIGHBOR_ADVERT;
-        REDIRECT :: cast(u32) (137);
-        ND_REDIRECT :: REDIRECT;
-
-        RA_FLAG_MANAGED :: cast(u32) (0x80);
-        ND_RA_FLAG_MANAGED :: RA_FLAG_MANAGED;
-        RA_FLAG_OTHER :: cast(u32) (0x40);
-        ND_RA_FLAG_OTHER :: RA_FLAG_OTHER;
-        RA_FLAG_HOME_AGENT :: cast(u32) (0x20);
-        ND_RA_FLAG_HOME_AGENT :: RA_FLAG_HOME_AGENT;
-
-        NA_FLAG_ROUTER :: cast(u32) (0x00000080);
-        ND_NA_FLAG_ROUTER :: NA_FLAG_ROUTER;
-        NA_FLAG_SOLICITED :: cast(u32) (0x00000040);
-        ND_NA_FLAG_SOLICITED :: NA_FLAG_SOLICITED;
-        NA_FLAG_OVERRIDE :: cast(u32) (0x00000020);
-        ND_NA_FLAG_OVERRIDE :: NA_FLAG_OVERRIDE;
-
-        OPT_SOURCE_LINKADDR :: cast(u32) (1);
-        ND_OPT_SOURCE_LINKADDR :: OPT_SOURCE_LINKADDR;
-        OPT_TARGET_LINKADDR :: cast(u32) (2);
-        ND_OPT_TARGET_LINKADDR :: OPT_TARGET_LINKADDR;
-        OPT_PREFIX_INFORMATION :: cast(u32) (3);
-        ND_OPT_PREFIX_INFORMATION :: OPT_PREFIX_INFORMATION;
-        OPT_REDIRECTED_HEADER :: cast(u32) (4);
-        ND_OPT_REDIRECTED_HEADER :: OPT_REDIRECTED_HEADER;
-        OPT_MTU :: cast(u32) (5);
-        ND_OPT_MTU :: OPT_MTU;
-        OPT_RTR_ADV_INTERVAL :: cast(u32) (7);
-        ND_OPT_RTR_ADV_INTERVAL :: OPT_RTR_ADV_INTERVAL;
-        OPT_HOME_AGENT_INFO :: cast(u32) (8);
-        ND_OPT_HOME_AGENT_INFO :: OPT_HOME_AGENT_INFO;
-
-        OPT_PI_FLAG_ONLINK :: cast(u32) (0x80);
-        ND_OPT_PI_FLAG_ONLINK :: OPT_PI_FLAG_ONLINK;
-        OPT_PI_FLAG_AUTO :: cast(u32) (0x40);
-        ND_OPT_PI_FLAG_AUTO :: OPT_PI_FLAG_AUTO;
-        OPT_PI_FLAG_RADDR :: cast(u32) (0x20);
-        ND_OPT_PI_FLAG_RADDR :: OPT_PI_FLAG_RADDR;
-    }
 }
 
 // PCO code values
@@ -7129,9 +6753,7 @@ iface :: struct {} // Native incomplete type; pointers only.
 dst_key :: struct {} // Native incomplete type; pointers only.
 
 #scope_file
-#if CPU == .ARM64 {
-    #import "Basic";
-}
+#import "Basic";
 
 #assert(size_of(sockaddr) == 16);
 #assert(align_of(sockaddr) == 2);
@@ -7141,19 +6763,318 @@ dst_key :: struct {} // Native incomplete type; pointers only.
 
 #if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
     #assert(align_of(sockaddr_storage) == 4);
+    #assert(offset_of(sockaddr_storage, "__ss_align") == 124);
+    #assert(size_of(__SOCKADDR_ARG) == 4);
+    #assert(align_of(__SOCKADDR_ARG) == 4);
+    #assert(size_of(__CONST_SOCKADDR_ARG) == 4);
+    #assert(align_of(__CONST_SOCKADDR_ARG) == 4);
+    #assert(size_of(group_req) == 132);
+    #assert(align_of(group_req) == 4);
+    #assert(offset_of(group_req, "gr_group") == 4);
+    #assert(size_of(group_source_req) == 260);
+    #assert(align_of(group_source_req) == 4);
+    #assert(offset_of(group_source_req, "gsr_group") == 4);
+    #assert(offset_of(group_source_req, "gsr_source") == 132);
+    #assert(size_of(group_filter) == 268);
+    #assert(align_of(group_filter) == 4);
+    #assert(offset_of(group_filter, "gf_group") == 4);
+    #assert(offset_of(group_filter, "gf_fmode") == 132);
+    #assert(offset_of(group_filter, "gf_numsrc") == 136);
+    #assert(offset_of(group_filter, "gf_slist") == 140);
+    #assert(align_of(tcp_md5sig) == 4);
+    #assert(size_of(rpcent) == 12);
+    #assert(align_of(rpcent) == 4);
+    #assert(offset_of(rpcent, "r_aliases") == 4);
+    #assert(offset_of(rpcent, "r_number") == 8);
+    #assert(size_of(netent) == 16);
+    #assert(align_of(netent) == 4);
+    #assert(offset_of(netent, "n_aliases") == 4);
+    #assert(offset_of(netent, "n_addrtype") == 8);
+    #assert(offset_of(netent, "n_net") == 12);
+    #assert(size_of(hostent) == 20);
+    #assert(align_of(hostent) == 4);
+    #assert(offset_of(hostent, "h_aliases") == 4);
+    #assert(offset_of(hostent, "h_addrtype") == 8);
+    #assert(offset_of(hostent, "h_length") == 12);
+    #assert(offset_of(hostent, "h_addr_list") == 16);
+    #assert(size_of(servent) == 16);
+    #assert(align_of(servent) == 4);
+    #assert(offset_of(servent, "s_aliases") == 4);
+    #assert(offset_of(servent, "s_port") == 8);
+    #assert(offset_of(servent, "s_proto") == 12);
+    #assert(size_of(protoent) == 12);
+    #assert(align_of(protoent) == 4);
+    #assert(offset_of(protoent, "p_aliases") == 4);
+    #assert(offset_of(protoent, "p_proto") == 8);
+    #assert(size_of(addrinfo) == 32);
+    #assert(align_of(addrinfo) == 4);
+    #assert(offset_of(addrinfo, "ai_addr") == 20);
+    #assert(offset_of(addrinfo, "ai_canonname") == 24);
+    #assert(offset_of(addrinfo, "ai_next") == 28);
+    #assert(size_of(gaicb) == 40);
+    #assert(align_of(gaicb) == 4);
+    #assert(offset_of(gaicb, "ar_service") == 4);
+    #assert(offset_of(gaicb, "ar_request") == 8);
+    #assert(offset_of(gaicb, "ar_result") == 12);
+    #assert(offset_of(gaicb, "__return") == 16);
+    #assert(offset_of(gaicb, "__glibc_reserved") == 20);
+    #assert(size_of(ifaddrs) == 28);
+    #assert(align_of(ifaddrs) == 4);
+    #assert(offset_of(ifaddrs, "ifa_name") == 4);
+    #assert(offset_of(ifaddrs, "ifa_flags") == 8);
+    #assert(offset_of(ifaddrs, "ifa_addr") == 12);
+    #assert(offset_of(ifaddrs, "ifa_netmask") == 16);
+    #assert(offset_of(ifaddrs, "ifa_ifu") == 20);
+    #assert(offset_of(ifaddrs, "ifa_data") == 24);
+    #assert(offset_of(ifaddrs, "ifa_broadaddr") == 20);
+    #assert(offset_of(ifaddrs, "ifa_dstaddr") == 20);
+    #assert(size_of(if_nameindex) == 8);
+    #assert(align_of(if_nameindex) == 4);
+    #assert(offset_of(if_nameindex, "if_name") == 4);
+    #assert(size_of(ifaddr) == 40);
+    #assert(align_of(ifaddr) == 4);
+    #assert(offset_of(ifaddr, "ifa_next") == 36);
+    #assert(size_of(ifmap) == 16);
+    #assert(align_of(ifmap) == 4);
+    #assert(offset_of(ifmap, "mem_end") == 4);
+    #assert(offset_of(ifmap, "base_addr") == 8);
+    #assert(offset_of(ifmap, "irq") == 10);
+    #assert(offset_of(ifmap, "dma") == 11);
+    #assert(offset_of(ifmap, "port") == 12);
+    #assert(size_of(ifreq) == 32);
+    #assert(align_of(ifreq) == 4);
+    #assert(size_of(ifconf) == 8);
+    #assert(align_of(ifconf) == 4);
+    #assert(offset_of(ifconf, "ifc_ifcu") == 4);
+    #assert(offset_of(ifconf, "ifc_buf") == 4);
+    #assert(offset_of(ifconf, "ifc_req") == 4);
+    #assert(size_of(rtentry) == 84);
+    #assert(align_of(rtentry) == 4);
+    #assert(offset_of(rtentry, "rt_dst") == 4);
+    #assert(offset_of(rtentry, "rt_gateway") == 20);
+    #assert(offset_of(rtentry, "rt_genmask") == 36);
+    #assert(offset_of(rtentry, "rt_flags") == 52);
+    #assert(offset_of(rtentry, "rt_pad2") == 54);
+    #assert(offset_of(rtentry, "rt_pad3") == 56);
+    #assert(offset_of(rtentry, "rt_tos") == 60);
+    #assert(offset_of(rtentry, "rt_class") == 61);
+    #assert(offset_of(rtentry, "rt_pad4") == 62);
+    #assert(offset_of(rtentry, "rt_metric") == 64);
+    #assert(offset_of(rtentry, "rt_dev") == 68);
+    #assert(offset_of(rtentry, "rt_mtu") == 72);
+    #assert(offset_of(rtentry, "rt_window") == 76);
+    #assert(offset_of(rtentry, "rt_irtt") == 80);
+    #assert(size_of(in6_rtmsg) == 72);
+    #assert(align_of(in6_rtmsg) == 4);
+    #assert(offset_of(in6_rtmsg, "rtmsg_info") == 60);
+    #assert(offset_of(in6_rtmsg, "rtmsg_flags") == 64);
+    #assert(offset_of(in6_rtmsg, "rtmsg_ifindex") == 68);
+    #assert(size_of(arpd_request) == 28);
+    #assert(align_of(arpd_request) == 4);
+    #assert(offset_of(arpd_request, "stamp") == 12);
+    #assert(offset_of(arpd_request, "updated") == 16);
+    #assert(offset_of(arpd_request, "ha") == 20);
+    #assert(size_of(__ns_msg) == 48);
+    #assert(align_of(__ns_msg) == 4);
+    #assert(offset_of(__ns_msg, "_eom") == 4);
+    #assert(offset_of(__ns_msg, "_id") == 8);
+    #assert(offset_of(__ns_msg, "_flags") == 10);
+    #assert(offset_of(__ns_msg, "_counts") == 12);
+    #assert(offset_of(__ns_msg, "_sections") == 20);
+    #assert(offset_of(__ns_msg, "_sect") == 36);
+    #assert(offset_of(__ns_msg, "_rrnum") == 40);
+    #assert(offset_of(__ns_msg, "_msg_ptr") == 44);
+    #assert(size_of(__ns_rr) == 1044);
+    #assert(align_of(__ns_rr) == 4);
+    #assert(size_of(ns_tsig_key) == 2060);
+    #assert(align_of(ns_tsig_key) == 4);
+    #assert(offset_of(ns_tsig_key, "data") == 2052);
+    #assert(offset_of(ns_tsig_key, "len") == 2056);
+    #assert(size_of(ns_tcp_tsig_state) == 528);
+    #assert(align_of(ns_tcp_tsig_state) == 4);
+    #assert(offset_of(ns_tcp_tsig_state, "key") == 4);
+    #assert(offset_of(ns_tcp_tsig_state, "ctx") == 8);
+    #assert(offset_of(ns_tcp_tsig_state, "sig") == 12);
+    #assert(offset_of(ns_tcp_tsig_state, "siglen") == 524);
+    #assert(size_of(__res_state) == 512);
+    #assert(align_of(__res_state) == 4);
+    #assert(offset_of(__res_state, "nscount") == 12);
+    #assert(offset_of(__res_state, "nsaddr_list") == 16);
+    #assert(offset_of(__res_state, "id") == 64);
+    #assert(offset_of(__res_state, "dnsrch") == 68);
+    #assert(offset_of(__res_state, "defdname") == 96);
+    #assert(offset_of(__res_state, "pfcode") == 352);
+    #assert(offset_of(__res_state, "__bitfield") == 356);
+    #assert(offset_of(__res_state, "sort_list") == 360);
+    #assert(offset_of(__res_state, "__glibc_unused_qhook") == 440);
+    #assert(offset_of(__res_state, "__glibc_unused_rhook") == 444);
+    #assert(offset_of(__res_state, "res_h_errno") == 448);
+    #assert(offset_of(__res_state, "_vcsock") == 452);
+    #assert(offset_of(__res_state, "_flags") == 456);
+    #assert(offset_of(__res_state, "_u") == 460);
+    #assert(size_of(res_sym) == 12);
+    #assert(align_of(res_sym) == 4);
+    #assert(offset_of(res_sym, "name") == 4);
+    #assert(offset_of(res_sym, "humanname") == 8);
 } else {
     #assert(align_of(sockaddr_storage) == 8);
+    #assert(offset_of(sockaddr_storage, "__ss_align") == 120);
+    #assert(size_of(__SOCKADDR_ARG) == 8);
+    #assert(align_of(__SOCKADDR_ARG) == 8);
+    #assert(size_of(__CONST_SOCKADDR_ARG) == 8);
+    #assert(align_of(__CONST_SOCKADDR_ARG) == 8);
+    #assert(size_of(group_req) == 136);
+    #assert(align_of(group_req) == 8);
+    #assert(offset_of(group_req, "gr_group") == 8);
+    #assert(size_of(group_source_req) == 264);
+    #assert(align_of(group_source_req) == 8);
+    #assert(offset_of(group_source_req, "gsr_group") == 8);
+    #assert(offset_of(group_source_req, "gsr_source") == 136);
+    #assert(size_of(group_filter) == 272);
+    #assert(align_of(group_filter) == 8);
+    #assert(offset_of(group_filter, "gf_group") == 8);
+    #assert(offset_of(group_filter, "gf_fmode") == 136);
+    #assert(offset_of(group_filter, "gf_numsrc") == 140);
+    #assert(offset_of(group_filter, "gf_slist") == 144);
+    #assert(align_of(tcp_md5sig) == 8);
+    #assert(size_of(rpcent) == 24);
+    #assert(align_of(rpcent) == 8);
+    #assert(offset_of(rpcent, "r_aliases") == 8);
+    #assert(offset_of(rpcent, "r_number") == 16);
+    #assert(size_of(netent) == 24);
+    #assert(align_of(netent) == 8);
+    #assert(offset_of(netent, "n_aliases") == 8);
+    #assert(offset_of(netent, "n_addrtype") == 16);
+    #assert(offset_of(netent, "n_net") == 20);
+    #assert(size_of(hostent) == 32);
+    #assert(align_of(hostent) == 8);
+    #assert(offset_of(hostent, "h_aliases") == 8);
+    #assert(offset_of(hostent, "h_addrtype") == 16);
+    #assert(offset_of(hostent, "h_length") == 20);
+    #assert(offset_of(hostent, "h_addr_list") == 24);
+    #assert(size_of(servent) == 32);
+    #assert(align_of(servent) == 8);
+    #assert(offset_of(servent, "s_aliases") == 8);
+    #assert(offset_of(servent, "s_port") == 16);
+    #assert(offset_of(servent, "s_proto") == 24);
+    #assert(size_of(protoent) == 24);
+    #assert(align_of(protoent) == 8);
+    #assert(offset_of(protoent, "p_aliases") == 8);
+    #assert(offset_of(protoent, "p_proto") == 16);
+    #assert(size_of(addrinfo) == 48);
+    #assert(align_of(addrinfo) == 8);
+    #assert(offset_of(addrinfo, "ai_addr") == 24);
+    #assert(offset_of(addrinfo, "ai_canonname") == 32);
+    #assert(offset_of(addrinfo, "ai_next") == 40);
+    #assert(size_of(gaicb) == 56);
+    #assert(align_of(gaicb) == 8);
+    #assert(offset_of(gaicb, "ar_service") == 8);
+    #assert(offset_of(gaicb, "ar_request") == 16);
+    #assert(offset_of(gaicb, "ar_result") == 24);
+    #assert(offset_of(gaicb, "__return") == 32);
+    #assert(offset_of(gaicb, "__glibc_reserved") == 36);
+    #assert(size_of(ifaddrs) == 56);
+    #assert(align_of(ifaddrs) == 8);
+    #assert(offset_of(ifaddrs, "ifa_name") == 8);
+    #assert(offset_of(ifaddrs, "ifa_flags") == 16);
+    #assert(offset_of(ifaddrs, "ifa_addr") == 24);
+    #assert(offset_of(ifaddrs, "ifa_netmask") == 32);
+    #assert(offset_of(ifaddrs, "ifa_ifu") == 40);
+    #assert(offset_of(ifaddrs, "ifa_data") == 48);
+    #assert(offset_of(ifaddrs, "ifa_broadaddr") == 40);
+    #assert(offset_of(ifaddrs, "ifa_dstaddr") == 40);
+    #assert(size_of(if_nameindex) == 16);
+    #assert(align_of(if_nameindex) == 8);
+    #assert(offset_of(if_nameindex, "if_name") == 8);
+    #assert(size_of(ifaddr) == 48);
+    #assert(align_of(ifaddr) == 8);
+    #assert(offset_of(ifaddr, "ifa_next") == 40);
+    #assert(size_of(ifmap) == 24);
+    #assert(align_of(ifmap) == 8);
+    #assert(offset_of(ifmap, "mem_end") == 8);
+    #assert(offset_of(ifmap, "base_addr") == 16);
+    #assert(offset_of(ifmap, "irq") == 18);
+    #assert(offset_of(ifmap, "dma") == 19);
+    #assert(offset_of(ifmap, "port") == 20);
+    #assert(size_of(ifreq) == 40);
+    #assert(align_of(ifreq) == 8);
+    #assert(size_of(ifconf) == 16);
+    #assert(align_of(ifconf) == 8);
+    #assert(offset_of(ifconf, "ifc_ifcu") == 8);
+    #assert(offset_of(ifconf, "ifc_buf") == 8);
+    #assert(offset_of(ifconf, "ifc_req") == 8);
+    #assert(size_of(rtentry) == 120);
+    #assert(align_of(rtentry) == 8);
+    #assert(offset_of(rtentry, "rt_dst") == 8);
+    #assert(offset_of(rtentry, "rt_gateway") == 24);
+    #assert(offset_of(rtentry, "rt_genmask") == 40);
+    #assert(offset_of(rtentry, "rt_flags") == 56);
+    #assert(offset_of(rtentry, "rt_pad2") == 58);
+    #assert(offset_of(rtentry, "rt_pad3") == 64);
+    #assert(offset_of(rtentry, "rt_tos") == 72);
+    #assert(offset_of(rtentry, "rt_class") == 73);
+    #assert(offset_of(rtentry, "rt_pad4") == 74);
+    #assert(offset_of(rtentry, "rt_metric") == 80);
+    #assert(offset_of(rtentry, "rt_dev") == 88);
+    #assert(offset_of(rtentry, "rt_mtu") == 96);
+    #assert(offset_of(rtentry, "rt_window") == 104);
+    #assert(offset_of(rtentry, "rt_irtt") == 112);
+    #assert(size_of(in6_rtmsg) == 80);
+    #assert(align_of(in6_rtmsg) == 8);
+    #assert(offset_of(in6_rtmsg, "rtmsg_info") == 64);
+    #assert(offset_of(in6_rtmsg, "rtmsg_flags") == 72);
+    #assert(offset_of(in6_rtmsg, "rtmsg_ifindex") == 76);
+    #assert(size_of(arpd_request) == 40);
+    #assert(align_of(arpd_request) == 8);
+    #assert(offset_of(arpd_request, "stamp") == 16);
+    #assert(offset_of(arpd_request, "updated") == 24);
+    #assert(offset_of(arpd_request, "ha") == 32);
+    #assert(size_of(__ns_msg) == 80);
+    #assert(align_of(__ns_msg) == 8);
+    #assert(offset_of(__ns_msg, "_eom") == 8);
+    #assert(offset_of(__ns_msg, "_id") == 16);
+    #assert(offset_of(__ns_msg, "_flags") == 18);
+    #assert(offset_of(__ns_msg, "_counts") == 20);
+    #assert(offset_of(__ns_msg, "_sections") == 32);
+    #assert(offset_of(__ns_msg, "_sect") == 64);
+    #assert(offset_of(__ns_msg, "_rrnum") == 68);
+    #assert(offset_of(__ns_msg, "_msg_ptr") == 72);
+    #assert(size_of(__ns_rr) == 1048);
+    #assert(align_of(__ns_rr) == 8);
+    #assert(size_of(ns_tsig_key) == 2072);
+    #assert(align_of(ns_tsig_key) == 8);
+    #assert(offset_of(ns_tsig_key, "data") == 2056);
+    #assert(offset_of(ns_tsig_key, "len") == 2064);
+    #assert(size_of(ns_tcp_tsig_state) == 544);
+    #assert(align_of(ns_tcp_tsig_state) == 8);
+    #assert(offset_of(ns_tcp_tsig_state, "key") == 8);
+    #assert(offset_of(ns_tcp_tsig_state, "ctx") == 16);
+    #assert(offset_of(ns_tcp_tsig_state, "sig") == 24);
+    #assert(offset_of(ns_tcp_tsig_state, "siglen") == 536);
+    #assert(size_of(__res_state) == 568);
+    #assert(align_of(__res_state) == 8);
+    #assert(offset_of(__res_state, "nscount") == 16);
+    #assert(offset_of(__res_state, "nsaddr_list") == 20);
+    #assert(offset_of(__res_state, "id") == 68);
+    #assert(offset_of(__res_state, "dnsrch") == 72);
+    #assert(offset_of(__res_state, "defdname") == 128);
+    #assert(offset_of(__res_state, "pfcode") == 384);
+    #assert(offset_of(__res_state, "__bitfield") == 392);
+    #assert(offset_of(__res_state, "sort_list") == 396);
+    #assert(offset_of(__res_state, "__glibc_unused_qhook") == 480);
+    #assert(offset_of(__res_state, "__glibc_unused_rhook") == 488);
+    #assert(offset_of(__res_state, "res_h_errno") == 496);
+    #assert(offset_of(__res_state, "_vcsock") == 500);
+    #assert(offset_of(__res_state, "_flags") == 504);
+    #assert(offset_of(__res_state, "_u") == 512);
+    #assert(size_of(res_sym) == 24);
+    #assert(align_of(res_sym) == 8);
+    #assert(offset_of(res_sym, "name") == 8);
+    #assert(offset_of(res_sym, "humanname") == 16);
 }
 
 #assert(offset_of(sockaddr_storage, "ss_family") == 0);
 #assert(offset_of(sockaddr_storage, "__ss_padding") == 2);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(sockaddr_storage, "__ss_align") == 124);
-} else {
-    #assert(offset_of(sockaddr_storage, "__ss_align") == 120);
-}
-
 #assert(size_of(ucred) == 12);
 #assert(align_of(ucred) == 4);
 #assert(offset_of(ucred, "pid") == 0);
@@ -7167,15 +7088,6 @@ dst_key :: struct {} // Native incomplete type; pointers only.
 #assert(align_of(osockaddr) == 2);
 #assert(offset_of(osockaddr, "sa_family") == 0);
 #assert(offset_of(osockaddr, "sa_data") == 2);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(size_of(__SOCKADDR_ARG) == 4);
-    #assert(align_of(__SOCKADDR_ARG) == 4);
-} else {
-    #assert(size_of(__SOCKADDR_ARG) == 8);
-    #assert(align_of(__SOCKADDR_ARG) == 8);
-}
-
 #assert(offset_of(__SOCKADDR_ARG, "__sockaddr__") == 0);
 #assert(offset_of(__SOCKADDR_ARG, "__sockaddr_at__") == 0);
 #assert(offset_of(__SOCKADDR_ARG, "__sockaddr_ax25__") == 0);
@@ -7189,15 +7101,6 @@ dst_key :: struct {} // Native incomplete type; pointers only.
 #assert(offset_of(__SOCKADDR_ARG, "__sockaddr_ns__") == 0);
 #assert(offset_of(__SOCKADDR_ARG, "__sockaddr_un__") == 0);
 #assert(offset_of(__SOCKADDR_ARG, "__sockaddr_x25__") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(size_of(__CONST_SOCKADDR_ARG) == 4);
-    #assert(align_of(__CONST_SOCKADDR_ARG) == 4);
-} else {
-    #assert(size_of(__CONST_SOCKADDR_ARG) == 8);
-    #assert(align_of(__CONST_SOCKADDR_ARG) == 8);
-}
-
 #assert(offset_of(__CONST_SOCKADDR_ARG, "__sockaddr__") == 0);
 #assert(offset_of(__CONST_SOCKADDR_ARG, "__sockaddr_at__") == 0);
 #assert(offset_of(__CONST_SOCKADDR_ARG, "__sockaddr_ax25__") == 0);
@@ -7260,37 +7163,8 @@ dst_key :: struct {} // Native incomplete type; pointers only.
 #assert(align_of(ipv6_mreq) == 4);
 #assert(offset_of(ipv6_mreq, "ipv6mr_multiaddr") == 0);
 #assert(offset_of(ipv6_mreq, "ipv6mr_interface") == 16);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(size_of(group_req) == 132);
-    #assert(align_of(group_req) == 4);
-} else {
-    #assert(size_of(group_req) == 136);
-    #assert(align_of(group_req) == 8);
-}
-
 #assert(offset_of(group_req, "gr_interface") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(group_req, "gr_group") == 4);
-    #assert(size_of(group_source_req) == 260);
-    #assert(align_of(group_source_req) == 4);
-} else {
-    #assert(offset_of(group_req, "gr_group") == 8);
-    #assert(size_of(group_source_req) == 264);
-    #assert(align_of(group_source_req) == 8);
-}
-
 #assert(offset_of(group_source_req, "gsr_interface") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(group_source_req, "gsr_group") == 4);
-    #assert(offset_of(group_source_req, "gsr_source") == 132);
-} else {
-    #assert(offset_of(group_source_req, "gsr_group") == 8);
-    #assert(offset_of(group_source_req, "gsr_source") == 136);
-}
-
 #assert(size_of(ip_msfilter) == 20);
 #assert(align_of(ip_msfilter) == 4);
 #assert(offset_of(ip_msfilter, "imsf_multiaddr") == 0);
@@ -7298,29 +7172,7 @@ dst_key :: struct {} // Native incomplete type; pointers only.
 #assert(offset_of(ip_msfilter, "imsf_fmode") == 8);
 #assert(offset_of(ip_msfilter, "imsf_numsrc") == 12);
 #assert(offset_of(ip_msfilter, "imsf_slist") == 16);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(size_of(group_filter) == 268);
-    #assert(align_of(group_filter) == 4);
-} else {
-    #assert(size_of(group_filter) == 272);
-    #assert(align_of(group_filter) == 8);
-}
-
 #assert(offset_of(group_filter, "gf_interface") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(group_filter, "gf_group") == 4);
-    #assert(offset_of(group_filter, "gf_fmode") == 132);
-    #assert(offset_of(group_filter, "gf_numsrc") == 136);
-    #assert(offset_of(group_filter, "gf_slist") == 140);
-} else {
-    #assert(offset_of(group_filter, "gf_group") == 8);
-    #assert(offset_of(group_filter, "gf_fmode") == 136);
-    #assert(offset_of(group_filter, "gf_numsrc") == 140);
-    #assert(offset_of(group_filter, "gf_slist") == 144);
-}
-
 #assert(size_of(in6_pktinfo) == 20);
 #assert(align_of(in6_pktinfo) == 4);
 #assert(offset_of(in6_pktinfo, "ipi6_addr") == 0);
@@ -7365,13 +7217,6 @@ dst_key :: struct {} // Native incomplete type; pointers only.
 #assert(offset_of(tcp_info, "tcpi_rcv_space") == 96);
 #assert(offset_of(tcp_info, "tcpi_total_retrans") == 100);
 #assert(size_of(tcp_md5sig) == 216);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(align_of(tcp_md5sig) == 4);
-} else {
-    #assert(align_of(tcp_md5sig) == 8);
-}
-
 #assert(offset_of(tcp_md5sig, "tcpm_addr") == 0);
 #assert(offset_of(tcp_md5sig, "tcpm_flags") == 128);
 #assert(offset_of(tcp_md5sig, "tcpm_prefixlen") == 129);
@@ -7408,221 +7253,29 @@ dst_key :: struct {} // Native incomplete type; pointers only.
 #assert(offset_of(tcp_zerocopy_receive, "address") == 0);
 #assert(offset_of(tcp_zerocopy_receive, "length") == 8);
 #assert(offset_of(tcp_zerocopy_receive, "recv_skip_hint") == 12);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(size_of(rpcent) == 12);
-    #assert(align_of(rpcent) == 4);
-} else {
-    #assert(size_of(rpcent) == 24);
-    #assert(align_of(rpcent) == 8);
-}
-
 #assert(offset_of(rpcent, "r_name") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(rpcent, "r_aliases") == 4);
-    #assert(offset_of(rpcent, "r_number") == 8);
-    #assert(size_of(netent) == 16);
-    #assert(align_of(netent) == 4);
-} else {
-    #assert(offset_of(rpcent, "r_aliases") == 8);
-    #assert(offset_of(rpcent, "r_number") == 16);
-    #assert(size_of(netent) == 24);
-    #assert(align_of(netent) == 8);
-}
-
 #assert(offset_of(netent, "n_name") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(netent, "n_aliases") == 4);
-    #assert(offset_of(netent, "n_addrtype") == 8);
-    #assert(offset_of(netent, "n_net") == 12);
-    #assert(size_of(hostent) == 20);
-    #assert(align_of(hostent) == 4);
-} else {
-    #assert(offset_of(netent, "n_aliases") == 8);
-    #assert(offset_of(netent, "n_addrtype") == 16);
-    #assert(offset_of(netent, "n_net") == 20);
-    #assert(size_of(hostent) == 32);
-    #assert(align_of(hostent) == 8);
-}
-
 #assert(offset_of(hostent, "h_name") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(hostent, "h_aliases") == 4);
-    #assert(offset_of(hostent, "h_addrtype") == 8);
-    #assert(offset_of(hostent, "h_length") == 12);
-    #assert(offset_of(hostent, "h_addr_list") == 16);
-    #assert(size_of(servent) == 16);
-    #assert(align_of(servent) == 4);
-} else {
-    #assert(offset_of(hostent, "h_aliases") == 8);
-    #assert(offset_of(hostent, "h_addrtype") == 16);
-    #assert(offset_of(hostent, "h_length") == 20);
-    #assert(offset_of(hostent, "h_addr_list") == 24);
-    #assert(size_of(servent) == 32);
-    #assert(align_of(servent) == 8);
-}
-
 #assert(offset_of(servent, "s_name") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(servent, "s_aliases") == 4);
-    #assert(offset_of(servent, "s_port") == 8);
-    #assert(offset_of(servent, "s_proto") == 12);
-    #assert(size_of(protoent) == 12);
-    #assert(align_of(protoent) == 4);
-} else {
-    #assert(offset_of(servent, "s_aliases") == 8);
-    #assert(offset_of(servent, "s_port") == 16);
-    #assert(offset_of(servent, "s_proto") == 24);
-    #assert(size_of(protoent) == 24);
-    #assert(align_of(protoent) == 8);
-}
-
 #assert(offset_of(protoent, "p_name") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(protoent, "p_aliases") == 4);
-    #assert(offset_of(protoent, "p_proto") == 8);
-    #assert(size_of(addrinfo) == 32);
-    #assert(align_of(addrinfo) == 4);
-} else {
-    #assert(offset_of(protoent, "p_aliases") == 8);
-    #assert(offset_of(protoent, "p_proto") == 16);
-    #assert(size_of(addrinfo) == 48);
-    #assert(align_of(addrinfo) == 8);
-}
-
 #assert(offset_of(addrinfo, "ai_flags") == 0);
 #assert(offset_of(addrinfo, "ai_family") == 4);
 #assert(offset_of(addrinfo, "ai_socktype") == 8);
 #assert(offset_of(addrinfo, "ai_protocol") == 12);
 #assert(offset_of(addrinfo, "ai_addrlen") == 16);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(addrinfo, "ai_addr") == 20);
-    #assert(offset_of(addrinfo, "ai_canonname") == 24);
-    #assert(offset_of(addrinfo, "ai_next") == 28);
-    #assert(size_of(gaicb) == 40);
-    #assert(align_of(gaicb) == 4);
-} else {
-    #assert(offset_of(addrinfo, "ai_addr") == 24);
-    #assert(offset_of(addrinfo, "ai_canonname") == 32);
-    #assert(offset_of(addrinfo, "ai_next") == 40);
-    #assert(size_of(gaicb) == 56);
-    #assert(align_of(gaicb) == 8);
-}
-
 #assert(offset_of(gaicb, "ar_name") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(gaicb, "ar_service") == 4);
-    #assert(offset_of(gaicb, "ar_request") == 8);
-    #assert(offset_of(gaicb, "ar_result") == 12);
-    #assert(offset_of(gaicb, "__return") == 16);
-    #assert(offset_of(gaicb, "__glibc_reserved") == 20);
-} else {
-    #assert(offset_of(gaicb, "ar_service") == 8);
-    #assert(offset_of(gaicb, "ar_request") == 16);
-    #assert(offset_of(gaicb, "ar_result") == 24);
-    #assert(offset_of(gaicb, "__return") == 32);
-    #assert(offset_of(gaicb, "__glibc_reserved") == 36);
-}
-
 #assert(size_of(sockaddr_un) == 110);
 #assert(align_of(sockaddr_un) == 2);
 #assert(offset_of(sockaddr_un, "sun_family") == 0);
 #assert(offset_of(sockaddr_un, "sun_path") == 2);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(size_of(ifaddrs) == 28);
-    #assert(align_of(ifaddrs) == 4);
-} else {
-    #assert(size_of(ifaddrs) == 56);
-    #assert(align_of(ifaddrs) == 8);
-}
-
 #assert(offset_of(ifaddrs, "ifa_next") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(ifaddrs, "ifa_name") == 4);
-    #assert(offset_of(ifaddrs, "ifa_flags") == 8);
-    #assert(offset_of(ifaddrs, "ifa_addr") == 12);
-    #assert(offset_of(ifaddrs, "ifa_netmask") == 16);
-    #assert(offset_of(ifaddrs, "ifa_ifu") == 20);
-    #assert(offset_of(ifaddrs, "ifa_data") == 24);
-    #assert(offset_of(ifaddrs, "ifa_broadaddr") == 20);
-    #assert(offset_of(ifaddrs, "ifa_dstaddr") == 20);
-    #assert(size_of(if_nameindex) == 8);
-    #assert(align_of(if_nameindex) == 4);
-} else {
-    #assert(offset_of(ifaddrs, "ifa_name") == 8);
-    #assert(offset_of(ifaddrs, "ifa_flags") == 16);
-    #assert(offset_of(ifaddrs, "ifa_addr") == 24);
-    #assert(offset_of(ifaddrs, "ifa_netmask") == 32);
-    #assert(offset_of(ifaddrs, "ifa_ifu") == 40);
-    #assert(offset_of(ifaddrs, "ifa_data") == 48);
-    #assert(offset_of(ifaddrs, "ifa_broadaddr") == 40);
-    #assert(offset_of(ifaddrs, "ifa_dstaddr") == 40);
-    #assert(size_of(if_nameindex) == 16);
-    #assert(align_of(if_nameindex) == 8);
-}
-
 #assert(offset_of(if_nameindex, "if_index") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(if_nameindex, "if_name") == 4);
-    #assert(size_of(ifaddr) == 40);
-    #assert(align_of(ifaddr) == 4);
-} else {
-    #assert(offset_of(if_nameindex, "if_name") == 8);
-    #assert(size_of(ifaddr) == 48);
-    #assert(align_of(ifaddr) == 8);
-}
-
 #assert(offset_of(ifaddr, "ifa_addr") == 0);
 #assert(offset_of(ifaddr, "ifa_ifu") == 16);
 #assert(offset_of(ifaddr, "ifa_ifp") == 32);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(ifaddr, "ifa_next") == 36);
-} else {
-    #assert(offset_of(ifaddr, "ifa_next") == 40);
-}
-
 #assert(offset_of(ifaddr, "ifa_broadaddr") == 16);
 #assert(offset_of(ifaddr, "ifa_dstaddr") == 16);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(size_of(ifmap) == 16);
-    #assert(align_of(ifmap) == 4);
-} else {
-    #assert(size_of(ifmap) == 24);
-    #assert(align_of(ifmap) == 8);
-}
-
 #assert(offset_of(ifmap, "mem_start") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(ifmap, "mem_end") == 4);
-    #assert(offset_of(ifmap, "base_addr") == 8);
-    #assert(offset_of(ifmap, "irq") == 10);
-    #assert(offset_of(ifmap, "dma") == 11);
-    #assert(offset_of(ifmap, "port") == 12);
-    #assert(size_of(ifreq) == 32);
-    #assert(align_of(ifreq) == 4);
-} else {
-    #assert(offset_of(ifmap, "mem_end") == 8);
-    #assert(offset_of(ifmap, "base_addr") == 16);
-    #assert(offset_of(ifmap, "irq") == 18);
-    #assert(offset_of(ifmap, "dma") == 19);
-    #assert(offset_of(ifmap, "port") == 20);
-    #assert(size_of(ifreq) == 40);
-    #assert(align_of(ifreq) == 8);
-}
-
 #assert(offset_of(ifreq, "ifr_ifrn") == 0);
 #assert(offset_of(ifreq, "ifr_ifru") == 16);
 #assert(offset_of(ifreq, "ifr_name") == 0);
@@ -7641,69 +7294,8 @@ dst_key :: struct {} // Native incomplete type; pointers only.
 #assert(offset_of(ifreq, "ifr_bandwidth") == 16);
 #assert(offset_of(ifreq, "ifr_qlen") == 16);
 #assert(offset_of(ifreq, "ifr_newname") == 16);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(size_of(ifconf) == 8);
-    #assert(align_of(ifconf) == 4);
-} else {
-    #assert(size_of(ifconf) == 16);
-    #assert(align_of(ifconf) == 8);
-}
-
 #assert(offset_of(ifconf, "ifc_len") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(ifconf, "ifc_ifcu") == 4);
-    #assert(offset_of(ifconf, "ifc_buf") == 4);
-    #assert(offset_of(ifconf, "ifc_req") == 4);
-    #assert(size_of(rtentry) == 84);
-    #assert(align_of(rtentry) == 4);
-} else {
-    #assert(offset_of(ifconf, "ifc_ifcu") == 8);
-    #assert(offset_of(ifconf, "ifc_buf") == 8);
-    #assert(offset_of(ifconf, "ifc_req") == 8);
-    #assert(size_of(rtentry) == 120);
-    #assert(align_of(rtentry) == 8);
-}
-
 #assert(offset_of(rtentry, "rt_pad1") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(rtentry, "rt_dst") == 4);
-    #assert(offset_of(rtentry, "rt_gateway") == 20);
-    #assert(offset_of(rtentry, "rt_genmask") == 36);
-    #assert(offset_of(rtentry, "rt_flags") == 52);
-    #assert(offset_of(rtentry, "rt_pad2") == 54);
-    #assert(offset_of(rtentry, "rt_pad3") == 56);
-    #assert(offset_of(rtentry, "rt_tos") == 60);
-    #assert(offset_of(rtentry, "rt_class") == 61);
-    #assert(offset_of(rtentry, "rt_pad4") == 62);
-    #assert(offset_of(rtentry, "rt_metric") == 64);
-    #assert(offset_of(rtentry, "rt_dev") == 68);
-    #assert(offset_of(rtentry, "rt_mtu") == 72);
-    #assert(offset_of(rtentry, "rt_window") == 76);
-    #assert(offset_of(rtentry, "rt_irtt") == 80);
-    #assert(size_of(in6_rtmsg) == 72);
-    #assert(align_of(in6_rtmsg) == 4);
-} else {
-    #assert(offset_of(rtentry, "rt_dst") == 8);
-    #assert(offset_of(rtentry, "rt_gateway") == 24);
-    #assert(offset_of(rtentry, "rt_genmask") == 40);
-    #assert(offset_of(rtentry, "rt_flags") == 56);
-    #assert(offset_of(rtentry, "rt_pad2") == 58);
-    #assert(offset_of(rtentry, "rt_pad3") == 64);
-    #assert(offset_of(rtentry, "rt_tos") == 72);
-    #assert(offset_of(rtentry, "rt_class") == 73);
-    #assert(offset_of(rtentry, "rt_pad4") == 74);
-    #assert(offset_of(rtentry, "rt_metric") == 80);
-    #assert(offset_of(rtentry, "rt_dev") == 88);
-    #assert(offset_of(rtentry, "rt_mtu") == 96);
-    #assert(offset_of(rtentry, "rt_window") == 104);
-    #assert(offset_of(rtentry, "rt_irtt") == 112);
-    #assert(size_of(in6_rtmsg) == 80);
-    #assert(align_of(in6_rtmsg) == 8);
-}
-
 #assert(offset_of(in6_rtmsg, "rtmsg_dst") == 0);
 #assert(offset_of(in6_rtmsg, "rtmsg_src") == 16);
 #assert(offset_of(in6_rtmsg, "rtmsg_gateway") == 32);
@@ -7711,17 +7303,6 @@ dst_key :: struct {} // Native incomplete type; pointers only.
 #assert(offset_of(in6_rtmsg, "rtmsg_dst_len") == 52);
 #assert(offset_of(in6_rtmsg, "rtmsg_src_len") == 54);
 #assert(offset_of(in6_rtmsg, "rtmsg_metric") == 56);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(in6_rtmsg, "rtmsg_info") == 60);
-    #assert(offset_of(in6_rtmsg, "rtmsg_flags") == 64);
-    #assert(offset_of(in6_rtmsg, "rtmsg_ifindex") == 68);
-} else {
-    #assert(offset_of(in6_rtmsg, "rtmsg_info") == 64);
-    #assert(offset_of(in6_rtmsg, "rtmsg_flags") == 72);
-    #assert(offset_of(in6_rtmsg, "rtmsg_ifindex") == 76);
-}
-
 #assert(size_of(timestamp) == 40);
 #assert(align_of(timestamp) == 4);
 #assert(offset_of(timestamp, "len") == 0);
@@ -7897,29 +7478,9 @@ dst_key :: struct {} // Native incomplete type; pointers only.
 #assert(offset_of(arpreq_old, "arp_ha") == 16);
 #assert(offset_of(arpreq_old, "arp_flags") == 32);
 #assert(offset_of(arpreq_old, "arp_netmask") == 36);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(size_of(arpd_request) == 28);
-    #assert(align_of(arpd_request) == 4);
-} else {
-    #assert(size_of(arpd_request) == 40);
-    #assert(align_of(arpd_request) == 8);
-}
-
 #assert(offset_of(arpd_request, "req") == 0);
 #assert(offset_of(arpd_request, "ip") == 4);
 #assert(offset_of(arpd_request, "dev") == 8);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(arpd_request, "stamp") == 12);
-    #assert(offset_of(arpd_request, "updated") == 16);
-    #assert(offset_of(arpd_request, "ha") == 20);
-} else {
-    #assert(offset_of(arpd_request, "stamp") == 16);
-    #assert(offset_of(arpd_request, "updated") == 24);
-    #assert(offset_of(arpd_request, "ha") == 32);
-}
-
 #assert(size_of(ether_arp) == 28);
 #assert(align_of(ether_arp) == 2);
 #assert(offset_of(ether_arp, "ea_hdr") == 0);
@@ -8084,154 +7645,26 @@ dst_key :: struct {} // Native incomplete type; pointers only.
 #assert(offset_of(packet_mreq, "mr_type") == 4);
 #assert(offset_of(packet_mreq, "mr_alen") == 6);
 #assert(offset_of(packet_mreq, "mr_address") == 8);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(size_of(__ns_msg) == 48);
-    #assert(align_of(__ns_msg) == 4);
-} else {
-    #assert(size_of(__ns_msg) == 80);
-    #assert(align_of(__ns_msg) == 8);
-}
-
 #assert(offset_of(__ns_msg, "_msg") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(__ns_msg, "_eom") == 4);
-    #assert(offset_of(__ns_msg, "_id") == 8);
-    #assert(offset_of(__ns_msg, "_flags") == 10);
-    #assert(offset_of(__ns_msg, "_counts") == 12);
-    #assert(offset_of(__ns_msg, "_sections") == 20);
-    #assert(offset_of(__ns_msg, "_sect") == 36);
-    #assert(offset_of(__ns_msg, "_rrnum") == 40);
-    #assert(offset_of(__ns_msg, "_msg_ptr") == 44);
-} else {
-    #assert(offset_of(__ns_msg, "_eom") == 8);
-    #assert(offset_of(__ns_msg, "_id") == 16);
-    #assert(offset_of(__ns_msg, "_flags") == 18);
-    #assert(offset_of(__ns_msg, "_counts") == 20);
-    #assert(offset_of(__ns_msg, "_sections") == 32);
-    #assert(offset_of(__ns_msg, "_sect") == 64);
-    #assert(offset_of(__ns_msg, "_rrnum") == 68);
-    #assert(offset_of(__ns_msg, "_msg_ptr") == 72);
-}
-
 #assert(size_of(_ns_flagdata) == 8);
 #assert(align_of(_ns_flagdata) == 4);
 #assert(offset_of(_ns_flagdata, "mask") == 0);
 #assert(offset_of(_ns_flagdata, "shift") == 4);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(size_of(__ns_rr) == 1044);
-    #assert(align_of(__ns_rr) == 4);
-} else {
-    #assert(size_of(__ns_rr) == 1048);
-    #assert(align_of(__ns_rr) == 8);
-}
-
 #assert(offset_of(__ns_rr, "name") == 0);
 #assert(offset_of(__ns_rr, "type") == 1026);
 #assert(offset_of(__ns_rr, "rr_class") == 1028);
 #assert(offset_of(__ns_rr, "ttl") == 1032);
 #assert(offset_of(__ns_rr, "rdlength") == 1036);
 #assert(offset_of(__ns_rr, "rdata") == 1040);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(size_of(ns_tsig_key) == 2060);
-    #assert(align_of(ns_tsig_key) == 4);
-} else {
-    #assert(size_of(ns_tsig_key) == 2072);
-    #assert(align_of(ns_tsig_key) == 8);
-}
-
 #assert(offset_of(ns_tsig_key, "name") == 0);
 #assert(offset_of(ns_tsig_key, "alg") == 1025);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(ns_tsig_key, "data") == 2052);
-    #assert(offset_of(ns_tsig_key, "len") == 2056);
-    #assert(size_of(ns_tcp_tsig_state) == 528);
-    #assert(align_of(ns_tcp_tsig_state) == 4);
-} else {
-    #assert(offset_of(ns_tsig_key, "data") == 2056);
-    #assert(offset_of(ns_tsig_key, "len") == 2064);
-    #assert(size_of(ns_tcp_tsig_state) == 544);
-    #assert(align_of(ns_tcp_tsig_state) == 8);
-}
-
 #assert(offset_of(ns_tcp_tsig_state, "counter") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(ns_tcp_tsig_state, "key") == 4);
-    #assert(offset_of(ns_tcp_tsig_state, "ctx") == 8);
-    #assert(offset_of(ns_tcp_tsig_state, "sig") == 12);
-    #assert(offset_of(ns_tcp_tsig_state, "siglen") == 524);
-} else {
-    #assert(offset_of(ns_tcp_tsig_state, "key") == 8);
-    #assert(offset_of(ns_tcp_tsig_state, "ctx") == 16);
-    #assert(offset_of(ns_tcp_tsig_state, "sig") == 24);
-    #assert(offset_of(ns_tcp_tsig_state, "siglen") == 536);
-}
-
 #assert(size_of(HEADER) == 12);
 #assert(align_of(HEADER) == 4);
 #assert(offset_of(HEADER, "__bitfield") == 0);
 #assert(offset_of(HEADER, "__bitfield_1") == 4);
 #assert(offset_of(HEADER, "__bitfield_2") == 8);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(size_of(__res_state) == 512);
-    #assert(align_of(__res_state) == 4);
-} else {
-    #assert(size_of(__res_state) == 568);
-    #assert(align_of(__res_state) == 8);
-}
-
 #assert(offset_of(__res_state, "retrans") == 0);
 #assert(offset_of(__res_state, "retry") == 4);
 #assert(offset_of(__res_state, "options") == 8);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(__res_state, "nscount") == 12);
-    #assert(offset_of(__res_state, "nsaddr_list") == 16);
-    #assert(offset_of(__res_state, "id") == 64);
-    #assert(offset_of(__res_state, "dnsrch") == 68);
-    #assert(offset_of(__res_state, "defdname") == 96);
-    #assert(offset_of(__res_state, "pfcode") == 352);
-    #assert(offset_of(__res_state, "__bitfield") == 356);
-    #assert(offset_of(__res_state, "sort_list") == 360);
-    #assert(offset_of(__res_state, "__glibc_unused_qhook") == 440);
-    #assert(offset_of(__res_state, "__glibc_unused_rhook") == 444);
-    #assert(offset_of(__res_state, "res_h_errno") == 448);
-    #assert(offset_of(__res_state, "_vcsock") == 452);
-    #assert(offset_of(__res_state, "_flags") == 456);
-    #assert(offset_of(__res_state, "_u") == 460);
-    #assert(size_of(res_sym) == 12);
-    #assert(align_of(res_sym) == 4);
-} else {
-    #assert(offset_of(__res_state, "nscount") == 16);
-    #assert(offset_of(__res_state, "nsaddr_list") == 20);
-    #assert(offset_of(__res_state, "id") == 68);
-    #assert(offset_of(__res_state, "dnsrch") == 72);
-    #assert(offset_of(__res_state, "defdname") == 128);
-    #assert(offset_of(__res_state, "pfcode") == 384);
-    #assert(offset_of(__res_state, "__bitfield") == 392);
-    #assert(offset_of(__res_state, "sort_list") == 396);
-    #assert(offset_of(__res_state, "__glibc_unused_qhook") == 480);
-    #assert(offset_of(__res_state, "__glibc_unused_rhook") == 488);
-    #assert(offset_of(__res_state, "res_h_errno") == 496);
-    #assert(offset_of(__res_state, "_vcsock") == 500);
-    #assert(offset_of(__res_state, "_flags") == 504);
-    #assert(offset_of(__res_state, "_u") == 512);
-    #assert(size_of(res_sym) == 24);
-    #assert(align_of(res_sym) == 8);
-}
-
 #assert(offset_of(res_sym, "number") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(res_sym, "name") == 4);
-    #assert(offset_of(res_sym, "humanname") == 8);
-} else {
-    #assert(offset_of(res_sym, "name") == 8);
-    #assert(offset_of(res_sym, "humanname") == 16);
-}

@@ -74,11 +74,8 @@ fn tool_output(program: &Path, args: &[&str]) -> String {
 #[test]
 fn a_project_builds_into_a_signed_apk_with_both_cpus() {
     let jacket = Path::new(env!("CARGO_BIN_EXE_jacket"));
-    let (Some(_), Some(sdk), Some(_)) = (
-        toolchain::jaic_beside(jacket),
-        sdk(),
-        toolchain::require("keytool"),
-    ) else {
+    let _ = toolchain::paired_jaic(jacket);
+    let (Some(sdk), Some(_)) = (sdk(), toolchain::require("keytool")) else {
         return;
     };
 
@@ -174,7 +171,8 @@ fn a_project_builds_into_a_signed_apk_with_both_cpus() {
 #[test]
 fn without_an_ndk_the_build_says_how_to_get_one() {
     let jacket = Path::new(env!("CARGO_BIN_EXE_jacket"));
-    let (Some(_), Some(sdk)) = (toolchain::jaic_beside(jacket), sdk()) else {
+    let _ = toolchain::paired_jaic(jacket);
+    let Some(sdk) = sdk() else {
         return;
     };
     let root = TempDir::new("android-no-ndk");
@@ -205,8 +203,8 @@ fn without_an_ndk_the_build_says_how_to_get_one() {
 #[test]
 fn bundle_writes_a_signed_app_bundle_next_to_the_apk() {
     let jacket = Path::new(env!("CARGO_BIN_EXE_jacket"));
-    let (Some(_), Some(sdk), Some(_), Some(_), Some(_)) = (
-        toolchain::jaic_beside(jacket),
+    let _ = toolchain::paired_jaic(jacket);
+    let (Some(sdk), Some(_), Some(_), Some(_)) = (
         sdk(),
         toolchain::require("keytool"),
         toolchain::require("jarsigner"),

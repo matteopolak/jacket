@@ -277,7 +277,16 @@ mod stdio {
 
     use super::{Arc, Hub, io};
 
-    pub(super) fn take_over(_: Arc<Hub>) -> io::Result<(File, File)> {
+    /// Nothing is redirected on this host, so no value exists.
+    pub(super) enum Redirect {}
+
+    impl Redirect {
+        pub(super) fn drain(self) {
+            match self {}
+        }
+    }
+
+    pub(super) fn take_over(_: Arc<Hub>) -> io::Result<(File, File, Redirect)> {
         Err(io::Error::new(
             io::ErrorKind::Unsupported,
             "`-debug_compile_time=stdio` needs a Unix host; use `-debug_compile_time=PORT` here",

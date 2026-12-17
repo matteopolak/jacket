@@ -86,13 +86,16 @@ impl Session {
         }
 
         if crate::lints::is_config(&uri) {
-            let saved = self
-                .config_on_disk(Path::new(uri.path()))
-                .unwrap_or_else(|| text.clone());
+            let on_disk = self.config_on_disk(Path::new(uri.path()));
+            let saved = on_disk.clone().unwrap_or_else(|| text.clone());
 
             self.saved_configs.insert(uri.clone(), saved);
-            // Lints computed with the old settings are stale.
-            self.forget_lints();
+
+            // Opening the file the settings were already read from changes nothing; a file
+            // that is only in the editor (the browser build) brings settings the lints lack.
+            if on_disk.is_none() {
+                self.forget_lints();
+            }
         }
 
         let text: Arc<str> = Arc::from(text);
@@ -226,10 +229,16 @@ impl Session {
         let key = self.document_uri(uri).ok_or(Error::MissingDocument)?;
 
         if let Some(config) = self.lint_configs.get(&key) {
-            self.saved_configs
-                .insert(key.clone(), config.text.to_string());
+            let text = config.text.to_string();
+            let changed = self.saved_configs.get(&key) != Some(&text);
+
+            self.saved_configs.insert(key.clone(), text);
             self.file_changed(Path::new(key.path()), false);
-            self.forget_lints();
+
+            if changed {
+                self.forget_lints();
+            }
+
             self.rebuild();
         }
 
@@ -347,8 +356,14 @@ impl Session {
         }
 
         if self.lint_configs.remove(uri).is_some() {
-            self.saved_configs.remove(uri);
-            self.forget_lints();
+            let saved = self.saved_configs.remove(uri);
+
+            // The settings after the close are the file on disk: the same ones the lints were
+            // made with when the last save (or the open) read exactly that.
+            if saved.is_none() || saved != self.config_on_disk(Path::new(uri.path())) {
+                self.forget_lints();
+            }
+
             self.rebuild();
 
             return Ok(());

@@ -11,36 +11,42 @@ librt :: #library,system "rt"; @native(external)
 
 using Posix_Types :: #import "internal/bindings/posix/types";
 
-#if CPU == .X64 || ARCHITECTURE == .X86 {
-    MAP_32BIT :: 0x40; // Only give out 32-bit addresses.
-} else #if CPU == .ARM64 {
+#if CPU == .ARM64 {
     // AArch64 specific definitions, should be in sync with arch/arm64/include/uapi/asm/mman.h.
     PROT_BTI :: 0x10;
     PROT_MTE :: 0x20;
-} else #if ARCHITECTURE == .POWERPC64 {
+}
+
+#if ARCHITECTURE == .POWERPC64 {
     // The following definitions basically come from the kernel headers. But the kernel header is not
     // namespace clean.
     PROT_SAO :: 0x10;
+    MAP_DENYWRITE :: 0x00800; // ETXTBSY
+    MAP_LOCKED :: 0x00080; // Lock the mapping.
+    MAP_NORESERVE :: 0x00040; // Don't check for reservations.
+    // Flags for `mlockall`.
+    MCL_CURRENT :: 0x2000;
+    // Lock all additions to address space.
+    MCL_FUTURE :: 0x4000;
+    // Lock all pages that are faulted in.
+    MCL_ONFAULT :: 0x8000;
+} else {
+    MAP_DENYWRITE :: 0x00800; // ETXTBSY.
+    MAP_LOCKED :: 0x02000; // Lock the mapping.
+    MAP_NORESERVE :: 0x04000; // Don't check for reservations.
+    MCL_CURRENT :: 1; // Lock all currently mapped pages.
+    // Lock all additions to address space.
+    MCL_FUTURE :: 2;
+    // Lock all pages that are faulted in.
+    MCL_ONFAULT :: 4;
+}
+
+#if CPU == .X64 || ARCHITECTURE == .X86 {
+    MAP_32BIT :: 0x40; // Only give out 32-bit addresses.
 }
 
 MAP_GROWSDOWN :: 0x00100; // Stack-like segment.
-
-#if ARCHITECTURE == .POWERPC64 {
-    MAP_DENYWRITE :: 0x00800; // ETXTBSY
-} else {
-    MAP_DENYWRITE :: 0x00800; // ETXTBSY.
-}
-
 MAP_EXECUTABLE :: 0x01000; // Mark it as an executable.
-
-#if ARCHITECTURE == .POWERPC64 {
-    MAP_LOCKED :: 0x00080; // Lock the mapping.
-    MAP_NORESERVE :: 0x00040; // Don't check for reservations.
-} else {
-    MAP_LOCKED :: 0x02000; // Lock the mapping.
-    MAP_NORESERVE :: 0x04000; // Don't check for reservations.
-}
-
 MAP_POPULATE :: 0x08000; // Populate (prefault) pagetables.
 MAP_NONBLOCK :: 0x10000; // Do not block on IO.
 MAP_STACK :: 0x20000; // Allocation is for a stack.
@@ -49,16 +55,6 @@ MAP_HUGETLB :: 0x40000; // Create huge page mapping.
 MAP_SYNC :: 0x80000;
 // [MAP_FIXED] but do not unmap underlying mapping.
 MAP_FIXED_NOREPLACE :: 0x100000;
-
-#if ARCHITECTURE == .POWERPC64 {
-    // Flags for `mlockall`.
-    MCL_CURRENT :: 0x2000;
-    // Lock all additions to address space.
-    MCL_FUTURE :: 0x4000;
-    // Lock all pages that are faulted in.
-    MCL_ONFAULT :: 0x8000;
-}
-
 // Protections are chosen from these bits, OR'd together. The implementation does not necessarily
 // support [PROT_EXEC] or [PROT_WRITE] without `PROT_READ`. The only guarantees are that no writing
 // will be allowed without [PROT_WRITE] and no access will be allowed for [PROT_NONE].
@@ -120,15 +116,6 @@ POSIX_MADV_RANDOM :: 1; // Expect random page references.
 POSIX_MADV_SEQUENTIAL :: 2; // Expect sequential page references.
 POSIX_MADV_WILLNEED :: 3; // Will need these pages.
 POSIX_MADV_DONTNEED :: 4; // Don't need these pages.
-
-#if !(ARCHITECTURE == .POWERPC64) {
-    MCL_CURRENT :: 1; // Lock all currently mapped pages.
-    // Lock all additions to address space.
-    MCL_FUTURE :: 2;
-    // Lock all pages that are faulted in.
-    MCL_ONFAULT :: 4;
-}
-
 // Flags for mremap.
 MREMAP_MAYMOVE :: 1;
 MREMAP_FIXED :: 2;
@@ -164,31 +151,7 @@ M_ARENA_MAX :: -8;
     alloca :: (__size: u32) -> *void #c_call #foreign libc;
     // Allocate SIZE bytes on a page boundary. The storage cannot be freed.
     valloc :: (__size: u32) -> *void #c_call #foreign libc;
-} else {
-    // Re-allocate the previously allocated block in PTR, making the new block large enough for NMEMB
-    // elements of SIZE bytes each. `__attribute_malloc__` is not used, because if reallocarray returns
-    // the same pointer that was passed to it, aliasing needs to be allowed between objects pointed by
-    // the old and new pointers.
-    reallocarray :: (__ptr: *void, __nmemb: u64, __size: u64) -> *void #c_call #foreign libc;
-    alloca :: (__size: u64) -> *void #c_call #foreign libc;
-    // Allocate SIZE bytes on a page boundary. The storage cannot be freed.
-    valloc :: (__size: u64) -> *void #c_call #foreign libc;
-}
-
-memfd_create :: (__name: *u8, __flags: u32) -> s32 #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
     mlock2 :: (__addr: *void, __length: u32, __flags: u32) -> s32 #c_call #foreign libc;
-} else {
-    mlock2 :: (__addr: *void, __length: u64, __flags: u32) -> s32 #c_call #foreign libc;
-}
-
-pkey_alloc :: (__flags: u32, __access_rights: u32) -> s32 #c_call #foreign libc;
-pkey_set :: (__key: s32, __access_rights: u32) -> s32 #c_call #foreign libc;
-pkey_get :: (__key: s32) -> s32 #c_call #foreign libc;
-pkey_free :: (__key: s32) -> s32 #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
     pkey_mprotect :: (__addr: *void, __len: u32, __prot: s32, __pkey: s32) -> s32 #c_call #foreign libc;
     mmap :: (__addr: *void, __len: u32, __prot: s32, __flags: s32, __fd: s32, __offset: s64) -> *void #c_call #foreign libc "mmap64";
     mmap64 :: (__addr: *void, __len: u32, __prot: s32, __flags: s32, __fd: s32, __offset: s64) -> *void #c_call #foreign libc;
@@ -213,7 +176,52 @@ pkey_free :: (__key: s32) -> s32 #c_call #foreign libc;
     mlock :: (__addr: *void, __len: u32) -> s32 #c_call #foreign libc;
     // Unlock whole pages previously mapped by the range [ADDR,ADDR+LEN).
     munlock :: (__addr: *void, __len: u32) -> s32 #c_call #foreign libc;
+    // mincore returns the memory residency status of the pages in the current process's address space
+    // specified by [start, start + len). The status is returned in a vector of bytes. The least
+    // significant bit of each byte is 1 if the referenced page is in memory, otherwise it is zero.
+    mincore :: (__start: *void, __len: u32, __vec: *u8) -> s32 #c_call #foreign libc;
+    // Remap pages mapped by the range [ADDR,ADDR+`OLD_LEN`) to new length `NEW_LEN`. If
+    // [MREMAP_MAYMOVE] is set in FLAGS the returned address may differ from ADDR. If [MREMAP_FIXED] is
+    // set in FLAGS the function takes another parameter which is a fixed address at which the block
+    // resides after a successful call.
+    mremap :: (__addr: *void, __old_len: u32, __new_len: u32, __flags: s32, varargs_0: ..Any) -> *void #c_call #foreign libc;
+    // Remap arbitrary pages of a shared backing store within an existing VMA.
+    remap_file_pages :: (__start: *void, __size: u32, __prot: s32, __pgoff: u32, __flags: s32) -> s32 #c_call #foreign libc;
+    process_madvise :: (__pid_fd: s32, __iov: *iovec, __count: u32, __advice: s32, __flags: u32) -> s32 #c_call #foreign libc;
+    // Allocate SIZE bytes allocated to ALIGNMENT bytes.
+    memalign :: (__alignment: u32, __size: u32) -> *void #c_call #foreign libc;
+    // Equivalent to valloc(minimum-page-that-holds(n)), that is, round up `__size` to nearest pagesize.
+    pvalloc :: (__size: u32) -> *void #c_call #foreign libc;
+
+    // SVID2/XPG mallinfo2 structure which can handle allocations bigger than 4GB.
+    mallinfo2 :: struct {
+        arena: u32 #align 4; // non-mmapped space allocated from system
+        ordblks: u32; // number of free chunks
+        smblks: u32; // number of fastbin blocks
+        hblks: u32; // number of mmapped regions
+        hblkhd: u32; // space in mmapped regions
+        usmblks: u32; // always 0, preserved for backwards compatibility
+        fsmblks: u32; // space available in freed fastbin blocks
+        uordblks: u32; // total allocated space
+        fordblks: u32; // total free space
+        keepcost: u32; // top-most, releasable (via [malloc_trim]) space
+    }
+
+    // Release all but `__pad` bytes of freed top-most memory back to the system. Return 1 if
+    // successful, else 0.
+    malloc_trim :: (__pad: u32) -> s32 #c_call #foreign libc;
+    // Report the number of usable allocated bytes associated with allocated chunk `__ptr`.
+    malloc_usable_size :: (__ptr: *void) -> u32 #c_call #foreign libc;
 } else {
+    // Re-allocate the previously allocated block in PTR, making the new block large enough for NMEMB
+    // elements of SIZE bytes each. `__attribute_malloc__` is not used, because if reallocarray returns
+    // the same pointer that was passed to it, aliasing needs to be allowed between objects pointed by
+    // the old and new pointers.
+    reallocarray :: (__ptr: *void, __nmemb: u64, __size: u64) -> *void #c_call #foreign libc;
+    alloca :: (__size: u64) -> *void #c_call #foreign libc;
+    // Allocate SIZE bytes on a page boundary. The storage cannot be freed.
+    valloc :: (__size: u64) -> *void #c_call #foreign libc;
+    mlock2 :: (__addr: *void, __length: u64, __flags: u32) -> s32 #c_call #foreign libc;
     pkey_mprotect :: (__addr: *void, __len: u64, __prot: s32, __pkey: s32) -> s32 #c_call #foreign libc;
     mmap :: (__addr: *void, __len: u64, __prot: s32, __flags: s32, __fd: s32, __offset: s64) -> *void #c_call #foreign libc;
     mmap64 :: (__addr: *void, __len: u64, __prot: s32, __flags: s32, __fd: s32, __offset: s64) -> *void #c_call #foreign libc;
@@ -238,27 +246,6 @@ pkey_free :: (__key: s32) -> s32 #c_call #foreign libc;
     mlock :: (__addr: *void, __len: u64) -> s32 #c_call #foreign libc;
     // Unlock whole pages previously mapped by the range [ADDR,ADDR+LEN).
     munlock :: (__addr: *void, __len: u64) -> s32 #c_call #foreign libc;
-}
-
-// Cause all currently mapped pages of the process to be memory resident until unlocked by a call to
-// the `munlockall`, until the process exits, or until the process calls `execve`.
-mlockall :: (__flags: s32) -> s32 #c_call #foreign libc;
-// All currently mapped pages of the process' address space become unlocked.
-munlockall :: () -> s32 #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // mincore returns the memory residency status of the pages in the current process's address space
-    // specified by [start, start + len). The status is returned in a vector of bytes. The least
-    // significant bit of each byte is 1 if the referenced page is in memory, otherwise it is zero.
-    mincore :: (__start: *void, __len: u32, __vec: *u8) -> s32 #c_call #foreign libc;
-    // Remap pages mapped by the range [ADDR,ADDR+`OLD_LEN`) to new length `NEW_LEN`. If
-    // [MREMAP_MAYMOVE] is set in FLAGS the returned address may differ from ADDR. If [MREMAP_FIXED] is
-    // set in FLAGS the function takes another parameter which is a fixed address at which the block
-    // resides after a successful call.
-    mremap :: (__addr: *void, __old_len: u32, __new_len: u32, __flags: s32, varargs_0: ..Any) -> *void #c_call #foreign libc;
-    // Remap arbitrary pages of a shared backing store within an existing VMA.
-    remap_file_pages :: (__start: *void, __size: u32, __prot: s32, __pgoff: u32, __flags: s32) -> s32 #c_call #foreign libc;
-} else {
     // mincore returns the memory residency status of the pages in the current process's address space
     // specified by [start, start + len). The status is returned in a vector of bytes. The least
     // significant bit of each byte is 1 if the referenced page is in memory, otherwise it is zero.
@@ -270,32 +257,48 @@ munlockall :: () -> s32 #c_call #foreign libc;
     mremap :: (__addr: *void, __old_len: u64, __new_len: u64, __flags: s32, varargs_0: ..Any) -> *void #c_call #foreign libc;
     // Remap arbitrary pages of a shared backing store within an existing VMA.
     remap_file_pages :: (__start: *void, __size: u64, __prot: s32, __pgoff: u64, __flags: s32) -> s32 #c_call #foreign libc;
-}
-
-// Open shared memory segment.
-shm_open :: (__name: *u8, __oflag: s32, __mode: mode_t) -> s32 #c_call #foreign librt;
-// Remove shared memory segment.
-shm_unlink :: (__name: *u8) -> s32 #c_call #foreign librt;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    process_madvise :: (__pid_fd: s32, __iov: *iovec, __count: u32, __advice: s32, __flags: u32) -> s32 #c_call #foreign libc;
-} else {
     process_madvise :: (__pid_fd: s32, __iov: *iovec, __count: u64, __advice: s32, __flags: u32) -> s64 #c_call #foreign libc;
-}
-
-process_mrelease :: (pidfd: s32, flags: u32) -> s32 #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // Allocate SIZE bytes allocated to ALIGNMENT bytes.
-    memalign :: (__alignment: u32, __size: u32) -> *void #c_call #foreign libc;
-    // Equivalent to valloc(minimum-page-that-holds(n)), that is, round up `__size` to nearest pagesize.
-    pvalloc :: (__size: u32) -> *void #c_call #foreign libc;
-} else {
     // Allocate SIZE bytes allocated to ALIGNMENT bytes.
     memalign :: (__alignment: u64, __size: u64) -> *void #c_call #foreign libc;
     // Equivalent to valloc(minimum-page-that-holds(n)), that is, round up `__size` to nearest pagesize.
     pvalloc :: (__size: u64) -> *void #c_call #foreign libc;
+
+    // SVID2/XPG mallinfo2 structure which can handle allocations bigger than 4GB.
+    mallinfo2 :: struct {
+        arena: u64 #align 8; // non-mmapped space allocated from system
+        ordblks: u64; // number of free chunks
+        smblks: u64; // number of fastbin blocks
+        hblks: u64; // number of mmapped regions
+        hblkhd: u64; // space in mmapped regions
+        usmblks: u64; // always 0, preserved for backwards compatibility
+        fsmblks: u64; // space available in freed fastbin blocks
+        uordblks: u64; // total allocated space
+        fordblks: u64; // total free space
+        keepcost: u64; // top-most, releasable (via [malloc_trim]) space
+    }
+
+    // Release all but `__pad` bytes of freed top-most memory back to the system. Return 1 if
+    // successful, else 0.
+    malloc_trim :: (__pad: u64) -> s32 #c_call #foreign libc;
+    // Report the number of usable allocated bytes associated with allocated chunk `__ptr`.
+    malloc_usable_size :: (__ptr: *void) -> u64 #c_call #foreign libc;
 }
+
+memfd_create :: (__name: *u8, __flags: u32) -> s32 #c_call #foreign libc;
+pkey_alloc :: (__flags: u32, __access_rights: u32) -> s32 #c_call #foreign libc;
+pkey_set :: (__key: s32, __access_rights: u32) -> s32 #c_call #foreign libc;
+pkey_get :: (__key: s32) -> s32 #c_call #foreign libc;
+pkey_free :: (__key: s32) -> s32 #c_call #foreign libc;
+// Cause all currently mapped pages of the process to be memory resident until unlocked by a call to
+// the `munlockall`, until the process exits, or until the process calls `execve`.
+mlockall :: (__flags: s32) -> s32 #c_call #foreign libc;
+// All currently mapped pages of the process' address space become unlocked.
+munlockall :: () -> s32 #c_call #foreign libc;
+// Open shared memory segment.
+shm_open :: (__name: *u8, __oflag: s32, __mode: mode_t) -> s32 #c_call #foreign librt;
+// Remove shared memory segment.
+shm_unlink :: (__name: *u8) -> s32 #c_call #foreign librt;
+process_mrelease :: (pidfd: s32, flags: u32) -> s32 #c_call #foreign libc;
 
 // SVID2/XPG mallinfo structure
 mallinfo :: struct {
@@ -311,66 +314,19 @@ mallinfo :: struct {
     keepcost: s32; // top-most, releasable (via [malloc_trim]) space
 }
 
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // SVID2/XPG mallinfo2 structure which can handle allocations bigger than 4GB.
-    mallinfo2 :: struct {
-        arena: u32 #align 4; // non-mmapped space allocated from system
-        ordblks: u32; // number of free chunks
-        smblks: u32; // number of fastbin blocks
-        hblks: u32; // number of mmapped regions
-        hblkhd: u32; // space in mmapped regions
-        usmblks: u32; // always 0, preserved for backwards compatibility
-        fsmblks: u32; // space available in freed fastbin blocks
-        uordblks: u32; // total allocated space
-        fordblks: u32; // total free space
-        keepcost: u32; // top-most, releasable (via [malloc_trim]) space
-    }
-} else {
-    // SVID2/XPG mallinfo2 structure which can handle allocations bigger than 4GB.
-    mallinfo2 :: struct {
-        arena: u64 #align 8; // non-mmapped space allocated from system
-        ordblks: u64; // number of free chunks
-        smblks: u64; // number of fastbin blocks
-        hblks: u64; // number of mmapped regions
-        hblkhd: u64; // space in mmapped regions
-        usmblks: u64; // always 0, preserved for backwards compatibility
-        fsmblks: u64; // space available in freed fastbin blocks
-        uordblks: u64; // total allocated space
-        fordblks: u64; // total free space
-        keepcost: u64; // top-most, releasable (via [malloc_trim]) space
-    }
-}
-
 // Returns a copy of the updated current mallinfo.
 mallinfo_ :: () -> mallinfo #c_call #foreign libc "mallinfo";
 // Returns a copy of the updated current mallinfo.
 mallinfo2_ :: () -> mallinfo2 #c_call #foreign libc "mallinfo2";
 // General SVID/XPG interface to tunable parameters.
 mallopt :: (__param: s32, __val: s32) -> s32 #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // Release all but `__pad` bytes of freed top-most memory back to the system. Return 1 if
-    // successful, else 0.
-    malloc_trim :: (__pad: u32) -> s32 #c_call #foreign libc;
-    // Report the number of usable allocated bytes associated with allocated chunk `__ptr`.
-    malloc_usable_size :: (__ptr: *void) -> u32 #c_call #foreign libc;
-} else {
-    // Release all but `__pad` bytes of freed top-most memory back to the system. Return 1 if
-    // successful, else 0.
-    malloc_trim :: (__pad: u64) -> s32 #c_call #foreign libc;
-    // Report the number of usable allocated bytes associated with allocated chunk `__ptr`.
-    malloc_usable_size :: (__ptr: *void) -> u64 #c_call #foreign libc;
-}
-
 // Prints brief summary statistics on stderr.
 malloc_stats :: () -> void #c_call #foreign libc;
 // Output information about state of allocator to stream FP.
 malloc_info :: (__options: s32, __fp: *FILE) -> s32 #c_call #foreign libc;
 
 #scope_file
-#if CPU == .ARM64 {
-    #import "Basic";
-}
+#import "Basic";
 
 #assert(size_of(mallinfo) == 40);
 #assert(align_of(mallinfo) == 4);
@@ -388,14 +344,6 @@ malloc_info :: (__options: s32, __fp: *FILE) -> s32 #c_call #foreign libc;
 #if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
     #assert(size_of(mallinfo2) == 40);
     #assert(align_of(mallinfo2) == 4);
-} else {
-    #assert(size_of(mallinfo2) == 80);
-    #assert(align_of(mallinfo2) == 8);
-}
-
-#assert(offset_of(mallinfo2, "arena") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
     #assert(offset_of(mallinfo2, "ordblks") == 4);
     #assert(offset_of(mallinfo2, "smblks") == 8);
     #assert(offset_of(mallinfo2, "hblks") == 12);
@@ -406,6 +354,8 @@ malloc_info :: (__options: s32, __fp: *FILE) -> s32 #c_call #foreign libc;
     #assert(offset_of(mallinfo2, "fordblks") == 32);
     #assert(offset_of(mallinfo2, "keepcost") == 36);
 } else {
+    #assert(size_of(mallinfo2) == 80);
+    #assert(align_of(mallinfo2) == 8);
     #assert(offset_of(mallinfo2, "ordblks") == 8);
     #assert(offset_of(mallinfo2, "smblks") == 16);
     #assert(offset_of(mallinfo2, "hblks") == 24);
@@ -416,3 +366,5 @@ malloc_info :: (__options: s32, __fp: *FILE) -> s32 #c_call #foreign libc;
     #assert(offset_of(mallinfo2, "fordblks") == 64);
     #assert(offset_of(mallinfo2, "keepcost") == 72);
 }
+
+#assert(offset_of(mallinfo2, "arena") == 0);

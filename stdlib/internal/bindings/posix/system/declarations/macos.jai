@@ -805,6 +805,71 @@ CTL_DEBUG_MAXID :: 20;
     EFL_SET :: 0x00000002;
     EFL_USER_SET :: EFL_IF;
     EFL_USER_CLEAR :: EFL_IOPL | EFL_NT | EFL_RF;
+    SHMLBA :: 4096; // `[XSI]` Segment low boundary address multiple
+    TARGET_CPU_X86_64 :: 1;
+    TARGET_CPU_ARM64 :: 0x0;
+    TARGET_ABI_USES_IOS_VALUES :: 0;
+    DTRACE_INVOP_PUSHL_EBP :: 1;
+    DTRACE_INVOP_POPL_EBP :: 2;
+    DTRACE_INVOP_LEAVE :: 3;
+
+    xsw_usage :: struct {
+        xsu_total: u64 #align 8;
+        xsu_avail: u64;
+        xsu_used: u64;
+        xsu_pagesize: u32;
+        xsu_encrypted: u32;
+    }
+
+    statfs64 :: struct {
+        f_bsize: u32 #align 8; // fundamental file system block size
+        f_iosize: s32; // optimal transfer block size
+        f_blocks: u64; // total data blocks in file system
+        f_bfree: u64; // free blocks in fs
+        f_bavail: u64; // free blocks avail to non-superuser
+        f_files: u64; // total file nodes in file system
+        f_ffree: u64; // free file nodes in fs
+        f_fsid: fsid_t; // file system id
+        f_owner: uid_t; // user that mounted the filesystem
+        f_type: u32; // type of filesystem
+        f_flags: u32; // copy of mount exported flags
+        f_fssubtype: u32; // fs sub-type (flavor)
+        f_fstypename: [16] u8; // fs type name
+        f_mntonname: [1024] u8; // directory on which mounted
+        f_mntfromname: [1024] u8; // mounted filesystem
+        f_flags_ext: u32; // extended flags
+        f_reserved: [7] u32; // For future use
+    }
+
+    fstatfs :: (unknown0: s32, unknown1: *statfs) -> s32 #c_call #foreign libc "fstatfs$INODE64";
+    fstatfs64 :: (unknown0: s32, unknown1: *statfs64) -> s32 #c_call #foreign libc;
+    getfsstat :: (unknown0: *statfs, unknown1: s32, unknown2: s32) -> s32 #c_call #foreign libc "getfsstat$INODE64";
+    getfsstat64 :: (unknown0: *statfs64, unknown1: s32, unknown2: s32) -> s32 #c_call #foreign libc;
+    getmntinfo :: (unknown0: **statfs, unknown1: s32) -> s32 #c_call #foreign libc "getmntinfo$INODE64";
+    getmntinfo_r_np :: (unknown0: **statfs, unknown1: s32) -> s32 #c_call #foreign libc "getmntinfo_r_np$INODE64";
+    getmntinfo64 :: (unknown0: **statfs64, unknown1: s32) -> s32 #c_call #foreign libc;
+    statfs_ :: (unknown0: *u8, unknown1: *statfs) -> s32 #c_call #foreign libc "statfs$INODE64";
+    statfs64_ :: (unknown0: *u8, unknown1: *statfs64) -> s32 #c_call #foreign libc "statfs64";
+} else {
+    SHMLBA :: 16 * 1024; // `[XSI]` Segment low boundary address multiple
+    TARGET_CPU_X86_64 :: 0x0;
+    TARGET_CPU_ARM64 :: 1;
+    TARGET_ABI_USES_IOS_VALUES :: 1;
+    DTRACE_INVOP_B :: 6;
+
+    xsw_usage :: struct {
+        xsu_total: u64 #align 8;
+        xsu_avail: u64;
+        xsu_used: u64;
+        xsu_pagesize: u32;
+        xsu_encrypted: s32;
+    }
+
+    fstatfs :: (unknown0: s32, unknown1: *statfs) -> s32 #c_call #foreign libc;
+    getfsstat :: (unknown0: *statfs, unknown1: s32, unknown2: s32) -> s32 #c_call #foreign libc;
+    getmntinfo :: (unknown0: **statfs, unknown1: s32) -> s32 #c_call #foreign libc;
+    getmntinfo_r_np :: (unknown0: **statfs, unknown1: s32) -> s32 #c_call #foreign libc;
+    statfs_ :: (unknown0: *u8, unknown1: *statfs) -> s32 #c_call #foreign libc "statfs";
 }
 
 _SYS_NAMELEN :: 256;
@@ -2419,13 +2484,6 @@ SEM_A :: 0x80; // alter permission
 SEM_R :: 0x100; // read permission
 SHM_RDONLY :: 0x1000; // `[XSI]` Attach read-only (else read-write)
 SHM_RND :: 0x2000; // `[XSI]` Round attach address to SHMLBA
-
-#if CPU == .X64 {
-    SHMLBA :: 4096; // `[XSI]` Segment low boundary address multiple
-} else {
-    SHMLBA :: 16 * 1024; // `[XSI]` Segment low boundary address multiple
-}
-
 // "official" access mode definitions; somewhat braindead since you have to specify (`SHM_*` >> 3)
 // for group and (`SHM_*` >> 6) for world permissions
 SHM_R :: IPC_R;
@@ -2438,38 +2496,14 @@ TARGET_RT_BIG_ENDIAN :: 0x0;
 TARGET_RT_64_BIT :: 1;
 TARGET_RT_MAC_CFM :: 0x0;
 TARGET_RT_MAC_MACHO :: 1;
-
-#if CPU == .X64 {
-    TARGET_CPU_X86_64 :: 1;
-} else {
-    TARGET_CPU_ARM64 :: 1;
-}
-
 TARGET_CPU_PPC :: 0x0;
 TARGET_CPU_PPC64 :: 0x0;
 TARGET_CPU_68K :: 0x0;
 TARGET_CPU_X86 :: 0x0;
-
-#if !(CPU == .X64) {
-    TARGET_CPU_X86_64 :: 0x0;
-}
-
 TARGET_CPU_ARM :: 0x0;
-
-#if CPU == .X64 {
-    TARGET_CPU_ARM64 :: 0x0;
-}
-
 TARGET_CPU_MIPS :: 0x0;
 TARGET_CPU_SPARC :: 0x0;
 TARGET_CPU_ALPHA :: 0x0;
-
-#if CPU == .X64 {
-    TARGET_ABI_USES_IOS_VALUES :: 0;
-} else {
-    TARGET_ABI_USES_IOS_VALUES :: 1;
-}
-
 // Definitions
 //
 // ioctl description --------------------------------------- DKIOCEJECT eject media DKIOCSYNCHRONIZE
@@ -3132,20 +3166,8 @@ DTRACEMNR_HELPER :: "dtracehelper"; // node for helpers
 DTRACEMNRN_DTRACE :: 0x0; // minor for DTrace ops
 DTRACEMNRN_HELPER :: 1; // minor for helpers
 DTRACEMNRN_CLONE :: 2; // first clone minor
-
-#if CPU == .X64 {
-    DTRACE_INVOP_PUSHL_EBP :: 1;
-    DTRACE_INVOP_POPL_EBP :: 2;
-    DTRACE_INVOP_LEAVE :: 3;
-}
-
 DTRACE_INVOP_NOP :: 4;
 DTRACE_INVOP_RET :: 5;
-
-#if !(CPU == .X64) {
-    DTRACE_INVOP_B :: 6;
-}
-
 _PATH_LOG :: "/var/run/syslog";
 // priorities/facilities are encoded into a single 32-bit quantity, where the bottom 3 bits are the
 // priority (0-7) and the top 28 bits are the facility (0-big number). Both the priorities and the
@@ -3411,24 +3433,6 @@ kinfo_proc :: struct {
     kp_eproc: eproc;
 }
 
-#if CPU == .X64 {
-    xsw_usage :: struct {
-        xsu_total: u64 #align 8;
-        xsu_avail: u64;
-        xsu_used: u64;
-        xsu_pagesize: u32;
-        xsu_encrypted: u32;
-    }
-} else {
-    xsw_usage :: struct {
-        xsu_total: u64 #align 8;
-        xsu_avail: u64;
-        xsu_used: u64;
-        xsu_pagesize: u32;
-        xsu_encrypted: s32;
-    }
-}
-
 // Load average structure. Use of `fixpt_t` assume <sys/types.h> in scope. XXX perhaps we should
 // protect `fixpt_t`, and define it here (or discard it)
 loadavg :: struct {
@@ -3450,28 +3454,6 @@ utsname :: struct {
 }
 
 uname :: (unknown0: *utsname) -> s32 #c_call #foreign libc;
-
-#if CPU == .X64 {
-    statfs64 :: struct {
-        f_bsize: u32 #align 8; // fundamental file system block size
-        f_iosize: s32; // optimal transfer block size
-        f_blocks: u64; // total data blocks in file system
-        f_bfree: u64; // free blocks in fs
-        f_bavail: u64; // free blocks avail to non-superuser
-        f_files: u64; // total file nodes in file system
-        f_ffree: u64; // free file nodes in fs
-        f_fsid: fsid_t; // file system id
-        f_owner: uid_t; // user that mounted the filesystem
-        f_type: u32; // type of filesystem
-        f_flags: u32; // copy of mount exported flags
-        f_fssubtype: u32; // fs sub-type (flavor)
-        f_fstypename: [16] u8; // fs type name
-        f_mntonname: [1024] u8; // directory on which mounted
-        f_mntfromname: [1024] u8; // mounted filesystem
-        f_flags_ext: u32; // extended flags
-        f_reserved: [7] u32; // For future use
-    }
-}
 
 statfs :: struct {
     f_bsize: u32 #align 8; // fundamental file system block size
@@ -3557,38 +3539,9 @@ fhandle :: struct {
 
 fhandle_t :: fhandle;
 fhopen :: (unknown0: *fhandle, unknown1: s32) -> s32 #c_call #foreign libc;
-
-#if CPU == .X64 {
-    fstatfs :: (unknown0: s32, unknown1: *statfs) -> s32 #c_call #foreign libc "fstatfs$INODE64";
-    fstatfs64 :: (unknown0: s32, unknown1: *statfs64) -> s32 #c_call #foreign libc;
-} else {
-    fstatfs :: (unknown0: s32, unknown1: *statfs) -> s32 #c_call #foreign libc;
-}
-
 getfh :: (unknown0: *u8, unknown1: *fhandle_t) -> s32 #c_call #foreign libc;
-
-#if CPU == .X64 {
-    getfsstat :: (unknown0: *statfs, unknown1: s32, unknown2: s32) -> s32 #c_call #foreign libc "getfsstat$INODE64";
-    getfsstat64 :: (unknown0: *statfs64, unknown1: s32, unknown2: s32) -> s32 #c_call #foreign libc;
-    getmntinfo :: (unknown0: **statfs, unknown1: s32) -> s32 #c_call #foreign libc "getmntinfo$INODE64";
-    getmntinfo_r_np :: (unknown0: **statfs, unknown1: s32) -> s32 #c_call #foreign libc "getmntinfo_r_np$INODE64";
-    getmntinfo64 :: (unknown0: **statfs64, unknown1: s32) -> s32 #c_call #foreign libc;
-} else {
-    getfsstat :: (unknown0: *statfs, unknown1: s32, unknown2: s32) -> s32 #c_call #foreign libc;
-    getmntinfo :: (unknown0: **statfs, unknown1: s32) -> s32 #c_call #foreign libc;
-    getmntinfo_r_np :: (unknown0: **statfs, unknown1: s32) -> s32 #c_call #foreign libc;
-}
-
 mount_ :: (unknown0: *u8, unknown1: *u8, unknown2: s32, unknown3: *void) -> s32 #c_call #foreign libc "mount";
 fmount :: (unknown0: *u8, unknown1: s32, unknown2: s32, unknown3: *void) -> s32 #c_call #foreign libc;
-
-#if CPU == .X64 {
-    statfs_ :: (unknown0: *u8, unknown1: *statfs) -> s32 #c_call #foreign libc "statfs$INODE64";
-    statfs64_ :: (unknown0: *u8, unknown1: *statfs64) -> s32 #c_call #foreign libc "statfs64";
-} else {
-    statfs_ :: (unknown0: *u8, unknown1: *statfs) -> s32 #c_call #foreign libc "statfs";
-}
-
 unmount :: (unknown0: *u8, unknown1: s32) -> s32 #c_call #foreign libc;
 funmount :: (unknown0: s32, unknown1: s32) -> s32 #c_call #foreign libc;
 getvfsbyname :: (unknown0: *u8, unknown1: *vfsconf) -> s32 #c_call #foreign libc;
@@ -5384,9 +5337,7 @@ dif_instr_t :: enum u32 {
 dt_node :: struct {} // Native incomplete type; pointers only.
 
 #scope_file
-#if !(CPU == .X64) {
-    #import "Basic";
-}
+#import "Basic";
 
 #assert(size_of(ctlname) == 16);
 #assert(align_of(ctlname) == 8);

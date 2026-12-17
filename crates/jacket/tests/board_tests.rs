@@ -72,9 +72,9 @@ fn tests_run_on_a_cortex_m33_board_and_report_through_semihosting() {
 #[test]
 fn a_board_skips_the_golden_tests_it_cannot_run_and_checks_the_compile_fail_ones() {
     let jacket = PathBuf::from(env!("CARGO_BIN_EXE_jacket"));
+    let _ = toolchain::paired_jaic(&jacket);
 
-    if toolchain::jaic_beside(&jacket).is_none()
-        || toolchain::optional("qemu-system-aarch64").is_none()
+    if toolchain::optional("qemu-system-aarch64").is_none()
         || !toolchain::buildable("aarch64-none-elf")
     {
         return;
@@ -123,9 +123,9 @@ fn a_board_skips_the_golden_tests_it_cannot_run_and_checks_the_compile_fail_ones
 /// program needs them (a Cortex-M core), builtins for the board's triple (`jacket toolchain add`).
 fn tests_run_on_a_board(board: &str, triple: &str, qemu: &str, builtins: bool) {
     let jacket = PathBuf::from(env!("CARGO_BIN_EXE_jacket"));
+    let _ = toolchain::paired_jaic(&jacket);
 
-    if toolchain::jaic_beside(&jacket).is_none()
-        || toolchain::optional(qemu).is_none()
+    if toolchain::optional(qemu).is_none()
         || !(if builtins {
             toolchain::buildable_with_builtins(triple)
         } else {

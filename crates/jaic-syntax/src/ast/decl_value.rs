@@ -68,6 +68,7 @@ impl DeclValue {
     /// let target = PlatformTarget {
     ///     os: "LINUX",
     ///     cpu: "X64",
+    ///     architecture: "X64",
     /// };
     /// let file = parse_file_for_target(FileId(0), &"N :: 1 + 2;".into(), target).unwrap();
     /// let StmtKind::Decl(decl) = &file.stmts[0].kind else {

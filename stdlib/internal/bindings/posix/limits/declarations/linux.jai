@@ -110,8 +110,43 @@ SEM_VALUE_MAX :: 2147483647;
 
 #if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
     SSIZE_MAX :: S32_MAX;
+    INT_FAST16_MIN :: -2147483647 - 1;
+    INT_FAST32_MIN :: -2147483647 - 1;
+    INT_FAST16_MAX :: 2147483647;
+    INT_FAST32_MAX :: 2147483647;
+    UINT_FAST16_MAX :: cast(u32) (0xffffffff);
+    UINT_FAST32_MAX :: cast(u32) (0xffffffff);
+    INTPTR_MIN :: -2147483647 - 1;
+    INTPTR_MAX :: 2147483647;
+    UINTPTR_MAX :: cast(u32) (0xffffffff);
+    PTRDIFF_MIN :: -2147483647 - 1;
+    PTRDIFF_MAX :: 2147483647;
+    SIZE_MAX :: cast(u32) (0xffffffff);
+    LONG_BIT :: 32;
+    int_fast16_t :: s32;
+    int_fast32_t :: s32;
+    uint_fast16_t :: u32;
+    uint_fast32_t :: u32;
 } else {
     SSIZE_MAX :: S64_MAX;
+    INT_FAST16_MIN :: -9223372036854775807 - 1;
+    INT_FAST32_MIN :: -9223372036854775807 - 1;
+    INT_FAST16_MAX :: 9223372036854775807;
+    INT_FAST32_MAX :: 9223372036854775807;
+    UINT_FAST16_MAX :: cast(u64) (0xffffffffffffffff);
+    UINT_FAST32_MAX :: cast(u64) (0xffffffffffffffff);
+    INTPTR_MIN :: -9223372036854775807 - 1;
+    INTPTR_MAX :: 9223372036854775807;
+    UINTPTR_MAX :: cast(u64) (0xffffffffffffffff);
+    PTRDIFF_MIN :: -9223372036854775807 - 1;
+    PTRDIFF_MAX :: 9223372036854775807;
+    SIZE_MAX :: cast(u64) (0xffffffffffffffff);
+    // Safe assumption.
+    LONG_BIT :: 64;
+    int_fast16_t :: s64;
+    int_fast32_t :: s64;
+    uint_fast16_t :: u64;
+    uint_fast32_t :: u64;
 }
 
 // Minimum of signed integral types.
@@ -146,76 +181,22 @@ UINT_LEAST32_MAX :: cast(u32) (0xffffffff);
 UINT_LEAST64_MAX :: cast(u64) (0xffffffffffffffff);
 // Minimum of fast signed integral types having a minimum size.
 INT_FAST8_MIN :: -128;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    INT_FAST16_MIN :: -2147483647 - 1;
-    INT_FAST32_MIN :: -2147483647 - 1;
-} else {
-    INT_FAST16_MIN :: -9223372036854775807 - 1;
-    INT_FAST32_MIN :: -9223372036854775807 - 1;
-}
-
 INT_FAST64_MIN :: -9223372036854775808;
 // Maximum of fast signed integral types having a minimum size.
 INT_FAST8_MAX :: 127;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    INT_FAST16_MAX :: 2147483647;
-    INT_FAST32_MAX :: 2147483647;
-} else {
-    INT_FAST16_MAX :: 9223372036854775807;
-    INT_FAST32_MAX :: 9223372036854775807;
-}
-
 INT_FAST64_MAX :: 9223372036854775807;
 // Maximum of fast unsigned integral types having a minimum size.
 UINT_FAST8_MAX :: 255;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    UINT_FAST16_MAX :: cast(u32) (0xffffffff);
-    UINT_FAST32_MAX :: cast(u32) (0xffffffff);
-} else {
-    UINT_FAST16_MAX :: cast(u64) (0xffffffffffffffff);
-    UINT_FAST32_MAX :: cast(u64) (0xffffffffffffffff);
-}
-
 UINT_FAST64_MAX :: cast(u64) (0xffffffffffffffff);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    INTPTR_MIN :: -2147483647 - 1;
-    INTPTR_MAX :: 2147483647;
-    UINTPTR_MAX :: cast(u32) (0xffffffff);
-} else {
-    INTPTR_MIN :: -9223372036854775807 - 1;
-    INTPTR_MAX :: 9223372036854775807;
-    UINTPTR_MAX :: cast(u64) (0xffffffffffffffff);
-}
-
 // Minimum for largest signed integral type.
 INTMAX_MIN :: -9223372036854775808;
 // Maximum for largest signed integral type.
 INTMAX_MAX :: 9223372036854775807;
 // Maximum for largest unsigned integral type.
 UINTMAX_MAX :: cast(u64) (0xffffffffffffffff);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    PTRDIFF_MIN :: -2147483647 - 1;
-    PTRDIFF_MAX :: 2147483647;
-} else {
-    PTRDIFF_MIN :: -9223372036854775807 - 1;
-    PTRDIFF_MAX :: 9223372036854775807;
-}
-
 // Limits of `sig_atomic_t`.
 SIG_ATOMIC_MIN :: -2147483647 - 1;
 SIG_ATOMIC_MAX :: 2147483647;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    SIZE_MAX :: cast(u32) (0xffffffff);
-} else {
-    SIZE_MAX :: cast(u64) (0xffffffffffffffff);
-}
-
 // These constants might also be defined in <wchar.h>.
 WCHAR_MIN :: __WCHAR_MIN;
 
@@ -329,14 +310,6 @@ NL_TEXTMAX :: S32_MAX;
 // Default process priority.
 NZERO :: 20;
 WORD_BIT :: 32;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    LONG_BIT :: 32;
-} else {
-    // Safe assumption.
-    LONG_BIT :: 64;
-}
-
 int_least8_t :: s8;
 int_least16_t :: s16;
 int_least32_t :: s32;
@@ -346,31 +319,11 @@ uint_least16_t :: u16;
 uint_least32_t :: u32;
 uint_least64_t :: u64;
 int_fast8_t :: s8;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    int_fast16_t :: s32;
-    int_fast32_t :: s32;
-} else {
-    int_fast16_t :: s64;
-    int_fast32_t :: s64;
-}
-
 int_fast64_t :: s64;
 uint_fast8_t :: u8;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    uint_fast16_t :: u32;
-    uint_fast32_t :: u32;
-} else {
-    uint_fast16_t :: u64;
-    uint_fast32_t :: u64;
-}
-
 uint_fast64_t :: u64;
 intmax_t :: s64;
 uintmax_t :: u64;
 
 #scope_file
-#if CPU == .ARM64 {
-    #import "Basic";
-}
+#import "Basic";

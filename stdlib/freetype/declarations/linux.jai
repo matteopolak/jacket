@@ -53,21 +53,2884 @@ FT_LONG_MAX :: S64_MAX;
 
 #if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
     FT_ULONG_MAX :: cast(u32) (0xffffffff);
+    FT_SIZEOF_LONG :: 32 / FT_CHAR_BIT;
+    ptrdiff_t :: s32;
+
+    // A structure used to describe a given memory manager to FreeType~2.
+    //
+    // - user: A generic typeless pointer for user data.
+    //
+    // - alloc: A pointer type to an allocation function.
+    //
+    // - free: A pointer type to an memory freeing function.
+    //
+    // - realloc: A pointer type to a reallocation function.
+    FT_MemoryRec_ :: struct {
+        user: *void #align 4;
+        alloc: FT_Alloc_Func;
+        free: FT_Free_Func;
+        realloc: FT_Realloc_Func;
+    }
+
+    // - functype: `FT_Alloc_Func`
+    //
+    // A function used to allocate `size` bytes from `memory`.
+    //
+    // - memory: A handle to the source memory manager.
+    //
+    // - size: The size in bytes to allocate.
+    //
+    // Returns Address of new memory block. 0~in case of failure.
+    FT_Alloc_Func :: #type (memory: FT_Memory, size: s32) -> *void #c_call;
+    // - functype: `FT_Realloc_Func`
+    //
+    // A function used to re-allocate a given block of memory.
+    //
+    // - memory: A handle to the source memory manager.
+    //
+    // - cur_size: The block's current size in bytes.
+    //
+    // - new_size: The block's requested new size.
+    //
+    // - block: The block's current address.
+    //
+    // Returns New block address. 0~in case of memory shortage.
+    //
+    // **Note:** In case of error, the old block must still be available.
+    FT_Realloc_Func :: #type (memory: FT_Memory, cur_size: s32, new_size: s32, block: *void) -> *void #c_call;
+
+    // A structure used to describe an input stream.
+    //
+    // - base: For memory-based streams, this is the address of the first stream byte in memory. This
+    //   field should always be set to `NULL` for disk-based streams.
+    //
+    // - size: The stream size in bytes.
+    //
+    // ```c
+    //     In case of compressed streams where the size is unknown before
+    //     actually doing the decompression, the value is set to 0x7FFFFFFF.
+    //     (Note that this size value can occur for normal streams also; it is
+    //     thus just a hint.)
+    // ```
+    //
+    // - pos: The current position within the stream.
+    //
+    // - descriptor: This field is a union that can hold an integer or a pointer. It is used by stream
+    //   implementations to store file descriptors or `FILE*` pointers.
+    //
+    // - pathname: This field is completely ignored by FreeType. However, it is often useful during
+    //   debugging to use it to store the stream's filename (where available).
+    //
+    // - read: The stream's input function.
+    //
+    // - close: The stream's close function.
+    //
+    // - memory: The memory manager to use to preload frames. This is set internally by FreeType and
+    //   shouldn't be touched by stream implementations.
+    //
+    // - cursor: This field is set and used internally by FreeType when parsing frames. In particular,
+    //   the `FT_GET_XXX` macros use this instead of the `pos` field.
+    //
+    // - limit: This field is set and used internally by FreeType when parsing frames.
+    FT_StreamRec_ :: struct {
+        base: *u8 #align 4;
+        size: u32;
+        pos: u32;
+        descriptor: FT_StreamDesc;
+        pathname: FT_StreamDesc;
+        read: FT_Stream_IoFunc;
+        close: FT_Stream_CloseFunc;
+        memory: FT_Memory;
+        cursor: *u8;
+        limit: *u8;
+    }
+
+    // A union type used to store either a long or a pointer. This is used to store a file descriptor or
+    // a `FILE*` in an input stream.
+    FT_StreamDesc_ :: union {
+        value: s32 #align 4;
+        pointer: *void;
+    }
+
+    // - functype: `FT_Stream_IoFunc`
+    //
+    // A function used to seek and read data from a given input stream.
+    //
+    // - stream: A handle to the source stream.
+    //
+    // - offset: The offset from the start of the stream to seek to.
+    //
+    // - buffer: The address of the read buffer.
+    //
+    // - count: The number of bytes to read from the stream.
+    //
+    // Returns If count >~0, return the number of bytes effectively read by the stream (after seeking to
+    // `offset`). If count ==~0, return the status of the seek operation (non-zero indicates an error).
+    FT_Stream_IoFunc :: #type (stream: FT_Stream, offset: u32, buffer: *u8, count: u32) -> u32 #c_call;
+    // The type `FT_Pos` is used to store vectorial coordinates. Depending on the context, these can
+    // represent distances in integer font units, or 16.16, or 26.6 fixed-point pixel coordinates.
+    FT_Pos :: s32;
+
+    // A simple structure used to store a 2D vector; coordinates are of the [FT_Pos] type.
+    //
+    // - x: The horizontal coordinate.
+    // - y: The vertical coordinate.
+    FT_Vector_ :: struct {
+        x: FT_Pos #align 4;
+        y: FT_Pos;
+    }
+
+    // A structure used to hold an outline's bounding box, i.e., the coordinates of its extrema in the
+    // horizontal and vertical directions.
+    //
+    // - xMin: The horizontal minimum (left-most).
+    //
+    // - yMin: The vertical minimum (bottom-most).
+    //
+    // - xMax: The horizontal maximum (right-most).
+    //
+    // - yMax: The vertical maximum (top-most).
+    //
+    // **Note:** The bounding box is specified with the coordinates of the lower left and the upper
+    // right corner. In PostScript, those values are often called (llx,lly) and (urx,ury), respectively.
+    //
+    // If `yMin` is negative, this value gives the glyph's descender. Otherwise, the glyph doesn't
+    // descend below the baseline. Similarly, if `ymax` is positive, this value gives the glyph's
+    // ascender.
+    //
+    // `xMin` gives the horizontal distance from the glyph's origin to the left edge of the glyph's
+    // bounding box. If `xMin` is negative, the glyph extends to the left of the origin.
+    FT_BBox_ :: struct {
+        xMin: FT_Pos #align 4;
+        yMin: FT_Pos;
+        xMax: FT_Pos;
+        yMax: FT_Pos;
+    }
+
+    // A structure used to describe a bitmap or pixmap to the raster. Note that we now manage pixmaps of
+    // various depths through the `pixel_mode` field.
+    //
+    // - rows: The number of bitmap rows.
+    //
+    // - width: The number of pixels in bitmap row.
+    //
+    // - pitch: The pitch's absolute value is the number of bytes taken by one bitmap row, including
+    //   padding. However, the pitch is positive when the bitmap has a 'down' flow, and negative when it
+    //   has an 'up' flow. In all cases, the pitch is an offset to add to a bitmap pointer in order to
+    //   go down one row.
+    //
+    // ```text
+    //     Note that 'padding' means the alignment of a bitmap to a byte
+    //     border, and FreeType functions normally align to the smallest
+    //     possible integer value.
+    //
+    //     For the B/W rasterizer, `pitch` is always an even number.
+    //
+    //     To change the pitch of a bitmap (say, to make it a multiple of 4),
+    //     use @FT_Bitmap_Convert.  Alternatively, you might use callback
+    //     functions to directly render to the application's surface; see the
+    //     file `example2.cpp` in the tutorial for a demonstration.
+    // ```
+    //
+    // - buffer: A typeless pointer to the bitmap buffer. This value should be aligned on 32-bit
+    //   boundaries in most cases.
+    //
+    // - num_grays: This field is only used with `FT_PIXEL_MODE_GRAY`; it gives the number of gray
+    //   levels used in the bitmap.
+    //
+    // - pixel_mode: The pixel mode, i.e., how pixel bits are stored. See [FT_Pixel_Mode] for possible
+    //   values.
+    //
+    // - palette_mode: This field is intended for paletted pixel modes; it indicates how the palette is
+    //   stored. Not used currently.
+    //
+    // - palette: A typeless pointer to the bitmap palette; this field is intended for paletted pixel
+    //   modes. Not used currently.
+    //
+    // **Note:** `width` and `rows` refer to the *physical* size of the bitmap, not the *logical* one.
+    // For example, if [FT_Pixel_Mode] is set to `FT_PIXEL_MODE_LCD`, the logical width is a just a
+    // third of the physical one.
+    //
+    // An empty bitmap with a NULL `buffer` is valid, with `rows` and/or `pitch` also set to 0. Such
+    // bitmaps might be produced while rendering empty or degenerate outlines.
+    FT_Bitmap_ :: struct {
+        rows: u32 #align 4;
+        width: u32;
+        pitch: s32;
+        buffer: *u8;
+        num_grays: u16;
+        pixel_mode: u8;
+        palette_mode: u8;
+        palette: *void;
+    }
+
+    // This structure is used to describe an outline to the scan-line converter.
+    //
+    // - n_contours: The number of contours in the outline.
+    //
+    // - n_points: The number of points in the outline.
+    //
+    // - points: A pointer to an array of `n_points` [FT_Vector] elements, giving the outline's point
+    //   coordinates.
+    //
+    // - tags: A pointer to an array of `n_points` chars, giving each outline point's type.
+    //
+    // ```text
+    //     If bit~0 is unset, the point is 'off' the curve, i.e., a Bezier
+    //     control point, while it is 'on' if set.
+    //
+    //     Bit~1 is meaningful for 'off' points only.  If set, it indicates a
+    //     third-order Bezier arc control point; and a second-order control
+    //     point if unset.
+    //
+    //     If bit~2 is set, bits 5-7 contain the drop-out mode (as defined in
+    //     the OpenType specification; the value is the same as the argument to
+    //     the 'SCANTYPE' instruction).
+    //
+    //     Bits 3 and~4 are reserved for internal purposes.
+    // ```
+    //
+    // - contours: An array of `n_contours` shorts, giving the end point of each contour within the
+    //   outline. For example, the first contour is defined by the points '0' to `contours[0]`, the
+    //   second one is defined by the points `contours[0]+1` to `contours[1]`, etc.
+    //
+    // - flags: A set of bit flags used to characterize the outline and give hints to the scan-converter
+    //   and hinter on how to convert/grid-fit it. See `FT_OUTLINE_XXX`.
+    //
+    // **Note:** The B/W rasterizer only checks bit~2 in the `tags` array for the first point of each
+    // contour. The drop-out mode as given with [FT_OUTLINE_IGNORE_DROPOUTS],
+    // [FT_OUTLINE_SMART_DROPOUTS], and [FT_OUTLINE_INCLUDE_STUBS] in `flags` is then overridden.
+    FT_Outline_ :: struct {
+        n_contours: u16 #align 4; // number of contours in glyph
+        n_points: u16; // number of points in the glyph
+        points: *FT_Vector; // the outline's points
+        tags: *u8; // the points flags
+        contours: *u16; // the contour end points
+        flags: s32; // outline masks
+    }
+
+    // A structure to hold various function pointers used during outline decomposition in order to emit
+    // segments, conic, and cubic Beziers.
+    //
+    // - move_to: The 'move to' emitter.
+    //
+    // - line_to: The segment emitter.
+    //
+    // - conic_to: The second-order Bezier arc emitter.
+    //
+    // - cubic_to: The third-order Bezier arc emitter.
+    //
+    // - shift: The shift that is applied to coordinates before they are sent to the emitter.
+    //
+    // - delta: The delta that is applied to coordinates before they are sent to the emitter, but after
+    //   the shift.
+    //
+    // **Note:** The point coordinates sent to the emitters are the transformed version of the original
+    // coordinates (this is important for high accuracy during scan-conversion). The transformation is
+    // simple:
+    //
+    // ```text
+    //     x' = (x << shift) - delta
+    //     y' = (y << shift) - delta
+    // ```
+    //
+    // Set the values of `shift` and `delta` to~0 to get the original point coordinates.
+    FT_Outline_Funcs_ :: struct {
+        move_to: FT_Outline_MoveToFunc #align 4;
+        line_to: FT_Outline_LineToFunc;
+        conic_to: FT_Outline_ConicToFunc;
+        cubic_to: FT_Outline_CubicToFunc;
+        shift: s32;
+        delta: FT_Pos;
+    }
+
+    // A structure to hold the parameters used by a raster's render function, passed as an argument to
+    // `FT_Outline_Render`.
+    //
+    // - target: The target bitmap.
+    //
+    // - source: A pointer to the source glyph image (e.g., an [FT_Outline]).
+    //
+    // - flags: The rendering flags.
+    //
+    // - gray_spans: The gray span drawing callback.
+    //
+    // - black_spans: Unused.
+    //
+    // - bit_test: Unused.
+    //
+    // - bit_set: Unused.
+    //
+    // - user: User-supplied data that is passed to each drawing callback.
+    //
+    // - clip_box: An optional span clipping box expressed in _integer_ pixels (not in 26.6 fixed-point
+    //   units).
+    //
+    // **Note:** The [FT_RASTER_FLAG_AA] bit flag must be set in the `flags` to generate an anti-aliased
+    // glyph bitmap, otherwise a monochrome bitmap is generated. The `target` should have appropriate
+    // pixel mode and its dimensions define the clipping region.
+    //
+    // If both [FT_RASTER_FLAG_AA] and [FT_RASTER_FLAG_DIRECT] bit flags are set in `flags`, the raster
+    // calls an [FT_SpanFunc] callback `gray_spans` with `user` data as an argument ignoring `target`.
+    // This allows direct composition over a pre-existing user surface to perform the span drawing and
+    // composition. To optionally clip the spans, set the [FT_RASTER_FLAG_CLIP] flag and `clip_box`. The
+    // monochrome raster does not support the direct mode.
+    //
+    // The gray-level rasterizer always uses 256 gray levels. If you want fewer gray levels, you have to
+    // use [FT_RASTER_FLAG_DIRECT] and reduce the levels in the callback function.
+    FT_Raster_Params_ :: struct {
+        target: *FT_Bitmap #align 4;
+        source: *void;
+        flags: s32;
+        gray_spans: FT_SpanFunc;
+        black_spans: FT_SpanFunc; // unused
+        bit_test: FT_Raster_BitTest_Func; // unused
+        bit_set: FT_Raster_BitSet_Func; // unused
+        user: *void;
+        clip_box: FT_BBox;
+    }
+
+    // - functype: `FT_Raster_ResetFunc`
+    //
+    // FreeType used to provide an area of memory called the 'render pool' available to all registered
+    // rasterizers. This was not thread safe, however, and now FreeType never allocates this pool.
+    //
+    // This function is called after a new raster object is created.
+    //
+    // - raster: A handle to the new raster object.
+    //
+    // - pool_base: Previously, the address in memory of the render pool. Set this to `NULL`.
+    //
+    // - pool_size: Previously, the size in bytes of the render pool. Set this to 0.
+    //
+    // **Note:** Rasterizers should rely on dynamic or stack allocation if they want to (a handle to the
+    // memory allocator is passed to the rasterizer constructor).
+    FT_Raster_ResetFunc :: #type (raster: FT_Raster, pool_base: *u8, pool_size: u32) -> void #c_call;
+    // - functype: `FT_Raster_SetModeFunc`
+    //
+    // This function is a generic facility to change modes or attributes in a given raster. This can be
+    // used for debugging purposes, or simply to allow implementation-specific 'features' in a given
+    // raster module.
+    //
+    // - raster: A handle to the new raster object.
+    //
+    // - mode: A 4-byte tag used to name the mode or property.
+    //
+    // - args: A pointer to the new mode/property to use.
+    FT_Raster_SetModeFunc :: #type (raster: FT_Raster, mode: u32, args: *void) -> s32 #c_call;
+
+    // A structure used to describe a given raster class to the library.
+    //
+    // - glyph_format: The supported glyph format for this raster.
+    //
+    // - raster_new: The raster constructor.
+    //
+    // - raster_reset: Used to reset the render pool within the raster.
+    //
+    // - raster_render: A function to render a glyph into a given bitmap.
+    //
+    // - raster_done: The raster destructor.
+    FT_Raster_Funcs_ :: struct {
+        glyph_format: FT_Glyph_Format #align 4;
+        raster_new: FT_Raster_NewFunc;
+        raster_reset: FT_Raster_ResetFunc;
+        raster_set_mode: FT_Raster_SetModeFunc;
+        raster_render: FT_Raster_RenderFunc;
+        raster_done: FT_Raster_DoneFunc;
+    }
+
+    // A typedef for signed long.
+    FT_Long :: s32;
+    // A typedef for unsigned long.
+    FT_ULong :: u32;
+    // A signed 26.6 fixed-point type used for vectorial pixel coordinates.
+    FT_F26Dot6 :: s32;
+    // This type is used to store 16.16 fixed-point values, like scaling values or matrix coefficients.
+    FT_Fixed :: s32;
+    // This is equivalent to the ANSI~C `size_t` type, i.e., the largest _unsigned_ integer type used to
+    // express a file size or position, or a memory block size.
+    FT_Offset :: u32;
+
+    // A simple structure used to store a 2x2 matrix. Coefficients are in 16.16 fixed-point format. The
+    // computation performed is:
+    //
+    // ```text
+    //     x' = x*xx + y*xy
+    //     y' = x*yx + y*yy
+    // ```
+    //
+    // - xx: Matrix coefficient.
+    //
+    // - xy: Matrix coefficient.
+    //
+    // - yx: Matrix coefficient.
+    //
+    // - yy: Matrix coefficient.
+    FT_Matrix_ :: struct {
+        _xx: FT_Fixed #align 4;
+        xy: FT_Fixed;
+        yx: FT_Fixed;
+        yy: FT_Fixed;
+    }
+
+    // Read-only binary data represented as a pointer and a length.
+    //
+    // - pointer: The data.
+    //
+    // - length: The length of the data in bytes.
+    FT_Data_ :: struct {
+        pointer: *FT_Byte #align 4;
+        length: FT_UInt;
+    }
+
+    // Client applications often need to associate their own data to a variety of FreeType core objects.
+    // For example, a text layout API might want to associate a glyph cache to a given size object.
+    //
+    // Some FreeType object contains a `generic` field, of type `FT_Generic`, which usage is left to
+    // client applications and font servers.
+    //
+    // It can be used to store a pointer to client-specific data, as well as the address of a
+    // 'finalizer' function, which will be called by FreeType when the object is destroyed (for example,
+    // the previous client example would put the address of the glyph cache destructor in the
+    // `finalizer` field).
+    //
+    // - data: A typeless pointer to any client-specified data. This field is completely ignored by the
+    //   FreeType library.
+    //
+    // - finalizer: A pointer to a 'generic finalizer' function, which will be called when the object is
+    //   destroyed. If this field is set to `NULL`, no code will be called.
+    FT_Generic_ :: struct {
+        data: *void #align 4;
+        finalizer: FT_Generic_Finalizer;
+    }
+
+    // A structure used to hold a single list element.
+    //
+    // - prev: The previous element in the list. `NULL` if first.
+    //
+    // - next: The next element in the list. `NULL` if last.
+    //
+    // - data: A typeless pointer to the listed object.
+    FT_ListNodeRec_ :: struct {
+        prev: FT_ListNode #align 4;
+        next: FT_ListNode;
+        data: *void;
+    }
+
+    // A structure used to hold a simple doubly-linked list. These are used in many parts of FreeType.
+    //
+    // - head: The head (first element) of doubly-linked list.
+    //
+    // - tail: The tail (last element) of doubly-linked list.
+    FT_ListRec_ :: struct {
+        head: FT_ListNode #align 4;
+        tail: FT_ListNode;
+    }
+
+    // A structure to model the metrics of a single glyph. The values are expressed in 26.6 fractional
+    // pixel format; if the flag [FT_LOAD_NO_SCALE] has been used while loading the glyph, values are
+    // expressed in font units instead.
+    //
+    // - width: The glyph's width.
+    //
+    // - height: The glyph's height.
+    //
+    // - horiBearingX: Left side bearing for horizontal layout.
+    //
+    // - horiBearingY: Top side bearing for horizontal layout.
+    //
+    // - horiAdvance: Advance width for horizontal layout.
+    //
+    // - vertBearingX: Left side bearing for vertical layout.
+    //
+    // - vertBearingY: Top side bearing for vertical layout. Larger positive values mean further below
+    //   the vertical glyph origin.
+    //
+    // - vertAdvance: Advance height for vertical layout. Positive values mean the glyph has a positive
+    //   advance downward.
+    //
+    // **Note:** If not disabled with [FT_LOAD_NO_HINTING], the values represent dimensions of the
+    // hinted glyph (in case hinting is applicable).
+    //
+    // Stroking a glyph with an outside border does not increase `horiAdvance` or `vertAdvance`; you
+    // have to manually adjust these values to account for the added width and height.
+    //
+    // FreeType doesn't use the 'VORG' table data for CFF fonts because it doesn't have an interface to
+    // quickly retrieve the glyph height. The y~coordinate of the vertical origin can be simply computed
+    // as `vertBearingY + height` after loading a glyph.
+    FT_Glyph_Metrics_ :: struct {
+        width: FT_Pos #align 4;
+        height: FT_Pos;
+        horiBearingX: FT_Pos;
+        horiBearingY: FT_Pos;
+        horiAdvance: FT_Pos;
+        vertBearingX: FT_Pos;
+        vertBearingY: FT_Pos;
+        vertAdvance: FT_Pos;
+    }
+
+    // This structure models the metrics of a bitmap strike (i.e., a set of glyphs for a given point
+    // size and resolution) in a bitmap font. It is used for the `available_sizes` field of [FT_Face].
+    //
+    // - height: The vertical distance, in pixels, between two consecutive baselines. It is always
+    //   positive.
+    //
+    // - width: The average width, in pixels, of all glyphs in the strike.
+    //
+    // - size: The nominal size of the strike in 26.6 fractional points. This field is not very useful.
+    //
+    // - x_ppem: The horizontal ppem (nominal width) in 26.6 fractional pixels.
+    //
+    // - y_ppem: The vertical ppem (nominal height) in 26.6 fractional pixels.
+    //
+    // **Note:** Windows FNT: The nominal size given in a FNT font is not reliable. If the driver finds
+    // it incorrect, it sets `size` to some calculated values, and `x_ppem` and `y_ppem` to the pixel
+    // width and height given in the font, respectively.
+    //
+    // TrueType embedded bitmaps: `size`, `width`, and `height` values are not contained in the bitmap
+    // strike itself. They are computed from the global font parameters.
+    FT_Bitmap_Size_ :: struct {
+        height: FT_Short #align 4;
+        width: FT_Short;
+        size: FT_Pos;
+        x_ppem: FT_Pos;
+        y_ppem: FT_Pos;
+    }
+
+    // FreeType root face class structure. A face object models a typeface in a font file.
+    //
+    // - num_faces: The number of faces in the font file. Some font formats can have multiple faces in a
+    //   single font file.
+    //
+    // - face_index: This field holds two different values. Bits 0-15 are the index of the face in the
+    //   font file (starting with value~0). They are set to~0 if there is only one face in the font
+    //   file.
+    //
+    // ```text
+    //     [Since 2.6.1] Bits 16-30 are relevant to TrueType GX and OpenType
+    //     Font Variations only, holding the named instance index for the
+    //     current face index (starting with value~1; value~0 indicates font
+    //     access without a named instance).  For non-variation fonts, bits
+    //     16-30 are ignored.  If we have the third named instance of face~4,
+    //     say, `face_index` is set to 0x00030004.
+    //
+    //     Bit 31 is always zero (that is, `face_index` is always a positive
+    //     value).
+    //
+    //     [Since 2.9] Changing the design coordinates with
+    //     @FT_Set_Var_Design_Coordinates or @FT_Set_Var_Blend_Coordinates does
+    //     not influence the named instance index value (only
+    //     @FT_Set_Named_Instance does that).
+    // ```
+    //
+    // - face_flags: A set of bit flags that give important information about the face; see
+    //   `FT_FACE_FLAG_XXX` for the details.
+    //
+    // - style_flags: The lower 16~bits contain a set of bit flags indicating the style of the face; see
+    //   `FT_STYLE_FLAG_XXX` for the details.
+    //
+    // ```text
+    //     [Since 2.6.1] Bits 16-30 hold the number of named instances
+    //     available for the current face if we have a TrueType GX or OpenType
+    //     Font Variation.  Bit 31 is always zero (that is, `style_flags` is
+    //     always a positive value).  Note that a variation font has always at
+    //     least one named instance, namely the default instance.
+    // ```
+    //
+    // - num_glyphs: The number of glyphs in the face. If the face is scalable and has sbits (see
+    //   `num_fixed_sizes`), it is set to the number of outline glyphs.
+    //
+    // For CID-keyed fonts (not in an SFNT wrapper) this value gives the highest CID used in the font.
+    //
+    // - family_name: The face's family name. This is an ASCII string, usually in English, that
+    //   describes the typeface's family (like 'Times New Roman', 'Bodoni', 'Garamond', etc). This is a
+    //   least common denominator used to list fonts. Some formats (TrueType & OpenType) provide
+    //   localized and Unicode versions of this string. Applications should use the format-specific
+    //   interface to access them. Can be `NULL` (e.g., in fonts embedded in a PDF file).
+    //
+    // In case the font doesn't provide a specific family name entry, FreeType tries to synthesize one,
+    // deriving it from other name entries.
+    //
+    // - style_name: The face's style name. This is an ASCII string, usually in English, that describes
+    //   the typeface's style (like 'Italic', 'Bold', 'Condensed', etc). Not all font formats provide a
+    //   style name, so this field is optional, and can be set to `NULL`. As for `family_name`, some
+    //   formats provide localized and Unicode versions of this string. Applications should use the
+    //   format-specific interface to access them.
+    //
+    // - num_fixed_sizes: The number of bitmap strikes in the face. Even if the face is scalable, there
+    //   might still be bitmap strikes, which are called 'sbits' in that case.
+    //
+    // - available_sizes: An array of [FT_Bitmap_Size] for all bitmap strikes in the face. It is set to
+    //   `NULL` if there is no bitmap strike.
+    //
+    // Note that FreeType tries to sanitize the strike data since they are sometimes sloppy or
+    // incorrect, but this can easily fail.
+    //
+    // - num_charmaps: The number of charmaps in the face.
+    //
+    // - charmaps: An array of the charmaps of the face.
+    //
+    // - generic: A field reserved for client uses. See the [FT_Generic] type description.
+    //
+    // - bbox: The font bounding box. Coordinates are expressed in font units (see `units_per_EM`). The
+    //   box is large enough to contain any glyph from the font. Thus, `bbox.yMax` can be seen as the
+    //   'maximum ascender', and `bbox.yMin` as the 'minimum descender'. Only relevant for scalable
+    //   formats.
+    //
+    // ```text
+    //     Note that the bounding box might be off by (at least) one pixel for
+    //     hinted fonts.  See @FT_Size_Metrics for further discussion.
+    //
+    //     Note that the bounding box does not vary in OpenType Font Variations
+    //     and should only be used in relation to the default instance.
+    // ```
+    //
+    // - units_per_EM: The number of font units per EM square for this face. This is typically 2048 for
+    //   TrueType fonts, and 1000 for Type~1 fonts. Only relevant for scalable formats.
+    //
+    // - ascender: The typographic ascender of the face, expressed in font units. For font formats not
+    //   having this information, it is set to `bbox.yMax`. Only relevant for scalable formats.
+    //
+    // - descender: The typographic descender of the face, expressed in font units. For font formats not
+    //   having this information, it is set to `bbox.yMin`. Note that this field is negative for values
+    //   below the baseline. Only relevant for scalable formats.
+    //
+    // - height: This value is the vertical distance between two consecutive baselines, expressed in
+    //   font units. It is always positive. Only relevant for scalable formats.
+    //
+    // If you want the global glyph height, use `ascender - descender`.
+    //
+    // - max_advance_width: The maximum advance width, in font units, for all glyphs in this face. This
+    //   can be used to make word wrapping computations faster. Only relevant for scalable formats.
+    //
+    // - max_advance_height: The maximum advance height, in font units, for all glyphs in this face.
+    //   This is only relevant for vertical layouts, and is set to `height` for fonts that do not
+    //   provide vertical metrics. Only relevant for scalable formats.
+    //
+    // - underline_position: The position, in font units, of the underline line for this face. It is the
+    //   center of the underlining stem. Only relevant for scalable formats.
+    //
+    // - underline_thickness: The thickness, in font units, of the underline for this face. Only
+    //   relevant for scalable formats.
+    //
+    // - glyph: The face's associated glyph slot(s).
+    //
+    // - size: The current active size for this face.
+    //
+    // - charmap: The current active charmap for this face.
+    //
+    // **Note:** Fields may be changed after a call to [FT_Attach_File] or [FT_Attach_Stream].
+    //
+    // For OpenType Font Variations, the values of the following fields can change after a call to
+    // `FT_Set_Var_Design_Coordinates` (and friends) if the font contains an 'MVAR' table: `ascender`,
+    // `descender`, `height`, `underline_position`, and `underline_thickness`.
+    //
+    // Especially for TrueType fonts see also the documentation for [FT_Size_Metrics].
+    FT_FaceRec_ :: struct {
+        num_faces: FT_Long #align 4;
+        face_index: FT_Long;
+        face_flags: FT_Long;
+        style_flags: FT_Long;
+        num_glyphs: FT_Long;
+        family_name: *FT_String;
+        style_name: *FT_String;
+        num_fixed_sizes: FT_Int;
+        available_sizes: *FT_Bitmap_Size;
+        num_charmaps: FT_Int;
+        charmaps: *FT_CharMap;
+        generic: FT_Generic;
+        // The following member variables (down to `underline_thickness`) are only relevant to scalable
+        // outlines; cf. [FT_Bitmap_Size] for bitmap fonts.
+        bbox: FT_BBox;
+        units_per_EM: FT_UShort;
+        ascender: FT_Short;
+        descender: FT_Short;
+        height: FT_Short;
+        max_advance_width: FT_Short;
+        max_advance_height: FT_Short;
+        underline_position: FT_Short;
+        underline_thickness: FT_Short;
+        glyph: FT_GlyphSlot;
+        size: FT_Size;
+        charmap: FT_CharMap;
+        // private fields, internal to FreeType
+        driver: FT_Driver;
+        memory: FT_Memory;
+        stream: FT_Stream;
+        sizes_list: FT_ListRec;
+        autohint: FT_Generic; // face-specific auto-hinter data
+        extensions: *void; // unused
+        internal: FT_Face_Internal;
+    }
+
+    // FreeType root size class structure. A size object models a face object at a given size.
+    //
+    // - face: Handle to the parent face object.
+    //
+    // - generic: A typeless pointer, unused by the FreeType library or any of its drivers. It can be
+    //   used by client applications to link their own data to each size object.
+    //
+    // - metrics: Metrics for this size object. This field is read-only.
+    FT_SizeRec_ :: struct {
+        face: FT_Face #align 4; // parent face object
+        generic: FT_Generic; // generic pointer for client uses
+        metrics: FT_Size_Metrics; // size metrics
+        internal: FT_Size_Internal;
+    }
+
+    // FreeType root glyph slot class structure. A glyph slot is a container where individual glyphs can
+    // be loaded, be they in outline or bitmap format.
+    //
+    // - library: A handle to the FreeType library instance this slot belongs to.
+    //
+    // - face: A handle to the parent face object.
+    //
+    // - next: In some cases (like some font tools), several glyph slots per face object can be a good
+    //   thing. As this is rare, the glyph slots are listed through a direct, single-linked list using
+    //   its `next` field.
+    //
+    // - glyph_index: [Since 2.10] The glyph index passed as an argument to [FT_Load_Glyph] while
+    //   initializing the glyph slot.
+    //
+    // - generic: A typeless pointer unused by the FreeType library or any of its drivers. It can be
+    //   used by client applications to link their own data to each glyph slot object.
+    //
+    // - metrics: The metrics of the last loaded glyph in the slot. The returned values depend on the
+    //   last load flags (see the [FT_Load_Glyph] API function) and can be expressed either in 26.6
+    //   fractional pixels or font units.
+    //
+    // Note that even when the glyph image is transformed, the metrics are not.
+    //
+    // - linearHoriAdvance: The advance width of the unhinted glyph. Its value is expressed in 16.16
+    //   fractional pixels, unless [FT_LOAD_LINEAR_DESIGN] is set when loading the glyph. This field can
+    //   be important to perform correct WYSIWYG layout. Only relevant for scalable glyphs.
+    //
+    // - linearVertAdvance: The advance height of the unhinted glyph. Its value is expressed in 16.16
+    //   fractional pixels, unless [FT_LOAD_LINEAR_DESIGN] is set when loading the glyph. This field can
+    //   be important to perform correct WYSIWYG layout. Only relevant for scalable glyphs.
+    //
+    // - advance: This shorthand is, depending on [FT_LOAD_IGNORE_TRANSFORM], the transformed (hinted)
+    //   advance width for the glyph, in 26.6 fractional pixel format. As specified with
+    //   [FT_LOAD_VERTICAL_LAYOUT], it uses either the `horiAdvance` or the `vertAdvance` value of
+    //   `metrics` field.
+    //
+    // - format: This field indicates the format of the image contained in the glyph slot. Typically
+    //   `FT_GLYPH_FORMAT_BITMAP`, `FT_GLYPH_FORMAT_OUTLINE`, or `FT_GLYPH_FORMAT_COMPOSITE`, but other
+    //   values are possible.
+    //
+    // - bitmap: This field is used as a bitmap descriptor. Note that the address and content of the
+    //   bitmap buffer can change between calls of [FT_Load_Glyph] and a few other functions.
+    //
+    // - bitmap_left: The bitmap's left bearing expressed in integer pixels.
+    //
+    // - bitmap_top: The bitmap's top bearing expressed in integer pixels. This is the distance from the
+    //   baseline to the top-most glyph scanline, upwards y~coordinates being **positive**.
+    //
+    // - outline: The outline descriptor for the current glyph image if its format is
+    //   `FT_GLYPH_FORMAT_OUTLINE`. Once a glyph is loaded, `outline` can be transformed, distorted,
+    //   emboldened, etc. However, it must not be freed.
+    //
+    // ```c
+    //     [Since 2.10.1] If @FT_LOAD_NO_SCALE is set, outline coordinates of
+    //     OpenType Font Variations for a selected instance are internally
+    //     handled as 26.6 fractional font units but returned as (rounded)
+    //     integers, as expected.  To get unrounded font units, don't use
+    //     @FT_LOAD_NO_SCALE but load the glyph with @FT_LOAD_NO_HINTING and
+    //     scale it, using the font's `units_per_EM` value as the ppem.
+    // ```
+    //
+    // - num_subglyphs: The number of subglyphs in a composite glyph. This field is only valid for the
+    //   composite glyph format that should normally only be loaded with the [FT_LOAD_NO_RECURSE] flag.
+    //
+    // - subglyphs: An array of subglyph descriptors for composite glyphs. There are `num_subglyphs`
+    //   elements in there. Currently internal to FreeType.
+    //
+    // - control_data: Certain font drivers can also return the control data for a given glyph image
+    //   (e.g. TrueType bytecode, Type~1 charstrings, etc.). This field is a pointer to such data; it is
+    //   currently internal to FreeType.
+    //
+    // - control_len: This is the length in bytes of the control data. Currently internal to FreeType.
+    //
+    // - other: Reserved.
+    //
+    // - lsb_delta: The difference between hinted and unhinted left side bearing while auto-hinting is
+    //   active. Zero otherwise.
+    //
+    // - rsb_delta: The difference between hinted and unhinted right side bearing while auto-hinting is
+    //   active. Zero otherwise.
+    //
+    // **Note:** If [FT_Load_Glyph] is called with default flags (see [FT_LOAD_DEFAULT]) the glyph image
+    // is loaded in the glyph slot in its native format (e.g., an outline glyph for TrueType and Type~1
+    // formats). [Since 2.9] The prospective bitmap metrics are calculated according to
+    // `FT_LOAD_TARGET_XXX` and other flags even for the outline glyph, even if [FT_LOAD_RENDER] is not
+    // set.
+    //
+    // This image can later be converted into a bitmap by calling [FT_Render_Glyph]. This function
+    // searches the current renderer for the native image's format, then invokes it.
+    //
+    // The renderer is in charge of transforming the native image through the slot's face transformation
+    // fields, then converting it into a bitmap that is returned in `slot->bitmap`.
+    //
+    // Note that `slot->bitmap_left` and `slot->bitmap_top` are also used to specify the position of the
+    // bitmap relative to the current pen position (e.g., coordinates (0,0) on the baseline). Of course,
+    // `slot->format` is also changed to `FT_GLYPH_FORMAT_BITMAP`.
+    //
+    // Here is a small pseudo code fragment that shows how to use `lsb_delta` and `rsb_delta` to do
+    // fractional positioning of glyphs:
+    //
+    // ```c
+    //     FT_GlyphSlot  slot     = face->glyph;
+    //     FT_Pos        origin_x = 0;
+    //
+    //
+    //     for all glyphs do
+    //       <load glyph with `FT_Load_Glyph'>
+    //
+    //       FT_Outline_Translate( slot->outline, origin_x & 63, 0 );
+    //
+    //       <save glyph image, or render glyph, or ...>
+    //
+    //       <compute kern between current and next glyph
+    //        and add it to `origin_x'>
+    //
+    //       origin_x += slot->advance.x;
+    //       origin_x += slot->lsb_delta - slot->rsb_delta;
+    //     endfor
+    // ```
+    //
+    // Here is another small pseudo code fragment that shows how to use `lsb_delta` and `rsb_delta` to
+    // improve integer positioning of glyphs:
+    //
+    // ```c
+    //     FT_GlyphSlot  slot           = face->glyph;
+    //     FT_Pos        origin_x       = 0;
+    //     FT_Pos        prev_rsb_delta = 0;
+    //
+    //
+    //     for all glyphs do
+    //       <compute kern between current and previous glyph
+    //        and add it to `origin_x'>
+    //
+    //       <load glyph with `FT_Load_Glyph'>
+    //
+    //       if ( prev_rsb_delta - slot->lsb_delta >  32 )
+    //         origin_x -= 64;
+    //       else if ( prev_rsb_delta - slot->lsb_delta < -31 )
+    //         origin_x += 64;
+    //
+    //       prev_rsb_delta = slot->rsb_delta;
+    //
+    //       <save glyph image, or render glyph, or ...>
+    //
+    //       origin_x += slot->advance.x;
+    //     endfor
+    // ```
+    //
+    // If you use strong auto-hinting, you **must** apply these delta values! Otherwise you will
+    // experience far too large inter-glyph spacing at small rendering sizes in most cases. Note that it
+    // doesn't harm to use the above code for other hinting modes also, since the delta values are zero
+    // then.
+    FT_GlyphSlotRec_ :: struct {
+        library: FT_Library #align 4;
+        face: FT_Face;
+        next: FT_GlyphSlot;
+        glyph_index: FT_UInt; // new in 2.10; was reserved previously
+        generic: FT_Generic;
+        metrics: FT_Glyph_Metrics;
+        linearHoriAdvance: FT_Fixed;
+        linearVertAdvance: FT_Fixed;
+        advance: FT_Vector;
+        format: FT_Glyph_Format;
+        bitmap: FT_Bitmap;
+        bitmap_left: FT_Int;
+        bitmap_top: FT_Int;
+        outline: FT_Outline;
+        num_subglyphs: FT_UInt;
+        subglyphs: FT_SubGlyph;
+        control_data: *void;
+        control_len: s32;
+        lsb_delta: FT_Pos;
+        rsb_delta: FT_Pos;
+        other: *void;
+        internal: FT_Slot_Internal;
+    }
+
+    // The base charmap structure.
+    //
+    // - face: A handle to the parent face object.
+    //
+    // - encoding: An [FT_Encoding] tag identifying the charmap. Use this with [FT_Select_Charmap].
+    //
+    // - platform_id: An ID number describing the platform for the following encoding ID. This comes
+    //   directly from the TrueType specification and gets emulated for other formats.
+    //
+    // - encoding_id: A platform-specific encoding number. This also comes from the TrueType
+    //   specification and gets emulated similarly.
+    FT_CharMapRec_ :: struct {
+        face: FT_Face #align 4;
+        encoding: FT_Encoding;
+        platform_id: FT_UShort;
+        encoding_id: FT_UShort;
+    }
+
+    // The size metrics structure gives the metrics of a size object.
+    //
+    // - x_ppem: The width of the scaled EM square in pixels, hence the term 'ppem' (pixels per EM). It
+    //   is also referred to as 'nominal width'.
+    //
+    // - y_ppem: The height of the scaled EM square in pixels, hence the term 'ppem' (pixels per EM). It
+    //   is also referred to as 'nominal height'.
+    //
+    // - x_scale: A 16.16 fractional scaling value to convert horizontal metrics from font units to 26.6
+    //   fractional pixels. Only relevant for scalable font formats.
+    //
+    // - y_scale: A 16.16 fractional scaling value to convert vertical metrics from font units to 26.6
+    //   fractional pixels. Only relevant for scalable font formats.
+    //
+    // - ascender: The ascender in 26.6 fractional pixels, rounded up to an integer value. See
+    //   [FT_FaceRec] for the details.
+    //
+    // - descender: The descender in 26.6 fractional pixels, rounded down to an integer value. See
+    //   [FT_FaceRec] for the details.
+    //
+    // - height: The height in 26.6 fractional pixels, rounded to an integer value. See [FT_FaceRec] for
+    //   the details.
+    //
+    // - max_advance: The maximum advance width in 26.6 fractional pixels, rounded to an integer value.
+    //   See [FT_FaceRec] for the details.
+    //
+    // **Note:** The scaling values, if relevant, are determined first during a size changing operation.
+    // The remaining fields are then set by the driver. For scalable formats, they are usually set to
+    // scaled values of the corresponding fields in [FT_FaceRec]. Some values like ascender or descender
+    // are rounded for historical reasons; more precise values (for outline fonts) can be derived by
+    // scaling the corresponding [FT_FaceRec] values manually, with code similar to the following.
+    //
+    // ```c
+    //     scaled_ascender = FT_MulFix( face->ascender,
+    //                                  size_metrics->y_scale );
+    // ```
+    //
+    // Note that due to glyph hinting and the selected rendering mode these values are usually not
+    // exact; consequently, they must be treated as unreliable with an error margin of at least one
+    // pixel!
+    //
+    // Indeed, the only way to get the exact metrics is to render _all_ glyphs. As this would be a
+    // definite performance hit, it is up to client applications to perform such computations.
+    //
+    // The `FT_Size_Metrics` structure is valid for bitmap fonts also.
+    //
+    // **TrueType fonts with native bytecode hinting**
+    //
+    // All applications that handle TrueType fonts with native hinting must be aware that TTFs expect
+    // different rounding of vertical font dimensions. The application has to cater for this, especially
+    // if it wants to rely on a TTF's vertical data (for example, to properly align box characters
+    // vertically).
+    //
+    // Only the application knows _in advance_ that it is going to use native hinting for TTFs!
+    // FreeType, on the other hand, selects the hinting mode not at the time of creating an [FT_Size]
+    // object but much later, namely while calling [FT_Load_Glyph].
+    //
+    // Here is some pseudo code that illustrates a possible solution.
+    //
+    // ```c
+    //     font_format = FT_Get_Font_Format( face );
+    //
+    //     if ( !strcmp( font_format, "TrueType" ) &&
+    //          do_native_bytecode_hinting         )
+    //     {
+    //       ascender  = ROUND( FT_MulFix( face->ascender,
+    //                                     size_metrics->y_scale ) );
+    //       descender = ROUND( FT_MulFix( face->descender,
+    //                                     size_metrics->y_scale ) );
+    //     }
+    //     else
+    //     {
+    //       ascender  = size_metrics->ascender;
+    //       descender = size_metrics->descender;
+    //     }
+    //
+    //     height      = size_metrics->height;
+    //     max_advance = size_metrics->max_advance;
+    // ```
+    FT_Size_Metrics_ :: struct {
+        x_ppem: FT_UShort #align 4; // horizontal pixels per EM
+        y_ppem: FT_UShort; // vertical pixels per EM
+        x_scale: FT_Fixed; // scaling values used to convert font
+        y_scale: FT_Fixed; // units to 26.6 fractional pixels
+        ascender: FT_Pos; // ascender in 26.6 frac. pixels
+        descender: FT_Pos; // descender in 26.6 frac. pixels
+        height: FT_Pos; // text height in 26.6 frac. pixels
+        max_advance: FT_Pos; // max horizontal advance, in 26.6 pixels
+    }
+
+    // A simple structure to pass more or less generic parameters to [FT_Open_Face] and
+    // [FT_Face_Properties].
+    //
+    // - tag: A four-byte identification tag.
+    //
+    // - data: A pointer to the parameter data.
+    //
+    // **Note:** The ID and function of parameters are driver-specific. See section `parameter_tags` for
+    // more information.
+    FT_Parameter_ :: struct {
+        tag: FT_ULong #align 4;
+        data: FT_Pointer;
+    }
+
+    // A structure to indicate how to open a new font file or stream. A pointer to such a structure can
+    // be used as a parameter for the functions [FT_Open_Face] and [FT_Attach_Stream].
+    //
+    // - flags: A set of bit flags indicating how to use the structure.
+    //
+    // - memory_base: The first byte of the file in memory.
+    //
+    // - memory_size: The size in bytes of the file in memory.
+    //
+    // - pathname: A pointer to an 8-bit file pathname, which must be a C~string (i.e., no null bytes
+    //   except at the very end). The pointer is not owned by FreeType.
+    //
+    // - stream: A handle to a source stream object.
+    //
+    // - driver: This field is exclusively used by [FT_Open_Face]; it simply specifies the font driver
+    //   to use for opening the face. If set to `NULL`, FreeType tries to load the face with each one of
+    //   the drivers in its list.
+    //
+    // - num_params: The number of extra parameters.
+    //
+    // - params: Extra parameters passed to the font driver when opening a new face.
+    //
+    // **Note:** The stream type is determined by the contents of `flags`:
+    //
+    // If the [FT_OPEN_MEMORY] bit is set, assume that this is a memory file of `memory_size` bytes,
+    // located at `memory_address`. The data are not copied, and the client is responsible for releasing
+    // and destroying them _after_ the corresponding call to [FT_Done_Face].
+    //
+    // Otherwise, if the [FT_OPEN_STREAM] bit is set, assume that a custom input stream `stream` is
+    // used.
+    //
+    // Otherwise, if the [FT_OPEN_PATHNAME] bit is set, assume that this is a normal file and use
+    // `pathname` to open it.
+    //
+    // If none of the above bits are set or if multiple are set at the same time, the flags are invalid
+    // and [FT_Open_Face] fails.
+    //
+    // If the [FT_OPEN_DRIVER] bit is set, [FT_Open_Face] only tries to open the file with the driver
+    // whose handler is in `driver`.
+    //
+    // If the [FT_OPEN_PARAMS] bit is set, the parameters given by `num_params` and `params` is used.
+    // They are ignored otherwise.
+    //
+    // Ideally, both the `pathname` and `params` fields should be tagged as 'const'; this is missing for
+    // API backward compatibility. In other words, applications should treat them as read-only.
+    FT_Open_Args_ :: struct {
+        flags: FT_UInt #align 4;
+        memory_base: *FT_Byte;
+        memory_size: FT_Long;
+        pathname: *FT_String;
+        stream: FT_Stream;
+        driver: FT_Module;
+        num_params: FT_Int;
+        params: *FT_Parameter;
+    }
+
+    // A structure to model a size request.
+    //
+    // - type: See [FT_Size_Request_Type].
+    //
+    // - width: The desired width, given as a 26.6 fractional point value (with 72pt = 1in).
+    //
+    // - height: The desired height, given as a 26.6 fractional point value (with 72pt = 1in).
+    //
+    // - horiResolution: The horizontal resolution (dpi, i.e., pixels per inch). If set to zero, `width`
+    //   is treated as a 26.6 fractional **pixel** value, which gets internally rounded to an integer.
+    //
+    // - vertResolution: The vertical resolution (dpi, i.e., pixels per inch). If set to zero, `height`
+    //   is treated as a 26.6 fractional **pixel** value, which gets internally rounded to an integer.
+    //
+    // **Note:** If `width` is zero, the horizontal scaling value is set equal to the vertical scaling
+    // value, and vice versa.
+    //
+    // If `type` is `FT_SIZE_REQUEST_TYPE_SCALES`, `width` and `height` are interpreted directly as
+    // 16.16 fractional scaling values, without any further modification, and both `horiResolution` and
+    // `vertResolution` are ignored.
+    FT_Size_RequestRec_ :: struct {
+        type: FT_Size_Request_Type #align 4;
+        width: FT_Long;
+        height: FT_Long;
+        horiResolution: FT_UInt;
+        vertResolution: FT_UInt;
+    }
+
+    // A structure to model a TrueType font header table. All fields follow the OpenType specification.
+    // The 64-bit timestamps are stored in two-element arrays `Created` and `Modified`, first the upper
+    // then the lower 32~bits.
+    TT_Header_ :: struct {
+        Table_Version: FT_Fixed #align 4;
+        Font_Revision: FT_Fixed;
+        CheckSum_Adjust: FT_Long;
+        Magic_Number: FT_Long;
+        Flags: FT_UShort;
+        Units_Per_EM: FT_UShort;
+        Created: [2] FT_ULong;
+        Modified: [2] FT_ULong;
+        xMin: FT_Short;
+        yMin: FT_Short;
+        xMax: FT_Short;
+        yMax: FT_Short;
+        Mac_Style: FT_UShort;
+        Lowest_Rec_PPEM: FT_UShort;
+        Font_Direction: FT_Short;
+        Index_To_Loc_Format: FT_Short;
+        Glyph_Data_Format: FT_Short;
+    }
+
+    // A structure to model a TrueType horizontal header, the 'hhea' table, as well as the corresponding
+    // horizontal metrics table, 'hmtx'.
+    //
+    // - Version: The table version.
+    //
+    // - Ascender: The font's ascender, i.e., the distance from the baseline to the top-most of all
+    //   glyph points found in the font.
+    //
+    // This value is invalid in many fonts, as it is usually set by the font designer, and often
+    // reflects only a portion of the glyphs found in the font (maybe ASCII).
+    //
+    // You should use the `sTypoAscender` field of the 'OS/2' table instead if you want the correct one.
+    //
+    // - Descender: The font's descender, i.e., the distance from the baseline to the bottom-most of all
+    //   glyph points found in the font. It is negative.
+    //
+    // This value is invalid in many fonts, as it is usually set by the font designer, and often
+    // reflects only a portion of the glyphs found in the font (maybe ASCII).
+    //
+    // You should use the `sTypoDescender` field of the 'OS/2' table instead if you want the correct
+    // one.
+    //
+    // - Line_Gap: The font's line gap, i.e., the distance to add to the ascender and descender to get
+    //   the BTB, i.e., the baseline-to-baseline distance for the font.
+    //
+    // - advance_Width_Max: This field is the maximum of all advance widths found in the font. It can be
+    //   used to compute the maximum width of an arbitrary string of text.
+    //
+    // - min_Left_Side_Bearing: The minimum left side bearing of all glyphs within the font.
+    //
+    // - min_Right_Side_Bearing: The minimum right side bearing of all glyphs within the font.
+    //
+    // - xMax_Extent: The maximum horizontal extent (i.e., the 'width' of a glyph's bounding box) for
+    //   all glyphs in the font.
+    //
+    // - caret_Slope_Rise: The rise coefficient of the cursor's slope of the cursor (slope=rise/run).
+    //
+    // - caret_Slope_Run: The run coefficient of the cursor's slope.
+    //
+    // - caret_Offset: The cursor's offset for slanted fonts.
+    //
+    // - Reserved: 8~reserved bytes.
+    //
+    // - metric_Data_Format: Always~0.
+    //
+    // - number_Of_HMetrics: Number of HMetrics entries in the 'hmtx' table -- this value can be smaller
+    //   than the total number of glyphs in the font.
+    //
+    // - long_metrics: A pointer into the 'hmtx' table.
+    //
+    // - short_metrics: A pointer into the 'hmtx' table.
+    //
+    // **Note:** For OpenType Font Variations, the values of the following fields can change after a
+    // call to `FT_Set_Var_Design_Coordinates` (and friends) if the font contains an 'MVAR' table:
+    // `caret_Slope_Rise`, `caret_Slope_Run`, and `caret_Offset`.
+    TT_HoriHeader_ :: struct {
+        Version: FT_Fixed #align 4;
+        Ascender: FT_Short;
+        Descender: FT_Short;
+        Line_Gap: FT_Short;
+        advance_Width_Max: FT_UShort; // advance width maximum
+        min_Left_Side_Bearing: FT_Short; // minimum left-sb
+        min_Right_Side_Bearing: FT_Short; // minimum right-sb
+        xMax_Extent: FT_Short; // xmax extents
+        caret_Slope_Rise: FT_Short;
+        caret_Slope_Run: FT_Short;
+        caret_Offset: FT_Short;
+        Reserved: [4] FT_Short;
+        metric_Data_Format: FT_Short;
+        number_Of_HMetrics: FT_UShort;
+        // The following fields are not defined by the OpenType specification but they are used to connect
+        // the metrics header to the relevant 'hmtx' table.
+        long_metrics: *void;
+        short_metrics: *void;
+    }
+
+    // A structure used to model a TrueType vertical header, the 'vhea' table, as well as the
+    // corresponding vertical metrics table, 'vmtx'.
+    //
+    // - Version: The table version.
+    //
+    // - Ascender: The font's ascender, i.e., the distance from the baseline to the top-most of all
+    //   glyph points found in the font.
+    //
+    // This value is invalid in many fonts, as it is usually set by the font designer, and often
+    // reflects only a portion of the glyphs found in the font (maybe ASCII).
+    //
+    // You should use the `sTypoAscender` field of the 'OS/2' table instead if you want the correct one.
+    //
+    // - Descender: The font's descender, i.e., the distance from the baseline to the bottom-most of all
+    //   glyph points found in the font. It is negative.
+    //
+    // This value is invalid in many fonts, as it is usually set by the font designer, and often
+    // reflects only a portion of the glyphs found in the font (maybe ASCII).
+    //
+    // You should use the `sTypoDescender` field of the 'OS/2' table instead if you want the correct
+    // one.
+    //
+    // - Line_Gap: The font's line gap, i.e., the distance to add to the ascender and descender to get
+    //   the BTB, i.e., the baseline-to-baseline distance for the font.
+    //
+    // - advance_Height_Max: This field is the maximum of all advance heights found in the font. It can
+    //   be used to compute the maximum height of an arbitrary string of text.
+    //
+    // - min_Top_Side_Bearing: The minimum top side bearing of all glyphs within the font.
+    //
+    // - min_Bottom_Side_Bearing: The minimum bottom side bearing of all glyphs within the font.
+    //
+    // - yMax_Extent: The maximum vertical extent (i.e., the 'height' of a glyph's bounding box) for all
+    //   glyphs in the font.
+    //
+    // - caret_Slope_Rise: The rise coefficient of the cursor's slope of the cursor (slope=rise/run).
+    //
+    // - caret_Slope_Run: The run coefficient of the cursor's slope.
+    //
+    // - caret_Offset: The cursor's offset for slanted fonts.
+    //
+    // - Reserved: 8~reserved bytes.
+    //
+    // - metric_Data_Format: Always~0.
+    //
+    // - number_Of_VMetrics: Number of VMetrics entries in the 'vmtx' table -- this value can be smaller
+    //   than the total number of glyphs in the font.
+    //
+    // - long_metrics: A pointer into the 'vmtx' table.
+    //
+    // - short_metrics: A pointer into the 'vmtx' table.
+    //
+    // **Note:** For OpenType Font Variations, the values of the following fields can change after a
+    // call to `FT_Set_Var_Design_Coordinates` (and friends) if the font contains an 'MVAR' table:
+    // `Ascender`, `Descender`, `Line_Gap`, `caret_Slope_Rise`, `caret_Slope_Run`, and `caret_Offset`.
+    TT_VertHeader_ :: struct {
+        Version: FT_Fixed #align 4;
+        Ascender: FT_Short;
+        Descender: FT_Short;
+        Line_Gap: FT_Short;
+        advance_Height_Max: FT_UShort; // advance height maximum
+        min_Top_Side_Bearing: FT_Short; // minimum top-sb
+        min_Bottom_Side_Bearing: FT_Short; // minimum bottom-sb
+        yMax_Extent: FT_Short; // ymax extents
+        caret_Slope_Rise: FT_Short;
+        caret_Slope_Run: FT_Short;
+        caret_Offset: FT_Short;
+        Reserved: [4] FT_Short;
+        metric_Data_Format: FT_Short;
+        number_Of_VMetrics: FT_UShort;
+        // The following fields are not defined by the OpenType specification but they are used to connect
+        // the metrics header to the relevant 'vmtx' table.
+        long_metrics: *void;
+        short_metrics: *void;
+    }
+
+    // A structure to model a TrueType 'OS/2' table. All fields comply to the OpenType specification.
+    //
+    // Note that we now support old Mac fonts that do not include an 'OS/2' table. In this case, the
+    // `version` field is always set to 0xFFFF.
+    //
+    // **Note:** For OpenType Font Variations, the values of the following fields can change after a
+    // call to `FT_Set_Var_Design_Coordinates` (and friends) if the font contains an 'MVAR' table:
+    // `sCapHeight`, `sTypoAscender`, `sTypoDescender`, `sTypoLineGap`, `sxHeight`, `usWinAscent`,
+    // `usWinDescent`, `yStrikeoutPosition`, `yStrikeoutSize`, `ySubscriptXOffset`, `ySubScriptXSize`,
+    // `ySubscriptYOffset`, `ySubscriptYSize`, `ySuperscriptXOffset`, `ySuperscriptXSize`,
+    // `ySuperscriptYOffset`, and `ySuperscriptYSize`.
+    //
+    // Possible values for bits in the `ulUnicodeRangeX` fields are given by the `TT_UCR_XXX` macros.
+    TT_OS2_ :: struct {
+        version: FT_UShort #align 4; // 0x0001 - more or 0xFFFF
+        xAvgCharWidth: FT_Short;
+        usWeightClass: FT_UShort;
+        usWidthClass: FT_UShort;
+        fsType: FT_UShort;
+        ySubscriptXSize: FT_Short;
+        ySubscriptYSize: FT_Short;
+        ySubscriptXOffset: FT_Short;
+        ySubscriptYOffset: FT_Short;
+        ySuperscriptXSize: FT_Short;
+        ySuperscriptYSize: FT_Short;
+        ySuperscriptXOffset: FT_Short;
+        ySuperscriptYOffset: FT_Short;
+        yStrikeoutSize: FT_Short;
+        yStrikeoutPosition: FT_Short;
+        sFamilyClass: FT_Short;
+        panose: [10] FT_Byte;
+        ulUnicodeRange1: FT_ULong; // Bits 0-31
+        ulUnicodeRange2: FT_ULong; // Bits 32-63
+        ulUnicodeRange3: FT_ULong; // Bits 64-95
+        ulUnicodeRange4: FT_ULong; // Bits 96-127
+        achVendID: [4] FT_Char;
+        fsSelection: FT_UShort;
+        usFirstCharIndex: FT_UShort;
+        usLastCharIndex: FT_UShort;
+        sTypoAscender: FT_Short;
+        sTypoDescender: FT_Short;
+        sTypoLineGap: FT_Short;
+        usWinAscent: FT_UShort;
+        usWinDescent: FT_UShort;
+        ulCodePageRange1: FT_ULong; // Bits 0-31
+        ulCodePageRange2: FT_ULong; // Bits 32-63
+        // only version 2 and higher:
+        sxHeight: FT_Short;
+        sCapHeight: FT_Short;
+        usDefaultChar: FT_UShort;
+        usBreakChar: FT_UShort;
+        usMaxContext: FT_UShort;
+        usLowerOpticalPointSize: FT_UShort; // in twips (1/20 points)
+        usUpperOpticalPointSize: FT_UShort; // in twips (1/20 points)
+    }
+
+    // A structure to model a TrueType 'post' table. All fields comply to the OpenType specification.
+    // This structure does not reference a font's PostScript glyph names; use [FT_Get_Glyph_Name] to
+    // retrieve them.
+    //
+    // **Note:** For OpenType Font Variations, the values of the following fields can change after a
+    // call to `FT_Set_Var_Design_Coordinates` (and friends) if the font contains an 'MVAR' table:
+    // `underlinePosition` and `underlineThickness`.
+    TT_Postscript_ :: struct {
+        FormatType: FT_Fixed #align 4;
+        italicAngle: FT_Fixed;
+        underlinePosition: FT_Short;
+        underlineThickness: FT_Short;
+        isFixedPitch: FT_ULong;
+        minMemType42: FT_ULong;
+        maxMemType42: FT_ULong;
+        minMemType1: FT_ULong;
+        maxMemType1: FT_ULong;
+    }
+
+    // A structure to model a TrueType 'PCLT' table. All fields comply to the OpenType specification.
+    TT_PCLT_ :: struct {
+        Version: FT_Fixed #align 4;
+        FontNumber: FT_ULong;
+        Pitch: FT_UShort;
+        xHeight: FT_UShort;
+        Style: FT_UShort;
+        TypeFamily: FT_UShort;
+        CapHeight: FT_UShort;
+        SymbolSet: FT_UShort;
+        TypeFace: [16] FT_Char;
+        CharacterComplement: [8] FT_Char;
+        FileName: [6] FT_Char;
+        StrokeWeight: FT_Char;
+        WidthType: FT_Char;
+        SerifStyle: FT_Byte;
+        Reserved: FT_Byte;
+    }
+
+    // The maximum profile ('maxp') table contains many max values, which can be used to pre-allocate
+    // arrays for speeding up glyph loading and hinting.
+    //
+    // - version: The version number.
+    //
+    // - numGlyphs: The number of glyphs in this TrueType font.
+    //
+    // - maxPoints: The maximum number of points in a non-composite TrueType glyph. See also
+    //   `maxCompositePoints`.
+    //
+    // - maxContours: The maximum number of contours in a non-composite TrueType glyph. See also
+    //   `maxCompositeContours`.
+    //
+    // - maxCompositePoints: The maximum number of points in a composite TrueType glyph. See also
+    //   `maxPoints`.
+    //
+    // - maxCompositeContours: The maximum number of contours in a composite TrueType glyph. See also
+    //   `maxContours`.
+    //
+    // - maxZones: The maximum number of zones used for glyph hinting.
+    //
+    // - maxTwilightPoints: The maximum number of points in the twilight zone used for glyph hinting.
+    //
+    // - maxStorage: The maximum number of elements in the storage area used for glyph hinting.
+    //
+    // - maxFunctionDefs: The maximum number of function definitions in the TrueType bytecode for this
+    //   font.
+    //
+    // - maxInstructionDefs: The maximum number of instruction definitions in the TrueType bytecode for
+    //   this font.
+    //
+    // - maxStackElements: The maximum number of stack elements used during bytecode interpretation.
+    //
+    // - maxSizeOfInstructions: The maximum number of TrueType opcodes used for glyph hinting.
+    //
+    // - maxComponentElements: The maximum number of simple (i.e., non-composite) glyphs in a composite
+    //   glyph.
+    //
+    // - maxComponentDepth: The maximum nesting depth of composite glyphs.
+    //
+    // **Note:** This structure is only used during font loading.
+    TT_MaxProfile_ :: struct {
+        version: FT_Fixed #align 4;
+        numGlyphs: FT_UShort;
+        maxPoints: FT_UShort;
+        maxContours: FT_UShort;
+        maxCompositePoints: FT_UShort;
+        maxCompositeContours: FT_UShort;
+        maxZones: FT_UShort;
+        maxTwilightPoints: FT_UShort;
+        maxStorage: FT_UShort;
+        maxFunctionDefs: FT_UShort;
+        maxInstructionDefs: FT_UShort;
+        maxStackElements: FT_UShort;
+        maxSizeOfInstructions: FT_UShort;
+        maxComponentElements: FT_UShort;
+        maxComponentDepth: FT_UShort;
+    }
 } else {
     FT_ULONG_MAX :: cast(u64) (0xffffffffffffffff);
+    FT_SIZEOF_LONG :: 64 / FT_CHAR_BIT;
+    ptrdiff_t :: s64;
+
+    // A structure used to describe a given memory manager to FreeType~2.
+    //
+    // - user: A generic typeless pointer for user data.
+    //
+    // - alloc: A pointer type to an allocation function.
+    //
+    // - free: A pointer type to an memory freeing function.
+    //
+    // - realloc: A pointer type to a reallocation function.
+    FT_MemoryRec_ :: struct {
+        user: *void #align 8;
+        alloc: FT_Alloc_Func;
+        free: FT_Free_Func;
+        realloc: FT_Realloc_Func;
+    }
+
+    // - functype: `FT_Alloc_Func`
+    //
+    // A function used to allocate `size` bytes from `memory`.
+    //
+    // - memory: A handle to the source memory manager.
+    //
+    // - size: The size in bytes to allocate.
+    //
+    // Returns Address of new memory block. 0~in case of failure.
+    FT_Alloc_Func :: #type (memory: FT_Memory, size: s64) -> *void #c_call;
+    // - functype: `FT_Realloc_Func`
+    //
+    // A function used to re-allocate a given block of memory.
+    //
+    // - memory: A handle to the source memory manager.
+    //
+    // - cur_size: The block's current size in bytes.
+    //
+    // - new_size: The block's requested new size.
+    //
+    // - block: The block's current address.
+    //
+    // Returns New block address. 0~in case of memory shortage.
+    //
+    // **Note:** In case of error, the old block must still be available.
+    FT_Realloc_Func :: #type (memory: FT_Memory, cur_size: s64, new_size: s64, block: *void) -> *void #c_call;
+
+    // A structure used to describe an input stream.
+    //
+    // - base: For memory-based streams, this is the address of the first stream byte in memory. This
+    //   field should always be set to `NULL` for disk-based streams.
+    //
+    // - size: The stream size in bytes.
+    //
+    // ```c
+    //     In case of compressed streams where the size is unknown before
+    //     actually doing the decompression, the value is set to 0x7FFFFFFF.
+    //     (Note that this size value can occur for normal streams also; it is
+    //     thus just a hint.)
+    // ```
+    //
+    // - pos: The current position within the stream.
+    //
+    // - descriptor: This field is a union that can hold an integer or a pointer. It is used by stream
+    //   implementations to store file descriptors or `FILE*` pointers.
+    //
+    // - pathname: This field is completely ignored by FreeType. However, it is often useful during
+    //   debugging to use it to store the stream's filename (where available).
+    //
+    // - read: The stream's input function.
+    //
+    // - close: The stream's close function.
+    //
+    // - memory: The memory manager to use to preload frames. This is set internally by FreeType and
+    //   shouldn't be touched by stream implementations.
+    //
+    // - cursor: This field is set and used internally by FreeType when parsing frames. In particular,
+    //   the `FT_GET_XXX` macros use this instead of the `pos` field.
+    //
+    // - limit: This field is set and used internally by FreeType when parsing frames.
+    FT_StreamRec_ :: struct {
+        base: *u8 #align 8;
+        size: u64;
+        pos: u64;
+        descriptor: FT_StreamDesc;
+        pathname: FT_StreamDesc;
+        read: FT_Stream_IoFunc;
+        close: FT_Stream_CloseFunc;
+        memory: FT_Memory;
+        cursor: *u8;
+        limit: *u8;
+    }
+
+    // A union type used to store either a long or a pointer. This is used to store a file descriptor or
+    // a `FILE*` in an input stream.
+    FT_StreamDesc_ :: union {
+        value: s64 #align 8;
+        pointer: *void;
+    }
+
+    // - functype: `FT_Stream_IoFunc`
+    //
+    // A function used to seek and read data from a given input stream.
+    //
+    // - stream: A handle to the source stream.
+    //
+    // - offset: The offset from the start of the stream to seek to.
+    //
+    // - buffer: The address of the read buffer.
+    //
+    // - count: The number of bytes to read from the stream.
+    //
+    // Returns If count >~0, return the number of bytes effectively read by the stream (after seeking to
+    // `offset`). If count ==~0, return the status of the seek operation (non-zero indicates an error).
+    FT_Stream_IoFunc :: #type (stream: FT_Stream, offset: u64, buffer: *u8, count: u64) -> u64 #c_call;
+    // The type `FT_Pos` is used to store vectorial coordinates. Depending on the context, these can
+    // represent distances in integer font units, or 16.16, or 26.6 fixed-point pixel coordinates.
+    FT_Pos :: s64;
+
+    // A simple structure used to store a 2D vector; coordinates are of the [FT_Pos] type.
+    //
+    // - x: The horizontal coordinate.
+    // - y: The vertical coordinate.
+    FT_Vector_ :: struct {
+        x: FT_Pos #align 8;
+        y: FT_Pos;
+    }
+
+    // A structure used to hold an outline's bounding box, i.e., the coordinates of its extrema in the
+    // horizontal and vertical directions.
+    //
+    // - xMin: The horizontal minimum (left-most).
+    //
+    // - yMin: The vertical minimum (bottom-most).
+    //
+    // - xMax: The horizontal maximum (right-most).
+    //
+    // - yMax: The vertical maximum (top-most).
+    //
+    // **Note:** The bounding box is specified with the coordinates of the lower left and the upper
+    // right corner. In PostScript, those values are often called (llx,lly) and (urx,ury), respectively.
+    //
+    // If `yMin` is negative, this value gives the glyph's descender. Otherwise, the glyph doesn't
+    // descend below the baseline. Similarly, if `ymax` is positive, this value gives the glyph's
+    // ascender.
+    //
+    // `xMin` gives the horizontal distance from the glyph's origin to the left edge of the glyph's
+    // bounding box. If `xMin` is negative, the glyph extends to the left of the origin.
+    FT_BBox_ :: struct {
+        xMin: FT_Pos #align 8;
+        yMin: FT_Pos;
+        xMax: FT_Pos;
+        yMax: FT_Pos;
+    }
+
+    // A structure used to describe a bitmap or pixmap to the raster. Note that we now manage pixmaps of
+    // various depths through the `pixel_mode` field.
+    //
+    // - rows: The number of bitmap rows.
+    //
+    // - width: The number of pixels in bitmap row.
+    //
+    // - pitch: The pitch's absolute value is the number of bytes taken by one bitmap row, including
+    //   padding. However, the pitch is positive when the bitmap has a 'down' flow, and negative when it
+    //   has an 'up' flow. In all cases, the pitch is an offset to add to a bitmap pointer in order to
+    //   go down one row.
+    //
+    // ```text
+    //     Note that 'padding' means the alignment of a bitmap to a byte
+    //     border, and FreeType functions normally align to the smallest
+    //     possible integer value.
+    //
+    //     For the B/W rasterizer, `pitch` is always an even number.
+    //
+    //     To change the pitch of a bitmap (say, to make it a multiple of 4),
+    //     use @FT_Bitmap_Convert.  Alternatively, you might use callback
+    //     functions to directly render to the application's surface; see the
+    //     file `example2.cpp` in the tutorial for a demonstration.
+    // ```
+    //
+    // - buffer: A typeless pointer to the bitmap buffer. This value should be aligned on 32-bit
+    //   boundaries in most cases.
+    //
+    // - num_grays: This field is only used with `FT_PIXEL_MODE_GRAY`; it gives the number of gray
+    //   levels used in the bitmap.
+    //
+    // - pixel_mode: The pixel mode, i.e., how pixel bits are stored. See [FT_Pixel_Mode] for possible
+    //   values.
+    //
+    // - palette_mode: This field is intended for paletted pixel modes; it indicates how the palette is
+    //   stored. Not used currently.
+    //
+    // - palette: A typeless pointer to the bitmap palette; this field is intended for paletted pixel
+    //   modes. Not used currently.
+    //
+    // **Note:** `width` and `rows` refer to the *physical* size of the bitmap, not the *logical* one.
+    // For example, if [FT_Pixel_Mode] is set to `FT_PIXEL_MODE_LCD`, the logical width is a just a
+    // third of the physical one.
+    //
+    // An empty bitmap with a NULL `buffer` is valid, with `rows` and/or `pitch` also set to 0. Such
+    // bitmaps might be produced while rendering empty or degenerate outlines.
+    FT_Bitmap_ :: struct {
+        rows: u32 #align 8;
+        width: u32;
+        pitch: s32;
+        buffer: *u8;
+        num_grays: u16;
+        pixel_mode: u8;
+        palette_mode: u8;
+        palette: *void;
+    }
+
+    // This structure is used to describe an outline to the scan-line converter.
+    //
+    // - n_contours: The number of contours in the outline.
+    //
+    // - n_points: The number of points in the outline.
+    //
+    // - points: A pointer to an array of `n_points` [FT_Vector] elements, giving the outline's point
+    //   coordinates.
+    //
+    // - tags: A pointer to an array of `n_points` chars, giving each outline point's type.
+    //
+    // ```text
+    //     If bit~0 is unset, the point is 'off' the curve, i.e., a Bezier
+    //     control point, while it is 'on' if set.
+    //
+    //     Bit~1 is meaningful for 'off' points only.  If set, it indicates a
+    //     third-order Bezier arc control point; and a second-order control
+    //     point if unset.
+    //
+    //     If bit~2 is set, bits 5-7 contain the drop-out mode (as defined in
+    //     the OpenType specification; the value is the same as the argument to
+    //     the 'SCANTYPE' instruction).
+    //
+    //     Bits 3 and~4 are reserved for internal purposes.
+    // ```
+    //
+    // - contours: An array of `n_contours` shorts, giving the end point of each contour within the
+    //   outline. For example, the first contour is defined by the points '0' to `contours[0]`, the
+    //   second one is defined by the points `contours[0]+1` to `contours[1]`, etc.
+    //
+    // - flags: A set of bit flags used to characterize the outline and give hints to the scan-converter
+    //   and hinter on how to convert/grid-fit it. See `FT_OUTLINE_XXX`.
+    //
+    // **Note:** The B/W rasterizer only checks bit~2 in the `tags` array for the first point of each
+    // contour. The drop-out mode as given with [FT_OUTLINE_IGNORE_DROPOUTS],
+    // [FT_OUTLINE_SMART_DROPOUTS], and [FT_OUTLINE_INCLUDE_STUBS] in `flags` is then overridden.
+    FT_Outline_ :: struct {
+        n_contours: u16 #align 8; // number of contours in glyph
+        n_points: u16; // number of points in the glyph
+        points: *FT_Vector; // the outline's points
+        tags: *u8; // the points flags
+        contours: *u16; // the contour end points
+        flags: s32; // outline masks
+    }
+
+    // A structure to hold various function pointers used during outline decomposition in order to emit
+    // segments, conic, and cubic Beziers.
+    //
+    // - move_to: The 'move to' emitter.
+    //
+    // - line_to: The segment emitter.
+    //
+    // - conic_to: The second-order Bezier arc emitter.
+    //
+    // - cubic_to: The third-order Bezier arc emitter.
+    //
+    // - shift: The shift that is applied to coordinates before they are sent to the emitter.
+    //
+    // - delta: The delta that is applied to coordinates before they are sent to the emitter, but after
+    //   the shift.
+    //
+    // **Note:** The point coordinates sent to the emitters are the transformed version of the original
+    // coordinates (this is important for high accuracy during scan-conversion). The transformation is
+    // simple:
+    //
+    // ```text
+    //     x' = (x << shift) - delta
+    //     y' = (y << shift) - delta
+    // ```
+    //
+    // Set the values of `shift` and `delta` to~0 to get the original point coordinates.
+    FT_Outline_Funcs_ :: struct {
+        move_to: FT_Outline_MoveToFunc #align 8;
+        line_to: FT_Outline_LineToFunc;
+        conic_to: FT_Outline_ConicToFunc;
+        cubic_to: FT_Outline_CubicToFunc;
+        shift: s32;
+        delta: FT_Pos;
+    }
+
+    // A structure to hold the parameters used by a raster's render function, passed as an argument to
+    // `FT_Outline_Render`.
+    //
+    // - target: The target bitmap.
+    //
+    // - source: A pointer to the source glyph image (e.g., an [FT_Outline]).
+    //
+    // - flags: The rendering flags.
+    //
+    // - gray_spans: The gray span drawing callback.
+    //
+    // - black_spans: Unused.
+    //
+    // - bit_test: Unused.
+    //
+    // - bit_set: Unused.
+    //
+    // - user: User-supplied data that is passed to each drawing callback.
+    //
+    // - clip_box: An optional span clipping box expressed in _integer_ pixels (not in 26.6 fixed-point
+    //   units).
+    //
+    // **Note:** The [FT_RASTER_FLAG_AA] bit flag must be set in the `flags` to generate an anti-aliased
+    // glyph bitmap, otherwise a monochrome bitmap is generated. The `target` should have appropriate
+    // pixel mode and its dimensions define the clipping region.
+    //
+    // If both [FT_RASTER_FLAG_AA] and [FT_RASTER_FLAG_DIRECT] bit flags are set in `flags`, the raster
+    // calls an [FT_SpanFunc] callback `gray_spans` with `user` data as an argument ignoring `target`.
+    // This allows direct composition over a pre-existing user surface to perform the span drawing and
+    // composition. To optionally clip the spans, set the [FT_RASTER_FLAG_CLIP] flag and `clip_box`. The
+    // monochrome raster does not support the direct mode.
+    //
+    // The gray-level rasterizer always uses 256 gray levels. If you want fewer gray levels, you have to
+    // use [FT_RASTER_FLAG_DIRECT] and reduce the levels in the callback function.
+    FT_Raster_Params_ :: struct {
+        target: *FT_Bitmap #align 8;
+        source: *void;
+        flags: s32;
+        gray_spans: FT_SpanFunc;
+        black_spans: FT_SpanFunc; // unused
+        bit_test: FT_Raster_BitTest_Func; // unused
+        bit_set: FT_Raster_BitSet_Func; // unused
+        user: *void;
+        clip_box: FT_BBox;
+    }
+
+    // - functype: `FT_Raster_ResetFunc`
+    //
+    // FreeType used to provide an area of memory called the 'render pool' available to all registered
+    // rasterizers. This was not thread safe, however, and now FreeType never allocates this pool.
+    //
+    // This function is called after a new raster object is created.
+    //
+    // - raster: A handle to the new raster object.
+    //
+    // - pool_base: Previously, the address in memory of the render pool. Set this to `NULL`.
+    //
+    // - pool_size: Previously, the size in bytes of the render pool. Set this to 0.
+    //
+    // **Note:** Rasterizers should rely on dynamic or stack allocation if they want to (a handle to the
+    // memory allocator is passed to the rasterizer constructor).
+    FT_Raster_ResetFunc :: #type (raster: FT_Raster, pool_base: *u8, pool_size: u64) -> void #c_call;
+    // - functype: `FT_Raster_SetModeFunc`
+    //
+    // This function is a generic facility to change modes or attributes in a given raster. This can be
+    // used for debugging purposes, or simply to allow implementation-specific 'features' in a given
+    // raster module.
+    //
+    // - raster: A handle to the new raster object.
+    //
+    // - mode: A 4-byte tag used to name the mode or property.
+    //
+    // - args: A pointer to the new mode/property to use.
+    FT_Raster_SetModeFunc :: #type (raster: FT_Raster, mode: u64, args: *void) -> s32 #c_call;
+
+    // A structure used to describe a given raster class to the library.
+    //
+    // - glyph_format: The supported glyph format for this raster.
+    //
+    // - raster_new: The raster constructor.
+    //
+    // - raster_reset: Used to reset the render pool within the raster.
+    //
+    // - raster_render: A function to render a glyph into a given bitmap.
+    //
+    // - raster_done: The raster destructor.
+    FT_Raster_Funcs_ :: struct {
+        glyph_format: FT_Glyph_Format #align 8;
+        raster_new: FT_Raster_NewFunc;
+        raster_reset: FT_Raster_ResetFunc;
+        raster_set_mode: FT_Raster_SetModeFunc;
+        raster_render: FT_Raster_RenderFunc;
+        raster_done: FT_Raster_DoneFunc;
+    }
+
+    // A typedef for signed long.
+    FT_Long :: s64;
+    // A typedef for unsigned long.
+    FT_ULong :: u64;
+    // A signed 26.6 fixed-point type used for vectorial pixel coordinates.
+    FT_F26Dot6 :: s64;
+    // This type is used to store 16.16 fixed-point values, like scaling values or matrix coefficients.
+    FT_Fixed :: s64;
+    // This is equivalent to the ANSI~C `size_t` type, i.e., the largest _unsigned_ integer type used to
+    // express a file size or position, or a memory block size.
+    FT_Offset :: u64;
+
+    // A simple structure used to store a 2x2 matrix. Coefficients are in 16.16 fixed-point format. The
+    // computation performed is:
+    //
+    // ```text
+    //     x' = x*xx + y*xy
+    //     y' = x*yx + y*yy
+    // ```
+    //
+    // - xx: Matrix coefficient.
+    //
+    // - xy: Matrix coefficient.
+    //
+    // - yx: Matrix coefficient.
+    //
+    // - yy: Matrix coefficient.
+    FT_Matrix_ :: struct {
+        _xx: FT_Fixed #align 8;
+        xy: FT_Fixed;
+        yx: FT_Fixed;
+        yy: FT_Fixed;
+    }
+
+    // Read-only binary data represented as a pointer and a length.
+    //
+    // - pointer: The data.
+    //
+    // - length: The length of the data in bytes.
+    FT_Data_ :: struct {
+        pointer: *FT_Byte #align 8;
+        length: FT_UInt;
+    }
+
+    // Client applications often need to associate their own data to a variety of FreeType core objects.
+    // For example, a text layout API might want to associate a glyph cache to a given size object.
+    //
+    // Some FreeType object contains a `generic` field, of type `FT_Generic`, which usage is left to
+    // client applications and font servers.
+    //
+    // It can be used to store a pointer to client-specific data, as well as the address of a
+    // 'finalizer' function, which will be called by FreeType when the object is destroyed (for example,
+    // the previous client example would put the address of the glyph cache destructor in the
+    // `finalizer` field).
+    //
+    // - data: A typeless pointer to any client-specified data. This field is completely ignored by the
+    //   FreeType library.
+    //
+    // - finalizer: A pointer to a 'generic finalizer' function, which will be called when the object is
+    //   destroyed. If this field is set to `NULL`, no code will be called.
+    FT_Generic_ :: struct {
+        data: *void #align 8;
+        finalizer: FT_Generic_Finalizer;
+    }
+
+    // A structure used to hold a single list element.
+    //
+    // - prev: The previous element in the list. `NULL` if first.
+    //
+    // - next: The next element in the list. `NULL` if last.
+    //
+    // - data: A typeless pointer to the listed object.
+    FT_ListNodeRec_ :: struct {
+        prev: FT_ListNode #align 8;
+        next: FT_ListNode;
+        data: *void;
+    }
+
+    // A structure used to hold a simple doubly-linked list. These are used in many parts of FreeType.
+    //
+    // - head: The head (first element) of doubly-linked list.
+    //
+    // - tail: The tail (last element) of doubly-linked list.
+    FT_ListRec_ :: struct {
+        head: FT_ListNode #align 8;
+        tail: FT_ListNode;
+    }
+
+    // A structure to model the metrics of a single glyph. The values are expressed in 26.6 fractional
+    // pixel format; if the flag [FT_LOAD_NO_SCALE] has been used while loading the glyph, values are
+    // expressed in font units instead.
+    //
+    // - width: The glyph's width.
+    //
+    // - height: The glyph's height.
+    //
+    // - horiBearingX: Left side bearing for horizontal layout.
+    //
+    // - horiBearingY: Top side bearing for horizontal layout.
+    //
+    // - horiAdvance: Advance width for horizontal layout.
+    //
+    // - vertBearingX: Left side bearing for vertical layout.
+    //
+    // - vertBearingY: Top side bearing for vertical layout. Larger positive values mean further below
+    //   the vertical glyph origin.
+    //
+    // - vertAdvance: Advance height for vertical layout. Positive values mean the glyph has a positive
+    //   advance downward.
+    //
+    // **Note:** If not disabled with [FT_LOAD_NO_HINTING], the values represent dimensions of the
+    // hinted glyph (in case hinting is applicable).
+    //
+    // Stroking a glyph with an outside border does not increase `horiAdvance` or `vertAdvance`; you
+    // have to manually adjust these values to account for the added width and height.
+    //
+    // FreeType doesn't use the 'VORG' table data for CFF fonts because it doesn't have an interface to
+    // quickly retrieve the glyph height. The y~coordinate of the vertical origin can be simply computed
+    // as `vertBearingY + height` after loading a glyph.
+    FT_Glyph_Metrics_ :: struct {
+        width: FT_Pos #align 8;
+        height: FT_Pos;
+        horiBearingX: FT_Pos;
+        horiBearingY: FT_Pos;
+        horiAdvance: FT_Pos;
+        vertBearingX: FT_Pos;
+        vertBearingY: FT_Pos;
+        vertAdvance: FT_Pos;
+    }
+
+    // This structure models the metrics of a bitmap strike (i.e., a set of glyphs for a given point
+    // size and resolution) in a bitmap font. It is used for the `available_sizes` field of [FT_Face].
+    //
+    // - height: The vertical distance, in pixels, between two consecutive baselines. It is always
+    //   positive.
+    //
+    // - width: The average width, in pixels, of all glyphs in the strike.
+    //
+    // - size: The nominal size of the strike in 26.6 fractional points. This field is not very useful.
+    //
+    // - x_ppem: The horizontal ppem (nominal width) in 26.6 fractional pixels.
+    //
+    // - y_ppem: The vertical ppem (nominal height) in 26.6 fractional pixels.
+    //
+    // **Note:** Windows FNT: The nominal size given in a FNT font is not reliable. If the driver finds
+    // it incorrect, it sets `size` to some calculated values, and `x_ppem` and `y_ppem` to the pixel
+    // width and height given in the font, respectively.
+    //
+    // TrueType embedded bitmaps: `size`, `width`, and `height` values are not contained in the bitmap
+    // strike itself. They are computed from the global font parameters.
+    FT_Bitmap_Size_ :: struct {
+        height: FT_Short #align 8;
+        width: FT_Short;
+        size: FT_Pos;
+        x_ppem: FT_Pos;
+        y_ppem: FT_Pos;
+    }
+
+    // FreeType root face class structure. A face object models a typeface in a font file.
+    //
+    // - num_faces: The number of faces in the font file. Some font formats can have multiple faces in a
+    //   single font file.
+    //
+    // - face_index: This field holds two different values. Bits 0-15 are the index of the face in the
+    //   font file (starting with value~0). They are set to~0 if there is only one face in the font
+    //   file.
+    //
+    // ```text
+    //     [Since 2.6.1] Bits 16-30 are relevant to TrueType GX and OpenType
+    //     Font Variations only, holding the named instance index for the
+    //     current face index (starting with value~1; value~0 indicates font
+    //     access without a named instance).  For non-variation fonts, bits
+    //     16-30 are ignored.  If we have the third named instance of face~4,
+    //     say, `face_index` is set to 0x00030004.
+    //
+    //     Bit 31 is always zero (that is, `face_index` is always a positive
+    //     value).
+    //
+    //     [Since 2.9] Changing the design coordinates with
+    //     @FT_Set_Var_Design_Coordinates or @FT_Set_Var_Blend_Coordinates does
+    //     not influence the named instance index value (only
+    //     @FT_Set_Named_Instance does that).
+    // ```
+    //
+    // - face_flags: A set of bit flags that give important information about the face; see
+    //   `FT_FACE_FLAG_XXX` for the details.
+    //
+    // - style_flags: The lower 16~bits contain a set of bit flags indicating the style of the face; see
+    //   `FT_STYLE_FLAG_XXX` for the details.
+    //
+    // ```text
+    //     [Since 2.6.1] Bits 16-30 hold the number of named instances
+    //     available for the current face if we have a TrueType GX or OpenType
+    //     Font Variation.  Bit 31 is always zero (that is, `style_flags` is
+    //     always a positive value).  Note that a variation font has always at
+    //     least one named instance, namely the default instance.
+    // ```
+    //
+    // - num_glyphs: The number of glyphs in the face. If the face is scalable and has sbits (see
+    //   `num_fixed_sizes`), it is set to the number of outline glyphs.
+    //
+    // For CID-keyed fonts (not in an SFNT wrapper) this value gives the highest CID used in the font.
+    //
+    // - family_name: The face's family name. This is an ASCII string, usually in English, that
+    //   describes the typeface's family (like 'Times New Roman', 'Bodoni', 'Garamond', etc). This is a
+    //   least common denominator used to list fonts. Some formats (TrueType & OpenType) provide
+    //   localized and Unicode versions of this string. Applications should use the format-specific
+    //   interface to access them. Can be `NULL` (e.g., in fonts embedded in a PDF file).
+    //
+    // In case the font doesn't provide a specific family name entry, FreeType tries to synthesize one,
+    // deriving it from other name entries.
+    //
+    // - style_name: The face's style name. This is an ASCII string, usually in English, that describes
+    //   the typeface's style (like 'Italic', 'Bold', 'Condensed', etc). Not all font formats provide a
+    //   style name, so this field is optional, and can be set to `NULL`. As for `family_name`, some
+    //   formats provide localized and Unicode versions of this string. Applications should use the
+    //   format-specific interface to access them.
+    //
+    // - num_fixed_sizes: The number of bitmap strikes in the face. Even if the face is scalable, there
+    //   might still be bitmap strikes, which are called 'sbits' in that case.
+    //
+    // - available_sizes: An array of [FT_Bitmap_Size] for all bitmap strikes in the face. It is set to
+    //   `NULL` if there is no bitmap strike.
+    //
+    // Note that FreeType tries to sanitize the strike data since they are sometimes sloppy or
+    // incorrect, but this can easily fail.
+    //
+    // - num_charmaps: The number of charmaps in the face.
+    //
+    // - charmaps: An array of the charmaps of the face.
+    //
+    // - generic: A field reserved for client uses. See the [FT_Generic] type description.
+    //
+    // - bbox: The font bounding box. Coordinates are expressed in font units (see `units_per_EM`). The
+    //   box is large enough to contain any glyph from the font. Thus, `bbox.yMax` can be seen as the
+    //   'maximum ascender', and `bbox.yMin` as the 'minimum descender'. Only relevant for scalable
+    //   formats.
+    //
+    // ```text
+    //     Note that the bounding box might be off by (at least) one pixel for
+    //     hinted fonts.  See @FT_Size_Metrics for further discussion.
+    //
+    //     Note that the bounding box does not vary in OpenType Font Variations
+    //     and should only be used in relation to the default instance.
+    // ```
+    //
+    // - units_per_EM: The number of font units per EM square for this face. This is typically 2048 for
+    //   TrueType fonts, and 1000 for Type~1 fonts. Only relevant for scalable formats.
+    //
+    // - ascender: The typographic ascender of the face, expressed in font units. For font formats not
+    //   having this information, it is set to `bbox.yMax`. Only relevant for scalable formats.
+    //
+    // - descender: The typographic descender of the face, expressed in font units. For font formats not
+    //   having this information, it is set to `bbox.yMin`. Note that this field is negative for values
+    //   below the baseline. Only relevant for scalable formats.
+    //
+    // - height: This value is the vertical distance between two consecutive baselines, expressed in
+    //   font units. It is always positive. Only relevant for scalable formats.
+    //
+    // If you want the global glyph height, use `ascender - descender`.
+    //
+    // - max_advance_width: The maximum advance width, in font units, for all glyphs in this face. This
+    //   can be used to make word wrapping computations faster. Only relevant for scalable formats.
+    //
+    // - max_advance_height: The maximum advance height, in font units, for all glyphs in this face.
+    //   This is only relevant for vertical layouts, and is set to `height` for fonts that do not
+    //   provide vertical metrics. Only relevant for scalable formats.
+    //
+    // - underline_position: The position, in font units, of the underline line for this face. It is the
+    //   center of the underlining stem. Only relevant for scalable formats.
+    //
+    // - underline_thickness: The thickness, in font units, of the underline for this face. Only
+    //   relevant for scalable formats.
+    //
+    // - glyph: The face's associated glyph slot(s).
+    //
+    // - size: The current active size for this face.
+    //
+    // - charmap: The current active charmap for this face.
+    //
+    // **Note:** Fields may be changed after a call to [FT_Attach_File] or [FT_Attach_Stream].
+    //
+    // For OpenType Font Variations, the values of the following fields can change after a call to
+    // `FT_Set_Var_Design_Coordinates` (and friends) if the font contains an 'MVAR' table: `ascender`,
+    // `descender`, `height`, `underline_position`, and `underline_thickness`.
+    //
+    // Especially for TrueType fonts see also the documentation for [FT_Size_Metrics].
+    FT_FaceRec_ :: struct {
+        num_faces: FT_Long #align 8;
+        face_index: FT_Long;
+        face_flags: FT_Long;
+        style_flags: FT_Long;
+        num_glyphs: FT_Long;
+        family_name: *FT_String;
+        style_name: *FT_String;
+        num_fixed_sizes: FT_Int;
+        available_sizes: *FT_Bitmap_Size;
+        num_charmaps: FT_Int;
+        charmaps: *FT_CharMap;
+        generic: FT_Generic;
+        // The following member variables (down to `underline_thickness`) are only relevant to scalable
+        // outlines; cf. [FT_Bitmap_Size] for bitmap fonts.
+        bbox: FT_BBox;
+        units_per_EM: FT_UShort;
+        ascender: FT_Short;
+        descender: FT_Short;
+        height: FT_Short;
+        max_advance_width: FT_Short;
+        max_advance_height: FT_Short;
+        underline_position: FT_Short;
+        underline_thickness: FT_Short;
+        glyph: FT_GlyphSlot;
+        size: FT_Size;
+        charmap: FT_CharMap;
+        // private fields, internal to FreeType
+        driver: FT_Driver;
+        memory: FT_Memory;
+        stream: FT_Stream;
+        sizes_list: FT_ListRec;
+        autohint: FT_Generic; // face-specific auto-hinter data
+        extensions: *void; // unused
+        internal: FT_Face_Internal;
+    }
+
+    // FreeType root size class structure. A size object models a face object at a given size.
+    //
+    // - face: Handle to the parent face object.
+    //
+    // - generic: A typeless pointer, unused by the FreeType library or any of its drivers. It can be
+    //   used by client applications to link their own data to each size object.
+    //
+    // - metrics: Metrics for this size object. This field is read-only.
+    FT_SizeRec_ :: struct {
+        face: FT_Face #align 8; // parent face object
+        generic: FT_Generic; // generic pointer for client uses
+        metrics: FT_Size_Metrics; // size metrics
+        internal: FT_Size_Internal;
+    }
+
+    // FreeType root glyph slot class structure. A glyph slot is a container where individual glyphs can
+    // be loaded, be they in outline or bitmap format.
+    //
+    // - library: A handle to the FreeType library instance this slot belongs to.
+    //
+    // - face: A handle to the parent face object.
+    //
+    // - next: In some cases (like some font tools), several glyph slots per face object can be a good
+    //   thing. As this is rare, the glyph slots are listed through a direct, single-linked list using
+    //   its `next` field.
+    //
+    // - glyph_index: [Since 2.10] The glyph index passed as an argument to [FT_Load_Glyph] while
+    //   initializing the glyph slot.
+    //
+    // - generic: A typeless pointer unused by the FreeType library or any of its drivers. It can be
+    //   used by client applications to link their own data to each glyph slot object.
+    //
+    // - metrics: The metrics of the last loaded glyph in the slot. The returned values depend on the
+    //   last load flags (see the [FT_Load_Glyph] API function) and can be expressed either in 26.6
+    //   fractional pixels or font units.
+    //
+    // Note that even when the glyph image is transformed, the metrics are not.
+    //
+    // - linearHoriAdvance: The advance width of the unhinted glyph. Its value is expressed in 16.16
+    //   fractional pixels, unless [FT_LOAD_LINEAR_DESIGN] is set when loading the glyph. This field can
+    //   be important to perform correct WYSIWYG layout. Only relevant for scalable glyphs.
+    //
+    // - linearVertAdvance: The advance height of the unhinted glyph. Its value is expressed in 16.16
+    //   fractional pixels, unless [FT_LOAD_LINEAR_DESIGN] is set when loading the glyph. This field can
+    //   be important to perform correct WYSIWYG layout. Only relevant for scalable glyphs.
+    //
+    // - advance: This shorthand is, depending on [FT_LOAD_IGNORE_TRANSFORM], the transformed (hinted)
+    //   advance width for the glyph, in 26.6 fractional pixel format. As specified with
+    //   [FT_LOAD_VERTICAL_LAYOUT], it uses either the `horiAdvance` or the `vertAdvance` value of
+    //   `metrics` field.
+    //
+    // - format: This field indicates the format of the image contained in the glyph slot. Typically
+    //   `FT_GLYPH_FORMAT_BITMAP`, `FT_GLYPH_FORMAT_OUTLINE`, or `FT_GLYPH_FORMAT_COMPOSITE`, but other
+    //   values are possible.
+    //
+    // - bitmap: This field is used as a bitmap descriptor. Note that the address and content of the
+    //   bitmap buffer can change between calls of [FT_Load_Glyph] and a few other functions.
+    //
+    // - bitmap_left: The bitmap's left bearing expressed in integer pixels.
+    //
+    // - bitmap_top: The bitmap's top bearing expressed in integer pixels. This is the distance from the
+    //   baseline to the top-most glyph scanline, upwards y~coordinates being **positive**.
+    //
+    // - outline: The outline descriptor for the current glyph image if its format is
+    //   `FT_GLYPH_FORMAT_OUTLINE`. Once a glyph is loaded, `outline` can be transformed, distorted,
+    //   emboldened, etc. However, it must not be freed.
+    //
+    // ```c
+    //     [Since 2.10.1] If @FT_LOAD_NO_SCALE is set, outline coordinates of
+    //     OpenType Font Variations for a selected instance are internally
+    //     handled as 26.6 fractional font units but returned as (rounded)
+    //     integers, as expected.  To get unrounded font units, don't use
+    //     @FT_LOAD_NO_SCALE but load the glyph with @FT_LOAD_NO_HINTING and
+    //     scale it, using the font's `units_per_EM` value as the ppem.
+    // ```
+    //
+    // - num_subglyphs: The number of subglyphs in a composite glyph. This field is only valid for the
+    //   composite glyph format that should normally only be loaded with the [FT_LOAD_NO_RECURSE] flag.
+    //
+    // - subglyphs: An array of subglyph descriptors for composite glyphs. There are `num_subglyphs`
+    //   elements in there. Currently internal to FreeType.
+    //
+    // - control_data: Certain font drivers can also return the control data for a given glyph image
+    //   (e.g. TrueType bytecode, Type~1 charstrings, etc.). This field is a pointer to such data; it is
+    //   currently internal to FreeType.
+    //
+    // - control_len: This is the length in bytes of the control data. Currently internal to FreeType.
+    //
+    // - other: Reserved.
+    //
+    // - lsb_delta: The difference between hinted and unhinted left side bearing while auto-hinting is
+    //   active. Zero otherwise.
+    //
+    // - rsb_delta: The difference between hinted and unhinted right side bearing while auto-hinting is
+    //   active. Zero otherwise.
+    //
+    // **Note:** If [FT_Load_Glyph] is called with default flags (see [FT_LOAD_DEFAULT]) the glyph image
+    // is loaded in the glyph slot in its native format (e.g., an outline glyph for TrueType and Type~1
+    // formats). [Since 2.9] The prospective bitmap metrics are calculated according to
+    // `FT_LOAD_TARGET_XXX` and other flags even for the outline glyph, even if [FT_LOAD_RENDER] is not
+    // set.
+    //
+    // This image can later be converted into a bitmap by calling [FT_Render_Glyph]. This function
+    // searches the current renderer for the native image's format, then invokes it.
+    //
+    // The renderer is in charge of transforming the native image through the slot's face transformation
+    // fields, then converting it into a bitmap that is returned in `slot->bitmap`.
+    //
+    // Note that `slot->bitmap_left` and `slot->bitmap_top` are also used to specify the position of the
+    // bitmap relative to the current pen position (e.g., coordinates (0,0) on the baseline). Of course,
+    // `slot->format` is also changed to `FT_GLYPH_FORMAT_BITMAP`.
+    //
+    // Here is a small pseudo code fragment that shows how to use `lsb_delta` and `rsb_delta` to do
+    // fractional positioning of glyphs:
+    //
+    // ```c
+    //     FT_GlyphSlot  slot     = face->glyph;
+    //     FT_Pos        origin_x = 0;
+    //
+    //
+    //     for all glyphs do
+    //       <load glyph with `FT_Load_Glyph'>
+    //
+    //       FT_Outline_Translate( slot->outline, origin_x & 63, 0 );
+    //
+    //       <save glyph image, or render glyph, or ...>
+    //
+    //       <compute kern between current and next glyph
+    //        and add it to `origin_x'>
+    //
+    //       origin_x += slot->advance.x;
+    //       origin_x += slot->lsb_delta - slot->rsb_delta;
+    //     endfor
+    // ```
+    //
+    // Here is another small pseudo code fragment that shows how to use `lsb_delta` and `rsb_delta` to
+    // improve integer positioning of glyphs:
+    //
+    // ```c
+    //     FT_GlyphSlot  slot           = face->glyph;
+    //     FT_Pos        origin_x       = 0;
+    //     FT_Pos        prev_rsb_delta = 0;
+    //
+    //
+    //     for all glyphs do
+    //       <compute kern between current and previous glyph
+    //        and add it to `origin_x'>
+    //
+    //       <load glyph with `FT_Load_Glyph'>
+    //
+    //       if ( prev_rsb_delta - slot->lsb_delta >  32 )
+    //         origin_x -= 64;
+    //       else if ( prev_rsb_delta - slot->lsb_delta < -31 )
+    //         origin_x += 64;
+    //
+    //       prev_rsb_delta = slot->rsb_delta;
+    //
+    //       <save glyph image, or render glyph, or ...>
+    //
+    //       origin_x += slot->advance.x;
+    //     endfor
+    // ```
+    //
+    // If you use strong auto-hinting, you **must** apply these delta values! Otherwise you will
+    // experience far too large inter-glyph spacing at small rendering sizes in most cases. Note that it
+    // doesn't harm to use the above code for other hinting modes also, since the delta values are zero
+    // then.
+    FT_GlyphSlotRec_ :: struct {
+        library: FT_Library #align 8;
+        face: FT_Face;
+        next: FT_GlyphSlot;
+        glyph_index: FT_UInt; // new in 2.10; was reserved previously
+        generic: FT_Generic;
+        metrics: FT_Glyph_Metrics;
+        linearHoriAdvance: FT_Fixed;
+        linearVertAdvance: FT_Fixed;
+        advance: FT_Vector;
+        format: FT_Glyph_Format;
+        bitmap: FT_Bitmap;
+        bitmap_left: FT_Int;
+        bitmap_top: FT_Int;
+        outline: FT_Outline;
+        num_subglyphs: FT_UInt;
+        subglyphs: FT_SubGlyph;
+        control_data: *void;
+        control_len: s64;
+        lsb_delta: FT_Pos;
+        rsb_delta: FT_Pos;
+        other: *void;
+        internal: FT_Slot_Internal;
+    }
+
+    // The base charmap structure.
+    //
+    // - face: A handle to the parent face object.
+    //
+    // - encoding: An [FT_Encoding] tag identifying the charmap. Use this with [FT_Select_Charmap].
+    //
+    // - platform_id: An ID number describing the platform for the following encoding ID. This comes
+    //   directly from the TrueType specification and gets emulated for other formats.
+    //
+    // - encoding_id: A platform-specific encoding number. This also comes from the TrueType
+    //   specification and gets emulated similarly.
+    FT_CharMapRec_ :: struct {
+        face: FT_Face #align 8;
+        encoding: FT_Encoding;
+        platform_id: FT_UShort;
+        encoding_id: FT_UShort;
+    }
+
+    // The size metrics structure gives the metrics of a size object.
+    //
+    // - x_ppem: The width of the scaled EM square in pixels, hence the term 'ppem' (pixels per EM). It
+    //   is also referred to as 'nominal width'.
+    //
+    // - y_ppem: The height of the scaled EM square in pixels, hence the term 'ppem' (pixels per EM). It
+    //   is also referred to as 'nominal height'.
+    //
+    // - x_scale: A 16.16 fractional scaling value to convert horizontal metrics from font units to 26.6
+    //   fractional pixels. Only relevant for scalable font formats.
+    //
+    // - y_scale: A 16.16 fractional scaling value to convert vertical metrics from font units to 26.6
+    //   fractional pixels. Only relevant for scalable font formats.
+    //
+    // - ascender: The ascender in 26.6 fractional pixels, rounded up to an integer value. See
+    //   [FT_FaceRec] for the details.
+    //
+    // - descender: The descender in 26.6 fractional pixels, rounded down to an integer value. See
+    //   [FT_FaceRec] for the details.
+    //
+    // - height: The height in 26.6 fractional pixels, rounded to an integer value. See [FT_FaceRec] for
+    //   the details.
+    //
+    // - max_advance: The maximum advance width in 26.6 fractional pixels, rounded to an integer value.
+    //   See [FT_FaceRec] for the details.
+    //
+    // **Note:** The scaling values, if relevant, are determined first during a size changing operation.
+    // The remaining fields are then set by the driver. For scalable formats, they are usually set to
+    // scaled values of the corresponding fields in [FT_FaceRec]. Some values like ascender or descender
+    // are rounded for historical reasons; more precise values (for outline fonts) can be derived by
+    // scaling the corresponding [FT_FaceRec] values manually, with code similar to the following.
+    //
+    // ```c
+    //     scaled_ascender = FT_MulFix( face->ascender,
+    //                                  size_metrics->y_scale );
+    // ```
+    //
+    // Note that due to glyph hinting and the selected rendering mode these values are usually not
+    // exact; consequently, they must be treated as unreliable with an error margin of at least one
+    // pixel!
+    //
+    // Indeed, the only way to get the exact metrics is to render _all_ glyphs. As this would be a
+    // definite performance hit, it is up to client applications to perform such computations.
+    //
+    // The `FT_Size_Metrics` structure is valid for bitmap fonts also.
+    //
+    // **TrueType fonts with native bytecode hinting**
+    //
+    // All applications that handle TrueType fonts with native hinting must be aware that TTFs expect
+    // different rounding of vertical font dimensions. The application has to cater for this, especially
+    // if it wants to rely on a TTF's vertical data (for example, to properly align box characters
+    // vertically).
+    //
+    // Only the application knows _in advance_ that it is going to use native hinting for TTFs!
+    // FreeType, on the other hand, selects the hinting mode not at the time of creating an [FT_Size]
+    // object but much later, namely while calling [FT_Load_Glyph].
+    //
+    // Here is some pseudo code that illustrates a possible solution.
+    //
+    // ```c
+    //     font_format = FT_Get_Font_Format( face );
+    //
+    //     if ( !strcmp( font_format, "TrueType" ) &&
+    //          do_native_bytecode_hinting         )
+    //     {
+    //       ascender  = ROUND( FT_MulFix( face->ascender,
+    //                                     size_metrics->y_scale ) );
+    //       descender = ROUND( FT_MulFix( face->descender,
+    //                                     size_metrics->y_scale ) );
+    //     }
+    //     else
+    //     {
+    //       ascender  = size_metrics->ascender;
+    //       descender = size_metrics->descender;
+    //     }
+    //
+    //     height      = size_metrics->height;
+    //     max_advance = size_metrics->max_advance;
+    // ```
+    FT_Size_Metrics_ :: struct {
+        x_ppem: FT_UShort #align 8; // horizontal pixels per EM
+        y_ppem: FT_UShort; // vertical pixels per EM
+        x_scale: FT_Fixed; // scaling values used to convert font
+        y_scale: FT_Fixed; // units to 26.6 fractional pixels
+        ascender: FT_Pos; // ascender in 26.6 frac. pixels
+        descender: FT_Pos; // descender in 26.6 frac. pixels
+        height: FT_Pos; // text height in 26.6 frac. pixels
+        max_advance: FT_Pos; // max horizontal advance, in 26.6 pixels
+    }
+
+    // A simple structure to pass more or less generic parameters to [FT_Open_Face] and
+    // [FT_Face_Properties].
+    //
+    // - tag: A four-byte identification tag.
+    //
+    // - data: A pointer to the parameter data.
+    //
+    // **Note:** The ID and function of parameters are driver-specific. See section `parameter_tags` for
+    // more information.
+    FT_Parameter_ :: struct {
+        tag: FT_ULong #align 8;
+        data: FT_Pointer;
+    }
+
+    // A structure to indicate how to open a new font file or stream. A pointer to such a structure can
+    // be used as a parameter for the functions [FT_Open_Face] and [FT_Attach_Stream].
+    //
+    // - flags: A set of bit flags indicating how to use the structure.
+    //
+    // - memory_base: The first byte of the file in memory.
+    //
+    // - memory_size: The size in bytes of the file in memory.
+    //
+    // - pathname: A pointer to an 8-bit file pathname, which must be a C~string (i.e., no null bytes
+    //   except at the very end). The pointer is not owned by FreeType.
+    //
+    // - stream: A handle to a source stream object.
+    //
+    // - driver: This field is exclusively used by [FT_Open_Face]; it simply specifies the font driver
+    //   to use for opening the face. If set to `NULL`, FreeType tries to load the face with each one of
+    //   the drivers in its list.
+    //
+    // - num_params: The number of extra parameters.
+    //
+    // - params: Extra parameters passed to the font driver when opening a new face.
+    //
+    // **Note:** The stream type is determined by the contents of `flags`:
+    //
+    // If the [FT_OPEN_MEMORY] bit is set, assume that this is a memory file of `memory_size` bytes,
+    // located at `memory_address`. The data are not copied, and the client is responsible for releasing
+    // and destroying them _after_ the corresponding call to [FT_Done_Face].
+    //
+    // Otherwise, if the [FT_OPEN_STREAM] bit is set, assume that a custom input stream `stream` is
+    // used.
+    //
+    // Otherwise, if the [FT_OPEN_PATHNAME] bit is set, assume that this is a normal file and use
+    // `pathname` to open it.
+    //
+    // If none of the above bits are set or if multiple are set at the same time, the flags are invalid
+    // and [FT_Open_Face] fails.
+    //
+    // If the [FT_OPEN_DRIVER] bit is set, [FT_Open_Face] only tries to open the file with the driver
+    // whose handler is in `driver`.
+    //
+    // If the [FT_OPEN_PARAMS] bit is set, the parameters given by `num_params` and `params` is used.
+    // They are ignored otherwise.
+    //
+    // Ideally, both the `pathname` and `params` fields should be tagged as 'const'; this is missing for
+    // API backward compatibility. In other words, applications should treat them as read-only.
+    FT_Open_Args_ :: struct {
+        flags: FT_UInt #align 8;
+        memory_base: *FT_Byte;
+        memory_size: FT_Long;
+        pathname: *FT_String;
+        stream: FT_Stream;
+        driver: FT_Module;
+        num_params: FT_Int;
+        params: *FT_Parameter;
+    }
+
+    // A structure to model a size request.
+    //
+    // - type: See [FT_Size_Request_Type].
+    //
+    // - width: The desired width, given as a 26.6 fractional point value (with 72pt = 1in).
+    //
+    // - height: The desired height, given as a 26.6 fractional point value (with 72pt = 1in).
+    //
+    // - horiResolution: The horizontal resolution (dpi, i.e., pixels per inch). If set to zero, `width`
+    //   is treated as a 26.6 fractional **pixel** value, which gets internally rounded to an integer.
+    //
+    // - vertResolution: The vertical resolution (dpi, i.e., pixels per inch). If set to zero, `height`
+    //   is treated as a 26.6 fractional **pixel** value, which gets internally rounded to an integer.
+    //
+    // **Note:** If `width` is zero, the horizontal scaling value is set equal to the vertical scaling
+    // value, and vice versa.
+    //
+    // If `type` is `FT_SIZE_REQUEST_TYPE_SCALES`, `width` and `height` are interpreted directly as
+    // 16.16 fractional scaling values, without any further modification, and both `horiResolution` and
+    // `vertResolution` are ignored.
+    FT_Size_RequestRec_ :: struct {
+        type: FT_Size_Request_Type #align 8;
+        width: FT_Long;
+        height: FT_Long;
+        horiResolution: FT_UInt;
+        vertResolution: FT_UInt;
+    }
+
+    // A structure to model a TrueType font header table. All fields follow the OpenType specification.
+    // The 64-bit timestamps are stored in two-element arrays `Created` and `Modified`, first the upper
+    // then the lower 32~bits.
+    TT_Header_ :: struct {
+        Table_Version: FT_Fixed #align 8;
+        Font_Revision: FT_Fixed;
+        CheckSum_Adjust: FT_Long;
+        Magic_Number: FT_Long;
+        Flags: FT_UShort;
+        Units_Per_EM: FT_UShort;
+        Created: [2] FT_ULong;
+        Modified: [2] FT_ULong;
+        xMin: FT_Short;
+        yMin: FT_Short;
+        xMax: FT_Short;
+        yMax: FT_Short;
+        Mac_Style: FT_UShort;
+        Lowest_Rec_PPEM: FT_UShort;
+        Font_Direction: FT_Short;
+        Index_To_Loc_Format: FT_Short;
+        Glyph_Data_Format: FT_Short;
+    }
+
+    // A structure to model a TrueType horizontal header, the 'hhea' table, as well as the corresponding
+    // horizontal metrics table, 'hmtx'.
+    //
+    // - Version: The table version.
+    //
+    // - Ascender: The font's ascender, i.e., the distance from the baseline to the top-most of all
+    //   glyph points found in the font.
+    //
+    // This value is invalid in many fonts, as it is usually set by the font designer, and often
+    // reflects only a portion of the glyphs found in the font (maybe ASCII).
+    //
+    // You should use the `sTypoAscender` field of the 'OS/2' table instead if you want the correct one.
+    //
+    // - Descender: The font's descender, i.e., the distance from the baseline to the bottom-most of all
+    //   glyph points found in the font. It is negative.
+    //
+    // This value is invalid in many fonts, as it is usually set by the font designer, and often
+    // reflects only a portion of the glyphs found in the font (maybe ASCII).
+    //
+    // You should use the `sTypoDescender` field of the 'OS/2' table instead if you want the correct
+    // one.
+    //
+    // - Line_Gap: The font's line gap, i.e., the distance to add to the ascender and descender to get
+    //   the BTB, i.e., the baseline-to-baseline distance for the font.
+    //
+    // - advance_Width_Max: This field is the maximum of all advance widths found in the font. It can be
+    //   used to compute the maximum width of an arbitrary string of text.
+    //
+    // - min_Left_Side_Bearing: The minimum left side bearing of all glyphs within the font.
+    //
+    // - min_Right_Side_Bearing: The minimum right side bearing of all glyphs within the font.
+    //
+    // - xMax_Extent: The maximum horizontal extent (i.e., the 'width' of a glyph's bounding box) for
+    //   all glyphs in the font.
+    //
+    // - caret_Slope_Rise: The rise coefficient of the cursor's slope of the cursor (slope=rise/run).
+    //
+    // - caret_Slope_Run: The run coefficient of the cursor's slope.
+    //
+    // - caret_Offset: The cursor's offset for slanted fonts.
+    //
+    // - Reserved: 8~reserved bytes.
+    //
+    // - metric_Data_Format: Always~0.
+    //
+    // - number_Of_HMetrics: Number of HMetrics entries in the 'hmtx' table -- this value can be smaller
+    //   than the total number of glyphs in the font.
+    //
+    // - long_metrics: A pointer into the 'hmtx' table.
+    //
+    // - short_metrics: A pointer into the 'hmtx' table.
+    //
+    // **Note:** For OpenType Font Variations, the values of the following fields can change after a
+    // call to `FT_Set_Var_Design_Coordinates` (and friends) if the font contains an 'MVAR' table:
+    // `caret_Slope_Rise`, `caret_Slope_Run`, and `caret_Offset`.
+    TT_HoriHeader_ :: struct {
+        Version: FT_Fixed #align 8;
+        Ascender: FT_Short;
+        Descender: FT_Short;
+        Line_Gap: FT_Short;
+        advance_Width_Max: FT_UShort; // advance width maximum
+        min_Left_Side_Bearing: FT_Short; // minimum left-sb
+        min_Right_Side_Bearing: FT_Short; // minimum right-sb
+        xMax_Extent: FT_Short; // xmax extents
+        caret_Slope_Rise: FT_Short;
+        caret_Slope_Run: FT_Short;
+        caret_Offset: FT_Short;
+        Reserved: [4] FT_Short;
+        metric_Data_Format: FT_Short;
+        number_Of_HMetrics: FT_UShort;
+        // The following fields are not defined by the OpenType specification but they are used to connect
+        // the metrics header to the relevant 'hmtx' table.
+        long_metrics: *void;
+        short_metrics: *void;
+    }
+
+    // A structure used to model a TrueType vertical header, the 'vhea' table, as well as the
+    // corresponding vertical metrics table, 'vmtx'.
+    //
+    // - Version: The table version.
+    //
+    // - Ascender: The font's ascender, i.e., the distance from the baseline to the top-most of all
+    //   glyph points found in the font.
+    //
+    // This value is invalid in many fonts, as it is usually set by the font designer, and often
+    // reflects only a portion of the glyphs found in the font (maybe ASCII).
+    //
+    // You should use the `sTypoAscender` field of the 'OS/2' table instead if you want the correct one.
+    //
+    // - Descender: The font's descender, i.e., the distance from the baseline to the bottom-most of all
+    //   glyph points found in the font. It is negative.
+    //
+    // This value is invalid in many fonts, as it is usually set by the font designer, and often
+    // reflects only a portion of the glyphs found in the font (maybe ASCII).
+    //
+    // You should use the `sTypoDescender` field of the 'OS/2' table instead if you want the correct
+    // one.
+    //
+    // - Line_Gap: The font's line gap, i.e., the distance to add to the ascender and descender to get
+    //   the BTB, i.e., the baseline-to-baseline distance for the font.
+    //
+    // - advance_Height_Max: This field is the maximum of all advance heights found in the font. It can
+    //   be used to compute the maximum height of an arbitrary string of text.
+    //
+    // - min_Top_Side_Bearing: The minimum top side bearing of all glyphs within the font.
+    //
+    // - min_Bottom_Side_Bearing: The minimum bottom side bearing of all glyphs within the font.
+    //
+    // - yMax_Extent: The maximum vertical extent (i.e., the 'height' of a glyph's bounding box) for all
+    //   glyphs in the font.
+    //
+    // - caret_Slope_Rise: The rise coefficient of the cursor's slope of the cursor (slope=rise/run).
+    //
+    // - caret_Slope_Run: The run coefficient of the cursor's slope.
+    //
+    // - caret_Offset: The cursor's offset for slanted fonts.
+    //
+    // - Reserved: 8~reserved bytes.
+    //
+    // - metric_Data_Format: Always~0.
+    //
+    // - number_Of_VMetrics: Number of VMetrics entries in the 'vmtx' table -- this value can be smaller
+    //   than the total number of glyphs in the font.
+    //
+    // - long_metrics: A pointer into the 'vmtx' table.
+    //
+    // - short_metrics: A pointer into the 'vmtx' table.
+    //
+    // **Note:** For OpenType Font Variations, the values of the following fields can change after a
+    // call to `FT_Set_Var_Design_Coordinates` (and friends) if the font contains an 'MVAR' table:
+    // `Ascender`, `Descender`, `Line_Gap`, `caret_Slope_Rise`, `caret_Slope_Run`, and `caret_Offset`.
+    TT_VertHeader_ :: struct {
+        Version: FT_Fixed #align 8;
+        Ascender: FT_Short;
+        Descender: FT_Short;
+        Line_Gap: FT_Short;
+        advance_Height_Max: FT_UShort; // advance height maximum
+        min_Top_Side_Bearing: FT_Short; // minimum top-sb
+        min_Bottom_Side_Bearing: FT_Short; // minimum bottom-sb
+        yMax_Extent: FT_Short; // ymax extents
+        caret_Slope_Rise: FT_Short;
+        caret_Slope_Run: FT_Short;
+        caret_Offset: FT_Short;
+        Reserved: [4] FT_Short;
+        metric_Data_Format: FT_Short;
+        number_Of_VMetrics: FT_UShort;
+        // The following fields are not defined by the OpenType specification but they are used to connect
+        // the metrics header to the relevant 'vmtx' table.
+        long_metrics: *void;
+        short_metrics: *void;
+    }
+
+    // A structure to model a TrueType 'OS/2' table. All fields comply to the OpenType specification.
+    //
+    // Note that we now support old Mac fonts that do not include an 'OS/2' table. In this case, the
+    // `version` field is always set to 0xFFFF.
+    //
+    // **Note:** For OpenType Font Variations, the values of the following fields can change after a
+    // call to `FT_Set_Var_Design_Coordinates` (and friends) if the font contains an 'MVAR' table:
+    // `sCapHeight`, `sTypoAscender`, `sTypoDescender`, `sTypoLineGap`, `sxHeight`, `usWinAscent`,
+    // `usWinDescent`, `yStrikeoutPosition`, `yStrikeoutSize`, `ySubscriptXOffset`, `ySubScriptXSize`,
+    // `ySubscriptYOffset`, `ySubscriptYSize`, `ySuperscriptXOffset`, `ySuperscriptXSize`,
+    // `ySuperscriptYOffset`, and `ySuperscriptYSize`.
+    //
+    // Possible values for bits in the `ulUnicodeRangeX` fields are given by the `TT_UCR_XXX` macros.
+    TT_OS2_ :: struct {
+        version: FT_UShort #align 8; // 0x0001 - more or 0xFFFF
+        xAvgCharWidth: FT_Short;
+        usWeightClass: FT_UShort;
+        usWidthClass: FT_UShort;
+        fsType: FT_UShort;
+        ySubscriptXSize: FT_Short;
+        ySubscriptYSize: FT_Short;
+        ySubscriptXOffset: FT_Short;
+        ySubscriptYOffset: FT_Short;
+        ySuperscriptXSize: FT_Short;
+        ySuperscriptYSize: FT_Short;
+        ySuperscriptXOffset: FT_Short;
+        ySuperscriptYOffset: FT_Short;
+        yStrikeoutSize: FT_Short;
+        yStrikeoutPosition: FT_Short;
+        sFamilyClass: FT_Short;
+        panose: [10] FT_Byte;
+        ulUnicodeRange1: FT_ULong; // Bits 0-31
+        ulUnicodeRange2: FT_ULong; // Bits 32-63
+        ulUnicodeRange3: FT_ULong; // Bits 64-95
+        ulUnicodeRange4: FT_ULong; // Bits 96-127
+        achVendID: [4] FT_Char;
+        fsSelection: FT_UShort;
+        usFirstCharIndex: FT_UShort;
+        usLastCharIndex: FT_UShort;
+        sTypoAscender: FT_Short;
+        sTypoDescender: FT_Short;
+        sTypoLineGap: FT_Short;
+        usWinAscent: FT_UShort;
+        usWinDescent: FT_UShort;
+        ulCodePageRange1: FT_ULong; // Bits 0-31
+        ulCodePageRange2: FT_ULong; // Bits 32-63
+        // only version 2 and higher:
+        sxHeight: FT_Short;
+        sCapHeight: FT_Short;
+        usDefaultChar: FT_UShort;
+        usBreakChar: FT_UShort;
+        usMaxContext: FT_UShort;
+        usLowerOpticalPointSize: FT_UShort; // in twips (1/20 points)
+        usUpperOpticalPointSize: FT_UShort; // in twips (1/20 points)
+    }
+
+    // A structure to model a TrueType 'post' table. All fields comply to the OpenType specification.
+    // This structure does not reference a font's PostScript glyph names; use [FT_Get_Glyph_Name] to
+    // retrieve them.
+    //
+    // **Note:** For OpenType Font Variations, the values of the following fields can change after a
+    // call to `FT_Set_Var_Design_Coordinates` (and friends) if the font contains an 'MVAR' table:
+    // `underlinePosition` and `underlineThickness`.
+    TT_Postscript_ :: struct {
+        FormatType: FT_Fixed #align 8;
+        italicAngle: FT_Fixed;
+        underlinePosition: FT_Short;
+        underlineThickness: FT_Short;
+        isFixedPitch: FT_ULong;
+        minMemType42: FT_ULong;
+        maxMemType42: FT_ULong;
+        minMemType1: FT_ULong;
+        maxMemType1: FT_ULong;
+    }
+
+    // A structure to model a TrueType 'PCLT' table. All fields comply to the OpenType specification.
+    TT_PCLT_ :: struct {
+        Version: FT_Fixed #align 8;
+        FontNumber: FT_ULong;
+        Pitch: FT_UShort;
+        xHeight: FT_UShort;
+        Style: FT_UShort;
+        TypeFamily: FT_UShort;
+        CapHeight: FT_UShort;
+        SymbolSet: FT_UShort;
+        TypeFace: [16] FT_Char;
+        CharacterComplement: [8] FT_Char;
+        FileName: [6] FT_Char;
+        StrokeWeight: FT_Char;
+        WidthType: FT_Char;
+        SerifStyle: FT_Byte;
+        Reserved: FT_Byte;
+    }
+
+    // The maximum profile ('maxp') table contains many max values, which can be used to pre-allocate
+    // arrays for speeding up glyph loading and hinting.
+    //
+    // - version: The version number.
+    //
+    // - numGlyphs: The number of glyphs in this TrueType font.
+    //
+    // - maxPoints: The maximum number of points in a non-composite TrueType glyph. See also
+    //   `maxCompositePoints`.
+    //
+    // - maxContours: The maximum number of contours in a non-composite TrueType glyph. See also
+    //   `maxCompositeContours`.
+    //
+    // - maxCompositePoints: The maximum number of points in a composite TrueType glyph. See also
+    //   `maxPoints`.
+    //
+    // - maxCompositeContours: The maximum number of contours in a composite TrueType glyph. See also
+    //   `maxContours`.
+    //
+    // - maxZones: The maximum number of zones used for glyph hinting.
+    //
+    // - maxTwilightPoints: The maximum number of points in the twilight zone used for glyph hinting.
+    //
+    // - maxStorage: The maximum number of elements in the storage area used for glyph hinting.
+    //
+    // - maxFunctionDefs: The maximum number of function definitions in the TrueType bytecode for this
+    //   font.
+    //
+    // - maxInstructionDefs: The maximum number of instruction definitions in the TrueType bytecode for
+    //   this font.
+    //
+    // - maxStackElements: The maximum number of stack elements used during bytecode interpretation.
+    //
+    // - maxSizeOfInstructions: The maximum number of TrueType opcodes used for glyph hinting.
+    //
+    // - maxComponentElements: The maximum number of simple (i.e., non-composite) glyphs in a composite
+    //   glyph.
+    //
+    // - maxComponentDepth: The maximum nesting depth of composite glyphs.
+    //
+    // **Note:** This structure is only used during font loading.
+    TT_MaxProfile_ :: struct {
+        version: FT_Fixed #align 8;
+        numGlyphs: FT_UShort;
+        maxPoints: FT_UShort;
+        maxContours: FT_UShort;
+        maxCompositePoints: FT_UShort;
+        maxCompositeContours: FT_UShort;
+        maxZones: FT_UShort;
+        maxTwilightPoints: FT_UShort;
+        maxStorage: FT_UShort;
+        maxFunctionDefs: FT_UShort;
+        maxInstructionDefs: FT_UShort;
+        maxStackElements: FT_UShort;
+        maxSizeOfInstructions: FT_UShort;
+        maxComponentElements: FT_UShort;
+        maxComponentDepth: FT_UShort;
+    }
 }
 
 FT_LLONG_MAX :: S64_MAX;
 FT_LLONG_MIN :: S64_MIN;
 FT_ULLONG_MAX :: cast(u64) (0xffffffffffffffff);
 FT_SIZEOF_INT :: 32 / FT_CHAR_BIT;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    FT_SIZEOF_LONG :: 32 / FT_CHAR_BIT;
-} else {
-    FT_SIZEOF_LONG :: 64 / FT_CHAR_BIT;
-}
-
 FT_SIZEOF_LONG_LONG :: 64 / FT_CHAR_BIT;
 FT_INT64_ZERO :: 0x0;
 // these constants are deprecated; use the corresponding `FT_Pixel_Mode` values instead.
@@ -640,13 +3503,6 @@ ft_sfnt_hhea :: 3;
 ft_sfnt_vhea :: 4;
 ft_sfnt_post :: 5;
 ft_sfnt_pclt :: 6;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    ptrdiff_t :: s32;
-} else {
-    ptrdiff_t :: s64;
-}
-
 // A typedef for a 16bit signed integer type.
 FT_Int16 :: s16;
 // A typedef for a 16bit unsigned integer type.
@@ -658,67 +3514,8 @@ FT_UFast :: u32;
 FT_Int64 :: s64;
 FT_UInt64 :: u64;
 
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // A structure used to describe a given memory manager to FreeType~2.
-    //
-    // - user: A generic typeless pointer for user data.
-    //
-    // - alloc: A pointer type to an allocation function.
-    //
-    // - free: A pointer type to an memory freeing function.
-    //
-    // - realloc: A pointer type to a reallocation function.
-    FT_MemoryRec_ :: struct {
-        user: *void #align 4;
-        alloc: FT_Alloc_Func;
-        free: FT_Free_Func;
-        realloc: FT_Realloc_Func;
-    }
-} else {
-    // A structure used to describe a given memory manager to FreeType~2.
-    //
-    // - user: A generic typeless pointer for user data.
-    //
-    // - alloc: A pointer type to an allocation function.
-    //
-    // - free: A pointer type to an memory freeing function.
-    //
-    // - realloc: A pointer type to a reallocation function.
-    FT_MemoryRec_ :: struct {
-        user: *void #align 8;
-        alloc: FT_Alloc_Func;
-        free: FT_Free_Func;
-        realloc: FT_Realloc_Func;
-    }
-}
-
 // A handle to a given memory manager object, defined with an `FT_MemoryRec` structure.
 FT_Memory :: *FT_MemoryRec_;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // - functype: `FT_Alloc_Func`
-    //
-    // A function used to allocate `size` bytes from `memory`.
-    //
-    // - memory: A handle to the source memory manager.
-    //
-    // - size: The size in bytes to allocate.
-    //
-    // Returns Address of new memory block. 0~in case of failure.
-    FT_Alloc_Func :: #type (memory: FT_Memory, size: s32) -> *void #c_call;
-} else {
-    // - functype: `FT_Alloc_Func`
-    //
-    // A function used to allocate `size` bytes from `memory`.
-    //
-    // - memory: A handle to the source memory manager.
-    //
-    // - size: The size in bytes to allocate.
-    //
-    // Returns Address of new memory block. 0~in case of failure.
-    FT_Alloc_Func :: #type (memory: FT_Memory, size: s64) -> *void #c_call;
-}
-
 // - functype: `FT_Free_Func`
 //
 // A function used to release a given block of memory.
@@ -727,194 +3524,14 @@ FT_Memory :: *FT_MemoryRec_;
 //
 // - block: The address of the target memory block.
 FT_Free_Func :: #type (memory: FT_Memory, block: *void) -> void #c_call;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // - functype: `FT_Realloc_Func`
-    //
-    // A function used to re-allocate a given block of memory.
-    //
-    // - memory: A handle to the source memory manager.
-    //
-    // - cur_size: The block's current size in bytes.
-    //
-    // - new_size: The block's requested new size.
-    //
-    // - block: The block's current address.
-    //
-    // Returns New block address. 0~in case of memory shortage.
-    //
-    // **Note:** In case of error, the old block must still be available.
-    FT_Realloc_Func :: #type (memory: FT_Memory, cur_size: s32, new_size: s32, block: *void) -> *void #c_call;
-
-    // A structure used to describe an input stream.
-    //
-    // - base: For memory-based streams, this is the address of the first stream byte in memory. This
-    //   field should always be set to `NULL` for disk-based streams.
-    //
-    // - size: The stream size in bytes.
-    //
-    // ```c
-    //     In case of compressed streams where the size is unknown before
-    //     actually doing the decompression, the value is set to 0x7FFFFFFF.
-    //     (Note that this size value can occur for normal streams also; it is
-    //     thus just a hint.)
-    // ```
-    //
-    // - pos: The current position within the stream.
-    //
-    // - descriptor: This field is a union that can hold an integer or a pointer. It is used by stream
-    //   implementations to store file descriptors or `FILE*` pointers.
-    //
-    // - pathname: This field is completely ignored by FreeType. However, it is often useful during
-    //   debugging to use it to store the stream's filename (where available).
-    //
-    // - read: The stream's input function.
-    //
-    // - close: The stream's close function.
-    //
-    // - memory: The memory manager to use to preload frames. This is set internally by FreeType and
-    //   shouldn't be touched by stream implementations.
-    //
-    // - cursor: This field is set and used internally by FreeType when parsing frames. In particular,
-    //   the `FT_GET_XXX` macros use this instead of the `pos` field.
-    //
-    // - limit: This field is set and used internally by FreeType when parsing frames.
-    FT_StreamRec_ :: struct {
-        base: *u8 #align 4;
-        size: u32;
-        pos: u32;
-        descriptor: FT_StreamDesc;
-        pathname: FT_StreamDesc;
-        read: FT_Stream_IoFunc;
-        close: FT_Stream_CloseFunc;
-        memory: FT_Memory;
-        cursor: *u8;
-        limit: *u8;
-    }
-} else {
-    // - functype: `FT_Realloc_Func`
-    //
-    // A function used to re-allocate a given block of memory.
-    //
-    // - memory: A handle to the source memory manager.
-    //
-    // - cur_size: The block's current size in bytes.
-    //
-    // - new_size: The block's requested new size.
-    //
-    // - block: The block's current address.
-    //
-    // Returns New block address. 0~in case of memory shortage.
-    //
-    // **Note:** In case of error, the old block must still be available.
-    FT_Realloc_Func :: #type (memory: FT_Memory, cur_size: s64, new_size: s64, block: *void) -> *void #c_call;
-
-    // A structure used to describe an input stream.
-    //
-    // - base: For memory-based streams, this is the address of the first stream byte in memory. This
-    //   field should always be set to `NULL` for disk-based streams.
-    //
-    // - size: The stream size in bytes.
-    //
-    // ```c
-    //     In case of compressed streams where the size is unknown before
-    //     actually doing the decompression, the value is set to 0x7FFFFFFF.
-    //     (Note that this size value can occur for normal streams also; it is
-    //     thus just a hint.)
-    // ```
-    //
-    // - pos: The current position within the stream.
-    //
-    // - descriptor: This field is a union that can hold an integer or a pointer. It is used by stream
-    //   implementations to store file descriptors or `FILE*` pointers.
-    //
-    // - pathname: This field is completely ignored by FreeType. However, it is often useful during
-    //   debugging to use it to store the stream's filename (where available).
-    //
-    // - read: The stream's input function.
-    //
-    // - close: The stream's close function.
-    //
-    // - memory: The memory manager to use to preload frames. This is set internally by FreeType and
-    //   shouldn't be touched by stream implementations.
-    //
-    // - cursor: This field is set and used internally by FreeType when parsing frames. In particular,
-    //   the `FT_GET_XXX` macros use this instead of the `pos` field.
-    //
-    // - limit: This field is set and used internally by FreeType when parsing frames.
-    FT_StreamRec_ :: struct {
-        base: *u8 #align 8;
-        size: u64;
-        pos: u64;
-        descriptor: FT_StreamDesc;
-        pathname: FT_StreamDesc;
-        read: FT_Stream_IoFunc;
-        close: FT_Stream_CloseFunc;
-        memory: FT_Memory;
-        cursor: *u8;
-        limit: *u8;
-    }
-}
-
 // A handle to an input stream.
 //
 // - also: See [FT_StreamRec] for the publicly accessible fields of a given stream object.
 FT_Stream :: *FT_StreamRec_;
 
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // A union type used to store either a long or a pointer. This is used to store a file descriptor or
-    // a `FILE*` in an input stream.
-    FT_StreamDesc_ :: union {
-        value: s32 #align 4;
-        pointer: *void;
-    }
-} else {
-    // A union type used to store either a long or a pointer. This is used to store a file descriptor or
-    // a `FILE*` in an input stream.
-    FT_StreamDesc_ :: union {
-        value: s64 #align 8;
-        pointer: *void;
-    }
-}
-
 // A union type used to store either a long or a pointer. This is used to store a file descriptor or
 // a `FILE*` in an input stream.
 FT_StreamDesc :: FT_StreamDesc_;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // - functype: `FT_Stream_IoFunc`
-    //
-    // A function used to seek and read data from a given input stream.
-    //
-    // - stream: A handle to the source stream.
-    //
-    // - offset: The offset from the start of the stream to seek to.
-    //
-    // - buffer: The address of the read buffer.
-    //
-    // - count: The number of bytes to read from the stream.
-    //
-    // Returns If count >~0, return the number of bytes effectively read by the stream (after seeking to
-    // `offset`). If count ==~0, return the status of the seek operation (non-zero indicates an error).
-    FT_Stream_IoFunc :: #type (stream: FT_Stream, offset: u32, buffer: *u8, count: u32) -> u32 #c_call;
-} else {
-    // - functype: `FT_Stream_IoFunc`
-    //
-    // A function used to seek and read data from a given input stream.
-    //
-    // - stream: A handle to the source stream.
-    //
-    // - offset: The offset from the start of the stream to seek to.
-    //
-    // - buffer: The address of the read buffer.
-    //
-    // - count: The number of bytes to read from the stream.
-    //
-    // Returns If count >~0, return the number of bytes effectively read by the stream (after seeking to
-    // `offset`). If count ==~0, return the status of the seek operation (non-zero indicates an error).
-    FT_Stream_IoFunc :: #type (stream: FT_Stream, offset: u64, buffer: *u8, count: u64) -> u64 #c_call;
-}
-
 // - functype: `FT_Stream_CloseFunc`
 //
 // A function used to close a given input stream.
@@ -955,96 +3572,11 @@ FT_Stream_CloseFunc :: #type (stream: FT_Stream) -> void #c_call;
 //
 // - limit: This field is set and used internally by FreeType when parsing frames.
 FT_StreamRec :: FT_StreamRec_;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // The type `FT_Pos` is used to store vectorial coordinates. Depending on the context, these can
-    // represent distances in integer font units, or 16.16, or 26.6 fixed-point pixel coordinates.
-    FT_Pos :: s32;
-
-    // A simple structure used to store a 2D vector; coordinates are of the [FT_Pos] type.
-    //
-    // - x: The horizontal coordinate.
-    // - y: The vertical coordinate.
-    FT_Vector_ :: struct {
-        x: FT_Pos #align 4;
-        y: FT_Pos;
-    }
-} else {
-    // The type `FT_Pos` is used to store vectorial coordinates. Depending on the context, these can
-    // represent distances in integer font units, or 16.16, or 26.6 fixed-point pixel coordinates.
-    FT_Pos :: s64;
-
-    // A simple structure used to store a 2D vector; coordinates are of the [FT_Pos] type.
-    //
-    // - x: The horizontal coordinate.
-    // - y: The vertical coordinate.
-    FT_Vector_ :: struct {
-        x: FT_Pos #align 8;
-        y: FT_Pos;
-    }
-}
-
 // A simple structure used to store a 2D vector; coordinates are of the [FT_Pos] type.
 //
 // - x: The horizontal coordinate.
 // - y: The vertical coordinate.
 FT_Vector :: FT_Vector_;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // A structure used to hold an outline's bounding box, i.e., the coordinates of its extrema in the
-    // horizontal and vertical directions.
-    //
-    // - xMin: The horizontal minimum (left-most).
-    //
-    // - yMin: The vertical minimum (bottom-most).
-    //
-    // - xMax: The horizontal maximum (right-most).
-    //
-    // - yMax: The vertical maximum (top-most).
-    //
-    // **Note:** The bounding box is specified with the coordinates of the lower left and the upper
-    // right corner. In PostScript, those values are often called (llx,lly) and (urx,ury), respectively.
-    //
-    // If `yMin` is negative, this value gives the glyph's descender. Otherwise, the glyph doesn't
-    // descend below the baseline. Similarly, if `ymax` is positive, this value gives the glyph's
-    // ascender.
-    //
-    // `xMin` gives the horizontal distance from the glyph's origin to the left edge of the glyph's
-    // bounding box. If `xMin` is negative, the glyph extends to the left of the origin.
-    FT_BBox_ :: struct {
-        xMin: FT_Pos #align 4;
-        yMin: FT_Pos;
-        xMax: FT_Pos;
-        yMax: FT_Pos;
-    }
-} else {
-    // A structure used to hold an outline's bounding box, i.e., the coordinates of its extrema in the
-    // horizontal and vertical directions.
-    //
-    // - xMin: The horizontal minimum (left-most).
-    //
-    // - yMin: The vertical minimum (bottom-most).
-    //
-    // - xMax: The horizontal maximum (right-most).
-    //
-    // - yMax: The vertical maximum (top-most).
-    //
-    // **Note:** The bounding box is specified with the coordinates of the lower left and the upper
-    // right corner. In PostScript, those values are often called (llx,lly) and (urx,ury), respectively.
-    //
-    // If `yMin` is negative, this value gives the glyph's descender. Otherwise, the glyph doesn't
-    // descend below the baseline. Similarly, if `ymax` is positive, this value gives the glyph's
-    // ascender.
-    //
-    // `xMin` gives the horizontal distance from the glyph's origin to the left edge of the glyph's
-    // bounding box. If `xMin` is negative, the glyph extends to the left of the origin.
-    FT_BBox_ :: struct {
-        xMin: FT_Pos #align 8;
-        yMin: FT_Pos;
-        xMax: FT_Pos;
-        yMax: FT_Pos;
-    }
-}
 
 // A structure used to hold an outline's bounding box, i.e., the coordinates of its extrema in the
 // horizontal and vertical directions.
@@ -1158,122 +3690,6 @@ FT_Pixel_Mode_ :: enum u32 {
 //   '00,00,80,80', not '00,00,FF,80'. See also [FT_LOAD_COLOR].
 FT_Pixel_Mode :: FT_Pixel_Mode_;
 
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // A structure used to describe a bitmap or pixmap to the raster. Note that we now manage pixmaps of
-    // various depths through the `pixel_mode` field.
-    //
-    // - rows: The number of bitmap rows.
-    //
-    // - width: The number of pixels in bitmap row.
-    //
-    // - pitch: The pitch's absolute value is the number of bytes taken by one bitmap row, including
-    //   padding. However, the pitch is positive when the bitmap has a 'down' flow, and negative when it
-    //   has an 'up' flow. In all cases, the pitch is an offset to add to a bitmap pointer in order to
-    //   go down one row.
-    //
-    // ```text
-    //     Note that 'padding' means the alignment of a bitmap to a byte
-    //     border, and FreeType functions normally align to the smallest
-    //     possible integer value.
-    //
-    //     For the B/W rasterizer, `pitch` is always an even number.
-    //
-    //     To change the pitch of a bitmap (say, to make it a multiple of 4),
-    //     use @FT_Bitmap_Convert.  Alternatively, you might use callback
-    //     functions to directly render to the application's surface; see the
-    //     file `example2.cpp` in the tutorial for a demonstration.
-    // ```
-    //
-    // - buffer: A typeless pointer to the bitmap buffer. This value should be aligned on 32-bit
-    //   boundaries in most cases.
-    //
-    // - num_grays: This field is only used with `FT_PIXEL_MODE_GRAY`; it gives the number of gray
-    //   levels used in the bitmap.
-    //
-    // - pixel_mode: The pixel mode, i.e., how pixel bits are stored. See [FT_Pixel_Mode] for possible
-    //   values.
-    //
-    // - palette_mode: This field is intended for paletted pixel modes; it indicates how the palette is
-    //   stored. Not used currently.
-    //
-    // - palette: A typeless pointer to the bitmap palette; this field is intended for paletted pixel
-    //   modes. Not used currently.
-    //
-    // **Note:** `width` and `rows` refer to the *physical* size of the bitmap, not the *logical* one.
-    // For example, if [FT_Pixel_Mode] is set to `FT_PIXEL_MODE_LCD`, the logical width is a just a
-    // third of the physical one.
-    //
-    // An empty bitmap with a NULL `buffer` is valid, with `rows` and/or `pitch` also set to 0. Such
-    // bitmaps might be produced while rendering empty or degenerate outlines.
-    FT_Bitmap_ :: struct {
-        rows: u32 #align 4;
-        width: u32;
-        pitch: s32;
-        buffer: *u8;
-        num_grays: u16;
-        pixel_mode: u8;
-        palette_mode: u8;
-        palette: *void;
-    }
-} else {
-    // A structure used to describe a bitmap or pixmap to the raster. Note that we now manage pixmaps of
-    // various depths through the `pixel_mode` field.
-    //
-    // - rows: The number of bitmap rows.
-    //
-    // - width: The number of pixels in bitmap row.
-    //
-    // - pitch: The pitch's absolute value is the number of bytes taken by one bitmap row, including
-    //   padding. However, the pitch is positive when the bitmap has a 'down' flow, and negative when it
-    //   has an 'up' flow. In all cases, the pitch is an offset to add to a bitmap pointer in order to
-    //   go down one row.
-    //
-    // ```text
-    //     Note that 'padding' means the alignment of a bitmap to a byte
-    //     border, and FreeType functions normally align to the smallest
-    //     possible integer value.
-    //
-    //     For the B/W rasterizer, `pitch` is always an even number.
-    //
-    //     To change the pitch of a bitmap (say, to make it a multiple of 4),
-    //     use @FT_Bitmap_Convert.  Alternatively, you might use callback
-    //     functions to directly render to the application's surface; see the
-    //     file `example2.cpp` in the tutorial for a demonstration.
-    // ```
-    //
-    // - buffer: A typeless pointer to the bitmap buffer. This value should be aligned on 32-bit
-    //   boundaries in most cases.
-    //
-    // - num_grays: This field is only used with `FT_PIXEL_MODE_GRAY`; it gives the number of gray
-    //   levels used in the bitmap.
-    //
-    // - pixel_mode: The pixel mode, i.e., how pixel bits are stored. See [FT_Pixel_Mode] for possible
-    //   values.
-    //
-    // - palette_mode: This field is intended for paletted pixel modes; it indicates how the palette is
-    //   stored. Not used currently.
-    //
-    // - palette: A typeless pointer to the bitmap palette; this field is intended for paletted pixel
-    //   modes. Not used currently.
-    //
-    // **Note:** `width` and `rows` refer to the *physical* size of the bitmap, not the *logical* one.
-    // For example, if [FT_Pixel_Mode] is set to `FT_PIXEL_MODE_LCD`, the logical width is a just a
-    // third of the physical one.
-    //
-    // An empty bitmap with a NULL `buffer` is valid, with `rows` and/or `pitch` also set to 0. Such
-    // bitmaps might be produced while rendering empty or degenerate outlines.
-    FT_Bitmap_ :: struct {
-        rows: u32 #align 8;
-        width: u32;
-        pitch: s32;
-        buffer: *u8;
-        num_grays: u16;
-        pixel_mode: u8;
-        palette_mode: u8;
-        palette: *void;
-    }
-}
-
 // A structure used to describe a bitmap or pixmap to the raster. Note that we now manage pixmaps of
 // various depths through the `pixel_mode` field.
 //
@@ -1321,98 +3737,6 @@ FT_Pixel_Mode :: FT_Pixel_Mode_;
 // An empty bitmap with a NULL `buffer` is valid, with `rows` and/or `pitch` also set to 0. Such
 // bitmaps might be produced while rendering empty or degenerate outlines.
 FT_Bitmap :: FT_Bitmap_;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // This structure is used to describe an outline to the scan-line converter.
-    //
-    // - n_contours: The number of contours in the outline.
-    //
-    // - n_points: The number of points in the outline.
-    //
-    // - points: A pointer to an array of `n_points` [FT_Vector] elements, giving the outline's point
-    //   coordinates.
-    //
-    // - tags: A pointer to an array of `n_points` chars, giving each outline point's type.
-    //
-    // ```text
-    //     If bit~0 is unset, the point is 'off' the curve, i.e., a Bezier
-    //     control point, while it is 'on' if set.
-    //
-    //     Bit~1 is meaningful for 'off' points only.  If set, it indicates a
-    //     third-order Bezier arc control point; and a second-order control
-    //     point if unset.
-    //
-    //     If bit~2 is set, bits 5-7 contain the drop-out mode (as defined in
-    //     the OpenType specification; the value is the same as the argument to
-    //     the 'SCANTYPE' instruction).
-    //
-    //     Bits 3 and~4 are reserved for internal purposes.
-    // ```
-    //
-    // - contours: An array of `n_contours` shorts, giving the end point of each contour within the
-    //   outline. For example, the first contour is defined by the points '0' to `contours[0]`, the
-    //   second one is defined by the points `contours[0]+1` to `contours[1]`, etc.
-    //
-    // - flags: A set of bit flags used to characterize the outline and give hints to the scan-converter
-    //   and hinter on how to convert/grid-fit it. See `FT_OUTLINE_XXX`.
-    //
-    // **Note:** The B/W rasterizer only checks bit~2 in the `tags` array for the first point of each
-    // contour. The drop-out mode as given with [FT_OUTLINE_IGNORE_DROPOUTS],
-    // [FT_OUTLINE_SMART_DROPOUTS], and [FT_OUTLINE_INCLUDE_STUBS] in `flags` is then overridden.
-    FT_Outline_ :: struct {
-        n_contours: u16 #align 4; // number of contours in glyph
-        n_points: u16; // number of points in the glyph
-        points: *FT_Vector; // the outline's points
-        tags: *u8; // the points flags
-        contours: *u16; // the contour end points
-        flags: s32; // outline masks
-    }
-} else {
-    // This structure is used to describe an outline to the scan-line converter.
-    //
-    // - n_contours: The number of contours in the outline.
-    //
-    // - n_points: The number of points in the outline.
-    //
-    // - points: A pointer to an array of `n_points` [FT_Vector] elements, giving the outline's point
-    //   coordinates.
-    //
-    // - tags: A pointer to an array of `n_points` chars, giving each outline point's type.
-    //
-    // ```text
-    //     If bit~0 is unset, the point is 'off' the curve, i.e., a Bezier
-    //     control point, while it is 'on' if set.
-    //
-    //     Bit~1 is meaningful for 'off' points only.  If set, it indicates a
-    //     third-order Bezier arc control point; and a second-order control
-    //     point if unset.
-    //
-    //     If bit~2 is set, bits 5-7 contain the drop-out mode (as defined in
-    //     the OpenType specification; the value is the same as the argument to
-    //     the 'SCANTYPE' instruction).
-    //
-    //     Bits 3 and~4 are reserved for internal purposes.
-    // ```
-    //
-    // - contours: An array of `n_contours` shorts, giving the end point of each contour within the
-    //   outline. For example, the first contour is defined by the points '0' to `contours[0]`, the
-    //   second one is defined by the points `contours[0]+1` to `contours[1]`, etc.
-    //
-    // - flags: A set of bit flags used to characterize the outline and give hints to the scan-converter
-    //   and hinter on how to convert/grid-fit it. See `FT_OUTLINE_XXX`.
-    //
-    // **Note:** The B/W rasterizer only checks bit~2 in the `tags` array for the first point of each
-    // contour. The drop-out mode as given with [FT_OUTLINE_IGNORE_DROPOUTS],
-    // [FT_OUTLINE_SMART_DROPOUTS], and [FT_OUTLINE_INCLUDE_STUBS] in `flags` is then overridden.
-    FT_Outline_ :: struct {
-        n_contours: u16 #align 8; // number of contours in glyph
-        n_points: u16; // number of points in the glyph
-        points: *FT_Vector; // the outline's points
-        tags: *u8; // the points flags
-        contours: *u16; // the contour end points
-        flags: s32; // outline masks
-    }
-}
 
 // This structure is used to describe an outline to the scan-line converter.
 //
@@ -1509,78 +3833,6 @@ FT_Outline_ConicToFunc :: #type (control: *FT_Vector, to: *FT_Vector, user: *voi
 //
 // Returns Error code. 0~means success.
 FT_Outline_CubicToFunc :: #type (control1: *FT_Vector, control2: *FT_Vector, to: *FT_Vector, user: *void) -> s32 #c_call;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // A structure to hold various function pointers used during outline decomposition in order to emit
-    // segments, conic, and cubic Beziers.
-    //
-    // - move_to: The 'move to' emitter.
-    //
-    // - line_to: The segment emitter.
-    //
-    // - conic_to: The second-order Bezier arc emitter.
-    //
-    // - cubic_to: The third-order Bezier arc emitter.
-    //
-    // - shift: The shift that is applied to coordinates before they are sent to the emitter.
-    //
-    // - delta: The delta that is applied to coordinates before they are sent to the emitter, but after
-    //   the shift.
-    //
-    // **Note:** The point coordinates sent to the emitters are the transformed version of the original
-    // coordinates (this is important for high accuracy during scan-conversion). The transformation is
-    // simple:
-    //
-    // ```text
-    //     x' = (x << shift) - delta
-    //     y' = (y << shift) - delta
-    // ```
-    //
-    // Set the values of `shift` and `delta` to~0 to get the original point coordinates.
-    FT_Outline_Funcs_ :: struct {
-        move_to: FT_Outline_MoveToFunc #align 4;
-        line_to: FT_Outline_LineToFunc;
-        conic_to: FT_Outline_ConicToFunc;
-        cubic_to: FT_Outline_CubicToFunc;
-        shift: s32;
-        delta: FT_Pos;
-    }
-} else {
-    // A structure to hold various function pointers used during outline decomposition in order to emit
-    // segments, conic, and cubic Beziers.
-    //
-    // - move_to: The 'move to' emitter.
-    //
-    // - line_to: The segment emitter.
-    //
-    // - conic_to: The second-order Bezier arc emitter.
-    //
-    // - cubic_to: The third-order Bezier arc emitter.
-    //
-    // - shift: The shift that is applied to coordinates before they are sent to the emitter.
-    //
-    // - delta: The delta that is applied to coordinates before they are sent to the emitter, but after
-    //   the shift.
-    //
-    // **Note:** The point coordinates sent to the emitters are the transformed version of the original
-    // coordinates (this is important for high accuracy during scan-conversion). The transformation is
-    // simple:
-    //
-    // ```text
-    //     x' = (x << shift) - delta
-    //     y' = (y << shift) - delta
-    // ```
-    //
-    // Set the values of `shift` and `delta` to~0 to get the original point coordinates.
-    FT_Outline_Funcs_ :: struct {
-        move_to: FT_Outline_MoveToFunc #align 8;
-        line_to: FT_Outline_LineToFunc;
-        conic_to: FT_Outline_ConicToFunc;
-        cubic_to: FT_Outline_CubicToFunc;
-        shift: s32;
-        delta: FT_Pos;
-    }
-}
 
 // A structure to hold various function pointers used during outline decomposition in order to emit
 // segments, conic, and cubic Beziers.
@@ -1737,100 +3989,6 @@ FT_Raster_BitTest_Func :: #type (y: s32, x: s32, user: *void) -> s32 #c_call;
 // Deprecated, unimplemented.
 FT_Raster_BitSet_Func :: #type (y: s32, x: s32, user: *void) -> void #c_call;
 
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // A structure to hold the parameters used by a raster's render function, passed as an argument to
-    // `FT_Outline_Render`.
-    //
-    // - target: The target bitmap.
-    //
-    // - source: A pointer to the source glyph image (e.g., an [FT_Outline]).
-    //
-    // - flags: The rendering flags.
-    //
-    // - gray_spans: The gray span drawing callback.
-    //
-    // - black_spans: Unused.
-    //
-    // - bit_test: Unused.
-    //
-    // - bit_set: Unused.
-    //
-    // - user: User-supplied data that is passed to each drawing callback.
-    //
-    // - clip_box: An optional span clipping box expressed in _integer_ pixels (not in 26.6 fixed-point
-    //   units).
-    //
-    // **Note:** The [FT_RASTER_FLAG_AA] bit flag must be set in the `flags` to generate an anti-aliased
-    // glyph bitmap, otherwise a monochrome bitmap is generated. The `target` should have appropriate
-    // pixel mode and its dimensions define the clipping region.
-    //
-    // If both [FT_RASTER_FLAG_AA] and [FT_RASTER_FLAG_DIRECT] bit flags are set in `flags`, the raster
-    // calls an [FT_SpanFunc] callback `gray_spans` with `user` data as an argument ignoring `target`.
-    // This allows direct composition over a pre-existing user surface to perform the span drawing and
-    // composition. To optionally clip the spans, set the [FT_RASTER_FLAG_CLIP] flag and `clip_box`. The
-    // monochrome raster does not support the direct mode.
-    //
-    // The gray-level rasterizer always uses 256 gray levels. If you want fewer gray levels, you have to
-    // use [FT_RASTER_FLAG_DIRECT] and reduce the levels in the callback function.
-    FT_Raster_Params_ :: struct {
-        target: *FT_Bitmap #align 4;
-        source: *void;
-        flags: s32;
-        gray_spans: FT_SpanFunc;
-        black_spans: FT_SpanFunc; // unused
-        bit_test: FT_Raster_BitTest_Func; // unused
-        bit_set: FT_Raster_BitSet_Func; // unused
-        user: *void;
-        clip_box: FT_BBox;
-    }
-} else {
-    // A structure to hold the parameters used by a raster's render function, passed as an argument to
-    // `FT_Outline_Render`.
-    //
-    // - target: The target bitmap.
-    //
-    // - source: A pointer to the source glyph image (e.g., an [FT_Outline]).
-    //
-    // - flags: The rendering flags.
-    //
-    // - gray_spans: The gray span drawing callback.
-    //
-    // - black_spans: Unused.
-    //
-    // - bit_test: Unused.
-    //
-    // - bit_set: Unused.
-    //
-    // - user: User-supplied data that is passed to each drawing callback.
-    //
-    // - clip_box: An optional span clipping box expressed in _integer_ pixels (not in 26.6 fixed-point
-    //   units).
-    //
-    // **Note:** The [FT_RASTER_FLAG_AA] bit flag must be set in the `flags` to generate an anti-aliased
-    // glyph bitmap, otherwise a monochrome bitmap is generated. The `target` should have appropriate
-    // pixel mode and its dimensions define the clipping region.
-    //
-    // If both [FT_RASTER_FLAG_AA] and [FT_RASTER_FLAG_DIRECT] bit flags are set in `flags`, the raster
-    // calls an [FT_SpanFunc] callback `gray_spans` with `user` data as an argument ignoring `target`.
-    // This allows direct composition over a pre-existing user surface to perform the span drawing and
-    // composition. To optionally clip the spans, set the [FT_RASTER_FLAG_CLIP] flag and `clip_box`. The
-    // monochrome raster does not support the direct mode.
-    //
-    // The gray-level rasterizer always uses 256 gray levels. If you want fewer gray levels, you have to
-    // use [FT_RASTER_FLAG_DIRECT] and reduce the levels in the callback function.
-    FT_Raster_Params_ :: struct {
-        target: *FT_Bitmap #align 8;
-        source: *void;
-        flags: s32;
-        gray_spans: FT_SpanFunc;
-        black_spans: FT_SpanFunc; // unused
-        bit_test: FT_Raster_BitTest_Func; // unused
-        bit_set: FT_Raster_BitSet_Func; // unused
-        user: *void;
-        clip_box: FT_BBox;
-    }
-}
-
 // A structure to hold the parameters used by a raster's render function, passed as an argument to
 // `FT_Outline_Render`.
 //
@@ -1894,67 +4052,6 @@ FT_Raster_NewFunc :: #type (memory: *void, raster: *FT_Raster) -> s32 #c_call;
 //
 // - raster: A handle to the raster object.
 FT_Raster_DoneFunc :: #type (raster: FT_Raster) -> void #c_call;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // - functype: `FT_Raster_ResetFunc`
-    //
-    // FreeType used to provide an area of memory called the 'render pool' available to all registered
-    // rasterizers. This was not thread safe, however, and now FreeType never allocates this pool.
-    //
-    // This function is called after a new raster object is created.
-    //
-    // - raster: A handle to the new raster object.
-    //
-    // - pool_base: Previously, the address in memory of the render pool. Set this to `NULL`.
-    //
-    // - pool_size: Previously, the size in bytes of the render pool. Set this to 0.
-    //
-    // **Note:** Rasterizers should rely on dynamic or stack allocation if they want to (a handle to the
-    // memory allocator is passed to the rasterizer constructor).
-    FT_Raster_ResetFunc :: #type (raster: FT_Raster, pool_base: *u8, pool_size: u32) -> void #c_call;
-    // - functype: `FT_Raster_SetModeFunc`
-    //
-    // This function is a generic facility to change modes or attributes in a given raster. This can be
-    // used for debugging purposes, or simply to allow implementation-specific 'features' in a given
-    // raster module.
-    //
-    // - raster: A handle to the new raster object.
-    //
-    // - mode: A 4-byte tag used to name the mode or property.
-    //
-    // - args: A pointer to the new mode/property to use.
-    FT_Raster_SetModeFunc :: #type (raster: FT_Raster, mode: u32, args: *void) -> s32 #c_call;
-} else {
-    // - functype: `FT_Raster_ResetFunc`
-    //
-    // FreeType used to provide an area of memory called the 'render pool' available to all registered
-    // rasterizers. This was not thread safe, however, and now FreeType never allocates this pool.
-    //
-    // This function is called after a new raster object is created.
-    //
-    // - raster: A handle to the new raster object.
-    //
-    // - pool_base: Previously, the address in memory of the render pool. Set this to `NULL`.
-    //
-    // - pool_size: Previously, the size in bytes of the render pool. Set this to 0.
-    //
-    // **Note:** Rasterizers should rely on dynamic or stack allocation if they want to (a handle to the
-    // memory allocator is passed to the rasterizer constructor).
-    FT_Raster_ResetFunc :: #type (raster: FT_Raster, pool_base: *u8, pool_size: u64) -> void #c_call;
-    // - functype: `FT_Raster_SetModeFunc`
-    //
-    // This function is a generic facility to change modes or attributes in a given raster. This can be
-    // used for debugging purposes, or simply to allow implementation-specific 'features' in a given
-    // raster module.
-    //
-    // - raster: A handle to the new raster object.
-    //
-    // - mode: A 4-byte tag used to name the mode or property.
-    //
-    // - args: A pointer to the new mode/property to use.
-    FT_Raster_SetModeFunc :: #type (raster: FT_Raster, mode: u64, args: *void) -> s32 #c_call;
-}
-
 // - functype: `FT_Raster_RenderFunc`
 //
 // Invoke a given raster to scan-convert a given glyph image into a target bitmap.
@@ -1972,48 +4069,6 @@ FT_Raster_DoneFunc :: #type (raster: FT_Raster) -> void #c_call;
 // Note also that the render function can fail and return a `FT_Err_Unimplemented_Feature` error
 // code if the raster used does not support direct composition.
 FT_Raster_RenderFunc :: #type (raster: FT_Raster, params: *FT_Raster_Params) -> s32 #c_call;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // A structure used to describe a given raster class to the library.
-    //
-    // - glyph_format: The supported glyph format for this raster.
-    //
-    // - raster_new: The raster constructor.
-    //
-    // - raster_reset: Used to reset the render pool within the raster.
-    //
-    // - raster_render: A function to render a glyph into a given bitmap.
-    //
-    // - raster_done: The raster destructor.
-    FT_Raster_Funcs_ :: struct {
-        glyph_format: FT_Glyph_Format #align 4;
-        raster_new: FT_Raster_NewFunc;
-        raster_reset: FT_Raster_ResetFunc;
-        raster_set_mode: FT_Raster_SetModeFunc;
-        raster_render: FT_Raster_RenderFunc;
-        raster_done: FT_Raster_DoneFunc;
-    }
-} else {
-    // A structure used to describe a given raster class to the library.
-    //
-    // - glyph_format: The supported glyph format for this raster.
-    //
-    // - raster_new: The raster constructor.
-    //
-    // - raster_reset: Used to reset the render pool within the raster.
-    //
-    // - raster_render: A function to render a glyph into a given bitmap.
-    //
-    // - raster_done: The raster destructor.
-    FT_Raster_Funcs_ :: struct {
-        glyph_format: FT_Glyph_Format #align 8;
-        raster_new: FT_Raster_NewFunc;
-        raster_reset: FT_Raster_ResetFunc;
-        raster_set_mode: FT_Raster_SetModeFunc;
-        raster_render: FT_Raster_RenderFunc;
-        raster_done: FT_Raster_DoneFunc;
-    }
-}
 
 // A structure used to describe a given raster class to the library.
 //
@@ -2052,49 +4107,12 @@ FT_UShort :: u16;
 FT_Int :: s32;
 // A typedef for the unsigned int type.
 FT_UInt :: u32;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // A typedef for signed long.
-    FT_Long :: s32;
-    // A typedef for unsigned long.
-    FT_ULong :: u32;
-} else {
-    // A typedef for signed long.
-    FT_Long :: s64;
-    // A typedef for unsigned long.
-    FT_ULong :: u64;
-}
-
 // A signed 2.14 fixed-point type used for unit vectors.
 FT_F2Dot14 :: s16;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // A signed 26.6 fixed-point type used for vectorial pixel coordinates.
-    FT_F26Dot6 :: s32;
-    // This type is used to store 16.16 fixed-point values, like scaling values or matrix coefficients.
-    FT_Fixed :: s32;
-} else {
-    // A signed 26.6 fixed-point type used for vectorial pixel coordinates.
-    FT_F26Dot6 :: s64;
-    // This type is used to store 16.16 fixed-point values, like scaling values or matrix coefficients.
-    FT_Fixed :: s64;
-}
-
 // The FreeType error code type. A value of~0 is always interpreted as a successful operation.
 FT_Error :: s32;
 // A simple typedef for a typeless pointer.
 FT_Pointer :: *void;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // This is equivalent to the ANSI~C `size_t` type, i.e., the largest _unsigned_ integer type used to
-    // express a file size or position, or a memory block size.
-    FT_Offset :: u32;
-} else {
-    // This is equivalent to the ANSI~C `size_t` type, i.e., the largest _unsigned_ integer type used to
-    // express a file size or position, or a memory block size.
-    FT_Offset :: u64;
-}
-
 // This is equivalent to the ANSI~C `ptrdiff_t` type, i.e., the largest _signed_ integer type used
 // to express the distance between two pointers.
 FT_PtrDist :: ptrdiff_t;
@@ -2116,52 +4134,6 @@ FT_UnitVector_ :: struct {
 // - y: Vertical coordinate.
 FT_UnitVector :: FT_UnitVector_;
 
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // A simple structure used to store a 2x2 matrix. Coefficients are in 16.16 fixed-point format. The
-    // computation performed is:
-    //
-    // ```text
-    //     x' = x*xx + y*xy
-    //     y' = x*yx + y*yy
-    // ```
-    //
-    // - xx: Matrix coefficient.
-    //
-    // - xy: Matrix coefficient.
-    //
-    // - yx: Matrix coefficient.
-    //
-    // - yy: Matrix coefficient.
-    FT_Matrix_ :: struct {
-        _xx: FT_Fixed #align 4;
-        xy: FT_Fixed;
-        yx: FT_Fixed;
-        yy: FT_Fixed;
-    }
-} else {
-    // A simple structure used to store a 2x2 matrix. Coefficients are in 16.16 fixed-point format. The
-    // computation performed is:
-    //
-    // ```text
-    //     x' = x*xx + y*xy
-    //     y' = x*yx + y*yy
-    // ```
-    //
-    // - xx: Matrix coefficient.
-    //
-    // - xy: Matrix coefficient.
-    //
-    // - yx: Matrix coefficient.
-    //
-    // - yy: Matrix coefficient.
-    FT_Matrix_ :: struct {
-        _xx: FT_Fixed #align 8;
-        xy: FT_Fixed;
-        yx: FT_Fixed;
-        yy: FT_Fixed;
-    }
-}
-
 // A simple structure used to store a 2x2 matrix. Coefficients are in 16.16 fixed-point format. The
 // computation performed is:
 //
@@ -2179,28 +4151,6 @@ FT_UnitVector :: FT_UnitVector_;
 // - yy: Matrix coefficient.
 FT_Matrix :: FT_Matrix_;
 
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // Read-only binary data represented as a pointer and a length.
-    //
-    // - pointer: The data.
-    //
-    // - length: The length of the data in bytes.
-    FT_Data_ :: struct {
-        pointer: *FT_Byte #align 4;
-        length: FT_UInt;
-    }
-} else {
-    // Read-only binary data represented as a pointer and a length.
-    //
-    // - pointer: The data.
-    //
-    // - length: The length of the data in bytes.
-    FT_Data_ :: struct {
-        pointer: *FT_Byte #align 8;
-        length: FT_UInt;
-    }
-}
-
 // Read-only binary data represented as a pointer and a length.
 //
 // - pointer: The data.
@@ -2215,50 +4165,6 @@ FT_Data :: FT_Data_;
 // The address of the FreeType object that is under finalization. Its client data is accessed
 // through its `generic` field.
 FT_Generic_Finalizer :: #type (object: *void) -> void #c_call;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // Client applications often need to associate their own data to a variety of FreeType core objects.
-    // For example, a text layout API might want to associate a glyph cache to a given size object.
-    //
-    // Some FreeType object contains a `generic` field, of type `FT_Generic`, which usage is left to
-    // client applications and font servers.
-    //
-    // It can be used to store a pointer to client-specific data, as well as the address of a
-    // 'finalizer' function, which will be called by FreeType when the object is destroyed (for example,
-    // the previous client example would put the address of the glyph cache destructor in the
-    // `finalizer` field).
-    //
-    // - data: A typeless pointer to any client-specified data. This field is completely ignored by the
-    //   FreeType library.
-    //
-    // - finalizer: A pointer to a 'generic finalizer' function, which will be called when the object is
-    //   destroyed. If this field is set to `NULL`, no code will be called.
-    FT_Generic_ :: struct {
-        data: *void #align 4;
-        finalizer: FT_Generic_Finalizer;
-    }
-} else {
-    // Client applications often need to associate their own data to a variety of FreeType core objects.
-    // For example, a text layout API might want to associate a glyph cache to a given size object.
-    //
-    // Some FreeType object contains a `generic` field, of type `FT_Generic`, which usage is left to
-    // client applications and font servers.
-    //
-    // It can be used to store a pointer to client-specific data, as well as the address of a
-    // 'finalizer' function, which will be called by FreeType when the object is destroyed (for example,
-    // the previous client example would put the address of the glyph cache destructor in the
-    // `finalizer` field).
-    //
-    // - data: A typeless pointer to any client-specified data. This field is completely ignored by the
-    //   FreeType library.
-    //
-    // - finalizer: A pointer to a 'generic finalizer' function, which will be called when the object is
-    //   destroyed. If this field is set to `NULL`, no code will be called.
-    FT_Generic_ :: struct {
-        data: *void #align 8;
-        finalizer: FT_Generic_Finalizer;
-    }
-}
 
 // Client applications often need to associate their own data to a variety of FreeType core objects.
 // For example, a text layout API might want to associate a glyph cache to a given size object.
@@ -2278,62 +4184,12 @@ FT_Generic_Finalizer :: #type (object: *void) -> void #c_call;
 //   destroyed. If this field is set to `NULL`, no code will be called.
 FT_Generic :: FT_Generic_;
 
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // A structure used to hold a single list element.
-    //
-    // - prev: The previous element in the list. `NULL` if first.
-    //
-    // - next: The next element in the list. `NULL` if last.
-    //
-    // - data: A typeless pointer to the listed object.
-    FT_ListNodeRec_ :: struct {
-        prev: FT_ListNode #align 4;
-        next: FT_ListNode;
-        data: *void;
-    }
-} else {
-    // A structure used to hold a single list element.
-    //
-    // - prev: The previous element in the list. `NULL` if first.
-    //
-    // - next: The next element in the list. `NULL` if last.
-    //
-    // - data: A typeless pointer to the listed object.
-    FT_ListNodeRec_ :: struct {
-        prev: FT_ListNode #align 8;
-        next: FT_ListNode;
-        data: *void;
-    }
-}
-
 // ```text
 // Many elements and objects in FreeType are listed through an @FT_List
 // record (see @FT_ListRec).  As its name suggests, an FT_ListNode is a
 // handle to a single list element.
 // ```
 FT_ListNode :: *FT_ListNodeRec_;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // A structure used to hold a simple doubly-linked list. These are used in many parts of FreeType.
-    //
-    // - head: The head (first element) of doubly-linked list.
-    //
-    // - tail: The tail (last element) of doubly-linked list.
-    FT_ListRec_ :: struct {
-        head: FT_ListNode #align 4;
-        tail: FT_ListNode;
-    }
-} else {
-    // A structure used to hold a simple doubly-linked list. These are used in many parts of FreeType.
-    //
-    // - head: The head (first element) of doubly-linked list.
-    //
-    // - tail: The tail (last element) of doubly-linked list.
-    FT_ListRec_ :: struct {
-        head: FT_ListNode #align 8;
-        tail: FT_ListNode;
-    }
-}
 
 // A handle to a list record (see [FT_ListRec]).
 FT_List :: *FT_ListRec_;
@@ -2621,92 +4477,6 @@ FT_Err :: enum u32 {
 // ```
 FT_Error_String :: (error_code: FT_Error) -> *u8 #c_call #foreign libfreetype;
 
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // A structure to model the metrics of a single glyph. The values are expressed in 26.6 fractional
-    // pixel format; if the flag [FT_LOAD_NO_SCALE] has been used while loading the glyph, values are
-    // expressed in font units instead.
-    //
-    // - width: The glyph's width.
-    //
-    // - height: The glyph's height.
-    //
-    // - horiBearingX: Left side bearing for horizontal layout.
-    //
-    // - horiBearingY: Top side bearing for horizontal layout.
-    //
-    // - horiAdvance: Advance width for horizontal layout.
-    //
-    // - vertBearingX: Left side bearing for vertical layout.
-    //
-    // - vertBearingY: Top side bearing for vertical layout. Larger positive values mean further below
-    //   the vertical glyph origin.
-    //
-    // - vertAdvance: Advance height for vertical layout. Positive values mean the glyph has a positive
-    //   advance downward.
-    //
-    // **Note:** If not disabled with [FT_LOAD_NO_HINTING], the values represent dimensions of the
-    // hinted glyph (in case hinting is applicable).
-    //
-    // Stroking a glyph with an outside border does not increase `horiAdvance` or `vertAdvance`; you
-    // have to manually adjust these values to account for the added width and height.
-    //
-    // FreeType doesn't use the 'VORG' table data for CFF fonts because it doesn't have an interface to
-    // quickly retrieve the glyph height. The y~coordinate of the vertical origin can be simply computed
-    // as `vertBearingY + height` after loading a glyph.
-    FT_Glyph_Metrics_ :: struct {
-        width: FT_Pos #align 4;
-        height: FT_Pos;
-        horiBearingX: FT_Pos;
-        horiBearingY: FT_Pos;
-        horiAdvance: FT_Pos;
-        vertBearingX: FT_Pos;
-        vertBearingY: FT_Pos;
-        vertAdvance: FT_Pos;
-    }
-} else {
-    // A structure to model the metrics of a single glyph. The values are expressed in 26.6 fractional
-    // pixel format; if the flag [FT_LOAD_NO_SCALE] has been used while loading the glyph, values are
-    // expressed in font units instead.
-    //
-    // - width: The glyph's width.
-    //
-    // - height: The glyph's height.
-    //
-    // - horiBearingX: Left side bearing for horizontal layout.
-    //
-    // - horiBearingY: Top side bearing for horizontal layout.
-    //
-    // - horiAdvance: Advance width for horizontal layout.
-    //
-    // - vertBearingX: Left side bearing for vertical layout.
-    //
-    // - vertBearingY: Top side bearing for vertical layout. Larger positive values mean further below
-    //   the vertical glyph origin.
-    //
-    // - vertAdvance: Advance height for vertical layout. Positive values mean the glyph has a positive
-    //   advance downward.
-    //
-    // **Note:** If not disabled with [FT_LOAD_NO_HINTING], the values represent dimensions of the
-    // hinted glyph (in case hinting is applicable).
-    //
-    // Stroking a glyph with an outside border does not increase `horiAdvance` or `vertAdvance`; you
-    // have to manually adjust these values to account for the added width and height.
-    //
-    // FreeType doesn't use the 'VORG' table data for CFF fonts because it doesn't have an interface to
-    // quickly retrieve the glyph height. The y~coordinate of the vertical origin can be simply computed
-    // as `vertBearingY + height` after loading a glyph.
-    FT_Glyph_Metrics_ :: struct {
-        width: FT_Pos #align 8;
-        height: FT_Pos;
-        horiBearingX: FT_Pos;
-        horiBearingY: FT_Pos;
-        horiAdvance: FT_Pos;
-        vertBearingX: FT_Pos;
-        vertBearingY: FT_Pos;
-        vertAdvance: FT_Pos;
-    }
-}
-
 // A structure to model the metrics of a single glyph. The values are expressed in 26.6 fractional
 // pixel format; if the flag [FT_LOAD_NO_SCALE] has been used while loading the glyph, values are
 // expressed in font units instead.
@@ -2739,64 +4509,6 @@ FT_Error_String :: (error_code: FT_Error) -> *u8 #c_call #foreign libfreetype;
 // quickly retrieve the glyph height. The y~coordinate of the vertical origin can be simply computed
 // as `vertBearingY + height` after loading a glyph.
 FT_Glyph_Metrics :: FT_Glyph_Metrics_;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // This structure models the metrics of a bitmap strike (i.e., a set of glyphs for a given point
-    // size and resolution) in a bitmap font. It is used for the `available_sizes` field of [FT_Face].
-    //
-    // - height: The vertical distance, in pixels, between two consecutive baselines. It is always
-    //   positive.
-    //
-    // - width: The average width, in pixels, of all glyphs in the strike.
-    //
-    // - size: The nominal size of the strike in 26.6 fractional points. This field is not very useful.
-    //
-    // - x_ppem: The horizontal ppem (nominal width) in 26.6 fractional pixels.
-    //
-    // - y_ppem: The vertical ppem (nominal height) in 26.6 fractional pixels.
-    //
-    // **Note:** Windows FNT: The nominal size given in a FNT font is not reliable. If the driver finds
-    // it incorrect, it sets `size` to some calculated values, and `x_ppem` and `y_ppem` to the pixel
-    // width and height given in the font, respectively.
-    //
-    // TrueType embedded bitmaps: `size`, `width`, and `height` values are not contained in the bitmap
-    // strike itself. They are computed from the global font parameters.
-    FT_Bitmap_Size_ :: struct {
-        height: FT_Short #align 4;
-        width: FT_Short;
-        size: FT_Pos;
-        x_ppem: FT_Pos;
-        y_ppem: FT_Pos;
-    }
-} else {
-    // This structure models the metrics of a bitmap strike (i.e., a set of glyphs for a given point
-    // size and resolution) in a bitmap font. It is used for the `available_sizes` field of [FT_Face].
-    //
-    // - height: The vertical distance, in pixels, between two consecutive baselines. It is always
-    //   positive.
-    //
-    // - width: The average width, in pixels, of all glyphs in the strike.
-    //
-    // - size: The nominal size of the strike in 26.6 fractional points. This field is not very useful.
-    //
-    // - x_ppem: The horizontal ppem (nominal width) in 26.6 fractional pixels.
-    //
-    // - y_ppem: The vertical ppem (nominal height) in 26.6 fractional pixels.
-    //
-    // **Note:** Windows FNT: The nominal size given in a FNT font is not reliable. If the driver finds
-    // it incorrect, it sets `size` to some calculated values, and `x_ppem` and `y_ppem` to the pixel
-    // width and height given in the font, respectively.
-    //
-    // TrueType embedded bitmaps: `size`, `width`, and `height` values are not contained in the bitmap
-    // strike itself. They are computed from the global font parameters.
-    FT_Bitmap_Size_ :: struct {
-        height: FT_Short #align 8;
-        width: FT_Short;
-        size: FT_Pos;
-        x_ppem: FT_Pos;
-        y_ppem: FT_Pos;
-    }
-}
 
 // This structure models the metrics of a bitmap strike (i.e., a set of glyphs for a given point
 // size and resolution) in a bitmap font. It is used for the `available_sizes` field of [FT_Face].
@@ -2848,340 +4560,6 @@ FT_RendererRec_ :: struct {} // Native incomplete type; pointers only.
 // surface depths.
 FT_Renderer :: *FT_RendererRec_;
 
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // FreeType root face class structure. A face object models a typeface in a font file.
-    //
-    // - num_faces: The number of faces in the font file. Some font formats can have multiple faces in a
-    //   single font file.
-    //
-    // - face_index: This field holds two different values. Bits 0-15 are the index of the face in the
-    //   font file (starting with value~0). They are set to~0 if there is only one face in the font
-    //   file.
-    //
-    // ```text
-    //     [Since 2.6.1] Bits 16-30 are relevant to TrueType GX and OpenType
-    //     Font Variations only, holding the named instance index for the
-    //     current face index (starting with value~1; value~0 indicates font
-    //     access without a named instance).  For non-variation fonts, bits
-    //     16-30 are ignored.  If we have the third named instance of face~4,
-    //     say, `face_index` is set to 0x00030004.
-    //
-    //     Bit 31 is always zero (that is, `face_index` is always a positive
-    //     value).
-    //
-    //     [Since 2.9] Changing the design coordinates with
-    //     @FT_Set_Var_Design_Coordinates or @FT_Set_Var_Blend_Coordinates does
-    //     not influence the named instance index value (only
-    //     @FT_Set_Named_Instance does that).
-    // ```
-    //
-    // - face_flags: A set of bit flags that give important information about the face; see
-    //   `FT_FACE_FLAG_XXX` for the details.
-    //
-    // - style_flags: The lower 16~bits contain a set of bit flags indicating the style of the face; see
-    //   `FT_STYLE_FLAG_XXX` for the details.
-    //
-    // ```text
-    //     [Since 2.6.1] Bits 16-30 hold the number of named instances
-    //     available for the current face if we have a TrueType GX or OpenType
-    //     Font Variation.  Bit 31 is always zero (that is, `style_flags` is
-    //     always a positive value).  Note that a variation font has always at
-    //     least one named instance, namely the default instance.
-    // ```
-    //
-    // - num_glyphs: The number of glyphs in the face. If the face is scalable and has sbits (see
-    //   `num_fixed_sizes`), it is set to the number of outline glyphs.
-    //
-    // For CID-keyed fonts (not in an SFNT wrapper) this value gives the highest CID used in the font.
-    //
-    // - family_name: The face's family name. This is an ASCII string, usually in English, that
-    //   describes the typeface's family (like 'Times New Roman', 'Bodoni', 'Garamond', etc). This is a
-    //   least common denominator used to list fonts. Some formats (TrueType & OpenType) provide
-    //   localized and Unicode versions of this string. Applications should use the format-specific
-    //   interface to access them. Can be `NULL` (e.g., in fonts embedded in a PDF file).
-    //
-    // In case the font doesn't provide a specific family name entry, FreeType tries to synthesize one,
-    // deriving it from other name entries.
-    //
-    // - style_name: The face's style name. This is an ASCII string, usually in English, that describes
-    //   the typeface's style (like 'Italic', 'Bold', 'Condensed', etc). Not all font formats provide a
-    //   style name, so this field is optional, and can be set to `NULL`. As for `family_name`, some
-    //   formats provide localized and Unicode versions of this string. Applications should use the
-    //   format-specific interface to access them.
-    //
-    // - num_fixed_sizes: The number of bitmap strikes in the face. Even if the face is scalable, there
-    //   might still be bitmap strikes, which are called 'sbits' in that case.
-    //
-    // - available_sizes: An array of [FT_Bitmap_Size] for all bitmap strikes in the face. It is set to
-    //   `NULL` if there is no bitmap strike.
-    //
-    // Note that FreeType tries to sanitize the strike data since they are sometimes sloppy or
-    // incorrect, but this can easily fail.
-    //
-    // - num_charmaps: The number of charmaps in the face.
-    //
-    // - charmaps: An array of the charmaps of the face.
-    //
-    // - generic: A field reserved for client uses. See the [FT_Generic] type description.
-    //
-    // - bbox: The font bounding box. Coordinates are expressed in font units (see `units_per_EM`). The
-    //   box is large enough to contain any glyph from the font. Thus, `bbox.yMax` can be seen as the
-    //   'maximum ascender', and `bbox.yMin` as the 'minimum descender'. Only relevant for scalable
-    //   formats.
-    //
-    // ```text
-    //     Note that the bounding box might be off by (at least) one pixel for
-    //     hinted fonts.  See @FT_Size_Metrics for further discussion.
-    //
-    //     Note that the bounding box does not vary in OpenType Font Variations
-    //     and should only be used in relation to the default instance.
-    // ```
-    //
-    // - units_per_EM: The number of font units per EM square for this face. This is typically 2048 for
-    //   TrueType fonts, and 1000 for Type~1 fonts. Only relevant for scalable formats.
-    //
-    // - ascender: The typographic ascender of the face, expressed in font units. For font formats not
-    //   having this information, it is set to `bbox.yMax`. Only relevant for scalable formats.
-    //
-    // - descender: The typographic descender of the face, expressed in font units. For font formats not
-    //   having this information, it is set to `bbox.yMin`. Note that this field is negative for values
-    //   below the baseline. Only relevant for scalable formats.
-    //
-    // - height: This value is the vertical distance between two consecutive baselines, expressed in
-    //   font units. It is always positive. Only relevant for scalable formats.
-    //
-    // If you want the global glyph height, use `ascender - descender`.
-    //
-    // - max_advance_width: The maximum advance width, in font units, for all glyphs in this face. This
-    //   can be used to make word wrapping computations faster. Only relevant for scalable formats.
-    //
-    // - max_advance_height: The maximum advance height, in font units, for all glyphs in this face.
-    //   This is only relevant for vertical layouts, and is set to `height` for fonts that do not
-    //   provide vertical metrics. Only relevant for scalable formats.
-    //
-    // - underline_position: The position, in font units, of the underline line for this face. It is the
-    //   center of the underlining stem. Only relevant for scalable formats.
-    //
-    // - underline_thickness: The thickness, in font units, of the underline for this face. Only
-    //   relevant for scalable formats.
-    //
-    // - glyph: The face's associated glyph slot(s).
-    //
-    // - size: The current active size for this face.
-    //
-    // - charmap: The current active charmap for this face.
-    //
-    // **Note:** Fields may be changed after a call to [FT_Attach_File] or [FT_Attach_Stream].
-    //
-    // For OpenType Font Variations, the values of the following fields can change after a call to
-    // `FT_Set_Var_Design_Coordinates` (and friends) if the font contains an 'MVAR' table: `ascender`,
-    // `descender`, `height`, `underline_position`, and `underline_thickness`.
-    //
-    // Especially for TrueType fonts see also the documentation for [FT_Size_Metrics].
-    FT_FaceRec_ :: struct {
-        num_faces: FT_Long #align 4;
-        face_index: FT_Long;
-        face_flags: FT_Long;
-        style_flags: FT_Long;
-        num_glyphs: FT_Long;
-        family_name: *FT_String;
-        style_name: *FT_String;
-        num_fixed_sizes: FT_Int;
-        available_sizes: *FT_Bitmap_Size;
-        num_charmaps: FT_Int;
-        charmaps: *FT_CharMap;
-        generic: FT_Generic;
-        // The following member variables (down to `underline_thickness`) are only relevant to scalable
-        // outlines; cf. [FT_Bitmap_Size] for bitmap fonts.
-        bbox: FT_BBox;
-        units_per_EM: FT_UShort;
-        ascender: FT_Short;
-        descender: FT_Short;
-        height: FT_Short;
-        max_advance_width: FT_Short;
-        max_advance_height: FT_Short;
-        underline_position: FT_Short;
-        underline_thickness: FT_Short;
-        glyph: FT_GlyphSlot;
-        size: FT_Size;
-        charmap: FT_CharMap;
-        // private fields, internal to FreeType
-        driver: FT_Driver;
-        memory: FT_Memory;
-        stream: FT_Stream;
-        sizes_list: FT_ListRec;
-        autohint: FT_Generic; // face-specific auto-hinter data
-        extensions: *void; // unused
-        internal: FT_Face_Internal;
-    }
-} else {
-    // FreeType root face class structure. A face object models a typeface in a font file.
-    //
-    // - num_faces: The number of faces in the font file. Some font formats can have multiple faces in a
-    //   single font file.
-    //
-    // - face_index: This field holds two different values. Bits 0-15 are the index of the face in the
-    //   font file (starting with value~0). They are set to~0 if there is only one face in the font
-    //   file.
-    //
-    // ```text
-    //     [Since 2.6.1] Bits 16-30 are relevant to TrueType GX and OpenType
-    //     Font Variations only, holding the named instance index for the
-    //     current face index (starting with value~1; value~0 indicates font
-    //     access without a named instance).  For non-variation fonts, bits
-    //     16-30 are ignored.  If we have the third named instance of face~4,
-    //     say, `face_index` is set to 0x00030004.
-    //
-    //     Bit 31 is always zero (that is, `face_index` is always a positive
-    //     value).
-    //
-    //     [Since 2.9] Changing the design coordinates with
-    //     @FT_Set_Var_Design_Coordinates or @FT_Set_Var_Blend_Coordinates does
-    //     not influence the named instance index value (only
-    //     @FT_Set_Named_Instance does that).
-    // ```
-    //
-    // - face_flags: A set of bit flags that give important information about the face; see
-    //   `FT_FACE_FLAG_XXX` for the details.
-    //
-    // - style_flags: The lower 16~bits contain a set of bit flags indicating the style of the face; see
-    //   `FT_STYLE_FLAG_XXX` for the details.
-    //
-    // ```text
-    //     [Since 2.6.1] Bits 16-30 hold the number of named instances
-    //     available for the current face if we have a TrueType GX or OpenType
-    //     Font Variation.  Bit 31 is always zero (that is, `style_flags` is
-    //     always a positive value).  Note that a variation font has always at
-    //     least one named instance, namely the default instance.
-    // ```
-    //
-    // - num_glyphs: The number of glyphs in the face. If the face is scalable and has sbits (see
-    //   `num_fixed_sizes`), it is set to the number of outline glyphs.
-    //
-    // For CID-keyed fonts (not in an SFNT wrapper) this value gives the highest CID used in the font.
-    //
-    // - family_name: The face's family name. This is an ASCII string, usually in English, that
-    //   describes the typeface's family (like 'Times New Roman', 'Bodoni', 'Garamond', etc). This is a
-    //   least common denominator used to list fonts. Some formats (TrueType & OpenType) provide
-    //   localized and Unicode versions of this string. Applications should use the format-specific
-    //   interface to access them. Can be `NULL` (e.g., in fonts embedded in a PDF file).
-    //
-    // In case the font doesn't provide a specific family name entry, FreeType tries to synthesize one,
-    // deriving it from other name entries.
-    //
-    // - style_name: The face's style name. This is an ASCII string, usually in English, that describes
-    //   the typeface's style (like 'Italic', 'Bold', 'Condensed', etc). Not all font formats provide a
-    //   style name, so this field is optional, and can be set to `NULL`. As for `family_name`, some
-    //   formats provide localized and Unicode versions of this string. Applications should use the
-    //   format-specific interface to access them.
-    //
-    // - num_fixed_sizes: The number of bitmap strikes in the face. Even if the face is scalable, there
-    //   might still be bitmap strikes, which are called 'sbits' in that case.
-    //
-    // - available_sizes: An array of [FT_Bitmap_Size] for all bitmap strikes in the face. It is set to
-    //   `NULL` if there is no bitmap strike.
-    //
-    // Note that FreeType tries to sanitize the strike data since they are sometimes sloppy or
-    // incorrect, but this can easily fail.
-    //
-    // - num_charmaps: The number of charmaps in the face.
-    //
-    // - charmaps: An array of the charmaps of the face.
-    //
-    // - generic: A field reserved for client uses. See the [FT_Generic] type description.
-    //
-    // - bbox: The font bounding box. Coordinates are expressed in font units (see `units_per_EM`). The
-    //   box is large enough to contain any glyph from the font. Thus, `bbox.yMax` can be seen as the
-    //   'maximum ascender', and `bbox.yMin` as the 'minimum descender'. Only relevant for scalable
-    //   formats.
-    //
-    // ```text
-    //     Note that the bounding box might be off by (at least) one pixel for
-    //     hinted fonts.  See @FT_Size_Metrics for further discussion.
-    //
-    //     Note that the bounding box does not vary in OpenType Font Variations
-    //     and should only be used in relation to the default instance.
-    // ```
-    //
-    // - units_per_EM: The number of font units per EM square for this face. This is typically 2048 for
-    //   TrueType fonts, and 1000 for Type~1 fonts. Only relevant for scalable formats.
-    //
-    // - ascender: The typographic ascender of the face, expressed in font units. For font formats not
-    //   having this information, it is set to `bbox.yMax`. Only relevant for scalable formats.
-    //
-    // - descender: The typographic descender of the face, expressed in font units. For font formats not
-    //   having this information, it is set to `bbox.yMin`. Note that this field is negative for values
-    //   below the baseline. Only relevant for scalable formats.
-    //
-    // - height: This value is the vertical distance between two consecutive baselines, expressed in
-    //   font units. It is always positive. Only relevant for scalable formats.
-    //
-    // If you want the global glyph height, use `ascender - descender`.
-    //
-    // - max_advance_width: The maximum advance width, in font units, for all glyphs in this face. This
-    //   can be used to make word wrapping computations faster. Only relevant for scalable formats.
-    //
-    // - max_advance_height: The maximum advance height, in font units, for all glyphs in this face.
-    //   This is only relevant for vertical layouts, and is set to `height` for fonts that do not
-    //   provide vertical metrics. Only relevant for scalable formats.
-    //
-    // - underline_position: The position, in font units, of the underline line for this face. It is the
-    //   center of the underlining stem. Only relevant for scalable formats.
-    //
-    // - underline_thickness: The thickness, in font units, of the underline for this face. Only
-    //   relevant for scalable formats.
-    //
-    // - glyph: The face's associated glyph slot(s).
-    //
-    // - size: The current active size for this face.
-    //
-    // - charmap: The current active charmap for this face.
-    //
-    // **Note:** Fields may be changed after a call to [FT_Attach_File] or [FT_Attach_Stream].
-    //
-    // For OpenType Font Variations, the values of the following fields can change after a call to
-    // `FT_Set_Var_Design_Coordinates` (and friends) if the font contains an 'MVAR' table: `ascender`,
-    // `descender`, `height`, `underline_position`, and `underline_thickness`.
-    //
-    // Especially for TrueType fonts see also the documentation for [FT_Size_Metrics].
-    FT_FaceRec_ :: struct {
-        num_faces: FT_Long #align 8;
-        face_index: FT_Long;
-        face_flags: FT_Long;
-        style_flags: FT_Long;
-        num_glyphs: FT_Long;
-        family_name: *FT_String;
-        style_name: *FT_String;
-        num_fixed_sizes: FT_Int;
-        available_sizes: *FT_Bitmap_Size;
-        num_charmaps: FT_Int;
-        charmaps: *FT_CharMap;
-        generic: FT_Generic;
-        // The following member variables (down to `underline_thickness`) are only relevant to scalable
-        // outlines; cf. [FT_Bitmap_Size] for bitmap fonts.
-        bbox: FT_BBox;
-        units_per_EM: FT_UShort;
-        ascender: FT_Short;
-        descender: FT_Short;
-        height: FT_Short;
-        max_advance_width: FT_Short;
-        max_advance_height: FT_Short;
-        underline_position: FT_Short;
-        underline_thickness: FT_Short;
-        glyph: FT_GlyphSlot;
-        size: FT_Size;
-        charmap: FT_CharMap;
-        // private fields, internal to FreeType
-        driver: FT_Driver;
-        memory: FT_Memory;
-        stream: FT_Stream;
-        sizes_list: FT_ListRec;
-        autohint: FT_Generic; // face-specific auto-hinter data
-        extensions: *void; // unused
-        internal: FT_Face_Internal;
-    }
-}
-
 // A handle to a typographic face object. A face object models a given typeface, in a given style.
 //
 // **Note:** A face object also owns a single [FT_GlyphSlot] object, as well as one or more
@@ -3201,38 +4579,6 @@ FT_Renderer :: *FT_RendererRec_;
 // - also: See [FT_FaceRec] for the publicly accessible fields of a given face object.
 FT_Face :: *FT_FaceRec_;
 
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // FreeType root size class structure. A size object models a face object at a given size.
-    //
-    // - face: Handle to the parent face object.
-    //
-    // - generic: A typeless pointer, unused by the FreeType library or any of its drivers. It can be
-    //   used by client applications to link their own data to each size object.
-    //
-    // - metrics: Metrics for this size object. This field is read-only.
-    FT_SizeRec_ :: struct {
-        face: FT_Face #align 4; // parent face object
-        generic: FT_Generic; // generic pointer for client uses
-        metrics: FT_Size_Metrics; // size metrics
-        internal: FT_Size_Internal;
-    }
-} else {
-    // FreeType root size class structure. A size object models a face object at a given size.
-    //
-    // - face: Handle to the parent face object.
-    //
-    // - generic: A typeless pointer, unused by the FreeType library or any of its drivers. It can be
-    //   used by client applications to link their own data to each size object.
-    //
-    // - metrics: Metrics for this size object. This field is read-only.
-    FT_SizeRec_ :: struct {
-        face: FT_Face #align 8; // parent face object
-        generic: FT_Generic; // generic pointer for client uses
-        metrics: FT_Size_Metrics; // size metrics
-        internal: FT_Size_Internal;
-    }
-}
-
 // A handle to an object that models a face scaled to a given character size.
 //
 // **Note:** An [FT_Face] has one _active_ `FT_Size` object that is used by functions like
@@ -3251,362 +4597,6 @@ FT_Face :: *FT_FaceRec_;
 // - also: See [FT_SizeRec] for the publicly accessible fields of a given size object.
 FT_Size :: *FT_SizeRec_;
 
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // FreeType root glyph slot class structure. A glyph slot is a container where individual glyphs can
-    // be loaded, be they in outline or bitmap format.
-    //
-    // - library: A handle to the FreeType library instance this slot belongs to.
-    //
-    // - face: A handle to the parent face object.
-    //
-    // - next: In some cases (like some font tools), several glyph slots per face object can be a good
-    //   thing. As this is rare, the glyph slots are listed through a direct, single-linked list using
-    //   its `next` field.
-    //
-    // - glyph_index: [Since 2.10] The glyph index passed as an argument to [FT_Load_Glyph] while
-    //   initializing the glyph slot.
-    //
-    // - generic: A typeless pointer unused by the FreeType library or any of its drivers. It can be
-    //   used by client applications to link their own data to each glyph slot object.
-    //
-    // - metrics: The metrics of the last loaded glyph in the slot. The returned values depend on the
-    //   last load flags (see the [FT_Load_Glyph] API function) and can be expressed either in 26.6
-    //   fractional pixels or font units.
-    //
-    // Note that even when the glyph image is transformed, the metrics are not.
-    //
-    // - linearHoriAdvance: The advance width of the unhinted glyph. Its value is expressed in 16.16
-    //   fractional pixels, unless [FT_LOAD_LINEAR_DESIGN] is set when loading the glyph. This field can
-    //   be important to perform correct WYSIWYG layout. Only relevant for scalable glyphs.
-    //
-    // - linearVertAdvance: The advance height of the unhinted glyph. Its value is expressed in 16.16
-    //   fractional pixels, unless [FT_LOAD_LINEAR_DESIGN] is set when loading the glyph. This field can
-    //   be important to perform correct WYSIWYG layout. Only relevant for scalable glyphs.
-    //
-    // - advance: This shorthand is, depending on [FT_LOAD_IGNORE_TRANSFORM], the transformed (hinted)
-    //   advance width for the glyph, in 26.6 fractional pixel format. As specified with
-    //   [FT_LOAD_VERTICAL_LAYOUT], it uses either the `horiAdvance` or the `vertAdvance` value of
-    //   `metrics` field.
-    //
-    // - format: This field indicates the format of the image contained in the glyph slot. Typically
-    //   `FT_GLYPH_FORMAT_BITMAP`, `FT_GLYPH_FORMAT_OUTLINE`, or `FT_GLYPH_FORMAT_COMPOSITE`, but other
-    //   values are possible.
-    //
-    // - bitmap: This field is used as a bitmap descriptor. Note that the address and content of the
-    //   bitmap buffer can change between calls of [FT_Load_Glyph] and a few other functions.
-    //
-    // - bitmap_left: The bitmap's left bearing expressed in integer pixels.
-    //
-    // - bitmap_top: The bitmap's top bearing expressed in integer pixels. This is the distance from the
-    //   baseline to the top-most glyph scanline, upwards y~coordinates being **positive**.
-    //
-    // - outline: The outline descriptor for the current glyph image if its format is
-    //   `FT_GLYPH_FORMAT_OUTLINE`. Once a glyph is loaded, `outline` can be transformed, distorted,
-    //   emboldened, etc. However, it must not be freed.
-    //
-    // ```c
-    //     [Since 2.10.1] If @FT_LOAD_NO_SCALE is set, outline coordinates of
-    //     OpenType Font Variations for a selected instance are internally
-    //     handled as 26.6 fractional font units but returned as (rounded)
-    //     integers, as expected.  To get unrounded font units, don't use
-    //     @FT_LOAD_NO_SCALE but load the glyph with @FT_LOAD_NO_HINTING and
-    //     scale it, using the font's `units_per_EM` value as the ppem.
-    // ```
-    //
-    // - num_subglyphs: The number of subglyphs in a composite glyph. This field is only valid for the
-    //   composite glyph format that should normally only be loaded with the [FT_LOAD_NO_RECURSE] flag.
-    //
-    // - subglyphs: An array of subglyph descriptors for composite glyphs. There are `num_subglyphs`
-    //   elements in there. Currently internal to FreeType.
-    //
-    // - control_data: Certain font drivers can also return the control data for a given glyph image
-    //   (e.g. TrueType bytecode, Type~1 charstrings, etc.). This field is a pointer to such data; it is
-    //   currently internal to FreeType.
-    //
-    // - control_len: This is the length in bytes of the control data. Currently internal to FreeType.
-    //
-    // - other: Reserved.
-    //
-    // - lsb_delta: The difference between hinted and unhinted left side bearing while auto-hinting is
-    //   active. Zero otherwise.
-    //
-    // - rsb_delta: The difference between hinted and unhinted right side bearing while auto-hinting is
-    //   active. Zero otherwise.
-    //
-    // **Note:** If [FT_Load_Glyph] is called with default flags (see [FT_LOAD_DEFAULT]) the glyph image
-    // is loaded in the glyph slot in its native format (e.g., an outline glyph for TrueType and Type~1
-    // formats). [Since 2.9] The prospective bitmap metrics are calculated according to
-    // `FT_LOAD_TARGET_XXX` and other flags even for the outline glyph, even if [FT_LOAD_RENDER] is not
-    // set.
-    //
-    // This image can later be converted into a bitmap by calling [FT_Render_Glyph]. This function
-    // searches the current renderer for the native image's format, then invokes it.
-    //
-    // The renderer is in charge of transforming the native image through the slot's face transformation
-    // fields, then converting it into a bitmap that is returned in `slot->bitmap`.
-    //
-    // Note that `slot->bitmap_left` and `slot->bitmap_top` are also used to specify the position of the
-    // bitmap relative to the current pen position (e.g., coordinates (0,0) on the baseline). Of course,
-    // `slot->format` is also changed to `FT_GLYPH_FORMAT_BITMAP`.
-    //
-    // Here is a small pseudo code fragment that shows how to use `lsb_delta` and `rsb_delta` to do
-    // fractional positioning of glyphs:
-    //
-    // ```c
-    //     FT_GlyphSlot  slot     = face->glyph;
-    //     FT_Pos        origin_x = 0;
-    //
-    //
-    //     for all glyphs do
-    //       <load glyph with `FT_Load_Glyph'>
-    //
-    //       FT_Outline_Translate( slot->outline, origin_x & 63, 0 );
-    //
-    //       <save glyph image, or render glyph, or ...>
-    //
-    //       <compute kern between current and next glyph
-    //        and add it to `origin_x'>
-    //
-    //       origin_x += slot->advance.x;
-    //       origin_x += slot->lsb_delta - slot->rsb_delta;
-    //     endfor
-    // ```
-    //
-    // Here is another small pseudo code fragment that shows how to use `lsb_delta` and `rsb_delta` to
-    // improve integer positioning of glyphs:
-    //
-    // ```c
-    //     FT_GlyphSlot  slot           = face->glyph;
-    //     FT_Pos        origin_x       = 0;
-    //     FT_Pos        prev_rsb_delta = 0;
-    //
-    //
-    //     for all glyphs do
-    //       <compute kern between current and previous glyph
-    //        and add it to `origin_x'>
-    //
-    //       <load glyph with `FT_Load_Glyph'>
-    //
-    //       if ( prev_rsb_delta - slot->lsb_delta >  32 )
-    //         origin_x -= 64;
-    //       else if ( prev_rsb_delta - slot->lsb_delta < -31 )
-    //         origin_x += 64;
-    //
-    //       prev_rsb_delta = slot->rsb_delta;
-    //
-    //       <save glyph image, or render glyph, or ...>
-    //
-    //       origin_x += slot->advance.x;
-    //     endfor
-    // ```
-    //
-    // If you use strong auto-hinting, you **must** apply these delta values! Otherwise you will
-    // experience far too large inter-glyph spacing at small rendering sizes in most cases. Note that it
-    // doesn't harm to use the above code for other hinting modes also, since the delta values are zero
-    // then.
-    FT_GlyphSlotRec_ :: struct {
-        library: FT_Library #align 4;
-        face: FT_Face;
-        next: FT_GlyphSlot;
-        glyph_index: FT_UInt; // new in 2.10; was reserved previously
-        generic: FT_Generic;
-        metrics: FT_Glyph_Metrics;
-        linearHoriAdvance: FT_Fixed;
-        linearVertAdvance: FT_Fixed;
-        advance: FT_Vector;
-        format: FT_Glyph_Format;
-        bitmap: FT_Bitmap;
-        bitmap_left: FT_Int;
-        bitmap_top: FT_Int;
-        outline: FT_Outline;
-        num_subglyphs: FT_UInt;
-        subglyphs: FT_SubGlyph;
-        control_data: *void;
-        control_len: s32;
-        lsb_delta: FT_Pos;
-        rsb_delta: FT_Pos;
-        other: *void;
-        internal: FT_Slot_Internal;
-    }
-} else {
-    // FreeType root glyph slot class structure. A glyph slot is a container where individual glyphs can
-    // be loaded, be they in outline or bitmap format.
-    //
-    // - library: A handle to the FreeType library instance this slot belongs to.
-    //
-    // - face: A handle to the parent face object.
-    //
-    // - next: In some cases (like some font tools), several glyph slots per face object can be a good
-    //   thing. As this is rare, the glyph slots are listed through a direct, single-linked list using
-    //   its `next` field.
-    //
-    // - glyph_index: [Since 2.10] The glyph index passed as an argument to [FT_Load_Glyph] while
-    //   initializing the glyph slot.
-    //
-    // - generic: A typeless pointer unused by the FreeType library or any of its drivers. It can be
-    //   used by client applications to link their own data to each glyph slot object.
-    //
-    // - metrics: The metrics of the last loaded glyph in the slot. The returned values depend on the
-    //   last load flags (see the [FT_Load_Glyph] API function) and can be expressed either in 26.6
-    //   fractional pixels or font units.
-    //
-    // Note that even when the glyph image is transformed, the metrics are not.
-    //
-    // - linearHoriAdvance: The advance width of the unhinted glyph. Its value is expressed in 16.16
-    //   fractional pixels, unless [FT_LOAD_LINEAR_DESIGN] is set when loading the glyph. This field can
-    //   be important to perform correct WYSIWYG layout. Only relevant for scalable glyphs.
-    //
-    // - linearVertAdvance: The advance height of the unhinted glyph. Its value is expressed in 16.16
-    //   fractional pixels, unless [FT_LOAD_LINEAR_DESIGN] is set when loading the glyph. This field can
-    //   be important to perform correct WYSIWYG layout. Only relevant for scalable glyphs.
-    //
-    // - advance: This shorthand is, depending on [FT_LOAD_IGNORE_TRANSFORM], the transformed (hinted)
-    //   advance width for the glyph, in 26.6 fractional pixel format. As specified with
-    //   [FT_LOAD_VERTICAL_LAYOUT], it uses either the `horiAdvance` or the `vertAdvance` value of
-    //   `metrics` field.
-    //
-    // - format: This field indicates the format of the image contained in the glyph slot. Typically
-    //   `FT_GLYPH_FORMAT_BITMAP`, `FT_GLYPH_FORMAT_OUTLINE`, or `FT_GLYPH_FORMAT_COMPOSITE`, but other
-    //   values are possible.
-    //
-    // - bitmap: This field is used as a bitmap descriptor. Note that the address and content of the
-    //   bitmap buffer can change between calls of [FT_Load_Glyph] and a few other functions.
-    //
-    // - bitmap_left: The bitmap's left bearing expressed in integer pixels.
-    //
-    // - bitmap_top: The bitmap's top bearing expressed in integer pixels. This is the distance from the
-    //   baseline to the top-most glyph scanline, upwards y~coordinates being **positive**.
-    //
-    // - outline: The outline descriptor for the current glyph image if its format is
-    //   `FT_GLYPH_FORMAT_OUTLINE`. Once a glyph is loaded, `outline` can be transformed, distorted,
-    //   emboldened, etc. However, it must not be freed.
-    //
-    // ```c
-    //     [Since 2.10.1] If @FT_LOAD_NO_SCALE is set, outline coordinates of
-    //     OpenType Font Variations for a selected instance are internally
-    //     handled as 26.6 fractional font units but returned as (rounded)
-    //     integers, as expected.  To get unrounded font units, don't use
-    //     @FT_LOAD_NO_SCALE but load the glyph with @FT_LOAD_NO_HINTING and
-    //     scale it, using the font's `units_per_EM` value as the ppem.
-    // ```
-    //
-    // - num_subglyphs: The number of subglyphs in a composite glyph. This field is only valid for the
-    //   composite glyph format that should normally only be loaded with the [FT_LOAD_NO_RECURSE] flag.
-    //
-    // - subglyphs: An array of subglyph descriptors for composite glyphs. There are `num_subglyphs`
-    //   elements in there. Currently internal to FreeType.
-    //
-    // - control_data: Certain font drivers can also return the control data for a given glyph image
-    //   (e.g. TrueType bytecode, Type~1 charstrings, etc.). This field is a pointer to such data; it is
-    //   currently internal to FreeType.
-    //
-    // - control_len: This is the length in bytes of the control data. Currently internal to FreeType.
-    //
-    // - other: Reserved.
-    //
-    // - lsb_delta: The difference between hinted and unhinted left side bearing while auto-hinting is
-    //   active. Zero otherwise.
-    //
-    // - rsb_delta: The difference between hinted and unhinted right side bearing while auto-hinting is
-    //   active. Zero otherwise.
-    //
-    // **Note:** If [FT_Load_Glyph] is called with default flags (see [FT_LOAD_DEFAULT]) the glyph image
-    // is loaded in the glyph slot in its native format (e.g., an outline glyph for TrueType and Type~1
-    // formats). [Since 2.9] The prospective bitmap metrics are calculated according to
-    // `FT_LOAD_TARGET_XXX` and other flags even for the outline glyph, even if [FT_LOAD_RENDER] is not
-    // set.
-    //
-    // This image can later be converted into a bitmap by calling [FT_Render_Glyph]. This function
-    // searches the current renderer for the native image's format, then invokes it.
-    //
-    // The renderer is in charge of transforming the native image through the slot's face transformation
-    // fields, then converting it into a bitmap that is returned in `slot->bitmap`.
-    //
-    // Note that `slot->bitmap_left` and `slot->bitmap_top` are also used to specify the position of the
-    // bitmap relative to the current pen position (e.g., coordinates (0,0) on the baseline). Of course,
-    // `slot->format` is also changed to `FT_GLYPH_FORMAT_BITMAP`.
-    //
-    // Here is a small pseudo code fragment that shows how to use `lsb_delta` and `rsb_delta` to do
-    // fractional positioning of glyphs:
-    //
-    // ```c
-    //     FT_GlyphSlot  slot     = face->glyph;
-    //     FT_Pos        origin_x = 0;
-    //
-    //
-    //     for all glyphs do
-    //       <load glyph with `FT_Load_Glyph'>
-    //
-    //       FT_Outline_Translate( slot->outline, origin_x & 63, 0 );
-    //
-    //       <save glyph image, or render glyph, or ...>
-    //
-    //       <compute kern between current and next glyph
-    //        and add it to `origin_x'>
-    //
-    //       origin_x += slot->advance.x;
-    //       origin_x += slot->lsb_delta - slot->rsb_delta;
-    //     endfor
-    // ```
-    //
-    // Here is another small pseudo code fragment that shows how to use `lsb_delta` and `rsb_delta` to
-    // improve integer positioning of glyphs:
-    //
-    // ```c
-    //     FT_GlyphSlot  slot           = face->glyph;
-    //     FT_Pos        origin_x       = 0;
-    //     FT_Pos        prev_rsb_delta = 0;
-    //
-    //
-    //     for all glyphs do
-    //       <compute kern between current and previous glyph
-    //        and add it to `origin_x'>
-    //
-    //       <load glyph with `FT_Load_Glyph'>
-    //
-    //       if ( prev_rsb_delta - slot->lsb_delta >  32 )
-    //         origin_x -= 64;
-    //       else if ( prev_rsb_delta - slot->lsb_delta < -31 )
-    //         origin_x += 64;
-    //
-    //       prev_rsb_delta = slot->rsb_delta;
-    //
-    //       <save glyph image, or render glyph, or ...>
-    //
-    //       origin_x += slot->advance.x;
-    //     endfor
-    // ```
-    //
-    // If you use strong auto-hinting, you **must** apply these delta values! Otherwise you will
-    // experience far too large inter-glyph spacing at small rendering sizes in most cases. Note that it
-    // doesn't harm to use the above code for other hinting modes also, since the delta values are zero
-    // then.
-    FT_GlyphSlotRec_ :: struct {
-        library: FT_Library #align 8;
-        face: FT_Face;
-        next: FT_GlyphSlot;
-        glyph_index: FT_UInt; // new in 2.10; was reserved previously
-        generic: FT_Generic;
-        metrics: FT_Glyph_Metrics;
-        linearHoriAdvance: FT_Fixed;
-        linearVertAdvance: FT_Fixed;
-        advance: FT_Vector;
-        format: FT_Glyph_Format;
-        bitmap: FT_Bitmap;
-        bitmap_left: FT_Int;
-        bitmap_top: FT_Int;
-        outline: FT_Outline;
-        num_subglyphs: FT_UInt;
-        subglyphs: FT_SubGlyph;
-        control_data: *void;
-        control_len: s64;
-        lsb_delta: FT_Pos;
-        rsb_delta: FT_Pos;
-        other: *void;
-        internal: FT_Slot_Internal;
-    }
-}
-
 // A handle to a given 'glyph slot'. A slot is a container that can hold any of the glyphs contained
 // in its parent face.
 //
@@ -3616,44 +4606,6 @@ FT_Size :: *FT_SizeRec_;
 //
 // - also: See [FT_GlyphSlotRec] for the publicly accessible glyph fields.
 FT_GlyphSlot :: *FT_GlyphSlotRec_;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // The base charmap structure.
-    //
-    // - face: A handle to the parent face object.
-    //
-    // - encoding: An [FT_Encoding] tag identifying the charmap. Use this with [FT_Select_Charmap].
-    //
-    // - platform_id: An ID number describing the platform for the following encoding ID. This comes
-    //   directly from the TrueType specification and gets emulated for other formats.
-    //
-    // - encoding_id: A platform-specific encoding number. This also comes from the TrueType
-    //   specification and gets emulated similarly.
-    FT_CharMapRec_ :: struct {
-        face: FT_Face #align 4;
-        encoding: FT_Encoding;
-        platform_id: FT_UShort;
-        encoding_id: FT_UShort;
-    }
-} else {
-    // The base charmap structure.
-    //
-    // - face: A handle to the parent face object.
-    //
-    // - encoding: An [FT_Encoding] tag identifying the charmap. Use this with [FT_Select_Charmap].
-    //
-    // - platform_id: An ID number describing the platform for the following encoding ID. This comes
-    //   directly from the TrueType specification and gets emulated for other formats.
-    //
-    // - encoding_id: A platform-specific encoding number. This also comes from the TrueType
-    //   specification and gets emulated similarly.
-    FT_CharMapRec_ :: struct {
-        face: FT_Face #align 8;
-        encoding: FT_Encoding;
-        platform_id: FT_UShort;
-        encoding_id: FT_UShort;
-    }
-}
 
 // A handle to a character map (usually abbreviated to 'charmap'). A charmap is used to translate
 // character codes in a given encoding into glyph indexes for its parent's face. Some font formats
@@ -4084,188 +5036,6 @@ FT_Size_InternalRec_ :: struct {} // Native incomplete type; pointers only.
 // [FT_Size] object.
 FT_Size_Internal :: *FT_Size_InternalRec_;
 
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // The size metrics structure gives the metrics of a size object.
-    //
-    // - x_ppem: The width of the scaled EM square in pixels, hence the term 'ppem' (pixels per EM). It
-    //   is also referred to as 'nominal width'.
-    //
-    // - y_ppem: The height of the scaled EM square in pixels, hence the term 'ppem' (pixels per EM). It
-    //   is also referred to as 'nominal height'.
-    //
-    // - x_scale: A 16.16 fractional scaling value to convert horizontal metrics from font units to 26.6
-    //   fractional pixels. Only relevant for scalable font formats.
-    //
-    // - y_scale: A 16.16 fractional scaling value to convert vertical metrics from font units to 26.6
-    //   fractional pixels. Only relevant for scalable font formats.
-    //
-    // - ascender: The ascender in 26.6 fractional pixels, rounded up to an integer value. See
-    //   [FT_FaceRec] for the details.
-    //
-    // - descender: The descender in 26.6 fractional pixels, rounded down to an integer value. See
-    //   [FT_FaceRec] for the details.
-    //
-    // - height: The height in 26.6 fractional pixels, rounded to an integer value. See [FT_FaceRec] for
-    //   the details.
-    //
-    // - max_advance: The maximum advance width in 26.6 fractional pixels, rounded to an integer value.
-    //   See [FT_FaceRec] for the details.
-    //
-    // **Note:** The scaling values, if relevant, are determined first during a size changing operation.
-    // The remaining fields are then set by the driver. For scalable formats, they are usually set to
-    // scaled values of the corresponding fields in [FT_FaceRec]. Some values like ascender or descender
-    // are rounded for historical reasons; more precise values (for outline fonts) can be derived by
-    // scaling the corresponding [FT_FaceRec] values manually, with code similar to the following.
-    //
-    // ```c
-    //     scaled_ascender = FT_MulFix( face->ascender,
-    //                                  size_metrics->y_scale );
-    // ```
-    //
-    // Note that due to glyph hinting and the selected rendering mode these values are usually not
-    // exact; consequently, they must be treated as unreliable with an error margin of at least one
-    // pixel!
-    //
-    // Indeed, the only way to get the exact metrics is to render _all_ glyphs. As this would be a
-    // definite performance hit, it is up to client applications to perform such computations.
-    //
-    // The `FT_Size_Metrics` structure is valid for bitmap fonts also.
-    //
-    // **TrueType fonts with native bytecode hinting**
-    //
-    // All applications that handle TrueType fonts with native hinting must be aware that TTFs expect
-    // different rounding of vertical font dimensions. The application has to cater for this, especially
-    // if it wants to rely on a TTF's vertical data (for example, to properly align box characters
-    // vertically).
-    //
-    // Only the application knows _in advance_ that it is going to use native hinting for TTFs!
-    // FreeType, on the other hand, selects the hinting mode not at the time of creating an [FT_Size]
-    // object but much later, namely while calling [FT_Load_Glyph].
-    //
-    // Here is some pseudo code that illustrates a possible solution.
-    //
-    // ```c
-    //     font_format = FT_Get_Font_Format( face );
-    //
-    //     if ( !strcmp( font_format, "TrueType" ) &&
-    //          do_native_bytecode_hinting         )
-    //     {
-    //       ascender  = ROUND( FT_MulFix( face->ascender,
-    //                                     size_metrics->y_scale ) );
-    //       descender = ROUND( FT_MulFix( face->descender,
-    //                                     size_metrics->y_scale ) );
-    //     }
-    //     else
-    //     {
-    //       ascender  = size_metrics->ascender;
-    //       descender = size_metrics->descender;
-    //     }
-    //
-    //     height      = size_metrics->height;
-    //     max_advance = size_metrics->max_advance;
-    // ```
-    FT_Size_Metrics_ :: struct {
-        x_ppem: FT_UShort #align 4; // horizontal pixels per EM
-        y_ppem: FT_UShort; // vertical pixels per EM
-        x_scale: FT_Fixed; // scaling values used to convert font
-        y_scale: FT_Fixed; // units to 26.6 fractional pixels
-        ascender: FT_Pos; // ascender in 26.6 frac. pixels
-        descender: FT_Pos; // descender in 26.6 frac. pixels
-        height: FT_Pos; // text height in 26.6 frac. pixels
-        max_advance: FT_Pos; // max horizontal advance, in 26.6 pixels
-    }
-} else {
-    // The size metrics structure gives the metrics of a size object.
-    //
-    // - x_ppem: The width of the scaled EM square in pixels, hence the term 'ppem' (pixels per EM). It
-    //   is also referred to as 'nominal width'.
-    //
-    // - y_ppem: The height of the scaled EM square in pixels, hence the term 'ppem' (pixels per EM). It
-    //   is also referred to as 'nominal height'.
-    //
-    // - x_scale: A 16.16 fractional scaling value to convert horizontal metrics from font units to 26.6
-    //   fractional pixels. Only relevant for scalable font formats.
-    //
-    // - y_scale: A 16.16 fractional scaling value to convert vertical metrics from font units to 26.6
-    //   fractional pixels. Only relevant for scalable font formats.
-    //
-    // - ascender: The ascender in 26.6 fractional pixels, rounded up to an integer value. See
-    //   [FT_FaceRec] for the details.
-    //
-    // - descender: The descender in 26.6 fractional pixels, rounded down to an integer value. See
-    //   [FT_FaceRec] for the details.
-    //
-    // - height: The height in 26.6 fractional pixels, rounded to an integer value. See [FT_FaceRec] for
-    //   the details.
-    //
-    // - max_advance: The maximum advance width in 26.6 fractional pixels, rounded to an integer value.
-    //   See [FT_FaceRec] for the details.
-    //
-    // **Note:** The scaling values, if relevant, are determined first during a size changing operation.
-    // The remaining fields are then set by the driver. For scalable formats, they are usually set to
-    // scaled values of the corresponding fields in [FT_FaceRec]. Some values like ascender or descender
-    // are rounded for historical reasons; more precise values (for outline fonts) can be derived by
-    // scaling the corresponding [FT_FaceRec] values manually, with code similar to the following.
-    //
-    // ```c
-    //     scaled_ascender = FT_MulFix( face->ascender,
-    //                                  size_metrics->y_scale );
-    // ```
-    //
-    // Note that due to glyph hinting and the selected rendering mode these values are usually not
-    // exact; consequently, they must be treated as unreliable with an error margin of at least one
-    // pixel!
-    //
-    // Indeed, the only way to get the exact metrics is to render _all_ glyphs. As this would be a
-    // definite performance hit, it is up to client applications to perform such computations.
-    //
-    // The `FT_Size_Metrics` structure is valid for bitmap fonts also.
-    //
-    // **TrueType fonts with native bytecode hinting**
-    //
-    // All applications that handle TrueType fonts with native hinting must be aware that TTFs expect
-    // different rounding of vertical font dimensions. The application has to cater for this, especially
-    // if it wants to rely on a TTF's vertical data (for example, to properly align box characters
-    // vertically).
-    //
-    // Only the application knows _in advance_ that it is going to use native hinting for TTFs!
-    // FreeType, on the other hand, selects the hinting mode not at the time of creating an [FT_Size]
-    // object but much later, namely while calling [FT_Load_Glyph].
-    //
-    // Here is some pseudo code that illustrates a possible solution.
-    //
-    // ```c
-    //     font_format = FT_Get_Font_Format( face );
-    //
-    //     if ( !strcmp( font_format, "TrueType" ) &&
-    //          do_native_bytecode_hinting         )
-    //     {
-    //       ascender  = ROUND( FT_MulFix( face->ascender,
-    //                                     size_metrics->y_scale ) );
-    //       descender = ROUND( FT_MulFix( face->descender,
-    //                                     size_metrics->y_scale ) );
-    //     }
-    //     else
-    //     {
-    //       ascender  = size_metrics->ascender;
-    //       descender = size_metrics->descender;
-    //     }
-    //
-    //     height      = size_metrics->height;
-    //     max_advance = size_metrics->max_advance;
-    // ```
-    FT_Size_Metrics_ :: struct {
-        x_ppem: FT_UShort #align 8; // horizontal pixels per EM
-        y_ppem: FT_UShort; // vertical pixels per EM
-        x_scale: FT_Fixed; // scaling values used to convert font
-        y_scale: FT_Fixed; // units to 26.6 fractional pixels
-        ascender: FT_Pos; // ascender in 26.6 frac. pixels
-        descender: FT_Pos; // descender in 26.6 frac. pixels
-        height: FT_Pos; // text height in 26.6 frac. pixels
-        max_advance: FT_Pos; // max horizontal advance, in 26.6 pixels
-    }
-}
-
 // The size metrics structure gives the metrics of a size object.
 //
 // - x_ppem: The width of the scaled EM square in pixels, hence the term 'ppem' (pixels per EM). It
@@ -4549,36 +5319,6 @@ FT_Init_FreeType :: (alibrary: *FT_Library) -> FT_Error #c_call #foreign libfree
 // Returns FreeType error code. 0~means success.
 FT_Done_FreeType :: (library: FT_Library) -> FT_Error #c_call #foreign libfreetype;
 
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // A simple structure to pass more or less generic parameters to [FT_Open_Face] and
-    // [FT_Face_Properties].
-    //
-    // - tag: A four-byte identification tag.
-    //
-    // - data: A pointer to the parameter data.
-    //
-    // **Note:** The ID and function of parameters are driver-specific. See section `parameter_tags` for
-    // more information.
-    FT_Parameter_ :: struct {
-        tag: FT_ULong #align 4;
-        data: FT_Pointer;
-    }
-} else {
-    // A simple structure to pass more or less generic parameters to [FT_Open_Face] and
-    // [FT_Face_Properties].
-    //
-    // - tag: A four-byte identification tag.
-    //
-    // - data: A pointer to the parameter data.
-    //
-    // **Note:** The ID and function of parameters are driver-specific. See section `parameter_tags` for
-    // more information.
-    FT_Parameter_ :: struct {
-        tag: FT_ULong #align 8;
-        data: FT_Pointer;
-    }
-}
-
 // A simple structure to pass more or less generic parameters to [FT_Open_Face] and
 // [FT_Face_Properties].
 //
@@ -4589,120 +5329,6 @@ FT_Done_FreeType :: (library: FT_Library) -> FT_Error #c_call #foreign libfreety
 // **Note:** The ID and function of parameters are driver-specific. See section `parameter_tags` for
 // more information.
 FT_Parameter :: FT_Parameter_;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // A structure to indicate how to open a new font file or stream. A pointer to such a structure can
-    // be used as a parameter for the functions [FT_Open_Face] and [FT_Attach_Stream].
-    //
-    // - flags: A set of bit flags indicating how to use the structure.
-    //
-    // - memory_base: The first byte of the file in memory.
-    //
-    // - memory_size: The size in bytes of the file in memory.
-    //
-    // - pathname: A pointer to an 8-bit file pathname, which must be a C~string (i.e., no null bytes
-    //   except at the very end). The pointer is not owned by FreeType.
-    //
-    // - stream: A handle to a source stream object.
-    //
-    // - driver: This field is exclusively used by [FT_Open_Face]; it simply specifies the font driver
-    //   to use for opening the face. If set to `NULL`, FreeType tries to load the face with each one of
-    //   the drivers in its list.
-    //
-    // - num_params: The number of extra parameters.
-    //
-    // - params: Extra parameters passed to the font driver when opening a new face.
-    //
-    // **Note:** The stream type is determined by the contents of `flags`:
-    //
-    // If the [FT_OPEN_MEMORY] bit is set, assume that this is a memory file of `memory_size` bytes,
-    // located at `memory_address`. The data are not copied, and the client is responsible for releasing
-    // and destroying them _after_ the corresponding call to [FT_Done_Face].
-    //
-    // Otherwise, if the [FT_OPEN_STREAM] bit is set, assume that a custom input stream `stream` is
-    // used.
-    //
-    // Otherwise, if the [FT_OPEN_PATHNAME] bit is set, assume that this is a normal file and use
-    // `pathname` to open it.
-    //
-    // If none of the above bits are set or if multiple are set at the same time, the flags are invalid
-    // and [FT_Open_Face] fails.
-    //
-    // If the [FT_OPEN_DRIVER] bit is set, [FT_Open_Face] only tries to open the file with the driver
-    // whose handler is in `driver`.
-    //
-    // If the [FT_OPEN_PARAMS] bit is set, the parameters given by `num_params` and `params` is used.
-    // They are ignored otherwise.
-    //
-    // Ideally, both the `pathname` and `params` fields should be tagged as 'const'; this is missing for
-    // API backward compatibility. In other words, applications should treat them as read-only.
-    FT_Open_Args_ :: struct {
-        flags: FT_UInt #align 4;
-        memory_base: *FT_Byte;
-        memory_size: FT_Long;
-        pathname: *FT_String;
-        stream: FT_Stream;
-        driver: FT_Module;
-        num_params: FT_Int;
-        params: *FT_Parameter;
-    }
-} else {
-    // A structure to indicate how to open a new font file or stream. A pointer to such a structure can
-    // be used as a parameter for the functions [FT_Open_Face] and [FT_Attach_Stream].
-    //
-    // - flags: A set of bit flags indicating how to use the structure.
-    //
-    // - memory_base: The first byte of the file in memory.
-    //
-    // - memory_size: The size in bytes of the file in memory.
-    //
-    // - pathname: A pointer to an 8-bit file pathname, which must be a C~string (i.e., no null bytes
-    //   except at the very end). The pointer is not owned by FreeType.
-    //
-    // - stream: A handle to a source stream object.
-    //
-    // - driver: This field is exclusively used by [FT_Open_Face]; it simply specifies the font driver
-    //   to use for opening the face. If set to `NULL`, FreeType tries to load the face with each one of
-    //   the drivers in its list.
-    //
-    // - num_params: The number of extra parameters.
-    //
-    // - params: Extra parameters passed to the font driver when opening a new face.
-    //
-    // **Note:** The stream type is determined by the contents of `flags`:
-    //
-    // If the [FT_OPEN_MEMORY] bit is set, assume that this is a memory file of `memory_size` bytes,
-    // located at `memory_address`. The data are not copied, and the client is responsible for releasing
-    // and destroying them _after_ the corresponding call to [FT_Done_Face].
-    //
-    // Otherwise, if the [FT_OPEN_STREAM] bit is set, assume that a custom input stream `stream` is
-    // used.
-    //
-    // Otherwise, if the [FT_OPEN_PATHNAME] bit is set, assume that this is a normal file and use
-    // `pathname` to open it.
-    //
-    // If none of the above bits are set or if multiple are set at the same time, the flags are invalid
-    // and [FT_Open_Face] fails.
-    //
-    // If the [FT_OPEN_DRIVER] bit is set, [FT_Open_Face] only tries to open the file with the driver
-    // whose handler is in `driver`.
-    //
-    // If the [FT_OPEN_PARAMS] bit is set, the parameters given by `num_params` and `params` is used.
-    // They are ignored otherwise.
-    //
-    // Ideally, both the `pathname` and `params` fields should be tagged as 'const'; this is missing for
-    // API backward compatibility. In other words, applications should treat them as read-only.
-    FT_Open_Args_ :: struct {
-        flags: FT_UInt #align 8;
-        memory_base: *FT_Byte;
-        memory_size: FT_Long;
-        pathname: *FT_String;
-        stream: FT_Stream;
-        driver: FT_Module;
-        num_params: FT_Int;
-        params: *FT_Parameter;
-    }
-}
 
 // A structure to indicate how to open a new font file or stream. A pointer to such a structure can
 // be used as a parameter for the functions [FT_Open_Face] and [FT_Attach_Stream].
@@ -5057,64 +5683,6 @@ FT_Size_Request_Type_ :: enum u32 {
 // See the note section of [FT_Size_Metrics] if you wonder how size requesting relates to scaling
 // values.
 FT_Size_Request_Type :: FT_Size_Request_Type_;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // A structure to model a size request.
-    //
-    // - type: See [FT_Size_Request_Type].
-    //
-    // - width: The desired width, given as a 26.6 fractional point value (with 72pt = 1in).
-    //
-    // - height: The desired height, given as a 26.6 fractional point value (with 72pt = 1in).
-    //
-    // - horiResolution: The horizontal resolution (dpi, i.e., pixels per inch). If set to zero, `width`
-    //   is treated as a 26.6 fractional **pixel** value, which gets internally rounded to an integer.
-    //
-    // - vertResolution: The vertical resolution (dpi, i.e., pixels per inch). If set to zero, `height`
-    //   is treated as a 26.6 fractional **pixel** value, which gets internally rounded to an integer.
-    //
-    // **Note:** If `width` is zero, the horizontal scaling value is set equal to the vertical scaling
-    // value, and vice versa.
-    //
-    // If `type` is `FT_SIZE_REQUEST_TYPE_SCALES`, `width` and `height` are interpreted directly as
-    // 16.16 fractional scaling values, without any further modification, and both `horiResolution` and
-    // `vertResolution` are ignored.
-    FT_Size_RequestRec_ :: struct {
-        type: FT_Size_Request_Type #align 4;
-        width: FT_Long;
-        height: FT_Long;
-        horiResolution: FT_UInt;
-        vertResolution: FT_UInt;
-    }
-} else {
-    // A structure to model a size request.
-    //
-    // - type: See [FT_Size_Request_Type].
-    //
-    // - width: The desired width, given as a 26.6 fractional point value (with 72pt = 1in).
-    //
-    // - height: The desired height, given as a 26.6 fractional point value (with 72pt = 1in).
-    //
-    // - horiResolution: The horizontal resolution (dpi, i.e., pixels per inch). If set to zero, `width`
-    //   is treated as a 26.6 fractional **pixel** value, which gets internally rounded to an integer.
-    //
-    // - vertResolution: The vertical resolution (dpi, i.e., pixels per inch). If set to zero, `height`
-    //   is treated as a 26.6 fractional **pixel** value, which gets internally rounded to an integer.
-    //
-    // **Note:** If `width` is zero, the horizontal scaling value is set equal to the vertical scaling
-    // value, and vice versa.
-    //
-    // If `type` is `FT_SIZE_REQUEST_TYPE_SCALES`, `width` and `height` are interpreted directly as
-    // 16.16 fractional scaling values, without any further modification, and both `horiResolution` and
-    // `vertResolution` are ignored.
-    FT_Size_RequestRec_ :: struct {
-        type: FT_Size_Request_Type #align 8;
-        width: FT_Long;
-        height: FT_Long;
-        horiResolution: FT_UInt;
-        vertResolution: FT_UInt;
-    }
-}
 
 // A structure to model a size request.
 //
@@ -6002,212 +6570,10 @@ FT_Face_CheckTrueTypePatents :: (face: FT_Face) -> FT_Bool #c_call #foreign libf
 // **Since:** 2.3.5
 FT_Face_SetUnpatentedHinting :: (face: FT_Face, value: FT_Bool) -> FT_Bool #c_call #foreign libfreetype;
 
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // A structure to model a TrueType font header table. All fields follow the OpenType specification.
-    // The 64-bit timestamps are stored in two-element arrays `Created` and `Modified`, first the upper
-    // then the lower 32~bits.
-    TT_Header_ :: struct {
-        Table_Version: FT_Fixed #align 4;
-        Font_Revision: FT_Fixed;
-        CheckSum_Adjust: FT_Long;
-        Magic_Number: FT_Long;
-        Flags: FT_UShort;
-        Units_Per_EM: FT_UShort;
-        Created: [2] FT_ULong;
-        Modified: [2] FT_ULong;
-        xMin: FT_Short;
-        yMin: FT_Short;
-        xMax: FT_Short;
-        yMax: FT_Short;
-        Mac_Style: FT_UShort;
-        Lowest_Rec_PPEM: FT_UShort;
-        Font_Direction: FT_Short;
-        Index_To_Loc_Format: FT_Short;
-        Glyph_Data_Format: FT_Short;
-    }
-} else {
-    // A structure to model a TrueType font header table. All fields follow the OpenType specification.
-    // The 64-bit timestamps are stored in two-element arrays `Created` and `Modified`, first the upper
-    // then the lower 32~bits.
-    TT_Header_ :: struct {
-        Table_Version: FT_Fixed #align 8;
-        Font_Revision: FT_Fixed;
-        CheckSum_Adjust: FT_Long;
-        Magic_Number: FT_Long;
-        Flags: FT_UShort;
-        Units_Per_EM: FT_UShort;
-        Created: [2] FT_ULong;
-        Modified: [2] FT_ULong;
-        xMin: FT_Short;
-        yMin: FT_Short;
-        xMax: FT_Short;
-        yMax: FT_Short;
-        Mac_Style: FT_UShort;
-        Lowest_Rec_PPEM: FT_UShort;
-        Font_Direction: FT_Short;
-        Index_To_Loc_Format: FT_Short;
-        Glyph_Data_Format: FT_Short;
-    }
-}
-
 // A structure to model a TrueType font header table. All fields follow the OpenType specification.
 // The 64-bit timestamps are stored in two-element arrays `Created` and `Modified`, first the upper
 // then the lower 32~bits.
 TT_Header :: TT_Header_;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // A structure to model a TrueType horizontal header, the 'hhea' table, as well as the corresponding
-    // horizontal metrics table, 'hmtx'.
-    //
-    // - Version: The table version.
-    //
-    // - Ascender: The font's ascender, i.e., the distance from the baseline to the top-most of all
-    //   glyph points found in the font.
-    //
-    // This value is invalid in many fonts, as it is usually set by the font designer, and often
-    // reflects only a portion of the glyphs found in the font (maybe ASCII).
-    //
-    // You should use the `sTypoAscender` field of the 'OS/2' table instead if you want the correct one.
-    //
-    // - Descender: The font's descender, i.e., the distance from the baseline to the bottom-most of all
-    //   glyph points found in the font. It is negative.
-    //
-    // This value is invalid in many fonts, as it is usually set by the font designer, and often
-    // reflects only a portion of the glyphs found in the font (maybe ASCII).
-    //
-    // You should use the `sTypoDescender` field of the 'OS/2' table instead if you want the correct
-    // one.
-    //
-    // - Line_Gap: The font's line gap, i.e., the distance to add to the ascender and descender to get
-    //   the BTB, i.e., the baseline-to-baseline distance for the font.
-    //
-    // - advance_Width_Max: This field is the maximum of all advance widths found in the font. It can be
-    //   used to compute the maximum width of an arbitrary string of text.
-    //
-    // - min_Left_Side_Bearing: The minimum left side bearing of all glyphs within the font.
-    //
-    // - min_Right_Side_Bearing: The minimum right side bearing of all glyphs within the font.
-    //
-    // - xMax_Extent: The maximum horizontal extent (i.e., the 'width' of a glyph's bounding box) for
-    //   all glyphs in the font.
-    //
-    // - caret_Slope_Rise: The rise coefficient of the cursor's slope of the cursor (slope=rise/run).
-    //
-    // - caret_Slope_Run: The run coefficient of the cursor's slope.
-    //
-    // - caret_Offset: The cursor's offset for slanted fonts.
-    //
-    // - Reserved: 8~reserved bytes.
-    //
-    // - metric_Data_Format: Always~0.
-    //
-    // - number_Of_HMetrics: Number of HMetrics entries in the 'hmtx' table -- this value can be smaller
-    //   than the total number of glyphs in the font.
-    //
-    // - long_metrics: A pointer into the 'hmtx' table.
-    //
-    // - short_metrics: A pointer into the 'hmtx' table.
-    //
-    // **Note:** For OpenType Font Variations, the values of the following fields can change after a
-    // call to `FT_Set_Var_Design_Coordinates` (and friends) if the font contains an 'MVAR' table:
-    // `caret_Slope_Rise`, `caret_Slope_Run`, and `caret_Offset`.
-    TT_HoriHeader_ :: struct {
-        Version: FT_Fixed #align 4;
-        Ascender: FT_Short;
-        Descender: FT_Short;
-        Line_Gap: FT_Short;
-        advance_Width_Max: FT_UShort; // advance width maximum
-        min_Left_Side_Bearing: FT_Short; // minimum left-sb
-        min_Right_Side_Bearing: FT_Short; // minimum right-sb
-        xMax_Extent: FT_Short; // xmax extents
-        caret_Slope_Rise: FT_Short;
-        caret_Slope_Run: FT_Short;
-        caret_Offset: FT_Short;
-        Reserved: [4] FT_Short;
-        metric_Data_Format: FT_Short;
-        number_Of_HMetrics: FT_UShort;
-        // The following fields are not defined by the OpenType specification but they are used to connect
-        // the metrics header to the relevant 'hmtx' table.
-        long_metrics: *void;
-        short_metrics: *void;
-    }
-} else {
-    // A structure to model a TrueType horizontal header, the 'hhea' table, as well as the corresponding
-    // horizontal metrics table, 'hmtx'.
-    //
-    // - Version: The table version.
-    //
-    // - Ascender: The font's ascender, i.e., the distance from the baseline to the top-most of all
-    //   glyph points found in the font.
-    //
-    // This value is invalid in many fonts, as it is usually set by the font designer, and often
-    // reflects only a portion of the glyphs found in the font (maybe ASCII).
-    //
-    // You should use the `sTypoAscender` field of the 'OS/2' table instead if you want the correct one.
-    //
-    // - Descender: The font's descender, i.e., the distance from the baseline to the bottom-most of all
-    //   glyph points found in the font. It is negative.
-    //
-    // This value is invalid in many fonts, as it is usually set by the font designer, and often
-    // reflects only a portion of the glyphs found in the font (maybe ASCII).
-    //
-    // You should use the `sTypoDescender` field of the 'OS/2' table instead if you want the correct
-    // one.
-    //
-    // - Line_Gap: The font's line gap, i.e., the distance to add to the ascender and descender to get
-    //   the BTB, i.e., the baseline-to-baseline distance for the font.
-    //
-    // - advance_Width_Max: This field is the maximum of all advance widths found in the font. It can be
-    //   used to compute the maximum width of an arbitrary string of text.
-    //
-    // - min_Left_Side_Bearing: The minimum left side bearing of all glyphs within the font.
-    //
-    // - min_Right_Side_Bearing: The minimum right side bearing of all glyphs within the font.
-    //
-    // - xMax_Extent: The maximum horizontal extent (i.e., the 'width' of a glyph's bounding box) for
-    //   all glyphs in the font.
-    //
-    // - caret_Slope_Rise: The rise coefficient of the cursor's slope of the cursor (slope=rise/run).
-    //
-    // - caret_Slope_Run: The run coefficient of the cursor's slope.
-    //
-    // - caret_Offset: The cursor's offset for slanted fonts.
-    //
-    // - Reserved: 8~reserved bytes.
-    //
-    // - metric_Data_Format: Always~0.
-    //
-    // - number_Of_HMetrics: Number of HMetrics entries in the 'hmtx' table -- this value can be smaller
-    //   than the total number of glyphs in the font.
-    //
-    // - long_metrics: A pointer into the 'hmtx' table.
-    //
-    // - short_metrics: A pointer into the 'hmtx' table.
-    //
-    // **Note:** For OpenType Font Variations, the values of the following fields can change after a
-    // call to `FT_Set_Var_Design_Coordinates` (and friends) if the font contains an 'MVAR' table:
-    // `caret_Slope_Rise`, `caret_Slope_Run`, and `caret_Offset`.
-    TT_HoriHeader_ :: struct {
-        Version: FT_Fixed #align 8;
-        Ascender: FT_Short;
-        Descender: FT_Short;
-        Line_Gap: FT_Short;
-        advance_Width_Max: FT_UShort; // advance width maximum
-        min_Left_Side_Bearing: FT_Short; // minimum left-sb
-        min_Right_Side_Bearing: FT_Short; // minimum right-sb
-        xMax_Extent: FT_Short; // xmax extents
-        caret_Slope_Rise: FT_Short;
-        caret_Slope_Run: FT_Short;
-        caret_Offset: FT_Short;
-        Reserved: [4] FT_Short;
-        metric_Data_Format: FT_Short;
-        number_Of_HMetrics: FT_UShort;
-        // The following fields are not defined by the OpenType specification but they are used to connect
-        // the metrics header to the relevant 'hmtx' table.
-        long_metrics: *void;
-        short_metrics: *void;
-    }
-}
 
 // A structure to model a TrueType horizontal header, the 'hhea' table, as well as the corresponding
 // horizontal metrics table, 'hmtx'.
@@ -6266,160 +6632,6 @@ TT_Header :: TT_Header_;
 // `caret_Slope_Rise`, `caret_Slope_Run`, and `caret_Offset`.
 TT_HoriHeader :: TT_HoriHeader_;
 
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // A structure used to model a TrueType vertical header, the 'vhea' table, as well as the
-    // corresponding vertical metrics table, 'vmtx'.
-    //
-    // - Version: The table version.
-    //
-    // - Ascender: The font's ascender, i.e., the distance from the baseline to the top-most of all
-    //   glyph points found in the font.
-    //
-    // This value is invalid in many fonts, as it is usually set by the font designer, and often
-    // reflects only a portion of the glyphs found in the font (maybe ASCII).
-    //
-    // You should use the `sTypoAscender` field of the 'OS/2' table instead if you want the correct one.
-    //
-    // - Descender: The font's descender, i.e., the distance from the baseline to the bottom-most of all
-    //   glyph points found in the font. It is negative.
-    //
-    // This value is invalid in many fonts, as it is usually set by the font designer, and often
-    // reflects only a portion of the glyphs found in the font (maybe ASCII).
-    //
-    // You should use the `sTypoDescender` field of the 'OS/2' table instead if you want the correct
-    // one.
-    //
-    // - Line_Gap: The font's line gap, i.e., the distance to add to the ascender and descender to get
-    //   the BTB, i.e., the baseline-to-baseline distance for the font.
-    //
-    // - advance_Height_Max: This field is the maximum of all advance heights found in the font. It can
-    //   be used to compute the maximum height of an arbitrary string of text.
-    //
-    // - min_Top_Side_Bearing: The minimum top side bearing of all glyphs within the font.
-    //
-    // - min_Bottom_Side_Bearing: The minimum bottom side bearing of all glyphs within the font.
-    //
-    // - yMax_Extent: The maximum vertical extent (i.e., the 'height' of a glyph's bounding box) for all
-    //   glyphs in the font.
-    //
-    // - caret_Slope_Rise: The rise coefficient of the cursor's slope of the cursor (slope=rise/run).
-    //
-    // - caret_Slope_Run: The run coefficient of the cursor's slope.
-    //
-    // - caret_Offset: The cursor's offset for slanted fonts.
-    //
-    // - Reserved: 8~reserved bytes.
-    //
-    // - metric_Data_Format: Always~0.
-    //
-    // - number_Of_VMetrics: Number of VMetrics entries in the 'vmtx' table -- this value can be smaller
-    //   than the total number of glyphs in the font.
-    //
-    // - long_metrics: A pointer into the 'vmtx' table.
-    //
-    // - short_metrics: A pointer into the 'vmtx' table.
-    //
-    // **Note:** For OpenType Font Variations, the values of the following fields can change after a
-    // call to `FT_Set_Var_Design_Coordinates` (and friends) if the font contains an 'MVAR' table:
-    // `Ascender`, `Descender`, `Line_Gap`, `caret_Slope_Rise`, `caret_Slope_Run`, and `caret_Offset`.
-    TT_VertHeader_ :: struct {
-        Version: FT_Fixed #align 4;
-        Ascender: FT_Short;
-        Descender: FT_Short;
-        Line_Gap: FT_Short;
-        advance_Height_Max: FT_UShort; // advance height maximum
-        min_Top_Side_Bearing: FT_Short; // minimum top-sb
-        min_Bottom_Side_Bearing: FT_Short; // minimum bottom-sb
-        yMax_Extent: FT_Short; // ymax extents
-        caret_Slope_Rise: FT_Short;
-        caret_Slope_Run: FT_Short;
-        caret_Offset: FT_Short;
-        Reserved: [4] FT_Short;
-        metric_Data_Format: FT_Short;
-        number_Of_VMetrics: FT_UShort;
-        // The following fields are not defined by the OpenType specification but they are used to connect
-        // the metrics header to the relevant 'vmtx' table.
-        long_metrics: *void;
-        short_metrics: *void;
-    }
-} else {
-    // A structure used to model a TrueType vertical header, the 'vhea' table, as well as the
-    // corresponding vertical metrics table, 'vmtx'.
-    //
-    // - Version: The table version.
-    //
-    // - Ascender: The font's ascender, i.e., the distance from the baseline to the top-most of all
-    //   glyph points found in the font.
-    //
-    // This value is invalid in many fonts, as it is usually set by the font designer, and often
-    // reflects only a portion of the glyphs found in the font (maybe ASCII).
-    //
-    // You should use the `sTypoAscender` field of the 'OS/2' table instead if you want the correct one.
-    //
-    // - Descender: The font's descender, i.e., the distance from the baseline to the bottom-most of all
-    //   glyph points found in the font. It is negative.
-    //
-    // This value is invalid in many fonts, as it is usually set by the font designer, and often
-    // reflects only a portion of the glyphs found in the font (maybe ASCII).
-    //
-    // You should use the `sTypoDescender` field of the 'OS/2' table instead if you want the correct
-    // one.
-    //
-    // - Line_Gap: The font's line gap, i.e., the distance to add to the ascender and descender to get
-    //   the BTB, i.e., the baseline-to-baseline distance for the font.
-    //
-    // - advance_Height_Max: This field is the maximum of all advance heights found in the font. It can
-    //   be used to compute the maximum height of an arbitrary string of text.
-    //
-    // - min_Top_Side_Bearing: The minimum top side bearing of all glyphs within the font.
-    //
-    // - min_Bottom_Side_Bearing: The minimum bottom side bearing of all glyphs within the font.
-    //
-    // - yMax_Extent: The maximum vertical extent (i.e., the 'height' of a glyph's bounding box) for all
-    //   glyphs in the font.
-    //
-    // - caret_Slope_Rise: The rise coefficient of the cursor's slope of the cursor (slope=rise/run).
-    //
-    // - caret_Slope_Run: The run coefficient of the cursor's slope.
-    //
-    // - caret_Offset: The cursor's offset for slanted fonts.
-    //
-    // - Reserved: 8~reserved bytes.
-    //
-    // - metric_Data_Format: Always~0.
-    //
-    // - number_Of_VMetrics: Number of VMetrics entries in the 'vmtx' table -- this value can be smaller
-    //   than the total number of glyphs in the font.
-    //
-    // - long_metrics: A pointer into the 'vmtx' table.
-    //
-    // - short_metrics: A pointer into the 'vmtx' table.
-    //
-    // **Note:** For OpenType Font Variations, the values of the following fields can change after a
-    // call to `FT_Set_Var_Design_Coordinates` (and friends) if the font contains an 'MVAR' table:
-    // `Ascender`, `Descender`, `Line_Gap`, `caret_Slope_Rise`, `caret_Slope_Run`, and `caret_Offset`.
-    TT_VertHeader_ :: struct {
-        Version: FT_Fixed #align 8;
-        Ascender: FT_Short;
-        Descender: FT_Short;
-        Line_Gap: FT_Short;
-        advance_Height_Max: FT_UShort; // advance height maximum
-        min_Top_Side_Bearing: FT_Short; // minimum top-sb
-        min_Bottom_Side_Bearing: FT_Short; // minimum bottom-sb
-        yMax_Extent: FT_Short; // ymax extents
-        caret_Slope_Rise: FT_Short;
-        caret_Slope_Run: FT_Short;
-        caret_Offset: FT_Short;
-        Reserved: [4] FT_Short;
-        metric_Data_Format: FT_Short;
-        number_Of_VMetrics: FT_UShort;
-        // The following fields are not defined by the OpenType specification but they are used to connect
-        // the metrics header to the relevant 'vmtx' table.
-        long_metrics: *void;
-        short_metrics: *void;
-    }
-}
-
 // A structure used to model a TrueType vertical header, the 'vhea' table, as well as the
 // corresponding vertical metrics table, 'vmtx'.
 //
@@ -6477,120 +6689,6 @@ TT_HoriHeader :: TT_HoriHeader_;
 // `Ascender`, `Descender`, `Line_Gap`, `caret_Slope_Rise`, `caret_Slope_Run`, and `caret_Offset`.
 TT_VertHeader :: TT_VertHeader_;
 
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // A structure to model a TrueType 'OS/2' table. All fields comply to the OpenType specification.
-    //
-    // Note that we now support old Mac fonts that do not include an 'OS/2' table. In this case, the
-    // `version` field is always set to 0xFFFF.
-    //
-    // **Note:** For OpenType Font Variations, the values of the following fields can change after a
-    // call to `FT_Set_Var_Design_Coordinates` (and friends) if the font contains an 'MVAR' table:
-    // `sCapHeight`, `sTypoAscender`, `sTypoDescender`, `sTypoLineGap`, `sxHeight`, `usWinAscent`,
-    // `usWinDescent`, `yStrikeoutPosition`, `yStrikeoutSize`, `ySubscriptXOffset`, `ySubScriptXSize`,
-    // `ySubscriptYOffset`, `ySubscriptYSize`, `ySuperscriptXOffset`, `ySuperscriptXSize`,
-    // `ySuperscriptYOffset`, and `ySuperscriptYSize`.
-    //
-    // Possible values for bits in the `ulUnicodeRangeX` fields are given by the `TT_UCR_XXX` macros.
-    TT_OS2_ :: struct {
-        version: FT_UShort #align 4; // 0x0001 - more or 0xFFFF
-        xAvgCharWidth: FT_Short;
-        usWeightClass: FT_UShort;
-        usWidthClass: FT_UShort;
-        fsType: FT_UShort;
-        ySubscriptXSize: FT_Short;
-        ySubscriptYSize: FT_Short;
-        ySubscriptXOffset: FT_Short;
-        ySubscriptYOffset: FT_Short;
-        ySuperscriptXSize: FT_Short;
-        ySuperscriptYSize: FT_Short;
-        ySuperscriptXOffset: FT_Short;
-        ySuperscriptYOffset: FT_Short;
-        yStrikeoutSize: FT_Short;
-        yStrikeoutPosition: FT_Short;
-        sFamilyClass: FT_Short;
-        panose: [10] FT_Byte;
-        ulUnicodeRange1: FT_ULong; // Bits 0-31
-        ulUnicodeRange2: FT_ULong; // Bits 32-63
-        ulUnicodeRange3: FT_ULong; // Bits 64-95
-        ulUnicodeRange4: FT_ULong; // Bits 96-127
-        achVendID: [4] FT_Char;
-        fsSelection: FT_UShort;
-        usFirstCharIndex: FT_UShort;
-        usLastCharIndex: FT_UShort;
-        sTypoAscender: FT_Short;
-        sTypoDescender: FT_Short;
-        sTypoLineGap: FT_Short;
-        usWinAscent: FT_UShort;
-        usWinDescent: FT_UShort;
-        ulCodePageRange1: FT_ULong; // Bits 0-31
-        ulCodePageRange2: FT_ULong; // Bits 32-63
-        // only version 2 and higher:
-        sxHeight: FT_Short;
-        sCapHeight: FT_Short;
-        usDefaultChar: FT_UShort;
-        usBreakChar: FT_UShort;
-        usMaxContext: FT_UShort;
-        usLowerOpticalPointSize: FT_UShort; // in twips (1/20 points)
-        usUpperOpticalPointSize: FT_UShort; // in twips (1/20 points)
-    }
-} else {
-    // A structure to model a TrueType 'OS/2' table. All fields comply to the OpenType specification.
-    //
-    // Note that we now support old Mac fonts that do not include an 'OS/2' table. In this case, the
-    // `version` field is always set to 0xFFFF.
-    //
-    // **Note:** For OpenType Font Variations, the values of the following fields can change after a
-    // call to `FT_Set_Var_Design_Coordinates` (and friends) if the font contains an 'MVAR' table:
-    // `sCapHeight`, `sTypoAscender`, `sTypoDescender`, `sTypoLineGap`, `sxHeight`, `usWinAscent`,
-    // `usWinDescent`, `yStrikeoutPosition`, `yStrikeoutSize`, `ySubscriptXOffset`, `ySubScriptXSize`,
-    // `ySubscriptYOffset`, `ySubscriptYSize`, `ySuperscriptXOffset`, `ySuperscriptXSize`,
-    // `ySuperscriptYOffset`, and `ySuperscriptYSize`.
-    //
-    // Possible values for bits in the `ulUnicodeRangeX` fields are given by the `TT_UCR_XXX` macros.
-    TT_OS2_ :: struct {
-        version: FT_UShort #align 8; // 0x0001 - more or 0xFFFF
-        xAvgCharWidth: FT_Short;
-        usWeightClass: FT_UShort;
-        usWidthClass: FT_UShort;
-        fsType: FT_UShort;
-        ySubscriptXSize: FT_Short;
-        ySubscriptYSize: FT_Short;
-        ySubscriptXOffset: FT_Short;
-        ySubscriptYOffset: FT_Short;
-        ySuperscriptXSize: FT_Short;
-        ySuperscriptYSize: FT_Short;
-        ySuperscriptXOffset: FT_Short;
-        ySuperscriptYOffset: FT_Short;
-        yStrikeoutSize: FT_Short;
-        yStrikeoutPosition: FT_Short;
-        sFamilyClass: FT_Short;
-        panose: [10] FT_Byte;
-        ulUnicodeRange1: FT_ULong; // Bits 0-31
-        ulUnicodeRange2: FT_ULong; // Bits 32-63
-        ulUnicodeRange3: FT_ULong; // Bits 64-95
-        ulUnicodeRange4: FT_ULong; // Bits 96-127
-        achVendID: [4] FT_Char;
-        fsSelection: FT_UShort;
-        usFirstCharIndex: FT_UShort;
-        usLastCharIndex: FT_UShort;
-        sTypoAscender: FT_Short;
-        sTypoDescender: FT_Short;
-        sTypoLineGap: FT_Short;
-        usWinAscent: FT_UShort;
-        usWinDescent: FT_UShort;
-        ulCodePageRange1: FT_ULong; // Bits 0-31
-        ulCodePageRange2: FT_ULong; // Bits 32-63
-        // only version 2 and higher:
-        sxHeight: FT_Short;
-        sCapHeight: FT_Short;
-        usDefaultChar: FT_UShort;
-        usBreakChar: FT_UShort;
-        usMaxContext: FT_UShort;
-        usLowerOpticalPointSize: FT_UShort; // in twips (1/20 points)
-        usUpperOpticalPointSize: FT_UShort; // in twips (1/20 points)
-    }
-}
-
 // A structure to model a TrueType 'OS/2' table. All fields comply to the OpenType specification.
 //
 // Note that we now support old Mac fonts that do not include an 'OS/2' table. In this case, the
@@ -6606,46 +6704,6 @@ TT_VertHeader :: TT_VertHeader_;
 // Possible values for bits in the `ulUnicodeRangeX` fields are given by the `TT_UCR_XXX` macros.
 TT_OS2 :: TT_OS2_;
 
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // A structure to model a TrueType 'post' table. All fields comply to the OpenType specification.
-    // This structure does not reference a font's PostScript glyph names; use [FT_Get_Glyph_Name] to
-    // retrieve them.
-    //
-    // **Note:** For OpenType Font Variations, the values of the following fields can change after a
-    // call to `FT_Set_Var_Design_Coordinates` (and friends) if the font contains an 'MVAR' table:
-    // `underlinePosition` and `underlineThickness`.
-    TT_Postscript_ :: struct {
-        FormatType: FT_Fixed #align 4;
-        italicAngle: FT_Fixed;
-        underlinePosition: FT_Short;
-        underlineThickness: FT_Short;
-        isFixedPitch: FT_ULong;
-        minMemType42: FT_ULong;
-        maxMemType42: FT_ULong;
-        minMemType1: FT_ULong;
-        maxMemType1: FT_ULong;
-    }
-} else {
-    // A structure to model a TrueType 'post' table. All fields comply to the OpenType specification.
-    // This structure does not reference a font's PostScript glyph names; use [FT_Get_Glyph_Name] to
-    // retrieve them.
-    //
-    // **Note:** For OpenType Font Variations, the values of the following fields can change after a
-    // call to `FT_Set_Var_Design_Coordinates` (and friends) if the font contains an 'MVAR' table:
-    // `underlinePosition` and `underlineThickness`.
-    TT_Postscript_ :: struct {
-        FormatType: FT_Fixed #align 8;
-        italicAngle: FT_Fixed;
-        underlinePosition: FT_Short;
-        underlineThickness: FT_Short;
-        isFixedPitch: FT_ULong;
-        minMemType42: FT_ULong;
-        maxMemType42: FT_ULong;
-        minMemType1: FT_ULong;
-        maxMemType1: FT_ULong;
-    }
-}
-
 // A structure to model a TrueType 'post' table. All fields comply to the OpenType specification.
 // This structure does not reference a font's PostScript glyph names; use [FT_Get_Glyph_Name] to
 // retrieve them.
@@ -6655,168 +6713,8 @@ TT_OS2 :: TT_OS2_;
 // `underlinePosition` and `underlineThickness`.
 TT_Postscript :: TT_Postscript_;
 
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // A structure to model a TrueType 'PCLT' table. All fields comply to the OpenType specification.
-    TT_PCLT_ :: struct {
-        Version: FT_Fixed #align 4;
-        FontNumber: FT_ULong;
-        Pitch: FT_UShort;
-        xHeight: FT_UShort;
-        Style: FT_UShort;
-        TypeFamily: FT_UShort;
-        CapHeight: FT_UShort;
-        SymbolSet: FT_UShort;
-        TypeFace: [16] FT_Char;
-        CharacterComplement: [8] FT_Char;
-        FileName: [6] FT_Char;
-        StrokeWeight: FT_Char;
-        WidthType: FT_Char;
-        SerifStyle: FT_Byte;
-        Reserved: FT_Byte;
-    }
-} else {
-    // A structure to model a TrueType 'PCLT' table. All fields comply to the OpenType specification.
-    TT_PCLT_ :: struct {
-        Version: FT_Fixed #align 8;
-        FontNumber: FT_ULong;
-        Pitch: FT_UShort;
-        xHeight: FT_UShort;
-        Style: FT_UShort;
-        TypeFamily: FT_UShort;
-        CapHeight: FT_UShort;
-        SymbolSet: FT_UShort;
-        TypeFace: [16] FT_Char;
-        CharacterComplement: [8] FT_Char;
-        FileName: [6] FT_Char;
-        StrokeWeight: FT_Char;
-        WidthType: FT_Char;
-        SerifStyle: FT_Byte;
-        Reserved: FT_Byte;
-    }
-}
-
 // A structure to model a TrueType 'PCLT' table. All fields comply to the OpenType specification.
 TT_PCLT :: TT_PCLT_;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // The maximum profile ('maxp') table contains many max values, which can be used to pre-allocate
-    // arrays for speeding up glyph loading and hinting.
-    //
-    // - version: The version number.
-    //
-    // - numGlyphs: The number of glyphs in this TrueType font.
-    //
-    // - maxPoints: The maximum number of points in a non-composite TrueType glyph. See also
-    //   `maxCompositePoints`.
-    //
-    // - maxContours: The maximum number of contours in a non-composite TrueType glyph. See also
-    //   `maxCompositeContours`.
-    //
-    // - maxCompositePoints: The maximum number of points in a composite TrueType glyph. See also
-    //   `maxPoints`.
-    //
-    // - maxCompositeContours: The maximum number of contours in a composite TrueType glyph. See also
-    //   `maxContours`.
-    //
-    // - maxZones: The maximum number of zones used for glyph hinting.
-    //
-    // - maxTwilightPoints: The maximum number of points in the twilight zone used for glyph hinting.
-    //
-    // - maxStorage: The maximum number of elements in the storage area used for glyph hinting.
-    //
-    // - maxFunctionDefs: The maximum number of function definitions in the TrueType bytecode for this
-    //   font.
-    //
-    // - maxInstructionDefs: The maximum number of instruction definitions in the TrueType bytecode for
-    //   this font.
-    //
-    // - maxStackElements: The maximum number of stack elements used during bytecode interpretation.
-    //
-    // - maxSizeOfInstructions: The maximum number of TrueType opcodes used for glyph hinting.
-    //
-    // - maxComponentElements: The maximum number of simple (i.e., non-composite) glyphs in a composite
-    //   glyph.
-    //
-    // - maxComponentDepth: The maximum nesting depth of composite glyphs.
-    //
-    // **Note:** This structure is only used during font loading.
-    TT_MaxProfile_ :: struct {
-        version: FT_Fixed #align 4;
-        numGlyphs: FT_UShort;
-        maxPoints: FT_UShort;
-        maxContours: FT_UShort;
-        maxCompositePoints: FT_UShort;
-        maxCompositeContours: FT_UShort;
-        maxZones: FT_UShort;
-        maxTwilightPoints: FT_UShort;
-        maxStorage: FT_UShort;
-        maxFunctionDefs: FT_UShort;
-        maxInstructionDefs: FT_UShort;
-        maxStackElements: FT_UShort;
-        maxSizeOfInstructions: FT_UShort;
-        maxComponentElements: FT_UShort;
-        maxComponentDepth: FT_UShort;
-    }
-} else {
-    // The maximum profile ('maxp') table contains many max values, which can be used to pre-allocate
-    // arrays for speeding up glyph loading and hinting.
-    //
-    // - version: The version number.
-    //
-    // - numGlyphs: The number of glyphs in this TrueType font.
-    //
-    // - maxPoints: The maximum number of points in a non-composite TrueType glyph. See also
-    //   `maxCompositePoints`.
-    //
-    // - maxContours: The maximum number of contours in a non-composite TrueType glyph. See also
-    //   `maxCompositeContours`.
-    //
-    // - maxCompositePoints: The maximum number of points in a composite TrueType glyph. See also
-    //   `maxPoints`.
-    //
-    // - maxCompositeContours: The maximum number of contours in a composite TrueType glyph. See also
-    //   `maxContours`.
-    //
-    // - maxZones: The maximum number of zones used for glyph hinting.
-    //
-    // - maxTwilightPoints: The maximum number of points in the twilight zone used for glyph hinting.
-    //
-    // - maxStorage: The maximum number of elements in the storage area used for glyph hinting.
-    //
-    // - maxFunctionDefs: The maximum number of function definitions in the TrueType bytecode for this
-    //   font.
-    //
-    // - maxInstructionDefs: The maximum number of instruction definitions in the TrueType bytecode for
-    //   this font.
-    //
-    // - maxStackElements: The maximum number of stack elements used during bytecode interpretation.
-    //
-    // - maxSizeOfInstructions: The maximum number of TrueType opcodes used for glyph hinting.
-    //
-    // - maxComponentElements: The maximum number of simple (i.e., non-composite) glyphs in a composite
-    //   glyph.
-    //
-    // - maxComponentDepth: The maximum nesting depth of composite glyphs.
-    //
-    // **Note:** This structure is only used during font loading.
-    TT_MaxProfile_ :: struct {
-        version: FT_Fixed #align 8;
-        numGlyphs: FT_UShort;
-        maxPoints: FT_UShort;
-        maxContours: FT_UShort;
-        maxCompositePoints: FT_UShort;
-        maxCompositeContours: FT_UShort;
-        maxZones: FT_UShort;
-        maxTwilightPoints: FT_UShort;
-        maxStorage: FT_UShort;
-        maxFunctionDefs: FT_UShort;
-        maxInstructionDefs: FT_UShort;
-        maxStackElements: FT_UShort;
-        maxSizeOfInstructions: FT_UShort;
-        maxComponentElements: FT_UShort;
-        maxComponentDepth: FT_UShort;
-    }
-}
 
 // The maximum profile ('maxp') table contains many max values, which can be used to pre-allocate
 // arrays for speeding up glyph loading and hinting.
@@ -7036,30 +6934,11 @@ FT_HAS_COLOR :: inline (face: FT_Face) -> bool {
 #if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
     #assert(size_of(FT_MemoryRec_) == 16);
     #assert(align_of(FT_MemoryRec_) == 4);
-} else {
-    #assert(size_of(FT_MemoryRec_) == 32);
-    #assert(align_of(FT_MemoryRec_) == 8);
-}
-
-#assert(offset_of(FT_MemoryRec_, "user") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
     #assert(offset_of(FT_MemoryRec_, "alloc") == 4);
     #assert(offset_of(FT_MemoryRec_, "free") == 8);
     #assert(offset_of(FT_MemoryRec_, "realloc") == 12);
     #assert(size_of(FT_StreamRec_) == 40);
     #assert(align_of(FT_StreamRec_) == 4);
-} else {
-    #assert(offset_of(FT_MemoryRec_, "alloc") == 8);
-    #assert(offset_of(FT_MemoryRec_, "free") == 16);
-    #assert(offset_of(FT_MemoryRec_, "realloc") == 24);
-    #assert(size_of(FT_StreamRec_) == 80);
-    #assert(align_of(FT_StreamRec_) == 8);
-}
-
-#assert(offset_of(FT_StreamRec_, "base") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
     #assert(offset_of(FT_StreamRec_, "size") == 4);
     #assert(offset_of(FT_StreamRec_, "pos") == 8);
     #assert(offset_of(FT_StreamRec_, "descriptor") == 12);
@@ -7071,64 +6950,16 @@ FT_HAS_COLOR :: inline (face: FT_Face) -> bool {
     #assert(offset_of(FT_StreamRec_, "limit") == 36);
     #assert(size_of(FT_StreamDesc_) == 4);
     #assert(align_of(FT_StreamDesc_) == 4);
-} else {
-    #assert(offset_of(FT_StreamRec_, "size") == 8);
-    #assert(offset_of(FT_StreamRec_, "pos") == 16);
-    #assert(offset_of(FT_StreamRec_, "descriptor") == 24);
-    #assert(offset_of(FT_StreamRec_, "pathname") == 32);
-    #assert(offset_of(FT_StreamRec_, "read") == 40);
-    #assert(offset_of(FT_StreamRec_, "close") == 48);
-    #assert(offset_of(FT_StreamRec_, "memory") == 56);
-    #assert(offset_of(FT_StreamRec_, "cursor") == 64);
-    #assert(offset_of(FT_StreamRec_, "limit") == 72);
-    #assert(size_of(FT_StreamDesc_) == 8);
-    #assert(align_of(FT_StreamDesc_) == 8);
-}
-
-#assert(offset_of(FT_StreamDesc_, "value") == 0);
-#assert(offset_of(FT_StreamDesc_, "pointer") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
     #assert(size_of(FT_Vector_) == 8);
     #assert(align_of(FT_Vector_) == 4);
-} else {
-    #assert(size_of(FT_Vector_) == 16);
-    #assert(align_of(FT_Vector_) == 8);
-}
-
-#assert(offset_of(FT_Vector_, "x") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
     #assert(offset_of(FT_Vector_, "y") == 4);
     #assert(size_of(FT_BBox_) == 16);
     #assert(align_of(FT_BBox_) == 4);
-} else {
-    #assert(offset_of(FT_Vector_, "y") == 8);
-    #assert(size_of(FT_BBox_) == 32);
-    #assert(align_of(FT_BBox_) == 8);
-}
-
-#assert(offset_of(FT_BBox_, "xMin") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
     #assert(offset_of(FT_BBox_, "yMin") == 4);
     #assert(offset_of(FT_BBox_, "xMax") == 8);
     #assert(offset_of(FT_BBox_, "yMax") == 12);
     #assert(size_of(FT_Bitmap_) == 24);
     #assert(align_of(FT_Bitmap_) == 4);
-} else {
-    #assert(offset_of(FT_BBox_, "yMin") == 8);
-    #assert(offset_of(FT_BBox_, "xMax") == 16);
-    #assert(offset_of(FT_BBox_, "yMax") == 24);
-    #assert(size_of(FT_Bitmap_) == 40);
-    #assert(align_of(FT_Bitmap_) == 8);
-}
-
-#assert(offset_of(FT_Bitmap_, "rows") == 0);
-#assert(offset_of(FT_Bitmap_, "width") == 4);
-#assert(offset_of(FT_Bitmap_, "pitch") == 8);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
     #assert(offset_of(FT_Bitmap_, "buffer") == 12);
     #assert(offset_of(FT_Bitmap_, "num_grays") == 16);
     #assert(offset_of(FT_Bitmap_, "pixel_mode") == 18);
@@ -7136,68 +6967,19 @@ FT_HAS_COLOR :: inline (face: FT_Face) -> bool {
     #assert(offset_of(FT_Bitmap_, "palette") == 20);
     #assert(size_of(FT_Outline_) == 20);
     #assert(align_of(FT_Outline_) == 4);
-} else {
-    #assert(offset_of(FT_Bitmap_, "buffer") == 16);
-    #assert(offset_of(FT_Bitmap_, "num_grays") == 24);
-    #assert(offset_of(FT_Bitmap_, "pixel_mode") == 26);
-    #assert(offset_of(FT_Bitmap_, "palette_mode") == 27);
-    #assert(offset_of(FT_Bitmap_, "palette") == 32);
-    #assert(size_of(FT_Outline_) == 40);
-    #assert(align_of(FT_Outline_) == 8);
-}
-
-#assert(offset_of(FT_Outline_, "n_contours") == 0);
-#assert(offset_of(FT_Outline_, "n_points") == 2);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
     #assert(offset_of(FT_Outline_, "points") == 4);
     #assert(offset_of(FT_Outline_, "tags") == 8);
     #assert(offset_of(FT_Outline_, "contours") == 12);
     #assert(offset_of(FT_Outline_, "flags") == 16);
     #assert(size_of(FT_Outline_Funcs_) == 24);
     #assert(align_of(FT_Outline_Funcs_) == 4);
-} else {
-    #assert(offset_of(FT_Outline_, "points") == 8);
-    #assert(offset_of(FT_Outline_, "tags") == 16);
-    #assert(offset_of(FT_Outline_, "contours") == 24);
-    #assert(offset_of(FT_Outline_, "flags") == 32);
-    #assert(size_of(FT_Outline_Funcs_) == 48);
-    #assert(align_of(FT_Outline_Funcs_) == 8);
-}
-
-#assert(offset_of(FT_Outline_Funcs_, "move_to") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
     #assert(offset_of(FT_Outline_Funcs_, "line_to") == 4);
     #assert(offset_of(FT_Outline_Funcs_, "conic_to") == 8);
     #assert(offset_of(FT_Outline_Funcs_, "cubic_to") == 12);
     #assert(offset_of(FT_Outline_Funcs_, "shift") == 16);
     #assert(offset_of(FT_Outline_Funcs_, "delta") == 20);
-} else {
-    #assert(offset_of(FT_Outline_Funcs_, "line_to") == 8);
-    #assert(offset_of(FT_Outline_Funcs_, "conic_to") == 16);
-    #assert(offset_of(FT_Outline_Funcs_, "cubic_to") == 24);
-    #assert(offset_of(FT_Outline_Funcs_, "shift") == 32);
-    #assert(offset_of(FT_Outline_Funcs_, "delta") == 40);
-}
-
-#assert(size_of(FT_Span_) == 6);
-#assert(align_of(FT_Span_) == 2);
-#assert(offset_of(FT_Span_, "x") == 0);
-#assert(offset_of(FT_Span_, "len") == 2);
-#assert(offset_of(FT_Span_, "coverage") == 4);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
     #assert(size_of(FT_Raster_Params_) == 48);
     #assert(align_of(FT_Raster_Params_) == 4);
-} else {
-    #assert(size_of(FT_Raster_Params_) == 96);
-    #assert(align_of(FT_Raster_Params_) == 8);
-}
-
-#assert(offset_of(FT_Raster_Params_, "target") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
     #assert(offset_of(FT_Raster_Params_, "source") == 4);
     #assert(offset_of(FT_Raster_Params_, "flags") == 8);
     #assert(offset_of(FT_Raster_Params_, "gray_spans") == 12);
@@ -7208,117 +6990,31 @@ FT_HAS_COLOR :: inline (face: FT_Face) -> bool {
     #assert(offset_of(FT_Raster_Params_, "clip_box") == 32);
     #assert(size_of(FT_Raster_Funcs_) == 24);
     #assert(align_of(FT_Raster_Funcs_) == 4);
-} else {
-    #assert(offset_of(FT_Raster_Params_, "source") == 8);
-    #assert(offset_of(FT_Raster_Params_, "flags") == 16);
-    #assert(offset_of(FT_Raster_Params_, "gray_spans") == 24);
-    #assert(offset_of(FT_Raster_Params_, "black_spans") == 32);
-    #assert(offset_of(FT_Raster_Params_, "bit_test") == 40);
-    #assert(offset_of(FT_Raster_Params_, "bit_set") == 48);
-    #assert(offset_of(FT_Raster_Params_, "user") == 56);
-    #assert(offset_of(FT_Raster_Params_, "clip_box") == 64);
-    #assert(size_of(FT_Raster_Funcs_) == 48);
-    #assert(align_of(FT_Raster_Funcs_) == 8);
-}
-
-#assert(offset_of(FT_Raster_Funcs_, "glyph_format") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
     #assert(offset_of(FT_Raster_Funcs_, "raster_new") == 4);
     #assert(offset_of(FT_Raster_Funcs_, "raster_reset") == 8);
     #assert(offset_of(FT_Raster_Funcs_, "raster_set_mode") == 12);
     #assert(offset_of(FT_Raster_Funcs_, "raster_render") == 16);
     #assert(offset_of(FT_Raster_Funcs_, "raster_done") == 20);
-} else {
-    #assert(offset_of(FT_Raster_Funcs_, "raster_new") == 8);
-    #assert(offset_of(FT_Raster_Funcs_, "raster_reset") == 16);
-    #assert(offset_of(FT_Raster_Funcs_, "raster_set_mode") == 24);
-    #assert(offset_of(FT_Raster_Funcs_, "raster_render") == 32);
-    #assert(offset_of(FT_Raster_Funcs_, "raster_done") == 40);
-}
-
-#assert(size_of(FT_UnitVector_) == 4);
-#assert(align_of(FT_UnitVector_) == 2);
-#assert(offset_of(FT_UnitVector_, "x") == 0);
-#assert(offset_of(FT_UnitVector_, "y") == 2);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
     #assert(size_of(FT_Matrix_) == 16);
     #assert(align_of(FT_Matrix_) == 4);
-} else {
-    #assert(size_of(FT_Matrix_) == 32);
-    #assert(align_of(FT_Matrix_) == 8);
-}
-
-#assert(offset_of(FT_Matrix_, "_xx") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
     #assert(offset_of(FT_Matrix_, "xy") == 4);
     #assert(offset_of(FT_Matrix_, "yx") == 8);
     #assert(offset_of(FT_Matrix_, "yy") == 12);
     #assert(size_of(FT_Data_) == 8);
     #assert(align_of(FT_Data_) == 4);
-} else {
-    #assert(offset_of(FT_Matrix_, "xy") == 8);
-    #assert(offset_of(FT_Matrix_, "yx") == 16);
-    #assert(offset_of(FT_Matrix_, "yy") == 24);
-    #assert(size_of(FT_Data_) == 16);
-    #assert(align_of(FT_Data_) == 8);
-}
-
-#assert(offset_of(FT_Data_, "pointer") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
     #assert(offset_of(FT_Data_, "length") == 4);
     #assert(size_of(FT_Generic_) == 8);
     #assert(align_of(FT_Generic_) == 4);
-} else {
-    #assert(offset_of(FT_Data_, "length") == 8);
-    #assert(size_of(FT_Generic_) == 16);
-    #assert(align_of(FT_Generic_) == 8);
-}
-
-#assert(offset_of(FT_Generic_, "data") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
     #assert(offset_of(FT_Generic_, "finalizer") == 4);
     #assert(size_of(FT_ListNodeRec_) == 12);
     #assert(align_of(FT_ListNodeRec_) == 4);
-} else {
-    #assert(offset_of(FT_Generic_, "finalizer") == 8);
-    #assert(size_of(FT_ListNodeRec_) == 24);
-    #assert(align_of(FT_ListNodeRec_) == 8);
-}
-
-#assert(offset_of(FT_ListNodeRec_, "prev") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
     #assert(offset_of(FT_ListNodeRec_, "next") == 4);
     #assert(offset_of(FT_ListNodeRec_, "data") == 8);
     #assert(size_of(FT_ListRec_) == 8);
     #assert(align_of(FT_ListRec_) == 4);
-} else {
-    #assert(offset_of(FT_ListNodeRec_, "next") == 8);
-    #assert(offset_of(FT_ListNodeRec_, "data") == 16);
-    #assert(size_of(FT_ListRec_) == 16);
-    #assert(align_of(FT_ListRec_) == 8);
-}
-
-#assert(offset_of(FT_ListRec_, "head") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
     #assert(offset_of(FT_ListRec_, "tail") == 4);
     #assert(size_of(FT_Glyph_Metrics_) == 32);
     #assert(align_of(FT_Glyph_Metrics_) == 4);
-} else {
-    #assert(offset_of(FT_ListRec_, "tail") == 8);
-    #assert(size_of(FT_Glyph_Metrics_) == 64);
-    #assert(align_of(FT_Glyph_Metrics_) == 8);
-}
-
-#assert(offset_of(FT_Glyph_Metrics_, "width") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
     #assert(offset_of(FT_Glyph_Metrics_, "height") == 4);
     #assert(offset_of(FT_Glyph_Metrics_, "horiBearingX") == 8);
     #assert(offset_of(FT_Glyph_Metrics_, "horiBearingY") == 12);
@@ -7328,38 +7024,11 @@ FT_HAS_COLOR :: inline (face: FT_Face) -> bool {
     #assert(offset_of(FT_Glyph_Metrics_, "vertAdvance") == 28);
     #assert(size_of(FT_Bitmap_Size_) == 16);
     #assert(align_of(FT_Bitmap_Size_) == 4);
-} else {
-    #assert(offset_of(FT_Glyph_Metrics_, "height") == 8);
-    #assert(offset_of(FT_Glyph_Metrics_, "horiBearingX") == 16);
-    #assert(offset_of(FT_Glyph_Metrics_, "horiBearingY") == 24);
-    #assert(offset_of(FT_Glyph_Metrics_, "horiAdvance") == 32);
-    #assert(offset_of(FT_Glyph_Metrics_, "vertBearingX") == 40);
-    #assert(offset_of(FT_Glyph_Metrics_, "vertBearingY") == 48);
-    #assert(offset_of(FT_Glyph_Metrics_, "vertAdvance") == 56);
-    #assert(size_of(FT_Bitmap_Size_) == 32);
-    #assert(align_of(FT_Bitmap_Size_) == 8);
-}
-
-#assert(offset_of(FT_Bitmap_Size_, "height") == 0);
-#assert(offset_of(FT_Bitmap_Size_, "width") == 2);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
     #assert(offset_of(FT_Bitmap_Size_, "size") == 4);
     #assert(offset_of(FT_Bitmap_Size_, "x_ppem") == 8);
     #assert(offset_of(FT_Bitmap_Size_, "y_ppem") == 12);
     #assert(size_of(FT_FaceRec_) == 132);
     #assert(align_of(FT_FaceRec_) == 4);
-} else {
-    #assert(offset_of(FT_Bitmap_Size_, "size") == 8);
-    #assert(offset_of(FT_Bitmap_Size_, "x_ppem") == 16);
-    #assert(offset_of(FT_Bitmap_Size_, "y_ppem") == 24);
-    #assert(size_of(FT_FaceRec_) == 248);
-    #assert(align_of(FT_FaceRec_) == 8);
-}
-
-#assert(offset_of(FT_FaceRec_, "num_faces") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
     #assert(offset_of(FT_FaceRec_, "face_index") == 4);
     #assert(offset_of(FT_FaceRec_, "face_flags") == 8);
     #assert(offset_of(FT_FaceRec_, "style_flags") == 12);
@@ -7392,7 +7061,279 @@ FT_HAS_COLOR :: inline (face: FT_Face) -> bool {
     #assert(offset_of(FT_FaceRec_, "internal") == 128);
     #assert(size_of(FT_SizeRec_) == 44);
     #assert(align_of(FT_SizeRec_) == 4);
+    #assert(offset_of(FT_SizeRec_, "generic") == 4);
+    #assert(offset_of(FT_SizeRec_, "metrics") == 12);
+    #assert(offset_of(FT_SizeRec_, "internal") == 40);
+    #assert(size_of(FT_GlyphSlotRec_) == 160);
+    #assert(align_of(FT_GlyphSlotRec_) == 4);
+    #assert(offset_of(FT_GlyphSlotRec_, "face") == 4);
+    #assert(offset_of(FT_GlyphSlotRec_, "next") == 8);
+    #assert(offset_of(FT_GlyphSlotRec_, "glyph_index") == 12);
+    #assert(offset_of(FT_GlyphSlotRec_, "generic") == 16);
+    #assert(offset_of(FT_GlyphSlotRec_, "metrics") == 24);
+    #assert(offset_of(FT_GlyphSlotRec_, "linearHoriAdvance") == 56);
+    #assert(offset_of(FT_GlyphSlotRec_, "linearVertAdvance") == 60);
+    #assert(offset_of(FT_GlyphSlotRec_, "advance") == 64);
+    #assert(offset_of(FT_GlyphSlotRec_, "format") == 72);
+    #assert(offset_of(FT_GlyphSlotRec_, "bitmap") == 76);
+    #assert(offset_of(FT_GlyphSlotRec_, "bitmap_left") == 100);
+    #assert(offset_of(FT_GlyphSlotRec_, "bitmap_top") == 104);
+    #assert(offset_of(FT_GlyphSlotRec_, "outline") == 108);
+    #assert(offset_of(FT_GlyphSlotRec_, "num_subglyphs") == 128);
+    #assert(offset_of(FT_GlyphSlotRec_, "subglyphs") == 132);
+    #assert(offset_of(FT_GlyphSlotRec_, "control_data") == 136);
+    #assert(offset_of(FT_GlyphSlotRec_, "control_len") == 140);
+    #assert(offset_of(FT_GlyphSlotRec_, "lsb_delta") == 144);
+    #assert(offset_of(FT_GlyphSlotRec_, "rsb_delta") == 148);
+    #assert(offset_of(FT_GlyphSlotRec_, "other") == 152);
+    #assert(offset_of(FT_GlyphSlotRec_, "internal") == 156);
+    #assert(size_of(FT_CharMapRec_) == 12);
+    #assert(align_of(FT_CharMapRec_) == 4);
+    #assert(offset_of(FT_CharMapRec_, "encoding") == 4);
+    #assert(offset_of(FT_CharMapRec_, "platform_id") == 8);
+    #assert(offset_of(FT_CharMapRec_, "encoding_id") == 10);
+    #assert(size_of(FT_Size_Metrics_) == 28);
+    #assert(align_of(FT_Size_Metrics_) == 4);
+    #assert(offset_of(FT_Size_Metrics_, "x_scale") == 4);
+    #assert(offset_of(FT_Size_Metrics_, "y_scale") == 8);
+    #assert(offset_of(FT_Size_Metrics_, "ascender") == 12);
+    #assert(offset_of(FT_Size_Metrics_, "descender") == 16);
+    #assert(offset_of(FT_Size_Metrics_, "height") == 20);
+    #assert(offset_of(FT_Size_Metrics_, "max_advance") == 24);
+    #assert(size_of(FT_Parameter_) == 8);
+    #assert(align_of(FT_Parameter_) == 4);
+    #assert(offset_of(FT_Parameter_, "data") == 4);
+    #assert(size_of(FT_Open_Args_) == 32);
+    #assert(align_of(FT_Open_Args_) == 4);
+    #assert(offset_of(FT_Open_Args_, "memory_base") == 4);
+    #assert(offset_of(FT_Open_Args_, "memory_size") == 8);
+    #assert(offset_of(FT_Open_Args_, "pathname") == 12);
+    #assert(offset_of(FT_Open_Args_, "stream") == 16);
+    #assert(offset_of(FT_Open_Args_, "driver") == 20);
+    #assert(offset_of(FT_Open_Args_, "num_params") == 24);
+    #assert(offset_of(FT_Open_Args_, "params") == 28);
+    #assert(size_of(FT_Size_RequestRec_) == 20);
+    #assert(align_of(FT_Size_RequestRec_) == 4);
+    #assert(offset_of(FT_Size_RequestRec_, "width") == 4);
+    #assert(offset_of(FT_Size_RequestRec_, "height") == 8);
+    #assert(offset_of(FT_Size_RequestRec_, "horiResolution") == 12);
+    #assert(offset_of(FT_Size_RequestRec_, "vertResolution") == 16);
+    #assert(size_of(TT_Header_) == 56);
+    #assert(align_of(TT_Header_) == 4);
+    #assert(offset_of(TT_Header_, "Font_Revision") == 4);
+    #assert(offset_of(TT_Header_, "CheckSum_Adjust") == 8);
+    #assert(offset_of(TT_Header_, "Magic_Number") == 12);
+    #assert(offset_of(TT_Header_, "Flags") == 16);
+    #assert(offset_of(TT_Header_, "Units_Per_EM") == 18);
+    #assert(offset_of(TT_Header_, "Created") == 20);
+    #assert(offset_of(TT_Header_, "Modified") == 28);
+    #assert(offset_of(TT_Header_, "xMin") == 36);
+    #assert(offset_of(TT_Header_, "yMin") == 38);
+    #assert(offset_of(TT_Header_, "xMax") == 40);
+    #assert(offset_of(TT_Header_, "yMax") == 42);
+    #assert(offset_of(TT_Header_, "Mac_Style") == 44);
+    #assert(offset_of(TT_Header_, "Lowest_Rec_PPEM") == 46);
+    #assert(offset_of(TT_Header_, "Font_Direction") == 48);
+    #assert(offset_of(TT_Header_, "Index_To_Loc_Format") == 50);
+    #assert(offset_of(TT_Header_, "Glyph_Data_Format") == 52);
+    #assert(size_of(TT_HoriHeader_) == 44);
+    #assert(align_of(TT_HoriHeader_) == 4);
+    #assert(offset_of(TT_HoriHeader_, "Ascender") == 4);
+    #assert(offset_of(TT_HoriHeader_, "Descender") == 6);
+    #assert(offset_of(TT_HoriHeader_, "Line_Gap") == 8);
+    #assert(offset_of(TT_HoriHeader_, "advance_Width_Max") == 10);
+    #assert(offset_of(TT_HoriHeader_, "min_Left_Side_Bearing") == 12);
+    #assert(offset_of(TT_HoriHeader_, "min_Right_Side_Bearing") == 14);
+    #assert(offset_of(TT_HoriHeader_, "xMax_Extent") == 16);
+    #assert(offset_of(TT_HoriHeader_, "caret_Slope_Rise") == 18);
+    #assert(offset_of(TT_HoriHeader_, "caret_Slope_Run") == 20);
+    #assert(offset_of(TT_HoriHeader_, "caret_Offset") == 22);
+    #assert(offset_of(TT_HoriHeader_, "Reserved") == 24);
+    #assert(offset_of(TT_HoriHeader_, "metric_Data_Format") == 32);
+    #assert(offset_of(TT_HoriHeader_, "number_Of_HMetrics") == 34);
+    #assert(offset_of(TT_HoriHeader_, "long_metrics") == 36);
+    #assert(offset_of(TT_HoriHeader_, "short_metrics") == 40);
+    #assert(size_of(TT_VertHeader_) == 44);
+    #assert(align_of(TT_VertHeader_) == 4);
+    #assert(offset_of(TT_VertHeader_, "Ascender") == 4);
+    #assert(offset_of(TT_VertHeader_, "Descender") == 6);
+    #assert(offset_of(TT_VertHeader_, "Line_Gap") == 8);
+    #assert(offset_of(TT_VertHeader_, "advance_Height_Max") == 10);
+    #assert(offset_of(TT_VertHeader_, "min_Top_Side_Bearing") == 12);
+    #assert(offset_of(TT_VertHeader_, "min_Bottom_Side_Bearing") == 14);
+    #assert(offset_of(TT_VertHeader_, "yMax_Extent") == 16);
+    #assert(offset_of(TT_VertHeader_, "caret_Slope_Rise") == 18);
+    #assert(offset_of(TT_VertHeader_, "caret_Slope_Run") == 20);
+    #assert(offset_of(TT_VertHeader_, "caret_Offset") == 22);
+    #assert(offset_of(TT_VertHeader_, "Reserved") == 24);
+    #assert(offset_of(TT_VertHeader_, "metric_Data_Format") == 32);
+    #assert(offset_of(TT_VertHeader_, "number_Of_VMetrics") == 34);
+    #assert(offset_of(TT_VertHeader_, "long_metrics") == 36);
+    #assert(offset_of(TT_VertHeader_, "short_metrics") == 40);
+    #assert(size_of(TT_OS2_) == 104);
+    #assert(align_of(TT_OS2_) == 4);
+    #assert(offset_of(TT_OS2_, "ulUnicodeRange1") == 44);
+    #assert(offset_of(TT_OS2_, "ulUnicodeRange2") == 48);
+    #assert(offset_of(TT_OS2_, "ulUnicodeRange3") == 52);
+    #assert(offset_of(TT_OS2_, "ulUnicodeRange4") == 56);
+    #assert(offset_of(TT_OS2_, "achVendID") == 60);
+    #assert(offset_of(TT_OS2_, "fsSelection") == 64);
+    #assert(offset_of(TT_OS2_, "usFirstCharIndex") == 66);
+    #assert(offset_of(TT_OS2_, "usLastCharIndex") == 68);
+    #assert(offset_of(TT_OS2_, "sTypoAscender") == 70);
+    #assert(offset_of(TT_OS2_, "sTypoDescender") == 72);
+    #assert(offset_of(TT_OS2_, "sTypoLineGap") == 74);
+    #assert(offset_of(TT_OS2_, "usWinAscent") == 76);
+    #assert(offset_of(TT_OS2_, "usWinDescent") == 78);
+    #assert(offset_of(TT_OS2_, "ulCodePageRange1") == 80);
+    #assert(offset_of(TT_OS2_, "ulCodePageRange2") == 84);
+    #assert(offset_of(TT_OS2_, "sxHeight") == 88);
+    #assert(offset_of(TT_OS2_, "sCapHeight") == 90);
+    #assert(offset_of(TT_OS2_, "usDefaultChar") == 92);
+    #assert(offset_of(TT_OS2_, "usBreakChar") == 94);
+    #assert(offset_of(TT_OS2_, "usMaxContext") == 96);
+    #assert(offset_of(TT_OS2_, "usLowerOpticalPointSize") == 98);
+    #assert(offset_of(TT_OS2_, "usUpperOpticalPointSize") == 100);
+    #assert(size_of(TT_Postscript_) == 32);
+    #assert(align_of(TT_Postscript_) == 4);
+    #assert(offset_of(TT_Postscript_, "italicAngle") == 4);
+    #assert(offset_of(TT_Postscript_, "underlinePosition") == 8);
+    #assert(offset_of(TT_Postscript_, "underlineThickness") == 10);
+    #assert(offset_of(TT_Postscript_, "isFixedPitch") == 12);
+    #assert(offset_of(TT_Postscript_, "minMemType42") == 16);
+    #assert(offset_of(TT_Postscript_, "maxMemType42") == 20);
+    #assert(offset_of(TT_Postscript_, "minMemType1") == 24);
+    #assert(offset_of(TT_Postscript_, "maxMemType1") == 28);
+    #assert(size_of(TT_PCLT_) == 56);
+    #assert(align_of(TT_PCLT_) == 4);
+    #assert(offset_of(TT_PCLT_, "FontNumber") == 4);
+    #assert(offset_of(TT_PCLT_, "Pitch") == 8);
+    #assert(offset_of(TT_PCLT_, "xHeight") == 10);
+    #assert(offset_of(TT_PCLT_, "Style") == 12);
+    #assert(offset_of(TT_PCLT_, "TypeFamily") == 14);
+    #assert(offset_of(TT_PCLT_, "CapHeight") == 16);
+    #assert(offset_of(TT_PCLT_, "SymbolSet") == 18);
+    #assert(offset_of(TT_PCLT_, "TypeFace") == 20);
+    #assert(offset_of(TT_PCLT_, "CharacterComplement") == 36);
+    #assert(offset_of(TT_PCLT_, "FileName") == 44);
+    #assert(offset_of(TT_PCLT_, "StrokeWeight") == 50);
+    #assert(offset_of(TT_PCLT_, "WidthType") == 51);
+    #assert(offset_of(TT_PCLT_, "SerifStyle") == 52);
+    #assert(offset_of(TT_PCLT_, "Reserved") == 53);
+    #assert(size_of(TT_MaxProfile_) == 32);
+    #assert(align_of(TT_MaxProfile_) == 4);
+    #assert(offset_of(TT_MaxProfile_, "numGlyphs") == 4);
+    #assert(offset_of(TT_MaxProfile_, "maxPoints") == 6);
+    #assert(offset_of(TT_MaxProfile_, "maxContours") == 8);
+    #assert(offset_of(TT_MaxProfile_, "maxCompositePoints") == 10);
+    #assert(offset_of(TT_MaxProfile_, "maxCompositeContours") == 12);
+    #assert(offset_of(TT_MaxProfile_, "maxZones") == 14);
+    #assert(offset_of(TT_MaxProfile_, "maxTwilightPoints") == 16);
+    #assert(offset_of(TT_MaxProfile_, "maxStorage") == 18);
+    #assert(offset_of(TT_MaxProfile_, "maxFunctionDefs") == 20);
+    #assert(offset_of(TT_MaxProfile_, "maxInstructionDefs") == 22);
+    #assert(offset_of(TT_MaxProfile_, "maxStackElements") == 24);
+    #assert(offset_of(TT_MaxProfile_, "maxSizeOfInstructions") == 26);
+    #assert(offset_of(TT_MaxProfile_, "maxComponentElements") == 28);
+    #assert(offset_of(TT_MaxProfile_, "maxComponentDepth") == 30);
 } else {
+    #assert(size_of(FT_MemoryRec_) == 32);
+    #assert(align_of(FT_MemoryRec_) == 8);
+    #assert(offset_of(FT_MemoryRec_, "alloc") == 8);
+    #assert(offset_of(FT_MemoryRec_, "free") == 16);
+    #assert(offset_of(FT_MemoryRec_, "realloc") == 24);
+    #assert(size_of(FT_StreamRec_) == 80);
+    #assert(align_of(FT_StreamRec_) == 8);
+    #assert(offset_of(FT_StreamRec_, "size") == 8);
+    #assert(offset_of(FT_StreamRec_, "pos") == 16);
+    #assert(offset_of(FT_StreamRec_, "descriptor") == 24);
+    #assert(offset_of(FT_StreamRec_, "pathname") == 32);
+    #assert(offset_of(FT_StreamRec_, "read") == 40);
+    #assert(offset_of(FT_StreamRec_, "close") == 48);
+    #assert(offset_of(FT_StreamRec_, "memory") == 56);
+    #assert(offset_of(FT_StreamRec_, "cursor") == 64);
+    #assert(offset_of(FT_StreamRec_, "limit") == 72);
+    #assert(size_of(FT_StreamDesc_) == 8);
+    #assert(align_of(FT_StreamDesc_) == 8);
+    #assert(size_of(FT_Vector_) == 16);
+    #assert(align_of(FT_Vector_) == 8);
+    #assert(offset_of(FT_Vector_, "y") == 8);
+    #assert(size_of(FT_BBox_) == 32);
+    #assert(align_of(FT_BBox_) == 8);
+    #assert(offset_of(FT_BBox_, "yMin") == 8);
+    #assert(offset_of(FT_BBox_, "xMax") == 16);
+    #assert(offset_of(FT_BBox_, "yMax") == 24);
+    #assert(size_of(FT_Bitmap_) == 40);
+    #assert(align_of(FT_Bitmap_) == 8);
+    #assert(offset_of(FT_Bitmap_, "buffer") == 16);
+    #assert(offset_of(FT_Bitmap_, "num_grays") == 24);
+    #assert(offset_of(FT_Bitmap_, "pixel_mode") == 26);
+    #assert(offset_of(FT_Bitmap_, "palette_mode") == 27);
+    #assert(offset_of(FT_Bitmap_, "palette") == 32);
+    #assert(size_of(FT_Outline_) == 40);
+    #assert(align_of(FT_Outline_) == 8);
+    #assert(offset_of(FT_Outline_, "points") == 8);
+    #assert(offset_of(FT_Outline_, "tags") == 16);
+    #assert(offset_of(FT_Outline_, "contours") == 24);
+    #assert(offset_of(FT_Outline_, "flags") == 32);
+    #assert(size_of(FT_Outline_Funcs_) == 48);
+    #assert(align_of(FT_Outline_Funcs_) == 8);
+    #assert(offset_of(FT_Outline_Funcs_, "line_to") == 8);
+    #assert(offset_of(FT_Outline_Funcs_, "conic_to") == 16);
+    #assert(offset_of(FT_Outline_Funcs_, "cubic_to") == 24);
+    #assert(offset_of(FT_Outline_Funcs_, "shift") == 32);
+    #assert(offset_of(FT_Outline_Funcs_, "delta") == 40);
+    #assert(size_of(FT_Raster_Params_) == 96);
+    #assert(align_of(FT_Raster_Params_) == 8);
+    #assert(offset_of(FT_Raster_Params_, "source") == 8);
+    #assert(offset_of(FT_Raster_Params_, "flags") == 16);
+    #assert(offset_of(FT_Raster_Params_, "gray_spans") == 24);
+    #assert(offset_of(FT_Raster_Params_, "black_spans") == 32);
+    #assert(offset_of(FT_Raster_Params_, "bit_test") == 40);
+    #assert(offset_of(FT_Raster_Params_, "bit_set") == 48);
+    #assert(offset_of(FT_Raster_Params_, "user") == 56);
+    #assert(offset_of(FT_Raster_Params_, "clip_box") == 64);
+    #assert(size_of(FT_Raster_Funcs_) == 48);
+    #assert(align_of(FT_Raster_Funcs_) == 8);
+    #assert(offset_of(FT_Raster_Funcs_, "raster_new") == 8);
+    #assert(offset_of(FT_Raster_Funcs_, "raster_reset") == 16);
+    #assert(offset_of(FT_Raster_Funcs_, "raster_set_mode") == 24);
+    #assert(offset_of(FT_Raster_Funcs_, "raster_render") == 32);
+    #assert(offset_of(FT_Raster_Funcs_, "raster_done") == 40);
+    #assert(size_of(FT_Matrix_) == 32);
+    #assert(align_of(FT_Matrix_) == 8);
+    #assert(offset_of(FT_Matrix_, "xy") == 8);
+    #assert(offset_of(FT_Matrix_, "yx") == 16);
+    #assert(offset_of(FT_Matrix_, "yy") == 24);
+    #assert(size_of(FT_Data_) == 16);
+    #assert(align_of(FT_Data_) == 8);
+    #assert(offset_of(FT_Data_, "length") == 8);
+    #assert(size_of(FT_Generic_) == 16);
+    #assert(align_of(FT_Generic_) == 8);
+    #assert(offset_of(FT_Generic_, "finalizer") == 8);
+    #assert(size_of(FT_ListNodeRec_) == 24);
+    #assert(align_of(FT_ListNodeRec_) == 8);
+    #assert(offset_of(FT_ListNodeRec_, "next") == 8);
+    #assert(offset_of(FT_ListNodeRec_, "data") == 16);
+    #assert(size_of(FT_ListRec_) == 16);
+    #assert(align_of(FT_ListRec_) == 8);
+    #assert(offset_of(FT_ListRec_, "tail") == 8);
+    #assert(size_of(FT_Glyph_Metrics_) == 64);
+    #assert(align_of(FT_Glyph_Metrics_) == 8);
+    #assert(offset_of(FT_Glyph_Metrics_, "height") == 8);
+    #assert(offset_of(FT_Glyph_Metrics_, "horiBearingX") == 16);
+    #assert(offset_of(FT_Glyph_Metrics_, "horiBearingY") == 24);
+    #assert(offset_of(FT_Glyph_Metrics_, "horiAdvance") == 32);
+    #assert(offset_of(FT_Glyph_Metrics_, "vertBearingX") == 40);
+    #assert(offset_of(FT_Glyph_Metrics_, "vertBearingY") == 48);
+    #assert(offset_of(FT_Glyph_Metrics_, "vertAdvance") == 56);
+    #assert(size_of(FT_Bitmap_Size_) == 32);
+    #assert(align_of(FT_Bitmap_Size_) == 8);
+    #assert(offset_of(FT_Bitmap_Size_, "size") == 8);
+    #assert(offset_of(FT_Bitmap_Size_, "x_ppem") == 16);
+    #assert(offset_of(FT_Bitmap_Size_, "y_ppem") == 24);
+    #assert(size_of(FT_FaceRec_) == 248);
+    #assert(align_of(FT_FaceRec_) == 8);
     #assert(offset_of(FT_FaceRec_, "face_index") == 8);
     #assert(offset_of(FT_FaceRec_, "face_flags") == 16);
     #assert(offset_of(FT_FaceRec_, "style_flags") == 24);
@@ -7425,51 +7366,11 @@ FT_HAS_COLOR :: inline (face: FT_Face) -> bool {
     #assert(offset_of(FT_FaceRec_, "internal") == 240);
     #assert(size_of(FT_SizeRec_) == 88);
     #assert(align_of(FT_SizeRec_) == 8);
-}
-
-#assert(offset_of(FT_SizeRec_, "face") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(FT_SizeRec_, "generic") == 4);
-    #assert(offset_of(FT_SizeRec_, "metrics") == 12);
-    #assert(offset_of(FT_SizeRec_, "internal") == 40);
-    #assert(size_of(FT_GlyphSlotRec_) == 160);
-    #assert(align_of(FT_GlyphSlotRec_) == 4);
-} else {
     #assert(offset_of(FT_SizeRec_, "generic") == 8);
     #assert(offset_of(FT_SizeRec_, "metrics") == 24);
     #assert(offset_of(FT_SizeRec_, "internal") == 80);
     #assert(size_of(FT_GlyphSlotRec_) == 304);
     #assert(align_of(FT_GlyphSlotRec_) == 8);
-}
-
-#assert(offset_of(FT_GlyphSlotRec_, "library") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(FT_GlyphSlotRec_, "face") == 4);
-    #assert(offset_of(FT_GlyphSlotRec_, "next") == 8);
-    #assert(offset_of(FT_GlyphSlotRec_, "glyph_index") == 12);
-    #assert(offset_of(FT_GlyphSlotRec_, "generic") == 16);
-    #assert(offset_of(FT_GlyphSlotRec_, "metrics") == 24);
-    #assert(offset_of(FT_GlyphSlotRec_, "linearHoriAdvance") == 56);
-    #assert(offset_of(FT_GlyphSlotRec_, "linearVertAdvance") == 60);
-    #assert(offset_of(FT_GlyphSlotRec_, "advance") == 64);
-    #assert(offset_of(FT_GlyphSlotRec_, "format") == 72);
-    #assert(offset_of(FT_GlyphSlotRec_, "bitmap") == 76);
-    #assert(offset_of(FT_GlyphSlotRec_, "bitmap_left") == 100);
-    #assert(offset_of(FT_GlyphSlotRec_, "bitmap_top") == 104);
-    #assert(offset_of(FT_GlyphSlotRec_, "outline") == 108);
-    #assert(offset_of(FT_GlyphSlotRec_, "num_subglyphs") == 128);
-    #assert(offset_of(FT_GlyphSlotRec_, "subglyphs") == 132);
-    #assert(offset_of(FT_GlyphSlotRec_, "control_data") == 136);
-    #assert(offset_of(FT_GlyphSlotRec_, "control_len") == 140);
-    #assert(offset_of(FT_GlyphSlotRec_, "lsb_delta") == 144);
-    #assert(offset_of(FT_GlyphSlotRec_, "rsb_delta") == 148);
-    #assert(offset_of(FT_GlyphSlotRec_, "other") == 152);
-    #assert(offset_of(FT_GlyphSlotRec_, "internal") == 156);
-    #assert(size_of(FT_CharMapRec_) == 12);
-    #assert(align_of(FT_CharMapRec_) == 4);
-} else {
     #assert(offset_of(FT_GlyphSlotRec_, "face") == 8);
     #assert(offset_of(FT_GlyphSlotRec_, "next") == 16);
     #assert(offset_of(FT_GlyphSlotRec_, "glyph_index") == 24);
@@ -7493,37 +7394,11 @@ FT_HAS_COLOR :: inline (face: FT_Face) -> bool {
     #assert(offset_of(FT_GlyphSlotRec_, "internal") == 296);
     #assert(size_of(FT_CharMapRec_) == 16);
     #assert(align_of(FT_CharMapRec_) == 8);
-}
-
-#assert(offset_of(FT_CharMapRec_, "face") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(FT_CharMapRec_, "encoding") == 4);
-    #assert(offset_of(FT_CharMapRec_, "platform_id") == 8);
-    #assert(offset_of(FT_CharMapRec_, "encoding_id") == 10);
-    #assert(size_of(FT_Size_Metrics_) == 28);
-    #assert(align_of(FT_Size_Metrics_) == 4);
-} else {
     #assert(offset_of(FT_CharMapRec_, "encoding") == 8);
     #assert(offset_of(FT_CharMapRec_, "platform_id") == 12);
     #assert(offset_of(FT_CharMapRec_, "encoding_id") == 14);
     #assert(size_of(FT_Size_Metrics_) == 56);
     #assert(align_of(FT_Size_Metrics_) == 8);
-}
-
-#assert(offset_of(FT_Size_Metrics_, "x_ppem") == 0);
-#assert(offset_of(FT_Size_Metrics_, "y_ppem") == 2);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(FT_Size_Metrics_, "x_scale") == 4);
-    #assert(offset_of(FT_Size_Metrics_, "y_scale") == 8);
-    #assert(offset_of(FT_Size_Metrics_, "ascender") == 12);
-    #assert(offset_of(FT_Size_Metrics_, "descender") == 16);
-    #assert(offset_of(FT_Size_Metrics_, "height") == 20);
-    #assert(offset_of(FT_Size_Metrics_, "max_advance") == 24);
-    #assert(size_of(FT_Parameter_) == 8);
-    #assert(align_of(FT_Parameter_) == 4);
-} else {
     #assert(offset_of(FT_Size_Metrics_, "x_scale") == 8);
     #assert(offset_of(FT_Size_Metrics_, "y_scale") == 16);
     #assert(offset_of(FT_Size_Metrics_, "ascender") == 24);
@@ -7532,33 +7407,9 @@ FT_HAS_COLOR :: inline (face: FT_Face) -> bool {
     #assert(offset_of(FT_Size_Metrics_, "max_advance") == 48);
     #assert(size_of(FT_Parameter_) == 16);
     #assert(align_of(FT_Parameter_) == 8);
-}
-
-#assert(offset_of(FT_Parameter_, "tag") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(FT_Parameter_, "data") == 4);
-    #assert(size_of(FT_Open_Args_) == 32);
-    #assert(align_of(FT_Open_Args_) == 4);
-} else {
     #assert(offset_of(FT_Parameter_, "data") == 8);
     #assert(size_of(FT_Open_Args_) == 64);
     #assert(align_of(FT_Open_Args_) == 8);
-}
-
-#assert(offset_of(FT_Open_Args_, "flags") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(FT_Open_Args_, "memory_base") == 4);
-    #assert(offset_of(FT_Open_Args_, "memory_size") == 8);
-    #assert(offset_of(FT_Open_Args_, "pathname") == 12);
-    #assert(offset_of(FT_Open_Args_, "stream") == 16);
-    #assert(offset_of(FT_Open_Args_, "driver") == 20);
-    #assert(offset_of(FT_Open_Args_, "num_params") == 24);
-    #assert(offset_of(FT_Open_Args_, "params") == 28);
-    #assert(size_of(FT_Size_RequestRec_) == 20);
-    #assert(align_of(FT_Size_RequestRec_) == 4);
-} else {
     #assert(offset_of(FT_Open_Args_, "memory_base") == 8);
     #assert(offset_of(FT_Open_Args_, "memory_size") == 16);
     #assert(offset_of(FT_Open_Args_, "pathname") == 24);
@@ -7568,48 +7419,12 @@ FT_HAS_COLOR :: inline (face: FT_Face) -> bool {
     #assert(offset_of(FT_Open_Args_, "params") == 56);
     #assert(size_of(FT_Size_RequestRec_) == 32);
     #assert(align_of(FT_Size_RequestRec_) == 8);
-}
-
-#assert(offset_of(FT_Size_RequestRec_, "type") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(FT_Size_RequestRec_, "width") == 4);
-    #assert(offset_of(FT_Size_RequestRec_, "height") == 8);
-    #assert(offset_of(FT_Size_RequestRec_, "horiResolution") == 12);
-    #assert(offset_of(FT_Size_RequestRec_, "vertResolution") == 16);
-    #assert(size_of(TT_Header_) == 56);
-    #assert(align_of(TT_Header_) == 4);
-} else {
     #assert(offset_of(FT_Size_RequestRec_, "width") == 8);
     #assert(offset_of(FT_Size_RequestRec_, "height") == 16);
     #assert(offset_of(FT_Size_RequestRec_, "horiResolution") == 24);
     #assert(offset_of(FT_Size_RequestRec_, "vertResolution") == 28);
     #assert(size_of(TT_Header_) == 96);
     #assert(align_of(TT_Header_) == 8);
-}
-
-#assert(offset_of(TT_Header_, "Table_Version") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(TT_Header_, "Font_Revision") == 4);
-    #assert(offset_of(TT_Header_, "CheckSum_Adjust") == 8);
-    #assert(offset_of(TT_Header_, "Magic_Number") == 12);
-    #assert(offset_of(TT_Header_, "Flags") == 16);
-    #assert(offset_of(TT_Header_, "Units_Per_EM") == 18);
-    #assert(offset_of(TT_Header_, "Created") == 20);
-    #assert(offset_of(TT_Header_, "Modified") == 28);
-    #assert(offset_of(TT_Header_, "xMin") == 36);
-    #assert(offset_of(TT_Header_, "yMin") == 38);
-    #assert(offset_of(TT_Header_, "xMax") == 40);
-    #assert(offset_of(TT_Header_, "yMax") == 42);
-    #assert(offset_of(TT_Header_, "Mac_Style") == 44);
-    #assert(offset_of(TT_Header_, "Lowest_Rec_PPEM") == 46);
-    #assert(offset_of(TT_Header_, "Font_Direction") == 48);
-    #assert(offset_of(TT_Header_, "Index_To_Loc_Format") == 50);
-    #assert(offset_of(TT_Header_, "Glyph_Data_Format") == 52);
-    #assert(size_of(TT_HoriHeader_) == 44);
-    #assert(align_of(TT_HoriHeader_) == 4);
-} else {
     #assert(offset_of(TT_Header_, "Font_Revision") == 8);
     #assert(offset_of(TT_Header_, "CheckSum_Adjust") == 16);
     #assert(offset_of(TT_Header_, "Magic_Number") == 24);
@@ -7628,29 +7443,6 @@ FT_HAS_COLOR :: inline (face: FT_Face) -> bool {
     #assert(offset_of(TT_Header_, "Glyph_Data_Format") == 88);
     #assert(size_of(TT_HoriHeader_) == 56);
     #assert(align_of(TT_HoriHeader_) == 8);
-}
-
-#assert(offset_of(TT_HoriHeader_, "Version") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(TT_HoriHeader_, "Ascender") == 4);
-    #assert(offset_of(TT_HoriHeader_, "Descender") == 6);
-    #assert(offset_of(TT_HoriHeader_, "Line_Gap") == 8);
-    #assert(offset_of(TT_HoriHeader_, "advance_Width_Max") == 10);
-    #assert(offset_of(TT_HoriHeader_, "min_Left_Side_Bearing") == 12);
-    #assert(offset_of(TT_HoriHeader_, "min_Right_Side_Bearing") == 14);
-    #assert(offset_of(TT_HoriHeader_, "xMax_Extent") == 16);
-    #assert(offset_of(TT_HoriHeader_, "caret_Slope_Rise") == 18);
-    #assert(offset_of(TT_HoriHeader_, "caret_Slope_Run") == 20);
-    #assert(offset_of(TT_HoriHeader_, "caret_Offset") == 22);
-    #assert(offset_of(TT_HoriHeader_, "Reserved") == 24);
-    #assert(offset_of(TT_HoriHeader_, "metric_Data_Format") == 32);
-    #assert(offset_of(TT_HoriHeader_, "number_Of_HMetrics") == 34);
-    #assert(offset_of(TT_HoriHeader_, "long_metrics") == 36);
-    #assert(offset_of(TT_HoriHeader_, "short_metrics") == 40);
-    #assert(size_of(TT_VertHeader_) == 44);
-    #assert(align_of(TT_VertHeader_) == 4);
-} else {
     #assert(offset_of(TT_HoriHeader_, "Ascender") == 8);
     #assert(offset_of(TT_HoriHeader_, "Descender") == 10);
     #assert(offset_of(TT_HoriHeader_, "Line_Gap") == 12);
@@ -7668,29 +7460,6 @@ FT_HAS_COLOR :: inline (face: FT_Face) -> bool {
     #assert(offset_of(TT_HoriHeader_, "short_metrics") == 48);
     #assert(size_of(TT_VertHeader_) == 56);
     #assert(align_of(TT_VertHeader_) == 8);
-}
-
-#assert(offset_of(TT_VertHeader_, "Version") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(TT_VertHeader_, "Ascender") == 4);
-    #assert(offset_of(TT_VertHeader_, "Descender") == 6);
-    #assert(offset_of(TT_VertHeader_, "Line_Gap") == 8);
-    #assert(offset_of(TT_VertHeader_, "advance_Height_Max") == 10);
-    #assert(offset_of(TT_VertHeader_, "min_Top_Side_Bearing") == 12);
-    #assert(offset_of(TT_VertHeader_, "min_Bottom_Side_Bearing") == 14);
-    #assert(offset_of(TT_VertHeader_, "yMax_Extent") == 16);
-    #assert(offset_of(TT_VertHeader_, "caret_Slope_Rise") == 18);
-    #assert(offset_of(TT_VertHeader_, "caret_Slope_Run") == 20);
-    #assert(offset_of(TT_VertHeader_, "caret_Offset") == 22);
-    #assert(offset_of(TT_VertHeader_, "Reserved") == 24);
-    #assert(offset_of(TT_VertHeader_, "metric_Data_Format") == 32);
-    #assert(offset_of(TT_VertHeader_, "number_Of_VMetrics") == 34);
-    #assert(offset_of(TT_VertHeader_, "long_metrics") == 36);
-    #assert(offset_of(TT_VertHeader_, "short_metrics") == 40);
-    #assert(size_of(TT_OS2_) == 104);
-    #assert(align_of(TT_OS2_) == 4);
-} else {
     #assert(offset_of(TT_VertHeader_, "Ascender") == 8);
     #assert(offset_of(TT_VertHeader_, "Descender") == 10);
     #assert(offset_of(TT_VertHeader_, "Line_Gap") == 12);
@@ -7708,52 +7477,6 @@ FT_HAS_COLOR :: inline (face: FT_Face) -> bool {
     #assert(offset_of(TT_VertHeader_, "short_metrics") == 48);
     #assert(size_of(TT_OS2_) == 136);
     #assert(align_of(TT_OS2_) == 8);
-}
-
-#assert(offset_of(TT_OS2_, "version") == 0);
-#assert(offset_of(TT_OS2_, "xAvgCharWidth") == 2);
-#assert(offset_of(TT_OS2_, "usWeightClass") == 4);
-#assert(offset_of(TT_OS2_, "usWidthClass") == 6);
-#assert(offset_of(TT_OS2_, "fsType") == 8);
-#assert(offset_of(TT_OS2_, "ySubscriptXSize") == 10);
-#assert(offset_of(TT_OS2_, "ySubscriptYSize") == 12);
-#assert(offset_of(TT_OS2_, "ySubscriptXOffset") == 14);
-#assert(offset_of(TT_OS2_, "ySubscriptYOffset") == 16);
-#assert(offset_of(TT_OS2_, "ySuperscriptXSize") == 18);
-#assert(offset_of(TT_OS2_, "ySuperscriptYSize") == 20);
-#assert(offset_of(TT_OS2_, "ySuperscriptXOffset") == 22);
-#assert(offset_of(TT_OS2_, "ySuperscriptYOffset") == 24);
-#assert(offset_of(TT_OS2_, "yStrikeoutSize") == 26);
-#assert(offset_of(TT_OS2_, "yStrikeoutPosition") == 28);
-#assert(offset_of(TT_OS2_, "sFamilyClass") == 30);
-#assert(offset_of(TT_OS2_, "panose") == 32);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(TT_OS2_, "ulUnicodeRange1") == 44);
-    #assert(offset_of(TT_OS2_, "ulUnicodeRange2") == 48);
-    #assert(offset_of(TT_OS2_, "ulUnicodeRange3") == 52);
-    #assert(offset_of(TT_OS2_, "ulUnicodeRange4") == 56);
-    #assert(offset_of(TT_OS2_, "achVendID") == 60);
-    #assert(offset_of(TT_OS2_, "fsSelection") == 64);
-    #assert(offset_of(TT_OS2_, "usFirstCharIndex") == 66);
-    #assert(offset_of(TT_OS2_, "usLastCharIndex") == 68);
-    #assert(offset_of(TT_OS2_, "sTypoAscender") == 70);
-    #assert(offset_of(TT_OS2_, "sTypoDescender") == 72);
-    #assert(offset_of(TT_OS2_, "sTypoLineGap") == 74);
-    #assert(offset_of(TT_OS2_, "usWinAscent") == 76);
-    #assert(offset_of(TT_OS2_, "usWinDescent") == 78);
-    #assert(offset_of(TT_OS2_, "ulCodePageRange1") == 80);
-    #assert(offset_of(TT_OS2_, "ulCodePageRange2") == 84);
-    #assert(offset_of(TT_OS2_, "sxHeight") == 88);
-    #assert(offset_of(TT_OS2_, "sCapHeight") == 90);
-    #assert(offset_of(TT_OS2_, "usDefaultChar") == 92);
-    #assert(offset_of(TT_OS2_, "usBreakChar") == 94);
-    #assert(offset_of(TT_OS2_, "usMaxContext") == 96);
-    #assert(offset_of(TT_OS2_, "usLowerOpticalPointSize") == 98);
-    #assert(offset_of(TT_OS2_, "usUpperOpticalPointSize") == 100);
-    #assert(size_of(TT_Postscript_) == 32);
-    #assert(align_of(TT_Postscript_) == 4);
-} else {
     #assert(offset_of(TT_OS2_, "ulUnicodeRange1") == 48);
     #assert(offset_of(TT_OS2_, "ulUnicodeRange2") == 56);
     #assert(offset_of(TT_OS2_, "ulUnicodeRange3") == 64);
@@ -7778,22 +7501,6 @@ FT_HAS_COLOR :: inline (face: FT_Face) -> bool {
     #assert(offset_of(TT_OS2_, "usUpperOpticalPointSize") == 132);
     #assert(size_of(TT_Postscript_) == 64);
     #assert(align_of(TT_Postscript_) == 8);
-}
-
-#assert(offset_of(TT_Postscript_, "FormatType") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(TT_Postscript_, "italicAngle") == 4);
-    #assert(offset_of(TT_Postscript_, "underlinePosition") == 8);
-    #assert(offset_of(TT_Postscript_, "underlineThickness") == 10);
-    #assert(offset_of(TT_Postscript_, "isFixedPitch") == 12);
-    #assert(offset_of(TT_Postscript_, "minMemType42") == 16);
-    #assert(offset_of(TT_Postscript_, "maxMemType42") == 20);
-    #assert(offset_of(TT_Postscript_, "minMemType1") == 24);
-    #assert(offset_of(TT_Postscript_, "maxMemType1") == 28);
-    #assert(size_of(TT_PCLT_) == 56);
-    #assert(align_of(TT_PCLT_) == 4);
-} else {
     #assert(offset_of(TT_Postscript_, "italicAngle") == 8);
     #assert(offset_of(TT_Postscript_, "underlinePosition") == 16);
     #assert(offset_of(TT_Postscript_, "underlineThickness") == 18);
@@ -7804,28 +7511,6 @@ FT_HAS_COLOR :: inline (face: FT_Face) -> bool {
     #assert(offset_of(TT_Postscript_, "maxMemType1") == 56);
     #assert(size_of(TT_PCLT_) == 64);
     #assert(align_of(TT_PCLT_) == 8);
-}
-
-#assert(offset_of(TT_PCLT_, "Version") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(TT_PCLT_, "FontNumber") == 4);
-    #assert(offset_of(TT_PCLT_, "Pitch") == 8);
-    #assert(offset_of(TT_PCLT_, "xHeight") == 10);
-    #assert(offset_of(TT_PCLT_, "Style") == 12);
-    #assert(offset_of(TT_PCLT_, "TypeFamily") == 14);
-    #assert(offset_of(TT_PCLT_, "CapHeight") == 16);
-    #assert(offset_of(TT_PCLT_, "SymbolSet") == 18);
-    #assert(offset_of(TT_PCLT_, "TypeFace") == 20);
-    #assert(offset_of(TT_PCLT_, "CharacterComplement") == 36);
-    #assert(offset_of(TT_PCLT_, "FileName") == 44);
-    #assert(offset_of(TT_PCLT_, "StrokeWeight") == 50);
-    #assert(offset_of(TT_PCLT_, "WidthType") == 51);
-    #assert(offset_of(TT_PCLT_, "SerifStyle") == 52);
-    #assert(offset_of(TT_PCLT_, "Reserved") == 53);
-    #assert(size_of(TT_MaxProfile_) == 32);
-    #assert(align_of(TT_MaxProfile_) == 4);
-} else {
     #assert(offset_of(TT_PCLT_, "FontNumber") == 8);
     #assert(offset_of(TT_PCLT_, "Pitch") == 16);
     #assert(offset_of(TT_PCLT_, "xHeight") == 18);
@@ -7842,26 +7527,6 @@ FT_HAS_COLOR :: inline (face: FT_Face) -> bool {
     #assert(offset_of(TT_PCLT_, "Reserved") == 61);
     #assert(size_of(TT_MaxProfile_) == 40);
     #assert(align_of(TT_MaxProfile_) == 8);
-}
-
-#assert(offset_of(TT_MaxProfile_, "version") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(TT_MaxProfile_, "numGlyphs") == 4);
-    #assert(offset_of(TT_MaxProfile_, "maxPoints") == 6);
-    #assert(offset_of(TT_MaxProfile_, "maxContours") == 8);
-    #assert(offset_of(TT_MaxProfile_, "maxCompositePoints") == 10);
-    #assert(offset_of(TT_MaxProfile_, "maxCompositeContours") == 12);
-    #assert(offset_of(TT_MaxProfile_, "maxZones") == 14);
-    #assert(offset_of(TT_MaxProfile_, "maxTwilightPoints") == 16);
-    #assert(offset_of(TT_MaxProfile_, "maxStorage") == 18);
-    #assert(offset_of(TT_MaxProfile_, "maxFunctionDefs") == 20);
-    #assert(offset_of(TT_MaxProfile_, "maxInstructionDefs") == 22);
-    #assert(offset_of(TT_MaxProfile_, "maxStackElements") == 24);
-    #assert(offset_of(TT_MaxProfile_, "maxSizeOfInstructions") == 26);
-    #assert(offset_of(TT_MaxProfile_, "maxComponentElements") == 28);
-    #assert(offset_of(TT_MaxProfile_, "maxComponentDepth") == 30);
-} else {
     #assert(offset_of(TT_MaxProfile_, "numGlyphs") == 8);
     #assert(offset_of(TT_MaxProfile_, "maxPoints") == 10);
     #assert(offset_of(TT_MaxProfile_, "maxContours") == 12);
@@ -7877,3 +7542,67 @@ FT_HAS_COLOR :: inline (face: FT_Face) -> bool {
     #assert(offset_of(TT_MaxProfile_, "maxComponentElements") == 32);
     #assert(offset_of(TT_MaxProfile_, "maxComponentDepth") == 34);
 }
+
+#assert(offset_of(FT_MemoryRec_, "user") == 0);
+#assert(offset_of(FT_StreamRec_, "base") == 0);
+#assert(offset_of(FT_StreamDesc_, "value") == 0);
+#assert(offset_of(FT_StreamDesc_, "pointer") == 0);
+#assert(offset_of(FT_Vector_, "x") == 0);
+#assert(offset_of(FT_BBox_, "xMin") == 0);
+#assert(offset_of(FT_Bitmap_, "rows") == 0);
+#assert(offset_of(FT_Bitmap_, "width") == 4);
+#assert(offset_of(FT_Bitmap_, "pitch") == 8);
+#assert(offset_of(FT_Outline_, "n_contours") == 0);
+#assert(offset_of(FT_Outline_, "n_points") == 2);
+#assert(offset_of(FT_Outline_Funcs_, "move_to") == 0);
+#assert(size_of(FT_Span_) == 6);
+#assert(align_of(FT_Span_) == 2);
+#assert(offset_of(FT_Span_, "x") == 0);
+#assert(offset_of(FT_Span_, "len") == 2);
+#assert(offset_of(FT_Span_, "coverage") == 4);
+#assert(offset_of(FT_Raster_Params_, "target") == 0);
+#assert(offset_of(FT_Raster_Funcs_, "glyph_format") == 0);
+#assert(size_of(FT_UnitVector_) == 4);
+#assert(align_of(FT_UnitVector_) == 2);
+#assert(offset_of(FT_UnitVector_, "x") == 0);
+#assert(offset_of(FT_UnitVector_, "y") == 2);
+#assert(offset_of(FT_Matrix_, "_xx") == 0);
+#assert(offset_of(FT_Data_, "pointer") == 0);
+#assert(offset_of(FT_Generic_, "data") == 0);
+#assert(offset_of(FT_ListNodeRec_, "prev") == 0);
+#assert(offset_of(FT_ListRec_, "head") == 0);
+#assert(offset_of(FT_Glyph_Metrics_, "width") == 0);
+#assert(offset_of(FT_Bitmap_Size_, "height") == 0);
+#assert(offset_of(FT_Bitmap_Size_, "width") == 2);
+#assert(offset_of(FT_FaceRec_, "num_faces") == 0);
+#assert(offset_of(FT_SizeRec_, "face") == 0);
+#assert(offset_of(FT_GlyphSlotRec_, "library") == 0);
+#assert(offset_of(FT_CharMapRec_, "face") == 0);
+#assert(offset_of(FT_Size_Metrics_, "x_ppem") == 0);
+#assert(offset_of(FT_Size_Metrics_, "y_ppem") == 2);
+#assert(offset_of(FT_Parameter_, "tag") == 0);
+#assert(offset_of(FT_Open_Args_, "flags") == 0);
+#assert(offset_of(FT_Size_RequestRec_, "type") == 0);
+#assert(offset_of(TT_Header_, "Table_Version") == 0);
+#assert(offset_of(TT_HoriHeader_, "Version") == 0);
+#assert(offset_of(TT_VertHeader_, "Version") == 0);
+#assert(offset_of(TT_OS2_, "version") == 0);
+#assert(offset_of(TT_OS2_, "xAvgCharWidth") == 2);
+#assert(offset_of(TT_OS2_, "usWeightClass") == 4);
+#assert(offset_of(TT_OS2_, "usWidthClass") == 6);
+#assert(offset_of(TT_OS2_, "fsType") == 8);
+#assert(offset_of(TT_OS2_, "ySubscriptXSize") == 10);
+#assert(offset_of(TT_OS2_, "ySubscriptYSize") == 12);
+#assert(offset_of(TT_OS2_, "ySubscriptXOffset") == 14);
+#assert(offset_of(TT_OS2_, "ySubscriptYOffset") == 16);
+#assert(offset_of(TT_OS2_, "ySuperscriptXSize") == 18);
+#assert(offset_of(TT_OS2_, "ySuperscriptYSize") == 20);
+#assert(offset_of(TT_OS2_, "ySuperscriptXOffset") == 22);
+#assert(offset_of(TT_OS2_, "ySuperscriptYOffset") == 24);
+#assert(offset_of(TT_OS2_, "yStrikeoutSize") == 26);
+#assert(offset_of(TT_OS2_, "yStrikeoutPosition") == 28);
+#assert(offset_of(TT_OS2_, "sFamilyClass") == 30);
+#assert(offset_of(TT_OS2_, "panose") == 32);
+#assert(offset_of(TT_Postscript_, "FormatType") == 0);
+#assert(offset_of(TT_PCLT_, "Version") == 0);
+#assert(offset_of(TT_MaxProfile_, "version") == 0);

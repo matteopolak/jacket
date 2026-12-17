@@ -687,9 +687,7 @@ utmpxname :: (unknown0: *u8) -> s32 #c_call #foreign libc;
 wtmpxname :: (unknown0: *u8) -> s32 #c_call #foreign libc;
 
 #scope_file
-#if !(CPU == .X64) {
-    #import "Basic";
-}
+#import "Basic";
 
 #assert(size_of(au_tid) == 8);
 #assert(align_of(au_tid) == 4);

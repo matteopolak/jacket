@@ -24,7 +24,7 @@ struct Waiting {
     /// one of them is declared. `None`: it failed some other way, so any change to what a lookup
     /// sees may repair it.
     names: Option<Vec<Sym>>,
-    /// `lower_epoch` when it failed: a source, file, module or compile-time run since may have
+    /// `source_epoch` when it failed: a source, file, module or compile-time run since may have
     /// brought what it needs, whatever it missed.
     epoch: u64,
     /// How much of `ProcState::declared_log` there was when it failed: what its own attempt
@@ -45,7 +45,7 @@ impl Waiters {
     /// The bodies a change since they failed lets try again, no longer waiting.
     fn wake(&mut self, c: &Compiler) -> Vec<ProcId> {
         let log = &c.pr.declared_log;
-        let epoch = c.lower_epoch();
+        let epoch = c.source_epoch();
         let mut woken = Vec::new();
 
         self.entries.retain_mut(|waiting| {
@@ -119,7 +119,7 @@ impl Compiler {
             id,
             error,
             names,
-            epoch: self.lower_epoch(),
+            epoch: self.source_epoch(),
             log_at: self.pr.declared_log.len(),
             scopes_at: self.ns.scopes.len(),
         }
@@ -483,10 +483,18 @@ impl Compiler {
         true
     }
 
+    /// Counts the sources, files, modules and compile-time runs that came since a compile
+    /// began: what a waiting body is woken by whatever it waits for. A change to a scope is
+    /// not counted here: `declared_log` says which name it declared, and a body waits for that
+    /// (`Waiters::wake`), where counting it would wake every waiting body after each struct
+    /// that is instantiated.
+    fn source_epoch(&self) -> u64 {
+        (self.src.added + self.src.files.len() + self.ns.modules.len() + self.ct.runs_done) as u64
+    }
+
     /// Counts the events after which a body that failed to lower may succeed.
     pub(in crate::sema) fn lower_epoch(&self) -> u64 {
-        let base =
-            self.src.added + self.src.files.len() + self.ns.modules.len() + self.ct.runs_done;
+        let base = self.source_epoch();
         // Generated declarations/using entries can become visible without loading
         // a file or completing another run. IDE failure reuse must observe that
         // progress too. Body-local scopes are recreated by each lowering attempt;
@@ -499,7 +507,7 @@ impl Compiler {
             0
         };
 
-        base as u64 + namespaces
+        base + namespaces
     }
 
     /// Every change to what the scopes hold must move `namespace_generation`.

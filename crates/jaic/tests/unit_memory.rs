@@ -59,12 +59,26 @@ struct Run {
 
 /// Compiles the program, then fills the cache from what it declared from source.
 fn run(fs: &Arc<Epoch>, cache: &Arc<UnitCache>, dir: &Path) -> Run {
-    let entry = dir.join("program.jai");
     let stdlib = test_support::repo::root().join("stdlib");
+
+    run_in(fs, cache, dir, &stdlib, PROGRAM)
+}
+
+/// [`run`] for `program` and the library found at `stdlib`.
+fn run_in(
+    fs: &Arc<Epoch>,
+    cache: &Arc<UnitCache>,
+    dir: &Path,
+    stdlib: &Path,
+    program: &str,
+) -> Run {
+    let entry = dir.join("program.jai");
+    let stdlib = stdlib.to_path_buf();
     let mut options = Options::host();
 
-    std::fs::write(&entry, PROGRAM).unwrap();
-    options.import_paths = vec![stdlib.clone()];
+    std::fs::write(&entry, program).unwrap();
+    // The library is found first, and the repository's stands behind it for what it does not hold.
+    options.import_paths = vec![stdlib.clone(), test_support::repo::root().join("stdlib")];
     options.set_stdlib(&NativeFs, &stdlib);
     options.unit_cache = Some(cache.clone());
 
@@ -195,4 +209,120 @@ fn a_procedure_with_a_plain_header_and_a_body_is_kept_as_a_stub() {
     // memory: only what has to be (notes, polymorphic and foreign procedures, variables).
     assert!(stubs > 1000, "{stubs} stubs");
     assert!(read < 300, "{read} declarations read again, {stubs} stubs");
+}
+
+/// A library of its own: the prelude and one module, `Branchy`, whose platform `#if`s are nested
+/// and hold the declarations the test counts, so the test does not depend on how the standard
+/// library lays out its own.
+fn library_with_nested_platform_ifs(root: &Path) -> PathBuf {
+    let stdlib = root.join("stdlib");
+    let prelude = stdlib.join("prelude");
+    let module = stdlib.join("Branchy");
+
+    std::fs::create_dir_all(&prelude).unwrap();
+    std::fs::create_dir_all(&module).unwrap();
+
+    let real = test_support::repo::root().join("stdlib/prelude");
+
+    for file in std::fs::read_dir(real).unwrap() {
+        let path = file.unwrap().path();
+
+        if path.is_file() {
+            std::fs::copy(&path, prelude.join(path.file_name().unwrap())).unwrap();
+        }
+    }
+
+    let mut source = String::from("#if OS != .NONE {\n#if CPU != .KRAMPU {\n");
+
+    for i in 0..30 {
+        source += &format!("    add_{i} :: (a: s64, b: s64) -> s64 {{ return a + b + {i}; }}\n");
+    }
+
+    source += "#if ARCHITECTURE != .AVR {\n";
+
+    for i in 0..30 {
+        source += &format!("    twice_{i} :: (a: s64) -> s64 {{ return a * 2 + {i}; }}\n");
+    }
+
+    source += "    Limit :: 64;\n}\n}\n}\n";
+    source += "#if CPU == .X64 {\n    Width :: 64;\n} else {\n    Width :: 32;\n}\n";
+    source += "#if !(CPU == .X64) {\n    Narrow :: true;\n} else {\n    Narrow :: false;\n}\n";
+    source += "#if ARCHITECTURE == .X64 || ARCHITECTURE == .ARM64 {\n    Native :: 1;\n}\n";
+    source += "#if ARCHITECTURE != .X64 {\n    Other :: 1;\n}\n";
+    std::fs::write(module.join("module.jai"), source).unwrap();
+
+    stdlib
+}
+
+#[test]
+fn a_platform_if_is_kept_as_the_declarations_of_the_branch_it_took() {
+    use jaic::sema::unit_cache::records::StatementKind;
+
+    let dir = test_support::TempDir::new("unit-memory-branches");
+    let fs = Arc::new(Epoch(AtomicU64::new(1)));
+    let cache = Arc::new(UnitCache::default());
+    let stdlib = library_with_nested_platform_ifs(&dir);
+    let program = "#import \"Branchy\";\n\
+        main :: () { x := add_0(1, 2) + twice_0(3) + Limit + Width; }\n";
+
+    run_in(&fs, &cache, &dir, &stdlib, program);
+
+    let (mut nested_stubs, mut nested_read, mut platform_ifs) = (0, 0, Vec::new());
+    let mut seen = 0;
+
+    for (_, records) in cache.kept() {
+        if !records.unit.path.starts_with("Branchy") {
+            continue;
+        }
+
+        seen += 1;
+
+        let entry = stdlib.join(&records.unit.path);
+
+        for file in &records.files {
+            let text = std::fs::read_to_string(entry.parent().unwrap().join(&file.path)).unwrap();
+
+            for statement in &file.statements {
+                let range = statement.range.start as usize..statement.range.end as usize;
+                let source = text[range].trim_start();
+
+                match (statement.kind, statement.nested, &statement.stub) {
+                    (StatementKind::Declaration, 1.., Some(_)) => nested_stubs += 1,
+                    (StatementKind::Declaration, 1.., None) => nested_read += 1,
+                    (StatementKind::Directive, ..) if is_platform_if(source) => {
+                        platform_ifs.push(source.lines().next().unwrap_or("").to_owned());
+                    }
+                    _ => {}
+                }
+            }
+        }
+    }
+
+    assert_eq!(seen, 1, "the unit of the module is kept");
+
+    // The branch a platform test took is read as the statements it holds, each told how deep it
+    // was: a procedure in it keeps a stub, and what the other branch holds is not read again.
+    assert!(nested_stubs > 50, "{nested_stubs} stubs inside a branch");
+    assert!(
+        nested_read < nested_stubs,
+        "{nested_read} read again, {nested_stubs} stubs"
+    );
+    assert!(
+        platform_ifs
+            .iter()
+            .all(|line| !line.starts_with("#if CPU") && !line.starts_with("#if ARCHITECTURE")),
+        "{platform_ifs:?}"
+    );
+}
+
+/// Whether `source` is a `#if` whose condition names only `OS`, `CPU` or `ARCHITECTURE`.
+fn is_platform_if(source: &str) -> bool {
+    let Some(rest) = source.strip_prefix("#if ") else {
+        return false;
+    };
+    let condition = rest.split('{').next().unwrap_or("");
+
+    ["OS", "CPU", "ARCHITECTURE"]
+        .iter()
+        .any(|name| condition.contains(name))
 }

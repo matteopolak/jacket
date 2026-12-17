@@ -9,7 +9,7 @@ differs inside `#if OS == .X { ... }`, so the module is one file that holds each
 Docs: docs/maintainers/tools/native-bindings.md.
 """
 
-import difflib
+import re
 
 # What selects a system, in Jai and in C.
 JAI_CONDITIONS = {'macos': 'OS == .MACOS', 'linux': 'OS == .LINUX', 'windows': 'OS == .WINDOWS'}
@@ -82,37 +82,123 @@ def variants(segments, order, conditions):
     return text + '\n\n'
 
 
+def identity(piece):
+    """What names a piece across the readings: the name it declares, or for a layout `#assert` the layout it checks
+    without the value it expects, or else its first line of code, so a value that differs by system is still one
+    declaration.
+
+    >>> identity('// Doc.\\nA :: 1;\\n')
+    'A'
+    >>> identity('#assert(size_of(A) == 4);\\n')
+    '#assert(size_of(A)'
+    >>> identity('int a(void);\\n')
+    'int a(void);'
+    """
+    for line in piece.splitlines():
+        if not line or line.startswith('//'):
+            continue
+        named = re.match(r'[A-Za-z_]\w*(?= ::)', line)
+        if named:
+            return named.group()
+        if line.startswith('#assert'):
+            return re.split(r'\s(?:==|!=|<=|>=|<|>)\s', line, maxsplit=1)[0]
+        return line
+    return ''
+
+
+def slots(pieces_by_system, order):
+    """The declarations of all the systems as one list in a stable order: [((scope, identity, nth), pieces)], with the
+    piece each system has (None for one that lacks it).
+
+    The first system's order stands. A declaration only a later system has follows the one before it there, and one
+    that system declares elsewhere stays where it was first placed. A declaration is the same one on two systems only
+    within a scope (`#scope_file`, `#scope_export`), so a scope's declarations never move into another.
+    """
+    keyed = {}
+    sequences = {}
+    for system in order:
+        scope, seen, sequence, scopes = '', {}, [], 0
+        for piece in pieces_by_system[system]:
+            name = identity(piece)
+            if name.startswith('#scope_'):
+                scopes += 1
+                scope = f'{name}#{scopes}'
+            nth = seen[(scope, name)] = seen.get((scope, name), -1) + 1
+            key = (scope, name, nth)
+            keyed[(system, key)] = piece
+            sequence.append(key)
+        sequences[system] = sequence
+    follows = {}
+    known = set(sequences[order[0]])
+    for system in order[1:]:
+        previous = None
+        for key in sequences[system]:
+            if key not in known:
+                known.add(key)
+                follows.setdefault(previous, []).append(key)
+            previous = key
+    result = []
+
+    def place(key):
+        result.append(key)
+        for later in follows.get(key, []):
+            place(later)
+
+    for later in follows.get(None, []):
+        place(later)
+    for key in sequences[order[0]]:
+        place(key)
+    return [(key, {system: keyed.get((system, key)) for system in order}) for key in result]
+
+
 def merge(texts, order=None, conditions=JAI_CONDITIONS):
     """The declarations `texts` (system to text) share, once, with each difference in an `#if OS == .X` block.
 
-    Every system's text must hold the pieces the shared ones are matched on; a piece only one system declares
-    is written for that system alone.
+    A declaration is the same on two systems only when its whole text is the same. What every system declares alike
+    is written once, where the first system has it. The declarations that differ, or that only some systems have, are
+    written in one block for each way the systems split between their texts, in the place of the first of them and in
+    the order they have there: a declaration never leaves its scope. C source (`C_CONDITIONS`) keeps its order, so a
+    block there holds only declarations that sit side by side.
+
+    >>> merge({'x64': 'A :: 1;\\nB :: 2;\\n', 'x86': 'A :: 1;\\nB :: 3;\\n'}, ['x64', 'x86'], {'x64': 'CPU == .X64', 'x86': 'CPU == .X86'})
+    'A :: 1;\\n#if CPU == .X64 {\\n    B :: 2;\\n} else {\\n    B :: 3;\\n}\\n'
     """
     order = order or sorted(texts)
-    split = {system: pieces(texts[system]) for system in order}
-    base = order[0]
-    # base index -> index in the other system, for each piece both read alike.
-    matches = {}
-    for system in order[1:]:
-        found = {}
-        matcher = difflib.SequenceMatcher(None, split[base], split[system], autojunk=False)
-        for block in matcher.get_matching_blocks():
-            for offset in range(block.size):
-                found[block.a + offset] = block.b + offset
-        matches[system] = found
-    anchors = [index for index in range(len(split[base])) if all(index in matches[system] for system in order[1:])]
-    anchors.append(len(split[base]))
-    starts = {system: 0 for system in order}
+    declarations = slots({system: pieces(texts[system]) for system in order}, order)
+    movable = conditions is not C_CONDITIONS
+    items = []
+    chains = {}
+    for (scope, name, _), found in declarations:
+        distinct = {}
+        for system in order:
+            distinct.setdefault(found[system], []).append(system)
+        if len(distinct) == 1 and None not in distinct:
+            items.append(next(iter(distinct)))
+            continue
+        # A module's imports are the same for every system: one that any system needs is written once, outside a block.
+        if name.startswith('#import ') and len(distinct) == 2 and None in distinct:
+            items.append(next(piece for piece in distinct if piece is not None))
+            continue
+        # The ways the systems split between texts: the systems that have the same text are one group.
+        shape = frozenset(frozenset(systems) for systems in distinct.values())
+        if movable and not name.startswith('#scope_'):
+            if (scope, shape) not in chains:
+                chains[(scope, shape)] = [found]
+                items.append(chains[(scope, shape)])
+            else:
+                chains[(scope, shape)].append(found)
+        elif items and isinstance(items[-1], list) and isinstance(items[-1][0], tuple) and items[-1][0][0] == shape:
+            items[-1].append((shape, found))
+        else:
+            items.append([(shape, found)])
     out = []
-    for anchor in anchors:
-        stops = {base: anchor, **{system: matches[system][anchor] if anchor < len(split[base]) else len(split[system])
-                                   for system in order[1:]}}
-        segments = {system: split[system][starts[system]:stops[system]] for system in order}
-        if any(segments.values()):
-            out.append(variants(segments, order, conditions))
-        if anchor < len(split[base]):
-            out.append(split[base][anchor])
-        starts = {system: stops[system] + 1 for system in order}
+    for item in items:
+        if isinstance(item, str):
+            out.append(item)
+            continue
+        found = [piece[1] if isinstance(piece, tuple) else piece for piece in item]
+        out.append(variants({system: [piece[system] for piece in found if piece[system] is not None] for system in order},
+                            order, conditions))
     return ''.join(out).rstrip('\n') + '\n'
 
 

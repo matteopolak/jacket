@@ -281,101 +281,6 @@ POSIX_SPAWN_PANIC_ON_SPAWN_FAIL :: 0x8;
     EXC_I386_ENOEXTFLT :: 32; // emulated ext not present
     // machine dependent exception masks
     EXC_MASK_MACHINE :: 0x0;
-} else {
-    EXC_TYPES_COUNT :: 14; // incl. illegal exception 0
-    EXC_MASK_MACHINE :: 0x0;
-    EXCEPTION_CODE_MAX :: 2; // code and subcode
-    // [EXC_BAD_INSTRUCTION]
-    EXC_ARM_UNDEFINED :: 1;
-    EXC_ARM_SME_DISALLOWED :: 2; // Current thread state prohibits use of SME resources
-    // [EXC_ARITHMETIC]
-    EXC_ARM_FP_UNDEFINED :: 0x0;
-    EXC_ARM_FP_IO :: 1; // Invalid Floating Point Operation
-    EXC_ARM_FP_DZ :: 2; // Floating Point Divide by Zero
-    EXC_ARM_FP_OF :: 3; // Floating Point Overflow
-    EXC_ARM_FP_UF :: 4; // Floating Point Underflow
-    EXC_ARM_FP_IX :: 5; // Inexact Floating Point Result
-    EXC_ARM_FP_ID :: 6; // Floating Point Denormal Input
-    // [EXC_BAD_ACCESS]
-    //
-    // **Note:** do not conflict with `kern_return_t` values returned by `vm_fault`
-    EXC_ARM_DA_ALIGN :: 0x101;
-    EXC_ARM_DA_DEBUG :: 0x102; // Debug (watch/break) Fault
-    EXC_ARM_SP_ALIGN :: 0x103; // SP Alignment Fault
-    EXC_ARM_SWP :: 0x104; // SWP instruction
-    EXC_ARM_PAC_FAIL :: 0x105; // PAC authentication failure
-    EXC_ARM_MTE_TAGCHECK_FAIL :: 0x106; // MTE Tag Check failure
-    EXC_ARM_MTE_CANONICAL_FAIL :: 0x107; // MTE Canonical Tag access fail
-    // [EXC_BREAKPOINT]
-    EXC_ARM_BREAKPOINT :: 1;
-}
-
-// Machine-independent exception definitions.
-EXC_BAD_ACCESS :: 1;
-// Subcode contains bad memory address.
-EXC_BAD_INSTRUCTION :: 2;
-// Illegal or undefined instruction or operand
-EXC_ARITHMETIC :: 3;
-// Exact nature of exception is in code field
-EXC_EMULATION :: 4;
-// Details in code and subcode fields
-EXC_SOFTWARE :: 5;
-// Codes 0x10000 - 0x1FFFF reserved for OS emulation (Unix)
-EXC_BREAKPOINT :: 6;
-// Details in code field.
-EXC_SYSCALL :: 7;
-EXC_MACH_SYSCALL :: 8; // Mach system calls.
-EXC_RPC_ALERT :: 9; // RPC alert
-EXC_CRASH :: 10; // Abnormal process exit
-EXC_RESOURCE :: 11; // Hit resource consumption limit
-// Exact resource is in code field.
-EXC_GUARD :: 12;
-EXC_CORPSE_NOTIFY :: 13; // Abnormal process exited to corpse state
-// Machine-independent exception behaviors
-EXCEPTION_DEFAULT :: 1;
-// Send a `catch_exception_raise` message including the identity.
-EXCEPTION_STATE :: 2;
-// Send a `catch_exception_raise_state` message including the thread state.
-EXCEPTION_STATE_IDENTITY :: 3;
-// Send a `catch_exception_raise_state_identity` message including the thread identity and state.
-EXCEPTION_IDENTITY_PROTECTED :: 4;
-// Send a `catch_exception_raise_identity_protected` message including protected task and thread
-// identity.
-EXCEPTION_STATE_IDENTITY_PROTECTED :: 5;
-// Send a `catch_exception_raise_state_identity_protected` message including protected task and
-// thread identity plus the thread state.
-MACH_EXCEPTION_BACKTRACE_PREFERRED :: 0x20000000;
-// Prefer sending a `catch_exception_raise_backtrace` message, if applicable
-MACH_EXCEPTION_ERRORS :: 0x40000000;
-// include additional exception specific errors, not used yet.
-MACH_EXCEPTION_CODES :: cast(u32) (0x80000000);
-// Send 64-bit code and subcode in the exception header
-MACH_EXCEPTION_MASK :: cast(u32) (0xe0000000);
-// Masks for exception definitions, above bit zero is unused, therefore 1 word = 31 exception types
-EXC_MASK_BAD_ACCESS :: 1 << EXC_BAD_ACCESS;
-EXC_MASK_BAD_INSTRUCTION :: 1 << EXC_BAD_INSTRUCTION;
-EXC_MASK_ARITHMETIC :: 1 << EXC_ARITHMETIC;
-EXC_MASK_EMULATION :: 1 << EXC_EMULATION;
-EXC_MASK_SOFTWARE :: 1 << EXC_SOFTWARE;
-EXC_MASK_BREAKPOINT :: 1 << EXC_BREAKPOINT;
-EXC_MASK_SYSCALL :: 1 << EXC_SYSCALL;
-EXC_MASK_MACH_SYSCALL :: 1 << EXC_MACH_SYSCALL;
-EXC_MASK_RPC_ALERT :: 1 << EXC_RPC_ALERT;
-EXC_MASK_CRASH :: 1 << EXC_CRASH;
-EXC_MASK_RESOURCE :: 1 << EXC_RESOURCE;
-EXC_MASK_GUARD :: 1 << EXC_GUARD;
-EXC_MASK_CORPSE_NOTIFY :: 1 << EXC_CORPSE_NOTIFY;
-EXC_MASK_ALL :: 7166;
-FIRST_EXCEPTION :: 1; // ZERO is illegal
-// Machine independent codes for [EXC_SOFTWARE] Codes 0x10000 - 0x1FFFF reserved for OS emulation
-// (Unix) 0x10000 - 0x10002 in use for unix signals 0x20000 - 0x2FFFF reserved for MACF
-EXC_SOFT_SIGNAL :: 0x10003;
-EXC_MACF_MIN :: 0x20000; // MACF exceptions
-EXC_MACF_MAX :: 0x2FFFF;
-// Size of maximum exported thread state in 32-bit words
-THREAD_STATE_MAX :: 1296;
-
-#if CPU == .X64 {
     // these are the legacy names which should be deprecated in the future they are externally known
     // which is the only reason we don't just get rid of them
     i386_THREAD_STATE :: 1;
@@ -450,7 +355,167 @@ THREAD_STATE_MAX :: 1296;
     // state flavor for exception RPC's:
     MACHINE_THREAD_STATE :: x86_THREAD_STATE;
     MACHINE_THREAD_STATE_COUNT :: x86_THREAD_STATE_COUNT;
+
+    extern_proc :: struct {
+        p_un: union {
+            p_st1: struct {
+                __p_forw: *proc #align 8;
+                __p_back: *proc;
+            } #align 8;
+            __p_starttime: timeval;
+        } #align 8;
+        p_vmspace: *vmspace;
+        p_sigacts: *sigacts;
+        p_flag: s32;
+        p_stat: u8;
+        p_pid: pid_t;
+        p_oppid: pid_t;
+        p_dupfd: s32;
+        user_stack: caddr_t;
+        exit_thread: *void;
+        p_debugger: s32;
+        sigwait: u32;
+        p_estcpu: u32;
+        p_cpticks: s32;
+        p_pctcpu: fixpt_t;
+        p_wchan: *void;
+        p_wmesg: *u8;
+        p_swtime: u32;
+        p_slptime: u32;
+        p_realtimer: itimerval;
+        p_rtime: timeval;
+        p_uticks: u64;
+        p_sticks: u64;
+        p_iticks: u64;
+        p_traceflag: s32;
+        p_tracep: *vnode;
+        p_siglist: s32;
+        p_textvp: *vnode;
+        p_holdcnt: s32;
+        p_sigmask: sigset_t;
+        p_sigignore: sigset_t;
+        p_sigcatch: sigset_t;
+        p_priority: u8;
+        p_usrpri: u8;
+        p_nice: u8;
+        p_comm: [17] u8;
+        p_pgrp: *pgrp;
+        p_addr: *user;
+        p_xstat: u16;
+        p_acflag: u16;
+        p_ru: *rusage;
+        #overlay (p_un.p_st1.__p_forw) p_forw: *proc;
+        #overlay (p_un.p_st1.__p_back) p_back: *proc;
+        #overlay (p_un.__p_starttime) p_starttime: timeval;
+    }
+
+    x86_state_hdr :: struct {
+        flavor: u32 #align 4;
+        count: u32;
+    }
+
+    x86_state_hdr_t :: x86_state_hdr;
+    i386_thread_state_t :: __darwin_i386_thread_state;
+    x86_thread_state32_t :: __darwin_i386_thread_state;
+    i386_float_state_t :: __darwin_i386_float_state;
+    x86_float_state32_t :: __darwin_i386_float_state;
+    x86_avx_state32_t :: __darwin_i386_avx_state;
+    x86_avx512_state32_t :: __darwin_i386_avx512_state;
+    i386_exception_state_t :: __darwin_i386_exception_state;
+    x86_exception_state32_t :: __darwin_i386_exception_state;
+    x86_debug_state32_t :: __darwin_x86_debug_state32;
+    x86_thread_state64_t :: __darwin_x86_thread_state64;
+    x86_thread_full_state64_t :: __darwin_x86_thread_full_state64;
+    x86_float_state64_t :: __darwin_x86_float_state64;
+    x86_avx_state64_t :: __darwin_x86_avx_state64;
+    x86_avx512_state64_t :: __darwin_x86_avx512_state64;
+    x86_exception_state64_t :: __darwin_x86_exception_state64;
+    x86_debug_state64_t :: __darwin_x86_debug_state64;
+    x86_pagein_state_t :: __x86_pagein_state;
+    x86_instruction_state_t :: __x86_instruction_state;
+    last_branch_state_t :: __last_branch_state;
+
+    x86_thread_state :: struct {
+        tsh: x86_state_hdr_t #align 8;
+        uts: union {
+            ts32: x86_thread_state32_t #align 8;
+            ts64: x86_thread_state64_t;
+        };
+    }
+
+    x86_float_state :: struct {
+        fsh: x86_state_hdr_t #align 4;
+        ufs: union {
+            fs32: x86_float_state32_t #align 4;
+            fs64: x86_float_state64_t;
+        };
+    }
+
+    x86_exception_state :: struct {
+        esh: x86_state_hdr_t #align 8;
+        ues: union {
+            es32: x86_exception_state32_t #align 8;
+            es64: x86_exception_state64_t;
+        };
+    }
+
+    x86_debug_state :: struct {
+        dsh: x86_state_hdr_t #align 8;
+        uds: union {
+            ds32: x86_debug_state32_t #align 8;
+            ds64: x86_debug_state64_t;
+        };
+    }
+
+    x86_avx_state :: struct {
+        ash: x86_state_hdr_t #align 4;
+        ufs: union {
+            as32: x86_avx_state32_t #align 4;
+            as64: x86_avx_state64_t;
+        };
+    }
+
+    x86_avx512_state :: struct {
+        ash: x86_state_hdr_t #align 4;
+        ufs: union {
+            as32: x86_avx512_state32_t #align 4;
+            as64: x86_avx512_state64_t;
+        };
+    }
+
+    x86_thread_state_t :: x86_thread_state;
+    x86_float_state_t :: x86_float_state;
+    x86_exception_state_t :: x86_exception_state;
+    x86_debug_state_t :: x86_debug_state;
+    x86_avx_state_t :: x86_avx_state;
+    x86_avx512_state_t :: x86_avx512_state;
 } else {
+    EXC_TYPES_COUNT :: 14; // incl. illegal exception 0
+    EXCEPTION_CODE_MAX :: 2; // code and subcode
+    // [EXC_BAD_INSTRUCTION]
+    EXC_ARM_UNDEFINED :: 1;
+    EXC_ARM_SME_DISALLOWED :: 2; // Current thread state prohibits use of SME resources
+    // [EXC_ARITHMETIC]
+    EXC_ARM_FP_UNDEFINED :: 0x0;
+    EXC_ARM_FP_IO :: 1; // Invalid Floating Point Operation
+    EXC_ARM_FP_DZ :: 2; // Floating Point Divide by Zero
+    EXC_ARM_FP_OF :: 3; // Floating Point Overflow
+    EXC_ARM_FP_UF :: 4; // Floating Point Underflow
+    EXC_ARM_FP_IX :: 5; // Inexact Floating Point Result
+    EXC_ARM_FP_ID :: 6; // Floating Point Denormal Input
+    // [EXC_BAD_ACCESS]
+    //
+    // **Note:** do not conflict with `kern_return_t` values returned by `vm_fault`
+    EXC_ARM_DA_ALIGN :: 0x101;
+    EXC_ARM_DA_DEBUG :: 0x102; // Debug (watch/break) Fault
+    EXC_ARM_SP_ALIGN :: 0x103; // SP Alignment Fault
+    EXC_ARM_SWP :: 0x104; // SWP instruction
+    EXC_ARM_PAC_FAIL :: 0x105; // PAC authentication failure
+    EXC_ARM_MTE_TAGCHECK_FAIL :: 0x106; // MTE Tag Check failure
+    EXC_ARM_MTE_CANONICAL_FAIL :: 0x107; // MTE Canonical Tag access fail
+    // [EXC_BREAKPOINT]
+    EXC_ARM_BREAKPOINT :: 1;
+    EXC_MASK_MACHINE :: 0x0;
     // Flavors
     ARM_THREAD_STATE :: 1;
     ARM_UNIFIED_THREAD_STATE :: ARM_THREAD_STATE;
@@ -514,12 +579,168 @@ THREAD_STATE_MAX :: 1296;
     ARM_SVE_P_STATE_COUNT :: 128;
     ARM_SME_ZA_STATE_COUNT :: 1024;
     ARM_SME2_STATE_COUNT :: 16;
-    MACHINE_THREAD_STATE :: ARM_THREAD_STATE;
-    MACHINE_THREAD_STATE_COUNT :: ARM_UNIFIED_THREAD_STATE_COUNT;
     // Largest state on this machine:
     THREAD_MACHINE_STATE_MAX :: THREAD_STATE_MAX;
+    MACHINE_THREAD_STATE :: ARM_THREAD_STATE;
+    MACHINE_THREAD_STATE_COUNT :: ARM_UNIFIED_THREAD_STATE_COUNT;
+
+    extern_proc :: struct {
+        p_un: union {
+            p_st1: struct {
+                __p_forw: *proc #align 8;
+                __p_back: *proc;
+            } #align 8;
+            __p_starttime: timeval;
+        } #align 8;
+        p_vmspace: *vmspace;
+        p_sigacts: *sigacts;
+        p_flag: s32;
+        p_stat: u8;
+        p_pid: pid_t;
+        p_oppid: pid_t;
+        p_dupfd: s32;
+        user_stack: caddr_t;
+        exit_thread: *void;
+        p_debugger: s32;
+        sigwait: s32;
+        p_estcpu: u32;
+        p_cpticks: s32;
+        p_pctcpu: fixpt_t;
+        p_wchan: *void;
+        p_wmesg: *u8;
+        p_swtime: u32;
+        p_slptime: u32;
+        p_realtimer: itimerval;
+        p_rtime: timeval;
+        p_uticks: u64;
+        p_sticks: u64;
+        p_iticks: u64;
+        p_traceflag: s32;
+        p_tracep: *vnode;
+        p_siglist: s32;
+        p_textvp: *vnode;
+        p_holdcnt: s32;
+        p_sigmask: sigset_t;
+        p_sigignore: sigset_t;
+        p_sigcatch: sigset_t;
+        p_priority: u8;
+        p_usrpri: u8;
+        p_nice: u8;
+        p_comm: [17] u8;
+        p_pgrp: *pgrp;
+        p_addr: *user;
+        p_xstat: u16;
+        p_acflag: u16;
+        p_ru: *rusage;
+        #overlay (p_un.p_st1.__p_forw) p_forw: *proc;
+        #overlay (p_un.p_st1.__p_back) p_back: *proc;
+        #overlay (p_un.__p_starttime) p_starttime: timeval;
+    }
+
+    arm_state_hdr :: struct {
+        flavor: u32 #align 4;
+        count: u32;
+    }
+
+    arm_state_hdr_t :: arm_state_hdr;
+    arm_thread_state_t :: __darwin_arm_thread_state;
+    arm_thread_state32_t :: __darwin_arm_thread_state;
+    arm_thread_state64_t :: __darwin_arm_thread_state64;
+
+    arm_unified_thread_state :: struct {
+        ash: arm_state_hdr_t #align 8;
+        uts: union {
+            ts_32: arm_thread_state32_t #align 8;
+            ts_64: arm_thread_state64_t;
+        };
+        #overlay (uts.ts_32) ts_32: arm_thread_state32_t;
+        #overlay (uts.ts_64) ts_64: arm_thread_state64_t;
+    }
+
+    arm_unified_thread_state_t :: arm_unified_thread_state;
+    arm_vfp_state_t :: __darwin_arm_vfp_state;
+    arm_neon_state_t :: __darwin_arm_neon_state;
+    arm_neon_state32_t :: __darwin_arm_neon_state;
+    arm_neon_state64_t :: __darwin_arm_neon_state64;
+    arm_exception_state_t :: __darwin_arm_exception_state;
+    arm_exception_state32_t :: __darwin_arm_exception_state;
+    arm_exception_state64_t :: __darwin_arm_exception_state64;
+    arm_exception_state64_v2_t :: __darwin_arm_exception_state64_v2;
+    arm_debug_state32_t :: __darwin_arm_debug_state32;
+    arm_debug_state64_t :: __darwin_arm_debug_state64;
+    arm_pagein_state_t :: __arm_pagein_state;
+    arm_sme_state_t :: __darwin_arm_sme_state;
+    arm_sve_z_state_t :: __darwin_arm_sve_z_state;
+    arm_sve_p_state_t :: __darwin_arm_sve_p_state;
+    arm_sme_za_state_t :: __darwin_arm_sme_za_state;
+    arm_sme2_state_t :: __darwin_arm_sme2_state;
+    arm_debug_state_t :: __arm_legacy_debug_state;
 }
 
+// Machine-independent exception definitions.
+EXC_BAD_ACCESS :: 1;
+// Subcode contains bad memory address.
+EXC_BAD_INSTRUCTION :: 2;
+// Illegal or undefined instruction or operand
+EXC_ARITHMETIC :: 3;
+// Exact nature of exception is in code field
+EXC_EMULATION :: 4;
+// Details in code and subcode fields
+EXC_SOFTWARE :: 5;
+// Codes 0x10000 - 0x1FFFF reserved for OS emulation (Unix)
+EXC_BREAKPOINT :: 6;
+// Details in code field.
+EXC_SYSCALL :: 7;
+EXC_MACH_SYSCALL :: 8; // Mach system calls.
+EXC_RPC_ALERT :: 9; // RPC alert
+EXC_CRASH :: 10; // Abnormal process exit
+EXC_RESOURCE :: 11; // Hit resource consumption limit
+// Exact resource is in code field.
+EXC_GUARD :: 12;
+EXC_CORPSE_NOTIFY :: 13; // Abnormal process exited to corpse state
+// Machine-independent exception behaviors
+EXCEPTION_DEFAULT :: 1;
+// Send a `catch_exception_raise` message including the identity.
+EXCEPTION_STATE :: 2;
+// Send a `catch_exception_raise_state` message including the thread state.
+EXCEPTION_STATE_IDENTITY :: 3;
+// Send a `catch_exception_raise_state_identity` message including the thread identity and state.
+EXCEPTION_IDENTITY_PROTECTED :: 4;
+// Send a `catch_exception_raise_identity_protected` message including protected task and thread
+// identity.
+EXCEPTION_STATE_IDENTITY_PROTECTED :: 5;
+// Send a `catch_exception_raise_state_identity_protected` message including protected task and
+// thread identity plus the thread state.
+MACH_EXCEPTION_BACKTRACE_PREFERRED :: 0x20000000;
+// Prefer sending a `catch_exception_raise_backtrace` message, if applicable
+MACH_EXCEPTION_ERRORS :: 0x40000000;
+// include additional exception specific errors, not used yet.
+MACH_EXCEPTION_CODES :: cast(u32) (0x80000000);
+// Send 64-bit code and subcode in the exception header
+MACH_EXCEPTION_MASK :: cast(u32) (0xe0000000);
+// Masks for exception definitions, above bit zero is unused, therefore 1 word = 31 exception types
+EXC_MASK_BAD_ACCESS :: 1 << EXC_BAD_ACCESS;
+EXC_MASK_BAD_INSTRUCTION :: 1 << EXC_BAD_INSTRUCTION;
+EXC_MASK_ARITHMETIC :: 1 << EXC_ARITHMETIC;
+EXC_MASK_EMULATION :: 1 << EXC_EMULATION;
+EXC_MASK_SOFTWARE :: 1 << EXC_SOFTWARE;
+EXC_MASK_BREAKPOINT :: 1 << EXC_BREAKPOINT;
+EXC_MASK_SYSCALL :: 1 << EXC_SYSCALL;
+EXC_MASK_MACH_SYSCALL :: 1 << EXC_MACH_SYSCALL;
+EXC_MASK_RPC_ALERT :: 1 << EXC_RPC_ALERT;
+EXC_MASK_CRASH :: 1 << EXC_CRASH;
+EXC_MASK_RESOURCE :: 1 << EXC_RESOURCE;
+EXC_MASK_GUARD :: 1 << EXC_GUARD;
+EXC_MASK_CORPSE_NOTIFY :: 1 << EXC_CORPSE_NOTIFY;
+EXC_MASK_ALL :: 7166;
+FIRST_EXCEPTION :: 1; // ZERO is illegal
+// Machine independent codes for [EXC_SOFTWARE] Codes 0x10000 - 0x1FFFF reserved for OS emulation
+// (Unix) 0x10000 - 0x10002 in use for unix signals 0x20000 - 0x2FFFF reserved for MACF
+EXC_SOFT_SIGNAL :: 0x10003;
+EXC_MACF_MIN :: 0x20000; // MACF exceptions
+EXC_MACF_MAX :: 0x2FFFF;
+// Size of maximum exported thread state in 32-bit words
+THREAD_STATE_MAX :: 1296;
 THREAD_STATE_FLAVOR_LIST :: 0x0; // List of valid flavors
 THREAD_STATE_FLAVOR_LIST_NEW :: 128;
 THREAD_STATE_FLAVOR_LIST_10_9 :: 129;
@@ -1107,114 +1328,6 @@ pgrp :: struct {} // Native incomplete type; pointers only.
 proc :: struct {} // Native incomplete type; pointers only.
 proc_ident :: struct {} // Native incomplete type; pointers only.
 
-#if CPU == .X64 {
-    extern_proc :: struct {
-        p_un: union {
-            p_st1: struct {
-                __p_forw: *proc #align 8;
-                __p_back: *proc;
-            } #align 8;
-            __p_starttime: timeval;
-        } #align 8;
-        p_vmspace: *vmspace;
-        p_sigacts: *sigacts;
-        p_flag: s32;
-        p_stat: u8;
-        p_pid: pid_t;
-        p_oppid: pid_t;
-        p_dupfd: s32;
-        user_stack: caddr_t;
-        exit_thread: *void;
-        p_debugger: s32;
-        sigwait: u32;
-        p_estcpu: u32;
-        p_cpticks: s32;
-        p_pctcpu: fixpt_t;
-        p_wchan: *void;
-        p_wmesg: *u8;
-        p_swtime: u32;
-        p_slptime: u32;
-        p_realtimer: itimerval;
-        p_rtime: timeval;
-        p_uticks: u64;
-        p_sticks: u64;
-        p_iticks: u64;
-        p_traceflag: s32;
-        p_tracep: *vnode;
-        p_siglist: s32;
-        p_textvp: *vnode;
-        p_holdcnt: s32;
-        p_sigmask: sigset_t;
-        p_sigignore: sigset_t;
-        p_sigcatch: sigset_t;
-        p_priority: u8;
-        p_usrpri: u8;
-        p_nice: u8;
-        p_comm: [17] u8;
-        p_pgrp: *pgrp;
-        p_addr: *user;
-        p_xstat: u16;
-        p_acflag: u16;
-        p_ru: *rusage;
-        #overlay (p_un.p_st1.__p_forw) p_forw: *proc;
-        #overlay (p_un.p_st1.__p_back) p_back: *proc;
-        #overlay (p_un.__p_starttime) p_starttime: timeval;
-    }
-} else {
-    extern_proc :: struct {
-        p_un: union {
-            p_st1: struct {
-                __p_forw: *proc #align 8;
-                __p_back: *proc;
-            } #align 8;
-            __p_starttime: timeval;
-        } #align 8;
-        p_vmspace: *vmspace;
-        p_sigacts: *sigacts;
-        p_flag: s32;
-        p_stat: u8;
-        p_pid: pid_t;
-        p_oppid: pid_t;
-        p_dupfd: s32;
-        user_stack: caddr_t;
-        exit_thread: *void;
-        p_debugger: s32;
-        sigwait: s32;
-        p_estcpu: u32;
-        p_cpticks: s32;
-        p_pctcpu: fixpt_t;
-        p_wchan: *void;
-        p_wmesg: *u8;
-        p_swtime: u32;
-        p_slptime: u32;
-        p_realtimer: itimerval;
-        p_rtime: timeval;
-        p_uticks: u64;
-        p_sticks: u64;
-        p_iticks: u64;
-        p_traceflag: s32;
-        p_tracep: *vnode;
-        p_siglist: s32;
-        p_textvp: *vnode;
-        p_holdcnt: s32;
-        p_sigmask: sigset_t;
-        p_sigignore: sigset_t;
-        p_sigcatch: sigset_t;
-        p_priority: u8;
-        p_usrpri: u8;
-        p_nice: u8;
-        p_comm: [17] u8;
-        p_pgrp: *pgrp;
-        p_addr: *user;
-        p_xstat: u16;
-        p_acflag: u16;
-        p_ru: *rusage;
-        #overlay (p_un.p_st1.__p_forw) p_forw: *proc;
-        #overlay (p_un.p_st1.__p_back) p_back: *proc;
-        #overlay (p_un.__p_starttime) p_starttime: timeval;
-    }
-}
-
 vmspace :: struct {
     dummy: s32 #align 8;
     dummy2: caddr_t;
@@ -1247,128 +1360,6 @@ posix_spawnattr_setsigdefault :: (unknown0: *posix_spawnattr_t, unknown1: *sigse
 posix_spawnattr_setflags :: (unknown0: *posix_spawnattr_t, unknown1: s16) -> s32 #c_call #foreign libc;
 posix_spawnattr_setpgroup :: (unknown0: *posix_spawnattr_t, unknown1: pid_t) -> s32 #c_call #foreign libc;
 posix_spawnattr_setsigmask :: (unknown0: *posix_spawnattr_t, unknown1: *sigset_t) -> s32 #c_call #foreign libc;
-
-#if CPU == .X64 {
-    x86_state_hdr :: struct {
-        flavor: u32 #align 4;
-        count: u32;
-    }
-
-    x86_state_hdr_t :: x86_state_hdr;
-    i386_thread_state_t :: __darwin_i386_thread_state;
-    x86_thread_state32_t :: __darwin_i386_thread_state;
-    i386_float_state_t :: __darwin_i386_float_state;
-    x86_float_state32_t :: __darwin_i386_float_state;
-    x86_avx_state32_t :: __darwin_i386_avx_state;
-    x86_avx512_state32_t :: __darwin_i386_avx512_state;
-    i386_exception_state_t :: __darwin_i386_exception_state;
-    x86_exception_state32_t :: __darwin_i386_exception_state;
-    x86_debug_state32_t :: __darwin_x86_debug_state32;
-    x86_thread_state64_t :: __darwin_x86_thread_state64;
-    x86_thread_full_state64_t :: __darwin_x86_thread_full_state64;
-    x86_float_state64_t :: __darwin_x86_float_state64;
-    x86_avx_state64_t :: __darwin_x86_avx_state64;
-    x86_avx512_state64_t :: __darwin_x86_avx512_state64;
-    x86_exception_state64_t :: __darwin_x86_exception_state64;
-    x86_debug_state64_t :: __darwin_x86_debug_state64;
-    x86_pagein_state_t :: __x86_pagein_state;
-    x86_instruction_state_t :: __x86_instruction_state;
-    last_branch_state_t :: __last_branch_state;
-
-    x86_thread_state :: struct {
-        tsh: x86_state_hdr_t #align 8;
-        uts: union {
-            ts32: x86_thread_state32_t #align 8;
-            ts64: x86_thread_state64_t;
-        };
-    }
-
-    x86_float_state :: struct {
-        fsh: x86_state_hdr_t #align 4;
-        ufs: union {
-            fs32: x86_float_state32_t #align 4;
-            fs64: x86_float_state64_t;
-        };
-    }
-
-    x86_exception_state :: struct {
-        esh: x86_state_hdr_t #align 8;
-        ues: union {
-            es32: x86_exception_state32_t #align 8;
-            es64: x86_exception_state64_t;
-        };
-    }
-
-    x86_debug_state :: struct {
-        dsh: x86_state_hdr_t #align 8;
-        uds: union {
-            ds32: x86_debug_state32_t #align 8;
-            ds64: x86_debug_state64_t;
-        };
-    }
-
-    x86_avx_state :: struct {
-        ash: x86_state_hdr_t #align 4;
-        ufs: union {
-            as32: x86_avx_state32_t #align 4;
-            as64: x86_avx_state64_t;
-        };
-    }
-
-    x86_avx512_state :: struct {
-        ash: x86_state_hdr_t #align 4;
-        ufs: union {
-            as32: x86_avx512_state32_t #align 4;
-            as64: x86_avx512_state64_t;
-        };
-    }
-
-    x86_thread_state_t :: x86_thread_state;
-    x86_float_state_t :: x86_float_state;
-    x86_exception_state_t :: x86_exception_state;
-    x86_debug_state_t :: x86_debug_state;
-    x86_avx_state_t :: x86_avx_state;
-    x86_avx512_state_t :: x86_avx512_state;
-} else {
-    arm_state_hdr :: struct {
-        flavor: u32 #align 4;
-        count: u32;
-    }
-
-    arm_state_hdr_t :: arm_state_hdr;
-    arm_thread_state_t :: __darwin_arm_thread_state;
-    arm_thread_state32_t :: __darwin_arm_thread_state;
-    arm_thread_state64_t :: __darwin_arm_thread_state64;
-
-    arm_unified_thread_state :: struct {
-        ash: arm_state_hdr_t #align 8;
-        uts: union {
-            ts_32: arm_thread_state32_t #align 8;
-            ts_64: arm_thread_state64_t;
-        };
-        #overlay (uts.ts_32) ts_32: arm_thread_state32_t;
-        #overlay (uts.ts_64) ts_64: arm_thread_state64_t;
-    }
-
-    arm_unified_thread_state_t :: arm_unified_thread_state;
-    arm_vfp_state_t :: __darwin_arm_vfp_state;
-    arm_neon_state_t :: __darwin_arm_neon_state;
-    arm_neon_state32_t :: __darwin_arm_neon_state;
-    arm_neon_state64_t :: __darwin_arm_neon_state64;
-    arm_exception_state_t :: __darwin_arm_exception_state;
-    arm_exception_state32_t :: __darwin_arm_exception_state;
-    arm_exception_state64_t :: __darwin_arm_exception_state64;
-    arm_exception_state64_v2_t :: __darwin_arm_exception_state64_v2;
-    arm_debug_state32_t :: __darwin_arm_debug_state32;
-    arm_debug_state64_t :: __darwin_arm_debug_state64;
-    arm_pagein_state_t :: __arm_pagein_state;
-    arm_sme_state_t :: __darwin_arm_sme_state;
-    arm_sve_z_state_t :: __darwin_arm_sve_z_state;
-    arm_sve_p_state_t :: __darwin_arm_sve_p_state;
-    arm_sme_za_state_t :: __darwin_arm_sme_za_state;
-    arm_sme2_state_t :: __darwin_arm_sme2_state;
-    arm_debug_state_t :: __arm_legacy_debug_state;
-}
 
 thread_state_t :: *u32;
 thread_state_data_t :: [1296] u32;
@@ -1418,9 +1409,7 @@ sigacts :: struct {} // Native incomplete type; pointers only.
 user :: struct {} // Native incomplete type; pointers only.
 
 #scope_file
-#if !(CPU == .X64) {
-    #import "Basic";
-}
+#import "Basic";
 
 #assert(size_of(rusage) == 144);
 #assert(align_of(rusage) == 8);

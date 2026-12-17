@@ -13,11 +13,15 @@
     WCHAR_MAX :: 2147483647;
     // The minimum value of a `wchar_t`.
     WCHAR_MIN :: -(WCHAR_MAX) - 1;
+    CHAR_MAX :: 0x7f;
+    CHAR_MIN :: -0x7f - 1;
 } else {
     // The maximum value of a `wchar_t`.
     WCHAR_MAX :: cast(u32) (0xffffffff);
     // The minimum value of a `wchar_t`.
     WCHAR_MIN :: 0;
+    CHAR_MAX :: 0xff; // max value for a char
+    CHAR_MIN :: 0x0; // min value for a char
 }
 
 INT8_MIN :: -128;
@@ -83,15 +87,6 @@ WORD_BIT :: 32;
 SCHAR_MAX :: 0x7f; // max value for a signed char
 SCHAR_MIN :: -0x7f - 1; // min value for a signed char
 UCHAR_MAX :: 0xff; // max value for an unsigned char
-
-#if CPU == .X64 {
-    CHAR_MAX :: 0x7f;
-    CHAR_MIN :: -0x7f - 1;
-} else {
-    CHAR_MIN :: 0x0; // min value for a char
-    CHAR_MAX :: 0xff; // max value for a char
-}
-
 USHRT_MAX :: 0xffff; // max value for an unsigned short
 SHRT_MAX :: 0x7fff; // max value for a short
 SHRT_MIN :: -0x7fff - 1; // min value for a short

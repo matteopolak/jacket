@@ -26,6 +26,14 @@ class Merge(unittest.TestCase):
         })
         self.assertEqual(merged, 'A :: 1;\n#if OS == .WINDOWS {\n    T :: s32;\n} else {\n    T :: s64;\n}\n\nC :: 3;\n')
 
+    def test_an_import_one_system_needs_is_written_for_every_system(self):
+        merged = merge_systems.merge({
+            'linux': '#scope_file\n#import "Basic";\nA :: 1;\n',
+            'macos': '#scope_file\nA :: 1;\n',
+            'windows': '#scope_file\nA :: 1;\n',
+        })
+        self.assertEqual(merged, '#scope_file\n#import "Basic";\nA :: 1;\n')
+
     def test_a_declaration_one_system_has_is_in_a_block_of_its_own(self):
         merged = merge_systems.merge({
             'linux': 'A :: 1;\nC :: 3;\n',
@@ -127,7 +135,7 @@ class ManyCpus(unittest.TestCase):
     def test_each_cpu_gets_back_the_declarations_it_was_read_with(self):
         merged = merge_systems.merge(self.TEXTS, order=['x64', 'arm64', 'x86'], conditions=CPUS)
         for cpu, text in self.TEXTS.items():
-            self.assertEqual(resolve(merged, cpu), [line for line in text.splitlines() if line.strip()], cpu)
+            self.assertEqual(sorted(resolve(merged, cpu)), sorted(line for line in text.splitlines() if line.strip()), cpu)
 
     def test_what_all_cpus_share_is_written_once(self):
         merged = merge_systems.merge(self.TEXTS, order=['x64', 'arm64', 'x86'], conditions=CPUS)
@@ -137,6 +145,52 @@ class ManyCpus(unittest.TestCase):
     def test_identical_readings_are_the_text_itself(self):
         text = 'A :: 1;\nB :: 2;\n'
         self.assertEqual(merge_systems.merge({'x64': text, 'arm64': text, 'x86': text}, order=['x64', 'arm64', 'x86'], conditions=CPUS), text)
+
+
+class SharedOnce(unittest.TestCase):
+    ORDER = ['x64', 'arm64', 'x86']
+
+    def merged(self, texts):
+        return merge_systems.merge(texts, order=self.ORDER, conditions=CPUS)
+
+    def test_one_shared_copy_and_a_branch_holding_only_the_differences(self):
+        merged = self.merged({
+            'x64': 'A :: 1;\nSIZE :: 8;\nB :: 2;\nC :: 3;\n',
+            'arm64': 'A :: 1;\nSIZE :: 8;\nB :: 2;\nC :: 3;\n',
+            'x86': 'A :: 1;\nSIZE :: 4;\nB :: 2;\nC :: 3;\n',
+        })
+        self.assertEqual(merged, 'A :: 1;\n#if ARCHITECTURE == .X86 {\n    SIZE :: 4;\n} else {\n    SIZE :: 8;\n}\n\nB :: 2;\nC :: 3;\n')
+
+    def test_differences_that_split_the_cpus_alike_share_a_branch_even_when_apart(self):
+        merged = self.merged({
+            'x64': 'A :: 1;\nL :: s64;\nB :: 2;\nM :: u64;\nC :: 3;\n',
+            'arm64': 'A :: 1;\nL :: s64;\nB :: 2;\nM :: u64;\nC :: 3;\n',
+            'x86': 'A :: 1;\nL :: s32;\nB :: 2;\nM :: u32;\nC :: 3;\n',
+        })
+        self.assertEqual(merged.count('#if'), 1)
+        for cpu, text in {'x86': ['L :: s32;', 'M :: u32;'], 'x64': ['L :: s64;', 'M :: u64;']}.items():
+            self.assertTrue(set(text) <= set(resolve(merged, cpu)), cpu)
+        self.assertEqual(merged.count('B :: 2;'), 1)
+
+    def test_every_branch_is_written_in_the_order_of_the_first_cpu(self):
+        texts = {'x64': 'Z :: 1;\nA :: 2;\n', 'arm64': 'Z :: 1;\nA :: 2;\n', 'x86': 'A :: 3;\nZ :: 4;\n'}
+        merged = self.merged(texts)
+        self.assertEqual(merged, self.merged(texts))
+        self.assertEqual(merged, '#if ARCHITECTURE == .X86 {\n    Z :: 4;\n    A :: 3;\n} else {\n    Z :: 1;\n    A :: 2;\n}\n')
+
+    def test_a_declaration_never_moves_across_a_scope_directive(self):
+        text = {'x64': '#scope_file\nF :: 1;\n#scope_export\nE :: 1;\n'}
+        merged = self.merged({'x64': text['x64'] + 'X :: 1;\n', 'arm64': text['x64'] + 'X :: 1;\n',
+                              'x86': '#scope_file\nF :: 2;\n#scope_export\nE :: 2;\nX :: 1;\n'})
+        lines = merged.splitlines()
+        self.assertLess(lines.index('#scope_file'), lines.index('    F :: 1;'))
+        self.assertLess(lines.index('    F :: 2;'), lines.index('#scope_export'))
+        self.assertGreater(lines.index('    E :: 2;'), lines.index('#scope_export'))
+
+    def test_layouts_that_differ_only_in_the_value_are_one_declaration(self):
+        merged = self.merged({'x64': '#assert(size_of(A) == 8);\n', 'arm64': '#assert(size_of(A) == 8);\n',
+                              'x86': '#assert(size_of(A) == 4);\n'})
+        self.assertEqual(merged, '#if ARCHITECTURE == .X86 {\n    #assert(size_of(A) == 4);\n} else {\n    #assert(size_of(A) == 8);\n}\n')
 
 
 class Fold(unittest.TestCase):

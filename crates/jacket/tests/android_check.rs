@@ -50,9 +50,7 @@ fn project(name: &str) -> TempDir {
 fn check_maps_the_android_target_to_the_android_os() {
     let jacket = Path::new(env!("CARGO_BIN_EXE_jacket"));
 
-    if toolchain::jaic_beside(jacket).is_none() {
-        return;
-    }
+    let _ = toolchain::paired_jaic(jacket);
 
     let root = project("android-check");
 

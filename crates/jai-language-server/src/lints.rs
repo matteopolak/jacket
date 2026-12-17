@@ -206,6 +206,7 @@ impl Session {
     pub(crate) fn forget_lints(&self) {
         self.semantic.borrow_mut().forget_lints();
         self.published_lints.borrow_mut().clear();
+        self.forget_workspace_lints();
     }
 
     /// The lints of `uri` as diagnostics (the rule is the code, `jailint` the source),

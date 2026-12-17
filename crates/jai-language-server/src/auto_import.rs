@@ -113,6 +113,7 @@ pub(crate) struct Index {
     /// The dirty files that appeared or went away: a build that listed a folder above one may
     /// have found a different file.
     source_graphs_topology: BTreeSet<PathBuf>,
+    /// The runs whose files changed since, with those files (see `Sources::built_by`).
     pub(crate) stale_source_graphs: BTreeMap<PathBuf, BTreeSet<PathBuf>>,
     /// The build files run to see what they build, with a hash of everything they were run
     /// from: a metaprogram is run again only after that changes.

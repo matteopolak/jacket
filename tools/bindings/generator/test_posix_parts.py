@@ -46,6 +46,15 @@ class PosixParts(unittest.TestCase):
                 with self.subTest(file=str(file.relative_to(ROOT)), part=part):
                     self.assertRegex(text, rf"\b{alias}\.", f"{alias} (the {part} part) is never named")
 
+    def test_the_parts_every_program_loads_leave_out_the_system_call_numbers(self):
+        # `SYS_` and `__NR_` are about 80 KB on Linux that only code making raw system calls needs.
+        for part in sorted(ALWAYS_LOADED_PARTS):
+            for file in (PARTS / part).rglob("*.jai"):
+                with self.subTest(file=str(file.relative_to(ROOT))):
+                    text = file.read_text()
+                    self.assertNotIn("bindings/posix/syscalls", text)
+                    self.assertNotRegex(text, r"\b(?:SYS_|__NR_)\w")
+
     def test_the_modules_every_program_loads_import_only_the_small_parts(self):
         # Basic, the allocators and the threads are in every program's prelude: one of them importing the sockets or
         # the files of another system would make every program parse them.

@@ -130,6 +130,14 @@ impl WorkspaceDiagnostics {
         }
     }
 
+    /// The lints of every snapshot were made under settings that changed: they are made again,
+    /// and until then the open documents are answered by their own check.
+    pub(super) fn forget_lints(&mut self) {
+        for snapshot in self.roots.values_mut() {
+            snapshot.linted = false;
+        }
+    }
+
     /// The program `root`'s snapshot is taken again.
     pub(super) fn invalidate_program(&mut self, root: &Path) {
         if let Some(snapshot) = self.roots.get_mut(root) {
@@ -332,6 +340,11 @@ impl Session {
         state.unreached_fresh = true;
         state.unreached_epoch = Some(epoch);
         changed
+    }
+
+    /// The settings the lints were made under changed (`WorkspaceDiagnostics::forget_lints`).
+    pub(crate) fn forget_workspace_lints(&self) {
+        self.workspace_diagnostics.borrow_mut().forget_lints();
     }
 
     /// Start closed-file diagnostics after the LSP client's initialized notification.
@@ -834,7 +847,10 @@ impl Session {
         let current = self.document(uri).ok().map(|doc| doc.key.0);
         let mut found: Option<Vec<Diagnostic>> = None;
 
-        for snapshot in state.roots.values().filter(|s| !s.stale) {
+        // A snapshot waiting for its lints shows those of the last snapshot of an unchanged
+        // file, which the settings of that time made: the open document's own check has the
+        // lints of the settings now.
+        for snapshot in state.roots.values().filter(|s| !s.stale && s.linted) {
             if let Some(file) = snapshot.files.get(&path)
                 && current.is_none_or(|stamp| stamp == file.stamp)
             {

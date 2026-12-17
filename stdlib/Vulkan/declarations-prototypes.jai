@@ -59,8 +59,40 @@ vkDestroyQueryPool :: (device: VkDevice, queryPool: VkQueryPool, pAllocator: *Vk
 
 #if (OS == .LINUX && ARCHITECTURE == .X86) || (OS == .LINUX && ARCHITECTURE == .ARM) {
     vkGetQueryPoolResults :: (device: VkDevice, queryPool: VkQueryPool, firstQuery: u32, queryCount: u32, dataSize: u32, pData: *void, stride: VkDeviceSize, flags: VkQueryResultFlags) -> VkResult #c_call #foreign vulkan;
+    vkGetPipelineCacheData :: (device: VkDevice, pipelineCache: VkPipelineCache, pDataSize: *u32, pData: *void) -> VkResult #c_call #foreign vulkan;
+    vkGetEncodedVideoSessionParametersKHR :: (device: VkDevice, pVideoSessionParametersInfo: *VkVideoEncodeSessionParametersGetInfoKHR, pFeedbackInfo: *VkVideoEncodeSessionParametersFeedbackInfoKHR, pDataSize: *u32, pData: *void) -> VkResult #c_call #foreign vulkan;
+    vkGetPipelineBinaryDataKHR :: (device: VkDevice, pInfo: *VkPipelineBinaryDataInfoKHR, pPipelineBinaryKey: *VkPipelineBinaryKeyKHR, pPipelineBinaryDataSize: *u32, pPipelineBinaryData: *void) -> VkResult #c_call #foreign vulkan;
+    vkDebugReportMessageEXT :: (instance: VkInstance, flags: VkDebugReportFlagsEXT, objectType: VkDebugReportObjectTypeEXT, object: u64, location: u32, messageCode: s32, pLayerPrefix: *u8, pMessage: *u8) -> void #c_call #foreign vulkan;
+    vkGetShaderInfoAMD :: (device: VkDevice, pipeline: VkPipeline, shaderStage: VkShaderStageFlagBits, infoType: VkShaderInfoTypeAMD, pInfoSize: *u32, pInfo: *void) -> VkResult #c_call #foreign vulkan;
+    vkGetGpaSessionResultsAMD :: (device: VkDevice, gpaSession: VkGpaSessionAMD, sampleID: u32, pSizeInBytes: *u32, pData: *void) -> VkResult #c_call #foreign vulkan;
+    vkGetValidationCacheDataEXT :: (device: VkDevice, validationCache: VkValidationCacheEXT, pDataSize: *u32, pData: *void) -> VkResult #c_call #foreign vulkan;
+    vkGetRayTracingShaderGroupHandlesKHR :: (device: VkDevice, pipeline: VkPipeline, firstGroup: u32, groupCount: u32, dataSize: u32, pData: *void) -> VkResult #c_call #foreign vulkan;
+    vkGetRayTracingShaderGroupHandlesNV :: (device: VkDevice, pipeline: VkPipeline, firstGroup: u32, groupCount: u32, dataSize: u32, pData: *void) -> VkResult #c_call #foreign vulkan;
+    vkGetAccelerationStructureHandleNV :: (device: VkDevice, accelerationStructure: VkAccelerationStructureNV, dataSize: u32, pData: *void) -> VkResult #c_call #foreign vulkan;
+    vkGetDescriptorEXT :: (device: VkDevice, pDescriptorInfo: *VkDescriptorGetInfoEXT, dataSize: u32, pDescriptor: *void) -> void #c_call #foreign vulkan;
+    vkWriteMicromapsPropertiesEXT :: (device: VkDevice, micromapCount: u32, pMicromaps: *VkMicromapEXT, queryType: VkQueryType, dataSize: u32, pData: *void, stride: u32) -> VkResult #c_call #foreign vulkan;
+    vkGetApplicationDriverStateDataNV :: (physicalDevice: VkPhysicalDevice, pDataSize: *u32, pData: *void) -> VkResult #c_call #foreign vulkan;
+    vkGetShaderBinaryDataEXT :: (device: VkDevice, shader: VkShaderEXT, pDataSize: *u32, pData: *void) -> VkResult #c_call #foreign vulkan;
+    vkWriteAccelerationStructuresPropertiesKHR :: (device: VkDevice, accelerationStructureCount: u32, pAccelerationStructures: *VkAccelerationStructureKHR, queryType: VkQueryType, dataSize: u32, pData: *void, stride: u32) -> VkResult #c_call #foreign vulkan;
+    vkGetRayTracingCaptureReplayShaderGroupHandlesKHR :: (device: VkDevice, pipeline: VkPipeline, firstGroup: u32, groupCount: u32, dataSize: u32, pData: *void) -> VkResult #c_call #foreign vulkan;
 } else {
     vkGetQueryPoolResults :: (device: VkDevice, queryPool: VkQueryPool, firstQuery: u32, queryCount: u32, dataSize: u64, pData: *void, stride: VkDeviceSize, flags: VkQueryResultFlags) -> VkResult #c_call #foreign vulkan;
+    vkGetPipelineCacheData :: (device: VkDevice, pipelineCache: VkPipelineCache, pDataSize: *u64, pData: *void) -> VkResult #c_call #foreign vulkan;
+    vkGetEncodedVideoSessionParametersKHR :: (device: VkDevice, pVideoSessionParametersInfo: *VkVideoEncodeSessionParametersGetInfoKHR, pFeedbackInfo: *VkVideoEncodeSessionParametersFeedbackInfoKHR, pDataSize: *u64, pData: *void) -> VkResult #c_call #foreign vulkan;
+    vkGetPipelineBinaryDataKHR :: (device: VkDevice, pInfo: *VkPipelineBinaryDataInfoKHR, pPipelineBinaryKey: *VkPipelineBinaryKeyKHR, pPipelineBinaryDataSize: *u64, pPipelineBinaryData: *void) -> VkResult #c_call #foreign vulkan;
+    vkDebugReportMessageEXT :: (instance: VkInstance, flags: VkDebugReportFlagsEXT, objectType: VkDebugReportObjectTypeEXT, object: u64, location: u64, messageCode: s32, pLayerPrefix: *u8, pMessage: *u8) -> void #c_call #foreign vulkan;
+    vkGetShaderInfoAMD :: (device: VkDevice, pipeline: VkPipeline, shaderStage: VkShaderStageFlagBits, infoType: VkShaderInfoTypeAMD, pInfoSize: *u64, pInfo: *void) -> VkResult #c_call #foreign vulkan;
+    vkGetGpaSessionResultsAMD :: (device: VkDevice, gpaSession: VkGpaSessionAMD, sampleID: u32, pSizeInBytes: *u64, pData: *void) -> VkResult #c_call #foreign vulkan;
+    vkGetValidationCacheDataEXT :: (device: VkDevice, validationCache: VkValidationCacheEXT, pDataSize: *u64, pData: *void) -> VkResult #c_call #foreign vulkan;
+    vkGetRayTracingShaderGroupHandlesKHR :: (device: VkDevice, pipeline: VkPipeline, firstGroup: u32, groupCount: u32, dataSize: u64, pData: *void) -> VkResult #c_call #foreign vulkan;
+    vkGetRayTracingShaderGroupHandlesNV :: (device: VkDevice, pipeline: VkPipeline, firstGroup: u32, groupCount: u32, dataSize: u64, pData: *void) -> VkResult #c_call #foreign vulkan;
+    vkGetAccelerationStructureHandleNV :: (device: VkDevice, accelerationStructure: VkAccelerationStructureNV, dataSize: u64, pData: *void) -> VkResult #c_call #foreign vulkan;
+    vkGetDescriptorEXT :: (device: VkDevice, pDescriptorInfo: *VkDescriptorGetInfoEXT, dataSize: u64, pDescriptor: *void) -> void #c_call #foreign vulkan;
+    vkWriteMicromapsPropertiesEXT :: (device: VkDevice, micromapCount: u32, pMicromaps: *VkMicromapEXT, queryType: VkQueryType, dataSize: u64, pData: *void, stride: u64) -> VkResult #c_call #foreign vulkan;
+    vkGetApplicationDriverStateDataNV :: (physicalDevice: VkPhysicalDevice, pDataSize: *u64, pData: *void) -> VkResult #c_call #foreign vulkan;
+    vkGetShaderBinaryDataEXT :: (device: VkDevice, shader: VkShaderEXT, pDataSize: *u64, pData: *void) -> VkResult #c_call #foreign vulkan;
+    vkWriteAccelerationStructuresPropertiesKHR :: (device: VkDevice, accelerationStructureCount: u32, pAccelerationStructures: *VkAccelerationStructureKHR, queryType: VkQueryType, dataSize: u64, pData: *void, stride: u64) -> VkResult #c_call #foreign vulkan;
+    vkGetRayTracingCaptureReplayShaderGroupHandlesKHR :: (device: VkDevice, pipeline: VkPipeline, firstGroup: u32, groupCount: u32, dataSize: u64, pData: *void) -> VkResult #c_call #foreign vulkan;
 }
 
 vkCreateBuffer :: (device: VkDevice, pCreateInfo: *VkBufferCreateInfo, pAllocator: *VkAllocationCallbacks, pBuffer: *VkBuffer) -> VkResult #c_call #foreign vulkan;
@@ -102,13 +134,6 @@ vkCreateShaderModule :: (device: VkDevice, pCreateInfo: *VkShaderModuleCreateInf
 vkDestroyShaderModule :: (device: VkDevice, shaderModule: VkShaderModule, pAllocator: *VkAllocationCallbacks) -> void #c_call #foreign vulkan;
 vkCreatePipelineCache :: (device: VkDevice, pCreateInfo: *VkPipelineCacheCreateInfo, pAllocator: *VkAllocationCallbacks, pPipelineCache: *VkPipelineCache) -> VkResult #c_call #foreign vulkan;
 vkDestroyPipelineCache :: (device: VkDevice, pipelineCache: VkPipelineCache, pAllocator: *VkAllocationCallbacks) -> void #c_call #foreign vulkan;
-
-#if (OS == .LINUX && ARCHITECTURE == .X86) || (OS == .LINUX && ARCHITECTURE == .ARM) {
-    vkGetPipelineCacheData :: (device: VkDevice, pipelineCache: VkPipelineCache, pDataSize: *u32, pData: *void) -> VkResult #c_call #foreign vulkan;
-} else {
-    vkGetPipelineCacheData :: (device: VkDevice, pipelineCache: VkPipelineCache, pDataSize: *u64, pData: *void) -> VkResult #c_call #foreign vulkan;
-}
-
 vkMergePipelineCaches :: (device: VkDevice, dstCache: VkPipelineCache, srcCacheCount: u32, pSrcCaches: *VkPipelineCache) -> VkResult #c_call #foreign vulkan;
 vkCreateComputePipelines :: (device: VkDevice, pipelineCache: VkPipelineCache, createInfoCount: u32, pCreateInfos: *VkComputePipelineCreateInfo, pAllocator: *VkAllocationCallbacks, pPipelines: *VkPipeline) -> VkResult #c_call #foreign vulkan;
 vkDestroyPipeline :: (device: VkDevice, pipeline: VkPipeline, pAllocator: *VkAllocationCallbacks) -> void #c_call #foreign vulkan;
@@ -368,13 +393,6 @@ vkGetPipelineExecutableInternalRepresentationsKHR :: (device: VkDevice, pExecuta
 vkMapMemory2KHR :: (device: VkDevice, pMemoryMapInfo: *VkMemoryMapInfo, ppData: **void) -> VkResult #c_call #foreign vulkan;
 vkUnmapMemory2KHR :: (device: VkDevice, pMemoryUnmapInfo: *VkMemoryUnmapInfo) -> VkResult #c_call #foreign vulkan;
 vkGetPhysicalDeviceVideoEncodeQualityLevelPropertiesKHR :: (physicalDevice: VkPhysicalDevice, pQualityLevelInfo: *VkPhysicalDeviceVideoEncodeQualityLevelInfoKHR, pQualityLevelProperties: *VkVideoEncodeQualityLevelPropertiesKHR) -> VkResult #c_call #foreign vulkan;
-
-#if (OS == .LINUX && ARCHITECTURE == .X86) || (OS == .LINUX && ARCHITECTURE == .ARM) {
-    vkGetEncodedVideoSessionParametersKHR :: (device: VkDevice, pVideoSessionParametersInfo: *VkVideoEncodeSessionParametersGetInfoKHR, pFeedbackInfo: *VkVideoEncodeSessionParametersFeedbackInfoKHR, pDataSize: *u32, pData: *void) -> VkResult #c_call #foreign vulkan;
-} else {
-    vkGetEncodedVideoSessionParametersKHR :: (device: VkDevice, pVideoSessionParametersInfo: *VkVideoEncodeSessionParametersGetInfoKHR, pFeedbackInfo: *VkVideoEncodeSessionParametersFeedbackInfoKHR, pDataSize: *u64, pData: *void) -> VkResult #c_call #foreign vulkan;
-}
-
 vkCmdEncodeVideoKHR :: (commandBuffer: VkCommandBuffer, pEncodeInfo: *VkVideoEncodeInfoKHR) -> void #c_call #foreign vulkan;
 vkCmdSetEvent2KHR :: (commandBuffer: VkCommandBuffer, event: VkEvent, pDependencyInfo: *VkDependencyInfo) -> void #c_call #foreign vulkan;
 vkCmdResetEvent2KHR :: (commandBuffer: VkCommandBuffer, event: VkEvent, stageMask: VkPipelineStageFlags2) -> void #c_call #foreign vulkan;
@@ -422,13 +440,6 @@ vkWaitForPresent2KHR :: (device: VkDevice, swapchain: VkSwapchainKHR, pPresentWa
 vkCreatePipelineBinariesKHR :: (device: VkDevice, pCreateInfo: *VkPipelineBinaryCreateInfoKHR, pAllocator: *VkAllocationCallbacks, pBinaries: *VkPipelineBinaryHandlesInfoKHR) -> VkResult #c_call #foreign vulkan;
 vkDestroyPipelineBinaryKHR :: (device: VkDevice, pipelineBinary: VkPipelineBinaryKHR, pAllocator: *VkAllocationCallbacks) -> void #c_call #foreign vulkan;
 vkGetPipelineKeyKHR :: (device: VkDevice, pPipelineCreateInfo: *VkPipelineCreateInfoKHR, pPipelineKey: *VkPipelineBinaryKeyKHR) -> VkResult #c_call #foreign vulkan;
-
-#if (OS == .LINUX && ARCHITECTURE == .X86) || (OS == .LINUX && ARCHITECTURE == .ARM) {
-    vkGetPipelineBinaryDataKHR :: (device: VkDevice, pInfo: *VkPipelineBinaryDataInfoKHR, pPipelineBinaryKey: *VkPipelineBinaryKeyKHR, pPipelineBinaryDataSize: *u32, pPipelineBinaryData: *void) -> VkResult #c_call #foreign vulkan;
-} else {
-    vkGetPipelineBinaryDataKHR :: (device: VkDevice, pInfo: *VkPipelineBinaryDataInfoKHR, pPipelineBinaryKey: *VkPipelineBinaryKeyKHR, pPipelineBinaryDataSize: *u64, pPipelineBinaryData: *void) -> VkResult #c_call #foreign vulkan;
-}
-
 vkReleaseCapturedPipelineDataKHR :: (device: VkDevice, pInfo: *VkReleaseCapturedPipelineDataInfoKHR, pAllocator: *VkAllocationCallbacks) -> VkResult #c_call #foreign vulkan;
 vkReleaseSwapchainImagesKHR :: (device: VkDevice, pReleaseInfo: *VkReleaseSwapchainImagesInfoKHR) -> VkResult #c_call #foreign vulkan;
 vkGetPhysicalDeviceCooperativeMatrixPropertiesKHR :: (physicalDevice: VkPhysicalDevice, pPropertyCount: *u32, pProperties: *VkCooperativeMatrixPropertiesKHR) -> VkResult #c_call #foreign vulkan;
@@ -448,13 +459,6 @@ vkGetDeviceFaultDebugInfoKHR :: (device: VkDevice, pDebugInfo: *VkDeviceFaultDeb
 vkCmdEndRendering2KHR :: (commandBuffer: VkCommandBuffer, pRenderingEndInfo: *VkRenderingEndInfoKHR) -> void #c_call #foreign vulkan;
 vkCreateDebugReportCallbackEXT :: (instance: VkInstance, pCreateInfo: *VkDebugReportCallbackCreateInfoEXT, pAllocator: *VkAllocationCallbacks, pCallback: *VkDebugReportCallbackEXT) -> VkResult #c_call #foreign vulkan;
 vkDestroyDebugReportCallbackEXT :: (instance: VkInstance, callback: VkDebugReportCallbackEXT, pAllocator: *VkAllocationCallbacks) -> void #c_call #foreign vulkan;
-
-#if (OS == .LINUX && ARCHITECTURE == .X86) || (OS == .LINUX && ARCHITECTURE == .ARM) {
-    vkDebugReportMessageEXT :: (instance: VkInstance, flags: VkDebugReportFlagsEXT, objectType: VkDebugReportObjectTypeEXT, object: u64, location: u32, messageCode: s32, pLayerPrefix: *u8, pMessage: *u8) -> void #c_call #foreign vulkan;
-} else {
-    vkDebugReportMessageEXT :: (instance: VkInstance, flags: VkDebugReportFlagsEXT, objectType: VkDebugReportObjectTypeEXT, object: u64, location: u64, messageCode: s32, pLayerPrefix: *u8, pMessage: *u8) -> void #c_call #foreign vulkan;
-}
-
 vkDebugMarkerSetObjectTagEXT :: (device: VkDevice, pTagInfo: *VkDebugMarkerObjectTagInfoEXT) -> VkResult #c_call #foreign vulkan;
 vkDebugMarkerSetObjectNameEXT :: (device: VkDevice, pNameInfo: *VkDebugMarkerObjectNameInfoEXT) -> VkResult #c_call #foreign vulkan;
 vkCmdDebugMarkerBeginEXT :: (commandBuffer: VkCommandBuffer, pMarkerInfo: *VkDebugMarkerMarkerInfoEXT) -> void #c_call #foreign vulkan;
@@ -477,13 +481,6 @@ vkGetImageViewAddressNVX :: (device: VkDevice, imageView: VkImageView, pProperti
 vkGetDeviceCombinedImageSamplerIndexNVX :: (device: VkDevice, imageViewIndex: u64, samplerIndex: u64) -> u64 #c_call #foreign vulkan;
 vkCmdDrawIndirectCountAMD :: (commandBuffer: VkCommandBuffer, buffer: VkBuffer, offset: VkDeviceSize, countBuffer: VkBuffer, countBufferOffset: VkDeviceSize, maxDrawCount: u32, stride: u32) -> void #c_call #foreign vulkan;
 vkCmdDrawIndexedIndirectCountAMD :: (commandBuffer: VkCommandBuffer, buffer: VkBuffer, offset: VkDeviceSize, countBuffer: VkBuffer, countBufferOffset: VkDeviceSize, maxDrawCount: u32, stride: u32) -> void #c_call #foreign vulkan;
-
-#if (OS == .LINUX && ARCHITECTURE == .X86) || (OS == .LINUX && ARCHITECTURE == .ARM) {
-    vkGetShaderInfoAMD :: (device: VkDevice, pipeline: VkPipeline, shaderStage: VkShaderStageFlagBits, infoType: VkShaderInfoTypeAMD, pInfoSize: *u32, pInfo: *void) -> VkResult #c_call #foreign vulkan;
-} else {
-    vkGetShaderInfoAMD :: (device: VkDevice, pipeline: VkPipeline, shaderStage: VkShaderStageFlagBits, infoType: VkShaderInfoTypeAMD, pInfoSize: *u64, pInfo: *void) -> VkResult #c_call #foreign vulkan;
-}
-
 vkGetPhysicalDeviceExternalImageFormatPropertiesNV :: (physicalDevice: VkPhysicalDevice, format: VkFormat, type: VkImageType, tiling: VkImageTiling, usage: VkImageUsageFlags, flags: VkImageCreateFlags, externalHandleType: VkExternalMemoryHandleTypeFlagsNV, pExternalImageFormatProperties: *VkExternalImageFormatPropertiesNV) -> VkResult #c_call #foreign vulkan;
 vkCmdBeginConditionalRenderingEXT :: (commandBuffer: VkCommandBuffer, pConditionalRenderingBegin: *VkConditionalRenderingBeginInfoEXT) -> void #c_call #foreign vulkan;
 vkCmdEndConditionalRenderingEXT :: (commandBuffer: VkCommandBuffer) -> void #c_call #foreign vulkan;
@@ -520,13 +517,6 @@ vkCmdEndGpaSessionAMD :: (commandBuffer: VkCommandBuffer, gpaSession: VkGpaSessi
 vkCmdBeginGpaSampleAMD :: (commandBuffer: VkCommandBuffer, gpaSession: VkGpaSessionAMD, pGpaSampleBeginInfo: *VkGpaSampleBeginInfoAMD, pSampleID: *u32) -> VkResult #c_call #foreign vulkan;
 vkCmdEndGpaSampleAMD :: (commandBuffer: VkCommandBuffer, gpaSession: VkGpaSessionAMD, sampleID: u32) -> void #c_call #foreign vulkan;
 vkGetGpaSessionStatusAMD :: (device: VkDevice, gpaSession: VkGpaSessionAMD) -> VkResult #c_call #foreign vulkan;
-
-#if (OS == .LINUX && ARCHITECTURE == .X86) || (OS == .LINUX && ARCHITECTURE == .ARM) {
-    vkGetGpaSessionResultsAMD :: (device: VkDevice, gpaSession: VkGpaSessionAMD, sampleID: u32, pSizeInBytes: *u32, pData: *void) -> VkResult #c_call #foreign vulkan;
-} else {
-    vkGetGpaSessionResultsAMD :: (device: VkDevice, gpaSession: VkGpaSessionAMD, sampleID: u32, pSizeInBytes: *u64, pData: *void) -> VkResult #c_call #foreign vulkan;
-}
-
 vkResetGpaSessionAMD :: (device: VkDevice, gpaSession: VkGpaSessionAMD) -> VkResult #c_call #foreign vulkan;
 vkCmdCopyGpaSessionResultsAMD :: (commandBuffer: VkCommandBuffer, gpaSession: VkGpaSessionAMD) -> void #c_call #foreign vulkan;
 vkWriteSamplerDescriptorsEXT :: (device: VkDevice, samplerCount: u32, pSamplers: *VkSamplerCreateInfo, pDescriptors: *VkHostAddressRangeEXT) -> VkResult #c_call #foreign vulkan;
@@ -545,13 +535,6 @@ vkGetImageDrmFormatModifierPropertiesEXT :: (device: VkDevice, image: VkImage, p
 vkCreateValidationCacheEXT :: (device: VkDevice, pCreateInfo: *VkValidationCacheCreateInfoEXT, pAllocator: *VkAllocationCallbacks, pValidationCache: *VkValidationCacheEXT) -> VkResult #c_call #foreign vulkan;
 vkDestroyValidationCacheEXT :: (device: VkDevice, validationCache: VkValidationCacheEXT, pAllocator: *VkAllocationCallbacks) -> void #c_call #foreign vulkan;
 vkMergeValidationCachesEXT :: (device: VkDevice, dstCache: VkValidationCacheEXT, srcCacheCount: u32, pSrcCaches: *VkValidationCacheEXT) -> VkResult #c_call #foreign vulkan;
-
-#if (OS == .LINUX && ARCHITECTURE == .X86) || (OS == .LINUX && ARCHITECTURE == .ARM) {
-    vkGetValidationCacheDataEXT :: (device: VkDevice, validationCache: VkValidationCacheEXT, pDataSize: *u32, pData: *void) -> VkResult #c_call #foreign vulkan;
-} else {
-    vkGetValidationCacheDataEXT :: (device: VkDevice, validationCache: VkValidationCacheEXT, pDataSize: *u64, pData: *void) -> VkResult #c_call #foreign vulkan;
-}
-
 vkCmdBindShadingRateImageNV :: (commandBuffer: VkCommandBuffer, imageView: VkImageView, imageLayout: VkImageLayout) -> void #c_call #foreign vulkan;
 vkCmdSetViewportShadingRatePaletteNV :: (commandBuffer: VkCommandBuffer, firstViewport: u32, viewportCount: u32, pShadingRatePalettes: *VkShadingRatePaletteNV) -> void #c_call #foreign vulkan;
 vkCmdSetCoarseSampleOrderNV :: (commandBuffer: VkCommandBuffer, sampleOrderType: VkCoarseSampleOrderTypeNV, customSampleOrderCount: u32, pCustomSampleOrders: *VkCoarseSampleOrderCustomNV) -> void #c_call #foreign vulkan;
@@ -563,17 +546,6 @@ vkCmdBuildAccelerationStructureNV :: (commandBuffer: VkCommandBuffer, pInfo: *Vk
 vkCmdCopyAccelerationStructureNV :: (commandBuffer: VkCommandBuffer, dst: VkAccelerationStructureNV, src: VkAccelerationStructureNV, mode: VkCopyAccelerationStructureModeKHR) -> void #c_call #foreign vulkan;
 vkCmdTraceRaysNV :: (commandBuffer: VkCommandBuffer, raygenShaderBindingTableBuffer: VkBuffer, raygenShaderBindingOffset: VkDeviceSize, missShaderBindingTableBuffer: VkBuffer, missShaderBindingOffset: VkDeviceSize, missShaderBindingStride: VkDeviceSize, hitShaderBindingTableBuffer: VkBuffer, hitShaderBindingOffset: VkDeviceSize, hitShaderBindingStride: VkDeviceSize, callableShaderBindingTableBuffer: VkBuffer, callableShaderBindingOffset: VkDeviceSize, callableShaderBindingStride: VkDeviceSize, width: u32, height: u32, depth: u32) -> void #c_call #foreign vulkan;
 vkCreateRayTracingPipelinesNV :: (device: VkDevice, pipelineCache: VkPipelineCache, createInfoCount: u32, pCreateInfos: *VkRayTracingPipelineCreateInfoNV, pAllocator: *VkAllocationCallbacks, pPipelines: *VkPipeline) -> VkResult #c_call #foreign vulkan;
-
-#if (OS == .LINUX && ARCHITECTURE == .X86) || (OS == .LINUX && ARCHITECTURE == .ARM) {
-    vkGetRayTracingShaderGroupHandlesKHR :: (device: VkDevice, pipeline: VkPipeline, firstGroup: u32, groupCount: u32, dataSize: u32, pData: *void) -> VkResult #c_call #foreign vulkan;
-    vkGetRayTracingShaderGroupHandlesNV :: (device: VkDevice, pipeline: VkPipeline, firstGroup: u32, groupCount: u32, dataSize: u32, pData: *void) -> VkResult #c_call #foreign vulkan;
-    vkGetAccelerationStructureHandleNV :: (device: VkDevice, accelerationStructure: VkAccelerationStructureNV, dataSize: u32, pData: *void) -> VkResult #c_call #foreign vulkan;
-} else {
-    vkGetRayTracingShaderGroupHandlesKHR :: (device: VkDevice, pipeline: VkPipeline, firstGroup: u32, groupCount: u32, dataSize: u64, pData: *void) -> VkResult #c_call #foreign vulkan;
-    vkGetRayTracingShaderGroupHandlesNV :: (device: VkDevice, pipeline: VkPipeline, firstGroup: u32, groupCount: u32, dataSize: u64, pData: *void) -> VkResult #c_call #foreign vulkan;
-    vkGetAccelerationStructureHandleNV :: (device: VkDevice, accelerationStructure: VkAccelerationStructureNV, dataSize: u64, pData: *void) -> VkResult #c_call #foreign vulkan;
-}
-
 vkCmdWriteAccelerationStructuresPropertiesNV :: (commandBuffer: VkCommandBuffer, accelerationStructureCount: u32, pAccelerationStructures: *VkAccelerationStructureNV, queryType: VkQueryType, queryPool: VkQueryPool, firstQuery: u32) -> void #c_call #foreign vulkan;
 vkCompileDeferredNV :: (device: VkDevice, pipeline: VkPipeline, shader: u32) -> VkResult #c_call #foreign vulkan;
 vkGetMemoryHostPointerPropertiesEXT :: (device: VkDevice, handleType: VkExternalMemoryHandleTypeFlagBits, pHostPointer: *void, pMemoryHostPointerProperties: *VkMemoryHostPointerPropertiesEXT) -> VkResult #c_call #foreign vulkan;
@@ -654,13 +626,6 @@ vkGetSleepStatusLegacyNV :: (device: VkDevice, pLowLatencyMode: *VkBool32) -> vo
 vkShutdownLatencyDeviceLegacyNV :: (device: VkDevice) -> void #c_call #foreign vulkan;
 vkGetDescriptorSetLayoutSizeEXT :: (device: VkDevice, layout: VkDescriptorSetLayout, pLayoutSizeInBytes: *VkDeviceSize) -> void #c_call #foreign vulkan;
 vkGetDescriptorSetLayoutBindingOffsetEXT :: (device: VkDevice, layout: VkDescriptorSetLayout, binding: u32, pOffset: *VkDeviceSize) -> void #c_call #foreign vulkan;
-
-#if (OS == .LINUX && ARCHITECTURE == .X86) || (OS == .LINUX && ARCHITECTURE == .ARM) {
-    vkGetDescriptorEXT :: (device: VkDevice, pDescriptorInfo: *VkDescriptorGetInfoEXT, dataSize: u32, pDescriptor: *void) -> void #c_call #foreign vulkan;
-} else {
-    vkGetDescriptorEXT :: (device: VkDevice, pDescriptorInfo: *VkDescriptorGetInfoEXT, dataSize: u64, pDescriptor: *void) -> void #c_call #foreign vulkan;
-}
-
 vkCmdBindDescriptorBuffersEXT :: (commandBuffer: VkCommandBuffer, bufferCount: u32, pBindingInfos: *VkDescriptorBufferBindingInfoEXT) -> void #c_call #foreign vulkan;
 vkCmdSetDescriptorBufferOffsetsEXT :: (commandBuffer: VkCommandBuffer, pipelineBindPoint: VkPipelineBindPoint, layout: VkPipelineLayout, firstSet: u32, setCount: u32, pBufferIndices: *u32, pOffsets: *VkDeviceSize) -> void #c_call #foreign vulkan;
 vkCmdBindDescriptorBufferEmbeddedSamplersEXT :: (commandBuffer: VkCommandBuffer, pipelineBindPoint: VkPipelineBindPoint, layout: VkPipelineLayout, set: u32) -> void #c_call #foreign vulkan;
@@ -692,13 +657,6 @@ vkBuildMicromapsEXT :: (device: VkDevice, deferredOperation: VkDeferredOperation
 vkCopyMicromapEXT :: (device: VkDevice, deferredOperation: VkDeferredOperationKHR, pInfo: *VkCopyMicromapInfoEXT) -> VkResult #c_call #foreign vulkan;
 vkCopyMicromapToMemoryEXT :: (device: VkDevice, deferredOperation: VkDeferredOperationKHR, pInfo: *VkCopyMicromapToMemoryInfoEXT) -> VkResult #c_call #foreign vulkan;
 vkCopyMemoryToMicromapEXT :: (device: VkDevice, deferredOperation: VkDeferredOperationKHR, pInfo: *VkCopyMemoryToMicromapInfoEXT) -> VkResult #c_call #foreign vulkan;
-
-#if (OS == .LINUX && ARCHITECTURE == .X86) || (OS == .LINUX && ARCHITECTURE == .ARM) {
-    vkWriteMicromapsPropertiesEXT :: (device: VkDevice, micromapCount: u32, pMicromaps: *VkMicromapEXT, queryType: VkQueryType, dataSize: u32, pData: *void, stride: u32) -> VkResult #c_call #foreign vulkan;
-} else {
-    vkWriteMicromapsPropertiesEXT :: (device: VkDevice, micromapCount: u32, pMicromaps: *VkMicromapEXT, queryType: VkQueryType, dataSize: u64, pData: *void, stride: u64) -> VkResult #c_call #foreign vulkan;
-}
-
 vkCmdCopyMicromapEXT :: (commandBuffer: VkCommandBuffer, pInfo: *VkCopyMicromapInfoEXT) -> void #c_call #foreign vulkan;
 vkCmdCopyMicromapToMemoryEXT :: (commandBuffer: VkCommandBuffer, pInfo: *VkCopyMicromapToMemoryInfoEXT) -> void #c_call #foreign vulkan;
 vkCmdCopyMemoryToMicromapEXT :: (commandBuffer: VkCommandBuffer, pInfo: *VkCopyMemoryToMicromapInfoEXT) -> void #c_call #foreign vulkan;
@@ -718,13 +676,6 @@ vkCmdDecompressMemoryIndirectCountNV :: (commandBuffer: VkCommandBuffer, indirec
 vkGetPipelineIndirectMemoryRequirementsNV :: (device: VkDevice, pCreateInfo: *VkComputePipelineCreateInfo, pMemoryRequirements: *VkMemoryRequirements2) -> void #c_call #foreign vulkan;
 vkCmdUpdatePipelineIndirectBufferNV :: (commandBuffer: VkCommandBuffer, pipelineBindPoint: VkPipelineBindPoint, pipeline: VkPipeline) -> void #c_call #foreign vulkan;
 vkGetPipelineIndirectDeviceAddressNV :: (device: VkDevice, pInfo: *VkPipelineIndirectDeviceAddressInfoNV) -> VkDeviceAddress #c_call #foreign vulkan;
-
-#if (OS == .LINUX && ARCHITECTURE == .X86) || (OS == .LINUX && ARCHITECTURE == .ARM) {
-    vkGetApplicationDriverStateDataNV :: (physicalDevice: VkPhysicalDevice, pDataSize: *u32, pData: *void) -> VkResult #c_call #foreign vulkan;
-} else {
-    vkGetApplicationDriverStateDataNV :: (physicalDevice: VkPhysicalDevice, pDataSize: *u64, pData: *void) -> VkResult #c_call #foreign vulkan;
-}
-
 vkRestoreApplicationDriverStateNV :: (physicalDevice: VkPhysicalDevice, pRestoreInfo: *VkApplicationDriverStateRestoreInfoNV) -> VkResult #c_call #foreign vulkan;
 vkCmdSetDepthClampEnableEXT :: (commandBuffer: VkCommandBuffer, depthClampEnable: VkBool32) -> void #c_call #foreign vulkan;
 vkCmdSetPolygonModeEXT :: (commandBuffer: VkCommandBuffer, polygonMode: VkPolygonMode) -> void #c_call #foreign vulkan;
@@ -778,13 +729,6 @@ vkCmdOpticalFlowExecuteNV :: (commandBuffer: VkCommandBuffer, session: VkOptical
 vkAntiLagUpdateAMD :: (device: VkDevice, pData: *VkAntiLagDataAMD) -> void #c_call #foreign vulkan;
 vkCreateShadersEXT :: (device: VkDevice, createInfoCount: u32, pCreateInfos: *VkShaderCreateInfoEXT, pAllocator: *VkAllocationCallbacks, pShaders: *VkShaderEXT) -> VkResult #c_call #foreign vulkan;
 vkDestroyShaderEXT :: (device: VkDevice, shader: VkShaderEXT, pAllocator: *VkAllocationCallbacks) -> void #c_call #foreign vulkan;
-
-#if (OS == .LINUX && ARCHITECTURE == .X86) || (OS == .LINUX && ARCHITECTURE == .ARM) {
-    vkGetShaderBinaryDataEXT :: (device: VkDevice, shader: VkShaderEXT, pDataSize: *u32, pData: *void) -> VkResult #c_call #foreign vulkan;
-} else {
-    vkGetShaderBinaryDataEXT :: (device: VkDevice, shader: VkShaderEXT, pDataSize: *u64, pData: *void) -> VkResult #c_call #foreign vulkan;
-}
-
 vkCmdBindShadersEXT :: (commandBuffer: VkCommandBuffer, stageCount: u32, pStages: *VkShaderStageFlagBits, pShaders: *VkShaderEXT) -> void #c_call #foreign vulkan;
 vkCmdSetDepthClampRangeEXT :: (commandBuffer: VkCommandBuffer, depthClampMode: VkDepthClampModeEXT, pDepthClampRange: *VkDepthClampRangeEXT) -> void #c_call #foreign vulkan;
 vkGetFramebufferTilePropertiesQCOM :: (device: VkDevice, framebuffer: VkFramebuffer, pPropertiesCount: *u32, pProperties: *VkTilePropertiesQCOM) -> VkResult #c_call #foreign vulkan;
@@ -859,13 +803,6 @@ vkBuildAccelerationStructuresKHR :: (device: VkDevice, deferredOperation: VkDefe
 vkCopyAccelerationStructureKHR :: (device: VkDevice, deferredOperation: VkDeferredOperationKHR, pInfo: *VkCopyAccelerationStructureInfoKHR) -> VkResult #c_call #foreign vulkan;
 vkCopyAccelerationStructureToMemoryKHR :: (device: VkDevice, deferredOperation: VkDeferredOperationKHR, pInfo: *VkCopyAccelerationStructureToMemoryInfoKHR) -> VkResult #c_call #foreign vulkan;
 vkCopyMemoryToAccelerationStructureKHR :: (device: VkDevice, deferredOperation: VkDeferredOperationKHR, pInfo: *VkCopyMemoryToAccelerationStructureInfoKHR) -> VkResult #c_call #foreign vulkan;
-
-#if (OS == .LINUX && ARCHITECTURE == .X86) || (OS == .LINUX && ARCHITECTURE == .ARM) {
-    vkWriteAccelerationStructuresPropertiesKHR :: (device: VkDevice, accelerationStructureCount: u32, pAccelerationStructures: *VkAccelerationStructureKHR, queryType: VkQueryType, dataSize: u32, pData: *void, stride: u32) -> VkResult #c_call #foreign vulkan;
-} else {
-    vkWriteAccelerationStructuresPropertiesKHR :: (device: VkDevice, accelerationStructureCount: u32, pAccelerationStructures: *VkAccelerationStructureKHR, queryType: VkQueryType, dataSize: u64, pData: *void, stride: u64) -> VkResult #c_call #foreign vulkan;
-}
-
 vkCmdCopyAccelerationStructureKHR :: (commandBuffer: VkCommandBuffer, pInfo: *VkCopyAccelerationStructureInfoKHR) -> void #c_call #foreign vulkan;
 vkCmdCopyAccelerationStructureToMemoryKHR :: (commandBuffer: VkCommandBuffer, pInfo: *VkCopyAccelerationStructureToMemoryInfoKHR) -> void #c_call #foreign vulkan;
 vkCmdCopyMemoryToAccelerationStructureKHR :: (commandBuffer: VkCommandBuffer, pInfo: *VkCopyMemoryToAccelerationStructureInfoKHR) -> void #c_call #foreign vulkan;
@@ -875,13 +812,6 @@ vkGetDeviceAccelerationStructureCompatibilityKHR :: (device: VkDevice, pVersionI
 vkGetAccelerationStructureBuildSizesKHR :: (device: VkDevice, buildType: VkAccelerationStructureBuildTypeKHR, pBuildInfo: *VkAccelerationStructureBuildGeometryInfoKHR, pMaxPrimitiveCounts: *u32, pSizeInfo: *VkAccelerationStructureBuildSizesInfoKHR) -> void #c_call #foreign vulkan;
 vkCmdTraceRaysKHR :: (commandBuffer: VkCommandBuffer, pRaygenShaderBindingTable: *VkStridedDeviceAddressRegionKHR, pMissShaderBindingTable: *VkStridedDeviceAddressRegionKHR, pHitShaderBindingTable: *VkStridedDeviceAddressRegionKHR, pCallableShaderBindingTable: *VkStridedDeviceAddressRegionKHR, width: u32, height: u32, depth: u32) -> void #c_call #foreign vulkan;
 vkCreateRayTracingPipelinesKHR :: (device: VkDevice, deferredOperation: VkDeferredOperationKHR, pipelineCache: VkPipelineCache, createInfoCount: u32, pCreateInfos: *VkRayTracingPipelineCreateInfoKHR, pAllocator: *VkAllocationCallbacks, pPipelines: *VkPipeline) -> VkResult #c_call #foreign vulkan;
-
-#if (OS == .LINUX && ARCHITECTURE == .X86) || (OS == .LINUX && ARCHITECTURE == .ARM) {
-    vkGetRayTracingCaptureReplayShaderGroupHandlesKHR :: (device: VkDevice, pipeline: VkPipeline, firstGroup: u32, groupCount: u32, dataSize: u32, pData: *void) -> VkResult #c_call #foreign vulkan;
-} else {
-    vkGetRayTracingCaptureReplayShaderGroupHandlesKHR :: (device: VkDevice, pipeline: VkPipeline, firstGroup: u32, groupCount: u32, dataSize: u64, pData: *void) -> VkResult #c_call #foreign vulkan;
-}
-
 vkCmdTraceRaysIndirectKHR :: (commandBuffer: VkCommandBuffer, pRaygenShaderBindingTable: *VkStridedDeviceAddressRegionKHR, pMissShaderBindingTable: *VkStridedDeviceAddressRegionKHR, pHitShaderBindingTable: *VkStridedDeviceAddressRegionKHR, pCallableShaderBindingTable: *VkStridedDeviceAddressRegionKHR, indirectDeviceAddress: VkDeviceAddress) -> void #c_call #foreign vulkan;
 vkGetRayTracingShaderGroupStackSizeKHR :: (device: VkDevice, pipeline: VkPipeline, group: u32, groupShader: VkShaderGroupShaderKHR) -> VkDeviceSize #c_call #foreign vulkan;
 vkCmdSetRayTracingPipelineStackSizeKHR :: (commandBuffer: VkCommandBuffer, pipelineStackSize: u32) -> void #c_call #foreign vulkan;

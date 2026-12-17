@@ -67,19 +67,7 @@ FALLOC_FL_INSERT_RANGE :: 0x20;
 // with the punch, zero, collapse, or insert range modes.
 FALLOC_FL_UNSHARE_RANGE :: 0x40;
 
-#if CPU == .X64 {
-    DLFO_STRUCT_HAS_EH_DBASE :: 0x0;
-    DLFO_STRUCT_HAS_EH_COUNT :: 0x0;
-    DLFO_EH_SEGMENT_TYPE :: PT_GNU_EH_FRAME;
-} else #if ARCHITECTURE == .X86 {
-    DLFO_STRUCT_HAS_EH_DBASE :: 1;
-    DLFO_STRUCT_HAS_EH_COUNT :: 0x0;
-    DLFO_EH_SEGMENT_TYPE :: PT_GNU_EH_FRAME;
-} else #if ARCHITECTURE == .ARM {
-    DLFO_STRUCT_HAS_EH_DBASE :: 0x0;
-    DLFO_STRUCT_HAS_EH_COUNT :: 1;
-    DLFO_EH_SEGMENT_TYPE :: PT_ARM_EXIDX;
-} else #if ARCHITECTURE == .POWERPC64 {
+#if ARCHITECTURE == .POWERPC64 {
     // in [AT_HWCAP]
     PPC_FEATURE_32 :: cast(u32) (0x80000000);
     PPC_FEATURE_64 :: 0x40000000;
@@ -126,6 +114,18 @@ FALLOC_FL_UNSHARE_RANGE :: 0x40;
     PPC_FEATURE2_HTM_NO_SUSPEND :: 0x00080000; // TM w/out suspended state
     PPC_FEATURE2_ARCH_3_1 :: 0x00040000; // ISA 3.1
     PPC_FEATURE2_MMA :: 0x00020000; // Matrix Multiply Assist
+    BLKROSET :: 536875613; // Set device read-only (0 = read-write).
+    BLKROGET :: 536875614; // Get read-only status (0 = `read_write`).
+    BLKRRPART :: 536875615; // Re-read partition table.
+    BLKGETSIZE :: 536875616; // Return device size.
+    BLKFLSBUF :: 536875617; // Flush buffer cache.
+    BLKRASET :: 536875618; // Set read ahead for block device.
+    BLKRAGET :: 536875619; // Get current read ahead setting.
+    BLKFRASET :: 536875620; // Set filesystem read-ahead.
+    BLKFRAGET :: 536875621; // Get filesystem read-ahead.
+    BLKSECTSET :: 536875622; // Set max sectors per request.
+    BLKSECTGET :: 536875623; // Get max sectors per request.
+    BLKSSZGET :: 536875624; // Get block device sector size.
     // We need to put in some extra aux table entries to tell glibc what the cache block size is, so it
     // can use the dcbz instruction safely.
     AT_DCACHEBSIZE :: 19;
@@ -151,82 +151,8 @@ FALLOC_FL_UNSHARE_RANGE :: 0x40;
     //
     // For all these fields, a value of 0 means that the information is not known.
     AT_L1I_CACHESIZE :: 40;
-    AT_L1I_CACHEGEOMETRY :: 41;
-    AT_L1D_CACHESIZE :: 42;
-    AT_L1D_CACHEGEOMETRY :: 43;
-    AT_L2_CACHESIZE :: 44;
-    AT_L2_CACHEGEOMETRY :: 45;
-    AT_L3_CACHESIZE :: 46;
-    AT_L3_CACHEGEOMETRY :: 47;
     AT_MINSIGSTKSZ :: 51; // stack needed for signal delivery
     AT_VECTOR_SIZE_ARCH :: 15; // entries in `ARCH_DLINFO`
-    // PowerPC relocations defined by the ABIs
-    R_PPC_NONE :: 0x0;
-    R_PPC_ADDR32 :: 1; // 32bit absolute address
-    R_PPC_ADDR24 :: 2; // 26bit address, 2 bits ignored.
-    R_PPC_ADDR16 :: 3; // 16bit absolute address
-    R_PPC_ADDR16_LO :: 4; // lower 16bit of absolute address
-    R_PPC_ADDR16_HI :: 5; // high 16bit of absolute address
-    R_PPC_ADDR16_HA :: 6; // adjusted high 16bit
-    R_PPC_ADDR14 :: 7; // 16bit address, 2 bits ignored
-    R_PPC_ADDR14_BRTAKEN :: 8;
-    R_PPC_ADDR14_BRNTAKEN :: 9;
-    R_PPC_REL24 :: 10; // PC relative 26 bit
-    R_PPC_REL14 :: 11; // PC relative 16 bit
-    R_PPC_REL14_BRTAKEN :: 12;
-    R_PPC_REL14_BRNTAKEN :: 13;
-    R_PPC_GOT16 :: 14;
-    R_PPC_GOT16_LO :: 15;
-    R_PPC_GOT16_HI :: 16;
-    R_PPC_GOT16_HA :: 17;
-    R_PPC_PLTREL24 :: 18;
-    R_PPC_COPY :: 19;
-    R_PPC_GLOB_DAT :: 20;
-    R_PPC_JMP_SLOT :: 21;
-    R_PPC_RELATIVE :: 22;
-    R_PPC_LOCAL24PC :: 23;
-    R_PPC_UADDR32 :: 24;
-    R_PPC_UADDR16 :: 25;
-    R_PPC_REL32 :: 26;
-    R_PPC_PLT32 :: 27;
-    R_PPC_PLTREL32 :: 28;
-    R_PPC_PLT16_LO :: 29;
-    R_PPC_PLT16_HI :: 30;
-    R_PPC_PLT16_HA :: 31;
-    R_PPC_SDAREL16 :: 32;
-    R_PPC_SECTOFF :: 33;
-    R_PPC_SECTOFF_LO :: 34;
-    R_PPC_SECTOFF_HI :: 35;
-    R_PPC_SECTOFF_HA :: 36;
-    // PowerPC relocations defined for the TLS access ABI.
-    R_PPC_TLS :: 67;
-    R_PPC_DTPMOD32 :: 68; // word32	(sym+add)@dtpmod
-    R_PPC_TPREL16 :: 69; // half16*	(sym+add)@tprel
-    R_PPC_TPREL16_LO :: 70; // half16	(sym+add)@tprel@l
-    R_PPC_TPREL16_HI :: 71; // half16	(sym+add)@tprel@h
-    R_PPC_TPREL16_HA :: 72; // half16	(sym+add)@tprel@ha
-    R_PPC_TPREL32 :: 73; // word32	(sym+add)@tprel
-    R_PPC_DTPREL16 :: 74; // half16*	(sym+add)@dtprel
-    R_PPC_DTPREL16_LO :: 75; // half16	(sym+add)@dtprel@l
-    R_PPC_DTPREL16_HI :: 76; // half16	(sym+add)@dtprel@h
-    R_PPC_DTPREL16_HA :: 77; // half16	(sym+add)@dtprel@ha
-    R_PPC_DTPREL32 :: 78; // word32	(sym+add)@dtprel
-    R_PPC_GOT_TLSGD16 :: 79; // half16*	(sym+add)@got@tlsgd
-    R_PPC_GOT_TLSGD16_LO :: 80; // half16	(sym+add)@got@tlsgd@l
-    R_PPC_GOT_TLSGD16_HI :: 81; // half16	(sym+add)@got@tlsgd@h
-    R_PPC_GOT_TLSGD16_HA :: 82; // half16	(sym+add)@got@tlsgd@ha
-    R_PPC_GOT_TLSLD16 :: 83; // half16*	(sym+add)@got@tlsld
-    R_PPC_GOT_TLSLD16_LO :: 84; // half16	(sym+add)@got@tlsld@l
-    R_PPC_GOT_TLSLD16_HI :: 85; // half16	(sym+add)@got@tlsld@h
-    R_PPC_GOT_TLSLD16_HA :: 86; // half16	(sym+add)@got@tlsld@ha
-    R_PPC_GOT_TPREL16 :: 87; // half16*	(sym+add)@got@tprel
-    R_PPC_GOT_TPREL16_LO :: 88; // half16	(sym+add)@got@tprel@l
-    R_PPC_GOT_TPREL16_HI :: 89; // half16	(sym+add)@got@tprel@h
-    R_PPC_GOT_TPREL16_HA :: 90; // half16	(sym+add)@got@tprel@ha
-    R_PPC_GOT_DTPREL16 :: 91; // half16*	(sym+add)@got@dtprel
-    R_PPC_GOT_DTPREL16_LO :: 92; // half16*	(sym+add)@got@dtprel@l
-    R_PPC_GOT_DTPREL16_HI :: 93; // half16*	(sym+add)@got@dtprel@h
-    R_PPC_GOT_DTPREL16_HA :: 94; // half16*	(sym+add)@got@dtprel@ha
     // keep this the last entry.
     R_PPC_NUM :: 95;
     ELF_NGREG :: 48; // includes nip, msr, lr, etc.
@@ -243,41 +169,14 @@ FALLOC_FL_UNSHARE_RANGE :: 0x40;
     ELF_ARCH :: EM_PPC64;
     ELF_CLASS :: ELFCLASS64;
     ELF_DATA :: ELFDATA2LSB;
-    // PowerPC64 relocations defined by the ABIs
-    R_PPC64_NONE :: R_PPC_NONE;
     R_PPC64_ADDR32 :: R_PPC_ADDR32; // 32bit absolute address.
     R_PPC64_ADDR24 :: R_PPC_ADDR24; // 26bit address, word aligned.
     R_PPC64_ADDR16 :: R_PPC_ADDR16; // 16bit absolute address.
     R_PPC64_ADDR16_LO :: R_PPC_ADDR16_LO; // lower 16bits of abs. address.
     R_PPC64_ADDR16_HI :: R_PPC_ADDR16_HI; // high 16bits of abs. address.
-    R_PPC64_ADDR16_HA :: R_PPC_ADDR16_HA; // adjusted high 16bits.
     R_PPC64_ADDR14 :: R_PPC_ADDR14; // 16bit address, word aligned.
-    R_PPC64_ADDR14_BRTAKEN :: R_PPC_ADDR14_BRTAKEN;
-    R_PPC64_ADDR14_BRNTAKEN :: R_PPC_ADDR14_BRNTAKEN;
     R_PPC64_REL24 :: R_PPC_REL24; // PC relative 26 bit, word aligned.
     R_PPC64_REL14 :: R_PPC_REL14; // PC relative 16 bit.
-    R_PPC64_REL14_BRTAKEN :: R_PPC_REL14_BRTAKEN;
-    R_PPC64_REL14_BRNTAKEN :: R_PPC_REL14_BRNTAKEN;
-    R_PPC64_GOT16 :: R_PPC_GOT16;
-    R_PPC64_GOT16_LO :: R_PPC_GOT16_LO;
-    R_PPC64_GOT16_HI :: R_PPC_GOT16_HI;
-    R_PPC64_GOT16_HA :: R_PPC_GOT16_HA;
-    R_PPC64_COPY :: R_PPC_COPY;
-    R_PPC64_GLOB_DAT :: R_PPC_GLOB_DAT;
-    R_PPC64_JMP_SLOT :: R_PPC_JMP_SLOT;
-    R_PPC64_RELATIVE :: R_PPC_RELATIVE;
-    R_PPC64_UADDR32 :: R_PPC_UADDR32;
-    R_PPC64_UADDR16 :: R_PPC_UADDR16;
-    R_PPC64_REL32 :: R_PPC_REL32;
-    R_PPC64_PLT32 :: R_PPC_PLT32;
-    R_PPC64_PLTREL32 :: R_PPC_PLTREL32;
-    R_PPC64_PLT16_LO :: R_PPC_PLT16_LO;
-    R_PPC64_PLT16_HI :: R_PPC_PLT16_HI;
-    R_PPC64_PLT16_HA :: R_PPC_PLT16_HA;
-    R_PPC64_SECTOFF :: R_PPC_SECTOFF;
-    R_PPC64_SECTOFF_LO :: R_PPC_SECTOFF_LO;
-    R_PPC64_SECTOFF_HI :: R_PPC_SECTOFF_HI;
-    R_PPC64_SECTOFF_HA :: R_PPC_SECTOFF_HA;
     R_PPC64_ADDR30 :: 37; // word30 (S + A - P) >> 2.
     R_PPC64_ADDR64 :: 38; // doubleword64 S + A.
     R_PPC64_ADDR16_HIGHER :: 39; // half16 #higher(S + A).
@@ -308,47 +207,6 @@ FALLOC_FL_UNSHARE_RANGE :: 0x40;
     R_PPC64_TOC16_LO_DS :: 64; // half16ds #lo(S + A - .TOC.) >> 2.
     R_PPC64_PLTGOT16_DS :: 65; // half16ds* (M + A) >> 2.
     R_PPC64_PLTGOT16_LO_DS :: 66; // half16ds #lo(M + A) >> 2.
-    // PowerPC64 relocations defined for the TLS access ABI.
-    R_PPC64_TLS :: 67;
-    R_PPC64_DTPMOD64 :: 68; // doubleword64 (sym+add)@dtpmod
-    R_PPC64_TPREL16 :: 69; // half16*	(sym+add)@tprel
-    R_PPC64_TPREL16_LO :: 70; // half16	(sym+add)@tprel@l
-    R_PPC64_TPREL16_HI :: 71; // half16	(sym+add)@tprel@h
-    R_PPC64_TPREL16_HA :: 72; // half16	(sym+add)@tprel@ha
-    R_PPC64_TPREL64 :: 73; // doubleword64 (sym+add)@tprel
-    R_PPC64_DTPREL16 :: 74; // half16*	(sym+add)@dtprel
-    R_PPC64_DTPREL16_LO :: 75; // half16	(sym+add)@dtprel@l
-    R_PPC64_DTPREL16_HI :: 76; // half16	(sym+add)@dtprel@h
-    R_PPC64_DTPREL16_HA :: 77; // half16	(sym+add)@dtprel@ha
-    R_PPC64_DTPREL64 :: 78; // doubleword64 (sym+add)@dtprel
-    R_PPC64_GOT_TLSGD16 :: 79; // half16*	(sym+add)@got@tlsgd
-    R_PPC64_GOT_TLSGD16_LO :: 80; // half16	(sym+add)@got@tlsgd@l
-    R_PPC64_GOT_TLSGD16_HI :: 81; // half16	(sym+add)@got@tlsgd@h
-    R_PPC64_GOT_TLSGD16_HA :: 82; // half16	(sym+add)@got@tlsgd@ha
-    R_PPC64_GOT_TLSLD16 :: 83; // half16*	(sym+add)@got@tlsld
-    R_PPC64_GOT_TLSLD16_LO :: 84; // half16	(sym+add)@got@tlsld@l
-    R_PPC64_GOT_TLSLD16_HI :: 85; // half16	(sym+add)@got@tlsld@h
-    R_PPC64_GOT_TLSLD16_HA :: 86; // half16	(sym+add)@got@tlsld@ha
-    R_PPC64_GOT_TPREL16_DS :: 87; // half16ds*	(sym+add)@got@tprel
-    R_PPC64_GOT_TPREL16_LO_DS :: 88; // half16ds (sym+add)@got@tprel@l
-    R_PPC64_GOT_TPREL16_HI :: 89; // half16	(sym+add)@got@tprel@h
-    R_PPC64_GOT_TPREL16_HA :: 90; // half16	(sym+add)@got@tprel@ha
-    R_PPC64_GOT_DTPREL16_DS :: 91; // half16ds*	(sym+add)@got@dtprel
-    R_PPC64_GOT_DTPREL16_LO_DS :: 92; // half16ds (sym+add)@got@dtprel@l
-    R_PPC64_GOT_DTPREL16_HI :: 93; // half16	(sym+add)@got@dtprel@h
-    R_PPC64_GOT_DTPREL16_HA :: 94; // half16	(sym+add)@got@dtprel@ha
-    R_PPC64_TPREL16_DS :: 95; // half16ds*	(sym+add)@tprel
-    R_PPC64_TPREL16_LO_DS :: 96; // half16ds	(sym+add)@tprel@l
-    R_PPC64_TPREL16_HIGHER :: 97; // half16	(sym+add)@tprel@higher
-    R_PPC64_TPREL16_HIGHERA :: 98; // half16	(sym+add)@tprel@highera
-    R_PPC64_TPREL16_HIGHEST :: 99; // half16	(sym+add)@tprel@highest
-    R_PPC64_TPREL16_HIGHESTA :: 100; // half16	(sym+add)@tprel@highesta
-    R_PPC64_DTPREL16_DS :: 101; // half16ds* (sym+add)@dtprel
-    R_PPC64_DTPREL16_LO_DS :: 102; // half16ds	(sym+add)@dtprel@l
-    R_PPC64_DTPREL16_HIGHER :: 103; // half16	(sym+add)@dtprel@higher
-    R_PPC64_DTPREL16_HIGHERA :: 104; // half16	(sym+add)@dtprel@highera
-    R_PPC64_DTPREL16_HIGHEST :: 105; // half16	(sym+add)@dtprel@highest
-    R_PPC64_DTPREL16_HIGHESTA :: 106; // half16	(sym+add)@dtprel@highesta
     R_PPC64_TLSGD :: 107;
     R_PPC64_TLSLD :: 108;
     R_PPC64_TOCSAVE :: 109;
@@ -359,15 +217,119 @@ FALLOC_FL_UNSHARE_RANGE :: 0x40;
     R_PPC64_REL16_HA :: 252;
     // Keep this the last entry.
     R_PPC64_NUM :: 253;
-    // This implementation does not have a `dlfo_eh_dbase` member in struct `dl_find_object`.
+    PPC_FEATURE_CELL_BE :: 0x00010000; // CELL Broadband Engine
+    // Hardware Transactional Memory
+    PPC_FEATURE2_HAS_HTM :: 0x40000000;
+    // Data Stream Control Register
+    PPC_FEATURE2_HAS_DSCR :: 0x20000000;
+    PPC_FEATURE2_HAS_EBB :: 0x10000000; // Event Base Branching
+    PPC_FEATURE2_HAS_ISEL :: 0x08000000; // Integer Select
+    PPC_FEATURE2_HAS_TAR :: 0x04000000; // Target Address Register
+    // Target supports vector instruction.
+    PPC_FEATURE2_HAS_VEC_CRYPTO :: 0x02000000;
+    MTIOCTOP :: 2148035841; // Do a mag tape op.
+    elf_greg_t64 :: u64;
+    elf_gregset_t64 :: [48] elf_greg_t64;
+    elf_greg_t32 :: u32;
+    elf_gregset_t32 :: [48] elf_greg_t32;
+    compat_elf_gregset_t :: elf_gregset_t32;
+    elf_greg_t :: elf_greg_t64;
+    elf_gregset_t :: elf_gregset_t64;
+    elf_fpreg_t :: float64;
+    elf_fpregset_t :: [33] elf_fpreg_t;
+    elf_vrreg_t :: __vector128;
+    elf_vrregset_t :: [34] elf_vrreg_t;
+    elf_vrregset_t32 :: [33] elf_vrreg_t;
+    elf_vsrreghalf_t32 :: [32] elf_fpreg_t;
+} else {
+    BLKROSET :: 4701; // Set device read-only (0 = read-write).
+    BLKROGET :: 4702; // Get read-only status (0 = `read_write`).
+    BLKRRPART :: 4703; // Re-read partition table.
+    BLKGETSIZE :: 4704; // Return device size.
+    BLKFLSBUF :: 4705; // Flush buffer cache.
+    BLKRASET :: 4706; // Set read ahead for block device.
+    BLKRAGET :: 4707; // Get current read ahead setting.
+    BLKFRASET :: 4708; // Set filesystem read-ahead.
+    BLKFRAGET :: 4709; // Get filesystem read-ahead.
+    BLKSECTSET :: 4710; // Set max sectors per request.
+    BLKSECTGET :: 4711; // Get max sectors per request.
+    BLKSSZGET :: 4712; // Get block device sector size.
+    // Cache block sizes.
+    AT_DCACHEBSIZE :: 19;
+    AT_ICACHEBSIZE :: 20; // Instruction cache block size.
+    AT_UCACHEBSIZE :: 21; // Unified cache block size.
+    // A special ignored value for PPC, used by the kernel to control the interpretation of the AUXV.
+    // Must be > 16.
+    AT_IGNOREPPC :: 22;
+    AT_SYSINFO_EHDR :: 33;
+    // Shapes of the caches, with more room to describe them. GEOMETRY are comprised of cache line size
+    // in bytes in the bottom 16 bits and the cache associativity in the next 16 bits.
+    AT_L1I_CACHESIZE :: 40;
+    AT_MINSIGSTKSZ :: 51; // Stack needed for signal delivery
+    R_PPC64_ADDR32 :: R_PPC_ADDR32; // 32bit absolute address
+    R_PPC64_ADDR24 :: R_PPC_ADDR24; // 26bit address, word aligned
+    R_PPC64_ADDR16 :: R_PPC_ADDR16; // 16bit absolute address
+    R_PPC64_ADDR16_LO :: R_PPC_ADDR16_LO; // lower 16bits of address
+    R_PPC64_ADDR16_HI :: R_PPC_ADDR16_HI; // high 16bits of address.
+    R_PPC64_ADDR14 :: R_PPC_ADDR14; // 16bit address, word aligned
+    R_PPC64_REL24 :: R_PPC_REL24; // PC-rel. 26 bit, word aligned
+    R_PPC64_REL14 :: R_PPC_REL14; // PC relative 16 bit
+    R_PPC64_ADDR30 :: 37; // word30 (S + A - P) >> 2
+    R_PPC64_ADDR64 :: 38; // doubleword64 S + A
+    R_PPC64_ADDR16_HIGHER :: 39; // half16 #higher(S + A)
+    R_PPC64_ADDR16_HIGHERA :: 40; // half16 #highera(S + A)
+    R_PPC64_ADDR16_HIGHEST :: 41; // half16 #highest(S + A)
+    R_PPC64_ADDR16_HIGHESTA :: 42; // half16 #highesta(S + A)
+    R_PPC64_UADDR64 :: 43; // doubleword64 S + A
+    R_PPC64_REL64 :: 44; // doubleword64 S + A - P
+    R_PPC64_PLT64 :: 45; // doubleword64 L + A
+    R_PPC64_PLTREL64 :: 46; // doubleword64 L + A - P
+    R_PPC64_TOC16 :: 47; // half16* S + A - .TOC
+    R_PPC64_TOC16_LO :: 48; // half16 #lo(S + A - .TOC.)
+    R_PPC64_TOC16_HI :: 49; // half16 #hi(S + A - .TOC.)
+    R_PPC64_TOC16_HA :: 50; // half16 #ha(S + A - .TOC.)
+    R_PPC64_TOC :: 51; // doubleword64 .TOC
+    R_PPC64_PLTGOT16 :: 52; // half16* M + A
+    R_PPC64_PLTGOT16_LO :: 53; // half16 #lo(M + A)
+    R_PPC64_PLTGOT16_HI :: 54; // half16 #hi(M + A)
+    R_PPC64_PLTGOT16_HA :: 55; // half16 #ha(M + A)
+    R_PPC64_ADDR16_DS :: 56; // half16ds* (S + A) >> 2
+    R_PPC64_ADDR16_LO_DS :: 57; // half16ds #lo(S + A) >> 2
+    R_PPC64_GOT16_DS :: 58; // half16ds* (G + A) >> 2
+    R_PPC64_GOT16_LO_DS :: 59; // half16ds #lo(G + A) >> 2
+    R_PPC64_PLT16_LO_DS :: 60; // half16ds #lo(L + A) >> 2
+    R_PPC64_SECTOFF_DS :: 61; // half16ds* (R + A) >> 2
+    R_PPC64_SECTOFF_LO_DS :: 62; // half16ds #lo(R + A) >> 2
+    R_PPC64_TOC16_DS :: 63; // half16ds* (S + A - .TOC.) >> 2
+    R_PPC64_TOC16_LO_DS :: 64; // half16ds #lo(S + A - .TOC.) >> 2
+    R_PPC64_PLTGOT16_DS :: 65; // half16ds* (M + A) >> 2
+    R_PPC64_PLTGOT16_LO_DS :: 66; // half16ds #lo(M + A) >> 2
+    R_PPC64_TLSGD :: 107; // none	(sym+add)@tlsgd
+    R_PPC64_TLSLD :: 108; // none	(sym+add)@tlsld
+    R_PPC64_TOCSAVE :: 109; // none
+    R_PPC64_REL16 :: 249; // half16 (sym+add-.)
+    R_PPC64_REL16_LO :: 250; // half16 (sym+add-.)@l
+    R_PPC64_REL16_HI :: 251; // half16 (sym+add-.)@h
+    R_PPC64_REL16_HA :: 252; // half16 (sym+add-.)@ha
+    MTIOCTOP :: 1074294017; // Do a mag tape op.
+}
+
+#if CPU == .X64 || ARCHITECTURE == .ARM {
     DLFO_STRUCT_HAS_EH_DBASE :: 0x0;
-    // This implementation does not have a `dlfo_eh_count` member in struct `dl_find_object`.
-    DLFO_STRUCT_HAS_EH_COUNT :: 0x0;
-    // The ELF segment which contains the exception handling data.
-    DLFO_EH_SEGMENT_TYPE :: PT_GNU_EH_FRAME;
+} else #if ARCHITECTURE == .X86 {
+    DLFO_STRUCT_HAS_EH_DBASE :: 1;
 } else {
     // This implementation does not have a `dlfo_eh_dbase` member in struct `dl_find_object`.
     DLFO_STRUCT_HAS_EH_DBASE :: 0x0;
+}
+
+#if CPU == .X64 || ARCHITECTURE == .X86 {
+    DLFO_STRUCT_HAS_EH_COUNT :: 0x0;
+    DLFO_EH_SEGMENT_TYPE :: PT_GNU_EH_FRAME;
+} else #if ARCHITECTURE == .ARM {
+    DLFO_STRUCT_HAS_EH_COUNT :: 1;
+    DLFO_EH_SEGMENT_TYPE :: PT_ARM_EXIDX;
+} else {
     // This implementation does not have a `dlfo_eh_count` member in struct `dl_find_object`.
     DLFO_STRUCT_HAS_EH_COUNT :: 0x0;
     // The ELF segment which contains the exception handling data.
@@ -470,53 +432,68 @@ BLOCK_SIZE_BITS :: 10;
 BLOCK_SIZE :: 1 << BLOCK_SIZE_BITS;
 
 #if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    BLKROSET :: 4701; // Set device read-only (0 = read-write).
-    BLKROGET :: 4702; // Get read-only status (0 = `read_write`).
-    BLKRRPART :: 4703; // Re-read partition table.
-    BLKGETSIZE :: 4704; // Return device size.
-    BLKFLSBUF :: 4705; // Flush buffer cache.
-    BLKRASET :: 4706; // Set read ahead for block device.
-    BLKRAGET :: 4707; // Get current read ahead setting.
-    BLKFRASET :: 4708; // Set filesystem read-ahead.
-    BLKFRAGET :: 4709; // Get filesystem read-ahead.
-    BLKSECTSET :: 4710; // Set max sectors per request.
-    BLKSECTGET :: 4711; // Get max sectors per request.
-    BLKSSZGET :: 4712; // Get block device sector size.
     BLKBSZGET :: cast(u32) (0x80041270);
     BLKBSZSET :: 1074008689;
     BLKGETSIZE64 :: cast(u32) (0x80041272); // return device size.
+    MTIOCGET :: cast(u32) (0x801c6d02); // Get tape status.
+    MTIOCPOS :: cast(u32) (0x80046d03); // Get tape position.
+    MTIOCGETCONFIG :: cast(u32) (0x80206d04); // Get tape config.
+    MTIOCSETCONFIG :: 1075866885; // Set tape config.
+
+    ipc_perm :: struct {
+        __key: s32 #align 4;
+        uid: u32;
+        gid: u32;
+        cuid: u32;
+        cgid: u32;
+        mode: u32;
+        __seq: u16;
+        __pad2: u16;
+        __glibc_reserved1: u32;
+        __glibc_reserved2: u32;
+    }
 } else #if ARCHITECTURE == .POWERPC64 {
-    BLKROSET :: 536875613; // Set device read-only (0 = read-write).
-    BLKROGET :: 536875614; // Get read-only status (0 = `read_write`).
-    BLKRRPART :: 536875615; // Re-read partition table.
-    BLKGETSIZE :: 536875616; // Return device size.
-    BLKFLSBUF :: 536875617; // Flush buffer cache.
-    BLKRASET :: 536875618; // Set read ahead for block device.
-    BLKRAGET :: 536875619; // Get current read ahead setting.
-    BLKFRASET :: 536875620; // Set filesystem read-ahead.
-    BLKFRAGET :: 536875621; // Get filesystem read-ahead.
-    BLKSECTSET :: 536875622; // Set max sectors per request.
-    BLKSECTGET :: 536875623; // Get max sectors per request.
-    BLKSSZGET :: 536875624; // Get block device sector size.
     BLKBSZGET :: 1074270832;
     BLKBSZSET :: 2148012657;
     BLKGETSIZE64 :: 1074270834; // return device size.
+    MTIOCGET :: 1076915458; // Get tape status.
+    MTIOCPOS :: 1074294019; // Get tape position.
+    MTIOCGETCONFIG :: 1076915460; // Get tape config.
+    MTIOCSETCONFIG :: 2150657285; // Set tape config.
+
+    ipc_perm :: struct {
+        __key: s32 #align 8;
+        uid: u32;
+        gid: u32;
+        cuid: u32;
+        cgid: u32;
+        mode: u32;
+        __seq: u32;
+        __pad1: u32;
+        __glibc_reserved1: u64;
+        __glibc_reserved2: u64;
+    }
 } else {
-    BLKROSET :: 4701; // Set device read-only (0 = read-write).
-    BLKROGET :: 4702; // Get read-only status (0 = `read_write`).
-    BLKRRPART :: 4703; // Re-read partition table.
-    BLKGETSIZE :: 4704; // Return device size.
-    BLKFLSBUF :: 4705; // Flush buffer cache.
-    BLKRASET :: 4706; // Set read ahead for block device.
-    BLKRAGET :: 4707; // Get current read ahead setting.
-    BLKFRASET :: 4708; // Set filesystem read-ahead.
-    BLKFRAGET :: 4709; // Get filesystem read-ahead.
-    BLKSECTSET :: 4710; // Set max sectors per request.
-    BLKSECTGET :: 4711; // Get max sectors per request.
-    BLKSSZGET :: 4712; // Get block device sector size.
     BLKBSZGET :: 2148012656;
     BLKBSZSET :: 1074270833;
     BLKGETSIZE64 :: 2148012658; // return device size.
+    MTIOCGET :: 2150657282; // Get tape status.
+    MTIOCPOS :: 2148035843; // Get tape position.
+    MTIOCGETCONFIG :: 2150657284; // Get tape config.
+    MTIOCSETCONFIG :: 1076915461; // Set tape config.
+
+    ipc_perm :: struct {
+        __key: s32 #align 8;
+        uid: u32;
+        gid: u32;
+        cuid: u32;
+        cgid: u32;
+        mode: u32;
+        __seq: u16;
+        __pad2: u16;
+        __glibc_reserved1: u64;
+        __glibc_reserved2: u64;
+    }
 }
 
 MNT_FORCE :: 1;
@@ -593,26 +570,22 @@ MSG_STAT_ANY :: 13;
 #if CPU == .X64 || ARCHITECTURE == .X86 {
     __FP_LOGB0_IS_MIN :: 1;
     __FP_LOGBNAN_IS_MIN :: 1;
-} else #if CPU == .ARM64 {
-    // `__FP_LOGB0_IS_MIN` is defined to 1 if `FP_ILOGB0` is `INT_MIN`, and 0 if it is -INT_MAX.
-    // [__FP_LOGBNAN_IS_MIN] is defined to 1 if `FP_ILOGBNAN` is `INT_MIN`, and 0 if it is `INT_MAX`.
-    __FP_LOGB0_IS_MIN :: 0x0;
-    __FP_LOGBNAN_IS_MIN :: 0x0;
-    // The GCC 4.6 compiler will define `__FP_FAST_FMA`{,F,L} if the fma{,f,l} builtins are supported.
-    FP_FAST_FMA :: 1;
-    FP_FAST_FMAF :: 1;
-} else #if ARCHITECTURE == .POWERPC64 {
-    // `__FP_LOGB0_IS_MIN` is defined to 1 if `FP_ILOGB0` is `INT_MIN`, and 0 if it is -INT_MAX.
-    // [__FP_LOGBNAN_IS_MIN] is defined to 1 if `FP_ILOGBNAN` is `INT_MIN`, and 0 if it is `INT_MAX`.
-    __FP_LOGB0_IS_MIN :: 0x0;
-    __FP_LOGBNAN_IS_MIN :: 0x0;
-    FP_FAST_FMA :: 1;
-    FP_FAST_FMAF :: 1;
 } else {
     // `__FP_LOGB0_IS_MIN` is defined to 1 if `FP_ILOGB0` is `INT_MIN`, and 0 if it is -INT_MAX.
     // [__FP_LOGBNAN_IS_MIN] is defined to 1 if `FP_ILOGBNAN` is `INT_MIN`, and 0 if it is `INT_MAX`.
     __FP_LOGB0_IS_MIN :: 0x0;
     __FP_LOGBNAN_IS_MIN :: 0x0;
+}
+
+#if CPU == .ARM64 {
+    // The GCC 4.6 compiler will define `__FP_FAST_FMA`{,F,L} if the fma{,f,l} builtins are supported.
+    FP_FAST_FMA :: 1;
+} else #if ARCHITECTURE == .POWERPC64 {
+    FP_FAST_FMA :: 1;
+}
+
+#if CPU == .ARM64 || ARCHITECTURE == .POWERPC64 {
+    FP_FAST_FMAF :: 1;
 }
 
 XATTR_CREATE :: 1;
@@ -1476,17 +1449,6 @@ AT_PLATFORM :: 15;
 AT_HWCAP :: 16;
 // This entry gives some information about the FPU initialization performed by the kernel.
 AT_FPUCW :: 18;
-
-#if !(ARCHITECTURE == .POWERPC64) {
-    // Cache block sizes.
-    AT_DCACHEBSIZE :: 19;
-    AT_ICACHEBSIZE :: 20; // Instruction cache block size.
-    AT_UCACHEBSIZE :: 21; // Unified cache block size.
-    // A special ignored value for PPC, used by the kernel to control the interpretation of the AUXV.
-    // Must be > 16.
-    AT_IGNOREPPC :: 22;
-}
-
 AT_SECURE :: 23; // Boolean, was exec setuid-like?
 AT_BASE_PLATFORM :: 24; // String identifying real platforms.
 AT_RANDOM :: 25; // Address of 16 random bytes.
@@ -1497,32 +1459,19 @@ AT_RSEQ_ALIGN :: 28; // rseq allocation alignment.
 AT_EXECFN :: 31; // Filename of executable.
 // Pointer to the global system page used for system calls and other nice things.
 AT_SYSINFO :: 32;
-
-#if !(ARCHITECTURE == .POWERPC64) {
-    AT_SYSINFO_EHDR :: 33;
-}
-
 // Shapes of the caches. Bits 0-3 contains associativity; bits 4-7 contains log2 of line size; mask
 // those to get cache size.
 AT_L1I_CACHESHAPE :: 34;
 AT_L1D_CACHESHAPE :: 35;
 AT_L2_CACHESHAPE :: 36;
 AT_L3_CACHESHAPE :: 37;
-
-#if !(ARCHITECTURE == .POWERPC64) {
-    // Shapes of the caches, with more room to describe them. GEOMETRY are comprised of cache line size
-    // in bytes in the bottom 16 bits and the cache associativity in the next 16 bits.
-    AT_L1I_CACHESIZE :: 40;
-    AT_L1I_CACHEGEOMETRY :: 41;
-    AT_L1D_CACHESIZE :: 42;
-    AT_L1D_CACHEGEOMETRY :: 43;
-    AT_L2_CACHESIZE :: 44;
-    AT_L2_CACHEGEOMETRY :: 45;
-    AT_L3_CACHESIZE :: 46;
-    AT_L3_CACHEGEOMETRY :: 47;
-    AT_MINSIGSTKSZ :: 51; // Stack needed for signal delivery
-}
-
+AT_L1I_CACHEGEOMETRY :: 41;
+AT_L1D_CACHESIZE :: 42;
+AT_L1D_CACHEGEOMETRY :: 43;
+AT_L2_CACHESIZE :: 44;
+AT_L2_CACHEGEOMETRY :: 45;
+AT_L3_CACHESIZE :: 46;
+AT_L3_CACHEGEOMETRY :: 47;
 // Solaris entries in the note section have this name.
 ELF_NOTE_SOLARIS :: "SUNW Solaris";
 // Note entries for GNU systems have this name.
@@ -2378,77 +2327,73 @@ EF_PPC_EMB :: cast(u32) (0x80000000);
 EF_PPC_RELOCATABLE :: 0x00010000;
 // PowerPC -mrelocatable-lib flag
 EF_PPC_RELOCATABLE_LIB :: 0x00008000;
-
-#if !(ARCHITECTURE == .POWERPC64) {
-    // PowerPC relocations defined by the ABIs
-    R_PPC_NONE :: 0x0;
-    R_PPC_ADDR32 :: 1; // 32bit absolute address
-    R_PPC_ADDR24 :: 2; // 26bit address, 2 bits ignored.
-    R_PPC_ADDR16 :: 3; // 16bit absolute address
-    R_PPC_ADDR16_LO :: 4; // lower 16bit of absolute address
-    R_PPC_ADDR16_HI :: 5; // high 16bit of absolute address
-    R_PPC_ADDR16_HA :: 6; // adjusted high 16bit
-    R_PPC_ADDR14 :: 7; // 16bit address, 2 bits ignored
-    R_PPC_ADDR14_BRTAKEN :: 8;
-    R_PPC_ADDR14_BRNTAKEN :: 9;
-    R_PPC_REL24 :: 10; // PC relative 26 bit
-    R_PPC_REL14 :: 11; // PC relative 16 bit
-    R_PPC_REL14_BRTAKEN :: 12;
-    R_PPC_REL14_BRNTAKEN :: 13;
-    R_PPC_GOT16 :: 14;
-    R_PPC_GOT16_LO :: 15;
-    R_PPC_GOT16_HI :: 16;
-    R_PPC_GOT16_HA :: 17;
-    R_PPC_PLTREL24 :: 18;
-    R_PPC_COPY :: 19;
-    R_PPC_GLOB_DAT :: 20;
-    R_PPC_JMP_SLOT :: 21;
-    R_PPC_RELATIVE :: 22;
-    R_PPC_LOCAL24PC :: 23;
-    R_PPC_UADDR32 :: 24;
-    R_PPC_UADDR16 :: 25;
-    R_PPC_REL32 :: 26;
-    R_PPC_PLT32 :: 27;
-    R_PPC_PLTREL32 :: 28;
-    R_PPC_PLT16_LO :: 29;
-    R_PPC_PLT16_HI :: 30;
-    R_PPC_PLT16_HA :: 31;
-    R_PPC_SDAREL16 :: 32;
-    R_PPC_SECTOFF :: 33;
-    R_PPC_SECTOFF_LO :: 34;
-    R_PPC_SECTOFF_HI :: 35;
-    R_PPC_SECTOFF_HA :: 36;
-    // PowerPC relocations defined for the TLS access ABI.
-    R_PPC_TLS :: 67;
-    R_PPC_DTPMOD32 :: 68; // word32	(sym+add)@dtpmod
-    R_PPC_TPREL16 :: 69; // half16*	(sym+add)@tprel
-    R_PPC_TPREL16_LO :: 70; // half16	(sym+add)@tprel@l
-    R_PPC_TPREL16_HI :: 71; // half16	(sym+add)@tprel@h
-    R_PPC_TPREL16_HA :: 72; // half16	(sym+add)@tprel@ha
-    R_PPC_TPREL32 :: 73; // word32	(sym+add)@tprel
-    R_PPC_DTPREL16 :: 74; // half16*	(sym+add)@dtprel
-    R_PPC_DTPREL16_LO :: 75; // half16	(sym+add)@dtprel@l
-    R_PPC_DTPREL16_HI :: 76; // half16	(sym+add)@dtprel@h
-    R_PPC_DTPREL16_HA :: 77; // half16	(sym+add)@dtprel@ha
-    R_PPC_DTPREL32 :: 78; // word32	(sym+add)@dtprel
-    R_PPC_GOT_TLSGD16 :: 79; // half16*	(sym+add)@got@tlsgd
-    R_PPC_GOT_TLSGD16_LO :: 80; // half16	(sym+add)@got@tlsgd@l
-    R_PPC_GOT_TLSGD16_HI :: 81; // half16	(sym+add)@got@tlsgd@h
-    R_PPC_GOT_TLSGD16_HA :: 82; // half16	(sym+add)@got@tlsgd@ha
-    R_PPC_GOT_TLSLD16 :: 83; // half16*	(sym+add)@got@tlsld
-    R_PPC_GOT_TLSLD16_LO :: 84; // half16	(sym+add)@got@tlsld@l
-    R_PPC_GOT_TLSLD16_HI :: 85; // half16	(sym+add)@got@tlsld@h
-    R_PPC_GOT_TLSLD16_HA :: 86; // half16	(sym+add)@got@tlsld@ha
-    R_PPC_GOT_TPREL16 :: 87; // half16*	(sym+add)@got@tprel
-    R_PPC_GOT_TPREL16_LO :: 88; // half16	(sym+add)@got@tprel@l
-    R_PPC_GOT_TPREL16_HI :: 89; // half16	(sym+add)@got@tprel@h
-    R_PPC_GOT_TPREL16_HA :: 90; // half16	(sym+add)@got@tprel@ha
-    R_PPC_GOT_DTPREL16 :: 91; // half16*	(sym+add)@got@dtprel
-    R_PPC_GOT_DTPREL16_LO :: 92; // half16*	(sym+add)@got@dtprel@l
-    R_PPC_GOT_DTPREL16_HI :: 93; // half16*	(sym+add)@got@dtprel@h
-    R_PPC_GOT_DTPREL16_HA :: 94; // half16*	(sym+add)@got@dtprel@ha
-}
-
+// PowerPC relocations defined by the ABIs
+R_PPC_NONE :: 0x0;
+R_PPC_ADDR32 :: 1; // 32bit absolute address
+R_PPC_ADDR24 :: 2; // 26bit address, 2 bits ignored.
+R_PPC_ADDR16 :: 3; // 16bit absolute address
+R_PPC_ADDR16_LO :: 4; // lower 16bit of absolute address
+R_PPC_ADDR16_HI :: 5; // high 16bit of absolute address
+R_PPC_ADDR16_HA :: 6; // adjusted high 16bit
+R_PPC_ADDR14 :: 7; // 16bit address, 2 bits ignored
+R_PPC_ADDR14_BRTAKEN :: 8;
+R_PPC_ADDR14_BRNTAKEN :: 9;
+R_PPC_REL24 :: 10; // PC relative 26 bit
+R_PPC_REL14 :: 11; // PC relative 16 bit
+R_PPC_REL14_BRTAKEN :: 12;
+R_PPC_REL14_BRNTAKEN :: 13;
+R_PPC_GOT16 :: 14;
+R_PPC_GOT16_LO :: 15;
+R_PPC_GOT16_HI :: 16;
+R_PPC_GOT16_HA :: 17;
+R_PPC_PLTREL24 :: 18;
+R_PPC_COPY :: 19;
+R_PPC_GLOB_DAT :: 20;
+R_PPC_JMP_SLOT :: 21;
+R_PPC_RELATIVE :: 22;
+R_PPC_LOCAL24PC :: 23;
+R_PPC_UADDR32 :: 24;
+R_PPC_UADDR16 :: 25;
+R_PPC_REL32 :: 26;
+R_PPC_PLT32 :: 27;
+R_PPC_PLTREL32 :: 28;
+R_PPC_PLT16_LO :: 29;
+R_PPC_PLT16_HI :: 30;
+R_PPC_PLT16_HA :: 31;
+R_PPC_SDAREL16 :: 32;
+R_PPC_SECTOFF :: 33;
+R_PPC_SECTOFF_LO :: 34;
+R_PPC_SECTOFF_HI :: 35;
+R_PPC_SECTOFF_HA :: 36;
+// PowerPC relocations defined for the TLS access ABI.
+R_PPC_TLS :: 67;
+R_PPC_DTPMOD32 :: 68; // word32	(sym+add)@dtpmod
+R_PPC_TPREL16 :: 69; // half16*	(sym+add)@tprel
+R_PPC_TPREL16_LO :: 70; // half16	(sym+add)@tprel@l
+R_PPC_TPREL16_HI :: 71; // half16	(sym+add)@tprel@h
+R_PPC_TPREL16_HA :: 72; // half16	(sym+add)@tprel@ha
+R_PPC_TPREL32 :: 73; // word32	(sym+add)@tprel
+R_PPC_DTPREL16 :: 74; // half16*	(sym+add)@dtprel
+R_PPC_DTPREL16_LO :: 75; // half16	(sym+add)@dtprel@l
+R_PPC_DTPREL16_HI :: 76; // half16	(sym+add)@dtprel@h
+R_PPC_DTPREL16_HA :: 77; // half16	(sym+add)@dtprel@ha
+R_PPC_DTPREL32 :: 78; // word32	(sym+add)@dtprel
+R_PPC_GOT_TLSGD16 :: 79; // half16*	(sym+add)@got@tlsgd
+R_PPC_GOT_TLSGD16_LO :: 80; // half16	(sym+add)@got@tlsgd@l
+R_PPC_GOT_TLSGD16_HI :: 81; // half16	(sym+add)@got@tlsgd@h
+R_PPC_GOT_TLSGD16_HA :: 82; // half16	(sym+add)@got@tlsgd@ha
+R_PPC_GOT_TLSLD16 :: 83; // half16*	(sym+add)@got@tlsld
+R_PPC_GOT_TLSLD16_LO :: 84; // half16	(sym+add)@got@tlsld@l
+R_PPC_GOT_TLSLD16_HI :: 85; // half16	(sym+add)@got@tlsld@h
+R_PPC_GOT_TLSLD16_HA :: 86; // half16	(sym+add)@got@tlsld@ha
+R_PPC_GOT_TPREL16 :: 87; // half16*	(sym+add)@got@tprel
+R_PPC_GOT_TPREL16_LO :: 88; // half16	(sym+add)@got@tprel@l
+R_PPC_GOT_TPREL16_HI :: 89; // half16	(sym+add)@got@tprel@h
+R_PPC_GOT_TPREL16_HA :: 90; // half16	(sym+add)@got@tprel@ha
+R_PPC_GOT_DTPREL16 :: 91; // half16*	(sym+add)@got@dtprel
+R_PPC_GOT_DTPREL16_LO :: 92; // half16*	(sym+add)@got@dtprel@l
+R_PPC_GOT_DTPREL16_HI :: 93; // half16*	(sym+add)@got@dtprel@h
+R_PPC_GOT_DTPREL16_HA :: 94; // half16*	(sym+add)@got@dtprel@ha
 R_PPC_TLSGD :: 95; // none	(sym+add)@tlsgd
 R_PPC_TLSLD :: 96; // none	(sym+add)@tlsld
 // The remaining relocs are from the Embedded ELF ABI, and are not in the SVR4 ELF ABI.
@@ -2491,119 +2436,74 @@ DT_PPC_OPT :: DT_LOPROC + 1;
 DT_PPC_NUM :: 2;
 // PowerPC specific values for the [DT_PPC_OPT] Dyn entry.
 PPC_OPT_TLS :: 1;
-
-#if !(ARCHITECTURE == .POWERPC64) {
-    // PowerPC64 relocations defined by the ABIs
-    R_PPC64_NONE :: R_PPC_NONE;
-    R_PPC64_ADDR32 :: R_PPC_ADDR32; // 32bit absolute address
-    R_PPC64_ADDR24 :: R_PPC_ADDR24; // 26bit address, word aligned
-    R_PPC64_ADDR16 :: R_PPC_ADDR16; // 16bit absolute address
-    R_PPC64_ADDR16_LO :: R_PPC_ADDR16_LO; // lower 16bits of address
-    R_PPC64_ADDR16_HI :: R_PPC_ADDR16_HI; // high 16bits of address.
-    R_PPC64_ADDR16_HA :: R_PPC_ADDR16_HA; // adjusted high 16bits.
-    R_PPC64_ADDR14 :: R_PPC_ADDR14; // 16bit address, word aligned
-    R_PPC64_ADDR14_BRTAKEN :: R_PPC_ADDR14_BRTAKEN;
-    R_PPC64_ADDR14_BRNTAKEN :: R_PPC_ADDR14_BRNTAKEN;
-    R_PPC64_REL24 :: R_PPC_REL24; // PC-rel. 26 bit, word aligned
-    R_PPC64_REL14 :: R_PPC_REL14; // PC relative 16 bit
-    R_PPC64_REL14_BRTAKEN :: R_PPC_REL14_BRTAKEN;
-    R_PPC64_REL14_BRNTAKEN :: R_PPC_REL14_BRNTAKEN;
-    R_PPC64_GOT16 :: R_PPC_GOT16;
-    R_PPC64_GOT16_LO :: R_PPC_GOT16_LO;
-    R_PPC64_GOT16_HI :: R_PPC_GOT16_HI;
-    R_PPC64_GOT16_HA :: R_PPC_GOT16_HA;
-    R_PPC64_COPY :: R_PPC_COPY;
-    R_PPC64_GLOB_DAT :: R_PPC_GLOB_DAT;
-    R_PPC64_JMP_SLOT :: R_PPC_JMP_SLOT;
-    R_PPC64_RELATIVE :: R_PPC_RELATIVE;
-    R_PPC64_UADDR32 :: R_PPC_UADDR32;
-    R_PPC64_UADDR16 :: R_PPC_UADDR16;
-    R_PPC64_REL32 :: R_PPC_REL32;
-    R_PPC64_PLT32 :: R_PPC_PLT32;
-    R_PPC64_PLTREL32 :: R_PPC_PLTREL32;
-    R_PPC64_PLT16_LO :: R_PPC_PLT16_LO;
-    R_PPC64_PLT16_HI :: R_PPC_PLT16_HI;
-    R_PPC64_PLT16_HA :: R_PPC_PLT16_HA;
-    R_PPC64_SECTOFF :: R_PPC_SECTOFF;
-    R_PPC64_SECTOFF_LO :: R_PPC_SECTOFF_LO;
-    R_PPC64_SECTOFF_HI :: R_PPC_SECTOFF_HI;
-    R_PPC64_SECTOFF_HA :: R_PPC_SECTOFF_HA;
-    R_PPC64_ADDR30 :: 37; // word30 (S + A - P) >> 2
-    R_PPC64_ADDR64 :: 38; // doubleword64 S + A
-    R_PPC64_ADDR16_HIGHER :: 39; // half16 #higher(S + A)
-    R_PPC64_ADDR16_HIGHERA :: 40; // half16 #highera(S + A)
-    R_PPC64_ADDR16_HIGHEST :: 41; // half16 #highest(S + A)
-    R_PPC64_ADDR16_HIGHESTA :: 42; // half16 #highesta(S + A)
-    R_PPC64_UADDR64 :: 43; // doubleword64 S + A
-    R_PPC64_REL64 :: 44; // doubleword64 S + A - P
-    R_PPC64_PLT64 :: 45; // doubleword64 L + A
-    R_PPC64_PLTREL64 :: 46; // doubleword64 L + A - P
-    R_PPC64_TOC16 :: 47; // half16* S + A - .TOC
-    R_PPC64_TOC16_LO :: 48; // half16 #lo(S + A - .TOC.)
-    R_PPC64_TOC16_HI :: 49; // half16 #hi(S + A - .TOC.)
-    R_PPC64_TOC16_HA :: 50; // half16 #ha(S + A - .TOC.)
-    R_PPC64_TOC :: 51; // doubleword64 .TOC
-    R_PPC64_PLTGOT16 :: 52; // half16* M + A
-    R_PPC64_PLTGOT16_LO :: 53; // half16 #lo(M + A)
-    R_PPC64_PLTGOT16_HI :: 54; // half16 #hi(M + A)
-    R_PPC64_PLTGOT16_HA :: 55; // half16 #ha(M + A)
-    R_PPC64_ADDR16_DS :: 56; // half16ds* (S + A) >> 2
-    R_PPC64_ADDR16_LO_DS :: 57; // half16ds #lo(S + A) >> 2
-    R_PPC64_GOT16_DS :: 58; // half16ds* (G + A) >> 2
-    R_PPC64_GOT16_LO_DS :: 59; // half16ds #lo(G + A) >> 2
-    R_PPC64_PLT16_LO_DS :: 60; // half16ds #lo(L + A) >> 2
-    R_PPC64_SECTOFF_DS :: 61; // half16ds* (R + A) >> 2
-    R_PPC64_SECTOFF_LO_DS :: 62; // half16ds #lo(R + A) >> 2
-    R_PPC64_TOC16_DS :: 63; // half16ds* (S + A - .TOC.) >> 2
-    R_PPC64_TOC16_LO_DS :: 64; // half16ds #lo(S + A - .TOC.) >> 2
-    R_PPC64_PLTGOT16_DS :: 65; // half16ds* (M + A) >> 2
-    R_PPC64_PLTGOT16_LO_DS :: 66; // half16ds #lo(M + A) >> 2
-    // PowerPC64 relocations defined for the TLS access ABI.
-    R_PPC64_TLS :: 67;
-    R_PPC64_DTPMOD64 :: 68; // doubleword64 (sym+add)@dtpmod
-    R_PPC64_TPREL16 :: 69; // half16*	(sym+add)@tprel
-    R_PPC64_TPREL16_LO :: 70; // half16	(sym+add)@tprel@l
-    R_PPC64_TPREL16_HI :: 71; // half16	(sym+add)@tprel@h
-    R_PPC64_TPREL16_HA :: 72; // half16	(sym+add)@tprel@ha
-    R_PPC64_TPREL64 :: 73; // doubleword64 (sym+add)@tprel
-    R_PPC64_DTPREL16 :: 74; // half16*	(sym+add)@dtprel
-    R_PPC64_DTPREL16_LO :: 75; // half16	(sym+add)@dtprel@l
-    R_PPC64_DTPREL16_HI :: 76; // half16	(sym+add)@dtprel@h
-    R_PPC64_DTPREL16_HA :: 77; // half16	(sym+add)@dtprel@ha
-    R_PPC64_DTPREL64 :: 78; // doubleword64 (sym+add)@dtprel
-    R_PPC64_GOT_TLSGD16 :: 79; // half16*	(sym+add)@got@tlsgd
-    R_PPC64_GOT_TLSGD16_LO :: 80; // half16	(sym+add)@got@tlsgd@l
-    R_PPC64_GOT_TLSGD16_HI :: 81; // half16	(sym+add)@got@tlsgd@h
-    R_PPC64_GOT_TLSGD16_HA :: 82; // half16	(sym+add)@got@tlsgd@ha
-    R_PPC64_GOT_TLSLD16 :: 83; // half16*	(sym+add)@got@tlsld
-    R_PPC64_GOT_TLSLD16_LO :: 84; // half16	(sym+add)@got@tlsld@l
-    R_PPC64_GOT_TLSLD16_HI :: 85; // half16	(sym+add)@got@tlsld@h
-    R_PPC64_GOT_TLSLD16_HA :: 86; // half16	(sym+add)@got@tlsld@ha
-    R_PPC64_GOT_TPREL16_DS :: 87; // half16ds*	(sym+add)@got@tprel
-    R_PPC64_GOT_TPREL16_LO_DS :: 88; // half16ds (sym+add)@got@tprel@l
-    R_PPC64_GOT_TPREL16_HI :: 89; // half16	(sym+add)@got@tprel@h
-    R_PPC64_GOT_TPREL16_HA :: 90; // half16	(sym+add)@got@tprel@ha
-    R_PPC64_GOT_DTPREL16_DS :: 91; // half16ds*	(sym+add)@got@dtprel
-    R_PPC64_GOT_DTPREL16_LO_DS :: 92; // half16ds (sym+add)@got@dtprel@l
-    R_PPC64_GOT_DTPREL16_HI :: 93; // half16	(sym+add)@got@dtprel@h
-    R_PPC64_GOT_DTPREL16_HA :: 94; // half16	(sym+add)@got@dtprel@ha
-    R_PPC64_TPREL16_DS :: 95; // half16ds*	(sym+add)@tprel
-    R_PPC64_TPREL16_LO_DS :: 96; // half16ds	(sym+add)@tprel@l
-    R_PPC64_TPREL16_HIGHER :: 97; // half16	(sym+add)@tprel@higher
-    R_PPC64_TPREL16_HIGHERA :: 98; // half16	(sym+add)@tprel@highera
-    R_PPC64_TPREL16_HIGHEST :: 99; // half16	(sym+add)@tprel@highest
-    R_PPC64_TPREL16_HIGHESTA :: 100; // half16	(sym+add)@tprel@highesta
-    R_PPC64_DTPREL16_DS :: 101; // half16ds* (sym+add)@dtprel
-    R_PPC64_DTPREL16_LO_DS :: 102; // half16ds	(sym+add)@dtprel@l
-    R_PPC64_DTPREL16_HIGHER :: 103; // half16	(sym+add)@dtprel@higher
-    R_PPC64_DTPREL16_HIGHERA :: 104; // half16	(sym+add)@dtprel@highera
-    R_PPC64_DTPREL16_HIGHEST :: 105; // half16	(sym+add)@dtprel@highest
-    R_PPC64_DTPREL16_HIGHESTA :: 106; // half16	(sym+add)@dtprel@highesta
-    R_PPC64_TLSGD :: 107; // none	(sym+add)@tlsgd
-    R_PPC64_TLSLD :: 108; // none	(sym+add)@tlsld
-    R_PPC64_TOCSAVE :: 109; // none
-}
-
+// PowerPC64 relocations defined by the ABIs
+R_PPC64_NONE :: R_PPC_NONE;
+R_PPC64_ADDR16_HA :: R_PPC_ADDR16_HA; // adjusted high 16bits.
+R_PPC64_ADDR14_BRTAKEN :: R_PPC_ADDR14_BRTAKEN;
+R_PPC64_ADDR14_BRNTAKEN :: R_PPC_ADDR14_BRNTAKEN;
+R_PPC64_REL14_BRTAKEN :: R_PPC_REL14_BRTAKEN;
+R_PPC64_REL14_BRNTAKEN :: R_PPC_REL14_BRNTAKEN;
+R_PPC64_GOT16 :: R_PPC_GOT16;
+R_PPC64_GOT16_LO :: R_PPC_GOT16_LO;
+R_PPC64_GOT16_HI :: R_PPC_GOT16_HI;
+R_PPC64_GOT16_HA :: R_PPC_GOT16_HA;
+R_PPC64_COPY :: R_PPC_COPY;
+R_PPC64_GLOB_DAT :: R_PPC_GLOB_DAT;
+R_PPC64_JMP_SLOT :: R_PPC_JMP_SLOT;
+R_PPC64_RELATIVE :: R_PPC_RELATIVE;
+R_PPC64_UADDR32 :: R_PPC_UADDR32;
+R_PPC64_UADDR16 :: R_PPC_UADDR16;
+R_PPC64_REL32 :: R_PPC_REL32;
+R_PPC64_PLT32 :: R_PPC_PLT32;
+R_PPC64_PLTREL32 :: R_PPC_PLTREL32;
+R_PPC64_PLT16_LO :: R_PPC_PLT16_LO;
+R_PPC64_PLT16_HI :: R_PPC_PLT16_HI;
+R_PPC64_PLT16_HA :: R_PPC_PLT16_HA;
+R_PPC64_SECTOFF :: R_PPC_SECTOFF;
+R_PPC64_SECTOFF_LO :: R_PPC_SECTOFF_LO;
+R_PPC64_SECTOFF_HI :: R_PPC_SECTOFF_HI;
+R_PPC64_SECTOFF_HA :: R_PPC_SECTOFF_HA;
+// PowerPC64 relocations defined for the TLS access ABI.
+R_PPC64_TLS :: 67;
+R_PPC64_DTPMOD64 :: 68; // doubleword64 (sym+add)@dtpmod
+R_PPC64_TPREL16 :: 69; // half16*	(sym+add)@tprel
+R_PPC64_TPREL16_LO :: 70; // half16	(sym+add)@tprel@l
+R_PPC64_TPREL16_HI :: 71; // half16	(sym+add)@tprel@h
+R_PPC64_TPREL16_HA :: 72; // half16	(sym+add)@tprel@ha
+R_PPC64_TPREL64 :: 73; // doubleword64 (sym+add)@tprel
+R_PPC64_DTPREL16 :: 74; // half16*	(sym+add)@dtprel
+R_PPC64_DTPREL16_LO :: 75; // half16	(sym+add)@dtprel@l
+R_PPC64_DTPREL16_HI :: 76; // half16	(sym+add)@dtprel@h
+R_PPC64_DTPREL16_HA :: 77; // half16	(sym+add)@dtprel@ha
+R_PPC64_DTPREL64 :: 78; // doubleword64 (sym+add)@dtprel
+R_PPC64_GOT_TLSGD16 :: 79; // half16*	(sym+add)@got@tlsgd
+R_PPC64_GOT_TLSGD16_LO :: 80; // half16	(sym+add)@got@tlsgd@l
+R_PPC64_GOT_TLSGD16_HI :: 81; // half16	(sym+add)@got@tlsgd@h
+R_PPC64_GOT_TLSGD16_HA :: 82; // half16	(sym+add)@got@tlsgd@ha
+R_PPC64_GOT_TLSLD16 :: 83; // half16*	(sym+add)@got@tlsld
+R_PPC64_GOT_TLSLD16_LO :: 84; // half16	(sym+add)@got@tlsld@l
+R_PPC64_GOT_TLSLD16_HI :: 85; // half16	(sym+add)@got@tlsld@h
+R_PPC64_GOT_TLSLD16_HA :: 86; // half16	(sym+add)@got@tlsld@ha
+R_PPC64_GOT_TPREL16_DS :: 87; // half16ds*	(sym+add)@got@tprel
+R_PPC64_GOT_TPREL16_LO_DS :: 88; // half16ds (sym+add)@got@tprel@l
+R_PPC64_GOT_TPREL16_HI :: 89; // half16	(sym+add)@got@tprel@h
+R_PPC64_GOT_TPREL16_HA :: 90; // half16	(sym+add)@got@tprel@ha
+R_PPC64_GOT_DTPREL16_DS :: 91; // half16ds*	(sym+add)@got@dtprel
+R_PPC64_GOT_DTPREL16_LO_DS :: 92; // half16ds (sym+add)@got@dtprel@l
+R_PPC64_GOT_DTPREL16_HI :: 93; // half16	(sym+add)@got@dtprel@h
+R_PPC64_GOT_DTPREL16_HA :: 94; // half16	(sym+add)@got@dtprel@ha
+R_PPC64_TPREL16_DS :: 95; // half16ds*	(sym+add)@tprel
+R_PPC64_TPREL16_LO_DS :: 96; // half16ds	(sym+add)@tprel@l
+R_PPC64_TPREL16_HIGHER :: 97; // half16	(sym+add)@tprel@higher
+R_PPC64_TPREL16_HIGHERA :: 98; // half16	(sym+add)@tprel@highera
+R_PPC64_TPREL16_HIGHEST :: 99; // half16	(sym+add)@tprel@highest
+R_PPC64_TPREL16_HIGHESTA :: 100; // half16	(sym+add)@tprel@highesta
+R_PPC64_DTPREL16_DS :: 101; // half16ds* (sym+add)@dtprel
+R_PPC64_DTPREL16_LO_DS :: 102; // half16ds	(sym+add)@dtprel@l
+R_PPC64_DTPREL16_HIGHER :: 103; // half16	(sym+add)@dtprel@higher
+R_PPC64_DTPREL16_HIGHERA :: 104; // half16	(sym+add)@dtprel@highera
+R_PPC64_DTPREL16_HIGHEST :: 105; // half16	(sym+add)@dtprel@highest
+R_PPC64_DTPREL16_HIGHESTA :: 106; // half16	(sym+add)@dtprel@highesta
 // Added when HA and HI relocs were changed to report overflows.
 R_PPC64_ADDR16_HIGH :: 110;
 R_PPC64_ADDR16_HIGHA :: 111;
@@ -2614,14 +2514,6 @@ R_PPC64_DTPREL16_HIGHA :: 115;
 // GNU extension to support local ifunc.
 R_PPC64_JMP_IREL :: 247;
 R_PPC64_IRELATIVE :: 248;
-
-#if !(ARCHITECTURE == .POWERPC64) {
-    R_PPC64_REL16 :: 249; // half16 (sym+add-.)
-    R_PPC64_REL16_LO :: 250; // half16 (sym+add-.)@l
-    R_PPC64_REL16_HI :: 251; // half16 (sym+add-.)@h
-    R_PPC64_REL16_HA :: 252; // half16 (sym+add-.)@ha
-}
-
 // `e_flags` bits specifying ABI. 1 for original function descriptor using ABI, 2 for revised ABI
 // without function descriptors, 0 for unspecified or not using any features affected by the
 // differences.
@@ -4173,7 +4065,9 @@ R_OR1K_TLS_DTPMOD :: 34;
     HWCAP2_SME_B16B16 :: 1 << 41;
     HWCAP2_SME_F16F16 :: 1 << 42;
     HWCAP2_MOPS :: 1 << 43;
-} else #if ARCHITECTURE == .ARM {
+}
+
+#if ARCHITECTURE == .ARM {
     // The following must match the kernel's <asm/hwcap.h>.
     HWCAP_ARM_SWP :: 1;
     HWCAP_ARM_HALF :: 2;
@@ -4197,18 +4091,9 @@ R_OR1K_TLS_DTPMOD :: 34;
     HWCAP_ARM_VFPD32 :: 524288;
     HWCAP_ARM_LPAE :: 1048576;
     HWCAP_ARM_EVTSTRM :: 2097152;
-} else #if ARCHITECTURE == .POWERPC64 {
-    PPC_FEATURE_CELL_BE :: 0x00010000; // CELL Broadband Engine
-    // Hardware Transactional Memory
-    PPC_FEATURE2_HAS_HTM :: 0x40000000;
-    // Data Stream Control Register
-    PPC_FEATURE2_HAS_DSCR :: 0x20000000;
-    PPC_FEATURE2_HAS_EBB :: 0x10000000; // Event Base Branching
-    PPC_FEATURE2_HAS_ISEL :: 0x08000000; // Integer Select
-    PPC_FEATURE2_HAS_TAR :: 0x04000000; // Target Address Register
-    // Target supports vector instruction.
-    PPC_FEATURE2_HAS_VEC_CRYPTO :: 0x02000000;
-} else #if ARCHITECTURE == .S390X {
+}
+
+#if ARCHITECTURE == .S390X {
     // The following must match the kernels asm/elf.h.
     //
     // **Note:** The kernel commit 511ad531afd4090625def4d9aba1f5227bd44b8e "s390/hwcaps: shorten HWCAP
@@ -4315,27 +4200,6 @@ MT_ISSCSI1 :: 0x71; // Generic ANSI SCSI-1 tape unit.
 MT_ISSCSI2 :: 0x72; // Generic ANSI SCSI-2 tape unit.
 MT_ISFTAPE_UNKNOWN :: 0x800000; // obsolete
 MT_ISFTAPE_FLAG :: 0x800000;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    MTIOCTOP :: 1074294017; // Do a mag tape op.
-    MTIOCGET :: cast(u32) (0x801c6d02); // Get tape status.
-    MTIOCPOS :: cast(u32) (0x80046d03); // Get tape position.
-    MTIOCGETCONFIG :: cast(u32) (0x80206d04); // Get tape config.
-    MTIOCSETCONFIG :: 1075866885; // Set tape config.
-} else #if ARCHITECTURE == .POWERPC64 {
-    MTIOCTOP :: 2148035841; // Do a mag tape op.
-    MTIOCGET :: 1076915458; // Get tape status.
-    MTIOCPOS :: 1074294019; // Get tape position.
-    MTIOCGETCONFIG :: 1076915460; // Get tape config.
-    MTIOCSETCONFIG :: 2150657285; // Set tape config.
-} else {
-    MTIOCTOP :: 1074294017; // Do a mag tape op.
-    MTIOCGET :: 2150657282; // Get tape status.
-    MTIOCPOS :: 2148035843; // Get tape position.
-    MTIOCGETCONFIG :: 2150657284; // Get tape config.
-    MTIOCSETCONFIG :: 1076915461; // Set tape config.
-}
-
 // SCSI-tape specific definitions. Bitfield shifts in the status
 MT_ST_BLKSIZE_SHIFT :: 0x0;
 MT_ST_BLKSIZE_MASK :: 0xffffff;
@@ -4504,29 +4368,506 @@ TSS_DTOR_ITERATIONS :: 4;
     getentropy :: (__buffer: *void, __length: u32) -> s32 #c_call #foreign libc;
     process_vm_readv :: (__pid: pid_t, __lvec: *iovec, __liovcnt: u32, __rvec: *iovec, __riovcnt: u32, __flags: u32) -> s32 #c_call #foreign libc;
     process_vm_writev :: (__pid: pid_t, __lvec: *iovec, __liovcnt: u32, __rvec: *iovec, __riovcnt: u32, __flags: u32) -> s32 #c_call #foreign libc;
-} else #if ARCHITECTURE == .POWERPC64 {
-    // Write LENGTH bytes of randomness starting at BUFFER. Return 0 on success or -1 on error.
-    getentropy :: (__buffer: *void, __length: u64) -> s32 #c_call #foreign libc;
-    elf_greg_t64 :: u64;
-    elf_gregset_t64 :: [48] elf_greg_t64;
-    elf_greg_t32 :: u32;
-    elf_gregset_t32 :: [48] elf_greg_t32;
-    compat_elf_gregset_t :: elf_gregset_t32;
-    elf_greg_t :: elf_greg_t64;
-    elf_gregset_t :: elf_gregset_t64;
-    elf_fpreg_t :: float64;
-    elf_fpregset_t :: [33] elf_fpreg_t;
-    elf_vrreg_t :: __vector128;
-    elf_vrregset_t :: [34] elf_vrreg_t;
-    elf_vrregset_t32 :: [33] elf_vrreg_t;
-    elf_vsrreghalf_t32 :: [32] elf_fpreg_t;
-    process_vm_readv :: (__pid: pid_t, __lvec: *iovec, __liovcnt: u64, __rvec: *iovec, __riovcnt: u64, __flags: u64) -> s64 #c_call #foreign libc;
-    process_vm_writev :: (__pid: pid_t, __lvec: *iovec, __liovcnt: u64, __rvec: *iovec, __riovcnt: u64, __flags: u64) -> s64 #c_call #foreign libc;
+
+    // Mount a filesystem.
+    mount :: (__special_file: *u8, __dir: *u8, __fstype: *u8, __rwflag: u32, __data: *void) -> s32 #c_call #foreign libc;
+    // Change the mount properties of the mount or an entire mount tree. If PATH is a relative pathname,
+    // then it is interpreted relative to the directory referred to by the file descriptor dirfd.
+    // Otherwise if DFD is the special value `AT_FDCWD` then PATH is interpreted relative to the current
+    // working directory of the calling process.
+    mount_setattr :: (__dfd: s32, __path: *u8, __flags: u32, __uattr: *mount_attr, __usize: u32) -> s32 #c_call #foreign libc;
+    statvfs_ :: (__file: *u8, __buf: *statvfs) -> s32 #c_call #foreign libc "statvfs64";
+    fstatvfs :: (__fildes: s32, __buf: *statvfs) -> s32 #c_call #foreign libc "fstatvfs64";
+    // Write LENGTH bytes of randomness starting at BUFFER. Return the number of bytes written, or -1 on
+    // error.
+    getrandom :: (__buffer: *void, __length: u32, __flags: u32) -> s32 #c_call #foreign libc;
+
+    semctl :: (__semid: s32, __semnum: s32, __cmd: s32, varargs_0: ..Any) -> s32 #c_call #foreign libc "__semctl64";
+    // Operate on semaphore.
+    semop :: (__semid: s32, __sops: *sembuf, __nsops: u32) -> s32 #c_call #foreign libc;
+    semtimedop :: (__semid: s32, __sops: *sembuf, __nsops: u32, __timeout: *timespec) -> s32 #c_call #foreign libc "__semtimedop64";
+    shmatt_t :: u32;
+
+    shminfo :: struct {
+        shmmax: u32 #align 4;
+        shmmin: u32;
+        shmmni: u32;
+        shmseg: u32;
+        shmall: u32;
+        __glibc_reserved1: u32;
+        __glibc_reserved2: u32;
+        __glibc_reserved3: u32;
+        __glibc_reserved4: u32;
+    }
+
+    shm_info :: struct {
+        used_ids: s32 #align 4;
+        shm_tot: u32;
+        shm_rss: u32;
+        shm_swp: u32;
+        swap_attempts: u32;
+        swap_successes: u32;
+    }
+
+    shmctl :: (__shmid: s32, __cmd: s32, __buf: *shmid_ds) -> s32 #c_call #foreign libc "__shmctl64";
+    // Get shared memory segment.
+    shmget :: (__key: key_t, __size: u32, __shmflg: s32) -> s32 #c_call #foreign libc;
+    msgqnum_t :: u32;
+    msglen_t :: u32;
+
+    // Template for struct to be used as argument for `msgsnd` and `msgrcv`.
+    msgbuf :: struct {
+        mtype: s32 #align 4; // type of received/sent message
+        mtext: [1] u8; // text of the message
+    }
+
+    msgctl :: (__msqid: s32, __cmd: s32, __buf: *msqid_ds) -> s32 #c_call #foreign libc "__msgctl64";
+    // Receive message from message queue.
+    //
+    // This function is a cancellation point and therefore not marked with `__THROW`.
+    msgrcv :: (__msqid: s32, __msgp: *void, __msgsz: u32, __msgtyp: s32, __msgflg: s32) -> s32 #c_call #foreign libc;
+    // Send message to message queue.
+    //
+    // This function is a cancellation point and therefore not marked with `__THROW`.
+    msgsnd :: (__msqid: s32, __msgp: *void, __msgsz: u32, __msgflg: s32) -> s32 #c_call #foreign libc;
+    // Set the attribute NAME of the file pointed to by PATH to VALUE (which is SIZE bytes long). Return
+    // 0 on success, -1 for errors.
+    setxattr :: (__path: *u8, __name: *u8, __value: *void, __size: u32, __flags: s32) -> s32 #c_call #foreign libc;
+    // Set the attribute NAME of the file pointed to by PATH to VALUE (which is SIZE bytes long), not
+    // following symlinks for the last pathname component. Return 0 on success, -1 for errors.
+    lsetxattr :: (__path: *u8, __name: *u8, __value: *void, __size: u32, __flags: s32) -> s32 #c_call #foreign libc;
+    // Set the attribute NAME of the file descriptor FD to VALUE (which is SIZE bytes long). Return 0 on
+    // success, -1 for errors.
+    fsetxattr :: (__fd: s32, __name: *u8, __value: *void, __size: u32, __flags: s32) -> s32 #c_call #foreign libc;
+    // Get the attribute NAME of the file pointed to by PATH to VALUE (which is SIZE bytes long). Return
+    // 0 on success, -1 for errors.
+    getxattr :: (__path: *u8, __name: *u8, __value: *void, __size: u32) -> s32 #c_call #foreign libc;
+    // Get the attribute NAME of the file pointed to by PATH to VALUE (which is SIZE bytes long), not
+    // following symlinks for the last pathname component. Return 0 on success, -1 for errors.
+    lgetxattr :: (__path: *u8, __name: *u8, __value: *void, __size: u32) -> s32 #c_call #foreign libc;
+    // Get the attribute NAME of the file descriptor FD to VALUE (which is SIZE bytes long). Return 0 on
+    // success, -1 for errors.
+    fgetxattr :: (__fd: s32, __name: *u8, __value: *void, __size: u32) -> s32 #c_call #foreign libc;
+    // List attributes of the file pointed to by PATH into the user-supplied buffer LIST (which is SIZE
+    // bytes big). Return 0 on success, -1 for errors.
+    listxattr :: (__path: *u8, __list: *u8, __size: u32) -> s32 #c_call #foreign libc;
+    // List attributes of the file pointed to by PATH into the user-supplied buffer LIST (which is SIZE
+    // bytes big), not following symlinks for the last pathname component. Return 0 on success, -1 for
+    // errors.
+    llistxattr :: (__path: *u8, __list: *u8, __size: u32) -> s32 #c_call #foreign libc;
+    // List attributes of the file descriptor FD into the user-supplied buffer LIST (which is SIZE bytes
+    // big). Return 0 on success, -1 for errors.
+    flistxattr :: (__fd: s32, __list: *u8, __size: u32) -> s32 #c_call #foreign libc;
+    // Control process limits according to CMD.
+    ulimit :: (__cmd: s32, varargs_0: ..Any) -> s32 #c_call #foreign libc;
+    aio_read :: (__aiocbp: *aiocb) -> s32 #c_call #foreign librt "aio_read64";
+    aio_write :: (__aiocbp: *aiocb) -> s32 #c_call #foreign librt "aio_write64";
+    lio_listio :: (__mode: s32, __list: **aiocb, __nent: s32, __sig: *sigevent) -> s32 #c_call #foreign librt "lio_listio64";
+    aio_error :: (__aiocbp: *aiocb) -> s32 #c_call #foreign librt "aio_error64";
+    aio_return :: (__aiocbp: *aiocb) -> s32 #c_call #foreign librt "aio_return64";
+    aio_cancel :: (__fildes: s32, __aiocbp: *aiocb) -> s32 #c_call #foreign librt "aio_cancel64";
+    aio_suspend :: (__list: **aiocb, __nent: s32, __timeout: *timespec) -> s32 #c_call #foreign librt "__aio_suspend_time64";
+    aio_fsync :: (__operation: s32, __aiocbp: *aiocb) -> s32 #c_call #foreign librt "aio_fsync64";
+    aio_return64 :: (__aiocbp: *aiocb64) -> s32 #c_call #foreign librt;
+    // Print message with given CLASSIFICATION, LABEL, SEVERITY, TEXT, ACTION and TAG to console or
+    // standard error.
+    fmtmsg :: (__classification: s32, __label: *u8, __severity: s32, __text: *u8, __action: *u8, __tag: *u8) -> s32 #c_call #foreign libc;
+    sendfile :: (__out_fd: s32, __in_fd: s32, __offset: *s64, __count: u32) -> s32 #c_call #foreign libc "sendfile64";
+    sendfile64 :: (__out_fd: s32, __in_fd: s32, __offset: *s64, __count: u32) -> s32 #c_call #foreign libc;
+    // Return the value associated with an Elf*`_auxv_t` type from the auxv list passed to the program
+    // on startup. If TYPE was not present in the auxv list, returns zero and sets errno to ENOENT.
+    getauxval :: (__type: u32) -> u32 #c_call #foreign libc;
+
+    sysinfo :: struct {
+        uptime: s32 #align 4;
+        loads: [3] u32;
+        totalram: u32;
+        freeram: u32;
+        sharedram: u32;
+        bufferram: u32;
+        totalswap: u32;
+        freeswap: u32;
+        procs: u16;
+        pad: u16;
+        totalhigh: u32;
+        freehigh: u32;
+        mem_unit: u32;
+        _f: [8] u8;
+    }
+
+    // Return number of physical pages of memory in the system.
+    get_phys_pages :: () -> s32 #c_call #foreign libc;
+    // Return number of available physical pages of memory in the system.
+    get_avphys_pages :: () -> s32 #c_call #foreign libc;
+    statfs_ :: (__file: *u8, __buf: *statfs) -> s32 #c_call #foreign libc "statfs64";
+    fstatfs :: (__fildes: s32, __buf: *statfs) -> s32 #c_call #foreign libc "fstatfs64";
+
+    // Structure describing a mount table entry.
+    mntent :: struct {
+        mnt_fsname: *u8 #align 4; // Device or server for filesystem.
+        mnt_dir: *u8; // Directory mounted on.
+        mnt_type: *u8; // Type of filesystem: ufs, nfs, etc.
+        mnt_opts: *u8; // Comma-separated options for fs.
+        mnt_freq: s32; // Dump frequency (in days).
+        mnt_passno: s32; // Pass number for `fsck`.
+    }
+
+    // structure for MTIOCGET - mag tape get status command
+    mtget :: struct {
+        mt_type: s32 #align 4; // Type of magtape device.
+        // Residual count: (not sure) number of bytes ignored, or number of files not skipped, or number of
+        // records not skipped.
+        mt_resid: s32;
+        mt_dsreg: s32; // Status register.
+        mt_gstat: s32; // Generic (device independent) status.
+        mt_erreg: s32; // Error register.
+        mt_fileno: s32; // Number of current file on tape.
+        mt_blkno: s32; // Current block number.
+    }
+
+    mt_tape_info :: struct {
+        t_type: s32 #align 4; // Device type id (`mt_type`).
+        t_name: *u8; // Descriptive name.
+    }
+
+    // Structure for MTIOCPOS - mag tape get position command.
+    mtpos :: struct {
+        mt_blkno: s32 #align 4; // Current block number.
+    }
+
+    // Structure for MTIOCGETCONFIG/MTIOCSETCONFIG primarily intended as an interim solution for QIC-02
+    // until DDI is fully implemented.
+    mtconfiginfo :: struct {
+        mt_type: s32 #align 4; // Drive type.
+        ifc_type: s32; // Interface card type.
+        irqnr: u16; // IRQ number to use.
+        dmanr: u16; // DMA channel to use.
+        port: u16; // IO port base address.
+        debug: u32; // Debugging flags.
+        __bitfield: u16;
+        /*
+         have_dens: u32; /* 1 bits */
+         have_bsf: u32; /* 1 bits */
+         have_fsr: u32; /* 1 bits */
+         have_bsr: u32; /* 1 bits */
+         have_eod: u32; /* 1 bits */
+         have_seek: u32; /* 1 bits */
+         have_tell: u32; /* 1 bits */
+         have_ras1: u32; /* 1 bits */
+         have_ras2: u32; /* 1 bits */
+         have_ras3: u32; /* 1 bits */
+         have_qfa: u32; /* 1 bits */
+         pad1: u32; /* 5 bits */
+        */
+        reserved: [10] u8;
+    }
+
+    // structure emitted by "gcc -a". This must match struct bb in gcc/libgcc2.c. It is OK for gcc to
+    // declare a longer structure as long as the members below are present.
+    __bb :: struct {
+        zero_word: s32 #align 4;
+        filename: *u8;
+        counts: *s32;
+        ncounts: s32;
+        next: *__bb;
+        addresses: *u32;
+    }
+
+    tostruct :: struct {
+        selfpc: u32 #align 4;
+        count: s32;
+        link: u32;
+    }
+
+    // a raw arc, with pointers to the calling site and the called site and a count.
+    rawarc :: struct {
+        raw_frompc: u32 #align 4;
+        raw_selfpc: u32;
+        raw_count: s32;
+    }
+
+    // The profiling data structures are housed in this structure.
+    gmonparam :: struct {
+        state: s32 #align 4;
+        kcount: *u16;
+        kcountsize: u32;
+        froms: *u32;
+        fromssize: u32;
+        tos: *tostruct;
+        tossize: u32;
+        tolimit: s32;
+        lowpc: u32;
+        highpc: u32;
+        textsize: u32;
+        hashfraction: u32;
+        log_hashfraction: s32;
+    }
+
+    // Set up data structures and start profiling.
+    __monstartup :: (__lowpc: u32, __highpc: u32) -> void #c_call #foreign libc;
+    monstartup :: (__lowpc: u32, __highpc: u32) -> void #c_call #foreign libc;
+    thrd_t :: u32;
+    thrd_sleep :: (__time_point: *timespec, __remaining: *timespec) -> s32 #c_call #foreign libc "__thrd_sleep64";
+    mtx_timedlock :: (__mutex: *mtx_t, __time_point: *timespec) -> s32 #c_call #foreign libc "__mtx_timedlock64";
+    cnd_timedwait :: (__cond: *cnd_t, __mutex: *mtx_t, __time_point: *timespec) -> s32 #c_call #foreign libc "__cnd_timedwait64";
 } else {
     // Write LENGTH bytes of randomness starting at BUFFER. Return 0 on success or -1 on error.
     getentropy :: (__buffer: *void, __length: u64) -> s32 #c_call #foreign libc;
     process_vm_readv :: (__pid: pid_t, __lvec: *iovec, __liovcnt: u64, __rvec: *iovec, __riovcnt: u64, __flags: u64) -> s64 #c_call #foreign libc;
     process_vm_writev :: (__pid: pid_t, __lvec: *iovec, __liovcnt: u64, __rvec: *iovec, __riovcnt: u64, __flags: u64) -> s64 #c_call #foreign libc;
+
+    // Mount a filesystem.
+    mount :: (__special_file: *u8, __dir: *u8, __fstype: *u8, __rwflag: u64, __data: *void) -> s32 #c_call #foreign libc;
+    // Change the mount properties of the mount or an entire mount tree. If PATH is a relative pathname,
+    // then it is interpreted relative to the directory referred to by the file descriptor dirfd.
+    // Otherwise if DFD is the special value `AT_FDCWD` then PATH is interpreted relative to the current
+    // working directory of the calling process.
+    mount_setattr :: (__dfd: s32, __path: *u8, __flags: u32, __uattr: *mount_attr, __usize: u64) -> s32 #c_call #foreign libc;
+    statvfs_ :: (__file: *u8, __buf: *statvfs) -> s32 #c_call #foreign libc "statvfs";
+    fstatvfs :: (__fildes: s32, __buf: *statvfs) -> s32 #c_call #foreign libc;
+    // Write LENGTH bytes of randomness starting at BUFFER. Return the number of bytes written, or -1 on
+    // error.
+    getrandom :: (__buffer: *void, __length: u64, __flags: u32) -> s64 #c_call #foreign libc;
+
+    semctl :: (__semid: s32, __semnum: s32, __cmd: s32, varargs_0: ..Any) -> s32 #c_call #foreign libc;
+    // Operate on semaphore.
+    semop :: (__semid: s32, __sops: *sembuf, __nsops: u64) -> s32 #c_call #foreign libc;
+    semtimedop :: (__semid: s32, __sops: *sembuf, __nsops: u64, __timeout: *timespec) -> s32 #c_call #foreign libc;
+    shmatt_t :: u64;
+
+    shminfo :: struct {
+        shmmax: u64 #align 8;
+        shmmin: u64;
+        shmmni: u64;
+        shmseg: u64;
+        shmall: u64;
+        __glibc_reserved1: u64;
+        __glibc_reserved2: u64;
+        __glibc_reserved3: u64;
+        __glibc_reserved4: u64;
+    }
+
+    shm_info :: struct {
+        used_ids: s32 #align 8;
+        shm_tot: u64;
+        shm_rss: u64;
+        shm_swp: u64;
+        swap_attempts: u64;
+        swap_successes: u64;
+    }
+
+    shmctl :: (__shmid: s32, __cmd: s32, __buf: *shmid_ds) -> s32 #c_call #foreign libc;
+    // Get shared memory segment.
+    shmget :: (__key: key_t, __size: u64, __shmflg: s32) -> s32 #c_call #foreign libc;
+    msgqnum_t :: u64;
+    msglen_t :: u64;
+
+    // Template for struct to be used as argument for `msgsnd` and `msgrcv`.
+    msgbuf :: struct {
+        mtype: s64 #align 8; // type of received/sent message
+        mtext: [1] u8; // text of the message
+    }
+
+    msgctl :: (__msqid: s32, __cmd: s32, __buf: *msqid_ds) -> s32 #c_call #foreign libc;
+    // Receive message from message queue.
+    //
+    // This function is a cancellation point and therefore not marked with `__THROW`.
+    msgrcv :: (__msqid: s32, __msgp: *void, __msgsz: u64, __msgtyp: s64, __msgflg: s32) -> s64 #c_call #foreign libc;
+    // Send message to message queue.
+    //
+    // This function is a cancellation point and therefore not marked with `__THROW`.
+    msgsnd :: (__msqid: s32, __msgp: *void, __msgsz: u64, __msgflg: s32) -> s32 #c_call #foreign libc;
+    // Set the attribute NAME of the file pointed to by PATH to VALUE (which is SIZE bytes long). Return
+    // 0 on success, -1 for errors.
+    setxattr :: (__path: *u8, __name: *u8, __value: *void, __size: u64, __flags: s32) -> s32 #c_call #foreign libc;
+    // Set the attribute NAME of the file pointed to by PATH to VALUE (which is SIZE bytes long), not
+    // following symlinks for the last pathname component. Return 0 on success, -1 for errors.
+    lsetxattr :: (__path: *u8, __name: *u8, __value: *void, __size: u64, __flags: s32) -> s32 #c_call #foreign libc;
+    // Set the attribute NAME of the file descriptor FD to VALUE (which is SIZE bytes long). Return 0 on
+    // success, -1 for errors.
+    fsetxattr :: (__fd: s32, __name: *u8, __value: *void, __size: u64, __flags: s32) -> s32 #c_call #foreign libc;
+    // Get the attribute NAME of the file pointed to by PATH to VALUE (which is SIZE bytes long). Return
+    // 0 on success, -1 for errors.
+    getxattr :: (__path: *u8, __name: *u8, __value: *void, __size: u64) -> s64 #c_call #foreign libc;
+    // Get the attribute NAME of the file pointed to by PATH to VALUE (which is SIZE bytes long), not
+    // following symlinks for the last pathname component. Return 0 on success, -1 for errors.
+    lgetxattr :: (__path: *u8, __name: *u8, __value: *void, __size: u64) -> s64 #c_call #foreign libc;
+    // Get the attribute NAME of the file descriptor FD to VALUE (which is SIZE bytes long). Return 0 on
+    // success, -1 for errors.
+    fgetxattr :: (__fd: s32, __name: *u8, __value: *void, __size: u64) -> s64 #c_call #foreign libc;
+    // List attributes of the file pointed to by PATH into the user-supplied buffer LIST (which is SIZE
+    // bytes big). Return 0 on success, -1 for errors.
+    listxattr :: (__path: *u8, __list: *u8, __size: u64) -> s64 #c_call #foreign libc;
+    // List attributes of the file pointed to by PATH into the user-supplied buffer LIST (which is SIZE
+    // bytes big), not following symlinks for the last pathname component. Return 0 on success, -1 for
+    // errors.
+    llistxattr :: (__path: *u8, __list: *u8, __size: u64) -> s64 #c_call #foreign libc;
+    // List attributes of the file descriptor FD into the user-supplied buffer LIST (which is SIZE bytes
+    // big). Return 0 on success, -1 for errors.
+    flistxattr :: (__fd: s32, __list: *u8, __size: u64) -> s64 #c_call #foreign libc;
+    // Control process limits according to CMD.
+    ulimit :: (__cmd: s32, varargs_0: ..Any) -> s64 #c_call #foreign libc;
+    // Enqueue read request for given number of bytes and the given priority.
+    aio_read :: (__aiocbp: *aiocb) -> s32 #c_call #foreign librt;
+    // Enqueue write request for given number of bytes and the given priority.
+    aio_write :: (__aiocbp: *aiocb) -> s32 #c_call #foreign librt;
+    // Initiate list of I/O requests.
+    lio_listio :: (__mode: s32, __list: **aiocb, __nent: s32, __sig: *sigevent) -> s32 #c_call #foreign librt;
+    // Retrieve error status associated with AIOCBP.
+    aio_error :: (__aiocbp: *aiocb) -> s32 #c_call #foreign librt;
+    // Return status associated with AIOCBP.
+    aio_return :: (__aiocbp: *aiocb) -> s64 #c_call #foreign librt;
+    // Try to cancel asynchronous I/O requests outstanding against file descriptor FILDES.
+    aio_cancel :: (__fildes: s32, __aiocbp: *aiocb) -> s32 #c_call #foreign librt;
+    // Suspend calling thread until at least one of the asynchronous I/O operations referenced by LIST
+    // has completed.
+    //
+    // This function is a cancellation point and therefore not marked with `__THROW`.
+    aio_suspend :: (__list: **aiocb, __nent: s32, __timeout: *timespec) -> s32 #c_call #foreign librt;
+    // Force all operations associated with file desriptor described by `aio_fildes` member of AIOCBP.
+    aio_fsync :: (__operation: s32, __aiocbp: *aiocb) -> s32 #c_call #foreign librt;
+    aio_return64 :: (__aiocbp: *aiocb64) -> s64 #c_call #foreign librt;
+    // Print message with given CLASSIFICATION, LABEL, SEVERITY, TEXT, ACTION and TAG to console or
+    // standard error.
+    fmtmsg :: (__classification: s64, __label: *u8, __severity: s32, __text: *u8, __action: *u8, __tag: *u8) -> s32 #c_call #foreign libc;
+    sendfile :: (__out_fd: s32, __in_fd: s32, __offset: *s64, __count: u64) -> s64 #c_call #foreign libc;
+    sendfile64 :: (__out_fd: s32, __in_fd: s32, __offset: *s64, __count: u64) -> s64 #c_call #foreign libc;
+    // Return the value associated with an Elf*`_auxv_t` type from the auxv list passed to the program
+    // on startup. If TYPE was not present in the auxv list, returns zero and sets errno to ENOENT.
+    getauxval :: (__type: u64) -> u64 #c_call #foreign libc;
+
+    sysinfo :: struct {
+        uptime: s64 #align 8;
+        loads: [3] u64;
+        totalram: u64;
+        freeram: u64;
+        sharedram: u64;
+        bufferram: u64;
+        totalswap: u64;
+        freeswap: u64;
+        procs: u16;
+        pad: u16;
+        totalhigh: u64;
+        freehigh: u64;
+        mem_unit: u32;
+        _f: [0] u8;
+    }
+
+    // Return number of physical pages of memory in the system.
+    get_phys_pages :: () -> s64 #c_call #foreign libc;
+    // Return number of available physical pages of memory in the system.
+    get_avphys_pages :: () -> s64 #c_call #foreign libc;
+    statfs_ :: (__file: *u8, __buf: *statfs) -> s32 #c_call #foreign libc "statfs";
+    fstatfs :: (__fildes: s32, __buf: *statfs) -> s32 #c_call #foreign libc;
+
+    // Structure describing a mount table entry.
+    mntent :: struct {
+        mnt_fsname: *u8 #align 8; // Device or server for filesystem.
+        mnt_dir: *u8; // Directory mounted on.
+        mnt_type: *u8; // Type of filesystem: ufs, nfs, etc.
+        mnt_opts: *u8; // Comma-separated options for fs.
+        mnt_freq: s32; // Dump frequency (in days).
+        mnt_passno: s32; // Pass number for `fsck`.
+    }
+
+    // structure for MTIOCGET - mag tape get status command
+    mtget :: struct {
+        mt_type: s64 #align 8; // Type of magtape device.
+        // Residual count: (not sure) number of bytes ignored, or number of files not skipped, or number of
+        // records not skipped.
+        mt_resid: s64;
+        mt_dsreg: s64; // Status register.
+        mt_gstat: s64; // Generic (device independent) status.
+        mt_erreg: s64; // Error register.
+        mt_fileno: s32; // Number of current file on tape.
+        mt_blkno: s32; // Current block number.
+    }
+
+    mt_tape_info :: struct {
+        t_type: s64 #align 8; // Device type id (`mt_type`).
+        t_name: *u8; // Descriptive name.
+    }
+
+    // Structure for MTIOCPOS - mag tape get position command.
+    mtpos :: struct {
+        mt_blkno: s64 #align 8; // Current block number.
+    }
+
+    // Structure for MTIOCGETCONFIG/MTIOCSETCONFIG primarily intended as an interim solution for QIC-02
+    // until DDI is fully implemented.
+    mtconfiginfo :: struct {
+        mt_type: s64 #align 8; // Drive type.
+        ifc_type: s64; // Interface card type.
+        irqnr: u16; // IRQ number to use.
+        dmanr: u16; // DMA channel to use.
+        port: u16; // IO port base address.
+        debug: u64; // Debugging flags.
+        __bitfield: u16;
+        /*
+         have_dens: u32; /* 1 bits */
+         have_bsf: u32; /* 1 bits */
+         have_fsr: u32; /* 1 bits */
+         have_bsr: u32; /* 1 bits */
+         have_eod: u32; /* 1 bits */
+         have_seek: u32; /* 1 bits */
+         have_tell: u32; /* 1 bits */
+         have_ras1: u32; /* 1 bits */
+         have_ras2: u32; /* 1 bits */
+         have_ras3: u32; /* 1 bits */
+         have_qfa: u32; /* 1 bits */
+         pad1: u32; /* 5 bits */
+        */
+        reserved: [10] u8;
+    }
+
+    // structure emitted by "gcc -a". This must match struct bb in gcc/libgcc2.c. It is OK for gcc to
+    // declare a longer structure as long as the members below are present.
+    __bb :: struct {
+        zero_word: s64 #align 8;
+        filename: *u8;
+        counts: *s64;
+        ncounts: s64;
+        next: *__bb;
+        addresses: *u64;
+    }
+
+    tostruct :: struct {
+        selfpc: u64 #align 8;
+        count: s64;
+        link: u64;
+    }
+
+    // a raw arc, with pointers to the calling site and the called site and a count.
+    rawarc :: struct {
+        raw_frompc: u64 #align 8;
+        raw_selfpc: u64;
+        raw_count: s64;
+    }
+
+    // The profiling data structures are housed in this structure.
+    gmonparam :: struct {
+        state: s64 #align 8;
+        kcount: *u16;
+        kcountsize: u64;
+        froms: *u64;
+        fromssize: u64;
+        tos: *tostruct;
+        tossize: u64;
+        tolimit: s64;
+        lowpc: u64;
+        highpc: u64;
+        textsize: u64;
+        hashfraction: u64;
+        log_hashfraction: s64;
+    }
+
+    // Set up data structures and start profiling.
+    __monstartup :: (__lowpc: u64, __highpc: u64) -> void #c_call #foreign libc;
+    monstartup :: (__lowpc: u64, __highpc: u64) -> void #c_call #foreign libc;
+    thrd_t :: u64;
+    thrd_sleep :: (__time_point: *timespec, __remaining: *timespec) -> s32 #c_call #foreign libc;
+    mtx_timedlock :: (__mutex: *mtx_t, __time_point: *timespec) -> s32 #c_call #foreign libc;
+    cnd_timedwait :: (__cond: *cnd_t, __mutex: *mtx_t, __time_point: *timespec) -> s32 #c_call #foreign libc;
 }
 
 // Structure describing the system and machine.
@@ -4573,12 +4914,326 @@ fsconfig_command :: enum u32 {
         propagation: u64;
         userns_fd: u64;
     }
+
+    Elf64_Ehdr :: struct {
+        e_ident: [16] u8 #align 4;
+        e_type: Elf64_Half;
+        e_machine: Elf64_Half;
+        e_version: EV;
+        e_entry: Elf64_Addr;
+        e_phoff: Elf64_Off;
+        e_shoff: Elf64_Off;
+        e_flags: Elf64_Word;
+        e_ehsize: Elf64_Half;
+        e_phentsize: Elf64_Half;
+        e_phnum: Elf64_Half;
+        e_shentsize: Elf64_Half;
+        e_shnum: Elf64_Half;
+        e_shstrndx: Elf64_Half;
+    }
+
+    Elf64_Shdr :: struct {
+        sh_name: Elf64_Word #align 4;
+        sh_type: Elf64_Word;
+        sh_flags: Elf64_Xword;
+        sh_addr: Elf64_Addr;
+        sh_offset: Elf64_Off;
+        sh_size: Elf64_Xword;
+        sh_link: Elf64_Word;
+        sh_info: Elf64_Word;
+        sh_addralign: Elf64_Xword;
+        sh_entsize: Elf64_Xword;
+    }
+
+    Elf64_Chdr :: struct {
+        ch_type: Elf64_Word #align 4;
+        ch_reserved: Elf64_Word;
+        ch_size: Elf64_Xword;
+        ch_addralign: Elf64_Xword;
+    }
+
+    Elf64_Sym :: struct {
+        st_name: Elf64_Word #align 4;
+        st_info: u8;
+        st_other: u8;
+        st_shndx: Elf64_Section;
+        st_value: Elf64_Addr;
+        st_size: Elf64_Xword;
+    }
+
+    Elf64_Rel :: struct {
+        r_offset: Elf64_Addr #align 4;
+        r_info: Elf64_Xword;
+    }
+
+    Elf64_Rela :: struct {
+        r_offset: Elf64_Addr #align 4;
+        r_info: Elf64_Xword;
+        r_addend: Elf64_Sxword;
+    }
+
+    Elf64_Phdr :: struct {
+        p_type: Elf64_Word #align 4;
+        p_flags: Elf64_Word;
+        p_offset: Elf64_Off;
+        p_vaddr: Elf64_Addr;
+        p_paddr: Elf64_Addr;
+        p_filesz: Elf64_Xword;
+        p_memsz: Elf64_Xword;
+        p_align: Elf64_Xword;
+    }
+
+    Elf64_Dyn :: struct {
+        d_tag: Elf64_Sxword #align 4;
+        d_un: union {
+            d_val: Elf64_Xword #align 4;
+            d_ptr: Elf64_Addr;
+        };
+    }
+
+    Elf64_auxv_t :: struct {
+        a_type: u64 #align 4;
+        a_un: union {
+            a_val: u64 #align 4;
+        };
+    }
+
+    Elf32_Move :: struct {
+        m_value: Elf32_Xword #align 4;
+        m_info: Elf32_Word;
+        m_poffset: Elf32_Word;
+        m_repeat: Elf32_Half;
+        m_stride: Elf32_Half;
+    }
+
+    Elf64_Move :: struct {
+        m_value: Elf64_Xword #align 4;
+        m_info: Elf64_Xword;
+        m_poffset: Elf64_Xword;
+        m_repeat: Elf64_Half;
+        m_stride: Elf64_Half;
+    }
+
+    if_dqblk :: struct {
+        dqb_bhardlimit: u64 #align 4;
+        dqb_bsoftlimit: u64;
+        dqb_curspace: u64;
+        dqb_ihardlimit: u64;
+        dqb_isoftlimit: u64;
+        dqb_curinodes: u64;
+        dqb_btime: u64;
+        dqb_itime: u64;
+        dqb_valid: u32;
+    }
+
+    if_nextdqblk :: struct {
+        dqb_bhardlimit: u64 #align 4;
+        dqb_bsoftlimit: u64;
+        dqb_curspace: u64;
+        dqb_ihardlimit: u64;
+        dqb_isoftlimit: u64;
+        dqb_curinodes: u64;
+        dqb_btime: u64;
+        dqb_itime: u64;
+        dqb_valid: u32;
+        dqb_id: u32;
+    }
+
+    if_dqinfo :: struct {
+        dqi_bgrace: u64 #align 4;
+        dqi_igrace: u64;
+        dqi_flags: u32;
+        dqi_valid: u32;
+    }
+
+    // Old name for struct [if_dqblk].
+    dqblk :: struct {
+        dqb_bhardlimit: u64 #align 4; // absolute limit on disk quota blocks alloc
+        dqb_bsoftlimit: u64; // preferred limit on disk quota blocks
+        dqb_curspace: u64; // current quota block count
+        dqb_ihardlimit: u64; // maximum # allocated inodes
+        dqb_isoftlimit: u64; // preferred inode limit
+        dqb_curinodes: u64; // current # allocated inodes
+        dqb_btime: u64; // time limit for excessive disk use
+        dqb_itime: u64; // time limit for excessive files
+        dqb_valid: u32; // bitmask of `QIF_*` constants
+    }
+
+    // Old name for struct [if_dqinfo].
+    dqinfo :: struct {
+        dqi_bgrace: u64 #align 4;
+        dqi_igrace: u64;
+        dqi_flags: u32;
+        dqi_valid: u32;
+    }
+
+    cnd_t :: union {
+        __size: [48] u8 #align 4;
+        __align: s64;
+    }
 } else {
     mount_attr :: struct {
         attr_set: u64 #align 8;
         attr_clr: u64;
         propagation: u64;
         userns_fd: u64;
+    }
+
+    Elf64_Ehdr :: struct {
+        e_ident: [16] u8 #align 8;
+        e_type: Elf64_Half;
+        e_machine: Elf64_Half;
+        e_version: EV;
+        e_entry: Elf64_Addr;
+        e_phoff: Elf64_Off;
+        e_shoff: Elf64_Off;
+        e_flags: Elf64_Word;
+        e_ehsize: Elf64_Half;
+        e_phentsize: Elf64_Half;
+        e_phnum: Elf64_Half;
+        e_shentsize: Elf64_Half;
+        e_shnum: Elf64_Half;
+        e_shstrndx: Elf64_Half;
+    }
+
+    Elf64_Shdr :: struct {
+        sh_name: Elf64_Word #align 8;
+        sh_type: Elf64_Word;
+        sh_flags: Elf64_Xword;
+        sh_addr: Elf64_Addr;
+        sh_offset: Elf64_Off;
+        sh_size: Elf64_Xword;
+        sh_link: Elf64_Word;
+        sh_info: Elf64_Word;
+        sh_addralign: Elf64_Xword;
+        sh_entsize: Elf64_Xword;
+    }
+
+    Elf64_Chdr :: struct {
+        ch_type: Elf64_Word #align 8;
+        ch_reserved: Elf64_Word;
+        ch_size: Elf64_Xword;
+        ch_addralign: Elf64_Xword;
+    }
+
+    Elf64_Sym :: struct {
+        st_name: Elf64_Word #align 8;
+        st_info: u8;
+        st_other: u8;
+        st_shndx: Elf64_Section;
+        st_value: Elf64_Addr;
+        st_size: Elf64_Xword;
+    }
+
+    Elf64_Rel :: struct {
+        r_offset: Elf64_Addr #align 8;
+        r_info: Elf64_Xword;
+    }
+
+    Elf64_Rela :: struct {
+        r_offset: Elf64_Addr #align 8;
+        r_info: Elf64_Xword;
+        r_addend: Elf64_Sxword;
+    }
+
+    Elf64_Phdr :: struct {
+        p_type: Elf64_Word #align 8;
+        p_flags: Elf64_Word;
+        p_offset: Elf64_Off;
+        p_vaddr: Elf64_Addr;
+        p_paddr: Elf64_Addr;
+        p_filesz: Elf64_Xword;
+        p_memsz: Elf64_Xword;
+        p_align: Elf64_Xword;
+    }
+
+    Elf64_Dyn :: struct {
+        d_tag: Elf64_Sxword #align 8;
+        d_un: union {
+            d_val: Elf64_Xword #align 8;
+            d_ptr: Elf64_Addr;
+        };
+    }
+
+    Elf64_auxv_t :: struct {
+        a_type: u64 #align 8;
+        a_un: union {
+            a_val: u64 #align 8;
+        };
+    }
+
+    Elf32_Move :: struct {
+        m_value: Elf32_Xword #align 8;
+        m_info: Elf32_Word;
+        m_poffset: Elf32_Word;
+        m_repeat: Elf32_Half;
+        m_stride: Elf32_Half;
+    }
+
+    Elf64_Move :: struct {
+        m_value: Elf64_Xword #align 8;
+        m_info: Elf64_Xword;
+        m_poffset: Elf64_Xword;
+        m_repeat: Elf64_Half;
+        m_stride: Elf64_Half;
+    }
+
+    if_dqblk :: struct {
+        dqb_bhardlimit: u64 #align 8;
+        dqb_bsoftlimit: u64;
+        dqb_curspace: u64;
+        dqb_ihardlimit: u64;
+        dqb_isoftlimit: u64;
+        dqb_curinodes: u64;
+        dqb_btime: u64;
+        dqb_itime: u64;
+        dqb_valid: u32;
+    }
+
+    if_nextdqblk :: struct {
+        dqb_bhardlimit: u64 #align 8;
+        dqb_bsoftlimit: u64;
+        dqb_curspace: u64;
+        dqb_ihardlimit: u64;
+        dqb_isoftlimit: u64;
+        dqb_curinodes: u64;
+        dqb_btime: u64;
+        dqb_itime: u64;
+        dqb_valid: u32;
+        dqb_id: u32;
+    }
+
+    if_dqinfo :: struct {
+        dqi_bgrace: u64 #align 8;
+        dqi_igrace: u64;
+        dqi_flags: u32;
+        dqi_valid: u32;
+    }
+
+    // Old name for struct [if_dqblk].
+    dqblk :: struct {
+        dqb_bhardlimit: u64 #align 8; // absolute limit on disk quota blocks alloc
+        dqb_bsoftlimit: u64; // preferred limit on disk quota blocks
+        dqb_curspace: u64; // current quota block count
+        dqb_ihardlimit: u64; // maximum # allocated inodes
+        dqb_isoftlimit: u64; // preferred inode limit
+        dqb_curinodes: u64; // current # allocated inodes
+        dqb_btime: u64; // time limit for excessive disk use
+        dqb_itime: u64; // time limit for excessive files
+        dqb_valid: u32; // bitmask of `QIF_*` constants
+    }
+
+    // Old name for struct [if_dqinfo].
+    dqinfo :: struct {
+        dqi_bgrace: u64 #align 8;
+        dqi_igrace: u64;
+        dqi_flags: u32;
+        dqi_valid: u32;
+    }
+
+    cnd_t :: union {
+        __size: [48] u8 #align 8;
+        __align: s64;
     }
 }
 
@@ -4648,14 +5303,6 @@ anon_enum_system :: enum_flags u32 {
     UMOUNT_NOFOLLOW :: cast(u32) (8); // Don't follow symlink on umount.
 }
 
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // Mount a filesystem.
-    mount :: (__special_file: *u8, __dir: *u8, __fstype: *u8, __rwflag: u32, __data: *void) -> s32 #c_call #foreign libc;
-} else {
-    // Mount a filesystem.
-    mount :: (__special_file: *u8, __dir: *u8, __fstype: *u8, __rwflag: u64, __data: *void) -> s32 #c_call #foreign libc;
-}
-
 // Unmount a filesystem.
 umount :: (__special_file: *u8) -> s32 #c_call #foreign libc;
 // Unmount a filesystem. Force unmounting if FLAGS is set to [MNT_FORCE].
@@ -4675,86 +5322,8 @@ fsconfig :: (__fd: s32, __cmd: u32, __key: *u8, __value: *void, __aux: s32) -> s
 fspick :: (__dfd: s32, __path: *u8, __flags: u32) -> s32 #c_call #foreign libc;
 // Open the mount point FILENAME in directory DFD using FLAGS.
 open_tree :: (__dfd: s32, __filename: *u8, __flags: u32) -> s32 #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // Change the mount properties of the mount or an entire mount tree. If PATH is a relative pathname,
-    // then it is interpreted relative to the directory referred to by the file descriptor dirfd.
-    // Otherwise if DFD is the special value `AT_FDCWD` then PATH is interpreted relative to the current
-    // working directory of the calling process.
-    mount_setattr :: (__dfd: s32, __path: *u8, __flags: u32, __uattr: *mount_attr, __usize: u32) -> s32 #c_call #foreign libc;
-    statvfs_ :: (__file: *u8, __buf: *statvfs) -> s32 #c_call #foreign libc "statvfs64";
-} else {
-    // Change the mount properties of the mount or an entire mount tree. If PATH is a relative pathname,
-    // then it is interpreted relative to the directory referred to by the file descriptor dirfd.
-    // Otherwise if DFD is the special value `AT_FDCWD` then PATH is interpreted relative to the current
-    // working directory of the calling process.
-    mount_setattr :: (__dfd: s32, __path: *u8, __flags: u32, __uattr: *mount_attr, __usize: u64) -> s32 #c_call #foreign libc;
-    statvfs_ :: (__file: *u8, __buf: *statvfs) -> s32 #c_call #foreign libc "statvfs";
-}
-
 statvfs64_ :: (__file: *u8, __buf: *statvfs64) -> s32 #c_call #foreign libc "statvfs64";
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    fstatvfs :: (__fildes: s32, __buf: *statvfs) -> s32 #c_call #foreign libc "fstatvfs64";
-} else {
-    fstatvfs :: (__fildes: s32, __buf: *statvfs) -> s32 #c_call #foreign libc;
-}
-
 fstatvfs64 :: (__fildes: s32, __buf: *statvfs64) -> s32 #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // Write LENGTH bytes of randomness starting at BUFFER. Return the number of bytes written, or -1 on
-    // error.
-    getrandom :: (__buffer: *void, __length: u32, __flags: u32) -> s32 #c_call #foreign libc;
-
-    ipc_perm :: struct {
-        __key: s32 #align 4;
-        uid: u32;
-        gid: u32;
-        cuid: u32;
-        cgid: u32;
-        mode: u32;
-        __seq: u16;
-        __pad2: u16;
-        __glibc_reserved1: u32;
-        __glibc_reserved2: u32;
-    }
-} else #if ARCHITECTURE == .POWERPC64 {
-    // Write LENGTH bytes of randomness starting at BUFFER. Return the number of bytes written, or -1 on
-    // error.
-    getrandom :: (__buffer: *void, __length: u64, __flags: u32) -> s64 #c_call #foreign libc;
-
-    ipc_perm :: struct {
-        __key: s32 #align 8;
-        uid: u32;
-        gid: u32;
-        cuid: u32;
-        cgid: u32;
-        mode: u32;
-        __seq: u32;
-        __pad1: u32;
-        __glibc_reserved1: u64;
-        __glibc_reserved2: u64;
-    }
-} else {
-    // Write LENGTH bytes of randomness starting at BUFFER. Return the number of bytes written, or -1 on
-    // error.
-    getrandom :: (__buffer: *void, __length: u64, __flags: u32) -> s64 #c_call #foreign libc;
-
-    ipc_perm :: struct {
-        __key: s32 #align 8;
-        uid: u32;
-        gid: u32;
-        cuid: u32;
-        cgid: u32;
-        mode: u32;
-        __seq: u16;
-        __pad2: u16;
-        __glibc_reserved1: u64;
-        __glibc_reserved2: u64;
-    }
-}
-
 ftok :: (__pathname: *u8, __proj_id: s32) -> key_t #c_call #foreign libc;
 
 #if CPU == .X64 {
@@ -4777,26 +5346,8 @@ ftok :: (__pathname: *u8, __proj_id: s32) -> key_t #c_call #foreign libc;
         __glibc_reserved3: u32;
         __glibc_reserved4: u32;
     }
-
-    __semid64_ds :: struct {
-        sem_perm: ipc_perm #align 4;
-        sem_otime: s64;
-        sem_ctime: s64;
-        sem_nsems: u32;
-        __glibc_reserved3: u32;
-        __glibc_reserved4: u32;
-    }
 } else #if ARCHITECTURE == .ARM {
     semid_ds :: struct {
-        sem_perm: ipc_perm #align 8;
-        sem_otime: s64;
-        sem_ctime: s64;
-        sem_nsems: u32;
-        __glibc_reserved3: u32;
-        __glibc_reserved4: u32;
-    }
-
-    __semid64_ds :: struct {
         sem_perm: ipc_perm #align 8;
         sem_otime: s64;
         sem_ctime: s64;
@@ -4815,61 +5366,14 @@ ftok :: (__pathname: *u8, __proj_id: s32) -> key_t #c_call #foreign libc;
     }
 }
 
-seminfo :: struct {
-    semmap: s32 #align 4;
-    semmni: s32;
-    semmns: s32;
-    semmnu: s32;
-    semmsl: s32;
-    semopm: s32;
-    semume: s32;
-    semusz: s32;
-    semvmx: s32;
-    semaem: s32;
-}
-
-// Structure used for argument to `semop` to describe operations.
-sembuf :: struct {
-    sem_num: u16 #align 2; // semaphore number
-    sem_op: s16; // semaphore operation
-    sem_flg: s16; // operation flag
-}
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    semctl :: (__semid: s32, __semnum: s32, __cmd: s32, varargs_0: ..Any) -> s32 #c_call #foreign libc "__semctl64";
-} else {
-    semctl :: (__semid: s32, __semnum: s32, __cmd: s32, varargs_0: ..Any) -> s32 #c_call #foreign libc;
-}
-
-// Get semaphore.
-semget :: (__key: key_t, __nsems: s32, __semflg: s32) -> s32 #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // Operate on semaphore.
-    semop :: (__semid: s32, __sops: *sembuf, __nsops: u32) -> s32 #c_call #foreign libc;
-    semtimedop :: (__semid: s32, __sops: *sembuf, __nsops: u32, __timeout: *timespec) -> s32 #c_call #foreign libc "__semtimedop64";
-} else {
-    // Operate on semaphore.
-    semop :: (__semid: s32, __sops: *sembuf, __nsops: u64) -> s32 #c_call #foreign libc;
-    semtimedop :: (__semid: s32, __sops: *sembuf, __nsops: u64, __timeout: *timespec) -> s32 #c_call #foreign libc;
-}
-
-__getpagesize :: () -> s32 #c_call #foreign libc;
-
 #if ARCHITECTURE == .X86 {
-    shmatt_t :: u32;
-
-    shmid_ds :: struct {
-        shm_perm: ipc_perm #align 4;
-        shm_segsz: u32;
-        shm_atime: s64;
-        shm_dtime: s64;
-        shm_ctime: s64;
-        shm_cpid: s32;
-        shm_lpid: s32;
-        shm_nattch: shmatt_t;
-        __glibc_reserved5: u32;
-        __glibc_reserved6: u32;
+    __semid64_ds :: struct {
+        sem_perm: ipc_perm #align 4;
+        sem_otime: s64;
+        sem_ctime: s64;
+        sem_nsems: u32;
+        __glibc_reserved3: u32;
+        __glibc_reserved4: u32;
     }
 
     __shmid64_ds :: struct {
@@ -4884,174 +5388,6 @@ __getpagesize :: () -> s32 #c_call #foreign libc;
         __glibc_reserved5: u32;
         __glibc_reserved6: u32;
     }
-
-    shminfo :: struct {
-        shmmax: u32 #align 4;
-        shmmin: u32;
-        shmmni: u32;
-        shmseg: u32;
-        shmall: u32;
-        __glibc_reserved1: u32;
-        __glibc_reserved2: u32;
-        __glibc_reserved3: u32;
-        __glibc_reserved4: u32;
-    }
-
-    shm_info :: struct {
-        used_ids: s32 #align 4;
-        shm_tot: u32;
-        shm_rss: u32;
-        shm_swp: u32;
-        swap_attempts: u32;
-        swap_successes: u32;
-    }
-
-    shmctl :: (__shmid: s32, __cmd: s32, __buf: *shmid_ds) -> s32 #c_call #foreign libc "__shmctl64";
-    // Get shared memory segment.
-    shmget :: (__key: key_t, __size: u32, __shmflg: s32) -> s32 #c_call #foreign libc;
-} else #if ARCHITECTURE == .ARM {
-    shmatt_t :: u32;
-
-    shmid_ds :: struct {
-        shm_perm: ipc_perm #align 8;
-        shm_segsz: u32;
-        shm_atime: s64;
-        shm_dtime: s64;
-        shm_ctime: s64;
-        shm_cpid: s32;
-        shm_lpid: s32;
-        shm_nattch: shmatt_t;
-        __glibc_reserved5: u32;
-        __glibc_reserved6: u32;
-    }
-
-    __shmid64_ds :: struct {
-        shm_perm: ipc_perm #align 8;
-        shm_segsz: u32;
-        shm_atime: s64;
-        shm_dtime: s64;
-        shm_ctime: s64;
-        shm_cpid: s32;
-        shm_lpid: s32;
-        shm_nattch: shmatt_t;
-        __glibc_reserved5: u32;
-        __glibc_reserved6: u32;
-    }
-
-    shminfo :: struct {
-        shmmax: u32 #align 4;
-        shmmin: u32;
-        shmmni: u32;
-        shmseg: u32;
-        shmall: u32;
-        __glibc_reserved1: u32;
-        __glibc_reserved2: u32;
-        __glibc_reserved3: u32;
-        __glibc_reserved4: u32;
-    }
-
-    shm_info :: struct {
-        used_ids: s32 #align 4;
-        shm_tot: u32;
-        shm_rss: u32;
-        shm_swp: u32;
-        swap_attempts: u32;
-        swap_successes: u32;
-    }
-
-    shmctl :: (__shmid: s32, __cmd: s32, __buf: *shmid_ds) -> s32 #c_call #foreign libc "__shmctl64";
-    // Get shared memory segment.
-    shmget :: (__key: key_t, __size: u32, __shmflg: s32) -> s32 #c_call #foreign libc;
-} else #if ARCHITECTURE == .POWERPC64 {
-    shmatt_t :: u64;
-
-    shmid_ds :: struct {
-        shm_perm: ipc_perm #align 8;
-        shm_atime: s64;
-        shm_dtime: s64;
-        shm_ctime: s64;
-        shm_segsz: u64;
-        shm_cpid: s32;
-        shm_lpid: s32;
-        shm_nattch: shmatt_t;
-        __glibc_reserved5: u64;
-        __glibc_reserved6: u64;
-    }
-
-    shminfo :: struct {
-        shmmax: u64 #align 8;
-        shmmin: u64;
-        shmmni: u64;
-        shmseg: u64;
-        shmall: u64;
-        __glibc_reserved1: u64;
-        __glibc_reserved2: u64;
-        __glibc_reserved3: u64;
-        __glibc_reserved4: u64;
-    }
-
-    shm_info :: struct {
-        used_ids: s32 #align 8;
-        shm_tot: u64;
-        shm_rss: u64;
-        shm_swp: u64;
-        swap_attempts: u64;
-        swap_successes: u64;
-    }
-
-    shmctl :: (__shmid: s32, __cmd: s32, __buf: *shmid_ds) -> s32 #c_call #foreign libc;
-    // Get shared memory segment.
-    shmget :: (__key: key_t, __size: u64, __shmflg: s32) -> s32 #c_call #foreign libc;
-} else {
-    shmatt_t :: u64;
-
-    shmid_ds :: struct {
-        shm_perm: ipc_perm #align 8;
-        shm_segsz: u64;
-        shm_atime: s64;
-        shm_dtime: s64;
-        shm_ctime: s64;
-        shm_cpid: s32;
-        shm_lpid: s32;
-        shm_nattch: shmatt_t;
-        __glibc_reserved5: u64;
-        __glibc_reserved6: u64;
-    }
-
-    shminfo :: struct {
-        shmmax: u64 #align 8;
-        shmmin: u64;
-        shmmni: u64;
-        shmseg: u64;
-        shmall: u64;
-        __glibc_reserved1: u64;
-        __glibc_reserved2: u64;
-        __glibc_reserved3: u64;
-        __glibc_reserved4: u64;
-    }
-
-    shm_info :: struct {
-        used_ids: s32 #align 8;
-        shm_tot: u64;
-        shm_rss: u64;
-        shm_swp: u64;
-        swap_attempts: u64;
-        swap_successes: u64;
-    }
-
-    shmctl :: (__shmid: s32, __cmd: s32, __buf: *shmid_ds) -> s32 #c_call #foreign libc;
-    // Get shared memory segment.
-    shmget :: (__key: key_t, __size: u64, __shmflg: s32) -> s32 #c_call #foreign libc;
-}
-
-// Attach shared memory segment.
-shmat :: (__shmid: s32, __shmaddr: *void, __shmflg: s32) -> *void #c_call #foreign libc;
-// Detach shared memory segment.
-shmdt :: (__shmaddr: *void) -> s32 #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 {
-    msgqnum_t :: u32;
-    msglen_t :: u32;
 
     msqid_ds :: struct {
         msg_perm: ipc_perm #align 4;
@@ -5080,9 +5416,63 @@ shmdt :: (__shmaddr: *void) -> s32 #c_call #foreign libc;
         __glibc_reserved4: u32;
         __glibc_reserved5: u32;
     }
+
+    // Asynchronous I/O control block.
+    aiocb :: struct {
+        aio_fildes: s32 #align 4; // File descriptor.
+        aio_lio_opcode: s32; // Operation to be performed.
+        aio_reqprio: s32; // Request priority offset.
+        aio_buf: *void; // Location of buffer.
+        aio_nbytes: u32; // Length of transfer.
+        aio_sigevent: sigevent; // Signal number and value.
+        // Internal members.
+        __next_prio: *aiocb;
+        __abs_prio: s32;
+        __policy: s32;
+        __error_code: s32;
+        __return_value: s32;
+        aio_offset: s64; // File offset.
+        __glibc_reserved: [32] u8;
+    }
+
+    aiocb64 :: struct {
+        aio_fildes: s32 #align 4; // File descriptor.
+        aio_lio_opcode: s32; // Operation to be performed.
+        aio_reqprio: s32; // Request priority offset.
+        aio_buf: *void; // Location of buffer.
+        aio_nbytes: u32; // Length of transfer.
+        aio_sigevent: sigevent; // Signal number and value.
+        // Internal members.
+        __next_prio: *aiocb;
+        __abs_prio: s32;
+        __policy: s32;
+        __error_code: s32;
+        __return_value: s32;
+        aio_offset: s64; // File offset.
+        __glibc_reserved: [32] u8;
+    }
 } else #if ARCHITECTURE == .ARM {
-    msgqnum_t :: u32;
-    msglen_t :: u32;
+    __semid64_ds :: struct {
+        sem_perm: ipc_perm #align 8;
+        sem_otime: s64;
+        sem_ctime: s64;
+        sem_nsems: u32;
+        __glibc_reserved3: u32;
+        __glibc_reserved4: u32;
+    }
+
+    __shmid64_ds :: struct {
+        shm_perm: ipc_perm #align 8;
+        shm_segsz: u32;
+        shm_atime: s64;
+        shm_dtime: s64;
+        shm_ctime: s64;
+        shm_cpid: s32;
+        shm_lpid: s32;
+        shm_nattch: shmatt_t;
+        __glibc_reserved5: u32;
+        __glibc_reserved6: u32;
+    }
 
     msqid_ds :: struct {
         msg_perm: ipc_perm #align 8;
@@ -5111,10 +5501,42 @@ shmdt :: (__shmaddr: *void) -> s32 #c_call #foreign libc;
         __glibc_reserved4: u32;
         __glibc_reserved5: u32;
     }
-} else {
-    msgqnum_t :: u64;
-    msglen_t :: u64;
 
+    // Asynchronous I/O control block.
+    aiocb :: struct {
+        aio_fildes: s32 #align 8; // File descriptor.
+        aio_lio_opcode: s32; // Operation to be performed.
+        aio_reqprio: s32; // Request priority offset.
+        aio_buf: *void; // Location of buffer.
+        aio_nbytes: u32; // Length of transfer.
+        aio_sigevent: sigevent; // Signal number and value.
+        // Internal members.
+        __next_prio: *aiocb;
+        __abs_prio: s32;
+        __policy: s32;
+        __error_code: s32;
+        __return_value: s32;
+        aio_offset: s64; // File offset.
+        __glibc_reserved: [32] u8;
+    }
+
+    aiocb64 :: struct {
+        aio_fildes: s32 #align 8; // File descriptor.
+        aio_lio_opcode: s32; // Operation to be performed.
+        aio_reqprio: s32; // Request priority offset.
+        aio_buf: *void; // Location of buffer.
+        aio_nbytes: u32; // Length of transfer.
+        aio_sigevent: sigevent; // Signal number and value.
+        // Internal members.
+        __next_prio: *aiocb;
+        __abs_prio: s32;
+        __policy: s32;
+        __error_code: s32;
+        __return_value: s32;
+        aio_offset: s64; // File offset.
+        __glibc_reserved: [32] u8;
+    }
+} else {
     msqid_ds :: struct {
         msg_perm: ipc_perm #align 8;
         msg_stime: s64;
@@ -5128,260 +5550,7 @@ shmdt :: (__shmaddr: *void) -> s32 #c_call #foreign libc;
         __glibc_reserved4: u64;
         __glibc_reserved5: u64;
     }
-}
 
-msginfo :: struct {
-    msgpool: s32 #align 4;
-    msgmap: s32;
-    msgmax: s32;
-    msgmnb: s32;
-    msgmni: s32;
-    msgssz: s32;
-    msgtql: s32;
-    msgseg: u16;
-}
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // Template for struct to be used as argument for `msgsnd` and `msgrcv`.
-    msgbuf :: struct {
-        mtype: s32 #align 4; // type of received/sent message
-        mtext: [1] u8; // text of the message
-    }
-
-    msgctl :: (__msqid: s32, __cmd: s32, __buf: *msqid_ds) -> s32 #c_call #foreign libc "__msgctl64";
-} else {
-    // Template for struct to be used as argument for `msgsnd` and `msgrcv`.
-    msgbuf :: struct {
-        mtype: s64 #align 8; // type of received/sent message
-        mtext: [1] u8; // text of the message
-    }
-
-    msgctl :: (__msqid: s32, __cmd: s32, __buf: *msqid_ds) -> s32 #c_call #foreign libc;
-}
-
-// Get messages queue.
-msgget :: (__key: key_t, __msgflg: s32) -> s32 #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // Receive message from message queue.
-    //
-    // This function is a cancellation point and therefore not marked with `__THROW`.
-    msgrcv :: (__msqid: s32, __msgp: *void, __msgsz: u32, __msgtyp: s32, __msgflg: s32) -> s32 #c_call #foreign libc;
-    // Send message to message queue.
-    //
-    // This function is a cancellation point and therefore not marked with `__THROW`.
-    msgsnd :: (__msqid: s32, __msgp: *void, __msgsz: u32, __msgflg: s32) -> s32 #c_call #foreign libc;
-} else {
-    // Receive message from message queue.
-    //
-    // This function is a cancellation point and therefore not marked with `__THROW`.
-    msgrcv :: (__msqid: s32, __msgp: *void, __msgsz: u64, __msgtyp: s64, __msgflg: s32) -> s64 #c_call #foreign libc;
-    // Send message to message queue.
-    //
-    // This function is a cancellation point and therefore not marked with `__THROW`.
-    msgsnd :: (__msqid: s32, __msgp: *void, __msgsz: u64, __msgflg: s32) -> s32 #c_call #foreign libc;
-}
-
-// This prints an "Assertion failed" message and aborts.
-__assert_fail :: (__assertion: *u8, __file: *u8, __line: u32, __function: *u8) -> void #c_call #foreign libc;
-// Likewise, but prints the error text for ERRNUM.
-__assert_perror_fail :: (__errnum: s32, __file: *u8, __line: u32, __function: *u8) -> void #c_call #foreign libc;
-// The following is not at all used here but needed for standard compliance.
-__assert :: (__assertion: *u8, __file: *u8, __line: s32) -> void #c_call #foreign libc;
-
-XATTR :: enum u32 {
-    CREATE :: cast(u32) (1); // set value, fail if attr already exists.
-    XATTR_CREATE :: CREATE;
-    REPLACE :: cast(u32) (2); // set value, fail if attr does not exist.
-    XATTR_REPLACE :: REPLACE;
-}
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // Set the attribute NAME of the file pointed to by PATH to VALUE (which is SIZE bytes long). Return
-    // 0 on success, -1 for errors.
-    setxattr :: (__path: *u8, __name: *u8, __value: *void, __size: u32, __flags: s32) -> s32 #c_call #foreign libc;
-    // Set the attribute NAME of the file pointed to by PATH to VALUE (which is SIZE bytes long), not
-    // following symlinks for the last pathname component. Return 0 on success, -1 for errors.
-    lsetxattr :: (__path: *u8, __name: *u8, __value: *void, __size: u32, __flags: s32) -> s32 #c_call #foreign libc;
-    // Set the attribute NAME of the file descriptor FD to VALUE (which is SIZE bytes long). Return 0 on
-    // success, -1 for errors.
-    fsetxattr :: (__fd: s32, __name: *u8, __value: *void, __size: u32, __flags: s32) -> s32 #c_call #foreign libc;
-    // Get the attribute NAME of the file pointed to by PATH to VALUE (which is SIZE bytes long). Return
-    // 0 on success, -1 for errors.
-    getxattr :: (__path: *u8, __name: *u8, __value: *void, __size: u32) -> s32 #c_call #foreign libc;
-    // Get the attribute NAME of the file pointed to by PATH to VALUE (which is SIZE bytes long), not
-    // following symlinks for the last pathname component. Return 0 on success, -1 for errors.
-    lgetxattr :: (__path: *u8, __name: *u8, __value: *void, __size: u32) -> s32 #c_call #foreign libc;
-    // Get the attribute NAME of the file descriptor FD to VALUE (which is SIZE bytes long). Return 0 on
-    // success, -1 for errors.
-    fgetxattr :: (__fd: s32, __name: *u8, __value: *void, __size: u32) -> s32 #c_call #foreign libc;
-    // List attributes of the file pointed to by PATH into the user-supplied buffer LIST (which is SIZE
-    // bytes big). Return 0 on success, -1 for errors.
-    listxattr :: (__path: *u8, __list: *u8, __size: u32) -> s32 #c_call #foreign libc;
-    // List attributes of the file pointed to by PATH into the user-supplied buffer LIST (which is SIZE
-    // bytes big), not following symlinks for the last pathname component. Return 0 on success, -1 for
-    // errors.
-    llistxattr :: (__path: *u8, __list: *u8, __size: u32) -> s32 #c_call #foreign libc;
-    // List attributes of the file descriptor FD into the user-supplied buffer LIST (which is SIZE bytes
-    // big). Return 0 on success, -1 for errors.
-    flistxattr :: (__fd: s32, __list: *u8, __size: u32) -> s32 #c_call #foreign libc;
-} else {
-    // Set the attribute NAME of the file pointed to by PATH to VALUE (which is SIZE bytes long). Return
-    // 0 on success, -1 for errors.
-    setxattr :: (__path: *u8, __name: *u8, __value: *void, __size: u64, __flags: s32) -> s32 #c_call #foreign libc;
-    // Set the attribute NAME of the file pointed to by PATH to VALUE (which is SIZE bytes long), not
-    // following symlinks for the last pathname component. Return 0 on success, -1 for errors.
-    lsetxattr :: (__path: *u8, __name: *u8, __value: *void, __size: u64, __flags: s32) -> s32 #c_call #foreign libc;
-    // Set the attribute NAME of the file descriptor FD to VALUE (which is SIZE bytes long). Return 0 on
-    // success, -1 for errors.
-    fsetxattr :: (__fd: s32, __name: *u8, __value: *void, __size: u64, __flags: s32) -> s32 #c_call #foreign libc;
-    // Get the attribute NAME of the file pointed to by PATH to VALUE (which is SIZE bytes long). Return
-    // 0 on success, -1 for errors.
-    getxattr :: (__path: *u8, __name: *u8, __value: *void, __size: u64) -> s64 #c_call #foreign libc;
-    // Get the attribute NAME of the file pointed to by PATH to VALUE (which is SIZE bytes long), not
-    // following symlinks for the last pathname component. Return 0 on success, -1 for errors.
-    lgetxattr :: (__path: *u8, __name: *u8, __value: *void, __size: u64) -> s64 #c_call #foreign libc;
-    // Get the attribute NAME of the file descriptor FD to VALUE (which is SIZE bytes long). Return 0 on
-    // success, -1 for errors.
-    fgetxattr :: (__fd: s32, __name: *u8, __value: *void, __size: u64) -> s64 #c_call #foreign libc;
-    // List attributes of the file pointed to by PATH into the user-supplied buffer LIST (which is SIZE
-    // bytes big). Return 0 on success, -1 for errors.
-    listxattr :: (__path: *u8, __list: *u8, __size: u64) -> s64 #c_call #foreign libc;
-    // List attributes of the file pointed to by PATH into the user-supplied buffer LIST (which is SIZE
-    // bytes big), not following symlinks for the last pathname component. Return 0 on success, -1 for
-    // errors.
-    llistxattr :: (__path: *u8, __list: *u8, __size: u64) -> s64 #c_call #foreign libc;
-    // List attributes of the file descriptor FD into the user-supplied buffer LIST (which is SIZE bytes
-    // big). Return 0 on success, -1 for errors.
-    flistxattr :: (__fd: s32, __list: *u8, __size: u64) -> s64 #c_call #foreign libc;
-}
-
-// Remove the attribute NAME from the file pointed to by PATH. Return 0 on success, -1 for errors.
-removexattr :: (__path: *u8, __name: *u8) -> s32 #c_call #foreign libc;
-// Remove the attribute NAME from the file pointed to by PATH, not following symlinks for the last
-// pathname component. Return 0 on success, -1 for errors.
-lremovexattr :: (__path: *u8, __name: *u8) -> s32 #c_call #foreign libc;
-// Remove the attribute NAME from the file descriptor FD. Return 0 on success, -1 for errors.
-fremovexattr :: (__fd: s32, __name: *u8) -> s32 #c_call #foreign libc;
-// Reboot or halt the system.
-reboot :: (__howto: s32) -> s32 #c_call #foreign libc;
-closelog :: () -> void #c_call #foreign libc;
-openlog :: (__ident: *u8, __option: s32, __facility: s32) -> void #c_call #foreign libc;
-setlogmask :: (__mask: s32) -> s32 #c_call #foreign libc;
-syslog :: (__pri: s32, __fmt: *u8, varargs_0: ..Any) -> void #c_call #foreign libc;
-
-// Constants used as the first parameter for `ulimit`. They denote limits which can be set or
-// retrieved using this function.
-anon_enum_1_system :: enum u32 {
-    // Return limit on the size of a file, in units of 512 bytes.
-    UL_GETFSIZE :: cast(u32) (1);
-    // Set limit on the size of a file to second argument.
-    UL_SETFSIZE :: cast(u32) (2);
-    // Return the maximum possible address of the data segment.
-    UL_GETMAXBRK :: cast(u32) (3);
-    __UL_GETMAXBRK :: UL_GETMAXBRK;
-    // Return the maximum number of files that the calling process can open.
-    UL_GETOPENMAX :: cast(u32) (4);
-    __UL_GETOPENMAX :: UL_GETOPENMAX;
-}
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // Control process limits according to CMD.
-    ulimit :: (__cmd: s32, varargs_0: ..Any) -> s32 #c_call #foreign libc;
-} else {
-    // Control process limits according to CMD.
-    ulimit :: (__cmd: s32, varargs_0: ..Any) -> s64 #c_call #foreign libc;
-}
-
-// Print "program: ", FORMAT, ": ", the standard error string for errno, and a newline, on stderr.
-warn :: (__format: *u8, varargs_0: ..Any) -> void #c_call #foreign libc;
-// Likewise, but without ": " and the standard error string.
-warnx :: (__format: *u8, varargs_0: ..Any) -> void #c_call #foreign libc;
-// Likewise, and then exit with STATUS.
-err :: (__status: s32, __format: *u8, varargs_0: ..Any) -> void #c_call #foreign libc;
-errx :: (__status: s32, __format: *u8, varargs_0: ..Any) -> void #c_call #foreign libc;
-
-ar_hdr :: struct {
-    ar_name: [16] u8 #align 1; // Member file name, sometimes / terminated.
-    ar_date: [12] u8; // File date, decimal seconds since Epoch.
-    ar_uid: [6] u8; // User and group IDs, in ASCII decimal.
-    ar_gid: [6] u8; // User and group IDs, in ASCII decimal.
-    ar_mode: [8] u8; // File mode, in ASCII octal.
-    ar_size: [10] u8; // File size, in ASCII decimal.
-    ar_fmag: [2] u8; // Always contains ARFMAG.
-}
-
-#if ARCHITECTURE == .X86 {
-    // Asynchronous I/O control block.
-    aiocb :: struct {
-        aio_fildes: s32 #align 4; // File descriptor.
-        aio_lio_opcode: s32; // Operation to be performed.
-        aio_reqprio: s32; // Request priority offset.
-        aio_buf: *void; // Location of buffer.
-        aio_nbytes: u32; // Length of transfer.
-        aio_sigevent: sigevent; // Signal number and value.
-        // Internal members.
-        __next_prio: *aiocb;
-        __abs_prio: s32;
-        __policy: s32;
-        __error_code: s32;
-        __return_value: s32;
-        aio_offset: s64; // File offset.
-        __glibc_reserved: [32] u8;
-    }
-
-    aiocb64 :: struct {
-        aio_fildes: s32 #align 4; // File descriptor.
-        aio_lio_opcode: s32; // Operation to be performed.
-        aio_reqprio: s32; // Request priority offset.
-        aio_buf: *void; // Location of buffer.
-        aio_nbytes: u32; // Length of transfer.
-        aio_sigevent: sigevent; // Signal number and value.
-        // Internal members.
-        __next_prio: *aiocb;
-        __abs_prio: s32;
-        __policy: s32;
-        __error_code: s32;
-        __return_value: s32;
-        aio_offset: s64; // File offset.
-        __glibc_reserved: [32] u8;
-    }
-} else #if ARCHITECTURE == .ARM {
-    // Asynchronous I/O control block.
-    aiocb :: struct {
-        aio_fildes: s32 #align 8; // File descriptor.
-        aio_lio_opcode: s32; // Operation to be performed.
-        aio_reqprio: s32; // Request priority offset.
-        aio_buf: *void; // Location of buffer.
-        aio_nbytes: u32; // Length of transfer.
-        aio_sigevent: sigevent; // Signal number and value.
-        // Internal members.
-        __next_prio: *aiocb;
-        __abs_prio: s32;
-        __policy: s32;
-        __error_code: s32;
-        __return_value: s32;
-        aio_offset: s64; // File offset.
-        __glibc_reserved: [32] u8;
-    }
-
-    aiocb64 :: struct {
-        aio_fildes: s32 #align 8; // File descriptor.
-        aio_lio_opcode: s32; // Operation to be performed.
-        aio_reqprio: s32; // Request priority offset.
-        aio_buf: *void; // Location of buffer.
-        aio_nbytes: u32; // Length of transfer.
-        aio_sigevent: sigevent; // Signal number and value.
-        // Internal members.
-        __next_prio: *aiocb;
-        __abs_prio: s32;
-        __policy: s32;
-        __error_code: s32;
-        __return_value: s32;
-        aio_offset: s64; // File offset.
-        __glibc_reserved: [32] u8;
-    }
-} else {
     // Asynchronous I/O control block.
     aiocb :: struct {
         aio_fildes: s32 #align 8; // File descriptor.
@@ -5417,6 +5586,163 @@ ar_hdr :: struct {
         aio_offset: s64; // File offset.
         __glibc_reserved: [32] u8;
     }
+}
+
+seminfo :: struct {
+    semmap: s32 #align 4;
+    semmni: s32;
+    semmns: s32;
+    semmnu: s32;
+    semmsl: s32;
+    semopm: s32;
+    semume: s32;
+    semusz: s32;
+    semvmx: s32;
+    semaem: s32;
+}
+
+// Structure used for argument to `semop` to describe operations.
+sembuf :: struct {
+    sem_num: u16 #align 2; // semaphore number
+    sem_op: s16; // semaphore operation
+    sem_flg: s16; // operation flag
+}
+
+// Get semaphore.
+semget :: (__key: key_t, __nsems: s32, __semflg: s32) -> s32 #c_call #foreign libc;
+__getpagesize :: () -> s32 #c_call #foreign libc;
+
+#if ARCHITECTURE == .X86 {
+    shmid_ds :: struct {
+        shm_perm: ipc_perm #align 4;
+        shm_segsz: u32;
+        shm_atime: s64;
+        shm_dtime: s64;
+        shm_ctime: s64;
+        shm_cpid: s32;
+        shm_lpid: s32;
+        shm_nattch: shmatt_t;
+        __glibc_reserved5: u32;
+        __glibc_reserved6: u32;
+    }
+} else #if ARCHITECTURE == .ARM {
+    shmid_ds :: struct {
+        shm_perm: ipc_perm #align 8;
+        shm_segsz: u32;
+        shm_atime: s64;
+        shm_dtime: s64;
+        shm_ctime: s64;
+        shm_cpid: s32;
+        shm_lpid: s32;
+        shm_nattch: shmatt_t;
+        __glibc_reserved5: u32;
+        __glibc_reserved6: u32;
+    }
+} else #if ARCHITECTURE == .POWERPC64 {
+    shmid_ds :: struct {
+        shm_perm: ipc_perm #align 8;
+        shm_atime: s64;
+        shm_dtime: s64;
+        shm_ctime: s64;
+        shm_segsz: u64;
+        shm_cpid: s32;
+        shm_lpid: s32;
+        shm_nattch: shmatt_t;
+        __glibc_reserved5: u64;
+        __glibc_reserved6: u64;
+    }
+} else {
+    shmid_ds :: struct {
+        shm_perm: ipc_perm #align 8;
+        shm_segsz: u64;
+        shm_atime: s64;
+        shm_dtime: s64;
+        shm_ctime: s64;
+        shm_cpid: s32;
+        shm_lpid: s32;
+        shm_nattch: shmatt_t;
+        __glibc_reserved5: u64;
+        __glibc_reserved6: u64;
+    }
+}
+
+// Attach shared memory segment.
+shmat :: (__shmid: s32, __shmaddr: *void, __shmflg: s32) -> *void #c_call #foreign libc;
+// Detach shared memory segment.
+shmdt :: (__shmaddr: *void) -> s32 #c_call #foreign libc;
+
+msginfo :: struct {
+    msgpool: s32 #align 4;
+    msgmap: s32;
+    msgmax: s32;
+    msgmnb: s32;
+    msgmni: s32;
+    msgssz: s32;
+    msgtql: s32;
+    msgseg: u16;
+}
+
+// Get messages queue.
+msgget :: (__key: key_t, __msgflg: s32) -> s32 #c_call #foreign libc;
+// This prints an "Assertion failed" message and aborts.
+__assert_fail :: (__assertion: *u8, __file: *u8, __line: u32, __function: *u8) -> void #c_call #foreign libc;
+// Likewise, but prints the error text for ERRNUM.
+__assert_perror_fail :: (__errnum: s32, __file: *u8, __line: u32, __function: *u8) -> void #c_call #foreign libc;
+// The following is not at all used here but needed for standard compliance.
+__assert :: (__assertion: *u8, __file: *u8, __line: s32) -> void #c_call #foreign libc;
+
+XATTR :: enum u32 {
+    CREATE :: cast(u32) (1); // set value, fail if attr already exists.
+    XATTR_CREATE :: CREATE;
+    REPLACE :: cast(u32) (2); // set value, fail if attr does not exist.
+    XATTR_REPLACE :: REPLACE;
+}
+
+// Remove the attribute NAME from the file pointed to by PATH. Return 0 on success, -1 for errors.
+removexattr :: (__path: *u8, __name: *u8) -> s32 #c_call #foreign libc;
+// Remove the attribute NAME from the file pointed to by PATH, not following symlinks for the last
+// pathname component. Return 0 on success, -1 for errors.
+lremovexattr :: (__path: *u8, __name: *u8) -> s32 #c_call #foreign libc;
+// Remove the attribute NAME from the file descriptor FD. Return 0 on success, -1 for errors.
+fremovexattr :: (__fd: s32, __name: *u8) -> s32 #c_call #foreign libc;
+// Reboot or halt the system.
+reboot :: (__howto: s32) -> s32 #c_call #foreign libc;
+closelog :: () -> void #c_call #foreign libc;
+openlog :: (__ident: *u8, __option: s32, __facility: s32) -> void #c_call #foreign libc;
+setlogmask :: (__mask: s32) -> s32 #c_call #foreign libc;
+syslog :: (__pri: s32, __fmt: *u8, varargs_0: ..Any) -> void #c_call #foreign libc;
+
+// Constants used as the first parameter for `ulimit`. They denote limits which can be set or
+// retrieved using this function.
+anon_enum_1_system :: enum u32 {
+    // Return limit on the size of a file, in units of 512 bytes.
+    UL_GETFSIZE :: cast(u32) (1);
+    // Set limit on the size of a file to second argument.
+    UL_SETFSIZE :: cast(u32) (2);
+    // Return the maximum possible address of the data segment.
+    UL_GETMAXBRK :: cast(u32) (3);
+    __UL_GETMAXBRK :: UL_GETMAXBRK;
+    // Return the maximum number of files that the calling process can open.
+    UL_GETOPENMAX :: cast(u32) (4);
+    __UL_GETOPENMAX :: UL_GETOPENMAX;
+}
+
+// Print "program: ", FORMAT, ": ", the standard error string for errno, and a newline, on stderr.
+warn :: (__format: *u8, varargs_0: ..Any) -> void #c_call #foreign libc;
+// Likewise, but without ": " and the standard error string.
+warnx :: (__format: *u8, varargs_0: ..Any) -> void #c_call #foreign libc;
+// Likewise, and then exit with STATUS.
+err :: (__status: s32, __format: *u8, varargs_0: ..Any) -> void #c_call #foreign libc;
+errx :: (__status: s32, __format: *u8, varargs_0: ..Any) -> void #c_call #foreign libc;
+
+ar_hdr :: struct {
+    ar_name: [16] u8 #align 1; // Member file name, sometimes / terminated.
+    ar_date: [12] u8; // File date, decimal seconds since Epoch.
+    ar_uid: [6] u8; // User and group IDs, in ASCII decimal.
+    ar_gid: [6] u8; // User and group IDs, in ASCII decimal.
+    ar_mode: [8] u8; // File mode, in ASCII octal.
+    ar_size: [10] u8; // File size, in ASCII decimal.
+    ar_fmag: [2] u8; // Always contains ARFMAG.
 }
 
 // To optimize the implementation one can use the following struct.
@@ -5461,49 +5787,10 @@ LIO_1 :: enum u32 {
 }
 
 aio_init :: (__init: *aioinit) -> void #c_call #foreign librt;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    aio_read :: (__aiocbp: *aiocb) -> s32 #c_call #foreign librt "aio_read64";
-    aio_write :: (__aiocbp: *aiocb) -> s32 #c_call #foreign librt "aio_write64";
-    lio_listio :: (__mode: s32, __list: **aiocb, __nent: s32, __sig: *sigevent) -> s32 #c_call #foreign librt "lio_listio64";
-    aio_error :: (__aiocbp: *aiocb) -> s32 #c_call #foreign librt "aio_error64";
-    aio_return :: (__aiocbp: *aiocb) -> s32 #c_call #foreign librt "aio_return64";
-    aio_cancel :: (__fildes: s32, __aiocbp: *aiocb) -> s32 #c_call #foreign librt "aio_cancel64";
-    aio_suspend :: (__list: **aiocb, __nent: s32, __timeout: *timespec) -> s32 #c_call #foreign librt "__aio_suspend_time64";
-    aio_fsync :: (__operation: s32, __aiocbp: *aiocb) -> s32 #c_call #foreign librt "aio_fsync64";
-} else {
-    // Enqueue read request for given number of bytes and the given priority.
-    aio_read :: (__aiocbp: *aiocb) -> s32 #c_call #foreign librt;
-    // Enqueue write request for given number of bytes and the given priority.
-    aio_write :: (__aiocbp: *aiocb) -> s32 #c_call #foreign librt;
-    // Initiate list of I/O requests.
-    lio_listio :: (__mode: s32, __list: **aiocb, __nent: s32, __sig: *sigevent) -> s32 #c_call #foreign librt;
-    // Retrieve error status associated with AIOCBP.
-    aio_error :: (__aiocbp: *aiocb) -> s32 #c_call #foreign librt;
-    // Return status associated with AIOCBP.
-    aio_return :: (__aiocbp: *aiocb) -> s64 #c_call #foreign librt;
-    // Try to cancel asynchronous I/O requests outstanding against file descriptor FILDES.
-    aio_cancel :: (__fildes: s32, __aiocbp: *aiocb) -> s32 #c_call #foreign librt;
-    // Suspend calling thread until at least one of the asynchronous I/O operations referenced by LIST
-    // has completed.
-    //
-    // This function is a cancellation point and therefore not marked with `__THROW`.
-    aio_suspend :: (__list: **aiocb, __nent: s32, __timeout: *timespec) -> s32 #c_call #foreign librt;
-    // Force all operations associated with file desriptor described by `aio_fildes` member of AIOCBP.
-    aio_fsync :: (__operation: s32, __aiocbp: *aiocb) -> s32 #c_call #foreign librt;
-}
-
 aio_read64 :: (__aiocbp: *aiocb64) -> s32 #c_call #foreign librt;
 aio_write64 :: (__aiocbp: *aiocb64) -> s32 #c_call #foreign librt;
 lio_listio64 :: (__mode: s32, __list: **aiocb64, __nent: s32, __sig: *sigevent) -> s32 #c_call #foreign librt;
 aio_error64 :: (__aiocbp: *aiocb64) -> s32 #c_call #foreign librt;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    aio_return64 :: (__aiocbp: *aiocb64) -> s32 #c_call #foreign librt;
-} else {
-    aio_return64 :: (__aiocbp: *aiocb64) -> s64 #c_call #foreign librt;
-}
-
 aio_cancel64 :: (__fildes: s32, __aiocbp: *aiocb64) -> s32 #c_call #foreign librt;
 aio_suspend64 :: (__list: **aiocb64, __nent: s32, __timeout: *timespec) -> s32 #c_call #foreign librt;
 aio_fsync64 :: (__operation: s32, __aiocbp: *aiocb64) -> s32 #c_call #foreign librt;
@@ -5559,27 +5846,8 @@ MM_2 :: enum s32 {
     MM_NOCON :: NOCON;
 }
 
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // Print message with given CLASSIFICATION, LABEL, SEVERITY, TEXT, ACTION and TAG to console or
-    // standard error.
-    fmtmsg :: (__classification: s32, __label: *u8, __severity: s32, __text: *u8, __action: *u8, __tag: *u8) -> s32 #c_call #foreign libc;
-} else {
-    // Print message with given CLASSIFICATION, LABEL, SEVERITY, TEXT, ACTION and TAG to console or
-    // standard error.
-    fmtmsg :: (__classification: s64, __label: *u8, __severity: s32, __text: *u8, __action: *u8, __tag: *u8) -> s32 #c_call #foreign libc;
-}
-
 // Add or remove severity level.
 addseverity :: (__severity: s32, __string: *u8) -> s32 #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    sendfile :: (__out_fd: s32, __in_fd: s32, __offset: *s64, __count: u32) -> s32 #c_call #foreign libc "sendfile64";
-    sendfile64 :: (__out_fd: s32, __in_fd: s32, __offset: *s64, __count: u32) -> s32 #c_call #foreign libc;
-} else {
-    sendfile :: (__out_fd: s32, __in_fd: s32, __offset: *s64, __count: u64) -> s64 #c_call #foreign libc;
-    sendfile64 :: (__out_fd: s32, __in_fd: s32, __offset: *s64, __count: u64) -> s64 #c_call #foreign libc;
-}
-
 Elf32_Half :: u16;
 Elf64_Half :: u16;
 Elf32_Word :: u32;
@@ -5616,42 +5884,6 @@ Elf32_Ehdr :: struct {
     e_shstrndx: Elf32_Half;
 }
 
-#if ARCHITECTURE == .X86 {
-    Elf64_Ehdr :: struct {
-        e_ident: [16] u8 #align 4;
-        e_type: Elf64_Half;
-        e_machine: Elf64_Half;
-        e_version: EV;
-        e_entry: Elf64_Addr;
-        e_phoff: Elf64_Off;
-        e_shoff: Elf64_Off;
-        e_flags: Elf64_Word;
-        e_ehsize: Elf64_Half;
-        e_phentsize: Elf64_Half;
-        e_phnum: Elf64_Half;
-        e_shentsize: Elf64_Half;
-        e_shnum: Elf64_Half;
-        e_shstrndx: Elf64_Half;
-    }
-} else {
-    Elf64_Ehdr :: struct {
-        e_ident: [16] u8 #align 8;
-        e_type: Elf64_Half;
-        e_machine: Elf64_Half;
-        e_version: EV;
-        e_entry: Elf64_Addr;
-        e_phoff: Elf64_Off;
-        e_shoff: Elf64_Off;
-        e_flags: Elf64_Word;
-        e_ehsize: Elf64_Half;
-        e_phentsize: Elf64_Half;
-        e_phnum: Elf64_Half;
-        e_shentsize: Elf64_Half;
-        e_shnum: Elf64_Half;
-        e_shstrndx: Elf64_Half;
-    }
-}
-
 Elf32_Shdr :: struct {
     sh_name: Elf32_Word #align 4;
     sh_type: Elf32_Word;
@@ -5665,54 +5897,10 @@ Elf32_Shdr :: struct {
     sh_entsize: Elf32_Word;
 }
 
-#if ARCHITECTURE == .X86 {
-    Elf64_Shdr :: struct {
-        sh_name: Elf64_Word #align 4;
-        sh_type: Elf64_Word;
-        sh_flags: Elf64_Xword;
-        sh_addr: Elf64_Addr;
-        sh_offset: Elf64_Off;
-        sh_size: Elf64_Xword;
-        sh_link: Elf64_Word;
-        sh_info: Elf64_Word;
-        sh_addralign: Elf64_Xword;
-        sh_entsize: Elf64_Xword;
-    }
-} else {
-    Elf64_Shdr :: struct {
-        sh_name: Elf64_Word #align 8;
-        sh_type: Elf64_Word;
-        sh_flags: Elf64_Xword;
-        sh_addr: Elf64_Addr;
-        sh_offset: Elf64_Off;
-        sh_size: Elf64_Xword;
-        sh_link: Elf64_Word;
-        sh_info: Elf64_Word;
-        sh_addralign: Elf64_Xword;
-        sh_entsize: Elf64_Xword;
-    }
-}
-
 Elf32_Chdr :: struct {
     ch_type: Elf32_Word #align 4;
     ch_size: Elf32_Word;
     ch_addralign: Elf32_Word;
-}
-
-#if ARCHITECTURE == .X86 {
-    Elf64_Chdr :: struct {
-        ch_type: Elf64_Word #align 4;
-        ch_reserved: Elf64_Word;
-        ch_size: Elf64_Xword;
-        ch_addralign: Elf64_Xword;
-    }
-} else {
-    Elf64_Chdr :: struct {
-        ch_type: Elf64_Word #align 8;
-        ch_reserved: Elf64_Word;
-        ch_size: Elf64_Xword;
-        ch_addralign: Elf64_Xword;
-    }
 }
 
 Elf32_Sym :: struct {
@@ -5722,26 +5910,6 @@ Elf32_Sym :: struct {
     st_info: u8;
     st_other: u8;
     st_shndx: Elf32_Section;
-}
-
-#if ARCHITECTURE == .X86 {
-    Elf64_Sym :: struct {
-        st_name: Elf64_Word #align 4;
-        st_info: u8;
-        st_other: u8;
-        st_shndx: Elf64_Section;
-        st_value: Elf64_Addr;
-        st_size: Elf64_Xword;
-    }
-} else {
-    Elf64_Sym :: struct {
-        st_name: Elf64_Word #align 8;
-        st_info: u8;
-        st_other: u8;
-        st_shndx: Elf64_Section;
-        st_value: Elf64_Addr;
-        st_size: Elf64_Xword;
-    }
 }
 
 Elf32_Syminfo :: struct {
@@ -5759,36 +5927,10 @@ Elf32_Rel :: struct {
     r_info: Elf32_Word;
 }
 
-#if ARCHITECTURE == .X86 {
-    Elf64_Rel :: struct {
-        r_offset: Elf64_Addr #align 4;
-        r_info: Elf64_Xword;
-    }
-} else {
-    Elf64_Rel :: struct {
-        r_offset: Elf64_Addr #align 8;
-        r_info: Elf64_Xword;
-    }
-}
-
 Elf32_Rela :: struct {
     r_offset: Elf32_Addr #align 4;
     r_info: Elf32_Word;
     r_addend: Elf32_Sword;
-}
-
-#if ARCHITECTURE == .X86 {
-    Elf64_Rela :: struct {
-        r_offset: Elf64_Addr #align 4;
-        r_info: Elf64_Xword;
-        r_addend: Elf64_Sxword;
-    }
-} else {
-    Elf64_Rela :: struct {
-        r_offset: Elf64_Addr #align 8;
-        r_info: Elf64_Xword;
-        r_addend: Elf64_Sxword;
-    }
 }
 
 Elf32_Relr :: Elf32_Word;
@@ -5805,54 +5947,12 @@ Elf32_Phdr :: struct {
     p_align: Elf32_Word;
 }
 
-#if ARCHITECTURE == .X86 {
-    Elf64_Phdr :: struct {
-        p_type: Elf64_Word #align 4;
-        p_flags: Elf64_Word;
-        p_offset: Elf64_Off;
-        p_vaddr: Elf64_Addr;
-        p_paddr: Elf64_Addr;
-        p_filesz: Elf64_Xword;
-        p_memsz: Elf64_Xword;
-        p_align: Elf64_Xword;
-    }
-} else {
-    Elf64_Phdr :: struct {
-        p_type: Elf64_Word #align 8;
-        p_flags: Elf64_Word;
-        p_offset: Elf64_Off;
-        p_vaddr: Elf64_Addr;
-        p_paddr: Elf64_Addr;
-        p_filesz: Elf64_Xword;
-        p_memsz: Elf64_Xword;
-        p_align: Elf64_Xword;
-    }
-}
-
 Elf32_Dyn :: struct {
     d_tag: Elf32_Sword #align 4;
     d_un: union {
         d_val: Elf32_Word #align 4;
         d_ptr: Elf32_Addr;
     };
-}
-
-#if ARCHITECTURE == .X86 {
-    Elf64_Dyn :: struct {
-        d_tag: Elf64_Sxword #align 4;
-        d_un: union {
-            d_val: Elf64_Xword #align 4;
-            d_ptr: Elf64_Addr;
-        };
-    }
-} else {
-    Elf64_Dyn :: struct {
-        d_tag: Elf64_Sxword #align 8;
-        d_un: union {
-            d_val: Elf64_Xword #align 8;
-            d_ptr: Elf64_Addr;
-        };
-    }
 }
 
 Elf32_Verdef :: struct {
@@ -5924,22 +6024,6 @@ Elf32_auxv_t :: struct {
     };
 }
 
-#if ARCHITECTURE == .X86 {
-    Elf64_auxv_t :: struct {
-        a_type: u64 #align 4;
-        a_un: union {
-            a_val: u64 #align 4;
-        };
-    }
-} else {
-    Elf64_auxv_t :: struct {
-        a_type: u64 #align 8;
-        a_un: union {
-            a_val: u64 #align 8;
-        };
-    }
-}
-
 Elf32_Nhdr :: struct {
     n_namesz: Elf32_Word #align 4;
     n_descsz: Elf32_Word;
@@ -5950,40 +6034,6 @@ Elf64_Nhdr :: struct {
     n_namesz: Elf64_Word #align 4;
     n_descsz: Elf64_Word;
     n_type: Elf64_Word;
-}
-
-#if ARCHITECTURE == .X86 {
-    Elf32_Move :: struct {
-        m_value: Elf32_Xword #align 4;
-        m_info: Elf32_Word;
-        m_poffset: Elf32_Word;
-        m_repeat: Elf32_Half;
-        m_stride: Elf32_Half;
-    }
-
-    Elf64_Move :: struct {
-        m_value: Elf64_Xword #align 4;
-        m_info: Elf64_Xword;
-        m_poffset: Elf64_Xword;
-        m_repeat: Elf64_Half;
-        m_stride: Elf64_Half;
-    }
-} else {
-    Elf32_Move :: struct {
-        m_value: Elf32_Xword #align 8;
-        m_info: Elf32_Word;
-        m_poffset: Elf32_Word;
-        m_repeat: Elf32_Half;
-        m_stride: Elf32_Half;
-    }
-
-    Elf64_Move :: struct {
-        m_value: Elf64_Xword #align 8;
-        m_info: Elf64_Xword;
-        m_poffset: Elf64_Xword;
-        m_repeat: Elf64_Half;
-        m_stride: Elf64_Half;
-    }
 }
 
 Elf32_gptab :: union {
@@ -6068,107 +6118,19 @@ Val_GNU_MIPS_ABI_FP :: enum u32 {
     Val_GNU_MIPS_ABI_FP_MAX :: MAX;
 }
 
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // Return the value associated with an Elf*`_auxv_t` type from the auxv list passed to the program
-    // on startup. If TYPE was not present in the auxv list, returns zero and sets errno to ENOENT.
-    getauxval :: (__type: u32) -> u32 #c_call #foreign libc;
-
-    sysinfo :: struct {
-        uptime: s32 #align 4;
-        loads: [3] u32;
-        totalram: u32;
-        freeram: u32;
-        sharedram: u32;
-        bufferram: u32;
-        totalswap: u32;
-        freeswap: u32;
-        procs: u16;
-        pad: u16;
-        totalhigh: u32;
-        freehigh: u32;
-        mem_unit: u32;
-        _f: [8] u8;
-    }
-} else {
-    // Return the value associated with an Elf*`_auxv_t` type from the auxv list passed to the program
-    // on startup. If TYPE was not present in the auxv list, returns zero and sets errno to ENOENT.
-    getauxval :: (__type: u64) -> u64 #c_call #foreign libc;
-
-    sysinfo :: struct {
-        uptime: s64 #align 8;
-        loads: [3] u64;
-        totalram: u64;
-        freeram: u64;
-        sharedram: u64;
-        bufferram: u64;
-        totalswap: u64;
-        freeswap: u64;
-        procs: u16;
-        pad: u16;
-        totalhigh: u64;
-        freehigh: u64;
-        mem_unit: u32;
-        _f: [0] u8;
-    }
-}
-
 // Returns information on overall system statistics.
 sysinfo_ :: (__info: *sysinfo) -> s32 #c_call #foreign libc "sysinfo";
 // Return number of configured processors.
 get_nprocs_conf :: () -> s32 #c_call #foreign libc;
 // Return number of available processors.
 get_nprocs :: () -> s32 #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // Return number of physical pages of memory in the system.
-    get_phys_pages :: () -> s32 #c_call #foreign libc;
-    // Return number of available physical pages of memory in the system.
-    get_avphys_pages :: () -> s32 #c_call #foreign libc;
-    statfs_ :: (__file: *u8, __buf: *statfs) -> s32 #c_call #foreign libc "statfs64";
-} else {
-    // Return number of physical pages of memory in the system.
-    get_phys_pages :: () -> s64 #c_call #foreign libc;
-    // Return number of available physical pages of memory in the system.
-    get_avphys_pages :: () -> s64 #c_call #foreign libc;
-    statfs_ :: (__file: *u8, __buf: *statfs) -> s32 #c_call #foreign libc "statfs";
-}
-
 statfs64_ :: (__file: *u8, __buf: *statfs64) -> s32 #c_call #foreign libc "statfs64";
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    fstatfs :: (__fildes: s32, __buf: *statfs) -> s32 #c_call #foreign libc "fstatfs64";
-} else {
-    fstatfs :: (__fildes: s32, __buf: *statfs) -> s32 #c_call #foreign libc;
-}
-
 fstatfs64 :: (__fildes: s32, __buf: *statfs64) -> s32 #c_call #foreign libc;
 // Change uid used for file access control to UID, without affecting other privileges (such as who
 // can send signals at the process).
 setfsuid :: (__uid: u32) -> s32 #c_call #foreign libc;
 // Ditto for group id.
 setfsgid :: (__gid: u32) -> s32 #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // Structure describing a mount table entry.
-    mntent :: struct {
-        mnt_fsname: *u8 #align 4; // Device or server for filesystem.
-        mnt_dir: *u8; // Directory mounted on.
-        mnt_type: *u8; // Type of filesystem: ufs, nfs, etc.
-        mnt_opts: *u8; // Comma-separated options for fs.
-        mnt_freq: s32; // Dump frequency (in days).
-        mnt_passno: s32; // Pass number for `fsck`.
-    }
-} else {
-    // Structure describing a mount table entry.
-    mntent :: struct {
-        mnt_fsname: *u8 #align 8; // Device or server for filesystem.
-        mnt_dir: *u8; // Directory mounted on.
-        mnt_type: *u8; // Type of filesystem: ufs, nfs, etc.
-        mnt_opts: *u8; // Comma-separated options for fs.
-        mnt_freq: s32; // Dump frequency (in days).
-        mnt_passno: s32; // Pass number for `fsck`.
-    }
-}
 
 // Prepare to begin reading and/or writing mount table entries from the beginning of FILE. MODE is
 // as for `fopen`.
@@ -6204,108 +6166,6 @@ mtop :: struct {
     mt_count: s32; // How many of them.
 }
 
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // structure for MTIOCGET - mag tape get status command
-    mtget :: struct {
-        mt_type: s32 #align 4; // Type of magtape device.
-        // Residual count: (not sure) number of bytes ignored, or number of files not skipped, or number of
-        // records not skipped.
-        mt_resid: s32;
-        mt_dsreg: s32; // Status register.
-        mt_gstat: s32; // Generic (device independent) status.
-        mt_erreg: s32; // Error register.
-        mt_fileno: s32; // Number of current file on tape.
-        mt_blkno: s32; // Current block number.
-    }
-
-    mt_tape_info :: struct {
-        t_type: s32 #align 4; // Device type id (`mt_type`).
-        t_name: *u8; // Descriptive name.
-    }
-
-    // Structure for MTIOCPOS - mag tape get position command.
-    mtpos :: struct {
-        mt_blkno: s32 #align 4; // Current block number.
-    }
-
-    // Structure for MTIOCGETCONFIG/MTIOCSETCONFIG primarily intended as an interim solution for QIC-02
-    // until DDI is fully implemented.
-    mtconfiginfo :: struct {
-        mt_type: s32 #align 4; // Drive type.
-        ifc_type: s32; // Interface card type.
-        irqnr: u16; // IRQ number to use.
-        dmanr: u16; // DMA channel to use.
-        port: u16; // IO port base address.
-        debug: u32; // Debugging flags.
-        __bitfield: u16;
-        /*
-         have_dens: u32; /* 1 bits */
-         have_bsf: u32; /* 1 bits */
-         have_fsr: u32; /* 1 bits */
-         have_bsr: u32; /* 1 bits */
-         have_eod: u32; /* 1 bits */
-         have_seek: u32; /* 1 bits */
-         have_tell: u32; /* 1 bits */
-         have_ras1: u32; /* 1 bits */
-         have_ras2: u32; /* 1 bits */
-         have_ras3: u32; /* 1 bits */
-         have_qfa: u32; /* 1 bits */
-         pad1: u32; /* 5 bits */
-        */
-        reserved: [10] u8;
-    }
-} else {
-    // structure for MTIOCGET - mag tape get status command
-    mtget :: struct {
-        mt_type: s64 #align 8; // Type of magtape device.
-        // Residual count: (not sure) number of bytes ignored, or number of files not skipped, or number of
-        // records not skipped.
-        mt_resid: s64;
-        mt_dsreg: s64; // Status register.
-        mt_gstat: s64; // Generic (device independent) status.
-        mt_erreg: s64; // Error register.
-        mt_fileno: s32; // Number of current file on tape.
-        mt_blkno: s32; // Current block number.
-    }
-
-    mt_tape_info :: struct {
-        t_type: s64 #align 8; // Device type id (`mt_type`).
-        t_name: *u8; // Descriptive name.
-    }
-
-    // Structure for MTIOCPOS - mag tape get position command.
-    mtpos :: struct {
-        mt_blkno: s64 #align 8; // Current block number.
-    }
-
-    // Structure for MTIOCGETCONFIG/MTIOCSETCONFIG primarily intended as an interim solution for QIC-02
-    // until DDI is fully implemented.
-    mtconfiginfo :: struct {
-        mt_type: s64 #align 8; // Drive type.
-        ifc_type: s64; // Interface card type.
-        irqnr: u16; // IRQ number to use.
-        dmanr: u16; // DMA channel to use.
-        port: u16; // IO port base address.
-        debug: u64; // Debugging flags.
-        __bitfield: u16;
-        /*
-         have_dens: u32; /* 1 bits */
-         have_bsf: u32; /* 1 bits */
-         have_fsr: u32; /* 1 bits */
-         have_bsr: u32; /* 1 bits */
-         have_eod: u32; /* 1 bits */
-         have_seek: u32; /* 1 bits */
-         have_tell: u32; /* 1 bits */
-         have_ras1: u32; /* 1 bits */
-         have_ras2: u32; /* 1 bits */
-         have_ras3: u32; /* 1 bits */
-         have_qfa: u32; /* 1 bits */
-         pad1: u32; /* 5 bits */
-        */
-        reserved: [10] u8;
-    }
-}
-
 // Control the kernel's logging facility. This corresponds exactly to the kernel's syslog system
 // call, but that name is easily confused with the user-level syslog facility, which is something
 // completely different.
@@ -6326,58 +6186,6 @@ QIF :: enum u32 {
     QIF_ITIME_B :: ITIME_B;
 }
 
-#if ARCHITECTURE == .X86 {
-    if_dqblk :: struct {
-        dqb_bhardlimit: u64 #align 4;
-        dqb_bsoftlimit: u64;
-        dqb_curspace: u64;
-        dqb_ihardlimit: u64;
-        dqb_isoftlimit: u64;
-        dqb_curinodes: u64;
-        dqb_btime: u64;
-        dqb_itime: u64;
-        dqb_valid: u32;
-    }
-
-    if_nextdqblk :: struct {
-        dqb_bhardlimit: u64 #align 4;
-        dqb_bsoftlimit: u64;
-        dqb_curspace: u64;
-        dqb_ihardlimit: u64;
-        dqb_isoftlimit: u64;
-        dqb_curinodes: u64;
-        dqb_btime: u64;
-        dqb_itime: u64;
-        dqb_valid: u32;
-        dqb_id: u32;
-    }
-} else {
-    if_dqblk :: struct {
-        dqb_bhardlimit: u64 #align 8;
-        dqb_bsoftlimit: u64;
-        dqb_curspace: u64;
-        dqb_ihardlimit: u64;
-        dqb_isoftlimit: u64;
-        dqb_curinodes: u64;
-        dqb_btime: u64;
-        dqb_itime: u64;
-        dqb_valid: u32;
-    }
-
-    if_nextdqblk :: struct {
-        dqb_bhardlimit: u64 #align 8;
-        dqb_bsoftlimit: u64;
-        dqb_curspace: u64;
-        dqb_ihardlimit: u64;
-        dqb_isoftlimit: u64;
-        dqb_curinodes: u64;
-        dqb_btime: u64;
-        dqb_itime: u64;
-        dqb_valid: u32;
-        dqb_id: u32;
-    }
-}
-
 DQF :: enum u32 {
     ROOT_SQUASH_B :: cast(u32) (0);
     DQF_ROOT_SQUASH_B :: ROOT_SQUASH_B;
@@ -6385,22 +6193,6 @@ DQF :: enum u32 {
     DQF_SYS_FILE_B :: SYS_FILE_B;
     PRIVATE :: cast(u32) (17);
     DQF_PRIVATE :: PRIVATE;
-}
-
-#if ARCHITECTURE == .X86 {
-    if_dqinfo :: struct {
-        dqi_bgrace: u64 #align 4;
-        dqi_igrace: u64;
-        dqi_flags: u32;
-        dqi_valid: u32;
-    }
-} else {
-    if_dqinfo :: struct {
-        dqi_bgrace: u64 #align 8;
-        dqi_igrace: u64;
-        dqi_flags: u32;
-        dqi_valid: u32;
-    }
 }
 
 anon_enum_2_system :: enum u32 {
@@ -6423,50 +6215,6 @@ anon_enum_3_system :: enum u32 {
     __QUOTA_NL_A_MAX :: QUOTA_NL_A_MAX;
 }
 
-#if ARCHITECTURE == .X86 {
-    // Old name for struct [if_dqblk].
-    dqblk :: struct {
-        dqb_bhardlimit: u64 #align 4; // absolute limit on disk quota blocks alloc
-        dqb_bsoftlimit: u64; // preferred limit on disk quota blocks
-        dqb_curspace: u64; // current quota block count
-        dqb_ihardlimit: u64; // maximum # allocated inodes
-        dqb_isoftlimit: u64; // preferred inode limit
-        dqb_curinodes: u64; // current # allocated inodes
-        dqb_btime: u64; // time limit for excessive disk use
-        dqb_itime: u64; // time limit for excessive files
-        dqb_valid: u32; // bitmask of `QIF_*` constants
-    }
-
-    // Old name for struct [if_dqinfo].
-    dqinfo :: struct {
-        dqi_bgrace: u64 #align 4;
-        dqi_igrace: u64;
-        dqi_flags: u32;
-        dqi_valid: u32;
-    }
-} else {
-    // Old name for struct [if_dqblk].
-    dqblk :: struct {
-        dqb_bhardlimit: u64 #align 8; // absolute limit on disk quota blocks alloc
-        dqb_bsoftlimit: u64; // preferred limit on disk quota blocks
-        dqb_curspace: u64; // current quota block count
-        dqb_ihardlimit: u64; // maximum # allocated inodes
-        dqb_isoftlimit: u64; // preferred inode limit
-        dqb_curinodes: u64; // current # allocated inodes
-        dqb_btime: u64; // time limit for excessive disk use
-        dqb_itime: u64; // time limit for excessive files
-        dqb_valid: u32; // bitmask of `QIF_*` constants
-    }
-
-    // Old name for struct [if_dqinfo].
-    dqinfo :: struct {
-        dqi_bgrace: u64 #align 8;
-        dqi_igrace: u64;
-        dqi_flags: u32;
-        dqi_valid: u32;
-    }
-}
-
 quotactl :: (__cmd: s32, __special: *u8, __id: s32, __addr: __caddr_t) -> s32 #c_call #foreign libc;
 // Make the block special device PATH available to the system for swapping. This call is restricted
 // to the super-user.
@@ -6474,113 +6222,12 @@ swapon :: (__path: *u8, __flags: s32) -> s32 #c_call #foreign libc;
 // Stop using block special device PATH for swapping.
 swapoff :: (__path: *u8) -> s32 #c_call #foreign libc;
 
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // structure emitted by "gcc -a". This must match struct bb in gcc/libgcc2.c. It is OK for gcc to
-    // declare a longer structure as long as the members below are present.
-    __bb :: struct {
-        zero_word: s32 #align 4;
-        filename: *u8;
-        counts: *s32;
-        ncounts: s32;
-        next: *__bb;
-        addresses: *u32;
-    }
-} else {
-    // structure emitted by "gcc -a". This must match struct bb in gcc/libgcc2.c. It is OK for gcc to
-    // declare a longer structure as long as the members below are present.
-    __bb :: struct {
-        zero_word: s64 #align 8;
-        filename: *u8;
-        counts: *s64;
-        ncounts: s64;
-        next: *__bb;
-        addresses: *u64;
-    }
-}
-
 __bb_head: *__bb #elsewhere libc;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    tostruct :: struct {
-        selfpc: u32 #align 4;
-        count: s32;
-        link: u32;
-    }
-
-    // a raw arc, with pointers to the calling site and the called site and a count.
-    rawarc :: struct {
-        raw_frompc: u32 #align 4;
-        raw_selfpc: u32;
-        raw_count: s32;
-    }
-
-    // The profiling data structures are housed in this structure.
-    gmonparam :: struct {
-        state: s32 #align 4;
-        kcount: *u16;
-        kcountsize: u32;
-        froms: *u32;
-        fromssize: u32;
-        tos: *tostruct;
-        tossize: u32;
-        tolimit: s32;
-        lowpc: u32;
-        highpc: u32;
-        textsize: u32;
-        hashfraction: u32;
-        log_hashfraction: s32;
-    }
-
-    // Set up data structures and start profiling.
-    __monstartup :: (__lowpc: u32, __highpc: u32) -> void #c_call #foreign libc;
-    monstartup :: (__lowpc: u32, __highpc: u32) -> void #c_call #foreign libc;
-} else {
-    tostruct :: struct {
-        selfpc: u64 #align 8;
-        count: s64;
-        link: u64;
-    }
-
-    // a raw arc, with pointers to the calling site and the called site and a count.
-    rawarc :: struct {
-        raw_frompc: u64 #align 8;
-        raw_selfpc: u64;
-        raw_count: s64;
-    }
-
-    // The profiling data structures are housed in this structure.
-    gmonparam :: struct {
-        state: s64 #align 8;
-        kcount: *u16;
-        kcountsize: u64;
-        froms: *u64;
-        fromssize: u64;
-        tos: *tostruct;
-        tossize: u64;
-        tolimit: s64;
-        lowpc: u64;
-        highpc: u64;
-        textsize: u64;
-        hashfraction: u64;
-        log_hashfraction: s64;
-    }
-
-    // Set up data structures and start profiling.
-    __monstartup :: (__lowpc: u64, __highpc: u64) -> void #c_call #foreign libc;
-    monstartup :: (__lowpc: u64, __highpc: u64) -> void #c_call #foreign libc;
-}
 
 // Clean up profiling and write out gmon.out.
 _mcleanup :: () -> void #c_call #foreign libc;
 tss_t :: u32;
 tss_dtor_t :: #type (unknown0: *void) -> void #c_call;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    thrd_t :: u32;
-} else {
-    thrd_t :: u64;
-}
-
 thrd_start_t :: #type (unknown0: *void) -> s32 #c_call;
 
 // Exit and error codes.
@@ -6614,39 +6261,14 @@ once_flag :: __once_flag;
         __size: [48] u8 #align 8;
         __align: s64;
     }
-
-    cnd_t :: union {
-        __size: [48] u8 #align 8;
-        __align: s64;
-    }
-} else #if ARCHITECTURE == .X86 {
+} else #if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
     mtx_t :: union {
         __size: [24] u8 #align 4;
         __align: s32;
-    }
-
-    cnd_t :: union {
-        __size: [48] u8 #align 4;
-        __align: s64;
-    }
-} else #if ARCHITECTURE == .ARM {
-    mtx_t :: union {
-        __size: [24] u8 #align 4;
-        __align: s32;
-    }
-
-    cnd_t :: union {
-        __size: [48] u8 #align 8;
-        __align: s64;
     }
 } else {
     mtx_t :: union {
         __size: [40] u8 #align 8;
-        __align: s64;
-    }
-
-    cnd_t :: union {
-        __size: [48] u8 #align 8;
         __align: s64;
     }
 }
@@ -6658,13 +6280,6 @@ thrd_create :: (__thr: *thrd_t, __func: thrd_start_t, __arg: *void) -> s32 #c_ca
 thrd_equal :: (__lhs: thrd_t, __rhs: thrd_t) -> s32 #c_call #foreign libc;
 // Return current thread identifier.
 thrd_current :: () -> thrd_t #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    thrd_sleep :: (__time_point: *timespec, __remaining: *timespec) -> s32 #c_call #foreign libc "__thrd_sleep64";
-} else {
-    thrd_sleep :: (__time_point: *timespec, __remaining: *timespec) -> s32 #c_call #foreign libc;
-}
-
 // Terminate current thread execution, cleaning up any thread local storage and freeing resources.
 // Returns the value specified in `__RES`.
 thrd_exit :: (__res: s32) -> void #c_call #foreign libc;
@@ -6683,13 +6298,6 @@ mtx_init :: (__mutex: *mtx_t, __type: s32) -> s32 #c_call #foreign libc;
 // Block the current thread until the mutex pointed to by `__MUTEX` is unlocked. In that case
 // current thread will not be blocked.
 mtx_lock :: (__mutex: *mtx_t) -> s32 #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    mtx_timedlock :: (__mutex: *mtx_t, __time_point: *timespec) -> s32 #c_call #foreign libc "__mtx_timedlock64";
-} else {
-    mtx_timedlock :: (__mutex: *mtx_t, __time_point: *timespec) -> s32 #c_call #foreign libc;
-}
-
 // Try to lock the mutex pointed by `__MUTEX` without blocking. If the mutex is free the current
 // threads takes control of it, otherwise it returns immediately.
 mtx_trylock :: (__mutex: *mtx_t) -> s32 #c_call #foreign libc;
@@ -6709,13 +6317,6 @@ cnd_signal :: (__cond: *cnd_t) -> s32 #c_call #foreign libc;
 cnd_broadcast :: (__cond: *cnd_t) -> s32 #c_call #foreign libc;
 // Block current thread on the condition variable pointed by `__COND`.
 cnd_wait :: (__cond: *cnd_t, __mutex: *mtx_t) -> s32 #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    cnd_timedwait :: (__cond: *cnd_t, __mutex: *mtx_t, __time_point: *timespec) -> s32 #c_call #foreign libc "__cnd_timedwait64";
-} else {
-    cnd_timedwait :: (__cond: *cnd_t, __mutex: *mtx_t, __time_point: *timespec) -> s32 #c_call #foreign libc;
-}
-
 // Destroy condition variable pointed by `__cond` and free all of its resources.
 cnd_destroy :: (__COND: *cnd_t) -> void #c_call #foreign libc;
 // Create new thread-specific storage key and stores it in the object pointed by `__TSS_ID`. If
@@ -6742,9 +6343,7 @@ EV :: enum u32 {
 }
 
 #scope_file
-#if CPU == .ARM64 {
-    #import "Basic";
-}
+#import "Basic";
 
 #assert(size_of(utsname) == 390);
 #assert(align_of(utsname) == 1);
@@ -6758,8 +6357,60 @@ EV :: enum u32 {
 
 #if ARCHITECTURE == .X86 {
     #assert(align_of(mount_attr) == 4);
+    #assert(align_of(semid_ds) == 4);
+    #assert(align_of(shmid_ds) == 4);
+    #assert(align_of(msqid_ds) == 4);
+    #assert(align_of(aiocb) == 4);
+    #assert(align_of(aiocb64) == 4);
+    #assert(align_of(Elf64_Ehdr) == 4);
+    #assert(align_of(Elf64_Shdr) == 4);
+    #assert(align_of(Elf64_Chdr) == 4);
+    #assert(align_of(Elf64_Sym) == 4);
+    #assert(align_of(Elf64_Rel) == 4);
+    #assert(align_of(Elf64_Rela) == 4);
+    #assert(align_of(Elf64_Phdr) == 4);
+    #assert(align_of(Elf64_Dyn) == 4);
+    #assert(align_of(Elf64_auxv_t) == 4);
+    #assert(size_of(Elf32_Move) == 20);
+    #assert(align_of(Elf32_Move) == 4);
+    #assert(size_of(Elf64_Move) == 28);
+    #assert(align_of(Elf64_Move) == 4);
+    #assert(size_of(if_dqblk) == 68);
+    #assert(align_of(if_dqblk) == 4);
+    #assert(align_of(if_nextdqblk) == 4);
+    #assert(align_of(if_dqinfo) == 4);
+    #assert(size_of(dqblk) == 68);
+    #assert(align_of(dqblk) == 4);
+    #assert(align_of(dqinfo) == 4);
+    #assert(align_of(cnd_t) == 4);
 } else {
     #assert(align_of(mount_attr) == 8);
+    #assert(align_of(semid_ds) == 8);
+    #assert(align_of(shmid_ds) == 8);
+    #assert(align_of(msqid_ds) == 8);
+    #assert(align_of(aiocb) == 8);
+    #assert(align_of(aiocb64) == 8);
+    #assert(align_of(Elf64_Ehdr) == 8);
+    #assert(align_of(Elf64_Shdr) == 8);
+    #assert(align_of(Elf64_Chdr) == 8);
+    #assert(align_of(Elf64_Sym) == 8);
+    #assert(align_of(Elf64_Rel) == 8);
+    #assert(align_of(Elf64_Rela) == 8);
+    #assert(align_of(Elf64_Phdr) == 8);
+    #assert(align_of(Elf64_Dyn) == 8);
+    #assert(align_of(Elf64_auxv_t) == 8);
+    #assert(size_of(Elf32_Move) == 24);
+    #assert(align_of(Elf32_Move) == 8);
+    #assert(size_of(Elf64_Move) == 32);
+    #assert(align_of(Elf64_Move) == 8);
+    #assert(size_of(if_dqblk) == 72);
+    #assert(align_of(if_dqblk) == 8);
+    #assert(align_of(if_nextdqblk) == 8);
+    #assert(align_of(if_dqinfo) == 8);
+    #assert(size_of(dqblk) == 72);
+    #assert(align_of(dqblk) == 8);
+    #assert(align_of(dqinfo) == 8);
+    #assert(align_of(cnd_t) == 8);
 }
 
 #assert(offset_of(mount_attr, "attr_set") == 0);
@@ -6770,9 +6421,268 @@ EV :: enum u32 {
 #if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
     #assert(size_of(ipc_perm) == 36);
     #assert(align_of(ipc_perm) == 4);
+    #assert(offset_of(ipc_perm, "__glibc_reserved1") == 28);
+    #assert(offset_of(ipc_perm, "__glibc_reserved2") == 32);
+    #assert(offset_of(__semid64_ds, "sem_perm") == 0);
+    #assert(offset_of(shmid_ds, "shm_cpid") == 64);
+    #assert(offset_of(shmid_ds, "shm_lpid") == 68);
+    #assert(offset_of(shmid_ds, "shm_nattch") == 72);
+    #assert(offset_of(shmid_ds, "__glibc_reserved5") == 76);
+    #assert(offset_of(shmid_ds, "__glibc_reserved6") == 80);
+    #assert(offset_of(__shmid64_ds, "shm_perm") == 0);
+    #assert(offset_of(__shmid64_ds, "shm_segsz") == 36);
+    #assert(offset_of(__shmid64_ds, "shm_atime") == 40);
+    #assert(offset_of(__shmid64_ds, "shm_dtime") == 48);
+    #assert(offset_of(__shmid64_ds, "shm_ctime") == 56);
+    #assert(offset_of(__shmid64_ds, "shm_cpid") == 64);
+    #assert(offset_of(__shmid64_ds, "shm_lpid") == 68);
+    #assert(offset_of(__shmid64_ds, "shm_nattch") == 72);
+    #assert(offset_of(__shmid64_ds, "__glibc_reserved5") == 76);
+    #assert(offset_of(__shmid64_ds, "__glibc_reserved6") == 80);
+    #assert(size_of(shminfo) == 36);
+    #assert(align_of(shminfo) == 4);
+    #assert(offset_of(shminfo, "shmmin") == 4);
+    #assert(offset_of(shminfo, "shmmni") == 8);
+    #assert(offset_of(shminfo, "shmseg") == 12);
+    #assert(offset_of(shminfo, "shmall") == 16);
+    #assert(offset_of(shminfo, "__glibc_reserved1") == 20);
+    #assert(offset_of(shminfo, "__glibc_reserved2") == 24);
+    #assert(offset_of(shminfo, "__glibc_reserved3") == 28);
+    #assert(offset_of(shminfo, "__glibc_reserved4") == 32);
+    #assert(size_of(shm_info) == 24);
+    #assert(align_of(shm_info) == 4);
+    #assert(offset_of(shm_info, "shm_tot") == 4);
+    #assert(offset_of(shm_info, "shm_rss") == 8);
+    #assert(offset_of(shm_info, "shm_swp") == 12);
+    #assert(offset_of(shm_info, "swap_attempts") == 16);
+    #assert(offset_of(shm_info, "swap_successes") == 20);
+    #assert(offset_of(__msqid64_ds, "msg_perm") == 0);
+    #assert(size_of(msgbuf) == 8);
+    #assert(align_of(msgbuf) == 4);
+    #assert(offset_of(msgbuf, "mtext") == 4);
+    #assert(size_of(aiocb) == 144);
+    #assert(offset_of(aiocb, "aio_buf") == 12);
+    #assert(offset_of(aiocb, "aio_nbytes") == 16);
+    #assert(offset_of(aiocb, "aio_sigevent") == 20);
+    #assert(offset_of(aiocb, "__next_prio") == 84);
+    #assert(offset_of(aiocb, "__abs_prio") == 88);
+    #assert(offset_of(aiocb, "__policy") == 92);
+    #assert(offset_of(aiocb, "__error_code") == 96);
+    #assert(offset_of(aiocb, "__return_value") == 100);
+    #assert(offset_of(aiocb, "aio_offset") == 104);
+    #assert(offset_of(aiocb, "__glibc_reserved") == 112);
+    #assert(size_of(aiocb64) == 144);
+    #assert(offset_of(aiocb64, "aio_buf") == 12);
+    #assert(offset_of(aiocb64, "aio_nbytes") == 16);
+    #assert(offset_of(aiocb64, "aio_sigevent") == 20);
+    #assert(offset_of(aiocb64, "__next_prio") == 84);
+    #assert(offset_of(aiocb64, "__abs_prio") == 88);
+    #assert(offset_of(aiocb64, "__policy") == 92);
+    #assert(offset_of(aiocb64, "__error_code") == 96);
+    #assert(offset_of(aiocb64, "__return_value") == 100);
+    #assert(offset_of(aiocb64, "aio_offset") == 104);
+    #assert(offset_of(aiocb64, "__glibc_reserved") == 112);
+    #assert(size_of(sysinfo) == 64);
+    #assert(align_of(sysinfo) == 4);
+    #assert(offset_of(sysinfo, "loads") == 4);
+    #assert(offset_of(sysinfo, "totalram") == 16);
+    #assert(offset_of(sysinfo, "freeram") == 20);
+    #assert(offset_of(sysinfo, "sharedram") == 24);
+    #assert(offset_of(sysinfo, "bufferram") == 28);
+    #assert(offset_of(sysinfo, "totalswap") == 32);
+    #assert(offset_of(sysinfo, "freeswap") == 36);
+    #assert(offset_of(sysinfo, "procs") == 40);
+    #assert(offset_of(sysinfo, "pad") == 42);
+    #assert(offset_of(sysinfo, "totalhigh") == 44);
+    #assert(offset_of(sysinfo, "freehigh") == 48);
+    #assert(offset_of(sysinfo, "mem_unit") == 52);
+    #assert(offset_of(sysinfo, "_f") == 56);
+    #assert(size_of(mntent) == 24);
+    #assert(align_of(mntent) == 4);
+    #assert(offset_of(mntent, "mnt_dir") == 4);
+    #assert(offset_of(mntent, "mnt_type") == 8);
+    #assert(offset_of(mntent, "mnt_opts") == 12);
+    #assert(offset_of(mntent, "mnt_freq") == 16);
+    #assert(offset_of(mntent, "mnt_passno") == 20);
+    #assert(size_of(mtget) == 28);
+    #assert(align_of(mtget) == 4);
+    #assert(offset_of(mtget, "mt_resid") == 4);
+    #assert(offset_of(mtget, "mt_dsreg") == 8);
+    #assert(offset_of(mtget, "mt_gstat") == 12);
+    #assert(offset_of(mtget, "mt_erreg") == 16);
+    #assert(offset_of(mtget, "mt_fileno") == 20);
+    #assert(offset_of(mtget, "mt_blkno") == 24);
+    #assert(size_of(mt_tape_info) == 8);
+    #assert(align_of(mt_tape_info) == 4);
+    #assert(offset_of(mt_tape_info, "t_name") == 4);
+    #assert(size_of(mtpos) == 4);
+    #assert(align_of(mtpos) == 4);
+    #assert(size_of(mtconfiginfo) == 32);
+    #assert(align_of(mtconfiginfo) == 4);
+    #assert(offset_of(mtconfiginfo, "ifc_type") == 4);
+    #assert(offset_of(mtconfiginfo, "irqnr") == 8);
+    #assert(offset_of(mtconfiginfo, "dmanr") == 10);
+    #assert(offset_of(mtconfiginfo, "port") == 12);
+    #assert(offset_of(mtconfiginfo, "debug") == 16);
+    #assert(offset_of(mtconfiginfo, "__bitfield") == 20);
+    #assert(offset_of(mtconfiginfo, "reserved") == 22);
+    #assert(size_of(__bb) == 24);
+    #assert(align_of(__bb) == 4);
+    #assert(offset_of(__bb, "filename") == 4);
+    #assert(offset_of(__bb, "counts") == 8);
+    #assert(offset_of(__bb, "ncounts") == 12);
+    #assert(offset_of(__bb, "next") == 16);
+    #assert(offset_of(__bb, "addresses") == 20);
+    #assert(size_of(tostruct) == 12);
+    #assert(align_of(tostruct) == 4);
+    #assert(offset_of(tostruct, "count") == 4);
+    #assert(offset_of(tostruct, "link") == 8);
+    #assert(size_of(rawarc) == 12);
+    #assert(align_of(rawarc) == 4);
+    #assert(offset_of(rawarc, "raw_selfpc") == 4);
+    #assert(offset_of(rawarc, "raw_count") == 8);
+    #assert(size_of(gmonparam) == 52);
+    #assert(align_of(gmonparam) == 4);
+    #assert(offset_of(gmonparam, "kcount") == 4);
+    #assert(offset_of(gmonparam, "kcountsize") == 8);
+    #assert(offset_of(gmonparam, "froms") == 12);
+    #assert(offset_of(gmonparam, "fromssize") == 16);
+    #assert(offset_of(gmonparam, "tos") == 20);
+    #assert(offset_of(gmonparam, "tossize") == 24);
+    #assert(offset_of(gmonparam, "tolimit") == 28);
+    #assert(offset_of(gmonparam, "lowpc") == 32);
+    #assert(offset_of(gmonparam, "highpc") == 36);
+    #assert(offset_of(gmonparam, "textsize") == 40);
+    #assert(offset_of(gmonparam, "hashfraction") == 44);
+    #assert(offset_of(gmonparam, "log_hashfraction") == 48);
+    #assert(align_of(mtx_t) == 4);
 } else {
     #assert(size_of(ipc_perm) == 48);
     #assert(align_of(ipc_perm) == 8);
+    #assert(offset_of(ipc_perm, "__glibc_reserved1") == 32);
+    #assert(offset_of(ipc_perm, "__glibc_reserved2") == 40);
+    #assert(offset_of(shmid_ds, "shm_cpid") == 80);
+    #assert(offset_of(shmid_ds, "shm_lpid") == 84);
+    #assert(offset_of(shmid_ds, "shm_nattch") == 88);
+    #assert(offset_of(shmid_ds, "__glibc_reserved5") == 96);
+    #assert(offset_of(shmid_ds, "__glibc_reserved6") == 104);
+    #assert(size_of(shminfo) == 72);
+    #assert(align_of(shminfo) == 8);
+    #assert(offset_of(shminfo, "shmmin") == 8);
+    #assert(offset_of(shminfo, "shmmni") == 16);
+    #assert(offset_of(shminfo, "shmseg") == 24);
+    #assert(offset_of(shminfo, "shmall") == 32);
+    #assert(offset_of(shminfo, "__glibc_reserved1") == 40);
+    #assert(offset_of(shminfo, "__glibc_reserved2") == 48);
+    #assert(offset_of(shminfo, "__glibc_reserved3") == 56);
+    #assert(offset_of(shminfo, "__glibc_reserved4") == 64);
+    #assert(size_of(shm_info) == 48);
+    #assert(align_of(shm_info) == 8);
+    #assert(offset_of(shm_info, "shm_tot") == 8);
+    #assert(offset_of(shm_info, "shm_rss") == 16);
+    #assert(offset_of(shm_info, "shm_swp") == 24);
+    #assert(offset_of(shm_info, "swap_attempts") == 32);
+    #assert(offset_of(shm_info, "swap_successes") == 40);
+    #assert(size_of(msgbuf) == 16);
+    #assert(align_of(msgbuf) == 8);
+    #assert(offset_of(msgbuf, "mtext") == 8);
+    #assert(size_of(aiocb) == 168);
+    #assert(offset_of(aiocb, "aio_buf") == 16);
+    #assert(offset_of(aiocb, "aio_nbytes") == 24);
+    #assert(offset_of(aiocb, "aio_sigevent") == 32);
+    #assert(offset_of(aiocb, "__next_prio") == 96);
+    #assert(offset_of(aiocb, "__abs_prio") == 104);
+    #assert(offset_of(aiocb, "__policy") == 108);
+    #assert(offset_of(aiocb, "__error_code") == 112);
+    #assert(offset_of(aiocb, "__return_value") == 120);
+    #assert(offset_of(aiocb, "aio_offset") == 128);
+    #assert(offset_of(aiocb, "__pad") == 136);
+    #assert(offset_of(aiocb, "__glibc_reserved") == 136);
+    #assert(size_of(aiocb64) == 168);
+    #assert(offset_of(aiocb64, "aio_buf") == 16);
+    #assert(offset_of(aiocb64, "aio_nbytes") == 24);
+    #assert(offset_of(aiocb64, "aio_sigevent") == 32);
+    #assert(offset_of(aiocb64, "__next_prio") == 96);
+    #assert(offset_of(aiocb64, "__abs_prio") == 104);
+    #assert(offset_of(aiocb64, "__policy") == 108);
+    #assert(offset_of(aiocb64, "__error_code") == 112);
+    #assert(offset_of(aiocb64, "__return_value") == 120);
+    #assert(offset_of(aiocb64, "aio_offset") == 128);
+    #assert(offset_of(aiocb64, "__glibc_reserved") == 136);
+    #assert(size_of(sysinfo) == 112);
+    #assert(align_of(sysinfo) == 8);
+    #assert(offset_of(sysinfo, "loads") == 8);
+    #assert(offset_of(sysinfo, "totalram") == 32);
+    #assert(offset_of(sysinfo, "freeram") == 40);
+    #assert(offset_of(sysinfo, "sharedram") == 48);
+    #assert(offset_of(sysinfo, "bufferram") == 56);
+    #assert(offset_of(sysinfo, "totalswap") == 64);
+    #assert(offset_of(sysinfo, "freeswap") == 72);
+    #assert(offset_of(sysinfo, "procs") == 80);
+    #assert(offset_of(sysinfo, "pad") == 82);
+    #assert(offset_of(sysinfo, "totalhigh") == 88);
+    #assert(offset_of(sysinfo, "freehigh") == 96);
+    #assert(offset_of(sysinfo, "mem_unit") == 104);
+    #assert(offset_of(sysinfo, "_f") == 108);
+    #assert(size_of(mntent) == 40);
+    #assert(align_of(mntent) == 8);
+    #assert(offset_of(mntent, "mnt_dir") == 8);
+    #assert(offset_of(mntent, "mnt_type") == 16);
+    #assert(offset_of(mntent, "mnt_opts") == 24);
+    #assert(offset_of(mntent, "mnt_freq") == 32);
+    #assert(offset_of(mntent, "mnt_passno") == 36);
+    #assert(size_of(mtget) == 48);
+    #assert(align_of(mtget) == 8);
+    #assert(offset_of(mtget, "mt_resid") == 8);
+    #assert(offset_of(mtget, "mt_dsreg") == 16);
+    #assert(offset_of(mtget, "mt_gstat") == 24);
+    #assert(offset_of(mtget, "mt_erreg") == 32);
+    #assert(offset_of(mtget, "mt_fileno") == 40);
+    #assert(offset_of(mtget, "mt_blkno") == 44);
+    #assert(size_of(mt_tape_info) == 16);
+    #assert(align_of(mt_tape_info) == 8);
+    #assert(offset_of(mt_tape_info, "t_name") == 8);
+    #assert(size_of(mtpos) == 8);
+    #assert(align_of(mtpos) == 8);
+    #assert(size_of(mtconfiginfo) == 48);
+    #assert(align_of(mtconfiginfo) == 8);
+    #assert(offset_of(mtconfiginfo, "ifc_type") == 8);
+    #assert(offset_of(mtconfiginfo, "irqnr") == 16);
+    #assert(offset_of(mtconfiginfo, "dmanr") == 18);
+    #assert(offset_of(mtconfiginfo, "port") == 20);
+    #assert(offset_of(mtconfiginfo, "debug") == 24);
+    #assert(offset_of(mtconfiginfo, "__bitfield") == 32);
+    #assert(offset_of(mtconfiginfo, "reserved") == 34);
+    #assert(size_of(__bb) == 48);
+    #assert(align_of(__bb) == 8);
+    #assert(offset_of(__bb, "filename") == 8);
+    #assert(offset_of(__bb, "counts") == 16);
+    #assert(offset_of(__bb, "ncounts") == 24);
+    #assert(offset_of(__bb, "next") == 32);
+    #assert(offset_of(__bb, "addresses") == 40);
+    #assert(size_of(tostruct) == 24);
+    #assert(align_of(tostruct) == 8);
+    #assert(offset_of(tostruct, "count") == 8);
+    #assert(offset_of(tostruct, "link") == 16);
+    #assert(size_of(rawarc) == 24);
+    #assert(align_of(rawarc) == 8);
+    #assert(offset_of(rawarc, "raw_selfpc") == 8);
+    #assert(offset_of(rawarc, "raw_count") == 16);
+    #assert(size_of(gmonparam) == 104);
+    #assert(align_of(gmonparam) == 8);
+    #assert(offset_of(gmonparam, "kcount") == 8);
+    #assert(offset_of(gmonparam, "kcountsize") == 16);
+    #assert(offset_of(gmonparam, "froms") == 24);
+    #assert(offset_of(gmonparam, "fromssize") == 32);
+    #assert(offset_of(gmonparam, "tos") == 40);
+    #assert(offset_of(gmonparam, "tossize") == 48);
+    #assert(offset_of(gmonparam, "tolimit") == 56);
+    #assert(offset_of(gmonparam, "lowpc") == 64);
+    #assert(offset_of(gmonparam, "highpc") == 72);
+    #assert(offset_of(gmonparam, "textsize") == 80);
+    #assert(offset_of(gmonparam, "hashfraction") == 88);
+    #assert(offset_of(gmonparam, "log_hashfraction") == 96);
+    #assert(align_of(mtx_t) == 8);
 }
 
 #assert(offset_of(ipc_perm, "__key") == 0);
@@ -6783,82 +6693,129 @@ EV :: enum u32 {
 #assert(offset_of(ipc_perm, "mode") == 20);
 #assert(offset_of(ipc_perm, "__seq") == 24);
 
-#if CPU == .X64 {
-    #assert(offset_of(ipc_perm, "__pad2") == 26);
-    #assert(offset_of(ipc_perm, "__glibc_reserved1") == 32);
-    #assert(offset_of(ipc_perm, "__glibc_reserved2") == 40);
-    #assert(size_of(semid_ds) == 104);
-    #assert(align_of(semid_ds) == 8);
-} else #if ARCHITECTURE == .X86 {
-    #assert(offset_of(ipc_perm, "__pad2") == 26);
-    #assert(offset_of(ipc_perm, "__glibc_reserved1") == 28);
-    #assert(offset_of(ipc_perm, "__glibc_reserved2") == 32);
-    #assert(size_of(semid_ds) == 64);
-    #assert(align_of(semid_ds) == 4);
-} else #if ARCHITECTURE == .ARM {
-    #assert(offset_of(ipc_perm, "__pad2") == 26);
-    #assert(offset_of(ipc_perm, "__glibc_reserved1") == 28);
-    #assert(offset_of(ipc_perm, "__glibc_reserved2") == 32);
-    #assert(size_of(semid_ds) == 72);
-    #assert(align_of(semid_ds) == 8);
-} else #if ARCHITECTURE == .POWERPC64 {
+#if ARCHITECTURE == .POWERPC64 {
     #assert(offset_of(ipc_perm, "__pad1") == 28);
-    #assert(offset_of(ipc_perm, "__glibc_reserved1") == 32);
-    #assert(offset_of(ipc_perm, "__glibc_reserved2") == 40);
-    #assert(size_of(semid_ds) == 88);
-    #assert(align_of(semid_ds) == 8);
 } else {
     #assert(offset_of(ipc_perm, "__pad2") == 26);
-    #assert(offset_of(ipc_perm, "__glibc_reserved1") == 32);
-    #assert(offset_of(ipc_perm, "__glibc_reserved2") == 40);
-    #assert(size_of(semid_ds) == 88);
-    #assert(align_of(semid_ds) == 8);
 }
 
-#assert(offset_of(semid_ds, "sem_perm") == 0);
-
 #if CPU == .X64 {
-    #assert(offset_of(semid_ds, "sem_otime") == 48);
-    #assert(offset_of(semid_ds, "__sem_otime_high") == 56);
+    #assert(size_of(semid_ds) == 104);
     #assert(offset_of(semid_ds, "sem_ctime") == 64);
-    #assert(offset_of(semid_ds, "__sem_ctime_high") == 72);
     #assert(offset_of(semid_ds, "sem_nsems") == 80);
     #assert(offset_of(semid_ds, "__glibc_reserved3") == 88);
     #assert(offset_of(semid_ds, "__glibc_reserved4") == 96);
 } else #if ARCHITECTURE == .X86 {
-    #assert(offset_of(semid_ds, "sem_otime") == 36);
+    #assert(size_of(semid_ds) == 64);
     #assert(offset_of(semid_ds, "sem_ctime") == 44);
     #assert(offset_of(semid_ds, "sem_nsems") == 52);
     #assert(offset_of(semid_ds, "__glibc_reserved3") == 56);
     #assert(offset_of(semid_ds, "__glibc_reserved4") == 60);
+} else #if ARCHITECTURE == .ARM {
+    #assert(size_of(semid_ds) == 72);
+    #assert(offset_of(semid_ds, "sem_ctime") == 48);
+    #assert(offset_of(semid_ds, "sem_nsems") == 56);
+    #assert(offset_of(semid_ds, "__glibc_reserved3") == 60);
+    #assert(offset_of(semid_ds, "__glibc_reserved4") == 64);
+} else {
+    #assert(size_of(semid_ds) == 88);
+    #assert(offset_of(semid_ds, "sem_ctime") == 56);
+    #assert(offset_of(semid_ds, "sem_nsems") == 64);
+    #assert(offset_of(semid_ds, "__glibc_reserved3") == 72);
+    #assert(offset_of(semid_ds, "__glibc_reserved4") == 80);
+}
+
+#assert(offset_of(semid_ds, "sem_perm") == 0);
+
+#if ARCHITECTURE == .X86 {
+    #assert(offset_of(semid_ds, "sem_otime") == 36);
     #assert(size_of(__semid64_ds) == 64);
     #assert(align_of(__semid64_ds) == 4);
-    #assert(offset_of(__semid64_ds, "sem_perm") == 0);
     #assert(offset_of(__semid64_ds, "sem_otime") == 36);
     #assert(offset_of(__semid64_ds, "sem_ctime") == 44);
     #assert(offset_of(__semid64_ds, "sem_nsems") == 52);
     #assert(offset_of(__semid64_ds, "__glibc_reserved3") == 56);
     #assert(offset_of(__semid64_ds, "__glibc_reserved4") == 60);
+    #assert(size_of(shmid_ds) == 84);
+    #assert(size_of(__shmid64_ds) == 84);
+    #assert(align_of(__shmid64_ds) == 4);
+    #assert(size_of(msqid_ds) == 88);
+    #assert(offset_of(msqid_ds, "msg_stime") == 36);
+    #assert(offset_of(msqid_ds, "msg_rtime") == 44);
+    #assert(offset_of(msqid_ds, "msg_ctime") == 52);
+    #assert(offset_of(msqid_ds, "__msg_cbytes") == 60);
+    #assert(offset_of(msqid_ds, "msg_qnum") == 64);
+    #assert(offset_of(msqid_ds, "msg_qbytes") == 68);
+    #assert(offset_of(msqid_ds, "msg_lspid") == 72);
+    #assert(offset_of(msqid_ds, "msg_lrpid") == 76);
+    #assert(offset_of(msqid_ds, "__glibc_reserved4") == 80);
+    #assert(offset_of(msqid_ds, "__glibc_reserved5") == 84);
+    #assert(size_of(__msqid64_ds) == 88);
+    #assert(align_of(__msqid64_ds) == 4);
+    #assert(offset_of(__msqid64_ds, "msg_stime") == 36);
+    #assert(offset_of(__msqid64_ds, "msg_rtime") == 44);
+    #assert(offset_of(__msqid64_ds, "msg_ctime") == 52);
+    #assert(offset_of(__msqid64_ds, "__msg_cbytes") == 60);
+    #assert(offset_of(__msqid64_ds, "msg_qnum") == 64);
+    #assert(offset_of(__msqid64_ds, "msg_qbytes") == 68);
+    #assert(offset_of(__msqid64_ds, "msg_lspid") == 72);
+    #assert(offset_of(__msqid64_ds, "msg_lrpid") == 76);
+    #assert(offset_of(__msqid64_ds, "__glibc_reserved4") == 80);
+    #assert(offset_of(__msqid64_ds, "__glibc_reserved5") == 84);
 } else #if ARCHITECTURE == .ARM {
     #assert(offset_of(semid_ds, "sem_otime") == 40);
-    #assert(offset_of(semid_ds, "sem_ctime") == 48);
-    #assert(offset_of(semid_ds, "sem_nsems") == 56);
-    #assert(offset_of(semid_ds, "__glibc_reserved3") == 60);
-    #assert(offset_of(semid_ds, "__glibc_reserved4") == 64);
     #assert(size_of(__semid64_ds) == 72);
     #assert(align_of(__semid64_ds) == 8);
-    #assert(offset_of(__semid64_ds, "sem_perm") == 0);
     #assert(offset_of(__semid64_ds, "sem_otime") == 40);
     #assert(offset_of(__semid64_ds, "sem_ctime") == 48);
     #assert(offset_of(__semid64_ds, "sem_nsems") == 56);
     #assert(offset_of(__semid64_ds, "__glibc_reserved3") == 60);
     #assert(offset_of(__semid64_ds, "__glibc_reserved4") == 64);
+    #assert(size_of(shmid_ds) == 88);
+    #assert(size_of(__shmid64_ds) == 88);
+    #assert(align_of(__shmid64_ds) == 8);
+    #assert(size_of(msqid_ds) == 96);
+    #assert(offset_of(msqid_ds, "msg_stime") == 40);
+    #assert(offset_of(msqid_ds, "msg_rtime") == 48);
+    #assert(offset_of(msqid_ds, "msg_ctime") == 56);
+    #assert(offset_of(msqid_ds, "__msg_cbytes") == 64);
+    #assert(offset_of(msqid_ds, "msg_qnum") == 68);
+    #assert(offset_of(msqid_ds, "msg_qbytes") == 72);
+    #assert(offset_of(msqid_ds, "msg_lspid") == 76);
+    #assert(offset_of(msqid_ds, "msg_lrpid") == 80);
+    #assert(offset_of(msqid_ds, "__glibc_reserved4") == 84);
+    #assert(offset_of(msqid_ds, "__glibc_reserved5") == 88);
+    #assert(size_of(__msqid64_ds) == 96);
+    #assert(align_of(__msqid64_ds) == 8);
+    #assert(offset_of(__msqid64_ds, "msg_stime") == 40);
+    #assert(offset_of(__msqid64_ds, "msg_rtime") == 48);
+    #assert(offset_of(__msqid64_ds, "msg_ctime") == 56);
+    #assert(offset_of(__msqid64_ds, "__msg_cbytes") == 64);
+    #assert(offset_of(__msqid64_ds, "msg_qnum") == 68);
+    #assert(offset_of(__msqid64_ds, "msg_qbytes") == 72);
+    #assert(offset_of(__msqid64_ds, "msg_lspid") == 76);
+    #assert(offset_of(__msqid64_ds, "msg_lrpid") == 80);
+    #assert(offset_of(__msqid64_ds, "__glibc_reserved4") == 84);
+    #assert(offset_of(__msqid64_ds, "__glibc_reserved5") == 88);
 } else {
     #assert(offset_of(semid_ds, "sem_otime") == 48);
-    #assert(offset_of(semid_ds, "sem_ctime") == 56);
-    #assert(offset_of(semid_ds, "sem_nsems") == 64);
-    #assert(offset_of(semid_ds, "__glibc_reserved3") == 72);
-    #assert(offset_of(semid_ds, "__glibc_reserved4") == 80);
+    #assert(size_of(shmid_ds) == 112);
+    #assert(size_of(msqid_ds) == 120);
+    #assert(offset_of(msqid_ds, "msg_stime") == 48);
+    #assert(offset_of(msqid_ds, "msg_rtime") == 56);
+    #assert(offset_of(msqid_ds, "msg_ctime") == 64);
+    #assert(offset_of(msqid_ds, "__msg_cbytes") == 72);
+    #assert(offset_of(msqid_ds, "msg_qnum") == 80);
+    #assert(offset_of(msqid_ds, "msg_qbytes") == 88);
+    #assert(offset_of(msqid_ds, "msg_lspid") == 96);
+    #assert(offset_of(msqid_ds, "msg_lrpid") == 100);
+    #assert(offset_of(msqid_ds, "__glibc_reserved4") == 104);
+    #assert(offset_of(msqid_ds, "__glibc_reserved5") == 112);
+}
+
+#if CPU == .X64 {
+    #assert(offset_of(semid_ds, "__sem_otime_high") == 56);
+    #assert(offset_of(semid_ds, "__sem_ctime_high") == 72);
 }
 
 #assert(size_of(seminfo) == 40);
@@ -6878,211 +6835,28 @@ EV :: enum u32 {
 #assert(offset_of(sembuf, "sem_num") == 0);
 #assert(offset_of(sembuf, "sem_op") == 2);
 #assert(offset_of(sembuf, "sem_flg") == 4);
-
-#if ARCHITECTURE == .X86 {
-    #assert(size_of(shmid_ds) == 84);
-    #assert(align_of(shmid_ds) == 4);
-} else #if ARCHITECTURE == .ARM {
-    #assert(size_of(shmid_ds) == 88);
-    #assert(align_of(shmid_ds) == 8);
-} else {
-    #assert(size_of(shmid_ds) == 112);
-    #assert(align_of(shmid_ds) == 8);
-}
-
 #assert(offset_of(shmid_ds, "shm_perm") == 0);
 
-#if ARCHITECTURE == .X86 {
+#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
     #assert(offset_of(shmid_ds, "shm_segsz") == 36);
     #assert(offset_of(shmid_ds, "shm_atime") == 40);
     #assert(offset_of(shmid_ds, "shm_dtime") == 48);
     #assert(offset_of(shmid_ds, "shm_ctime") == 56);
-    #assert(offset_of(shmid_ds, "shm_cpid") == 64);
-    #assert(offset_of(shmid_ds, "shm_lpid") == 68);
-    #assert(offset_of(shmid_ds, "shm_nattch") == 72);
-    #assert(offset_of(shmid_ds, "__glibc_reserved5") == 76);
-    #assert(offset_of(shmid_ds, "__glibc_reserved6") == 80);
-    #assert(size_of(__shmid64_ds) == 84);
-    #assert(align_of(__shmid64_ds) == 4);
-    #assert(offset_of(__shmid64_ds, "shm_perm") == 0);
-    #assert(offset_of(__shmid64_ds, "shm_segsz") == 36);
-    #assert(offset_of(__shmid64_ds, "shm_atime") == 40);
-    #assert(offset_of(__shmid64_ds, "shm_dtime") == 48);
-    #assert(offset_of(__shmid64_ds, "shm_ctime") == 56);
-    #assert(offset_of(__shmid64_ds, "shm_cpid") == 64);
-    #assert(offset_of(__shmid64_ds, "shm_lpid") == 68);
-    #assert(offset_of(__shmid64_ds, "shm_nattch") == 72);
-    #assert(offset_of(__shmid64_ds, "__glibc_reserved5") == 76);
-    #assert(offset_of(__shmid64_ds, "__glibc_reserved6") == 80);
-    #assert(size_of(shminfo) == 36);
-    #assert(align_of(shminfo) == 4);
-} else #if ARCHITECTURE == .ARM {
-    #assert(offset_of(shmid_ds, "shm_segsz") == 36);
-    #assert(offset_of(shmid_ds, "shm_atime") == 40);
-    #assert(offset_of(shmid_ds, "shm_dtime") == 48);
-    #assert(offset_of(shmid_ds, "shm_ctime") == 56);
-    #assert(offset_of(shmid_ds, "shm_cpid") == 64);
-    #assert(offset_of(shmid_ds, "shm_lpid") == 68);
-    #assert(offset_of(shmid_ds, "shm_nattch") == 72);
-    #assert(offset_of(shmid_ds, "__glibc_reserved5") == 76);
-    #assert(offset_of(shmid_ds, "__glibc_reserved6") == 80);
-    #assert(size_of(__shmid64_ds) == 88);
-    #assert(align_of(__shmid64_ds) == 8);
-    #assert(offset_of(__shmid64_ds, "shm_perm") == 0);
-    #assert(offset_of(__shmid64_ds, "shm_segsz") == 36);
-    #assert(offset_of(__shmid64_ds, "shm_atime") == 40);
-    #assert(offset_of(__shmid64_ds, "shm_dtime") == 48);
-    #assert(offset_of(__shmid64_ds, "shm_ctime") == 56);
-    #assert(offset_of(__shmid64_ds, "shm_cpid") == 64);
-    #assert(offset_of(__shmid64_ds, "shm_lpid") == 68);
-    #assert(offset_of(__shmid64_ds, "shm_nattch") == 72);
-    #assert(offset_of(__shmid64_ds, "__glibc_reserved5") == 76);
-    #assert(offset_of(__shmid64_ds, "__glibc_reserved6") == 80);
-    #assert(size_of(shminfo) == 36);
-    #assert(align_of(shminfo) == 4);
 } else #if ARCHITECTURE == .POWERPC64 {
+    #assert(offset_of(shmid_ds, "shm_segsz") == 72);
     #assert(offset_of(shmid_ds, "shm_atime") == 48);
     #assert(offset_of(shmid_ds, "shm_dtime") == 56);
     #assert(offset_of(shmid_ds, "shm_ctime") == 64);
-    #assert(offset_of(shmid_ds, "shm_segsz") == 72);
-    #assert(offset_of(shmid_ds, "shm_cpid") == 80);
-    #assert(offset_of(shmid_ds, "shm_lpid") == 84);
-    #assert(offset_of(shmid_ds, "shm_nattch") == 88);
-    #assert(offset_of(shmid_ds, "__glibc_reserved5") == 96);
-    #assert(offset_of(shmid_ds, "__glibc_reserved6") == 104);
-    #assert(size_of(shminfo) == 72);
-    #assert(align_of(shminfo) == 8);
 } else {
     #assert(offset_of(shmid_ds, "shm_segsz") == 48);
     #assert(offset_of(shmid_ds, "shm_atime") == 56);
     #assert(offset_of(shmid_ds, "shm_dtime") == 64);
     #assert(offset_of(shmid_ds, "shm_ctime") == 72);
-    #assert(offset_of(shmid_ds, "shm_cpid") == 80);
-    #assert(offset_of(shmid_ds, "shm_lpid") == 84);
-    #assert(offset_of(shmid_ds, "shm_nattch") == 88);
-    #assert(offset_of(shmid_ds, "__glibc_reserved5") == 96);
-    #assert(offset_of(shmid_ds, "__glibc_reserved6") == 104);
-    #assert(size_of(shminfo) == 72);
-    #assert(align_of(shminfo) == 8);
 }
 
 #assert(offset_of(shminfo, "shmmax") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(shminfo, "shmmin") == 4);
-    #assert(offset_of(shminfo, "shmmni") == 8);
-    #assert(offset_of(shminfo, "shmseg") == 12);
-    #assert(offset_of(shminfo, "shmall") == 16);
-    #assert(offset_of(shminfo, "__glibc_reserved1") == 20);
-    #assert(offset_of(shminfo, "__glibc_reserved2") == 24);
-    #assert(offset_of(shminfo, "__glibc_reserved3") == 28);
-    #assert(offset_of(shminfo, "__glibc_reserved4") == 32);
-    #assert(size_of(shm_info) == 24);
-    #assert(align_of(shm_info) == 4);
-} else {
-    #assert(offset_of(shminfo, "shmmin") == 8);
-    #assert(offset_of(shminfo, "shmmni") == 16);
-    #assert(offset_of(shminfo, "shmseg") == 24);
-    #assert(offset_of(shminfo, "shmall") == 32);
-    #assert(offset_of(shminfo, "__glibc_reserved1") == 40);
-    #assert(offset_of(shminfo, "__glibc_reserved2") == 48);
-    #assert(offset_of(shminfo, "__glibc_reserved3") == 56);
-    #assert(offset_of(shminfo, "__glibc_reserved4") == 64);
-    #assert(size_of(shm_info) == 48);
-    #assert(align_of(shm_info) == 8);
-}
-
 #assert(offset_of(shm_info, "used_ids") == 0);
-
-#if ARCHITECTURE == .X86 {
-    #assert(offset_of(shm_info, "shm_tot") == 4);
-    #assert(offset_of(shm_info, "shm_rss") == 8);
-    #assert(offset_of(shm_info, "shm_swp") == 12);
-    #assert(offset_of(shm_info, "swap_attempts") == 16);
-    #assert(offset_of(shm_info, "swap_successes") == 20);
-    #assert(size_of(msqid_ds) == 88);
-    #assert(align_of(msqid_ds) == 4);
-} else #if ARCHITECTURE == .ARM {
-    #assert(offset_of(shm_info, "shm_tot") == 4);
-    #assert(offset_of(shm_info, "shm_rss") == 8);
-    #assert(offset_of(shm_info, "shm_swp") == 12);
-    #assert(offset_of(shm_info, "swap_attempts") == 16);
-    #assert(offset_of(shm_info, "swap_successes") == 20);
-    #assert(size_of(msqid_ds) == 96);
-    #assert(align_of(msqid_ds) == 8);
-} else {
-    #assert(offset_of(shm_info, "shm_tot") == 8);
-    #assert(offset_of(shm_info, "shm_rss") == 16);
-    #assert(offset_of(shm_info, "shm_swp") == 24);
-    #assert(offset_of(shm_info, "swap_attempts") == 32);
-    #assert(offset_of(shm_info, "swap_successes") == 40);
-    #assert(size_of(msqid_ds) == 120);
-    #assert(align_of(msqid_ds) == 8);
-}
-
 #assert(offset_of(msqid_ds, "msg_perm") == 0);
-
-#if ARCHITECTURE == .X86 {
-    #assert(offset_of(msqid_ds, "msg_stime") == 36);
-    #assert(offset_of(msqid_ds, "msg_rtime") == 44);
-    #assert(offset_of(msqid_ds, "msg_ctime") == 52);
-    #assert(offset_of(msqid_ds, "__msg_cbytes") == 60);
-    #assert(offset_of(msqid_ds, "msg_qnum") == 64);
-    #assert(offset_of(msqid_ds, "msg_qbytes") == 68);
-    #assert(offset_of(msqid_ds, "msg_lspid") == 72);
-    #assert(offset_of(msqid_ds, "msg_lrpid") == 76);
-    #assert(offset_of(msqid_ds, "__glibc_reserved4") == 80);
-    #assert(offset_of(msqid_ds, "__glibc_reserved5") == 84);
-    #assert(size_of(__msqid64_ds) == 88);
-    #assert(align_of(__msqid64_ds) == 4);
-    #assert(offset_of(__msqid64_ds, "msg_perm") == 0);
-    #assert(offset_of(__msqid64_ds, "msg_stime") == 36);
-    #assert(offset_of(__msqid64_ds, "msg_rtime") == 44);
-    #assert(offset_of(__msqid64_ds, "msg_ctime") == 52);
-    #assert(offset_of(__msqid64_ds, "__msg_cbytes") == 60);
-    #assert(offset_of(__msqid64_ds, "msg_qnum") == 64);
-    #assert(offset_of(__msqid64_ds, "msg_qbytes") == 68);
-    #assert(offset_of(__msqid64_ds, "msg_lspid") == 72);
-    #assert(offset_of(__msqid64_ds, "msg_lrpid") == 76);
-    #assert(offset_of(__msqid64_ds, "__glibc_reserved4") == 80);
-    #assert(offset_of(__msqid64_ds, "__glibc_reserved5") == 84);
-} else #if ARCHITECTURE == .ARM {
-    #assert(offset_of(msqid_ds, "msg_stime") == 40);
-    #assert(offset_of(msqid_ds, "msg_rtime") == 48);
-    #assert(offset_of(msqid_ds, "msg_ctime") == 56);
-    #assert(offset_of(msqid_ds, "__msg_cbytes") == 64);
-    #assert(offset_of(msqid_ds, "msg_qnum") == 68);
-    #assert(offset_of(msqid_ds, "msg_qbytes") == 72);
-    #assert(offset_of(msqid_ds, "msg_lspid") == 76);
-    #assert(offset_of(msqid_ds, "msg_lrpid") == 80);
-    #assert(offset_of(msqid_ds, "__glibc_reserved4") == 84);
-    #assert(offset_of(msqid_ds, "__glibc_reserved5") == 88);
-    #assert(size_of(__msqid64_ds) == 96);
-    #assert(align_of(__msqid64_ds) == 8);
-    #assert(offset_of(__msqid64_ds, "msg_perm") == 0);
-    #assert(offset_of(__msqid64_ds, "msg_stime") == 40);
-    #assert(offset_of(__msqid64_ds, "msg_rtime") == 48);
-    #assert(offset_of(__msqid64_ds, "msg_ctime") == 56);
-    #assert(offset_of(__msqid64_ds, "__msg_cbytes") == 64);
-    #assert(offset_of(__msqid64_ds, "msg_qnum") == 68);
-    #assert(offset_of(__msqid64_ds, "msg_qbytes") == 72);
-    #assert(offset_of(__msqid64_ds, "msg_lspid") == 76);
-    #assert(offset_of(__msqid64_ds, "msg_lrpid") == 80);
-    #assert(offset_of(__msqid64_ds, "__glibc_reserved4") == 84);
-    #assert(offset_of(__msqid64_ds, "__glibc_reserved5") == 88);
-} else {
-    #assert(offset_of(msqid_ds, "msg_stime") == 48);
-    #assert(offset_of(msqid_ds, "msg_rtime") == 56);
-    #assert(offset_of(msqid_ds, "msg_ctime") == 64);
-    #assert(offset_of(msqid_ds, "__msg_cbytes") == 72);
-    #assert(offset_of(msqid_ds, "msg_qnum") == 80);
-    #assert(offset_of(msqid_ds, "msg_qbytes") == 88);
-    #assert(offset_of(msqid_ds, "msg_lspid") == 96);
-    #assert(offset_of(msqid_ds, "msg_lrpid") == 100);
-    #assert(offset_of(msqid_ds, "__glibc_reserved4") == 104);
-    #assert(offset_of(msqid_ds, "__glibc_reserved5") == 112);
-}
-
 #assert(size_of(msginfo) == 32);
 #assert(align_of(msginfo) == 4);
 #assert(offset_of(msginfo, "msgpool") == 0);
@@ -7093,23 +6867,7 @@ EV :: enum u32 {
 #assert(offset_of(msginfo, "msgssz") == 20);
 #assert(offset_of(msginfo, "msgtql") == 24);
 #assert(offset_of(msginfo, "msgseg") == 28);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(size_of(msgbuf) == 8);
-    #assert(align_of(msgbuf) == 4);
-} else {
-    #assert(size_of(msgbuf) == 16);
-    #assert(align_of(msgbuf) == 8);
-}
-
 #assert(offset_of(msgbuf, "mtype") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(msgbuf, "mtext") == 4);
-} else {
-    #assert(offset_of(msgbuf, "mtext") == 8);
-}
-
 #assert(size_of(ar_hdr) == 60);
 #assert(align_of(ar_hdr) == 1);
 #assert(offset_of(ar_hdr, "ar_name") == 0);
@@ -7119,92 +6877,12 @@ EV :: enum u32 {
 #assert(offset_of(ar_hdr, "ar_mode") == 40);
 #assert(offset_of(ar_hdr, "ar_size") == 48);
 #assert(offset_of(ar_hdr, "ar_fmag") == 58);
-
-#if ARCHITECTURE == .X86 {
-    #assert(size_of(aiocb) == 144);
-    #assert(align_of(aiocb) == 4);
-} else #if ARCHITECTURE == .ARM {
-    #assert(size_of(aiocb) == 144);
-    #assert(align_of(aiocb) == 8);
-} else {
-    #assert(size_of(aiocb) == 168);
-    #assert(align_of(aiocb) == 8);
-}
-
 #assert(offset_of(aiocb, "aio_fildes") == 0);
 #assert(offset_of(aiocb, "aio_lio_opcode") == 4);
 #assert(offset_of(aiocb, "aio_reqprio") == 8);
-
-#if ARCHITECTURE == .X86 {
-    #assert(offset_of(aiocb, "aio_buf") == 12);
-    #assert(offset_of(aiocb, "aio_nbytes") == 16);
-    #assert(offset_of(aiocb, "aio_sigevent") == 20);
-    #assert(offset_of(aiocb, "__next_prio") == 84);
-    #assert(offset_of(aiocb, "__abs_prio") == 88);
-    #assert(offset_of(aiocb, "__policy") == 92);
-    #assert(offset_of(aiocb, "__error_code") == 96);
-    #assert(offset_of(aiocb, "__return_value") == 100);
-    #assert(offset_of(aiocb, "aio_offset") == 104);
-    #assert(offset_of(aiocb, "__glibc_reserved") == 112);
-    #assert(size_of(aiocb64) == 144);
-    #assert(align_of(aiocb64) == 4);
-} else #if ARCHITECTURE == .ARM {
-    #assert(offset_of(aiocb, "aio_buf") == 12);
-    #assert(offset_of(aiocb, "aio_nbytes") == 16);
-    #assert(offset_of(aiocb, "aio_sigevent") == 20);
-    #assert(offset_of(aiocb, "__next_prio") == 84);
-    #assert(offset_of(aiocb, "__abs_prio") == 88);
-    #assert(offset_of(aiocb, "__policy") == 92);
-    #assert(offset_of(aiocb, "__error_code") == 96);
-    #assert(offset_of(aiocb, "__return_value") == 100);
-    #assert(offset_of(aiocb, "aio_offset") == 104);
-    #assert(offset_of(aiocb, "__glibc_reserved") == 112);
-    #assert(size_of(aiocb64) == 144);
-    #assert(align_of(aiocb64) == 8);
-} else {
-    #assert(offset_of(aiocb, "aio_buf") == 16);
-    #assert(offset_of(aiocb, "aio_nbytes") == 24);
-    #assert(offset_of(aiocb, "aio_sigevent") == 32);
-    #assert(offset_of(aiocb, "__next_prio") == 96);
-    #assert(offset_of(aiocb, "__abs_prio") == 104);
-    #assert(offset_of(aiocb, "__policy") == 108);
-    #assert(offset_of(aiocb, "__error_code") == 112);
-    #assert(offset_of(aiocb, "__return_value") == 120);
-    #assert(offset_of(aiocb, "aio_offset") == 128);
-    #assert(offset_of(aiocb, "__pad") == 136);
-    #assert(offset_of(aiocb, "__glibc_reserved") == 136);
-    #assert(size_of(aiocb64) == 168);
-    #assert(align_of(aiocb64) == 8);
-}
-
 #assert(offset_of(aiocb64, "aio_fildes") == 0);
 #assert(offset_of(aiocb64, "aio_lio_opcode") == 4);
 #assert(offset_of(aiocb64, "aio_reqprio") == 8);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(aiocb64, "aio_buf") == 12);
-    #assert(offset_of(aiocb64, "aio_nbytes") == 16);
-    #assert(offset_of(aiocb64, "aio_sigevent") == 20);
-    #assert(offset_of(aiocb64, "__next_prio") == 84);
-    #assert(offset_of(aiocb64, "__abs_prio") == 88);
-    #assert(offset_of(aiocb64, "__policy") == 92);
-    #assert(offset_of(aiocb64, "__error_code") == 96);
-    #assert(offset_of(aiocb64, "__return_value") == 100);
-    #assert(offset_of(aiocb64, "aio_offset") == 104);
-    #assert(offset_of(aiocb64, "__glibc_reserved") == 112);
-} else {
-    #assert(offset_of(aiocb64, "aio_buf") == 16);
-    #assert(offset_of(aiocb64, "aio_nbytes") == 24);
-    #assert(offset_of(aiocb64, "aio_sigevent") == 32);
-    #assert(offset_of(aiocb64, "__next_prio") == 96);
-    #assert(offset_of(aiocb64, "__abs_prio") == 104);
-    #assert(offset_of(aiocb64, "__policy") == 108);
-    #assert(offset_of(aiocb64, "__error_code") == 112);
-    #assert(offset_of(aiocb64, "__return_value") == 120);
-    #assert(offset_of(aiocb64, "aio_offset") == 128);
-    #assert(offset_of(aiocb64, "__glibc_reserved") == 136);
-}
-
 #assert(size_of(aioinit) == 32);
 #assert(align_of(aioinit) == 4);
 #assert(offset_of(aioinit, "aio_threads") == 0);
@@ -7232,13 +6910,6 @@ EV :: enum u32 {
 #assert(offset_of(Elf32_Ehdr, "e_shnum") == 48);
 #assert(offset_of(Elf32_Ehdr, "e_shstrndx") == 50);
 #assert(size_of(Elf64_Ehdr) == 64);
-
-#if ARCHITECTURE == .X86 {
-    #assert(align_of(Elf64_Ehdr) == 4);
-} else {
-    #assert(align_of(Elf64_Ehdr) == 8);
-}
-
 #assert(offset_of(Elf64_Ehdr, "e_ident") == 0);
 #assert(offset_of(Elf64_Ehdr, "e_type") == 16);
 #assert(offset_of(Elf64_Ehdr, "e_machine") == 18);
@@ -7266,13 +6937,6 @@ EV :: enum u32 {
 #assert(offset_of(Elf32_Shdr, "sh_addralign") == 32);
 #assert(offset_of(Elf32_Shdr, "sh_entsize") == 36);
 #assert(size_of(Elf64_Shdr) == 64);
-
-#if ARCHITECTURE == .X86 {
-    #assert(align_of(Elf64_Shdr) == 4);
-} else {
-    #assert(align_of(Elf64_Shdr) == 8);
-}
-
 #assert(offset_of(Elf64_Shdr, "sh_name") == 0);
 #assert(offset_of(Elf64_Shdr, "sh_type") == 4);
 #assert(offset_of(Elf64_Shdr, "sh_flags") == 8);
@@ -7289,13 +6953,6 @@ EV :: enum u32 {
 #assert(offset_of(Elf32_Chdr, "ch_size") == 4);
 #assert(offset_of(Elf32_Chdr, "ch_addralign") == 8);
 #assert(size_of(Elf64_Chdr) == 24);
-
-#if ARCHITECTURE == .X86 {
-    #assert(align_of(Elf64_Chdr) == 4);
-} else {
-    #assert(align_of(Elf64_Chdr) == 8);
-}
-
 #assert(offset_of(Elf64_Chdr, "ch_type") == 0);
 #assert(offset_of(Elf64_Chdr, "ch_reserved") == 4);
 #assert(offset_of(Elf64_Chdr, "ch_size") == 8);
@@ -7309,13 +6966,6 @@ EV :: enum u32 {
 #assert(offset_of(Elf32_Sym, "st_other") == 13);
 #assert(offset_of(Elf32_Sym, "st_shndx") == 14);
 #assert(size_of(Elf64_Sym) == 24);
-
-#if ARCHITECTURE == .X86 {
-    #assert(align_of(Elf64_Sym) == 4);
-} else {
-    #assert(align_of(Elf64_Sym) == 8);
-}
-
 #assert(offset_of(Elf64_Sym, "st_name") == 0);
 #assert(offset_of(Elf64_Sym, "st_info") == 4);
 #assert(offset_of(Elf64_Sym, "st_other") == 5);
@@ -7335,13 +6985,6 @@ EV :: enum u32 {
 #assert(offset_of(Elf32_Rel, "r_offset") == 0);
 #assert(offset_of(Elf32_Rel, "r_info") == 4);
 #assert(size_of(Elf64_Rel) == 16);
-
-#if ARCHITECTURE == .X86 {
-    #assert(align_of(Elf64_Rel) == 4);
-} else {
-    #assert(align_of(Elf64_Rel) == 8);
-}
-
 #assert(offset_of(Elf64_Rel, "r_offset") == 0);
 #assert(offset_of(Elf64_Rel, "r_info") == 8);
 #assert(size_of(Elf32_Rela) == 12);
@@ -7350,13 +6993,6 @@ EV :: enum u32 {
 #assert(offset_of(Elf32_Rela, "r_info") == 4);
 #assert(offset_of(Elf32_Rela, "r_addend") == 8);
 #assert(size_of(Elf64_Rela) == 24);
-
-#if ARCHITECTURE == .X86 {
-    #assert(align_of(Elf64_Rela) == 4);
-} else {
-    #assert(align_of(Elf64_Rela) == 8);
-}
-
 #assert(offset_of(Elf64_Rela, "r_offset") == 0);
 #assert(offset_of(Elf64_Rela, "r_info") == 8);
 #assert(offset_of(Elf64_Rela, "r_addend") == 16);
@@ -7371,13 +7007,6 @@ EV :: enum u32 {
 #assert(offset_of(Elf32_Phdr, "p_flags") == 24);
 #assert(offset_of(Elf32_Phdr, "p_align") == 28);
 #assert(size_of(Elf64_Phdr) == 56);
-
-#if ARCHITECTURE == .X86 {
-    #assert(align_of(Elf64_Phdr) == 4);
-} else {
-    #assert(align_of(Elf64_Phdr) == 8);
-}
-
 #assert(offset_of(Elf64_Phdr, "p_type") == 0);
 #assert(offset_of(Elf64_Phdr, "p_flags") == 4);
 #assert(offset_of(Elf64_Phdr, "p_offset") == 8);
@@ -7391,13 +7020,6 @@ EV :: enum u32 {
 #assert(offset_of(Elf32_Dyn, "d_tag") == 0);
 #assert(offset_of(Elf32_Dyn, "d_un") == 4);
 #assert(size_of(Elf64_Dyn) == 16);
-
-#if ARCHITECTURE == .X86 {
-    #assert(align_of(Elf64_Dyn) == 4);
-} else {
-    #assert(align_of(Elf64_Dyn) == 8);
-}
-
 #assert(offset_of(Elf64_Dyn, "d_tag") == 0);
 #assert(offset_of(Elf64_Dyn, "d_un") == 8);
 #assert(size_of(Elf32_Verdef) == 20);
@@ -7459,13 +7081,6 @@ EV :: enum u32 {
 #assert(offset_of(Elf32_auxv_t, "a_type") == 0);
 #assert(offset_of(Elf32_auxv_t, "a_un") == 4);
 #assert(size_of(Elf64_auxv_t) == 16);
-
-#if ARCHITECTURE == .X86 {
-    #assert(align_of(Elf64_auxv_t) == 4);
-} else {
-    #assert(align_of(Elf64_auxv_t) == 8);
-}
-
 #assert(offset_of(Elf64_auxv_t, "a_type") == 0);
 #assert(offset_of(Elf64_auxv_t, "a_un") == 8);
 #assert(size_of(Elf32_Nhdr) == 12);
@@ -7478,29 +7093,11 @@ EV :: enum u32 {
 #assert(offset_of(Elf64_Nhdr, "n_namesz") == 0);
 #assert(offset_of(Elf64_Nhdr, "n_descsz") == 4);
 #assert(offset_of(Elf64_Nhdr, "n_type") == 8);
-
-#if ARCHITECTURE == .X86 {
-    #assert(size_of(Elf32_Move) == 20);
-    #assert(align_of(Elf32_Move) == 4);
-} else {
-    #assert(size_of(Elf32_Move) == 24);
-    #assert(align_of(Elf32_Move) == 8);
-}
-
 #assert(offset_of(Elf32_Move, "m_value") == 0);
 #assert(offset_of(Elf32_Move, "m_info") == 8);
 #assert(offset_of(Elf32_Move, "m_poffset") == 12);
 #assert(offset_of(Elf32_Move, "m_repeat") == 16);
 #assert(offset_of(Elf32_Move, "m_stride") == 18);
-
-#if ARCHITECTURE == .X86 {
-    #assert(size_of(Elf64_Move) == 28);
-    #assert(align_of(Elf64_Move) == 4);
-} else {
-    #assert(size_of(Elf64_Move) == 32);
-    #assert(align_of(Elf64_Move) == 8);
-}
-
 #assert(offset_of(Elf64_Move, "m_value") == 0);
 #assert(offset_of(Elf64_Move, "m_info") == 8);
 #assert(offset_of(Elf64_Move, "m_poffset") == 16);
@@ -7552,158 +7149,16 @@ EV :: enum u32 {
 #assert(offset_of(Elf_MIPS_ABIFlags_v0, "ases") == 12);
 #assert(offset_of(Elf_MIPS_ABIFlags_v0, "flags1") == 16);
 #assert(offset_of(Elf_MIPS_ABIFlags_v0, "flags2") == 20);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(size_of(sysinfo) == 64);
-    #assert(align_of(sysinfo) == 4);
-} else {
-    #assert(size_of(sysinfo) == 112);
-    #assert(align_of(sysinfo) == 8);
-}
-
 #assert(offset_of(sysinfo, "uptime") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(sysinfo, "loads") == 4);
-    #assert(offset_of(sysinfo, "totalram") == 16);
-    #assert(offset_of(sysinfo, "freeram") == 20);
-    #assert(offset_of(sysinfo, "sharedram") == 24);
-    #assert(offset_of(sysinfo, "bufferram") == 28);
-    #assert(offset_of(sysinfo, "totalswap") == 32);
-    #assert(offset_of(sysinfo, "freeswap") == 36);
-    #assert(offset_of(sysinfo, "procs") == 40);
-    #assert(offset_of(sysinfo, "pad") == 42);
-    #assert(offset_of(sysinfo, "totalhigh") == 44);
-    #assert(offset_of(sysinfo, "freehigh") == 48);
-    #assert(offset_of(sysinfo, "mem_unit") == 52);
-    #assert(offset_of(sysinfo, "_f") == 56);
-    #assert(size_of(mntent) == 24);
-    #assert(align_of(mntent) == 4);
-} else {
-    #assert(offset_of(sysinfo, "loads") == 8);
-    #assert(offset_of(sysinfo, "totalram") == 32);
-    #assert(offset_of(sysinfo, "freeram") == 40);
-    #assert(offset_of(sysinfo, "sharedram") == 48);
-    #assert(offset_of(sysinfo, "bufferram") == 56);
-    #assert(offset_of(sysinfo, "totalswap") == 64);
-    #assert(offset_of(sysinfo, "freeswap") == 72);
-    #assert(offset_of(sysinfo, "procs") == 80);
-    #assert(offset_of(sysinfo, "pad") == 82);
-    #assert(offset_of(sysinfo, "totalhigh") == 88);
-    #assert(offset_of(sysinfo, "freehigh") == 96);
-    #assert(offset_of(sysinfo, "mem_unit") == 104);
-    #assert(offset_of(sysinfo, "_f") == 108);
-    #assert(size_of(mntent) == 40);
-    #assert(align_of(mntent) == 8);
-}
-
 #assert(offset_of(mntent, "mnt_fsname") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(mntent, "mnt_dir") == 4);
-    #assert(offset_of(mntent, "mnt_type") == 8);
-    #assert(offset_of(mntent, "mnt_opts") == 12);
-    #assert(offset_of(mntent, "mnt_freq") == 16);
-    #assert(offset_of(mntent, "mnt_passno") == 20);
-} else {
-    #assert(offset_of(mntent, "mnt_dir") == 8);
-    #assert(offset_of(mntent, "mnt_type") == 16);
-    #assert(offset_of(mntent, "mnt_opts") == 24);
-    #assert(offset_of(mntent, "mnt_freq") == 32);
-    #assert(offset_of(mntent, "mnt_passno") == 36);
-}
-
 #assert(size_of(mtop) == 8);
 #assert(align_of(mtop) == 4);
 #assert(offset_of(mtop, "mt_op") == 0);
 #assert(offset_of(mtop, "mt_count") == 4);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(size_of(mtget) == 28);
-    #assert(align_of(mtget) == 4);
-} else {
-    #assert(size_of(mtget) == 48);
-    #assert(align_of(mtget) == 8);
-}
-
 #assert(offset_of(mtget, "mt_type") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(mtget, "mt_resid") == 4);
-    #assert(offset_of(mtget, "mt_dsreg") == 8);
-    #assert(offset_of(mtget, "mt_gstat") == 12);
-    #assert(offset_of(mtget, "mt_erreg") == 16);
-    #assert(offset_of(mtget, "mt_fileno") == 20);
-    #assert(offset_of(mtget, "mt_blkno") == 24);
-    #assert(size_of(mt_tape_info) == 8);
-    #assert(align_of(mt_tape_info) == 4);
-} else {
-    #assert(offset_of(mtget, "mt_resid") == 8);
-    #assert(offset_of(mtget, "mt_dsreg") == 16);
-    #assert(offset_of(mtget, "mt_gstat") == 24);
-    #assert(offset_of(mtget, "mt_erreg") == 32);
-    #assert(offset_of(mtget, "mt_fileno") == 40);
-    #assert(offset_of(mtget, "mt_blkno") == 44);
-    #assert(size_of(mt_tape_info) == 16);
-    #assert(align_of(mt_tape_info) == 8);
-}
-
 #assert(offset_of(mt_tape_info, "t_type") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(mt_tape_info, "t_name") == 4);
-    #assert(size_of(mtpos) == 4);
-    #assert(align_of(mtpos) == 4);
-} else {
-    #assert(offset_of(mt_tape_info, "t_name") == 8);
-    #assert(size_of(mtpos) == 8);
-    #assert(align_of(mtpos) == 8);
-}
-
 #assert(offset_of(mtpos, "mt_blkno") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(size_of(mtconfiginfo) == 32);
-    #assert(align_of(mtconfiginfo) == 4);
-} else {
-    #assert(size_of(mtconfiginfo) == 48);
-    #assert(align_of(mtconfiginfo) == 8);
-}
-
 #assert(offset_of(mtconfiginfo, "mt_type") == 0);
-
-#if ARCHITECTURE == .X86 {
-    #assert(offset_of(mtconfiginfo, "ifc_type") == 4);
-    #assert(offset_of(mtconfiginfo, "irqnr") == 8);
-    #assert(offset_of(mtconfiginfo, "dmanr") == 10);
-    #assert(offset_of(mtconfiginfo, "port") == 12);
-    #assert(offset_of(mtconfiginfo, "debug") == 16);
-    #assert(offset_of(mtconfiginfo, "__bitfield") == 20);
-    #assert(offset_of(mtconfiginfo, "reserved") == 22);
-    #assert(size_of(if_dqblk) == 68);
-    #assert(align_of(if_dqblk) == 4);
-} else #if ARCHITECTURE == .ARM {
-    #assert(offset_of(mtconfiginfo, "ifc_type") == 4);
-    #assert(offset_of(mtconfiginfo, "irqnr") == 8);
-    #assert(offset_of(mtconfiginfo, "dmanr") == 10);
-    #assert(offset_of(mtconfiginfo, "port") == 12);
-    #assert(offset_of(mtconfiginfo, "debug") == 16);
-    #assert(offset_of(mtconfiginfo, "__bitfield") == 20);
-    #assert(offset_of(mtconfiginfo, "reserved") == 22);
-    #assert(size_of(if_dqblk) == 72);
-    #assert(align_of(if_dqblk) == 8);
-} else {
-    #assert(offset_of(mtconfiginfo, "ifc_type") == 8);
-    #assert(offset_of(mtconfiginfo, "irqnr") == 16);
-    #assert(offset_of(mtconfiginfo, "dmanr") == 18);
-    #assert(offset_of(mtconfiginfo, "port") == 20);
-    #assert(offset_of(mtconfiginfo, "debug") == 24);
-    #assert(offset_of(mtconfiginfo, "__bitfield") == 32);
-    #assert(offset_of(mtconfiginfo, "reserved") == 34);
-    #assert(size_of(if_dqblk) == 72);
-    #assert(align_of(if_dqblk) == 8);
-}
-
 #assert(offset_of(if_dqblk, "dqb_bhardlimit") == 0);
 #assert(offset_of(if_dqblk, "dqb_bsoftlimit") == 8);
 #assert(offset_of(if_dqblk, "dqb_curspace") == 16);
@@ -7714,13 +7169,6 @@ EV :: enum u32 {
 #assert(offset_of(if_dqblk, "dqb_itime") == 56);
 #assert(offset_of(if_dqblk, "dqb_valid") == 64);
 #assert(size_of(if_nextdqblk) == 72);
-
-#if ARCHITECTURE == .X86 {
-    #assert(align_of(if_nextdqblk) == 4);
-} else {
-    #assert(align_of(if_nextdqblk) == 8);
-}
-
 #assert(offset_of(if_nextdqblk, "dqb_bhardlimit") == 0);
 #assert(offset_of(if_nextdqblk, "dqb_bsoftlimit") == 8);
 #assert(offset_of(if_nextdqblk, "dqb_curspace") == 16);
@@ -7732,26 +7180,10 @@ EV :: enum u32 {
 #assert(offset_of(if_nextdqblk, "dqb_valid") == 64);
 #assert(offset_of(if_nextdqblk, "dqb_id") == 68);
 #assert(size_of(if_dqinfo) == 24);
-
-#if ARCHITECTURE == .X86 {
-    #assert(align_of(if_dqinfo) == 4);
-} else {
-    #assert(align_of(if_dqinfo) == 8);
-}
-
 #assert(offset_of(if_dqinfo, "dqi_bgrace") == 0);
 #assert(offset_of(if_dqinfo, "dqi_igrace") == 8);
 #assert(offset_of(if_dqinfo, "dqi_flags") == 16);
 #assert(offset_of(if_dqinfo, "dqi_valid") == 20);
-
-#if ARCHITECTURE == .X86 {
-    #assert(size_of(dqblk) == 68);
-    #assert(align_of(dqblk) == 4);
-} else {
-    #assert(size_of(dqblk) == 72);
-    #assert(align_of(dqblk) == 8);
-}
-
 #assert(offset_of(dqblk, "dqb_bhardlimit") == 0);
 #assert(offset_of(dqblk, "dqb_bsoftlimit") == 8);
 #assert(offset_of(dqblk, "dqb_curspace") == 16);
@@ -7762,132 +7194,25 @@ EV :: enum u32 {
 #assert(offset_of(dqblk, "dqb_itime") == 56);
 #assert(offset_of(dqblk, "dqb_valid") == 64);
 #assert(size_of(dqinfo) == 24);
-
-#if ARCHITECTURE == .X86 {
-    #assert(align_of(dqinfo) == 4);
-} else {
-    #assert(align_of(dqinfo) == 8);
-}
-
 #assert(offset_of(dqinfo, "dqi_bgrace") == 0);
 #assert(offset_of(dqinfo, "dqi_igrace") == 8);
 #assert(offset_of(dqinfo, "dqi_flags") == 16);
 #assert(offset_of(dqinfo, "dqi_valid") == 20);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(size_of(__bb) == 24);
-    #assert(align_of(__bb) == 4);
-} else {
-    #assert(size_of(__bb) == 48);
-    #assert(align_of(__bb) == 8);
-}
-
 #assert(offset_of(__bb, "zero_word") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(__bb, "filename") == 4);
-    #assert(offset_of(__bb, "counts") == 8);
-    #assert(offset_of(__bb, "ncounts") == 12);
-    #assert(offset_of(__bb, "next") == 16);
-    #assert(offset_of(__bb, "addresses") == 20);
-    #assert(size_of(tostruct) == 12);
-    #assert(align_of(tostruct) == 4);
-} else {
-    #assert(offset_of(__bb, "filename") == 8);
-    #assert(offset_of(__bb, "counts") == 16);
-    #assert(offset_of(__bb, "ncounts") == 24);
-    #assert(offset_of(__bb, "next") == 32);
-    #assert(offset_of(__bb, "addresses") == 40);
-    #assert(size_of(tostruct) == 24);
-    #assert(align_of(tostruct) == 8);
-}
-
 #assert(offset_of(tostruct, "selfpc") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(tostruct, "count") == 4);
-    #assert(offset_of(tostruct, "link") == 8);
-    #assert(size_of(rawarc) == 12);
-    #assert(align_of(rawarc) == 4);
-} else {
-    #assert(offset_of(tostruct, "count") == 8);
-    #assert(offset_of(tostruct, "link") == 16);
-    #assert(size_of(rawarc) == 24);
-    #assert(align_of(rawarc) == 8);
-}
-
 #assert(offset_of(rawarc, "raw_frompc") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(rawarc, "raw_selfpc") == 4);
-    #assert(offset_of(rawarc, "raw_count") == 8);
-    #assert(size_of(gmonparam) == 52);
-    #assert(align_of(gmonparam) == 4);
-} else {
-    #assert(offset_of(rawarc, "raw_selfpc") == 8);
-    #assert(offset_of(rawarc, "raw_count") == 16);
-    #assert(size_of(gmonparam) == 104);
-    #assert(align_of(gmonparam) == 8);
-}
-
 #assert(offset_of(gmonparam, "state") == 0);
 
 #if CPU == .ARM64 {
-    #assert(offset_of(gmonparam, "kcount") == 8);
-    #assert(offset_of(gmonparam, "kcountsize") == 16);
-    #assert(offset_of(gmonparam, "froms") == 24);
-    #assert(offset_of(gmonparam, "fromssize") == 32);
-    #assert(offset_of(gmonparam, "tos") == 40);
-    #assert(offset_of(gmonparam, "tossize") == 48);
-    #assert(offset_of(gmonparam, "tolimit") == 56);
-    #assert(offset_of(gmonparam, "lowpc") == 64);
-    #assert(offset_of(gmonparam, "highpc") == 72);
-    #assert(offset_of(gmonparam, "textsize") == 80);
-    #assert(offset_of(gmonparam, "hashfraction") == 88);
-    #assert(offset_of(gmonparam, "log_hashfraction") == 96);
     #assert(size_of(mtx_t) == 48);
-    #assert(align_of(mtx_t) == 8);
 } else #if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(gmonparam, "kcount") == 4);
-    #assert(offset_of(gmonparam, "kcountsize") == 8);
-    #assert(offset_of(gmonparam, "froms") == 12);
-    #assert(offset_of(gmonparam, "fromssize") == 16);
-    #assert(offset_of(gmonparam, "tos") == 20);
-    #assert(offset_of(gmonparam, "tossize") == 24);
-    #assert(offset_of(gmonparam, "tolimit") == 28);
-    #assert(offset_of(gmonparam, "lowpc") == 32);
-    #assert(offset_of(gmonparam, "highpc") == 36);
-    #assert(offset_of(gmonparam, "textsize") == 40);
-    #assert(offset_of(gmonparam, "hashfraction") == 44);
-    #assert(offset_of(gmonparam, "log_hashfraction") == 48);
     #assert(size_of(mtx_t) == 24);
-    #assert(align_of(mtx_t) == 4);
 } else {
-    #assert(offset_of(gmonparam, "kcount") == 8);
-    #assert(offset_of(gmonparam, "kcountsize") == 16);
-    #assert(offset_of(gmonparam, "froms") == 24);
-    #assert(offset_of(gmonparam, "fromssize") == 32);
-    #assert(offset_of(gmonparam, "tos") == 40);
-    #assert(offset_of(gmonparam, "tossize") == 48);
-    #assert(offset_of(gmonparam, "tolimit") == 56);
-    #assert(offset_of(gmonparam, "lowpc") == 64);
-    #assert(offset_of(gmonparam, "highpc") == 72);
-    #assert(offset_of(gmonparam, "textsize") == 80);
-    #assert(offset_of(gmonparam, "hashfraction") == 88);
-    #assert(offset_of(gmonparam, "log_hashfraction") == 96);
     #assert(size_of(mtx_t) == 40);
-    #assert(align_of(mtx_t) == 8);
 }
 
 #assert(offset_of(mtx_t, "__size") == 0);
 #assert(offset_of(mtx_t, "__align") == 0);
 #assert(size_of(cnd_t) == 48);
-
-#if ARCHITECTURE == .X86 {
-    #assert(align_of(cnd_t) == 4);
-} else {
-    #assert(align_of(cnd_t) == 8);
-}
-
 #assert(offset_of(cnd_t, "__size") == 0);
 #assert(offset_of(cnd_t, "__align") == 0);

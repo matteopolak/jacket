@@ -187,6 +187,7 @@ fn shape_text(tree: &dyn std::fmt::Debug) -> String {
 /// let target = PlatformTarget {
 ///     os: "LINUX",
 ///     cpu: "X64",
+///     architecture: "X64",
 /// };
 /// let text = "a :: 1;\nf :: () { g(); }\n".into();
 /// let stmt = parse_decl_range(FileId(3), &text, 8..25, Some(target)).unwrap();
@@ -198,6 +199,18 @@ pub fn parse_decl_range(
     text: &std::sync::Arc<str>,
     range: std::ops::Range<usize>,
     target: Option<PlatformTarget>,
+) -> Result<Stmt, Diagnostic> {
+    parse_decl_range_in(file, text, range, target, 0)
+}
+
+/// `parse_decl_range` for a statement inside `nested` platform `#if` branches at file level,
+/// which the parse of the whole file would have been inside.
+pub fn parse_decl_range_in(
+    file: FileId,
+    text: &std::sync::Arc<str>,
+    range: std::ops::Range<usize>,
+    target: Option<PlatformTarget>,
+    nested: u16,
 ) -> Result<Stmt, Diagnostic> {
     let slice = &text[..range.end];
 
@@ -218,6 +231,9 @@ pub fn parse_decl_range(
     );
 
     parser.platform = Some(target);
+    parser.depth += usize::from(nested);
+    parser.static_if_depth += usize::from(nested);
+    parser.file_level_depth += usize::from(nested);
     parser.feed = Some(Box::new(crate::lexer::LazyLexer::within(
         file,
         slice,
@@ -262,7 +278,7 @@ fn not_one_statement(file: FileId, range: &std::ops::Range<usize>) -> Diagnostic
 /// use jaic_syntax::parser::{PlatformTarget, parse_file_for_target};
 /// use jaic_syntax::source::FileId;
 ///
-/// let target = PlatformTarget { os: "LINUX", cpu: "X64" };
+/// let target = PlatformTarget { os: "LINUX", cpu: "X64", architecture: "X64" };
 /// let file = parse_file_for_target(FileId(0), &"f :: () { g(); }".into(), target).unwrap();
 /// # let jaic_syntax::ast::StmtKind::Decl(decl) = &file.stmts[0].kind else { unreachable!() };
 /// # let Some(jaic_syntax::ast::ExprKind::Proc(lit)) = decl.value.get().map(|v| &v.kind) else { unreachable!() };

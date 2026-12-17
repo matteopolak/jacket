@@ -444,8 +444,3170 @@ QueuedAfterFlush :: 2;
 
 #if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
     AllPlanes :: cast(u32) (0xffffffff);
+    ReleaseByFreeingColormap :: cast(u32) 1; // for killid field above
+    // THIS IS A GENERATED FILE
+    //
+    // Do not change! Changing this file implies a protocol change!
+    XA_PRIMARY :: cast(u32) 1;
+    XA_SECONDARY :: cast(u32) 2;
+    XA_ARC :: cast(u32) 3;
+    XA_ATOM :: cast(u32) 4;
+    XA_BITMAP :: cast(u32) 5;
+    XA_CARDINAL :: cast(u32) 6;
+    XA_COLORMAP :: cast(u32) 7;
+    XA_CURSOR :: cast(u32) 8;
+    XA_CUT_BUFFER0 :: cast(u32) 9;
+    XA_CUT_BUFFER1 :: cast(u32) 10;
+    XA_CUT_BUFFER2 :: cast(u32) 11;
+    XA_CUT_BUFFER3 :: cast(u32) 12;
+    XA_CUT_BUFFER4 :: cast(u32) 13;
+    XA_CUT_BUFFER5 :: cast(u32) 14;
+    XA_CUT_BUFFER6 :: cast(u32) 15;
+    XA_CUT_BUFFER7 :: cast(u32) 16;
+    XA_DRAWABLE :: cast(u32) 17;
+    XA_FONT :: cast(u32) 18;
+    XA_INTEGER :: cast(u32) 19;
+    XA_PIXMAP :: cast(u32) 20;
+    XA_POINT :: cast(u32) 21;
+    XA_RECTANGLE :: cast(u32) 22;
+    XA_RESOURCE_MANAGER :: cast(u32) 23;
+    XA_RGB_COLOR_MAP :: cast(u32) 24;
+    XA_RGB_BEST_MAP :: cast(u32) 25;
+    XA_RGB_BLUE_MAP :: cast(u32) 26;
+    XA_RGB_DEFAULT_MAP :: cast(u32) 27;
+    XA_RGB_GRAY_MAP :: cast(u32) 28;
+    XA_RGB_GREEN_MAP :: cast(u32) 29;
+    XA_RGB_RED_MAP :: cast(u32) 30;
+    XA_STRING :: cast(u32) 31;
+    XA_VISUALID :: cast(u32) 32;
+    XA_WINDOW :: cast(u32) 33;
+    XA_WM_COMMAND :: cast(u32) 34;
+    XA_WM_HINTS :: cast(u32) 35;
+    XA_WM_CLIENT_MACHINE :: cast(u32) 36;
+    XA_WM_ICON_NAME :: cast(u32) 37;
+    XA_WM_ICON_SIZE :: cast(u32) 38;
+    XA_WM_NAME :: cast(u32) 39;
+    XA_WM_NORMAL_HINTS :: cast(u32) 40;
+    XA_WM_SIZE_HINTS :: cast(u32) 41;
+    XA_WM_ZOOM_HINTS :: cast(u32) 42;
+    XA_MIN_SPACE :: cast(u32) 43;
+    XA_NORM_SPACE :: cast(u32) 44;
+    XA_MAX_SPACE :: cast(u32) 45;
+    XA_END_SPACE :: cast(u32) 46;
+    XA_SUPERSCRIPT_X :: cast(u32) 47;
+    XA_SUPERSCRIPT_Y :: cast(u32) 48;
+    XA_SUBSCRIPT_X :: cast(u32) 49;
+    XA_SUBSCRIPT_Y :: cast(u32) 50;
+    XA_UNDERLINE_POSITION :: cast(u32) 51;
+    XA_UNDERLINE_THICKNESS :: cast(u32) 52;
+    XA_STRIKEOUT_ASCENT :: cast(u32) 53;
+    XA_STRIKEOUT_DESCENT :: cast(u32) 54;
+    XA_ITALIC_ANGLE :: cast(u32) 55;
+    XA_X_HEIGHT :: cast(u32) 56;
+    XA_QUAD_WIDTH :: cast(u32) 57;
+    XA_WEIGHT :: cast(u32) 58;
+    XA_POINT_SIZE :: cast(u32) 59;
+    XA_RESOLUTION :: cast(u32) 60;
+    XA_COPYRIGHT :: cast(u32) 61;
+    XA_NOTICE :: cast(u32) 62;
+    XA_FONT_NAME :: cast(u32) 63;
+    XA_FAMILY_NAME :: cast(u32) 64;
+    XA_FULL_NAME :: cast(u32) 65;
+    XA_CAP_HEIGHT :: cast(u32) 66;
+    XA_WM_CLASS :: cast(u32) 67;
+    XA_WM_TRANSIENT_FOR :: cast(u32) 68;
+    XA_LAST_PREDEFINED :: cast(u32) 68;
+    XID :: u32;
+    Mask :: u32;
+    Atom :: u32;
+    VisualID :: u32;
+    Time :: u32;
+
+    // Extensions need a way to hang private data on some structures.
+    _XExtData :: struct {
+        number: s32 #align 4; // number returned by XRegisterExtension
+        next: *_XExtData; // next item on list of data for structure
+        free_private: (extension: *_XExtData) -> s32 #c_call; // called to free private storage
+        private_data: XPointer; // data private to this extension.
+    }
+
+    // Data structure for setting graphics context.
+    XGCValues :: struct {
+        function: s32 #align 4; // logical operation
+        plane_mask: u32; // plane mask
+        foreground: u32; // foreground pixel
+        background: u32; // background pixel
+        line_width: s32; // line width
+        line_style: s32; // [LineSolid], [LineOnOffDash], [LineDoubleDash]
+        // [CapNotLast], [CapButt], [CapRound], [CapProjecting]
+        cap_style: s32;
+        join_style: s32; // [JoinMiter], [JoinRound], [JoinBevel]
+        // [FillSolid], [FillTiled], [FillStippled], [FillOpaqueStippled]
+        fill_style: s32;
+        fill_rule: s32; // [EvenOddRule], [WindingRule]
+        arc_mode: s32; // [ArcChord], [ArcPieSlice]
+        tile: Pixmap; // tile pixmap for tiling operations
+        stipple: Pixmap; // stipple 1 plane pixmap for stippling
+        ts_x_origin: s32; // offset for tile or stipple operations
+        ts_y_origin: s32;
+        font: Font; // default text font for text operations
+        subwindow_mode: s32; // [ClipByChildren], [IncludeInferiors]
+        graphics_exposures: s32; // boolean, should exposures be generated
+        clip_x_origin: s32; // origin for clipping
+        clip_y_origin: s32;
+        clip_mask: Pixmap; // bitmap clipping; other calls for rects
+        dash_offset: s32; // patterned/dashed line information
+        dashes: u8;
+    }
+
+    // Visual structure; contains information about colormapping possible.
+    Visual :: struct {
+        ext_data: *XExtData #align 4; // hook for extension to hang data
+        visualid: VisualID; // visual id of this visual
+        class: s32; // class of screen (monochrome, etc.)
+        red_mask: u32; // mask values
+        green_mask: u32; // mask values
+        blue_mask: u32; // mask values
+        bits_per_rgb: s32; // log base 2 of distinct color values
+        map_entries: s32; // color map entries
+    }
+
+    // Depth structure; contains information for each possible depth.
+    Depth :: struct {
+        depth: s32 #align 4; // this depth (Z) of the depth
+        nvisuals: s32; // number of Visual types at this depth
+        visuals: *Visual; // list of visuals possible at this depth
+    }
+
+    Screen :: struct {
+        ext_data: *XExtData #align 4; // hook for extension to hang data
+        display: *_XDisplay; // back pointer to display structure
+        root: Window; // Root window id.
+        width: s32; // width and height of screen
+        height: s32; // width and height of screen
+        mwidth: s32; // width and height of in millimeters
+        mheight: s32; // width and height of in millimeters
+        ndepths: s32; // number of depths possible
+        depths: *Depth; // list of allowable depths on the screen
+        root_depth: s32; // bits per pixel
+        root_visual: *Visual; // root visual
+        default_gc: GC; // GC for the root root visual
+        cmap: Colormap; // default color map
+        white_pixel: u32;
+        black_pixel: u32; // White and Black pixel values
+        max_maps: s32; // max and min color maps
+        min_maps: s32; // max and min color maps
+        backing_store: s32; // Never, [WhenMapped], Always
+        save_unders: s32;
+        root_input_mask: s32; // initial root input mask
+    }
+
+    // Format structure; describes ZFormat data the screen will understand.
+    ScreenFormat :: struct {
+        ext_data: *XExtData #align 4; // hook for extension to hang data
+        depth: s32; // depth of this image format
+        bits_per_pixel: s32; // bits/pixel at this depth
+        scanline_pad: s32; // scanline must padded to this multiple
+    }
+
+    // Data structure for setting window attributes.
+    XSetWindowAttributes :: struct {
+        background_pixmap: Pixmap #align 4; // background or None or [ParentRelative]
+        background_pixel: u32; // background pixel
+        border_pixmap: Pixmap; // border of the window
+        border_pixel: u32; // border pixel value
+        bit_gravity: s32; // one of bit gravity values
+        win_gravity: s32; // one of the window gravity values
+        backing_store: s32; // [NotUseful], [WhenMapped], Always
+        backing_planes: u32; // planes to be preserved if possible
+        backing_pixel: u32; // value to use in restoring planes
+        save_under: s32; // should bits under be saved? (popups)
+        event_mask: s32; // set of events that should be saved
+        do_not_propagate_mask: s32; // set of events that should not propagate
+        override_redirect: s32; // boolean value for override-redirect
+        colormap: Colormap; // color map to be associated with window
+        cursor: Cursor; // cursor to be displayed (or None)
+    }
+
+    XWindowAttributes :: struct {
+        x: s32 #align 4; // location of window
+        y: s32; // location of window
+        width: s32; // width and height of window
+        height: s32; // width and height of window
+        border_width: s32; // border width of window
+        depth: s32; // depth of window
+        visual: *Visual; // the associated visual structure
+        root: Window; // root of screen containing window
+        class: s32; // [InputOutput], [InputOnly]
+        bit_gravity: s32; // one of bit gravity values
+        win_gravity: s32; // one of the window gravity values
+        backing_store: s32; // [NotUseful], [WhenMapped], Always
+        backing_planes: u32; // planes to be preserved if possible
+        backing_pixel: u32; // value to be used when restoring planes
+        save_under: s32; // boolean, should bits under be saved?
+        colormap: Colormap; // color map to be associated with window
+        map_installed: s32; // boolean, is color map currently installed
+        map_state: s32; // [IsUnmapped], [IsUnviewable], [IsViewable]
+        all_event_masks: s32; // set of events all people have interest in
+        your_event_mask: s32; // my event mask
+        do_not_propagate_mask: s32; // set of events that should not propagate
+        override_redirect: s32; // boolean value for override-redirect
+        screen: *Screen; // back pointer to correct screen
+    }
+
+    // Data structure for host setting; getting routines.
+    XHostAddress :: struct {
+        family: s32 #align 4; // for example [FamilyInternet]
+        length: s32; // length of address, in bytes
+        address: *u8; // pointer to where to find the bytes
+    }
+
+    // Data structure for ServerFamilyInterpreted addresses in host routines
+    XServerInterpretedAddress :: struct {
+        typelength: s32 #align 4; // length of type string, in bytes
+        valuelength: s32; // length of value string, in bytes
+        type: *u8; // pointer to where to find the type string
+        value: *u8; // pointer to where to find the address
+    }
+
+    // Data structure for "image" data, used by image manipulation routines.
+    _XImage :: struct {
+        width: s32 #align 4; // size of image
+        height: s32; // size of image
+        xoffset: s32; // number of pixels offset in X direction
+        format: s32; // [XYBitmap], [XYPixmap], [ZPixmap]
+        data: *u8; // pointer to image data
+        byte_order: s32; // data byte order, [LSBFirst], [MSBFirst]
+        bitmap_unit: s32; // quant. of scanline 8, 16, 32
+        bitmap_bit_order: s32; // [LSBFirst], [MSBFirst]
+        bitmap_pad: s32; // 8, 16, 32 either XY or [ZPixmap]
+        depth: s32; // depth of image
+        bytes_per_line: s32; // accelerator to next line
+        bits_per_pixel: s32; // bits per pixel ([ZPixmap])
+        red_mask: u32; // bits in z arrangement
+        green_mask: u32;
+        blue_mask: u32;
+        obdata: XPointer; // hook for the object routines to hang on
+        funcs :: struct {
+            create_image: (unknown0: *_XDisplay, unknown1: *Visual, unknown2: u32, unknown3: s32, unknown4: s32, unknown5: *u8, unknown6: u32, unknown7: u32, unknown8: s32, unknown9: s32) -> *_XImage #c_call #align 4;
+            destroy_image: (unknown0: *_XImage) -> s32 #c_call;
+            get_pixel: (unknown0: *_XImage, unknown1: s32, unknown2: s32) -> u32 #c_call;
+            put_pixel: (unknown0: *_XImage, unknown1: s32, unknown2: s32, unknown3: u32) -> s32 #c_call;
+            sub_image: (unknown0: *_XImage, unknown1: s32, unknown2: s32, unknown3: u32, unknown4: u32) -> *_XImage #c_call;
+            add_pixel: (unknown0: *_XImage, unknown1: s32) -> s32 #c_call;
+        }
+        f: funcs;
+    }
+
+    // Data structure for XReconfigureWindow
+    XWindowChanges :: struct {
+        x: s32 #align 4;
+        y: s32;
+        width: s32;
+        height: s32;
+        border_width: s32;
+        sibling: Window;
+        stack_mode: s32;
+    }
+
+    // Data structure used by color operations
+    XColor :: struct {
+        pixel: u32 #align 4;
+        red: u16;
+        green: u16;
+        blue: u16;
+        flags: u8; // `do_red`, `do_green`, `do_blue`
+        pad: u8;
+    }
+
+    // Data structure for [XGetKeyboardControl]
+    XKeyboardState :: struct {
+        key_click_percent: s32 #align 4;
+        bell_percent: s32;
+        bell_pitch: u32;
+        bell_duration: u32;
+        led_mask: u32;
+        global_auto_repeat: s32;
+        auto_repeats: [32] u8;
+    }
+
+    // Data structure for [XGetMotionEvents].
+    XTimeCoord :: struct {
+        time: Time #align 4;
+        x: s16;
+        y: s16;
+    }
+
+    // Data structure for X{Set,Get}ModifierMapping
+    XModifierKeymap :: struct {
+        max_keypermod: s32 #align 4; // The server's max # of keys per modifier
+        modifiermap: *KeyCode; // An 8 by `max_keypermod` array of modifiers
+    }
+
+    __XPrivDisplay :: struct {
+        ext_data: *XExtData #align 4; // hook for extension to hang data
+        private1: *_XPrivate;
+        fd: s32; // Network socket.
+        private2: s32;
+        proto_major_version: s32; // major version of server's X protocol
+        proto_minor_version: s32; // minor version of servers X protocol
+        vendor: *u8; // vendor of the server hardware
+        private3: XID;
+        private4: XID;
+        private5: XID;
+        private6: s32;
+        resource_alloc: (unknown0: *_XDisplay) -> XID #c_call; // allocator function
+        byte_order: s32; // screen byte order, [LSBFirst], [MSBFirst]
+        bitmap_unit: s32; // padding and data requirements
+        bitmap_pad: s32; // padding requirements on bitmaps
+        bitmap_bit_order: s32; // LeastSignificant or MostSignificant
+        nformats: s32; // number of pixmap formats in list
+        pixmap_format: *ScreenFormat; // pixmap format list
+        private8: s32;
+        release: s32; // release of the server
+        private9: *_XPrivate;
+        private10: *_XPrivate;
+        qlen: s32; // Length of input event queue
+        last_request_read: u32; // seq number of last event read
+        request: u32; // sequence number of last request.
+        private11: XPointer;
+        private12: XPointer;
+        private13: XPointer;
+        private14: XPointer;
+        max_request_size: u32; // maximum number 32 bit words in request
+        db: *_XrmHashBucketRec;
+        private15: (unknown0: *_XDisplay) -> s32 #c_call;
+        display_name: *u8; // "host:display" string used on this connect
+        default_screen: s32; // default screen for operations
+        nscreens: s32; // number of screens on this server
+        screens: *Screen; // pointer to list of screens
+        motion_buffer: u32; // size of motion buffer
+        private16: u32;
+        min_keycode: s32; // minimum defined keycode
+        max_keycode: s32; // maximum defined keycode
+        private17: XPointer;
+        private18: XPointer;
+        private19: s32;
+        xdefaults: *u8; // contents of defaults from server
+    }
+
+    // Definitions of specific events.
+    XKeyEvent :: struct {
+        type: s32 #align 4; // of event
+        serial: u32; // # of last request processed by server
+        send_event: s32; // true if this came from a SendEvent request
+        display: *Display; // Display the event was read from
+        window: Window; // "event" window it is reported relative to
+        root: Window; // root window that the event occurred on
+        subwindow: Window; // child window
+        time: Time; // milliseconds
+        x: s32; // pointer x, y coordinates in event window
+        y: s32; // pointer x, y coordinates in event window
+        x_root: s32; // coordinates relative to root
+        y_root: s32; // coordinates relative to root
+        state: u32; // key or button mask
+        keycode: u32; // detail
+        same_screen: s32; // same screen flag
+    }
+
+    XButtonEvent :: struct {
+        type: s32 #align 4; // of event
+        serial: u32; // # of last request processed by server
+        send_event: s32; // true if this came from a SendEvent request
+        display: *Display; // Display the event was read from
+        window: Window; // "event" window it is reported relative to
+        root: Window; // root window that the event occurred on
+        subwindow: Window; // child window
+        time: Time; // milliseconds
+        x: s32; // pointer x, y coordinates in event window
+        y: s32; // pointer x, y coordinates in event window
+        x_root: s32; // coordinates relative to root
+        y_root: s32; // coordinates relative to root
+        state: u32; // key or button mask
+        button: u32; // detail
+        same_screen: s32; // same screen flag
+    }
+
+    XMotionEvent :: struct {
+        type: s32 #align 4; // of event
+        serial: u32; // # of last request processed by server
+        send_event: s32; // true if this came from a SendEvent request
+        display: *Display; // Display the event was read from
+        window: Window; // "event" window reported relative to
+        root: Window; // root window that the event occurred on
+        subwindow: Window; // child window
+        time: Time; // milliseconds
+        x: s32; // pointer x, y coordinates in event window
+        y: s32; // pointer x, y coordinates in event window
+        x_root: s32; // coordinates relative to root
+        y_root: s32; // coordinates relative to root
+        state: u32; // key or button mask
+        is_hint: u8; // detail
+        same_screen: s32; // same screen flag
+    }
+
+    XCrossingEvent :: struct {
+        type: s32 #align 4; // of event
+        serial: u32; // # of last request processed by server
+        send_event: s32; // true if this came from a SendEvent request
+        display: *Display; // Display the event was read from
+        window: Window; // "event" window reported relative to
+        root: Window; // root window that the event occurred on
+        subwindow: Window; // child window
+        time: Time; // milliseconds
+        x: s32; // pointer x, y coordinates in event window
+        y: s32; // pointer x, y coordinates in event window
+        x_root: s32; // coordinates relative to root
+        y_root: s32; // coordinates relative to root
+        mode: s32; // [NotifyNormal], [NotifyGrab], [NotifyUngrab]
+        detail: s32;
+        same_screen: s32; // same screen flag
+        focus: s32; // boolean focus
+        state: u32; // key or button mask
+    }
+
+    XFocusChangeEvent :: struct {
+        type: s32 #align 4; // [FocusIn] or [FocusOut]
+        serial: u32; // # of last request processed by server
+        send_event: s32; // true if this came from a SendEvent request
+        display: *Display; // Display the event was read from
+        window: Window; // window of event
+        // [NotifyNormal], [NotifyWhileGrabbed], [NotifyGrab], [NotifyUngrab]
+        mode: s32;
+        detail: s32;
+    }
+
+    // generated on EnterWindow and [FocusIn] when KeyMapState selected
+    XKeymapEvent :: struct {
+        type: s32 #align 4;
+        serial: u32; // # of last request processed by server
+        send_event: s32; // true if this came from a SendEvent request
+        display: *Display; // Display the event was read from
+        window: Window;
+        key_vector: [32] u8;
+    }
+
+    XExposeEvent :: struct {
+        type: s32 #align 4;
+        serial: u32; // # of last request processed by server
+        send_event: s32; // true if this came from a SendEvent request
+        display: *Display; // Display the event was read from
+        window: Window;
+        x: s32;
+        y: s32;
+        width: s32;
+        height: s32;
+        count: s32; // if non-zero, at least this many more
+    }
+
+    XGraphicsExposeEvent :: struct {
+        type: s32 #align 4;
+        serial: u32; // # of last request processed by server
+        send_event: s32; // true if this came from a SendEvent request
+        display: *Display; // Display the event was read from
+        drawable: Drawable;
+        x: s32;
+        y: s32;
+        width: s32;
+        height: s32;
+        count: s32; // if non-zero, at least this many more
+        major_code: s32; // core is CopyArea or CopyPlane
+        minor_code: s32; // not defined in the core
+    }
+
+    XNoExposeEvent :: struct {
+        type: s32 #align 4;
+        serial: u32; // # of last request processed by server
+        send_event: s32; // true if this came from a SendEvent request
+        display: *Display; // Display the event was read from
+        drawable: Drawable;
+        major_code: s32; // core is CopyArea or CopyPlane
+        minor_code: s32; // not defined in the core
+    }
+
+    XVisibilityEvent :: struct {
+        type: s32 #align 4;
+        serial: u32; // # of last request processed by server
+        send_event: s32; // true if this came from a SendEvent request
+        display: *Display; // Display the event was read from
+        window: Window;
+        state: s32; // Visibility state
+    }
+
+    XCreateWindowEvent :: struct {
+        type: s32 #align 4;
+        serial: u32; // # of last request processed by server
+        send_event: s32; // true if this came from a SendEvent request
+        display: *Display; // Display the event was read from
+        parent: Window; // parent of the window
+        window: Window; // window id of window created
+        x: s32; // window location
+        y: s32; // window location
+        width: s32; // size of window
+        height: s32; // size of window
+        border_width: s32; // border width
+        override_redirect: s32; // creation should be overridden
+    }
+
+    XDestroyWindowEvent :: struct {
+        type: s32 #align 4;
+        serial: u32; // # of last request processed by server
+        send_event: s32; // true if this came from a SendEvent request
+        display: *Display; // Display the event was read from
+        event: Window;
+        window: Window;
+    }
+
+    XUnmapEvent :: struct {
+        type: s32 #align 4;
+        serial: u32; // # of last request processed by server
+        send_event: s32; // true if this came from a SendEvent request
+        display: *Display; // Display the event was read from
+        event: Window;
+        window: Window;
+        from_configure: s32;
+    }
+
+    XMapEvent :: struct {
+        type: s32 #align 4;
+        serial: u32; // # of last request processed by server
+        send_event: s32; // true if this came from a SendEvent request
+        display: *Display; // Display the event was read from
+        event: Window;
+        window: Window;
+        override_redirect: s32; // boolean, is override set...
+    }
+
+    XMapRequestEvent :: struct {
+        type: s32 #align 4;
+        serial: u32; // # of last request processed by server
+        send_event: s32; // true if this came from a SendEvent request
+        display: *Display; // Display the event was read from
+        parent: Window;
+        window: Window;
+    }
+
+    XReparentEvent :: struct {
+        type: s32 #align 4;
+        serial: u32; // # of last request processed by server
+        send_event: s32; // true if this came from a SendEvent request
+        display: *Display; // Display the event was read from
+        event: Window;
+        window: Window;
+        parent: Window;
+        x: s32;
+        y: s32;
+        override_redirect: s32;
+    }
+
+    XConfigureEvent :: struct {
+        type: s32 #align 4;
+        serial: u32; // # of last request processed by server
+        send_event: s32; // true if this came from a SendEvent request
+        display: *Display; // Display the event was read from
+        event: Window;
+        window: Window;
+        x: s32;
+        y: s32;
+        width: s32;
+        height: s32;
+        border_width: s32;
+        above: Window;
+        override_redirect: s32;
+    }
+
+    XGravityEvent :: struct {
+        type: s32 #align 4;
+        serial: u32; // # of last request processed by server
+        send_event: s32; // true if this came from a SendEvent request
+        display: *Display; // Display the event was read from
+        event: Window;
+        window: Window;
+        x: s32;
+        y: s32;
+    }
+
+    XResizeRequestEvent :: struct {
+        type: s32 #align 4;
+        serial: u32; // # of last request processed by server
+        send_event: s32; // true if this came from a SendEvent request
+        display: *Display; // Display the event was read from
+        window: Window;
+        width: s32;
+        height: s32;
+    }
+
+    XConfigureRequestEvent :: struct {
+        type: s32 #align 4;
+        serial: u32; // # of last request processed by server
+        send_event: s32; // true if this came from a SendEvent request
+        display: *Display; // Display the event was read from
+        parent: Window;
+        window: Window;
+        x: s32;
+        y: s32;
+        width: s32;
+        height: s32;
+        border_width: s32;
+        above: Window;
+        detail: s32; // Above, Below, [TopIf], [BottomIf], Opposite
+        value_mask: u32;
+    }
+
+    XCirculateEvent :: struct {
+        type: s32 #align 4;
+        serial: u32; // # of last request processed by server
+        send_event: s32; // true if this came from a SendEvent request
+        display: *Display; // Display the event was read from
+        event: Window;
+        window: Window;
+        place: s32; // [PlaceOnTop], [PlaceOnBottom]
+    }
+
+    XCirculateRequestEvent :: struct {
+        type: s32 #align 4;
+        serial: u32; // # of last request processed by server
+        send_event: s32; // true if this came from a SendEvent request
+        display: *Display; // Display the event was read from
+        parent: Window;
+        window: Window;
+        place: s32; // [PlaceOnTop], [PlaceOnBottom]
+    }
+
+    XPropertyEvent :: struct {
+        type: s32 #align 4;
+        serial: u32; // # of last request processed by server
+        send_event: s32; // true if this came from a SendEvent request
+        display: *Display; // Display the event was read from
+        window: Window;
+        atom: Atom;
+        time: Time;
+        state: s32; // NewValue, Deleted
+    }
+
+    XSelectionClearEvent :: struct {
+        type: s32 #align 4;
+        serial: u32; // # of last request processed by server
+        send_event: s32; // true if this came from a SendEvent request
+        display: *Display; // Display the event was read from
+        window: Window;
+        selection: Atom;
+        time: Time;
+    }
+
+    XSelectionRequestEvent :: struct {
+        type: s32 #align 4;
+        serial: u32; // # of last request processed by server
+        send_event: s32; // true if this came from a SendEvent request
+        display: *Display; // Display the event was read from
+        owner: Window;
+        requestor: Window;
+        selection: Atom;
+        target: Atom;
+        property: Atom;
+        time: Time;
+    }
+
+    XSelectionEvent :: struct {
+        type: s32 #align 4;
+        serial: u32; // # of last request processed by server
+        send_event: s32; // true if this came from a SendEvent request
+        display: *Display; // Display the event was read from
+        requestor: Window;
+        selection: Atom;
+        target: Atom;
+        property: Atom; // ATOM or None
+        time: Time;
+    }
+
+    XColormapEvent :: struct {
+        type: s32 #align 4;
+        serial: u32; // # of last request processed by server
+        send_event: s32; // true if this came from a SendEvent request
+        display: *Display; // Display the event was read from
+        window: Window;
+        colormap: Colormap; // COLORMAP or None
+        new: s32;
+        state: s32; // [ColormapInstalled], [ColormapUninstalled]
+    }
+
+    XClientMessageEvent :: struct {
+        type: s32 #align 4;
+        serial: u32; // # of last request processed by server
+        send_event: s32; // true if this came from a SendEvent request
+        display: *Display; // Display the event was read from
+        window: Window;
+        message_type: Atom;
+        format: s32;
+        data: union {
+            b: [20] u8 #align 4;
+            s: [10] s16;
+            l: [5] s32;
+        };
+    }
+
+    XMappingEvent :: struct {
+        type: s32 #align 4;
+        serial: u32; // # of last request processed by server
+        send_event: s32; // true if this came from a SendEvent request
+        display: *Display; // Display the event was read from
+        window: Window; // unused
+        // one of [MappingModifier], [MappingKeyboard], [MappingPointer]
+        request: s32;
+        first_keycode: s32; // first keycode
+        count: s32; // defines range of change w. `first_keycode`
+    }
+
+    XErrorEvent :: struct {
+        type: s32 #align 4;
+        display: *Display; // Display the event was read from
+        resourceid: XID; // resource id
+        serial: u32; // serial number of failed request
+        error_code: u8; // error code of failed request
+        request_code: u8; // Major op-code of failed request
+        minor_code: u8; // Minor op-code of failed request
+    }
+
+    XAnyEvent :: struct {
+        type: s32 #align 4;
+        serial: u32; // # of last request processed by server
+        send_event: s32; // true if this came from a SendEvent request
+        display: *Display; // Display the event was read from
+        window: Window; // window on which event was requested in event mask
+    }
+
+    // [GenericEvent]. This event is the standard event for all newer extensions.
+    XGenericEvent :: struct {
+        type: s32 #align 4; // of event. Always [GenericEvent]
+        serial: u32; // # of last request processed
+        send_event: s32; // true if from SendEvent request
+        display: *Display; // Display the event was read from
+        extension: s32; // major opcode of extension that caused the event
+        evtype: s32; // actual event type.
+    }
+
+    XGenericEventCookie :: struct {
+        type: s32 #align 4; // of event. Always [GenericEvent]
+        serial: u32; // # of last request processed
+        send_event: s32; // true if from SendEvent request
+        display: *Display; // Display the event was read from
+        extension: s32; // major opcode of extension that caused the event
+        evtype: s32; // actual event type.
+        cookie: u32;
+        data: *void;
+    }
+
+    // this union is defined so Xlib can always use the same sized event structure internally, to avoid
+    // memory fragmentation.
+    _XEvent :: union {
+        type: s32 #align 4; // must not be changed; first element
+        xany: XAnyEvent;
+        xkey: XKeyEvent;
+        xbutton: XButtonEvent;
+        xmotion: XMotionEvent;
+        xcrossing: XCrossingEvent;
+        xfocus: XFocusChangeEvent;
+        xexpose: XExposeEvent;
+        xgraphicsexpose: XGraphicsExposeEvent;
+        xnoexpose: XNoExposeEvent;
+        xvisibility: XVisibilityEvent;
+        xcreatewindow: XCreateWindowEvent;
+        xdestroywindow: XDestroyWindowEvent;
+        xunmap: XUnmapEvent;
+        xmap: XMapEvent;
+        xmaprequest: XMapRequestEvent;
+        xreparent: XReparentEvent;
+        xconfigure: XConfigureEvent;
+        xgravity: XGravityEvent;
+        xresizerequest: XResizeRequestEvent;
+        xconfigurerequest: XConfigureRequestEvent;
+        xcirculate: XCirculateEvent;
+        xcirculaterequest: XCirculateRequestEvent;
+        xproperty: XPropertyEvent;
+        xselectionclear: XSelectionClearEvent;
+        xselectionrequest: XSelectionRequestEvent;
+        xselection: XSelectionEvent;
+        xcolormap: XColormapEvent;
+        xclient: XClientMessageEvent;
+        xmapping: XMappingEvent;
+        xerror: XErrorEvent;
+        xkeymap: XKeymapEvent;
+        xgeneric: XGenericEvent;
+        xcookie: XGenericEventCookie;
+        pad: [24] s32;
+    }
+
+    // To allow arbitrary information with fonts, there are additional properties returned.
+    XFontProp :: struct {
+        name: Atom #align 4;
+        card32: u32;
+    }
+
+    XFontStruct :: struct {
+        ext_data: *XExtData #align 4; // hook for extension to hang data
+        fid: Font; // Font id for this font
+        direction: u32; // hint about direction the font is painted
+        min_char_or_byte2: u32; // first character
+        max_char_or_byte2: u32; // last character
+        min_byte1: u32; // first row that exists
+        max_byte1: u32; // last row that exists
+        all_chars_exist: s32; // flag if all characters have non-zero size
+        default_char: u32; // char to print for undefined character
+        n_properties: s32; // how many properties there are
+        properties: *XFontProp; // pointer to array of additional properties
+        min_bounds: XCharStruct; // minimum bounds over all existing char
+        max_bounds: XCharStruct; // maximum bounds over all existing char
+        per_char: *XCharStruct; // `first_char` to `last_char` information
+        ascent: s32; // log. extent above baseline for spacing
+        descent: s32; // log. descent below baseline for spacing
+    }
+
+    // PolyText routines take these as arguments.
+    XTextItem :: struct {
+        chars: *u8 #align 4; // pointer to string
+        nchars: s32; // number of characters
+        delta: s32; // delta between strings
+        font: Font; // font to print it in, None don't change
+    }
+
+    XTextItem16 :: struct {
+        chars: *XChar2b #align 4; // two byte characters
+        nchars: s32; // number of characters
+        delta: s32; // delta between strings
+        font: Font; // font to print it in, None don't change
+    }
+
+    XEDataObject :: union {
+        display: *Display #align 4;
+        gc: GC;
+        visual: *Visual;
+        screen: *Screen;
+        pixmap_format: *ScreenFormat;
+        font: *XFontStruct;
+    }
+
+    XmbTextItem :: struct {
+        chars: *u8 #align 4;
+        nchars: s32;
+        delta: s32;
+        font_set: XFontSet;
+    }
+
+    XOMCharSetList :: struct {
+        charset_count: s32 #align 4;
+        charset_list: **u8;
+    }
+
+    XOMOrientation :: struct {
+        num_orientation: s32 #align 4;
+        orientation: *XOrientation; // Input Text description
+    }
+
+    XOMFontInfo :: struct {
+        num_font: s32 #align 4;
+        font_struct_list: **XFontStruct;
+        font_name_list: **u8;
+    }
+
+    XIMStyle :: u32;
+
+    XIMStyles :: struct {
+        count_styles: u16 #align 4;
+        supported_styles: *XIMStyle;
+    }
+
+    XIMCallback :: struct {
+        client_data: XPointer #align 4;
+        callback: XIMProc;
+    }
+
+    XICCallback :: struct {
+        client_data: XPointer #align 4;
+        callback: XICProc;
+    }
+
+    XIMFeedback :: u32;
+
+    XIMPreeditState :: u32;
+
+    _XIMPreeditStateNotifyCallbackStruct :: struct {
+        state: XIMPreeditState #align 4;
+    }
+
+    XIMResetState :: u32;
+    XIMStringConversionFeedback :: u32;
+
+    _XIMStringConversionCallbackStruct :: struct {
+        position: XIMStringConversionPosition #align 4;
+        direction: XIMCaretDirection;
+        operation: XIMStringConversionOperation;
+        factor: u16;
+        text: *XIMStringConversionText;
+    }
+
+    _XIMPreeditDrawCallbackStruct :: struct {
+        caret: s32 #align 4; // Cursor offset within pre-edit string
+        chg_first: s32; // Starting change position
+        chg_length: s32; // Length of the change in character count
+        text: *XIMText;
+    }
+
+    _XIMStatusDrawCallbackStruct :: struct {
+        type: XIMStatusDataType #align 4;
+        data: union {
+            text: *XIMText #align 4;
+            bitmap: Pixmap;
+        };
+    }
+
+    _XIMHotKeyTrigger :: struct {
+        keysym: KeySym #align 4;
+        modifier: s32;
+        modifier_mask: s32;
+    }
+
+    _XIMHotKeyTriggers :: struct {
+        num_hot_key: s32 #align 4;
+        key: *XIMHotKeyTrigger;
+    }
+
+    XIMHotKeyState :: u32;
+
+    XIMValuesList :: struct {
+        count_values: u16 #align 4;
+        supported_values: **u8;
+    }
+
+    XGetImage :: (unknown0: *Display, unknown1: Drawable, unknown2: s32, unknown3: s32, unknown4: u32, unknown5: u32, unknown6: u32, unknown7: s32) -> *XImage #c_call #foreign libX11;
+    XGetSubImage :: (unknown0: *Display, unknown1: Drawable, unknown2: s32, unknown3: s32, unknown4: u32, unknown5: u32, unknown6: u32, unknown7: s32, unknown8: *XImage, unknown9: s32, unknown10: s32) -> *XImage #c_call #foreign libX11;
+    XCreateGC :: (unknown0: *Display, unknown1: Drawable, unknown2: u32, unknown3: *XGCValues) -> GC #c_call #foreign libX11;
+    XCreatePixmapFromBitmapData :: (unknown0: *Display, unknown1: Drawable, unknown2: *u8, unknown3: u32, unknown4: u32, unknown5: u32, unknown6: u32, unknown7: u32) -> Pixmap #c_call #foreign libX11;
+    XCreateSimpleWindow :: (unknown0: *Display, unknown1: Window, unknown2: s32, unknown3: s32, unknown4: u32, unknown5: u32, unknown6: u32, unknown7: u32, unknown8: u32) -> Window #c_call #foreign libX11;
+    XCreateWindow :: (unknown0: *Display, unknown1: Window, unknown2: s32, unknown3: s32, unknown4: u32, unknown5: u32, unknown6: u32, unknown7: s32, unknown8: u32, unknown9: *Visual, unknown10: u32, unknown11: *XSetWindowAttributes) -> Window #c_call #foreign libX11;
+    XMaxRequestSize :: (unknown0: *Display) -> s32 #c_call #foreign libX11;
+    XExtendedMaxRequestSize :: (unknown0: *Display) -> s32 #c_call #foreign libX11;
+    XDisplayMotionBufferSize :: (unknown0: *Display) -> u32 #c_call #foreign libX11;
+    XBlackPixel :: (unknown0: *Display, unknown1: s32) -> u32 #c_call #foreign libX11;
+    XWhitePixel :: (unknown0: *Display, unknown1: s32) -> u32 #c_call #foreign libX11;
+    XAllPlanes :: () -> u32 #c_call #foreign libX11;
+    XBlackPixelOfScreen :: (unknown0: *Screen) -> u32 #c_call #foreign libX11;
+    XWhitePixelOfScreen :: (unknown0: *Screen) -> u32 #c_call #foreign libX11;
+    XNextRequest :: (unknown0: *Display) -> u32 #c_call #foreign libX11;
+    XLastKnownRequestProcessed :: (unknown0: *Display) -> u32 #c_call #foreign libX11;
+    XEventMaskOfScreen :: (unknown0: *Screen) -> s32 #c_call #foreign libX11;
+    XAllocColorCells :: (unknown0: *Display, unknown1: Colormap, unknown2: s32, unknown3: *u32, unknown4: u32, unknown5: *u32, unknown6: u32) -> s32 #c_call #foreign libX11;
+    XAllocColorPlanes :: (unknown0: *Display, unknown1: Colormap, unknown2: s32, unknown3: *u32, unknown4: s32, unknown5: s32, unknown6: s32, unknown7: s32, unknown8: *u32, unknown9: *u32, unknown10: *u32) -> s32 #c_call #foreign libX11;
+    XChangeGC :: (unknown0: *Display, unknown1: GC, unknown2: u32, unknown3: *XGCValues) -> s32 #c_call #foreign libX11;
+    XChangeKeyboardControl :: (unknown0: *Display, unknown1: u32, unknown2: *XKeyboardControl) -> s32 #c_call #foreign libX11;
+    XChangeWindowAttributes :: (unknown0: *Display, unknown1: Window, unknown2: u32, unknown3: *XSetWindowAttributes) -> s32 #c_call #foreign libX11;
+    XCheckMaskEvent :: (unknown0: *Display, unknown1: s32, unknown2: *XEvent) -> s32 #c_call #foreign libX11;
+    XCheckWindowEvent :: (unknown0: *Display, unknown1: Window, unknown2: s32, unknown3: *XEvent) -> s32 #c_call #foreign libX11;
+    XCopyGC :: (unknown0: *Display, unknown1: GC, unknown2: u32, unknown3: GC) -> s32 #c_call #foreign libX11;
+    XCopyPlane :: (unknown0: *Display, unknown1: Drawable, unknown2: Drawable, unknown3: GC, unknown4: s32, unknown5: s32, unknown6: u32, unknown7: u32, unknown8: s32, unknown9: s32, unknown10: u32) -> s32 #c_call #foreign libX11;
+    XFreeColors :: (unknown0: *Display, unknown1: Colormap, unknown2: *u32, unknown3: s32, unknown4: u32) -> s32 #c_call #foreign libX11;
+    XGetFontProperty :: (unknown0: *XFontStruct, unknown1: Atom, unknown2: *u32) -> s32 #c_call #foreign libX11;
+    XGetGCValues :: (unknown0: *Display, unknown1: GC, unknown2: u32, unknown3: *XGCValues) -> s32 #c_call #foreign libX11;
+    XGetWindowProperty :: (unknown0: *Display, unknown1: Window, unknown2: Atom, unknown3: s32, unknown4: s32, unknown5: s32, unknown6: Atom, unknown7: *Atom, unknown8: *s32, unknown9: *u32, unknown10: *u32, unknown11: **u8) -> s32 #c_call #foreign libX11;
+    XMaskEvent :: (unknown0: *Display, unknown1: s32, unknown2: *XEvent) -> s32 #c_call #foreign libX11;
+    XSelectInput :: (unknown0: *Display, unknown1: Window, unknown2: s32) -> s32 #c_call #foreign libX11;
+    XSendEvent :: (unknown0: *Display, unknown1: Window, unknown2: s32, unknown3: s32, unknown4: *XEvent) -> s32 #c_call #foreign libX11;
+    XSetBackground :: (unknown0: *Display, unknown1: GC, unknown2: u32) -> s32 #c_call #foreign libX11;
+    XSetForeground :: (unknown0: *Display, unknown1: GC, unknown2: u32) -> s32 #c_call #foreign libX11;
+    XSetPlaneMask :: (unknown0: *Display, unknown1: GC, unknown2: u32) -> s32 #c_call #foreign libX11;
+    XSetState :: (unknown0: *Display, unknown1: GC, unknown2: u32, unknown3: u32, unknown4: s32, unknown5: u32) -> s32 #c_call #foreign libX11;
+    XSetWindowBackground :: (unknown0: *Display, unknown1: Window, unknown2: u32) -> s32 #c_call #foreign libX11;
+    XSetWindowBorder :: (unknown0: *Display, unknown1: Window, unknown2: u32) -> s32 #c_call #foreign libX11;
+    XStoreNamedColor :: (unknown0: *Display, unknown1: Colormap, unknown2: *u8, unknown3: u32, unknown4: s32) -> s32 #c_call #foreign libX11;
+    XWindowEvent :: (unknown0: *Display, unknown1: Window, unknown2: s32, unknown3: *XEvent) -> s32 #c_call #foreign libX11;
+
+    XrmValue :: struct {
+        size: u32 #align 4;
+        addr: XPointer;
+    }
+
+    XrmOptionDescRec :: struct {
+        option: *u8 #align 4;
+        specifier: *u8;
+        argKind: XrmOptionKind;
+        value: XPointer;
+    }
+
+    // new version containing `base_width`, `base_height`, and `win_gravity` fields; used with
+    // `WM_NORMAL_HINTS`.
+    XSizeHints :: struct {
+        flags: s32 #align 4; // marks which fields in this structure are defined
+        x: s32; // obsolete for new window mgrs, but clients
+        y: s32; // obsolete for new window mgrs, but clients
+        width: s32; // should set so old wm's don't mess up
+        height: s32; // should set so old wm's don't mess up
+        min_width: s32;
+        min_height: s32;
+        max_width: s32;
+        max_height: s32;
+        width_inc: s32;
+        height_inc: s32;
+        min_aspect: struct {
+            x: s32 #align 4; // numerator
+            y: s32; // denominator
+        };
+        max_aspect: struct {
+            x: s32 #align 4; // numerator
+            y: s32; // denominator
+        };
+        base_width: s32; // added by ICCCM version 1
+        base_height: s32; // added by ICCCM version 1
+        win_gravity: s32; // added by ICCCM version 1
+    }
+
+    XWMHints :: struct {
+        flags: s32 #align 4; // marks which fields in this structure are defined
+        // does this application rely on the window manager to get keyboard input?
+        input: s32;
+        initial_state: s32; // see below
+        icon_pixmap: Pixmap; // pixmap to be used as icon
+        icon_window: Window; // window to be used as icon
+        icon_x: s32; // initial position of icon
+        icon_y: s32; // initial position of icon
+        icon_mask: Pixmap; // icon mask bitmap
+        window_group: XID; // id of related window group
+    }
+
+    // new structure for manipulating TEXT properties; used with `WM_NAME`, `WM_ICON_NAME`,
+    // `WM_CLIENT_MACHINE`, and `WM_COMMAND`.
+    XTextProperty :: struct {
+        value: *u8 #align 4; // same as Property routines
+        encoding: Atom; // prop type
+        format: s32; // prop data format: 8, 16, or 32
+        nitems: u32; // number of data items in value
+    }
+
+    XClassHint :: struct {
+        res_name: *u8 #align 4;
+        res_class: *u8;
+    }
+
+    // Compose sequence status structure, used in calling [XLookupString].
+    _XComposeStatus :: struct {
+        compose_ptr: XPointer #align 4; // state table pointer
+        chars_matched: s32; // match state
+    }
+
+    // Information used by the visual utility routines to find desired visual type from the many visuals
+    // a display may support.
+    XVisualInfo :: struct {
+        visual: *Visual #align 4;
+        visualid: VisualID;
+        screen: s32;
+        depth: s32;
+        class: s32;
+        red_mask: u32;
+        green_mask: u32;
+        blue_mask: u32;
+        colormap_size: s32;
+        bits_per_rgb: s32;
+    }
+
+    // This defines a window manager property that clients may use to share standard color maps of type
+    // `RGB_COLOR_MAP`:
+    XStandardColormap :: struct {
+        colormap: Colormap #align 4;
+        red_max: u32;
+        red_mult: u32;
+        green_max: u32;
+        green_mult: u32;
+        blue_max: u32;
+        blue_mult: u32;
+        base_pixel: u32;
+        visualid: VisualID; // added by ICCCM version 1
+        killid: XID; // added by ICCCM version 1
+    }
+
+    XGetVisualInfo :: (unknown0: *Display, unknown1: s32, unknown2: *XVisualInfo, unknown3: *s32) -> *XVisualInfo #c_call #foreign libX11;
+    XGetWMNormalHints :: (unknown0: *Display, unknown1: Window, unknown2: *XSizeHints, unknown3: *s32) -> s32 #c_call #foreign libX11;
+    XGetWMSizeHints :: (unknown0: *Display, unknown1: Window, unknown2: *XSizeHints, unknown3: *s32, unknown4: Atom) -> s32 #c_call #foreign libX11;
+    FSID :: u32;
+
+    _XkbKeyType :: struct {
+        mods: XkbModsRec #align 4;
+        num_levels: u8;
+        map_count: u8;
+        // map is an array of `map_count` [XkbKTMapEntryRec] structs
+        map: XkbKTMapEntryPtr;
+        // preserve is an array of `map_count` [XkbModsRec] structs
+        preserve: XkbModsPtr;
+        name: Atom;
+        // `level_names` is an array of `num_levels` Atoms
+        level_names: *Atom;
+    }
+
+    _XkbServerMapRec :: struct {
+        // acts is an array of XkbActions structs, with `size_acts` entries allocated, and `num_acts`
+        // entries used.
+        num_acts: u16 #align 4;
+        size_acts: u16;
+        acts: *XkbAction;
+        // behaviors, `key_acts`, explicit, & vmodmap are all arrays with (xkb->`max_key_code` + 1) entries
+        // allocated for each.
+        behaviors: *XkbBehavior;
+        key_acts: *u16;
+        explicit: *u8;
+        vmods: [16] u8;
+        vmodmap: *u16;
+    }
+
+    _XkbClientMapRec :: struct {
+        // types is an array of [XkbKeyTypeRec] structs, with `size_types` entries allocated, and
+        // `num_types` entries used.
+        size_types: u8 #align 4;
+        num_types: u8;
+        types: XkbKeyTypePtr;
+        // syms is an array of `size_syms` KeySyms, in which `num_syms` are used
+        size_syms: u16;
+        num_syms: u16;
+        syms: *KeySym;
+        // `key_sym_map` is an array of (`max_key_code` + 1) [XkbSymMapRec] structs
+        key_sym_map: XkbSymMapPtr;
+        // modmap is an array of (`max_key_code` + 1) unsigned chars
+        modmap: *u8;
+    }
+
+    // Compatibility structures and access macros
+    _XkbSymInterpretRec :: struct {
+        sym: KeySym #align 4;
+        flags: u8;
+        match: u8;
+        mods: u8;
+        virtual_mod: u8;
+        act: XkbAnyAction;
+    }
+
+    _XkbCompatMapRec :: struct {
+        // `sym_interpret` is an array of [XkbSymInterpretRec] structs, in which `size_si` are allocated &
+        // `num_si` are used.
+        sym_interpret: XkbSymInterpretPtr #align 4;
+        groups: [4] XkbModsRec;
+        num_si: u16;
+        size_si: u16;
+    }
+
+    _XkbIndicatorRec :: struct {
+        phys_indicators: u32 #align 4;
+        maps: [32] XkbIndicatorMapRec;
+    }
+
+    // Names for everything
+    _XkbNamesRec :: struct {
+        keycodes: Atom #align 4;
+        geometry: Atom;
+        symbols: Atom;
+        types: Atom;
+        compat: Atom;
+        vmods: [16] Atom;
+        indicators: [32] Atom;
+        groups: [4] Atom;
+        // keys is an array of (xkb->`max_key_code` + 1) [XkbKeyNameRec] entries
+        keys: XkbKeyNamePtr;
+        // `key_aliases` is an array of `num_key_aliases` [XkbKeyAliasRec] entries
+        key_aliases: XkbKeyAliasPtr;
+        // `radio_groups` is an array of `num_rg` Atoms
+        radio_groups: *Atom;
+        phys_symbols: Atom;
+        // `num_keys` seems to be unused in libX11
+        num_keys: u8;
+        num_key_aliases: u8;
+        num_rg: u16;
+    }
+
+    // Tie it all together into one big keyboard description
+    _XkbDesc :: struct {
+        dpy: *_XDisplay #align 4;
+        flags: u16;
+        device_spec: u16;
+        min_key_code: KeyCode;
+        max_key_code: KeyCode;
+        ctrls: XkbControlsPtr;
+        server: XkbServerMapPtr;
+        map: XkbClientMapPtr;
+        indicators: XkbIndicatorPtr;
+        names: XkbNamesPtr;
+        compat: XkbCompatMapPtr;
+        geom: XkbGeometryPtr;
+    }
+
+    _XkbNameChanges :: struct {
+        changed: u32 #align 4;
+        first_type: u8;
+        num_types: u8;
+        first_lvl: u8;
+        num_lvls: u8;
+        num_aliases: u8;
+        num_rg: u8;
+        first_key: u8;
+        num_keys: u8;
+        changed_vmods: u16;
+        changed_indicators: u32;
+        changed_groups: u8;
+    }
+
+    _XkbChanges :: struct {
+        device_spec: u16 #align 4;
+        state_changes: u16;
+        map: XkbMapChangesRec;
+        ctrls: XkbControlsChangesRec;
+        indicators: XkbIndicatorChangesRec;
+        names: XkbNameChangesRec;
+        compat: XkbCompatChangesRec;
+    }
+
+    // These data structures are used to construct a keymap from a set of components or to list
+    // components in the server database.
+    _XkbComponentNames :: struct {
+        keymap: *u8 #align 4;
+        keycodes: *u8;
+        types: *u8;
+        compat: *u8;
+        symbols: *u8;
+        geometry: *u8;
+    }
+
+    _XkbComponentName :: struct {
+        flags: u16 #align 4;
+        name: *u8;
+    }
+
+    _XkbComponentList :: struct {
+        num_keymaps: s32 #align 4;
+        num_keycodes: s32;
+        num_types: s32;
+        num_compat: s32;
+        num_symbols: s32;
+        num_geometry: s32;
+        keymaps: XkbComponentNamePtr;
+        keycodes: XkbComponentNamePtr;
+        types: XkbComponentNamePtr;
+        compat: XkbComponentNamePtr;
+        symbols: XkbComponentNamePtr;
+        geometry: XkbComponentNamePtr;
+    }
+
+    // The following data structures describe and track changes to a non-keyboard extension device
+    _XkbDeviceLedInfo :: struct {
+        led_class: u16 #align 4;
+        led_id: u16;
+        phys_indicators: u32;
+        maps_present: u32;
+        names_present: u32;
+        state: u32;
+        names: [32] Atom;
+        maps: [32] XkbIndicatorMapRec;
+    }
+
+    _XkbDeviceInfo :: struct {
+        name: *u8 #align 4;
+        type: Atom;
+        device_spec: u16;
+        has_own_state: s32;
+        supported: u16;
+        unsupported: u16;
+        // `btn_acts` is an array of `num_btn` [XkbAction] entries
+        num_btns: u16;
+        btn_acts: *XkbAction;
+        sz_leds: u16;
+        num_leds: u16;
+        dflt_kbd_fb: u16;
+        dflt_led_fb: u16;
+        // leds is an array of [XkbDeviceLedInfoRec] in which `sz_leds` entries are allocated and
+        // `num_leds` entries are used
+        leds: XkbDeviceLedInfoPtr;
+    }
+
+    _XkbDeviceLedChanges :: struct {
+        led_class: u16 #align 4;
+        led_id: u16;
+        defined: u32; // names or maps changed
+        next: *_XkbDeviceLedChanges;
+    }
+
+    _XkbDeviceChanges :: struct {
+        changed: u32 #align 4;
+        first_btn: u16;
+        num_btns: u16;
+        leds: XkbDeviceLedChangesRec;
+    }
+
+    _XkbAnyEvent :: struct {
+        type: s32 #align 4; // [XkbAnyEvent]
+        serial: u32; // # of last req processed by server
+        send_event: s32; // is this from a SendEvent request?
+        display: *Display; // Display the event was read from
+        time: Time; // milliseconds
+        xkb_type: s32; // XKB event minor code
+        device: u32; // device ID
+    }
+
+    _XkbNewKeyboardNotify :: struct {
+        type: s32 #align 4; // [XkbAnyEvent]
+        serial: u32; // of last req processed by server
+        send_event: s32; // is this from a SendEvent request?
+        display: *Display; // Display the event was read from
+        time: Time; // milliseconds
+        xkb_type: s32; // [XkbNewKeyboardNotify]
+        device: s32; // device ID
+        old_device: s32; // device ID of previous keyboard
+        min_key_code: s32; // minimum key code
+        max_key_code: s32; // maximum key code
+        old_min_key_code: s32; // min key code of previous kbd
+        old_max_key_code: s32; // max key code of previous kbd
+        changed: u32; // changed aspects of the keyboard
+        req_major: u8; // major and minor opcode of req
+        req_minor: u8; // that caused change, if applicable
+    }
+
+    _XkbMapNotifyEvent :: struct {
+        type: s32 #align 4; // [XkbAnyEvent]
+        serial: u32; // of last req processed by server
+        send_event: s32; // is this from a SendEvent request
+        display: *Display; // Display the event was read from
+        time: Time; // milliseconds
+        xkb_type: s32; // [XkbMapNotify]
+        device: s32; // device ID
+        changed: u32; // fields which have been changed
+        flags: u32; // reserved
+        first_type: s32; // first changed key type
+        num_types: s32; // number of changed key types
+        min_key_code: KeyCode;
+        max_key_code: KeyCode;
+        first_key_sym: KeyCode;
+        first_key_act: KeyCode;
+        first_key_behavior: KeyCode;
+        first_key_explicit: KeyCode;
+        first_modmap_key: KeyCode;
+        first_vmodmap_key: KeyCode;
+        num_key_syms: s32;
+        num_key_acts: s32;
+        num_key_behaviors: s32;
+        num_key_explicit: s32;
+        num_modmap_keys: s32;
+        num_vmodmap_keys: s32;
+        vmods: u32; // mask of changed virtual mods
+    }
+
+    _XkbStateNotifyEvent :: struct {
+        type: s32 #align 4; // [XkbAnyEvent]
+        serial: u32; // # of last req processed by server
+        send_event: s32; // is this from a SendEvent request?
+        display: *Display; // Display the event was read from
+        time: Time; // milliseconds
+        xkb_type: s32; // [XkbStateNotify]
+        device: s32; // device ID
+        changed: u32; // mask of changed state components
+        group: s32; // keyboard group
+        base_group: s32; // base keyboard group
+        latched_group: s32; // latched keyboard group
+        locked_group: s32; // locked keyboard group
+        mods: u32; // modifier state
+        base_mods: u32; // base modifier state
+        latched_mods: u32; // latched modifiers
+        locked_mods: u32; // locked modifiers
+        compat_state: s32; // compatibility state
+        grab_mods: u8; // mods used for grabs
+        compat_grab_mods: u8; // grab mods for non-XKB clients
+        lookup_mods: u8; // mods sent to clients
+        compat_lookup_mods: u8; // mods sent to non-XKB clients
+        ptr_buttons: s32; // pointer button state
+        keycode: KeyCode; // keycode that caused the change
+        event_type: u8; // [KeyPress] or [KeyRelease]
+        req_major: u8; // Major opcode of request
+        req_minor: u8; // Minor opcode of request
+    }
+
+    _XkbControlsNotify :: struct {
+        type: s32 #align 4; // [XkbAnyEvent]
+        serial: u32; // of last req processed by server
+        send_event: s32; // is this from a SendEvent request?
+        display: *Display; // Display the event was read from
+        time: Time; // milliseconds
+        xkb_type: s32; // [XkbControlsNotify]
+        device: s32; // device ID
+        changed_ctrls: u32; // controls with changed sub-values
+        enabled_ctrls: u32; // controls currently enabled
+        enabled_ctrl_changes: u32; // controls just {en,dis}abled
+        num_groups: s32; // total groups on keyboard
+        keycode: KeyCode; // key that caused change or 0
+        event_type: u8; // type of event that caused change
+        req_major: u8; // if keycode==0, major and minor
+        req_minor: u8; // opcode of req that caused change
+    }
+
+    _XkbIndicatorNotify :: struct {
+        type: s32 #align 4; // [XkbAnyEvent]
+        serial: u32; // of last req processed by server
+        send_event: s32; // is this from a SendEvent request?
+        display: *Display; // Display the event was read from
+        time: Time; // milliseconds
+        xkb_type: s32; // XkbIndicatorNotify
+        device: s32; // device ID
+        changed: u32; // indicators with new state or map
+        state: u32; // current state of all indicators
+    }
+
+    _XkbNamesNotify :: struct {
+        type: s32 #align 4; // [XkbAnyEvent]
+        serial: u32; // of last req processed by server
+        send_event: s32; // is this from a SendEvent request?
+        display: *Display; // Display the event was read from
+        time: Time; // milliseconds
+        xkb_type: s32; // [XkbNamesNotify]
+        device: s32; // device ID
+        changed: u32; // names that have changed
+        first_type: s32; // first key type with new name
+        num_types: s32; // number of key types with new names
+        first_lvl: s32; // first key type new new level names
+        num_lvls: s32; // # of key types w/new level names
+        num_aliases: s32; // total number of key aliases
+        num_radio_groups: s32; // total number of radio groups
+        changed_vmods: u32; // virtual modifiers with new names
+        changed_groups: u32; // groups with new names
+        changed_indicators: u32; // indicators with new names
+        first_key: s32; // first key with new name
+        num_keys: s32; // number of keys with new names
+    }
+
+    _XkbCompatMapNotify :: struct {
+        type: s32 #align 4; // [XkbAnyEvent]
+        serial: u32; // of last req processed by server
+        send_event: s32; // is this from a SendEvent request?
+        display: *Display; // Display the event was read from
+        time: Time; // milliseconds
+        xkb_type: s32; // [XkbCompatMapNotify]
+        device: s32; // device ID
+        changed_groups: u32; // groups with new compat maps
+        first_si: s32; // first new symbol interp
+        num_si: s32; // number of new symbol interps
+        num_total_si: s32; // total # of symbol interps
+    }
+
+    _XkbBellNotify :: struct {
+        type: s32 #align 4; // [XkbAnyEvent]
+        serial: u32; // of last req processed by server
+        send_event: s32; // is this from a SendEvent request?
+        display: *Display; // Display the event was read from
+        time: Time; // milliseconds
+        xkb_type: s32; // [XkbBellNotify]
+        device: s32; // device ID
+        percent: s32; // requested volume as a % of maximum
+        pitch: s32; // requested pitch in Hz
+        duration: s32; // requested duration in useconds
+        bell_class: s32; // (input extension) feedback class
+        bell_id: s32; // (input extension) ID of feedback
+        name: Atom; // "name" of requested bell
+        window: Window; // window associated with event
+        event_only: s32; // "event only" requested
+    }
+
+    _XkbActionMessage :: struct {
+        type: s32 #align 4; // [XkbAnyEvent]
+        serial: u32; // of last req processed by server
+        send_event: s32; // is this from a SendEvent request?
+        display: *Display; // Display the event was read from
+        time: Time; // milliseconds
+        xkb_type: s32; // [XkbActionMessage]
+        device: s32; // device ID
+        keycode: KeyCode; // key that generated the event
+        press: s32; // true if act caused by key press
+        key_event_follows: s32; // true if key event also generated
+        group: s32; // effective group
+        mods: u32; // effective mods
+        message: [7] u8;
+    }
+
+    _XkbAccessXNotify :: struct {
+        type: s32 #align 4; // [XkbAnyEvent]
+        serial: u32; // of last req processed by server
+        send_event: s32; // is this from a SendEvent request?
+        display: *Display; // Display the event was read from
+        time: Time; // milliseconds
+        xkb_type: s32; // [XkbAccessXNotify]
+        device: s32; // device ID
+        detail: s32; // `XkbAXN_*`
+        keycode: s32; // key of event
+        sk_delay: s32; // current slow keys delay
+        debounce_delay: s32; // current debounce delay
+    }
+
+    _XkbExtensionDeviceNotify :: struct {
+        type: s32 #align 4; // [XkbAnyEvent]
+        serial: u32; // of last req processed by server
+        send_event: s32; // is this from a SendEvent request?
+        display: *Display; // Display the event was read from
+        time: Time; // milliseconds
+        xkb_type: s32; // [XkbExtensionDeviceNotify]
+        device: s32; // device ID
+        reason: u32; // reason for the event
+        supported: u32; // mask of supported features
+        unsupported: u32; // mask of unsupported features
+        first_btn: s32; // first button that changed
+        num_btns: s32; // range of buttons changed
+        leds_defined: u32; // indicators with names or maps
+        led_state: u32; // current state of the indicators
+        led_class: s32; // feedback class for led changes
+        led_id: s32; // feedback id for led changes
+    }
+
+    _XkbEvent :: union {
+        type: s32 #align 4;
+        any: XkbAnyEvent;
+        new_kbd: XkbNewKeyboardNotifyEvent;
+        map: XkbMapNotifyEvent;
+        state: XkbStateNotifyEvent;
+        ctrls: XkbControlsNotifyEvent;
+        indicators: XkbIndicatorNotifyEvent;
+        names: XkbNamesNotifyEvent;
+        compat: XkbCompatMapNotifyEvent;
+        bell: XkbBellNotifyEvent;
+        message: XkbActionMessageEvent;
+        accessx: XkbAccessXNotifyEvent;
+        device: XkbExtensionDeviceNotifyEvent;
+        core: XEvent;
+    }
+
+    XkbSelectEventDetails :: (unknown0: *Display, unknown1: u32, unknown2: u32, unknown3: u32, unknown4: u32) -> s32 #c_call #foreign libX11;
+    XkbGetIndicatorMap :: (unknown0: *Display, unknown1: u32, unknown2: XkbDescPtr) -> s32 #c_call #foreign libX11;
+    XkbSetIndicatorMap :: (unknown0: *Display, unknown1: u32, unknown2: XkbDescPtr) -> s32 #c_call #foreign libX11;
+    XkbGetControls :: (unknown0: *Display, unknown1: u32, unknown2: XkbDescPtr) -> s32 #c_call #foreign libX11;
+    XkbSetControls :: (unknown0: *Display, unknown1: u32, unknown2: XkbDescPtr) -> s32 #c_call #foreign libX11;
+    glXCopyContext :: (dpy: *Display, src: GLXContext, dst: GLXContext, mask: u32) -> void #c_call #foreign glx;
+    glXSelectEvent :: (dpy: *Display, drawable: GLXDrawable, mask: u32) -> void #c_call #foreign glx;
+    glXGetSelectedEvent :: (dpy: *Display, drawable: GLXDrawable, mask: *u32) -> void #c_call #foreign glx;
+
+    GLXStereoNotifyEventEXT :: struct {
+        type: s32 #align 4;
+        serial: u32;
+        send_event: s32;
+        display: *Display;
+        extension: s32;
+        evtype: s32;
+        window: GLXDrawable;
+        stereo_tree: s32;
+    }
+
+    // - Should these go here, or in another header?
+    //
+    // - GLX Events
+    GLXPbufferClobberEvent :: struct {
+        event_type: s32 #align 4; // [GLX_DAMAGED] or [GLX_SAVED]
+        draw_type: s32; // [GLX_WINDOW] or [GLX_PBUFFER]
+        serial: u32; // # of last request processed by server
+        send_event: s32; // true if this came for SendEvent request
+        display: *Display; // display the event was read from
+        drawable: GLXDrawable; // XID of Drawable
+        buffer_mask: u32; // mask indicating which buffers are affected
+        aux_buffer: u32; // which aux buffer was affected
+        x: s32;
+        y: s32;
+        width: s32;
+        height: s32;
+        count: s32; // if nonzero, at least this many more
+    }
+
+    BlackPixel :: inline (dpy: *Display, scr: s32) -> u32 {
+        return ScreenOfDisplay(dpy, scr).black_pixel;
+    }
+
+    WhitePixel :: inline (dpy: *Display, scr: s32) -> u32 {
+        return ScreenOfDisplay(dpy, scr).white_pixel;
+    }
+
+    NextRequest :: inline (dpy: *Display) -> u32 {
+        return cast(u32) ((cast(_XPrivDisplay) dpy).request + 1);
+    }
+
+    LastKnownRequestProcessed :: inline (dpy: *Display) -> u32 {
+        return (cast(_XPrivDisplay) dpy).last_request_read;
+    }
 } else {
     AllPlanes :: cast(u64) (0xffffffffffffffff);
+    ReleaseByFreeingColormap :: cast(u64) 1; // for killid field above
+    // THIS IS A GENERATED FILE
+    //
+    // Do not change! Changing this file implies a protocol change!
+    XA_PRIMARY :: cast(u64) 1;
+    XA_SECONDARY :: cast(u64) 2;
+    XA_ARC :: cast(u64) 3;
+    XA_ATOM :: cast(u64) 4;
+    XA_BITMAP :: cast(u64) 5;
+    XA_CARDINAL :: cast(u64) 6;
+    XA_COLORMAP :: cast(u64) 7;
+    XA_CURSOR :: cast(u64) 8;
+    XA_CUT_BUFFER0 :: cast(u64) 9;
+    XA_CUT_BUFFER1 :: cast(u64) 10;
+    XA_CUT_BUFFER2 :: cast(u64) 11;
+    XA_CUT_BUFFER3 :: cast(u64) 12;
+    XA_CUT_BUFFER4 :: cast(u64) 13;
+    XA_CUT_BUFFER5 :: cast(u64) 14;
+    XA_CUT_BUFFER6 :: cast(u64) 15;
+    XA_CUT_BUFFER7 :: cast(u64) 16;
+    XA_DRAWABLE :: cast(u64) 17;
+    XA_FONT :: cast(u64) 18;
+    XA_INTEGER :: cast(u64) 19;
+    XA_PIXMAP :: cast(u64) 20;
+    XA_POINT :: cast(u64) 21;
+    XA_RECTANGLE :: cast(u64) 22;
+    XA_RESOURCE_MANAGER :: cast(u64) 23;
+    XA_RGB_COLOR_MAP :: cast(u64) 24;
+    XA_RGB_BEST_MAP :: cast(u64) 25;
+    XA_RGB_BLUE_MAP :: cast(u64) 26;
+    XA_RGB_DEFAULT_MAP :: cast(u64) 27;
+    XA_RGB_GRAY_MAP :: cast(u64) 28;
+    XA_RGB_GREEN_MAP :: cast(u64) 29;
+    XA_RGB_RED_MAP :: cast(u64) 30;
+    XA_STRING :: cast(u64) 31;
+    XA_VISUALID :: cast(u64) 32;
+    XA_WINDOW :: cast(u64) 33;
+    XA_WM_COMMAND :: cast(u64) 34;
+    XA_WM_HINTS :: cast(u64) 35;
+    XA_WM_CLIENT_MACHINE :: cast(u64) 36;
+    XA_WM_ICON_NAME :: cast(u64) 37;
+    XA_WM_ICON_SIZE :: cast(u64) 38;
+    XA_WM_NAME :: cast(u64) 39;
+    XA_WM_NORMAL_HINTS :: cast(u64) 40;
+    XA_WM_SIZE_HINTS :: cast(u64) 41;
+    XA_WM_ZOOM_HINTS :: cast(u64) 42;
+    XA_MIN_SPACE :: cast(u64) 43;
+    XA_NORM_SPACE :: cast(u64) 44;
+    XA_MAX_SPACE :: cast(u64) 45;
+    XA_END_SPACE :: cast(u64) 46;
+    XA_SUPERSCRIPT_X :: cast(u64) 47;
+    XA_SUPERSCRIPT_Y :: cast(u64) 48;
+    XA_SUBSCRIPT_X :: cast(u64) 49;
+    XA_SUBSCRIPT_Y :: cast(u64) 50;
+    XA_UNDERLINE_POSITION :: cast(u64) 51;
+    XA_UNDERLINE_THICKNESS :: cast(u64) 52;
+    XA_STRIKEOUT_ASCENT :: cast(u64) 53;
+    XA_STRIKEOUT_DESCENT :: cast(u64) 54;
+    XA_ITALIC_ANGLE :: cast(u64) 55;
+    XA_X_HEIGHT :: cast(u64) 56;
+    XA_QUAD_WIDTH :: cast(u64) 57;
+    XA_WEIGHT :: cast(u64) 58;
+    XA_POINT_SIZE :: cast(u64) 59;
+    XA_RESOLUTION :: cast(u64) 60;
+    XA_COPYRIGHT :: cast(u64) 61;
+    XA_NOTICE :: cast(u64) 62;
+    XA_FONT_NAME :: cast(u64) 63;
+    XA_FAMILY_NAME :: cast(u64) 64;
+    XA_FULL_NAME :: cast(u64) 65;
+    XA_CAP_HEIGHT :: cast(u64) 66;
+    XA_WM_CLASS :: cast(u64) 67;
+    XA_WM_TRANSIENT_FOR :: cast(u64) 68;
+    XA_LAST_PREDEFINED :: cast(u64) 68;
+    XID :: u64;
+    Mask :: u64;
+    Atom :: u64;
+    VisualID :: u64;
+    Time :: u64;
+
+    // Extensions need a way to hang private data on some structures.
+    _XExtData :: struct {
+        number: s32 #align 8; // number returned by XRegisterExtension
+        next: *_XExtData; // next item on list of data for structure
+        free_private: (extension: *_XExtData) -> s32 #c_call; // called to free private storage
+        private_data: XPointer; // data private to this extension.
+    }
+
+    // Data structure for setting graphics context.
+    XGCValues :: struct {
+        function: s32 #align 8; // logical operation
+        plane_mask: u64; // plane mask
+        foreground: u64; // foreground pixel
+        background: u64; // background pixel
+        line_width: s32; // line width
+        line_style: s32; // [LineSolid], [LineOnOffDash], [LineDoubleDash]
+        // [CapNotLast], [CapButt], [CapRound], [CapProjecting]
+        cap_style: s32;
+        join_style: s32; // [JoinMiter], [JoinRound], [JoinBevel]
+        // [FillSolid], [FillTiled], [FillStippled], [FillOpaqueStippled]
+        fill_style: s32;
+        fill_rule: s32; // [EvenOddRule], [WindingRule]
+        arc_mode: s32; // [ArcChord], [ArcPieSlice]
+        tile: Pixmap; // tile pixmap for tiling operations
+        stipple: Pixmap; // stipple 1 plane pixmap for stippling
+        ts_x_origin: s32; // offset for tile or stipple operations
+        ts_y_origin: s32;
+        font: Font; // default text font for text operations
+        subwindow_mode: s32; // [ClipByChildren], [IncludeInferiors]
+        graphics_exposures: s32; // boolean, should exposures be generated
+        clip_x_origin: s32; // origin for clipping
+        clip_y_origin: s32;
+        clip_mask: Pixmap; // bitmap clipping; other calls for rects
+        dash_offset: s32; // patterned/dashed line information
+        dashes: u8;
+    }
+
+    // Visual structure; contains information about colormapping possible.
+    Visual :: struct {
+        ext_data: *XExtData #align 8; // hook for extension to hang data
+        visualid: VisualID; // visual id of this visual
+        class: s32; // class of screen (monochrome, etc.)
+        red_mask: u64; // mask values
+        green_mask: u64; // mask values
+        blue_mask: u64; // mask values
+        bits_per_rgb: s32; // log base 2 of distinct color values
+        map_entries: s32; // color map entries
+    }
+
+    // Depth structure; contains information for each possible depth.
+    Depth :: struct {
+        depth: s32 #align 8; // this depth (Z) of the depth
+        nvisuals: s32; // number of Visual types at this depth
+        visuals: *Visual; // list of visuals possible at this depth
+    }
+
+    Screen :: struct {
+        ext_data: *XExtData #align 8; // hook for extension to hang data
+        display: *_XDisplay; // back pointer to display structure
+        root: Window; // Root window id.
+        width: s32; // width and height of screen
+        height: s32; // width and height of screen
+        mwidth: s32; // width and height of in millimeters
+        mheight: s32; // width and height of in millimeters
+        ndepths: s32; // number of depths possible
+        depths: *Depth; // list of allowable depths on the screen
+        root_depth: s32; // bits per pixel
+        root_visual: *Visual; // root visual
+        default_gc: GC; // GC for the root root visual
+        cmap: Colormap; // default color map
+        white_pixel: u64;
+        black_pixel: u64; // White and Black pixel values
+        max_maps: s32; // max and min color maps
+        min_maps: s32; // max and min color maps
+        backing_store: s32; // Never, [WhenMapped], Always
+        save_unders: s32;
+        root_input_mask: s64; // initial root input mask
+    }
+
+    // Format structure; describes ZFormat data the screen will understand.
+    ScreenFormat :: struct {
+        ext_data: *XExtData #align 8; // hook for extension to hang data
+        depth: s32; // depth of this image format
+        bits_per_pixel: s32; // bits/pixel at this depth
+        scanline_pad: s32; // scanline must padded to this multiple
+    }
+
+    // Data structure for setting window attributes.
+    XSetWindowAttributes :: struct {
+        background_pixmap: Pixmap #align 8; // background or None or [ParentRelative]
+        background_pixel: u64; // background pixel
+        border_pixmap: Pixmap; // border of the window
+        border_pixel: u64; // border pixel value
+        bit_gravity: s32; // one of bit gravity values
+        win_gravity: s32; // one of the window gravity values
+        backing_store: s32; // [NotUseful], [WhenMapped], Always
+        backing_planes: u64; // planes to be preserved if possible
+        backing_pixel: u64; // value to use in restoring planes
+        save_under: s32; // should bits under be saved? (popups)
+        event_mask: s64; // set of events that should be saved
+        do_not_propagate_mask: s64; // set of events that should not propagate
+        override_redirect: s32; // boolean value for override-redirect
+        colormap: Colormap; // color map to be associated with window
+        cursor: Cursor; // cursor to be displayed (or None)
+    }
+
+    XWindowAttributes :: struct {
+        x: s32 #align 8; // location of window
+        y: s32; // location of window
+        width: s32; // width and height of window
+        height: s32; // width and height of window
+        border_width: s32; // border width of window
+        depth: s32; // depth of window
+        visual: *Visual; // the associated visual structure
+        root: Window; // root of screen containing window
+        class: s32; // [InputOutput], [InputOnly]
+        bit_gravity: s32; // one of bit gravity values
+        win_gravity: s32; // one of the window gravity values
+        backing_store: s32; // [NotUseful], [WhenMapped], Always
+        backing_planes: u64; // planes to be preserved if possible
+        backing_pixel: u64; // value to be used when restoring planes
+        save_under: s32; // boolean, should bits under be saved?
+        colormap: Colormap; // color map to be associated with window
+        map_installed: s32; // boolean, is color map currently installed
+        map_state: s32; // [IsUnmapped], [IsUnviewable], [IsViewable]
+        all_event_masks: s64; // set of events all people have interest in
+        your_event_mask: s64; // my event mask
+        do_not_propagate_mask: s64; // set of events that should not propagate
+        override_redirect: s32; // boolean value for override-redirect
+        screen: *Screen; // back pointer to correct screen
+    }
+
+    // Data structure for host setting; getting routines.
+    XHostAddress :: struct {
+        family: s32 #align 8; // for example [FamilyInternet]
+        length: s32; // length of address, in bytes
+        address: *u8; // pointer to where to find the bytes
+    }
+
+    // Data structure for ServerFamilyInterpreted addresses in host routines
+    XServerInterpretedAddress :: struct {
+        typelength: s32 #align 8; // length of type string, in bytes
+        valuelength: s32; // length of value string, in bytes
+        type: *u8; // pointer to where to find the type string
+        value: *u8; // pointer to where to find the address
+    }
+
+    // Data structure for "image" data, used by image manipulation routines.
+    _XImage :: struct {
+        width: s32 #align 8; // size of image
+        height: s32; // size of image
+        xoffset: s32; // number of pixels offset in X direction
+        format: s32; // [XYBitmap], [XYPixmap], [ZPixmap]
+        data: *u8; // pointer to image data
+        byte_order: s32; // data byte order, [LSBFirst], [MSBFirst]
+        bitmap_unit: s32; // quant. of scanline 8, 16, 32
+        bitmap_bit_order: s32; // [LSBFirst], [MSBFirst]
+        bitmap_pad: s32; // 8, 16, 32 either XY or [ZPixmap]
+        depth: s32; // depth of image
+        bytes_per_line: s32; // accelerator to next line
+        bits_per_pixel: s32; // bits per pixel ([ZPixmap])
+        red_mask: u64; // bits in z arrangement
+        green_mask: u64;
+        blue_mask: u64;
+        obdata: XPointer; // hook for the object routines to hang on
+        funcs :: struct {
+            create_image: (unknown0: *_XDisplay, unknown1: *Visual, unknown2: u32, unknown3: s32, unknown4: s32, unknown5: *u8, unknown6: u32, unknown7: u32, unknown8: s32, unknown9: s32) -> *_XImage #c_call #align 8;
+            destroy_image: (unknown0: *_XImage) -> s32 #c_call;
+            get_pixel: (unknown0: *_XImage, unknown1: s32, unknown2: s32) -> u64 #c_call;
+            put_pixel: (unknown0: *_XImage, unknown1: s32, unknown2: s32, unknown3: u64) -> s32 #c_call;
+            sub_image: (unknown0: *_XImage, unknown1: s32, unknown2: s32, unknown3: u32, unknown4: u32) -> *_XImage #c_call;
+            add_pixel: (unknown0: *_XImage, unknown1: s64) -> s32 #c_call;
+        }
+        f: funcs;
+    }
+
+    // Data structure for XReconfigureWindow
+    XWindowChanges :: struct {
+        x: s32 #align 8;
+        y: s32;
+        width: s32;
+        height: s32;
+        border_width: s32;
+        sibling: Window;
+        stack_mode: s32;
+    }
+
+    // Data structure used by color operations
+    XColor :: struct {
+        pixel: u64 #align 8;
+        red: u16;
+        green: u16;
+        blue: u16;
+        flags: u8; // `do_red`, `do_green`, `do_blue`
+        pad: u8;
+    }
+
+    // Data structure for [XGetKeyboardControl]
+    XKeyboardState :: struct {
+        key_click_percent: s32 #align 8;
+        bell_percent: s32;
+        bell_pitch: u32;
+        bell_duration: u32;
+        led_mask: u64;
+        global_auto_repeat: s32;
+        auto_repeats: [32] u8;
+    }
+
+    // Data structure for [XGetMotionEvents].
+    XTimeCoord :: struct {
+        time: Time #align 8;
+        x: s16;
+        y: s16;
+    }
+
+    // Data structure for X{Set,Get}ModifierMapping
+    XModifierKeymap :: struct {
+        max_keypermod: s32 #align 8; // The server's max # of keys per modifier
+        modifiermap: *KeyCode; // An 8 by `max_keypermod` array of modifiers
+    }
+
+    __XPrivDisplay :: struct {
+        ext_data: *XExtData #align 8; // hook for extension to hang data
+        private1: *_XPrivate;
+        fd: s32; // Network socket.
+        private2: s32;
+        proto_major_version: s32; // major version of server's X protocol
+        proto_minor_version: s32; // minor version of servers X protocol
+        vendor: *u8; // vendor of the server hardware
+        private3: XID;
+        private4: XID;
+        private5: XID;
+        private6: s32;
+        resource_alloc: (unknown0: *_XDisplay) -> XID #c_call; // allocator function
+        byte_order: s32; // screen byte order, [LSBFirst], [MSBFirst]
+        bitmap_unit: s32; // padding and data requirements
+        bitmap_pad: s32; // padding requirements on bitmaps
+        bitmap_bit_order: s32; // LeastSignificant or MostSignificant
+        nformats: s32; // number of pixmap formats in list
+        pixmap_format: *ScreenFormat; // pixmap format list
+        private8: s32;
+        release: s32; // release of the server
+        private9: *_XPrivate;
+        private10: *_XPrivate;
+        qlen: s32; // Length of input event queue
+        last_request_read: u64; // seq number of last event read
+        request: u64; // sequence number of last request.
+        private11: XPointer;
+        private12: XPointer;
+        private13: XPointer;
+        private14: XPointer;
+        max_request_size: u32; // maximum number 32 bit words in request
+        db: *_XrmHashBucketRec;
+        private15: (unknown0: *_XDisplay) -> s32 #c_call;
+        display_name: *u8; // "host:display" string used on this connect
+        default_screen: s32; // default screen for operations
+        nscreens: s32; // number of screens on this server
+        screens: *Screen; // pointer to list of screens
+        motion_buffer: u64; // size of motion buffer
+        private16: u64;
+        min_keycode: s32; // minimum defined keycode
+        max_keycode: s32; // maximum defined keycode
+        private17: XPointer;
+        private18: XPointer;
+        private19: s32;
+        xdefaults: *u8; // contents of defaults from server
+    }
+
+    // Definitions of specific events.
+    XKeyEvent :: struct {
+        type: s32 #align 8; // of event
+        serial: u64; // # of last request processed by server
+        send_event: s32; // true if this came from a SendEvent request
+        display: *Display; // Display the event was read from
+        window: Window; // "event" window it is reported relative to
+        root: Window; // root window that the event occurred on
+        subwindow: Window; // child window
+        time: Time; // milliseconds
+        x: s32; // pointer x, y coordinates in event window
+        y: s32; // pointer x, y coordinates in event window
+        x_root: s32; // coordinates relative to root
+        y_root: s32; // coordinates relative to root
+        state: u32; // key or button mask
+        keycode: u32; // detail
+        same_screen: s32; // same screen flag
+    }
+
+    XButtonEvent :: struct {
+        type: s32 #align 8; // of event
+        serial: u64; // # of last request processed by server
+        send_event: s32; // true if this came from a SendEvent request
+        display: *Display; // Display the event was read from
+        window: Window; // "event" window it is reported relative to
+        root: Window; // root window that the event occurred on
+        subwindow: Window; // child window
+        time: Time; // milliseconds
+        x: s32; // pointer x, y coordinates in event window
+        y: s32; // pointer x, y coordinates in event window
+        x_root: s32; // coordinates relative to root
+        y_root: s32; // coordinates relative to root
+        state: u32; // key or button mask
+        button: u32; // detail
+        same_screen: s32; // same screen flag
+    }
+
+    XMotionEvent :: struct {
+        type: s32 #align 8; // of event
+        serial: u64; // # of last request processed by server
+        send_event: s32; // true if this came from a SendEvent request
+        display: *Display; // Display the event was read from
+        window: Window; // "event" window reported relative to
+        root: Window; // root window that the event occurred on
+        subwindow: Window; // child window
+        time: Time; // milliseconds
+        x: s32; // pointer x, y coordinates in event window
+        y: s32; // pointer x, y coordinates in event window
+        x_root: s32; // coordinates relative to root
+        y_root: s32; // coordinates relative to root
+        state: u32; // key or button mask
+        is_hint: u8; // detail
+        same_screen: s32; // same screen flag
+    }
+
+    XCrossingEvent :: struct {
+        type: s32 #align 8; // of event
+        serial: u64; // # of last request processed by server
+        send_event: s32; // true if this came from a SendEvent request
+        display: *Display; // Display the event was read from
+        window: Window; // "event" window reported relative to
+        root: Window; // root window that the event occurred on
+        subwindow: Window; // child window
+        time: Time; // milliseconds
+        x: s32; // pointer x, y coordinates in event window
+        y: s32; // pointer x, y coordinates in event window
+        x_root: s32; // coordinates relative to root
+        y_root: s32; // coordinates relative to root
+        mode: s32; // [NotifyNormal], [NotifyGrab], [NotifyUngrab]
+        detail: s32;
+        same_screen: s32; // same screen flag
+        focus: s32; // boolean focus
+        state: u32; // key or button mask
+    }
+
+    XFocusChangeEvent :: struct {
+        type: s32 #align 8; // [FocusIn] or [FocusOut]
+        serial: u64; // # of last request processed by server
+        send_event: s32; // true if this came from a SendEvent request
+        display: *Display; // Display the event was read from
+        window: Window; // window of event
+        // [NotifyNormal], [NotifyWhileGrabbed], [NotifyGrab], [NotifyUngrab]
+        mode: s32;
+        detail: s32;
+    }
+
+    // generated on EnterWindow and [FocusIn] when KeyMapState selected
+    XKeymapEvent :: struct {
+        type: s32 #align 8;
+        serial: u64; // # of last request processed by server
+        send_event: s32; // true if this came from a SendEvent request
+        display: *Display; // Display the event was read from
+        window: Window;
+        key_vector: [32] u8;
+    }
+
+    XExposeEvent :: struct {
+        type: s32 #align 8;
+        serial: u64; // # of last request processed by server
+        send_event: s32; // true if this came from a SendEvent request
+        display: *Display; // Display the event was read from
+        window: Window;
+        x: s32;
+        y: s32;
+        width: s32;
+        height: s32;
+        count: s32; // if non-zero, at least this many more
+    }
+
+    XGraphicsExposeEvent :: struct {
+        type: s32 #align 8;
+        serial: u64; // # of last request processed by server
+        send_event: s32; // true if this came from a SendEvent request
+        display: *Display; // Display the event was read from
+        drawable: Drawable;
+        x: s32;
+        y: s32;
+        width: s32;
+        height: s32;
+        count: s32; // if non-zero, at least this many more
+        major_code: s32; // core is CopyArea or CopyPlane
+        minor_code: s32; // not defined in the core
+    }
+
+    XNoExposeEvent :: struct {
+        type: s32 #align 8;
+        serial: u64; // # of last request processed by server
+        send_event: s32; // true if this came from a SendEvent request
+        display: *Display; // Display the event was read from
+        drawable: Drawable;
+        major_code: s32; // core is CopyArea or CopyPlane
+        minor_code: s32; // not defined in the core
+    }
+
+    XVisibilityEvent :: struct {
+        type: s32 #align 8;
+        serial: u64; // # of last request processed by server
+        send_event: s32; // true if this came from a SendEvent request
+        display: *Display; // Display the event was read from
+        window: Window;
+        state: s32; // Visibility state
+    }
+
+    XCreateWindowEvent :: struct {
+        type: s32 #align 8;
+        serial: u64; // # of last request processed by server
+        send_event: s32; // true if this came from a SendEvent request
+        display: *Display; // Display the event was read from
+        parent: Window; // parent of the window
+        window: Window; // window id of window created
+        x: s32; // window location
+        y: s32; // window location
+        width: s32; // size of window
+        height: s32; // size of window
+        border_width: s32; // border width
+        override_redirect: s32; // creation should be overridden
+    }
+
+    XDestroyWindowEvent :: struct {
+        type: s32 #align 8;
+        serial: u64; // # of last request processed by server
+        send_event: s32; // true if this came from a SendEvent request
+        display: *Display; // Display the event was read from
+        event: Window;
+        window: Window;
+    }
+
+    XUnmapEvent :: struct {
+        type: s32 #align 8;
+        serial: u64; // # of last request processed by server
+        send_event: s32; // true if this came from a SendEvent request
+        display: *Display; // Display the event was read from
+        event: Window;
+        window: Window;
+        from_configure: s32;
+    }
+
+    XMapEvent :: struct {
+        type: s32 #align 8;
+        serial: u64; // # of last request processed by server
+        send_event: s32; // true if this came from a SendEvent request
+        display: *Display; // Display the event was read from
+        event: Window;
+        window: Window;
+        override_redirect: s32; // boolean, is override set...
+    }
+
+    XMapRequestEvent :: struct {
+        type: s32 #align 8;
+        serial: u64; // # of last request processed by server
+        send_event: s32; // true if this came from a SendEvent request
+        display: *Display; // Display the event was read from
+        parent: Window;
+        window: Window;
+    }
+
+    XReparentEvent :: struct {
+        type: s32 #align 8;
+        serial: u64; // # of last request processed by server
+        send_event: s32; // true if this came from a SendEvent request
+        display: *Display; // Display the event was read from
+        event: Window;
+        window: Window;
+        parent: Window;
+        x: s32;
+        y: s32;
+        override_redirect: s32;
+    }
+
+    XConfigureEvent :: struct {
+        type: s32 #align 8;
+        serial: u64; // # of last request processed by server
+        send_event: s32; // true if this came from a SendEvent request
+        display: *Display; // Display the event was read from
+        event: Window;
+        window: Window;
+        x: s32;
+        y: s32;
+        width: s32;
+        height: s32;
+        border_width: s32;
+        above: Window;
+        override_redirect: s32;
+    }
+
+    XGravityEvent :: struct {
+        type: s32 #align 8;
+        serial: u64; // # of last request processed by server
+        send_event: s32; // true if this came from a SendEvent request
+        display: *Display; // Display the event was read from
+        event: Window;
+        window: Window;
+        x: s32;
+        y: s32;
+    }
+
+    XResizeRequestEvent :: struct {
+        type: s32 #align 8;
+        serial: u64; // # of last request processed by server
+        send_event: s32; // true if this came from a SendEvent request
+        display: *Display; // Display the event was read from
+        window: Window;
+        width: s32;
+        height: s32;
+    }
+
+    XConfigureRequestEvent :: struct {
+        type: s32 #align 8;
+        serial: u64; // # of last request processed by server
+        send_event: s32; // true if this came from a SendEvent request
+        display: *Display; // Display the event was read from
+        parent: Window;
+        window: Window;
+        x: s32;
+        y: s32;
+        width: s32;
+        height: s32;
+        border_width: s32;
+        above: Window;
+        detail: s32; // Above, Below, [TopIf], [BottomIf], Opposite
+        value_mask: u64;
+    }
+
+    XCirculateEvent :: struct {
+        type: s32 #align 8;
+        serial: u64; // # of last request processed by server
+        send_event: s32; // true if this came from a SendEvent request
+        display: *Display; // Display the event was read from
+        event: Window;
+        window: Window;
+        place: s32; // [PlaceOnTop], [PlaceOnBottom]
+    }
+
+    XCirculateRequestEvent :: struct {
+        type: s32 #align 8;
+        serial: u64; // # of last request processed by server
+        send_event: s32; // true if this came from a SendEvent request
+        display: *Display; // Display the event was read from
+        parent: Window;
+        window: Window;
+        place: s32; // [PlaceOnTop], [PlaceOnBottom]
+    }
+
+    XPropertyEvent :: struct {
+        type: s32 #align 8;
+        serial: u64; // # of last request processed by server
+        send_event: s32; // true if this came from a SendEvent request
+        display: *Display; // Display the event was read from
+        window: Window;
+        atom: Atom;
+        time: Time;
+        state: s32; // NewValue, Deleted
+    }
+
+    XSelectionClearEvent :: struct {
+        type: s32 #align 8;
+        serial: u64; // # of last request processed by server
+        send_event: s32; // true if this came from a SendEvent request
+        display: *Display; // Display the event was read from
+        window: Window;
+        selection: Atom;
+        time: Time;
+    }
+
+    XSelectionRequestEvent :: struct {
+        type: s32 #align 8;
+        serial: u64; // # of last request processed by server
+        send_event: s32; // true if this came from a SendEvent request
+        display: *Display; // Display the event was read from
+        owner: Window;
+        requestor: Window;
+        selection: Atom;
+        target: Atom;
+        property: Atom;
+        time: Time;
+    }
+
+    XSelectionEvent :: struct {
+        type: s32 #align 8;
+        serial: u64; // # of last request processed by server
+        send_event: s32; // true if this came from a SendEvent request
+        display: *Display; // Display the event was read from
+        requestor: Window;
+        selection: Atom;
+        target: Atom;
+        property: Atom; // ATOM or None
+        time: Time;
+    }
+
+    XColormapEvent :: struct {
+        type: s32 #align 8;
+        serial: u64; // # of last request processed by server
+        send_event: s32; // true if this came from a SendEvent request
+        display: *Display; // Display the event was read from
+        window: Window;
+        colormap: Colormap; // COLORMAP or None
+        new: s32;
+        state: s32; // [ColormapInstalled], [ColormapUninstalled]
+    }
+
+    XClientMessageEvent :: struct {
+        type: s32 #align 8;
+        serial: u64; // # of last request processed by server
+        send_event: s32; // true if this came from a SendEvent request
+        display: *Display; // Display the event was read from
+        window: Window;
+        message_type: Atom;
+        format: s32;
+        data: union {
+            b: [20] u8 #align 8;
+            s: [10] s16;
+            l: [5] s64;
+        };
+    }
+
+    XMappingEvent :: struct {
+        type: s32 #align 8;
+        serial: u64; // # of last request processed by server
+        send_event: s32; // true if this came from a SendEvent request
+        display: *Display; // Display the event was read from
+        window: Window; // unused
+        // one of [MappingModifier], [MappingKeyboard], [MappingPointer]
+        request: s32;
+        first_keycode: s32; // first keycode
+        count: s32; // defines range of change w. `first_keycode`
+    }
+
+    XErrorEvent :: struct {
+        type: s32 #align 8;
+        display: *Display; // Display the event was read from
+        resourceid: XID; // resource id
+        serial: u64; // serial number of failed request
+        error_code: u8; // error code of failed request
+        request_code: u8; // Major op-code of failed request
+        minor_code: u8; // Minor op-code of failed request
+    }
+
+    XAnyEvent :: struct {
+        type: s32 #align 8;
+        serial: u64; // # of last request processed by server
+        send_event: s32; // true if this came from a SendEvent request
+        display: *Display; // Display the event was read from
+        window: Window; // window on which event was requested in event mask
+    }
+
+    // [GenericEvent]. This event is the standard event for all newer extensions.
+    XGenericEvent :: struct {
+        type: s32 #align 8; // of event. Always [GenericEvent]
+        serial: u64; // # of last request processed
+        send_event: s32; // true if from SendEvent request
+        display: *Display; // Display the event was read from
+        extension: s32; // major opcode of extension that caused the event
+        evtype: s32; // actual event type.
+    }
+
+    XGenericEventCookie :: struct {
+        type: s32 #align 8; // of event. Always [GenericEvent]
+        serial: u64; // # of last request processed
+        send_event: s32; // true if from SendEvent request
+        display: *Display; // Display the event was read from
+        extension: s32; // major opcode of extension that caused the event
+        evtype: s32; // actual event type.
+        cookie: u32;
+        data: *void;
+    }
+
+    // this union is defined so Xlib can always use the same sized event structure internally, to avoid
+    // memory fragmentation.
+    _XEvent :: union {
+        type: s32 #align 8; // must not be changed; first element
+        xany: XAnyEvent;
+        xkey: XKeyEvent;
+        xbutton: XButtonEvent;
+        xmotion: XMotionEvent;
+        xcrossing: XCrossingEvent;
+        xfocus: XFocusChangeEvent;
+        xexpose: XExposeEvent;
+        xgraphicsexpose: XGraphicsExposeEvent;
+        xnoexpose: XNoExposeEvent;
+        xvisibility: XVisibilityEvent;
+        xcreatewindow: XCreateWindowEvent;
+        xdestroywindow: XDestroyWindowEvent;
+        xunmap: XUnmapEvent;
+        xmap: XMapEvent;
+        xmaprequest: XMapRequestEvent;
+        xreparent: XReparentEvent;
+        xconfigure: XConfigureEvent;
+        xgravity: XGravityEvent;
+        xresizerequest: XResizeRequestEvent;
+        xconfigurerequest: XConfigureRequestEvent;
+        xcirculate: XCirculateEvent;
+        xcirculaterequest: XCirculateRequestEvent;
+        xproperty: XPropertyEvent;
+        xselectionclear: XSelectionClearEvent;
+        xselectionrequest: XSelectionRequestEvent;
+        xselection: XSelectionEvent;
+        xcolormap: XColormapEvent;
+        xclient: XClientMessageEvent;
+        xmapping: XMappingEvent;
+        xerror: XErrorEvent;
+        xkeymap: XKeymapEvent;
+        xgeneric: XGenericEvent;
+        xcookie: XGenericEventCookie;
+        pad: [24] s64;
+    }
+
+    // To allow arbitrary information with fonts, there are additional properties returned.
+    XFontProp :: struct {
+        name: Atom #align 8;
+        card32: u64;
+    }
+
+    XFontStruct :: struct {
+        ext_data: *XExtData #align 8; // hook for extension to hang data
+        fid: Font; // Font id for this font
+        direction: u32; // hint about direction the font is painted
+        min_char_or_byte2: u32; // first character
+        max_char_or_byte2: u32; // last character
+        min_byte1: u32; // first row that exists
+        max_byte1: u32; // last row that exists
+        all_chars_exist: s32; // flag if all characters have non-zero size
+        default_char: u32; // char to print for undefined character
+        n_properties: s32; // how many properties there are
+        properties: *XFontProp; // pointer to array of additional properties
+        min_bounds: XCharStruct; // minimum bounds over all existing char
+        max_bounds: XCharStruct; // maximum bounds over all existing char
+        per_char: *XCharStruct; // `first_char` to `last_char` information
+        ascent: s32; // log. extent above baseline for spacing
+        descent: s32; // log. descent below baseline for spacing
+    }
+
+    // PolyText routines take these as arguments.
+    XTextItem :: struct {
+        chars: *u8 #align 8; // pointer to string
+        nchars: s32; // number of characters
+        delta: s32; // delta between strings
+        font: Font; // font to print it in, None don't change
+    }
+
+    XTextItem16 :: struct {
+        chars: *XChar2b #align 8; // two byte characters
+        nchars: s32; // number of characters
+        delta: s32; // delta between strings
+        font: Font; // font to print it in, None don't change
+    }
+
+    XEDataObject :: union {
+        display: *Display #align 8;
+        gc: GC;
+        visual: *Visual;
+        screen: *Screen;
+        pixmap_format: *ScreenFormat;
+        font: *XFontStruct;
+    }
+
+    XmbTextItem :: struct {
+        chars: *u8 #align 8;
+        nchars: s32;
+        delta: s32;
+        font_set: XFontSet;
+    }
+
+    XOMCharSetList :: struct {
+        charset_count: s32 #align 8;
+        charset_list: **u8;
+    }
+
+    XOMOrientation :: struct {
+        num_orientation: s32 #align 8;
+        orientation: *XOrientation; // Input Text description
+    }
+
+    XOMFontInfo :: struct {
+        num_font: s32 #align 8;
+        font_struct_list: **XFontStruct;
+        font_name_list: **u8;
+    }
+
+    XIMStyle :: u64;
+
+    XIMStyles :: struct {
+        count_styles: u16 #align 8;
+        supported_styles: *XIMStyle;
+    }
+
+    XIMCallback :: struct {
+        client_data: XPointer #align 8;
+        callback: XIMProc;
+    }
+
+    XICCallback :: struct {
+        client_data: XPointer #align 8;
+        callback: XICProc;
+    }
+
+    XIMFeedback :: u64;
+
+    XIMPreeditState :: u64;
+
+    _XIMPreeditStateNotifyCallbackStruct :: struct {
+        state: XIMPreeditState #align 8;
+    }
+
+    XIMResetState :: u64;
+    XIMStringConversionFeedback :: u64;
+
+    _XIMStringConversionCallbackStruct :: struct {
+        position: XIMStringConversionPosition #align 8;
+        direction: XIMCaretDirection;
+        operation: XIMStringConversionOperation;
+        factor: u16;
+        text: *XIMStringConversionText;
+    }
+
+    _XIMPreeditDrawCallbackStruct :: struct {
+        caret: s32 #align 8; // Cursor offset within pre-edit string
+        chg_first: s32; // Starting change position
+        chg_length: s32; // Length of the change in character count
+        text: *XIMText;
+    }
+
+    _XIMStatusDrawCallbackStruct :: struct {
+        type: XIMStatusDataType #align 8;
+        data: union {
+            text: *XIMText #align 8;
+            bitmap: Pixmap;
+        };
+    }
+
+    _XIMHotKeyTrigger :: struct {
+        keysym: KeySym #align 8;
+        modifier: s32;
+        modifier_mask: s32;
+    }
+
+    _XIMHotKeyTriggers :: struct {
+        num_hot_key: s32 #align 8;
+        key: *XIMHotKeyTrigger;
+    }
+
+    XIMHotKeyState :: u64;
+
+    XIMValuesList :: struct {
+        count_values: u16 #align 8;
+        supported_values: **u8;
+    }
+
+    XGetImage :: (unknown0: *Display, unknown1: Drawable, unknown2: s32, unknown3: s32, unknown4: u32, unknown5: u32, unknown6: u64, unknown7: s32) -> *XImage #c_call #foreign libX11;
+    XGetSubImage :: (unknown0: *Display, unknown1: Drawable, unknown2: s32, unknown3: s32, unknown4: u32, unknown5: u32, unknown6: u64, unknown7: s32, unknown8: *XImage, unknown9: s32, unknown10: s32) -> *XImage #c_call #foreign libX11;
+    XCreateGC :: (unknown0: *Display, unknown1: Drawable, unknown2: u64, unknown3: *XGCValues) -> GC #c_call #foreign libX11;
+    XCreatePixmapFromBitmapData :: (unknown0: *Display, unknown1: Drawable, unknown2: *u8, unknown3: u32, unknown4: u32, unknown5: u64, unknown6: u64, unknown7: u32) -> Pixmap #c_call #foreign libX11;
+    XCreateSimpleWindow :: (unknown0: *Display, unknown1: Window, unknown2: s32, unknown3: s32, unknown4: u32, unknown5: u32, unknown6: u32, unknown7: u64, unknown8: u64) -> Window #c_call #foreign libX11;
+    XCreateWindow :: (unknown0: *Display, unknown1: Window, unknown2: s32, unknown3: s32, unknown4: u32, unknown5: u32, unknown6: u32, unknown7: s32, unknown8: u32, unknown9: *Visual, unknown10: u64, unknown11: *XSetWindowAttributes) -> Window #c_call #foreign libX11;
+    XMaxRequestSize :: (unknown0: *Display) -> s64 #c_call #foreign libX11;
+    XExtendedMaxRequestSize :: (unknown0: *Display) -> s64 #c_call #foreign libX11;
+    XDisplayMotionBufferSize :: (unknown0: *Display) -> u64 #c_call #foreign libX11;
+    XBlackPixel :: (unknown0: *Display, unknown1: s32) -> u64 #c_call #foreign libX11;
+    XWhitePixel :: (unknown0: *Display, unknown1: s32) -> u64 #c_call #foreign libX11;
+    XAllPlanes :: () -> u64 #c_call #foreign libX11;
+    XBlackPixelOfScreen :: (unknown0: *Screen) -> u64 #c_call #foreign libX11;
+    XWhitePixelOfScreen :: (unknown0: *Screen) -> u64 #c_call #foreign libX11;
+    XNextRequest :: (unknown0: *Display) -> u64 #c_call #foreign libX11;
+    XLastKnownRequestProcessed :: (unknown0: *Display) -> u64 #c_call #foreign libX11;
+    XEventMaskOfScreen :: (unknown0: *Screen) -> s64 #c_call #foreign libX11;
+    XAllocColorCells :: (unknown0: *Display, unknown1: Colormap, unknown2: s32, unknown3: *u64, unknown4: u32, unknown5: *u64, unknown6: u32) -> s32 #c_call #foreign libX11;
+    XAllocColorPlanes :: (unknown0: *Display, unknown1: Colormap, unknown2: s32, unknown3: *u64, unknown4: s32, unknown5: s32, unknown6: s32, unknown7: s32, unknown8: *u64, unknown9: *u64, unknown10: *u64) -> s32 #c_call #foreign libX11;
+    XChangeGC :: (unknown0: *Display, unknown1: GC, unknown2: u64, unknown3: *XGCValues) -> s32 #c_call #foreign libX11;
+    XChangeKeyboardControl :: (unknown0: *Display, unknown1: u64, unknown2: *XKeyboardControl) -> s32 #c_call #foreign libX11;
+    XChangeWindowAttributes :: (unknown0: *Display, unknown1: Window, unknown2: u64, unknown3: *XSetWindowAttributes) -> s32 #c_call #foreign libX11;
+    XCheckMaskEvent :: (unknown0: *Display, unknown1: s64, unknown2: *XEvent) -> s32 #c_call #foreign libX11;
+    XCheckWindowEvent :: (unknown0: *Display, unknown1: Window, unknown2: s64, unknown3: *XEvent) -> s32 #c_call #foreign libX11;
+    XCopyGC :: (unknown0: *Display, unknown1: GC, unknown2: u64, unknown3: GC) -> s32 #c_call #foreign libX11;
+    XCopyPlane :: (unknown0: *Display, unknown1: Drawable, unknown2: Drawable, unknown3: GC, unknown4: s32, unknown5: s32, unknown6: u32, unknown7: u32, unknown8: s32, unknown9: s32, unknown10: u64) -> s32 #c_call #foreign libX11;
+    XFreeColors :: (unknown0: *Display, unknown1: Colormap, unknown2: *u64, unknown3: s32, unknown4: u64) -> s32 #c_call #foreign libX11;
+    XGetFontProperty :: (unknown0: *XFontStruct, unknown1: Atom, unknown2: *u64) -> s32 #c_call #foreign libX11;
+    XGetGCValues :: (unknown0: *Display, unknown1: GC, unknown2: u64, unknown3: *XGCValues) -> s32 #c_call #foreign libX11;
+    XGetWindowProperty :: (unknown0: *Display, unknown1: Window, unknown2: Atom, unknown3: s64, unknown4: s64, unknown5: s32, unknown6: Atom, unknown7: *Atom, unknown8: *s32, unknown9: *u64, unknown10: *u64, unknown11: **u8) -> s32 #c_call #foreign libX11;
+    XMaskEvent :: (unknown0: *Display, unknown1: s64, unknown2: *XEvent) -> s32 #c_call #foreign libX11;
+    XSelectInput :: (unknown0: *Display, unknown1: Window, unknown2: s64) -> s32 #c_call #foreign libX11;
+    XSendEvent :: (unknown0: *Display, unknown1: Window, unknown2: s32, unknown3: s64, unknown4: *XEvent) -> s32 #c_call #foreign libX11;
+    XSetBackground :: (unknown0: *Display, unknown1: GC, unknown2: u64) -> s32 #c_call #foreign libX11;
+    XSetForeground :: (unknown0: *Display, unknown1: GC, unknown2: u64) -> s32 #c_call #foreign libX11;
+    XSetPlaneMask :: (unknown0: *Display, unknown1: GC, unknown2: u64) -> s32 #c_call #foreign libX11;
+    XSetState :: (unknown0: *Display, unknown1: GC, unknown2: u64, unknown3: u64, unknown4: s32, unknown5: u64) -> s32 #c_call #foreign libX11;
+    XSetWindowBackground :: (unknown0: *Display, unknown1: Window, unknown2: u64) -> s32 #c_call #foreign libX11;
+    XSetWindowBorder :: (unknown0: *Display, unknown1: Window, unknown2: u64) -> s32 #c_call #foreign libX11;
+    XStoreNamedColor :: (unknown0: *Display, unknown1: Colormap, unknown2: *u8, unknown3: u64, unknown4: s32) -> s32 #c_call #foreign libX11;
+    XWindowEvent :: (unknown0: *Display, unknown1: Window, unknown2: s64, unknown3: *XEvent) -> s32 #c_call #foreign libX11;
+
+    XrmValue :: struct {
+        size: u32 #align 8;
+        addr: XPointer;
+    }
+
+    XrmOptionDescRec :: struct {
+        option: *u8 #align 8;
+        specifier: *u8;
+        argKind: XrmOptionKind;
+        value: XPointer;
+    }
+
+    // new version containing `base_width`, `base_height`, and `win_gravity` fields; used with
+    // `WM_NORMAL_HINTS`.
+    XSizeHints :: struct {
+        flags: s64 #align 8; // marks which fields in this structure are defined
+        x: s32; // obsolete for new window mgrs, but clients
+        y: s32; // obsolete for new window mgrs, but clients
+        width: s32; // should set so old wm's don't mess up
+        height: s32; // should set so old wm's don't mess up
+        min_width: s32;
+        min_height: s32;
+        max_width: s32;
+        max_height: s32;
+        width_inc: s32;
+        height_inc: s32;
+        min_aspect: struct {
+            x: s32 #align 4; // numerator
+            y: s32; // denominator
+        };
+        max_aspect: struct {
+            x: s32 #align 4; // numerator
+            y: s32; // denominator
+        };
+        base_width: s32; // added by ICCCM version 1
+        base_height: s32; // added by ICCCM version 1
+        win_gravity: s32; // added by ICCCM version 1
+    }
+
+    XWMHints :: struct {
+        flags: s64 #align 8; // marks which fields in this structure are defined
+        // does this application rely on the window manager to get keyboard input?
+        input: s32;
+        initial_state: s32; // see below
+        icon_pixmap: Pixmap; // pixmap to be used as icon
+        icon_window: Window; // window to be used as icon
+        icon_x: s32; // initial position of icon
+        icon_y: s32; // initial position of icon
+        icon_mask: Pixmap; // icon mask bitmap
+        window_group: XID; // id of related window group
+    }
+
+    // new structure for manipulating TEXT properties; used with `WM_NAME`, `WM_ICON_NAME`,
+    // `WM_CLIENT_MACHINE`, and `WM_COMMAND`.
+    XTextProperty :: struct {
+        value: *u8 #align 8; // same as Property routines
+        encoding: Atom; // prop type
+        format: s32; // prop data format: 8, 16, or 32
+        nitems: u64; // number of data items in value
+    }
+
+    XClassHint :: struct {
+        res_name: *u8 #align 8;
+        res_class: *u8;
+    }
+
+    // Compose sequence status structure, used in calling [XLookupString].
+    _XComposeStatus :: struct {
+        compose_ptr: XPointer #align 8; // state table pointer
+        chars_matched: s32; // match state
+    }
+
+    // Information used by the visual utility routines to find desired visual type from the many visuals
+    // a display may support.
+    XVisualInfo :: struct {
+        visual: *Visual #align 8;
+        visualid: VisualID;
+        screen: s32;
+        depth: s32;
+        class: s32;
+        red_mask: u64;
+        green_mask: u64;
+        blue_mask: u64;
+        colormap_size: s32;
+        bits_per_rgb: s32;
+    }
+
+    // This defines a window manager property that clients may use to share standard color maps of type
+    // `RGB_COLOR_MAP`:
+    XStandardColormap :: struct {
+        colormap: Colormap #align 8;
+        red_max: u64;
+        red_mult: u64;
+        green_max: u64;
+        green_mult: u64;
+        blue_max: u64;
+        blue_mult: u64;
+        base_pixel: u64;
+        visualid: VisualID; // added by ICCCM version 1
+        killid: XID; // added by ICCCM version 1
+    }
+
+    XGetVisualInfo :: (unknown0: *Display, unknown1: s64, unknown2: *XVisualInfo, unknown3: *s32) -> *XVisualInfo #c_call #foreign libX11;
+    XGetWMNormalHints :: (unknown0: *Display, unknown1: Window, unknown2: *XSizeHints, unknown3: *s64) -> s32 #c_call #foreign libX11;
+    XGetWMSizeHints :: (unknown0: *Display, unknown1: Window, unknown2: *XSizeHints, unknown3: *s64, unknown4: Atom) -> s32 #c_call #foreign libX11;
+    FSID :: u64;
+
+    _XkbKeyType :: struct {
+        mods: XkbModsRec #align 8;
+        num_levels: u8;
+        map_count: u8;
+        // map is an array of `map_count` [XkbKTMapEntryRec] structs
+        map: XkbKTMapEntryPtr;
+        // preserve is an array of `map_count` [XkbModsRec] structs
+        preserve: XkbModsPtr;
+        name: Atom;
+        // `level_names` is an array of `num_levels` Atoms
+        level_names: *Atom;
+    }
+
+    _XkbServerMapRec :: struct {
+        // acts is an array of XkbActions structs, with `size_acts` entries allocated, and `num_acts`
+        // entries used.
+        num_acts: u16 #align 8;
+        size_acts: u16;
+        acts: *XkbAction;
+        // behaviors, `key_acts`, explicit, & vmodmap are all arrays with (xkb->`max_key_code` + 1) entries
+        // allocated for each.
+        behaviors: *XkbBehavior;
+        key_acts: *u16;
+        explicit: *u8;
+        vmods: [16] u8;
+        vmodmap: *u16;
+    }
+
+    _XkbClientMapRec :: struct {
+        // types is an array of [XkbKeyTypeRec] structs, with `size_types` entries allocated, and
+        // `num_types` entries used.
+        size_types: u8 #align 8;
+        num_types: u8;
+        types: XkbKeyTypePtr;
+        // syms is an array of `size_syms` KeySyms, in which `num_syms` are used
+        size_syms: u16;
+        num_syms: u16;
+        syms: *KeySym;
+        // `key_sym_map` is an array of (`max_key_code` + 1) [XkbSymMapRec] structs
+        key_sym_map: XkbSymMapPtr;
+        // modmap is an array of (`max_key_code` + 1) unsigned chars
+        modmap: *u8;
+    }
+
+    // Compatibility structures and access macros
+    _XkbSymInterpretRec :: struct {
+        sym: KeySym #align 8;
+        flags: u8;
+        match: u8;
+        mods: u8;
+        virtual_mod: u8;
+        act: XkbAnyAction;
+    }
+
+    _XkbCompatMapRec :: struct {
+        // `sym_interpret` is an array of [XkbSymInterpretRec] structs, in which `size_si` are allocated &
+        // `num_si` are used.
+        sym_interpret: XkbSymInterpretPtr #align 8;
+        groups: [4] XkbModsRec;
+        num_si: u16;
+        size_si: u16;
+    }
+
+    _XkbIndicatorRec :: struct {
+        phys_indicators: u64 #align 8;
+        maps: [32] XkbIndicatorMapRec;
+    }
+
+    // Names for everything
+    _XkbNamesRec :: struct {
+        keycodes: Atom #align 8;
+        geometry: Atom;
+        symbols: Atom;
+        types: Atom;
+        compat: Atom;
+        vmods: [16] Atom;
+        indicators: [32] Atom;
+        groups: [4] Atom;
+        // keys is an array of (xkb->`max_key_code` + 1) [XkbKeyNameRec] entries
+        keys: XkbKeyNamePtr;
+        // `key_aliases` is an array of `num_key_aliases` [XkbKeyAliasRec] entries
+        key_aliases: XkbKeyAliasPtr;
+        // `radio_groups` is an array of `num_rg` Atoms
+        radio_groups: *Atom;
+        phys_symbols: Atom;
+        // `num_keys` seems to be unused in libX11
+        num_keys: u8;
+        num_key_aliases: u8;
+        num_rg: u16;
+    }
+
+    // Tie it all together into one big keyboard description
+    _XkbDesc :: struct {
+        dpy: *_XDisplay #align 8;
+        flags: u16;
+        device_spec: u16;
+        min_key_code: KeyCode;
+        max_key_code: KeyCode;
+        ctrls: XkbControlsPtr;
+        server: XkbServerMapPtr;
+        map: XkbClientMapPtr;
+        indicators: XkbIndicatorPtr;
+        names: XkbNamesPtr;
+        compat: XkbCompatMapPtr;
+        geom: XkbGeometryPtr;
+    }
+
+    _XkbNameChanges :: struct {
+        changed: u32 #align 8;
+        first_type: u8;
+        num_types: u8;
+        first_lvl: u8;
+        num_lvls: u8;
+        num_aliases: u8;
+        num_rg: u8;
+        first_key: u8;
+        num_keys: u8;
+        changed_vmods: u16;
+        changed_indicators: u64;
+        changed_groups: u8;
+    }
+
+    _XkbChanges :: struct {
+        device_spec: u16 #align 8;
+        state_changes: u16;
+        map: XkbMapChangesRec;
+        ctrls: XkbControlsChangesRec;
+        indicators: XkbIndicatorChangesRec;
+        names: XkbNameChangesRec;
+        compat: XkbCompatChangesRec;
+    }
+
+    // These data structures are used to construct a keymap from a set of components or to list
+    // components in the server database.
+    _XkbComponentNames :: struct {
+        keymap: *u8 #align 8;
+        keycodes: *u8;
+        types: *u8;
+        compat: *u8;
+        symbols: *u8;
+        geometry: *u8;
+    }
+
+    _XkbComponentName :: struct {
+        flags: u16 #align 8;
+        name: *u8;
+    }
+
+    _XkbComponentList :: struct {
+        num_keymaps: s32 #align 8;
+        num_keycodes: s32;
+        num_types: s32;
+        num_compat: s32;
+        num_symbols: s32;
+        num_geometry: s32;
+        keymaps: XkbComponentNamePtr;
+        keycodes: XkbComponentNamePtr;
+        types: XkbComponentNamePtr;
+        compat: XkbComponentNamePtr;
+        symbols: XkbComponentNamePtr;
+        geometry: XkbComponentNamePtr;
+    }
+
+    // The following data structures describe and track changes to a non-keyboard extension device
+    _XkbDeviceLedInfo :: struct {
+        led_class: u16 #align 8;
+        led_id: u16;
+        phys_indicators: u32;
+        maps_present: u32;
+        names_present: u32;
+        state: u32;
+        names: [32] Atom;
+        maps: [32] XkbIndicatorMapRec;
+    }
+
+    _XkbDeviceInfo :: struct {
+        name: *u8 #align 8;
+        type: Atom;
+        device_spec: u16;
+        has_own_state: s32;
+        supported: u16;
+        unsupported: u16;
+        // `btn_acts` is an array of `num_btn` [XkbAction] entries
+        num_btns: u16;
+        btn_acts: *XkbAction;
+        sz_leds: u16;
+        num_leds: u16;
+        dflt_kbd_fb: u16;
+        dflt_led_fb: u16;
+        // leds is an array of [XkbDeviceLedInfoRec] in which `sz_leds` entries are allocated and
+        // `num_leds` entries are used
+        leds: XkbDeviceLedInfoPtr;
+    }
+
+    _XkbDeviceLedChanges :: struct {
+        led_class: u16 #align 8;
+        led_id: u16;
+        defined: u32; // names or maps changed
+        next: *_XkbDeviceLedChanges;
+    }
+
+    _XkbDeviceChanges :: struct {
+        changed: u32 #align 8;
+        first_btn: u16;
+        num_btns: u16;
+        leds: XkbDeviceLedChangesRec;
+    }
+
+    _XkbAnyEvent :: struct {
+        type: s32 #align 8; // [XkbAnyEvent]
+        serial: u64; // # of last req processed by server
+        send_event: s32; // is this from a SendEvent request?
+        display: *Display; // Display the event was read from
+        time: Time; // milliseconds
+        xkb_type: s32; // XKB event minor code
+        device: u32; // device ID
+    }
+
+    _XkbNewKeyboardNotify :: struct {
+        type: s32 #align 8; // [XkbAnyEvent]
+        serial: u64; // of last req processed by server
+        send_event: s32; // is this from a SendEvent request?
+        display: *Display; // Display the event was read from
+        time: Time; // milliseconds
+        xkb_type: s32; // [XkbNewKeyboardNotify]
+        device: s32; // device ID
+        old_device: s32; // device ID of previous keyboard
+        min_key_code: s32; // minimum key code
+        max_key_code: s32; // maximum key code
+        old_min_key_code: s32; // min key code of previous kbd
+        old_max_key_code: s32; // max key code of previous kbd
+        changed: u32; // changed aspects of the keyboard
+        req_major: u8; // major and minor opcode of req
+        req_minor: u8; // that caused change, if applicable
+    }
+
+    _XkbMapNotifyEvent :: struct {
+        type: s32 #align 8; // [XkbAnyEvent]
+        serial: u64; // of last req processed by server
+        send_event: s32; // is this from a SendEvent request
+        display: *Display; // Display the event was read from
+        time: Time; // milliseconds
+        xkb_type: s32; // [XkbMapNotify]
+        device: s32; // device ID
+        changed: u32; // fields which have been changed
+        flags: u32; // reserved
+        first_type: s32; // first changed key type
+        num_types: s32; // number of changed key types
+        min_key_code: KeyCode;
+        max_key_code: KeyCode;
+        first_key_sym: KeyCode;
+        first_key_act: KeyCode;
+        first_key_behavior: KeyCode;
+        first_key_explicit: KeyCode;
+        first_modmap_key: KeyCode;
+        first_vmodmap_key: KeyCode;
+        num_key_syms: s32;
+        num_key_acts: s32;
+        num_key_behaviors: s32;
+        num_key_explicit: s32;
+        num_modmap_keys: s32;
+        num_vmodmap_keys: s32;
+        vmods: u32; // mask of changed virtual mods
+    }
+
+    _XkbStateNotifyEvent :: struct {
+        type: s32 #align 8; // [XkbAnyEvent]
+        serial: u64; // # of last req processed by server
+        send_event: s32; // is this from a SendEvent request?
+        display: *Display; // Display the event was read from
+        time: Time; // milliseconds
+        xkb_type: s32; // [XkbStateNotify]
+        device: s32; // device ID
+        changed: u32; // mask of changed state components
+        group: s32; // keyboard group
+        base_group: s32; // base keyboard group
+        latched_group: s32; // latched keyboard group
+        locked_group: s32; // locked keyboard group
+        mods: u32; // modifier state
+        base_mods: u32; // base modifier state
+        latched_mods: u32; // latched modifiers
+        locked_mods: u32; // locked modifiers
+        compat_state: s32; // compatibility state
+        grab_mods: u8; // mods used for grabs
+        compat_grab_mods: u8; // grab mods for non-XKB clients
+        lookup_mods: u8; // mods sent to clients
+        compat_lookup_mods: u8; // mods sent to non-XKB clients
+        ptr_buttons: s32; // pointer button state
+        keycode: KeyCode; // keycode that caused the change
+        event_type: u8; // [KeyPress] or [KeyRelease]
+        req_major: u8; // Major opcode of request
+        req_minor: u8; // Minor opcode of request
+    }
+
+    _XkbControlsNotify :: struct {
+        type: s32 #align 8; // [XkbAnyEvent]
+        serial: u64; // of last req processed by server
+        send_event: s32; // is this from a SendEvent request?
+        display: *Display; // Display the event was read from
+        time: Time; // milliseconds
+        xkb_type: s32; // [XkbControlsNotify]
+        device: s32; // device ID
+        changed_ctrls: u32; // controls with changed sub-values
+        enabled_ctrls: u32; // controls currently enabled
+        enabled_ctrl_changes: u32; // controls just {en,dis}abled
+        num_groups: s32; // total groups on keyboard
+        keycode: KeyCode; // key that caused change or 0
+        event_type: u8; // type of event that caused change
+        req_major: u8; // if keycode==0, major and minor
+        req_minor: u8; // opcode of req that caused change
+    }
+
+    _XkbIndicatorNotify :: struct {
+        type: s32 #align 8; // [XkbAnyEvent]
+        serial: u64; // of last req processed by server
+        send_event: s32; // is this from a SendEvent request?
+        display: *Display; // Display the event was read from
+        time: Time; // milliseconds
+        xkb_type: s32; // XkbIndicatorNotify
+        device: s32; // device ID
+        changed: u32; // indicators with new state or map
+        state: u32; // current state of all indicators
+    }
+
+    _XkbNamesNotify :: struct {
+        type: s32 #align 8; // [XkbAnyEvent]
+        serial: u64; // of last req processed by server
+        send_event: s32; // is this from a SendEvent request?
+        display: *Display; // Display the event was read from
+        time: Time; // milliseconds
+        xkb_type: s32; // [XkbNamesNotify]
+        device: s32; // device ID
+        changed: u32; // names that have changed
+        first_type: s32; // first key type with new name
+        num_types: s32; // number of key types with new names
+        first_lvl: s32; // first key type new new level names
+        num_lvls: s32; // # of key types w/new level names
+        num_aliases: s32; // total number of key aliases
+        num_radio_groups: s32; // total number of radio groups
+        changed_vmods: u32; // virtual modifiers with new names
+        changed_groups: u32; // groups with new names
+        changed_indicators: u32; // indicators with new names
+        first_key: s32; // first key with new name
+        num_keys: s32; // number of keys with new names
+    }
+
+    _XkbCompatMapNotify :: struct {
+        type: s32 #align 8; // [XkbAnyEvent]
+        serial: u64; // of last req processed by server
+        send_event: s32; // is this from a SendEvent request?
+        display: *Display; // Display the event was read from
+        time: Time; // milliseconds
+        xkb_type: s32; // [XkbCompatMapNotify]
+        device: s32; // device ID
+        changed_groups: u32; // groups with new compat maps
+        first_si: s32; // first new symbol interp
+        num_si: s32; // number of new symbol interps
+        num_total_si: s32; // total # of symbol interps
+    }
+
+    _XkbBellNotify :: struct {
+        type: s32 #align 8; // [XkbAnyEvent]
+        serial: u64; // of last req processed by server
+        send_event: s32; // is this from a SendEvent request?
+        display: *Display; // Display the event was read from
+        time: Time; // milliseconds
+        xkb_type: s32; // [XkbBellNotify]
+        device: s32; // device ID
+        percent: s32; // requested volume as a % of maximum
+        pitch: s32; // requested pitch in Hz
+        duration: s32; // requested duration in useconds
+        bell_class: s32; // (input extension) feedback class
+        bell_id: s32; // (input extension) ID of feedback
+        name: Atom; // "name" of requested bell
+        window: Window; // window associated with event
+        event_only: s32; // "event only" requested
+    }
+
+    _XkbActionMessage :: struct {
+        type: s32 #align 8; // [XkbAnyEvent]
+        serial: u64; // of last req processed by server
+        send_event: s32; // is this from a SendEvent request?
+        display: *Display; // Display the event was read from
+        time: Time; // milliseconds
+        xkb_type: s32; // [XkbActionMessage]
+        device: s32; // device ID
+        keycode: KeyCode; // key that generated the event
+        press: s32; // true if act caused by key press
+        key_event_follows: s32; // true if key event also generated
+        group: s32; // effective group
+        mods: u32; // effective mods
+        message: [7] u8;
+    }
+
+    _XkbAccessXNotify :: struct {
+        type: s32 #align 8; // [XkbAnyEvent]
+        serial: u64; // of last req processed by server
+        send_event: s32; // is this from a SendEvent request?
+        display: *Display; // Display the event was read from
+        time: Time; // milliseconds
+        xkb_type: s32; // [XkbAccessXNotify]
+        device: s32; // device ID
+        detail: s32; // `XkbAXN_*`
+        keycode: s32; // key of event
+        sk_delay: s32; // current slow keys delay
+        debounce_delay: s32; // current debounce delay
+    }
+
+    _XkbExtensionDeviceNotify :: struct {
+        type: s32 #align 8; // [XkbAnyEvent]
+        serial: u64; // of last req processed by server
+        send_event: s32; // is this from a SendEvent request?
+        display: *Display; // Display the event was read from
+        time: Time; // milliseconds
+        xkb_type: s32; // [XkbExtensionDeviceNotify]
+        device: s32; // device ID
+        reason: u32; // reason for the event
+        supported: u32; // mask of supported features
+        unsupported: u32; // mask of unsupported features
+        first_btn: s32; // first button that changed
+        num_btns: s32; // range of buttons changed
+        leds_defined: u32; // indicators with names or maps
+        led_state: u32; // current state of the indicators
+        led_class: s32; // feedback class for led changes
+        led_id: s32; // feedback id for led changes
+    }
+
+    _XkbEvent :: union {
+        type: s32 #align 8;
+        any: XkbAnyEvent;
+        new_kbd: XkbNewKeyboardNotifyEvent;
+        map: XkbMapNotifyEvent;
+        state: XkbStateNotifyEvent;
+        ctrls: XkbControlsNotifyEvent;
+        indicators: XkbIndicatorNotifyEvent;
+        names: XkbNamesNotifyEvent;
+        compat: XkbCompatMapNotifyEvent;
+        bell: XkbBellNotifyEvent;
+        message: XkbActionMessageEvent;
+        accessx: XkbAccessXNotifyEvent;
+        device: XkbExtensionDeviceNotifyEvent;
+        core: XEvent;
+    }
+
+    XkbSelectEventDetails :: (unknown0: *Display, unknown1: u32, unknown2: u32, unknown3: u64, unknown4: u64) -> s32 #c_call #foreign libX11;
+    XkbGetIndicatorMap :: (unknown0: *Display, unknown1: u64, unknown2: XkbDescPtr) -> s32 #c_call #foreign libX11;
+    XkbSetIndicatorMap :: (unknown0: *Display, unknown1: u64, unknown2: XkbDescPtr) -> s32 #c_call #foreign libX11;
+    XkbGetControls :: (unknown0: *Display, unknown1: u64, unknown2: XkbDescPtr) -> s32 #c_call #foreign libX11;
+    XkbSetControls :: (unknown0: *Display, unknown1: u64, unknown2: XkbDescPtr) -> s32 #c_call #foreign libX11;
+    glXCopyContext :: (dpy: *Display, src: GLXContext, dst: GLXContext, mask: u64) -> void #c_call #foreign glx;
+    glXSelectEvent :: (dpy: *Display, drawable: GLXDrawable, mask: u64) -> void #c_call #foreign glx;
+    glXGetSelectedEvent :: (dpy: *Display, drawable: GLXDrawable, mask: *u64) -> void #c_call #foreign glx;
+
+    GLXStereoNotifyEventEXT :: struct {
+        type: s32 #align 8;
+        serial: u64;
+        send_event: s32;
+        display: *Display;
+        extension: s32;
+        evtype: s32;
+        window: GLXDrawable;
+        stereo_tree: s32;
+    }
+
+    // - Should these go here, or in another header?
+    //
+    // - GLX Events
+    GLXPbufferClobberEvent :: struct {
+        event_type: s32 #align 8; // [GLX_DAMAGED] or [GLX_SAVED]
+        draw_type: s32; // [GLX_WINDOW] or [GLX_PBUFFER]
+        serial: u64; // # of last request processed by server
+        send_event: s32; // true if this came for SendEvent request
+        display: *Display; // display the event was read from
+        drawable: GLXDrawable; // XID of Drawable
+        buffer_mask: u32; // mask indicating which buffers are affected
+        aux_buffer: u32; // which aux buffer was affected
+        x: s32;
+        y: s32;
+        width: s32;
+        height: s32;
+        count: s32; // if nonzero, at least this many more
+    }
+
+    BlackPixel :: inline (dpy: *Display, scr: s32) -> u64 {
+        return ScreenOfDisplay(dpy, scr).black_pixel;
+    }
+
+    WhitePixel :: inline (dpy: *Display, scr: s32) -> u64 {
+        return ScreenOfDisplay(dpy, scr).white_pixel;
+    }
+
+    NextRequest :: inline (dpy: *Display) -> u64 {
+        return cast(u64) ((cast(_XPrivDisplay) dpy).request + 1);
+    }
+
+    LastKnownRequestProcessed :: inline (dpy: *Display) -> u64 {
+        return (cast(_XPrivDisplay) dpy).last_request_read;
+    }
 }
 
 XNRequiredCharSet :: "requiredCharSet";
@@ -2664,13 +5826,6 @@ VisualBlueMaskMask :: 0x40;
 VisualColormapSizeMask :: 0x80;
 VisualBitsPerRGBMask :: 0x100;
 VisualAllMask :: 0x1FF;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    ReleaseByFreeingColormap :: cast(u32) 1; // for killid field above
-} else {
-    ReleaseByFreeingColormap :: cast(u64) 1; // for killid field above
-}
-
 // return codes for [XReadBitmapFile] and [XWriteBitmapFile]
 BitmapSuccess :: 0x0;
 BitmapOpenFailed :: 1;
@@ -2679,155 +5834,6 @@ BitmapNoMemory :: 3;
 XCSUCCESS :: 0x0; // No error.
 XCNOMEM :: 1; // Out of memory
 XCNOENT :: 2; // No entry in table
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // THIS IS A GENERATED FILE
-    //
-    // Do not change! Changing this file implies a protocol change!
-    XA_PRIMARY :: cast(u32) 1;
-    XA_SECONDARY :: cast(u32) 2;
-    XA_ARC :: cast(u32) 3;
-    XA_ATOM :: cast(u32) 4;
-    XA_BITMAP :: cast(u32) 5;
-    XA_CARDINAL :: cast(u32) 6;
-    XA_COLORMAP :: cast(u32) 7;
-    XA_CURSOR :: cast(u32) 8;
-    XA_CUT_BUFFER0 :: cast(u32) 9;
-    XA_CUT_BUFFER1 :: cast(u32) 10;
-    XA_CUT_BUFFER2 :: cast(u32) 11;
-    XA_CUT_BUFFER3 :: cast(u32) 12;
-    XA_CUT_BUFFER4 :: cast(u32) 13;
-    XA_CUT_BUFFER5 :: cast(u32) 14;
-    XA_CUT_BUFFER6 :: cast(u32) 15;
-    XA_CUT_BUFFER7 :: cast(u32) 16;
-    XA_DRAWABLE :: cast(u32) 17;
-    XA_FONT :: cast(u32) 18;
-    XA_INTEGER :: cast(u32) 19;
-    XA_PIXMAP :: cast(u32) 20;
-    XA_POINT :: cast(u32) 21;
-    XA_RECTANGLE :: cast(u32) 22;
-    XA_RESOURCE_MANAGER :: cast(u32) 23;
-    XA_RGB_COLOR_MAP :: cast(u32) 24;
-    XA_RGB_BEST_MAP :: cast(u32) 25;
-    XA_RGB_BLUE_MAP :: cast(u32) 26;
-    XA_RGB_DEFAULT_MAP :: cast(u32) 27;
-    XA_RGB_GRAY_MAP :: cast(u32) 28;
-    XA_RGB_GREEN_MAP :: cast(u32) 29;
-    XA_RGB_RED_MAP :: cast(u32) 30;
-    XA_STRING :: cast(u32) 31;
-    XA_VISUALID :: cast(u32) 32;
-    XA_WINDOW :: cast(u32) 33;
-    XA_WM_COMMAND :: cast(u32) 34;
-    XA_WM_HINTS :: cast(u32) 35;
-    XA_WM_CLIENT_MACHINE :: cast(u32) 36;
-    XA_WM_ICON_NAME :: cast(u32) 37;
-    XA_WM_ICON_SIZE :: cast(u32) 38;
-    XA_WM_NAME :: cast(u32) 39;
-    XA_WM_NORMAL_HINTS :: cast(u32) 40;
-    XA_WM_SIZE_HINTS :: cast(u32) 41;
-    XA_WM_ZOOM_HINTS :: cast(u32) 42;
-    XA_MIN_SPACE :: cast(u32) 43;
-    XA_NORM_SPACE :: cast(u32) 44;
-    XA_MAX_SPACE :: cast(u32) 45;
-    XA_END_SPACE :: cast(u32) 46;
-    XA_SUPERSCRIPT_X :: cast(u32) 47;
-    XA_SUPERSCRIPT_Y :: cast(u32) 48;
-    XA_SUBSCRIPT_X :: cast(u32) 49;
-    XA_SUBSCRIPT_Y :: cast(u32) 50;
-    XA_UNDERLINE_POSITION :: cast(u32) 51;
-    XA_UNDERLINE_THICKNESS :: cast(u32) 52;
-    XA_STRIKEOUT_ASCENT :: cast(u32) 53;
-    XA_STRIKEOUT_DESCENT :: cast(u32) 54;
-    XA_ITALIC_ANGLE :: cast(u32) 55;
-    XA_X_HEIGHT :: cast(u32) 56;
-    XA_QUAD_WIDTH :: cast(u32) 57;
-    XA_WEIGHT :: cast(u32) 58;
-    XA_POINT_SIZE :: cast(u32) 59;
-    XA_RESOLUTION :: cast(u32) 60;
-    XA_COPYRIGHT :: cast(u32) 61;
-    XA_NOTICE :: cast(u32) 62;
-    XA_FONT_NAME :: cast(u32) 63;
-    XA_FAMILY_NAME :: cast(u32) 64;
-    XA_FULL_NAME :: cast(u32) 65;
-    XA_CAP_HEIGHT :: cast(u32) 66;
-    XA_WM_CLASS :: cast(u32) 67;
-    XA_WM_TRANSIENT_FOR :: cast(u32) 68;
-    XA_LAST_PREDEFINED :: cast(u32) 68;
-} else {
-    // THIS IS A GENERATED FILE
-    //
-    // Do not change! Changing this file implies a protocol change!
-    XA_PRIMARY :: cast(u64) 1;
-    XA_SECONDARY :: cast(u64) 2;
-    XA_ARC :: cast(u64) 3;
-    XA_ATOM :: cast(u64) 4;
-    XA_BITMAP :: cast(u64) 5;
-    XA_CARDINAL :: cast(u64) 6;
-    XA_COLORMAP :: cast(u64) 7;
-    XA_CURSOR :: cast(u64) 8;
-    XA_CUT_BUFFER0 :: cast(u64) 9;
-    XA_CUT_BUFFER1 :: cast(u64) 10;
-    XA_CUT_BUFFER2 :: cast(u64) 11;
-    XA_CUT_BUFFER3 :: cast(u64) 12;
-    XA_CUT_BUFFER4 :: cast(u64) 13;
-    XA_CUT_BUFFER5 :: cast(u64) 14;
-    XA_CUT_BUFFER6 :: cast(u64) 15;
-    XA_CUT_BUFFER7 :: cast(u64) 16;
-    XA_DRAWABLE :: cast(u64) 17;
-    XA_FONT :: cast(u64) 18;
-    XA_INTEGER :: cast(u64) 19;
-    XA_PIXMAP :: cast(u64) 20;
-    XA_POINT :: cast(u64) 21;
-    XA_RECTANGLE :: cast(u64) 22;
-    XA_RESOURCE_MANAGER :: cast(u64) 23;
-    XA_RGB_COLOR_MAP :: cast(u64) 24;
-    XA_RGB_BEST_MAP :: cast(u64) 25;
-    XA_RGB_BLUE_MAP :: cast(u64) 26;
-    XA_RGB_DEFAULT_MAP :: cast(u64) 27;
-    XA_RGB_GRAY_MAP :: cast(u64) 28;
-    XA_RGB_GREEN_MAP :: cast(u64) 29;
-    XA_RGB_RED_MAP :: cast(u64) 30;
-    XA_STRING :: cast(u64) 31;
-    XA_VISUALID :: cast(u64) 32;
-    XA_WINDOW :: cast(u64) 33;
-    XA_WM_COMMAND :: cast(u64) 34;
-    XA_WM_HINTS :: cast(u64) 35;
-    XA_WM_CLIENT_MACHINE :: cast(u64) 36;
-    XA_WM_ICON_NAME :: cast(u64) 37;
-    XA_WM_ICON_SIZE :: cast(u64) 38;
-    XA_WM_NAME :: cast(u64) 39;
-    XA_WM_NORMAL_HINTS :: cast(u64) 40;
-    XA_WM_SIZE_HINTS :: cast(u64) 41;
-    XA_WM_ZOOM_HINTS :: cast(u64) 42;
-    XA_MIN_SPACE :: cast(u64) 43;
-    XA_NORM_SPACE :: cast(u64) 44;
-    XA_MAX_SPACE :: cast(u64) 45;
-    XA_END_SPACE :: cast(u64) 46;
-    XA_SUPERSCRIPT_X :: cast(u64) 47;
-    XA_SUPERSCRIPT_Y :: cast(u64) 48;
-    XA_SUBSCRIPT_X :: cast(u64) 49;
-    XA_SUBSCRIPT_Y :: cast(u64) 50;
-    XA_UNDERLINE_POSITION :: cast(u64) 51;
-    XA_UNDERLINE_THICKNESS :: cast(u64) 52;
-    XA_STRIKEOUT_ASCENT :: cast(u64) 53;
-    XA_STRIKEOUT_DESCENT :: cast(u64) 54;
-    XA_ITALIC_ANGLE :: cast(u64) 55;
-    XA_X_HEIGHT :: cast(u64) 56;
-    XA_QUAD_WIDTH :: cast(u64) 57;
-    XA_WEIGHT :: cast(u64) 58;
-    XA_POINT_SIZE :: cast(u64) 59;
-    XA_RESOLUTION :: cast(u64) 60;
-    XA_COPYRIGHT :: cast(u64) 61;
-    XA_NOTICE :: cast(u64) 62;
-    XA_FONT_NAME :: cast(u64) 63;
-    XA_FAMILY_NAME :: cast(u64) 64;
-    XA_FULL_NAME :: cast(u64) 65;
-    XA_CAP_HEIGHT :: cast(u64) 66;
-    XA_WM_CLASS :: cast(u64) 67;
-    XA_WM_TRANSIENT_FOR :: cast(u64) 68;
-    XA_LAST_PREDEFINED :: cast(u64) 68;
-}
-
 // XKB request codes, used in:
 //
 // - xkbReqType field of all requests
@@ -3768,21 +6774,6 @@ GLX_SGI_video_sync :: 1;
 GLX_SUN_get_transparent_index :: 1;
 GLX_ARB_render_texture :: 1;
 GLX_MESA_swap_frame_usage :: 1;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    XID :: u32;
-    Mask :: u32;
-    Atom :: u32;
-    VisualID :: u32;
-    Time :: u32;
-} else {
-    XID :: u64;
-    Mask :: u64;
-    Atom :: u64;
-    VisualID :: u64;
-    Time :: u64;
-}
-
 Window :: XID;
 Drawable :: XID;
 Font :: XID;
@@ -3794,24 +6785,6 @@ KeySym :: XID;
 KeyCode :: u8;
 _Xmblen :: (str: *u8, len: s32) -> s32 #c_call #foreign libX11;
 XPointer :: *u8;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // Extensions need a way to hang private data on some structures.
-    _XExtData :: struct {
-        number: s32 #align 4; // number returned by XRegisterExtension
-        next: *_XExtData; // next item on list of data for structure
-        free_private: (extension: *_XExtData) -> s32 #c_call; // called to free private storage
-        private_data: XPointer; // data private to this extension.
-    }
-} else {
-    // Extensions need a way to hang private data on some structures.
-    _XExtData :: struct {
-        number: s32 #align 8; // number returned by XRegisterExtension
-        next: *_XExtData; // next item on list of data for structure
-        free_private: (extension: *_XExtData) -> s32 #c_call; // called to free private storage
-        private_data: XPointer; // data private to this extension.
-    }
-}
 
 // Extensions need a way to hang private data on some structures.
 XExtData :: _XExtData;
@@ -3831,403 +6804,17 @@ XPixmapFormatValues :: struct {
     scanline_pad: s32;
 }
 
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // Data structure for setting graphics context.
-    XGCValues :: struct {
-        function: s32 #align 4; // logical operation
-        plane_mask: u32; // plane mask
-        foreground: u32; // foreground pixel
-        background: u32; // background pixel
-        line_width: s32; // line width
-        line_style: s32; // [LineSolid], [LineOnOffDash], [LineDoubleDash]
-        // [CapNotLast], [CapButt], [CapRound], [CapProjecting]
-        cap_style: s32;
-        join_style: s32; // [JoinMiter], [JoinRound], [JoinBevel]
-        // [FillSolid], [FillTiled], [FillStippled], [FillOpaqueStippled]
-        fill_style: s32;
-        fill_rule: s32; // [EvenOddRule], [WindingRule]
-        arc_mode: s32; // [ArcChord], [ArcPieSlice]
-        tile: Pixmap; // tile pixmap for tiling operations
-        stipple: Pixmap; // stipple 1 plane pixmap for stippling
-        ts_x_origin: s32; // offset for tile or stipple operations
-        ts_y_origin: s32;
-        font: Font; // default text font for text operations
-        subwindow_mode: s32; // [ClipByChildren], [IncludeInferiors]
-        graphics_exposures: s32; // boolean, should exposures be generated
-        clip_x_origin: s32; // origin for clipping
-        clip_y_origin: s32;
-        clip_mask: Pixmap; // bitmap clipping; other calls for rects
-        dash_offset: s32; // patterned/dashed line information
-        dashes: u8;
-    }
-} else {
-    // Data structure for setting graphics context.
-    XGCValues :: struct {
-        function: s32 #align 8; // logical operation
-        plane_mask: u64; // plane mask
-        foreground: u64; // foreground pixel
-        background: u64; // background pixel
-        line_width: s32; // line width
-        line_style: s32; // [LineSolid], [LineOnOffDash], [LineDoubleDash]
-        // [CapNotLast], [CapButt], [CapRound], [CapProjecting]
-        cap_style: s32;
-        join_style: s32; // [JoinMiter], [JoinRound], [JoinBevel]
-        // [FillSolid], [FillTiled], [FillStippled], [FillOpaqueStippled]
-        fill_style: s32;
-        fill_rule: s32; // [EvenOddRule], [WindingRule]
-        arc_mode: s32; // [ArcChord], [ArcPieSlice]
-        tile: Pixmap; // tile pixmap for tiling operations
-        stipple: Pixmap; // stipple 1 plane pixmap for stippling
-        ts_x_origin: s32; // offset for tile or stipple operations
-        ts_y_origin: s32;
-        font: Font; // default text font for text operations
-        subwindow_mode: s32; // [ClipByChildren], [IncludeInferiors]
-        graphics_exposures: s32; // boolean, should exposures be generated
-        clip_x_origin: s32; // origin for clipping
-        clip_y_origin: s32;
-        clip_mask: Pixmap; // bitmap clipping; other calls for rects
-        dash_offset: s32; // patterned/dashed line information
-        dashes: u8;
-    }
-}
-
 _XGC :: struct {} // Native incomplete type; pointers only.
 // Graphics context. The contents of this structure are implementation dependent. A GC should be
 // treated as opaque by application code.
 GC :: *_XGC;
 
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // Visual structure; contains information about colormapping possible.
-    Visual :: struct {
-        ext_data: *XExtData #align 4; // hook for extension to hang data
-        visualid: VisualID; // visual id of this visual
-        class: s32; // class of screen (monochrome, etc.)
-        red_mask: u32; // mask values
-        green_mask: u32; // mask values
-        blue_mask: u32; // mask values
-        bits_per_rgb: s32; // log base 2 of distinct color values
-        map_entries: s32; // color map entries
-    }
-
-    // Depth structure; contains information for each possible depth.
-    Depth :: struct {
-        depth: s32 #align 4; // this depth (Z) of the depth
-        nvisuals: s32; // number of Visual types at this depth
-        visuals: *Visual; // list of visuals possible at this depth
-    }
-} else {
-    // Visual structure; contains information about colormapping possible.
-    Visual :: struct {
-        ext_data: *XExtData #align 8; // hook for extension to hang data
-        visualid: VisualID; // visual id of this visual
-        class: s32; // class of screen (monochrome, etc.)
-        red_mask: u64; // mask values
-        green_mask: u64; // mask values
-        blue_mask: u64; // mask values
-        bits_per_rgb: s32; // log base 2 of distinct color values
-        map_entries: s32; // color map entries
-    }
-
-    // Depth structure; contains information for each possible depth.
-    Depth :: struct {
-        depth: s32 #align 8; // this depth (Z) of the depth
-        nvisuals: s32; // number of Visual types at this depth
-        visuals: *Visual; // list of visuals possible at this depth
-    }
-}
-
 // Information about the screen. The contents of this structure are implementation dependent. A
 // Screen should be treated as opaque by application code.
 _XDisplay :: struct {} // Native incomplete type; pointers only.
 
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    Screen :: struct {
-        ext_data: *XExtData #align 4; // hook for extension to hang data
-        display: *_XDisplay; // back pointer to display structure
-        root: Window; // Root window id.
-        width: s32; // width and height of screen
-        height: s32; // width and height of screen
-        mwidth: s32; // width and height of in millimeters
-        mheight: s32; // width and height of in millimeters
-        ndepths: s32; // number of depths possible
-        depths: *Depth; // list of allowable depths on the screen
-        root_depth: s32; // bits per pixel
-        root_visual: *Visual; // root visual
-        default_gc: GC; // GC for the root root visual
-        cmap: Colormap; // default color map
-        white_pixel: u32;
-        black_pixel: u32; // White and Black pixel values
-        max_maps: s32; // max and min color maps
-        min_maps: s32; // max and min color maps
-        backing_store: s32; // Never, [WhenMapped], Always
-        save_unders: s32;
-        root_input_mask: s32; // initial root input mask
-    }
-
-    // Format structure; describes ZFormat data the screen will understand.
-    ScreenFormat :: struct {
-        ext_data: *XExtData #align 4; // hook for extension to hang data
-        depth: s32; // depth of this image format
-        bits_per_pixel: s32; // bits/pixel at this depth
-        scanline_pad: s32; // scanline must padded to this multiple
-    }
-
-    // Data structure for setting window attributes.
-    XSetWindowAttributes :: struct {
-        background_pixmap: Pixmap #align 4; // background or None or [ParentRelative]
-        background_pixel: u32; // background pixel
-        border_pixmap: Pixmap; // border of the window
-        border_pixel: u32; // border pixel value
-        bit_gravity: s32; // one of bit gravity values
-        win_gravity: s32; // one of the window gravity values
-        backing_store: s32; // [NotUseful], [WhenMapped], Always
-        backing_planes: u32; // planes to be preserved if possible
-        backing_pixel: u32; // value to use in restoring planes
-        save_under: s32; // should bits under be saved? (popups)
-        event_mask: s32; // set of events that should be saved
-        do_not_propagate_mask: s32; // set of events that should not propagate
-        override_redirect: s32; // boolean value for override-redirect
-        colormap: Colormap; // color map to be associated with window
-        cursor: Cursor; // cursor to be displayed (or None)
-    }
-
-    XWindowAttributes :: struct {
-        x: s32 #align 4; // location of window
-        y: s32; // location of window
-        width: s32; // width and height of window
-        height: s32; // width and height of window
-        border_width: s32; // border width of window
-        depth: s32; // depth of window
-        visual: *Visual; // the associated visual structure
-        root: Window; // root of screen containing window
-        class: s32; // [InputOutput], [InputOnly]
-        bit_gravity: s32; // one of bit gravity values
-        win_gravity: s32; // one of the window gravity values
-        backing_store: s32; // [NotUseful], [WhenMapped], Always
-        backing_planes: u32; // planes to be preserved if possible
-        backing_pixel: u32; // value to be used when restoring planes
-        save_under: s32; // boolean, should bits under be saved?
-        colormap: Colormap; // color map to be associated with window
-        map_installed: s32; // boolean, is color map currently installed
-        map_state: s32; // [IsUnmapped], [IsUnviewable], [IsViewable]
-        all_event_masks: s32; // set of events all people have interest in
-        your_event_mask: s32; // my event mask
-        do_not_propagate_mask: s32; // set of events that should not propagate
-        override_redirect: s32; // boolean value for override-redirect
-        screen: *Screen; // back pointer to correct screen
-    }
-
-    // Data structure for host setting; getting routines.
-    XHostAddress :: struct {
-        family: s32 #align 4; // for example [FamilyInternet]
-        length: s32; // length of address, in bytes
-        address: *u8; // pointer to where to find the bytes
-    }
-
-    // Data structure for ServerFamilyInterpreted addresses in host routines
-    XServerInterpretedAddress :: struct {
-        typelength: s32 #align 4; // length of type string, in bytes
-        valuelength: s32; // length of value string, in bytes
-        type: *u8; // pointer to where to find the type string
-        value: *u8; // pointer to where to find the address
-    }
-
-    // Data structure for "image" data, used by image manipulation routines.
-    _XImage :: struct {
-        width: s32 #align 4; // size of image
-        height: s32; // size of image
-        xoffset: s32; // number of pixels offset in X direction
-        format: s32; // [XYBitmap], [XYPixmap], [ZPixmap]
-        data: *u8; // pointer to image data
-        byte_order: s32; // data byte order, [LSBFirst], [MSBFirst]
-        bitmap_unit: s32; // quant. of scanline 8, 16, 32
-        bitmap_bit_order: s32; // [LSBFirst], [MSBFirst]
-        bitmap_pad: s32; // 8, 16, 32 either XY or [ZPixmap]
-        depth: s32; // depth of image
-        bytes_per_line: s32; // accelerator to next line
-        bits_per_pixel: s32; // bits per pixel ([ZPixmap])
-        red_mask: u32; // bits in z arrangement
-        green_mask: u32;
-        blue_mask: u32;
-        obdata: XPointer; // hook for the object routines to hang on
-        funcs :: struct {
-            create_image: (unknown0: *_XDisplay, unknown1: *Visual, unknown2: u32, unknown3: s32, unknown4: s32, unknown5: *u8, unknown6: u32, unknown7: u32, unknown8: s32, unknown9: s32) -> *_XImage #c_call #align 4;
-            destroy_image: (unknown0: *_XImage) -> s32 #c_call;
-            get_pixel: (unknown0: *_XImage, unknown1: s32, unknown2: s32) -> u32 #c_call;
-            put_pixel: (unknown0: *_XImage, unknown1: s32, unknown2: s32, unknown3: u32) -> s32 #c_call;
-            sub_image: (unknown0: *_XImage, unknown1: s32, unknown2: s32, unknown3: u32, unknown4: u32) -> *_XImage #c_call;
-            add_pixel: (unknown0: *_XImage, unknown1: s32) -> s32 #c_call;
-        }
-        f: funcs;
-    }
-} else {
-    Screen :: struct {
-        ext_data: *XExtData #align 8; // hook for extension to hang data
-        display: *_XDisplay; // back pointer to display structure
-        root: Window; // Root window id.
-        width: s32; // width and height of screen
-        height: s32; // width and height of screen
-        mwidth: s32; // width and height of in millimeters
-        mheight: s32; // width and height of in millimeters
-        ndepths: s32; // number of depths possible
-        depths: *Depth; // list of allowable depths on the screen
-        root_depth: s32; // bits per pixel
-        root_visual: *Visual; // root visual
-        default_gc: GC; // GC for the root root visual
-        cmap: Colormap; // default color map
-        white_pixel: u64;
-        black_pixel: u64; // White and Black pixel values
-        max_maps: s32; // max and min color maps
-        min_maps: s32; // max and min color maps
-        backing_store: s32; // Never, [WhenMapped], Always
-        save_unders: s32;
-        root_input_mask: s64; // initial root input mask
-    }
-
-    // Format structure; describes ZFormat data the screen will understand.
-    ScreenFormat :: struct {
-        ext_data: *XExtData #align 8; // hook for extension to hang data
-        depth: s32; // depth of this image format
-        bits_per_pixel: s32; // bits/pixel at this depth
-        scanline_pad: s32; // scanline must padded to this multiple
-    }
-
-    // Data structure for setting window attributes.
-    XSetWindowAttributes :: struct {
-        background_pixmap: Pixmap #align 8; // background or None or [ParentRelative]
-        background_pixel: u64; // background pixel
-        border_pixmap: Pixmap; // border of the window
-        border_pixel: u64; // border pixel value
-        bit_gravity: s32; // one of bit gravity values
-        win_gravity: s32; // one of the window gravity values
-        backing_store: s32; // [NotUseful], [WhenMapped], Always
-        backing_planes: u64; // planes to be preserved if possible
-        backing_pixel: u64; // value to use in restoring planes
-        save_under: s32; // should bits under be saved? (popups)
-        event_mask: s64; // set of events that should be saved
-        do_not_propagate_mask: s64; // set of events that should not propagate
-        override_redirect: s32; // boolean value for override-redirect
-        colormap: Colormap; // color map to be associated with window
-        cursor: Cursor; // cursor to be displayed (or None)
-    }
-
-    XWindowAttributes :: struct {
-        x: s32 #align 8; // location of window
-        y: s32; // location of window
-        width: s32; // width and height of window
-        height: s32; // width and height of window
-        border_width: s32; // border width of window
-        depth: s32; // depth of window
-        visual: *Visual; // the associated visual structure
-        root: Window; // root of screen containing window
-        class: s32; // [InputOutput], [InputOnly]
-        bit_gravity: s32; // one of bit gravity values
-        win_gravity: s32; // one of the window gravity values
-        backing_store: s32; // [NotUseful], [WhenMapped], Always
-        backing_planes: u64; // planes to be preserved if possible
-        backing_pixel: u64; // value to be used when restoring planes
-        save_under: s32; // boolean, should bits under be saved?
-        colormap: Colormap; // color map to be associated with window
-        map_installed: s32; // boolean, is color map currently installed
-        map_state: s32; // [IsUnmapped], [IsUnviewable], [IsViewable]
-        all_event_masks: s64; // set of events all people have interest in
-        your_event_mask: s64; // my event mask
-        do_not_propagate_mask: s64; // set of events that should not propagate
-        override_redirect: s32; // boolean value for override-redirect
-        screen: *Screen; // back pointer to correct screen
-    }
-
-    // Data structure for host setting; getting routines.
-    XHostAddress :: struct {
-        family: s32 #align 8; // for example [FamilyInternet]
-        length: s32; // length of address, in bytes
-        address: *u8; // pointer to where to find the bytes
-    }
-
-    // Data structure for ServerFamilyInterpreted addresses in host routines
-    XServerInterpretedAddress :: struct {
-        typelength: s32 #align 8; // length of type string, in bytes
-        valuelength: s32; // length of value string, in bytes
-        type: *u8; // pointer to where to find the type string
-        value: *u8; // pointer to where to find the address
-    }
-
-    // Data structure for "image" data, used by image manipulation routines.
-    _XImage :: struct {
-        width: s32 #align 8; // size of image
-        height: s32; // size of image
-        xoffset: s32; // number of pixels offset in X direction
-        format: s32; // [XYBitmap], [XYPixmap], [ZPixmap]
-        data: *u8; // pointer to image data
-        byte_order: s32; // data byte order, [LSBFirst], [MSBFirst]
-        bitmap_unit: s32; // quant. of scanline 8, 16, 32
-        bitmap_bit_order: s32; // [LSBFirst], [MSBFirst]
-        bitmap_pad: s32; // 8, 16, 32 either XY or [ZPixmap]
-        depth: s32; // depth of image
-        bytes_per_line: s32; // accelerator to next line
-        bits_per_pixel: s32; // bits per pixel ([ZPixmap])
-        red_mask: u64; // bits in z arrangement
-        green_mask: u64;
-        blue_mask: u64;
-        obdata: XPointer; // hook for the object routines to hang on
-        funcs :: struct {
-            create_image: (unknown0: *_XDisplay, unknown1: *Visual, unknown2: u32, unknown3: s32, unknown4: s32, unknown5: *u8, unknown6: u32, unknown7: u32, unknown8: s32, unknown9: s32) -> *_XImage #c_call #align 8;
-            destroy_image: (unknown0: *_XImage) -> s32 #c_call;
-            get_pixel: (unknown0: *_XImage, unknown1: s32, unknown2: s32) -> u64 #c_call;
-            put_pixel: (unknown0: *_XImage, unknown1: s32, unknown2: s32, unknown3: u64) -> s32 #c_call;
-            sub_image: (unknown0: *_XImage, unknown1: s32, unknown2: s32, unknown3: u32, unknown4: u32) -> *_XImage #c_call;
-            add_pixel: (unknown0: *_XImage, unknown1: s64) -> s32 #c_call;
-        }
-        f: funcs;
-    }
-}
-
 // Data structure for "image" data, used by image manipulation routines.
 XImage :: _XImage;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // Data structure for XReconfigureWindow
-    XWindowChanges :: struct {
-        x: s32 #align 4;
-        y: s32;
-        width: s32;
-        height: s32;
-        border_width: s32;
-        sibling: Window;
-        stack_mode: s32;
-    }
-
-    // Data structure used by color operations
-    XColor :: struct {
-        pixel: u32 #align 4;
-        red: u16;
-        green: u16;
-        blue: u16;
-        flags: u8; // `do_red`, `do_green`, `do_blue`
-        pad: u8;
-    }
-} else {
-    // Data structure for XReconfigureWindow
-    XWindowChanges :: struct {
-        x: s32 #align 8;
-        y: s32;
-        width: s32;
-        height: s32;
-        border_width: s32;
-        sibling: Window;
-        stack_mode: s32;
-    }
-
-    // Data structure used by color operations
-    XColor :: struct {
-        pixel: u64 #align 8;
-        red: u16;
-        green: u16;
-        blue: u16;
-        flags: u8; // `do_red`, `do_green`, `do_blue`
-        pad: u8;
-    }
-}
 
 // Data structures for graphics operations. On most machines, these are congruent with the wire
 // protocol structures, so reformatting the data can be avoided on these architectures.
@@ -4271,1075 +6858,25 @@ XKeyboardControl :: struct {
     auto_repeat_mode: s32; // On, Off, Default
 }
 
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // Data structure for [XGetKeyboardControl]
-    XKeyboardState :: struct {
-        key_click_percent: s32 #align 4;
-        bell_percent: s32;
-        bell_pitch: u32;
-        bell_duration: u32;
-        led_mask: u32;
-        global_auto_repeat: s32;
-        auto_repeats: [32] u8;
-    }
-
-    // Data structure for [XGetMotionEvents].
-    XTimeCoord :: struct {
-        time: Time #align 4;
-        x: s16;
-        y: s16;
-    }
-
-    // Data structure for X{Set,Get}ModifierMapping
-    XModifierKeymap :: struct {
-        max_keypermod: s32 #align 4; // The server's max # of keys per modifier
-        modifiermap: *KeyCode; // An 8 by `max_keypermod` array of modifiers
-    }
-} else {
-    // Data structure for [XGetKeyboardControl]
-    XKeyboardState :: struct {
-        key_click_percent: s32 #align 8;
-        bell_percent: s32;
-        bell_pitch: u32;
-        bell_duration: u32;
-        led_mask: u64;
-        global_auto_repeat: s32;
-        auto_repeats: [32] u8;
-    }
-
-    // Data structure for [XGetMotionEvents].
-    XTimeCoord :: struct {
-        time: Time #align 8;
-        x: s16;
-        y: s16;
-    }
-
-    // Data structure for X{Set,Get}ModifierMapping
-    XModifierKeymap :: struct {
-        max_keypermod: s32 #align 8; // The server's max # of keys per modifier
-        modifiermap: *KeyCode; // An 8 by `max_keypermod` array of modifiers
-    }
-}
-
 Display :: _XDisplay;
 _XPrivate :: struct {} // Native incomplete type; pointers only.
 _XrmHashBucketRec :: struct {} // Native incomplete type; pointers only.
 
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    __XPrivDisplay :: struct {
-        ext_data: *XExtData #align 4; // hook for extension to hang data
-        private1: *_XPrivate;
-        fd: s32; // Network socket.
-        private2: s32;
-        proto_major_version: s32; // major version of server's X protocol
-        proto_minor_version: s32; // minor version of servers X protocol
-        vendor: *u8; // vendor of the server hardware
-        private3: XID;
-        private4: XID;
-        private5: XID;
-        private6: s32;
-        resource_alloc: (unknown0: *_XDisplay) -> XID #c_call; // allocator function
-        byte_order: s32; // screen byte order, [LSBFirst], [MSBFirst]
-        bitmap_unit: s32; // padding and data requirements
-        bitmap_pad: s32; // padding requirements on bitmaps
-        bitmap_bit_order: s32; // LeastSignificant or MostSignificant
-        nformats: s32; // number of pixmap formats in list
-        pixmap_format: *ScreenFormat; // pixmap format list
-        private8: s32;
-        release: s32; // release of the server
-        private9: *_XPrivate;
-        private10: *_XPrivate;
-        qlen: s32; // Length of input event queue
-        last_request_read: u32; // seq number of last event read
-        request: u32; // sequence number of last request.
-        private11: XPointer;
-        private12: XPointer;
-        private13: XPointer;
-        private14: XPointer;
-        max_request_size: u32; // maximum number 32 bit words in request
-        db: *_XrmHashBucketRec;
-        private15: (unknown0: *_XDisplay) -> s32 #c_call;
-        display_name: *u8; // "host:display" string used on this connect
-        default_screen: s32; // default screen for operations
-        nscreens: s32; // number of screens on this server
-        screens: *Screen; // pointer to list of screens
-        motion_buffer: u32; // size of motion buffer
-        private16: u32;
-        min_keycode: s32; // minimum defined keycode
-        max_keycode: s32; // maximum defined keycode
-        private17: XPointer;
-        private18: XPointer;
-        private19: s32;
-        xdefaults: *u8; // contents of defaults from server
-    }
-} else {
-    __XPrivDisplay :: struct {
-        ext_data: *XExtData #align 8; // hook for extension to hang data
-        private1: *_XPrivate;
-        fd: s32; // Network socket.
-        private2: s32;
-        proto_major_version: s32; // major version of server's X protocol
-        proto_minor_version: s32; // minor version of servers X protocol
-        vendor: *u8; // vendor of the server hardware
-        private3: XID;
-        private4: XID;
-        private5: XID;
-        private6: s32;
-        resource_alloc: (unknown0: *_XDisplay) -> XID #c_call; // allocator function
-        byte_order: s32; // screen byte order, [LSBFirst], [MSBFirst]
-        bitmap_unit: s32; // padding and data requirements
-        bitmap_pad: s32; // padding requirements on bitmaps
-        bitmap_bit_order: s32; // LeastSignificant or MostSignificant
-        nformats: s32; // number of pixmap formats in list
-        pixmap_format: *ScreenFormat; // pixmap format list
-        private8: s32;
-        release: s32; // release of the server
-        private9: *_XPrivate;
-        private10: *_XPrivate;
-        qlen: s32; // Length of input event queue
-        last_request_read: u64; // seq number of last event read
-        request: u64; // sequence number of last request.
-        private11: XPointer;
-        private12: XPointer;
-        private13: XPointer;
-        private14: XPointer;
-        max_request_size: u32; // maximum number 32 bit words in request
-        db: *_XrmHashBucketRec;
-        private15: (unknown0: *_XDisplay) -> s32 #c_call;
-        display_name: *u8; // "host:display" string used on this connect
-        default_screen: s32; // default screen for operations
-        nscreens: s32; // number of screens on this server
-        screens: *Screen; // pointer to list of screens
-        motion_buffer: u64; // size of motion buffer
-        private16: u64;
-        min_keycode: s32; // minimum defined keycode
-        max_keycode: s32; // maximum defined keycode
-        private17: XPointer;
-        private18: XPointer;
-        private19: s32;
-        xdefaults: *u8; // contents of defaults from server
-    }
-}
-
 _XPrivDisplay :: *__XPrivDisplay;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // Definitions of specific events.
-    XKeyEvent :: struct {
-        type: s32 #align 4; // of event
-        serial: u32; // # of last request processed by server
-        send_event: s32; // true if this came from a SendEvent request
-        display: *Display; // Display the event was read from
-        window: Window; // "event" window it is reported relative to
-        root: Window; // root window that the event occurred on
-        subwindow: Window; // child window
-        time: Time; // milliseconds
-        x: s32; // pointer x, y coordinates in event window
-        y: s32; // pointer x, y coordinates in event window
-        x_root: s32; // coordinates relative to root
-        y_root: s32; // coordinates relative to root
-        state: u32; // key or button mask
-        keycode: u32; // detail
-        same_screen: s32; // same screen flag
-    }
-} else {
-    // Definitions of specific events.
-    XKeyEvent :: struct {
-        type: s32 #align 8; // of event
-        serial: u64; // # of last request processed by server
-        send_event: s32; // true if this came from a SendEvent request
-        display: *Display; // Display the event was read from
-        window: Window; // "event" window it is reported relative to
-        root: Window; // root window that the event occurred on
-        subwindow: Window; // child window
-        time: Time; // milliseconds
-        x: s32; // pointer x, y coordinates in event window
-        y: s32; // pointer x, y coordinates in event window
-        x_root: s32; // coordinates relative to root
-        y_root: s32; // coordinates relative to root
-        state: u32; // key or button mask
-        keycode: u32; // detail
-        same_screen: s32; // same screen flag
-    }
-}
 
 XKeyPressedEvent :: XKeyEvent;
 XKeyReleasedEvent :: XKeyEvent;
 
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    XButtonEvent :: struct {
-        type: s32 #align 4; // of event
-        serial: u32; // # of last request processed by server
-        send_event: s32; // true if this came from a SendEvent request
-        display: *Display; // Display the event was read from
-        window: Window; // "event" window it is reported relative to
-        root: Window; // root window that the event occurred on
-        subwindow: Window; // child window
-        time: Time; // milliseconds
-        x: s32; // pointer x, y coordinates in event window
-        y: s32; // pointer x, y coordinates in event window
-        x_root: s32; // coordinates relative to root
-        y_root: s32; // coordinates relative to root
-        state: u32; // key or button mask
-        button: u32; // detail
-        same_screen: s32; // same screen flag
-    }
-} else {
-    XButtonEvent :: struct {
-        type: s32 #align 8; // of event
-        serial: u64; // # of last request processed by server
-        send_event: s32; // true if this came from a SendEvent request
-        display: *Display; // Display the event was read from
-        window: Window; // "event" window it is reported relative to
-        root: Window; // root window that the event occurred on
-        subwindow: Window; // child window
-        time: Time; // milliseconds
-        x: s32; // pointer x, y coordinates in event window
-        y: s32; // pointer x, y coordinates in event window
-        x_root: s32; // coordinates relative to root
-        y_root: s32; // coordinates relative to root
-        state: u32; // key or button mask
-        button: u32; // detail
-        same_screen: s32; // same screen flag
-    }
-}
-
 XButtonPressedEvent :: XButtonEvent;
 XButtonReleasedEvent :: XButtonEvent;
 
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    XMotionEvent :: struct {
-        type: s32 #align 4; // of event
-        serial: u32; // # of last request processed by server
-        send_event: s32; // true if this came from a SendEvent request
-        display: *Display; // Display the event was read from
-        window: Window; // "event" window reported relative to
-        root: Window; // root window that the event occurred on
-        subwindow: Window; // child window
-        time: Time; // milliseconds
-        x: s32; // pointer x, y coordinates in event window
-        y: s32; // pointer x, y coordinates in event window
-        x_root: s32; // coordinates relative to root
-        y_root: s32; // coordinates relative to root
-        state: u32; // key or button mask
-        is_hint: u8; // detail
-        same_screen: s32; // same screen flag
-    }
-} else {
-    XMotionEvent :: struct {
-        type: s32 #align 8; // of event
-        serial: u64; // # of last request processed by server
-        send_event: s32; // true if this came from a SendEvent request
-        display: *Display; // Display the event was read from
-        window: Window; // "event" window reported relative to
-        root: Window; // root window that the event occurred on
-        subwindow: Window; // child window
-        time: Time; // milliseconds
-        x: s32; // pointer x, y coordinates in event window
-        y: s32; // pointer x, y coordinates in event window
-        x_root: s32; // coordinates relative to root
-        y_root: s32; // coordinates relative to root
-        state: u32; // key or button mask
-        is_hint: u8; // detail
-        same_screen: s32; // same screen flag
-    }
-}
-
 XPointerMovedEvent :: XMotionEvent;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    XCrossingEvent :: struct {
-        type: s32 #align 4; // of event
-        serial: u32; // # of last request processed by server
-        send_event: s32; // true if this came from a SendEvent request
-        display: *Display; // Display the event was read from
-        window: Window; // "event" window reported relative to
-        root: Window; // root window that the event occurred on
-        subwindow: Window; // child window
-        time: Time; // milliseconds
-        x: s32; // pointer x, y coordinates in event window
-        y: s32; // pointer x, y coordinates in event window
-        x_root: s32; // coordinates relative to root
-        y_root: s32; // coordinates relative to root
-        mode: s32; // [NotifyNormal], [NotifyGrab], [NotifyUngrab]
-        detail: s32;
-        same_screen: s32; // same screen flag
-        focus: s32; // boolean focus
-        state: u32; // key or button mask
-    }
-} else {
-    XCrossingEvent :: struct {
-        type: s32 #align 8; // of event
-        serial: u64; // # of last request processed by server
-        send_event: s32; // true if this came from a SendEvent request
-        display: *Display; // Display the event was read from
-        window: Window; // "event" window reported relative to
-        root: Window; // root window that the event occurred on
-        subwindow: Window; // child window
-        time: Time; // milliseconds
-        x: s32; // pointer x, y coordinates in event window
-        y: s32; // pointer x, y coordinates in event window
-        x_root: s32; // coordinates relative to root
-        y_root: s32; // coordinates relative to root
-        mode: s32; // [NotifyNormal], [NotifyGrab], [NotifyUngrab]
-        detail: s32;
-        same_screen: s32; // same screen flag
-        focus: s32; // boolean focus
-        state: u32; // key or button mask
-    }
-}
 
 XEnterWindowEvent :: XCrossingEvent;
 XLeaveWindowEvent :: XCrossingEvent;
 
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    XFocusChangeEvent :: struct {
-        type: s32 #align 4; // [FocusIn] or [FocusOut]
-        serial: u32; // # of last request processed by server
-        send_event: s32; // true if this came from a SendEvent request
-        display: *Display; // Display the event was read from
-        window: Window; // window of event
-        // [NotifyNormal], [NotifyWhileGrabbed], [NotifyGrab], [NotifyUngrab]
-        mode: s32;
-        detail: s32;
-    }
-} else {
-    XFocusChangeEvent :: struct {
-        type: s32 #align 8; // [FocusIn] or [FocusOut]
-        serial: u64; // # of last request processed by server
-        send_event: s32; // true if this came from a SendEvent request
-        display: *Display; // Display the event was read from
-        window: Window; // window of event
-        // [NotifyNormal], [NotifyWhileGrabbed], [NotifyGrab], [NotifyUngrab]
-        mode: s32;
-        detail: s32;
-    }
-}
-
 XFocusInEvent :: XFocusChangeEvent;
 XFocusOutEvent :: XFocusChangeEvent;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // generated on EnterWindow and [FocusIn] when KeyMapState selected
-    XKeymapEvent :: struct {
-        type: s32 #align 4;
-        serial: u32; // # of last request processed by server
-        send_event: s32; // true if this came from a SendEvent request
-        display: *Display; // Display the event was read from
-        window: Window;
-        key_vector: [32] u8;
-    }
-
-    XExposeEvent :: struct {
-        type: s32 #align 4;
-        serial: u32; // # of last request processed by server
-        send_event: s32; // true if this came from a SendEvent request
-        display: *Display; // Display the event was read from
-        window: Window;
-        x: s32;
-        y: s32;
-        width: s32;
-        height: s32;
-        count: s32; // if non-zero, at least this many more
-    }
-
-    XGraphicsExposeEvent :: struct {
-        type: s32 #align 4;
-        serial: u32; // # of last request processed by server
-        send_event: s32; // true if this came from a SendEvent request
-        display: *Display; // Display the event was read from
-        drawable: Drawable;
-        x: s32;
-        y: s32;
-        width: s32;
-        height: s32;
-        count: s32; // if non-zero, at least this many more
-        major_code: s32; // core is CopyArea or CopyPlane
-        minor_code: s32; // not defined in the core
-    }
-
-    XNoExposeEvent :: struct {
-        type: s32 #align 4;
-        serial: u32; // # of last request processed by server
-        send_event: s32; // true if this came from a SendEvent request
-        display: *Display; // Display the event was read from
-        drawable: Drawable;
-        major_code: s32; // core is CopyArea or CopyPlane
-        minor_code: s32; // not defined in the core
-    }
-
-    XVisibilityEvent :: struct {
-        type: s32 #align 4;
-        serial: u32; // # of last request processed by server
-        send_event: s32; // true if this came from a SendEvent request
-        display: *Display; // Display the event was read from
-        window: Window;
-        state: s32; // Visibility state
-    }
-
-    XCreateWindowEvent :: struct {
-        type: s32 #align 4;
-        serial: u32; // # of last request processed by server
-        send_event: s32; // true if this came from a SendEvent request
-        display: *Display; // Display the event was read from
-        parent: Window; // parent of the window
-        window: Window; // window id of window created
-        x: s32; // window location
-        y: s32; // window location
-        width: s32; // size of window
-        height: s32; // size of window
-        border_width: s32; // border width
-        override_redirect: s32; // creation should be overridden
-    }
-
-    XDestroyWindowEvent :: struct {
-        type: s32 #align 4;
-        serial: u32; // # of last request processed by server
-        send_event: s32; // true if this came from a SendEvent request
-        display: *Display; // Display the event was read from
-        event: Window;
-        window: Window;
-    }
-
-    XUnmapEvent :: struct {
-        type: s32 #align 4;
-        serial: u32; // # of last request processed by server
-        send_event: s32; // true if this came from a SendEvent request
-        display: *Display; // Display the event was read from
-        event: Window;
-        window: Window;
-        from_configure: s32;
-    }
-
-    XMapEvent :: struct {
-        type: s32 #align 4;
-        serial: u32; // # of last request processed by server
-        send_event: s32; // true if this came from a SendEvent request
-        display: *Display; // Display the event was read from
-        event: Window;
-        window: Window;
-        override_redirect: s32; // boolean, is override set...
-    }
-
-    XMapRequestEvent :: struct {
-        type: s32 #align 4;
-        serial: u32; // # of last request processed by server
-        send_event: s32; // true if this came from a SendEvent request
-        display: *Display; // Display the event was read from
-        parent: Window;
-        window: Window;
-    }
-
-    XReparentEvent :: struct {
-        type: s32 #align 4;
-        serial: u32; // # of last request processed by server
-        send_event: s32; // true if this came from a SendEvent request
-        display: *Display; // Display the event was read from
-        event: Window;
-        window: Window;
-        parent: Window;
-        x: s32;
-        y: s32;
-        override_redirect: s32;
-    }
-
-    XConfigureEvent :: struct {
-        type: s32 #align 4;
-        serial: u32; // # of last request processed by server
-        send_event: s32; // true if this came from a SendEvent request
-        display: *Display; // Display the event was read from
-        event: Window;
-        window: Window;
-        x: s32;
-        y: s32;
-        width: s32;
-        height: s32;
-        border_width: s32;
-        above: Window;
-        override_redirect: s32;
-    }
-
-    XGravityEvent :: struct {
-        type: s32 #align 4;
-        serial: u32; // # of last request processed by server
-        send_event: s32; // true if this came from a SendEvent request
-        display: *Display; // Display the event was read from
-        event: Window;
-        window: Window;
-        x: s32;
-        y: s32;
-    }
-
-    XResizeRequestEvent :: struct {
-        type: s32 #align 4;
-        serial: u32; // # of last request processed by server
-        send_event: s32; // true if this came from a SendEvent request
-        display: *Display; // Display the event was read from
-        window: Window;
-        width: s32;
-        height: s32;
-    }
-
-    XConfigureRequestEvent :: struct {
-        type: s32 #align 4;
-        serial: u32; // # of last request processed by server
-        send_event: s32; // true if this came from a SendEvent request
-        display: *Display; // Display the event was read from
-        parent: Window;
-        window: Window;
-        x: s32;
-        y: s32;
-        width: s32;
-        height: s32;
-        border_width: s32;
-        above: Window;
-        detail: s32; // Above, Below, [TopIf], [BottomIf], Opposite
-        value_mask: u32;
-    }
-
-    XCirculateEvent :: struct {
-        type: s32 #align 4;
-        serial: u32; // # of last request processed by server
-        send_event: s32; // true if this came from a SendEvent request
-        display: *Display; // Display the event was read from
-        event: Window;
-        window: Window;
-        place: s32; // [PlaceOnTop], [PlaceOnBottom]
-    }
-
-    XCirculateRequestEvent :: struct {
-        type: s32 #align 4;
-        serial: u32; // # of last request processed by server
-        send_event: s32; // true if this came from a SendEvent request
-        display: *Display; // Display the event was read from
-        parent: Window;
-        window: Window;
-        place: s32; // [PlaceOnTop], [PlaceOnBottom]
-    }
-
-    XPropertyEvent :: struct {
-        type: s32 #align 4;
-        serial: u32; // # of last request processed by server
-        send_event: s32; // true if this came from a SendEvent request
-        display: *Display; // Display the event was read from
-        window: Window;
-        atom: Atom;
-        time: Time;
-        state: s32; // NewValue, Deleted
-    }
-
-    XSelectionClearEvent :: struct {
-        type: s32 #align 4;
-        serial: u32; // # of last request processed by server
-        send_event: s32; // true if this came from a SendEvent request
-        display: *Display; // Display the event was read from
-        window: Window;
-        selection: Atom;
-        time: Time;
-    }
-
-    XSelectionRequestEvent :: struct {
-        type: s32 #align 4;
-        serial: u32; // # of last request processed by server
-        send_event: s32; // true if this came from a SendEvent request
-        display: *Display; // Display the event was read from
-        owner: Window;
-        requestor: Window;
-        selection: Atom;
-        target: Atom;
-        property: Atom;
-        time: Time;
-    }
-
-    XSelectionEvent :: struct {
-        type: s32 #align 4;
-        serial: u32; // # of last request processed by server
-        send_event: s32; // true if this came from a SendEvent request
-        display: *Display; // Display the event was read from
-        requestor: Window;
-        selection: Atom;
-        target: Atom;
-        property: Atom; // ATOM or None
-        time: Time;
-    }
-
-    XColormapEvent :: struct {
-        type: s32 #align 4;
-        serial: u32; // # of last request processed by server
-        send_event: s32; // true if this came from a SendEvent request
-        display: *Display; // Display the event was read from
-        window: Window;
-        colormap: Colormap; // COLORMAP or None
-        new: s32;
-        state: s32; // [ColormapInstalled], [ColormapUninstalled]
-    }
-
-    XClientMessageEvent :: struct {
-        type: s32 #align 4;
-        serial: u32; // # of last request processed by server
-        send_event: s32; // true if this came from a SendEvent request
-        display: *Display; // Display the event was read from
-        window: Window;
-        message_type: Atom;
-        format: s32;
-        data: union {
-            b: [20] u8 #align 4;
-            s: [10] s16;
-            l: [5] s32;
-        };
-    }
-
-    XMappingEvent :: struct {
-        type: s32 #align 4;
-        serial: u32; // # of last request processed by server
-        send_event: s32; // true if this came from a SendEvent request
-        display: *Display; // Display the event was read from
-        window: Window; // unused
-        // one of [MappingModifier], [MappingKeyboard], [MappingPointer]
-        request: s32;
-        first_keycode: s32; // first keycode
-        count: s32; // defines range of change w. `first_keycode`
-    }
-
-    XErrorEvent :: struct {
-        type: s32 #align 4;
-        display: *Display; // Display the event was read from
-        resourceid: XID; // resource id
-        serial: u32; // serial number of failed request
-        error_code: u8; // error code of failed request
-        request_code: u8; // Major op-code of failed request
-        minor_code: u8; // Minor op-code of failed request
-    }
-
-    XAnyEvent :: struct {
-        type: s32 #align 4;
-        serial: u32; // # of last request processed by server
-        send_event: s32; // true if this came from a SendEvent request
-        display: *Display; // Display the event was read from
-        window: Window; // window on which event was requested in event mask
-    }
-
-    // [GenericEvent]. This event is the standard event for all newer extensions.
-    XGenericEvent :: struct {
-        type: s32 #align 4; // of event. Always [GenericEvent]
-        serial: u32; // # of last request processed
-        send_event: s32; // true if from SendEvent request
-        display: *Display; // Display the event was read from
-        extension: s32; // major opcode of extension that caused the event
-        evtype: s32; // actual event type.
-    }
-
-    XGenericEventCookie :: struct {
-        type: s32 #align 4; // of event. Always [GenericEvent]
-        serial: u32; // # of last request processed
-        send_event: s32; // true if from SendEvent request
-        display: *Display; // Display the event was read from
-        extension: s32; // major opcode of extension that caused the event
-        evtype: s32; // actual event type.
-        cookie: u32;
-        data: *void;
-    }
-
-    // this union is defined so Xlib can always use the same sized event structure internally, to avoid
-    // memory fragmentation.
-    _XEvent :: union {
-        type: s32 #align 4; // must not be changed; first element
-        xany: XAnyEvent;
-        xkey: XKeyEvent;
-        xbutton: XButtonEvent;
-        xmotion: XMotionEvent;
-        xcrossing: XCrossingEvent;
-        xfocus: XFocusChangeEvent;
-        xexpose: XExposeEvent;
-        xgraphicsexpose: XGraphicsExposeEvent;
-        xnoexpose: XNoExposeEvent;
-        xvisibility: XVisibilityEvent;
-        xcreatewindow: XCreateWindowEvent;
-        xdestroywindow: XDestroyWindowEvent;
-        xunmap: XUnmapEvent;
-        xmap: XMapEvent;
-        xmaprequest: XMapRequestEvent;
-        xreparent: XReparentEvent;
-        xconfigure: XConfigureEvent;
-        xgravity: XGravityEvent;
-        xresizerequest: XResizeRequestEvent;
-        xconfigurerequest: XConfigureRequestEvent;
-        xcirculate: XCirculateEvent;
-        xcirculaterequest: XCirculateRequestEvent;
-        xproperty: XPropertyEvent;
-        xselectionclear: XSelectionClearEvent;
-        xselectionrequest: XSelectionRequestEvent;
-        xselection: XSelectionEvent;
-        xcolormap: XColormapEvent;
-        xclient: XClientMessageEvent;
-        xmapping: XMappingEvent;
-        xerror: XErrorEvent;
-        xkeymap: XKeymapEvent;
-        xgeneric: XGenericEvent;
-        xcookie: XGenericEventCookie;
-        pad: [24] s32;
-    }
-} else {
-    // generated on EnterWindow and [FocusIn] when KeyMapState selected
-    XKeymapEvent :: struct {
-        type: s32 #align 8;
-        serial: u64; // # of last request processed by server
-        send_event: s32; // true if this came from a SendEvent request
-        display: *Display; // Display the event was read from
-        window: Window;
-        key_vector: [32] u8;
-    }
-
-    XExposeEvent :: struct {
-        type: s32 #align 8;
-        serial: u64; // # of last request processed by server
-        send_event: s32; // true if this came from a SendEvent request
-        display: *Display; // Display the event was read from
-        window: Window;
-        x: s32;
-        y: s32;
-        width: s32;
-        height: s32;
-        count: s32; // if non-zero, at least this many more
-    }
-
-    XGraphicsExposeEvent :: struct {
-        type: s32 #align 8;
-        serial: u64; // # of last request processed by server
-        send_event: s32; // true if this came from a SendEvent request
-        display: *Display; // Display the event was read from
-        drawable: Drawable;
-        x: s32;
-        y: s32;
-        width: s32;
-        height: s32;
-        count: s32; // if non-zero, at least this many more
-        major_code: s32; // core is CopyArea or CopyPlane
-        minor_code: s32; // not defined in the core
-    }
-
-    XNoExposeEvent :: struct {
-        type: s32 #align 8;
-        serial: u64; // # of last request processed by server
-        send_event: s32; // true if this came from a SendEvent request
-        display: *Display; // Display the event was read from
-        drawable: Drawable;
-        major_code: s32; // core is CopyArea or CopyPlane
-        minor_code: s32; // not defined in the core
-    }
-
-    XVisibilityEvent :: struct {
-        type: s32 #align 8;
-        serial: u64; // # of last request processed by server
-        send_event: s32; // true if this came from a SendEvent request
-        display: *Display; // Display the event was read from
-        window: Window;
-        state: s32; // Visibility state
-    }
-
-    XCreateWindowEvent :: struct {
-        type: s32 #align 8;
-        serial: u64; // # of last request processed by server
-        send_event: s32; // true if this came from a SendEvent request
-        display: *Display; // Display the event was read from
-        parent: Window; // parent of the window
-        window: Window; // window id of window created
-        x: s32; // window location
-        y: s32; // window location
-        width: s32; // size of window
-        height: s32; // size of window
-        border_width: s32; // border width
-        override_redirect: s32; // creation should be overridden
-    }
-
-    XDestroyWindowEvent :: struct {
-        type: s32 #align 8;
-        serial: u64; // # of last request processed by server
-        send_event: s32; // true if this came from a SendEvent request
-        display: *Display; // Display the event was read from
-        event: Window;
-        window: Window;
-    }
-
-    XUnmapEvent :: struct {
-        type: s32 #align 8;
-        serial: u64; // # of last request processed by server
-        send_event: s32; // true if this came from a SendEvent request
-        display: *Display; // Display the event was read from
-        event: Window;
-        window: Window;
-        from_configure: s32;
-    }
-
-    XMapEvent :: struct {
-        type: s32 #align 8;
-        serial: u64; // # of last request processed by server
-        send_event: s32; // true if this came from a SendEvent request
-        display: *Display; // Display the event was read from
-        event: Window;
-        window: Window;
-        override_redirect: s32; // boolean, is override set...
-    }
-
-    XMapRequestEvent :: struct {
-        type: s32 #align 8;
-        serial: u64; // # of last request processed by server
-        send_event: s32; // true if this came from a SendEvent request
-        display: *Display; // Display the event was read from
-        parent: Window;
-        window: Window;
-    }
-
-    XReparentEvent :: struct {
-        type: s32 #align 8;
-        serial: u64; // # of last request processed by server
-        send_event: s32; // true if this came from a SendEvent request
-        display: *Display; // Display the event was read from
-        event: Window;
-        window: Window;
-        parent: Window;
-        x: s32;
-        y: s32;
-        override_redirect: s32;
-    }
-
-    XConfigureEvent :: struct {
-        type: s32 #align 8;
-        serial: u64; // # of last request processed by server
-        send_event: s32; // true if this came from a SendEvent request
-        display: *Display; // Display the event was read from
-        event: Window;
-        window: Window;
-        x: s32;
-        y: s32;
-        width: s32;
-        height: s32;
-        border_width: s32;
-        above: Window;
-        override_redirect: s32;
-    }
-
-    XGravityEvent :: struct {
-        type: s32 #align 8;
-        serial: u64; // # of last request processed by server
-        send_event: s32; // true if this came from a SendEvent request
-        display: *Display; // Display the event was read from
-        event: Window;
-        window: Window;
-        x: s32;
-        y: s32;
-    }
-
-    XResizeRequestEvent :: struct {
-        type: s32 #align 8;
-        serial: u64; // # of last request processed by server
-        send_event: s32; // true if this came from a SendEvent request
-        display: *Display; // Display the event was read from
-        window: Window;
-        width: s32;
-        height: s32;
-    }
-
-    XConfigureRequestEvent :: struct {
-        type: s32 #align 8;
-        serial: u64; // # of last request processed by server
-        send_event: s32; // true if this came from a SendEvent request
-        display: *Display; // Display the event was read from
-        parent: Window;
-        window: Window;
-        x: s32;
-        y: s32;
-        width: s32;
-        height: s32;
-        border_width: s32;
-        above: Window;
-        detail: s32; // Above, Below, [TopIf], [BottomIf], Opposite
-        value_mask: u64;
-    }
-
-    XCirculateEvent :: struct {
-        type: s32 #align 8;
-        serial: u64; // # of last request processed by server
-        send_event: s32; // true if this came from a SendEvent request
-        display: *Display; // Display the event was read from
-        event: Window;
-        window: Window;
-        place: s32; // [PlaceOnTop], [PlaceOnBottom]
-    }
-
-    XCirculateRequestEvent :: struct {
-        type: s32 #align 8;
-        serial: u64; // # of last request processed by server
-        send_event: s32; // true if this came from a SendEvent request
-        display: *Display; // Display the event was read from
-        parent: Window;
-        window: Window;
-        place: s32; // [PlaceOnTop], [PlaceOnBottom]
-    }
-
-    XPropertyEvent :: struct {
-        type: s32 #align 8;
-        serial: u64; // # of last request processed by server
-        send_event: s32; // true if this came from a SendEvent request
-        display: *Display; // Display the event was read from
-        window: Window;
-        atom: Atom;
-        time: Time;
-        state: s32; // NewValue, Deleted
-    }
-
-    XSelectionClearEvent :: struct {
-        type: s32 #align 8;
-        serial: u64; // # of last request processed by server
-        send_event: s32; // true if this came from a SendEvent request
-        display: *Display; // Display the event was read from
-        window: Window;
-        selection: Atom;
-        time: Time;
-    }
-
-    XSelectionRequestEvent :: struct {
-        type: s32 #align 8;
-        serial: u64; // # of last request processed by server
-        send_event: s32; // true if this came from a SendEvent request
-        display: *Display; // Display the event was read from
-        owner: Window;
-        requestor: Window;
-        selection: Atom;
-        target: Atom;
-        property: Atom;
-        time: Time;
-    }
-
-    XSelectionEvent :: struct {
-        type: s32 #align 8;
-        serial: u64; // # of last request processed by server
-        send_event: s32; // true if this came from a SendEvent request
-        display: *Display; // Display the event was read from
-        requestor: Window;
-        selection: Atom;
-        target: Atom;
-        property: Atom; // ATOM or None
-        time: Time;
-    }
-
-    XColormapEvent :: struct {
-        type: s32 #align 8;
-        serial: u64; // # of last request processed by server
-        send_event: s32; // true if this came from a SendEvent request
-        display: *Display; // Display the event was read from
-        window: Window;
-        colormap: Colormap; // COLORMAP or None
-        new: s32;
-        state: s32; // [ColormapInstalled], [ColormapUninstalled]
-    }
-
-    XClientMessageEvent :: struct {
-        type: s32 #align 8;
-        serial: u64; // # of last request processed by server
-        send_event: s32; // true if this came from a SendEvent request
-        display: *Display; // Display the event was read from
-        window: Window;
-        message_type: Atom;
-        format: s32;
-        data: union {
-            b: [20] u8 #align 8;
-            s: [10] s16;
-            l: [5] s64;
-        };
-    }
-
-    XMappingEvent :: struct {
-        type: s32 #align 8;
-        serial: u64; // # of last request processed by server
-        send_event: s32; // true if this came from a SendEvent request
-        display: *Display; // Display the event was read from
-        window: Window; // unused
-        // one of [MappingModifier], [MappingKeyboard], [MappingPointer]
-        request: s32;
-        first_keycode: s32; // first keycode
-        count: s32; // defines range of change w. `first_keycode`
-    }
-
-    XErrorEvent :: struct {
-        type: s32 #align 8;
-        display: *Display; // Display the event was read from
-        resourceid: XID; // resource id
-        serial: u64; // serial number of failed request
-        error_code: u8; // error code of failed request
-        request_code: u8; // Major op-code of failed request
-        minor_code: u8; // Minor op-code of failed request
-    }
-
-    XAnyEvent :: struct {
-        type: s32 #align 8;
-        serial: u64; // # of last request processed by server
-        send_event: s32; // true if this came from a SendEvent request
-        display: *Display; // Display the event was read from
-        window: Window; // window on which event was requested in event mask
-    }
-
-    // [GenericEvent]. This event is the standard event for all newer extensions.
-    XGenericEvent :: struct {
-        type: s32 #align 8; // of event. Always [GenericEvent]
-        serial: u64; // # of last request processed
-        send_event: s32; // true if from SendEvent request
-        display: *Display; // Display the event was read from
-        extension: s32; // major opcode of extension that caused the event
-        evtype: s32; // actual event type.
-    }
-
-    XGenericEventCookie :: struct {
-        type: s32 #align 8; // of event. Always [GenericEvent]
-        serial: u64; // # of last request processed
-        send_event: s32; // true if from SendEvent request
-        display: *Display; // Display the event was read from
-        extension: s32; // major opcode of extension that caused the event
-        evtype: s32; // actual event type.
-        cookie: u32;
-        data: *void;
-    }
-
-    // this union is defined so Xlib can always use the same sized event structure internally, to avoid
-    // memory fragmentation.
-    _XEvent :: union {
-        type: s32 #align 8; // must not be changed; first element
-        xany: XAnyEvent;
-        xkey: XKeyEvent;
-        xbutton: XButtonEvent;
-        xmotion: XMotionEvent;
-        xcrossing: XCrossingEvent;
-        xfocus: XFocusChangeEvent;
-        xexpose: XExposeEvent;
-        xgraphicsexpose: XGraphicsExposeEvent;
-        xnoexpose: XNoExposeEvent;
-        xvisibility: XVisibilityEvent;
-        xcreatewindow: XCreateWindowEvent;
-        xdestroywindow: XDestroyWindowEvent;
-        xunmap: XUnmapEvent;
-        xmap: XMapEvent;
-        xmaprequest: XMapRequestEvent;
-        xreparent: XReparentEvent;
-        xconfigure: XConfigureEvent;
-        xgravity: XGravityEvent;
-        xresizerequest: XResizeRequestEvent;
-        xconfigurerequest: XConfigureRequestEvent;
-        xcirculate: XCirculateEvent;
-        xcirculaterequest: XCirculateRequestEvent;
-        xproperty: XPropertyEvent;
-        xselectionclear: XSelectionClearEvent;
-        xselectionrequest: XSelectionRequestEvent;
-        xselection: XSelectionEvent;
-        xcolormap: XColormapEvent;
-        xclient: XClientMessageEvent;
-        xmapping: XMappingEvent;
-        xerror: XErrorEvent;
-        xkeymap: XKeymapEvent;
-        xgeneric: XGenericEvent;
-        xcookie: XGenericEventCookie;
-        pad: [24] s64;
-    }
-}
 
 // this union is defined so Xlib can always use the same sized event structure internally, to avoid
 // memory fragmentation.
@@ -5355,111 +6892,9 @@ XCharStruct :: struct {
     attributes: u16; // per char flags (not predefined)
 }
 
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // To allow arbitrary information with fonts, there are additional properties returned.
-    XFontProp :: struct {
-        name: Atom #align 4;
-        card32: u32;
-    }
-
-    XFontStruct :: struct {
-        ext_data: *XExtData #align 4; // hook for extension to hang data
-        fid: Font; // Font id for this font
-        direction: u32; // hint about direction the font is painted
-        min_char_or_byte2: u32; // first character
-        max_char_or_byte2: u32; // last character
-        min_byte1: u32; // first row that exists
-        max_byte1: u32; // last row that exists
-        all_chars_exist: s32; // flag if all characters have non-zero size
-        default_char: u32; // char to print for undefined character
-        n_properties: s32; // how many properties there are
-        properties: *XFontProp; // pointer to array of additional properties
-        min_bounds: XCharStruct; // minimum bounds over all existing char
-        max_bounds: XCharStruct; // maximum bounds over all existing char
-        per_char: *XCharStruct; // `first_char` to `last_char` information
-        ascent: s32; // log. extent above baseline for spacing
-        descent: s32; // log. descent below baseline for spacing
-    }
-
-    // PolyText routines take these as arguments.
-    XTextItem :: struct {
-        chars: *u8 #align 4; // pointer to string
-        nchars: s32; // number of characters
-        delta: s32; // delta between strings
-        font: Font; // font to print it in, None don't change
-    }
-} else {
-    // To allow arbitrary information with fonts, there are additional properties returned.
-    XFontProp :: struct {
-        name: Atom #align 8;
-        card32: u64;
-    }
-
-    XFontStruct :: struct {
-        ext_data: *XExtData #align 8; // hook for extension to hang data
-        fid: Font; // Font id for this font
-        direction: u32; // hint about direction the font is painted
-        min_char_or_byte2: u32; // first character
-        max_char_or_byte2: u32; // last character
-        min_byte1: u32; // first row that exists
-        max_byte1: u32; // last row that exists
-        all_chars_exist: s32; // flag if all characters have non-zero size
-        default_char: u32; // char to print for undefined character
-        n_properties: s32; // how many properties there are
-        properties: *XFontProp; // pointer to array of additional properties
-        min_bounds: XCharStruct; // minimum bounds over all existing char
-        max_bounds: XCharStruct; // maximum bounds over all existing char
-        per_char: *XCharStruct; // `first_char` to `last_char` information
-        ascent: s32; // log. extent above baseline for spacing
-        descent: s32; // log. descent below baseline for spacing
-    }
-
-    // PolyText routines take these as arguments.
-    XTextItem :: struct {
-        chars: *u8 #align 8; // pointer to string
-        nchars: s32; // number of characters
-        delta: s32; // delta between strings
-        font: Font; // font to print it in, None don't change
-    }
-}
-
 XChar2b :: struct {
     byte1: u8 #align 1;
     byte2: u8;
-}
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    XTextItem16 :: struct {
-        chars: *XChar2b #align 4; // two byte characters
-        nchars: s32; // number of characters
-        delta: s32; // delta between strings
-        font: Font; // font to print it in, None don't change
-    }
-
-    XEDataObject :: union {
-        display: *Display #align 4;
-        gc: GC;
-        visual: *Visual;
-        screen: *Screen;
-        pixmap_format: *ScreenFormat;
-        font: *XFontStruct;
-    }
-} else {
-    XTextItem16 :: struct {
-        chars: *XChar2b #align 8; // two byte characters
-        nchars: s32; // number of characters
-        delta: s32; // delta between strings
-        font: Font; // font to print it in, None don't change
-    }
-
-    XEDataObject :: union {
-        display: *Display #align 8;
-        gc: GC;
-        visual: *Visual;
-        screen: *Screen;
-        pixmap_format: *ScreenFormat;
-        font: *XFontStruct;
-    }
 }
 
 XFontSetExtents :: struct {
@@ -5475,13 +6910,6 @@ XOC :: *_XOC;
 XFontSet :: *_XOC;
 
 #if CPU == .ARM64 {
-    XmbTextItem :: struct {
-        chars: *u8 #align 8;
-        nchars: s32;
-        delta: s32;
-        font_set: XFontSet;
-    }
-
     XwcTextItem :: struct {
         chars: *u32 #align 8;
         nchars: s32;
@@ -5489,18 +6917,26 @@ XFontSet :: *_XOC;
         font_set: XFontSet;
     }
 
-    XOMCharSetList :: struct {
-        charset_count: s32 #align 8;
-        charset_list: **u8;
-    }
-} else #if ARCHITECTURE == .X86 {
-    XmbTextItem :: struct {
-        chars: *u8 #align 4;
-        nchars: s32;
-        delta: s32;
-        font_set: XFontSet;
+    _XIMText :: struct {
+        length: u16 #align 8;
+        feedback: *XIMFeedback;
+        encoding_is_wchar: s32;
+        _string: union {
+            multi_byte: *u8 #align 8;
+            wide_char: *u32;
+        };
     }
 
+    _XIMStringConversionText :: struct {
+        length: u16 #align 8;
+        feedback: *XIMStringConversionFeedback;
+        encoding_is_wchar: s32;
+        _string: union {
+            mbs: *u8 #align 8;
+            wcs: *u32;
+        };
+    }
+} else #if ARCHITECTURE == .X86 {
     XwcTextItem :: struct {
         chars: *s32 #align 4;
         nchars: s32;
@@ -5508,18 +6944,26 @@ XFontSet :: *_XOC;
         font_set: XFontSet;
     }
 
-    XOMCharSetList :: struct {
-        charset_count: s32 #align 4;
-        charset_list: **u8;
-    }
-} else #if ARCHITECTURE == .ARM {
-    XmbTextItem :: struct {
-        chars: *u8 #align 4;
-        nchars: s32;
-        delta: s32;
-        font_set: XFontSet;
+    _XIMText :: struct {
+        length: u16 #align 4;
+        feedback: *XIMFeedback;
+        encoding_is_wchar: s32;
+        _string: union {
+            multi_byte: *u8 #align 4;
+            wide_char: *s32;
+        };
     }
 
+    _XIMStringConversionText :: struct {
+        length: u16 #align 4;
+        feedback: *XIMStringConversionFeedback;
+        encoding_is_wchar: s32;
+        _string: union {
+            mbs: *u8 #align 4;
+            wcs: *s32;
+        };
+    }
+} else #if ARCHITECTURE == .ARM {
     XwcTextItem :: struct {
         chars: *u32 #align 4;
         nchars: s32;
@@ -5527,18 +6971,26 @@ XFontSet :: *_XOC;
         font_set: XFontSet;
     }
 
-    XOMCharSetList :: struct {
-        charset_count: s32 #align 4;
-        charset_list: **u8;
-    }
-} else {
-    XmbTextItem :: struct {
-        chars: *u8 #align 8;
-        nchars: s32;
-        delta: s32;
-        font_set: XFontSet;
+    _XIMText :: struct {
+        length: u16 #align 4;
+        feedback: *XIMFeedback;
+        encoding_is_wchar: s32;
+        _string: union {
+            multi_byte: *u8 #align 4;
+            wide_char: *u32;
+        };
     }
 
+    _XIMStringConversionText :: struct {
+        length: u16 #align 4;
+        feedback: *XIMStringConversionFeedback;
+        encoding_is_wchar: s32;
+        _string: union {
+            mbs: *u8 #align 4;
+            wcs: *u32;
+        };
+    }
+} else {
     XwcTextItem :: struct {
         chars: *s32 #align 8;
         nchars: s32;
@@ -5546,9 +6998,24 @@ XFontSet :: *_XOC;
         font_set: XFontSet;
     }
 
-    XOMCharSetList :: struct {
-        charset_count: s32 #align 8;
-        charset_list: **u8;
+    _XIMText :: struct {
+        length: u16 #align 8;
+        feedback: *XIMFeedback;
+        encoding_is_wchar: s32;
+        _string: union {
+            multi_byte: *u8 #align 8;
+            wide_char: *s32;
+        };
+    }
+
+    _XIMStringConversionText :: struct {
+        length: u16 #align 8;
+        feedback: *XIMStringConversionFeedback;
+        encoding_is_wchar: s32;
+        _string: union {
+            mbs: *u8 #align 8;
+            wcs: *s32;
+        };
     }
 }
 
@@ -5559,30 +7026,6 @@ XOMOrientation_TTB_LTR :: 2;
 XOMOrientation_TTB_RTL :: 3;
 XOMOrientation_Context :: 4;
 
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    XOMOrientation :: struct {
-        num_orientation: s32 #align 4;
-        orientation: *XOrientation; // Input Text description
-    }
-
-    XOMFontInfo :: struct {
-        num_font: s32 #align 4;
-        font_struct_list: **XFontStruct;
-        font_name_list: **u8;
-    }
-} else {
-    XOMOrientation :: struct {
-        num_orientation: s32 #align 8;
-        orientation: *XOrientation; // Input Text description
-    }
-
-    XOMFontInfo :: struct {
-        num_font: s32 #align 8;
-        font_struct_list: **XFontStruct;
-        font_name_list: **u8;
-    }
-}
-
 _XIM :: struct {} // Native incomplete type; pointers only.
 XIM :: *_XIM;
 _XIC :: struct {} // Native incomplete type; pointers only.
@@ -5590,187 +7033,10 @@ XIC :: *_XIC;
 XIMProc :: #type (unknown0: XIM, unknown1: XPointer, unknown2: XPointer) -> void #c_call;
 XICProc :: #type (unknown0: XIC, unknown1: XPointer, unknown2: XPointer) -> s32 #c_call;
 XIDProc :: #type (unknown0: *Display, unknown1: XPointer, unknown2: XPointer) -> void #c_call;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    XIMStyle :: u32;
-
-    XIMStyles :: struct {
-        count_styles: u16 #align 4;
-        supported_styles: *XIMStyle;
-    }
-} else {
-    XIMStyle :: u64;
-
-    XIMStyles :: struct {
-        count_styles: u16 #align 8;
-        supported_styles: *XIMStyle;
-    }
-}
-
 XVaNestedList :: *void;
 
-#if CPU == .ARM64 {
-    XIMCallback :: struct {
-        client_data: XPointer #align 8;
-        callback: XIMProc;
-    }
-
-    XICCallback :: struct {
-        client_data: XPointer #align 8;
-        callback: XICProc;
-    }
-
-    XIMFeedback :: u64;
-
-    _XIMText :: struct {
-        length: u16 #align 8;
-        feedback: *XIMFeedback;
-        encoding_is_wchar: s32;
-        _string: union {
-            multi_byte: *u8 #align 8;
-            wide_char: *u32;
-        };
-    }
-} else #if ARCHITECTURE == .X86 {
-    XIMCallback :: struct {
-        client_data: XPointer #align 4;
-        callback: XIMProc;
-    }
-
-    XICCallback :: struct {
-        client_data: XPointer #align 4;
-        callback: XICProc;
-    }
-
-    XIMFeedback :: u32;
-
-    _XIMText :: struct {
-        length: u16 #align 4;
-        feedback: *XIMFeedback;
-        encoding_is_wchar: s32;
-        _string: union {
-            multi_byte: *u8 #align 4;
-            wide_char: *s32;
-        };
-    }
-} else #if ARCHITECTURE == .ARM {
-    XIMCallback :: struct {
-        client_data: XPointer #align 4;
-        callback: XIMProc;
-    }
-
-    XICCallback :: struct {
-        client_data: XPointer #align 4;
-        callback: XICProc;
-    }
-
-    XIMFeedback :: u32;
-
-    _XIMText :: struct {
-        length: u16 #align 4;
-        feedback: *XIMFeedback;
-        encoding_is_wchar: s32;
-        _string: union {
-            multi_byte: *u8 #align 4;
-            wide_char: *u32;
-        };
-    }
-} else {
-    XIMCallback :: struct {
-        client_data: XPointer #align 8;
-        callback: XIMProc;
-    }
-
-    XICCallback :: struct {
-        client_data: XPointer #align 8;
-        callback: XICProc;
-    }
-
-    XIMFeedback :: u64;
-
-    _XIMText :: struct {
-        length: u16 #align 8;
-        feedback: *XIMFeedback;
-        encoding_is_wchar: s32;
-        _string: union {
-            multi_byte: *u8 #align 8;
-            wide_char: *s32;
-        };
-    }
-}
-
 XIMText :: _XIMText;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    XIMPreeditState :: u32;
-
-    _XIMPreeditStateNotifyCallbackStruct :: struct {
-        state: XIMPreeditState #align 4;
-    }
-} else {
-    XIMPreeditState :: u64;
-
-    _XIMPreeditStateNotifyCallbackStruct :: struct {
-        state: XIMPreeditState #align 8;
-    }
-}
-
 XIMPreeditStateNotifyCallbackStruct :: _XIMPreeditStateNotifyCallbackStruct;
-
-#if CPU == .ARM64 {
-    XIMResetState :: u64;
-    XIMStringConversionFeedback :: u64;
-
-    _XIMStringConversionText :: struct {
-        length: u16 #align 8;
-        feedback: *XIMStringConversionFeedback;
-        encoding_is_wchar: s32;
-        _string: union {
-            mbs: *u8 #align 8;
-            wcs: *u32;
-        };
-    }
-} else #if ARCHITECTURE == .X86 {
-    XIMResetState :: u32;
-    XIMStringConversionFeedback :: u32;
-
-    _XIMStringConversionText :: struct {
-        length: u16 #align 4;
-        feedback: *XIMStringConversionFeedback;
-        encoding_is_wchar: s32;
-        _string: union {
-            mbs: *u8 #align 4;
-            wcs: *s32;
-        };
-    }
-} else #if ARCHITECTURE == .ARM {
-    XIMResetState :: u32;
-    XIMStringConversionFeedback :: u32;
-
-    _XIMStringConversionText :: struct {
-        length: u16 #align 4;
-        feedback: *XIMStringConversionFeedback;
-        encoding_is_wchar: s32;
-        _string: union {
-            mbs: *u8 #align 4;
-            wcs: *u32;
-        };
-    }
-} else {
-    XIMResetState :: u64;
-    XIMStringConversionFeedback :: u64;
-
-    _XIMStringConversionText :: struct {
-        length: u16 #align 8;
-        feedback: *XIMStringConversionFeedback;
-        encoding_is_wchar: s32;
-        _string: union {
-            mbs: *u8 #align 8;
-            wcs: *s32;
-        };
-    }
-}
-
 XIMStringConversionText :: _XIMStringConversionText;
 XIMStringConversionPosition :: u16;
 XIMStringConversionType :: u16;
@@ -5789,41 +7055,7 @@ XIMLineEnd :: 9;
 XIMAbsolutePosition :: 10;
 XIMDontChange :: 11;
 
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    _XIMStringConversionCallbackStruct :: struct {
-        position: XIMStringConversionPosition #align 4;
-        direction: XIMCaretDirection;
-        operation: XIMStringConversionOperation;
-        factor: u16;
-        text: *XIMStringConversionText;
-    }
-} else {
-    _XIMStringConversionCallbackStruct :: struct {
-        position: XIMStringConversionPosition #align 8;
-        direction: XIMCaretDirection;
-        operation: XIMStringConversionOperation;
-        factor: u16;
-        text: *XIMStringConversionText;
-    }
-}
-
 XIMStringConversionCallbackStruct :: _XIMStringConversionCallbackStruct;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    _XIMPreeditDrawCallbackStruct :: struct {
-        caret: s32 #align 4; // Cursor offset within pre-edit string
-        chg_first: s32; // Starting change position
-        chg_length: s32; // Length of the change in character count
-        text: *XIMText;
-    }
-} else {
-    _XIMPreeditDrawCallbackStruct :: struct {
-        caret: s32 #align 8; // Cursor offset within pre-edit string
-        chg_first: s32; // Starting change position
-        chg_length: s32; // Length of the change in character count
-        text: *XIMText;
-    }
-}
 
 XIMPreeditDrawCallbackStruct :: _XIMPreeditDrawCallbackStruct;
 XIMCaretStyle :: u32;
@@ -5842,72 +7074,11 @@ XIMStatusDataType :: u32;
 XIMTextType :: 0;
 XIMBitmapType :: 1;
 
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    _XIMStatusDrawCallbackStruct :: struct {
-        type: XIMStatusDataType #align 4;
-        data: union {
-            text: *XIMText #align 4;
-            bitmap: Pixmap;
-        };
-    }
-} else {
-    _XIMStatusDrawCallbackStruct :: struct {
-        type: XIMStatusDataType #align 8;
-        data: union {
-            text: *XIMText #align 8;
-            bitmap: Pixmap;
-        };
-    }
-}
-
 XIMStatusDrawCallbackStruct :: _XIMStatusDrawCallbackStruct;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    _XIMHotKeyTrigger :: struct {
-        keysym: KeySym #align 4;
-        modifier: s32;
-        modifier_mask: s32;
-    }
-} else {
-    _XIMHotKeyTrigger :: struct {
-        keysym: KeySym #align 8;
-        modifier: s32;
-        modifier_mask: s32;
-    }
-}
 
 XIMHotKeyTrigger :: _XIMHotKeyTrigger;
 
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    _XIMHotKeyTriggers :: struct {
-        num_hot_key: s32 #align 4;
-        key: *XIMHotKeyTrigger;
-    }
-} else {
-    _XIMHotKeyTriggers :: struct {
-        num_hot_key: s32 #align 8;
-        key: *XIMHotKeyTrigger;
-    }
-}
-
 XIMHotKeyTriggers :: _XIMHotKeyTriggers;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    XIMHotKeyState :: u32;
-
-    XIMValuesList :: struct {
-        count_values: u16 #align 4;
-        supported_values: **u8;
-    }
-} else {
-    XIMHotKeyState :: u64;
-
-    XIMValuesList :: struct {
-        count_values: u16 #align 8;
-        supported_values: **u8;
-    }
-}
-
 _Xdebug: s32 #elsewhere libX11;
 XLoadQueryFont :: (unknown0: *Display, unknown1: *u8) -> *XFontStruct #c_call #foreign libX11;
 XQueryFont :: (unknown0: *Display, unknown1: XID) -> *XFontStruct #c_call #foreign libX11;
@@ -5918,15 +7089,6 @@ XInsertModifiermapEntry :: (unknown0: *XModifierKeymap, unknown1: KeyCode, unkno
 XNewModifiermap :: (unknown0: s32) -> *XModifierKeymap #c_call #foreign libX11;
 XCreateImage :: (unknown0: *Display, unknown1: *Visual, unknown2: u32, unknown3: s32, unknown4: s32, unknown5: *u8, unknown6: u32, unknown7: u32, unknown8: s32, unknown9: s32) -> *XImage #c_call #foreign libX11;
 XInitImage :: (unknown0: *XImage) -> s32 #c_call #foreign libX11;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    XGetImage :: (unknown0: *Display, unknown1: Drawable, unknown2: s32, unknown3: s32, unknown4: u32, unknown5: u32, unknown6: u32, unknown7: s32) -> *XImage #c_call #foreign libX11;
-    XGetSubImage :: (unknown0: *Display, unknown1: Drawable, unknown2: s32, unknown3: s32, unknown4: u32, unknown5: u32, unknown6: u32, unknown7: s32, unknown8: *XImage, unknown9: s32, unknown10: s32) -> *XImage #c_call #foreign libX11;
-} else {
-    XGetImage :: (unknown0: *Display, unknown1: Drawable, unknown2: s32, unknown3: s32, unknown4: u32, unknown5: u32, unknown6: u64, unknown7: s32) -> *XImage #c_call #foreign libX11;
-    XGetSubImage :: (unknown0: *Display, unknown1: Drawable, unknown2: s32, unknown3: s32, unknown4: u32, unknown5: u32, unknown6: u64, unknown7: s32, unknown8: *XImage, unknown9: s32, unknown10: s32) -> *XImage #c_call #foreign libX11;
-}
-
 // X function declarations.
 XOpenDisplay :: (unknown0: *u8) -> *Display #c_call #foreign libX11;
 XrmInitialize :: () -> void #c_call #foreign libX11;
@@ -5947,34 +7109,11 @@ XCreatePixmapCursor :: (unknown0: *Display, unknown1: Pixmap, unknown2: Pixmap, 
 XCreateGlyphCursor :: (unknown0: *Display, unknown1: Font, unknown2: Font, unknown3: u32, unknown4: u32, unknown5: *XColor, unknown6: *XColor) -> Cursor #c_call #foreign libX11;
 XCreateFontCursor :: (unknown0: *Display, unknown1: u32) -> Cursor #c_call #foreign libX11;
 XLoadFont :: (unknown0: *Display, unknown1: *u8) -> Font #c_call #foreign libX11;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    XCreateGC :: (unknown0: *Display, unknown1: Drawable, unknown2: u32, unknown3: *XGCValues) -> GC #c_call #foreign libX11;
-} else {
-    XCreateGC :: (unknown0: *Display, unknown1: Drawable, unknown2: u64, unknown3: *XGCValues) -> GC #c_call #foreign libX11;
-}
-
 XGContextFromGC :: (unknown0: GC) -> GContext #c_call #foreign libX11;
 XFlushGC :: (unknown0: *Display, unknown1: GC) -> void #c_call #foreign libX11;
 XCreatePixmap :: (unknown0: *Display, unknown1: Drawable, unknown2: u32, unknown3: u32, unknown4: u32) -> Pixmap #c_call #foreign libX11;
 XCreateBitmapFromData :: (unknown0: *Display, unknown1: Drawable, unknown2: *u8, unknown3: u32, unknown4: u32) -> Pixmap #c_call #foreign libX11;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    XCreatePixmapFromBitmapData :: (unknown0: *Display, unknown1: Drawable, unknown2: *u8, unknown3: u32, unknown4: u32, unknown5: u32, unknown6: u32, unknown7: u32) -> Pixmap #c_call #foreign libX11;
-    XCreateSimpleWindow :: (unknown0: *Display, unknown1: Window, unknown2: s32, unknown3: s32, unknown4: u32, unknown5: u32, unknown6: u32, unknown7: u32, unknown8: u32) -> Window #c_call #foreign libX11;
-} else {
-    XCreatePixmapFromBitmapData :: (unknown0: *Display, unknown1: Drawable, unknown2: *u8, unknown3: u32, unknown4: u32, unknown5: u64, unknown6: u64, unknown7: u32) -> Pixmap #c_call #foreign libX11;
-    XCreateSimpleWindow :: (unknown0: *Display, unknown1: Window, unknown2: s32, unknown3: s32, unknown4: u32, unknown5: u32, unknown6: u32, unknown7: u64, unknown8: u64) -> Window #c_call #foreign libX11;
-}
-
 XGetSelectionOwner :: (unknown0: *Display, unknown1: Atom) -> Window #c_call #foreign libX11;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    XCreateWindow :: (unknown0: *Display, unknown1: Window, unknown2: s32, unknown3: s32, unknown4: u32, unknown5: u32, unknown6: u32, unknown7: s32, unknown8: u32, unknown9: *Visual, unknown10: u32, unknown11: *XSetWindowAttributes) -> Window #c_call #foreign libX11;
-} else {
-    XCreateWindow :: (unknown0: *Display, unknown1: Window, unknown2: s32, unknown3: s32, unknown4: u32, unknown5: u32, unknown6: u32, unknown7: s32, unknown8: u32, unknown9: *Visual, unknown10: u64, unknown11: *XSetWindowAttributes) -> Window #c_call #foreign libX11;
-}
-
 XListInstalledColormaps :: (unknown0: *Display, unknown1: Window, unknown2: *s32) -> *Colormap #c_call #foreign libX11;
 XListFonts :: (unknown0: *Display, unknown1: *u8, unknown2: s32, unknown3: *s32) -> **u8 #c_call #foreign libX11;
 XListFontsWithInfo :: (unknown0: *Display, unknown1: *u8, unknown2: s32, unknown3: *s32, unknown4: **XFontStruct) -> **u8 #c_call #foreign libX11;
@@ -5986,24 +7125,8 @@ XKeycodeToKeysym :: (unknown0: *Display, unknown1: KeyCode, unknown2: s32) -> Ke
 XLookupKeysym :: (unknown0: *XKeyEvent, unknown1: s32) -> KeySym #c_call #foreign libX11;
 XGetKeyboardMapping :: (unknown0: *Display, unknown1: KeyCode, unknown2: s32, unknown3: *s32) -> *KeySym #c_call #foreign libX11;
 XStringToKeysym :: (unknown0: *u8) -> KeySym #c_call #foreign libX11;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    XMaxRequestSize :: (unknown0: *Display) -> s32 #c_call #foreign libX11;
-    XExtendedMaxRequestSize :: (unknown0: *Display) -> s32 #c_call #foreign libX11;
-} else {
-    XMaxRequestSize :: (unknown0: *Display) -> s64 #c_call #foreign libX11;
-    XExtendedMaxRequestSize :: (unknown0: *Display) -> s64 #c_call #foreign libX11;
-}
-
 XResourceManagerString :: (unknown0: *Display) -> *u8 #c_call #foreign libX11;
 XScreenResourceString :: (unknown0: *Screen) -> *u8 #c_call #foreign libX11;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    XDisplayMotionBufferSize :: (unknown0: *Display) -> u32 #c_call #foreign libX11;
-} else {
-    XDisplayMotionBufferSize :: (unknown0: *Display) -> u64 #c_call #foreign libX11;
-}
-
 XVisualIDFromVisual :: (unknown0: *Visual) -> VisualID #c_call #foreign libX11;
 // multithread routines
 XInitThreads :: () -> s32 #c_call #foreign libX11;
@@ -6023,25 +7146,6 @@ XDefaultVisual :: (unknown0: *Display, unknown1: s32) -> *Visual #c_call #foreig
 XDefaultVisualOfScreen :: (unknown0: *Screen) -> *Visual #c_call #foreign libX11;
 XDefaultGC :: (unknown0: *Display, unknown1: s32) -> GC #c_call #foreign libX11;
 XDefaultGCOfScreen :: (unknown0: *Screen) -> GC #c_call #foreign libX11;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    XBlackPixel :: (unknown0: *Display, unknown1: s32) -> u32 #c_call #foreign libX11;
-    XWhitePixel :: (unknown0: *Display, unknown1: s32) -> u32 #c_call #foreign libX11;
-    XAllPlanes :: () -> u32 #c_call #foreign libX11;
-    XBlackPixelOfScreen :: (unknown0: *Screen) -> u32 #c_call #foreign libX11;
-    XWhitePixelOfScreen :: (unknown0: *Screen) -> u32 #c_call #foreign libX11;
-    XNextRequest :: (unknown0: *Display) -> u32 #c_call #foreign libX11;
-    XLastKnownRequestProcessed :: (unknown0: *Display) -> u32 #c_call #foreign libX11;
-} else {
-    XBlackPixel :: (unknown0: *Display, unknown1: s32) -> u64 #c_call #foreign libX11;
-    XWhitePixel :: (unknown0: *Display, unknown1: s32) -> u64 #c_call #foreign libX11;
-    XAllPlanes :: () -> u64 #c_call #foreign libX11;
-    XBlackPixelOfScreen :: (unknown0: *Screen) -> u64 #c_call #foreign libX11;
-    XWhitePixelOfScreen :: (unknown0: *Screen) -> u64 #c_call #foreign libX11;
-    XNextRequest :: (unknown0: *Display) -> u64 #c_call #foreign libX11;
-    XLastKnownRequestProcessed :: (unknown0: *Display) -> u64 #c_call #foreign libX11;
-}
-
 XServerVendor :: (unknown0: *Display) -> *u8 #c_call #foreign libX11;
 XDisplayString :: (unknown0: *Display) -> *u8 #c_call #foreign libX11;
 XDefaultColormap :: (unknown0: *Display, unknown1: s32) -> Colormap #c_call #foreign libX11;
@@ -6049,13 +7153,6 @@ XDefaultColormapOfScreen :: (unknown0: *Screen) -> Colormap #c_call #foreign lib
 XDisplayOfScreen :: (unknown0: *Screen) -> *Display #c_call #foreign libX11;
 XScreenOfDisplay :: (unknown0: *Display, unknown1: s32) -> *Screen #c_call #foreign libX11;
 XDefaultScreenOfDisplay :: (unknown0: *Display) -> *Screen #c_call #foreign libX11;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    XEventMaskOfScreen :: (unknown0: *Screen) -> s32 #c_call #foreign libX11;
-} else {
-    XEventMaskOfScreen :: (unknown0: *Screen) -> s64 #c_call #foreign libX11;
-}
-
 XScreenNumberOfScreen :: (unknown0: *Screen) -> s32 #c_call #foreign libX11;
 XErrorHandler :: #type (unknown0: *Display, unknown1: *XErrorEvent) -> s32 #c_call;
 XSetErrorHandler :: (unknown0: XErrorHandler) -> XErrorHandler #c_call #foreign libX11;
@@ -6084,15 +7181,6 @@ XAddHosts :: (unknown0: *Display, unknown1: *XHostAddress, unknown2: s32) -> s32
 XAddToExtensionList :: (unknown0: **_XExtData, unknown1: *XExtData) -> s32 #c_call #foreign libX11;
 XAddToSaveSet :: (unknown0: *Display, unknown1: Window) -> s32 #c_call #foreign libX11;
 XAllocColor :: (unknown0: *Display, unknown1: Colormap, unknown2: *XColor) -> s32 #c_call #foreign libX11;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    XAllocColorCells :: (unknown0: *Display, unknown1: Colormap, unknown2: s32, unknown3: *u32, unknown4: u32, unknown5: *u32, unknown6: u32) -> s32 #c_call #foreign libX11;
-    XAllocColorPlanes :: (unknown0: *Display, unknown1: Colormap, unknown2: s32, unknown3: *u32, unknown4: s32, unknown5: s32, unknown6: s32, unknown7: s32, unknown8: *u32, unknown9: *u32, unknown10: *u32) -> s32 #c_call #foreign libX11;
-} else {
-    XAllocColorCells :: (unknown0: *Display, unknown1: Colormap, unknown2: s32, unknown3: *u64, unknown4: u32, unknown5: *u64, unknown6: u32) -> s32 #c_call #foreign libX11;
-    XAllocColorPlanes :: (unknown0: *Display, unknown1: Colormap, unknown2: s32, unknown3: *u64, unknown4: s32, unknown5: s32, unknown6: s32, unknown7: s32, unknown8: *u64, unknown9: *u64, unknown10: *u64) -> s32 #c_call #foreign libX11;
-}
-
 XAllocNamedColor :: (unknown0: *Display, unknown1: Colormap, unknown2: *u8, unknown3: *XColor, unknown4: *XColor) -> s32 #c_call #foreign libX11;
 XAllowEvents :: (unknown0: *Display, unknown1: s32, unknown2: Time) -> s32 #c_call #foreign libX11;
 XAutoRepeatOff :: (unknown0: *Display) -> s32 #c_call #foreign libX11;
@@ -6103,43 +7191,13 @@ XBitmapPad :: (unknown0: *Display) -> s32 #c_call #foreign libX11;
 XBitmapUnit :: (unknown0: *Display) -> s32 #c_call #foreign libX11;
 XCellsOfScreen :: (unknown0: *Screen) -> s32 #c_call #foreign libX11;
 XChangeActivePointerGrab :: (unknown0: *Display, unknown1: u32, unknown2: Cursor, unknown3: Time) -> s32 #c_call #foreign libX11;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    XChangeGC :: (unknown0: *Display, unknown1: GC, unknown2: u32, unknown3: *XGCValues) -> s32 #c_call #foreign libX11;
-    XChangeKeyboardControl :: (unknown0: *Display, unknown1: u32, unknown2: *XKeyboardControl) -> s32 #c_call #foreign libX11;
-} else {
-    XChangeGC :: (unknown0: *Display, unknown1: GC, unknown2: u64, unknown3: *XGCValues) -> s32 #c_call #foreign libX11;
-    XChangeKeyboardControl :: (unknown0: *Display, unknown1: u64, unknown2: *XKeyboardControl) -> s32 #c_call #foreign libX11;
-}
-
 XChangeKeyboardMapping :: (unknown0: *Display, unknown1: s32, unknown2: s32, unknown3: *KeySym, unknown4: s32) -> s32 #c_call #foreign libX11;
 XChangePointerControl :: (unknown0: *Display, unknown1: s32, unknown2: s32, unknown3: s32, unknown4: s32, unknown5: s32) -> s32 #c_call #foreign libX11;
 XChangeProperty :: (unknown0: *Display, unknown1: Window, unknown2: Atom, unknown3: Atom, unknown4: s32, unknown5: s32, unknown6: *u8, unknown7: s32) -> s32 #c_call #foreign libX11;
 XChangeSaveSet :: (unknown0: *Display, unknown1: Window, unknown2: s32) -> s32 #c_call #foreign libX11;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    XChangeWindowAttributes :: (unknown0: *Display, unknown1: Window, unknown2: u32, unknown3: *XSetWindowAttributes) -> s32 #c_call #foreign libX11;
-} else {
-    XChangeWindowAttributes :: (unknown0: *Display, unknown1: Window, unknown2: u64, unknown3: *XSetWindowAttributes) -> s32 #c_call #foreign libX11;
-}
-
 XCheckIfEvent :: (unknown0: *Display, unknown1: *XEvent, unknown2: (unknown0: *Display, unknown1: *XEvent, unknown2: XPointer) -> s32 #c_call, unknown3: XPointer) -> s32 #c_call #foreign libX11;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    XCheckMaskEvent :: (unknown0: *Display, unknown1: s32, unknown2: *XEvent) -> s32 #c_call #foreign libX11;
-} else {
-    XCheckMaskEvent :: (unknown0: *Display, unknown1: s64, unknown2: *XEvent) -> s32 #c_call #foreign libX11;
-}
-
 XCheckTypedEvent :: (unknown0: *Display, unknown1: s32, unknown2: *XEvent) -> s32 #c_call #foreign libX11;
 XCheckTypedWindowEvent :: (unknown0: *Display, unknown1: Window, unknown2: s32, unknown3: *XEvent) -> s32 #c_call #foreign libX11;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    XCheckWindowEvent :: (unknown0: *Display, unknown1: Window, unknown2: s32, unknown3: *XEvent) -> s32 #c_call #foreign libX11;
-} else {
-    XCheckWindowEvent :: (unknown0: *Display, unknown1: Window, unknown2: s64, unknown3: *XEvent) -> s32 #c_call #foreign libX11;
-}
-
 XCirculateSubwindows :: (unknown0: *Display, unknown1: Window, unknown2: s32) -> s32 #c_call #foreign libX11;
 XCirculateSubwindowsDown :: (unknown0: *Display, unknown1: Window) -> s32 #c_call #foreign libX11;
 XCirculateSubwindowsUp :: (unknown0: *Display, unknown1: Window) -> s32 #c_call #foreign libX11;
@@ -6150,15 +7208,6 @@ XConfigureWindow :: (unknown0: *Display, unknown1: Window, unknown2: u32, unknow
 XConnectionNumber :: (unknown0: *Display) -> s32 #c_call #foreign libX11;
 XConvertSelection :: (unknown0: *Display, unknown1: Atom, unknown2: Atom, unknown3: Atom, unknown4: Window, unknown5: Time) -> s32 #c_call #foreign libX11;
 XCopyArea :: (unknown0: *Display, unknown1: Drawable, unknown2: Drawable, unknown3: GC, unknown4: s32, unknown5: s32, unknown6: u32, unknown7: u32, unknown8: s32, unknown9: s32) -> s32 #c_call #foreign libX11;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    XCopyGC :: (unknown0: *Display, unknown1: GC, unknown2: u32, unknown3: GC) -> s32 #c_call #foreign libX11;
-    XCopyPlane :: (unknown0: *Display, unknown1: Drawable, unknown2: Drawable, unknown3: GC, unknown4: s32, unknown5: s32, unknown6: u32, unknown7: u32, unknown8: s32, unknown9: s32, unknown10: u32) -> s32 #c_call #foreign libX11;
-} else {
-    XCopyGC :: (unknown0: *Display, unknown1: GC, unknown2: u64, unknown3: GC) -> s32 #c_call #foreign libX11;
-    XCopyPlane :: (unknown0: *Display, unknown1: Drawable, unknown2: Drawable, unknown3: GC, unknown4: s32, unknown5: s32, unknown6: u32, unknown7: u32, unknown8: s32, unknown9: s32, unknown10: u64) -> s32 #c_call #foreign libX11;
-}
-
 XDefaultDepth :: (unknown0: *Display, unknown1: s32) -> s32 #c_call #foreign libX11;
 XDefaultDepthOfScreen :: (unknown0: *Screen) -> s32 #c_call #foreign libX11;
 XDefaultScreen :: (unknown0: *Display) -> s32 #c_call #foreign libX11;
@@ -6203,13 +7252,6 @@ XFlush :: (unknown0: *Display) -> s32 #c_call #foreign libX11;
 XForceScreenSaver :: (unknown0: *Display, unknown1: s32) -> s32 #c_call #foreign libX11;
 XFree :: (unknown0: *void) -> s32 #c_call #foreign libX11;
 XFreeColormap :: (unknown0: *Display, unknown1: Colormap) -> s32 #c_call #foreign libX11;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    XFreeColors :: (unknown0: *Display, unknown1: Colormap, unknown2: *u32, unknown3: s32, unknown4: u32) -> s32 #c_call #foreign libX11;
-} else {
-    XFreeColors :: (unknown0: *Display, unknown1: Colormap, unknown2: *u64, unknown3: s32, unknown4: u64) -> s32 #c_call #foreign libX11;
-}
-
 XFreeCursor :: (unknown0: *Display, unknown1: Cursor) -> s32 #c_call #foreign libX11;
 XFreeExtensionList :: (unknown0: **u8) -> s32 #c_call #foreign libX11;
 XFreeFont :: (unknown0: *Display, unknown1: *XFontStruct) -> s32 #c_call #foreign libX11;
@@ -6222,15 +7264,6 @@ XFreePixmap :: (unknown0: *Display, unknown1: Pixmap) -> s32 #c_call #foreign li
 XGeometry :: (unknown0: *Display, unknown1: s32, unknown2: *u8, unknown3: *u8, unknown4: u32, unknown5: u32, unknown6: u32, unknown7: s32, unknown8: s32, unknown9: *s32, unknown10: *s32, unknown11: *s32, unknown12: *s32) -> s32 #c_call #foreign libX11;
 XGetErrorDatabaseText :: (unknown0: *Display, unknown1: *u8, unknown2: *u8, unknown3: *u8, unknown4: *u8, unknown5: s32) -> s32 #c_call #foreign libX11;
 XGetErrorText :: (unknown0: *Display, unknown1: s32, unknown2: *u8, unknown3: s32) -> s32 #c_call #foreign libX11;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    XGetFontProperty :: (unknown0: *XFontStruct, unknown1: Atom, unknown2: *u32) -> s32 #c_call #foreign libX11;
-    XGetGCValues :: (unknown0: *Display, unknown1: GC, unknown2: u32, unknown3: *XGCValues) -> s32 #c_call #foreign libX11;
-} else {
-    XGetFontProperty :: (unknown0: *XFontStruct, unknown1: Atom, unknown2: *u64) -> s32 #c_call #foreign libX11;
-    XGetGCValues :: (unknown0: *Display, unknown1: GC, unknown2: u64, unknown3: *XGCValues) -> s32 #c_call #foreign libX11;
-}
-
 XGetGeometry :: (unknown0: *Display, unknown1: Drawable, unknown2: *Window, unknown3: *s32, unknown4: *s32, unknown5: *u32, unknown6: *u32, unknown7: *u32, unknown8: *u32) -> s32 #c_call #foreign libX11;
 XGetIconName :: (unknown0: *Display, unknown1: Window, unknown2: **u8) -> s32 #c_call #foreign libX11;
 XGetInputFocus :: (unknown0: *Display, unknown1: *Window, unknown2: *s32) -> s32 #c_call #foreign libX11;
@@ -6239,13 +7272,6 @@ XGetPointerControl :: (unknown0: *Display, unknown1: *s32, unknown2: *s32, unkno
 XGetPointerMapping :: (unknown0: *Display, unknown1: *u8, unknown2: s32) -> s32 #c_call #foreign libX11;
 XGetScreenSaver :: (unknown0: *Display, unknown1: *s32, unknown2: *s32, unknown3: *s32, unknown4: *s32) -> s32 #c_call #foreign libX11;
 XGetTransientForHint :: (unknown0: *Display, unknown1: Window, unknown2: *Window) -> s32 #c_call #foreign libX11;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    XGetWindowProperty :: (unknown0: *Display, unknown1: Window, unknown2: Atom, unknown3: s32, unknown4: s32, unknown5: s32, unknown6: Atom, unknown7: *Atom, unknown8: *s32, unknown9: *u32, unknown10: *u32, unknown11: **u8) -> s32 #c_call #foreign libX11;
-} else {
-    XGetWindowProperty :: (unknown0: *Display, unknown1: Window, unknown2: Atom, unknown3: s64, unknown4: s64, unknown5: s32, unknown6: Atom, unknown7: *Atom, unknown8: *s32, unknown9: *u64, unknown10: *u64, unknown11: **u8) -> s32 #c_call #foreign libX11;
-}
-
 XGetWindowAttributes :: (unknown0: *Display, unknown1: Window, unknown2: *XWindowAttributes) -> s32 #c_call #foreign libX11;
 XGrabButton :: (unknown0: *Display, unknown1: u32, unknown2: u32, unknown3: Window, unknown4: s32, unknown5: u32, unknown6: s32, unknown7: s32, unknown8: Window, unknown9: Cursor) -> s32 #c_call #foreign libX11;
 XGrabKey :: (unknown0: *Display, unknown1: s32, unknown2: u32, unknown3: Window, unknown4: s32, unknown5: s32, unknown6: s32) -> s32 #c_call #foreign libX11;
@@ -6264,13 +7290,6 @@ XLowerWindow :: (unknown0: *Display, unknown1: Window) -> s32 #c_call #foreign l
 XMapRaised :: (unknown0: *Display, unknown1: Window) -> s32 #c_call #foreign libX11;
 XMapSubwindows :: (unknown0: *Display, unknown1: Window) -> s32 #c_call #foreign libX11;
 XMapWindow :: (unknown0: *Display, unknown1: Window) -> s32 #c_call #foreign libX11;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    XMaskEvent :: (unknown0: *Display, unknown1: s32, unknown2: *XEvent) -> s32 #c_call #foreign libX11;
-} else {
-    XMaskEvent :: (unknown0: *Display, unknown1: s64, unknown2: *XEvent) -> s32 #c_call #foreign libX11;
-}
-
 XMaxCmapsOfScreen :: (unknown0: *Screen) -> s32 #c_call #foreign libX11;
 XMinCmapsOfScreen :: (unknown0: *Screen) -> s32 #c_call #foreign libX11;
 XMoveResizeWindow :: (unknown0: *Display, unknown1: Window, unknown2: s32, unknown3: s32, unknown4: u32, unknown5: u32) -> s32 #c_call #foreign libX11;
@@ -6316,24 +7335,8 @@ XRestackWindows :: (unknown0: *Display, unknown1: *Window, unknown2: s32) -> s32
 XRotateBuffers :: (unknown0: *Display, unknown1: s32) -> s32 #c_call #foreign libX11;
 XRotateWindowProperties :: (unknown0: *Display, unknown1: Window, unknown2: *Atom, unknown3: s32, unknown4: s32) -> s32 #c_call #foreign libX11;
 XScreenCount :: (unknown0: *Display) -> s32 #c_call #foreign libX11;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    XSelectInput :: (unknown0: *Display, unknown1: Window, unknown2: s32) -> s32 #c_call #foreign libX11;
-    XSendEvent :: (unknown0: *Display, unknown1: Window, unknown2: s32, unknown3: s32, unknown4: *XEvent) -> s32 #c_call #foreign libX11;
-} else {
-    XSelectInput :: (unknown0: *Display, unknown1: Window, unknown2: s64) -> s32 #c_call #foreign libX11;
-    XSendEvent :: (unknown0: *Display, unknown1: Window, unknown2: s32, unknown3: s64, unknown4: *XEvent) -> s32 #c_call #foreign libX11;
-}
-
 XSetAccessControl :: (unknown0: *Display, unknown1: s32) -> s32 #c_call #foreign libX11;
 XSetArcMode :: (unknown0: *Display, unknown1: GC, unknown2: s32) -> s32 #c_call #foreign libX11;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    XSetBackground :: (unknown0: *Display, unknown1: GC, unknown2: u32) -> s32 #c_call #foreign libX11;
-} else {
-    XSetBackground :: (unknown0: *Display, unknown1: GC, unknown2: u64) -> s32 #c_call #foreign libX11;
-}
-
 XSetClipMask :: (unknown0: *Display, unknown1: GC, unknown2: Pixmap) -> s32 #c_call #foreign libX11;
 XSetClipOrigin :: (unknown0: *Display, unknown1: GC, unknown2: s32, unknown3: s32) -> s32 #c_call #foreign libX11;
 XSetClipRectangles :: (unknown0: *Display, unknown1: GC, unknown2: s32, unknown3: s32, unknown4: *XRectangle, unknown5: s32, unknown6: s32) -> s32 #c_call #foreign libX11;
@@ -6344,55 +7347,20 @@ XSetFillRule :: (unknown0: *Display, unknown1: GC, unknown2: s32) -> s32 #c_call
 XSetFillStyle :: (unknown0: *Display, unknown1: GC, unknown2: s32) -> s32 #c_call #foreign libX11;
 XSetFont :: (unknown0: *Display, unknown1: GC, unknown2: Font) -> s32 #c_call #foreign libX11;
 XSetFontPath :: (unknown0: *Display, unknown1: **u8, unknown2: s32) -> s32 #c_call #foreign libX11;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    XSetForeground :: (unknown0: *Display, unknown1: GC, unknown2: u32) -> s32 #c_call #foreign libX11;
-} else {
-    XSetForeground :: (unknown0: *Display, unknown1: GC, unknown2: u64) -> s32 #c_call #foreign libX11;
-}
-
 XSetFunction :: (unknown0: *Display, unknown1: GC, unknown2: s32) -> s32 #c_call #foreign libX11;
 XSetGraphicsExposures :: (unknown0: *Display, unknown1: GC, unknown2: s32) -> s32 #c_call #foreign libX11;
 XSetIconName :: (unknown0: *Display, unknown1: Window, unknown2: *u8) -> s32 #c_call #foreign libX11;
 XSetInputFocus :: (unknown0: *Display, unknown1: Window, unknown2: s32, unknown3: Time) -> s32 #c_call #foreign libX11;
 XSetLineAttributes :: (unknown0: *Display, unknown1: GC, unknown2: u32, unknown3: s32, unknown4: s32, unknown5: s32) -> s32 #c_call #foreign libX11;
 XSetModifierMapping :: (unknown0: *Display, unknown1: *XModifierKeymap) -> s32 #c_call #foreign libX11;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    XSetPlaneMask :: (unknown0: *Display, unknown1: GC, unknown2: u32) -> s32 #c_call #foreign libX11;
-} else {
-    XSetPlaneMask :: (unknown0: *Display, unknown1: GC, unknown2: u64) -> s32 #c_call #foreign libX11;
-}
-
 XSetPointerMapping :: (unknown0: *Display, unknown1: *u8, unknown2: s32) -> s32 #c_call #foreign libX11;
 XSetScreenSaver :: (unknown0: *Display, unknown1: s32, unknown2: s32, unknown3: s32, unknown4: s32) -> s32 #c_call #foreign libX11;
 XSetSelectionOwner :: (unknown0: *Display, unknown1: Atom, unknown2: Window, unknown3: Time) -> s32 #c_call #foreign libX11;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    XSetState :: (unknown0: *Display, unknown1: GC, unknown2: u32, unknown3: u32, unknown4: s32, unknown5: u32) -> s32 #c_call #foreign libX11;
-} else {
-    XSetState :: (unknown0: *Display, unknown1: GC, unknown2: u64, unknown3: u64, unknown4: s32, unknown5: u64) -> s32 #c_call #foreign libX11;
-}
-
 XSetStipple :: (unknown0: *Display, unknown1: GC, unknown2: Pixmap) -> s32 #c_call #foreign libX11;
 XSetSubwindowMode :: (unknown0: *Display, unknown1: GC, unknown2: s32) -> s32 #c_call #foreign libX11;
 XSetTSOrigin :: (unknown0: *Display, unknown1: GC, unknown2: s32, unknown3: s32) -> s32 #c_call #foreign libX11;
 XSetTile :: (unknown0: *Display, unknown1: GC, unknown2: Pixmap) -> s32 #c_call #foreign libX11;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    XSetWindowBackground :: (unknown0: *Display, unknown1: Window, unknown2: u32) -> s32 #c_call #foreign libX11;
-} else {
-    XSetWindowBackground :: (unknown0: *Display, unknown1: Window, unknown2: u64) -> s32 #c_call #foreign libX11;
-}
-
 XSetWindowBackgroundPixmap :: (unknown0: *Display, unknown1: Window, unknown2: Pixmap) -> s32 #c_call #foreign libX11;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    XSetWindowBorder :: (unknown0: *Display, unknown1: Window, unknown2: u32) -> s32 #c_call #foreign libX11;
-} else {
-    XSetWindowBorder :: (unknown0: *Display, unknown1: Window, unknown2: u64) -> s32 #c_call #foreign libX11;
-}
-
 XSetWindowBorderPixmap :: (unknown0: *Display, unknown1: Window, unknown2: Pixmap) -> s32 #c_call #foreign libX11;
 XSetWindowBorderWidth :: (unknown0: *Display, unknown1: Window, unknown2: u32) -> s32 #c_call #foreign libX11;
 XSetWindowColormap :: (unknown0: *Display, unknown1: Window, unknown2: Colormap) -> s32 #c_call #foreign libX11;
@@ -6401,13 +7369,6 @@ XStoreBytes :: (unknown0: *Display, unknown1: *u8, unknown2: s32) -> s32 #c_call
 XStoreColor :: (unknown0: *Display, unknown1: Colormap, unknown2: *XColor) -> s32 #c_call #foreign libX11;
 XStoreColors :: (unknown0: *Display, unknown1: Colormap, unknown2: *XColor, unknown3: s32) -> s32 #c_call #foreign libX11;
 XStoreName :: (unknown0: *Display, unknown1: Window, unknown2: *u8) -> s32 #c_call #foreign libX11;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    XStoreNamedColor :: (unknown0: *Display, unknown1: Colormap, unknown2: *u8, unknown3: u32, unknown4: s32) -> s32 #c_call #foreign libX11;
-} else {
-    XStoreNamedColor :: (unknown0: *Display, unknown1: Colormap, unknown2: *u8, unknown3: u64, unknown4: s32) -> s32 #c_call #foreign libX11;
-}
-
 XSync :: (unknown0: *Display, unknown1: s32) -> s32 #c_call #foreign libX11;
 XTextExtents :: (unknown0: *XFontStruct, unknown1: *u8, unknown2: s32, unknown3: *s32, unknown4: *s32, unknown5: *s32, unknown6: *XCharStruct) -> s32 #c_call #foreign libX11;
 XTextExtents16 :: (unknown0: *XFontStruct, unknown1: *XChar2b, unknown2: s32, unknown3: *s32, unknown4: *s32, unknown5: *s32, unknown6: *XCharStruct) -> s32 #c_call #foreign libX11;
@@ -6428,13 +7389,6 @@ XVendorRelease :: (unknown0: *Display) -> s32 #c_call #foreign libX11;
 XWarpPointer :: (unknown0: *Display, unknown1: Window, unknown2: Window, unknown3: s32, unknown4: s32, unknown5: u32, unknown6: u32, unknown7: s32, unknown8: s32) -> s32 #c_call #foreign libX11;
 XWidthMMOfScreen :: (unknown0: *Screen) -> s32 #c_call #foreign libX11;
 XWidthOfScreen :: (unknown0: *Screen) -> s32 #c_call #foreign libX11;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    XWindowEvent :: (unknown0: *Display, unknown1: Window, unknown2: s32, unknown3: *XEvent) -> s32 #c_call #foreign libX11;
-} else {
-    XWindowEvent :: (unknown0: *Display, unknown1: Window, unknown2: s64, unknown3: *XEvent) -> s32 #c_call #foreign libX11;
-}
-
 XWriteBitmapFile :: (unknown0: *Display, unknown1: *u8, unknown2: Pixmap, unknown3: u32, unknown4: u32, unknown5: s32, unknown6: s32) -> s32 #c_call #foreign libX11;
 XSupportsLocale :: () -> s32 #c_call #foreign libX11;
 XSetLocaleModifiers :: (unknown0: *u8) -> *u8 #c_call #foreign libX11;
@@ -6462,49 +7416,43 @@ XmbTextEscapement :: (unknown0: XFontSet, unknown1: *u8, unknown2: s32) -> s32 #
 
 #if CPU == .ARM64 || ARCHITECTURE == .ARM {
     XwcTextEscapement :: (unknown0: XFontSet, unknown1: *u32, unknown2: s32) -> s32 #c_call #foreign libX11;
+    XwcTextExtents :: (unknown0: XFontSet, unknown1: *u32, unknown2: s32, unknown3: *XRectangle, unknown4: *XRectangle) -> s32 #c_call #foreign libX11;
+    XwcTextPerCharExtents :: (unknown0: XFontSet, unknown1: *u32, unknown2: s32, unknown3: *XRectangle, unknown4: *XRectangle, unknown5: s32, unknown6: *s32, unknown7: *XRectangle, unknown8: *XRectangle) -> s32 #c_call #foreign libX11;
+    XwcDrawString :: (unknown0: *Display, unknown1: Drawable, unknown2: XFontSet, unknown3: GC, unknown4: s32, unknown5: s32, unknown6: *u32, unknown7: s32) -> void #c_call #foreign libX11;
+    XwcDrawImageString :: (unknown0: *Display, unknown1: Drawable, unknown2: XFontSet, unknown3: GC, unknown4: s32, unknown5: s32, unknown6: *u32, unknown7: s32) -> void #c_call #foreign libX11;
+    XwcResetIC :: (unknown0: XIC) -> *u32 #c_call #foreign libX11;
+    XwcLookupString :: (unknown0: XIC, unknown1: *XKeyPressedEvent, unknown2: *u32, unknown3: s32, unknown4: *KeySym, unknown5: *s32) -> s32 #c_call #foreign libX11;
+    _Xmbtowc :: (unknown0: *u32, unknown1: *u8, unknown2: s32) -> s32 #c_call #foreign libX11;
+    _Xwctomb :: (unknown0: *u8, unknown1: u32) -> s32 #c_call #foreign libX11;
+    XwcTextListToTextProperty :: (display: *Display, list: **u32, count: s32, style: XICCEncodingStyle, text_prop_return: *XTextProperty) -> s32 #c_call #foreign libX11;
+    XwcFreeStringList :: (list: **u32) -> void #c_call #foreign libX11;
+    XwcTextPropertyToTextList :: (display: *Display, text_prop: *XTextProperty, list_return: ***u32, count_return: *s32) -> s32 #c_call #foreign libX11;
 } else {
     XwcTextEscapement :: (unknown0: XFontSet, unknown1: *s32, unknown2: s32) -> s32 #c_call #foreign libX11;
+    XwcTextExtents :: (unknown0: XFontSet, unknown1: *s32, unknown2: s32, unknown3: *XRectangle, unknown4: *XRectangle) -> s32 #c_call #foreign libX11;
+    XwcTextPerCharExtents :: (unknown0: XFontSet, unknown1: *s32, unknown2: s32, unknown3: *XRectangle, unknown4: *XRectangle, unknown5: s32, unknown6: *s32, unknown7: *XRectangle, unknown8: *XRectangle) -> s32 #c_call #foreign libX11;
+    XwcDrawString :: (unknown0: *Display, unknown1: Drawable, unknown2: XFontSet, unknown3: GC, unknown4: s32, unknown5: s32, unknown6: *s32, unknown7: s32) -> void #c_call #foreign libX11;
+    XwcDrawImageString :: (unknown0: *Display, unknown1: Drawable, unknown2: XFontSet, unknown3: GC, unknown4: s32, unknown5: s32, unknown6: *s32, unknown7: s32) -> void #c_call #foreign libX11;
+    XwcResetIC :: (unknown0: XIC) -> *s32 #c_call #foreign libX11;
+    XwcLookupString :: (unknown0: XIC, unknown1: *XKeyPressedEvent, unknown2: *s32, unknown3: s32, unknown4: *KeySym, unknown5: *s32) -> s32 #c_call #foreign libX11;
+    _Xmbtowc :: (unknown0: *s32, unknown1: *u8, unknown2: s32) -> s32 #c_call #foreign libX11;
+    _Xwctomb :: (unknown0: *u8, unknown1: s32) -> s32 #c_call #foreign libX11;
+    XwcTextListToTextProperty :: (display: *Display, list: **s32, count: s32, style: XICCEncodingStyle, text_prop_return: *XTextProperty) -> s32 #c_call #foreign libX11;
+    XwcFreeStringList :: (list: **s32) -> void #c_call #foreign libX11;
+    XwcTextPropertyToTextList :: (display: *Display, text_prop: *XTextProperty, list_return: ***s32, count_return: *s32) -> s32 #c_call #foreign libX11;
 }
 
 Xutf8TextEscapement :: (unknown0: XFontSet, unknown1: *u8, unknown2: s32) -> s32 #c_call #foreign libX11;
 XmbTextExtents :: (unknown0: XFontSet, unknown1: *u8, unknown2: s32, unknown3: *XRectangle, unknown4: *XRectangle) -> s32 #c_call #foreign libX11;
-
-#if CPU == .ARM64 || ARCHITECTURE == .ARM {
-    XwcTextExtents :: (unknown0: XFontSet, unknown1: *u32, unknown2: s32, unknown3: *XRectangle, unknown4: *XRectangle) -> s32 #c_call #foreign libX11;
-} else {
-    XwcTextExtents :: (unknown0: XFontSet, unknown1: *s32, unknown2: s32, unknown3: *XRectangle, unknown4: *XRectangle) -> s32 #c_call #foreign libX11;
-}
-
 Xutf8TextExtents :: (unknown0: XFontSet, unknown1: *u8, unknown2: s32, unknown3: *XRectangle, unknown4: *XRectangle) -> s32 #c_call #foreign libX11;
 XmbTextPerCharExtents :: (unknown0: XFontSet, unknown1: *u8, unknown2: s32, unknown3: *XRectangle, unknown4: *XRectangle, unknown5: s32, unknown6: *s32, unknown7: *XRectangle, unknown8: *XRectangle) -> s32 #c_call #foreign libX11;
-
-#if CPU == .ARM64 || ARCHITECTURE == .ARM {
-    XwcTextPerCharExtents :: (unknown0: XFontSet, unknown1: *u32, unknown2: s32, unknown3: *XRectangle, unknown4: *XRectangle, unknown5: s32, unknown6: *s32, unknown7: *XRectangle, unknown8: *XRectangle) -> s32 #c_call #foreign libX11;
-} else {
-    XwcTextPerCharExtents :: (unknown0: XFontSet, unknown1: *s32, unknown2: s32, unknown3: *XRectangle, unknown4: *XRectangle, unknown5: s32, unknown6: *s32, unknown7: *XRectangle, unknown8: *XRectangle) -> s32 #c_call #foreign libX11;
-}
-
 Xutf8TextPerCharExtents :: (unknown0: XFontSet, unknown1: *u8, unknown2: s32, unknown3: *XRectangle, unknown4: *XRectangle, unknown5: s32, unknown6: *s32, unknown7: *XRectangle, unknown8: *XRectangle) -> s32 #c_call #foreign libX11;
 XmbDrawText :: (unknown0: *Display, unknown1: Drawable, unknown2: GC, unknown3: s32, unknown4: s32, unknown5: *XmbTextItem, unknown6: s32) -> void #c_call #foreign libX11;
 XwcDrawText :: (unknown0: *Display, unknown1: Drawable, unknown2: GC, unknown3: s32, unknown4: s32, unknown5: *XwcTextItem, unknown6: s32) -> void #c_call #foreign libX11;
 Xutf8DrawText :: (unknown0: *Display, unknown1: Drawable, unknown2: GC, unknown3: s32, unknown4: s32, unknown5: *XmbTextItem, unknown6: s32) -> void #c_call #foreign libX11;
 XmbDrawString :: (unknown0: *Display, unknown1: Drawable, unknown2: XFontSet, unknown3: GC, unknown4: s32, unknown5: s32, unknown6: *u8, unknown7: s32) -> void #c_call #foreign libX11;
-
-#if CPU == .ARM64 || ARCHITECTURE == .ARM {
-    XwcDrawString :: (unknown0: *Display, unknown1: Drawable, unknown2: XFontSet, unknown3: GC, unknown4: s32, unknown5: s32, unknown6: *u32, unknown7: s32) -> void #c_call #foreign libX11;
-} else {
-    XwcDrawString :: (unknown0: *Display, unknown1: Drawable, unknown2: XFontSet, unknown3: GC, unknown4: s32, unknown5: s32, unknown6: *s32, unknown7: s32) -> void #c_call #foreign libX11;
-}
-
 Xutf8DrawString :: (unknown0: *Display, unknown1: Drawable, unknown2: XFontSet, unknown3: GC, unknown4: s32, unknown5: s32, unknown6: *u8, unknown7: s32) -> void #c_call #foreign libX11;
 XmbDrawImageString :: (unknown0: *Display, unknown1: Drawable, unknown2: XFontSet, unknown3: GC, unknown4: s32, unknown5: s32, unknown6: *u8, unknown7: s32) -> void #c_call #foreign libX11;
-
-#if CPU == .ARM64 || ARCHITECTURE == .ARM {
-    XwcDrawImageString :: (unknown0: *Display, unknown1: Drawable, unknown2: XFontSet, unknown3: GC, unknown4: s32, unknown5: s32, unknown6: *u32, unknown7: s32) -> void #c_call #foreign libX11;
-} else {
-    XwcDrawImageString :: (unknown0: *Display, unknown1: Drawable, unknown2: XFontSet, unknown3: GC, unknown4: s32, unknown5: s32, unknown6: *s32, unknown7: s32) -> void #c_call #foreign libX11;
-}
-
 Xutf8DrawImageString :: (unknown0: *Display, unknown1: Drawable, unknown2: XFontSet, unknown3: GC, unknown4: s32, unknown5: s32, unknown6: *u8, unknown7: s32) -> void #c_call #foreign libX11;
 XOpenIM :: (unknown0: *Display, unknown1: *_XrmHashBucketRec, unknown2: *u8, unknown3: *u8) -> XIM #c_call #foreign libX11;
 XCloseIM :: (unknown0: XIM) -> s32 #c_call #foreign libX11;
@@ -6516,13 +7464,6 @@ XCreateIC :: (unknown0: XIM, varargs_0: ..Any) -> XIC #c_call #foreign libX11;
 XDestroyIC :: (unknown0: XIC) -> void #c_call #foreign libX11;
 XSetICFocus :: (unknown0: XIC) -> void #c_call #foreign libX11;
 XUnsetICFocus :: (unknown0: XIC) -> void #c_call #foreign libX11;
-
-#if CPU == .ARM64 || ARCHITECTURE == .ARM {
-    XwcResetIC :: (unknown0: XIC) -> *u32 #c_call #foreign libX11;
-} else {
-    XwcResetIC :: (unknown0: XIC) -> *s32 #c_call #foreign libX11;
-}
-
 XmbResetIC :: (unknown0: XIC) -> *u8 #c_call #foreign libX11;
 Xutf8ResetIC :: (unknown0: XIC) -> *u8 #c_call #foreign libX11;
 XSetICValues :: (unknown0: XIC, varargs_0: ..Any) -> *u8 #c_call #foreign libX11;
@@ -6530,13 +7471,6 @@ XGetICValues :: (unknown0: XIC, varargs_0: ..Any) -> *u8 #c_call #foreign libX11
 XIMOfIC :: (unknown0: XIC) -> XIM #c_call #foreign libX11;
 XFilterEvent :: (unknown0: *XEvent, unknown1: Window) -> s32 #c_call #foreign libX11;
 XmbLookupString :: (unknown0: XIC, unknown1: *XKeyPressedEvent, unknown2: *u8, unknown3: s32, unknown4: *KeySym, unknown5: *s32) -> s32 #c_call #foreign libX11;
-
-#if CPU == .ARM64 || ARCHITECTURE == .ARM {
-    XwcLookupString :: (unknown0: XIC, unknown1: *XKeyPressedEvent, unknown2: *u32, unknown3: s32, unknown4: *KeySym, unknown5: *s32) -> s32 #c_call #foreign libX11;
-} else {
-    XwcLookupString :: (unknown0: XIC, unknown1: *XKeyPressedEvent, unknown2: *s32, unknown3: s32, unknown4: *KeySym, unknown5: *s32) -> s32 #c_call #foreign libX11;
-}
-
 Xutf8LookupString :: (unknown0: XIC, unknown1: *XKeyPressedEvent, unknown2: *u8, unknown3: s32, unknown4: *KeySym, unknown5: *s32) -> s32 #c_call #foreign libX11;
 XVaCreateNestedList :: (unknown0: s32, varargs_0: ..Any) -> XVaNestedList #c_call #foreign libX11;
 // internal connections for IMs
@@ -6548,15 +7482,6 @@ XProcessInternalConnection :: (unknown0: *Display, unknown1: s32) -> void #c_cal
 XAddConnectionWatch :: (unknown0: *Display, unknown1: XConnectionWatchProc, unknown2: XPointer) -> s32 #c_call #foreign libX11;
 XRemoveConnectionWatch :: (unknown0: *Display, unknown1: XConnectionWatchProc, unknown2: XPointer) -> void #c_call #foreign libX11;
 XSetAuthorization :: (unknown0: *u8, unknown1: s32, unknown2: *u8, unknown3: s32) -> void #c_call #foreign libX11;
-
-#if CPU == .ARM64 || ARCHITECTURE == .ARM {
-    _Xmbtowc :: (unknown0: *u32, unknown1: *u8, unknown2: s32) -> s32 #c_call #foreign libX11;
-    _Xwctomb :: (unknown0: *u8, unknown1: u32) -> s32 #c_call #foreign libX11;
-} else {
-    _Xmbtowc :: (unknown0: *s32, unknown1: *u8, unknown2: s32) -> s32 #c_call #foreign libX11;
-    _Xwctomb :: (unknown0: *u8, unknown1: s32) -> s32 #c_call #foreign libX11;
-}
-
 XGetEventData :: (unknown0: *Display, unknown1: *XGenericEventCookie) -> s32 #c_call #foreign libX11;
 XFreeEventData :: (unknown0: *Display, unknown1: *XGenericEventCookie) -> void #c_call #foreign libX11;
 Xpermalloc :: (unknown0: u32) -> *u8 #c_call #foreign libX11;
@@ -6578,18 +7503,6 @@ XrmNameList :: XrmQuarkList;
 XrmClass :: XrmQuark;
 XrmClassList :: XrmQuarkList;
 XrmRepresentation :: XrmQuark;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    XrmValue :: struct {
-        size: u32 #align 4;
-        addr: XPointer;
-    }
-} else {
-    XrmValue :: struct {
-        size: u32 #align 8;
-        addr: XPointer;
-    }
-}
 
 XrmValuePtr :: *XrmValue;
 XrmHashBucket :: *_XrmHashBucketRec;
@@ -6626,124 +7539,8 @@ XrmoptionSkipArg :: 5;
 XrmoptionSkipLine :: 6;
 XrmoptionSkipNArgs :: 7;
 
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    XrmOptionDescRec :: struct {
-        option: *u8 #align 4;
-        specifier: *u8;
-        argKind: XrmOptionKind;
-        value: XPointer;
-    }
-} else {
-    XrmOptionDescRec :: struct {
-        option: *u8 #align 8;
-        specifier: *u8;
-        argKind: XrmOptionKind;
-        value: XPointer;
-    }
-}
-
 XrmOptionDescList :: *XrmOptionDescRec;
 XrmParseCommand :: (unknown0: *XrmDatabase, unknown1: XrmOptionDescList, unknown2: s32, unknown3: *u8, unknown4: *s32, unknown5: **u8) -> void #c_call #foreign libX11;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // new version containing `base_width`, `base_height`, and `win_gravity` fields; used with
-    // `WM_NORMAL_HINTS`.
-    XSizeHints :: struct {
-        flags: s32 #align 4; // marks which fields in this structure are defined
-        x: s32; // obsolete for new window mgrs, but clients
-        y: s32; // obsolete for new window mgrs, but clients
-        width: s32; // should set so old wm's don't mess up
-        height: s32; // should set so old wm's don't mess up
-        min_width: s32;
-        min_height: s32;
-        max_width: s32;
-        max_height: s32;
-        width_inc: s32;
-        height_inc: s32;
-        min_aspect: struct {
-            x: s32 #align 4; // numerator
-            y: s32; // denominator
-        };
-        max_aspect: struct {
-            x: s32 #align 4; // numerator
-            y: s32; // denominator
-        };
-        base_width: s32; // added by ICCCM version 1
-        base_height: s32; // added by ICCCM version 1
-        win_gravity: s32; // added by ICCCM version 1
-    }
-
-    XWMHints :: struct {
-        flags: s32 #align 4; // marks which fields in this structure are defined
-        // does this application rely on the window manager to get keyboard input?
-        input: s32;
-        initial_state: s32; // see below
-        icon_pixmap: Pixmap; // pixmap to be used as icon
-        icon_window: Window; // window to be used as icon
-        icon_x: s32; // initial position of icon
-        icon_y: s32; // initial position of icon
-        icon_mask: Pixmap; // icon mask bitmap
-        window_group: XID; // id of related window group
-    }
-
-    // new structure for manipulating TEXT properties; used with `WM_NAME`, `WM_ICON_NAME`,
-    // `WM_CLIENT_MACHINE`, and `WM_COMMAND`.
-    XTextProperty :: struct {
-        value: *u8 #align 4; // same as Property routines
-        encoding: Atom; // prop type
-        format: s32; // prop data format: 8, 16, or 32
-        nitems: u32; // number of data items in value
-    }
-} else {
-    // new version containing `base_width`, `base_height`, and `win_gravity` fields; used with
-    // `WM_NORMAL_HINTS`.
-    XSizeHints :: struct {
-        flags: s64 #align 8; // marks which fields in this structure are defined
-        x: s32; // obsolete for new window mgrs, but clients
-        y: s32; // obsolete for new window mgrs, but clients
-        width: s32; // should set so old wm's don't mess up
-        height: s32; // should set so old wm's don't mess up
-        min_width: s32;
-        min_height: s32;
-        max_width: s32;
-        max_height: s32;
-        width_inc: s32;
-        height_inc: s32;
-        min_aspect: struct {
-            x: s32 #align 4; // numerator
-            y: s32; // denominator
-        };
-        max_aspect: struct {
-            x: s32 #align 4; // numerator
-            y: s32; // denominator
-        };
-        base_width: s32; // added by ICCCM version 1
-        base_height: s32; // added by ICCCM version 1
-        win_gravity: s32; // added by ICCCM version 1
-    }
-
-    XWMHints :: struct {
-        flags: s64 #align 8; // marks which fields in this structure are defined
-        // does this application rely on the window manager to get keyboard input?
-        input: s32;
-        initial_state: s32; // see below
-        icon_pixmap: Pixmap; // pixmap to be used as icon
-        icon_window: Window; // window to be used as icon
-        icon_x: s32; // initial position of icon
-        icon_y: s32; // initial position of icon
-        icon_mask: Pixmap; // icon mask bitmap
-        window_group: XID; // id of related window group
-    }
-
-    // new structure for manipulating TEXT properties; used with `WM_NAME`, `WM_ICON_NAME`,
-    // `WM_CLIENT_MACHINE`, and `WM_COMMAND`.
-    XTextProperty :: struct {
-        value: *u8 #align 8; // same as Property routines
-        encoding: Atom; // prop type
-        format: s32; // prop data format: 8, 16, or 32
-        nitems: u64; // number of data items in value
-    }
-}
 
 XICCEncodingStyle :: u32;
 XStringStyle :: 0; // STRING
@@ -6761,97 +7558,11 @@ XIconSize :: struct {
     height_inc: s32;
 }
 
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    XClassHint :: struct {
-        res_name: *u8 #align 4;
-        res_class: *u8;
-    }
-
-    // Compose sequence status structure, used in calling [XLookupString].
-    _XComposeStatus :: struct {
-        compose_ptr: XPointer #align 4; // state table pointer
-        chars_matched: s32; // match state
-    }
-} else {
-    XClassHint :: struct {
-        res_name: *u8 #align 8;
-        res_class: *u8;
-    }
-
-    // Compose sequence status structure, used in calling [XLookupString].
-    _XComposeStatus :: struct {
-        compose_ptr: XPointer #align 8; // state table pointer
-        chars_matched: s32; // match state
-    }
-}
-
 // Compose sequence status structure, used in calling [XLookupString].
 XComposeStatus :: _XComposeStatus;
 _XRegion :: struct {} // Native incomplete type; pointers only.
 // opaque reference to Region data type
 Region :: *_XRegion;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // Information used by the visual utility routines to find desired visual type from the many visuals
-    // a display may support.
-    XVisualInfo :: struct {
-        visual: *Visual #align 4;
-        visualid: VisualID;
-        screen: s32;
-        depth: s32;
-        class: s32;
-        red_mask: u32;
-        green_mask: u32;
-        blue_mask: u32;
-        colormap_size: s32;
-        bits_per_rgb: s32;
-    }
-
-    // This defines a window manager property that clients may use to share standard color maps of type
-    // `RGB_COLOR_MAP`:
-    XStandardColormap :: struct {
-        colormap: Colormap #align 4;
-        red_max: u32;
-        red_mult: u32;
-        green_max: u32;
-        green_mult: u32;
-        blue_max: u32;
-        blue_mult: u32;
-        base_pixel: u32;
-        visualid: VisualID; // added by ICCCM version 1
-        killid: XID; // added by ICCCM version 1
-    }
-} else {
-    // Information used by the visual utility routines to find desired visual type from the many visuals
-    // a display may support.
-    XVisualInfo :: struct {
-        visual: *Visual #align 8;
-        visualid: VisualID;
-        screen: s32;
-        depth: s32;
-        class: s32;
-        red_mask: u64;
-        green_mask: u64;
-        blue_mask: u64;
-        colormap_size: s32;
-        bits_per_rgb: s32;
-    }
-
-    // This defines a window manager property that clients may use to share standard color maps of type
-    // `RGB_COLOR_MAP`:
-    XStandardColormap :: struct {
-        colormap: Colormap #align 8;
-        red_max: u64;
-        red_mult: u64;
-        green_max: u64;
-        green_mult: u64;
-        blue_max: u64;
-        blue_mult: u64;
-        base_pixel: u64;
-        visualid: VisualID; // added by ICCCM version 1
-        killid: XID; // added by ICCCM version 1
-    }
-}
 
 XContext :: s32;
 // The following declarations are alphabetized.
@@ -6875,26 +7586,10 @@ XGetRGBColormaps :: (unknown0: *Display, unknown1: Window, unknown2: **XStandard
 XGetSizeHints :: (unknown0: *Display, unknown1: Window, unknown2: *XSizeHints, unknown3: Atom) -> s32 #c_call #foreign libX11;
 XGetStandardColormap :: (unknown0: *Display, unknown1: Window, unknown2: *XStandardColormap, unknown3: Atom) -> s32 #c_call #foreign libX11;
 XGetTextProperty :: (unknown0: *Display, unknown1: Window, unknown2: *XTextProperty, unknown3: Atom) -> s32 #c_call #foreign libX11;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    XGetVisualInfo :: (unknown0: *Display, unknown1: s32, unknown2: *XVisualInfo, unknown3: *s32) -> *XVisualInfo #c_call #foreign libX11;
-} else {
-    XGetVisualInfo :: (unknown0: *Display, unknown1: s64, unknown2: *XVisualInfo, unknown3: *s32) -> *XVisualInfo #c_call #foreign libX11;
-}
-
 XGetWMClientMachine :: (unknown0: *Display, unknown1: Window, unknown2: *XTextProperty) -> s32 #c_call #foreign libX11;
 XGetWMHints :: (unknown0: *Display, unknown1: Window) -> *XWMHints #c_call #foreign libX11;
 XGetWMIconName :: (unknown0: *Display, unknown1: Window, unknown2: *XTextProperty) -> s32 #c_call #foreign libX11;
 XGetWMName :: (unknown0: *Display, unknown1: Window, unknown2: *XTextProperty) -> s32 #c_call #foreign libX11;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    XGetWMNormalHints :: (unknown0: *Display, unknown1: Window, unknown2: *XSizeHints, unknown3: *s32) -> s32 #c_call #foreign libX11;
-    XGetWMSizeHints :: (unknown0: *Display, unknown1: Window, unknown2: *XSizeHints, unknown3: *s32, unknown4: Atom) -> s32 #c_call #foreign libX11;
-} else {
-    XGetWMNormalHints :: (unknown0: *Display, unknown1: Window, unknown2: *XSizeHints, unknown3: *s64) -> s32 #c_call #foreign libX11;
-    XGetWMSizeHints :: (unknown0: *Display, unknown1: Window, unknown2: *XSizeHints, unknown3: *s64, unknown4: Atom) -> s32 #c_call #foreign libX11;
-}
-
 XGetZoomHints :: (unknown0: *Display, unknown1: Window, unknown2: *XSizeHints) -> s32 #c_call #foreign libX11;
 XIntersectRegion :: (unknown0: Region, unknown1: Region, unknown2: Region) -> s32 #c_call #foreign libX11;
 XConvertCase :: (unknown0: KeySym, unknown1: *KeySym, unknown2: *KeySym) -> void #c_call #foreign libX11;
@@ -6928,30 +7623,9 @@ XShrinkRegion :: (unknown0: Region, unknown1: s32, unknown2: s32) -> s32 #c_call
 XStringListToTextProperty :: (unknown0: **u8, unknown1: s32, unknown2: *XTextProperty) -> s32 #c_call #foreign libX11;
 XSubtractRegion :: (unknown0: Region, unknown1: Region, unknown2: Region) -> s32 #c_call #foreign libX11;
 XmbTextListToTextProperty :: (display: *Display, list: **u8, count: s32, style: XICCEncodingStyle, text_prop_return: *XTextProperty) -> s32 #c_call #foreign libX11;
-
-#if CPU == .ARM64 || ARCHITECTURE == .ARM {
-    XwcTextListToTextProperty :: (display: *Display, list: **u32, count: s32, style: XICCEncodingStyle, text_prop_return: *XTextProperty) -> s32 #c_call #foreign libX11;
-} else {
-    XwcTextListToTextProperty :: (display: *Display, list: **s32, count: s32, style: XICCEncodingStyle, text_prop_return: *XTextProperty) -> s32 #c_call #foreign libX11;
-}
-
 Xutf8TextListToTextProperty :: (display: *Display, list: **u8, count: s32, style: XICCEncodingStyle, text_prop_return: *XTextProperty) -> s32 #c_call #foreign libX11;
-
-#if CPU == .ARM64 || ARCHITECTURE == .ARM {
-    XwcFreeStringList :: (list: **u32) -> void #c_call #foreign libX11;
-} else {
-    XwcFreeStringList :: (list: **s32) -> void #c_call #foreign libX11;
-}
-
 XTextPropertyToStringList :: (unknown0: *XTextProperty, unknown1: ***u8, unknown2: *s32) -> s32 #c_call #foreign libX11;
 XmbTextPropertyToTextList :: (display: *Display, text_prop: *XTextProperty, list_return: ***u8, count_return: *s32) -> s32 #c_call #foreign libX11;
-
-#if CPU == .ARM64 || ARCHITECTURE == .ARM {
-    XwcTextPropertyToTextList :: (display: *Display, text_prop: *XTextProperty, list_return: ***u32, count_return: *s32) -> s32 #c_call #foreign libX11;
-} else {
-    XwcTextPropertyToTextList :: (display: *Display, text_prop: *XTextProperty, list_return: ***s32, count_return: *s32) -> s32 #c_call #foreign libX11;
-}
-
 Xutf8TextPropertyToTextList :: (display: *Display, text_prop: *XTextProperty, list_return: ***u8, count_return: *s32) -> s32 #c_call #foreign libX11;
 XUnionRectWithRegion :: (unknown0: *XRectangle, unknown1: Region, unknown2: Region) -> s32 #c_call #foreign libX11;
 XUnionRegion :: (unknown0: Region, unknown1: Region, unknown2: Region) -> s32 #c_call #foreign libX11;
@@ -6962,13 +7636,6 @@ _Client :: struct {} // Native incomplete type; pointers only.
 ClientPtr :: *_Client;
 _Font :: struct {} // Native incomplete type; pointers only.
 FontPtr :: *_Font;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    FSID :: u32;
-} else {
-    FSID :: u64;
-}
-
 AccContext :: FSID;
 // OS independent time value XXX Should probably go in Xos.h
 OSTimePtr :: **timeval;
@@ -7014,34 +7681,6 @@ _XkbKTMapEntry :: struct {
 
 XkbKTMapEntryRec :: _XkbKTMapEntry;
 XkbKTMapEntryPtr :: *_XkbKTMapEntry;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    _XkbKeyType :: struct {
-        mods: XkbModsRec #align 4;
-        num_levels: u8;
-        map_count: u8;
-        // map is an array of `map_count` [XkbKTMapEntryRec] structs
-        map: XkbKTMapEntryPtr;
-        // preserve is an array of `map_count` [XkbModsRec] structs
-        preserve: XkbModsPtr;
-        name: Atom;
-        // `level_names` is an array of `num_levels` Atoms
-        level_names: *Atom;
-    }
-} else {
-    _XkbKeyType :: struct {
-        mods: XkbModsRec #align 8;
-        num_levels: u8;
-        map_count: u8;
-        // map is an array of `map_count` [XkbKTMapEntryRec] structs
-        map: XkbKTMapEntryPtr;
-        // preserve is an array of `map_count` [XkbModsRec] structs
-        preserve: XkbModsPtr;
-        name: Atom;
-        // `level_names` is an array of `num_levels` Atoms
-        level_names: *Atom;
-    }
-}
 
 XkbKeyTypeRec :: _XkbKeyType;
 XkbKeyTypePtr :: *_XkbKeyType;
@@ -7233,38 +7872,6 @@ _XkbControls :: struct {
 XkbControlsRec :: _XkbControls;
 XkbControlsPtr :: *_XkbControls;
 
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    _XkbServerMapRec :: struct {
-        // acts is an array of XkbActions structs, with `size_acts` entries allocated, and `num_acts`
-        // entries used.
-        num_acts: u16 #align 4;
-        size_acts: u16;
-        acts: *XkbAction;
-        // behaviors, `key_acts`, explicit, & vmodmap are all arrays with (xkb->`max_key_code` + 1) entries
-        // allocated for each.
-        behaviors: *XkbBehavior;
-        key_acts: *u16;
-        explicit: *u8;
-        vmods: [16] u8;
-        vmodmap: *u16;
-    }
-} else {
-    _XkbServerMapRec :: struct {
-        // acts is an array of XkbActions structs, with `size_acts` entries allocated, and `num_acts`
-        // entries used.
-        num_acts: u16 #align 8;
-        size_acts: u16;
-        acts: *XkbAction;
-        // behaviors, `key_acts`, explicit, & vmodmap are all arrays with (xkb->`max_key_code` + 1) entries
-        // allocated for each.
-        behaviors: *XkbBehavior;
-        key_acts: *u16;
-        explicit: *u8;
-        vmods: [16] u8;
-        vmodmap: *u16;
-    }
-}
-
 XkbServerMapRec :: _XkbServerMapRec;
 XkbServerMapPtr :: *_XkbServerMapRec;
 
@@ -7281,89 +7888,13 @@ XkbSymMapRec :: _XkbSymMapRec;
 // Structures and access macros used primarily by clients
 XkbSymMapPtr :: *_XkbSymMapRec;
 
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    _XkbClientMapRec :: struct {
-        // types is an array of [XkbKeyTypeRec] structs, with `size_types` entries allocated, and
-        // `num_types` entries used.
-        size_types: u8 #align 4;
-        num_types: u8;
-        types: XkbKeyTypePtr;
-        // syms is an array of `size_syms` KeySyms, in which `num_syms` are used
-        size_syms: u16;
-        num_syms: u16;
-        syms: *KeySym;
-        // `key_sym_map` is an array of (`max_key_code` + 1) [XkbSymMapRec] structs
-        key_sym_map: XkbSymMapPtr;
-        // modmap is an array of (`max_key_code` + 1) unsigned chars
-        modmap: *u8;
-    }
-} else {
-    _XkbClientMapRec :: struct {
-        // types is an array of [XkbKeyTypeRec] structs, with `size_types` entries allocated, and
-        // `num_types` entries used.
-        size_types: u8 #align 8;
-        num_types: u8;
-        types: XkbKeyTypePtr;
-        // syms is an array of `size_syms` KeySyms, in which `num_syms` are used
-        size_syms: u16;
-        num_syms: u16;
-        syms: *KeySym;
-        // `key_sym_map` is an array of (`max_key_code` + 1) [XkbSymMapRec] structs
-        key_sym_map: XkbSymMapPtr;
-        // modmap is an array of (`max_key_code` + 1) unsigned chars
-        modmap: *u8;
-    }
-}
-
 XkbClientMapRec :: _XkbClientMapRec;
 XkbClientMapPtr :: *_XkbClientMapRec;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // Compatibility structures and access macros
-    _XkbSymInterpretRec :: struct {
-        sym: KeySym #align 4;
-        flags: u8;
-        match: u8;
-        mods: u8;
-        virtual_mod: u8;
-        act: XkbAnyAction;
-    }
-} else {
-    // Compatibility structures and access macros
-    _XkbSymInterpretRec :: struct {
-        sym: KeySym #align 8;
-        flags: u8;
-        match: u8;
-        mods: u8;
-        virtual_mod: u8;
-        act: XkbAnyAction;
-    }
-}
 
 // Compatibility structures and access macros
 XkbSymInterpretRec :: _XkbSymInterpretRec;
 // Compatibility structures and access macros
 XkbSymInterpretPtr :: *_XkbSymInterpretRec;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    _XkbCompatMapRec :: struct {
-        // `sym_interpret` is an array of [XkbSymInterpretRec] structs, in which `size_si` are allocated &
-        // `num_si` are used.
-        sym_interpret: XkbSymInterpretPtr #align 4;
-        groups: [4] XkbModsRec;
-        num_si: u16;
-        size_si: u16;
-    }
-} else {
-    _XkbCompatMapRec :: struct {
-        // `sym_interpret` is an array of [XkbSymInterpretRec] structs, in which `size_si` are allocated &
-        // `num_si` are used.
-        sym_interpret: XkbSymInterpretPtr #align 8;
-        groups: [4] XkbModsRec;
-        num_si: u16;
-        size_si: u16;
-    }
-}
 
 XkbCompatMapRec :: _XkbCompatMapRec;
 XkbCompatMapPtr :: *_XkbCompatMapRec;
@@ -7379,18 +7910,6 @@ _XkbIndicatorMapRec :: struct {
 
 XkbIndicatorMapRec :: _XkbIndicatorMapRec;
 XkbIndicatorMapPtr :: *_XkbIndicatorMapRec;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    _XkbIndicatorRec :: struct {
-        phys_indicators: u32 #align 4;
-        maps: [32] XkbIndicatorMapRec;
-    }
-} else {
-    _XkbIndicatorRec :: struct {
-        phys_indicators: u64 #align 8;
-        maps: [32] XkbIndicatorMapRec;
-    }
-}
 
 XkbIndicatorRec :: _XkbIndicatorRec;
 XkbIndicatorPtr :: *_XkbIndicatorRec;
@@ -7410,94 +7929,12 @@ _XkbKeyAliasRec :: struct {
 XkbKeyAliasRec :: _XkbKeyAliasRec;
 XkbKeyAliasPtr :: *_XkbKeyAliasRec;
 
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // Names for everything
-    _XkbNamesRec :: struct {
-        keycodes: Atom #align 4;
-        geometry: Atom;
-        symbols: Atom;
-        types: Atom;
-        compat: Atom;
-        vmods: [16] Atom;
-        indicators: [32] Atom;
-        groups: [4] Atom;
-        // keys is an array of (xkb->`max_key_code` + 1) [XkbKeyNameRec] entries
-        keys: XkbKeyNamePtr;
-        // `key_aliases` is an array of `num_key_aliases` [XkbKeyAliasRec] entries
-        key_aliases: XkbKeyAliasPtr;
-        // `radio_groups` is an array of `num_rg` Atoms
-        radio_groups: *Atom;
-        phys_symbols: Atom;
-        // `num_keys` seems to be unused in libX11
-        num_keys: u8;
-        num_key_aliases: u8;
-        num_rg: u16;
-    }
-} else {
-    // Names for everything
-    _XkbNamesRec :: struct {
-        keycodes: Atom #align 8;
-        geometry: Atom;
-        symbols: Atom;
-        types: Atom;
-        compat: Atom;
-        vmods: [16] Atom;
-        indicators: [32] Atom;
-        groups: [4] Atom;
-        // keys is an array of (xkb->`max_key_code` + 1) [XkbKeyNameRec] entries
-        keys: XkbKeyNamePtr;
-        // `key_aliases` is an array of `num_key_aliases` [XkbKeyAliasRec] entries
-        key_aliases: XkbKeyAliasPtr;
-        // `radio_groups` is an array of `num_rg` Atoms
-        radio_groups: *Atom;
-        phys_symbols: Atom;
-        // `num_keys` seems to be unused in libX11
-        num_keys: u8;
-        num_key_aliases: u8;
-        num_rg: u16;
-    }
-}
-
 // Names for everything
 XkbNamesRec :: _XkbNamesRec;
 // Names for everything
 XkbNamesPtr :: *_XkbNamesRec;
 _XkbGeometry :: struct {} // Native incomplete type; pointers only.
 XkbGeometryPtr :: *_XkbGeometry;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // Tie it all together into one big keyboard description
-    _XkbDesc :: struct {
-        dpy: *_XDisplay #align 4;
-        flags: u16;
-        device_spec: u16;
-        min_key_code: KeyCode;
-        max_key_code: KeyCode;
-        ctrls: XkbControlsPtr;
-        server: XkbServerMapPtr;
-        map: XkbClientMapPtr;
-        indicators: XkbIndicatorPtr;
-        names: XkbNamesPtr;
-        compat: XkbCompatMapPtr;
-        geom: XkbGeometryPtr;
-    }
-} else {
-    // Tie it all together into one big keyboard description
-    _XkbDesc :: struct {
-        dpy: *_XDisplay #align 8;
-        flags: u16;
-        device_spec: u16;
-        min_key_code: KeyCode;
-        max_key_code: KeyCode;
-        ctrls: XkbControlsPtr;
-        server: XkbServerMapPtr;
-        map: XkbClientMapPtr;
-        indicators: XkbIndicatorPtr;
-        names: XkbNamesPtr;
-        compat: XkbCompatMapPtr;
-        geom: XkbGeometryPtr;
-    }
-}
 
 // Tie it all together into one big keyboard description
 XkbDescRec :: _XkbDesc;
@@ -7549,38 +7986,6 @@ _XkbIndicatorChanges :: struct {
 XkbIndicatorChangesRec :: _XkbIndicatorChanges;
 XkbIndicatorChangesPtr :: *_XkbIndicatorChanges;
 
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    _XkbNameChanges :: struct {
-        changed: u32 #align 4;
-        first_type: u8;
-        num_types: u8;
-        first_lvl: u8;
-        num_lvls: u8;
-        num_aliases: u8;
-        num_rg: u8;
-        first_key: u8;
-        num_keys: u8;
-        changed_vmods: u16;
-        changed_indicators: u32;
-        changed_groups: u8;
-    }
-} else {
-    _XkbNameChanges :: struct {
-        changed: u32 #align 8;
-        first_type: u8;
-        num_types: u8;
-        first_lvl: u8;
-        num_lvls: u8;
-        num_aliases: u8;
-        num_rg: u8;
-        first_key: u8;
-        num_keys: u8;
-        changed_vmods: u16;
-        changed_indicators: u64;
-        changed_groups: u8;
-    }
-}
-
 XkbNameChangesRec :: _XkbNameChanges;
 XkbNameChangesPtr :: *_XkbNameChanges;
 
@@ -7593,54 +7998,8 @@ _XkbCompatChanges :: struct {
 XkbCompatChangesRec :: _XkbCompatChanges;
 XkbCompatChangesPtr :: *_XkbCompatChanges;
 
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    _XkbChanges :: struct {
-        device_spec: u16 #align 4;
-        state_changes: u16;
-        map: XkbMapChangesRec;
-        ctrls: XkbControlsChangesRec;
-        indicators: XkbIndicatorChangesRec;
-        names: XkbNameChangesRec;
-        compat: XkbCompatChangesRec;
-    }
-} else {
-    _XkbChanges :: struct {
-        device_spec: u16 #align 8;
-        state_changes: u16;
-        map: XkbMapChangesRec;
-        ctrls: XkbControlsChangesRec;
-        indicators: XkbIndicatorChangesRec;
-        names: XkbNameChangesRec;
-        compat: XkbCompatChangesRec;
-    }
-}
-
 XkbChangesRec :: _XkbChanges;
 XkbChangesPtr :: *_XkbChanges;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // These data structures are used to construct a keymap from a set of components or to list
-    // components in the server database.
-    _XkbComponentNames :: struct {
-        keymap: *u8 #align 4;
-        keycodes: *u8;
-        types: *u8;
-        compat: *u8;
-        symbols: *u8;
-        geometry: *u8;
-    }
-} else {
-    // These data structures are used to construct a keymap from a set of components or to list
-    // components in the server database.
-    _XkbComponentNames :: struct {
-        keymap: *u8 #align 8;
-        keycodes: *u8;
-        types: *u8;
-        compat: *u8;
-        symbols: *u8;
-        geometry: *u8;
-    }
-}
 
 // These data structures are used to construct a keymap from a set of components or to list
 // components in the server database.
@@ -7649,689 +8008,49 @@ XkbComponentNamesRec :: _XkbComponentNames;
 // components in the server database.
 XkbComponentNamesPtr :: *_XkbComponentNames;
 
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    _XkbComponentName :: struct {
-        flags: u16 #align 4;
-        name: *u8;
-    }
-} else {
-    _XkbComponentName :: struct {
-        flags: u16 #align 8;
-        name: *u8;
-    }
-}
-
 XkbComponentNameRec :: _XkbComponentName;
 XkbComponentNamePtr :: *_XkbComponentName;
 
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    _XkbComponentList :: struct {
-        num_keymaps: s32 #align 4;
-        num_keycodes: s32;
-        num_types: s32;
-        num_compat: s32;
-        num_symbols: s32;
-        num_geometry: s32;
-        keymaps: XkbComponentNamePtr;
-        keycodes: XkbComponentNamePtr;
-        types: XkbComponentNamePtr;
-        compat: XkbComponentNamePtr;
-        symbols: XkbComponentNamePtr;
-        geometry: XkbComponentNamePtr;
-    }
-} else {
-    _XkbComponentList :: struct {
-        num_keymaps: s32 #align 8;
-        num_keycodes: s32;
-        num_types: s32;
-        num_compat: s32;
-        num_symbols: s32;
-        num_geometry: s32;
-        keymaps: XkbComponentNamePtr;
-        keycodes: XkbComponentNamePtr;
-        types: XkbComponentNamePtr;
-        compat: XkbComponentNamePtr;
-        symbols: XkbComponentNamePtr;
-        geometry: XkbComponentNamePtr;
-    }
-}
-
 XkbComponentListRec :: _XkbComponentList;
 XkbComponentListPtr :: *_XkbComponentList;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // The following data structures describe and track changes to a non-keyboard extension device
-    _XkbDeviceLedInfo :: struct {
-        led_class: u16 #align 4;
-        led_id: u16;
-        phys_indicators: u32;
-        maps_present: u32;
-        names_present: u32;
-        state: u32;
-        names: [32] Atom;
-        maps: [32] XkbIndicatorMapRec;
-    }
-} else {
-    // The following data structures describe and track changes to a non-keyboard extension device
-    _XkbDeviceLedInfo :: struct {
-        led_class: u16 #align 8;
-        led_id: u16;
-        phys_indicators: u32;
-        maps_present: u32;
-        names_present: u32;
-        state: u32;
-        names: [32] Atom;
-        maps: [32] XkbIndicatorMapRec;
-    }
-}
 
 // The following data structures describe and track changes to a non-keyboard extension device
 XkbDeviceLedInfoRec :: _XkbDeviceLedInfo;
 // The following data structures describe and track changes to a non-keyboard extension device
 XkbDeviceLedInfoPtr :: *_XkbDeviceLedInfo;
 
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    _XkbDeviceInfo :: struct {
-        name: *u8 #align 4;
-        type: Atom;
-        device_spec: u16;
-        has_own_state: s32;
-        supported: u16;
-        unsupported: u16;
-        // `btn_acts` is an array of `num_btn` [XkbAction] entries
-        num_btns: u16;
-        btn_acts: *XkbAction;
-        sz_leds: u16;
-        num_leds: u16;
-        dflt_kbd_fb: u16;
-        dflt_led_fb: u16;
-        // leds is an array of [XkbDeviceLedInfoRec] in which `sz_leds` entries are allocated and
-        // `num_leds` entries are used
-        leds: XkbDeviceLedInfoPtr;
-    }
-} else {
-    _XkbDeviceInfo :: struct {
-        name: *u8 #align 8;
-        type: Atom;
-        device_spec: u16;
-        has_own_state: s32;
-        supported: u16;
-        unsupported: u16;
-        // `btn_acts` is an array of `num_btn` [XkbAction] entries
-        num_btns: u16;
-        btn_acts: *XkbAction;
-        sz_leds: u16;
-        num_leds: u16;
-        dflt_kbd_fb: u16;
-        dflt_led_fb: u16;
-        // leds is an array of [XkbDeviceLedInfoRec] in which `sz_leds` entries are allocated and
-        // `num_leds` entries are used
-        leds: XkbDeviceLedInfoPtr;
-    }
-}
-
 XkbDeviceInfoRec :: _XkbDeviceInfo;
 XkbDeviceInfoPtr :: *_XkbDeviceInfo;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    _XkbDeviceLedChanges :: struct {
-        led_class: u16 #align 4;
-        led_id: u16;
-        defined: u32; // names or maps changed
-        next: *_XkbDeviceLedChanges;
-    }
-} else {
-    _XkbDeviceLedChanges :: struct {
-        led_class: u16 #align 8;
-        led_id: u16;
-        defined: u32; // names or maps changed
-        next: *_XkbDeviceLedChanges;
-    }
-}
 
 XkbDeviceLedChangesRec :: _XkbDeviceLedChanges;
 XkbDeviceLedChangesPtr :: *_XkbDeviceLedChanges;
 
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    _XkbDeviceChanges :: struct {
-        changed: u32 #align 4;
-        first_btn: u16;
-        num_btns: u16;
-        leds: XkbDeviceLedChangesRec;
-    }
-} else {
-    _XkbDeviceChanges :: struct {
-        changed: u32 #align 8;
-        first_btn: u16;
-        num_btns: u16;
-        leds: XkbDeviceLedChangesRec;
-    }
-}
-
 XkbDeviceChangesRec :: _XkbDeviceChanges;
 XkbDeviceChangesPtr :: *_XkbDeviceChanges;
 
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    _XkbAnyEvent :: struct {
-        type: s32 #align 4; // [XkbAnyEvent]
-        serial: u32; // # of last req processed by server
-        send_event: s32; // is this from a SendEvent request?
-        display: *Display; // Display the event was read from
-        time: Time; // milliseconds
-        xkb_type: s32; // XKB event minor code
-        device: u32; // device ID
-    }
-} else {
-    _XkbAnyEvent :: struct {
-        type: s32 #align 8; // [XkbAnyEvent]
-        serial: u64; // # of last req processed by server
-        send_event: s32; // is this from a SendEvent request?
-        display: *Display; // Display the event was read from
-        time: Time; // milliseconds
-        xkb_type: s32; // XKB event minor code
-        device: u32; // device ID
-    }
-}
-
 XkbAnyEvent :: _XkbAnyEvent;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    _XkbNewKeyboardNotify :: struct {
-        type: s32 #align 4; // [XkbAnyEvent]
-        serial: u32; // of last req processed by server
-        send_event: s32; // is this from a SendEvent request?
-        display: *Display; // Display the event was read from
-        time: Time; // milliseconds
-        xkb_type: s32; // [XkbNewKeyboardNotify]
-        device: s32; // device ID
-        old_device: s32; // device ID of previous keyboard
-        min_key_code: s32; // minimum key code
-        max_key_code: s32; // maximum key code
-        old_min_key_code: s32; // min key code of previous kbd
-        old_max_key_code: s32; // max key code of previous kbd
-        changed: u32; // changed aspects of the keyboard
-        req_major: u8; // major and minor opcode of req
-        req_minor: u8; // that caused change, if applicable
-    }
-} else {
-    _XkbNewKeyboardNotify :: struct {
-        type: s32 #align 8; // [XkbAnyEvent]
-        serial: u64; // of last req processed by server
-        send_event: s32; // is this from a SendEvent request?
-        display: *Display; // Display the event was read from
-        time: Time; // milliseconds
-        xkb_type: s32; // [XkbNewKeyboardNotify]
-        device: s32; // device ID
-        old_device: s32; // device ID of previous keyboard
-        min_key_code: s32; // minimum key code
-        max_key_code: s32; // maximum key code
-        old_min_key_code: s32; // min key code of previous kbd
-        old_max_key_code: s32; // max key code of previous kbd
-        changed: u32; // changed aspects of the keyboard
-        req_major: u8; // major and minor opcode of req
-        req_minor: u8; // that caused change, if applicable
-    }
-}
 
 XkbNewKeyboardNotifyEvent :: _XkbNewKeyboardNotify;
 
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    _XkbMapNotifyEvent :: struct {
-        type: s32 #align 4; // [XkbAnyEvent]
-        serial: u32; // of last req processed by server
-        send_event: s32; // is this from a SendEvent request
-        display: *Display; // Display the event was read from
-        time: Time; // milliseconds
-        xkb_type: s32; // [XkbMapNotify]
-        device: s32; // device ID
-        changed: u32; // fields which have been changed
-        flags: u32; // reserved
-        first_type: s32; // first changed key type
-        num_types: s32; // number of changed key types
-        min_key_code: KeyCode;
-        max_key_code: KeyCode;
-        first_key_sym: KeyCode;
-        first_key_act: KeyCode;
-        first_key_behavior: KeyCode;
-        first_key_explicit: KeyCode;
-        first_modmap_key: KeyCode;
-        first_vmodmap_key: KeyCode;
-        num_key_syms: s32;
-        num_key_acts: s32;
-        num_key_behaviors: s32;
-        num_key_explicit: s32;
-        num_modmap_keys: s32;
-        num_vmodmap_keys: s32;
-        vmods: u32; // mask of changed virtual mods
-    }
-} else {
-    _XkbMapNotifyEvent :: struct {
-        type: s32 #align 8; // [XkbAnyEvent]
-        serial: u64; // of last req processed by server
-        send_event: s32; // is this from a SendEvent request
-        display: *Display; // Display the event was read from
-        time: Time; // milliseconds
-        xkb_type: s32; // [XkbMapNotify]
-        device: s32; // device ID
-        changed: u32; // fields which have been changed
-        flags: u32; // reserved
-        first_type: s32; // first changed key type
-        num_types: s32; // number of changed key types
-        min_key_code: KeyCode;
-        max_key_code: KeyCode;
-        first_key_sym: KeyCode;
-        first_key_act: KeyCode;
-        first_key_behavior: KeyCode;
-        first_key_explicit: KeyCode;
-        first_modmap_key: KeyCode;
-        first_vmodmap_key: KeyCode;
-        num_key_syms: s32;
-        num_key_acts: s32;
-        num_key_behaviors: s32;
-        num_key_explicit: s32;
-        num_modmap_keys: s32;
-        num_vmodmap_keys: s32;
-        vmods: u32; // mask of changed virtual mods
-    }
-}
-
 XkbMapNotifyEvent :: _XkbMapNotifyEvent;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    _XkbStateNotifyEvent :: struct {
-        type: s32 #align 4; // [XkbAnyEvent]
-        serial: u32; // # of last req processed by server
-        send_event: s32; // is this from a SendEvent request?
-        display: *Display; // Display the event was read from
-        time: Time; // milliseconds
-        xkb_type: s32; // [XkbStateNotify]
-        device: s32; // device ID
-        changed: u32; // mask of changed state components
-        group: s32; // keyboard group
-        base_group: s32; // base keyboard group
-        latched_group: s32; // latched keyboard group
-        locked_group: s32; // locked keyboard group
-        mods: u32; // modifier state
-        base_mods: u32; // base modifier state
-        latched_mods: u32; // latched modifiers
-        locked_mods: u32; // locked modifiers
-        compat_state: s32; // compatibility state
-        grab_mods: u8; // mods used for grabs
-        compat_grab_mods: u8; // grab mods for non-XKB clients
-        lookup_mods: u8; // mods sent to clients
-        compat_lookup_mods: u8; // mods sent to non-XKB clients
-        ptr_buttons: s32; // pointer button state
-        keycode: KeyCode; // keycode that caused the change
-        event_type: u8; // [KeyPress] or [KeyRelease]
-        req_major: u8; // Major opcode of request
-        req_minor: u8; // Minor opcode of request
-    }
-} else {
-    _XkbStateNotifyEvent :: struct {
-        type: s32 #align 8; // [XkbAnyEvent]
-        serial: u64; // # of last req processed by server
-        send_event: s32; // is this from a SendEvent request?
-        display: *Display; // Display the event was read from
-        time: Time; // milliseconds
-        xkb_type: s32; // [XkbStateNotify]
-        device: s32; // device ID
-        changed: u32; // mask of changed state components
-        group: s32; // keyboard group
-        base_group: s32; // base keyboard group
-        latched_group: s32; // latched keyboard group
-        locked_group: s32; // locked keyboard group
-        mods: u32; // modifier state
-        base_mods: u32; // base modifier state
-        latched_mods: u32; // latched modifiers
-        locked_mods: u32; // locked modifiers
-        compat_state: s32; // compatibility state
-        grab_mods: u8; // mods used for grabs
-        compat_grab_mods: u8; // grab mods for non-XKB clients
-        lookup_mods: u8; // mods sent to clients
-        compat_lookup_mods: u8; // mods sent to non-XKB clients
-        ptr_buttons: s32; // pointer button state
-        keycode: KeyCode; // keycode that caused the change
-        event_type: u8; // [KeyPress] or [KeyRelease]
-        req_major: u8; // Major opcode of request
-        req_minor: u8; // Minor opcode of request
-    }
-}
 
 XkbStateNotifyEvent :: _XkbStateNotifyEvent;
 
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    _XkbControlsNotify :: struct {
-        type: s32 #align 4; // [XkbAnyEvent]
-        serial: u32; // of last req processed by server
-        send_event: s32; // is this from a SendEvent request?
-        display: *Display; // Display the event was read from
-        time: Time; // milliseconds
-        xkb_type: s32; // [XkbControlsNotify]
-        device: s32; // device ID
-        changed_ctrls: u32; // controls with changed sub-values
-        enabled_ctrls: u32; // controls currently enabled
-        enabled_ctrl_changes: u32; // controls just {en,dis}abled
-        num_groups: s32; // total groups on keyboard
-        keycode: KeyCode; // key that caused change or 0
-        event_type: u8; // type of event that caused change
-        req_major: u8; // if keycode==0, major and minor
-        req_minor: u8; // opcode of req that caused change
-    }
-} else {
-    _XkbControlsNotify :: struct {
-        type: s32 #align 8; // [XkbAnyEvent]
-        serial: u64; // of last req processed by server
-        send_event: s32; // is this from a SendEvent request?
-        display: *Display; // Display the event was read from
-        time: Time; // milliseconds
-        xkb_type: s32; // [XkbControlsNotify]
-        device: s32; // device ID
-        changed_ctrls: u32; // controls with changed sub-values
-        enabled_ctrls: u32; // controls currently enabled
-        enabled_ctrl_changes: u32; // controls just {en,dis}abled
-        num_groups: s32; // total groups on keyboard
-        keycode: KeyCode; // key that caused change or 0
-        event_type: u8; // type of event that caused change
-        req_major: u8; // if keycode==0, major and minor
-        req_minor: u8; // opcode of req that caused change
-    }
-}
-
 XkbControlsNotifyEvent :: _XkbControlsNotify;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    _XkbIndicatorNotify :: struct {
-        type: s32 #align 4; // [XkbAnyEvent]
-        serial: u32; // of last req processed by server
-        send_event: s32; // is this from a SendEvent request?
-        display: *Display; // Display the event was read from
-        time: Time; // milliseconds
-        xkb_type: s32; // XkbIndicatorNotify
-        device: s32; // device ID
-        changed: u32; // indicators with new state or map
-        state: u32; // current state of all indicators
-    }
-} else {
-    _XkbIndicatorNotify :: struct {
-        type: s32 #align 8; // [XkbAnyEvent]
-        serial: u64; // of last req processed by server
-        send_event: s32; // is this from a SendEvent request?
-        display: *Display; // Display the event was read from
-        time: Time; // milliseconds
-        xkb_type: s32; // XkbIndicatorNotify
-        device: s32; // device ID
-        changed: u32; // indicators with new state or map
-        state: u32; // current state of all indicators
-    }
-}
 
 XkbIndicatorNotifyEvent :: _XkbIndicatorNotify;
 
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    _XkbNamesNotify :: struct {
-        type: s32 #align 4; // [XkbAnyEvent]
-        serial: u32; // of last req processed by server
-        send_event: s32; // is this from a SendEvent request?
-        display: *Display; // Display the event was read from
-        time: Time; // milliseconds
-        xkb_type: s32; // [XkbNamesNotify]
-        device: s32; // device ID
-        changed: u32; // names that have changed
-        first_type: s32; // first key type with new name
-        num_types: s32; // number of key types with new names
-        first_lvl: s32; // first key type new new level names
-        num_lvls: s32; // # of key types w/new level names
-        num_aliases: s32; // total number of key aliases
-        num_radio_groups: s32; // total number of radio groups
-        changed_vmods: u32; // virtual modifiers with new names
-        changed_groups: u32; // groups with new names
-        changed_indicators: u32; // indicators with new names
-        first_key: s32; // first key with new name
-        num_keys: s32; // number of keys with new names
-    }
-} else {
-    _XkbNamesNotify :: struct {
-        type: s32 #align 8; // [XkbAnyEvent]
-        serial: u64; // of last req processed by server
-        send_event: s32; // is this from a SendEvent request?
-        display: *Display; // Display the event was read from
-        time: Time; // milliseconds
-        xkb_type: s32; // [XkbNamesNotify]
-        device: s32; // device ID
-        changed: u32; // names that have changed
-        first_type: s32; // first key type with new name
-        num_types: s32; // number of key types with new names
-        first_lvl: s32; // first key type new new level names
-        num_lvls: s32; // # of key types w/new level names
-        num_aliases: s32; // total number of key aliases
-        num_radio_groups: s32; // total number of radio groups
-        changed_vmods: u32; // virtual modifiers with new names
-        changed_groups: u32; // groups with new names
-        changed_indicators: u32; // indicators with new names
-        first_key: s32; // first key with new name
-        num_keys: s32; // number of keys with new names
-    }
-}
-
 XkbNamesNotifyEvent :: _XkbNamesNotify;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    _XkbCompatMapNotify :: struct {
-        type: s32 #align 4; // [XkbAnyEvent]
-        serial: u32; // of last req processed by server
-        send_event: s32; // is this from a SendEvent request?
-        display: *Display; // Display the event was read from
-        time: Time; // milliseconds
-        xkb_type: s32; // [XkbCompatMapNotify]
-        device: s32; // device ID
-        changed_groups: u32; // groups with new compat maps
-        first_si: s32; // first new symbol interp
-        num_si: s32; // number of new symbol interps
-        num_total_si: s32; // total # of symbol interps
-    }
-} else {
-    _XkbCompatMapNotify :: struct {
-        type: s32 #align 8; // [XkbAnyEvent]
-        serial: u64; // of last req processed by server
-        send_event: s32; // is this from a SendEvent request?
-        display: *Display; // Display the event was read from
-        time: Time; // milliseconds
-        xkb_type: s32; // [XkbCompatMapNotify]
-        device: s32; // device ID
-        changed_groups: u32; // groups with new compat maps
-        first_si: s32; // first new symbol interp
-        num_si: s32; // number of new symbol interps
-        num_total_si: s32; // total # of symbol interps
-    }
-}
 
 XkbCompatMapNotifyEvent :: _XkbCompatMapNotify;
 
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    _XkbBellNotify :: struct {
-        type: s32 #align 4; // [XkbAnyEvent]
-        serial: u32; // of last req processed by server
-        send_event: s32; // is this from a SendEvent request?
-        display: *Display; // Display the event was read from
-        time: Time; // milliseconds
-        xkb_type: s32; // [XkbBellNotify]
-        device: s32; // device ID
-        percent: s32; // requested volume as a % of maximum
-        pitch: s32; // requested pitch in Hz
-        duration: s32; // requested duration in useconds
-        bell_class: s32; // (input extension) feedback class
-        bell_id: s32; // (input extension) ID of feedback
-        name: Atom; // "name" of requested bell
-        window: Window; // window associated with event
-        event_only: s32; // "event only" requested
-    }
-} else {
-    _XkbBellNotify :: struct {
-        type: s32 #align 8; // [XkbAnyEvent]
-        serial: u64; // of last req processed by server
-        send_event: s32; // is this from a SendEvent request?
-        display: *Display; // Display the event was read from
-        time: Time; // milliseconds
-        xkb_type: s32; // [XkbBellNotify]
-        device: s32; // device ID
-        percent: s32; // requested volume as a % of maximum
-        pitch: s32; // requested pitch in Hz
-        duration: s32; // requested duration in useconds
-        bell_class: s32; // (input extension) feedback class
-        bell_id: s32; // (input extension) ID of feedback
-        name: Atom; // "name" of requested bell
-        window: Window; // window associated with event
-        event_only: s32; // "event only" requested
-    }
-}
-
 XkbBellNotifyEvent :: _XkbBellNotify;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    _XkbActionMessage :: struct {
-        type: s32 #align 4; // [XkbAnyEvent]
-        serial: u32; // of last req processed by server
-        send_event: s32; // is this from a SendEvent request?
-        display: *Display; // Display the event was read from
-        time: Time; // milliseconds
-        xkb_type: s32; // [XkbActionMessage]
-        device: s32; // device ID
-        keycode: KeyCode; // key that generated the event
-        press: s32; // true if act caused by key press
-        key_event_follows: s32; // true if key event also generated
-        group: s32; // effective group
-        mods: u32; // effective mods
-        message: [7] u8;
-    }
-} else {
-    _XkbActionMessage :: struct {
-        type: s32 #align 8; // [XkbAnyEvent]
-        serial: u64; // of last req processed by server
-        send_event: s32; // is this from a SendEvent request?
-        display: *Display; // Display the event was read from
-        time: Time; // milliseconds
-        xkb_type: s32; // [XkbActionMessage]
-        device: s32; // device ID
-        keycode: KeyCode; // key that generated the event
-        press: s32; // true if act caused by key press
-        key_event_follows: s32; // true if key event also generated
-        group: s32; // effective group
-        mods: u32; // effective mods
-        message: [7] u8;
-    }
-}
 
 XkbActionMessageEvent :: _XkbActionMessage;
 
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    _XkbAccessXNotify :: struct {
-        type: s32 #align 4; // [XkbAnyEvent]
-        serial: u32; // of last req processed by server
-        send_event: s32; // is this from a SendEvent request?
-        display: *Display; // Display the event was read from
-        time: Time; // milliseconds
-        xkb_type: s32; // [XkbAccessXNotify]
-        device: s32; // device ID
-        detail: s32; // `XkbAXN_*`
-        keycode: s32; // key of event
-        sk_delay: s32; // current slow keys delay
-        debounce_delay: s32; // current debounce delay
-    }
-} else {
-    _XkbAccessXNotify :: struct {
-        type: s32 #align 8; // [XkbAnyEvent]
-        serial: u64; // of last req processed by server
-        send_event: s32; // is this from a SendEvent request?
-        display: *Display; // Display the event was read from
-        time: Time; // milliseconds
-        xkb_type: s32; // [XkbAccessXNotify]
-        device: s32; // device ID
-        detail: s32; // `XkbAXN_*`
-        keycode: s32; // key of event
-        sk_delay: s32; // current slow keys delay
-        debounce_delay: s32; // current debounce delay
-    }
-}
-
 XkbAccessXNotifyEvent :: _XkbAccessXNotify;
 
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    _XkbExtensionDeviceNotify :: struct {
-        type: s32 #align 4; // [XkbAnyEvent]
-        serial: u32; // of last req processed by server
-        send_event: s32; // is this from a SendEvent request?
-        display: *Display; // Display the event was read from
-        time: Time; // milliseconds
-        xkb_type: s32; // [XkbExtensionDeviceNotify]
-        device: s32; // device ID
-        reason: u32; // reason for the event
-        supported: u32; // mask of supported features
-        unsupported: u32; // mask of unsupported features
-        first_btn: s32; // first button that changed
-        num_btns: s32; // range of buttons changed
-        leds_defined: u32; // indicators with names or maps
-        led_state: u32; // current state of the indicators
-        led_class: s32; // feedback class for led changes
-        led_id: s32; // feedback id for led changes
-    }
-} else {
-    _XkbExtensionDeviceNotify :: struct {
-        type: s32 #align 8; // [XkbAnyEvent]
-        serial: u64; // of last req processed by server
-        send_event: s32; // is this from a SendEvent request?
-        display: *Display; // Display the event was read from
-        time: Time; // milliseconds
-        xkb_type: s32; // [XkbExtensionDeviceNotify]
-        device: s32; // device ID
-        reason: u32; // reason for the event
-        supported: u32; // mask of supported features
-        unsupported: u32; // mask of unsupported features
-        first_btn: s32; // first button that changed
-        num_btns: s32; // range of buttons changed
-        leds_defined: u32; // indicators with names or maps
-        led_state: u32; // current state of the indicators
-        led_class: s32; // feedback class for led changes
-        led_id: s32; // feedback id for led changes
-    }
-}
-
 XkbExtensionDeviceNotifyEvent :: _XkbExtensionDeviceNotify;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    _XkbEvent :: union {
-        type: s32 #align 4;
-        any: XkbAnyEvent;
-        new_kbd: XkbNewKeyboardNotifyEvent;
-        map: XkbMapNotifyEvent;
-        state: XkbStateNotifyEvent;
-        ctrls: XkbControlsNotifyEvent;
-        indicators: XkbIndicatorNotifyEvent;
-        names: XkbNamesNotifyEvent;
-        compat: XkbCompatMapNotifyEvent;
-        bell: XkbBellNotifyEvent;
-        message: XkbActionMessageEvent;
-        accessx: XkbAccessXNotifyEvent;
-        device: XkbExtensionDeviceNotifyEvent;
-        core: XEvent;
-    }
-} else {
-    _XkbEvent :: union {
-        type: s32 #align 8;
-        any: XkbAnyEvent;
-        new_kbd: XkbNewKeyboardNotifyEvent;
-        map: XkbMapNotifyEvent;
-        state: XkbStateNotifyEvent;
-        ctrls: XkbControlsNotifyEvent;
-        indicators: XkbIndicatorNotifyEvent;
-        names: XkbNamesNotifyEvent;
-        compat: XkbCompatMapNotifyEvent;
-        bell: XkbBellNotifyEvent;
-        message: XkbActionMessageEvent;
-        accessx: XkbAccessXNotifyEvent;
-        device: XkbExtensionDeviceNotifyEvent;
-        core: XEvent;
-    }
-}
 
 XkbEvent :: _XkbEvent;
 _XkbKbdDpyState :: struct {} // Native incomplete type; pointers only.
@@ -8364,26 +8083,10 @@ XkbBell :: (unknown0: *Display, unknown1: Window, unknown2: s32, unknown3: Atom)
 XkbForceBell :: (unknown0: *Display, unknown1: s32) -> s32 #c_call #foreign libX11;
 XkbBellEvent :: (unknown0: *Display, unknown1: Window, unknown2: s32, unknown3: Atom) -> s32 #c_call #foreign libX11;
 XkbSelectEvents :: (unknown0: *Display, unknown1: u32, unknown2: u32, unknown3: u32) -> s32 #c_call #foreign libX11;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    XkbSelectEventDetails :: (unknown0: *Display, unknown1: u32, unknown2: u32, unknown3: u32, unknown4: u32) -> s32 #c_call #foreign libX11;
-} else {
-    XkbSelectEventDetails :: (unknown0: *Display, unknown1: u32, unknown2: u32, unknown3: u64, unknown4: u64) -> s32 #c_call #foreign libX11;
-}
-
 XkbNoteMapChanges :: (unknown0: XkbMapChangesPtr, unknown1: *XkbMapNotifyEvent, unknown2: u32) -> void #c_call #foreign libX11;
 XkbNoteNameChanges :: (unknown0: XkbNameChangesPtr, unknown1: *XkbNamesNotifyEvent, unknown2: u32) -> void #c_call #foreign libX11;
 XkbGetIndicatorState :: (unknown0: *Display, unknown1: u32, unknown2: *u32) -> s32 #c_call #foreign libX11;
 XkbGetDeviceIndicatorState :: (unknown0: *Display, unknown1: u32, unknown2: u32, unknown3: u32, unknown4: *u32) -> s32 #c_call #foreign libX11;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    XkbGetIndicatorMap :: (unknown0: *Display, unknown1: u32, unknown2: XkbDescPtr) -> s32 #c_call #foreign libX11;
-    XkbSetIndicatorMap :: (unknown0: *Display, unknown1: u32, unknown2: XkbDescPtr) -> s32 #c_call #foreign libX11;
-} else {
-    XkbGetIndicatorMap :: (unknown0: *Display, unknown1: u64, unknown2: XkbDescPtr) -> s32 #c_call #foreign libX11;
-    XkbSetIndicatorMap :: (unknown0: *Display, unknown1: u64, unknown2: XkbDescPtr) -> s32 #c_call #foreign libX11;
-}
-
 XkbGetNamedIndicator :: (unknown0: *Display, unknown1: Atom, unknown2: *s32, unknown3: *s32, unknown4: XkbIndicatorMapPtr, unknown5: *s32) -> s32 #c_call #foreign libX11;
 XkbGetNamedDeviceIndicator :: (unknown0: *Display, unknown1: u32, unknown2: u32, unknown3: u32, unknown4: Atom, unknown5: *s32, unknown6: *s32, unknown7: XkbIndicatorMapPtr, unknown8: *s32) -> s32 #c_call #foreign libX11;
 XkbSetNamedIndicator :: (unknown0: *Display, unknown1: Atom, unknown2: s32, unknown3: s32, unknown4: s32, unknown5: XkbIndicatorMapPtr) -> s32 #c_call #foreign libX11;
@@ -8420,15 +8123,6 @@ XkbGetKeyModifierMap :: (unknown0: *Display, unknown1: u32, unknown2: u32, unkno
 XkbGetKeyVirtualModMap :: (unknown0: *Display, unknown1: u32, unknown2: u32, unknown3: XkbDescPtr) -> s32 #c_call #foreign libX11;
 XkbAllocControls :: (unknown0: XkbDescPtr, unknown1: u32) -> s32 #c_call #foreign libX11;
 XkbFreeControls :: (unknown0: XkbDescPtr, unknown1: u32, unknown2: s32) -> void #c_call #foreign libX11;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    XkbGetControls :: (unknown0: *Display, unknown1: u32, unknown2: XkbDescPtr) -> s32 #c_call #foreign libX11;
-    XkbSetControls :: (unknown0: *Display, unknown1: u32, unknown2: XkbDescPtr) -> s32 #c_call #foreign libX11;
-} else {
-    XkbGetControls :: (unknown0: *Display, unknown1: u64, unknown2: XkbDescPtr) -> s32 #c_call #foreign libX11;
-    XkbSetControls :: (unknown0: *Display, unknown1: u64, unknown2: XkbDescPtr) -> s32 #c_call #foreign libX11;
-}
-
 XkbNoteControlsChanges :: (unknown0: XkbControlsChangesPtr, unknown1: *XkbControlsNotifyEvent, unknown2: u32) -> void #c_call #foreign libX11;
 XkbAllocCompatMap :: (unknown0: XkbDescPtr, unknown1: u32, unknown2: u32) -> s32 #c_call #foreign libX11;
 XkbFreeCompatMap :: (unknown0: XkbDescPtr, unknown1: u32, unknown2: s32) -> void #c_call #foreign libX11;
@@ -8497,13 +8191,6 @@ glXChooseVisual :: (dpy: *Display, screen: s32, attribList: *s32) -> *XVisualInf
 glXCreateContext :: (dpy: *Display, vis: *XVisualInfo, shareList: GLXContext, direct: s32) -> GLXContext #c_call #foreign glx;
 glXDestroyContext :: (dpy: *Display, ctx: GLXContext) -> void #c_call #foreign glx;
 glXMakeCurrent :: (dpy: *Display, drawable: GLXDrawable, ctx: GLXContext) -> s32 #c_call #foreign glx;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    glXCopyContext :: (dpy: *Display, src: GLXContext, dst: GLXContext, mask: u32) -> void #c_call #foreign glx;
-} else {
-    glXCopyContext :: (dpy: *Display, src: GLXContext, dst: GLXContext, mask: u64) -> void #c_call #foreign glx;
-}
-
 glXSwapBuffers :: (dpy: *Display, drawable: GLXDrawable) -> void #c_call #foreign glx;
 glXCreateGLXPixmap :: (dpy: *Display, visual: *XVisualInfo, pixmap: Pixmap) -> GLXPixmap #c_call #foreign glx;
 glXDestroyGLXPixmap :: (dpy: *Display, pixmap: GLXPixmap) -> void #c_call #foreign glx;
@@ -8538,43 +8225,10 @@ glXCreateNewContext :: (dpy: *Display, config: GLXFBConfig, renderType: s32, sha
 glXMakeContextCurrent :: (dpy: *Display, draw: GLXDrawable, read: GLXDrawable, ctx: GLXContext) -> s32 #c_call #foreign glx;
 glXGetCurrentReadDrawable :: () -> GLXDrawable #c_call #foreign glx;
 glXQueryContext :: (dpy: *Display, ctx: GLXContext, attribute: s32, value: *s32) -> s32 #c_call #foreign glx;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    glXSelectEvent :: (dpy: *Display, drawable: GLXDrawable, mask: u32) -> void #c_call #foreign glx;
-    glXGetSelectedEvent :: (dpy: *Display, drawable: GLXDrawable, mask: *u32) -> void #c_call #foreign glx;
-} else {
-    glXSelectEvent :: (dpy: *Display, drawable: GLXDrawable, mask: u64) -> void #c_call #foreign glx;
-    glXGetSelectedEvent :: (dpy: *Display, drawable: GLXDrawable, mask: *u64) -> void #c_call #foreign glx;
-}
-
 __GLXextFuncPtr :: #type () -> void #c_call;
 glXGetProcAddressARB :: (unknown0: *GLubyte) -> __GLXextFuncPtr #c_call #foreign glx;
 // GLX 1.4 and later
 glXGetProcAddress :: (procname: *GLubyte) -> (() -> void #c_call) #c_call #foreign glx;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    GLXStereoNotifyEventEXT :: struct {
-        type: s32 #align 4;
-        serial: u32;
-        send_event: s32;
-        display: *Display;
-        extension: s32;
-        evtype: s32;
-        window: GLXDrawable;
-        stereo_tree: s32;
-    }
-} else {
-    GLXStereoNotifyEventEXT :: struct {
-        type: s32 #align 8;
-        serial: u64;
-        send_event: s32;
-        display: *Display;
-        extension: s32;
-        evtype: s32;
-        window: GLXDrawable;
-        stereo_tree: s32;
-    }
-}
 
 GLXVideoCaptureDeviceNV :: XID;
 GLXVideoDeviceNV :: u32;
@@ -8623,25 +8277,6 @@ glXEndFrameTrackingMESA :: (dpy: *Display, drawable: GLXDrawable) -> s32 #c_call
 glXQueryFrameTrackingMESA :: (dpy: *Display, drawable: GLXDrawable, swapCount: *s64, missedFrames: *s64, lastMissedUsage: *float32) -> s32 #c_call #foreign glx;
 
 #if ARCHITECTURE == .X86 {
-    // - Should these go here, or in another header?
-    //
-    // - GLX Events
-    GLXPbufferClobberEvent :: struct {
-        event_type: s32 #align 4; // [GLX_DAMAGED] or [GLX_SAVED]
-        draw_type: s32; // [GLX_WINDOW] or [GLX_PBUFFER]
-        serial: u32; // # of last request processed by server
-        send_event: s32; // true if this came for SendEvent request
-        display: *Display; // display the event was read from
-        drawable: GLXDrawable; // XID of Drawable
-        buffer_mask: u32; // mask indicating which buffers are affected
-        aux_buffer: u32; // which aux buffer was affected
-        x: s32;
-        y: s32;
-        width: s32;
-        height: s32;
-        count: s32; // if nonzero, at least this many more
-    }
-
     GLXBufferSwapComplete :: struct {
         type: s32 #align 4;
         serial: u32; // # of last request processed by server
@@ -8660,25 +8295,6 @@ glXQueryFrameTrackingMESA :: (dpy: *Display, drawable: GLXDrawable, swapCount: *
         pad: [24] s32;
     }
 } else #if ARCHITECTURE == .ARM {
-    // - Should these go here, or in another header?
-    //
-    // - GLX Events
-    GLXPbufferClobberEvent :: struct {
-        event_type: s32 #align 4; // [GLX_DAMAGED] or [GLX_SAVED]
-        draw_type: s32; // [GLX_WINDOW] or [GLX_PBUFFER]
-        serial: u32; // # of last request processed by server
-        send_event: s32; // true if this came for SendEvent request
-        display: *Display; // display the event was read from
-        drawable: GLXDrawable; // XID of Drawable
-        buffer_mask: u32; // mask indicating which buffers are affected
-        aux_buffer: u32; // which aux buffer was affected
-        x: s32;
-        y: s32;
-        width: s32;
-        height: s32;
-        count: s32; // if nonzero, at least this many more
-    }
-
     GLXBufferSwapComplete :: struct {
         type: s32 #align 8;
         serial: u32; // # of last request processed by server
@@ -8697,25 +8313,6 @@ glXQueryFrameTrackingMESA :: (dpy: *Display, drawable: GLXDrawable, swapCount: *
         pad: [24] s32;
     }
 } else {
-    // - Should these go here, or in another header?
-    //
-    // - GLX Events
-    GLXPbufferClobberEvent :: struct {
-        event_type: s32 #align 8; // [GLX_DAMAGED] or [GLX_SAVED]
-        draw_type: s32; // [GLX_WINDOW] or [GLX_PBUFFER]
-        serial: u64; // # of last request processed by server
-        send_event: s32; // true if this came for SendEvent request
-        display: *Display; // display the event was read from
-        drawable: GLXDrawable; // XID of Drawable
-        buffer_mask: u32; // mask indicating which buffers are affected
-        aux_buffer: u32; // which aux buffer was affected
-        x: s32;
-        y: s32;
-        width: s32;
-        height: s32;
-        count: s32; // if nonzero, at least this many more
-    }
-
     GLXBufferSwapComplete :: struct {
         type: s32 #align 8;
         serial: u64; // # of last request processed by server
@@ -8759,24 +8356,6 @@ DefaultVisual :: inline (dpy: *Display, scr: s32) -> *Visual {
 
 DefaultGC :: inline (dpy: *Display, scr: s32) -> GC {
     return ScreenOfDisplay(dpy, scr).default_gc;
-}
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    BlackPixel :: inline (dpy: *Display, scr: s32) -> u32 {
-        return ScreenOfDisplay(dpy, scr).black_pixel;
-    }
-
-    WhitePixel :: inline (dpy: *Display, scr: s32) -> u32 {
-        return ScreenOfDisplay(dpy, scr).white_pixel;
-    }
-} else {
-    BlackPixel :: inline (dpy: *Display, scr: s32) -> u64 {
-        return ScreenOfDisplay(dpy, scr).black_pixel;
-    }
-
-    WhitePixel :: inline (dpy: *Display, scr: s32) -> u64 {
-        return ScreenOfDisplay(dpy, scr).white_pixel;
-    }
 }
 
 QLength :: inline (dpy: *Display) -> s32 {
@@ -8853,24 +8432,6 @@ BitmapPad :: inline (dpy: *Display) -> s32 {
 
 ImageByteOrder :: inline (dpy: *Display) -> s32 {
     return (cast(_XPrivDisplay) dpy).byte_order;
-}
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    NextRequest :: inline (dpy: *Display) -> u32 {
-        return cast(u32) ((cast(_XPrivDisplay) dpy).request + 1);
-    }
-
-    LastKnownRequestProcessed :: inline (dpy: *Display) -> u32 {
-        return (cast(_XPrivDisplay) dpy).last_request_read;
-    }
-} else {
-    NextRequest :: inline (dpy: *Display) -> u64 {
-        return cast(u64) ((cast(_XPrivDisplay) dpy).request + 1);
-    }
-
-    LastKnownRequestProcessed :: inline (dpy: *Display) -> u64 {
-        return (cast(_XPrivDisplay) dpy).last_request_read;
-    }
 }
 
 // macros for screen oriented applications (toolkit)
@@ -8965,46 +8526,11 @@ XStringToContext :: inline (_string: *u8) -> XContext {
 #if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
     #assert(size_of(_XExtData) == 16);
     #assert(align_of(_XExtData) == 4);
-} else {
-    #assert(size_of(_XExtData) == 32);
-    #assert(align_of(_XExtData) == 8);
-}
-
-#assert(offset_of(_XExtData, "number") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
     #assert(offset_of(_XExtData, "next") == 4);
     #assert(offset_of(_XExtData, "free_private") == 8);
     #assert(offset_of(_XExtData, "private_data") == 12);
-} else {
-    #assert(offset_of(_XExtData, "next") == 8);
-    #assert(offset_of(_XExtData, "free_private") == 16);
-    #assert(offset_of(_XExtData, "private_data") == 24);
-}
-
-#assert(size_of(XExtCodes) == 16);
-#assert(align_of(XExtCodes) == 4);
-#assert(offset_of(XExtCodes, "extension") == 0);
-#assert(offset_of(XExtCodes, "major_opcode") == 4);
-#assert(offset_of(XExtCodes, "first_event") == 8);
-#assert(offset_of(XExtCodes, "first_error") == 12);
-#assert(size_of(XPixmapFormatValues) == 12);
-#assert(align_of(XPixmapFormatValues) == 4);
-#assert(offset_of(XPixmapFormatValues, "depth") == 0);
-#assert(offset_of(XPixmapFormatValues, "bits_per_pixel") == 4);
-#assert(offset_of(XPixmapFormatValues, "scanline_pad") == 8);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
     #assert(size_of(XGCValues) == 92);
     #assert(align_of(XGCValues) == 4);
-} else {
-    #assert(size_of(XGCValues) == 128);
-    #assert(align_of(XGCValues) == 8);
-}
-
-#assert(offset_of(XGCValues, "function") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
     #assert(offset_of(XGCValues, "plane_mask") == 4);
     #assert(offset_of(XGCValues, "foreground") == 8);
     #assert(offset_of(XGCValues, "background") == 12);
@@ -9029,36 +8555,6 @@ XStringToContext :: inline (_string: *u8) -> XContext {
     #assert(offset_of(XGCValues, "dashes") == 88);
     #assert(size_of(Visual) == 32);
     #assert(align_of(Visual) == 4);
-} else {
-    #assert(offset_of(XGCValues, "plane_mask") == 8);
-    #assert(offset_of(XGCValues, "foreground") == 16);
-    #assert(offset_of(XGCValues, "background") == 24);
-    #assert(offset_of(XGCValues, "line_width") == 32);
-    #assert(offset_of(XGCValues, "line_style") == 36);
-    #assert(offset_of(XGCValues, "cap_style") == 40);
-    #assert(offset_of(XGCValues, "join_style") == 44);
-    #assert(offset_of(XGCValues, "fill_style") == 48);
-    #assert(offset_of(XGCValues, "fill_rule") == 52);
-    #assert(offset_of(XGCValues, "arc_mode") == 56);
-    #assert(offset_of(XGCValues, "tile") == 64);
-    #assert(offset_of(XGCValues, "stipple") == 72);
-    #assert(offset_of(XGCValues, "ts_x_origin") == 80);
-    #assert(offset_of(XGCValues, "ts_y_origin") == 84);
-    #assert(offset_of(XGCValues, "font") == 88);
-    #assert(offset_of(XGCValues, "subwindow_mode") == 96);
-    #assert(offset_of(XGCValues, "graphics_exposures") == 100);
-    #assert(offset_of(XGCValues, "clip_x_origin") == 104);
-    #assert(offset_of(XGCValues, "clip_y_origin") == 108);
-    #assert(offset_of(XGCValues, "clip_mask") == 112);
-    #assert(offset_of(XGCValues, "dash_offset") == 120);
-    #assert(offset_of(XGCValues, "dashes") == 124);
-    #assert(size_of(Visual) == 56);
-    #assert(align_of(Visual) == 8);
-}
-
-#assert(offset_of(Visual, "ext_data") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
     #assert(offset_of(Visual, "visualid") == 4);
     #assert(offset_of(Visual, "class") == 8);
     #assert(offset_of(Visual, "red_mask") == 12);
@@ -9068,33 +8564,8 @@ XStringToContext :: inline (_string: *u8) -> XContext {
     #assert(offset_of(Visual, "map_entries") == 28);
     #assert(size_of(Depth) == 12);
     #assert(align_of(Depth) == 4);
-} else {
-    #assert(offset_of(Visual, "visualid") == 8);
-    #assert(offset_of(Visual, "class") == 16);
-    #assert(offset_of(Visual, "red_mask") == 24);
-    #assert(offset_of(Visual, "green_mask") == 32);
-    #assert(offset_of(Visual, "blue_mask") == 40);
-    #assert(offset_of(Visual, "bits_per_rgb") == 48);
-    #assert(offset_of(Visual, "map_entries") == 52);
-    #assert(size_of(Depth) == 16);
-    #assert(align_of(Depth) == 8);
-}
-
-#assert(offset_of(Depth, "depth") == 0);
-#assert(offset_of(Depth, "nvisuals") == 4);
-#assert(offset_of(Depth, "visuals") == 8);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
     #assert(size_of(Screen) == 80);
     #assert(align_of(Screen) == 4);
-} else {
-    #assert(size_of(Screen) == 128);
-    #assert(align_of(Screen) == 8);
-}
-
-#assert(offset_of(Screen, "ext_data") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
     #assert(offset_of(Screen, "display") == 4);
     #assert(offset_of(Screen, "root") == 8);
     #assert(offset_of(Screen, "width") == 12);
@@ -9116,49 +8587,11 @@ XStringToContext :: inline (_string: *u8) -> XContext {
     #assert(offset_of(Screen, "root_input_mask") == 76);
     #assert(size_of(ScreenFormat) == 16);
     #assert(align_of(ScreenFormat) == 4);
-} else {
-    #assert(offset_of(Screen, "display") == 8);
-    #assert(offset_of(Screen, "root") == 16);
-    #assert(offset_of(Screen, "width") == 24);
-    #assert(offset_of(Screen, "height") == 28);
-    #assert(offset_of(Screen, "mwidth") == 32);
-    #assert(offset_of(Screen, "mheight") == 36);
-    #assert(offset_of(Screen, "ndepths") == 40);
-    #assert(offset_of(Screen, "depths") == 48);
-    #assert(offset_of(Screen, "root_depth") == 56);
-    #assert(offset_of(Screen, "root_visual") == 64);
-    #assert(offset_of(Screen, "default_gc") == 72);
-    #assert(offset_of(Screen, "cmap") == 80);
-    #assert(offset_of(Screen, "white_pixel") == 88);
-    #assert(offset_of(Screen, "black_pixel") == 96);
-    #assert(offset_of(Screen, "max_maps") == 104);
-    #assert(offset_of(Screen, "min_maps") == 108);
-    #assert(offset_of(Screen, "backing_store") == 112);
-    #assert(offset_of(Screen, "save_unders") == 116);
-    #assert(offset_of(Screen, "root_input_mask") == 120);
-    #assert(size_of(ScreenFormat) == 24);
-    #assert(align_of(ScreenFormat) == 8);
-}
-
-#assert(offset_of(ScreenFormat, "ext_data") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
     #assert(offset_of(ScreenFormat, "depth") == 4);
     #assert(offset_of(ScreenFormat, "bits_per_pixel") == 8);
     #assert(offset_of(ScreenFormat, "scanline_pad") == 12);
     #assert(size_of(XSetWindowAttributes) == 60);
     #assert(align_of(XSetWindowAttributes) == 4);
-} else {
-    #assert(offset_of(ScreenFormat, "depth") == 8);
-    #assert(offset_of(ScreenFormat, "bits_per_pixel") == 12);
-    #assert(offset_of(ScreenFormat, "scanline_pad") == 16);
-    #assert(size_of(XSetWindowAttributes) == 112);
-    #assert(align_of(XSetWindowAttributes) == 8);
-}
-
-#assert(offset_of(XSetWindowAttributes, "background_pixmap") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
     #assert(offset_of(XSetWindowAttributes, "background_pixel") == 4);
     #assert(offset_of(XSetWindowAttributes, "border_pixmap") == 8);
     #assert(offset_of(XSetWindowAttributes, "border_pixel") == 12);
@@ -9175,34 +8608,6 @@ XStringToContext :: inline (_string: *u8) -> XContext {
     #assert(offset_of(XSetWindowAttributes, "cursor") == 56);
     #assert(size_of(XWindowAttributes) == 92);
     #assert(align_of(XWindowAttributes) == 4);
-} else {
-    #assert(offset_of(XSetWindowAttributes, "background_pixel") == 8);
-    #assert(offset_of(XSetWindowAttributes, "border_pixmap") == 16);
-    #assert(offset_of(XSetWindowAttributes, "border_pixel") == 24);
-    #assert(offset_of(XSetWindowAttributes, "bit_gravity") == 32);
-    #assert(offset_of(XSetWindowAttributes, "win_gravity") == 36);
-    #assert(offset_of(XSetWindowAttributes, "backing_store") == 40);
-    #assert(offset_of(XSetWindowAttributes, "backing_planes") == 48);
-    #assert(offset_of(XSetWindowAttributes, "backing_pixel") == 56);
-    #assert(offset_of(XSetWindowAttributes, "save_under") == 64);
-    #assert(offset_of(XSetWindowAttributes, "event_mask") == 72);
-    #assert(offset_of(XSetWindowAttributes, "do_not_propagate_mask") == 80);
-    #assert(offset_of(XSetWindowAttributes, "override_redirect") == 88);
-    #assert(offset_of(XSetWindowAttributes, "colormap") == 96);
-    #assert(offset_of(XSetWindowAttributes, "cursor") == 104);
-    #assert(size_of(XWindowAttributes) == 136);
-    #assert(align_of(XWindowAttributes) == 8);
-}
-
-#assert(offset_of(XWindowAttributes, "x") == 0);
-#assert(offset_of(XWindowAttributes, "y") == 4);
-#assert(offset_of(XWindowAttributes, "width") == 8);
-#assert(offset_of(XWindowAttributes, "height") == 12);
-#assert(offset_of(XWindowAttributes, "border_width") == 16);
-#assert(offset_of(XWindowAttributes, "depth") == 20);
-#assert(offset_of(XWindowAttributes, "visual") == 24);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
     #assert(offset_of(XWindowAttributes, "root") == 28);
     #assert(offset_of(XWindowAttributes, "class") == 32);
     #assert(offset_of(XWindowAttributes, "bit_gravity") == 36);
@@ -9221,60 +8626,11 @@ XStringToContext :: inline (_string: *u8) -> XContext {
     #assert(offset_of(XWindowAttributes, "screen") == 88);
     #assert(size_of(XHostAddress) == 12);
     #assert(align_of(XHostAddress) == 4);
-} else {
-    #assert(offset_of(XWindowAttributes, "root") == 32);
-    #assert(offset_of(XWindowAttributes, "class") == 40);
-    #assert(offset_of(XWindowAttributes, "bit_gravity") == 44);
-    #assert(offset_of(XWindowAttributes, "win_gravity") == 48);
-    #assert(offset_of(XWindowAttributes, "backing_store") == 52);
-    #assert(offset_of(XWindowAttributes, "backing_planes") == 56);
-    #assert(offset_of(XWindowAttributes, "backing_pixel") == 64);
-    #assert(offset_of(XWindowAttributes, "save_under") == 72);
-    #assert(offset_of(XWindowAttributes, "colormap") == 80);
-    #assert(offset_of(XWindowAttributes, "map_installed") == 88);
-    #assert(offset_of(XWindowAttributes, "map_state") == 92);
-    #assert(offset_of(XWindowAttributes, "all_event_masks") == 96);
-    #assert(offset_of(XWindowAttributes, "your_event_mask") == 104);
-    #assert(offset_of(XWindowAttributes, "do_not_propagate_mask") == 112);
-    #assert(offset_of(XWindowAttributes, "override_redirect") == 120);
-    #assert(offset_of(XWindowAttributes, "screen") == 128);
-    #assert(size_of(XHostAddress) == 16);
-    #assert(align_of(XHostAddress) == 8);
-}
-
-#assert(offset_of(XHostAddress, "family") == 0);
-#assert(offset_of(XHostAddress, "length") == 4);
-#assert(offset_of(XHostAddress, "address") == 8);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
     #assert(size_of(XServerInterpretedAddress) == 16);
     #assert(align_of(XServerInterpretedAddress) == 4);
-} else {
-    #assert(size_of(XServerInterpretedAddress) == 24);
-    #assert(align_of(XServerInterpretedAddress) == 8);
-}
-
-#assert(offset_of(XServerInterpretedAddress, "typelength") == 0);
-#assert(offset_of(XServerInterpretedAddress, "valuelength") == 4);
-#assert(offset_of(XServerInterpretedAddress, "type") == 8);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
     #assert(offset_of(XServerInterpretedAddress, "value") == 12);
     #assert(size_of(_XImage) == 88);
     #assert(align_of(_XImage) == 4);
-} else {
-    #assert(offset_of(XServerInterpretedAddress, "value") == 16);
-    #assert(size_of(_XImage) == 136);
-    #assert(align_of(_XImage) == 8);
-}
-
-#assert(offset_of(_XImage, "width") == 0);
-#assert(offset_of(_XImage, "height") == 4);
-#assert(offset_of(_XImage, "xoffset") == 8);
-#assert(offset_of(_XImage, "format") == 12);
-#assert(offset_of(_XImage, "data") == 16);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
     #assert(offset_of(_XImage, "byte_order") == 20);
     #assert(offset_of(_XImage, "bitmap_unit") == 24);
     #assert(offset_of(_XImage, "bitmap_bit_order") == 28);
@@ -9289,26 +8645,6 @@ XStringToContext :: inline (_string: *u8) -> XContext {
     #assert(offset_of(_XImage, "f") == 64);
     #assert(size_of(_XImage.funcs) == 24);
     #assert(align_of(_XImage.funcs) == 4);
-} else {
-    #assert(offset_of(_XImage, "byte_order") == 24);
-    #assert(offset_of(_XImage, "bitmap_unit") == 28);
-    #assert(offset_of(_XImage, "bitmap_bit_order") == 32);
-    #assert(offset_of(_XImage, "bitmap_pad") == 36);
-    #assert(offset_of(_XImage, "depth") == 40);
-    #assert(offset_of(_XImage, "bytes_per_line") == 44);
-    #assert(offset_of(_XImage, "bits_per_pixel") == 48);
-    #assert(offset_of(_XImage, "red_mask") == 56);
-    #assert(offset_of(_XImage, "green_mask") == 64);
-    #assert(offset_of(_XImage, "blue_mask") == 72);
-    #assert(offset_of(_XImage, "obdata") == 80);
-    #assert(offset_of(_XImage, "f") == 88);
-    #assert(size_of(_XImage.funcs) == 48);
-    #assert(align_of(_XImage.funcs) == 8);
-}
-
-#assert(offset_of(_XImage.funcs, "create_image") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
     #assert(offset_of(_XImage.funcs, "destroy_image") == 4);
     #assert(offset_of(_XImage.funcs, "get_pixel") == 8);
     #assert(offset_of(_XImage.funcs, "put_pixel") == 12);
@@ -9316,140 +8652,28 @@ XStringToContext :: inline (_string: *u8) -> XContext {
     #assert(offset_of(_XImage.funcs, "add_pixel") == 20);
     #assert(size_of(XWindowChanges) == 28);
     #assert(align_of(XWindowChanges) == 4);
-} else {
-    #assert(offset_of(_XImage.funcs, "destroy_image") == 8);
-    #assert(offset_of(_XImage.funcs, "get_pixel") == 16);
-    #assert(offset_of(_XImage.funcs, "put_pixel") == 24);
-    #assert(offset_of(_XImage.funcs, "sub_image") == 32);
-    #assert(offset_of(_XImage.funcs, "add_pixel") == 40);
-    #assert(size_of(XWindowChanges) == 40);
-    #assert(align_of(XWindowChanges) == 8);
-}
-
-#assert(offset_of(XWindowChanges, "x") == 0);
-#assert(offset_of(XWindowChanges, "y") == 4);
-#assert(offset_of(XWindowChanges, "width") == 8);
-#assert(offset_of(XWindowChanges, "height") == 12);
-#assert(offset_of(XWindowChanges, "border_width") == 16);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
     #assert(offset_of(XWindowChanges, "sibling") == 20);
     #assert(offset_of(XWindowChanges, "stack_mode") == 24);
     #assert(size_of(XColor) == 12);
     #assert(align_of(XColor) == 4);
-} else {
-    #assert(offset_of(XWindowChanges, "sibling") == 24);
-    #assert(offset_of(XWindowChanges, "stack_mode") == 32);
-    #assert(size_of(XColor) == 16);
-    #assert(align_of(XColor) == 8);
-}
-
-#assert(offset_of(XColor, "pixel") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
     #assert(offset_of(XColor, "red") == 4);
     #assert(offset_of(XColor, "green") == 6);
     #assert(offset_of(XColor, "blue") == 8);
     #assert(offset_of(XColor, "flags") == 10);
     #assert(offset_of(XColor, "pad") == 11);
-} else {
-    #assert(offset_of(XColor, "red") == 8);
-    #assert(offset_of(XColor, "green") == 10);
-    #assert(offset_of(XColor, "blue") == 12);
-    #assert(offset_of(XColor, "flags") == 14);
-    #assert(offset_of(XColor, "pad") == 15);
-}
-
-#assert(size_of(XSegment) == 8);
-#assert(align_of(XSegment) == 2);
-#assert(offset_of(XSegment, "x1") == 0);
-#assert(offset_of(XSegment, "y1") == 2);
-#assert(offset_of(XSegment, "x2") == 4);
-#assert(offset_of(XSegment, "y2") == 6);
-#assert(size_of(XPoint) == 4);
-#assert(align_of(XPoint) == 2);
-#assert(offset_of(XPoint, "x") == 0);
-#assert(offset_of(XPoint, "y") == 2);
-#assert(size_of(XRectangle) == 8);
-#assert(align_of(XRectangle) == 2);
-#assert(offset_of(XRectangle, "x") == 0);
-#assert(offset_of(XRectangle, "y") == 2);
-#assert(offset_of(XRectangle, "width") == 4);
-#assert(offset_of(XRectangle, "height") == 6);
-#assert(size_of(XArc) == 12);
-#assert(align_of(XArc) == 2);
-#assert(offset_of(XArc, "x") == 0);
-#assert(offset_of(XArc, "y") == 2);
-#assert(offset_of(XArc, "width") == 4);
-#assert(offset_of(XArc, "height") == 6);
-#assert(offset_of(XArc, "angle1") == 8);
-#assert(offset_of(XArc, "angle2") == 10);
-#assert(size_of(XKeyboardControl) == 32);
-#assert(align_of(XKeyboardControl) == 4);
-#assert(offset_of(XKeyboardControl, "key_click_percent") == 0);
-#assert(offset_of(XKeyboardControl, "bell_percent") == 4);
-#assert(offset_of(XKeyboardControl, "bell_pitch") == 8);
-#assert(offset_of(XKeyboardControl, "bell_duration") == 12);
-#assert(offset_of(XKeyboardControl, "led") == 16);
-#assert(offset_of(XKeyboardControl, "led_mode") == 20);
-#assert(offset_of(XKeyboardControl, "key") == 24);
-#assert(offset_of(XKeyboardControl, "auto_repeat_mode") == 28);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
     #assert(size_of(XKeyboardState) == 56);
     #assert(align_of(XKeyboardState) == 4);
-} else {
-    #assert(size_of(XKeyboardState) == 64);
-    #assert(align_of(XKeyboardState) == 8);
-}
-
-#assert(offset_of(XKeyboardState, "key_click_percent") == 0);
-#assert(offset_of(XKeyboardState, "bell_percent") == 4);
-#assert(offset_of(XKeyboardState, "bell_pitch") == 8);
-#assert(offset_of(XKeyboardState, "bell_duration") == 12);
-#assert(offset_of(XKeyboardState, "led_mask") == 16);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
     #assert(offset_of(XKeyboardState, "global_auto_repeat") == 20);
     #assert(offset_of(XKeyboardState, "auto_repeats") == 24);
     #assert(size_of(XTimeCoord) == 8);
     #assert(align_of(XTimeCoord) == 4);
-} else {
-    #assert(offset_of(XKeyboardState, "global_auto_repeat") == 24);
-    #assert(offset_of(XKeyboardState, "auto_repeats") == 28);
-    #assert(size_of(XTimeCoord) == 16);
-    #assert(align_of(XTimeCoord) == 8);
-}
-
-#assert(offset_of(XTimeCoord, "time") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
     #assert(offset_of(XTimeCoord, "x") == 4);
     #assert(offset_of(XTimeCoord, "y") == 6);
     #assert(size_of(XModifierKeymap) == 8);
     #assert(align_of(XModifierKeymap) == 4);
-} else {
-    #assert(offset_of(XTimeCoord, "x") == 8);
-    #assert(offset_of(XTimeCoord, "y") == 10);
-    #assert(size_of(XModifierKeymap) == 16);
-    #assert(align_of(XModifierKeymap) == 8);
-}
-
-#assert(offset_of(XModifierKeymap, "max_keypermod") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
     #assert(offset_of(XModifierKeymap, "modifiermap") == 4);
     #assert(size_of(__XPrivDisplay) == 176);
     #assert(align_of(__XPrivDisplay) == 4);
-} else {
-    #assert(offset_of(XModifierKeymap, "modifiermap") == 8);
-    #assert(size_of(__XPrivDisplay) == 296);
-    #assert(align_of(__XPrivDisplay) == 8);
-}
-
-#assert(offset_of(__XPrivDisplay, "ext_data") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
     #assert(offset_of(__XPrivDisplay, "private1") == 4);
     #assert(offset_of(__XPrivDisplay, "fd") == 8);
     #assert(offset_of(__XPrivDisplay, "private2") == 12);
@@ -9495,7 +8719,986 @@ XStringToContext :: inline (_string: *u8) -> XContext {
     #assert(offset_of(__XPrivDisplay, "xdefaults") == 172);
     #assert(size_of(XKeyEvent) == 60);
     #assert(align_of(XKeyEvent) == 4);
+    #assert(offset_of(XKeyEvent, "serial") == 4);
+    #assert(offset_of(XKeyEvent, "send_event") == 8);
+    #assert(offset_of(XKeyEvent, "display") == 12);
+    #assert(offset_of(XKeyEvent, "window") == 16);
+    #assert(offset_of(XKeyEvent, "root") == 20);
+    #assert(offset_of(XKeyEvent, "subwindow") == 24);
+    #assert(offset_of(XKeyEvent, "time") == 28);
+    #assert(offset_of(XKeyEvent, "x") == 32);
+    #assert(offset_of(XKeyEvent, "y") == 36);
+    #assert(offset_of(XKeyEvent, "x_root") == 40);
+    #assert(offset_of(XKeyEvent, "y_root") == 44);
+    #assert(offset_of(XKeyEvent, "state") == 48);
+    #assert(offset_of(XKeyEvent, "keycode") == 52);
+    #assert(offset_of(XKeyEvent, "same_screen") == 56);
+    #assert(size_of(XButtonEvent) == 60);
+    #assert(align_of(XButtonEvent) == 4);
+    #assert(offset_of(XButtonEvent, "serial") == 4);
+    #assert(offset_of(XButtonEvent, "send_event") == 8);
+    #assert(offset_of(XButtonEvent, "display") == 12);
+    #assert(offset_of(XButtonEvent, "window") == 16);
+    #assert(offset_of(XButtonEvent, "root") == 20);
+    #assert(offset_of(XButtonEvent, "subwindow") == 24);
+    #assert(offset_of(XButtonEvent, "time") == 28);
+    #assert(offset_of(XButtonEvent, "x") == 32);
+    #assert(offset_of(XButtonEvent, "y") == 36);
+    #assert(offset_of(XButtonEvent, "x_root") == 40);
+    #assert(offset_of(XButtonEvent, "y_root") == 44);
+    #assert(offset_of(XButtonEvent, "state") == 48);
+    #assert(offset_of(XButtonEvent, "button") == 52);
+    #assert(offset_of(XButtonEvent, "same_screen") == 56);
+    #assert(size_of(XMotionEvent) == 60);
+    #assert(align_of(XMotionEvent) == 4);
+    #assert(offset_of(XMotionEvent, "serial") == 4);
+    #assert(offset_of(XMotionEvent, "send_event") == 8);
+    #assert(offset_of(XMotionEvent, "display") == 12);
+    #assert(offset_of(XMotionEvent, "window") == 16);
+    #assert(offset_of(XMotionEvent, "root") == 20);
+    #assert(offset_of(XMotionEvent, "subwindow") == 24);
+    #assert(offset_of(XMotionEvent, "time") == 28);
+    #assert(offset_of(XMotionEvent, "x") == 32);
+    #assert(offset_of(XMotionEvent, "y") == 36);
+    #assert(offset_of(XMotionEvent, "x_root") == 40);
+    #assert(offset_of(XMotionEvent, "y_root") == 44);
+    #assert(offset_of(XMotionEvent, "state") == 48);
+    #assert(offset_of(XMotionEvent, "is_hint") == 52);
+    #assert(offset_of(XMotionEvent, "same_screen") == 56);
+    #assert(size_of(XCrossingEvent) == 68);
+    #assert(align_of(XCrossingEvent) == 4);
+    #assert(offset_of(XCrossingEvent, "serial") == 4);
+    #assert(offset_of(XCrossingEvent, "send_event") == 8);
+    #assert(offset_of(XCrossingEvent, "display") == 12);
+    #assert(offset_of(XCrossingEvent, "window") == 16);
+    #assert(offset_of(XCrossingEvent, "root") == 20);
+    #assert(offset_of(XCrossingEvent, "subwindow") == 24);
+    #assert(offset_of(XCrossingEvent, "time") == 28);
+    #assert(offset_of(XCrossingEvent, "x") == 32);
+    #assert(offset_of(XCrossingEvent, "y") == 36);
+    #assert(offset_of(XCrossingEvent, "x_root") == 40);
+    #assert(offset_of(XCrossingEvent, "y_root") == 44);
+    #assert(offset_of(XCrossingEvent, "mode") == 48);
+    #assert(offset_of(XCrossingEvent, "detail") == 52);
+    #assert(offset_of(XCrossingEvent, "same_screen") == 56);
+    #assert(offset_of(XCrossingEvent, "focus") == 60);
+    #assert(offset_of(XCrossingEvent, "state") == 64);
+    #assert(size_of(XFocusChangeEvent) == 28);
+    #assert(align_of(XFocusChangeEvent) == 4);
+    #assert(offset_of(XFocusChangeEvent, "serial") == 4);
+    #assert(offset_of(XFocusChangeEvent, "send_event") == 8);
+    #assert(offset_of(XFocusChangeEvent, "display") == 12);
+    #assert(offset_of(XFocusChangeEvent, "window") == 16);
+    #assert(offset_of(XFocusChangeEvent, "mode") == 20);
+    #assert(offset_of(XFocusChangeEvent, "detail") == 24);
+    #assert(size_of(XKeymapEvent) == 52);
+    #assert(align_of(XKeymapEvent) == 4);
+    #assert(offset_of(XKeymapEvent, "serial") == 4);
+    #assert(offset_of(XKeymapEvent, "send_event") == 8);
+    #assert(offset_of(XKeymapEvent, "display") == 12);
+    #assert(offset_of(XKeymapEvent, "window") == 16);
+    #assert(offset_of(XKeymapEvent, "key_vector") == 20);
+    #assert(size_of(XExposeEvent) == 40);
+    #assert(align_of(XExposeEvent) == 4);
+    #assert(offset_of(XExposeEvent, "serial") == 4);
+    #assert(offset_of(XExposeEvent, "send_event") == 8);
+    #assert(offset_of(XExposeEvent, "display") == 12);
+    #assert(offset_of(XExposeEvent, "window") == 16);
+    #assert(offset_of(XExposeEvent, "x") == 20);
+    #assert(offset_of(XExposeEvent, "y") == 24);
+    #assert(offset_of(XExposeEvent, "width") == 28);
+    #assert(offset_of(XExposeEvent, "height") == 32);
+    #assert(offset_of(XExposeEvent, "count") == 36);
+    #assert(size_of(XGraphicsExposeEvent) == 48);
+    #assert(align_of(XGraphicsExposeEvent) == 4);
+    #assert(offset_of(XGraphicsExposeEvent, "serial") == 4);
+    #assert(offset_of(XGraphicsExposeEvent, "send_event") == 8);
+    #assert(offset_of(XGraphicsExposeEvent, "display") == 12);
+    #assert(offset_of(XGraphicsExposeEvent, "drawable") == 16);
+    #assert(offset_of(XGraphicsExposeEvent, "x") == 20);
+    #assert(offset_of(XGraphicsExposeEvent, "y") == 24);
+    #assert(offset_of(XGraphicsExposeEvent, "width") == 28);
+    #assert(offset_of(XGraphicsExposeEvent, "height") == 32);
+    #assert(offset_of(XGraphicsExposeEvent, "count") == 36);
+    #assert(offset_of(XGraphicsExposeEvent, "major_code") == 40);
+    #assert(offset_of(XGraphicsExposeEvent, "minor_code") == 44);
+    #assert(size_of(XNoExposeEvent) == 28);
+    #assert(align_of(XNoExposeEvent) == 4);
+    #assert(offset_of(XNoExposeEvent, "serial") == 4);
+    #assert(offset_of(XNoExposeEvent, "send_event") == 8);
+    #assert(offset_of(XNoExposeEvent, "display") == 12);
+    #assert(offset_of(XNoExposeEvent, "drawable") == 16);
+    #assert(offset_of(XNoExposeEvent, "major_code") == 20);
+    #assert(offset_of(XNoExposeEvent, "minor_code") == 24);
+    #assert(size_of(XVisibilityEvent) == 24);
+    #assert(align_of(XVisibilityEvent) == 4);
+    #assert(offset_of(XVisibilityEvent, "serial") == 4);
+    #assert(offset_of(XVisibilityEvent, "send_event") == 8);
+    #assert(offset_of(XVisibilityEvent, "display") == 12);
+    #assert(offset_of(XVisibilityEvent, "window") == 16);
+    #assert(offset_of(XVisibilityEvent, "state") == 20);
+    #assert(size_of(XCreateWindowEvent) == 48);
+    #assert(align_of(XCreateWindowEvent) == 4);
+    #assert(offset_of(XCreateWindowEvent, "serial") == 4);
+    #assert(offset_of(XCreateWindowEvent, "send_event") == 8);
+    #assert(offset_of(XCreateWindowEvent, "display") == 12);
+    #assert(offset_of(XCreateWindowEvent, "parent") == 16);
+    #assert(offset_of(XCreateWindowEvent, "window") == 20);
+    #assert(offset_of(XCreateWindowEvent, "x") == 24);
+    #assert(offset_of(XCreateWindowEvent, "y") == 28);
+    #assert(offset_of(XCreateWindowEvent, "width") == 32);
+    #assert(offset_of(XCreateWindowEvent, "height") == 36);
+    #assert(offset_of(XCreateWindowEvent, "border_width") == 40);
+    #assert(offset_of(XCreateWindowEvent, "override_redirect") == 44);
+    #assert(size_of(XDestroyWindowEvent) == 24);
+    #assert(align_of(XDestroyWindowEvent) == 4);
+    #assert(offset_of(XDestroyWindowEvent, "serial") == 4);
+    #assert(offset_of(XDestroyWindowEvent, "send_event") == 8);
+    #assert(offset_of(XDestroyWindowEvent, "display") == 12);
+    #assert(offset_of(XDestroyWindowEvent, "event") == 16);
+    #assert(offset_of(XDestroyWindowEvent, "window") == 20);
+    #assert(size_of(XUnmapEvent) == 28);
+    #assert(align_of(XUnmapEvent) == 4);
+    #assert(offset_of(XUnmapEvent, "serial") == 4);
+    #assert(offset_of(XUnmapEvent, "send_event") == 8);
+    #assert(offset_of(XUnmapEvent, "display") == 12);
+    #assert(offset_of(XUnmapEvent, "event") == 16);
+    #assert(offset_of(XUnmapEvent, "window") == 20);
+    #assert(offset_of(XUnmapEvent, "from_configure") == 24);
+    #assert(size_of(XMapEvent) == 28);
+    #assert(align_of(XMapEvent) == 4);
+    #assert(offset_of(XMapEvent, "serial") == 4);
+    #assert(offset_of(XMapEvent, "send_event") == 8);
+    #assert(offset_of(XMapEvent, "display") == 12);
+    #assert(offset_of(XMapEvent, "event") == 16);
+    #assert(offset_of(XMapEvent, "window") == 20);
+    #assert(offset_of(XMapEvent, "override_redirect") == 24);
+    #assert(size_of(XMapRequestEvent) == 24);
+    #assert(align_of(XMapRequestEvent) == 4);
+    #assert(offset_of(XMapRequestEvent, "serial") == 4);
+    #assert(offset_of(XMapRequestEvent, "send_event") == 8);
+    #assert(offset_of(XMapRequestEvent, "display") == 12);
+    #assert(offset_of(XMapRequestEvent, "parent") == 16);
+    #assert(offset_of(XMapRequestEvent, "window") == 20);
+    #assert(size_of(XReparentEvent) == 40);
+    #assert(align_of(XReparentEvent) == 4);
+    #assert(offset_of(XReparentEvent, "serial") == 4);
+    #assert(offset_of(XReparentEvent, "send_event") == 8);
+    #assert(offset_of(XReparentEvent, "display") == 12);
+    #assert(offset_of(XReparentEvent, "event") == 16);
+    #assert(offset_of(XReparentEvent, "window") == 20);
+    #assert(offset_of(XReparentEvent, "parent") == 24);
+    #assert(offset_of(XReparentEvent, "x") == 28);
+    #assert(offset_of(XReparentEvent, "y") == 32);
+    #assert(offset_of(XReparentEvent, "override_redirect") == 36);
+    #assert(size_of(XConfigureEvent) == 52);
+    #assert(align_of(XConfigureEvent) == 4);
+    #assert(offset_of(XConfigureEvent, "serial") == 4);
+    #assert(offset_of(XConfigureEvent, "send_event") == 8);
+    #assert(offset_of(XConfigureEvent, "display") == 12);
+    #assert(offset_of(XConfigureEvent, "event") == 16);
+    #assert(offset_of(XConfigureEvent, "window") == 20);
+    #assert(offset_of(XConfigureEvent, "x") == 24);
+    #assert(offset_of(XConfigureEvent, "y") == 28);
+    #assert(offset_of(XConfigureEvent, "width") == 32);
+    #assert(offset_of(XConfigureEvent, "height") == 36);
+    #assert(offset_of(XConfigureEvent, "border_width") == 40);
+    #assert(offset_of(XConfigureEvent, "above") == 44);
+    #assert(offset_of(XConfigureEvent, "override_redirect") == 48);
+    #assert(size_of(XGravityEvent) == 32);
+    #assert(align_of(XGravityEvent) == 4);
+    #assert(offset_of(XGravityEvent, "serial") == 4);
+    #assert(offset_of(XGravityEvent, "send_event") == 8);
+    #assert(offset_of(XGravityEvent, "display") == 12);
+    #assert(offset_of(XGravityEvent, "event") == 16);
+    #assert(offset_of(XGravityEvent, "window") == 20);
+    #assert(offset_of(XGravityEvent, "x") == 24);
+    #assert(offset_of(XGravityEvent, "y") == 28);
+    #assert(size_of(XResizeRequestEvent) == 28);
+    #assert(align_of(XResizeRequestEvent) == 4);
+    #assert(offset_of(XResizeRequestEvent, "serial") == 4);
+    #assert(offset_of(XResizeRequestEvent, "send_event") == 8);
+    #assert(offset_of(XResizeRequestEvent, "display") == 12);
+    #assert(offset_of(XResizeRequestEvent, "window") == 16);
+    #assert(offset_of(XResizeRequestEvent, "width") == 20);
+    #assert(offset_of(XResizeRequestEvent, "height") == 24);
+    #assert(size_of(XConfigureRequestEvent) == 56);
+    #assert(align_of(XConfigureRequestEvent) == 4);
+    #assert(offset_of(XConfigureRequestEvent, "serial") == 4);
+    #assert(offset_of(XConfigureRequestEvent, "send_event") == 8);
+    #assert(offset_of(XConfigureRequestEvent, "display") == 12);
+    #assert(offset_of(XConfigureRequestEvent, "parent") == 16);
+    #assert(offset_of(XConfigureRequestEvent, "window") == 20);
+    #assert(offset_of(XConfigureRequestEvent, "x") == 24);
+    #assert(offset_of(XConfigureRequestEvent, "y") == 28);
+    #assert(offset_of(XConfigureRequestEvent, "width") == 32);
+    #assert(offset_of(XConfigureRequestEvent, "height") == 36);
+    #assert(offset_of(XConfigureRequestEvent, "border_width") == 40);
+    #assert(offset_of(XConfigureRequestEvent, "above") == 44);
+    #assert(offset_of(XConfigureRequestEvent, "detail") == 48);
+    #assert(offset_of(XConfigureRequestEvent, "value_mask") == 52);
+    #assert(size_of(XCirculateEvent) == 28);
+    #assert(align_of(XCirculateEvent) == 4);
+    #assert(offset_of(XCirculateEvent, "serial") == 4);
+    #assert(offset_of(XCirculateEvent, "send_event") == 8);
+    #assert(offset_of(XCirculateEvent, "display") == 12);
+    #assert(offset_of(XCirculateEvent, "event") == 16);
+    #assert(offset_of(XCirculateEvent, "window") == 20);
+    #assert(offset_of(XCirculateEvent, "place") == 24);
+    #assert(size_of(XCirculateRequestEvent) == 28);
+    #assert(align_of(XCirculateRequestEvent) == 4);
+    #assert(offset_of(XCirculateRequestEvent, "serial") == 4);
+    #assert(offset_of(XCirculateRequestEvent, "send_event") == 8);
+    #assert(offset_of(XCirculateRequestEvent, "display") == 12);
+    #assert(offset_of(XCirculateRequestEvent, "parent") == 16);
+    #assert(offset_of(XCirculateRequestEvent, "window") == 20);
+    #assert(offset_of(XCirculateRequestEvent, "place") == 24);
+    #assert(size_of(XPropertyEvent) == 32);
+    #assert(align_of(XPropertyEvent) == 4);
+    #assert(offset_of(XPropertyEvent, "serial") == 4);
+    #assert(offset_of(XPropertyEvent, "send_event") == 8);
+    #assert(offset_of(XPropertyEvent, "display") == 12);
+    #assert(offset_of(XPropertyEvent, "window") == 16);
+    #assert(offset_of(XPropertyEvent, "atom") == 20);
+    #assert(offset_of(XPropertyEvent, "time") == 24);
+    #assert(offset_of(XPropertyEvent, "state") == 28);
+    #assert(size_of(XSelectionClearEvent) == 28);
+    #assert(align_of(XSelectionClearEvent) == 4);
+    #assert(offset_of(XSelectionClearEvent, "serial") == 4);
+    #assert(offset_of(XSelectionClearEvent, "send_event") == 8);
+    #assert(offset_of(XSelectionClearEvent, "display") == 12);
+    #assert(offset_of(XSelectionClearEvent, "window") == 16);
+    #assert(offset_of(XSelectionClearEvent, "selection") == 20);
+    #assert(offset_of(XSelectionClearEvent, "time") == 24);
+    #assert(size_of(XSelectionRequestEvent) == 40);
+    #assert(align_of(XSelectionRequestEvent) == 4);
+    #assert(offset_of(XSelectionRequestEvent, "serial") == 4);
+    #assert(offset_of(XSelectionRequestEvent, "send_event") == 8);
+    #assert(offset_of(XSelectionRequestEvent, "display") == 12);
+    #assert(offset_of(XSelectionRequestEvent, "owner") == 16);
+    #assert(offset_of(XSelectionRequestEvent, "requestor") == 20);
+    #assert(offset_of(XSelectionRequestEvent, "selection") == 24);
+    #assert(offset_of(XSelectionRequestEvent, "target") == 28);
+    #assert(offset_of(XSelectionRequestEvent, "property") == 32);
+    #assert(offset_of(XSelectionRequestEvent, "time") == 36);
+    #assert(size_of(XSelectionEvent) == 36);
+    #assert(align_of(XSelectionEvent) == 4);
+    #assert(offset_of(XSelectionEvent, "serial") == 4);
+    #assert(offset_of(XSelectionEvent, "send_event") == 8);
+    #assert(offset_of(XSelectionEvent, "display") == 12);
+    #assert(offset_of(XSelectionEvent, "requestor") == 16);
+    #assert(offset_of(XSelectionEvent, "selection") == 20);
+    #assert(offset_of(XSelectionEvent, "target") == 24);
+    #assert(offset_of(XSelectionEvent, "property") == 28);
+    #assert(offset_of(XSelectionEvent, "time") == 32);
+    #assert(size_of(XColormapEvent) == 32);
+    #assert(align_of(XColormapEvent) == 4);
+    #assert(offset_of(XColormapEvent, "serial") == 4);
+    #assert(offset_of(XColormapEvent, "send_event") == 8);
+    #assert(offset_of(XColormapEvent, "display") == 12);
+    #assert(offset_of(XColormapEvent, "window") == 16);
+    #assert(offset_of(XColormapEvent, "colormap") == 20);
+    #assert(offset_of(XColormapEvent, "new") == 24);
+    #assert(offset_of(XColormapEvent, "state") == 28);
+    #assert(size_of(XClientMessageEvent) == 48);
+    #assert(align_of(XClientMessageEvent) == 4);
+    #assert(offset_of(XClientMessageEvent, "serial") == 4);
+    #assert(offset_of(XClientMessageEvent, "send_event") == 8);
+    #assert(offset_of(XClientMessageEvent, "display") == 12);
+    #assert(offset_of(XClientMessageEvent, "window") == 16);
+    #assert(offset_of(XClientMessageEvent, "message_type") == 20);
+    #assert(offset_of(XClientMessageEvent, "format") == 24);
+    #assert(offset_of(XClientMessageEvent, "data") == 28);
+    #assert(size_of(XMappingEvent) == 32);
+    #assert(align_of(XMappingEvent) == 4);
+    #assert(offset_of(XMappingEvent, "serial") == 4);
+    #assert(offset_of(XMappingEvent, "send_event") == 8);
+    #assert(offset_of(XMappingEvent, "display") == 12);
+    #assert(offset_of(XMappingEvent, "window") == 16);
+    #assert(offset_of(XMappingEvent, "request") == 20);
+    #assert(offset_of(XMappingEvent, "first_keycode") == 24);
+    #assert(offset_of(XMappingEvent, "count") == 28);
+    #assert(size_of(XErrorEvent) == 20);
+    #assert(align_of(XErrorEvent) == 4);
+    #assert(offset_of(XErrorEvent, "display") == 4);
+    #assert(offset_of(XErrorEvent, "resourceid") == 8);
+    #assert(offset_of(XErrorEvent, "serial") == 12);
+    #assert(offset_of(XErrorEvent, "error_code") == 16);
+    #assert(offset_of(XErrorEvent, "request_code") == 17);
+    #assert(offset_of(XErrorEvent, "minor_code") == 18);
+    #assert(size_of(XAnyEvent) == 20);
+    #assert(align_of(XAnyEvent) == 4);
+    #assert(offset_of(XAnyEvent, "serial") == 4);
+    #assert(offset_of(XAnyEvent, "send_event") == 8);
+    #assert(offset_of(XAnyEvent, "display") == 12);
+    #assert(offset_of(XAnyEvent, "window") == 16);
+    #assert(size_of(XGenericEvent) == 24);
+    #assert(align_of(XGenericEvent) == 4);
+    #assert(offset_of(XGenericEvent, "serial") == 4);
+    #assert(offset_of(XGenericEvent, "send_event") == 8);
+    #assert(offset_of(XGenericEvent, "display") == 12);
+    #assert(offset_of(XGenericEvent, "extension") == 16);
+    #assert(offset_of(XGenericEvent, "evtype") == 20);
+    #assert(size_of(XGenericEventCookie) == 32);
+    #assert(align_of(XGenericEventCookie) == 4);
+    #assert(offset_of(XGenericEventCookie, "serial") == 4);
+    #assert(offset_of(XGenericEventCookie, "send_event") == 8);
+    #assert(offset_of(XGenericEventCookie, "display") == 12);
+    #assert(offset_of(XGenericEventCookie, "extension") == 16);
+    #assert(offset_of(XGenericEventCookie, "evtype") == 20);
+    #assert(offset_of(XGenericEventCookie, "cookie") == 24);
+    #assert(offset_of(XGenericEventCookie, "data") == 28);
+    #assert(size_of(_XEvent) == 96);
+    #assert(align_of(_XEvent) == 4);
+    #assert(size_of(XFontProp) == 8);
+    #assert(align_of(XFontProp) == 4);
+    #assert(offset_of(XFontProp, "card32") == 4);
+    #assert(size_of(XFontStruct) == 80);
+    #assert(align_of(XFontStruct) == 4);
+    #assert(offset_of(XFontStruct, "fid") == 4);
+    #assert(offset_of(XFontStruct, "direction") == 8);
+    #assert(offset_of(XFontStruct, "min_char_or_byte2") == 12);
+    #assert(offset_of(XFontStruct, "max_char_or_byte2") == 16);
+    #assert(offset_of(XFontStruct, "min_byte1") == 20);
+    #assert(offset_of(XFontStruct, "max_byte1") == 24);
+    #assert(offset_of(XFontStruct, "all_chars_exist") == 28);
+    #assert(offset_of(XFontStruct, "default_char") == 32);
+    #assert(offset_of(XFontStruct, "n_properties") == 36);
+    #assert(offset_of(XFontStruct, "properties") == 40);
+    #assert(offset_of(XFontStruct, "min_bounds") == 44);
+    #assert(offset_of(XFontStruct, "max_bounds") == 56);
+    #assert(offset_of(XFontStruct, "per_char") == 68);
+    #assert(offset_of(XFontStruct, "ascent") == 72);
+    #assert(offset_of(XFontStruct, "descent") == 76);
+    #assert(size_of(XTextItem) == 16);
+    #assert(align_of(XTextItem) == 4);
+    #assert(offset_of(XTextItem, "nchars") == 4);
+    #assert(offset_of(XTextItem, "delta") == 8);
+    #assert(offset_of(XTextItem, "font") == 12);
+    #assert(size_of(XTextItem16) == 16);
+    #assert(align_of(XTextItem16) == 4);
+    #assert(offset_of(XTextItem16, "nchars") == 4);
+    #assert(offset_of(XTextItem16, "delta") == 8);
+    #assert(offset_of(XTextItem16, "font") == 12);
+    #assert(size_of(XEDataObject) == 4);
+    #assert(align_of(XEDataObject) == 4);
+    #assert(size_of(XmbTextItem) == 16);
+    #assert(align_of(XmbTextItem) == 4);
+    #assert(offset_of(XmbTextItem, "nchars") == 4);
+    #assert(offset_of(XmbTextItem, "delta") == 8);
+    #assert(offset_of(XmbTextItem, "font_set") == 12);
+    #assert(size_of(XwcTextItem) == 16);
+    #assert(align_of(XwcTextItem) == 4);
+    #assert(offset_of(XwcTextItem, "nchars") == 4);
+    #assert(offset_of(XwcTextItem, "delta") == 8);
+    #assert(offset_of(XwcTextItem, "font_set") == 12);
+    #assert(size_of(XOMCharSetList) == 8);
+    #assert(align_of(XOMCharSetList) == 4);
+    #assert(offset_of(XOMCharSetList, "charset_list") == 4);
+    #assert(size_of(XOMOrientation) == 8);
+    #assert(align_of(XOMOrientation) == 4);
+    #assert(offset_of(XOMOrientation, "orientation") == 4);
+    #assert(size_of(XOMFontInfo) == 12);
+    #assert(align_of(XOMFontInfo) == 4);
+    #assert(offset_of(XOMFontInfo, "font_struct_list") == 4);
+    #assert(offset_of(XOMFontInfo, "font_name_list") == 8);
+    #assert(size_of(XIMStyles) == 8);
+    #assert(align_of(XIMStyles) == 4);
+    #assert(offset_of(XIMStyles, "supported_styles") == 4);
+    #assert(size_of(XIMCallback) == 8);
+    #assert(align_of(XIMCallback) == 4);
+    #assert(offset_of(XIMCallback, "callback") == 4);
+    #assert(size_of(XICCallback) == 8);
+    #assert(align_of(XICCallback) == 4);
+    #assert(offset_of(XICCallback, "callback") == 4);
+    #assert(size_of(_XIMText) == 16);
+    #assert(align_of(_XIMText) == 4);
+    #assert(offset_of(_XIMText, "feedback") == 4);
+    #assert(offset_of(_XIMText, "encoding_is_wchar") == 8);
+    #assert(offset_of(_XIMText, "_string") == 12);
+    #assert(size_of(_XIMPreeditStateNotifyCallbackStruct) == 4);
+    #assert(align_of(_XIMPreeditStateNotifyCallbackStruct) == 4);
+    #assert(size_of(_XIMStringConversionText) == 16);
+    #assert(align_of(_XIMStringConversionText) == 4);
+    #assert(offset_of(_XIMStringConversionText, "feedback") == 4);
+    #assert(offset_of(_XIMStringConversionText, "encoding_is_wchar") == 8);
+    #assert(offset_of(_XIMStringConversionText, "_string") == 12);
+    #assert(size_of(_XIMStringConversionCallbackStruct) == 16);
+    #assert(align_of(_XIMStringConversionCallbackStruct) == 4);
+    #assert(offset_of(_XIMStringConversionCallbackStruct, "text") == 12);
+    #assert(size_of(_XIMPreeditDrawCallbackStruct) == 16);
+    #assert(align_of(_XIMPreeditDrawCallbackStruct) == 4);
+    #assert(offset_of(_XIMPreeditDrawCallbackStruct, "text") == 12);
+    #assert(size_of(_XIMStatusDrawCallbackStruct) == 8);
+    #assert(align_of(_XIMStatusDrawCallbackStruct) == 4);
+    #assert(offset_of(_XIMStatusDrawCallbackStruct, "data") == 4);
+    #assert(size_of(_XIMHotKeyTrigger) == 12);
+    #assert(align_of(_XIMHotKeyTrigger) == 4);
+    #assert(offset_of(_XIMHotKeyTrigger, "modifier") == 4);
+    #assert(offset_of(_XIMHotKeyTrigger, "modifier_mask") == 8);
+    #assert(size_of(_XIMHotKeyTriggers) == 8);
+    #assert(align_of(_XIMHotKeyTriggers) == 4);
+    #assert(offset_of(_XIMHotKeyTriggers, "key") == 4);
+    #assert(size_of(XIMValuesList) == 8);
+    #assert(align_of(XIMValuesList) == 4);
+    #assert(offset_of(XIMValuesList, "supported_values") == 4);
+    #assert(size_of(XrmValue) == 8);
+    #assert(align_of(XrmValue) == 4);
+    #assert(offset_of(XrmValue, "addr") == 4);
+    #assert(size_of(XrmOptionDescRec) == 16);
+    #assert(align_of(XrmOptionDescRec) == 4);
+    #assert(offset_of(XrmOptionDescRec, "specifier") == 4);
+    #assert(offset_of(XrmOptionDescRec, "argKind") == 8);
+    #assert(offset_of(XrmOptionDescRec, "value") == 12);
+    #assert(size_of(XSizeHints) == 72);
+    #assert(align_of(XSizeHints) == 4);
+    #assert(offset_of(XSizeHints, "x") == 4);
+    #assert(offset_of(XSizeHints, "y") == 8);
+    #assert(offset_of(XSizeHints, "width") == 12);
+    #assert(offset_of(XSizeHints, "height") == 16);
+    #assert(offset_of(XSizeHints, "min_width") == 20);
+    #assert(offset_of(XSizeHints, "min_height") == 24);
+    #assert(offset_of(XSizeHints, "max_width") == 28);
+    #assert(offset_of(XSizeHints, "max_height") == 32);
+    #assert(offset_of(XSizeHints, "width_inc") == 36);
+    #assert(offset_of(XSizeHints, "height_inc") == 40);
+    #assert(offset_of(XSizeHints, "min_aspect") == 44);
+    #assert(offset_of(XSizeHints, "max_aspect") == 52);
+    #assert(offset_of(XSizeHints, "base_width") == 60);
+    #assert(offset_of(XSizeHints, "base_height") == 64);
+    #assert(offset_of(XSizeHints, "win_gravity") == 68);
+    #assert(size_of(XWMHints) == 36);
+    #assert(align_of(XWMHints) == 4);
+    #assert(offset_of(XWMHints, "input") == 4);
+    #assert(offset_of(XWMHints, "initial_state") == 8);
+    #assert(offset_of(XWMHints, "icon_pixmap") == 12);
+    #assert(offset_of(XWMHints, "icon_window") == 16);
+    #assert(offset_of(XWMHints, "icon_x") == 20);
+    #assert(offset_of(XWMHints, "icon_y") == 24);
+    #assert(offset_of(XWMHints, "icon_mask") == 28);
+    #assert(offset_of(XWMHints, "window_group") == 32);
+    #assert(size_of(XTextProperty) == 16);
+    #assert(align_of(XTextProperty) == 4);
+    #assert(offset_of(XTextProperty, "encoding") == 4);
+    #assert(offset_of(XTextProperty, "format") == 8);
+    #assert(offset_of(XTextProperty, "nitems") == 12);
+    #assert(size_of(XClassHint) == 8);
+    #assert(align_of(XClassHint) == 4);
+    #assert(offset_of(XClassHint, "res_class") == 4);
+    #assert(size_of(_XComposeStatus) == 8);
+    #assert(align_of(_XComposeStatus) == 4);
+    #assert(offset_of(_XComposeStatus, "chars_matched") == 4);
+    #assert(size_of(XVisualInfo) == 40);
+    #assert(align_of(XVisualInfo) == 4);
+    #assert(offset_of(XVisualInfo, "visualid") == 4);
+    #assert(offset_of(XVisualInfo, "screen") == 8);
+    #assert(offset_of(XVisualInfo, "depth") == 12);
+    #assert(offset_of(XVisualInfo, "class") == 16);
+    #assert(offset_of(XVisualInfo, "red_mask") == 20);
+    #assert(offset_of(XVisualInfo, "green_mask") == 24);
+    #assert(offset_of(XVisualInfo, "blue_mask") == 28);
+    #assert(offset_of(XVisualInfo, "colormap_size") == 32);
+    #assert(offset_of(XVisualInfo, "bits_per_rgb") == 36);
+    #assert(size_of(XStandardColormap) == 40);
+    #assert(align_of(XStandardColormap) == 4);
+    #assert(offset_of(XStandardColormap, "red_max") == 4);
+    #assert(offset_of(XStandardColormap, "red_mult") == 8);
+    #assert(offset_of(XStandardColormap, "green_max") == 12);
+    #assert(offset_of(XStandardColormap, "green_mult") == 16);
+    #assert(offset_of(XStandardColormap, "blue_max") == 20);
+    #assert(offset_of(XStandardColormap, "blue_mult") == 24);
+    #assert(offset_of(XStandardColormap, "base_pixel") == 28);
+    #assert(offset_of(XStandardColormap, "visualid") == 32);
+    #assert(offset_of(XStandardColormap, "killid") == 36);
+    #assert(size_of(_XkbKeyType) == 24);
+    #assert(align_of(_XkbKeyType) == 4);
+    #assert(offset_of(_XkbKeyType, "preserve") == 12);
+    #assert(offset_of(_XkbKeyType, "name") == 16);
+    #assert(offset_of(_XkbKeyType, "level_names") == 20);
+    #assert(size_of(_XkbServerMapRec) == 40);
+    #assert(align_of(_XkbServerMapRec) == 4);
+    #assert(offset_of(_XkbServerMapRec, "acts") == 4);
+    #assert(offset_of(_XkbServerMapRec, "behaviors") == 8);
+    #assert(offset_of(_XkbServerMapRec, "key_acts") == 12);
+    #assert(offset_of(_XkbServerMapRec, "explicit") == 16);
+    #assert(offset_of(_XkbServerMapRec, "vmods") == 20);
+    #assert(offset_of(_XkbServerMapRec, "vmodmap") == 36);
+    #assert(size_of(_XkbClientMapRec) == 24);
+    #assert(align_of(_XkbClientMapRec) == 4);
+    #assert(offset_of(_XkbClientMapRec, "types") == 4);
+    #assert(offset_of(_XkbClientMapRec, "size_syms") == 8);
+    #assert(offset_of(_XkbClientMapRec, "num_syms") == 10);
+    #assert(offset_of(_XkbClientMapRec, "syms") == 12);
+    #assert(offset_of(_XkbClientMapRec, "key_sym_map") == 16);
+    #assert(offset_of(_XkbClientMapRec, "modmap") == 20);
+    #assert(size_of(_XkbSymInterpretRec) == 16);
+    #assert(align_of(_XkbSymInterpretRec) == 4);
+    #assert(offset_of(_XkbSymInterpretRec, "flags") == 4);
+    #assert(offset_of(_XkbSymInterpretRec, "match") == 5);
+    #assert(offset_of(_XkbSymInterpretRec, "mods") == 6);
+    #assert(offset_of(_XkbSymInterpretRec, "virtual_mod") == 7);
+    #assert(offset_of(_XkbSymInterpretRec, "act") == 8);
+    #assert(size_of(_XkbCompatMapRec) == 24);
+    #assert(align_of(_XkbCompatMapRec) == 4);
+    #assert(offset_of(_XkbCompatMapRec, "groups") == 4);
+    #assert(offset_of(_XkbCompatMapRec, "num_si") == 20);
+    #assert(offset_of(_XkbCompatMapRec, "size_si") == 22);
+    #assert(size_of(_XkbIndicatorRec) == 388);
+    #assert(align_of(_XkbIndicatorRec) == 4);
+    #assert(offset_of(_XkbIndicatorRec, "maps") == 4);
+    #assert(size_of(_XkbNamesRec) == 248);
+    #assert(align_of(_XkbNamesRec) == 4);
+    #assert(offset_of(_XkbNamesRec, "geometry") == 4);
+    #assert(offset_of(_XkbNamesRec, "symbols") == 8);
+    #assert(offset_of(_XkbNamesRec, "types") == 12);
+    #assert(offset_of(_XkbNamesRec, "compat") == 16);
+    #assert(offset_of(_XkbNamesRec, "vmods") == 20);
+    #assert(offset_of(_XkbNamesRec, "indicators") == 84);
+    #assert(offset_of(_XkbNamesRec, "groups") == 212);
+    #assert(offset_of(_XkbNamesRec, "keys") == 228);
+    #assert(offset_of(_XkbNamesRec, "key_aliases") == 232);
+    #assert(offset_of(_XkbNamesRec, "radio_groups") == 236);
+    #assert(offset_of(_XkbNamesRec, "phys_symbols") == 240);
+    #assert(offset_of(_XkbNamesRec, "num_keys") == 244);
+    #assert(offset_of(_XkbNamesRec, "num_key_aliases") == 245);
+    #assert(offset_of(_XkbNamesRec, "num_rg") == 246);
+    #assert(size_of(_XkbDesc) == 40);
+    #assert(align_of(_XkbDesc) == 4);
+    #assert(offset_of(_XkbDesc, "flags") == 4);
+    #assert(offset_of(_XkbDesc, "device_spec") == 6);
+    #assert(offset_of(_XkbDesc, "min_key_code") == 8);
+    #assert(offset_of(_XkbDesc, "max_key_code") == 9);
+    #assert(offset_of(_XkbDesc, "ctrls") == 12);
+    #assert(offset_of(_XkbDesc, "server") == 16);
+    #assert(offset_of(_XkbDesc, "map") == 20);
+    #assert(offset_of(_XkbDesc, "indicators") == 24);
+    #assert(offset_of(_XkbDesc, "names") == 28);
+    #assert(offset_of(_XkbDesc, "compat") == 32);
+    #assert(offset_of(_XkbDesc, "geom") == 36);
+    #assert(size_of(_XkbNameChanges) == 24);
+    #assert(align_of(_XkbNameChanges) == 4);
+    #assert(offset_of(_XkbNameChanges, "changed_groups") == 20);
+    #assert(size_of(_XkbChanges) == 80);
+    #assert(align_of(_XkbChanges) == 4);
+    #assert(offset_of(_XkbChanges, "compat") == 72);
+    #assert(size_of(_XkbComponentNames) == 24);
+    #assert(align_of(_XkbComponentNames) == 4);
+    #assert(offset_of(_XkbComponentNames, "keycodes") == 4);
+    #assert(offset_of(_XkbComponentNames, "types") == 8);
+    #assert(offset_of(_XkbComponentNames, "compat") == 12);
+    #assert(offset_of(_XkbComponentNames, "symbols") == 16);
+    #assert(offset_of(_XkbComponentNames, "geometry") == 20);
+    #assert(size_of(_XkbComponentName) == 8);
+    #assert(align_of(_XkbComponentName) == 4);
+    #assert(offset_of(_XkbComponentName, "name") == 4);
+    #assert(size_of(_XkbComponentList) == 48);
+    #assert(align_of(_XkbComponentList) == 4);
+    #assert(offset_of(_XkbComponentList, "keycodes") == 28);
+    #assert(offset_of(_XkbComponentList, "types") == 32);
+    #assert(offset_of(_XkbComponentList, "compat") == 36);
+    #assert(offset_of(_XkbComponentList, "symbols") == 40);
+    #assert(offset_of(_XkbComponentList, "geometry") == 44);
+    #assert(size_of(_XkbDeviceLedInfo) == 532);
+    #assert(align_of(_XkbDeviceLedInfo) == 4);
+    #assert(offset_of(_XkbDeviceLedInfo, "names") == 20);
+    #assert(offset_of(_XkbDeviceLedInfo, "maps") == 148);
+    #assert(size_of(_XkbDeviceInfo) == 40);
+    #assert(align_of(_XkbDeviceInfo) == 4);
+    #assert(offset_of(_XkbDeviceInfo, "type") == 4);
+    #assert(offset_of(_XkbDeviceInfo, "device_spec") == 8);
+    #assert(offset_of(_XkbDeviceInfo, "has_own_state") == 12);
+    #assert(offset_of(_XkbDeviceInfo, "supported") == 16);
+    #assert(offset_of(_XkbDeviceInfo, "unsupported") == 18);
+    #assert(offset_of(_XkbDeviceInfo, "num_btns") == 20);
+    #assert(offset_of(_XkbDeviceInfo, "btn_acts") == 24);
+    #assert(offset_of(_XkbDeviceInfo, "sz_leds") == 28);
+    #assert(offset_of(_XkbDeviceInfo, "num_leds") == 30);
+    #assert(offset_of(_XkbDeviceInfo, "dflt_kbd_fb") == 32);
+    #assert(offset_of(_XkbDeviceInfo, "dflt_led_fb") == 34);
+    #assert(offset_of(_XkbDeviceInfo, "leds") == 36);
+    #assert(size_of(_XkbDeviceLedChanges) == 12);
+    #assert(align_of(_XkbDeviceLedChanges) == 4);
+    #assert(size_of(_XkbDeviceChanges) == 20);
+    #assert(align_of(_XkbDeviceChanges) == 4);
+    #assert(size_of(_XkbAnyEvent) == 28);
+    #assert(align_of(_XkbAnyEvent) == 4);
+    #assert(offset_of(_XkbAnyEvent, "serial") == 4);
+    #assert(offset_of(_XkbAnyEvent, "send_event") == 8);
+    #assert(offset_of(_XkbAnyEvent, "display") == 12);
+    #assert(offset_of(_XkbAnyEvent, "time") == 16);
+    #assert(offset_of(_XkbAnyEvent, "xkb_type") == 20);
+    #assert(offset_of(_XkbAnyEvent, "device") == 24);
+    #assert(size_of(_XkbNewKeyboardNotify) == 56);
+    #assert(align_of(_XkbNewKeyboardNotify) == 4);
+    #assert(offset_of(_XkbNewKeyboardNotify, "serial") == 4);
+    #assert(offset_of(_XkbNewKeyboardNotify, "send_event") == 8);
+    #assert(offset_of(_XkbNewKeyboardNotify, "display") == 12);
+    #assert(offset_of(_XkbNewKeyboardNotify, "time") == 16);
+    #assert(offset_of(_XkbNewKeyboardNotify, "xkb_type") == 20);
+    #assert(offset_of(_XkbNewKeyboardNotify, "device") == 24);
+    #assert(offset_of(_XkbNewKeyboardNotify, "old_device") == 28);
+    #assert(offset_of(_XkbNewKeyboardNotify, "min_key_code") == 32);
+    #assert(offset_of(_XkbNewKeyboardNotify, "max_key_code") == 36);
+    #assert(offset_of(_XkbNewKeyboardNotify, "old_min_key_code") == 40);
+    #assert(offset_of(_XkbNewKeyboardNotify, "old_max_key_code") == 44);
+    #assert(offset_of(_XkbNewKeyboardNotify, "changed") == 48);
+    #assert(offset_of(_XkbNewKeyboardNotify, "req_major") == 52);
+    #assert(offset_of(_XkbNewKeyboardNotify, "req_minor") == 53);
+    #assert(size_of(_XkbMapNotifyEvent) == 80);
+    #assert(align_of(_XkbMapNotifyEvent) == 4);
+    #assert(offset_of(_XkbMapNotifyEvent, "serial") == 4);
+    #assert(offset_of(_XkbMapNotifyEvent, "send_event") == 8);
+    #assert(offset_of(_XkbMapNotifyEvent, "display") == 12);
+    #assert(offset_of(_XkbMapNotifyEvent, "time") == 16);
+    #assert(offset_of(_XkbMapNotifyEvent, "xkb_type") == 20);
+    #assert(offset_of(_XkbMapNotifyEvent, "device") == 24);
+    #assert(offset_of(_XkbMapNotifyEvent, "changed") == 28);
+    #assert(offset_of(_XkbMapNotifyEvent, "flags") == 32);
+    #assert(offset_of(_XkbMapNotifyEvent, "first_type") == 36);
+    #assert(offset_of(_XkbMapNotifyEvent, "num_types") == 40);
+    #assert(offset_of(_XkbMapNotifyEvent, "min_key_code") == 44);
+    #assert(offset_of(_XkbMapNotifyEvent, "max_key_code") == 45);
+    #assert(offset_of(_XkbMapNotifyEvent, "first_key_sym") == 46);
+    #assert(offset_of(_XkbMapNotifyEvent, "first_key_act") == 47);
+    #assert(offset_of(_XkbMapNotifyEvent, "first_key_behavior") == 48);
+    #assert(offset_of(_XkbMapNotifyEvent, "first_key_explicit") == 49);
+    #assert(offset_of(_XkbMapNotifyEvent, "first_modmap_key") == 50);
+    #assert(offset_of(_XkbMapNotifyEvent, "first_vmodmap_key") == 51);
+    #assert(offset_of(_XkbMapNotifyEvent, "num_key_syms") == 52);
+    #assert(offset_of(_XkbMapNotifyEvent, "num_key_acts") == 56);
+    #assert(offset_of(_XkbMapNotifyEvent, "num_key_behaviors") == 60);
+    #assert(offset_of(_XkbMapNotifyEvent, "num_key_explicit") == 64);
+    #assert(offset_of(_XkbMapNotifyEvent, "num_modmap_keys") == 68);
+    #assert(offset_of(_XkbMapNotifyEvent, "num_vmodmap_keys") == 72);
+    #assert(offset_of(_XkbMapNotifyEvent, "vmods") == 76);
+    #assert(size_of(_XkbStateNotifyEvent) == 80);
+    #assert(align_of(_XkbStateNotifyEvent) == 4);
+    #assert(offset_of(_XkbStateNotifyEvent, "serial") == 4);
+    #assert(offset_of(_XkbStateNotifyEvent, "send_event") == 8);
+    #assert(offset_of(_XkbStateNotifyEvent, "display") == 12);
+    #assert(offset_of(_XkbStateNotifyEvent, "time") == 16);
+    #assert(offset_of(_XkbStateNotifyEvent, "xkb_type") == 20);
+    #assert(offset_of(_XkbStateNotifyEvent, "device") == 24);
+    #assert(offset_of(_XkbStateNotifyEvent, "changed") == 28);
+    #assert(offset_of(_XkbStateNotifyEvent, "group") == 32);
+    #assert(offset_of(_XkbStateNotifyEvent, "base_group") == 36);
+    #assert(offset_of(_XkbStateNotifyEvent, "latched_group") == 40);
+    #assert(offset_of(_XkbStateNotifyEvent, "locked_group") == 44);
+    #assert(offset_of(_XkbStateNotifyEvent, "mods") == 48);
+    #assert(offset_of(_XkbStateNotifyEvent, "base_mods") == 52);
+    #assert(offset_of(_XkbStateNotifyEvent, "latched_mods") == 56);
+    #assert(offset_of(_XkbStateNotifyEvent, "locked_mods") == 60);
+    #assert(offset_of(_XkbStateNotifyEvent, "compat_state") == 64);
+    #assert(offset_of(_XkbStateNotifyEvent, "grab_mods") == 68);
+    #assert(offset_of(_XkbStateNotifyEvent, "compat_grab_mods") == 69);
+    #assert(offset_of(_XkbStateNotifyEvent, "lookup_mods") == 70);
+    #assert(offset_of(_XkbStateNotifyEvent, "compat_lookup_mods") == 71);
+    #assert(offset_of(_XkbStateNotifyEvent, "ptr_buttons") == 72);
+    #assert(offset_of(_XkbStateNotifyEvent, "keycode") == 76);
+    #assert(offset_of(_XkbStateNotifyEvent, "event_type") == 77);
+    #assert(offset_of(_XkbStateNotifyEvent, "req_major") == 78);
+    #assert(offset_of(_XkbStateNotifyEvent, "req_minor") == 79);
+    #assert(size_of(_XkbControlsNotify) == 48);
+    #assert(align_of(_XkbControlsNotify) == 4);
+    #assert(offset_of(_XkbControlsNotify, "serial") == 4);
+    #assert(offset_of(_XkbControlsNotify, "send_event") == 8);
+    #assert(offset_of(_XkbControlsNotify, "display") == 12);
+    #assert(offset_of(_XkbControlsNotify, "time") == 16);
+    #assert(offset_of(_XkbControlsNotify, "xkb_type") == 20);
+    #assert(offset_of(_XkbControlsNotify, "device") == 24);
+    #assert(offset_of(_XkbControlsNotify, "changed_ctrls") == 28);
+    #assert(offset_of(_XkbControlsNotify, "enabled_ctrls") == 32);
+    #assert(offset_of(_XkbControlsNotify, "enabled_ctrl_changes") == 36);
+    #assert(offset_of(_XkbControlsNotify, "num_groups") == 40);
+    #assert(offset_of(_XkbControlsNotify, "keycode") == 44);
+    #assert(offset_of(_XkbControlsNotify, "event_type") == 45);
+    #assert(offset_of(_XkbControlsNotify, "req_major") == 46);
+    #assert(offset_of(_XkbControlsNotify, "req_minor") == 47);
+    #assert(size_of(_XkbIndicatorNotify) == 36);
+    #assert(align_of(_XkbIndicatorNotify) == 4);
+    #assert(offset_of(_XkbIndicatorNotify, "serial") == 4);
+    #assert(offset_of(_XkbIndicatorNotify, "send_event") == 8);
+    #assert(offset_of(_XkbIndicatorNotify, "display") == 12);
+    #assert(offset_of(_XkbIndicatorNotify, "time") == 16);
+    #assert(offset_of(_XkbIndicatorNotify, "xkb_type") == 20);
+    #assert(offset_of(_XkbIndicatorNotify, "device") == 24);
+    #assert(offset_of(_XkbIndicatorNotify, "changed") == 28);
+    #assert(offset_of(_XkbIndicatorNotify, "state") == 32);
+    #assert(size_of(_XkbNamesNotify) == 76);
+    #assert(align_of(_XkbNamesNotify) == 4);
+    #assert(offset_of(_XkbNamesNotify, "serial") == 4);
+    #assert(offset_of(_XkbNamesNotify, "send_event") == 8);
+    #assert(offset_of(_XkbNamesNotify, "display") == 12);
+    #assert(offset_of(_XkbNamesNotify, "time") == 16);
+    #assert(offset_of(_XkbNamesNotify, "xkb_type") == 20);
+    #assert(offset_of(_XkbNamesNotify, "device") == 24);
+    #assert(offset_of(_XkbNamesNotify, "changed") == 28);
+    #assert(offset_of(_XkbNamesNotify, "first_type") == 32);
+    #assert(offset_of(_XkbNamesNotify, "num_types") == 36);
+    #assert(offset_of(_XkbNamesNotify, "first_lvl") == 40);
+    #assert(offset_of(_XkbNamesNotify, "num_lvls") == 44);
+    #assert(offset_of(_XkbNamesNotify, "num_aliases") == 48);
+    #assert(offset_of(_XkbNamesNotify, "num_radio_groups") == 52);
+    #assert(offset_of(_XkbNamesNotify, "changed_vmods") == 56);
+    #assert(offset_of(_XkbNamesNotify, "changed_groups") == 60);
+    #assert(offset_of(_XkbNamesNotify, "changed_indicators") == 64);
+    #assert(offset_of(_XkbNamesNotify, "first_key") == 68);
+    #assert(offset_of(_XkbNamesNotify, "num_keys") == 72);
+    #assert(size_of(_XkbCompatMapNotify) == 44);
+    #assert(align_of(_XkbCompatMapNotify) == 4);
+    #assert(offset_of(_XkbCompatMapNotify, "serial") == 4);
+    #assert(offset_of(_XkbCompatMapNotify, "send_event") == 8);
+    #assert(offset_of(_XkbCompatMapNotify, "display") == 12);
+    #assert(offset_of(_XkbCompatMapNotify, "time") == 16);
+    #assert(offset_of(_XkbCompatMapNotify, "xkb_type") == 20);
+    #assert(offset_of(_XkbCompatMapNotify, "device") == 24);
+    #assert(offset_of(_XkbCompatMapNotify, "changed_groups") == 28);
+    #assert(offset_of(_XkbCompatMapNotify, "first_si") == 32);
+    #assert(offset_of(_XkbCompatMapNotify, "num_si") == 36);
+    #assert(offset_of(_XkbCompatMapNotify, "num_total_si") == 40);
+    #assert(size_of(_XkbBellNotify) == 60);
+    #assert(align_of(_XkbBellNotify) == 4);
+    #assert(offset_of(_XkbBellNotify, "serial") == 4);
+    #assert(offset_of(_XkbBellNotify, "send_event") == 8);
+    #assert(offset_of(_XkbBellNotify, "display") == 12);
+    #assert(offset_of(_XkbBellNotify, "time") == 16);
+    #assert(offset_of(_XkbBellNotify, "xkb_type") == 20);
+    #assert(offset_of(_XkbBellNotify, "device") == 24);
+    #assert(offset_of(_XkbBellNotify, "percent") == 28);
+    #assert(offset_of(_XkbBellNotify, "pitch") == 32);
+    #assert(offset_of(_XkbBellNotify, "duration") == 36);
+    #assert(offset_of(_XkbBellNotify, "bell_class") == 40);
+    #assert(offset_of(_XkbBellNotify, "bell_id") == 44);
+    #assert(offset_of(_XkbBellNotify, "name") == 48);
+    #assert(offset_of(_XkbBellNotify, "window") == 52);
+    #assert(offset_of(_XkbBellNotify, "event_only") == 56);
+    #assert(size_of(_XkbActionMessage) == 56);
+    #assert(align_of(_XkbActionMessage) == 4);
+    #assert(offset_of(_XkbActionMessage, "serial") == 4);
+    #assert(offset_of(_XkbActionMessage, "send_event") == 8);
+    #assert(offset_of(_XkbActionMessage, "display") == 12);
+    #assert(offset_of(_XkbActionMessage, "time") == 16);
+    #assert(offset_of(_XkbActionMessage, "xkb_type") == 20);
+    #assert(offset_of(_XkbActionMessage, "device") == 24);
+    #assert(offset_of(_XkbActionMessage, "keycode") == 28);
+    #assert(offset_of(_XkbActionMessage, "press") == 32);
+    #assert(offset_of(_XkbActionMessage, "key_event_follows") == 36);
+    #assert(offset_of(_XkbActionMessage, "group") == 40);
+    #assert(offset_of(_XkbActionMessage, "mods") == 44);
+    #assert(offset_of(_XkbActionMessage, "message") == 48);
+    #assert(size_of(_XkbAccessXNotify) == 44);
+    #assert(align_of(_XkbAccessXNotify) == 4);
+    #assert(offset_of(_XkbAccessXNotify, "serial") == 4);
+    #assert(offset_of(_XkbAccessXNotify, "send_event") == 8);
+    #assert(offset_of(_XkbAccessXNotify, "display") == 12);
+    #assert(offset_of(_XkbAccessXNotify, "time") == 16);
+    #assert(offset_of(_XkbAccessXNotify, "xkb_type") == 20);
+    #assert(offset_of(_XkbAccessXNotify, "device") == 24);
+    #assert(offset_of(_XkbAccessXNotify, "detail") == 28);
+    #assert(offset_of(_XkbAccessXNotify, "keycode") == 32);
+    #assert(offset_of(_XkbAccessXNotify, "sk_delay") == 36);
+    #assert(offset_of(_XkbAccessXNotify, "debounce_delay") == 40);
+    #assert(size_of(_XkbExtensionDeviceNotify) == 64);
+    #assert(align_of(_XkbExtensionDeviceNotify) == 4);
+    #assert(offset_of(_XkbExtensionDeviceNotify, "serial") == 4);
+    #assert(offset_of(_XkbExtensionDeviceNotify, "send_event") == 8);
+    #assert(offset_of(_XkbExtensionDeviceNotify, "display") == 12);
+    #assert(offset_of(_XkbExtensionDeviceNotify, "time") == 16);
+    #assert(offset_of(_XkbExtensionDeviceNotify, "xkb_type") == 20);
+    #assert(offset_of(_XkbExtensionDeviceNotify, "device") == 24);
+    #assert(offset_of(_XkbExtensionDeviceNotify, "reason") == 28);
+    #assert(offset_of(_XkbExtensionDeviceNotify, "supported") == 32);
+    #assert(offset_of(_XkbExtensionDeviceNotify, "unsupported") == 36);
+    #assert(offset_of(_XkbExtensionDeviceNotify, "first_btn") == 40);
+    #assert(offset_of(_XkbExtensionDeviceNotify, "num_btns") == 44);
+    #assert(offset_of(_XkbExtensionDeviceNotify, "leds_defined") == 48);
+    #assert(offset_of(_XkbExtensionDeviceNotify, "led_state") == 52);
+    #assert(offset_of(_XkbExtensionDeviceNotify, "led_class") == 56);
+    #assert(offset_of(_XkbExtensionDeviceNotify, "led_id") == 60);
+    #assert(size_of(_XkbEvent) == 96);
+    #assert(align_of(_XkbEvent) == 4);
+    #assert(size_of(GLXStereoNotifyEventEXT) == 32);
+    #assert(align_of(GLXStereoNotifyEventEXT) == 4);
+    #assert(offset_of(GLXStereoNotifyEventEXT, "serial") == 4);
+    #assert(offset_of(GLXStereoNotifyEventEXT, "send_event") == 8);
+    #assert(offset_of(GLXStereoNotifyEventEXT, "display") == 12);
+    #assert(offset_of(GLXStereoNotifyEventEXT, "extension") == 16);
+    #assert(offset_of(GLXStereoNotifyEventEXT, "evtype") == 20);
+    #assert(offset_of(GLXStereoNotifyEventEXT, "window") == 24);
+    #assert(offset_of(GLXStereoNotifyEventEXT, "stereo_tree") == 28);
+    #assert(size_of(GLXPbufferClobberEvent) == 52);
+    #assert(align_of(GLXPbufferClobberEvent) == 4);
+    #assert(offset_of(GLXPbufferClobberEvent, "send_event") == 12);
+    #assert(offset_of(GLXPbufferClobberEvent, "display") == 16);
+    #assert(offset_of(GLXPbufferClobberEvent, "drawable") == 20);
+    #assert(offset_of(GLXPbufferClobberEvent, "buffer_mask") == 24);
+    #assert(offset_of(GLXPbufferClobberEvent, "aux_buffer") == 28);
+    #assert(offset_of(GLXPbufferClobberEvent, "x") == 32);
+    #assert(offset_of(GLXPbufferClobberEvent, "y") == 36);
+    #assert(offset_of(GLXPbufferClobberEvent, "width") == 40);
+    #assert(offset_of(GLXPbufferClobberEvent, "height") == 44);
+    #assert(offset_of(GLXPbufferClobberEvent, "count") == 48);
+    #assert(size_of(GLXBufferSwapComplete) == 48);
+    #assert(offset_of(GLXBufferSwapComplete, "serial") == 4);
+    #assert(offset_of(GLXBufferSwapComplete, "send_event") == 8);
+    #assert(offset_of(GLXBufferSwapComplete, "display") == 12);
+    #assert(offset_of(GLXBufferSwapComplete, "drawable") == 16);
+    #assert(offset_of(GLXBufferSwapComplete, "event_type") == 20);
+    #assert(offset_of(GLXBufferSwapComplete, "ust") == 24);
+    #assert(offset_of(GLXBufferSwapComplete, "msc") == 32);
+    #assert(offset_of(GLXBufferSwapComplete, "sbc") == 40);
+    #assert(size_of(__GLXEvent) == 96);
 } else {
+    #assert(size_of(_XExtData) == 32);
+    #assert(align_of(_XExtData) == 8);
+    #assert(offset_of(_XExtData, "next") == 8);
+    #assert(offset_of(_XExtData, "free_private") == 16);
+    #assert(offset_of(_XExtData, "private_data") == 24);
+    #assert(size_of(XGCValues) == 128);
+    #assert(align_of(XGCValues) == 8);
+    #assert(offset_of(XGCValues, "plane_mask") == 8);
+    #assert(offset_of(XGCValues, "foreground") == 16);
+    #assert(offset_of(XGCValues, "background") == 24);
+    #assert(offset_of(XGCValues, "line_width") == 32);
+    #assert(offset_of(XGCValues, "line_style") == 36);
+    #assert(offset_of(XGCValues, "cap_style") == 40);
+    #assert(offset_of(XGCValues, "join_style") == 44);
+    #assert(offset_of(XGCValues, "fill_style") == 48);
+    #assert(offset_of(XGCValues, "fill_rule") == 52);
+    #assert(offset_of(XGCValues, "arc_mode") == 56);
+    #assert(offset_of(XGCValues, "tile") == 64);
+    #assert(offset_of(XGCValues, "stipple") == 72);
+    #assert(offset_of(XGCValues, "ts_x_origin") == 80);
+    #assert(offset_of(XGCValues, "ts_y_origin") == 84);
+    #assert(offset_of(XGCValues, "font") == 88);
+    #assert(offset_of(XGCValues, "subwindow_mode") == 96);
+    #assert(offset_of(XGCValues, "graphics_exposures") == 100);
+    #assert(offset_of(XGCValues, "clip_x_origin") == 104);
+    #assert(offset_of(XGCValues, "clip_y_origin") == 108);
+    #assert(offset_of(XGCValues, "clip_mask") == 112);
+    #assert(offset_of(XGCValues, "dash_offset") == 120);
+    #assert(offset_of(XGCValues, "dashes") == 124);
+    #assert(size_of(Visual) == 56);
+    #assert(align_of(Visual) == 8);
+    #assert(offset_of(Visual, "visualid") == 8);
+    #assert(offset_of(Visual, "class") == 16);
+    #assert(offset_of(Visual, "red_mask") == 24);
+    #assert(offset_of(Visual, "green_mask") == 32);
+    #assert(offset_of(Visual, "blue_mask") == 40);
+    #assert(offset_of(Visual, "bits_per_rgb") == 48);
+    #assert(offset_of(Visual, "map_entries") == 52);
+    #assert(size_of(Depth) == 16);
+    #assert(align_of(Depth) == 8);
+    #assert(size_of(Screen) == 128);
+    #assert(align_of(Screen) == 8);
+    #assert(offset_of(Screen, "display") == 8);
+    #assert(offset_of(Screen, "root") == 16);
+    #assert(offset_of(Screen, "width") == 24);
+    #assert(offset_of(Screen, "height") == 28);
+    #assert(offset_of(Screen, "mwidth") == 32);
+    #assert(offset_of(Screen, "mheight") == 36);
+    #assert(offset_of(Screen, "ndepths") == 40);
+    #assert(offset_of(Screen, "depths") == 48);
+    #assert(offset_of(Screen, "root_depth") == 56);
+    #assert(offset_of(Screen, "root_visual") == 64);
+    #assert(offset_of(Screen, "default_gc") == 72);
+    #assert(offset_of(Screen, "cmap") == 80);
+    #assert(offset_of(Screen, "white_pixel") == 88);
+    #assert(offset_of(Screen, "black_pixel") == 96);
+    #assert(offset_of(Screen, "max_maps") == 104);
+    #assert(offset_of(Screen, "min_maps") == 108);
+    #assert(offset_of(Screen, "backing_store") == 112);
+    #assert(offset_of(Screen, "save_unders") == 116);
+    #assert(offset_of(Screen, "root_input_mask") == 120);
+    #assert(size_of(ScreenFormat) == 24);
+    #assert(align_of(ScreenFormat) == 8);
+    #assert(offset_of(ScreenFormat, "depth") == 8);
+    #assert(offset_of(ScreenFormat, "bits_per_pixel") == 12);
+    #assert(offset_of(ScreenFormat, "scanline_pad") == 16);
+    #assert(size_of(XSetWindowAttributes) == 112);
+    #assert(align_of(XSetWindowAttributes) == 8);
+    #assert(offset_of(XSetWindowAttributes, "background_pixel") == 8);
+    #assert(offset_of(XSetWindowAttributes, "border_pixmap") == 16);
+    #assert(offset_of(XSetWindowAttributes, "border_pixel") == 24);
+    #assert(offset_of(XSetWindowAttributes, "bit_gravity") == 32);
+    #assert(offset_of(XSetWindowAttributes, "win_gravity") == 36);
+    #assert(offset_of(XSetWindowAttributes, "backing_store") == 40);
+    #assert(offset_of(XSetWindowAttributes, "backing_planes") == 48);
+    #assert(offset_of(XSetWindowAttributes, "backing_pixel") == 56);
+    #assert(offset_of(XSetWindowAttributes, "save_under") == 64);
+    #assert(offset_of(XSetWindowAttributes, "event_mask") == 72);
+    #assert(offset_of(XSetWindowAttributes, "do_not_propagate_mask") == 80);
+    #assert(offset_of(XSetWindowAttributes, "override_redirect") == 88);
+    #assert(offset_of(XSetWindowAttributes, "colormap") == 96);
+    #assert(offset_of(XSetWindowAttributes, "cursor") == 104);
+    #assert(size_of(XWindowAttributes) == 136);
+    #assert(align_of(XWindowAttributes) == 8);
+    #assert(offset_of(XWindowAttributes, "root") == 32);
+    #assert(offset_of(XWindowAttributes, "class") == 40);
+    #assert(offset_of(XWindowAttributes, "bit_gravity") == 44);
+    #assert(offset_of(XWindowAttributes, "win_gravity") == 48);
+    #assert(offset_of(XWindowAttributes, "backing_store") == 52);
+    #assert(offset_of(XWindowAttributes, "backing_planes") == 56);
+    #assert(offset_of(XWindowAttributes, "backing_pixel") == 64);
+    #assert(offset_of(XWindowAttributes, "save_under") == 72);
+    #assert(offset_of(XWindowAttributes, "colormap") == 80);
+    #assert(offset_of(XWindowAttributes, "map_installed") == 88);
+    #assert(offset_of(XWindowAttributes, "map_state") == 92);
+    #assert(offset_of(XWindowAttributes, "all_event_masks") == 96);
+    #assert(offset_of(XWindowAttributes, "your_event_mask") == 104);
+    #assert(offset_of(XWindowAttributes, "do_not_propagate_mask") == 112);
+    #assert(offset_of(XWindowAttributes, "override_redirect") == 120);
+    #assert(offset_of(XWindowAttributes, "screen") == 128);
+    #assert(size_of(XHostAddress) == 16);
+    #assert(align_of(XHostAddress) == 8);
+    #assert(size_of(XServerInterpretedAddress) == 24);
+    #assert(align_of(XServerInterpretedAddress) == 8);
+    #assert(offset_of(XServerInterpretedAddress, "value") == 16);
+    #assert(size_of(_XImage) == 136);
+    #assert(align_of(_XImage) == 8);
+    #assert(offset_of(_XImage, "byte_order") == 24);
+    #assert(offset_of(_XImage, "bitmap_unit") == 28);
+    #assert(offset_of(_XImage, "bitmap_bit_order") == 32);
+    #assert(offset_of(_XImage, "bitmap_pad") == 36);
+    #assert(offset_of(_XImage, "depth") == 40);
+    #assert(offset_of(_XImage, "bytes_per_line") == 44);
+    #assert(offset_of(_XImage, "bits_per_pixel") == 48);
+    #assert(offset_of(_XImage, "red_mask") == 56);
+    #assert(offset_of(_XImage, "green_mask") == 64);
+    #assert(offset_of(_XImage, "blue_mask") == 72);
+    #assert(offset_of(_XImage, "obdata") == 80);
+    #assert(offset_of(_XImage, "f") == 88);
+    #assert(size_of(_XImage.funcs) == 48);
+    #assert(align_of(_XImage.funcs) == 8);
+    #assert(offset_of(_XImage.funcs, "destroy_image") == 8);
+    #assert(offset_of(_XImage.funcs, "get_pixel") == 16);
+    #assert(offset_of(_XImage.funcs, "put_pixel") == 24);
+    #assert(offset_of(_XImage.funcs, "sub_image") == 32);
+    #assert(offset_of(_XImage.funcs, "add_pixel") == 40);
+    #assert(size_of(XWindowChanges) == 40);
+    #assert(align_of(XWindowChanges) == 8);
+    #assert(offset_of(XWindowChanges, "sibling") == 24);
+    #assert(offset_of(XWindowChanges, "stack_mode") == 32);
+    #assert(size_of(XColor) == 16);
+    #assert(align_of(XColor) == 8);
+    #assert(offset_of(XColor, "red") == 8);
+    #assert(offset_of(XColor, "green") == 10);
+    #assert(offset_of(XColor, "blue") == 12);
+    #assert(offset_of(XColor, "flags") == 14);
+    #assert(offset_of(XColor, "pad") == 15);
+    #assert(size_of(XKeyboardState) == 64);
+    #assert(align_of(XKeyboardState) == 8);
+    #assert(offset_of(XKeyboardState, "global_auto_repeat") == 24);
+    #assert(offset_of(XKeyboardState, "auto_repeats") == 28);
+    #assert(size_of(XTimeCoord) == 16);
+    #assert(align_of(XTimeCoord) == 8);
+    #assert(offset_of(XTimeCoord, "x") == 8);
+    #assert(offset_of(XTimeCoord, "y") == 10);
+    #assert(size_of(XModifierKeymap) == 16);
+    #assert(align_of(XModifierKeymap) == 8);
+    #assert(offset_of(XModifierKeymap, "modifiermap") == 8);
+    #assert(size_of(__XPrivDisplay) == 296);
+    #assert(align_of(__XPrivDisplay) == 8);
     #assert(offset_of(__XPrivDisplay, "private1") == 8);
     #assert(offset_of(__XPrivDisplay, "fd") == 16);
     #assert(offset_of(__XPrivDisplay, "private2") == 20);
@@ -9541,28 +9744,6 @@ XStringToContext :: inline (_string: *u8) -> XContext {
     #assert(offset_of(__XPrivDisplay, "xdefaults") == 288);
     #assert(size_of(XKeyEvent) == 96);
     #assert(align_of(XKeyEvent) == 8);
-}
-
-#assert(offset_of(XKeyEvent, "type") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(XKeyEvent, "serial") == 4);
-    #assert(offset_of(XKeyEvent, "send_event") == 8);
-    #assert(offset_of(XKeyEvent, "display") == 12);
-    #assert(offset_of(XKeyEvent, "window") == 16);
-    #assert(offset_of(XKeyEvent, "root") == 20);
-    #assert(offset_of(XKeyEvent, "subwindow") == 24);
-    #assert(offset_of(XKeyEvent, "time") == 28);
-    #assert(offset_of(XKeyEvent, "x") == 32);
-    #assert(offset_of(XKeyEvent, "y") == 36);
-    #assert(offset_of(XKeyEvent, "x_root") == 40);
-    #assert(offset_of(XKeyEvent, "y_root") == 44);
-    #assert(offset_of(XKeyEvent, "state") == 48);
-    #assert(offset_of(XKeyEvent, "keycode") == 52);
-    #assert(offset_of(XKeyEvent, "same_screen") == 56);
-    #assert(size_of(XButtonEvent) == 60);
-    #assert(align_of(XButtonEvent) == 4);
-} else {
     #assert(offset_of(XKeyEvent, "serial") == 8);
     #assert(offset_of(XKeyEvent, "send_event") == 16);
     #assert(offset_of(XKeyEvent, "display") == 24);
@@ -9579,28 +9760,6 @@ XStringToContext :: inline (_string: *u8) -> XContext {
     #assert(offset_of(XKeyEvent, "same_screen") == 88);
     #assert(size_of(XButtonEvent) == 96);
     #assert(align_of(XButtonEvent) == 8);
-}
-
-#assert(offset_of(XButtonEvent, "type") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(XButtonEvent, "serial") == 4);
-    #assert(offset_of(XButtonEvent, "send_event") == 8);
-    #assert(offset_of(XButtonEvent, "display") == 12);
-    #assert(offset_of(XButtonEvent, "window") == 16);
-    #assert(offset_of(XButtonEvent, "root") == 20);
-    #assert(offset_of(XButtonEvent, "subwindow") == 24);
-    #assert(offset_of(XButtonEvent, "time") == 28);
-    #assert(offset_of(XButtonEvent, "x") == 32);
-    #assert(offset_of(XButtonEvent, "y") == 36);
-    #assert(offset_of(XButtonEvent, "x_root") == 40);
-    #assert(offset_of(XButtonEvent, "y_root") == 44);
-    #assert(offset_of(XButtonEvent, "state") == 48);
-    #assert(offset_of(XButtonEvent, "button") == 52);
-    #assert(offset_of(XButtonEvent, "same_screen") == 56);
-    #assert(size_of(XMotionEvent) == 60);
-    #assert(align_of(XMotionEvent) == 4);
-} else {
     #assert(offset_of(XButtonEvent, "serial") == 8);
     #assert(offset_of(XButtonEvent, "send_event") == 16);
     #assert(offset_of(XButtonEvent, "display") == 24);
@@ -9617,28 +9776,6 @@ XStringToContext :: inline (_string: *u8) -> XContext {
     #assert(offset_of(XButtonEvent, "same_screen") == 88);
     #assert(size_of(XMotionEvent) == 96);
     #assert(align_of(XMotionEvent) == 8);
-}
-
-#assert(offset_of(XMotionEvent, "type") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(XMotionEvent, "serial") == 4);
-    #assert(offset_of(XMotionEvent, "send_event") == 8);
-    #assert(offset_of(XMotionEvent, "display") == 12);
-    #assert(offset_of(XMotionEvent, "window") == 16);
-    #assert(offset_of(XMotionEvent, "root") == 20);
-    #assert(offset_of(XMotionEvent, "subwindow") == 24);
-    #assert(offset_of(XMotionEvent, "time") == 28);
-    #assert(offset_of(XMotionEvent, "x") == 32);
-    #assert(offset_of(XMotionEvent, "y") == 36);
-    #assert(offset_of(XMotionEvent, "x_root") == 40);
-    #assert(offset_of(XMotionEvent, "y_root") == 44);
-    #assert(offset_of(XMotionEvent, "state") == 48);
-    #assert(offset_of(XMotionEvent, "is_hint") == 52);
-    #assert(offset_of(XMotionEvent, "same_screen") == 56);
-    #assert(size_of(XCrossingEvent) == 68);
-    #assert(align_of(XCrossingEvent) == 4);
-} else {
     #assert(offset_of(XMotionEvent, "serial") == 8);
     #assert(offset_of(XMotionEvent, "send_event") == 16);
     #assert(offset_of(XMotionEvent, "display") == 24);
@@ -9655,30 +9792,6 @@ XStringToContext :: inline (_string: *u8) -> XContext {
     #assert(offset_of(XMotionEvent, "same_screen") == 88);
     #assert(size_of(XCrossingEvent) == 104);
     #assert(align_of(XCrossingEvent) == 8);
-}
-
-#assert(offset_of(XCrossingEvent, "type") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(XCrossingEvent, "serial") == 4);
-    #assert(offset_of(XCrossingEvent, "send_event") == 8);
-    #assert(offset_of(XCrossingEvent, "display") == 12);
-    #assert(offset_of(XCrossingEvent, "window") == 16);
-    #assert(offset_of(XCrossingEvent, "root") == 20);
-    #assert(offset_of(XCrossingEvent, "subwindow") == 24);
-    #assert(offset_of(XCrossingEvent, "time") == 28);
-    #assert(offset_of(XCrossingEvent, "x") == 32);
-    #assert(offset_of(XCrossingEvent, "y") == 36);
-    #assert(offset_of(XCrossingEvent, "x_root") == 40);
-    #assert(offset_of(XCrossingEvent, "y_root") == 44);
-    #assert(offset_of(XCrossingEvent, "mode") == 48);
-    #assert(offset_of(XCrossingEvent, "detail") == 52);
-    #assert(offset_of(XCrossingEvent, "same_screen") == 56);
-    #assert(offset_of(XCrossingEvent, "focus") == 60);
-    #assert(offset_of(XCrossingEvent, "state") == 64);
-    #assert(size_of(XFocusChangeEvent) == 28);
-    #assert(align_of(XFocusChangeEvent) == 4);
-} else {
     #assert(offset_of(XCrossingEvent, "serial") == 8);
     #assert(offset_of(XCrossingEvent, "send_event") == 16);
     #assert(offset_of(XCrossingEvent, "display") == 24);
@@ -9697,20 +9810,6 @@ XStringToContext :: inline (_string: *u8) -> XContext {
     #assert(offset_of(XCrossingEvent, "state") == 96);
     #assert(size_of(XFocusChangeEvent) == 48);
     #assert(align_of(XFocusChangeEvent) == 8);
-}
-
-#assert(offset_of(XFocusChangeEvent, "type") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(XFocusChangeEvent, "serial") == 4);
-    #assert(offset_of(XFocusChangeEvent, "send_event") == 8);
-    #assert(offset_of(XFocusChangeEvent, "display") == 12);
-    #assert(offset_of(XFocusChangeEvent, "window") == 16);
-    #assert(offset_of(XFocusChangeEvent, "mode") == 20);
-    #assert(offset_of(XFocusChangeEvent, "detail") == 24);
-    #assert(size_of(XKeymapEvent) == 52);
-    #assert(align_of(XKeymapEvent) == 4);
-} else {
     #assert(offset_of(XFocusChangeEvent, "serial") == 8);
     #assert(offset_of(XFocusChangeEvent, "send_event") == 16);
     #assert(offset_of(XFocusChangeEvent, "display") == 24);
@@ -9719,19 +9818,6 @@ XStringToContext :: inline (_string: *u8) -> XContext {
     #assert(offset_of(XFocusChangeEvent, "detail") == 44);
     #assert(size_of(XKeymapEvent) == 72);
     #assert(align_of(XKeymapEvent) == 8);
-}
-
-#assert(offset_of(XKeymapEvent, "type") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(XKeymapEvent, "serial") == 4);
-    #assert(offset_of(XKeymapEvent, "send_event") == 8);
-    #assert(offset_of(XKeymapEvent, "display") == 12);
-    #assert(offset_of(XKeymapEvent, "window") == 16);
-    #assert(offset_of(XKeymapEvent, "key_vector") == 20);
-    #assert(size_of(XExposeEvent) == 40);
-    #assert(align_of(XExposeEvent) == 4);
-} else {
     #assert(offset_of(XKeymapEvent, "serial") == 8);
     #assert(offset_of(XKeymapEvent, "send_event") == 16);
     #assert(offset_of(XKeymapEvent, "display") == 24);
@@ -9739,23 +9825,6 @@ XStringToContext :: inline (_string: *u8) -> XContext {
     #assert(offset_of(XKeymapEvent, "key_vector") == 40);
     #assert(size_of(XExposeEvent) == 64);
     #assert(align_of(XExposeEvent) == 8);
-}
-
-#assert(offset_of(XExposeEvent, "type") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(XExposeEvent, "serial") == 4);
-    #assert(offset_of(XExposeEvent, "send_event") == 8);
-    #assert(offset_of(XExposeEvent, "display") == 12);
-    #assert(offset_of(XExposeEvent, "window") == 16);
-    #assert(offset_of(XExposeEvent, "x") == 20);
-    #assert(offset_of(XExposeEvent, "y") == 24);
-    #assert(offset_of(XExposeEvent, "width") == 28);
-    #assert(offset_of(XExposeEvent, "height") == 32);
-    #assert(offset_of(XExposeEvent, "count") == 36);
-    #assert(size_of(XGraphicsExposeEvent) == 48);
-    #assert(align_of(XGraphicsExposeEvent) == 4);
-} else {
     #assert(offset_of(XExposeEvent, "serial") == 8);
     #assert(offset_of(XExposeEvent, "send_event") == 16);
     #assert(offset_of(XExposeEvent, "display") == 24);
@@ -9767,25 +9836,6 @@ XStringToContext :: inline (_string: *u8) -> XContext {
     #assert(offset_of(XExposeEvent, "count") == 56);
     #assert(size_of(XGraphicsExposeEvent) == 72);
     #assert(align_of(XGraphicsExposeEvent) == 8);
-}
-
-#assert(offset_of(XGraphicsExposeEvent, "type") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(XGraphicsExposeEvent, "serial") == 4);
-    #assert(offset_of(XGraphicsExposeEvent, "send_event") == 8);
-    #assert(offset_of(XGraphicsExposeEvent, "display") == 12);
-    #assert(offset_of(XGraphicsExposeEvent, "drawable") == 16);
-    #assert(offset_of(XGraphicsExposeEvent, "x") == 20);
-    #assert(offset_of(XGraphicsExposeEvent, "y") == 24);
-    #assert(offset_of(XGraphicsExposeEvent, "width") == 28);
-    #assert(offset_of(XGraphicsExposeEvent, "height") == 32);
-    #assert(offset_of(XGraphicsExposeEvent, "count") == 36);
-    #assert(offset_of(XGraphicsExposeEvent, "major_code") == 40);
-    #assert(offset_of(XGraphicsExposeEvent, "minor_code") == 44);
-    #assert(size_of(XNoExposeEvent) == 28);
-    #assert(align_of(XNoExposeEvent) == 4);
-} else {
     #assert(offset_of(XGraphicsExposeEvent, "serial") == 8);
     #assert(offset_of(XGraphicsExposeEvent, "send_event") == 16);
     #assert(offset_of(XGraphicsExposeEvent, "display") == 24);
@@ -9799,20 +9849,6 @@ XStringToContext :: inline (_string: *u8) -> XContext {
     #assert(offset_of(XGraphicsExposeEvent, "minor_code") == 64);
     #assert(size_of(XNoExposeEvent) == 48);
     #assert(align_of(XNoExposeEvent) == 8);
-}
-
-#assert(offset_of(XNoExposeEvent, "type") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(XNoExposeEvent, "serial") == 4);
-    #assert(offset_of(XNoExposeEvent, "send_event") == 8);
-    #assert(offset_of(XNoExposeEvent, "display") == 12);
-    #assert(offset_of(XNoExposeEvent, "drawable") == 16);
-    #assert(offset_of(XNoExposeEvent, "major_code") == 20);
-    #assert(offset_of(XNoExposeEvent, "minor_code") == 24);
-    #assert(size_of(XVisibilityEvent) == 24);
-    #assert(align_of(XVisibilityEvent) == 4);
-} else {
     #assert(offset_of(XNoExposeEvent, "serial") == 8);
     #assert(offset_of(XNoExposeEvent, "send_event") == 16);
     #assert(offset_of(XNoExposeEvent, "display") == 24);
@@ -9821,19 +9857,6 @@ XStringToContext :: inline (_string: *u8) -> XContext {
     #assert(offset_of(XNoExposeEvent, "minor_code") == 44);
     #assert(size_of(XVisibilityEvent) == 48);
     #assert(align_of(XVisibilityEvent) == 8);
-}
-
-#assert(offset_of(XVisibilityEvent, "type") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(XVisibilityEvent, "serial") == 4);
-    #assert(offset_of(XVisibilityEvent, "send_event") == 8);
-    #assert(offset_of(XVisibilityEvent, "display") == 12);
-    #assert(offset_of(XVisibilityEvent, "window") == 16);
-    #assert(offset_of(XVisibilityEvent, "state") == 20);
-    #assert(size_of(XCreateWindowEvent) == 48);
-    #assert(align_of(XCreateWindowEvent) == 4);
-} else {
     #assert(offset_of(XVisibilityEvent, "serial") == 8);
     #assert(offset_of(XVisibilityEvent, "send_event") == 16);
     #assert(offset_of(XVisibilityEvent, "display") == 24);
@@ -9841,25 +9864,6 @@ XStringToContext :: inline (_string: *u8) -> XContext {
     #assert(offset_of(XVisibilityEvent, "state") == 40);
     #assert(size_of(XCreateWindowEvent) == 72);
     #assert(align_of(XCreateWindowEvent) == 8);
-}
-
-#assert(offset_of(XCreateWindowEvent, "type") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(XCreateWindowEvent, "serial") == 4);
-    #assert(offset_of(XCreateWindowEvent, "send_event") == 8);
-    #assert(offset_of(XCreateWindowEvent, "display") == 12);
-    #assert(offset_of(XCreateWindowEvent, "parent") == 16);
-    #assert(offset_of(XCreateWindowEvent, "window") == 20);
-    #assert(offset_of(XCreateWindowEvent, "x") == 24);
-    #assert(offset_of(XCreateWindowEvent, "y") == 28);
-    #assert(offset_of(XCreateWindowEvent, "width") == 32);
-    #assert(offset_of(XCreateWindowEvent, "height") == 36);
-    #assert(offset_of(XCreateWindowEvent, "border_width") == 40);
-    #assert(offset_of(XCreateWindowEvent, "override_redirect") == 44);
-    #assert(size_of(XDestroyWindowEvent) == 24);
-    #assert(align_of(XDestroyWindowEvent) == 4);
-} else {
     #assert(offset_of(XCreateWindowEvent, "serial") == 8);
     #assert(offset_of(XCreateWindowEvent, "send_event") == 16);
     #assert(offset_of(XCreateWindowEvent, "display") == 24);
@@ -9873,19 +9877,6 @@ XStringToContext :: inline (_string: *u8) -> XContext {
     #assert(offset_of(XCreateWindowEvent, "override_redirect") == 68);
     #assert(size_of(XDestroyWindowEvent) == 48);
     #assert(align_of(XDestroyWindowEvent) == 8);
-}
-
-#assert(offset_of(XDestroyWindowEvent, "type") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(XDestroyWindowEvent, "serial") == 4);
-    #assert(offset_of(XDestroyWindowEvent, "send_event") == 8);
-    #assert(offset_of(XDestroyWindowEvent, "display") == 12);
-    #assert(offset_of(XDestroyWindowEvent, "event") == 16);
-    #assert(offset_of(XDestroyWindowEvent, "window") == 20);
-    #assert(size_of(XUnmapEvent) == 28);
-    #assert(align_of(XUnmapEvent) == 4);
-} else {
     #assert(offset_of(XDestroyWindowEvent, "serial") == 8);
     #assert(offset_of(XDestroyWindowEvent, "send_event") == 16);
     #assert(offset_of(XDestroyWindowEvent, "display") == 24);
@@ -9893,20 +9884,6 @@ XStringToContext :: inline (_string: *u8) -> XContext {
     #assert(offset_of(XDestroyWindowEvent, "window") == 40);
     #assert(size_of(XUnmapEvent) == 56);
     #assert(align_of(XUnmapEvent) == 8);
-}
-
-#assert(offset_of(XUnmapEvent, "type") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(XUnmapEvent, "serial") == 4);
-    #assert(offset_of(XUnmapEvent, "send_event") == 8);
-    #assert(offset_of(XUnmapEvent, "display") == 12);
-    #assert(offset_of(XUnmapEvent, "event") == 16);
-    #assert(offset_of(XUnmapEvent, "window") == 20);
-    #assert(offset_of(XUnmapEvent, "from_configure") == 24);
-    #assert(size_of(XMapEvent) == 28);
-    #assert(align_of(XMapEvent) == 4);
-} else {
     #assert(offset_of(XUnmapEvent, "serial") == 8);
     #assert(offset_of(XUnmapEvent, "send_event") == 16);
     #assert(offset_of(XUnmapEvent, "display") == 24);
@@ -9915,20 +9892,6 @@ XStringToContext :: inline (_string: *u8) -> XContext {
     #assert(offset_of(XUnmapEvent, "from_configure") == 48);
     #assert(size_of(XMapEvent) == 56);
     #assert(align_of(XMapEvent) == 8);
-}
-
-#assert(offset_of(XMapEvent, "type") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(XMapEvent, "serial") == 4);
-    #assert(offset_of(XMapEvent, "send_event") == 8);
-    #assert(offset_of(XMapEvent, "display") == 12);
-    #assert(offset_of(XMapEvent, "event") == 16);
-    #assert(offset_of(XMapEvent, "window") == 20);
-    #assert(offset_of(XMapEvent, "override_redirect") == 24);
-    #assert(size_of(XMapRequestEvent) == 24);
-    #assert(align_of(XMapRequestEvent) == 4);
-} else {
     #assert(offset_of(XMapEvent, "serial") == 8);
     #assert(offset_of(XMapEvent, "send_event") == 16);
     #assert(offset_of(XMapEvent, "display") == 24);
@@ -9937,19 +9900,6 @@ XStringToContext :: inline (_string: *u8) -> XContext {
     #assert(offset_of(XMapEvent, "override_redirect") == 48);
     #assert(size_of(XMapRequestEvent) == 48);
     #assert(align_of(XMapRequestEvent) == 8);
-}
-
-#assert(offset_of(XMapRequestEvent, "type") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(XMapRequestEvent, "serial") == 4);
-    #assert(offset_of(XMapRequestEvent, "send_event") == 8);
-    #assert(offset_of(XMapRequestEvent, "display") == 12);
-    #assert(offset_of(XMapRequestEvent, "parent") == 16);
-    #assert(offset_of(XMapRequestEvent, "window") == 20);
-    #assert(size_of(XReparentEvent) == 40);
-    #assert(align_of(XReparentEvent) == 4);
-} else {
     #assert(offset_of(XMapRequestEvent, "serial") == 8);
     #assert(offset_of(XMapRequestEvent, "send_event") == 16);
     #assert(offset_of(XMapRequestEvent, "display") == 24);
@@ -9957,23 +9907,6 @@ XStringToContext :: inline (_string: *u8) -> XContext {
     #assert(offset_of(XMapRequestEvent, "window") == 40);
     #assert(size_of(XReparentEvent) == 72);
     #assert(align_of(XReparentEvent) == 8);
-}
-
-#assert(offset_of(XReparentEvent, "type") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(XReparentEvent, "serial") == 4);
-    #assert(offset_of(XReparentEvent, "send_event") == 8);
-    #assert(offset_of(XReparentEvent, "display") == 12);
-    #assert(offset_of(XReparentEvent, "event") == 16);
-    #assert(offset_of(XReparentEvent, "window") == 20);
-    #assert(offset_of(XReparentEvent, "parent") == 24);
-    #assert(offset_of(XReparentEvent, "x") == 28);
-    #assert(offset_of(XReparentEvent, "y") == 32);
-    #assert(offset_of(XReparentEvent, "override_redirect") == 36);
-    #assert(size_of(XConfigureEvent) == 52);
-    #assert(align_of(XConfigureEvent) == 4);
-} else {
     #assert(offset_of(XReparentEvent, "serial") == 8);
     #assert(offset_of(XReparentEvent, "send_event") == 16);
     #assert(offset_of(XReparentEvent, "display") == 24);
@@ -9985,26 +9918,6 @@ XStringToContext :: inline (_string: *u8) -> XContext {
     #assert(offset_of(XReparentEvent, "override_redirect") == 64);
     #assert(size_of(XConfigureEvent) == 88);
     #assert(align_of(XConfigureEvent) == 8);
-}
-
-#assert(offset_of(XConfigureEvent, "type") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(XConfigureEvent, "serial") == 4);
-    #assert(offset_of(XConfigureEvent, "send_event") == 8);
-    #assert(offset_of(XConfigureEvent, "display") == 12);
-    #assert(offset_of(XConfigureEvent, "event") == 16);
-    #assert(offset_of(XConfigureEvent, "window") == 20);
-    #assert(offset_of(XConfigureEvent, "x") == 24);
-    #assert(offset_of(XConfigureEvent, "y") == 28);
-    #assert(offset_of(XConfigureEvent, "width") == 32);
-    #assert(offset_of(XConfigureEvent, "height") == 36);
-    #assert(offset_of(XConfigureEvent, "border_width") == 40);
-    #assert(offset_of(XConfigureEvent, "above") == 44);
-    #assert(offset_of(XConfigureEvent, "override_redirect") == 48);
-    #assert(size_of(XGravityEvent) == 32);
-    #assert(align_of(XGravityEvent) == 4);
-} else {
     #assert(offset_of(XConfigureEvent, "serial") == 8);
     #assert(offset_of(XConfigureEvent, "send_event") == 16);
     #assert(offset_of(XConfigureEvent, "display") == 24);
@@ -10019,21 +9932,6 @@ XStringToContext :: inline (_string: *u8) -> XContext {
     #assert(offset_of(XConfigureEvent, "override_redirect") == 80);
     #assert(size_of(XGravityEvent) == 56);
     #assert(align_of(XGravityEvent) == 8);
-}
-
-#assert(offset_of(XGravityEvent, "type") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(XGravityEvent, "serial") == 4);
-    #assert(offset_of(XGravityEvent, "send_event") == 8);
-    #assert(offset_of(XGravityEvent, "display") == 12);
-    #assert(offset_of(XGravityEvent, "event") == 16);
-    #assert(offset_of(XGravityEvent, "window") == 20);
-    #assert(offset_of(XGravityEvent, "x") == 24);
-    #assert(offset_of(XGravityEvent, "y") == 28);
-    #assert(size_of(XResizeRequestEvent) == 28);
-    #assert(align_of(XResizeRequestEvent) == 4);
-} else {
     #assert(offset_of(XGravityEvent, "serial") == 8);
     #assert(offset_of(XGravityEvent, "send_event") == 16);
     #assert(offset_of(XGravityEvent, "display") == 24);
@@ -10043,20 +9941,6 @@ XStringToContext :: inline (_string: *u8) -> XContext {
     #assert(offset_of(XGravityEvent, "y") == 52);
     #assert(size_of(XResizeRequestEvent) == 48);
     #assert(align_of(XResizeRequestEvent) == 8);
-}
-
-#assert(offset_of(XResizeRequestEvent, "type") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(XResizeRequestEvent, "serial") == 4);
-    #assert(offset_of(XResizeRequestEvent, "send_event") == 8);
-    #assert(offset_of(XResizeRequestEvent, "display") == 12);
-    #assert(offset_of(XResizeRequestEvent, "window") == 16);
-    #assert(offset_of(XResizeRequestEvent, "width") == 20);
-    #assert(offset_of(XResizeRequestEvent, "height") == 24);
-    #assert(size_of(XConfigureRequestEvent) == 56);
-    #assert(align_of(XConfigureRequestEvent) == 4);
-} else {
     #assert(offset_of(XResizeRequestEvent, "serial") == 8);
     #assert(offset_of(XResizeRequestEvent, "send_event") == 16);
     #assert(offset_of(XResizeRequestEvent, "display") == 24);
@@ -10065,27 +9949,6 @@ XStringToContext :: inline (_string: *u8) -> XContext {
     #assert(offset_of(XResizeRequestEvent, "height") == 44);
     #assert(size_of(XConfigureRequestEvent) == 96);
     #assert(align_of(XConfigureRequestEvent) == 8);
-}
-
-#assert(offset_of(XConfigureRequestEvent, "type") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(XConfigureRequestEvent, "serial") == 4);
-    #assert(offset_of(XConfigureRequestEvent, "send_event") == 8);
-    #assert(offset_of(XConfigureRequestEvent, "display") == 12);
-    #assert(offset_of(XConfigureRequestEvent, "parent") == 16);
-    #assert(offset_of(XConfigureRequestEvent, "window") == 20);
-    #assert(offset_of(XConfigureRequestEvent, "x") == 24);
-    #assert(offset_of(XConfigureRequestEvent, "y") == 28);
-    #assert(offset_of(XConfigureRequestEvent, "width") == 32);
-    #assert(offset_of(XConfigureRequestEvent, "height") == 36);
-    #assert(offset_of(XConfigureRequestEvent, "border_width") == 40);
-    #assert(offset_of(XConfigureRequestEvent, "above") == 44);
-    #assert(offset_of(XConfigureRequestEvent, "detail") == 48);
-    #assert(offset_of(XConfigureRequestEvent, "value_mask") == 52);
-    #assert(size_of(XCirculateEvent) == 28);
-    #assert(align_of(XCirculateEvent) == 4);
-} else {
     #assert(offset_of(XConfigureRequestEvent, "serial") == 8);
     #assert(offset_of(XConfigureRequestEvent, "send_event") == 16);
     #assert(offset_of(XConfigureRequestEvent, "display") == 24);
@@ -10101,20 +9964,6 @@ XStringToContext :: inline (_string: *u8) -> XContext {
     #assert(offset_of(XConfigureRequestEvent, "value_mask") == 88);
     #assert(size_of(XCirculateEvent) == 56);
     #assert(align_of(XCirculateEvent) == 8);
-}
-
-#assert(offset_of(XCirculateEvent, "type") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(XCirculateEvent, "serial") == 4);
-    #assert(offset_of(XCirculateEvent, "send_event") == 8);
-    #assert(offset_of(XCirculateEvent, "display") == 12);
-    #assert(offset_of(XCirculateEvent, "event") == 16);
-    #assert(offset_of(XCirculateEvent, "window") == 20);
-    #assert(offset_of(XCirculateEvent, "place") == 24);
-    #assert(size_of(XCirculateRequestEvent) == 28);
-    #assert(align_of(XCirculateRequestEvent) == 4);
-} else {
     #assert(offset_of(XCirculateEvent, "serial") == 8);
     #assert(offset_of(XCirculateEvent, "send_event") == 16);
     #assert(offset_of(XCirculateEvent, "display") == 24);
@@ -10123,20 +9972,6 @@ XStringToContext :: inline (_string: *u8) -> XContext {
     #assert(offset_of(XCirculateEvent, "place") == 48);
     #assert(size_of(XCirculateRequestEvent) == 56);
     #assert(align_of(XCirculateRequestEvent) == 8);
-}
-
-#assert(offset_of(XCirculateRequestEvent, "type") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(XCirculateRequestEvent, "serial") == 4);
-    #assert(offset_of(XCirculateRequestEvent, "send_event") == 8);
-    #assert(offset_of(XCirculateRequestEvent, "display") == 12);
-    #assert(offset_of(XCirculateRequestEvent, "parent") == 16);
-    #assert(offset_of(XCirculateRequestEvent, "window") == 20);
-    #assert(offset_of(XCirculateRequestEvent, "place") == 24);
-    #assert(size_of(XPropertyEvent) == 32);
-    #assert(align_of(XPropertyEvent) == 4);
-} else {
     #assert(offset_of(XCirculateRequestEvent, "serial") == 8);
     #assert(offset_of(XCirculateRequestEvent, "send_event") == 16);
     #assert(offset_of(XCirculateRequestEvent, "display") == 24);
@@ -10145,21 +9980,6 @@ XStringToContext :: inline (_string: *u8) -> XContext {
     #assert(offset_of(XCirculateRequestEvent, "place") == 48);
     #assert(size_of(XPropertyEvent) == 64);
     #assert(align_of(XPropertyEvent) == 8);
-}
-
-#assert(offset_of(XPropertyEvent, "type") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(XPropertyEvent, "serial") == 4);
-    #assert(offset_of(XPropertyEvent, "send_event") == 8);
-    #assert(offset_of(XPropertyEvent, "display") == 12);
-    #assert(offset_of(XPropertyEvent, "window") == 16);
-    #assert(offset_of(XPropertyEvent, "atom") == 20);
-    #assert(offset_of(XPropertyEvent, "time") == 24);
-    #assert(offset_of(XPropertyEvent, "state") == 28);
-    #assert(size_of(XSelectionClearEvent) == 28);
-    #assert(align_of(XSelectionClearEvent) == 4);
-} else {
     #assert(offset_of(XPropertyEvent, "serial") == 8);
     #assert(offset_of(XPropertyEvent, "send_event") == 16);
     #assert(offset_of(XPropertyEvent, "display") == 24);
@@ -10169,20 +9989,6 @@ XStringToContext :: inline (_string: *u8) -> XContext {
     #assert(offset_of(XPropertyEvent, "state") == 56);
     #assert(size_of(XSelectionClearEvent) == 56);
     #assert(align_of(XSelectionClearEvent) == 8);
-}
-
-#assert(offset_of(XSelectionClearEvent, "type") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(XSelectionClearEvent, "serial") == 4);
-    #assert(offset_of(XSelectionClearEvent, "send_event") == 8);
-    #assert(offset_of(XSelectionClearEvent, "display") == 12);
-    #assert(offset_of(XSelectionClearEvent, "window") == 16);
-    #assert(offset_of(XSelectionClearEvent, "selection") == 20);
-    #assert(offset_of(XSelectionClearEvent, "time") == 24);
-    #assert(size_of(XSelectionRequestEvent) == 40);
-    #assert(align_of(XSelectionRequestEvent) == 4);
-} else {
     #assert(offset_of(XSelectionClearEvent, "serial") == 8);
     #assert(offset_of(XSelectionClearEvent, "send_event") == 16);
     #assert(offset_of(XSelectionClearEvent, "display") == 24);
@@ -10191,23 +9997,6 @@ XStringToContext :: inline (_string: *u8) -> XContext {
     #assert(offset_of(XSelectionClearEvent, "time") == 48);
     #assert(size_of(XSelectionRequestEvent) == 80);
     #assert(align_of(XSelectionRequestEvent) == 8);
-}
-
-#assert(offset_of(XSelectionRequestEvent, "type") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(XSelectionRequestEvent, "serial") == 4);
-    #assert(offset_of(XSelectionRequestEvent, "send_event") == 8);
-    #assert(offset_of(XSelectionRequestEvent, "display") == 12);
-    #assert(offset_of(XSelectionRequestEvent, "owner") == 16);
-    #assert(offset_of(XSelectionRequestEvent, "requestor") == 20);
-    #assert(offset_of(XSelectionRequestEvent, "selection") == 24);
-    #assert(offset_of(XSelectionRequestEvent, "target") == 28);
-    #assert(offset_of(XSelectionRequestEvent, "property") == 32);
-    #assert(offset_of(XSelectionRequestEvent, "time") == 36);
-    #assert(size_of(XSelectionEvent) == 36);
-    #assert(align_of(XSelectionEvent) == 4);
-} else {
     #assert(offset_of(XSelectionRequestEvent, "serial") == 8);
     #assert(offset_of(XSelectionRequestEvent, "send_event") == 16);
     #assert(offset_of(XSelectionRequestEvent, "display") == 24);
@@ -10219,22 +10008,6 @@ XStringToContext :: inline (_string: *u8) -> XContext {
     #assert(offset_of(XSelectionRequestEvent, "time") == 72);
     #assert(size_of(XSelectionEvent) == 72);
     #assert(align_of(XSelectionEvent) == 8);
-}
-
-#assert(offset_of(XSelectionEvent, "type") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(XSelectionEvent, "serial") == 4);
-    #assert(offset_of(XSelectionEvent, "send_event") == 8);
-    #assert(offset_of(XSelectionEvent, "display") == 12);
-    #assert(offset_of(XSelectionEvent, "requestor") == 16);
-    #assert(offset_of(XSelectionEvent, "selection") == 20);
-    #assert(offset_of(XSelectionEvent, "target") == 24);
-    #assert(offset_of(XSelectionEvent, "property") == 28);
-    #assert(offset_of(XSelectionEvent, "time") == 32);
-    #assert(size_of(XColormapEvent) == 32);
-    #assert(align_of(XColormapEvent) == 4);
-} else {
     #assert(offset_of(XSelectionEvent, "serial") == 8);
     #assert(offset_of(XSelectionEvent, "send_event") == 16);
     #assert(offset_of(XSelectionEvent, "display") == 24);
@@ -10245,21 +10018,6 @@ XStringToContext :: inline (_string: *u8) -> XContext {
     #assert(offset_of(XSelectionEvent, "time") == 64);
     #assert(size_of(XColormapEvent) == 56);
     #assert(align_of(XColormapEvent) == 8);
-}
-
-#assert(offset_of(XColormapEvent, "type") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(XColormapEvent, "serial") == 4);
-    #assert(offset_of(XColormapEvent, "send_event") == 8);
-    #assert(offset_of(XColormapEvent, "display") == 12);
-    #assert(offset_of(XColormapEvent, "window") == 16);
-    #assert(offset_of(XColormapEvent, "colormap") == 20);
-    #assert(offset_of(XColormapEvent, "new") == 24);
-    #assert(offset_of(XColormapEvent, "state") == 28);
-    #assert(size_of(XClientMessageEvent) == 48);
-    #assert(align_of(XClientMessageEvent) == 4);
-} else {
     #assert(offset_of(XColormapEvent, "serial") == 8);
     #assert(offset_of(XColormapEvent, "send_event") == 16);
     #assert(offset_of(XColormapEvent, "display") == 24);
@@ -10269,21 +10027,6 @@ XStringToContext :: inline (_string: *u8) -> XContext {
     #assert(offset_of(XColormapEvent, "state") == 52);
     #assert(size_of(XClientMessageEvent) == 96);
     #assert(align_of(XClientMessageEvent) == 8);
-}
-
-#assert(offset_of(XClientMessageEvent, "type") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(XClientMessageEvent, "serial") == 4);
-    #assert(offset_of(XClientMessageEvent, "send_event") == 8);
-    #assert(offset_of(XClientMessageEvent, "display") == 12);
-    #assert(offset_of(XClientMessageEvent, "window") == 16);
-    #assert(offset_of(XClientMessageEvent, "message_type") == 20);
-    #assert(offset_of(XClientMessageEvent, "format") == 24);
-    #assert(offset_of(XClientMessageEvent, "data") == 28);
-    #assert(size_of(XMappingEvent) == 32);
-    #assert(align_of(XMappingEvent) == 4);
-} else {
     #assert(offset_of(XClientMessageEvent, "serial") == 8);
     #assert(offset_of(XClientMessageEvent, "send_event") == 16);
     #assert(offset_of(XClientMessageEvent, "display") == 24);
@@ -10293,21 +10036,6 @@ XStringToContext :: inline (_string: *u8) -> XContext {
     #assert(offset_of(XClientMessageEvent, "data") == 56);
     #assert(size_of(XMappingEvent) == 56);
     #assert(align_of(XMappingEvent) == 8);
-}
-
-#assert(offset_of(XMappingEvent, "type") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(XMappingEvent, "serial") == 4);
-    #assert(offset_of(XMappingEvent, "send_event") == 8);
-    #assert(offset_of(XMappingEvent, "display") == 12);
-    #assert(offset_of(XMappingEvent, "window") == 16);
-    #assert(offset_of(XMappingEvent, "request") == 20);
-    #assert(offset_of(XMappingEvent, "first_keycode") == 24);
-    #assert(offset_of(XMappingEvent, "count") == 28);
-    #assert(size_of(XErrorEvent) == 20);
-    #assert(align_of(XErrorEvent) == 4);
-} else {
     #assert(offset_of(XMappingEvent, "serial") == 8);
     #assert(offset_of(XMappingEvent, "send_event") == 16);
     #assert(offset_of(XMappingEvent, "display") == 24);
@@ -10317,20 +10045,6 @@ XStringToContext :: inline (_string: *u8) -> XContext {
     #assert(offset_of(XMappingEvent, "count") == 48);
     #assert(size_of(XErrorEvent) == 40);
     #assert(align_of(XErrorEvent) == 8);
-}
-
-#assert(offset_of(XErrorEvent, "type") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(XErrorEvent, "display") == 4);
-    #assert(offset_of(XErrorEvent, "resourceid") == 8);
-    #assert(offset_of(XErrorEvent, "serial") == 12);
-    #assert(offset_of(XErrorEvent, "error_code") == 16);
-    #assert(offset_of(XErrorEvent, "request_code") == 17);
-    #assert(offset_of(XErrorEvent, "minor_code") == 18);
-    #assert(size_of(XAnyEvent) == 20);
-    #assert(align_of(XAnyEvent) == 4);
-} else {
     #assert(offset_of(XErrorEvent, "display") == 8);
     #assert(offset_of(XErrorEvent, "resourceid") == 16);
     #assert(offset_of(XErrorEvent, "serial") == 24);
@@ -10339,37 +10053,12 @@ XStringToContext :: inline (_string: *u8) -> XContext {
     #assert(offset_of(XErrorEvent, "minor_code") == 34);
     #assert(size_of(XAnyEvent) == 40);
     #assert(align_of(XAnyEvent) == 8);
-}
-
-#assert(offset_of(XAnyEvent, "type") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(XAnyEvent, "serial") == 4);
-    #assert(offset_of(XAnyEvent, "send_event") == 8);
-    #assert(offset_of(XAnyEvent, "display") == 12);
-    #assert(offset_of(XAnyEvent, "window") == 16);
-    #assert(size_of(XGenericEvent) == 24);
-    #assert(align_of(XGenericEvent) == 4);
-} else {
     #assert(offset_of(XAnyEvent, "serial") == 8);
     #assert(offset_of(XAnyEvent, "send_event") == 16);
     #assert(offset_of(XAnyEvent, "display") == 24);
     #assert(offset_of(XAnyEvent, "window") == 32);
     #assert(size_of(XGenericEvent) == 40);
     #assert(align_of(XGenericEvent) == 8);
-}
-
-#assert(offset_of(XGenericEvent, "type") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(XGenericEvent, "serial") == 4);
-    #assert(offset_of(XGenericEvent, "send_event") == 8);
-    #assert(offset_of(XGenericEvent, "display") == 12);
-    #assert(offset_of(XGenericEvent, "extension") == 16);
-    #assert(offset_of(XGenericEvent, "evtype") == 20);
-    #assert(size_of(XGenericEventCookie) == 32);
-    #assert(align_of(XGenericEventCookie) == 4);
-} else {
     #assert(offset_of(XGenericEvent, "serial") == 8);
     #assert(offset_of(XGenericEvent, "send_event") == 16);
     #assert(offset_of(XGenericEvent, "display") == 24);
@@ -10377,21 +10066,6 @@ XStringToContext :: inline (_string: *u8) -> XContext {
     #assert(offset_of(XGenericEvent, "evtype") == 36);
     #assert(size_of(XGenericEventCookie) == 56);
     #assert(align_of(XGenericEventCookie) == 8);
-}
-
-#assert(offset_of(XGenericEventCookie, "type") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(XGenericEventCookie, "serial") == 4);
-    #assert(offset_of(XGenericEventCookie, "send_event") == 8);
-    #assert(offset_of(XGenericEventCookie, "display") == 12);
-    #assert(offset_of(XGenericEventCookie, "extension") == 16);
-    #assert(offset_of(XGenericEventCookie, "evtype") == 20);
-    #assert(offset_of(XGenericEventCookie, "cookie") == 24);
-    #assert(offset_of(XGenericEventCookie, "data") == 28);
-    #assert(size_of(_XEvent) == 96);
-    #assert(align_of(_XEvent) == 4);
-} else {
     #assert(offset_of(XGenericEventCookie, "serial") == 8);
     #assert(offset_of(XGenericEventCookie, "send_event") == 16);
     #assert(offset_of(XGenericEventCookie, "display") == 24);
@@ -10401,8 +10075,626 @@ XStringToContext :: inline (_string: *u8) -> XContext {
     #assert(offset_of(XGenericEventCookie, "data") == 48);
     #assert(size_of(_XEvent) == 192);
     #assert(align_of(_XEvent) == 8);
+    #assert(size_of(XFontProp) == 16);
+    #assert(align_of(XFontProp) == 8);
+    #assert(offset_of(XFontProp, "card32") == 8);
+    #assert(size_of(XFontStruct) == 96);
+    #assert(align_of(XFontStruct) == 8);
+    #assert(offset_of(XFontStruct, "fid") == 8);
+    #assert(offset_of(XFontStruct, "direction") == 16);
+    #assert(offset_of(XFontStruct, "min_char_or_byte2") == 20);
+    #assert(offset_of(XFontStruct, "max_char_or_byte2") == 24);
+    #assert(offset_of(XFontStruct, "min_byte1") == 28);
+    #assert(offset_of(XFontStruct, "max_byte1") == 32);
+    #assert(offset_of(XFontStruct, "all_chars_exist") == 36);
+    #assert(offset_of(XFontStruct, "default_char") == 40);
+    #assert(offset_of(XFontStruct, "n_properties") == 44);
+    #assert(offset_of(XFontStruct, "properties") == 48);
+    #assert(offset_of(XFontStruct, "min_bounds") == 56);
+    #assert(offset_of(XFontStruct, "max_bounds") == 68);
+    #assert(offset_of(XFontStruct, "per_char") == 80);
+    #assert(offset_of(XFontStruct, "ascent") == 88);
+    #assert(offset_of(XFontStruct, "descent") == 92);
+    #assert(size_of(XTextItem) == 24);
+    #assert(align_of(XTextItem) == 8);
+    #assert(offset_of(XTextItem, "nchars") == 8);
+    #assert(offset_of(XTextItem, "delta") == 12);
+    #assert(offset_of(XTextItem, "font") == 16);
+    #assert(size_of(XTextItem16) == 24);
+    #assert(align_of(XTextItem16) == 8);
+    #assert(offset_of(XTextItem16, "nchars") == 8);
+    #assert(offset_of(XTextItem16, "delta") == 12);
+    #assert(offset_of(XTextItem16, "font") == 16);
+    #assert(size_of(XEDataObject) == 8);
+    #assert(align_of(XEDataObject) == 8);
+    #assert(size_of(XmbTextItem) == 24);
+    #assert(align_of(XmbTextItem) == 8);
+    #assert(offset_of(XmbTextItem, "nchars") == 8);
+    #assert(offset_of(XmbTextItem, "delta") == 12);
+    #assert(offset_of(XmbTextItem, "font_set") == 16);
+    #assert(size_of(XwcTextItem) == 24);
+    #assert(align_of(XwcTextItem) == 8);
+    #assert(offset_of(XwcTextItem, "nchars") == 8);
+    #assert(offset_of(XwcTextItem, "delta") == 12);
+    #assert(offset_of(XwcTextItem, "font_set") == 16);
+    #assert(size_of(XOMCharSetList) == 16);
+    #assert(align_of(XOMCharSetList) == 8);
+    #assert(offset_of(XOMCharSetList, "charset_list") == 8);
+    #assert(size_of(XOMOrientation) == 16);
+    #assert(align_of(XOMOrientation) == 8);
+    #assert(offset_of(XOMOrientation, "orientation") == 8);
+    #assert(size_of(XOMFontInfo) == 24);
+    #assert(align_of(XOMFontInfo) == 8);
+    #assert(offset_of(XOMFontInfo, "font_struct_list") == 8);
+    #assert(offset_of(XOMFontInfo, "font_name_list") == 16);
+    #assert(size_of(XIMStyles) == 16);
+    #assert(align_of(XIMStyles) == 8);
+    #assert(offset_of(XIMStyles, "supported_styles") == 8);
+    #assert(size_of(XIMCallback) == 16);
+    #assert(align_of(XIMCallback) == 8);
+    #assert(offset_of(XIMCallback, "callback") == 8);
+    #assert(size_of(XICCallback) == 16);
+    #assert(align_of(XICCallback) == 8);
+    #assert(offset_of(XICCallback, "callback") == 8);
+    #assert(size_of(_XIMText) == 32);
+    #assert(align_of(_XIMText) == 8);
+    #assert(offset_of(_XIMText, "feedback") == 8);
+    #assert(offset_of(_XIMText, "encoding_is_wchar") == 16);
+    #assert(offset_of(_XIMText, "_string") == 24);
+    #assert(size_of(_XIMPreeditStateNotifyCallbackStruct) == 8);
+    #assert(align_of(_XIMPreeditStateNotifyCallbackStruct) == 8);
+    #assert(size_of(_XIMStringConversionText) == 32);
+    #assert(align_of(_XIMStringConversionText) == 8);
+    #assert(offset_of(_XIMStringConversionText, "feedback") == 8);
+    #assert(offset_of(_XIMStringConversionText, "encoding_is_wchar") == 16);
+    #assert(offset_of(_XIMStringConversionText, "_string") == 24);
+    #assert(size_of(_XIMStringConversionCallbackStruct) == 24);
+    #assert(align_of(_XIMStringConversionCallbackStruct) == 8);
+    #assert(offset_of(_XIMStringConversionCallbackStruct, "text") == 16);
+    #assert(size_of(_XIMPreeditDrawCallbackStruct) == 24);
+    #assert(align_of(_XIMPreeditDrawCallbackStruct) == 8);
+    #assert(offset_of(_XIMPreeditDrawCallbackStruct, "text") == 16);
+    #assert(size_of(_XIMStatusDrawCallbackStruct) == 16);
+    #assert(align_of(_XIMStatusDrawCallbackStruct) == 8);
+    #assert(offset_of(_XIMStatusDrawCallbackStruct, "data") == 8);
+    #assert(size_of(_XIMHotKeyTrigger) == 16);
+    #assert(align_of(_XIMHotKeyTrigger) == 8);
+    #assert(offset_of(_XIMHotKeyTrigger, "modifier") == 8);
+    #assert(offset_of(_XIMHotKeyTrigger, "modifier_mask") == 12);
+    #assert(size_of(_XIMHotKeyTriggers) == 16);
+    #assert(align_of(_XIMHotKeyTriggers) == 8);
+    #assert(offset_of(_XIMHotKeyTriggers, "key") == 8);
+    #assert(size_of(XIMValuesList) == 16);
+    #assert(align_of(XIMValuesList) == 8);
+    #assert(offset_of(XIMValuesList, "supported_values") == 8);
+    #assert(size_of(XrmValue) == 16);
+    #assert(align_of(XrmValue) == 8);
+    #assert(offset_of(XrmValue, "addr") == 8);
+    #assert(size_of(XrmOptionDescRec) == 32);
+    #assert(align_of(XrmOptionDescRec) == 8);
+    #assert(offset_of(XrmOptionDescRec, "specifier") == 8);
+    #assert(offset_of(XrmOptionDescRec, "argKind") == 16);
+    #assert(offset_of(XrmOptionDescRec, "value") == 24);
+    #assert(size_of(XSizeHints) == 80);
+    #assert(align_of(XSizeHints) == 8);
+    #assert(offset_of(XSizeHints, "x") == 8);
+    #assert(offset_of(XSizeHints, "y") == 12);
+    #assert(offset_of(XSizeHints, "width") == 16);
+    #assert(offset_of(XSizeHints, "height") == 20);
+    #assert(offset_of(XSizeHints, "min_width") == 24);
+    #assert(offset_of(XSizeHints, "min_height") == 28);
+    #assert(offset_of(XSizeHints, "max_width") == 32);
+    #assert(offset_of(XSizeHints, "max_height") == 36);
+    #assert(offset_of(XSizeHints, "width_inc") == 40);
+    #assert(offset_of(XSizeHints, "height_inc") == 44);
+    #assert(offset_of(XSizeHints, "min_aspect") == 48);
+    #assert(offset_of(XSizeHints, "max_aspect") == 56);
+    #assert(offset_of(XSizeHints, "base_width") == 64);
+    #assert(offset_of(XSizeHints, "base_height") == 68);
+    #assert(offset_of(XSizeHints, "win_gravity") == 72);
+    #assert(size_of(XWMHints) == 56);
+    #assert(align_of(XWMHints) == 8);
+    #assert(offset_of(XWMHints, "input") == 8);
+    #assert(offset_of(XWMHints, "initial_state") == 12);
+    #assert(offset_of(XWMHints, "icon_pixmap") == 16);
+    #assert(offset_of(XWMHints, "icon_window") == 24);
+    #assert(offset_of(XWMHints, "icon_x") == 32);
+    #assert(offset_of(XWMHints, "icon_y") == 36);
+    #assert(offset_of(XWMHints, "icon_mask") == 40);
+    #assert(offset_of(XWMHints, "window_group") == 48);
+    #assert(size_of(XTextProperty) == 32);
+    #assert(align_of(XTextProperty) == 8);
+    #assert(offset_of(XTextProperty, "encoding") == 8);
+    #assert(offset_of(XTextProperty, "format") == 16);
+    #assert(offset_of(XTextProperty, "nitems") == 24);
+    #assert(size_of(XClassHint) == 16);
+    #assert(align_of(XClassHint) == 8);
+    #assert(offset_of(XClassHint, "res_class") == 8);
+    #assert(size_of(_XComposeStatus) == 16);
+    #assert(align_of(_XComposeStatus) == 8);
+    #assert(offset_of(_XComposeStatus, "chars_matched") == 8);
+    #assert(size_of(XVisualInfo) == 64);
+    #assert(align_of(XVisualInfo) == 8);
+    #assert(offset_of(XVisualInfo, "visualid") == 8);
+    #assert(offset_of(XVisualInfo, "screen") == 16);
+    #assert(offset_of(XVisualInfo, "depth") == 20);
+    #assert(offset_of(XVisualInfo, "class") == 24);
+    #assert(offset_of(XVisualInfo, "red_mask") == 32);
+    #assert(offset_of(XVisualInfo, "green_mask") == 40);
+    #assert(offset_of(XVisualInfo, "blue_mask") == 48);
+    #assert(offset_of(XVisualInfo, "colormap_size") == 56);
+    #assert(offset_of(XVisualInfo, "bits_per_rgb") == 60);
+    #assert(size_of(XStandardColormap) == 80);
+    #assert(align_of(XStandardColormap) == 8);
+    #assert(offset_of(XStandardColormap, "red_max") == 8);
+    #assert(offset_of(XStandardColormap, "red_mult") == 16);
+    #assert(offset_of(XStandardColormap, "green_max") == 24);
+    #assert(offset_of(XStandardColormap, "green_mult") == 32);
+    #assert(offset_of(XStandardColormap, "blue_max") == 40);
+    #assert(offset_of(XStandardColormap, "blue_mult") == 48);
+    #assert(offset_of(XStandardColormap, "base_pixel") == 56);
+    #assert(offset_of(XStandardColormap, "visualid") == 64);
+    #assert(offset_of(XStandardColormap, "killid") == 72);
+    #assert(size_of(_XkbKeyType) == 40);
+    #assert(align_of(_XkbKeyType) == 8);
+    #assert(offset_of(_XkbKeyType, "preserve") == 16);
+    #assert(offset_of(_XkbKeyType, "name") == 24);
+    #assert(offset_of(_XkbKeyType, "level_names") == 32);
+    #assert(size_of(_XkbServerMapRec) == 64);
+    #assert(align_of(_XkbServerMapRec) == 8);
+    #assert(offset_of(_XkbServerMapRec, "acts") == 8);
+    #assert(offset_of(_XkbServerMapRec, "behaviors") == 16);
+    #assert(offset_of(_XkbServerMapRec, "key_acts") == 24);
+    #assert(offset_of(_XkbServerMapRec, "explicit") == 32);
+    #assert(offset_of(_XkbServerMapRec, "vmods") == 40);
+    #assert(offset_of(_XkbServerMapRec, "vmodmap") == 56);
+    #assert(size_of(_XkbClientMapRec) == 48);
+    #assert(align_of(_XkbClientMapRec) == 8);
+    #assert(offset_of(_XkbClientMapRec, "types") == 8);
+    #assert(offset_of(_XkbClientMapRec, "size_syms") == 16);
+    #assert(offset_of(_XkbClientMapRec, "num_syms") == 18);
+    #assert(offset_of(_XkbClientMapRec, "syms") == 24);
+    #assert(offset_of(_XkbClientMapRec, "key_sym_map") == 32);
+    #assert(offset_of(_XkbClientMapRec, "modmap") == 40);
+    #assert(size_of(_XkbSymInterpretRec) == 24);
+    #assert(align_of(_XkbSymInterpretRec) == 8);
+    #assert(offset_of(_XkbSymInterpretRec, "flags") == 8);
+    #assert(offset_of(_XkbSymInterpretRec, "match") == 9);
+    #assert(offset_of(_XkbSymInterpretRec, "mods") == 10);
+    #assert(offset_of(_XkbSymInterpretRec, "virtual_mod") == 11);
+    #assert(offset_of(_XkbSymInterpretRec, "act") == 12);
+    #assert(size_of(_XkbCompatMapRec) == 32);
+    #assert(align_of(_XkbCompatMapRec) == 8);
+    #assert(offset_of(_XkbCompatMapRec, "groups") == 8);
+    #assert(offset_of(_XkbCompatMapRec, "num_si") == 24);
+    #assert(offset_of(_XkbCompatMapRec, "size_si") == 26);
+    #assert(size_of(_XkbIndicatorRec) == 392);
+    #assert(align_of(_XkbIndicatorRec) == 8);
+    #assert(offset_of(_XkbIndicatorRec, "maps") == 8);
+    #assert(size_of(_XkbNamesRec) == 496);
+    #assert(align_of(_XkbNamesRec) == 8);
+    #assert(offset_of(_XkbNamesRec, "geometry") == 8);
+    #assert(offset_of(_XkbNamesRec, "symbols") == 16);
+    #assert(offset_of(_XkbNamesRec, "types") == 24);
+    #assert(offset_of(_XkbNamesRec, "compat") == 32);
+    #assert(offset_of(_XkbNamesRec, "vmods") == 40);
+    #assert(offset_of(_XkbNamesRec, "indicators") == 168);
+    #assert(offset_of(_XkbNamesRec, "groups") == 424);
+    #assert(offset_of(_XkbNamesRec, "keys") == 456);
+    #assert(offset_of(_XkbNamesRec, "key_aliases") == 464);
+    #assert(offset_of(_XkbNamesRec, "radio_groups") == 472);
+    #assert(offset_of(_XkbNamesRec, "phys_symbols") == 480);
+    #assert(offset_of(_XkbNamesRec, "num_keys") == 488);
+    #assert(offset_of(_XkbNamesRec, "num_key_aliases") == 489);
+    #assert(offset_of(_XkbNamesRec, "num_rg") == 490);
+    #assert(size_of(_XkbDesc) == 72);
+    #assert(align_of(_XkbDesc) == 8);
+    #assert(offset_of(_XkbDesc, "flags") == 8);
+    #assert(offset_of(_XkbDesc, "device_spec") == 10);
+    #assert(offset_of(_XkbDesc, "min_key_code") == 12);
+    #assert(offset_of(_XkbDesc, "max_key_code") == 13);
+    #assert(offset_of(_XkbDesc, "ctrls") == 16);
+    #assert(offset_of(_XkbDesc, "server") == 24);
+    #assert(offset_of(_XkbDesc, "map") == 32);
+    #assert(offset_of(_XkbDesc, "indicators") == 40);
+    #assert(offset_of(_XkbDesc, "names") == 48);
+    #assert(offset_of(_XkbDesc, "compat") == 56);
+    #assert(offset_of(_XkbDesc, "geom") == 64);
+    #assert(size_of(_XkbNameChanges) == 32);
+    #assert(align_of(_XkbNameChanges) == 8);
+    #assert(offset_of(_XkbNameChanges, "changed_groups") == 24);
+    #assert(size_of(_XkbChanges) == 88);
+    #assert(align_of(_XkbChanges) == 8);
+    #assert(offset_of(_XkbChanges, "compat") == 80);
+    #assert(size_of(_XkbComponentNames) == 48);
+    #assert(align_of(_XkbComponentNames) == 8);
+    #assert(offset_of(_XkbComponentNames, "keycodes") == 8);
+    #assert(offset_of(_XkbComponentNames, "types") == 16);
+    #assert(offset_of(_XkbComponentNames, "compat") == 24);
+    #assert(offset_of(_XkbComponentNames, "symbols") == 32);
+    #assert(offset_of(_XkbComponentNames, "geometry") == 40);
+    #assert(size_of(_XkbComponentName) == 16);
+    #assert(align_of(_XkbComponentName) == 8);
+    #assert(offset_of(_XkbComponentName, "name") == 8);
+    #assert(size_of(_XkbComponentList) == 72);
+    #assert(align_of(_XkbComponentList) == 8);
+    #assert(offset_of(_XkbComponentList, "keycodes") == 32);
+    #assert(offset_of(_XkbComponentList, "types") == 40);
+    #assert(offset_of(_XkbComponentList, "compat") == 48);
+    #assert(offset_of(_XkbComponentList, "symbols") == 56);
+    #assert(offset_of(_XkbComponentList, "geometry") == 64);
+    #assert(size_of(_XkbDeviceLedInfo) == 664);
+    #assert(align_of(_XkbDeviceLedInfo) == 8);
+    #assert(offset_of(_XkbDeviceLedInfo, "names") == 24);
+    #assert(offset_of(_XkbDeviceLedInfo, "maps") == 280);
+    #assert(size_of(_XkbDeviceInfo) == 56);
+    #assert(align_of(_XkbDeviceInfo) == 8);
+    #assert(offset_of(_XkbDeviceInfo, "type") == 8);
+    #assert(offset_of(_XkbDeviceInfo, "device_spec") == 16);
+    #assert(offset_of(_XkbDeviceInfo, "has_own_state") == 20);
+    #assert(offset_of(_XkbDeviceInfo, "supported") == 24);
+    #assert(offset_of(_XkbDeviceInfo, "unsupported") == 26);
+    #assert(offset_of(_XkbDeviceInfo, "num_btns") == 28);
+    #assert(offset_of(_XkbDeviceInfo, "btn_acts") == 32);
+    #assert(offset_of(_XkbDeviceInfo, "sz_leds") == 40);
+    #assert(offset_of(_XkbDeviceInfo, "num_leds") == 42);
+    #assert(offset_of(_XkbDeviceInfo, "dflt_kbd_fb") == 44);
+    #assert(offset_of(_XkbDeviceInfo, "dflt_led_fb") == 46);
+    #assert(offset_of(_XkbDeviceInfo, "leds") == 48);
+    #assert(size_of(_XkbDeviceLedChanges) == 16);
+    #assert(align_of(_XkbDeviceLedChanges) == 8);
+    #assert(size_of(_XkbDeviceChanges) == 24);
+    #assert(align_of(_XkbDeviceChanges) == 8);
+    #assert(size_of(_XkbAnyEvent) == 48);
+    #assert(align_of(_XkbAnyEvent) == 8);
+    #assert(offset_of(_XkbAnyEvent, "serial") == 8);
+    #assert(offset_of(_XkbAnyEvent, "send_event") == 16);
+    #assert(offset_of(_XkbAnyEvent, "display") == 24);
+    #assert(offset_of(_XkbAnyEvent, "time") == 32);
+    #assert(offset_of(_XkbAnyEvent, "xkb_type") == 40);
+    #assert(offset_of(_XkbAnyEvent, "device") == 44);
+    #assert(size_of(_XkbNewKeyboardNotify) == 80);
+    #assert(align_of(_XkbNewKeyboardNotify) == 8);
+    #assert(offset_of(_XkbNewKeyboardNotify, "serial") == 8);
+    #assert(offset_of(_XkbNewKeyboardNotify, "send_event") == 16);
+    #assert(offset_of(_XkbNewKeyboardNotify, "display") == 24);
+    #assert(offset_of(_XkbNewKeyboardNotify, "time") == 32);
+    #assert(offset_of(_XkbNewKeyboardNotify, "xkb_type") == 40);
+    #assert(offset_of(_XkbNewKeyboardNotify, "device") == 44);
+    #assert(offset_of(_XkbNewKeyboardNotify, "old_device") == 48);
+    #assert(offset_of(_XkbNewKeyboardNotify, "min_key_code") == 52);
+    #assert(offset_of(_XkbNewKeyboardNotify, "max_key_code") == 56);
+    #assert(offset_of(_XkbNewKeyboardNotify, "old_min_key_code") == 60);
+    #assert(offset_of(_XkbNewKeyboardNotify, "old_max_key_code") == 64);
+    #assert(offset_of(_XkbNewKeyboardNotify, "changed") == 68);
+    #assert(offset_of(_XkbNewKeyboardNotify, "req_major") == 72);
+    #assert(offset_of(_XkbNewKeyboardNotify, "req_minor") == 73);
+    #assert(size_of(_XkbMapNotifyEvent) == 104);
+    #assert(align_of(_XkbMapNotifyEvent) == 8);
+    #assert(offset_of(_XkbMapNotifyEvent, "serial") == 8);
+    #assert(offset_of(_XkbMapNotifyEvent, "send_event") == 16);
+    #assert(offset_of(_XkbMapNotifyEvent, "display") == 24);
+    #assert(offset_of(_XkbMapNotifyEvent, "time") == 32);
+    #assert(offset_of(_XkbMapNotifyEvent, "xkb_type") == 40);
+    #assert(offset_of(_XkbMapNotifyEvent, "device") == 44);
+    #assert(offset_of(_XkbMapNotifyEvent, "changed") == 48);
+    #assert(offset_of(_XkbMapNotifyEvent, "flags") == 52);
+    #assert(offset_of(_XkbMapNotifyEvent, "first_type") == 56);
+    #assert(offset_of(_XkbMapNotifyEvent, "num_types") == 60);
+    #assert(offset_of(_XkbMapNotifyEvent, "min_key_code") == 64);
+    #assert(offset_of(_XkbMapNotifyEvent, "max_key_code") == 65);
+    #assert(offset_of(_XkbMapNotifyEvent, "first_key_sym") == 66);
+    #assert(offset_of(_XkbMapNotifyEvent, "first_key_act") == 67);
+    #assert(offset_of(_XkbMapNotifyEvent, "first_key_behavior") == 68);
+    #assert(offset_of(_XkbMapNotifyEvent, "first_key_explicit") == 69);
+    #assert(offset_of(_XkbMapNotifyEvent, "first_modmap_key") == 70);
+    #assert(offset_of(_XkbMapNotifyEvent, "first_vmodmap_key") == 71);
+    #assert(offset_of(_XkbMapNotifyEvent, "num_key_syms") == 72);
+    #assert(offset_of(_XkbMapNotifyEvent, "num_key_acts") == 76);
+    #assert(offset_of(_XkbMapNotifyEvent, "num_key_behaviors") == 80);
+    #assert(offset_of(_XkbMapNotifyEvent, "num_key_explicit") == 84);
+    #assert(offset_of(_XkbMapNotifyEvent, "num_modmap_keys") == 88);
+    #assert(offset_of(_XkbMapNotifyEvent, "num_vmodmap_keys") == 92);
+    #assert(offset_of(_XkbMapNotifyEvent, "vmods") == 96);
+    #assert(size_of(_XkbStateNotifyEvent) == 104);
+    #assert(align_of(_XkbStateNotifyEvent) == 8);
+    #assert(offset_of(_XkbStateNotifyEvent, "serial") == 8);
+    #assert(offset_of(_XkbStateNotifyEvent, "send_event") == 16);
+    #assert(offset_of(_XkbStateNotifyEvent, "display") == 24);
+    #assert(offset_of(_XkbStateNotifyEvent, "time") == 32);
+    #assert(offset_of(_XkbStateNotifyEvent, "xkb_type") == 40);
+    #assert(offset_of(_XkbStateNotifyEvent, "device") == 44);
+    #assert(offset_of(_XkbStateNotifyEvent, "changed") == 48);
+    #assert(offset_of(_XkbStateNotifyEvent, "group") == 52);
+    #assert(offset_of(_XkbStateNotifyEvent, "base_group") == 56);
+    #assert(offset_of(_XkbStateNotifyEvent, "latched_group") == 60);
+    #assert(offset_of(_XkbStateNotifyEvent, "locked_group") == 64);
+    #assert(offset_of(_XkbStateNotifyEvent, "mods") == 68);
+    #assert(offset_of(_XkbStateNotifyEvent, "base_mods") == 72);
+    #assert(offset_of(_XkbStateNotifyEvent, "latched_mods") == 76);
+    #assert(offset_of(_XkbStateNotifyEvent, "locked_mods") == 80);
+    #assert(offset_of(_XkbStateNotifyEvent, "compat_state") == 84);
+    #assert(offset_of(_XkbStateNotifyEvent, "grab_mods") == 88);
+    #assert(offset_of(_XkbStateNotifyEvent, "compat_grab_mods") == 89);
+    #assert(offset_of(_XkbStateNotifyEvent, "lookup_mods") == 90);
+    #assert(offset_of(_XkbStateNotifyEvent, "compat_lookup_mods") == 91);
+    #assert(offset_of(_XkbStateNotifyEvent, "ptr_buttons") == 92);
+    #assert(offset_of(_XkbStateNotifyEvent, "keycode") == 96);
+    #assert(offset_of(_XkbStateNotifyEvent, "event_type") == 97);
+    #assert(offset_of(_XkbStateNotifyEvent, "req_major") == 98);
+    #assert(offset_of(_XkbStateNotifyEvent, "req_minor") == 99);
+    #assert(size_of(_XkbControlsNotify) == 72);
+    #assert(align_of(_XkbControlsNotify) == 8);
+    #assert(offset_of(_XkbControlsNotify, "serial") == 8);
+    #assert(offset_of(_XkbControlsNotify, "send_event") == 16);
+    #assert(offset_of(_XkbControlsNotify, "display") == 24);
+    #assert(offset_of(_XkbControlsNotify, "time") == 32);
+    #assert(offset_of(_XkbControlsNotify, "xkb_type") == 40);
+    #assert(offset_of(_XkbControlsNotify, "device") == 44);
+    #assert(offset_of(_XkbControlsNotify, "changed_ctrls") == 48);
+    #assert(offset_of(_XkbControlsNotify, "enabled_ctrls") == 52);
+    #assert(offset_of(_XkbControlsNotify, "enabled_ctrl_changes") == 56);
+    #assert(offset_of(_XkbControlsNotify, "num_groups") == 60);
+    #assert(offset_of(_XkbControlsNotify, "keycode") == 64);
+    #assert(offset_of(_XkbControlsNotify, "event_type") == 65);
+    #assert(offset_of(_XkbControlsNotify, "req_major") == 66);
+    #assert(offset_of(_XkbControlsNotify, "req_minor") == 67);
+    #assert(size_of(_XkbIndicatorNotify) == 56);
+    #assert(align_of(_XkbIndicatorNotify) == 8);
+    #assert(offset_of(_XkbIndicatorNotify, "serial") == 8);
+    #assert(offset_of(_XkbIndicatorNotify, "send_event") == 16);
+    #assert(offset_of(_XkbIndicatorNotify, "display") == 24);
+    #assert(offset_of(_XkbIndicatorNotify, "time") == 32);
+    #assert(offset_of(_XkbIndicatorNotify, "xkb_type") == 40);
+    #assert(offset_of(_XkbIndicatorNotify, "device") == 44);
+    #assert(offset_of(_XkbIndicatorNotify, "changed") == 48);
+    #assert(offset_of(_XkbIndicatorNotify, "state") == 52);
+    #assert(size_of(_XkbNamesNotify) == 96);
+    #assert(align_of(_XkbNamesNotify) == 8);
+    #assert(offset_of(_XkbNamesNotify, "serial") == 8);
+    #assert(offset_of(_XkbNamesNotify, "send_event") == 16);
+    #assert(offset_of(_XkbNamesNotify, "display") == 24);
+    #assert(offset_of(_XkbNamesNotify, "time") == 32);
+    #assert(offset_of(_XkbNamesNotify, "xkb_type") == 40);
+    #assert(offset_of(_XkbNamesNotify, "device") == 44);
+    #assert(offset_of(_XkbNamesNotify, "changed") == 48);
+    #assert(offset_of(_XkbNamesNotify, "first_type") == 52);
+    #assert(offset_of(_XkbNamesNotify, "num_types") == 56);
+    #assert(offset_of(_XkbNamesNotify, "first_lvl") == 60);
+    #assert(offset_of(_XkbNamesNotify, "num_lvls") == 64);
+    #assert(offset_of(_XkbNamesNotify, "num_aliases") == 68);
+    #assert(offset_of(_XkbNamesNotify, "num_radio_groups") == 72);
+    #assert(offset_of(_XkbNamesNotify, "changed_vmods") == 76);
+    #assert(offset_of(_XkbNamesNotify, "changed_groups") == 80);
+    #assert(offset_of(_XkbNamesNotify, "changed_indicators") == 84);
+    #assert(offset_of(_XkbNamesNotify, "first_key") == 88);
+    #assert(offset_of(_XkbNamesNotify, "num_keys") == 92);
+    #assert(size_of(_XkbCompatMapNotify) == 64);
+    #assert(align_of(_XkbCompatMapNotify) == 8);
+    #assert(offset_of(_XkbCompatMapNotify, "serial") == 8);
+    #assert(offset_of(_XkbCompatMapNotify, "send_event") == 16);
+    #assert(offset_of(_XkbCompatMapNotify, "display") == 24);
+    #assert(offset_of(_XkbCompatMapNotify, "time") == 32);
+    #assert(offset_of(_XkbCompatMapNotify, "xkb_type") == 40);
+    #assert(offset_of(_XkbCompatMapNotify, "device") == 44);
+    #assert(offset_of(_XkbCompatMapNotify, "changed_groups") == 48);
+    #assert(offset_of(_XkbCompatMapNotify, "first_si") == 52);
+    #assert(offset_of(_XkbCompatMapNotify, "num_si") == 56);
+    #assert(offset_of(_XkbCompatMapNotify, "num_total_si") == 60);
+    #assert(size_of(_XkbBellNotify) == 96);
+    #assert(align_of(_XkbBellNotify) == 8);
+    #assert(offset_of(_XkbBellNotify, "serial") == 8);
+    #assert(offset_of(_XkbBellNotify, "send_event") == 16);
+    #assert(offset_of(_XkbBellNotify, "display") == 24);
+    #assert(offset_of(_XkbBellNotify, "time") == 32);
+    #assert(offset_of(_XkbBellNotify, "xkb_type") == 40);
+    #assert(offset_of(_XkbBellNotify, "device") == 44);
+    #assert(offset_of(_XkbBellNotify, "percent") == 48);
+    #assert(offset_of(_XkbBellNotify, "pitch") == 52);
+    #assert(offset_of(_XkbBellNotify, "duration") == 56);
+    #assert(offset_of(_XkbBellNotify, "bell_class") == 60);
+    #assert(offset_of(_XkbBellNotify, "bell_id") == 64);
+    #assert(offset_of(_XkbBellNotify, "name") == 72);
+    #assert(offset_of(_XkbBellNotify, "window") == 80);
+    #assert(offset_of(_XkbBellNotify, "event_only") == 88);
+    #assert(size_of(_XkbActionMessage) == 80);
+    #assert(align_of(_XkbActionMessage) == 8);
+    #assert(offset_of(_XkbActionMessage, "serial") == 8);
+    #assert(offset_of(_XkbActionMessage, "send_event") == 16);
+    #assert(offset_of(_XkbActionMessage, "display") == 24);
+    #assert(offset_of(_XkbActionMessage, "time") == 32);
+    #assert(offset_of(_XkbActionMessage, "xkb_type") == 40);
+    #assert(offset_of(_XkbActionMessage, "device") == 44);
+    #assert(offset_of(_XkbActionMessage, "keycode") == 48);
+    #assert(offset_of(_XkbActionMessage, "press") == 52);
+    #assert(offset_of(_XkbActionMessage, "key_event_follows") == 56);
+    #assert(offset_of(_XkbActionMessage, "group") == 60);
+    #assert(offset_of(_XkbActionMessage, "mods") == 64);
+    #assert(offset_of(_XkbActionMessage, "message") == 68);
+    #assert(size_of(_XkbAccessXNotify) == 64);
+    #assert(align_of(_XkbAccessXNotify) == 8);
+    #assert(offset_of(_XkbAccessXNotify, "serial") == 8);
+    #assert(offset_of(_XkbAccessXNotify, "send_event") == 16);
+    #assert(offset_of(_XkbAccessXNotify, "display") == 24);
+    #assert(offset_of(_XkbAccessXNotify, "time") == 32);
+    #assert(offset_of(_XkbAccessXNotify, "xkb_type") == 40);
+    #assert(offset_of(_XkbAccessXNotify, "device") == 44);
+    #assert(offset_of(_XkbAccessXNotify, "detail") == 48);
+    #assert(offset_of(_XkbAccessXNotify, "keycode") == 52);
+    #assert(offset_of(_XkbAccessXNotify, "sk_delay") == 56);
+    #assert(offset_of(_XkbAccessXNotify, "debounce_delay") == 60);
+    #assert(size_of(_XkbExtensionDeviceNotify) == 88);
+    #assert(align_of(_XkbExtensionDeviceNotify) == 8);
+    #assert(offset_of(_XkbExtensionDeviceNotify, "serial") == 8);
+    #assert(offset_of(_XkbExtensionDeviceNotify, "send_event") == 16);
+    #assert(offset_of(_XkbExtensionDeviceNotify, "display") == 24);
+    #assert(offset_of(_XkbExtensionDeviceNotify, "time") == 32);
+    #assert(offset_of(_XkbExtensionDeviceNotify, "xkb_type") == 40);
+    #assert(offset_of(_XkbExtensionDeviceNotify, "device") == 44);
+    #assert(offset_of(_XkbExtensionDeviceNotify, "reason") == 48);
+    #assert(offset_of(_XkbExtensionDeviceNotify, "supported") == 52);
+    #assert(offset_of(_XkbExtensionDeviceNotify, "unsupported") == 56);
+    #assert(offset_of(_XkbExtensionDeviceNotify, "first_btn") == 60);
+    #assert(offset_of(_XkbExtensionDeviceNotify, "num_btns") == 64);
+    #assert(offset_of(_XkbExtensionDeviceNotify, "leds_defined") == 68);
+    #assert(offset_of(_XkbExtensionDeviceNotify, "led_state") == 72);
+    #assert(offset_of(_XkbExtensionDeviceNotify, "led_class") == 76);
+    #assert(offset_of(_XkbExtensionDeviceNotify, "led_id") == 80);
+    #assert(size_of(_XkbEvent) == 192);
+    #assert(align_of(_XkbEvent) == 8);
+    #assert(size_of(GLXStereoNotifyEventEXT) == 56);
+    #assert(align_of(GLXStereoNotifyEventEXT) == 8);
+    #assert(offset_of(GLXStereoNotifyEventEXT, "serial") == 8);
+    #assert(offset_of(GLXStereoNotifyEventEXT, "send_event") == 16);
+    #assert(offset_of(GLXStereoNotifyEventEXT, "display") == 24);
+    #assert(offset_of(GLXStereoNotifyEventEXT, "extension") == 32);
+    #assert(offset_of(GLXStereoNotifyEventEXT, "evtype") == 36);
+    #assert(offset_of(GLXStereoNotifyEventEXT, "window") == 40);
+    #assert(offset_of(GLXStereoNotifyEventEXT, "stereo_tree") == 48);
+    #assert(size_of(GLXPbufferClobberEvent) == 72);
+    #assert(align_of(GLXPbufferClobberEvent) == 8);
+    #assert(offset_of(GLXPbufferClobberEvent, "send_event") == 16);
+    #assert(offset_of(GLXPbufferClobberEvent, "display") == 24);
+    #assert(offset_of(GLXPbufferClobberEvent, "drawable") == 32);
+    #assert(offset_of(GLXPbufferClobberEvent, "buffer_mask") == 40);
+    #assert(offset_of(GLXPbufferClobberEvent, "aux_buffer") == 44);
+    #assert(offset_of(GLXPbufferClobberEvent, "x") == 48);
+    #assert(offset_of(GLXPbufferClobberEvent, "y") == 52);
+    #assert(offset_of(GLXPbufferClobberEvent, "width") == 56);
+    #assert(offset_of(GLXPbufferClobberEvent, "height") == 60);
+    #assert(offset_of(GLXPbufferClobberEvent, "count") == 64);
+    #assert(size_of(GLXBufferSwapComplete) == 72);
+    #assert(offset_of(GLXBufferSwapComplete, "serial") == 8);
+    #assert(offset_of(GLXBufferSwapComplete, "send_event") == 16);
+    #assert(offset_of(GLXBufferSwapComplete, "display") == 24);
+    #assert(offset_of(GLXBufferSwapComplete, "drawable") == 32);
+    #assert(offset_of(GLXBufferSwapComplete, "event_type") == 40);
+    #assert(offset_of(GLXBufferSwapComplete, "ust") == 48);
+    #assert(offset_of(GLXBufferSwapComplete, "msc") == 56);
+    #assert(offset_of(GLXBufferSwapComplete, "sbc") == 64);
+    #assert(size_of(__GLXEvent) == 192);
 }
 
+#assert(offset_of(_XExtData, "number") == 0);
+#assert(size_of(XExtCodes) == 16);
+#assert(align_of(XExtCodes) == 4);
+#assert(offset_of(XExtCodes, "extension") == 0);
+#assert(offset_of(XExtCodes, "major_opcode") == 4);
+#assert(offset_of(XExtCodes, "first_event") == 8);
+#assert(offset_of(XExtCodes, "first_error") == 12);
+#assert(size_of(XPixmapFormatValues) == 12);
+#assert(align_of(XPixmapFormatValues) == 4);
+#assert(offset_of(XPixmapFormatValues, "depth") == 0);
+#assert(offset_of(XPixmapFormatValues, "bits_per_pixel") == 4);
+#assert(offset_of(XPixmapFormatValues, "scanline_pad") == 8);
+#assert(offset_of(XGCValues, "function") == 0);
+#assert(offset_of(Visual, "ext_data") == 0);
+#assert(offset_of(Depth, "depth") == 0);
+#assert(offset_of(Depth, "nvisuals") == 4);
+#assert(offset_of(Depth, "visuals") == 8);
+#assert(offset_of(Screen, "ext_data") == 0);
+#assert(offset_of(ScreenFormat, "ext_data") == 0);
+#assert(offset_of(XSetWindowAttributes, "background_pixmap") == 0);
+#assert(offset_of(XWindowAttributes, "x") == 0);
+#assert(offset_of(XWindowAttributes, "y") == 4);
+#assert(offset_of(XWindowAttributes, "width") == 8);
+#assert(offset_of(XWindowAttributes, "height") == 12);
+#assert(offset_of(XWindowAttributes, "border_width") == 16);
+#assert(offset_of(XWindowAttributes, "depth") == 20);
+#assert(offset_of(XWindowAttributes, "visual") == 24);
+#assert(offset_of(XHostAddress, "family") == 0);
+#assert(offset_of(XHostAddress, "length") == 4);
+#assert(offset_of(XHostAddress, "address") == 8);
+#assert(offset_of(XServerInterpretedAddress, "typelength") == 0);
+#assert(offset_of(XServerInterpretedAddress, "valuelength") == 4);
+#assert(offset_of(XServerInterpretedAddress, "type") == 8);
+#assert(offset_of(_XImage, "width") == 0);
+#assert(offset_of(_XImage, "height") == 4);
+#assert(offset_of(_XImage, "xoffset") == 8);
+#assert(offset_of(_XImage, "format") == 12);
+#assert(offset_of(_XImage, "data") == 16);
+#assert(offset_of(_XImage.funcs, "create_image") == 0);
+#assert(offset_of(XWindowChanges, "x") == 0);
+#assert(offset_of(XWindowChanges, "y") == 4);
+#assert(offset_of(XWindowChanges, "width") == 8);
+#assert(offset_of(XWindowChanges, "height") == 12);
+#assert(offset_of(XWindowChanges, "border_width") == 16);
+#assert(offset_of(XColor, "pixel") == 0);
+#assert(size_of(XSegment) == 8);
+#assert(align_of(XSegment) == 2);
+#assert(offset_of(XSegment, "x1") == 0);
+#assert(offset_of(XSegment, "y1") == 2);
+#assert(offset_of(XSegment, "x2") == 4);
+#assert(offset_of(XSegment, "y2") == 6);
+#assert(size_of(XPoint) == 4);
+#assert(align_of(XPoint) == 2);
+#assert(offset_of(XPoint, "x") == 0);
+#assert(offset_of(XPoint, "y") == 2);
+#assert(size_of(XRectangle) == 8);
+#assert(align_of(XRectangle) == 2);
+#assert(offset_of(XRectangle, "x") == 0);
+#assert(offset_of(XRectangle, "y") == 2);
+#assert(offset_of(XRectangle, "width") == 4);
+#assert(offset_of(XRectangle, "height") == 6);
+#assert(size_of(XArc) == 12);
+#assert(align_of(XArc) == 2);
+#assert(offset_of(XArc, "x") == 0);
+#assert(offset_of(XArc, "y") == 2);
+#assert(offset_of(XArc, "width") == 4);
+#assert(offset_of(XArc, "height") == 6);
+#assert(offset_of(XArc, "angle1") == 8);
+#assert(offset_of(XArc, "angle2") == 10);
+#assert(size_of(XKeyboardControl) == 32);
+#assert(align_of(XKeyboardControl) == 4);
+#assert(offset_of(XKeyboardControl, "key_click_percent") == 0);
+#assert(offset_of(XKeyboardControl, "bell_percent") == 4);
+#assert(offset_of(XKeyboardControl, "bell_pitch") == 8);
+#assert(offset_of(XKeyboardControl, "bell_duration") == 12);
+#assert(offset_of(XKeyboardControl, "led") == 16);
+#assert(offset_of(XKeyboardControl, "led_mode") == 20);
+#assert(offset_of(XKeyboardControl, "key") == 24);
+#assert(offset_of(XKeyboardControl, "auto_repeat_mode") == 28);
+#assert(offset_of(XKeyboardState, "key_click_percent") == 0);
+#assert(offset_of(XKeyboardState, "bell_percent") == 4);
+#assert(offset_of(XKeyboardState, "bell_pitch") == 8);
+#assert(offset_of(XKeyboardState, "bell_duration") == 12);
+#assert(offset_of(XKeyboardState, "led_mask") == 16);
+#assert(offset_of(XTimeCoord, "time") == 0);
+#assert(offset_of(XModifierKeymap, "max_keypermod") == 0);
+#assert(offset_of(__XPrivDisplay, "ext_data") == 0);
+#assert(offset_of(XKeyEvent, "type") == 0);
+#assert(offset_of(XButtonEvent, "type") == 0);
+#assert(offset_of(XMotionEvent, "type") == 0);
+#assert(offset_of(XCrossingEvent, "type") == 0);
+#assert(offset_of(XFocusChangeEvent, "type") == 0);
+#assert(offset_of(XKeymapEvent, "type") == 0);
+#assert(offset_of(XExposeEvent, "type") == 0);
+#assert(offset_of(XGraphicsExposeEvent, "type") == 0);
+#assert(offset_of(XNoExposeEvent, "type") == 0);
+#assert(offset_of(XVisibilityEvent, "type") == 0);
+#assert(offset_of(XCreateWindowEvent, "type") == 0);
+#assert(offset_of(XDestroyWindowEvent, "type") == 0);
+#assert(offset_of(XUnmapEvent, "type") == 0);
+#assert(offset_of(XMapEvent, "type") == 0);
+#assert(offset_of(XMapRequestEvent, "type") == 0);
+#assert(offset_of(XReparentEvent, "type") == 0);
+#assert(offset_of(XConfigureEvent, "type") == 0);
+#assert(offset_of(XGravityEvent, "type") == 0);
+#assert(offset_of(XResizeRequestEvent, "type") == 0);
+#assert(offset_of(XConfigureRequestEvent, "type") == 0);
+#assert(offset_of(XCirculateEvent, "type") == 0);
+#assert(offset_of(XCirculateRequestEvent, "type") == 0);
+#assert(offset_of(XPropertyEvent, "type") == 0);
+#assert(offset_of(XSelectionClearEvent, "type") == 0);
+#assert(offset_of(XSelectionRequestEvent, "type") == 0);
+#assert(offset_of(XSelectionEvent, "type") == 0);
+#assert(offset_of(XColormapEvent, "type") == 0);
+#assert(offset_of(XClientMessageEvent, "type") == 0);
+#assert(offset_of(XMappingEvent, "type") == 0);
+#assert(offset_of(XErrorEvent, "type") == 0);
+#assert(offset_of(XAnyEvent, "type") == 0);
+#assert(offset_of(XGenericEvent, "type") == 0);
+#assert(offset_of(XGenericEventCookie, "type") == 0);
 #assert(offset_of(_XEvent, "type") == 0);
 #assert(offset_of(_XEvent, "xany") == 0);
 #assert(offset_of(_XEvent, "xkey") == 0);
@@ -10446,108 +10738,14 @@ XStringToContext :: inline (_string: *u8) -> XContext {
 #assert(offset_of(XCharStruct, "ascent") == 6);
 #assert(offset_of(XCharStruct, "descent") == 8);
 #assert(offset_of(XCharStruct, "attributes") == 10);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(size_of(XFontProp) == 8);
-    #assert(align_of(XFontProp) == 4);
-} else {
-    #assert(size_of(XFontProp) == 16);
-    #assert(align_of(XFontProp) == 8);
-}
-
 #assert(offset_of(XFontProp, "name") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(XFontProp, "card32") == 4);
-    #assert(size_of(XFontStruct) == 80);
-    #assert(align_of(XFontStruct) == 4);
-} else {
-    #assert(offset_of(XFontProp, "card32") == 8);
-    #assert(size_of(XFontStruct) == 96);
-    #assert(align_of(XFontStruct) == 8);
-}
-
 #assert(offset_of(XFontStruct, "ext_data") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(XFontStruct, "fid") == 4);
-    #assert(offset_of(XFontStruct, "direction") == 8);
-    #assert(offset_of(XFontStruct, "min_char_or_byte2") == 12);
-    #assert(offset_of(XFontStruct, "max_char_or_byte2") == 16);
-    #assert(offset_of(XFontStruct, "min_byte1") == 20);
-    #assert(offset_of(XFontStruct, "max_byte1") == 24);
-    #assert(offset_of(XFontStruct, "all_chars_exist") == 28);
-    #assert(offset_of(XFontStruct, "default_char") == 32);
-    #assert(offset_of(XFontStruct, "n_properties") == 36);
-    #assert(offset_of(XFontStruct, "properties") == 40);
-    #assert(offset_of(XFontStruct, "min_bounds") == 44);
-    #assert(offset_of(XFontStruct, "max_bounds") == 56);
-    #assert(offset_of(XFontStruct, "per_char") == 68);
-    #assert(offset_of(XFontStruct, "ascent") == 72);
-    #assert(offset_of(XFontStruct, "descent") == 76);
-    #assert(size_of(XTextItem) == 16);
-    #assert(align_of(XTextItem) == 4);
-} else {
-    #assert(offset_of(XFontStruct, "fid") == 8);
-    #assert(offset_of(XFontStruct, "direction") == 16);
-    #assert(offset_of(XFontStruct, "min_char_or_byte2") == 20);
-    #assert(offset_of(XFontStruct, "max_char_or_byte2") == 24);
-    #assert(offset_of(XFontStruct, "min_byte1") == 28);
-    #assert(offset_of(XFontStruct, "max_byte1") == 32);
-    #assert(offset_of(XFontStruct, "all_chars_exist") == 36);
-    #assert(offset_of(XFontStruct, "default_char") == 40);
-    #assert(offset_of(XFontStruct, "n_properties") == 44);
-    #assert(offset_of(XFontStruct, "properties") == 48);
-    #assert(offset_of(XFontStruct, "min_bounds") == 56);
-    #assert(offset_of(XFontStruct, "max_bounds") == 68);
-    #assert(offset_of(XFontStruct, "per_char") == 80);
-    #assert(offset_of(XFontStruct, "ascent") == 88);
-    #assert(offset_of(XFontStruct, "descent") == 92);
-    #assert(size_of(XTextItem) == 24);
-    #assert(align_of(XTextItem) == 8);
-}
-
 #assert(offset_of(XTextItem, "chars") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(XTextItem, "nchars") == 4);
-    #assert(offset_of(XTextItem, "delta") == 8);
-    #assert(offset_of(XTextItem, "font") == 12);
-} else {
-    #assert(offset_of(XTextItem, "nchars") == 8);
-    #assert(offset_of(XTextItem, "delta") == 12);
-    #assert(offset_of(XTextItem, "font") == 16);
-}
-
 #assert(size_of(XChar2b) == 2);
 #assert(align_of(XChar2b) == 1);
 #assert(offset_of(XChar2b, "byte1") == 0);
 #assert(offset_of(XChar2b, "byte2") == 1);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(size_of(XTextItem16) == 16);
-    #assert(align_of(XTextItem16) == 4);
-} else {
-    #assert(size_of(XTextItem16) == 24);
-    #assert(align_of(XTextItem16) == 8);
-}
-
 #assert(offset_of(XTextItem16, "chars") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(XTextItem16, "nchars") == 4);
-    #assert(offset_of(XTextItem16, "delta") == 8);
-    #assert(offset_of(XTextItem16, "font") == 12);
-    #assert(size_of(XEDataObject) == 4);
-    #assert(align_of(XEDataObject) == 4);
-} else {
-    #assert(offset_of(XTextItem16, "nchars") == 8);
-    #assert(offset_of(XTextItem16, "delta") == 12);
-    #assert(offset_of(XTextItem16, "font") == 16);
-    #assert(size_of(XEDataObject) == 8);
-    #assert(align_of(XEDataObject) == 8);
-}
-
 #assert(offset_of(XEDataObject, "display") == 0);
 #assert(offset_of(XEDataObject, "gc") == 0);
 #assert(offset_of(XEDataObject, "visual") == 0);
@@ -10558,358 +10756,38 @@ XStringToContext :: inline (_string: *u8) -> XContext {
 #assert(align_of(XFontSetExtents) == 2);
 #assert(offset_of(XFontSetExtents, "max_ink_extent") == 0);
 #assert(offset_of(XFontSetExtents, "max_logical_extent") == 8);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(size_of(XmbTextItem) == 16);
-    #assert(align_of(XmbTextItem) == 4);
-} else {
-    #assert(size_of(XmbTextItem) == 24);
-    #assert(align_of(XmbTextItem) == 8);
-}
-
 #assert(offset_of(XmbTextItem, "chars") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(XmbTextItem, "nchars") == 4);
-    #assert(offset_of(XmbTextItem, "delta") == 8);
-    #assert(offset_of(XmbTextItem, "font_set") == 12);
-    #assert(size_of(XwcTextItem) == 16);
-    #assert(align_of(XwcTextItem) == 4);
-} else {
-    #assert(offset_of(XmbTextItem, "nchars") == 8);
-    #assert(offset_of(XmbTextItem, "delta") == 12);
-    #assert(offset_of(XmbTextItem, "font_set") == 16);
-    #assert(size_of(XwcTextItem) == 24);
-    #assert(align_of(XwcTextItem) == 8);
-}
-
 #assert(offset_of(XwcTextItem, "chars") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(XwcTextItem, "nchars") == 4);
-    #assert(offset_of(XwcTextItem, "delta") == 8);
-    #assert(offset_of(XwcTextItem, "font_set") == 12);
-    #assert(size_of(XOMCharSetList) == 8);
-    #assert(align_of(XOMCharSetList) == 4);
-} else {
-    #assert(offset_of(XwcTextItem, "nchars") == 8);
-    #assert(offset_of(XwcTextItem, "delta") == 12);
-    #assert(offset_of(XwcTextItem, "font_set") == 16);
-    #assert(size_of(XOMCharSetList) == 16);
-    #assert(align_of(XOMCharSetList) == 8);
-}
-
 #assert(offset_of(XOMCharSetList, "charset_count") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(XOMCharSetList, "charset_list") == 4);
-    #assert(size_of(XOMOrientation) == 8);
-    #assert(align_of(XOMOrientation) == 4);
-} else {
-    #assert(offset_of(XOMCharSetList, "charset_list") == 8);
-    #assert(size_of(XOMOrientation) == 16);
-    #assert(align_of(XOMOrientation) == 8);
-}
-
 #assert(offset_of(XOMOrientation, "num_orientation") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(XOMOrientation, "orientation") == 4);
-    #assert(size_of(XOMFontInfo) == 12);
-    #assert(align_of(XOMFontInfo) == 4);
-} else {
-    #assert(offset_of(XOMOrientation, "orientation") == 8);
-    #assert(size_of(XOMFontInfo) == 24);
-    #assert(align_of(XOMFontInfo) == 8);
-}
-
 #assert(offset_of(XOMFontInfo, "num_font") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(XOMFontInfo, "font_struct_list") == 4);
-    #assert(offset_of(XOMFontInfo, "font_name_list") == 8);
-    #assert(size_of(XIMStyles) == 8);
-    #assert(align_of(XIMStyles) == 4);
-} else {
-    #assert(offset_of(XOMFontInfo, "font_struct_list") == 8);
-    #assert(offset_of(XOMFontInfo, "font_name_list") == 16);
-    #assert(size_of(XIMStyles) == 16);
-    #assert(align_of(XIMStyles) == 8);
-}
-
 #assert(offset_of(XIMStyles, "count_styles") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(XIMStyles, "supported_styles") == 4);
-    #assert(size_of(XIMCallback) == 8);
-    #assert(align_of(XIMCallback) == 4);
-} else {
-    #assert(offset_of(XIMStyles, "supported_styles") == 8);
-    #assert(size_of(XIMCallback) == 16);
-    #assert(align_of(XIMCallback) == 8);
-}
-
 #assert(offset_of(XIMCallback, "client_data") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(XIMCallback, "callback") == 4);
-    #assert(size_of(XICCallback) == 8);
-    #assert(align_of(XICCallback) == 4);
-} else {
-    #assert(offset_of(XIMCallback, "callback") == 8);
-    #assert(size_of(XICCallback) == 16);
-    #assert(align_of(XICCallback) == 8);
-}
-
 #assert(offset_of(XICCallback, "client_data") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(XICCallback, "callback") == 4);
-    #assert(size_of(_XIMText) == 16);
-    #assert(align_of(_XIMText) == 4);
-} else {
-    #assert(offset_of(XICCallback, "callback") == 8);
-    #assert(size_of(_XIMText) == 32);
-    #assert(align_of(_XIMText) == 8);
-}
-
 #assert(offset_of(_XIMText, "length") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(_XIMText, "feedback") == 4);
-    #assert(offset_of(_XIMText, "encoding_is_wchar") == 8);
-    #assert(offset_of(_XIMText, "_string") == 12);
-    #assert(size_of(_XIMPreeditStateNotifyCallbackStruct) == 4);
-    #assert(align_of(_XIMPreeditStateNotifyCallbackStruct) == 4);
-} else {
-    #assert(offset_of(_XIMText, "feedback") == 8);
-    #assert(offset_of(_XIMText, "encoding_is_wchar") == 16);
-    #assert(offset_of(_XIMText, "_string") == 24);
-    #assert(size_of(_XIMPreeditStateNotifyCallbackStruct) == 8);
-    #assert(align_of(_XIMPreeditStateNotifyCallbackStruct) == 8);
-}
-
 #assert(offset_of(_XIMPreeditStateNotifyCallbackStruct, "state") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(size_of(_XIMStringConversionText) == 16);
-    #assert(align_of(_XIMStringConversionText) == 4);
-} else {
-    #assert(size_of(_XIMStringConversionText) == 32);
-    #assert(align_of(_XIMStringConversionText) == 8);
-}
-
 #assert(offset_of(_XIMStringConversionText, "length") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(_XIMStringConversionText, "feedback") == 4);
-    #assert(offset_of(_XIMStringConversionText, "encoding_is_wchar") == 8);
-    #assert(offset_of(_XIMStringConversionText, "_string") == 12);
-    #assert(size_of(_XIMStringConversionCallbackStruct) == 16);
-    #assert(align_of(_XIMStringConversionCallbackStruct) == 4);
-} else {
-    #assert(offset_of(_XIMStringConversionText, "feedback") == 8);
-    #assert(offset_of(_XIMStringConversionText, "encoding_is_wchar") == 16);
-    #assert(offset_of(_XIMStringConversionText, "_string") == 24);
-    #assert(size_of(_XIMStringConversionCallbackStruct) == 24);
-    #assert(align_of(_XIMStringConversionCallbackStruct) == 8);
-}
-
 #assert(offset_of(_XIMStringConversionCallbackStruct, "position") == 0);
 #assert(offset_of(_XIMStringConversionCallbackStruct, "direction") == 4);
 #assert(offset_of(_XIMStringConversionCallbackStruct, "operation") == 8);
 #assert(offset_of(_XIMStringConversionCallbackStruct, "factor") == 10);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(_XIMStringConversionCallbackStruct, "text") == 12);
-    #assert(size_of(_XIMPreeditDrawCallbackStruct) == 16);
-    #assert(align_of(_XIMPreeditDrawCallbackStruct) == 4);
-} else {
-    #assert(offset_of(_XIMStringConversionCallbackStruct, "text") == 16);
-    #assert(size_of(_XIMPreeditDrawCallbackStruct) == 24);
-    #assert(align_of(_XIMPreeditDrawCallbackStruct) == 8);
-}
-
 #assert(offset_of(_XIMPreeditDrawCallbackStruct, "caret") == 0);
 #assert(offset_of(_XIMPreeditDrawCallbackStruct, "chg_first") == 4);
 #assert(offset_of(_XIMPreeditDrawCallbackStruct, "chg_length") == 8);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(_XIMPreeditDrawCallbackStruct, "text") == 12);
-} else {
-    #assert(offset_of(_XIMPreeditDrawCallbackStruct, "text") == 16);
-}
-
 #assert(size_of(_XIMPreeditCaretCallbackStruct) == 12);
 #assert(align_of(_XIMPreeditCaretCallbackStruct) == 4);
 #assert(offset_of(_XIMPreeditCaretCallbackStruct, "position") == 0);
 #assert(offset_of(_XIMPreeditCaretCallbackStruct, "direction") == 4);
 #assert(offset_of(_XIMPreeditCaretCallbackStruct, "style") == 8);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(size_of(_XIMStatusDrawCallbackStruct) == 8);
-    #assert(align_of(_XIMStatusDrawCallbackStruct) == 4);
-} else {
-    #assert(size_of(_XIMStatusDrawCallbackStruct) == 16);
-    #assert(align_of(_XIMStatusDrawCallbackStruct) == 8);
-}
-
 #assert(offset_of(_XIMStatusDrawCallbackStruct, "type") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(_XIMStatusDrawCallbackStruct, "data") == 4);
-    #assert(size_of(_XIMHotKeyTrigger) == 12);
-    #assert(align_of(_XIMHotKeyTrigger) == 4);
-} else {
-    #assert(offset_of(_XIMStatusDrawCallbackStruct, "data") == 8);
-    #assert(size_of(_XIMHotKeyTrigger) == 16);
-    #assert(align_of(_XIMHotKeyTrigger) == 8);
-}
-
 #assert(offset_of(_XIMHotKeyTrigger, "keysym") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(_XIMHotKeyTrigger, "modifier") == 4);
-    #assert(offset_of(_XIMHotKeyTrigger, "modifier_mask") == 8);
-    #assert(size_of(_XIMHotKeyTriggers) == 8);
-    #assert(align_of(_XIMHotKeyTriggers) == 4);
-} else {
-    #assert(offset_of(_XIMHotKeyTrigger, "modifier") == 8);
-    #assert(offset_of(_XIMHotKeyTrigger, "modifier_mask") == 12);
-    #assert(size_of(_XIMHotKeyTriggers) == 16);
-    #assert(align_of(_XIMHotKeyTriggers) == 8);
-}
-
 #assert(offset_of(_XIMHotKeyTriggers, "num_hot_key") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(_XIMHotKeyTriggers, "key") == 4);
-    #assert(size_of(XIMValuesList) == 8);
-    #assert(align_of(XIMValuesList) == 4);
-} else {
-    #assert(offset_of(_XIMHotKeyTriggers, "key") == 8);
-    #assert(size_of(XIMValuesList) == 16);
-    #assert(align_of(XIMValuesList) == 8);
-}
-
 #assert(offset_of(XIMValuesList, "count_values") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(XIMValuesList, "supported_values") == 4);
-    #assert(size_of(XrmValue) == 8);
-    #assert(align_of(XrmValue) == 4);
-} else {
-    #assert(offset_of(XIMValuesList, "supported_values") == 8);
-    #assert(size_of(XrmValue) == 16);
-    #assert(align_of(XrmValue) == 8);
-}
-
 #assert(offset_of(XrmValue, "size") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(XrmValue, "addr") == 4);
-    #assert(size_of(XrmOptionDescRec) == 16);
-    #assert(align_of(XrmOptionDescRec) == 4);
-} else {
-    #assert(offset_of(XrmValue, "addr") == 8);
-    #assert(size_of(XrmOptionDescRec) == 32);
-    #assert(align_of(XrmOptionDescRec) == 8);
-}
-
 #assert(offset_of(XrmOptionDescRec, "option") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(XrmOptionDescRec, "specifier") == 4);
-    #assert(offset_of(XrmOptionDescRec, "argKind") == 8);
-    #assert(offset_of(XrmOptionDescRec, "value") == 12);
-    #assert(size_of(XSizeHints) == 72);
-    #assert(align_of(XSizeHints) == 4);
-} else {
-    #assert(offset_of(XrmOptionDescRec, "specifier") == 8);
-    #assert(offset_of(XrmOptionDescRec, "argKind") == 16);
-    #assert(offset_of(XrmOptionDescRec, "value") == 24);
-    #assert(size_of(XSizeHints) == 80);
-    #assert(align_of(XSizeHints) == 8);
-}
-
 #assert(offset_of(XSizeHints, "flags") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(XSizeHints, "x") == 4);
-    #assert(offset_of(XSizeHints, "y") == 8);
-    #assert(offset_of(XSizeHints, "width") == 12);
-    #assert(offset_of(XSizeHints, "height") == 16);
-    #assert(offset_of(XSizeHints, "min_width") == 20);
-    #assert(offset_of(XSizeHints, "min_height") == 24);
-    #assert(offset_of(XSizeHints, "max_width") == 28);
-    #assert(offset_of(XSizeHints, "max_height") == 32);
-    #assert(offset_of(XSizeHints, "width_inc") == 36);
-    #assert(offset_of(XSizeHints, "height_inc") == 40);
-    #assert(offset_of(XSizeHints, "min_aspect") == 44);
-    #assert(offset_of(XSizeHints, "max_aspect") == 52);
-    #assert(offset_of(XSizeHints, "base_width") == 60);
-    #assert(offset_of(XSizeHints, "base_height") == 64);
-    #assert(offset_of(XSizeHints, "win_gravity") == 68);
-    #assert(size_of(XWMHints) == 36);
-    #assert(align_of(XWMHints) == 4);
-} else {
-    #assert(offset_of(XSizeHints, "x") == 8);
-    #assert(offset_of(XSizeHints, "y") == 12);
-    #assert(offset_of(XSizeHints, "width") == 16);
-    #assert(offset_of(XSizeHints, "height") == 20);
-    #assert(offset_of(XSizeHints, "min_width") == 24);
-    #assert(offset_of(XSizeHints, "min_height") == 28);
-    #assert(offset_of(XSizeHints, "max_width") == 32);
-    #assert(offset_of(XSizeHints, "max_height") == 36);
-    #assert(offset_of(XSizeHints, "width_inc") == 40);
-    #assert(offset_of(XSizeHints, "height_inc") == 44);
-    #assert(offset_of(XSizeHints, "min_aspect") == 48);
-    #assert(offset_of(XSizeHints, "max_aspect") == 56);
-    #assert(offset_of(XSizeHints, "base_width") == 64);
-    #assert(offset_of(XSizeHints, "base_height") == 68);
-    #assert(offset_of(XSizeHints, "win_gravity") == 72);
-    #assert(size_of(XWMHints) == 56);
-    #assert(align_of(XWMHints) == 8);
-}
-
 #assert(offset_of(XWMHints, "flags") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(XWMHints, "input") == 4);
-    #assert(offset_of(XWMHints, "initial_state") == 8);
-    #assert(offset_of(XWMHints, "icon_pixmap") == 12);
-    #assert(offset_of(XWMHints, "icon_window") == 16);
-    #assert(offset_of(XWMHints, "icon_x") == 20);
-    #assert(offset_of(XWMHints, "icon_y") == 24);
-    #assert(offset_of(XWMHints, "icon_mask") == 28);
-    #assert(offset_of(XWMHints, "window_group") == 32);
-    #assert(size_of(XTextProperty) == 16);
-    #assert(align_of(XTextProperty) == 4);
-} else {
-    #assert(offset_of(XWMHints, "input") == 8);
-    #assert(offset_of(XWMHints, "initial_state") == 12);
-    #assert(offset_of(XWMHints, "icon_pixmap") == 16);
-    #assert(offset_of(XWMHints, "icon_window") == 24);
-    #assert(offset_of(XWMHints, "icon_x") == 32);
-    #assert(offset_of(XWMHints, "icon_y") == 36);
-    #assert(offset_of(XWMHints, "icon_mask") == 40);
-    #assert(offset_of(XWMHints, "window_group") == 48);
-    #assert(size_of(XTextProperty) == 32);
-    #assert(align_of(XTextProperty) == 8);
-}
-
 #assert(offset_of(XTextProperty, "value") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(XTextProperty, "encoding") == 4);
-    #assert(offset_of(XTextProperty, "format") == 8);
-    #assert(offset_of(XTextProperty, "nitems") == 12);
-} else {
-    #assert(offset_of(XTextProperty, "encoding") == 8);
-    #assert(offset_of(XTextProperty, "format") == 16);
-    #assert(offset_of(XTextProperty, "nitems") == 24);
-}
-
 #assert(size_of(XIconSize) == 24);
 #assert(align_of(XIconSize) == 4);
 #assert(offset_of(XIconSize, "min_width") == 0);
@@ -10918,91 +10796,10 @@ XStringToContext :: inline (_string: *u8) -> XContext {
 #assert(offset_of(XIconSize, "max_height") == 12);
 #assert(offset_of(XIconSize, "width_inc") == 16);
 #assert(offset_of(XIconSize, "height_inc") == 20);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(size_of(XClassHint) == 8);
-    #assert(align_of(XClassHint) == 4);
-} else {
-    #assert(size_of(XClassHint) == 16);
-    #assert(align_of(XClassHint) == 8);
-}
-
 #assert(offset_of(XClassHint, "res_name") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(XClassHint, "res_class") == 4);
-    #assert(size_of(_XComposeStatus) == 8);
-    #assert(align_of(_XComposeStatus) == 4);
-} else {
-    #assert(offset_of(XClassHint, "res_class") == 8);
-    #assert(size_of(_XComposeStatus) == 16);
-    #assert(align_of(_XComposeStatus) == 8);
-}
-
 #assert(offset_of(_XComposeStatus, "compose_ptr") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(_XComposeStatus, "chars_matched") == 4);
-    #assert(size_of(XVisualInfo) == 40);
-    #assert(align_of(XVisualInfo) == 4);
-} else {
-    #assert(offset_of(_XComposeStatus, "chars_matched") == 8);
-    #assert(size_of(XVisualInfo) == 64);
-    #assert(align_of(XVisualInfo) == 8);
-}
-
 #assert(offset_of(XVisualInfo, "visual") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(XVisualInfo, "visualid") == 4);
-    #assert(offset_of(XVisualInfo, "screen") == 8);
-    #assert(offset_of(XVisualInfo, "depth") == 12);
-    #assert(offset_of(XVisualInfo, "class") == 16);
-    #assert(offset_of(XVisualInfo, "red_mask") == 20);
-    #assert(offset_of(XVisualInfo, "green_mask") == 24);
-    #assert(offset_of(XVisualInfo, "blue_mask") == 28);
-    #assert(offset_of(XVisualInfo, "colormap_size") == 32);
-    #assert(offset_of(XVisualInfo, "bits_per_rgb") == 36);
-    #assert(size_of(XStandardColormap) == 40);
-    #assert(align_of(XStandardColormap) == 4);
-} else {
-    #assert(offset_of(XVisualInfo, "visualid") == 8);
-    #assert(offset_of(XVisualInfo, "screen") == 16);
-    #assert(offset_of(XVisualInfo, "depth") == 20);
-    #assert(offset_of(XVisualInfo, "class") == 24);
-    #assert(offset_of(XVisualInfo, "red_mask") == 32);
-    #assert(offset_of(XVisualInfo, "green_mask") == 40);
-    #assert(offset_of(XVisualInfo, "blue_mask") == 48);
-    #assert(offset_of(XVisualInfo, "colormap_size") == 56);
-    #assert(offset_of(XVisualInfo, "bits_per_rgb") == 60);
-    #assert(size_of(XStandardColormap) == 80);
-    #assert(align_of(XStandardColormap) == 8);
-}
-
 #assert(offset_of(XStandardColormap, "colormap") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(XStandardColormap, "red_max") == 4);
-    #assert(offset_of(XStandardColormap, "red_mult") == 8);
-    #assert(offset_of(XStandardColormap, "green_max") == 12);
-    #assert(offset_of(XStandardColormap, "green_mult") == 16);
-    #assert(offset_of(XStandardColormap, "blue_max") == 20);
-    #assert(offset_of(XStandardColormap, "blue_mult") == 24);
-    #assert(offset_of(XStandardColormap, "base_pixel") == 28);
-    #assert(offset_of(XStandardColormap, "visualid") == 32);
-    #assert(offset_of(XStandardColormap, "killid") == 36);
-} else {
-    #assert(offset_of(XStandardColormap, "red_max") == 8);
-    #assert(offset_of(XStandardColormap, "red_mult") == 16);
-    #assert(offset_of(XStandardColormap, "green_max") == 24);
-    #assert(offset_of(XStandardColormap, "green_mult") == 32);
-    #assert(offset_of(XStandardColormap, "blue_max") == 40);
-    #assert(offset_of(XStandardColormap, "blue_mult") == 48);
-    #assert(offset_of(XStandardColormap, "base_pixel") == 56);
-    #assert(offset_of(XStandardColormap, "visualid") == 64);
-    #assert(offset_of(XStandardColormap, "killid") == 72);
-}
-
 #assert(size_of(_XkbStateRec) == 18);
 #assert(align_of(_XkbStateRec) == 2);
 #assert(offset_of(_XkbStateRec, "group") == 0);
@@ -11029,30 +10826,10 @@ XStringToContext :: inline (_string: *u8) -> XContext {
 #assert(offset_of(_XkbKTMapEntry, "active") == 0);
 #assert(offset_of(_XkbKTMapEntry, "level") == 4);
 #assert(offset_of(_XkbKTMapEntry, "mods") == 6);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(size_of(_XkbKeyType) == 24);
-    #assert(align_of(_XkbKeyType) == 4);
-} else {
-    #assert(size_of(_XkbKeyType) == 40);
-    #assert(align_of(_XkbKeyType) == 8);
-}
-
 #assert(offset_of(_XkbKeyType, "mods") == 0);
 #assert(offset_of(_XkbKeyType, "num_levels") == 4);
 #assert(offset_of(_XkbKeyType, "map_count") == 5);
 #assert(offset_of(_XkbKeyType, "map") == 8);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(_XkbKeyType, "preserve") == 12);
-    #assert(offset_of(_XkbKeyType, "name") == 16);
-    #assert(offset_of(_XkbKeyType, "level_names") == 20);
-} else {
-    #assert(offset_of(_XkbKeyType, "preserve") == 16);
-    #assert(offset_of(_XkbKeyType, "name") == 24);
-    #assert(offset_of(_XkbKeyType, "level_names") == 32);
-}
-
 #assert(size_of(_XkbBehavior) == 2);
 #assert(align_of(_XkbBehavior) == 1);
 #assert(offset_of(_XkbBehavior, "type") == 0);
@@ -11189,104 +10966,18 @@ XStringToContext :: inline (_string: *u8) -> XContext {
 #assert(offset_of(_XkbControls, "axt_ctrls_mask") == 44);
 #assert(offset_of(_XkbControls, "axt_ctrls_values") == 48);
 #assert(offset_of(_XkbControls, "per_key_repeat") == 52);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(size_of(_XkbServerMapRec) == 40);
-    #assert(align_of(_XkbServerMapRec) == 4);
-} else {
-    #assert(size_of(_XkbServerMapRec) == 64);
-    #assert(align_of(_XkbServerMapRec) == 8);
-}
-
 #assert(offset_of(_XkbServerMapRec, "num_acts") == 0);
 #assert(offset_of(_XkbServerMapRec, "size_acts") == 2);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(_XkbServerMapRec, "acts") == 4);
-    #assert(offset_of(_XkbServerMapRec, "behaviors") == 8);
-    #assert(offset_of(_XkbServerMapRec, "key_acts") == 12);
-    #assert(offset_of(_XkbServerMapRec, "explicit") == 16);
-    #assert(offset_of(_XkbServerMapRec, "vmods") == 20);
-    #assert(offset_of(_XkbServerMapRec, "vmodmap") == 36);
-} else {
-    #assert(offset_of(_XkbServerMapRec, "acts") == 8);
-    #assert(offset_of(_XkbServerMapRec, "behaviors") == 16);
-    #assert(offset_of(_XkbServerMapRec, "key_acts") == 24);
-    #assert(offset_of(_XkbServerMapRec, "explicit") == 32);
-    #assert(offset_of(_XkbServerMapRec, "vmods") == 40);
-    #assert(offset_of(_XkbServerMapRec, "vmodmap") == 56);
-}
-
 #assert(size_of(_XkbSymMapRec) == 8);
 #assert(align_of(_XkbSymMapRec) == 2);
 #assert(offset_of(_XkbSymMapRec, "kt_index") == 0);
 #assert(offset_of(_XkbSymMapRec, "group_info") == 4);
 #assert(offset_of(_XkbSymMapRec, "width") == 5);
 #assert(offset_of(_XkbSymMapRec, "offset") == 6);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(size_of(_XkbClientMapRec) == 24);
-    #assert(align_of(_XkbClientMapRec) == 4);
-} else {
-    #assert(size_of(_XkbClientMapRec) == 48);
-    #assert(align_of(_XkbClientMapRec) == 8);
-}
-
 #assert(offset_of(_XkbClientMapRec, "size_types") == 0);
 #assert(offset_of(_XkbClientMapRec, "num_types") == 1);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(_XkbClientMapRec, "types") == 4);
-    #assert(offset_of(_XkbClientMapRec, "size_syms") == 8);
-    #assert(offset_of(_XkbClientMapRec, "num_syms") == 10);
-    #assert(offset_of(_XkbClientMapRec, "syms") == 12);
-    #assert(offset_of(_XkbClientMapRec, "key_sym_map") == 16);
-    #assert(offset_of(_XkbClientMapRec, "modmap") == 20);
-    #assert(size_of(_XkbSymInterpretRec) == 16);
-    #assert(align_of(_XkbSymInterpretRec) == 4);
-} else {
-    #assert(offset_of(_XkbClientMapRec, "types") == 8);
-    #assert(offset_of(_XkbClientMapRec, "size_syms") == 16);
-    #assert(offset_of(_XkbClientMapRec, "num_syms") == 18);
-    #assert(offset_of(_XkbClientMapRec, "syms") == 24);
-    #assert(offset_of(_XkbClientMapRec, "key_sym_map") == 32);
-    #assert(offset_of(_XkbClientMapRec, "modmap") == 40);
-    #assert(size_of(_XkbSymInterpretRec) == 24);
-    #assert(align_of(_XkbSymInterpretRec) == 8);
-}
-
 #assert(offset_of(_XkbSymInterpretRec, "sym") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(_XkbSymInterpretRec, "flags") == 4);
-    #assert(offset_of(_XkbSymInterpretRec, "match") == 5);
-    #assert(offset_of(_XkbSymInterpretRec, "mods") == 6);
-    #assert(offset_of(_XkbSymInterpretRec, "virtual_mod") == 7);
-    #assert(offset_of(_XkbSymInterpretRec, "act") == 8);
-    #assert(size_of(_XkbCompatMapRec) == 24);
-    #assert(align_of(_XkbCompatMapRec) == 4);
-} else {
-    #assert(offset_of(_XkbSymInterpretRec, "flags") == 8);
-    #assert(offset_of(_XkbSymInterpretRec, "match") == 9);
-    #assert(offset_of(_XkbSymInterpretRec, "mods") == 10);
-    #assert(offset_of(_XkbSymInterpretRec, "virtual_mod") == 11);
-    #assert(offset_of(_XkbSymInterpretRec, "act") == 12);
-    #assert(size_of(_XkbCompatMapRec) == 32);
-    #assert(align_of(_XkbCompatMapRec) == 8);
-}
-
 #assert(offset_of(_XkbCompatMapRec, "sym_interpret") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(_XkbCompatMapRec, "groups") == 4);
-    #assert(offset_of(_XkbCompatMapRec, "num_si") == 20);
-    #assert(offset_of(_XkbCompatMapRec, "size_si") == 22);
-} else {
-    #assert(offset_of(_XkbCompatMapRec, "groups") == 8);
-    #assert(offset_of(_XkbCompatMapRec, "num_si") == 24);
-    #assert(offset_of(_XkbCompatMapRec, "size_si") == 26);
-}
-
 #assert(size_of(_XkbIndicatorMapRec) == 12);
 #assert(align_of(_XkbIndicatorMapRec) == 4);
 #assert(offset_of(_XkbIndicatorMapRec, "flags") == 0);
@@ -11295,23 +10986,7 @@ XStringToContext :: inline (_string: *u8) -> XContext {
 #assert(offset_of(_XkbIndicatorMapRec, "which_mods") == 3);
 #assert(offset_of(_XkbIndicatorMapRec, "mods") == 4);
 #assert(offset_of(_XkbIndicatorMapRec, "ctrls") == 8);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(size_of(_XkbIndicatorRec) == 388);
-    #assert(align_of(_XkbIndicatorRec) == 4);
-} else {
-    #assert(size_of(_XkbIndicatorRec) == 392);
-    #assert(align_of(_XkbIndicatorRec) == 8);
-}
-
 #assert(offset_of(_XkbIndicatorRec, "phys_indicators") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(_XkbIndicatorRec, "maps") == 4);
-} else {
-    #assert(offset_of(_XkbIndicatorRec, "maps") == 8);
-}
-
 #assert(size_of(_XkbKeyNameRec) == 4);
 #assert(align_of(_XkbKeyNameRec) == 1);
 #assert(offset_of(_XkbKeyNameRec, "name") == 0);
@@ -11319,81 +10994,8 @@ XStringToContext :: inline (_string: *u8) -> XContext {
 #assert(align_of(_XkbKeyAliasRec) == 1);
 #assert(offset_of(_XkbKeyAliasRec, "real") == 0);
 #assert(offset_of(_XkbKeyAliasRec, "alias") == 4);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(size_of(_XkbNamesRec) == 248);
-    #assert(align_of(_XkbNamesRec) == 4);
-} else {
-    #assert(size_of(_XkbNamesRec) == 496);
-    #assert(align_of(_XkbNamesRec) == 8);
-}
-
 #assert(offset_of(_XkbNamesRec, "keycodes") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(_XkbNamesRec, "geometry") == 4);
-    #assert(offset_of(_XkbNamesRec, "symbols") == 8);
-    #assert(offset_of(_XkbNamesRec, "types") == 12);
-    #assert(offset_of(_XkbNamesRec, "compat") == 16);
-    #assert(offset_of(_XkbNamesRec, "vmods") == 20);
-    #assert(offset_of(_XkbNamesRec, "indicators") == 84);
-    #assert(offset_of(_XkbNamesRec, "groups") == 212);
-    #assert(offset_of(_XkbNamesRec, "keys") == 228);
-    #assert(offset_of(_XkbNamesRec, "key_aliases") == 232);
-    #assert(offset_of(_XkbNamesRec, "radio_groups") == 236);
-    #assert(offset_of(_XkbNamesRec, "phys_symbols") == 240);
-    #assert(offset_of(_XkbNamesRec, "num_keys") == 244);
-    #assert(offset_of(_XkbNamesRec, "num_key_aliases") == 245);
-    #assert(offset_of(_XkbNamesRec, "num_rg") == 246);
-    #assert(size_of(_XkbDesc) == 40);
-    #assert(align_of(_XkbDesc) == 4);
-} else {
-    #assert(offset_of(_XkbNamesRec, "geometry") == 8);
-    #assert(offset_of(_XkbNamesRec, "symbols") == 16);
-    #assert(offset_of(_XkbNamesRec, "types") == 24);
-    #assert(offset_of(_XkbNamesRec, "compat") == 32);
-    #assert(offset_of(_XkbNamesRec, "vmods") == 40);
-    #assert(offset_of(_XkbNamesRec, "indicators") == 168);
-    #assert(offset_of(_XkbNamesRec, "groups") == 424);
-    #assert(offset_of(_XkbNamesRec, "keys") == 456);
-    #assert(offset_of(_XkbNamesRec, "key_aliases") == 464);
-    #assert(offset_of(_XkbNamesRec, "radio_groups") == 472);
-    #assert(offset_of(_XkbNamesRec, "phys_symbols") == 480);
-    #assert(offset_of(_XkbNamesRec, "num_keys") == 488);
-    #assert(offset_of(_XkbNamesRec, "num_key_aliases") == 489);
-    #assert(offset_of(_XkbNamesRec, "num_rg") == 490);
-    #assert(size_of(_XkbDesc) == 72);
-    #assert(align_of(_XkbDesc) == 8);
-}
-
 #assert(offset_of(_XkbDesc, "dpy") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(_XkbDesc, "flags") == 4);
-    #assert(offset_of(_XkbDesc, "device_spec") == 6);
-    #assert(offset_of(_XkbDesc, "min_key_code") == 8);
-    #assert(offset_of(_XkbDesc, "max_key_code") == 9);
-    #assert(offset_of(_XkbDesc, "ctrls") == 12);
-    #assert(offset_of(_XkbDesc, "server") == 16);
-    #assert(offset_of(_XkbDesc, "map") == 20);
-    #assert(offset_of(_XkbDesc, "indicators") == 24);
-    #assert(offset_of(_XkbDesc, "names") == 28);
-    #assert(offset_of(_XkbDesc, "compat") == 32);
-    #assert(offset_of(_XkbDesc, "geom") == 36);
-} else {
-    #assert(offset_of(_XkbDesc, "flags") == 8);
-    #assert(offset_of(_XkbDesc, "device_spec") == 10);
-    #assert(offset_of(_XkbDesc, "min_key_code") == 12);
-    #assert(offset_of(_XkbDesc, "max_key_code") == 13);
-    #assert(offset_of(_XkbDesc, "ctrls") == 16);
-    #assert(offset_of(_XkbDesc, "server") == 24);
-    #assert(offset_of(_XkbDesc, "map") == 32);
-    #assert(offset_of(_XkbDesc, "indicators") == 40);
-    #assert(offset_of(_XkbDesc, "names") == 48);
-    #assert(offset_of(_XkbDesc, "compat") == 56);
-    #assert(offset_of(_XkbDesc, "geom") == 64);
-}
-
 #assert(size_of(_XkbMapChanges) == 22);
 #assert(align_of(_XkbMapChanges) == 2);
 #assert(offset_of(_XkbMapChanges, "changed") == 0);
@@ -11424,15 +11026,6 @@ XStringToContext :: inline (_string: *u8) -> XContext {
 #assert(align_of(_XkbIndicatorChanges) == 4);
 #assert(offset_of(_XkbIndicatorChanges, "state_changes") == 0);
 #assert(offset_of(_XkbIndicatorChanges, "map_changes") == 4);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(size_of(_XkbNameChanges) == 24);
-    #assert(align_of(_XkbNameChanges) == 4);
-} else {
-    #assert(size_of(_XkbNameChanges) == 32);
-    #assert(align_of(_XkbNameChanges) == 8);
-}
-
 #assert(offset_of(_XkbNameChanges, "changed") == 0);
 #assert(offset_of(_XkbNameChanges, "first_type") == 4);
 #assert(offset_of(_XkbNameChanges, "num_types") == 5);
@@ -11444,76 +11037,19 @@ XStringToContext :: inline (_string: *u8) -> XContext {
 #assert(offset_of(_XkbNameChanges, "num_keys") == 11);
 #assert(offset_of(_XkbNameChanges, "changed_vmods") == 12);
 #assert(offset_of(_XkbNameChanges, "changed_indicators") == 16);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(_XkbNameChanges, "changed_groups") == 20);
-} else {
-    #assert(offset_of(_XkbNameChanges, "changed_groups") == 24);
-}
-
 #assert(size_of(_XkbCompatChanges) == 6);
 #assert(align_of(_XkbCompatChanges) == 2);
 #assert(offset_of(_XkbCompatChanges, "changed_groups") == 0);
 #assert(offset_of(_XkbCompatChanges, "first_si") == 2);
 #assert(offset_of(_XkbCompatChanges, "num_si") == 4);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(size_of(_XkbChanges) == 80);
-    #assert(align_of(_XkbChanges) == 4);
-} else {
-    #assert(size_of(_XkbChanges) == 88);
-    #assert(align_of(_XkbChanges) == 8);
-}
-
 #assert(offset_of(_XkbChanges, "device_spec") == 0);
 #assert(offset_of(_XkbChanges, "state_changes") == 2);
 #assert(offset_of(_XkbChanges, "map") == 4);
 #assert(offset_of(_XkbChanges, "ctrls") == 28);
 #assert(offset_of(_XkbChanges, "indicators") == 40);
 #assert(offset_of(_XkbChanges, "names") == 48);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(_XkbChanges, "compat") == 72);
-    #assert(size_of(_XkbComponentNames) == 24);
-    #assert(align_of(_XkbComponentNames) == 4);
-} else {
-    #assert(offset_of(_XkbChanges, "compat") == 80);
-    #assert(size_of(_XkbComponentNames) == 48);
-    #assert(align_of(_XkbComponentNames) == 8);
-}
-
 #assert(offset_of(_XkbComponentNames, "keymap") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(_XkbComponentNames, "keycodes") == 4);
-    #assert(offset_of(_XkbComponentNames, "types") == 8);
-    #assert(offset_of(_XkbComponentNames, "compat") == 12);
-    #assert(offset_of(_XkbComponentNames, "symbols") == 16);
-    #assert(offset_of(_XkbComponentNames, "geometry") == 20);
-    #assert(size_of(_XkbComponentName) == 8);
-    #assert(align_of(_XkbComponentName) == 4);
-} else {
-    #assert(offset_of(_XkbComponentNames, "keycodes") == 8);
-    #assert(offset_of(_XkbComponentNames, "types") == 16);
-    #assert(offset_of(_XkbComponentNames, "compat") == 24);
-    #assert(offset_of(_XkbComponentNames, "symbols") == 32);
-    #assert(offset_of(_XkbComponentNames, "geometry") == 40);
-    #assert(size_of(_XkbComponentName) == 16);
-    #assert(align_of(_XkbComponentName) == 8);
-}
-
 #assert(offset_of(_XkbComponentName, "flags") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(_XkbComponentName, "name") == 4);
-    #assert(size_of(_XkbComponentList) == 48);
-    #assert(align_of(_XkbComponentList) == 4);
-} else {
-    #assert(offset_of(_XkbComponentName, "name") == 8);
-    #assert(size_of(_XkbComponentList) == 72);
-    #assert(align_of(_XkbComponentList) == 8);
-}
-
 #assert(offset_of(_XkbComponentList, "num_keymaps") == 0);
 #assert(offset_of(_XkbComponentList, "num_keycodes") == 4);
 #assert(offset_of(_XkbComponentList, "num_types") == 8);
@@ -11521,566 +11057,33 @@ XStringToContext :: inline (_string: *u8) -> XContext {
 #assert(offset_of(_XkbComponentList, "num_symbols") == 16);
 #assert(offset_of(_XkbComponentList, "num_geometry") == 20);
 #assert(offset_of(_XkbComponentList, "keymaps") == 24);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(_XkbComponentList, "keycodes") == 28);
-    #assert(offset_of(_XkbComponentList, "types") == 32);
-    #assert(offset_of(_XkbComponentList, "compat") == 36);
-    #assert(offset_of(_XkbComponentList, "symbols") == 40);
-    #assert(offset_of(_XkbComponentList, "geometry") == 44);
-    #assert(size_of(_XkbDeviceLedInfo) == 532);
-    #assert(align_of(_XkbDeviceLedInfo) == 4);
-} else {
-    #assert(offset_of(_XkbComponentList, "keycodes") == 32);
-    #assert(offset_of(_XkbComponentList, "types") == 40);
-    #assert(offset_of(_XkbComponentList, "compat") == 48);
-    #assert(offset_of(_XkbComponentList, "symbols") == 56);
-    #assert(offset_of(_XkbComponentList, "geometry") == 64);
-    #assert(size_of(_XkbDeviceLedInfo) == 664);
-    #assert(align_of(_XkbDeviceLedInfo) == 8);
-}
-
 #assert(offset_of(_XkbDeviceLedInfo, "led_class") == 0);
 #assert(offset_of(_XkbDeviceLedInfo, "led_id") == 2);
 #assert(offset_of(_XkbDeviceLedInfo, "phys_indicators") == 4);
 #assert(offset_of(_XkbDeviceLedInfo, "maps_present") == 8);
 #assert(offset_of(_XkbDeviceLedInfo, "names_present") == 12);
 #assert(offset_of(_XkbDeviceLedInfo, "state") == 16);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(_XkbDeviceLedInfo, "names") == 20);
-    #assert(offset_of(_XkbDeviceLedInfo, "maps") == 148);
-    #assert(size_of(_XkbDeviceInfo) == 40);
-    #assert(align_of(_XkbDeviceInfo) == 4);
-} else {
-    #assert(offset_of(_XkbDeviceLedInfo, "names") == 24);
-    #assert(offset_of(_XkbDeviceLedInfo, "maps") == 280);
-    #assert(size_of(_XkbDeviceInfo) == 56);
-    #assert(align_of(_XkbDeviceInfo) == 8);
-}
-
 #assert(offset_of(_XkbDeviceInfo, "name") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(_XkbDeviceInfo, "type") == 4);
-    #assert(offset_of(_XkbDeviceInfo, "device_spec") == 8);
-    #assert(offset_of(_XkbDeviceInfo, "has_own_state") == 12);
-    #assert(offset_of(_XkbDeviceInfo, "supported") == 16);
-    #assert(offset_of(_XkbDeviceInfo, "unsupported") == 18);
-    #assert(offset_of(_XkbDeviceInfo, "num_btns") == 20);
-    #assert(offset_of(_XkbDeviceInfo, "btn_acts") == 24);
-    #assert(offset_of(_XkbDeviceInfo, "sz_leds") == 28);
-    #assert(offset_of(_XkbDeviceInfo, "num_leds") == 30);
-    #assert(offset_of(_XkbDeviceInfo, "dflt_kbd_fb") == 32);
-    #assert(offset_of(_XkbDeviceInfo, "dflt_led_fb") == 34);
-    #assert(offset_of(_XkbDeviceInfo, "leds") == 36);
-    #assert(size_of(_XkbDeviceLedChanges) == 12);
-    #assert(align_of(_XkbDeviceLedChanges) == 4);
-} else {
-    #assert(offset_of(_XkbDeviceInfo, "type") == 8);
-    #assert(offset_of(_XkbDeviceInfo, "device_spec") == 16);
-    #assert(offset_of(_XkbDeviceInfo, "has_own_state") == 20);
-    #assert(offset_of(_XkbDeviceInfo, "supported") == 24);
-    #assert(offset_of(_XkbDeviceInfo, "unsupported") == 26);
-    #assert(offset_of(_XkbDeviceInfo, "num_btns") == 28);
-    #assert(offset_of(_XkbDeviceInfo, "btn_acts") == 32);
-    #assert(offset_of(_XkbDeviceInfo, "sz_leds") == 40);
-    #assert(offset_of(_XkbDeviceInfo, "num_leds") == 42);
-    #assert(offset_of(_XkbDeviceInfo, "dflt_kbd_fb") == 44);
-    #assert(offset_of(_XkbDeviceInfo, "dflt_led_fb") == 46);
-    #assert(offset_of(_XkbDeviceInfo, "leds") == 48);
-    #assert(size_of(_XkbDeviceLedChanges) == 16);
-    #assert(align_of(_XkbDeviceLedChanges) == 8);
-}
-
 #assert(offset_of(_XkbDeviceLedChanges, "led_class") == 0);
 #assert(offset_of(_XkbDeviceLedChanges, "led_id") == 2);
 #assert(offset_of(_XkbDeviceLedChanges, "defined") == 4);
 #assert(offset_of(_XkbDeviceLedChanges, "next") == 8);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(size_of(_XkbDeviceChanges) == 20);
-    #assert(align_of(_XkbDeviceChanges) == 4);
-} else {
-    #assert(size_of(_XkbDeviceChanges) == 24);
-    #assert(align_of(_XkbDeviceChanges) == 8);
-}
-
 #assert(offset_of(_XkbDeviceChanges, "changed") == 0);
 #assert(offset_of(_XkbDeviceChanges, "first_btn") == 4);
 #assert(offset_of(_XkbDeviceChanges, "num_btns") == 6);
 #assert(offset_of(_XkbDeviceChanges, "leds") == 8);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(size_of(_XkbAnyEvent) == 28);
-    #assert(align_of(_XkbAnyEvent) == 4);
-} else {
-    #assert(size_of(_XkbAnyEvent) == 48);
-    #assert(align_of(_XkbAnyEvent) == 8);
-}
-
 #assert(offset_of(_XkbAnyEvent, "type") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(_XkbAnyEvent, "serial") == 4);
-    #assert(offset_of(_XkbAnyEvent, "send_event") == 8);
-    #assert(offset_of(_XkbAnyEvent, "display") == 12);
-    #assert(offset_of(_XkbAnyEvent, "time") == 16);
-    #assert(offset_of(_XkbAnyEvent, "xkb_type") == 20);
-    #assert(offset_of(_XkbAnyEvent, "device") == 24);
-    #assert(size_of(_XkbNewKeyboardNotify) == 56);
-    #assert(align_of(_XkbNewKeyboardNotify) == 4);
-} else {
-    #assert(offset_of(_XkbAnyEvent, "serial") == 8);
-    #assert(offset_of(_XkbAnyEvent, "send_event") == 16);
-    #assert(offset_of(_XkbAnyEvent, "display") == 24);
-    #assert(offset_of(_XkbAnyEvent, "time") == 32);
-    #assert(offset_of(_XkbAnyEvent, "xkb_type") == 40);
-    #assert(offset_of(_XkbAnyEvent, "device") == 44);
-    #assert(size_of(_XkbNewKeyboardNotify) == 80);
-    #assert(align_of(_XkbNewKeyboardNotify) == 8);
-}
-
 #assert(offset_of(_XkbNewKeyboardNotify, "type") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(_XkbNewKeyboardNotify, "serial") == 4);
-    #assert(offset_of(_XkbNewKeyboardNotify, "send_event") == 8);
-    #assert(offset_of(_XkbNewKeyboardNotify, "display") == 12);
-    #assert(offset_of(_XkbNewKeyboardNotify, "time") == 16);
-    #assert(offset_of(_XkbNewKeyboardNotify, "xkb_type") == 20);
-    #assert(offset_of(_XkbNewKeyboardNotify, "device") == 24);
-    #assert(offset_of(_XkbNewKeyboardNotify, "old_device") == 28);
-    #assert(offset_of(_XkbNewKeyboardNotify, "min_key_code") == 32);
-    #assert(offset_of(_XkbNewKeyboardNotify, "max_key_code") == 36);
-    #assert(offset_of(_XkbNewKeyboardNotify, "old_min_key_code") == 40);
-    #assert(offset_of(_XkbNewKeyboardNotify, "old_max_key_code") == 44);
-    #assert(offset_of(_XkbNewKeyboardNotify, "changed") == 48);
-    #assert(offset_of(_XkbNewKeyboardNotify, "req_major") == 52);
-    #assert(offset_of(_XkbNewKeyboardNotify, "req_minor") == 53);
-    #assert(size_of(_XkbMapNotifyEvent) == 80);
-    #assert(align_of(_XkbMapNotifyEvent) == 4);
-} else {
-    #assert(offset_of(_XkbNewKeyboardNotify, "serial") == 8);
-    #assert(offset_of(_XkbNewKeyboardNotify, "send_event") == 16);
-    #assert(offset_of(_XkbNewKeyboardNotify, "display") == 24);
-    #assert(offset_of(_XkbNewKeyboardNotify, "time") == 32);
-    #assert(offset_of(_XkbNewKeyboardNotify, "xkb_type") == 40);
-    #assert(offset_of(_XkbNewKeyboardNotify, "device") == 44);
-    #assert(offset_of(_XkbNewKeyboardNotify, "old_device") == 48);
-    #assert(offset_of(_XkbNewKeyboardNotify, "min_key_code") == 52);
-    #assert(offset_of(_XkbNewKeyboardNotify, "max_key_code") == 56);
-    #assert(offset_of(_XkbNewKeyboardNotify, "old_min_key_code") == 60);
-    #assert(offset_of(_XkbNewKeyboardNotify, "old_max_key_code") == 64);
-    #assert(offset_of(_XkbNewKeyboardNotify, "changed") == 68);
-    #assert(offset_of(_XkbNewKeyboardNotify, "req_major") == 72);
-    #assert(offset_of(_XkbNewKeyboardNotify, "req_minor") == 73);
-    #assert(size_of(_XkbMapNotifyEvent) == 104);
-    #assert(align_of(_XkbMapNotifyEvent) == 8);
-}
-
 #assert(offset_of(_XkbMapNotifyEvent, "type") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(_XkbMapNotifyEvent, "serial") == 4);
-    #assert(offset_of(_XkbMapNotifyEvent, "send_event") == 8);
-    #assert(offset_of(_XkbMapNotifyEvent, "display") == 12);
-    #assert(offset_of(_XkbMapNotifyEvent, "time") == 16);
-    #assert(offset_of(_XkbMapNotifyEvent, "xkb_type") == 20);
-    #assert(offset_of(_XkbMapNotifyEvent, "device") == 24);
-    #assert(offset_of(_XkbMapNotifyEvent, "changed") == 28);
-    #assert(offset_of(_XkbMapNotifyEvent, "flags") == 32);
-    #assert(offset_of(_XkbMapNotifyEvent, "first_type") == 36);
-    #assert(offset_of(_XkbMapNotifyEvent, "num_types") == 40);
-    #assert(offset_of(_XkbMapNotifyEvent, "min_key_code") == 44);
-    #assert(offset_of(_XkbMapNotifyEvent, "max_key_code") == 45);
-    #assert(offset_of(_XkbMapNotifyEvent, "first_key_sym") == 46);
-    #assert(offset_of(_XkbMapNotifyEvent, "first_key_act") == 47);
-    #assert(offset_of(_XkbMapNotifyEvent, "first_key_behavior") == 48);
-    #assert(offset_of(_XkbMapNotifyEvent, "first_key_explicit") == 49);
-    #assert(offset_of(_XkbMapNotifyEvent, "first_modmap_key") == 50);
-    #assert(offset_of(_XkbMapNotifyEvent, "first_vmodmap_key") == 51);
-    #assert(offset_of(_XkbMapNotifyEvent, "num_key_syms") == 52);
-    #assert(offset_of(_XkbMapNotifyEvent, "num_key_acts") == 56);
-    #assert(offset_of(_XkbMapNotifyEvent, "num_key_behaviors") == 60);
-    #assert(offset_of(_XkbMapNotifyEvent, "num_key_explicit") == 64);
-    #assert(offset_of(_XkbMapNotifyEvent, "num_modmap_keys") == 68);
-    #assert(offset_of(_XkbMapNotifyEvent, "num_vmodmap_keys") == 72);
-    #assert(offset_of(_XkbMapNotifyEvent, "vmods") == 76);
-    #assert(size_of(_XkbStateNotifyEvent) == 80);
-    #assert(align_of(_XkbStateNotifyEvent) == 4);
-} else {
-    #assert(offset_of(_XkbMapNotifyEvent, "serial") == 8);
-    #assert(offset_of(_XkbMapNotifyEvent, "send_event") == 16);
-    #assert(offset_of(_XkbMapNotifyEvent, "display") == 24);
-    #assert(offset_of(_XkbMapNotifyEvent, "time") == 32);
-    #assert(offset_of(_XkbMapNotifyEvent, "xkb_type") == 40);
-    #assert(offset_of(_XkbMapNotifyEvent, "device") == 44);
-    #assert(offset_of(_XkbMapNotifyEvent, "changed") == 48);
-    #assert(offset_of(_XkbMapNotifyEvent, "flags") == 52);
-    #assert(offset_of(_XkbMapNotifyEvent, "first_type") == 56);
-    #assert(offset_of(_XkbMapNotifyEvent, "num_types") == 60);
-    #assert(offset_of(_XkbMapNotifyEvent, "min_key_code") == 64);
-    #assert(offset_of(_XkbMapNotifyEvent, "max_key_code") == 65);
-    #assert(offset_of(_XkbMapNotifyEvent, "first_key_sym") == 66);
-    #assert(offset_of(_XkbMapNotifyEvent, "first_key_act") == 67);
-    #assert(offset_of(_XkbMapNotifyEvent, "first_key_behavior") == 68);
-    #assert(offset_of(_XkbMapNotifyEvent, "first_key_explicit") == 69);
-    #assert(offset_of(_XkbMapNotifyEvent, "first_modmap_key") == 70);
-    #assert(offset_of(_XkbMapNotifyEvent, "first_vmodmap_key") == 71);
-    #assert(offset_of(_XkbMapNotifyEvent, "num_key_syms") == 72);
-    #assert(offset_of(_XkbMapNotifyEvent, "num_key_acts") == 76);
-    #assert(offset_of(_XkbMapNotifyEvent, "num_key_behaviors") == 80);
-    #assert(offset_of(_XkbMapNotifyEvent, "num_key_explicit") == 84);
-    #assert(offset_of(_XkbMapNotifyEvent, "num_modmap_keys") == 88);
-    #assert(offset_of(_XkbMapNotifyEvent, "num_vmodmap_keys") == 92);
-    #assert(offset_of(_XkbMapNotifyEvent, "vmods") == 96);
-    #assert(size_of(_XkbStateNotifyEvent) == 104);
-    #assert(align_of(_XkbStateNotifyEvent) == 8);
-}
-
 #assert(offset_of(_XkbStateNotifyEvent, "type") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(_XkbStateNotifyEvent, "serial") == 4);
-    #assert(offset_of(_XkbStateNotifyEvent, "send_event") == 8);
-    #assert(offset_of(_XkbStateNotifyEvent, "display") == 12);
-    #assert(offset_of(_XkbStateNotifyEvent, "time") == 16);
-    #assert(offset_of(_XkbStateNotifyEvent, "xkb_type") == 20);
-    #assert(offset_of(_XkbStateNotifyEvent, "device") == 24);
-    #assert(offset_of(_XkbStateNotifyEvent, "changed") == 28);
-    #assert(offset_of(_XkbStateNotifyEvent, "group") == 32);
-    #assert(offset_of(_XkbStateNotifyEvent, "base_group") == 36);
-    #assert(offset_of(_XkbStateNotifyEvent, "latched_group") == 40);
-    #assert(offset_of(_XkbStateNotifyEvent, "locked_group") == 44);
-    #assert(offset_of(_XkbStateNotifyEvent, "mods") == 48);
-    #assert(offset_of(_XkbStateNotifyEvent, "base_mods") == 52);
-    #assert(offset_of(_XkbStateNotifyEvent, "latched_mods") == 56);
-    #assert(offset_of(_XkbStateNotifyEvent, "locked_mods") == 60);
-    #assert(offset_of(_XkbStateNotifyEvent, "compat_state") == 64);
-    #assert(offset_of(_XkbStateNotifyEvent, "grab_mods") == 68);
-    #assert(offset_of(_XkbStateNotifyEvent, "compat_grab_mods") == 69);
-    #assert(offset_of(_XkbStateNotifyEvent, "lookup_mods") == 70);
-    #assert(offset_of(_XkbStateNotifyEvent, "compat_lookup_mods") == 71);
-    #assert(offset_of(_XkbStateNotifyEvent, "ptr_buttons") == 72);
-    #assert(offset_of(_XkbStateNotifyEvent, "keycode") == 76);
-    #assert(offset_of(_XkbStateNotifyEvent, "event_type") == 77);
-    #assert(offset_of(_XkbStateNotifyEvent, "req_major") == 78);
-    #assert(offset_of(_XkbStateNotifyEvent, "req_minor") == 79);
-    #assert(size_of(_XkbControlsNotify) == 48);
-    #assert(align_of(_XkbControlsNotify) == 4);
-} else {
-    #assert(offset_of(_XkbStateNotifyEvent, "serial") == 8);
-    #assert(offset_of(_XkbStateNotifyEvent, "send_event") == 16);
-    #assert(offset_of(_XkbStateNotifyEvent, "display") == 24);
-    #assert(offset_of(_XkbStateNotifyEvent, "time") == 32);
-    #assert(offset_of(_XkbStateNotifyEvent, "xkb_type") == 40);
-    #assert(offset_of(_XkbStateNotifyEvent, "device") == 44);
-    #assert(offset_of(_XkbStateNotifyEvent, "changed") == 48);
-    #assert(offset_of(_XkbStateNotifyEvent, "group") == 52);
-    #assert(offset_of(_XkbStateNotifyEvent, "base_group") == 56);
-    #assert(offset_of(_XkbStateNotifyEvent, "latched_group") == 60);
-    #assert(offset_of(_XkbStateNotifyEvent, "locked_group") == 64);
-    #assert(offset_of(_XkbStateNotifyEvent, "mods") == 68);
-    #assert(offset_of(_XkbStateNotifyEvent, "base_mods") == 72);
-    #assert(offset_of(_XkbStateNotifyEvent, "latched_mods") == 76);
-    #assert(offset_of(_XkbStateNotifyEvent, "locked_mods") == 80);
-    #assert(offset_of(_XkbStateNotifyEvent, "compat_state") == 84);
-    #assert(offset_of(_XkbStateNotifyEvent, "grab_mods") == 88);
-    #assert(offset_of(_XkbStateNotifyEvent, "compat_grab_mods") == 89);
-    #assert(offset_of(_XkbStateNotifyEvent, "lookup_mods") == 90);
-    #assert(offset_of(_XkbStateNotifyEvent, "compat_lookup_mods") == 91);
-    #assert(offset_of(_XkbStateNotifyEvent, "ptr_buttons") == 92);
-    #assert(offset_of(_XkbStateNotifyEvent, "keycode") == 96);
-    #assert(offset_of(_XkbStateNotifyEvent, "event_type") == 97);
-    #assert(offset_of(_XkbStateNotifyEvent, "req_major") == 98);
-    #assert(offset_of(_XkbStateNotifyEvent, "req_minor") == 99);
-    #assert(size_of(_XkbControlsNotify) == 72);
-    #assert(align_of(_XkbControlsNotify) == 8);
-}
-
 #assert(offset_of(_XkbControlsNotify, "type") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(_XkbControlsNotify, "serial") == 4);
-    #assert(offset_of(_XkbControlsNotify, "send_event") == 8);
-    #assert(offset_of(_XkbControlsNotify, "display") == 12);
-    #assert(offset_of(_XkbControlsNotify, "time") == 16);
-    #assert(offset_of(_XkbControlsNotify, "xkb_type") == 20);
-    #assert(offset_of(_XkbControlsNotify, "device") == 24);
-    #assert(offset_of(_XkbControlsNotify, "changed_ctrls") == 28);
-    #assert(offset_of(_XkbControlsNotify, "enabled_ctrls") == 32);
-    #assert(offset_of(_XkbControlsNotify, "enabled_ctrl_changes") == 36);
-    #assert(offset_of(_XkbControlsNotify, "num_groups") == 40);
-    #assert(offset_of(_XkbControlsNotify, "keycode") == 44);
-    #assert(offset_of(_XkbControlsNotify, "event_type") == 45);
-    #assert(offset_of(_XkbControlsNotify, "req_major") == 46);
-    #assert(offset_of(_XkbControlsNotify, "req_minor") == 47);
-    #assert(size_of(_XkbIndicatorNotify) == 36);
-    #assert(align_of(_XkbIndicatorNotify) == 4);
-} else {
-    #assert(offset_of(_XkbControlsNotify, "serial") == 8);
-    #assert(offset_of(_XkbControlsNotify, "send_event") == 16);
-    #assert(offset_of(_XkbControlsNotify, "display") == 24);
-    #assert(offset_of(_XkbControlsNotify, "time") == 32);
-    #assert(offset_of(_XkbControlsNotify, "xkb_type") == 40);
-    #assert(offset_of(_XkbControlsNotify, "device") == 44);
-    #assert(offset_of(_XkbControlsNotify, "changed_ctrls") == 48);
-    #assert(offset_of(_XkbControlsNotify, "enabled_ctrls") == 52);
-    #assert(offset_of(_XkbControlsNotify, "enabled_ctrl_changes") == 56);
-    #assert(offset_of(_XkbControlsNotify, "num_groups") == 60);
-    #assert(offset_of(_XkbControlsNotify, "keycode") == 64);
-    #assert(offset_of(_XkbControlsNotify, "event_type") == 65);
-    #assert(offset_of(_XkbControlsNotify, "req_major") == 66);
-    #assert(offset_of(_XkbControlsNotify, "req_minor") == 67);
-    #assert(size_of(_XkbIndicatorNotify) == 56);
-    #assert(align_of(_XkbIndicatorNotify) == 8);
-}
-
 #assert(offset_of(_XkbIndicatorNotify, "type") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(_XkbIndicatorNotify, "serial") == 4);
-    #assert(offset_of(_XkbIndicatorNotify, "send_event") == 8);
-    #assert(offset_of(_XkbIndicatorNotify, "display") == 12);
-    #assert(offset_of(_XkbIndicatorNotify, "time") == 16);
-    #assert(offset_of(_XkbIndicatorNotify, "xkb_type") == 20);
-    #assert(offset_of(_XkbIndicatorNotify, "device") == 24);
-    #assert(offset_of(_XkbIndicatorNotify, "changed") == 28);
-    #assert(offset_of(_XkbIndicatorNotify, "state") == 32);
-    #assert(size_of(_XkbNamesNotify) == 76);
-    #assert(align_of(_XkbNamesNotify) == 4);
-} else {
-    #assert(offset_of(_XkbIndicatorNotify, "serial") == 8);
-    #assert(offset_of(_XkbIndicatorNotify, "send_event") == 16);
-    #assert(offset_of(_XkbIndicatorNotify, "display") == 24);
-    #assert(offset_of(_XkbIndicatorNotify, "time") == 32);
-    #assert(offset_of(_XkbIndicatorNotify, "xkb_type") == 40);
-    #assert(offset_of(_XkbIndicatorNotify, "device") == 44);
-    #assert(offset_of(_XkbIndicatorNotify, "changed") == 48);
-    #assert(offset_of(_XkbIndicatorNotify, "state") == 52);
-    #assert(size_of(_XkbNamesNotify) == 96);
-    #assert(align_of(_XkbNamesNotify) == 8);
-}
-
 #assert(offset_of(_XkbNamesNotify, "type") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(_XkbNamesNotify, "serial") == 4);
-    #assert(offset_of(_XkbNamesNotify, "send_event") == 8);
-    #assert(offset_of(_XkbNamesNotify, "display") == 12);
-    #assert(offset_of(_XkbNamesNotify, "time") == 16);
-    #assert(offset_of(_XkbNamesNotify, "xkb_type") == 20);
-    #assert(offset_of(_XkbNamesNotify, "device") == 24);
-    #assert(offset_of(_XkbNamesNotify, "changed") == 28);
-    #assert(offset_of(_XkbNamesNotify, "first_type") == 32);
-    #assert(offset_of(_XkbNamesNotify, "num_types") == 36);
-    #assert(offset_of(_XkbNamesNotify, "first_lvl") == 40);
-    #assert(offset_of(_XkbNamesNotify, "num_lvls") == 44);
-    #assert(offset_of(_XkbNamesNotify, "num_aliases") == 48);
-    #assert(offset_of(_XkbNamesNotify, "num_radio_groups") == 52);
-    #assert(offset_of(_XkbNamesNotify, "changed_vmods") == 56);
-    #assert(offset_of(_XkbNamesNotify, "changed_groups") == 60);
-    #assert(offset_of(_XkbNamesNotify, "changed_indicators") == 64);
-    #assert(offset_of(_XkbNamesNotify, "first_key") == 68);
-    #assert(offset_of(_XkbNamesNotify, "num_keys") == 72);
-    #assert(size_of(_XkbCompatMapNotify) == 44);
-    #assert(align_of(_XkbCompatMapNotify) == 4);
-} else {
-    #assert(offset_of(_XkbNamesNotify, "serial") == 8);
-    #assert(offset_of(_XkbNamesNotify, "send_event") == 16);
-    #assert(offset_of(_XkbNamesNotify, "display") == 24);
-    #assert(offset_of(_XkbNamesNotify, "time") == 32);
-    #assert(offset_of(_XkbNamesNotify, "xkb_type") == 40);
-    #assert(offset_of(_XkbNamesNotify, "device") == 44);
-    #assert(offset_of(_XkbNamesNotify, "changed") == 48);
-    #assert(offset_of(_XkbNamesNotify, "first_type") == 52);
-    #assert(offset_of(_XkbNamesNotify, "num_types") == 56);
-    #assert(offset_of(_XkbNamesNotify, "first_lvl") == 60);
-    #assert(offset_of(_XkbNamesNotify, "num_lvls") == 64);
-    #assert(offset_of(_XkbNamesNotify, "num_aliases") == 68);
-    #assert(offset_of(_XkbNamesNotify, "num_radio_groups") == 72);
-    #assert(offset_of(_XkbNamesNotify, "changed_vmods") == 76);
-    #assert(offset_of(_XkbNamesNotify, "changed_groups") == 80);
-    #assert(offset_of(_XkbNamesNotify, "changed_indicators") == 84);
-    #assert(offset_of(_XkbNamesNotify, "first_key") == 88);
-    #assert(offset_of(_XkbNamesNotify, "num_keys") == 92);
-    #assert(size_of(_XkbCompatMapNotify) == 64);
-    #assert(align_of(_XkbCompatMapNotify) == 8);
-}
-
 #assert(offset_of(_XkbCompatMapNotify, "type") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(_XkbCompatMapNotify, "serial") == 4);
-    #assert(offset_of(_XkbCompatMapNotify, "send_event") == 8);
-    #assert(offset_of(_XkbCompatMapNotify, "display") == 12);
-    #assert(offset_of(_XkbCompatMapNotify, "time") == 16);
-    #assert(offset_of(_XkbCompatMapNotify, "xkb_type") == 20);
-    #assert(offset_of(_XkbCompatMapNotify, "device") == 24);
-    #assert(offset_of(_XkbCompatMapNotify, "changed_groups") == 28);
-    #assert(offset_of(_XkbCompatMapNotify, "first_si") == 32);
-    #assert(offset_of(_XkbCompatMapNotify, "num_si") == 36);
-    #assert(offset_of(_XkbCompatMapNotify, "num_total_si") == 40);
-    #assert(size_of(_XkbBellNotify) == 60);
-    #assert(align_of(_XkbBellNotify) == 4);
-} else {
-    #assert(offset_of(_XkbCompatMapNotify, "serial") == 8);
-    #assert(offset_of(_XkbCompatMapNotify, "send_event") == 16);
-    #assert(offset_of(_XkbCompatMapNotify, "display") == 24);
-    #assert(offset_of(_XkbCompatMapNotify, "time") == 32);
-    #assert(offset_of(_XkbCompatMapNotify, "xkb_type") == 40);
-    #assert(offset_of(_XkbCompatMapNotify, "device") == 44);
-    #assert(offset_of(_XkbCompatMapNotify, "changed_groups") == 48);
-    #assert(offset_of(_XkbCompatMapNotify, "first_si") == 52);
-    #assert(offset_of(_XkbCompatMapNotify, "num_si") == 56);
-    #assert(offset_of(_XkbCompatMapNotify, "num_total_si") == 60);
-    #assert(size_of(_XkbBellNotify) == 96);
-    #assert(align_of(_XkbBellNotify) == 8);
-}
-
 #assert(offset_of(_XkbBellNotify, "type") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(_XkbBellNotify, "serial") == 4);
-    #assert(offset_of(_XkbBellNotify, "send_event") == 8);
-    #assert(offset_of(_XkbBellNotify, "display") == 12);
-    #assert(offset_of(_XkbBellNotify, "time") == 16);
-    #assert(offset_of(_XkbBellNotify, "xkb_type") == 20);
-    #assert(offset_of(_XkbBellNotify, "device") == 24);
-    #assert(offset_of(_XkbBellNotify, "percent") == 28);
-    #assert(offset_of(_XkbBellNotify, "pitch") == 32);
-    #assert(offset_of(_XkbBellNotify, "duration") == 36);
-    #assert(offset_of(_XkbBellNotify, "bell_class") == 40);
-    #assert(offset_of(_XkbBellNotify, "bell_id") == 44);
-    #assert(offset_of(_XkbBellNotify, "name") == 48);
-    #assert(offset_of(_XkbBellNotify, "window") == 52);
-    #assert(offset_of(_XkbBellNotify, "event_only") == 56);
-    #assert(size_of(_XkbActionMessage) == 56);
-    #assert(align_of(_XkbActionMessage) == 4);
-} else {
-    #assert(offset_of(_XkbBellNotify, "serial") == 8);
-    #assert(offset_of(_XkbBellNotify, "send_event") == 16);
-    #assert(offset_of(_XkbBellNotify, "display") == 24);
-    #assert(offset_of(_XkbBellNotify, "time") == 32);
-    #assert(offset_of(_XkbBellNotify, "xkb_type") == 40);
-    #assert(offset_of(_XkbBellNotify, "device") == 44);
-    #assert(offset_of(_XkbBellNotify, "percent") == 48);
-    #assert(offset_of(_XkbBellNotify, "pitch") == 52);
-    #assert(offset_of(_XkbBellNotify, "duration") == 56);
-    #assert(offset_of(_XkbBellNotify, "bell_class") == 60);
-    #assert(offset_of(_XkbBellNotify, "bell_id") == 64);
-    #assert(offset_of(_XkbBellNotify, "name") == 72);
-    #assert(offset_of(_XkbBellNotify, "window") == 80);
-    #assert(offset_of(_XkbBellNotify, "event_only") == 88);
-    #assert(size_of(_XkbActionMessage) == 80);
-    #assert(align_of(_XkbActionMessage) == 8);
-}
-
 #assert(offset_of(_XkbActionMessage, "type") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(_XkbActionMessage, "serial") == 4);
-    #assert(offset_of(_XkbActionMessage, "send_event") == 8);
-    #assert(offset_of(_XkbActionMessage, "display") == 12);
-    #assert(offset_of(_XkbActionMessage, "time") == 16);
-    #assert(offset_of(_XkbActionMessage, "xkb_type") == 20);
-    #assert(offset_of(_XkbActionMessage, "device") == 24);
-    #assert(offset_of(_XkbActionMessage, "keycode") == 28);
-    #assert(offset_of(_XkbActionMessage, "press") == 32);
-    #assert(offset_of(_XkbActionMessage, "key_event_follows") == 36);
-    #assert(offset_of(_XkbActionMessage, "group") == 40);
-    #assert(offset_of(_XkbActionMessage, "mods") == 44);
-    #assert(offset_of(_XkbActionMessage, "message") == 48);
-    #assert(size_of(_XkbAccessXNotify) == 44);
-    #assert(align_of(_XkbAccessXNotify) == 4);
-} else {
-    #assert(offset_of(_XkbActionMessage, "serial") == 8);
-    #assert(offset_of(_XkbActionMessage, "send_event") == 16);
-    #assert(offset_of(_XkbActionMessage, "display") == 24);
-    #assert(offset_of(_XkbActionMessage, "time") == 32);
-    #assert(offset_of(_XkbActionMessage, "xkb_type") == 40);
-    #assert(offset_of(_XkbActionMessage, "device") == 44);
-    #assert(offset_of(_XkbActionMessage, "keycode") == 48);
-    #assert(offset_of(_XkbActionMessage, "press") == 52);
-    #assert(offset_of(_XkbActionMessage, "key_event_follows") == 56);
-    #assert(offset_of(_XkbActionMessage, "group") == 60);
-    #assert(offset_of(_XkbActionMessage, "mods") == 64);
-    #assert(offset_of(_XkbActionMessage, "message") == 68);
-    #assert(size_of(_XkbAccessXNotify) == 64);
-    #assert(align_of(_XkbAccessXNotify) == 8);
-}
-
 #assert(offset_of(_XkbAccessXNotify, "type") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(_XkbAccessXNotify, "serial") == 4);
-    #assert(offset_of(_XkbAccessXNotify, "send_event") == 8);
-    #assert(offset_of(_XkbAccessXNotify, "display") == 12);
-    #assert(offset_of(_XkbAccessXNotify, "time") == 16);
-    #assert(offset_of(_XkbAccessXNotify, "xkb_type") == 20);
-    #assert(offset_of(_XkbAccessXNotify, "device") == 24);
-    #assert(offset_of(_XkbAccessXNotify, "detail") == 28);
-    #assert(offset_of(_XkbAccessXNotify, "keycode") == 32);
-    #assert(offset_of(_XkbAccessXNotify, "sk_delay") == 36);
-    #assert(offset_of(_XkbAccessXNotify, "debounce_delay") == 40);
-    #assert(size_of(_XkbExtensionDeviceNotify) == 64);
-    #assert(align_of(_XkbExtensionDeviceNotify) == 4);
-} else {
-    #assert(offset_of(_XkbAccessXNotify, "serial") == 8);
-    #assert(offset_of(_XkbAccessXNotify, "send_event") == 16);
-    #assert(offset_of(_XkbAccessXNotify, "display") == 24);
-    #assert(offset_of(_XkbAccessXNotify, "time") == 32);
-    #assert(offset_of(_XkbAccessXNotify, "xkb_type") == 40);
-    #assert(offset_of(_XkbAccessXNotify, "device") == 44);
-    #assert(offset_of(_XkbAccessXNotify, "detail") == 48);
-    #assert(offset_of(_XkbAccessXNotify, "keycode") == 52);
-    #assert(offset_of(_XkbAccessXNotify, "sk_delay") == 56);
-    #assert(offset_of(_XkbAccessXNotify, "debounce_delay") == 60);
-    #assert(size_of(_XkbExtensionDeviceNotify) == 88);
-    #assert(align_of(_XkbExtensionDeviceNotify) == 8);
-}
-
 #assert(offset_of(_XkbExtensionDeviceNotify, "type") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(_XkbExtensionDeviceNotify, "serial") == 4);
-    #assert(offset_of(_XkbExtensionDeviceNotify, "send_event") == 8);
-    #assert(offset_of(_XkbExtensionDeviceNotify, "display") == 12);
-    #assert(offset_of(_XkbExtensionDeviceNotify, "time") == 16);
-    #assert(offset_of(_XkbExtensionDeviceNotify, "xkb_type") == 20);
-    #assert(offset_of(_XkbExtensionDeviceNotify, "device") == 24);
-    #assert(offset_of(_XkbExtensionDeviceNotify, "reason") == 28);
-    #assert(offset_of(_XkbExtensionDeviceNotify, "supported") == 32);
-    #assert(offset_of(_XkbExtensionDeviceNotify, "unsupported") == 36);
-    #assert(offset_of(_XkbExtensionDeviceNotify, "first_btn") == 40);
-    #assert(offset_of(_XkbExtensionDeviceNotify, "num_btns") == 44);
-    #assert(offset_of(_XkbExtensionDeviceNotify, "leds_defined") == 48);
-    #assert(offset_of(_XkbExtensionDeviceNotify, "led_state") == 52);
-    #assert(offset_of(_XkbExtensionDeviceNotify, "led_class") == 56);
-    #assert(offset_of(_XkbExtensionDeviceNotify, "led_id") == 60);
-    #assert(size_of(_XkbEvent) == 96);
-    #assert(align_of(_XkbEvent) == 4);
-} else {
-    #assert(offset_of(_XkbExtensionDeviceNotify, "serial") == 8);
-    #assert(offset_of(_XkbExtensionDeviceNotify, "send_event") == 16);
-    #assert(offset_of(_XkbExtensionDeviceNotify, "display") == 24);
-    #assert(offset_of(_XkbExtensionDeviceNotify, "time") == 32);
-    #assert(offset_of(_XkbExtensionDeviceNotify, "xkb_type") == 40);
-    #assert(offset_of(_XkbExtensionDeviceNotify, "device") == 44);
-    #assert(offset_of(_XkbExtensionDeviceNotify, "reason") == 48);
-    #assert(offset_of(_XkbExtensionDeviceNotify, "supported") == 52);
-    #assert(offset_of(_XkbExtensionDeviceNotify, "unsupported") == 56);
-    #assert(offset_of(_XkbExtensionDeviceNotify, "first_btn") == 60);
-    #assert(offset_of(_XkbExtensionDeviceNotify, "num_btns") == 64);
-    #assert(offset_of(_XkbExtensionDeviceNotify, "leds_defined") == 68);
-    #assert(offset_of(_XkbExtensionDeviceNotify, "led_state") == 72);
-    #assert(offset_of(_XkbExtensionDeviceNotify, "led_class") == 76);
-    #assert(offset_of(_XkbExtensionDeviceNotify, "led_id") == 80);
-    #assert(size_of(_XkbEvent) == 192);
-    #assert(align_of(_XkbEvent) == 8);
-}
-
 #assert(offset_of(_XkbEvent, "type") == 0);
 #assert(offset_of(_XkbEvent, "any") == 0);
 #assert(offset_of(_XkbEvent, "new_kbd") == 0);
@@ -12095,35 +11098,7 @@ XStringToContext :: inline (_string: *u8) -> XContext {
 #assert(offset_of(_XkbEvent, "accessx") == 0);
 #assert(offset_of(_XkbEvent, "device") == 0);
 #assert(offset_of(_XkbEvent, "core") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(size_of(GLXStereoNotifyEventEXT) == 32);
-    #assert(align_of(GLXStereoNotifyEventEXT) == 4);
-} else {
-    #assert(size_of(GLXStereoNotifyEventEXT) == 56);
-    #assert(align_of(GLXStereoNotifyEventEXT) == 8);
-}
-
 #assert(offset_of(GLXStereoNotifyEventEXT, "type") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(GLXStereoNotifyEventEXT, "serial") == 4);
-    #assert(offset_of(GLXStereoNotifyEventEXT, "send_event") == 8);
-    #assert(offset_of(GLXStereoNotifyEventEXT, "display") == 12);
-    #assert(offset_of(GLXStereoNotifyEventEXT, "extension") == 16);
-    #assert(offset_of(GLXStereoNotifyEventEXT, "evtype") == 20);
-    #assert(offset_of(GLXStereoNotifyEventEXT, "window") == 24);
-    #assert(offset_of(GLXStereoNotifyEventEXT, "stereo_tree") == 28);
-} else {
-    #assert(offset_of(GLXStereoNotifyEventEXT, "serial") == 8);
-    #assert(offset_of(GLXStereoNotifyEventEXT, "send_event") == 16);
-    #assert(offset_of(GLXStereoNotifyEventEXT, "display") == 24);
-    #assert(offset_of(GLXStereoNotifyEventEXT, "extension") == 32);
-    #assert(offset_of(GLXStereoNotifyEventEXT, "evtype") == 36);
-    #assert(offset_of(GLXStereoNotifyEventEXT, "window") == 40);
-    #assert(offset_of(GLXStereoNotifyEventEXT, "stereo_tree") == 48);
-}
-
 #assert(size_of(GLXHyperpipeNetworkSGIX) == 84);
 #assert(align_of(GLXHyperpipeNetworkSGIX) == 4);
 #assert(offset_of(GLXHyperpipeNetworkSGIX, "pipeName") == 0);
@@ -12152,97 +11127,19 @@ XStringToContext :: inline (_string: *u8) -> XContext {
 #assert(offset_of(GLXPipeRectLimits, "YOrigin") == 84);
 #assert(offset_of(GLXPipeRectLimits, "maxHeight") == 88);
 #assert(offset_of(GLXPipeRectLimits, "maxWidth") == 92);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(size_of(GLXPbufferClobberEvent) == 52);
-    #assert(align_of(GLXPbufferClobberEvent) == 4);
-} else {
-    #assert(size_of(GLXPbufferClobberEvent) == 72);
-    #assert(align_of(GLXPbufferClobberEvent) == 8);
-}
-
 #assert(offset_of(GLXPbufferClobberEvent, "event_type") == 0);
 #assert(offset_of(GLXPbufferClobberEvent, "draw_type") == 4);
 #assert(offset_of(GLXPbufferClobberEvent, "serial") == 8);
 
 #if ARCHITECTURE == .X86 {
-    #assert(offset_of(GLXPbufferClobberEvent, "send_event") == 12);
-    #assert(offset_of(GLXPbufferClobberEvent, "display") == 16);
-    #assert(offset_of(GLXPbufferClobberEvent, "drawable") == 20);
-    #assert(offset_of(GLXPbufferClobberEvent, "buffer_mask") == 24);
-    #assert(offset_of(GLXPbufferClobberEvent, "aux_buffer") == 28);
-    #assert(offset_of(GLXPbufferClobberEvent, "x") == 32);
-    #assert(offset_of(GLXPbufferClobberEvent, "y") == 36);
-    #assert(offset_of(GLXPbufferClobberEvent, "width") == 40);
-    #assert(offset_of(GLXPbufferClobberEvent, "height") == 44);
-    #assert(offset_of(GLXPbufferClobberEvent, "count") == 48);
-    #assert(size_of(GLXBufferSwapComplete) == 48);
     #assert(align_of(GLXBufferSwapComplete) == 4);
-} else #if ARCHITECTURE == .ARM {
-    #assert(offset_of(GLXPbufferClobberEvent, "send_event") == 12);
-    #assert(offset_of(GLXPbufferClobberEvent, "display") == 16);
-    #assert(offset_of(GLXPbufferClobberEvent, "drawable") == 20);
-    #assert(offset_of(GLXPbufferClobberEvent, "buffer_mask") == 24);
-    #assert(offset_of(GLXPbufferClobberEvent, "aux_buffer") == 28);
-    #assert(offset_of(GLXPbufferClobberEvent, "x") == 32);
-    #assert(offset_of(GLXPbufferClobberEvent, "y") == 36);
-    #assert(offset_of(GLXPbufferClobberEvent, "width") == 40);
-    #assert(offset_of(GLXPbufferClobberEvent, "height") == 44);
-    #assert(offset_of(GLXPbufferClobberEvent, "count") == 48);
-    #assert(size_of(GLXBufferSwapComplete) == 48);
-    #assert(align_of(GLXBufferSwapComplete) == 8);
+    #assert(align_of(__GLXEvent) == 4);
 } else {
-    #assert(offset_of(GLXPbufferClobberEvent, "send_event") == 16);
-    #assert(offset_of(GLXPbufferClobberEvent, "display") == 24);
-    #assert(offset_of(GLXPbufferClobberEvent, "drawable") == 32);
-    #assert(offset_of(GLXPbufferClobberEvent, "buffer_mask") == 40);
-    #assert(offset_of(GLXPbufferClobberEvent, "aux_buffer") == 44);
-    #assert(offset_of(GLXPbufferClobberEvent, "x") == 48);
-    #assert(offset_of(GLXPbufferClobberEvent, "y") == 52);
-    #assert(offset_of(GLXPbufferClobberEvent, "width") == 56);
-    #assert(offset_of(GLXPbufferClobberEvent, "height") == 60);
-    #assert(offset_of(GLXPbufferClobberEvent, "count") == 64);
-    #assert(size_of(GLXBufferSwapComplete) == 72);
     #assert(align_of(GLXBufferSwapComplete) == 8);
+    #assert(align_of(__GLXEvent) == 8);
 }
 
 #assert(offset_of(GLXBufferSwapComplete, "type") == 0);
-
-#if ARCHITECTURE == .X86 {
-    #assert(offset_of(GLXBufferSwapComplete, "serial") == 4);
-    #assert(offset_of(GLXBufferSwapComplete, "send_event") == 8);
-    #assert(offset_of(GLXBufferSwapComplete, "display") == 12);
-    #assert(offset_of(GLXBufferSwapComplete, "drawable") == 16);
-    #assert(offset_of(GLXBufferSwapComplete, "event_type") == 20);
-    #assert(offset_of(GLXBufferSwapComplete, "ust") == 24);
-    #assert(offset_of(GLXBufferSwapComplete, "msc") == 32);
-    #assert(offset_of(GLXBufferSwapComplete, "sbc") == 40);
-    #assert(size_of(__GLXEvent) == 96);
-    #assert(align_of(__GLXEvent) == 4);
-} else #if ARCHITECTURE == .ARM {
-    #assert(offset_of(GLXBufferSwapComplete, "serial") == 4);
-    #assert(offset_of(GLXBufferSwapComplete, "send_event") == 8);
-    #assert(offset_of(GLXBufferSwapComplete, "display") == 12);
-    #assert(offset_of(GLXBufferSwapComplete, "drawable") == 16);
-    #assert(offset_of(GLXBufferSwapComplete, "event_type") == 20);
-    #assert(offset_of(GLXBufferSwapComplete, "ust") == 24);
-    #assert(offset_of(GLXBufferSwapComplete, "msc") == 32);
-    #assert(offset_of(GLXBufferSwapComplete, "sbc") == 40);
-    #assert(size_of(__GLXEvent) == 96);
-    #assert(align_of(__GLXEvent) == 8);
-} else {
-    #assert(offset_of(GLXBufferSwapComplete, "serial") == 8);
-    #assert(offset_of(GLXBufferSwapComplete, "send_event") == 16);
-    #assert(offset_of(GLXBufferSwapComplete, "display") == 24);
-    #assert(offset_of(GLXBufferSwapComplete, "drawable") == 32);
-    #assert(offset_of(GLXBufferSwapComplete, "event_type") == 40);
-    #assert(offset_of(GLXBufferSwapComplete, "ust") == 48);
-    #assert(offset_of(GLXBufferSwapComplete, "msc") == 56);
-    #assert(offset_of(GLXBufferSwapComplete, "sbc") == 64);
-    #assert(size_of(__GLXEvent) == 192);
-    #assert(align_of(__GLXEvent) == 8);
-}
-
 #assert(offset_of(__GLXEvent, "glxpbufferclobber") == 0);
 #assert(offset_of(__GLXEvent, "glxbufferswapcomplete") == 0);
 #assert(offset_of(__GLXEvent, "pad") == 0);

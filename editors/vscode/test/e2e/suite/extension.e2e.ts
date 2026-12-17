@@ -19,7 +19,7 @@ async function diagnostics(document: vscode.TextDocument, predicate: (d: vscode.
     const current = vscode.languages.getDiagnostics(document.uri);
     if (predicate(current)) return current;
     if (Date.now() > deadline) {
-      assert.fail(`timed out waiting for diagnostics on ${path.basename(document.fileName)}; have ${JSON.stringify(current.map((d) => d.message))}`);
+      assert.fail(`timed out waiting for diagnostics on ${path.basename(document.fileName)}; have ${JSON.stringify(current.map((d) => [d.source, d.code, d.message]))}`);
     }
     await new Promise((resolve) => setTimeout(resolve, 200));
   }

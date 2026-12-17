@@ -10,7 +10,7 @@ use jaic::source::{FileId, Span, Suggestion};
 
 use super::compile::find_file;
 use super::doc_map::Place;
-use super::{Analysis, Decl, HoverFacts};
+use super::{Analysis, Decl, Enriched, HoverFacts};
 #[cfg(feature = "testing")]
 use super::{SemanticAnalysisContext, SemanticCoverage, SemanticPath};
 
@@ -500,7 +500,7 @@ impl Analysis {
         if self.enriched.is_none() {
             // The render-time help (similar names, the imports that declare a name) of the
             // first errors: working out each one reads the standard library.
-            let enriched = self
+            let errors = self
                 .errors
                 .iter()
                 .enumerate()
@@ -513,24 +513,34 @@ impl Analysis {
                         .unwrap_or_else(|| e.clone())
                 })
                 .collect();
+            let mut silencer = jaic::suppress::Silencer::default();
+            let warnings = self
+                .compiler
+                .diag
+                .warnings
+                .iter()
+                .filter(|w| !silencer.silences(&self.compiler, w))
+                .map(|w| {
+                    self.compiler
+                        .with_name_suggestion(w)
+                        .unwrap_or_else(|| w.clone())
+                })
+                .collect();
 
-            self.enriched = Some(enriched);
+            self.enriched = Some(Enriched {
+                errors,
+                warnings,
+            });
         }
 
-        let mut silencer = jaic::suppress::Silencer::default();
-        let warnings: Vec<_> = self
-            .compiler
-            .diag
-            .warnings
-            .iter()
-            .filter(|w| !silencer.silences(&self.compiler, w))
-            .map(|w| {
-                self.compiler
-                    .with_name_suggestion(w)
-                    .unwrap_or_else(|| w.clone())
-            })
-            .collect();
-        let errors = self.enriched.as_deref().unwrap_or_default();
+        let Some(Enriched {
+            errors,
+            warnings,
+        }) = &self.enriched
+        else {
+            return Vec::new();
+        };
+        let errors = errors.as_slice();
         let mut out: Vec<CheckFinding> = Vec::new();
         let mut seen = HashSet::default();
         let tagged = errors

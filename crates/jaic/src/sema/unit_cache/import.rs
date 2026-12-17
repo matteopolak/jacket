@@ -242,8 +242,14 @@ impl Compiler {
                 StatementKind::Declaration | StatementKind::Directive => {
                     let stmt = match (&statement.stub, &stubs) {
                         (Some(shape), Some(source)) => crate::parser::stub_stmt(source, shape),
-                        _ => crate::parser::parse_decl_range(file, &text, range, target)
-                            .map_err(Box::new)?,
+                        _ => crate::parser::parse_decl_range_in(
+                            file,
+                            &text,
+                            range,
+                            target,
+                            statement.nested,
+                        )
+                        .map_err(Box::new)?,
                     };
 
                     self.in_statement(order, module_scope, file_scope, |c| {

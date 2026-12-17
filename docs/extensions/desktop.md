@@ -83,7 +83,7 @@ macOS uses one NSMenu per application. Predicates answer AppKit's `validateMenuI
 
 ## File dialogs
 
-`native_file_dialog(window, kind, directory, name)` runs a modal `OPEN`, `SAVE` or `FOLDER` picker. It uses NSOpenPanel and NSSavePanel on macOS, and the Unicode common dialogs and the shell folder browser on Windows.
+`native_file_dialog(window, kind, directory, name)` runs a modal `OPEN`, `SAVE` or `FOLDER` picker. It uses NSOpenPanel and NSSavePanel on macOS, and the Unicode common dialogs and the shell folder browser on Windows. `directory` is the folder the dialog opens in; the Windows folder browser selects it when it opens.
 
 - `Dialog_Result.path` is owned. Free it even when it is empty.
 - `CANCELLED` means the user said no. Do not open a fallback prompt.

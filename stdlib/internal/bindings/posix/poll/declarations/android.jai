@@ -242,19 +242,14 @@ timerfd_gettime :: (__fd: s32, __current_value: *itimerspec) -> s32 #c_call #for
 #if CPU == .X64 {
     #assert(size_of(epoll_event) == 12);
     #assert(align_of(epoll_event) == 1);
+    #assert(offset_of(epoll_event, "data") == 4);
 } else {
     #assert(size_of(epoll_event) == 16);
     #assert(align_of(epoll_event) == 8);
-}
-
-#assert(offset_of(epoll_event, "events") == 0);
-
-#if CPU == .X64 {
-    #assert(offset_of(epoll_event, "data") == 4);
-} else {
     #assert(offset_of(epoll_event, "data") == 8);
 }
 
+#assert(offset_of(epoll_event, "events") == 0);
 #assert(size_of(inotify_event) == 16);
 #assert(align_of(inotify_event) == 4);
 #assert(offset_of(inotify_event, "wd") == 0);

@@ -18,9 +18,1592 @@ _MALLOC_TYPE_MALLOC_BACKDEPLOY_PUBLIC :: 1;
 #if CPU == .X64 {
     // Size of maximum exported thread state in 32-bit words
     I386_THREAD_STATE_MAX :: 614;
+    // Control register
+    FPC_IE :: 0x0001;
+    FPC_IM :: FPC_IE;
+    // enable denormalized operation exception
+    FPC_DE :: 0x0002;
+    FPC_DM :: FPC_DE;
+    FPC_ZE :: 0x0004; // enable zero-divide exception
+    FPC_ZM :: FPC_ZE;
+    FPC_OE :: 0x0008; // enable overflow exception
+    FPC_OM :: FPC_OE;
+    FPC_UE :: 0x0010; // enable underflow exception
+    FPC_PE :: 0x0020; // enable precision exception
+    FPC_PC :: 0x0300; // precision control:
+    FPC_PC_24 :: 0x0000; // 24 bits
+    FPC_PC_53 :: 0x0200; // 53 bits
+    FPC_PC_64 :: 0x0300; // 64 bits
+    FPC_RC :: 0x0c00; // rounding control:
+    FPC_RC_RN :: 0x0000; // round to nearest or even
+    FPC_RC_RD :: 0x0400; // round down
+    FPC_RC_RU :: 0x0800; // round up
+    FPC_RC_CHOP :: 0x0c00; // chop
+    FPC_IC :: 0x1000; // infinity control (obsolete)
+    FPC_IC_PROJ :: 0x0000; // projective infinity
+    FPC_IC_AFF :: 0x1000; // affine infinity (std)
+    // Status register
+    FPS_IE :: 0x0001;
+    FPS_DE :: 0x0002; // denormalized operand
+    FPS_ZE :: 0x0004; // divide by zero
+    FPS_OE :: 0x0008; // overflow
+    FPS_UE :: 0x0010; // underflow
+    FPS_PE :: 0x0020; // precision
+    FPS_SF :: 0x0040; // stack flag
+    FPS_ES :: 0x0080; // error summary
+    FPS_C0 :: 0x0100; // condition code bit 0
+    FPS_C1 :: 0x0200; // condition code bit 1
+    FPS_C2 :: 0x0400; // condition code bit 2
+    FPS_TOS :: 0x3800; // top-of-stack pointer
+    FPS_TOS_SHIFT :: 11;
+    FPS_C3 :: 0x4000; // condition code bit 3
+    FPS_BUSY :: 0x8000; // FPU busy
+    // Kind of floating-point support provided by kernel.
+    FP_NO :: 0x0;
+    FP_SOFT :: 1; // software FP emulator
+    FP_287 :: 2; // 80287
+    FP_387 :: 3; // 80387 or 80486
+    FP_FXSR :: 4; // Fast save/restore SIMD Extension
+    // Another invalid protection value to support specifying different execute permissions for user-
+    // and supervisor- modes. When MBE is enabled in a VM, [VM_PROT_EXECUTE] is used to indicate
+    // supervisor-mode execute permission, and `VM_PROT_UEXEC` specifies user-mode execute permission.
+    // Currently only used by the x86 Hypervisor kext.
+    VM_PROT_UEXEC :: cast(s32) 0x8;
+    VM_PROT_ALLEXEC :: VM_PROT_EXECUTE | VM_PROT_UEXEC;
+    TASK_BASIC_INFO_64 :: 5; // 64-bit capable basic info
+    TASK_BASIC_INFO_64_COUNT :: 10;
+    TASK_POWER_INFO_V2_COUNT_OLD :: 20;
+    TASK_POWER_INFO_V2_COUNT :: 24;
+    I386_PGBYTES :: 4096; // bytes per 80386 page
+    I386_PGSHIFT :: 12; // bitshift for pages
+    VM_MIN_ADDRESS64 :: cast(u64) 0x0000000000000000;
+    // Default top of user stack, grows down from here. Address chosen to be 1G (3rd level page table
+    // entry) below `SHARED_REGION_BASE_X86_64` minus additional 1Meg (1/2 1st level page table
+    // coverage) to allow a redzone after it.
+    VM_USRSTACK64 :: cast(u64) (0x00007FF7C0000000 - (1024 * 1024));
+    // XXX TODO: Obsolete?
+    VM_DYLD64 :: cast(u64) 0x00007FFF5FC00000;
+    VM_LIB64_SHR_DATA :: cast(u64) 0x00007FFF60000000;
+    VM_LIB64_SHR_TEXT :: cast(u64) 0x00007FFF80000000;
+    // the end of the usable user address space , for now about 47 bits. the 64 bit commpage is past the
+    // end of this
+    VM_MAX_PAGE_ADDRESS :: cast(u64) 0x00007FFFFFE00000;
+    // canonical end of user address space for limits checking
+    VM_MAX_USER_PAGE_ADDRESS :: cast(u64) 0x00007FFFFFFFF000;
+    // system-wide values
+    MACH_VM_MIN_ADDRESS :: cast(u64) 0x0;
+    MACH_VM_MAX_ADDRESS :: cast(u64) VM_MAX_PAGE_ADDRESS;
+    // process-relative values (all 32-bit legacy only for now)
+    VM_MIN_ADDRESS :: cast(u64) 0x0;
+    VM_USRSTACK32 :: cast(u64) 0xC0000000; // ASLR slides stack down by up to 1 MB
+    VM_MAX_ADDRESS :: cast(u64) 0xFFE00000;
+
+    // Only zone implementors should depend on the layout of this structure; Regular callers should use
+    // the access functions below
+    _malloc_zone_t :: struct {
+        reserved1: *void #align 8; // RESERVED FOR CFAllocator DO NOT USE
+        reserved2: *void; // RESERVED FOR CFAllocator DO NOT USE
+        // Returns the size of a block or 0 if not in this zone; must be fast, especially for negative
+        // answers.
+        size: (zone: *_malloc_zone_t, ptr: *void) -> u64 #c_call;
+        malloc: (zone: *_malloc_zone_t, size: u64) -> *void #c_call;
+        // Same as malloc, but block returned is set to zero
+        calloc: (zone: *_malloc_zone_t, num_items: u64, size: u64) -> *void #c_call;
+        // Same as malloc, but block returned is guaranteed to be page-aligned
+        valloc: (zone: *_malloc_zone_t, size: u64) -> *void #c_call;
+        free: (zone: *_malloc_zone_t, ptr: *void) -> void #c_call;
+        realloc: (zone: *_malloc_zone_t, ptr: *void, size: u64) -> *void #c_call;
+        // Zone is destroyed and all memory reclaimed
+        destroy: (zone: *_malloc_zone_t) -> void #c_call;
+        zone_name: *u8;
+        // Given a size, returns pointers capable of holding that size; returns the number of pointers
+        // allocated (maybe 0 or less than `num_requested`)
+        batch_malloc: (zone: *_malloc_zone_t, size: u64, results: **void, num_requested: u32) -> u32 #c_call;
+        // Frees all the pointers in `to_be_freed`; note that `to_be_freed` may be overwritten during the
+        // process
+        batch_free: (zone: *_malloc_zone_t, to_be_freed: **void, num_to_be_freed: u32) -> void #c_call;
+        introspect: *malloc_introspection_t;
+        version: u32;
+        // Aligned memory allocation. May be NULL. Present in version >= 5.
+        memalign: (zone: *_malloc_zone_t, alignment: u64, size: u64) -> *void #c_call;
+        // Free a pointer known to be in zone and known to have the given size. May be NULL. Present in
+        // version >= 6.
+        free_definite_size: (zone: *_malloc_zone_t, ptr: *void, size: u64) -> void #c_call;
+        // Empty out caches in the face of memory pressure. May be NULL. Present in version >= 8.
+        pressure_relief: (zone: *_malloc_zone_t, goal: u64) -> u64 #c_call;
+        // Checks whether an address might belong to the zone. May be NULL. Present in version >= 10. False
+        // positives are allowed (e.g. the pointer was freed, or it's in zone space that has not yet been
+        // allocated. False negatives are not allowed.
+        claimed_address: (zone: *_malloc_zone_t, ptr: *void) -> u32 #c_call;
+        // For libmalloc-internal zone 0 implementations only: try to free ptr, promising to call
+        // `find_zone_and_free` if it turns out not to belong to us. May be present in version >= 13.
+        try_free_default: (zone: *_malloc_zone_t, ptr: *void) -> void #c_call;
+        // Memory allocation with an extensible binary flags option. Added in version >= 15.
+        malloc_with_options: (zone: *_malloc_zone_t, align: u64, size: u64, options: u64) -> *void #c_call;
+        // Typed Memory Operations versions of zone functions. Present in version >= 16.
+        malloc_type_malloc: (zone: *_malloc_zone_t, size: u64, type_id: malloc_type_id_t) -> *void #c_call;
+        malloc_type_calloc: (zone: *_malloc_zone_t, count: u64, size: u64, type_id: malloc_type_id_t) -> *void #c_call;
+        malloc_type_realloc: (zone: *_malloc_zone_t, ptr: *void, size: u64, type_id: malloc_type_id_t) -> *void #c_call;
+        malloc_type_memalign: (zone: *_malloc_zone_t, alignment: u64, size: u64, type_id: malloc_type_id_t) -> *void #c_call;
+        malloc_type_malloc_with_options: (zone: *_malloc_zone_t, align: u64, size: u64, options: u64, type_id: malloc_type_id_t) -> *void #c_call;
+    }
+
+    mach_msg_ool_descriptor32_t :: struct {
+        address: u32 #align 4;
+        size: mach_msg_size_t;
+        __bitfield: u32;
+        /*
+         deallocate: u32; /* 8 bits */
+         copy: mach_msg_copy_options_t; /* 8 bits */
+         pad1: u32; /* 8 bits */
+         type: mach_msg_descriptor_type_t; /* 8 bits */
+        */
+    }
+
+    mach_msg_ool_descriptor64_t :: struct #no_padding {
+        address: u64 #align 4;
+        __bitfield: u32;
+        /*
+         deallocate: u32; /* 8 bits */
+         copy: mach_msg_copy_options_t; /* 8 bits */
+         pad1: u32; /* 8 bits */
+         type: mach_msg_descriptor_type_t; /* 8 bits */
+        */
+        size: mach_msg_size_t;
+    }
+
+    mach_msg_ool_descriptor_t :: struct #no_padding {
+        address: *void #align 4;
+        __bitfield: u32;
+        /*
+         deallocate: u32; /* 8 bits */
+         copy: mach_msg_copy_options_t; /* 8 bits */
+         pad1: u32; /* 8 bits */
+         type: mach_msg_descriptor_type_t; /* 8 bits */
+        */
+        size: mach_msg_size_t;
+    }
+
+    mach_msg_ool_ports_descriptor32_t :: struct {
+        address: u32 #align 4;
+        count: mach_msg_size_t;
+        __bitfield: u32;
+        /*
+         deallocate: u32; /* 8 bits */
+         copy: mach_msg_copy_options_t; /* 8 bits */
+         disposition: mach_msg_type_name_t; /* 8 bits */
+         type: mach_msg_descriptor_type_t; /* 8 bits */
+        */
+    }
+
+    mach_msg_ool_ports_descriptor64_t :: struct #no_padding {
+        address: u64 #align 4;
+        __bitfield: u32;
+        /*
+         deallocate: u32; /* 8 bits */
+         copy: mach_msg_copy_options_t; /* 8 bits */
+         disposition: mach_msg_type_name_t; /* 8 bits */
+         type: mach_msg_descriptor_type_t; /* 8 bits */
+        */
+        count: mach_msg_size_t;
+    }
+
+    mach_msg_ool_ports_descriptor_t :: struct #no_padding {
+        address: *void #align 4;
+        __bitfield: u32;
+        /*
+         deallocate: u32; /* 8 bits */
+         copy: mach_msg_copy_options_t; /* 8 bits */
+         disposition: mach_msg_type_name_t; /* 8 bits */
+         type: mach_msg_descriptor_type_t; /* 8 bits */
+        */
+        count: mach_msg_size_t;
+    }
+
+    host_can_has_debugger_info :: struct {
+        can_has_debugger: u32 #align 4;
+    }
+
+    memory_object_perf_info :: struct {
+        cluster_size: memory_object_cluster_size_t #align 4;
+        may_cache: u32;
+    }
+
+    memory_object_attr_info :: struct {
+        copy_strategy: memory_object_copy_strategy_t #align 4;
+        cluster_size: memory_object_cluster_size_t;
+        may_cache_object: u32;
+        temporary: u32;
+    }
+
+    memory_object_behave_info :: struct {
+        copy_strategy: memory_object_copy_strategy_t #align 4;
+        temporary: u32;
+        invalidate: u32;
+        silent_overwrite: u32;
+        advisory_pageout: u32;
+    }
+
+    mach_voucher_attr_importance_refs :: u32;
+
+    processor_basic_info :: struct {
+        cpu_type: cpu_type_t #align 4;
+        cpu_subtype: cpu_subtype_t;
+        running: u32;
+        slot_num: s32;
+        using anonymous_0: union {
+            is_master: u32 #align 4;
+            is_main: u32;
+        };
+    }
+
+    policy_timeshare_info :: struct {
+        max_priority: s32 #align 4;
+        base_priority: s32;
+        cur_priority: s32;
+        depressed: u32;
+        depress_priority: s32;
+    }
+
+    policy_rr_info :: struct {
+        max_priority: s32 #align 4;
+        base_priority: s32;
+        quantum: s32;
+        depressed: u32;
+        depress_priority: s32;
+    }
+
+    policy_fifo_info :: struct {
+        max_priority: s32 #align 4;
+        base_priority: s32;
+        depressed: u32;
+        depress_priority: s32;
+    }
+
+    task_power_info_v2 :: struct #no_padding {
+        cpu_energy: task_power_info_data_t #align 4;
+        gpu_energy: gpu_energy_data;
+        task_ptime: u64 #align 4;
+        task_pset_switches: u64 #align 4;
+    }
+
+    task_shared_region_info :: struct #no_padding {
+        sri_base_address: mach_vm_address_t #align 4;
+        sri_size: mach_vm_size_t #align 4;
+        sri_slide: mach_vm_offset_t #align 4;
+        sri_id: u64 #align 4;
+        sri_namespace_id: u64 #align 4;
+        sri_cpu_type: cpu_type_t;
+        sri_cpu_subtype: cpu_subtype_t;
+        sri_reslid: u32;
+        sri_driverkit: u32;
+        sri_stubs: task_shared_region_stubs_t;
+        __padding_57: [3] u8;
+    }
+
+    thread_extended_policy :: struct {
+        timeshare: u32 #align 4;
+    }
+
+    thread_time_constraint_policy :: struct {
+        period: u32 #align 4;
+        computation: u32;
+        constraint: u32;
+        preemptible: u32;
+    }
+
+    vm_region_basic_info_64 :: struct #no_padding {
+        protection: vm_prot_t #align 4;
+        max_protection: vm_prot_t;
+        inheritance: vm_inherit_t;
+        shared: u32;
+        reserved: u32;
+        offset: memory_object_offset_t #align 4;
+        behavior: vm_behavior_t;
+        user_wired_count: u16;
+        __padding_34: [2] u8;
+    }
+
+    vm_region_basic_info :: struct {
+        protection: vm_prot_t #align 4;
+        max_protection: vm_prot_t;
+        inheritance: vm_inherit_t;
+        shared: u32;
+        reserved: u32;
+        offset: u32;
+        behavior: vm_behavior_t;
+        user_wired_count: u16;
+    }
+
+    vm_region_submap_info :: struct {
+        protection: vm_prot_t #align 4;
+        max_protection: vm_prot_t;
+        inheritance: vm_inherit_t;
+        offset: u32;
+        user_tag: u32;
+        pages_resident: u32;
+        pages_shared_now_private: u32;
+        pages_swapped_out: u32;
+        pages_dirtied: u32;
+        ref_count: u32;
+        shadow_depth: u16;
+        external_pager: u8;
+        share_mode: u8;
+        is_submap: u32;
+        behavior: vm_behavior_t;
+        object_id: vm32_object_id_t;
+        user_wired_count: u16;
+    }
+
+    vm_region_submap_info_64 :: struct #no_padding {
+        protection: vm_prot_t #align 4;
+        max_protection: vm_prot_t;
+        inheritance: vm_inherit_t;
+        offset: memory_object_offset_t #align 4;
+        user_tag: u32;
+        pages_resident: u32;
+        pages_shared_now_private: u32;
+        pages_swapped_out: u32;
+        pages_dirtied: u32;
+        ref_count: u32;
+        shadow_depth: u16;
+        external_pager: u8;
+        share_mode: u8;
+        is_submap: u32;
+        behavior: vm_behavior_t;
+        object_id: vm32_object_id_t;
+        user_wired_count: u16;
+        flags: u16;
+        pages_reusable: u32;
+        object_id_full: vm_object_id_t #align 4;
+        pages_wired: u32;
+        wire_tag: u16;
+        __padding0: u16;
+    }
+
+    vm_region_submap_short_info_64 :: struct #no_padding {
+        protection: vm_prot_t #align 4;
+        max_protection: vm_prot_t;
+        inheritance: vm_inherit_t;
+        offset: memory_object_offset_t #align 4;
+        user_tag: u32;
+        ref_count: u32;
+        shadow_depth: u16;
+        external_pager: u8;
+        share_mode: u8;
+        is_submap: u32;
+        behavior: vm_behavior_t;
+        object_id: vm32_object_id_t;
+        user_wired_count: u16;
+        flags: u16;
+    }
+
+    dyld_kernel_process_info :: struct {
+        cache_image_info: dyld_kernel_image_info #align 8;
+        timestamp: u64;
+        imageCount: u32;
+        initialImageCount: u32;
+        dyldState: u8;
+        no_cache: u32;
+        private_cache: u32;
+    }
+
+    mach_vm_info_region :: struct #no_padding {
+        vir_start: mach_vm_offset_t #align 4;
+        vir_end: mach_vm_offset_t #align 4;
+        vir_object: mach_vm_offset_t #align 4;
+        vir_offset: memory_object_offset_t #align 4;
+        vir_needs_copy: u32;
+        vir_protection: vm_prot_t;
+        vir_max_protection: vm_prot_t;
+        vir_inheritance: vm_inherit_t;
+        vir_wired_count: u32;
+        vir_user_wired_count: u32;
+    }
+
+    vm_info_region_64 :: struct #no_padding {
+        vir_start: u32 #align 4;
+        vir_end: u32;
+        vir_object: u32;
+        vir_offset: memory_object_offset_t #align 4;
+        vir_needs_copy: u32;
+        vir_protection: vm_prot_t;
+        vir_max_protection: vm_prot_t;
+        vir_inheritance: vm_inherit_t;
+        vir_wired_count: u32;
+        vir_user_wired_count: u32;
+    }
+
+    vm_info_region :: struct {
+        vir_start: u32 #align 4;
+        vir_end: u32;
+        vir_object: u32;
+        vir_offset: u32;
+        vir_needs_copy: u32;
+        vir_protection: vm_prot_t;
+        vir_max_protection: vm_prot_t;
+        vir_inheritance: vm_inherit_t;
+        vir_wired_count: u32;
+        vir_user_wired_count: u32;
+    }
+
+    vm_info_object :: struct #no_padding {
+        vio_object: u32 #align 4;
+        vio_size: u32;
+        vio_ref_count: u32;
+        vio_resident_page_count: u32;
+        vio_absent_count: u32;
+        vio_copy: u32;
+        vio_shadow: u32;
+        vio_shadow_offset: u32;
+        vio_paging_offset: u32;
+        vio_copy_strategy: memory_object_copy_strategy_t;
+        vio_last_alloc: vm_offset_t #align 4;
+        vio_paging_in_progress: u32;
+        vio_pager_created: u32;
+        vio_pager_initialized: u32;
+        vio_pager_ready: u32;
+        vio_can_persist: u32;
+        vio_internal: u32;
+        vio_temporary: u32;
+        vio_alive: u32;
+        vio_purgable: u32;
+        vio_purgable_volatile: u32;
+    }
+
+    thread_wire :: (host_priv: host_priv_t, thread: thread_act_t, wired: u32) -> kern_return_t #c_call #foreign libc;
+
+    __Request__thread_wire_t :: struct {
+        Head: mach_msg_header_t #align 4;
+        msgh_body: mach_msg_body_t;
+        thread: mach_msg_port_descriptor_t;
+        NDR: NDR_record_t;
+        wired: u32;
+    }
+
+    host_security_create_task_token :: (host_security: host_security_t, parent_task: task_t, sec_token: security_token_t, audit_token: audit_token_t, host: host_t, ledgers: ledger_array_t, ledgersCnt: mach_msg_type_number_t, inherit_memory: u32, child_task: *task_t) -> kern_return_t #c_call #foreign libc;
+
+    __Request__host_security_create_task_token_t :: struct {
+        Head: mach_msg_header_t #align 4;
+        msgh_body: mach_msg_body_t;
+        parent_task: mach_msg_port_descriptor_t;
+        host: mach_msg_port_descriptor_t;
+        ledgers: mach_msg_ool_ports_descriptor_t;
+        NDR: NDR_record_t;
+        sec_token: security_token_t;
+        audit_token: audit_token_t;
+        ledgersCnt: mach_msg_type_number_t;
+        inherit_memory: u32;
+    }
+
+    processor_assign :: (processor: processor_t, new_set: processor_set_t, wait: u32) -> kern_return_t #c_call #foreign libc;
+
+    __Request__processor_assign_t :: struct {
+        Head: mach_msg_header_t #align 4;
+        msgh_body: mach_msg_body_t;
+        new_set: mach_msg_port_descriptor_t;
+        NDR: NDR_record_t;
+        wait: u32;
+    }
+
+    processor_set_max_priority :: (processor_set: processor_set_t, max_priority: s32, change_threads: u32) -> kern_return_t #c_call #foreign libc;
+    processor_set_policy_disable :: (processor_set: processor_set_t, policy: s32, change_threads: u32) -> kern_return_t #c_call #foreign libc;
+    processor_set_policy_control :: (pset: processor_set_t, flavor: processor_set_flavor_t, policy_info: processor_set_info_t, policy_infoCnt: mach_msg_type_number_t, change: u32) -> kern_return_t #c_call #foreign libc;
+
+    __Request__processor_set_max_priority_t :: struct {
+        Head: mach_msg_header_t #align 4;
+        NDR: NDR_record_t;
+        max_priority: s32;
+        change_threads: u32;
+    }
+
+    __Request__processor_set_policy_disable_t :: struct {
+        Head: mach_msg_header_t #align 4;
+        NDR: NDR_record_t;
+        policy: s32;
+        change_threads: u32;
+    }
+
+    __Request__processor_set_policy_control_t :: struct {
+        Head: mach_msg_header_t #align 4;
+        NDR: NDR_record_t;
+        flavor: processor_set_flavor_t;
+        policy_infoCnt: mach_msg_type_number_t;
+        policy_info: [5] s32;
+        change: u32;
+    }
+
+    task_create :: (target_task: task_t, ledgers: ledger_array_t, ledgersCnt: mach_msg_type_number_t, inherit_memory: u32, child_task: *task_t) -> kern_return_t #c_call #foreign libc;
+    task_policy_get :: (task: task_policy_get_t, flavor: task_policy_flavor_t, policy_info: task_policy_t, policy_infoCnt: *mach_msg_type_number_t, get_default: *u32) -> kern_return_t #c_call #foreign libc;
+    task_policy :: (task: task_t, policy: policy_t, base: policy_base_t, baseCnt: mach_msg_type_number_t, set_limit: u32, change: u32) -> kern_return_t #c_call #foreign libc;
+    task_assign :: (task: task_t, new_set: processor_set_t, assign_threads: u32) -> kern_return_t #c_call #foreign libc;
+    task_assign_default :: (task: task_t, assign_threads: u32) -> kern_return_t #c_call #foreign libc;
+    task_set_policy :: (task: task_t, pset: processor_set_t, policy: policy_t, base: policy_base_t, baseCnt: mach_msg_type_number_t, limit: policy_limit_t, limitCnt: mach_msg_type_number_t, change: u32) -> kern_return_t #c_call #foreign libc;
+    task_register_dyld_shared_cache_image_info :: (task: task_t, dyld_cache_image: dyld_kernel_image_info_t, no_cache: u32, private_cache: u32) -> kern_return_t #c_call #foreign libc;
+
+    __Request__task_create_t :: struct {
+        Head: mach_msg_header_t #align 4;
+        msgh_body: mach_msg_body_t;
+        ledgers: mach_msg_ool_ports_descriptor_t;
+        NDR: NDR_record_t;
+        ledgersCnt: mach_msg_type_number_t;
+        inherit_memory: u32;
+    }
+
+    __Request__task_policy_get_t :: struct {
+        Head: mach_msg_header_t #align 4;
+        NDR: NDR_record_t;
+        flavor: task_policy_flavor_t;
+        policy_infoCnt: mach_msg_type_number_t;
+        get_default: u32;
+    }
+
+    __Request__task_policy_t :: struct {
+        Head: mach_msg_header_t #align 4;
+        NDR: NDR_record_t;
+        policy: policy_t;
+        baseCnt: mach_msg_type_number_t;
+        base: [5] s32;
+        set_limit: u32;
+        change: u32;
+    }
+
+    __Request__task_assign_t :: struct {
+        Head: mach_msg_header_t #align 4;
+        msgh_body: mach_msg_body_t;
+        new_set: mach_msg_port_descriptor_t;
+        NDR: NDR_record_t;
+        assign_threads: u32;
+    }
+
+    __Request__task_assign_default_t :: struct {
+        Head: mach_msg_header_t #align 4;
+        NDR: NDR_record_t;
+        assign_threads: u32;
+    }
+
+    __Request__task_set_policy_t :: struct {
+        Head: mach_msg_header_t #align 4;
+        msgh_body: mach_msg_body_t;
+        pset: mach_msg_port_descriptor_t;
+        NDR: NDR_record_t;
+        policy: policy_t;
+        baseCnt: mach_msg_type_number_t;
+        base: [5] s32;
+        limitCnt: mach_msg_type_number_t;
+        limit: [1] s32;
+        change: u32;
+    }
+
+    __Request__task_register_dyld_shared_cache_image_info_t :: struct #no_padding {
+        Head: mach_msg_header_t #align 4;
+        NDR: NDR_record_t;
+        dyld_cache_image: dyld_kernel_image_info_t #align 4;
+        no_cache: u32;
+        private_cache: u32;
+    }
+
+    __Reply__task_policy_get_t :: struct {
+        Head: mach_msg_header_t #align 4;
+        NDR: NDR_record_t;
+        RetCode: kern_return_t;
+        policy_infoCnt: mach_msg_type_number_t;
+        policy_info: [16] s32;
+        get_default: u32;
+    }
+
+    thread_policy :: (thr_act: thread_act_t, policy: policy_t, base: policy_base_t, baseCnt: mach_msg_type_number_t, set_limit: u32) -> kern_return_t #c_call #foreign libc;
+    thread_policy_get :: (thread: thread_inspect_t, flavor: thread_policy_flavor_t, policy_info: thread_policy_t, policy_infoCnt: *mach_msg_type_number_t, get_default: *u32) -> kern_return_t #c_call #foreign libc;
+    etap_trace_thread :: (target_act: thread_act_t, trace_status: u32) -> kern_return_t #c_call #foreign libc;
+
+    __Request__thread_policy_t :: struct {
+        Head: mach_msg_header_t #align 4;
+        NDR: NDR_record_t;
+        policy: policy_t;
+        baseCnt: mach_msg_type_number_t;
+        base: [5] s32;
+        set_limit: u32;
+    }
+
+    __Request__thread_policy_get_t :: struct {
+        Head: mach_msg_header_t #align 4;
+        NDR: NDR_record_t;
+        flavor: thread_policy_flavor_t;
+        policy_infoCnt: mach_msg_type_number_t;
+        get_default: u32;
+    }
+
+    __Request__etap_trace_thread_t :: struct {
+        Head: mach_msg_header_t #align 4;
+        NDR: NDR_record_t;
+        trace_status: u32;
+    }
+
+    __Reply__thread_policy_get_t :: struct {
+        Head: mach_msg_header_t #align 4;
+        NDR: NDR_record_t;
+        RetCode: kern_return_t;
+        policy_infoCnt: mach_msg_type_number_t;
+        policy_info: [16] s32;
+        get_default: u32;
+    }
+
+    vm_protect :: (target_task: vm_map_t, address: vm_address_t, size: vm_size_t, set_maximum: u32, new_protection: vm_prot_t) -> kern_return_t #c_call #foreign libc;
+    vm_map :: (target_task: vm_map_t, address: *vm_address_t, size: vm_size_t, mask: vm_address_t, flags: s32, object: mem_entry_name_port_t, offset: vm_offset_t, copy: u32, cur_protection: vm_prot_t, max_protection: vm_prot_t, inheritance: vm_inherit_t) -> kern_return_t #c_call #foreign libc;
+    vm_remap :: (target_task: vm_map_t, target_address: *vm_address_t, size: vm_size_t, mask: vm_address_t, flags: s32, src_task: vm_map_t, src_address: vm_address_t, copy: u32, cur_protection: *vm_prot_t, max_protection: *vm_prot_t, inheritance: vm_inherit_t) -> kern_return_t #c_call #foreign libc;
+    task_wire :: (target_task: vm_map_t, must_wire: u32) -> kern_return_t #c_call #foreign libc;
+    vm_map_64 :: (target_task: vm_map_t, address: *vm_address_t, size: vm_size_t, mask: vm_address_t, flags: s32, object: mem_entry_name_port_t, offset: memory_object_offset_t, copy: u32, cur_protection: vm_prot_t, max_protection: vm_prot_t, inheritance: vm_inherit_t) -> kern_return_t #c_call #foreign libc;
+    vm_remap_new :: (target_task: vm_map_t, target_address: *vm_address_t, size: vm_size_t, mask: vm_address_t, flags: s32, src_task: vm_map_read_t, src_address: vm_address_t, copy: u32, cur_protection: *vm_prot_t, max_protection: *vm_prot_t, inheritance: vm_inherit_t) -> kern_return_t #c_call #foreign libc;
+
+    __Request__vm_protect_t :: struct #no_padding {
+        Head: mach_msg_header_t #align 4;
+        NDR: NDR_record_t;
+        address: vm_address_t #align 4;
+        size: vm_size_t #align 4;
+        set_maximum: u32;
+        new_protection: vm_prot_t;
+    }
+
+    __Request__vm_map_t :: struct #no_padding {
+        Head: mach_msg_header_t #align 4;
+        msgh_body: mach_msg_body_t;
+        object: mach_msg_port_descriptor_t;
+        NDR: NDR_record_t;
+        address: vm_address_t #align 4;
+        size: vm_size_t #align 4;
+        mask: vm_address_t #align 4;
+        flags: s32;
+        offset: vm_offset_t #align 4;
+        copy: u32;
+        cur_protection: vm_prot_t;
+        max_protection: vm_prot_t;
+        inheritance: vm_inherit_t;
+    }
+
+    __Request__vm_remap_t :: struct #no_padding {
+        Head: mach_msg_header_t #align 4;
+        msgh_body: mach_msg_body_t;
+        src_task: mach_msg_port_descriptor_t;
+        NDR: NDR_record_t;
+        target_address: vm_address_t #align 4;
+        size: vm_size_t #align 4;
+        mask: vm_address_t #align 4;
+        flags: s32;
+        src_address: vm_address_t #align 4;
+        copy: u32;
+        inheritance: vm_inherit_t;
+    }
+
+    __Request__task_wire_t :: struct {
+        Head: mach_msg_header_t #align 4;
+        NDR: NDR_record_t;
+        must_wire: u32;
+    }
+
+    __Request__vm_map_64_t :: struct #no_padding {
+        Head: mach_msg_header_t #align 4;
+        msgh_body: mach_msg_body_t;
+        object: mach_msg_port_descriptor_t;
+        NDR: NDR_record_t;
+        address: vm_address_t #align 4;
+        size: vm_size_t #align 4;
+        mask: vm_address_t #align 4;
+        flags: s32;
+        offset: memory_object_offset_t #align 4;
+        copy: u32;
+        cur_protection: vm_prot_t;
+        max_protection: vm_prot_t;
+        inheritance: vm_inherit_t;
+    }
+
+    __Request__vm_remap_new_t :: struct #no_padding {
+        Head: mach_msg_header_t #align 4;
+        msgh_body: mach_msg_body_t;
+        src_task: mach_msg_port_descriptor_t;
+        NDR: NDR_record_t;
+        target_address: vm_address_t #align 4;
+        size: vm_size_t #align 4;
+        mask: vm_address_t #align 4;
+        flags: s32;
+        src_address: vm_address_t #align 4;
+        copy: u32;
+        cur_protection: vm_prot_t;
+        max_protection: vm_prot_t;
+        inheritance: vm_inherit_t;
+    }
+
+    mach_port_guard :: (task: ipc_space_t, name: mach_port_name_t, guard: mach_port_context_t, strict: u32) -> kern_return_t #c_call #foreign libc;
+
+    __Request__mach_port_guard_t :: struct #no_padding {
+        Head: mach_msg_header_t #align 4;
+        NDR: NDR_record_t;
+        name: mach_port_name_t;
+        guard: mach_port_context_t #align 4;
+        strict: u32;
+    }
+
+    mach_task_is_self :: (task: task_name_t) -> u32 #c_call #foreign libc;
+    _kernelrpc_mach_vm_protect_trap :: (target: mach_port_name_t, address: mach_vm_address_t, size: mach_vm_size_t, set_maximum: u32, new_protection: vm_prot_t) -> kern_return_t #c_call #foreign libc;
+    _kernelrpc_mach_port_guard_trap :: (target: mach_port_name_t, name: mach_port_name_t, guard: u64, strict: u32) -> kern_return_t #c_call #foreign libc;
+    macx_backing_store_suspend :: (suspend: u32) -> kern_return_t #c_call #foreign libc;
+    swtch_pri :: (pri: s32) -> u32 #c_call #foreign libc;
+    swtch :: () -> u32 #c_call #foreign libc;
+    mach_memory_object_memory_entry :: (host: host_t, internal: u32, size: vm_size_t, permission: vm_prot_t, pager: memory_object_t, entry_handle: *mach_port_t) -> kern_return_t #c_call #foreign libc;
+    mach_memory_object_memory_entry_64 :: (host: host_t, internal: u32, size: memory_object_size_t, permission: vm_prot_t, pager: memory_object_t, entry_handle: *mach_port_t) -> kern_return_t #c_call #foreign libc;
+
+    __Request__mach_memory_object_memory_entry_t :: struct #no_padding {
+        Head: mach_msg_header_t #align 4;
+        msgh_body: mach_msg_body_t;
+        pager: mach_msg_port_descriptor_t;
+        NDR: NDR_record_t;
+        internal: u32;
+        size: vm_size_t #align 4;
+        permission: vm_prot_t;
+    }
+
+    __Request__mach_memory_object_memory_entry_64_t :: struct #no_padding {
+        Head: mach_msg_header_t #align 4;
+        msgh_body: mach_msg_body_t;
+        pager: mach_msg_port_descriptor_t;
+        NDR: NDR_record_t;
+        internal: u32;
+        size: memory_object_size_t #align 4;
+        permission: vm_prot_t;
+    }
+
+    mach_msg_server_once :: (unknown0: (unknown0: *mach_msg_header_t, unknown1: *mach_msg_header_t) -> u32 #c_call, unknown1: mach_msg_size_t, unknown2: mach_port_t, unknown3: mach_msg_options_t) -> mach_msg_return_t #c_call #foreign libc;
+    mach_msg_server :: (unknown0: (unknown0: *mach_msg_header_t, unknown1: *mach_msg_header_t) -> u32 #c_call, unknown1: mach_msg_size_t, unknown2: mach_port_t, unknown3: mach_msg_options_t) -> mach_msg_return_t #c_call #foreign libc;
+    mach_msg_server_importance :: (unknown0: (unknown0: *mach_msg_header_t, unknown1: *mach_msg_header_t) -> u32 #c_call, unknown1: mach_msg_size_t, unknown2: mach_port_t, unknown3: mach_msg_options_t) -> mach_msg_return_t #c_call #foreign libc;
+    // Change specified message header to contain current mach voucher with a `COPY_SEND` disposition.
+    // Does not change message if it already has non-zero `MACH_MSGH_BITS_VOUCHER`.
+    //
+    // Borrows reference to current thread voucher so message should be sent immediately (without
+    // intervening calls that might change that voucher).
+    //
+    // - msg: The message to modify.
+    //
+    // Returns True if header was changed.
+    voucher_mach_msg_set :: (msg: *mach_msg_header_t) -> u32 #c_call #foreign libc;
+
+    malloc_introspection_t :: struct {
+        enumerator: (task: task_t, unknown1: *void, type_mask: u32, zone_address: vm_address_t, reader: memory_reader_t, recorder: vm_range_recorder_t) -> kern_return_t #c_call #align 8; // enumerates all the malloc pointers in use
+        good_size: (zone: *malloc_zone_t, size: u64) -> u64 #c_call;
+        check: (zone: *malloc_zone_t) -> u32 #c_call; // Consistency checker
+        print: (zone: *malloc_zone_t, verbose: u32) -> void #c_call; // Prints zone
+        log: (zone: *malloc_zone_t, address: *void) -> void #c_call; // Enables logging of activity
+        force_lock: (zone: *malloc_zone_t) -> void #c_call; // Forces locking zone
+        force_unlock: (zone: *malloc_zone_t) -> void #c_call; // Forces unlocking zone
+        statistics: (zone: *malloc_zone_t, stats: *malloc_statistics_t) -> void #c_call; // Fills statistics
+        zone_locked: (zone: *malloc_zone_t) -> u32 #c_call; // Are any zone locks held
+        // Discharge checking. Present in version >= 7.
+        enable_discharge_checking: (zone: *malloc_zone_t) -> u32 #c_call;
+        disable_discharge_checking: (zone: *malloc_zone_t) -> void #c_call;
+        discharge: (zone: *malloc_zone_t, memory: *void) -> void #c_call;
+        enumerate_discharged_pointers: (zone: *malloc_zone_t, report_discharged: Block) -> void #c_call;
+        reinit_lock: (zone: *malloc_zone_t) -> void #c_call; // Reinitialize zone locks, called only from `atfork_child` handler. Present in version >= 9.
+        print_task: (task: task_t, level: u32, zone_address: vm_address_t, reader: memory_reader_t, printer: print_task_printer_t) -> void #c_call; // debug print for another process. Present in version >= 11.
+        task_statistics: (task: task_t, zone_address: vm_address_t, reader: memory_reader_t, stats: *malloc_statistics_t) -> void #c_call; // Present in version >= 12.
+        zone_type: u32; // Identifies the zone type. 0 means unknown/undefined zone type. Present in version >= 14.
+    }
+
+    // print to stdout if this pointer is in the malloc heap, free status, and size
+    malloc_zone_check :: (zone: *malloc_zone_t) -> u32 #c_call #foreign libc;
+    // Checks zone is well formed; if !zone, checks all zones
+    malloc_zone_print :: (zone: *malloc_zone_t, verbose: u32) -> void #c_call #foreign libc;
+    malloc_zone_enable_discharge_checking :: (zone: *malloc_zone_t) -> u32 #c_call #foreign libc;
 } else {
     // Size of maximum exported thread state in words
     ARM_THREAD_STATE_MAX :: 1296;
+    VM_PROT_ALLEXEC :: VM_PROT_EXECUTE;
+    PROCESSOR_CPU_STAT :: 0x10000003; // Low-level CPU statistics
+    PROCESSOR_CPU_STAT64 :: 0x10000004; // Low-level CPU statistics, in full 64-bit
+    PROCESSOR_CPU_STAT_COUNT :: 9;
+    PROCESSOR_CPU_STAT64_COUNT :: 20;
+    TASK_BASIC_INFO_64 :: TASK_BASIC_INFO_64_2;
+    TASK_BASIC_INFO_64_COUNT :: TASK_BASIC_INFO_64_2_COUNT;
+    // Compatibility for old 32-bit `mach_vm_*`_t
+    TASK_BASIC_INFO_64_2 :: 18;
+    TASK_BASIC_INFO_64_2_COUNT :: 10;
+    TASK_POWER_INFO_V2_COUNT_OLD :: 22;
+    TASK_POWER_INFO_V2_COUNT :: 26;
+    VM_MAX_PAGE_ADDRESS :: MACH_VM_MAX_ADDRESS;
+    VM_MIN_ADDRESS_RAW :: 0x0000000000000000;
+    VM_MAX_ADDRESS_RAW :: 0x00000000F0000000;
+    // system-wide values
+    MACH_VM_MIN_ADDRESS_RAW :: 0x0000000000000000;
+    MACH_VM_MIN_GPU_CARVEOUT_ADDRESS_RAW :: 0x0000001000000000; // 64 GiB
+    MACH_VM_MAX_GPU_CARVEOUT_ADDRESS_RAW :: 0x0000007000000000; // 448 GiB
+    MACH_VM_MAX_ADDRESS_RAW :: 0x00007FFFFE000000; // (128 TiB - 32 MiB)
+    MACH_VM_ADDRESS_MASK :: 0x00007FFFFFFFFFFF;
+    MACH_VM_NANO_BASE_ADDRESS :: 0x0000600000000000; // 96 TiB
+    // system-wide values
+    MACH_VM_MIN_ADDRESS :: cast(u64) MACH_VM_MIN_ADDRESS_RAW;
+    MACH_VM_MAX_ADDRESS :: cast(u64) MACH_VM_MAX_ADDRESS_RAW;
+    MACH_VM_MIN_GPU_CARVEOUT_ADDRESS :: cast(u64) MACH_VM_MIN_GPU_CARVEOUT_ADDRESS_RAW;
+    MACH_VM_MAX_GPU_CARVEOUT_ADDRESS :: cast(u64) MACH_VM_MAX_GPU_CARVEOUT_ADDRESS_RAW;
+    VM_MAP_MIN_ADDRESS :: VM_MIN_ADDRESS;
+    VM_MAP_MAX_ADDRESS :: VM_MAX_ADDRESS;
+    SWI_SYSCALL :: 0x80;
+    VM_MIN_ADDRESS :: cast(vm_offset_t) VM_MIN_ADDRESS_RAW;
+    VM_MAX_ADDRESS :: cast(vm_offset_t) VM_MAX_ADDRESS_RAW;
+
+    // Only zone implementors should depend on the layout of this structure; Regular callers should use
+    // the access functions below
+    _malloc_zone_t :: struct {
+        reserved1: *void #align 8; // RESERVED FOR CFAllocator DO NOT USE
+        reserved2: *void; // RESERVED FOR CFAllocator DO NOT USE
+        // Returns the size of a block or 0 if not in this zone; must be fast, especially for negative
+        // answers.
+        size: (zone: *_malloc_zone_t, ptr: *void) -> u64 #c_call;
+        malloc: (zone: *_malloc_zone_t, size: u64) -> *void #c_call;
+        // Same as malloc, but block returned is set to zero
+        calloc: (zone: *_malloc_zone_t, num_items: u64, size: u64) -> *void #c_call;
+        // Same as malloc, but block returned is guaranteed to be page-aligned
+        valloc: (zone: *_malloc_zone_t, size: u64) -> *void #c_call;
+        free: (zone: *_malloc_zone_t, ptr: *void) -> void #c_call;
+        realloc: (zone: *_malloc_zone_t, ptr: *void, size: u64) -> *void #c_call;
+        // Zone is destroyed and all memory reclaimed
+        destroy: (zone: *_malloc_zone_t) -> void #c_call;
+        zone_name: *u8;
+        // Given a size, returns pointers capable of holding that size; returns the number of pointers
+        // allocated (maybe 0 or less than `num_requested`)
+        batch_malloc: (zone: *_malloc_zone_t, size: u64, results: **void, num_requested: u32) -> u32 #c_call;
+        // Frees all the pointers in `to_be_freed`; note that `to_be_freed` may be overwritten during the
+        // process
+        batch_free: (zone: *_malloc_zone_t, to_be_freed: **void, num_to_be_freed: u32) -> void #c_call;
+        introspect: *malloc_introspection_t;
+        version: u32;
+        // Aligned memory allocation. May be NULL. Present in version >= 5.
+        memalign: (zone: *_malloc_zone_t, alignment: u64, size: u64) -> *void #c_call;
+        // Free a pointer known to be in zone and known to have the given size. May be NULL. Present in
+        // version >= 6.
+        free_definite_size: (zone: *_malloc_zone_t, ptr: *void, size: u64) -> void #c_call;
+        // Empty out caches in the face of memory pressure. May be NULL. Present in version >= 8.
+        pressure_relief: (zone: *_malloc_zone_t, goal: u64) -> u64 #c_call;
+        // Checks whether an address might belong to the zone. May be NULL. Present in version >= 10. False
+        // positives are allowed (e.g. the pointer was freed, or it's in zone space that has not yet been
+        // allocated. False negatives are not allowed.
+        claimed_address: (zone: *_malloc_zone_t, ptr: *void) -> s32 #c_call;
+        // For libmalloc-internal zone 0 implementations only: try to free ptr, promising to call
+        // `find_zone_and_free` if it turns out not to belong to us. May be present in version >= 13.
+        try_free_default: (zone: *_malloc_zone_t, ptr: *void) -> void #c_call;
+        // Memory allocation with an extensible binary flags option. Added in version >= 15.
+        malloc_with_options: (zone: *_malloc_zone_t, align: u64, size: u64, options: u64) -> *void #c_call;
+        // Typed Memory Operations versions of zone functions. Present in version >= 16.
+        malloc_type_malloc: (zone: *_malloc_zone_t, size: u64, type_id: malloc_type_id_t) -> *void #c_call;
+        malloc_type_calloc: (zone: *_malloc_zone_t, count: u64, size: u64, type_id: malloc_type_id_t) -> *void #c_call;
+        malloc_type_realloc: (zone: *_malloc_zone_t, ptr: *void, size: u64, type_id: malloc_type_id_t) -> *void #c_call;
+        malloc_type_memalign: (zone: *_malloc_zone_t, alignment: u64, size: u64, type_id: malloc_type_id_t) -> *void #c_call;
+        malloc_type_malloc_with_options: (zone: *_malloc_zone_t, align: u64, size: u64, options: u64, type_id: malloc_type_id_t) -> *void #c_call;
+    }
+
+    mach_msg_ool_descriptor32_t :: struct {
+        address: u32 #align 4;
+        size: mach_msg_size_t;
+        __bitfield: u32;
+        /*
+         deallocate: s32; /* 8 bits */
+         copy: mach_msg_copy_options_t; /* 8 bits */
+         pad1: u32; /* 8 bits */
+         type: mach_msg_descriptor_type_t; /* 8 bits */
+        */
+    }
+
+    mach_msg_ool_descriptor64_t :: struct #no_padding {
+        address: u64 #align 4;
+        __bitfield: u32;
+        /*
+         deallocate: s32; /* 8 bits */
+         copy: mach_msg_copy_options_t; /* 8 bits */
+         pad1: u32; /* 8 bits */
+         type: mach_msg_descriptor_type_t; /* 8 bits */
+        */
+        size: mach_msg_size_t;
+    }
+
+    mach_msg_ool_descriptor_t :: struct #no_padding {
+        address: *void #align 4;
+        __bitfield: u32;
+        /*
+         deallocate: s32; /* 8 bits */
+         copy: mach_msg_copy_options_t; /* 8 bits */
+         pad1: u32; /* 8 bits */
+         type: mach_msg_descriptor_type_t; /* 8 bits */
+        */
+        size: mach_msg_size_t;
+    }
+
+    mach_msg_ool_ports_descriptor32_t :: struct {
+        address: u32 #align 4;
+        count: mach_msg_size_t;
+        __bitfield: u32;
+        /*
+         deallocate: s32; /* 8 bits */
+         copy: mach_msg_copy_options_t; /* 8 bits */
+         disposition: mach_msg_type_name_t; /* 8 bits */
+         type: mach_msg_descriptor_type_t; /* 8 bits */
+        */
+    }
+
+    mach_msg_ool_ports_descriptor64_t :: struct #no_padding {
+        address: u64 #align 4;
+        __bitfield: u32;
+        /*
+         deallocate: s32; /* 8 bits */
+         copy: mach_msg_copy_options_t; /* 8 bits */
+         disposition: mach_msg_type_name_t; /* 8 bits */
+         type: mach_msg_descriptor_type_t; /* 8 bits */
+        */
+        count: mach_msg_size_t;
+    }
+
+    mach_msg_ool_ports_descriptor_t :: struct #no_padding {
+        address: *void #align 4;
+        __bitfield: u32;
+        /*
+         deallocate: s32; /* 8 bits */
+         copy: mach_msg_copy_options_t; /* 8 bits */
+         disposition: mach_msg_type_name_t; /* 8 bits */
+         type: mach_msg_descriptor_type_t; /* 8 bits */
+        */
+        count: mach_msg_size_t;
+    }
+
+    host_can_has_debugger_info :: struct {
+        can_has_debugger: s32 #align 4;
+    }
+
+    memory_object_perf_info :: struct {
+        cluster_size: memory_object_cluster_size_t #align 4;
+        may_cache: s32;
+    }
+
+    memory_object_attr_info :: struct {
+        copy_strategy: memory_object_copy_strategy_t #align 4;
+        cluster_size: memory_object_cluster_size_t;
+        may_cache_object: s32;
+        temporary: s32;
+    }
+
+    memory_object_behave_info :: struct {
+        copy_strategy: memory_object_copy_strategy_t #align 4;
+        temporary: s32;
+        invalidate: s32;
+        silent_overwrite: s32;
+        advisory_pageout: s32;
+    }
+
+    mach_voucher_attr_importance_refs :: u32;
+
+    processor_cpu_stat :: struct {
+        irq_ex_cnt: u32 #align 4;
+        ipi_cnt: u32;
+        timer_cnt: u32;
+        undef_ex_cnt: u32;
+        unaligned_cnt: u32;
+        vfp_cnt: u32;
+        vfp_shortv_cnt: u32;
+        data_ex_cnt: u32;
+        instr_ex_cnt: u32;
+    }
+
+    processor_cpu_stat_data_t :: processor_cpu_stat;
+    processor_cpu_stat_t :: *processor_cpu_stat;
+
+    processor_cpu_stat64 :: struct #no_padding {
+        irq_ex_cnt: u64 #align 4;
+        ipi_cnt: u64 #align 4;
+        timer_cnt: u64 #align 4;
+        undef_ex_cnt: u64 #align 4;
+        unaligned_cnt: u64 #align 4;
+        vfp_cnt: u64 #align 4;
+        vfp_shortv_cnt: u64 #align 4;
+        data_ex_cnt: u64 #align 4;
+        instr_ex_cnt: u64 #align 4;
+        pmi_cnt: u64 #align 4;
+    }
+
+    processor_cpu_stat64_data_t :: processor_cpu_stat64;
+    processor_cpu_stat64_t :: *processor_cpu_stat64;
+
+    processor_basic_info :: struct {
+        cpu_type: cpu_type_t #align 4;
+        cpu_subtype: cpu_subtype_t;
+        running: s32;
+        slot_num: s32;
+        using anonymous_0: union {
+            is_master: s32 #align 4;
+            is_main: s32;
+        };
+    }
+
+    policy_timeshare_info :: struct {
+        max_priority: s32 #align 4;
+        base_priority: s32;
+        cur_priority: s32;
+        depressed: s32;
+        depress_priority: s32;
+    }
+
+    policy_rr_info :: struct {
+        max_priority: s32 #align 4;
+        base_priority: s32;
+        quantum: s32;
+        depressed: s32;
+        depress_priority: s32;
+    }
+
+    policy_fifo_info :: struct {
+        max_priority: s32 #align 4;
+        base_priority: s32;
+        depressed: s32;
+        depress_priority: s32;
+    }
+
+    task_basic_info_64_2 :: struct #no_padding {
+        suspend_count: s32 #align 4;
+        virtual_size: mach_vm_size_t #align 4;
+        resident_size: mach_vm_size_t #align 4;
+        user_time: time_value_t;
+        system_time: time_value_t;
+        policy: policy_t;
+    }
+
+    task_basic_info_64_2_data_t :: task_basic_info_64_2;
+    task_basic_info_64_2_t :: *task_basic_info_64_2;
+
+    task_power_info_v2 :: struct #no_padding {
+        cpu_energy: task_power_info_data_t #align 4;
+        gpu_energy: gpu_energy_data;
+        task_energy: u64 #align 4;
+        task_ptime: u64 #align 4;
+        task_pset_switches: u64 #align 4;
+    }
+
+    task_shared_region_info :: struct #no_padding {
+        sri_base_address: mach_vm_address_t #align 4;
+        sri_size: mach_vm_size_t #align 4;
+        sri_slide: mach_vm_offset_t #align 4;
+        sri_id: u64 #align 4;
+        sri_namespace_id: u64 #align 4;
+        sri_cpu_type: cpu_type_t;
+        sri_cpu_subtype: cpu_subtype_t;
+        sri_reslid: s32;
+        sri_driverkit: s32;
+        sri_stubs: task_shared_region_stubs_t;
+        __padding_57: [3] u8;
+    }
+
+    thread_extended_policy :: struct {
+        timeshare: s32 #align 4;
+    }
+
+    thread_time_constraint_policy :: struct {
+        period: u32 #align 4;
+        computation: u32;
+        constraint: u32;
+        preemptible: s32;
+    }
+
+    vm_region_basic_info_64 :: struct #no_padding {
+        protection: vm_prot_t #align 4;
+        max_protection: vm_prot_t;
+        inheritance: vm_inherit_t;
+        shared: s32;
+        reserved: s32;
+        offset: memory_object_offset_t #align 4;
+        behavior: vm_behavior_t;
+        user_wired_count: u16;
+        __padding_34: [2] u8;
+    }
+
+    vm_region_basic_info :: struct {
+        protection: vm_prot_t #align 4;
+        max_protection: vm_prot_t;
+        inheritance: vm_inherit_t;
+        shared: s32;
+        reserved: s32;
+        offset: u32;
+        behavior: vm_behavior_t;
+        user_wired_count: u16;
+    }
+
+    vm_region_submap_info :: struct {
+        protection: vm_prot_t #align 4;
+        max_protection: vm_prot_t;
+        inheritance: vm_inherit_t;
+        offset: u32;
+        user_tag: u32;
+        pages_resident: u32;
+        pages_shared_now_private: u32;
+        pages_swapped_out: u32;
+        pages_dirtied: u32;
+        ref_count: u32;
+        shadow_depth: u16;
+        external_pager: u8;
+        share_mode: u8;
+        is_submap: s32;
+        behavior: vm_behavior_t;
+        object_id: vm32_object_id_t;
+        user_wired_count: u16;
+    }
+
+    vm_region_submap_info_64 :: struct #no_padding {
+        protection: vm_prot_t #align 4;
+        max_protection: vm_prot_t;
+        inheritance: vm_inherit_t;
+        offset: memory_object_offset_t #align 4;
+        user_tag: u32;
+        pages_resident: u32;
+        pages_shared_now_private: u32;
+        pages_swapped_out: u32;
+        pages_dirtied: u32;
+        ref_count: u32;
+        shadow_depth: u16;
+        external_pager: u8;
+        share_mode: u8;
+        is_submap: s32;
+        behavior: vm_behavior_t;
+        object_id: vm32_object_id_t;
+        user_wired_count: u16;
+        flags: u16;
+        pages_reusable: u32;
+        object_id_full: vm_object_id_t #align 4;
+        pages_wired: u32;
+        wire_tag: u16;
+        __padding0: u16;
+    }
+
+    vm_region_submap_short_info_64 :: struct #no_padding {
+        protection: vm_prot_t #align 4;
+        max_protection: vm_prot_t;
+        inheritance: vm_inherit_t;
+        offset: memory_object_offset_t #align 4;
+        user_tag: u32;
+        ref_count: u32;
+        shadow_depth: u16;
+        external_pager: u8;
+        share_mode: u8;
+        is_submap: s32;
+        behavior: vm_behavior_t;
+        object_id: vm32_object_id_t;
+        user_wired_count: u16;
+        flags: u16;
+    }
+
+    dyld_kernel_process_info :: struct {
+        cache_image_info: dyld_kernel_image_info #align 8;
+        timestamp: u64;
+        imageCount: u32;
+        initialImageCount: u32;
+        dyldState: u8;
+        no_cache: s32;
+        private_cache: s32;
+    }
+
+    mach_vm_info_region :: struct #no_padding {
+        vir_start: mach_vm_offset_t #align 4;
+        vir_end: mach_vm_offset_t #align 4;
+        vir_object: mach_vm_offset_t #align 4;
+        vir_offset: memory_object_offset_t #align 4;
+        vir_needs_copy: s32;
+        vir_protection: vm_prot_t;
+        vir_max_protection: vm_prot_t;
+        vir_inheritance: vm_inherit_t;
+        vir_wired_count: u32;
+        vir_user_wired_count: u32;
+    }
+
+    vm_info_region_64 :: struct #no_padding {
+        vir_start: u32 #align 4;
+        vir_end: u32;
+        vir_object: u32;
+        vir_offset: memory_object_offset_t #align 4;
+        vir_needs_copy: s32;
+        vir_protection: vm_prot_t;
+        vir_max_protection: vm_prot_t;
+        vir_inheritance: vm_inherit_t;
+        vir_wired_count: u32;
+        vir_user_wired_count: u32;
+    }
+
+    vm_info_region :: struct {
+        vir_start: u32 #align 4;
+        vir_end: u32;
+        vir_object: u32;
+        vir_offset: u32;
+        vir_needs_copy: s32;
+        vir_protection: vm_prot_t;
+        vir_max_protection: vm_prot_t;
+        vir_inheritance: vm_inherit_t;
+        vir_wired_count: u32;
+        vir_user_wired_count: u32;
+    }
+
+    vm_info_object :: struct #no_padding {
+        vio_object: u32 #align 4;
+        vio_size: u32;
+        vio_ref_count: u32;
+        vio_resident_page_count: u32;
+        vio_absent_count: u32;
+        vio_copy: u32;
+        vio_shadow: u32;
+        vio_shadow_offset: u32;
+        vio_paging_offset: u32;
+        vio_copy_strategy: memory_object_copy_strategy_t;
+        vio_last_alloc: vm_offset_t #align 4;
+        vio_paging_in_progress: u32;
+        vio_pager_created: s32;
+        vio_pager_initialized: s32;
+        vio_pager_ready: s32;
+        vio_can_persist: s32;
+        vio_internal: s32;
+        vio_temporary: s32;
+        vio_alive: s32;
+        vio_purgable: s32;
+        vio_purgable_volatile: s32;
+    }
+
+    thread_wire :: (host_priv: host_priv_t, thread: thread_act_t, wired: s32) -> kern_return_t #c_call #foreign libc;
+
+    __Request__thread_wire_t :: struct {
+        Head: mach_msg_header_t #align 4;
+        msgh_body: mach_msg_body_t;
+        thread: mach_msg_port_descriptor_t;
+        NDR: NDR_record_t;
+        wired: s32;
+    }
+
+    host_security_create_task_token :: (host_security: host_security_t, parent_task: task_t, sec_token: security_token_t, audit_token: audit_token_t, host: host_t, ledgers: ledger_array_t, ledgersCnt: mach_msg_type_number_t, inherit_memory: s32, child_task: *task_t) -> kern_return_t #c_call #foreign libc;
+
+    __Request__host_security_create_task_token_t :: struct {
+        Head: mach_msg_header_t #align 4;
+        msgh_body: mach_msg_body_t;
+        parent_task: mach_msg_port_descriptor_t;
+        host: mach_msg_port_descriptor_t;
+        ledgers: mach_msg_ool_ports_descriptor_t;
+        NDR: NDR_record_t;
+        sec_token: security_token_t;
+        audit_token: audit_token_t;
+        ledgersCnt: mach_msg_type_number_t;
+        inherit_memory: s32;
+    }
+
+    processor_assign :: (processor: processor_t, new_set: processor_set_t, wait: s32) -> kern_return_t #c_call #foreign libc;
+
+    __Request__processor_assign_t :: struct {
+        Head: mach_msg_header_t #align 4;
+        msgh_body: mach_msg_body_t;
+        new_set: mach_msg_port_descriptor_t;
+        NDR: NDR_record_t;
+        wait: s32;
+    }
+
+    processor_set_max_priority :: (processor_set: processor_set_t, max_priority: s32, change_threads: s32) -> kern_return_t #c_call #foreign libc;
+    processor_set_policy_disable :: (processor_set: processor_set_t, policy: s32, change_threads: s32) -> kern_return_t #c_call #foreign libc;
+    processor_set_policy_control :: (pset: processor_set_t, flavor: processor_set_flavor_t, policy_info: processor_set_info_t, policy_infoCnt: mach_msg_type_number_t, change: s32) -> kern_return_t #c_call #foreign libc;
+
+    __Request__processor_set_max_priority_t :: struct {
+        Head: mach_msg_header_t #align 4;
+        NDR: NDR_record_t;
+        max_priority: s32;
+        change_threads: s32;
+    }
+
+    __Request__processor_set_policy_disable_t :: struct {
+        Head: mach_msg_header_t #align 4;
+        NDR: NDR_record_t;
+        policy: s32;
+        change_threads: s32;
+    }
+
+    __Request__processor_set_policy_control_t :: struct {
+        Head: mach_msg_header_t #align 4;
+        NDR: NDR_record_t;
+        flavor: processor_set_flavor_t;
+        policy_infoCnt: mach_msg_type_number_t;
+        policy_info: [5] s32;
+        change: s32;
+    }
+
+    task_create :: (target_task: task_t, ledgers: ledger_array_t, ledgersCnt: mach_msg_type_number_t, inherit_memory: s32, child_task: *task_t) -> kern_return_t #c_call #foreign libc;
+    task_policy_get :: (task: task_policy_get_t, flavor: task_policy_flavor_t, policy_info: task_policy_t, policy_infoCnt: *mach_msg_type_number_t, get_default: *s32) -> kern_return_t #c_call #foreign libc;
+    task_policy :: (task: task_t, policy: policy_t, base: policy_base_t, baseCnt: mach_msg_type_number_t, set_limit: s32, change: s32) -> kern_return_t #c_call #foreign libc;
+    task_assign :: (task: task_t, new_set: processor_set_t, assign_threads: s32) -> kern_return_t #c_call #foreign libc;
+    task_assign_default :: (task: task_t, assign_threads: s32) -> kern_return_t #c_call #foreign libc;
+    task_set_policy :: (task: task_t, pset: processor_set_t, policy: policy_t, base: policy_base_t, baseCnt: mach_msg_type_number_t, limit: policy_limit_t, limitCnt: mach_msg_type_number_t, change: s32) -> kern_return_t #c_call #foreign libc;
+    task_register_dyld_shared_cache_image_info :: (task: task_t, dyld_cache_image: dyld_kernel_image_info_t, no_cache: s32, private_cache: s32) -> kern_return_t #c_call #foreign libc;
+
+    __Request__task_create_t :: struct {
+        Head: mach_msg_header_t #align 4;
+        msgh_body: mach_msg_body_t;
+        ledgers: mach_msg_ool_ports_descriptor_t;
+        NDR: NDR_record_t;
+        ledgersCnt: mach_msg_type_number_t;
+        inherit_memory: s32;
+    }
+
+    __Request__task_policy_get_t :: struct {
+        Head: mach_msg_header_t #align 4;
+        NDR: NDR_record_t;
+        flavor: task_policy_flavor_t;
+        policy_infoCnt: mach_msg_type_number_t;
+        get_default: s32;
+    }
+
+    __Request__task_policy_t :: struct {
+        Head: mach_msg_header_t #align 4;
+        NDR: NDR_record_t;
+        policy: policy_t;
+        baseCnt: mach_msg_type_number_t;
+        base: [5] s32;
+        set_limit: s32;
+        change: s32;
+    }
+
+    __Request__task_assign_t :: struct {
+        Head: mach_msg_header_t #align 4;
+        msgh_body: mach_msg_body_t;
+        new_set: mach_msg_port_descriptor_t;
+        NDR: NDR_record_t;
+        assign_threads: s32;
+    }
+
+    __Request__task_assign_default_t :: struct {
+        Head: mach_msg_header_t #align 4;
+        NDR: NDR_record_t;
+        assign_threads: s32;
+    }
+
+    __Request__task_set_policy_t :: struct {
+        Head: mach_msg_header_t #align 4;
+        msgh_body: mach_msg_body_t;
+        pset: mach_msg_port_descriptor_t;
+        NDR: NDR_record_t;
+        policy: policy_t;
+        baseCnt: mach_msg_type_number_t;
+        base: [5] s32;
+        limitCnt: mach_msg_type_number_t;
+        limit: [1] s32;
+        change: s32;
+    }
+
+    __Request__task_register_dyld_shared_cache_image_info_t :: struct #no_padding {
+        Head: mach_msg_header_t #align 4;
+        NDR: NDR_record_t;
+        dyld_cache_image: dyld_kernel_image_info_t #align 4;
+        no_cache: s32;
+        private_cache: s32;
+    }
+
+    __Reply__task_policy_get_t :: struct {
+        Head: mach_msg_header_t #align 4;
+        NDR: NDR_record_t;
+        RetCode: kern_return_t;
+        policy_infoCnt: mach_msg_type_number_t;
+        policy_info: [16] s32;
+        get_default: s32;
+    }
+
+    thread_policy :: (thr_act: thread_act_t, policy: policy_t, base: policy_base_t, baseCnt: mach_msg_type_number_t, set_limit: s32) -> kern_return_t #c_call #foreign libc;
+    thread_policy_get :: (thread: thread_inspect_t, flavor: thread_policy_flavor_t, policy_info: thread_policy_t, policy_infoCnt: *mach_msg_type_number_t, get_default: *s32) -> kern_return_t #c_call #foreign libc;
+    etap_trace_thread :: (target_act: thread_act_t, trace_status: s32) -> kern_return_t #c_call #foreign libc;
+
+    __Request__thread_policy_t :: struct {
+        Head: mach_msg_header_t #align 4;
+        NDR: NDR_record_t;
+        policy: policy_t;
+        baseCnt: mach_msg_type_number_t;
+        base: [5] s32;
+        set_limit: s32;
+    }
+
+    __Request__thread_policy_get_t :: struct {
+        Head: mach_msg_header_t #align 4;
+        NDR: NDR_record_t;
+        flavor: thread_policy_flavor_t;
+        policy_infoCnt: mach_msg_type_number_t;
+        get_default: s32;
+    }
+
+    __Request__etap_trace_thread_t :: struct {
+        Head: mach_msg_header_t #align 4;
+        NDR: NDR_record_t;
+        trace_status: s32;
+    }
+
+    __Reply__thread_policy_get_t :: struct {
+        Head: mach_msg_header_t #align 4;
+        NDR: NDR_record_t;
+        RetCode: kern_return_t;
+        policy_infoCnt: mach_msg_type_number_t;
+        policy_info: [16] s32;
+        get_default: s32;
+    }
+
+    vm_protect :: (target_task: vm_map_t, address: vm_address_t, size: vm_size_t, set_maximum: s32, new_protection: vm_prot_t) -> kern_return_t #c_call #foreign libc;
+    vm_map :: (target_task: vm_map_t, address: *vm_address_t, size: vm_size_t, mask: vm_address_t, flags: s32, object: mem_entry_name_port_t, offset: vm_offset_t, copy: s32, cur_protection: vm_prot_t, max_protection: vm_prot_t, inheritance: vm_inherit_t) -> kern_return_t #c_call #foreign libc;
+    vm_remap :: (target_task: vm_map_t, target_address: *vm_address_t, size: vm_size_t, mask: vm_address_t, flags: s32, src_task: vm_map_t, src_address: vm_address_t, copy: s32, cur_protection: *vm_prot_t, max_protection: *vm_prot_t, inheritance: vm_inherit_t) -> kern_return_t #c_call #foreign libc;
+    task_wire :: (target_task: vm_map_t, must_wire: s32) -> kern_return_t #c_call #foreign libc;
+    vm_map_64 :: (target_task: vm_map_t, address: *vm_address_t, size: vm_size_t, mask: vm_address_t, flags: s32, object: mem_entry_name_port_t, offset: memory_object_offset_t, copy: s32, cur_protection: vm_prot_t, max_protection: vm_prot_t, inheritance: vm_inherit_t) -> kern_return_t #c_call #foreign libc;
+    vm_remap_new :: (target_task: vm_map_t, target_address: *vm_address_t, size: vm_size_t, mask: vm_address_t, flags: s32, src_task: vm_map_read_t, src_address: vm_address_t, copy: s32, cur_protection: *vm_prot_t, max_protection: *vm_prot_t, inheritance: vm_inherit_t) -> kern_return_t #c_call #foreign libc;
+
+    __Request__vm_protect_t :: struct #no_padding {
+        Head: mach_msg_header_t #align 4;
+        NDR: NDR_record_t;
+        address: vm_address_t #align 4;
+        size: vm_size_t #align 4;
+        set_maximum: s32;
+        new_protection: vm_prot_t;
+    }
+
+    __Request__vm_map_t :: struct #no_padding {
+        Head: mach_msg_header_t #align 4;
+        msgh_body: mach_msg_body_t;
+        object: mach_msg_port_descriptor_t;
+        NDR: NDR_record_t;
+        address: vm_address_t #align 4;
+        size: vm_size_t #align 4;
+        mask: vm_address_t #align 4;
+        flags: s32;
+        offset: vm_offset_t #align 4;
+        copy: s32;
+        cur_protection: vm_prot_t;
+        max_protection: vm_prot_t;
+        inheritance: vm_inherit_t;
+    }
+
+    __Request__vm_remap_t :: struct #no_padding {
+        Head: mach_msg_header_t #align 4;
+        msgh_body: mach_msg_body_t;
+        src_task: mach_msg_port_descriptor_t;
+        NDR: NDR_record_t;
+        target_address: vm_address_t #align 4;
+        size: vm_size_t #align 4;
+        mask: vm_address_t #align 4;
+        flags: s32;
+        src_address: vm_address_t #align 4;
+        copy: s32;
+        inheritance: vm_inherit_t;
+    }
+
+    __Request__task_wire_t :: struct {
+        Head: mach_msg_header_t #align 4;
+        NDR: NDR_record_t;
+        must_wire: s32;
+    }
+
+    __Request__vm_map_64_t :: struct #no_padding {
+        Head: mach_msg_header_t #align 4;
+        msgh_body: mach_msg_body_t;
+        object: mach_msg_port_descriptor_t;
+        NDR: NDR_record_t;
+        address: vm_address_t #align 4;
+        size: vm_size_t #align 4;
+        mask: vm_address_t #align 4;
+        flags: s32;
+        offset: memory_object_offset_t #align 4;
+        copy: s32;
+        cur_protection: vm_prot_t;
+        max_protection: vm_prot_t;
+        inheritance: vm_inherit_t;
+    }
+
+    __Request__vm_remap_new_t :: struct #no_padding {
+        Head: mach_msg_header_t #align 4;
+        msgh_body: mach_msg_body_t;
+        src_task: mach_msg_port_descriptor_t;
+        NDR: NDR_record_t;
+        target_address: vm_address_t #align 4;
+        size: vm_size_t #align 4;
+        mask: vm_address_t #align 4;
+        flags: s32;
+        src_address: vm_address_t #align 4;
+        copy: s32;
+        cur_protection: vm_prot_t;
+        max_protection: vm_prot_t;
+        inheritance: vm_inherit_t;
+    }
+
+    mach_port_guard :: (task: ipc_space_t, name: mach_port_name_t, guard: mach_port_context_t, strict: s32) -> kern_return_t #c_call #foreign libc;
+
+    __Request__mach_port_guard_t :: struct #no_padding {
+        Head: mach_msg_header_t #align 4;
+        NDR: NDR_record_t;
+        name: mach_port_name_t;
+        guard: mach_port_context_t #align 4;
+        strict: s32;
+    }
+
+    mach_task_is_self :: (task: task_name_t) -> s32 #c_call #foreign libc;
+    _kernelrpc_mach_vm_protect_trap :: (target: mach_port_name_t, address: mach_vm_address_t, size: mach_vm_size_t, set_maximum: s32, new_protection: vm_prot_t) -> kern_return_t #c_call #foreign libc;
+    _kernelrpc_mach_port_guard_trap :: (target: mach_port_name_t, name: mach_port_name_t, guard: u64, strict: s32) -> kern_return_t #c_call #foreign libc;
+    macx_backing_store_suspend :: (suspend: s32) -> kern_return_t #c_call #foreign libc;
+    swtch_pri :: (pri: s32) -> s32 #c_call #foreign libc;
+    swtch :: () -> s32 #c_call #foreign libc;
+    mach_memory_object_memory_entry :: (host: host_t, internal: s32, size: vm_size_t, permission: vm_prot_t, pager: memory_object_t, entry_handle: *mach_port_t) -> kern_return_t #c_call #foreign libc;
+    mach_memory_object_memory_entry_64 :: (host: host_t, internal: s32, size: memory_object_size_t, permission: vm_prot_t, pager: memory_object_t, entry_handle: *mach_port_t) -> kern_return_t #c_call #foreign libc;
+
+    __Request__mach_memory_object_memory_entry_t :: struct #no_padding {
+        Head: mach_msg_header_t #align 4;
+        msgh_body: mach_msg_body_t;
+        pager: mach_msg_port_descriptor_t;
+        NDR: NDR_record_t;
+        internal: s32;
+        size: vm_size_t #align 4;
+        permission: vm_prot_t;
+    }
+
+    __Request__mach_memory_object_memory_entry_64_t :: struct #no_padding {
+        Head: mach_msg_header_t #align 4;
+        msgh_body: mach_msg_body_t;
+        pager: mach_msg_port_descriptor_t;
+        NDR: NDR_record_t;
+        internal: s32;
+        size: memory_object_size_t #align 4;
+        permission: vm_prot_t;
+    }
+
+    mach_msg_server_once :: (unknown0: (unknown0: *mach_msg_header_t, unknown1: *mach_msg_header_t) -> s32 #c_call, unknown1: mach_msg_size_t, unknown2: mach_port_t, unknown3: mach_msg_options_t) -> mach_msg_return_t #c_call #foreign libc;
+    mach_msg_server :: (unknown0: (unknown0: *mach_msg_header_t, unknown1: *mach_msg_header_t) -> s32 #c_call, unknown1: mach_msg_size_t, unknown2: mach_port_t, unknown3: mach_msg_options_t) -> mach_msg_return_t #c_call #foreign libc;
+    mach_msg_server_importance :: (unknown0: (unknown0: *mach_msg_header_t, unknown1: *mach_msg_header_t) -> s32 #c_call, unknown1: mach_msg_size_t, unknown2: mach_port_t, unknown3: mach_msg_options_t) -> mach_msg_return_t #c_call #foreign libc;
+    // Change specified message header to contain current mach voucher with a `COPY_SEND` disposition.
+    // Does not change message if it already has non-zero `MACH_MSGH_BITS_VOUCHER`.
+    //
+    // Borrows reference to current thread voucher so message should be sent immediately (without
+    // intervening calls that might change that voucher).
+    //
+    // - msg: The message to modify.
+    //
+    // Returns True if header was changed.
+    voucher_mach_msg_set :: (msg: *mach_msg_header_t) -> s32 #c_call #foreign libc;
+
+    malloc_introspection_t :: struct {
+        enumerator: (task: task_t, unknown1: *void, type_mask: u32, zone_address: vm_address_t, reader: memory_reader_t, recorder: vm_range_recorder_t) -> kern_return_t #c_call #align 8; // enumerates all the malloc pointers in use
+        good_size: (zone: *malloc_zone_t, size: u64) -> u64 #c_call;
+        check: (zone: *malloc_zone_t) -> s32 #c_call; // Consistency checker
+        print: (zone: *malloc_zone_t, verbose: s32) -> void #c_call; // Prints zone
+        log: (zone: *malloc_zone_t, address: *void) -> void #c_call; // Enables logging of activity
+        force_lock: (zone: *malloc_zone_t) -> void #c_call; // Forces locking zone
+        force_unlock: (zone: *malloc_zone_t) -> void #c_call; // Forces unlocking zone
+        statistics: (zone: *malloc_zone_t, stats: *malloc_statistics_t) -> void #c_call; // Fills statistics
+        zone_locked: (zone: *malloc_zone_t) -> s32 #c_call; // Are any zone locks held
+        // Discharge checking. Present in version >= 7.
+        enable_discharge_checking: (zone: *malloc_zone_t) -> s32 #c_call;
+        disable_discharge_checking: (zone: *malloc_zone_t) -> void #c_call;
+        discharge: (zone: *malloc_zone_t, memory: *void) -> void #c_call;
+        enumerate_discharged_pointers: (zone: *malloc_zone_t, report_discharged: Block) -> void #c_call;
+        reinit_lock: (zone: *malloc_zone_t) -> void #c_call; // Reinitialize zone locks, called only from `atfork_child` handler. Present in version >= 9.
+        print_task: (task: task_t, level: u32, zone_address: vm_address_t, reader: memory_reader_t, printer: print_task_printer_t) -> void #c_call; // debug print for another process. Present in version >= 11.
+        task_statistics: (task: task_t, zone_address: vm_address_t, reader: memory_reader_t, stats: *malloc_statistics_t) -> void #c_call; // Present in version >= 12.
+        zone_type: u32; // Identifies the zone type. 0 means unknown/undefined zone type. Present in version >= 14.
+    }
+
+    // print to stdout if this pointer is in the malloc heap, free status, and size
+    malloc_zone_check :: (zone: *malloc_zone_t) -> s32 #c_call #foreign libc;
+    // Checks zone is well formed; if !zone, checks all zones
+    malloc_zone_print :: (zone: *malloc_zone_t, verbose: s32) -> void #c_call #foreign libc;
+    malloc_zone_enable_discharge_checking :: (zone: *malloc_zone_t) -> s32 #c_call #foreign libc;
 }
 
 // The value to be used when there is no timeout. (No MACH_SEND_TIMEOUT/MACH_RCV_TIMEOUT option.)
@@ -256,56 +1839,6 @@ MACH_RCV_IN_PROGRESS_TIMED :: 0x10004011;
 MACH_RCV_INVALID_REPLY :: 0x10004012;
 // invalid reply port used in a `STRICT_REPLY` message
 MACH_RCV_INVALID_ARGUMENTS :: 0x10004013;
-
-#if CPU == .X64 {
-    // Control register
-    FPC_IE :: 0x0001;
-    FPC_IM :: FPC_IE;
-    // enable denormalized operation exception
-    FPC_DE :: 0x0002;
-    FPC_DM :: FPC_DE;
-    FPC_ZE :: 0x0004; // enable zero-divide exception
-    FPC_ZM :: FPC_ZE;
-    FPC_OE :: 0x0008; // enable overflow exception
-    FPC_OM :: FPC_OE;
-    FPC_UE :: 0x0010; // enable underflow exception
-    FPC_PE :: 0x0020; // enable precision exception
-    FPC_PC :: 0x0300; // precision control:
-    FPC_PC_24 :: 0x0000; // 24 bits
-    FPC_PC_53 :: 0x0200; // 53 bits
-    FPC_PC_64 :: 0x0300; // 64 bits
-    FPC_RC :: 0x0c00; // rounding control:
-    FPC_RC_RN :: 0x0000; // round to nearest or even
-    FPC_RC_RD :: 0x0400; // round down
-    FPC_RC_RU :: 0x0800; // round up
-    FPC_RC_CHOP :: 0x0c00; // chop
-    FPC_IC :: 0x1000; // infinity control (obsolete)
-    FPC_IC_PROJ :: 0x0000; // projective infinity
-    FPC_IC_AFF :: 0x1000; // affine infinity (std)
-    // Status register
-    FPS_IE :: 0x0001;
-    FPS_DE :: 0x0002; // denormalized operand
-    FPS_ZE :: 0x0004; // divide by zero
-    FPS_OE :: 0x0008; // overflow
-    FPS_UE :: 0x0010; // underflow
-    FPS_PE :: 0x0020; // precision
-    FPS_SF :: 0x0040; // stack flag
-    FPS_ES :: 0x0080; // error summary
-    FPS_C0 :: 0x0100; // condition code bit 0
-    FPS_C1 :: 0x0200; // condition code bit 1
-    FPS_C2 :: 0x0400; // condition code bit 2
-    FPS_TOS :: 0x3800; // top-of-stack pointer
-    FPS_TOS_SHIFT :: 11;
-    FPS_C3 :: 0x4000; // condition code bit 3
-    FPS_BUSY :: 0x8000; // FPU busy
-    // Kind of floating-point support provided by kernel.
-    FP_NO :: 0x0;
-    FP_SOFT :: 1; // software FP emulator
-    FP_287 :: 2; // 80287
-    FP_387 :: 3; // 80387 or 80486
-    FP_FXSR :: 4; // Fast save/restore SIMD Extension
-}
-
 // ```text
 // 	error number layout as follows:
 //
@@ -771,18 +2304,6 @@ VM_PROT_EXECUTE_ONLY :: VM_PROT_EXECUTE | VM_PROT_STRIP_READ;
 // bloating the pager structures and it allows dyld to pass through this flag in lieue of specifying
 // explicit VM flags, allowing us to handle the final permissions internally.
 VM_PROT_TPRO :: cast(s32) 0x200;
-
-#if CPU == .X64 {
-    // Another invalid protection value to support specifying different execute permissions for user-
-    // and supervisor- modes. When MBE is enabled in a VM, [VM_PROT_EXECUTE] is used to indicate
-    // supervisor-mode execute permission, and `VM_PROT_UEXEC` specifies user-mode execute permission.
-    // Currently only used by the x86 Hypervisor kext.
-    VM_PROT_UEXEC :: cast(s32) 0x8;
-    VM_PROT_ALLEXEC :: VM_PROT_EXECUTE | VM_PROT_UEXEC;
-} else {
-    VM_PROT_ALLEXEC :: VM_PROT_EXECUTE;
-}
-
 // Synchronization flags, defined as bits within the [vm_sync_t] type
 //
 // When making a new `VM_SYNC_*`, update tests `vm_parameter_validation_`[user|kern] and their
@@ -927,14 +2448,6 @@ MACH_VOUCHER_IMPORTANCE_ATTR_ADD_EXTERNAL :: 1;
 MACH_VOUCHER_IMPORTANCE_ATTR_DROP_EXTERNAL :: 2; // Drop some number of external refs
 // Activity id Generation defines
 MACH_ACTIVITY_ID_COUNT_MAX :: 16;
-
-#if !(CPU == .X64) {
-    PROCESSOR_CPU_STAT :: 0x10000003; // Low-level CPU statistics
-    PROCESSOR_CPU_STAT64 :: 0x10000004; // Low-level CPU statistics, in full 64-bit
-    PROCESSOR_CPU_STAT_COUNT :: 9;
-    PROCESSOR_CPU_STAT64_COUNT :: 20;
-}
-
 PROCESSOR_INFO_MAX :: 1024; // max array size
 PROCESSOR_SET_INFO_MAX :: 1024; // max array size
 PROCESSOR_BASIC_INFO :: 1; // basic information
@@ -977,15 +2490,6 @@ TASK_INFO_MAX :: 1024;
 TASK_BASIC_INFO_32 :: 4;
 TASK_BASIC2_INFO_32 :: 6;
 TASK_BASIC_INFO_32_COUNT :: 8;
-
-#if CPU == .X64 {
-    TASK_BASIC_INFO_64 :: 5; // 64-bit capable basic info
-    TASK_BASIC_INFO_64_COUNT :: 10;
-} else {
-    TASK_BASIC_INFO_64 :: TASK_BASIC_INFO_64_2;
-    TASK_BASIC_INFO_64_COUNT :: TASK_BASIC_INFO_64_2_COUNT;
-}
-
 TASK_BASIC_INFO_COUNT :: 10;
 TASK_BASIC_INFO :: TASK_BASIC_INFO_64;
 TASK_EVENTS_INFO :: 2; // various event counts
@@ -1007,13 +2511,6 @@ TASK_DYLD_INFO :: 17;
 TASK_DYLD_INFO_COUNT :: 5;
 TASK_DYLD_ALL_IMAGE_INFO_32 :: 0x0; // format value
 TASK_DYLD_ALL_IMAGE_INFO_64 :: 1; // format value
-
-#if !(CPU == .X64) {
-    // Compatibility for old 32-bit `mach_vm_*`_t
-    TASK_BASIC_INFO_64_2 :: 18;
-    TASK_BASIC_INFO_64_2_COUNT :: 10;
-}
-
 TASK_EXTMOD_INFO :: 19;
 TASK_EXTMOD_INFO_COUNT :: 16;
 MACH_TASK_BASIC_INFO :: 20; // always 64-bit basic info
@@ -1037,15 +2534,6 @@ TASK_TRACE_MEMORY_INFO_COUNT :: 6;
 TASK_WAIT_STATE_INFO :: 25; // deprecated.
 TASK_WAIT_STATE_INFO_COUNT :: 8;
 TASK_POWER_INFO_V2 :: 26;
-
-#if CPU == .X64 {
-    TASK_POWER_INFO_V2_COUNT_OLD :: 20;
-    TASK_POWER_INFO_V2_COUNT :: 24;
-} else {
-    TASK_POWER_INFO_V2_COUNT_OLD :: 22;
-    TASK_POWER_INFO_V2_COUNT :: 26;
-}
-
 TASK_VM_INFO_PURGEABLE_ACCOUNT :: 27; // Used for xnu purgeable vm unit tests
 TASK_FLAGS_INFO :: 28; // return `t_flags` field
 TASK_FLAGS_INFO_COUNT :: 1;
@@ -1333,64 +2821,12 @@ VM_BEHAVIOR_PAGEOUT :: cast(s32) 11; // force page-out of the pages in range (de
 VM_BEHAVIOR_ZERO :: cast(s32) 12; // zero pages without faulting in additional pages
 VM_BEHAVIOR_LAST_VALID :: VM_BEHAVIOR_ZERO;
 BYTE_SIZE :: 8; // byte size in bits
-
-#if CPU == .X64 {
-    I386_PGBYTES :: 4096; // bytes per 80386 page
-    I386_PGSHIFT :: 12; // bitshift for pages
-}
-
 PAGE_MAX_SHIFT :: 14;
 PAGE_MAX_SIZE :: 1 << PAGE_MAX_SHIFT;
 PAGE_MAX_MASK :: PAGE_MAX_SIZE - 1;
 PAGE_MIN_SHIFT :: 12;
 PAGE_MIN_SIZE :: 1 << PAGE_MIN_SHIFT;
 PAGE_MIN_MASK :: PAGE_MIN_SIZE - 1;
-
-#if CPU == .X64 {
-    VM_MIN_ADDRESS64 :: cast(u64) 0x0000000000000000;
-    // Default top of user stack, grows down from here. Address chosen to be 1G (3rd level page table
-    // entry) below `SHARED_REGION_BASE_X86_64` minus additional 1Meg (1/2 1st level page table
-    // coverage) to allow a redzone after it.
-    VM_USRSTACK64 :: cast(u64) (0x00007FF7C0000000 - (1024 * 1024));
-    // XXX TODO: Obsolete?
-    VM_DYLD64 :: cast(u64) 0x00007FFF5FC00000;
-    VM_LIB64_SHR_DATA :: cast(u64) 0x00007FFF60000000;
-    VM_LIB64_SHR_TEXT :: cast(u64) 0x00007FFF80000000;
-    // the end of the usable user address space , for now about 47 bits. the 64 bit commpage is past the
-    // end of this
-    VM_MAX_PAGE_ADDRESS :: cast(u64) 0x00007FFFFFE00000;
-    // canonical end of user address space for limits checking
-    VM_MAX_USER_PAGE_ADDRESS :: cast(u64) 0x00007FFFFFFFF000;
-    // system-wide values
-    MACH_VM_MIN_ADDRESS :: cast(u64) 0x0;
-    MACH_VM_MAX_ADDRESS :: cast(u64) VM_MAX_PAGE_ADDRESS;
-    // process-relative values (all 32-bit legacy only for now)
-    VM_MIN_ADDRESS :: cast(u64) 0x0;
-    VM_USRSTACK32 :: cast(u64) 0xC0000000; // ASLR slides stack down by up to 1 MB
-    VM_MAX_ADDRESS :: cast(u64) 0xFFE00000;
-} else {
-    VM_MAX_PAGE_ADDRESS :: MACH_VM_MAX_ADDRESS;
-    VM_MIN_ADDRESS_RAW :: 0x0000000000000000;
-    VM_MAX_ADDRESS_RAW :: 0x00000000F0000000;
-    // system-wide values
-    MACH_VM_MIN_ADDRESS_RAW :: 0x0000000000000000;
-    MACH_VM_MIN_GPU_CARVEOUT_ADDRESS_RAW :: 0x0000001000000000; // 64 GiB
-    MACH_VM_MAX_GPU_CARVEOUT_ADDRESS_RAW :: 0x0000007000000000; // 448 GiB
-    MACH_VM_MAX_ADDRESS_RAW :: 0x00007FFFFE000000; // (128 TiB - 32 MiB)
-    MACH_VM_ADDRESS_MASK :: 0x00007FFFFFFFFFFF;
-    MACH_VM_NANO_BASE_ADDRESS :: 0x0000600000000000; // 96 TiB
-    VM_MIN_ADDRESS :: cast(vm_offset_t) VM_MIN_ADDRESS_RAW;
-    VM_MAX_ADDRESS :: cast(vm_offset_t) VM_MAX_ADDRESS_RAW;
-    // system-wide values
-    MACH_VM_MIN_ADDRESS :: cast(u64) MACH_VM_MIN_ADDRESS_RAW;
-    MACH_VM_MAX_ADDRESS :: cast(u64) MACH_VM_MAX_ADDRESS_RAW;
-    MACH_VM_MIN_GPU_CARVEOUT_ADDRESS :: cast(u64) MACH_VM_MIN_GPU_CARVEOUT_ADDRESS_RAW;
-    MACH_VM_MAX_GPU_CARVEOUT_ADDRESS :: cast(u64) MACH_VM_MAX_GPU_CARVEOUT_ADDRESS_RAW;
-    VM_MAP_MIN_ADDRESS :: VM_MIN_ADDRESS;
-    VM_MAP_MAX_ADDRESS :: VM_MAX_ADDRESS;
-    SWI_SYSCALL :: 0x80;
-}
-
 // Types defined:
 //
 // [vm_region_info_t]	memory region attributes
@@ -1587,108 +3023,6 @@ malloc_type_valloc :: (size: u64, type_id: malloc_type_id_t) -> *void #c_call #f
 malloc_type_aligned_alloc :: (alignment: u64, size: u64, type_id: malloc_type_id_t) -> *void #c_call #foreign libc;
 malloc_type_posix_memalign :: (memptr: **void, alignment: u64, size: u64, type_id: malloc_type_id_t) -> s32 #c_call #foreign libc;
 
-#if CPU == .X64 {
-    // Only zone implementors should depend on the layout of this structure; Regular callers should use
-    // the access functions below
-    _malloc_zone_t :: struct {
-        reserved1: *void #align 8; // RESERVED FOR CFAllocator DO NOT USE
-        reserved2: *void; // RESERVED FOR CFAllocator DO NOT USE
-        // Returns the size of a block or 0 if not in this zone; must be fast, especially for negative
-        // answers.
-        size: (zone: *_malloc_zone_t, ptr: *void) -> u64 #c_call;
-        malloc: (zone: *_malloc_zone_t, size: u64) -> *void #c_call;
-        // Same as malloc, but block returned is set to zero
-        calloc: (zone: *_malloc_zone_t, num_items: u64, size: u64) -> *void #c_call;
-        // Same as malloc, but block returned is guaranteed to be page-aligned
-        valloc: (zone: *_malloc_zone_t, size: u64) -> *void #c_call;
-        free: (zone: *_malloc_zone_t, ptr: *void) -> void #c_call;
-        realloc: (zone: *_malloc_zone_t, ptr: *void, size: u64) -> *void #c_call;
-        // Zone is destroyed and all memory reclaimed
-        destroy: (zone: *_malloc_zone_t) -> void #c_call;
-        zone_name: *u8;
-        // Given a size, returns pointers capable of holding that size; returns the number of pointers
-        // allocated (maybe 0 or less than `num_requested`)
-        batch_malloc: (zone: *_malloc_zone_t, size: u64, results: **void, num_requested: u32) -> u32 #c_call;
-        // Frees all the pointers in `to_be_freed`; note that `to_be_freed` may be overwritten during the
-        // process
-        batch_free: (zone: *_malloc_zone_t, to_be_freed: **void, num_to_be_freed: u32) -> void #c_call;
-        introspect: *malloc_introspection_t;
-        version: u32;
-        // Aligned memory allocation. May be NULL. Present in version >= 5.
-        memalign: (zone: *_malloc_zone_t, alignment: u64, size: u64) -> *void #c_call;
-        // Free a pointer known to be in zone and known to have the given size. May be NULL. Present in
-        // version >= 6.
-        free_definite_size: (zone: *_malloc_zone_t, ptr: *void, size: u64) -> void #c_call;
-        // Empty out caches in the face of memory pressure. May be NULL. Present in version >= 8.
-        pressure_relief: (zone: *_malloc_zone_t, goal: u64) -> u64 #c_call;
-        // Checks whether an address might belong to the zone. May be NULL. Present in version >= 10. False
-        // positives are allowed (e.g. the pointer was freed, or it's in zone space that has not yet been
-        // allocated. False negatives are not allowed.
-        claimed_address: (zone: *_malloc_zone_t, ptr: *void) -> u32 #c_call;
-        // For libmalloc-internal zone 0 implementations only: try to free ptr, promising to call
-        // `find_zone_and_free` if it turns out not to belong to us. May be present in version >= 13.
-        try_free_default: (zone: *_malloc_zone_t, ptr: *void) -> void #c_call;
-        // Memory allocation with an extensible binary flags option. Added in version >= 15.
-        malloc_with_options: (zone: *_malloc_zone_t, align: u64, size: u64, options: u64) -> *void #c_call;
-        // Typed Memory Operations versions of zone functions. Present in version >= 16.
-        malloc_type_malloc: (zone: *_malloc_zone_t, size: u64, type_id: malloc_type_id_t) -> *void #c_call;
-        malloc_type_calloc: (zone: *_malloc_zone_t, count: u64, size: u64, type_id: malloc_type_id_t) -> *void #c_call;
-        malloc_type_realloc: (zone: *_malloc_zone_t, ptr: *void, size: u64, type_id: malloc_type_id_t) -> *void #c_call;
-        malloc_type_memalign: (zone: *_malloc_zone_t, alignment: u64, size: u64, type_id: malloc_type_id_t) -> *void #c_call;
-        malloc_type_malloc_with_options: (zone: *_malloc_zone_t, align: u64, size: u64, options: u64, type_id: malloc_type_id_t) -> *void #c_call;
-    }
-} else {
-    // Only zone implementors should depend on the layout of this structure; Regular callers should use
-    // the access functions below
-    _malloc_zone_t :: struct {
-        reserved1: *void #align 8; // RESERVED FOR CFAllocator DO NOT USE
-        reserved2: *void; // RESERVED FOR CFAllocator DO NOT USE
-        // Returns the size of a block or 0 if not in this zone; must be fast, especially for negative
-        // answers.
-        size: (zone: *_malloc_zone_t, ptr: *void) -> u64 #c_call;
-        malloc: (zone: *_malloc_zone_t, size: u64) -> *void #c_call;
-        // Same as malloc, but block returned is set to zero
-        calloc: (zone: *_malloc_zone_t, num_items: u64, size: u64) -> *void #c_call;
-        // Same as malloc, but block returned is guaranteed to be page-aligned
-        valloc: (zone: *_malloc_zone_t, size: u64) -> *void #c_call;
-        free: (zone: *_malloc_zone_t, ptr: *void) -> void #c_call;
-        realloc: (zone: *_malloc_zone_t, ptr: *void, size: u64) -> *void #c_call;
-        // Zone is destroyed and all memory reclaimed
-        destroy: (zone: *_malloc_zone_t) -> void #c_call;
-        zone_name: *u8;
-        // Given a size, returns pointers capable of holding that size; returns the number of pointers
-        // allocated (maybe 0 or less than `num_requested`)
-        batch_malloc: (zone: *_malloc_zone_t, size: u64, results: **void, num_requested: u32) -> u32 #c_call;
-        // Frees all the pointers in `to_be_freed`; note that `to_be_freed` may be overwritten during the
-        // process
-        batch_free: (zone: *_malloc_zone_t, to_be_freed: **void, num_to_be_freed: u32) -> void #c_call;
-        introspect: *malloc_introspection_t;
-        version: u32;
-        // Aligned memory allocation. May be NULL. Present in version >= 5.
-        memalign: (zone: *_malloc_zone_t, alignment: u64, size: u64) -> *void #c_call;
-        // Free a pointer known to be in zone and known to have the given size. May be NULL. Present in
-        // version >= 6.
-        free_definite_size: (zone: *_malloc_zone_t, ptr: *void, size: u64) -> void #c_call;
-        // Empty out caches in the face of memory pressure. May be NULL. Present in version >= 8.
-        pressure_relief: (zone: *_malloc_zone_t, goal: u64) -> u64 #c_call;
-        // Checks whether an address might belong to the zone. May be NULL. Present in version >= 10. False
-        // positives are allowed (e.g. the pointer was freed, or it's in zone space that has not yet been
-        // allocated. False negatives are not allowed.
-        claimed_address: (zone: *_malloc_zone_t, ptr: *void) -> s32 #c_call;
-        // For libmalloc-internal zone 0 implementations only: try to free ptr, promising to call
-        // `find_zone_and_free` if it turns out not to belong to us. May be present in version >= 13.
-        try_free_default: (zone: *_malloc_zone_t, ptr: *void) -> void #c_call;
-        // Memory allocation with an extensible binary flags option. Added in version >= 15.
-        malloc_with_options: (zone: *_malloc_zone_t, align: u64, size: u64, options: u64) -> *void #c_call;
-        // Typed Memory Operations versions of zone functions. Present in version >= 16.
-        malloc_type_malloc: (zone: *_malloc_zone_t, size: u64, type_id: malloc_type_id_t) -> *void #c_call;
-        malloc_type_calloc: (zone: *_malloc_zone_t, count: u64, size: u64, type_id: malloc_type_id_t) -> *void #c_call;
-        malloc_type_realloc: (zone: *_malloc_zone_t, ptr: *void, size: u64, type_id: malloc_type_id_t) -> *void #c_call;
-        malloc_type_memalign: (zone: *_malloc_zone_t, alignment: u64, size: u64, type_id: malloc_type_id_t) -> *void #c_call;
-        malloc_type_malloc_with_options: (zone: *_malloc_zone_t, align: u64, size: u64, options: u64, type_id: malloc_type_id_t) -> *void #c_call;
-    }
-}
-
 // Only zone implementors should depend on the layout of this structure; Regular callers should use
 // the access functions below
 malloc_zone_t :: _malloc_zone_t;
@@ -1730,152 +3064,6 @@ mach_msg_port_descriptor_t :: struct {
      disposition: mach_msg_type_name_t; /* 8 bits */
      type: mach_msg_descriptor_type_t; /* 8 bits */
     */
-}
-
-#if CPU == .X64 {
-    mach_msg_ool_descriptor32_t :: struct {
-        address: u32 #align 4;
-        size: mach_msg_size_t;
-        __bitfield: u32;
-        /*
-         deallocate: u32; /* 8 bits */
-         copy: mach_msg_copy_options_t; /* 8 bits */
-         pad1: u32; /* 8 bits */
-         type: mach_msg_descriptor_type_t; /* 8 bits */
-        */
-    }
-
-    mach_msg_ool_descriptor64_t :: struct #no_padding {
-        address: u64 #align 4;
-        __bitfield: u32;
-        /*
-         deallocate: u32; /* 8 bits */
-         copy: mach_msg_copy_options_t; /* 8 bits */
-         pad1: u32; /* 8 bits */
-         type: mach_msg_descriptor_type_t; /* 8 bits */
-        */
-        size: mach_msg_size_t;
-    }
-
-    mach_msg_ool_descriptor_t :: struct #no_padding {
-        address: *void #align 4;
-        __bitfield: u32;
-        /*
-         deallocate: u32; /* 8 bits */
-         copy: mach_msg_copy_options_t; /* 8 bits */
-         pad1: u32; /* 8 bits */
-         type: mach_msg_descriptor_type_t; /* 8 bits */
-        */
-        size: mach_msg_size_t;
-    }
-
-    mach_msg_ool_ports_descriptor32_t :: struct {
-        address: u32 #align 4;
-        count: mach_msg_size_t;
-        __bitfield: u32;
-        /*
-         deallocate: u32; /* 8 bits */
-         copy: mach_msg_copy_options_t; /* 8 bits */
-         disposition: mach_msg_type_name_t; /* 8 bits */
-         type: mach_msg_descriptor_type_t; /* 8 bits */
-        */
-    }
-
-    mach_msg_ool_ports_descriptor64_t :: struct #no_padding {
-        address: u64 #align 4;
-        __bitfield: u32;
-        /*
-         deallocate: u32; /* 8 bits */
-         copy: mach_msg_copy_options_t; /* 8 bits */
-         disposition: mach_msg_type_name_t; /* 8 bits */
-         type: mach_msg_descriptor_type_t; /* 8 bits */
-        */
-        count: mach_msg_size_t;
-    }
-
-    mach_msg_ool_ports_descriptor_t :: struct #no_padding {
-        address: *void #align 4;
-        __bitfield: u32;
-        /*
-         deallocate: u32; /* 8 bits */
-         copy: mach_msg_copy_options_t; /* 8 bits */
-         disposition: mach_msg_type_name_t; /* 8 bits */
-         type: mach_msg_descriptor_type_t; /* 8 bits */
-        */
-        count: mach_msg_size_t;
-    }
-} else {
-    mach_msg_ool_descriptor32_t :: struct {
-        address: u32 #align 4;
-        size: mach_msg_size_t;
-        __bitfield: u32;
-        /*
-         deallocate: s32; /* 8 bits */
-         copy: mach_msg_copy_options_t; /* 8 bits */
-         pad1: u32; /* 8 bits */
-         type: mach_msg_descriptor_type_t; /* 8 bits */
-        */
-    }
-
-    mach_msg_ool_descriptor64_t :: struct #no_padding {
-        address: u64 #align 4;
-        __bitfield: u32;
-        /*
-         deallocate: s32; /* 8 bits */
-         copy: mach_msg_copy_options_t; /* 8 bits */
-         pad1: u32; /* 8 bits */
-         type: mach_msg_descriptor_type_t; /* 8 bits */
-        */
-        size: mach_msg_size_t;
-    }
-
-    mach_msg_ool_descriptor_t :: struct #no_padding {
-        address: *void #align 4;
-        __bitfield: u32;
-        /*
-         deallocate: s32; /* 8 bits */
-         copy: mach_msg_copy_options_t; /* 8 bits */
-         pad1: u32; /* 8 bits */
-         type: mach_msg_descriptor_type_t; /* 8 bits */
-        */
-        size: mach_msg_size_t;
-    }
-
-    mach_msg_ool_ports_descriptor32_t :: struct {
-        address: u32 #align 4;
-        count: mach_msg_size_t;
-        __bitfield: u32;
-        /*
-         deallocate: s32; /* 8 bits */
-         copy: mach_msg_copy_options_t; /* 8 bits */
-         disposition: mach_msg_type_name_t; /* 8 bits */
-         type: mach_msg_descriptor_type_t; /* 8 bits */
-        */
-    }
-
-    mach_msg_ool_ports_descriptor64_t :: struct #no_padding {
-        address: u64 #align 4;
-        __bitfield: u32;
-        /*
-         deallocate: s32; /* 8 bits */
-         copy: mach_msg_copy_options_t; /* 8 bits */
-         disposition: mach_msg_type_name_t; /* 8 bits */
-         type: mach_msg_descriptor_type_t; /* 8 bits */
-        */
-        count: mach_msg_size_t;
-    }
-
-    mach_msg_ool_ports_descriptor_t :: struct #no_padding {
-        address: *void #align 4;
-        __bitfield: u32;
-        /*
-         deallocate: s32; /* 8 bits */
-         copy: mach_msg_copy_options_t; /* 8 bits */
-         disposition: mach_msg_type_name_t; /* 8 bits */
-         type: mach_msg_descriptor_type_t; /* 8 bits */
-        */
-        count: mach_msg_size_t;
-    }
 }
 
 mach_msg_guarded_port_descriptor32_t :: struct {
@@ -2154,16 +3342,6 @@ kernel_version_t :: [512] u8;
 kernel_boot_info_t :: [4096] u8;
 host_flavor_t :: s32;
 
-#if CPU == .X64 {
-    host_can_has_debugger_info :: struct {
-        can_has_debugger: u32 #align 4;
-    }
-} else {
-    host_can_has_debugger_info :: struct {
-        can_has_debugger: s32 #align 4;
-    }
-}
-
 host_can_has_debugger_info_data_t :: host_can_has_debugger_info;
 host_can_has_debugger_info_t :: *host_can_has_debugger_info;
 
@@ -2269,48 +3447,6 @@ memory_object_info_t :: *s32;
 memory_object_flavor_t :: s32;
 memory_object_info_data_t :: [1024] s32;
 
-#if CPU == .X64 {
-    memory_object_perf_info :: struct {
-        cluster_size: memory_object_cluster_size_t #align 4;
-        may_cache: u32;
-    }
-
-    memory_object_attr_info :: struct {
-        copy_strategy: memory_object_copy_strategy_t #align 4;
-        cluster_size: memory_object_cluster_size_t;
-        may_cache_object: u32;
-        temporary: u32;
-    }
-
-    memory_object_behave_info :: struct {
-        copy_strategy: memory_object_copy_strategy_t #align 4;
-        temporary: u32;
-        invalidate: u32;
-        silent_overwrite: u32;
-        advisory_pageout: u32;
-    }
-} else {
-    memory_object_perf_info :: struct {
-        cluster_size: memory_object_cluster_size_t #align 4;
-        may_cache: s32;
-    }
-
-    memory_object_attr_info :: struct {
-        copy_strategy: memory_object_copy_strategy_t #align 4;
-        cluster_size: memory_object_cluster_size_t;
-        may_cache_object: s32;
-        temporary: s32;
-    }
-
-    memory_object_behave_info :: struct {
-        copy_strategy: memory_object_copy_strategy_t #align 4;
-        temporary: s32;
-        invalidate: s32;
-        silent_overwrite: s32;
-        advisory_pageout: s32;
-    }
-}
-
 memory_object_behave_info_t :: *memory_object_behave_info;
 memory_object_behave_info_data_t :: memory_object_behave_info;
 memory_object_perf_info_t :: *memory_object_perf_info;
@@ -2355,74 +3491,12 @@ mach_voucher_attr_value_handle_array_size_t :: mach_msg_type_number_t;
 mach_voucher_attr_value_reference_t :: u32;
 mach_voucher_attr_value_flags_t :: u32;
 mach_voucher_attr_control_flags_t :: u32;
-
-#if CPU == .X64 {
-    mach_voucher_attr_importance_refs :: u32;
-} else {
-    mach_voucher_attr_importance_refs :: u32;
-
-    processor_cpu_stat :: struct {
-        irq_ex_cnt: u32 #align 4;
-        ipi_cnt: u32;
-        timer_cnt: u32;
-        undef_ex_cnt: u32;
-        unaligned_cnt: u32;
-        vfp_cnt: u32;
-        vfp_shortv_cnt: u32;
-        data_ex_cnt: u32;
-        instr_ex_cnt: u32;
-    }
-
-    processor_cpu_stat_data_t :: processor_cpu_stat;
-    processor_cpu_stat_t :: *processor_cpu_stat;
-
-    processor_cpu_stat64 :: struct #no_padding {
-        irq_ex_cnt: u64 #align 4;
-        ipi_cnt: u64 #align 4;
-        timer_cnt: u64 #align 4;
-        undef_ex_cnt: u64 #align 4;
-        unaligned_cnt: u64 #align 4;
-        vfp_cnt: u64 #align 4;
-        vfp_shortv_cnt: u64 #align 4;
-        data_ex_cnt: u64 #align 4;
-        instr_ex_cnt: u64 #align 4;
-        pmi_cnt: u64 #align 4;
-    }
-
-    processor_cpu_stat64_data_t :: processor_cpu_stat64;
-    processor_cpu_stat64_t :: *processor_cpu_stat64;
-}
-
 processor_info_t :: *s32;
 processor_info_array_t :: *s32;
 processor_info_data_t :: [1024] s32;
 processor_set_info_t :: *s32;
 processor_set_info_data_t :: [1024] s32;
 processor_flavor_t :: s32;
-
-#if CPU == .X64 {
-    processor_basic_info :: struct {
-        cpu_type: cpu_type_t #align 4;
-        cpu_subtype: cpu_subtype_t;
-        running: u32;
-        slot_num: s32;
-        using anonymous_0: union {
-            is_master: u32 #align 4;
-            is_main: u32;
-        };
-    }
-} else {
-    processor_basic_info :: struct {
-        cpu_type: cpu_type_t #align 4;
-        cpu_subtype: cpu_subtype_t;
-        running: s32;
-        slot_num: s32;
-        using anonymous_0: union {
-            is_master: s32 #align 4;
-            is_main: s32;
-        };
-    }
-}
 
 processor_basic_info_data_t :: processor_basic_info;
 processor_basic_info_t :: *processor_basic_info;
@@ -2477,24 +3551,6 @@ policy_timeshare_limit :: struct {
     max_priority: s32 #align 4;
 }
 
-#if CPU == .X64 {
-    policy_timeshare_info :: struct {
-        max_priority: s32 #align 4;
-        base_priority: s32;
-        cur_priority: s32;
-        depressed: u32;
-        depress_priority: s32;
-    }
-} else {
-    policy_timeshare_info :: struct {
-        max_priority: s32 #align 4;
-        base_priority: s32;
-        cur_priority: s32;
-        depressed: s32;
-        depress_priority: s32;
-    }
-}
-
 policy_timeshare_base_t :: *policy_timeshare_base;
 policy_timeshare_limit_t :: *policy_timeshare_limit;
 policy_timeshare_info_t :: *policy_timeshare_info;
@@ -2511,24 +3567,6 @@ policy_rr_limit :: struct {
     max_priority: s32 #align 4;
 }
 
-#if CPU == .X64 {
-    policy_rr_info :: struct {
-        max_priority: s32 #align 4;
-        base_priority: s32;
-        quantum: s32;
-        depressed: u32;
-        depress_priority: s32;
-    }
-} else {
-    policy_rr_info :: struct {
-        max_priority: s32 #align 4;
-        base_priority: s32;
-        quantum: s32;
-        depressed: s32;
-        depress_priority: s32;
-    }
-}
-
 policy_rr_base_t :: *policy_rr_base;
 policy_rr_limit_t :: *policy_rr_limit;
 policy_rr_info_t :: *policy_rr_info;
@@ -2542,22 +3580,6 @@ policy_fifo_base :: struct {
 
 policy_fifo_limit :: struct {
     max_priority: s32 #align 4;
-}
-
-#if CPU == .X64 {
-    policy_fifo_info :: struct {
-        max_priority: s32 #align 4;
-        base_priority: s32;
-        depressed: u32;
-        depress_priority: s32;
-    }
-} else {
-    policy_fifo_info :: struct {
-        max_priority: s32 #align 4;
-        base_priority: s32;
-        depressed: s32;
-        depress_priority: s32;
-    }
 }
 
 policy_fifo_base_t :: *policy_fifo_base;
@@ -2689,20 +3711,6 @@ task_dyld_info :: struct #no_padding {
 task_dyld_info_data_t :: task_dyld_info;
 task_dyld_info_t :: *task_dyld_info;
 
-#if !(CPU == .X64) {
-    task_basic_info_64_2 :: struct #no_padding {
-        suspend_count: s32 #align 4;
-        virtual_size: mach_vm_size_t #align 4;
-        resident_size: mach_vm_size_t #align 4;
-        user_time: time_value_t;
-        system_time: time_value_t;
-        policy: policy_t;
-    }
-
-    task_basic_info_64_2_data_t :: task_basic_info_64_2;
-    task_basic_info_64_2_t :: *task_basic_info_64_2;
-}
-
 task_extmod_info :: struct #no_padding {
     task_uuid: [16] u8 #align 4;
     extmod_statistics: vm_extmod_statistics_data_t #align 4;
@@ -2818,23 +3826,6 @@ gpu_energy_data :: struct #no_padding {
 
 gpu_energy_data_t :: *gpu_energy_data;
 
-#if CPU == .X64 {
-    task_power_info_v2 :: struct #no_padding {
-        cpu_energy: task_power_info_data_t #align 4;
-        gpu_energy: gpu_energy_data;
-        task_ptime: u64 #align 4;
-        task_pset_switches: u64 #align 4;
-    }
-} else {
-    task_power_info_v2 :: struct #no_padding {
-        cpu_energy: task_power_info_data_t #align 4;
-        gpu_energy: gpu_energy_data;
-        task_energy: u64 #align 4;
-        task_ptime: u64 #align 4;
-        task_pset_switches: u64 #align 4;
-    }
-}
-
 task_power_info_v2_data_t :: task_power_info_v2;
 task_power_info_v2_t :: *task_power_info_v2;
 
@@ -2863,36 +3854,6 @@ task_vm_shared_cache_info :: struct {
 
 task_vm_shared_cache_info_data_t :: task_vm_shared_cache_info;
 task_vm_shared_cache_info_t :: *task_vm_shared_cache_info;
-
-#if CPU == .X64 {
-    task_shared_region_info :: struct #no_padding {
-        sri_base_address: mach_vm_address_t #align 4;
-        sri_size: mach_vm_size_t #align 4;
-        sri_slide: mach_vm_offset_t #align 4;
-        sri_id: u64 #align 4;
-        sri_namespace_id: u64 #align 4;
-        sri_cpu_type: cpu_type_t;
-        sri_cpu_subtype: cpu_subtype_t;
-        sri_reslid: u32;
-        sri_driverkit: u32;
-        sri_stubs: task_shared_region_stubs_t;
-        __padding_57: [3] u8;
-    }
-} else {
-    task_shared_region_info :: struct #no_padding {
-        sri_base_address: mach_vm_address_t #align 4;
-        sri_size: mach_vm_size_t #align 4;
-        sri_slide: mach_vm_offset_t #align 4;
-        sri_id: u64 #align 4;
-        sri_namespace_id: u64 #align 4;
-        sri_cpu_type: cpu_type_t;
-        sri_cpu_subtype: cpu_subtype_t;
-        sri_reslid: s32;
-        sri_driverkit: s32;
-        sri_stubs: task_shared_region_stubs_t;
-        __padding_57: [3] u8;
-    }
-}
 
 task_shared_region_info_data_t :: task_shared_region_info;
 task_shared_region_info_t :: *task_shared_region_info;
@@ -3061,34 +4022,8 @@ thread_standard_policy :: struct {
 thread_standard_policy_data_t :: thread_standard_policy;
 thread_standard_policy_t :: *thread_standard_policy;
 
-#if CPU == .X64 {
-    thread_extended_policy :: struct {
-        timeshare: u32 #align 4;
-    }
-} else {
-    thread_extended_policy :: struct {
-        timeshare: s32 #align 4;
-    }
-}
-
 thread_extended_policy_data_t :: thread_extended_policy;
 thread_extended_policy_t :: *thread_extended_policy;
-
-#if CPU == .X64 {
-    thread_time_constraint_policy :: struct {
-        period: u32 #align 4;
-        computation: u32;
-        constraint: u32;
-        preemptible: u32;
-    }
-} else {
-    thread_time_constraint_policy :: struct {
-        period: u32 #align 4;
-        computation: u32;
-        constraint: u32;
-        preemptible: s32;
-    }
-}
 
 thread_time_constraint_policy_data_t :: thread_time_constraint_policy;
 thread_time_constraint_policy_t :: *thread_time_constraint_policy;
@@ -3147,58 +4082,8 @@ vm_region_recurse_info_64_t :: *s32;
 vm_region_flavor_t :: s32;
 vm_region_info_data_t :: [1024] s32;
 
-#if CPU == .X64 {
-    vm_region_basic_info_64 :: struct #no_padding {
-        protection: vm_prot_t #align 4;
-        max_protection: vm_prot_t;
-        inheritance: vm_inherit_t;
-        shared: u32;
-        reserved: u32;
-        offset: memory_object_offset_t #align 4;
-        behavior: vm_behavior_t;
-        user_wired_count: u16;
-        __padding_34: [2] u8;
-    }
-} else {
-    vm_region_basic_info_64 :: struct #no_padding {
-        protection: vm_prot_t #align 4;
-        max_protection: vm_prot_t;
-        inheritance: vm_inherit_t;
-        shared: s32;
-        reserved: s32;
-        offset: memory_object_offset_t #align 4;
-        behavior: vm_behavior_t;
-        user_wired_count: u16;
-        __padding_34: [2] u8;
-    }
-}
-
 vm_region_basic_info_64_t :: *vm_region_basic_info_64;
 vm_region_basic_info_data_64_t :: vm_region_basic_info_64;
-
-#if CPU == .X64 {
-    vm_region_basic_info :: struct {
-        protection: vm_prot_t #align 4;
-        max_protection: vm_prot_t;
-        inheritance: vm_inherit_t;
-        shared: u32;
-        reserved: u32;
-        offset: u32;
-        behavior: vm_behavior_t;
-        user_wired_count: u16;
-    }
-} else {
-    vm_region_basic_info :: struct {
-        protection: vm_prot_t #align 4;
-        max_protection: vm_prot_t;
-        inheritance: vm_inherit_t;
-        shared: s32;
-        reserved: s32;
-        offset: u32;
-        behavior: vm_behavior_t;
-        user_wired_count: u16;
-    }
-}
 
 vm_region_basic_info_t :: *vm_region_basic_info;
 vm_region_basic_info_data_t :: vm_region_basic_info;
@@ -3231,143 +4116,11 @@ vm_region_top_info :: struct {
 vm_region_top_info_t :: *vm_region_top_info;
 vm_region_top_info_data_t :: vm_region_top_info;
 
-#if CPU == .X64 {
-    vm_region_submap_info :: struct {
-        protection: vm_prot_t #align 4;
-        max_protection: vm_prot_t;
-        inheritance: vm_inherit_t;
-        offset: u32;
-        user_tag: u32;
-        pages_resident: u32;
-        pages_shared_now_private: u32;
-        pages_swapped_out: u32;
-        pages_dirtied: u32;
-        ref_count: u32;
-        shadow_depth: u16;
-        external_pager: u8;
-        share_mode: u8;
-        is_submap: u32;
-        behavior: vm_behavior_t;
-        object_id: vm32_object_id_t;
-        user_wired_count: u16;
-    }
-} else {
-    vm_region_submap_info :: struct {
-        protection: vm_prot_t #align 4;
-        max_protection: vm_prot_t;
-        inheritance: vm_inherit_t;
-        offset: u32;
-        user_tag: u32;
-        pages_resident: u32;
-        pages_shared_now_private: u32;
-        pages_swapped_out: u32;
-        pages_dirtied: u32;
-        ref_count: u32;
-        shadow_depth: u16;
-        external_pager: u8;
-        share_mode: u8;
-        is_submap: s32;
-        behavior: vm_behavior_t;
-        object_id: vm32_object_id_t;
-        user_wired_count: u16;
-    }
-}
-
 vm_region_submap_info_t :: *vm_region_submap_info;
 vm_region_submap_info_data_t :: vm_region_submap_info;
 
-#if CPU == .X64 {
-    vm_region_submap_info_64 :: struct #no_padding {
-        protection: vm_prot_t #align 4;
-        max_protection: vm_prot_t;
-        inheritance: vm_inherit_t;
-        offset: memory_object_offset_t #align 4;
-        user_tag: u32;
-        pages_resident: u32;
-        pages_shared_now_private: u32;
-        pages_swapped_out: u32;
-        pages_dirtied: u32;
-        ref_count: u32;
-        shadow_depth: u16;
-        external_pager: u8;
-        share_mode: u8;
-        is_submap: u32;
-        behavior: vm_behavior_t;
-        object_id: vm32_object_id_t;
-        user_wired_count: u16;
-        flags: u16;
-        pages_reusable: u32;
-        object_id_full: vm_object_id_t #align 4;
-        pages_wired: u32;
-        wire_tag: u16;
-        __padding0: u16;
-    }
-} else {
-    vm_region_submap_info_64 :: struct #no_padding {
-        protection: vm_prot_t #align 4;
-        max_protection: vm_prot_t;
-        inheritance: vm_inherit_t;
-        offset: memory_object_offset_t #align 4;
-        user_tag: u32;
-        pages_resident: u32;
-        pages_shared_now_private: u32;
-        pages_swapped_out: u32;
-        pages_dirtied: u32;
-        ref_count: u32;
-        shadow_depth: u16;
-        external_pager: u8;
-        share_mode: u8;
-        is_submap: s32;
-        behavior: vm_behavior_t;
-        object_id: vm32_object_id_t;
-        user_wired_count: u16;
-        flags: u16;
-        pages_reusable: u32;
-        object_id_full: vm_object_id_t #align 4;
-        pages_wired: u32;
-        wire_tag: u16;
-        __padding0: u16;
-    }
-}
-
 vm_region_submap_info_64_t :: *vm_region_submap_info_64;
 vm_region_submap_info_data_64_t :: vm_region_submap_info_64;
-
-#if CPU == .X64 {
-    vm_region_submap_short_info_64 :: struct #no_padding {
-        protection: vm_prot_t #align 4;
-        max_protection: vm_prot_t;
-        inheritance: vm_inherit_t;
-        offset: memory_object_offset_t #align 4;
-        user_tag: u32;
-        ref_count: u32;
-        shadow_depth: u16;
-        external_pager: u8;
-        share_mode: u8;
-        is_submap: u32;
-        behavior: vm_behavior_t;
-        object_id: vm32_object_id_t;
-        user_wired_count: u16;
-        flags: u16;
-    }
-} else {
-    vm_region_submap_short_info_64 :: struct #no_padding {
-        protection: vm_prot_t #align 4;
-        max_protection: vm_prot_t;
-        inheritance: vm_inherit_t;
-        offset: memory_object_offset_t #align 4;
-        user_tag: u32;
-        ref_count: u32;
-        shadow_depth: u16;
-        external_pager: u8;
-        share_mode: u8;
-        is_submap: s32;
-        behavior: vm_behavior_t;
-        object_id: vm32_object_id_t;
-        user_wired_count: u16;
-        flags: u16;
-    }
-}
 
 vm_region_submap_short_info_64_t :: *vm_region_submap_short_info_64;
 vm_region_submap_short_info_data_64_t :: vm_region_submap_short_info_64;
@@ -3483,28 +4236,6 @@ dyld_kernel_image_info :: struct {
     fsobjid: fsobj_id_t;
     fsid: fsid_t;
     load_addr: u64;
-}
-
-#if CPU == .X64 {
-    dyld_kernel_process_info :: struct {
-        cache_image_info: dyld_kernel_image_info #align 8;
-        timestamp: u64;
-        imageCount: u32;
-        initialImageCount: u32;
-        dyldState: u8;
-        no_cache: u32;
-        private_cache: u32;
-    }
-} else {
-    dyld_kernel_process_info :: struct {
-        cache_image_info: dyld_kernel_image_info #align 8;
-        timestamp: u64;
-        imageCount: u32;
-        initialImageCount: u32;
-        dyldState: u8;
-        no_cache: s32;
-        private_cache: s32;
-    }
 }
 
 dyld_kernel_image_info_t :: dyld_kernel_image_info;
@@ -3657,145 +4388,11 @@ __ReplyUnion__clock_priv_subsystem :: union {
     Reply_clock_set_attributes: __Reply__clock_set_attributes_t;
 }
 
-#if CPU == .X64 {
-    mach_vm_info_region :: struct #no_padding {
-        vir_start: mach_vm_offset_t #align 4;
-        vir_end: mach_vm_offset_t #align 4;
-        vir_object: mach_vm_offset_t #align 4;
-        vir_offset: memory_object_offset_t #align 4;
-        vir_needs_copy: u32;
-        vir_protection: vm_prot_t;
-        vir_max_protection: vm_prot_t;
-        vir_inheritance: vm_inherit_t;
-        vir_wired_count: u32;
-        vir_user_wired_count: u32;
-    }
-} else {
-    mach_vm_info_region :: struct #no_padding {
-        vir_start: mach_vm_offset_t #align 4;
-        vir_end: mach_vm_offset_t #align 4;
-        vir_object: mach_vm_offset_t #align 4;
-        vir_offset: memory_object_offset_t #align 4;
-        vir_needs_copy: s32;
-        vir_protection: vm_prot_t;
-        vir_max_protection: vm_prot_t;
-        vir_inheritance: vm_inherit_t;
-        vir_wired_count: u32;
-        vir_user_wired_count: u32;
-    }
-}
-
 mach_vm_info_region_t :: mach_vm_info_region;
-
-#if CPU == .X64 {
-    vm_info_region_64 :: struct #no_padding {
-        vir_start: u32 #align 4;
-        vir_end: u32;
-        vir_object: u32;
-        vir_offset: memory_object_offset_t #align 4;
-        vir_needs_copy: u32;
-        vir_protection: vm_prot_t;
-        vir_max_protection: vm_prot_t;
-        vir_inheritance: vm_inherit_t;
-        vir_wired_count: u32;
-        vir_user_wired_count: u32;
-    }
-} else {
-    vm_info_region_64 :: struct #no_padding {
-        vir_start: u32 #align 4;
-        vir_end: u32;
-        vir_object: u32;
-        vir_offset: memory_object_offset_t #align 4;
-        vir_needs_copy: s32;
-        vir_protection: vm_prot_t;
-        vir_max_protection: vm_prot_t;
-        vir_inheritance: vm_inherit_t;
-        vir_wired_count: u32;
-        vir_user_wired_count: u32;
-    }
-}
 
 vm_info_region_64_t :: vm_info_region_64;
 
-#if CPU == .X64 {
-    vm_info_region :: struct {
-        vir_start: u32 #align 4;
-        vir_end: u32;
-        vir_object: u32;
-        vir_offset: u32;
-        vir_needs_copy: u32;
-        vir_protection: vm_prot_t;
-        vir_max_protection: vm_prot_t;
-        vir_inheritance: vm_inherit_t;
-        vir_wired_count: u32;
-        vir_user_wired_count: u32;
-    }
-} else {
-    vm_info_region :: struct {
-        vir_start: u32 #align 4;
-        vir_end: u32;
-        vir_object: u32;
-        vir_offset: u32;
-        vir_needs_copy: s32;
-        vir_protection: vm_prot_t;
-        vir_max_protection: vm_prot_t;
-        vir_inheritance: vm_inherit_t;
-        vir_wired_count: u32;
-        vir_user_wired_count: u32;
-    }
-}
-
 vm_info_region_t :: vm_info_region;
-
-#if CPU == .X64 {
-    vm_info_object :: struct #no_padding {
-        vio_object: u32 #align 4;
-        vio_size: u32;
-        vio_ref_count: u32;
-        vio_resident_page_count: u32;
-        vio_absent_count: u32;
-        vio_copy: u32;
-        vio_shadow: u32;
-        vio_shadow_offset: u32;
-        vio_paging_offset: u32;
-        vio_copy_strategy: memory_object_copy_strategy_t;
-        vio_last_alloc: vm_offset_t #align 4;
-        vio_paging_in_progress: u32;
-        vio_pager_created: u32;
-        vio_pager_initialized: u32;
-        vio_pager_ready: u32;
-        vio_can_persist: u32;
-        vio_internal: u32;
-        vio_temporary: u32;
-        vio_alive: u32;
-        vio_purgable: u32;
-        vio_purgable_volatile: u32;
-    }
-} else {
-    vm_info_object :: struct #no_padding {
-        vio_object: u32 #align 4;
-        vio_size: u32;
-        vio_ref_count: u32;
-        vio_resident_page_count: u32;
-        vio_absent_count: u32;
-        vio_copy: u32;
-        vio_shadow: u32;
-        vio_shadow_offset: u32;
-        vio_paging_offset: u32;
-        vio_copy_strategy: memory_object_copy_strategy_t;
-        vio_last_alloc: vm_offset_t #align 4;
-        vio_paging_in_progress: u32;
-        vio_pager_created: s32;
-        vio_pager_initialized: s32;
-        vio_pager_ready: s32;
-        vio_can_persist: s32;
-        vio_internal: s32;
-        vio_temporary: s32;
-        vio_alive: s32;
-        vio_purgable: s32;
-        vio_purgable_volatile: s32;
-    }
-}
 
 vm_info_object_t :: vm_info_object;
 vm_info_object_array_t :: *vm_info_object_t;
@@ -3973,13 +4570,6 @@ host_reboot :: (host_priv: host_priv_t, options: s32) -> kern_return_t #c_call #
 host_priv_statistics :: (host_priv: host_priv_t, flavor: host_flavor_t, host_info_out: host_info_t, host_info_outCnt: *mach_msg_type_number_t) -> kern_return_t #c_call #foreign libc;
 host_default_memory_manager :: (host_priv: host_priv_t, default_manager: *memory_object_default_t, cluster_size: memory_object_cluster_size_t) -> kern_return_t #c_call #foreign libc;
 vm_wire :: (host_priv: host_priv_t, task: vm_map_t, address: vm_address_t, size: vm_size_t, desired_access: vm_prot_t) -> kern_return_t #c_call #foreign libc;
-
-#if CPU == .X64 {
-    thread_wire :: (host_priv: host_priv_t, thread: thread_act_t, wired: u32) -> kern_return_t #c_call #foreign libc;
-} else {
-    thread_wire :: (host_priv: host_priv_t, thread: thread_act_t, wired: s32) -> kern_return_t #c_call #foreign libc;
-}
-
 vm_allocate_cpm :: (host_priv: host_priv_t, task: vm_map_t, address: *vm_address_t, size: vm_size_t, flags: s32) -> kern_return_t #c_call #foreign libc;
 host_processors :: (host_priv: host_priv_t, out_processor_list: *processor_array_t, out_processor_listCnt: *mach_msg_type_number_t) -> kern_return_t #c_call #foreign libc;
 host_get_clock_control :: (host_priv: host_priv_t, clock_id: clock_id_t, clock_ctrl: *clock_ctrl_t) -> kern_return_t #c_call #foreign libc;
@@ -4031,24 +4621,6 @@ __Request__vm_wire_t :: struct #no_padding {
     address: vm_address_t #align 4;
     size: vm_size_t #align 4;
     desired_access: vm_prot_t;
-}
-
-#if CPU == .X64 {
-    __Request__thread_wire_t :: struct {
-        Head: mach_msg_header_t #align 4;
-        msgh_body: mach_msg_body_t;
-        thread: mach_msg_port_descriptor_t;
-        NDR: NDR_record_t;
-        wired: u32;
-    }
-} else {
-    __Request__thread_wire_t :: struct {
-        Head: mach_msg_header_t #align 4;
-        msgh_body: mach_msg_body_t;
-        thread: mach_msg_port_descriptor_t;
-        NDR: NDR_record_t;
-        wired: s32;
-    }
 }
 
 __Request__vm_allocate_cpm_t :: struct #no_padding {
@@ -4391,41 +4963,7 @@ __ReplyUnion__host_priv_subsystem :: union {
     Reply_kext_request: __Reply__kext_request_t;
 }
 
-#if CPU == .X64 {
-    host_security_create_task_token :: (host_security: host_security_t, parent_task: task_t, sec_token: security_token_t, audit_token: audit_token_t, host: host_t, ledgers: ledger_array_t, ledgersCnt: mach_msg_type_number_t, inherit_memory: u32, child_task: *task_t) -> kern_return_t #c_call #foreign libc;
-} else {
-    host_security_create_task_token :: (host_security: host_security_t, parent_task: task_t, sec_token: security_token_t, audit_token: audit_token_t, host: host_t, ledgers: ledger_array_t, ledgersCnt: mach_msg_type_number_t, inherit_memory: s32, child_task: *task_t) -> kern_return_t #c_call #foreign libc;
-}
-
 host_security_set_task_token :: (host_security: host_security_t, target_task: task_t, sec_token: security_token_t, audit_token: audit_token_t, host: host_t) -> kern_return_t #c_call #foreign libc;
-
-#if CPU == .X64 {
-    __Request__host_security_create_task_token_t :: struct {
-        Head: mach_msg_header_t #align 4;
-        msgh_body: mach_msg_body_t;
-        parent_task: mach_msg_port_descriptor_t;
-        host: mach_msg_port_descriptor_t;
-        ledgers: mach_msg_ool_ports_descriptor_t;
-        NDR: NDR_record_t;
-        sec_token: security_token_t;
-        audit_token: audit_token_t;
-        ledgersCnt: mach_msg_type_number_t;
-        inherit_memory: u32;
-    }
-} else {
-    __Request__host_security_create_task_token_t :: struct {
-        Head: mach_msg_header_t #align 4;
-        msgh_body: mach_msg_body_t;
-        parent_task: mach_msg_port_descriptor_t;
-        host: mach_msg_port_descriptor_t;
-        ledgers: mach_msg_ool_ports_descriptor_t;
-        NDR: NDR_record_t;
-        sec_token: security_token_t;
-        audit_token: audit_token_t;
-        ledgersCnt: mach_msg_type_number_t;
-        inherit_memory: s32;
-    }
-}
 
 __Request__host_security_set_task_token_t :: struct {
     Head: mach_msg_header_t #align 4;
@@ -4463,13 +5001,6 @@ processor_start :: (processor: processor_t) -> kern_return_t #c_call #foreign li
 processor_exit :: (processor: processor_t) -> kern_return_t #c_call #foreign libc;
 processor_info :: (processor: processor_t, flavor: processor_flavor_t, host: *host_t, processor_info_out: processor_info_t, processor_info_outCnt: *mach_msg_type_number_t) -> kern_return_t #c_call #foreign libc;
 processor_control :: (processor: processor_t, processor_cmd: processor_info_t, processor_cmdCnt: mach_msg_type_number_t) -> kern_return_t #c_call #foreign libc;
-
-#if CPU == .X64 {
-    processor_assign :: (processor: processor_t, new_set: processor_set_t, wait: u32) -> kern_return_t #c_call #foreign libc;
-} else {
-    processor_assign :: (processor: processor_t, new_set: processor_set_t, wait: s32) -> kern_return_t #c_call #foreign libc;
-}
-
 processor_get_assignment :: (processor: processor_t, assigned_set: *processor_set_name_t) -> kern_return_t #c_call #foreign libc;
 
 __Request__processor_start_t :: struct {
@@ -4492,24 +5023,6 @@ __Request__processor_control_t :: struct {
     NDR: NDR_record_t;
     processor_cmdCnt: mach_msg_type_number_t;
     processor_cmd: [20] s32;
-}
-
-#if CPU == .X64 {
-    __Request__processor_assign_t :: struct {
-        Head: mach_msg_header_t #align 4;
-        msgh_body: mach_msg_body_t;
-        new_set: mach_msg_port_descriptor_t;
-        NDR: NDR_record_t;
-        wait: u32;
-    }
-} else {
-    __Request__processor_assign_t :: struct {
-        Head: mach_msg_header_t #align 4;
-        msgh_body: mach_msg_body_t;
-        new_set: mach_msg_port_descriptor_t;
-        NDR: NDR_record_t;
-        wait: s32;
-    }
 }
 
 __Request__processor_get_assignment_t :: struct {
@@ -4575,30 +5088,9 @@ __ReplyUnion__processor_subsystem :: union {
 
 processor_set_statistics :: (pset: processor_set_name_t, flavor: processor_set_flavor_t, info_out: processor_set_info_t, info_outCnt: *mach_msg_type_number_t) -> kern_return_t #c_call #foreign libc;
 processor_set_destroy :: (set: processor_set_t) -> kern_return_t #c_call #foreign libc;
-
-#if CPU == .X64 {
-    processor_set_max_priority :: (processor_set: processor_set_t, max_priority: s32, change_threads: u32) -> kern_return_t #c_call #foreign libc;
-} else {
-    processor_set_max_priority :: (processor_set: processor_set_t, max_priority: s32, change_threads: s32) -> kern_return_t #c_call #foreign libc;
-}
-
 processor_set_policy_enable :: (processor_set: processor_set_t, policy: s32) -> kern_return_t #c_call #foreign libc;
-
-#if CPU == .X64 {
-    processor_set_policy_disable :: (processor_set: processor_set_t, policy: s32, change_threads: u32) -> kern_return_t #c_call #foreign libc;
-} else {
-    processor_set_policy_disable :: (processor_set: processor_set_t, policy: s32, change_threads: s32) -> kern_return_t #c_call #foreign libc;
-}
-
 processor_set_tasks :: (processor_set: processor_set_t, task_list: *task_array_t, task_listCnt: *mach_msg_type_number_t) -> kern_return_t #c_call #foreign libc;
 processor_set_threads :: (processor_set: processor_set_t, thread_list: *thread_act_array_t, thread_listCnt: *mach_msg_type_number_t) -> kern_return_t #c_call #foreign libc;
-
-#if CPU == .X64 {
-    processor_set_policy_control :: (pset: processor_set_t, flavor: processor_set_flavor_t, policy_info: processor_set_info_t, policy_infoCnt: mach_msg_type_number_t, change: u32) -> kern_return_t #c_call #foreign libc;
-} else {
-    processor_set_policy_control :: (pset: processor_set_t, flavor: processor_set_flavor_t, policy_info: processor_set_info_t, policy_infoCnt: mach_msg_type_number_t, change: s32) -> kern_return_t #c_call #foreign libc;
-}
-
 processor_set_stack_usage :: (pset: processor_set_t, ltotal: *u32, space: *vm_size_t, resident: *vm_size_t, maxusage: *vm_size_t, maxstack: *vm_offset_t) -> kern_return_t #c_call #foreign libc;
 processor_set_info :: (set_name: processor_set_name_t, flavor: s32, host: *host_t, info_out: processor_set_info_t, info_outCnt: *mach_msg_type_number_t) -> kern_return_t #c_call #foreign libc;
 processor_set_tasks_with_flavor :: (processor_set: processor_set_t, flavor: mach_task_flavor_t, task_list: *task_array_t, task_listCnt: *mach_msg_type_number_t) -> kern_return_t #c_call #foreign libc;
@@ -4614,42 +5106,10 @@ __Request__processor_set_destroy_t :: struct {
     Head: mach_msg_header_t #align 4;
 }
 
-#if CPU == .X64 {
-    __Request__processor_set_max_priority_t :: struct {
-        Head: mach_msg_header_t #align 4;
-        NDR: NDR_record_t;
-        max_priority: s32;
-        change_threads: u32;
-    }
-} else {
-    __Request__processor_set_max_priority_t :: struct {
-        Head: mach_msg_header_t #align 4;
-        NDR: NDR_record_t;
-        max_priority: s32;
-        change_threads: s32;
-    }
-}
-
 __Request__processor_set_policy_enable_t :: struct {
     Head: mach_msg_header_t #align 4;
     NDR: NDR_record_t;
     policy: s32;
-}
-
-#if CPU == .X64 {
-    __Request__processor_set_policy_disable_t :: struct {
-        Head: mach_msg_header_t #align 4;
-        NDR: NDR_record_t;
-        policy: s32;
-        change_threads: u32;
-    }
-} else {
-    __Request__processor_set_policy_disable_t :: struct {
-        Head: mach_msg_header_t #align 4;
-        NDR: NDR_record_t;
-        policy: s32;
-        change_threads: s32;
-    }
 }
 
 __Request__processor_set_tasks_t :: struct {
@@ -4658,26 +5118,6 @@ __Request__processor_set_tasks_t :: struct {
 
 __Request__processor_set_threads_t :: struct {
     Head: mach_msg_header_t #align 4;
-}
-
-#if CPU == .X64 {
-    __Request__processor_set_policy_control_t :: struct {
-        Head: mach_msg_header_t #align 4;
-        NDR: NDR_record_t;
-        flavor: processor_set_flavor_t;
-        policy_infoCnt: mach_msg_type_number_t;
-        policy_info: [5] s32;
-        change: u32;
-    }
-} else {
-    __Request__processor_set_policy_control_t :: struct {
-        Head: mach_msg_header_t #align 4;
-        NDR: NDR_record_t;
-        flavor: processor_set_flavor_t;
-        policy_infoCnt: mach_msg_type_number_t;
-        policy_info: [5] s32;
-        change: s32;
-    }
 }
 
 __Request__processor_set_stack_usage_t :: struct {
@@ -4808,13 +5248,6 @@ __ReplyUnion__processor_set_subsystem :: union {
 }
 
 sync_policy_t :: s32;
-
-#if CPU == .X64 {
-    task_create :: (target_task: task_t, ledgers: ledger_array_t, ledgersCnt: mach_msg_type_number_t, inherit_memory: u32, child_task: *task_t) -> kern_return_t #c_call #foreign libc;
-} else {
-    task_create :: (target_task: task_t, ledgers: ledger_array_t, ledgersCnt: mach_msg_type_number_t, inherit_memory: s32, child_task: *task_t) -> kern_return_t #c_call #foreign libc;
-}
-
 task_terminate :: (target_task: task_t) -> kern_return_t #c_call #foreign libc;
 task_threads :: (target_task: task_inspect_t, act_list: *thread_act_array_t, act_listCnt: *mach_msg_type_number_t) -> kern_return_t #c_call #foreign libc;
 mach_ports_register :: (target_task: task_t, init_port_set: mach_port_array_t, init_port_setCnt: mach_msg_type_number_t) -> kern_return_t #c_call #foreign libc;
@@ -4835,43 +5268,13 @@ lock_set_destroy :: (task: task_t, lock_set: lock_set_t) -> kern_return_t #c_cal
 semaphore_create :: (task: task_t, semaphore: *semaphore_t, policy: s32, value: s32) -> kern_return_t #c_call #foreign libc;
 semaphore_destroy :: (task: task_t, semaphore: semaphore_t) -> kern_return_t #c_call #foreign libc;
 task_policy_set :: (task: task_policy_set_t, flavor: task_policy_flavor_t, policy_info: task_policy_t, policy_infoCnt: mach_msg_type_number_t) -> kern_return_t #c_call #foreign libc;
-
-#if CPU == .X64 {
-    task_policy_get :: (task: task_policy_get_t, flavor: task_policy_flavor_t, policy_info: task_policy_t, policy_infoCnt: *mach_msg_type_number_t, get_default: *u32) -> kern_return_t #c_call #foreign libc;
-} else {
-    task_policy_get :: (task: task_policy_get_t, flavor: task_policy_flavor_t, policy_info: task_policy_t, policy_infoCnt: *mach_msg_type_number_t, get_default: *s32) -> kern_return_t #c_call #foreign libc;
-}
-
 task_sample :: (task: task_t, reply: mach_port_t) -> kern_return_t #c_call #foreign libc;
-
-#if CPU == .X64 {
-    task_policy :: (task: task_t, policy: policy_t, base: policy_base_t, baseCnt: mach_msg_type_number_t, set_limit: u32, change: u32) -> kern_return_t #c_call #foreign libc;
-} else {
-    task_policy :: (task: task_t, policy: policy_t, base: policy_base_t, baseCnt: mach_msg_type_number_t, set_limit: s32, change: s32) -> kern_return_t #c_call #foreign libc;
-}
-
 task_set_emulation :: (target_port: task_t, routine_entry_pt: vm_address_t, routine_number: s32) -> kern_return_t #c_call #foreign libc;
 task_get_emulation_vector :: (task: task_t, vector_start: *s32, emulation_vector: *emulation_vector_t, emulation_vectorCnt: *mach_msg_type_number_t) -> kern_return_t #c_call #foreign libc;
 task_set_emulation_vector :: (task: task_t, vector_start: s32, emulation_vector: emulation_vector_t, emulation_vectorCnt: mach_msg_type_number_t) -> kern_return_t #c_call #foreign libc;
 task_set_ras_pc :: (target_task: task_t, basepc: vm_address_t, boundspc: vm_address_t) -> kern_return_t #c_call #foreign libc;
 task_zone_info :: (target_task: task_inspect_t, names: *mach_zone_name_array_t, namesCnt: *mach_msg_type_number_t, info: *task_zone_info_array_t, infoCnt: *mach_msg_type_number_t) -> kern_return_t #c_call #foreign libc;
-
-#if CPU == .X64 {
-    task_assign :: (task: task_t, new_set: processor_set_t, assign_threads: u32) -> kern_return_t #c_call #foreign libc;
-    task_assign_default :: (task: task_t, assign_threads: u32) -> kern_return_t #c_call #foreign libc;
-} else {
-    task_assign :: (task: task_t, new_set: processor_set_t, assign_threads: s32) -> kern_return_t #c_call #foreign libc;
-    task_assign_default :: (task: task_t, assign_threads: s32) -> kern_return_t #c_call #foreign libc;
-}
-
 task_get_assignment :: (task: task_inspect_t, assigned_set: *processor_set_name_t) -> kern_return_t #c_call #foreign libc;
-
-#if CPU == .X64 {
-    task_set_policy :: (task: task_t, pset: processor_set_t, policy: policy_t, base: policy_base_t, baseCnt: mach_msg_type_number_t, limit: policy_limit_t, limitCnt: mach_msg_type_number_t, change: u32) -> kern_return_t #c_call #foreign libc;
-} else {
-    task_set_policy :: (task: task_t, pset: processor_set_t, policy: policy_t, base: policy_base_t, baseCnt: mach_msg_type_number_t, limit: policy_limit_t, limitCnt: mach_msg_type_number_t, change: s32) -> kern_return_t #c_call #foreign libc;
-}
-
 task_get_state :: (task: task_read_t, flavor: thread_state_flavor_t, old_state: thread_state_t, old_stateCnt: *mach_msg_type_number_t) -> kern_return_t #c_call #foreign libc;
 task_set_state :: (task: task_t, flavor: thread_state_flavor_t, new_state: thread_state_t, new_stateCnt: mach_msg_type_number_t) -> kern_return_t #c_call #foreign libc;
 task_set_phys_footprint_limit :: (task: task_t, new_limit: s32, old_limit: *s32) -> kern_return_t #c_call #foreign libc;
@@ -4886,13 +5289,6 @@ task_map_corpse_info :: (task: task_t, corspe_task: task_read_t, kcd_addr_begin:
 task_register_dyld_image_infos :: (task: task_t, dyld_images: dyld_kernel_image_info_array_t, dyld_imagesCnt: mach_msg_type_number_t) -> kern_return_t #c_call #foreign libc;
 task_unregister_dyld_image_infos :: (task: task_t, dyld_images: dyld_kernel_image_info_array_t, dyld_imagesCnt: mach_msg_type_number_t) -> kern_return_t #c_call #foreign libc;
 task_get_dyld_image_infos :: (task: task_read_t, dyld_images: *dyld_kernel_image_info_array_t, dyld_imagesCnt: *mach_msg_type_number_t) -> kern_return_t #c_call #foreign libc;
-
-#if CPU == .X64 {
-    task_register_dyld_shared_cache_image_info :: (task: task_t, dyld_cache_image: dyld_kernel_image_info_t, no_cache: u32, private_cache: u32) -> kern_return_t #c_call #foreign libc;
-} else {
-    task_register_dyld_shared_cache_image_info :: (task: task_t, dyld_cache_image: dyld_kernel_image_info_t, no_cache: s32, private_cache: s32) -> kern_return_t #c_call #foreign libc;
-}
-
 task_register_dyld_set_dyld_state :: (task: task_t, dyld_state: u8) -> kern_return_t #c_call #foreign libc;
 task_register_dyld_get_process_state :: (task: task_t, dyld_process_state: *dyld_kernel_process_info_t) -> kern_return_t #c_call #foreign libc;
 task_map_corpse_info_64 :: (task: task_t, corspe_task: task_read_t, kcd_addr_begin: *mach_vm_address_t, kcd_size: *mach_vm_size_t) -> kern_return_t #c_call #foreign libc;
@@ -4909,26 +5305,6 @@ task_set_corpse_forking_behavior :: (task: task_t, behavior: task_corpse_forking
 task_test_async_upcall_propagation :: (task: task_t, port: mach_port_t, qos: s32, iotier: s32) -> kern_return_t #c_call #foreign libc;
 task_map_kcdata_object_64 :: (task: task_t, kcdata_object: kcdata_object_t, kcd_addr_begin: *mach_vm_address_t, kcd_size: *mach_vm_size_t) -> kern_return_t #c_call #foreign libc;
 task_register_hardened_exception_handler :: (task: task_t, signed_pc_key: u32, exceptions_allowed: exception_mask_t, behaviors_allowed: exception_behavior_t, flavors_allowed: thread_state_flavor_t, new_exception_port: mach_port_t) -> kern_return_t #c_call #foreign libc;
-
-#if CPU == .X64 {
-    __Request__task_create_t :: struct {
-        Head: mach_msg_header_t #align 4;
-        msgh_body: mach_msg_body_t;
-        ledgers: mach_msg_ool_ports_descriptor_t;
-        NDR: NDR_record_t;
-        ledgersCnt: mach_msg_type_number_t;
-        inherit_memory: u32;
-    }
-} else {
-    __Request__task_create_t :: struct {
-        Head: mach_msg_header_t #align 4;
-        msgh_body: mach_msg_body_t;
-        ledgers: mach_msg_ool_ports_descriptor_t;
-        NDR: NDR_record_t;
-        ledgersCnt: mach_msg_type_number_t;
-        inherit_memory: s32;
-    }
-}
 
 __Request__task_terminate_t :: struct {
     Head: mach_msg_header_t #align 4;
@@ -5059,50 +5435,10 @@ __Request__task_policy_set_t :: struct {
     policy_info: [16] s32;
 }
 
-#if CPU == .X64 {
-    __Request__task_policy_get_t :: struct {
-        Head: mach_msg_header_t #align 4;
-        NDR: NDR_record_t;
-        flavor: task_policy_flavor_t;
-        policy_infoCnt: mach_msg_type_number_t;
-        get_default: u32;
-    }
-} else {
-    __Request__task_policy_get_t :: struct {
-        Head: mach_msg_header_t #align 4;
-        NDR: NDR_record_t;
-        flavor: task_policy_flavor_t;
-        policy_infoCnt: mach_msg_type_number_t;
-        get_default: s32;
-    }
-}
-
 __Request__task_sample_t :: struct {
     Head: mach_msg_header_t #align 4;
     msgh_body: mach_msg_body_t;
     reply: mach_msg_port_descriptor_t;
-}
-
-#if CPU == .X64 {
-    __Request__task_policy_t :: struct {
-        Head: mach_msg_header_t #align 4;
-        NDR: NDR_record_t;
-        policy: policy_t;
-        baseCnt: mach_msg_type_number_t;
-        base: [5] s32;
-        set_limit: u32;
-        change: u32;
-    }
-} else {
-    __Request__task_policy_t :: struct {
-        Head: mach_msg_header_t #align 4;
-        NDR: NDR_record_t;
-        policy: policy_t;
-        baseCnt: mach_msg_type_number_t;
-        base: [5] s32;
-        set_limit: s32;
-        change: s32;
-    }
 }
 
 __Request__task_set_emulation_t :: struct #no_padding {
@@ -5136,66 +5472,8 @@ __Request__task_zone_info_t :: struct {
     Head: mach_msg_header_t #align 4;
 }
 
-#if CPU == .X64 {
-    __Request__task_assign_t :: struct {
-        Head: mach_msg_header_t #align 4;
-        msgh_body: mach_msg_body_t;
-        new_set: mach_msg_port_descriptor_t;
-        NDR: NDR_record_t;
-        assign_threads: u32;
-    }
-
-    __Request__task_assign_default_t :: struct {
-        Head: mach_msg_header_t #align 4;
-        NDR: NDR_record_t;
-        assign_threads: u32;
-    }
-} else {
-    __Request__task_assign_t :: struct {
-        Head: mach_msg_header_t #align 4;
-        msgh_body: mach_msg_body_t;
-        new_set: mach_msg_port_descriptor_t;
-        NDR: NDR_record_t;
-        assign_threads: s32;
-    }
-
-    __Request__task_assign_default_t :: struct {
-        Head: mach_msg_header_t #align 4;
-        NDR: NDR_record_t;
-        assign_threads: s32;
-    }
-}
-
 __Request__task_get_assignment_t :: struct {
     Head: mach_msg_header_t #align 4;
-}
-
-#if CPU == .X64 {
-    __Request__task_set_policy_t :: struct {
-        Head: mach_msg_header_t #align 4;
-        msgh_body: mach_msg_body_t;
-        pset: mach_msg_port_descriptor_t;
-        NDR: NDR_record_t;
-        policy: policy_t;
-        baseCnt: mach_msg_type_number_t;
-        base: [5] s32;
-        limitCnt: mach_msg_type_number_t;
-        limit: [1] s32;
-        change: u32;
-    }
-} else {
-    __Request__task_set_policy_t :: struct {
-        Head: mach_msg_header_t #align 4;
-        msgh_body: mach_msg_body_t;
-        pset: mach_msg_port_descriptor_t;
-        NDR: NDR_record_t;
-        policy: policy_t;
-        baseCnt: mach_msg_type_number_t;
-        base: [5] s32;
-        limitCnt: mach_msg_type_number_t;
-        limit: [1] s32;
-        change: s32;
-    }
 }
 
 __Request__task_get_state_t :: struct {
@@ -5278,24 +5556,6 @@ __Request__task_unregister_dyld_image_infos_t :: struct {
 
 __Request__task_get_dyld_image_infos_t :: struct {
     Head: mach_msg_header_t #align 4;
-}
-
-#if CPU == .X64 {
-    __Request__task_register_dyld_shared_cache_image_info_t :: struct #no_padding {
-        Head: mach_msg_header_t #align 4;
-        NDR: NDR_record_t;
-        dyld_cache_image: dyld_kernel_image_info_t #align 4;
-        no_cache: u32;
-        private_cache: u32;
-    }
-} else {
-    __Request__task_register_dyld_shared_cache_image_info_t :: struct #no_padding {
-        Head: mach_msg_header_t #align 4;
-        NDR: NDR_record_t;
-        dyld_cache_image: dyld_kernel_image_info_t #align 4;
-        no_cache: s32;
-        private_cache: s32;
-    }
 }
 
 __Request__task_register_dyld_set_dyld_state_t :: struct {
@@ -5605,26 +5865,6 @@ __Reply__task_policy_set_t :: struct {
     Head: mach_msg_header_t #align 4;
     NDR: NDR_record_t;
     RetCode: kern_return_t;
-}
-
-#if CPU == .X64 {
-    __Reply__task_policy_get_t :: struct {
-        Head: mach_msg_header_t #align 4;
-        NDR: NDR_record_t;
-        RetCode: kern_return_t;
-        policy_infoCnt: mach_msg_type_number_t;
-        policy_info: [16] s32;
-        get_default: u32;
-    }
-} else {
-    __Reply__task_policy_get_t :: struct {
-        Head: mach_msg_header_t #align 4;
-        NDR: NDR_record_t;
-        RetCode: kern_return_t;
-        policy_infoCnt: mach_msg_type_number_t;
-        policy_info: [16] s32;
-        get_default: s32;
-    }
 }
 
 __Reply__task_sample_t :: struct {
@@ -5990,29 +6230,8 @@ thread_info :: (target_act: thread_inspect_t, flavor: thread_flavor_t, thread_in
 thread_set_exception_ports :: (thread: thread_act_t, exception_mask: exception_mask_t, new_port: mach_port_t, behavior: exception_behavior_t, new_flavor: thread_state_flavor_t) -> kern_return_t #c_call #foreign libc;
 thread_get_exception_ports :: (thread: thread_act_t, exception_mask: exception_mask_t, masks: exception_mask_array_t, masksCnt: *mach_msg_type_number_t, old_handlers: exception_handler_array_t, old_behaviors: exception_behavior_array_t, old_flavors: exception_flavor_array_t) -> kern_return_t #c_call #foreign libc;
 thread_swap_exception_ports :: (thread: thread_act_t, exception_mask: exception_mask_t, new_port: mach_port_t, behavior: exception_behavior_t, new_flavor: thread_state_flavor_t, masks: exception_mask_array_t, masksCnt: *mach_msg_type_number_t, old_handlers: exception_handler_array_t, old_behaviors: exception_behavior_array_t, old_flavors: exception_flavor_array_t) -> kern_return_t #c_call #foreign libc;
-
-#if CPU == .X64 {
-    thread_policy :: (thr_act: thread_act_t, policy: policy_t, base: policy_base_t, baseCnt: mach_msg_type_number_t, set_limit: u32) -> kern_return_t #c_call #foreign libc;
-} else {
-    thread_policy :: (thr_act: thread_act_t, policy: policy_t, base: policy_base_t, baseCnt: mach_msg_type_number_t, set_limit: s32) -> kern_return_t #c_call #foreign libc;
-}
-
 thread_policy_set :: (thread: thread_act_t, flavor: thread_policy_flavor_t, policy_info: thread_policy_t, policy_infoCnt: mach_msg_type_number_t) -> kern_return_t #c_call #foreign libc;
-
-#if CPU == .X64 {
-    thread_policy_get :: (thread: thread_inspect_t, flavor: thread_policy_flavor_t, policy_info: thread_policy_t, policy_infoCnt: *mach_msg_type_number_t, get_default: *u32) -> kern_return_t #c_call #foreign libc;
-} else {
-    thread_policy_get :: (thread: thread_inspect_t, flavor: thread_policy_flavor_t, policy_info: thread_policy_t, policy_infoCnt: *mach_msg_type_number_t, get_default: *s32) -> kern_return_t #c_call #foreign libc;
-}
-
 thread_sample :: (thread: thread_act_t, reply: mach_port_t) -> kern_return_t #c_call #foreign libc;
-
-#if CPU == .X64 {
-    etap_trace_thread :: (target_act: thread_act_t, trace_status: u32) -> kern_return_t #c_call #foreign libc;
-} else {
-    etap_trace_thread :: (target_act: thread_act_t, trace_status: s32) -> kern_return_t #c_call #foreign libc;
-}
-
 thread_assign :: (thread: thread_act_t, new_set: processor_set_t) -> kern_return_t #c_call #foreign libc;
 thread_assign_default :: (thread: thread_act_t) -> kern_return_t #c_call #foreign libc;
 thread_get_assignment :: (thread: thread_inspect_t, assigned_set: *processor_set_name_t) -> kern_return_t #c_call #foreign libc;
@@ -6127,26 +6346,6 @@ __Request__thread_swap_exception_ports_t :: struct {
     new_flavor: thread_state_flavor_t;
 }
 
-#if CPU == .X64 {
-    __Request__thread_policy_t :: struct {
-        Head: mach_msg_header_t #align 4;
-        NDR: NDR_record_t;
-        policy: policy_t;
-        baseCnt: mach_msg_type_number_t;
-        base: [5] s32;
-        set_limit: u32;
-    }
-} else {
-    __Request__thread_policy_t :: struct {
-        Head: mach_msg_header_t #align 4;
-        NDR: NDR_record_t;
-        policy: policy_t;
-        baseCnt: mach_msg_type_number_t;
-        base: [5] s32;
-        set_limit: s32;
-    }
-}
-
 __Request__thread_policy_set_t :: struct {
     Head: mach_msg_header_t #align 4;
     NDR: NDR_record_t;
@@ -6155,42 +6354,10 @@ __Request__thread_policy_set_t :: struct {
     policy_info: [16] s32;
 }
 
-#if CPU == .X64 {
-    __Request__thread_policy_get_t :: struct {
-        Head: mach_msg_header_t #align 4;
-        NDR: NDR_record_t;
-        flavor: thread_policy_flavor_t;
-        policy_infoCnt: mach_msg_type_number_t;
-        get_default: u32;
-    }
-} else {
-    __Request__thread_policy_get_t :: struct {
-        Head: mach_msg_header_t #align 4;
-        NDR: NDR_record_t;
-        flavor: thread_policy_flavor_t;
-        policy_infoCnt: mach_msg_type_number_t;
-        get_default: s32;
-    }
-}
-
 __Request__thread_sample_t :: struct {
     Head: mach_msg_header_t #align 4;
     msgh_body: mach_msg_body_t;
     reply: mach_msg_port_descriptor_t;
-}
-
-#if CPU == .X64 {
-    __Request__etap_trace_thread_t :: struct {
-        Head: mach_msg_header_t #align 4;
-        NDR: NDR_record_t;
-        trace_status: u32;
-    }
-} else {
-    __Request__etap_trace_thread_t :: struct {
-        Head: mach_msg_header_t #align 4;
-        NDR: NDR_record_t;
-        trace_status: s32;
-    }
 }
 
 __Request__thread_assign_t :: struct {
@@ -6432,26 +6599,6 @@ __Reply__thread_policy_set_t :: struct {
     RetCode: kern_return_t;
 }
 
-#if CPU == .X64 {
-    __Reply__thread_policy_get_t :: struct {
-        Head: mach_msg_header_t #align 4;
-        NDR: NDR_record_t;
-        RetCode: kern_return_t;
-        policy_infoCnt: mach_msg_type_number_t;
-        policy_info: [16] s32;
-        get_default: u32;
-    }
-} else {
-    __Reply__thread_policy_get_t :: struct {
-        Head: mach_msg_header_t #align 4;
-        NDR: NDR_record_t;
-        RetCode: kern_return_t;
-        policy_infoCnt: mach_msg_type_number_t;
-        policy_info: [16] s32;
-        get_default: s32;
-    }
-}
-
 __Reply__thread_sample_t :: struct {
     Head: mach_msg_header_t #align 4;
     NDR: NDR_record_t;
@@ -6582,13 +6729,6 @@ __ReplyUnion__thread_act_subsystem :: union {
 vm_region :: (target_task: vm_map_read_t, address: *vm_address_t, size: *vm_size_t, flavor: vm_region_flavor_t, info: vm_region_info_t, infoCnt: *mach_msg_type_number_t, object_name: *mach_port_t) -> kern_return_t #c_call #foreign libc;
 vm_allocate :: (target_task: vm_map_t, address: *vm_address_t, size: vm_size_t, flags: s32) -> kern_return_t #c_call #foreign libc;
 vm_deallocate :: (target_task: vm_map_t, address: vm_address_t, size: vm_size_t) -> kern_return_t #c_call #foreign libc;
-
-#if CPU == .X64 {
-    vm_protect :: (target_task: vm_map_t, address: vm_address_t, size: vm_size_t, set_maximum: u32, new_protection: vm_prot_t) -> kern_return_t #c_call #foreign libc;
-} else {
-    vm_protect :: (target_task: vm_map_t, address: vm_address_t, size: vm_size_t, set_maximum: s32, new_protection: vm_prot_t) -> kern_return_t #c_call #foreign libc;
-}
-
 vm_inherit :: (target_task: vm_map_t, address: vm_address_t, size: vm_size_t, new_inheritance: vm_inherit_t) -> kern_return_t #c_call #foreign libc;
 vm_read :: (target_task: vm_map_read_t, address: vm_address_t, size: vm_size_t, data: *vm_offset_t, dataCnt: *mach_msg_type_number_t) -> kern_return_t #c_call #foreign libc;
 vm_read_list :: (target_task: vm_map_read_t, data_list: vm_read_entry_t, count: u32) -> kern_return_t #c_call #foreign libc;
@@ -6597,23 +6737,7 @@ vm_copy :: (target_task: vm_map_t, source_address: vm_address_t, size: vm_size_t
 vm_read_overwrite :: (target_task: vm_map_read_t, address: vm_address_t, size: vm_size_t, data: vm_address_t, outsize: *vm_size_t) -> kern_return_t #c_call #foreign libc;
 vm_msync :: (target_task: vm_map_t, address: vm_address_t, size: vm_size_t, sync_flags: vm_sync_t) -> kern_return_t #c_call #foreign libc;
 vm_behavior_set :: (target_task: vm_map_t, address: vm_address_t, size: vm_size_t, new_behavior: vm_behavior_t) -> kern_return_t #c_call #foreign libc;
-
-#if CPU == .X64 {
-    vm_map :: (target_task: vm_map_t, address: *vm_address_t, size: vm_size_t, mask: vm_address_t, flags: s32, object: mem_entry_name_port_t, offset: vm_offset_t, copy: u32, cur_protection: vm_prot_t, max_protection: vm_prot_t, inheritance: vm_inherit_t) -> kern_return_t #c_call #foreign libc;
-} else {
-    vm_map :: (target_task: vm_map_t, address: *vm_address_t, size: vm_size_t, mask: vm_address_t, flags: s32, object: mem_entry_name_port_t, offset: vm_offset_t, copy: s32, cur_protection: vm_prot_t, max_protection: vm_prot_t, inheritance: vm_inherit_t) -> kern_return_t #c_call #foreign libc;
-}
-
 vm_machine_attribute :: (target_task: vm_map_t, address: vm_address_t, size: vm_size_t, attribute: vm_machine_attribute_t, value: *vm_machine_attribute_val_t) -> kern_return_t #c_call #foreign libc;
-
-#if CPU == .X64 {
-    vm_remap :: (target_task: vm_map_t, target_address: *vm_address_t, size: vm_size_t, mask: vm_address_t, flags: s32, src_task: vm_map_t, src_address: vm_address_t, copy: u32, cur_protection: *vm_prot_t, max_protection: *vm_prot_t, inheritance: vm_inherit_t) -> kern_return_t #c_call #foreign libc;
-    task_wire :: (target_task: vm_map_t, must_wire: u32) -> kern_return_t #c_call #foreign libc;
-} else {
-    vm_remap :: (target_task: vm_map_t, target_address: *vm_address_t, size: vm_size_t, mask: vm_address_t, flags: s32, src_task: vm_map_t, src_address: vm_address_t, copy: s32, cur_protection: *vm_prot_t, max_protection: *vm_prot_t, inheritance: vm_inherit_t) -> kern_return_t #c_call #foreign libc;
-    task_wire :: (target_task: vm_map_t, must_wire: s32) -> kern_return_t #c_call #foreign libc;
-}
-
 mach_make_memory_entry :: (target_task: vm_map_t, size: *vm_size_t, offset: vm_offset_t, permission: vm_prot_t, object_handle: *mem_entry_name_port_t, parent_entry: mem_entry_name_port_t) -> kern_return_t #c_call #foreign libc;
 vm_map_page_query :: (target_map: vm_map_read_t, offset: vm_offset_t, disposition: *s32, ref_count: *s32) -> kern_return_t #c_call #foreign libc;
 mach_vm_region_info :: (task: vm_map_read_t, address: vm_address_t, region: *vm_info_region_t, objects: *vm_info_object_array_t, objectsCnt: *mach_msg_type_number_t) -> kern_return_t #c_call #foreign libc;
@@ -6623,22 +6747,8 @@ vm_region_recurse_64 :: (target_task: vm_map_read_t, address: *vm_address_t, siz
 mach_vm_region_info_64 :: (task: vm_map_read_t, address: vm_address_t, region: *vm_info_region_64_t, objects: *vm_info_object_array_t, objectsCnt: *mach_msg_type_number_t) -> kern_return_t #c_call #foreign libc;
 vm_region_64 :: (target_task: vm_map_read_t, address: *vm_address_t, size: *vm_size_t, flavor: vm_region_flavor_t, info: vm_region_info_t, infoCnt: *mach_msg_type_number_t, object_name: *mach_port_t) -> kern_return_t #c_call #foreign libc;
 mach_make_memory_entry_64 :: (target_task: vm_map_t, size: *memory_object_size_t, offset: memory_object_offset_t, permission: vm_prot_t, object_handle: *mach_port_t, parent_entry: mem_entry_name_port_t) -> kern_return_t #c_call #foreign libc;
-
-#if CPU == .X64 {
-    vm_map_64 :: (target_task: vm_map_t, address: *vm_address_t, size: vm_size_t, mask: vm_address_t, flags: s32, object: mem_entry_name_port_t, offset: memory_object_offset_t, copy: u32, cur_protection: vm_prot_t, max_protection: vm_prot_t, inheritance: vm_inherit_t) -> kern_return_t #c_call #foreign libc;
-} else {
-    vm_map_64 :: (target_task: vm_map_t, address: *vm_address_t, size: vm_size_t, mask: vm_address_t, flags: s32, object: mem_entry_name_port_t, offset: memory_object_offset_t, copy: s32, cur_protection: vm_prot_t, max_protection: vm_prot_t, inheritance: vm_inherit_t) -> kern_return_t #c_call #foreign libc;
-}
-
 vm_purgable_control :: (target_task: vm_map_t, address: vm_address_t, control: vm_purgable_t, state: *s32) -> kern_return_t #c_call #foreign libc;
 vm_map_exec_lockdown :: (target_task: vm_map_t) -> kern_return_t #c_call #foreign libc;
-
-#if CPU == .X64 {
-    vm_remap_new :: (target_task: vm_map_t, target_address: *vm_address_t, size: vm_size_t, mask: vm_address_t, flags: s32, src_task: vm_map_read_t, src_address: vm_address_t, copy: u32, cur_protection: *vm_prot_t, max_protection: *vm_prot_t, inheritance: vm_inherit_t) -> kern_return_t #c_call #foreign libc;
-} else {
-    vm_remap_new :: (target_task: vm_map_t, target_address: *vm_address_t, size: vm_size_t, mask: vm_address_t, flags: s32, src_task: vm_map_read_t, src_address: vm_address_t, copy: s32, cur_protection: *vm_prot_t, max_protection: *vm_prot_t, inheritance: vm_inherit_t) -> kern_return_t #c_call #foreign libc;
-}
-
 vm_reallocate :: (target_task: vm_map_t, src: vm_address_t, src_size: vm_size_t, dst: *vm_address_t, dst_size: vm_size_t, align_mask: vm_offset_t, options: s32, flags: s32) -> kern_return_t #c_call #foreign libc;
 
 __Request__vm_region_t :: struct #no_padding {
@@ -6662,26 +6772,6 @@ __Request__vm_deallocate_t :: struct #no_padding {
     NDR: NDR_record_t;
     address: vm_address_t #align 4;
     size: vm_size_t #align 4;
-}
-
-#if CPU == .X64 {
-    __Request__vm_protect_t :: struct #no_padding {
-        Head: mach_msg_header_t #align 4;
-        NDR: NDR_record_t;
-        address: vm_address_t #align 4;
-        size: vm_size_t #align 4;
-        set_maximum: u32;
-        new_protection: vm_prot_t;
-    }
-} else {
-    __Request__vm_protect_t :: struct #no_padding {
-        Head: mach_msg_header_t #align 4;
-        NDR: NDR_record_t;
-        address: vm_address_t #align 4;
-        size: vm_size_t #align 4;
-        set_maximum: s32;
-        new_protection: vm_prot_t;
-    }
 }
 
 __Request__vm_inherit_t :: struct #no_padding {
@@ -6747,40 +6837,6 @@ __Request__vm_behavior_set_t :: struct #no_padding {
     new_behavior: vm_behavior_t;
 }
 
-#if CPU == .X64 {
-    __Request__vm_map_t :: struct #no_padding {
-        Head: mach_msg_header_t #align 4;
-        msgh_body: mach_msg_body_t;
-        object: mach_msg_port_descriptor_t;
-        NDR: NDR_record_t;
-        address: vm_address_t #align 4;
-        size: vm_size_t #align 4;
-        mask: vm_address_t #align 4;
-        flags: s32;
-        offset: vm_offset_t #align 4;
-        copy: u32;
-        cur_protection: vm_prot_t;
-        max_protection: vm_prot_t;
-        inheritance: vm_inherit_t;
-    }
-} else {
-    __Request__vm_map_t :: struct #no_padding {
-        Head: mach_msg_header_t #align 4;
-        msgh_body: mach_msg_body_t;
-        object: mach_msg_port_descriptor_t;
-        NDR: NDR_record_t;
-        address: vm_address_t #align 4;
-        size: vm_size_t #align 4;
-        mask: vm_address_t #align 4;
-        flags: s32;
-        offset: vm_offset_t #align 4;
-        copy: s32;
-        cur_protection: vm_prot_t;
-        max_protection: vm_prot_t;
-        inheritance: vm_inherit_t;
-    }
-}
-
 __Request__vm_machine_attribute_t :: struct #no_padding {
     Head: mach_msg_header_t #align 4;
     NDR: NDR_record_t;
@@ -6788,48 +6844,6 @@ __Request__vm_machine_attribute_t :: struct #no_padding {
     size: vm_size_t #align 4;
     attribute: vm_machine_attribute_t;
     value: vm_machine_attribute_val_t;
-}
-
-#if CPU == .X64 {
-    __Request__vm_remap_t :: struct #no_padding {
-        Head: mach_msg_header_t #align 4;
-        msgh_body: mach_msg_body_t;
-        src_task: mach_msg_port_descriptor_t;
-        NDR: NDR_record_t;
-        target_address: vm_address_t #align 4;
-        size: vm_size_t #align 4;
-        mask: vm_address_t #align 4;
-        flags: s32;
-        src_address: vm_address_t #align 4;
-        copy: u32;
-        inheritance: vm_inherit_t;
-    }
-
-    __Request__task_wire_t :: struct {
-        Head: mach_msg_header_t #align 4;
-        NDR: NDR_record_t;
-        must_wire: u32;
-    }
-} else {
-    __Request__vm_remap_t :: struct #no_padding {
-        Head: mach_msg_header_t #align 4;
-        msgh_body: mach_msg_body_t;
-        src_task: mach_msg_port_descriptor_t;
-        NDR: NDR_record_t;
-        target_address: vm_address_t #align 4;
-        size: vm_size_t #align 4;
-        mask: vm_address_t #align 4;
-        flags: s32;
-        src_address: vm_address_t #align 4;
-        copy: s32;
-        inheritance: vm_inherit_t;
-    }
-
-    __Request__task_wire_t :: struct {
-        Head: mach_msg_header_t #align 4;
-        NDR: NDR_record_t;
-        must_wire: s32;
-    }
 }
 
 __Request__mach_make_memory_entry_t :: struct #no_padding {
@@ -6898,40 +6912,6 @@ __Request__mach_make_memory_entry_64_t :: struct #no_padding {
     permission: vm_prot_t;
 }
 
-#if CPU == .X64 {
-    __Request__vm_map_64_t :: struct #no_padding {
-        Head: mach_msg_header_t #align 4;
-        msgh_body: mach_msg_body_t;
-        object: mach_msg_port_descriptor_t;
-        NDR: NDR_record_t;
-        address: vm_address_t #align 4;
-        size: vm_size_t #align 4;
-        mask: vm_address_t #align 4;
-        flags: s32;
-        offset: memory_object_offset_t #align 4;
-        copy: u32;
-        cur_protection: vm_prot_t;
-        max_protection: vm_prot_t;
-        inheritance: vm_inherit_t;
-    }
-} else {
-    __Request__vm_map_64_t :: struct #no_padding {
-        Head: mach_msg_header_t #align 4;
-        msgh_body: mach_msg_body_t;
-        object: mach_msg_port_descriptor_t;
-        NDR: NDR_record_t;
-        address: vm_address_t #align 4;
-        size: vm_size_t #align 4;
-        mask: vm_address_t #align 4;
-        flags: s32;
-        offset: memory_object_offset_t #align 4;
-        copy: s32;
-        cur_protection: vm_prot_t;
-        max_protection: vm_prot_t;
-        inheritance: vm_inherit_t;
-    }
-}
-
 __Request__vm_purgable_control_t :: struct #no_padding {
     Head: mach_msg_header_t #align 4;
     NDR: NDR_record_t;
@@ -6942,40 +6922,6 @@ __Request__vm_purgable_control_t :: struct #no_padding {
 
 __Request__vm_map_exec_lockdown_t :: struct {
     Head: mach_msg_header_t #align 4;
-}
-
-#if CPU == .X64 {
-    __Request__vm_remap_new_t :: struct #no_padding {
-        Head: mach_msg_header_t #align 4;
-        msgh_body: mach_msg_body_t;
-        src_task: mach_msg_port_descriptor_t;
-        NDR: NDR_record_t;
-        target_address: vm_address_t #align 4;
-        size: vm_size_t #align 4;
-        mask: vm_address_t #align 4;
-        flags: s32;
-        src_address: vm_address_t #align 4;
-        copy: u32;
-        cur_protection: vm_prot_t;
-        max_protection: vm_prot_t;
-        inheritance: vm_inherit_t;
-    }
-} else {
-    __Request__vm_remap_new_t :: struct #no_padding {
-        Head: mach_msg_header_t #align 4;
-        msgh_body: mach_msg_body_t;
-        src_task: mach_msg_port_descriptor_t;
-        NDR: NDR_record_t;
-        target_address: vm_address_t #align 4;
-        size: vm_size_t #align 4;
-        mask: vm_address_t #align 4;
-        flags: s32;
-        src_address: vm_address_t #align 4;
-        copy: s32;
-        cur_protection: vm_prot_t;
-        max_protection: vm_prot_t;
-        inheritance: vm_inherit_t;
-    }
 }
 
 __Request__vm_reallocate_t :: struct #no_padding {
@@ -7319,13 +7265,6 @@ mach_port_set_context :: (task: ipc_space_t, name: mach_port_name_t, _context: m
 mach_port_kobject :: (task: ipc_space_read_t, name: mach_port_name_t, object_type: *ipc_info_object_type_t, object_addr: *mach_vm_address_t) -> kern_return_t #c_call #foreign libc;
 mach_port_construct :: (task: ipc_space_t, options: mach_port_options_ptr_t, _context: mach_port_context_t, name: *mach_port_name_t) -> kern_return_t #c_call #foreign libc;
 mach_port_destruct :: (task: ipc_space_t, name: mach_port_name_t, srdelta: mach_port_delta_t, guard: mach_port_context_t) -> kern_return_t #c_call #foreign libc;
-
-#if CPU == .X64 {
-    mach_port_guard :: (task: ipc_space_t, name: mach_port_name_t, guard: mach_port_context_t, strict: u32) -> kern_return_t #c_call #foreign libc;
-} else {
-    mach_port_guard :: (task: ipc_space_t, name: mach_port_name_t, guard: mach_port_context_t, strict: s32) -> kern_return_t #c_call #foreign libc;
-}
-
 mach_port_unguard :: (task: ipc_space_t, name: mach_port_name_t, guard: mach_port_context_t) -> kern_return_t #c_call #foreign libc;
 mach_port_space_basic_info :: (task: ipc_space_inspect_t, basic_info: *ipc_info_space_basic_t) -> kern_return_t #c_call #foreign libc;
 mach_port_guard_with_flags :: (task: ipc_space_t, name: mach_port_name_t, guard: mach_port_context_t, flags: u64) -> kern_return_t #c_call #foreign libc;
@@ -7562,24 +7501,6 @@ __Request__mach_port_destruct_t :: struct #no_padding {
     name: mach_port_name_t;
     srdelta: mach_port_delta_t;
     guard: mach_port_context_t #align 4;
-}
-
-#if CPU == .X64 {
-    __Request__mach_port_guard_t :: struct #no_padding {
-        Head: mach_msg_header_t #align 4;
-        NDR: NDR_record_t;
-        name: mach_port_name_t;
-        guard: mach_port_context_t #align 4;
-        strict: u32;
-    }
-} else {
-    __Request__mach_port_guard_t :: struct #no_padding {
-        Head: mach_msg_header_t #align 4;
-        NDR: NDR_record_t;
-        name: mach_port_name_t;
-        guard: mach_port_context_t #align 4;
-        strict: s32;
-    }
 }
 
 __Request__mach_port_unguard_t :: struct #no_padding {
@@ -8023,26 +7944,12 @@ __ReplyUnion__mach_port_subsystem :: union {
 
 mach_host_self :: () -> mach_port_t #c_call #foreign libc;
 mach_thread_self :: () -> mach_port_t #c_call #foreign libc;
-
-#if CPU == .X64 {
-    mach_task_is_self :: (task: task_name_t) -> u32 #c_call #foreign libc;
-} else {
-    mach_task_is_self :: (task: task_name_t) -> s32 #c_call #foreign libc;
-}
-
 host_page_size :: (unknown0: host_t, unknown1: *vm_size_t) -> kern_return_t #c_call #foreign libc;
 mach_task_self_: mach_port_t #elsewhere libc;
 clock_sleep_trap :: (clock_name: mach_port_name_t, sleep_type: sleep_type_t, sleep_sec: s32, sleep_nsec: s32, wakeup_time: *mach_timespec_t) -> kern_return_t #c_call #foreign libc;
 _kernelrpc_mach_vm_allocate_trap :: (target: mach_port_name_t, addr: *mach_vm_offset_t, size: mach_vm_size_t, flags: s32) -> kern_return_t #c_call #foreign libc;
 _kernelrpc_mach_vm_deallocate_trap :: (target: mach_port_name_t, address: mach_vm_address_t, size: mach_vm_size_t) -> kern_return_t #c_call #foreign libc;
 task_dyld_process_info_notify_get :: (names_addr: mach_port_name_array_t, names_count_addr: *u32) -> kern_return_t #c_call #foreign libc;
-
-#if CPU == .X64 {
-    _kernelrpc_mach_vm_protect_trap :: (target: mach_port_name_t, address: mach_vm_address_t, size: mach_vm_size_t, set_maximum: u32, new_protection: vm_prot_t) -> kern_return_t #c_call #foreign libc;
-} else {
-    _kernelrpc_mach_vm_protect_trap :: (target: mach_port_name_t, address: mach_vm_address_t, size: mach_vm_size_t, set_maximum: s32, new_protection: vm_prot_t) -> kern_return_t #c_call #foreign libc;
-}
-
 _kernelrpc_mach_vm_map_trap :: (target: mach_port_name_t, address: *mach_vm_offset_t, size: mach_vm_size_t, mask: mach_vm_offset_t, flags: s32, cur_protection: vm_prot_t) -> kern_return_t #c_call #foreign libc;
 _kernelrpc_mach_vm_purgable_control_trap :: (target: mach_port_name_t, address: mach_vm_offset_t, control: vm_purgable_t, state: *s32) -> kern_return_t #c_call #foreign libc;
 _kernelrpc_mach_port_allocate_trap :: (target: mach_port_name_t, right: mach_port_right_t, name: *mach_port_name_t) -> kern_return_t #c_call #foreign libc;
@@ -8055,35 +7962,12 @@ _kernelrpc_mach_port_insert_member_trap :: (target: mach_port_name_t, name: mach
 _kernelrpc_mach_port_extract_member_trap :: (target: mach_port_name_t, name: mach_port_name_t, pset: mach_port_name_t) -> kern_return_t #c_call #foreign libc;
 _kernelrpc_mach_port_construct_trap :: (target: mach_port_name_t, options: *mach_port_options_t, _context: u64, name: *mach_port_name_t) -> kern_return_t #c_call #foreign libc;
 _kernelrpc_mach_port_destruct_trap :: (target: mach_port_name_t, name: mach_port_name_t, srdelta: mach_port_delta_t, guard: u64) -> kern_return_t #c_call #foreign libc;
-
-#if CPU == .X64 {
-    _kernelrpc_mach_port_guard_trap :: (target: mach_port_name_t, name: mach_port_name_t, guard: u64, strict: u32) -> kern_return_t #c_call #foreign libc;
-} else {
-    _kernelrpc_mach_port_guard_trap :: (target: mach_port_name_t, name: mach_port_name_t, guard: u64, strict: s32) -> kern_return_t #c_call #foreign libc;
-}
-
 _kernelrpc_mach_port_unguard_trap :: (target: mach_port_name_t, name: mach_port_name_t, guard: u64) -> kern_return_t #c_call #foreign libc;
 mach_generate_activity_id :: (target: mach_port_name_t, count: s32, activity_id: *u64) -> kern_return_t #c_call #foreign libc;
 macx_swapon :: (filename: u64, flags: s32, size: s32, priority: s32) -> kern_return_t #c_call #foreign libc;
 macx_swapoff :: (filename: u64, flags: s32) -> kern_return_t #c_call #foreign libc;
 macx_triggers :: (hi_water: s32, low_water: s32, flags: s32, alert_port: mach_port_t) -> kern_return_t #c_call #foreign libc;
-
-#if CPU == .X64 {
-    macx_backing_store_suspend :: (suspend: u32) -> kern_return_t #c_call #foreign libc;
-} else {
-    macx_backing_store_suspend :: (suspend: s32) -> kern_return_t #c_call #foreign libc;
-}
-
 macx_backing_store_recovery :: (pid: s32) -> kern_return_t #c_call #foreign libc;
-
-#if CPU == .X64 {
-    swtch_pri :: (pri: s32) -> u32 #c_call #foreign libc;
-    swtch :: () -> u32 #c_call #foreign libc;
-} else {
-    swtch_pri :: (pri: s32) -> s32 #c_call #foreign libc;
-    swtch :: () -> s32 #c_call #foreign libc;
-}
-
 thread_switch :: (thread_name: mach_port_name_t, option: s32, option_time: mach_msg_timeout_t) -> kern_return_t #c_call #foreign libc;
 task_self_trap :: () -> mach_port_name_t #c_call #foreign libc;
 host_create_mach_voucher_trap :: (host: mach_port_name_t, recipes: mach_voucher_attr_raw_recipe_array_t, recipes_size: s32, voucher: *mach_port_name_t) -> kern_return_t #c_call #foreign libc;
@@ -8101,13 +7985,6 @@ vprintf_stderr_func: *void /* function containing va_list omitted by strip polic
 host_info :: (host: host_t, flavor: host_flavor_t, host_info_out: host_info_t, host_info_outCnt: *mach_msg_type_number_t) -> kern_return_t #c_call #foreign libc;
 host_kernel_version :: (host: host_t, kernel_version: kernel_version_t) -> kern_return_t #c_call #foreign libc;
 _host_page_size :: (host: host_t, out_page_size: *vm_size_t) -> kern_return_t #c_call #foreign libc;
-
-#if CPU == .X64 {
-    mach_memory_object_memory_entry :: (host: host_t, internal: u32, size: vm_size_t, permission: vm_prot_t, pager: memory_object_t, entry_handle: *mach_port_t) -> kern_return_t #c_call #foreign libc;
-} else {
-    mach_memory_object_memory_entry :: (host: host_t, internal: s32, size: vm_size_t, permission: vm_prot_t, pager: memory_object_t, entry_handle: *mach_port_t) -> kern_return_t #c_call #foreign libc;
-}
-
 host_processor_info :: (host: host_t, flavor: processor_flavor_t, out_processor_count: *u32, out_processor_info: *processor_info_array_t, out_processor_infoCnt: *mach_msg_type_number_t) -> kern_return_t #c_call #foreign libc;
 host_get_io_main :: (host: host_t, io_main: *io_main_t) -> kern_return_t #c_call #foreign libc;
 host_get_clock_service :: (host: host_t, clock_id: clock_id_t, clock_serv: *clock_serv_t) -> kern_return_t #c_call #foreign libc;
@@ -8115,13 +7992,6 @@ kmod_get_info :: (host: host_t, modules: *kmod_args_t, modulesCnt: *mach_msg_typ
 host_virtual_physical_table_info :: (host: host_t, info: *hash_info_bucket_array_t, infoCnt: *mach_msg_type_number_t) -> kern_return_t #c_call #foreign libc;
 processor_set_default :: (host: host_t, default_set: *processor_set_name_t) -> kern_return_t #c_call #foreign libc;
 processor_set_create :: (host: host_t, new_set: *processor_set_t, new_name: *processor_set_name_t) -> kern_return_t #c_call #foreign libc;
-
-#if CPU == .X64 {
-    mach_memory_object_memory_entry_64 :: (host: host_t, internal: u32, size: memory_object_size_t, permission: vm_prot_t, pager: memory_object_t, entry_handle: *mach_port_t) -> kern_return_t #c_call #foreign libc;
-} else {
-    mach_memory_object_memory_entry_64 :: (host: host_t, internal: s32, size: memory_object_size_t, permission: vm_prot_t, pager: memory_object_t, entry_handle: *mach_port_t) -> kern_return_t #c_call #foreign libc;
-}
-
 host_statistics :: (host_priv: host_t, flavor: host_flavor_t, host_info_out: host_info_t, host_info_outCnt: *mach_msg_type_number_t) -> kern_return_t #c_call #foreign libc;
 host_request_notification :: (host: host_t, notify_type: host_flavor_t, notify_port: mach_port_t) -> kern_return_t #c_call #foreign libc;
 host_lockgroup_info :: (host_priv_t: host_t, lockgroup_info: *lockgroup_info_array_t, lockgroup_infoCnt: *mach_msg_type_number_t) -> kern_return_t #c_call #foreign libc;
@@ -8154,28 +8024,6 @@ __Request___host_page_size_t :: struct {
     Head: mach_msg_header_t #align 4;
 }
 
-#if CPU == .X64 {
-    __Request__mach_memory_object_memory_entry_t :: struct #no_padding {
-        Head: mach_msg_header_t #align 4;
-        msgh_body: mach_msg_body_t;
-        pager: mach_msg_port_descriptor_t;
-        NDR: NDR_record_t;
-        internal: u32;
-        size: vm_size_t #align 4;
-        permission: vm_prot_t;
-    }
-} else {
-    __Request__mach_memory_object_memory_entry_t :: struct #no_padding {
-        Head: mach_msg_header_t #align 4;
-        msgh_body: mach_msg_body_t;
-        pager: mach_msg_port_descriptor_t;
-        NDR: NDR_record_t;
-        internal: s32;
-        size: vm_size_t #align 4;
-        permission: vm_prot_t;
-    }
-}
-
 __Request__host_processor_info_t :: struct {
     Head: mach_msg_header_t #align 4;
     NDR: NDR_record_t;
@@ -8206,28 +8054,6 @@ __Request__processor_set_default_t :: struct {
 
 __Request__processor_set_create_t :: struct {
     Head: mach_msg_header_t #align 4;
-}
-
-#if CPU == .X64 {
-    __Request__mach_memory_object_memory_entry_64_t :: struct #no_padding {
-        Head: mach_msg_header_t #align 4;
-        msgh_body: mach_msg_body_t;
-        pager: mach_msg_port_descriptor_t;
-        NDR: NDR_record_t;
-        internal: u32;
-        size: memory_object_size_t #align 4;
-        permission: vm_prot_t;
-    }
-} else {
-    __Request__mach_memory_object_memory_entry_64_t :: struct #no_padding {
-        Head: mach_msg_header_t #align 4;
-        msgh_body: mach_msg_body_t;
-        pager: mach_msg_port_descriptor_t;
-        NDR: NDR_record_t;
-        internal: s32;
-        size: memory_object_size_t #align 4;
-        permission: vm_prot_t;
-    }
 }
 
 __Request__host_statistics_t :: struct {
@@ -8645,17 +8471,6 @@ mig_reply_setup :: (unknown0: *mach_msg_header_t, unknown1: *mach_msg_header_t) 
 mach_msg_destroy :: (unknown0: *mach_msg_header_t) -> void #c_call #foreign libc;
 mach_msg_receive :: (unknown0: *mach_msg_header_t) -> mach_msg_return_t #c_call #foreign libc;
 mach_msg_send :: (unknown0: *mach_msg_header_t) -> mach_msg_return_t #c_call #foreign libc;
-
-#if CPU == .X64 {
-    mach_msg_server_once :: (unknown0: (unknown0: *mach_msg_header_t, unknown1: *mach_msg_header_t) -> u32 #c_call, unknown1: mach_msg_size_t, unknown2: mach_port_t, unknown3: mach_msg_options_t) -> mach_msg_return_t #c_call #foreign libc;
-    mach_msg_server :: (unknown0: (unknown0: *mach_msg_header_t, unknown1: *mach_msg_header_t) -> u32 #c_call, unknown1: mach_msg_size_t, unknown2: mach_port_t, unknown3: mach_msg_options_t) -> mach_msg_return_t #c_call #foreign libc;
-    mach_msg_server_importance :: (unknown0: (unknown0: *mach_msg_header_t, unknown1: *mach_msg_header_t) -> u32 #c_call, unknown1: mach_msg_size_t, unknown2: mach_port_t, unknown3: mach_msg_options_t) -> mach_msg_return_t #c_call #foreign libc;
-} else {
-    mach_msg_server_once :: (unknown0: (unknown0: *mach_msg_header_t, unknown1: *mach_msg_header_t) -> s32 #c_call, unknown1: mach_msg_size_t, unknown2: mach_port_t, unknown3: mach_msg_options_t) -> mach_msg_return_t #c_call #foreign libc;
-    mach_msg_server :: (unknown0: (unknown0: *mach_msg_header_t, unknown1: *mach_msg_header_t) -> s32 #c_call, unknown1: mach_msg_size_t, unknown2: mach_port_t, unknown3: mach_msg_options_t) -> mach_msg_return_t #c_call #foreign libc;
-    mach_msg_server_importance :: (unknown0: (unknown0: *mach_msg_header_t, unknown1: *mach_msg_header_t) -> s32 #c_call, unknown1: mach_msg_size_t, unknown2: mach_port_t, unknown3: mach_msg_options_t) -> mach_msg_return_t #c_call #foreign libc;
-}
-
 // Prototypes for compatibility
 clock_get_res :: (unknown0: mach_port_t, unknown1: *clock_res_t) -> kern_return_t #c_call #foreign libc;
 clock_set_res :: (unknown0: mach_port_t, unknown1: clock_res_t) -> kern_return_t #c_call #foreign libc;
@@ -8663,31 +8478,6 @@ clock_sleep :: (unknown0: mach_port_t, unknown1: s32, unknown2: mach_timespec_t,
 voucher_mach_msg_state_s :: struct {} // Native incomplete type; pointers only.
 // Opaque object encapsulating state changed by [voucher_mach_msg_adopt].
 voucher_mach_msg_state_t :: *voucher_mach_msg_state_s;
-
-#if CPU == .X64 {
-    // Change specified message header to contain current mach voucher with a `COPY_SEND` disposition.
-    // Does not change message if it already has non-zero `MACH_MSGH_BITS_VOUCHER`.
-    //
-    // Borrows reference to current thread voucher so message should be sent immediately (without
-    // intervening calls that might change that voucher).
-    //
-    // - msg: The message to modify.
-    //
-    // Returns True if header was changed.
-    voucher_mach_msg_set :: (msg: *mach_msg_header_t) -> u32 #c_call #foreign libc;
-} else {
-    // Change specified message header to contain current mach voucher with a `COPY_SEND` disposition.
-    // Does not change message if it already has non-zero `MACH_MSGH_BITS_VOUCHER`.
-    //
-    // Borrows reference to current thread voucher so message should be sent immediately (without
-    // intervening calls that might change that voucher).
-    //
-    // - msg: The message to modify.
-    //
-    // Returns True if header was changed.
-    voucher_mach_msg_set :: (msg: *mach_msg_header_t) -> s32 #c_call #foreign libc;
-}
-
 // Removes changes made to specified message header by [voucher_mach_msg_set] and any [mach_msg]
 // send operations (successful or not). If the message is not needed further, [mach_msg_destroy]
 // should be called instead.
@@ -8940,67 +8730,10 @@ vm_range_recorder_t :: #type (unknown0: task_t, unknown1: *void, type: u32, unkn
 // Print function for the `print_task()` operation.
 print_task_printer_t :: #type (fmt: *u8, varargs_0: ..Any) -> void #c_call;
 
-#if CPU == .X64 {
-    malloc_introspection_t :: struct {
-        enumerator: (task: task_t, unknown1: *void, type_mask: u32, zone_address: vm_address_t, reader: memory_reader_t, recorder: vm_range_recorder_t) -> kern_return_t #c_call #align 8; // enumerates all the malloc pointers in use
-        good_size: (zone: *malloc_zone_t, size: u64) -> u64 #c_call;
-        check: (zone: *malloc_zone_t) -> u32 #c_call; // Consistency checker
-        print: (zone: *malloc_zone_t, verbose: u32) -> void #c_call; // Prints zone
-        log: (zone: *malloc_zone_t, address: *void) -> void #c_call; // Enables logging of activity
-        force_lock: (zone: *malloc_zone_t) -> void #c_call; // Forces locking zone
-        force_unlock: (zone: *malloc_zone_t) -> void #c_call; // Forces unlocking zone
-        statistics: (zone: *malloc_zone_t, stats: *malloc_statistics_t) -> void #c_call; // Fills statistics
-        zone_locked: (zone: *malloc_zone_t) -> u32 #c_call; // Are any zone locks held
-        // Discharge checking. Present in version >= 7.
-        enable_discharge_checking: (zone: *malloc_zone_t) -> u32 #c_call;
-        disable_discharge_checking: (zone: *malloc_zone_t) -> void #c_call;
-        discharge: (zone: *malloc_zone_t, memory: *void) -> void #c_call;
-        enumerate_discharged_pointers: (zone: *malloc_zone_t, report_discharged: Block) -> void #c_call;
-        reinit_lock: (zone: *malloc_zone_t) -> void #c_call; // Reinitialize zone locks, called only from `atfork_child` handler. Present in version >= 9.
-        print_task: (task: task_t, level: u32, zone_address: vm_address_t, reader: memory_reader_t, printer: print_task_printer_t) -> void #c_call; // debug print for another process. Present in version >= 11.
-        task_statistics: (task: task_t, zone_address: vm_address_t, reader: memory_reader_t, stats: *malloc_statistics_t) -> void #c_call; // Present in version >= 12.
-        zone_type: u32; // Identifies the zone type. 0 means unknown/undefined zone type. Present in version >= 14.
-    }
-} else {
-    malloc_introspection_t :: struct {
-        enumerator: (task: task_t, unknown1: *void, type_mask: u32, zone_address: vm_address_t, reader: memory_reader_t, recorder: vm_range_recorder_t) -> kern_return_t #c_call #align 8; // enumerates all the malloc pointers in use
-        good_size: (zone: *malloc_zone_t, size: u64) -> u64 #c_call;
-        check: (zone: *malloc_zone_t) -> s32 #c_call; // Consistency checker
-        print: (zone: *malloc_zone_t, verbose: s32) -> void #c_call; // Prints zone
-        log: (zone: *malloc_zone_t, address: *void) -> void #c_call; // Enables logging of activity
-        force_lock: (zone: *malloc_zone_t) -> void #c_call; // Forces locking zone
-        force_unlock: (zone: *malloc_zone_t) -> void #c_call; // Forces unlocking zone
-        statistics: (zone: *malloc_zone_t, stats: *malloc_statistics_t) -> void #c_call; // Fills statistics
-        zone_locked: (zone: *malloc_zone_t) -> s32 #c_call; // Are any zone locks held
-        // Discharge checking. Present in version >= 7.
-        enable_discharge_checking: (zone: *malloc_zone_t) -> s32 #c_call;
-        disable_discharge_checking: (zone: *malloc_zone_t) -> void #c_call;
-        discharge: (zone: *malloc_zone_t, memory: *void) -> void #c_call;
-        enumerate_discharged_pointers: (zone: *malloc_zone_t, report_discharged: Block) -> void #c_call;
-        reinit_lock: (zone: *malloc_zone_t) -> void #c_call; // Reinitialize zone locks, called only from `atfork_child` handler. Present in version >= 9.
-        print_task: (task: task_t, level: u32, zone_address: vm_address_t, reader: memory_reader_t, printer: print_task_printer_t) -> void #c_call; // debug print for another process. Present in version >= 11.
-        task_statistics: (task: task_t, zone_address: vm_address_t, reader: memory_reader_t, stats: *malloc_statistics_t) -> void #c_call; // Present in version >= 12.
-        zone_type: u32; // Identifies the zone type. 0 means unknown/undefined zone type. Present in version >= 14.
-    }
-}
-
 malloc_printf :: (format: *u8, varargs_0: ..Any) -> void #c_call #foreign libc;
 malloc_get_all_zones :: (task: task_t, reader: memory_reader_t, addresses: **vm_address_t, count: *u32) -> kern_return_t #c_call #foreign libc;
 // *******	Debug helpers	***********
 malloc_zone_print_ptr_info :: (ptr: *void) -> void #c_call #foreign libc;
-
-#if CPU == .X64 {
-    // print to stdout if this pointer is in the malloc heap, free status, and size
-    malloc_zone_check :: (zone: *malloc_zone_t) -> u32 #c_call #foreign libc;
-    // Checks zone is well formed; if !zone, checks all zones
-    malloc_zone_print :: (zone: *malloc_zone_t, verbose: u32) -> void #c_call #foreign libc;
-} else {
-    // print to stdout if this pointer is in the malloc heap, free status, and size
-    malloc_zone_check :: (zone: *malloc_zone_t) -> s32 #c_call #foreign libc;
-    // Checks zone is well formed; if !zone, checks all zones
-    malloc_zone_print :: (zone: *malloc_zone_t, verbose: s32) -> void #c_call #foreign libc;
-}
-
 malloc_zone_statistics :: (zone: *malloc_zone_t, stats: *malloc_statistics_t) -> void #c_call #foreign libc;
 // Fills statistics for zone; if !zone, sums up all zones
 malloc_zone_log :: (zone: *malloc_zone_t, address: *void) -> void #c_call #foreign libc;
@@ -9014,13 +8747,6 @@ mstats :: struct {
 }
 
 mstats_ :: () -> mstats #c_call #foreign libc "mstats";
-
-#if CPU == .X64 {
-    malloc_zone_enable_discharge_checking :: (zone: *malloc_zone_t) -> u32 #c_call #foreign libc;
-} else {
-    malloc_zone_enable_discharge_checking :: (zone: *malloc_zone_t) -> s32 #c_call #foreign libc;
-}
-
 // Increment the discharge checking enabled counter for a zone. Returns true if the zone supports
 // checking, false if it does not.
 malloc_zone_disable_discharge_checking :: (zone: *malloc_zone_t) -> void #c_call #foreign libc;
@@ -9167,9 +8893,7 @@ vm_page_disposition_t :: enum_flags s32 {
 }
 
 #scope_file
-#if !(CPU == .X64) {
-    #import "Basic";
-}
+#import "Basic";
 
 #assert(size_of(_malloc_zone_t) == 200);
 #assert(align_of(_malloc_zone_t) == 8);
@@ -9513,7 +9237,11 @@ vm_page_disposition_t :: enum_flags s32 {
 #assert(offset_of(mach_voucher_attr_recipe_data, "content_size") == 12);
 #assert(offset_of(mach_voucher_attr_recipe_data, "content") == 16);
 
-#if !(CPU == .X64) {
+#if CPU == .X64 {
+    #assert(size_of(task_power_info_v2) == 96);
+    #assert(offset_of(task_power_info_v2, "task_ptime") == 80);
+    #assert(offset_of(task_power_info_v2, "task_pset_switches") == 88);
+} else {
     #assert(size_of(processor_cpu_stat) == 36);
     #assert(align_of(processor_cpu_stat) == 4);
     #assert(offset_of(processor_cpu_stat, "irq_ex_cnt") == 0);
@@ -9537,6 +9265,18 @@ vm_page_disposition_t :: enum_flags s32 {
     #assert(offset_of(processor_cpu_stat64, "data_ex_cnt") == 56);
     #assert(offset_of(processor_cpu_stat64, "instr_ex_cnt") == 64);
     #assert(offset_of(processor_cpu_stat64, "pmi_cnt") == 72);
+    #assert(size_of(task_basic_info_64_2) == 40);
+    #assert(align_of(task_basic_info_64_2) == 4);
+    #assert(offset_of(task_basic_info_64_2, "suspend_count") == 0);
+    #assert(offset_of(task_basic_info_64_2, "virtual_size") == 4);
+    #assert(offset_of(task_basic_info_64_2, "resident_size") == 12);
+    #assert(offset_of(task_basic_info_64_2, "user_time") == 20);
+    #assert(offset_of(task_basic_info_64_2, "system_time") == 28);
+    #assert(offset_of(task_basic_info_64_2, "policy") == 36);
+    #assert(size_of(task_power_info_v2) == 104);
+    #assert(offset_of(task_power_info_v2, "task_energy") == 80);
+    #assert(offset_of(task_power_info_v2, "task_ptime") == 88);
+    #assert(offset_of(task_power_info_v2, "task_pset_switches") == 96);
 }
 
 #assert(size_of(processor_basic_info) == 20);
@@ -9681,18 +9421,6 @@ vm_page_disposition_t :: enum_flags s32 {
 #assert(offset_of(task_dyld_info, "all_image_info_addr") == 0);
 #assert(offset_of(task_dyld_info, "all_image_info_size") == 8);
 #assert(offset_of(task_dyld_info, "all_image_info_format") == 16);
-
-#if !(CPU == .X64) {
-    #assert(size_of(task_basic_info_64_2) == 40);
-    #assert(align_of(task_basic_info_64_2) == 4);
-    #assert(offset_of(task_basic_info_64_2, "suspend_count") == 0);
-    #assert(offset_of(task_basic_info_64_2, "virtual_size") == 4);
-    #assert(offset_of(task_basic_info_64_2, "resident_size") == 12);
-    #assert(offset_of(task_basic_info_64_2, "user_time") == 20);
-    #assert(offset_of(task_basic_info_64_2, "system_time") == 28);
-    #assert(offset_of(task_basic_info_64_2, "policy") == 36);
-}
-
 #assert(size_of(task_extmod_info) == 64);
 #assert(align_of(task_extmod_info) == 4);
 #assert(offset_of(task_extmod_info, "task_uuid") == 0);
@@ -9780,26 +9508,9 @@ vm_page_disposition_t :: enum_flags s32 {
 #assert(offset_of(gpu_energy_data, "task_gpu_stat_reserved0") == 8);
 #assert(offset_of(gpu_energy_data, "task_gpu_stat_reserved1") == 16);
 #assert(offset_of(gpu_energy_data, "task_gpu_stat_reserved2") == 24);
-
-#if CPU == .X64 {
-    #assert(size_of(task_power_info_v2) == 96);
-} else {
-    #assert(size_of(task_power_info_v2) == 104);
-}
-
 #assert(align_of(task_power_info_v2) == 4);
 #assert(offset_of(task_power_info_v2, "cpu_energy") == 0);
 #assert(offset_of(task_power_info_v2, "gpu_energy") == 48);
-
-#if CPU == .X64 {
-    #assert(offset_of(task_power_info_v2, "task_ptime") == 80);
-    #assert(offset_of(task_power_info_v2, "task_pset_switches") == 88);
-} else {
-    #assert(offset_of(task_power_info_v2, "task_energy") == 80);
-    #assert(offset_of(task_power_info_v2, "task_ptime") == 88);
-    #assert(offset_of(task_power_info_v2, "task_pset_switches") == 96);
-}
-
 #assert(size_of(task_flags_info) == 4);
 #assert(align_of(task_flags_info) == 4);
 #assert(offset_of(task_flags_info, "flags") == 0);

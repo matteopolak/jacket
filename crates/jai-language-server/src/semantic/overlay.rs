@@ -26,6 +26,15 @@ struct FileRead {
 }
 
 impl Reads {
+    /// What a compile that listed `dir` read.
+    #[cfg(test)]
+    pub(crate) fn listing(dir: &Path) -> Self {
+        Self {
+            files: BTreeMap::new(),
+            dirs: BTreeSet::from([dir.to_path_buf()]),
+        }
+    }
+
     /// The folders the compile listed.
     pub(crate) fn listed_dirs(&self) -> impl Iterator<Item = &Path> {
         self.dirs.iter().map(PathBuf::as_path)

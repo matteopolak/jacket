@@ -62,8 +62,14 @@ pub struct Marks {
     /// The last answers by file, so the usual case is a compare and no hashing: a name is
     /// resolved far more often than a file is met.
     recent: [Cell<(u32, u8)>; RECENT],
-    /// Where each procedure declared in a covered file is named.
-    mentions: HashMap<ProcId, Vec<Span>>,
+    /// Where each group of declarations a name resolved to is named, when the group holds a
+    /// procedure a covered file declares: the index of its spans in `mention_spans`, by the
+    /// declarations. A name of a large overload set is one entry however many calls name it.
+    mention_sets: HashMap<Box<[EntityId]>, u32>,
+    mention_spans: Vec<Vec<Span>>,
+    /// The groups of `mention_sets` each procedure of a covered file belongs to, made when the
+    /// rules first ask.
+    mentions: OnceCell<HashMap<ProcId, Vec<u32>>>,
     /// The syntax trees of covered files as the compile parsed them, and, for those it lexed
     /// itself, their tokens and comments: the rules read them and nothing is read again.
     trees: HashMap<FileId, Arc<crate::ast::File>>,
@@ -95,7 +101,9 @@ impl Marks {
             trees: HashMap::default(),
             lexed: HashMap::default(),
             scan: OnceCell::new(),
-            mentions: HashMap::default(),
+            mention_sets: HashMap::default(),
+            mention_spans: Vec::new(),
+            mentions: OnceCell::new(),
             bodies: OnceCell::new(),
             headers: OnceCell::new(),
         }
@@ -253,59 +261,105 @@ impl Compiler {
 
     /// A name at `span` resolved to `ids`: each is marked used, which is one store into the
     /// entity the lookup just read. A procedure also keeps where it was named, for the ones a
-    /// covered file declares.
+    /// covered file declares. A group of declarations already kept costs one hash of the group,
+    /// not a look at each member, so a name of a large overload set stays cheap.
     #[inline]
     pub(crate) fn marks_named(&mut self, span: Span, ids: &[EntityId]) {
-        if !self.ed.marks.as_ref().is_some_and(|m| m.uses) {
+        let Some(marks) = self.ed.marks.as_mut().filter(|m| m.uses) else {
+            return;
+        };
+
+        if let Some(&at) = marks.mention_sets.get(ids) {
+            marks.mention_spans[at as usize].push(span);
             return;
         }
 
+        self.marks_first_mention(span, ids);
+    }
+
+    /// A group of declarations not kept yet is named: marks each used and keeps the group when it
+    /// holds a procedure of a covered file.
+    #[inline(never)]
+    fn marks_first_mention(&mut self, span: Span, ids: &[EntityId]) {
+        let mut procedure = false;
+
         for &id in ids {
-            let e = self.entity(id);
+            self.entity(id).used.store(true, Ordering::Relaxed);
+            procedure |= self.entity_is_covered_proc(id);
+        }
 
-            e.used.store(true, Ordering::Relaxed);
+        if !procedure {
+            return;
+        }
 
-            if matches!(
-                e.state,
-                EntityState::Done(
-                    Resolved::Proc(_)
-                        | Resolved::ProcSet(_)
-                        | Resolved::Const {
-                            value: Value::Proc(_),
-                            ..
-                        }
-                )
-            ) {
-                self.marks_mention(span, id);
-            }
+        if let Some(marks) = &mut self.ed.marks {
+            let at = marks.mention_spans.len() as u32;
+
+            marks.mention_spans.push(vec![span]);
+            marks.mention_sets.insert(ids.into(), at);
         }
     }
 
-    #[inline(never)]
-    fn marks_mention(&mut self, span: Span, id: EntityId) {
+    /// Whether `id` is resolved to a procedure that a covered file declares.
+    fn entity_is_covered_proc(&self, id: EntityId) -> bool {
         let e = self.entity(id);
 
-        if !self.marks_cover(e.span.file) {
-            return;
-        }
-
-        let procs: Vec<ProcId> = match &e.state {
+        matches!(
+            e.state,
             EntityState::Done(
-                Resolved::Proc(p)
-                | Resolved::Const {
-                    value: Value::Proc(p),
-                    ..
-                },
-            ) => vec![*p],
-            EntityState::Done(Resolved::ProcSet(ps)) => ps.clone(),
-            _ => return,
+                Resolved::Proc(_)
+                    | Resolved::ProcSet(_)
+                    | Resolved::Const {
+                        value: Value::Proc(_),
+                        ..
+                    }
+            )
+        ) && self.marks_cover(e.span.file)
+    }
+
+    /// The groups of declarations each procedure a covered file declares belongs to.
+    fn marked_mention_index(&self) -> &HashMap<ProcId, Vec<u32>> {
+        static NONE: std::sync::OnceLock<HashMap<ProcId, Vec<u32>>> = std::sync::OnceLock::new();
+
+        let Some(marks) = &self.ed.marks else {
+            return NONE.get_or_init(HashMap::default);
         };
 
-        if let Some(marks) = &mut self.ed.marks {
-            for p in procs {
-                marks.mentions.entry(p).or_default().push(span);
+        marks.mentions.get_or_init(|| {
+            let mut index: HashMap<ProcId, Vec<u32>> = HashMap::default();
+
+            for (ids, &at) in &marks.mention_sets {
+                for &id in ids {
+                    let e = self.entity(id);
+
+                    if !self.marks_cover(e.span.file) {
+                        continue;
+                    }
+
+                    let procs: &[ProcId] = match &e.state {
+                        EntityState::Done(
+                            Resolved::Proc(p)
+                            | Resolved::Const {
+                                value: Value::Proc(p),
+                                ..
+                            },
+                        ) => std::slice::from_ref(p),
+                        EntityState::Done(Resolved::ProcSet(ps)) => ps,
+                        _ => continue,
+                    };
+
+                    for &p in procs {
+                        let sets = index.entry(p).or_default();
+
+                        if !sets.contains(&at) {
+                            sets.push(at);
+                        }
+                    }
+                }
             }
-        }
+
+            index
+        })
     }
 
     /// A lookup found a name through import `index` of `scope`.
@@ -460,18 +514,25 @@ impl Compiler {
     /// Variables and uses are kept on the entities and cost nothing until a rule asks.
     pub fn marked_counts(&self) -> MarkCounts {
         MarkCounts {
-            mentioned: self.ed.marks.as_ref().map_or(0, |m| m.mentions.len()),
+            mentioned: self.marked_mention_index().len(),
         }
     }
 
     /// Where `proc` is named in the covered files.
     pub fn marked_mentions(&self, proc: ProcId) -> Vec<Span> {
-        self.ed
-            .marks
-            .as_ref()
-            .and_then(|m| m.mentions.get(&proc))
-            .cloned()
-            .unwrap_or_default()
+        let Some(marks) = &self.ed.marks else {
+            return Vec::new();
+        };
+        let mut spans: Vec<Span> = self
+            .marked_mention_index()
+            .get(&proc)
+            .into_iter()
+            .flatten()
+            .flat_map(|&at| marks.mention_spans[at as usize].iter().copied())
+            .collect();
+
+        spans.sort_by_key(|s| (s.file.0, s.start));
+        spans
     }
 
     fn marked_procs(

@@ -349,13 +349,14 @@ fn variant_in_unloaded_file(cx: &Site, state: &State, name: &str, sig: &Signatur
     }
 
     let own = canonical(state, path);
-    let loaded: Vec<PathBuf> = cx
-        .compiler
-        .src
-        .files
-        .iter()
-        .filter_map(|f| Some(canonical(state, f.path.as_file()?)))
-        .collect();
+    let loaded = state.loaded.get_or_init(|| {
+        cx.compiler
+            .src
+            .files
+            .iter()
+            .filter_map(|f| Some(canonical(state, f.path.as_file()?)))
+            .collect()
+    });
 
     candidates.any(|(p, _)| {
         let p = canonical(state, p);

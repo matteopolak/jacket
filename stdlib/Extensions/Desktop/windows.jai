@@ -176,11 +176,23 @@ native_file_dialog :: (window: WT.Window_Type, kind: Dialog_Kind, directory: str
     buffer: [32768] u16;
 
     if kind == .FOLDER {
-        // The shell browser avoids requiring COM interface bindings or changing apartment state.
+        // The shell browser avoids requiring COM interface bindings or changing apartment state. It has no start folder
+        // of its own: the callback selects `directory` once the dialog is up.
+        start := Text.to_utf16(directory);
+
+        defer free(start);
+        if !start return .{ status = .FAILED };
+
         browse: W.BROWSEINFOW;
         browse.hwndOwner = window;
         browse.pszDisplayName = buffer.data;
         browse.ulFlags = W.BIF_RETURNONLYFSDIRS;
+
+        if directory.count {
+            browse.lpfn = select_start_folder;
+            browse.lParam = cast,force(W.LPARAM) start;
+        }
+
         pidl := W.SHBrowseForFolderW(*browse);
         if !pidl return .{ status = .CANCELLED };
 
@@ -234,3 +246,10 @@ Text :: #import "internal/files/windows-text";
 
 ole32 :: #library,system "ole32"; @native(external)
 win_free_task :: (memory: *void) #foreign ole32 "CoTaskMemFree";
+
+// The folder browser's callback: when the dialog opens, select the folder `data` points to (UTF-16, zero ended).
+select_start_folder :: (window: W.HWND, message: u32, parameter: W.LPARAM, data: W.LPARAM) -> s32 #c_call {
+    if message == W.BFFM_INITIALIZED && data != 0 W.SendMessageW(window, W.BFFM_SETSELECTIONW, 1, data);
+
+    return 0;
+}

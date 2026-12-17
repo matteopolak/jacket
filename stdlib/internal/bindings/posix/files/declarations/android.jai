@@ -4,7 +4,11 @@
 
 #scope_file
 
-ptrdiff_t :: s64;
+#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
+    ptrdiff_t :: s32;
+} else {
+    ptrdiff_t :: s64;
+}
 
 libc :: #library,system "c"; @native(external)
 
@@ -363,14 +367,6 @@ _PC_VDISABLE :: 16;
 _PC_ASYNC_IO :: 17;
 _PC_PRIO_IO :: 18;
 _PC_SYNC_IO :: 19;
-
-#if !(CPU == .X64) {
-    O_DIRECTORY :: 0x4000;
-    O_NOFOLLOW :: 0x8000;
-    O_DIRECT :: 0x10000;
-    O_LARGEFILE :: 0x20000;
-}
-
 O_ACCMODE :: 0x3;
 O_RDONLY :: 0x0;
 O_WRONLY :: 0x1;
@@ -389,6 +385,123 @@ FASYNC :: 0x2000;
     O_LARGEFILE :: 0x8000;
     O_DIRECTORY :: 0x10000;
     O_NOFOLLOW :: 0x20000;
+
+    stat_t :: struct {
+        st_dev: dev_t #align 8;
+        st_ino: ino_t;
+        st_nlink: u64;
+        st_mode: mode_t;
+        st_uid: uid_t;
+        st_gid: gid_t;
+        __pad0: u32;
+        st_rdev: dev_t;
+        st_size: s64;
+        st_blksize: s64;
+        st_blocks: s64;
+        st_atim: timespec;
+        st_mtim: timespec;
+        st_ctim: timespec;
+        __pad3: [3] s64;
+        #overlay (st_atim) st_atime: timespec;
+        #overlay (st_mtim) st_mtime: timespec;
+        #overlay (st_ctim) st_ctime: timespec;
+        #overlay (st_atim.tv_nsec) st_atimensec: s64;
+        #overlay (st_mtim.tv_nsec) st_mtimensec: s64;
+        #overlay (st_ctim.tv_nsec) st_ctimensec: s64;
+        #overlay (st_atim.tv_nsec) st_atime_nsec: s64;
+        #overlay (st_mtim.tv_nsec) st_mtime_nsec: s64;
+        #overlay (st_ctim.tv_nsec) st_ctime_nsec: s64;
+    }
+
+    stat64_t :: struct {
+        st_dev: dev_t #align 8;
+        st_ino: ino_t;
+        st_nlink: u64;
+        st_mode: mode_t;
+        st_uid: uid_t;
+        st_gid: gid_t;
+        __pad0: u32;
+        st_rdev: dev_t;
+        st_size: s64;
+        st_blksize: s64;
+        st_blocks: s64;
+        st_atim: timespec;
+        st_mtim: timespec;
+        st_ctim: timespec;
+        __pad3: [3] s64;
+        #overlay (st_atim) st_atime: timespec;
+        #overlay (st_mtim) st_mtime: timespec;
+        #overlay (st_ctim) st_ctime: timespec;
+        #overlay (st_atim.tv_nsec) st_atimensec: s64;
+        #overlay (st_mtim.tv_nsec) st_mtimensec: s64;
+        #overlay (st_ctim.tv_nsec) st_ctimensec: s64;
+        #overlay (st_atim.tv_nsec) st_atime_nsec: s64;
+        #overlay (st_mtim.tv_nsec) st_mtime_nsec: s64;
+        #overlay (st_ctim.tv_nsec) st_ctime_nsec: s64;
+    }
+} else {
+    O_DIRECT :: 0x10000;
+    O_LARGEFILE :: 0x20000;
+    O_DIRECTORY :: 0x4000;
+    O_NOFOLLOW :: 0x8000;
+
+    stat_t :: struct {
+        st_dev: dev_t #align 8;
+        st_ino: ino_t;
+        st_mode: mode_t;
+        st_nlink: nlink_t;
+        st_uid: uid_t;
+        st_gid: gid_t;
+        st_rdev: dev_t;
+        __pad1: u64;
+        st_size: s64;
+        st_blksize: s32;
+        __pad2: s32;
+        st_blocks: s64;
+        st_atim: timespec;
+        st_mtim: timespec;
+        st_ctim: timespec;
+        __unused4: u32;
+        __unused5: u32;
+        #overlay (st_atim) st_atime: timespec;
+        #overlay (st_mtim) st_mtime: timespec;
+        #overlay (st_ctim) st_ctime: timespec;
+        #overlay (st_atim.tv_nsec) st_atimensec: s64;
+        #overlay (st_mtim.tv_nsec) st_mtimensec: s64;
+        #overlay (st_ctim.tv_nsec) st_ctimensec: s64;
+        #overlay (st_atim.tv_nsec) st_atime_nsec: s64;
+        #overlay (st_mtim.tv_nsec) st_mtime_nsec: s64;
+        #overlay (st_ctim.tv_nsec) st_ctime_nsec: s64;
+    }
+
+    stat64_t :: struct {
+        st_dev: dev_t #align 8;
+        st_ino: ino_t;
+        st_mode: mode_t;
+        st_nlink: nlink_t;
+        st_uid: uid_t;
+        st_gid: gid_t;
+        st_rdev: dev_t;
+        __pad1: u64;
+        st_size: s64;
+        st_blksize: s32;
+        __pad2: s32;
+        st_blocks: s64;
+        st_atim: timespec;
+        st_mtim: timespec;
+        st_ctim: timespec;
+        __unused4: u32;
+        __unused5: u32;
+        #overlay (st_atim) st_atime: timespec;
+        #overlay (st_mtim) st_mtime: timespec;
+        #overlay (st_ctim) st_ctime: timespec;
+        #overlay (st_atim.tv_nsec) st_atimensec: s64;
+        #overlay (st_mtim.tv_nsec) st_mtimensec: s64;
+        #overlay (st_ctim.tv_nsec) st_ctimensec: s64;
+        #overlay (st_atim.tv_nsec) st_atime_nsec: s64;
+        #overlay (st_mtim.tv_nsec) st_mtime_nsec: s64;
+        #overlay (st_ctim.tv_nsec) st_ctime_nsec: s64;
+    }
 }
 
 O_NOATIME :: 0x40000;
@@ -571,1235 +684,6 @@ DT_LNK :: 10;
 // `d_type` value for a socket.
 DT_SOCK :: 12;
 DT_WHT :: 14;
-
-#if CPU == .X64 {
-    __X32_SYSCALL_BIT :: 0x40000000;
-    __NR_read :: 0x0;
-    __NR_write :: 1;
-    __NR_open :: 2;
-    __NR_close :: 3;
-    __NR_stat :: 4;
-    __NR_fstat :: 5;
-    __NR_lstat :: 6;
-    __NR_poll :: 7;
-    __NR_lseek :: 8;
-    __NR_mmap :: 9;
-    __NR_mprotect :: 10;
-    __NR_munmap :: 11;
-    __NR_brk :: 12;
-    __NR_rt_sigaction :: 13;
-    __NR_rt_sigprocmask :: 14;
-    __NR_rt_sigreturn :: 15;
-    __NR_ioctl :: 16;
-    __NR_pread64 :: 17;
-    __NR_pwrite64 :: 18;
-    __NR_readv :: 19;
-    __NR_writev :: 20;
-    __NR_access :: 21;
-    __NR_pipe :: 22;
-    __NR_select :: 23;
-    __NR_sched_yield :: 24;
-    __NR_mremap :: 25;
-    __NR_msync :: 26;
-    __NR_mincore :: 27;
-    __NR_madvise :: 28;
-    __NR_shmget :: 29;
-    __NR_shmat :: 30;
-    __NR_shmctl :: 31;
-    __NR_dup :: 32;
-    __NR_dup2 :: 33;
-    __NR_pause :: 34;
-    __NR_nanosleep :: 35;
-    __NR_getitimer :: 36;
-    __NR_alarm :: 37;
-    __NR_setitimer :: 38;
-    __NR_getpid :: 39;
-    __NR_sendfile :: 40;
-    __NR_socket :: 41;
-    __NR_connect :: 42;
-    __NR_accept :: 43;
-    __NR_sendto :: 44;
-    __NR_recvfrom :: 45;
-    __NR_sendmsg :: 46;
-    __NR_recvmsg :: 47;
-    __NR_shutdown :: 48;
-    __NR_bind :: 49;
-    __NR_listen :: 50;
-    __NR_getsockname :: 51;
-    __NR_getpeername :: 52;
-    __NR_socketpair :: 53;
-    __NR_setsockopt :: 54;
-    __NR_getsockopt :: 55;
-    __NR_clone :: 56;
-    __NR_fork :: 57;
-    __NR_vfork :: 58;
-    __NR_execve :: 59;
-    __NR_exit :: 60;
-    __NR_wait4 :: 61;
-    __NR_kill :: 62;
-    __NR_uname :: 63;
-    __NR_semget :: 64;
-    __NR_semop :: 65;
-    __NR_semctl :: 66;
-    __NR_shmdt :: 67;
-    __NR_msgget :: 68;
-    __NR_msgsnd :: 69;
-    __NR_msgrcv :: 70;
-    __NR_msgctl :: 71;
-    __NR_fcntl :: 72;
-    __NR_flock :: 73;
-    __NR_fsync :: 74;
-    __NR_fdatasync :: 75;
-    __NR_truncate :: 76;
-    __NR_ftruncate :: 77;
-    __NR_getdents :: 78;
-    __NR_getcwd :: 79;
-    __NR_chdir :: 80;
-    __NR_fchdir :: 81;
-    __NR_rename :: 82;
-    __NR_mkdir :: 83;
-    __NR_rmdir :: 84;
-    __NR_creat :: 85;
-    __NR_link :: 86;
-    __NR_unlink :: 87;
-    __NR_symlink :: 88;
-    __NR_readlink :: 89;
-    __NR_chmod :: 90;
-    __NR_fchmod :: 91;
-    __NR_chown :: 92;
-    __NR_fchown :: 93;
-    __NR_lchown :: 94;
-    __NR_umask :: 95;
-    __NR_gettimeofday :: 96;
-    __NR_getrlimit :: 97;
-    __NR_getrusage :: 98;
-    __NR_sysinfo :: 99;
-    __NR_times :: 100;
-    __NR_ptrace :: 101;
-    __NR_getuid :: 102;
-    __NR_syslog :: 103;
-    __NR_getgid :: 104;
-    __NR_setuid :: 105;
-    __NR_setgid :: 106;
-    __NR_geteuid :: 107;
-    __NR_getegid :: 108;
-    __NR_setpgid :: 109;
-    __NR_getppid :: 110;
-    __NR_getpgrp :: 111;
-    __NR_setsid :: 112;
-    __NR_setreuid :: 113;
-    __NR_setregid :: 114;
-    __NR_getgroups :: 115;
-    __NR_setgroups :: 116;
-    __NR_setresuid :: 117;
-    __NR_getresuid :: 118;
-    __NR_setresgid :: 119;
-    __NR_getresgid :: 120;
-    __NR_getpgid :: 121;
-    __NR_setfsuid :: 122;
-    __NR_setfsgid :: 123;
-    __NR_getsid :: 124;
-    __NR_capget :: 125;
-    __NR_capset :: 126;
-    __NR_rt_sigpending :: 127;
-    __NR_rt_sigtimedwait :: 128;
-    __NR_rt_sigqueueinfo :: 129;
-    __NR_rt_sigsuspend :: 130;
-    __NR_sigaltstack :: 131;
-    __NR_utime :: 132;
-    __NR_mknod :: 133;
-    __NR_uselib :: 134;
-    __NR_personality :: 135;
-    __NR_ustat :: 136;
-    __NR_statfs :: 137;
-    __NR_fstatfs :: 138;
-    __NR_sysfs :: 139;
-    __NR_getpriority :: 140;
-    __NR_setpriority :: 141;
-    __NR_sched_setparam :: 142;
-    __NR_sched_getparam :: 143;
-    __NR_sched_setscheduler :: 144;
-    __NR_sched_getscheduler :: 145;
-    __NR_sched_get_priority_max :: 146;
-    __NR_sched_get_priority_min :: 147;
-    __NR_sched_rr_get_interval :: 148;
-    __NR_mlock :: 149;
-    __NR_munlock :: 150;
-    __NR_mlockall :: 151;
-    __NR_munlockall :: 152;
-    __NR_vhangup :: 153;
-    __NR_modify_ldt :: 154;
-    __NR_pivot_root :: 155;
-    __NR__sysctl :: 156;
-    __NR_prctl :: 157;
-    __NR_arch_prctl :: 158;
-    __NR_adjtimex :: 159;
-    __NR_setrlimit :: 160;
-    __NR_chroot :: 161;
-    __NR_sync :: 162;
-    __NR_acct :: 163;
-    __NR_settimeofday :: 164;
-    __NR_mount :: 165;
-    __NR_umount2 :: 166;
-    __NR_swapon :: 167;
-    __NR_swapoff :: 168;
-    __NR_reboot :: 169;
-    __NR_sethostname :: 170;
-    __NR_setdomainname :: 171;
-    __NR_iopl :: 172;
-    __NR_ioperm :: 173;
-    __NR_create_module :: 174;
-    __NR_init_module :: 175;
-    __NR_delete_module :: 176;
-    __NR_get_kernel_syms :: 177;
-    __NR_query_module :: 178;
-    __NR_quotactl :: 179;
-    __NR_nfsservctl :: 180;
-    __NR_getpmsg :: 181;
-    __NR_putpmsg :: 182;
-    __NR_afs_syscall :: 183;
-    __NR_tuxcall :: 184;
-    __NR_security :: 185;
-    __NR_gettid :: 186;
-    __NR_readahead :: 187;
-    __NR_setxattr :: 188;
-    __NR_lsetxattr :: 189;
-    __NR_fsetxattr :: 190;
-    __NR_getxattr :: 191;
-    __NR_lgetxattr :: 192;
-    __NR_fgetxattr :: 193;
-    __NR_listxattr :: 194;
-    __NR_llistxattr :: 195;
-    __NR_flistxattr :: 196;
-    __NR_removexattr :: 197;
-    __NR_lremovexattr :: 198;
-    __NR_fremovexattr :: 199;
-    __NR_tkill :: 200;
-    __NR_time :: 201;
-    __NR_futex :: 202;
-    __NR_sched_setaffinity :: 203;
-    __NR_sched_getaffinity :: 204;
-    __NR_set_thread_area :: 205;
-    __NR_io_setup :: 206;
-    __NR_io_destroy :: 207;
-    __NR_io_getevents :: 208;
-    __NR_io_submit :: 209;
-    __NR_io_cancel :: 210;
-    __NR_get_thread_area :: 211;
-    __NR_lookup_dcookie :: 212;
-    __NR_epoll_create :: 213;
-    __NR_epoll_ctl_old :: 214;
-    __NR_epoll_wait_old :: 215;
-    __NR_remap_file_pages :: 216;
-    __NR_getdents64 :: 217;
-    __NR_set_tid_address :: 218;
-    __NR_restart_syscall :: 219;
-    __NR_semtimedop :: 220;
-    __NR_fadvise64 :: 221;
-    __NR_timer_create :: 222;
-    __NR_timer_settime :: 223;
-    __NR_timer_gettime :: 224;
-    __NR_timer_getoverrun :: 225;
-    __NR_timer_delete :: 226;
-    __NR_clock_settime :: 227;
-    __NR_clock_gettime :: 228;
-    __NR_clock_getres :: 229;
-    __NR_clock_nanosleep :: 230;
-    __NR_exit_group :: 231;
-    __NR_epoll_wait :: 232;
-    __NR_epoll_ctl :: 233;
-    __NR_tgkill :: 234;
-    __NR_utimes :: 235;
-    __NR_vserver :: 236;
-    __NR_mbind :: 237;
-    __NR_set_mempolicy :: 238;
-    __NR_get_mempolicy :: 239;
-    __NR_mq_open :: 240;
-    __NR_mq_unlink :: 241;
-    __NR_mq_timedsend :: 242;
-    __NR_mq_timedreceive :: 243;
-    __NR_mq_notify :: 244;
-    __NR_mq_getsetattr :: 245;
-    __NR_kexec_load :: 246;
-    __NR_waitid :: 247;
-    __NR_add_key :: 248;
-    __NR_request_key :: 249;
-    __NR_keyctl :: 250;
-    __NR_ioprio_set :: 251;
-    __NR_ioprio_get :: 252;
-    __NR_inotify_init :: 253;
-    __NR_inotify_add_watch :: 254;
-    __NR_inotify_rm_watch :: 255;
-    __NR_migrate_pages :: 256;
-    __NR_openat :: 257;
-    __NR_mkdirat :: 258;
-    __NR_mknodat :: 259;
-    __NR_fchownat :: 260;
-    __NR_futimesat :: 261;
-    __NR_newfstatat :: 262;
-    __NR_unlinkat :: 263;
-    __NR_renameat :: 264;
-    __NR_linkat :: 265;
-    __NR_symlinkat :: 266;
-    __NR_readlinkat :: 267;
-    __NR_fchmodat :: 268;
-    __NR_faccessat :: 269;
-    __NR_pselect6 :: 270;
-    __NR_ppoll :: 271;
-    __NR_unshare :: 272;
-    __NR_set_robust_list :: 273;
-    __NR_get_robust_list :: 274;
-    __NR_splice :: 275;
-    __NR_tee :: 276;
-    __NR_sync_file_range :: 277;
-    __NR_vmsplice :: 278;
-    __NR_move_pages :: 279;
-    __NR_utimensat :: 280;
-    __NR_epoll_pwait :: 281;
-    __NR_signalfd :: 282;
-    __NR_timerfd_create :: 283;
-    __NR_eventfd :: 284;
-    __NR_fallocate :: 285;
-    __NR_timerfd_settime :: 286;
-    __NR_timerfd_gettime :: 287;
-    __NR_accept4 :: 288;
-    __NR_signalfd4 :: 289;
-    __NR_eventfd2 :: 290;
-    __NR_epoll_create1 :: 291;
-    __NR_dup3 :: 292;
-    __NR_pipe2 :: 293;
-    __NR_inotify_init1 :: 294;
-    __NR_preadv :: 295;
-    __NR_pwritev :: 296;
-    __NR_rt_tgsigqueueinfo :: 297;
-    __NR_perf_event_open :: 298;
-    __NR_recvmmsg :: 299;
-    __NR_fanotify_init :: 300;
-    __NR_fanotify_mark :: 301;
-    __NR_prlimit64 :: 302;
-    __NR_name_to_handle_at :: 303;
-    __NR_open_by_handle_at :: 304;
-    __NR_clock_adjtime :: 305;
-    __NR_syncfs :: 306;
-    __NR_sendmmsg :: 307;
-    __NR_setns :: 308;
-    __NR_getcpu :: 309;
-    __NR_process_vm_readv :: 310;
-    __NR_process_vm_writev :: 311;
-    __NR_kcmp :: 312;
-    __NR_finit_module :: 313;
-    __NR_sched_setattr :: 314;
-    __NR_sched_getattr :: 315;
-    __NR_renameat2 :: 316;
-    __NR_seccomp :: 317;
-    __NR_getrandom :: 318;
-    __NR_memfd_create :: 319;
-    __NR_kexec_file_load :: 320;
-    __NR_bpf :: 321;
-    __NR_execveat :: 322;
-    __NR_userfaultfd :: 323;
-    __NR_membarrier :: 324;
-    __NR_mlock2 :: 325;
-    __NR_copy_file_range :: 326;
-    __NR_preadv2 :: 327;
-    __NR_pwritev2 :: 328;
-    __NR_pkey_mprotect :: 329;
-    __NR_pkey_alloc :: 330;
-    __NR_pkey_free :: 331;
-    __NR_statx :: 332;
-    __NR_io_pgetevents :: 333;
-    __NR_rseq :: 334;
-} else {
-    __NR_io_setup :: 0x0;
-    __NR_io_destroy :: 1;
-    __NR_io_submit :: 2;
-    __NR_io_cancel :: 3;
-    __NR_io_getevents :: 4;
-    __NR_setxattr :: 5;
-    __NR_lsetxattr :: 6;
-    __NR_fsetxattr :: 7;
-    __NR_getxattr :: 8;
-    __NR_lgetxattr :: 9;
-    __NR_fgetxattr :: 10;
-    __NR_listxattr :: 11;
-    __NR_llistxattr :: 12;
-    __NR_flistxattr :: 13;
-    __NR_removexattr :: 14;
-    __NR_lremovexattr :: 15;
-    __NR_fremovexattr :: 16;
-    __NR_getcwd :: 17;
-    __NR_lookup_dcookie :: 18;
-    __NR_eventfd2 :: 19;
-    __NR_epoll_create1 :: 20;
-    __NR_epoll_ctl :: 21;
-    __NR_epoll_pwait :: 22;
-    __NR_dup :: 23;
-    __NR_dup3 :: 24;
-    __NR3264_fcntl :: 25;
-    __NR_inotify_init1 :: 26;
-    __NR_inotify_add_watch :: 27;
-    __NR_inotify_rm_watch :: 28;
-    __NR_ioctl :: 29;
-    __NR_ioprio_set :: 30;
-    __NR_ioprio_get :: 31;
-    __NR_flock :: 32;
-    __NR_mknodat :: 33;
-    __NR_mkdirat :: 34;
-    __NR_unlinkat :: 35;
-    __NR_symlinkat :: 36;
-    __NR_linkat :: 37;
-    __NR_renameat :: 38;
-    __NR_umount2 :: 39;
-    __NR_mount :: 40;
-    __NR_pivot_root :: 41;
-    __NR_nfsservctl :: 42;
-    __NR3264_statfs :: 43;
-    __NR3264_fstatfs :: 44;
-    __NR3264_truncate :: 45;
-    __NR3264_ftruncate :: 46;
-    __NR_fallocate :: 47;
-    __NR_faccessat :: 48;
-    __NR_chdir :: 49;
-    __NR_fchdir :: 50;
-    __NR_chroot :: 51;
-    __NR_fchmod :: 52;
-    __NR_fchmodat :: 53;
-    __NR_fchownat :: 54;
-    __NR_fchown :: 55;
-    __NR_openat :: 56;
-    __NR_close :: 57;
-    __NR_vhangup :: 58;
-    __NR_pipe2 :: 59;
-    __NR_quotactl :: 60;
-    __NR_getdents64 :: 61;
-    __NR3264_lseek :: 62;
-    __NR_read :: 63;
-    __NR_write :: 64;
-    __NR_readv :: 65;
-    __NR_writev :: 66;
-    __NR_pread64 :: 67;
-    __NR_pwrite64 :: 68;
-    __NR_preadv :: 69;
-    __NR_pwritev :: 70;
-    __NR3264_sendfile :: 71;
-    __NR_pselect6 :: 72;
-    __NR_ppoll :: 73;
-    __NR_signalfd4 :: 74;
-    __NR_vmsplice :: 75;
-    __NR_splice :: 76;
-    __NR_tee :: 77;
-    __NR_readlinkat :: 78;
-    __NR3264_fstatat :: 79;
-    __NR3264_fstat :: 80;
-    __NR_sync :: 81;
-    __NR_fsync :: 82;
-    __NR_fdatasync :: 83;
-    __NR_sync_file_range :: 84;
-    __NR_timerfd_create :: 85;
-    __NR_timerfd_settime :: 86;
-    __NR_timerfd_gettime :: 87;
-    __NR_utimensat :: 88;
-    __NR_acct :: 89;
-    __NR_capget :: 90;
-    __NR_capset :: 91;
-    __NR_personality :: 92;
-    __NR_exit :: 93;
-    __NR_exit_group :: 94;
-    __NR_waitid :: 95;
-    __NR_set_tid_address :: 96;
-    __NR_unshare :: 97;
-    __NR_futex :: 98;
-    __NR_set_robust_list :: 99;
-    __NR_get_robust_list :: 100;
-    __NR_nanosleep :: 101;
-    __NR_getitimer :: 102;
-    __NR_setitimer :: 103;
-    __NR_kexec_load :: 104;
-    __NR_init_module :: 105;
-    __NR_delete_module :: 106;
-    __NR_timer_create :: 107;
-    __NR_timer_gettime :: 108;
-    __NR_timer_getoverrun :: 109;
-    __NR_timer_settime :: 110;
-    __NR_timer_delete :: 111;
-    __NR_clock_settime :: 112;
-    __NR_clock_gettime :: 113;
-    __NR_clock_getres :: 114;
-    __NR_clock_nanosleep :: 115;
-    __NR_syslog :: 116;
-    __NR_ptrace :: 117;
-    __NR_sched_setparam :: 118;
-    __NR_sched_setscheduler :: 119;
-    __NR_sched_getscheduler :: 120;
-    __NR_sched_getparam :: 121;
-    __NR_sched_setaffinity :: 122;
-    __NR_sched_getaffinity :: 123;
-    __NR_sched_yield :: 124;
-    __NR_sched_get_priority_max :: 125;
-    __NR_sched_get_priority_min :: 126;
-    __NR_sched_rr_get_interval :: 127;
-    __NR_restart_syscall :: 128;
-    __NR_kill :: 129;
-    __NR_tkill :: 130;
-    __NR_tgkill :: 131;
-    __NR_sigaltstack :: 132;
-    __NR_rt_sigsuspend :: 133;
-    __NR_rt_sigaction :: 134;
-    __NR_rt_sigprocmask :: 135;
-    __NR_rt_sigpending :: 136;
-    __NR_rt_sigtimedwait :: 137;
-    __NR_rt_sigqueueinfo :: 138;
-    __NR_rt_sigreturn :: 139;
-    __NR_setpriority :: 140;
-    __NR_getpriority :: 141;
-    __NR_reboot :: 142;
-    __NR_setregid :: 143;
-    __NR_setgid :: 144;
-    __NR_setreuid :: 145;
-    __NR_setuid :: 146;
-    __NR_setresuid :: 147;
-    __NR_getresuid :: 148;
-    __NR_setresgid :: 149;
-    __NR_getresgid :: 150;
-    __NR_setfsuid :: 151;
-    __NR_setfsgid :: 152;
-    __NR_times :: 153;
-    __NR_setpgid :: 154;
-    __NR_getpgid :: 155;
-    __NR_getsid :: 156;
-    __NR_setsid :: 157;
-    __NR_getgroups :: 158;
-    __NR_setgroups :: 159;
-    __NR_uname :: 160;
-    __NR_sethostname :: 161;
-    __NR_setdomainname :: 162;
-    __NR_getrlimit :: 163;
-    __NR_setrlimit :: 164;
-    __NR_getrusage :: 165;
-    __NR_umask :: 166;
-    __NR_prctl :: 167;
-    __NR_getcpu :: 168;
-    __NR_gettimeofday :: 169;
-    __NR_settimeofday :: 170;
-    __NR_adjtimex :: 171;
-    __NR_getpid :: 172;
-    __NR_getppid :: 173;
-    __NR_getuid :: 174;
-    __NR_geteuid :: 175;
-    __NR_getgid :: 176;
-    __NR_getegid :: 177;
-    __NR_gettid :: 178;
-    __NR_sysinfo :: 179;
-    __NR_mq_open :: 180;
-    __NR_mq_unlink :: 181;
-    __NR_mq_timedsend :: 182;
-    __NR_mq_timedreceive :: 183;
-    __NR_mq_notify :: 184;
-    __NR_mq_getsetattr :: 185;
-    __NR_msgget :: 186;
-    __NR_msgctl :: 187;
-    __NR_msgrcv :: 188;
-    __NR_msgsnd :: 189;
-    __NR_semget :: 190;
-    __NR_semctl :: 191;
-    __NR_semtimedop :: 192;
-    __NR_semop :: 193;
-    __NR_shmget :: 194;
-    __NR_shmctl :: 195;
-    __NR_shmat :: 196;
-    __NR_shmdt :: 197;
-    __NR_socket :: 198;
-    __NR_socketpair :: 199;
-    __NR_bind :: 200;
-    __NR_listen :: 201;
-    __NR_accept :: 202;
-    __NR_connect :: 203;
-    __NR_getsockname :: 204;
-    __NR_getpeername :: 205;
-    __NR_sendto :: 206;
-    __NR_recvfrom :: 207;
-    __NR_setsockopt :: 208;
-    __NR_getsockopt :: 209;
-    __NR_shutdown :: 210;
-    __NR_sendmsg :: 211;
-    __NR_recvmsg :: 212;
-    __NR_readahead :: 213;
-    __NR_brk :: 214;
-    __NR_munmap :: 215;
-    __NR_mremap :: 216;
-    __NR_add_key :: 217;
-    __NR_request_key :: 218;
-    __NR_keyctl :: 219;
-    __NR_clone :: 220;
-    __NR_execve :: 221;
-    __NR3264_mmap :: 222;
-    __NR3264_fadvise64 :: 223;
-    __NR_swapon :: 224;
-    __NR_swapoff :: 225;
-    __NR_mprotect :: 226;
-    __NR_msync :: 227;
-    __NR_mlock :: 228;
-    __NR_munlock :: 229;
-    __NR_mlockall :: 230;
-    __NR_munlockall :: 231;
-    __NR_mincore :: 232;
-    __NR_madvise :: 233;
-    __NR_remap_file_pages :: 234;
-    __NR_mbind :: 235;
-    __NR_get_mempolicy :: 236;
-    __NR_set_mempolicy :: 237;
-    __NR_migrate_pages :: 238;
-    __NR_move_pages :: 239;
-    __NR_rt_tgsigqueueinfo :: 240;
-    __NR_perf_event_open :: 241;
-    __NR_accept4 :: 242;
-    __NR_recvmmsg :: 243;
-    __NR_arch_specific_syscall :: 244;
-    __NR_wait4 :: 260;
-    __NR_prlimit64 :: 261;
-    __NR_fanotify_init :: 262;
-    __NR_fanotify_mark :: 263;
-    __NR_name_to_handle_at :: 264;
-    __NR_open_by_handle_at :: 265;
-    __NR_clock_adjtime :: 266;
-    __NR_syncfs :: 267;
-    __NR_setns :: 268;
-    __NR_sendmmsg :: 269;
-    __NR_process_vm_readv :: 270;
-    __NR_process_vm_writev :: 271;
-    __NR_kcmp :: 272;
-    __NR_finit_module :: 273;
-    __NR_sched_setattr :: 274;
-    __NR_sched_getattr :: 275;
-    __NR_renameat2 :: 276;
-    __NR_seccomp :: 277;
-    __NR_getrandom :: 278;
-    __NR_memfd_create :: 279;
-    __NR_bpf :: 280;
-    __NR_execveat :: 281;
-    __NR_userfaultfd :: 282;
-    __NR_membarrier :: 283;
-    __NR_mlock2 :: 284;
-    __NR_copy_file_range :: 285;
-    __NR_preadv2 :: 286;
-    __NR_pwritev2 :: 287;
-    __NR_pkey_mprotect :: 288;
-    __NR_pkey_alloc :: 289;
-    __NR_pkey_free :: 290;
-    __NR_statx :: 291;
-    __NR_io_pgetevents :: 292;
-    __NR_rseq :: 293;
-    __NR_kexec_file_load :: 294;
-}
-
-__NR_pidfd_send_signal :: 424;
-__NR_io_uring_setup :: 425;
-__NR_io_uring_enter :: 426;
-__NR_io_uring_register :: 427;
-__NR_open_tree :: 428;
-__NR_move_mount :: 429;
-__NR_fsopen :: 430;
-__NR_fsconfig :: 431;
-__NR_fsmount :: 432;
-__NR_fspick :: 433;
-__NR_pidfd_open :: 434;
-__NR_clone3 :: 435;
-__NR_close_range :: 436;
-__NR_openat2 :: 437;
-__NR_pidfd_getfd :: 438;
-__NR_faccessat2 :: 439;
-__NR_process_madvise :: 440;
-__NR_epoll_pwait2 :: 441;
-__NR_mount_setattr :: 442;
-__NR_quotactl_fd :: 443;
-__NR_landlock_create_ruleset :: 444;
-__NR_landlock_add_rule :: 445;
-__NR_landlock_restrict_self :: 446;
-__NR_memfd_secret :: 447;
-__NR_process_mrelease :: 448;
-__NR_futex_waitv :: 449;
-__NR_set_mempolicy_home_node :: 450;
-__NR_cachestat :: 451;
-__NR_fchmodat2 :: 452;
-__NR_map_shadow_stack :: 453;
-__NR_futex_wake :: 454;
-__NR_futex_wait :: 455;
-__NR_futex_requeue :: 456;
-__NR_statmount :: 457;
-__NR_listmount :: 458;
-__NR_lsm_get_self_attr :: 459;
-__NR_lsm_set_self_attr :: 460;
-__NR_lsm_list_modules :: 461;
-
-#if CPU == .X64 {
-    SYS__sysctl :: __NR__sysctl;
-} else {
-    __NR_syscalls :: 462;
-    __NR_fcntl :: __NR3264_fcntl;
-    __NR_statfs :: __NR3264_statfs;
-    __NR_fstatfs :: __NR3264_fstatfs;
-    __NR_truncate :: __NR3264_truncate;
-    __NR_ftruncate :: __NR3264_ftruncate;
-    __NR_lseek :: __NR3264_lseek;
-    __NR_sendfile :: __NR3264_sendfile;
-    __NR_newfstatat :: __NR3264_fstatat;
-    __NR_fstat :: __NR3264_fstat;
-    __NR_mmap :: __NR3264_mmap;
-    __NR_fadvise64 :: __NR3264_fadvise64;
-}
-
-SYS_accept :: __NR_accept;
-SYS_accept4 :: __NR_accept4;
-
-#if CPU == .X64 {
-    SYS_access :: __NR_access;
-}
-
-SYS_acct :: __NR_acct;
-SYS_add_key :: __NR_add_key;
-SYS_adjtimex :: __NR_adjtimex;
-
-#if CPU == .X64 {
-    SYS_afs_syscall :: __NR_afs_syscall;
-    SYS_alarm :: __NR_alarm;
-    SYS_arch_prctl :: __NR_arch_prctl;
-} else {
-    SYS_arch_specific_syscall :: __NR_arch_specific_syscall;
-}
-
-SYS_bind :: __NR_bind;
-SYS_bpf :: __NR_bpf;
-SYS_brk :: __NR_brk;
-SYS_cachestat :: __NR_cachestat;
-SYS_capget :: __NR_capget;
-SYS_capset :: __NR_capset;
-SYS_chdir :: __NR_chdir;
-
-#if CPU == .X64 {
-    SYS_chmod :: __NR_chmod;
-    SYS_chown :: __NR_chown;
-}
-
-SYS_chroot :: __NR_chroot;
-SYS_clock_adjtime :: __NR_clock_adjtime;
-SYS_clock_getres :: __NR_clock_getres;
-SYS_clock_gettime :: __NR_clock_gettime;
-SYS_clock_nanosleep :: __NR_clock_nanosleep;
-SYS_clock_settime :: __NR_clock_settime;
-SYS_clone :: __NR_clone;
-SYS_clone3 :: __NR_clone3;
-SYS_close :: __NR_close;
-SYS_close_range :: __NR_close_range;
-SYS_connect :: __NR_connect;
-SYS_copy_file_range :: __NR_copy_file_range;
-
-#if CPU == .X64 {
-    SYS_creat :: __NR_creat;
-    SYS_create_module :: __NR_create_module;
-}
-
-SYS_delete_module :: __NR_delete_module;
-SYS_dup :: __NR_dup;
-
-#if CPU == .X64 {
-    SYS_dup2 :: __NR_dup2;
-}
-
-SYS_dup3 :: __NR_dup3;
-
-#if CPU == .X64 {
-    SYS_epoll_create :: __NR_epoll_create;
-}
-
-SYS_epoll_create1 :: __NR_epoll_create1;
-SYS_epoll_ctl :: __NR_epoll_ctl;
-
-#if CPU == .X64 {
-    SYS_epoll_ctl_old :: __NR_epoll_ctl_old;
-}
-
-SYS_epoll_pwait :: __NR_epoll_pwait;
-SYS_epoll_pwait2 :: __NR_epoll_pwait2;
-
-#if CPU == .X64 {
-    SYS_epoll_wait :: __NR_epoll_wait;
-    SYS_epoll_wait_old :: __NR_epoll_wait_old;
-    SYS_eventfd :: __NR_eventfd;
-}
-
-SYS_eventfd2 :: __NR_eventfd2;
-SYS_execve :: __NR_execve;
-SYS_execveat :: __NR_execveat;
-SYS_exit :: __NR_exit;
-SYS_exit_group :: __NR_exit_group;
-SYS_faccessat :: __NR_faccessat;
-SYS_faccessat2 :: __NR_faccessat2;
-SYS_fadvise64 :: __NR_fadvise64;
-SYS_fallocate :: __NR_fallocate;
-SYS_fanotify_init :: __NR_fanotify_init;
-SYS_fanotify_mark :: __NR_fanotify_mark;
-SYS_fchdir :: __NR_fchdir;
-SYS_fchmod :: __NR_fchmod;
-SYS_fchmodat :: __NR_fchmodat;
-SYS_fchmodat2 :: __NR_fchmodat2;
-SYS_fchown :: __NR_fchown;
-SYS_fchownat :: __NR_fchownat;
-SYS_fcntl :: __NR_fcntl;
-SYS_fdatasync :: __NR_fdatasync;
-SYS_fgetxattr :: __NR_fgetxattr;
-SYS_finit_module :: __NR_finit_module;
-SYS_flistxattr :: __NR_flistxattr;
-SYS_flock :: __NR_flock;
-
-#if CPU == .X64 {
-    SYS_fork :: __NR_fork;
-}
-
-SYS_fremovexattr :: __NR_fremovexattr;
-SYS_fsconfig :: __NR_fsconfig;
-SYS_fsetxattr :: __NR_fsetxattr;
-SYS_fsmount :: __NR_fsmount;
-SYS_fsopen :: __NR_fsopen;
-SYS_fspick :: __NR_fspick;
-SYS_fstat :: __NR_fstat;
-SYS_fstatfs :: __NR_fstatfs;
-SYS_fsync :: __NR_fsync;
-SYS_ftruncate :: __NR_ftruncate;
-SYS_futex :: __NR_futex;
-SYS_futex_requeue :: __NR_futex_requeue;
-SYS_futex_wait :: __NR_futex_wait;
-SYS_futex_waitv :: __NR_futex_waitv;
-SYS_futex_wake :: __NR_futex_wake;
-
-#if CPU == .X64 {
-    SYS_futimesat :: __NR_futimesat;
-    SYS_get_kernel_syms :: __NR_get_kernel_syms;
-}
-
-SYS_get_mempolicy :: __NR_get_mempolicy;
-SYS_get_robust_list :: __NR_get_robust_list;
-
-#if CPU == .X64 {
-    SYS_get_thread_area :: __NR_get_thread_area;
-}
-
-SYS_getcpu :: __NR_getcpu;
-SYS_getcwd :: __NR_getcwd;
-
-#if CPU == .X64 {
-    SYS_getdents :: __NR_getdents;
-}
-
-SYS_getdents64 :: __NR_getdents64;
-SYS_getegid :: __NR_getegid;
-SYS_geteuid :: __NR_geteuid;
-SYS_getgid :: __NR_getgid;
-SYS_getgroups :: __NR_getgroups;
-SYS_getitimer :: __NR_getitimer;
-SYS_getpeername :: __NR_getpeername;
-SYS_getpgid :: __NR_getpgid;
-
-#if CPU == .X64 {
-    SYS_getpgrp :: __NR_getpgrp;
-}
-
-SYS_getpid :: __NR_getpid;
-
-#if CPU == .X64 {
-    SYS_getpmsg :: __NR_getpmsg;
-}
-
-SYS_getppid :: __NR_getppid;
-SYS_getpriority :: __NR_getpriority;
-SYS_getrandom :: __NR_getrandom;
-SYS_getresgid :: __NR_getresgid;
-SYS_getresuid :: __NR_getresuid;
-SYS_getrlimit :: __NR_getrlimit;
-SYS_getrusage :: __NR_getrusage;
-SYS_getsid :: __NR_getsid;
-SYS_getsockname :: __NR_getsockname;
-SYS_getsockopt :: __NR_getsockopt;
-SYS_gettid :: __NR_gettid;
-SYS_gettimeofday :: __NR_gettimeofday;
-SYS_getuid :: __NR_getuid;
-SYS_getxattr :: __NR_getxattr;
-SYS_init_module :: __NR_init_module;
-SYS_inotify_add_watch :: __NR_inotify_add_watch;
-
-#if CPU == .X64 {
-    SYS_inotify_init :: __NR_inotify_init;
-}
-
-SYS_inotify_init1 :: __NR_inotify_init1;
-SYS_inotify_rm_watch :: __NR_inotify_rm_watch;
-SYS_io_cancel :: __NR_io_cancel;
-SYS_io_destroy :: __NR_io_destroy;
-SYS_io_getevents :: __NR_io_getevents;
-SYS_io_pgetevents :: __NR_io_pgetevents;
-SYS_io_setup :: __NR_io_setup;
-SYS_io_submit :: __NR_io_submit;
-SYS_io_uring_enter :: __NR_io_uring_enter;
-SYS_io_uring_register :: __NR_io_uring_register;
-SYS_io_uring_setup :: __NR_io_uring_setup;
-SYS_ioctl :: __NR_ioctl;
-
-#if CPU == .X64 {
-    SYS_ioperm :: __NR_ioperm;
-    SYS_iopl :: __NR_iopl;
-}
-
-SYS_ioprio_get :: __NR_ioprio_get;
-SYS_ioprio_set :: __NR_ioprio_set;
-SYS_kcmp :: __NR_kcmp;
-SYS_kexec_file_load :: __NR_kexec_file_load;
-SYS_kexec_load :: __NR_kexec_load;
-SYS_keyctl :: __NR_keyctl;
-SYS_kill :: __NR_kill;
-SYS_landlock_add_rule :: __NR_landlock_add_rule;
-SYS_landlock_create_ruleset :: __NR_landlock_create_ruleset;
-SYS_landlock_restrict_self :: __NR_landlock_restrict_self;
-
-#if CPU == .X64 {
-    SYS_lchown :: __NR_lchown;
-}
-
-SYS_lgetxattr :: __NR_lgetxattr;
-
-#if CPU == .X64 {
-    SYS_link :: __NR_link;
-}
-
-SYS_linkat :: __NR_linkat;
-SYS_listen :: __NR_listen;
-SYS_listmount :: __NR_listmount;
-SYS_listxattr :: __NR_listxattr;
-SYS_llistxattr :: __NR_llistxattr;
-SYS_lookup_dcookie :: __NR_lookup_dcookie;
-SYS_lremovexattr :: __NR_lremovexattr;
-SYS_lseek :: __NR_lseek;
-SYS_lsetxattr :: __NR_lsetxattr;
-SYS_lsm_get_self_attr :: __NR_lsm_get_self_attr;
-SYS_lsm_list_modules :: __NR_lsm_list_modules;
-SYS_lsm_set_self_attr :: __NR_lsm_set_self_attr;
-
-#if CPU == .X64 {
-    SYS_lstat :: __NR_lstat;
-}
-
-SYS_madvise :: __NR_madvise;
-SYS_map_shadow_stack :: __NR_map_shadow_stack;
-SYS_mbind :: __NR_mbind;
-SYS_membarrier :: __NR_membarrier;
-SYS_memfd_create :: __NR_memfd_create;
-SYS_memfd_secret :: __NR_memfd_secret;
-SYS_migrate_pages :: __NR_migrate_pages;
-SYS_mincore :: __NR_mincore;
-
-#if CPU == .X64 {
-    SYS_mkdir :: __NR_mkdir;
-}
-
-SYS_mkdirat :: __NR_mkdirat;
-
-#if CPU == .X64 {
-    SYS_mknod :: __NR_mknod;
-}
-
-SYS_mknodat :: __NR_mknodat;
-SYS_mlock :: __NR_mlock;
-SYS_mlock2 :: __NR_mlock2;
-SYS_mlockall :: __NR_mlockall;
-SYS_mmap :: __NR_mmap;
-
-#if CPU == .X64 {
-    SYS_modify_ldt :: __NR_modify_ldt;
-}
-
-SYS_mount :: __NR_mount;
-SYS_mount_setattr :: __NR_mount_setattr;
-SYS_move_mount :: __NR_move_mount;
-SYS_move_pages :: __NR_move_pages;
-SYS_mprotect :: __NR_mprotect;
-SYS_mq_getsetattr :: __NR_mq_getsetattr;
-SYS_mq_notify :: __NR_mq_notify;
-SYS_mq_open :: __NR_mq_open;
-SYS_mq_timedreceive :: __NR_mq_timedreceive;
-SYS_mq_timedsend :: __NR_mq_timedsend;
-SYS_mq_unlink :: __NR_mq_unlink;
-SYS_mremap :: __NR_mremap;
-SYS_msgctl :: __NR_msgctl;
-SYS_msgget :: __NR_msgget;
-SYS_msgrcv :: __NR_msgrcv;
-SYS_msgsnd :: __NR_msgsnd;
-SYS_msync :: __NR_msync;
-SYS_munlock :: __NR_munlock;
-SYS_munlockall :: __NR_munlockall;
-SYS_munmap :: __NR_munmap;
-SYS_name_to_handle_at :: __NR_name_to_handle_at;
-SYS_nanosleep :: __NR_nanosleep;
-SYS_newfstatat :: __NR_newfstatat;
-SYS_nfsservctl :: __NR_nfsservctl;
-
-#if CPU == .X64 {
-    SYS_open :: __NR_open;
-}
-
-SYS_open_by_handle_at :: __NR_open_by_handle_at;
-SYS_open_tree :: __NR_open_tree;
-SYS_openat :: __NR_openat;
-SYS_openat2 :: __NR_openat2;
-
-#if CPU == .X64 {
-    SYS_pause :: __NR_pause;
-}
-
-SYS_perf_event_open :: __NR_perf_event_open;
-SYS_personality :: __NR_personality;
-SYS_pidfd_getfd :: __NR_pidfd_getfd;
-SYS_pidfd_open :: __NR_pidfd_open;
-SYS_pidfd_send_signal :: __NR_pidfd_send_signal;
-
-#if CPU == .X64 {
-    SYS_pipe :: __NR_pipe;
-}
-
-SYS_pipe2 :: __NR_pipe2;
-SYS_pivot_root :: __NR_pivot_root;
-SYS_pkey_alloc :: __NR_pkey_alloc;
-SYS_pkey_free :: __NR_pkey_free;
-SYS_pkey_mprotect :: __NR_pkey_mprotect;
-
-#if CPU == .X64 {
-    SYS_poll :: __NR_poll;
-}
-
-SYS_ppoll :: __NR_ppoll;
-SYS_prctl :: __NR_prctl;
-SYS_pread64 :: __NR_pread64;
-SYS_preadv :: __NR_preadv;
-SYS_preadv2 :: __NR_preadv2;
-SYS_prlimit64 :: __NR_prlimit64;
-SYS_process_madvise :: __NR_process_madvise;
-SYS_process_mrelease :: __NR_process_mrelease;
-SYS_process_vm_readv :: __NR_process_vm_readv;
-SYS_process_vm_writev :: __NR_process_vm_writev;
-SYS_pselect6 :: __NR_pselect6;
-SYS_ptrace :: __NR_ptrace;
-
-#if CPU == .X64 {
-    SYS_putpmsg :: __NR_putpmsg;
-}
-
-SYS_pwrite64 :: __NR_pwrite64;
-SYS_pwritev :: __NR_pwritev;
-SYS_pwritev2 :: __NR_pwritev2;
-
-#if CPU == .X64 {
-    SYS_query_module :: __NR_query_module;
-}
-
-SYS_quotactl :: __NR_quotactl;
-SYS_quotactl_fd :: __NR_quotactl_fd;
-SYS_read :: __NR_read;
-SYS_readahead :: __NR_readahead;
-
-#if CPU == .X64 {
-    SYS_readlink :: __NR_readlink;
-}
-
-SYS_readlinkat :: __NR_readlinkat;
-SYS_readv :: __NR_readv;
-SYS_reboot :: __NR_reboot;
-SYS_recvfrom :: __NR_recvfrom;
-SYS_recvmmsg :: __NR_recvmmsg;
-SYS_recvmsg :: __NR_recvmsg;
-SYS_remap_file_pages :: __NR_remap_file_pages;
-SYS_removexattr :: __NR_removexattr;
-
-#if CPU == .X64 {
-    SYS_rename :: __NR_rename;
-}
-
-SYS_renameat :: __NR_renameat;
-SYS_renameat2 :: __NR_renameat2;
-SYS_request_key :: __NR_request_key;
-SYS_restart_syscall :: __NR_restart_syscall;
-
-#if CPU == .X64 {
-    SYS_rmdir :: __NR_rmdir;
-}
-
-SYS_rseq :: __NR_rseq;
-SYS_rt_sigaction :: __NR_rt_sigaction;
-SYS_rt_sigpending :: __NR_rt_sigpending;
-SYS_rt_sigprocmask :: __NR_rt_sigprocmask;
-SYS_rt_sigqueueinfo :: __NR_rt_sigqueueinfo;
-SYS_rt_sigreturn :: __NR_rt_sigreturn;
-SYS_rt_sigsuspend :: __NR_rt_sigsuspend;
-SYS_rt_sigtimedwait :: __NR_rt_sigtimedwait;
-SYS_rt_tgsigqueueinfo :: __NR_rt_tgsigqueueinfo;
-SYS_sched_get_priority_max :: __NR_sched_get_priority_max;
-SYS_sched_get_priority_min :: __NR_sched_get_priority_min;
-SYS_sched_getaffinity :: __NR_sched_getaffinity;
-SYS_sched_getattr :: __NR_sched_getattr;
-SYS_sched_getparam :: __NR_sched_getparam;
-SYS_sched_getscheduler :: __NR_sched_getscheduler;
-SYS_sched_rr_get_interval :: __NR_sched_rr_get_interval;
-SYS_sched_setaffinity :: __NR_sched_setaffinity;
-SYS_sched_setattr :: __NR_sched_setattr;
-SYS_sched_setparam :: __NR_sched_setparam;
-SYS_sched_setscheduler :: __NR_sched_setscheduler;
-SYS_sched_yield :: __NR_sched_yield;
-SYS_seccomp :: __NR_seccomp;
-
-#if CPU == .X64 {
-    SYS_security :: __NR_security;
-    SYS_select :: __NR_select;
-}
-
-SYS_semctl :: __NR_semctl;
-SYS_semget :: __NR_semget;
-SYS_semop :: __NR_semop;
-SYS_semtimedop :: __NR_semtimedop;
-SYS_sendfile :: __NR_sendfile;
-SYS_sendmmsg :: __NR_sendmmsg;
-SYS_sendmsg :: __NR_sendmsg;
-SYS_sendto :: __NR_sendto;
-SYS_set_mempolicy :: __NR_set_mempolicy;
-SYS_set_mempolicy_home_node :: __NR_set_mempolicy_home_node;
-SYS_set_robust_list :: __NR_set_robust_list;
-
-#if CPU == .X64 {
-    SYS_set_thread_area :: __NR_set_thread_area;
-}
-
-SYS_set_tid_address :: __NR_set_tid_address;
-SYS_setdomainname :: __NR_setdomainname;
-SYS_setfsgid :: __NR_setfsgid;
-SYS_setfsuid :: __NR_setfsuid;
-SYS_setgid :: __NR_setgid;
-SYS_setgroups :: __NR_setgroups;
-SYS_sethostname :: __NR_sethostname;
-SYS_setitimer :: __NR_setitimer;
-SYS_setns :: __NR_setns;
-SYS_setpgid :: __NR_setpgid;
-SYS_setpriority :: __NR_setpriority;
-SYS_setregid :: __NR_setregid;
-SYS_setresgid :: __NR_setresgid;
-SYS_setresuid :: __NR_setresuid;
-SYS_setreuid :: __NR_setreuid;
-SYS_setrlimit :: __NR_setrlimit;
-SYS_setsid :: __NR_setsid;
-SYS_setsockopt :: __NR_setsockopt;
-SYS_settimeofday :: __NR_settimeofday;
-SYS_setuid :: __NR_setuid;
-SYS_setxattr :: __NR_setxattr;
-SYS_shmat :: __NR_shmat;
-SYS_shmctl :: __NR_shmctl;
-SYS_shmdt :: __NR_shmdt;
-SYS_shmget :: __NR_shmget;
-SYS_shutdown :: __NR_shutdown;
-SYS_sigaltstack :: __NR_sigaltstack;
-
-#if CPU == .X64 {
-    SYS_signalfd :: __NR_signalfd;
-}
-
-SYS_signalfd4 :: __NR_signalfd4;
-SYS_socket :: __NR_socket;
-SYS_socketpair :: __NR_socketpair;
-SYS_splice :: __NR_splice;
-
-#if CPU == .X64 {
-    SYS_stat :: __NR_stat;
-}
-
-SYS_statfs :: __NR_statfs;
-SYS_statmount :: __NR_statmount;
-SYS_statx :: __NR_statx;
-SYS_swapoff :: __NR_swapoff;
-SYS_swapon :: __NR_swapon;
-
-#if CPU == .X64 {
-    SYS_symlink :: __NR_symlink;
-}
-
-SYS_symlinkat :: __NR_symlinkat;
-SYS_sync :: __NR_sync;
-SYS_sync_file_range :: __NR_sync_file_range;
-SYS_syncfs :: __NR_syncfs;
-
-#if CPU == .X64 {
-    SYS_sysfs :: __NR_sysfs;
-} else {
-    SYS_syscalls :: __NR_syscalls;
-}
-
-SYS_sysinfo :: __NR_sysinfo;
-SYS_syslog :: __NR_syslog;
-SYS_tee :: __NR_tee;
-SYS_tgkill :: __NR_tgkill;
-
-#if CPU == .X64 {
-    SYS_time :: __NR_time;
-}
-
-SYS_timer_create :: __NR_timer_create;
-SYS_timer_delete :: __NR_timer_delete;
-SYS_timer_getoverrun :: __NR_timer_getoverrun;
-SYS_timer_gettime :: __NR_timer_gettime;
-SYS_timer_settime :: __NR_timer_settime;
-SYS_timerfd_create :: __NR_timerfd_create;
-SYS_timerfd_gettime :: __NR_timerfd_gettime;
-SYS_timerfd_settime :: __NR_timerfd_settime;
-SYS_times :: __NR_times;
-SYS_tkill :: __NR_tkill;
-SYS_truncate :: __NR_truncate;
-
-#if CPU == .X64 {
-    SYS_tuxcall :: __NR_tuxcall;
-}
-
-SYS_umask :: __NR_umask;
-SYS_umount2 :: __NR_umount2;
-SYS_uname :: __NR_uname;
-
-#if CPU == .X64 {
-    SYS_unlink :: __NR_unlink;
-}
-
-SYS_unlinkat :: __NR_unlinkat;
-SYS_unshare :: __NR_unshare;
-
-#if CPU == .X64 {
-    SYS_uselib :: __NR_uselib;
-}
-
-SYS_userfaultfd :: __NR_userfaultfd;
-
-#if CPU == .X64 {
-    SYS_ustat :: __NR_ustat;
-    SYS_utime :: __NR_utime;
-}
-
-SYS_utimensat :: __NR_utimensat;
-
-#if CPU == .X64 {
-    SYS_utimes :: __NR_utimes;
-    SYS_vfork :: __NR_vfork;
-}
-
-SYS_vhangup :: __NR_vhangup;
-SYS_vmsplice :: __NR_vmsplice;
-
-#if CPU == .X64 {
-    SYS_vserver :: __NR_vserver;
-}
-
-SYS_wait4 :: __NR_wait4;
-SYS_waitid :: __NR_waitid;
-SYS_write :: __NR_write;
-SYS_writev :: __NR_writev;
 fpos_t :: s64;
 fpos64_t :: s64;
 FILE :: __sFILE;
@@ -2161,120 +1045,6 @@ posix_fallocate :: (__fd: s32, __offset: s64, __length: s64) -> s32 #c_call #for
 // See [posix_fallocate].
 posix_fallocate64 :: (__fd: s32, __offset: s64, __length: s64) -> s32 #c_call #foreign libc;
 
-#if CPU == .X64 {
-    stat_t :: struct {
-        st_dev: dev_t #align 8;
-        st_ino: ino_t;
-        st_nlink: u64;
-        st_mode: mode_t;
-        st_uid: uid_t;
-        st_gid: gid_t;
-        __pad0: u32;
-        st_rdev: dev_t;
-        st_size: s64;
-        st_blksize: s64;
-        st_blocks: s64;
-        st_atim: timespec;
-        st_mtim: timespec;
-        st_ctim: timespec;
-        __pad3: [3] s64;
-        #overlay (st_atim) st_atime: timespec;
-        #overlay (st_mtim) st_mtime: timespec;
-        #overlay (st_ctim) st_ctime: timespec;
-        #overlay (st_atim.tv_nsec) st_atimensec: s64;
-        #overlay (st_mtim.tv_nsec) st_mtimensec: s64;
-        #overlay (st_ctim.tv_nsec) st_ctimensec: s64;
-        #overlay (st_atim.tv_nsec) st_atime_nsec: s64;
-        #overlay (st_mtim.tv_nsec) st_mtime_nsec: s64;
-        #overlay (st_ctim.tv_nsec) st_ctime_nsec: s64;
-    }
-
-    stat64_t :: struct {
-        st_dev: dev_t #align 8;
-        st_ino: ino_t;
-        st_nlink: u64;
-        st_mode: mode_t;
-        st_uid: uid_t;
-        st_gid: gid_t;
-        __pad0: u32;
-        st_rdev: dev_t;
-        st_size: s64;
-        st_blksize: s64;
-        st_blocks: s64;
-        st_atim: timespec;
-        st_mtim: timespec;
-        st_ctim: timespec;
-        __pad3: [3] s64;
-        #overlay (st_atim) st_atime: timespec;
-        #overlay (st_mtim) st_mtime: timespec;
-        #overlay (st_ctim) st_ctime: timespec;
-        #overlay (st_atim.tv_nsec) st_atimensec: s64;
-        #overlay (st_mtim.tv_nsec) st_mtimensec: s64;
-        #overlay (st_ctim.tv_nsec) st_ctimensec: s64;
-        #overlay (st_atim.tv_nsec) st_atime_nsec: s64;
-        #overlay (st_mtim.tv_nsec) st_mtime_nsec: s64;
-        #overlay (st_ctim.tv_nsec) st_ctime_nsec: s64;
-    }
-} else {
-    stat_t :: struct {
-        st_dev: dev_t #align 8;
-        st_ino: ino_t;
-        st_mode: mode_t;
-        st_nlink: nlink_t;
-        st_uid: uid_t;
-        st_gid: gid_t;
-        st_rdev: dev_t;
-        __pad1: u64;
-        st_size: s64;
-        st_blksize: s32;
-        __pad2: s32;
-        st_blocks: s64;
-        st_atim: timespec;
-        st_mtim: timespec;
-        st_ctim: timespec;
-        __unused4: u32;
-        __unused5: u32;
-        #overlay (st_atim) st_atime: timespec;
-        #overlay (st_mtim) st_mtime: timespec;
-        #overlay (st_ctim) st_ctime: timespec;
-        #overlay (st_atim.tv_nsec) st_atimensec: s64;
-        #overlay (st_mtim.tv_nsec) st_mtimensec: s64;
-        #overlay (st_ctim.tv_nsec) st_ctimensec: s64;
-        #overlay (st_atim.tv_nsec) st_atime_nsec: s64;
-        #overlay (st_mtim.tv_nsec) st_mtime_nsec: s64;
-        #overlay (st_ctim.tv_nsec) st_ctime_nsec: s64;
-    }
-
-    stat64_t :: struct {
-        st_dev: dev_t #align 8;
-        st_ino: ino_t;
-        st_mode: mode_t;
-        st_nlink: nlink_t;
-        st_uid: uid_t;
-        st_gid: gid_t;
-        st_rdev: dev_t;
-        __pad1: u64;
-        st_size: s64;
-        st_blksize: s32;
-        __pad2: s32;
-        st_blocks: s64;
-        st_atim: timespec;
-        st_mtim: timespec;
-        st_ctim: timespec;
-        __unused4: u32;
-        __unused5: u32;
-        #overlay (st_atim) st_atime: timespec;
-        #overlay (st_mtim) st_mtime: timespec;
-        #overlay (st_ctim) st_ctime: timespec;
-        #overlay (st_atim.tv_nsec) st_atimensec: s64;
-        #overlay (st_mtim.tv_nsec) st_mtimensec: s64;
-        #overlay (st_ctim.tv_nsec) st_ctimensec: s64;
-        #overlay (st_atim.tv_nsec) st_atime_nsec: s64;
-        #overlay (st_mtim.tv_nsec) st_mtime_nsec: s64;
-        #overlay (st_ctim.tv_nsec) st_ctime_nsec: s64;
-    }
-}
-
 chmod :: (__path: *u8, __mode: mode_t) -> s32 #c_call #foreign libc;
 fchmod :: (__fd: s32, __mode: mode_t) -> s32 #c_call #foreign libc;
 mkdir :: (__path: *u8, __mode: mode_t) -> s32 #c_call #foreign libc;
@@ -2490,49 +1260,53 @@ DT :: enum u8 {
 
 #if CPU == .X64 {
     #assert(size_of(stat_t) == 144);
-} else {
-    #assert(size_of(stat_t) == 128);
-}
-
-#assert(align_of(stat_t) == 8);
-#assert(offset_of(stat_t, "st_dev") == 0);
-#assert(offset_of(stat_t, "st_ino") == 8);
-
-#if CPU == .X64 {
     #assert(offset_of(stat_t, "st_nlink") == 16);
     #assert(offset_of(stat_t, "st_mode") == 24);
     #assert(offset_of(stat_t, "st_uid") == 28);
     #assert(offset_of(stat_t, "st_gid") == 32);
     #assert(offset_of(stat_t, "__pad0") == 36);
     #assert(offset_of(stat_t, "st_rdev") == 40);
+    #assert(offset_of(stat_t, "__pad3") == 120);
+    #assert(size_of(stat64_t) == 144);
+    #assert(offset_of(stat64_t, "st_nlink") == 16);
+    #assert(offset_of(stat64_t, "st_mode") == 24);
+    #assert(offset_of(stat64_t, "st_uid") == 28);
+    #assert(offset_of(stat64_t, "st_gid") == 32);
+    #assert(offset_of(stat64_t, "__pad0") == 36);
+    #assert(offset_of(stat64_t, "st_rdev") == 40);
+    #assert(offset_of(stat64_t, "__pad3") == 120);
 } else {
-    #assert(offset_of(stat_t, "st_mode") == 16);
+    #assert(size_of(stat_t) == 128);
     #assert(offset_of(stat_t, "st_nlink") == 20);
+    #assert(offset_of(stat_t, "st_mode") == 16);
     #assert(offset_of(stat_t, "st_uid") == 24);
     #assert(offset_of(stat_t, "st_gid") == 28);
     #assert(offset_of(stat_t, "st_rdev") == 32);
     #assert(offset_of(stat_t, "__pad1") == 40);
+    #assert(offset_of(stat_t, "__pad2") == 60);
+    #assert(offset_of(stat_t, "__unused4") == 120);
+    #assert(offset_of(stat_t, "__unused5") == 124);
+    #assert(size_of(stat64_t) == 128);
+    #assert(offset_of(stat64_t, "st_nlink") == 20);
+    #assert(offset_of(stat64_t, "st_mode") == 16);
+    #assert(offset_of(stat64_t, "st_uid") == 24);
+    #assert(offset_of(stat64_t, "st_gid") == 28);
+    #assert(offset_of(stat64_t, "st_rdev") == 32);
+    #assert(offset_of(stat64_t, "__pad1") == 40);
+    #assert(offset_of(stat64_t, "__pad2") == 60);
+    #assert(offset_of(stat64_t, "__unused4") == 120);
+    #assert(offset_of(stat64_t, "__unused5") == 124);
 }
 
+#assert(align_of(stat_t) == 8);
+#assert(offset_of(stat_t, "st_dev") == 0);
+#assert(offset_of(stat_t, "st_ino") == 8);
 #assert(offset_of(stat_t, "st_size") == 48);
 #assert(offset_of(stat_t, "st_blksize") == 56);
-
-#if !(CPU == .X64) {
-    #assert(offset_of(stat_t, "__pad2") == 60);
-}
-
 #assert(offset_of(stat_t, "st_blocks") == 64);
 #assert(offset_of(stat_t, "st_atim") == 72);
 #assert(offset_of(stat_t, "st_mtim") == 88);
 #assert(offset_of(stat_t, "st_ctim") == 104);
-
-#if CPU == .X64 {
-    #assert(offset_of(stat_t, "__pad3") == 120);
-} else {
-    #assert(offset_of(stat_t, "__unused4") == 120);
-    #assert(offset_of(stat_t, "__unused5") == 124);
-}
-
 #assert(offset_of(stat_t, "st_atime") == 72);
 #assert(offset_of(stat_t, "st_mtime") == 88);
 #assert(offset_of(stat_t, "st_ctime") == 104);
@@ -2542,52 +1316,15 @@ DT :: enum u8 {
 #assert(offset_of(stat_t, "st_atime_nsec") == 80);
 #assert(offset_of(stat_t, "st_mtime_nsec") == 96);
 #assert(offset_of(stat_t, "st_ctime_nsec") == 112);
-
-#if CPU == .X64 {
-    #assert(size_of(stat64_t) == 144);
-} else {
-    #assert(size_of(stat64_t) == 128);
-}
-
 #assert(align_of(stat64_t) == 8);
 #assert(offset_of(stat64_t, "st_dev") == 0);
 #assert(offset_of(stat64_t, "st_ino") == 8);
-
-#if CPU == .X64 {
-    #assert(offset_of(stat64_t, "st_nlink") == 16);
-    #assert(offset_of(stat64_t, "st_mode") == 24);
-    #assert(offset_of(stat64_t, "st_uid") == 28);
-    #assert(offset_of(stat64_t, "st_gid") == 32);
-    #assert(offset_of(stat64_t, "__pad0") == 36);
-    #assert(offset_of(stat64_t, "st_rdev") == 40);
-} else {
-    #assert(offset_of(stat64_t, "st_mode") == 16);
-    #assert(offset_of(stat64_t, "st_nlink") == 20);
-    #assert(offset_of(stat64_t, "st_uid") == 24);
-    #assert(offset_of(stat64_t, "st_gid") == 28);
-    #assert(offset_of(stat64_t, "st_rdev") == 32);
-    #assert(offset_of(stat64_t, "__pad1") == 40);
-}
-
 #assert(offset_of(stat64_t, "st_size") == 48);
 #assert(offset_of(stat64_t, "st_blksize") == 56);
-
-#if !(CPU == .X64) {
-    #assert(offset_of(stat64_t, "__pad2") == 60);
-}
-
 #assert(offset_of(stat64_t, "st_blocks") == 64);
 #assert(offset_of(stat64_t, "st_atim") == 72);
 #assert(offset_of(stat64_t, "st_mtim") == 88);
 #assert(offset_of(stat64_t, "st_ctim") == 104);
-
-#if CPU == .X64 {
-    #assert(offset_of(stat64_t, "__pad3") == 120);
-} else {
-    #assert(offset_of(stat64_t, "__unused4") == 120);
-    #assert(offset_of(stat64_t, "__unused5") == 124);
-}
-
 #assert(offset_of(stat64_t, "st_atime") == 72);
 #assert(offset_of(stat64_t, "st_mtime") == 88);
 #assert(offset_of(stat64_t, "st_ctime") == 104);

@@ -9,7 +9,7 @@ mod doc {
 
     fn tools() -> Option<(PathBuf, PathBuf)> {
         let jacket = PathBuf::from(env!("CARGO_BIN_EXE_jacket"));
-        let jaic = toolchain::jaic_beside(&jacket)?;
+        let jaic = toolchain::paired_jaic(&jacket);
 
         Some((jacket, jaic))
     }

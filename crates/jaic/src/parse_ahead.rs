@@ -414,6 +414,7 @@ mod imp {
             Some(crate::parser::PlatformTarget {
                 os: crate::target::os_member(self.os),
                 cpu: crate::target::cpu_member(self.cpu),
+                architecture: self.architecture,
             })
         }
 

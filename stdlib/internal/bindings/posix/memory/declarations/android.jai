@@ -125,6 +125,9 @@ MFD_HUGE_16GB :: cast(u32) (0x88000000);
     MAP_32BIT :: 0x40;
     MAP_ABOVE4G :: 0x80;
     SHADOW_STACK_SET_TOKEN :: 1 << 0x0;
+} else {
+    PROT_BTI :: 0x10;
+    PROT_MTE :: 0x20;
 }
 
 PROT_READ :: 0x1;
@@ -185,12 +188,6 @@ MAP_NORESERVE :: 0x4000;
 MCL_CURRENT :: 1;
 MCL_FUTURE :: 2;
 MCL_ONFAULT :: 4;
-
-#if !(CPU == .X64) {
-    PROT_BTI :: 0x10;
-    PROT_MTE :: 0x20;
-}
-
 MREMAP_MAYMOVE :: 1;
 MREMAP_FIXED :: 2;
 MREMAP_DONTUNMAP :: 4;

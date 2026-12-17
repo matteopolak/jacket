@@ -227,31 +227,6 @@ FP_NORMAL :: 0x04;
 FP_SUBNORMAL :: 0x08;
 FP_ZERO :: 0x10;
 
-#if !(CPU == .X64) {
-    FP_FAST_FMA :: 1;
-    FP_FAST_FMAF :: 1;
-}
-
-FP_ILOGB0 :: -S32_MAX;
-FP_ILOGBNAN :: S32_MAX;
-MATH_ERRNO :: 1;
-MATH_ERREXCEPT :: 2;
-math_errhandling :: MATH_ERREXCEPT;
-M_E :: 2.7182818284590452354; // e
-M_LOG2E :: 1.4426950408889634074; // log 2e
-M_LOG10E :: 0.43429448190325182765; // log 10e
-M_LN2 :: 0.69314718055994530942; // log e2
-M_LN10 :: 2.30258509299404568402; // log e10
-M_PI :: 3.14159265358979323846; // pi
-M_PI_2 :: 1.57079632679489661923; // pi/2
-M_PI_4 :: 0.78539816339744830962; // pi/4
-M_1_PI :: 0.31830988618379067154; // 1/pi
-M_2_PI :: 0.63661977236758134308; // 2/pi
-M_2_SQRTPI :: 1.12837916709551257390; // 2/sqrt(pi)
-M_SQRT2 :: 1.41421356237309504880; // sqrt(2)
-M_SQRT1_2 :: 0.70710678118654752440; // 1/sqrt(2)
-MAXFLOAT :: cast(float32) 3.40282346638528860e+38;
-
 #if CPU == .X64 {
     // Each symbol representing a floating point exception expands to an integer constant expression
     // with values, such that bitwise-inclusive ORs of _all combinations_ of the constants result in
@@ -275,22 +250,176 @@ MAXFLOAT :: cast(float32) 3.40282346638528860e+38;
     FE_DOWNWARD :: 0x400;
     FE_UPWARD :: 0x800;
     FE_TOWARDZERO :: 0xc00;
+    fwprintf :: (__fp: *FILE, __fmt: *s32, varargs_0: ..Any) -> s32 #c_call #foreign libc;
+    fwscanf :: (__fp: *FILE, __fmt: *s32, varargs_0: ..Any) -> s32 #c_call #foreign libc;
+    fgetws :: (__buf: *s32, __size: s32, __fp: *FILE) -> *s32 #c_call #foreign libc;
+    fputwc :: (__wc: s32, __fp: *FILE) -> wint_t #c_call #foreign libc;
+    fputws :: (__s: *s32, __fp: *FILE) -> s32 #c_call #foreign libc;
+    mbrtowc :: (__buf: *s32, __s: *u8, __n: u64, __ps: *mbstate_t) -> u64 #c_call #foreign libc;
+    mbsrtowcs :: (__dst: *s32, __src: **u8, __dst_n: u64, __ps: *mbstate_t) -> u64 #c_call #foreign libc;
+    mbsnrtowcs :: (__dst: *s32, __src: **u8, __src_n: u64, __dst_n: u64, __ps: *mbstate_t) -> u64 #c_call #foreign libc;
+    putwc :: (__wc: s32, __fp: *FILE) -> wint_t #c_call #foreign libc;
+    putwchar :: (__wc: s32) -> wint_t #c_call #foreign libc;
+    swprintf :: (__buf: *s32, __n: u64, __fmt: *s32, varargs_0: ..Any) -> s32 #c_call #foreign libc;
+    swscanf :: (__s: *s32, __fmt: *s32, varargs_0: ..Any) -> s32 #c_call #foreign libc;
+    wcpcpy :: (__dst: *s32, __src: *s32) -> *s32 #c_call #foreign libc;
+    wcpncpy :: (__dst: *s32, __src: *s32, __n: u64) -> *s32 #c_call #foreign libc;
+    wcrtomb :: (__buf: *u8, __wc: s32, __ps: *mbstate_t) -> u64 #c_call #foreign libc;
+    wcscasecmp :: (__lhs: *s32, __rhs: *s32) -> s32 #c_call #foreign libc;
+    wcscat :: (__dst: *s32, __src: *s32) -> *s32 #c_call #foreign libc;
+    wcschr :: (__s: *s32, __wc: s32) -> *s32 #c_call #foreign libc;
+    wcscmp :: (__lhs: *s32, __rhs: *s32) -> s32 #c_call #foreign libc;
+    wcscoll :: (__lhs: *s32, __rhs: *s32) -> s32 #c_call #foreign libc;
+    wcscpy :: (__dst: *s32, __src: *s32) -> *s32 #c_call #foreign libc;
+    wcscspn :: (__s: *s32, __accept: *s32) -> u64 #c_call #foreign libc;
+    wcsftime :: (__buf: *s32, __n: u64, __fmt: *s32, __tm: *tm) -> u64 #c_call #foreign libc;
+    wcslen :: (__s: *s32) -> u64 #c_call #foreign libc;
+    wcsncasecmp :: (__lhs: *s32, __rhs: *s32, __n: u64) -> s32 #c_call #foreign libc;
+    wcsncat :: (__dst: *s32, __src: *s32, __n: u64) -> *s32 #c_call #foreign libc;
+    wcsncmp :: (__lhs: *s32, __rhs: *s32, __n: u64) -> s32 #c_call #foreign libc;
+    wcsncpy :: (__dst: *s32, __src: *s32, __n: u64) -> *s32 #c_call #foreign libc;
+    wcsnrtombs :: (__dst: *u8, __src: **s32, __src_n: u64, __dst_n: u64, __ps: *mbstate_t) -> u64 #c_call #foreign libc;
+    wcspbrk :: (__s: *s32, __accept: *s32) -> *s32 #c_call #foreign libc;
+    wcsrchr :: (__s: *s32, __wc: s32) -> *s32 #c_call #foreign libc;
+    wcsrtombs :: (__dst: *u8, __src: **s32, __dst_n: u64, __ps: *mbstate_t) -> u64 #c_call #foreign libc;
+    wcsspn :: (__s: *s32, __accept: *s32) -> u64 #c_call #foreign libc;
+    wcsstr :: (__haystack: *s32, __needle: *s32) -> *s32 #c_call #foreign libc;
+    wcstod :: (__s: *s32, __end_ptr: **s32) -> float64 #c_call #foreign libc;
+    wcstof :: (__s: *s32, __end_ptr: **s32) -> float32 #c_call #foreign libc;
+    wcstok :: (__s: *s32, __delimiter: *s32, __ptr: **s32) -> *s32 #c_call #foreign libc;
+    wcstol :: (__s: *s32, __end_ptr: **s32, __base: s32) -> s64 #c_call #foreign libc;
+    wcstoll :: (__s: *s32, __end_ptr: **s32, __base: s32) -> s64 #c_call #foreign libc;
+    wcstoul :: (__s: *s32, __end_ptr: **s32, __base: s32) -> u64 #c_call #foreign libc;
+    wcstoull :: (__s: *s32, __end_ptr: **s32, __base: s32) -> u64 #c_call #foreign libc;
+    wcswidth :: (__s: *s32, __n: u64) -> s32 #c_call #foreign libc;
+    wcsxfrm :: (__dst: *s32, __src: *s32, __n: u64) -> u64 #c_call #foreign libc;
+    wcwidth :: (__wc: s32) -> s32 #c_call #foreign libc;
+    wmemchr :: (__src: *s32, __wc: s32, __n: u64) -> *s32 #c_call #foreign libc;
+    wmemcmp :: (__lhs: *s32, __rhs: *s32, __n: u64) -> s32 #c_call #foreign libc;
+    wmemcpy :: (__dst: *s32, __src: *s32, __n: u64) -> *s32 #c_call #foreign libc;
+    wmemmove :: (__dst: *s32, __src: *s32, __n: u64) -> *s32 #c_call #foreign libc;
+    wmemset :: (__dst: *s32, __wc: s32, __n: u64) -> *s32 #c_call #foreign libc;
+    wprintf :: (__fmt: *s32, varargs_0: ..Any) -> s32 #c_call #foreign libc;
+    wscanf :: (__fmt: *s32, varargs_0: ..Any) -> s32 #c_call #foreign libc;
+    wcstoll_l :: (__s: *s32, __end_ptr: **s32, __base: s32, __l: locale_t) -> s64 #c_call #foreign libc;
+    wcstoull_l :: (__s: *s32, __end_ptr: **s32, __base: s32, __l: locale_t) -> u64 #c_call #foreign libc;
+    wcscoll_l :: (__lhs: *s32, __rhs: *s32, __l: locale_t) -> s32 #c_call #foreign libc;
+    wcsxfrm_l :: (__dst: *s32, __src: *s32, __n: u64, __l: locale_t) -> u64 #c_call #foreign libc;
+    wcslcat :: (__dst: *s32, __src: *s32, __n: u64) -> u64 #c_call #foreign libc;
+    wcslcpy :: (__dst: *s32, __src: *s32, __n: u64) -> u64 #c_call #foreign libc;
+    wcsdup :: (__s: *s32) -> *s32 #c_call #foreign libc;
+    wcsnlen :: (__s: *s32, __n: u64) -> u64 #c_call #foreign libc;
+
+    fenv_t :: struct {
+        __x87: struct {
+            __control: u32 #align 4;
+            __status: u32;
+            __tag: u32;
+            __others: [4] u32;
+        } #align 4;
+        __mxcsr: u32;
+    }
 } else {
+    FP_FAST_FMA :: 1;
+    FP_FAST_FMAF :: 1;
     // Exception flags.
     FE_INVALID :: 0x01;
+    FE_DENORMAL :: 0x80;
     FE_DIVBYZERO :: 0x02;
     FE_OVERFLOW :: 0x04;
     FE_UNDERFLOW :: 0x08;
     FE_INEXACT :: 0x10;
-    FE_DENORMAL :: 0x80;
     FE_ALL_EXCEPT :: FE_DIVBYZERO | FE_INEXACT | FE_INVALID | FE_OVERFLOW | FE_UNDERFLOW | FE_DENORMAL;
     // Rounding modes.
     FE_TONEAREST :: 0x0;
-    FE_UPWARD :: 0x1;
     FE_DOWNWARD :: 0x2;
+    FE_UPWARD :: 0x1;
     FE_TOWARDZERO :: 0x3;
+    fwprintf :: (__fp: *FILE, __fmt: *u32, varargs_0: ..Any) -> s32 #c_call #foreign libc;
+    fwscanf :: (__fp: *FILE, __fmt: *u32, varargs_0: ..Any) -> s32 #c_call #foreign libc;
+    fgetws :: (__buf: *u32, __size: s32, __fp: *FILE) -> *u32 #c_call #foreign libc;
+    fputwc :: (__wc: u32, __fp: *FILE) -> wint_t #c_call #foreign libc;
+    fputws :: (__s: *u32, __fp: *FILE) -> s32 #c_call #foreign libc;
+    mbrtowc :: (__buf: *u32, __s: *u8, __n: u64, __ps: *mbstate_t) -> u64 #c_call #foreign libc;
+    mbsrtowcs :: (__dst: *u32, __src: **u8, __dst_n: u64, __ps: *mbstate_t) -> u64 #c_call #foreign libc;
+    mbsnrtowcs :: (__dst: *u32, __src: **u8, __src_n: u64, __dst_n: u64, __ps: *mbstate_t) -> u64 #c_call #foreign libc;
+    putwc :: (__wc: u32, __fp: *FILE) -> wint_t #c_call #foreign libc;
+    putwchar :: (__wc: u32) -> wint_t #c_call #foreign libc;
+    swprintf :: (__buf: *u32, __n: u64, __fmt: *u32, varargs_0: ..Any) -> s32 #c_call #foreign libc;
+    swscanf :: (__s: *u32, __fmt: *u32, varargs_0: ..Any) -> s32 #c_call #foreign libc;
+    wcpcpy :: (__dst: *u32, __src: *u32) -> *u32 #c_call #foreign libc;
+    wcpncpy :: (__dst: *u32, __src: *u32, __n: u64) -> *u32 #c_call #foreign libc;
+    wcrtomb :: (__buf: *u8, __wc: u32, __ps: *mbstate_t) -> u64 #c_call #foreign libc;
+    wcscasecmp :: (__lhs: *u32, __rhs: *u32) -> s32 #c_call #foreign libc;
+    wcscat :: (__dst: *u32, __src: *u32) -> *u32 #c_call #foreign libc;
+    wcschr :: (__s: *u32, __wc: u32) -> *u32 #c_call #foreign libc;
+    wcscmp :: (__lhs: *u32, __rhs: *u32) -> s32 #c_call #foreign libc;
+    wcscoll :: (__lhs: *u32, __rhs: *u32) -> s32 #c_call #foreign libc;
+    wcscpy :: (__dst: *u32, __src: *u32) -> *u32 #c_call #foreign libc;
+    wcscspn :: (__s: *u32, __accept: *u32) -> u64 #c_call #foreign libc;
+    wcsftime :: (__buf: *u32, __n: u64, __fmt: *u32, __tm: *tm) -> u64 #c_call #foreign libc;
+    wcslen :: (__s: *u32) -> u64 #c_call #foreign libc;
+    wcsncasecmp :: (__lhs: *u32, __rhs: *u32, __n: u64) -> s32 #c_call #foreign libc;
+    wcsncat :: (__dst: *u32, __src: *u32, __n: u64) -> *u32 #c_call #foreign libc;
+    wcsncmp :: (__lhs: *u32, __rhs: *u32, __n: u64) -> s32 #c_call #foreign libc;
+    wcsncpy :: (__dst: *u32, __src: *u32, __n: u64) -> *u32 #c_call #foreign libc;
+    wcsnrtombs :: (__dst: *u8, __src: **u32, __src_n: u64, __dst_n: u64, __ps: *mbstate_t) -> u64 #c_call #foreign libc;
+    wcspbrk :: (__s: *u32, __accept: *u32) -> *u32 #c_call #foreign libc;
+    wcsrchr :: (__s: *u32, __wc: u32) -> *u32 #c_call #foreign libc;
+    wcsrtombs :: (__dst: *u8, __src: **u32, __dst_n: u64, __ps: *mbstate_t) -> u64 #c_call #foreign libc;
+    wcsspn :: (__s: *u32, __accept: *u32) -> u64 #c_call #foreign libc;
+    wcsstr :: (__haystack: *u32, __needle: *u32) -> *u32 #c_call #foreign libc;
+    wcstod :: (__s: *u32, __end_ptr: **u32) -> float64 #c_call #foreign libc;
+    wcstof :: (__s: *u32, __end_ptr: **u32) -> float32 #c_call #foreign libc;
+    wcstok :: (__s: *u32, __delimiter: *u32, __ptr: **u32) -> *u32 #c_call #foreign libc;
+    wcstol :: (__s: *u32, __end_ptr: **u32, __base: s32) -> s64 #c_call #foreign libc;
+    wcstoll :: (__s: *u32, __end_ptr: **u32, __base: s32) -> s64 #c_call #foreign libc;
+    wcstoul :: (__s: *u32, __end_ptr: **u32, __base: s32) -> u64 #c_call #foreign libc;
+    wcstoull :: (__s: *u32, __end_ptr: **u32, __base: s32) -> u64 #c_call #foreign libc;
+    wcswidth :: (__s: *u32, __n: u64) -> s32 #c_call #foreign libc;
+    wcsxfrm :: (__dst: *u32, __src: *u32, __n: u64) -> u64 #c_call #foreign libc;
+    wcwidth :: (__wc: u32) -> s32 #c_call #foreign libc;
+    wmemchr :: (__src: *u32, __wc: u32, __n: u64) -> *u32 #c_call #foreign libc;
+    wmemcmp :: (__lhs: *u32, __rhs: *u32, __n: u64) -> s32 #c_call #foreign libc;
+    wmemcpy :: (__dst: *u32, __src: *u32, __n: u64) -> *u32 #c_call #foreign libc;
+    wmemmove :: (__dst: *u32, __src: *u32, __n: u64) -> *u32 #c_call #foreign libc;
+    wmemset :: (__dst: *u32, __wc: u32, __n: u64) -> *u32 #c_call #foreign libc;
+    wprintf :: (__fmt: *u32, varargs_0: ..Any) -> s32 #c_call #foreign libc;
+    wscanf :: (__fmt: *u32, varargs_0: ..Any) -> s32 #c_call #foreign libc;
+    wcstoll_l :: (__s: *u32, __end_ptr: **u32, __base: s32, __l: locale_t) -> s64 #c_call #foreign libc;
+    wcstoull_l :: (__s: *u32, __end_ptr: **u32, __base: s32, __l: locale_t) -> u64 #c_call #foreign libc;
+    wcscoll_l :: (__lhs: *u32, __rhs: *u32, __l: locale_t) -> s32 #c_call #foreign libc;
+    wcsxfrm_l :: (__dst: *u32, __src: *u32, __n: u64, __l: locale_t) -> u64 #c_call #foreign libc;
+    wcslcat :: (__dst: *u32, __src: *u32, __n: u64) -> u64 #c_call #foreign libc;
+    wcslcpy :: (__dst: *u32, __src: *u32, __n: u64) -> u64 #c_call #foreign libc;
+    wcsdup :: (__s: *u32) -> *u32 #c_call #foreign libc;
+    wcsnlen :: (__s: *u32, __n: u64) -> u64 #c_call #foreign libc;
+
+    fenv_t :: struct {
+        __control: u32 #align 4;
+        __status: u32;
+    }
 }
 
+FP_ILOGB0 :: -S32_MAX;
+FP_ILOGBNAN :: S32_MAX;
+MATH_ERRNO :: 1;
+MATH_ERREXCEPT :: 2;
+math_errhandling :: MATH_ERREXCEPT;
+M_E :: 2.7182818284590452354; // e
+M_LOG2E :: 1.4426950408889634074; // log 2e
+M_LOG10E :: 0.43429448190325182765; // log 10e
+M_LN2 :: 0.69314718055994530942; // log e2
+M_LN10 :: 2.30258509299404568402; // log e10
+M_PI :: 3.14159265358979323846; // pi
+M_PI_2 :: 1.57079632679489661923; // pi/2
+M_PI_4 :: 0.78539816339744830962; // pi/4
+M_1_PI :: 0.31830988618379067154; // 1/pi
+M_2_PI :: 0.63661977236758134308; // 2/pi
+M_2_SQRTPI :: 1.12837916709551257390; // 2/sqrt(pi)
+M_SQRT2 :: 1.41421356237309504880; // sqrt(2)
+M_SQRT1_2 :: 0.70710678118654752440; // 1/sqrt(2)
+MAXFLOAT :: cast(float32) 3.40282346638528860e+38;
 // A `has_arg` value for `struct option`.
 no_argument :: 0x0;
 // A `has_arg` value for `struct option`.
@@ -413,157 +542,14 @@ wctrans_t :: *void;
 towctrans :: (__wc: wint_t, __transform: wctrans_t) -> wint_t #c_call #foreign libc;
 wctrans :: (__name: *u8) -> wctrans_t #c_call #foreign libc;
 btowc :: (__ch: s32) -> wint_t #c_call #foreign libc;
-
-#if CPU == .X64 {
-    fwprintf :: (__fp: *FILE, __fmt: *s32, varargs_0: ..Any) -> s32 #c_call #foreign libc;
-    fwscanf :: (__fp: *FILE, __fmt: *s32, varargs_0: ..Any) -> s32 #c_call #foreign libc;
-} else {
-    fwprintf :: (__fp: *FILE, __fmt: *u32, varargs_0: ..Any) -> s32 #c_call #foreign libc;
-    fwscanf :: (__fp: *FILE, __fmt: *u32, varargs_0: ..Any) -> s32 #c_call #foreign libc;
-}
-
 fgetwc :: (__fp: *FILE) -> wint_t #c_call #foreign libc;
-
-#if CPU == .X64 {
-    fgetws :: (__buf: *s32, __size: s32, __fp: *FILE) -> *s32 #c_call #foreign libc;
-    fputwc :: (__wc: s32, __fp: *FILE) -> wint_t #c_call #foreign libc;
-    fputws :: (__s: *s32, __fp: *FILE) -> s32 #c_call #foreign libc;
-} else {
-    fgetws :: (__buf: *u32, __size: s32, __fp: *FILE) -> *u32 #c_call #foreign libc;
-    fputwc :: (__wc: u32, __fp: *FILE) -> wint_t #c_call #foreign libc;
-    fputws :: (__s: *u32, __fp: *FILE) -> s32 #c_call #foreign libc;
-}
-
 fwide :: (__fp: *FILE, __mode: s32) -> s32 #c_call #foreign libc;
 getwc :: (__fp: *FILE) -> wint_t #c_call #foreign libc;
 getwchar :: () -> wint_t #c_call #foreign libc;
 mbsinit :: (__ps: *mbstate_t) -> s32 #c_call #foreign libc;
 mbrlen :: (__s: *u8, __n: u64, __ps: *mbstate_t) -> u64 #c_call #foreign libc;
-
-#if CPU == .X64 {
-    mbrtowc :: (__buf: *s32, __s: *u8, __n: u64, __ps: *mbstate_t) -> u64 #c_call #foreign libc;
-    mbsrtowcs :: (__dst: *s32, __src: **u8, __dst_n: u64, __ps: *mbstate_t) -> u64 #c_call #foreign libc;
-    mbsnrtowcs :: (__dst: *s32, __src: **u8, __src_n: u64, __dst_n: u64, __ps: *mbstate_t) -> u64 #c_call #foreign libc;
-    putwc :: (__wc: s32, __fp: *FILE) -> wint_t #c_call #foreign libc;
-    putwchar :: (__wc: s32) -> wint_t #c_call #foreign libc;
-    swprintf :: (__buf: *s32, __n: u64, __fmt: *s32, varargs_0: ..Any) -> s32 #c_call #foreign libc;
-    swscanf :: (__s: *s32, __fmt: *s32, varargs_0: ..Any) -> s32 #c_call #foreign libc;
-} else {
-    mbrtowc :: (__buf: *u32, __s: *u8, __n: u64, __ps: *mbstate_t) -> u64 #c_call #foreign libc;
-    mbsrtowcs :: (__dst: *u32, __src: **u8, __dst_n: u64, __ps: *mbstate_t) -> u64 #c_call #foreign libc;
-    mbsnrtowcs :: (__dst: *u32, __src: **u8, __src_n: u64, __dst_n: u64, __ps: *mbstate_t) -> u64 #c_call #foreign libc;
-    putwc :: (__wc: u32, __fp: *FILE) -> wint_t #c_call #foreign libc;
-    putwchar :: (__wc: u32) -> wint_t #c_call #foreign libc;
-    swprintf :: (__buf: *u32, __n: u64, __fmt: *u32, varargs_0: ..Any) -> s32 #c_call #foreign libc;
-    swscanf :: (__s: *u32, __fmt: *u32, varargs_0: ..Any) -> s32 #c_call #foreign libc;
-}
-
 ungetwc :: (__wc: wint_t, __fp: *FILE) -> wint_t #c_call #foreign libc;
-
-#if CPU == .X64 {
-    wcpcpy :: (__dst: *s32, __src: *s32) -> *s32 #c_call #foreign libc;
-    wcpncpy :: (__dst: *s32, __src: *s32, __n: u64) -> *s32 #c_call #foreign libc;
-    wcrtomb :: (__buf: *u8, __wc: s32, __ps: *mbstate_t) -> u64 #c_call #foreign libc;
-    wcscasecmp :: (__lhs: *s32, __rhs: *s32) -> s32 #c_call #foreign libc;
-    wcscat :: (__dst: *s32, __src: *s32) -> *s32 #c_call #foreign libc;
-    wcschr :: (__s: *s32, __wc: s32) -> *s32 #c_call #foreign libc;
-    wcscmp :: (__lhs: *s32, __rhs: *s32) -> s32 #c_call #foreign libc;
-    wcscoll :: (__lhs: *s32, __rhs: *s32) -> s32 #c_call #foreign libc;
-    wcscpy :: (__dst: *s32, __src: *s32) -> *s32 #c_call #foreign libc;
-    wcscspn :: (__s: *s32, __accept: *s32) -> u64 #c_call #foreign libc;
-    wcsftime :: (__buf: *s32, __n: u64, __fmt: *s32, __tm: *tm) -> u64 #c_call #foreign libc;
-    wcslen :: (__s: *s32) -> u64 #c_call #foreign libc;
-    wcsncasecmp :: (__lhs: *s32, __rhs: *s32, __n: u64) -> s32 #c_call #foreign libc;
-    wcsncat :: (__dst: *s32, __src: *s32, __n: u64) -> *s32 #c_call #foreign libc;
-    wcsncmp :: (__lhs: *s32, __rhs: *s32, __n: u64) -> s32 #c_call #foreign libc;
-    wcsncpy :: (__dst: *s32, __src: *s32, __n: u64) -> *s32 #c_call #foreign libc;
-    wcsnrtombs :: (__dst: *u8, __src: **s32, __src_n: u64, __dst_n: u64, __ps: *mbstate_t) -> u64 #c_call #foreign libc;
-    wcspbrk :: (__s: *s32, __accept: *s32) -> *s32 #c_call #foreign libc;
-    wcsrchr :: (__s: *s32, __wc: s32) -> *s32 #c_call #foreign libc;
-    wcsrtombs :: (__dst: *u8, __src: **s32, __dst_n: u64, __ps: *mbstate_t) -> u64 #c_call #foreign libc;
-    wcsspn :: (__s: *s32, __accept: *s32) -> u64 #c_call #foreign libc;
-    wcsstr :: (__haystack: *s32, __needle: *s32) -> *s32 #c_call #foreign libc;
-    wcstod :: (__s: *s32, __end_ptr: **s32) -> float64 #c_call #foreign libc;
-    wcstof :: (__s: *s32, __end_ptr: **s32) -> float32 #c_call #foreign libc;
-    wcstok :: (__s: *s32, __delimiter: *s32, __ptr: **s32) -> *s32 #c_call #foreign libc;
-    wcstol :: (__s: *s32, __end_ptr: **s32, __base: s32) -> s64 #c_call #foreign libc;
-    wcstoll :: (__s: *s32, __end_ptr: **s32, __base: s32) -> s64 #c_call #foreign libc;
-    wcstoul :: (__s: *s32, __end_ptr: **s32, __base: s32) -> u64 #c_call #foreign libc;
-    wcstoull :: (__s: *s32, __end_ptr: **s32, __base: s32) -> u64 #c_call #foreign libc;
-    wcswidth :: (__s: *s32, __n: u64) -> s32 #c_call #foreign libc;
-    wcsxfrm :: (__dst: *s32, __src: *s32, __n: u64) -> u64 #c_call #foreign libc;
-} else {
-    wcpcpy :: (__dst: *u32, __src: *u32) -> *u32 #c_call #foreign libc;
-    wcpncpy :: (__dst: *u32, __src: *u32, __n: u64) -> *u32 #c_call #foreign libc;
-    wcrtomb :: (__buf: *u8, __wc: u32, __ps: *mbstate_t) -> u64 #c_call #foreign libc;
-    wcscasecmp :: (__lhs: *u32, __rhs: *u32) -> s32 #c_call #foreign libc;
-    wcscat :: (__dst: *u32, __src: *u32) -> *u32 #c_call #foreign libc;
-    wcschr :: (__s: *u32, __wc: u32) -> *u32 #c_call #foreign libc;
-    wcscmp :: (__lhs: *u32, __rhs: *u32) -> s32 #c_call #foreign libc;
-    wcscoll :: (__lhs: *u32, __rhs: *u32) -> s32 #c_call #foreign libc;
-    wcscpy :: (__dst: *u32, __src: *u32) -> *u32 #c_call #foreign libc;
-    wcscspn :: (__s: *u32, __accept: *u32) -> u64 #c_call #foreign libc;
-    wcsftime :: (__buf: *u32, __n: u64, __fmt: *u32, __tm: *tm) -> u64 #c_call #foreign libc;
-    wcslen :: (__s: *u32) -> u64 #c_call #foreign libc;
-    wcsncasecmp :: (__lhs: *u32, __rhs: *u32, __n: u64) -> s32 #c_call #foreign libc;
-    wcsncat :: (__dst: *u32, __src: *u32, __n: u64) -> *u32 #c_call #foreign libc;
-    wcsncmp :: (__lhs: *u32, __rhs: *u32, __n: u64) -> s32 #c_call #foreign libc;
-    wcsncpy :: (__dst: *u32, __src: *u32, __n: u64) -> *u32 #c_call #foreign libc;
-    wcsnrtombs :: (__dst: *u8, __src: **u32, __src_n: u64, __dst_n: u64, __ps: *mbstate_t) -> u64 #c_call #foreign libc;
-    wcspbrk :: (__s: *u32, __accept: *u32) -> *u32 #c_call #foreign libc;
-    wcsrchr :: (__s: *u32, __wc: u32) -> *u32 #c_call #foreign libc;
-    wcsrtombs :: (__dst: *u8, __src: **u32, __dst_n: u64, __ps: *mbstate_t) -> u64 #c_call #foreign libc;
-    wcsspn :: (__s: *u32, __accept: *u32) -> u64 #c_call #foreign libc;
-    wcsstr :: (__haystack: *u32, __needle: *u32) -> *u32 #c_call #foreign libc;
-    wcstod :: (__s: *u32, __end_ptr: **u32) -> float64 #c_call #foreign libc;
-    wcstof :: (__s: *u32, __end_ptr: **u32) -> float32 #c_call #foreign libc;
-    wcstok :: (__s: *u32, __delimiter: *u32, __ptr: **u32) -> *u32 #c_call #foreign libc;
-    wcstol :: (__s: *u32, __end_ptr: **u32, __base: s32) -> s64 #c_call #foreign libc;
-    wcstoll :: (__s: *u32, __end_ptr: **u32, __base: s32) -> s64 #c_call #foreign libc;
-    wcstoul :: (__s: *u32, __end_ptr: **u32, __base: s32) -> u64 #c_call #foreign libc;
-    wcstoull :: (__s: *u32, __end_ptr: **u32, __base: s32) -> u64 #c_call #foreign libc;
-    wcswidth :: (__s: *u32, __n: u64) -> s32 #c_call #foreign libc;
-    wcsxfrm :: (__dst: *u32, __src: *u32, __n: u64) -> u64 #c_call #foreign libc;
-}
-
 wctob :: (__wc: wint_t) -> s32 #c_call #foreign libc;
-
-#if CPU == .X64 {
-    wcwidth :: (__wc: s32) -> s32 #c_call #foreign libc;
-    wmemchr :: (__src: *s32, __wc: s32, __n: u64) -> *s32 #c_call #foreign libc;
-    wmemcmp :: (__lhs: *s32, __rhs: *s32, __n: u64) -> s32 #c_call #foreign libc;
-    wmemcpy :: (__dst: *s32, __src: *s32, __n: u64) -> *s32 #c_call #foreign libc;
-    wmemmove :: (__dst: *s32, __src: *s32, __n: u64) -> *s32 #c_call #foreign libc;
-    wmemset :: (__dst: *s32, __wc: s32, __n: u64) -> *s32 #c_call #foreign libc;
-    wprintf :: (__fmt: *s32, varargs_0: ..Any) -> s32 #c_call #foreign libc;
-    wscanf :: (__fmt: *s32, varargs_0: ..Any) -> s32 #c_call #foreign libc;
-    wcstoll_l :: (__s: *s32, __end_ptr: **s32, __base: s32, __l: locale_t) -> s64 #c_call #foreign libc;
-    wcstoull_l :: (__s: *s32, __end_ptr: **s32, __base: s32, __l: locale_t) -> u64 #c_call #foreign libc;
-    wcscoll_l :: (__lhs: *s32, __rhs: *s32, __l: locale_t) -> s32 #c_call #foreign libc;
-    wcsxfrm_l :: (__dst: *s32, __src: *s32, __n: u64, __l: locale_t) -> u64 #c_call #foreign libc;
-    wcslcat :: (__dst: *s32, __src: *s32, __n: u64) -> u64 #c_call #foreign libc;
-    wcslcpy :: (__dst: *s32, __src: *s32, __n: u64) -> u64 #c_call #foreign libc;
-    wcsdup :: (__s: *s32) -> *s32 #c_call #foreign libc;
-    wcsnlen :: (__s: *s32, __n: u64) -> u64 #c_call #foreign libc;
-} else {
-    wcwidth :: (__wc: u32) -> s32 #c_call #foreign libc;
-    wmemchr :: (__src: *u32, __wc: u32, __n: u64) -> *u32 #c_call #foreign libc;
-    wmemcmp :: (__lhs: *u32, __rhs: *u32, __n: u64) -> s32 #c_call #foreign libc;
-    wmemcpy :: (__dst: *u32, __src: *u32, __n: u64) -> *u32 #c_call #foreign libc;
-    wmemmove :: (__dst: *u32, __src: *u32, __n: u64) -> *u32 #c_call #foreign libc;
-    wmemset :: (__dst: *u32, __wc: u32, __n: u64) -> *u32 #c_call #foreign libc;
-    wprintf :: (__fmt: *u32, varargs_0: ..Any) -> s32 #c_call #foreign libc;
-    wscanf :: (__fmt: *u32, varargs_0: ..Any) -> s32 #c_call #foreign libc;
-    wcstoll_l :: (__s: *u32, __end_ptr: **u32, __base: s32, __l: locale_t) -> s64 #c_call #foreign libc;
-    wcstoull_l :: (__s: *u32, __end_ptr: **u32, __base: s32, __l: locale_t) -> u64 #c_call #foreign libc;
-    wcscoll_l :: (__lhs: *u32, __rhs: *u32, __l: locale_t) -> s32 #c_call #foreign libc;
-    wcsxfrm_l :: (__dst: *u32, __src: *u32, __n: u64, __l: locale_t) -> u64 #c_call #foreign libc;
-    wcslcat :: (__dst: *u32, __src: *u32, __n: u64) -> u64 #c_call #foreign libc;
-    wcslcpy :: (__dst: *u32, __src: *u32, __n: u64) -> u64 #c_call #foreign libc;
-    wcsdup :: (__s: *u32) -> *u32 #c_call #foreign libc;
-    wcsnlen :: (__s: *u32, __n: u64) -> u64 #c_call #foreign libc;
-}
-
 // Internal implementation detail. Do not use.
 _ctype_: *u8 #elsewhere libc;
 // [basename(3)](http://man7.org/linux/man-pages/man3/basename.3.html) returns the final component
@@ -785,23 +771,6 @@ jn :: (__n: s32, __x: float64) -> float64 #c_call #foreign libc;
 y0 :: (__x: float64) -> float64 #c_call #foreign libc;
 y1 :: (__x: float64) -> float64 #c_call #foreign libc;
 yn :: (__n: s32, __x: float64) -> float64 #c_call #foreign libc;
-
-#if CPU == .X64 {
-    fenv_t :: struct {
-        __x87: struct {
-            __control: u32 #align 4;
-            __status: u32;
-            __tag: u32;
-            __others: [4] u32;
-        } #align 4;
-        __mxcsr: u32;
-    }
-} else {
-    fenv_t :: struct {
-        __control: u32 #align 4;
-        __status: u32;
-    }
-}
 
 fexcept_t :: u32;
 // [feclearexcept(3)](http://man7.org/linux/man-pages/man3/feclearexcept.3.html) clears the given
@@ -1114,20 +1083,15 @@ re_guts :: struct {} // Native incomplete type; pointers only.
 
 #if CPU == .X64 {
     #assert(size_of(fenv_t) == 32);
-} else {
-    #assert(size_of(fenv_t) == 8);
-}
-
-#assert(align_of(fenv_t) == 4);
-
-#if CPU == .X64 {
     #assert(offset_of(fenv_t, "__x87") == 0);
     #assert(offset_of(fenv_t, "__mxcsr") == 28);
 } else {
+    #assert(size_of(fenv_t) == 8);
     #assert(offset_of(fenv_t, "__control") == 0);
     #assert(offset_of(fenv_t, "__status") == 4);
 }
 
+#assert(align_of(fenv_t) == 4);
 #assert(size_of(option) == 32);
 #assert(align_of(option) == 8);
 #assert(offset_of(option, "name") == 0);

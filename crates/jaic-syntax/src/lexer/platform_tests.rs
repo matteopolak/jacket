@@ -29,18 +29,23 @@ fn compare_decides_known_tags_only() {
     let target = PlatformTarget {
         os: "LINUX",
         cpu: "X64",
+        architecture: "X64",
     };
 
     assert_eq!(target.compare("OS", "LINUX", true), Some(true));
     assert_eq!(target.compare("OS", "LINUX", false), Some(false));
     assert_eq!(target.compare("CPU", "ARM64", true), Some(false));
     assert_eq!(target.compare("OS", "BOGUS", true), None);
+    assert_eq!(target.compare("ARCHITECTURE", "X64", true), Some(true));
+    assert_eq!(target.compare("ARCHITECTURE", "X86", true), Some(false));
+    assert_eq!(target.compare("ARCHITECTURE", "BOGUS", true), None);
     assert_eq!(target.compare("ARCH", "X64", true), None);
 }
 
 const LINUX_X64: PlatformTarget = PlatformTarget {
     os: "LINUX",
     cpu: "X64",
+    architecture: "X64",
 };
 
 /// The identifiers of `text` lexed for Linux on x86-64.

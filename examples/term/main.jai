@@ -30,14 +30,19 @@ main :: () {
         return;
     }
 
-    #if OS != .MACOS && OS != .LINUX {
-        print("term: PTYs are supported on macOS and Linux; ConPTY is not implemented\n");
+    #if OS != .MACOS && OS != .LINUX && OS != .WINDOWS {
+        print("term: pseudoterminals are supported on macOS, Linux and Windows\n");
         exit(2);
     }
 
-    shell := environment_variable("SHELL");
-    if shell.count == 0 shell = "/bin/sh";
-    if cli.command.count > 0 shell = "/bin/sh";
+    #if OS == .WINDOWS {
+        shell := environment_variable("COMSPEC");
+        if shell.count == 0 shell = "cmd.exe";
+    } else {
+        shell := environment_variable("SHELL");
+        if shell.count == 0 shell = "/bin/sh";
+        if cli.command.count > 0 shell = "/bin/sh";
+    }
 
     app: Terminal;
     app.grid = make_grid(80, 24);

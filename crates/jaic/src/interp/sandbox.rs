@@ -997,7 +997,7 @@ impl Host for SandboxHost {
         args: &[u64],
         sig: &ir::Sig,
     ) -> Option<Result<Vec<u64>, String>> {
-        // Linux reaches the stat family through syscall(2) (stdlib/internal/bindings/posix/files/stat.jai).
+        // Linux arm64 reaches the stat family through syscall(2) (stdlib/internal/bindings/posix/files/stat.jai).
         let (fun, args) = match stat_syscall(self.abi(), symbol, args) {
             Some(call) => call,
             None => match SandboxFn::lookup(symbol)? {

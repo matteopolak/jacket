@@ -341,6 +341,9 @@ pub struct StatementRecord {
     /// The statement with the `;` that ends it.
     pub range: SpanRecord,
     pub kind: StatementKind,
+    /// How many platform `#if` branches the statement was inside, which the parse of it
+    /// again is told (the branch itself is not recorded: only the one taken is read).
+    pub nested: u16,
     /// What the statement can be made from again without reading it, when it is a plain
     /// constant whose value nothing needs until a name is looked up.
     pub stub: Option<crate::parser::StubShape>,

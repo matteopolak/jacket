@@ -273,6 +273,12 @@ def cmd_build(args) -> int:
     return 0 if args.no_native else build_native()
 
 
+def cmd_ensure_jaifmt(args) -> int:
+    """Builds jaic and jaifmt unless they are current, for the tests that run jaifmt."""
+    ensure_jaifmt(args.jobs)
+    return 0
+
+
 def cmd_docs(args) -> int:
     """Builds the stdlib docs site into target/doc-site, optionally with the browser compiler, then serves it."""
     site = output_dir("doc-site")
@@ -1069,7 +1075,7 @@ def main() -> int:
     use_this_checkouts_stdlib()
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     sub = parser.add_subparsers(dest="command", required=True)
-    for name, fn in (("build", cmd_build), ("docs", cmd_docs), ("run-example", cmd_run_example), ("fmt", cmd_fmt), ("lint", cmd_lint), ("editor", cmd_editor), ("site-assets", cmd_site_assets), ("tools-scripts", cmd_tools_scripts),
+    for name, fn in (("build", cmd_build), ("ensure-jaifmt", cmd_ensure_jaifmt), ("docs", cmd_docs), ("run-example", cmd_run_example), ("fmt", cmd_fmt), ("lint", cmd_lint), ("editor", cmd_editor), ("site-assets", cmd_site_assets), ("tools-scripts", cmd_tools_scripts),
                      ("nvim", cmd_nvim), ("emacs", cmd_emacs), ("vscode-try", cmd_vscode_try), ("test", cmd_test),
                      ("repo-checks", cmd_repo_checks), ("precommit", cmd_precommit), ("hooks", cmd_hooks)):
         p = sub.add_parser(name)

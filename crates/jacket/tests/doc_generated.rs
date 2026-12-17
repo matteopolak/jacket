@@ -53,11 +53,8 @@ fn run(jacket: &Path, temp: &TempDir, extra: &[&str]) -> Output {
 
 #[test]
 fn generated_items_are_documented_tagged_and_searchable() {
-    let Some(jacket) = Some(PathBuf::from(env!("CARGO_BIN_EXE_jacket")))
-        .filter(|jacket| toolchain::jaic_beside(jacket).is_some())
-    else {
-        return;
-    };
+    let jacket = PathBuf::from(env!("CARGO_BIN_EXE_jacket"));
+    let _ = toolchain::paired_jaic(&jacket);
     let temp = TempDir::new("doc-generated");
 
     temp.write("jacket.toml", "[doc]\npath = 'lib'\nname = 'Lib'\n");

@@ -37,9 +37,61 @@ _dl_mcount_wrapper_check :: (__selfpc: *void) -> void #c_call #foreign libc;
 #if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
     // Type for namespace indices.
     Lmid_t :: s32;
+
+    // Structure containing information about object searched using `dladdr`.
+    Dl_info :: struct {
+        dli_fname: *u8 #align 4; // File name of defining object.
+        dli_fbase: *void; // Load address of that object.
+        dli_sname: *u8; // Name of nearest symbol.
+        dli_saddr: *void; // Exact value of nearest symbol.
+    }
+
+    // This is the type of elements in `Dl_serinfo`, below. The `dls_name` member points to space in the
+    // buffer passed to `dlinfo`.
+    Dl_serpath :: struct {
+        dls_name: *u8 #align 4; // Name of library search path directory.
+        dls_flags: u32; // Indicates where this directory came from.
+    }
+
+    // This is the structure that must be passed (by reference) to `dlinfo` for the `RTLD_DI_SERINFO`
+    // and `RTLD_DI_SERINFOSIZE` requests.
+    Dl_serinfo :: struct {
+        dls_size: u32 #align 4; // Size in bytes of the whole buffer.
+        dls_cnt: u32; // Number of elements in `dls_serpath`.
+        using anonymous_0: union {
+            dls_serpath: [0] Dl_serpath #align 4; // Actually longer, `dls_cnt` elements.
+            __dls_serpath_pad: [1] Dl_serpath;
+        };
+    }
 } else {
     // Type for namespace indices.
     Lmid_t :: s64;
+
+    // Structure containing information about object searched using `dladdr`.
+    Dl_info :: struct {
+        dli_fname: *u8 #align 8; // File name of defining object.
+        dli_fbase: *void; // Load address of that object.
+        dli_sname: *u8; // Name of nearest symbol.
+        dli_saddr: *void; // Exact value of nearest symbol.
+    }
+
+    // This is the type of elements in `Dl_serinfo`, below. The `dls_name` member points to space in the
+    // buffer passed to `dlinfo`.
+    Dl_serpath :: struct {
+        dls_name: *u8 #align 8; // Name of library search path directory.
+        dls_flags: u32; // Indicates where this directory came from.
+    }
+
+    // This is the structure that must be passed (by reference) to `dlinfo` for the `RTLD_DI_SERINFO`
+    // and `RTLD_DI_SERINFOSIZE` requests.
+    Dl_serinfo :: struct {
+        dls_size: u64 #align 8; // Size in bytes of the whole buffer.
+        dls_cnt: u32; // Number of elements in `dls_serpath`.
+        using anonymous_0: union {
+            dls_serpath: [0] Dl_serpath #align 8; // Actually longer, `dls_cnt` elements.
+            __dls_serpath_pad: [1] Dl_serpath;
+        };
+    }
 }
 
 // Open the shared object FILE and map it in; return a handle that can be passed to `dlsym` to get
@@ -58,24 +110,6 @@ dlvsym :: (__handle: *void, __name: *u8, __version: *u8) -> *void #c_call #forei
 // When any of the above functions fails, call this function to return a string describing the
 // error. Each call resets the error string so that a following call returns null.
 dlerror :: () -> *u8 #c_call #foreign libdl;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // Structure containing information about object searched using `dladdr`.
-    Dl_info :: struct {
-        dli_fname: *u8 #align 4; // File name of defining object.
-        dli_fbase: *void; // Load address of that object.
-        dli_sname: *u8; // Name of nearest symbol.
-        dli_saddr: *void; // Exact value of nearest symbol.
-    }
-} else {
-    // Structure containing information about object searched using `dladdr`.
-    Dl_info :: struct {
-        dli_fname: *u8 #align 8; // File name of defining object.
-        dli_fbase: *void; // Load address of that object.
-        dli_sname: *u8; // Name of nearest symbol.
-        dli_saddr: *void; // Exact value of nearest symbol.
-    }
-}
 
 // Fill in *INFO with the following information about ADDRESS. Returns 0 iff no shared object's
 // segments contain that address.
@@ -156,24 +190,6 @@ RTLD_DI :: enum u32 {
 }
 
 #if ARCHITECTURE == .X86 {
-    // This is the type of elements in `Dl_serinfo`, below. The `dls_name` member points to space in the
-    // buffer passed to `dlinfo`.
-    Dl_serpath :: struct {
-        dls_name: *u8 #align 4; // Name of library search path directory.
-        dls_flags: u32; // Indicates where this directory came from.
-    }
-
-    // This is the structure that must be passed (by reference) to `dlinfo` for the `RTLD_DI_SERINFO`
-    // and `RTLD_DI_SERINFOSIZE` requests.
-    Dl_serinfo :: struct {
-        dls_size: u32 #align 4; // Size in bytes of the whole buffer.
-        dls_cnt: u32; // Number of elements in `dls_serpath`.
-        using anonymous_0: union {
-            dls_serpath: [0] Dl_serpath #align 4; // Actually longer, `dls_cnt` elements.
-            __dls_serpath_pad: [1] Dl_serpath;
-        };
-    }
-
     dl_find_object :: struct {
         dlfo_flags: u64 #align 4;
         dlfo_map_start: *void; // Beginning of mapping containing address.
@@ -185,24 +201,6 @@ RTLD_DI :: enum u32 {
         __dflo_reserved: [7] u64;
     }
 } else #if ARCHITECTURE == .ARM {
-    // This is the type of elements in `Dl_serinfo`, below. The `dls_name` member points to space in the
-    // buffer passed to `dlinfo`.
-    Dl_serpath :: struct {
-        dls_name: *u8 #align 4; // Name of library search path directory.
-        dls_flags: u32; // Indicates where this directory came from.
-    }
-
-    // This is the structure that must be passed (by reference) to `dlinfo` for the `RTLD_DI_SERINFO`
-    // and `RTLD_DI_SERINFOSIZE` requests.
-    Dl_serinfo :: struct {
-        dls_size: u32 #align 4; // Size in bytes of the whole buffer.
-        dls_cnt: u32; // Number of elements in `dls_serpath`.
-        using anonymous_0: union {
-            dls_serpath: [0] Dl_serpath #align 4; // Actually longer, `dls_cnt` elements.
-            __dls_serpath_pad: [1] Dl_serpath;
-        };
-    }
-
     dl_find_object :: struct {
         dlfo_flags: u64 #align 8;
         dlfo_map_start: *void; // Beginning of mapping containing address.
@@ -214,24 +212,6 @@ RTLD_DI :: enum u32 {
         __dflo_reserved: [7] u64;
     }
 } else {
-    // This is the type of elements in `Dl_serinfo`, below. The `dls_name` member points to space in the
-    // buffer passed to `dlinfo`.
-    Dl_serpath :: struct {
-        dls_name: *u8 #align 8; // Name of library search path directory.
-        dls_flags: u32; // Indicates where this directory came from.
-    }
-
-    // This is the structure that must be passed (by reference) to `dlinfo` for the `RTLD_DI_SERINFO`
-    // and `RTLD_DI_SERINFOSIZE` requests.
-    Dl_serinfo :: struct {
-        dls_size: u64 #align 8; // Size in bytes of the whole buffer.
-        dls_cnt: u32; // Number of elements in `dls_serpath`.
-        using anonymous_0: union {
-            dls_serpath: [0] Dl_serpath #align 8; // Actually longer, `dls_cnt` elements.
-            __dls_serpath_pad: [1] Dl_serpath;
-        };
-    }
-
     dl_find_object :: struct {
         dlfo_flags: u64 #align 8;
         dlfo_map_start: *void; // Beginning of mapping containing address.
@@ -247,83 +227,60 @@ _dl_find_object :: (__address: *void, __result: *dl_find_object) -> s32 #c_call 
 link_map :: struct {} // Native incomplete type; pointers only.
 
 #scope_file
-#if CPU == .ARM64 {
-    #import "Basic";
-
-    #assert(size_of(Dl_info) == 32);
-    #assert(align_of(Dl_info) == 8);
-} else #if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(size_of(Dl_info) == 16);
-    #assert(align_of(Dl_info) == 4);
-} else {
-    #assert(size_of(Dl_info) == 32);
-    #assert(align_of(Dl_info) == 8);
-}
-
-#assert(offset_of(Dl_info, "dli_fname") == 0);
+#import "Basic";
 
 #if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
+    #assert(size_of(Dl_info) == 16);
+    #assert(align_of(Dl_info) == 4);
     #assert(offset_of(Dl_info, "dli_fbase") == 4);
     #assert(offset_of(Dl_info, "dli_sname") == 8);
     #assert(offset_of(Dl_info, "dli_saddr") == 12);
     #assert(size_of(Dl_serpath) == 8);
     #assert(align_of(Dl_serpath) == 4);
+    #assert(offset_of(Dl_serpath, "dls_flags") == 4);
+    #assert(size_of(Dl_serinfo) == 16);
+    #assert(align_of(Dl_serinfo) == 4);
+    #assert(offset_of(Dl_serinfo, "dls_cnt") == 4);
+    #assert(size_of(dl_find_object) == 88);
+    #assert(offset_of(dl_find_object, "dlfo_map_end") == 12);
+    #assert(offset_of(dl_find_object, "dlfo_link_map") == 16);
+    #assert(offset_of(dl_find_object, "dlfo_eh_frame") == 20);
+    #assert(offset_of(dl_find_object, "__dflo_reserved") == 32);
 } else {
+    #assert(size_of(Dl_info) == 32);
+    #assert(align_of(Dl_info) == 8);
     #assert(offset_of(Dl_info, "dli_fbase") == 8);
     #assert(offset_of(Dl_info, "dli_sname") == 16);
     #assert(offset_of(Dl_info, "dli_saddr") == 24);
     #assert(size_of(Dl_serpath) == 16);
     #assert(align_of(Dl_serpath) == 8);
-}
-
-#assert(offset_of(Dl_serpath, "dls_name") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(Dl_serpath, "dls_flags") == 4);
-    #assert(size_of(Dl_serinfo) == 16);
-    #assert(align_of(Dl_serinfo) == 4);
-} else {
     #assert(offset_of(Dl_serpath, "dls_flags") == 8);
     #assert(size_of(Dl_serinfo) == 32);
     #assert(align_of(Dl_serinfo) == 8);
+    #assert(offset_of(Dl_serinfo, "dls_cnt") == 8);
+    #assert(size_of(dl_find_object) == 96);
+    #assert(offset_of(dl_find_object, "dlfo_map_end") == 16);
+    #assert(offset_of(dl_find_object, "dlfo_link_map") == 24);
+    #assert(offset_of(dl_find_object, "dlfo_eh_frame") == 32);
+    #assert(offset_of(dl_find_object, "__dflo_reserved") == 40);
 }
 
+#assert(offset_of(Dl_info, "dli_fname") == 0);
+#assert(offset_of(Dl_serpath, "dls_name") == 0);
 #assert(offset_of(Dl_serinfo, "dls_size") == 0);
 
 #if ARCHITECTURE == .X86 {
-    #assert(offset_of(Dl_serinfo, "dls_cnt") == 4);
-    #assert(size_of(dl_find_object) == 88);
     #assert(align_of(dl_find_object) == 4);
-} else #if ARCHITECTURE == .ARM {
-    #assert(offset_of(Dl_serinfo, "dls_cnt") == 4);
-    #assert(size_of(dl_find_object) == 88);
-    #assert(align_of(dl_find_object) == 8);
+    #assert(offset_of(dl_find_object, "dlfo_eh_dbase") == 24);
+    #assert(offset_of(dl_find_object, "__dlfo_eh_dbase_pad") == 28);
 } else {
-    #assert(offset_of(Dl_serinfo, "dls_cnt") == 8);
-    #assert(size_of(dl_find_object) == 96);
     #assert(align_of(dl_find_object) == 8);
 }
 
 #assert(offset_of(dl_find_object, "dlfo_flags") == 0);
 #assert(offset_of(dl_find_object, "dlfo_map_start") == 8);
 
-#if ARCHITECTURE == .X86 {
-    #assert(offset_of(dl_find_object, "dlfo_map_end") == 12);
-    #assert(offset_of(dl_find_object, "dlfo_link_map") == 16);
-    #assert(offset_of(dl_find_object, "dlfo_eh_frame") == 20);
-    #assert(offset_of(dl_find_object, "dlfo_eh_dbase") == 24);
-    #assert(offset_of(dl_find_object, "__dlfo_eh_dbase_pad") == 28);
-    #assert(offset_of(dl_find_object, "__dflo_reserved") == 32);
-} else #if ARCHITECTURE == .ARM {
-    #assert(offset_of(dl_find_object, "dlfo_map_end") == 12);
-    #assert(offset_of(dl_find_object, "dlfo_link_map") == 16);
-    #assert(offset_of(dl_find_object, "dlfo_eh_frame") == 20);
+#if ARCHITECTURE == .ARM {
     #assert(offset_of(dl_find_object, "dlfo_eh_count") == 24);
     #assert(offset_of(dl_find_object, "__dlfo_eh_count_pad") == 28);
-    #assert(offset_of(dl_find_object, "__dflo_reserved") == 32);
-} else {
-    #assert(offset_of(dl_find_object, "dlfo_map_end") == 16);
-    #assert(offset_of(dl_find_object, "dlfo_link_map") == 24);
-    #assert(offset_of(dl_find_object, "dlfo_eh_frame") == 32);
-    #assert(offset_of(dl_find_object, "__dflo_reserved") == 40);
 }

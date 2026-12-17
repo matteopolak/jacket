@@ -1,0 +1,233 @@
+// The Windows side of the sessions: the child runs on a pseudoconsole, which turns what it does to its console into the
+// escape sequences a terminal emulator reads, and reads keys as the bytes a terminal sends.
+
+#scope_module
+
+open_windows_session :: (shell: string, command: string, cols: int, rows: int) -> Session, bool {
+    result: Session;
+
+    if cols < 1 || rows < 1 || cols > 32767 || rows > 32767 || !shell.count return result, false;
+
+    line := command_line(shell, command);
+
+    defer free(line);
+    if !line return result, false;
+
+    // The console reads what we write to `input_write` and writes what it draws to `output_read`. A large buffer lets the
+    // child's last output wait in the pipe while the console is being closed.
+    input_read, input_write, output_read, output_write: W.HANDLE;
+
+    if W.CreatePipe(*input_read, *input_write, null, 1 << 16) == .FALSE return result, false;
+
+    if W.CreatePipe(*output_read, *output_write, null, 1 << 20) == .FALSE {
+        W.CloseHandle(input_read);
+        W.CloseHandle(input_write);
+        return result, false;
+    }
+
+    console: W.HPCON;
+    created := W.CreatePseudoConsole(.{ cast(s16) cols, cast(s16) rows }, input_read, output_write, 0, *console);
+
+    // The console holds its own copies of the ends it uses.
+    W.CloseHandle(input_read);
+    W.CloseHandle(output_write);
+
+    if created < 0 {
+        W.CloseHandle(input_write);
+        W.CloseHandle(output_read);
+        return result, false;
+    }
+
+    process, started := start_on_console(console, line);
+
+    if !started {
+        W.ClosePseudoConsole(console);
+        W.CloseHandle(input_write);
+        W.CloseHandle(output_read);
+        return result, false;
+    }
+
+    result.windows = .{ console, input_write, output_read, process };
+
+    return result, true;
+}
+
+read_windows_session :: (session: *Session, buffer: [] u8) -> int {
+    handles := *session.windows;
+
+    if !handles.output return -1;
+
+    available: u32;
+
+    if W.PeekNamedPipe(handles.output, null, 0, null, *available, null) == .FALSE return -1;
+
+    if available == 0 {
+        if !windows_poll_exit(session) return 0;
+
+        // The child is gone and nothing is waiting. Closing the console makes it flush its last output and then end the
+        // pipe, so the reads that follow give what is left and then the end.
+        if handles.console {
+            W.ClosePseudoConsole(handles.console);
+            handles.console = null;
+        }
+
+        if W.PeekNamedPipe(handles.output, null, 0, null, *available, null) == .FALSE return -1;
+        if available == 0 return -1;
+    }
+
+    want := cast(u32) min(cast(s64) available, buffer.count);
+    got: u32;
+
+    if want == 0 return 0;
+    if W.ReadFile(handles.output, buffer.data, want, *got) == .FALSE return -1;
+
+    return got;
+}
+
+write_windows_session :: (session: *Session, text: string) -> int {
+    if !session.windows.input || !text.count return 0;
+
+    written: u32;
+    count := cast(u32) min(cast(s64) text.count, 1 << 16);
+
+    if W.WriteFile(session.windows.input, text.data, count, *written) == .FALSE return 0;
+
+    return written;
+}
+
+resize_windows_session :: (session: *Session, cols: int, rows: int) -> bool {
+    if cols < 1 || rows < 1 || cols > 32767 || rows > 32767 || !session.windows.console return false;
+
+    return W.ResizePseudoConsole(session.windows.console, .{ cast(s16) cols, cast(s16) rows }) >= 0;
+}
+
+windows_poll_exit :: (session: *Session) -> bool {
+    process := session.windows.process;
+
+    if session.exited || !process return session.exited;
+
+    if W.WaitForSingleObject(process, 0) == W.WAIT_OBJECT_0 {
+        code: u32;
+
+        W.GetExitCodeProcess(process, *code);
+        session.status = cast,force(s32) code;
+        session.exited = true;
+    }
+
+    return session.exited;
+}
+
+close_windows_session :: (session: *Session) {
+    handles := *session.windows;
+
+    if handles.process {
+        if !windows_poll_exit(session) {
+            W.TerminateProcess(handles.process, 1);
+            W.WaitForSingleObject(handles.process, 0xffffffff);
+        }
+
+        W.CloseHandle(handles.process);
+    }
+
+    // The pipes go first: a console cannot block on output nobody reads.
+    if handles.input W.CloseHandle(handles.input);
+    if handles.output W.CloseHandle(handles.output);
+    if handles.console W.ClosePseudoConsole(handles.console);
+
+    handles.* = .{};
+}
+
+#scope_file
+
+W :: #import "Windows";
+
+// The UTF-16 text of `"shell" -c command`, `"shell" /c command` for `cmd`, or `"shell"` alone, ended by a zero.
+command_line :: (shell: string, command: string) -> *u16 {
+    builder: String_Builder;
+
+    defer free_buffers(*builder);
+
+    append(*builder, "\"");
+    append(*builder, shell);
+    append(*builder, "\"");
+
+    if command.count {
+        name := shell;
+        slash := find_index_from_right(name, #char "\\");
+
+        if slash >= 0 name = slice(name, slash + 1, name.count - slash - 1);
+
+        slash = find_index_from_right(name, #char "/");
+        if slash >= 0 name = slice(name, slash + 1, name.count - slash - 1);
+
+        append(*builder, ifx equal_nocase(name, "cmd") || equal_nocase(name, "cmd.exe") then " /c " else " -c ");
+        append(*builder, command);
+    }
+
+    text := builder_to_string(*builder);
+
+    defer free(text);
+
+    return to_wide(text);
+}
+
+to_wide :: (text: string) -> *u16 {
+    if text.count > 0x7fffffff return null;
+
+    count := W.MultiByteToWideChar(65001, 8, text.data, cast(s32) text.count, null, 0);
+
+    if count <= 0 return null;
+
+    wide := cast(*u16) alloc((cast(s64) count + 1) * 2);
+
+    if !wide return null;
+
+    if W.MultiByteToWideChar(65001, 8, text.data, cast(s32) text.count, wide, count) != count {
+        free(wide);
+        return null;
+    }
+
+    wide[count] = 0;
+
+    return wide;
+}
+
+start_on_console :: (console: W.HPCON, line: *u16) -> W.HANDLE, bool {
+    size: u64;
+
+    // The first call only reports how large the attribute list must be, and fails.
+    W.InitializeProcThreadAttributeList(null, 1, 0, *size);
+
+    list := cast(W.LPPROC_THREAD_ATTRIBUTE_LIST) alloc(cast(s64) size);
+
+    if !list return null, false;
+
+    defer free(list);
+
+    if W.InitializeProcThreadAttributeList(list, 1, 0, *size) == .FALSE return null, false;
+
+    defer W.DeleteProcThreadAttributeList(list);
+
+    if W.UpdateProcThreadAttribute(list, 0, W.PROC_THREAD_ATTRIBUTE_PSEUDOCONSOLE, console, size_of(W.HPCON)) == .FALSE return null, false;
+
+    startup: W.STARTUPINFOEXW;
+    startup.StartupInfo.cb = size_of(W.STARTUPINFOEXW);
+    startup.lpAttributeList = list;
+
+    // Without this the child inherits this program's own standard handles when they are redirected, and writes to them
+    // and not to the console. Handles marked invalid leave it the pseudoconsole's.
+    startup.StartupInfo.dwFlags = 0x100; // STARTF_USESTDHANDLES
+    startup.StartupInfo.hStdInput = W.INVALID_HANDLE_VALUE;
+    startup.StartupInfo.hStdOutput = W.INVALID_HANDLE_VALUE;
+    startup.StartupInfo.hStdError = W.INVALID_HANDLE_VALUE;
+    info: W.PROCESS_INFORMATION;
+
+    if W.CreateProcessW(null, line, null, null, .FALSE, W.EXTENDED_STARTUPINFO_PRESENT | W.CREATE_UNICODE_ENVIRONMENT, null, null, *startup.StartupInfo, *info) == .FALSE return null, false;
+
+    W.CloseHandle(info.hThread);
+
+    return info.hProcess, true;
+}
+
+#import "Basic";
+#import "String";

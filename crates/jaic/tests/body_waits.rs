@@ -170,11 +170,46 @@ fn a_retried_body_does_not_leave_an_instance_for_each_attempt_at_its_local_type(
         let fixed = generic_instances(&chain(count, false, true, Extra::Local));
         let waiting = generic_instances(&chain(count, true, true, Extra::Local));
 
-        // The attempt that waited leaves one instance; a body is not tried again, with a new local type, for what
-        // other bodies declare.
-        assert!(
-            waiting <= fixed + count,
-            "{count}: {waiting} instances of a generic procedure after waiting and retrying, {fixed} without"
+        // The attempt that waited made its own local type and an instance for it; neither outlives the attempt.
+        assert_eq!(
+            waiting, fixed,
+            "{count}: instances of a generic procedure after waiting and retrying"
         );
     }
+}
+
+/// Bodies waiting for `LATE`, each declaring a struct of its own to fill a `Box` with.
+const WAITING: usize = 60;
+
+/// An editor compile instantiates a struct in each body that waits for a name a metaprogram may
+/// still add: the waiting ones are tried again when that name is declared, not after each
+/// instantiation (another waiting body's, or their own on the last attempt).
+#[test]
+fn instantiating_structs_does_not_wake_bodies_waiting_for_a_name() {
+    let mut text = String::from("Box :: struct(T: Type) { value: T; }\n");
+
+    for i in 0..WAITING {
+        text += &format!("Item{i} :: struct {{ n: s64; }}\n");
+        text += &format!("waits_{i} :: () -> s64 {{ b: Box(Item{i}); return LATE + {i}; }}\n");
+    }
+
+    text += "main :: () {}\n";
+
+    let mut compiler = test_support::compiler::bare_compiler();
+
+    compiler
+        .ed
+        .record(jaic::ide::IdeFacts::new(vec![jaic::ide::IdeRoot::Virtual]));
+    compiler.epochs.code_may_arrive = true;
+    compiler
+        .begin_sources(&[ProgramSource::String(text)])
+        .unwrap();
+    compiler.lower_source_bodies();
+
+    let attempts = compiler.pr.body_attempts;
+
+    assert!(
+        attempts <= 3 * WAITING as u64,
+        "{attempts} body lowerings for {WAITING} bodies"
+    );
 }

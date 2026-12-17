@@ -461,9 +461,7 @@ os_unfair_lock_assert_not_owner :: (lock: *os_unfair_lock) -> void #c_call #fore
 os_unfair_lock_lock_with_flags :: (lock: os_unfair_lock_t, flags: os_unfair_lock_flags_t) -> void #c_call #foreign libc;
 
 #scope_file
-#if !(CPU == .X64) {
-    #import "Basic";
-}
+#import "Basic";
 
 #assert(size_of(sched_param) == 8);
 #assert(align_of(sched_param) == 4);

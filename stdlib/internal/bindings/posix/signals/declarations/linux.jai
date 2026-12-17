@@ -16,6 +16,190 @@ libpthread :: #library,system "pthread"; @native(external)
 
 #if ARCHITECTURE == .POWERPC64 {
     using Posix_System :: #import "internal/bindings/posix/system";
+
+    // Offsets used by 'ptrace' system call interface. These can't be changed without breaking binary
+    // compatibility with MkLinux, etc.
+    PT_R0 :: 0x0;
+    PT_R1 :: 1;
+    PT_R2 :: 2;
+    PT_R3 :: 3;
+    PT_R4 :: 4;
+    PT_R5 :: 5;
+    PT_R6 :: 6;
+    PT_R7 :: 7;
+    PT_R8 :: 8;
+    PT_R9 :: 9;
+    PT_R10 :: 10;
+    PT_R11 :: 11;
+    PT_R12 :: 12;
+    PT_R13 :: 13;
+    PT_R14 :: 14;
+    PT_R15 :: 15;
+    PT_R16 :: 16;
+    PT_R17 :: 17;
+    PT_R18 :: 18;
+    PT_R19 :: 19;
+    PT_R20 :: 20;
+    PT_R21 :: 21;
+    PT_R22 :: 22;
+    PT_R23 :: 23;
+    PT_R24 :: 24;
+    PT_R25 :: 25;
+    PT_R26 :: 26;
+    PT_R27 :: 27;
+    PT_R28 :: 28;
+    PT_R29 :: 29;
+    PT_R30 :: 30;
+    PT_R31 :: 31;
+    PT_NIP :: 32;
+    PT_MSR :: 33;
+    PT_ORIG_R3 :: 34;
+    PT_CTR :: 35;
+    PT_LNK :: 36;
+    PT_XER :: 37;
+    PT_CCR :: 38;
+    PT_SOFTE :: 39;
+    PT_TRAP :: 40;
+    PT_DAR :: 41;
+    PT_DSISR :: 42;
+    PT_RESULT :: 43;
+    PT_DSCR :: 44;
+    PT_REGS_COUNT :: 44;
+    PT_FPR0 :: 48; // each FP reg occupies 2 slots in this space
+    PT_FPSCR :: PT_FPR0 + 32; // each FP reg occupies 1 slot in 64-bit space
+    PT_VR0 :: 82; // each Vector reg occupies 2 slots in 64-bit
+    PT_VSCR :: PT_VR0 + 32 * 2 + 1;
+    PT_VRSAVE :: PT_VR0 + 33 * 2;
+    // Only store first 32 VSRs here. The second 32 VSRs in VR0-31
+    PT_VSR0 :: 150;
+    PT_VSR31 :: PT_VSR0 + 2 * 31;
+    // Get/set all the altivec registers v0..v31, vscr, vrsave, in one go. The transfer totals 34
+    // quadword. Quadwords 0-31 contain the corresponding vector registers. Quadword 32 contains the
+    // vscr as the last word (offset 12) within that quadword. Quadword 33 contains the vrsave as the
+    // first word (offset 0) within the quadword.
+    //
+    // This definition of the VMX state is compatible with the current PPC32 ptrace interface. This
+    // allows signal handling and ptrace to use the same structures. This also simplifies the
+    // implementation of a bi-arch (combined (32- and 64-bit) gdb.
+    PTRACE_GETVRREGS :: 0x12;
+    PTRACE_SETVRREGS :: 0x13;
+    // Get/set all the upper 32-bits of the SPE registers, accumulator, and spefscr, in one go
+    PTRACE_GETEVRREGS :: 0x14;
+    PTRACE_SETEVRREGS :: 0x15;
+    // Get the first 32 128bit VSX registers
+    PTRACE_GETVSRREGS :: 0x1b;
+    PTRACE_SETVSRREGS :: 0x1c;
+    // Syscall emulation defines
+    PTRACE_SYSEMU :: 0x1d;
+    PTRACE_SYSEMU_SINGLESTEP :: 0x1e;
+    // Get or set a debug register. The first 16 are DABR registers and the second 16 are IABR
+    // registers.
+    PTRACE_GET_DEBUGREG :: 0x19;
+    PTRACE_SET_DEBUGREG :: 0x1a;
+    // (new) PTRACE requests using the same numbers as x86 and the same argument ordering. Additionally,
+    // they support more registers too
+    PTRACE_GETREGS :: 0xc;
+    PTRACE_SETREGS :: 0xd;
+    PTRACE_GETFPREGS :: 0xe;
+    PTRACE_SETFPREGS :: 0xf;
+    PTRACE_GETREGS64 :: 0x16;
+    PTRACE_SETREGS64 :: 0x17;
+    // Calls to trace a 64bit program from a 32bit program
+    PPC_PTRACE_PEEKTEXT_3264 :: 0x95;
+    PPC_PTRACE_PEEKDATA_3264 :: 0x94;
+    PPC_PTRACE_POKETEXT_3264 :: 0x93;
+    PPC_PTRACE_POKEDATA_3264 :: 0x92;
+    PPC_PTRACE_PEEKUSR_3264 :: 0x91;
+    PPC_PTRACE_POKEUSR_3264 :: 0x90;
+    PTRACE_SINGLEBLOCK :: 0x100; // resume execution until next branch
+    PPC_PTRACE_GETHWDBGINFO :: 0x89;
+    PPC_PTRACE_SETHWDEBUG :: 0x88;
+    PPC_PTRACE_DELHWDEBUG :: 0x87;
+    // features will have bits indication whether there is support for:
+    PPC_DEBUG_FEATURE_INSN_BP_RANGE :: 0x0000000000000001;
+    PPC_DEBUG_FEATURE_INSN_BP_MASK :: 0x0000000000000002;
+    PPC_DEBUG_FEATURE_DATA_BP_RANGE :: 0x0000000000000004;
+    PPC_DEBUG_FEATURE_DATA_BP_MASK :: 0x0000000000000008;
+    PPC_DEBUG_FEATURE_DATA_BP_DAWR :: 0x0000000000000010;
+    PPC_DEBUG_FEATURE_DATA_BP_ARCH_31 :: 0x0000000000000020;
+    // Trigger Type
+    PPC_BREAKPOINT_TRIGGER_EXECUTE :: 0x00000001;
+    PPC_BREAKPOINT_TRIGGER_READ :: 0x00000002;
+    PPC_BREAKPOINT_TRIGGER_WRITE :: 0x00000004;
+    PPC_BREAKPOINT_TRIGGER_RW :: PPC_BREAKPOINT_TRIGGER_READ | PPC_BREAKPOINT_TRIGGER_WRITE;
+    // Address Mode
+    PPC_BREAKPOINT_MODE_EXACT :: 0x00000000;
+    PPC_BREAKPOINT_MODE_RANGE_INCLUSIVE :: 0x00000001;
+    PPC_BREAKPOINT_MODE_RANGE_EXCLUSIVE :: 0x00000002;
+    PPC_BREAKPOINT_MODE_MASK :: 0x00000003;
+    // Condition Mode
+    PPC_BREAKPOINT_CONDITION_MODE :: 0x00000003;
+    PPC_BREAKPOINT_CONDITION_NONE :: 0x00000000;
+    PPC_BREAKPOINT_CONDITION_AND :: 0x00000001;
+    PPC_BREAKPOINT_CONDITION_EXACT :: PPC_BREAKPOINT_CONDITION_AND;
+    PPC_BREAKPOINT_CONDITION_OR :: 0x00000002;
+    PPC_BREAKPOINT_CONDITION_AND_OR :: 0x00000003;
+    PPC_BREAKPOINT_CONDITION_BE_ALL :: 0x00ff0000;
+    PPC_BREAKPOINT_CONDITION_BE_SHIFT :: 16;
+    __NFPREG :: 33; // includes fp0-fp31 &fpscr.
+    // includes v0-v31, vscr, & vrsave in split vectors
+    __NVRREG :: 34;
+    NFPREG :: __NFPREG;
+    NVRREG :: __NVRREG;
+
+    pt_regs :: struct {
+        gpr: [32] u64 #align 8;
+        nip: u64;
+        msr: u64;
+        orig_gpr3: u64;
+        ctr: u64;
+        link: u64;
+        xer: u64;
+        ccr: u64;
+        softe: u64;
+        trap: u64;
+        dar: u64;
+        dsisr: u64;
+        result: u64;
+    }
+
+    ppc_debug_info :: struct {
+        version: u32 #align 8;
+        num_instruction_bps: u32;
+        num_data_bps: u32;
+        num_condition_regs: u32;
+        data_bp_alignment: u32;
+        sizeof_condition: u32;
+        features: u64;
+    }
+
+    ppc_hw_breakpoint :: struct {
+        version: u32 #align 8;
+        trigger_type: u32;
+        addr_mode: u32;
+        condition_mode: u32;
+        addr: u64;
+        addr2: u64;
+        condition_value: u64;
+    }
+
+    _libc_vscr :: struct {
+        vscr_word: u32 #align 4;
+        __pad: [3] u32;
+    }
+
+    vscr_t :: _libc_vscr;
+
+    _libc_vrstate :: struct {
+        vrregs: [32][4] u32 #align 4;
+        vscr: vscr_t;
+        vrsave: u32;
+        __pad: [3] u32;
+    }
+
+    vrregset_t :: _libc_vrstate;
+
+    regs :: struct {} // Native incomplete type; pointers only.
 }
 
 using Posix_Types :: #import "internal/bindings/posix/types";
@@ -156,37 +340,7 @@ SIG_BLOCK :: 0x0;
 SIG_UNBLOCK :: 1; // Unblock signals.
 SIG_SETMASK :: 2; // Set the set of blocked signals.
 
-#if CPU == .X64 {
-    FP_XSTATE_MAGIC1 :: 0x46505853;
-    FP_XSTATE_MAGIC2 :: 0x46505845;
-    FP_XSTATE_MAGIC2_SIZE :: 4;
-    // Number of general registers.
-    __NGREG :: 23;
-    NGREG :: __NGREG;
-    REG_R8 :: 0;
-    REG_R9 :: 1;
-    REG_R10 :: 2;
-    REG_R11 :: 3;
-    REG_R12 :: 4;
-    REG_R13 :: 5;
-    REG_R14 :: 6;
-    REG_R15 :: 7;
-    REG_RDI :: 8;
-    REG_RSI :: 9;
-    REG_RBP :: 10;
-    REG_RBX :: 11;
-    REG_RDX :: 12;
-    REG_RAX :: 13;
-    REG_RCX :: 14;
-    REG_RSP :: 15;
-    REG_RIP :: 16;
-    REG_EFL :: 17;
-    REG_CSGSFS :: 18;
-    REG_ERR :: 19;
-    REG_TRAPNO :: 20;
-    REG_OLDMASK :: 21;
-    REG_CR2 :: 22;
-} else #if CPU == .ARM64 {
+#if CPU == .ARM64 {
     FPSIMD_MAGIC :: 0x46508001;
     // `ESR_EL1` context
     ESR_MAGIC :: 0x45535201;
@@ -256,186 +410,103 @@ SIG_SETMASK :: 2; // Set the set of blocked signals.
     // leave it that way.
     ELF_NGREG :: 34;
     ELF_PRARGSZ :: 80; // Number of chars for args.
-} else #if ARCHITECTURE == .X86 {
-    FP_XSTATE_MAGIC1 :: 0x46505853;
-    FP_XSTATE_MAGIC2 :: 0x46505845;
-    FP_XSTATE_MAGIC2_SIZE :: 4;
-    X86_FXSR_MAGIC :: 0x0000;
-    // Number of general registers.
-    __NGREG :: 19;
-    NGREG :: __NGREG;
-    REG_GS :: 0;
-    REG_FS :: 1;
-    REG_ES :: 2;
-    REG_DS :: 3;
-    REG_EDI :: 4;
-    REG_ESI :: 5;
-    REG_EBP :: 6;
-    REG_ESP :: 7;
-    REG_EBX :: 8;
-    REG_EDX :: 9;
-    REG_ECX :: 10;
-    REG_EAX :: 11;
-    REG_TRAPNO :: 12;
-    REG_ERR :: 13;
-    REG_EIP :: 14;
-    REG_CS :: 15;
-    REG_EFL :: 16;
-    REG_UESP :: 17;
-    REG_SS :: 18;
-} else #if ARCHITECTURE == .ARM {
-    // Number of general registers.
-    NGREG :: 18;
-    REG_R0 :: 0;
-    REG_R1 :: 1;
-    REG_R2 :: 2;
-    REG_R3 :: 3;
-    REG_R4 :: 4;
-    REG_R5 :: 5;
-    REG_R6 :: 6;
-    REG_R7 :: 7;
-    REG_R8 :: 8;
-    REG_R9 :: 9;
-    REG_R10 :: 10;
-    REG_R11 :: 11;
-    REG_R12 :: 12;
-    REG_R13 :: 13;
-    REG_R14 :: 14;
-    REG_R15 :: 15;
-} else #if ARCHITECTURE == .POWERPC64 {
-    // Offsets used by 'ptrace' system call interface. These can't be changed without breaking binary
-    // compatibility with MkLinux, etc.
-    PT_R0 :: 0x0;
-    PT_R1 :: 1;
-    PT_R2 :: 2;
-    PT_R3 :: 3;
-    PT_R4 :: 4;
-    PT_R5 :: 5;
-    PT_R6 :: 6;
-    PT_R7 :: 7;
-    PT_R8 :: 8;
-    PT_R9 :: 9;
-    PT_R10 :: 10;
-    PT_R11 :: 11;
-    PT_R12 :: 12;
-    PT_R13 :: 13;
-    PT_R14 :: 14;
-    PT_R15 :: 15;
-    PT_R16 :: 16;
-    PT_R17 :: 17;
-    PT_R18 :: 18;
-    PT_R19 :: 19;
-    PT_R20 :: 20;
-    PT_R21 :: 21;
-    PT_R22 :: 22;
-    PT_R23 :: 23;
-    PT_R24 :: 24;
-    PT_R25 :: 25;
-    PT_R26 :: 26;
-    PT_R27 :: 27;
-    PT_R28 :: 28;
-    PT_R29 :: 29;
-    PT_R30 :: 30;
-    PT_R31 :: 31;
-    PT_NIP :: 32;
-    PT_MSR :: 33;
-    PT_ORIG_R3 :: 34;
-    PT_CTR :: 35;
-    PT_LNK :: 36;
-    PT_XER :: 37;
-    PT_CCR :: 38;
-    PT_SOFTE :: 39;
-    PT_TRAP :: 40;
-    PT_DAR :: 41;
-    PT_DSISR :: 42;
-    PT_RESULT :: 43;
-    PT_DSCR :: 44;
-    PT_REGS_COUNT :: 44;
-    PT_FPR0 :: 48; // each FP reg occupies 2 slots in this space
-    PT_FPSCR :: PT_FPR0 + 32; // each FP reg occupies 1 slot in 64-bit space
-    PT_VR0 :: 82; // each Vector reg occupies 2 slots in 64-bit
-    PT_VSCR :: PT_VR0 + 32 * 2 + 1;
-    PT_VRSAVE :: PT_VR0 + 33 * 2;
-    // Only store first 32 VSRs here. The second 32 VSRs in VR0-31
-    PT_VSR0 :: 150;
-    PT_VSR31 :: PT_VSR0 + 2 * 31;
-    // Get/set all the altivec registers v0..v31, vscr, vrsave, in one go. The transfer totals 34
-    // quadword. Quadwords 0-31 contain the corresponding vector registers. Quadword 32 contains the
-    // vscr as the last word (offset 12) within that quadword. Quadword 33 contains the vrsave as the
-    // first word (offset 0) within the quadword.
-    //
-    // This definition of the VMX state is compatible with the current PPC32 ptrace interface. This
-    // allows signal handling and ptrace to use the same structures. This also simplifies the
-    // implementation of a bi-arch (combined (32- and 64-bit) gdb.
-    PTRACE_GETVRREGS :: 0x12;
-    PTRACE_SETVRREGS :: 0x13;
-    // Get/set all the upper 32-bits of the SPE registers, accumulator, and spefscr, in one go
-    PTRACE_GETEVRREGS :: 0x14;
-    PTRACE_SETEVRREGS :: 0x15;
-    // Get the first 32 128bit VSX registers
-    PTRACE_GETVSRREGS :: 0x1b;
-    PTRACE_SETVSRREGS :: 0x1c;
-    // Syscall emulation defines
-    PTRACE_SYSEMU :: 0x1d;
-    PTRACE_SYSEMU_SINGLESTEP :: 0x1e;
-    // Get or set a debug register. The first 16 are DABR registers and the second 16 are IABR
-    // registers.
-    PTRACE_GET_DEBUGREG :: 0x19;
-    PTRACE_SET_DEBUGREG :: 0x1a;
-    // (new) PTRACE requests using the same numbers as x86 and the same argument ordering. Additionally,
-    // they support more registers too
-    PTRACE_GETREGS :: 0xc;
-    PTRACE_SETREGS :: 0xd;
-    PTRACE_GETFPREGS :: 0xe;
-    PTRACE_SETFPREGS :: 0xf;
-    PTRACE_GETREGS64 :: 0x16;
-    PTRACE_SETREGS64 :: 0x17;
-    // Calls to trace a 64bit program from a 32bit program
-    PPC_PTRACE_PEEKTEXT_3264 :: 0x95;
-    PPC_PTRACE_PEEKDATA_3264 :: 0x94;
-    PPC_PTRACE_POKETEXT_3264 :: 0x93;
-    PPC_PTRACE_POKEDATA_3264 :: 0x92;
-    PPC_PTRACE_PEEKUSR_3264 :: 0x91;
-    PPC_PTRACE_POKEUSR_3264 :: 0x90;
-    PTRACE_SINGLEBLOCK :: 0x100; // resume execution until next branch
-    PPC_PTRACE_GETHWDBGINFO :: 0x89;
-    PPC_PTRACE_SETHWDEBUG :: 0x88;
-    PPC_PTRACE_DELHWDEBUG :: 0x87;
-    // features will have bits indication whether there is support for:
-    PPC_DEBUG_FEATURE_INSN_BP_RANGE :: 0x0000000000000001;
-    PPC_DEBUG_FEATURE_INSN_BP_MASK :: 0x0000000000000002;
-    PPC_DEBUG_FEATURE_DATA_BP_RANGE :: 0x0000000000000004;
-    PPC_DEBUG_FEATURE_DATA_BP_MASK :: 0x0000000000000008;
-    PPC_DEBUG_FEATURE_DATA_BP_DAWR :: 0x0000000000000010;
-    PPC_DEBUG_FEATURE_DATA_BP_ARCH_31 :: 0x0000000000000020;
-    // Trigger Type
-    PPC_BREAKPOINT_TRIGGER_EXECUTE :: 0x00000001;
-    PPC_BREAKPOINT_TRIGGER_READ :: 0x00000002;
-    PPC_BREAKPOINT_TRIGGER_WRITE :: 0x00000004;
-    PPC_BREAKPOINT_TRIGGER_RW :: PPC_BREAKPOINT_TRIGGER_READ | PPC_BREAKPOINT_TRIGGER_WRITE;
-    // Address Mode
-    PPC_BREAKPOINT_MODE_EXACT :: 0x00000000;
-    PPC_BREAKPOINT_MODE_RANGE_INCLUSIVE :: 0x00000001;
-    PPC_BREAKPOINT_MODE_RANGE_EXCLUSIVE :: 0x00000002;
-    PPC_BREAKPOINT_MODE_MASK :: 0x00000003;
-    // Condition Mode
-    PPC_BREAKPOINT_CONDITION_MODE :: 0x00000003;
-    PPC_BREAKPOINT_CONDITION_NONE :: 0x00000000;
-    PPC_BREAKPOINT_CONDITION_AND :: 0x00000001;
-    PPC_BREAKPOINT_CONDITION_EXACT :: PPC_BREAKPOINT_CONDITION_AND;
-    PPC_BREAKPOINT_CONDITION_OR :: 0x00000002;
-    PPC_BREAKPOINT_CONDITION_AND_OR :: 0x00000003;
-    PPC_BREAKPOINT_CONDITION_BE_ALL :: 0x00ff0000;
-    PPC_BREAKPOINT_CONDITION_BE_SHIFT :: 16;
-    // Number of general registers.
-    __NGREG :: 48;
-    __NFPREG :: 33; // includes fp0-fp31 &fpscr.
-    // includes v0-v31, vscr, & vrsave in split vectors
-    __NVRREG :: 34;
-    NGREG :: __NGREG;
-    NFPREG :: __NFPREG;
-    NVRREG :: __NVRREG;
-} else {
+
+    _aarch64_ctx :: struct {
+        magic: u32 #align 4;
+        size: u32;
+    }
+
+    fpsimd_context :: struct {
+        head: _aarch64_ctx #align 16;
+        fpsr: u32;
+        fpcr: u32;
+        vregs: [32] U128;
+    }
+
+    esr_context :: struct {
+        head: _aarch64_ctx #align 8;
+        esr: u64;
+    }
+
+    extra_context :: struct {
+        head: _aarch64_ctx #align 8;
+        datap: u64;
+        size: u32;
+        __reserved: [3] u32;
+    }
+
+    sve_context :: struct {
+        head: _aarch64_ctx #align 4;
+        vl: u16;
+        flags: u16;
+        __reserved: [2] u16;
+    }
+
+    za_context :: struct {
+        head: _aarch64_ctx #align 4;
+        vl: u16;
+        __reserved: [3] u16;
+    }
+
+    user_fpsimd_struct :: struct {
+        vregs: [32] U128 #align 16;
+        fpsr: u32;
+        fpcr: u32;
+    }
+
+    elf_greg_t :: u64;
+    elf_gregset_t :: [34] elf_greg_t;
+    elf_fpregset_t :: user_fpsimd_struct;
+
+    elf_siginfo :: struct {
+        si_signo: s32 #align 4;
+        si_code: s32;
+        si_errno: s32;
+    }
+
+    elf_prstatus :: struct {
+        pr_info: elf_siginfo #align 8;
+        pr_cursig: s16;
+        pr_sigpend: u64;
+        pr_sighold: u64;
+        pr_pid: s32;
+        pr_ppid: s32;
+        pr_pgrp: s32;
+        pr_sid: s32;
+        pr_utime: timeval;
+        pr_stime: timeval;
+        pr_cutime: timeval;
+        pr_cstime: timeval;
+        pr_reg: elf_gregset_t;
+        pr_fpvalid: s32;
+    }
+
+    elf_prpsinfo :: struct {
+        pr_state: u8 #align 8;
+        pr_sname: u8;
+        pr_zomb: u8;
+        pr_nice: u8;
+        pr_flag: u64;
+        pr_uid: u32;
+        pr_gid: u32;
+        pr_pid: s32;
+        pr_ppid: s32;
+        pr_pgrp: s32;
+        pr_sid: s32;
+        pr_fname: [16] u8;
+        pr_psargs: [80] u8;
+    }
+
+    psaddr_t :: *void;
+    __prgregset_t :: elf_gregset_t;
+    prgregset_t :: __prgregset_t;
+    prfpregset_t :: elf_fpregset_t;
+    lwpid_t :: s32;
+    prstatus_t :: elf_prstatus;
+    prpsinfo_t :: elf_prpsinfo;
+}
+
+#if ARCHITECTURE == .S390X {
     __NUM_GPRS :: 16;
     __NUM_FPRS :: 16;
     __NUM_ACRS :: 16;
@@ -449,30 +520,390 @@ SIG_SETMASK :: 2; // Set the set of blocked signals.
     __SIGNAL_FRAMESIZE :: 160;
     _SIGCONTEXT_NSIG_WORDS :: _SIGCONTEXT_NSIG / _SIGCONTEXT_NSIG_BPW;
     _SIGMASK_COPY_SIZE :: 8;
+
+    _psw_t :: struct {
+        mask: u64 #align 8;
+        addr: u64;
+    }
+
+    _s390_regs_common :: struct {
+        psw: _psw_t #align 8;
+        gprs: [16] u64;
+        acrs: [16] u32;
+    }
+
+    _s390_fp_regs :: struct {
+        fpc: u32 #align 8;
+        pad: u32;
+        fprs: [16] float64;
+    }
+
+    _sigregs :: struct {
+        regs: _s390_regs_common #align 8;
+        fpregs: _s390_fp_regs;
+    }
+
+    _sigregs_ext :: struct {
+        vxrs_low: [16] u64 #align 8;
+        vxrs_high: [16] __vector128;
+        __reserved: [128] u8;
+    }
+
+    __psw_t :: struct {
+        mask: u64 #align 8;
+        addr: u64;
+    }
+
+    fpreg_t :: union {
+        d: float64 #align 8;
+        f: float32;
+    }
+
+    // The whole purpose of this file is for GDB and GDB only. Don't read too much into it. Don't use it
+    // for anything other than GDB unless you know what you are doing.
+    _user_psw_struct :: struct {
+        mask: u64 #align 8;
+        addr: u64;
+    }
+
+    _user_fpregs_struct :: struct {
+        fpc: u32 #align 8;
+        fprs: [16] float64;
+    }
+
+    _user_per_struct :: struct {
+        control_regs: [3] u64 #align 8;
+        __bitfield: u32;
+        /*
+         single_step: u32; /* 1 bits */
+         instruction_fetch: u32; /* 1 bits */
+         _: u32; /* 30 bits */
+        */
+        starting_addr: u64;
+        ending_addr: u64;
+        perc_atmid: u16;
+        address: u64;
+        access_id: u8;
+    }
+
+    _user_regs_struct :: struct {
+        psw: _user_psw_struct #align 8; // Program status word.
+        gprs: [16] u64; // General purpose registers.
+        acrs: [16] u32; // Access registers.
+        orig_gpr2: u64; // Original gpr2.
+        fp_regs: _user_fpregs_struct; // Floating point registers.
+        per_info: _user_per_struct; // Hardware tracing registers.
+        ieee_instruction_pointer: u64; // Always 0.
+    }
+}
+
+#if CPU == .X64 || ARCHITECTURE == .X86 {
+    FP_XSTATE_MAGIC1 :: 0x46505853;
+    FP_XSTATE_MAGIC2 :: 0x46505845;
+    FP_XSTATE_MAGIC2_SIZE :: 4;
+
+    _fpreg :: struct {
+        significand: [4] u16 #align 2;
+        exponent: u16;
+    }
+
+    _fpxreg :: struct {
+        significand: [4] u16 #align 2;
+        exponent: u16;
+        __glibc_reserved1: [3] u16;
+    }
+
+    _xmmreg :: struct {
+        element: [4] u32 #align 4;
+    }
+
+    _ymmh_state :: struct {
+        ymmh_space: [64] u32 #align 4;
+    }
+}
+
+#if ARCHITECTURE == .X86 {
+    X86_FXSR_MAGIC :: 0x0000;
+    REG_GS :: 0;
+    REG_FS :: 1;
+    REG_ES :: 2;
+    REG_DS :: 3;
+    REG_EDI :: 4;
+    REG_ESI :: 5;
+    REG_EBP :: 6;
+    REG_ESP :: 7;
+    REG_EBX :: 8;
+    REG_EDX :: 9;
+    REG_ECX :: 10;
+    REG_EAX :: 11;
+    REG_UESP :: 17;
+    REG_SS :: 18;
+    REG_EIP :: 14;
+    REG_CS :: 15;
+
+    _libc_fpreg :: struct {
+        significand: [4] u16 #align 2;
+        exponent: u16;
+    }
+
+    user_fpxregs_struct :: struct {
+        cwd: u16 #align 4;
+        swd: u16;
+        twd: u16;
+        fop: u16;
+        fip: s32;
+        fcs: s32;
+        foo: s32;
+        fos: s32;
+        mxcsr: s32;
+        reserved: s32;
+        st_space: [32] s32; // 8*16 bytes for each FP-reg = 128 bytes
+        xmm_space: [32] s32; // 8*16 bytes for each XMM-reg = 128 bytes
+        padding: [56] s32;
+    }
+}
+
+#if CPU == .X64 {
+    // Number of general registers.
+    __NGREG :: 23;
+} else #if ARCHITECTURE == .X86 {
+    // Number of general registers.
+    __NGREG :: 19;
+} else #if ARCHITECTURE == .POWERPC64 {
+    // Number of general registers.
+    __NGREG :: 48;
+} else #if ARCHITECTURE == .S390X {
     __NGREG :: 27;
+}
+
+#if CPU == .ARM64 {} else #if ARCHITECTURE == .ARM {
+    // Number of general registers.
+    NGREG :: 18;
+} else {
     NGREG :: __NGREG;
+}
+
+#if ARCHITECTURE == .ARM {
+    REG_R0 :: 0;
+    REG_R1 :: 1;
+    REG_R2 :: 2;
+    REG_R3 :: 3;
+    REG_R4 :: 4;
+    REG_R5 :: 5;
+    REG_R6 :: 6;
+    REG_R7 :: 7;
+
+    // The whole purpose of this file is for GDB and GDB only. Don't read too much into it. Don't use it
+    // for anything other than GDB unless you know what you are doing.
+    user_fpregs :: struct {
+        fp_reg :: struct {
+            __bitfield: u32 #align 4;
+            /*
+             sign1: u32; /* 1 bits */
+             unused: u32; /* 15 bits */
+             sign2: u32; /* 1 bits */
+             exponent: u32; /* 14 bits */
+             j: u32; /* 1 bits */
+            */
+            __bitfield_1: u32;
+            /*
+             mantissa1: u32; /* 31 bits */
+            */
+            __bitfield_2: u32;
+            /*
+             mantissa0: u32; /* 32 bits */
+            */
+        }
+        fpregs: [8] fp_reg #align 4;
+        __bitfield: u32;
+        /*
+         fpsr: u32; /* 32 bits */
+        */
+        __bitfield_1: u32;
+        /*
+         fpcr: u32; /* 32 bits */
+        */
+        ftype: [8] u8;
+        init_flag: u32;
+    }
+
+    user_regs :: struct {
+        uregs: [18] u32 #align 4;
+    }
+}
+
+#if CPU == .X64 {
+    REG_R8 :: 0;
+    REG_R9 :: 1;
+    REG_R10 :: 2;
+    REG_R11 :: 3;
+    REG_R12 :: 4;
+    REG_R13 :: 5;
+    REG_R14 :: 6;
+    REG_R15 :: 7;
+} else #if ARCHITECTURE == .ARM {
+    REG_R8 :: 8;
+    REG_R9 :: 9;
+    REG_R10 :: 10;
+    REG_R11 :: 11;
+    REG_R12 :: 12;
+    REG_R13 :: 13;
+    REG_R14 :: 14;
+    REG_R15 :: 15;
+}
+
+#if CPU == .X64 {
+    REG_RDI :: 8;
+    REG_RSI :: 9;
+    REG_RBP :: 10;
+    REG_RBX :: 11;
+    REG_RDX :: 12;
+    REG_RAX :: 13;
+    REG_RCX :: 14;
+    REG_RSP :: 15;
+    REG_RIP :: 16;
+    REG_CSGSFS :: 18;
+    REG_OLDMASK :: 21;
+    REG_CR2 :: 22;
+
+    _libc_fpxreg :: struct {
+        significand: [4] u16 #align 2;
+        exponent: u16;
+        __glibc_reserved1: [3] u16;
+    }
+
+    _libc_xmmreg :: struct {
+        element: [4] u32 #align 4;
+    }
+}
+
+#if CPU == .X64 {
+    REG_EFL :: 17;
+    REG_ERR :: 19;
+    REG_TRAPNO :: 20;
+
+    _fpx_sw_bytes :: struct {
+        magic1: u32 #align 8;
+        extended_size: u32;
+        xstate_bv: u64;
+        xstate_size: u32;
+        __glibc_reserved1: [7] u32;
+    }
+
+    _fpstate :: struct {
+        cwd: u16 #align 8;
+        swd: u16;
+        ftw: u16;
+        fop: u16;
+        rip: u64;
+        rdp: u64;
+        mxcsr: u32;
+        mxcr_mask: u32;
+        _st: [8] _fpxreg;
+        _xmm: [16] _xmmreg;
+        __glibc_reserved1: [24] u32;
+    }
+
+    _xsave_hdr :: struct {
+        xstate_bv: u64 #align 8;
+        __glibc_reserved1: [2] u64;
+        __glibc_reserved2: [5] u64;
+    }
+
+    _xstate :: struct {
+        fpstate: _fpstate #align 8;
+        xstate_hdr: _xsave_hdr;
+        ymmh: _ymmh_state;
+    }
+
+    user_fpregs_struct :: struct {
+        cwd: u16 #align 8;
+        swd: u16;
+        ftw: u16;
+        fop: u16;
+        rip: u64;
+        rdp: u64;
+        mxcsr: u32;
+        mxcr_mask: u32;
+        st_space: [32] u32; // 8*16 bytes for each FP-reg = 128 bytes
+        xmm_space: [64] u32; // 16*16 bytes for each XMM-reg = 256 bytes
+        padding: [24] u32;
+    }
+} else #if ARCHITECTURE == .X86 {
+    REG_EFL :: 16;
+    REG_ERR :: 13;
+    REG_TRAPNO :: 12;
+
+    _fpx_sw_bytes :: struct {
+        magic1: u32 #align 4;
+        extended_size: u32;
+        xstate_bv: u64;
+        xstate_size: u32;
+        __glibc_reserved1: [7] u32;
+    }
+
+    _fpstate :: struct {
+        cw: u32 #align 4;
+        sw: u32;
+        tag: u32;
+        ipoff: u32;
+        cssel: u32;
+        dataoff: u32;
+        datasel: u32;
+        _st: [8] _fpreg;
+        status: u16;
+        magic: u16;
+        _fxsr_env: [6] u32;
+        mxcsr: u32;
+        __glibc_reserved1: u32;
+        _fxsr_st: [8] _fpxreg;
+        _xmm: [8] _xmmreg;
+        __glibc_reserved2: [56] u32;
+    }
+
+    _xsave_hdr :: struct {
+        xstate_bv: u64 #align 4;
+        __glibc_reserved1: [2] u64;
+        __glibc_reserved2: [5] u64;
+    }
+
+    _xstate :: struct {
+        fpstate: _fpstate #align 4;
+        xstate_hdr: _xsave_hdr;
+        ymmh: _ymmh_state;
+    }
+
+    // These are the 32-bit x86 structures.
+    user_fpregs_struct :: struct {
+        cwd: s32 #align 4;
+        swd: s32;
+        twd: s32;
+        fip: s32;
+        fcs: s32;
+        foo: s32;
+        fos: s32;
+        st_space: [20] s32;
+    }
 }
 
 SS_ONSTACK :: 1;
 SS_DISABLE :: 2;
 SFD_CLOEXEC :: 524288;
 
-#if CPU == .X64 || ARCHITECTURE == .S390X {
+#if CPU == .ARM64 || ARCHITECTURE == .ARM || ARCHITECTURE == .POWERPC64 {
     SFD_NONBLOCK :: 2048;
-    PAGE_SHIFT :: 12;
-    PAGE_SIZE :: 1 << PAGE_SHIFT;
-    PAGE_MASK :: cast(u64) (0xfffffffffffff000);
-    NBPG :: PAGE_SIZE;
-    UPAGES :: 1;
-} else #if ARCHITECTURE == .X86 {
-    SFD_NONBLOCK :: 2048;
-    PAGE_SHIFT :: 12;
-    PAGE_SIZE :: 1 << PAGE_SHIFT;
-    PAGE_MASK :: cast(u32) (0xfffff000);
-    NBPG :: PAGE_SIZE;
-    UPAGES :: 1;
 } else {
     SFD_NONBLOCK :: 2048;
+    PAGE_SHIFT :: 12;
+    PAGE_SIZE :: 1 << PAGE_SHIFT;
+    NBPG :: PAGE_SIZE;
+    UPAGES :: 1;
+}
+
+#if CPU == .X64 || ARCHITECTURE == .S390X {
+    PAGE_MASK :: cast(u64) (0xfffffffffffff000);
+} else #if ARCHITECTURE == .X86 {
+    PAGE_MASK :: cast(u32) (0xfffff000);
 }
 
 SI :: enum s32 {
@@ -746,43 +1177,6 @@ sigwaitinfo :: (__set: *sigset_t, __info: *siginfo_t) -> s32 #c_call #foreign li
 sigqueue :: (__pid: s32, __sig: s32, __val: sigval) -> s32 #c_call #foreign libc;
 
 #if CPU == .X64 {
-    _fpx_sw_bytes :: struct {
-        magic1: u32 #align 8;
-        extended_size: u32;
-        xstate_bv: u64;
-        xstate_size: u32;
-        __glibc_reserved1: [7] u32;
-    }
-
-    _fpreg :: struct {
-        significand: [4] u16 #align 2;
-        exponent: u16;
-    }
-
-    _fpxreg :: struct {
-        significand: [4] u16 #align 2;
-        exponent: u16;
-        __glibc_reserved1: [3] u16;
-    }
-
-    _xmmreg :: struct {
-        element: [4] u32 #align 4;
-    }
-
-    _fpstate :: struct {
-        cwd: u16 #align 8;
-        swd: u16;
-        ftw: u16;
-        fop: u16;
-        rip: u64;
-        rdp: u64;
-        mxcsr: u32;
-        mxcr_mask: u32;
-        _st: [8] _fpxreg;
-        _xmm: [16] _xmmreg;
-        __glibc_reserved1: [24] u32;
-    }
-
     sigcontext :: struct {
         r8: u64 #align 8;
         r9: u64;
@@ -817,27 +1211,323 @@ sigqueue :: (__pid: s32, __sig: s32, __val: sigval) -> s32 #c_call #foreign libc
         __reserved1: [8] u64;
     }
 
-    _xsave_hdr :: struct {
-        xstate_bv: u64 #align 8;
-        __glibc_reserved1: [2] u64;
-        __glibc_reserved2: [5] u64;
-    }
-
-    _ymmh_state :: struct {
-        ymmh_space: [64] u32 #align 4;
-    }
-
-    _xstate :: struct {
-        fpstate: _fpstate #align 8;
-        xstate_hdr: _xsave_hdr;
-        ymmh: _ymmh_state;
-    }
-
-    // Restore the state saved in SCP.
-    sigreturn :: (__scp: *sigcontext) -> s32 #c_call #foreign libc;
-    greg_t :: s64;
     gregset_t :: [23] greg_t;
 
+    mcontext_t :: struct {
+        gregs: gregset_t #align 8;
+        fpregs: fpregset_t;
+        __reserved1: [8] u64;
+    }
+
+    ucontext_t :: struct {
+        uc_flags: u64 #align 8;
+        uc_link: *ucontext_t;
+        uc_stack: stack_t;
+        uc_mcontext: mcontext_t;
+        uc_sigmask: sigset_t;
+        __fpregs_mem: _libc_fpstate;
+        __ssp: [4] u64;
+    }
+
+    user :: struct {
+        regs: user_regs_struct #align 8;
+        u_fpvalid: s32;
+        i387: user_fpregs_struct;
+        u_tsize: u64;
+        u_dsize: u64;
+        u_ssize: u64;
+        start_code: u64;
+        start_stack: u64;
+        signal: s64;
+        reserved: s32;
+        using anonymous_0: union {
+            u_ar0: *user_regs_struct #align 8;
+            __u_ar0_word: u64;
+        };
+        using anonymous_1: union {
+            u_fpstate: *user_fpregs_struct #align 8;
+            __u_fpstate_word: u64;
+        };
+        magic: u64;
+        u_comm: [32] u8;
+        u_debugreg: [8] u64;
+    }
+} else #if CPU == .ARM64 {
+    sigcontext :: struct #no_padding {
+        fault_address: u64 #align 16;
+        regs: [31] u64;
+        sp: u64;
+        pc: u64;
+        pstate: u64;
+        __padding_280: [8] u8;
+        __reserved: [4096] u8;
+    }
+
+    gregset_t :: elf_gregset_t;
+
+    mcontext_t :: struct #no_padding {
+        fault_address: u64 #align 16;
+        regs: [31] u64;
+        sp: u64;
+        pc: u64;
+        pstate: u64;
+        __padding_280: [8] u8;
+        __reserved: [4096] u8;
+    }
+
+    ucontext_t :: struct {
+        uc_flags: u64 #align 16;
+        uc_link: *ucontext_t;
+        uc_stack: stack_t;
+        uc_sigmask: sigset_t;
+        uc_mcontext: mcontext_t;
+    }
+} else #if ARCHITECTURE == .X86 {
+    sigcontext :: struct {
+        gs: u16 #align 4;
+        __gsh: u16;
+        fs: u16;
+        __fsh: u16;
+        es: u16;
+        __esh: u16;
+        ds: u16;
+        __dsh: u16;
+        edi: u32;
+        esi: u32;
+        ebp: u32;
+        esp: u32;
+        ebx: u32;
+        edx: u32;
+        ecx: u32;
+        eax: u32;
+        trapno: u32;
+        err: u32;
+        eip: u32;
+        cs: u16;
+        __csh: u16;
+        eflags: u32;
+        esp_at_signal: u32;
+        ss: u16;
+        __ssh: u16;
+        fpstate: *_fpstate;
+        oldmask: u32;
+        cr2: u32;
+    }
+
+    gregset_t :: [19] greg_t;
+
+    mcontext_t :: struct {
+        gregs: gregset_t #align 4;
+        fpregs: fpregset_t;
+        oldmask: u32;
+        cr2: u32;
+    }
+
+    ucontext_t :: struct {
+        uc_flags: u32 #align 4;
+        uc_link: *ucontext_t;
+        uc_stack: stack_t;
+        uc_mcontext: mcontext_t;
+        uc_sigmask: sigset_t;
+        __fpregs_mem: _libc_fpstate;
+        __ssp: [4] u32;
+    }
+
+    user :: struct {
+        regs: user_regs_struct #align 4;
+        u_fpvalid: s32;
+        i387: user_fpregs_struct;
+        u_tsize: u32;
+        u_dsize: u32;
+        u_ssize: u32;
+        start_code: u32;
+        start_stack: u32;
+        signal: s32;
+        reserved: s32;
+        u_ar0: *user_regs_struct;
+        u_fpstate: *user_fpregs_struct;
+        magic: u32;
+        u_comm: [32] u8;
+        u_debugreg: [8] s32;
+    }
+} else #if ARCHITECTURE == .ARM {
+    sigcontext :: struct {
+        trap_no: u32 #align 4;
+        error_code: u32;
+        oldmask: u32;
+        arm_r0: u32;
+        arm_r1: u32;
+        arm_r2: u32;
+        arm_r3: u32;
+        arm_r4: u32;
+        arm_r5: u32;
+        arm_r6: u32;
+        arm_r7: u32;
+        arm_r8: u32;
+        arm_r9: u32;
+        arm_r10: u32;
+        arm_fp: u32;
+        arm_ip: u32;
+        arm_sp: u32;
+        arm_lr: u32;
+        arm_pc: u32;
+        arm_cpsr: u32;
+        fault_address: u32;
+    }
+
+    gregset_t :: [18] greg_t;
+
+    mcontext_t :: struct {
+        trap_no: u32 #align 4;
+        error_code: u32;
+        oldmask: u32;
+        arm_r0: u32;
+        arm_r1: u32;
+        arm_r2: u32;
+        arm_r3: u32;
+        arm_r4: u32;
+        arm_r5: u32;
+        arm_r6: u32;
+        arm_r7: u32;
+        arm_r8: u32;
+        arm_r9: u32;
+        arm_r10: u32;
+        arm_fp: u32;
+        arm_ip: u32;
+        arm_sp: u32;
+        arm_lr: u32;
+        arm_pc: u32;
+        arm_cpsr: u32;
+        fault_address: u32;
+    }
+
+    ucontext_t :: struct {
+        uc_flags: u32 #align 8;
+        uc_link: *ucontext_t;
+        uc_stack: stack_t;
+        uc_mcontext: mcontext_t;
+        uc_sigmask: sigset_t;
+        uc_regspace: [128] u32;
+    }
+
+    user :: struct {
+        regs: user_regs #align 4; // General registers
+        u_fpvalid: s32; // True if math co-processor being used.
+        u_tsize: u32; // Text segment size (pages).
+        u_dsize: u32; // Data segment size (pages).
+        u_ssize: u32; // Stack segment size (pages).
+        start_code: u32; // Starting virtual address of text.
+        start_stack: u32; // Starting virtual address of stack.
+        signal: s32; // Signal that caused the core dump.
+        reserved: s32; // No longer used
+        u_ar0: *user_regs; // help gdb to find the general registers.
+        magic: u32; // uniquely identify a core file
+        u_comm: [32] u8; // User command that was responsible
+        u_debugreg: [8] s32;
+        u_fp: user_fpregs; // Floating point registers
+        u_fp0: *user_fpregs; // help gdb to find the FP registers.
+    }
+} else #if ARCHITECTURE == .POWERPC64 {
+    sigcontext :: struct {
+        _unused: [4] u64 #align 8;
+        signal: s32;
+        _pad0: s32;
+        handler: u64;
+        oldmask: u64;
+        regs: *pt_regs;
+        gp_regs: elf_gregset_t;
+        fp_regs: elf_fpregset_t;
+        v_regs: *elf_vrreg_t;
+        vmx_reserve: [101] s64;
+    }
+
+    gregset_t :: [48] u64;
+
+    mcontext_t :: struct {
+        __glibc_reserved: [4] u64 #align 8;
+        signal: s32;
+        __pad0: s32;
+        handler: u64;
+        oldmask: u64;
+        regs: *pt_regs;
+        gp_regs: gregset_t;
+        fp_regs: fpregset_t;
+        v_regs: *vrregset_t;
+        vmx_reserve: [69] s64;
+    }
+
+    ucontext_t :: struct {
+        uc_flags: u64 #align 8;
+        uc_link: *ucontext_t;
+        uc_stack: stack_t;
+        uc_sigmask: sigset_t;
+        uc_mcontext: mcontext_t;
+    }
+
+    user :: struct {
+        regs: pt_regs #align 8; // entire machine state
+        u_tsize: u64; // text size (pages)
+        u_dsize: u64; // data size (pages)
+        u_ssize: u64; // stack size (pages)
+        start_code: u64; // text starting address
+        start_data: u64; // data starting address
+        start_stack: u64; // stack starting address
+        signal: s64; // signal causing core dump
+        u_ar0: *regs; // help gdb find registers
+        magic: u64; // identifies a core file
+        u_comm: [32] u8; // user command name
+    }
+} else {
+    sigcontext :: struct {
+        oldmask: [1] u64 #align 8;
+        sregs: *_sigregs;
+    }
+
+    gregset_t :: [27] greg_t;
+
+    mcontext_t :: struct {
+        psw: __psw_t #align 8;
+        gregs: [16] u64;
+        aregs: [16] u32;
+        fpregs: fpregset_t;
+    }
+
+    ucontext_t :: struct {
+        uc_flags: u64 #align 8;
+        uc_link: *ucontext_t;
+        uc_stack: stack_t;
+        uc_mcontext: mcontext_t;
+        uc_sigmask: sigset_t;
+    }
+
+    user :: struct {
+        regs: _user_regs_struct #align 8; // User registers.
+        u_tsize: u64; // Text segment size (pages).
+        u_dsize: u64; // Data segment size (pages).
+        u_ssize: u64; // Stack segment size (pages).
+        start_code: u64; // Starting address of text.
+        start_stack: u64; // Starting address of stack area.
+        signal: s64; // Signal causing the core dump.
+        u_ar0: *_user_regs_struct; // Help gdb find registers.
+        magic: u64; // Identifies a core file.
+        u_comm: [32] u8; // User command naem.
+    }
+}
+
+// Restore the state saved in SCP.
+sigreturn :: (__scp: *sigcontext) -> s32 #c_call #foreign libc;
+
+#if CPU == .X64 {
+    greg_t :: s64;
+} else #if CPU == .ARM64 {
+    greg_t :: elf_greg_t;
+} else #if ARCHITECTURE == .POWERPC64 {} else #if ARCHITECTURE == .S390X {
+    greg_t :: u64;
+} else {
+    greg_t :: s32;
+}
+
+#if CPU == .X64 {
     REG :: enum u32 {
         R8 :: cast(u32) (0);
         REG_R8 :: R8;
@@ -887,16 +1577,6 @@ sigqueue :: (__pid: s32, __sig: s32, __val: sigval) -> s32 #c_call #foreign libc
         REG_CR2 :: CR2;
     }
 
-    _libc_fpxreg :: struct {
-        significand: [4] u16 #align 2;
-        exponent: u16;
-        __glibc_reserved1: [3] u16;
-    }
-
-    _libc_xmmreg :: struct {
-        element: [4] u32 #align 4;
-    }
-
     _libc_fpstate :: struct {
         cwd: u16 #align 8;
         swd: u16;
@@ -910,254 +1590,7 @@ sigqueue :: (__pid: s32, __sig: s32, __val: sigval) -> s32 #c_call #foreign libc
         _xmm: [16] _libc_xmmreg;
         __glibc_reserved1: [24] u32;
     }
-
-    fpregset_t :: *_libc_fpstate;
-
-    mcontext_t :: struct {
-        gregs: gregset_t #align 8;
-        fpregs: fpregset_t;
-        __reserved1: [8] u64;
-    }
-
-    ucontext_t :: struct {
-        uc_flags: u64 #align 8;
-        uc_link: *ucontext_t;
-        uc_stack: stack_t;
-        uc_mcontext: mcontext_t;
-        uc_sigmask: sigset_t;
-        __fpregs_mem: _libc_fpstate;
-        __ssp: [4] u64;
-    }
-} else #if CPU == .ARM64 {
-    sigcontext :: struct #no_padding {
-        fault_address: u64 #align 16;
-        regs: [31] u64;
-        sp: u64;
-        pc: u64;
-        pstate: u64;
-        __padding_280: [8] u8;
-        __reserved: [4096] u8;
-    }
-
-    _aarch64_ctx :: struct {
-        magic: u32 #align 4;
-        size: u32;
-    }
-
-    fpsimd_context :: struct {
-        head: _aarch64_ctx #align 16;
-        fpsr: u32;
-        fpcr: u32;
-        vregs: [32] U128;
-    }
-
-    esr_context :: struct {
-        head: _aarch64_ctx #align 8;
-        esr: u64;
-    }
-
-    extra_context :: struct {
-        head: _aarch64_ctx #align 8;
-        datap: u64;
-        size: u32;
-        __reserved: [3] u32;
-    }
-
-    sve_context :: struct {
-        head: _aarch64_ctx #align 4;
-        vl: u16;
-        flags: u16;
-        __reserved: [2] u16;
-    }
-
-    za_context :: struct {
-        head: _aarch64_ctx #align 4;
-        vl: u16;
-        __reserved: [3] u16;
-    }
-
-    // Restore the state saved in SCP.
-    sigreturn :: (__scp: *sigcontext) -> s32 #c_call #foreign libc;
-
-    user_regs_struct :: struct {
-        regs: [31] u64 #align 8;
-        sp: u64;
-        pc: u64;
-        pstate: u64;
-    }
-
-    user_fpsimd_struct :: struct {
-        vregs: [32] U128 #align 16;
-        fpsr: u32;
-        fpcr: u32;
-    }
-
-    elf_greg_t :: u64;
-    elf_gregset_t :: [34] elf_greg_t;
-    elf_fpregset_t :: user_fpsimd_struct;
-
-    elf_siginfo :: struct {
-        si_signo: s32 #align 4;
-        si_code: s32;
-        si_errno: s32;
-    }
-
-    elf_prstatus :: struct {
-        pr_info: elf_siginfo #align 8;
-        pr_cursig: s16;
-        pr_sigpend: u64;
-        pr_sighold: u64;
-        pr_pid: s32;
-        pr_ppid: s32;
-        pr_pgrp: s32;
-        pr_sid: s32;
-        pr_utime: timeval;
-        pr_stime: timeval;
-        pr_cutime: timeval;
-        pr_cstime: timeval;
-        pr_reg: elf_gregset_t;
-        pr_fpvalid: s32;
-    }
-
-    elf_prpsinfo :: struct {
-        pr_state: u8 #align 8;
-        pr_sname: u8;
-        pr_zomb: u8;
-        pr_nice: u8;
-        pr_flag: u64;
-        pr_uid: u32;
-        pr_gid: u32;
-        pr_pid: s32;
-        pr_ppid: s32;
-        pr_pgrp: s32;
-        pr_sid: s32;
-        pr_fname: [16] u8;
-        pr_psargs: [80] u8;
-    }
-
-    psaddr_t :: *void;
-    __prgregset_t :: elf_gregset_t;
-    prgregset_t :: __prgregset_t;
-    prfpregset_t :: elf_fpregset_t;
-    lwpid_t :: s32;
-    prstatus_t :: elf_prstatus;
-    prpsinfo_t :: elf_prpsinfo;
-    greg_t :: elf_greg_t;
-    gregset_t :: elf_gregset_t;
-    fpregset_t :: elf_fpregset_t;
-
-    mcontext_t :: struct #no_padding {
-        fault_address: u64 #align 16;
-        regs: [31] u64;
-        sp: u64;
-        pc: u64;
-        pstate: u64;
-        __padding_280: [8] u8;
-        __reserved: [4096] u8;
-    }
-
-    ucontext_t :: struct {
-        uc_flags: u64 #align 16;
-        uc_link: *ucontext_t;
-        uc_stack: stack_t;
-        uc_sigmask: sigset_t;
-        uc_mcontext: mcontext_t;
-    }
 } else #if ARCHITECTURE == .X86 {
-    _fpx_sw_bytes :: struct {
-        magic1: u32 #align 4;
-        extended_size: u32;
-        xstate_bv: u64;
-        xstate_size: u32;
-        __glibc_reserved1: [7] u32;
-    }
-
-    _fpreg :: struct {
-        significand: [4] u16 #align 2;
-        exponent: u16;
-    }
-
-    _fpxreg :: struct {
-        significand: [4] u16 #align 2;
-        exponent: u16;
-        __glibc_reserved1: [3] u16;
-    }
-
-    _xmmreg :: struct {
-        element: [4] u32 #align 4;
-    }
-
-    _fpstate :: struct {
-        cw: u32 #align 4;
-        sw: u32;
-        tag: u32;
-        ipoff: u32;
-        cssel: u32;
-        dataoff: u32;
-        datasel: u32;
-        _st: [8] _fpreg;
-        status: u16;
-        magic: u16;
-        _fxsr_env: [6] u32;
-        mxcsr: u32;
-        __glibc_reserved1: u32;
-        _fxsr_st: [8] _fpxreg;
-        _xmm: [8] _xmmreg;
-        __glibc_reserved2: [56] u32;
-    }
-
-    sigcontext :: struct {
-        gs: u16 #align 4;
-        __gsh: u16;
-        fs: u16;
-        __fsh: u16;
-        es: u16;
-        __esh: u16;
-        ds: u16;
-        __dsh: u16;
-        edi: u32;
-        esi: u32;
-        ebp: u32;
-        esp: u32;
-        ebx: u32;
-        edx: u32;
-        ecx: u32;
-        eax: u32;
-        trapno: u32;
-        err: u32;
-        eip: u32;
-        cs: u16;
-        __csh: u16;
-        eflags: u32;
-        esp_at_signal: u32;
-        ss: u16;
-        __ssh: u16;
-        fpstate: *_fpstate;
-        oldmask: u32;
-        cr2: u32;
-    }
-
-    _xsave_hdr :: struct {
-        xstate_bv: u64 #align 4;
-        __glibc_reserved1: [2] u64;
-        __glibc_reserved2: [5] u64;
-    }
-
-    _ymmh_state :: struct {
-        ymmh_space: [64] u32 #align 4;
-    }
-
-    _xstate :: struct {
-        fpstate: _fpstate #align 4;
-        xstate_hdr: _xsave_hdr;
-        ymmh: _ymmh_state;
-    }
-
-    // Restore the state saved in SCP.
-    sigreturn :: (__scp: *sigcontext) -> s32 #c_call #foreign libc;
-    greg_t :: s32;
-    gregset_t :: [19] greg_t;
-
     REG :: enum u32 {
         GS :: cast(u32) (0);
         REG_GS :: GS;
@@ -1199,11 +1632,6 @@ sigqueue :: (__pid: s32, __sig: s32, __val: sigval) -> s32 #c_call #foreign libc
         REG_SS :: SS;
     }
 
-    _libc_fpreg :: struct {
-        significand: [4] u16 #align 2;
-        exponent: u16;
-    }
-
     _libc_fpstate :: struct {
         cw: u32 #align 4;
         sw: u32;
@@ -1215,55 +1643,7 @@ sigqueue :: (__pid: s32, __sig: s32, __val: sigval) -> s32 #c_call #foreign libc
         _st: [8] _libc_fpreg;
         status: u32;
     }
-
-    fpregset_t :: *_libc_fpstate;
-
-    mcontext_t :: struct {
-        gregs: gregset_t #align 4;
-        fpregs: fpregset_t;
-        oldmask: u32;
-        cr2: u32;
-    }
-
-    ucontext_t :: struct {
-        uc_flags: u32 #align 4;
-        uc_link: *ucontext_t;
-        uc_stack: stack_t;
-        uc_mcontext: mcontext_t;
-        uc_sigmask: sigset_t;
-        __fpregs_mem: _libc_fpstate;
-        __ssp: [4] u32;
-    }
 } else #if ARCHITECTURE == .ARM {
-    sigcontext :: struct {
-        trap_no: u32 #align 4;
-        error_code: u32;
-        oldmask: u32;
-        arm_r0: u32;
-        arm_r1: u32;
-        arm_r2: u32;
-        arm_r3: u32;
-        arm_r4: u32;
-        arm_r5: u32;
-        arm_r6: u32;
-        arm_r7: u32;
-        arm_r8: u32;
-        arm_r9: u32;
-        arm_r10: u32;
-        arm_fp: u32;
-        arm_ip: u32;
-        arm_sp: u32;
-        arm_lr: u32;
-        arm_pc: u32;
-        arm_cpsr: u32;
-        fault_address: u32;
-    }
-
-    // Restore the state saved in SCP.
-    sigreturn :: (__scp: *sigcontext) -> s32 #c_call #foreign libc;
-    greg_t :: s32;
-    gregset_t :: [18] greg_t;
-
     REG :: enum u32 {
         R0 :: cast(u32) (0);
         REG_R0 :: R0;
@@ -1329,201 +1709,21 @@ sigqueue :: (__pid: s32, __sig: s32, __val: sigval) -> s32 #c_call #foreign libc
         ftype: [8] u8;
         init_flag: u32;
     }
+}
 
+#if CPU == .ARM64 {
+    fpregset_t :: elf_fpregset_t;
+} else #if ARCHITECTURE == .ARM {
     fpregset_t :: _libc_fpstate;
-
-    mcontext_t :: struct {
-        trap_no: u32 #align 4;
-        error_code: u32;
-        oldmask: u32;
-        arm_r0: u32;
-        arm_r1: u32;
-        arm_r2: u32;
-        arm_r3: u32;
-        arm_r4: u32;
-        arm_r5: u32;
-        arm_r6: u32;
-        arm_r7: u32;
-        arm_r8: u32;
-        arm_r9: u32;
-        arm_r10: u32;
-        arm_fp: u32;
-        arm_ip: u32;
-        arm_sp: u32;
-        arm_lr: u32;
-        arm_pc: u32;
-        arm_cpsr: u32;
-        fault_address: u32;
-    }
-
-    ucontext_t :: struct {
-        uc_flags: u32 #align 8;
-        uc_link: *ucontext_t;
-        uc_stack: stack_t;
-        uc_mcontext: mcontext_t;
-        uc_sigmask: sigset_t;
-        uc_regspace: [128] u32;
-    }
 } else #if ARCHITECTURE == .POWERPC64 {
-    pt_regs :: struct {
-        gpr: [32] u64 #align 8;
-        nip: u64;
-        msr: u64;
-        orig_gpr3: u64;
-        ctr: u64;
-        link: u64;
-        xer: u64;
-        ccr: u64;
-        softe: u64;
-        trap: u64;
-        dar: u64;
-        dsisr: u64;
-        result: u64;
-    }
-
-    ppc_debug_info :: struct {
-        version: u32 #align 8;
-        num_instruction_bps: u32;
-        num_data_bps: u32;
-        num_condition_regs: u32;
-        data_bp_alignment: u32;
-        sizeof_condition: u32;
-        features: u64;
-    }
-
-    ppc_hw_breakpoint :: struct {
-        version: u32 #align 8;
-        trigger_type: u32;
-        addr_mode: u32;
-        condition_mode: u32;
-        addr: u64;
-        addr2: u64;
-        condition_value: u64;
-    }
-
-    sigcontext :: struct {
-        _unused: [4] u64 #align 8;
-        signal: s32;
-        _pad0: s32;
-        handler: u64;
-        oldmask: u64;
-        regs: *pt_regs;
-        gp_regs: elf_gregset_t;
-        fp_regs: elf_fpregset_t;
-        v_regs: *elf_vrreg_t;
-        vmx_reserve: [101] s64;
-    }
-
-    // Restore the state saved in SCP.
-    sigreturn :: (__scp: *sigcontext) -> s32 #c_call #foreign libc;
-    gregset_t :: [48] u64;
     fpregset_t :: [33] float64;
-
-    _libc_vscr :: struct {
-        vscr_word: u32 #align 4;
-        __pad: [3] u32;
-    }
-
-    vscr_t :: _libc_vscr;
-
-    _libc_vrstate :: struct {
-        vrregs: [32][4] u32 #align 4;
-        vscr: vscr_t;
-        vrsave: u32;
-        __pad: [3] u32;
-    }
-
-    vrregset_t :: _libc_vrstate;
-
-    mcontext_t :: struct {
-        __glibc_reserved: [4] u64 #align 8;
-        signal: s32;
-        __pad0: s32;
-        handler: u64;
-        oldmask: u64;
-        regs: *pt_regs;
-        gp_regs: gregset_t;
-        fp_regs: fpregset_t;
-        v_regs: *vrregset_t;
-        vmx_reserve: [69] s64;
-    }
-
-    ucontext_t :: struct {
-        uc_flags: u64 #align 8;
-        uc_link: *ucontext_t;
-        uc_stack: stack_t;
-        uc_sigmask: sigset_t;
-        uc_mcontext: mcontext_t;
-    }
-} else {
-    _psw_t :: struct {
-        mask: u64 #align 8;
-        addr: u64;
-    }
-
-    _s390_regs_common :: struct {
-        psw: _psw_t #align 8;
-        gprs: [16] u64;
-        acrs: [16] u32;
-    }
-
-    _s390_fp_regs :: struct {
-        fpc: u32 #align 8;
-        pad: u32;
-        fprs: [16] float64;
-    }
-
-    _sigregs :: struct {
-        regs: _s390_regs_common #align 8;
-        fpregs: _s390_fp_regs;
-    }
-
-    _sigregs_ext :: struct {
-        vxrs_low: [16] u64 #align 8;
-        vxrs_high: [16] __vector128;
-        __reserved: [128] u8;
-    }
-
-    sigcontext :: struct {
-        oldmask: [1] u64 #align 8;
-        sregs: *_sigregs;
-    }
-
-    // Restore the state saved in SCP.
-    sigreturn :: (__scp: *sigcontext) -> s32 #c_call #foreign libc;
-
-    __psw_t :: struct {
-        mask: u64 #align 8;
-        addr: u64;
-    }
-
-    greg_t :: u64;
-    gregset_t :: [27] greg_t;
-
-    fpreg_t :: union {
-        d: float64 #align 8;
-        f: float32;
-    }
-
+} else #if ARCHITECTURE == .S390X {
     fpregset_t :: struct {
         fpc: u32 #align 8;
         fprs: [16] fpreg_t;
     }
-
-    mcontext_t :: struct {
-        psw: __psw_t #align 8;
-        gregs: [16] u64;
-        aregs: [16] u32;
-        fpregs: fpregset_t;
-    }
-
-    ucontext_t :: struct {
-        uc_flags: u64 #align 8;
-        uc_link: *ucontext_t;
-        uc_stack: stack_t;
-        uc_mcontext: mcontext_t;
-        uc_sigmask: sigset_t;
-    }
+} else {
+    fpregset_t :: *_libc_fpstate;
 }
 
 // If INTERRUPT is nonzero, make signal SIG interrupt system calls (causing them to fail with
@@ -1603,20 +1803,6 @@ swapcontext :: (__oucp: *ucontext_t, __ucp: *ucontext_t) -> s32 #c_call #foreign
 makecontext :: (__ucp: *ucontext_t, __func: () -> void #c_call, __argc: s32, varargs_0: ..Any) -> void #c_call #foreign libc;
 
 #if CPU == .X64 {
-    user_fpregs_struct :: struct {
-        cwd: u16 #align 8;
-        swd: u16;
-        ftw: u16;
-        fop: u16;
-        rip: u64;
-        rdp: u64;
-        mxcsr: u32;
-        mxcr_mask: u32;
-        st_space: [32] u32; // 8*16 bytes for each FP-reg = 128 bytes
-        xmm_space: [64] u32; // 16*16 bytes for each XMM-reg = 256 bytes
-        padding: [24] u32;
-    }
-
     user_regs_struct :: struct {
         r15: u64 #align 8;
         r14: u64;
@@ -1646,59 +1832,14 @@ makecontext :: (__ucp: *ucontext_t, __func: () -> void #c_call, __argc: s32, var
         fs: u64;
         gs: u64;
     }
-
-    user :: struct {
-        regs: user_regs_struct #align 8;
-        u_fpvalid: s32;
-        i387: user_fpregs_struct;
-        u_tsize: u64;
-        u_dsize: u64;
-        u_ssize: u64;
-        start_code: u64;
-        start_stack: u64;
-        signal: s64;
-        reserved: s32;
-        using anonymous_0: union {
-            u_ar0: *user_regs_struct #align 8;
-            __u_ar0_word: u64;
-        };
-        using anonymous_1: union {
-            u_fpstate: *user_fpregs_struct #align 8;
-            __u_fpstate_word: u64;
-        };
-        magic: u64;
-        u_comm: [32] u8;
-        u_debugreg: [8] u64;
+} else #if CPU == .ARM64 {
+    user_regs_struct :: struct {
+        regs: [31] u64 #align 8;
+        sp: u64;
+        pc: u64;
+        pstate: u64;
     }
-} else #if CPU == .ARM64 {} else #if ARCHITECTURE == .X86 {
-    // These are the 32-bit x86 structures.
-    user_fpregs_struct :: struct {
-        cwd: s32 #align 4;
-        swd: s32;
-        twd: s32;
-        fip: s32;
-        fcs: s32;
-        foo: s32;
-        fos: s32;
-        st_space: [20] s32;
-    }
-
-    user_fpxregs_struct :: struct {
-        cwd: u16 #align 4;
-        swd: u16;
-        twd: u16;
-        fop: u16;
-        fip: s32;
-        fcs: s32;
-        foo: s32;
-        fos: s32;
-        mxcsr: s32;
-        reserved: s32;
-        st_space: [32] s32; // 8*16 bytes for each FP-reg = 128 bytes
-        xmm_space: [32] s32; // 8*16 bytes for each XMM-reg = 128 bytes
-        padding: [56] s32;
-    }
-
+} else #if ARCHITECTURE == .X86 {
     user_regs_struct :: struct {
         ebx: s32 #align 4;
         ecx: s32;
@@ -1718,173 +1859,101 @@ makecontext :: (__ucp: *ucontext_t, __func: () -> void #c_call, __argc: s32, var
         esp: s32;
         xss: s32;
     }
-
-    user :: struct {
-        regs: user_regs_struct #align 4;
-        u_fpvalid: s32;
-        i387: user_fpregs_struct;
-        u_tsize: u32;
-        u_dsize: u32;
-        u_ssize: u32;
-        start_code: u32;
-        start_stack: u32;
-        signal: s32;
-        reserved: s32;
-        u_ar0: *user_regs_struct;
-        u_fpstate: *user_fpregs_struct;
-        magic: u32;
-        u_comm: [32] u8;
-        u_debugreg: [8] s32;
-    }
-} else #if ARCHITECTURE == .ARM {
-    // The whole purpose of this file is for GDB and GDB only. Don't read too much into it. Don't use it
-    // for anything other than GDB unless you know what you are doing.
-    user_fpregs :: struct {
-        fp_reg :: struct {
-            __bitfield: u32 #align 4;
-            /*
-             sign1: u32; /* 1 bits */
-             unused: u32; /* 15 bits */
-             sign2: u32; /* 1 bits */
-             exponent: u32; /* 14 bits */
-             j: u32; /* 1 bits */
-            */
-            __bitfield_1: u32;
-            /*
-             mantissa1: u32; /* 31 bits */
-            */
-            __bitfield_2: u32;
-            /*
-             mantissa0: u32; /* 32 bits */
-            */
-        }
-        fpregs: [8] fp_reg #align 4;
-        __bitfield: u32;
-        /*
-         fpsr: u32; /* 32 bits */
-        */
-        __bitfield_1: u32;
-        /*
-         fpcr: u32; /* 32 bits */
-        */
-        ftype: [8] u8;
-        init_flag: u32;
-    }
-
-    user_regs :: struct {
-        uregs: [18] u32 #align 4;
-    }
-
-    user :: struct {
-        regs: user_regs #align 4; // General registers
-        u_fpvalid: s32; // True if math co-processor being used.
-        u_tsize: u32; // Text segment size (pages).
-        u_dsize: u32; // Data segment size (pages).
-        u_ssize: u32; // Stack segment size (pages).
-        start_code: u32; // Starting virtual address of text.
-        start_stack: u32; // Starting virtual address of stack.
-        signal: s32; // Signal that caused the core dump.
-        reserved: s32; // No longer used
-        u_ar0: *user_regs; // help gdb to find the general registers.
-        magic: u32; // uniquely identify a core file
-        u_comm: [32] u8; // User command that was responsible
-        u_debugreg: [8] s32;
-        u_fp: user_fpregs; // Floating point registers
-        u_fp0: *user_fpregs; // help gdb to find the FP registers.
-    }
-} else #if ARCHITECTURE == .POWERPC64 {
-    user :: struct {
-        regs: pt_regs #align 8; // entire machine state
-        u_tsize: u64; // text size (pages)
-        u_dsize: u64; // data size (pages)
-        u_ssize: u64; // stack size (pages)
-        start_code: u64; // text starting address
-        start_data: u64; // data starting address
-        start_stack: u64; // stack starting address
-        signal: s64; // signal causing core dump
-        u_ar0: *regs; // help gdb find registers
-        magic: u64; // identifies a core file
-        u_comm: [32] u8; // user command name
-    }
-
-    regs :: struct {} // Native incomplete type; pointers only.
-} else {
-    // The whole purpose of this file is for GDB and GDB only. Don't read too much into it. Don't use it
-    // for anything other than GDB unless you know what you are doing.
-    _user_psw_struct :: struct {
-        mask: u64 #align 8;
-        addr: u64;
-    }
-
-    _user_fpregs_struct :: struct {
-        fpc: u32 #align 8;
-        fprs: [16] float64;
-    }
-
-    _user_per_struct :: struct {
-        control_regs: [3] u64 #align 8;
-        __bitfield: u32;
-        /*
-         single_step: u32; /* 1 bits */
-         instruction_fetch: u32; /* 1 bits */
-         _: u32; /* 30 bits */
-        */
-        starting_addr: u64;
-        ending_addr: u64;
-        perc_atmid: u16;
-        address: u64;
-        access_id: u8;
-    }
-
-    _user_regs_struct :: struct {
-        psw: _user_psw_struct #align 8; // Program status word.
-        gprs: [16] u64; // General purpose registers.
-        acrs: [16] u32; // Access registers.
-        orig_gpr2: u64; // Original gpr2.
-        fp_regs: _user_fpregs_struct; // Floating point registers.
-        per_info: _user_per_struct; // Hardware tracing registers.
-        ieee_instruction_pointer: u64; // Always 0.
-    }
-
-    user :: struct {
-        regs: _user_regs_struct #align 8; // User registers.
-        u_tsize: u64; // Text segment size (pages).
-        u_dsize: u64; // Data segment size (pages).
-        u_ssize: u64; // Stack segment size (pages).
-        start_code: u64; // Starting address of text.
-        start_stack: u64; // Starting address of stack area.
-        signal: s64; // Signal causing the core dump.
-        u_ar0: *_user_regs_struct; // Help gdb find registers.
-        magic: u64; // Identifies a core file.
-        u_comm: [32] u8; // User command naem.
-    }
 }
 
 #scope_file
-#if CPU == .ARM64 {
-    #import "Basic";
+#import "Basic";
 
-    #assert(size_of(sigaction_t) == 152);
-    #assert(align_of(sigaction_t) == 8);
-} else #if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
+#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
     #assert(size_of(sigaction_t) == 140);
     #assert(align_of(sigaction_t) == 4);
+    #assert(offset_of(ucontext_t, "uc_link") == 4);
+    #assert(offset_of(ucontext_t, "uc_stack") == 8);
 } else {
     #assert(size_of(sigaction_t) == 152);
     #assert(align_of(sigaction_t) == 8);
+    #assert(offset_of(ucontext_t, "uc_link") == 8);
+    #assert(offset_of(ucontext_t, "uc_stack") == 16);
 }
 
 #assert(offset_of(sigaction_t, "__sigaction_handler") == 0);
+
+#if ARCHITECTURE == .S390X {
+    #assert(offset_of(sigaction_t, "__glibc_reserved0") == 8);
+    #assert(size_of(_psw_t) == 16);
+    #assert(align_of(_psw_t) == 8);
+    #assert(offset_of(_psw_t, "mask") == 0);
+    #assert(offset_of(_psw_t, "addr") == 8);
+    #assert(size_of(_s390_regs_common) == 208);
+    #assert(align_of(_s390_regs_common) == 8);
+    #assert(offset_of(_s390_regs_common, "psw") == 0);
+    #assert(offset_of(_s390_regs_common, "gprs") == 16);
+    #assert(offset_of(_s390_regs_common, "acrs") == 144);
+    #assert(size_of(_s390_fp_regs) == 136);
+    #assert(align_of(_s390_fp_regs) == 8);
+    #assert(offset_of(_s390_fp_regs, "fpc") == 0);
+    #assert(offset_of(_s390_fp_regs, "pad") == 4);
+    #assert(offset_of(_s390_fp_regs, "fprs") == 8);
+    #assert(size_of(_sigregs) == 344);
+    #assert(align_of(_sigregs) == 8);
+    #assert(offset_of(_sigregs, "regs") == 0);
+    #assert(offset_of(_sigregs, "fpregs") == 208);
+    #assert(size_of(_sigregs_ext) == 512);
+    #assert(align_of(_sigregs_ext) == 8);
+    #assert(offset_of(_sigregs_ext, "vxrs_low") == 0);
+    #assert(offset_of(_sigregs_ext, "vxrs_high") == 128);
+    #assert(offset_of(_sigregs_ext, "__reserved") == 384);
+    #assert(offset_of(sigcontext, "sregs") == 8);
+    #assert(size_of(__psw_t) == 16);
+    #assert(align_of(__psw_t) == 8);
+    #assert(offset_of(__psw_t, "mask") == 0);
+    #assert(offset_of(__psw_t, "addr") == 8);
+    #assert(size_of(fpreg_t) == 8);
+    #assert(align_of(fpreg_t) == 8);
+    #assert(offset_of(fpreg_t, "d") == 0);
+    #assert(offset_of(fpreg_t, "f") == 0);
+    #assert(size_of(fpregset_t) == 136);
+    #assert(align_of(fpregset_t) == 8);
+    #assert(offset_of(fpregset_t, "fpc") == 0);
+    #assert(offset_of(fpregset_t, "fprs") == 8);
+    #assert(offset_of(mcontext_t, "psw") == 0);
+    #assert(offset_of(mcontext_t, "aregs") == 144);
+    #assert(size_of(_user_psw_struct) == 16);
+    #assert(align_of(_user_psw_struct) == 8);
+    #assert(offset_of(_user_psw_struct, "mask") == 0);
+    #assert(offset_of(_user_psw_struct, "addr") == 8);
+    #assert(size_of(_user_fpregs_struct) == 136);
+    #assert(align_of(_user_fpregs_struct) == 8);
+    #assert(offset_of(_user_fpregs_struct, "fpc") == 0);
+    #assert(offset_of(_user_fpregs_struct, "fprs") == 8);
+    #assert(size_of(_user_per_struct) == 72);
+    #assert(align_of(_user_per_struct) == 8);
+    #assert(offset_of(_user_per_struct, "control_regs") == 0);
+    #assert(offset_of(_user_per_struct, "__bitfield") == 24);
+    #assert(offset_of(_user_per_struct, "starting_addr") == 32);
+    #assert(offset_of(_user_per_struct, "ending_addr") == 40);
+    #assert(offset_of(_user_per_struct, "perc_atmid") == 48);
+    #assert(offset_of(_user_per_struct, "address") == 56);
+    #assert(offset_of(_user_per_struct, "access_id") == 64);
+    #assert(size_of(_user_regs_struct) == 432);
+    #assert(align_of(_user_regs_struct) == 8);
+    #assert(offset_of(_user_regs_struct, "psw") == 0);
+    #assert(offset_of(_user_regs_struct, "gprs") == 16);
+    #assert(offset_of(_user_regs_struct, "acrs") == 144);
+    #assert(offset_of(_user_regs_struct, "orig_gpr2") == 208);
+    #assert(offset_of(_user_regs_struct, "fp_regs") == 216);
+    #assert(offset_of(_user_regs_struct, "per_info") == 352);
+    #assert(offset_of(_user_regs_struct, "ieee_instruction_pointer") == 424);
+}
 
 #if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
     #assert(offset_of(sigaction_t, "sa_mask") == 4);
     #assert(offset_of(sigaction_t, "sa_flags") == 132);
     #assert(offset_of(sigaction_t, "sa_restorer") == 136);
 } else #if ARCHITECTURE == .S390X {
-    #assert(offset_of(sigaction_t, "__glibc_reserved0") == 8);
+    #assert(offset_of(sigaction_t, "sa_mask") == 24);
     #assert(offset_of(sigaction_t, "sa_flags") == 12);
     #assert(offset_of(sigaction_t, "sa_restorer") == 16);
-    #assert(offset_of(sigaction_t, "sa_mask") == 24);
 } else {
     #assert(offset_of(sigaction_t, "sa_mask") == 8);
     #assert(offset_of(sigaction_t, "sa_flags") == 136);
@@ -1894,9 +1963,71 @@ makecontext :: (__ucp: *ucontext_t, __func: () -> void #c_call, __argc: s32, var
 #assert(offset_of(sigaction_t, "sa_handler") == 0);
 #assert(offset_of(sigaction_t, "sa_sigaction") == 0);
 
-#if CPU == .X64 {
+#if ARCHITECTURE == .POWERPC64 {
+    #assert(size_of(pt_regs) == 352);
+    #assert(align_of(pt_regs) == 8);
+    #assert(offset_of(pt_regs, "gpr") == 0);
+    #assert(offset_of(pt_regs, "nip") == 256);
+    #assert(offset_of(pt_regs, "msr") == 264);
+    #assert(offset_of(pt_regs, "orig_gpr3") == 272);
+    #assert(offset_of(pt_regs, "ctr") == 280);
+    #assert(offset_of(pt_regs, "link") == 288);
+    #assert(offset_of(pt_regs, "xer") == 296);
+    #assert(offset_of(pt_regs, "ccr") == 304);
+    #assert(offset_of(pt_regs, "softe") == 312);
+    #assert(offset_of(pt_regs, "trap") == 320);
+    #assert(offset_of(pt_regs, "dar") == 328);
+    #assert(offset_of(pt_regs, "dsisr") == 336);
+    #assert(offset_of(pt_regs, "result") == 344);
+    #assert(size_of(ppc_debug_info) == 32);
+    #assert(align_of(ppc_debug_info) == 8);
+    #assert(offset_of(ppc_debug_info, "version") == 0);
+    #assert(offset_of(ppc_debug_info, "num_instruction_bps") == 4);
+    #assert(offset_of(ppc_debug_info, "num_data_bps") == 8);
+    #assert(offset_of(ppc_debug_info, "num_condition_regs") == 12);
+    #assert(offset_of(ppc_debug_info, "data_bp_alignment") == 16);
+    #assert(offset_of(ppc_debug_info, "sizeof_condition") == 20);
+    #assert(offset_of(ppc_debug_info, "features") == 24);
+    #assert(size_of(ppc_hw_breakpoint) == 40);
+    #assert(align_of(ppc_hw_breakpoint) == 8);
+    #assert(offset_of(ppc_hw_breakpoint, "version") == 0);
+    #assert(offset_of(ppc_hw_breakpoint, "trigger_type") == 4);
+    #assert(offset_of(ppc_hw_breakpoint, "addr_mode") == 8);
+    #assert(offset_of(ppc_hw_breakpoint, "condition_mode") == 12);
+    #assert(offset_of(ppc_hw_breakpoint, "addr") == 16);
+    #assert(offset_of(ppc_hw_breakpoint, "addr2") == 24);
+    #assert(offset_of(ppc_hw_breakpoint, "condition_value") == 32);
+    #assert(offset_of(sigcontext, "gp_regs") == 64);
+    #assert(offset_of(sigcontext, "fp_regs") == 448);
+    #assert(offset_of(sigcontext, "v_regs") == 712);
+    #assert(offset_of(sigcontext, "vmx_reserve") == 720);
+    #assert(size_of(_libc_vscr) == 16);
+    #assert(align_of(_libc_vscr) == 4);
+    #assert(offset_of(_libc_vscr, "vscr_word") == 0);
+    #assert(offset_of(_libc_vscr, "__pad") == 4);
+    #assert(size_of(_libc_vrstate) == 544);
+    #assert(align_of(_libc_vrstate) == 4);
+    #assert(offset_of(_libc_vrstate, "vrregs") == 0);
+    #assert(offset_of(_libc_vrstate, "vscr") == 512);
+    #assert(offset_of(_libc_vrstate, "vrsave") == 528);
+    #assert(offset_of(_libc_vrstate, "__pad") == 532);
+    #assert(offset_of(sigcontext, "_unused") == 0);
+    #assert(offset_of(sigcontext, "signal") == 32);
+    #assert(offset_of(sigcontext, "_pad0") == 36);
+    #assert(offset_of(sigcontext, "handler") == 40);
+    #assert(offset_of(mcontext_t, "gp_regs") == 64);
+    #assert(offset_of(mcontext_t, "fp_regs") == 448);
+    #assert(offset_of(mcontext_t, "v_regs") == 712);
+    #assert(offset_of(mcontext_t, "vmx_reserve") == 720);
+    #assert(offset_of(mcontext_t, "__glibc_reserved") == 0);
+    #assert(offset_of(mcontext_t, "signal") == 32);
+    #assert(offset_of(mcontext_t, "__pad0") == 36);
+    #assert(offset_of(mcontext_t, "handler") == 40);
+    #assert(offset_of(user, "start_data") == 384);
+}
+
+#if CPU == .X64 || ARCHITECTURE == .X86 {
     #assert(size_of(_fpx_sw_bytes) == 48);
-    #assert(align_of(_fpx_sw_bytes) == 8);
     #assert(offset_of(_fpx_sw_bytes, "magic1") == 0);
     #assert(offset_of(_fpx_sw_bytes, "extended_size") == 4);
     #assert(offset_of(_fpx_sw_bytes, "xstate_bv") == 8);
@@ -1914,21 +2045,170 @@ makecontext :: (__ucp: *ucontext_t, __func: () -> void #c_call, __argc: s32, var
     #assert(size_of(_xmmreg) == 16);
     #assert(align_of(_xmmreg) == 4);
     #assert(offset_of(_xmmreg, "element") == 0);
+    #assert(size_of(_xsave_hdr) == 64);
+    #assert(offset_of(_xsave_hdr, "xstate_bv") == 0);
+    #assert(offset_of(_xsave_hdr, "__glibc_reserved1") == 8);
+    #assert(offset_of(_xsave_hdr, "__glibc_reserved2") == 24);
+    #assert(size_of(_ymmh_state) == 256);
+    #assert(align_of(_ymmh_state) == 4);
+    #assert(offset_of(_ymmh_state, "ymmh_space") == 0);
+    #assert(offset_of(_xstate, "fpstate") == 0);
+    #assert(offset_of(user_fpregs_struct, "cwd") == 0);
+}
+
+#if CPU == .X64 {
+    #assert(align_of(_fpx_sw_bytes) == 8);
     #assert(size_of(_fpstate) == 512);
     #assert(align_of(_fpstate) == 8);
+    #assert(offset_of(_fpstate, "mxcsr") == 24);
+    #assert(offset_of(_fpstate, "_st") == 32);
+    #assert(offset_of(_fpstate, "_xmm") == 160);
+    #assert(offset_of(_fpstate, "__glibc_reserved1") == 416);
+    #assert(offset_of(sigcontext, "eflags") == 136);
+    #assert(offset_of(sigcontext, "cs") == 144);
+    #assert(offset_of(sigcontext, "gs") == 146);
+    #assert(offset_of(sigcontext, "fs") == 148);
+    #assert(offset_of(sigcontext, "err") == 152);
+    #assert(offset_of(sigcontext, "trapno") == 160);
+    #assert(offset_of(sigcontext, "cr2") == 176);
+    #assert(align_of(_xsave_hdr) == 8);
+    #assert(size_of(_xstate) == 832);
+    #assert(align_of(_xstate) == 8);
+    #assert(offset_of(_xstate, "xstate_hdr") == 512);
+    #assert(offset_of(_xstate, "ymmh") == 576);
+    #assert(offset_of(_libc_fpstate, "_st") == 32);
+    #assert(offset_of(ucontext_t, "__fpregs_mem") == 424);
+    #assert(offset_of(ucontext_t, "__ssp") == 936);
+    #assert(size_of(user_fpregs_struct) == 512);
+    #assert(align_of(user_fpregs_struct) == 8);
+    #assert(offset_of(user_fpregs_struct, "swd") == 2);
+    #assert(offset_of(user_fpregs_struct, "st_space") == 32);
+    #assert(offset_of(user_regs_struct, "eflags") == 144);
+    #assert(offset_of(user, "i387") == 224);
+} else #if ARCHITECTURE == .X86 {
+    #assert(align_of(_fpx_sw_bytes) == 4);
+    #assert(size_of(_fpstate) == 624);
+    #assert(align_of(_fpstate) == 4);
+    #assert(offset_of(_fpstate, "mxcsr") == 136);
+    #assert(offset_of(_fpstate, "_st") == 28);
+    #assert(offset_of(_fpstate, "_xmm") == 272);
+    #assert(offset_of(_fpstate, "__glibc_reserved1") == 140);
+    #assert(offset_of(sigcontext, "eflags") == 64);
+    #assert(offset_of(sigcontext, "cs") == 60);
+    #assert(offset_of(sigcontext, "gs") == 0);
+    #assert(offset_of(sigcontext, "fs") == 4);
+    #assert(offset_of(sigcontext, "err") == 52);
+    #assert(offset_of(sigcontext, "trapno") == 48);
+    #assert(offset_of(sigcontext, "cr2") == 84);
+    #assert(align_of(_xsave_hdr) == 4);
+    #assert(size_of(_xstate) == 944);
+    #assert(align_of(_xstate) == 4);
+    #assert(offset_of(_xstate, "xstate_hdr") == 624);
+    #assert(offset_of(_xstate, "ymmh") == 688);
+    #assert(offset_of(_libc_fpstate, "_st") == 28);
+    #assert(offset_of(ucontext_t, "__fpregs_mem") == 236);
+    #assert(offset_of(ucontext_t, "__ssp") == 348);
+    #assert(size_of(user_fpregs_struct) == 108);
+    #assert(align_of(user_fpregs_struct) == 4);
+    #assert(offset_of(user_fpregs_struct, "swd") == 4);
+    #assert(offset_of(user_fpregs_struct, "st_space") == 28);
+    #assert(offset_of(user_regs_struct, "eflags") == 56);
+    #assert(offset_of(user, "i387") == 72);
+}
+
+#if ARCHITECTURE == .X86 {
+    #assert(offset_of(_fpstate, "cw") == 0);
+    #assert(offset_of(_fpstate, "sw") == 4);
+    #assert(offset_of(_fpstate, "tag") == 8);
+    #assert(offset_of(_fpstate, "ipoff") == 12);
+    #assert(offset_of(_fpstate, "cssel") == 16);
+    #assert(offset_of(_fpstate, "dataoff") == 20);
+    #assert(offset_of(_fpstate, "datasel") == 24);
+    #assert(offset_of(_fpstate, "status") == 108);
+    #assert(offset_of(_fpstate, "magic") == 110);
+    #assert(offset_of(_fpstate, "_fxsr_env") == 112);
+    #assert(offset_of(_fpstate, "__glibc_reserved2") == 400);
+    #assert(offset_of(_fpstate, "_fxsr_st") == 144);
+    #assert(offset_of(sigcontext, "esp_at_signal") == 68);
+    #assert(offset_of(sigcontext, "ss") == 72);
+    #assert(offset_of(sigcontext, "__ssh") == 74);
+    #assert(offset_of(sigcontext, "fpstate") == 76);
+    #assert(offset_of(sigcontext, "__csh") == 62);
+    #assert(offset_of(sigcontext, "__gsh") == 2);
+    #assert(offset_of(sigcontext, "__fsh") == 6);
+    #assert(offset_of(sigcontext, "es") == 8);
+    #assert(offset_of(sigcontext, "__esh") == 10);
+    #assert(offset_of(sigcontext, "ds") == 12);
+    #assert(offset_of(sigcontext, "__dsh") == 14);
+    #assert(offset_of(sigcontext, "edi") == 16);
+    #assert(offset_of(sigcontext, "esi") == 20);
+    #assert(offset_of(sigcontext, "ebp") == 24);
+    #assert(offset_of(sigcontext, "esp") == 28);
+    #assert(offset_of(sigcontext, "ebx") == 32);
+    #assert(offset_of(sigcontext, "edx") == 36);
+    #assert(offset_of(sigcontext, "ecx") == 40);
+    #assert(offset_of(sigcontext, "eax") == 44);
+    #assert(offset_of(sigcontext, "eip") == 56);
+    #assert(size_of(_libc_fpreg) == 10);
+    #assert(align_of(_libc_fpreg) == 2);
+    #assert(offset_of(_libc_fpreg, "significand") == 0);
+    #assert(offset_of(_libc_fpreg, "exponent") == 8);
+    #assert(offset_of(_libc_fpstate, "cw") == 0);
+    #assert(offset_of(_libc_fpstate, "sw") == 4);
+    #assert(offset_of(_libc_fpstate, "tag") == 8);
+    #assert(offset_of(_libc_fpstate, "ipoff") == 12);
+    #assert(offset_of(_libc_fpstate, "cssel") == 16);
+    #assert(offset_of(_libc_fpstate, "dataoff") == 20);
+    #assert(offset_of(_libc_fpstate, "datasel") == 24);
+    #assert(offset_of(_libc_fpstate, "status") == 108);
+    #assert(offset_of(mcontext_t, "cr2") == 84);
+    #assert(offset_of(user_fpregs_struct, "twd") == 8);
+    #assert(offset_of(user_fpregs_struct, "fip") == 12);
+    #assert(offset_of(user_fpregs_struct, "fcs") == 16);
+    #assert(offset_of(user_fpregs_struct, "foo") == 20);
+    #assert(offset_of(user_fpregs_struct, "fos") == 24);
+    #assert(size_of(user_fpxregs_struct) == 512);
+    #assert(align_of(user_fpxregs_struct) == 4);
+    #assert(offset_of(user_fpxregs_struct, "cwd") == 0);
+    #assert(offset_of(user_fpxregs_struct, "swd") == 2);
+    #assert(offset_of(user_fpxregs_struct, "twd") == 4);
+    #assert(offset_of(user_fpxregs_struct, "fop") == 6);
+    #assert(offset_of(user_fpxregs_struct, "fip") == 8);
+    #assert(offset_of(user_fpxregs_struct, "fcs") == 12);
+    #assert(offset_of(user_fpxregs_struct, "foo") == 16);
+    #assert(offset_of(user_fpxregs_struct, "fos") == 20);
+    #assert(offset_of(user_fpxregs_struct, "mxcsr") == 24);
+    #assert(offset_of(user_fpxregs_struct, "reserved") == 28);
+    #assert(offset_of(user_fpxregs_struct, "st_space") == 32);
+    #assert(offset_of(user_fpxregs_struct, "xmm_space") == 160);
+    #assert(offset_of(user_fpxregs_struct, "padding") == 288);
+    #assert(offset_of(user_regs_struct, "ebx") == 0);
+    #assert(offset_of(user_regs_struct, "ecx") == 4);
+    #assert(offset_of(user_regs_struct, "edx") == 8);
+    #assert(offset_of(user_regs_struct, "esi") == 12);
+    #assert(offset_of(user_regs_struct, "edi") == 16);
+    #assert(offset_of(user_regs_struct, "ebp") == 20);
+    #assert(offset_of(user_regs_struct, "eax") == 24);
+    #assert(offset_of(user_regs_struct, "xds") == 28);
+    #assert(offset_of(user_regs_struct, "xes") == 32);
+    #assert(offset_of(user_regs_struct, "xfs") == 36);
+    #assert(offset_of(user_regs_struct, "xgs") == 40);
+    #assert(offset_of(user_regs_struct, "orig_eax") == 44);
+    #assert(offset_of(user_regs_struct, "eip") == 48);
+    #assert(offset_of(user_regs_struct, "xcs") == 52);
+    #assert(offset_of(user_regs_struct, "esp") == 60);
+    #assert(offset_of(user_regs_struct, "xss") == 64);
+    #assert(offset_of(user, "u_fpstate") == 212);
+}
+
+#if CPU == .X64 {
     #assert(offset_of(_fpstate, "cwd") == 0);
     #assert(offset_of(_fpstate, "swd") == 2);
     #assert(offset_of(_fpstate, "ftw") == 4);
     #assert(offset_of(_fpstate, "fop") == 6);
     #assert(offset_of(_fpstate, "rip") == 8);
     #assert(offset_of(_fpstate, "rdp") == 16);
-    #assert(offset_of(_fpstate, "mxcsr") == 24);
     #assert(offset_of(_fpstate, "mxcr_mask") == 28);
-    #assert(offset_of(_fpstate, "_st") == 32);
-    #assert(offset_of(_fpstate, "_xmm") == 160);
-    #assert(offset_of(_fpstate, "__glibc_reserved1") == 416);
-    #assert(size_of(sigcontext) == 256);
-    #assert(align_of(sigcontext) == 8);
     #assert(offset_of(sigcontext, "r8") == 0);
     #assert(offset_of(sigcontext, "r9") == 8);
     #assert(offset_of(sigcontext, "r10") == 16);
@@ -1946,29 +2226,8 @@ makecontext :: (__ucp: *ucontext_t, __func: () -> void #c_call, __argc: s32, var
     #assert(offset_of(sigcontext, "rcx") == 112);
     #assert(offset_of(sigcontext, "rsp") == 120);
     #assert(offset_of(sigcontext, "rip") == 128);
-    #assert(offset_of(sigcontext, "eflags") == 136);
-    #assert(offset_of(sigcontext, "cs") == 144);
-    #assert(offset_of(sigcontext, "gs") == 146);
-    #assert(offset_of(sigcontext, "fs") == 148);
     #assert(offset_of(sigcontext, "__pad0") == 150);
-    #assert(offset_of(sigcontext, "err") == 152);
-    #assert(offset_of(sigcontext, "trapno") == 160);
-    #assert(offset_of(sigcontext, "oldmask") == 168);
-    #assert(offset_of(sigcontext, "cr2") == 176);
     #assert(offset_of(sigcontext, "__reserved1") == 192);
-    #assert(size_of(_xsave_hdr) == 64);
-    #assert(align_of(_xsave_hdr) == 8);
-    #assert(offset_of(_xsave_hdr, "xstate_bv") == 0);
-    #assert(offset_of(_xsave_hdr, "__glibc_reserved1") == 8);
-    #assert(offset_of(_xsave_hdr, "__glibc_reserved2") == 24);
-    #assert(size_of(_ymmh_state) == 256);
-    #assert(align_of(_ymmh_state) == 4);
-    #assert(offset_of(_ymmh_state, "ymmh_space") == 0);
-    #assert(size_of(_xstate) == 832);
-    #assert(align_of(_xstate) == 8);
-    #assert(offset_of(_xstate, "fpstate") == 0);
-    #assert(offset_of(_xstate, "xstate_hdr") == 512);
-    #assert(offset_of(_xstate, "ymmh") == 576);
     #assert(size_of(_libc_fpxreg) == 16);
     #assert(align_of(_libc_fpxreg) == 2);
     #assert(offset_of(_libc_fpxreg, "significand") == 0);
@@ -1977,8 +2236,6 @@ makecontext :: (__ucp: *ucontext_t, __func: () -> void #c_call, __argc: s32, var
     #assert(size_of(_libc_xmmreg) == 16);
     #assert(align_of(_libc_xmmreg) == 4);
     #assert(offset_of(_libc_xmmreg, "element") == 0);
-    #assert(size_of(_libc_fpstate) == 512);
-    #assert(align_of(_libc_fpstate) == 8);
     #assert(offset_of(_libc_fpstate, "cwd") == 0);
     #assert(offset_of(_libc_fpstate, "swd") == 2);
     #assert(offset_of(_libc_fpstate, "ftw") == 4);
@@ -1987,21 +2244,151 @@ makecontext :: (__ucp: *ucontext_t, __func: () -> void #c_call, __argc: s32, var
     #assert(offset_of(_libc_fpstate, "rdp") == 16);
     #assert(offset_of(_libc_fpstate, "mxcsr") == 24);
     #assert(offset_of(_libc_fpstate, "mxcr_mask") == 28);
-    #assert(offset_of(_libc_fpstate, "_st") == 32);
     #assert(offset_of(_libc_fpstate, "_xmm") == 160);
     #assert(offset_of(_libc_fpstate, "__glibc_reserved1") == 416);
-    #assert(size_of(mcontext_t) == 256);
-    #assert(align_of(mcontext_t) == 8);
-    #assert(offset_of(mcontext_t, "gregs") == 0);
-    #assert(offset_of(mcontext_t, "fpregs") == 184);
     #assert(offset_of(mcontext_t, "__reserved1") == 192);
+    #assert(offset_of(user_fpregs_struct, "ftw") == 4);
+    #assert(offset_of(user_fpregs_struct, "fop") == 6);
+    #assert(offset_of(user_fpregs_struct, "rip") == 8);
+    #assert(offset_of(user_fpregs_struct, "rdp") == 16);
+    #assert(offset_of(user_fpregs_struct, "mxcsr") == 24);
+    #assert(offset_of(user_fpregs_struct, "mxcr_mask") == 28);
+    #assert(offset_of(user_fpregs_struct, "xmm_space") == 160);
+    #assert(offset_of(user_fpregs_struct, "padding") == 416);
+    #assert(offset_of(user_regs_struct, "r15") == 0);
+    #assert(offset_of(user_regs_struct, "r14") == 8);
+    #assert(offset_of(user_regs_struct, "r13") == 16);
+    #assert(offset_of(user_regs_struct, "r12") == 24);
+    #assert(offset_of(user_regs_struct, "rbp") == 32);
+    #assert(offset_of(user_regs_struct, "rbx") == 40);
+    #assert(offset_of(user_regs_struct, "r11") == 48);
+    #assert(offset_of(user_regs_struct, "r10") == 56);
+    #assert(offset_of(user_regs_struct, "r9") == 64);
+    #assert(offset_of(user_regs_struct, "r8") == 72);
+    #assert(offset_of(user_regs_struct, "rax") == 80);
+    #assert(offset_of(user_regs_struct, "rcx") == 88);
+    #assert(offset_of(user_regs_struct, "rdx") == 96);
+    #assert(offset_of(user_regs_struct, "rsi") == 104);
+    #assert(offset_of(user_regs_struct, "rdi") == 112);
+    #assert(offset_of(user_regs_struct, "orig_rax") == 120);
+    #assert(offset_of(user_regs_struct, "rip") == 128);
+    #assert(offset_of(user_regs_struct, "cs") == 136);
+    #assert(offset_of(user_regs_struct, "rsp") == 152);
+    #assert(offset_of(user_regs_struct, "ss") == 160);
+    #assert(offset_of(user_regs_struct, "fs_base") == 168);
+    #assert(offset_of(user_regs_struct, "gs_base") == 176);
+    #assert(offset_of(user_regs_struct, "ds") == 184);
+    #assert(offset_of(user_regs_struct, "es") == 192);
+    #assert(offset_of(user_regs_struct, "fs") == 200);
+    #assert(offset_of(user_regs_struct, "gs") == 208);
+}
+
+#if CPU == .X64 {
+    #assert(size_of(sigcontext) == 256);
+    #assert(offset_of(sigcontext, "oldmask") == 168);
+    #assert(size_of(mcontext_t) == 256);
     #assert(size_of(ucontext_t) == 968);
-    #assert(align_of(ucontext_t) == 8);
+    #assert(size_of(user) == 912);
+    #assert(offset_of(user, "u_tsize") == 736);
+    #assert(offset_of(user, "u_dsize") == 744);
+    #assert(offset_of(user, "u_ssize") == 752);
+    #assert(offset_of(user, "start_code") == 760);
+    #assert(offset_of(user, "start_stack") == 768);
+    #assert(offset_of(user, "signal") == 776);
+    #assert(offset_of(user, "magic") == 808);
+    #assert(offset_of(user, "u_comm") == 816);
 } else #if CPU == .ARM64 {
     #assert(size_of(sigcontext) == 4384);
+    #assert(size_of(mcontext_t) == 4384);
+    #assert(size_of(ucontext_t) == 4560);
+} else #if ARCHITECTURE == .X86 {
+    #assert(size_of(sigcontext) == 88);
+    #assert(offset_of(sigcontext, "oldmask") == 80);
+    #assert(size_of(mcontext_t) == 88);
+    #assert(size_of(ucontext_t) == 364);
+    #assert(size_of(user) == 284);
+    #assert(offset_of(user, "u_tsize") == 180);
+    #assert(offset_of(user, "u_dsize") == 184);
+    #assert(offset_of(user, "u_ssize") == 188);
+    #assert(offset_of(user, "start_code") == 192);
+    #assert(offset_of(user, "start_stack") == 196);
+    #assert(offset_of(user, "signal") == 200);
+    #assert(offset_of(user, "magic") == 216);
+    #assert(offset_of(user, "u_comm") == 220);
+} else #if ARCHITECTURE == .ARM {
+    #assert(size_of(sigcontext) == 84);
+    #assert(offset_of(sigcontext, "oldmask") == 8);
+    #assert(size_of(mcontext_t) == 84);
+    #assert(size_of(ucontext_t) == 744);
+    #assert(size_of(user) == 296);
+    #assert(offset_of(user, "u_tsize") == 76);
+    #assert(offset_of(user, "u_dsize") == 80);
+    #assert(offset_of(user, "u_ssize") == 84);
+    #assert(offset_of(user, "start_code") == 88);
+    #assert(offset_of(user, "start_stack") == 92);
+    #assert(offset_of(user, "signal") == 96);
+    #assert(offset_of(user, "magic") == 108);
+    #assert(offset_of(user, "u_comm") == 112);
+} else #if ARCHITECTURE == .POWERPC64 {
+    #assert(size_of(sigcontext) == 1528);
+    #assert(offset_of(sigcontext, "oldmask") == 48);
+    #assert(size_of(mcontext_t) == 1272);
+    #assert(size_of(ucontext_t) == 1440);
+    #assert(size_of(user) == 456);
+    #assert(offset_of(user, "u_tsize") == 352);
+    #assert(offset_of(user, "u_dsize") == 360);
+    #assert(offset_of(user, "u_ssize") == 368);
+    #assert(offset_of(user, "start_code") == 376);
+    #assert(offset_of(user, "start_stack") == 392);
+    #assert(offset_of(user, "signal") == 400);
+    #assert(offset_of(user, "magic") == 416);
+    #assert(offset_of(user, "u_comm") == 424);
+} else {
+    #assert(size_of(sigcontext) == 16);
+    #assert(offset_of(sigcontext, "oldmask") == 0);
+    #assert(size_of(mcontext_t) == 344);
+    #assert(size_of(ucontext_t) == 512);
+    #assert(size_of(user) == 528);
+    #assert(offset_of(user, "u_tsize") == 432);
+    #assert(offset_of(user, "u_dsize") == 440);
+    #assert(offset_of(user, "u_ssize") == 448);
+    #assert(offset_of(user, "start_code") == 456);
+    #assert(offset_of(user, "start_stack") == 464);
+    #assert(offset_of(user, "signal") == 472);
+    #assert(offset_of(user, "magic") == 488);
+    #assert(offset_of(user, "u_comm") == 496);
+}
+
+#if CPU == .ARM64 {
     #assert(align_of(sigcontext) == 16);
+    #assert(align_of(mcontext_t) == 16);
+} else #if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
+    #assert(align_of(sigcontext) == 4);
+    #assert(align_of(mcontext_t) == 4);
+    #assert(align_of(user) == 4);
+} else {
+    #assert(align_of(sigcontext) == 8);
+    #assert(align_of(mcontext_t) == 8);
+    #assert(align_of(user) == 8);
+}
+
+#if CPU == .ARM64 {
     #assert(offset_of(sigcontext, "fault_address") == 0);
+    #assert(offset_of(mcontext_t, "fault_address") == 0);
+} else #if ARCHITECTURE == .ARM {
+    #assert(offset_of(sigcontext, "fault_address") == 80);
+    #assert(offset_of(mcontext_t, "fault_address") == 80);
+}
+
+#if CPU == .ARM64 {
     #assert(offset_of(sigcontext, "regs") == 8);
+    #assert(offset_of(mcontext_t, "regs") == 8);
+} else #if ARCHITECTURE == .POWERPC64 {
+    #assert(offset_of(sigcontext, "regs") == 56);
+    #assert(offset_of(mcontext_t, "regs") == 56);
+}
+
+#if CPU == .ARM64 {
     #assert(offset_of(sigcontext, "sp") == 256);
     #assert(offset_of(sigcontext, "pc") == 264);
     #assert(offset_of(sigcontext, "pstate") == 272);
@@ -2038,8 +2425,11 @@ makecontext :: (__ucp: *ucontext_t, __func: () -> void #c_call, __argc: s32, var
     #assert(offset_of(za_context, "head") == 0);
     #assert(offset_of(za_context, "vl") == 8);
     #assert(offset_of(za_context, "__reserved") == 10);
-    #assert(size_of(user_regs_struct) == 272);
-    #assert(align_of(user_regs_struct) == 8);
+    #assert(offset_of(mcontext_t, "sp") == 256);
+    #assert(offset_of(mcontext_t, "pc") == 264);
+    #assert(offset_of(mcontext_t, "pstate") == 272);
+    #assert(offset_of(mcontext_t, "__padding_280") == 280);
+    #assert(offset_of(mcontext_t, "__reserved") == 288);
     #assert(offset_of(user_regs_struct, "regs") == 0);
     #assert(offset_of(user_regs_struct, "sp") == 248);
     #assert(offset_of(user_regs_struct, "pc") == 256);
@@ -2085,127 +2475,13 @@ makecontext :: (__ucp: *ucontext_t, __func: () -> void #c_call, __argc: s32, var
     #assert(offset_of(elf_prpsinfo, "pr_sid") == 36);
     #assert(offset_of(elf_prpsinfo, "pr_fname") == 40);
     #assert(offset_of(elf_prpsinfo, "pr_psargs") == 56);
-    #assert(size_of(mcontext_t) == 4384);
-    #assert(align_of(mcontext_t) == 16);
-    #assert(offset_of(mcontext_t, "fault_address") == 0);
-    #assert(offset_of(mcontext_t, "regs") == 8);
-    #assert(offset_of(mcontext_t, "sp") == 256);
-    #assert(offset_of(mcontext_t, "pc") == 264);
-    #assert(offset_of(mcontext_t, "pstate") == 272);
-    #assert(offset_of(mcontext_t, "__padding_280") == 280);
-    #assert(offset_of(mcontext_t, "__reserved") == 288);
-    #assert(size_of(ucontext_t) == 4560);
-    #assert(align_of(ucontext_t) == 16);
-} else #if ARCHITECTURE == .X86 {
-    #assert(size_of(_fpx_sw_bytes) == 48);
-    #assert(align_of(_fpx_sw_bytes) == 4);
-    #assert(offset_of(_fpx_sw_bytes, "magic1") == 0);
-    #assert(offset_of(_fpx_sw_bytes, "extended_size") == 4);
-    #assert(offset_of(_fpx_sw_bytes, "xstate_bv") == 8);
-    #assert(offset_of(_fpx_sw_bytes, "xstate_size") == 16);
-    #assert(offset_of(_fpx_sw_bytes, "__glibc_reserved1") == 20);
-    #assert(size_of(_fpreg) == 10);
-    #assert(align_of(_fpreg) == 2);
-    #assert(offset_of(_fpreg, "significand") == 0);
-    #assert(offset_of(_fpreg, "exponent") == 8);
-    #assert(size_of(_fpxreg) == 16);
-    #assert(align_of(_fpxreg) == 2);
-    #assert(offset_of(_fpxreg, "significand") == 0);
-    #assert(offset_of(_fpxreg, "exponent") == 8);
-    #assert(offset_of(_fpxreg, "__glibc_reserved1") == 10);
-    #assert(size_of(_xmmreg) == 16);
-    #assert(align_of(_xmmreg) == 4);
-    #assert(offset_of(_xmmreg, "element") == 0);
-    #assert(size_of(_fpstate) == 624);
-    #assert(align_of(_fpstate) == 4);
-    #assert(offset_of(_fpstate, "cw") == 0);
-    #assert(offset_of(_fpstate, "sw") == 4);
-    #assert(offset_of(_fpstate, "tag") == 8);
-    #assert(offset_of(_fpstate, "ipoff") == 12);
-    #assert(offset_of(_fpstate, "cssel") == 16);
-    #assert(offset_of(_fpstate, "dataoff") == 20);
-    #assert(offset_of(_fpstate, "datasel") == 24);
-    #assert(offset_of(_fpstate, "_st") == 28);
-    #assert(offset_of(_fpstate, "status") == 108);
-    #assert(offset_of(_fpstate, "magic") == 110);
-    #assert(offset_of(_fpstate, "_fxsr_env") == 112);
-    #assert(offset_of(_fpstate, "mxcsr") == 136);
-    #assert(offset_of(_fpstate, "__glibc_reserved1") == 140);
-    #assert(offset_of(_fpstate, "_fxsr_st") == 144);
-    #assert(offset_of(_fpstate, "_xmm") == 272);
-    #assert(offset_of(_fpstate, "__glibc_reserved2") == 400);
-    #assert(size_of(sigcontext) == 88);
-    #assert(align_of(sigcontext) == 4);
-    #assert(offset_of(sigcontext, "gs") == 0);
-    #assert(offset_of(sigcontext, "__gsh") == 2);
-    #assert(offset_of(sigcontext, "fs") == 4);
-    #assert(offset_of(sigcontext, "__fsh") == 6);
-    #assert(offset_of(sigcontext, "es") == 8);
-    #assert(offset_of(sigcontext, "__esh") == 10);
-    #assert(offset_of(sigcontext, "ds") == 12);
-    #assert(offset_of(sigcontext, "__dsh") == 14);
-    #assert(offset_of(sigcontext, "edi") == 16);
-    #assert(offset_of(sigcontext, "esi") == 20);
-    #assert(offset_of(sigcontext, "ebp") == 24);
-    #assert(offset_of(sigcontext, "esp") == 28);
-    #assert(offset_of(sigcontext, "ebx") == 32);
-    #assert(offset_of(sigcontext, "edx") == 36);
-    #assert(offset_of(sigcontext, "ecx") == 40);
-    #assert(offset_of(sigcontext, "eax") == 44);
-    #assert(offset_of(sigcontext, "trapno") == 48);
-    #assert(offset_of(sigcontext, "err") == 52);
-    #assert(offset_of(sigcontext, "eip") == 56);
-    #assert(offset_of(sigcontext, "cs") == 60);
-    #assert(offset_of(sigcontext, "__csh") == 62);
-    #assert(offset_of(sigcontext, "eflags") == 64);
-    #assert(offset_of(sigcontext, "esp_at_signal") == 68);
-    #assert(offset_of(sigcontext, "ss") == 72);
-    #assert(offset_of(sigcontext, "__ssh") == 74);
-    #assert(offset_of(sigcontext, "fpstate") == 76);
-    #assert(offset_of(sigcontext, "oldmask") == 80);
-    #assert(offset_of(sigcontext, "cr2") == 84);
-    #assert(size_of(_xsave_hdr) == 64);
-    #assert(align_of(_xsave_hdr) == 4);
-    #assert(offset_of(_xsave_hdr, "xstate_bv") == 0);
-    #assert(offset_of(_xsave_hdr, "__glibc_reserved1") == 8);
-    #assert(offset_of(_xsave_hdr, "__glibc_reserved2") == 24);
-    #assert(size_of(_ymmh_state) == 256);
-    #assert(align_of(_ymmh_state) == 4);
-    #assert(offset_of(_ymmh_state, "ymmh_space") == 0);
-    #assert(size_of(_xstate) == 944);
-    #assert(align_of(_xstate) == 4);
-    #assert(offset_of(_xstate, "fpstate") == 0);
-    #assert(offset_of(_xstate, "xstate_hdr") == 624);
-    #assert(offset_of(_xstate, "ymmh") == 688);
-    #assert(size_of(_libc_fpreg) == 10);
-    #assert(align_of(_libc_fpreg) == 2);
-    #assert(offset_of(_libc_fpreg, "significand") == 0);
-    #assert(offset_of(_libc_fpreg, "exponent") == 8);
-    #assert(size_of(_libc_fpstate) == 112);
-    #assert(align_of(_libc_fpstate) == 4);
-    #assert(offset_of(_libc_fpstate, "cw") == 0);
-    #assert(offset_of(_libc_fpstate, "sw") == 4);
-    #assert(offset_of(_libc_fpstate, "tag") == 8);
-    #assert(offset_of(_libc_fpstate, "ipoff") == 12);
-    #assert(offset_of(_libc_fpstate, "cssel") == 16);
-    #assert(offset_of(_libc_fpstate, "dataoff") == 20);
-    #assert(offset_of(_libc_fpstate, "datasel") == 24);
-    #assert(offset_of(_libc_fpstate, "_st") == 28);
-    #assert(offset_of(_libc_fpstate, "status") == 108);
-    #assert(size_of(mcontext_t) == 88);
-    #assert(align_of(mcontext_t) == 4);
-    #assert(offset_of(mcontext_t, "gregs") == 0);
-    #assert(offset_of(mcontext_t, "fpregs") == 76);
-    #assert(offset_of(mcontext_t, "oldmask") == 80);
-    #assert(offset_of(mcontext_t, "cr2") == 84);
-    #assert(size_of(ucontext_t) == 364);
-    #assert(align_of(ucontext_t) == 4);
-} else #if ARCHITECTURE == .ARM {
-    #assert(size_of(sigcontext) == 84);
-    #assert(align_of(sigcontext) == 4);
+} else {
+    #assert(offset_of(user, "regs") == 0);
+}
+
+#if ARCHITECTURE == .ARM {
     #assert(offset_of(sigcontext, "trap_no") == 0);
     #assert(offset_of(sigcontext, "error_code") == 4);
-    #assert(offset_of(sigcontext, "oldmask") == 8);
     #assert(offset_of(sigcontext, "arm_r0") == 12);
     #assert(offset_of(sigcontext, "arm_r1") == 16);
     #assert(offset_of(sigcontext, "arm_r2") == 20);
@@ -2223,19 +2499,13 @@ makecontext :: (__ucp: *ucontext_t, __func: () -> void #c_call, __argc: s32, var
     #assert(offset_of(sigcontext, "arm_lr") == 68);
     #assert(offset_of(sigcontext, "arm_pc") == 72);
     #assert(offset_of(sigcontext, "arm_cpsr") == 76);
-    #assert(offset_of(sigcontext, "fault_address") == 80);
-    #assert(size_of(_libc_fpstate) == 116);
-    #assert(align_of(_libc_fpstate) == 4);
     #assert(offset_of(_libc_fpstate, "fpregs") == 0);
     #assert(offset_of(_libc_fpstate, "__bitfield") == 96);
     #assert(offset_of(_libc_fpstate, "__bitfield_1") == 100);
     #assert(offset_of(_libc_fpstate, "ftype") == 104);
     #assert(offset_of(_libc_fpstate, "init_flag") == 112);
-    #assert(size_of(mcontext_t) == 84);
-    #assert(align_of(mcontext_t) == 4);
     #assert(offset_of(mcontext_t, "trap_no") == 0);
     #assert(offset_of(mcontext_t, "error_code") == 4);
-    #assert(offset_of(mcontext_t, "oldmask") == 8);
     #assert(offset_of(mcontext_t, "arm_r0") == 12);
     #assert(offset_of(mcontext_t, "arm_r1") == 16);
     #assert(offset_of(mcontext_t, "arm_r2") == 20);
@@ -2253,273 +2523,6 @@ makecontext :: (__ucp: *ucontext_t, __func: () -> void #c_call, __argc: s32, var
     #assert(offset_of(mcontext_t, "arm_lr") == 68);
     #assert(offset_of(mcontext_t, "arm_pc") == 72);
     #assert(offset_of(mcontext_t, "arm_cpsr") == 76);
-    #assert(offset_of(mcontext_t, "fault_address") == 80);
-    #assert(size_of(ucontext_t) == 744);
-    #assert(align_of(ucontext_t) == 8);
-} else #if ARCHITECTURE == .POWERPC64 {
-    #assert(size_of(pt_regs) == 352);
-    #assert(align_of(pt_regs) == 8);
-    #assert(offset_of(pt_regs, "gpr") == 0);
-    #assert(offset_of(pt_regs, "nip") == 256);
-    #assert(offset_of(pt_regs, "msr") == 264);
-    #assert(offset_of(pt_regs, "orig_gpr3") == 272);
-    #assert(offset_of(pt_regs, "ctr") == 280);
-    #assert(offset_of(pt_regs, "link") == 288);
-    #assert(offset_of(pt_regs, "xer") == 296);
-    #assert(offset_of(pt_regs, "ccr") == 304);
-    #assert(offset_of(pt_regs, "softe") == 312);
-    #assert(offset_of(pt_regs, "trap") == 320);
-    #assert(offset_of(pt_regs, "dar") == 328);
-    #assert(offset_of(pt_regs, "dsisr") == 336);
-    #assert(offset_of(pt_regs, "result") == 344);
-    #assert(size_of(ppc_debug_info) == 32);
-    #assert(align_of(ppc_debug_info) == 8);
-    #assert(offset_of(ppc_debug_info, "version") == 0);
-    #assert(offset_of(ppc_debug_info, "num_instruction_bps") == 4);
-    #assert(offset_of(ppc_debug_info, "num_data_bps") == 8);
-    #assert(offset_of(ppc_debug_info, "num_condition_regs") == 12);
-    #assert(offset_of(ppc_debug_info, "data_bp_alignment") == 16);
-    #assert(offset_of(ppc_debug_info, "sizeof_condition") == 20);
-    #assert(offset_of(ppc_debug_info, "features") == 24);
-    #assert(size_of(ppc_hw_breakpoint) == 40);
-    #assert(align_of(ppc_hw_breakpoint) == 8);
-    #assert(offset_of(ppc_hw_breakpoint, "version") == 0);
-    #assert(offset_of(ppc_hw_breakpoint, "trigger_type") == 4);
-    #assert(offset_of(ppc_hw_breakpoint, "addr_mode") == 8);
-    #assert(offset_of(ppc_hw_breakpoint, "condition_mode") == 12);
-    #assert(offset_of(ppc_hw_breakpoint, "addr") == 16);
-    #assert(offset_of(ppc_hw_breakpoint, "addr2") == 24);
-    #assert(offset_of(ppc_hw_breakpoint, "condition_value") == 32);
-    #assert(size_of(sigcontext) == 1528);
-    #assert(align_of(sigcontext) == 8);
-    #assert(offset_of(sigcontext, "_unused") == 0);
-    #assert(offset_of(sigcontext, "signal") == 32);
-    #assert(offset_of(sigcontext, "_pad0") == 36);
-    #assert(offset_of(sigcontext, "handler") == 40);
-    #assert(offset_of(sigcontext, "oldmask") == 48);
-    #assert(offset_of(sigcontext, "regs") == 56);
-    #assert(offset_of(sigcontext, "gp_regs") == 64);
-    #assert(offset_of(sigcontext, "fp_regs") == 448);
-    #assert(offset_of(sigcontext, "v_regs") == 712);
-    #assert(offset_of(sigcontext, "vmx_reserve") == 720);
-    #assert(size_of(_libc_vscr) == 16);
-    #assert(align_of(_libc_vscr) == 4);
-    #assert(offset_of(_libc_vscr, "vscr_word") == 0);
-    #assert(offset_of(_libc_vscr, "__pad") == 4);
-    #assert(size_of(_libc_vrstate) == 544);
-    #assert(align_of(_libc_vrstate) == 4);
-    #assert(offset_of(_libc_vrstate, "vrregs") == 0);
-    #assert(offset_of(_libc_vrstate, "vscr") == 512);
-    #assert(offset_of(_libc_vrstate, "vrsave") == 528);
-    #assert(offset_of(_libc_vrstate, "__pad") == 532);
-    #assert(size_of(mcontext_t) == 1272);
-    #assert(align_of(mcontext_t) == 8);
-    #assert(offset_of(mcontext_t, "__glibc_reserved") == 0);
-    #assert(offset_of(mcontext_t, "signal") == 32);
-    #assert(offset_of(mcontext_t, "__pad0") == 36);
-    #assert(offset_of(mcontext_t, "handler") == 40);
-    #assert(offset_of(mcontext_t, "oldmask") == 48);
-    #assert(offset_of(mcontext_t, "regs") == 56);
-    #assert(offset_of(mcontext_t, "gp_regs") == 64);
-    #assert(offset_of(mcontext_t, "fp_regs") == 448);
-    #assert(offset_of(mcontext_t, "v_regs") == 712);
-    #assert(offset_of(mcontext_t, "vmx_reserve") == 720);
-    #assert(size_of(ucontext_t) == 1440);
-    #assert(align_of(ucontext_t) == 8);
-} else {
-    #assert(size_of(_psw_t) == 16);
-    #assert(align_of(_psw_t) == 8);
-    #assert(offset_of(_psw_t, "mask") == 0);
-    #assert(offset_of(_psw_t, "addr") == 8);
-    #assert(size_of(_s390_regs_common) == 208);
-    #assert(align_of(_s390_regs_common) == 8);
-    #assert(offset_of(_s390_regs_common, "psw") == 0);
-    #assert(offset_of(_s390_regs_common, "gprs") == 16);
-    #assert(offset_of(_s390_regs_common, "acrs") == 144);
-    #assert(size_of(_s390_fp_regs) == 136);
-    #assert(align_of(_s390_fp_regs) == 8);
-    #assert(offset_of(_s390_fp_regs, "fpc") == 0);
-    #assert(offset_of(_s390_fp_regs, "pad") == 4);
-    #assert(offset_of(_s390_fp_regs, "fprs") == 8);
-    #assert(size_of(_sigregs) == 344);
-    #assert(align_of(_sigregs) == 8);
-    #assert(offset_of(_sigregs, "regs") == 0);
-    #assert(offset_of(_sigregs, "fpregs") == 208);
-    #assert(size_of(_sigregs_ext) == 512);
-    #assert(align_of(_sigregs_ext) == 8);
-    #assert(offset_of(_sigregs_ext, "vxrs_low") == 0);
-    #assert(offset_of(_sigregs_ext, "vxrs_high") == 128);
-    #assert(offset_of(_sigregs_ext, "__reserved") == 384);
-    #assert(size_of(sigcontext) == 16);
-    #assert(align_of(sigcontext) == 8);
-    #assert(offset_of(sigcontext, "oldmask") == 0);
-    #assert(offset_of(sigcontext, "sregs") == 8);
-    #assert(size_of(__psw_t) == 16);
-    #assert(align_of(__psw_t) == 8);
-    #assert(offset_of(__psw_t, "mask") == 0);
-    #assert(offset_of(__psw_t, "addr") == 8);
-    #assert(size_of(fpreg_t) == 8);
-    #assert(align_of(fpreg_t) == 8);
-    #assert(offset_of(fpreg_t, "d") == 0);
-    #assert(offset_of(fpreg_t, "f") == 0);
-    #assert(size_of(fpregset_t) == 136);
-    #assert(align_of(fpregset_t) == 8);
-    #assert(offset_of(fpregset_t, "fpc") == 0);
-    #assert(offset_of(fpregset_t, "fprs") == 8);
-    #assert(size_of(mcontext_t) == 344);
-    #assert(align_of(mcontext_t) == 8);
-    #assert(offset_of(mcontext_t, "psw") == 0);
-    #assert(offset_of(mcontext_t, "gregs") == 16);
-    #assert(offset_of(mcontext_t, "aregs") == 144);
-    #assert(offset_of(mcontext_t, "fpregs") == 208);
-    #assert(size_of(ucontext_t) == 512);
-    #assert(align_of(ucontext_t) == 8);
-}
-
-#assert(offset_of(ucontext_t, "uc_flags") == 0);
-
-#if CPU == .X64 {
-    #assert(offset_of(ucontext_t, "uc_link") == 8);
-    #assert(offset_of(ucontext_t, "uc_stack") == 16);
-    #assert(offset_of(ucontext_t, "uc_mcontext") == 40);
-    #assert(offset_of(ucontext_t, "uc_sigmask") == 296);
-    #assert(offset_of(ucontext_t, "__fpregs_mem") == 424);
-    #assert(offset_of(ucontext_t, "__ssp") == 936);
-    #assert(size_of(user_fpregs_struct) == 512);
-    #assert(align_of(user_fpregs_struct) == 8);
-    #assert(offset_of(user_fpregs_struct, "cwd") == 0);
-    #assert(offset_of(user_fpregs_struct, "swd") == 2);
-    #assert(offset_of(user_fpregs_struct, "ftw") == 4);
-    #assert(offset_of(user_fpregs_struct, "fop") == 6);
-    #assert(offset_of(user_fpregs_struct, "rip") == 8);
-    #assert(offset_of(user_fpregs_struct, "rdp") == 16);
-    #assert(offset_of(user_fpregs_struct, "mxcsr") == 24);
-    #assert(offset_of(user_fpregs_struct, "mxcr_mask") == 28);
-    #assert(offset_of(user_fpregs_struct, "st_space") == 32);
-    #assert(offset_of(user_fpregs_struct, "xmm_space") == 160);
-    #assert(offset_of(user_fpregs_struct, "padding") == 416);
-    #assert(size_of(user_regs_struct) == 216);
-    #assert(align_of(user_regs_struct) == 8);
-    #assert(offset_of(user_regs_struct, "r15") == 0);
-    #assert(offset_of(user_regs_struct, "r14") == 8);
-    #assert(offset_of(user_regs_struct, "r13") == 16);
-    #assert(offset_of(user_regs_struct, "r12") == 24);
-    #assert(offset_of(user_regs_struct, "rbp") == 32);
-    #assert(offset_of(user_regs_struct, "rbx") == 40);
-    #assert(offset_of(user_regs_struct, "r11") == 48);
-    #assert(offset_of(user_regs_struct, "r10") == 56);
-    #assert(offset_of(user_regs_struct, "r9") == 64);
-    #assert(offset_of(user_regs_struct, "r8") == 72);
-    #assert(offset_of(user_regs_struct, "rax") == 80);
-    #assert(offset_of(user_regs_struct, "rcx") == 88);
-    #assert(offset_of(user_regs_struct, "rdx") == 96);
-    #assert(offset_of(user_regs_struct, "rsi") == 104);
-    #assert(offset_of(user_regs_struct, "rdi") == 112);
-    #assert(offset_of(user_regs_struct, "orig_rax") == 120);
-    #assert(offset_of(user_regs_struct, "rip") == 128);
-    #assert(offset_of(user_regs_struct, "cs") == 136);
-    #assert(offset_of(user_regs_struct, "eflags") == 144);
-    #assert(offset_of(user_regs_struct, "rsp") == 152);
-    #assert(offset_of(user_regs_struct, "ss") == 160);
-    #assert(offset_of(user_regs_struct, "fs_base") == 168);
-    #assert(offset_of(user_regs_struct, "gs_base") == 176);
-    #assert(offset_of(user_regs_struct, "ds") == 184);
-    #assert(offset_of(user_regs_struct, "es") == 192);
-    #assert(offset_of(user_regs_struct, "fs") == 200);
-    #assert(offset_of(user_regs_struct, "gs") == 208);
-    #assert(size_of(user) == 912);
-    #assert(align_of(user) == 8);
-    #assert(offset_of(user, "regs") == 0);
-    #assert(offset_of(user, "u_fpvalid") == 216);
-    #assert(offset_of(user, "i387") == 224);
-    #assert(offset_of(user, "u_tsize") == 736);
-    #assert(offset_of(user, "u_dsize") == 744);
-    #assert(offset_of(user, "u_ssize") == 752);
-    #assert(offset_of(user, "start_code") == 760);
-    #assert(offset_of(user, "start_stack") == 768);
-    #assert(offset_of(user, "signal") == 776);
-    #assert(offset_of(user, "reserved") == 784);
-    #assert(offset_of(user, "magic") == 808);
-    #assert(offset_of(user, "u_comm") == 816);
-    #assert(offset_of(user, "u_debugreg") == 848);
-} else #if CPU == .ARM64 {
-    #assert(offset_of(ucontext_t, "uc_link") == 8);
-    #assert(offset_of(ucontext_t, "uc_stack") == 16);
-    #assert(offset_of(ucontext_t, "uc_sigmask") == 40);
-    #assert(offset_of(ucontext_t, "uc_mcontext") == 176);
-} else #if ARCHITECTURE == .X86 {
-    #assert(offset_of(ucontext_t, "uc_link") == 4);
-    #assert(offset_of(ucontext_t, "uc_stack") == 8);
-    #assert(offset_of(ucontext_t, "uc_mcontext") == 20);
-    #assert(offset_of(ucontext_t, "uc_sigmask") == 108);
-    #assert(offset_of(ucontext_t, "__fpregs_mem") == 236);
-    #assert(offset_of(ucontext_t, "__ssp") == 348);
-    #assert(size_of(user_fpregs_struct) == 108);
-    #assert(align_of(user_fpregs_struct) == 4);
-    #assert(offset_of(user_fpregs_struct, "cwd") == 0);
-    #assert(offset_of(user_fpregs_struct, "swd") == 4);
-    #assert(offset_of(user_fpregs_struct, "twd") == 8);
-    #assert(offset_of(user_fpregs_struct, "fip") == 12);
-    #assert(offset_of(user_fpregs_struct, "fcs") == 16);
-    #assert(offset_of(user_fpregs_struct, "foo") == 20);
-    #assert(offset_of(user_fpregs_struct, "fos") == 24);
-    #assert(offset_of(user_fpregs_struct, "st_space") == 28);
-    #assert(size_of(user_fpxregs_struct) == 512);
-    #assert(align_of(user_fpxregs_struct) == 4);
-    #assert(offset_of(user_fpxregs_struct, "cwd") == 0);
-    #assert(offset_of(user_fpxregs_struct, "swd") == 2);
-    #assert(offset_of(user_fpxregs_struct, "twd") == 4);
-    #assert(offset_of(user_fpxregs_struct, "fop") == 6);
-    #assert(offset_of(user_fpxregs_struct, "fip") == 8);
-    #assert(offset_of(user_fpxregs_struct, "fcs") == 12);
-    #assert(offset_of(user_fpxregs_struct, "foo") == 16);
-    #assert(offset_of(user_fpxregs_struct, "fos") == 20);
-    #assert(offset_of(user_fpxregs_struct, "mxcsr") == 24);
-    #assert(offset_of(user_fpxregs_struct, "reserved") == 28);
-    #assert(offset_of(user_fpxregs_struct, "st_space") == 32);
-    #assert(offset_of(user_fpxregs_struct, "xmm_space") == 160);
-    #assert(offset_of(user_fpxregs_struct, "padding") == 288);
-    #assert(size_of(user_regs_struct) == 68);
-    #assert(align_of(user_regs_struct) == 4);
-    #assert(offset_of(user_regs_struct, "ebx") == 0);
-    #assert(offset_of(user_regs_struct, "ecx") == 4);
-    #assert(offset_of(user_regs_struct, "edx") == 8);
-    #assert(offset_of(user_regs_struct, "esi") == 12);
-    #assert(offset_of(user_regs_struct, "edi") == 16);
-    #assert(offset_of(user_regs_struct, "ebp") == 20);
-    #assert(offset_of(user_regs_struct, "eax") == 24);
-    #assert(offset_of(user_regs_struct, "xds") == 28);
-    #assert(offset_of(user_regs_struct, "xes") == 32);
-    #assert(offset_of(user_regs_struct, "xfs") == 36);
-    #assert(offset_of(user_regs_struct, "xgs") == 40);
-    #assert(offset_of(user_regs_struct, "orig_eax") == 44);
-    #assert(offset_of(user_regs_struct, "eip") == 48);
-    #assert(offset_of(user_regs_struct, "xcs") == 52);
-    #assert(offset_of(user_regs_struct, "eflags") == 56);
-    #assert(offset_of(user_regs_struct, "esp") == 60);
-    #assert(offset_of(user_regs_struct, "xss") == 64);
-    #assert(size_of(user) == 284);
-    #assert(align_of(user) == 4);
-    #assert(offset_of(user, "regs") == 0);
-    #assert(offset_of(user, "u_fpvalid") == 68);
-    #assert(offset_of(user, "i387") == 72);
-    #assert(offset_of(user, "u_tsize") == 180);
-    #assert(offset_of(user, "u_dsize") == 184);
-    #assert(offset_of(user, "u_ssize") == 188);
-    #assert(offset_of(user, "start_code") == 192);
-    #assert(offset_of(user, "start_stack") == 196);
-    #assert(offset_of(user, "signal") == 200);
-    #assert(offset_of(user, "reserved") == 204);
-    #assert(offset_of(user, "u_ar0") == 208);
-    #assert(offset_of(user, "u_fpstate") == 212);
-    #assert(offset_of(user, "magic") == 216);
-    #assert(offset_of(user, "u_comm") == 220);
-    #assert(offset_of(user, "u_debugreg") == 252);
-} else #if ARCHITECTURE == .ARM {
-    #assert(offset_of(ucontext_t, "uc_link") == 4);
-    #assert(offset_of(ucontext_t, "uc_stack") == 8);
-    #assert(offset_of(ucontext_t, "uc_mcontext") == 20);
-    #assert(offset_of(ucontext_t, "uc_sigmask") == 104);
     #assert(offset_of(ucontext_t, "uc_regspace") == 232);
     #assert(size_of(user_fpregs) == 116);
     #assert(align_of(user_fpregs) == 4);
@@ -2536,82 +2539,107 @@ makecontext :: (__ucp: *ucontext_t, __func: () -> void #c_call, __argc: s32, var
     #assert(size_of(user_regs) == 72);
     #assert(align_of(user_regs) == 4);
     #assert(offset_of(user_regs, "uregs") == 0);
-    #assert(size_of(user) == 296);
-    #assert(align_of(user) == 4);
-    #assert(offset_of(user, "regs") == 0);
-    #assert(offset_of(user, "u_fpvalid") == 72);
-    #assert(offset_of(user, "u_tsize") == 76);
-    #assert(offset_of(user, "u_dsize") == 80);
-    #assert(offset_of(user, "u_ssize") == 84);
-    #assert(offset_of(user, "start_code") == 88);
-    #assert(offset_of(user, "start_stack") == 92);
-    #assert(offset_of(user, "signal") == 96);
-    #assert(offset_of(user, "reserved") == 100);
-    #assert(offset_of(user, "u_ar0") == 104);
-    #assert(offset_of(user, "magic") == 108);
-    #assert(offset_of(user, "u_comm") == 112);
-    #assert(offset_of(user, "u_debugreg") == 144);
     #assert(offset_of(user, "u_fp") == 176);
     #assert(offset_of(user, "u_fp0") == 292);
+}
+
+#if CPU == .X64 {
+    #assert(size_of(_libc_fpstate) == 512);
+    #assert(offset_of(user, "u_fpvalid") == 216);
+    #assert(offset_of(user, "reserved") == 784);
+    #assert(offset_of(user, "u_debugreg") == 848);
+} else #if ARCHITECTURE == .X86 {
+    #assert(size_of(_libc_fpstate) == 112);
+    #assert(offset_of(user, "u_fpvalid") == 68);
+    #assert(offset_of(user, "reserved") == 204);
+    #assert(offset_of(user, "u_debugreg") == 252);
+} else #if ARCHITECTURE == .ARM {
+    #assert(size_of(_libc_fpstate) == 116);
+    #assert(offset_of(user, "u_fpvalid") == 72);
+    #assert(offset_of(user, "reserved") == 100);
+    #assert(offset_of(user, "u_debugreg") == 144);
+}
+
+#if CPU == .X64 {
+    #assert(align_of(_libc_fpstate) == 8);
+} else #if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
+    #assert(align_of(_libc_fpstate) == 4);
+}
+
+#if CPU == .X64 || ARCHITECTURE == .X86 {
+    #assert(offset_of(mcontext_t, "gregs") == 0);
+} else #if ARCHITECTURE == .S390X {
+    #assert(offset_of(mcontext_t, "gregs") == 16);
+}
+
+#if CPU == .X64 {
+    #assert(offset_of(mcontext_t, "fpregs") == 184);
+} else #if ARCHITECTURE == .X86 {
+    #assert(offset_of(mcontext_t, "fpregs") == 76);
+} else #if ARCHITECTURE == .S390X {
+    #assert(offset_of(mcontext_t, "fpregs") == 208);
+}
+
+#if ARCHITECTURE == .X86 {
+    #assert(offset_of(mcontext_t, "oldmask") == 80);
+} else #if ARCHITECTURE == .ARM {
+    #assert(offset_of(mcontext_t, "oldmask") == 8);
 } else #if ARCHITECTURE == .POWERPC64 {
-    #assert(offset_of(ucontext_t, "uc_link") == 8);
-    #assert(offset_of(ucontext_t, "uc_stack") == 16);
-    #assert(offset_of(ucontext_t, "uc_sigmask") == 40);
-    #assert(offset_of(ucontext_t, "uc_mcontext") == 168);
-    #assert(size_of(user) == 456);
-    #assert(align_of(user) == 8);
-    #assert(offset_of(user, "regs") == 0);
-    #assert(offset_of(user, "u_tsize") == 352);
-    #assert(offset_of(user, "u_dsize") == 360);
-    #assert(offset_of(user, "u_ssize") == 368);
-    #assert(offset_of(user, "start_code") == 376);
-    #assert(offset_of(user, "start_data") == 384);
-    #assert(offset_of(user, "start_stack") == 392);
-    #assert(offset_of(user, "signal") == 400);
-    #assert(offset_of(user, "u_ar0") == 408);
-    #assert(offset_of(user, "magic") == 416);
-    #assert(offset_of(user, "u_comm") == 424);
+    #assert(offset_of(mcontext_t, "oldmask") == 48);
+}
+
+#if CPU == .ARM64 {
+    #assert(align_of(ucontext_t) == 16);
+} else #if ARCHITECTURE == .X86 {
+    #assert(align_of(ucontext_t) == 4);
 } else {
-    #assert(offset_of(ucontext_t, "uc_link") == 8);
-    #assert(offset_of(ucontext_t, "uc_stack") == 16);
+    #assert(align_of(ucontext_t) == 8);
+}
+
+#assert(offset_of(ucontext_t, "uc_flags") == 0);
+
+#if CPU == .ARM64 {
+    #assert(offset_of(ucontext_t, "uc_mcontext") == 176);
+} else #if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
+    #assert(offset_of(ucontext_t, "uc_mcontext") == 20);
+} else #if ARCHITECTURE == .POWERPC64 {
+    #assert(offset_of(ucontext_t, "uc_mcontext") == 168);
+} else {
     #assert(offset_of(ucontext_t, "uc_mcontext") == 40);
+}
+
+#if CPU == .X64 {
+    #assert(offset_of(ucontext_t, "uc_sigmask") == 296);
+} else #if ARCHITECTURE == .X86 {
+    #assert(offset_of(ucontext_t, "uc_sigmask") == 108);
+} else #if ARCHITECTURE == .ARM {
+    #assert(offset_of(ucontext_t, "uc_sigmask") == 104);
+} else #if ARCHITECTURE == .S390X {
     #assert(offset_of(ucontext_t, "uc_sigmask") == 384);
-    #assert(size_of(_user_psw_struct) == 16);
-    #assert(align_of(_user_psw_struct) == 8);
-    #assert(offset_of(_user_psw_struct, "mask") == 0);
-    #assert(offset_of(_user_psw_struct, "addr") == 8);
-    #assert(size_of(_user_fpregs_struct) == 136);
-    #assert(align_of(_user_fpregs_struct) == 8);
-    #assert(offset_of(_user_fpregs_struct, "fpc") == 0);
-    #assert(offset_of(_user_fpregs_struct, "fprs") == 8);
-    #assert(size_of(_user_per_struct) == 72);
-    #assert(align_of(_user_per_struct) == 8);
-    #assert(offset_of(_user_per_struct, "control_regs") == 0);
-    #assert(offset_of(_user_per_struct, "__bitfield") == 24);
-    #assert(offset_of(_user_per_struct, "starting_addr") == 32);
-    #assert(offset_of(_user_per_struct, "ending_addr") == 40);
-    #assert(offset_of(_user_per_struct, "perc_atmid") == 48);
-    #assert(offset_of(_user_per_struct, "address") == 56);
-    #assert(offset_of(_user_per_struct, "access_id") == 64);
-    #assert(size_of(_user_regs_struct) == 432);
-    #assert(align_of(_user_regs_struct) == 8);
-    #assert(offset_of(_user_regs_struct, "psw") == 0);
-    #assert(offset_of(_user_regs_struct, "gprs") == 16);
-    #assert(offset_of(_user_regs_struct, "acrs") == 144);
-    #assert(offset_of(_user_regs_struct, "orig_gpr2") == 208);
-    #assert(offset_of(_user_regs_struct, "fp_regs") == 216);
-    #assert(offset_of(_user_regs_struct, "per_info") == 352);
-    #assert(offset_of(_user_regs_struct, "ieee_instruction_pointer") == 424);
-    #assert(size_of(user) == 528);
-    #assert(align_of(user) == 8);
-    #assert(offset_of(user, "regs") == 0);
-    #assert(offset_of(user, "u_tsize") == 432);
-    #assert(offset_of(user, "u_dsize") == 440);
-    #assert(offset_of(user, "u_ssize") == 448);
-    #assert(offset_of(user, "start_code") == 456);
-    #assert(offset_of(user, "start_stack") == 464);
-    #assert(offset_of(user, "signal") == 472);
+} else {
+    #assert(offset_of(ucontext_t, "uc_sigmask") == 40);
+}
+
+#if CPU == .X64 {
+    #assert(size_of(user_regs_struct) == 216);
+} else #if CPU == .ARM64 {
+    #assert(size_of(user_regs_struct) == 272);
+} else #if ARCHITECTURE == .X86 {
+    #assert(size_of(user_regs_struct) == 68);
+}
+
+#if CPU == .X64 || CPU == .ARM64 {
+    #assert(align_of(user_regs_struct) == 8);
+} else #if ARCHITECTURE == .X86 {
+    #assert(align_of(user_regs_struct) == 4);
+}
+
+#if ARCHITECTURE == .X86 {
+    #assert(offset_of(user, "u_ar0") == 208);
+} else #if ARCHITECTURE == .ARM {
+    #assert(offset_of(user, "u_ar0") == 104);
+} else #if ARCHITECTURE == .POWERPC64 {
+    #assert(offset_of(user, "u_ar0") == 408);
+} else #if ARCHITECTURE == .S390X {
     #assert(offset_of(user, "u_ar0") == 480);
-    #assert(offset_of(user, "magic") == 488);
-    #assert(offset_of(user, "u_comm") == 496);
 }

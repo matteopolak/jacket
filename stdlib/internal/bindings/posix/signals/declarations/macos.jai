@@ -135,17 +135,7 @@ SV_SIGINFO :: SA_SIGINFO;
     // r14, r15... these are 8 bytes each mxcsr, fp control word, sigmask... these are 4 bytes each add
     // 16 ints for future expansion needs...
     _JBLEN :: (9 * 2) + 3 + 16;
-} else {
-    // _JBLEN is the number of ints required to save the following: r21-r29, sp, fp, lr == 12 registers,
-    // 8 bytes each. d8-d15 are another 8 registers, each 8 bytes long. (aapcs64 specifies that only
-    // 64-bit versions of FP registers need to be saved). Finally, two 8-byte fields for signal handling
-    // purposes.
-    _JBLEN :: (14 + 8 + 2) * 2;
-}
 
-sig_atomic_t :: s32;
-
-#if CPU == .X64 {
     __darwin_mcontext32 :: struct {
         __es: __darwin_i386_exception_state #align 4;
         __ss: __darwin_i386_thread_state;
@@ -199,7 +189,16 @@ sig_atomic_t :: s32;
         __ss: __darwin_x86_thread_full_state64;
         __fs: __darwin_x86_avx512_state64;
     }
+
+    jmp_buf :: [37] s32;
+    sigjmp_buf :: [38] s32;
 } else {
+    // _JBLEN is the number of ints required to save the following: r21-r29, sp, fp, lr == 12 registers,
+    // 8 bytes each. d8-d15 are another 8 registers, each 8 bytes long. (aapcs64 specifies that only
+    // 64-bit versions of FP registers need to be saved). Finally, two 8-byte fields for signal handling
+    // purposes.
+    _JBLEN :: (14 + 8 + 2) * 2;
+
     __darwin_mcontext32 :: struct {
         __es: __darwin_arm_exception_state #align 4;
         __ss: __darwin_arm_thread_state;
@@ -211,7 +210,12 @@ sig_atomic_t :: s32;
         __ss: __darwin_arm_thread_state64;
         __ns: __darwin_arm_neon_state64;
     }
+
+    jmp_buf :: [48] s32;
+    sigjmp_buf :: [49] s32;
 }
+
+sig_atomic_t :: s32;
 
 mcontext_t :: *__darwin_mcontext64;
 
@@ -319,15 +323,6 @@ sigsetmask :: (unknown0: s32) -> s32 #c_call #foreign libc;
 sigvec_ :: (unknown0: s32, unknown1: *sigvec, unknown2: *sigvec) -> s32 #c_call #foreign libc "sigvec";
 // List definitions after function declarations, or Reiser cpp gets upset.
 __sigbits :: (__signo: s32) -> u32 #c_call #foreign libc;
-
-#if CPU == .X64 {
-    jmp_buf :: [37] s32;
-    sigjmp_buf :: [38] s32;
-} else {
-    jmp_buf :: [48] s32;
-    sigjmp_buf :: [49] s32;
-}
-
 setjmp :: (unknown0: jmp_buf) -> s32 #c_call #foreign libc;
 longjmp :: (unknown0: jmp_buf, unknown1: s32) -> void #c_call #foreign libc;
 _setjmp :: (unknown0: jmp_buf) -> s32 #c_call #foreign libc;
@@ -337,19 +332,10 @@ siglongjmp :: (unknown0: sigjmp_buf, unknown1: s32) -> void #c_call #foreign lib
 longjmperror :: () -> void #c_call #foreign libc;
 
 #scope_file
+#import "Basic";
+
 #if CPU == .X64 {
     #assert(size_of(__darwin_mcontext32) == 600);
-} else {
-    #import "Basic";
-
-    #assert(size_of(__darwin_mcontext32) == 340);
-}
-
-#assert(align_of(__darwin_mcontext32) == 4);
-#assert(offset_of(__darwin_mcontext32, "__es") == 0);
-#assert(offset_of(__darwin_mcontext32, "__ss") == 12);
-
-#if CPU == .X64 {
     #assert(offset_of(__darwin_mcontext32, "__fs") == 76);
     #assert(size_of(__darwin_mcontext_avx32) == 792);
     #assert(align_of(__darwin_mcontext_avx32) == 4);
@@ -363,16 +349,6 @@ longjmperror :: () -> void #c_call #foreign libc;
     #assert(offset_of(__darwin_mcontext_avx512_32, "__fs") == 76);
     #assert(size_of(__darwin_mcontext64) == 712);
     #assert(align_of(__darwin_mcontext64) == 8);
-} else {
-    #assert(offset_of(__darwin_mcontext32, "__fs") == 80);
-    #assert(size_of(__darwin_mcontext64) == 816);
-    #assert(align_of(__darwin_mcontext64) == 16);
-}
-
-#assert(offset_of(__darwin_mcontext64, "__es") == 0);
-#assert(offset_of(__darwin_mcontext64, "__ss") == 16);
-
-#if CPU == .X64 {
     #assert(offset_of(__darwin_mcontext64, "__fs") == 184);
     #assert(size_of(__darwin_mcontext64_full) == 744);
     #assert(align_of(__darwin_mcontext64_full) == 8);
@@ -400,9 +376,18 @@ longjmperror :: () -> void #c_call #foreign libc;
     #assert(offset_of(__darwin_mcontext_avx512_64_full, "__ss") == 16);
     #assert(offset_of(__darwin_mcontext_avx512_64_full, "__fs") == 216);
 } else {
+    #assert(size_of(__darwin_mcontext32) == 340);
+    #assert(offset_of(__darwin_mcontext32, "__fs") == 80);
+    #assert(size_of(__darwin_mcontext64) == 816);
+    #assert(align_of(__darwin_mcontext64) == 16);
     #assert(offset_of(__darwin_mcontext64, "__ns") == 288);
 }
 
+#assert(align_of(__darwin_mcontext32) == 4);
+#assert(offset_of(__darwin_mcontext32, "__es") == 0);
+#assert(offset_of(__darwin_mcontext32, "__ss") == 12);
+#assert(offset_of(__darwin_mcontext64, "__es") == 0);
+#assert(offset_of(__darwin_mcontext64, "__ss") == 16);
 #assert(size_of(__darwin_ucontext) == 56);
 #assert(align_of(__darwin_ucontext) == 8);
 #assert(offset_of(__darwin_ucontext, "uc_onstack") == 0);

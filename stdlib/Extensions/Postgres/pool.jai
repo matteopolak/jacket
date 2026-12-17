@@ -331,7 +331,8 @@ slot_freed :: (pool: *Pool) {
 free :: (pool: *Pool) {
     array_free(pool.idle);
     free(*pool.config);
-    free(pool);
+    // Not `free(pool)`: that is this procedure.
+    free(cast(*void) pool);
 }
 
 LIFETIME_JITTER_DIVISOR :: 10;

@@ -46,6 +46,8 @@ pub struct PlatformTarget {
     pub os: &'static str,
     /// A member name of [`CPU_TAGS`].
     pub cpu: &'static str,
+    /// A member name of [`ARCHITECTURE_TAGS`].
+    pub architecture: &'static str,
 }
 
 /// The `Operating_System_Tag` members of `stdlib/prelude/platform.jai`.
@@ -68,14 +70,28 @@ pub const OS_TAGS: &[&str] = &[
 /// The `CPU_Tag` members of `stdlib/prelude/platform.jai`.
 pub const CPU_TAGS: &[&str] = &["UNINITIALIZED", "KRAMPU", "CUSTOM", "X64", "ARM64"];
 
+/// The `Architecture` members of `stdlib/prelude/platform.jai`.
+pub const ARCHITECTURE_TAGS: &[&str] = &[
+    "X64",
+    "ARM64",
+    "X86",
+    "ARM",
+    "S390X",
+    "POWERPC64",
+    "WASM32",
+    "WASM64",
+    "AVR",
+];
+
 impl PlatformTarget {
-    /// Whether `subject == .tag` (or `!=` when `equal` is false) holds, for `subject` `OS` or
-    /// `CPU`. `None` for any other subject, and for a tag the prelude does not name, which type
+    /// Whether `subject == .tag` (or `!=` when `equal` is false) holds, for `subject` `OS`,
+    /// `CPU` or `ARCHITECTURE`. `None` for any other subject, and for a tag the prelude does not name, which type
     /// checking reports.
     pub fn compare(self, subject: &str, tag: &str, equal: bool) -> Option<bool> {
         let (chosen, tags) = match subject {
             "OS" => (self.os, OS_TAGS),
             "CPU" => (self.cpu, CPU_TAGS),
+            "ARCHITECTURE" => (self.architecture, ARCHITECTURE_TAGS),
             _ => return None,
         };
         tags.contains(&tag).then(|| (tag == chosen) == equal)

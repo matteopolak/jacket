@@ -29,9 +29,7 @@ const GOLDEN: &str = include_str!("golden/leak_report.txt");
 
 #[test]
 fn golden_a_leak_is_reported_where_the_test_allocated() {
-    if toolchain::jaic_beside(Path::new(env!("CARGO_BIN_EXE_jacket"))).is_none() {
-        return;
-    }
+    let _ = toolchain::paired_jaic(Path::new(env!("CARGO_BIN_EXE_jacket")));
 
     let project = TempDir::new("jacket-leak-golden");
     let tests = project.join("tests");

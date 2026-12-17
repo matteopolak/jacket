@@ -429,7 +429,7 @@ impl PosixAbi {
     }
 
     /// The stat-family call a Linux program's `syscall(number, ...)` makes, if it is one. The
-    /// stdlib reaches `struct stat` this way on x86-64 and arm64 (`internal/bindings/posix/files/stat.jai`).
+    /// stdlib reaches `struct stat` this way on arm64 (`internal/bindings/posix/files/stat.jai`).
     pub(super) fn stat_syscall(self, number: u64) -> Option<StatSyscall> {
         if self.darwin {
             return None;

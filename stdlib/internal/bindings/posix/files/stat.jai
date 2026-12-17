@@ -19,10 +19,8 @@
             return result;
         } else #if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
             return cast(s64) time64_stat(path, buf);
-        } else #if ARCHITECTURE == .S390X || ARCHITECTURE == .POWERPC64 {
-            return cast(s64) c_stat(path, buf);
         } else {
-            return syscall(SYS_stat, path, buf);
+            return cast(s64) c_stat(path, buf);
         }
     }
 
@@ -43,10 +41,8 @@
             return result;
         } else #if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
             return cast(s64) time64_lstat(path, buf);
-        } else #if ARCHITECTURE == .S390X || ARCHITECTURE == .POWERPC64 {
-            return cast(s64) c_lstat(path, buf);
         } else {
-            return syscall(SYS_lstat, path, buf);
+            return cast(s64) c_lstat(path, buf);
         }
     }
 
@@ -66,10 +62,8 @@
             return result;
         } else #if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
             return cast(s64) time64_fstat(fd, buf);
-        } else #if ARCHITECTURE == .S390X || ARCHITECTURE == .POWERPC64 {
-            return cast(s64) c_fstat(fd, buf);
         } else {
-            return syscall(SYS_fstat, fd, buf);
+            return cast(s64) c_fstat(fd, buf);
         }
     }
 }
@@ -85,9 +79,9 @@
     time64_fstat :: (fd: s32, buf: *stat_t) -> s32 #foreign c_library "__fstat64_time64";
 }
 
-// s390x and powerpc64 call the C library's `stat`, which fills the declared record on every
+// The other CPUs call the C library's `stat`, which fills the declared record on every
 // host, including the interpreter's emulated library.
-#if OS == .LINUX && (ARCHITECTURE == .S390X || ARCHITECTURE == .POWERPC64) {
+#if OS == .LINUX && CPU != .ARM64 && ARCHITECTURE != .X86 && ARCHITECTURE != .ARM {
     c_library :: #library,system "c";
 
     c_stat :: (path: *u8, buf: *stat_t) -> s32 #foreign c_library "stat";

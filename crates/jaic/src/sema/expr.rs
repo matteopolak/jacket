@@ -117,7 +117,9 @@ impl Compiler {
         }
 
         self.ed.sketch_tried(expr.span);
+        let target_reads = self.epochs.target_reads;
         let mut result = self.check_expr_kind(f, scope, expr, expected);
+        let target_made = self.epochs.target_reads != target_reads;
 
         if matches!(expr.kind, E::Ident(..) | E::Member(..)) {
             result = result.map(Operand::named_constant);
@@ -142,7 +144,7 @@ impl Compiler {
             && let Ok(op) = &result
         {
             self.lifetime_expression(f, expr, op);
-            self.ide_note_expr(expr, op);
+            self.ide_note_expr(expr, op, target_made);
 
             if self.ed.sketching() {
                 self.ide_note_sketch_type(expr.span, op);

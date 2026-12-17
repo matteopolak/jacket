@@ -91,6 +91,4 @@ mincore :: (unknown0: *void, unknown1: u64, unknown2: *u8) -> s32 #c_call #forei
 minherit :: (unknown0: *void, unknown1: u64, unknown2: s32) -> s32 #c_call #foreign libc;
 
 #scope_file
-#if !(CPU == .X64) {
-    #import "Basic";
-}
+#import "Basic";

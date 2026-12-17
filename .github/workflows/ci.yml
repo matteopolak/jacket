@@ -412,6 +412,14 @@ jobs:
       - name: macOS sandbox tests
         if: ${{ !cancelled() && matrix.runner == 'macos-15' && contains(matrix.parts, ',rust,') && startsWith(matrix.shard, '1/') }}
         run: python3 tools/run_tests.py -p test_sandbox.py -p test_upstream_sandbox.py
+      # `Extensions/SDL3/declarations.jai` is read from the macOS SDK as well as the Linux and Windows headers, so only
+      # a Mac can check it (docs/maintainers/tools/native-bindings.md).
+      - name: SDL3 declarations are current
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' && matrix.runner == 'macos-15' && contains(matrix.parts, ',rust,') && startsWith(matrix.shard, '1/') }}
+        run: |
+          python3 tools/dev/dev.py ensure-jaifmt
+          (cd tools && PYTHONPATH=. python3 developer_checks/build_developer_bindings.py && PYTHONPATH=. python3 developer_checks/build_generator_platform.py)
+          PYTHONPATH=tools python3 tools/bindings/generator/generate.py --module SDL3 --check --jaic target/debug/jaic --formatter target/jaifmt
       - name: Rust and native execution tests
         id: correctness
         if: ${{ !cancelled() && steps.setup.outcome == 'success' && contains(matrix.parts, ',rust,') }}

@@ -14,7 +14,7 @@ const CARRIERS: &[(&str, &str)] = &[
     ("Extensions/Io/resolver.jai", "free_address_info"),
     ("Extensions/Image/jpeg.jai", "jpeg_release"),
     ("Extensions/Io/sync.jai", "free"),
-    ("Extensions/Postgres/pool.jai", "free_pool"),
+    ("Extensions/Postgres/pool.jai", "free"),
 ];
 
 #[test]

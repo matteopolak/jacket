@@ -272,98 +272,259 @@ DBL_MANT_DIG :: 53;
 
 #if CPU == .X64 {
     LDBL_MANT_DIG :: 64;
+    LDBL_DIG :: 18;
+    LDBL_MIN_EXP :: -16381;
+    LDBL_MIN_10_EXP :: -4931;
+    LDBL_MAX_EXP :: 16384;
+    LDBL_MAX_10_EXP :: 4932;
+    DECIMAL_DIG :: 21;
+    LDBL_DECIMAL_DIG :: 21;
+    FE_INEXACT :: 0x0020;
+    FE_UNDERFLOW :: 0x0010;
+    FE_OVERFLOW :: 0x0008;
+    FE_DIVBYZERO :: 0x0004;
+    // `FE_DENORMALOPERAND` An Intel-specific flag that is raised when an operand to a floating-point
+    // arithmetic operation is denormal, or a single- or double-precision denormal value is loaded on
+    // the x87 stack. This flag is not raised by SSE arithmetic when the DAZ control bit is set.
+    FE_DENORMALOPERAND :: 0x0002;
+    FE_ALL_EXCEPT :: 0x003f;
+    FE_TONEAREST :: 0x0000;
+    FE_DOWNWARD :: 0x0400;
+    FE_UPWARD :: 0x0800;
+    FE_TOWARDZERO :: 0x0c00;
+    glob :: (unknown0: *u8, unknown1: s32, unknown2: (unknown0: *u8, unknown1: s32) -> s32 #c_call, unknown3: *glob_t) -> s32 #c_call #foreign libc "glob$INODE64";
+    glob_b :: (unknown0: *u8, unknown1: s32, unknown2: Block, unknown3: *glob_t) -> s32 #c_call #foreign libc "glob_b$INODE64";
+    fts_children :: (unknown0: *FTS, unknown1: s32) -> *FTSENT #c_call #foreign libc "fts_children$INODE64";
+    fts_close :: (unknown0: *FTS) -> s32 #c_call #foreign libc "fts_close$INODE64";
+    fts_open :: (unknown0: **u8, unknown1: s32, unknown2: (unknown0: **FTSENT, unknown1: **FTSENT) -> s32 #c_call) -> *FTS #c_call #foreign libc "fts_open$INODE64";
+    fts_open_b :: (unknown0: **u8, unknown1: s32, unknown2: Block) -> *FTS #c_call #foreign libc "fts_open_b$INODE64";
+    fts_read :: (unknown0: *FTS) -> *FTSENT #c_call #foreign libc "fts_read$INODE64";
+    fts_set :: (unknown0: *FTS, unknown1: *FTSENT, unknown2: s32) -> s32 #c_call #foreign libc "fts_set$INODE64";
+    // Deprecated functions; use the INFINITY and NAN macros instead.
+    __inff :: () -> float32 #c_call #foreign libc;
+    __inf :: () -> float64 #c_call #foreign libc;
+    __nan :: () -> float32 #c_call #foreign libc;
+    signgam: s32 #elsewhere libc;
+    // Legacy BSD API; use the C99 `lrint( )` function instead.
+    rinttol :: (unknown0: float64) -> s64 #c_call #foreign libc;
+    // Legacy BSD API; use the C99 `lround( )` function instead.
+    roundtol :: (unknown0: float64) -> s64 #c_call #foreign libc;
+    // Legacy BSD API; use the C99 `remainder( )` function instead.
+    drem :: (unknown0: float64, unknown1: float64) -> float64 #c_call #foreign libc;
+    // Legacy BSD API; use the C99 `isfinite( )` macro instead.
+    finite :: (unknown0: float64) -> s32 #c_call #foreign libc;
+    // Legacy BSD API; use the C99 `tgamma( )` function instead.
+    gamma :: (unknown0: float64) -> float64 #c_call #foreign libc;
+    // Legacy BSD API; use `2*frexp( )` or `scalbn(x, -ilogb(x))` instead.
+    significand :: (unknown0: float64) -> float64 #c_call #foreign libc;
+
+    fenv_t :: struct {
+        __control: u16 #align 4; // x87 control word
+        __status: u16; // x87 status word
+        __mxcsr: u32; // SSE status/control register
+        __reserved: [8] u8; // Reserved for future expansion
+    }
+
+    fexcept_t :: u16;
+    // `FE_DFL_DISABLE_SSE_DENORMS_ENV`
+    //
+    // A pointer to a [fenv_t] object with the default floating-point state modifed to set the DAZ and
+    // FZ bits in the SSE status/control register. When using this environment, denormals encountered by
+    // SSE based calculation (which normally should be all single and double precision scalar floating
+    // point calculations, and all SSE/SSE2/SSE3 computation) will be treated as zero. Calculation
+    // results that are denormals will also be truncated to zero. This calculation mode is not IEEE-754
+    // compliant, but may prevent lengthy stalls that occur in code that encounters denormals. It is
+    // suggested that you do not use this mode unless you have established that denormals are causing
+    // trouble for your code. Please use wisely.
+    //
+    // **Caution:** The math library currently is not architected to do the right thing in the face of
+    // DAZ + FZ mode. For example, ceil( +denormal) might return +denormal rather than 1.0 in some
+    // versions of MacOS X. In some circumstances this may lead to unexpected application behavior. Use
+    // at your own risk.
+    //
+    // It is not possible to disable denormal stalls for calculations performed on the x87 FPU
+    _FE_DFL_DISABLE_SSE_DENORMS_ENV: fenv_t #elsewhere libc;
+    ftw :: (unknown0: *u8, unknown1: (unknown0: *u8, unknown1: *stat_t, unknown2: s32) -> s32 #c_call, unknown2: s32) -> s32 #c_call #foreign libc "ftw$INODE64";
+    nftw :: (unknown0: *u8, unknown1: (unknown0: *u8, unknown1: *stat_t, unknown2: s32, unknown3: *FTW) -> s32 #c_call, unknown2: s32, unknown3: s32) -> s32 #c_call #foreign libc "nftw$INODE64";
 } else {
     LDBL_MANT_DIG :: 53;
+    LDBL_DIG :: 15;
+    LDBL_MIN_EXP :: -1021;
+    LDBL_MIN_10_EXP :: -307;
+    LDBL_MAX_EXP :: 1024;
+    LDBL_MAX_10_EXP :: 308;
+    LDBL_MAX :: cast(float64) (1.7976931348623157e+308);
+    LDBL_EPSILON :: cast(float64) (2.220446049250313e-16);
+    LDBL_MIN :: cast(float64) (2.2250738585072014e-308);
+    DECIMAL_DIG :: 17;
+    LDBL_TRUE_MIN :: cast(float64) (5.0e-324);
+    LDBL_DECIMAL_DIG :: 17;
+    // On these architectures, [fma], fmaf( ), and fmal( ) are generally about as fast as (or faster
+    // than) separate multiply and add of the same operands.
+    FP_FAST_FMA :: 1;
+    FP_FAST_FMAF :: 1;
+    FP_FAST_FMAL :: 1;
+    FE_INEXACT :: 0x0010;
+    FE_UNDERFLOW :: 0x0008;
+    FE_OVERFLOW :: 0x0004;
+    FE_DIVBYZERO :: 0x0002;
+    // `FE_FLUSHTOZERO` An ARM-specific flag that is raised when a denormal is flushed to zero. This is
+    // also called the "input denormal exception"
+    FE_FLUSHTOZERO :: 0x0080;
+    FE_ALL_EXCEPT :: 0x009f;
+    FE_TONEAREST :: 0x00000000;
+    FE_DOWNWARD :: 0x00800000;
+    FE_UPWARD :: 0x00400000;
+    FE_TOWARDZERO :: 0x00C00000;
+    wcstold :: (unknown0: *s32, unknown1: **s32) -> float64 #c_call #foreign libc;
+    glob :: (unknown0: *u8, unknown1: s32, unknown2: (unknown0: *u8, unknown1: s32) -> s32 #c_call, unknown3: *glob_t) -> s32 #c_call #foreign libc;
+    glob_b :: (unknown0: *u8, unknown1: s32, unknown2: Block, unknown3: *glob_t) -> s32 #c_call #foreign libc;
+    fts_children :: (unknown0: *FTS, unknown1: s32) -> *FTSENT #c_call #foreign libc;
+    fts_close :: (unknown0: *FTS) -> s32 #c_call #foreign libc;
+    fts_open :: (unknown0: **u8, unknown1: s32, unknown2: (unknown0: **FTSENT, unknown1: **FTSENT) -> s32 #c_call) -> *FTS #c_call #foreign libc;
+    fts_open_b :: (unknown0: **u8, unknown1: s32, unknown2: Block) -> *FTS #c_call #foreign libc;
+    fts_read :: (unknown0: *FTS) -> *FTSENT #c_call #foreign libc;
+    fts_set :: (unknown0: *FTS, unknown1: *FTSENT, unknown2: s32) -> s32 #c_call #foreign libc;
+    __fpclassifyl :: (unknown0: float64) -> s32 #c_call #foreign libc;
+    __inline_isfinitel :: (unknown0: float64) -> s32 #c_call #foreign libc;
+    __inline_isinfl :: (unknown0: float64) -> s32 #c_call #foreign libc;
+    __inline_isnanl :: (unknown0: float64) -> s32 #c_call #foreign libc;
+    __inline_isnormall :: (unknown0: float64) -> s32 #c_call #foreign libc;
+    __inline_signbitl :: (unknown0: float64) -> s32 #c_call #foreign libc;
+    acosl :: (unknown0: float64) -> float64 #c_call #foreign libc;
+    asinl :: (unknown0: float64) -> float64 #c_call #foreign libc;
+    atanl :: (unknown0: float64) -> float64 #c_call #foreign libc;
+    atan2l :: (unknown0: float64, unknown1: float64) -> float64 #c_call #foreign libc;
+    cosl :: (unknown0: float64) -> float64 #c_call #foreign libc;
+    sinl :: (unknown0: float64) -> float64 #c_call #foreign libc;
+    tanl :: (unknown0: float64) -> float64 #c_call #foreign libc;
+    acoshl :: (unknown0: float64) -> float64 #c_call #foreign libc;
+    asinhl :: (unknown0: float64) -> float64 #c_call #foreign libc;
+    atanhl :: (unknown0: float64) -> float64 #c_call #foreign libc;
+    coshl :: (unknown0: float64) -> float64 #c_call #foreign libc;
+    sinhl :: (unknown0: float64) -> float64 #c_call #foreign libc;
+    tanhl :: (unknown0: float64) -> float64 #c_call #foreign libc;
+    expl :: (unknown0: float64) -> float64 #c_call #foreign libc;
+    exp2l :: (unknown0: float64) -> float64 #c_call #foreign libc;
+    expm1l :: (unknown0: float64) -> float64 #c_call #foreign libc;
+    logl :: (unknown0: float64) -> float64 #c_call #foreign libc;
+    log10l :: (unknown0: float64) -> float64 #c_call #foreign libc;
+    log2l :: (unknown0: float64) -> float64 #c_call #foreign libc;
+    log1pl :: (unknown0: float64) -> float64 #c_call #foreign libc;
+    logbl :: (unknown0: float64) -> float64 #c_call #foreign libc;
+    modfl :: (unknown0: float64, unknown1: *float64) -> float64 #c_call #foreign libc;
+    ldexpl :: (unknown0: float64, unknown1: s32) -> float64 #c_call #foreign libc;
+    frexpl :: (unknown0: float64, unknown1: *s32) -> float64 #c_call #foreign libc;
+    ilogbl :: (unknown0: float64) -> s32 #c_call #foreign libc;
+    scalbnl :: (unknown0: float64, unknown1: s32) -> float64 #c_call #foreign libc;
+    scalblnl :: (unknown0: float64, unknown1: s64) -> float64 #c_call #foreign libc;
+    fabsl :: (unknown0: float64) -> float64 #c_call #foreign libc;
+    cbrtl :: (unknown0: float64) -> float64 #c_call #foreign libc;
+    hypotl :: (unknown0: float64, unknown1: float64) -> float64 #c_call #foreign libc;
+    powl :: (unknown0: float64, unknown1: float64) -> float64 #c_call #foreign libc;
+    sqrtl :: (unknown0: float64) -> float64 #c_call #foreign libc;
+    erfl :: (unknown0: float64) -> float64 #c_call #foreign libc;
+    erfcl :: (unknown0: float64) -> float64 #c_call #foreign libc;
+    lgammal :: (unknown0: float64) -> float64 #c_call #foreign libc;
+    tgammal :: (unknown0: float64) -> float64 #c_call #foreign libc;
+    ceill :: (unknown0: float64) -> float64 #c_call #foreign libc;
+    floorl :: (unknown0: float64) -> float64 #c_call #foreign libc;
+    nearbyintl :: (unknown0: float64) -> float64 #c_call #foreign libc;
+    rintl :: (unknown0: float64) -> float64 #c_call #foreign libc;
+    lrintl :: (unknown0: float64) -> s64 #c_call #foreign libc;
+    roundl :: (unknown0: float64) -> float64 #c_call #foreign libc;
+    lroundl :: (unknown0: float64) -> s64 #c_call #foreign libc;
+    llrintl :: (unknown0: float64) -> s64 #c_call #foreign libc;
+    llroundl :: (unknown0: float64) -> s64 #c_call #foreign libc;
+    truncl :: (unknown0: float64) -> float64 #c_call #foreign libc;
+    fmodl :: (unknown0: float64, unknown1: float64) -> float64 #c_call #foreign libc;
+    remainderl :: (unknown0: float64, unknown1: float64) -> float64 #c_call #foreign libc;
+    remquol :: (unknown0: float64, unknown1: float64, unknown2: *s32) -> float64 #c_call #foreign libc;
+    copysignl :: (unknown0: float64, unknown1: float64) -> float64 #c_call #foreign libc;
+    nanl :: (unknown0: *u8) -> float64 #c_call #foreign libc;
+    nextafterl :: (unknown0: float64, unknown1: float64) -> float64 #c_call #foreign libc;
+    nexttoward :: (unknown0: float64, unknown1: float64) -> float64 #c_call #foreign libc;
+    nexttowardf :: (unknown0: float32, unknown1: float64) -> float32 #c_call #foreign libc;
+    nexttowardl :: (unknown0: float64, unknown1: float64) -> float64 #c_call #foreign libc;
+    fdiml :: (unknown0: float64, unknown1: float64) -> float64 #c_call #foreign libc;
+    fmaxl :: (unknown0: float64, unknown1: float64) -> float64 #c_call #foreign libc;
+    fminl :: (unknown0: float64, unknown1: float64) -> float64 #c_call #foreign libc;
+    fmal :: (unknown0: float64, unknown1: float64, unknown2: float64) -> float64 #c_call #foreign libc;
+    signgam: s32 #elsewhere libc;
+
+    fenv_t :: struct {
+        __fpsr: u64 #align 8;
+        __fpcr: u64;
+    }
+
+    fexcept_t :: u16;
+
+    // Masks for values that may be controlled in the FPCR. Modifying any other bits invokes undefined
+    // behavior.
+    __fpcr :: enum_flags u32 {
+        trap_invalid :: cast(u32) (256);
+        __fpcr_trap_invalid :: trap_invalid;
+        trap_divbyzero :: cast(u32) (512);
+        __fpcr_trap_divbyzero :: trap_divbyzero;
+        trap_overflow :: cast(u32) (1024);
+        __fpcr_trap_overflow :: trap_overflow;
+        trap_underflow :: cast(u32) (2048);
+        __fpcr_trap_underflow :: trap_underflow;
+        trap_inexact :: cast(u32) (4096);
+        __fpcr_trap_inexact :: trap_inexact;
+        trap_denormal :: cast(u32) (32768);
+        __fpcr_trap_denormal :: trap_denormal;
+        flush_to_zero :: cast(u32) (16777216);
+        __fpcr_flush_to_zero :: flush_to_zero;
+    }
+
+    // Mask for the QC bit of the FPSR
+    anon_enum_text :: enum u32 {
+        fpsr_saturation :: cast(u32) (134217728);
+        __fpsr_saturation :: fpsr_saturation;
+    }
+
+    // `FE_DFL_DISABLE_DENORMS_ENV`
+    //
+    // A pointer to a [fenv_t] object with the default floating-point state modified to set the FZ
+    // (flush to zero) bit in the FPCR. When using this environment denormals encountered by
+    // floating-point calculations will be treated as zero. Denormal results of floating-point
+    // operations will also be treated as zero. This calculation mode is not IEEE-754 compliant, but it
+    // may prevent lengthy stalls that occur in code that encounters denormals. It is suggested that you
+    // do not use this mode unless you have established that denormals are the source of measurable
+    // performance problems.
+    //
+    // Note that the math library, and other system libraries, are not guaranteed to do the right thing
+    // if called in this mode. Edge cases may be incorrect. Use at your own risk.
+    _FE_DFL_DISABLE_DENORMS_ENV: fenv_t #elsewhere libc;
+    wcstold_l :: (unknown0: *s32, unknown1: **s32, unknown2: locale_t) -> float64 #c_call #foreign libc;
+    ftw :: (unknown0: *u8, unknown1: (unknown0: *u8, unknown1: *stat_t, unknown2: s32) -> s32 #c_call, unknown2: s32) -> s32 #c_call #foreign libc;
+    nftw :: (unknown0: *u8, unknown1: (unknown0: *u8, unknown1: *stat_t, unknown2: s32, unknown3: *FTW) -> s32 #c_call, unknown2: s32, unknown3: s32) -> s32 #c_call #foreign libc;
 }
 
 FLT_DIG :: 6;
 DBL_DIG :: 15;
-
-#if CPU == .X64 {
-    LDBL_DIG :: 18;
-} else {
-    LDBL_DIG :: 15;
-}
-
 FLT_MIN_EXP :: -125;
 DBL_MIN_EXP :: -1021;
-
-#if CPU == .X64 {
-    LDBL_MIN_EXP :: -16381;
-} else {
-    LDBL_MIN_EXP :: -1021;
-}
-
 FLT_MIN_10_EXP :: -37;
 DBL_MIN_10_EXP :: -307;
-
-#if CPU == .X64 {
-    LDBL_MIN_10_EXP :: -4931;
-} else {
-    LDBL_MIN_10_EXP :: -307;
-}
-
 FLT_MAX_EXP :: 128;
 DBL_MAX_EXP :: 1024;
-
-#if CPU == .X64 {
-    LDBL_MAX_EXP :: 16384;
-} else {
-    LDBL_MAX_EXP :: 1024;
-}
-
 FLT_MAX_10_EXP :: 38;
 DBL_MAX_10_EXP :: 308;
-
-#if CPU == .X64 {
-    LDBL_MAX_10_EXP :: 4932;
-} else {
-    LDBL_MAX_10_EXP :: 308;
-}
-
 FLT_MAX :: cast(float32) (3.4028234663852886e+38);
 DBL_MAX :: cast(float64) (1.7976931348623157e+308);
-
-#if !(CPU == .X64) {
-    LDBL_MAX :: cast(float64) (1.7976931348623157e+308);
-}
-
 FLT_EPSILON :: cast(float32) (1.1920928955078125e-07);
 DBL_EPSILON :: cast(float64) (2.220446049250313e-16);
-
-#if !(CPU == .X64) {
-    LDBL_EPSILON :: cast(float64) (2.220446049250313e-16);
-}
-
 FLT_MIN :: cast(float32) (1.1754943508222875e-38);
 DBL_MIN :: cast(float64) (2.2250738585072014e-308);
-
-#if CPU == .X64 {
-    DECIMAL_DIG :: 21;
-} else {
-    LDBL_MIN :: cast(float64) (2.2250738585072014e-308);
-    DECIMAL_DIG :: 17;
-}
-
 FLT_HAS_SUBNORM :: 1;
 DBL_HAS_SUBNORM :: 1;
 LDBL_HAS_SUBNORM :: 1;
 FLT_TRUE_MIN :: cast(float32) (1.401298464324817e-45);
 DBL_TRUE_MIN :: cast(float64) (5.0e-324);
-
-#if !(CPU == .X64) {
-    LDBL_TRUE_MIN :: cast(float64) (5.0e-324);
-}
-
 FLT_DECIMAL_DIG :: 9;
 DBL_DECIMAL_DIG :: 17;
-
-#if CPU == .X64 {
-    LDBL_DECIMAL_DIG :: 21;
-} else {
-    LDBL_DECIMAL_DIG :: 17;
-}
-
 NAN :: 0h7FC00000;
 INFINITY :: 0h7F800000;
 // Taxonomy of floating point data types
@@ -373,15 +534,6 @@ FP_ZERO :: 3;
 FP_NORMAL :: 4;
 FP_SUBNORMAL :: 5;
 FP_SUPERNORMAL :: 6; // legacy PowerPC support; this is otherwise unused
-
-#if !(CPU == .X64) {
-    // On these architectures, [fma], fmaf( ), and fmal( ) are generally about as fast as (or faster
-    // than) separate multiply and add of the same operands.
-    FP_FAST_FMA :: 1;
-    FP_FAST_FMAF :: 1;
-    FP_FAST_FMAL :: 1;
-}
-
 // The values returned by `ilogb` for 0 and NaN respectively.
 FP_ILOGB0 :: -2147483647 - 1;
 FP_ILOGBNAN :: -2147483647 - 1;
@@ -410,42 +562,7 @@ OVERFLOW :: 3;
 UNDERFLOW :: 4;
 TLOSS :: 5;
 PLOSS :: 6;
-
-#if CPU == .X64 {
-    FE_INEXACT :: 0x0020;
-    FE_UNDERFLOW :: 0x0010;
-    FE_OVERFLOW :: 0x0008;
-    FE_DIVBYZERO :: 0x0004;
-} else {
-    FE_INEXACT :: 0x0010;
-    FE_UNDERFLOW :: 0x0008;
-    FE_OVERFLOW :: 0x0004;
-    FE_DIVBYZERO :: 0x0002;
-}
-
 FE_INVALID :: 0x0001;
-
-#if CPU == .X64 {
-    // `FE_DENORMALOPERAND` An Intel-specific flag that is raised when an operand to a floating-point
-    // arithmetic operation is denormal, or a single- or double-precision denormal value is loaded on
-    // the x87 stack. This flag is not raised by SSE arithmetic when the DAZ control bit is set.
-    FE_DENORMALOPERAND :: 0x0002;
-    FE_ALL_EXCEPT :: 0x003f;
-    FE_TONEAREST :: 0x0000;
-    FE_DOWNWARD :: 0x0400;
-    FE_UPWARD :: 0x0800;
-    FE_TOWARDZERO :: 0x0c00;
-} else {
-    // `FE_FLUSHTOZERO` An ARM-specific flag that is raised when a denormal is flushed to zero. This is
-    // also called the "input denormal exception"
-    FE_FLUSHTOZERO :: 0x0080;
-    FE_ALL_EXCEPT :: 0x009f;
-    FE_TONEAREST :: 0x00000000;
-    FE_UPWARD :: 0x00400000;
-    FE_DOWNWARD :: 0x00800000;
-    FE_TOWARDZERO :: 0x00C00000;
-}
-
 // GNU-like getopt_long()/getopt_long_only() with 4.4BSD optreset extension. [getopt] is declared
 // here too for GNU programs.
 no_argument :: 0x0;
@@ -689,11 +806,6 @@ wscanf :: (unknown0: *s32, varargs_0: ..Any) -> s32 #c_call #foreign libc;
 wcswidth :: (unknown0: *s32, __n: u64) -> s32 #c_call #foreign libc;
 wcwidth :: (unknown0: s32) -> s32 #c_call #foreign libc;
 wcstof :: (unknown0: *s32, unknown1: **s32) -> float32 #c_call #foreign libc;
-
-#if !(CPU == .X64) {
-    wcstold :: (unknown0: *s32, unknown1: **s32) -> float64 #c_call #foreign libc;
-}
-
 wcstoll :: (unknown0: *s32, unknown1: **s32, unknown2: s32) -> s64 #c_call #foreign libc;
 wcstoull :: (unknown0: *s32, unknown1: **s32, unknown2: s32) -> u64 #c_call #foreign libc;
 mbsnrtowcs :: (unknown0: *s32, unknown1: **u8, unknown2: u64, __len: u64, unknown4: *mbstate_t) -> u64 #c_call #foreign libc;
@@ -729,14 +841,6 @@ glob_t :: struct {
     gl_opendir: (unknown0: *u8) -> *void #c_call;
     gl_lstat: (unknown0: *u8, unknown1: *stat_t) -> s32 #c_call;
     gl_stat: (unknown0: *u8, unknown1: *stat_t) -> s32 #c_call;
-}
-
-#if CPU == .X64 {
-    glob :: (unknown0: *u8, unknown1: s32, unknown2: (unknown0: *u8, unknown1: s32) -> s32 #c_call, unknown3: *glob_t) -> s32 #c_call #foreign libc "glob$INODE64";
-    glob_b :: (unknown0: *u8, unknown1: s32, unknown2: Block, unknown3: *glob_t) -> s32 #c_call #foreign libc "glob_b$INODE64";
-} else {
-    glob :: (unknown0: *u8, unknown1: s32, unknown2: (unknown0: *u8, unknown1: s32) -> s32 #c_call, unknown3: *glob_t) -> s32 #c_call #foreign libc;
-    glob_b :: (unknown0: *u8, unknown1: s32, unknown2: Block, unknown3: *glob_t) -> s32 #c_call #foreign libc;
 }
 
 globfree :: (unknown0: *glob_t) -> void #c_call #foreign libc;
@@ -815,23 +919,6 @@ _ftsent :: struct {
 }
 
 FTSENT :: _ftsent;
-
-#if CPU == .X64 {
-    fts_children :: (unknown0: *FTS, unknown1: s32) -> *FTSENT #c_call #foreign libc "fts_children$INODE64";
-    fts_close :: (unknown0: *FTS) -> s32 #c_call #foreign libc "fts_close$INODE64";
-    fts_open :: (unknown0: **u8, unknown1: s32, unknown2: (unknown0: **FTSENT, unknown1: **FTSENT) -> s32 #c_call) -> *FTS #c_call #foreign libc "fts_open$INODE64";
-    fts_open_b :: (unknown0: **u8, unknown1: s32, unknown2: Block) -> *FTS #c_call #foreign libc "fts_open_b$INODE64";
-    fts_read :: (unknown0: *FTS) -> *FTSENT #c_call #foreign libc "fts_read$INODE64";
-    fts_set :: (unknown0: *FTS, unknown1: *FTSENT, unknown2: s32) -> s32 #c_call #foreign libc "fts_set$INODE64";
-} else {
-    fts_children :: (unknown0: *FTS, unknown1: s32) -> *FTSENT #c_call #foreign libc;
-    fts_close :: (unknown0: *FTS) -> s32 #c_call #foreign libc;
-    fts_open :: (unknown0: **u8, unknown1: s32, unknown2: (unknown0: **FTSENT, unknown1: **FTSENT) -> s32 #c_call) -> *FTS #c_call #foreign libc;
-    fts_open_b :: (unknown0: **u8, unknown1: s32, unknown2: Block) -> *FTS #c_call #foreign libc;
-    fts_read :: (unknown0: *FTS) -> *FTSENT #c_call #foreign libc;
-    fts_set :: (unknown0: *FTS, unknown1: *FTSENT, unknown2: s32) -> s32 #c_call #foreign libc;
-}
-
 nl_langinfo :: (unknown0: nl_item) -> *u8 #c_call #foreign libc;
 __iconv_bool :: bool;
 __tag_iconv_t :: struct {} // Native incomplete type; pointers only.
@@ -882,436 +969,118 @@ double_t :: float64;
 __math_errhandling :: () -> s32 #c_call #foreign libc;
 __fpclassifyf :: (unknown0: float32) -> s32 #c_call #foreign libc;
 __fpclassifyd :: (unknown0: float64) -> s32 #c_call #foreign libc;
-
-#if !(CPU == .X64) {
-    __fpclassifyl :: (unknown0: float64) -> s32 #c_call #foreign libc;
-}
-
 __inline_isfinitef :: (unknown0: float32) -> s32 #c_call #foreign libc;
 __inline_isfinited :: (unknown0: float64) -> s32 #c_call #foreign libc;
-
-#if !(CPU == .X64) {
-    __inline_isfinitel :: (unknown0: float64) -> s32 #c_call #foreign libc;
-}
-
 __inline_isinff :: (unknown0: float32) -> s32 #c_call #foreign libc;
 __inline_isinfd :: (unknown0: float64) -> s32 #c_call #foreign libc;
-
-#if !(CPU == .X64) {
-    __inline_isinfl :: (unknown0: float64) -> s32 #c_call #foreign libc;
-}
-
 __inline_isnanf :: (unknown0: float32) -> s32 #c_call #foreign libc;
 __inline_isnand :: (unknown0: float64) -> s32 #c_call #foreign libc;
-
-#if !(CPU == .X64) {
-    __inline_isnanl :: (unknown0: float64) -> s32 #c_call #foreign libc;
-}
-
 __inline_isnormalf :: (unknown0: float32) -> s32 #c_call #foreign libc;
 __inline_isnormald :: (unknown0: float64) -> s32 #c_call #foreign libc;
-
-#if !(CPU == .X64) {
-    __inline_isnormall :: (unknown0: float64) -> s32 #c_call #foreign libc;
-}
-
 __inline_signbitf :: (unknown0: float32) -> s32 #c_call #foreign libc;
 __inline_signbitd :: (unknown0: float64) -> s32 #c_call #foreign libc;
-
-#if !(CPU == .X64) {
-    __inline_signbitl :: (unknown0: float64) -> s32 #c_call #foreign libc;
-}
-
 // Math Functions
 acosf :: (unknown0: float32) -> float32 #c_call #foreign libc;
-
-#if !(CPU == .X64) {
-    acosl :: (unknown0: float64) -> float64 #c_call #foreign libc;
-}
-
 asinf :: (unknown0: float32) -> float32 #c_call #foreign libc;
-
-#if !(CPU == .X64) {
-    asinl :: (unknown0: float64) -> float64 #c_call #foreign libc;
-}
-
 atanf :: (unknown0: float32) -> float32 #c_call #foreign libc;
-
-#if !(CPU == .X64) {
-    atanl :: (unknown0: float64) -> float64 #c_call #foreign libc;
-}
-
 atan2f :: (unknown0: float32, unknown1: float32) -> float32 #c_call #foreign libc;
-
-#if !(CPU == .X64) {
-    atan2l :: (unknown0: float64, unknown1: float64) -> float64 #c_call #foreign libc;
-}
-
 cosf :: (unknown0: float32) -> float32 #c_call #foreign libc;
-
-#if !(CPU == .X64) {
-    cosl :: (unknown0: float64) -> float64 #c_call #foreign libc;
-}
-
 sinf :: (unknown0: float32) -> float32 #c_call #foreign libc;
-
-#if !(CPU == .X64) {
-    sinl :: (unknown0: float64) -> float64 #c_call #foreign libc;
-}
-
 tanf :: (unknown0: float32) -> float32 #c_call #foreign libc;
-
-#if !(CPU == .X64) {
-    tanl :: (unknown0: float64) -> float64 #c_call #foreign libc;
-}
-
 acoshf :: (unknown0: float32) -> float32 #c_call #foreign libc;
 acosh :: (unknown0: float64) -> float64 #c_call #foreign libc;
-
-#if !(CPU == .X64) {
-    acoshl :: (unknown0: float64) -> float64 #c_call #foreign libc;
-}
-
 asinhf :: (unknown0: float32) -> float32 #c_call #foreign libc;
 asinh :: (unknown0: float64) -> float64 #c_call #foreign libc;
-
-#if !(CPU == .X64) {
-    asinhl :: (unknown0: float64) -> float64 #c_call #foreign libc;
-}
-
 atanhf :: (unknown0: float32) -> float32 #c_call #foreign libc;
 atanh :: (unknown0: float64) -> float64 #c_call #foreign libc;
-
-#if !(CPU == .X64) {
-    atanhl :: (unknown0: float64) -> float64 #c_call #foreign libc;
-}
-
 coshf :: (unknown0: float32) -> float32 #c_call #foreign libc;
 cosh :: (unknown0: float64) -> float64 #c_call #foreign libc;
-
-#if !(CPU == .X64) {
-    coshl :: (unknown0: float64) -> float64 #c_call #foreign libc;
-}
-
 sinhf :: (unknown0: float32) -> float32 #c_call #foreign libc;
 sinh :: (unknown0: float64) -> float64 #c_call #foreign libc;
-
-#if !(CPU == .X64) {
-    sinhl :: (unknown0: float64) -> float64 #c_call #foreign libc;
-}
-
 tanhf :: (unknown0: float32) -> float32 #c_call #foreign libc;
 tanh :: (unknown0: float64) -> float64 #c_call #foreign libc;
-
-#if !(CPU == .X64) {
-    tanhl :: (unknown0: float64) -> float64 #c_call #foreign libc;
-}
-
 expf :: (unknown0: float32) -> float32 #c_call #foreign libc;
-
-#if !(CPU == .X64) {
-    expl :: (unknown0: float64) -> float64 #c_call #foreign libc;
-}
-
 exp2f :: (unknown0: float32) -> float32 #c_call #foreign libc;
 exp2 :: (unknown0: float64) -> float64 #c_call #foreign libc;
-
-#if !(CPU == .X64) {
-    exp2l :: (unknown0: float64) -> float64 #c_call #foreign libc;
-}
-
 expm1f :: (unknown0: float32) -> float32 #c_call #foreign libc;
 expm1 :: (unknown0: float64) -> float64 #c_call #foreign libc;
-
-#if !(CPU == .X64) {
-    expm1l :: (unknown0: float64) -> float64 #c_call #foreign libc;
-}
-
 logf :: (unknown0: float32) -> float32 #c_call #foreign libc;
-
-#if !(CPU == .X64) {
-    logl :: (unknown0: float64) -> float64 #c_call #foreign libc;
-}
-
 log10f :: (unknown0: float32) -> float32 #c_call #foreign libc;
 log10 :: (unknown0: float64) -> float64 #c_call #foreign libc;
-
-#if !(CPU == .X64) {
-    log10l :: (unknown0: float64) -> float64 #c_call #foreign libc;
-}
-
 log2f :: (unknown0: float32) -> float32 #c_call #foreign libc;
 log2 :: (unknown0: float64) -> float64 #c_call #foreign libc;
-
-#if !(CPU == .X64) {
-    log2l :: (unknown0: float64) -> float64 #c_call #foreign libc;
-}
-
 log1pf :: (unknown0: float32) -> float32 #c_call #foreign libc;
 log1p :: (unknown0: float64) -> float64 #c_call #foreign libc;
-
-#if !(CPU == .X64) {
-    log1pl :: (unknown0: float64) -> float64 #c_call #foreign libc;
-}
-
 logbf :: (unknown0: float32) -> float32 #c_call #foreign libc;
 logb :: (unknown0: float64) -> float64 #c_call #foreign libc;
-
-#if !(CPU == .X64) {
-    logbl :: (unknown0: float64) -> float64 #c_call #foreign libc;
-}
-
 modff :: (unknown0: float32, unknown1: *float32) -> float32 #c_call #foreign libc;
 modf :: (unknown0: float64, unknown1: *float64) -> float64 #c_call #foreign libc;
-
-#if !(CPU == .X64) {
-    modfl :: (unknown0: float64, unknown1: *float64) -> float64 #c_call #foreign libc;
-}
-
 ldexpf :: (unknown0: float32, unknown1: s32) -> float32 #c_call #foreign libc;
-
-#if !(CPU == .X64) {
-    ldexpl :: (unknown0: float64, unknown1: s32) -> float64 #c_call #foreign libc;
-}
-
 frexpf :: (unknown0: float32, unknown1: *s32) -> float32 #c_call #foreign libc;
 frexp :: (unknown0: float64, unknown1: *s32) -> float64 #c_call #foreign libc;
-
-#if !(CPU == .X64) {
-    frexpl :: (unknown0: float64, unknown1: *s32) -> float64 #c_call #foreign libc;
-}
-
 ilogbf :: (unknown0: float32) -> s32 #c_call #foreign libc;
 ilogb :: (unknown0: float64) -> s32 #c_call #foreign libc;
-
-#if !(CPU == .X64) {
-    ilogbl :: (unknown0: float64) -> s32 #c_call #foreign libc;
-}
-
 scalbnf :: (unknown0: float32, unknown1: s32) -> float32 #c_call #foreign libc;
 scalbn :: (unknown0: float64, unknown1: s32) -> float64 #c_call #foreign libc;
-
-#if !(CPU == .X64) {
-    scalbnl :: (unknown0: float64, unknown1: s32) -> float64 #c_call #foreign libc;
-}
-
 scalblnf :: (unknown0: float32, unknown1: s64) -> float32 #c_call #foreign libc;
 scalbln :: (unknown0: float64, unknown1: s64) -> float64 #c_call #foreign libc;
-
-#if !(CPU == .X64) {
-    scalblnl :: (unknown0: float64, unknown1: s64) -> float64 #c_call #foreign libc;
-}
-
 fabsf :: (unknown0: float32) -> float32 #c_call #foreign libc;
 fabs :: (unknown0: float64) -> float64 #c_call #foreign libc;
-
-#if !(CPU == .X64) {
-    fabsl :: (unknown0: float64) -> float64 #c_call #foreign libc;
-}
-
 cbrtf :: (unknown0: float32) -> float32 #c_call #foreign libc;
 cbrt :: (unknown0: float64) -> float64 #c_call #foreign libc;
-
-#if !(CPU == .X64) {
-    cbrtl :: (unknown0: float64) -> float64 #c_call #foreign libc;
-}
-
 hypotf :: (unknown0: float32, unknown1: float32) -> float32 #c_call #foreign libc;
 hypot :: (unknown0: float64, unknown1: float64) -> float64 #c_call #foreign libc;
-
-#if !(CPU == .X64) {
-    hypotl :: (unknown0: float64, unknown1: float64) -> float64 #c_call #foreign libc;
-}
-
 powf :: (unknown0: float32, unknown1: float32) -> float32 #c_call #foreign libc;
-
-#if !(CPU == .X64) {
-    powl :: (unknown0: float64, unknown1: float64) -> float64 #c_call #foreign libc;
-}
-
 sqrtf :: (unknown0: float32) -> float32 #c_call #foreign libc;
-
-#if !(CPU == .X64) {
-    sqrtl :: (unknown0: float64) -> float64 #c_call #foreign libc;
-}
-
 erff :: (unknown0: float32) -> float32 #c_call #foreign libc;
 erf :: (unknown0: float64) -> float64 #c_call #foreign libc;
-
-#if !(CPU == .X64) {
-    erfl :: (unknown0: float64) -> float64 #c_call #foreign libc;
-}
-
 erfcf :: (unknown0: float32) -> float32 #c_call #foreign libc;
 erfc :: (unknown0: float64) -> float64 #c_call #foreign libc;
-
-#if !(CPU == .X64) {
-    erfcl :: (unknown0: float64) -> float64 #c_call #foreign libc;
-}
-
 // lgammaf, lgamma, and lgammal are not thread-safe. The thread-safe variants `lgammaf_r`,
 // `lgamma_r`, and `lgammal_r` are made available if you define the _REENTRANT symbol before
 // including <math.h>
 lgammaf :: (unknown0: float32) -> float32 #c_call #foreign libc;
 lgamma :: (unknown0: float64) -> float64 #c_call #foreign libc;
-
-#if !(CPU == .X64) {
-    lgammal :: (unknown0: float64) -> float64 #c_call #foreign libc;
-}
-
 tgammaf :: (unknown0: float32) -> float32 #c_call #foreign libc;
 tgamma :: (unknown0: float64) -> float64 #c_call #foreign libc;
-
-#if !(CPU == .X64) {
-    tgammal :: (unknown0: float64) -> float64 #c_call #foreign libc;
-}
-
 ceilf :: (unknown0: float32) -> float32 #c_call #foreign libc;
-
-#if !(CPU == .X64) {
-    ceill :: (unknown0: float64) -> float64 #c_call #foreign libc;
-}
-
 floorf :: (unknown0: float32) -> float32 #c_call #foreign libc;
-
-#if !(CPU == .X64) {
-    floorl :: (unknown0: float64) -> float64 #c_call #foreign libc;
-}
-
 nearbyintf :: (unknown0: float32) -> float32 #c_call #foreign libc;
 nearbyint :: (unknown0: float64) -> float64 #c_call #foreign libc;
-
-#if !(CPU == .X64) {
-    nearbyintl :: (unknown0: float64) -> float64 #c_call #foreign libc;
-}
-
 rintf :: (unknown0: float32) -> float32 #c_call #foreign libc;
 rint :: (unknown0: float64) -> float64 #c_call #foreign libc;
-
-#if !(CPU == .X64) {
-    rintl :: (unknown0: float64) -> float64 #c_call #foreign libc;
-}
-
 lrintf :: (unknown0: float32) -> s64 #c_call #foreign libc;
 lrint :: (unknown0: float64) -> s64 #c_call #foreign libc;
-
-#if !(CPU == .X64) {
-    lrintl :: (unknown0: float64) -> s64 #c_call #foreign libc;
-}
-
 roundf :: (unknown0: float32) -> float32 #c_call #foreign libc;
 round :: (unknown0: float64) -> float64 #c_call #foreign libc;
-
-#if !(CPU == .X64) {
-    roundl :: (unknown0: float64) -> float64 #c_call #foreign libc;
-}
-
 lroundf :: (unknown0: float32) -> s64 #c_call #foreign libc;
 lround :: (unknown0: float64) -> s64 #c_call #foreign libc;
-
-#if !(CPU == .X64) {
-    lroundl :: (unknown0: float64) -> s64 #c_call #foreign libc;
-}
-
 llrintf :: (unknown0: float32) -> s64 #c_call #foreign libc;
 llrint :: (unknown0: float64) -> s64 #c_call #foreign libc;
-
-#if !(CPU == .X64) {
-    llrintl :: (unknown0: float64) -> s64 #c_call #foreign libc;
-}
-
 llroundf :: (unknown0: float32) -> s64 #c_call #foreign libc;
 llround :: (unknown0: float64) -> s64 #c_call #foreign libc;
-
-#if !(CPU == .X64) {
-    llroundl :: (unknown0: float64) -> s64 #c_call #foreign libc;
-}
-
 truncf :: (unknown0: float32) -> float32 #c_call #foreign libc;
 trunc :: (unknown0: float64) -> float64 #c_call #foreign libc;
-
-#if !(CPU == .X64) {
-    truncl :: (unknown0: float64) -> float64 #c_call #foreign libc;
-}
-
 fmodf :: (unknown0: float32, unknown1: float32) -> float32 #c_call #foreign libc;
 fmod :: (unknown0: float64, unknown1: float64) -> float64 #c_call #foreign libc;
-
-#if !(CPU == .X64) {
-    fmodl :: (unknown0: float64, unknown1: float64) -> float64 #c_call #foreign libc;
-}
-
 remainderf :: (unknown0: float32, unknown1: float32) -> float32 #c_call #foreign libc;
 remainder :: (unknown0: float64, unknown1: float64) -> float64 #c_call #foreign libc;
-
-#if !(CPU == .X64) {
-    remainderl :: (unknown0: float64, unknown1: float64) -> float64 #c_call #foreign libc;
-}
-
 remquof :: (unknown0: float32, unknown1: float32, unknown2: *s32) -> float32 #c_call #foreign libc;
 remquo :: (unknown0: float64, unknown1: float64, unknown2: *s32) -> float64 #c_call #foreign libc;
-
-#if !(CPU == .X64) {
-    remquol :: (unknown0: float64, unknown1: float64, unknown2: *s32) -> float64 #c_call #foreign libc;
-}
-
 copysignf :: (unknown0: float32, unknown1: float32) -> float32 #c_call #foreign libc;
 copysign :: (unknown0: float64, unknown1: float64) -> float64 #c_call #foreign libc;
-
-#if !(CPU == .X64) {
-    copysignl :: (unknown0: float64, unknown1: float64) -> float64 #c_call #foreign libc;
-}
-
 nanf :: (unknown0: *u8) -> float32 #c_call #foreign libc;
 nan :: (unknown0: *u8) -> float64 #c_call #foreign libc;
-
-#if !(CPU == .X64) {
-    nanl :: (unknown0: *u8) -> float64 #c_call #foreign libc;
-}
-
 nextafterf :: (unknown0: float32, unknown1: float32) -> float32 #c_call #foreign libc;
 nextafter :: (unknown0: float64, unknown1: float64) -> float64 #c_call #foreign libc;
-
-#if !(CPU == .X64) {
-    nextafterl :: (unknown0: float64, unknown1: float64) -> float64 #c_call #foreign libc;
-    nexttoward :: (unknown0: float64, unknown1: float64) -> float64 #c_call #foreign libc;
-    nexttowardf :: (unknown0: float32, unknown1: float64) -> float32 #c_call #foreign libc;
-    nexttowardl :: (unknown0: float64, unknown1: float64) -> float64 #c_call #foreign libc;
-}
-
 fdimf :: (unknown0: float32, unknown1: float32) -> float32 #c_call #foreign libc;
 fdim :: (unknown0: float64, unknown1: float64) -> float64 #c_call #foreign libc;
-
-#if !(CPU == .X64) {
-    fdiml :: (unknown0: float64, unknown1: float64) -> float64 #c_call #foreign libc;
-}
-
 fmaxf :: (unknown0: float32, unknown1: float32) -> float32 #c_call #foreign libc;
 fmax :: (unknown0: float64, unknown1: float64) -> float64 #c_call #foreign libc;
-
-#if !(CPU == .X64) {
-    fmaxl :: (unknown0: float64, unknown1: float64) -> float64 #c_call #foreign libc;
-}
-
 fminf :: (unknown0: float32, unknown1: float32) -> float32 #c_call #foreign libc;
 fmin :: (unknown0: float64, unknown1: float64) -> float64 #c_call #foreign libc;
-
-#if !(CPU == .X64) {
-    fminl :: (unknown0: float64, unknown1: float64) -> float64 #c_call #foreign libc;
-}
-
 fmaf :: (unknown0: float32, unknown1: float32, unknown2: float32) -> float32 #c_call #foreign libc;
 fma :: (unknown0: float64, unknown1: float64, unknown2: float64) -> float64 #c_call #foreign libc;
-
-#if CPU == .X64 {
-    // Deprecated functions; use the INFINITY and NAN macros instead.
-    __inff :: () -> float32 #c_call #foreign libc;
-    __inf :: () -> float64 #c_call #foreign libc;
-    __nan :: () -> float32 #c_call #foreign libc;
-} else {
-    fmal :: (unknown0: float64, unknown1: float64, unknown2: float64) -> float64 #c_call #foreign libc;
-}
-
 // `__exp10(x)` returns 10**x. Edge cases match those of exp( ) and exp2( ).
 __exp10f :: (unknown0: float32) -> float32 #c_call #foreign libc;
 __exp10 :: (unknown0: float64) -> float64 #c_call #foreign libc;
@@ -1369,24 +1138,6 @@ y1 :: (unknown0: float64) -> float64 #c_call #foreign libc;
 yn :: (unknown0: s32, unknown1: float64) -> float64 #c_call #foreign libc;
 scalb :: (unknown0: float64, unknown1: float64) -> float64 #c_call #foreign libc;
 
-#if CPU == .X64 {
-    signgam: s32 #elsewhere libc;
-    // Legacy BSD API; use the C99 `lrint( )` function instead.
-    rinttol :: (unknown0: float64) -> s64 #c_call #foreign libc;
-    // Legacy BSD API; use the C99 `lround( )` function instead.
-    roundtol :: (unknown0: float64) -> s64 #c_call #foreign libc;
-    // Legacy BSD API; use the C99 `remainder( )` function instead.
-    drem :: (unknown0: float64, unknown1: float64) -> float64 #c_call #foreign libc;
-    // Legacy BSD API; use the C99 `isfinite( )` macro instead.
-    finite :: (unknown0: float64) -> s32 #c_call #foreign libc;
-    // Legacy BSD API; use the C99 `tgamma( )` function instead.
-    gamma :: (unknown0: float64) -> float64 #c_call #foreign libc;
-    // Legacy BSD API; use `2*frexp( )` or `scalbn(x, -ilogb(x))` instead.
-    significand :: (unknown0: float64) -> float64 #c_call #foreign libc;
-} else {
-    signgam: s32 #elsewhere libc;
-}
-
 exception :: struct {
     type: s32 #align 8;
     name: *u8;
@@ -1395,86 +1146,7 @@ exception :: struct {
     retval: float64;
 }
 
-#if CPU == .X64 {
-    fenv_t :: struct {
-        __control: u16 #align 4; // x87 control word
-        __status: u16; // x87 status word
-        __mxcsr: u32; // SSE status/control register
-        __reserved: [8] u8; // Reserved for future expansion
-    }
-
-    fexcept_t :: u16;
-} else {
-    fenv_t :: struct {
-        __fpsr: u64 #align 8;
-        __fpcr: u64;
-    }
-
-    fexcept_t :: u16;
-
-    // Masks for values that may be controlled in the FPCR. Modifying any other bits invokes undefined
-    // behavior.
-    __fpcr :: enum_flags u32 {
-        trap_invalid :: cast(u32) (256);
-        __fpcr_trap_invalid :: trap_invalid;
-        trap_divbyzero :: cast(u32) (512);
-        __fpcr_trap_divbyzero :: trap_divbyzero;
-        trap_overflow :: cast(u32) (1024);
-        __fpcr_trap_overflow :: trap_overflow;
-        trap_underflow :: cast(u32) (2048);
-        __fpcr_trap_underflow :: trap_underflow;
-        trap_inexact :: cast(u32) (4096);
-        __fpcr_trap_inexact :: trap_inexact;
-        trap_denormal :: cast(u32) (32768);
-        __fpcr_trap_denormal :: trap_denormal;
-        flush_to_zero :: cast(u32) (16777216);
-        __fpcr_flush_to_zero :: flush_to_zero;
-    }
-
-    // Mask for the QC bit of the FPSR
-    anon_enum_text :: enum u32 {
-        fpsr_saturation :: cast(u32) (134217728);
-        __fpsr_saturation :: fpsr_saturation;
-    }
-}
-
 _FE_DFL_ENV: fenv_t #elsewhere libc;
-
-#if CPU == .X64 {
-    // `FE_DFL_DISABLE_SSE_DENORMS_ENV`
-    //
-    // A pointer to a [fenv_t] object with the default floating-point state modifed to set the DAZ and
-    // FZ bits in the SSE status/control register. When using this environment, denormals encountered by
-    // SSE based calculation (which normally should be all single and double precision scalar floating
-    // point calculations, and all SSE/SSE2/SSE3 computation) will be treated as zero. Calculation
-    // results that are denormals will also be truncated to zero. This calculation mode is not IEEE-754
-    // compliant, but may prevent lengthy stalls that occur in code that encounters denormals. It is
-    // suggested that you do not use this mode unless you have established that denormals are causing
-    // trouble for your code. Please use wisely.
-    //
-    // **Caution:** The math library currently is not architected to do the right thing in the face of
-    // DAZ + FZ mode. For example, ceil( +denormal) might return +denormal rather than 1.0 in some
-    // versions of MacOS X. In some circumstances this may lead to unexpected application behavior. Use
-    // at your own risk.
-    //
-    // It is not possible to disable denormal stalls for calculations performed on the x87 FPU
-    _FE_DFL_DISABLE_SSE_DENORMS_ENV: fenv_t #elsewhere libc;
-} else {
-    // `FE_DFL_DISABLE_DENORMS_ENV`
-    //
-    // A pointer to a [fenv_t] object with the default floating-point state modified to set the FZ
-    // (flush to zero) bit in the FPCR. When using this environment denormals encountered by
-    // floating-point calculations will be treated as zero. Denormal results of floating-point
-    // operations will also be treated as zero. This calculation mode is not IEEE-754 compliant, but it
-    // may prevent lengthy stalls that occur in code that encounters denormals. It is suggested that you
-    // do not use this mode unless you have established that denormals are the source of measurable
-    // performance problems.
-    //
-    // Note that the math library, and other system libraries, are not guaranteed to do the right thing
-    // if called in this mode. Edge cases may be incorrect. Use at your own risk.
-    _FE_DFL_DISABLE_DENORMS_ENV: fenv_t #elsewhere libc;
-}
-
 // The following functions provide high level access to the exception flags. The "int" input
 // argument can be constructed by bitwise ORs of the exception macros: for example: [FE_OVERFLOW] |
 // [FE_INEXACT].
@@ -1666,11 +1338,6 @@ wcwidth_l :: (unknown0: s32, unknown1: locale_t) -> s32 #c_call #foreign libc;
 wprintf_l :: (unknown0: locale_t, unknown1: *s32, varargs_0: ..Any) -> s32 #c_call #foreign libc;
 wscanf_l :: (unknown0: locale_t, unknown1: *s32, varargs_0: ..Any) -> s32 #c_call #foreign libc;
 wcstof_l :: (unknown0: *s32, unknown1: **s32, unknown2: locale_t) -> float32 #c_call #foreign libc;
-
-#if !(CPU == .X64) {
-    wcstold_l :: (unknown0: *s32, unknown1: **s32, unknown2: locale_t) -> float64 #c_call #foreign libc;
-}
-
 wcstoll_l :: (unknown0: *s32, unknown1: **s32, unknown2: s32, unknown3: locale_t) -> s64 #c_call #foreign libc;
 wcstoull_l :: (unknown0: *s32, unknown1: **s32, unknown2: s32, unknown3: locale_t) -> u64 #c_call #foreign libc;
 mbsnrtowcs_l :: (unknown0: *s32, unknown1: **u8, unknown2: u64, __len: u64, unknown4: *mbstate_t, unknown5: locale_t) -> u64 #c_call #foreign libc;
@@ -1729,20 +1396,10 @@ FTW :: struct {
     level: s32;
 }
 
-#if CPU == .X64 {
-    ftw :: (unknown0: *u8, unknown1: (unknown0: *u8, unknown1: *stat_t, unknown2: s32) -> s32 #c_call, unknown2: s32) -> s32 #c_call #foreign libc "ftw$INODE64";
-    nftw :: (unknown0: *u8, unknown1: (unknown0: *u8, unknown1: *stat_t, unknown2: s32, unknown3: *FTW) -> s32 #c_call, unknown2: s32, unknown3: s32) -> s32 #c_call #foreign libc "nftw$INODE64";
-} else {
-    ftw :: (unknown0: *u8, unknown1: (unknown0: *u8, unknown1: *stat_t, unknown2: s32) -> s32 #c_call, unknown2: s32) -> s32 #c_call #foreign libc;
-    nftw :: (unknown0: *u8, unknown1: (unknown0: *u8, unknown1: *stat_t, unknown2: s32, unknown3: *FTW) -> s32 #c_call, unknown2: s32, unknown3: s32) -> s32 #c_call #foreign libc;
-}
-
 re_guts :: struct {} // Native incomplete type; pointers only.
 
 #scope_file
-#if !(CPU == .X64) {
-    #import "Basic";
-}
+#import "Basic";
 
 #assert(size_of(lconv) == 96);
 #assert(align_of(lconv) == 8);

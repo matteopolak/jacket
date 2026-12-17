@@ -8,17 +8,6 @@ use jai_language_server::services::EditorServices;
 use jai_language_server::{DocumentUri, Limits, Session};
 use jaic::service::{ServiceConfig, Services};
 
-/// The `jaic` the workspace build made in the target folder this test runs from, if any.
-fn built_jaic() -> Option<PathBuf> {
-    let name = format!("jaic{}", std::env::consts::EXE_SUFFIX);
-    let exe = std::env::current_exe().ok()?;
-
-    exe.ancestors()
-        .skip(1)
-        .map(|dir| dir.join(&name))
-        .find(|jaic| jaic.is_file())
-}
-
 fn session_with_services(jaic: PathBuf, folder: &std::path::Path) -> Session {
     let mut environment = test_support::lsp::environment();
 
@@ -65,10 +54,7 @@ fn program(request: &str) -> String {
 
 #[test]
 fn a_pending_answer_is_unknown_until_it_arrives() {
-    let Some(jaic) = built_jaic() else {
-        eprintln!("skipped: no jaic built next to the tests");
-        return;
-    };
+    let jaic = test_support::toolchain::built_jaic();
     let dir =
         test_support::lsp::project("services-pending", &[("main.jai", &program("slow:late"))]);
     let mut s = session_with_services(jaic, &dir);
@@ -95,10 +81,7 @@ fn a_pending_answer_is_unknown_until_it_arrives() {
 
 #[test]
 fn an_unavailable_service_reports_nothing_in_the_editor() {
-    let Some(jaic) = built_jaic() else {
-        eprintln!("skipped: no jaic built next to the tests");
-        return;
-    };
+    let jaic = test_support::toolchain::built_jaic();
     let dir = test_support::lsp::project(
         "services-gone",
         &[("main.jai", &program("gone:no database"))],
@@ -117,10 +100,7 @@ fn an_unavailable_service_reports_nothing_in_the_editor() {
 
 #[test]
 fn an_untrusted_workspace_never_asks() {
-    let Some(jaic) = built_jaic() else {
-        eprintln!("skipped: no jaic built next to the tests");
-        return;
-    };
+    let jaic = test_support::toolchain::built_jaic();
     let dir = test_support::lsp::project("services-untrusted", &[("main.jai", &program("late"))]);
     let mut s = session_with_services(jaic, &dir);
 

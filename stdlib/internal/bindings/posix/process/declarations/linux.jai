@@ -93,7 +93,16 @@ PT_KILL :: 8;
 // Single step the process.
 PT_STEP :: 9;
 
-#if CPU == .ARM64 {} else #if ARCHITECTURE == .ARM {
+#if CPU == .X64 || ARCHITECTURE == .X86 {
+    // Get all general purpose registers used by a processes.
+    PT_GETREGS :: 12;
+    // Set all general purpose registers used by a processes.
+    PT_SETREGS :: 13;
+    // Get all floating point registers used by a processes.
+    PT_GETFPREGS :: 14;
+    // Set all floating point registers used by a processes.
+    PT_SETFPREGS :: 15;
+} else #if ARCHITECTURE == .ARM {
     // Get all general purpose registers used by a process.
     PT_GETREGS :: 12;
     // Set all general purpose registers used by a process.
@@ -111,18 +120,6 @@ PT_STEP :: 9;
     PT_GETFPREGS :: PTRACE_GETFPREGS;
     // Set all floating point registers used by a process.
     PT_SETFPREGS :: PTRACE_SETFPREGS;
-} else #if ARCHITECTURE == .S390X {
-    // Execute process until next taken branch.
-    PT_STEPBLOCK :: 12;
-} else {
-    // Get all general purpose registers used by a processes.
-    PT_GETREGS :: 12;
-    // Set all general purpose registers used by a processes.
-    PT_SETREGS :: 13;
-    // Get all floating point registers used by a processes.
-    PT_GETFPREGS :: 14;
-    // Set all floating point registers used by a processes.
-    PT_SETFPREGS :: 15;
 }
 
 // Attach to a process that is already running.
@@ -130,74 +127,11 @@ PT_ATTACH :: 16;
 // Detach from a process attached to with `PTRACE_ATTACH`.
 PT_DETACH :: 17;
 
-#if CPU == .X64 || ARCHITECTURE == .X86 {
-    // Get all extended floating point registers used by a processes.
-    PT_GETFPXREGS :: 18;
-    // Set all extended floating point registers used by a processes.
-    PT_SETFPXREGS :: 19;
-} else #if ARCHITECTURE == .ARM {
+#if ARCHITECTURE == .ARM {
     // Get the iWMMXt state of a process.
     PT_GETWMMXREGS :: 18;
     // Set the iWMMXt state of a process.
     PT_SETWMMXREGS :: 19;
-    // Get the thread pointer of a process.
-    PT_GET_THREAD_AREA :: 22;
-    // Change the syscall number of a process.
-    PT_SET_SYSCALL :: 23;
-} else #if ARCHITECTURE == .POWERPC64 {
-    // Get all altivec registers used by a process.
-    PT_GETVRREGS :: PTRACE_GETVRREGS;
-    // Set all altivec registers used by a process.
-    PT_SETVRREGS :: PTRACE_SETVRREGS;
-    // Get all SPE registers used by a process.
-    PT_GETEVRREGS :: PTRACE_GETEVRREGS;
-    // Set all SPE registers used by a process.
-    PT_SETEVRREGS :: PTRACE_SETEVRREGS;
-    // Same as `PTRACE_GETREGS` except a 32-bit process will obtain the full 64-bit registers.
-    // Implemented by 64-bit kernels only.
-    PT_GETREGS64 :: PTRACE_GETREGS64;
-    // Same as `PTRACE_SETREGS` except a 32-bit process will set the full 64-bit registers. Implemented
-    // by 64-bit kernels only.
-    PT_SETREGS64 :: PTRACE_SETREGS64;
-}
-
-// Continue and stop at the next entry to or return from syscall.
-PT_SYSCALL :: 24;
-
-#if CPU == .X64 {
-    // Get a TLS entry in the GDT.
-    PT_GET_THREAD_AREA :: 25;
-    // Change a TLS entry in the GDT.
-    PT_SET_THREAD_AREA :: 26;
-    // Access TLS data.
-    PT_ARCH_PRCTL :: 30;
-    // Continue and stop at the next syscall, it will not be executed.
-    PT_SYSEMU :: 31;
-    // Single step the process, the next syscall will not be executed.
-    PT_SYSEMU_SINGLESTEP :: 32;
-    // Execute process until next taken branch.
-    PT_STEPBLOCK :: 33;
-} else #if CPU == .ARM64 {
-    // Continue and stop at the next syscall, it will not be executed.
-    PT_SYSEMU :: 31;
-    // Single step the process, the next syscall will not be executed.
-    PT_SYSEMU_SINGLESTEP :: 32;
-    // Read MTE tags.
-    PT_PEEKMTETAGS :: 33;
-    // Write MTE tags.
-    PT_POKEMTETAGS :: 34;
-} else #if ARCHITECTURE == .X86 {
-    // Get a TLS entry in the GDT.
-    PT_GET_THREAD_AREA :: 25;
-    // Change a TLS entry in the GDT.
-    PT_SET_THREAD_AREA :: 26;
-    // Continue and stop at the next syscall, it will not be executed.
-    PT_SYSEMU :: 31;
-    // Single step the process, the next syscall will not be executed.
-    PT_SYSEMU_SINGLESTEP :: 32;
-    // Execute process until next taken branch.
-    PT_STEPBLOCK :: 33;
-} else #if ARCHITECTURE == .ARM {
     // Get the Crunch state of a process.
     PT_GETCRUNCHREGS :: 25;
     // Set the Crunch state of a process.
@@ -212,7 +146,25 @@ PT_SYSCALL :: 24;
     PT_SETHBPREGS :: 30;
     // Get the ELF fdpic loadmap address.
     PT_GETFDPIC :: 31;
-} else #if ARCHITECTURE == .POWERPC64 {
+    // Change the syscall number of a process.
+    PT_SET_SYSCALL :: 23;
+}
+
+#if ARCHITECTURE == .POWERPC64 {
+    // Get all altivec registers used by a process.
+    PT_GETVRREGS :: PTRACE_GETVRREGS;
+    // Set all altivec registers used by a process.
+    PT_SETVRREGS :: PTRACE_SETVRREGS;
+    // Get all SPE registers used by a process.
+    PT_GETEVRREGS :: PTRACE_GETEVRREGS;
+    // Set all SPE registers used by a process.
+    PT_SETEVRREGS :: PTRACE_SETEVRREGS;
+    // Same as `PTRACE_GETREGS` except a 32-bit process will obtain the full 64-bit registers.
+    // Implemented by 64-bit kernels only.
+    PT_GETREGS64 :: PTRACE_GETREGS64;
+    // Same as `PTRACE_SETREGS` except a 32-bit process will set the full 64-bit registers. Implemented
+    // by 64-bit kernels only.
+    PT_SETREGS64 :: PTRACE_SETREGS64;
     // Get a debug register of a process.
     PT_GET_DEBUGREG :: PTRACE_GET_DEBUGREG;
     // Set a debug register of a process.
@@ -221,17 +173,61 @@ PT_SYSCALL :: 24;
     PT_GETVSRREGS :: PTRACE_GETVSRREGS;
     // Set the first 32 VSX registers of a process.
     PT_SETVSRREGS :: PTRACE_SETVSRREGS;
+}
+
+#if CPU == .X64 || ARCHITECTURE == .X86 {
+    // Get all extended floating point registers used by a processes.
+    PT_GETFPXREGS :: 18;
+    // Set all extended floating point registers used by a processes.
+    PT_SETFPXREGS :: 19;
+    // Change a TLS entry in the GDT.
+    PT_SET_THREAD_AREA :: 26;
+}
+
+// Continue and stop at the next entry to or return from syscall.
+PT_SYSCALL :: 24;
+
+#if CPU == .X64 || ARCHITECTURE == .X86 {
+    // Get a TLS entry in the GDT.
+    PT_GET_THREAD_AREA :: 25;
+} else #if ARCHITECTURE == .ARM {
+    // Get the thread pointer of a process.
+    PT_GET_THREAD_AREA :: 22;
+}
+
+#if CPU == .X64 {
+    // Access TLS data.
+    PT_ARCH_PRCTL :: 30;
+}
+
+#if ARCHITECTURE == .ARM {} else #if ARCHITECTURE == .POWERPC64 {
     // Continue and stop at the next syscall, it will not be executed.
     PT_SYSEMU :: PTRACE_SYSEMU;
     // Single step the process, the next syscall will not be executed.
     PT_SYSEMU_SINGLESTEP :: PTRACE_SYSEMU_SINGLESTEP;
-    // Execute process until next taken branch.
-    PT_STEPBLOCK :: PTRACE_SINGLEBLOCK;
 } else {
     // Continue and stop at the next syscall, it will not be executed.
     PT_SYSEMU :: 31;
     // Single step the process, the next syscall will not be executed.
     PT_SYSEMU_SINGLESTEP :: 32;
+}
+
+#if CPU == .ARM64 {
+    // Read MTE tags.
+    PT_PEEKMTETAGS :: 33;
+    // Write MTE tags.
+    PT_POKEMTETAGS :: 34;
+}
+
+#if CPU == .X64 || ARCHITECTURE == .X86 {
+    // Execute process until next taken branch.
+    PT_STEPBLOCK :: 33;
+} else #if ARCHITECTURE == .POWERPC64 {
+    // Execute process until next taken branch.
+    PT_STEPBLOCK :: PTRACE_SINGLEBLOCK;
+} else #if ARCHITECTURE == .S390X {
+    // Execute process until next taken branch.
+    PT_STEPBLOCK :: 12;
 }
 
 // Set ptrace filter options.
@@ -275,6 +271,9 @@ PTRACE_GET_RSEQ_CONFIGURATION :: 16911;
     PTRACE_ENABLE_TE :: 20489;
     PTRACE_DISABLE_TE :: 20496;
     PTRACE_TE_ABORT_RAND :: 20497;
+    ACCT_BYTEORDER :: 0x80; // Accounting file is big endian.
+} else {
+    ACCT_BYTEORDER :: 0x00; // Accounting file is little endian.
 }
 
 // Values to pass as first argument to [prctl]
@@ -375,8 +374,75 @@ PR_SET_PTRACER :: 0x59616d61;
 
 #if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
     PR_SET_PTRACER_ANY :: cast(u32) (0xffffffff);
+    wait3 :: (__stat_loc: *s32, __options: s32, __usage: *rusage) -> s32 #c_call #foreign libc "__wait3_time64";
+    wait4 :: (__pid: s32, __stat_loc: *s32, __options: s32, __usage: *rusage) -> s32 #c_call #foreign libc "__wait4_time64";
+
+    prlimit :: (__pid: s32, __resource: __rlimit_resource, __new_limit: *rlimit, __old_limit: *rlimit) -> s32 #c_call #foreign libc "prlimit64";
+    getrlimit :: (__resource: __rlimit_resource, __rlimits: *rlimit) -> s32 #c_call #foreign libc "getrlimit64";
+    setrlimit :: (__resource: __rlimit_resource, __rlimits: *rlimit) -> s32 #c_call #foreign libc "setrlimit64";
+
+    // Data structure to contain attributes for thread creation.
+    posix_spawnattr_t :: struct {
+        __flags: s16 #align 4;
+        __pgrp: pid_t;
+        __sd: sigset_t;
+        __ss: sigset_t;
+        __sp: sched_param;
+        __policy: s32;
+        __pad: [16] s32;
+    }
+
+    // Data structure to contain information about the actions to be performed in the new process with
+    // respect to file descriptors.
+    posix_spawn_file_actions_t :: struct {
+        __allocated: s32 #align 4;
+        __used: s32;
+        __actions: *__spawn_action;
+        __pad: [16] s32;
+    }
+
+    ptrace :: (__request: __ptrace_request, varargs_0: ..Any) -> s32 #c_call #foreign libc;
+
+    prctl :: (__option: s32, varargs_0: ..Any) -> s32 #c_call #foreign libc "__prctl_time64";
+
+    // Set different ABIs (personalities).
+    personality :: (__persona: u32) -> s32 #c_call #foreign libc;
 } else {
     PR_SET_PTRACER_ANY :: cast(u64) (0xffffffffffffffff);
+    wait3 :: (__stat_loc: *s32, __options: s32, __usage: *rusage) -> s32 #c_call #foreign libc;
+    // PID is like waitpid. Other args are like wait3.
+    wait4 :: (__pid: s32, __stat_loc: *s32, __options: s32, __usage: *rusage) -> s32 #c_call #foreign libc;
+
+    prlimit :: (__pid: s32, __resource: __rlimit_resource, __new_limit: *rlimit, __old_limit: *rlimit) -> s32 #c_call #foreign libc;
+    getrlimit :: (__resource: __rlimit_resource, __rlimits: *rlimit) -> s32 #c_call #foreign libc;
+    setrlimit :: (__resource: __rlimit_resource, __rlimits: *rlimit) -> s32 #c_call #foreign libc;
+
+    // Data structure to contain attributes for thread creation.
+    posix_spawnattr_t :: struct {
+        __flags: s16 #align 8;
+        __pgrp: pid_t;
+        __sd: sigset_t;
+        __ss: sigset_t;
+        __sp: sched_param;
+        __policy: s32;
+        __pad: [16] s32;
+    }
+
+    // Data structure to contain information about the actions to be performed in the new process with
+    // respect to file descriptors.
+    posix_spawn_file_actions_t :: struct {
+        __allocated: s32 #align 8;
+        __used: s32;
+        __actions: *__spawn_action;
+        __pad: [16] s32;
+    }
+
+    ptrace :: (__request: __ptrace_request, varargs_0: ..Any) -> s64 #c_call #foreign libc;
+
+    prctl :: (__option: s32, varargs_0: ..Any) -> s32 #c_call #foreign libc;
+
+    // Set different ABIs (personalities).
+    personality :: (__persona: u64) -> s32 #c_call #foreign libc;
 }
 
 PR_SET_CHILD_SUBREAPER :: 36;
@@ -485,13 +551,6 @@ PR_SET_VMA :: 0x53564d41;
 PR_SET_VMA_ANON_NAME :: 0x0;
 PIDFD_NONBLOCK :: O_NONBLOCK;
 ACCT_COMM :: 16;
-
-#if ARCHITECTURE == .S390X {
-    ACCT_BYTEORDER :: 0x80; // Accounting file is big endian.
-} else {
-    ACCT_BYTEORDER :: 0x00; // Accounting file is little endian.
-}
-
 AHZ :: 100;
 // Turn accounting on if NAME is an existing file. The system will then write a record for each
 // process as it terminates, to this file. If NAME is NULL, turn accounting off. This call is
@@ -520,15 +579,6 @@ waitpid :: (__pid: s32, __stat_loc: *s32, __options: s32) -> s32 #c_call #foreig
 //
 // This function is a cancellation point and therefore not marked with `__THROW`.
 waitid :: (__idtype: idtype_t, __id: u32, __infop: *siginfo_t, __options: s32) -> s32 #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    wait3 :: (__stat_loc: *s32, __options: s32, __usage: *rusage) -> s32 #c_call #foreign libc "__wait3_time64";
-    wait4 :: (__pid: s32, __stat_loc: *s32, __options: s32, __usage: *rusage) -> s32 #c_call #foreign libc "__wait4_time64";
-} else {
-    wait3 :: (__stat_loc: *s32, __options: s32, __usage: *rusage) -> s32 #c_call #foreign libc;
-    // PID is like waitpid. Other args are like wait3.
-    wait4 :: (__pid: s32, __stat_loc: *s32, __options: s32, __usage: *rusage) -> s32 #c_call #foreign libc;
-}
 
 __rlimit_resource :: enum u32 {
     RLIMIT_CPU :: cast(u32) (0);
@@ -593,6 +643,64 @@ rlim64_t :: u64;
         rlim_cur: rlim64_t #align 4;
         rlim_max: rlim64_t;
     }
+
+    __ptrace_peeksiginfo_args :: struct {
+        off: u64 #align 4;
+        flags: u32;
+        nr: s32;
+    }
+
+    __ptrace_seccomp_metadata :: struct {
+        filter_off: u64 #align 4;
+        flags: u64;
+    }
+
+    __ptrace_syscall_info :: struct {
+        op: u8 #align 4;
+        arch: u32;
+        instruction_pointer: u64;
+        stack_pointer: u64;
+        using anonymous_0: union {
+            entry: struct {
+                nr: u64 #align 4;
+                args: [6] u64;
+            } #align 4;
+            exit: struct {
+                rval: s64 #align 4;
+                is_error: u8;
+            };
+            seccomp: struct {
+                nr: u64 #align 4;
+                args: [6] u64;
+                ret_data: u32;
+            };
+        };
+    }
+
+    __ptrace_rseq_configuration :: struct {
+        rseq_abi_pointer: u64 #align 4;
+        rseq_abi_size: u32;
+        signature: u32;
+        flags: u32;
+        pad: u32;
+    }
+
+    prctl_mm_map :: struct {
+        start_code: u64 #align 4;
+        end_code: u64;
+        start_data: u64;
+        end_data: u64;
+        start_brk: u64;
+        brk: u64;
+        start_stack: u64;
+        arg_start: u64;
+        arg_end: u64;
+        env_start: u64;
+        env_end: u64;
+        auxv: *u64;
+        auxv_size: u32;
+        exe_fd: u32;
+    }
 } else {
     rlimit :: struct {
         rlim_cur: rlim_t #align 8;
@@ -602,6 +710,64 @@ rlim64_t :: u64;
     rlimit64 :: struct {
         rlim_cur: rlim64_t #align 8;
         rlim_max: rlim64_t;
+    }
+
+    __ptrace_peeksiginfo_args :: struct {
+        off: u64 #align 8;
+        flags: u32;
+        nr: s32;
+    }
+
+    __ptrace_seccomp_metadata :: struct {
+        filter_off: u64 #align 8;
+        flags: u64;
+    }
+
+    __ptrace_syscall_info :: struct {
+        op: u8 #align 8;
+        arch: u32;
+        instruction_pointer: u64;
+        stack_pointer: u64;
+        using anonymous_0: union {
+            entry: struct {
+                nr: u64 #align 8;
+                args: [6] u64;
+            } #align 8;
+            exit: struct {
+                rval: s64 #align 8;
+                is_error: u8;
+            };
+            seccomp: struct {
+                nr: u64 #align 8;
+                args: [6] u64;
+                ret_data: u32;
+            };
+        };
+    }
+
+    __ptrace_rseq_configuration :: struct {
+        rseq_abi_pointer: u64 #align 8;
+        rseq_abi_size: u32;
+        signature: u32;
+        flags: u32;
+        pad: u32;
+    }
+
+    prctl_mm_map :: struct {
+        start_code: u64 #align 8;
+        end_code: u64;
+        start_data: u64;
+        end_data: u64;
+        start_brk: u64;
+        brk: u64;
+        start_stack: u64;
+        arg_start: u64;
+        arg_end: u64;
+        env_start: u64;
+        env_end: u64;
+        auxv: *u64;
+        auxv_size: u32;
+        exe_fd: u32;
     }
 }
 
@@ -625,28 +791,8 @@ __priority_which :: enum u32 {
     PRIO_USER :: USER;
 }
 
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    prlimit :: (__pid: s32, __resource: __rlimit_resource, __new_limit: *rlimit, __old_limit: *rlimit) -> s32 #c_call #foreign libc "prlimit64";
-} else {
-    prlimit :: (__pid: s32, __resource: __rlimit_resource, __new_limit: *rlimit, __old_limit: *rlimit) -> s32 #c_call #foreign libc;
-}
-
 prlimit64 :: (__pid: s32, __resource: __rlimit_resource, __new_limit: *rlimit64, __old_limit: *rlimit64) -> s32 #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    getrlimit :: (__resource: __rlimit_resource, __rlimits: *rlimit) -> s32 #c_call #foreign libc "getrlimit64";
-} else {
-    getrlimit :: (__resource: __rlimit_resource, __rlimits: *rlimit) -> s32 #c_call #foreign libc;
-}
-
 getrlimit64 :: (__resource: __rlimit_resource, __rlimits: *rlimit64) -> s32 #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    setrlimit :: (__resource: __rlimit_resource, __rlimits: *rlimit) -> s32 #c_call #foreign libc "setrlimit64";
-} else {
-    setrlimit :: (__resource: __rlimit_resource, __rlimits: *rlimit) -> s32 #c_call #foreign libc;
-}
-
 setrlimit64 :: (__resource: __rlimit_resource, __rlimits: *rlimit64) -> s32 #c_call #foreign libc;
 // Return resource usage information on process indicated by WHO and put it in *USAGE. Returns 0 for
 // success, -1 for failure.
@@ -658,48 +804,6 @@ getpriority :: (__which: __priority_which, __who: id_t) -> s32 #c_call #foreign 
 // Set the priority of all processes specified by WHICH and WHO (see above) to PRIO. Returns 0 on
 // success, -1 on errors.
 setpriority :: (__which: __priority_which, __who: id_t, __prio: s32) -> s32 #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // Data structure to contain attributes for thread creation.
-    posix_spawnattr_t :: struct {
-        __flags: s16 #align 4;
-        __pgrp: pid_t;
-        __sd: sigset_t;
-        __ss: sigset_t;
-        __sp: sched_param;
-        __policy: s32;
-        __pad: [16] s32;
-    }
-
-    // Data structure to contain information about the actions to be performed in the new process with
-    // respect to file descriptors.
-    posix_spawn_file_actions_t :: struct {
-        __allocated: s32 #align 4;
-        __used: s32;
-        __actions: *__spawn_action;
-        __pad: [16] s32;
-    }
-} else {
-    // Data structure to contain attributes for thread creation.
-    posix_spawnattr_t :: struct {
-        __flags: s16 #align 8;
-        __pgrp: pid_t;
-        __sd: sigset_t;
-        __ss: sigset_t;
-        __sp: sched_param;
-        __policy: s32;
-        __pad: [16] s32;
-    }
-
-    // Data structure to contain information about the actions to be performed in the new process with
-    // respect to file descriptors.
-    posix_spawn_file_actions_t :: struct {
-        __allocated: s32 #align 8;
-        __used: s32;
-        __actions: *__spawn_action;
-        __pad: [16] s32;
-    }
-}
 
 // Spawn a new process executing PATH with the attributes describes in *ATTRP. Before running the
 // process perform the actions described in FILE-ACTIONS.
@@ -1815,192 +1919,8 @@ __ptrace_get_syscall_info_op :: enum u32 {
     PTRACE_SYSCALL_INFO_SECCOMP :: SECCOMP;
 }
 
-#if ARCHITECTURE == .X86 {
-    __ptrace_peeksiginfo_args :: struct {
-        off: u64 #align 4;
-        flags: u32;
-        nr: s32;
-    }
-} else {
-    __ptrace_peeksiginfo_args :: struct {
-        off: u64 #align 8;
-        flags: u32;
-        nr: s32;
-    }
-}
-
 __ptrace_peeksiginfo_flags :: enum u32 {
     PTRACE_PEEKSIGINFO_SHARED :: cast(u32) (1);
-}
-
-#if ARCHITECTURE == .X86 {
-    __ptrace_seccomp_metadata :: struct {
-        filter_off: u64 #align 4;
-        flags: u64;
-    }
-
-    __ptrace_syscall_info :: struct {
-        op: u8 #align 4;
-        arch: u32;
-        instruction_pointer: u64;
-        stack_pointer: u64;
-        using anonymous_0: union {
-            entry: struct {
-                nr: u64 #align 4;
-                args: [6] u64;
-            } #align 4;
-            exit: struct {
-                rval: s64 #align 4;
-                is_error: u8;
-            };
-            seccomp: struct {
-                nr: u64 #align 4;
-                args: [6] u64;
-                ret_data: u32;
-            };
-        };
-    }
-
-    __ptrace_rseq_configuration :: struct {
-        rseq_abi_pointer: u64 #align 4;
-        rseq_abi_size: u32;
-        signature: u32;
-        flags: u32;
-        pad: u32;
-    }
-
-    ptrace :: (__request: __ptrace_request, varargs_0: ..Any) -> s32 #c_call #foreign libc;
-
-    prctl_mm_map :: struct {
-        start_code: u64 #align 4;
-        end_code: u64;
-        start_data: u64;
-        end_data: u64;
-        start_brk: u64;
-        brk: u64;
-        start_stack: u64;
-        arg_start: u64;
-        arg_end: u64;
-        env_start: u64;
-        env_end: u64;
-        auxv: *u64;
-        auxv_size: u32;
-        exe_fd: u32;
-    }
-
-    prctl :: (__option: s32, varargs_0: ..Any) -> s32 #c_call #foreign libc "__prctl_time64";
-} else #if ARCHITECTURE == .ARM {
-    __ptrace_seccomp_metadata :: struct {
-        filter_off: u64 #align 8;
-        flags: u64;
-    }
-
-    __ptrace_syscall_info :: struct {
-        op: u8 #align 8;
-        arch: u32;
-        instruction_pointer: u64;
-        stack_pointer: u64;
-        using anonymous_0: union {
-            entry: struct {
-                nr: u64 #align 8;
-                args: [6] u64;
-            } #align 8;
-            exit: struct {
-                rval: s64 #align 8;
-                is_error: u8;
-            };
-            seccomp: struct {
-                nr: u64 #align 8;
-                args: [6] u64;
-                ret_data: u32;
-            };
-        };
-    }
-
-    __ptrace_rseq_configuration :: struct {
-        rseq_abi_pointer: u64 #align 8;
-        rseq_abi_size: u32;
-        signature: u32;
-        flags: u32;
-        pad: u32;
-    }
-
-    ptrace :: (__request: __ptrace_request, varargs_0: ..Any) -> s32 #c_call #foreign libc;
-
-    prctl_mm_map :: struct {
-        start_code: u64 #align 8;
-        end_code: u64;
-        start_data: u64;
-        end_data: u64;
-        start_brk: u64;
-        brk: u64;
-        start_stack: u64;
-        arg_start: u64;
-        arg_end: u64;
-        env_start: u64;
-        env_end: u64;
-        auxv: *u64;
-        auxv_size: u32;
-        exe_fd: u32;
-    }
-
-    prctl :: (__option: s32, varargs_0: ..Any) -> s32 #c_call #foreign libc "__prctl_time64";
-} else {
-    __ptrace_seccomp_metadata :: struct {
-        filter_off: u64 #align 8;
-        flags: u64;
-    }
-
-    __ptrace_syscall_info :: struct {
-        op: u8 #align 8;
-        arch: u32;
-        instruction_pointer: u64;
-        stack_pointer: u64;
-        using anonymous_0: union {
-            entry: struct {
-                nr: u64 #align 8;
-                args: [6] u64;
-            } #align 8;
-            exit: struct {
-                rval: s64 #align 8;
-                is_error: u8;
-            };
-            seccomp: struct {
-                nr: u64 #align 8;
-                args: [6] u64;
-                ret_data: u32;
-            };
-        };
-    }
-
-    __ptrace_rseq_configuration :: struct {
-        rseq_abi_pointer: u64 #align 8;
-        rseq_abi_size: u32;
-        signature: u32;
-        flags: u32;
-        pad: u32;
-    }
-
-    ptrace :: (__request: __ptrace_request, varargs_0: ..Any) -> s64 #c_call #foreign libc;
-
-    prctl_mm_map :: struct {
-        start_code: u64 #align 8;
-        end_code: u64;
-        start_data: u64;
-        end_data: u64;
-        start_brk: u64;
-        brk: u64;
-        start_stack: u64;
-        arg_start: u64;
-        arg_end: u64;
-        env_start: u64;
-        env_end: u64;
-        auxv: *u64;
-        auxv_size: u32;
-        exe_fd: u32;
-    }
-
-    prctl :: (__option: s32, varargs_0: ..Any) -> s32 #c_call #foreign libc;
 }
 
 // Flags for bug emulation. These occupy the top three bytes.
@@ -2068,14 +1988,6 @@ PER :: enum u32 {
     PER_HPUX :: HPUX;
     MASK :: cast(u32) (255);
     PER_MASK :: MASK;
-}
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // Set different ABIs (personalities).
-    personality :: (__persona: u32) -> s32 #c_call #foreign libc;
-} else {
-    // Set different ABIs (personalities).
-    personality :: (__persona: u64) -> s32 #c_call #foreign libc;
 }
 
 // Returns a file descriptor that refers to the process PID. The close-on-exec is set on the file
@@ -2149,36 +2061,53 @@ anon_enum_1 :: enum_flags u32 {
 __spawn_action :: struct {} // Native incomplete type; pointers only.
 
 #scope_file
-#if CPU == .ARM64 {
-    #import "Basic";
-}
+#import "Basic";
 
 #assert(size_of(rlimit) == 16);
 
 #if ARCHITECTURE == .X86 {
     #assert(align_of(rlimit) == 4);
+    #assert(align_of(rlimit64) == 4);
+    #assert(align_of(__ptrace_peeksiginfo_args) == 4);
+    #assert(align_of(__ptrace_seccomp_metadata) == 4);
+    #assert(size_of(__ptrace_syscall_info) == 84);
+    #assert(align_of(__ptrace_syscall_info) == 4);
+    #assert(align_of(__ptrace_rseq_configuration) == 4);
+    #assert(size_of(prctl_mm_map) == 100);
+    #assert(align_of(prctl_mm_map) == 4);
 } else {
     #assert(align_of(rlimit) == 8);
+    #assert(align_of(rlimit64) == 8);
+    #assert(align_of(__ptrace_peeksiginfo_args) == 8);
+    #assert(align_of(__ptrace_seccomp_metadata) == 8);
+    #assert(size_of(__ptrace_syscall_info) == 88);
+    #assert(align_of(__ptrace_syscall_info) == 8);
+    #assert(align_of(__ptrace_rseq_configuration) == 8);
+    #assert(size_of(prctl_mm_map) == 104);
+    #assert(align_of(prctl_mm_map) == 8);
 }
 
 #assert(offset_of(rlimit, "rlim_cur") == 0);
 #assert(offset_of(rlimit, "rlim_max") == 8);
 #assert(size_of(rlimit64) == 16);
-
-#if ARCHITECTURE == .X86 {
-    #assert(align_of(rlimit64) == 4);
-} else {
-    #assert(align_of(rlimit64) == 8);
-}
-
 #assert(offset_of(rlimit64, "rlim_cur") == 0);
 #assert(offset_of(rlimit64, "rlim_max") == 8);
 #assert(size_of(posix_spawnattr_t) == 336);
 
 #if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
     #assert(align_of(posix_spawnattr_t) == 4);
+    #assert(size_of(posix_spawn_file_actions_t) == 76);
+    #assert(align_of(posix_spawn_file_actions_t) == 4);
+    #assert(offset_of(posix_spawn_file_actions_t, "__pad") == 12);
+    #assert(offset_of(prctl_mm_map, "auxv_size") == 92);
+    #assert(offset_of(prctl_mm_map, "exe_fd") == 96);
 } else {
     #assert(align_of(posix_spawnattr_t) == 8);
+    #assert(size_of(posix_spawn_file_actions_t) == 80);
+    #assert(align_of(posix_spawn_file_actions_t) == 8);
+    #assert(offset_of(posix_spawn_file_actions_t, "__pad") == 16);
+    #assert(offset_of(prctl_mm_map, "auxv_size") == 96);
+    #assert(offset_of(prctl_mm_map, "exe_fd") == 100);
 }
 
 #assert(offset_of(posix_spawnattr_t, "__flags") == 0);
@@ -2188,81 +2117,26 @@ __spawn_action :: struct {} // Native incomplete type; pointers only.
 #assert(offset_of(posix_spawnattr_t, "__sp") == 264);
 #assert(offset_of(posix_spawnattr_t, "__policy") == 268);
 #assert(offset_of(posix_spawnattr_t, "__pad") == 272);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(size_of(posix_spawn_file_actions_t) == 76);
-    #assert(align_of(posix_spawn_file_actions_t) == 4);
-} else {
-    #assert(size_of(posix_spawn_file_actions_t) == 80);
-    #assert(align_of(posix_spawn_file_actions_t) == 8);
-}
-
 #assert(offset_of(posix_spawn_file_actions_t, "__allocated") == 0);
 #assert(offset_of(posix_spawn_file_actions_t, "__used") == 4);
 #assert(offset_of(posix_spawn_file_actions_t, "__actions") == 8);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(posix_spawn_file_actions_t, "__pad") == 12);
-} else {
-    #assert(offset_of(posix_spawn_file_actions_t, "__pad") == 16);
-}
-
 #assert(size_of(__ptrace_peeksiginfo_args) == 16);
-
-#if ARCHITECTURE == .X86 {
-    #assert(align_of(__ptrace_peeksiginfo_args) == 4);
-} else {
-    #assert(align_of(__ptrace_peeksiginfo_args) == 8);
-}
-
 #assert(offset_of(__ptrace_peeksiginfo_args, "off") == 0);
 #assert(offset_of(__ptrace_peeksiginfo_args, "flags") == 8);
 #assert(offset_of(__ptrace_peeksiginfo_args, "nr") == 12);
 #assert(size_of(__ptrace_seccomp_metadata) == 16);
-
-#if ARCHITECTURE == .X86 {
-    #assert(align_of(__ptrace_seccomp_metadata) == 4);
-} else {
-    #assert(align_of(__ptrace_seccomp_metadata) == 8);
-}
-
 #assert(offset_of(__ptrace_seccomp_metadata, "filter_off") == 0);
 #assert(offset_of(__ptrace_seccomp_metadata, "flags") == 8);
-
-#if ARCHITECTURE == .X86 {
-    #assert(size_of(__ptrace_syscall_info) == 84);
-    #assert(align_of(__ptrace_syscall_info) == 4);
-} else {
-    #assert(size_of(__ptrace_syscall_info) == 88);
-    #assert(align_of(__ptrace_syscall_info) == 8);
-}
-
 #assert(offset_of(__ptrace_syscall_info, "op") == 0);
 #assert(offset_of(__ptrace_syscall_info, "arch") == 4);
 #assert(offset_of(__ptrace_syscall_info, "instruction_pointer") == 8);
 #assert(offset_of(__ptrace_syscall_info, "stack_pointer") == 16);
 #assert(size_of(__ptrace_rseq_configuration) == 24);
-
-#if ARCHITECTURE == .X86 {
-    #assert(align_of(__ptrace_rseq_configuration) == 4);
-} else {
-    #assert(align_of(__ptrace_rseq_configuration) == 8);
-}
-
 #assert(offset_of(__ptrace_rseq_configuration, "rseq_abi_pointer") == 0);
 #assert(offset_of(__ptrace_rseq_configuration, "rseq_abi_size") == 8);
 #assert(offset_of(__ptrace_rseq_configuration, "signature") == 12);
 #assert(offset_of(__ptrace_rseq_configuration, "flags") == 16);
 #assert(offset_of(__ptrace_rseq_configuration, "pad") == 20);
-
-#if ARCHITECTURE == .X86 {
-    #assert(size_of(prctl_mm_map) == 100);
-    #assert(align_of(prctl_mm_map) == 4);
-} else {
-    #assert(size_of(prctl_mm_map) == 104);
-    #assert(align_of(prctl_mm_map) == 8);
-}
-
 #assert(offset_of(prctl_mm_map, "start_code") == 0);
 #assert(offset_of(prctl_mm_map, "end_code") == 8);
 #assert(offset_of(prctl_mm_map, "start_data") == 16);
@@ -2275,15 +2149,6 @@ __spawn_action :: struct {} // Native incomplete type; pointers only.
 #assert(offset_of(prctl_mm_map, "env_start") == 72);
 #assert(offset_of(prctl_mm_map, "env_end") == 80);
 #assert(offset_of(prctl_mm_map, "auxv") == 88);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(prctl_mm_map, "auxv_size") == 92);
-    #assert(offset_of(prctl_mm_map, "exe_fd") == 96);
-} else {
-    #assert(offset_of(prctl_mm_map, "auxv_size") == 96);
-    #assert(offset_of(prctl_mm_map, "exe_fd") == 100);
-}
-
 #assert(size_of(acct) == 64);
 #assert(align_of(acct) == 4);
 #assert(offset_of(acct, "ac_flag") == 0);

@@ -721,3 +721,152 @@ main :: () {
     // no type to vary, so its dead arm fades as before.
     assert_eq!(faded(source), ["#if false {\n        return 3;\n    }"]);
 }
+
+#[test]
+fn a_branch_on_the_target_is_not_faded_on_any_target() {
+    let source = r"main :: () {
+    if OS == .WINDOWS { windows := 1; } else { not_windows := 1; }
+    if OS != .WINDOWS { not_windows_again := 2; } else { windows_again := 2; }
+    if OS == .LINUX { linux := 3; }
+    if OS == .MACOS { macos := 4; }
+    if CPU == .X64 { x64 := 5; } else { not_x64 := 5; }
+    if CPU == .ARM64 { arm64 := 6; }
+    if ARCHITECTURE == .X64 { arch_x64 := 7; } else { arch_other := 7; }
+    if ARCHITECTURE == .ARM64 { arch_arm64 := 8; }
+    if BUILD_OS == .WINDOWS { build_windows := 9; }
+    if IS_CROSS_COMPILING { cross := 10; } else { native := 10; }
+    if size_of(*u8) == 8 { wide := 11; } else { narrow := 11; }
+    x := ifx OS == .WINDOWS then 1 else 2;
+}
+";
+
+    assert_eq!(faded_in(session(), source), Vec::<String>::new());
+}
+
+#[test]
+fn an_early_return_on_the_target_leaves_the_rest_reachable() {
+    let source = r"leave_unless_linux :: () {
+    if OS != .LINUX return;
+    after_os := 1;
+}
+leave_on_windows :: () {
+    if OS == .WINDOWS return;
+    after_windows := 1;
+}
+leave_unless_x64 :: () {
+    if CPU != .X64 return;
+    after_cpu := 1;
+}
+leave_on_arm :: () {
+    if ARCHITECTURE == .ARM64 { return; }
+    after_arch := 1;
+}
+leave_otherwise :: () {
+    if OS == .WINDOWS { return; } else { return; }
+    after_both := 1;
+}
+main :: () {
+    leave_unless_linux();
+    leave_on_windows();
+    leave_unless_x64();
+    leave_on_arm();
+    leave_otherwise();
+}
+";
+
+    assert_eq!(faded_in(session(), source), ["after_both := 1"]);
+}
+
+#[test]
+fn a_constant_made_from_the_target_is_not_faded() {
+    let source = r"IS_WINDOWS :: OS == .WINDOWS;
+IS_MAC_OR_LINUX :: OS == .MACOS || OS == .LINUX;
+CONSISTENT :: IS_WINDOWS == IS_WINDOWS;
+POINTER_BYTES :: size_of(*u8);
+FIXED :: 3;
+main :: () {
+    LOCAL_WINDOWS :: OS == .WINDOWS;
+    if IS_WINDOWS { a := 1; } else { a_else := 1; }
+    if !IS_WINDOWS { b := 2; } else { b_else := 2; }
+    if IS_MAC_OR_LINUX { c := 3; } else { c_else := 3; }
+    if CONSISTENT { d := 4; }
+    if POINTER_BYTES == 8 { e := 5; } else { e_else := 5; }
+    if POINTER_BYTES > 100 { huge := 6; }
+    if LOCAL_WINDOWS { f := 7; } else { f_else := 7; }
+    if FIXED == 4 { g := 8; }
+}
+";
+
+    assert_eq!(faded_in(session(), source), ["g := 8"]);
+}
+
+#[test]
+fn code_no_target_reaches_still_fades_beside_target_checks() {
+    let source = r"main :: () {
+    if OS == .WINDOWS { windows := 1; }
+    if false { dead := 2; }
+    return;
+    after_return := 4;
+}
+";
+
+    assert_eq!(
+        faded_in(session(), source),
+        ["dead := 2", "after_return := 4"]
+    );
+}
+
+#[test]
+fn a_size_that_every_target_shares_still_fades() {
+    let source = r#"Fixed :: struct { a: u8; b: u8; c: bool; }
+Kind :: enum u8 { A; B; }
+Nested :: struct { f: Fixed; list: [4] u8; kind: Kind; }
+main :: () {
+    if size_of(s64) > 1000 { int_size := 1; }
+    if size_of(Fixed) > 1000 { fixed_size := 2; }
+    if size_of(Nested) > 1000 { nested_size := 3; }
+    if align_of(u8) > 1000 { byte_align := 4; }
+    if align_of(Fixed) > 1000 { fixed_align := 5; }
+    if offset_of(Fixed, "c") > 1000 { fixed_offset := 6; }
+    if size_of([8] u8) > 1000 { bytes := 7; }
+    if size_of(float64) > 1000 { float_size := 8; }
+}
+"#;
+
+    assert_eq!(
+        faded_in(session(), source),
+        [
+            "int_size := 1",
+            "fixed_size := 2",
+            "nested_size := 3",
+            "byte_align := 4",
+            "fixed_align := 5",
+            "fixed_offset := 6",
+            "bytes := 7",
+            "float_size := 8",
+        ]
+    );
+}
+
+#[test]
+fn a_size_that_a_target_changes_is_not_faded() {
+    let source = r#"Pointing :: struct { a: s32; next: *Pointing; }
+Padded :: struct { a: u8; b: s64; }
+Holder :: struct { inner: Pointing; }
+main :: () {
+    if size_of(*u8) > 1000 { pointer := 1; }
+    if size_of(string) > 1000 { text := 2; }
+    if size_of([] s32) > 1000 { view := 3; }
+    if size_of([..] s32) > 1000 { resizable := 4; }
+    if size_of([4] *u8) > 1000 { pointers := 5; }
+    if size_of(Pointing) > 1000 { with_pointer := 6; }
+    if size_of(Holder) > 1000 { holding := 7; }
+    if size_of(Padded) > 1000 { padded := 8; }
+    if align_of(s64) > 1000 { wide_align := 9; }
+    if align_of(Padded) > 1000 { padded_align := 10; }
+    if offset_of(Padded, "b") > 1000 { padded_offset := 11; }
+}
+"#;
+
+    assert_eq!(faded_in(session(), source), Vec::<String>::new());
+}

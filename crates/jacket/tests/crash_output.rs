@@ -17,9 +17,7 @@ main :: () {
 
 #[test]
 fn golden_killed_by_a_signal_shows_output_and_native_stack() {
-    if toolchain::jaic_beside(Path::new(env!("CARGO_BIN_EXE_jacket"))).is_none() {
-        return;
-    }
+    let _ = toolchain::paired_jaic(Path::new(env!("CARGO_BIN_EXE_jacket")));
 
     let project = TempDir::new("jacket-crash-golden");
     let tests = project.join("tests");

@@ -590,6 +590,71 @@ impl Types {
         }
     }
 
+    /// Whether the size (`size`) or the alignment (`align`) of `ty`, or either for a struct whose
+    /// padding follows both, is not the same on every target: pointers and what holds them,
+    /// `float80`, and 64-bit numbers where a target aligns them less. Structs must already be
+    /// laid out.
+    pub fn layout_varies(&self, ty: TypeId, size: bool, align: bool) -> bool {
+        let differs = |of: &dyn Fn(&crate::layout::DataLayout) -> u64| {
+            let mut all = crate::target::data_layouts().iter().map(of);
+            let first = all.next();
+
+            all.any(|v| Some(v) != first)
+        };
+
+        match self.kind(ty) {
+            TypeKind::Void
+            | TypeKind::CompileTimeOnly
+            | TypeKind::Scope
+            | TypeKind::PolyParam
+            | TypeKind::PolyStruct {
+                ..
+            }
+            | TypeKind::Bool
+            | TypeKind::WideFloat(
+                crate::wide_float::WideFloat::Binary16
+                | crate::wide_float::WideFloat::Binary128
+                | crate::wide_float::WideFloat::LongBinary128,
+            )
+            | TypeKind::WideInt {
+                ..
+            } => false,
+            TypeKind::Int {
+                bits, ..
+            } => align && differs(&|l| l.int_align_of(*bits as u64 / 8)),
+            TypeKind::Float {
+                bits,
+            } => align && differs(&|l| l.float_align_of(*bits as u64 / 8)),
+            TypeKind::WideFloat(crate::wide_float::WideFloat::X87) => {
+                size && differs(&|l| l.f80_size as u64) || align && differs(&|l| l.f80_align as u64)
+            }
+            TypeKind::Type
+            | TypeKind::Code
+            | TypeKind::Pointer(_)
+            | TypeKind::Proc(_)
+            | TypeKind::Null
+            | TypeKind::String
+            | TypeKind::Any
+            | TypeKind::Array {
+                kind: ArrayKind::View | ArrayKind::Resizable,
+                ..
+            } => {
+                size && differs(&|l| l.ptr_bytes()) || align && differs(&|l| l.pointer_align as u64)
+            }
+            TypeKind::Array {
+                elem, ..
+            } => self.layout_varies(*elem, size, align),
+            TypeKind::Struct(s) => self.structs[s.0 as usize]
+                .fields
+                .iter()
+                .any(|f| self.layout_varies(f.ty, size, true)),
+            TypeKind::Enum(e) => self.layout_varies(self.enums[e.0 as usize].base, size, align),
+            TypeKind::Distinct(d) => {
+                self.layout_varies(self.distincts[d.0 as usize].base, size, align)
+            }
+        }
+    }
+
     /// Alignment in bytes. Structs must already be laid out.
     pub fn align_of(&self, ty: TypeId) -> u64 {
         match self.kind(ty) {

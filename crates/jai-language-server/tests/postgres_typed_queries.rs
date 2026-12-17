@@ -4,23 +4,12 @@
 //! `stdlib/Extensions/Postgres/tests/typed/schema.sql`, for example
 //! `postgres://postgres@127.0.0.1:5432/jai_typed_test`. The describe worker reads the variable
 //! itself, so it has to be set for the whole test run.
-use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use jai_language_server::services::EditorServices;
 use jai_language_server::{DocumentUri, Limits, Session};
 use jaic::service::{ServiceConfig, Services};
-
-fn built_jaic() -> Option<PathBuf> {
-    let name = format!("jaic{}", std::env::consts::EXE_SUFFIX);
-    let exe = std::env::current_exe().ok()?;
-
-    exe.ancestors()
-        .skip(1)
-        .map(|dir| dir.join(&name))
-        .find(|jaic| jaic.is_file())
-}
 
 fn database_url() -> Option<String> {
     jacket_config::env::DATABASE_URL
@@ -46,10 +35,12 @@ main :: () {}
 
 #[test]
 fn a_bad_column_is_reported_once_the_describe_answer_arrives() {
-    let (Some(jaic), Some(_)) = (built_jaic(), database_url()) else {
-        eprintln!("skipped: needs a built jaic and JACKET_DATABASE_URL");
+    if database_url().is_none() {
+        eprintln!("skipped: needs JACKET_DATABASE_URL");
         return;
-    };
+    }
+
+    let jaic = test_support::toolchain::built_jaic();
     let dir = test_support::lsp::project("pg-typed-editor", &[("main.jai", PROGRAM)]);
     let mut environment = test_support::lsp::environment();
 
@@ -108,10 +99,12 @@ main :: () {}
 
 #[test]
 fn a_typed_row_hovers_as_its_columns() {
-    let (Some(jaic), Some(_)) = (built_jaic(), database_url()) else {
-        eprintln!("skipped: needs a built jaic and JACKET_DATABASE_URL");
+    if database_url().is_none() {
+        eprintln!("skipped: needs JACKET_DATABASE_URL");
         return;
-    };
+    }
+
+    let jaic = test_support::toolchain::built_jaic();
     let dir = test_support::lsp::project("pg-typed-hover", &[("main.jai", ROW_PROGRAM)]);
     let mut environment = test_support::lsp::environment();
 

@@ -11,21 +11,92 @@ librt :: #library,system "rt"; @native(external)
 
 using Posix_Types :: #import "internal/bindings/posix/types";
 
-#if CPU == .ARM64 {
-    ITIMER_REAL :: 0;
-    ITIMER_VIRTUAL :: 1;
-    ITIMER_PROF :: 2;
-    // CAE XSH, Issue 4, Version 2: <time.h> The value of `CLOCKS_PER_SEC` is required to be 1 million
-    // on all XSI-conformant systems.
-    CLOCKS_PER_SEC :: cast(s64) 1000000;
-} else #if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
+#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
     // CAE XSH, Issue 4, Version 2: <time.h> The value of `CLOCKS_PER_SEC` is required to be 1 million
     // on all XSI-conformant systems.
     CLOCKS_PER_SEC :: cast(s32) 1000000;
+    time :: (__timer: *time_t) -> time_t #c_call #foreign libc "__time64";
+    difftime :: (__time1: time_t, __time0: time_t) -> float64 #c_call #foreign libc "__difftime64";
+    mktime :: (__tp: *tm) -> time_t #c_call #foreign libc "__mktime64";
+    strftime :: (__s: *u8, __maxsize: u32, __format: *u8, __tp: *tm) -> u32 #c_call #foreign libc;
+    strftime_l :: (__s: *u8, __maxsize: u32, __format: *u8, __tp: *tm, __loc: locale_t) -> u32 #c_call #foreign libc;
+    gmtime :: (__timer: *time_t) -> *tm #c_call #foreign libc "__gmtime64";
+    localtime :: (__timer: *time_t) -> *tm #c_call #foreign libc "__localtime64";
+    gmtime_r :: (__timer: *time_t, __tp: *tm) -> *tm #c_call #foreign libc "__gmtime64_r";
+    localtime_r :: (__t: *time_t, __tp: *tm) -> *tm #c_call #foreign libc "__localtime64_r";
+    ctime :: (__timer: *time_t) -> *u8 #c_call #foreign libc "__ctime64";
+    ctime_r :: (__timer: *time_t, __buf: *u8) -> *u8 #c_call #foreign libc "__ctime64_r";
+    __timezone: s32 #elsewhere libc;
+    timezone_: s32 #elsewhere libc "timezone";
+    timegm :: (__tp: *tm) -> time_t #c_call #foreign libc "__timegm64";
+    timelocal :: (__tp: *tm) -> time_t #c_call #foreign libc "__mktime64";
+    nanosleep :: (__requested_time: *timespec, __remaining: *timespec) -> s32 #c_call #foreign libc "__nanosleep64";
+    clock_getres :: (__clock_id: clockid_t, __res: *timespec) -> s32 #c_call #foreign libc "__clock_getres64";
+    clock_gettime :: (__clock_id: clockid_t, __tp: *timespec) -> s32 #c_call #foreign libc "__clock_gettime64";
+    clock_settime :: (__clock_id: clockid_t, __tp: *timespec) -> s32 #c_call #foreign libc "__clock_settime64";
+    clock_nanosleep :: (__clock_id: clockid_t, __flags: s32, __req: *timespec, __rem: *timespec) -> s32 #c_call #foreign libc "__clock_nanosleep_time64";
+    timer_settime :: (__timerid: timer_t, __flags: s32, __value: *itimerspec, __ovalue: *itimerspec) -> s32 #c_call #foreign librt "__timer_settime64";
+    timer_gettime :: (__timerid: timer_t, __value: *itimerspec) -> s32 #c_call #foreign librt "__timer_gettime64";
+    timespec_get :: (__ts: *timespec, __base: s32) -> s32 #c_call #foreign libc "__timespec_get64";
+    timespec_getres :: (__ts: *timespec, __base: s32) -> s32 #c_call #foreign libc "__timespec_getres64";
+    gettimeofday :: (__tv: *timeval, __tz: *void) -> s32 #c_call #foreign libc "__gettimeofday64";
+    utime :: (__file: *u8, __file_times: *utimbuf) -> s32 #c_call #foreign libc "__utime64";
+
+    // Structure describing CPU time used by a process and its children.
+    tms :: struct {
+        tms_utime: clock_t #align 4; // User CPU time.
+        tms_stime: clock_t; // System CPU time.
+        tms_cutime: clock_t; // User CPU time of dead children.
+        tms_cstime: clock_t; // System CPU time of dead children.
+    }
+
+    adjtimex :: (__ntx: *timex) -> s32 #c_call #foreign libc "___adjtimex64";
+    ntp_gettimex :: (__ntv: *ntptimeval) -> s32 #c_call #foreign libc "__ntp_gettimex64";
+    ntp_gettime :: (__ntv: *ntptimeval) -> s32 #c_call #foreign libc "__ntp_gettime64";
+    ntp_adjtime :: (__ntx: *timex) -> s32 #c_call #foreign libc "___adjtimex64";
 } else {
     // CAE XSH, Issue 4, Version 2: <time.h> The value of `CLOCKS_PER_SEC` is required to be 1 million
     // on all XSI-conformant systems.
     CLOCKS_PER_SEC :: cast(s64) 1000000;
+    time :: (__timer: *time_t) -> time_t #c_call #foreign libc;
+    difftime :: (__time1: time_t, __time0: time_t) -> float64 #c_call #foreign libc;
+    mktime :: (__tp: *tm) -> time_t #c_call #foreign libc;
+    strftime :: (__s: *u8, __maxsize: u64, __format: *u8, __tp: *tm) -> u64 #c_call #foreign libc;
+    strftime_l :: (__s: *u8, __maxsize: u64, __format: *u8, __tp: *tm, __loc: locale_t) -> u64 #c_call #foreign libc;
+    gmtime :: (__timer: *time_t) -> *tm #c_call #foreign libc;
+    localtime :: (__timer: *time_t) -> *tm #c_call #foreign libc;
+    gmtime_r :: (__timer: *time_t, __tp: *tm) -> *tm #c_call #foreign libc;
+    localtime_r :: (__timer: *time_t, __tp: *tm) -> *tm #c_call #foreign libc;
+    ctime :: (__timer: *time_t) -> *u8 #c_call #foreign libc;
+    ctime_r :: (__timer: *time_t, __buf: *u8) -> *u8 #c_call #foreign libc;
+    __timezone: s64 #elsewhere libc;
+    timezone_: s64 #elsewhere libc "timezone";
+    timegm :: (__tp: *tm) -> time_t #c_call #foreign libc;
+    timelocal :: (__tp: *tm) -> time_t #c_call #foreign libc;
+    nanosleep :: (__requested_time: *timespec, __remaining: *timespec) -> s32 #c_call #foreign libc;
+    clock_getres :: (__clock_id: clockid_t, __res: *timespec) -> s32 #c_call #foreign libc;
+    clock_gettime :: (__clock_id: clockid_t, __tp: *timespec) -> s32 #c_call #foreign libc;
+    clock_settime :: (__clock_id: clockid_t, __tp: *timespec) -> s32 #c_call #foreign libc;
+    clock_nanosleep :: (__clock_id: clockid_t, __flags: s32, __req: *timespec, __rem: *timespec) -> s32 #c_call #foreign libc;
+    timer_settime :: (__timerid: timer_t, __flags: s32, __value: *itimerspec, __ovalue: *itimerspec) -> s32 #c_call #foreign librt;
+    timer_gettime :: (__timerid: timer_t, __value: *itimerspec) -> s32 #c_call #foreign librt;
+    timespec_get :: (__ts: *timespec, __base: s32) -> s32 #c_call #foreign libc;
+    timespec_getres :: (__ts: *timespec, __base: s32) -> s32 #c_call #foreign libc;
+    gettimeofday :: (__tv: *timeval, __tz: *void) -> s32 #c_call #foreign libc;
+    utime :: (__file: *u8, __file_times: *utimbuf) -> s32 #c_call #foreign libc;
+
+    // Structure describing CPU time used by a process and its children.
+    tms :: struct {
+        tms_utime: clock_t #align 8; // User CPU time.
+        tms_stime: clock_t; // System CPU time.
+        tms_cutime: clock_t; // User CPU time of dead children.
+        tms_cstime: clock_t; // System CPU time of dead children.
+    }
+
+    adjtimex :: (__ntx: *timex) -> s32 #c_call #foreign libc;
+    ntp_gettimex :: (__ntv: *ntptimeval) -> s32 #c_call #foreign libc;
+    ntp_gettime :: (__ntv: *ntptimeval) -> s32 #c_call #foreign libc "ntp_gettimex";
+    ntp_adjtime :: (__tntx: *timex) -> s32 #c_call #foreign libc;
 }
 
 // Identifier for system-wide realtime clock.
@@ -100,7 +171,25 @@ STA_RONLY :: 65280;
 // Time base values for [timespec_get].
 TIME_UTC :: 1;
 
-#if !(CPU == .ARM64) {
+#if CPU == .ARM64 {
+    ITIMER_REAL :: 0;
+    ITIMER_VIRTUAL :: 1;
+    ITIMER_PROF :: 2;
+
+    timezone :: struct {
+        tz_minuteswest: s32 #align 4;
+        tz_dsttime: s32;
+    }
+
+    __itimer_which :: enum u32 {
+        REAL :: cast(u32) (0);
+        ITIMER_REAL :: REAL;
+        VIRTUAL :: cast(u32) (1);
+        ITIMER_VIRTUAL :: VIRTUAL;
+        PROF :: cast(u32) (2);
+        ITIMER_PROF :: PROF;
+    }
+} else {
     // Timers run in real time.
     ITIMER_REAL :: 0;
     // Timers run only when the process is executing.
@@ -108,6 +197,26 @@ TIME_UTC :: 1;
     // Timers run when the process is executing and when the system is executing on behalf of the
     // process.
     ITIMER_PROF :: 2;
+
+    // Structure crudely representing a timezone. This is obsolete and should never be used.
+    timezone :: struct {
+        tz_minuteswest: s32 #align 4; // Minutes west of GMT.
+        tz_dsttime: s32; // Nonzero if DST is ever in effect.
+    }
+
+    // Values for the first argument to `getitimer` and `setitimer`.
+    __itimer_which :: enum u32 {
+        // Timers run in real time.
+        REAL :: cast(u32) (0);
+        ITIMER_REAL :: REAL;
+        // Timers run only when the process is executing.
+        VIRTUAL :: cast(u32) (1);
+        ITIMER_VIRTUAL :: VIRTUAL;
+        // Timers run when the process is executing and when the system is executing on behalf of the
+        // process.
+        PROF :: cast(u32) (2);
+        ITIMER_PROF :: PROF;
+    }
 }
 
 NTP_API :: 4; // NTP API version
@@ -121,104 +230,7 @@ TIME_BAD :: TIME_ERROR; // bw compat
 // Maximum time constant of the PLL.
 MAXTC :: 6;
 
-#if CPU == .ARM64 {
-    timezone :: struct {
-        tz_minuteswest: s32 #align 4;
-        tz_dsttime: s32;
-    }
-
-    gettimeofday :: (__tv: *timeval, __tz: *void) -> s32 #c_call #foreign libc;
-    settimeofday :: (__tv: *timeval, __tz: *timezone) -> s32 #c_call #foreign libc;
-    adjtime :: (__delta: *timeval, __olddelta: *timeval) -> s32 #c_call #foreign libc;
-
-    __itimer_which :: enum u32 {
-        REAL :: cast(u32) (0);
-        ITIMER_REAL :: REAL;
-        VIRTUAL :: cast(u32) (1);
-        ITIMER_VIRTUAL :: VIRTUAL;
-        PROF :: cast(u32) (2);
-        ITIMER_PROF :: PROF;
-    }
-
-    itimerval :: struct {
-        it_interval: timeval #align 8;
-        it_value: timeval;
-    }
-
-    getitimer :: (__which: __itimer_which, __value: *itimerval) -> s32 #c_call #foreign libc;
-    setitimer :: (__which: __itimer_which, __new: *itimerval, __old: *itimerval) -> s32 #c_call #foreign libc;
-    utimes :: (__file: *u8, __tvp: *[2] timeval) -> s32 #c_call #foreign libc;
-    lutimes :: (__file: *u8, __tvp: *[2] timeval) -> s32 #c_call #foreign libc;
-    futimes :: (__fd: s32, __tvp: *[2] timeval) -> s32 #c_call #foreign libc;
-    futimesat :: (__fd: s32, __file: *u8, __tvp: *[2] timeval) -> s32 #c_call #foreign libc;
-
-    timex :: struct {
-        modes: u32 #align 8;
-        offset: s64;
-        freq: s64;
-        maxerror: s64;
-        esterror: s64;
-        status: s32;
-        constant: s64;
-        precision: s64;
-        tolerance: s64;
-        time: timeval;
-        tick: s64;
-        ppsfreq: s64;
-        jitter: s64;
-        shift: s32;
-        stabil: s64;
-        jitcnt: s64;
-        calcnt: s64;
-        errcnt: s64;
-        stbcnt: s64;
-        tai: s32;
-        __bitfield: u32;
-        /*
-         _: s32; /* 32 bits */
-        */
-        __bitfield_1: u32;
-        /*
-         _: s32; /* 32 bits */
-        */
-        __bitfield_2: u32;
-        /*
-         _: s32; /* 32 bits */
-        */
-        __bitfield_3: u32;
-        /*
-         _: s32; /* 32 bits */
-        */
-        __bitfield_4: u32;
-        /*
-         _: s32; /* 32 bits */
-        */
-        __bitfield_5: u32;
-        /*
-         _: s32; /* 32 bits */
-        */
-        __bitfield_6: u32;
-        /*
-         _: s32; /* 32 bits */
-        */
-        __bitfield_7: u32;
-        /*
-         _: s32; /* 32 bits */
-        */
-        __bitfield_8: u32;
-        /*
-         _: s32; /* 32 bits */
-        */
-        __bitfield_9: u32;
-        /*
-         _: s32; /* 32 bits */
-        */
-        __bitfield_10: u32;
-        /*
-         _: s32; /* 32 bits */
-        */
-    }
-} else #if ARCHITECTURE == .X86 {
+#if ARCHITECTURE == .X86 {
     timex :: struct {
         modes: u32 #align 4;
         __bitfield: u32;
@@ -297,6 +309,17 @@ MAXTC :: 6;
          _: s32; /* 32 bits */
         */
     }
+
+    ntptimeval :: struct {
+        time: timeval #align 4; // current time (ro)
+        maxerror: s32; // maximum error (us) (ro)
+        esterror: s32; // estimated error (us) (ro)
+        tai: s32; // TAI offset (ro)
+        __glibc_reserved1: s32;
+        __glibc_reserved2: s32;
+        __glibc_reserved3: s32;
+        __glibc_reserved4: s32;
+    }
 } else #if ARCHITECTURE == .ARM {
     timex :: struct {
         modes: u32 #align 8;
@@ -376,6 +399,17 @@ MAXTC :: 6;
          _: s32; /* 32 bits */
         */
     }
+
+    ntptimeval :: struct {
+        time: timeval #align 8; // current time (ro)
+        maxerror: s32; // maximum error (us) (ro)
+        esterror: s32; // estimated error (us) (ro)
+        tai: s32; // TAI offset (ro)
+        __glibc_reserved1: s32;
+        __glibc_reserved2: s32;
+        __glibc_reserved3: s32;
+        __glibc_reserved4: s32;
+    }
 } else {
     timex :: struct {
         modes: u32 #align 8;
@@ -443,166 +477,52 @@ MAXTC :: 6;
          _: s32; /* 32 bits */
         */
     }
+
+    ntptimeval :: struct {
+        time: timeval #align 8; // current time (ro)
+        maxerror: s64; // maximum error (us) (ro)
+        esterror: s64; // estimated error (us) (ro)
+        tai: s64; // TAI offset (ro)
+        __glibc_reserved1: s64;
+        __glibc_reserved2: s64;
+        __glibc_reserved3: s64;
+        __glibc_reserved4: s64;
+    }
 }
 
 clock_adjtime :: (__clock_id: s32, __utx: *timex) -> s32 #c_call #foreign libc;
 clock :: () -> clock_t #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    time :: (__timer: *time_t) -> time_t #c_call #foreign libc "__time64";
-    difftime :: (__time1: time_t, __time0: time_t) -> float64 #c_call #foreign libc "__difftime64";
-    mktime :: (__tp: *tm) -> time_t #c_call #foreign libc "__mktime64";
-    strftime :: (__s: *u8, __maxsize: u32, __format: *u8, __tp: *tm) -> u32 #c_call #foreign libc;
-} else {
-    time :: (__timer: *time_t) -> time_t #c_call #foreign libc;
-    difftime :: (__time1: time_t, __time0: time_t) -> float64 #c_call #foreign libc;
-    mktime :: (__tp: *tm) -> time_t #c_call #foreign libc;
-    strftime :: (__s: *u8, __maxsize: u64, __format: *u8, __tp: *tm) -> u64 #c_call #foreign libc;
-}
-
 strptime :: (__s: *u8, __fmt: *u8, __tp: *tm) -> *u8 #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    strftime_l :: (__s: *u8, __maxsize: u32, __format: *u8, __tp: *tm, __loc: locale_t) -> u32 #c_call #foreign libc;
-} else {
-    strftime_l :: (__s: *u8, __maxsize: u64, __format: *u8, __tp: *tm, __loc: locale_t) -> u64 #c_call #foreign libc;
-}
-
 strptime_l :: (__s: *u8, __fmt: *u8, __tp: *tm, __loc: locale_t) -> *u8 #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    gmtime :: (__timer: *time_t) -> *tm #c_call #foreign libc "__gmtime64";
-    localtime :: (__timer: *time_t) -> *tm #c_call #foreign libc "__localtime64";
-    gmtime_r :: (__timer: *time_t, __tp: *tm) -> *tm #c_call #foreign libc "__gmtime64_r";
-    localtime_r :: (__t: *time_t, __tp: *tm) -> *tm #c_call #foreign libc "__localtime64_r";
-} else {
-    gmtime :: (__timer: *time_t) -> *tm #c_call #foreign libc;
-    localtime :: (__timer: *time_t) -> *tm #c_call #foreign libc;
-    gmtime_r :: (__timer: *time_t, __tp: *tm) -> *tm #c_call #foreign libc;
-    localtime_r :: (__timer: *time_t, __tp: *tm) -> *tm #c_call #foreign libc;
-}
-
 asctime :: (__tp: *tm) -> *u8 #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    ctime :: (__timer: *time_t) -> *u8 #c_call #foreign libc "__ctime64";
-} else {
-    ctime :: (__timer: *time_t) -> *u8 #c_call #foreign libc;
-}
-
 asctime_r :: (__tp: *tm, __buf: *u8) -> *u8 #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    ctime_r :: (__timer: *time_t, __buf: *u8) -> *u8 #c_call #foreign libc "__ctime64_r";
-} else {
-    ctime_r :: (__timer: *time_t, __buf: *u8) -> *u8 #c_call #foreign libc;
-}
-
 __tzname: [2] *u8 #elsewhere libc;
 __daylight: s32 #elsewhere libc;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    __timezone: s32 #elsewhere libc;
-} else {
-    __timezone: s64 #elsewhere libc;
-}
-
 tzname: [2] *u8 #elsewhere libc;
 tzset :: () -> void #c_call #foreign libc;
 daylight: s32 #elsewhere libc;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    timezone_: s32 #elsewhere libc "timezone";
-    timegm :: (__tp: *tm) -> time_t #c_call #foreign libc "__timegm64";
-    timelocal :: (__tp: *tm) -> time_t #c_call #foreign libc "__mktime64";
-} else {
-    timezone_: s64 #elsewhere libc "timezone";
-    timegm :: (__tp: *tm) -> time_t #c_call #foreign libc;
-    timelocal :: (__tp: *tm) -> time_t #c_call #foreign libc;
-}
-
 dysize :: (__year: s32) -> s32 #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    nanosleep :: (__requested_time: *timespec, __remaining: *timespec) -> s32 #c_call #foreign libc "__nanosleep64";
-    clock_getres :: (__clock_id: clockid_t, __res: *timespec) -> s32 #c_call #foreign libc "__clock_getres64";
-    clock_gettime :: (__clock_id: clockid_t, __tp: *timespec) -> s32 #c_call #foreign libc "__clock_gettime64";
-    clock_settime :: (__clock_id: clockid_t, __tp: *timespec) -> s32 #c_call #foreign libc "__clock_settime64";
-    clock_nanosleep :: (__clock_id: clockid_t, __flags: s32, __req: *timespec, __rem: *timespec) -> s32 #c_call #foreign libc "__clock_nanosleep_time64";
-} else {
-    nanosleep :: (__requested_time: *timespec, __remaining: *timespec) -> s32 #c_call #foreign libc;
-    clock_getres :: (__clock_id: clockid_t, __res: *timespec) -> s32 #c_call #foreign libc;
-    clock_gettime :: (__clock_id: clockid_t, __tp: *timespec) -> s32 #c_call #foreign libc;
-    clock_settime :: (__clock_id: clockid_t, __tp: *timespec) -> s32 #c_call #foreign libc;
-    clock_nanosleep :: (__clock_id: clockid_t, __flags: s32, __req: *timespec, __rem: *timespec) -> s32 #c_call #foreign libc;
-}
-
 clock_getcpuclockid :: (__pid: pid_t, __clock_id: *clockid_t) -> s32 #c_call #foreign libc;
 timer_create :: (__clock_id: clockid_t, __evp: *sigevent, __timerid: *timer_t) -> s32 #c_call #foreign librt;
 timer_delete :: (__timerid: timer_t) -> s32 #c_call #foreign librt;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    timer_settime :: (__timerid: timer_t, __flags: s32, __value: *itimerspec, __ovalue: *itimerspec) -> s32 #c_call #foreign librt "__timer_settime64";
-    timer_gettime :: (__timerid: timer_t, __value: *itimerspec) -> s32 #c_call #foreign librt "__timer_gettime64";
-} else {
-    timer_settime :: (__timerid: timer_t, __flags: s32, __value: *itimerspec, __ovalue: *itimerspec) -> s32 #c_call #foreign librt;
-    timer_gettime :: (__timerid: timer_t, __value: *itimerspec) -> s32 #c_call #foreign librt;
-}
-
 timer_getoverrun :: (__timerid: timer_t) -> s32 #c_call #foreign librt;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    timespec_get :: (__ts: *timespec, __base: s32) -> s32 #c_call #foreign libc "__timespec_get64";
-    timespec_getres :: (__ts: *timespec, __base: s32) -> s32 #c_call #foreign libc "__timespec_getres64";
-} else {
-    timespec_get :: (__ts: *timespec, __base: s32) -> s32 #c_call #foreign libc;
-    timespec_getres :: (__ts: *timespec, __base: s32) -> s32 #c_call #foreign libc;
-}
-
 getdate_err: s32 #elsewhere libc;
 getdate :: (__string: *u8) -> *tm #c_call #foreign libc;
 getdate_r :: (__string: *u8, __resbufp: *tm) -> s32 #c_call #foreign libc;
 
 #if CPU == .ARM64 {
-    // Structure describing file times.
-    utimbuf :: struct {
-        actime: s64 #align 8; // Access time.
-        modtime: s64; // Modification time.
-    }
+    settimeofday :: (__tv: *timeval, __tz: *timezone) -> s32 #c_call #foreign libc;
+    adjtime :: (__delta: *timeval, __olddelta: *timeval) -> s32 #c_call #foreign libc;
 
-    utime :: (__file: *u8, __file_times: *utimbuf) -> s32 #c_call #foreign libc;
-} else #if ARCHITECTURE == .X86 {
-    // Structure crudely representing a timezone. This is obsolete and should never be used.
-    timezone :: struct {
-        tz_minuteswest: s32 #align 4; // Minutes west of GMT.
-        tz_dsttime: s32; // Nonzero if DST is ever in effect.
-    }
-
-    gettimeofday :: (__tv: *timeval, __tz: *void) -> s32 #c_call #foreign libc "__gettimeofday64";
+    getitimer :: (__which: __itimer_which, __value: *itimerval) -> s32 #c_call #foreign libc;
+    setitimer :: (__which: __itimer_which, __new: *itimerval, __old: *itimerval) -> s32 #c_call #foreign libc;
+    utimes :: (__file: *u8, __tvp: *[2] timeval) -> s32 #c_call #foreign libc;
+    lutimes :: (__file: *u8, __tvp: *[2] timeval) -> s32 #c_call #foreign libc;
+    futimes :: (__fd: s32, __tvp: *[2] timeval) -> s32 #c_call #foreign libc;
+    futimesat :: (__fd: s32, __file: *u8, __tvp: *[2] timeval) -> s32 #c_call #foreign libc;
+} else #if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
     settimeofday :: (__tv: *timeval, __tz: *timezone) -> s32 #c_call #foreign libc "__settimeofday64";
     adjtime :: (__delta: *timeval, __olddelta: *timeval) -> s32 #c_call #foreign libc "__adjtime64";
-
-    // Values for the first argument to `getitimer` and `setitimer`.
-    __itimer_which :: enum u32 {
-        // Timers run in real time.
-        REAL :: cast(u32) (0);
-        ITIMER_REAL :: REAL;
-        // Timers run only when the process is executing.
-        VIRTUAL :: cast(u32) (1);
-        ITIMER_VIRTUAL :: VIRTUAL;
-        // Timers run when the process is executing and when the system is executing on behalf of the
-        // process.
-        PROF :: cast(u32) (2);
-        ITIMER_PROF :: PROF;
-    }
-
-    // Type of the second argument to `getitimer` and the second and third arguments `setitimer`.
-    itimerval :: struct {
-        // Value to put into `it_value` when the timer expires.
-        it_interval: timeval #align 4;
-        // Time to the next timer expiration.
-        it_value: timeval;
-    }
 
     getitimer :: (__which: __itimer_which, __value: *itimerval) -> s32 #c_call #foreign libc "__getitimer64";
     setitimer :: (__which: __itimer_which, __new: *itimerval, __old: *itimerval) -> s32 #c_call #foreign libc "__setitimer64";
@@ -610,69 +530,7 @@ getdate_r :: (__string: *u8, __resbufp: *tm) -> s32 #c_call #foreign libc;
     lutimes :: (__file: *u8, __tvp: *[2] timeval) -> s32 #c_call #foreign libc "__lutimes64";
     futimes :: (__fd: s32, __tvp: *[2] timeval) -> s32 #c_call #foreign libc "__futimes64";
     futimesat :: (__fd: s32, __file: *u8, __tvp: *[2] timeval) -> s32 #c_call #foreign libc "__futimesat64";
-
-    // Structure describing file times.
-    utimbuf :: struct {
-        actime: s64 #align 4; // Access time.
-        modtime: s64; // Modification time.
-    }
-
-    utime :: (__file: *u8, __file_times: *utimbuf) -> s32 #c_call #foreign libc "__utime64";
-} else #if ARCHITECTURE == .ARM {
-    // Structure crudely representing a timezone. This is obsolete and should never be used.
-    timezone :: struct {
-        tz_minuteswest: s32 #align 4; // Minutes west of GMT.
-        tz_dsttime: s32; // Nonzero if DST is ever in effect.
-    }
-
-    gettimeofday :: (__tv: *timeval, __tz: *void) -> s32 #c_call #foreign libc "__gettimeofday64";
-    settimeofday :: (__tv: *timeval, __tz: *timezone) -> s32 #c_call #foreign libc "__settimeofday64";
-    adjtime :: (__delta: *timeval, __olddelta: *timeval) -> s32 #c_call #foreign libc "__adjtime64";
-
-    // Values for the first argument to `getitimer` and `setitimer`.
-    __itimer_which :: enum u32 {
-        // Timers run in real time.
-        REAL :: cast(u32) (0);
-        ITIMER_REAL :: REAL;
-        // Timers run only when the process is executing.
-        VIRTUAL :: cast(u32) (1);
-        ITIMER_VIRTUAL :: VIRTUAL;
-        // Timers run when the process is executing and when the system is executing on behalf of the
-        // process.
-        PROF :: cast(u32) (2);
-        ITIMER_PROF :: PROF;
-    }
-
-    // Type of the second argument to `getitimer` and the second and third arguments `setitimer`.
-    itimerval :: struct {
-        // Value to put into `it_value` when the timer expires.
-        it_interval: timeval #align 8;
-        // Time to the next timer expiration.
-        it_value: timeval;
-    }
-
-    getitimer :: (__which: __itimer_which, __value: *itimerval) -> s32 #c_call #foreign libc "__getitimer64";
-    setitimer :: (__which: __itimer_which, __new: *itimerval, __old: *itimerval) -> s32 #c_call #foreign libc "__setitimer64";
-    utimes :: (__file: *u8, __tvp: *[2] timeval) -> s32 #c_call #foreign libc "__utimes64";
-    lutimes :: (__file: *u8, __tvp: *[2] timeval) -> s32 #c_call #foreign libc "__lutimes64";
-    futimes :: (__fd: s32, __tvp: *[2] timeval) -> s32 #c_call #foreign libc "__futimes64";
-    futimesat :: (__fd: s32, __file: *u8, __tvp: *[2] timeval) -> s32 #c_call #foreign libc "__futimesat64";
-
-    // Structure describing file times.
-    utimbuf :: struct {
-        actime: s64 #align 8; // Access time.
-        modtime: s64; // Modification time.
-    }
-
-    utime :: (__file: *u8, __file_times: *utimbuf) -> s32 #c_call #foreign libc "__utime64";
 } else {
-    // Structure crudely representing a timezone. This is obsolete and should never be used.
-    timezone :: struct {
-        tz_minuteswest: s32 #align 4; // Minutes west of GMT.
-        tz_dsttime: s32; // Nonzero if DST is ever in effect.
-    }
-
-    gettimeofday :: (__tv: *timeval, __tz: *void) -> s32 #c_call #foreign libc;
     // Set the current time of day and timezone information. This call is restricted to the super-user.
     // Setting the timezone in this way is obsolete, but we don't yet warn about it because it still has
     // some uses for which there is no alternative.
@@ -681,28 +539,6 @@ getdate_r :: (__string: *u8, __resbufp: *tm) -> s32 #c_call #foreign libc;
     // with the amount of time adjustment remaining to be done from the last `adjtime` call. This call
     // is restricted to the super-user.
     adjtime :: (__delta: *timeval, __olddelta: *timeval) -> s32 #c_call #foreign libc;
-
-    // Values for the first argument to `getitimer` and `setitimer`.
-    __itimer_which :: enum u32 {
-        // Timers run in real time.
-        REAL :: cast(u32) (0);
-        ITIMER_REAL :: REAL;
-        // Timers run only when the process is executing.
-        VIRTUAL :: cast(u32) (1);
-        ITIMER_VIRTUAL :: VIRTUAL;
-        // Timers run when the process is executing and when the system is executing on behalf of the
-        // process.
-        PROF :: cast(u32) (2);
-        ITIMER_PROF :: PROF;
-    }
-
-    // Type of the second argument to `getitimer` and the second and third arguments `setitimer`.
-    itimerval :: struct {
-        // Value to put into `it_value` when the timer expires.
-        it_interval: timeval #align 8;
-        // Time to the next timer expiration.
-        it_value: timeval;
-    }
 
     // Set *VALUE to the current setting of timer WHICH. Return 0 on success, -1 on errors.
     getitimer :: (__which: __itimer_which, __value: *itimerval) -> s32 #c_call #foreign libc;
@@ -720,91 +556,52 @@ getdate_r :: (__string: *u8, __resbufp: *tm) -> s32 #c_call #foreign libc;
     // TVP[1]. If TVP is a null pointer, use the current time instead. Returns 0 on success, -1 on
     // errors.
     futimesat :: (__fd: s32, __file: *u8, __tvp: *[2] timeval) -> s32 #c_call #foreign libc;
+}
 
+#if CPU == .ARM64 {
+    itimerval :: struct {
+        it_interval: timeval #align 8;
+        it_value: timeval;
+    }
+} else #if ARCHITECTURE == .X86 {
+    // Type of the second argument to `getitimer` and the second and third arguments `setitimer`.
+    itimerval :: struct {
+        // Value to put into `it_value` when the timer expires.
+        it_interval: timeval #align 4;
+        // Time to the next timer expiration.
+        it_value: timeval;
+    }
+} else {
+    // Type of the second argument to `getitimer` and the second and third arguments `setitimer`.
+    itimerval :: struct {
+        // Value to put into `it_value` when the timer expires.
+        it_interval: timeval #align 8;
+        // Time to the next timer expiration.
+        it_value: timeval;
+    }
+}
+
+#if ARCHITECTURE == .X86 {
+    // Structure describing file times.
+    utimbuf :: struct {
+        actime: s64 #align 4; // Access time.
+        modtime: s64; // Modification time.
+    }
+} else {
     // Structure describing file times.
     utimbuf :: struct {
         actime: s64 #align 8; // Access time.
         modtime: s64; // Modification time.
     }
-
-    utime :: (__file: *u8, __file_times: *utimbuf) -> s32 #c_call #foreign libc;
 }
 
 // Fill in TIMEBUF with information about the current time.
 ftime :: (__timebuf: *timeb) -> s32 #c_call #foreign libc;
 
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // Structure describing CPU time used by a process and its children.
-    tms :: struct {
-        tms_utime: clock_t #align 4; // User CPU time.
-        tms_stime: clock_t; // System CPU time.
-        tms_cutime: clock_t; // User CPU time of dead children.
-        tms_cstime: clock_t; // System CPU time of dead children.
-    }
-} else {
-    // Structure describing CPU time used by a process and its children.
-    tms :: struct {
-        tms_utime: clock_t #align 8; // User CPU time.
-        tms_stime: clock_t; // System CPU time.
-        tms_cutime: clock_t; // User CPU time of dead children.
-        tms_cstime: clock_t; // System CPU time of dead children.
-    }
-}
-
 // Store the CPU time used by this process and all its dead children (and their dead children) in
 // BUFFER. Return the elapsed real time, or (`clock_t`) -1 for errors. All times are in `CLK_TCKths`
 // of a second.
 times :: (__buffer: *tms) -> clock_t #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 {
-    ntptimeval :: struct {
-        time: timeval #align 4; // current time (ro)
-        maxerror: s32; // maximum error (us) (ro)
-        esterror: s32; // estimated error (us) (ro)
-        tai: s32; // TAI offset (ro)
-        __glibc_reserved1: s32;
-        __glibc_reserved2: s32;
-        __glibc_reserved3: s32;
-        __glibc_reserved4: s32;
-    }
-
-    adjtimex :: (__ntx: *timex) -> s32 #c_call #foreign libc "___adjtimex64";
-    ntp_gettime :: (__ntv: *ntptimeval) -> s32 #c_call #foreign libc "__ntp_gettime64";
-    ntp_gettimex :: (__ntv: *ntptimeval) -> s32 #c_call #foreign libc "__ntp_gettimex64";
-    ntp_adjtime :: (__ntx: *timex) -> s32 #c_call #foreign libc "___adjtimex64";
-} else #if ARCHITECTURE == .ARM {
-    ntptimeval :: struct {
-        time: timeval #align 8; // current time (ro)
-        maxerror: s32; // maximum error (us) (ro)
-        esterror: s32; // estimated error (us) (ro)
-        tai: s32; // TAI offset (ro)
-        __glibc_reserved1: s32;
-        __glibc_reserved2: s32;
-        __glibc_reserved3: s32;
-        __glibc_reserved4: s32;
-    }
-
-    adjtimex :: (__ntx: *timex) -> s32 #c_call #foreign libc "___adjtimex64";
-    ntp_gettime :: (__ntv: *ntptimeval) -> s32 #c_call #foreign libc "__ntp_gettime64";
-    ntp_gettimex :: (__ntv: *ntptimeval) -> s32 #c_call #foreign libc "__ntp_gettimex64";
-    ntp_adjtime :: (__ntx: *timex) -> s32 #c_call #foreign libc "___adjtimex64";
-} else {
-    ntptimeval :: struct {
-        time: timeval #align 8; // current time (ro)
-        maxerror: s64; // maximum error (us) (ro)
-        esterror: s64; // estimated error (us) (ro)
-        tai: s64; // TAI offset (ro)
-        __glibc_reserved1: s64;
-        __glibc_reserved2: s64;
-        __glibc_reserved3: s64;
-        __glibc_reserved4: s64;
-    }
-
-    adjtimex :: (__ntx: *timex) -> s32 #c_call #foreign libc;
-    ntp_gettimex :: (__ntv: *ntptimeval) -> s32 #c_call #foreign libc;
-    ntp_gettime :: (__ntv: *ntptimeval) -> s32 #c_call #foreign libc "ntp_gettimex";
-    ntp_adjtime :: (__tntx: *timex) -> s32 #c_call #foreign libc;
-}
 
 clockid_t :: enum s32 {
     // Identifier for system-wide realtime clock.
@@ -843,43 +640,28 @@ clockid_t :: enum s32 {
 }
 
 #scope_file
-#if CPU == .ARM64 {
-    #import "Basic";
-
-    #assert(size_of(timezone) == 8);
-    #assert(align_of(timezone) == 4);
-    #assert(offset_of(timezone, "tz_minuteswest") == 0);
-    #assert(offset_of(timezone, "tz_dsttime") == 4);
-    #assert(size_of(itimerval) == 32);
-    #assert(align_of(itimerval) == 8);
-    #assert(offset_of(itimerval, "it_interval") == 0);
-    #assert(offset_of(itimerval, "it_value") == 16);
-}
+#import "Basic";
 
 #assert(size_of(timex) == 208);
 
 #if ARCHITECTURE == .X86 {
     #assert(align_of(timex) == 4);
+    #assert(align_of(itimerval) == 4);
+    #assert(align_of(utimbuf) == 4);
+    #assert(align_of(ntptimeval) == 4);
 } else {
     #assert(align_of(timex) == 8);
+    #assert(align_of(itimerval) == 8);
+    #assert(align_of(utimbuf) == 8);
+    #assert(align_of(ntptimeval) == 8);
 }
 
 #assert(offset_of(timex, "modes") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(timex, "__bitfield") == 4);
-}
-
 #assert(offset_of(timex, "offset") == 8);
 #assert(offset_of(timex, "freq") == 16);
 #assert(offset_of(timex, "maxerror") == 24);
 #assert(offset_of(timex, "esterror") == 32);
 #assert(offset_of(timex, "status") == 40);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(timex, "__bitfield_1") == 44);
-}
-
 #assert(offset_of(timex, "constant") == 48);
 #assert(offset_of(timex, "precision") == 56);
 #assert(offset_of(timex, "tolerance") == 64);
@@ -888,11 +670,6 @@ clockid_t :: enum s32 {
 #assert(offset_of(timex, "ppsfreq") == 96);
 #assert(offset_of(timex, "jitter") == 104);
 #assert(offset_of(timex, "shift") == 112);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(timex, "__bitfield_2") == 116);
-}
-
 #assert(offset_of(timex, "stabil") == 120);
 #assert(offset_of(timex, "jitcnt") == 128);
 #assert(offset_of(timex, "calcnt") == 136);
@@ -900,125 +677,26 @@ clockid_t :: enum s32 {
 #assert(offset_of(timex, "stbcnt") == 152);
 #assert(offset_of(timex, "tai") == 160);
 
-#if CPU == .ARM64 {
-    #assert(offset_of(timex, "__bitfield") == 164);
-    #assert(offset_of(timex, "__bitfield_1") == 168);
-    #assert(offset_of(timex, "__bitfield_2") == 172);
-    #assert(offset_of(timex, "__bitfield_3") == 176);
-    #assert(offset_of(timex, "__bitfield_4") == 180);
-    #assert(offset_of(timex, "__bitfield_5") == 184);
-    #assert(offset_of(timex, "__bitfield_6") == 188);
-    #assert(offset_of(timex, "__bitfield_7") == 192);
-    #assert(offset_of(timex, "__bitfield_8") == 196);
-    #assert(offset_of(timex, "__bitfield_9") == 200);
-    #assert(offset_of(timex, "__bitfield_10") == 204);
-} else #if ARCHITECTURE == .X86 {
-    #assert(offset_of(timex, "__bitfield_3") == 164);
-    #assert(offset_of(timex, "__bitfield_4") == 168);
-    #assert(offset_of(timex, "__bitfield_5") == 172);
-    #assert(offset_of(timex, "__bitfield_6") == 176);
-    #assert(offset_of(timex, "__bitfield_7") == 180);
-    #assert(offset_of(timex, "__bitfield_8") == 184);
-    #assert(offset_of(timex, "__bitfield_9") == 188);
-    #assert(offset_of(timex, "__bitfield_10") == 192);
-    #assert(offset_of(timex, "__bitfield_11") == 196);
-    #assert(offset_of(timex, "__bitfield_12") == 200);
-    #assert(offset_of(timex, "__bitfield_13") == 204);
-    #assert(size_of(timezone) == 8);
-    #assert(align_of(timezone) == 4);
-    #assert(offset_of(timezone, "tz_minuteswest") == 0);
-    #assert(offset_of(timezone, "tz_dsttime") == 4);
-    #assert(size_of(itimerval) == 32);
-    #assert(align_of(itimerval) == 4);
-    #assert(offset_of(itimerval, "it_interval") == 0);
-    #assert(offset_of(itimerval, "it_value") == 16);
-} else #if ARCHITECTURE == .ARM {
-    #assert(offset_of(timex, "__bitfield_3") == 164);
-    #assert(offset_of(timex, "__bitfield_4") == 168);
-    #assert(offset_of(timex, "__bitfield_5") == 172);
-    #assert(offset_of(timex, "__bitfield_6") == 176);
-    #assert(offset_of(timex, "__bitfield_7") == 180);
-    #assert(offset_of(timex, "__bitfield_8") == 184);
-    #assert(offset_of(timex, "__bitfield_9") == 188);
-    #assert(offset_of(timex, "__bitfield_10") == 192);
-    #assert(offset_of(timex, "__bitfield_11") == 196);
-    #assert(offset_of(timex, "__bitfield_12") == 200);
-    #assert(offset_of(timex, "__bitfield_13") == 204);
-    #assert(size_of(timezone) == 8);
-    #assert(align_of(timezone) == 4);
-    #assert(offset_of(timezone, "tz_minuteswest") == 0);
-    #assert(offset_of(timezone, "tz_dsttime") == 4);
-    #assert(size_of(itimerval) == 32);
-    #assert(align_of(itimerval) == 8);
-    #assert(offset_of(itimerval, "it_interval") == 0);
-    #assert(offset_of(itimerval, "it_value") == 16);
-} else {
-    #assert(offset_of(timex, "__bitfield") == 164);
-    #assert(offset_of(timex, "__bitfield_1") == 168);
-    #assert(offset_of(timex, "__bitfield_2") == 172);
-    #assert(offset_of(timex, "__bitfield_3") == 176);
-    #assert(offset_of(timex, "__bitfield_4") == 180);
-    #assert(offset_of(timex, "__bitfield_5") == 184);
-    #assert(offset_of(timex, "__bitfield_6") == 188);
-    #assert(offset_of(timex, "__bitfield_7") == 192);
-    #assert(offset_of(timex, "__bitfield_8") == 196);
-    #assert(offset_of(timex, "__bitfield_9") == 200);
-    #assert(offset_of(timex, "__bitfield_10") == 204);
-    #assert(size_of(timezone) == 8);
-    #assert(align_of(timezone) == 4);
-    #assert(offset_of(timezone, "tz_minuteswest") == 0);
-    #assert(offset_of(timezone, "tz_dsttime") == 4);
-    #assert(size_of(itimerval) == 32);
-    #assert(align_of(itimerval) == 8);
-    #assert(offset_of(itimerval, "it_interval") == 0);
-    #assert(offset_of(itimerval, "it_value") == 16);
-}
-
-#assert(size_of(utimbuf) == 16);
-
-#if ARCHITECTURE == .X86 {
-    #assert(align_of(utimbuf) == 4);
-} else {
-    #assert(align_of(utimbuf) == 8);
-}
-
-#assert(offset_of(utimbuf, "actime") == 0);
-#assert(offset_of(utimbuf, "modtime") == 8);
-
 #if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
+    #assert(offset_of(timex, "__bitfield") == 4);
+    #assert(offset_of(timex, "__bitfield_1") == 44);
+    #assert(offset_of(timex, "__bitfield_2") == 116);
+    #assert(offset_of(timex, "__bitfield_3") == 164);
+    #assert(offset_of(timex, "__bitfield_4") == 168);
+    #assert(offset_of(timex, "__bitfield_5") == 172);
+    #assert(offset_of(timex, "__bitfield_6") == 176);
+    #assert(offset_of(timex, "__bitfield_7") == 180);
+    #assert(offset_of(timex, "__bitfield_8") == 184);
+    #assert(offset_of(timex, "__bitfield_9") == 188);
+    #assert(offset_of(timex, "__bitfield_10") == 192);
+    #assert(offset_of(timex, "__bitfield_11") == 196);
+    #assert(offset_of(timex, "__bitfield_12") == 200);
+    #assert(offset_of(timex, "__bitfield_13") == 204);
     #assert(size_of(tms) == 16);
     #assert(align_of(tms) == 4);
-} else {
-    #assert(size_of(tms) == 32);
-    #assert(align_of(tms) == 8);
-}
-
-#assert(offset_of(tms, "tms_utime") == 0);
-
-#if ARCHITECTURE == .X86 {
     #assert(offset_of(tms, "tms_stime") == 4);
     #assert(offset_of(tms, "tms_cutime") == 8);
     #assert(offset_of(tms, "tms_cstime") == 12);
-    #assert(size_of(ntptimeval) == 44);
-    #assert(align_of(ntptimeval) == 4);
-} else #if ARCHITECTURE == .ARM {
-    #assert(offset_of(tms, "tms_stime") == 4);
-    #assert(offset_of(tms, "tms_cutime") == 8);
-    #assert(offset_of(tms, "tms_cstime") == 12);
-    #assert(size_of(ntptimeval) == 48);
-    #assert(align_of(ntptimeval) == 8);
-} else {
-    #assert(offset_of(tms, "tms_stime") == 8);
-    #assert(offset_of(tms, "tms_cutime") == 16);
-    #assert(offset_of(tms, "tms_cstime") == 24);
-    #assert(size_of(ntptimeval) == 72);
-    #assert(align_of(ntptimeval) == 8);
-}
-
-#assert(offset_of(ntptimeval, "time") == 0);
-#assert(offset_of(ntptimeval, "maxerror") == 16);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
     #assert(offset_of(ntptimeval, "esterror") == 20);
     #assert(offset_of(ntptimeval, "tai") == 24);
     #assert(offset_of(ntptimeval, "__glibc_reserved1") == 28);
@@ -1026,6 +704,22 @@ clockid_t :: enum s32 {
     #assert(offset_of(ntptimeval, "__glibc_reserved3") == 36);
     #assert(offset_of(ntptimeval, "__glibc_reserved4") == 40);
 } else {
+    #assert(offset_of(timex, "__bitfield") == 164);
+    #assert(offset_of(timex, "__bitfield_1") == 168);
+    #assert(offset_of(timex, "__bitfield_2") == 172);
+    #assert(offset_of(timex, "__bitfield_3") == 176);
+    #assert(offset_of(timex, "__bitfield_4") == 180);
+    #assert(offset_of(timex, "__bitfield_5") == 184);
+    #assert(offset_of(timex, "__bitfield_6") == 188);
+    #assert(offset_of(timex, "__bitfield_7") == 192);
+    #assert(offset_of(timex, "__bitfield_8") == 196);
+    #assert(offset_of(timex, "__bitfield_9") == 200);
+    #assert(offset_of(timex, "__bitfield_10") == 204);
+    #assert(size_of(tms) == 32);
+    #assert(align_of(tms) == 8);
+    #assert(offset_of(tms, "tms_stime") == 8);
+    #assert(offset_of(tms, "tms_cutime") == 16);
+    #assert(offset_of(tms, "tms_cstime") == 24);
     #assert(offset_of(ntptimeval, "esterror") == 24);
     #assert(offset_of(ntptimeval, "tai") == 32);
     #assert(offset_of(ntptimeval, "__glibc_reserved1") == 40);
@@ -1033,3 +727,26 @@ clockid_t :: enum s32 {
     #assert(offset_of(ntptimeval, "__glibc_reserved3") == 56);
     #assert(offset_of(ntptimeval, "__glibc_reserved4") == 64);
 }
+
+#assert(size_of(timezone) == 8);
+#assert(align_of(timezone) == 4);
+#assert(offset_of(timezone, "tz_minuteswest") == 0);
+#assert(offset_of(timezone, "tz_dsttime") == 4);
+#assert(size_of(itimerval) == 32);
+#assert(offset_of(itimerval, "it_interval") == 0);
+#assert(offset_of(itimerval, "it_value") == 16);
+#assert(size_of(utimbuf) == 16);
+#assert(offset_of(utimbuf, "actime") == 0);
+#assert(offset_of(utimbuf, "modtime") == 8);
+#assert(offset_of(tms, "tms_utime") == 0);
+
+#if ARCHITECTURE == .X86 {
+    #assert(size_of(ntptimeval) == 44);
+} else #if ARCHITECTURE == .ARM {
+    #assert(size_of(ntptimeval) == 48);
+} else {
+    #assert(size_of(ntptimeval) == 72);
+}
+
+#assert(offset_of(ntptimeval, "time") == 0);
+#assert(offset_of(ntptimeval, "maxerror") == 16);
