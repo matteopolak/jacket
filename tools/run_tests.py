@@ -9,7 +9,7 @@ imports its siblings by bare name), with tools/ on PYTHONPATH so cross-folder im
     python3 tools/run_tests.py                                  # every test_*.py
     python3 tools/run_tests.py -p 'test_sdl*.py' -v             # only the matching files, verbosely
     python3 tools/run_tests.py -p test_a.py -p test_b.py        # several patterns, one run
-    python3 tools/run_tests.py ci native_bindings -j 1         # only these folders, one at a time
+    python3 tools/run_tests.py ci binding_providers -j 1         # only these folders, one at a time
     python3 tools/run_tests.py -p tools/ci/test_pins.py         # a pattern may be a path: that folder's file
 
 A folder runs in its own process and is killed after `--timeout` seconds (FOLDER_TIMEOUTS raises the limit of
@@ -41,7 +41,7 @@ from toolkit.repo import jaifmt_path
 TOOLS = Path(__file__).resolve().parent
 NO_TESTS_RAN = 5  # unittest's exit status when a folder has no file matching the pattern
 DEFAULT_TIMEOUT = 900  # seconds one folder's tests may take
-FOLDER_TIMEOUTS = {"native_bindings": 1800, "stdlib": 1800, "ci": 1800}
+FOLDER_TIMEOUTS = {"binding_providers": 1800, "stdlib": 1800, "ci": 1800}
 
 
 class FixtureError(Exception):

@@ -10,7 +10,8 @@ and the ALLOW set (mentions of files that only exist in a user's checkout).
 
 Rust, Jai and `tests/**/*.txt` files are scanned whole for `docs/**/*.md` pages they cite (an error hint, a
 comment naming the page that explains the code), which must exist; DOC_FIXTURES lists the made-up pages the
-doc tools' own tests use.
+doc tools' own tests use, and a line that holds `repo-paths: fixture` (a trailing comment next to a fixture file
+name) is not scanned. Paths match the case of the file on disk, also on a filesystem that ignores case.
 
 Two more checks keep the docs honest. A backticked `crate::path::Item` in docs/**/*.md (`jaic::progress::mode`,
 `jacket_config::env`) must resolve: the crate is a folder under crates/, each module a file or folder below its
@@ -20,6 +21,7 @@ docs/README.md through the links of the index pages (a folder's README.md lists 
 """
 
 import functools
+import os
 import re
 import sys
 from pathlib import Path
@@ -75,6 +77,8 @@ MENTION = re.compile(
 # Pages that the tests of the doc tools make up; they exist only inside those tests.
 DOC_FIXTURES = {"docs/a/b.md", "docs/reference/a.md", "docs/reference/b.md", "docs/home.md"}
 DOC_CITE = re.compile(r"(?<![\w./$*{}<-])(docs/[\w./-]*?\.md)(?![\w*{}<])")
+# A line with this text names a file of a test's fixture project, not a page of this repository.
+FIXTURE_MARK = "repo-paths: fixture"
 LINK = re.compile(r"\]\(([^)\s#]+)(?:#[^)]*)?\)")
 SKIP_CHARS = set("*<>{}$[]")
 
@@ -100,6 +104,36 @@ def header(text, slashes=False):
             closed = quote in lines[i]
             i += 1
     return "\n".join(out)
+
+
+@functools.lru_cache(maxsize=None)
+def names_in(folder):
+    """The file names directly in `folder`, as the filesystem spells them."""
+    try:
+        return frozenset(os.listdir(folder))
+    except OSError:
+        return frozenset()
+
+
+def exists_exact(path, root=ROOT):
+    """Whether `path` exists with the case it is written in: `docs/readme.md` is not `docs/README.md`.
+
+    A filesystem that ignores case answers `exists()` for both; each part below `root` is looked up in
+    its folder's listing instead.
+    """
+    path = Path(os.path.normpath(path))
+    if not path.exists():
+        return False
+    try:
+        parts = path.relative_to(Path(os.path.normpath(root))).parts
+    except ValueError:
+        return True
+    folder = Path(os.path.normpath(root))
+    for part in parts:
+        if part not in names_in(folder):
+            return False
+        folder = folder / part
+    return True
 
 
 def skipped(rel):
@@ -137,8 +171,8 @@ def check_text(name, text, root=ROOT, doc_dir=None):
             continue
         if (
             not skipped(token)
-            and not (root / token).exists()
-            and not (doc_dir and (doc_dir / token).exists())
+            and not exists_exact(root / token, root)
+            and not (doc_dir and exists_exact(doc_dir / token, root))
         ):
             errors.append(f"{name}: missing path {token}")
     if doc_dir is not None:
@@ -151,19 +185,19 @@ def check_text(name, text, root=ROOT, doc_dir=None):
                 or not re.search(r"[./]", target)
             ):
                 continue
-            resolved = (doc_dir / target).resolve()
-            if not resolved.exists():
+            if not exists_exact(doc_dir / target, root):
                 errors.append(f"{name}: dead link {target}")
     return errors
 
 
 def check_cited_docs(name, text, root=ROOT):
     """Errors for the `docs/**/*.md` pages the code or test file `text` cites that do not exist."""
-    found = {m.group(1) for m in DOC_CITE.finditer(text)}
+    lines = (line for line in text.splitlines() if FIXTURE_MARK not in line)
+    found = {m.group(1) for line in lines for m in DOC_CITE.finditer(line)}
     return [
         f"{name}: cites missing doc {page}"
         for page in sorted(found)
-        if page not in DOC_FIXTURES and not (root / page).exists()
+        if page not in DOC_FIXTURES and not exists_exact(root / page, root)
     ]
 
 

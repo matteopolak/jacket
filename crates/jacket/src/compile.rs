@@ -19,11 +19,12 @@
 //!
 //! `check` is `jaic -check <args>`. `run` is `jaic <args>` followed by the program (arguments
 //! after `--` go to it); with `-interp` the whole command line, `--` included, is jaic's.
-use std::ffi::{OsStr, OsString};
+use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
 use jacket_config::profile::Resolved;
 use jacket_config::{Files, Loaded};
+use jaic_cli_args::arguments::Compiler;
 
 /// What the project contributes to a command line.
 pub(crate) struct Context<'a> {
@@ -34,45 +35,9 @@ pub(crate) struct Context<'a> {
     pub profile: &'a Resolved,
 }
 
-fn text(arg: &OsStr) -> &str {
-    arg.to_str().unwrap_or("")
-}
-
-/// The arguments that are jaic's own flags and files: up to the metaprogram's `-` or the
-/// program's `--`.
-fn flag_region(args: &[OsString]) -> &[OsString] {
-    let end = args
-        .iter()
-        .position(|a| a == "-" || a == "--")
-        .unwrap_or(args.len());
-    &args[..end]
-}
-
-fn has_flag(region: &[OsString], name: &str) -> bool {
-    region.iter().any(|a| {
-        let a = text(a);
-
-        a == name
-            || a.strip_prefix(name)
-                .is_some_and(|rest| rest.starts_with('='))
-    })
-}
-
 /// The `.jai` file the arguments name, if any.
 pub(crate) fn named_input(args: &[OsString]) -> Option<&OsString> {
-    flag_region(args)
-        .iter()
-        .find(|a| text(a).ends_with(".jai") && !text(a).starts_with('-'))
-}
-
-/// Whether the arguments only ask about jaic (`-help`, `-version`): nothing is added to them.
-fn asks_about_jaic(args: &[OsString]) -> bool {
-    flag_region(args).iter().any(|a| {
-        matches!(
-            text(a),
-            "-help" | "--help" | "-h" | "-version" | "--version"
-        )
-    })
+    Compiler::read(args).input().map(|at| &args[at])
 }
 
 /// The entry file of the project at hand, absolute.
@@ -127,17 +92,25 @@ pub(crate) fn place_profile(
 ) {
     let ours = profile.data();
     let text = ours.to_flag();
-    let Some(at) = flag_region(argv)
-        .windows(2)
-        .position(|pair| pair[0] == "-build_settings" && pair[1] == text.as_str())
+    let read = Compiler::read(argv);
+    let Some(setting) = read
+        .option("-build_settings")
+        .filter(|setting| setting.value.as_deref() == Some(text.as_str()))
     else {
         return;
     };
+    let at = setting.value_index();
+    let inline = setting.inline;
     let mut placed = ours;
 
     placed.output_path = Some(output.to_string_lossy().into_owned());
     placed.intermediate_path = intermediate.map(|dir| dir.to_string_lossy().into_owned());
-    argv[at + 1] = placed.to_flag().into();
+
+    argv[at] = if inline {
+        format!("-build_settings={}", placed.to_flag()).into()
+    } else {
+        placed.to_flag().into()
+    };
 }
 
 /// What `[project]` and `[experimental]` ask of the compiler, in command-line order.
@@ -243,7 +216,7 @@ pub(crate) fn project_flags(
     loaded: Option<&Loaded>,
     profile: &Resolved,
 ) -> Result<Vec<OsString>, String> {
-    let region = flag_region(args);
+    let read = Compiler::read(args);
     let mut all = match loaded {
         Some(loaded) => supplied(loaded)?,
         None => Vec::new(),
@@ -253,9 +226,9 @@ pub(crate) fn project_flags(
     all.extend(profile_supplied(profile));
 
     for supplied in all {
-        let given = supplied.unless.is_some_and(|others| {
-            has_flag(region, &supplied.flag) || others.iter().any(|o| has_flag(region, o))
-        });
+        let given = supplied
+            .unless
+            .is_some_and(|others| read.has(&supplied.flag) || others.iter().any(|o| read.has(o)));
 
         if !given {
             out.push(supplied.flag.into());
@@ -278,7 +251,7 @@ pub(crate) fn jaic_argv(
         argv.push("-check".into());
     }
 
-    if asks_about_jaic(args) {
+    if Compiler::read(args).asks_about_compiler() {
         argv.extend(args.iter().cloned());
         return Ok(argv);
     }
@@ -297,19 +270,16 @@ pub(crate) fn jaic_argv(
 /// `args` with jacket's `--debug-meta[=stdio|PORT]` spelled the way jaic takes it,
 /// `-debug_compile_time[=...]`: the build script and everything it runs wait for a debugger.
 pub(crate) fn debug_meta(args: &[OsString]) -> Vec<OsString> {
-    let region = flag_region(args).len();
+    let flags = Compiler::read(args).foreign("--debug-meta");
 
     args.iter()
         .enumerate()
-        .map(|(i, arg)| {
-            let spelled = text(arg);
-
-            match spelled.strip_prefix("--debug-meta") {
-                Some(rest) if i < region && (rest.is_empty() || rest.starts_with('=')) => {
-                    OsString::from(format!("-debug_compile_time{rest}"))
-                }
-                _ => arg.clone(),
-            }
+        .map(|(i, arg)| match arg.to_str() {
+            Some(spelled) if flags.contains(&i) => OsString::from(format!(
+                "-debug_compile_time{}",
+                &spelled["--debug-meta".len()..]
+            )),
+            _ => arg.clone(),
         })
         .collect()
 }
@@ -327,15 +297,14 @@ pub(crate) struct Placement {
 /// executable's folder (`-output_path`, or `-exe` with a folder), and no intermediates when they
 /// name `-intermediate_path`.
 pub(crate) fn placement(argv: &[OsString]) -> Placement {
-    let region = flag_region(argv);
-    let writes = !asks_about_jaic(argv)
+    let read = Compiler::read(argv);
+    let writes = !read.asks_about_compiler()
         && !["-check", "-interp", "-deps", "-output_path"]
             .iter()
-            .any(|flag| has_flag(region, flag));
-    let exe_dir = region
-        .iter()
-        .position(|a| a == "-exe")
-        .and_then(|i| region.get(i + 1))
+            .any(|flag| read.has(flag));
+    let exe_dir = read
+        .option("-exe")
+        .and_then(|exe| exe.value.as_deref())
         .is_some_and(|exe| {
             let exe = Path::new(exe);
             exe.is_absolute() || exe.components().count() > 1
@@ -344,13 +313,13 @@ pub(crate) fn placement(argv: &[OsString]) -> Placement {
 
     Placement {
         output,
-        intermediate: output && !has_flag(region, "-intermediate_path"),
+        intermediate: output && !read.has("-intermediate_path"),
     }
 }
 
 /// `jacket run`'s arguments split into jaic's and the program's.
 pub(crate) fn split_run(args: &[OsString]) -> (&[OsString], &[OsString]) {
-    if flag_region_has(args, "-interp") {
+    if Compiler::read(args).has("-interp") {
         return (args, &[]);
     }
 
@@ -358,10 +327,6 @@ pub(crate) fn split_run(args: &[OsString]) -> (&[OsString], &[OsString]) {
         Some(i) => (&args[..i], &args[i + 1..]),
         None => (args, &[]),
     }
-}
-
-fn flag_region_has(args: &[OsString], flag: &str) -> bool {
-    has_flag(flag_region(args), flag)
 }
 
 /// The executable a successful jaic build wrote, read from the `JAIC_REPORT_EXE` file `report`
@@ -800,5 +765,30 @@ mod tests {
         );
         // A metaprogram's or the program's arguments are not jaic's.
         assert_eq!(at(&["m.jai", "-", "-output_path", "x"]), both);
+    }
+
+    #[test]
+    fn an_options_value_is_never_read_as_a_flag_or_an_input() {
+        let args = |list: &[&str]| -> Vec<OsString> { list.iter().map(OsString::from).collect() };
+
+        // `-interp` here is the value of `-add`, so the build still writes output.
+        assert!(placement(&args(&["main.jai", "-add", "-interp"])).output);
+        assert!(!placement(&args(&["main.jai", "-interp"])).output);
+        // `-check` is `-exe`'s value, a name without a folder.
+        assert!(placement(&args(&["main.jai", "-exe", "-check"])).output);
+        // `-output_path` as a value does not place the output.
+        assert!(placement(&args(&["main.jai", "-add", "-output_path"])).output);
+        assert!(placement(&args(&["main.jai", "-import_dir", "-intermediate_path"])).intermediate);
+        // `x.jai` after `-add` is its value: no input file is named.
+        assert!(named_input(&args(&["-add", "x.jai"])).is_none());
+        assert_eq!(
+            named_input(&args(&["-add", "x.jai", "app.jai"])),
+            Some(&OsString::from("app.jai"))
+        );
+        // The program's own arguments are not jaic's.
+        assert_eq!(
+            split_run(&args(&["main.jai", "-add", "-interp", "--", "a"])).1,
+            args(&["a"])
+        );
     }
 }

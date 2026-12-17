@@ -3,7 +3,7 @@ import unittest
 from pathlib import Path
 
 import check_native_libs as cnl
-from native import provided_libs
+from native_libs import provided_libs
 from toolkit.repo import ROOT
 
 MANIFEST = {"libraries": {"stb_image": {}}}

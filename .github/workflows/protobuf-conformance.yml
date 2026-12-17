@@ -1,5 +1,5 @@
 name: protobuf conformance
-# Google's conformance_test_runner against Extensions/Protobuf (tools/protobuf_conformance/run.py,
+# Google's conformance_test_runner against Extensions/Protobuf (tools/conformance/protobuf/run.py,
 # docs/extensions/protobuf.md). The runner is built from the pinned release and run in the bench sandbox.
 # Nightly, when the Protobuf module or this harness changes, and by hand.
 on:
@@ -9,7 +9,7 @@ on:
     branches: [main]
     paths:
       - stdlib/Extensions/Protobuf/**
-      - tools/protobuf_conformance/**
+      - tools/conformance/protobuf/**
       - tools/toolkit/sandboxed.py
       - tools/bench/sandbox.py
       - .github/workflows/protobuf-conformance.yml
@@ -48,15 +48,15 @@ jobs:
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: target/upstream-suites/protobuf/sources
-          key: protobuf-conformance-sources-${{ hashFiles('tools/protobuf_conformance/run.py') }}
+          key: protobuf-conformance-sources-${{ hashFiles('tools/conformance/protobuf/run.py') }}
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: target/upstream-suites/protobuf/build
-          key: protobuf-conformance-build-${{ hashFiles('tools/protobuf_conformance/run.py') }}
+          key: protobuf-conformance-build-${{ hashFiles('tools/conformance/protobuf/run.py') }}
       - name: Build jaic
         run: cargo build --release --locked -p jaic-cli
       - name: Run the conformance suite
-        run: python3 -u tools/protobuf_conformance/run.py --jaic target/release/jaic
+        run: python3 -u tools/conformance/protobuf/run.py --jaic target/release/jaic
       - name: Keep the runner's output
         if: ${{ always() && !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

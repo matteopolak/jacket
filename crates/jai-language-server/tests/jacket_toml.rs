@@ -283,7 +283,7 @@ fn entries_are_completed_from_the_jai_files_of_the_project() {
 fn a_package_module_is_completed_from_the_folders_that_hold_module_jai() {
     let items = complete(
         "[package]\nmodule = \"|\"\n",
-        &[("Parser/module.jai", ""), ("docs/readme.md", "")],
+        &[("Parser/module.jai", ""), ("docs/readme.md", "")], // repo-paths: fixture
     );
 
     assert!(labels(&items).contains(&"Parser"));

@@ -49,11 +49,22 @@ fn a_body_with_an_error_is_lowered_once() {
     assert_eq!(failing, fixed);
 }
 
+/// What the bodies of a `chain` hold besides the names they need.
+#[derive(Clone, Copy, PartialEq)]
+enum Extra {
+    Nothing,
+    /// Procedures and a lambda of their own.
+    Nested,
+    /// A struct declared in the body and a generic procedure called with it.
+    Local,
+}
+
 /// A program whose bodies form a chain: `provide_i` needs `late_{i-1}`, which `provide_{i-1}`
 /// declares into the file (when `dynamic`; else the file declares them all). The bodies are
 /// reached from the last to the first, so each is tried before the one it needs.
-fn chain(count: usize, dynamic: bool, called: bool, nested: bool) -> String {
-    let mut text = String::from("anchor :: 0;\n");
+fn chain(count: usize, dynamic: bool, called: bool, extra: Extra) -> String {
+    let mut text =
+        String::from("anchor :: 0;\ngeneric_size :: ($T: Type) -> s64 { return size_of(T); }\n");
 
     for i in 0..count {
         let mut need = if i == 0 {
@@ -62,8 +73,15 @@ fn chain(count: usize, dynamic: bool, called: bool, nested: bool) -> String {
             format!("y_{i} := late_{}; ", i - 1)
         };
 
-        if nested {
+        if extra == Extra::Nested {
             need += &format!("inner_{i} :: () {{ z := {i}; }} inner_{i}(); f_{i} := () => {i}; ");
+        }
+
+        if extra == Extra::Local {
+            // A type declared in a body is made again by each attempt at it, and so is each generic instance of it,
+            // also by an attempt that fails afterwards.
+            need = format!("Local_{i} :: struct {{ a: s64; }} n_{i} := generic_size(Local_{i}); ")
+                + &need;
         }
 
         if dynamic {
@@ -94,8 +112,8 @@ fn a_chain_of_waiting_bodies_is_lowered_again_once_each() {
     // Called from `main`, and only declared (the program's own bodies are lowered whether or
     // not they are reached).
     for (count, called) in [(1, true), (6, true), (12, true), (6, false), (12, false)] {
-        let (fixed, none) = attempts(&chain(count, false, called, false));
-        let (waiting, error) = attempts(&chain(count, true, called, false));
+        let (fixed, none) = attempts(&chain(count, false, called, Extra::Nothing));
+        let (waiting, error) = attempts(&chain(count, true, called, Extra::Nothing));
 
         assert!(none.is_none(), "{none:?}");
         assert!(error.is_none(), "{error:?}");
@@ -111,14 +129,52 @@ fn a_chain_of_waiting_bodies_is_lowered_again_once_each() {
 #[test]
 fn a_retried_body_leaves_one_copy_of_its_nested_procedures() {
     for count in [1, 6] {
-        let (_, fixed, none) = measure(&chain(count, false, true, true));
-        let (_, waiting, error) = measure(&chain(count, true, true, true));
+        let (_, fixed, none) = measure(&chain(count, false, true, Extra::Nested));
+        let (_, waiting, error) = measure(&chain(count, true, true, Extra::Nested));
 
         assert!(none.is_none(), "{none:?}");
         assert!(error.is_none(), "{error:?}");
         assert_eq!(
             waiting, fixed,
             "{count}: procedures after waiting and retrying"
+        );
+    }
+}
+
+/// How many instances `generic_size` has once `source` is compiled.
+fn generic_instances(source: &str) -> usize {
+    let stdlib = test_support::repo::stdlib();
+    let mut options = Options::host();
+
+    options.import_paths = vec![stdlib.clone()];
+    options.set_stdlib(&NativeFs, &stdlib);
+
+    let mut compiler = Compiler::new(options, Arc::new(NativeFs));
+
+    compiler
+        .compile_sources(&[ProgramSource::String(source.into())])
+        .expect("the program compiles");
+
+    let generic = compiler
+        .pr
+        .ids()
+        .find(|&id| compiler.proc(id).name.as_str() == "generic_size")
+        .expect("generic_size");
+
+    compiler.proc(generic).instances.len()
+}
+
+#[test]
+fn a_retried_body_does_not_leave_an_instance_for_each_attempt_at_its_local_type() {
+    for count in [1, 6] {
+        let fixed = generic_instances(&chain(count, false, true, Extra::Local));
+        let waiting = generic_instances(&chain(count, true, true, Extra::Local));
+
+        // The attempt that waited leaves one instance; a body is not tried again, with a new local type, for what
+        // other bodies declare.
+        assert!(
+            waiting <= fixed + count,
+            "{count}: {waiting} instances of a generic procedure after waiting and retrying, {fixed} without"
         );
     }
 }

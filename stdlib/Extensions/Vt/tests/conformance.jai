@@ -1,5 +1,5 @@
 // Expected behavior derived from vte parser tests; no implementation code is copied.
-// Pin: tools/test-data.toml, entry vte (fetched by tools/vt_conformance/fetch.py).
+// Pin: tools/test-data.toml, entry vte (fetched by tools/conformance/vt/fetch.py).
 // The vte parser tests are Copyright (c) 2016 Joe Wilm, under the MIT license in LICENSE-vte beside this file.
 // Adaptations: private markers are separate, overflow drops the sequence with LIMIT,
 // C1 is opt-in, fixed-buffer constructor cases use options, and finish closes DCS.

@@ -4,274 +4,16 @@
 //!
 //! The ones the checkout can build itself, the fixture and conformance data and the Debug helper,
 //! are also built before the run, when a selected test needs one that is missing ([`prepare`]).
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+use jacket_config::TestSetup;
 use jaic_toolchain::package::Need;
 
 use super::exec::OutputOneStart;
 use super::options::TestOptions;
 use super::{Outcome, Status};
-
-/// Where a setup's outputs are.
-#[derive(Clone, Copy)]
-enum Under {
-    /// The output directory the tools write to and the tests read from: `target/` of the checkout,
-    /// or `JACKET_OUTPUT_DIR` ([`output_dir`]).
-    Output,
-    /// The checkout itself.
-    Checkout,
-}
-
-/// A build output a test needs: the script that makes it, and how to tell a test needs it.
-struct Setup {
-    /// What the output is, for the message.
-    what: &'static str,
-    /// The script below the checkout root.
-    script: &'static str,
-    args: &'static [&'static str],
-    /// The test needs this when its source names one of these.
-    mentions: &'static [&'static str],
-    /// The test needs this when its file is below this folder of the standard library.
-    below: Option<&'static str>,
-    under: Under,
-    /// Paths (below `under`, with a trailing `*` meaning any file of that prefix) that exist once
-    /// it is built.
-    outputs: &'static [&'static str],
-    /// The test program reads the output while it compiles (`#insert #run`), so it is built before
-    /// the programs are, not after.
-    before_build: bool,
-}
-
-/// The fixtures `build_portable.py data` writes get a setup each. One run builds them all (the
-/// others are skipped once it has run, [`prepare_with`]). A test of a new generated directory
-/// needs an entry; `every_generated_directory_the_stdlib_tests_read_has_a_setup` finds a missing one.
-const SETUPS: [Setup; 20] = [
-    Setup {
-        what: "the fixture data",
-        script: "tools/portable/build_portable.py",
-        args: &["data"],
-        mentions: &["portable-tests/zip/", "portable-tests/archive-fixtures/"],
-        below: None,
-        under: Under::Output,
-        outputs: &["portable-tests/zip", "portable-tests/archive-fixtures"],
-        before_build: false,
-    },
-    Setup {
-        what: "the machine fixture data",
-        script: "tools/portable/build_portable.py",
-        args: &["data"],
-        mentions: &["portable-machine/"],
-        below: None,
-        under: Under::Output,
-        outputs: &["portable-machine/cpuid.bin"],
-        before_build: false,
-    },
-    Setup {
-        what: "the time zone data",
-        script: "tools/portable/build_portable.py",
-        args: &["data"],
-        mentions: &["time-conformance/"],
-        below: None,
-        under: Under::Output,
-        outputs: &["time-conformance/vectors.bin", "time-conformance/zoneinfo"],
-        before_build: false,
-    },
-    Setup {
-        what: "the published test vectors",
-        script: "tools/portable/build_portable.py",
-        args: &["data"],
-        mentions: &[
-            "utf8-conformance/",
-            "float-conformance/",
-            "deflate-conformance/",
-            "digest-conformance/",
-            "uuid-conformance/",
-            "time-text-conformance/",
-            "json-conformance/",
-        ],
-        below: None,
-        under: Under::Output,
-        outputs: &[
-            "utf8-conformance/cases.txt",
-            "float-conformance/shortest.txt",
-            "deflate-conformance/cases.txt",
-            "digest-conformance/xxhash.txt",
-            "uuid-conformance/format-cases.txt",
-            "time-text-conformance/cases.txt",
-            "json-conformance/cases.txt",
-        ],
-        before_build: false,
-    },
-    Setup {
-        what: "the CSV conformance data",
-        script: "tools/portable/build_portable.py",
-        args: &["data"],
-        mentions: &["csv-conformance/"],
-        below: None,
-        under: Under::Output,
-        outputs: &["csv-conformance/csvs", "csv-conformance/json"],
-        before_build: false,
-    },
-    Setup {
-        what: "the llhttp conformance cases",
-        script: "tools/http_conformance/fetch.py",
-        args: &[],
-        mentions: &["llhttp-conformance/"],
-        below: None,
-        under: Under::Output,
-        outputs: &["llhttp-conformance/cases.jai"],
-        before_build: true,
-    },
-    Setup {
-        what: "the generated Image cases",
-        script: "tools/image_conformance/generate.py",
-        args: &[],
-        mentions: &["image-conformance/"],
-        below: None,
-        under: Under::Output,
-        outputs: &["image-conformance/png_cases.jai"],
-        before_build: true,
-    },
-    Setup {
-        what: "the Pack conformance data",
-        script: "tools/pack_conformance/generate.py",
-        args: &[],
-        mentions: &["pack-conformance/"],
-        below: None,
-        under: Under::Output,
-        outputs: &["pack-conformance/expected.jai"],
-        before_build: true,
-    },
-    Setup {
-        what: "the Linear conformance data",
-        script: "tools/stdlib_conformance/linear.py",
-        args: &[],
-        mentions: &["linear-conformance/"],
-        below: None,
-        under: Under::Output,
-        outputs: &["linear-conformance/expected.jai"],
-        before_build: true,
-    },
-    Setup {
-        what: "the Geometry conformance data",
-        script: "tools/stdlib_conformance/geometry.py",
-        args: &[],
-        mentions: &["geometry-conformance/"],
-        below: None,
-        under: Under::Output,
-        outputs: &["geometry-conformance/expected.jai"],
-        before_build: true,
-    },
-    Setup {
-        what: "the Tls host name conformance data",
-        script: "tools/stdlib_conformance/tls.py",
-        args: &[],
-        mentions: &["tls-conformance/"],
-        below: None,
-        under: Under::Output,
-        outputs: &["tls-conformance/expected.jai"],
-        before_build: true,
-    },
-    Setup {
-        what: "the Spatial conformance data",
-        script: "tools/stdlib_conformance/spatial.py",
-        args: &[],
-        mentions: &["spatial-conformance/"],
-        below: None,
-        under: Under::Output,
-        outputs: &["spatial-conformance/expected.jai"],
-        before_build: true,
-    },
-    Setup {
-        what: "the Noise conformance data",
-        script: "tools/stdlib_conformance/noise.py",
-        args: &[],
-        mentions: &["noise-conformance/"],
-        below: None,
-        under: Under::Output,
-        outputs: &["noise-conformance/expected.jai"],
-        before_build: true,
-    },
-    Setup {
-        what: "the SIMD conformance data",
-        script: "tools/stdlib_conformance/simd.py",
-        args: &[],
-        mentions: &["simd-conformance/"],
-        below: None,
-        under: Under::Output,
-        outputs: &["simd-conformance/expected.jai"],
-        before_build: true,
-    },
-    Setup {
-        what: "the Basic word boundary comparison cases",
-        script: "tools/stdlib_conformance/word_boundary.py",
-        args: &[],
-        mentions: &["word-boundary-conformance/"],
-        below: None,
-        under: Under::Output,
-        outputs: &["word-boundary-conformance/expected.jai"],
-        before_build: true,
-    },
-    Setup {
-        what: "the Math numeric test program",
-        script: "tools/numerics/expected.py",
-        args: &[],
-        mentions: &["math-conformance/"],
-        below: None,
-        under: Under::Output,
-        outputs: &["math-conformance/numeric.jai"],
-        before_build: true,
-    },
-    Setup {
-        what: "the Unicode text conformance data",
-        script: "tools/portable/build_portable.py",
-        args: &["data"],
-        mentions: &["unicode-text-conformance/"],
-        below: None,
-        under: Under::Output,
-        outputs: &[
-            "unicode-text-conformance/NormalizationTest.txt",
-            "unicode-text-conformance/GraphemeBreakTest.txt",
-            "unicode-text-conformance/WordBreakTest.txt",
-            "unicode-text-conformance/SentenceBreakTest.txt",
-        ],
-        before_build: false,
-    },
-    Setup {
-        what: "the archive conformance data",
-        script: "tools/portable/build_portable.py",
-        args: &["data"],
-        mentions: &["archive-conformance"],
-        below: None,
-        under: Under::Output,
-        outputs: &["archive-conformance/zip", "archive-conformance/tar"],
-        before_build: false,
-    },
-    // The sample models are a separate 1.1 GB download that only the tests tagged for them read.
-    // `data` fetches the validator's data, and writes `.complete` last.
-    Setup {
-        what: "the glTF validator data",
-        script: "tools/portable/build_portable.py",
-        args: &["data"],
-        mentions: &["gltf-conformance/validator"],
-        below: None,
-        under: Under::Output,
-        outputs: &["gltf-conformance/validator/.complete"],
-        before_build: false,
-    },
-    Setup {
-        what: "the Debug native helper",
-        script: "tools/developer_checks/build_developer_debug.py",
-        args: &[],
-        mentions: &[],
-        below: Some("Debug"),
-        under: Under::Checkout,
-        outputs: &["stdlib/Debug/debug-native/libdeveloper_tools_debug.*"],
-        before_build: false,
-    },
-];
 
 /// The directory the repository's tools write to and the tests read from: `target/` of the
 /// checkout `root`, or `JACKET_OUTPUT_DIR`.
@@ -313,148 +55,296 @@ fn without_comments(source: &str) -> String {
     out
 }
 
-impl Setup {
-    /// `code` is the source of `file` without its comments ([`without_comments`]): a doc example
-    /// that spells a fixture path reads no data.
-    fn needed_by(&self, file: &Path, code: &str, stdlib: &Path) -> bool {
-        self.mentions.iter().any(|m| code.contains(m))
-            || self
-                .below
-                .is_some_and(|dir| file.starts_with(stdlib.join(dir)))
+/// Whether every output of `setup` is there, below the output directory `output` or the project
+/// `root`, and, for generated data, no older than its script: a script that changed is run again.
+fn built(setup: &TestSetup, root: &Path, output: &Path) -> bool {
+    let in_project = setup.root.as_deref() == Some("project");
+    let base = if in_project {
+        root
+    } else {
+        output
+    };
+
+    setup.outputs.iter().all(|file| {
+        if let Some(prefix) = file.strip_suffix('*') {
+            let path = base.join(prefix);
+            let (Some(folder), Some(stem)) = (path.parent(), path.file_name()) else {
+                return false;
+            };
+
+            std::fs::read_dir(folder).is_ok_and(|entries| {
+                entries.flatten().any(|e| {
+                    e.file_name()
+                        .to_string_lossy()
+                        .starts_with(&*stem.to_string_lossy())
+                })
+            })
+        } else {
+            let path = base.join(file);
+
+            if in_project {
+                path.exists()
+            } else {
+                is_newer_than(&path, &root.join(&setup.run))
+            }
+        }
+    })
+}
+
+/// Whether the test `file`, whose code without comments ([`without_comments`]) is `code`, reads
+/// what `setup` makes. A doc example that spells a fixture path reads no data.
+fn needed_by(setup: &TestSetup, file: &Path, code: &str, stdlib: &Path) -> bool {
+    setup.mentions.iter().any(|m| code.contains(m))
+        || setup
+            .below
+            .as_ref()
+            .is_some_and(|dir| file.starts_with(stdlib.join(dir)))
+}
+
+/// What the setups of a project need to know about a run: the setups, where its outputs are, and
+/// the test sources, each read and stripped of comments once however many setups and phases ask.
+pub(super) struct Prerequisites {
+    setups: Vec<TestSetup>,
+    /// The folder with `jacket.toml`.
+    project: PathBuf,
+    stdlib: PathBuf,
+    /// The code of each test file read so far, without comments.
+    code: BTreeMap<PathBuf, String>,
+    /// The setups that failed under `--allow-missing-prerequisites`, each with the reason the
+    /// tests that need it are skipped. They are not run again.
+    failed: Vec<(TestSetup, String)>,
+}
+
+impl Prerequisites {
+    pub(super) fn new(setups: &[TestSetup], project: &Path, stdlib: &Path) -> Prerequisites {
+        Prerequisites {
+            setups: setups.to_vec(),
+            project: project.to_path_buf(),
+            stdlib: stdlib.to_path_buf(),
+            code: BTreeMap::new(),
+            failed: Vec::new(),
+        }
     }
 
-    /// Whether every output is there, below the output directory `output` or the checkout `root`,
-    /// and, for generated data, no older than its script: a script that changed is run again.
-    fn built(&self, root: &Path, output: &Path) -> bool {
-        let base = match self.under {
-            Under::Output => output,
-            Under::Checkout => root,
-        };
+    /// The code of `files` that is not known yet, read once. A file that cannot be read is an
+    /// error naming it: assuming it needs nothing would fail later, less clearly.
+    fn read(&mut self, files: &[PathBuf]) -> Result<(), String> {
+        for file in files {
+            if self.code.contains_key(file) {
+                continue;
+            }
 
-        self.outputs.iter().all(|file| {
-            if let Some(prefix) = file.strip_suffix('*') {
-                let path = base.join(prefix);
-                let (Some(folder), Some(stem)) = (path.parent(), path.file_name()) else {
-                    return false;
-                };
+            let source = std::fs::read_to_string(file).map_err(|error| {
+                format!(
+                    "cannot read the test `{}` to find what it needs: {}",
+                    file.display(),
+                    jaic::io_reason(&error)
+                )
+            })?;
 
-                std::fs::read_dir(folder).is_ok_and(|entries| {
-                    entries.flatten().any(|e| {
-                        e.file_name()
-                            .to_string_lossy()
-                            .starts_with(&*stem.to_string_lossy())
-                    })
-                })
-            } else {
-                let path = base.join(file);
+            self.code.insert(file.clone(), without_comments(&source));
+        }
 
-                match self.under {
-                    Under::Output => is_newer_than(&path, &root.join(self.script)),
-                    Under::Checkout => path.exists(),
+        Ok(())
+    }
+
+    /// The setups the `files` need whose outputs are missing, in the output directory `output`
+    /// (or in the project). Nothing for a setup whose script is not in the project, as in a
+    /// package without the build scripts.
+    fn needed(
+        &mut self,
+        files: &[PathBuf],
+        output: &Path,
+        early: bool,
+    ) -> Result<Vec<TestSetup>, String> {
+        let pending: Vec<usize> = (0..self.setups.len())
+            .filter(|&i| {
+                let setup = &self.setups[i];
+
+                (!early || setup.before_build)
+                    && !self.failed.iter().any(|(done, _)| done.name == setup.name)
+                    && self.project.join(&setup.run).is_file()
+                    && !built(setup, &self.project, output)
+            })
+            .collect();
+
+        if pending.is_empty() {
+            return Ok(Vec::new());
+        }
+
+        self.read(files)?;
+
+        Ok(pending
+            .into_iter()
+            .map(|i| &self.setups[i])
+            .filter(|setup| {
+                files
+                    .iter()
+                    .any(|file| needed_by(setup, file, &self.code[file], &self.stdlib))
+            })
+            .cloned()
+            .collect())
+    }
+
+    /// Builds the outputs that tests among `files` read and a fresh checkout lacks, once, before
+    /// anything runs. It costs a few file checks when they are there. A script that cannot run is
+    /// an error that names the command to run by hand: the tests would only fail later, less
+    /// clearly.
+    ///
+    /// With `allow` (`--allow-missing-prerequisites`) a script that fails is not an error: the
+    /// tests that need it are skipped ([`Prerequisites::unavailable`]).
+    pub(super) fn prepare(&mut self, files: &[PathBuf], allow: bool) -> Result<(), String> {
+        self.prepare_with("python3", files, false, allow)
+    }
+
+    /// [`Prerequisites::prepare`] for the outputs a test program reads while it compiles, which
+    /// must exist before the programs are built.
+    pub(super) fn prepare_for_build(
+        &mut self,
+        files: &[PathBuf],
+        allow: bool,
+    ) -> Result<(), String> {
+        self.prepare_with("python3", files, true, allow)
+    }
+
+    /// Why `file` cannot run: it needs a setup that failed under `--allow-missing-prerequisites`.
+    pub(super) fn unavailable(&mut self, file: &Path) -> Result<Option<String>, String> {
+        if self.failed.is_empty() {
+            return Ok(None);
+        }
+
+        self.read(std::slice::from_ref(&file.to_path_buf()))?;
+
+        Ok(self
+            .failed
+            .iter()
+            .find(|(setup, _)| needed_by(setup, file, &self.code[file], &self.stdlib))
+            .map(|(_, reason)| reason.clone()))
+    }
+
+    fn prepare_with(
+        &mut self,
+        python: &str,
+        files: &[PathBuf],
+        early: bool,
+        allow: bool,
+    ) -> Result<(), String> {
+        let root = self.project.clone();
+        let output = output_dir(&root);
+        let mut ran: Vec<(String, Vec<String>)> = Vec::new();
+
+        for setup in self.needed(files, &output, early)? {
+            // One script builds several outputs; a run that was due for two of them is one run.
+            let key = (setup.run.clone(), setup.args.clone());
+
+            if ran.contains(&key) {
+                continue;
+            }
+
+            ran.push(key);
+            crate::status::row(
+                "building",
+                format_args!("{} (first run in this checkout)", setup.name),
+            );
+
+            if let Err(error) = run_setup(&setup, python, &root, &self.stdlib) {
+                if !allow {
+                    return Err(format!(
+                        "{error}\nnote: or pass --allow-missing-prerequisites to skip the tests that need {}",
+                        setup.name
+                    ));
+                }
+
+                crate::status::warning(format_args!(
+                    "{error}\nnote: the tests that need {} are skipped (--allow-missing-prerequisites)",
+                    setup.name
+                ));
+                let reason = format!(
+                    "missing test prerequisite: {} could not be built ({})",
+                    setup.name, setup.run
+                );
+
+                // Every setup that runs the same program the same way fails with it.
+                for other in self.setups.clone() {
+                    if other.run == setup.run && other.args == setup.args {
+                        self.failed.push((other, reason.clone()));
+                    }
                 }
             }
+        }
+
+        Ok(())
+    }
+}
+
+/// Runs the program of `setup` in the project `root`.
+fn run_setup(setup: &TestSetup, python: &str, root: &Path, stdlib: &Path) -> Result<(), String> {
+    let script = setup.run.ends_with(".py");
+    let envs: Vec<(String, String)> = setup
+        .env
+        .iter()
+        .map(|(name, value)| {
+            (
+                name.clone(),
+                value.replace("{project}", &root.display().to_string()),
+            )
         })
-    }
-}
+        .collect();
+    let by_hand = format!(
+        "{}{}{} {}",
+        envs.iter()
+            .map(|(name, value)| format!("{name}={value} "))
+            .collect::<String>(),
+        if script {
+            "python3 "
+        } else {
+            ""
+        },
+        setup.run,
+        setup.args.join(" ")
+    );
+    let mut command = Command::new(if script {
+        python.into()
+    } else {
+        root.join(&setup.run)
+    });
 
-/// The setups the `files` need whose outputs are missing below `root`, the checkout the
-/// standard library `stdlib` belongs to, or in the output directory `output`. Nothing in a
-/// package without the build scripts.
-fn needed(
-    files: &[PathBuf],
-    stdlib: &Path,
-    root: &Path,
-    output: &Path,
-    early: bool,
-) -> Vec<&'static Setup> {
-    let mut found: Vec<&'static Setup> = Vec::new();
-
-    for setup in &SETUPS {
-        if (early && !setup.before_build)
-            || !root.join(setup.script).is_file()
-            || setup.built(root, output)
-        {
-            continue;
-        }
-
-        let wanted = files.iter().any(|file| {
-            let source = std::fs::read_to_string(file).unwrap_or_default();
-            setup.needed_by(file, &without_comments(&source), stdlib)
-        });
-
-        if wanted {
-            found.push(setup);
-        }
+    if script {
+        command.arg(root.join(&setup.run));
     }
 
-    found
-}
-
-/// Builds the outputs that tests among `files` read and a fresh checkout lacks, once, before
-/// anything runs. It costs a few file checks when they are there. A script that cannot run is an
-/// error that names the command to run by hand: the tests would only fail later, less clearly.
-pub(super) fn prepare(files: &[PathBuf], stdlib: &Path) -> Result<(), String> {
-    prepare_with("python3", files, stdlib, false)
-}
-
-/// [`prepare`] for the outputs a test program reads while it compiles, which must exist before
-/// the programs are built.
-pub(super) fn prepare_for_build(files: &[PathBuf], stdlib: &Path) -> Result<(), String> {
-    prepare_with("python3", files, stdlib, true)
-}
-
-fn prepare_with(python: &str, files: &[PathBuf], stdlib: &Path, early: bool) -> Result<(), String> {
-    let Some(root) = stdlib.parent() else {
-        return Ok(());
-    };
-    let mut ran: Vec<(&str, &[&str])> = Vec::new();
-
-    for setup in needed(files, stdlib, root, &output_dir(root), early) {
-        // One script builds several outputs; a run that was due for two of them is one run.
-        if ran.contains(&(setup.script, setup.args)) {
-            continue;
-        }
-
-        ran.push((setup.script, setup.args));
-        crate::status::row(
-            "building",
-            format_args!("{} (first run in this checkout)", setup.what),
-        );
-        let by_hand = format!(
-            "PYTHONPATH=tools python3 {} {}",
-            setup.script,
-            setup.args.join(" ")
-        );
-        let output = Command::new(python)
-            .arg(root.join(setup.script))
-            .args(setup.args)
-            .env("PYTHONPATH", root.join("tools"))
-            .env(jacket_config::env::STDLIB.name, stdlib)
-            .current_dir(root)
-            .output_one_start()
-            .map_err(|error| {
-                let reason = crate::prerequisite::spawn_error(
+    let output = command
+        .args(&setup.args)
+        .envs(envs)
+        .env(jacket_config::env::STDLIB.name, stdlib)
+        .current_dir(root)
+        .output_one_start()
+        .map_err(|error| {
+            let reason = if script {
+                crate::prerequisite::spawn_error(
                     &error,
                     &jaic_toolchain::package::Need::Python,
                     python,
                     "jacket test",
-                );
-
-                format!(
-                    "{reason}\nnote: or build {} yourself: {}",
-                    setup.what,
-                    by_hand.trim_end()
                 )
-            })?;
+            } else {
+                format!("cannot run `{}`: {error}", setup.run)
+            };
 
-        if !output.status.success() {
-            return Err(format!(
-                "could not build {}: {}\nhelp: run `{}` to see the failure",
-                setup.what,
-                String::from_utf8_lossy(&output.stderr).trim(),
+            format!(
+                "{reason}\nnote: or build {} yourself: {}",
+                setup.name,
                 by_hand.trim_end()
-            ));
-        }
+            )
+        })?;
+
+    if !output.status.success() {
+        return Err(format!(
+            "could not build {}: {}\nhelp: run `{}` to see the failure",
+            setup.name,
+            String::from_utf8_lossy(&output.stderr).trim(),
+            by_hand.trim_end()
+        ));
     }
 
     Ok(())
@@ -506,83 +396,82 @@ pub(super) fn skip_missing_probe(outcome: &mut Outcome, allow: bool) {
     outcome.problems.clear();
 }
 
-/// Build only probes that need system headers and the host C compiler. SDK providers and
-/// the clipboard decoder need separately prepared dependencies and are left to CI's recipes.
-/// The returned directory is added through the compiler API, preserving `JAIC_NATIVE_LIBS`.
-///
-/// A probe that does not build is an error naming the command and what it printed. With `allow`
-/// (`--allow-missing-prerequisites`) it is a warning, and the tests that link the probe are
-/// skipped ([`skip_missing_probe`]).
-pub(super) fn prepare_probes(
-    files: &[PathBuf],
-    stdlib: &Path,
-    allow: bool,
-) -> Result<Option<PathBuf>, String> {
-    if !cfg!(any(target_os = "macos", target_os = "linux")) {
-        return Ok(None);
-    }
-
-    let Some(root) = stdlib.parent() else {
-        return Ok(None);
-    };
-
-    if !stdlib.join("Compiler/module.jai").is_file() {
-        return Ok(None);
-    }
-
-    let output = output_dir(root).join("jacket-test-probes");
-    let sources: String = files
-        .iter()
-        .filter_map(|file| std::fs::read_to_string(file).ok())
-        .collect();
-    let mut probes = vec![(
-        "thread_sdk_identity",
-        "Thread/tests/sdk-identity.c",
-        vec!["-pthread"],
-    )];
-
-    if cfg!(target_os = "macos") {
-        probes.extend([
-            (
-                "unmapping_protection",
-                "Unmapping_Allocator/tests/native/unmapping-protection.c",
-                vec![],
-            ),
-            (
-                "window_gl_probe",
-                "GL/tests/native/context.m",
-                vec!["-framework", "AppKit", "-framework", "OpenGL"],
-            ),
-        ]);
-    }
-
-    let mut available = false;
-
-    for (name, source, flags) in probes {
-        if !sources.contains(name) {
-            continue;
+impl Prerequisites {
+    /// Build only probes that need system headers and the host C compiler. SDK providers and
+    /// the clipboard decoder need separately prepared dependencies and are left to CI's recipes.
+    /// The returned directory is added through the compiler API, preserving `JAIC_NATIVE_LIBS`.
+    ///
+    /// A probe that does not build is an error naming the command and what it printed. With `allow`
+    /// (`--allow-missing-prerequisites`) it is a warning, and the tests that link the probe are
+    /// skipped ([`skip_missing_probe`]).
+    pub(super) fn prepare_probes(
+        &mut self,
+        files: &[PathBuf],
+        allow: bool,
+    ) -> Result<Option<PathBuf>, String> {
+        if !cfg!(any(target_os = "macos", target_os = "linux")) {
+            return Ok(None);
         }
 
-        let source = stdlib.join(source);
+        let stdlib = self.stdlib.clone();
 
-        if !source.is_file() {
-            continue;
+        if !stdlib.join("Compiler/module.jai").is_file() {
+            return Ok(None);
         }
 
-        match build_probe(name, &source, &flags, &output) {
-            Ok(()) => available = true,
-            Err(error) if allow => crate::status::warning(format_args!(
-                "{error}\nnote: the tests that link {name} are skipped (--allow-missing-prerequisites)"
-            )),
-            Err(error) => {
-                return Err(format!(
-                    "{error}\nnote: or pass --allow-missing-prerequisites to skip the tests that link {name}"
-                ));
+        self.read(files)?;
+
+        let output = output_dir(&self.project).join("jacket-test-probes");
+        let sources: String = files.iter().map(|file| self.code[file].as_str()).collect();
+        let mut probes = vec![(
+            "thread_sdk_identity",
+            "Thread/tests/sdk-identity.c",
+            vec!["-pthread"],
+        )];
+
+        if cfg!(target_os = "macos") {
+            probes.extend([
+                (
+                    "unmapping_protection",
+                    "Unmapping_Allocator/tests/native/unmapping-protection.c",
+                    vec![],
+                ),
+                (
+                    "window_gl_probe",
+                    "GL/tests/native/context.m",
+                    vec!["-framework", "AppKit", "-framework", "OpenGL"],
+                ),
+            ]);
+        }
+
+        let mut available = false;
+
+        for (name, source, flags) in probes {
+            if !sources.contains(name) {
+                continue;
+            }
+
+            let source = stdlib.join(source);
+
+            if !source.is_file() {
+                continue;
+            }
+
+            match build_probe(name, &source, &flags, &output) {
+                Ok(()) => available = true,
+                Err(error) if allow => crate::status::warning(format_args!(
+                    "{error}\nnote: the tests that link {name} are skipped (--allow-missing-prerequisites)"
+                )),
+                Err(error) => {
+                    return Err(format!(
+                        "{error}\nnote: or pass --allow-missing-prerequisites to skip the tests that link {name}"
+                    ));
+                }
             }
         }
-    }
 
-    Ok(available.then_some(output))
+        Ok(available.then_some(output))
+    }
 }
 
 /// Builds probe `name` from `source` into `lib{name}.dylib` (`.so`) and `lib{name}.a` in
@@ -679,7 +568,7 @@ const WINDOW_DRIVER_LIBRARIES: [&str; 4] = [
     "thread_sdk_identity",
 ];
 
-/// Libraries that `tools/native/provided_libs.py` gives a recipe of their own instead of
+/// Libraries that `tools/native_libs/provided_libs.py` gives a recipe of their own instead of
 /// `build_native_libs.py`: name and script. `tools/ci/test_check_native_libs.py` keeps this list in
 /// step with `RECIPES` there.
 const PROVIDED_LIBRARIES: [(&str, &str); 3] = [
@@ -723,7 +612,7 @@ impl Source {
 
         match self {
             Source::Stdlib => format!(
-                "native libraries not built ({list}): PYTHONPATH=tools python3 tools/native/build_native_libs.py"
+                "native libraries not built ({list}): PYTHONPATH=tools python3 tools/native_libs/build_native_libs.py"
             ),
             Source::Provided => {
                 let recipes: Vec<String> = names
@@ -737,7 +626,7 @@ impl Source {
                     .collect();
 
                 format!(
-                    "native libraries with their own build script not built ({}); `PYTHONPATH=tools python3 tools/native/package_native_libs.py --dry-run --platform <platform> --package <dir> --llvm-prefix <dir>` prints each command",
+                    "native libraries with their own build script not built ({}); `PYTHONPATH=tools python3 tools/native_libs/package_native_libs.py --dry-run --platform <platform> --package <dir> --llvm-prefix <dir>` prints each command",
                     recipes.join(", ")
                 )
             }
@@ -745,7 +634,7 @@ impl Source {
                 "test-driver probe libraries not built ({list}): PYTHONPATH=tools python3 tools/window_render/window_render_native.py, then add target/window-native to JAIC_NATIVE_LIBS"
             ),
             Source::BindingProbes => format!(
-                "test-driver probe libraries not built ({list}): PYTHONPATH=tools python3 tools/native/build_ci_native_bindings.py --output target/production-bindings/native, then add that directory to JAIC_NATIVE_LIBS"
+                "test-driver probe libraries not built ({list}): PYTHONPATH=tools python3 tools/native_libs/build_ci_native_bindings.py --output target/production-bindings/native, then add that directory to JAIC_NATIVE_LIBS"
             ),
         }
     }
@@ -836,382 +725,7 @@ fn missing_libraries(text: &str) -> Vec<String> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn names_come_from_both_wordings() {
-        let text = "ld: library 'mbedtls' not found\nerror: library 'debug-native/developer_tools_debug' not found: looked";
-
-        assert_eq!(
-            missing_libraries(text),
-            ["mbedtls", "debug-native/developer_tools_debug"]
-        );
-        assert!(missing_libraries("library 'x' is fine").is_empty());
-    }
-
-    #[test]
-    fn generated_data_older_than_its_script_is_built_again() {
-        let root = std::env::temp_dir().join(format!("jacket-stale-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&root);
-        let output = root.join("target");
-        let setup = SETUPS
-            .iter()
-            .find(|s| s.script == "tools/stdlib_conformance/tls.py")
-            .unwrap();
-        let script = root.join(setup.script);
-        let data = output.join("tls-conformance/expected.jai");
-
-        std::fs::create_dir_all(script.parent().unwrap()).unwrap();
-        std::fs::create_dir_all(data.parent().unwrap()).unwrap();
-        std::fs::write(&data, "").unwrap();
-        std::fs::write(&script, "").unwrap();
-        let old = std::time::SystemTime::now() - std::time::Duration::from_secs(60);
-
-        std::fs::File::options()
-            .write(true)
-            .open(&data)
-            .unwrap()
-            .set_modified(old)
-            .unwrap();
-
-        assert!(!setup.built(&root, &output));
-        std::fs::write(&data, "x").unwrap();
-        assert!(setup.built(&root, &output));
-        let _ = std::fs::remove_dir_all(&root);
-    }
-
-    #[test]
-    fn data_read_while_compiling_is_built_before_the_programs_are() {
-        let root = std::env::temp_dir().join(format!("jacket-early-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&root);
-        let stdlib = root.join("stdlib");
-        let output = root.join("target");
-
-        std::fs::create_dir_all(stdlib.join("Extensions/Pack/tests")).unwrap();
-        std::fs::create_dir_all(root.join("tools/pack_conformance")).unwrap();
-        std::fs::create_dir_all(root.join("tools/portable")).unwrap();
-        std::fs::write(root.join("tools/pack_conformance/generate.py"), "").unwrap();
-        std::fs::write(root.join("tools/portable/build_portable.py"), "").unwrap();
-        let packs = stdlib.join("Extensions/Pack/tests/conformance.jai");
-
-        std::fs::write(
-            &packs,
-            "#insert #run read(output_path(\"pack-conformance/expected.jai\"));",
-        )
-        .unwrap();
-        let reads = stdlib.join("Extensions/Pack/tests/reads.jai");
-
-        std::fs::write(&reads, "x := \"%/csv-conformance/csvs/a.csv\";").unwrap();
-        let names = |files: &[PathBuf], early: bool| -> Vec<&'static str> {
-            needed(files, &stdlib, &root, &output, early)
-                .iter()
-                .map(|s| s.what)
-                .collect()
-        };
-
-        assert_eq!(
-            names(std::slice::from_ref(&packs), true),
-            ["the Pack conformance data"]
-        );
-        // Data the tests read when they run waits until they are built.
-        assert!(names(std::slice::from_ref(&reads), true).is_empty());
-        assert_eq!(
-            names(std::slice::from_ref(&reads), false),
-            ["the CSV conformance data"]
-        );
-        std::fs::create_dir_all(output.join("pack-conformance")).unwrap();
-        std::fs::write(output.join("pack-conformance/expected.jai"), "").unwrap();
-        assert!(names(std::slice::from_ref(&packs), true).is_empty());
-        let _ = std::fs::remove_dir_all(&root);
-    }
-
-    #[test]
-    fn a_missing_fixture_or_helper_is_built_only_for_the_tests_that_read_it() {
-        let root = std::env::temp_dir().join(format!("jacket-setup-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&root);
-        let stdlib = root.join("stdlib");
-
-        std::fs::create_dir_all(stdlib.join("Debug/tests")).unwrap();
-        std::fs::create_dir_all(stdlib.join("Zip/tests")).unwrap();
-        std::fs::create_dir_all(root.join("tools/portable")).unwrap();
-        std::fs::create_dir_all(root.join("tools/developer_checks")).unwrap();
-        std::fs::write(root.join("tools/portable/build_portable.py"), "").unwrap();
-        std::fs::write(
-            root.join("tools/developer_checks/build_developer_debug.py"),
-            "",
-        )
-        .unwrap();
-        let reads = stdlib.join("Zip/tests/reads.jai");
-
-        std::fs::write(
-            &reads,
-            "x := \"%/../../../target/portable-tests/zip/a.zip\";",
-        )
-        .unwrap();
-        let plain = stdlib.join("Zip/tests/plain.jai");
-
-        std::fs::write(&plain, "main :: () {}").unwrap();
-        let debug = stdlib.join("Debug/tests/ownership.jai");
-
-        std::fs::write(&debug, "main :: () {}").unwrap();
-        std::fs::create_dir_all(stdlib.join("Extensions/Time/tests")).unwrap();
-        let zones = stdlib.join("Extensions/Time/tests/zones.jai");
-
-        std::fs::write(&zones, "x := \"%/time-conformance/zoneinfo\";").unwrap();
-
-        let output = root.join("target");
-        let names = |files: &[PathBuf]| -> Vec<&'static str> {
-            needed(files, &stdlib, &root, &output, false)
-                .iter()
-                .map(|s| s.what)
-                .collect()
-        };
-
-        assert!(names(std::slice::from_ref(&plain)).is_empty());
-        assert_eq!(names(std::slice::from_ref(&reads)), ["the fixture data"]);
-        assert_eq!(
-            names(std::slice::from_ref(&debug)),
-            ["the Debug native helper"]
-        );
-        assert_eq!(names(&[reads, debug]).len(), 2);
-        assert_eq!(names(std::slice::from_ref(&zones)), ["the time zone data"]);
-
-        // Built outputs, or no build scripts (a package), need nothing. The zone data is built
-        // apart from the other fixtures, and one does not stand in for the other.
-        std::fs::create_dir_all(root.join("target/portable-tests/zip")).unwrap();
-        std::fs::create_dir_all(root.join("target/portable-tests/archive-fixtures")).unwrap();
-        assert!(names(&[stdlib.join("Zip/tests/reads.jai")]).is_empty());
-        assert_eq!(names(std::slice::from_ref(&zones)), ["the time zone data"]);
-        std::fs::create_dir_all(root.join("target/time-conformance/zoneinfo")).unwrap();
-        assert_eq!(names(std::slice::from_ref(&zones)), ["the time zone data"]);
-        std::fs::write(root.join("target/time-conformance/vectors.bin"), "").unwrap();
-        assert!(names(std::slice::from_ref(&zones)).is_empty());
-
-        // Every generated suite has its own setup, and is built until the files it reads are
-        // there. Each source names a directory of the output directory, as the tests do.
-        let suites: [(&str, &str, &str, &[&str]); 6] = [
-            (
-                "csv.jai",
-                "%/csv-conformance/csvs/a.csv",
-                "the CSV conformance data",
-                &["csv-conformance/csvs", "csv-conformance/json"],
-            ),
-            (
-                "unicode.jai",
-                "%/unicode-text-conformance/%",
-                "the Unicode text conformance data",
-                &[
-                    "unicode-text-conformance/NormalizationTest.txt",
-                    "unicode-text-conformance/GraphemeBreakTest.txt",
-                    "unicode-text-conformance/WordBreakTest.txt",
-                    "unicode-text-conformance/SentenceBreakTest.txt",
-                ],
-            ),
-            (
-                "archive.jai",
-                "%/archive-conformance",
-                "the archive conformance data",
-                &["archive-conformance/zip", "archive-conformance/tar"],
-            ),
-            (
-                "gltf.jai",
-                "%/gltf-conformance/validator/test/base/data",
-                "the glTF validator data",
-                &["gltf-conformance/validator/.complete"],
-            ),
-            (
-                "cpuid.jai",
-                "%/portable-machine/cpuid.bin",
-                "the machine fixture data",
-                &["portable-machine/cpuid.bin"],
-            ),
-            ("samples.jai", "%/gltf-conformance/samples/Models", "", &[]),
-        ];
-
-        std::fs::create_dir_all(stdlib.join("Extensions/Suites/tests")).unwrap();
-
-        for (file, source, what, outputs) in suites {
-            let test = stdlib.join("Extensions/Suites/tests").join(file);
-
-            std::fs::write(&test, source).unwrap();
-            let files = std::slice::from_ref(&test);
-
-            if what.is_empty() {
-                // The sample models are a separate download that `data` does not fetch.
-                assert!(names(files).is_empty(), "{file}");
-                continue;
-            }
-
-            assert_eq!(names(files), [what], "{file}");
-
-            for (i, output_file) in outputs.iter().enumerate() {
-                let path = output.join(output_file);
-
-                std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-                std::fs::write(&path, "").unwrap();
-                let built = i + 1 == outputs.len();
-
-                assert_eq!(names(files).is_empty(), built, "{file} after {output_file}");
-            }
-        }
-
-        // The tests read the relocated output directory, so that is where the setup looks: a
-        // relocated one that has the data is built, and one that is missing it is not mistaken for
-        // the checkout's.
-        let moved = root.join("elsewhere");
-        let names_in = |output: &Path, file: &PathBuf| -> Vec<&'static str> {
-            needed(std::slice::from_ref(file), &stdlib, &root, output, false)
-                .iter()
-                .map(|s| s.what)
-                .collect()
-        };
-
-        assert_eq!(names_in(&moved, &zones), ["the time zone data"]);
-        std::fs::create_dir_all(moved.join("time-conformance/zoneinfo")).unwrap();
-        std::fs::write(moved.join("time-conformance/vectors.bin"), "").unwrap();
-        assert!(names_in(&moved, &zones).is_empty());
-        std::fs::remove_dir_all(root.join("target/time-conformance")).unwrap();
-        assert!(names_in(&moved, &zones).is_empty());
-        assert_eq!(names_in(&output, &zones), ["the time zone data"]);
-        // The Debug helper is a file of the checkout whatever the output directory is.
-        std::fs::remove_dir_all(root.join("tools")).unwrap();
-        assert!(names(&[stdlib.join("Debug/tests/ownership.jai")]).is_empty());
-        let _ = std::fs::remove_dir_all(&root);
-    }
-
-    /// The generated directories a test source names: a `*-conformance` directory (below `%/` or
-    /// `target/`) with the folder below it, or `portable-machine/`.
-    fn generated_directories(source: &str) -> Vec<String> {
-        let is_name = |c: char| c.is_ascii_alphanumeric() || c == '-' || c == '_';
-        let mut found = Vec::new();
-
-        for (at, _) in source.match_indices("-conformance") {
-            let start = source[..at]
-                .rfind(|c: char| !is_name(c))
-                .map_or(0, |i| i + 1);
-
-            // A path of the output directory, not a name in a comment.
-            if !source[..start].ends_with("%/") && !source[..start].ends_with("target/") {
-                continue;
-            }
-
-            let mut end = at + "-conformance".len();
-
-            if source[end..].starts_with('/') {
-                end += 1;
-                end += source[end..].find(|c: char| !is_name(c)).unwrap_or(0);
-            }
-
-            found.push(source[start..end].to_string());
-        }
-
-        if source.contains("portable-machine/") {
-            found.push("portable-machine/".into());
-        }
-
-        found
-    }
-
-    #[test]
-    fn a_path_in_a_comment_needs_no_data() {
-        let stdlib = Path::new("/checkout/stdlib");
-        let fixtures = &SETUPS[0];
-        let wants = |source: &str| {
-            fixtures.needed_by(Path::new("a.jai"), &without_comments(source), stdlib)
-        };
-
-        assert!(!wants(
-            "// output_path(\"portable-tests/zip/a.zip\");\nf :: () {}"
-        ));
-        assert!(!wants(
-            "/* a /* nested */ \"portable-tests/zip/\" */ f :: () {}"
-        ));
-        assert!(wants("p :: \"%/portable-tests/zip/a.zip\"; // read it"));
-        // `//` inside a string is not a comment.
-        assert!(wants(
-            "u :: \"http://x\"; p :: \"portable-tests/zip/\\\"\";"
-        ));
-    }
-
-    #[test]
-    fn every_generated_directory_the_stdlib_tests_read_has_a_setup() {
-        // The tests read what `build_portable.py data` writes, as `%/<directory>/...` below the
-        // output directory or `target/<directory>/...` below the checkout.
-        let stdlib = test_support::repo::stdlib();
-        let mut unbuilt = BTreeSet::new();
-        let mut folders = vec![stdlib.clone()];
-
-        while let Some(folder) = folders.pop() {
-            for entry in std::fs::read_dir(&folder).unwrap().flatten() {
-                let path = entry.path();
-
-                if path.is_dir() {
-                    folders.push(path);
-                } else if path.extension().is_some_and(|ext| ext == "jai")
-                    && path.components().any(|c| c.as_os_str() == "tests")
-                {
-                    let source = std::fs::read_to_string(&path).unwrap_or_default();
-
-                    for name in generated_directories(&source) {
-                        let covered = SETUPS
-                            .iter()
-                            .any(|setup| setup.mentions.iter().any(|m| name.starts_with(m)));
-
-                        // The sample models are fetched on request, by the tests that say so.
-                        if !covered && name != "gltf-conformance/samples" {
-                            unbuilt.insert(format!("{name} (read by {})", path.display()));
-                        }
-                    }
-                }
-            }
-        }
-
-        assert!(unbuilt.is_empty(), "no setup builds: {unbuilt:?}");
-    }
-
-    #[test]
-    fn provided_libraries_name_their_own_recipe() {
-        let libraries: BTreeSet<String> = ["generator_platform", "mbedtls", "wgpu_native"]
-            .map(String::from)
-            .into();
-        let lines = library_hints(&libraries);
-
-        assert_eq!(lines.len(), 2, "{lines:?}");
-        assert!(lines[0].starts_with("native libraries not built (mbedtls):"));
-        assert!(lines[1].contains("generator_platform: tools/ci/package_bindings_helpers.py"));
-        assert!(lines[1].contains("wgpu_native: tools/bindings/fetch_wgpu_native.py"));
-        assert!(!lines[1].contains("build_native_libs.py"), "{lines:?}");
-        assert!(lines[1].contains("package_native_libs.py --dry-run"));
-    }
-
-    #[test]
-    fn probe_libraries_name_the_command_that_builds_them() {
-        let libraries: BTreeSet<String> = [
-            "mbedtls",
-            "window_gl_probe",
-            "thread_sdk_identity",
-            "rpmalloc_adaptive_probe",
-            "sdl_abi_probe",
-        ]
-        .map(String::from)
-        .into();
-        let lines = library_hints(&libraries);
-
-        assert_eq!(lines.len(), 3, "{lines:?}");
-        assert!(lines[0].starts_with("native libraries not built (mbedtls):"));
-        assert!(lines[0].ends_with("tools/native/build_native_libs.py"));
-        assert!(lines[1].contains("(thread_sdk_identity, window_gl_probe)"));
-        assert!(lines[1].contains("tools/window_render/window_render_native.py"));
-        assert!(lines[2].contains("(rpmalloc_adaptive_probe, sdl_abi_probe)"));
-        assert!(lines[2].contains("tools/native/build_ci_native_bindings.py"));
-        assert!(
-            lines[1..]
-                .iter()
-                .all(|line| !line.contains("build_native_libs"))
-        );
-    }
-}
+mod tests;
 
 #[cfg(test)]
 mod local_prerequisite_tests {
@@ -1256,7 +770,10 @@ mod local_prerequisite_tests {
         std::fs::write(&test, "main :: () {}").unwrap();
         let files = [test];
 
-        let error = prepare_with("/nowhere/python3", &files, &stdlib, false).unwrap_err();
+        let mut prerequisites = Prerequisites::new(&super::tests::repo_setups(), &root, &stdlib);
+        let error = prerequisites
+            .prepare_with("/nowhere/python3", &files, false, false)
+            .unwrap_err();
 
         assert!(
             error.contains("`/nowhere/python3` is not installed, and `jacket test` needs it"),
@@ -1273,14 +790,70 @@ mod local_prerequisite_tests {
         assert!(error.contains(advice), "{error}");
         #[cfg(unix)]
         {
-            let error = prepare_with("false", &files, &stdlib, false).unwrap_err();
+            let error = prerequisites
+                .prepare_with("false", &files, false, false)
+                .unwrap_err();
 
             assert!(
                 error.contains("could not build the Debug native helper"),
                 "{error}"
             );
-            assert!(error.contains("PYTHONPATH=tools python3"), "{error}");
+            assert!(
+                error.contains(&format!(
+                    "PYTHONPATH={}/tools python3 tools/developer_checks",
+                    root.display()
+                )),
+                "{error}"
+            );
         }
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_failed_setup_skips_the_tests_that_need_it_only_when_allowed() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let root = std::env::temp_dir().join(format!("jacket-refused-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let stdlib = root.join("stdlib");
+
+        std::fs::create_dir_all(root.join("tools")).unwrap();
+        std::fs::create_dir_all(stdlib.join("A/tests")).unwrap();
+
+        let program = root.join("tools/download.sh");
+
+        std::fs::write(&program, "#!/bin/sh\necho 'HTTP Error 403' >&2\nexit 1\n").unwrap();
+        std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let setups = jacket_config::parse(
+            "[[test.setup]]\nname = \"the downloaded cases\"\nrun = \"tools/download.sh\"\n\
+             mentions = [\"downloaded/\"]\noutputs = [\"downloaded/cases\"]\n",
+        )
+        .unwrap()
+        .test
+        .setup;
+        let needs = stdlib.join("A/tests/needs.jai");
+        let other = stdlib.join("A/tests/other.jai");
+
+        std::fs::write(&needs, "a :: \"%/downloaded/cases\";").unwrap();
+        std::fs::write(&other, "main :: () {}").unwrap();
+        let files = [needs.clone(), other.clone()];
+        let mut prerequisites = Prerequisites::new(&setups, &root, &stdlib);
+        let error = prerequisites.prepare(&files, false).unwrap_err();
+
+        assert!(
+            error.contains("could not build the downloaded cases"),
+            "{error}"
+        );
+        assert!(error.contains("HTTP Error 403"), "{error}");
+        assert!(error.contains("--allow-missing-prerequisites"), "{error}");
+        assert_eq!(prerequisites.unavailable(&needs).unwrap(), None);
+
+        prerequisites.prepare(&files, true).unwrap();
+        let reason = prerequisites.unavailable(&needs).unwrap().unwrap();
+
+        assert!(reason.contains("the downloaded cases"), "{reason}");
+        assert_eq!(prerequisites.unavailable(&other).unwrap(), None);
         let _ = std::fs::remove_dir_all(&root);
     }
 

@@ -1,6 +1,6 @@
 name: websocket interop
 # The WebSocket client and server against the pinned Python `websockets` peer, over ws and wss, with
-# and without compression (tools/websocket_conformance, docs/extensions/websocket.md), and the Autobahn
+# and without compression (tools/conformance/websocket, docs/extensions/websocket.md), and the Autobahn
 # testsuite as server and as client in the bench sandbox. Nightly, when the WebSocket module or this
 # harness changes, and by hand.
 on:
@@ -10,8 +10,8 @@ on:
     branches: [main]
     paths:
       - stdlib/Extensions/WebSocket/**
-      - tools/websocket_conformance/**
-      - tools/native/http_native.py
+      - tools/conformance/websocket/**
+      - tools/native_libs/http_native.py
       - tools/toolkit/sandboxed.py
       - .github/workflows/websocket-conformance.yml
   workflow_dispatch:
@@ -41,7 +41,7 @@ jobs:
         with: {python-version: '${{ env.WEBSOCKET_PEER_PYTHON }}'}
       - uses: ./.github/actions/setup-llvm
       - name: Build pinned HTTP TLS SDK (static and shared)
-        run: python3 tools/native/http_native.py --out "$JAIC_NATIVE_LIBS"
+        run: python3 tools/native_libs/http_native.py --out "$JAIC_NATIVE_LIBS"
       - name: Build jaic
         run: cargo build --locked -p jaic-cli
       - name: Build the echo peer and the conformance driver
@@ -75,13 +75,13 @@ jobs:
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: target/upstream-suites/autobahn/image
-          key: autobahn-image-${{ hashFiles('tools/websocket_conformance/autobahn.py') }}
+          key: autobahn-image-${{ hashFiles('tools/conformance/websocket/autobahn.py') }}
       - name: Build pinned HTTP TLS SDK (static and shared)
-        run: python3 tools/native/http_native.py --out "$JAIC_NATIVE_LIBS"
+        run: python3 tools/native_libs/http_native.py --out "$JAIC_NATIVE_LIBS"
       - name: Build jaic
         run: cargo build --locked -p jaic-cli
       - name: Autobahn testsuite, server and client
-        run: python3 -u tools/websocket_conformance/autobahn.py --jaic target/debug/jaic
+        run: python3 -u tools/conformance/websocket/autobahn.py --jaic target/debug/jaic
       - name: Keep the Autobahn logs
         if: ${{ always() && !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

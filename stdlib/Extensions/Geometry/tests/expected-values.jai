@@ -1,4 +1,4 @@
-// Compares against values computed in Python by tools/stdlib_conformance/geometry.py, in exact
+// Compares against values computed in Python by tools/conformance/stdlib/geometry.py, in exact
 // fractions, which `jacket test` runs into the output directory.
 #import "Basic";
 #import "Extensions/Testing";

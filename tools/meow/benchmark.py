@@ -33,6 +33,7 @@ import subprocess
 import time
 
 from toolkit.hashing import sha256_file
+from toolkit.process import run
 from toolkit.repo import ROOT
 BASE = 'd072effb268b18d2b16ebf27d69d36c14859909d'
 FINALIZER = Path('internal/hash/meow/finalize.jai')
@@ -48,8 +49,7 @@ def tree_digest(path):
 
 
 def run_checked(args, *, env=None, cwd=ROOT):
-    return subprocess.run([str(x) for x in args], cwd=cwd, env=env,
-                          stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    return run(args, cwd=cwd, env=env, check=False, echo=False, capture_output=True)
 
 
 def prepare(args):

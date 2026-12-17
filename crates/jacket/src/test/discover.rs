@@ -36,6 +36,9 @@ pub(super) struct Root {
     pub module: String,
     /// A library's doc tests.
     pub docs: Vec<super::doctest::Block>,
+    /// Unit test files taken out of `unit` because a setup they need failed under
+    /// `--allow-missing-prerequisites`, each with the reason they are skipped.
+    pub unavailable: Vec<(PathBuf, String)>,
 }
 
 /// The folders among jaic `flags` that `-import_dir` and `-I` name, as they are on disk. What
@@ -209,6 +212,7 @@ impl Root {
             bench,
             module,
             docs,
+            unavailable: Vec::new(),
         })
     }
 

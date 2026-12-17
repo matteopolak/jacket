@@ -1,12 +1,12 @@
 // llhttp's request and response fixtures (nodejs/llhttp, MIT; fetched into the `llhttp-conformance` folder of the output directory by
-// tools/http_conformance/fetch.py) run through
+// tools/conformance/http/fetch.py) run through
 // the codec: the same messages must give the same heads, bodies and errors, except where the
 // codec is stricter on purpose. Each such case carries its reason (`deviation`, from
-// tools/http_conformance/deviations.json); a case that differs without one fails, and so does a listed
+// tools/conformance/http/deviations.json); a case that differs without one fails, and so does a listed
 // deviation that no longer differs. Fixtures that ran with an llhttp leniency flag may differ
 // (the codec has no lenient mode). Every case also has to give one result however its input is cut.
 //
-//     PYTHONPATH=tools python3 tools/http_conformance/fetch.py
+//     PYTHONPATH=tools python3 tools/conformance/http/fetch.py
 //     jaic stdlib/Extensions/Http/tests/llhttp.jai -interp
 
 #load "support/support.jai";

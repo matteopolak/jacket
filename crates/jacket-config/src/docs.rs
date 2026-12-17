@@ -537,6 +537,11 @@ const DOCS: &[(&str, &str, &str)] = &[
         "paths",
         "Where the tests are, relative to the file: folders, or path patterns.",
     ),
+    (
+        "test",
+        "setup",
+        "Programs that make files tests read (`[[test.setup]]`), run before the tests that need them.",
+    ),
     ("test", "jobs", "How many tests run at once."),
     ("test", "timeout", "How long one test may run."),
     (
@@ -774,6 +779,47 @@ const DOCS: &[(&str, &str, &str)] = &[
         "doc.format",
         "blank-line-before-return",
         "A blank line before a final `return` in examples.",
+    ),
+    (
+        "test.setup",
+        "name",
+        "What the program makes, for messages.",
+    ),
+    (
+        "test.setup",
+        "run",
+        "The program, relative to this file; a `.py` file runs under `python3`.",
+    ),
+    ("test.setup", "args", "Arguments for the program."),
+    (
+        "test.setup",
+        "mentions",
+        "A test needs this setup when its code contains one of these texts.",
+    ),
+    (
+        "test.setup",
+        "below",
+        "A test needs this setup when its file is below this folder of the standard library.",
+    ),
+    (
+        "test.setup",
+        "outputs",
+        "The files the program makes, relative to `root`; the setup is skipped once they exist.",
+    ),
+    (
+        "test.setup",
+        "root",
+        "Where `outputs` are: `output` (the default) or `project`.",
+    ),
+    (
+        "test.setup",
+        "before-build",
+        "Run before the test programs are built, because they read the outputs while compiling.",
+    ),
+    (
+        "test.setup",
+        "env",
+        "Environment variables for the program; `{project}` is the folder with this file.",
     ),
     ("doc.category", "name", "The heading."),
     ("doc.category", "modules", "Patterns of module folders."),

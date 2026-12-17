@@ -9,7 +9,7 @@
 
 What it does:
 
-1. Fetches llhttp's fixtures and writes the cases the tests read (tools/http_conformance/fetch.py).
+1. Fetches llhttp's fixtures and writes the cases the tests read (tools/conformance/http/fetch.py).
 2. Runs every Http test (stdlib/Extensions/Http/tests/*.jai) with `jacket test` in the requested
    modes: the llhttp fixtures, the smuggling table, the case-by-case codec tests and the chunking tests.
 3. Prints how many llhttp fixtures matched, deviate on purpose or need a lenient mode.
@@ -35,7 +35,7 @@ import sys
 import tempfile
 import time
 from pathlib import Path
-from native.http_native import ensure_native_libraries
+from native_libs.http_native import ensure_native_libraries
 from stdlib.jacket_tests import jacket_binary
 from toolkit.cli import add_jaic_argument
 from toolkit.repo import ROOT
@@ -375,7 +375,7 @@ def llhttp_summary(jaic):
 
     if match:
         print(
-            "== llhttp fixtures: %s run, %s match, %s deviate on purpose (tools/http_conformance/deviations.json), %s need a lenient mode llhttp has and the codec does not"
+            "== llhttp fixtures: %s run, %s match, %s deviate on purpose (tools/conformance/http/deviations.json), %s need a lenient mode llhttp has and the codec does not"
             % match.groups()
         )
     else:

@@ -1,4 +1,4 @@
-//! The C runtime is described once, in `crates/jaic/src/toolchain/`. No other source file names
+//! The C runtime is described once, in `crates/jaic/src/c_runtime/`. No other source file names
 //! one of its libraries, or a symbol it renames; they ask the
 //! `Toolchain` instead (see `docs/maintainers/compiler/toolchain.md`).
 //!
@@ -34,7 +34,7 @@ fn sources(dir: &Path, out: &mut Vec<PathBuf>) {
 #[test]
 fn only_the_toolchain_module_names_the_c_runtime() {
     let crates = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
-    let toolchain = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/toolchain");
+    let toolchain = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/c_runtime");
     let module = toolchain.with_extension("rs");
     let mut files = Vec::new();
 

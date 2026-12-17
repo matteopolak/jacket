@@ -6,7 +6,7 @@
 `wgpu_native` in tools/bindings/sources.json pins the release tag and the sha256 of each platform's zip. The zip's
 static library (`libwgpu_native.a`, Windows `wgpu_native.lib`), which `jaic` links, and
 its shared library (`libwgpu_native.dylib`/`.so`, Windows `wgpu_native.dll`), which `jaic -interp`
-loads, land next to the libraries tools/native/build_native_libs.py builds, where `jaic` finds them
+loads, land next to the libraries tools/native_libs/build_native_libs.py builds, where `jaic` finds them
 for `#library "libwgpu_native"` (stdlib/Extensions/WebGPU). The release also carries the webgpu.yml it was
 built from; it must match the revision `generate.py --module WebGPU` generated the bindings from.
 
@@ -26,7 +26,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from ci.rust_notices import LICENSE_FILE, render_texts
-from native.build_native_libs import output_dir
+from native_libs.build_native_libs import output_dir
 from repo_output import host_platform
 from toolkit.download import fetch as download
 from toolkit.hashing import sha256_bytes, sha256_file
@@ -134,7 +134,7 @@ def fetch(plat: str, out: Path, force: bool = False) -> list[Path]:
         if sha256_bytes(spec) != headers["files"]["webgpu.yml"]:
             sys.exit(
                 "the release was built from another webgpu.yml than tools/bindings/sources.json pins; "
-                "update the pin and rerun tools/bindings/native/generate.py --module WebGPU"
+                "update the pin and rerun tools/bindings/generator/generate.py --module WebGPU"
             )
         out.mkdir(parents=True, exist_ok=True)
         members = {

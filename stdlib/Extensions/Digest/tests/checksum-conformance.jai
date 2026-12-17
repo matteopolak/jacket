@@ -1,5 +1,5 @@
 // The checksums and fast hashes against published values (the `digest-conformance` folder of the output directory, made by
-// tools/digest_conformance/fetch.py):
+// tools/conformance/digest/fetch.py):
 //
 // - the check value of every CRC the module implements, CRC-32/ISO-HDLC and CRC-32/ISCSI, as the reveng CRC
 //   catalogue lists it, and their CRC and Adler-32 of many inputs from a generic implementation of the catalogue's

@@ -23,6 +23,9 @@ mod llvm_intrinsics;
 mod plugins_and_links;
 #[path = "native/sha_procedures.rs"]
 mod sha_procedures;
+#[cfg(target_arch = "x86_64")]
+#[path = "native/soft_long_double.rs"]
+mod soft_long_double;
 mod wasm_target;
 #[path = "native/wide_scalars.rs"]
 mod wide_scalars;
@@ -889,7 +892,7 @@ fn cranelift_names_itself_and_hands_llvm_what_it_cannot_build() {
         "#import \"Basic\";\nmain :: () { print(\"ok\\n\"); }\n",
     )
     .unwrap();
-    // `#asm` string compares lower to `StringCompare`, which Cranelift does not compile.
+    // `#asm` string compares (`Capabilities::string_compare`) are LLVM's.
     let asm = repo_root().join("tests/compiler/regressions/asm-string-compare.jai");
 
     // Cranelift builds for Linux, macOS and x64 Windows; LLVM writes arm64 Windows builds.
@@ -976,7 +979,7 @@ fn tpde_refuses_what_it_cannot_build() {
         (
             &compare,
             &["-target", linux][..],
-            "the intrinsic StringCompare",
+            "the `#asm` SSE4.2 string compares",
         ),
     ] {
         let exe = exe_path(&dir, "program");

@@ -21,6 +21,7 @@ pub mod pattern;
 pub mod profile;
 pub mod schema;
 pub mod test_roots;
+mod test_setup;
 pub mod tools;
 pub mod update;
 pub mod version;
@@ -31,7 +32,7 @@ pub use pattern::{PathPattern, PatternError, relative_text};
 pub use schema::{
     Config, Dependency, Experimental, FORMAT_SETTINGS, Fallback, Format, Freestanding, Kind,
     LifetimeMode, Lifetimes, Lint, LintOverride, Package, Portability, Project, Resolver, Setting,
-    Test, TestRun, Toolchain, Workspace,
+    Test, TestRun, TestSetup, Toolchain, Workspace,
 };
 
 /// The configuration file name.

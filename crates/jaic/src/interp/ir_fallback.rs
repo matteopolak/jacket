@@ -5,7 +5,6 @@
 //! is the fallback of the op loop and not a second interpreter.
 use super::arith::{bin_total, cmp, conv, divide_64, divides, mask};
 use super::frames::Frame;
-use super::trap::TrapKind;
 use super::{Interp, Res, proc_addr};
 use crate::ir::{self, BinOp, Callee, Inst, Program, Ty, UnOp};
 
@@ -27,31 +26,6 @@ impl Interp {
         value_types: &[Ty],
     ) -> Res<()> {
         match inst {
-            Inst::StackAlloc {
-                dst,
-                size,
-                align,
-            } => {
-                let size = vals[size.0 as usize];
-                let base = self.stack.addr();
-                let start = base
-                    .checked_add(self.sp)
-                    .and_then(|v| v.checked_add(align - 1))
-                    .map(|v| (v & !(align - 1)) - base);
-                let end = start.and_then(|v| v.checked_add(size.max(1)));
-                let Some((start, end)) = start
-                    .zip(end)
-                    .filter(|(_, end)| *end <= self.stack.len() as u64 * 8)
-                else {
-                    return self.trap_of(
-                        TrapKind::StackOverflow,
-                        "dynamic interpreter stack allocation exceeds the frame stack",
-                    );
-                };
-
-                self.sp = end;
-                vals[dst.0 as usize] = self.program_addr(base + start);
-            }
             Inst::IConst {
                 dst,
                 ty,

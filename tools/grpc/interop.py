@@ -15,6 +15,7 @@ import sys
 import time
 
 from ci.pins import load as load_pins
+from toolkit.process import run as toolkit_run
 from toolkit.repo import ROOT, cargo_target_dir
 FIXTURES = ROOT / "tools/grpc/fixtures"
 CERTS = ROOT / "stdlib/Extensions/Tls/tests/fixtures"
@@ -24,8 +25,7 @@ def run(command, log, env, timeout=90):
     """Capture exact commands and failures; no retry or skipped acceptance cases."""
     log.write("$ " + " ".join(map(str, command)) + "\n")
     log.flush()
-    subprocess.run(list(map(str, command)), cwd=ROOT, env=env, stdout=log,
-                   stderr=subprocess.STDOUT, timeout=timeout, check=True)
+    toolkit_run(command, cwd=ROOT, env=env, stdout=log, stderr=subprocess.STDOUT, timeout=timeout, echo=False)
 
 
 def await_port(process, path, timeout):

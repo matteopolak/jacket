@@ -24,7 +24,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 
-from native.http_native import ensure_native_libraries
+from native_libs.http_native import ensure_native_libraries
 from repo_output import shared_output_dir
 from toolkit.cli import add_jaic_argument
 from toolkit.test_data import archive as test_archive

@@ -1,5 +1,5 @@
 // Host name matching, checked against answers worked out in Python from RFC 9525 section 6 (RFC 6125
-// before it) by tools/stdlib_conformance/tls.py: every certificate there is signed by the test CA
+// before it) by tools/conformance/stdlib/tls.py: every certificate there is signed by the test CA
 // and carries the key of fixtures/server.pem, so a client that trusts that CA accepts the chain and
 // only the name decides. `jacket test` makes the table before it builds this file.
 #import "Extensions/Testing";

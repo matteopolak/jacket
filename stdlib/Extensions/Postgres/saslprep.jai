@@ -4,7 +4,7 @@
 // cannot be prepared (invalid UTF-8, a prohibited character) is used as it is.
 //
 // Normalization covers what NFKC does to one code point at a time (saslprep_data.jai, generated
-// by tools/pg_conformance/gen_saslprep.py). A base character followed by combining marks is not
+// by tools/conformance/pg/gen_saslprep.py). A base character followed by combining marks is not
 // recomposed, and unassigned code points are not rejected.
 
 #load "saslprep_data.jai";

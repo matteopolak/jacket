@@ -20,6 +20,11 @@ W_ALREADY_EXISTS :: 183;
 W_FILENAME_EXCED_RANGE :: 206;
 W_DIRECTORY :: 267;
 W_SHARING_VIOLATION :: 32;
+W_PRIVILEGE_NOT_HELD :: 1314;
+
+// The access right to add at the end of a file and nothing else (`FILE_APPEND_DATA`): every write then goes to the end.
+W_FILE_APPEND_DATA: u32 : 0x0004;
+W_FILE_WRITE_ATTRIBUTES: u32 : 0x0100;
 W_DIRECTORY_NAME_INVALID :: 267;
 
 classify :: (code: s32) -> Fs_Error {
@@ -28,6 +33,7 @@ classify :: (code: s32) -> Fs_Error {
         case W_PATH_NOT_FOUND; return .NOT_FOUND;
         case W_ACCESS_DENIED; return .DENIED;
         case W_SHARING_VIOLATION; return .DENIED;
+        case W_PRIVILEGE_NOT_HELD; return .DENIED;
         case W_NOT_SAME_DEVICE; return .CROSS_DEVICE;
         case W_FILE_EXISTS; return .EXISTS;
         case W_ALREADY_EXISTS; return .EXISTS;
@@ -71,7 +77,9 @@ sys_open :: (path: string, mode: Open_Mode) -> *void, Fs_Failure {
             access = Windows_Api.GENERIC_WRITE;
             creation = Windows_Api.OPEN_ALWAYS;
         case .APPEND;
-            access = Windows_Api.GENERIC_WRITE;
+            // Without the right to write anywhere but the end, a seek cannot move a write off it, as with `O_APPEND`. Reading is
+            // asked for so that the handle can be locked.
+            access = Windows_Api.GENERIC_READ | W_FILE_APPEND_DATA | W_FILE_WRITE_ATTRIBUTES;
             creation = Windows_Api.OPEN_ALWAYS;
         case .CREATE_NEW;
             access = Windows_Api.GENERIC_WRITE;
@@ -82,7 +90,18 @@ sys_open :: (path: string, mode: Open_Mode) -> *void, Fs_Failure {
     sharing: u32 = Windows_Api.FILE_SHARE_READ | Windows_Api.FILE_SHARE_WRITE | Windows_Api.FILE_SHARE_DELETE;
     handle := Windows_Api.CreateFileW(name, access, sharing, null, creation, Windows_Api.FILE_ATTRIBUTE_NORMAL, null);
 
-    if handle == Windows_Api.INVALID_HANDLE_VALUE return null, system_failure(path);
+    if handle == Windows_Api.INVALID_HANDLE_VALUE {
+        failure := system_failure(path);
+
+        // Windows refuses to open a folder as a file with a plain "access denied": say what it is.
+        if failure.error == .DENIED {
+            info, stat_failure := sys_stat(path, true);
+
+            if !failed(stat_failure) && info.kind == .DIRECTORY return null, .{ .IS_A_DIRECTORY, failure.code, path };
+        }
+
+        return null, failure;
+    }
 
     if mode == .REPLACE {
         if Windows_Api.SetEndOfFile(handle) == 0 {
@@ -400,7 +419,19 @@ sys_disk_space :: (path: string) -> Space, Fs_Failure {
 
     available, total, free_bytes: Windows_Api.ULARGE_INTEGER;
 
-    if Windows_Api.GetDiskFreeSpaceExW(name, *available, *total, *free_bytes) == 0 return .{}, system_failure(path);
+    // The call takes a folder; a file is asked about through the folder that holds it.
+    info, stat_failure := sys_stat(path, true);
+
+    if !failed(stat_failure) && info.kind != .DIRECTORY {
+        holder := parent(path);
+        folder := wide(ifx holder.count then holder else ".");
+
+        if !folder return .{}, invalid_path(path);
+
+        defer free(folder);
+
+        if Windows_Api.GetDiskFreeSpaceExW(folder, *available, *total, *free_bytes) == 0 return .{}, system_failure(path);
+    } else if Windows_Api.GetDiskFreeSpaceExW(name, *available, *total, *free_bytes) == 0 return .{}, system_failure(path);
 
     space: Space;
     space.total = ((cast(u64) total.HighPart) << 32) | cast(u64) total.LowPart;

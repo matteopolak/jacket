@@ -11,6 +11,7 @@ mod commands;
 mod compile;
 mod debugger;
 mod doc;
+mod identity;
 mod migrate;
 mod output;
 mod parallel;

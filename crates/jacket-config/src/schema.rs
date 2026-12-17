@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 
 use crate::pattern::PathPattern;
+pub use crate::test_setup::TestSetup;
 pub use crate::workspace::Workspace;
 
 /// The settings of a `jacket.toml`: one field per table, each empty when the table is absent.
@@ -880,6 +881,10 @@ macro_rules! test_settings {
             /// folder.
             #[serde(default, skip_serializing_if = "is_empty_strings")]
             pub paths: Strings,
+            /// Programs that make files tests read (`[[test.setup]]`), run before the tests that
+            /// need them. They belong to the project, not to a profile.
+            #[serde(default, skip_serializing_if = "Vec::is_empty")]
+            pub setup: Vec<TestSetup>,
             $(
                 $(#[$doc])*
                 #[serde(default, skip_serializing_if = "skip_unset")]
@@ -1055,6 +1060,7 @@ pub fn known_keys(table: &str) -> &'static [&'static str] {
         "postgres" => &["managed", "managed-version"],
         "test" => &[
             "paths",
+            "setup",
             "jobs",
             "timeout",
             "slow",
@@ -1094,6 +1100,17 @@ pub fn known_keys(table: &str) -> &'static [&'static str] {
         "doc.format" => DOC_FORMAT_KEYS,
         "doc.category" => &["name", "modules", "badge", "tip", "color", "color-dark"],
         "doc.group" => &["name", "modules"],
+        "test.setup" => &[
+            "name",
+            "run",
+            "args",
+            "mentions",
+            "below",
+            "outputs",
+            "root",
+            "before-build",
+            "env",
+        ],
         "doc.page" => &["file", "name"],
         "doc.section" => &["file", "name"],
         "doc.book" => &["file", "name"],

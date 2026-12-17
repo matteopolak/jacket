@@ -386,8 +386,8 @@ jobs:
       - name: Build the native helper libraries
         id: setup
         run: |
-          if [ "$RUNNER_OS" = Linux ]; then bash tools/native/ci_native_deps.sh clipboard; fi
-          bash tools/native/ci_native_deps.sh developer
+          if [ "$RUNNER_OS" = Linux ]; then bash tools/native_libs/ci_native_deps.sh clipboard; fi
+          bash tools/native_libs/ci_native_deps.sh developer
       # Each check runs even when an earlier one failed (once setup has
       # succeeded), so every failure shows as its own red step and fails the job.
       # After setup, so a failed repository check does not skip the checks that need setup.
@@ -513,7 +513,7 @@ jobs:
       - name: Policy tests
         id: policy
         if: ${{ !cancelled() && steps.setup.outcome == 'success' && contains(matrix.parts, ',jai,') }}
-        # tools/run_tests.py discovers each tools/ folder (tools/ has no __init__.py), native_bindings/ and bench/ included.
+        # tools/run_tests.py discovers each tools/ folder (tools/ has no __init__.py), binding_providers/ and bench/ included.
         # Some ask `jacket test --roots` for the test roots, so jacket is built first.
         run: |
           cargo build --locked -p jacket -p jaic-cli
@@ -652,7 +652,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends qemu-user gcc-s390x-linux-gnu libc6-dev-s390x-cross
           cargo build --locked -p jaic-cli -p jacket
-          PYTHONPATH=tools python3 tools/native/build_native_libs.py mbedtls --platform linux-s390x
+          PYTHONPATH=tools python3 tools/native_libs/build_native_libs.py mbedtls --platform linux-s390x
           cd stdlib
           grep -v '^#' ../tools/dev/s390x-roots.txt | while read -r root; do
             (cd "$root" && "$GITHUB_WORKSPACE/target/debug/jacket" test --runner "qemu-s390x -L /usr/s390x-linux-gnu" -- -target s390x-unknown-linux-gnu) || exit 1
@@ -887,7 +887,7 @@ jobs:
       - name: Build the pinned TLS native dependency
         run: |
           grpc_native_dir="$(python -c 'from toolkit.repo import cargo_target_dir; from repo_output import host_platform; print(cargo_target_dir(resolve=True) / "http-native" / host_platform())')"
-          python tools/native/http_native.py --out "$grpc_native_dir"
+          python tools/native_libs/http_native.py --out "$grpc_native_dir"
           printf 'JAIC_NATIVE_LIBS=%s\n' "$grpc_native_dir" >> "$GITHUB_ENV"
           if [ "$RUNNER_OS" = Windows ]; then cygpath -w "$grpc_native_dir" >> "$GITHUB_PATH"; fi
       - name: Build current compiler and Windows test driver
@@ -1010,7 +1010,7 @@ jobs:
         with:
           leg: ${{ strategy.job-index }}
           lld: 'true'
-          # The stdlib's FreeType is built by tools/native/build_native_libs.py and found first;
+          # The stdlib's FreeType is built by tools/native_libs/build_native_libs.py and found first;
           # Homebrew's stays for projects that link it themselves. SDL2 is not built there:
           # stdlib/SDL/tests/geometry-timer.jai uses Homebrew's.
           brew: freetype sdl2 mingw-w64
@@ -1028,7 +1028,7 @@ jobs:
         with:
           helpers: 'true'
       - name: Build private native dependencies from source
-        run: bash tools/native/ci_native_deps.sh full
+        run: bash tools/native_libs/ci_native_deps.sh full
       - name: Run reviewed contracts and retained regressions
         if: ${{ contains(matrix.shard, '/') || matrix.modes }}
         run: |
@@ -1103,7 +1103,7 @@ jobs:
         # pinned-downloads cache stays small; every other run skips the test (`needs(.GLTF_SAMPLES)`).
         if: ${{ always() && !cancelled() && matrix.gltf_samples }}
         run: |
-          XDG_CACHE_HOME="$RUNNER_TEMP/gltf-samples" PYTHONPATH=tools python3 -B tools/gltf_conformance/fetch.py --samples
+          XDG_CACHE_HOME="$RUNNER_TEMP/gltf-samples" PYTHONPATH=tools python3 -B tools/conformance/gltf/fetch.py --samples
           target/release/jacket test -q --path stdlib/Extensions/Gltf --needs gltf_samples
       - name: Stdlib test coverage against the recorded baseline
         # `jacket test --coverage` over the whole standard library, natively: the per-module table goes to
@@ -1285,7 +1285,7 @@ jobs:
         with:
           helpers: 'true'
       - name: Build private native dependencies from source
-        run: bash tools/native/ci_native_deps.sh full
+        run: bash tools/native_libs/ci_native_deps.sh full
       - name: Runtime dispatch and cross-target Web macros
         run: python3 -u tools/ci/check_images_ui.py --jaic target/release/jaic --jacket target/release/jacket
       - name: Portable image and resource producer checks
@@ -1296,7 +1296,7 @@ jobs:
       - name: Filename-to-ICO native and WASI checks
         if: ${{ !cancelled() }}
         run: |
-          native="$(python3 -c 'from native.build_native_libs import output_dir; print(output_dir())')"
+          native="$(python3 -c 'from native_libs.build_native_libs import output_dir; print(output_dir())')"
           python3 -u tools/portable/portable_data/run.py --compiler target/release/jaic --linter target/debug/jailint --formatter target/jaifmt --native-libs "$native"
       - name: UI image blend and stretch readback
         # Hosted Metal may be absent: the driver reports explicit skips, never GPU acceptance.
@@ -1394,8 +1394,8 @@ jobs:
       - uses: ./.github/actions/native-libs-cache
       - name: Build the native helper libraries
         run: |
-          if [ "$RUNNER_OS" = Linux ]; then bash tools/native/ci_native_deps.sh clipboard; fi
-          bash tools/native/ci_native_deps.sh developer
+          if [ "$RUNNER_OS" = Linux ]; then bash tools/native_libs/ci_native_deps.sh clipboard; fi
+          bash tools/native_libs/ci_native_deps.sh developer
       - uses: ./.github/actions/upstream-cache
         with: {job: smoke}
       - name: Fetch the pinned projects
@@ -1464,7 +1464,7 @@ jobs:
         with:
           helpers: 'true'
       - name: Build the native helper libraries
-        run: bash tools/native/ci_native_deps.sh full
+        run: bash tools/native_libs/ci_native_deps.sh full
       - name: Build jaic and jacket
         id: build-jaic
         run: cargo build --locked -p jaic-cli -p jacket
@@ -1520,7 +1520,7 @@ jobs:
         with:
           helpers: 'true'
       - name: Build the native helper libraries
-        run: bash tools/native/ci_native_deps.sh full
+        run: bash tools/native_libs/ci_native_deps.sh full
       - name: Build jaic with TPDE
         run: |
           cmake --version
@@ -1580,7 +1580,7 @@ jobs:
           cmake --version
           python tools/bindings/sdl3_native.py --platform "${{ matrix.platform }}" --show-toolchain
       - name: Build SDL3 and run C/C++ static and shared consumers against the installed SDK
-        run: python3 tools/native/build_native_libs.py SDL3 --platform "${{ matrix.platform }}"
+        run: python3 tools/native_libs/build_native_libs.py SDL3 --platform "${{ matrix.platform }}"
       - name: Offline rebuild from the source cache
         run: python3 tools/bindings/sdl3_native.py --platform "${{ matrix.platform }}" --offline
       - name: Audit version, runtime symbols, licenses and the installed SDK
@@ -1909,11 +1909,11 @@ jobs:
       - name: Build jaic
         run: cargo build --locked -p jaic-cli
       - name: Build the resource-only PE fixture
-        run: python3 tools/native/build_windows_resource_fixture.py --cpu ${{ matrix.cpu }} --out cross-${{ matrix.cpu }}/resource-fixture --rc "$LLVM_PREFIX/bin/llvm-rc" --linker "$LLVM_PREFIX/bin/lld-link" --readobj "$LLVM_PREFIX/bin/llvm-readobj"
+        run: python3 tools/native_libs/build_windows_resource_fixture.py --cpu ${{ matrix.cpu }} --out cross-${{ matrix.cpu }}/resource-fixture --rc "$LLVM_PREFIX/bin/llvm-rc" --linker "$LLVM_PREFIX/bin/lld-link" --readobj "$LLVM_PREFIX/bin/llvm-readobj"
       - name: Cross-build the Windows test programs
         # --stdlib first cross-builds the third-party C libraries (stb_*, FreeType, lz4, ...) with
-        # MinGW-w64 or llvm-mingw as static archives (tools/native/build_native_libs.py).
-        run: python3 tools/native/windows_cross.py build --stdlib --cpu ${{ matrix.cpu }} --shard ${{ matrix.shard }}/3 --jaic target/debug/jaic --out cross-${{ matrix.cpu }}
+        # MinGW-w64 or llvm-mingw as static archives (tools/native_libs/build_native_libs.py).
+        run: python3 tools/native_libs/windows_cross.py build --stdlib --cpu ${{ matrix.cpu }} --shard ${{ matrix.shard }}/3 --jaic target/debug/jaic --out cross-${{ matrix.cpu }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: cross-${{ matrix.cpu }}-${{ matrix.shard }}
@@ -1947,7 +1947,7 @@ jobs:
         run: |
           JAIC_TEST_WINDOWS_RESOURCE_DIR="$(cygpath -m "$PWD/cross-${{ matrix.cpu }}/resource-fixture")"
           export JAIC_TEST_WINDOWS_RESOURCE_DIR
-          python tools/native/windows_cross.py run --dir cross-${{ matrix.cpu }}
+          python tools/native_libs/windows_cross.py run --dir cross-${{ matrix.cpu }}
   windows-native:
     name: jaic on Windows ${{ matrix.cpu }} (MSVC, ${{ matrix.part }})
     needs: changes
@@ -2011,15 +2011,15 @@ jobs:
         run: python -u tools/stdlib/check_platform_io.py --jaic "$JAIC" --stdlib stdlib --native --windows-crash
       - name: Build the caller-owned Windows resource fixture
         run: |
-          python tools/native/build_windows_resource_fixture.py --cpu "$CPU" --out "$RUNNER_TEMP/windows-resources"
+          python tools/native_libs/build_windows_resource_fixture.py --cpu "$CPU" --out "$RUNNER_TEMP/windows-resources"
           printf 'JAIC_TEST_WINDOWS_RESOURCE_DIR=%s\n' "$(cygpath -m "$RUNNER_TEMP/windows-resources")" >> "$GITHUB_ENV"
       - name: Build and run the Windows test programs natively
         if: ${{ matrix.part == 'programs' }}
         run: |
           mkdir -p native-exes
           "$JAIC" tests/corpus/positive/integer-control.jai -exe native-exes/smoke
-          python -u tools/native/windows_cross.py build --jaic "$JAIC" --out native-exes --host --keep-going
-          python -u tools/native/windows_cross.py run --dir native-exes
+          python -u tools/native_libs/windows_cross.py build --jaic "$JAIC" --out native-exes --host --keep-going
+          python -u tools/native_libs/windows_cross.py run --dir native-exes
       - name: Interpreter variadic foreign calls
         if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.cpu == 'arm64' && matrix.part == 'programs' }}
         run: test "$("$JAIC" tests/compiler/native/windows/variadic.jai -interp | tr -d '\r')" = ok
@@ -2034,7 +2034,7 @@ jobs:
       # libraries (FreeType, stb_*...) built here.
       - name: Build the native libraries
         if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.part == 'graphics' }}
-        run: python -u tools/native/build_native_libs.py --platform windows-${{ matrix.cpu }} --missing
+        run: python -u tools/native_libs/build_native_libs.py --platform windows-${{ matrix.cpu }} --missing
       - name: Data resource discovery and Icon effects
         if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.part == 'graphics' }}
         shell: pwsh
@@ -2065,7 +2065,7 @@ jobs:
           . tools/ci/enter_vs_dev_shell.ps1
           $importLibrary = $env:LIB.Split(';') | ForEach-Object { Join-Path $_ 'd3dcompiler.lib' } | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } | Select-Object -First 1
           if (-not $importLibrary) { throw 'Selected SDK LIB search has no d3dcompiler.lib' }
-          python -u tools/native/check_windows_d3dcompiler_provider.py --jaic $env:JAIC --stdlib stdlib --import-library "$importLibrary" --report "target/d3dcompiler-$env:CPU/provider.json"
+          python -u tools/native_libs/check_windows_d3dcompiler_provider.py --jaic $env:JAIC --stdlib stdlib --import-library "$importLibrary" --report "target/d3dcompiler-$env:CPU/provider.json"
           if ($LASTEXITCODE -ne 0) { throw 'D3DCompiler provider interpreter/native check failed' }
       - name: WebGPU without a window (wgpu-native on D3D12's WARP adapter)
         # stdlib/Extensions/WebGPU/tests/driven/headless.jai interpreted and built; docs/maintainers/changing/extensions/webgpu.md#tests.
@@ -2118,7 +2118,7 @@ jobs:
           . tools/ci/enter_vs_dev_shell.ps1
           python -u tools/stdlib/check_file_watcher_platforms.py --compiler $env:JAIC --linter $env:JAILINT --formatter target/jaifmt.exe --native-runtime
           $watcherExit = $LASTEXITCODE
-          python -u tools/native/check_windows_time_zone.py --compiler $env:JAIC --linter $env:JAILINT --formatter target/jaifmt.exe --sdk-runtime
+          python -u tools/native_libs/check_windows_time_zone.py --compiler $env:JAIC --linter $env:JAILINT --formatter target/jaifmt.exe --sdk-runtime
           $abiExit = $LASTEXITCODE
           if ($watcherExit -ne 0 -or $abiExit -ne 0) { throw 'Native File_Watcher or SDK time-zone ABI suite failed' }
   windows-stdlib:
@@ -2177,7 +2177,7 @@ jobs:
           triple: ${{ matrix.triple }}
       - name: Build the caller-owned Windows resource fixture
         run: |
-          python tools/native/build_windows_resource_fixture.py --cpu ${{ matrix.cpu }} --out "$RUNNER_TEMP/windows-resources"
+          python tools/native_libs/build_windows_resource_fixture.py --cpu ${{ matrix.cpu }} --out "$RUNNER_TEMP/windows-resources"
           printf 'JAIC_TEST_WINDOWS_RESOURCE_DIR=%s\n' "$(cygpath -m "$RUNNER_TEMP/windows-resources")" >> "$GITHUB_ENV"
       - name: Install Mesa's software OpenGL
         run: |
@@ -2187,7 +2187,7 @@ jobs:
         # libclang and its import library beside the third-party libraries, for the generator's tests.
         run: python tools/ci/package_bindings_helpers.py --platform windows-${{ matrix.cpu }} --llvm-prefix "$LLVM_PREFIX" --out target/native-libs/windows-${{ matrix.cpu }}
       - name: Stdlib runtime tests (interpreter and native)
-        # The third-party libraries (FreeType, stb_*, rpmalloc...) are built first (tools/native/build_native_libs.py).
+        # The third-party libraries (FreeType, stb_*, rpmalloc...) are built first (tools/native_libs/build_native_libs.py).
         run: python -u tools/stdlib/stdlib_runtime.py --jaic "$JAIC" --platform windows-${{ matrix.cpu }} --shard ${{ matrix.shard }} --modes interp,native --strict --timeout 600 --dlls "$MESA_DIR"
       - name: Stdlib tests, native O2
         if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.o2 }}

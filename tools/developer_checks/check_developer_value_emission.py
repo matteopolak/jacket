@@ -1,11 +1,10 @@
 #!/usr/bin/env python3
 """Execute public generator value printers and generated typed Jai values."""
-from developer_checks.dev_common import JAIC, JAIFMT, ROOT, run_checked, cargo_binary, output_dir
+from developer_checks.dev_common import JAIC, JAIFMT, ROOT, labeled_runner, cargo_binary, output_dir
 
 
 
-def run(command, output=""):
-    return run_checked(command, label="Value emission", expected=output)
+run = labeled_runner("Value emission")
 
 
 def main():

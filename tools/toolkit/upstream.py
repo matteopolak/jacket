@@ -104,7 +104,7 @@ class Manifest:
         return self.data["host"][name]
 
     def build(self) -> dict:
-        """The sources as pins and the libraries, the shape `tools/native/build_native_libs.py` works on."""
+        """The sources as pins and the libraries, the shape `tools/native_libs/build_native_libs.py` works on."""
         return {"sources": self.pins(), "libraries": self.libraries()}
 
 

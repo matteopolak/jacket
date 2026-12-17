@@ -1506,7 +1506,6 @@ def main():
         "procedure-cast-to-integer": "rejected:procedure-cast-to-integer",
         "bare-procedure-type": "rejected:bare-procedure-type",
         "deprecated-backtick": "rejected:backtick",
-        "spread-with-other-varargs": "rejected:spread-with-other-varargs",
     }
     rule_areas = {"leniencies", "checks"}
     for line in cat.split("\n"):

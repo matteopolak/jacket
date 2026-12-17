@@ -550,6 +550,7 @@ impl Interp {
         // in an existing scheduler; an unrelated native call must not create one.
         handle != 0
             && self
+                .native
                 .shared
                 .as_ref()
                 .is_some_and(|s| s.lock().objects.contains_key(&handle))
@@ -559,7 +560,7 @@ impl Interp {
     /// fails (`WAIT_FAILED`) instead of going to a native call that cannot know it. Kernel
     /// handles (Windows threads, events) are not tracked: the kernel reports those itself.
     fn was_closed(&self, handle: u64) -> bool {
-        let Some(shared) = &self.shared else {
+        let Some(shared) = &self.native.shared else {
             return false;
         };
         let s = shared.lock();

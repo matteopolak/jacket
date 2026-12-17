@@ -25,19 +25,16 @@ impl Compiler {
     }
 
     /// `..xs` next to other arguments for the same variadic parameter.
-    pub(in crate::sema) fn reject_spread_with_other_arguments(&mut self, span: Span) {
-        let d = Diagnostic::new(
+    pub(in crate::sema) fn spread_with_other_arguments(&self, span: Span) -> Diagnostic {
+        Diagnostic::new(
             Code::SpreadWithOtherArguments,
             span,
             "`..` spreads into a variadic parameter by itself",
-        );
-
-        self.reject(
-            d.with_label("other arguments also fill this parameter")
-                .with_help(
-                    "pass the spread alone, or collect all the values into one array first and spread that",
-                ),
-        );
+        )
+        .with_label("other arguments also fill this parameter")
+        .with_help(
+            "pass the spread alone, or collect all the values into one array first and spread that",
+        )
     }
 
     /// A procedure cast straight to an integer type.

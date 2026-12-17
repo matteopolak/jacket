@@ -30,6 +30,9 @@ struct Waiting {
     /// How much of `ProcState::declared_log` there was when it failed: what its own attempt
     /// declared does not count.
     log_at: usize,
+    /// How many scopes there were when it failed: a change to a scope made since is not one its failed
+    /// lookups can have seen, so it does not repair it.
+    scopes_at: usize,
 }
 
 /// The failed bodies of one drain, in the order they failed.
@@ -48,10 +51,13 @@ impl Waiters {
         self.entries.retain_mut(|waiting| {
             let since = &log[waiting.log_at..];
             let wakes = waiting.epoch != epoch
-                || since.iter().any(|entry| match (entry, &waiting.names) {
-                    (None, _) => true,
-                    (Some(_), None) => true,
-                    (Some(declared), Some(names)) => names.contains(declared),
+                || since.iter().any(|(entry, scope)| {
+                    (scope.0 as usize) < waiting.scopes_at
+                        && match (entry, &waiting.names) {
+                            (None, _) => true,
+                            (Some(_), None) => true,
+                            (Some(declared), Some(names)) => names.contains(declared),
+                        }
                 });
 
             waiting.log_at = log.len();
@@ -115,6 +121,7 @@ impl Compiler {
             names,
             epoch: self.lower_epoch(),
             log_at: self.pr.declared_log.len(),
+            scopes_at: self.ns.scopes.len(),
         }
     }
 

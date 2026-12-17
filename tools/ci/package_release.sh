@@ -51,7 +51,7 @@ if [ "$RUNNER_OS" = "macOS" ]; then
   if [ "$NAME" = macos-x64 ]; then MACOSX_DEPLOYMENT_TARGET=10.12; fi
   export MACOSX_DEPLOYMENT_TARGET
 fi
-python3 tools/native/package_native_libs.py --platform "$NAME" --package "$dir" \
+python3 tools/native_libs/package_native_libs.py --platform "$NAME" --package "$dir" \
   --llvm-prefix "${LLVM_PREFIX:-$RUNNER_TEMP/llvm}"
 unset MACOSX_DEPLOYMENT_TARGET
 ls -l "$dir/native-libs/$NAME"

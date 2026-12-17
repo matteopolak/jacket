@@ -27,7 +27,7 @@ use windows_sys::Win32::System::Pipes::{CreatePipe, PeekNamedPipe};
 use windows_sys::Win32::System::Threading::GetCurrentProcess;
 
 use super::Forward;
-use crate::toolchain::Toolchain;
+use crate::c_runtime::Toolchain;
 
 /// Output is being relayed.
 static ACTIVE: AtomicBool = AtomicBool::new(false);

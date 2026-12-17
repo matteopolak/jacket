@@ -2,9 +2,9 @@
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 
+use jaic::c_runtime::{Linker, Toolchain};
 use jaic::ir::Library;
 use jaic::target::{Target as BuildTarget, with_output_extension};
-use jaic::toolchain::{Linker, Toolchain};
 use jaic_toolchain::{Found, Origin, Overrides};
 
 use super::link::LinkArg;
@@ -370,7 +370,7 @@ pub(super) fn library_args(
         }
     }
 
-    // Built third-party libraries (`tools/native/build_native_libs.py`: `freetype.lib`...) link
+    // Built third-party libraries (`tools/native_libs/build_native_libs.py`: `freetype.lib`...) link
     // statically, as on macOS and Linux below.
     if linker == Linker::Msvc && !cross {
         let bare = name.strip_prefix("lib").unwrap_or(name);
@@ -385,7 +385,7 @@ pub(super) fn library_args(
     }
 
     // A cross build links third-party libraries built for its target
-    // (`tools/native/build_native_libs.py --platform windows-x64-mingw`) from the target's own
+    // (`tools/native_libs/build_native_libs.py --platform windows-x64-mingw`) from the target's own
     // `native-libs` folder, never the host's, whose archives are for the host.
     if cross {
         let bare = name.strip_prefix("lib").unwrap_or(name);

@@ -1230,9 +1230,6 @@ fn stack_places(func: &ir::Func, subplaces: Vec<Val>) -> Vec<Val> {
         match *instruction {
             ir::Inst::SlotAddr {
                 dst, ..
-            }
-            | ir::Inst::StackAlloc {
-                dst, ..
             } => {
                 stack.insert(dst);
             }

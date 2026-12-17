@@ -141,7 +141,6 @@ FORMS = {
     "rejected:bare-procedure-type": r"^\s*[A-Za-z_]\w*\s*::\s*\([^()]*\)\s*->\s*[A-Za-z_*\[][^{;]*;",
     "rejected:backtick": r"`\s*(?:return|defer|push_context|[A-Za-z_]\w*)",
     "rejected:unnamed-library-directive": r"^\s*#library\b",
-    "rejected:spread-with-other-varargs": r"\(\s*[A-Za-z_]\w*\s*,\s*\.\.\s*[A-Za-z_]",
 }
 FORM_RE = {k: re.compile(v, re.M) for k, v in FORMS.items()}
 

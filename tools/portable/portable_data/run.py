@@ -11,6 +11,7 @@ import os
 import subprocess
 import sys
 from repo_output import output_dir
+from toolkit.process import run as toolkit_run
 from toolkit.repo import ROOT
 from toolkit.repo import cargo_binary, jaifmt_path
 
@@ -58,8 +59,7 @@ formatter = (args.formatter or jaifmt_path()).resolve(strict=True)
 failures = []
 
 def run(*args):
-    print("+", *map(str, args), flush=True)
-    subprocess.run(list(map(str, args)), cwd=ROOT, env=env, check=True)
+    toolkit_run(args, cwd=ROOT, env=env)
 
 def check_gdi(name):
     """Read generated icons through Win32 after each mode; e.g. check_gdi("ico-gdi")."""

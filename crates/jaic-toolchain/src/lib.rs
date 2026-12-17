@@ -18,6 +18,7 @@ pub mod overrides;
 pub mod package;
 pub mod pins;
 pub mod quiet_crash;
+#[cfg(any(test, feature = "testing"))]
 pub mod testing;
 
 pub use found::{Found, Missing, Origin, tilde};

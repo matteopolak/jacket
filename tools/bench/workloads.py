@@ -25,12 +25,12 @@ RUNTIME_PROGRAMS = ROOT / 'benchmarks' / 'runtime'
 PROJECT_DRIVERS = ROOT / 'benchmarks' / 'runtime-projects'
 # The upstream smoke's checks: the prebuilt files (`platform_files`) a project needs on a platform.
 UPSTREAM_SMOKE = ROOT / 'corpus' / 'upstreams.json'
-BUILD_NATIVE_LIBS = 'PYTHONPATH=tools python3 tools/native/build_native_libs.py'
+BUILD_NATIVE_LIBS = 'PYTHONPATH=tools python3 tools/native_libs/build_native_libs.py'
 
 
 def native_libs_dir() -> Path:
     """This host's native libraries: `JAIC_NATIVE_LIBS` when set (a release's `native-libs/<platform>`), else
-    where tools/native/build_native_libs.py puts them."""
+    where tools/native_libs/build_native_libs.py puts them."""
     chosen = os.environ.get('JAIC_NATIVE_LIBS')
     return Path(chosen) if chosen else shared_output_dir('native-libs') / host_platform()
 
@@ -142,7 +142,7 @@ class CorpusProject:
     # A file copied into the project's folder (a driver from PROJECT_DRIVERS), for a library with no
     # program of its own that does enough work.
     driver: Path | None = None
-    # The project links third-party libraries from `target/native-libs` (built by tools/native/build_native_libs.py).
+    # The project links third-party libraries from `target/native-libs` (built by tools/native_libs/build_native_libs.py).
     native_libs: bool = False
 
     @property

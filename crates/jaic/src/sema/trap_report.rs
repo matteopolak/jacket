@@ -437,8 +437,7 @@ fn help_for(kind: TrapKind) -> Option<String> {
             ir::CheckReason::DivideByZero => "check the divisor against zero first",
             ir::CheckReason::AsmDivide
             | ir::CheckReason::NullPointer
-            | ir::CheckReason::AtomicAlignment
-            | ir::CheckReason::VariadicSize => return None,
+            | ir::CheckReason::AtomicAlignment => return None,
         },
         TrapKind::NullPointer => {
             "check the pointer against null before using it, or make sure it is set"

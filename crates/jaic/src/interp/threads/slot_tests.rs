@@ -19,7 +19,7 @@ fn slots_after(source: &str) -> usize {
         panic!("{}", error.render(&compiler.src.sources));
     }
 
-    let shared = compiler.ct.interp.shared.as_ref().unwrap().clone();
+    let shared = compiler.ct.interp.native.shared.as_ref().unwrap().clone();
     shared.lock().threads.len()
 }
 
@@ -299,7 +299,7 @@ mod four_byte_handles {
             panic!("{}", error.render(&compiler.src.sources));
         }
 
-        let shared = compiler.ct.interp.shared.as_ref().unwrap().clone();
+        let shared = compiler.ct.interp.native.shared.as_ref().unwrap().clone();
         shared.lock().threads.len()
     }
 

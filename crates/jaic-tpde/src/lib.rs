@@ -114,7 +114,7 @@ pub const CAPABILITIES: Capabilities = Capabilities {
     x87: true,
     x87_aggregates: true,
     quad_aggregates: false,
-    dynamic_alloca: false,
+    string_compare: false,
 };
 
 pub fn emit_objects(program: &Program, options: &Options, path: &Path) -> R<Vec<PathBuf>> {

@@ -34,14 +34,6 @@ impl fmt::Display for Func {
 /// Calls `def` for each value `inst` defines and `use_` for each it reads.
 pub fn inst_vals(inst: &Inst, def: &mut impl FnMut(Val), use_: &mut impl FnMut(Val)) {
     match inst {
-        Inst::StackAlloc {
-            dst,
-            size,
-            ..
-        } => {
-            def(*dst);
-            use_(*size);
-        }
         Inst::IConst {
             dst, ..
         }

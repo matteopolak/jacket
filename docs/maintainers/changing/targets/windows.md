@@ -12,7 +12,7 @@ Notes for changing the code behind [Native Windows executables](../../../targets
 
 With the Microsoft toolchain a `#program_export` name that is not ASCII is not marked in the object: it goes to the linker as a `/EXPORT:` argument (`Target::exports_through_linker`). link.exe reads an object's directives in the ANSI code page unless they start with a UTF-8 byte order mark, lld-link rejects that mark, and the command line reaches both as UTF-16. An object file or static library cannot carry such an export, so jaic refuses to write one. `Basic/tests/export-windows.jai` exports `export_ж_é` and calls it through `GetProcAddress`.
 
-**Linking** (`link` in `crates/jaic-native/src/link.rs`, `Toolchain` in `crates/jaic/src/toolchain/`):
+**Linking** (`link` in `crates/jaic-native/src/link.rs`, `Toolchain` in `crates/jaic/src/c_runtime/`):
 
 | Linker | Triple | Tool |
 |---|---|---|
@@ -21,7 +21,7 @@ With the Microsoft toolchain a `#program_export` name that is not ASCII is not m
 
 GCC's MinGW-w64 only targets x64. For arm64 use [llvm-mingw](https://github.com/mstorsjo/llvm-mingw) and append its `bin/` to `PATH`.
 
-- Clang's driver finds the MSVC and SDK libraries itself. `link.exe` and `lld-link` need `LIB`; `jaic/src/toolchain/discover.rs` gets it via the `find-msvc-tools` crate when there is no developer prompt. A prompt that sets `VCINSTALLDIR` but not `VSCMD_ARG_TGT_ARCH` would make the crate start the `cl.exe` on `PATH` to learn its target; `discover.rs` hides `VCINSTALLDIR` from it then, and the installation is found as without a prompt. A `link` on `PATH` counts only if it prints Microsoft's banner (Git for Windows ships a coreutils `link`; `jaic-toolchain/src/msvc.rs`).
+- Clang's driver finds the MSVC and SDK libraries itself. `link.exe` and `lld-link` need `LIB`; `jaic/src/c_runtime/discover.rs` gets it via the `find-msvc-tools` crate when there is no developer prompt. A prompt that sets `VCINSTALLDIR` but not `VSCMD_ARG_TGT_ARCH` would make the crate start the `cl.exe` on `PATH` to learn its target; `discover.rs` hides `VCINSTALLDIR` from it then, and the installation is found as without a prompt. A `link` on `PATH` counts only if it prints Microsoft's banner (Git for Windows ships a coreutils `link`; `jaic-toolchain/src/msvc.rs`).
 - MSVC links use the DLL CRT, so `/MD` libraries link as they are. The Clang path also passes `/NODEFAULTLIB:libcmt`. Executables reserve an 8 MiB stack. Outputs get `.exe`, `.dll` or `.lib` appended unless the name already ends in it (`jaic_native::with_output_extension`); the PDB is named after the output, `app.exe` → `app.pdb`.
 - `#system_library "kernel32"` becomes `-lkernel32`/`kernel32.lib`; CRT and POSIX names (`libc`, `msvcrt`, `m`, `pthread`, ...) are dropped. `#library "foo"` beside the source is `foo.lib`/`libfoo.lib`, and for MinGW also `foo.a`, `libfoo.a`, `foo.dll.a`, `foo.dll`. A DLL must be next to the executable or on `PATH`.
 - A member's `#align N` sets alignment even below natural, like `#pragma pack`.
@@ -32,13 +32,13 @@ GCC's MinGW-w64 only targets x64. For arm64 use [llvm-mingw](https://github.com/
 
 ### Crash diagnostics and build helpers
 
-`Runtime_Support_Crash_Handler` supports both CPUs: x64 uses `StackWalk64`, arm64 uses `RtlVirtualUnwind2` (Windows 11 / Server 2022 or later). The crash runtime is C built from source, never stored: `tools/native/windows_cross.py build --stdlib` builds the DLL and its import library (`--import-library`) into `stdlib/internal/runtime/crash-native/` before cross-compiling and copies the DLL beside the executables. `BuildCpp` and `Autorun` need a Windows host.
+`Runtime_Support_Crash_Handler` supports both CPUs: x64 uses `StackWalk64`, arm64 uses `RtlVirtualUnwind2` (Windows 11 / Server 2022 or later). The crash runtime is C built from source, never stored: `tools/native_libs/windows_cross.py build --stdlib` builds the DLL and its import library (`--import-library`) into `stdlib/internal/runtime/crash-native/` before cross-compiling and copies the DLL beside the executables. `BuildCpp` and `Autorun` need a Windows host.
 
 A Windows executable, DLL or static library gets `.exe`, `.dll` or `.lib` unless its name already ends in it or `append_executable_filename_extension` is off. `Message_Phase.executable_name` carries the name with the extension, and `Autorun` runs the path the `POST_WRITE_EXECUTABLE` message reported; `run_build_result_of_workspace` applies the same rule to the workspace's build options. On Linux and macOS a dynamic library gets `.so` or `.dylib` the same way (`app` becomes `app.so`, with no `lib` prefix) and an executable gets nothing.
 
 ## Changing the Windows support
 
-- ABI rules: `abi.rs` (tests compare with Clang's IR). Linker discovery and library naming: `jaic-toolchain/src/linker.rs`, `msvc.rs`, `jaic/src/toolchain/discover.rs`. Start-up: the Windows block at the end of `Runtime_Support/module.jai`.
+- ABI rules: `abi.rs` (tests compare with Clang's IR). Linker discovery and library naming: `jaic-toolchain/src/linker.rs`, `msvc.rs`, `jaic/src/c_runtime/discover.rs`. Start-up: the Windows block at the end of `Runtime_Support/module.jai`.
 - Foreign data (`x: T #elsewhere lib`) of a `#system_library` is `dllimport`. C runtime data is `dllimport` on MSVC only when the library is named `ucrt` or `ucrtbase`; `msvcrt.lib` defines some data statically and `dllimport` of it fails to link. MinGW links its runtime statically, so no import.
 - `jaic` hands programs a plain working directory and `#file` (`C:\dir\main.jai`), not the `\\?\` form.
 - `File.file_open(for_writing = true)` also asks for read access, like POSIX `wb+`.
@@ -46,8 +46,8 @@ A Windows executable, DLL or static library gets `.exe`, `.dll` or `.lib` unless
 - On arm64 Windows, `#cpp_return_type_is_non_pod` results use x0 for the hidden pointer.
 - With MSVC, a `#cpp_method` struct result goes through a hidden pointer after `this` (x64 `rdx`, arm64 `x1`), whatever its size ([C ABI](../../native/c-abi.md#c-methods)).
 - Debug info: MinGW gets DWARF; MSVC gets CodeView and a `.pdb` next to the output (`pdb_args`).
-- Third-party libraries: `tools/native/build_native_libs.py` builds them into `target/native-libs/windows-<cpu>/`; MinGW cross builds link the static archives in `target/native-libs/windows-<cpu>-mingw/` ([native libraries](../../tools/native-libs.md)). The [Windows probe](../../tools/windows-probe.md) reproduces a report on a real runner.
+- Third-party libraries: `tools/native_libs/build_native_libs.py` builds them into `target/native-libs/windows-<cpu>/`; MinGW cross builds link the static archives in `target/native-libs/windows-<cpu>-mingw/` ([native libraries](../../tools/native-libs.md)). The [Windows probe](../../tools/windows-probe.md) reproduces a report on a real runner.
 
 ## Related code and tests
 
-`jaic::abi`, `jaic::toolchain`, `jaic-llvm`, `jaic-cranelift`, `stdlib/Runtime_Support`. Tests: `tests/compiler/native/windows/runtime.jai`, `windows_runtime_program` in `crates/jaic-cli/tests/native.rs`, `tools/native/windows_cross.py`. CI: the `windows-cross`, `windows-run-cross` and `windows-native` jobs; `windows-native` also runs all of `jaic`'s unit tests (`cargo nextest run -p jaic --lib`) on x64 and arm64.
+`jaic::abi`, `jaic::c_runtime`, `jaic-llvm`, `jaic-cranelift`, `stdlib/Runtime_Support`. Tests: `tests/compiler/native/windows/runtime.jai`, `windows_runtime_program` in `crates/jaic-cli/tests/native.rs`, `tools/native_libs/windows_cross.py`. CI: the `windows-cross`, `windows-run-cross` and `windows-native` jobs; `windows-native` also runs all of `jaic`'s unit tests (`cargo nextest run -p jaic --lib`) on x64 and arm64.

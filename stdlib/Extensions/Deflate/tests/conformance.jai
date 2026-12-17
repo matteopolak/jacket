@@ -1,5 +1,5 @@
 // inflate against streams whose outcome another implementation decided (the `deflate-conformance` folder of the output directory, made by
-// tools/deflate_conformance/fetch.py): the inf() cases of zlib's coverage test, the streams of Go's compress/flate
+// tools/conformance/deflate/fetch.py): the inf() cases of zlib's coverage test, the streams of Go's compress/flate
 // test data, and streams made and damaged with Python's zlib. A case must be accepted with the same length,
 // CRC-32 and Adler-32 of output, or rejected with the same kind of error.
 //

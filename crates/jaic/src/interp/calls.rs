@@ -58,6 +58,7 @@ impl Interp {
         args: &[u64],
     ) -> Res<Vec<u64>> {
         let stack = self
+            .native
             .callback_stacks
             .pop()
             .map_or_else(|| self.new_stack(self.stack_bytes(STACK_SIZE) / 8), Ok)?;
@@ -75,7 +76,7 @@ impl Interp {
         let mine = self.take_exec_state();
 
         self.put_exec_state(outer);
-        self.callback_stacks.push(mine.stack);
+        self.native.callback_stacks.push(mine.stack);
         result.map(Rets::into_vec)
     }
 

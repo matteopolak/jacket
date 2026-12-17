@@ -176,6 +176,124 @@ pub fn import_dirs(args: &[impl AsRef<std::ffi::OsStr>]) -> Vec<PathBuf> {
         .collect()
 }
 
+/// The compiler arguments up to the first `-` or `--`, read with the option table: an option's
+/// value is part of the option, so `-add -interp` is one option with a value and not a mode
+/// switch, and `-add x.jai` names no input file.
+///
+/// ```
+/// use std::ffi::OsString;
+///
+/// let args: Vec<OsString> = ["-add", "-interp", "main.jai"].map(Into::into).into();
+/// let read = jaic_cli_args::arguments::Compiler::read(&args);
+/// assert!(!read.has("-interp"));
+/// assert_eq!(read.input(), Some(2));
+/// ```
+#[derive(Debug)]
+pub struct Compiler {
+    args: Vec<Argument>,
+}
+
+/// One option or operand of [`Compiler`].
+#[derive(Debug)]
+pub struct Argument {
+    /// Its position among the arguments.
+    pub index: usize,
+    /// The option as written, without an inline value; an operand's text.
+    pub name: String,
+    /// A value option's value, when it is UTF-8.
+    pub value: Option<String>,
+    /// Whether the value was part of the argument (`-exe=x`) and not the next one.
+    pub inline: bool,
+    option: Option<argdef::Opt>,
+}
+
+impl Argument {
+    /// Where the value is among the arguments: this one when inline, else the next.
+    pub fn value_index(&self) -> usize {
+        if self.inline {
+            self.index
+        } else {
+            self.index + 1
+        }
+    }
+}
+
+impl Compiler {
+    /// Reads `args`. A value option with no value ends what is read: the compiler is the one to
+    /// report it.
+    pub fn read<S: AsRef<std::ffi::OsStr>>(args: &[S]) -> Compiler {
+        let args = Cli::spec()
+            .scan(args)
+            .tokens
+            .into_iter()
+            .map(|token| Argument {
+                index: token.index,
+                name: token.name.to_string(),
+                value: token.value,
+                inline: token.inline,
+                option: token.opt,
+            })
+            .collect();
+
+        Compiler {
+            args,
+        }
+    }
+
+    /// The option spelled `flag` (by any of its names or aliases), when it is given.
+    pub fn option(&self, flag: &str) -> Option<&Argument> {
+        self.args
+            .iter()
+            .find(|arg| arg.option.is_some_and(|opt| opt.spelled(flag)))
+    }
+
+    /// Whether the option spelled `flag` is given.
+    pub fn has(&self, flag: &str) -> bool {
+        self.option(flag).is_some()
+    }
+
+    /// The positions of the arguments written `flag` or `flag=value` that the compiler has no
+    /// option for, a flag of the tool around it (`--debug-meta`). A value of an option is not one.
+    ///
+    /// ```
+    /// use std::ffi::OsString;
+    ///
+    /// let args: Vec<OsString> = ["-add", "--debug-meta", "--debug-meta=stdio", "main.jai"]
+    ///     .map(Into::into)
+    ///     .into();
+    /// let read = jaic_cli_args::arguments::Compiler::read(&args);
+    /// assert_eq!(read.foreign("--debug-meta"), [2]);
+    /// ```
+    pub fn foreign(&self, flag: &str) -> Vec<usize> {
+        self.args
+            .iter()
+            .filter(|arg| {
+                arg.option.is_none()
+                    && arg
+                        .name
+                        .strip_prefix(flag)
+                        .is_some_and(|rest| rest.is_empty() || rest.starts_with('='))
+            })
+            .map(|arg| arg.index)
+            .collect()
+    }
+
+    /// The position of the first `.jai` operand: the file to compile.
+    pub fn input(&self) -> Option<usize> {
+        self.args
+            .iter()
+            .find(|arg| {
+                arg.option.is_none() && arg.name.ends_with(".jai") && !arg.name.starts_with('-')
+            })
+            .map(|arg| arg.index)
+    }
+
+    /// Whether the arguments only ask about the compiler (`-help`, `-version`).
+    pub fn asks_about_compiler(&self) -> bool {
+        self.has("-help") || self.has("-version")
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use jaic::target::{TargetCpu, TargetOs};
@@ -274,5 +392,46 @@ mod tests {
                 target_flags(&args.iter().map(ToString::to_string).collect::<Vec<_>>()).is_err()
             );
         }
+    }
+
+    fn read(args: &[&str]) -> Compiler {
+        Compiler::read(args)
+    }
+
+    #[test]
+    fn an_options_value_is_not_an_option_or_an_input() {
+        let args = read(&[
+            "-add",
+            "-interp",
+            "-exe",
+            "-check",
+            "app.jai",
+            "-add",
+            "other.jai",
+        ]);
+
+        assert!(!args.has("-interp"));
+        assert!(!args.has("-check"));
+        assert_eq!(
+            args.option("-exe").unwrap().value.as_deref(),
+            Some("-check")
+        );
+        assert_eq!(args.input(), Some(4));
+        assert_eq!(read(&["-add", "other.jai"]).input(), None);
+    }
+
+    #[test]
+    fn inline_values_aliases_and_boundaries() {
+        let args = read(&["-exe=out", "-intermediate_path", "x", "--", "-check"]);
+
+        assert!(args.has("-exe") && args.has("-intermediate_path"));
+        assert!(!args.has("-check"));
+        assert_eq!(args.option("-exe").unwrap().value_index(), 0);
+        assert_eq!(args.option("-intermediate_path").unwrap().value_index(), 2);
+        assert!(read(&["-h"]).asks_about_compiler());
+        assert!(read(&["--version"]).asks_about_compiler());
+        assert!(!read(&["-add", "-help"]).asks_about_compiler());
+        // A value option with no value ends what is read.
+        assert!(read(&["-check", "-exe"]).has("-check"));
     }
 }

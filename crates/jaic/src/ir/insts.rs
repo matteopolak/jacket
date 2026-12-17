@@ -494,12 +494,6 @@ pub enum Inst {
         /// Frontend proof that the result stays within the base allocation (or one past).
         inbounds: bool,
     },
-    /// Allocate runtime-sized, aligned storage until the current procedure returns.
-    StackAlloc {
-        dst: Val,
-        size: Val,
-        align: u64,
-    },
     /// Copy `size` bytes (non-overlapping).
     Copy {
         dst: Val,

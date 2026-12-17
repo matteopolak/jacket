@@ -18,6 +18,8 @@ name = "jacket"
 path = "src/main.rs"
 
 [dependencies]
+# Only to read a compiler binary's build id, from the start of the file (no `write`).
+object = { version = "0.39", default-features = false, features = ["std", "read_core", "elf", "macho", "coff"] }
 argdef = { path = "../argdef" }
 jailint = { path = "../jailint" }
 jacket-config = { path = "../jacket-config" }
@@ -38,6 +40,7 @@ sha2 = "=0.11.1"
 similar = { version = "=2.7.0", default-features = false, features = ["text"] }
 
 [dev-dependencies]
+jaic-toolchain = { path = "../jaic-toolchain", features = ["testing"] }
 test-support = { path = "../test-support" }
 
 [lints]

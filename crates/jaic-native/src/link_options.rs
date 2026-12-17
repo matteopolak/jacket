@@ -5,7 +5,7 @@
 use std::ffi::{OsStr, OsString};
 
 use argdef::os_text;
-use jaic::toolchain::{Driver, Linker};
+use jaic::c_runtime::{Driver, Linker};
 pub(super) use jaic_toolchain::names::is_clang;
 
 pub(super) fn driver_for_command(program: &str, args: &[OsString]) -> Driver {

@@ -164,15 +164,16 @@ remove_tree :: (path: string) -> Fs_Failure {
 // assert(text == "data");
 // ```
 copy :: (from: string, to: string, overwrite := false) -> Fs_Failure {
+    // Asked before opening: Windows refuses to open a folder as a file, with a failure that says nothing of folders.
+    info, stat_failure := sys_stat(from, true);
+
+    if !failed(stat_failure) && info.kind == .DIRECTORY return .{ .IS_A_DIRECTORY, 0, from };
+
     source, failure := open(from, .READ);
 
     if failed(failure) return failure;
 
     defer close(*source);
-
-    info, stat_failure := sys_stat(from, true);
-
-    if !failed(stat_failure) && info.kind == .DIRECTORY return .{ .IS_A_DIRECTORY, 0, from };
 
     // Over an existing file the copy goes beside it first, so a failure leaves the old file alone.
     target := to;

@@ -10,7 +10,7 @@ Use the `python_grpc` interpreter from `.github/pins.json` (CI exports it as `GR
 
 ```sh
 export JAIC_NATIVE_LIBS="$(PYTHONPATH=tools python3 -c 'from toolkit.repo import cargo_target_dir; from repo_output import host_platform; print(cargo_target_dir(resolve=True) / "http-native" / host_platform())')"
-PYTHONPATH=tools python3 tools/native/http_native.py --out "$JAIC_NATIVE_LIBS"
+PYTHONPATH=tools python3 tools/native_libs/http_native.py --out "$JAIC_NATIVE_LIBS"
 python3.14 -m venv target/grpc-peer
 target/grpc-peer/bin/python -m pip install --only-binary=:all: -r tools/grpc/requirements.txt
 PYTHONPATH=tools python3 tools/grpc/interop.py --jaic target/debug/jaic \

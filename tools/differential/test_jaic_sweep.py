@@ -35,6 +35,16 @@ class CaseFilesTests(unittest.TestCase):
                 self.assertTrue(kept.exists())
                 self.assertNotIn("a", jaic_sweep.WORKDIRS)
 
+    def test_a_case_runs_the_entry_point_in_its_scratch_copy(self):
+        case = ("a", Path("/corpus/o--r/a.jai"), "check", None, [])
+        c = {"id": "a", "path": "o--r/a.jai"}
+
+        self.assertEqual(jaic_sweep.in_scratch_copy(case, c), case)
+
+        with mock.patch.dict(jaic_sweep.WORKDIRS, {"a": Path("/scratch/a")}):
+            self.assertEqual(jaic_sweep.in_scratch_copy(case, c)[1], Path("/scratch/a/o--r/a.jai"))
+            self.assertEqual(jaic_sweep.in_scratch_copy(case, c)[2:], case[2:])
+
     def test_a_case_without_setup_gets_its_copy_when_it_starts(self):
         plain = {"id": "plain", "path": "o--r/a.jai", "mode": "run"}
         with_setup = {"id": "setup", "path": "o--r/a.jai", "mode": "run", "setup": [["true"]]}

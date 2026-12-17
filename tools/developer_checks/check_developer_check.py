@@ -5,12 +5,11 @@ from pathlib import Path
 import platform
 import re
 from developer_checks import build_developer_check
-from developer_checks.dev_common import JAIFMT, ROOT, run_checked, sha256_file, cargo_binary, output_dir, TRIPLES
+from developer_checks.dev_common import JAIFMT, ROOT, labeled_runner, sha256_file, cargo_binary, output_dir, TRIPLES
 from developer_checks.build_developer_bindings import llvm_prefix
 
 
-def run(command, *, code=0, expected=None):
-    return run_checked(command, label="Check fixture", code=code, expected=expected, stderr=None)
+run = labeled_runner("Check fixture", expected=None, stderr=None)
 
 
 def prepare():

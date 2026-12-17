@@ -1,5 +1,5 @@
 // SHA-1, SHA-224, SHA-256, SHA-384, SHA-512 and SHA-512/256 against NIST's CAVP byte-oriented vectors
-// (the `digest-conformance` folder of the output directory, made by tools/digest_conformance/fetch.py): the short and long message files, each
+// (the `digest-conformance` folder of the output directory, made by tools/conformance/digest/fetch.py): the short and long message files, each
 // message fed whole and in two pieces, and the Monte Carlo test of every algorithm.
 #import "Basic";
 #import "File";

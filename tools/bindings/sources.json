@@ -1,6 +1,6 @@
 {
   "format": 2,
-  "description": "Every upstream source the repository pins, and the native libraries built from them. A source holds its repository and revision, the archive (url, sha256, root) or the files (a sha256 each) it is read from, the license files it ships, and how to find its newest release: `latest`, or `why` it has none. `url` and `root` may use {revision} and {version} (the revision cut by `version`). `libraries` are the recipes tools/native/build_native_libs.py builds. Read it through tools/toolkit/upstream.py. Docs: docs/maintainers/tools/native-bindings.md#header-sources.",
+  "description": "Every upstream source the repository pins, and the native libraries built from them. A source holds its repository and revision, the archive (url, sha256, root) or the files (a sha256 each) it is read from, the license files it ships, and how to find its newest release: `latest`, or `why` it has none. `url` and `root` may use {revision} and {version} (the revision cut by `version`). `libraries` are the recipes tools/native_libs/build_native_libs.py builds. Read it through tools/toolkit/upstream.py. Docs: docs/maintainers/tools/native-bindings.md#header-sources.",
   "sources": {
     "sdl3": {
       "repository": "libsdl-org/SDL",
@@ -659,7 +659,7 @@
     "mbedtls": {
       "source": "mbedtls",
       "include": ["include", "library"],
-      "local": "tools/native/mbedtls",
+      "local": "tools/native_libs/mbedtls",
       "local_units": ["jai_mbedtls.c"],
       "defines": ["MBEDTLS_USER_CONFIG_FILE=\"jai_mbedtls_config.h\""],
       "units": [

@@ -10,7 +10,7 @@ Notes for changing the code behind [`jacket test`](../../../tools/jacket-test.md
 - **A kind of file test:** `Root::read` (`discover.rs`), a `Kind`, and a runner in `golden.rs`. Discovery is in `crates/jacket/src/test/discover.rs`.
 - **A matcher:** add a `Matcher_Kind`, a constructor, and a case each in `holds`, `phrase` and `failure_message` in `stdlib/Extensions/Testing/matchers.jai`. Then add a passing and a failing line in `tests/matchers.jai`, and list it in the [book chapter](../../../book/testing.md#matchers).
 - **Doc tests:** `crates/jacket/src/test/doctest.rs` holds the fence options and the generated program, and `doctest::reported_failures` reads failure reports. `shared.rs` builds cases of a root together. `crates/jaic-syntax/src/doc_comments.rs` decides what counts as a doc comment.
-- **Coverage:** `coverage/` (`mod.rs`, `dwarf.rs`, `procedures.rs`, `report.rs`, `baseline.rs`, `html.rs`). Missing prepared inputs are in `prepare` in `crates/jacket/src/test/prerequisites.rs`. Add a `SETUPS` entry for a new setup.
+- **Coverage:** `coverage/` (`mod.rs`, `dwarf.rs`, `procedures.rs`, `report.rs`, `baseline.rs`, `html.rs`). Missing prepared inputs are in `prepare` in `crates/jacket/src/test/prerequisites.rs`. Add a `[[test.setup]]` to `jacket.toml` for a new setup.
 - **Target selection:** update the shared policy in `jaic::target` and the option metadata in `jaic-cli-args`, then exercise `crates/jacket/tests/forwarded_targets.rs`. Keep selection and build and runner behaviour in the same regression. The listing view is chosen in `test/build.rs`, apart from the shared compiler argument and target policy.
 - **Scheduling, processes, output:** `jobs.rs`, `exec.rs`, `report.rs`. Watching is `watch.rs`, and snapshot review is `review.rs`.
 - The standard library folder is chosen by `stdlib_dir` in `crates/jacket/src/test/mod.rs`.
@@ -68,7 +68,7 @@ Everything else on either stream is the test's own output. A process that stops 
 
 An entry is named by a hash of:
 
-- the `jaic` binary's contents;
+- the `jaic` binary's build id (the GNU build id on Linux, the UUID on macOS), read from the start of the file; a binary without one, such as a Windows executable, is named by its size and modification time;
 - the standard library path;
 - the program (its path, or its text for a generated program such as a root's `tests.jai`);
 - the compiler flags and the root's flags;

@@ -10,9 +10,9 @@ suite and native UI image runner. It does not replace the full stdlib matrix.
 import argparse
 from pathlib import Path
 import platform
-import subprocess
 
 from repo_output import output_dir
+from toolkit.process import run as toolkit_run
 from toolkit.repo import ROOT, cargo_binary
 
 DISPATCH = "stdlib/Extensions/SIMD/tests/cpu-dispatch.jai"
@@ -24,9 +24,8 @@ WEB_DOCS = (
 
 
 def run(*command):
-    print("+", *map(str, command), flush=True)
     # Jacket owns its case budgets and process groups; the CI job bounds the aggregate.
-    subprocess.run(list(map(str, command)), cwd=ROOT, check=True)
+    toolkit_run(command, cwd=ROOT)
 
 
 def main():

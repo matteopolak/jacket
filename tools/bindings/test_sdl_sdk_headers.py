@@ -16,7 +16,7 @@ class SdlSdkHeaders(unittest.TestCase):
         spec = importlib.util.spec_from_file_location(
             "sdl_sdk_headers",
             source_path(
-                "SDL_SDK_TEST_HELPER", "tools/native_bindings/sdl_sdk_headers.py"
+                "SDL_SDK_TEST_HELPER", "tools/binding_providers/sdl_sdk_headers.py"
             ),
         )
         cls.helper = importlib.util.module_from_spec(spec)
@@ -35,7 +35,7 @@ class SdlSdkHeaders(unittest.TestCase):
             Path(
                 source_path(
                     "SDL_SDK_TEST_BUILDER",
-                    "tools/native_bindings/build_dependencies.py",
+                    "tools/binding_providers/build_dependencies.py",
                 )
             ).read_text()
         )

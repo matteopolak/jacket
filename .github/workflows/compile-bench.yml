@@ -42,7 +42,7 @@ jobs:
       - name: Fetch the upstream corpus and its native libraries
         run: |
           python3 tools/fetch_upstreams.py
-          python3 tools/native/build_native_libs.py
+          python3 tools/native_libs/build_native_libs.py
       - name: Run the benchmark
         env:
           COMMAND: ${{ inputs.command }}

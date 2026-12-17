@@ -10,7 +10,9 @@ use jaic::source::{FileId, Span, Suggestion};
 
 use super::compile::find_file;
 use super::doc_map::Place;
-use super::{Analysis, Decl, HoverFacts, SemanticAnalysisContext, SemanticCoverage, SemanticPath};
+use super::{Analysis, Decl, HoverFacts};
+#[cfg(feature = "testing")]
+use super::{SemanticAnalysisContext, SemanticCoverage, SemanticPath};
 
 /// How many of a program's first errors get their render-time help (see
 /// `Analysis::check_findings`) for the editor.
@@ -820,6 +822,7 @@ impl Analysis {
         found
     }
 
+    #[cfg(feature = "testing")]
     pub(crate) fn coverage(&self, path: &Path) -> SemanticCoverage {
         let file = self.file(path);
         let ide = self.compiler.ed.facts();

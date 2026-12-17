@@ -11,7 +11,7 @@ Regenerate the tables and fetch the conformance suites (written to `target/unico
 ```sh
 export PYTHONPATH=tools
 python3 tools/generators/gen_unicode_text.py --formatter target/jaifmt
-python3 tools/unicode_text_conformance/fetch.py   # also part of tools/portable/build_portable.py data
+python3 tools/conformance/unicode_text/fetch.py   # also part of tools/portable/build_portable.py data
 jacket test --path stdlib/Extensions/Unicode_Text
 ```
 

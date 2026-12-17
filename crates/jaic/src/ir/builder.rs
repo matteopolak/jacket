@@ -359,10 +359,7 @@ impl Builder {
             | Inst::Loc {
                 ..
             } => {}
-            Inst::StackAlloc {
-                ..
-            }
-            | Inst::Copy {
+            Inst::Copy {
                 ..
             }
             | Inst::Zero {

@@ -1,6 +1,6 @@
 # Toolchain
 
-`jaic::toolchain::Toolchain` describes a target's C environment as data: which runtime libraries a link needs and how each linker spells them, which Jai library names mean "the C runtime", which symbols the runtime exports under another name, how its variables are imported, and how much main-thread stack to reserve. `Target::toolchain()` returns the static for the target. The interpreter, code generation, linking and tests all read the same description.
+`jaic::c_runtime::Toolchain` describes a target's C environment as data: which runtime libraries a link needs and how each linker spells them, which Jai library names mean "the C runtime", which symbols the runtime exports under another name, how its variables are imported, and how much main-thread stack to reserve. `Target::toolchain()` returns the static for the target. The interpreter, code generation, linking and tests all read the same description.
 
 ## Per-target toolchains
 

@@ -24,6 +24,8 @@ default = ["dependency-hints"]
 # Hints on the `[dependencies]` of a `jacket.toml`, found with git and the forges' APIs by a
 # background thread. The browser build has neither.
 dependency-hints = ["dep:jacket_dep"]
+# `Session::fact_digest`, for tests that compare an incremental analysis with a fresh one.
+testing = ["jaic/testing"]
 
 [target.'cfg(unix)'.dependencies]
 rustix = { workspace = true, features = ["mm", "param"] }
@@ -34,6 +36,7 @@ mimalloc = { version = "=0.1.52", default-features = false }
 libmimalloc-sys = { version = "=0.1.49", default-features = false, features = ["extended"] }
 
 [dev-dependencies]
+jai-language-server = { path = ".", features = ["testing"] }
 test-support = { path = "../test-support", features = ["lsp"] }
 
 [lints]

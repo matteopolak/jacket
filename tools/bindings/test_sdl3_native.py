@@ -7,7 +7,7 @@ import shutil
 import unittest
 from unittest.mock import patch
 from bindings import sdl3_native as sdl
-from native import build_native_libs as pipeline
+from native_libs import build_native_libs as pipeline
 from toolkit.hashing import sha256_file
 from toolkit.upstream import Manifest
 

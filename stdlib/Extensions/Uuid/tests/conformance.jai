@@ -1,4 +1,4 @@
-// The UUIDs of RFC 9562 (the `uuid-conformance` folder of the output directory, made by tools/uuid_conformance/fetch.py): every example of its
+// The UUIDs of RFC 9562 (the `uuid-conformance` folder of the output directory, made by tools/conformance/uuid/fetch.py): every example of its
 // appendices (versions 1 and 3 to 8), the example of its Figure 1 in all its notations, the nil and max UUIDs, the
 // namespace IDs, and the version 3 and 5 UUIDs of the examples' names. Parsing and formatting, the version and
 // variant bits, the name-based generators and the integer form must all agree with the RFC.

@@ -35,7 +35,7 @@ import time
 from threading import Thread
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from native.http_native import ensure_native_libraries
+from native_libs.http_native import ensure_native_libraries
 from check_io_burst_diagnostics import observe_process
 from io_failure_observer import FailureGroup, source_identity
 from toolkit.hashing import sha256_bytes, sha256_file

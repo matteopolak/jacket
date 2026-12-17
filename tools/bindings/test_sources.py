@@ -72,7 +72,7 @@ class Reading(Fixture):
         import sys
         from toolkit.repo import ROOT
 
-        sys.path.insert(0, str(ROOT / "tools/bindings/native"))
+        sys.path.insert(0, str(ROOT / "tools/bindings/generator"))
         import generate
 
         committed = Manifest()
@@ -86,7 +86,7 @@ class Reading(Fixture):
         import sys
         from toolkit.repo import ROOT
 
-        sys.path.insert(0, str(ROOT / "tools/bindings/native"))
+        sys.path.insert(0, str(ROOT / "tools/bindings/generator"))
         import generate
 
         accepted = set(generate.MODULES) - generate.GL_PARTS

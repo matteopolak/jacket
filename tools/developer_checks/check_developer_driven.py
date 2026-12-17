@@ -30,7 +30,7 @@ from repo_output import output_dir
 OWN_FILES = {"check_developer_driven.py", "test_developer_tools.py", "driven_sources.py"}
 
 SDK_REASON = (
-    "built against the pinned third-party libraries and platform probes that tools/native_bindings/"
+    "built against the pinned third-party libraries and platform probes that tools/binding_providers/"
     "build_dependencies.py compiles from downloaded sources for the target platform"
 )
 

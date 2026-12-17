@@ -3,7 +3,7 @@
 //! check (`coverage`, `deb`, `highlight`). The `jacket` command is the binary of this package.
 #![forbid(unsafe_code)]
 
-pub mod coverage;
+pub mod coverage_run;
 pub mod deb;
 pub mod dep;
 pub mod git;

@@ -15,10 +15,10 @@ PYTHONPATH=tools python3 tools/portable/build_portable.py bench csv
 jacket test --path stdlib/Extensions/Csv
 jacket test --path stdlib/Extensions/Csv --interp
 jacket bench --path stdlib/Extensions/Csv
-PYTHONPATH=tools python3 tools/csv_conformance/bench.py
+PYTHONPATH=tools python3 tools/conformance/csv/bench.py
 ```
 
-- The data step runs `tools/csv_conformance/fetch.py`, which verifies a pinned csv-spectrum archive and extracts its fixtures under `target/csv-conformance`. At the pinned revision `location_coordinates.json` gives a different phone number than its CSV, so `fetch.py` corrects that value. The bench step writes a CSV of about 50 MB beside them.
+- The data step runs `tools/conformance/csv/fetch.py`, which verifies a pinned csv-spectrum archive and extracts its fixtures under `target/csv-conformance`. At the pinned revision `location_coordinates.json` gives a different phone number than its CSV, so `fetch.py` corrects that value. The bench step writes a CSV of about 50 MB beside them.
 - `JACKET_OUTPUT_DIR` relocates fixtures and output; `XDG_CACHE_HOME` relocates the download cache.
 - `benches/bench.jai` reads the same two files as the comparison ("quoted" is `bench.csv`, "plain" is built in memory) and gives chunked sources 4096 bytes at a time. Compare builds with `jacket bench --samples 10`, alternating old and new on a quiet machine, and compare medians. Chunked and trimmed input should run at slice speed.
 - Unit tests cover strict rejection, lax quotes, limits, round trips, chunk boundaries, typed conversions and allocation balance.

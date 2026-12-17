@@ -24,7 +24,7 @@ target/
 
 - `<platform>` is the `--target` name. It is `<os>-<cpu>` when `-os` or `-cpu` names another machine, and `host` otherwise.
 - `<profile>` is the [build profile](build-profiles.md)'s name: `debug` by default, `release` with `--release`, or any `[profile.<name>]`.
-- `<key>` is 16 hex digits. It hashes the `jaic` executable (path, size, modification time), the platform, the profile and the full command line. Changing a flag gives the build its own `cache/build` entry, so switching back reuses the old one instead of overwriting it.
+- `<key>` is 16 hex digits. It hashes the `jaic` executable (path and build id), the platform, the profile and the full command line. Changing a flag gives the build its own `cache/build` entry, so switching back reuses the old one instead of overwriting it.
 - `out/` holds only what a command hands you, under names that never change. Intermediates are in `cache/`.
 - jacket owns only the names above. It never reads, evicts or cleans anything else in the folder, such as Cargo's `debug/` in a mixed repository.
 - Each directory under `out/`, `cache/build/`, `run/` and `keep/` is an *entry*. An entry is the unit that jacket claims, sizes, evicts and cleans. Its kind is `out`, `build`, `run` or `keep`.

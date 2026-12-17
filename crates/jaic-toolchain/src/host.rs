@@ -175,6 +175,6 @@ impl Host for System {
     }
 
     fn visual_studio_tool(&self, tool: &str, arch: &str) -> Option<PathBuf> {
-        jaic::toolchain::discover::find_tool(tool, arch).map(|found| found.program)
+        jaic::c_runtime::discover::find_tool(tool, arch).map(|found| found.program)
     }
 }

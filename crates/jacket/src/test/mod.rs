@@ -29,6 +29,7 @@ mod prerequisites;
 mod report;
 mod review;
 mod shared;
+mod stages;
 pub(crate) mod stdlib;
 pub(crate) mod watch;
 
@@ -39,12 +40,10 @@ use std::sync::atomic::{AtomicBool, AtomicUsize};
 use std::time::{Duration, Instant};
 
 use build::{Built, Toolchain};
-use coverage_plan::coverage_for;
-use options::{RunMode, Target, TestOptions};
-use partition::keep_part;
+use options::{Target, TestOptions};
+use stages::{Chosen, Configured, Prepared, choose, configure, prepare};
 
 use crate::cli::{BenchArgs, TestArgs};
-use crate::{project, tools};
 
 const DEFAULT_TIMEOUT: u64 = 120;
 const DEFAULT_SLOW: u64 = 30;
@@ -155,6 +154,8 @@ struct Plan {
     temp_counter: AtomicUsize,
     stop: AtomicBool,
     coverage: Option<coverage::Coverage>,
+    /// The project's test setups, with the test sources they were checked against.
+    prerequisites: std::sync::Mutex<prerequisites::Prerequisites>,
     /// The target is a board (`--target` names one): cases that need a host program are skipped.
     on_board: bool,
 }
@@ -300,15 +301,33 @@ fn uses_snapshots(file: &Path, line: u32) -> bool {
         .any(|l| l.contains("expect_snapshot("))
 }
 
+/// A test file as a filter can write it: relative to the root, to `cwd`, and as it is on disk.
+fn file_spellings(file: &Path, root: &discover::Root, cwd: &Path) -> Vec<String> {
+    [&root.dir, cwd]
+        .iter()
+        .filter_map(|base| file.strip_prefix(base).ok())
+        .map(jacket_config::slashed)
+        .chain([jacket_config::slashed(file)])
+        .collect()
+}
+
+/// Whether `expr` could select a test of `file`, which is not built yet.
+fn expr_could_select(
+    expr: &filter::FilterExpr,
+    file: &Path,
+    root: &discover::Root,
+    cwd: &Path,
+) -> bool {
+    expr.could_select(
+        [&root.module, &root.label],
+        &file_spellings(file, root, cwd),
+    )
+}
+
 /// Whether `expr` selects `case`.
 fn expr_selects(expr: &filter::FilterExpr, case: &Case, root: &discover::Root, cwd: &Path) -> bool {
     let kinds = kinds_of(case, expr.uses_snapshot_kind());
-    let files: Vec<String> = [&root.dir, cwd]
-        .iter()
-        .filter_map(|base| case.file.strip_prefix(base).ok())
-        .map(jacket_config::slashed)
-        .chain([jacket_config::slashed(&case.file)])
-        .collect();
+    let files = file_spellings(&case.file, root, cwd);
 
     expr.matches(&filter::Subject {
         names: [&case.name, &case.local],
@@ -371,11 +390,11 @@ fn take_forwarded_modes(args: &mut TestArgs) -> Result<(), String> {
 /// search path of every compile `toolchain` makes.
 fn link_probes(
     toolchain: &mut Toolchain,
+    prerequisites: &mut prerequisites::Prerequisites,
     files: &[PathBuf],
-    stdlib: &Path,
     allow_missing: bool,
 ) -> Result<(), String> {
-    if let Some(probes) = prerequisites::prepare_probes(files, stdlib, allow_missing)? {
+    if let Some(probes) = prerequisites.prepare_probes(files, allow_missing)? {
         let path = serde_json::to_string(&probes.to_string_lossy()).expect("serialize path");
 
         toolchain.flags.extend(["-add".into(), format!("#run {{ C :: #import \"Compiler\"; C.compiler_add_library_search_directory({path}); }}")]);
@@ -403,392 +422,44 @@ fn run_once(
     }
 
     let args = &resolved;
-    let loaded = match project::load(cwd) {
-        Ok(loaded) => loaded,
-        Err(error) => return fail(error),
+    let cfg = match configure(args, cwd, bench) {
+        Ok(cfg) => cfg,
+        Err(code) => return code,
     };
-    let build_profile = match crate::profile::for_tests(
-        args.profile.as_deref(),
-        args.release,
-        bench,
-        loaded.as_ref().map(|l| &l.config),
-    ) {
-        Ok(profile) => {
-            let flags: Vec<&str> = args.jaic_args.iter().map(String::as_str).collect();
-
-            crate::profile::with_flags(profile, &flags)
-        }
-        Err(error) => return fail(error),
+    let mut prep = match prepare(args, &cfg, cwd, bench, watched) {
+        Ok(prep) => prep,
+        Err(code) => return code,
     };
-
-    if args.print_profile {
-        print!("{}", build_profile.show());
-        return ExitCode::SUCCESS;
-    }
-
-    let config = loaded.as_ref().map(|l| &l.config.test);
-    let config_dir = loaded.as_ref().map(jacket_config::Loaded::dir);
-    let (target_flags, target_runner) = match args
-        .target
-        .as_deref()
-        .map(|name| crate::target::for_tests(name, loaded.as_ref().map(|l| &l.config)))
-    {
-        Some(Ok(found)) => found,
-        Some(Err(error)) => return fail(error),
-        None => (Vec::new(), None),
+    let chosen = match choose(args, &cfg, &mut prep, cwd, bench, only, watched) {
+        Ok(chosen) => chosen,
+        Err(code) => return code,
     };
-    let (settings, runner) = match settings(args, &build_profile.name, config, cwd, config_dir)
-        .and_then(|(settings, runner)| {
-            let runner = choose_runner(args, runner, target_runner, config_dir.unwrap_or(cwd));
-            crate::prerequisite::runner(&runner, "jacket test").map(|()| (settings, runner))
-        }) {
-        Ok(found) => found,
-        Err(error) => return fail(error),
-    };
-    let project_dir = loaded.as_ref().map_or(cwd, |l| l.dir()).to_path_buf();
-    let ignore = loaded.as_ref().map_or_else(Vec::new, |l| {
-        jacket_config::test_roots::ignore_patterns(&l.config)
-    });
-    let configured = match config.map_or(Ok(Vec::new()), |c| {
-        discover::expand(&c.paths.0, &project_dir, &ignore)
-    }) {
-        Ok(found) => found,
-        Err(error) => return fail(format!("in `[test] paths`, {error}")),
-    };
-
-    if args.roots {
-        for root in discover::roots(&args.path, &configured, &project_dir, cwd) {
-            println!("{}", root.display());
-        }
-
-        return ExitCode::SUCCESS;
-    }
-
-    if args.review {
-        use std::io::IsTerminal;
-        let roots = discover::roots(&args.path, &configured, &project_dir, cwd);
-
-        return review::run(
-            &roots,
-            cwd,
-            std::io::stdin().is_terminal(),
-            &mut std::io::stdin().lock(),
-            &mut std::io::stdout(),
-        );
-    }
-
-    let filter_expr = match args.filter_expr.as_deref().map(filter::FilterExpr::parse) {
-        Some(Ok(expr)) => Some(expr),
-        Some(Err(error)) => return fail(error),
-        None => None,
-    };
-    // On a board only the unit tests run; the cases that need a host program are skipped
-    // (`Case::board_skip`).
-    let on_board = target_flags.iter().any(|flag| flag.starts_with('+'));
-    let mut flags = target_flags;
-
-    if let Some(os) = &args.os {
-        flags.extend(["-os".to_string(), os.clone()]);
-    }
-
-    if let Some(cpu) = &args.cpu {
-        flags.extend(["-cpu".to_string(), cpu.clone()]);
-    }
-
-    // The project's import folders, `[experimental]` settings and build profile reach tests as
-    // they reach `jacket build`, and the user's own flags come last and win.
-    let user_flags: Vec<std::ffi::OsString> = args.jaic_args.iter().map(Into::into).collect();
-
-    match crate::compile::project_flags(&user_flags, loaded.as_ref(), &build_profile) {
-        Ok(project) => flags.extend(
-            project
-                .into_iter()
-                .map(|flag| flag.to_string_lossy().into_owned()),
-        ),
-        Err(error) => return fail(error),
-    }
-
-    flags.extend(args.jaic_args.iter().cloned());
-    let parsed = match jaic_cli_args::arguments::target_flags(&flags) {
-        Ok(parsed) => parsed,
-        Err(error) => return fail(error),
-    };
-    let mut effective = jaic::sema::Options::host();
-
-    // Metadata is also needed by compile-only cases. The compiler checks native link
-    // eligibility only when a case actually builds a program; valid modes share OS/CPU defaults.
-    if let Err(error) = parsed.selection.apply_for_mode(&mut effective, false) {
-        return fail(error);
-    }
-
-    let os = jaic::target::os_name(effective.os).to_string();
-    let cpu = jaic::target::cpu_name(effective.cpu).to_string();
-    let target = Target {
-        os: os.clone(),
-        cpu: cpu.clone(),
-        mode: RunMode::of(args.check_only, args.interp),
-    };
-
-    if !args.interp && !bench && matches!(os.as_str(), "windows" | "linux" | "macos") {
-        flags.insert(0, "-backtrace_on_crash".into()); // the only targets with a crash handler
-    }
-
-    if bench && !args.list && (args.interp || os == "wasm") {
-        return fail("`jacket bench` measures native builds: drop `--interp` and `-os wasm`");
-    }
-
-    let Some(jaic) = tools::require(tools::JAIC, "jacket test") else {
-        return ExitCode::from(127);
-    };
-    let stdlib = match stdlib::stdlib_dir(&jaic, &project_dir, cwd) {
-        Ok(dir) => dir,
-        Err(error) => return fail(error),
-    };
-    let mut doc_files = std::collections::BTreeSet::new();
-    let deps = match deps_store::Store::open_shared(&jaic) {
-        Ok(deps) => deps,
-        Err(error) => return fail(error),
-    };
-    let mut toolchain = Toolchain {
-        jaic: jaic.clone(),
-        stdlib: stdlib.clone(),
-        flags,
-        interp: args.interp,
-        runner,
-        os: os.clone(),
-        coverage: args.coverage,
-        coverage_dir: None,
-        check_only: args.check_only,
-        deps,
-        environment_flags: 0,
-    };
-    let cross = !args.interp && (os != host_os() || cpu != host_cpu());
-    let cross_skip = (cross && toolchain.runner.is_empty())
-        .then(|| format!("not built: {os} {cpu} needs `--runner <command>`"));
-
-    // A target named on the command line is one the user wants the tests run on: with no runner
-    // for it, fail now (as `jacket run` does) instead of building and skipping every test.
-    if let (Some(name), Some(_)) = (&args.target, &cross_skip)
-        && !args.list
-        && !args.check_only
-    {
-        return fail(format!(
-            "`{name}` is not this machine's target ({os} {cpu}), so jacket cannot run the tests it builds\nhelp: name a runner with `--runner COMMAND` or `runner` under `[target.NAME]` in jacket.toml, or run with `--interp`"
-        ));
-    }
-
-    let mut roots: Vec<discover::Root> = Vec::new();
-    let import_dirs = jaic_cli_args::arguments::import_dirs(&toolchain.flags);
-
-    for dir in discover::roots(&args.path, &configured, &project_dir, cwd) {
-        match discover::Root::read(dir, &stdlib, &jaic, &import_dirs, &mut doc_files, !bench) {
-            Ok(mut root) => {
-                root.drop_excluded(&target, &settings.needs);
-
-                if !root.is_empty() {
-                    roots.push(root);
-                }
-            }
-            Err(error) => return fail(error),
-        }
-    }
-
-    if roots.is_empty() {
-        return fail(format!(
-            "no tests found in {}\nhelp: tests are `.jai` files in a `tests/` folder; `[test] paths` in jacket.toml names other folders or patterns such as `stdlib/**`",
-            project_dir.display()
-        ));
-    }
-
-    // The run's builds go in this process's scratch folder of the project's output folder.
-    let output =
-        match crate::output::Session::open(&project_dir, loaded.as_ref().map(|l| &l.config), cwd) {
-            Ok(output) => output,
-            Err(error) => return fail(error),
-        };
-    let work = match output.scratch() {
-        Ok(scratch) => scratch.join("test"),
-        Err(error) => return fail(error),
-    };
-    let _ = std::fs::remove_dir_all(&work);
-    let root_flags: Vec<_> = roots
-        .iter()
-        .map(|r| build::root_flags(&r.dir, r.library, &toolchain.stdlib))
-        .collect();
-
-    if args.watch {
-        watched.set_folders(&roots, &toolchain.flags, &root_flags);
-    }
-
+    let Configured {
+        settings,
+        project_dir,
+        target,
+        on_board,
+        ..
+    } = cfg;
+    let Prepared {
+        toolchain,
+        prerequisites,
+        stdlib,
+        roots,
+        root_flags,
+        output,
+        work,
+        cross_skip,
+        ..
+    } = prep;
+    let Chosen {
+        selected,
+        owned,
+        built,
+        coverage,
+        discovery_toolchain,
+    } = chosen;
     let list = args.list;
-    let coverage = match coverage_for(
-        args,
-        cross,
-        &roots,
-        &toolchain,
-        &work,
-        &project_dir,
-        &output,
-    ) {
-        Ok(coverage) => coverage,
-        Err(error) => {
-            let _ = std::fs::remove_dir_all(&work);
-            return fail(error);
-        }
-    };
-
-    let programs: Vec<_> = roots
-        .iter()
-        .flat_map(|root| root.unit.iter().chain(&root.golden))
-        .cloned()
-        .collect();
-
-    if os == host_os()
-        && cpu == host_cpu()
-        && !bench
-        && !args.check_only
-        && !list
-        && let Err(error) = link_probes(
-            &mut toolchain,
-            &programs,
-            &stdlib,
-            args.allow_missing_prerequisites,
-        )
-    {
-        let _ = std::fs::remove_dir_all(&work);
-        return fail(error);
-    }
-
-    if let Err(error) = prerequisites::prepare_for_build(&programs, &stdlib) {
-        let _ = std::fs::remove_dir_all(&work);
-        return fail(error);
-    }
-
-    // Native compilation runs #run code and generators too. Their interpreter coverage belongs
-    // in this report, alongside the blocks the built test programs execute later.
-    let compile_coverage = coverage.as_ref().map(coverage::Coverage::run_dir);
-
-    toolchain.coverage_dir.clone_from(&compile_coverage);
-    let listing = if list && args.list_target {
-        Some(build::Listing::Target)
-    } else if list || args.check_only {
-        Some(build::Listing::Host)
-    } else {
-        None
-    };
-    let discovery_toolchain = toolchain.for_discovery(listing);
-    let built = build_all(
-        &roots,
-        &root_flags,
-        &work,
-        &discovery_toolchain,
-        listing,
-        bench,
-        Workers {
-            builds: settings.jobs.min(4),
-            warm: settings.jobs,
-        },
-    );
-
-    if let (Some(coverage), Some(dir)) = (&coverage, &compile_coverage) {
-        coverage.collect_once(dir, None);
-    }
-
-    toolchain.coverage_dir = None;
-    // Public host listings use their host graph; actual runs/checks use their selected target.
-    let dependency_toolchain = if list {
-        &discovery_toolchain
-    } else {
-        &toolchain
-    };
-    let mut broken = false;
-    let built: Vec<Option<Built>> = built
-        .into_iter()
-        .zip(&roots)
-        .map(|(result, root)| match result {
-            Ok(built) => built,
-            Err(output) => {
-                crate::status::error(format_args!(
-                    "the tests in {} do not compile\n{output}",
-                    root.dir.join("tests").display()
-                ));
-                broken = true;
-                None
-            }
-        })
-        .collect();
-
-    if broken {
-        let _ = std::fs::remove_dir_all(&work);
-        return ExitCode::from(2);
-    }
-
-    let cases = cases(&roots, &built);
-
-    if args.watch {
-        watched.set_tests(cases.iter().map(|c| c.file.as_path()));
-    }
-
-    let in_expr = |case: &Case| {
-        filter_expr
-            .as_ref()
-            .is_none_or(|expr| expr_selects(expr, case, &roots[case.root], cwd))
-    };
-    let (in_part, time_share) =
-        match partition::parse(args.partition.as_deref(), args.partition_times.as_deref()) {
-            Ok(split) => split,
-            Err(error) => return fail(error),
-        };
-    let mut selected = Vec::new();
-
-    for case in cases {
-        if !kind_selected(case.kind, args, bench) {
-            continue;
-        }
-
-        if !in_expr(&case)
-            || only.is_some_and(|files| !files.contains(&watch::canonical(&case.file)))
-        {
-            continue;
-        }
-
-        if let Some(run_as) = select(&case, &args.filters, args.exact) {
-            selected.push(Case {
-                run_as,
-                ..case
-            });
-        }
-    }
-
-    if !args.changed.is_empty() {
-        let ctx = deps::Context {
-            roots: &roots,
-            root_flags: &root_flags,
-            work: &work,
-            toolchain: dependency_toolchain,
-            bench,
-            jobs: settings.jobs,
-        };
-
-        selected = match deps::narrow(selected, &args.changed, &ctx) {
-            Ok(selected) => selected,
-            Err(error) => {
-                let _ = std::fs::remove_dir_all(&work);
-                return fail(error);
-            }
-        };
-    }
-
-    // `--check-only` checks each unit test file once across the parts of a split: in the part
-    // that keeps the file's first test, not in every part that keeps any of its tests.
-    let owned = args.check_only.then(|| {
-        let kept = keep_part(selected.clone(), in_part.as_deref(), time_share.as_ref());
-
-        checked_files(&selected, &kept)
-    });
-
-    selected = keep_part(selected, in_part.as_deref(), time_share.as_ref());
-
     let mut reporter = report::Reporter::new(
         args.format,
         args.junit.clone(),
@@ -882,6 +553,7 @@ fn run_once(
         batches: std::sync::OnceLock::new(),
         stdlib,
         project: project_dir.clone(),
+        prerequisites: std::sync::Mutex::new(prerequisites),
         toolchain,
         settings,
         work,
@@ -1061,6 +733,28 @@ fn cases(roots: &[discover::Root], built: &[Option<Built>]) -> Vec<Case> {
             }
         }
 
+        for (file, reason) in &root.unavailable {
+            let local = file
+                .file_stem()
+                .map_or_else(String::new, |stem| stem.to_string_lossy().into_owned());
+            let mut options = header_of(file, &mut warnings);
+
+            options.unavailable = Some(reason.clone());
+            cases.push(Case {
+                name: name(&local),
+                local: local.clone(),
+                kind: Kind::Test,
+                root: index,
+                file: file.clone(),
+                line: 1,
+                notes: Vec::new(),
+                options,
+                run_as: vec![local],
+                doc: None,
+                cases: Vec::new(),
+            });
+        }
+
         for (files, kind) in [
             (&root.golden, Kind::Golden),
             (&root.compile_fail, Kind::CompileFail),
@@ -1181,9 +875,37 @@ fn execute(
         .map(|&index| plan.cases[index].file.clone())
         .collect();
 
-    if let Err(error) = prerequisites::prepare(&files, &plan.stdlib) {
-        return fail(error);
+    let mut skipped_for_setup = Vec::new();
+
+    {
+        let mut prerequisites = plan
+            .prerequisites
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+
+        if let Err(error) = prerequisites.prepare(&files, plan.settings.allow_missing_prerequisites)
+        {
+            return fail(error);
+        }
+
+        for &index in &to_run {
+            match prerequisites.unavailable(&plan.cases[index].file) {
+                Ok(Some(reason)) => skipped_for_setup.push((index, reason)),
+                Ok(None) => {}
+                Err(error) => return fail(error),
+            }
+        }
     }
+
+    for (index, reason) in skipped_for_setup {
+        let mut outcome = Outcome::new(index, Status::Skip);
+
+        outcome.skip_reason = Some(reason);
+        reporter.finished(&plan.cases[index], &outcome);
+        outcomes.push(outcome);
+        to_run.retain(|&run| run != index);
+    }
+
 
     let _ = plan.batches.set(batches::Batches::plan(plan, &to_run));
     let (parallel, serial) = jobs::jobs(plan, &to_run);

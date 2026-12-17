@@ -1,4 +1,4 @@
-//! Where `tools/native/build_native_libs.py` (or a release package) put the third-party libraries
+//! Where `tools/native_libs/build_native_libs.py` (or a release package) put the third-party libraries
 //! a program links and the interpreter opens: `native-libs/<os>-<cpu>` beside the stdlib, under
 //! the checkout's `target/`, or the main checkout's when this is a linked git worktree. See
 //! `docs/maintainers/tools/native-libs.md`.
@@ -8,7 +8,7 @@ use jaic::target::Target;
 
 use crate::host::Host;
 
-/// The folder name `tools/native/build_native_libs.py` gives the libraries built for `target`:
+/// The folder name `tools/native_libs/build_native_libs.py` gives the libraries built for `target`:
 /// `<os>-<cpu>`, with `-mingw` for a Windows target linked by MinGW.
 fn platform_name(target: Target) -> String {
     let mingw = if target.os == jaic::target::TargetOs::Windows
@@ -49,7 +49,7 @@ pub fn host_lib_dirs(host: &dyn Host, stdlib: &Path) -> Result<Vec<PathBuf>, Str
         if let Some(gone) = dirs.iter().find(|dir| !host.is_dir(dir)) {
             return Err(format!(
                 "JAIC_NATIVE_LIBS names {}, which is not a folder\n\
-                 note: build the libraries with `tools/native/build_native_libs.py`, or correct \
+                 note: build the libraries with `tools/native_libs/build_native_libs.py`, or correct \
                  or unset JAIC_NATIVE_LIBS",
                 gone.display()
             ));

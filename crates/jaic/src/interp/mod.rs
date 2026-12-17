@@ -45,6 +45,7 @@ pub mod line_cover;
 mod memory;
 mod native;
 pub mod note_watch;
+mod platform;
 mod posix;
 mod probe;
 mod proc_addr;
@@ -286,15 +287,12 @@ pub struct Interp {
     trace_infos: Vec<u64>,
     /// Threads of the running program and the gate C callbacks enter through: made by the
     /// first thread, lock or thunk (`threads::Shared`).
-    #[cfg(not(target_arch = "wasm32"))]
-    shared: Option<std::sync::Arc<threads::Shared>>,
+    native: platform::NativeState,
     /// Raised while a thread waits for the baton. The running thread offers it at its next
     /// step (`tick`), so only a program with a second interpreted thread pays for a check at
     /// each block (`multi`).
     baton_wanted: std::sync::Arc<std::sync::atomic::AtomicBool>,
     /// Basic blocks run since the last preemption check (`threads::preempt`).
-    #[cfg(not(target_arch = "wasm32"))]
-    ticks: u64,
     /// Threads of the running program when the host schedules them cooperatively.
     isched: Option<Box<threads_inline::InlineSched>>,
     /// More than one thread exists: `run` offers the baton to the others now and then.
@@ -330,16 +328,10 @@ pub struct Interp {
     /// Thunk address -> procedure, for every thunk this interpreter made.
     thunk_funcs: HashMap<u64, FuncId>,
     /// The procedures of `thunk_funcs`, in the order their thunks were made.
-    #[cfg(not(target_arch = "wasm32"))]
-    thunk_list: Vec<FuncId>,
     /// Thunks made since the last foreign call, which C has not been able to see yet. One that
     /// starts a Jai thread (`pthread_create`, `CreateThread`) leaves the list, since the
     /// scheduler runs it; the next foreign call hands the rest to C (`hand_thunks_to_c`).
-    #[cfg(not(target_arch = "wasm32"))]
-    unseen_thunks: Vec<u64>,
     /// Value stacks for procedures C calls back, reused.
-    #[cfg(not(target_arch = "wasm32"))]
-    callback_stacks: Vec<ValueStack>,
     /// Fibers by the address of their `Fiber_Context` (`fibers.rs`).
     #[cfg(all(
         any(unix, windows),
@@ -557,10 +549,7 @@ impl Interp {
             forked_child: false,
             trace_infos: Vec::new(),
             baton_wanted: std::sync::Arc::default(),
-            #[cfg(not(target_arch = "wasm32"))]
-            shared: None,
-            #[cfg(not(target_arch = "wasm32"))]
-            ticks: 0,
+            native: platform::NativeState::default(),
             isched: None,
             multi: false,
             call_nesting: 0,
@@ -576,12 +565,6 @@ impl Interp {
             profile: profile::enabled().then(Default::default),
             proc_values: Vec::new(),
             thunk_funcs: HashMap::default(),
-            #[cfg(not(target_arch = "wasm32"))]
-            thunk_list: Vec::new(),
-            #[cfg(not(target_arch = "wasm32"))]
-            unseen_thunks: Vec::new(),
-            #[cfg(not(target_arch = "wasm32"))]
-            callback_stacks: Vec::new(),
             #[cfg(all(
                 any(unix, windows),
                 any(target_arch = "x86_64", target_arch = "aarch64")
@@ -666,10 +649,7 @@ impl Interp {
         {
             self.fibers = HashMap::default();
         }
-        #[cfg(not(target_arch = "wasm32"))]
-        {
-            self.callback_stacks = Vec::new();
-        }
+        self.native.forget_callback_stacks();
     }
 
     /// Merge this interpreter's `-profile` counts into the process table (see `profile`).
@@ -696,10 +676,7 @@ impl Interp {
     pub fn stop_for_exit(&mut self) {
         self.flush_profile();
 
-        #[cfg(not(target_arch = "wasm32"))]
-        if let Some(shared) = &self.shared {
-            shared.stop();
-        }
+        self.native.stop_threads();
     }
 
     /// Stop for good: flush the profile, stop and join the Jai threads, and make the thunks C
@@ -708,15 +685,7 @@ impl Interp {
     pub fn shutdown(&mut self) {
         self.flush_profile();
 
-        #[cfg(not(target_arch = "wasm32"))]
-        if let Some(shared) = self.shared.take() {
-            #[cfg(windows)]
-            threads::release_own_windows();
-            shared.close();
-            let gate: std::sync::Arc<dyn native::Gate> = shared;
-
-            native::release_callbacks(&gate);
-        }
+        self.native.close_threads();
     }
 }
 

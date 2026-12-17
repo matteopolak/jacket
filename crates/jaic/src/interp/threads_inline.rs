@@ -342,12 +342,7 @@ impl Interp {
             .isched
             .as_ref()
             .is_none_or(|scheduler| scheduler.live.iter().all(|&t| t == 0));
-        #[cfg(not(target_arch = "wasm32"))]
-        let native_idle = self.compiler_native_threads_idle();
-        #[cfg(target_arch = "wasm32")]
-        let native_idle = true;
-
-        inline_idle && native_idle
+        inline_idle && self.native.threads_idle()
     }
 
     /// The slot of the running thread, when the inline scheduler is in use.

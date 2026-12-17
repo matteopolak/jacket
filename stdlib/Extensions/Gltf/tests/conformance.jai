@@ -14,7 +14,7 @@
 
         root := tprint("%/gltf-conformance/samples/Models", base);
 
-        require(file_exists(root), "run `PYTHONPATH=tools python3 tools/gltf_conformance/fetch.py --samples` first");
+        require(file_exists(root), "run `PYTHONPATH=tools python3 tools/conformance/gltf/fetch.py --samples` first");
         run: Sample_Run;
 
         require(visit_files(root, true, *run, visit_sample));

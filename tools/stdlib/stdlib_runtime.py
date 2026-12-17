@@ -102,12 +102,12 @@ def use_native_libs(plat):
         return
     # On Windows the selected platform names the CPU (`python` may be an x64 build on arm64).
     plat = plat if sys.platform == "win32" else None
-    from native import build_native_libs
+    from native_libs import build_native_libs
 
     if build_native_libs.missing(plat):
         extra = ["--platform", plat] if plat else []
         subprocess.run(
-            [sys.executable, str(ROOT / "tools/native/build_native_libs.py"), *extra],
+            [sys.executable, str(ROOT / "tools/native_libs/build_native_libs.py"), *extra],
             check=True,
         )
     os.environ["JAIC_NATIVE_LIBS"] = str(build_native_libs.output_dir(plat))

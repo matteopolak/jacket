@@ -5,7 +5,7 @@
 
 Scans `stdlib/` (not `tests/`) for `#library`, `#system_library`, `#foreign_library` and `#foreign_system_library`
 names and looks each up in tools/bindings/sources.json or in the `@native(<kind>)` note on the line that binds it
-(docs/maintainers/tools/native-libs.md, tools/native/provided_libs.py):
+(docs/maintainers/tools/native-libs.md, tools/native_libs/provided_libs.py):
 
 - `libraries` (sources.json): built from pinned sources for the release (including the rpmalloc profile libraries).
   With `--native`, its static archive must be in that directory (the archive's `native-libs/<platform>`),
@@ -22,8 +22,8 @@ import argparse
 import sys
 from pathlib import Path
 
-from native.build_native_libs import static_name, wanted
-from native.provided_libs import bound_names, load_manifest, on_platform, provider_of, providers
+from native_libs.build_native_libs import static_name, wanted
+from native_libs.provided_libs import bound_names, load_manifest, on_platform, provider_of, providers
 
 SHARED_SUFFIX = {"macos": "dylib", "linux": "so", "windows": "dll"}
 

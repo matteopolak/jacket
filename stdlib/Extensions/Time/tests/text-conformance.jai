@@ -1,5 +1,5 @@
 // Date, date-time and time text against the JSON Schema Test Suite's lists of valid and invalid RFC 3339 strings
-// and the examples of RFC 3339 section 5.8 (the `time-text-conformance` folder of the output directory, made by tools/time_conformance/text_suite.py).
+// and the examples of RFC 3339 section 5.8 (the `time-text-conformance` folder of the output directory, made by tools/conformance/time/text_suite.py).
 // A valid string must parse, an invalid one must not, and a valid date-time must give the instant listed and format
 // back to the canonical text listed.
 #import "Basic";

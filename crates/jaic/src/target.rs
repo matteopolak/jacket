@@ -549,8 +549,8 @@ impl Target {
     }
 
     /// The C environment this target is built for and linked against.
-    pub fn toolchain(self) -> &'static crate::toolchain::Toolchain {
-        crate::toolchain::Toolchain::for_target(self)
+    pub fn toolchain(self) -> &'static crate::c_runtime::Toolchain {
+        crate::c_runtime::Toolchain::for_target(self)
     }
 
     /// Whether the OS is Windows.

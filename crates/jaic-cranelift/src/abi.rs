@@ -512,7 +512,7 @@ mod tests {
         }
     }
 
-    /// A struct holding only an x87 `long double` returns in `st(0)` and goes on the stack
+    /// A `long double`, or a struct holding only one, returns in `st(0)` and goes on the stack
     /// 16-byte aligned: the capability names it, and it is refused whole.
     #[test]
     fn an_x87_struct_is_a_named_gap_on_x86_64() {
@@ -537,7 +537,10 @@ mod tests {
             .expect("refused")
             .to_string();
 
-        assert!(err.contains("holding only a `long double`"), "{err}");
+        assert!(
+            err.contains("`long double`, or a struct holding only one"),
+            "{err}"
+        );
     }
 
     /// An `AArch64` struct of binary128 `long double`s travels in vector registers.

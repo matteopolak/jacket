@@ -48,9 +48,9 @@ jobs:
       - uses: ./.github/actions/native-libs-cache
       - name: Build the native helper libraries
         run: |
-          if [ "$RUNNER_OS" = Linux ]; then bash tools/native/ci_native_deps.sh clipboard; fi
-          bash tools/native/ci_native_deps.sh developer
-          python3 tools/native/build_native_libs.py
+          if [ "$RUNNER_OS" = Linux ]; then bash tools/native_libs/ci_native_deps.sh clipboard; fi
+          bash tools/native_libs/ci_native_deps.sh developer
+          python3 tools/native_libs/build_native_libs.py
       - uses: ./.github/actions/upstream-cache
         with: {job: corpus}
       - name: Fetch the corpus

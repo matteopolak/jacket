@@ -1,4 +1,4 @@
-//! `#intrinsic "llvm.*"` procedures: Cranelift lowers the bit operations itself, so a program
+//! What Cranelift lowers itself and what it names as LLVM's. `#intrinsic "llvm.*"` procedures: Cranelift lowers the bit operations itself, so a program
 //! that calls them stays in Cranelift and prints what LLVM's build prints.
 use std::process::Command;
 
@@ -50,4 +50,36 @@ fn bit_intrinsics_build_in_cranelift_and_agree_with_llvm() {
             "{backend}"
         );
     }
+}
+
+/// The `#asm` string compares are LLVM's: the fallback names them, as `Capabilities` does.
+#[test]
+fn the_asm_string_compares_are_named_as_llvms() {
+    if !cfg!(target_arch = "x86_64") {
+        return;
+    }
+
+    let dir = TempDir::new("native-asm-string-compare-gap");
+    let source = repo_root().join("tests/compiler/regressions/asm-string-compare.jai");
+    let exe = exe_path(&dir, "compare");
+    let build = jaic()
+        .env("JAIC_PROGRESS", "plain")
+        .args(["-backend", "cranelift"])
+        .arg(&source)
+        .arg("-exe")
+        .arg(&exe)
+        .current_dir(&dir)
+        .output()
+        .unwrap();
+    let stderr = String::from_utf8_lossy(&build.stderr);
+
+    assert!(build.status.success(), "{stderr}");
+    let line = test_support::status::backend(&stderr).unwrap();
+
+    assert!(
+        line.starts_with("llvm ")
+            && line
+                .contains("fallback: Cranelift does not support the `#asm` SSE4.2 string compares"),
+        "{line}"
+    );
 }

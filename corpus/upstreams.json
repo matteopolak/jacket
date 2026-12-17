@@ -590,7 +590,7 @@
         {
           "id": "sgpu",
           "skip": {
-            "*": "needs Slang (a CMake build of about an hour: tools/native/build_slang.py) and a Vulkan driver the runners lack; builds and runs locally on macOS with MoltenVK (docs/tools/upstream-corpus.md)"
+            "*": "needs Slang (a CMake build of about an hour: tools/native_libs/build_slang.py) and a Vulkan driver the runners lack; builds and runs locally on macOS with MoltenVK (docs/tools/upstream-corpus.md)"
           },
           "steps": []
         }
@@ -2220,7 +2220,7 @@
       "file_count": 21,
       "cases": [
         {"id": "star-joogle-main", "path": "nick-celestin-zizic--joogle/main.jai", "mode": "check", "args": ["-", "build"], "why_check": "build program: its job is to drive a compile, not to print a result"},
-        {"id": "star-joogle-codex-view-build", "disabled": "jaic-gap: codex_view/src/search.jai:12 reads `Procedure_Record.type`, which the stdlib's Codex records do not declare; their binary layout is not known from public code.", "path": "nick-celestin-zizic--joogle/codex_view/build.jai", "mode": "check", "why_check": "build program: its job is to drive a compile, not to print a result"}
+        {"id": "star-joogle-codex-view-build", "disabled": "needs-older-version: src/draw_live_allocations.jai:172 reads `table_find` as `(value, found)`, the order before mid-2025; Hash_Table returns `(found, value)` since.", "path": "nick-celestin-zizic--joogle/codex_view/build.jai", "mode": "check", "why_check": "build program: its job is to drive a compile, not to print a result"}
       ]
     },
     {
@@ -3080,7 +3080,7 @@
       "selection": "recent-source",
       "file_count": 21,
       "cases": [
-        {"id": "star-clay-jai-example-build", "disabled": "jaic-gap: source/main.jai:351 calls `Simp.find_or_create_glyph`, a Simp procedure other public code calls (focus's vendored Simp declares it) and the stdlib's Simp does not.", "path": "nick-celestin-zizic--clay-jai/example/build.jai", "mode": "check", "copy": ["nick-celestin-zizic--clay-jai"], "why_check": "build program: its job is to drive a compile, not to print a result"},
+        {"id": "star-clay-jai-example-build", "disabled": "needs-older-version: example/source/main.jai:315 reads `table_find` as `(value, found)`, the order before mid-2025; Hash_Table returns `(found, value)` since.", "path": "nick-celestin-zizic--clay-jai/example/build.jai", "mode": "check", "copy": ["nick-celestin-zizic--clay-jai"], "why_check": "build program: its job is to drive a compile, not to print a result"},
         {"id": "star-clay-jai-module", "path": "nick-celestin-zizic--clay-jai/module.jai", "mode": "check", "why_check": "library or module file with no entry point to run"},
         {"id": "star-clay-jai-example-source-main", "path": "nick-celestin-zizic--clay-jai/example/source/main.jai", "mode": "check", "disabled": "upstream-broken for current Hash_Table: example/source/main.jai:315-316 `font, found := table_find(*simp_fonts, table_id); if found return font;` (the current table_find returns (success, value))."}
       ]

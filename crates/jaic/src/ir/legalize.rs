@@ -40,8 +40,9 @@ pub struct Capabilities {
     /// A C aggregate of binary128 `long double`s passed in vector registers (`AArch64` outside
     /// Apple), as a parameter or result.
     pub quad_aggregates: bool,
-    /// Stack storage whose size is known only when it runs (`Inst::StackAlloc`).
-    pub dynamic_alloca: bool,
+    /// The SSE4.2 string compares of `#asm` (`pcmpistri`, `pcmpestri`, `pcmpistrm`,
+    /// `pcmpestrm`: `Intrinsic::StringCompare`).
+    pub string_compare: bool,
 }
 
 impl Capabilities {
@@ -54,7 +55,7 @@ impl Capabilities {
         x87: true,
         x87_aggregates: true,
         quad_aggregates: true,
-        dynamic_alloca: true,
+        string_compare: true,
     };
 }
 
@@ -62,13 +63,17 @@ impl Capabilities {
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Gap {
     DynamicAlloca,
-    Float16,
-    Float128,
-    X87,
-    /// A C aggregate holding only a `long double`, passed or returned by value on x86-64.
+    /// A `float16`, `float128` or `long double` operation whose soft-numbers procedure
+    /// ([`soft_routine`]) the program does not have.
+    Float16(WideOp),
+    Float128(WideOp),
+    X87(WideOp),
+    /// A C `long double`, or a struct holding only one, passed or returned by value on x86-64.
     X87Aggregate,
     /// A C aggregate of binary128 `long double`s, passed or returned by value on `AArch64`.
     QuadAggregate,
+    /// An `#asm` SSE4.2 string compare.
+    StringCompare,
     /// A 128-bit integer operation that needs a routine (`/`, `%`, float conversions, and
     /// `*` and shifts without native `int128`) which the backend does not have.
     Int128(WideIntOp),
@@ -82,21 +87,33 @@ impl Gap {
                 "runtime-sized stack allocations (variadic arguments mixing spread arrays and values)"
                     .to_string()
             }
-            Gap::Float16 | Gap::Float128 | Gap::X87 => {
-                "`float16`, `float128` and `long double` arithmetic".to_string()
+            Gap::Float16(op) => missing_routine("float16", soft_routine(*op, WideFloat::Binary16)),
+            Gap::Float128(op) => {
+                missing_routine("float128", soft_routine(*op, WideFloat::Binary128))
             }
+            Gap::X87(op) => missing_routine("long double", soft_routine(*op, WideFloat::X87)),
             Gap::X87Aggregate => {
-                "a C struct holding only a `long double`, passed or returned by value on x86-64"
+                "a C `long double`, or a struct holding only one, passed or returned by value on x86-64"
                     .to_string()
             }
             Gap::QuadAggregate => {
                 "a C struct of binary128 `long double`s, passed or returned by value on AArch64"
                     .to_string()
             }
+            Gap::StringCompare => {
+                "the `#asm` SSE4.2 string compares (`pcmpistri`, `pcmpestri`, `pcmpistrm`, `pcmpestrm`)"
+                    .to_string()
+            }
             Gap::Int128(_) => "`s128` and `u128` division and float conversions on a target without the runtime routines"
                 .to_string(),
         }
     }
+}
+
+fn missing_routine(format: &str, routine: String) -> String {
+    format!(
+        "a `{format}` operation, for which this program has no soft-numbers procedure `{routine}`"
+    )
 }
 
 /// The first construct of `program` that `caps` leaves out, with the function it is in.
@@ -124,25 +141,25 @@ pub fn first_gap(program: &Program, caps: &Capabilities) -> Option<(String, Gap)
 
 fn gap_of(inst: &Inst, caps: Capabilities, routines: &HashMap<String, FuncId>) -> Option<Gap> {
     match inst {
-        Inst::StackAlloc {
-            ..
-        } if !caps.dynamic_alloca => Some(Gap::DynamicAlloca),
         Inst::Intrinsic(call) => match call.op {
             Intrinsic::Wide(op, fmt) => {
-                float_gap(fmt, caps).filter(|_| !routines.contains_key(&soft_routine(op, fmt)))
+                float_gap(op, fmt, caps).filter(|_| !routines.contains_key(&soft_routine(op, fmt)))
             }
             Intrinsic::WideInt(op, _) => wide_int_gap(op, caps),
+            Intrinsic::StringCompare(..) if !caps.string_compare => Some(Gap::StringCompare),
             _ => None,
         },
         _ => None,
     }
 }
 
-fn float_gap(fmt: WideFloat, caps: Capabilities) -> Option<Gap> {
+fn float_gap(op: WideOp, fmt: WideFloat, caps: Capabilities) -> Option<Gap> {
     match fmt {
-        WideFloat::Binary16 if !caps.float16 => Some(Gap::Float16),
-        WideFloat::Binary128 | WideFloat::LongBinary128 if !caps.float128 => Some(Gap::Float128),
-        WideFloat::X87 if !caps.x87 => Some(Gap::X87),
+        WideFloat::Binary16 if !caps.float16 => Some(Gap::Float16(op)),
+        WideFloat::Binary128 | WideFloat::LongBinary128 if !caps.float128 => {
+            Some(Gap::Float128(op))
+        }
+        WideFloat::X87 if !caps.x87 => Some(Gap::X87(op)),
         _ => None,
     }
 }
@@ -193,7 +210,7 @@ pub fn soft_routines_wanted(func: &Func, caps: Capabilities) -> Vec<String> {
 fn as_soft(inst: &Inst, caps: Capabilities) -> Option<(&IntrinsicInst, WideOp, WideFloat)> {
     match inst {
         Inst::Intrinsic(call) => match call.op {
-            Intrinsic::Wide(op, fmt) if float_gap(fmt, caps).is_some() => Some((call, op, fmt)),
+            Intrinsic::Wide(op, fmt) if float_gap(op, fmt, caps).is_some() => Some((call, op, fmt)),
             _ => None,
         },
         _ => None,
@@ -1017,9 +1034,16 @@ mod tests {
         assert!(seen_wide >= 2, "the source has operations to replace");
         assert_eq!(seen_calls, seen_wide);
         assert_eq!(
-            first_gap(program, &caps).map(|(_, gap)| gap),
-            Some(Gap::Float128),
+            first_gap(program, &caps).map(|(_, gap)| matches!(gap, Gap::Float128(_))),
+            Some(true),
             "without the procedures the operations are a gap"
+        );
+        let (_, gap) = first_gap(program, &caps).unwrap();
+
+        assert!(
+            gap.describe().contains("`__jaic_float128_"),
+            "the message names the routine: {}",
+            gap.describe()
         );
 
         let mut with = program.clone();

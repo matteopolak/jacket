@@ -1,6 +1,6 @@
 name: float corpus
 # The whole parse-number-fxx-test-data corpus (about 5 million lines) against string_to_float and
-# string_to_float64, which the regular test reads in part (tools/float_conformance, docs/stdlib/float-conversion.md).
+# string_to_float64, which the regular test reads in part (tools/conformance/float, docs/stdlib/float-conversion.md).
 # Nightly and by hand.
 on:
   schedule:
@@ -30,9 +30,9 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/jaic/float-conformance
-          key: float-corpus-${{ hashFiles('tools/float_conformance/fetch.py') }}
+          key: float-corpus-${{ hashFiles('tools/conformance/float/fetch.py') }}
       - name: Fetch the whole corpus
-        run: python3 tools/float_conformance/fetch.py --full
+        run: python3 tools/conformance/float/fetch.py --full
       - name: Build jaic and jacket
         run: cargo build --locked -p jaic-cli -p jacket
       - name: Parse and print every line

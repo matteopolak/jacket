@@ -7,10 +7,7 @@ use crate::ir::{self, BinOp, ConvOp, Inst, Ty, Val, inst_vals};
 impl Builder<'_> {
     pub(super) fn inst(&mut self, bi: usize, ii: usize, inst: &Inst) {
         match *inst {
-            Inst::StackAlloc {
-                ..
-            }
-            | Inst::SlotAddr {
+            Inst::SlotAddr {
                 ..
             }
             | Inst::GlobalAddr {
@@ -71,15 +68,6 @@ impl Builder<'_> {
         };
 
         match *inst {
-            Inst::StackAlloc {
-                dst,
-                size,
-                ..
-            } => {
-                self.v(size);
-                self.v(dst);
-                self.push(slow, None);
-            }
             Inst::SlotAddr {
                 dst, ..
             } => {

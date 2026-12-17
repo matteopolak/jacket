@@ -159,7 +159,7 @@ class NativeProbeTests(unittest.TestCase):
     def test_a_probe_is_built_only_when_its_sources_changed(self):
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp) / "audio-native"
-            probes = (("audio output", "audio-native", "tools/native/audio_build_native.py", (), ("tools/native/audio_native_plan.json",)),)
+            probes = (("audio output", "audio-native", "tools/native_libs/audio_build_native.py", (), ("tools/native_libs/audio_native_plan.json",)),)
             calls = []
 
             def run(command, **_):
@@ -175,7 +175,7 @@ class NativeProbeTests(unittest.TestCase):
 
     def test_a_failed_probe_build_stops_the_tests(self):
         with tempfile.TemporaryDirectory() as tmp:
-            probes = (("audio output", "audio-native", "tools/native/audio_build_native.py", (), ("tools/native/audio_native_plan.json",)),)
+            probes = (("audio output", "audio-native", "tools/native_libs/audio_build_native.py", (), ("tools/native_libs/audio_native_plan.json",)),)
             failed = subprocess.CompletedProcess([], 1)
             with mock.patch.object(pre_push_clippy, "NATIVE_PROBES", probes), \
                     mock.patch.object(pre_push_clippy, "cargo_target_dir", return_value=Path(tmp)), \
@@ -193,3 +193,41 @@ class ActionPinTests(unittest.TestCase):
         self.assertTrue(pre_push_clippy.touches_action_pins({"src/a.rs", ".github/workflows/ci.yml"}))
         self.assertTrue(pre_push_clippy.touches_action_pins({".github/actions/setup/action.yml"}))
         self.assertFalse(pre_push_clippy.touches_action_pins({"src/a.rs", ".github/pins.json", "docs/x.md"}))
+
+
+class NativeLibraryTests(unittest.TestCase):
+    def test_probe_folders_join_the_built_libraries_instead_of_replacing_them(self):
+        from native_libs import build_native_libs
+
+        with mock.patch.object(build_native_libs, "missing", return_value=[]), mock.patch.dict(
+            "os.environ", {"JAIC_NATIVE_LIBS": "/given"}
+        ):
+            folders = pre_push_clippy.native_lib_folders([Path("/probes")])
+        self.assertEqual(folders, [Path("/probes"), Path("/given"), build_native_libs.output_dir()])
+
+    def test_a_library_that_is_not_built_names_the_command_that_builds_it(self):
+        from native_libs import build_native_libs
+
+        err = io.StringIO()
+        with mock.patch.object(build_native_libs, "missing", return_value=["mbedtls"]), mock.patch("sys.stderr", err):
+            self.assertIsNone(pre_push_clippy.native_lib_folders([]))
+        self.assertIn("mbedtls", err.getvalue())
+        self.assertIn("build_native_libs.py", err.getvalue())
+
+    def test_a_probe_folder_without_a_matching_marker_is_rebuilt_from_scratch(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "native"
+            out.mkdir()
+            (out / "stale.o").write_text("")
+            probes = (("binding probes", "x", "tools/native_libs/build_ci_native_bindings.py", ("--output", "{out}"), ()),)
+            seen = []
+
+            def build(command, **kwargs):
+                seen.append(out.exists())
+                return subprocess.CompletedProcess(command, 0)
+
+            with mock.patch.object(pre_push_clippy, "NATIVE_PROBES", probes), mock.patch.object(
+                pre_push_clippy, "output_dir", return_value=out
+            ), mock.patch("subprocess.run", side_effect=build):
+                self.assertEqual(pre_push_clippy.native_probe_dirs(), [out])
+        self.assertEqual(seen, [False])

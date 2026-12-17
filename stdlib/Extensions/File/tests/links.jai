@@ -1,143 +1,130 @@
 // Symbolic and hard links: making them, reading them, and how listings and removal treat them.
 #import "Basic";
-F :: #import "Extensions/File";
+LinkFs :: #import "Extensions/File";
+#import "Extensions/Testing";
 
 #if OS != .WASM {
-    check :: (failure: F.Fs_Failure, location := #caller_location) {
-        assert(!F.failed(failure), "%: %", location.line_number, F.describe(failure));
+    links_ok :: (failure: LinkFs.Fs_Failure, location := #caller_location) {
+        assert(!LinkFs.failed(failure), "%: %", location.line_number, LinkFs.describe(failure));
     }
 
-    // Windows may refuse to make a link without the right to; the rest of that test then has nothing to look at.
-    can_link :: (failure: F.Fs_Failure) -> bool {
-        if failure.error == .DENIED && OS == .WINDOWS return false;
+    // Windows makes a symbolic link only for a user who has the right to (developer mode or an administrator).
+    link_refused :: (failure: LinkFs.Fs_Failure) -> bool {
+        if failure.error == .DENIED && OS == .WINDOWS return true;
 
-        check(failure);
+        links_ok(failure);
 
-        return true;
+        return false;
     }
 
-    link_reads_and_follows :: () {
-        folder := F.make_temp_dir("jai-links-test-");
+    link_reads_and_follows :: (t: *Test) {
+        folder := LinkFs.make_temp_dir("jai-links-test-");
 
-        defer F.remove_temp_dir(*folder);
+        defer LinkFs.remove_temp_dir(*folder);
 
-        target := F.join(folder.path, "target.txt");
-        link := F.join(folder.path, "link");
+        target := LinkFs.join(folder.path, "target.txt");
+        link := LinkFs.join(folder.path, "link");
 
         // A link may point at nothing yet.
-        if !can_link(F.make_link(link, "target.txt")) return;
+        if link_refused(LinkFs.make_link(link, "target.txt")) skip(t, "this user may not create symlinks");
 
-        assert(!F.exists(link));
-        info, failure := F.stat(link, follow_links = false);
+        assert(!LinkFs.exists(link));
+        info, failure := LinkFs.stat(link, follow_links = false);
 
-        check(failure);
+        links_ok(failure);
         assert(info.kind == .LINK);
 
-        check(F.write_text(target, "hi"));
-        assert(F.is_file(link));
-        text, read_failure := F.read_text(link);
+        links_ok(LinkFs.write_text(target, "hi"));
+        assert(LinkFs.is_file(link));
+        text, read_failure := LinkFs.read_text(link);
 
-        check(read_failure);
+        links_ok(read_failure);
         assert(text == "hi");
         free(text);
 
-        text, read_failure = F.read_link(link);
-        check(read_failure);
+        text, read_failure = LinkFs.read_link(link);
+        links_ok(read_failure);
         assert(text == "target.txt", "text: %", text);
         free(text);
 
-        assert(F.make_link(link, "other").error == .EXISTS);
-        assert(F.make_link("", "x").error == .INVALID);
-        assert(F.make_link(link, "").error == .INVALID);
-    }
+        assert(LinkFs.make_link(link, "other").error == .EXISTS);
+        assert(LinkFs.make_link("", "x").error == .INVALID);
+        assert(LinkFs.make_link(link, "").error == .INVALID);
+    } @test
 
-    read_link_of_other_things :: () {
-        folder := F.make_temp_dir("jai-links-test-");
+    read_link_of_other_things :: (t: *Test) {
+        folder := LinkFs.make_temp_dir("jai-links-test-");
 
-        defer F.remove_temp_dir(*folder);
+        defer LinkFs.remove_temp_dir(*folder);
 
-        file := F.join(folder.path, "a.txt");
+        file := LinkFs.join(folder.path, "a.txt");
 
-        check(F.write_text(file, "x"));
+        links_ok(LinkFs.write_text(file, "x"));
 
-        text, failure := F.read_link(file);
+        text, failure := LinkFs.read_link(file);
 
-        assert(failure.error == .INVALID, "plain file: %", F.describe(failure));
+        assert(failure.error == .INVALID, "plain file: %", LinkFs.describe(failure));
         free(text);
 
-        text, failure = F.read_link(F.join(folder.path, "none"));
+        text, failure = LinkFs.read_link(LinkFs.join(folder.path, "none"));
         assert(failure.error == .NOT_FOUND);
         free(text);
-        _, failure = F.read_link("");
+        _, failure = LinkFs.read_link("");
         assert(failure.error == .INVALID);
-    }
+    } @test
 
-    listing_and_removal_do_not_follow :: () {
-        folder := F.make_temp_dir("jai-links-test-");
+    listing_and_removal_do_not_follow :: (t: *Test) {
+        folder := LinkFs.make_temp_dir("jai-links-test-");
 
-        defer F.remove_temp_dir(*folder);
+        defer LinkFs.remove_temp_dir(*folder);
 
-        outside := F.join(folder.path, "outside");
+        outside := LinkFs.join(folder.path, "outside");
 
-        check(F.make_dir(F.join(outside, "inner"), parents = true));
-        check(F.write_text(F.join(outside, "keep.txt"), "keep"));
+        links_ok(LinkFs.make_dir(LinkFs.join(outside, "inner"), parents = true));
+        links_ok(LinkFs.write_text(LinkFs.join(outside, "keep.txt"), "keep"));
 
-        tree := F.join(folder.path, "tree");
+        tree := LinkFs.join(folder.path, "tree");
 
-        check(F.make_dir(tree));
+        links_ok(LinkFs.make_dir(tree));
 
         // An absolute target, so the link works wherever the tree is.
-        if !can_link(F.make_link(F.join(tree, "to-outside"), outside)) return;
+        if link_refused(LinkFs.make_link(LinkFs.join(tree, "to-outside"), outside)) skip(t, "this user may not create symlinks");
 
-        entries, failure, _ := F.list(tree, .{ recursive = true, include_directories = true });
+        entries, failure, _ := LinkFs.list(tree, .{ recursive = true, include_directories = true });
 
-        check(failure);
+        links_ok(failure);
         assert(entries.count == 1, "count: %", entries.count);
         assert(entries[0].kind == .LINK);
-        F.free_entries(entries);
+        LinkFs.free_entries(entries);
 
-        check(F.remove_tree(tree));
-        assert(!F.exists(tree));
-        assert(F.exists(F.join(outside, "keep.txt")), "remove_tree went through the link");
-    }
+        links_ok(LinkFs.remove_tree(tree));
+        assert(!LinkFs.exists(tree));
+        assert(LinkFs.exists(LinkFs.join(outside, "keep.txt")), "remove_tree went through the link");
+    } @test
 
-    hard_links_are_one_file :: () {
-        folder := F.make_temp_dir("jai-links-test-");
+    hard_links_are_one_file :: (t: *Test) {
+        folder := LinkFs.make_temp_dir("jai-links-test-");
 
-        defer F.remove_temp_dir(*folder);
+        defer LinkFs.remove_temp_dir(*folder);
 
-        a := F.join(folder.path, "a.txt");
-        b := F.join(folder.path, "b.txt");
+        a := LinkFs.join(folder.path, "a.txt");
+        b := LinkFs.join(folder.path, "b.txt");
 
-        check(F.write_text(a, "same"));
-        check(F.make_hard_link(a, b));
+        links_ok(LinkFs.write_text(a, "same"));
+        links_ok(LinkFs.make_hard_link(a, b));
 
-        same, failure := F.same_file(a, b);
+        same, failure := LinkFs.same_file(a, b);
 
-        check(failure);
+        links_ok(failure);
         assert(same);
 
-        text, read_failure := F.read_text(b);
+        text, read_failure := LinkFs.read_text(b);
 
-        check(read_failure);
+        links_ok(read_failure);
         assert(text == "same");
         free(text);
 
-        assert(F.make_hard_link(a, b).error == .EXISTS);
-        assert(F.make_hard_link(F.join(folder.path, "none"), F.join(folder.path, "c.txt")).error == .NOT_FOUND);
-    }
+        assert(LinkFs.make_hard_link(a, b).error == .EXISTS);
+        assert(LinkFs.make_hard_link(LinkFs.join(folder.path, "none"), LinkFs.join(folder.path, "c.txt")).error == .NOT_FOUND);
+    } @test
 }
-
-main :: () {
-    #if OS != .WASM {
-        link_reads_and_follows();
-        read_link_of_other_things();
-        listing_and_removal_do_not_follow();
-        hard_links_are_one_file();
-    }
-
-    print("ok\n");
-}
-
-//= stdout
-//| ok

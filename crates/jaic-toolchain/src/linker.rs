@@ -11,8 +11,8 @@
 use std::ffi::OsString;
 use std::path::PathBuf;
 
+use jaic::c_runtime::{Linker, discover};
 use jaic::target::{Target, TargetAbi, TargetCpu, TargetOs};
-use jaic::toolchain::{Linker, discover};
 
 use crate::found::{Found, Missing, Origin};
 use crate::host::{Host, Os};
@@ -315,7 +315,7 @@ fn mingw(lookup: &Lookup, target: Target) -> Result<Found, Missing> {
 /// it, then from `PATH`, where a `link` that is not Microsoft's (the coreutils `link` of Git for
 /// Windows and MSYS2, which stops with `extra operand`) is skipped. Without Visual Studio: Clang's
 /// driver on `PATH`, `lld-link` on `PATH`, then a Clang installed elsewhere. See
-/// `jaic/src/toolchain/discover.rs`, [`msvc`](mod@crate::msvc) and `docs/targets/windows.md`.
+/// `jaic/src/c_runtime/discover.rs`, [`msvc`](mod@crate::msvc) and `docs/targets/windows.md`.
 fn msvc(lookup: &Lookup, target: Target) -> Result<Found, Missing> {
     let arch = discover::arch_dir(target.cpu);
     let triple = target.to_string();
