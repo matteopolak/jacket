@@ -327,7 +327,7 @@ flush :: (frame: *Stream_Frame, data: [] u8) -> bool {
 
 // Opens the file of a `file_response` and learns its size; false, with `error` the response to
 // send instead, when it cannot be.
-open_source :: no_inline (request: *Request, source: *Response_Source, error: *Http_Error) -> bool {
+open_source :: no_inline (source: *Response_Source, error: *Http_Error) -> bool {
     if source.file.count == 0 return true;
 
     file, open_error := Io.open_file(source.file);

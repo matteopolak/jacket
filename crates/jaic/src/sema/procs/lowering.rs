@@ -7,8 +7,7 @@ use crate::sema::lower::{FnCtx, Immutable, Operand};
 use crate::sema::options_access::Frame;
 use crate::sema::scope::{EntityKind, ScopeKind, UsingEntry};
 use crate::sema::{
-    Arc, Compiler, Diagnostic, InstanceKeyValue, ProcId, Result, Span, Sym, TypeId, Value, ast,
-    err, ir,
+    Arc, Compiler, Diagnostic, ProcId, Result, Span, Sym, TypeId, Value, ast, err, ir,
 };
 use crate::sema::{INTERRUPT_NOTE, SECTION_NOTE};
 
@@ -654,14 +653,19 @@ impl Compiler {
         span: Span,
     ) -> Result<ProcId> {
         self.check_not_stopped(span)?;
-        let key: Vec<InstanceKeyValue> = bindings
-            .iter()
-            .map(|(_, v, t)| crate::sema::instance_key_value(&self.ty.types, v, *t))
-            .collect();
-        let existing = self.proc(id).instances.get(&key).copied();
+        let mut key = std::mem::take(&mut self.meta.instance_key);
 
+        key.extend(
+            bindings
+                .iter()
+                .map(|(_, v, t)| crate::sema::instance_key_value(&self.ty.types, v, *t)),
+        );
+
+        let existing = self.proc(id).instances.get(key.as_slice()).copied();
 
         if let Some(inst) = existing {
+            key.clear();
+            self.meta.instance_key = key;
             self.meta.perf.poly_request(id, true, span);
 
             return Ok(inst);

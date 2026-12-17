@@ -528,7 +528,7 @@ impl Compiler {
                     relocs: Vec::new(),
                 };
 
-                for (_, v) in &info.members {
+                for (_, v) in info.members.iter() {
                     values
                         .bytes
                         .extend_from_slice(&self.options.layout().s64_bytes(*v as i64));

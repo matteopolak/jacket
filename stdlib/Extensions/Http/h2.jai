@@ -117,6 +117,10 @@ H2_Conn :: struct {
     fragment_flags: u8;
     fragment_frames: int;
 
+    // The ids of the streams we reset most recently: the peer may still have frames for them in flight.
+    recent_resets: [H2_RECENT_RESETS] u32;
+    recent_reset_next: int;
+
     // Limits and timeouts, in milliseconds (0 or less: none).
     write_timeout: s64;
     idle_timeout: s64;
@@ -427,6 +431,8 @@ h2_reset_stream :: (conn: *H2_Conn, stream: *H2_Stream, code: H2_Error) {
     stream.reset_sent = true;
     stream.reset_code = cast(u32) code;
 
+    h2_note_reset(conn, stream.id);
+
     if !conn.dead {
         h2_put_rst_stream(*conn.out, stream.id, code);
 
@@ -439,9 +445,27 @@ h2_reset_stream :: (conn: *H2_Conn, stream: *H2_Stream, code: H2_Error) {
     h2_check_closed(stream);
 }
 
+// How many reset streams are remembered, see `H2_Conn.recent_resets`.
+H2_RECENT_RESETS :: 256;
+
+// Remembers that we sent RST_STREAM for `id`.
+h2_note_reset :: (conn: *H2_Conn, id: u32) {
+    conn.recent_resets[conn.recent_reset_next] = id;
+    conn.recent_reset_next = (conn.recent_reset_next + 1) % H2_RECENT_RESETS;
+}
+
+// Whether we recently sent RST_STREAM for `id`.
+h2_recently_reset :: (conn: *H2_Conn, id: u32) -> bool {
+    for conn.recent_resets if it == id return true;
+
+    return false;
+}
+
 // Resets a stream that has no object (it was refused before it was created).
 h2_refuse_stream :: (conn: *H2_Conn, id: u32, code: H2_Error) {
     if conn.dead return;
+
+    h2_note_reset(conn, id);
 
     h2_put_rst_stream(*conn.out, id, code);
 
@@ -655,8 +679,21 @@ h2_on_data :: (conn: *H2_Conn, header: H2_Frame_Header, payload: [] u8) -> H2_Er
 
     stream := h2_find_stream(conn, header.stream);
 
-    // Closed and forgotten, or reset by us a moment ago: the data was already in flight.
-    if !stream || stream.reset_sent || stream.reset_by_peer return .NO_ERROR;
+    if !stream {
+        // Closed and forgotten. Data for a stream we reset a moment ago was already in flight; any other
+        // frame after the stream ended or was reset is an error (RFC 9113 section 5.1).
+        if !h2_recently_reset(conn, header.stream) h2_refuse_stream(conn, header.stream, .STREAM_CLOSED);
+
+        return .NO_ERROR;
+    }
+
+    if stream.reset_sent return .NO_ERROR;
+
+    if stream.reset_by_peer {
+        h2_refuse_stream(conn, header.stream, .STREAM_CLOSED);
+
+        return .NO_ERROR;
+    }
 
     if stream.remote_ended {
         h2_reset_stream(conn, stream, .STREAM_CLOSED);

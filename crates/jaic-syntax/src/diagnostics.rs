@@ -60,6 +60,8 @@ pub enum ArgumentFault {
     /// An array argument whose kind (fixed, resizable or view) the parameter's array pattern does
     /// not take.
     ArrayKind,
+    /// Two arguments bound the polymorphic variable `$name` to different values.
+    Conflict(crate::intern::Sym),
 }
 
 /// Optional diagnostic details share one allocation to keep parser errors small.

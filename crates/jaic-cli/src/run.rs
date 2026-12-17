@@ -724,9 +724,27 @@ fn compile_front_end(
     shared_sandbox: &Shared<SandboxHost>,
     workspaces: &jaic::build::SharedWorkspaces,
 ) -> bool {
-    // The rules a flag allows stay off for the compile; `jacket.toml` is read afterwards, and
-    // only when something has a level to settle.
-    let set = jaic::meaning::LintSet::from_levels(&cli.levels);
+    // The rules a flag allows stay off for the compile. A rule no flag names takes its level
+    // from `jacket.toml`, which is read before the compile only when such a rule could be
+    // allowed there, so a rule the file allows does none of its work either.
+    let flagged = jaic::meaning::LintSet::from_levels(&cli.levels);
+    let settled: Option<jaic::diagnostics::Levels> = if flagged
+        .rules()
+        .iter()
+        .any(|i| !cli.levels.set_by_name(i.name))
+    {
+        match project_lint_levels(path) {
+            Ok(settings) => settings.map(|s| cli.levels.clone().with_settings(s)),
+            Err(e) => {
+                super::parse::print_cli_error(e);
+                return false;
+            }
+        }
+    } else {
+        None
+    };
+    let levels = settled.as_ref().unwrap_or(&cli.levels);
+    let set = jaic::meaning::LintSet::from_levels(levels);
 
     jaic::meaning::enable(compiler, &set);
 
@@ -777,11 +795,11 @@ fn compile_front_end(
     // The warnings as `-A`, `-W`, `-D` and `[lint]` and the `// jailint: allow(...)` comments leave
     // them. A warning a level allows is dropped before its file is read for comments.
     let mut silencer = jaic::suppress::Silencer::default();
-    let mut state = jaic::meaning::State::default();
+    let state = jaic::meaning::State::default();
     let mut found = jaic::meaning::check(
         compiler,
         &set,
-        &cli.levels,
+        levels,
         &state,
         &mut silencer,
         compiled.is_ok(),
@@ -790,14 +808,13 @@ fn compile_front_end(
     // After every rule has been through the comments: what no finding used is stale. The
     // compiler's warnings are never judged, so they need not have been through them.
     found.extend(jaic::meaning::judge_suppressions(
-        compiler,
-        &cli.levels,
-        &state,
-        &silencer,
+        compiler, levels, &state, &silencer,
     ));
+    // A warning no flag names takes its level from the file, which is read here if it was not
+    // before the compile.
     let settled_late;
-    let levels = if !found.is_empty()
-        || compiler
+    let levels = if settled.is_none()
+        && compiler
             .diag
             .warnings
             .iter()
@@ -806,25 +823,6 @@ fn compile_front_end(
         match project_lint_levels(path) {
             Ok(Some(settings)) => {
                 settled_late = cli.levels.clone().with_settings(settings);
-
-                if !found.is_empty() {
-                    state = jaic::meaning::State::default();
-                    found = jaic::meaning::check(
-                        compiler,
-                        &set,
-                        &settled_late,
-                        &state,
-                        &mut silencer,
-                        compiled.is_ok(),
-                    );
-                    found.extend(jaic::meaning::judge_suppressions(
-                        compiler,
-                        &settled_late,
-                        &state,
-                        &silencer,
-                    ));
-                }
-
                 &settled_late
             }
             Ok(None) => &cli.levels,
@@ -834,7 +832,7 @@ fn compile_front_end(
             }
         }
     } else {
-        &cli.levels
+        levels
     };
     let warnings: Vec<_> = compiler
         .diag

@@ -88,6 +88,31 @@ impl LintLevels {
         self.level_of(&[rule.name, group], path, rule.default)
     }
 
+    /// Whether `rule` is on for some file: on outside every override, or on in one that names
+    /// it or its group. A flag naming the rule decides it for every file.
+    pub fn is_on_somewhere(&self, rule: &LintInfo) -> bool {
+        if self.level(rule, None) != Level::Allow {
+            return true;
+        }
+
+        if self.flags.contains_key(rule.name) {
+            return false;
+        }
+
+        let group = if rule.compiler {
+            COMPILER
+        } else {
+            rule.category.as_str()
+        };
+
+        self.overrides.iter().any(|o| {
+            [rule.name, group]
+                .iter()
+                .find_map(|n| o.levels.get(*n))
+                .is_some_and(|&l| l != Level::Allow)
+        })
+    }
+
     /// The level of what `names` name, the most specific first: a flag naming the first (the
     /// command line sets each member of a group), else the last override matching `path` that
     /// names any, else the settings, else `default`. `-D warnings` makes a warning an error.

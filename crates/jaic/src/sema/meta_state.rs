@@ -17,6 +17,14 @@ pub struct MetaState {
     pub cache: super::CacheLedger,
     /// The symbolic key of each source file, by `FileId` (`symbolic.rs`), made when first asked.
     pub(in crate::sema) file_keys: Vec<Option<u64>>,
+    /// The key `instantiate` builds to find an instance, kept between calls: a call that finds
+    /// its instance allocates nothing for the probe.
+    /// `type_key` of each type asked so far: a type's key never changes, and instance and
+    /// declaration keys ask for the same few types over and over.
+    pub type_keys: super::HashMap<super::TypeId, u64>,
+    /// The character type debug information shows `string.data` as, and a pointer to it.
+    pub(in crate::sema) debug_char: Option<(super::TypeId, super::TypeId)>,
+    pub(in crate::sema) instance_key: Vec<super::InstanceKeyValue>,
 }
 
 impl Default for MetaState {
@@ -28,6 +36,9 @@ impl Default for MetaState {
             perf: super::perf::PerfStats::default(),
             cache: super::CacheLedger::default(),
             file_keys: Vec::new(),
+            type_keys: super::HashMap::default(),
+            debug_char: None,
+            instance_key: Vec::new(),
         }
     }
 }

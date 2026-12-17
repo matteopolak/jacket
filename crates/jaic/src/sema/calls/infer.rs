@@ -980,15 +980,18 @@ fn bind_pattern(
 ) -> Result<()> {
     if let Some((_, existing, _)) = bindings.iter().find(|(n, ..)| *n == name) {
         if *existing != value {
-            return err(
-                Code::CallMismatch,
-                span,
-                format!(
-                    "{CONFLICT}{name}`: {} and {}",
-                    existing.render(types, true),
-                    value.render(types, true)
-                ),
-            );
+            return Err(Box::new(
+                Diagnostic::new(
+                    Code::CallMismatch,
+                    span,
+                    format!(
+                        "{CONFLICT}{name}`: {} and {}",
+                        existing.render(types, true),
+                        value.render(types, true)
+                    ),
+                )
+                .with_data(Data::Argument(ArgumentFault::Conflict(name))),
+            ));
         }
 
         return Ok(());

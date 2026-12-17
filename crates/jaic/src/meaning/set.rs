@@ -1,7 +1,7 @@
 //! Which meaning rules a compile runs. A rule that is allowed makes the compile do none of its
 //! work: no use marks are recorded for it and its check is never started.
 use super::rules::RULES;
-use crate::diagnostics::{Level, Levels};
+use crate::diagnostics::Levels;
 use crate::lints::{LintInfo, lint};
 
 /// The meaning rules that are on for a compile.
@@ -34,9 +34,7 @@ impl LintSet {
             on: RULES
                 .iter()
                 .filter_map(|r| lint(r.name))
-                .filter(|info| {
-                    levels.level_of(info, None) != Level::Allow || levels.has_overrides()
-                })
+                .filter(|info| levels.is_on_somewhere(info))
                 .collect(),
         }
     }

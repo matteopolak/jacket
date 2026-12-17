@@ -51,7 +51,7 @@ impl Compiler {
             return key;
         }
 
-        let info = self.src.files.iter().find(|f| f.id == file);
+        let info = self.src.file_info(file);
         let module = info.map(|f| &self.ns.modules[f.module.0 as usize]);
         let path = self
             .src
@@ -110,7 +110,18 @@ impl Compiler {
 
     /// A hash of what the type is: its shape for a structural type, its declaration and
     /// arguments for a nominal one.
-    pub(in crate::sema) fn type_key(&mut self, ty: TypeId) -> u64 {
+    pub fn type_key(&mut self, ty: TypeId) -> u64 {
+        if let Some(&key) = self.meta.type_keys.get(&ty) {
+            return key;
+        }
+
+        let key = self.make_type_key(ty);
+
+        self.meta.type_keys.insert(ty, key);
+        key
+    }
+
+    fn make_type_key(&mut self, ty: TypeId) -> u64 {
         let mut b = KeyBuilder::new("type");
 
         match self.ty.types.kind(ty).clone() {
@@ -158,20 +169,22 @@ impl Compiler {
                     .number(u64::from(p.cpp_method));
             }
             TypeKind::Struct(id) => {
-                let info = self.ty.types.struct_info(id).clone();
-                let at = self.span_key("struct", info.span);
+                let info = self.ty.types.struct_info(id);
+                let (name, span, args) = (info.name, info.span, info.poly_args.clone());
+                let at = self.span_key("struct", span);
 
-                b.text("struct").text(info.name.as_str()).number(at);
+                b.text("struct").text(name.as_str()).number(at);
 
-                for value in &info.poly_args {
+                for value in args.iter() {
                     self.value_key(&mut b, value);
                 }
             }
             TypeKind::Enum(id) => {
-                let info = self.ty.types.enum_info(id).clone();
-                let at = self.span_key("enum", info.span);
+                let info = self.ty.types.enum_info(id);
+                let (name, span) = (info.name, info.span);
+                let at = self.span_key("enum", span);
 
-                b.text("enum").text(info.name.as_str()).number(at);
+                b.text("enum").text(name.as_str()).number(at);
             }
             TypeKind::Distinct(id) => {
                 let info = self.ty.types.distincts[id.0 as usize].clone();

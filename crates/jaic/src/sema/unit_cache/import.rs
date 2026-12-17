@@ -134,7 +134,7 @@ impl Compiler {
         let file_scope = self.new_scope(ScopeKind::File, Some(module_scope), module, Some(file));
 
         replay.scopes[at] = Some(file_scope);
-        self.src.files.push(FileInfo {
+        self.src.add_file(FileInfo {
             id: file,
             path: SourcePath::File(path.clone()),
             module,

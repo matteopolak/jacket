@@ -205,7 +205,7 @@ impl Exporter<'_> {
             // Nodes come in runs from one file: remember the last file's module.
             let module = match c.meta.export.last_file_module {
                 Some((file, module)) if file == span.file => module,
-                _ => match c.src.files.iter().find(|f| f.id == span.file) {
+                _ => match c.src.file_info(span.file) {
                     Some(f) => {
                         c.meta.export.last_file_module = Some((span.file, f.module));
                         f.module

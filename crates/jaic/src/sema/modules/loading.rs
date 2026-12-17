@@ -207,7 +207,7 @@ impl Compiler {
         let module_scope = self.ns.modules[module.0 as usize].scope;
         let file_scope = self.new_scope(ScopeKind::File, Some(module_scope), module, Some(file));
 
-        self.src.files.push(FileInfo {
+        self.src.add_file(FileInfo {
             id: file,
             path: SourcePath::File(path.to_path_buf()),
             module,
@@ -515,7 +515,7 @@ impl Compiler {
         self.diag.dependencies.source_scopes.insert(file, target);
         let file_scope = self.new_scope(ScopeKind::File, Some(target), module, Some(file));
 
-        self.src.files.push(FileInfo {
+        self.src.add_file(FileInfo {
             id: file,
             path: name,
             module,

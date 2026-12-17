@@ -197,6 +197,25 @@ impl Compiler {
         }
     }
 
+    /// `u8` shown as a character and a pointer to it: real types, made when the first `string`
+    /// is described, so a debug consumer reads them like any other.
+    fn debug_char_types(&mut self) -> (TypeId, TypeId) {
+        if let Some(types) = self.meta.debug_char {
+            return types;
+        }
+
+        let ch = self.ty.types.new_distinct(crate::types::DistinctInfo {
+            name: Sym::intern("u8"),
+            base: TypeId::U8,
+            isa: false,
+            from: Vec::new(),
+        });
+        let types = (ch, self.ty.types.pointer(ch));
+
+        self.meta.debug_char = Some(types);
+        types
+    }
+
     fn describe_debug_type(&mut self, key: u32) -> DebugType {
         let simple = |name: &str, size: u64, kind: DebugTypeKind| DebugType {
             name: name.into(),
@@ -206,14 +225,8 @@ impl Compiler {
             scope: None,
         };
 
-        if key == ir::DEBUG_CHAR {
+        if self.meta.debug_char.is_some_and(|(ch, _)| ch.0 == key) {
             return simple("u8", 1, DebugTypeKind::Char);
-        }
-
-        if key == ir::DEBUG_CHAR_PTR {
-            let pointer = u64::from(self.ty.types.data_layout().pointer_size);
-
-            return simple("", pointer, DebugTypeKind::Pointer(ir::DEBUG_CHAR));
         }
 
         let ty = TypeId(key);
@@ -252,10 +265,22 @@ impl Compiler {
                 DebugTypeKind::Typedef(TypeId::VOID_PTR.0)
             }
             TypeKind::String => {
-                let fields = vec![
-                    field("count", TypeId::S64.0, 0),
-                    field("data", ir::DEBUG_CHAR_PTR, 8),
-                ];
+                // `data` points at characters, so debuggers print text.
+                let (_, text) = self.debug_char_types();
+                let fields = self
+                    .builtin_members(ty, Span::NONE)
+                    .unwrap_or_default()
+                    .into_iter()
+                    .map(|(n, t, offset)| {
+                        let t = if n.as_str() == "data" {
+                            text
+                        } else {
+                            t
+                        };
+
+                        field(n.as_str(), t.0, offset)
+                    })
+                    .collect();
 
                 DebugTypeKind::Struct {
                     fields,

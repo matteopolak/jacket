@@ -1,7 +1,8 @@
 name: websocket interop
 # The WebSocket client and server against the pinned Python `websockets` peer, over ws and wss, with
-# and without compression (tools/websocket_conformance, docs/extensions/websocket.md). Nightly, when
-# the WebSocket module or this harness changes, and by hand. Autobahn is not run.
+# and without compression (tools/websocket_conformance, docs/extensions/websocket.md), and the Autobahn
+# testsuite as server and as client in the bench sandbox. Nightly, when the WebSocket module or this
+# harness changes, and by hand.
 on:
   schedule:
     - cron: '41 3 * * *'
@@ -11,6 +12,7 @@ on:
       - stdlib/Extensions/WebSocket/**
       - tools/websocket_conformance/**
       - tools/native/http_native.py
+      - tools/toolkit/sandboxed.py
       - .github/workflows/websocket-conformance.yml
   workflow_dispatch:
 permissions:
@@ -50,3 +52,41 @@ jobs:
           target/debug/jaic stdlib/Extensions/WebSocket/tests/support/conformance.jai -exe target/ws-conformance
       - name: Interop with the Python peer
         run: target/ws-conformance python3.14 target/ws-peer target/ws-interop
+  autobahn:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env:
+      CARGO_INCREMENTAL: '0'
+      JAIC_NATIVE_LIBS: ${{ github.workspace }}/target/http-native-libs
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      - name: Install the pinned toolchain
+        run: python3 tools/ci/install_pinned.py rust
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with: {python-version: '3.14'}
+      - uses: ./.github/actions/setup-llvm
+      - name: Install bubblewrap
+        # The testsuite is a downloaded image and runs in a sandbox (tools/bench/sandbox.py); Ubuntu 24.04
+        # restricts the unprivileged user namespaces bubblewrap needs.
+        run: |
+          bash tools/ci/apt_install.sh bubblewrap
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: target/upstream-suites/autobahn/image
+          key: autobahn-image-${{ hashFiles('tools/websocket_conformance/autobahn.py') }}
+      - name: Build pinned HTTP TLS SDK (static and shared)
+        run: python3 tools/native/http_native.py --out "$JAIC_NATIVE_LIBS"
+      - name: Build jaic
+        run: cargo build --locked -p jaic-cli
+      - name: Autobahn testsuite, server and client
+        run: python3 -u tools/websocket_conformance/autobahn.py --jaic target/debug/jaic
+      - name: Keep the Autobahn logs
+        if: ${{ always() && !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: autobahn
+          path: target/upstream-suites/autobahn/autobahn-*.log
+          retention-days: 7
+          if-no-files-found: warn

@@ -115,6 +115,7 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | `check_source_style.py` | Fail when a tracked Rust file is too long or a Rust or Python file carries a banner comment. | tools |
 | `check_stdlib_docs.py` | Fail when a public standard-library declaration has no doc comment (docs/tools/stdlib-doc-gaps.md). | tools |
 | `check_stdlib_sources.py` | Check the `Sources:` lines of the standard library's doc comments (docs/sources/README.md). | tools |
+| `check_test_sources.py` | Check that each test of Jai or Jacket behaviour says where its expectations come from (docs/tools/testing.md). | tools |
 | `check_unused_exports.py` | Fail when a `pub` item of a workspace library crate is referenced nowhere in the workspace. | CI |
 | `ci_changes.py` | Decide which path-gated CI jobs run, and write `<area>=true\|false` lines to $GITHUB_OUTPUT. | CI, tools |
 | `install_pinned.py` | Install a tool at the version .github/pins.json pins, verifying what it downloads. | CI, tools |
@@ -371,6 +372,12 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | `image_conformance/run.py` | Run complete pinned PNG/BMP/PNM/QOI/ICO corpora and independent encoder checks. | CI |
 | `portable_data_context_lint.py` | Strict public-context lint of the unchanged portable-data source inventory. | tools |
 
+## `protobuf_conformance/`
+
+| Script | What it does | Called by |
+| --- | --- | --- |
+| `run.py` | Run Google's protobuf `conformance_test_runner` against `Extensions/Protobuf`. | CI |
+
 ## `protobuf_schemas/`
 
 | Script | What it does | Called by |
@@ -410,6 +417,7 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | `check_io_burst_diagnostics.py` | Source-only local checks, or one Linux execution with bounded resource evidence. | tools |
 | `check_platform_io.py` | Original platform I/O fixtures; use an explicit source-built compiler. | CI, tools |
 | `check_stdlib_suites.py` | Run the suites that need special flags, fixtures or hosts against the production library. | CI, tools |
+| `h2spec_conformance.py` | Run h2spec, the HTTP/2 conformance tool, against the HTTP/2 server of `Extensions/Http` (docs/extensions/http2.md). | CI |
 | `http_conformance.py` | Runs the HTTP conformance suites: the codec's (docs/extensions/http-codec.md) and the server's | CI |
 | `io_stress.py` | Run the Io and Http tests many copies at a time, to shake out bugs that depend on timing. | CI, tools |
 | `profile_tests.py` | Ranks the cases of a `jacket test` run by wall time and shows where each slow case spends it. | - |
@@ -473,6 +481,7 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 
 | Script | What it does | Called by |
 | --- | --- | --- |
+| `autobahn.py` | Run the Autobahn WebSocket testsuite against `Extensions/WebSocket`, as server and as client (docs/extensions/websocket.md). | CI |
 | `fetch.py` | Fetch the pinned pure-Python WebSocket interop peer into the download cache. | tools |
 | `interop.py` | Run the pinned Python peer against the Jai client and server and compare echo performance. | - |
 

@@ -61,7 +61,14 @@ pub(super) fn step(
         None => new_compiler(shared, id)?,
     };
 
-    compiler.epochs.code_may_arrive = shared.borrow_mut().ws(id)?.intercepted;
+    {
+        let mut reg = shared.borrow_mut();
+        let ws = reg.ws(id)?;
+
+        compiler.epochs.code_may_arrive = ws.intercepted;
+        compiler.meta.perf.track_polys = ws.intercepted
+            && ws.intercept_flags & (INTERCEPT_REPORT_RUNS | INTERCEPT_REPORT_POLYMORPHS) != 0;
+    }
     compiler.ct.interp.step_budget = *budget;
     compiler.ct.interp.nested_eval = nested;
     // The registry borrow is released while the compiler runs: its

@@ -248,7 +248,7 @@ impl<'a> Site<'a> {
     ) -> Option<crate::ide::marks::Discard> {
         let c = self.compiler;
 
-        if c.ed.facts().is_none() {
+        if !c.ed.facts().is_some_and(|f| f.lint) {
             return c.marked_discard(call.span);
         }
 

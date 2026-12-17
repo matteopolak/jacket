@@ -70,6 +70,8 @@ mod enum_dependencies;
 mod evaluation_budgets;
 #[path = "expansion_phases.rs"]
 mod expansion_phases;
+#[path = "file_index.rs"]
+mod file_index;
 #[path = "foreign_c_library.rs"]
 mod foreign_c_library;
 #[path = "foreign_call_plans.rs"]
@@ -226,6 +228,8 @@ mod poly_body_note;
 mod poly_default_check;
 #[path = "poly_inference_errors.rs"]
 mod poly_inference_errors;
+#[path = "poly_tracking.rs"]
+mod poly_tracking;
 #[path = "polymorph_hints.rs"]
 mod polymorph_hints;
 #[path = "polymorphic_type_values.rs"]
@@ -288,6 +292,8 @@ mod temporary_escapes;
 mod thread_entry_abi;
 #[path = "toolchain_policy.rs"]
 mod toolchain_policy;
+#[path = "type_key_memo.rs"]
+mod type_key_memo;
 #[path = "typed_builtin_keys.rs"]
 mod typed_builtin_keys;
 #[path = "typed_nodes.rs"]

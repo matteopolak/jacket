@@ -9,6 +9,10 @@ main :: () {
         conn.next_stream = 5;
         conn.recv_window = 64;
         data: [5] u8;
+
+        // Stream 1 closed because we reset it: the peer's frames were already in flight.
+        h2_note_reset(*conn, 1);
+
         error := h2_on_data(*conn, .{ length = 5, type = .DATA, stream = 1 }, data);
 
         assert(error == .NO_ERROR && conn.recv_window == 59 && conn.recv_unacked == 5, "discarded closed-stream DATA still consumes connection credit");
@@ -17,6 +21,16 @@ main :: () {
 
         error = h2_on_data(*conn, .{ length = 60, type = .DATA, stream = 1 }, too_much);
         assert(error == .FLOW_CONTROL_ERROR, "closed streams cannot bypass connection flow control");
+
+        // Stream 3 ended without a reset from us: data after its end is a stream error (RFC 9113 section 5.1).
+        conn.recv_window = 64;
+        error = h2_on_data(*conn, .{ length = 5, type = .DATA, stream = 3 }, data);
+        assert(error == .NO_ERROR && conn.out.count == H2_FRAME_HEADER_SIZE + 4, "DATA on a stream that ended is answered with a reset");
+
+        closed := h2_decode_header(.{ H2_FRAME_HEADER_SIZE, conn.out.data });
+
+        assert(closed.type == .RST_STREAM && closed.stream == 3 && h2_read_u32(.{ 4, conn.out.data + H2_FRAME_HEADER_SIZE }, 0) == cast(u32) H2_Error.STREAM_CLOSED, "with STREAM_CLOSED");
+        conn.out.count = 0;
         conn.max_header_list = 512;
         hpack_decoder_init(*conn.decoder);
         defer hpack_decoder_free(*conn.decoder);

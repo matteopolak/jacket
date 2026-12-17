@@ -369,7 +369,7 @@ h2_serve_request :: (ctx: *H2_Server_Stream) {
     if response.source && !conn.dead {
         problem: Http_Error;
 
-        if !open_source(request, response.source, *problem) response = error_response(request, problem);
+        if !open_source(response.source, *problem) response = error_response(request, problem);
     }
 
     if !conn.dead && !stream.reset_by_peer && !stream.reset_sent {

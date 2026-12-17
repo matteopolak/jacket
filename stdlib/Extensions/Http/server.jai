@@ -910,7 +910,7 @@ serve_connection :: (connection: *Connection) { // jailint: allow(cognitive_comp
         if response.source {
             problem: Http_Error;
 
-            if !open_source(request, response.source, *problem) response = error_response(request, problem);
+            if !open_source(response.source, *problem) response = error_response(request, problem);
         }
 
         served_here += 1;

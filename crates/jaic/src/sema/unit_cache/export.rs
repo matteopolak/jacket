@@ -1034,7 +1034,7 @@ impl Compiler {
                 };
                 let mut args = Vec::new();
 
-                for value in &info.poly_args {
+                for value in info.poly_args.iter() {
                     args.push(self.sym_value(w, value)?);
                 }
 

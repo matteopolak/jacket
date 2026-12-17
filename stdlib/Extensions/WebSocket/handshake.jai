@@ -21,7 +21,8 @@ ws_accept_key :: (key: string) -> string {
 // Parses a `Sec-WebSocket-Extensions` header into permessage-deflate settings; `enabled` stays
 // false when the header offers no permessage-deflate. With `role = .CLIENT`, the value is a
 // server's answer, where any other extension is an error and a window parameter must state its bits. A malformed, duplicate or unknown
-// parameter fails with `.HANDSHAKE`, and a header over 8192 bytes with `.LIMIT`.
+// parameter fails with `.HANDSHAKE`, and a header over 8192 bytes with `.LIMIT`. A client's header may offer permessage-deflate
+// several times, most wanted first: the server's reading takes the first offer that is valid, and fails only when none is.
 //
 // ```jai
 // deflate, error := ws_negotiate("permessage-deflate; client_max_window_bits=10");
@@ -34,6 +35,7 @@ ws_negotiate :: (value: string, role := Ws_Role.SERVER) -> Ws_Deflate, Ws_Error 
 
     remaining := value;
     result: Ws_Deflate;
+    first_error: Ws_Error;
     offset := 0;
 
     while remaining.count {
@@ -50,64 +52,27 @@ ws_negotiate :: (value: string, role := Ws_Role.SERVER) -> Ws_Deflate, Ws_Error 
             continue;
         }
 
-        if result.enabled return .{}, .{ .HANDSHAKE, "duplicate extension", offset };
+        if role == .CLIENT {
+            if result.enabled return .{}, .{ .HANDSHAKE, "duplicate extension", offset };
 
-        result.enabled = true;
-        seen: u8;
+            parsed, error := parse_deflate_offer(params, role, offset, offer.count);
 
-        while params.count {
-            more_params, param, after := cut(params, #char ";");
-            if more_params && trim(after, " \t").count == 0 return .{}, .{ .HANDSHAKE, "empty extension parameter", offset + offer.count };
+            if error.kind != .NONE return .{}, error;
 
-            has_value, key, val := cut(trim(param, " \t"), #char "=");
-            key = trim(key, " \t");
-            val = trim(val, " \t");
-            bit: u8;
-            if key == "server_no_context_takeover" bit = 1;
-            else if key == "client_no_context_takeover" bit = 2;
-            else if key == "server_max_window_bits" bit = 4;
-            else if key == "client_max_window_bits" bit = 8;
-            else return .{}, .{ .HANDSHAKE, "unknown compression parameter", offset + offer.count - params.count };
-            if seen & bit return .{}, .{ .HANDSHAKE, "duplicate compression parameter", offset + offer.count - params.count };
+            result = parsed;
+        } else if !result.enabled {
+            // A client lists its offers by preference: a server takes the first one it can use.
+            parsed, error := parse_deflate_offer(params, role, offset, offer.count);
 
-            seen |= bit;
-
-            if bit <= 2 {
-                if has_value return .{}, .{ .HANDSHAKE, "unexpected parameter value", offset };
-                if bit == 1 result.server_no_context_takeover = true;
-                else result.client_no_context_takeover = true;
-            } else {
-                bits := 15;
-
-                if !has_value {
-                    if bit == 4 || role == .CLIENT return .{}, .{ .HANDSHAKE, "missing window bits", offset };
-                } else {
-                    if val.count >= 2 && val[0] == #char "\"" && val[val.count - 1] == #char "\"" val = slice(val, 1, val.count - 2);
-                    if val == "8" bits = 8;
-                    else if val == "9" bits = 9;
-                    else if val == "10" bits = 10;
-                    else if val == "11" bits = 11;
-                    else if val == "12" bits = 12;
-                    else if val == "13" bits = 13;
-                    else if val == "14" bits = 14;
-                    else if val != "15" return .{}, .{ .HANDSHAKE, "invalid window bits", offset };
-                }
-
-                if bit == 4 {
-                    result.server_max_window_bits = bits;
-                    result.server_window_present = true;
-                } else {
-                    result.client_max_window_bits = bits;
-                    result.client_window_present = true;
-                }
-            }
-
-            params = after;
+            if error.kind == .NONE result = parsed;
+            else if first_error.kind == .NONE first_error = error;
         }
 
         remaining = rest;
         offset = value.count - rest.count;
     }
+
+    if !result.enabled return .{}, first_error;
 
     return result, .{};
 }
@@ -123,6 +88,67 @@ cut :: (value: string, separator: u8) -> bool, string, string {
     found, before, after := split_from_left(value, separator);
     if !found return false, value, "";
     return true, before, after;
+}
+
+// The parameters of one permessage-deflate offer; `offset` and `length` place the offer in the header, for errors.
+parse_deflate_offer :: (offered: string, role: Ws_Role, offset: int, length: int) -> Ws_Deflate, Ws_Error {
+    params := offered;
+    result: Ws_Deflate;
+    seen: u8;
+
+    result.enabled = true;
+
+    while params.count {
+        more_params, param, after := cut(params, #char ";");
+        if more_params && trim(after, " \t").count == 0 return .{}, .{ .HANDSHAKE, "empty extension parameter", offset + length };
+
+        has_value, key, val := cut(trim(param, " \t"), #char "=");
+        key = trim(key, " \t");
+        val = trim(val, " \t");
+        bit: u8;
+        if key == "server_no_context_takeover" bit = 1;
+        else if key == "client_no_context_takeover" bit = 2;
+        else if key == "server_max_window_bits" bit = 4;
+        else if key == "client_max_window_bits" bit = 8;
+        else return .{}, .{ .HANDSHAKE, "unknown compression parameter", offset + length - params.count };
+        if seen & bit return .{}, .{ .HANDSHAKE, "duplicate compression parameter", offset + length - params.count };
+
+        seen |= bit;
+
+        if bit <= 2 {
+            if has_value return .{}, .{ .HANDSHAKE, "unexpected parameter value", offset };
+            if bit == 1 result.server_no_context_takeover = true;
+            else result.client_no_context_takeover = true;
+        } else {
+            bits := 15;
+
+            if !has_value {
+                if bit == 4 || role == .CLIENT return .{}, .{ .HANDSHAKE, "missing window bits", offset };
+            } else {
+                if val.count >= 2 && val[0] == #char "\"" && val[val.count - 1] == #char "\"" val = slice(val, 1, val.count - 2);
+                if val == "8" bits = 8;
+                else if val == "9" bits = 9;
+                else if val == "10" bits = 10;
+                else if val == "11" bits = 11;
+                else if val == "12" bits = 12;
+                else if val == "13" bits = 13;
+                else if val == "14" bits = 14;
+                else if val != "15" return .{}, .{ .HANDSHAKE, "invalid window bits", offset };
+            }
+
+            if bit == 4 {
+                result.server_max_window_bits = bits;
+                result.server_window_present = true;
+            } else {
+                result.client_max_window_bits = bits;
+                result.client_window_present = true;
+            }
+        }
+
+        params = after;
+    }
+
+    return result, .{};
 }
 
 extension_text :: (p: Ws_Deflate) -> string {

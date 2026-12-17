@@ -168,3 +168,39 @@ fn unused_suppression_judges_the_rules_jaic_owns() {
 
     assert!(text.contains("error[unused_suppression]"), "{text}");
 }
+
+/// A rule `jacket.toml` allows reports nothing, and one it raises to `deny` fails the build,
+/// with no flag naming either.
+#[test]
+fn a_rule_set_only_in_the_project_file_takes_that_level() {
+    let dir = test_support::TempDir::new("lint-levels");
+
+    std::fs::write(dir.join("main.jai"), "main :: () {\n    spare := 4;\n}\n").unwrap();
+    std::fs::write(
+        dir.join("jacket.toml"),
+        "[lint.rules]\nunused_variable = \"allow\"\n",
+    )
+    .unwrap();
+    let text = run(&dir.join("main.jai"), &[]);
+
+    assert!(places(&text, "unused_variable").is_empty(), "{text}");
+    std::fs::write(
+        dir.join("jacket.toml"),
+        "[lint.rules]\nunused_variable = \"deny\"\n",
+    )
+    .unwrap();
+    let text = run(&dir.join("main.jai"), &[]);
+
+    assert!(text.contains("error[unused_variable]"), "{text}");
+}
+
+/// The rules that read the editor's record and the ones that read the marks can run together.
+#[test]
+fn unused_result_reports_beside_unreachable_declaration() {
+    let text = run(
+        &fixture("unused_result", "bad.jai"),
+        &["-W", "unreachable_declaration"],
+    );
+
+    assert!(!places(&text, "unused_result").is_empty(), "{text}");
+}

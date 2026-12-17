@@ -603,8 +603,7 @@ fn table_find_order(e: &CompileError, source: &Source) -> Option<Answer> {
         .position(|t| t.span.start as usize == e.start)?;
     let first = e.message.contains("`bool`") && !e.message.contains("expected `bool`")
         || e.message.ends_with("type bool");
-    let second = e.message.contains("expected `bool`")
-        || e.message.ends_with("cannot be used as a condition");
+    let second = e.message.contains("expected `bool`") || e.code == "value-type";
 
     if !matches!(&tokens[at].tok, Tok::Ident(_)) || !(first || second) {
         return None;

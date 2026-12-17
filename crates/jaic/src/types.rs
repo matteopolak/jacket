@@ -163,7 +163,8 @@ pub struct StructInfo {
     pub layout: LayoutState,
     /// Polymorphic struct this was instantiated from, with its argument values (rendered).
     pub poly_parent: Option<StructId>,
-    pub poly_args: Vec<crate::sema::value::Value>,
+    /// Shared: reading a type's name and span must not copy its arguments.
+    pub poly_args: std::sync::Arc<[crate::sema::value::Value]>,
     /// The struct whose body declares this one: `Table` for its `Entry`.
     pub owner: Option<TypeId>,
     pub span: Span,
@@ -174,7 +175,8 @@ pub struct StructInfo {
 pub struct EnumInfo {
     pub name: Sym,
     pub base: TypeId,
-    pub members: Vec<(Sym, i128)>,
+    /// Shared, like a struct's fields: a caller can hold the members while it changes other types.
+    pub members: std::sync::Arc<[(Sym, i128)]>,
     pub is_flags: bool,
     /// `#specified` / `#complete` on the declaration; with `is_flags` they make up
     /// `Type_Info_Enum.enum_type_flags`.

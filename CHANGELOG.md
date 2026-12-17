@@ -100,7 +100,7 @@ Large projects no longer slow down with their size.
 
 #### Standard library
 
-The Json and Toml generators share one core, which removed three differences between them.
+Json and Toml share one core, and the HTTP/2 and WebSocket servers follow their RFCs more closely.
 
 - `free_toml` leaves a `skip_deserializing` field alone, as `free_json` does, where it freed a literal stored there.
 - A quoted empty name, `@toml(rename="")`, is a key, as it is in Json.
@@ -109,6 +109,8 @@ The Json and Toml generators share one core, which removed three differences bet
 - `Extensions/Time` reads a leap second (`23:59:60Z`) in a timestamp as the second before it.
 - `Extensions/Time` drops fraction digits past the ninth, and rejects a UTC offset of 24 hours or more.
 - `Extensions/Time` follows jiff 1.0: `Zoned` is now `Zoned_Date_Time`, and `to_zoned` and `zoned` are `to_zoned_date_time` and `zoned_date_time`.
+- The HTTP/2 server answers data on a closed stream with a stream error.
+- A WebSocket server takes the first valid `permessage-deflate` offer when a client lists several, where it declined compression.
 
 #### Tools and editors
 
