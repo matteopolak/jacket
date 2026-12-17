@@ -4,7 +4,9 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-BUILD = Path(__file__).resolve().parents[2] / 'benchmarks' / 'compare' / 'regex' / 'native' / 'build.py'
+from toolkit.repo import ROOT
+
+BUILD = ROOT / 'benchmarks' / 'compare' / 'regex' / 'native' / 'build.py'
 spec = importlib.util.spec_from_file_location('regex_native_build', BUILD)
 build = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(build)

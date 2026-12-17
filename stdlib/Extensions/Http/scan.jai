@@ -45,14 +45,6 @@ is_ows :: inline (c: u8) -> bool {
     return c == #char " " || c == #char "\t";
 }
 
-hex_value :: inline (c: u8) -> int {
-    if c >= #char "0" && c <= #char "9" return c - #char "0";
-    if c >= #char "a" && c <= #char "f" return c - #char "a" + 10;
-    if c >= #char "A" && c <= #char "F" return c - #char "A" + 10;
-
-    return -1;
-}
-
 lower :: inline (c: u8) -> u8 {
     if c >= #char "A" && c <= #char "Z" return c + 32;
 

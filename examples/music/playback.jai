@@ -1,5 +1,6 @@
-Out :: #import "Extensions/Audio_Output";
-Dev :: #import "Extensions/Audio_Device";
+Out :: #import "Extensions/Audio";
+
+Dev :: Out;
 
 // Everything is mixed to stereo at this rate; the device converts to what the hardware wants.
 OUTPUT_RATE :: 44100;

@@ -9,10 +9,7 @@
     "primary_url": "https://www.itu.int/rec/T-REC-T.83/en"
   },
   "reference_build": {
-    "version": "3.2.0",
-    "revision": "c85e6b905bf237038faa936dab160ebfc5da0344",
-    "url": "https://codeload.github.com/libjpeg-turbo/libjpeg-turbo/tar.gz/c85e6b905bf237038faa936dab160ebfc5da0344",
-    "sha256": "45209a3f315ed6156dac8d7fa451b8be62d83f2daa5581cb6b94ee9f3f82cf6f"
+    "version": "3.2.0"
   },
   "above_production_cap_cases": [
     "codec-corpus/jpeg-conformance/crash-repro/libjpeg-turbo/ljt_347_signed_overflow_dc_1.jpg",
@@ -226,8 +223,7 @@
   "sets": [
     {
       "name": "codec-corpus",
-      "repository": "https://github.com/imazen/codec-corpus",
-      "revision": "ac980c295cb62c925d03d47990925d49c36eef18",
+      "source": "image-codec-corpus",
       "license": "codec-corpus/jpeg-conformance/SOURCES.md and original source license documents; crash-repro per-file attribution incomplete",
       "files": {
         "LICENSE": "0d17e983bcedcd7d8a089fe128d95011ee40d06a82fa1526c22e90c7c573c13a",
@@ -512,8 +508,7 @@
     },
     {
       "name": "libjpeg-turbo",
-      "repository": "https://github.com/libjpeg-turbo/libjpeg-turbo",
-      "revision": "0103036f949f30c4f794e2032a03eb183b007092",
+      "source": "image-libjpeg-turbo-testimages",
       "license": "libjpeg-turbo/testimages/LICENSE.txt; README.ijg; LICENSE.md",
       "files": {
         "LICENSE.md": "ba6bceebcba0fdd35488477c2cca8c4632ce82c74dbfbc87d886ce6fc4433579",

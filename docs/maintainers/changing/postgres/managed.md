@@ -8,14 +8,14 @@ Notes for changing the code behind [Managed PostgreSQL](../../../postgres/manage
 - **Add a platform.** Add it to `managed_triple_for`, and add a row per release in `MANAGED_ARCHIVES`.
 - **Server settings.** Edit `managed_conf`, or pass `extra_conf`.
 - A data folder with `PG_VERSION` but no marker is refused, because it is someone's cluster or an interrupted `initdb`. Delete it.
-- Starts take a lock folder `<data_dir>.lock`. On Windows a stuck lock gives up after 10 minutes and names the folder.
+- Starts take a lock on the file `<data_dir>.lock`, so processes starting the same data folder take turns. The system drops the lock when its holder ends. A start that waits more than 10 minutes gives up and names the file.
 - Windows unpacks with System32's `tar.exe`.
 
 ## What it relies on
 
-- `curl` and `tar` on `PATH`.
+- `tar` on `PATH`.
 - Network access to `github.com` on the first run.
-- `Process` and `File_Utilities`.
+- `Extensions/File` (cache folder, lock, temporary folders), `Extensions/Http`, `Extensions/Digest` and `Extensions/System`.
 - The binaries from [theseus-rs/postgresql-binaries](https://github.com/theseus-rs/postgresql-binaries).
 
 Tests are in `tests/managed.jai`. They are pure checks by default, and `JAI_PG_TEST_MANAGED=1` downloads and starts a real server.

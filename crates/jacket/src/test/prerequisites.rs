@@ -45,10 +45,9 @@ struct Setup {
 }
 
 /// The fixtures `build_portable.py data` writes get a setup each. One run builds them all (the
-/// others are skipped once it has run, [`prepare_with`]), but each is checked for the files its
-/// tests read. A test of a new generated directory needs an entry here; the test
-/// `every_generated_directory_the_stdlib_tests_read_has_a_setup` finds a missing one.
-const SETUPS: [Setup; 18] = [
+/// others are skipped once it has run, [`prepare_with`]). A test of a new generated directory
+/// needs an entry; `every_generated_directory_the_stdlib_tests_read_has_a_setup` finds a missing one.
+const SETUPS: [Setup; 20] = [
     Setup {
         what: "the fixture data",
         script: "tools/portable/build_portable.py",
@@ -90,6 +89,7 @@ const SETUPS: [Setup; 18] = [
             "digest-conformance/",
             "uuid-conformance/",
             "time-text-conformance/",
+            "json-conformance/",
         ],
         below: None,
         under: Under::Output,
@@ -100,6 +100,7 @@ const SETUPS: [Setup; 18] = [
             "digest-conformance/xxhash.txt",
             "uuid-conformance/format-cases.txt",
             "time-text-conformance/cases.txt",
+            "json-conformance/cases.txt",
         ],
         before_build: false,
     },
@@ -112,6 +113,26 @@ const SETUPS: [Setup; 18] = [
         under: Under::Output,
         outputs: &["csv-conformance/csvs", "csv-conformance/json"],
         before_build: false,
+    },
+    Setup {
+        what: "the llhttp conformance cases",
+        script: "tools/http_conformance/fetch.py",
+        args: &[],
+        mentions: &["llhttp-conformance/"],
+        below: None,
+        under: Under::Output,
+        outputs: &["llhttp-conformance/cases.jai"],
+        before_build: true,
+    },
+    Setup {
+        what: "the generated Image cases",
+        script: "tools/image_conformance/generate.py",
+        args: &[],
+        mentions: &["image-conformance/"],
+        below: None,
+        under: Under::Output,
+        outputs: &["image-conformance/png_cases.jai"],
+        before_build: true,
     },
     Setup {
         what: "the Pack conformance data",

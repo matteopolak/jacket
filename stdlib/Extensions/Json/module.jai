@@ -679,7 +679,7 @@ index_counters: Json_Index_Stats;
 #import "Compiler";
 #import "Hash_Table";
 #import "Extensions/SIMD";
-Utf8 :: #import "Extensions/Text";
+Text :: #import "Extensions/Text";
 
 #scope_export
 

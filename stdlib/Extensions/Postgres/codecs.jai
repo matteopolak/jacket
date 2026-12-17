@@ -493,8 +493,8 @@ decode_bytea_text :: (text: string) -> [] u8, string {
 
     out := NewArray(digits.count / 2, u8, initialize = false);
     for 0..out.count - 1 {
-        high := hex_value(digits[it * 2]);
-        low := hex_value(digits[it * 2 + 1]);
+        high := Text.hex_digit(digits[it * 2]);
+        low := Text.hex_digit(digits[it * 2 + 1]);
         if high < 0 || low < 0 return .[], "bad bytea hex";
         out[it] = cast(u8) (high * 16 + low);
     }

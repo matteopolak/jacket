@@ -23,7 +23,7 @@ fn disassembly(triple: &str, cpu: TargetCpu) -> String {
     let object = dir.join("multiply.o");
 
     jaic_cranelift::emit_objects(
-        &compiler.out.program,
+        &mut compiler.out.program.clone(),
         &jaic_native::Options {
             target: Some(triple.parse().unwrap()),
             ..Default::default()

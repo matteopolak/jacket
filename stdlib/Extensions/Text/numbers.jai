@@ -107,6 +107,22 @@ format_uint :: (value: u64, base := 10, min_digits := 1) -> string {
     return format_digits(value, base, min_digits, false);
 }
 
+// The value of the hexadecimal digit `c`, 0 to 15, for `0`-`9`, `a`-`f` and `A`-`F`; -1 for any other byte.
+//
+// ```jai
+// Text :: #import "Extensions/Text";
+// assert(Text.hex_digit(#char "7") == 7);
+// assert(Text.hex_digit(#char "f") == 15 && Text.hex_digit(#char "F") == 15);
+// assert(Text.hex_digit(#char "g") == -1);
+// ```
+hex_digit :: inline (c: u8) -> int {
+    if c >= #char "0" && c <= #char "9" return c - #char "0";
+    if c >= #char "a" && c <= #char "f" return c - #char "a" + 10;
+    if c >= #char "A" && c <= #char "F" return c - #char "A" + 10;
+
+    return -1;
+}
+
 #scope_module
 
 digit_value :: (c: u8) -> int {

@@ -16,9 +16,9 @@
 | Area | Module | What it covers | Page |
 | --- | --- | --- | --- |
 | Files, folders, paths | `File` | whole-file reads and writes, streams, rename and replace, listing and walking, paths, temp files and folders, memory mapping, links, `glob`, standard places, `disk_space`, file locks | [file](file.md) |
-| Hashing and checksums | `Digest` | MD5, SHA-1, SHA-2, CRC-32, CRC-32C, Adler-32, FNV-1a, xxHash, Meow, the fast table hashes, HMAC, HKDF, constant-time `equal`, hex text, file digests | [digest](digest.md) |
+| Hashing and checksums | `Digest` | MD5, SHA-1, SHA-2, CRC-32, CRC-32C, Adler-32, FNV-1a, xxHash, Meow, the fast table hashes, HMAC, HKDF, PBKDF2, constant-time `equal`, hex text, file digests | [digest](digest.md) |
 | Strings and bytes | `Text` | UTF-8, search, trim, split, join, replace, ASCII case, strict number parsing and formatting | [text](text.md) |
-| Process and host | `System` | environment variables, running programs with captured output and exit status, host and user name | [system](system.md) |
+| Process and host | `System` | environment variables, running programs with captured output and exit status, host and user name, process id | [system](system.md) |
 | Time | `Time` | civil time, exact instants, zones, calendar-aware spans | [time](time.md) |
 | Hash tables | `Hash_Map` | a map with a `u64` hash; integers, enums, bools, pointers, strings and floats hash out of the box | [hash-map](hash-map.md) |
 | Sockets and async I/O | `Io` | fibers, files, TCP, timeouts and cancellation | [io-engine](io-engine.md) |
@@ -29,12 +29,12 @@
 
 ## Modules that stand alone
 
-A format, a protocol or a library is not part of a regrouping: `Archive`, `Args`, `Csv`, `Deflate`, `Gltf`, `Grpc`, `Http`, `Image`, `Json`, `Postgres`, `Protobuf`, `Regex`, `Toml`, `Tls`, `Uuid`, `Variant`, `Vt`, `WebSocket`, `Web`, `Jai_Format`, `Raylib`, `SDL3`, `WebGPU`, `Wasi_Runtime`, `Embedded`, `Service`. The same goes for the math and layout family (`Linear`, `Geometry`, `Color`, `Ease`, `Noise`, `Spatial`, `Pack`, `SIMD`), the allocators (`Mimalloc`, `Tlsf`, `Frame_Arena`, `Stack_Allocator`), `Unicode_Text` (large, with its own tables), `Pty`, `UI`, `Desktop` and `Bindings_Generator`.
+A format, a protocol or a library is not part of a regrouping: `Archive`, `Assets`, `Args`, `Csv`, `Deflate`, `Gltf`, `Grpc`, `Http`, `Image`, `Json`, `Postgres`, `Protobuf`, `Regex`, `Toml`, `Tls`, `Uuid`, `Variant`, `Vt`, `WebSocket`, `Web`, `Jai_Format`, `Raylib`, `SDL3`, `WebGPU`, `Wasi_Runtime`, `Embedded`, `Service`. The same goes for the math and layout family (`Linear`, `Geometry`, `Color`, `Ease`, `Noise`, `Spatial`, `Pack`, `SIMD`), the allocators (`Allocators`: arenas, a stack, `Tlsf` and mimalloc), the audio modules (`Audio`: output, device and file decoding), `Unicode_Text` (large, with its own tables), `Pty`, `UI`, `Desktop` and `Bindings_Generator`.
 
 ## Not built
 
 - **`File`:** the Windows code has been type-checked but not run. `disk_space`, the lock calls, the link calls, `set_modified`, `set_permissions` and `same_file` are compile errors on wasm.
-- **`Digest`:** a streaming HMAC; BLAKE2 and BLAKE3 (they need their official C libraries bound through Bindings_Generator); a streaming XXH3 `Algorithm` (`xxh3` is a one-shot); the SHA-NI and Arm SHA instruction paths, which need a compile-time test for target features; PBKDF2, which `Postgres` still carries itself.
+- **`Digest`:** a streaming HMAC; BLAKE2 and BLAKE3 (they need their official C libraries bound through Bindings_Generator); a streaming XXH3 `Algorithm` (`xxh3` is a one-shot); the SHA-NI and Arm SHA instruction paths, which need a compile-time test for target features.
 - **`System`:** process input and pipes (use `Process`); processor count (it is in `Io`).
 - **Sorting** (stable sort, partial sort, binary search) and **random numbers** (seeded generators, shuffles): each is one module, added when a program needs it.
 

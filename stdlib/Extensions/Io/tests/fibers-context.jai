@@ -3,6 +3,7 @@
 // allocator or context value set in one fiber does not leak into another.
 #import "Basic";
 Io :: #import "Extensions/Io";
+#load "../../test-support/counting-allocator.jai";
 
 #add_context marker: int;
 
@@ -38,31 +39,25 @@ observer :: (index: int) {
 }
 
 // A pushed allocator is inherited by the fibers spawned inside it, and only by them.
-counting_allocations: int;
-
-counting_allocator :: (mode: Allocator_Mode, requested_size: s64, old_size: s64, old_memory: *void, allocator_data: *void) -> *void {
-    if mode == .ALLOCATE counting_allocations += 1;
-
-    return context.default_allocator.proc(mode, requested_size, old_size, old_memory, allocator_data);
-}
+tally: Tally;
 
 allocating_fiber :: () {
-    before := counting_allocations;
+    before := tally.allocations;
     item := New(int);
 
     free(item);
 
-    assert(counting_allocations == before + 1, "this fiber uses the allocator it was spawned with");
+    assert(tally.allocations == before + 1, "this fiber uses the allocator it was spawned with");
     Io.done(*group);
 }
 
 plain_fiber :: () {
-    before := counting_allocations;
+    before := tally.allocations;
     item := New(int);
 
     free(item);
 
-    assert(counting_allocations == before, "this fiber must not use the counting allocator");
+    assert(tally.allocations == before, "this fiber must not use the counting allocator");
     Io.done(*group);
 }
 
@@ -100,11 +95,9 @@ root :: () {
     assert(context.marker == 99);
 
     Io.add(*group, 1);
-    counting: Allocator;
-    counting.proc = counting_allocator;
 
     {
-        push_allocator(counting);
+        push_allocator(tally_proc, *tally);
         Io.spawn(allocating_fiber);
     }
 

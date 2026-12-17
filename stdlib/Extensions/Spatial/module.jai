@@ -55,7 +55,7 @@
 // for scene.triangles items[it_index] = .{ it_index, bounds(it) };
 // bvh: Bvh(3, float32, int);
 // build(*bvh, items);
-// defer deinit(*bvh);
+// defer free(*bvh);
 //
 // // A ray from the camera down the -Z axis meets the first two triangles.
 // ray := Ray3.{ origin = Vec3.{ 0, 0, 10 }, direction = Vec3.NEG_Z };
@@ -98,7 +98,7 @@
 // A uniform grid over items that each have an [Aabb], in `N` dimensions (2 or 3) with elements of
 // type `T`, naming items by a `Handle` of your choice: an integer, an index, a pointer, or a struct
 // with an equality and hash the `Hash_Map` module understands. Cells are hashed, so the grid has no
-// bounds. Set it up with [init], then [insert], [move], [delete] and [query]; free it with [deinit].
+// bounds. Set it up with [init], then [insert], [move], [delete] and [query]; free it with [free].
 // Read `count` for the number of items; the other fields are internal.
 //
 // ```jai
@@ -106,7 +106,7 @@
 // #import "Extensions/Linear";
 // grid: Grid(3, float32, int);
 // init(*grid, 8);
-// defer deinit(*grid);
+// defer free(*grid);
 // insert(*grid, 1, Aabb3.{ min = Vec3.ZERO, max = Vec3.ONE });
 // assert(grid.count == 1);
 // ```
@@ -182,7 +182,7 @@ Bvh_Options :: struct {
 // #import "Extensions/Linear";
 // bvh: Bvh(2, float32, int);
 // build(*bvh, Bvh_Item(2, float32, int).[.{ 1, Aabb2.{ min = Vec2.ZERO, max = Vec2.ONE } }]);
-// defer deinit(*bvh);
+// defer free(*bvh);
 // assert(bvh.items.count == 1);
 // ```
 Bvh :: struct(N: int, T: Type, Handle: Type) #modify {

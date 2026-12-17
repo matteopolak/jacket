@@ -20,7 +20,7 @@ use object::write::{Object, Relocation as ObjReloc, SectionId, SymbolId};
 use object::{RelocationFlags, SectionKind, SymbolScope};
 
 use super::R;
-use super::debuginfo::{FuncDebug, Place, absolute_path, first_line};
+use super::debuginfo::{FuncDebug, Place, absolute_path};
 
 const SIGNATURE: u32 = 4;
 
@@ -760,7 +760,7 @@ impl<'p> Writer<'p> {
     /// The function's line table: the prologue at the line of the first statement, then a row
     /// per change of position; code tagged with no position is line 0, as in the DWARF.
     fn lines(&mut self, out: &mut Section, f: &FuncDebug, place: SymbolId, func: &jaic::ir::Func) {
-        let first = first_line(func);
+        let first = f.first_line;
         let line = func
             .debug
             .as_deref()

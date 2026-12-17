@@ -19,5 +19,18 @@ user_name :: () -> string {
     return name;
 }
 
+// The number the system gave the running program, which names it among the programs running now. It may be used again after
+// the program ends.
+//
+// ```jai,skip_on(wasm)
+// assert(process_id() > 0);
+// ```
+process_id :: () -> s64 {
+    #if OS == .WINDOWS return Native.GetCurrentProcessId();
+    else return Native.getpid();
+}
+
 #scope_file
 Sys :: #import "System";
+#if OS == .WINDOWS Native :: #import "Windows";
+else Native :: #import "POSIX";

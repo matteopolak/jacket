@@ -346,6 +346,7 @@ impl<'a> Facts<'a> {
             Number::Count(p, delta, site)
                 if region == Some(p)
                     && site.block == at.block
+                    && site.event < at.event
                     && self.body.blocks[at.block].events[site.event + 1..at.event]
                         .iter()
                         .all(|e| {

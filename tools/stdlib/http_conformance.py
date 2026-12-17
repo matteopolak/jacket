@@ -9,8 +9,7 @@
 
 What it does:
 
-1. Checks that stdlib/Extensions/Http/tests/fixtures/llhttp_cases.jai is what tools/corpus/gen_http_corpus.py
-   writes from the vendored llhttp fixtures (so a changed fixture or deviation file is not forgotten).
+1. Fetches llhttp's fixtures and writes the cases the tests read (tools/http_conformance/fetch.py).
 2. Runs every Http test (stdlib/Extensions/Http/tests/*.jai) with `jacket test` in the requested
    modes: the llhttp fixtures, the smuggling table, the case-by-case codec tests and the chunking tests.
 3. Prints how many llhttp fixtures matched, deviate on purpose or need a lenient mode.
@@ -76,41 +75,16 @@ MODE_OPTIONS = {
 
 
 def check_corpus():
-    print("== llhttp corpus is current")
-    out = (
-        ROOT
-        / "stdlib"
-        / "Extensions"
-        / "Http"
-        / "tests"
-        / "fixtures"
-        / "llhttp_cases.jai"
-    )
-    before = out.read_bytes() if out.exists() else b""
+    print("== llhttp cases are fetched")
     result = subprocess.run(
-        [sys.executable, str(ROOT / "tools" / "corpus" / "gen_http_corpus.py")],
+        [sys.executable, str(ROOT / "tools" / "http_conformance" / "fetch.py")],
         capture_output=True,
         text=True,
     )
 
-    if result.returncode != 0:
-        print(result.stdout + result.stderr)
+    print((result.stdout + result.stderr).strip())
 
-        return False
-
-    after = out.read_bytes()
-
-    if before != after:
-        out.write_bytes(before)
-        print(
-            "FAIL: llhttp_cases.jai is out of date: run python3 tools/corpus/gen_http_corpus.py and commit it"
-        )
-
-        return False
-
-    print(result.stdout.strip())
-
-    return True
+    return result.returncode == 0
 
 
 def run_harness(jaic, modes, jobs, jacket=None):
@@ -401,7 +375,7 @@ def llhttp_summary(jaic):
 
     if match:
         print(
-            "== llhttp fixtures: %s run, %s match, %s deviate on purpose (tools/corpus/http_deviations.json), %s need a lenient mode llhttp has and the codec does not"
+            "== llhttp fixtures: %s run, %s match, %s deviate on purpose (tools/http_conformance/deviations.json), %s need a lenient mode llhttp has and the codec does not"
             % match.groups()
         )
     else:

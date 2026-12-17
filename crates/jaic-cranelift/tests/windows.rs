@@ -22,7 +22,7 @@ const EXPORTS: [&str; 5] = [
 ];
 
 fn emit(dir: &Path) -> PathBuf {
-    emit_program(dir, &compile(SOURCE).out.program)
+    emit_program(dir, &mut compile(SOURCE).out.program)
 }
 
 fn compile(source: &str) -> Compiler {
@@ -41,7 +41,7 @@ fn compile(source: &str) -> Compiler {
     compiler
 }
 
-fn emit_program(dir: &Path, program: &jaic::ir::Program) -> PathBuf {
+fn emit_program(dir: &Path, program: &mut jaic::ir::Program) -> PathBuf {
     let path = dir.join("frames.obj");
 
     jaic_cranelift::emit_objects(

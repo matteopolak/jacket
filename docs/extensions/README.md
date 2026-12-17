@@ -28,9 +28,7 @@
 | `Variant` | tagged union with named cases and a `which` tag: `variant`, `set`, `get_pointer`, equality, printing; Json encodes it | [variant](variant.md) |
 | `Image` | decode PNG, JPEG, QOI, BMP, PNM and ICO entries; encode PNG, QOI, BMP and PPM; convert, resize, crop, flip, rotate | [image](image.md) |
 | `Deflate` | DEFLATE compression with zlib and gzip framing, CRC-32 and Adler-32 | [deflate](deflate.md) |
-| `Audio_Stream` | bounded, seekable decoding of WAV (PCM, IMA ADPCM) and Ogg Vorbis files into `s16` frames, with Vorbis tags; `@experimental` | [audio-stream](audio-stream.md) |
-| `Audio_Output` | buffered audio output with a producer callback or ring, and pause and seek that take effect at once; no device needed; `@experimental` | [audio-output](audio-output.md) |
-| `Audio_Device` | SDL3 playback device for `Audio_Output`; `@experimental` | [audio-output](audio-output.md) |
+| `Audio` | buffered audio output with pause and seek that take effect at once, an SDL3 playback device, and bounded, seekable decoding of WAV (PCM, IMA ADPCM) and Ogg Vorbis files; `@experimental` | [audio](audio.md) |
 | `Vt` | sans-IO streaming DEC ANSI parser with UTF-8, CSI, OSC and DCS callbacks | [vt](vt.md) |
 | `Pty` | nonblocking pseudoterminal sessions on macOS and Linux: spawn, read, write, resize, reap; `@experimental` | [pty](pty.md) |
 | `Iprof_Trace` | records Iprof zones as nested per-frame timelines and saves/loads them in a small binary format (`.jipt`); `@experimental` | [iprof-trace](iprof-trace.md) |
@@ -46,11 +44,7 @@
 | `Spatial` | uniform grid and bounding volume tree: area, radius, ray and frustum queries over boxes | [spatial](spatial.md) |
 | `Noise` | seeded gradient, simplex, value and cellular noise in 1D to 4D, fractal layers, domain warping, tileable forms and integer hashing | [noise](noise.md) |
 | `Pack` | half floats, normalized integers, RGB10A2, R11G11B10F, RGB9E5, octahedral vectors, smallest-three quaternions and a bit packer | [pack](pack.md) |
-| `Mimalloc` | mimalloc as a `context.allocator`, with private heaps released in one call; macOS and Linux | [mimalloc](mimalloc.md) |
-| `Tlsf` | constant-time two-level segregated fit allocator over memory you provide, with an optional lock | [tlsf](tlsf.md) |
-| `Frame_Arena` | fixed-capacity per-frame bump arena, and a double-frame pair that keeps the previous frame alive | [frame-arena](frame-arena.md) |
-| `Stack_Allocator` | LIFO allocator with `mark` and `rewind` | [stack-allocator](stack-allocator.md) |
-| `Simple_Package` | `free_package` for a read `Load_Package` | [simple-package](simple-package.md) |
+| `Allocators` | per-frame arenas, a stack allocator, a constant-time general allocator (`Tlsf`) and mimalloc as a `context.allocator` | [allocators](allocators.md) |
 | `Android_App` | An Android native activity's window, assets and system log, on top of `Android` | [android-app](android-app.md) |
 | `File` | files, folders and paths: whole-file I/O that replaces atomically, streams, sorted listings and walks, copy, move, remove, temp files and memory mapping | [file](file.md) |
 | `Digest` | MD5, SHA-1 and SHA-2 in Jai, CRC-32/32C, Adler-32, FNV-1a, xxHash and Meow, with one shape for one-shot, incremental and file digests | [digest](digest.md) |

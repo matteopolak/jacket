@@ -5,7 +5,7 @@
 // - `output_directory`, `output_path` find where the repository's tools keep generated data.
 // - `run` starts a program, feeds it input, and returns how it ended with its output; every result is released with one
 //   call, `free_run`. Not on wasm.
-// - `host_name`, `user_name` name the machine and the user. Not on wasm. For the processor count see `Extensions/Io`.
+// - `host_name`, `user_name` name the machine and the user, and `process_id` the running program. Not on wasm. For the processor count see `Extensions/Io`.
 //
 // ```jai,skip_on(wasm)
 // assert(has_environment_variable("PATH"));

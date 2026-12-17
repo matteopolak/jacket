@@ -171,10 +171,14 @@ pub fn supports(target: jaic::target::Target) -> bool {
 /// Translate `program` to one native object file at `path`, as the caller of `jaic_llvm`'s
 /// `emit_objects` would get. Returns the objects written (always just `path`).
 ///
+/// Once the code and data are in the object, `program` gives up its function bodies
+/// ([`Program::release_bodies`]) and its globals ([`Program::release_globals`]), which the debug
+/// sections and the linker never read, so they are not held while the object is finished.
+///
 /// # Errors
-/// [`Error::Unsupported`] before anything is written when the build needs what this backend
-/// does not compile.
-pub fn emit_objects(program: &Program, options: &Options, path: &Path) -> R<Vec<PathBuf>> {
+/// [`Error::Unsupported`] before anything is released when the build needs what this backend
+/// does not compile; `program` is then whole, for another backend.
+pub fn emit_objects(program: &mut Program, options: &Options, path: &Path) -> R<Vec<PathBuf>> {
     check_options(options)?;
     let declared = std::time::Instant::now();
     let target = options.target.unwrap_or_else(jaic::target::Target::host);
@@ -190,85 +194,124 @@ pub fn emit_objects(program: &Program, options: &Options, path: &Path) -> R<Vec<
 
     builder.per_function_section(options.codegen.function_sections == Some(true));
     let mut module = ObjectModule::new(builder);
-    let symbols = Symbols::declare(&mut module, program, target)?;
+    let mut symbols = Symbols::declare(&mut module, program, target)?;
+    let arch = isa::arch(target)?;
+    let layout = target.data_layout();
+
+    symbols.check_data(program)?;
     let shared = Shared {
-        program,
+        program: &*program,
         isa: &*isa,
         target,
-        arch: isa::arch(target)?,
-        layout: target.data_layout(),
+        arch,
+        layout,
         symbols: &symbols,
         debug_info: options.debug_info,
         call_site_sigs: std::sync::Mutex::default(),
     };
 
     stages::record(Stage::Unit, declared, declared.elapsed());
-    let mut compiled = compile_all(&shared)?;
+    // Each function goes into the object as it is compiled, in the order the tasks were made,
+    // so the code is held once, not once as compiled and once more in the object.
+    let mut defined = Defined::default();
+
+    compile_all(&shared, |unit| defined.define(&mut module, unit))?;
 
     if let Some(&id) = symbols.helpers.get(&data::Helper::NullFail) {
         let mut ctx = cranelift_codegen::Context::new();
         let mut fb = cranelift_frontend::FunctionBuilderContext::new();
 
         ctx.func = checks::null_fail_function(&shared, &mut fb)?;
-        compiled.push(finish(
-            &shared,
-            id,
-            "jaic.null_fail".into(),
-            &mut ctx,
-            None,
-        )?);
+        defined.define(
+            &mut module,
+            finish(&shared, id, "jaic.null_fail".into(), &mut ctx, None)?,
+        )?;
     }
 
     for (&helper, &id) in &symbols.helpers {
         if let Some(code) = helper.machine_code(shared.arch) {
-            compiled.push(Compiled {
-                id,
-                name: format!("{helper:?}"),
-                alignment: 16,
-                code: code.into_owned(),
-                relocs: Vec::new(),
-                debug: None,
-                unwind: None,
-            });
+            defined.define(
+                &mut module,
+                Compiled {
+                    id,
+                    name: format!("{helper:?}"),
+                    alignment: 16,
+                    code: code.into_owned(),
+                    relocs: Vec::new(),
+                    debug: None,
+                    unwind: None,
+                },
+            )?;
         }
     }
 
+    // Nothing lowers from the program any more, and no check that could send the build to
+    // another backend is left (`check_data` has run): the bodies are not needed again.
+    program.release_bodies();
+    symbols.release_signatures();
+    let place = Place {
+        target,
+        arch,
+        layout,
+        symbols: &symbols,
+    };
+
     stages::time(Stage::Emit, || {
-        object(&shared, &*isa, module, compiled, options, path)
+        object(program, &place, &*isa, module, defined, options, path)
     })?;
     Ok(vec![path.to_path_buf()])
 }
 
-/// Writes the object file at `path`: the compiled functions, the data, unwind tables, debug
-/// information and exports. ELF and COFF go to the file as they are laid out; Mach-O is patched
-/// after layout, so it is built in memory first.
-fn object(
-    shared: &Shared,
-    isa: &dyn cranelift_codegen::isa::TargetIsa,
-    mut module: ObjectModule,
-    compiled: Vec<Compiled>,
-    options: &Options,
-    path: &Path,
-) -> R<()> {
-    let (program, target, symbols) = (shared.program, shared.target, shared.symbols);
-    let mut debug = Vec::new();
-    let mut unwind = Vec::new();
+/// What the object needs of the functions already defined in it: their debug information and
+/// unwind tables, by function.
+#[derive(Default)]
+struct Defined {
+    debug: Vec<(FuncId, debuginfo::FuncDebug)>,
+    unwind: Vec<(FuncId, u32, cranelift_codegen::isa::unwind::UnwindInfo)>,
+}
 
-    for unit in compiled {
-        module
-            .define_function_bytes(unit.id, unit.alignment, &unit.code, &unit.relocs)
-            .map_err(|e| format!("in '{}': {e}", unit.name))?;
+impl Defined {
+    /// Puts `unit`'s code and relocations in `module` and keeps what the rest needs.
+    fn define(&mut self, module: &mut ObjectModule, unit: Compiled) -> R<()> {
+        stages::time(Stage::Emit, || {
+            module
+                .define_function_bytes(unit.id, unit.alignment, &unit.code, &unit.relocs)
+                .map_err(|e| format!("in '{}': {e}", unit.name))
+        })?;
 
         if let Some(d) = unit.debug {
-            debug.push((unit.id, d));
+            self.debug.push((unit.id, d));
         }
 
         if let Some(u) = unit.unwind {
-            unwind.push((unit.id, unit.code.len() as u32, u));
+            self.unwind.push((unit.id, unit.code.len() as u32, u));
         }
+
+        Ok(())
     }
+}
+
+/// Writes the object file at `path`: the data, unwind tables, debug information and exports of
+/// the functions `defined` already put in `module`. ELF and COFF go to the file as they are
+/// laid out; Mach-O is written the same way, then its debug sections are patched in the file.
+fn object(
+    program: &mut Program,
+    shared: &Place,
+    isa: &dyn cranelift_codegen::isa::TargetIsa,
+    mut module: ObjectModule,
+    defined: Defined,
+    options: &Options,
+    path: &Path,
+) -> R<()> {
+    let (target, symbols) = (shared.target, shared.symbols);
+    let Defined {
+        debug,
+        unwind,
+    } = defined;
 
     symbols.define_data(&mut module, program, target.is_apple())?;
+    program.release_globals();
+    let program = &*program;
     let mut product = module.finish();
     let frames: Vec<_> = unwind
         .into_iter()
@@ -325,20 +368,23 @@ fn object(
         format!("could not write `{}`: {reason}", path.display()).into()
     };
 
-    if product.object.format() == object::BinaryFormat::MachO {
-        let mut bytes = product.emit().map_err(|e| failed(&e))?;
-
-        debuginfo::patch_macho(&mut bytes, &patches, &shared.layout)?;
-
-        return std::fs::write(path, bytes).map_err(|e| failed(&jaic::io_reason(&e)));
-    }
-
     let file = std::fs::File::create(path).map_err(|e| failed(&jaic::io_reason(&e)))?;
 
     product
         .object
         .write_stream(std::io::BufWriter::new(file))
-        .map_err(|e| failed(&e))
+        .map_err(|e| failed(&e))?;
+
+    // Mach-O addresses are patched once the file is laid out.
+    let macho = product.object.format() == object::BinaryFormat::MachO;
+
+    drop(product);
+
+    if macho {
+        debuginfo::patch_macho(path, &patches, &shared.layout)?;
+    }
+
+    Ok(())
 }
 
 /// The `.drectve` section that puts each `#program_export` procedure in a DLL's export table
@@ -522,6 +568,15 @@ pub fn capabilities(arch: jaic::abi::Arch) -> jaic::ir::Capabilities {
     }
 }
 
+/// What a function's debug information is made of besides the code: its index in the program,
+/// the line of its first statement, its source positions and where its variables live.
+type DebugInput = (
+    usize,
+    Option<u32>,
+    Vec<debuginfo::SrcLoc>,
+    Vec<Option<debuginfo::Home>>,
+);
+
 /// What every function's lowering reads; shared by the worker threads.
 pub(crate) struct Shared<'a> {
     pub(crate) program: &'a Program,
@@ -536,6 +591,14 @@ pub(crate) struct Shared<'a> {
     /// (a C-variadic call's signature includes its extra arguments' classes).
     pub(crate) call_site_sigs:
         std::sync::Mutex<jaic::fxhash::HashMap<jaic::ir::Sig, std::sync::Arc<abi::Lowered>>>,
+}
+
+/// What writing the object reads once the functions are compiled.
+struct Place<'a> {
+    target: jaic::target::Target,
+    arch: jaic::abi::Arch,
+    layout: jaic::layout::DataLayout,
+    symbols: &'a Symbols,
 }
 
 /// One function's machine code, ready to be placed in the object.
@@ -553,8 +616,9 @@ struct Compiled {
 /// balance.
 const INSTS_PER_TASK: usize = 2_000;
 
-/// Lower and compile every function with a body, in parallel; results in program order.
-fn compile_all(shared: &Shared) -> R<Vec<Compiled>> {
+/// Lower and compile every function with a body, in parallel; `sink` takes each result on this
+/// thread in task order, as soon as it and those before it are done.
+fn compile_all(shared: &Shared, mut sink: impl FnMut(Compiled) -> R<()>) -> R<()> {
     let size = |f: &jaic::ir::Func| f.blocks.iter().map(|b| b.insts.len() + 1).sum::<usize>();
     // Largest first, in tasks of about `INSTS_PER_TASK` instructions: the pool starts the big
     // functions early and the small ones even out the end.
@@ -584,7 +648,7 @@ fn compile_all(shared: &Shared) -> R<Vec<Compiled>> {
         tasks.push(&funcs[start..]);
     }
 
-    let results = jaic::pool::units(
+    jaic::pool::units_in_order(
         tasks.len(),
         |task| {
             let mut out = Vec::with_capacity(tasks[task].len());
@@ -597,15 +661,14 @@ fn compile_all(shared: &Shared) -> R<Vec<Compiled>> {
 
             Ok::<_, Error>(out)
         },
-        || {},
-    );
-    let mut all = Vec::with_capacity(funcs.len());
+        |result| {
+            for unit in result? {
+                sink(unit)?;
+            }
 
-    for result in results {
-        all.extend(result?);
-    }
-
-    Ok(all)
+            Ok(())
+        },
+    )
 }
 
 fn compile_one(
@@ -632,9 +695,12 @@ fn compile_one(
     })
     .map_err(|e| e.at(|| format!("in '{name}'")))?;
 
-    let debug = shared
-        .debug_info
-        .then_some((index, lowered.locs, lowered.homes));
+    let debug = shared.debug_info.then_some((
+        index,
+        debuginfo::first_line(func),
+        lowered.locs,
+        lowered.homes,
+    ));
     let instructions = ctx.func.dfg.num_insts();
     let compiled = stages::time(Stage::Emit, || finish(shared, id, name.clone(), ctx, debug));
 
@@ -652,7 +718,7 @@ fn finish(
     id: FuncId,
     name: String,
     ctx: &mut cranelift_codegen::Context,
-    debug: Option<(usize, Vec<debuginfo::SrcLoc>, Vec<Option<debuginfo::Home>>)>,
+    debug: Option<DebugInput>,
 ) -> R<Compiled> {
     ctx.compile(shared.isa, &mut ControlPlane::default())
         .map_err(|e| format!("in '{name}': Cranelift failed: {:?}", e.inner))?;
@@ -665,8 +731,8 @@ fn finish(
         .iter()
         .map(|r| ModuleReloc::from_mach_reloc(r, &ctx.func, id))
         .collect();
-    let debug = debug.map(|(index, locs, homes)| {
-        debuginfo::func_debug(index, name.clone(), locs, &homes, compiled)
+    let debug = debug.map(|(index, first_line, locs, homes)| {
+        debuginfo::func_debug(index, name.clone(), first_line, locs, &homes, compiled)
     });
 
     let unwind = if shared.isa.flags().unwind_info() {

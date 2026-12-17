@@ -272,7 +272,7 @@ Native libraries are searched in `<stdlib>/../target/native-libs/<os>-<cpu>`, th
 Missing inputs that can be built are prepared once before the run:
 
 - the fixture data and the machine fixture;
-- the conformance data the Time, Csv, Unicode_Text, Archive and Gltf (validator) tests read;
+- the conformance data the Time, Csv, Json, Unicode_Text, Archive and Gltf (validator) tests read ([test data](../maintainers/tools/test-data.md));
 - the expected values of the Pack, Linear, Geometry, Noise, Spatial, Tls host name, SIMD and Basic word boundary tests and the program of the Math numeric test, which the tests read as they compile, so they are made before the programs are built (`tools/pack_conformance/generate.py`, `tools/stdlib_conformance/`, `tools/numerics/expected.py`);
 - the Debug helper.
 

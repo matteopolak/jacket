@@ -277,7 +277,7 @@ a_tree_stays_sound_and_exact_through_random_edits :: (ops: Ops) {
     bvh: Bvh(3, float32, int);
     model: Model(3, float32);
 
-    defer deinit(*bvh);
+    defer free(*bvh);
 
     for i: 0..ops.count - 1 {
         failure := apply(*bvh, *model, ops.kind[i], ops.handle[i], ops.box[i]);
@@ -315,7 +315,7 @@ a_tree_ray_cast_and_frustum_query_stay_exact_through_random_edits :: (ops: Ops) 
     bvh: Bvh(3, float32, int);
     model: Model(3, float32);
 
-    defer deinit(*bvh);
+    defer free(*bvh);
 
     for i: 0..ops.count - 1 {
         failure := apply(*bvh, *model, ops.kind[i], ops.handle[i], ops.box[i]);
@@ -349,7 +349,7 @@ a_two_dimensional_tree_stays_sound_and_exact_through_random_edits :: (ops: Ops2)
     bvh: Bvh(2, float32, int);
     model: Model(2, float32);
 
-    defer deinit(*bvh);
+    defer free(*bvh);
 
     for i: 0..ops.count - 1 {
         failure := apply(*bvh, *model, ops.kind[i], ops.handle[i], ops.box[i]);
@@ -395,7 +395,7 @@ a_tree_built_first_then_edited_matches_a_scan :: (ops: Ops) {
     }
 
     build(*bvh, array_view(start, 0, count));
-    defer deinit(*bvh);
+    defer free(*bvh);
     expect(validate(*bvh) == "", "after build");
 
     for i: 0..ops.count - 1 {
@@ -448,7 +448,7 @@ inserting_items_in_sorted_order_keeps_the_tree_shallow :: () {
 
         bvh: Bvh(3, float32, int);
 
-        defer deinit(*bvh);
+        defer free(*bvh);
 
         for items expect(insert(*bvh, it.handle, it.box), "insert");
 
@@ -474,7 +474,7 @@ deleting_every_item_empties_the_tree_and_it_can_be_filled_again :: () {
 
     bvh: Bvh(3, float32, int);
 
-    defer deinit(*bvh);
+    defer free(*bvh);
 
     for items insert(*bvh, it.handle, it.box);
 
@@ -509,7 +509,7 @@ moving_every_item_many_times_keeps_the_cost_near_a_fresh_tree :: () {
     count := 400;
     bvh: Bvh(3, float32, int);
 
-    defer deinit(*bvh);
+    defer free(*bvh);
 
     boxes: [..] Aabb3;
 
@@ -537,7 +537,7 @@ moving_every_item_many_times_keeps_the_cost_near_a_fresh_tree :: () {
 
     fresh: Bvh(3, float32, int);
 
-    defer deinit(*fresh);
+    defer free(*fresh);
 
     items: [..] Bvh_Item(3, float32, int);
 
@@ -557,7 +557,7 @@ moving_every_item_many_times_keeps_the_cost_near_a_fresh_tree :: () {
 duplicate_and_missing_handles_are_refused :: () {
     bvh: Bvh(2, float32, int);
 
-    defer deinit(*bvh);
+    defer free(*bvh);
     expect(!delete(*bvh, 1), "delete from a tree that was never built");
     expect(!move(*bvh, 1, Aabb2.{ Vec2.ZERO, Vec2.ONE }), "move in a tree that was never built");
     expect(insert(*bvh, 1, Aabb2.{ Vec2.ZERO, Vec2.ONE }), "insert");
@@ -568,7 +568,7 @@ duplicate_and_missing_handles_are_refused :: () {
 an_empty_box_can_be_inserted_and_is_never_found :: () {
     bvh: Bvh(2, float32, int);
 
-    defer deinit(*bvh);
+    defer free(*bvh);
     insert(*bvh, 1, Aabb2.{ Vec2.ZERO, Vec2.ONE });
     insert(*bvh, 2, Aabb2.{});
     insert(*bvh, 3, Aabb2.{ Vec2.{ 2, 2 }, Vec2.{ 3, 3 } });
@@ -589,7 +589,7 @@ an_empty_box_can_be_inserted_and_is_never_found :: () {
 a_tree_of_float64_boxes_is_edited_like_one_of_float32 :: () {
     bvh: Bvh(3, float64, string);
 
-    defer deinit(*bvh);
+    defer free(*bvh);
     expect(insert(*bvh, "a", DAabb3.{ DVec3.ZERO, DVec3.ONE }), "insert a");
     expect(insert(*bvh, "b", DAabb3.{ DVec3.{ 5, 0, 0 }, DVec3.{ 6, 1, 1 } }), "insert b");
     expect(move(*bvh, "a", DAabb3.{ DVec3.{ 9, 0, 0 }, DVec3.{ 10, 1, 1 } }), "move a");

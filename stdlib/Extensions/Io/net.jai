@@ -1251,14 +1251,6 @@ join_bytes :: (high: u8, low: u8) -> u16 {
     return value | low;
 }
 
-hex_value :: (c: u8) -> s64 {
-    if c >= #char "0" && c <= #char "9" return c - #char "0";
-    if c >= #char "a" && c <= #char "f" return c - #char "a" + 10;
-    if c >= #char "A" && c <= #char "F" return c - #char "A" + 10;
-
-    return -1;
-}
-
 parse_ipv6 :: (text: string, bytes: *[16] u8) -> bool {
     values: [8] u16;
     count := 0;
@@ -1306,7 +1298,7 @@ parse_ipv6 :: (text: string, bytes: *[16] u8) -> bool {
         value := 0;
 
         for token {
-            digit := hex_value(it);
+            digit := Text.hex_digit(it);
             if digit < 0 return false;
 
             value = value * 16 + digit;

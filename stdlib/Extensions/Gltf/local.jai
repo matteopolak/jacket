@@ -23,8 +23,8 @@
                     return "", false;
                 }
 
-                high := hex_digit(uri[i + 1]);
-                low := hex_digit(uri[i + 2]);
+                high := Text.hex_digit(uri[i + 1]);
+                low := Text.hex_digit(uri[i + 2]);
 
                 if high < 0 || low < 0 {
                     free_buffers(*decoded);
@@ -154,13 +154,6 @@
 
     #if OS != .WINDOWS {
         Posix_Api_Files :: #import "internal/bindings/posix/files";
-    }
-
-    hex_digit :: (c: u8) -> s64 {
-        if c >= #char "0" && c <= #char "9" return c - #char "0";
-        if c >= #char "a" && c <= #char "f" return c - #char "a" + 10;
-        if c >= #char "A" && c <= #char "F" return c - #char "A" + 10;
-        return -1;
     }
 
     #if OS == .WINDOWS {

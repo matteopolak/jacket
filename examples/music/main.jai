@@ -1,7 +1,7 @@
 #import "Basic";
 #import "File";
 #import "Thread";
-Audio :: #import "Extensions/Audio_Stream";
+Audio :: #import "Extensions/Audio";
 #import,dir "player";
 Args :: #import "Extensions/Args";
 #load "playback.jai";
@@ -33,10 +33,12 @@ main :: () {
     cli, _ := Args.parse(Cli, HELP);
     if cli.generate {
         if !make_directory_if_it_does_not_exist(cli.folder, recursive = true) exit(1);
+
         tags := string.["INAM", "Sine sweep", "IART", "Sweep Artist", "IPRD", "Generated Demos", "IGNR", "Test tone", "ICRD", "2024", "ITRK", "1"];
 
         if !write_sweep(tprint("%/sweep.wav", cli.folder), info = tags) exit(1);
         if !write_entire_file(tprint("%/sweep.lrc", cli.folder), "[00:00.00]A generated sine sweep\n[00:00.50]Rising pitch\n") exit(1);
+
         return;
     }
 

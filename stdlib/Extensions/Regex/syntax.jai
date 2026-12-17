@@ -306,12 +306,6 @@ is_hex :: (c: u8) -> bool {
     return is_digit(c) || (c >= #char "a" && c <= #char "f") || (c >= #char "A" && c <= #char "F");
 }
 
-hex_value :: (c: u8) -> u32 {
-    if is_digit(c) return cast(u32) (c - #char "0");
-    if c >= #char "a" return cast(u32) (c - #char "a" + 10);
-    return cast(u32) (c - #char "A" + 10);
-}
-
 is_ascii_letter :: (c: u8) -> bool {
     return (c >= #char "a" && c <= #char "z") || (c >= #char "A" && c <= #char "Z");
 }
@@ -587,7 +581,7 @@ parse_char_escape :: (p: *Parser) -> value: u32, is_byte: bool, ok: bool {
                     return 0, false, false;
                 }
 
-                value = value * 16 + hex_value(peek(p));
+                value = value * 16 + cast(u32) Text.hex_digit(peek(p));
                 count += 1;
                 p.pos += 1;
             }
@@ -605,7 +599,7 @@ parse_char_escape :: (p: *Parser) -> value: u32, is_byte: bool, ok: bool {
                     return 0, false, false;
                 }
 
-                value = value * 16 + hex_value(peek(p));
+                value = value * 16 + cast(u32) Text.hex_digit(peek(p));
                 p.pos += 1;
             }
         }
@@ -1109,7 +1103,7 @@ decode_utf8 :: (s: string, index: int) -> u32, int {
     first := cast(u32) s[index];
     if first < 0x80 return first, 1;
 
-    code, size := Utf8.decode(s, index);
+    code, size := Text.decode(s, index);
     if size == 0 return first, 1;
 
     return code, size;
@@ -1126,5 +1120,5 @@ utf8_encode_string :: (c: u32) -> string {
 }
 
 utf8_encode :: (c: u32, out: *[4] u8) -> int {
-    return Utf8.encode(c, cast(*u8) out);
+    return Text.encode(c, cast(*u8) out);
 }

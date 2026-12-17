@@ -69,6 +69,7 @@
 
 #scope_module
 #import "Basic";
+Text :: #import "Extensions/Text";
 #load "ownership.jai";
 Json :: #import "Extensions/Json";
 #load "stacks.jai";

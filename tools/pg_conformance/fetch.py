@@ -19,17 +19,13 @@ from pathlib import Path
 
 
 from repo_output import shared_output_dir
-from toolkit.download import pinned
+from toolkit.test_data import archive, entries
 
-# Major version: (release, SHA-256 of postgresql-<release>.tar.bz2). The digests are the ones
-# published next to each tarball on ftp.postgresql.org.
+# Major version: (release, entry name) of each `postgresql-<major>` entry of tools/test-data.toml.
 VERSIONS = {
-    "15": ("15.19", "e1a64a87a46b825b88c082e4518161a47aab53c45694964f8ba1df28f7859f89"),
-    "16": ("16.15", "c1575341fa7bd40f5274ea465b34390f4dc64cdd0770af327005caaeb9f6b7ed"),
-    "17": ("17.11", "dd27f2b3c59e73ed14aa3324901242bf69a032a6347805f274e6260322d42979"),
-    "18": ("18.6", "555610c24d53e4316da5b7d3fc25c279d96856d5e0e23ee308c328c5fa881d9f"),
-    # The next major's newest pre-release, for the workflow's allowed-to-fail beta job.
-    "19": ("19rc1", "af105fc8e960fc836a09fc2cd7f582b49fd17675d9d36631abe3a565bfd7d701"),
+    name.removeprefix("postgresql-"): (entry.get("version"), name)
+    for name, entry in entries().items()
+    if name.startswith("postgresql-")
 }
 
 def major_of(version: str) -> str:
@@ -59,7 +55,7 @@ def source_dir(major: str) -> Path:
 
 
 def fetch(major: str) -> Path:
-    release, digest = VERSIONS[major]
+    release, entry = VERSIONS[major]
     target = source_dir(major)
     stamp = target / ".complete"
     # The stamp names the release and the parts unpacked, so adding a suite unpacks again.
@@ -67,15 +63,14 @@ def fetch(major: str) -> Path:
     if stamp.exists() and stamp.read_text() == contents:
         return target
 
-    name = f"postgresql-{release}.tar.bz2"
-    archive = pinned(f"https://ftp.postgresql.org/pub/source/v{release}/{name}", digest, f"postgres/{name}")
+    packed = archive(entry)
     prefix = f"postgresql-{release}/"
 
     if target.exists():
         shutil.rmtree(target)
     target.mkdir(parents=True)
 
-    with tarfile.open(archive, "r:bz2") as tar:
+    with tarfile.open(packed, "r:bz2") as tar:
         members = []
         for member in tar.getmembers():
             if not member.name.startswith(prefix):

@@ -1,14 +1,9 @@
 {
   "schema": 2,
-  "bmp": {"url": "https://entropymine.com/jason/bmpsuite/releases/bmpsuite-2.8.zip", "sha256": "f1b1f18c4f310b76bf317378e64f25b84f875a3d0976fab33ff10befdb35d13f"},
   "sets": [
     {
       "name": "pngsuite",
-      "repository": "https://github.com/lunapaint/pngsuite",
-      "revision": "8cd768dd0d0063195174d0d01cacbd5a7d1e5605",
-      "original_url": "http://www.schaik.com/pngsuite/PngSuite-2017jul19.tgz",
-      "original_sha256": "0294b244c95a8342c01b00010cf34abdcabc7c6a34fd0fe1bd963917537bfdc8",
-      "archive_sha256": "4e4cf829b95c85e419197767aed363066dcc5e6361a487524bed08f611fddf11",
+      "source": "image-pngsuite",
       "files": {
         "LICENSE": "71e1f5bf865131b5d9996e76a78372146283e5089e50f900ae927a6458b62101",
         "PngSuite.README": "a2853f2be68e460dcb9992819125b74503a01383e79f79a04b971ffa9d248544",
@@ -192,8 +187,7 @@
     },
     {
       "name": "codec-corpus",
-      "repository": "https://github.com/imazen/codec-corpus",
-      "revision": "ac980c295cb62c925d03d47990925d49c36eef18",
+      "source": "image-codec-corpus",
       "files": {
         "LICENSE": "0d17e983bcedcd7d8a089fe128d95011ee40d06a82fa1526c22e90c7c573c13a",
         "pnm-conformance/README.md": "84df000dc9c11b0d9e63ffeadb07495454f65709b9a0533d0c3882dbb92f081b",
@@ -253,8 +247,7 @@
     },
     {
       "name": "pillow-ico",
-      "repository": "https://github.com/python-pillow/Pillow",
-      "revision": "86b3eab2840ccba1c74b804bdcc5c09cfbd8b48d",
+      "source": "image-pillow",
       "files": {
         "LICENSE": "15181e7363dca9aed78b79bebebc7fde7f1814b8bd311ea3b87ae8ccadfc185b",
         "Tests/images/black_and_white.ico": "ba58a9d772246884ed6843c5058de986f417ea7f80f391a151fafc07a879c86d",
@@ -272,8 +265,7 @@
     },
     {
       "name": "qoi-reference",
-      "repository": "https://github.com/phoboslab/qoi",
-      "revision": "ffb2d2cb74a1de60819b21b939f7209aa53e91c1",
+      "source": "image-qoi",
       "files": {
         "LICENSE": "0caf25d92ae0e7e12107e144a86782ccaad37ddaa3ee51e86e193c7db9ed1487",
         "README.md": "69530d6c634c6bef6f8b774dfabe2e0fc4dc99e6cc6c6f902ba4acbd536c5bd8",

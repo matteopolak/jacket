@@ -313,8 +313,8 @@ parse_uuid :: (text: string) -> Sql_Uuid, bool {
 
         if count == 16 || i + 1 >= text.count return .{}, false;
 
-        high := hex_value(text[i]);
-        low := hex_value(text[i + 1]);
+        high := Text.hex_digit(text[i]);
+        low := Text.hex_digit(text[i + 1]);
 
         if high < 0 || low < 0 return .{}, false;
 
@@ -482,13 +482,6 @@ days_in_month :: (year: s64, month: s64) -> s64 {
     leap := year % YEARS_PER_LEAP_DAY == 0 && (year % YEARS_PER_CENTURY != 0 || year % YEARS_PER_ERA == 0);
 
     return DAYS_IN_MONTH[month - 1] + ifx month == 2 && leap then 1 else 0;
-}
-
-hex_value :: (c: u8) -> s64 {
-    if c >= #char "0" && c <= #char "9" return c - #char "0";
-    if c >= #char "a" && c <= #char "f" return c - #char "a" + 10;
-    if c >= #char "A" && c <= #char "F" return c - #char "A" + 10;
-    return -1;
 }
 
 #scope_module

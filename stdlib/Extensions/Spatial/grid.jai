@@ -5,14 +5,14 @@
 // Makes the grid empty, with square cells of side `cell_size`, which allocates through `allocator`
 // from now on (`context.allocator` by default). Pick a cell about the size of a typical item; much
 // smaller cells make big items cost many cells, much larger ones make a query test many items. Call
-// [deinit] to free it. Calling `init` on a grid that holds items leaks them: [deinit] it first.
+// [free] to free it. Calling `init` on a grid that holds items leaks them: [free] it first.
 //
 // ```jai
 // #import "Extensions/Geometry";
 // #import "Extensions/Linear";
 // grid: Grid(3, float32, int);
 // init(*grid, 4);
-// defer deinit(*grid);
+// defer free(*grid);
 // assert(grid.count == 0 && grid.cell_size == 4);
 // ```
 init :: (grid: *$G/Grid, cell_size: G.T, allocator: Allocator = context.allocator) {
@@ -30,10 +30,10 @@ init :: (grid: *$G/Grid, cell_size: G.T, allocator: Allocator = context.allocato
 // grid: Grid(2, float32, int);
 // init(*grid, 1);
 // insert(*grid, 7, Aabb2.{ min = Vec2.ZERO, max = Vec2.ONE });
-// deinit(*grid);
+// free(*grid);
 // assert(grid.count == 0);
 // ```
-deinit :: (grid: *$G/Grid) {
+free :: (grid: *$G/Grid) {
     push_allocator(grid.allocator);
 
     for *bucket: grid.cells array_reset(bucket);
@@ -51,7 +51,7 @@ deinit :: (grid: *$G/Grid) {
 // #import "Extensions/Linear";
 // grid: Grid(2, float32, int);
 // init(*grid, 1);
-// defer deinit(*grid);
+// defer free(*grid);
 // insert(*grid, 1, Aabb2.{ min = Vec2.ZERO, max = Vec2.ONE });
 // clear(*grid);
 // assert(grid.count == 0 && !contains(*grid, 1));
@@ -78,7 +78,7 @@ clear :: (grid: *$G/Grid) {
 // #import "Extensions/Linear";
 // grid: Grid(3, float32, int);
 // init(*grid, 4);
-// defer deinit(*grid);
+// defer free(*grid);
 // box := Aabb3.{ min = Vec3.ZERO, max = Vec3.ONE };
 // assert(insert(*grid, 42, box));
 // assert(!insert(*grid, 42, box));
@@ -111,7 +111,7 @@ insert :: (grid: *$G/Grid, handle: G.Handle, box: Aabb(G.N, G.T)) -> bool {
 // #import "Extensions/Linear";
 // grid: Grid(3, float32, int);
 // init(*grid, 4);
-// defer deinit(*grid);
+// defer free(*grid);
 // insert(*grid, 1, Aabb3.{ min = Vec3.ZERO, max = Vec3.ONE });
 // assert(delete(*grid, 1) && !delete(*grid, 1) && grid.count == 0);
 // ```
@@ -146,7 +146,7 @@ delete :: (grid: *$G/Grid, handle: G.Handle) -> bool {
 // #import "Extensions/Linear";
 // grid: Grid(3, float32, int);
 // init(*grid, 4);
-// defer deinit(*grid);
+// defer free(*grid);
 // insert(*grid, 1, Aabb3.{ min = Vec3.ZERO, max = Vec3.ONE });
 // assert(move(*grid, 1, Aabb3.{ min = Vec3.{ 50, 0, 0 }, max = Vec3.{ 51, 1, 1 } }));
 // found: [..] int;
@@ -184,7 +184,7 @@ move :: (grid: *$G/Grid, handle: G.Handle, box: Aabb(G.N, G.T)) -> bool {
 // #import "Extensions/Linear";
 // grid: Grid(2, float32, int);
 // init(*grid, 1);
-// defer deinit(*grid);
+// defer free(*grid);
 // insert(*grid, 5, Aabb2.{ min = Vec2.ZERO, max = Vec2.ONE });
 // assert(contains(*grid, 5) && !contains(*grid, 6));
 // ```
@@ -199,7 +199,7 @@ contains :: (grid: *$G/Grid, handle: G.Handle) -> bool {
 // #import "Extensions/Linear";
 // grid: Grid(2, float32, int);
 // init(*grid, 1);
-// defer deinit(*grid);
+// defer free(*grid);
 // box := Aabb2.{ min = Vec2.ZERO, max = Vec2.ONE };
 // insert(*grid, 5, box);
 // found, ok := box_of(*grid, 5);
@@ -223,7 +223,7 @@ box_of :: (grid: *$G/Grid, handle: G.Handle) -> Aabb(G.N, G.T), bool {
 // #import "Extensions/Linear";
 // grid: Grid(2, float32, string);
 // init(*grid, 10);
-// defer deinit(*grid);
+// defer free(*grid);
 // insert(*grid, "tree", Aabb2.{ min = Vec2.{ 0, 0 }, max = Vec2.{ 2, 5 } });
 // insert(*grid, "rock", Aabb2.{ min = Vec2.{ 30, 0 }, max = Vec2.{ 32, 2 } });
 // found: [..] string;
@@ -272,7 +272,7 @@ query :: (grid: *$G/Grid, shape: $S, results: *[..] G.Handle) {
 // #import "Extensions/Linear";
 // grid: Grid(3, float32, int);
 // init(*grid, 5);
-// defer deinit(*grid);
+// defer free(*grid);
 // insert(*grid, 1, Aabb3.{ min = Vec3.{ 3, 0, 0 }, max = Vec3.{ 4, 1, 1 } });
 // insert(*grid, 2, Aabb3.{ min = Vec3.{ 9, 0, 0 }, max = Vec3.{ 10, 1, 1 } });
 // found: [..] int;

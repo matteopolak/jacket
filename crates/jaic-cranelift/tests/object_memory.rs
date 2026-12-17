@@ -61,8 +61,9 @@ static ALLOCATOR: Tracking = Tracking;
 
 const MIB: usize = 1 << 20;
 
-#[test]
-fn an_elf_object_is_not_built_in_memory_a_second_time() {
+/// The most live bytes writing an object for `target` holds beyond what the program already
+/// held, and the size of the object file. The object has 4 MiB of string data.
+fn write_peak(target: &str, debug_info: bool) -> (usize, usize) {
     // 64 strings of 64 KiB: the object holds 4 MiB of data, and no single global is big enough
     // for copying it to stand out.
     let mut source = String::new();
@@ -95,20 +96,40 @@ fn an_elf_object_is_not_built_in_memory_a_second_time() {
     let dir = TempDir::new("cranelift-object-memory");
     let path = dir.join("main.o");
     let options = jaic_native::Options {
-        target: Some("x86_64-unknown-linux-gnu".parse().unwrap()),
+        target: Some(target.parse().unwrap()),
+        debug_info,
         ..Default::default()
     };
     let before = LIVE.load(Relaxed);
 
     PEAK.store(before, Relaxed);
-    jaic_cranelift::emit_objects(&c.out.program, &options, &path).unwrap();
+    jaic_cranelift::emit_objects(&mut c.out.program, &options, &path).unwrap();
 
     let peak = PEAK.load(Relaxed) - before;
     let written = std::fs::metadata(&path).unwrap().len() as usize;
 
     assert!(written > 4 * MIB, "the object is {written} bytes");
+    (peak, written)
+}
+
+#[test]
+fn an_elf_object_is_not_built_in_memory_a_second_time() {
+    let (peak, written) = write_peak("x86_64-unknown-linux-gnu", false);
+
     // The strings are in the object's section, whose buffer has grown to twice their size. The
     // whole file in memory as well would add the object's size again.
+    assert!(
+        peak < written * 5 / 2,
+        "writing a {written} byte object held {peak} bytes at once"
+    );
+}
+
+/// A Mach-O object with debug information is written to the file like an ELF one and its debug
+/// sections patched there, so the peak is again the object being built, not that and the file.
+#[test]
+fn a_macho_object_is_not_built_in_memory_a_second_time() {
+    let (peak, written) = write_peak("x86_64-apple-darwin", true);
+
     assert!(
         peak < written * 5 / 2,
         "writing a {written} byte object held {peak} bytes at once"

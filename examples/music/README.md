@@ -18,7 +18,7 @@ The selected track shows its title, and below it a line of the artist, album, da
 
 ## How it works
 
-`player/` owns library scanning, queue transitions, the LRC parser, a linear resampler and test fixture synthesis. `Extensions/Audio_Stream` owns bounded decoding: Vorbis uses `stb_vorbis`' file API, WAV headers go through `Wav_File`, PCM uses a 4096-frame cache and IMA uses one compressed block plus its decoded samples. Playback never reads or decodes an entire recording into memory. WAV PCM 8/16/24/32-bit integer samples convert to signed 16-bit; IMA/DVI is the ADPCM format `Wav_File` supports. Channels beyond stereo and float WAV are rejected.
+`player/` owns library scanning, queue transitions, the LRC parser, a linear resampler and test fixture synthesis. `Extensions/Audio` owns bounded decoding: Vorbis uses `stb_vorbis`' file API, WAV headers go through `Wav_File`, PCM uses a 4096-frame cache and IMA uses one compressed block plus its decoded samples. Playback never reads or decodes an entire recording into memory. WAV PCM 8/16/24/32-bit integer samples convert to signed 16-bit; IMA/DVI is the ADPCM format `Wav_File` supports. Channels beyond stereo and float WAV are rejected.
 
 `playback.jai` converts to 44.1 kHz stereo with a continuous fractional source cursor. The mixer is the producer of an `Audio_Output`, which keeps a fifth of a second ready and no more than 50 ms in the device. A timer (`after`) re-arms itself every 10 ms and pumps it. Pause stops the device and seek drops everything queued, so both are heard at once; a volume change is heard after the fifth of a second already buffered. Disk stalls can underrun. The device path has only been exercised against SDL's dummy driver in the module tests.
 

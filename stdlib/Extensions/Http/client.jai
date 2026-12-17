@@ -302,6 +302,7 @@ Client_Error_Kind :: enum u8 {
     TOO_LARGE; // the body is longer than the request's `max_response_size`
     STATUS; // `error_for_status`: the response was not 2xx
     INVALID_METHOD; // the request's method is `.OTHER`, which has no spelling to put on the wire
+    FILE; // `download`: the body arrived but could not be written to the file
 }
 
 // What the client returns when something went wrong. A handler's `Http_Error` is about answering
@@ -746,6 +747,66 @@ get_json :: (url: string, $T: Type, client: *Client = null) -> T, Client_Error {
     if failure.kind != .NONE return .{}, failure;
 
     return read_json(*response, T);
+}
+
+// Saves the body of a `GET` to the file `path`, replacing it, in one call. A status outside 2xx is a `.STATUS` error and
+// writes nothing, a body longer than `max_size` bytes is `.TOO_LARGE`, and a file that cannot be written is `.FILE`.
+// Redirects are followed. The body is held in memory until it is written, so `max_size` is also the most memory the call
+// takes. `client` is the client to go through; null makes a default one.
+//
+// ```jai,skip_on(wasm)
+// Files :: #import "Extensions/File";
+//
+// hello :: () -> string {
+//     return "hello";
+// }
+//
+// main :: () {
+//     app: App;
+//     defer free(*app);
+//
+//     get(*app, "/hello", hello);
+//
+//     folder := Files.make_temp_dir("jai-doc-download-");
+//     defer Files.remove_temp_dir(*folder);
+//
+//     path := Files.join(folder.path, "hello.txt");
+//     error := download("/hello", path, test_client(*app));
+//     assert(error.kind == .NONE);
+//
+//     text, _ := Files.read_text(path);
+//     defer free(text);
+//     assert(text == "hello");
+// }
+// ```
+download :: (url: string, path: string, client: *Client = null, max_size := 1 << 30) -> Client_Error {
+    fresh: Client;
+
+    defer free(*fresh);
+
+    if !client client = *fresh;
+
+    response, error := send(client, .{ url = url, max_response_size = max_size });
+
+    if error.kind != .NONE return error;
+
+    defer close(*response);
+
+    failure := error_for_status(*response);
+
+    if failure.kind != .NONE return failure;
+
+    bytes, read_error := read_bytes(*response);
+
+    if read_error.kind != .NONE return read_error;
+
+    defer free(bytes.data);
+
+    written := Files.write_all(path, bytes);
+
+    if Files.failed(written) return client_error(.FILE, .NONE, tprint("cannot write the download: %", Files.describe(written)));
+
+    return .{};
 }
 
 // `HEAD`: the headers a `GET` would get, and no body. The response is returned as `get` does.

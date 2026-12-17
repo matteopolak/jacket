@@ -89,9 +89,11 @@
 #import "Basic";
 #import "String";
 #import "Extensions/SIMD";
+Text :: #import "Extensions/Text";
 
 #if OS != .WASM {
     Io :: #import "Extensions/Io";
+    Files :: #import "Extensions/File";
     Tls :: #import "Extensions/Tls";
     #import "Extensions/Json";
     #import "Compiler";

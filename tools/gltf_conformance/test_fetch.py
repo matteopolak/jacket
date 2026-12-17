@@ -43,7 +43,7 @@ class FetchTests(unittest.TestCase):
             archive(tarball, [wanted, "test/base/data/top.glb", "src/other.txt"])
 
             with mock.patch.object(fetch_module, "output_dir", lambda *parts: output_folder(scratch / "out").joinpath(*parts)), \
-                    mock.patch.object(fetch_module, "pinned", lambda *args, **kwargs: tarball):
+                    mock.patch.object(fetch_module, "archive", lambda *args, **kwargs: tarball):
                 root = fetch_module.fetch()
 
             staged = root / "validator"

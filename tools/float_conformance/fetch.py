@@ -25,29 +25,8 @@ from fractions import Fraction
 from pathlib import Path
 
 from repo_output import output_dir
-from toolkit.download import pinned
+from toolkit.test_data import repo_file, source
 
-COMMIT = "55d79b184b7d8fac2e143e89dc19b766ec4e54b8"
-BASE = f"https://raw.githubusercontent.com/nigeltao/parse-number-fxx-test-data/{COMMIT}"
-LICENSE = ("LICENSE", "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4")
-SMALL = {
-    "exhaustive-float16.txt": "6ac73ebcc2425ec1d82ac28483891919f7a3595261b0d89facea6b9c03c0f6c7",
-    "freetype-2-7.txt": "107ac506a0fb6af384b731019f83e184c27bd384364528ff18cd3720681eee66",
-    "google-wuffs.txt": "7d648e3fadd7d75707743c1f091f5e005596aaae44d79b3fd9a960fa79d64605",
-    "ibm-fpgen.txt": "a2bb29cfb648f9ebfe153fe03e3113ed682f7efed5950c56e167fc90fed1e835",
-    "lemire-fast-double-parser.txt": "2f3c6e0afa2bb6d641595dcbb095cfb10466ab871cca261f495524ac90f095a6",
-    "lemire-fast-float.txt": "f68aab81b870cffa4606d481f7b841e5dce567a44297fe55d9c79ea77e0fbe4b",
-    "more-test-cases.txt": "ea87ec4945712ecad563ba8f728c015d4ae68bed92ab128a8b440b0abf168148",
-    "tencent-rapidjson.txt": "227476db6faf338c0e62efbed51f79c1ddacc63e297fef1b284ea0e9648d3b7b",
-}
-LARGE = {
-    "google-double-conversion.txt": "734ac4ea2034818681b76e50623da8fd6a5d66799378cf696b5f110cade5d087",
-    "remyoudompheng-fptest-0.txt": "9eb7c06fd33084c8edee4c22b191752ecf9b51f3dcfe0bffa16a244aca9f2533",
-    "remyoudompheng-fptest-1.txt": "cd4e15a09424575287a5f6cd5479ec098109ace7402611c126b0cb9addcdae36",
-    "remyoudompheng-fptest-2.txt": "01cdab4298e0441de4ee6e52fa24dac765eaebaf74d8bb1ae4b8615f0c223a44",
-    "remyoudompheng-fptest-3.txt": "a1c3bd437ad173b426c725f6bd982b07f722cb2f7a525685c3b8a2fed439614c",
-    "ulfjack-ryu.txt": "5c54633e8301c6ba3e9b9b5c5f6f7e0884cd2311418f2da6f2f9864d274be86c",
-}
 # Exponent bits and mantissa bits of each width.
 FORMATS = {32: (8, 23), 64: (11, 52)}
 
@@ -136,13 +115,13 @@ def fetch(full: bool = False) -> Path:
     """Verify and copy the corpus files, and write `shortest.txt`."""
     target = output_dir("float-conformance")
     target.mkdir(parents=True, exist_ok=True)
-    wanted = {LICENSE[0]: LICENSE[1], **SMALL, **(LARGE if full else {})}
-    for name, digest in wanted.items():
+    entry = source("parse-number-fxx-test-data")
+    wanted = ["LICENSE", *entry.get("files"), *(entry.get("large_files") if full else [])]
+    for name in wanted:
         path = target / name
-        folder = "" if name == "LICENSE" else "data/"
-        source = pinned(f"{BASE}/{folder}{name}", digest, f"float-conformance/{COMMIT}/{name}", timeout=600)
-        if not path.exists() or path.stat().st_size != source.stat().st_size:
-            path.write_bytes(source.read_bytes())
+        data = repo_file("parse-number-fxx-test-data", name if name == "LICENSE" else f"data/{name}")
+        if not path.exists() or path.stat().st_size != len(data):
+            path.write_bytes(data)
     shortest_file = target / "shortest.txt"
     if not shortest_file.exists():
         shortest_file.write_text("".join(vectors()), encoding="ascii")

@@ -14,8 +14,9 @@ import shutil
 import subprocess
 import tarfile
 
-from toolkit.download import fetch
 from toolkit.hashing import sha256_bytes, sha256_file
+from toolkit.test_data import archive as test_archive
+from toolkit.test_data import source as pin_of
 
 HERE = Path(__file__).resolve().parent
 
@@ -47,23 +48,14 @@ def main():
     """Verify pinned bytes, build the shared reference API, and run all its configured tests."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, required=True)
-    parser.add_argument(
-        "--archive",
-        type=Path,
-        help="Optional local copy; its hash must match the manifest.",
-    )
     args = parser.parse_args()
     pin = json.loads((HERE / "manifest.json").read_text())["reference_build"]
+    pin["revision"] = pin_of("libjpeg-turbo").commit
     output = args.output.resolve()
     output.mkdir(parents=True, exist_ok=False)
     archive = output / "source.tar.gz"
-    if args.archive:
-        data = args.archive.read_bytes()
-    else:
-        data = fetch(pin["url"])
+    data = test_archive("libjpeg-turbo").read_bytes()
     actual = sha256_bytes(data)
-    if actual != pin["sha256"]:
-        raise ValueError("reference archive hash mismatch: " + actual)
     archive.write_bytes(data)
     source = extract_source(archive, output / "source")
     if (

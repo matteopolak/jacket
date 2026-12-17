@@ -313,6 +313,42 @@ pub struct TraceInfo {
 }
 
 impl Func {
+    /// Frees the stack slots, blocks and values, which only code generation reads. What debug
+    /// information, linking and exports read (name, signature, linkage, source file and
+    /// [`FuncDebug`]) stays; the function can no longer be run or compiled.
+    ///
+    /// ```
+    /// use jaic::ir::{Builder, Conv, Linkage, Sig};
+    ///
+    /// let sig = Sig {
+    ///     params: vec![],
+    ///     returns: vec![],
+    ///     conv: Conv::Jai,
+    ///     c_varargs: false,
+    ///     c_fixed: 0,
+    ///     c_abi: None,
+    /// };
+    /// let mut b = Builder::new("f".into(), sig);
+    /// let slot = b.slot(8, 8);
+    ///
+    /// b.slot_addr(slot);
+    /// b.ret(vec![]);
+    /// let mut func = b.finish();
+    ///
+    /// assert!(!func.blocks.is_empty() && !func.slots.is_empty());
+    /// func.release_body();
+    /// assert!(func.blocks.is_empty() && func.slots.is_empty());
+    /// assert_eq!(func.name, "f");
+    /// assert_eq!(func.linkage, Linkage::Internal);
+    /// ```
+    pub fn release_body(&mut self) {
+        self.slots = Vec::new();
+        self.blocks = Vec::new();
+        self.vals = Vec::new();
+        self.check_failures = Vec::new();
+        self.trusted = Vec::new();
+    }
+
     /// Returns parameter `i`, which is value `i`.
     pub fn param(&self, i: usize) -> Val {
         Val(i as u32)

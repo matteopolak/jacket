@@ -2,8 +2,8 @@
 
     PYTHONPATH=tools python3 tools/portable/image_conformance/fetch.py --output target/image-corpus
 
-`manifest.json` pins each source set by repository, revision and the SHA-256 of every file; the
-BMP Suite is one pinned zip. Files are cached by `toolkit.download` and verified before use.
+`manifest.json` names each source set's entry in `tools/test-data.toml` (repository and revision) and holds the SHA-256 of
+every file; the BMP Suite is one pinned zip there. Files are cached by `toolkit.download` and verified before use.
 """
 
 import argparse
@@ -13,20 +13,21 @@ from pathlib import Path
 import struct
 import zipfile
 
+import shutil
+
 from toolkit.download import pinned_to
 from toolkit.hashing import sha256_bytes, sha256_file
+from toolkit.test_data import archive, raw_url
 
 MANIFEST = Path(__file__).with_name("manifest.json")
-RAW = "https://raw.githubusercontent.com/{repository}/{revision}/{path}"
 
 
 def pins(manifest):
     """Every pinned file as {local path: (url, sha256)}; the local path is `<set>/<repository path>`."""
     found = {}
     for source in manifest["sets"]:
-        repository = source["repository"].removeprefix("https://github.com/")
         for path, digest in source["files"].items():
-            url = RAW.format(repository=repository, revision=source["revision"], path=path)
+            url = raw_url(source["source"], path)
             found[f"{source['name']}/{path}"] = (url, digest)
     return found
 
@@ -71,12 +72,12 @@ def fetch_all(output):
     manifest = json.loads(MANIFEST.read_text())
     for local_path, (url, digest) in pins(manifest).items():
         place(url, digest, output / local_path)
-    bmp = manifest["bmp"]
-    archive = output / "bmpsuite-2.8.zip"
-    place(bmp["url"], bmp["sha256"], archive)
+    bundle_path = output / "bmpsuite-2.8.zip"
+    if not bundle_path.exists():
+        shutil.copyfile(archive("image-bmpsuite"), bundle_path)
     destination = output / "bmpsuite"
     destination.mkdir(exist_ok=True)
-    with zipfile.ZipFile(io.BytesIO(archive.read_bytes())) as bundle:
+    with zipfile.ZipFile(io.BytesIO(bundle_path.read_bytes())) as bundle:
         for member in bundle.infolist():
             target = (destination / member.filename).resolve()
             if not target.is_relative_to(destination.resolve()):

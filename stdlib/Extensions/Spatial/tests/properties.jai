@@ -132,7 +132,7 @@ a_grid_box_query_matches_a_scan :: (scene: Scene) {
     grid: Grid(3, float32, int);
 
     init(*grid, 5);
-    defer deinit(*grid);
+    defer free(*grid);
     fill_grid(*grid, *scene);
 
     found: [..] int;
@@ -150,7 +150,7 @@ a_grid_radius_query_matches_a_scan :: (scene: Scene) {
     grid: Grid(3, float32, int);
 
     init(*grid, 3);
-    defer deinit(*grid);
+    defer free(*grid);
     fill_grid(*grid, *scene);
 
     found: [..] int;
@@ -169,7 +169,7 @@ a_grid_with_one_big_cell_still_matches_a_scan :: (scene: Scene) {
     grid: Grid(3, float32, int);
 
     init(*grid, 200);
-    defer deinit(*grid);
+    defer free(*grid);
     fill_grid(*grid, *scene);
 
     found: [..] int;
@@ -187,7 +187,7 @@ a_grid_with_tiny_cells_matches_a_scan :: (scene: Scene) {
     grid: Grid(3, float32, int);
 
     init(*grid, 0.5);
-    defer deinit(*grid);
+    defer free(*grid);
     fill_grid(*grid, *scene);
 
     found: [..] int;
@@ -205,7 +205,7 @@ a_grid_follows_moves_and_deletes :: (scene: Scene) {
     grid: Grid(3, float32, int);
 
     init(*grid, 4);
-    defer deinit(*grid);
+    defer free(*grid);
     fill_grid(*grid, *scene);
 
     live := scene;
@@ -245,7 +245,7 @@ a_two_dimensional_grid_matches_a_scan :: (scene: Scene2) {
     grid: Grid(2, float32, int);
 
     init(*grid, 4);
-    defer deinit(*grid);
+    defer free(*grid);
 
     for i: 0..scene.count - 1 insert(*grid, scene.items[i].handle, scene.items[i].box);
 
@@ -281,7 +281,7 @@ a_tree_box_query_matches_a_scan :: (scene: Scene, leaf: int) {
     items := array_view(scene.items, 0, scene.count);
 
     build(*bvh, items, .{ bins = ifx leaf % 2 == 0 then 16 else 0 });
-    defer deinit(*bvh);
+    defer free(*bvh);
 
     found: [..] int;
 
@@ -313,7 +313,7 @@ a_tree_follows_moves_and_rebuilds :: (scene: Scene) {
     items := array_view(scene.items, 0, scene.count);
 
     build(*bvh, items);
-    defer deinit(*bvh);
+    defer free(*bvh);
 
     live := scene;
 
@@ -344,7 +344,7 @@ a_two_dimensional_tree_matches_a_scan :: (scene: Scene2) {
     bvh: Bvh(2, float32, int);
 
     build(*bvh, array_view(scene.items, 0, scene.count));
-    defer deinit(*bvh);
+    defer free(*bvh);
 
     found: [..] int;
 
@@ -384,7 +384,7 @@ a_tree_ray_cast_finds_the_nearest_box :: (scene: Scene) {
     bvh: Bvh(3, float32, int);
 
     build(*bvh, array_view(scene.items, 0, scene.count));
-    defer deinit(*bvh);
+    defer free(*bvh);
 
     handle, distance, found := raycast_boxes(*bvh, scene.ray);
     wanted, wanted_distance, wanted_found := nearest_box(*scene, scene.ray);
@@ -409,7 +409,7 @@ a_tree_ray_cast_with_an_exact_test_finds_the_nearest_shape :: (scene: Scene) {
     bvh: Bvh(3, float32, int);
 
     build(*bvh, array_view(scene.items, 0, scene.count));
-    defer deinit(*bvh);
+    defer free(*bvh);
 
     live := scene;
     _, distance, found := raycast(*bvh, scene.ray, exact_sphere, *live);
@@ -433,7 +433,7 @@ a_ray_cast_limit_hides_farther_boxes :: (scene: Scene) {
     bvh: Bvh(3, float32, int);
 
     build(*bvh, array_view(scene.items, 0, scene.count));
-    defer deinit(*bvh);
+    defer free(*bvh);
 
     _, distance, found := raycast_boxes(*bvh, scene.ray);
     if !found return;
@@ -453,7 +453,7 @@ a_tree_frustum_query_matches_a_scan :: (scene: Scene) {
     bvh: Bvh(3, float32, int);
 
     build(*bvh, array_view(scene.items, 0, scene.count));
-    defer deinit(*bvh);
+    defer free(*bvh);
 
     view := look_at_rh(Mat4, scene.ray.origin, scene.ray.origin + scene.ray.direction, Vec3.Y);
     frustum := frustum_zo(Frustum, perspective_rh_zo(Mat4, PI / 2.5, 1.3, 0.5, 30) * view);

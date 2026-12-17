@@ -169,9 +169,36 @@ pub struct Program {
     /// which native code calls when a check fails (bounds, casts, `#complete` switches, a
     /// missing return) to say which one and where, before it traps.
     pub check_failed: Option<FuncId>,
+    /// What [`Program::referenced_foreigns`] found before [`Program::release_bodies`] freed
+    /// the code that says it.
+    pub released_references: Option<Vec<bool>>,
 }
 
 impl Program {
+    /// Frees the bodies of the functions ([`Func::release_body`]), which a backend that has
+    /// compiled them all is the last to read. Names, signatures, linkage, libraries, the
+    /// globals and debug information stay, which is what the debug sections and the linker
+    /// read afterwards; [`Program::referenced_foreigns`] still answers as it did. The program
+    /// can no longer be run or compiled again.
+    pub fn release_bodies(&mut self) {
+        self.released_references = Some(self.referenced_foreigns());
+
+        for func in self.funcs.iter_mut().flatten() {
+            func.release_body();
+        }
+    }
+
+    /// Frees the globals and the tables that name them, which a backend that has written them
+    /// all is the last to read; run [`Program::release_bodies`] first, as the bodies and the
+    /// globals' pointers say which foreign symbols the program uses. Nothing reads a global
+    /// afterwards, so a [`GlobalId`] no longer names anything.
+    pub fn release_globals(&mut self) {
+        self.globals = Vec::new();
+        self.global_keys = Vec::new();
+        self.used_global_keys = crate::fxhash::HashSet::default();
+        self.alike_globals = crate::fxhash::HashMap::default();
+    }
+
     /// Reserves an id and a name for a function whose body is lowered later, with no signature
     /// recorded. `key` says what the function is (`func_keys`); a key another function has is
     /// mixed again until it is free, which only a hash collision causes.
@@ -503,6 +530,10 @@ impl Program {
     /// points at. A backend declares only these: the Microsoft linkers fail on an undefined
     /// symbol nothing refers to when no library defines it.
     pub fn referenced_foreigns(&self) -> Vec<bool> {
+        if let Some(used) = &self.released_references {
+            return used.clone();
+        }
+
         let mut used = vec![false; self.foreigns.len()];
         let mut mark = |id: ForeignId| {
             if let Some(u) = used.get_mut(id.0 as usize) {

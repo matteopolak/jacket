@@ -237,10 +237,7 @@
   "Extensions/WebGPU": {
     "skip": "foreign bindings to a native library or operating-system API: every procedure is a thin call into C"
   },
-  "Extensions/Mimalloc": {
-    "skip": "foreign bindings to a native library or operating-system API: every procedure is a thin call into C"
-  },
-  "Extensions/Tlsf": {
+  "Extensions/Allocators": {
     "skip": "foreign bindings to a native library or operating-system API: every procedure is a thin call into C"
   },
   "Window_Creation": {
@@ -267,7 +264,7 @@
   "Extensions/UI": {
     "skip": "windows, devices, audio and the desktop: needs a display, a sound card or an input device"
   },
-  "Extensions/Audio_Stream": {
+  "Extensions/Audio": {
     "skip": "windows, devices, audio and the desktop: needs a display, a sound card or an input device"
   },
   "Clipboard": {
@@ -451,9 +448,6 @@
     "skip": "compiler and build metaprogram support: runs only inside a compile"
   },
   "Extensions/Assets": {
-    "skip": "compiler and build metaprogram support: runs only inside a compile"
-  },
-  "Extensions/Simple_Package": {
     "skip": "compiler and build metaprogram support: runs only inside a compile"
   },
   "Simple_Package": {

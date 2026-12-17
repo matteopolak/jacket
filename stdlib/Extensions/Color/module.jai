@@ -725,7 +725,7 @@ from_hex :: (text: string) -> Srgba8, bool {
     values: [8] u8;
 
     for 0..digits.count - 1 {
-        d := hex_value(digits[it]);
+        d := Text.hex_digit(digits[it]);
         if d < 0 return .{}, false;
         values[it] = cast(u8) d;
     }
@@ -1287,6 +1287,7 @@ operator == :: (a: Srgba8, b: Srgba8) -> bool {
 
 #scope_module
 #import "Basic";
+Text :: #import "Extensions/Text";
 Lin :: #import "Extensions/Linear";
 
 DECODE_TABLE :: #run make_decode_table();
@@ -1407,13 +1408,6 @@ hue_of :: (e: [3] float32, delta: float32) -> float32 {
     else hue = (e[0] - e[1]) / delta + 4;
 
     return wrap_degrees(hue * 60);
-}
-
-hex_value :: (c: u8) -> int {
-    if c >= #char "0" && c <= #char "9" return c - #char "0";
-    if c >= #char "a" && c <= #char "f" return c - #char "a" + 10;
-    if c >= #char "A" && c <= #char "F" return c - #char "A" + 10;
-    return -1;
 }
 
 write_hex :: (out: *u8, bytes: [] u8) {

@@ -1,18 +1,4 @@
 {
-  "sources": {
-    "onnx": {"repo": "onnx/onnx", "commit": "0a253103157926201618657bdc40d8c3c7fc756a"},
-    "otel": {"repo": "open-telemetry/opentelemetry-proto", "commit": "169f2f2c7c1550c364d5eecb05d1b6163a011b06"},
-    "googleapis": {"repo": "googleapis/googleapis", "commit": "4a5e0c5f4116f213ba5495c72c72fb2f1e6ad984"},
-    "envoy": {"repo": "envoyproxy/envoy", "commit": "4c43cfc09b14ca6c7ae2a27d852fe87674420712"},
-    "pgv": {"repo": "envoyproxy/protoc-gen-validate", "commit": "414042a5ff2e98dc47f8161937316a25b1da5bba"},
-    "xds": {"repo": "cncf/xds", "commit": "dba9d589def2cd10099a3a64887d859188c2f57a"},
-    "k8s-api": {"repo": "kubernetes/api", "commit": "f4451c0ccd1bde156948d5dbd11190b530b73f33"},
-    "k8s-apimachinery": {"repo": "kubernetes/apimachinery", "commit": "b26d01364f13520dfdecb540fc63253be5b76662"},
-    "prometheus-client-model": {"repo": "prometheus/client_model", "commit": "7c1a1b81eba301a47b3a7586810af31171f71a9b"},
-    "cel-spec": {"repo": "google/cel-spec", "commit": "21ec6f4e52e8d694687ff9ed7408d3eccbb955d7"},
-    "protobuf": {"repo": "protocolbuffers/protobuf", "commit": "bbe8d1453a434300f1ffed0e314ab4ed8a6bdd5b"},
-    "tensorflow": {"repo": "tensorflow/tensorflow", "commit": "8fcfe8f863ef2669d401327ba0568cdc70833355"}
-  },
   "sets": {
     "descriptor": {
       "tree_sha256": "cced3d578c5b0f2409479f6154e67ec871cd5772ee69a574fe6c28a0221696c9",

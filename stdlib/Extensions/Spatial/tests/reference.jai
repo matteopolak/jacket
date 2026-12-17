@@ -324,7 +324,7 @@ check_frustums :: (bvh: *Bvh(3, float32, int), scene: Scene_Row, scene_index: in
 check_scene_on_tree :: ($N: int, scene: Scene_Row, scene_index: int, layout: Layout) {
     bvh: Bvh(N, float32, int);
 
-    defer deinit(*bvh);
+    defer free(*bvh);
     fill_tree(*bvh, scene, scene_index, layout);
 
     label := tprint("%", layout);
@@ -339,7 +339,7 @@ check_scene_on_grid :: ($N: int, scene: Scene_Row, scene_index: int, cell: float
     grid: Grid(N, float32, int);
 
     init(*grid, cell);
-    defer deinit(*grid);
+    defer free(*grid);
 
     order: [..] int;
 
@@ -525,7 +525,7 @@ check_edits_on_grid :: ($N: int, edit: Edit_Row, edit_index: int, cell: float32)
     grid: Grid(N, float32, int);
 
     init(*grid, cell);
-    defer deinit(*grid);
+    defer free(*grid);
 
     for i: 0..edit.item_count - 1 {
         row := ITEMS[edit.items + i];
@@ -538,7 +538,7 @@ check_edits_on_grid :: ($N: int, edit: Edit_Row, edit_index: int, cell: float32)
 check_edits_on_tree :: ($N: int, edit: Edit_Row, edit_index: int, built: bool, rebuild_every: int) {
     bvh: Bvh(N, float32, int);
 
-    defer deinit(*bvh);
+    defer free(*bvh);
 
     scene := Scene_Row.{ dims = N, items = edit.items, item_count = edit.item_count };
     items := scene_items(N, scene);

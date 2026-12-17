@@ -71,7 +71,7 @@ close :: (pool: *Pool) {
     pool.idle.count = 0;
     Io.notify_all(*pool.changed);
 
-    if pool.open == 0 && !pool.maintaining free_pool(pool);
+    if pool.open == 0 && !pool.maintaining free(pool);
 }
 
 // A connection for this fiber alone, until `release`. Waits for one when `max_size` are in use,
@@ -321,14 +321,14 @@ slot_freed :: (pool: *Pool) {
     pool.open -= 1;
 
     if pool.closed {
-        if pool.open == 0 && !pool.maintaining free_pool(pool);
+        if pool.open == 0 && !pool.maintaining free(pool);
         return;
     }
 
     Io.notify_one(*pool.changed);
 }
 
-free_pool :: (pool: *Pool) {
+free :: (pool: *Pool) {
     array_free(pool.idle);
     free(*pool.config);
     free(pool);
@@ -358,7 +358,7 @@ MAINTAIN_INTERVAL :: 1_000;
 maintain :: (pool: *Pool) {
     defer {
         pool.maintaining = false;
-        if pool.closed && pool.open == 0 free_pool(pool);
+        if pool.closed && pool.open == 0 free(pool);
     }
 
     while !pool.closed {

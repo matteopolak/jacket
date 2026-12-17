@@ -18,10 +18,7 @@ import re
 from pathlib import Path
 
 from repo_output import output_dir
-from toolkit.download import pinned
-
-URL = "https://www.cl.cam.ac.uk/~mgk25/ucs/examples/UTF-8-test.txt"
-SHA256 = "b51cfe9a8d2689c90b10a13a3624092d546e0837c6ff835b6e5d713c5749c8c6"
+from toolkit.test_data import archive
 
 HEADER = re.compile(rb"^(\d+(?:\.\d+)*)\s")
 
@@ -69,7 +66,7 @@ def sequences(text: bytes) -> list[tuple[str, bytes]]:
 
 def fetch() -> Path:
     """Verify and keep the test file, and write `cases.txt` next to it."""
-    source = pinned(URL, SHA256, "utf8-conformance/UTF-8-test.txt")
+    source = archive("utf8-stress-test")
     target = output_dir("utf8-conformance")
     target.mkdir(parents=True, exist_ok=True)
     data = source.read_bytes()

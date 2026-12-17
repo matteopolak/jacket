@@ -66,7 +66,7 @@ parse_uuid :: (text: string) -> Uuid, Uuid_Error {
         if i == 8 || i == 13 || i == 18 || i == 23 {
             if c != #char "-" return .{}, .{ .SYNTAX, "expected hyphen", start + i };
         } else {
-            n := hex_digit(c);
+            n := Text.hex_digit(c);
             if n < 0 return .{}, .{ .SYNTAX, "expected hexadecimal digit", start + i };
             value.bytes[nibble / 2] = (value.bytes[nibble / 2] << 4) | cast(u8) n;
             nibble += 1;
@@ -184,18 +184,12 @@ uuid_json_decode :: (reader: *Json.Json_Reader, out: *Uuid) -> bool {
 #scope_module
 #import "Basic";
 #import "String";
+Text :: #import "Extensions/Text";
 Json :: #import "Extensions/Json";
 Crypto :: #import,file "../../internal/crypto/random.jai";
 Digest :: #import "Extensions/Digest";
 
 v7_state: u64;
-
-hex_digit :: (c: u8) -> int {
-    if c >= #char "0" && c <= #char "9" return c - #char "0";
-    if c >= #char "a" && c <= #char "f" return c - #char "a" + 10;
-    if c >= #char "A" && c <= #char "F" return c - #char "A" + 10;
-    return -1;
-}
 
 format_into :: (out: *u8, value: Uuid) {
     at := 0;

@@ -166,8 +166,8 @@ impl Drop for Warm {
 /// Flags of a root: its import folder when it is a library outside `stdlib`.
 ///
 /// A library inside the standard library is found through it already. Adding its parent would
-/// let a sibling hide a base module: in the tests of `stdlib/Extensions/Simple_Package`,
-/// `#import "Simple_Package"` would find the extension instead of `stdlib/Simple_Package`.
+/// let a sibling hide a base module: in the tests of `stdlib/Extensions/File`,
+/// `#import "File"` would find the extension instead of `stdlib/File`.
 ///
 /// ```ignore
 /// assert!(root_flags(Path::new("/s/Extensions/X"), true, Path::new("/s")).is_empty());
@@ -751,9 +751,9 @@ mod tests {
     fn a_library_inside_the_stdlib_does_not_import_its_siblings() {
         let stdlib = Path::new("/s");
 
-        assert!(root_flags(Path::new("/s/Extensions/Simple_Package"), true, stdlib).is_empty());
+        assert!(root_flags(Path::new("/s/Extensions/File"), true, stdlib).is_empty());
         assert_eq!(
-            root_flags(Path::new("/p/lib/Simple_Package"), true, stdlib),
+            root_flags(Path::new("/p/lib/File"), true, stdlib),
             ["-import_dir", "/p/lib"]
         );
         assert!(root_flags(Path::new("/p/app"), false, stdlib).is_empty());

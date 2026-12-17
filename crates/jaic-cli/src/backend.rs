@@ -39,7 +39,7 @@ mod native {
     impl OutputBackend for NoBackend {
         fn write_output(
             &mut self,
-            _program: &jaic::ir::Program,
+            _program: &mut jaic::ir::Program,
             _settings: &BuildSettings,
             _output: &Path,
         ) -> Result<(), String> {
@@ -164,7 +164,7 @@ pub(super) fn build(
         return Err(BuildFailure::NoNativeBackend);
     }
 
-    native_backend(cli).write_output(&compiler.out.program, &settings, &output)?;
+    native_backend(cli).write_output(&mut compiler.out.program, &settings, &output)?;
 
     if cli.verbose {
         eprintln!("jaic: wrote {}", shown(&output));

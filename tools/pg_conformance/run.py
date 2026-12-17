@@ -31,7 +31,8 @@ from pathlib import Path
 from fetch import VERSIONS, fetch, major_of
 from repo_output import output_dir, shared_output_dir
 from toolkit.cli import add_jaic_argument
-from toolkit.download import pinned
+from toolkit.test_data import archive as test_archive
+from toolkit.test_data import source
 from toolkit.host import brew_prefix
 from toolkit.process import NEW_GROUP, kill_tree
 from toolkit.repo import ROOT
@@ -87,9 +88,7 @@ TAP_SKIPS = {
 
 TAP_TIMEOUT = 900  # seconds for one TAP file
 
-IPC_RUN_VERSION = "IPC-Run-20231003.0"
-IPC_RUN_URL = f"https://cpan.metacpan.org/authors/id/T/TO/TODDR/{IPC_RUN_VERSION}.tar.gz"
-IPC_RUN_SHA256 = "eb25bbdf5913d291797ef1bfe998f15130b455d3ed02aacde6856f0b25e4fe57"
+IPC_RUN_VERSION = "IPC-Run-" + source("perl-ipc-run").get("version")
 
 
 def pg_config(binary: str, flag: str) -> str:
@@ -230,7 +229,7 @@ def ipc_run_lib() -> Path | None:
     if (target / ".complete").exists():
         return lib
 
-    archive = pinned(IPC_RUN_URL, IPC_RUN_SHA256, f"perl/{IPC_RUN_VERSION}.tar.gz")
+    archive = test_archive("perl-ipc-run")
     if target.exists():
         shutil.rmtree(target)
     target.mkdir(parents=True)

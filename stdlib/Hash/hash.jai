@@ -126,7 +126,8 @@ knuth_hash :: inline (x: u64) -> u64 #no_aoc {
     return x * KNUTH_MULTIPLIER;
 }
 
-// A 32-bit hash of a string. This is the hash `Table` uses for string keys.
+// A 32-bit hash of a string. This is the hash `Table` uses for string keys. The bytes are folded with FNV-1a and the result is
+// scrambled, so every bit of every byte reaches the low bits that choose a table slot.
 //
 // ```jai
 // assert(get_hash("key") == get_hash("key"));
@@ -134,7 +135,9 @@ knuth_hash :: inline (x: u64) -> u64 #no_aoc {
 // ```
 // Sources: [@jblow-stream-2023-06-13-compiler-de-buge, 0:22:03], [@jblow-2023-05-15-treemap-viewer-part-4, 2:36:47], [@jblow-stream-2022-07-13-gnarly-hard-compiler-debugging, 1:41:55]
 get_hash :: (s: string, h := HASH_INIT) -> u32 {
-    return cast,trunc(u32) fnv1a_hash(s.data, s.count, cast(u64) h);
+    // FNV-1a only carries a byte's bits upward, so the low bits of its result ignore the high bits of the bytes: a multiply
+    // that keeps the high half brings them down.
+    return cast(u32) (knuth_hash(fnv1a_hash(s.data, s.count, cast(u64) h)) >> 32);
 }
 
 // A 32-bit hash of the bytes of an array.

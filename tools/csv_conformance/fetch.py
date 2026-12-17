@@ -8,22 +8,16 @@ import tarfile
 from pathlib import Path
 
 from repo_output import output_dir
-from toolkit.download import pinned
+from toolkit.test_data import archive, source as pin
 
-REVISION = "d30e80f8b99d2eecb3778f1d7b9ed1cb425502ec"
-SHA256 = "5b8ddb407b11fc44cf363041a5372c003adc801f13078a279ba726e81850a7ed"
 
 
 def fetch() -> Path:
     """Materialize only CSV and expected JSON files from the verified archive."""
-    archive = pinned(
-        f"https://codeload.github.com/max-mapper/csv-spectrum/tar.gz/{REVISION}",
-        SHA256,
-        f"csv-spectrum/{REVISION}.tar.gz",
-    )
+    packed = archive("csv-spectrum")
     target = output_dir("csv-conformance")
-    prefix = f"csv-spectrum-{REVISION}/"
-    with tarfile.open(archive) as tar:
+    prefix = f"csv-spectrum-{pin('csv-spectrum').commit}/"
+    with tarfile.open(packed) as tar:
         for member in tar:
             relative = member.name.removeprefix(prefix)
             path = Path(relative)

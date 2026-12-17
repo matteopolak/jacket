@@ -20,11 +20,9 @@ from datetime import date, datetime
 from pathlib import Path
 
 from repo_output import output_dir
-from toolkit.download import pinned
+from toolkit.test_data import archive
 from toolkit.format_suite import Case, license_text, string_cases
 
-RFC_URL = "https://www.rfc-editor.org/rfc/rfc3339.txt"
-RFC_SHA256 = "9ab2b8864a85dca73a88f49b0927bc7bc85f596926e4fd1890905777924e700a"
 DATE_TIME = re.compile(r"(\d{4})-(\d\d)-(\d\d)[Tt](\d\d):(\d\d):(\d\d)(?:\.(\d+))?(?:[Zz]|([+-])(\d\d):(\d\d))")
 EPOCH = date(1970, 1, 1).toordinal()
 
@@ -87,7 +85,7 @@ def line(kind: str, case: Case, name: str) -> str:
 
 
 def rfc_examples() -> list[Case]:
-    text = pinned(RFC_URL, RFC_SHA256, "time-text-conformance/rfc3339.txt").read_text(encoding="utf-8").replace("\r\n", "\n")
+    text = archive("rfc3339").read_text(encoding="utf-8").replace("\r\n", "\n")
     section = text[text.index("\n5.8. Examples\n") :]
     section = section[: section.index("\n6. References")]
     found = re.findall(r"\n      (\d{4}-\d\d-\d\dT[0-9:.]+(?:Z|[+-]\d\d:\d\d))\n", section)
@@ -109,7 +107,7 @@ def fetch() -> Path:
         lines.append(line("time", case, case.description))
     (target / "cases.txt").write_text("".join(lines), encoding="ascii")
     (target / "LICENSE-json-schema-test-suite").write_bytes(license_text())
-    (target / "rfc3339.txt").write_bytes(pinned(RFC_URL, RFC_SHA256, "time-text-conformance/rfc3339.txt").read_bytes())
+    (target / "rfc3339.txt").write_bytes(archive("rfc3339").read_bytes())
     return target
 
 

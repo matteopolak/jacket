@@ -128,8 +128,8 @@ enum_label :: (name: string) -> string {
 
     while i < name.count {
         if name[i] == #char "_" && i + 2 < name.count {
-            high := hex_value(name[i + 1]);
-            low := hex_value(name[i + 2]);
+            high := Text.hex_digit(name[i + 1]);
+            low := Text.hex_digit(name[i + 2]);
 
             if high >= 0 && low >= 0 {
                 array_add(*bytes, cast(u8) (high * 16 + low));

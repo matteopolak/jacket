@@ -7,6 +7,7 @@ import unittest
 
 import inventory
 from toolkit.hashing import sha256_bytes, sha256_file
+from toolkit.test_data import source
 
 HERE = Path(__file__).resolve().parent
 
@@ -27,8 +28,7 @@ def sample(files):
         "sets": [
             {
                 "name": "codec-corpus",
-                "repository": "https://github.com/example/corpus",
-                "revision": "abc",
+                "source": "image-codec-corpus",
                 "files": files,
             }
         ],
@@ -65,7 +65,7 @@ class InventoryTests(unittest.TestCase):
         pins = inventory.sources(sample({"a b.jpg": "0" * 64}))
         self.assertEqual(
             pins["codec-corpus/a b.jpg"]["url"],
-            "https://raw.githubusercontent.com/example/corpus/abc/a%20b.jpg",
+            "https://raw.githubusercontent.com/imazen/codec-corpus/%s/a%%20b.jpg" % source("image-codec-corpus").commit,
         )
 
     def test_corpus_check_reports_changed_missing_and_extra_files(self):

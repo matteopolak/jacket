@@ -110,7 +110,7 @@ impl Sources<'_> {
 
         // A test program of a library imports it by name, as `jacket test` lets it. A library
         // inside the standard library is found through it already, and adding its parent would
-        // let it hide a base module of the same name (`Extensions/Simple_Package`).
+        // let it hide a base module of the same name (`Extensions/File`).
         let stdlib = (self.env.options)(root)
             .stdlib_root()
             .map(|dir| self.key(dir));

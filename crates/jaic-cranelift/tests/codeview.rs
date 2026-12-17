@@ -54,7 +54,7 @@ fn emit(dir: &Path) -> PathBuf {
     let path = dir.join("debug.obj");
 
     jaic_cranelift::emit_objects(
-        &c.out.program,
+        &mut c.out.program.clone(),
         &jaic_native::Options {
             target: Some("x86_64-pc-windows-msvc".parse().unwrap()),
             debug_info: true,
