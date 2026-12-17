@@ -108,6 +108,23 @@ fn a_pause_during_a_native_call_says_it_is_waiting_for_it() {
     let (child, mut client) = session("native_wait.jai");
 
     client.ok("configurationDone", json!({}));
+
+    // The program says when it is about to sleep; a pause before that stops somewhere else.
+    let mut said = false;
+
+    for _ in 0..1000 {
+        let output = client.event("output");
+
+        if output["body"]["output"]
+            .as_str()
+            .is_some_and(|text| text.contains("in the wait"))
+        {
+            said = true;
+            break;
+        }
+    }
+
+    assert!(said, "the program never said it was waiting");
     std::thread::sleep(std::time::Duration::from_millis(300));
     client.ok("pause", json!({"threadId": 1}));
 

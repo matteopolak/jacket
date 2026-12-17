@@ -77,14 +77,14 @@ def fetch() -> Path:
     source = archive("rfc9562")
     text = source.read_text(encoding="utf-8")
     (target / "rfc9562.txt").write_bytes(source.read_bytes())
-    (target / "vectors.txt").write_text("".join(vectors(text)), encoding="ascii")
+    (target / "vectors.txt").write_text("".join(vectors(text)), encoding="ascii", newline="\n")
     cases = []
     for case in string_cases("format-uuid.json", "uuid format"):
         if case.text.startswith("urn:uuid:") or (case.text.startswith("{") and case.text.endswith("}")):
             continue
         name = case.description.replace(" ", "_").encode("ascii", "replace").decode()
         cases.append(f"{int(case.valid)} {case.text.encode().hex()} {name}\n")
-    (target / "format-cases.txt").write_text("".join(cases), encoding="ascii")
+    (target / "format-cases.txt").write_text("".join(cases), encoding="ascii", newline="\n")
     (target / "LICENSE-json-schema-test-suite").write_bytes(license_text())
     return target
 

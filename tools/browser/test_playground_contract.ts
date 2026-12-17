@@ -174,5 +174,8 @@ test('a fault case reads the message the program wrote before the trap ended it'
     }).pass,
     true,
   );
-  assert.equal(playgroundContract(contract, { ...trapped, stderr: 'something else\n' }).pass, false);
+  assert.equal(
+    playgroundContract(contract, { ...trapped, stderr: 'something else\n' }).pass,
+    false,
+  );
 });

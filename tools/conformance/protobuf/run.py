@@ -121,7 +121,7 @@ def main() -> int:
     done, out = run_suite(runner, testee, args.work)
     sys.stdout.write(done.stdout)
     sys.stderr.write(done.stderr)
-    (args.work / "last-run.log").write_text(done.stdout + done.stderr)
+    (args.work / "last-run.log").write_text(done.stdout + done.stderr, newline="\n")
 
     # The runner prints one summary for the binary and JSON suite and one for the text format suite.
     summaries = SUMMARY.findall(done.stdout + done.stderr)

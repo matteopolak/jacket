@@ -321,11 +321,11 @@ impl Program {
         self.settle_pointing_globals();
     }
 
-    /// The keys of the functions that refer to each global. Code that only ran at compile time
+    /// The keys of the functions that refer to each global that `wanted` marks. Code that only ran at compile time
     /// is not part of the output, and a body kept from an earlier compile does not make it
     /// again: it does not tell globals apart.
-    fn global_users_from_code(&self) -> Vec<Vec<u64>> {
-        let mut users: Vec<Vec<u64>> = vec![Vec::new(); self.globals.len()];
+    fn global_users_from_code(&self, wanted: &[bool]) -> Vec<Vec<(u64, u64)>> {
+        let mut users: Vec<Vec<(u64, u64)>> = vec![Vec::new(); self.globals.len()];
 
         for (f, func) in self.funcs.iter().enumerate() {
             let Some(func) = func else {
@@ -336,13 +336,16 @@ impl Program {
                 continue;
             }
 
-            for block in &func.blocks {
-                for inst in &block.insts {
+            // Where in the function it is used tells apart two globals that one function uses.
+            for (b, block) in func.blocks.iter().enumerate() {
+                for (i, inst) in block.insts.iter().enumerate() {
                     if let Inst::GlobalAddr {
                         global, ..
                     } = inst
+                        && wanted[global.0 as usize]
                     {
-                        users[global.0 as usize].push(self.func_keys[f]);
+                        users[global.0 as usize]
+                            .push((self.func_keys[f], ((b as u64) << 32) | i as u64));
                     }
                 }
             }
@@ -368,18 +371,28 @@ impl Program {
             }
         }
 
-        classes.retain(|_, members| members.len() > 1);
+        // A lone global is left alone only while it holds its content's own key; one that was
+        // told apart from a twin that has since gone must take that key.
+        classes.retain(|content, members| {
+            members.len() > 1 || self.global_keys[members[0]] != *content
+        });
 
         if classes.is_empty() {
             return;
         }
 
-        let mut users = self.global_users_from_code();
+        let mut wanted = vec![false; self.globals.len()];
+
+        for member in classes.values().flatten() {
+            wanted[*member] = true;
+        }
+
+        let mut users = self.global_users_from_code(&wanted);
 
         for (j, g) in self.globals.iter().enumerate() {
             for reloc in &g.relocs {
                 if let RelocTarget::Global(target) = reloc.target {
-                    users[target.0 as usize].push(self.global_keys[j]);
+                    users[target.0 as usize].push((self.global_keys[j], 0));
                 }
             }
         }
@@ -465,7 +478,8 @@ impl Program {
         }
 
         let users = {
-            let mut users = self.global_users_from_code();
+            let wanted: Vec<bool> = depth.iter().map(|&d| d > 0).collect();
+            let mut users = self.global_users_from_code(&wanted);
 
             for list in &mut users {
                 list.sort_unstable();
@@ -533,6 +547,24 @@ impl Program {
     /// changed after `add_global` (a pointer the compiler's memory held became a relocation).
     /// A global that points at another of `ids` is keyed after it, so the keys do not depend on
     /// the order of `ids`; one in a cycle sees the other's key as 0.
+    /// Gives up the keys of the globals `live` does not mark, so a live twin can take one.
+    pub fn release_dead_global_keys(&mut self, live: &[bool]) {
+        for (id, _) in live.iter().enumerate().filter(|(_, live)| !**live) {
+            self.used_global_keys.remove(&self.global_keys[id]);
+            self.global_keys[id] = 0;
+        }
+    }
+
+    /// Names the globals `live` does not mark again from what they hold now, after they were
+    /// emptied.
+    pub fn name_emptied_globals(&mut self, live: &[bool]) {
+        for (id, _) in live.iter().enumerate().filter(|(_, live)| !**live) {
+            let content = self.global_content_key(&self.globals[id]);
+
+            self.global_keys[id] = self.claim_global_key(content);
+        }
+    }
+
     pub fn rekey_globals(&mut self, ids: &[GlobalId]) {
         for id in ids {
             self.used_global_keys

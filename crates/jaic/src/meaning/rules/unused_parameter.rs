@@ -18,10 +18,11 @@
 //! build-selected backends in other files share one signature, so a parameter one variant
 //! ignores is another's. A variant is another definition of the same name whose parameters
 //! have the same names in the same order (types may differ across platforms), either in the
-//! same file (the `#if` branch the build did not select) or in a `.jai` file the program does
-//! not load: first the siblings in the file's directory, then the files of the directory above
-//! and of its immediate subdirectories, parsed once per directory. Overload sets are skipped
-//! by the compiler's own view of the scope.
+//! same file (the `#if` branch the build did not select) or in a `.jai` file that a file of the
+//! same module names with `#load` or `#import,file` but the build does not load (the other
+//! platform's file, named in the branch that was not selected). Those files are read once per
+//! compile; no other file is. Overload sets are skipped by the compiler's own view of the
+//! scope.
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
@@ -268,10 +269,10 @@ fn after_trivia(text: &[u8]) -> usize {
 /// A procedure's parameter names in order (`""` for an unnamed one).
 type Signature = Vec<String>;
 
-/// The procedure definitions found in the `.jai` files around a directory, by file.
+/// The procedure definitions found in the files a module names, by file.
 pub type Variants = Vec<(PathBuf, Defs)>;
 
-/// Most files looked at for one directory.
+/// Most files read for one compile.
 const MAX_FILES: usize = 300;
 
 /// Largest file parsed (bytes).
@@ -301,10 +302,7 @@ fn has_variant(cx: &Site, state: &State, own: &ProcSite, name: &str) -> bool {
     same_file || variant_in_unloaded_file(cx, state, name, &sig)
 }
 
-/// Files near this one that the program does not load define `name` with signature `sig`.
-/// The candidates are the siblings in the file's directory, then the files of the directory
-/// above and of its immediate subdirectories (`src/platform/macos.jai` and `windows.jai`, or
-/// `utils/macos_window.jai` and `utils/win32_window.jai`). They are parsed once per directory.
+/// Files the module names but the build does not load define `name` with signature `sig`.
 fn variant_in_unloaded_file(cx: &Site, state: &State, name: &str, sig: &Signature) -> bool {
     let Some(file) = cx.compiler.src.sources.try_get(cx.file) else {
         return false;
@@ -312,26 +310,9 @@ fn variant_in_unloaded_file(cx: &Site, state: &State, name: &str, sig: &Signatur
     let Some(path) = file.path.as_file() else {
         return false;
     };
-    let Some(dir) = path.parent() else {
-        return false;
-    };
-    let cached = state.variants.borrow().get(dir).cloned();
-    let variants = cached.unwrap_or_else(|| {
-        let loaded: crate::fxhash::HashSet<&Path> = cx
-            .compiler
-            .src
-            .files
-            .iter()
-            .filter_map(|f| f.path.as_file())
-            .collect();
-        let v = Rc::new(load_variants(dir, &|p| loaded.contains(p)));
-
-        state
-            .variants
-            .borrow_mut()
-            .insert(dir.to_path_buf(), v.clone());
-        v
-    });
+    let variants = state
+        .variants
+        .get_or_init(|| Rc::new(load_variants(&named_files(cx, state))));
     // Most names have no variant elsewhere: look for those (not this file itself, found by
     // its path as the compiler spelled it) before canonicalizing any path, a system call each
     // that costs more than the rest of the lint on a large file.
@@ -347,19 +328,92 @@ fn variant_in_unloaded_file(cx: &Site, state: &State, name: &str, sig: &Signatur
     }
 
     let own = canonical(state, path);
-    let loaded = state.loaded.get_or_init(|| {
+    let loaded = loaded_files(cx, state);
+
+    candidates.any(|(p, _)| {
+        let p = canonical(state, p);
+        p != own && !loaded.contains(&p)
+    })
+}
+
+/// The resolved paths of the files the program loads.
+fn loaded_files<'s>(cx: &Site, state: &'s State) -> &'s crate::fxhash::HashSet<PathBuf> {
+    state.loaded.get_or_init(|| {
         cx.compiler
             .src
             .files
             .iter()
             .filter_map(|f| Some(canonical(state, f.path.as_file()?)))
             .collect()
-    });
-
-    candidates.any(|(p, _)| {
-        let p = canonical(state, p);
-        p != own && !loaded.contains(&p)
     })
+}
+
+/// The files that the files of this file's module name with `#load` or `#import,file`, that exist
+/// and that the build does not load: the ones a branch the build did not select would load.
+///
+/// ```ignore
+/// // main.jai: `#if OS == .WINDOWS { #load "windows.jai"; } else { #load "posix.jai"; }`
+/// // building for Linux, `windows.jai` is named and not loaded.
+/// ```
+fn named_files(cx: &Site, state: &State) -> Vec<PathBuf> {
+    let compiler = cx.compiler;
+    let Some(module) = compiler
+        .src
+        .files
+        .iter()
+        .find(|f| f.id == cx.file)
+        .map(|f| f.module)
+    else {
+        return Vec::new();
+    };
+    let mut out: Vec<PathBuf> = Vec::new();
+
+    for f in compiler.src.files.iter().filter(|f| f.module == module) {
+        let Some(from) = f.path.as_file().and_then(Path::parent) else {
+            continue;
+        };
+        let Some(source) = compiler.src.sources.try_get(f.id) else {
+            continue;
+        };
+
+        for name in named_paths(&source.text) {
+            let path = from.join(name);
+
+            if path.is_file()
+                && !out.contains(&path)
+                && !loaded_files(cx, state).contains(&canonical(state, &path))
+            {
+                out.push(path);
+            }
+        }
+    }
+
+    out
+}
+
+/// The strings after each `#load` and `#import,file` in `text`, wherever they stand (a branch
+/// the build skips is text too).
+fn named_paths(text: &str) -> Vec<&str> {
+    let mut out = Vec::new();
+
+    for (at, _) in text.match_indices('#') {
+        let rest = &text[at + 1..];
+        let Some(rest) = rest
+            .strip_prefix("load")
+            .or_else(|| rest.strip_prefix("import,file"))
+        else {
+            continue;
+        };
+        let Some(rest) = rest.trim_start().strip_prefix('"') else {
+            continue;
+        };
+
+        if let Some(end) = rest.find(['"', '\n']) {
+            out.push(&rest[..end]);
+        }
+    }
+
+    out
 }
 
 /// `path` with symlinks resolved, remembered for the run: a program names hundreds of files
@@ -373,51 +427,14 @@ fn canonical(state: &State, path: &Path) -> PathBuf {
 }
 
 
-/// The definitions in the files around `dir`, but for those at a path in `loaded` (as the
-/// compiler spelled it): a file the program loads holds no variant, and a large program's own
-/// files took a second to parse again on its first lint. One loaded under another spelling is
-/// read, and `variant_in_unloaded_file` leaves it out by its resolved path.
-pub fn load_variants(dir: &Path, loaded: &dyn Fn(&Path) -> bool) -> Variants {
-    let mut dirs = vec![dir.to_path_buf()];
-
-    if let Some(up) = dir.parent() {
-        dirs.push(up.to_path_buf());
-        dirs.extend(
-            crate::paths::subdirs_of(up)
-                .into_iter()
-                .filter(|p| p != dir),
-        );
-    }
-
-    let mut out = Variants::new();
-    let mut budget = MAX_FILES;
-
-    for d in dirs {
-        let files = crate::paths::jai_files_in(&d).into_iter().filter(|p| {
-            !loaded(p.as_path())
-                && p.file_name()
-                    .and_then(|n| n.to_str())
-                    .is_some_and(|n| !n.ends_with(".fixed.jai"))
-                && p.metadata().is_ok_and(|m| m.len() <= MAX_FILE_SIZE)
-        });
-
-        for f in files {
-            if budget == 0 {
-                return out;
-            }
-
-            budget -= 1;
-            let Some(defs) = file_defs(&f) else {
-                continue;
-            };
-
-            if !defs.is_empty() {
-                out.push((f, defs));
-            }
-        }
-    }
-
-    out
+/// The definitions in `files`, but for those larger than [`MAX_FILE_SIZE`].
+pub fn load_variants(files: &[PathBuf]) -> Variants {
+    files
+        .iter()
+        .take(MAX_FILES)
+        .filter(|p| p.metadata().is_ok_and(|m| m.len() <= MAX_FILE_SIZE))
+        .filter_map(|p| Some((p.clone(), file_defs(p).filter(|d| !d.is_empty())?)))
+        .collect()
 }
 
 /// The procedures a file defines, by name.

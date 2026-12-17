@@ -24,7 +24,8 @@ mod llvm_intrinsics;
 mod plugins_and_links;
 #[path = "native/sha_procedures.rs"]
 mod sha_procedures;
-#[cfg(target_arch = "x86_64")]
+// Windows' `long double` is a `double`: there is no x87 to compare with.
+#[cfg(all(target_arch = "x86_64", not(windows)))]
 #[path = "native/soft_long_double.rs"]
 mod soft_long_double;
 mod wasm_target;
@@ -39,6 +40,11 @@ const JAIC: &str = env!("CARGO_BIN_EXE_jaic");
 /// build into parts, docs/maintainers/native/llvm-backend.md) starts it with `-codegen_units N -backend llvm`,
 /// since only LLVM divides a build; a test that pins its own count or backend passes the flag
 /// again later, and the last one wins.
+/// Whether Cranelift writes unoptimized builds on this host (LLVM writes arm64 Windows builds).
+fn cranelift_builds_here() -> bool {
+    !cfg!(all(windows, not(target_arch = "x86_64")))
+}
+
 fn jaic() -> Command {
     let mut command = Command::new(JAIC);
 

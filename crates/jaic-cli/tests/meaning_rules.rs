@@ -204,3 +204,56 @@ fn unused_result_reports_beside_unreachable_declaration() {
 
     assert!(!places(&text, "unused_result").is_empty(), "{text}");
 }
+
+/// A program with an unused parameter in `f`, `others` written beside it, and `head` before the procedure.
+fn unused_parameter_beside(head: &str, others: &[(&str, &str)]) -> String {
+    let dir = std::env::temp_dir()
+        .join(format!(
+            "jaic-variants-{}-{}",
+            std::process::id(),
+            head.len()
+        ))
+        .join("program");
+
+    let _ = std::fs::remove_dir_all(&dir);
+
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(
+        dir.join("main.jai"),
+        format!("{head}\nf :: (a: int, b: int) -> int {{ return a; }}\nmain :: () {{ x := f(1, 2); if x == 9 return; }}\n"),
+    )
+    .unwrap();
+
+    for (name, text) in others {
+        std::fs::write(dir.join(name), text).unwrap();
+    }
+
+    run(&dir.join("main.jai"), &["-W", "unused_parameter"])
+}
+
+/// A file beside the program that nothing names is not read for variants, however large it is and
+/// whatever it defines: the parameter is reported.
+#[test]
+fn an_unrelated_file_beside_the_program_is_not_a_variant() {
+    let mut big = String::from("f :: (a: int, b: int) -> int { return b; }\n");
+
+    for i in 0..20_000 {
+        big.push_str(&format!("g{i} :: (x: int) -> int {{ return x; }}\n"));
+    }
+
+    let text = unused_parameter_beside("", &[("other.jai", &big)]);
+
+    assert_eq!(places(&text, "unused_parameter").len(), 1, "{text}");
+}
+
+/// A file the program names in a branch the build does not select is a variant.
+#[test]
+fn a_file_named_in_a_dead_branch_is_a_variant() {
+    let other = "f :: (a: int, b: int) -> int { return b; }\n";
+    let text = unused_parameter_beside(
+        "#if false {\n    #load \"other.jai\";\n}\n",
+        &[("other.jai", other)],
+    );
+
+    assert!(places(&text, "unused_parameter").is_empty(), "{text}");
+}

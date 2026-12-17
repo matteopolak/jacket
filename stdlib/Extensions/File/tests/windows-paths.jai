@@ -1,5 +1,4 @@
 // Ours: Windows roots beyond a drive letter: extended-length and device paths, and UNC paths, are one root.
-#import "Basic";
 WinPaths :: #import "Extensions/File";
 #import "Extensions/Testing";
 

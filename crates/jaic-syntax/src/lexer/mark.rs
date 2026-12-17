@@ -85,6 +85,7 @@ impl Lexer<'_> {
         self.braces.extend_from_slice(&mark.top[..kept]);
         self.opaque_braces = mark.opaque_braces;
         self.last_if = mark.last_if;
+        self.chain = super::platform_skip::Chain::None;
         self.at = end.close + 1;
         self.newline = end.newline;
         self.push(Tok::Punct(P::RBrace), end.close);

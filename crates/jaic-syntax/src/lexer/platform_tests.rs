@@ -92,3 +92,49 @@ fn only_the_latest_if_before_a_brace_counts() {
     assert!(!found.contains(&"dead".to_string()), "{found:?}");
     assert!(found.contains(&"b".to_string()), "{found:?}");
 }
+
+#[test]
+fn a_lazy_parse_reserves_far_less_than_a_token_for_every_few_bytes() {
+    let text = "f :: (a: int) { return a; }\n".repeat(1000);
+
+    assert!(super::LazyLexer::buffer(&text).capacity() * 8 < text.len());
+}
+
+/// Once an arm of an `#if` chain is the one the platform picks, the arms after it are dead too,
+/// whatever their conditions say (a final `else` has none).
+#[test]
+fn the_arms_after_the_one_the_platform_picks_are_stepped_over() {
+    let found = idents(
+        "#if CPU == .X64 { live :: 1; } else #if CPU == .ARM64 { dead_a :: 1; } else { dead_b :: 2; } after :: 3;",
+    );
+
+    assert!(found.contains(&"live".to_string()), "{found:?}");
+    assert!(!found.contains(&"dead_a".to_string()), "{found:?}");
+    assert!(!found.contains(&"dead_b".to_string()), "{found:?}");
+    assert!(found.contains(&"after".to_string()), "{found:?}");
+
+    // The chain the platform enters at its second arm: the final `else` is dead, the first arm too.
+    let found = idents(
+        "#if CPU == .ARM64 { dead_a :: 1; } else #if CPU == .X64 { live :: 2; } else { dead_b :: 3; } after :: 4;",
+    );
+
+    assert!(!found.contains(&"dead_a".to_string()), "{found:?}");
+    assert!(found.contains(&"live".to_string()), "{found:?}");
+    assert!(!found.contains(&"dead_b".to_string()), "{found:?}");
+
+    // Nothing decided before an `else` that is live.
+    let found = idents("#if CPU == .ARM64 { dead :: 1; } else { live :: 2; } after :: 3;");
+
+    assert!(found.contains(&"live".to_string()), "{found:?}");
+}
+
+/// An `else` that is not a block after the decided arm does not make the next block dead.
+#[test]
+fn an_else_without_a_block_does_not_hide_the_next_block() {
+    let found = idents(
+        "#if CPU == .X64 { live :: 1; } else other :: 2; f :: () { inside :: 3; } after :: 4;",
+    );
+
+    assert!(found.contains(&"inside".to_string()), "{found:?}");
+    assert!(found.contains(&"after".to_string()), "{found:?}");
+}

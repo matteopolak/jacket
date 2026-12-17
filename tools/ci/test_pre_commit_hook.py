@@ -46,7 +46,8 @@ class PreCommitHookTests(unittest.TestCase):
         (self.repo / ".githooks").mkdir()
         shutil.copy(REPO / ".githooks/pre-commit", self.repo / ".githooks/pre-commit")
         (self.repo / "tools/dev").mkdir(parents=True)
-        for script in ("dev.py", "build_slot.py", "staged-files.sh"):
+        # What `dev.py` imports sits beside it.
+        for script in (*(p.name for p in (REPO / "tools/dev").glob("*.py")), "staged-files.sh"):
             shutil.copy(REPO / "tools/dev" / script, self.repo / "tools/dev" / script)
         shutil.copy(REPO / "tools/repo_output.py", self.repo / "tools/repo_output.py")
         shutil.copytree(

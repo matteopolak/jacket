@@ -81,7 +81,7 @@ def fetch(major: str) -> Path:
                 members.append(member)
         tar.extractall(target, members=members, filter="data")
 
-    stamp.write_text(contents)
+    stamp.write_text(contents, newline="\n")
     return target
 
 

@@ -7,7 +7,7 @@ use std::process::Command;
 use test_support::process::checked;
 use test_support::{TempDir, toolchain};
 
-use super::{exe_path, jaic, repo_root};
+use super::{cranelift_builds_here, exe_path, jaic, repo_root};
 
 const ARM: [&str; 14] = [
     "sha1c",
@@ -93,6 +93,10 @@ fn sha_procedures_pass_and_use_the_instructions() {
     };
 
     for backend in ["llvm", "cranelift"] {
+        if backend == "cranelift" && !cranelift_builds_here() {
+            continue;
+        }
+
         let exe = build(backend, None, &dir, &format!("host-{backend}"));
         let run = Command::new(&exe).output().unwrap();
 

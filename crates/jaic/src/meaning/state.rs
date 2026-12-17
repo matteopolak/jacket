@@ -5,12 +5,12 @@ use std::path::PathBuf;
 use std::rc::Rc;
 
 use super::rules::unused_parameter::Variants;
-use crate::fxhash::HashMap;
 
 #[derive(Default)]
 pub struct State {
-    /// The definitions of the `.jai` files around a directory, by directory.
-    pub(super) variants: RefCell<HashMap<PathBuf, Rc<Variants>>>,
+    /// The definitions of the files the program's module names without loading them, read when a
+    /// rule first asks.
+    pub(super) variants: std::cell::OnceCell<Rc<Variants>>,
     /// Resolved paths.
     pub(super) canon: crate::paths::CanonCache,
     /// The resolved paths of the files the program loads, made when a rule first asks.

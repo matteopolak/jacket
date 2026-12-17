@@ -1,7 +1,7 @@
 //! The soft `long double` routines against the x87. LLVM computes the operations on the
 //! processor, Cranelift calls the soft-numbers procedures: the program prints hashes of the
 //! result bits (edge values, denormals, infinities, NaNs and ties among them), so the two builds
-//! must print the same text. The x87 exists only on x86-64, so `native.rs` builds this file only
+//! must print the same text. The x87 exists only on x86-64 outside Windows, so `native.rs` builds this file only
 //! there.
 use std::process::Command;
 

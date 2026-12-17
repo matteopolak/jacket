@@ -6,7 +6,7 @@ use std::process::Command;
 
 use test_support::TempDir;
 
-use super::{exe_path, jaic, repo_root};
+use super::{cranelift_builds_here, exe_path, jaic, repo_root};
 
 /// A program that loads the fixture and exits with `check()`.
 pub(super) fn wide_scalars_program(dir: &Path) -> std::path::PathBuf {
@@ -115,11 +115,6 @@ fn expected_stdout(source: &Path) -> String {
         .first()
         .expect("the program ends with its expected output")
         .to_string()
-}
-
-/// Whether Cranelift writes unoptimized builds on this host (LLVM writes arm64 Windows builds).
-fn cranelift_builds_here() -> bool {
-    !cfg!(all(windows, not(target_arch = "x86_64")))
 }
 
 /// Every `s128` and `u128` operation, on edge values, gives the results Python's integers give,
@@ -246,7 +241,8 @@ fn wide_float_text_builds_without_leaving_cranelift() {
     );
 
     let by_default = exe_path(&dir, "default");
-    let build = jaic()
+    // Not `jaic()`: a run with `JACKET_TEST_CODEGEN_UNITS` names LLVM there, and this build must name none.
+    let build = Command::new(env!("CARGO_BIN_EXE_jaic"))
         .env("JAIC_PROGRESS", "plain")
         .arg(&source)
         .arg("-exe")

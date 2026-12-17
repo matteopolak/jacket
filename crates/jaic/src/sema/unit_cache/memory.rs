@@ -263,6 +263,24 @@ impl UnitCache {
             .map(|(_, body)| body.clone())
     }
 
+    /// The names of the procedures whose bodies were tried and cannot be kept, sorted, once each
+    /// per unit (the name part of the key of `Compiler::body_key`).
+    pub fn refused_bodies(&self) -> Vec<String> {
+        let held = self
+            .bodies
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let mut names: Vec<String> = held
+            .iter()
+            .filter(|(_, (_, body))| body.is_none())
+            .filter_map(|(key, _)| key.rsplit('\0').nth(2).map(str::to_string))
+            .collect();
+
+        names.sort();
+        names.dedup();
+        names
+    }
+
     /// Keeps `body` under `key` in the library state `epoch`; `None` notes that it cannot be
     /// kept, so it is not tried again.
     pub fn put_body(&self, key: String, epoch: u64, body: Option<Arc<super::StoredBody>>) {

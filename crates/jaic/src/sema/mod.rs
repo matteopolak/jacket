@@ -82,6 +82,7 @@ mod lambda;
 pub(crate) mod lower;
 mod meta_state;
 mod modify;
+mod module_asm;
 mod module_rank;
 mod modules;
 mod name_caches;

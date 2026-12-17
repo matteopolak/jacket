@@ -2,7 +2,6 @@
 use std::sync::Arc;
 
 use super::api::{Comment, CommentKind, FILL_BATCH, PlatformTarget};
-use super::conditions::fold_or;
 use super::mark::Mark;
 use super::punct::{INTEGER_TOO_BIG, P, match_punct};
 use super::{Literals, Tok, Token, TokenList};
@@ -35,6 +34,9 @@ pub(super) struct Lexer<'a> {
     pub(super) opaque_braces: usize,
     /// The index in `out` of the latest `#if` directive (`usize::MAX` before the first).
     pub(super) last_if: usize,
+    /// Where the lexer is in the arms after a file-level `#if` block the platform picked, which
+    /// are all dead: [`Chain`].
+    pub(super) chain: super::platform_skip::Chain,
     /// Asked every `STOP_POLL_TOKENS` tokens (`lex_stoppable`).
     pub(super) stop: Option<&'a mut dyn FnMut() -> bool>,
     /// Tokens left until `stop` is asked; `u32::MAX` (never reached in practice) without one.
@@ -67,7 +69,7 @@ const SCAN_UNIT: usize = 64;
 const SCAN_CHUNK: usize = 4096;
 
 /// The offset just past the closing quote of a string whose body starts at `at`.
-fn skip_string(src: &[u8], mut at: usize) -> usize {
+pub(super) fn skip_string(src: &[u8], mut at: usize) -> usize {
     while at < src.len() && src[at] != b'"' {
         if src[at] == b'\\' {
             at += 1;
@@ -188,6 +190,7 @@ impl<'a> Lexer<'a> {
             braces: Vec::new(),
             opaque_braces: 0,
             last_if: usize::MAX,
+            chain: super::platform_skip::Chain::None,
             stop: None,
             countdown: u32::MAX,
             stopped: false,
@@ -327,6 +330,10 @@ impl<'a> Lexer<'a> {
             && let Some(regions) = self.regions.as_mut()
         {
             regions.push(Span::new(self.file, start, self.at));
+        }
+
+        if self.chain != super::platform_skip::Chain::None {
+            self.advance_chain(tok);
         }
 
         self.out.push(Token {
@@ -551,142 +558,6 @@ impl<'a> Lexer<'a> {
         }
 
         Ok(false)
-    }
-
-    /// Follows the nesting of braces so a file-level `#if` can be recognized, and steps over
-    /// the body of one the platform rules out.
-    pub(super) fn track_brace(&mut self, p: P) {
-        match p {
-            P::DotBrace => {
-                self.braces.push(false);
-                self.opaque_braces += 1;
-            }
-            P::RBrace => {
-                if self.braces.pop() == Some(false) {
-                    self.opaque_braces -= 1;
-                }
-            }
-            P::LBrace => {
-                let decided = if self.opaque_braces == 0 {
-                    self.platform
-                        .and_then(|target| self.condition_before_brace(target))
-                } else {
-                    None
-                };
-
-                match decided {
-                    Some(false) if self.skip_block() => {}
-                    Some(true) => self.braces.push(true),
-                    _ => {
-                        self.braces.push(false);
-                        self.opaque_braces += 1;
-                    }
-                }
-            }
-            _ => {}
-        }
-    }
-
-    /// The value of the `#if` condition that ends at the `{` just pushed, when it is only
-    /// `OS` and `CPU` tests (`==`, `!=`, `!(..)`, `&&`, `||`, parentheses).
-    fn condition_before_brace(&self, target: PlatformTarget) -> Option<bool> {
-        let brace = self.out.len().checked_sub(1)?;
-        let limit = brace.saturating_sub(64);
-        // The latest `#if` in the 64 tokens before the brace.
-        let start = self.last_if;
-
-        if start < limit || start >= brace {
-            return None;
-        }
-
-        let cond = &self.out[start + 1..brace];
-        let mut at = 0;
-        let value = fold_or(cond, &mut at, target)?;
-
-        (at == cond.len()).then_some(value)
-    }
-
-    /// Steps over the rest of a `{` block just pushed, up to its matching `}`, which is pushed.
-    /// False (with the position unchanged) when the body holds something this does not
-    /// follow exactly as `run` does: a here-string.
-    fn skip_block(&mut self) -> bool {
-        let src = self.src;
-        let mut at = self.at;
-        let mut depth = 1usize;
-        let mut newline = false;
-
-        while at < src.len() {
-            match src[at] {
-                b'{' => depth += 1,
-                b'}' => {
-                    depth -= 1;
-
-                    if depth == 0 {
-                        self.at = at + 1;
-                        self.newline = newline;
-                        self.push(Tok::Punct(P::RBrace), at);
-
-                        return true;
-                    }
-                }
-                b'\n' => newline = true,
-                b'"' => at = skip_string(src, at + 1),
-                b'@' => {
-                    if src.get(at + 1) == Some(&b'"') {
-                        at = skip_string(src, at + 2);
-                    } else {
-                        at = match note_end(src, at + 1) {
-                            Ok(end) | Err(end) => end - 1,
-                        };
-                    }
-                }
-                b'/' if src.get(at + 1) == Some(&b'/') => {
-                    while at < src.len() && src[at] != b'\n' {
-                        at += 1;
-                    }
-
-                    continue;
-                }
-                b'/' if src.get(at + 1) == Some(&b'*') => {
-                    at += 2;
-                    let mut nesting = 1;
-
-                    while nesting > 0 && at < src.len() {
-                        if src[at] == b'/' && src.get(at + 1) == Some(&b'*') {
-                            nesting += 1;
-                            at += 2;
-                        } else if src[at] == b'*' && src.get(at + 1) == Some(&b'/') {
-                            nesting -= 1;
-                            at += 2;
-                        } else {
-                            if src[at] == b'\n' {
-                                newline = true;
-                            }
-
-                            at += 1;
-                        }
-                    }
-
-                    continue;
-                }
-                b'#' => {
-                    let mut name = at + 1;
-
-                    while matches!(src.get(name), Some(b' ' | b'\t')) {
-                        name += 1;
-                    }
-
-                    if src[name.min(src.len())..].starts_with(b"string") {
-                        return false;
-                    }
-                }
-                _ => {}
-            }
-
-            at += 1;
-        }
-
-        false
     }
 
     /// `.5` is a float literal unless the dot continues an expression (`x.5`, `1..5`).

@@ -71,6 +71,11 @@ rules = { single_case_switch = "allow" }
 paths = ["tests/corpus/positive/source-code-capture.jai"]
 rules = { shadowed_local = "allow" }
 
+# This hash-pinned fixture's `#modify` reads only the type, so its `text` parameter is there to give the procedure a runtime signature.
+[[lint.overrides]]
+paths = ["tests/corpus/positive/modify-poly-struct-type-info.jai"]
+rules = { unused_parameter = "allow" }
+
 # The compiler's own tests and fixtures write what it warns about on purpose: leniencies, format
 # mismatches and narrow shifts are the inputs under test.
 [[lint.overrides]]

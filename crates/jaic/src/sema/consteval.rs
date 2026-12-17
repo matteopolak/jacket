@@ -170,6 +170,8 @@ impl Compiler {
                 values.push(self.read_value(addr, ty, span)?);
             }
 
+            self.effects_run_done(&mark);
+
             match slot {
                 RunSlot::Kept(kept) => {
                     let again: Vec<StoredValue> =

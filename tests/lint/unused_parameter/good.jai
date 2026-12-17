@@ -38,7 +38,11 @@ later :: (count: int) {}
     }
 }
 
-// A variant whose twin lives in another file, which the build may not load.
+// A variant whose twin lives in another file, which this build does not load but this file names.
+#if false {
+    #load "backend_other.jai";
+}
+
 backend_step :: (count: int, scale: int) -> int {
     return count;
 }

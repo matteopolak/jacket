@@ -1,3 +1,4 @@
+// test: skip_on(.WASM, reason = "needs Extensions/Io fibers, which wasm cannot run (no stack switching)")
 // Host name matching, checked against answers worked out in Python from RFC 9525 section 6 (RFC 6125
 // before it) by tools/conformance/stdlib/tls.py: every certificate there is signed by the test CA
 // and carries the key of fixtures/server.pem, so a client that trusts that CA accepts the chain and

@@ -255,7 +255,7 @@ def fetch() -> Path:
     generated(cases)
     license_text = repo_file("zlib", "LICENSE")
     (target / "LICENSE-zlib").write_bytes(license_text)
-    (target / "cases.txt").write_text("".join(cases.lines), encoding="ascii")
+    (target / "cases.txt").write_text("".join(cases.lines), encoding="ascii", newline="\n")
     return target
 
 

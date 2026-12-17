@@ -123,7 +123,7 @@ def scale(v, depth):
 def write(name, text):
     target = output_dir("image-conformance")
     target.mkdir(parents=True, exist_ok=True)
-    (target / name).write_text(text)
+    (target / name).write_text(text, newline="\n")
 
 
 def jai_string(data):

@@ -977,7 +977,7 @@ def main():
     parser.add_argument("--output", type=Path, help="the file to write (default: target/noise-conformance/expected.jai)")
     path = parser.parse_args().output or output_dir("noise-conformance", "expected.jai")
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(generate())
+    path.write_text(generate(), newline="\n")
     print(path)
 
 

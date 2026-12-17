@@ -197,7 +197,7 @@ def run_suite(args, name: str, bindir: Path, regress: Path, libdir: Path, out: P
     run = subprocess.run(command, cwd=outdir, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
     print(run.stdout, end="", flush=True)
     summary = outdir / "summary.txt"
-    summary.write_text(run.stdout)
+    summary.write_text(run.stdout, newline="\n")
     return parse_results(summary)
 
 
@@ -243,7 +243,7 @@ def ipc_run_lib() -> Path | None:
                 members.append(member)
         tar.extractall(target, members=members, filter="data")
 
-    (target / ".complete").write_text("")
+    (target / ".complete").write_text("", newline="\n")
     return lib
 
 
@@ -300,7 +300,7 @@ def run_tap_file(args, suite: dict, source: Path, bindir: Path, mode: str, out: 
         kill_tree(process)
         output, _ = process.communicate()
         output += f"\n# timed out after {TAP_TIMEOUT} seconds\n"
-    (work / "prove.log").write_text(output)
+    (work / "prove.log").write_text(output, newline="\n")
     return parse_tap(output)
 
 
