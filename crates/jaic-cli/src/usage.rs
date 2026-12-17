@@ -1,7 +1,7 @@
 //! Help text and command line error messages.
 use argdef::{Args, Row};
 use jaic_cli_args::cli::Cli;
-use jaic_cli_args::options::{CliError, NO_MAIN_STATUS};
+use jaic_cli_args::options::{CliError, NO_MAIN_STATUS, NO_NATIVE_BACKEND_STATUS};
 
 /// `jaic -help`, with bold headings and flags when `color`.
 pub(super) fn usage_text(color: bool) -> String {
@@ -38,9 +38,10 @@ pub(super) fn usage_text(color: bool) -> String {
             "Exit status: 0 success, 1 the program failed to compile, an input file cannot be read
 or a runtime error stopped it (`-interp` otherwise exits with the program's own status),
 2 a command-line mistake, {no_main} a build found no `main` to make an executable from,
-{limit} the memory limit, {crash} native code crashed under the interpreter, 101 an
+{no_native} a native build with a jaic that has no native backend, {limit} the memory limit, {crash} native code crashed under the interpreter, 101 an
 internal compiler error",
             no_main = NO_MAIN_STATUS,
+            no_native = NO_NATIVE_BACKEND_STATUS,
             limit = jaic::memory_limit::EXIT_CODE,
             crash = jaic::interp::CRASH_STATUS,
         ))

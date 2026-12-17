@@ -1,11 +1,13 @@
 //! Implicit conversions (with overload costs) and explicit casts.
 mod casts;
+mod classify;
 mod coerce;
 mod cost;
 mod implicit;
 mod same_bits;
 mod wrap;
 
+pub(in crate::sema) use classify::{Conversion, Facts};
 pub(in crate::sema) use implicit::float32_holds;
 pub(in crate::sema) use wrap::{Site, Wrap, wrap_suggestion, wrapped_text};
 

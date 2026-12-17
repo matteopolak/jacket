@@ -36,6 +36,7 @@ fn errors_are_matched_by_file_code_and_message() {
         end: start + 1,
         code: "unknown-identifier",
         message: message.into(),
+        data: jaic::diagnostics::Data::None,
     };
     let before = [
         e(3, "unknown identifier `x`"),

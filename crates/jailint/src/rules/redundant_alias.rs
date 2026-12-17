@@ -321,6 +321,7 @@ fn push(span: Span, message: String, help: String, edits: Vec<Edit>, out: &mut V
             edits,
             machine_applicable: true,
         }),
+        strict: false,
     });
 }
 

@@ -8,6 +8,7 @@ use super::{
 };
 use crate::diagnostics::Code;
 use crate::sema::TypeState;
+use crate::sema::convert::{Conversion, Facts};
 use crate::sema::lower::Origin;
 use crate::source::{Applicability, Suggestion};
 
@@ -509,7 +510,7 @@ impl Compiler {
                         self.arg_operand(f, arg, Some(param.ty))?
                     }
                     _ => {
-                        let body = Arc::new(ast::CodeBody::Expr(expr.clone()));
+                        let body = Arc::new(super::baking::code_body_of_arg(expr));
 
                         Operand::Const {
                             ty: TypeId::CODE,
@@ -523,7 +524,9 @@ impl Compiler {
             Slot::Arg(a) | Slot::Spread(a) => {
                 let op = self.arg_operand(f, &args[*a], Some(param.ty))?;
 
-                if self.ty.auto_deref_arg(op.ty(), param.ty) {
+                if self.classify(op.ty(), Facts::argument(false), param.ty)
+                    == Some(Conversion::ArgumentDeref)
+                {
                     let (_, p) = self.rvalue(f, op, args[*a].span)?;
 
                     Operand::Place {

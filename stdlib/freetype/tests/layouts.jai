@@ -1,4 +1,5 @@
 // test: only(.LINUX)
+// Ours: the size of each FreeType declaration on the CPU it is compiled for.
 // The declarations are the ones of the CPU they are compiled for: `ptrdiff_t`, `FT_Long` and the records that hold pointers or
 // `long` have that CPU's size. The sizes are checked while compiling, so a check for another CPU (`jaic -check -target ...`)
 // checks that CPU's declarations.

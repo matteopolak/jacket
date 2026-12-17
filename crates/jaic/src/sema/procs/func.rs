@@ -212,6 +212,16 @@ impl Compiler {
 
                     self.ct.interp.public_bindings.push(binding);
 
+                    // A tree handed back is spelled from its records, so none may lack a member.
+                    if matches!(
+                        operation,
+                        crate::build::public_api::Operation::ModifyProcedure
+                    ) {
+                        self.src
+                            .sources
+                            .note_node_read(jaic_syntax::source::ALL_RECORDS, "*");
+                    }
+
                     if matches!(
                         operation,
                         crate::build::public_api::Operation::TypeTable

@@ -103,43 +103,49 @@ impl<'ctx> Backend<'ctx, '_> {
     }
 
     /// Function type and parameter mapping for an IR signature.
-    pub(super) fn lower_sig(&self, sig: &Sig) -> Lowered<'ctx> {
-        let cabi = if sig.conv == Conv::C {
-            sig.c_abi.as_deref()
-        } else {
-            None
-        };
-        let ret_agg = cabi.and_then(|c| c.ret.clone());
+    pub(super) fn lower_sig(&self, sig: &Sig) -> std::rc::Rc<Lowered<'ctx>> {
+        if let Some(lowered) = self.sigs.borrow().get(sig) {
+            return lowered.clone();
+        }
+
+        let lowered = std::rc::Rc::new(self.plan_sig(sig));
+
+        self.sigs.borrow_mut().insert(sig.clone(), lowered.clone());
+        lowered
+    }
+
+    /// [`Self::lower_sig`] without the cache: a signature is planned once per backend and each
+    /// call through it reads the plan.
+    fn plan_sig(&self, sig: &Sig) -> Lowered<'ctx> {
+        let plan = abi::SigPlan::new(sig, self.arch, &self.layout);
         let mut llvm_params: Vec<BasicMetadataTypeEnum<'ctx>> = Vec::new();
         let mut attrs = Vec::new();
-        // `#cpp_return_type_is_non_pod`: C++ returns a class with a non-trivial copy or
-        // destructor through the hidden result pointer, however small it is.
-        let forced_sret = cabi.is_some_and(|c| c.ret_indirect);
-        // A Microsoft C++ member function takes the result pointer after its object, as an
-        // ordinary second argument.
-        let after_this = cabi.is_some_and(|c| c.ret_after_this);
-        let ret = match &ret_agg {
-            Some(layout) => {
-                if let Some(pieces) =
-                    abi::classify_ret(self.arch, layout, &self.layout).filter(|_| !forced_sret)
-                {
-                    RetPlan::Registers(layout.clone(), pieces)
-                } else {
-                    if !after_this {
-                        attrs.push((0, ParamAttr::Sret(layout.size)));
+        let ret = match plan.ret {
+            abi::RetPlan::Scalars(tys) => RetPlan::Scalars(tys),
+            abi::RetPlan::Registers(layout, pieces) => RetPlan::Registers(layout, pieces),
+            abi::RetPlan::Sret => {
+                // The hidden result pointer is the first LLVM parameter, unless a Microsoft
+                // C++ member function takes it after its object (placed below).
+                if !plan.ret_after_this {
+                    let size = sig
+                        .c_abi
+                        .as_deref()
+                        .and_then(|c| c.ret.as_ref())
+                        .map_or(0, |l| l.size);
 
-                        if abi::sret_is_inreg(self.arch, forced_sret) {
-                            attrs.push((0, ParamAttr::InReg));
-                        }
+                    attrs.push((0, ParamAttr::Sret(size)));
 
-                        llvm_params.push(self.ptr_ty().into());
+                    if abi::sret_is_inreg(self.arch, plan.forced_sret) {
+                        attrs.push((0, ParamAttr::InReg));
                     }
 
-                    RetPlan::Sret
+                    llvm_params.push(self.ptr_ty().into());
                 }
+
+                RetPlan::Sret
             }
-            None => RetPlan::Scalars(sig.returns.clone()),
         };
+        let after_this = plan.ret_after_this;
         let mut sret_at = 0;
 
         // FastISel on AArch64 hands any function whose result is a bare `i8` or `i16` to the
@@ -154,18 +160,17 @@ impl<'ctx> Backend<'ctx, '_> {
         }
 
         let mut params = Vec::new();
-        let mut budget = abi::RegBudget::new(
-            self.arch,
-            matches!(ret, RetPlan::Sret)
-                && (after_this || abi::sret_takes_int_register(self.arch, forced_sret)),
-        );
         // Variadic arguments are not part of the LLVM function type.
         let mut fixed = None;
 
-        for (i, &ty) in sig.params.iter().enumerate() {
+        for (i, planned) in plan.params.into_iter().enumerate() {
             if after_this && i == 1 && matches!(ret, RetPlan::Sret) {
                 sret_at = llvm_params.len() as u32;
-                let size = ret_agg.as_ref().map_or(0, |l| l.size);
+                let size = sig
+                    .c_abi
+                    .as_deref()
+                    .and_then(|c| c.ret.as_ref())
+                    .map_or(0, |l| l.size);
 
                 attrs.push((sret_at, ParamAttr::Sret(size)));
 
@@ -178,55 +183,45 @@ impl<'ctx> Backend<'ctx, '_> {
                 llvm_params.push(self.ptr_ty().into());
             }
 
-            if sig.c_varargs && i == sig.c_fixed as usize {
+            if plan.variadic && i == plan.fixed {
                 fixed = Some(llvm_params.len());
             }
 
-            if ret_agg.is_some() && i == sig.out_index() {
-                params.push(ParamPlan::Dropped);
-                continue;
-            }
-
-            let layout = cabi.and_then(|c| c.params.get(i).cloned().flatten());
-
-            if let Some(layout) = layout {
-                let passing = if sig.c_varargs {
-                    abi::classify_vararg(self.arch, &layout, &self.layout)
-                } else {
-                    abi::classify_arg(self.arch, &layout, &self.layout)
-                };
-                let passing = budget.aggregate(passing);
-                let array = passing.as_array(self.arch, sig.c_varargs);
-
-                match &passing {
-                    Passing::Registers(pieces) if array => {
-                        let elem = self.piece_ty(pieces[0].ty);
-
-                        llvm_params.push(elem.array_type(pieces.len() as u32).into());
-                        params.push(ParamPlan::AggArray(layout, pieces.clone()));
-
-                        continue;
-                    }
-                    Passing::Registers(pieces) => {
-                        for p in pieces {
-                            llvm_params.push(self.piece_ty(p.ty).into());
-                        }
-                    }
-                    Passing::ByVal => {
-                        attrs.push((
-                            llvm_params.len() as u32,
-                            ParamAttr::ByVal(layout.size, layout.align.max(8)),
-                        ));
-                        llvm_params.push(self.ptr_ty().into());
-                    }
-                    Passing::Indirect => llvm_params.push(self.ptr_ty().into()),
+            match planned {
+                abi::ParamPlan::Dropped => params.push(ParamPlan::Dropped),
+                abi::ParamPlan::Scalar(ty) => {
+                    llvm_params.push(self.ll(ty).into());
+                    params.push(ParamPlan::Scalar(ty));
                 }
+                abi::ParamPlan::Agg(layout, passing) => {
+                    let array = passing.as_array(self.arch, plan.variadic);
 
-                params.push(ParamPlan::Agg(layout, passing));
-            } else {
-                budget.scalar(ty);
-                llvm_params.push(self.ll(ty).into());
-                params.push(ParamPlan::Scalar(ty));
+                    match &passing {
+                        Passing::Registers(pieces) if array => {
+                            let elem = self.piece_ty(pieces[0].ty);
+
+                            llvm_params.push(elem.array_type(pieces.len() as u32).into());
+                            params.push(ParamPlan::AggArray(layout, pieces.clone()));
+
+                            continue;
+                        }
+                        Passing::Registers(pieces) => {
+                            for p in pieces {
+                                llvm_params.push(self.piece_ty(p.ty).into());
+                            }
+                        }
+                        Passing::ByVal => {
+                            attrs.push((
+                                llvm_params.len() as u32,
+                                ParamAttr::ByVal(layout.size, layout.align.max(8)),
+                            ));
+                            llvm_params.push(self.ptr_ty().into());
+                        }
+                        Passing::Indirect => llvm_params.push(self.ptr_ty().into()),
+                    }
+
+                    params.push(ParamPlan::Agg(layout, passing));
+                }
             }
         }
 

@@ -45,6 +45,31 @@ pub enum Data {
     /// A call-mismatch about one argument: which way it failed, so overload ranking and the notes
     /// added for it do not read the message.
     Argument(ArgumentFault),
+    /// "expected X, found Y" where Y is this punctuation.
+    FoundPunct(crate::lexer::P),
+    /// A type mismatch or a loop over a value where one side is `bool`.
+    Bool(BoolRole),
+}
+
+/// Which side of a mismatch is `bool`. See [`Data::Bool`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BoolRole {
+    /// A `bool` was given where something else is wanted, or iterated over.
+    Given,
+    /// Something else was given where a `bool` is wanted.
+    Wanted,
+}
+
+impl BoolRole {
+    /// The role `bool` plays between the type of a value and the type wanted for it, when it
+    /// plays one: `given` and `wanted` say whether each is `bool`.
+    pub fn of(given: bool, wanted: bool) -> Option<BoolRole> {
+        match (given, wanted) {
+            (true, false) => Some(BoolRole::Given),
+            (false, true) => Some(BoolRole::Wanted),
+            _ => None,
+        }
+    }
 }
 
 /// How an argument failed to fit its parameter. See [`Data::Argument`].

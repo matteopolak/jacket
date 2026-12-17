@@ -4,7 +4,7 @@
 Fetches each module's pinned headers, runs tools/bindings/native/generate.jai on them and formats the result
 with jaifmt. Every source is pinned in tools/bindings/sources.json, which also holds the libraries the release builds,
 so their bindings match the library.
-Docs: docs/tools/native-bindings.md.
+Docs: docs/maintainers/tools/native-bindings.md.
 
 Usage: PYTHONPATH=tools python3 tools/bindings/native/generate.py [--module M]... [--check]
 """
@@ -97,15 +97,15 @@ MODULES = {
     'Android': ['android_ndk'],
     'Android_AAudio': ['android_ndk'],
     'Android_EGL': ['android_ndk'],
-    'Vulkan': ['vulkan_headers'],
+    'Vulkan': ['vulkan_headers', 'debian_sysroot'],
     'Windows': ['mingw_w64', 'win32metadata'],
     'GL': ['libglvnd', 'opengl_registry', 'egl_registry'],
     'GL_WGL': ['mingw_w64', 'opengl_registry', 'egl_registry'],
     'GL_GLX': ['libglvnd', 'opengl_registry', 'egl_registry',
                'x11', 'xorgproto'],
-    'nvidia_aftermath': ['nsight_aftermath', 'mingw_w64', 'vulkan_headers'],
+    'nvidia_aftermath': ['nsight_aftermath', 'mingw_w64', 'vulkan_headers', 'debian_sysroot'],
     'Curl': ['curl', 'debian_sysroot'],
-    'ImGui': ['imgui'],
+    'ImGui': ['imgui', 'debian_sysroot'],
     'Raylib': ['raylib'],
     'SDL3': ['sdl3'],
     'WebGPU': ['webgpu_headers'],
@@ -136,10 +136,13 @@ CPU_MERGED = {'X11', 'Windows', 'Curl', 'freetype', 'POSIX_macos', 'POSIX_linux'
 CPU_ORDER = ['x64', 'arm64', 'x86', 'arm', 'powerpc64', 's390x']
 CPU_FILE = re.compile(r'^(?P<stem>.+)-(?P<cpu>x64|arm64|x86|arm|powerpc64|s390x)(?P<group>-[a-z0-9_]+)?\.jai$')
 
-# Modules read for Windows and for the host, written as one file with the difference in an `#if OS == .WINDOWS` block:
-# the files that start with the folder name here are the Windows reading of the file named without it.
+# Modules read for Windows, for each Linux CPU and for the host, written as one file: what every reading declares alike
+# once, and each difference in an `#if` block. The files that start with the name here are the Windows reading of the
+# file named without it, and `declarations/linux-<cpu>` is a Linux CPU's.
 OS_MERGED = {name: 'declarations/windows' for name in ('Vulkan', 'ImGui', 'nvidia_aftermath')}
-OS_CONDITIONS = {'windows': 'OS == .WINDOWS', 'other': 'OS != .WINDOWS'}
+OS_ORDER = ['windows', *(f'linux-{cpu}' for cpu in CPU_ORDER), 'other']
+OS_CONDITIONS = {'windows': 'OS == .WINDOWS', 'other': '(OS != .WINDOWS && OS != .LINUX)',
+                 **{f'linux-{cpu}': f'(OS == .LINUX && {condition})' for cpu, condition in CPU_CONDITIONS.items()}}
 
 
 def cpu_reading(name):
@@ -156,16 +159,21 @@ def cpu_reading(name):
 
 
 def os_reading(windows_prefix):
-    """The classifier of an `OS_MERGED` module: the file for every system, and whether this one is Windows'.
+    """The classifier of an `OS_MERGED` module: the file for every system, and which reading this one is.
 
     >>> os_reading('declarations/windows')('declarations/windows-prototypes.jai')
     ('declarations-prototypes.jai', 'windows')
+    >>> os_reading('declarations/windows')('declarations/linux-x86-prototypes.jai')
+    ('declarations-prototypes.jai', 'linux-x86')
     >>> os_reading('declarations/windows')('declarations.jai')
     ('declarations.jai', 'other')
     """
     def classify(name):
         if name.startswith(windows_prefix):
             return 'declarations' + name[len(windows_prefix):], 'windows'
+        found = cpu_reading(name)
+        if found and found[0].startswith('declarations/linux'):
+            return 'declarations' + found[0][len('declarations/linux'):], 'linux-' + found[1]
         return name, 'other'
     return classify
 
@@ -201,9 +209,10 @@ LINUX_CPUS = {
 }
 
 # Modules that have a Linux file per CPU like `POSIX_linux`, as the folder of the stdlib each is written to. `X11` has
-# no other file; `Curl` and `freetype` keep `declarations.jai` for the Mac, which only a Mac writes.
-HOST_AND_LINUX = {'Curl', 'freetype'}
-LINUX_MODULES = {'POSIX_linux': 'POSIX', 'Curl': 'Curl', 'freetype': 'freetype', 'X11': 'X11'}
+# no other file; `Curl`, `freetype`, `Vulkan`, `ImGui` and `nvidia_aftermath` keep `declarations.jai` for the Mac, which only a Mac writes.
+HOST_AND_LINUX = {'Curl', 'freetype', 'Vulkan', 'ImGui', 'nvidia_aftermath'}
+LINUX_MODULES = {'POSIX_linux': 'POSIX', 'Curl': 'Curl', 'freetype': 'freetype', 'Vulkan': 'Vulkan', 'ImGui': 'ImGui',
+                 'nvidia_aftermath': 'nvidia_aftermath', 'X11': 'X11'}
 
 # `POSIX_android` is one file per CPU, each read from the NDK sysroot (the `android_ndk` pin): the clang target (the
 # lowest API level the stdlib supports) and the folder of the sysroot that holds that CPU's headers.
@@ -613,8 +622,9 @@ def generate(module, jaic, jaifmt, scratch, system, clang_arguments, aftermath, 
     `wrapper_prefix` also has C wrappers for what its headers define `static`: `wrappers`, a list, receives their source."""
     sources, folders = [], []
     for pin in MODULES[module]:
-        if pin == 'debian_sysroot' and not sdk:
+        if pin == 'debian_sysroot' and not sdk and module not in OS_MERGED:
             # A module with a file for the Mac or Windows too names the C library headers only in the Linux files.
+            # One folded across systems names them in the one file every reading shares.
             continue
         source = MANIFEST.pin(pin)
         sources.append(source)
@@ -997,7 +1007,7 @@ def main():
                     emit(files)
             if folded:
                 if module in OS_MERGED:
-                    merged, replaced = merge_systems.fold(produced, os_reading(OS_MERGED[module]), ['windows', 'other'], OS_CONDITIONS)
+                    merged, replaced = merge_systems.fold(produced, os_reading(OS_MERGED[module]), OS_ORDER, OS_CONDITIONS)
                 else:
                     merged, replaced = merge_systems.fold(produced, cpu_reading, CPU_ORDER, CPU_CONDITIONS)
                 alone = {name: text for name, text in produced.items() if name not in replaced}

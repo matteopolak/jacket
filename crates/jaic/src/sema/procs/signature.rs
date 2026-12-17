@@ -257,7 +257,11 @@ impl Compiler {
     /// [`Self::param_is_code`], or `None` before the name has resolved to a type.
     pub(crate) fn param_code_known(&mut self, proc: ProcId, param: &ast::Param) -> Option<bool> {
         let Some(ty) = &param.ty else {
-            return Some(false);
+            // `children := #code,null` has the type of its default.
+            return Some(matches!(
+                param.default.as_ref().map(|d| &d.kind),
+                Some(ast::ExprKind::Code(_))
+            ));
         };
         let ast::ExprKind::Ident(name) = ty.kind else {
             return Some(false);

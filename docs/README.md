@@ -23,7 +23,7 @@ New to Jai or Jacket? Install it ([install channels](tools/install.md)) and read
 - [`jaifmt`](tools/jaifmt.md) ([settings](tools/jaifmt-rules.md)) and [`jailint`](tools/jailint.md).
 - [The playground](tools/playground.md).
 - [Install](tools/install.md), [prerequisites](tools/prerequisites.md), [environment variables](tools/environment.md) and [community chat](tools/community-chat.md).
-- [C bindings](tools/native-bindings.md) ([header comments](tools/bindings-comments.md)) and [bundled native libraries](tools/native-libs.md).
+- [Bindings from C headers](tools/bindings-comments.md) and [bundled native libraries](tools/native-libraries.md).
 
 The [command-line reference](reference/tools.md) lists every flag and environment variable, and the [lint rules](reference/lint-rules.md) list every rule. Both are generated from the code by `tools/generators/generate_reference_docs.py`. The docs site's [front page](reference/home.md) is in the same folder.
 

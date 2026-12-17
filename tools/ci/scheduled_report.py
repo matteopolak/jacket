@@ -172,7 +172,7 @@ def headers_section(rows: list) -> list[str]:
     if not behind:
         return lines + ["Every header source is current."]
     lines += ["These sources of the generated bindings have a newer upstream release "
-              "([how to move one](https://github.com/matteopolak/jacket/blob/main/docs/tools/native-bindings.md#header-sources)):",
+              "([how to move one](https://github.com/matteopolak/jacket/blob/main/docs/maintainers/tools/native-bindings.md#header-sources)):",
               "", "| Source | Pinned | Latest |", "| --- | --- | --- |"]
 
     def short(version: str) -> str:

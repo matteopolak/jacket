@@ -84,9 +84,9 @@ pub(super) fn emit(
             continue;
         }
 
-        let explanation = if cx.lifetime_mode == jacket_config::LifetimeMode::Strict
-            && states.get(i).is_some_and(|s| s[cell] != super::DEAD)
-        {
+        let strict = cx.lifetime_mode == jacket_config::LifetimeMode::Strict
+            && states.get(i).is_some_and(|s| s[cell] != super::DEAD);
+        let explanation = if strict {
             format!(
                 "strict mode: `{}` may outlive the storage or element it refers to along a bad path",
                 cx.src(at)
@@ -130,6 +130,7 @@ pub(super) fn emit(
             ),
         );
 
+        report.strict = strict;
         report.label = Some(
             if logical {
                 "pointer used here after its element was moved or removed"

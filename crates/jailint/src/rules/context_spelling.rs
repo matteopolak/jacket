@@ -83,6 +83,7 @@ pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
                 }],
                 machine_applicable: true,
             }),
+            strict: false,
         });
     }
 }

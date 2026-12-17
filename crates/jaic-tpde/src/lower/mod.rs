@@ -484,6 +484,8 @@ pub(crate) fn function(
     let func = program.funcs[index]
         .as_ref()
         .ok_or("function has no body")?;
+    // Only this function's body changes: the rest of the program is read as it is.
+    let func = &*jaic::ir::legalize_func(func, &crate::CAPABILITIES, true);
     let sym = syms.func(m, program, jaic::ir::FuncId(index as u32))?;
 
     let first_val = m.vals.len() as u32;
@@ -702,7 +704,9 @@ impl Fx<'_, '_> {
                 _ => false,
             },
             Inst::Call(call) => match call.callee {
-                Callee::Foreign(id) => self.f.syms.is_llvm(id, "trap"),
+                Callee::Foreign(id) => {
+                    self.f.syms.llvm_op(id) == Some(jaic::ir::LlvmIntrinsic::Trap)
+                }
                 _ => false,
             },
             _ => false,
@@ -928,7 +932,9 @@ impl Fx<'_, '_> {
             } => {
                 let sym = match self.f.syms.foreign(self.f.m, self.f.program, *foreign)? {
                     Foreign::Func(sym) | Foreign::Data(sym) => sym,
-                    Foreign::Llvm(name) => {
+                    Foreign::Llvm {
+                        name, ..
+                    } => {
                         return Err(unsupported(format!(
                             "the address of the intrinsic `llvm.{name}`"
                         )));
@@ -1177,8 +1183,11 @@ impl Fx<'_, '_> {
                 let foreign = &program.foreigns[id.0 as usize];
 
                 match self.f.syms.foreign(self.f.m, program, *id)? {
-                    Foreign::Llvm(name) => {
-                        return self.llvm_intrinsic(&name, results, args);
+                    Foreign::Llvm {
+                        name,
+                        op,
+                    } => {
+                        return self.llvm_intrinsic(&name, op, results, args);
                     }
                     Foreign::Data(_) => {
                         return Err(format!("call to the variable '{}'", foreign.symbol).into());

@@ -7,7 +7,7 @@ use super::{
     Arc, Compiler, Diagnostic, EntityId, FileId, Result, ScopeId, Span, Sym, TypeId, Value, ast,
     err, ir, lambda, procs,
 };
-use crate::diagnostics::Code;
+use crate::diagnostics::{BoolRole, Code, Data};
 use crate::ide::{Owner, Recorder};
 use crate::lexer::has_big_float32_exponent;
 use crate::sema::SECTION_NOTE;
@@ -351,7 +351,7 @@ impl Compiler {
             && ty != declared
             && self.implicit_cost(ty, false, declared).is_none()
         {
-            return err(
+            let mut d = Diagnostic::new(
                 Code::TypeMismatch,
                 value_span,
                 format!(
@@ -360,6 +360,12 @@ impl Compiler {
                     self.ty.types.name(ty)
                 ),
             );
+
+            if let Some(role) = BoolRole::of(ty == TypeId::BOOL, declared == TypeId::BOOL) {
+                d = d.with_data(Data::Bool(role));
+            }
+
+            return Err(Box::new(d));
         }
 
         let ty = match expected {

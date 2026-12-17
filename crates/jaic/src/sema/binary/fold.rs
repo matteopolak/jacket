@@ -124,8 +124,9 @@ impl Compiler {
             return self.fold_pointer_offset(op, (*lt, lv), (*rt, rv), span);
         }
 
-        let untyped = *lu && *ru;
         let is_shift = matches!(op, BinOp::Shl | BinOp::Shr | BinOp::Rotl | BinOp::Rotr);
+        // A shift has the type of its left operand: the count's type does not make the result typed.
+        let untyped = *lu && (*ru || is_shift);
         let plain_int = |c: &Self, t: TypeId| {
             c.ty.types.int_info(t).is_some() && !matches!(c.ty.types.kind(t), TypeKind::Enum(_))
         };

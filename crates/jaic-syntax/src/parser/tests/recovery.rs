@@ -8,6 +8,24 @@ use crate::source::FileId;
 // -- diagnostics ----------------------------------------------------------------
 
 #[test]
+fn an_expected_token_error_carries_the_punctuation_it_found() {
+    use crate::diagnostics::Data;
+    use crate::lexer::P;
+
+    let Err(d) = crate::parser::parse_file(FileId(0), "x := ;") else {
+        panic!("expected a parse error");
+    };
+
+    assert_eq!(d.data, Data::FoundPunct(P::Semi));
+
+    let Err(d) = crate::parser::parse_file(FileId(0), "x := 1\ny := 2;") else {
+        panic!("expected a parse error");
+    };
+
+    assert_eq!(d.data, Data::None, "a name is not punctuation");
+}
+
+#[test]
 fn diagnostics_name_the_expected_and_found_tokens() {
     assert_eq!(
         error("x := 1\ny := 2;"),

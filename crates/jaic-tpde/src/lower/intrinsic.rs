@@ -1,6 +1,6 @@
 //! Intrinsics: inline operations, C library and `libm` calls, atomics, machine routines and
 //! `llvm.*` intrinsics.
-use jaic::ir::{self, Intrinsic, Val};
+use jaic::ir::{self, Intrinsic, LlvmIntrinsic, Val};
 use jaic_native::machine_code;
 use tpde_sys::jai::{self, Op, Ty};
 
@@ -452,28 +452,44 @@ impl Fx<'_, '_> {
         })
     }
 
-    /// A call to `#intrinsic "llvm.<name>"`: the operation it names.
-    pub(super) fn llvm_intrinsic(&mut self, name: &str, results: &[Val], args: &[Val]) -> R<Flow> {
-        let (op, suffix) = name.rsplit_once('.').unwrap_or((name, ""));
-        let float = matches!(suffix, "f32" | "f64");
-        let x = args.first().map(|&a| self.get(a)).transpose()?;
-        let out = match (op, x) {
-            ("trap", _) if suffix.is_empty() => return Ok(Flow::Stop),
-            ("debugtrap", _) => {
-                self.f.inst(Op::DebugTrap, 0, Ty::I64, &[], &[]);
-                None
-            }
-            ("sqrt", Some((x, t))) if float => Some((self.f.un(jai::Un::Sqrt, t, x), t)),
-            ("fabs", Some((x, t))) if float => Some((self.f.un(jai::Un::FAbs, t, x), t)),
-            ("floor" | "ceil" | "trunc", Some((x, t))) if float => {
-                Some((self.libm(op, &[x], t)?, t))
-            }
-            // Rounds to nearest, ties to even, in the default rounding mode.
-            ("nearbyint" | "rint" | "roundeven", Some((x, t))) if float => {
-                Some((self.libm("nearbyint", &[x], t)?, t))
-            }
-            ("ctpop", Some((x, t))) => Some((self.f.un(jai::Un::PopCnt, t, x), t)),
-            _ => return Err(unsupported(format!("the intrinsic `llvm.{name}`"))),
+    /// A call to `#intrinsic "llvm.<name>"`: the operation it names (`None`: one this backend
+    /// does not lower).
+    pub(super) fn llvm_intrinsic(
+        &mut self,
+        name: &str,
+        op: Option<LlvmIntrinsic>,
+        results: &[Val],
+        args: &[Val],
+    ) -> R<Flow> {
+        let Some(op) = op else {
+            return Err(unsupported(format!("the intrinsic `llvm.{name}`")));
+        };
+
+        if op == LlvmIntrinsic::Trap {
+            return Ok(Flow::Stop);
+        }
+
+        let out = if op == LlvmIntrinsic::DebugTrap {
+            self.f.inst(Op::DebugTrap, 0, Ty::I64, &[], &[]);
+            None
+        } else {
+            let &x = args
+                .first()
+                .ok_or_else(|| format!("`llvm.{name}` takes an argument"))?;
+            let (x, t) = self.get(x)?;
+
+            Some(match op {
+                LlvmIntrinsic::Sqrt => (self.f.un(jai::Un::Sqrt, t, x), t),
+                LlvmIntrinsic::FAbs => (self.f.un(jai::Un::FAbs, t, x), t),
+                LlvmIntrinsic::Floor => (self.libm("floor", &[x], t)?, t),
+                LlvmIntrinsic::Ceil => (self.libm("ceil", &[x], t)?, t),
+                LlvmIntrinsic::Trunc => (self.libm("trunc", &[x], t)?, t),
+                LlvmIntrinsic::Nearest => (self.libm("nearbyint", &[x], t)?, t),
+                LlvmIntrinsic::CtPop => (self.f.un(jai::Un::PopCnt, t, x), t),
+                LlvmIntrinsic::Trap | LlvmIntrinsic::DebugTrap => {
+                    unreachable!("handled above")
+                }
+            })
         };
 
         if let (Some(&r), Some((v, t))) = (results.first(), out) {

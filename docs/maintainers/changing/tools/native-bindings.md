@@ -1,6 +1,6 @@
 # Changing C library bindings
 
-Notes for changing the code behind [C library bindings](../../../tools/native-bindings.md).
+Notes for changing the code behind [C library bindings](../../tools/native-bindings.md).
 
 ## Adding a module
 

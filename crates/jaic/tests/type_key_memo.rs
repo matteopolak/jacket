@@ -1,4 +1,5 @@
 //! Reading a type for its key copies none of its members, and a type's key is made once.
+//! Ours: Jaic's own cache of type keys: reading a key copies no members and makes the key once.
 use std::sync::Arc;
 
 use jaic::sema::{Compiler, NativeFs, Options, ProgramSource};

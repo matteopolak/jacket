@@ -8,6 +8,10 @@
 use crate::ir::{AggLayout, Ty};
 use crate::layout::DataLayout;
 
+mod plan;
+
+pub use plan::{ParamPlan, RetPlan, SigPlan, VariadicScalar, variadic_on_stack, variadic_scalar};
+
 /// A target CPU family whose C calling convention the compiler classifies aggregates for.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Arch {

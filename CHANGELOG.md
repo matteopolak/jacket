@@ -102,7 +102,7 @@ Large projects no longer slow down with their size.
 
 Json and Toml share one core, and the HTTP/2 and WebSocket servers follow their RFCs more closely.
 
-- `freetype` compiles on 32-bit Linux: its declarations are read for each Linux CPU, where `FT_MemoryRec_` and `ptrdiff_t` used the 64-bit sizes.
+- `freetype`, `Vulkan`, `ImGui` and `nvidia_aftermath` compile on 32-bit Linux: their declarations are read for each Linux CPU, where records and `ptrdiff_t` used the 64-bit sizes.
 - `free_toml` leaves a `skip_deserializing` field alone, as `free_json` does, where it freed a literal stored there.
 - A quoted empty name, `@toml(rename="")`, is a key, as it is in Json.
 - `@json(flatten)` on a `Variant` field is reported by name, where it produced code that did not compile.
@@ -254,7 +254,7 @@ A faster language server on worker threads, wider language and library coverage 
 #### Bindings
 
 - The bindings generator binds function-like macros, printf-style functions, and C integer types with named values as enums.
-- C enums are types in `SDL` and `POSIX`, so `.RESIZABLE` and `clockid_t.MONOTONIC` work ([native bindings](docs/tools/native-bindings.md)).
+- C enums are types in `SDL` and `POSIX`, so `.RESIZABLE` and `clockid_t.MONOTONIC` work ([native bindings](docs/maintainers/tools/native-bindings.md)).
 - Vulkan flag types (`*FlagBits`) are generated from the headers.
 - `Vulkan(VK_NO_PROTOTYPES)` leaves out the procedures; `d3d11` and `d3d12` add the debug layer only with `INCLUDE_DEBUG_BINDINGS`.
 
@@ -311,7 +311,7 @@ Extensions APIs use `free` for memory, `close` for live resources, and errors th
 #### Bindings
 
 - `GLsizei` is `s32` and still takes `u32` counts.
-- `dirent.d_type` is an enum, so `d_type == .DIR` works ([native bindings](docs/tools/native-bindings.md)).
+- `dirent.d_type` is an enum, so `d_type == .DIR` works ([native bindings](docs/maintainers/tools/native-bindings.md)).
 - Fixed-size array parameters keep their length, so `pipe2` takes `*[2] s32`.
 - `POSIX` no longer exports libm's `sin` and the like, which clashed with `Math`.
 

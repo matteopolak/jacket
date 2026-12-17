@@ -570,4 +570,6 @@ pub(crate) struct Finding {
     pub help: Option<String>,
     pub secondary: Vec<(Span, String)>,
     pub fix: Option<Fix>,
+    /// A strict-mode finding: the message already says the violation is on a possible path.
+    pub strict: bool,
 }

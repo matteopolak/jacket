@@ -380,3 +380,20 @@ fn a_conflict_names_its_variable_in_the_diagnostic_data() {
         error.data
     );
 }
+
+#[test]
+fn a_bool_mismatch_says_which_side_is_the_bool() {
+    use jaic::diagnostics::{BoolRole, Data};
+
+    let (_, given) = failure("main :: () { x: s64 = true; }");
+
+    assert_eq!(given.data, Data::Bool(BoolRole::Given));
+
+    let (_, wanted) = failure("main :: () { n: s64 = 1; b: bool = n; }");
+
+    assert_eq!(wanted.data, Data::Bool(BoolRole::Wanted));
+
+    let (_, iterated) = failure("main :: () { for true {} }");
+
+    assert_eq!(iterated.data, Data::Bool(BoolRole::Given));
+}

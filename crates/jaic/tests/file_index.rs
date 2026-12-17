@@ -1,4 +1,5 @@
 //! Loaded files are found by id and by scope through an index, not by scanning the list.
+//! Ours: jaic's own lookup tables for loaded files.
 use std::path::Path;
 use std::sync::Arc;
 

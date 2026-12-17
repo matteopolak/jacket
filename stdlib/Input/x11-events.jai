@@ -109,8 +109,11 @@ x11_wheel :: (window: Window, button: u32, flags: Event.Modifier_Flags) {
 
     if button <= X11_WHEEL_DOWN {
         mouse_delta_z += event.wheel_delta;
+        mouse_wheel_delta.vertical += event.wheel_delta;
         event.key_code = .MOUSE_WHEEL_UP;
         if button == X11_WHEEL_DOWN event.key_code = .MOUSE_WHEEL_DOWN;
+    } else {
+        mouse_wheel_delta.horizontal += event.wheel_delta;
     }
 
     add_to_frame(*events_this_frame, event);

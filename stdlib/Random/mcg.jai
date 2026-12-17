@@ -23,7 +23,7 @@ Some_Big_Time_Value :: struct {
     high: s64;
 }
 
-// The next 64 random bits, advancing the state. Without a state it draws from `context.mcg_state`.
+// The next 64 random bits, advancing the state. Without a state it draws from `context.random_state`.
 //
 // All 64 bits are usable; take `% n` of the result for a small bound, remembering the slight bias that causes when `n` is not a power of two.
 //
@@ -110,7 +110,7 @@ random_seed :: inline (state: *Random_State, time: $T/interface Some_Big_Time_Va
     state.* = .{ time.low | 1, cast(u64) time.high };
 }
 
-// The next 64 random bits, advancing the state. Without a state it draws from `context.mcg_state`.
+// The next 64 random bits, advancing the state. Without a state it draws from `context.random_state`.
 //
 // All 64 bits are usable; take `% n` of the result for a small bound, remembering the slight bias that causes when `n` is not a power of two.
 //
@@ -125,7 +125,7 @@ random_seed :: inline (state: *Random_State, time: $T/interface Some_Big_Time_Va
 // ```
 // Sources: [@jblow-stream-2023-12-18-game-n-compiler, 1:23:30], [@nulldonut/tm, modules/id/module.jai:64], [@arjenwitteveen/jai-midi, examples/output.jai:38]
 random_get :: inline () -> u64 {
-    return random_get(*context.mcg_state);
+    return random_get(*context.random_state);
 }
 
 // Starts the generator from `new_seed`. A `u64` seed fully determines the stream, as does a `Random_State`, which is copied with its low half forced odd, or a time value (`low` and `high` are copied the same way).
@@ -147,7 +147,7 @@ random_get :: inline () -> u64 {
 // ```
 // Sources: [@nulldonut/tm, modules/id/module.jai:58], [@notstrahinja/win9x-keygen, main.jai:62], [@jdiaz97/bombjai, src/core/main.jai:11]
 random_seed :: inline (new_seed: u64) {
-    random_seed(*context.mcg_state, new_seed);
+    random_seed(*context.random_state, new_seed);
 }
 
 // Starts the generator from `new_seed`. A `u64` seed fully determines the stream, as does a `Random_State`, which is copied with its low half forced odd, or a time value (`low` and `high` are copied the same way).
@@ -169,7 +169,7 @@ random_seed :: inline (new_seed: u64) {
 // ```
 // Sources: [@nulldonut/tm, modules/id/module.jai:58], [@notstrahinja/win9x-keygen, main.jai:62], [@jdiaz97/bombjai, src/core/main.jai:11]
 random_seed :: inline (new_seed: Random_State) {
-    random_seed(*context.mcg_state, new_seed);
+    random_seed(*context.random_state, new_seed);
 }
 
 // Starts the generator from `new_seed`. A `u64` seed fully determines the stream, as does a `Random_State`, which is copied with its low half forced odd, or a time value (`low` and `high` are copied the same way).
@@ -191,7 +191,7 @@ random_seed :: inline (new_seed: Random_State) {
 // ```
 // Sources: [@nulldonut/tm, modules/id/module.jai:58], [@notstrahinja/win9x-keygen, main.jai:62], [@jdiaz97/bombjai, src/core/main.jai:11]
 random_seed :: inline (time: $T/interface Some_Big_Time_Value) {
-    random_seed(*context.mcg_state, time);
+    random_seed(*context.random_state, time);
 }
 
 // A `float` in `[0, 1]`, both ends possible, from 24 random bits divided by `2^24 - 1`. The values are evenly spaced, 24 bits of resolution.
@@ -266,7 +266,7 @@ random_get_zero_to_one_open_new :: (state: *Random_State) -> float64 {
 // ```
 // Sources: [@jblow-stream-2023-12-18-game-n-compiler, 1:23:30], [@chowdhury-dsp/wdf_compiler, tests/rc_lowpass/rc_lowpass_test.jai:52], [@jdiaz97/bombjai, src/gameplay/bombs.jai:93]
 random_get_zero_to_one :: inline () -> float {
-    return random_get_zero_to_one(*context.mcg_state);
+    return random_get_zero_to_one(*context.random_state);
 }
 
 // A `float` in `[0, 1)`: 24 random bits divided by `2^24`, so `1` never occurs.
@@ -282,13 +282,13 @@ random_get_zero_to_one :: inline () -> float {
 // ```
 // Sources: [@jblow-stream-2023-12-18-game-n-compiler, 1:23:30], [@creikey/fastcord, src/discord/analytics.jai:520], [@qiekn/jai-software-raytracer, src/camera.jai:118]
 random_get_zero_to_one_open :: inline () -> float {
-    return random_get_zero_to_one_open(*context.mcg_state);
+    return random_get_zero_to_one_open(*context.random_state);
 }
 
 // A `float64` in `[0, 1)` from all 64 random bits, rounding down to the largest value below 1 when the division would round up to 1. The values are not evenly spaced: the `float64` grid is finer near 0 than near 1, so prefer `random_get_zero_to_one_open_new` when an even grid matters.
 // Sources: [@creikey/fastcord, src/tool_capture/driver.jai:48], [@lungsin/jai-cbrt, test.jai:88], [@carterhall/ender, main.jai:155]
 random_get_zero_to_one_new :: inline () -> float64 {
-    return random_get_zero_to_one_new(*context.mcg_state);
+    return random_get_zero_to_one_new(*context.random_state);
 }
 
 // A `float64` in `[0, 1)` built from 53 random bits, so every multiple of `2^-53` is equally likely. This is the form to prefer for double precision.
@@ -303,7 +303,7 @@ random_get_zero_to_one_new :: inline () -> float64 {
 // ```
 // Sources: [@qiekn/ootss-cmd, src/game/time_stop.jai:83]
 random_get_zero_to_one_open_new :: inline () -> float64 {
-    return random_get_zero_to_one_open_new(*context.mcg_state);
+    return random_get_zero_to_one_open_new(*context.random_state);
 }
 
 // A float between `min` and `max`.
@@ -356,9 +356,9 @@ random_get_within_range :: inline (state: *Random_State, min: float, max: float)
 // ```
 // Sources: [@jblow-stream-2023-12-18-game-n-compiler, 1:24:04], [@mimhufford/adventofcode, 2023/25.jai:51], [@notstrahinja/win9x-keygen, main.jai:7]
 random_get_within_range :: inline (min: float, max: float) -> float {
-    return random_get_within_range(*context.mcg_state, min, max);
+    return random_get_within_range(*context.random_state, min, max);
 }
 
 #scope_file
 
-#add_context mcg_state: Random_State = .{ 1, 0 };
+#add_context random_state: Random_State = .{ 1, 0 };

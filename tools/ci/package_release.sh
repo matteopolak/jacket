@@ -38,7 +38,7 @@ python3 tools/ci/rust_notices.py --output "$dir/THIRD_PARTY_RUST.txt"
 cp -R editors/debugger "$dir/debugger"
 rm -rf "$dir/debugger/__pycache__"
 # The native libraries the packaged stdlib binds, as tools/bindings/sources.json declares them
-# (docs/tools/native-libs.md), in the archive's native-libs/<platform>, where jaic looks:
+# (docs/maintainers/tools/native-libs.md), in the archive's native-libs/<platform>, where jaic looks:
 # the Windows crash runtime built into stdlib/ (the DLL is what `jaic -interp` and a metaprogram
 # load, the static archive what built programs link), wgpu-native (pinned and checksum-verified),
 # the C libraries built from pinned sources (static and shared, each with its licence under

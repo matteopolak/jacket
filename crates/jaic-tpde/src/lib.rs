@@ -12,7 +12,7 @@ mod units;
 
 use std::path::{Path, PathBuf};
 
-use jaic::ir::Program;
+use jaic::ir::{Capabilities, Program};
 use jaic::target::{Target, TargetCpu, TargetOs};
 use jaic_native::stages::{self, Stage};
 use jaic_native::{OptLevel, Options};
@@ -101,11 +101,30 @@ pub(crate) fn unsupported(what: impl std::fmt::Display) -> Error {
 /// # Errors
 /// [`Error::Unsupported`] when the build needs what this backend does not compile; the error of
 /// the first unit that has one.
+/// What this backend lowers itself: no 128-bit instructions (the operations 64-bit halves
+/// express are rewritten by `jaic::ir::legalize_func`, the rest call the C library's routines) and no
+/// `float16` or `float128` arithmetic (`Options::soft_wide_floats` makes sema call
+/// `Runtime_Support`'s routines for them); x87 `long double` is machine-code helpers
+/// (`lower/x87.rs`).
+pub const CAPABILITIES: Capabilities = Capabilities {
+    int128: false,
+    int128_routines: true,
+    float16: false,
+    float128: false,
+    x87: true,
+    dynamic_alloca: false,
+};
+
 pub fn emit_objects(program: &Program, options: &Options, path: &Path) -> R<Vec<PathBuf>> {
     let target = options.target.unwrap_or_else(Target::host);
 
     check(options, target)?;
     check_program(program)?;
+
+    if let Some((func, gap)) = jaic::ir::first_gap(program, &CAPABILITIES) {
+        return Err(unsupported(gap.describe()).at(|| format!("in '{func}'")));
+    }
+
     let plan = units::plan(program, options);
     let names = Names::new(program, target, &plan)?;
 

@@ -267,6 +267,7 @@ fn examine_block(cx: &Cx, stmts: &[Stmt], block_end: u32, out: &mut Vec<Finding>
                 edits,
                 machine_applicable: true,
             }),
+            strict: false,
         });
     }
 }

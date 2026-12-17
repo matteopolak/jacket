@@ -163,11 +163,12 @@ pub(super) fn emit(proof: Proof<'_>, tokens: &HashMap<Token, usize>, out: &mut R
                     super::retained_witness::path(proof.model, j, i, token).map(|path| (span, path))
                 })
                 .min_by_key(|(_, (_, _, distance))| *distance);
+            let flagged = strict && state[slot] != LIVE;
             let mut f = finding(
                 block.site.filter(|s| s.file == proof.cx.file).unwrap_or(at),
                 format!(
                     "{}storage ends while a started borrower may still {}",
-                    if strict && state[slot] != LIVE {
+                    if flagged {
                         "strict mode: "
                     } else {
                         ""
@@ -188,6 +189,7 @@ pub(super) fn emit(proof: Proof<'_>, tokens: &HashMap<Token, usize>, out: &mut R
                 ),
             );
 
+            f.strict = flagged;
             f.secondary
                 .push((proof.origin, "borrowed storage originated here".into()));
 

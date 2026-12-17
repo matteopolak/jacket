@@ -19,15 +19,7 @@ use super::inst::int_cc;
 /// routines that Windows toolchains do not have; there `Runtime_Support` does them (`wide_int_op`
 /// in `jaic::sema::wide`), and a program built without it goes to LLVM.
 pub(crate) fn supported(op: WideIntOp, arch: Arch) -> bool {
-    arch != Arch::Win64
-        || !matches!(
-            op,
-            WideIntOp::Arith(Arith::Div | Arith::Rem)
-                | WideIntOp::FromF64
-                | WideIntOp::FromF32
-                | WideIntOp::ToF64
-                | WideIntOp::ToF32
-        )
+    jaic::ir::wide_int_gap(op, super::capabilities(arch)).is_none()
 }
 
 /// The runtime routines `op` calls.

@@ -108,6 +108,7 @@ fn report(cx: &Cx, cast: &Expr, ty: &str, rest: &str, out: &mut Vec<Finding>) {
             }],
             machine_applicable: true,
         }),
+        strict: false,
     });
 }
 

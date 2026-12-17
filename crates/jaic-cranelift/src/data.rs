@@ -22,7 +22,11 @@ pub(crate) enum ForeignSym {
     /// its address (import libraries define no `<name>` for data).
     DllData(DataId),
     /// `#intrinsic "llvm.<name>"`: lowered as the operation it names (`intrinsics::llvm`).
-    Llvm(String),
+    /// `#intrinsic "llvm.<name>"`: the operation it names, if this backend lowers it.
+    Llvm {
+        name: String,
+        op: Option<jaic::ir::LlvmIntrinsic>,
+    },
     /// Nothing refers to it (`Program::referenced_foreigns`), so the object does not declare it.
     Unreferenced,
 }
@@ -429,7 +433,10 @@ impl Symbols {
             }
 
             if let Some(name) = symbol.strip_prefix("llvm.") {
-                foreigns.push(ForeignSym::Llvm(name.to_string()));
+                foreigns.push(ForeignSym::Llvm {
+                    name: name.to_string(),
+                    op: jaic::ir::LlvmIntrinsic::parse(symbol),
+                });
                 foreign_sigs.push(None);
 
                 continue;
@@ -711,7 +718,9 @@ impl Symbols {
                                 program.foreigns[id.0 as usize].symbol
                             )));
                         }
-                        ForeignSym::Llvm(name) => {
+                        ForeignSym::Llvm {
+                            name, ..
+                        } => {
                             return Err(unsupported(format!(
                                 "the address of the intrinsic `llvm.{name}`"
                             )));

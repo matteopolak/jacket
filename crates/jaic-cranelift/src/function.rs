@@ -3,6 +3,8 @@
 //! IR values are defined once and blocks are visited in reverse post-order, so each `Val` is one
 //! Cranelift `Value` used directly wherever it is needed (definitions dominate uses); no
 //! variables or block parameters are needed besides the entry block's.
+use std::sync::Arc;
+
 use cranelift_codegen::ir::{
     self, InstBuilder, MemFlagsData, StackSlotData, StackSlotKind, Value, condcodes::IntCC, types,
 };
@@ -580,16 +582,26 @@ impl<'a, 'f> Cx<'a, 'f> {
         self.func_ref(id, &sig)
     }
 
-    pub(crate) fn lower_sig(&self, sig: &Sig) -> R<Lowered> {
+    /// The lowering of `sig`, made once per distinct signature.
+    pub(crate) fn lower_sig(&self, sig: &Sig) -> R<Arc<Lowered>> {
         let sh = self.sh;
+        let mut cache = sh.call_site_sigs.lock().expect("signature cache");
 
-        lower_sig(
+        if let Some(lowered) = cache.get(sig) {
+            return Ok(lowered.clone());
+        }
+
+        let lowered = Arc::new(lower_sig(
             sig,
             sh.arch,
             sh.target.is_apple(),
             sh.symbols.call_conv,
             &sh.layout,
-        )
+        )?);
+
+        cache.insert(sig.clone(), lowered.clone());
+
+        Ok(lowered)
     }
 
     // ----- calls ----------------------------------------------------------------
@@ -615,7 +627,10 @@ impl<'a, 'f> Cx<'a, 'f> {
                 let foreign = &self.sh.program.foreigns[id.0 as usize];
 
                 match &self.sh.symbols.foreigns[id.0 as usize] {
-                    ForeignSym::Llvm(name) => self.llvm_intrinsic(name, &argv)?,
+                    ForeignSym::Llvm {
+                        name,
+                        op,
+                    } => self.llvm_intrinsic(name, *op, &argv)?,
                     ForeignSym::Data(_) | ForeignSym::DllData(_) => {
                         return Err(format!("call to the variable '{}'", foreign.symbol).into());
                     }
@@ -661,7 +676,7 @@ impl<'a, 'f> Cx<'a, 'f> {
 
     /// The lowering of `sig` for a call with `args`: a C-variadic call's extra arguments are
     /// added as the scalars they are.
-    fn call_site_sig(&self, sig: &Sig, args: &[Val]) -> R<Lowered> {
+    fn call_site_sig(&self, sig: &Sig, args: &[Val]) -> R<Arc<Lowered>> {
         if sig.c_varargs && args.len() > sig.params.len() {
             let mut full = sig.clone();
 

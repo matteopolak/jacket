@@ -150,6 +150,23 @@ fn wide_integer_operations_match_in_both_backends() {
     }
 }
 
+/// The same operations from TPDE, which has no 128-bit instructions: `jaic::ir::legalize_func` writes
+/// the operations 64-bit halves express and the C library's routines do the rest.
+#[test]
+#[cfg(all(feature = "tpde", target_os = "linux", target_arch = "x86_64"))]
+fn wide_integer_operations_match_with_tpde() {
+    let dir = TempDir::new("native-wide-int-ops-tpde");
+    let source = repo_root().join("tests/compiler/semantics/wide-int-ops.jai");
+    let (line, exe) = build_with(&dir, &source, "tpde", "ops-tpde");
+    let run = Command::new(&exe).output().unwrap();
+
+    assert_eq!(line, "tpde");
+    assert_eq!(
+        String::from_utf8_lossy(&run.stdout),
+        expected_stdout(&source)
+    );
+}
+
 /// `string_to_int` and printing of the 128-bit integers build with Cranelift: parsing the largest
 /// `u128` and the smallest `s128`, and `stdlib/Basic/tests/wide-scalar-printing.jai`, whose
 /// `float16` and `float128` text is what sends it to LLVM.
@@ -209,7 +226,18 @@ main :: () {
 /// 256 pairs of edge values for `u128`, 29, 28 and 104 for `s128`.
 #[test]
 fn wide_integer_overflow_checks_report_each_overflow() {
-    let dir = TempDir::new("native-wide-int-overflow");
+    overflow_checks_report_each_overflow("cranelift");
+}
+
+/// The same from TPDE, whose overflow checks of `+` and `-` are the halves `legalize` writes.
+#[test]
+#[cfg(all(feature = "tpde", target_os = "linux", target_arch = "x86_64"))]
+fn wide_integer_overflow_checks_report_each_overflow_with_tpde() {
+    overflow_checks_report_each_overflow("tpde");
+}
+
+fn overflow_checks_report_each_overflow(backend: &str) {
+    let dir = TempDir::new(&format!("native-wide-int-overflow-{backend}"));
     let fixture = repo_root().join("tests/compiler/semantics/wide-int-overflow.jai");
     let meta = dir.join("meta.jai");
 
@@ -237,7 +265,7 @@ fn wide_integer_overflow_checks_report_each_overflow() {
     .unwrap();
     let build = jaic()
         .env("JAIC_PROGRESS", "plain")
-        .args(["-backend", "cranelift"])
+        .args(["-backend", backend])
         .arg(&meta)
         .current_dir(&dir)
         .output()
@@ -246,10 +274,10 @@ fn wide_integer_overflow_checks_report_each_overflow() {
 
     assert!(build.status.success(), "{stderr}");
 
-    if cranelift_builds_here() {
+    if backend == "tpde" || cranelift_builds_here() {
         assert!(
             test_support::status::backend(&stderr)
-                .is_some_and(|b| b.starts_with("cranelift ") && !b.contains("fallback")),
+                .is_some_and(|b| b.starts_with(backend) && !b.contains("fallback")),
             "{stderr}"
         );
     }

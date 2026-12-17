@@ -1,7 +1,8 @@
 //! Implicit conversions of operands and constants.
+use super::classify::Facts;
 use super::wrap::Site;
 use super::{int_constant_fits, int_to_float};
-use crate::diagnostics::Code;
+use crate::diagnostics::{BoolRole, Code, Data};
 use crate::sema::TypeState;
 use crate::sema::lower::{FnCtx, Operand, Origin};
 use crate::sema::modules::INFERRED_PARAM;
@@ -274,7 +275,7 @@ impl Compiler {
             }
         );
 
-        if self.implicit_cost(from, untyped, to).is_none() {
+        let Some(conv) = self.classify(from, Facts::value(untyped), to) else {
             let mut d = Diagnostic::new(
                 Code::TypeMismatch,
                 span,
@@ -284,6 +285,10 @@ impl Compiler {
                     self.mismatch_name(from, to)
                 ),
             );
+
+            if let Some(role) = BoolRole::of(from == TypeId::BOOL, to == TypeId::BOOL) {
+                d = d.with_data(Data::Bool(role));
+            }
 
             if to == TypeId::U8
                 && let Operand::Const {
@@ -302,9 +307,9 @@ impl Compiler {
             let d = self.with_declaration_notes(d, (to, "expected"), (from, "found"));
 
             return Err(Box::new(d));
-        }
+        };
 
-        self.coerce(f, op, to, span)
+        self.coerce(f, op, conv, to, span)
     }
 
     /// Constant-to-constant conversions (returns None when a runtime conversion is needed).
@@ -318,7 +323,7 @@ impl Compiler {
 
         if let Some(fmt) = self.ty.types.wide_float(to) {
             if self.ty.types.wide_float(ty).is_none()
-                && (untyped || self.implicit_cost(ty, false, to).is_some())
+                && (untyped || self.classify(ty, Facts::value(false), to).is_some())
                 && let Some(value) = self.wide_const(fmt, value)
             {
                 return Ok(Some(Operand::Const {
@@ -334,7 +339,7 @@ impl Compiler {
 
         if let Some(signed) = self.ty.types.wide_int(to) {
             if !self.ty.types.is_wide(ty)
-                && (untyped || self.implicit_cost(ty, false, to).is_some())
+                && (untyped || self.classify(ty, Facts::value(false), to).is_some())
                 && let Value::Int(i) = value
             {
                 let Some(value) = self.wide_int_const(signed, value) else {
@@ -359,7 +364,7 @@ impl Compiler {
         let result = match value {
             Value::Int(i)
                 if self.ty.types.is_integer(tr)
-                    && (untyped || self.implicit_cost(ty, false, to).is_some()) =>
+                    && (untyped || self.classify(ty, Facts::value(false), to).is_some()) =>
             {
                 let (bits, signed) = self.ty.types.int_info(tr).unwrap();
 
@@ -382,7 +387,7 @@ impl Compiler {
             }
             Value::Float(x, _)
                 if self.ty.types.is_float(tr)
-                    && (untyped || self.implicit_cost(ty, false, to).is_some()) =>
+                    && (untyped || self.classify(ty, Facts::value(false), to).is_some()) =>
             {
                 if tr == TypeId::F32 {
                     if untyped && value.requires_float64() {
@@ -433,7 +438,9 @@ impl Compiler {
             Value::Bool(b) if tr == TypeId::BOOL => Value::Bool(*b),
             Value::String(s) if tr == TypeId::STRING => Value::String(s.clone()),
             Value::Type(t) if to == TypeId::TYPE => Value::Type(*t),
-            Value::Proc(p) if self.implicit_cost(ty, false, to).is_some() => Value::Proc(*p),
+            Value::Proc(p) if self.classify(ty, Facts::value(false), to).is_some() => {
+                Value::Proc(*p)
+            }
             _ => return Ok(None),
         };
 

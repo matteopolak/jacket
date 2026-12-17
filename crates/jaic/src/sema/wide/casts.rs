@@ -5,8 +5,9 @@ use super::{Wide, bytes_value, const_bytes};
 use crate::diagnostics::Code;
 use crate::int128;
 use crate::ir::{self, CmpOp, ConvOp, Ty, Val, WideFloat, WideIntOp, WideOp};
+use crate::sema::convert::Conversion;
 use crate::sema::lower::{FnCtx, Operand, Origin};
-use crate::sema::{Compiler, Result, Span, TypeId, TypeState, Value, convert, err};
+use crate::sema::{Compiler, Result, Span, TypeId, TypeState, Value, err};
 use crate::types::TypeKind;
 use crate::wide_float;
 
@@ -360,7 +361,7 @@ impl Compiler {
         }
     }
 
-    /// Implicit conversion cost into or out of a scalar kept in memory.
+    /// The implicit conversion into or out of a scalar kept in memory.
     ///
     /// - `s128`/`u128` take the integers every value of which they hold, as the narrower
     ///   integers widen: `s64` and `u64` into `s128`, unsigned ones into `u128`.
@@ -369,40 +370,42 @@ impl Compiler {
     ///   so code written for one target still compiles where it is `float64`.
     /// - `float16` goes to every wider float, and takes only integers of up to 8 bits.
     /// - Untyped literals convert to any of them.
-    pub(in crate::sema) fn wide_implicit_cost(
+    pub(in crate::sema) fn wide_conversion(
         &self,
         from: TypeId,
         untyped: bool,
         to: TypeId,
-    ) -> Option<u32> {
+    ) -> Option<Conversion> {
         let (from_wide, to_wide) = (self.ty.wide(from), self.ty.wide(to));
         let int_info = self.ty.types.int_info(from);
 
         match (from_wide, to_wide) {
             (Some(a), Some(b)) if a == b && self.ty.types.repr(from) == self.ty.types.repr(to) => {
-                Some(convert::EXACT)
+                Some(Conversion::Exact)
             }
-            (Some(Wide::Float(WideFloat::Binary16)), Some(Wide::Float(_))) => Some(convert::WIDEN),
+            (Some(Wide::Float(WideFloat::Binary16)), Some(Wide::Float(_))) => {
+                Some(Conversion::Widen)
+            }
             (Some(Wide::Float(WideFloat::Binary16)), None) if self.ty.types.is_float(to) => {
-                Some(convert::WIDEN)
+                Some(Conversion::Widen)
             }
             // After the narrower types, so an `s64` overload wins over an `s128` one for `f(1)`.
             (None, Some(Wide::Int(_))) if untyped && self.ty.types.is_integer(from) => {
-                Some(convert::LITERAL + 1)
+                Some(Conversion::WideLiteral)
             }
             (None, Some(Wide::Int(signed))) => match int_info {
                 Some((_, source_signed)) if source_signed == signed || !source_signed => {
-                    Some(convert::WIDEN)
+                    Some(Conversion::Widen)
                 }
                 _ => None,
             },
             (None, Some(Wide::Float(_))) if untyped && self.ty.wide_peer(from) => {
-                Some(convert::LITERAL + 1)
+                Some(Conversion::WideLiteral)
             }
             (None, Some(Wide::Float(fmt)))
                 if fmt != WideFloat::Binary16 && self.ty.types.is_float(from) =>
             {
-                Some(convert::WIDEN)
+                Some(Conversion::Widen)
             }
             (None, Some(Wide::Float(fmt))) => {
                 let limit = match fmt {
@@ -413,7 +416,7 @@ impl Compiler {
 
                 int_info
                     .is_some_and(|(bits, _)| bits <= limit)
-                    .then_some(convert::INT_TO_FLOAT)
+                    .then_some(Conversion::IntToFloat)
             }
             _ => None,
         }

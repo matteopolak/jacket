@@ -157,7 +157,9 @@ impl Cx<'_, '_> {
                             0,
                         )
                     }
-                    ForeignSym::Llvm(name) => {
+                    ForeignSym::Llvm {
+                        name, ..
+                    } => {
                         return Err(
                             self.unsupported(format!("the address of the intrinsic `llvm.{name}`"))
                         );

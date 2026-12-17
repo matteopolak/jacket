@@ -79,8 +79,8 @@ New here? [Install Jacket](#installing), then read [the book](book/README.md).
 ## The standard library
 
 - The public modules: Basic, String, Hash_Table, File, Thread, Process, Math, Random, Sort, Compiler, Simp, GetRect, Sound_Player, Iprof, Print_Color, Socket and more, in the [API reference](https://jacket.matteopolak.com).
-- [Bindings_Generator](tools/native-bindings.md): bindings for C, C++ and Objective-C from real headers, with [header comments kept as docs](tools/bindings-comments.md).
-- [Bundled native libraries](tools/native-libs.md): stb, lz4, FreeType, Dear ImGui, mbedTLS, SDL3, mimalloc and others ship with releases.
+- [Bindings_Generator](tools/bindings-comments.md): bindings for C, C++ and Objective-C from real headers, with header comments kept as docs.
+- [Bundled native libraries](tools/native-libraries.md): stb, lz4, FreeType, Dear ImGui, mbedTLS, SDL3, mimalloc and others ship with releases.
 - [Memory debugger](stdlib/memory-debugger.md): leak reports and live-allocation views.
 
 ## Extensions

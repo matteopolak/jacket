@@ -118,7 +118,7 @@ PYTHONPATH=tools python3 tools/corpus/corpus_updates.py pull --all-changed --job
 - **Try it:** the entry point is usually `first.jai` or `build.jai`. Try `jaic -check`, then build, then run. Classify: passes; jaic or stdlib bug (reduce to a test under `tests/compiler/regressions/` and fix); needs native libraries or another platform; broken upstream.
 - Verify on every platform before trusting a smoke check: `-os` flags only type-check. Push a `tmp/...` branch, run CI, delete it.
 
-Needs Python 3.11+ and network access to GitHub; `gh` for searching; clang for cases that compile vendored C. Native libraries come from [native libraries](../../tools/native-libs.md) (`JAIC_NATIVE_LIBS`).
+Needs Python 3.11+ and network access to GitHub; `gh` for searching; clang for cases that compile vendored C. Native libraries come from [native libraries](native-libs.md) (`JAIC_NATIVE_LIBS`).
 
 ## Standard library references
 

@@ -9,12 +9,13 @@
 //!
 //! Fires on a `cast,force(T)` with no other modifier when the operand is not a constant and its
 //! type is `T` or converts to `T` without losing anything. `--fix` removes the `,force`.
-use crate::syntax::Cx;
-use crate::syntax::Recorded;
-use crate::{Edit, Finding, Fix};
 use jaic::ast::walk::walk;
 use jaic::ast::{CastFlags, ExprKind as E};
 use jaic::types::{TypeId, TypeKind, Types};
+
+use crate::syntax::Cx;
+use crate::syntax::Recorded;
+use crate::{Edit, Finding, Fix};
 
 /// The rule's name, group and one-line summary, and its check.
 pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
@@ -89,6 +90,7 @@ pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
                     }],
                     machine_applicable: true,
                 }),
+                strict: false,
             });
             true
         });

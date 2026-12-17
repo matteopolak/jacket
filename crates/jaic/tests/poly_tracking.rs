@@ -1,5 +1,6 @@
 //! Uses of polymorphic procedures are recorded for the performance report only when a
 //! metaprogram asked for that report.
+//! Ours: jaic's own performance report.
 use jaic::sema::{Compiler, NativeFs, Options, ProgramSource};
 
 const SOURCE: &str = r"

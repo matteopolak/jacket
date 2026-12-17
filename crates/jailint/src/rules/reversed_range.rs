@@ -6,11 +6,12 @@
 //! Fires on a forward `for` over a range whose start and end are integer literals with the
 //! start greater, and on one that ends at the literal `0` and starts at a `.count` expression
 //! (`xs.count - 1..0`), which is empty for every non-empty `xs`.
+use jaic::ast::walk::walk;
+use jaic::ast::{ExprKind as E, ForOver, StmtKind as S};
+
 use super::int_literal;
 use crate::syntax::Cx;
 use crate::{Edit, Finding, Fix};
-use jaic::ast::walk::walk;
-use jaic::ast::{ExprKind as E, ForOver, StmtKind as S};
 
 /// The rule's name, group and one-line summary, and its check.
 pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
@@ -78,6 +79,7 @@ pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
                     ],
                     machine_applicable: false,
                 }),
+                strict: false,
             });
             true
         });

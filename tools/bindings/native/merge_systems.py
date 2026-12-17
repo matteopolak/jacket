@@ -6,7 +6,7 @@ differs inside `#if OS == .X { ... }`, so the module is one file that holds each
 
     merge({'macos': macos_text, 'linux': linux_text, 'windows': windows_text})
 
-Docs: docs/tools/native-bindings.md.
+Docs: docs/maintainers/tools/native-bindings.md.
 """
 
 import difflib

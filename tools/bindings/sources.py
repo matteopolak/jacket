@@ -16,7 +16,7 @@ that is behind and exits 1 when there is one. `update` moves the named sources (
 release (rewriting only its entry in `sources.json`), with no waiting period since headers are never run, fetches
 them, regenerates the modules that read them and prints what changed: each source's old and new version, the declaration files that changed with the declarations
 added, removed and changed in each (names, not diffs), and any module that failed to generate. Docs:
-docs/tools/native-bindings.md#header-sources.
+docs/maintainers/tools/native-bindings.md#header-sources.
 
 Exit status: 0 current (or done), 1 a source is behind (`check`) or a module failed (`update`), 3 an upstream could not be read.
 """

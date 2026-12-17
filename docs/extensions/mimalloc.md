@@ -31,4 +31,4 @@ mimalloc reads `MIMALLOC_*` environment variables at startup, for example `MIMAL
 
 ## Requirements
 
-The native library from [`tools/bindings/sources.json`](../tools/native-libs.md), and `Basic`. Tests are in `stdlib/Extensions/Mimalloc/tests`.
+The native library from [`tools/bindings/sources.json`](../maintainers/tools/native-libs.md), and `Basic`. Tests are in `stdlib/Extensions/Mimalloc/tests`.

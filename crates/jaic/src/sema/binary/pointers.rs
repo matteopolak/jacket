@@ -37,8 +37,16 @@ impl Compiler {
             });
         }
 
-        // Any runtime integer offsets a pointer (`data + total_read` with a u64).
-        let rhs = if self.ty.types.is_integer(rty) && !matches!(rhs, Operand::Const { .. }) {
+        // Any integer offsets a pointer: a variable (`data + total_read` with a u64) or a typed
+        // constant. Only an untyped literal takes the offset's type.
+        let rhs = if self.ty.types.is_integer(rty)
+            && !matches!(
+                rhs,
+                Operand::Const {
+                    untyped: true,
+                    ..
+                }
+            ) {
             self.explicit_cast(f, rhs, TypeId::S64, ast::CastFlags::default(), span)?
         } else {
             self.convert(f, rhs, TypeId::S64, Site::opaque(span))?

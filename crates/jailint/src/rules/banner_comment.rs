@@ -11,9 +11,10 @@
 //! heading. Reports each comment whose text is three or more of `-`, `=`, `*`, `#`, `~` or `_`
 //! and nothing else, line or block. Generated files are skipped. `--fix` removes the line (a name
 //! on a line of its own stays).
+use jaic::lexer::CommentKind;
+
 use crate::syntax::Cx;
 use crate::{Edit, Finding, Fix};
-use jaic::lexer::CommentKind;
 
 /// The rule's name, group and one-line summary, and its check.
 pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
@@ -57,6 +58,7 @@ pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
                 }],
                 machine_applicable: true,
             }),
+            strict: false,
         });
     }
 }

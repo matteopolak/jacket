@@ -140,7 +140,7 @@ By default jaic builds a native executable. Options may come before or after the
 | `JAIC_DIAGNOSTICS=plain\|ascii\|unicode` | diagnostic layout (default: by terminal) |
 | `NO_COLOR, FORCE_COLOR, CLICOLOR_FORCE` | turn colour off or on |
 
-Exit status: 0 success, 1 the program failed to compile, an input file cannot be read or a runtime error stopped it (`-interp` otherwise exits with the program's own status), 2 a command-line mistake, 3 a build found no `main` to make an executable from, 120 the memory limit, 121 native code crashed under the interpreter, 101 an internal compiler error
+Exit status: 0 success, 1 the program failed to compile, an input file cannot be read or a runtime error stopped it (`-interp` otherwise exits with the program's own status), 2 a command-line mistake, 3 a build found no `main` to make an executable from, 4 a native build with a jaic that has no native backend, 120 the memory limit, 121 native code crashed under the interpreter, 101 an internal compiler error
 
 `--target NAME` builds for a `[target.NAME]` of `jacket.toml` or a built-in board; `jacket toolchain` lists them and what each needs ([toolchains](../book/other-targets.md#toolchains)).
 
@@ -641,10 +641,6 @@ Every environment variable `jaic`, `jacket`, `jailint` and the language server r
 Path lists use the platform separator (`:` on Linux and macOS, `;` on Windows). An empty value counts as unset wherever a setting says so.
 
 #### Settings
-| `JAI_BASE_URL` | Where the installers fetch `v<version>/SHA256SUMS` and the archive from, for a mirror or a `file://` folder; it needs `JAI_VERSION`. | the repository's GitHub releases | installers |
-| `JAI_BIN_DIR` | The folder `install.sh` puts its symlinks to the tools in. | `~/.local/bin` | installers |
-| `JAI_INSTALL_DIR` | Where the installers unpack each version. | `~/.local/share/jai` (`install.sh`), `%LOCALAPPDATA%\Programs\jai` (`install.ps1`) | installers |
-| `JAI_VERSION` | The release `install.sh` and `install.ps1` install, as `0.46.0` or `v0.46.0`. | unset: the latest release | installers |
 
 | Variable | Meaning | When unset | Read by |
 | --- | --- | --- | --- |
@@ -680,6 +676,10 @@ Path lists use the platform separator (`:` on Linux and macOS, `;` on Windows). 
 | `JAIC_TYPE_SCRAMBLE` | A seed that makes the type table leave gaps between the type ids it hands out, so output that depends on type order rather than on the types changes (`tools/differential/determinism.py`). | unset | jaic |
 | `JAILINT_LIFETIME_MEMORY` | With the lifetime_memory example and one worker, measure selected lifetime facts separately from all other lint facts after each compiler finishes linting. | No destructive retained-fact profiling. | jailint, tests |
 | `JAILINT_LIFETIME_STATS` | Print per-file body, CFG, candidate and rejection counts for the lifetime rules. | No lifetime coverage counters. | jailint |
+| `JAI_BASE_URL` | Where the installers fetch `v<version>/SHA256SUMS` and the archive from, for a mirror or a `file://` folder; it needs `JAI_VERSION`. | the repository's GitHub releases | installers |
+| `JAI_BIN_DIR` | The folder `install.sh` puts its symlinks to the tools in. | `~/.local/bin` | installers |
+| `JAI_INSTALL_DIR` | Where the installers unpack each version. | `~/.local/share/jai` (`install.sh`), `%LOCALAPPDATA%\Programs\jai` (`install.ps1`) | installers |
+| `JAI_VERSION` | The release `install.sh` and `install.ps1` install, as `0.46.0` or `v0.46.0`. | unset: the latest release | installers |
 
 #### Set by one tool for another
 
@@ -703,7 +703,7 @@ Path lists use the platform separator (`:` on Linux and macOS, `;` on Windows). 
 | `JACKET_TEST_CHANGED` | A JSON list of changed paths for the CI test-selection helper (`tools/ci/select_tests.py`); narrows stdlib tests before partitioning. | unset: the full test catalogue | tests |
 | `JACKET_TEST_CODEGEN_UNITS` | Passes `-codegen_units N` to the native build tests, to run them split into several modules. | unset | tests |
 | `JACKET_TEST_REQUIRE_DEBUGGERS` | When set, the debugger visualizer tests fail instead of skipping when `lldb`, `gdb` or `cdb` is missing or cannot run a program. The CI legs that install the debuggers set it. | unset: a visualizer test whose debugger is missing skips | tests |
-| `JACKET_TEST_REQUIRE_TOOLS` | When set, a Rust test whose external tool (a linker, `llvm-pdbutil`, a cross compiler, or `node` 24 or newer for the WebAssembly tests) is missing fails instead of skipping. CI sets it. | unset: a test whose tool is missing skips | tests |
+| `JACKET_TEST_REQUIRE_TOOLS` | When set, a Rust test whose external tool (a linker, `llvm-pdbutil`, a cross compiler) is missing fails instead of skipping. CI sets it. | unset: a test whose tool is missing skips | tests |
 | `JAIC_ABI_CLANG` | The `clang` the C ABI tests compare against. | `clang` | tests |
 | `JAIC_ABI_CROSS` | Cross targets the C ABI tests also compile for, as a comma list of specs. | unset | tests |
 | `JAIC_CORPUS_ROOT` | The checkout whose `corpus/upstream` and `stdlib` the corpus sweep parses. | the repository | tests |

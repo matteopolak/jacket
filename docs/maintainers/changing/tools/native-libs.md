@@ -1,6 +1,6 @@
 # Changing Third-party native libraries
 
-Notes for changing the code behind [Third-party native libraries](../../../tools/native-libs.md).
+Notes for changing the code behind [Third-party native libraries](../../tools/native-libs.md).
 
 ## How the libraries are built
 
@@ -10,7 +10,7 @@ Notes for changing the code behind [Third-party native libraries](../../../tools
 - `--platform linux-x86|linux-arm|linux-s390x|linux-ppc64` cross-builds static archives only, with `<prefix>-gcc` and `<prefix>-ar` (`LINUX_CROSS_PREFIXES` in `tools/toolkit/platforms.py`, Debian's `gcc-<cpu>-linux-gnu`). Libraries with their own builder or official binaries (rpmalloc, SDL3, wgpu-native) are skipped. Name the libraries you need, since a C++ library needs `g++` for that CPU.
 - The interpreter loads `<dir>/lib<name>.<dylib|so>` before the system search. The linker links `<dir>/lib<name>.a` by path, so executables are self-contained.
 - C++ libraries (meshoptimizer, ImGui) build without exceptions, RTTI or the C++ runtime. `check_no_cxx_runtime` fails the build if an object needs it.
-- mbedTLS is one library (crypto, X.509, TLS) with our config and glue in `tools/native/mbedtls/`; `jai_mbedtls.h` declares the glue, and [its bindings](../../../tools/native-bindings.md) are generated from it and the library's headers. SDL3 is built by CMake. SDL2 on Windows x64 is the official release.
+- mbedTLS is one library (crypto, X.509, TLS) with our config and glue in `tools/native/mbedtls/`; `jai_mbedtls.h` declares the glue, and [its bindings](../../tools/native-bindings.md) are generated from it and the library's headers. SDL3 is built by CMake. SDL2 on Windows x64 is the official release.
 - Each library's build writes a key of its sources to `.keys/<name>`: its entry under `libraries`, its pinned source, the files of its `local` folder and the build scripts.
 
 ## Adding or changing a library

@@ -13,7 +13,7 @@ as (`url`, `sha256` and the folder it unpacks to, `root`) or the `files` it is r
 `license` files it ships, and how to find its newest release (`latest`, or `why` it has none). `url` and `root`
 may name `{revision}` and `{version}`, so a bump changes the revision and the hashes only. `version` is the
 revision as the archive names it: a pattern whose group is cut out of the revision, or the revision itself.
-Docs: docs/tools/native-bindings.md#header-sources.
+Docs: docs/maintainers/tools/native-bindings.md#header-sources.
 """
 
 from __future__ import annotations

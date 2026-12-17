@@ -1,7 +1,7 @@
 //! `while`, `for`, `break`/`continue`/`remove` and for-expansion.
 use super::loop_bodies;
 use crate::ast::ExprKind as E;
-use crate::diagnostics::Code;
+use crate::diagnostics::{BoolRole, Code, Data};
 use crate::ir::{CmpOp, Ty};
 use crate::sema::calls::{CallArg, among};
 use crate::sema::lower::{FnCtx, ForBody, Immutable, LoopFrame, LoopRemove, Operand, Origin};
@@ -1141,7 +1141,7 @@ impl Compiler {
     /// `for x` over a value that is not a collection. A number counts: the help writes the range.
     fn cannot_iterate(&self, ty: TypeId, expr: &ast::Expr) -> Diagnostic {
         let container = expr.span;
-        let d = Diagnostic::new(
+        let mut d = Diagnostic::new(
             Code::CannotIterateOver,
             container,
             format!(
@@ -1149,6 +1149,11 @@ impl Compiler {
                 self.ty.types.name(ty)
             ),
         );
+
+        if ty == TypeId::BOOL {
+            d = d.with_data(Data::Bool(BoolRole::Given));
+        }
+
         // The edit covers the whole written expression, parentheses included.
         let written = expr.extent();
         let text = self.src.sources.snippet(written).trim();

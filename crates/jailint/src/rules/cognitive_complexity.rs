@@ -12,10 +12,11 @@
 //! own. A procedure scoring above `[lint] max_complexity` (default 25) is reported on its name.
 //! Split it into smaller procedures, return early, or name parts of long conditions. Generated
 //! files are skipped. Off by default.
-use crate::Finding;
-use crate::syntax::Cx;
 use jaic::ast::walk::{Node, walk};
 use jaic::ast::{BinOp, ExprKind as E, Stmt, StmtKind as S};
+
+use crate::Finding;
+use crate::syntax::Cx;
 
 /// The rule's name, group and one-line summary, and its check.
 pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
@@ -52,6 +53,7 @@ pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
                     .into(),
             ),
             fix: None,
+            strict: false,
         });
     }
 }

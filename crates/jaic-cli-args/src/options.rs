@@ -8,6 +8,10 @@ use super::cli::{Cli, CodegenBackend};
 /// tools can tell "nothing to build" from a failed compile.
 pub const NO_MAIN_STATUS: u8 = 3;
 
+/// A build's exit status when it must write native output and this jaic was built without the
+/// `llvm` feature, so tools can tell it from a failed compile.
+pub const NO_NATIVE_BACKEND_STATUS: u8 = 4;
+
 /// A command-line mistake: the message, then help lines.
 pub struct CliError {
     /// What went wrong.
