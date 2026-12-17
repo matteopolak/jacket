@@ -25,11 +25,8 @@ use jaic::types::TypeId;
 /// The rule's name, group and one-line summary, and its check.
 pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
     name: "bool_to_int_with_if",
-    category: crate::config::Category::Pedantic,
-    summary: "`ifx c then 1 else 0`, a `bool` turned into an integer with a branch",
     check,
     scope: super::Scope::Procedure,
-    fades: false,
 };
 
 pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {

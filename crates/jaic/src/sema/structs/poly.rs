@@ -214,6 +214,7 @@ impl Compiler {
                         self.push_import(
                             scope,
                             scope::ImportEntry {
+                                used: crate::sema::scope::UseFlag::default(),
                                 import: import.clone(),
                                 module: None,
                                 loading: false,

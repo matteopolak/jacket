@@ -107,7 +107,7 @@ fn lints_follow_stdlib_callees() {
     assert!(
         diagnostics
             .iter()
-            .any(|d| matches!(d.code, jai_language_server::DiagnosticCode::Lint(_))),
+            .any(|d| matches!(d.code, jai_language_server::DiagnosticCode::Rule(_))),
         "{diagnostics:?}"
     );
 }

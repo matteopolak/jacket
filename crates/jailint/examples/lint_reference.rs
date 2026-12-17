@@ -4,7 +4,7 @@
 use std::fmt::Write;
 
 use jaic::fxhash::HashMap;
-use jailint::RULES;
+use jaic::lints::{LintInfo, Tag, lints};
 use jailint::config::{Category, Level};
 
 /// The `### <name>` sections of the hand-written page, by name.
@@ -49,7 +49,7 @@ const ROOT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../..");
 /// The rule's example for its page: the code of `tests/lint/<rule>/example.jai`, the finding
 /// `example.snap` records for it (the test in `crates/jailint/tests/rules.rs` keeps that
 /// snapshot current), and the fixed code when there is one.
-fn example(rule: &jailint::RuleInfo) -> String {
+fn example(rule: &LintInfo) -> String {
     let dir = format!("{ROOT}/tests/lint/{}", rule.name);
     let read = |name: &str| {
         std::fs::read_to_string(format!("{dir}/{name}"))
@@ -71,7 +71,7 @@ fn example(rule: &jailint::RuleInfo) -> String {
     // The fences are one group on the site: the example, the finding it draws, the fixed code.
     let mut out = String::new();
 
-    if rule.default() == Level::Allow {
+    if rule.default == Level::Allow {
         out.push_str("Off by default; the example is shown with the rule enabled.\n\n");
     }
 
@@ -143,20 +143,21 @@ fn main() {
     ))
     .expect("docs/tools/jailint.md");
     let prose = sections(&guide);
-    let names: Vec<&str> = RULES.iter().map(|r| r.name).collect();
+    let rules: Vec<&LintInfo> = lints().iter().filter(|r| !r.compiler).collect();
+    let names: Vec<&str> = rules.iter().map(|r| r.name).collect();
     let mut out = String::new();
     let _ = write!(
         out,
         "# Lint rules\n\n\
-         The {} rules `jailint` checks, by category. [jailint](../tools/jailint.md) says how to \
+         The {} rules `jailint` and `jaic` check, by category. [jailint](../tools/jailint.md) says how to \
          run it, configure rules and silence a finding.\n\n\
          A rule's category sets its default level. Name a category wherever a rule name works \
          (`[lint.rules]`, `-W`, `// jailint: allow(...)`). The compiler's warnings are reported \
-         too and take levels the same way, by code (`format-extra-argument`), or all at once as \
-         `compiler`; `// jailint: allow(...)` does not cover \
-         them.\n\n\
+         too and take levels and `// jailint: allow(...)` comments the same way, by code \
+         (`format-extra-argument`, `deprecated_use`), or all at once as `compiler`. A rule that an \
+         editor fades or strikes through says so on its page.\n\n\
          | Category | Default | What |\n| --- | --- | --- |\n",
-        RULES.len()
+        rules.len()
     );
 
     for category in Category::ALL {
@@ -171,7 +172,7 @@ fn main() {
     }
 
     for category in Category::ALL {
-        let mut rules: Vec<_> = RULES.iter().filter(|r| r.category == category).collect();
+        let mut rules: Vec<_> = rules.iter().filter(|r| r.category == category).collect();
 
         if rules.is_empty() {
             continue;
@@ -193,8 +194,19 @@ fn main() {
                 rule.name,
                 rule.summary,
                 rule.category.as_str(),
-                rule.default().as_str(),
+                rule.default.as_str(),
             );
+
+            match rule.tag {
+                Some(Tag::Unnecessary) => {
+                    out.push_str("\nAn editor fades the code it marks.\n");
+                }
+                Some(Tag::Deprecated) => {
+                    out.push_str("\nAn editor strikes through the code it marks.\n");
+                }
+                None => {}
+            }
+
             let _ = write!(out, "\n{}", example(rule));
 
             if let Some(text) = prose.get(rule.name) {

@@ -28,7 +28,7 @@ fn a_use_of_a_deprecated_declaration_is_a_tagged_warning() {
         .diagnostics(&uri)
         .unwrap()
         .into_iter()
-        .filter(|d| d.code == DiagnosticCode::Deprecated)
+        .filter(|d| d.code == DiagnosticCode::rule("deprecated_use"))
         .collect();
 
     assert_eq!(found.len(), 2, "{found:?}");
@@ -102,4 +102,38 @@ fn semantic_tokens_carry_the_deprecated_modifier_on_uses() {
         !marked.iter().any(|&(line, _)| line == 0 || line == 1),
         "{marked:?}"
     );
+}
+
+/// The `[lint]` levels of a `jacket.toml` apply to the rules `jaic` owns, as they do to `jaic`.
+#[test]
+fn a_jacket_toml_level_sets_how_a_deprecated_use_is_shown() {
+    let deprecated = |setting: &str| {
+        let dir = test_support::lsp::project(
+            "deprecated-levels",
+            &[
+                ("main.jai", SOURCE),
+                ("jacket.toml", &format!("[lint.rules]\n{setting}\n")),
+            ],
+        );
+        let mut s = test_support::lsp::session();
+
+        s.set_workspace_folders(vec![dir.to_path_buf()]);
+        let main = test_support::lsp::uri_of(&dir.join("main.jai"));
+
+        s.open(main.clone(), 1, SOURCE.into()).unwrap();
+        s.diagnostics(&main)
+            .unwrap()
+            .into_iter()
+            .filter(|d| d.code == DiagnosticCode::rule("deprecated_use"))
+            .map(|d| d.severity)
+            .collect::<Vec<_>>()
+    };
+
+    assert!(deprecated("deprecated_use = \"allow\"").is_empty());
+    assert_eq!(
+        deprecated("deprecated_use = \"deny\""),
+        [DiagnosticSeverity::Error; 2]
+    );
+    // The name the rule had before the registry still sets it.
+    assert!(deprecated("\"deprecated-use\" = \"allow\"").is_empty());
 }

@@ -577,7 +577,7 @@ fn explain_list() -> String {
     let width = rules.iter().map(|r| r.name.len()).max().unwrap_or(0);
 
     for rule in rules {
-        text.push_str(&format!("  {:width$}  {}\n", rule.name, rule.summary));
+        text.push_str(&format!("  {:width$}  {}\n", rule.name, rule.summary()));
     }
 
     text.push_str("\n`jacket explain <code>` says more about one.\n");

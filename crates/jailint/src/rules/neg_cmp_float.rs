@@ -18,11 +18,8 @@ use jaic::ast::{BinOp, ExprKind as E, UnOp};
 /// The rule's name, group and one-line summary, and its check.
 pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
     name: "neg_cmp_float",
-    category: crate::config::Category::Pedantic,
-    summary: "`!(a < b)` on floats, which differs from `a >= b` when a value is NaN",
     check,
     scope: super::Scope::Procedure,
-    fades: false,
 };
 
 pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {

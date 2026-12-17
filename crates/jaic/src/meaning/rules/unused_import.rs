@@ -10,22 +10,22 @@
 //! (`M :: #import "X"`) is used when `M` is. Imports with module parameters, imports of
 //! modules with `#program_export` (they add entry points), and files with bodies the
 //! compiler could not check completely are not reported, except for named imports.
-use crate::syntax::Cx;
-use crate::syntax::Recorded;
-use crate::{Edit, Finding, Fix};
-use jaic::ast::{File, Import, ImportSource, StmtKind as S};
-use jaic::fxhash::{HashMap, HashSet};
-use jaic::intern::Sym;
-use jaic::lexer::Tok;
-use jaic::project::{self, LinkSource};
-use jaic::sema::scope::{EntityKind, Found};
-use jaic::sema::{Compiler, ModuleId, ScopeId};
-use jaic::source::{FileId, Span};
 use std::path::PathBuf;
 use std::sync::Arc;
 
+use crate::ast::{File, Import, ImportSource, StmtKind as S};
+use crate::fxhash::{HashMap, HashSet};
+use crate::intern::Sym;
+use crate::lexer::Tok;
+use crate::lints::{Edit, Fix};
+use crate::meaning::{Finding, Recorded, Site, State};
+use crate::project::{self, LinkSource};
+use crate::sema::scope::{EntityKind, Found};
+use crate::sema::{Compiler, ModuleId, ScopeId};
+use crate::source::{FileId, Span};
+
 /// An import found unused, before the rule decides whether to report it.
-pub(crate) struct Unused {
+pub struct Unused {
     span: Span,
     text: String,
     /// `M :: #import`: reported even where bodies did not check.
@@ -34,15 +34,15 @@ pub(crate) struct Unused {
 
 /// What is learned about a module once in a pass and reused for each of its files.
 #[derive(Default)]
-pub(crate) struct ModuleFacts {
+pub struct ModuleFacts {
     identifiers: HashMap<ModuleId, Arc<HashMap<Sym, usize>>>,
     entry_points: HashMap<ModuleId, bool>,
-    pub(crate) kept: Kept,
+    pub kept: Kept,
 }
 
 impl ModuleFacts {
     /// For a pass that starts from what the last one `kept`.
-    pub(crate) fn new(kept: Kept) -> Self {
+    pub fn new(kept: Kept) -> Self {
         Self {
             kept,
             ..Self::default()
@@ -54,7 +54,7 @@ impl ModuleFacts {
 /// module's files write each identifier. A pass lexes only the files whose text changed, and
 /// counts again only theirs.
 #[derive(Default)]
-pub(crate) struct Kept {
+pub struct Kept {
     /// Each file's facts and the text they are of: `None` when it does not lex.
     files: HashMap<FileId, (Arc<str>, Option<Arc<FileFacts>>)>,
     counted: HashMap<ModuleId, Counted>,
@@ -69,7 +69,12 @@ struct Counted {
 impl Kept {
     /// The facts of `file`, whose text is `text`: from `tokens`, when given, or lexed, unless
     /// kept for that text.
-    fn facts(&mut self, file: FileId, text: &Arc<str>, tokens: Option<&jaic::lexer::TokenList>) -> Option<Arc<FileFacts>> {
+    fn facts(
+        &mut self,
+        file: FileId,
+        text: &Arc<str>,
+        tokens: Option<&crate::lexer::TokenList>,
+    ) -> Option<Arc<FileFacts>> {
         if let Some((was, facts)) = self.files.get(&file)
             && Arc::ptr_eq(was, text)
         {
@@ -137,11 +142,18 @@ impl Kept {
         {
             let mut all = HashMap::<Sym, usize>::default();
 
-            for (n, count) in files.iter().flat_map(|(_, f)| f.iter()).flat_map(|f| &f.identifiers) {
+            for (n, count) in files
+                .iter()
+                .flat_map(|(_, f)| f.iter())
+                .flat_map(|f| &f.identifiers)
+            {
                 *all.entry(*n).or_insert(0) += count;
             }
 
-            assert!(*counted.counts == all, "kept identifier counts differ from counting again");
+            assert!(
+                *counted.counts == all,
+                "kept identifier counts differ from counting again"
+            );
         }
 
         counted.counts.clone()
@@ -158,12 +170,12 @@ fn same_facts(a: Option<&Arc<FileFacts>>, b: Option<&Arc<FileFacts>>) -> bool {
 }
 
 /// Find the unused imports of `file` (needs the compiler mutably: module lookups may load).
-pub(crate) fn prepare(
+pub fn prepare(
     compiler: &mut Compiler,
     cache: &mut ModuleFacts,
     file: FileId,
     ast: &File,
-    tokens: &jaic::lexer::TokenList,
+    tokens: &crate::lexer::TokenList,
 ) -> Vec<Unused> {
     let mut out = Vec::new();
     let Some(info) = compiler.src.files.iter().find(|f| f.id == file) else {
@@ -234,6 +246,8 @@ pub(crate) fn prepare(
             .ed
             .facts()
             .is_some_and(|i| i.used_imports.contains(&(scope, index)))
+            || compiler.has_marks() && compiler.marked_import_used(scope, index)
+            || shares_a_used_import(compiler, &[file_scope, module_scope], m)
             || exports_entry_points(compiler, cache, m)
         {
             continue;
@@ -275,6 +289,16 @@ fn describe(imp: &Import) -> String {
     }
 }
 
+/// Another import of `m` that a lookup went through, in the scopes that see this one: a lookup
+/// asks a module once, so the later of two imports of it is never the one that answered.
+fn shares_a_used_import(compiler: &Compiler, scopes: &[ScopeId], m: ModuleId) -> bool {
+    scopes.iter().any(|&sc| {
+        compiler.scope(sc).imports.iter().any(|e| {
+            e.module == Some(m) && matches!(e.filter, crate::ast::UsingFilter::None) && e.used.get()
+        })
+    })
+}
+
 /// The import entry written at `span`: its scope, index and loaded module.
 fn entry(
     compiler: &Compiler,
@@ -298,19 +322,21 @@ fn exports_entry_points(compiler: &Compiler, cache: &mut ModuleFacts, m: ModuleI
         return exports;
     }
 
+    // Whether any file of the module writes the directive, by its text: lexing every file of a
+    // library module for it is the dearest thing this rule does, and a mention in a comment
+    // only makes it hold back.
     let exports = compiler
         .src
         .files
         .iter()
         .filter(|f| f.module == m)
-        // A file that does not lex is assumed to export: importing it may have an effect.
         .any(|f| {
-            let text = &compiler.src.sources.get(f.id).text;
-
-            cache
-                .kept
-                .facts(f.id, text, None)
-                .is_none_or(|k| k.program_export)
+            compiler
+                .src
+                .sources
+                .get(f.id)
+                .text
+                .contains("#program_export")
         });
 
     cache.entry_points.insert(m, exports);
@@ -326,7 +352,7 @@ fn module_identifiers(
     cache: &mut ModuleFacts,
     module: ModuleId,
     file: FileId,
-    tokens: &jaic::lexer::TokenList,
+    tokens: &crate::lexer::TokenList,
 ) -> Arc<HashMap<Sym, usize>> {
     if let Some(found) = cache.identifiers.get(&module) {
         return found.clone();
@@ -340,7 +366,12 @@ fn module_identifiers(
         .filter_map(|f| {
             let src = compiler.src.sources.get(f.id);
             let path = src.path.as_file()?;
-            let tokens = (f.id == file).then_some(tokens);
+            let kept = compiler.marked_lexed(f.id);
+            let tokens = if f.id == file {
+                Some(tokens)
+            } else {
+                kept.as_deref().map(|l| &l.tokens)
+            };
 
             Some((f.id, path, cache.kept.facts(f.id, &src.text, tokens)))
         })
@@ -350,10 +381,14 @@ fn module_identifiers(
 
     // The files the module's files `#load` that it does not hold: every file of the module
     // counts once, however it is reached.
-    if members.iter().flat_map(|(_, _, f)| f).any(|f| !f.links.is_empty()) {
+    if members
+        .iter()
+        .flat_map(|(_, _, f)| f)
+        .any(|f| !f.links.is_empty())
+    {
         let mut seen: HashSet<PathBuf> = members
             .iter()
-            .map(|(_, path, _)| jaic::canonicalize(path).unwrap_or(path.to_path_buf()))
+            .map(|(_, path, _)| crate::canonicalize(path).unwrap_or(path.to_path_buf()))
             .collect();
         let mut queue = Vec::new();
 
@@ -388,12 +423,10 @@ fn module_identifiers(
 struct FileFacts {
     identifiers: Vec<(Sym, usize)>,
     links: Vec<project::DirectiveLink>,
-    /// It writes `#program_export`.
-    program_export: bool,
 }
 
 impl FileFacts {
-    fn of(tokens: &jaic::lexer::TokenList) -> Self {
+    fn of(tokens: &crate::lexer::TokenList) -> Self {
         let mut counts: HashMap<Sym, usize> = HashMap::default();
 
         for t in tokens {
@@ -410,9 +443,6 @@ impl FileFacts {
         FileFacts {
             identifiers: counts.into_iter().collect(),
             links,
-            program_export: tokens
-                .iter()
-                .any(|t| t.tok.directive() == Some(jaic::lexicon::directive::PROGRAM_EXPORT)),
         }
     }
 }
@@ -430,7 +460,7 @@ const FILES_KEPT: usize = 256;
 /// `FileFacts` of `text`, which must lex.
 fn file_facts(text: &str) -> Option<Arc<FileFacts>> {
     use std::hash::{Hash, Hasher};
-    let mut h = jaic::fxhash::FxHasher::default();
+    let mut h = crate::fxhash::FxHasher::default();
 
     text.hash(&mut h);
     let key = (h.finish(), text.len());
@@ -439,7 +469,7 @@ fn file_facts(text: &str) -> Option<Arc<FileFacts>> {
         return Some(found);
     }
 
-    let tokens = jaic::lexer::lex(FileId(0), text).ok()?;
+    let tokens = crate::lexer::lex(FileId(0), text).ok()?;
     let facts = Arc::new(FileFacts::of(&tokens));
 
     FILES.with(|f| {
@@ -472,7 +502,7 @@ fn follow(
         let Some(target) = link.target else {
             continue;
         };
-        let key = jaic::canonicalize(&target).unwrap_or(target.clone());
+        let key = crate::canonicalize(&target).unwrap_or(target.clone());
 
         if seen.insert(key)
             && let Ok(text) = std::fs::read_to_string(&target)
@@ -482,17 +512,7 @@ fn follow(
     }
 }
 
-/// The rule's name, group and one-line summary, and its check.
-pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
-    name: "unused_import",
-    category: crate::config::Category::Style,
-    summary: "an `#import` nothing in its scope uses",
-    check,
-    scope: super::Scope::File,
-    fades: true,
-};
-
-pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
+pub fn check(cx: &Site, _state: &State, out: &mut Vec<Finding>) {
     // Generators import what their output might need.
     if cx.generated() {
         return;
@@ -509,7 +529,6 @@ pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
         let (a, b) = cx.statement_removal(u.span);
 
         out.push(Finding {
-            secondary: Vec::new(),
             start: u.span.start as usize,
             end: u.span.end as usize,
             message: format!("unused import {}", u.text),

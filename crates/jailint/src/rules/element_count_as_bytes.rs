@@ -19,11 +19,8 @@ use jaic::types::TypeKind;
 /// The rule's name, group and one-line summary, and its check.
 pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
     name: "element_count_as_bytes",
-    category: crate::config::Category::Correctness,
-    summary: "`memcpy(d, xs.data, xs.count)` with elements wider than a byte",
     check,
     scope: super::Scope::Procedure,
-    fades: false,
 };
 
 pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {

@@ -14,7 +14,7 @@ fn every_code_has_a_name_of_its_own() {
             && !n.starts_with('-')
             && !n.ends_with('-')
             && n.bytes()
-                .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
+                .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-' || b == b'_')
     }));
 }
 

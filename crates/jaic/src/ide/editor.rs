@@ -48,6 +48,8 @@ pub struct Editor {
     pub parse_reuse: Option<(SharedParseReuse, u64)>,
     /// The entry file the editor picked, admitted for inspection without authorising imports.
     pub(crate) selected_entry: Option<PathBuf>,
+    /// What the rules `jaic` owns read, when only they ask (`jaic::meaning`).
+    pub(crate) marks: Option<Box<super::marks::Marks>>,
 }
 
 impl Editor {
@@ -55,6 +57,11 @@ impl Editor {
     pub fn record(&mut self, facts: IdeFacts) {
         self.facts = Some(Box::new(facts));
         *self.index.get_mut() = super::span_index::SpanIndex::default();
+    }
+
+    /// Starts keeping the marks the rules `jaic` owns read, without recording for an editor.
+    pub fn mark(&mut self, marks: super::marks::Marks) {
+        self.marks = Some(Box::new(marks));
     }
 
     /// Stops recording and hands back what was recorded.

@@ -349,13 +349,21 @@ impl Replay {
 
     /// The first publication's check findings equal a fresh session's, without the exact
     /// checks `check` makes (which would give the session a new compile to replace bodies in).
-    /// Its lints are left out: they are the ones last published, moved (`carried_lints`), and a
+    /// Its lint-pass findings (`jailint`'s rules and the meaning rules it runs) are left out: they are the ones last published, moved (`carried_lints`), and a
     /// fresh session published none. Returns how many programs the session compiled to answer.
     fn check_compile_stage(&mut self, step: &str) -> usize {
         self.steps += 1;
 
         let checks = |mut lines: Vec<String>| {
-            lines.retain(|l| !l.contains("code: Lint("));
+            let pass = |l: &str| {
+                l.contains("code: Rule(")
+                    && (l.contains("owner: Jailint")
+                        || jaic::meaning::rules::RULES
+                            .iter()
+                            .any(|r| l.contains(&format!("name: \"{}\"", r.name))))
+            };
+
+            lines.retain(|l| !pass(l));
             lines
         };
         let before = self.session.compile_counts().0;
@@ -751,7 +759,7 @@ fn body_edits_replace_the_body_in_the_kept_compile() {
         assert!(
             r.compile_stage(&r.session)
                 .iter()
-                .any(|l| l.contains("Unreachable")),
+                .any(|l| l.contains("unreachable_statements")),
             "the dead code is reported"
         );
 

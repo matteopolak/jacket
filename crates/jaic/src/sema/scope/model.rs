@@ -68,9 +68,32 @@ pub struct Pending {
     pub order: u32,
 }
 
+/// A bit a lookup sets with one store, for the lint rules that ask afterwards whether it ever
+/// was. A copy of the scope it belongs to starts with the bit it had.
+#[derive(Default)]
+pub struct UseFlag(std::sync::atomic::AtomicBool);
+
+impl UseFlag {
+    pub fn set(&self) {
+        self.0.store(true, std::sync::atomic::Ordering::Relaxed);
+    }
+
+    pub fn get(&self) -> bool {
+        self.0.load(std::sync::atomic::Ordering::Relaxed)
+    }
+}
+
+impl Clone for UseFlag {
+    fn clone(&self) -> Self {
+        Self(std::sync::atomic::AtomicBool::new(self.get()))
+    }
+}
+
 /// An import written in a scope: a named `#import`, or a `using` of one.
 #[derive(Clone)]
 pub struct ImportEntry {
+    /// A lookup found a name through this import while the compile kept marks (`ide::marks`).
+    pub used: UseFlag,
     pub import: Arc<ast::Import>,
     /// The imported module; `None` until it is resolved.
     pub module: Option<ModuleId>,
@@ -393,6 +416,10 @@ pub struct Entity {
     /// order does not depend on when the condition is decided. Ties (declarations of one
     /// conditional) are broken by position in the file.
     pub order: u32,
+    /// Some name resolved to it. Kept only while the compile keeps marks for the lint rules
+    /// `jaic` owns (`ide::marks`); an atomic, so resolving a name does not borrow the table for
+    /// change.
+    pub used: std::sync::atomic::AtomicBool,
 }
 
 #[cfg(test)]

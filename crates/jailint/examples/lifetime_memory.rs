@@ -45,7 +45,10 @@ fn main() {
     let mut config = Config::find_on_disk(&paths[0]).unwrap().unwrap_or_default();
 
     config.discover = true;
-    config.flags.insert("pointer_lifetime".into(), Level::Warn);
+    config
+        .levels
+        .flags
+        .insert("pointer_lifetime".into(), Level::Warn);
 
     if strict {
         config.lifetime_mode = Some(jacket_config::LifetimeMode::Strict);

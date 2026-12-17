@@ -30,75 +30,8 @@ use jacket_config::{Disk, Files, Lint, PathPattern};
 pub use jaic::diagnostics::Level;
 use jaic::diagnostics::{Code, Severity};
 use jaic::fxhash::HashMap;
+pub use jaic::lints::{COMPILER, Category, LintLevels, Override};
 use jaic::target::TargetOs;
-
-/// A group of rules, named like a rule in settings, `-A`/`-W`/`-D` and `allow(...)` comments.
-/// Its level is the default of every rule in it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum Category {
-    Correctness,
-    Suspicious,
-    Complexity,
-    Style,
-    Perf,
-    Pedantic,
-    Restriction,
-}
-
-impl Category {
-    /// Every category, from `correctness` to `restriction`.
-    pub const ALL: [Category; 7] = [
-        Category::Correctness,
-        Category::Suspicious,
-        Category::Complexity,
-        Category::Style,
-        Category::Perf,
-        Category::Pedantic,
-        Category::Restriction,
-    ];
-
-    /// The name settings and command-line flags use for the category.
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Category::Correctness => "correctness",
-            Category::Suspicious => "suspicious",
-            Category::Complexity => "complexity",
-            Category::Style => "style",
-            Category::Perf => "perf",
-            Category::Pedantic => "pedantic",
-            Category::Restriction => "restriction",
-        }
-    }
-
-    /// What the category holds, for `docs/reference/lint-rules.md`.
-    pub fn about(self) -> &'static str {
-        match self {
-            Category::Correctness => "code that is wrong: it does not do what it says",
-            Category::Suspicious => "code that is most likely wrong, or does nothing",
-            Category::Complexity => "code that says something in a roundabout way",
-            Category::Style => "code that works but is not written the usual way",
-            Category::Perf => "code that could be faster",
-            Category::Pedantic => "stricter checks with more false positives",
-            Category::Restriction => "checks that forbid things a project may choose to avoid",
-        }
-    }
-
-    /// The category named `text` (the inverse of [`as_str`](Category::as_str)), or `None`.
-    pub fn parse(text: &str) -> Option<Category> {
-        Category::ALL.into_iter().find(|c| c.as_str() == text)
-    }
-
-    /// The default level of the rules in this category.
-    pub fn level(self) -> Level {
-        match self {
-            Category::Correctness => Level::Deny,
-            Category::Suspicious | Category::Complexity | Category::Style | Category::Perf => {
-                Level::Warn
-            }
-            Category::Pedantic | Category::Restriction => Level::Allow,
-        }
-    }
-}
 
 /// The linter's settings for one `jacket.toml` (or none), merged with the command-line flags.
 ///
@@ -110,16 +43,9 @@ pub struct Config {
     pub lifetime_mode: Option<jacket_config::LifetimeMode>,
     /// Invocation-level setting, preserved across nested configuration discovery.
     pub flag_lifetime_mode: Option<jacket_config::LifetimeMode>,
-    /// Levels set for rules and categories (by name); a rule's own entry wins over its
-    /// category's, and anything unset keeps its default.
-    pub levels: HashMap<String, Level>,
-    /// Levels for the files under some paths, in file order: a later match wins, and any match
-    /// wins over `levels`.
-    pub overrides: Vec<Override>,
-    /// Levels given on the command line (`-A`, `-W`, `-D`), by rule: they win over everything.
-    pub flags: HashMap<String, Level>,
-    /// Warnings become errors (`-D warnings`).
-    pub deny_warnings: bool,
+    /// The rule levels: `[lint.rules]`, `[[lint.overrides]]` and the command-line flags, resolved
+    /// by `jaic::lints` so every tool answers alike.
+    pub levels: LintLevels,
     /// `--max-nesting` from the command line: it wins over every `jacket.toml`.
     pub flag_max_nesting: Option<usize>,
     /// Each file uses the nearest `jacket.toml` above it (see [`Configs`]); `--config` leaves
@@ -253,15 +179,6 @@ impl Configs {
     }
 }
 
-/// Rule levels for the files matching some globs (`[[lint.overrides]]`).
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct Override {
-    /// Patterns relative to the config's `root`.
-    pub paths: Vec<PathPattern>,
-    /// Levels by rule or category name; a rule's own entry wins over its category's.
-    pub levels: HashMap<String, Level>,
-}
-
 /// The operating systems `platform_leak` checks portable code on when `targets` is left out.
 pub const DEFAULT_PORTABILITY_TARGETS: [TargetOs; 3] =
     [TargetOs::Linux, TargetOs::MacOS, TargetOs::Windows];
@@ -387,55 +304,22 @@ impl Config {
     /// The level of `rule` outside every override: a flag, else its own setting, else its
     /// category's, else the category default.
     pub fn level(&self, rule: &crate::RuleInfo) -> Level {
-        self.resolve(rule, None)
+        self.levels.level(rule.lint(), None)
     }
 
     /// The level of `rule` in the file at `path`: as [`Config::level`], with the last
     /// `[[lint.overrides]]` entry matching `path` that names the rule or its category taking
     /// the place of `[lint.rules]`.
     pub fn level_at(&self, rule: &crate::RuleInfo, path: &Path) -> Level {
-        self.resolve(rule, Some(path))
+        self.levels.level(rule.lint(), Some(path))
     }
 
     /// The level of the compiler's warning `code` in the file at `path`: set by its name or by
     /// `compiler` for any, in the same places and order as a rule's level.
     pub fn compiler_level(&self, code: Code, path: &Path) -> Level {
-        self.level_of(&[code.name(), COMPILER], Some(path), Level::Warn)
-    }
+        let info = jaic::lints::resolve(code.name()).expect("every compiler warning is registered");
 
-    fn resolve(&self, rule: &crate::RuleInfo, path: Option<&Path>) -> Level {
-        self.level_of(&[rule.name, rule.category.as_str()], path, rule.default())
-    }
-
-    /// The level of what `names` name, the most specific first: a flag naming the first (the
-    /// command line sets each member of a group), else the last override matching `path` that
-    /// names any, else the settings, else `default`. `-D warnings` makes a warning an error.
-    fn level_of(&self, names: &[&str], path: Option<&Path>, default: Level) -> Level {
-        let name = names[0];
-        let named =
-            |levels: &HashMap<String, Level>| names.iter().find_map(|n| levels.get(*n)).copied();
-        let overridden = path.and_then(|path| {
-            let text = self.relative(path);
-
-            self.overrides
-                .iter()
-                .rev()
-                .filter(|o| o.paths.iter().any(|p| p.is_match(&text)))
-                .find_map(|o| named(&o.levels))
-        });
-        let level = self
-            .flags
-            .get(name)
-            .copied()
-            .or(overridden)
-            .or_else(|| named(&self.levels))
-            .unwrap_or(default);
-
-        if self.deny_warnings && level == Level::Warn {
-            Level::Deny
-        } else {
-            level
-        }
+        self.levels.level(info, Some(path))
     }
 
     /// Settings from a `[lint]` section whose paths are relative to `root`.
@@ -467,19 +351,8 @@ impl Config {
             ..Config::default()
         };
 
-        config.levels = levels(&lint.rules)?;
+        config.levels = LintLevels::from_lint(lint, root)?;
         config.portability = portability(&lint.portability)?;
-
-        for o in &lint.overrides {
-            if o.paths.is_empty() {
-                return Err("a `[[lint.overrides]]` entry has no `paths`".into());
-            }
-
-            config.overrides.push(Override {
-                paths: o.paths.clone(),
-                levels: levels(&o.rules)?,
-            });
-        }
 
         Ok(config)
     }
@@ -545,8 +418,8 @@ impl Config {
 
     /// `config` with this run's command-line levels on top.
     fn invocation_over(&self, mut config: Config) -> Arc<Config> {
-        config.flags.clone_from(&self.flags);
-        config.deny_warnings = self.deny_warnings;
+        config.levels.flags.clone_from(&self.levels.flags);
+        config.levels.deny_warnings = self.levels.deny_warnings;
         config.discover = true;
 
         if self.flag_lifetime_mode.is_some() {
@@ -644,16 +517,8 @@ fn portability(settings: &jacket_config::Portability) -> Result<Portability, Str
 
 /// The names a level can be set for: rules, categories, compiler warnings and `compiler`.
 pub fn rule_names() -> impl Iterator<Item = &'static str> {
-    crate::RULES
-        .iter()
-        .map(|r| r.name)
-        .chain(Category::ALL.map(Category::as_str))
-        .chain(compiler_warnings().map(Code::name))
-        .chain([COMPILER])
+    jaic::lints::names()
 }
-
-/// The name that sets every compiler warning at once.
-pub const COMPILER: &str = "compiler";
 
 /// The compiler's warnings, which settings and flags name as they name rules. The linter's own
 /// diagnostics (`lint-incomplete`) are not among them.
@@ -662,40 +527,6 @@ pub fn compiler_warnings() -> impl Iterator<Item = Code> {
         .iter()
         .copied()
         .filter(|c| c.severity() == Severity::Warning && c.area() != "tools")
-}
-
-/// Checked levels of a `rules` table.
-fn levels(
-    rules: &std::collections::BTreeMap<String, String>,
-) -> Result<HashMap<String, Level>, String> {
-    let mut out = HashMap::default();
-
-    for (rule, level) in rules {
-        check_rule(rule, level)?;
-        out.insert(
-            rule.clone(),
-            Level::parse(level).expect("`check_rule` accepts a level"),
-        );
-    }
-
-    Ok(out)
-}
-
-/// Whether `rule` names something a level can be set for and `value` is a level.
-fn check_rule(rule: &str, value: &str) -> Result<(), String> {
-    if !rule_names().any(|r| r == rule) {
-        let help = match jaic::suggest::closest(rule, rule_names()) {
-            Some(near) => {
-                format!("did you mean `{near}`? `jailint --list` lists the rules")
-            }
-            None => "`jailint --list` lists the rules".to_string(),
-        };
-        return Err(format!("unknown rule `{rule}`\nhelp: {help}"));
-    }
-
-    Level::parse(value).map(drop).ok_or_else(|| {
-        format!("unknown level \"{value}\" for `{rule}`\nhelp: use \"allow\", \"warn\" or \"deny\"")
-    })
 }
 
 #[cfg(test)]
@@ -737,7 +568,7 @@ mod tests {
         assert_eq!(config.level(rule("float_equality")), Level::Warn);
         assert_eq!(config.level(rule("lossy_xx")), Level::Allow);
         assert_eq!(config.level(rule("double_free")), Level::Warn);
-        assert_eq!(config.level(rule("unused_variable")), Level::Warn);
+        assert_eq!(config.level(rule("unused_import")), Level::Warn);
         let defaults = parse("").unwrap();
 
         assert_eq!(defaults.level(rule("double_free")), Level::Deny);
@@ -763,9 +594,10 @@ mod tests {
             Level::Allow
         );
         config
+            .levels
             .flags
             .insert("format-extra-argument".into(), Level::Warn);
-        config.deny_warnings = true;
+        config.levels.deny_warnings = true;
         assert_eq!(
             at(&config, Code::FormatExtraArgument, "/r/src/a.jai"),
             Level::Deny
@@ -795,7 +627,10 @@ mod tests {
         assert_eq!(at(&config, "lossy_xx", "/r/tests/a.jai"), Level::Warn);
         assert_eq!(at(&config, "lossy_xx", "/r/stdlib/a.jai"), Level::Allow);
         // Command-line levels win everywhere.
-        config.flags.insert("float_equality".into(), Level::Deny);
+        config
+            .levels
+            .flags
+            .insert("float_equality".into(), Level::Deny);
         assert_eq!(at(&config, "float_equality", "/r/tests/a.jai"), Level::Deny);
         assert!(parse("[[lint.overrides]]\nrules = { lossy_xx = \"warn\" }\n").is_err());
         assert!(

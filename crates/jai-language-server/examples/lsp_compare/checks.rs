@@ -95,7 +95,7 @@ pub(crate) fn diagnostics(
     };
 
     for d in diagnostics {
-        if d.code == DiagnosticCode::Unreachable {
+        if d.code == DiagnosticCode::rule("unreachable_statements") {
             let (Some(start), Some(end)) = (
                 super::byte_of(text, d.range.start),
                 super::byte_of(text, d.range.end),

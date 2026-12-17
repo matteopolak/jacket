@@ -39,7 +39,7 @@ fn lints(name: &str, source: &str) -> Vec<String> {
     s.diagnostics(&uri)
         .unwrap()
         .into_iter()
-        .filter(|d| matches!(d.code, DiagnosticCode::Lint(_)))
+        .filter(|d| matches!(d.code, DiagnosticCode::Rule(_)))
         .map(|d| d.message)
         .collect()
 }
@@ -78,7 +78,7 @@ fn the_open_files_of_a_program_share_one_lint_pass() {
         .diagnostics(&other_uri)
         .unwrap()
         .into_iter()
-        .filter(|d| matches!(d.code, DiagnosticCode::Lint(_)))
+        .filter(|d| matches!(d.code, DiagnosticCode::Rule(_)))
         .map(|d| d.message)
         .collect();
 
@@ -117,7 +117,7 @@ fn a_body_edit_reuses_the_lints_of_the_other_procedures() {
         s.diagnostics(&uri)
             .unwrap()
             .into_iter()
-            .filter(|d| matches!(d.code, DiagnosticCode::Lint(_)))
+            .filter(|d| matches!(d.code, DiagnosticCode::Rule(_)))
             .map(|d| d.message)
             .collect()
     };
@@ -176,7 +176,7 @@ fn lint_details(
     s.diagnostics(uri)
         .unwrap()
         .into_iter()
-        .filter(|d| matches!(d.code, DiagnosticCode::Lint(_)))
+        .filter(|d| matches!(d.code, DiagnosticCode::Rule(_)))
         .map(|d| {
             let related: Vec<_> = d.related.iter().map(|r| (r.range, &r.message)).collect();
 

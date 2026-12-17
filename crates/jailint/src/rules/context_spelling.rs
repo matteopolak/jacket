@@ -21,11 +21,8 @@ use crate::{Edit, Finding, Fix};
 /// The rule's name, group and one-line summary, and its check.
 pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
     name: "context_spelling",
-    category: crate::config::Category::Style,
-    summary: "`Context` where `#Context` names the context's type",
     check,
     scope: super::Scope::File,
-    fades: false,
 };
 
 pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {

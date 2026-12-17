@@ -20,11 +20,8 @@ use crate::syntax::Cx;
 /// The rule's name, group and one-line summary, and its check.
 pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
     name: "missing_doc",
-    category: crate::config::Category::Restriction,
-    summary: "an exported procedure, struct or enum with no doc comment",
     check,
     scope: super::Scope::Procedure,
-    fades: false,
 };
 
 pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {

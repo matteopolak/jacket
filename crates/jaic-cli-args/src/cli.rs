@@ -445,10 +445,10 @@ pub struct Cli {
     #[arg(name = "-msvc_format")]
     pub msvc_format: bool,
     // `-A`, `-W` and `-D` as written, in order; `levels` is what they make of each warning.
-    /// allow a warning: print nothing (`warnings` for all; `jacket explain` lists the codes)
-    #[arg(name = "-A", value = "code", needs = "a warning code or `warnings`", with = store_level, attached)]
-    #[arg(name = "-W", value = "code", needs = "a warning code or `warnings`", with = store_level, attached, help = "warn about a code (the default)")]
-    #[arg(name = "-D", value = "code", needs = "a warning code or `warnings`", with = store_level, attached, help = "deny a warning: print it as an error and fail (`-D warnings` for all)")]
+    /// allow a warning or rule: print nothing (a code, a rule, a category, `compiler`, or `warnings` for all; `jacket explain` lists the codes)
+    #[arg(name = "-A", value = "code", needs = "a warning code, a rule or `warnings`", with = store_level, attached)]
+    #[arg(name = "-W", value = "code", needs = "a warning code, a rule or `warnings`", with = store_level, attached, help = "warn about a code or rule (the default)")]
+    #[arg(name = "-D", value = "code", needs = "a warning code, a rule or `warnings`", with = store_level, attached, help = "deny a warning or rule: print it as an error and fail (`-D warnings` for all)")]
     pub level_flags: Vec<(String, jaic::diagnostics::Level)>,
     /// What `level_flags` make of each warning; the caller sets it after parsing.
     #[arg(skip)]

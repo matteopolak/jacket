@@ -32,11 +32,8 @@ use jaic::types::TypeKind;
 /// The rule's name, group and one-line summary, and its check.
 pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
     name: "infinite_loop",
-    category: crate::config::Category::Suspicious,
-    summary: "a `while` whose condition nothing in the loop changes",
     check,
     scope: super::Scope::Procedure,
-    fades: false,
 };
 
 pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {

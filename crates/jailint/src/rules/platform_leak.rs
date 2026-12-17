@@ -37,11 +37,8 @@ use crate::{Finding, syntax::Cx};
 /// The rule's name, group and one-line summary, and its check.
 pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
     name: "platform_leak",
-    category: crate::config::Category::Restriction,
-    summary: "portable code imports something that asserts an operating system it is not built for",
     check,
     scope: super::Scope::File,
-    fades: false,
 };
 
 /// Registered so the rule has a name, a level and a summary; the driver does the work.

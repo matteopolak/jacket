@@ -17,11 +17,8 @@ use jaic::ast::{BinOp, ExprKind as E};
 /// The rule's name, group and one-line summary, and its check.
 pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
     name: "bad_bit_mask",
-    category: crate::config::Category::Correctness,
-    summary: "a mask test that can never match (`(x & 4) == 1`, `(x | 2) == 0`)",
     check,
     scope: super::Scope::Procedure,
-    fades: false,
 };
 
 pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {

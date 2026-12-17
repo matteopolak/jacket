@@ -18,6 +18,7 @@ pub mod intern;
 pub mod knobs;
 pub mod lexer;
 pub mod lexicon;
+pub mod lints;
 pub mod module_files;
 pub mod parser;
 pub mod paths;

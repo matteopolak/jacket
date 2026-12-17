@@ -435,6 +435,7 @@ impl Compiler {
                         self.push_import(
                             target,
                             ImportEntry {
+                                used: crate::sema::scope::UseFlag::default(),
                                 import: import.clone(),
                                 module: None,
                                 loading: false,
@@ -477,6 +478,7 @@ impl Compiler {
                     self.push_import(
                         target,
                         ImportEntry {
+                            used: crate::sema::scope::UseFlag::default(),
                             import: import.clone(),
                             module: None,
                             loading: false,

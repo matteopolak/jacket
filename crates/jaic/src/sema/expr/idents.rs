@@ -473,6 +473,7 @@ impl Compiler {
                 }
 
                 self.ed.named(span, &ids);
+                self.marks_named(span, &ids);
                 op.map(Some)
             }
         }

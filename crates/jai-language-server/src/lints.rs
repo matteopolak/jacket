@@ -53,6 +53,35 @@ impl ActionContext {
 }
 
 impl Session {
+    /// `found` as the `[lint]` levels of the document at `path` leave the findings of the rules
+    /// `jaic` owns (`deprecated_use`, `unreachable_statements`): an allowed one is dropped and a
+    /// denied one is an error, as `jaic` itself reports it.
+    pub(crate) fn apply_rule_levels(&self, path: &Path, found: Vec<Diagnostic>) -> Vec<Diagnostic> {
+        let config = self.lint_config(path);
+
+        found
+            .into_iter()
+            .filter_map(|mut d| {
+                let (Some(config), DiagnosticCode::Rule(rule)) = (&config, d.code) else {
+                    return Some(d);
+                };
+
+                if rule.owner != jaic::lints::Owner::Jaic {
+                    return Some(d);
+                }
+
+                match config.levels.level(rule, Some(path)) {
+                    Level::Allow => None,
+                    Level::Deny => {
+                        d.severity = DiagnosticSeverity::Error;
+                        Some(d)
+                    }
+                    Level::Warn => Some(d),
+                }
+            })
+            .collect()
+    }
+
     /// Settings for the document at `path`: the nearest `jacket.toml` (open, else on disk), or
     /// the defaults when there is none; `None` when it excludes the document, or when the file
     /// is broken (its problems are its own diagnostics).
@@ -155,7 +184,7 @@ impl Session {
                 Level::Deny => DiagnosticSeverity::Error,
                 _ => DiagnosticSeverity::Warning,
             },
-            code: DiagnosticCode::Lint(l.rule),
+            code: DiagnosticCode::rule(l.rule),
             message,
             related: l
                 .secondary
@@ -200,6 +229,51 @@ impl Session {
                 .filter_map(|l| self.lint_diagnostic(uri, l))
                 .collect(),
         )
+    }
+
+    /// The findings of the rules `jaic` owns in the text of `uri` now, as soon as its compile is
+    /// in: they read only what the compile recorded. The lints published for the text before
+    /// the edit stand in for the rest, moved to where they are now; they are kept for the
+    /// code actions as the lints that were shown. With no compile to read, the carried lints
+    /// stand in for these too.
+    pub(crate) fn compile_stage_lints(&self, uri: &DocumentUri) -> Vec<Diagnostic> {
+        let mut lints = self.carried(uri);
+
+        if let Some(fresh) = self.meaning_lints(uri) {
+            lints.retain(|l| !jaic::meaning::rules::RULES.iter().any(|r| r.name == l.rule));
+            lints.extend(fresh);
+
+            if let Ok((key, doc)) = self.document_entry(uri)
+                && !jaic::interrupt::fired()
+            {
+                let found = (std::rc::Rc::from(doc.text.as_str()), lints.clone());
+
+                self.published_lints.borrow_mut().insert(key.clone(), found);
+            }
+        }
+
+        lints
+            .iter()
+            .filter_map(|l| self.lint_diagnostic(uri, l))
+            .collect()
+    }
+
+    /// The findings of the rules `jaic` owns in `uri`, `None` while its compile is not in.
+    fn meaning_lints(&self, uri: &DocumentUri) -> Option<Vec<Lint>> {
+        let doc = self.document(uri).ok()?;
+        let config = self.lint_config(Path::new(uri.path()))?;
+
+        if crate::semantic::parse_error(&doc.text).is_some() {
+            return None;
+        }
+
+        let answering = self.set_answering(false);
+        let lints = self.run_semantic(uri, &doc.text, |analysis, path| {
+            analysis.meaning_lints(path, &config)
+        });
+
+        self.set_answering(answering);
+        known(lints).flatten()
     }
 
     /// The lints last published for `uri`, moved to where they are in its text now. A lint an

@@ -243,7 +243,7 @@ pub(super) fn snapshot_difference(a: &Snapshot, b: &Snapshot) -> Option<String> 
 /// what is used is raised by removing the only use of an import elsewhere, and a compile-time
 /// call fails where it is made when the procedure it runs stops returning a value.
 pub(super) fn usage_lint(d: &Diagnostic) -> bool {
-    matches!(d.code, DiagnosticCode::Lint(name) if name.starts_with("unused"))
+    matches!(d.code, DiagnosticCode::Rule(rule) if rule.name.starts_with("unused"))
         || d.message.starts_with("error during compile-time execution")
 }
 

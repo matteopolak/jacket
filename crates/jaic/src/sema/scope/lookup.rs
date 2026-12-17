@@ -336,6 +336,7 @@ impl Compiler {
 
                         if result.is_some() || found.len() > before {
                             self.ide_note_import_use(sid, i);
+                            self.marks_import_used(sid, i);
                         }
 
                         if let Some(result) = result {

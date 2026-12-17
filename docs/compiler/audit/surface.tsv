@@ -604,7 +604,7 @@ compiler_report / message_loop semantics (wait_for_message)	compiler-api	crates/
 [call-intrinsic-width]	diagnostic-rule	crates/jaic/src/sema/calls/intrinsics.rs:484	see-feature	0		0		0		0		Error; area=checks
 [local-not-accessible]	diagnostic-rule	crates/jaic/src/sema/expr/idents.rs:571	see-feature	0		0		0		0		Error; area=checks
 [too-many-instances]	diagnostic-rule	crates/jaic/src/sema/procs/lowering.rs:676	see-feature	0		0		0		0		Error; area=checks
-[deprecated-use]	diagnostic-rule	crates/jaic/src/sema/deprecated.rs:38	see-feature	0		0		0		0		Warning; area=checks
+[deprecated_use]	diagnostic-rule	crates/jaic/src/sema/deprecated.rs:38	see-feature	0		0		0		0		Warning; area=checks
 [cast-shift-precedence]	diagnostic-rule	crates/jaic/src/sema/cast_shift.rs:57	see-feature	0		0		0		0		Warning; area=checks
 [format-missing-argument]	diagnostic-rule	crates/jaic/src/sema/format_check.rs:174	see-feature	0		0		0		0		Warning; area=checks
 [format-extra-argument]	diagnostic-rule	crates/jaic/src/sema/format_check.rs:178	see-feature	0		0		0		0		Warning; area=checks
@@ -704,7 +704,7 @@ compiler_report / message_loop semantics (wait_for_message)	compiler-api	crates/
 [polymorphic-type-pattern]	diagnostic	crates/jaic/src/sema/lower.rs:855	n/a	0		0		0		0		Error; area=checker
 [constant-out-of-range]	diagnostic	crates/jaic/src/sema/calls/cost.rs:608	n/a	0		0		0		0		Error; area=checker
 [modify-rejected-arguments]	diagnostic	crates/jaic/src/sema/calls/operators.rs:549	n/a	0		0		0		0		Error; area=checker
-[unreachable-statements]	diagnostic	crates/jaic/src/sema/reachability.rs:157	n/a	0		0		0		0		Warning; area=checker
+[unreachable_statements]	diagnostic	crates/jaic/src/sema/reachability.rs:157	n/a	0		0		0		0		Warning; area=checker
 [type-no-member]	diagnostic	crates/jaic/src/sema/suggestions.rs:573	n/a	0		0		0		0		Error; area=checker
 [no-member]	diagnostic	crates/jaic/src/sema/suggestions.rs:587	n/a	0		0		0		0		Error; area=checker
 [runtime-trap]	diagnostic	crates/jaic/src/sema/driver.rs:1103	n/a	0		0		0		0		Error; area=checker

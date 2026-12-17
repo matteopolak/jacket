@@ -20,11 +20,8 @@ use crate::syntax::Cx;
 /// The rule's name, group and one-line summary, and its check.
 pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
     name: "jaic_numeric_type",
-    category: crate::config::Category::Restriction,
-    summary: "`s128`, `u128`, `float16` or `float128`, jaic extension number types",
     check,
     scope: super::Scope::File,
-    fades: false,
 };
 
 /// The built-in number types that only jaic has.

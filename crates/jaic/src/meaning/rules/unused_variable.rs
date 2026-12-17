@@ -10,29 +10,17 @@
 //! for code the compiler did not check (`#if` branches left out, `#asm`), a variable whose
 //! name appears anywhere else in its block is never reported. In a body that failed to check,
 //! only variables declared before the failure are judged, and not a variable whose own declaration failed to check; `#expand` macros are skipped.
-use jaic::ast::walk::{Node, walk};
-use jaic::ast::{DeclKind, Expr, ExprKind as E, StmtKind as S};
+use crate::ast::walk::{Node, walk};
+use crate::ast::{DeclKind, Expr, ExprKind as E, StmtKind as S};
+use crate::lints::{Edit, Fix};
+use crate::meaning::{Finding, Recorded, Site, State};
 
-use crate::syntax::Cx;
-use crate::syntax::Recorded;
-use crate::{Edit, Finding, Fix};
-
-/// The rule's name, group and one-line summary, and its check.
-pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
-    name: "unused_variable",
-    category: crate::config::Category::Style,
-    summary: "a local variable that is never used",
-    check,
-    scope: super::Scope::Procedure,
-    fades: true,
-};
-
-pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
+pub fn check(cx: &Site, _state: &State, out: &mut Vec<Finding>) {
     if cx.generated() {
         return;
     }
 
-    for p in cx.checked_procs() {
+    for p in &cx.procs {
         // A body that failed to check still has its facts for the statements before the
         // failure; a declaration the compiler never reached has none and is not reported, nor
         // is one whose own check failed.
@@ -161,7 +149,6 @@ pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
                 };
 
                 out.push(Finding {
-                    secondary: Vec::new(),
                     start: name.span.start as usize,
                     end: name.span.end as usize,
                     message: format!("unused variable `{}`", name.name),

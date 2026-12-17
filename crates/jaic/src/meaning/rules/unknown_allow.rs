@@ -11,24 +11,12 @@
 //! or `all`, and suggests the closest rule name when one is near. The editor offers to swap in the
 //! suggestion; `--fix` does not, since the nearest name may not be the one meant. `@jailint_allow(...)` notes are
 //! not checked.
-use super::RULES;
-use crate::config::Category;
+use crate::lexer::CommentKind;
+use crate::lints::{Category, Edit, Fix};
+use crate::meaning::{Finding, Site, State};
 use crate::suppress::{directive, offset_in};
-use crate::syntax::Cx;
-use crate::{Edit, Finding, Fix};
-use jaic::lexer::CommentKind;
 
-/// The rule's name, group and one-line summary, and its check.
-pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
-    name: "unknown_allow",
-    category: crate::config::Category::Suspicious,
-    summary: "a `// jailint: allow(...)` comment naming a rule that does not exist",
-    check,
-    scope: super::Scope::Procedure,
-    fades: false,
-};
-
-pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
+pub fn check(cx: &Site, _: &State, out: &mut Vec<Finding>) {
     for c in cx.comments {
         if c.kind != CommentKind::Line {
             continue;
@@ -41,7 +29,8 @@ pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
         for name in names {
             if name == "all"
                 || Category::parse(name).is_some()
-                || RULES.iter().any(|r| r.name == name)
+                || name == crate::lints::COMPILER
+                || crate::lints::resolve(name).is_some()
             {
                 continue;
             }
@@ -52,7 +41,6 @@ pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
             let near = closest(name);
 
             out.push(Finding {
-                secondary: Vec::new(),
                 start,
                 end: start + name.len(),
                 message: format!("`{name}` is not a jailint rule, so this comment allows nothing"),
@@ -79,8 +67,9 @@ pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
 
 /// The rule whose name is within two edits of `name`.
 fn closest(name: &str) -> Option<&'static str> {
-    RULES
+    crate::lints::lints()
         .iter()
+        .filter(|r| !r.compiler)
         .map(|r| (distance(name, r.name), r.name))
         .filter(|(d, _)| *d <= 2)
         .min_by_key(|(d, _)| *d)

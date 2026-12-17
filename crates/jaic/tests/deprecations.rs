@@ -1,10 +1,10 @@
-//! A use of something marked deprecated warns (`deprecated-use`): a procedure or constant marked
+//! A use of something marked deprecated warns (`deprecated_use`): a procedure or constant marked
 //! `#deprecated`, with or without a message, at every use; a parameter marked `#deprecated` where
 //! a call passes an argument for it. A deprecated alias with no message names what it stands for.
 use jaic::diagnostics::Code;
 use test_support::compiler::compile_with_stdlib;
 
-/// Each `deprecated-use` warning of `source`, which must compile: its message and the help or
+/// Each `deprecated_use` warning of `source`, which must compile: its message and the help or
 /// suggestion that says what to do instead.
 fn deprecations(source: &str) -> Vec<(String, String)> {
     let (compiler, result) = compile_with_stdlib(source);

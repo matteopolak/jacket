@@ -269,7 +269,7 @@ fn interrupted_lints_are_not_cached_and_retry_matches_fresh() {
     assert_eq!(shown(&actual), shown(&fresh.publications()));
     assert!(actual.iter().any(|(_, _, ds)| {
         ds.iter()
-            .any(|d| d.code == jai_language_server::DiagnosticCode::Lint("unused_variable"))
+            .any(|d| d.code == jai_language_server::DiagnosticCode::rule("unused_variable"))
     }));
 }
 

@@ -275,6 +275,7 @@ impl Compiler {
             baked_argument: false,
             order: Expanding::order_in(self.ns.expanding, scope)
                 .unwrap_or_else(|| late_order(2 * u64::from(id.0) + 2)),
+            used: std::sync::atomic::AtomicBool::new(false),
         });
         self.bind_name(scope, name, id);
 

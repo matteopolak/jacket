@@ -1,8 +1,8 @@
 # Lint rules
 
-The 112 rules `jailint` checks, by category. [jailint](../tools/jailint.md) says how to run it, configure rules and silence a finding.
+The 112 rules `jailint` and `jaic` check, by category. [jailint](../tools/jailint.md) says how to run it, configure rules and silence a finding.
 
-A rule's category sets its default level. Name a category wherever a rule name works (`[lint.rules]`, `-W`, `// jailint: allow(...)`). The compiler's warnings are reported too and take levels the same way, by code (`format-extra-argument`), or all at once as `compiler`; `// jailint: allow(...)` does not cover them.
+A rule's category sets its default level. Name a category wherever a rule name works (`[lint.rules]`, `-W`, `// jailint: allow(...)`). The compiler's warnings are reported too and take levels and `// jailint: allow(...)` comments the same way, by code (`format-extra-argument`, `deprecated_use`), or all at once as `compiler`. A rule that an editor fades or strikes through says so on its page.
 
 | Category | Default | What |
 | --- | --- | --- |
@@ -2044,6 +2044,8 @@ Finds a `#scope_file` declaration that nothing in its file uses.
 
 Category `suspicious`, `warn` by default.
 
+An editor fades the code it marks.
+
 ```jai example
 #import "Basic";
 
@@ -2130,6 +2132,8 @@ Procedures declared with `@UseResult` (many in `Basic`, `String` and `Math`). A 
 Finds a name in a `// jailint: allow(...)` comment or `@jailint_allow` note that silences nothing.
 
 Category `suspicious`, `warn` by default.
+
+An editor fades the code it marks.
 
 ```jai example
 #import "Basic";
@@ -3469,6 +3473,8 @@ Finds an `#import` nothing in its scope uses.
 
 Category `style`, `warn` by default.
 
+An editor fades the code it marks.
+
 ```jai example
 #import "Basic";
 #import "Math";
@@ -3508,6 +3514,8 @@ Finds a parameter the procedure never uses.
 
 Category `style`, `warn` by default.
 
+An editor fades the code it marks.
+
 ```jai example
 #import "Basic";
 
@@ -3546,6 +3554,8 @@ main :: () {
 }
 ```
 
+`jaic` reports this rule too, from what its own compile recorded; `jailint` runs the same check.
+
 Only for procedures whose every caller is in view: named, only called (never taken as a value), called at least once, not overloaded or exported, and with no `#c_call`, `#foreign`, `#expand` or notes.
 
 ### unused_variable
@@ -3553,6 +3563,8 @@ Only for procedures whose every caller is in view: named, only called (never tak
 Finds a local variable that is never used.
 
 Category `style`, `warn` by default.
+
+An editor fades the code it marks.
 
 ```jai example
 #import "Basic";
@@ -3584,6 +3596,8 @@ main :: () {
     print("hello\n");
 }
 ```
+
+`jaic` reports this rule too, from what its own compile recorded; `jailint` runs the same check.
 
 A name that appears anywhere else in its block is never reported (this covers `#if`-excluded code and `#asm`).
 
@@ -4802,6 +4816,8 @@ Finds a top-level declaration that nothing reachable from the program's roots us
 
 Category `pedantic`, `allow` by default.
 
+An editor fades the code it marks.
+
 Off by default; the example is shown with the rule enabled.
 
 ```jai example
@@ -5636,6 +5652,8 @@ Each `#no_abc`, `#no_aoc` and `#asm` needs a comment on its own line or the line
 Finds a note that no compile-time code read.
 
 Category `restriction`, `allow` by default.
+
+An editor fades the code it marks.
 
 Off by default; the example is shown with the rule enabled.
 

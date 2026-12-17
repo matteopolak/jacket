@@ -42,17 +42,31 @@ pub enum DiagnosticCode {
     Check,
     /// No program entry loads or imports the file, so it is not checked as part of one.
     NotInProgram,
-    /// A use of something marked `#deprecated`: the editor strikes it through (`DiagnosticTag::Deprecated`).
-    Deprecated,
-    /// Code no path reaches: the editor fades it (`DiagnosticTag::Unnecessary`).
-    Unreachable,
-    /// A jailint rule, by name.
-    Lint(&'static str),
+    /// A lint rule's finding, whichever of `jaic` and `jailint` made it. The rule's registry entry
+    /// says how an editor shows it (`LintInfo::tag`) and where its page is.
+    Rule(&'static jaic::lints::LintInfo),
     /// A problem in a `jacket.toml`.
     Config,
 }
 
 impl DiagnosticCode {
+    /// The code of the rule `name` (a registry name; a former one finds the rule it became).
+    ///
+    /// # Panics
+    ///
+    /// When no rule has the name: a finding names a rule the registry holds.
+    pub fn rule(name: &str) -> Self {
+        Self::Rule(jaic::lints::resolve(name).unwrap_or_else(|| panic!("`{name}` is not a rule")))
+    }
+
+    /// The rule's registry entry, when this is a lint finding.
+    pub fn lint(self) -> Option<&'static jaic::lints::LintInfo> {
+        match self {
+            Self::Rule(rule) => Some(rule),
+            _ => None,
+        }
+    }
+
     /// The `code` and `source` of the diagnostic on the wire.
     pub(crate) fn wire(self) -> (&'static str, &'static str) {
         match self {
@@ -62,9 +76,7 @@ impl DiagnosticCode {
             Self::Limit => ("limit", "jaic"),
             Self::Check => ("check", "jaic"),
             Self::NotInProgram => ("not-in-program", "jaic"),
-            Self::Deprecated => ("deprecated-use", "jaic"),
-            Self::Unreachable => ("unreachable", "jaic"),
-            Self::Lint(rule) => (rule, "jailint"),
+            Self::Rule(rule) => (rule.name, rule.owner.as_str()),
             Self::Config => ("config", "jacket"),
         }
     }

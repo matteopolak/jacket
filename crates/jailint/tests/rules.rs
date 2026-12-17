@@ -95,16 +95,17 @@ fn lint_outcome(
     };
 
     // Only the rules asked for: the others, and the compiler's warnings, stay out.
-    for r in RULES {
-        config.levels.insert(r.name.to_string(), Level::Allow);
+    for (name, _) in every_rule() {
+        config.levels.rules.insert(name.to_string(), Level::Allow);
     }
 
     config
         .levels
+        .rules
         .insert(jailint::config::COMPILER.to_string(), Level::Allow);
 
     for (rule, level) in levels {
-        config.levels.insert(rule.to_string(), *level);
+        config.levels.rules.insert(rule.to_string(), *level);
     }
 
     let options = jailint::driver::Options {
@@ -130,16 +131,29 @@ fn lint_outcome(
     (outcome.lints, text, outcome.incomplete)
 }
 
+/// Every rule the linter runs: its own and the ones `jaic` owns, with their default levels.
+fn every_rule() -> Vec<(&'static str, Level)> {
+    RULES
+        .iter()
+        .map(|r| (r.name, r.default()))
+        .chain(jaic::meaning::rules::RULES.iter().map(|r| {
+            let info = jaic::lints::lint(r.name).expect("a meaning rule is registered");
+
+            (r.name, info.default)
+        }))
+        .collect()
+}
+
 fn rendered(lints: &[Lint], text: &str, file: &Path) -> String {
     let shown = test_support::snapshot::slashed(file.strip_prefix(repo()).unwrap_or(file));
     let mut out = String::new();
     let lines = jaic::source::LineIndex::new(text);
 
     for l in lints {
-        let default = RULES
-            .iter()
-            .find(|r| r.name == l.rule)
-            .map_or(Level::Warn, jailint::RuleInfo::default);
+        let default = every_rule()
+            .into_iter()
+            .find(|(name, _)| *name == l.rule)
+            .map_or(Level::Warn, |(_, default)| default);
 
         out.push_str(&render(l, text, &lines, &shown, default, &Style::PLAIN));
         out.push('\n');
@@ -178,13 +192,12 @@ fn case_levels(rule: &str, level: Level) -> Vec<(&str, Level)> {
 fn every_rule_has_cases() {
     let dir = repo().join("tests/lint");
 
-    for r in RULES {
+    for (name, _) in every_rule() {
         assert!(
-            dir.join(r.name).join("bad.jai").is_file()
-                && dir.join(r.name).join("good.jai").is_file()
-                && dir.join(r.name).join("example.jai").is_file(),
-            "tests/lint/{}/ needs bad.jai, good.jai and example.jai (the case its docs page shows)",
-            r.name
+            dir.join(name).join("bad.jai").is_file()
+                && dir.join(name).join("good.jai").is_file()
+                && dir.join(name).join("example.jai").is_file(),
+            "tests/lint/{name}/ needs bad.jai, good.jai and example.jai (the case its docs page shows)",
         );
     }
 }
@@ -196,7 +209,11 @@ fn every_rule_is_documented() {
     let doc = std::fs::read_to_string(repo().join("docs/tools/jailint.md"))
         .expect("docs/tools/jailint.md is readable");
 
-    for r in RULES {
+    for (name, _) in every_rule() {
+        let r = Named {
+            name,
+        };
+
         assert!(
             doc.contains(&format!("\n### {}\n", r.name)),
             "docs/tools/jailint.md needs a `### {}` section",
@@ -215,11 +232,34 @@ fn every_rule_is_documented() {
 /// How many tests share the rules' cases (each takes every `RULE_PARTS`-th rule), so they run side by side.
 const RULE_PARTS: usize = 8;
 
+struct Named {
+    name: &'static str,
+}
+
 fn rules_match_their_cases(part: usize) {
+    for (name, default) in every_rule().into_iter().skip(part).step_by(RULE_PARTS) {
+        rule_matches_its_case(name, default);
+    }
+}
+
+/// The rules `jaic` owns give the same findings, fixes and examples when `jailint` runs them.
+#[test]
+fn the_rules_jaic_owns_match_their_cases() {
+    for r in jaic::meaning::rules::RULES {
+        let info = jaic::lints::lint(r.name).expect("a meaning rule is registered");
+
+        rule_matches_its_case(r.name, info.default);
+    }
+}
+
+fn rule_matches_its_case(name: &'static str, default: Level) {
     let dir = repo().join("tests/lint");
 
-    for r in RULES.iter().skip(part).step_by(RULE_PARTS) {
-        let level = match r.default() {
+    {
+        let r = Named {
+            name,
+        };
+        let level = match default {
             Level::Allow => Level::Warn,
             other => other,
         };
@@ -323,7 +363,10 @@ rule_case_parts!(
 #[test]
 fn suppressions_silence_every_rule() {
     let file = repo().join("tests/lint/suppressed/main.jai");
-    let levels: Vec<(&str, Level)> = RULES.iter().map(|r| (r.name, Level::Warn)).collect();
+    let levels: Vec<(&str, Level)> = every_rule()
+        .into_iter()
+        .map(|(name, _)| (name, Level::Warn))
+        .collect();
     let (lints, text) = lint(&file, &levels);
 
     assert!(lints.is_empty(), "{}", rendered(&lints, &text, &file));
@@ -385,7 +428,10 @@ fn fixed_cases_are_clean() {
     // Applying the fixes must leave code the rule no longer fires on (and that compiles).
     let dir = repo().join("tests/lint");
 
-    for r in RULES {
+    for (name, _) in every_rule() {
+        let r = Named {
+            name,
+        };
         let fixed = dir.join(r.name).join("bad.fixed.jai");
 
         if !fixed.exists() {

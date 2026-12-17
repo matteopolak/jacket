@@ -77,7 +77,23 @@ impl Compiler {
         }
 
         let grows = lifetime_call && self.proc_has_note(proc, crate::sema::GROWS_ARRAY_NOTE);
+        // A call a rule reads (a `@UseResult` procedure) is summed up before its arguments are
+        // consumed.
+        let watched = self
+            .marks_wants_call(proc, span)
+            .then(|| self.summarize_call(&args));
         let result = self.emit_call_inner(f, scope, c, args, span);
+
+        if let (Some((by_pointer, first)), Ok(op)) = (watched, &result) {
+            self.marks_call(
+                span,
+                crate::ide::marks::Discard {
+                    returns: !header.returns.is_empty(),
+                    by_pointer,
+                    same_type: first == Some(op.ty()),
+                },
+            );
+        }
 
         if lifetime_call && let Some(record) = &mut f.lifetimes {
             use crate::ide::lifetimes::{LifetimeEvent, LifetimeOperand};
@@ -143,6 +159,21 @@ impl Compiler {
 
         self.pr.last_call_must = must.iter().any(|&m| m).then_some((span, name, must));
         result
+    }
+
+    /// Whether an argument may be changed through a pointer, and the type of the first.
+    fn summarize_call(&self, args: &[CallArg]) -> (bool, Option<TypeId>) {
+        let by_pointer = args.iter().any(|a| {
+            a.spread
+                || a.op
+                    .as_ref()
+                    .is_none_or(|o| self.ty.types.is_pointer(o.ty()))
+        });
+
+        (
+            by_pointer,
+            args.first().and_then(|a| a.op.as_ref()).map(Operand::ty),
+        )
     }
 
     pub(super) fn emit_call_inner(

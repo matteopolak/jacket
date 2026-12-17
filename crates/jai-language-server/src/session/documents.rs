@@ -509,7 +509,7 @@ impl Session {
                     DiagnosticSeverity::Error
                 },
                 code: if f.deprecated {
-                    DiagnosticCode::Deprecated
+                    DiagnosticCode::rule("deprecated_use")
                 } else {
                     DiagnosticCode::Check
                 },
@@ -538,8 +538,8 @@ impl Session {
             .filter_map(|(start, end)| {
                 Some(Diagnostic {
                     range: self.range_of(uri, Span::new(start, end))?,
-                    severity: DiagnosticSeverity::Hint,
-                    code: DiagnosticCode::Unreachable,
+                    severity: DiagnosticSeverity::Warning,
+                    code: DiagnosticCode::rule("unreachable_statements"),
                     message: "unreachable code".into(),
                     related: Vec::new(),
                 })
@@ -616,12 +616,13 @@ impl Session {
         found.extend(crate::protocol::phase("unreachable code", || {
             self.unreachable_diagnostics(uri)
         }));
+        found = self.apply_rule_levels(Path::new(uri.path()), found);
 
         if stage == Stage::Compile {
             // Until the lints of this text are found, those of the last text stand in where
             // no edit touched them, so they are not cleared and drawn again on every edit.
             found.extend(crate::protocol::phase("carried lints", || {
-                self.carried_lints(uri)
+                self.compile_stage_lints(uri)
             }));
         } else {
             if stage == Stage::Live

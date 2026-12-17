@@ -42,11 +42,8 @@ use crate::{Edit, Finding};
 /// The rule's name, group and one-line summary, and its check.
 pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
     name: "leaked_allocation",
-    category: crate::config::Category::Pedantic,
-    summary: "a local holding inferred owned storage that is never freed, returned or handed on",
     check,
     scope: super::Scope::Procedure,
-    fades: false,
 };
 
 pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {

@@ -1,4 +1,4 @@
-//! Code that can never run is reported as an `unreachable` hint, which editors fade.
+//! Code that can never run is reported as an `unreachable_statements` warning, which editors fade.
 use jai_language_server::{DiagnosticCode, DiagnosticSeverity};
 use test_support::lsp::{at_offset, lean_session, session, uri};
 
@@ -21,11 +21,11 @@ fn faded_in(mut s: jai_language_server::Session, source: &str) -> Vec<String> {
     let mut found = Vec::new();
 
     for d in s.diagnostics(&uri()).unwrap() {
-        if d.code != DiagnosticCode::Unreachable {
+        if d.code != DiagnosticCode::rule("unreachable_statements") {
             continue;
         }
 
-        assert_eq!(d.severity, DiagnosticSeverity::Hint);
+        assert_eq!(d.severity, DiagnosticSeverity::Warning);
         let start = offset(d.range.start.line, d.range.start.character);
         let end = offset(d.range.end.line, d.range.end.character);
 

@@ -358,9 +358,7 @@ fn run_planned(options: &Options, planned: &Planned, scope: Scope) -> Outcome {
         failed_asserts.extend(r.failures);
 
         for l in r.lints {
-            if l.rule == crate::rules::unused_note::INFO.name
-                && read_notes.contains(&(l.path.clone(), l.start, l.end))
-            {
+            if l.rule == "unused_note" && read_notes.contains(&(l.path.clone(), l.start, l.end)) {
                 continue;
             }
 
@@ -441,7 +439,7 @@ fn run_planned(options: &Options, planned: &Planned, scope: Scope) -> Outcome {
 /// A declaration is unreachable only when every program that compiled its file leaves it
 /// unreached: a file two programs `#load` is used by what either of them calls.
 fn keep_dead_in_every_program(lints: &mut Vec<Lint>, contexts: &[CheckedContext]) {
-    let rule = crate::rules::unreachable_declaration::INFO.name;
+    let rule = "unreachable_declaration";
 
     lints.retain(|l| {
         l.rule != rule

@@ -219,7 +219,7 @@ fn using_a_deprecated_declaration_warns() {
 
     for name in ["old_name", "OLD_VALUE", "Old_Type", "stale"] {
         assert!(
-            text.contains(&format!("warning[deprecated-use]: `{name}` is deprecated")),
+            text.contains(&format!("warning[deprecated_use]: `{name}` is deprecated")),
             "{name}: {text}"
         );
     }
@@ -227,6 +227,49 @@ fn using_a_deprecated_declaration_warns() {
     // `stale` is passed twice (by name and third); the calls that leave it out do not warn.
     assert_eq!(text.matches("`stale` is deprecated").count(), 2, "{text}");
     assert_eq!(text.matches("`fresh` is deprecated").count(), 0, "{text}");
+}
+
+const SILENCED_DEPRECATED: &str = "\
+old_name :: () -> s64 #deprecated { return 1; }
+other_name :: () -> s64 #deprecated { return 2; }
+main :: () {
+    // jailint: allow(deprecated_use)
+    x := old_name();
+    y := other_name();
+    z := other_name(); // jailint: allow(deprecated-use)
+    print(\"%\\n\", x + y + z);
+}
+#import \"Basic\";
+";
+
+/// A `// jailint: allow(...)` comment silences a compiler warning like it silences a lint
+/// finding, by its name or by the name it had before the registry.
+#[test]
+fn an_allow_comment_silences_a_compiler_warning() {
+    let output = check(
+        "silenced-deprecated",
+        &[("old.jai", SILENCED_DEPRECATED)],
+        &[],
+    );
+    let text = stderr(&output);
+
+    assert_eq!(output.status.code(), Some(0), "{text}");
+    assert_eq!(text.matches("is deprecated").count(), 1, "{text}");
+    assert!(text.contains("`other_name` is deprecated"), "{text}");
+    assert!(text.contains("old.jai:6:"), "{text}");
+}
+
+/// `allow-file` covers every use in the file, and a category name covers a compiler warning.
+#[test]
+fn an_allow_file_comment_covers_every_warning_of_that_rule() {
+    let text = format!("// jailint: allow-file(deprecated_use)\n{SILENCED_DEPRECATED}");
+    let output = check("silenced-file", &[("old.jai", &text)], &[]);
+
+    assert!(
+        !stderr(&output).contains("is deprecated"),
+        "{}",
+        stderr(&output)
+    );
 }
 
 const OLD_NEW_ARRAY: &str = "\
@@ -246,7 +289,7 @@ fn new_array_warns_for_its_old_argument_name_only() {
     let text = stderr(&output);
 
     assert_eq!(output.status.code(), Some(0), "{text}");
-    assert_eq!(text.matches("warning[deprecated-use]").count(), 1, "{text}");
+    assert_eq!(text.matches("warning[deprecated_use]").count(), 1, "{text}");
     assert!(text.contains("array.jai:3:"), "{text}");
     assert!(text.contains("`initialized` is deprecated"), "{text}");
 }
@@ -265,4 +308,108 @@ fn an_unknown_named_argument_suggests_a_close_parameter() {
 
     assert!(text.contains("no parameter named `initialized`"), "{text}");
     assert!(text.contains("did you mean `initialize`?"), "{text}");
+}
+
+/// A project the file is in: a `jacket.toml` with `settings` and the deprecated program.
+fn check_in_project(name: &str, settings: &str, args: &[&str]) -> Output {
+    let dir = TempDir::new(name);
+
+    std::fs::write(dir.path().join("jacket.toml"), settings).unwrap();
+    std::fs::create_dir(dir.path().join("src")).unwrap();
+    std::fs::write(dir.path().join("src/old.jai"), DEPRECATED).unwrap();
+    std::fs::create_dir(dir.path().join("tests")).unwrap();
+    std::fs::write(dir.path().join("tests/old.jai"), DEPRECATED).unwrap();
+
+    Command::new(JAIC)
+        .current_dir(dir.path())
+        .arg("src/old.jai")
+        .arg("-check")
+        .arg("-no_color")
+        .args(args)
+        .output()
+        .unwrap()
+}
+
+/// The `[lint]` section of the project's `jacket.toml` sets the level of a warning `jaic`
+/// makes, by its name or one it had before; a flag wins over it.
+#[test]
+fn a_jacket_toml_level_applies_to_the_compiler_warnings() {
+    let allowed = check_in_project(
+        "toml-allow",
+        "[lint.rules]\ndeprecated_use = \"allow\"\n",
+        &[],
+    );
+
+    assert_eq!(allowed.status.code(), Some(0), "{}", stderr(&allowed));
+    assert!(
+        !stderr(&allowed).contains("is deprecated"),
+        "{}",
+        stderr(&allowed)
+    );
+
+    let denied = check_in_project(
+        "toml-deny",
+        "[lint.rules]\n\"deprecated-use\" = \"deny\"\n",
+        &[],
+    );
+
+    assert_ne!(denied.status.code(), Some(0), "{}", stderr(&denied));
+    assert!(
+        stderr(&denied).contains("error[deprecated_use]"),
+        "{}",
+        stderr(&denied)
+    );
+
+    let flag = check_in_project(
+        "toml-flag",
+        "[lint.rules]\ndeprecated_use = \"deny\"\n",
+        &["-W", "deprecated_use"],
+    );
+
+    assert_eq!(flag.status.code(), Some(0), "{}", stderr(&flag));
+    assert!(
+        stderr(&flag).contains("warning[deprecated_use]"),
+        "{}",
+        stderr(&flag)
+    );
+}
+
+/// A rule `jailint` owns can be named in `[lint.rules]` and on the command line: only the tool
+/// that owns it acts on it, and a name nothing owns is still an error.
+#[test]
+fn a_jailint_rule_name_is_accepted_and_an_unknown_one_is_not() {
+    let named = check_in_project(
+        "toml-jailint",
+        "[lint.rules]\nfloat_equality = \"deny\"\n",
+        &["-A", "float_equality"],
+    );
+
+    assert_eq!(named.status.code(), Some(0), "{}", stderr(&named));
+
+    let unknown = check_in_project(
+        "toml-unknown",
+        "[lint.rules]\nfloat_equalty = \"deny\"\n",
+        &[],
+    );
+
+    assert_ne!(unknown.status.code(), Some(0));
+    assert!(
+        stderr(&unknown).contains("unknown rule `float_equalty`"),
+        "{}",
+        stderr(&unknown)
+    );
+}
+
+/// `[[lint.overrides]]` sets a level for the files whose paths match.
+#[test]
+fn a_jacket_toml_override_applies_to_the_files_it_matches() {
+    let settings =
+        "[[lint.overrides]]\npaths = [\"src/**\"]\nrules = { deprecated_use = \"allow\" }\n";
+    let output = check_in_project("toml-override", settings, &[]);
+
+    assert!(
+        !stderr(&output).contains("is deprecated"),
+        "{}",
+        stderr(&output)
+    );
 }

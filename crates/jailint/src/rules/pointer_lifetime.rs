@@ -4,11 +4,8 @@ use crate::syntax::Cx;
 
 pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
     name: "pointer_lifetime",
-    category: crate::config::Category::Restriction,
-    summary: "a pointer used after its storage moves or its element becomes invalid",
     check,
     scope: super::Scope::Procedure,
-    fades: false,
 };
 
 fn check(cx: &Cx, out: &mut Vec<Finding>) {

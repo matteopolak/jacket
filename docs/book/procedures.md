@@ -140,7 +140,7 @@ main :: () {
 }
 ```
 
-Both calls print 3. The compiler also prints ``warning[deprecated-use]: `old_add` is deprecated: use add`` and points at the second call.
+Both calls print 3. The compiler also prints ``warning[deprecated_use]: `old_add` is deprecated: use add`` and points at the second call.
 
 ## Any number of arguments
 

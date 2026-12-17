@@ -1,4 +1,5 @@
 //! Encoding results into the protocol's JSON shapes.
+use jaic::lints::Tag;
 use serde_json::{Value, json};
 
 use super::helpers::array;
@@ -282,20 +283,16 @@ impl serde::Serialize for DiagnosticWire<'_> {
             )?;
         }
 
-        match diagnostic.code {
-            // `DiagnosticTag.Unnecessary`
-            DiagnosticCode::Unreachable => map.serialize_entry("tags", &[1])?,
-            // `DiagnosticTag.Deprecated`
-            DiagnosticCode::Deprecated => map.serialize_entry("tags", &[2])?,
-            DiagnosticCode::Lint(rule) => {
-                map.serialize_entry("codeDescription", &Entry("href", jailint::rule_url(rule)))?;
+        if let DiagnosticCode::Rule(rule) = diagnostic.code {
+            map.serialize_entry("codeDescription", &Entry("href", rule.url()))?;
 
+            match rule.tag {
                 // `DiagnosticTag.Unnecessary`: the editor fades what nothing uses.
-                if jailint::fades(rule) {
-                    map.serialize_entry("tags", &[1])?;
-                }
+                Some(Tag::Unnecessary) => map.serialize_entry("tags", &[1])?,
+                // `DiagnosticTag.Deprecated`: the editor strikes it through.
+                Some(Tag::Deprecated) => map.serialize_entry("tags", &[2])?,
+                None => {}
             }
-            _ => {}
         }
 
         if self.hint {
@@ -737,7 +734,7 @@ mod deprecated_tests {
     use crate::position::{Position, Range};
 
     #[test]
-    fn a_deprecated_use_is_tagged_deprecated_and_other_warnings_are_not() {
+    fn each_tag_is_written_from_the_rules_registry_entry() {
         let at = Position {
             line: 0,
             character: 0,
@@ -754,11 +751,11 @@ mod deprecated_tests {
         };
 
         assert_eq!(
-            diagnostic_wire(&make(DiagnosticCode::Deprecated))["tags"],
+            diagnostic_wire(&make(DiagnosticCode::rule("deprecated_use")))["tags"],
             json!([2])
         );
         assert_eq!(
-            diagnostic_wire(&make(DiagnosticCode::Unreachable))["tags"],
+            diagnostic_wire(&make(DiagnosticCode::rule("unreachable_statements")))["tags"],
             json!([1])
         );
         assert!(
@@ -769,7 +766,38 @@ mod deprecated_tests {
     }
 
     #[test]
-    fn a_finding_of_an_unused_rule_is_faded_and_other_lints_are_not() {
+    fn every_rule_has_a_page_a_source_and_the_tags_its_entry_says() {
+        let at = Position {
+            line: 0,
+            character: 0,
+        };
+
+        for info in jaic::lints::lints() {
+            let wire = diagnostic_wire(&Diagnostic {
+                range: Range {
+                    start: at,
+                    end: at,
+                },
+                severity: DiagnosticSeverity::Warning,
+                code: DiagnosticCode::Rule(info),
+                message: "m".into(),
+                related: Vec::new(),
+            });
+            let tags = match info.tag {
+                Some(jaic::lints::Tag::Unnecessary) => Some(json!([1])),
+                Some(jaic::lints::Tag::Deprecated) => Some(json!([2])),
+                None => None,
+            };
+
+            assert_eq!(wire["code"], info.name, "{}", info.name);
+            assert_eq!(wire["source"], info.owner.as_str(), "{}", info.name);
+            assert_eq!(wire["codeDescription"]["href"], info.url(), "{}", info.name);
+            assert_eq!(wire.get("tags").cloned(), tags, "{}", info.name);
+        }
+    }
+
+    #[test]
+    fn a_faded_finding_is_a_warning_and_other_lints_are_not_faded() {
         let at = Position {
             line: 0,
             character: 0,
@@ -780,20 +808,16 @@ mod deprecated_tests {
                 end: at,
             },
             severity: DiagnosticSeverity::Warning,
-            code: DiagnosticCode::Lint(rule),
+            code: DiagnosticCode::rule(rule),
             message: "m".into(),
             related: Vec::new(),
         };
 
-        for rule in [
-            "unused_variable",
-            "unused_parameter",
-            "unused_import",
-            "unused_private_declaration",
-            "unused_note",
-            "unused_suppression",
-        ] {
-            assert_eq!(diagnostic_wire(&lint(rule))["tags"], json!([1]), "{rule}");
+        for rule in ["unused_variable", "unused_import", "unused_note"] {
+            let wire = diagnostic_wire(&lint(rule));
+
+            assert_eq!(wire["tags"], json!([1]), "{rule}");
+            assert_eq!(wire["severity"], 2, "{rule}");
         }
 
         for rule in ["unused_result", "redundant_cast", "needless_bool"] {

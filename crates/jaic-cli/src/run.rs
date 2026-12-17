@@ -724,6 +724,12 @@ fn compile_front_end(
     shared_sandbox: &Shared<SandboxHost>,
     workspaces: &jaic::build::SharedWorkspaces,
 ) -> bool {
+    // The rules a flag allows stay off for the compile; `jacket.toml` is read afterwards, and
+    // only when something has a level to settle.
+    let set = jaic::meaning::LintSet::from_levels(&cli.levels);
+
+    jaic::meaning::enable(compiler, &set);
+
     let compiled = if cli.plugins.is_empty() {
         // The settings prelude first, so the build's settings are in place before the program's
         // own compile-time code changes them. The workspace starts with the default settings and
@@ -768,21 +774,106 @@ fn compile_front_end(
         flush_sandbox(shared_sandbox);
     }
 
-    // The warnings as `-A`, `-W` and `-D` leave them.
+    // The warnings as `-A`, `-W`, `-D` and `[lint]` and the `// jailint: allow(...)` comments leave
+    // them. A warning a level allows is dropped before its file is read for comments.
+    let mut silencer = jaic::suppress::Silencer::default();
+    let mut state = jaic::meaning::State::default();
+    let mut found = jaic::meaning::check(
+        compiler,
+        &set,
+        &cli.levels,
+        &state,
+        &mut silencer,
+        compiled.is_ok(),
+    );
+
+    // After every rule has been through the comments: what no finding used is stale. The
+    // compiler's warnings are never judged, so they need not have been through them.
+    found.extend(jaic::meaning::judge_suppressions(
+        compiler,
+        &cli.levels,
+        &state,
+        &silencer,
+    ));
+    let settled_late;
+    let levels = if !found.is_empty()
+        || compiler
+            .diag
+            .warnings
+            .iter()
+            .any(|w| !cli.levels.set_by_flag(w.code))
+    {
+        match project_lint_levels(path) {
+            Ok(Some(settings)) => {
+                settled_late = cli.levels.clone().with_settings(settings);
+
+                if !found.is_empty() {
+                    state = jaic::meaning::State::default();
+                    found = jaic::meaning::check(
+                        compiler,
+                        &set,
+                        &settled_late,
+                        &state,
+                        &mut silencer,
+                        compiled.is_ok(),
+                    );
+                    found.extend(jaic::meaning::judge_suppressions(
+                        compiler,
+                        &settled_late,
+                        &state,
+                        &silencer,
+                    ));
+                }
+
+                &settled_late
+            }
+            Ok(None) => &cli.levels,
+            Err(e) => {
+                super::parse::print_cli_error(e);
+                return false;
+            }
+        }
+    } else {
+        &cli.levels
+    };
     let warnings: Vec<_> = compiler
         .diag
         .warnings
         .iter()
-        .filter_map(|w| cli.levels.apply(w.clone()))
+        .filter_map(|w| {
+            let path = levels
+                .has_overrides()
+                .then(|| {
+                    let source = compiler.src.sources.try_get(w.span.file)?;
+
+                    Some(compiler.src.fs.canonical(Path::new(source.path.as_file()?)))
+                })
+                .flatten();
+            let leveled = levels.apply_at(w.clone(), path.as_deref())?;
+
+            // A comment silences a warning whatever level it has, so a denied one too.
+            (!silencer.silences(compiler, w)).then_some(leveled)
+        })
         .collect();
+
+    found.sort_by(|(_, a), (_, b)| (&a.path, a.start).cmp(&(&b.path, b.start)));
     let denied = warnings
         .iter()
-        .any(|w| w.severity == jaic::diagnostics::Severity::Error);
+        .any(|w| w.severity == jaic::diagnostics::Severity::Error)
+        || found
+            .iter()
+            .any(|(_, l)| l.level == jaic::diagnostics::Level::Deny);
 
     if !cli.quiet || denied {
         for warning in &warnings {
             if !cli.quiet || warning.severity == jaic::diagnostics::Severity::Error {
                 jaic::progress::report_warning(&compiler.render(warning));
+            }
+        }
+
+        for (file, lint) in &found {
+            if !cli.quiet || lint.level == jaic::diagnostics::Level::Deny {
+                jaic::progress::report_warning(&jaic::meaning::render_lint(compiler, *file, lint));
             }
         }
     }
@@ -1013,4 +1104,31 @@ fn print_unit_records(
             ExitCode::from(1)
         }
     }
+}
+
+/// The `[lint]` levels of the `jacket.toml` nearest the program's main file, if there is one, so
+/// `jaic`, `jacket build` and the language server agree on which warnings are shown. Read only
+/// when a warning has a level the flags did not decide, so a compile with nothing to say, or
+/// with every rule allowed on the command line, never looks for the file.
+fn project_lint_levels(
+    path: &Path,
+) -> Result<Option<jaic::lints::LintLevels>, jaic_cli_args::options::CliError> {
+    let dir = path
+        .parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .unwrap_or(Path::new("."));
+    let dir = dir.canonicalize().unwrap_or_else(|_| dir.to_path_buf());
+    let Some(location) = jacket_config::locate(&jacket_config::Disk, &dir) else {
+        return Ok(None);
+    };
+    // Not checked: the problems a check finds are `jailint`'s to report, and running them
+    // compiles every path pattern of the file.
+    let loaded = jacket_config::load_at(&jacket_config::Disk, location)
+        .map_err(|e| jaic_cli_args::options::CliError::new(e.to_string()))?;
+
+    jaic::lints::LintLevels::from_lint(&loaded.config.lint, loaded.dir())
+        .map(Some)
+        .map_err(|e| {
+            jaic_cli_args::options::CliError::new(format!("in `{}`, {e}", loaded.file().display()))
+        })
 }

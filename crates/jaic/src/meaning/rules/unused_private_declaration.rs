@@ -30,26 +30,13 @@
 //! - `using` declarations, declarations that bind several names, and generated files.
 //!
 //! No fix: deleting is the author's call, and a variable's initializer may have effects.
-use jaic::ast::{DeclKind, ExprKind as E, ScopeKind, StmtKind as S};
-
-use super::finding;
-use crate::Finding;
-use crate::syntax::Cx;
+use crate::ast::{DeclKind, ExprKind as E, ScopeKind, StmtKind as S};
+use crate::meaning::{Finding, Site, State};
 
 /// Names the compiler, the build system or `for` look up without the program writing them.
 const READ_BY_NAME: &[&str] = &["main", "build", "get_plugin", "for_expansion", "_"];
 
-/// The rule's name, group and one-line summary, and its check.
-pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
-    name: "unused_private_declaration",
-    category: crate::config::Category::Suspicious,
-    summary: "a `#scope_file` declaration that nothing in its file uses",
-    check,
-    scope: super::Scope::File,
-    fades: true,
-};
-
-pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
+pub fn check(cx: &Site, _state: &State, out: &mut Vec<Finding>) {
     if cx.generated() || reads_names(cx) {
         return;
     }
@@ -82,14 +69,19 @@ pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
             continue;
         }
 
-        out.push(finding(
-            name.span,
-            format!(
+        out.push(Finding {
+            start: name.span.start as usize,
+            end: name.span.end as usize,
+            message: format!(
                 "`{}` is private to this file and nothing in the file uses it",
                 name.name.as_str()
             ),
-            Some("delete it, or put it under `#scope_export` if another file should use it".into()),
-        ));
+            label: None,
+            help: Some(
+                "delete it, or put it under `#scope_export` if another file should use it".into(),
+            ),
+            fix: None,
+        });
     }
 }
 
@@ -97,7 +89,7 @@ pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
 /// need be written: `using`, noted and `` ` `` declarations, the names in [`READ_BY_NAME`],
 /// `__` names, the entry point, and procedures with a calling convention, a foreign body or
 /// an operator form that others rely on.
-pub(super) fn read_from_outside(decl: &jaic::ast::Decl, name: &str, entry_point: &str) -> bool {
+pub fn read_from_outside(decl: &crate::ast::Decl, name: &str, entry_point: &str) -> bool {
     if decl.using || decl.backtick || !decl.notes.is_empty() {
         return true;
     }
@@ -130,11 +122,11 @@ pub(super) fn read_from_outside(decl: &jaic::ast::Decl, name: &str, entry_point:
 
 /// The file writes code or names out of strings (`#insert`) or leaves a name to be provided
 /// elsewhere (`#placeholder`).
-fn reads_names(cx: &Cx) -> bool {
+fn reads_names(cx: &Site) -> bool {
     cx.tokens.iter().any(|t| {
         matches!(
             t.tok.directive(),
-            Some(jaic::lexicon::directive::INSERT | jaic::lexicon::directive::PLACEHOLDER)
+            Some(crate::lexicon::directive::INSERT | crate::lexicon::directive::PLACEHOLDER)
         )
     })
 }

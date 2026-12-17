@@ -166,6 +166,10 @@ mod loaded_import_scope;
 mod local_constant_order;
 #[path = "machine_intrinsics.rs"]
 mod machine_intrinsics;
+#[path = "meaning_gate.rs"]
+mod meaning_gate;
+#[path = "meaning_variants.rs"]
+mod meaning_variants;
 #[path = "meta_op_names.rs"]
 mod meta_op_names;
 #[path = "mixed_comparisons.rs"]

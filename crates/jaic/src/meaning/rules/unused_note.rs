@@ -16,12 +16,10 @@
 //!
 //! Off by default: notes read by metaprograms the check does not run are reported too. No fix:
 //! whether the note or the metaprogram is wrong is the author's call.
-use super::finding;
-use crate::Finding;
-use crate::syntax::Cx;
-use jaic::ast::walk::{Node, walk_node};
-use jaic::ast::{EnumItem, ExprKind, Note, ProcHeader, Stmt, StmtKind};
-use jaic::fxhash::HashSet;
+use crate::ast::walk::{Node, walk_node};
+use crate::ast::{EnumItem, ExprKind, Note, ProcHeader, Stmt, StmtKind};
+use crate::fxhash::HashSet;
+use crate::meaning::{Finding, Site, State};
 
 /// The [declaration notes](../../../../docs/tools/jailint.md#declaration-notes) the rules read
 /// from a procedure's declaration, by name.
@@ -97,26 +95,23 @@ pub const TOOL_NOTES: [&str; 27] = [
     "xfail",
 ];
 
-/// The rule's name, group and one-line summary, and its check.
-pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
-    name: "unused_note",
-    category: crate::config::Category::Restriction,
-    summary: "a note that no compile-time code read",
-    check,
-    scope: super::Scope::File,
-    fades: true,
-};
+pub fn check(cx: &Site, _state: &State, out: &mut Vec<Finding>) {
+    // Notes read by code that did not run are not reported: a check that stopped early, or
+    // an untrusted workspace, whose compile-time code did not all run.
+    let watched = match cx.compiler.ed.facts() {
+        Some(facts) => !facts.untrusted,
+        None => cx.compiler.has_note_marks(),
+    };
 
-pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
-    if !cx.complete || cx.compiler.ed.facts().is_none_or(|facts| facts.untrusted) {
+    if !cx.complete || !watched {
         return;
     }
 
     let read: HashSet<(u32, u32)> = cx
         .compiler
-        .ide_note_readers_in(cx.file)
+        .note_reads_in(cx.file)
         .into_iter()
-        .map(|(span, _)| (span.start, span.end))
+        .map(|span| (span.start, span.end))
         .collect();
     let mut notes = Vec::new();
 
@@ -127,7 +122,7 @@ pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
     for note in notes {
         let name = note.text.split('(').next().unwrap_or_default().trim();
 
-        if jaic::sema::COMPILER_NOTES.contains(&name)
+        if crate::sema::COMPILER_NOTES.contains(&name)
             || LINT_NOTES.contains(&name)
             || TOOL_NOTES.contains(&name)
             || name == crate::suppress::NOTE
@@ -137,11 +132,14 @@ pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
             continue;
         }
 
-        out.push(finding(
-            note.span,
-            format!("no compile-time code read the note `@{}`", note.text.trim()),
-            Some("remove it, or make the metaprogram that reads it part of the check".into()),
-        ));
+        out.push(Finding {
+            start: note.span.start as usize,
+            end: note.span.end as usize,
+            message: format!("no compile-time code read the note `@{}`", note.text.trim()),
+            label: None,
+            help: Some("remove it, or make the metaprogram that reads it part of the check".into()),
+            fix: None,
+        });
     }
 }
 

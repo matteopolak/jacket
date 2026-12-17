@@ -607,7 +607,7 @@ fn broken_doc_links_are_lint_diagnostics_with_a_quick_fix() {
         .diagnostics(&uri())
         .unwrap()
         .into_iter()
-        .filter(|d| d.code == DiagnosticCode::Lint("broken_doc_link"))
+        .filter(|d| d.code == DiagnosticCode::rule("broken_doc_link"))
         .collect();
 
     assert_eq!(lints.len(), 1, "{lints:?}");

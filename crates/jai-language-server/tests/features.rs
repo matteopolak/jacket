@@ -1025,11 +1025,11 @@ fn lints_are_diagnostics_with_quick_fixes() {
         .diagnostics(&uri())
         .unwrap()
         .into_iter()
-        .filter(|d| matches!(d.code, DiagnosticCode::Lint(_)))
+        .filter(|d| matches!(d.code, DiagnosticCode::Rule(_)))
         .collect();
 
     assert_eq!(lints.len(), 1, "{lints:?}");
-    assert_eq!(lints[0].code, DiagnosticCode::Lint("bool_comparison"));
+    assert_eq!(lints[0].code, DiagnosticCode::rule("bool_comparison"));
     assert_eq!(lints[0].severity, DiagnosticSeverity::Warning);
     assert_eq!(lints[0].range.start, at_nth(LINTED, "ready == true", 0, 0));
     let cursor = at_nth(LINTED, "== true", 0, 0);

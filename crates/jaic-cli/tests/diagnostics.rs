@@ -119,8 +119,8 @@ main :: () {
     assert_in_order(
         &text,
         &[
-            "t.jai:2:26: warning[unreachable-statements]: statements in block after `return` are never reached",
-            "t.jai:3:26: warning[unreachable-statements]: statements in block after `continue` are never reached",
+            "t.jai:2:26: warning[unreachable_statements]: statements in block after `return` are never reached",
+            "t.jai:3:26: warning[unreachable_statements]: statements in block after `continue` are never reached",
         ],
     );
     assert_eq!(text.matches("never reached").count(), 2, "{text}");

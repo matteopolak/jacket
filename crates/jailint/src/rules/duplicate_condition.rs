@@ -21,11 +21,8 @@ use jaic::source::Span;
 /// The rule's name, group and one-line summary, and its check.
 pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
     name: "duplicate_condition",
-    category: crate::config::Category::Suspicious,
-    summary: "an `else if` that repeats an earlier condition",
     check,
     scope: super::Scope::Procedure,
-    fades: false,
 };
 
 pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {

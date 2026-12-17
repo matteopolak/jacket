@@ -228,7 +228,7 @@ fn an_error_in_a_workspace_is_counted_and_printed_after_the_verdict() {
 fn warnings_print_after_the_verdict() {
     let dir = scratch(
         "warning",
-        "main :: () { low: u8 = 1; wide := cast(u16) low << 8; }\n",
+        "main :: () { low: u8 = 1; _wide := cast(u16) low << 8; }\n",
     );
     let output = jaic(&dir, Some("plain"), &["hello.jai", "-check"]);
     let text = String::from_utf8_lossy(&output.stderr);
