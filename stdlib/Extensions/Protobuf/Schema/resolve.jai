@@ -506,4 +506,4 @@ proto_resolve_services :: (s: *proto_Schema) {
     }
 }
 
-proto_RESERVED_API :: string.["Map_Mode", "Generate_Options", "Schema_Error", "protobuf_generate", "PATH", "TEXT", "DIR", "IMPORT_PATHS", "MAP", "MAP_MODULE", "MAP_TYPE", "MAP_INSERT", "MAP_DEINIT", "STRIP_ENUM_PREFIX", "GRPC", "proto_registry"];
+proto_RESERVED_API :: string.["Map_Mode", "Generate_Options", "Schema_Error", "protobuf_generate", "PATH", "TEXT", "DIR", "IMPORT_PATHS", "MAP", "MAP_MODULE", "MAP_TYPE", "MAP_INSERT", "MAP_DEINIT", "STRIP_ENUM_PREFIX", "GRPC", "proto_registry", "proto_text_registry"];

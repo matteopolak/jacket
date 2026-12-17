@@ -23,7 +23,7 @@ A **unit** is a module instance: the entry file and everything `#load`ed into it
 **Base key** (finds candidates, never changes with an edit that keeps the same unit):
 
 - the unit's identity: canonical entry path (stdlib units: path relative to the stdlib root) and the parameters as written, hashed as the existing key compares them: order, positional names and explicit-versus-default all count. A parameter value is hashed by type identity and value bytes; a `Type` value by the type's identity hash; a procedure value by its symbolic id;
-- the target: `os`, `cpu`, `layout`, `long_double`, `msvc`, `soft_wide_floats`;
+- the target: `os`, `cpu`, `layout`, `long_double`, `msvc`;
 - the jaic build stamp and the artifact format version ([storage](#5-storage)).
 
 **Entries under a base key.** Each candidate entry stores what it depended on, and a lookup takes the first entry whose dependencies hold now:

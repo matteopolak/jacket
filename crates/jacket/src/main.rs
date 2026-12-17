@@ -110,9 +110,6 @@ fn run(args: Vec<OsString>) -> ExitCode {
             action,
         } => dep::run(action, &cwd),
         Command::Clean(args) => commands::clean(&args, &cwd),
-        Command::EmptyTrash {
-            folder,
-        } => output::empty_trash(&folder),
         Command::Version => commands::version(),
         Command::Debugger => debugger::run(),
         Command::Completions {
@@ -407,12 +404,6 @@ fn run_program(args: &[OsString], ctx: &compile::Context) -> ExitCode {
         drop(build.cache);
         build.out
     });
-
-    if let Some(out) = &out
-        && let Err(error) = out.record()
-    {
-        crate::status::warning(format_args!("{error}"));
-    }
 
     if let Some(session) = &session {
         session.finish();

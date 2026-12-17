@@ -5,7 +5,7 @@ Notes for changing the code behind [Archive](../../../extensions/archive.md).
 `module.jai` holds the public API and ownership rules. `zip.jai` validates ZIP records, `tar.jai` interprets TAR metadata, `write.jai` encodes both formats and `extract.jai` handles filesystem containment.
 
 - Keep arithmetic range checks before slices and allocations.
-- Add malformed-input and counting-allocator tests before changing parser behavior.
+- Add malformed-input and `Tally` allocation-count tests before changing parser behavior.
 - Incremental DEFLATE belongs in Deflate before Archive can expose it.
 
 Tests that touch files (`tests/extraction.jai`, `tests/conformance.jai`, `tests/io-writer.jai`) are skipped on wasm; everything else runs under `jacket test --interp -- -os=wasm`. In `tests/extraction.jai`, tests that expect files on disk run only on macOS and Linux, and Windows runs `extract_unsupported` instead.

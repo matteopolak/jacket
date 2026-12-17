@@ -113,7 +113,10 @@ pub fn lookup(
     };
     let found = standing(&mut ctx, dir, name, entry, resolver).map_err(describe);
 
-    cache.save();
+    if let Err(error) = cache.save() {
+        eprintln!("warning: {error}");
+    }
+
     found
 }
 

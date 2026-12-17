@@ -1,13 +1,13 @@
 #import "Basic";
 #import "Extensions/WebSocket";
 D :: #import "Extensions/Deflate";
-#load "../../test-support/counting-allocator.jai";
+CT :: #import "Extensions/Testing";
 
 main :: () {
-    tally: Tally;
+    tally: CT.Tally;
 
     {
-        push_allocator(tally_proc, *tally);
+        push_allocator(CT.tally_proc, *tally);
         packed := D.deflate(cast([] u8) "hello hello hello", .MESSAGE);
 
         defer free(packed.data);

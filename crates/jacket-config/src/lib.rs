@@ -13,6 +13,7 @@ use std::path::{Path, PathBuf};
 pub mod console;
 mod docs;
 pub mod env;
+pub mod fs;
 pub mod issues;
 pub mod llvm;
 pub mod packages;

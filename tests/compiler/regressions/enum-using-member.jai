@@ -1,5 +1,6 @@
 // `using` inside an enum body makes another enum's names reachable through this one, with
 // their own values. They are not members of this enum, and do not shift its numbering.
+// Cites: [@fda0/treasure, src/game/game_key.jai:7], [@electro593/just-an-idea, server/src/modules/Sqlite.jai:38]
 #import "Basic";
 
 A :: enum {

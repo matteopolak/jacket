@@ -77,6 +77,11 @@ impl Placement {
         }
     }
 
+    /// The range of the body replaced in the file that holds all of `doc` (document offsets).
+    pub(crate) fn replaced_block(&self, doc: std::ops::Range<usize>) -> Option<(usize, usize)> {
+        self.edits.as_ref()?.map.block_holding(doc)
+    }
+
     /// Where byte `doc` of the document is in the compile: in the file, or in the segment of
     /// a body replaced in it. `None` where the document was edited since an older compile.
     pub(crate) fn at(&self, doc: usize) -> Option<(FileId, u32)> {

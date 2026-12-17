@@ -19,7 +19,7 @@ check :: (condition: bool, what: string, loc := #caller_location) {
     failures += 1;
 }
 
-#load "../../test-support/counting-allocator.jai";
+CT :: #import "Extensions/Testing";
 
 Leaf :: struct {
     label: string;
@@ -64,14 +64,14 @@ Expectation :: enum {
 // Decodes under the tracking allocator; whatever came back is freed, and nothing may be left.
 // Nothing is formatted inside the tracked scope: tprint's temporary storage would be counted.
 decode_and_release :: (text: string, label: string, expectation: Expectation) {
-    tally: Tally;
+    tally: CT.Tally;
     succeeded: bool;
     kind: Json_Error_Kind;
     offset: int;
     default_result: bool;
 
     {
-        push_allocator(tally_proc, *tally);
+        push_allocator(CT.tally_proc, *tally);
 
         value, error := scanned(Config, text);
 
@@ -140,11 +140,11 @@ shapes :: () {
 
     deep_text := builder_to_string(*deep);
 
-    tally: Tally;
+    tally: CT.Tally;
     limit_kind: Json_Error_Kind;
 
     {
-        push_allocator(tally_proc, *tally);
+        push_allocator(CT.tally_proc, *tally);
 
         node, error := scanned(Node, deep_text, Json_Options.{ max_depth = 20 });
 
@@ -162,7 +162,7 @@ shapes :: () {
     bad_wrapped, bad_view, bad_pointer, good_wrapped, good_pointer, good_view: bool;
 
     {
-        push_allocator(tally_proc, *tally);
+        push_allocator(CT.tally_proc, *tally);
 
         _, error := scanned(Wrapped, "[{\"label\": \"a\", \"values\": [1]}, {\"label\": \"b\", \"values\": [x]}]");
 
@@ -214,12 +214,12 @@ defaults :: () {
 // `free` is one overload set: a decoded value of any type, a Json_Value and a Json_Error each
 // leave nothing allocated and are reset, and freeing twice is harmless.
 free_each_kind :: () {
-    tally: Tally;
+    tally: CT.Tally;
     typed_cleared, untyped_cleared, error_cleared: bool;
     had_error_text: bool;
 
     {
-        push_allocator(tally_proc, *tally);
+        push_allocator(CT.tally_proc, *tally);
 
         typed, typed_error := scanned(Config, DOCUMENT);
         untyped, untyped_error := scanned(Json_Value, "{\"k\": [1, \"two\", {\"three\": null}], \"s\": \"text\"}");
@@ -252,11 +252,11 @@ Value_Holder :: struct {
 // A view of Json_Value and a pointer to one free their own blocks, not just the values in them,
 // after a decode that succeeds and after one that fails inside the pointed-to value.
 json_value_fields :: () {
-    tally: Tally;
+    tally: CT.Tally;
     decoded, failed: bool;
 
     {
-        push_allocator(tally_proc, *tally);
+        push_allocator(CT.tally_proc, *tally);
 
         holder, error := scanned(Value_Holder, "{\"items\": [{\"a\": 1}, {\"b\": 2}], \"ptr\": {\"c\": 3}}");
 

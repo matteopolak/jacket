@@ -3,7 +3,6 @@
 #import "Extensions/Testing";
 #import "Extensions/Vt";
 #import,dir "support";
-#load "../../test-support/counting-allocator.jai";
 
 Digest :: struct {
     value: u64;

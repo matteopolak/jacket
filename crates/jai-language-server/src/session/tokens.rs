@@ -1,6 +1,7 @@
 //! Semantic tokens.
 use std::collections::BTreeMap;
 use std::ops::Range;
+use std::sync::Arc;
 
 use jaic::fxhash::{HashMap, HashSet};
 use jaic::ide::meta::IdeClass;
@@ -37,16 +38,170 @@ impl Session {
     /// program's compile is out of the cache, the tokens its last one gave answer (see
     /// `decorations`).
     pub fn semantic_tokens(&self, uri: &DocumentUri) -> Result<Vec<SemanticToken>, Error> {
-        let (uri, _) = self.document_entry(uri)?;
+        let (uri, doc) = self.document_entry(uri)?;
 
         if let Some(kept) = self.kept_tokens(uri) {
             return Ok(kept);
         }
 
-        let tokens = self.classify_tokens(uri, 0..usize::MAX)?;
+        let pieces = match self.spliced_pieces(uri) {
+            Some(pieces) => pieces,
+            None => Arc::new(self.classify_pieces(uri, 0..usize::MAX)?),
+        };
+        let tokens = self.pieces_to_tokens(uri, &pieces)?;
 
         self.keep_tokens(uri, &tokens);
+        self.remember_pieces(uri, doc, pieces);
         Ok(tokens)
+    }
+
+    /// The pieces of the document's last whole classification with the one body the edit since
+    /// is in classified again, when that is all the edit can have changed: the edit lies inside
+    /// one procedure body the kept compile replaced (so the compile, and with it what every
+    /// other token refers to, is the one the last classification used), the edited text has no
+    /// character that could change where a string, a comment or a block ends, and the text
+    /// before and after the edit is the text that was classified. Otherwise `None`: the whole
+    /// document is classified.
+    fn spliced_pieces(&self, uri: &DocumentUri) -> Option<Arc<Vec<Piece>>> {
+        let history = self.token_history.borrow().get(uri).cloned()?;
+        let doc = self.document(uri).ok()?;
+
+        // Made from a compile that is no longer the one that answers, or from none (the syntax
+        // alone): classified again.
+        if history.compiles != self.compile_counts().0 || !self.holds_compile(uri) {
+            return None;
+        }
+
+        if Arc::ptr_eq(&history.text, &doc.text) || *history.text == *doc.text {
+            return Some(history.pieces);
+        }
+
+        if !history.clean || !doc.lexical_damage.is_empty() || !doc.syntax().lexed.errors.is_empty()
+        {
+            return None;
+        }
+
+        let (old, new) = (&*history.text, &*doc.text);
+        let mut start = old
+            .bytes()
+            .zip(new.bytes())
+            .take_while(|(a, b)| a == b)
+            .count();
+
+        while !old.is_char_boundary(start) || !new.is_char_boundary(start) {
+            start -= 1;
+        }
+
+        let room = old.len().min(new.len()) - start;
+        let mut tail = old
+            .bytes()
+            .rev()
+            .zip(new.bytes().rev())
+            .take(room)
+            .take_while(|(a, b)| a == b)
+            .count();
+
+        while !old.is_char_boundary(old.len() - tail) || !new.is_char_boundary(new.len() - tail) {
+            tail -= 1;
+        }
+
+        let (removed, added) = (&old[start..old.len() - tail], &new[start..new.len() - tail]);
+        let unsafe_edit =
+            |text: &str| text.contains(['"', '/', '*', '\\', '#', '`', '{', '}', '@']);
+
+        if unsafe_edit(removed) || unsafe_edit(added) {
+            return None;
+        }
+
+        let changed = start..new.len() - tail;
+        let block = self.checked(uri, |a, placement| {
+            if !placement.shift.is_none() {
+                return None;
+            }
+
+            // The body the compile replaced for this edit, or, once the replaced bodies were
+            // taken into the file (`Cache::settle`), the body of the compile that holds it.
+            if let Some(block) = placement.replaced_block(changed.clone()) {
+                return Some(block);
+            }
+
+            if placement.edits.is_some() {
+                return None;
+            }
+
+            let (_, block) = a.compiler.ide_body_containing(
+                placement.file,
+                u32::try_from(changed.start).ok()?,
+                u32::try_from(changed.end).ok()?,
+            )?;
+
+            Some((block.start as usize, block.end as usize))
+        })??;
+
+        if self.compile_counts().0 != history.compiles {
+            return None;
+        }
+
+        let grew = new.len().wrapping_sub(old.len());
+        let (from, to) = (block.0, block.1.wrapping_sub(grew));
+
+        if to > old.len() || from > to {
+            return None;
+        }
+
+        let inner = self.classify_pieces(uri, block.0..block.1).ok()?;
+        let mut pieces: Vec<Piece> = history
+            .pieces
+            .iter()
+            .filter(|p| p.span.end <= from)
+            .cloned()
+            .collect();
+
+        pieces.extend(
+            inner
+                .into_iter()
+                .filter(|p| block.0 <= p.span.start && p.span.end <= block.1),
+        );
+        pieces.extend(
+            history
+                .pieces
+                .iter()
+                .filter(|p| p.span.start >= to)
+                .map(|p| {
+                    let mut p = p.clone();
+
+                    p.span = Span::new(
+                        p.span.start.wrapping_add(grew),
+                        p.span.end.wrapping_add(grew),
+                    );
+                    p
+                }),
+        );
+        Some(Arc::new(pieces))
+    }
+
+    /// Remembers the pieces of the whole classification of `doc`, to classify only what an
+    /// edit changes next time.
+    fn remember_pieces(&self, uri: &DocumentUri, doc: &super::Document, pieces: Arc<Vec<Piece>>) {
+        if !self.holds_compile(uri) {
+            return;
+        }
+
+        let mut history = self.token_history.borrow_mut();
+
+        if history.len() >= 64 {
+            history.clear();
+        }
+
+        history.insert(
+            uri.clone(),
+            TokenHistory {
+                text: doc.text.clone(),
+                pieces,
+                compiles: self.compile_counts().0,
+                clean: doc.lexical_damage.is_empty() && doc.syntax().lexed.errors.is_empty(),
+            },
+        );
     }
 
     /// The semantic tokens of the pieces that touch `within` (byte offsets).
@@ -55,6 +210,17 @@ impl Session {
         uri: &DocumentUri,
         within: Range<usize>,
     ) -> Result<Vec<SemanticToken>, Error> {
+        let pieces = self.classify_pieces(uri, within)?;
+
+        self.pieces_to_tokens(uri, &pieces)
+    }
+
+    /// The pieces that touch `within` (byte offsets), each with how it is colored.
+    fn classify_pieces(
+        &self,
+        uri: &DocumentUri,
+        within: Range<usize>,
+    ) -> Result<Vec<Piece>, Error> {
         let (uri, doc) = self.document_entry(uri)?;
         let touches = |span: Span| span.start <= within.end && span.end >= within.start;
         let text = doc.text.as_ref();
@@ -283,10 +449,43 @@ impl Session {
             }
         }
 
+        crate::semantic::classified(pieces.len());
+
+        Ok(pieces
+            .into_iter()
+            .map(|(span, kind, declaration, readonly, expand)| Piece {
+                span,
+                kind,
+                declaration,
+                readonly,
+                expand,
+                deprecated: kind != SemanticTokenKind::Operator && deprecated.contains(&span.start),
+                documentation: fenced.contains(&span.start),
+            })
+            .collect())
+    }
+
+    /// `pieces` as the tokens the protocol sends, one per line a piece covers.
+    fn pieces_to_tokens(
+        &self,
+        uri: &DocumentUri,
+        pieces: &[Piece],
+    ) -> Result<Vec<SemanticToken>, Error> {
+        let (_, doc) = self.document_entry(uri)?;
+        let text = doc.text.as_ref();
         let mut output = vec![];
         let mut positions = Positions::new(text, &doc.index);
 
-        for (span, kind, declaration, readonly, expand) in pieces {
+        for &Piece {
+            span,
+            kind,
+            declaration,
+            readonly,
+            expand,
+            deprecated,
+            documentation,
+        } in pieces
+        {
             let (mut line, mut column) = positions.at(span.start)?;
 
             if !text.is_char_boundary(span.end) {
@@ -314,9 +513,8 @@ impl Session {
                         declaration,
                         readonly,
                         expand,
-                        deprecated: kind != SemanticTokenKind::Operator
-                            && deprecated.contains(&span.start),
-                        documentation: fenced.contains(&span.start),
+                        deprecated,
+                        documentation,
                     });
                 }
 
@@ -335,6 +533,29 @@ impl Session {
 
         Ok(output)
     }
+}
+
+/// A stretch of the text and how it is colored.
+#[derive(Clone)]
+pub(crate) struct Piece {
+    span: Span,
+    kind: SemanticTokenKind,
+    declaration: bool,
+    readonly: bool,
+    expand: bool,
+    deprecated: bool,
+    documentation: bool,
+}
+
+/// A document's last whole classification, and what it was made from.
+#[derive(Clone)]
+pub(crate) struct TokenHistory {
+    text: Arc<str>,
+    pieces: Arc<Vec<Piece>>,
+    /// Programs compiled so far then: the same count is the same compile.
+    compiles: usize,
+    /// The text had no lexical error.
+    clean: bool,
 }
 
 /// The line and UTF-16 column of offsets in a text, each found from the one before: in order,

@@ -1,6 +1,6 @@
 #import "Basic";
 #import "Extensions/Toml";
-#load "../../test-support/counting-allocator.jai";
+CT :: #import "Extensions/Testing";
 
 failures := 0;
 
@@ -139,12 +139,12 @@ depth_and_strings :: () {
 }
 
 changed_allocator :: () {
-    tally: Tally;
+    tally: CT.Tally;
     doc: Toml_Document;
     value: *Toml_Value;
 
     {
-        push_allocator(tally_proc, *tally);
+        push_allocator(CT.tally_proc, *tally);
         doc, _ = toml_document();
         value, _ = create(*doc, .STRING);
     }

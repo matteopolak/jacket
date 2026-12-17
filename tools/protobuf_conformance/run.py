@@ -11,7 +11,7 @@ the compiler under test; it generates the test messages from the release's own `
 conformance protocol on stdin and stdout and runs inside the sandbox too, as the runner's child.
 
 The result is compared with `failure_list.txt`: a failure not listed there, and a listed test that now passes,
-both fail the run. Tests the testee reports as skipped (the text and JSPB formats) are counted, not failed.
+both fail the run. Tests the testee reports as skipped (the JSPB format and the unstable edition) are counted, not failed.
 
 Exit status: 0 when the runner reports no unexpected failure and the failure list is current, 1 otherwise.
 """

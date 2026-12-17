@@ -11,5 +11,5 @@ Notes for changing the code behind [Testing](../../../extensions/testing.md).
 - Case naming and argument spreading: `case_names`, `label_source` and `call_source` in `cases.jai`. They run in `#insert`.
 - New note: `crates/jacket/src/test/options.rs` (except `@allow_leaks`, which Discovery also turns into a `Test_Flags` bit). New record kind: `record` in `runner.jai`, and `Demux` and `State` in `crates/jacket/src/test/exec.rs`.
 - Benchmarks (`@bench`) live in `bench.jai` and run under [jacket bench](../../../tools/jacket-bench.md). `black_box` is a compiler intrinsic ([intrinsics](../../../language/intrinsics.md)).
-- Extensions tests that count allocations (leak and ownership scenarios in Deflate, Image, Json and Variant) load `stdlib/Extensions/test-support/counting-allocator.jai`. It is test-only, not a module.
+- Extensions tests that count allocations (leak and ownership scenarios in Deflate, Image, Json and Variant) use `Tally` and `tally_proc` from `Extensions/Testing`, which count allocations in a program that the test runner does not run.
 - The module's own tests are in `stdlib/Extensions/Testing/tests`. Run `jacket test` there natively, with `--interp`, and for wasm.

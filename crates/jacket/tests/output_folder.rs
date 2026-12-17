@@ -112,7 +112,7 @@ fn a_build_writes_to_the_project_output_folder() {
         "*\n"
     );
     assert!(target.join("CACHEDIR.TAG").is_file());
-    assert!(target.join("jacket.sqlite").is_file());
+    assert!(target.join("lock").is_dir());
     // Nothing lands beside the source.
     assert!(!root.join("m").exists());
 }

@@ -38,6 +38,8 @@ The IR maps directly: an IR value is defined once and blocks are in reverse post
 
 **Byte lookup.** On x86-64 `ByteLookup` loads and tests one byte at a time: Cranelift's `swizzle` needs `pshufb` (SSSE3), which baseline x86-64 lacks, and otherwise calls a library routine nothing defines.
 
+**Wide floats.** `float16`, `float128` and `long double` are not Cranelift's own. The compiler instantiates the `stdlib/internal/soft-numbers` procedures for the operations a program uses once the backend is known (`Compiler::prepare_compiled_output_for`, with `CAPABILITIES`), and `jaic::ir::legalize_func` replaces each operation with the call as the function is lowered. This holds with `-backend cranelift` and without `-backend`; a build Cranelift still cannot write (`jaic::ir::first_gap`) goes to LLVM, which ignores the procedures.
+
 **Helpers.** Instructions Cranelift has no operation for are small functions written as bytes (`data::Helper::machine_code`): `rdtsc`, `rdtscp`, `pause`, `lfence`, `sfence`, `mfence`, the four `prefetch` hints, `rdrand` and `rdseed` of 16, 32 and 64 bits, `syscall`, `cpuid` and `xgetbv` on x86-64, the x86 SHA instructions (`Helper::Sha`, called only from procedures with the `sha` target feature, which `#asm SHA` adds), and `cntvct_el0`, `yield` and the arm64 SHA instructions (`Helper::ArmSha`, for procedures with `sha2` or `sha3`) on arm64. The x86-64 helpers have Microsoft x64 variants where the calling convention changes the bytes. Each fence and each prefetch hint is its own instruction, since Cranelift has only one fence and no prefetch. Fibers use the same stack-switch and stack-prepare routines as LLVM builds, copied as bytes from `jaic::fiber::code`; a test in `jaic::fiber` checks the copies against the assembled routines. `cpuid`, `xgetbv`, `rdtscp`, `rdrand` and `rdseed` take an output pointer (`jaic.cpuid(leaf, subleaf, out)`, `jaic.rdrand32(out)`) because they return several values (or a success flag) and `cpuid` overwrites `rbx`; the call site reads the results back from a stack slot. `syscall` takes a pointer to the seven words (number and six arguments) it loads into the kernel's registers, and returns the raw result. `sin`, `cos` and `round` call libc.
 
 ## Speed
@@ -50,7 +52,7 @@ This page quotes no seconds, since they follow the machine and its load. Compare
 
 - optimized builds (`-o`, `-od`, `-O1` and above), sanitizers, coverage, LLVM IR or bitcode output, `-cpu` features
 - targets other than x86-64 and arm64 on Linux and macOS, and x86-64 Windows (MSVC)
-- `#asm` SIMD string compares (`StringCompare`), the x86 machine instructions on targets other than x86-64, `long double`, `@Section` on procedures
+- `#asm` SIMD string compares (`StringCompare`), the x86 machine instructions on targets other than x86-64, `@Section` on procedures
 - Microsoft C++ member results
 - the address of a DLL's variable in a global's initializer
 

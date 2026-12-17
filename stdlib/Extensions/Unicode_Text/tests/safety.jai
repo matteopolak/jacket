@@ -1,6 +1,6 @@
 #import "Basic";
 #import "Extensions/Unicode_Text";
-#load "../../test-support/counting-allocator.jai";
+CT :: #import "Extensions/Testing";
 
 invalid_utf8_and_limits :: () {
     for text: string.["\x80", "\xC0\xAF", "\xED\xA0\x80", "\xF4\x90\x80\x80", "\xF0\x90", "ok\xFF"] {
@@ -51,10 +51,10 @@ long_sequences_and_ownership :: () {
     text := builder_to_string(*source);
 
     defer free(text);
-    tally: Tally;
+    tally: CT.Tally;
 
     {
-        push_allocator(tally_proc, *tally);
+        push_allocator(CT.tally_proc, *tally);
         b: String_Builder;
 
         defer free_buffers(*b);
@@ -151,10 +151,10 @@ stream_safe_threshold_and_helper_limits :: () {
 } @test
 
 allocation_balance_on_errors_and_maybe :: () {
-    tally: Tally;
+    tally: CT.Tally;
 
     {
-        push_allocator(tally_proc, *tally);
+        push_allocator(CT.tally_proc, *tally);
 
         for input: string.["Ḍ̇", "a\xFF", "ﬃ", "각", "x"] {
             for f: 0..3 {

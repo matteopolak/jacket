@@ -2,6 +2,7 @@
 // belong to the value, arithmetic, comparison and logical operators apply to the result.
 // Postfix operators (`.`, `[]`, calls) always bind first. Every case below would give a
 // different value or type with the other grouping.
+// Cites: [@understanding-types-time-2026-11-20-learning-jai-programming-episode-4, 0:38:33], [@jdiaz97/bombjai, src/core/assets.jai:27]
 #import "Basic";
 
 Turn :: enum s32 {

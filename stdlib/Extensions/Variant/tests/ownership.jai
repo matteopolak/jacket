@@ -14,7 +14,7 @@ check :: (condition: bool, what: string, loc := #caller_location) {
     failures += 1;
 }
 
-#load "../../test-support/counting-allocator.jai";
+CT :: #import "Extensions/Testing";
 
 Named :: struct {
     name: string;
@@ -49,11 +49,11 @@ Mixed :: Variant(struct {
 });
 
 freeing :: () {
-    tally: Tally;
+    tally: CT.Tally;
     cleared := true;
 
     {
-        push_allocator(tally_proc, *tally);
+        push_allocator(CT.tally_proc, *tally);
 
         text := variant(Variant(int, string), copy_string("owned"));
 

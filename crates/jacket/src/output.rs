@@ -10,7 +10,7 @@ use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
 use jacket_config::Config;
-use jacket_output::{Claim, Index, Kind};
+use jacket_output::{Claim, Folder, Kind};
 use sha2::{Digest, Sha256};
 
 /// The folder's name below the project when nothing else names it.
@@ -129,7 +129,7 @@ pub(crate) fn build_key(jaic: &Path, platform: &str, profile: &str, argv: &[OsSt
 
 /// The open output folder of one command, with the limit it enforces when it ends.
 pub(crate) struct Session {
-    index: Index,
+    index: Folder,
     cap: Option<u64>,
     /// Whether [`Session::finish`] ran; dropping the session runs it otherwise.
     finished: std::cell::Cell<bool>,
@@ -143,7 +143,7 @@ impl Session {
         cwd: &Path,
     ) -> Result<Session, String> {
         let cap = max_size(config)?;
-        let index = Index::open(&folder(project_dir, config, cwd))?;
+        let index = Folder::open(&folder(project_dir, config, cwd))?;
 
         Ok(Session {
             index,
@@ -203,19 +203,12 @@ impl Session {
     }
 
     /// The end of the command's work in the folder: keeps it under its limit, saying what went,
-    /// and starts the detached deleter when removed files wait for one.
     pub(crate) fn finish(&self) {
         if self.finished.replace(true) {
             return;
         }
 
         self.enforce();
-
-        match self.index.needs_reaper() {
-            Ok(true) => spawn_reaper(self.root()),
-            Ok(false) => {}
-            Err(error) => crate::status::warning(error),
-        }
     }
 
     /// Hands this command's claims to the program it is about to `exec` (`jacket run`).
@@ -273,30 +266,6 @@ impl Session {
 impl Drop for Session {
     fn drop(&mut self) {
         self.finish();
-    }
-}
-
-/// Starts `jacket internal-empty-trash <root>` detached from this process (see
-/// [`crate::tools::spawn_detached`]). A deleter that is already running makes it exit at once. A
-/// failure to start leaves the files for the next command's deleter.
-fn spawn_reaper(root: &Path) {
-    if let Err(error) =
-        crate::tools::spawn_detached(&["internal-empty-trash".into(), root.as_os_str().to_owned()])
-    {
-        crate::status::warning(format_args!(
-            "cannot start the deleter of removed output: {error}"
-        ));
-    }
-}
-
-/// `jacket internal-empty-trash FOLDER`: deletes removed entries' files until none are left.
-pub(crate) fn empty_trash(folder: &Path) -> std::process::ExitCode {
-    match jacket_output::reaper(folder) {
-        Ok(_) => std::process::ExitCode::SUCCESS,
-        Err(error) => {
-            crate::status::error(format_args!("{error}"));
-            std::process::ExitCode::from(1)
-        }
     }
 }
 

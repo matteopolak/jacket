@@ -174,11 +174,12 @@ impl Cache {
         cache
     }
 
-    /// Writes the cache to its file. Does nothing for an in-memory cache, and a write that fails
-    /// is ignored: the cache only saves requests.
-    pub fn save(&self) {
+    /// Writes the cache to its file. Does nothing for an in-memory cache. A write that fails is
+    /// an error for the caller to report: the cache only saves requests, so it is no reason to
+    /// stop.
+    pub fn save(&self) -> Result<(), String> {
         let Some(file) = &self.file else {
-            return;
+            return Ok(());
         };
         let lists: serde_json::Map<String, Value> = self
             .lists
@@ -197,11 +198,8 @@ impl Cache {
             .collect();
         let body = serde_json::json!({ "times": self.times, "lists": lists });
 
-        if let Some(parent) = file.parent() {
-            let _ = std::fs::create_dir_all(parent);
-        }
-
-        let _ = std::fs::write(file, body.to_string());
+        jacket_config::fs::write_atomic(file, body.to_string())
+            .map_err(|e| format!("cannot save the release cache `{}`: {e}", file.display()))
     }
 
     fn time_key(repo: &Repo, tag: &str, commit: &CommitId) -> String {
@@ -636,6 +634,28 @@ mod tests {
             self.asked.borrow_mut().push(etag.map(str::to_string));
             self.answers.borrow_mut().remove(0)
         }
+    }
+
+    #[test]
+    fn a_cache_that_cannot_be_written_says_so() {
+        let dir = std::env::temp_dir().join(format!("jacket-forge-cache-{}", std::process::id()));
+
+        std::fs::create_dir_all(&dir).unwrap();
+        // A file where the cache's folder should be.
+        std::fs::write(dir.join("blocked"), "x").unwrap();
+
+        let mut cache = Cache::in_memory();
+
+        cache.file = Some(dir.join("blocked").join("releases.json"));
+
+        let error = cache.save().unwrap_err();
+
+        assert!(error.contains("releases.json"), "{error}");
+
+        cache.file = Some(dir.join("releases.json"));
+        assert!(cache.save().is_ok());
+        assert!(dir.join("releases.json").is_file());
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     fn repo() -> Repo {

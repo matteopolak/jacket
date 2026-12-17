@@ -283,16 +283,8 @@ ensure_binaries :: (settings: Managed_Settings) -> bin_dir: string, error: strin
     made = Files.make_dir(unpacked);
     if Files.failed(made) return "", sprint("cannot create %: %", unpacked, Files.describe(made));
 
-    // Windows ships bsdtar in System32; Git's GNU tar, often earlier on PATH, reads `C:` as a host.
-    tar := "tar";
-
-    #if OS == .WINDOWS {
-        system_root := environment_variable("SystemRoot");
-        if system_root tar = tprint("%\\System32\\tar.exe", system_root);
-    }
-
-    ok, text := managed_run(tar, "-xzf", archive, "-C", unpacked, "--strip-components=1");
-    if !ok return "", sprint("unpacking the archive failed (managed mode needs `tar` on the PATH): %", text);
+    unpack_error := managed_unpack(archive, unpacked);
+    if unpack_error return "", sprint("unpacking the archive failed: %", unpack_error);
     if !managed_binaries_ready(sprint("%/bin", unpacked)) return "", sprint("the archive has no bin/pg_ctl: %", url);
 
     moved := Files.move(unpacked, root);
@@ -460,6 +452,7 @@ stop_managed :: (server: *Managed_Server, force := false) -> string {
 Proc :: #import "Process";
 Files :: #import "Extensions/File";
 Sys :: #import "Extensions/System";
+Arch :: #import "Extensions/Archive";
 
 #if TLS {
     Http :: #import "Extensions/Http";
@@ -543,6 +536,30 @@ managed_run :: (args: ..string) -> bool, string {
     }
 
     return true, copy_string(result.out,, temp);
+}
+
+// Unpacks the `.tar.gz` at `archive` into the folder `into`, without its top folder: an error text, empty when it worked.
+managed_unpack :: (archive: string, into: string) -> string {
+    bytes, read_failure := Files.read_all(archive);
+    if Files.failed(read_failure) return sprint("cannot read %: %", archive, Files.describe(read_failure));
+
+    defer free(bytes.data);
+
+    limits: Arch.Archive_Limits;
+
+    limits.max_archive = 2 << 30;
+    limits.max_entry = 512 << 20;
+    limits.max_total = 2 << 30;
+
+    opened, open_error := Arch.read_archive(bytes, .TAR_GZIP, limits);
+    if open_error.kind != .NONE return Arch.error_text(open_error);
+
+    defer Arch.free(*opened);
+
+    error := Arch.extract(*opened, into, limits, strip_components = 1);
+    if error.kind != .NONE return Arch.error_text(error);
+
+    return "";
 }
 
 // Downloads `url` into the file `path`: an error text, empty when it worked.

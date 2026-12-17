@@ -103,8 +103,8 @@ pub(crate) fn unsupported(what: impl std::fmt::Display) -> Error {
 /// the first unit that has one.
 /// What this backend lowers itself: no 128-bit instructions (the operations 64-bit halves
 /// express are rewritten by `jaic::ir::legalize_func`, the rest call the C library's routines) and no
-/// `float16` or `float128` arithmetic (`Options::soft_wide_floats` makes sema call
-/// `Runtime_Support`'s routines for them); x87 `long double` is machine-code helpers
+/// `float16` or `float128` arithmetic (`jaic::ir::legalize_func` calls `Runtime_Support`'s
+/// routines for them); x87 `long double` is machine-code helpers
 /// (`lower/x87.rs`).
 pub const CAPABILITIES: Capabilities = Capabilities {
     int128: false,

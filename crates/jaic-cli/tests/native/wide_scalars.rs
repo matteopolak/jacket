@@ -168,8 +168,7 @@ fn wide_integer_operations_match_with_tpde() {
 }
 
 /// `string_to_int` and printing of the 128-bit integers build with Cranelift: parsing the largest
-/// `u128` and the smallest `s128`, and `stdlib/Basic/tests/wide-scalar-printing.jai`, whose
-/// `float16` and `float128` text is what sends it to LLVM.
+/// `u128` and the smallest `s128`, and `stdlib/Basic/tests/wide-scalar-printing.jai`.
 #[test]
 fn wide_integer_text_builds_with_cranelift() {
     let dir = TempDir::new("native-wide-int-text");
@@ -218,6 +217,56 @@ main :: () {
     assert_eq!(
         String::from_utf8_lossy(&run.stdout).replace('\r', ""),
         expected.replace('\r', "")
+    );
+}
+
+/// `float16` and `float128` arithmetic is not Cranelift's own: each operation becomes a call to a
+/// soft-numbers procedure that is instantiated once the backend is known, so the build stays in
+/// Cranelift with `-backend cranelift` and with no `-backend` at all.
+#[test]
+fn wide_float_text_builds_without_leaving_cranelift() {
+    if !cranelift_builds_here() {
+        return;
+    }
+
+    let dir = TempDir::new("native-wide-float-text");
+    let source = repo_root().join("stdlib/Basic/tests/wide-scalar-printing.jai");
+    let expected = expected_stdout(&source).replace('\r', "");
+    let (line, exe) = build_with(&dir, &source, "cranelift", "explicit");
+
+    assert!(
+        line.starts_with("cranelift ") && !line.contains("fallback"),
+        "{line}"
+    );
+    let run = Command::new(&exe).output().unwrap();
+
+    assert_eq!(
+        String::from_utf8_lossy(&run.stdout).replace('\r', ""),
+        expected
+    );
+
+    let by_default = exe_path(&dir, "default");
+    let build = jaic()
+        .env("JAIC_PROGRESS", "plain")
+        .arg(&source)
+        .arg("-exe")
+        .arg(&by_default)
+        .current_dir(&dir)
+        .output()
+        .unwrap();
+    let stderr = String::from_utf8_lossy(&build.stderr);
+
+    assert!(build.status.success(), "{stderr}");
+    assert!(
+        test_support::status::backend(&stderr)
+            .is_some_and(|b| b.starts_with("cranelift ") && !b.contains("fallback")),
+        "{stderr}"
+    );
+    let run = Command::new(&by_default).output().unwrap();
+
+    assert_eq!(
+        String::from_utf8_lossy(&run.stdout).replace('\r', ""),
+        expected
     );
 }
 

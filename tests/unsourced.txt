@@ -508,7 +508,6 @@ stdlib/GetRect/tests/text-capacity-assert.jai
 stdlib/GetRect/tests/text-capacity.jai
 stdlib/GetRect/tests/texture-loader-required.jai
 stdlib/GetRect/tests/type-indicator.jai
-stdlib/GetRect/tests/ui-behaviours.jai
 stdlib/GetRect/tests/ui-interaction.jai
 stdlib/GetRect/tests/ui-smoke.jai
 stdlib/GetRect/tests/ui.jai
@@ -543,7 +542,6 @@ stdlib/Ico_File/tests/orientation.jai
 stdlib/Ico_File/tests/resource-wire.jai
 stdlib/Ico_File/tests/resource.jai
 stdlib/Ico_File/tests/wire.jai
-stdlib/Icon/tests/phase.jai
 stdlib/Icon/tests/plugin.jai
 stdlib/ImGui/tests/formatted-text.jai
 stdlib/ImGui/tests/headless-frames.jai
@@ -897,7 +895,6 @@ stdlib/rpmalloc/tests/no-thread-cache.jai
 stdlib/rpmalloc/tests/public-callbacks.jai
 stdlib/rpmalloc/tests/public-configurable.jai
 stdlib/rpmalloc/tests/public-surface.jai
-stdlib/stb_image/tests/codecs.jai
 stdlib/xxHash/tests/native-names.jai
 tests/compiler/language/android-target-minimal.jai
 tests/compiler/language/browser-io/assets.jai
@@ -918,7 +915,6 @@ tests/compiler/language/cases/module-parameters/main.jai
 tests/compiler/language/cases/namespace-using-before-sizing/main.jai
 tests/compiler/language/cases/pointer-to-array-cast/main.jai
 tests/compiler/language/cases/polymorphic-constant-converts/main.jai
-tests/compiler/language/cases/private-module-member/main.jai
 tests/compiler/language/cases/procedures-defer/main.jai
 tests/compiler/language/cases/run-integer-fits/main.jai
 tests/compiler/language/cases/type-list-restriction/main.jai
@@ -1015,7 +1011,6 @@ tests/compiler/regressions/add-context-constant.jai
 tests/compiler/regressions/add-context-pointer-to-global.jai
 tests/compiler/regressions/add-context-polymorphic-modify.jai
 tests/compiler/regressions/add-global-data.jai
-tests/compiler/regressions/address-of-literal-is-fresh-per-evaluation.jai
 tests/compiler/regressions/aggregate-parameter-copy.jai
 tests/compiler/regressions/aggregate-parameter-in-place.jai
 tests/compiler/regressions/anonymous-aggregate-statement.jai
@@ -1082,10 +1077,8 @@ tests/compiler/regressions/case-constant-enum-char.jai
 tests/compiler/regressions/case-constant-forms.jai
 tests/compiler/regressions/cast-bounds-check-off.jai
 tests/compiler/regressions/cast-bounds-check.jai
-tests/compiler/regressions/cast-float-of-integer-operator.jai
 tests/compiler/regressions/cast-leading-dot-float.jai
 tests/compiler/regressions/cast-modifier-in-parens.jai
-tests/compiler/regressions/cast-operand-precedence.jai
 tests/compiler/regressions/cast-operand-typed-bottom-up.jai
 tests/compiler/regressions/cast-to-bool-nonzero.jai
 tests/compiler/regressions/char-poly-argument.jai
@@ -1181,8 +1174,6 @@ tests/compiler/regressions/enum-insert-members.jai
 tests/compiler/regressions/enum-literal-overload-skips-struct.jai
 tests/compiler/regressions/enum-notes.jai
 tests/compiler/regressions/enum-out-of-range-print.jai
-tests/compiler/regressions/enum-using-filter.jai
-tests/compiler/regressions/enum-using-member.jai
 tests/compiler/regressions/exists-context-member.jai
 tests/compiler/regressions/exists-two-operands.jai
 tests/compiler/regressions/expand-return-multi-value-call.jai
@@ -1275,7 +1266,6 @@ tests/compiler/regressions/literal-pointer-over-default.jai
 tests/compiler/regressions/literal-prefers-float32.jai
 tests/compiler/regressions/literal-target-procedure-field.jai
 tests/compiler/regressions/local-procedure-value-hides-module.jai
-tests/compiler/regressions/log-from-c-callback-at-compile-time.jai
 tests/compiler/regressions/long-double-shortest-print.jai
 tests/compiler/regressions/long-double-to-float16.jai
 tests/compiler/regressions/loop-forms.jai
@@ -1301,7 +1291,6 @@ tests/compiler/regressions/module-parameter-polymorphic-patterns.jai
 tests/compiler/regressions/module-parameter-type-variable-not-exported.jai
 tests/compiler/regressions/module-using-global.jai
 tests/compiler/regressions/module-using-import-reexport.jai
-tests/compiler/regressions/multi-return-first-argument.jai
 tests/compiler/regressions/multiple-assignment-targets.jai
 tests/compiler/regressions/named-import-run-argument-context.jai
 tests/compiler/regressions/nameless-builtin-type-parameter.jai
@@ -1448,12 +1437,10 @@ tests/compiler/regressions/tagged-union-constant-tags.jai
 tests/compiler/regressions/tagged-union-layout.jai
 tests/compiler/regressions/tagged-union-tag-default.jai
 tests/compiler/regressions/threads-allocators.jai
-tests/compiler/regressions/threads-cooperative.jai
 tests/compiler/regressions/threads-group-and-condition.jai
 tests/compiler/regressions/threads-group-work.jai
 tests/compiler/regressions/threads-started-in-run.jai
 tests/compiler/regressions/threads-switch-while-locked.jai
-tests/compiler/regressions/threads-synchronization.jai
 tests/compiler/regressions/threads-worker-requests.jai
 tests/compiler/regressions/toml-value-contract.jai
 tests/compiler/regressions/type-and-constant-forms.jai
@@ -1486,7 +1473,6 @@ tests/compiler/regressions/using-global-of-struct-with-generated-members.jai
 tests/compiler/regressions/using-local-members.jai
 tests/compiler/regressions/using-member-default-override.jai
 tests/compiler/regressions/using-module-global-member.jai
-tests/compiler/regressions/using-only-import.jai
 tests/compiler/regressions/using-parameter-constants-in-run.jai
 tests/compiler/regressions/using-pointer-member-reads-through.jai
 tests/compiler/regressions/using-pointer-member.jai

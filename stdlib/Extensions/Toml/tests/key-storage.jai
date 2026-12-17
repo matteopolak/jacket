@@ -1,7 +1,7 @@
 #import "Basic";
 #import "String";
 #import "Extensions/Toml";
-#load "../../test-support/counting-allocator.jai";
+CT :: #import "Extensions/Testing";
 
 Key_Stats :: struct {
     allocations: int;
@@ -66,10 +66,10 @@ main :: () {
     free_toml(*complete);
 
     for cut: 0..nested.count {
-        tally: Tally;
+        tally: CT.Tally;
 
         {
-            push_allocator(tally_proc, *tally);
+            push_allocator(CT.tally_proc, *tally);
             doc := parse_toml(slice(nested, 0, cut), .{ record_statements = true });
             free_toml(*doc);
         }
@@ -78,10 +78,10 @@ main :: () {
     }
 
     for budget: 0..8192 {
-        tally: Tally;
+        tally: CT.Tally;
 
         {
-            push_allocator(tally_proc, *tally);
+            push_allocator(CT.tally_proc, *tally);
             doc, error := parse_toml(nested, .{ max_retained_bytes = budget });
             if error.kind == .NONE assert(doc.retained_bytes <= budget);
             free_toml(*doc);

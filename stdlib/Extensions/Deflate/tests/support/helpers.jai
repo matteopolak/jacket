@@ -11,7 +11,7 @@ check :: (condition: bool, what: string, loc := #caller_location) {
     failures += 1;
 }
 
-#load "../../../test-support/counting-allocator.jai";
+CT :: #import "Extensions/Testing";
 
 bytes_of :: (text: string) -> [] u8 {
     result: [] u8;
@@ -212,12 +212,12 @@ hex :: (text: string) -> [] u8 {
 // Runs inflate under the tracking allocator and returns whether it succeeded; whatever it
 // returned is freed inside the tracked scope.
 inflate_tracked :: (data: [] u8, container: Deflate_Container) -> ok: bool, outstanding: int, error: Deflate_Error {
-    tally: Tally;
+    tally: CT.Tally;
     ok: bool;
     error: Deflate_Error;
 
     {
-        push_allocator(tally_proc, *tally);
+        push_allocator(CT.tally_proc, *tally);
 
         output: [] u8;
         output, error = inflate(data, container);

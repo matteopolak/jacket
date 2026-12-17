@@ -117,13 +117,6 @@ pub(crate) enum Command {
     },
     /// Remove the project's output folder (`target/`); `--dry-run` shows what it holds
     Clean(CleanArgs),
-    /// Delete the files of removed output-folder entries; jacket starts it detached after it
-    /// evicts, so the evicting command need not wait
-    #[command(name = "internal-empty-trash", hide = true)]
-    EmptyTrash {
-        /// The output folder
-        folder: std::path::PathBuf,
-    },
     /// Look up the latest release and record it for the update notice; jacket starts it
     /// detached when its cache is old, so the command that found it old need not wait
     #[command(name = "internal-update-check", hide = true)]

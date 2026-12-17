@@ -59,6 +59,14 @@ impl DocMap {
         self.runs.len()
     }
 
+    /// The range of the replaced block that holds all of `doc`, if one does.
+    pub(crate) fn block_holding(&self, doc: std::ops::Range<usize>) -> Option<(usize, usize)> {
+        self.runs
+            .iter()
+            .find(|r| r.doc.0 <= doc.start && doc.end <= r.doc.1)
+            .map(|r| r.doc)
+    }
+
     /// The document offset of a checked-text offset, `None` inside a replaced block (its old
     /// spans no longer exist). The start of a block is the start of its replacement and the
     /// end of one follows it.

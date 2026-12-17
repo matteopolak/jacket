@@ -76,6 +76,11 @@ pub(crate) fn lower(
     let func = shared.program.funcs[index]
         .as_ref()
         .ok_or("function has no body")?;
+    // What the backend lacks is calls to soft-numbers procedures; the rest of the program is read
+    // as it is.
+    let func = &*jaic::ir::legalize_func(func, crate::capabilities(shared.arch), true, &|name| {
+        shared.program.soft_float_routines.get(name).copied()
+    });
     let lowered = shared.symbols.func_sigs[index]
         .as_ref()
         .ok_or("function has no signature")?;

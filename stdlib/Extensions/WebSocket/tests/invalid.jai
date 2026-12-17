@@ -1,6 +1,6 @@
 #import "Basic";
 #import "Extensions/WebSocket";
-#load "../../test-support/counting-allocator.jai";
+CT :: #import "Extensions/Testing";
 
 invalid :: (wire: [] u8, kind: Ws_Error_Kind = .PROTOCOL) {
     codec: Ws_Codec;
@@ -15,10 +15,10 @@ invalid :: (wire: [] u8, kind: Ws_Error_Kind = .PROTOCOL) {
 }
 
 main :: () {
-    tally: Tally;
+    tally: CT.Tally;
 
     {
-        push_allocator(tally_proc, *tally);
+        push_allocator(CT.tally_proc, *tally);
         invalid(u8.[0xC1, 0]); // unnegotiated RSV1
         invalid(u8.[0xA1, 0]); // RSV2
         invalid(u8.[0x83, 0]); // reserved opcode

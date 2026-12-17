@@ -12,7 +12,7 @@ use jaic_cli_args::cli::{Cli, Mode};
 use jaic_cli_args::options::{NO_MAIN_STATUS, NO_NATIVE_BACKEND_STATUS};
 use jaic_cli_args::tuning;
 
-use super::backend::{BuildFailure, NO_NATIVE_BACKEND, build, native_backend, soft_wide_floats};
+use super::backend::{BuildFailure, NO_NATIVE_BACKEND, build, native_backend};
 use super::leak::{LeakOnExit, flush_sandbox};
 use super::native_paths::native_lib_dirs;
 use super::parse::{check_input, print_cli_error, print_error, shown};
@@ -251,7 +251,7 @@ fn compile_and_run(mut cli: Cli) -> ExitCode {
         let library = jaic::canonicalize(&library).unwrap_or(library);
         let lines = jaic::ide::references_json_lines(&compiler.ide_stdlib_references(&library));
 
-        if let Err(error) = write_whole(file, &lines) {
+        if let Err(error) = jacket_config::fs::write_atomic(file, &lines) {
             print_error(&format!("cannot write `{}`: {error}", file.display()));
             return ExitCode::from(1);
         }
@@ -470,7 +470,6 @@ pub(super) fn compiler_options(cli: &Cli, stdlib: &Path, main: &Path) -> Result<
         }
     }
 
-    options.soft_wide_floats = soft_wide_floats(cli.backend);
     Ok(options)
 }
 
@@ -681,20 +680,7 @@ fn write_deps_file(
         out.push('\n');
     }
 
-    write_whole(path, &out)
-}
-
-/// Writes `text` to `path` whole or not at all: to a temporary file beside it, then renamed.
-fn write_whole(path: &Path, text: &str) -> std::io::Result<()> {
-    let mut temporary = path.as_os_str().to_owned();
-
-    temporary.push(format!(".{}.tmp", std::process::id()));
-    let temporary = PathBuf::from(temporary);
-
-    std::fs::write(&temporary, text)?;
-    std::fs::rename(&temporary, path).inspect_err(|_| {
-        let _ = std::fs::remove_file(&temporary);
-    })
+    jacket_config::fs::write_atomic(path, &out)
 }
 
 /// `-verbose`: what is about to be done.

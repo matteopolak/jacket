@@ -185,22 +185,66 @@ impl Compiler {
         }
     }
 
+    /// The soft-numbers procedures that the operations in the program which `caps` lack would
+    /// call, instantiated now that the backend is known and recorded in
+    /// `Program::soft_float_routines` for `ir::legalize_func`. Without `Runtime_Support` there
+    /// are none, and the operation stays a gap the backend names.
+    pub(super) fn instantiate_soft_routines(&mut self, caps: ir::Capabilities) -> Result<()> {
+        loop {
+            let program = &self.out.program;
+            let mut wanted: Vec<String> = program
+                .funcs
+                .iter()
+                .flatten()
+                .flat_map(|func| ir::soft_routines_wanted(func, caps))
+                .filter(|name| !program.soft_float_routines.contains_key(name))
+                .collect();
+
+            wanted.sort();
+            wanted.dedup();
+
+            let mut added = false;
+
+            for name in wanted {
+                let Some(proc) = self.private_runtime_procedure(&name, Span::NONE)? else {
+                    continue;
+                };
+                let crate::sema::procs::ProcTarget::Func(func) =
+                    self.proc_func(proc, Span::NONE)?
+                else {
+                    return err(
+                        Code::InternalError,
+                        Span::NONE,
+                        format!(
+                            "internal compiler error: private runtime extension `{name}` must be defined in Jai"
+                        ),
+                    );
+                };
+
+                self.out.program.soft_float_routines.insert(name, func);
+                added = true;
+            }
+
+            if !added {
+                return Ok(());
+            }
+
+            self.drain_bodies()?;
+        }
+    }
+
     /// Whether float operation `op` on format `fmt` is a call into `Runtime_Support`: every
-    /// one where the target's toolchain or the backend lacks the format's routines, and those whose native
+    /// one where the target's toolchain lacks the format's routines, and those whose native
     /// lowering would need a routine few toolchains have (`__floatdihf`, `__trunctfhf2`).
     fn float_op_needs_runtime(&self, op: WideOp, fmt: WideFloat) -> bool {
-        let (os, cpu, soft) = (
-            self.options.os(),
-            self.options.cpu(),
-            self.options.soft_wide_floats(),
-        );
+        let (os, cpu) = (self.options.os(), self.options.cpu());
 
         match fmt {
             WideFloat::Binary128 | WideFloat::LongBinary128 => {
-                soft || float128_needs_runtime(os, cpu) || op == WideOp::ToF16
+                float128_needs_runtime(os, cpu) || op == WideOp::ToF16
             }
             WideFloat::Binary16 => {
-                soft || float16_needs_runtime(os, cpu)
+                float16_needs_runtime(os, cpu)
                     || matches!(
                         op,
                         WideOp::FromS64 | WideOp::FromU64 | WideOp::FromS128 | WideOp::FromU128
@@ -222,33 +266,7 @@ impl Compiler {
         span: Span,
     ) -> Result<Option<Val>> {
         if self.float_op_needs_runtime(op, fmt) {
-            let format = match fmt {
-                WideFloat::Binary16 => "float16",
-                WideFloat::X87 => "long_double",
-                WideFloat::Binary128 | WideFloat::LongBinary128 => "float128",
-            };
-            let operation = match op {
-                WideOp::Arith(WideArith::Add) => "add",
-                WideOp::Arith(WideArith::Sub) => "subtract",
-                WideOp::Arith(WideArith::Mul) => "multiply",
-                WideOp::Arith(WideArith::Div) => "divide",
-                WideOp::Neg => "negate",
-                WideOp::Cmp(_) => "compare",
-                WideOp::FromF64 => "from_float64",
-                WideOp::FromF32 => "from_float32",
-                WideOp::FromS64 => "from_s64",
-                WideOp::FromU64 => "from_u64",
-                WideOp::FromS128 => "from_s128",
-                WideOp::FromU128 => "from_u128",
-                WideOp::ToF64 => "to_float64",
-                WideOp::ToF32 => "to_float32",
-                WideOp::ToS64 => "to_s64",
-                WideOp::ToU64 => "to_u64",
-                WideOp::ToS128 => "to_s128",
-                WideOp::ToU128 => "to_u128",
-                WideOp::ToF16 => "to_float16",
-            };
-            let name = format!("__jaic_{format}_{operation}");
+            let name = ir::soft_routine(op, fmt);
 
             if let Some(func) = self.wide_runtime(f, &name, span)? {
                 let WideOp::Cmp(cmp) = op else {

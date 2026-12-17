@@ -2,13 +2,13 @@
 Z :: #import "internal/archives/central-directory";
 F :: #import "File";
 #import "Extensions/System";
-#load "../../../Extensions/test-support/counting-allocator.jai";
+CT :: #import "Extensions/Testing";
 
 main :: () {
     #assert !#exists(Z.read_u32);
-    tally: Tally;
+    tally: CT.Tally;
     scoped := context;
-    scoped.allocator = .{ tally_proc, *tally };
+    scoped.allocator = .{ CT.tally_proc, *tally };
     push_context scoped {
         run_cases();
     }

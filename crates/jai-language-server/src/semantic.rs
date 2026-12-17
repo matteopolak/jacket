@@ -129,6 +129,8 @@ pub struct TextWork {
     pub hashed_bytes: usize,
     /// Bytes copied to make a document's text or the texts a compile is given.
     pub copied_bytes: usize,
+    /// Pieces of text classified for semantic tokens.
+    pub classified_pieces: usize,
 }
 
 thread_local! {
@@ -136,6 +138,7 @@ thread_local! {
         hashes: 0,
         hashed_bytes: 0,
         copied_bytes: 0,
+        classified_pieces: 0,
     }) };
 }
 
@@ -149,6 +152,14 @@ pub(crate) fn copied(bytes: usize) {
     let mut work = TEXT_WORK.get();
 
     work.copied_bytes += bytes;
+    TEXT_WORK.set(work);
+}
+
+/// Counts `pieces` classified for semantic tokens.
+pub(crate) fn classified(pieces: usize) {
+    let mut work = TEXT_WORK.get();
+
+    work.classified_pieces += pieces;
     TEXT_WORK.set(work);
 }
 

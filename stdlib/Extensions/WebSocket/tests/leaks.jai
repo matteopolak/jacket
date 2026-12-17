@@ -2,7 +2,7 @@
 #import "Basic";
 #import "Extensions/WebSocket";
 Io :: #import "Extensions/Io";
-#load "../../test-support/counting-allocator.jai";
+CT :: #import "Extensions/Testing";
 
 Sink :: struct {
     codec: Ws_Codec;
@@ -22,10 +22,10 @@ consume :: (data: *void, bytes: [] u8) -> s64, Io.Io_Error {
 
 main :: () {
     Io.io_run(() {
-        tally: Tally;
+        tally: CT.Tally;
 
         {
-            push_allocator(tally_proc, *tally);
+            push_allocator(CT.tally_proc, *tally);
             sink: Sink;
             sink.codec.compression.enabled = true;
             defer free(*sink.codec);

@@ -78,22 +78,26 @@ impl From<String> for BuildFailure {
 pub(crate) const NO_NATIVE_BACKEND: &str =
     "this jaic was built without the `llvm` feature and cannot write native output";
 
-/// Whether the backend `-backend` names has no `float16`, `float128` or `long double`
-/// arithmetic of its own, so sema calls `Runtime_Support`'s routines for it
-/// (`Options::soft_wide_floats`). Without `-backend` the backend is chosen after the program is
-/// checked and LLVM is the one that always has it.
-pub(crate) fn soft_wide_floats(backend: Option<jaic_cli_args::cli::CodegenBackend>) -> bool {
+/// What the backend that writes a build lowers itself: `-backend`'s, or without it Cranelift for
+/// an unoptimized build and LLVM otherwise. A build Cranelift cannot write goes to LLVM, which
+/// lowers every construct, so what Cranelift lacks is prepared for it and costs nothing there.
+pub(crate) fn capabilities(
+    backend: Option<jaic_cli_args::cli::CodegenBackend>,
+    unoptimized: bool,
+) -> jaic::ir::Capabilities {
     use jaic_cli_args::cli::CodegenBackend;
 
     match backend {
         #[cfg(feature = "tpde")]
-        Some(CodegenBackend::Tpde) => jaic_tpde::CAPABILITIES.soft_wide_floats(),
+        Some(CodegenBackend::Tpde) => jaic_tpde::CAPABILITIES,
         // Refused later, with the way to build it.
         #[cfg(not(feature = "tpde"))]
-        Some(CodegenBackend::Tpde) => true,
+        Some(CodegenBackend::Tpde) => jaic::ir::Capabilities::ALL,
         #[cfg(feature = "llvm")]
-        Some(CodegenBackend::Cranelift) => jaic_cranelift::CAPABILITIES.soft_wide_floats(),
-        _ => false,
+        Some(CodegenBackend::Cranelift) => jaic_cranelift::CAPABILITIES,
+        #[cfg(feature = "llvm")]
+        None if unoptimized => jaic_cranelift::CAPABILITIES,
+        _ => jaic::ir::Capabilities::ALL,
     }
 }
 
@@ -156,15 +160,20 @@ pub(super) fn build(
         );
     }
 
-    timings::time("prepare output", || compiler.prepare_compiled_output())
-        .map_err(|error| compiler.render(&error))?;
+    let mut backend = native_backend(cli);
+    let caps = backend.capabilities(&settings);
+
+    timings::time("prepare output", || {
+        compiler.prepare_compiled_output_for(&caps)
+    })
+    .map_err(|error| compiler.render(&error))?;
     timings::codegen_input(&compiler.out.program);
 
     if !native::HAS_NATIVE_BACKEND {
         return Err(BuildFailure::NoNativeBackend);
     }
 
-    native_backend(cli).write_output(&mut compiler.out.program, &settings, &output)?;
+    backend.write_output(&mut compiler.out.program, &settings, &output)?;
 
     if cli.verbose {
         eprintln!("jaic: wrote {}", shown(&output));

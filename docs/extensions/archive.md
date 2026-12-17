@@ -1,6 +1,6 @@
 # Archive
 
-`Extensions/Archive` reads and writes ZIP, TAR and gzip-wrapped TAR. It indexes bounded metadata separately from payloads and rejects links and unsafe paths on extraction.
+`Extensions/Archive` reads and writes ZIP, TAR and gzip-wrapped TAR. It indexes bounded metadata separately from payloads and extracts into a folder without following or creating a link that leaves it.
 
 ```jai
 #import "Extensions/Archive";
@@ -58,11 +58,12 @@ TAR writers emit ustar and use pax for long paths and large sizes. Long link tar
 
 ## Safe extraction
 
-`extract(*archive, dest_dir, limits)` unpacks an archive into an existing directory.
+`extract(*archive, dest_dir, limits, strip_components)` unpacks an archive into an existing directory.
 
 - On macOS and Linux it pins directory descriptors and uses `openat` with `O_NOFOLLOW`. Created files use `O_EXCL`, so existing files are never replaced and existing symlinks cannot redirect traversal.
-- Other operating systems, wasm included, return `UNSUPPORTED` before writing.
-- Symlinks, hardlinks and special files are rejected.
+- On Windows the same checks are made with `Extensions/File` calls just before each write, so the folder must not be changed by another program during the call; creating a link needs the right to make one. Wasm returns `UNSUPPORTED` before writing.
+- A symlink must be relative and stay inside the folder when read from where it is; a hard link must name a file entry that comes earlier. Nothing may be placed below a link. Absolute or escaping links, special files and any other unsafe entry fail with `PATH` before anything is written.
+- `strip_components` drops leading folders from names and link targets, as `tar --strip-components` does. Files get the permission bits of a TAR entry (`Archive_Entry.mode`, at most `0o777`).
 - Before creating anything, preflight rejects absolute paths, backslashes, UNC paths, colons and drive letters, NULs, `..` components, duplicate normalized paths and files used as parent directories. It also rechecks the limits.
 - Failures name the entry when one is known.
 - Nested archives are not unpacked.
@@ -86,4 +87,4 @@ Limits are nonnegative, and the ratio must be positive. Raise them only for trus
 
 ## WebAssembly
 
-Everything that works on byte buffers works on wasm for ZIP, TAR and gzip TAR: reading, `read_entry`, `copy_entry`, `encode_archive`, and `write_archive` with your own `Archive_Writer`. `extract` compiles but returns `UNSUPPORTED`, as on Windows, because it needs POSIX directory handles.
+Everything that works on byte buffers works on wasm for ZIP, TAR and gzip TAR: reading, `read_entry`, `copy_entry`, `encode_archive`, and `write_archive` with your own `Archive_Writer`. `extract` compiles but returns `UNSUPPORTED`: it needs a file system.

@@ -13,7 +13,7 @@ Env_Output_File :: #import "File";
 #insert #run Env_Output_File.read_entire_file(Env_Output.output_path("image-conformance/png_cases.jai"));
 
 #load "fixtures/jpeg/fixtures.jai";
-#load "../../test-support/counting-allocator.jai";
+CT :: #import "Extensions/Testing";
 
 PNG_HEADER_END :: 8 + 25; // signature, then IHDR: length, type, 13 data bytes, checksum
 
@@ -26,13 +26,13 @@ byte_range :: (data: [] u8, from: s64, count: s64) -> [] u8 {
 
 // Probes under the tracking allocator and checks that nothing was allocated.
 probe :: (data: [] u8, max_pixels: s64 = DEFAULT_MAX_PIXELS) -> Image_Info, bool, string {
-    tally: Tally;
+    tally: CT.Tally;
     info: Image_Info;
     ok: bool;
     error: string;
 
     {
-        push_allocator(tally_proc, *tally);
+        push_allocator(CT.tally_proc, *tally);
         failure: Image_Error;
         info, failure = read_image_info(data, .{ max_pixels = max_pixels });
         ok = failure.kind == .NONE;

@@ -448,10 +448,10 @@ mod x86_machine {
 
     #[test]
     fn random_parity_outputs_are_zero_without_eliminating_architectural_samples() {
-        if !toolchain::require_all(&["opt"]) {
+        // The IR is written by the pinned LLVM, which an older `opt` on `PATH` cannot read.
+        let Some(opt) = toolchain::require_pinned_llvm("opt") else {
             return;
-        }
-
+        };
         let mut options = Options::host();
 
         options.cpu = TargetCpu::X64;
@@ -497,7 +497,7 @@ mod x86_machine {
         let optimized = dir.join("parity-opt.ll");
 
         checked(
-            toolchain::command("opt")
+            std::process::Command::new(opt)
                 .arg("-passes=default<O2>")
                 .arg("-S")
                 .arg(&ir)

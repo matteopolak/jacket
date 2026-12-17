@@ -22,15 +22,7 @@ static PENDING: Mutex<Option<(PathBuf, Notice)>> = Mutex::new(None);
 fn skipped(command: Option<&str>) -> bool {
     matches!(
         command,
-        Some(
-            "upgrade"
-                | "internal-empty-trash"
-                | "internal-update-check"
-                | "lsp"
-                | "jailsp"
-                | "completions"
-                | "debugger"
-        )
+        Some("upgrade" | "internal-update-check" | "lsp" | "jailsp" | "completions" | "debugger")
     )
 }
 

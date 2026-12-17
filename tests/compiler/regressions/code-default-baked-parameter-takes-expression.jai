@@ -31,5 +31,23 @@ main :: () {
         Mark(1000000);
     });
     assert(shown == 1111111);
+
+    pointer_overloads();
     print("ok\n");
+}
+
+// A parameter that is not baked and defaults to `#code` is a value: the overload beside it that takes a pointer still
+// takes a pointer argument.
+Place :: (text: string, id: int, optional := #code,null, location := #caller_location) -> int {
+    return 1;
+}
+
+Place :: (text: string, id: int, target: *int) -> int {
+    return 2;
+}
+
+pointer_overloads :: () {
+    value: int;
+    assert(Place("a", 1, *value) == 2);
+    assert(Place("a", 1) == 1);
 }

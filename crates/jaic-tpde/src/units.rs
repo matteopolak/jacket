@@ -44,6 +44,11 @@ impl Plan {
             self.shared_funcs[id.0 as usize] = true;
         }
 
+        // `legalize_func` calls these from any unit, though no instruction names them yet.
+        for id in program.soft_float_routines.values() {
+            self.shared_funcs[id.0 as usize] = true;
+        }
+
         for (i, func) in program.funcs.iter().enumerate() {
             let Some(func) = func else {
                 continue;

@@ -58,3 +58,6 @@
 //| proto_registry :: proto_r.Json_Type.[
 //| .{"Ping", proto_r.Json_Any(Ping).run},
 //| ];
+//| proto_text_registry :: proto_r.Text_Type.[
+//| .{"Ping", proto_r.Text_Any(Ping).run},
+//| ];

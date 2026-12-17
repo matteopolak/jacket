@@ -270,7 +270,9 @@ pub fn run(action: Action, cwd: &Path) -> ExitCode {
     };
     let result = commands::dispatch(action, cwd, &mut ctx);
 
-    ctx.cache.save();
+    if let Err(error) = ctx.cache.save() {
+        let _ = writeln!(ctx.err, "warning: {error}");
+    }
 
     match result {
         Ok(true) => ExitCode::SUCCESS,

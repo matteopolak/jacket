@@ -41,7 +41,9 @@ pub use self::insts::{
     ORDER_ACQ_REL, ORDER_ACQUIRE, ORDER_RELAXED, ORDER_RELEASE, ORDER_SEQ_CST, Sig, Term,
     WideIntOp, WideOp, X86Fence, X86Prefetch, X86Sha,
 };
-pub use self::legalize::{Capabilities, Gap, first_gap, legalize_func, wide_int_gap};
+pub use self::legalize::{
+    Capabilities, Gap, first_gap, legalize_func, soft_routine, soft_routines_wanted, wide_int_gap,
+};
 pub use self::llvm_intrinsic::LlvmIntrinsic;
 pub use self::null_checks::NullChecks;
 pub use self::program::{

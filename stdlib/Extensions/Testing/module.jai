@@ -189,6 +189,7 @@ run :: (t: *Test, name: string, body: (t: *Test, data: *$T), data: *T) -> bool {
 #load "compile_time.jai";
 #load "compare.jai";
 #load "tracking.jai";
+#load "tally.jai";
 #load "runner.jai";
 #load "instructions.jai";
 #load "bench.jai";

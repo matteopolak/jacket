@@ -1,3 +1,4 @@
+// Ours: thread lifecycle and synchronization in the interpreter and the native runtime
 // Thread lifecycle and the synchronization primitives under real contention: a mutex guarding a
 // non-atomic read-modify-write, semaphores with timeouts, a condition variable woken one at a time
 // and all at once, thread_is_done with and without a timeout, and the context a thread starts with.

@@ -4,7 +4,7 @@
 #import "Basic";
 T :: #import "Thread";
 Regex :: #import "Extensions/Regex";
-#load "../../test-support/counting-allocator.jai";
+CT :: #import "Extensions/Testing";
 
 PATTERN :: "(?i)\\b(\\w+)ing\\b|(?<number>[0-9]{3})-[0-9]+";
 LINES :: string.["Running late", "call 555-1234 now", "naïve jumping über 12-3", "no match here", "ÉCOLE singing 007-99", "x"];
@@ -69,10 +69,10 @@ free_in_order :: (order: [] int) {
 }
 
 main :: () {
-    tally: Tally;
+    tally: CT.Tally;
     scoped := context;
 
-    scoped.allocator = .{ tally_proc, *tally };
+    scoped.allocator = .{ CT.tally_proc, *tally };
 
     push_context scoped {
         // The original first, last and in the middle; every regex is searched before it is freed.

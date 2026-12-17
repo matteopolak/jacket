@@ -50,7 +50,7 @@ The data folder is `<cache>/cluster-<major>`.
 ## How a server starts
 
 1. `managed_triple()` picks the release asset from `OS` and `CPU`. On Linux it picks musl when `/lib/ld-musl-*.so.1` exists.
-2. `ensure_binaries` looks in `<cache>/<version>-<triple>/bin/pg_ctl`. If that is missing, it downloads the archive from `theseus-rs/postgresql-binaries` with `Http.download` (so the build needs `Extensions/Tls`, which `Postgres`'s `TLS` parameter leaves out when false). It checks the archive against the SHA-256 committed in `MANAGED_ARCHIVES`, never one fetched with it. It unpacks with `tar` into a temporary folder in the cache and renames that into place.
+2. `ensure_binaries` looks in `<cache>/<version>-<triple>/bin/pg_ctl`. If that is missing, it downloads the archive from `theseus-rs/postgresql-binaries` with `Http.download` (so the build needs `Extensions/Tls`, which `Postgres`'s `TLS` parameter leaves out when false). It checks the archive against the SHA-256 committed in `MANAGED_ARCHIVES`, never one fetched with it. It unpacks with `Extensions/Archive` into a temporary folder in the cache and renames that into place.
 3. `start_managed` runs `initdb` (trust auth, UTF-8, C locale) and leaves a `.jacket-managed` marker. It rewrites `jacket.conf` on every start with the port, fast and unsafe settings (`fsync = off` and friends) and `Managed_Settings.extra_conf`.
 4. If `pg_ctl status` says a server already runs on the data folder, that server is reused. Otherwise it runs `pg_ctl start -w`.
 5. The server listens on a Unix socket only, or on `127.0.0.1` on Windows. The socket goes in a short `/tmp/jacket-pg-<hash>` folder if the path would be too long. `Managed_Server.config` connects as `postgres` without TLS.

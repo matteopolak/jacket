@@ -15,7 +15,7 @@ check :: (condition: bool, what: string) {
     failures += 1;
 }
 
-#load "../../test-support/counting-allocator.jai";
+CT :: #import "Extensions/Testing";
 
 Point :: struct {
     x: s32;
@@ -41,11 +41,11 @@ SHAPE_BLOCKS :: 28;
 // Encodes `source` into a tree under the tracking allocator, compares it with the text encoding
 // and frees it there, since free releases through context.allocator.
 encode_counted :: (source: $T) -> blocks: s64, same: bool, outstanding: s64 {
-    tally: Tally;
+    tally: CT.Tally;
     same: bool;
 
     {
-        push_allocator(tally_proc, *tally);
+        push_allocator(CT.tally_proc, *tally);
 
         tree := to_json_value(source);
 
@@ -89,11 +89,11 @@ deep :: () {
             if i + 1 < levels nodes[i].next = *nodes[i + 1];
         }
 
-        tally: Tally;
+        tally: CT.Tally;
         same: bool;
 
         {
-            push_allocator(tally_proc, *tally);
+            push_allocator(CT.tally_proc, *tally);
 
             tree := to_json_value(nodes[0]);
 

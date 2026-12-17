@@ -19,7 +19,7 @@ check :: (condition: bool, what: string, loc := #caller_location) {
     failures += 1;
 }
 
-#load "../../test-support/counting-allocator.jai";
+CT :: #import "Extensions/Testing";
 
 Leaf :: struct {
     label: string;
@@ -129,11 +129,11 @@ document :: (field: string) -> string {
 
 // Decodes under the tracking allocator; whatever came back is freed, and nothing may be left.
 decode_and_release :: ($T: Type, text: string, label: string, expectation: bool) {
-    tally: Tally;
+    tally: CT.Tally;
     succeeded: bool;
 
     {
-        push_allocator(tally_proc, *tally);
+        push_allocator(CT.tally_proc, *tally);
 
         value, error := scanned(T, text);
 

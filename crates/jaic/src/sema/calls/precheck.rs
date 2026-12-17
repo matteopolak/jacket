@@ -185,7 +185,10 @@ impl Compiler {
         let mut out = Vec::new();
 
         for (i, a) in args.iter().enumerate() {
-            let op = if is_deferred(&a.value) || defer.get(i).copied().unwrap_or(false) {
+            let op = if is_deferred(&a.value)
+                || self.inserted_is_deferred(scope, &a.value)
+                || defer.get(i).copied().unwrap_or(false)
+            {
                 None
             } else if discard.get(i).copied().unwrap_or(false) {
                 Some(self.check_expr_no_emit(scope, &a.value)?)
@@ -216,6 +219,17 @@ impl Compiler {
         }
 
         Ok(out)
+    }
+
+    /// Whether `arg` is an `#insert` of code that is itself deferred (`.{...}` takes the type
+    /// of the parameter it lands in), so the argument is checked against each candidate.
+    fn inserted_is_deferred(&mut self, scope: ScopeId, arg: &ast::Expr) -> bool {
+        let ast::ExprKind::Insert(insert) = &arg.kind else {
+            return false;
+        };
+
+        self.eval_insert_expr(scope, &insert.value)
+            .is_ok_and(|(inserted, _)| is_deferred(&inserted))
     }
 
     /// The value of `op` as of now, when it is a place (see `precheck_args_deferring`): a scalar
