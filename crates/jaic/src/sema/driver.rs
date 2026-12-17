@@ -601,7 +601,9 @@ impl Compiler {
 
                 entity_index += 1;
 
-                if self.unreferenced_entity_wanted(id) {
+                if self.unreferenced_entity_wanted(id)
+                    && !self.in_probed_expansion(self.entity(id).scope)
+                {
                     // A struct constant may name the struct's members (`size_of(type_of(info))`),
                     // which are only known while or after the struct is laid out; a use of the
                     // struct lays it out first, so do the same here.

@@ -75,8 +75,9 @@ fn piece_ty(ty: PieceTy) -> R<ir::Type> {
         // Two packed floats share the low 64 bits of one SSE register: an 8-byte load of the
         // pair into it is what a `double` would be.
         PieceTy::V2F32 => types::F64,
+        // `SigPlan::gap` refuses these before a signature is lowered.
         PieceTy::X87 | PieceTy::F128 => {
-            return Err(unsupported("`long double` fields in C aggregates"));
+            return Err(unsupported("`long double` pieces in C aggregates"));
         }
         PieceTy::Int(_) => return Err(unsupported("this target's aggregate passing")),
     })
@@ -187,6 +188,10 @@ pub(crate) fn lower_sig(
     data: &jaic::layout::DataLayout,
 ) -> R<Lowered> {
     let plan = abi::SigPlan::new(sig, arch, data);
+
+    if let Some(gap) = plan.gap(&crate::capabilities(arch)) {
+        return Err(unsupported(gap.describe()));
+    }
 
     if plan.ret_after_this {
         return Err(unsupported("Microsoft C++ member function results"));
@@ -497,6 +502,64 @@ mod tests {
         assert_eq!(tys.len(), 1 + 7 + 8 + 2);
         assert_eq!(tys[tys.len() - 2], types::I64);
         assert_eq!(tys[tys.len() - 1], types::F64);
+    }
+
+    fn long_double_struct(ty: Ty, members: u64) -> AggLayout {
+        AggLayout {
+            size: members * 16,
+            align: 16,
+            fields: (0..members).map(|k| (16 * k, ty)).collect(),
+        }
+    }
+
+    /// A struct holding only an x87 `long double` returns in `st(0)` and goes on the stack
+    /// 16-byte aligned: the capability names it, and it is refused whole.
+    #[test]
+    fn an_x87_struct_is_a_named_gap_on_x86_64() {
+        let sig = c_sig(&[None], Some(long_double_struct(Ty::F80, 1)));
+        let data = "x86_64-unknown-linux-gnu"
+            .parse::<jaic::target::Target>()
+            .unwrap()
+            .data_layout();
+        let caps = crate::capabilities(Arch::X86_64);
+
+        assert_eq!(
+            jaic::abi::SigPlan::new(&sig, Arch::X86_64, &data).gap(&caps),
+            Some(jaic::ir::Gap::X87Aggregate)
+        );
+        assert!(
+            jaic::abi::SigPlan::new(&sig, Arch::X86_64, &data)
+                .gap(&jaic::ir::Capabilities::ALL)
+                .is_none()
+        );
+        let err = lower_sig(&sig, Arch::X86_64, false, CallConv::SystemV, &data)
+            .err()
+            .expect("refused")
+            .to_string();
+
+        assert!(err.contains("holding only a `long double`"), "{err}");
+    }
+
+    /// An `AArch64` struct of binary128 `long double`s travels in vector registers.
+    #[test]
+    fn a_quad_struct_is_a_named_gap_on_aarch64() {
+        let sig = c_sig(&[Some(long_double_struct(Ty::F128, 2))], None);
+        let data = "aarch64-unknown-linux-gnu"
+            .parse::<jaic::target::Target>()
+            .unwrap()
+            .data_layout();
+        let caps = crate::capabilities(Arch::Aarch64);
+
+        assert_eq!(
+            jaic::abi::SigPlan::new(&sig, Arch::Aarch64, &data).gap(&caps),
+            Some(jaic::ir::Gap::QuadAggregate)
+        );
+        let err = lower_sig(&sig, Arch::Aarch64, false, CallConv::SystemV, &data)
+            .err()
+            .expect("refused")
+            .to_string();
+
+        assert!(err.contains("binary128"), "{err}");
     }
 
     /// What `abi.rs` does not cover is refused, so that LLVM builds it.

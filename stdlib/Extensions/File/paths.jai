@@ -14,6 +14,10 @@
 is_absolute :: (path: string) -> bool {
     root := root_length(path);
 
+    #if OS == .WINDOWS {
+        if windows_prefix_length(path) > 0 return true;
+    }
+
     if root == 0 return false;
 
     return is_separator(path[root - 1]);
@@ -208,6 +212,9 @@ normalize :: (path: string) -> string {
         at += 1;
     }
 
+    // A root such as `//host/share` has no separator of its own after it.
+    if kept.count > 0 && result.count > 0 && root > 0 && result[result.count - 1] != #char "/" && result[result.count - 1] != #char ":" result = tprint("%/", result);
+
     for kept result = ifx it_index == 0 then tprint("%1%2", result, it) else tprint("%1/%2", result, it);
 
     if result.count == 0 return ".";
@@ -315,6 +322,12 @@ is_separator :: (byte: u8) -> bool {
 
 // The bytes of the root: 1 for `/`, 3 for `C:/`, 2 for `C:` on Windows, else 0.
 root_length :: (path: string) -> s64 {
+    #if OS == .WINDOWS {
+        prefix := windows_prefix_length(path);
+
+        if prefix > 0 return prefix;
+    }
+
     if path.count > 0 && is_separator(path[0]) return 1;
 
     #if OS == .WINDOWS {
@@ -330,6 +343,45 @@ root_length :: (path: string) -> s64 {
     }
 
     return 0;
+}
+
+#if OS == .WINDOWS {
+    // The length of a Windows root that is more than a separator or a drive: an extended-length or device path (`\\?\C:\`,
+    // `\\?\UNC\host\share\`, `\\.\COM1`) or a UNC path (`\\host\share`), with the separator after it when there is one.
+    // 0 when `path` has none of these.
+    windows_prefix_length :: (path: string) -> s64 {
+        if path.count < 3 || !is_separator(path[0]) || !is_separator(path[1]) return 0;
+
+        at := 2;
+        names := 2;
+
+        if (path[2] == #char "?" || path[2] == #char ".") && path.count >= 4 && is_separator(path[3]) {
+            at = 4;
+            names = 1;
+
+            if path.count >= at + 3 && (path[at] | 0x20) == #char "u" && (path[at + 1] | 0x20) == #char "n" && (path[at + 2] | 0x20) == #char "c" && (path.count == at + 3 || is_separator(path[at + 3])) {
+                at = min(at + 4, path.count);
+                names = 2;
+            } else if path.count >= at + 2 && path[at + 1] == #char ":" && (path[at] | 0x20) >= #char "a" && (path[at] | 0x20) <= #char "z" {
+                at += 2;
+                names = 0;
+            }
+        } else if is_separator(path[2]) {
+            return 0;
+        }
+
+        while names > 0 && at < path.count {
+            while at < path.count && !is_separator(path[at]) at += 1;
+
+            names -= 1;
+
+            if names > 0 && at < path.count at += 1;
+        }
+
+        if at < path.count && is_separator(path[at]) at += 1;
+
+        return at;
+    }
 }
 
 root_of :: (path: string) -> string {

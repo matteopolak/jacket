@@ -3,7 +3,7 @@ use super::Tok;
 use super::punct::P;
 use super::scan::Lexer;
 
-/// How many of the innermost entries of `braces` a [`Mark`] keeps: the most tokens that can
+/// How many of the innermost entries of `braces` a [`Mark`] keeps: the most `}` that can
 /// be lexed after a `{` for the lexer to go back to it.
 pub(super) const MARK_DEPTH: usize = 8;
 
@@ -14,7 +14,7 @@ pub(super) struct Mark {
     pub(super) tok: usize,
     pub(super) at: usize,
     /// How long `braces` was, and its last `MARK_DEPTH` entries (the rest of it cannot change
-    /// in `MARK_DEPTH` tokens).
+    /// in `MARK_DEPTH` `}`).
     pub(super) braces: usize,
     pub(super) top: [bool; MARK_DEPTH],
     pub(super) opaque_braces: usize,
@@ -53,18 +53,25 @@ impl Lexer<'_> {
     /// Goes back to just after the `{` at `out[tok]`, dropping the tokens after it, and steps
     /// over its body to the matching `}`, which becomes the next token. False, with nothing
     /// changed, when the lexer cannot go back there (no mark, or more than `MARK_DEPTH`
-    /// tokens were made after it) or the body does not end where a scan can tell.
-    pub(super) fn skip_body_at(&mut self, tok: usize) -> bool {
+    /// `}` were made after it) or the body does not end where a scan can tell.
+    pub(super) fn skip_body_at(&mut self, tok: usize, imports: bool) -> bool {
         let Some(index) = self.marks.iter().rposition(|m| m.tok == tok) else {
             return false;
         };
         let mark = self.marks[index];
 
-        if self.out.len() > tok + 1 + MARK_DEPTH {
+        // Each `}` made since can have taken one entry off `braces`: the mark keeps enough of
+        // them for `MARK_DEPTH`.
+        let closes = self.out[tok + 1..]
+            .iter()
+            .filter(|t| t.tok == Tok::Punct(P::RBrace))
+            .count();
+
+        if closes > MARK_DEPTH {
             return false;
         }
 
-        let Some(end) = super::skip::skip_body(self.src, mark.at) else {
+        let Some(end) = super::skip::skip_body(self.src, mark.at, imports) else {
             return false;
         };
 

@@ -363,9 +363,17 @@ def clippy(selected: list[str]) -> int:
     return lint_x86_tests(selected)
 
 
+def touches_action_pins(files: set[str]) -> bool:
+    """Whether `files` include a workflow or local action, the only files that hold action pins."""
+    return any(f.startswith((".github/workflows/", ".github/actions/")) for f in files)
+
+
 def main() -> int:
     if sys.argv[1:] == ["check"]:
         return check()
+    if sys.argv[1:] == ["touches-actions"]:
+        # Exit 0 when the pushed commits change an action pin, so the hook checks pins only then.
+        return 0 if touches_action_pins(changed_files(sys.stdin.read().splitlines())) else 1
     if os.environ.get("JACKET_HOOKS_NO_CARGO"):
         print("pre-push: JACKET_HOOKS_NO_CARGO is set; skipping clippy", file=sys.stderr)
         return 0

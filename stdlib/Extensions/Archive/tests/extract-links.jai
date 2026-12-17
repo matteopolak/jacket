@@ -16,7 +16,7 @@
         return archive, bytes;
     }
 
-    // Windows makes a symbolic link only for a user who may (developer mode or an administrator): the tests that extract one wait for that.
+    // Windows makes a symbolic link only for a user who may (developer mode or an administrator); a hard link on NTFS needs neither.
     links_can_be_made :: (t: *Test) -> bool {
         folder := Links_Fs.join(temp_dir(t), "probe");
 
@@ -33,8 +33,43 @@
         return !Links_Fs.failed(failure) && entries.count == 0;
     }
 
-    links_inside_the_folder :: (t: *Test) {
-        if !links_can_be_made(t) return;
+    hard_links_inside_the_folder :: (t: *Test) {
+        dest := temp_dir(t);
+        archive, bytes := links_tar(Archive_Item.[
+            .{ name = "d/", kind = .DIRECTORY },
+            .{ name = "d/a.txt", data = cast([] u8) "hi" },
+            .{ name = "copy", kind = .HARDLINK, link = "d/a.txt" },
+            .{ name = "d/again", kind = .HARDLINK, link = "d/a.txt" },
+        ]);
+
+        defer free(bytes.data);
+        defer free(*archive);
+        error := extract(*archive, dest);
+
+        require(error.kind == .NONE);
+
+        for path: string.["d/a.txt", "copy", "d/again"] {
+            info, failure := Links_Fs.stat(Links_Fs.join(dest, path), follow_links = false);
+
+            expect(!Links_Fs.failed(failure) && info.kind == .FILE, path);
+            text, read_failure := Links_Fs.read_text(Links_Fs.join(dest, path));
+
+            defer free(text);
+
+            expect(!Links_Fs.failed(read_failure) && text == "hi", path);
+        }
+
+        // One file under three names: a change through one shows in the others.
+        require(!Links_Fs.failed(Links_Fs.write_text(Links_Fs.join(dest, "copy"), "changed", .APPEND)));
+        text, read_failure := Links_Fs.read_text(Links_Fs.join(dest, "d/a.txt"));
+
+        defer free(text);
+
+        expect(!Links_Fs.failed(read_failure) && text == "hichanged");
+    } @test
+
+    symlinks_inside_the_folder :: (t: *Test) {
+        if !links_can_be_made(t) skip(t, "this user may not create symlinks");
 
         dest := temp_dir(t);
         archive, bytes := links_tar(Archive_Item.[
@@ -44,7 +79,6 @@
             .{ name = "up", kind = .SYMLINK, link = "d/a.txt" },
             .{ name = "d/back", kind = .SYMLINK, link = "../d/a.txt" },
             .{ name = "d/self", kind = .SYMLINK, link = "." },
-            .{ name = "copy", kind = .HARDLINK, link = "d/a.txt" },
         ]);
 
         defer free(bytes.data);
@@ -63,15 +97,6 @@
 
             expect(!Links_Fs.failed(read_failure) && text == "hi", path);
         }
-
-        info, failure := Links_Fs.stat(Links_Fs.join(dest, "copy"), follow_links = false);
-
-        expect(!Links_Fs.failed(failure) && info.kind == .FILE);
-        text, read_failure := Links_Fs.read_text(Links_Fs.join(dest, "copy"));
-
-        defer free(text);
-
-        expect(!Links_Fs.failed(read_failure) && text == "hi");
     } @test
 
     links_that_escape_write_nothing :: (t: *Test) {
@@ -133,7 +158,7 @@
         require(!Links_Fs.failed(Links_Fs.make_dir(outside)));
         require(!Links_Fs.failed(Links_Fs.make_dir(dest)));
 
-        if Links_Fs.failed(Links_Fs.make_link(Links_Fs.join(dest, "sub"), outside)) return;
+        if Links_Fs.failed(Links_Fs.make_link(Links_Fs.join(dest, "sub"), outside)) skip(t, "this user may not create symlinks");
 
         archive, bytes := links_tar(Archive_Item.[.{ name = "sub/file", data = cast([] u8) "bad" }]);
 
@@ -146,15 +171,12 @@
     } @test
 
     links_modes_and_stripped_folders :: (t: *Test) {
-        if !links_can_be_made(t) return;
-
         dest := temp_dir(t);
         archive, bytes := links_tar(Archive_Item.[
             .{ name = "pkg/", kind = .DIRECTORY },
             .{ name = "pkg/bin/", kind = .DIRECTORY },
             .{ name = "pkg/bin/run", data = cast([] u8) "#!", mode = 0x1ED },
             .{ name = "pkg/lib/real", data = cast([] u8) "lib" },
-            .{ name = "pkg/lib/alias", kind = .SYMLINK, link = "real" },
             .{ name = "pkg/lib/hard", kind = .HARDLINK, link = "pkg/lib/real" },
             .{ name = "top", data = cast([] u8) "skipped" },
         ]);
@@ -170,16 +192,32 @@
 
         expect(!Links_Fs.failed(failure) && info.kind == .FILE);
         #if OS != .WINDOWS expect((info.permissions & 0x1C0) == 0x1C0 && (info.permissions & 0x2) == 0);
+        expect(!Links_Fs.exists(Links_Fs.join(dest, "top")) && !Links_Fs.exists(Links_Fs.join(dest, "pkg")));
+        text, hard_failure := Links_Fs.read_text(Links_Fs.join(dest, "lib/hard"));
+
+        defer free(text);
+
+        expect(!Links_Fs.failed(hard_failure) && text == "lib");
+    } @test
+
+    links_in_a_stripped_package :: (t: *Test) {
+        if !links_can_be_made(t) skip(t, "this user may not create symlinks");
+
+        dest := temp_dir(t);
+        archive, bytes := links_tar(Archive_Item.[
+            .{ name = "pkg/lib/real", data = cast([] u8) "lib" },
+            .{ name = "pkg/lib/alias", kind = .SYMLINK, link = "real" },
+        ]);
+
+        defer free(bytes.data);
+        defer free(*archive);
+        error := extract(*archive, dest, strip_components = 1);
+
+        require(error.kind == .NONE);
         text, read_failure := Links_Fs.read_text(Links_Fs.join(dest, "lib/alias"));
 
         defer free(text);
 
         expect(!Links_Fs.failed(read_failure) && text == "lib");
-        expect(!Links_Fs.exists(Links_Fs.join(dest, "top")) && !Links_Fs.exists(Links_Fs.join(dest, "pkg")));
-        text2, hard_failure := Links_Fs.read_text(Links_Fs.join(dest, "lib/hard"));
-
-        defer free(text2);
-
-        expect(!Links_Fs.failed(hard_failure) && text2 == "lib");
     } @test
 }

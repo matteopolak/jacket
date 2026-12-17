@@ -192,7 +192,11 @@ impl Session {
             self.with_semantic(uri, text, |a, path| ask_at(a, path, at))?
         } else {
             self.on_older_compile(uri, text, |a, path, shift| {
-                ask_at(a, path, shift.to_old_or_edit(at))
+                ask_at(
+                    a,
+                    path,
+                    shift.to_compile_or_edit(at, crate::semantic::Bias::Outside),
+                )
             })?
         };
         Some((prefix, names, files))
@@ -256,7 +260,11 @@ impl Session {
                 self.with_semantic(uri, &candidate, |a, path| ask(a, path, dot))
             } else {
                 self.on_older_compile(uri, &candidate, |a, path, shift| {
-                    ask(a, path, shift.to_old(dot)?)
+                    ask(
+                        a,
+                        path,
+                        shift.to_compile(dot, crate::semantic::Bias::Outside)?,
+                    )
                 })
             }
         });
@@ -670,8 +678,8 @@ impl Session {
             .expect("opened document has analysis");
         // The rows may be of older text: the cursor is asked about where it was in that text.
         let fresh = std::ptr::eq(own_text, doc.text.as_ref());
-        let own_byte =
-            semantic::Shift::between(own_text.as_bytes(), doc.text.as_bytes()).to_old_or_edit(byte);
+        let own_byte = semantic::DocMap::between(own_text.as_bytes(), doc.text.as_bytes())
+            .to_compile_or_edit(byte, crate::semantic::Bias::Outside);
         let prefix = self
             .word(uri, position)?
             .filter(|(_, token)| token.kind == TokenKind::Ident)

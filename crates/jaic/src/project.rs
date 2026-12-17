@@ -117,12 +117,22 @@ impl ProgramInputs {
     /// `default_stdlib`. Folders beyond those are set on the result. Every tool decides the library here, so they agree on which one a file
     /// is compiled with.
     pub fn for_file(fs: &dyn crate::sema::FileSystem, main: &Path, default_stdlib: &Path) -> Self {
+        let stdlib = crate::enclosing_stdlib(fs, main, default_stdlib)
+            .unwrap_or_else(|| default_stdlib.to_path_buf());
+        let canonical =
+            |path: &Path| std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
+
         Self {
             configured: Vec::new(),
-            extra: crate::paths::library_import_dir(main).into_iter().collect(),
+            // A library inside the standard library is found through it already; its folder ahead
+            // of the standard library would let a sibling hide a base module (in the tests of
+            // `stdlib/Extensions/Postgres`, `#import "File"` would find `Extensions/File`).
+            extra: crate::paths::library_import_dir(main)
+                .filter(|dir| !canonical(dir).starts_with(canonical(&stdlib)))
+                .into_iter()
+                .collect(),
             packages: Vec::new(),
-            stdlib: crate::enclosing_stdlib(fs, main, default_stdlib)
-                .unwrap_or_else(|| default_stdlib.to_path_buf()),
+            stdlib,
         }
     }
 }

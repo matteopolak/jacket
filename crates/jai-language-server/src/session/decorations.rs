@@ -12,7 +12,7 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use super::Session;
-use crate::semantic::Shift;
+use crate::semantic::DocMap;
 use crate::{DocumentUri, InlayHint, Range, SemanticToken};
 
 /// Type hint answers kept per document: one per range the editor showed.
@@ -191,11 +191,11 @@ impl Session {
         let kept = self.kept_decorations.borrow();
         let good = kept.good_hints.get(uri)?;
         let (_, hints) = good.ranges.iter().find(|(r, _)| *r == range)?;
-        let shift = Shift::between(good.text.as_bytes(), doc.text.as_bytes());
+        let shift = DocMap::between(good.text.as_bytes(), doc.text.as_bytes());
         let mut moved = Vec::new();
 
         for (at, hint) in hints {
-            let Some(at) = shift.to_new(*at) else {
+            let Some(at) = shift.to_doc(*at, crate::semantic::Bias::After) else {
                 continue;
             };
             let Ok(position) = doc.index.position(&doc.text, at) else {

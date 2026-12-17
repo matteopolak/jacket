@@ -32,6 +32,8 @@ mod callable_provenance;
 mod cast_semantics;
 #[path = "cast_shifts.rs"]
 mod cast_shifts;
+#[path = "char_literal_types.rs"]
+mod char_literal_types;
 #[path = "check_only_output.rs"]
 mod check_only_output;
 #[path = "checked_operand_types.rs"]
@@ -126,6 +128,8 @@ mod ide_span_index;
 mod ifx_callable_headers;
 #[path = "import_groups.rs"]
 mod import_groups;
+#[path = "insert_backtick_names.rs"]
+mod insert_backtick_names;
 #[path = "insert_scope.rs"]
 mod insert_scope;
 #[path = "insert_site.rs"]
@@ -210,10 +214,14 @@ mod operator_home_module;
 mod operator_literal_operands;
 #[path = "operator_visibility.rs"]
 mod operator_visibility;
+#[path = "overload_code_literals.rs"]
+mod overload_code_literals;
 #[path = "overload_defaults.rs"]
 mod overload_defaults;
 #[path = "overload_exact_match.rs"]
 mod overload_exact_match;
+#[path = "overload_integer_constants.rs"]
+mod overload_integer_constants;
 #[path = "overload_literal_fit.rs"]
 mod overload_literal_fit;
 #[path = "overload_near_misses.rs"]

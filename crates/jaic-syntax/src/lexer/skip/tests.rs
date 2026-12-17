@@ -7,7 +7,7 @@ use crate::source::FileId;
 fn body(text: &str) -> Option<BodyEnd> {
     let open = text.find('{').unwrap();
 
-    skip_body(text.as_bytes(), open + 1)
+    skip_body(text.as_bytes(), open + 1, false)
 }
 
 fn close_of(text: &str) -> Option<usize> {
@@ -154,7 +154,7 @@ fn a_skip_ends_where_lexing_the_body_ends() {
             let imports = tokens[i..close]
                 .iter()
                 .any(|t| matches!(&t.tok, Tok::Directive(d) if d.as_str() == "import"));
-            let found = skip_body(text.as_bytes(), token.span.end as usize);
+            let found = skip_body(text.as_bytes(), token.span.end as usize, false);
 
             if imports {
                 assert_eq!(found, None, "{} at {}", path.display(), token.span.start);

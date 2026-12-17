@@ -3,3 +3,9 @@ global-min-publish-age = "14 days"
 
 [resolver]
 incompatible-publish-age = "deny"
+
+# Cargo-run tests and tools find the stdlib of this checkout, as CI's `JAIC_STDLIB` does; a
+# value already in the environment wins. Without it the language server's stdio tests start a
+# `jailsp` that has no stdlib next to it and exits.
+[env]
+JAIC_STDLIB = { value = "stdlib", relative = true }

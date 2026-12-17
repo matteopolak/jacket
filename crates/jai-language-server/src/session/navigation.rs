@@ -101,7 +101,10 @@ impl Session {
                     // A target in this file is where the edits since the compile left it.
                     let moved = target == *uri && !shift.is_none();
                     let (start, end) = if moved {
-                        (shift.to_new(start)?, shift.to_new(end)?)
+                        (
+                            shift.to_doc(start, crate::semantic::Bias::After)?,
+                            shift.to_doc(end, crate::semantic::Bias::After)?,
+                        )
                     } else {
                         (start, end)
                     };
@@ -482,8 +485,8 @@ impl Session {
             self.with_semantic_at(uri, text, byte, semantic::Analysis::hover)?;
 
         // Past an edit the compile did not see, the word hovered is where it is now.
-        facts.start = shift.to_new(facts.start)?;
-        facts.end = shift.to_new(facts.end)?;
+        facts.start = shift.to_doc(facts.start, crate::semantic::Bias::After)?;
+        facts.end = shift.to_doc(facts.end, crate::semantic::Bias::After)?;
         (facts.end <= text.len()
             && text.is_char_boundary(facts.start)
             && text.is_char_boundary(facts.end))

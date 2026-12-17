@@ -4,8 +4,7 @@ use std::sync::Arc;
 
 use jaic::source::{FileId, Span};
 
-use super::doc_map::DocMap;
-use super::shift::Shift;
+use super::doc_map::{Bias, DocMap};
 
 /// The edits of one file since the analysis' last full check.
 #[derive(Clone, Debug)]
@@ -33,7 +32,7 @@ impl Edits {
     pub(crate) fn to_doc(&self, file: FileId, offset: u32) -> Option<u32> {
         let offset = offset as usize;
         let doc = if file == self.file {
-            self.map.to_doc(offset)?
+            self.map.to_doc(offset, Bias::Outside)?
         } else {
             self.map.segment_to_doc(file, offset)?
         };
@@ -44,14 +43,14 @@ impl Edits {
 
 /// Where a compile's spans of one file are in the document now: through the bodies replaced in
 /// the file since the check (`Edits`, whose spans are in segment files of their own), then by
-/// the `Shift` from the text the compile answers for to the document (none unless an older
+/// the `DocMap` from the text the compile answers for to the document (none unless an older
 /// compile answers). Every query about the file reads the compile through this.
 #[derive(Clone, Debug)]
 pub(crate) struct Placement {
     /// The file as the compile has it.
     pub file: FileId,
     pub edits: Option<Edits>,
-    pub shift: Shift,
+    pub shift: DocMap,
 }
 
 /// `offset` as a `u32`, an offset past the largest staying the largest: the open end of a range
@@ -64,7 +63,7 @@ impl Placement {
     /// The parts of the compile that hold bytes `doc` of the document, in document order: the
     /// file and the bodies replaced in it, each with its byte range.
     pub(crate) fn parts(&self, doc: std::ops::Range<usize>) -> Vec<(FileId, std::ops::Range<u32>)> {
-        let old = self.shift.to_old_bytes(doc);
+        let old = self.shift.bytes_to_compile(doc);
 
         match &self.edits {
             None => vec![(self.file, old)],
@@ -85,10 +84,10 @@ impl Placement {
     /// Where byte `doc` of the document is in the compile: in the file, or in the segment of
     /// a body replaced in it. `None` where the document was edited since an older compile.
     pub(crate) fn at(&self, doc: usize) -> Option<(FileId, u32)> {
-        let old = self.shift.to_old(doc)?;
+        let old = self.shift.to_compile(doc, Bias::Outside)?;
         let (file, at) = match &self.edits {
             None => (self.file, old),
-            Some(edits) => match edits.map.to_compile(old) {
+            Some(edits) => match edits.map.place(old) {
                 super::doc_map::Place::Checked(at) => (self.file, at),
                 super::doc_map::Place::Replaced(segment, at) => (segment, at),
             },
@@ -100,16 +99,16 @@ impl Placement {
     /// Where `offset` of `part` (one of `parts`) is in the document, `None` when it lies in
     /// another file or in what an edit replaced.
     pub(crate) fn to_doc(&self, part: FileId, offset: u32) -> Option<usize> {
-        self.shift.to_new(self.to_text(part, offset)?)
+        self.shift.to_doc(self.to_text(part, offset)?, Bias::After)
     }
 
     /// `to_doc` of a span's two ends; a span the document edited since an older compile is
-    /// left out (see `Shift::to_new_range`).
+    /// left out (see `DocMap::range_to_doc`).
     pub(crate) fn to_doc_range(&self, span: Span) -> Option<(usize, usize)> {
         let start = self.to_text(span.file, span.start)?;
         let end = self.to_text(span.file, span.end)?;
 
-        self.shift.to_new_range(start, end)
+        self.shift.range_to_doc(start, end)
     }
 
     /// Where `offset` of `part` is in the text the compile answers for.

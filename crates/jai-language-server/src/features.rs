@@ -84,7 +84,7 @@ impl Session {
     /// replaced procedure bodies since its check, so an edit inside one body is answered as
     /// soon as that body is checked again.
     ///
-    /// Where requests may not compile, an older compile answers through the `Shift` to the
+    /// Where requests may not compile, an older compile answers through a `DocMap` to the
     /// text now: the request never waits for a check. With workers the check of the text as it
     /// is now is asked of them even then, at no cost to this thread, and the client is asked to
     /// fetch its answers again once it lands (see `compiles_landed`).

@@ -548,8 +548,56 @@ mod dll_staging_tests {
 #[cfg(all(test, unix))]
 mod coverage_runtime_tests {
     use std::process::Command;
+    use std::time::{Duration, Instant};
 
     use super::COVERAGE_RUNTIME;
+
+    /// How long the driver may run: it finishes at once, so a driver still running after this is
+    /// stuck.
+    const DRIVER_LIMIT: Duration = Duration::from_secs(120);
+
+    /// What each thread of process `pid` is doing, for the message of a driver that does not end.
+    fn thread_states(pid: u32) -> String {
+        if cfg!(target_os = "linux") {
+            let mut lines = Vec::new();
+
+            match std::fs::read_dir(format!("/proc/{pid}/task")) {
+                Ok(tasks) => {
+                    for task in tasks.flatten() {
+                        let read = |name: &str| {
+                            std::fs::read_to_string(task.path().join(name))
+                                .unwrap_or_default()
+                                .trim()
+                                .to_string()
+                        };
+
+                        // `stat` is `tid (comm) state ...`: the state follows the last `)`.
+                        let stat = read("stat");
+                        let state = stat.rsplit_once(')').map_or("?", |(_, rest)| rest.trim());
+
+                        lines.push(format!(
+                            "thread {}: state {}, waiting in `{}`",
+                            task.file_name().to_string_lossy(),
+                            state.split(' ').next().unwrap_or("?"),
+                            read("wchan")
+                        ));
+                    }
+                }
+                Err(e) => lines.push(format!("could not read /proc/{pid}/task: {e}")),
+            }
+
+            lines.join("\n")
+        } else {
+            // One row per thread: its state, priority and the time it has run.
+            match Command::new("ps")
+                .args(["-M", "-p", &pid.to_string()])
+                .output()
+            {
+                Ok(out) => String::from_utf8_lossy(&out.stdout).into_owned(),
+                Err(e) => format!("could not run `ps -M` for the thread states: {e}"),
+            }
+        }
+    }
 
     const MARKS_FROM_THREADS: &str = include_str!("../runtime/test/marks_from_threads.c");
 
@@ -585,16 +633,39 @@ mod coverage_runtime_tests {
             String::from_utf8_lossy(&built.stderr)
         );
 
-        let ran = Command::new(&program)
+        // Standard output and error go to files: nothing reads them while the driver runs.
+        let (out_file, err_file) = (dir.join("stdout"), dir.join("stderr"));
+        let mut driver_process = Command::new(&program)
             .env("JAIC_COVERAGE_FILE", &report)
             .env("TSAN_OPTIONS", "halt_on_error=1 exitcode=66")
-            .output()
+            .stdout(std::fs::File::create(&out_file).unwrap())
+            .stderr(std::fs::File::create(&err_file).unwrap())
+            .spawn()
             .unwrap();
+        let started = Instant::now();
+        let status = loop {
+            if let Some(status) = driver_process.try_wait().unwrap() {
+                break status;
+            }
+
+            if started.elapsed() > DRIVER_LIMIT {
+                let states = thread_states(driver_process.id());
+
+                driver_process.kill().unwrap();
+                driver_process.wait().unwrap();
+                panic!(
+                    "the driver did not end within {DRIVER_LIMIT:?}; its threads were:\n{states}\nstderr:\n{}",
+                    std::fs::read_to_string(&err_file).unwrap_or_default()
+                );
+            }
+
+            std::thread::sleep(Duration::from_millis(20));
+        };
 
         assert!(
-            ran.status.success(),
+            status.success(),
             "{}",
-            String::from_utf8_lossy(&ran.stderr)
+            std::fs::read_to_string(&err_file).unwrap_or_default()
         );
 
         let text = std::fs::read_to_string(&report).unwrap();

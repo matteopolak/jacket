@@ -24,7 +24,7 @@ impl Session {
                 continue;
             };
             let doc = &self.documents[uri];
-            let shift = crate::semantic::Shift::between(text.as_bytes(), doc.text.as_bytes());
+            let shift = crate::semantic::DocMap::between(text.as_bytes(), doc.text.as_bytes());
 
             for row in &analysis.rows {
                 if row.local || !row.name.as_str().to_lowercase().contains(&query) {
@@ -35,7 +35,7 @@ impl Session {
                     return out;
                 }
 
-                let Some((start, end)) = shift.to_new_range(row.selection.start, row.selection.end)
+                let Some((start, end)) = shift.range_to_doc(row.selection.start, row.selection.end)
                 else {
                     continue;
                 };
@@ -244,7 +244,7 @@ impl Session {
             a.deprecated_uses(placement.file)
                 .into_iter()
                 .filter_map(|(start, end)| {
-                    let (start, end) = placement.shift.to_new_range(start, end)?;
+                    let (start, end) = placement.shift.range_to_doc(start, end)?;
                     let span = Span::new(start, end);
 
                     Some((span, span))
@@ -297,7 +297,7 @@ impl Session {
                 let callees: Vec<_> = callees
                     .iter()
                     .filter_map(|&(span, open)| {
-                        placement.shift.to_old_range(span.start, span.end)?;
+                        placement.shift.range_to_compile(span.start, span.end)?;
                         let (at_part, at) = placement.at(open as usize)?;
 
                         (at_part == part).then_some((span, at))

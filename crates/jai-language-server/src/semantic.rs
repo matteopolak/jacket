@@ -4,6 +4,7 @@
 mod cache;
 mod closed_syntax;
 mod compile;
+mod diff;
 mod digest;
 mod doc_map;
 mod edited;
@@ -11,7 +12,6 @@ mod jobs;
 mod overlay;
 mod parses;
 mod queries;
-mod shift;
 mod units;
 
 use std::cell::RefCell;
@@ -29,6 +29,8 @@ use jaic::target::TargetOs;
 pub(crate) use self::cache::Cache;
 pub use self::cache::{CompileKind, CompileRecord, CompileWork, ProgramReads};
 pub(crate) use self::closed_syntax::{ClosedSyntax, SyntaxOf};
+pub(crate) use self::diff::common_ends;
+pub(crate) use self::doc_map::{Bias, DocMap};
 pub(crate) use self::edited::Placement;
 pub(crate) use self::jobs::Priority;
 pub(crate) use self::overlay::{Reads, meaning_stamp};
@@ -37,7 +39,6 @@ pub(crate) use self::parses::{note_parse, parse_error, parse_error_keyed};
 pub(crate) use self::queries::CheckFinding;
 pub(crate) use self::queries::EvalCost;
 pub(crate) use self::queries::LimitKind;
-pub(crate) use self::shift::{Shift, common_ends};
 pub(crate) use self::units::take_logs as take_unit_logs;
 
 /// Where the language server finds modules: a file system for everything that is not an open

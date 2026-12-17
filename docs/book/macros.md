@@ -79,7 +79,7 @@ main :: () {
 }
 ```
 
-Older code writes these with a backtick: `` `return `` for `return,invoker`, `` `defer `` for a `defer` into the caller's scope, and `` `name := value; `` for a variable declared in the caller's scope. They still work.
+Older code writes these with a backtick: `` `return `` for `return,invoker`, `` `defer `` for a `defer` into the caller's scope, and `` `name := value; `` for a variable declared in the caller's scope. They still work. `#insert `Name;` inserts the code that `Name` holds in the caller.
 
 ## Code as an argument
 
