@@ -99,7 +99,7 @@ pub(super) fn emit(proof: Proof<'_>, tokens: &HashMap<Token, usize>, out: &mut R
                 op,
                 proof.kind,
                 proof.region,
-                &state[..=width * 2],
+                &state[..=born(width, proof.kind)],
                 &index,
             )
         {
@@ -223,11 +223,23 @@ pub(super) fn emit(proof: Proof<'_>, tokens: &HashMap<Token, usize>, out: &mut R
 }
 
 
-pub(super) fn new_generation(state: &mut [u8], width: usize) {
+pub(super) fn new_generation(state: &mut [u8], width: usize, kind: Origin) {
     for value in &mut state[..width] {
         *value = (*value & super::DEAD) | UNKNOWN;
     }
 
-    state[width..width * 2].fill(super::DEAD);
-    state[width * 2 + 1..].fill(UNKNOWN);
+    let born = born(width, kind);
+
+    state[width..born].fill(super::DEAD);
+    state[born + 1..].fill(UNKNOWN);
+}
+
+/// Where a state keeps whether the candidate was born: after one entry for each of `width`
+/// cells, and for a temporary's origin after a mark for each too.
+pub(super) fn born(width: usize, kind: Origin) -> usize {
+    if matches!(kind, Origin::Temporary) {
+        width * 2
+    } else {
+        width
+    }
 }

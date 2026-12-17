@@ -76,6 +76,10 @@ pub const FIELDS: &[(&str, Kind)] = &[
         "defer_library_bodies",
         Kind::Ignored("changes which bodies exist, not what a body is"),
     ),
+    (
+        "verify_stored_bodies",
+        Kind::Ignored("a test of the cache that lowers a body that was stored as well"),
+    ),
     ("keep_expression_types", Kind::Observed),
     (
         "unit_cache",
@@ -118,6 +122,7 @@ pub fn classified(options: &Options) -> &'static [(&'static str, Kind)] {
         eval_step_limit: _,
         eval_step_flag: _,
         defer_library_bodies: _,
+        verify_stored_bodies: _,
         keep_expression_types: _,
         unit_store: _,
         unit_cache: _,

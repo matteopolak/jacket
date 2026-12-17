@@ -1,8 +1,25 @@
 //! Lowering procedure bodies stays within an allocation budget. The empty program still lowers
 //! the standard library bodies it reaches at compile time, so it measures the shared cost.
+use std::cell::RefCell;
 use std::process::Command;
 
 use test_support::TempDir;
+
+thread_local! {
+    /// What the last `jaic` run printed on this thread, for the counters it reports (`stat`).
+    static LAST_STDERR: RefCell<String> = const { RefCell::new(String::new()) };
+}
+
+/// The `jaic-stat` counter `name` of the last run of `counts`.
+fn stat(name: &str) -> u64 {
+    LAST_STDERR.with(|last| {
+        last.borrow()
+            .lines()
+            .find_map(|line| line.strip_prefix(&format!("jaic-stat: {name} ")))
+            .and_then(|value| value.trim().parse().ok())
+            .unwrap_or_else(|| panic!("no jaic-stat: {name} line"))
+    })
+}
 
 /// Blocks allocated in the phase `phase` (`bodies` or `total`) while checking `source`, from
 /// `-timings_raw`.
@@ -17,9 +34,23 @@ fn counts(source: &str, phase: &str) -> (u64, u64) {
 
 /// `counts` with the files `beside` written next to the program.
 fn counts_beside(source: &str, beside: &[(String, String)], phase: &str) -> (u64, u64) {
-    let dir = TempDir::new("body-allocations");
+    counts_for(source, beside, phase, &[])
+}
+
+/// `counts_beside` with more arguments for `jaic` (`-os windows`).
+fn counts_for(
+    source: &str,
+    beside: &[(String, String)],
+    phase: &str,
+    arguments: &[&str],
+) -> (u64, u64) {
+    // In a folder of its own: a rule looks for variants in the folders around a program, which in the system's
+    // temporary folder are whatever other runs left there.
+    let root = TempDir::new("body-allocations");
+    let dir = root.join("program");
     let file = dir.join("main.jai");
 
+    std::fs::create_dir_all(&dir).unwrap();
     std::fs::write(&file, source).unwrap();
 
     for (name, text) in beside {
@@ -36,6 +67,7 @@ fn counts_beside(source: &str, beside: &[(String, String)], phase: &str) -> (u64
             "-timings_raw",
             "-no_color",
         ])
+        .args(arguments)
         .env(
             "JAIC_STDLIB",
             concat!(env!("CARGO_MANIFEST_DIR"), "/../../stdlib"),
@@ -45,6 +77,7 @@ fn counts_beside(source: &str, beside: &[(String, String)], phase: &str) -> (u64
     let stderr = String::from_utf8_lossy(&output.stderr);
 
     assert!(output.status.success(), "{stderr}");
+    LAST_STDERR.with(|last| *last.borrow_mut() = stderr.to_string());
     stderr
         .lines()
         .find_map(|line| line.strip_prefix(&format!("jaic-alloc: {phase} ")))
@@ -70,18 +103,35 @@ fn the_empty_program_checks_within_budget() {
     let blocks = allocations("main :: () {}\n", "total");
 
     println!("total: {blocks} blocks");
-    // About 87 000 today, and 358 000 on Windows, whose standard library loads the Windows
-    // declarations: 35 000 of them in a file of 64 000 lines, which parsing and declaring cost
-    // 200 000 blocks. The standard library's `offset_of` calls are thousands, so a cost added to
-    // each one (recording where its names are written for an editor) showed up in every compile
-    // as 20 000 blocks.
+    // About 86 000 today, and 192 000 on Windows, whose standard library also loads the parts of the Windows
+    // declarations that `Basic` names (`types`, `kernel`, `enums` and `shell-api`: 29 000 lines of the 64 000).
+    // The standard library's `offset_of` calls are thousands, so a cost added to each one (recording where its
+    // names are written for an editor) showed up in every compile as 20 000 blocks.
     let budget = if cfg!(windows) {
-        370_000
+        200_000
     } else {
-        95_000
+        90_000
     };
 
     assert!(blocks < budget, "checking took {blocks} blocks");
+}
+
+/// The Windows declarations are parts that a program loads when it names them: the empty program for Windows parses
+/// four of the twelve (it took 346 000 blocks when they were one file, 192 000 now), whatever the machine checks on.
+#[test]
+fn the_empty_program_checks_for_windows_within_budget() {
+    let (blocks, _) = counts_for(
+        "main :: () {}\n",
+        &[],
+        "total",
+        &["-os", "windows", "-cpu", "x64"],
+    );
+
+    println!("total: {blocks} blocks");
+    assert!(
+        blocks < 200_000,
+        "checking for Windows took {blocks} blocks"
+    );
 }
 
 /// `jaic-alloc: units` counts what declaring the files of modules requested: some, and a part of
@@ -197,7 +247,7 @@ fn a_field_of_a_declared_type_allocates_no_thunk() {
 
 /// A procedure with an unused parameter looks for a variant in the files beside the program that
 /// it does not load, and the files it does load are resolved once for the run: 30 files of 10
-/// such procedures, with a variant of each beside them, took 340 000 blocks, 302 000 now.
+/// such procedures, with a variant of each beside them, took 201 000 blocks, 163 000 now.
 #[test]
 fn procedures_with_a_variant_beside_the_program_share_one_list_of_loaded_files() {
     const FILES: usize = 30;
@@ -230,7 +280,7 @@ fn procedures_with_a_variant_beside_the_program_share_one_list_of_loaded_files()
     let (blocks, _) = counts_beside(&main, &beside, "total");
 
     println!("{blocks} blocks");
-    assert!(blocks < 320_000, "{blocks} blocks");
+    assert!(blocks < 180_000, "{blocks} blocks");
 }
 
 /// A pointer type is checked in a function context that the next constant or type reuses, so a
@@ -252,4 +302,83 @@ fn a_field_of_a_pointer_type_reuses_the_function_context_of_the_last_constant() 
 
     println!("{per_field} blocks per field");
     assert!(per_field < 10, "{per_field} blocks per field");
+}
+
+/// A procedure with an unused parameter looks only at the procedures of its file that share its name for a
+/// variant, not at all of them: 300 procedures took 90 000 looks when each went through the whole list.
+#[test]
+fn looking_for_a_variant_does_not_go_through_every_procedure_of_the_file() {
+    const PROCEDURES: u64 = 300;
+
+    let mut source = String::new();
+    let mut calls = String::new();
+
+    for i in 0..PROCEDURES {
+        source.push_str(&format!(
+            "f{i} :: (x: s64, y: s64) -> s64 {{ z := 1; return x; }}\n"
+        ));
+        calls.push_str(&format!("    f{i}(1, 2);\n"));
+    }
+
+    source.push_str(&format!("main :: () {{\n{calls}}}\n"));
+    counts(&source, "total");
+
+    let probes = stat("variant-probes");
+
+    println!("{probes} procedures looked at");
+    assert!(
+        probes <= PROCEDURES,
+        "{probes} procedures looked at for {PROCEDURES}"
+    );
+}
+
+/// Whether a block holds an `#insert` is looked up in the places the file's directives are written, not by going
+/// through the block's tokens for each variable: 300 unused variables took 300 looks, as many as there are variables,
+/// where a scan of the block takes one for each of its tokens.
+#[test]
+fn asking_whether_a_block_has_an_insert_does_not_go_through_its_tokens() {
+    const VARIABLES: u64 = 300;
+
+    let mut source = String::from("main :: () {\n");
+
+    for i in 0..VARIABLES {
+        source.push_str(&format!("    v{i} := {i};\n"));
+    }
+
+    source.push_str("}\n");
+    counts(&source, "total");
+
+    let probes = stat("insert-probes");
+
+    println!("{probes} looks");
+    assert!(
+        (VARIABLES..=2 * VARIABLES).contains(&probes),
+        "{probes} looks for {VARIABLES} variables"
+    );
+}
+
+/// The rules that look at a body's variables read them from what the walk that finds the procedures noted, and do
+/// not go through the body again: 300 variables of 4 nodes each were visited 20 times each over the empty program,
+/// 16 now.
+#[test]
+fn the_rules_do_not_walk_a_procedures_body_again_for_its_variables() {
+    const VARIABLES: u64 = 300;
+
+    let mut source = String::from("main :: () {\n");
+
+    for i in 0..VARIABLES {
+        source.push_str(&format!("    v{i} := {i} + {i};\n"));
+    }
+
+    source.push_str("}\n");
+    counts("main :: () {}\n", "total");
+
+    let empty = stat("tree-nodes-visited");
+
+    counts(&source, "total");
+
+    let visited = stat("tree-nodes-visited").saturating_sub(empty);
+
+    println!("{visited} nodes visited for {VARIABLES} variables");
+    assert!(visited < 18 * VARIABLES, "{visited} nodes visited");
 }

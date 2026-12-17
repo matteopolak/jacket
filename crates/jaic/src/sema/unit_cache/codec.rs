@@ -234,6 +234,15 @@ impl Out {
                 self.bytes(b);
             }
             SymValue::Void => self.u8(8),
+            SymValue::Anonymous(v) => {
+                self.u8(11);
+                self.i128(*v);
+            }
+            SymValue::Constant(t, v) => {
+                self.u8(10);
+                self.type_ref(t);
+                self.i128(*v);
+            }
             SymValue::Pointers(b, relocs) => {
                 self.u8(9);
                 self.bytes(b);
@@ -261,6 +270,16 @@ impl Out {
                 SymTarget::String(b) => {
                     self.u8(2);
                     self.bytes(b);
+                }
+                SymTarget::Data {
+                    bytes,
+                    align,
+                    relocs,
+                } => {
+                    self.u8(3);
+                    self.bytes(bytes);
+                    self.u64(*align);
+                    self.relocs(relocs);
                 }
             }
         }
@@ -668,6 +687,8 @@ impl In<'_> {
 
                 SymValue::Pointers(bytes, self.relocs()?)
             }
+            11 => SymValue::Anonymous(self.i128()?),
+            10 => SymValue::Constant(self.type_ref()?, self.i128()?),
             _ => return None,
         })
     }
@@ -683,6 +704,11 @@ impl In<'_> {
                 0 => SymTarget::TypeInfo(self.type_ref()?),
                 1 => SymTarget::Proc(self.entity_ref()?),
                 2 => SymTarget::String(self.bytes()?),
+                3 => SymTarget::Data {
+                    bytes: self.bytes()?,
+                    align: self.u64()?,
+                    relocs: self.relocs()?,
+                },
                 _ => return None,
             };
 

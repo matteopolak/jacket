@@ -27,7 +27,13 @@ impl Compiler {
     /// declares its statements. A later `#import` of `entry` finds the module.
     pub fn import_unit(&mut self, records: &UnitRecords, entry: &Path) -> Result<ModuleId> {
         let name = unit_name(entry);
-        let params = super::export::param_values(&records.unit.params).unwrap_or_default();
+        let Some(params) = self.unit_param_values(&records.unit.params) else {
+            return crate::sema::err(
+                crate::diagnostics::Code::InternalError,
+                Span::NONE,
+                "internal compiler error: a stored unit's parameters cannot be read back",
+            );
+        };
         let module = self.new_module(&name, Some(entry.to_path_buf()), params.clone());
         let key = (self.src.canon(entry), params);
 
@@ -50,7 +56,7 @@ impl Compiler {
         }
 
         let unit = self.unit_path(entry);
-        let key = super::export::param_key(params)?;
+        let key = self.unit_params(params)?;
 
         if let Some(store) = self.options.unit_store.as_deref() {
             let bytes = self.src.fs.read(&super::store_file(store, &unit, &key))?;
@@ -94,27 +100,38 @@ impl Compiler {
         params: &[(String, super::records::SymValue)],
     ) -> String {
         let o = &self.options;
+        // What the compile never changes is written once; the rest is read each time, because the
+        // program's own `#run`s change it.
+        let target = self.unit_key_target.get_or_init(|| {
+            format!(
+                "{:?} {:?} {:?} {:?} {:?} {:?} {:?}",
+                (o.os, o.cpu, o.host),
+                o.layout,
+                (o.long_double, o.own_long_double, o.msvc),
+                (o.import_paths.as_slice(), &o.preload, &o.preload_stdlib),
+                (
+                    o.runtime_support,
+                    o.runtime_entry_point,
+                    o.runtime_initialization
+                ),
+                o.backtrace_on_crash,
+                (o.debug_info, o.keep_expression_types),
+            )
+        });
 
         format!(
-            "{unit}\0{params:?}\0{:?} {:?} {:?} {:?} {:?} {:?} {:?} {:?} {:?} {:?}",
-            (o.os, o.cpu, o.host),
-            o.layout,
-            (o.long_double, o.own_long_double, o.msvc),
-            (o.import_paths.as_slice(), &o.preload, &o.preload_stdlib),
-            (
-                o.runtime_support,
-                o.runtime_entry_point,
-                o.runtime_initialization
-            ),
+            "{unit}\0{params:?}\0{target}\0{:?}",
             (
                 o.temporary_storage_size,
-                o.backtrace_on_crash,
-                o.stack_trace
+                o.stack_trace,
+                o.array_bounds_check,
+                o.null_pointer_check,
+                o.arithmetic_overflow_check,
+                o.cast_bounds_check,
+                o.dead_code,
+                &o.entry_point,
+                o.defer_library_bodies,
             ),
-            (o.array_bounds_check, o.null_pointer_check),
-            (o.arithmetic_overflow_check, o.cast_bounds_check),
-            (o.debug_info, o.dead_code, &o.entry_point),
-            (o.defer_library_bodies, o.keep_expression_types),
         )
     }
 

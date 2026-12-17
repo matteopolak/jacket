@@ -5,6 +5,7 @@ use jaic::intern::Sym;
 use jaic::sema::Compiler;
 
 use super::{Event, HashMap, HashSet, Path, ProcId, Procs, Resolver, Root, Summary};
+use crate::rules::lifetime_summary::Seen;
 use crate::rules::lifetime_summary::{BlockEffects, Effect, Kind, Summaries, acyclic, guaranteed};
 
 /// The member names at the start of `steps`, and whether `steps` ends there.
@@ -113,7 +114,7 @@ impl Resolver<'_> {
                         let Some(Path {
                             root: Root::Parameter(formal),
                             steps,
-                        }) = self.argument_trace(arg, all, &mut HashSet::default(), 0)
+                        }) = self.argument_trace(arg, all, &mut Seen::default(), 0)
                         else {
                             continue;
                         };
@@ -133,9 +134,9 @@ impl Resolver<'_> {
             .collect()
     }
 
-    fn foreground_reads(&self, all: &Procs, must: bool) -> HashSet<usize> {
+    fn foreground_reads(&self, all: &Procs) -> HashSet<usize> {
         let effects: Vec<_> = self
-            .foreground_facts(all, must)
+            .foreground_facts(all, true)
             .into_iter()
             .map(|facts| {
                 facts
@@ -164,7 +165,7 @@ impl Resolver<'_> {
 
         candidates
             .into_iter()
-            .filter(|e| !must || guaranteed(self.body, &located, e).is_some())
+            .filter(|e| guaranteed(self.body, &located, e).is_some())
             .filter_map(|e| match e.target.root {
                 Root::Parameter(n) => Some(n),
                 _ => None,
@@ -172,15 +173,17 @@ impl Resolver<'_> {
             .collect()
     }
 
-    /// Every member chain this body may read through each parameter.
-    fn foreground_members(&self, all: &Procs) -> HashMap<usize, HashSet<Vec<Sym>>> {
+    /// The parameters this body may read, and every member chain it may read through each.
+    fn foreground_may(&self, all: &Procs) -> (HashSet<usize>, HashMap<usize, HashSet<Vec<Sym>>>) {
+        let mut formals = HashSet::default();
         let mut members = HashMap::<usize, HashSet<Vec<Sym>>>::default();
 
         for (formal, chain) in self.foreground_facts(all, false).into_iter().flatten() {
+            formals.insert(formal);
             members.entry(formal).or_default().insert(chain);
         }
 
-        members
+        (formals, members)
     }
 }
 
@@ -216,9 +219,8 @@ pub(in crate::rules) fn solve<'a>(
                         &all.allocators,
                     )
                 });
-                let must = resolver.foreground_reads(&all.procs, true);
-                let may = resolver.foreground_reads(&all.procs, false);
-                let members = resolver.foreground_members(&all.procs);
+                let must = resolver.foreground_reads(&all.procs);
+                let (may, members) = resolver.foreground_may(&all.procs);
                 let summary = std::sync::Arc::make_mut(all.procs.get_mut(id).unwrap());
                 let size = |s: &Summary| {
                     s.read_formals.len()

@@ -36,7 +36,7 @@ impl Builder<'_> {
                 .location(
                     p,
                     &self.summaries.procs,
-                    &mut jaic::fxhash::HashSet::default(),
+                    &mut crate::rules::lifetime_summary::Seen::default(),
                     0,
                 )
                 .is_some_and(|path| matches!(path.root, Root::Parameter(_)));
@@ -44,7 +44,7 @@ impl Builder<'_> {
                 .location(
                     p,
                     &self.summaries.procs,
-                    &mut jaic::fxhash::HashSet::default(),
+                    &mut crate::rules::lifetime_summary::Seen::default(),
                     0,
                 )
                 .is_some_and(|path| path.root == Root::Temporary);

@@ -7,6 +7,7 @@
 //! (types and values) is assignable, and the final values select the instance.
 use super::lower::FnCtx;
 use super::scope::{EntityKind, ScopeKind};
+use super::unit_cache::ModifySlot;
 use super::{
     Compiler, Diagnostic, ProcId, Result, ScopeId, Span, Sym, TypeId, Value, ast, err, ir,
 };
@@ -247,7 +248,15 @@ impl Compiler {
         if (self.ct.interp.is_closed() || probe)
             && let Some(result) = self.pr.modify_results.get(&key)
         {
-            return result.clone();
+            // The rejection names the call that was refused, which is not the call the run was
+            // made for when a body is checked again.
+            return result.clone().map_err(|mut error| {
+                if error.code == Code::ModifyRejectedArguments {
+                    error.span = span;
+                }
+
+                error
+            });
         }
 
         let result = self.run_modify_block_quoted(def_scope, block, names, what, span);
@@ -291,6 +300,34 @@ impl Compiler {
         what: &str,
         span: Span,
     ) -> Result<Vec<(Sym, Value, TypeId)>> {
+        let slot = self.modify_slot(block.span, what, &names.variables, &names.constants, span);
+        let verify = self.options.verify_stored_bodies;
+
+        if let (ModifySlot::Kept(answer), false) = (&slot, verify)
+            && let Some(result) = self.modify_replay(answer, what, span)
+        {
+            self.unit_uses.modify_hit += 1;
+            return result;
+        }
+
+        let globals = self.out.program.globals.len();
+        let mark = self.run_mark(globals);
+        let before = self.effect_counts_now();
+        let result = self.run_modify_block_thunk(def_scope, block, names, what, span);
+
+        self.effects_modify_run(&before);
+        self.modify_keep(slot, &mark, what, &result);
+        result
+    }
+
+    fn run_modify_block_thunk(
+        &mut self,
+        def_scope: ScopeId,
+        block: &ast::Block,
+        names: ModifyNames,
+        what: &str,
+        span: Span,
+    ) -> Result<Vec<(Sym, Value, TypeId)>> {
         let ModifyNames {
             variables,
             constants,
@@ -316,6 +353,7 @@ impl Compiler {
         let mut f = FnCtx::new("modify".into(), sig, block.span.file);
 
         f.compile_time = true;
+        f.b.func.origin = ir::FuncOrigin::Modify;
         f.take_context_param(f.b.param(0));
         // `return false, "message"`: the optional message goes to a global (empty by default).
         let message = self.out.program.add_global(ir::Global {

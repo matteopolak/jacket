@@ -48,6 +48,24 @@ pub enum ExportError {
 }
 
 impl ExportError {
+    /// Why the unit is not stored, in one line.
+    pub fn describe(&self) -> String {
+        match self {
+            ExportError::Unit(d) => format!("an error outside any declaration: {}", d.message),
+            ExportError::Unserializable {
+                detail, ..
+            } => format!("cannot be written: {detail}"),
+            ExportError::Rerun {
+                reasons, ..
+            } => reasons
+                .iter()
+                .map(|(r, d)| format!("rerun {} ({d})", r.code()))
+                .collect::<Vec<_>>()
+                .join("; "),
+            ExportError::Unsupported(what) => what.clone(),
+        }
+    }
+
     /// The lines `-cache_stats` prints for the unit when it would be rerun.
     pub fn reasons(&self) -> Option<Vec<String>> {
         let line = |reason: Reason, detail: &str, unit: &str| {
@@ -117,7 +135,7 @@ impl Compiler {
             .collect();
 
         for (module, (entry, params)) in modules {
-            let Some(key) = param_key(&params) else {
+            let Some(key) = self.unit_params(&params) else {
                 continue;
             };
 
@@ -136,18 +154,17 @@ impl Compiler {
                     cache.put(&at, epoch, std::sync::Arc::new(records));
                     self.unit_uses.built += 1;
                 }
-                Err(
-                    ExportError::Rerun {
-                        ..
+                Err(e) => {
+                    if matches!(
+                        e,
+                        ExportError::Rerun { .. } | ExportError::Unserializable { .. }
+                    ) {
+                        cache.refuse(&at, epoch);
+                        self.unit_uses.refused += 1;
                     }
-                    | ExportError::Unserializable {
-                        ..
-                    },
-                ) => {
-                    cache.refuse(&at, epoch);
-                    self.unit_uses.refused += 1;
+
+                    self.unit_gaps.push((entry, e.describe()));
                 }
-                Err(_) => {}
             }
         }
     }
@@ -199,41 +216,6 @@ pub fn reexport_unit(
 
     compiler.settle_parsed().map_err(ExportError::Unit)?;
     compiler.export_records(module)
-}
-
-/// The key a module's parameters make in a unit's name: only values that read back as the
-/// same value and type can be part of one: a bool or a string (untyped, as a literal gives
-/// them, or typed: they have one type either way) and an `s64`.
-pub(super) fn param_key(params: &[(Sym, Value, TypeId)]) -> Option<Vec<(String, SymValue)>> {
-    params
-        .iter()
-        .map(|(name, value, ty)| {
-            let value = match (value, *ty) {
-                (Value::Bool(v), TypeId::BOOL | TypeId::VOID) => SymValue::Bool(*v),
-                (Value::String(v), TypeId::STRING | TypeId::VOID) => SymValue::String(v.to_vec()),
-                (Value::Int(v), TypeId::S64) => SymValue::Int(*v),
-                _ => return None,
-            };
-
-            Some((name.as_str().to_owned(), value))
-        })
-        .collect()
-}
-
-/// The parameters `key` stands for.
-pub(super) fn param_values(key: &[(String, SymValue)]) -> Option<Vec<(Sym, Value, TypeId)>> {
-    key.iter()
-        .map(|(name, value)| {
-            let (value, ty) = match value {
-                SymValue::Bool(v) => (Value::Bool(*v), TypeId::BOOL),
-                SymValue::String(v) => (Value::String(v.as_slice().into()), TypeId::STRING),
-                SymValue::Int(v) => (Value::Int(*v), TypeId::S64),
-                _ => return None,
-            };
-
-            Some((Sym::intern(name), value, ty))
-        })
-        .collect()
 }
 
 pub(super) fn unit_name(entry: &Path) -> String {
@@ -291,14 +273,14 @@ impl Compiler {
             });
         }
 
-        let data = &self.ns.modules[module.0 as usize];
-
-        let Some(params) = param_key(&data.params) else {
+        let module_params = self.ns.modules[module.0 as usize].params.clone();
+        let Some(params) = self.unit_params(&module_params) else {
             return Err(ExportError::Unsupported(
-                "module parameters that are not a bool, a string or an `s64`".into(),
+                "module parameters that are not a bool, a string, an integer, an enum member or a type".into(),
             ));
         };
 
+        let data = &self.ns.modules[module.0 as usize];
         let entry = data.path.clone().unwrap_or_default();
         let dir = self.src.canon(entry.parent().unwrap_or(Path::new("")));
         let shown = self.unit_path(&entry);
@@ -509,10 +491,20 @@ impl Compiler {
         .map_err(|d| ExportError::Unit(Box::new(d)))?;
         let mut out = Vec::new();
 
-        if !tree.lenient.is_empty() {
-            return Err(ExportError::Unsupported(
-                "constructs the parser reads only leniently".into(),
-            ));
+        // `#target_features` is the standard library's own, and no library is told otherwise; any
+        // other leniency is reported when its file is read, which a stored unit would not do.
+        if let Some(found) = tree
+            .lenient
+            .iter()
+            .find(|l| l.kind != crate::diagnostics::Code::TargetFeatures)
+        {
+            let (line, _) = self.src.sources.get(file).line_col(found.span.start);
+
+            return Err(ExportError::Unsupported(format!(
+                "a construct the parser reads only leniently ({:?}) at {}:{line}",
+                found.kind,
+                path.display()
+            )));
         }
 
         // Where the statement before ended: a range starts there, because the span of a
@@ -882,6 +874,29 @@ impl Compiler {
                     return Ok(SymTarget::String(bytes.to_vec()));
                 }
 
+                let data = &self.out.program.globals[g.0 as usize];
+
+                // The array a literal made: it has no name, its bytes are all it is.
+                if data.name == "array_literal" {
+                    let (bytes, align, found) =
+                        (data.init.clone(), data.align, data.relocs.clone());
+                    let mut relocs = Vec::new();
+
+                    for r in found {
+                        relocs.push(SymReloc {
+                            offset: r.offset,
+                            target: self.reloc_target(w, r.target)?,
+                            addend: r.addend,
+                        });
+                    }
+
+                    return Ok(SymTarget::Data {
+                        bytes,
+                        align,
+                        relocs,
+                    });
+                }
+
                 let ty = self
                     .ty
                     .infos
@@ -912,13 +927,26 @@ impl Compiler {
     }
 
     fn proc_ref(&mut self, w: &mut Writer, p: ProcId) -> Result<EntityRef, ExportError> {
-        match w.procs.get(&p) {
-            Some((path, ordinal)) => Ok(w.entity(path.clone(), *ordinal)),
-            None => Err(ExportError::Unsupported(format!(
-                "a procedure `{}` not declared at the top of the unit",
-                self.proc(p).name.as_str()
-            ))),
+        if let Some((path, ordinal)) = w.procs.get(&p) {
+            return Ok(w.entity(path.clone(), *ordinal));
         }
+
+        // A procedure of another unit is named by the declaration that makes it, as a type is.
+        let declared = (0..self.ns.entities.len())
+            .map(|i| EntityId(i as u32))
+            .find(|&id| {
+                matches!(&self.entity(id).state,
+                    EntityState::Done(Resolved::Proc(found)) if *found == p)
+            });
+
+        declared
+            .and_then(|id| self.entity_ref_of(w, id))
+            .ok_or_else(|| {
+                ExportError::Unsupported(format!(
+                    "a procedure `{}` not declared at the top of a unit",
+                    self.proc(p).name.as_str()
+                ))
+            })
     }
 
     fn sym_value(&mut self, w: &mut Writer, value: &Value) -> Result<SymValue, ExportError> {

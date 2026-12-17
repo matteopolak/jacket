@@ -58,15 +58,7 @@ pub(super) fn returning_blocks(
         }
     }
 
-    let mut incoming = vec![Vec::new(); body.blocks.len()];
-
-    for (i, b) in body.blocks.iter().enumerate() {
-        if !stopped[i] {
-            for &next in &b.successors {
-                incoming[next].push(i);
-            }
-        }
-    }
+    let incoming = Predecessors::new(body, |from, _| !stopped[from]);
 
     let mut back = vec![false; body.blocks.len()];
     let mut stack: Vec<_> = body
@@ -79,7 +71,7 @@ pub(super) fn returning_blocks(
 
     while let Some(i) = stack.pop() {
         if !std::mem::replace(&mut back[i], true) {
-            stack.extend(&incoming[i]);
+            stack.extend(incoming.of(i));
         }
     }
 
@@ -88,6 +80,52 @@ pub(super) fn returning_blocks(
     }
 
     Live(forward)
+}
+
+/// The edges into each block that `keep(from, to)` admits, in one buffer, in the order a pass
+/// over the blocks and their successors meets them.
+struct Predecessors {
+    start: Vec<usize>,
+    edges: Vec<usize>,
+}
+
+impl Predecessors {
+    fn new(body: &LifetimeBody, keep: impl Fn(usize, usize) -> bool) -> Self {
+        let mut start = vec![0usize; body.blocks.len() + 1];
+
+        for (from, block) in body.blocks.iter().enumerate() {
+            for &to in &block.successors {
+                if keep(from, to) {
+                    start[to + 1] += 1;
+                }
+            }
+        }
+
+        for b in 0..body.blocks.len() {
+            start[b + 1] += start[b];
+        }
+
+        let mut edges = vec![0usize; start[body.blocks.len()]];
+        let mut fill = start.clone();
+
+        for (from, block) in body.blocks.iter().enumerate() {
+            for &to in &block.successors {
+                if keep(from, to) {
+                    edges[fill[to]] = from;
+                    fill[to] += 1;
+                }
+            }
+        }
+
+        Self {
+            start,
+            edges,
+        }
+    }
+
+    fn of(&self, block: usize) -> &[usize] {
+        &self.edges[self.start[block]..self.start[block + 1]]
+    }
 }
 
 /// The effects of each block of a body, with the blocks each effect occurs in.
@@ -184,34 +222,9 @@ pub(super) fn guaranteed_except(
         return None;
     }
 
-    // The edges from reached blocks into each block, in one buffer: those into `b` are
-    // `edges[start[b]..start[b + 1]]`.
-    let mut start = vec![0usize; body.blocks.len() + 1];
-    let kept = |i: usize, next: usize| states[i] != 0 && !skipped.contains(&(i, next));
-
-    for (i, block) in body.blocks.iter().enumerate() {
-        for &next in &block.successors {
-            if kept(i, next) {
-                start[next + 1] += 1;
-            }
-        }
-    }
-
-    for b in 0..body.blocks.len() {
-        start[b + 1] += start[b];
-    }
-
-    let mut edges = vec![0usize; start[body.blocks.len()]];
-    let mut fill = start.clone();
-
-    for (i, block) in body.blocks.iter().enumerate() {
-        for &next in &block.successors {
-            if kept(i, next) {
-                edges[fill[next]] = i;
-                fill[next] += 1;
-            }
-        }
-    }
+    let incoming = Predecessors::new(body, |from, next| {
+        states[from] != 0 && !skipped.contains(&(from, next))
+    });
 
     let mut queue: std::collections::VecDeque<_> = body
         .blocks
@@ -233,7 +246,7 @@ pub(super) fn guaranteed_except(
         {
             witnesses.push(witness.clone());
         } else {
-            queue.extend(&edges[start[i]..start[i + 1]]);
+            queue.extend(incoming.of(i));
         }
     }
 

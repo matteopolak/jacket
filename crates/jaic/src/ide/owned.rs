@@ -490,6 +490,20 @@ impl<T> OwnedLog<T> {
         self.runs.iter().any(|run| run.owner == owner)
     }
 
+    /// Every fact with the owner that recorded it, in order.
+    pub fn iter_owned(&self) -> impl Iterator<Item = (Owner, &T)> {
+        self.runs.iter().enumerate().flat_map(move |(i, run)| {
+            let end = self
+                .runs
+                .get(i + 1)
+                .map_or(self.items.len(), |next| next.start);
+
+            self.items[run.start..end]
+                .iter()
+                .map(move |item| (run.owner, item))
+        })
+    }
+
     /// The facts `owner` recorded, in order.
     pub fn of(&self, owner: Owner) -> impl Iterator<Item = &T> {
         self.runs

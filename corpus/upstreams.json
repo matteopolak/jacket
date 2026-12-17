@@ -1527,15 +1527,15 @@
       "selection": "recent-source",
       "file_count": 14,
       "cases": [
-        {"id": "jai-utils-closure", "path": "Stuart-Mouse--jai-utils/closure.jai", "mode": "run", "disabled": "upstream-broken: closure.jai:229 calls `make_closure(code_of(closure_proc), [ main_local ])`, but the project's `make_closure` at line 237 takes no parameters (work in progress)"}
+        {"id": "jai-utils-closure", "path": "Stuart-Mouse--jai-utils/closure.jai", "mode": "run", "disabled": "upstream-broken: closure.jai:102 ends `arguments := New()` without a `;` before the next statement (work in progress)"}
       ],
       "smoke": [
         {
           "id": "jai-utils",
           "expected_failure": {
             "*": {
-              "reason": "closure.jai calls `make_closure` with two arguments but declares it as `make_closure :: () {` with a half-written body",
-              "output_contains": "in call to `make_closure`: too many arguments"
+              "reason": "closure.jai:102 ends `arguments := New()` without a `;` before the next statement, in a half-written procedure",
+              "output_contains": "expected `;` after statement, found `proc_expr`"
             }
           },
           "steps": [

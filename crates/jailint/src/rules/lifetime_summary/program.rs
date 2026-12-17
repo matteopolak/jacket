@@ -495,12 +495,13 @@ impl Summaries {
         valid: &HashMap<ProcId, &LifetimeBody>,
         entry_module: Option<jaic::sema::ModuleId>,
         last: Option<(&Self, &HashSet<ProcId>)>,
+        globals: Option<crate::rules::lifetime_targets::globals::Globals>,
     ) {
         self.targets = match last {
             Some((last, edited)) if last.targets.still(compiler, valid, edited) => {
                 last.targets.clone()
             }
-            _ => Universe::build(compiler, valid, entry_module).into(),
+            _ => Universe::build(compiler, valid, entry_module, globals).into(),
         };
         self.compile_time = match last {
             Some((last, edited))
@@ -606,6 +607,7 @@ impl Summaries {
             &valid,
             entry_module,
             same.then_some((self, &edited)),
+            None,
         );
         let mut roots: Vec<ProcId> = self.targets.differences(&all.targets)?;
         // A procedure that became solvable, or stopped being one, changes the calls of others.

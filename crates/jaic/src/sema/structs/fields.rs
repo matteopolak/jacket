@@ -339,7 +339,8 @@ impl Compiler {
             tag: None,
             modify: None,
             notes: Vec::new(),
-            span,
+            // Declared nowhere: whichever use asked first must not be what the type is keyed by.
+            span: Span::NONE,
         });
         let root = self.ns.root_scope;
         let ty = self.new_struct_type(Sym::intern("Context"), lit, root, Vec::new(), None);

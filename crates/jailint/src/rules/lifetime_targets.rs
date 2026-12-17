@@ -11,11 +11,13 @@ use jaic::types::{TypeId, TypeKind};
 use super::lifetime_places::Places;
 
 pub(in crate::rules) mod globals;
+mod proc_set;
 mod scoped;
+pub(in crate::rules) use proc_set::ProcSet;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(super) struct Set {
-    pub procedures: HashSet<ProcId>,
+    pub procedures: ProcSet,
     pub unknown: bool,
     pub(super) formals: HashSet<usize>,
 }
@@ -37,10 +39,7 @@ impl Set {
     }
 
     pub(super) fn ordered(&self) -> Vec<ProcId> {
-        let mut ids: Vec<_> = self.procedures.iter().copied().collect();
-
-        ids.sort_unstable_by_key(|p| p.0);
-        ids
+        self.procedures.ordered()
     }
 }
 
@@ -94,8 +93,15 @@ impl Universe {
         compiler: &Compiler,
         valid: &HashMap<ProcId, &LifetimeBody>,
         entry_module: Option<jaic::sema::ModuleId>,
+        known: Option<globals::Globals>,
     ) -> Self {
-        let globals = globals::Globals::build(compiler, valid);
+        let globals = match known {
+            Some(known) => {
+                debug_assert_eq!(known, globals::Globals::build(compiler, valid));
+                known
+            }
+            None => globals::Globals::build(compiler, valid),
+        };
         let graphs: HashMap<_, _> = valid
             .iter()
             .filter_map(|(&id, body)| Graph::new(compiler, body).map(|g| (id, g)))
@@ -507,7 +513,7 @@ impl Graph {
             for call in &self.calls {
                 let targets = match call.callee {
                     Callee::Direct(p) => Set {
-                        procedures: HashSet::from_iter([p]),
+                        procedures: ProcSet::from_iter([p]),
                         ..Set::default()
                     },
                     Callee::Indirect(n) => values[n].clone(),

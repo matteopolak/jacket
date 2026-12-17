@@ -48,6 +48,12 @@ impl Compiler {
             self.ns.unsettled.insert(id);
         }
 
+        if kind == ScopeKind::File
+            && let Some(file) = file
+        {
+            self.ns.file_scopes.entry(file).or_insert(id);
+        }
+
         id
     }
 

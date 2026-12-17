@@ -39,3 +39,21 @@ def add(text, notes):
         if count != 1:
             raise ValueError(f'{function} has {count} foreign declarations, not one, to write {note} after')
     return text
+
+
+def add_to_parts(parts, notes):
+    """`parts` ({name: text}) with each note of `notes` written after the foreign declaration of its function, which
+    exactly one of the parts declares.
+
+    >>> add_to_parts({'a': 'f :: () #foreign k;\\n', 'b': ''}, {'f': '@N'})
+    {'a': 'f :: () #foreign k; @N\\n', 'b': ''}
+    """
+    parts = dict(parts)
+    for function, note in notes.items():
+        declaration = re.compile(rf'^({re.escape(function)} :: \(.*#foreign [^;\n]*;)$', re.M)
+        found = [name for name, text in parts.items() if declaration.search(text)]
+        count = sum(len(declaration.findall(parts[name])) for name in found)
+        if count != 1:
+            raise ValueError(f'{function} has {count} foreign declarations, not one, to write {note} after')
+        parts[found[0]] = declaration.sub(rf'\1 {note}', parts[found[0]])
+    return parts

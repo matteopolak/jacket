@@ -43,6 +43,10 @@ pub static OVERLOAD_CANDIDATES: Counter = Counter::new();
 
 /// Entities already declared under a name that a new declaration of it was compared with.
 pub static REDECLARATION_ENTRIES: Counter = Counter::new();
+/// Procedures of a file looked at for a variant of one with an unused parameter.
+pub static VARIANT_PROBES: Counter = Counter::new();
+/// Tokens and directives looked at to tell whether a block holds an `#insert`.
+pub static INSERT_PROBES: Counter = Counter::new();
 
 /// Procedures a call with a string literal looked at for an `@Interpolates` note.
 pub static INTERPOLATION_PROBES: Counter = Counter::new();
@@ -60,7 +64,7 @@ pub static FILE_PATH_COPIES: Counter = Counter::new();
 pub static SUPPRESSION_TABLES: Counter = Counter::new();
 
 /// `jaic-stat: <name> <count>` lines' contents, in the order they print.
-pub fn all() -> [(&'static str, u64); 12] {
+pub fn all() -> [(&'static str, u64); 15] {
     [
         ("pending-expansions", PENDING_EXPANSIONS.get()),
         ("type-table-passes", TYPE_TABLE_PASSES.get()),
@@ -69,6 +73,9 @@ pub fn all() -> [(&'static str, u64); 12] {
         ("plain-if-checks", PLAIN_IF_CHECKS.get()),
         ("overload-candidates", OVERLOAD_CANDIDATES.get()),
         ("redeclaration-entries", REDECLARATION_ENTRIES.get()),
+        ("variant-probes", VARIANT_PROBES.get()),
+        ("insert-probes", INSERT_PROBES.get()),
+        ("tree-nodes-visited", crate::ast::walk::visited()),
         ("interpolation-probes", INTERPOLATION_PROBES.get()),
         ("pending-items-passed", PENDING_ITEMS_PASSED.get()),
         ("file-path-copies", FILE_PATH_COPIES.get()),

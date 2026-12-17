@@ -3,7 +3,6 @@
 #import "Basic";
 #import "String";
 B :: #import "Bindings_Generator";
-Overlays :: #import "Extensions/Member_Overlays";
 
 main :: () {
     options: B.Generate_Bindings_Options;
@@ -12,9 +11,9 @@ main :: () {
     defer array_free(options.source_files);
     options.add_generator_command = false;
 
-    array_add(*Overlays.member_overlays, .{ record = "overlapped", member = "whole", type = "u64", over = "low" });
-    array_add(*Overlays.member_overlays, .{ record = "small", member = "pair", type = "s16", over = "a" });
-    defer Overlays.clear_member_overlays();
+    array_add(*options.member_overlays, .{ record = "overlapped", member = "whole", type = "u64", over = "low" });
+    array_add(*options.member_overlays, .{ record = "small", member = "pair", type = "s16", over = "a" });
+    defer array_free(options.member_overlays);
 
     builder := B.generate_bindings(options);
 

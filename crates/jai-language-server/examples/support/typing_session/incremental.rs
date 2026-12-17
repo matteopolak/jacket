@@ -450,7 +450,35 @@ impl<'a> World<'a> {
             environment: self.input.environment,
         };
         let fresh = open_session(&current, &self.texts).ok()?;
-        let reference = self.observe(&fresh, &self.texts, clock);
+        let mut reference = self.observe(&fresh, &self.texts, clock);
+
+        // While a document does not parse, a hover the server cannot map to an older compile is
+        // the declaration as written, with a note that types wait for the text to parse; a
+        // session that never had a compile makes one of the broken text. Which of the two
+        // answers depends on the history, by design, so such a hover is not compared.
+        for (mine, theirs) in ours.iter().zip(reference.iter_mut()) {
+            let broken = mine.snapshot.diagnostics.as_ref().is_ok_and(|d| {
+                d.iter()
+                    .any(|x| x.code == jai_language_server::DiagnosticCode::Parser)
+            });
+
+            if !broken {
+                continue;
+            }
+
+            for (x, y) in mine
+                .snapshot
+                .probes
+                .iter()
+                .zip(theirs.snapshot.probes.iter_mut())
+            {
+                if let Ok(Some(h)) = &x.hover
+                    && h.contents.value.contains("Source syntax declaration")
+                {
+                    y.hover.clone_from(&x.hover);
+                }
+            }
+        }
 
         // Type hints are kept through a syntax error on purpose (the last good ones stay until the
         // text checks again), so they are compared only while nothing has an error.

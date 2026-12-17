@@ -20,6 +20,7 @@ mod legalize;
 mod llvm_intrinsic;
 mod null_checks;
 mod program;
+mod refs;
 mod sink;
 mod string_compare;
 
@@ -50,6 +51,7 @@ pub use self::program::{
     Foreign, Global, Library, Program, Reloc, RelocTarget, Storage, TraceInfoLayout, TraceLayout,
     TraceNodeLayout,
 };
+pub use self::refs::Ref;
 pub use self::sink::{Plan as SinkPlan, plan as plan_sink, sink_initializers};
 pub use self::string_compare::{StringCompare, string_compare};
 pub use crate::int128::Arith as WideIntArith;

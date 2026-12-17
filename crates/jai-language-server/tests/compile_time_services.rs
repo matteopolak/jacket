@@ -55,14 +55,19 @@ fn program(request: &str) -> String {
 #[test]
 fn a_pending_answer_is_unknown_until_it_arrives() {
     let jaic = test_support::toolchain::built_jaic();
-    let dir =
-        test_support::lsp::project("services-pending", &[("main.jai", &program("slow:late"))]);
+    let dir = test_support::lsp::project("services-pending", &[]);
+    let gate = dir.path().join("gate");
+    let request = format!("hold:{}", jacket_config::slashed(&gate));
+
+    dir.write_all(&[("main.jai", &program(&request))]);
     let mut s = session_with_services(jaic, &dir);
     let (uri, _) = test_support::lsp::open_from_disk(&mut s, &dir, "main.jai");
 
-    // The service takes 300 ms (and starting it longer): the first check does not wait.
+    // The service holds its answer until the gate file exists, however long the first check
+    // takes: the first check does not wait.
     assert_eq!(messages(&s, &uri), Vec::<String>::new());
     assert!(s.services_waiting());
+    std::fs::write(&gate, "").unwrap();
     let deadline = Instant::now() + Duration::from_secs(60);
 
     while !s.take_service_arrivals() {

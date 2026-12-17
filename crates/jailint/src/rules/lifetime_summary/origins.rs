@@ -1,14 +1,13 @@
 //! Storage provenance of checked values and selected allocation results.
-use super::{
-    ArrayKind, Def, HashSet, Path, Procs, Projection, Resolver, Root, Step, TypeKind, Val, value,
-};
+use super::{ArrayKind, Def, Path, Procs, Projection, Resolver, Root, Step, TypeKind, Val, value};
+use crate::rules::lifetime_summary::Seen;
 
 impl Resolver<'_> {
     pub(super) fn trace(
         &self,
         v: Val,
         summaries: &Procs,
-        visiting: &mut HashSet<Val>,
+        visiting: &mut Seen,
         depth: usize,
     ) -> Option<Path> {
         if depth > 24 || !visiting.insert(v) {
@@ -19,12 +18,12 @@ impl Resolver<'_> {
             let original = self.integer_address_source(
                 cast.source,
                 summaries,
-                &mut HashSet::default(),
+                &mut Seen::default(),
                 depth + 1,
             )?;
             let path = self.trace(original, summaries, visiting, depth + 1);
 
-            visiting.remove(&v);
+            visiting.remove(v);
 
             return path;
         }
@@ -202,7 +201,7 @@ impl Resolver<'_> {
             result = Some(path);
         }
 
-        visiting.remove(&v);
+        visiting.remove(v);
         result
     }
 }

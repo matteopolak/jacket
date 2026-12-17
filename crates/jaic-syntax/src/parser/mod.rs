@@ -235,6 +235,16 @@ pub fn parse_stmts_range(
     text: &std::sync::Arc<str>,
     range: std::ops::Range<usize>,
 ) -> Result<Vec<Stmt>, Diagnostic> {
+    parse_stmts_range_noting(file, text, range).map(|(stmts, _)| stmts)
+}
+
+/// [`parse_stmts_range`], and the constructs the statements write that are read leniently (as
+/// the parse of the whole file would note them).
+pub fn parse_stmts_range_noting(
+    file: FileId,
+    text: &std::sync::Arc<str>,
+    range: std::ops::Range<usize>,
+) -> Result<(Vec<Stmt>, Vec<crate::ast::ParsedLeniency>), Diagnostic> {
     let slice = &text[..range.end];
     let tokens = crate::lexer::lex_within(file, slice, range, true)?;
     let mut parser = Parser::new(slice, tokens);
@@ -248,7 +258,7 @@ pub fn parse_stmts_range(
         }
     }
 
-    Ok(stmts)
+    Ok((stmts, std::mem::take(&mut parser.lenient)))
 }
 
 fn not_one_statement(file: FileId, range: &std::ops::Range<usize>) -> Diagnostic {

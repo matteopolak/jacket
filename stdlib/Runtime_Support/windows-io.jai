@@ -31,7 +31,7 @@ windows_debug_break :: () #no_context {
 }
 
 #scope_file
-Windows_Api :: #import "internal/bindings/windows-api";
+Windows_Api :: #import "internal/bindings/windows-api/kernel";
 Utf16 :: #import "internal/runtime/utf16-stream";
 
 // The character each standard stream has half written, for stdout and stderr.

@@ -4,7 +4,8 @@ use jaic::ast::{BinOp, Expr, ExprKind as E, StmtKind as S};
 use jaic::intern::Sym;
 use jaic::types::TypeKind;
 
-use super::{Def, Event, HashSet, Procs, Resolver, Val, value};
+use super::{Def, Event, Procs, Resolver, Val, value};
+use crate::rules::lifetime_summary::Seen;
 
 fn identifier(e: &Expr, name: Sym) -> bool {
     matches!(e.kind,E::Ident(n) if n==name)
@@ -153,7 +154,7 @@ impl Resolver<'_> {
         &self,
         integer: Val,
         all: &Procs,
-        seen: &mut HashSet<Val>,
+        seen: &mut Seen,
         depth: usize,
     ) -> Option<Val> {
         if depth > 24 || !seen.insert(integer) {
@@ -183,7 +184,7 @@ impl Resolver<'_> {
             }
         };
 
-        seen.remove(&integer);
+        seen.remove(integer);
         result
     }
 }
@@ -193,7 +194,7 @@ impl Resolver<'_> {
         &self,
         v: Val,
         all: &Procs,
-        seen: &mut HashSet<Val>,
+        seen: &mut Seen,
         depth: usize,
     ) -> bool {
         if depth > 24 || !seen.insert(v) {

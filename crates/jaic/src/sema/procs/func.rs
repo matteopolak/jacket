@@ -10,9 +10,16 @@ use crate::sema::{
 };
 
 impl Compiler {
+    /// Puts the body of `id` in the queue of bodies to check. The one place lowering queues a
+    /// body it needs, so what a body made can be told from what it did not.
+    pub(in crate::sema) fn queue_body(&mut self, id: ProcId) {
+        self.pr.body_queue.push(id);
+    }
+
     /// The callable target of a procedure, reserving it (and queueing its body) on first use.
     pub fn proc_func(&mut self, id: ProcId, span: Span) -> Result<ProcTarget> {
         self.ide_note_proc_use(id);
+        self.effects_need(id);
 
         if let Some(t) = self.proc(id).target {
             self.queue_probed_body(id);
@@ -58,7 +65,7 @@ impl Compiler {
             self.pr.deferred_bodies += 1;
         } else {
             self.pr.procs[id.0 as usize].body_state = BodyState::Queued;
-            self.pr.body_queue.push(id);
+            self.queue_body(id);
         }
     }
 
@@ -143,7 +150,7 @@ impl Compiler {
                 let func = self.out.program.reserve_func(name.to_string(), key);
 
                 self.pr.procs[id.0 as usize].body_state = BodyState::Queued;
-                self.pr.body_queue.push(id);
+                self.queue_body(id);
                 ProcTarget::Func(func)
             } else {
                 // `#elsewhere` or a declaration without body: resolve as a process symbol.
@@ -169,7 +176,7 @@ impl Compiler {
                 self.pr.deferred_bodies += 1;
             } else {
                 self.pr.procs[id.0 as usize].body_state = BodyState::Queued;
-                self.pr.body_queue.push(id);
+                self.queue_body(id);
             }
 
             ProcTarget::Func(func)

@@ -86,6 +86,8 @@ pub struct Namespaces {
     /// `expand_all` visits only these (in scope order) and drops the ones it finishes, so each
     /// round a metaprogram drives costs what is new rather than everything declared so far.
     pub unsettled: BTreeSet<ScopeId>,
+    /// The scope of each source file that has one, for naming a procedure by the file it is in.
+    pub file_scopes: HashMap<super::FileId, ScopeId>,
     /// Entities below this index have had their named imports (`X :: #import`) resolved.
     pub named_imports_done: usize,
     /// The conditional item being expanded: what it declares takes its place in the source.
@@ -126,6 +128,7 @@ impl Default for Namespaces {
             abandoned_scopes: HashSet::default(),
             deferred_pending: Vec::default(),
             unsettled: BTreeSet::default(),
+            file_scopes: HashMap::default(),
             named_imports_done: 0,
             expanding: None,
             program_param_settings: Vec::default(),

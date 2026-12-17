@@ -276,6 +276,16 @@ pub(in crate::interp) enum Op {
         nargs: u16,
         nrets: u16,
     },
+    /// An `s128` or `u128` operation that works on the numbers in memory without a call to the
+    /// intrinsic: its operands are `nargs` registers at `at` of the pool, then the result's when
+    /// `has_result`.
+    WideInt {
+        op: ir::WideIntOp,
+        signed: bool,
+        has_result: bool,
+        nargs: u8,
+        at: u32,
+    },
     /// `Intrinsic::BoundsCheck` of `index` against `count`.
     BoundsCheck {
         index: u32,

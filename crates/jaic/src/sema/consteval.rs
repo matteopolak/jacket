@@ -12,6 +12,7 @@ use crate::ir::Ty;
 use crate::lang_items;
 use crate::sema::CompileTime;
 use crate::sema::SourceState;
+use crate::sema::unit_cache::{RunSlot, StoredValue};
 use crate::types::TypeKind;
 
 impl Compiler {
@@ -120,6 +121,7 @@ impl Compiler {
             }
         };
         let mut out = Vec::new();
+        let globals_at_start = self.out.program.globals.len();
 
         for operand in values {
             let parameters = self.callable_operand_parameters(&operand)?;
@@ -143,20 +145,51 @@ impl Compiler {
         }
 
         f.b.ret(Vec::new());
-        self.call_thunk(f, span)?;
+
+        let tys: Vec<TypeId> = out.iter().map(|(ty, ..)| *ty).collect();
+        let slot = self.run_slot(&f, &tys, span);
+        let mark = self.run_mark(globals_at_start);
+        let verify = self.options.verify_stored_bodies;
+        let mut values = Vec::new();
+
+        if let (RunSlot::Kept(kept), false) = (&slot, verify) {
+            self.unit_uses.run_hit += 1;
+            values.extend(kept.iter().map(StoredValue::value));
+        } else {
+            self.call_thunk(f, span)?;
+
+            for &(ty, g, _) in &out {
+                let addr = self
+                    .ct
+                    .interp
+                    .global_addr(&self.out.program, g)
+                    .map_err(|t| {
+                        Box::new(Diagnostic::new(Code::RuntimeTrap, span, t.into_message()))
+                    })?;
+
+                values.push(self.read_value(addr, ty, span)?);
+            }
+
+            match slot {
+                RunSlot::Kept(kept) => {
+                    let again: Vec<StoredValue> =
+                        values.iter().filter_map(StoredValue::of_value).collect();
+
+                    assert_eq!(
+                        again, *kept,
+                        "the stored answer of a run is not the one running it gives"
+                    );
+                }
+                RunSlot::Missing(key, epoch) => self.run_keep(key, epoch, &mark, &values),
+                RunSlot::None | RunSlot::Refused => {}
+            }
+        }
+
         let mut results = Vec::new();
 
-        for (ty, g, parameters) in out {
-            let addr = self
-                .ct
-                .interp
-                .global_addr(&self.out.program, g)
-                .map_err(|t| {
-                    Box::new(Diagnostic::new(Code::RuntimeTrap, span, t.into_message()))
-                })?;
-
+        for ((ty, _, parameters), value) in out.into_iter().zip(values) {
             results.push(
-                (match self.read_value(addr, ty, span)? {
+                (match value {
                     Value::Type(t) => Operand::Type(t),
                     value => Operand::Const {
                         // An integer computed by running code is an integer constant like a

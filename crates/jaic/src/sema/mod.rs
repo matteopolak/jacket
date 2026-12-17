@@ -383,6 +383,9 @@ pub struct Options {
     /// never come from them. Whatever needs a body (compile-time code that calls it, the
     /// lints, a library file open in the editor) gets it lowered first. Off for builds.
     pub defer_library_bodies: bool,
+    /// Lower a body taken from the unit cache as well and fail when the two differ: a test of
+    /// the cache, not for use.
+    pub verify_stored_bodies: bool,
     /// Record the type of every checked expression, for a caller that exports typed code
     /// itself (`export_typechecked`). Without it the types are recorded only when the build's
     /// sources can ask for them (`SourceMap::may_export_typed_code`).
@@ -552,6 +555,7 @@ impl Options {
             eval_step_limit: None,
             eval_step_flag: None,
             defer_library_bodies: false,
+            verify_stored_bodies: false,
             keep_expression_types: false,
         }
     }
@@ -745,6 +749,10 @@ pub struct Compiler {
     namespace_check: std::cell::Cell<(usize, u64, u32)>,
     /// What this compile used of `Options::unit_cache`.
     pub unit_uses: unit_cache::UnitUses,
+    /// The part of a unit's key that the options fix for the whole compile, written once.
+    unit_key_target: std::sync::OnceLock<String>,
+    /// The units `fill_unit_cache` could not store, each with why.
+    pub unit_gaps: Vec<(std::path::PathBuf, String)>,
     /// Warnings, deferred failures and declaration dependencies.
     pub diag: Diagnostics,
     /// The editor analysis this compile records for, if any (`crate::ide`).
@@ -818,6 +826,8 @@ impl Compiler {
             #[cfg(debug_assertions)]
             namespace_check: std::cell::Cell::new((0, 0, 0)),
             unit_uses: unit_cache::UnitUses::default(),
+            unit_key_target: std::sync::OnceLock::new(),
+            unit_gaps: Vec::new(),
             ct: CompileTime::new(layout),
         };
 

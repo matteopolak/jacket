@@ -3,6 +3,7 @@ use super::{
     Effect, Event, HashMap, HashSet, Kind, LifetimeArgument, Path, ProcId, Procs, Resolver, Root,
     Step, Writes, chain, returning_blocks, value,
 };
+use crate::rules::lifetime_summary::Seen;
 
 impl Resolver<'_> {
     fn argument_dependencies(
@@ -18,7 +19,7 @@ impl Resolver<'_> {
                 continue;
             };
 
-            match self.argument_trace(arg, all, &mut HashSet::default(), 0) {
+            match self.argument_trace(arg, all, &mut Seen::default(), 0) {
                 Some(Path {
                     root: Root::Parameter(formal),
                     ..
@@ -152,7 +153,7 @@ impl Resolver<'_> {
                 } => {
                     let p = self.places.place(*place, *ty);
 
-                    if let Some(target) = self.location(p, all, &mut HashSet::default(), 0)
+                    if let Some(target) = self.location(p, all, &mut Seen::default(), 0)
                         && matches!(target.root, Root::Parameter(_))
                     {
                         writes.push((
@@ -177,7 +178,7 @@ impl Resolver<'_> {
                     || self.compiler.ir_ty(*ty).is_none() =>
                 {
                     let p = self.places.place(*place, *ty);
-                    let resolved = self.location(p, all, &mut HashSet::default(), 0);
+                    let resolved = self.location(p, all, &mut Seen::default(), 0);
 
                     if self.places.unresolved(p)
                         && resolved

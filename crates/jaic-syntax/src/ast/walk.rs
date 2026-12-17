@@ -119,38 +119,33 @@ pub fn walk_node<'a>(
     stack: &mut Vec<Node<'a>>,
     visit: &mut dyn FnMut(Node<'a>, &[Node<'a>]) -> bool,
 ) {
-    descend(node, stack, &mut Vec::new(), visit);
+    descend(node, stack, visit);
 }
 
-/// `walk_node` with one list that holds the children of every node being walked, the deepest
-/// last, instead of a list made for each node.
+thread_local! {
+    static VISITED: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+}
+
+/// How many nodes the walks of this thread have visited (`walk`, `walk_node`): a measure of how often the tree is gone
+/// through.
+pub fn visited() -> u64 {
+    VISITED.with(std::cell::Cell::get)
+}
+
+/// `walk_node` handing each child to the walk as it is found, so no list of children is made.
 fn descend<'a>(
     node: Node<'a>,
     stack: &mut Vec<Node<'a>>,
-    kids: &mut Vec<Node<'a>>,
     visit: &mut dyn FnMut(Node<'a>, &[Node<'a>]) -> bool,
 ) {
+    VISITED.with(|v| v.set(v.get() + 1));
+
     if !visit(node, stack) {
         return;
     }
 
     stack.push(node);
-
-    let from = kids.len();
-
-    push_children(node, kids);
-
-    let to = kids.len();
-
-    for at in from..to {
-        // Walking a child adds its own children after these, and removes them again.
-        let child = kids[at];
-
-        descend(child, stack, kids, visit);
-        kids.truncate(to);
-    }
-
-    kids.truncate(from);
+    push_children(node, &mut |child| descend(child, stack, visit));
     stack.pop();
 }
 
@@ -206,23 +201,25 @@ fn edge_children(node: Node<'_>) -> (Option<Node<'_>>, Option<Node<'_>>) {
 pub fn children(node: Node<'_>) -> Vec<Node<'_>> {
     let mut out = Vec::new();
 
-    push_children(node, &mut out);
+    push_children(node, &mut |child| out.push(child));
     out
 }
 
-fn push_children<'a>(node: Node<'a>, out: &mut Vec<Node<'a>>) {
+fn push_children<'a>(node: Node<'a>, out: &mut impl FnMut(Node<'a>)) {
     match node {
         Node::Stmt(s) => stmt_children(s, out),
         Node::Expr(e) => expr_children(e, out),
     }
 }
 
-fn stmts<'a>(list: &'a [Stmt], out: &mut Vec<Node<'a>>) {
-    out.extend(list.iter().map(Node::Stmt));
+fn stmts<'a>(list: &'a [Stmt], out: &mut impl FnMut(Node<'a>)) {
+    for s in list {
+        out(Node::Stmt(s));
+    }
 }
 
-fn stmt_children<'a>(s: &'a Stmt, out: &mut Vec<Node<'a>>) {
-    let mut e = |x: &'a Expr| out.push(Node::Expr(x));
+fn stmt_children<'a>(s: &'a Stmt, out: &mut impl FnMut(Node<'a>)) {
+    let mut e = |x: &'a Expr| out(Node::Expr(x));
 
     match &s.kind {
         S::Decl(d) | S::AddContext(d) => {
@@ -256,10 +253,10 @@ fn stmt_children<'a>(s: &'a Stmt, out: &mut Vec<Node<'a>>) {
             else_branch,
         } => {
             e(cond);
-            out.push(Node::Stmt(then_branch));
+            out(Node::Stmt(then_branch));
 
             if let Some(b) = else_branch {
-                out.push(Node::Stmt(b));
+                out(Node::Stmt(b));
             }
         }
         S::Switch(boxed) | S::StaticSwitch(boxed) => {
@@ -273,7 +270,7 @@ fn stmt_children<'a>(s: &'a Stmt, out: &mut Vec<Node<'a>>) {
 
             for c in cases {
                 for v in &c.values {
-                    out.push(Node::Expr(v));
+                    out(Node::Expr(v));
                 }
 
                 stmts(&c.body, out);
@@ -287,7 +284,7 @@ fn stmt_children<'a>(s: &'a Stmt, out: &mut Vec<Node<'a>>) {
             } = &**boxed;
 
             e(cond);
-            out.push(Node::Stmt(body));
+            out(Node::Stmt(body));
         }
         S::For(f) => {
             match &f.over {
@@ -302,7 +299,7 @@ fn stmt_children<'a>(s: &'a Stmt, out: &mut Vec<Node<'a>>) {
                 e(x);
             }
 
-            out.push(Node::Stmt(&f.body));
+            out(Node::Stmt(&f.body));
         }
         S::Return {
             values, ..
@@ -320,7 +317,7 @@ fn stmt_children<'a>(s: &'a Stmt, out: &mut Vec<Node<'a>>) {
                 e(s);
             }
 
-            out.push(Node::Stmt(body));
+            out(Node::Stmt(body));
         }
         S::ScopeBind(bind) => e(&bind.scope),
         S::Using(boxed) => {
@@ -338,7 +335,7 @@ fn stmt_children<'a>(s: &'a Stmt, out: &mut Vec<Node<'a>>) {
             } = &**boxed;
 
             e(context);
-            out.push(Node::Stmt(body));
+            out(Node::Stmt(body));
         }
         S::StaticIf(boxed) => {
             let super::StaticIfStmt {
@@ -420,8 +417,8 @@ fn stmt_children<'a>(s: &'a Stmt, out: &mut Vec<Node<'a>>) {
     }
 }
 
-fn expr_children<'a>(x: &'a Expr, out: &mut Vec<Node<'a>>) {
-    let mut e = |x: &'a Expr| out.push(Node::Expr(x));
+fn expr_children<'a>(x: &'a Expr, out: &mut impl FnMut(Node<'a>)) {
+    let mut e = |x: &'a Expr| out(Node::Expr(x));
 
     match &x.kind {
         E::Binary(_, a, b)
@@ -547,7 +544,7 @@ fn expr_children<'a>(x: &'a Expr, out: &mut Vec<Node<'a>>) {
         },
         E::Code(body) => match &**body {
             CodeBody::Expr(x) => e(x),
-            CodeBody::Stmt(s) => out.push(Node::Stmt(s)),
+            CodeBody::Stmt(s) => out(Node::Stmt(s)),
             CodeBody::Block(b) => stmts(&b.stmts, out),
         },
         E::Insert(boxed) => {

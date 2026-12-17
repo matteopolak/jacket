@@ -613,4 +613,83 @@ mod tests {
             }
         }
     }
+
+    /// Any sequence of replacements of blocks, each block replaced again and again, maps every
+    /// offset as the texts themselves say: what lies between blocks moves by the growth in front
+    /// of it, and what lies in a block is in the segment of the block's latest replacement, at
+    /// the offset the document had when it was made, moved on by the edits in front since.
+    #[test]
+    fn replacements_in_any_order_map_like_the_final_text() {
+        const BLOCKS: usize = 5;
+        const GAP: usize = 4;
+        const FIRST: usize = 6;
+
+        // Where block `i` starts in a document whose blocks have these lengths.
+        fn doc_start(lengths: &[usize; BLOCKS], i: usize) -> usize {
+            GAP * (i + 1) + lengths[..i].iter().sum::<usize>()
+        }
+
+        for seed in 0..200u64 {
+            let mut state = seed.wrapping_mul(0x9e37_79b9_7f4a_7c15) | 1;
+            let mut next = |n: usize| {
+                state ^= state << 13;
+                state ^= state >> 7;
+                state ^= state << 17;
+                (state % n as u64) as usize
+            };
+            let mut lengths = [FIRST; BLOCKS];
+            // Per block: the segment of its latest replacement, and where the document had it.
+            let mut latest: [Option<(FileId, usize)>; BLOCKS] = [None; BLOCKS];
+            let mut map = DocMap::default();
+            let mut segments = 0;
+
+            for _ in 0..=next(12) {
+                let block = next(BLOCKS);
+                let begin = doc_start(&lengths, block);
+                let now = 2 + next(30);
+                let growth = now as isize - lengths[block] as isize;
+
+                segments += 1;
+                map.replace((begin, begin + now), growth, FileId(100 + segments));
+                lengths[block] = now;
+                latest[block] = Some((FileId(100 + segments), begin));
+
+                for i in 0..BLOCKS {
+                    let compile_gap = i * (GAP + FIRST);
+                    let compile_block = compile_gap + GAP;
+                    let doc = doc_start(&lengths, i);
+
+                    for k in 0..GAP {
+                        assert_eq!(
+                            map.to_doc(compile_gap + k, Bias::Outside),
+                            Some(doc - GAP + k),
+                            "seed {seed}: gap {i} offset {k}"
+                        );
+                    }
+
+                    for k in 1..lengths[i] - 1 {
+                        match latest[i] {
+                            Some((segment, made_at)) => {
+                                assert_eq!(
+                                    map.place(doc + k),
+                                    Place::Replaced(segment, made_at + k),
+                                    "seed {seed}: block {i} offset {k}"
+                                );
+                                assert_eq!(
+                                    map.segment_to_doc(segment, made_at + k),
+                                    Some(doc + k),
+                                    "seed {seed}: block {i} segment offset {k}"
+                                );
+                            }
+                            None => assert_eq!(
+                                map.place(doc + k),
+                                Place::Checked(compile_block + k),
+                                "seed {seed}: untouched block {i} offset {k}"
+                            ),
+                        }
+                    }
+                }
+            }
+        }
+    }
 }

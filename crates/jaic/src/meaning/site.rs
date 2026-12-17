@@ -5,7 +5,8 @@
 use std::cell::OnceCell;
 
 use crate::ast::walk::{Node, walk_node};
-use crate::ast::{Block, Decl, Expr, ExprKind as E, ProcHeader, Stmt, StmtKind as S};
+use crate::ast::{Block, Decl, DeclKind, Expr, ExprKind as E, ProcHeader, Stmt, StmtKind as S};
+use crate::fxhash::HashMap;
 use crate::ide::Found;
 use crate::intern::Sym;
 use crate::lexer::{Comment, CommentKind, P, Tok};
@@ -34,6 +35,10 @@ pub struct Site<'a> {
     /// Statements that are the whole body of a loop, an `if`, a `defer` or an `#if` arm,
     /// written without braces, sorted by start.
     bare_bodies: OnceCell<Vec<Span>>,
+    /// The indexes into `procs` of the procedures each name is declared as, made when a rule asks.
+    procs_by_name: OnceCell<HashMap<Sym, Vec<u32>>>,
+    /// Where each `#insert` is written (start, end), in order, made when a rule asks.
+    inserts: OnceCell<Vec<(u32, u32)>>,
 }
 
 /// A procedure literal with a body.
@@ -50,6 +55,17 @@ pub struct ProcSite<'a> {
     pub is_macro: bool,
     /// The compiler checked the whole body (in every instance).
     pub clean: bool,
+    /// The variables declared in the body itself (not in a nested procedure or a struct), found with the
+    /// procedures so that a rule does not walk the body again.
+    pub decls: Vec<DeclSite<'a>>,
+}
+
+/// A variable declaration in a procedure's body.
+pub struct DeclSite<'a> {
+    pub stmt: &'a Stmt,
+    pub decl: &'a Decl,
+    /// The innermost block statement the declaration is in, within the body.
+    pub block: Option<Span>,
 }
 
 impl ProcSite<'_> {
@@ -85,6 +101,8 @@ impl<'a> Site<'a> {
             imports: Vec::new(),
             code_operands: OnceCell::new(),
             bare_bodies: OnceCell::new(),
+            procs_by_name: OnceCell::new(),
+            inserts: OnceCell::new(),
         }
     }
 
@@ -295,16 +313,47 @@ impl<'a> Site<'a> {
             .is_some_and(|f| f.constant && !f.conflicting)
     }
 
-    /// An `#insert` directive is written within `start..end`. The tokens are in source order, so
-    /// only those in the range are looked at (a scan of the whole file per procedure or variable
-    /// made large files quadratic).
-    pub fn has_insert(&self, start: u32, end: u32) -> bool {
-        let first = self.tokens.partition_point(|t| t.span.start < start);
+    /// The procedures of the file that are declared as `name`, other than the one whose header is `except`.
+    pub fn procs_named(
+        &self,
+        name: Sym,
+        except: &ProcHeader,
+    ) -> impl Iterator<Item = &ProcSite<'a>> {
+        let index = self.procs_by_name.get_or_init(|| {
+            let mut index: HashMap<Sym, Vec<u32>> = HashMap::default();
 
-        self.tokens[first..]
-            .iter()
-            .take_while(|t| t.span.end <= end)
-            .any(|t| t.tok.directive() == Some(crate::lexicon::directive::INSERT))
+            for (i, p) in self.procs.iter().enumerate() {
+                if let Some(n) = p.decl.and_then(|d| d.names.first()) {
+                    index.entry(n.name).or_default().push(i as u32);
+                }
+            }
+
+            index
+        });
+
+        index
+            .get(&name)
+            .into_iter()
+            .flatten()
+            .map(|&i| &self.procs[i as usize])
+            .filter(move |q| !std::ptr::eq(q.header, except))
+    }
+
+    /// An `#insert` directive is written within `start..end`. The tokens are in source order, so
+    /// only those in the range are looked at (the places of the directives are found once for the file, so asking for
+    /// each procedure or variable is a search, not a scan of the block).
+    pub fn has_insert(&self, start: u32, end: u32) -> bool {
+        let inserts = self.inserts.get_or_init(|| {
+            self.tokens
+                .iter()
+                .filter(|t| t.tok.directive() == Some(crate::lexicon::directive::INSERT))
+                .map(|t| (t.span.start, t.span.end))
+                .collect()
+        });
+        let first = inserts.partition_point(|&(at, _)| at < start);
+
+        crate::stats::INSERT_PROBES.bump();
+        inserts.get(first).is_some_and(|&(_, to)| to <= end)
     }
 
     /// A `$` or `$$` token is written within `span` (a polymorphic declaration).
@@ -635,7 +684,7 @@ fn collect_code_operands(stmts: &[Stmt], out: &mut Vec<Span>) {
 /// structs, `#if` branches, `#run` blocks).
 fn collect_procs<'a>(
     list: &'a [Stmt],
-    decl: Option<&'a Decl>,
+    owner: Option<usize>,
     poly: bool,
     is_macro: bool,
     compiler: &Compiler,
@@ -644,33 +693,43 @@ fn collect_procs<'a>(
     for s in list {
         let decl = match &s.kind {
             S::Decl(d) => Some(&**d),
-            _ => decl.filter(|_| false),
+            _ => None,
         };
-        let mut stack = Vec::new();
 
-        find_procs(
-            Node::Stmt(s),
-            decl,
-            poly,
-            is_macro,
-            compiler,
-            out,
-            &mut stack,
-        );
+        find_procs(Node::Stmt(s), owner, decl, poly, is_macro, compiler, out);
     }
 }
 
 fn find_procs<'a>(
     node: Node<'a>,
+    owner: Option<usize>,
     decl: Option<&'a Decl>,
     poly: bool,
     is_macro: bool,
     compiler: &Compiler,
     out: &mut Vec<ProcSite<'a>>,
-    stack: &mut Vec<Node<'a>>,
 ) {
-    walk_node(node, stack, &mut |n, _| {
+    walk_node(node, &mut Vec::new(), &mut |n, chain| {
         let Some(x) = n.expr() else {
+            if let (Some(owner), Some(s)) = (owner, n.stmt())
+                && let S::Decl(d) = &s.kind
+                && d.kind == DeclKind::Var
+                && !d.backtick
+                && !d.using
+                && d.notes.is_empty()
+            {
+                let block = chain.iter().rev().find_map(|a| match a {
+                    Node::Stmt(st) if matches!(st.kind, S::Block(_)) => Some(st.span),
+                    _ => None,
+                });
+
+                out[owner].decls.push(DeclSite {
+                    stmt: s,
+                    decl: d,
+                    block,
+                });
+            }
+
             return true;
         };
 
@@ -694,8 +753,9 @@ fn find_procs<'a>(
                         } else {
                             compiler.marked_body_is_clean(body.span)
                         },
+                        decls: Vec::new(),
                     });
-                    collect_procs(&body.stmts, None, p, m, compiler, out);
+                    collect_procs(&body.stmts, Some(out.len() - 1), p, m, compiler, out);
                 }
 
                 false

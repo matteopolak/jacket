@@ -373,7 +373,7 @@ fn display_name(frame: &TrapFrame) -> String {
     match frame.origin {
         ir::FuncOrigin::Run => return "the `#run` code".to_string(),
         ir::FuncOrigin::ConstInit => return "a constant's compile-time initializer".to_string(),
-        ir::FuncOrigin::Procedure => {}
+        ir::FuncOrigin::Procedure | ir::FuncOrigin::Modify => {}
     }
 
     // A polymorphic instance is `name#N`; the user knows it as `name`.

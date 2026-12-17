@@ -2,6 +2,7 @@
 use super::{
     Effect, Event, HashMap, HashSet, Kind, Path, Procs, Resolver, Root, Span, Step, value,
 };
+use crate::rules::lifetime_summary::Seen;
 
 impl Resolver<'_> {
     pub(in crate::rules) fn temporary_writes(
@@ -164,7 +165,7 @@ impl Resolver<'_> {
                 let p = self.places.place(*place, *ty);
 
                 Some((
-                    self.location(p, all, &mut HashSet::default(), 0)?,
+                    self.location(p, all, &mut Seen::default(), 0)?,
                     *value,
                     *ty,
                     *span,
@@ -181,7 +182,7 @@ impl Resolver<'_> {
                 let source = args.iter().find(|a| a.formal == 1)?;
 
                 Some((
-                    self.argument_trace(array, all, &mut HashSet::default(), 0)?
+                    self.argument_trace(array, all, &mut Seen::default(), 0)?
                         .append(&[Step::Storage])?,
                     value(source)?,
                     source.ty,
@@ -272,7 +273,7 @@ impl Resolver<'_> {
                     .types
                     .pointee(arg.ty)
                     .filter(|ty| *ty == jaic::types::TypeId::VOID)
-                    .and_then(|_| self.stored_address(value(arg)?, &mut HashSet::default()))
+                    .and_then(|_| self.stored_address(value(arg)?, &mut Seen::default()))
                     .or_else(|| self.object(arg))?;
 
                 self.materialize(&Path {

@@ -346,3 +346,112 @@ fn renaming_a_global_reaches_the_using_line_that_borrows_its_members() {
     lines.sort_unstable();
     assert_eq!(lines, [4, 5, 9], "{edits:?}");
 }
+
+/// A member added to the context renames, and the new name renames again. A program that never
+/// asks for the context left the member without a declaration to rename, and whether it asked
+/// depended on what the process's caches held (found by the `lsp_workspace` fuzzer).
+#[test]
+fn a_context_member_renames_and_renames_back() {
+    let program = "Backend_State :: struct {\n    frames: int;\n}\n\n#add_context backend_state: *Backend_State;\n";
+    let mut s = open(program);
+    let at = at_nth(program, "backend_state", 0, 0);
+
+    assert!(s.prepare_rename(&uri(), at).unwrap().is_some());
+    let edits = s
+        .rename(&uri(), at, "renamed")
+        .unwrap()
+        .expect("rename")
+        .remove(0)
+        .1;
+    let changes: Vec<_> = edits
+        .iter()
+        .rev()
+        .map(|e| jai_language_server::TextChange {
+            range: Some(e.range),
+            range_length: None,
+            text: e.new_text.clone(),
+        })
+        .collect();
+
+    s.change(&uri(), 2, &changes).unwrap();
+    let text = s.document_text(&uri()).unwrap().to_string();
+    let now = at_nth(&text, "renamed", 0, 0);
+
+    assert!(
+        s.prepare_rename(&uri(), now).unwrap().is_some(),
+        "the renamed member cannot be renamed again"
+    );
+}
+
+/// A polymorphic procedure renamed and the edits applied as one new text answers as a session
+/// that opened the new text does (found by the `lsp_workspace` fuzzer,
+/// `fuzz/regressions/lsp_workspace/rename-bare-poly-struct-parameter`).
+#[test]
+fn a_polymorphic_procedure_renamed_in_place_answers_like_a_fresh_session() {
+    std::thread::Builder::new()
+        .stack_size(1 << 28)
+        .spawn(|| {
+            let before = std::fs::read_to_string(test_support::repo::path(
+                "fuzz/regressions/lsp_workspace/rename-bare-poly-struct-parameter",
+            ))
+            .unwrap();
+            let mut s = open(&before);
+            let _ = s.diagnostics(&uri());
+            let at = at_nth(&before, "step", 0, 0);
+            let edits = s
+                .rename(&uri(), at, "fzrn_0")
+                .unwrap()
+                .expect("rename")
+                .remove(0)
+                .1;
+            let mut after = before.clone();
+
+            for e in edits.iter().rev() {
+                let start = byte_of(&after, e.range.start);
+                let end = byte_of(&after, e.range.end);
+
+                after.replace_range(start..end, &e.new_text);
+            }
+
+            s.change(
+                &uri(),
+                2,
+                &[jai_language_server::TextChange {
+                    range: None,
+                    range_length: None,
+                    text: after.clone(),
+                }],
+            )
+            .unwrap();
+
+            assert_eq!(
+                s.diagnostics(&uri()).unwrap(),
+                open(&after).diagnostics(&uri()).unwrap()
+            );
+        })
+        .unwrap()
+        .join()
+        .unwrap();
+}
+
+/// The byte of `text` at `position`.
+fn byte_of(text: &str, position: jai_language_server::Position) -> usize {
+    let mut start = 0;
+
+    for _ in 0..position.line {
+        start += text[start..].find('\n').map_or(0, |n| n + 1);
+    }
+
+    let line = &text[start..];
+    let mut units = 0;
+
+    for (byte, ch) in line.char_indices() {
+        if units >= position.character {
+            return start + byte;
+        }
+
+        units += ch.len_utf16() as u32;
+    }
+
+    start + line.len()
+}

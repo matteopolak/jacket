@@ -438,6 +438,26 @@ impl Builder<'_> {
                         }
                     }
                     Inst::Intrinsic(call)
+                        if matches!(call.op, ir::Intrinsic::WideInt(op, _) if super::super::wide_int_is_fast(op))
+                            && call.args.len() <= 3
+                            && call.results.len() <= 1 =>
+                    {
+                        let ir::Intrinsic::WideInt(op, signed) = call.op else {
+                            unreachable!("matched above");
+                        };
+                        let at = self.pool.len() as u32;
+
+                        self.pool.extend(call.args.iter().map(|v| v.0));
+                        self.pool.extend(call.results.iter().map(|v| v.0));
+                        Op::WideInt {
+                            op,
+                            signed,
+                            has_result: !call.results.is_empty(),
+                            nargs: call.args.len() as u8,
+                            at,
+                        }
+                    }
+                    Inst::Intrinsic(call)
                         if call.op == ir::Intrinsic::Memcpy
                             && call.args.len() == 3
                             && call.results.is_empty() =>

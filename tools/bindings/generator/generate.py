@@ -120,8 +120,10 @@ SYSWM_MACOS_ARGUMENTS = [macos_target(), '-DSDL_VIDEO_DRIVER_COCOA']
 # The POSIX declarations are written as parts (the `POSIX_PARTS` groups of generate.jai), each a module of its own below
 # `internal/bindings/posix`, per system: `<part>/declarations/<system>-<cpu>.jai` with the parts it names imported, and
 # `<part>/declarations/<system>.jai`, which loads the file of the target. `PARALLEL` generator runs go side by side.
-PARTED = {'POSIX_macos': 'macos', 'POSIX_linux': 'linux', 'POSIX_android': 'android'}
+PARTED = {'POSIX_macos': 'macos', 'POSIX_linux': 'linux', 'POSIX_android': 'android', 'Windows': 'windows'}
 PARTS_FOLDER = 'internal/bindings/posix'
+# `Windows` is written as parts too, below its own folder and imported under names of its own.
+PART_FOLDERS = {'Windows': ('internal/bindings/windows-api', 'Windows_Api')}
 PARALLEL = 3
 
 # The condition that selects a CPU's file: the compiler constant that tells it apart.
@@ -680,7 +682,7 @@ def generate(module, jaic, jaifmt, scratch, system, clang_arguments, aftermath, 
         if wrappers is not None and not group:
             wrappers.append(wrapper_file.read_text())
         text = raw.read_text()
-        if not raw_only:
+        if not raw_only and module not in PARTED:
             text = notes.add(text, notes.NOTES.get(module, {}))
         if module == 'dxc_compiler':
             header_text = (Path(folders[0].split('=', 1)[1]) / 'include/dxc/dxcapi.h').read_text()
@@ -703,6 +705,8 @@ def generate(module, jaic, jaifmt, scratch, system, clang_arguments, aftermath, 
             texts[group] = text
     if raw_only:
         return texts['']
+    if module in PARTED and not raw_only:
+        texts = notes.add_to_parts(texts, notes.NOTES.get(module, {}))
     for group, text in texts.items():
         texts[group] = subprocess.run([str(jaifmt), '--stdin', '--config', str(ROOT / 'jacket.toml')],
                                       input=text, capture_output=True, text=True, check=True).stdout
@@ -736,10 +740,15 @@ def math_names():
     return names
 
 
-def written_by_hand(parts):
+def parts_folder(module):
+    """The folder below `stdlib` that holds the parts of `module` and the name its parts are imported under."""
+    return PART_FOLDERS.get(module, (PARTS_FOLDER, 'Posix'))
+
+
+def written_by_hand(parts, module):
     """The text of the files beside the generated ones of each of `parts` (`extras.jai`, `stat.jai`): what a part
     declares by hand."""
-    folder = ROOT / 'stdlib' / PARTS_FOLDER
+    folder = ROOT / 'stdlib' / parts_folder(module)[0]
     return {part: ''.join(file.read_text() for file in sorted((folder / part).glob('*.jai')) if file.name != 'module.jai')
             for part in parts}
 
@@ -964,7 +973,7 @@ def main():
                             print('removed ' + str(out.relative_to(ROOT)))
 
             if module in PARTED:
-                folder = PARTS_FOLDER
+                folder, namespace = parts_folder(module)
             # The readings that are written as one file once they are all made.
             produced = {}
             folded = module in CPU_MERGED or module in OS_MERGED
@@ -990,11 +999,15 @@ def main():
                     # Each part keeps from the module's preamble what it uses.
                     used = {part: part_imports.drop_unused_import(part_imports.drop_unused_private(content), 'Math', math)
                             for part, content in parts.items() if not part_imports.is_empty(content)}
-                    present = part_imports.separate_enum_names(used)
-                    imports = part_imports.dependencies(present, written_by_hand(present))
+                    present = part_imports.follow_interfaces(used)
+                    if module == 'Windows':
+                        present = part_imports.hoist_shared_enums(present, 'enums')
+                        present = {part: content for part, content in present.items() if not part_imports.is_empty(content)}
+                    present = part_imports.separate_enum_names(present)
+                    imports = part_imports.dependencies(present, written_by_hand(present, module))
                     files = {f'{part}/declarations/{target}': subprocess.run(
                                  [str(jaifmt), '--stdin', '--config', str(ROOT / 'jacket.toml')],
-                                 input=part_imports.add_imports(content, imports[part]), capture_output=True,
+                                 input=part_imports.add_imports(content, imports[part], folder, namespace), capture_output=True,
                                  text=True, check=True).stdout
                              for part, content in present.items()}
                     for part in present:

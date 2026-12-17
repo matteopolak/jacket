@@ -1,6 +1,7 @@
 //! Compiles one program a number of times, from source or from the units a process keeps in
 //! memory, so a counter run once and twice shows what one more compile costs:
-//! `unit_memory_bench <source|memory> <times> <stdlib> <program>`.
+//! `unit_memory_bench <source|memory|units> <times> <stdlib> <program>`. `units` keeps the
+//! units but not the lowered bodies.
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::AtomicU64;
@@ -55,6 +56,10 @@ fn compile(fs: &Arc<Epoch>, cache: Option<&Arc<UnitCache>>, stdlib: &Path, progr
     }
 
     eprintln!("units: {:?}", compiler.unit_uses);
+
+    // As `jaic` does at exit: a process that ends next does not free the syntax trees piece by
+    // piece, which would be counted into every compile measured here.
+    std::mem::forget(compiler);
 }
 
 fn main() {
@@ -68,10 +73,16 @@ fn main() {
     let (stdlib, program) = (PathBuf::from(&args[3]), PathBuf::from(&args[4]));
     let times: usize = args[2].parse().unwrap();
     let fs = Arc::new(Epoch(AtomicU64::new(1)));
-    let cache = (args[1] == "memory").then(|| Arc::new(UnitCache::default()));
+    let cache = (args[1] != "source").then(|| Arc::new(UnitCache::default()));
 
     // The first compile of the memory runs fills the cache; the rest are what is measured.
     for _ in 0..times {
         compile(&fs, cache.as_ref(), &stdlib, &program);
+
+        if args[1] == "units"
+            && let Some(cache) = &cache
+        {
+            cache.forget_bodies();
+        }
     }
 }

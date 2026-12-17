@@ -273,6 +273,22 @@ pub(super) fn visit(op: &mut Op, pool: &mut [u32], f: &mut impl FnMut(Use, &mut 
                 f(Write, r);
             }
         }
+        Op::WideInt {
+            has_result,
+            nargs,
+            at,
+            ..
+        } => {
+            let (at, nargs) = (*at as usize, *nargs as usize);
+
+            for r in &mut pool[at..at + nargs] {
+                f(Read, r);
+            }
+
+            if *has_result {
+                f(Write, &mut pool[at + nargs]);
+            }
+        }
         Op::BoundsCheck {
             index,
             count,

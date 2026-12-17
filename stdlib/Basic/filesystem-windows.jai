@@ -71,5 +71,5 @@ sleep_milliseconds :: (milliseconds: s32) {
 }
 
 #scope_file
-Windows_Api :: #import "internal/bindings/windows-api";
+Windows_Api :: #import "internal/bindings/windows-api/kernel";
 Text :: #import "internal/files/windows-text";

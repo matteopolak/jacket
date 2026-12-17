@@ -47,3 +47,7 @@ path = "tests/lint_each.rs"
 [[test]]
 name = "lifetime_allocations"
 path = "tests/lifetime_allocations.rs"
+
+[[example]]
+name = "lifetime_counts"
+required-features = ["cli"]

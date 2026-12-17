@@ -3,6 +3,7 @@ use super::{
     Cx, EffectKind, Event, HashSet, LifetimeBody, LifetimeOperand, Places, Prepared, Resolver,
     Root, Summaries,
 };
+use crate::rules::lifetime_summary::Seen;
 
 pub(super) fn exposed(
     cx: &Cx,
@@ -141,7 +142,7 @@ pub(super) fn exposed(
             let mut origins = Vec::new();
 
             origins.extend(resolver.object(arg));
-            origins.extend(resolver.stored_address(v, &mut HashSet::default()));
+            origins.extend(resolver.stored_address(v, &mut Seen::default()));
 
             for p in origins {
                 let p = places.import(&resolver.places, p);

@@ -209,7 +209,7 @@ Seeds are the repository's own sources: `tests/lsp/incremental/` for the fixed t
 
 A failure prints the first difference (document, kind, both answers), the edit script shortened by delta debugging (every `Op::Change`, `Op::Replace`, `Op::Settings` and each `Op::Observe` that asked the edited server its questions), and the command that replays the seed. Replay a shortened script by pasting it into a test that calls `checker::replay` (see `breaking_a_loaded_declarations_header_updates_its_uses` in `tests/incremental_fresh.rs`); a bug that is not fixed yet is saved there as an `#[ignore = "reason"]` test.
 
-`incremental_memory` is a test binary of its own that counts every allocation (`jaic::memory_limit::CountingAllocator`). It runs twelve rounds of a token edit and quick fixes, each with an editor's requests and an exact undo, and requires that the bytes held after the last round stay within half a percent of those after the second. A server that logged every compile's file list used to grow by about 45 KB a round here.
+`incremental_memory` is a test binary of its own that counts every allocation (`jaic::memory_limit::CountingAllocator`). It runs twelve rounds of a token edit and quick fixes, each with an editor's requests and an exact undo, and requires that the bytes held after the last round stay within 128 KiB of those after the second. A server that logged every compile's file list grew by about 45 KB a round here, and one that kept the hash of every text it had been sent for a long time by about 5 KB.
 
 The libFuzzer target `lsp_incremental` takes the document as the first part of its input and the scenario choices as the rest; a saved crash goes in a folder named for the target under `fuzz/regressions/`.
 

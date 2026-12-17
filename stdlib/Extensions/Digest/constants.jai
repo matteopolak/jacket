@@ -58,20 +58,28 @@ first_primes :: () -> [80] s64 {
 // 256-bit unsigned integers as eight 32-bit limbs, lowest first; enough for the cube of a 67-bit root.
 Big :: [8] u32;
 
-big_multiply :: (a: Big, b: Big) -> Big {
+// The product, without what does not fit in eight limbs. Only the lowest `a_length` limbs of `a` and `b_length` of `b` are
+// multiplied: the numbers here have three to six that are not zero.
+big_multiply :: (a: Big, a_length: int, b: Big, b_length: int) -> Big {
     result: Big;
+    i := 0;
 
-    for i: 0..7 {
+    while i < a_length {
         carry: u64;
         j := 0;
 
-        while i + j < 8 {
+        while j < b_length && i + j < 8 {
             value := cast(u64) result[i + j] + cast(u64) a[i] * cast(u64) b[j] + carry;
 
             result[i + j] = cast,trunc(u32) value;
             carry = value >> 32;
             j += 1;
         }
+
+        // Nothing has reached the limb above the row yet.
+        if i + b_length < 8 result[i + b_length] = cast,trunc(u32) carry;
+
+        i += 1;
     }
 
     return result;
@@ -103,8 +111,13 @@ root_fraction :: (prime: s64, degree: int) -> u64 {
         root[bit / 32] |= cast(u32) 1 << (bit % 32);
 
         power := root;
+        length := 3;
 
-        for 2..degree power = big_multiply(power, root);
+        // The root has three limbs, so each factor adds three to the power's.
+        for 2..degree {
+            power = big_multiply(power, length, root, 3);
+            length += 3;
+        }
 
         if big_greater(power, limit) root[bit / 32] &= ~(cast(u32) 1 << (bit % 32));
 

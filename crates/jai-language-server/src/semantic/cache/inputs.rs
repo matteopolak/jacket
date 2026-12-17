@@ -54,16 +54,23 @@ pub(super) fn unaffected(
 /// again is not read through again. Each entry holds its text, so its address is not reused
 /// by another text as long as it is kept.
 #[derive(Default)]
-pub(super) struct TextHashes(jaic::fxhash::HashMap<usize, (Arc<[u8]>, u64)>);
+pub(super) struct TextHashes {
+    texts: jaic::fxhash::HashMap<usize, (Arc<[u8]>, u64)>,
+    /// The bytes of the texts held.
+    bytes: usize,
+}
 
 impl TextHashes {
+    /// Most bytes of text kept: each edit of a large file gives another text, so a count alone
+    /// would hold hundreds of copies of it.
+    const BYTES: usize = 8 << 20;
     /// Most texts kept.
-    const LIMIT: usize = 256;
+    const LIMIT: usize = 32;
 
     fn of(&mut self, text: &Arc<[u8]>) -> u64 {
         let at = Arc::as_ptr(text).cast::<u8>() as usize;
 
-        if let Some((_, hash)) = self.0.get(&at) {
+        if let Some((_, hash)) = self.texts.get(&at) {
             return *hash;
         }
 
@@ -76,14 +83,21 @@ impl TextHashes {
     /// Records that `text` hashes to `hash` (`semantic::text_hash`), as an open document's
     /// text does by its key from the moment it arrives.
     pub(super) fn note(&mut self, text: &Arc<[u8]>, hash: u64) {
-        if self.0.len() >= Self::LIMIT {
-            self.0.clear();
+        if self.texts.len() >= Self::LIMIT || self.bytes + text.len() > Self::BYTES {
+            self.texts.clear();
+            self.bytes = 0;
         }
 
-        self.0.insert(
-            Arc::as_ptr(text).cast::<u8>() as usize,
-            (Arc::clone(text), hash),
-        );
+        if self
+            .texts
+            .insert(
+                Arc::as_ptr(text).cast::<u8>() as usize,
+                (Arc::clone(text), hash),
+            )
+            .is_none()
+        {
+            self.bytes += text.len();
+        }
     }
 }
 

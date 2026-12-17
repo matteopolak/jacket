@@ -516,11 +516,6 @@ fn portability(settings: &jacket_config::Portability) -> Result<Portability, Str
     Ok(out)
 }
 
-/// The names a level can be set for: rules, categories, compiler warnings and `compiler`.
-pub fn rule_names() -> impl Iterator<Item = &'static str> {
-    jaic::lints::names()
-}
-
 /// The compiler's warnings, which settings and flags name as they name rules. The linter's own
 /// diagnostics (`lint-incomplete`) are not among them.
 pub fn compiler_warnings() -> impl Iterator<Item = Code> {

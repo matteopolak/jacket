@@ -3,7 +3,7 @@
 //! `cargo run --release -p jailint --example lifetime_counts -- [--strict] ROOT...` prints the
 //! findings of the rules that read lifetime CFGs, one sorted line each, on stdout, and the
 //! allocations the lifetime rules requested on stderr (and those of the whole run, which is
-//! mostly compiling). `--off` runs with those rules off: the instructions of a run (`time -l`
+//! mostly compiling). `--jobs=N` lints on N threads (allocation counts are exact only with one). `--off` runs with those rules off: the instructions of a run (`time -l`
 //! on macOS, `perf stat` on Linux) minus those of the same run with `--off` are the rules' cost.
 //! Diff the stdout of two builds to show that a change leaves the findings alone.
 #![forbid(unsafe_code)]
@@ -13,8 +13,8 @@ use jailint::config::{Config, Level};
 use jailint::driver::{Options, run};
 
 #[global_allocator]
-static ALLOCATOR: jaic::memory_limit::CountingAllocator =
-    jaic::memory_limit::CountingAllocator(std::alloc::System);
+static ALLOCATOR: jaic::memory_limit::CountingAllocator<mimalloc::MiMalloc> =
+    jaic::memory_limit::CountingAllocator(mimalloc::MiMalloc);
 
 /// The rules that read lifetime CFGs.
 const LIFETIME_RULES: &[&str] = &[
@@ -30,11 +30,16 @@ const LIFETIME_RULES: &[&str] = &[
 fn main() {
     let mut strict = false;
     let mut off = false;
+    let mut workers = 1;
     let paths: Vec<PathBuf> = std::env::args_os()
         .skip(1)
         .filter_map(|arg| match arg.to_str() {
             Some("--strict") => {
                 strict = true;
+                None
+            }
+            Some(jobs) if jobs.starts_with("--jobs=") => {
+                workers = jobs["--jobs=".len()..].parse().expect("--jobs=N");
                 None
             }
             Some("--off") => {
@@ -84,7 +89,7 @@ fn main() {
         import_dirs: Vec::new(),
         stdlib: jaic::default_stdlib_dir(),
         config,
-        jobs: 1,
+        jobs: workers,
         verbose: false,
         add_sources: Vec::new(),
         library: false,

@@ -314,3 +314,118 @@ fn profile_runs_summarizes_the_standard_librarys_runs() {
         "{stderr}"
     );
 }
+
+/// The tables the digest and deflate modules compute at compile time cost a bounded number of interpreter
+/// instructions: a program that hashes and compresses once took 30.2 million (the SHA-2 constants by big-number
+/// multiplication of every limb, the distance symbols by every distance), 14.0 million now.
+#[test]
+fn the_compile_time_tables_of_digest_and_deflate_run_within_budget() {
+    let dir = TempDir::new("cli-profile-tables");
+    let source = dir.join("tables.jai");
+
+    std::fs::write(
+        &source,
+        r#"#import "Basic";
+#import "Extensions/Digest";
+#import "Extensions/Deflate";
+
+main :: () {
+    text := "hello hello hello hello";
+    a := digest(.SHA512, text);
+    b := digest(.SHA384, text);
+    c := digest(.SHA256, text);
+    d := digest(.SHA224, text);
+    packed := deflate(xx text);
+
+    print("% % % % %\n", a.bytes[0], b.bytes[0], c.bytes[0], d.bytes[0], packed.count);
+}
+"#,
+    )
+    .unwrap();
+
+    let output = Command::new(JAIC)
+        .args([source.to_str().unwrap(), "-check", "-profile", "-no_color"])
+        .env(
+            "JAIC_STDLIB",
+            concat!(env!("CARGO_MANIFEST_DIR"), "/../../stdlib"),
+        )
+        .output()
+        .unwrap();
+    let stderr = String::from_utf8_lossy(&output.stderr);
+
+    assert!(output.status.success(), "{stderr}");
+
+    let instructions: u64 = stderr
+        .lines()
+        .find_map(|line| line.strip_prefix("interpreter profile: "))
+        .and_then(|rest| rest.split_whitespace().next())
+        .and_then(|count| count.parse().ok())
+        .unwrap_or_else(|| panic!("no interpreter profile in {stderr}"));
+
+    println!("{instructions} interpreter instructions");
+    assert!(
+        instructions < 20_000_000,
+        "{instructions} interpreter instructions"
+    );
+}
+
+/// `s128` and `u128` operations run as ops of their own that read and write the two words in place, not through
+/// the generic path that fetched each number into a list and returned another.
+#[test]
+fn wide_integer_operations_run_as_ops_of_their_own() {
+    let dir = TempDir::new("cli-profile-wide-integers");
+    let source = dir.join("wide.jai");
+
+    std::fs::write(
+        &source,
+        r#"#import "Basic";
+
+main :: () {
+    total: u128;
+    x: u128 = 0x1234_5678_9abc_def0_1234_5678_9abc_def1;
+
+    for 1..200 {
+        total += x * (cast(u128) it) + (x >> 7);
+        if total < x total += 1;
+    }
+
+    print("%\n", cast,trunc(u64) total);
+}
+"#,
+    )
+    .unwrap();
+
+    let output = Command::new(JAIC)
+        .args([
+            "-interp",
+            source.to_str().unwrap(),
+            "-profile_ops",
+            "-no_color",
+        ])
+        .env(
+            "JAIC_STDLIB",
+            concat!(env!("CARGO_MANIFEST_DIR"), "/../../stdlib"),
+        )
+        .output()
+        .unwrap();
+    let stderr = String::from_utf8_lossy(&output.stderr);
+
+    assert!(output.status.success(), "{stderr}");
+
+    let kinds = stderr
+        .lines()
+        .find(|line| line.contains("interpreter ops by kind:"))
+        .unwrap_or_else(|| panic!("no op kinds in {stderr}"));
+
+
+    // What stays on the generic path is the `print` at the end, not the loop's 128-bit operations.
+    let share = |name: &str| -> f64 {
+        let word = format!(" {name} ");
+
+        kinds.split_once(&word).map_or(0.0, |(_, rest)| {
+            rest.split('%').next().unwrap().parse().unwrap()
+        })
+    };
+
+    assert!(share("WideInt") > 10.0 && share("Ir") < 1.0, "{kinds}");
+}

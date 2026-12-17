@@ -44,18 +44,6 @@ GUID_DEVINTERFACE_HID :: GUID.{ 0x4d1e55b2, 0xf16f, 0x11cf, .[0x88, 0xcb, 0x00, 
 // The identifier of an Xbox controller's device interface, as the controller's driver publishes it.
 XBOX_GUID :: GUID.{ 0xec87f1e3, 0xc13b, 0x4100, .[0xb5, 0xf7, 0x8b, 0x84, 0xd5, 0x42, 0x60, 0xcb] };
 
-// guiddef.h: two GUIDs are equal when all 16 bytes are, as its C++ `operator==` compares them. A pointer to a GUID, such
-// as an event's provider id, compares with a GUID value too.
-operator == :: inline (a: GUID, b: GUID) -> bool {
-    if a.Data1 != b.Data1 || a.Data2 != b.Data2 || a.Data3 != b.Data3 return false;
-    for a.Data4 if it != b.Data4[it_index] return false;
-    return true;
-}
-
-operator == :: inline (a: *GUID, b: GUID) -> bool #symmetric {
-    return a.* == b;
-}
-
 // The GUID that `text` spells in registry form, `XXXXXXXX-XXXX-XXXX-XXXX-XXXXXXXXXXXX` in hex digits of either case,
 // with or without the surrounding braces. The second result is false, and the GUID zero, when the text is not one.
 //
@@ -105,34 +93,6 @@ FAILED :: inline (hr: HRESULT) -> bool {
 
 SUCCEEDED :: inline (hr: HRESULT) -> bool {
     return hr >= 0;
-}
-
-// The COM base interface: its table is `vtable` and its slots are `#cpp_method`s. The layout is the one
-// of the header's `IUnknown`.
-IUnknown :: struct {
-    vtable: *IUnknown_VTable;
-}
-
-IUnknown_VTable :: struct {
-    QueryInterface: (this: *IUnknown, riid: *IID, ppvObject: **void) -> HRESULT #cpp_method;
-    AddRef: (this: *IUnknown) -> u32 #cpp_method;
-    Release: (this: *IUnknown) -> u32 #cpp_method;
-}
-
-vtable :: (obj: *IUnknown) -> *IUnknown_VTable {
-    return obj.vtable;
-}
-
-IUnknown_QueryInterface :: inline (this: *IUnknown, riid: *IID, ppvObject: **void) -> HRESULT {
-    return this.vtable.QueryInterface(this, riid, ppvObject);
-}
-
-IUnknown_AddRef :: inline (this: *IUnknown) -> u32 {
-    return this.vtable.AddRef(this);
-}
-
-IUnknown_Release :: inline (this: *IUnknown) -> u32 {
-    return this.vtable.Release(this);
 }
 
 // The flags the MSVC scalar deleting destructor takes: whether it frees the object, and whether the

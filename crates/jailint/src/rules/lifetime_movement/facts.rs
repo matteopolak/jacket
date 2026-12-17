@@ -10,6 +10,7 @@ use jaic::types::{ArrayKind, TypeId, TypeKind};
 
 use super::Selector;
 use crate::rules::lifetime_places::{Places, Projection};
+use crate::rules::lifetime_summary::Seen;
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub(in crate::rules) struct Site {
@@ -270,7 +271,7 @@ impl<'a> Facts<'a> {
         Some(*value)
     }
 
-    fn number(&self, value: Val, at: Site, seen: &mut HashSet<Val>) -> Number {
+    fn number(&self, value: Val, at: Site, seen: &mut Seen) -> Number {
         if let Some(&cached) = self.numeric_cache.borrow().get(&(value, at)) {
             return cached;
         }
@@ -333,13 +334,13 @@ impl<'a> Facts<'a> {
             _ => Number::Unknown,
         };
 
-        seen.remove(&value);
+        seen.remove(value);
         self.numeric_cache.borrow_mut().insert((value, at), result);
         result
     }
 
     pub(crate) fn selector(&self, value: Val, region: Option<usize>, at: Site) -> Selector {
-        match self.number(value, at, &mut HashSet::default()) {
+        match self.number(value, at, &mut Seen::default()) {
             Number::Constant(n) => Selector::Constant(n),
             Number::Formal(n) => Selector::Formal(n),
             Number::Token(v) => Selector::Local(v),
@@ -369,10 +370,10 @@ impl<'a> Facts<'a> {
     }
 
     pub(crate) fn position(&self, value: Val, _at: Site) -> Option<Position> {
-        self.position_inner(value, &mut HashSet::default())
+        self.position_inner(value, &mut Seen::default())
     }
 
-    fn position_inner(&self, value: Val, seen: &mut HashSet<Val>) -> Option<Position> {
+    fn position_inner(&self, value: Val, seen: &mut Seen) -> Option<Position> {
         if seen.len() >= 24 || !seen.insert(value) {
             return None;
         }
@@ -415,7 +416,7 @@ impl<'a> Facts<'a> {
             _ => None,
         };
 
-        seen.remove(&value);
+        seen.remove(value);
         result
     }
 

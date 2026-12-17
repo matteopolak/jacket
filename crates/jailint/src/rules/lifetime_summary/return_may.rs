@@ -1,8 +1,9 @@
 //! Mixed return origins remain may contracts, so callers retain the temporary risk.
 use super::{
-    Def, Event, HashMap, HashSet, LifetimeArgument, Path, Procs, Projection, Resolver, Root, Step,
-    Summary, TypeId, Val,
+    Def, Event, HashMap, LifetimeArgument, Path, Procs, Projection, Resolver, Root, Step, Summary,
+    TypeId, Val,
 };
+use crate::rules::lifetime_summary::Seen;
 
 /// How many field queries were worked out rather than answered from what was known (the
 /// statistics `JAILINT_LIFETIME_STATS` asks for).
@@ -185,7 +186,7 @@ impl Resolver<'_> {
         }
 
         if self
-            .substitute(path, args, all, &mut HashSet::default(), depth + 1)
+            .substitute(path, args, all, &mut Seen::default(), depth + 1)
             .is_some_and(|p| p.root == Root::Temporary)
         {
             return true;

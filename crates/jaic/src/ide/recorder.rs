@@ -82,6 +82,14 @@ pub(crate) trait Recorder {
     /// An error checking went on past, so the editor still shows it.
     fn error(&mut self, error: &crate::diagnostics::Diagnostic);
 
+    /// The declaration `id` failed to resolve with `error`: the error is the declaration's, and
+    /// stays when a body that asked for it is replaced.
+    fn entity_failed(
+        &mut self,
+        id: crate::sema::scope::EntityId,
+        error: &crate::diagnostics::Diagnostic,
+    );
+
     /// Compile-time code at `span` was refused because the workspace is untrusted: `true` when
     /// it was (and the refusal is recorded).
     fn refuse_untrusted(&mut self, span: Span) -> bool;

@@ -313,6 +313,16 @@ pub fn workspace_bin(package: &str, bin: &str) -> PathBuf {
         return path.clone();
     }
 
+    let path = build_workspace_bin(package, bin);
+
+    built.push((bin.to_string(), path.clone()));
+    path
+}
+
+/// Runs `cargo build` for the binary `bin` of `package` in the target directory and profile of
+/// the running test and returns its path. Test processes that run at once take turns on a lock
+/// file in the target directory, and the build leaves a binary that is up to date as it was.
+fn build_workspace_bin(package: &str, bin: &str) -> PathBuf {
     let profile_dir = profile_dir();
     let target = profile_dir
         .parent()
@@ -330,6 +340,16 @@ pub fn workspace_bin(package: &str, bin: &str) -> PathBuf {
         "cargo build --locked -p {package} --bin {bin} --profile {profile} --target-dir {}",
         target.display()
     );
+    let lock = std::fs::OpenOptions::new()
+        .create(true)
+        .truncate(false)
+        .write(true)
+        .open(target.join(".workspace-bin.lock"))
+        .unwrap_or_else(|e| panic!("cannot open the build lock in {}: {e}", target.display()));
+
+    lock.lock()
+        .unwrap_or_else(|e| panic!("cannot take the build lock in {}: {e}", target.display()));
+
     let status = Command::new("cargo")
         .args([
             "build",
@@ -355,7 +375,6 @@ pub fn workspace_bin(package: &str, bin: &str) -> PathBuf {
         "`{command}` did not make {}",
         path.display()
     );
-    built.push((bin.to_string(), path.clone()));
     path
 }
 
@@ -479,6 +498,18 @@ pub fn node() -> Option<Command> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn building_a_binary_that_is_current_leaves_it_as_it_was() {
+        let path = build_workspace_bin("jaic-cli", "jaic");
+        let stamp = || std::fs::metadata(&path).unwrap().modified().unwrap();
+        let before = stamp();
+
+        std::thread::sleep(std::time::Duration::from_millis(1100));
+        build_workspace_bin("jaic-cli", "jaic");
+
+        assert_eq!(stamp(), before);
+    }
 
     #[test]
     fn a_path_is_used_as_given() {

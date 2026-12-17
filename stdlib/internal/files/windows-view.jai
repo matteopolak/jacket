@@ -76,5 +76,5 @@ final_path_of :: (path: string) -> string {
 
 #scope_file
 #import "Basic";
-Windows_Api :: #import "internal/bindings/windows-api";
+Windows_Api :: #import "internal/bindings/windows-api/kernel";
 Text :: #import "internal/files/windows-text";

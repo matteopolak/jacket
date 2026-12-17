@@ -39,6 +39,9 @@ mod contracts;
 mod elements;
 mod execution;
 pub(crate) use execution::retain as retain_compile_time_reach;
+mod seen;
+mod substitute;
+pub(crate) use seen::Seen;
 mod flow;
 mod global_destinations;
 mod indirect;
@@ -398,13 +401,13 @@ impl Resolver<'_> {
 
     pub(super) fn value(&self, v: Val, summaries: &Procs) -> Option<Path> {
         if self
-            .return_guard(v, summaries, &mut HashSet::default())?
+            .return_guard(v, summaries, &mut Seen::default())?
             .is_some()
         {
             return None;
         }
 
-        self.trace(v, summaries, &mut HashSet::default(), 0)
+        self.trace(v, summaries, &mut Seen::default(), 0)
     }
 
     fn potential(&self, input: Val) -> HashSet<usize> {
@@ -468,7 +471,7 @@ impl Resolver<'_> {
         &self,
         p: usize,
         summaries: &Procs,
-        visiting: &mut HashSet<Val>,
+        visiting: &mut Seen,
         depth: usize,
     ) -> Option<Path> {
         if depth > 24 {
@@ -615,7 +618,7 @@ impl Resolver<'_> {
         &self,
         arg: &LifetimeArgument,
         all: &Procs,
-        visiting: &mut HashSet<Val>,
+        visiting: &mut Seen,
         depth: usize,
     ) -> Option<Path> {
         let v = value(arg)?;
@@ -629,7 +632,7 @@ impl Resolver<'_> {
             return self.location(p, all, visiting, depth + 1);
         }
 
-        if let Some(p) = self.stored_address(v, &mut HashSet::default()) {
+        if let Some(p) = self.stored_address(v, &mut Seen::default()) {
             return self.location(p, all, visiting, depth + 1);
         }
 
@@ -656,92 +659,6 @@ impl Resolver<'_> {
         }
 
         self.trace(v, all, visiting, depth + 1)
-    }
-
-    fn substitute(
-        &self,
-        path: &Path,
-        args: &[LifetimeArgument],
-        summaries: &Procs,
-        visiting: &mut HashSet<Val>,
-        depth: usize,
-    ) -> Option<Path> {
-        let Root::Parameter(formal) = path.root else {
-            return matches!(
-                path.root,
-                Root::ScopedGlobal(..)
-                    | Root::Heap
-                    | Root::CallerAllocator
-                    | Root::AllocatorParameter(_)
-                    | Root::AllocatorDefault(_)
-                    | Root::Temporary
-                    | Root::Watermark
-                    | Root::Until(_)
-            )
-            .then(|| path.clone());
-        };
-        let arg = args.iter().find(|a| a.formal == formal)?;
-        let mut steps = path.steps.clone();
-
-        if steps.iter().any(|s| matches!(s, Step::Field(_)))
-            && let Some((viewed, held)) = self.reinterpreted(arg)
-        {
-            steps = self.same_bytes(&steps, viewed, held)?;
-        }
-
-        self.argument_trace(arg, summaries, visiting, depth + 1)?
-            .append(&steps)
-    }
-
-    /// The member of `held` that occupies the same bytes, with the same type, as the first
-    /// member of `steps` does in `viewed`; the later steps then continue from that member.
-    fn same_bytes(&self, steps: &[Step], viewed: TypeId, held: TypeId) -> Option<Vec<Step>> {
-        let types = &self.compiler.ty.types;
-        let (Some(Step::Field(name)), TypeKind::Struct(viewed), TypeKind::Struct(held)) =
-            (steps.first(), types.kind(viewed), types.kind(held))
-        else {
-            return None;
-        };
-        let member = types
-            .struct_info(*viewed)
-            .fields
-            .iter()
-            .find(|f| f.name == Some(*name) && !f.overlay)?;
-        let twin = types
-            .struct_info(*held)
-            .fields
-            .iter()
-            .filter(|f| f.offset == member.offset && f.ty == member.ty && !f.overlay)
-            .collect::<Vec<_>>();
-        let [twin] = twin.as_slice() else {
-            return None;
-        };
-        let mut steps = steps.to_vec();
-
-        steps[0] = Step::Field(twin.name?);
-        Some(steps)
-    }
-
-    /// The struct types an argument is viewed through and actually holds, when they differ, as in
-    /// `get(cast(*B) *a)`. Member names of the formal's type then name other bytes than the
-    /// same names on the actual object.
-    fn reinterpreted(&self, arg: &LifetimeArgument) -> Option<(TypeId, TypeId)> {
-        let types = &self.compiler.ty.types;
-        let (Some(v), Some(viewed)) = (value(arg), types.pointee(arg.ty)) else {
-            return None;
-        };
-        let p = self.stored_address(v, &mut HashSet::default())?;
-        let held = self.places.types.get(&p).copied().or_else(|| {
-            self.places.paths[p]
-                .1
-                .is_empty()
-                .then_some(self.places.paths[p].0.1)
-        })?;
-
-        (held != viewed
-            && matches!(types.kind(held), TypeKind::Struct(_))
-            && matches!(types.kind(viewed), TypeKind::Struct(_)))
-        .then_some((viewed, held))
     }
 
     pub(super) fn effects(
@@ -773,6 +690,8 @@ impl Resolver<'_> {
         } else {
             &summary.may
         };
+        // Where each argument leads is the same for every effect of the callee.
+        let mut traces = HashMap::<usize, Option<Path>>::default();
         let mut result: Vec<_> = map
             .iter()
             .filter_map(|(effect, chain)| {
@@ -799,8 +718,18 @@ impl Resolver<'_> {
                     }
                 }
 
-                let mut target =
-                    self.substitute(&effect.target, args, all, &mut HashSet::default(), 0)?;
+                let mut target = match effect.target.root {
+                    Root::Parameter(formal) => {
+                        let arg = args.iter().find(|a| a.formal == formal)?;
+                        let steps = self.argument_steps(&effect.target, arg)?;
+                        let base = traces.entry(formal).or_insert_with(|| {
+                            self.argument_trace(arg, all, &mut Seen::default(), 1)
+                        });
+
+                        base.clone()?.append(&steps)?
+                    }
+                    _ => self.substitute(&effect.target, args, all, &mut Seen::default(), 0)?,
+                };
 
                 if effect.kind == Kind::Free
                     && effect.target.steps.is_empty()
@@ -1049,13 +978,16 @@ impl Summaries {
             return Self::default();
         };
         let allocators = allocators::Allocators::build(compiler, &valid);
-        let needed = selected::retain(compiler, &mut valid, files);
+        let (needed, globals) = match selected::retain(compiler, &mut valid, files) {
+            Some((needed, globals)) => (Some(needed), Some(globals)),
+            None => (None, None),
+        };
         let mut all = contracts::seed(compiler, &valid, needed.as_ref());
 
         all.allocators = allocators;
         all.version = next_version();
         all.rebuilt = all.version;
-        all.program_wide(compiler, &valid, entry_module, None);
+        all.program_wide(compiler, &valid, entry_module, None, globals);
 
         if jaic::interrupt::should_stop() {
             return Self::default();

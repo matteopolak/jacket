@@ -28,21 +28,27 @@ make_length_symbols :: () -> [256] u8 {
     return table;
 }
 
-// Distances up to 256 index by distance - 1, larger ones by (distance - 1) >> 7.
+// Distances up to 256 index by distance - 1, larger ones by (distance - 1) >> 7. Each symbol covers the indexes
+// `DISTANCE_BASE[symbol] - 1` through the last of its extra bits, so only the entries it sets are visited.
 make_distance_symbols :: (high: bool) -> [256] u8 {
     table: [256] u8;
 
     for symbol: 0..29 {
-        count := 1 << DISTANCE_EXTRA[symbol];
+        first := cast(s64) DISTANCE_BASE[symbol] - 1;
+        last := first + (1 << DISTANCE_EXTRA[symbol]) - 1;
 
-        for k: 0..count - 1 {
-            distance := cast(s64) DISTANCE_BASE[symbol] + k;
-            index := distance - 1;
+        if high {
+            if last >= 256 {
+                from := (ifx first > 256 then first else 256) >> 7;
+                to := last >> 7;
 
-            if high {
-                if index >= 256 table[index >> 7] = cast(u8) symbol;
-            } else if index < 256 {
-                table[index] = cast(u8) symbol;
+                for slot: from..to table[slot] = cast(u8) symbol;
+            }
+        } else {
+            to := ifx last < 255 then last else 255;
+
+            if first <= to {
+                for index: first..to table[index] = cast(u8) symbol;
             }
         }
     }

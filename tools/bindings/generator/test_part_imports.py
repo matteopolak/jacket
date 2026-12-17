@@ -182,5 +182,67 @@ class Imports(unittest.TestCase):
         self.assertTrue(part_imports.is_empty('#scope_file\n\n#scope_export\n\n#scope_file\n#import "Basic";\n'))
 
 
+class Comments(unittest.TestCase):
+    def test_a_string_with_two_slashes_is_not_a_comment(self):
+        text = 'A :: "// not a comment";\nB :: C;\n'
+        self.assertEqual(part_imports.without_comments_and_strings(text), 'A :: "";\nB :: C;\n')
+        self.assertEqual(part_imports.scan(text)[2], {"C"})
+
+
+class Chunks(unittest.TestCase):
+    def test_a_declaration_is_the_lines_up_to_the_next_one(self):
+        text = "#scope_export\nA :: struct {\n    x: s32;\n}\n#assert(size_of(A) == 4);\nB :: 1;\n"
+        self.assertEqual(
+            part_imports.chunks(text),
+            [
+                ["A", ["A :: struct {", "    x: s32;", "}"]],
+                [None, ["#assert(size_of(A) == 4);"], "A"],
+                ["B", ["B :: 1;", ""]],
+            ],
+        )
+
+
+class Interfaces(unittest.TestCase):
+    ui = "#scope_export\nIThing :: struct {\n    lpVtbl: *IThingVtbl;\n}\n"
+    types = (
+        "#scope_export\nIThingVtbl :: struct {\n    Run: (This: *IThing) -> s32 #c_call;\n}\n"
+        "#assert(size_of(IThingVtbl) == 8);\nOther :: 1;\n"
+    )
+
+    def test_the_table_of_an_interface_goes_to_the_part_that_declares_the_interface(self):
+        parts = part_imports.follow_interfaces({"user": self.ui, "types": self.types})
+
+        self.assertIn("IThingVtbl :: struct", parts["user"])
+        self.assertIn("#assert(size_of(IThingVtbl) == 8);", parts["user"])
+        self.assertNotIn("IThingVtbl", parts["types"])
+        self.assertIn("Other :: 1;", parts["types"])
+        part_imports.dependencies({"user": parts["user"], "types": parts["types"]})
+
+    def test_parts_that_hold_both_halves_are_left_alone(self):
+        parts = {"user": self.ui + self.types.partition("#scope_export\n")[2]}
+
+        self.assertEqual(part_imports.follow_interfaces(parts), parts)
+
+
+class SharedEnums(unittest.TestCase):
+    enum = "Mode :: enum u32 {\n    A :: 0;\n}"
+
+    def test_an_enum_two_parts_write_alike_is_moved_to_a_part_of_its_own(self):
+        a = "// Generated\n\n#scope_export\n\nX :: Mode;\n" + self.enum + "\n"
+        b = "// Generated\n\n#scope_export\n\nY :: Mode;\n" + self.enum + "\n"
+        parts = part_imports.hoist_shared_enums({"a": a, "b": b}, "enums")
+
+        self.assertNotIn("enum u32", parts["a"])
+        self.assertNotIn("enum u32", parts["b"])
+        self.assertIn(self.enum, parts["enums"])
+        self.assertEqual(part_imports.dependencies(parts)["a"], ["enums"])
+
+    def test_an_enum_one_part_writes_stays(self):
+        a = "#scope_export\n\nX :: Mode;\n" + self.enum + "\n"
+        parts = {"a": a, "b": "#scope_export\n\nY :: 1;\n"}
+
+        self.assertEqual(part_imports.hoist_shared_enums(parts, "enums"), parts)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -48,6 +48,23 @@ fn require_static_crt_for_static_llvm() {
     );
 }
 
+/// The file a program name stands for: `program` when it names a file (or has a folder), else
+/// the first match on `PATH`, else `program` as given.
+fn on_path(program: &str) -> std::path::PathBuf {
+    let given = std::path::PathBuf::from(program);
+
+    if given.components().count() > 1 || given.is_file() {
+        return given;
+    }
+
+    std::env::var_os("PATH")
+        .into_iter()
+        .flat_map(|paths| std::env::split_paths(&paths).collect::<Vec<_>>())
+        .map(|dir| dir.join(program))
+        .find(|candidate| candidate.is_file())
+        .unwrap_or(given)
+}
+
 fn main() {
     require_static_crt_for_static_llvm();
 
@@ -62,7 +79,9 @@ fn main() {
         return;
     };
 
-    println!("cargo::rerun-if-changed={config}");
+    // A bare name such as `llvm-config` would be read as a file of this package, which is missing,
+    // and cargo would run this script and relink everything that depends on it on every build.
+    println!("cargo::rerun-if-changed={}", on_path(&config).display());
     let version = Command::new(&config)
         .arg("--version")
         .output()

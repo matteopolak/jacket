@@ -133,7 +133,7 @@ pub(in crate::rules::lifetime_summary) fn solve<'a>(
                         if let Some(path) = resolver.argument_trace(
                             arg,
                             &all.procs,
-                            &mut super::HashSet::default(),
+                            &mut crate::rules::lifetime_summary::Seen::default(),
                             0,
                         ) && let Root::Parameter(formal) = path.root
                             && path.steps.is_empty()

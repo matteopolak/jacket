@@ -939,3 +939,118 @@ fn an_instance_made_by_an_edited_body_is_colored_like_a_fresh_one() {
         );
     });
 }
+
+fn replace(session: &mut Session, version: i32, text: &str) {
+    session
+        .change(
+            &uri(),
+            version,
+            &[TextChange {
+                range: None,
+                range_length: None,
+                text: text.into(),
+            }],
+        )
+        .unwrap();
+}
+
+/// An `#import` whose only use was in a body that stopped parsing and then lost the use is
+/// reported as unused, as in a session that opened the text
+/// (`fuzz/regressions/lsp_typing/crash-9738f5fb`).
+#[test]
+fn an_import_whose_only_use_was_typed_away_is_reported_unused() {
+    on_big_stack(|| {
+        let used =
+            "#import \"Extensions/Linear\";\n\nmain :: () {\n    m: Mat(4, float32, true);\n}\n";
+        let broken =
+            "#import \"Extensions/Linear\";\n\nmain :: () {\n    m: Mat(4, float32, true)\n}\n";
+        let gone = "#import \"Extensions/Linear\";\n\nmain :: () {\n \n}\n";
+        let mut edited = open(used);
+
+        let _ = edited.diagnostics(&uri());
+
+        replace(&mut edited, 2, broken);
+        let _ = edited.diagnostics(&uri());
+
+        replace(&mut edited, 3, gone);
+        let now = edited.diagnostics(&uri()).unwrap();
+        let fresh = open(gone).diagnostics(&uri()).unwrap();
+
+        assert_eq!(now, fresh);
+        assert!(!fresh.is_empty(), "the import is unused");
+    });
+}
+
+/// A struct typed into a body, after its last statement, colors its member types as types, as a
+/// session that opened the text does (`fuzz/regressions/lsp_typing/crash-5f04ea27`).
+#[test]
+fn a_struct_typed_into_a_body_has_colored_member_types() {
+    on_big_stack(|| {
+        let before = "f :: () -> int {\n    return 0;\n}\n\nmain :: () {\n    f();\n}\n";
+        let after = "f :: () -> int {\n    return 0;\n    __ty1 :: struct { a: int; b: float; }\n}\n\nmain :: () {\n    f();\n}\n";
+        let mut edited = open(before);
+
+        let _ = edited.diagnostics(&uri());
+        let _ = edited.semantic_tokens(&uri());
+
+        replace(&mut edited, 2, after);
+        let _ = edited.diagnostics(&uri());
+
+        assert_eq!(
+            edited.semantic_tokens(&uri()).unwrap(),
+            open(after).semantic_tokens(&uri()).unwrap()
+        );
+    });
+}
+
+/// Two declarations swapped by replacing the whole file leave no declaration twice, as in a
+/// session that opened the new text (found by the incremental-equals-fresh checker).
+#[test]
+fn moving_a_declaration_by_replacing_the_file_declares_it_once() {
+    on_big_stack(|| {
+        let before =
+            std::fs::read_to_string(test_support::repo::path("tests/lsp/partial/lists.jai"))
+                .unwrap();
+        let after = "Pair :: struct {\n    first: int;\n    second: int;\n}\n\nText_Pair :: struct {\n    name: string;\n    value: int;\n}\n\nentries :: Pair.[\n    .{ 1, 2 },\n    .{ 3, 4 },\n    .{ 5, 6 },\n];\n\nnamed_entries :: Text_Pair.[\n    .{ name = \"first\", value = 1 },\n    .{ name = \"second\", value = 2 },\n    .{ name = \"third\", value = 3 },\n];\n\nafter :: () -> int {\n    healthy := 42;\n    result := healthy + 1;\n    if result <= healthy return healthy;\n    return result;\n}\n";
+        let mut edited = open(&before);
+
+        let _ = edited.diagnostics(&uri());
+
+        replace(&mut edited, 2, after);
+
+        assert_eq!(
+            edited.diagnostics(&uri()).unwrap(),
+            open(after).diagnostics(&uri()).unwrap()
+        );
+    });
+}
+
+/// The error of a body that was typed away comes back when the body is typed again: the error
+/// is reported where the call is, not where the replaced text was
+/// (`fuzz/regressions/lsp_typing/crash-9738f5fb`, check c).
+#[test]
+fn an_error_typed_away_and_back_is_reported_where_it_is() {
+    on_big_stack(|| {
+        let used =
+            "#import \"Extensions/Linear\";\n\nmain :: () {\n    m: Mat(4, float32, true);\n}\n";
+        let broken =
+            "#import \"Extensions/Linear\";\n\nmain :: () {\n    m: Mat(4, float32, true)\n}\n";
+        let gone = "#import \"Extensions/Linear\";\n\nmain :: () {\n \n}\n";
+        let mut edited = open(used);
+
+        let _ = edited.diagnostics(&uri());
+
+        replace(&mut edited, 2, broken);
+        let _ = edited.diagnostics(&uri());
+
+        replace(&mut edited, 3, gone);
+        let _ = edited.diagnostics(&uri());
+
+        replace(&mut edited, 4, used);
+
+        assert_eq!(
+            edited.diagnostics(&uri()).unwrap(),
+            open(used).diagnostics(&uri()).unwrap()
+        );
+    });
+}

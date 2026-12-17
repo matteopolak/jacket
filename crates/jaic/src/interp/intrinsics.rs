@@ -4,6 +4,17 @@ use super::trap::null_access;
 use super::{Interp, Res, host_insts, native};
 use crate::ir::{self, CmpOp, Ty};
 
+/// Whether `Interp::wide_int_fast` does the operation: everything but the conversions from and to floats.
+pub(super) fn wide_int_is_fast(op: ir::WideIntOp) -> bool {
+    !matches!(
+        op,
+        ir::WideIntOp::FromF64
+            | ir::WideIntOp::FromF32
+            | ir::WideIntOp::ToF64
+            | ir::WideIntOp::ToF32
+    )
+}
+
 impl Interp {
     pub(super) fn intrinsic(
         &mut self,
@@ -481,6 +492,80 @@ impl Interp {
         }
 
         Ok(Vec::new())
+    }
+
+    /// `wide_int` for the operations `wide_int_is_fast` names, on a target that keeps its numbers in the host's
+    /// byte order: the operands are read and written as two 64-bit words, with no list of results. The value of
+    /// a comparison, an overflow test or a narrowing is the result, and `0` when there is none.
+    pub(super) fn wide_int_fast(
+        &mut self,
+        op: ir::WideIntOp,
+        signed: bool,
+        a: [u64; 3],
+    ) -> Res<u64> {
+        use ir::WideIntOp as W;
+
+        use crate::int128 as i;
+
+        if self.swap_bytes || self.layout.endian == crate::layout::Endian::Big {
+            return Ok(self.wide_int(op, signed, &a)?.first().copied().unwrap_or(0));
+        }
+
+        match op {
+            W::Arith(kind) => {
+                let (x, y) = (self.read_wide(a[1])?, self.read_wide(a[2])?);
+                let Some(r) = i::arith(kind, signed, x, y) else {
+                    return self
+                        .check_trap(ir::CheckReason::DivideByZero, 0, 0)
+                        .map(|()| 0);
+                };
+
+                self.write_wide(a[0], r)?;
+            }
+            W::Shl => self.write_wide(a[0], i::shl(self.read_wide(a[1])?, a[2]))?,
+            W::Shr => self.write_wide(a[0], i::shr(signed, self.read_wide(a[1])?, a[2]))?,
+            W::Neg => self.write_wide(a[0], self.read_wide(a[1])?.wrapping_neg())?,
+            W::Not => self.write_wide(a[0], !self.read_wide(a[1])?)?,
+            W::Cmp(cmp) => {
+                use std::cmp::Ordering as O;
+                let order = i::compare(signed, self.read_wide(a[0])?, self.read_wide(a[1])?);
+                let yes = match cmp {
+                    CmpOp::Eq => order == O::Equal,
+                    CmpOp::Ne => order != O::Equal,
+                    CmpOp::SLt | CmpOp::ULt => order == O::Less,
+                    CmpOp::SLe | CmpOp::ULe => order != O::Greater,
+                    CmpOp::SGt | CmpOp::UGt => order == O::Greater,
+                    CmpOp::SGe | CmpOp::UGe => order != O::Less,
+                    _ => return self.trap("invalid 128-bit integer comparison"),
+                };
+
+                return Ok(u64::from(yes));
+            }
+            W::Overflows(kind) => {
+                return Ok(u64::from(i::overflows(
+                    kind,
+                    signed,
+                    self.read_wide(a[0])?,
+                    self.read_wide(a[1])?,
+                )));
+            }
+            W::FromS64 => self.write_wide(a[0], a[1] as i64 as i128 as u128)?,
+            W::FromU64 => self.write_wide(a[0], u128::from(a[1]))?,
+            W::ToI64 => return Ok(self.read_wide(a[0])? as u64),
+            _ => unreachable!("`wide_int_is_fast` rules the other operations out"),
+        }
+
+        Ok(0)
+    }
+
+    /// The `s128` or `u128` at `addr` on a target with the host's byte order, as two words.
+    fn read_wide(&self, addr: u64) -> Res<u128> {
+        Ok(u128::from(self.load(Ty::I64, addr)?) | u128::from(self.load(Ty::I64, addr + 8)?) << 64)
+    }
+
+    fn write_wide(&self, addr: u64, v: u128) -> Res<()> {
+        self.store(Ty::I64, addr, v as u64)?;
+        self.store(Ty::I64, addr + 8, (v >> 64) as u64)
     }
 
     /// `s128` and `u128` operations (`crate::int128`), whatever the host.

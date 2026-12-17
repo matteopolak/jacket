@@ -95,7 +95,11 @@ impl Cache {
         edits.map.replace(block_now, growth, segment);
         edits.text = new_text;
         entry.edits = Some(edits);
-        settle_replaced(entry, block, &[], replaced.errors, &replaced.taken_back);
+        let mut taken_back = replaced.taken_back;
+
+        taken_back.extend(entry.handed.remove(&id).unwrap_or_default());
+        entry.handed.insert(id, replaced.errors.clone());
+        settle_replaced(entry, block, &[], replaced.errors, &taken_back);
 
         entry.enriched = None;
         entry.lints.clear();
@@ -283,7 +287,11 @@ fn settle_answering(analysis: &mut Analysis) -> bool {
     }
 
     // The errors kept beside the compile: a span of the file or of a body's segment moves.
-    for error in &mut analysis.errors {
+    for error in analysis
+        .errors
+        .iter_mut()
+        .chain(analysis.handed.values_mut().flatten())
+    {
         error.spans_mut(&mut |span| {
             if let (Some(start), Some(end)) =
                 (to_doc(span.file, span.start), to_doc(span.file, span.end))

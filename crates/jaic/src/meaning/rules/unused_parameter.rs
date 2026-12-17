@@ -28,6 +28,7 @@ use std::rc::Rc;
 
 use crate::ast::walk::Node;
 use crate::fxhash::HashMap;
+use crate::intern::Sym;
 use crate::lexer::{P, Tok};
 use crate::lints::{Edit, Fix};
 use crate::meaning::{Finding, ProcSite, Recorded, Site, State};
@@ -292,13 +293,10 @@ fn signature(header: &crate::ast::ProcHeader) -> Signature {
 /// file this program does not load.
 fn has_variant(cx: &Site, state: &State, own: &ProcSite, name: &str) -> bool {
     let sig = signature(own.header);
-    let same_file = cx.procs.iter().any(|q| {
-        !std::ptr::eq(q.header, own.header)
-            && q.decl
-                .and_then(|d| d.names.first())
-                .is_some_and(|n| n.name.as_str() == name)
-            && signature(q.header) == sig
-    });
+    let same_file = cx
+        .procs_named(Sym::intern(name), own.header)
+        .inspect(|_| crate::stats::VARIANT_PROBES.bump())
+        .any(|q| signature(q.header) == sig);
 
     same_file || variant_in_unloaded_file(cx, state, name, &sig)
 }

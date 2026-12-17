@@ -10,8 +10,7 @@
 //! for code the compiler did not check (`#if` branches left out, `#asm`), a variable whose
 //! name appears anywhere else in its block is never reported. In a body that failed to check,
 //! only variables declared before the failure are judged, and not a variable whose own declaration failed to check; `#expand` macros are skipped.
-use crate::ast::walk::{Node, walk};
-use crate::ast::{DeclKind, Expr, ExprKind as E, StmtKind as S};
+use crate::ast::{Expr, ExprKind as E};
 use crate::lints::{Edit, Fix};
 use crate::meaning::{Finding, Recorded, Site, State};
 
@@ -30,36 +29,20 @@ pub fn check(cx: &Site, _state: &State, out: &mut Vec<Finding>) {
 
         let body_span = p.body.span;
 
-        walk(&p.body.stmts, &mut |n, chain| {
-            let Some(s) = n.stmt() else {
-                return true;
-            };
-            let S::Decl(d) = &s.kind else {
-                return true;
-            };
-
-            if d.kind != DeclKind::Var || d.backtick || d.using || !d.notes.is_empty() {
-                return true;
-            }
+        for site in &p.decls {
+            let (s, d) = (site.stmt, site.decl);
 
             // Declarations inside `#run` / `#code` / `#insert` operands are not this body's.
             if cx.in_code_operand(d.span) {
-                return false;
+                continue;
             }
 
-            let block = chain
-                .iter()
-                .rev()
-                .find_map(|a| match a {
-                    Node::Stmt(st) if matches!(st.kind, S::Block(_)) => Some(st.span),
-                    _ => None,
-                })
-                .unwrap_or(body_span);
+            let block = site.block.unwrap_or(body_span);
 
             // Code `#insert`ed into the block resolves its names there and may use any of
             // them; what it uses is not written in the block.
             if cx.has_insert(block.start, block.end) {
-                return true;
+                continue;
             }
 
             let single = d.names.len() == 1;
@@ -161,9 +144,7 @@ pub fn check(cx: &Site, _state: &State, out: &mut Vec<Finding>) {
                     }),
                 });
             }
-
-            true
-        });
+        }
     }
 }
 

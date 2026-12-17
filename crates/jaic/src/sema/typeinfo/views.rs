@@ -227,7 +227,7 @@ impl Compiler {
             .write_u64(&mut agg.bytes[count_at..], count as u64);
 
         if count > 0 {
-            let name = format!("type_info.{name}.{}", self.out.program.globals.len());
+            let name = format!("type_info.{name}");
             let g = self.out.program.add_global(ir::Global {
                 name,
                 size: data.bytes.len() as u64,

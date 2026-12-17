@@ -16,8 +16,8 @@ pub(crate) use compile_calls::CompileCall;
 #[cfg(not(target_arch = "wasm32"))]
 mod crash;
 mod errno;
-#[cfg(not(target_arch = "wasm32"))]
 pub use calls::CLOSED;
+#[cfg(not(target_arch = "wasm32"))]
 pub use crash::CRASH_STATUS;
 mod addresses;
 mod arith;
@@ -39,6 +39,7 @@ mod host_insts;
 mod host_pages;
 pub mod inspect;
 mod intrinsics;
+use intrinsics::wide_int_is_fast;
 mod ir_fallback;
 mod last_error;
 pub mod line_cover;
@@ -260,6 +261,9 @@ pub struct Interp {
     /// Observable effects so far: output, foreign calls, workspace changes. A compile-time
     /// run is repeated (to serve `export_request`) only while this has not changed.
     pub effects: u64,
+    /// Reads of what is outside the program and not a foreign call: the clock, the compiler's
+    /// own state. A run that made any cannot be answered from an earlier one.
+    pub ambient: u64,
     /// `effects` when the current compile-time run started; `None` outside one.
     pub run_effects: Option<u64>,
     /// Set with a trap when `compiler_get_nodes` needs the compiler to export a code with
@@ -535,6 +539,7 @@ impl Interp {
             run_codes: (Vec::new(), 0),
             nodes_codes: Vec::new(),
             effects: 0,
+            ambient: 0,
             run_effects: None,
             export_request: None,
             missing_func: None,

@@ -7,7 +7,7 @@ use std::path::Path;
 use jaic_syntax::ast;
 
 /// Why a unit has no records.
-use super::{DeclIndex, ExportError, Writer, param_key, relative_to};
+use super::{DeclIndex, ExportError, Writer, relative_to};
 use crate::sema::scope::{EntityId, EntityKind, EntityState, Resolved};
 use crate::sema::unit_cache::records::{
     ArrayShape, EntityRef, FieldRecord, ProcShape, TypeRecord, TypeRef, UnitRef, WideFloatKind,
@@ -167,15 +167,24 @@ impl Compiler {
             TypeKind::Enum(eid) => Some(self.ty.types.enum_info(eid).span),
             _ => None,
         };
-        let declared = self.decl_index(w).types.get(&t).copied().or_else(|| {
-            let span = written?;
+        let find = |this: &Self, w: &mut Writer| {
+            this.decl_index(w).types.get(&t).copied().or_else(|| {
+                let span = written?;
 
-            self.decl_index(w)
-                .by_span
-                .get(&(span.file, span.start, span.end))
-                .copied()
-        });
+                this.decl_index(w)
+                    .by_span
+                    .get(&(span.file, span.start, span.end))
+                    .copied()
+            })
+        };
+        let mut declared = find(self, w);
 
+        // The index was made when it was first needed: a declaration that was resolved since
+        // (a type of a unit this one only now reached) is not in it.
+        if declared.is_none() {
+            w.index = None;
+            declared = find(self, w);
+        }
 
         if let Some(id) = declared
             && let Some(entity) = self.entity_ref_of(w, id)
@@ -212,7 +221,7 @@ impl Compiler {
     }
 
     /// The polymorphic struct `t` is an instance of.
-    pub(super) fn poly_parent_of(&self, t: TypeId) -> Option<PolyStructId> {
+    pub(in crate::sema) fn poly_parent_of(&self, t: TypeId) -> Option<PolyStructId> {
         self.ty
             .poly_structs
             .iter()
@@ -287,19 +296,25 @@ impl Compiler {
 
     /// The reference to entity `id`: its unit, and its path of names from the top of the unit
     /// (through the structs that declare it). A unit with parameters has no name yet.
-    pub(super) fn entity_ref_of(&self, w: &Writer, id: EntityId) -> Option<EntityRef> {
+    pub(super) fn entity_ref_of(&mut self, w: &Writer, id: EntityId) -> Option<EntityRef> {
         let e = self.entity(id);
+        let (scope_id, name) = (e.scope, e.name);
         let ordinal = self
-            .scope_names(e.scope, e.name)?
+            .scope_names(scope_id, name)?
             .iter()
             .position(|&x| x == id)? as u32;
-        let scope = self.scope(e.scope);
+        let (kind, module) = {
+            let scope = self.scope(scope_id);
 
-        match scope.kind {
+            (scope.kind, scope.module)
+        };
+        let name = name.as_str().to_owned();
+
+        match kind {
             crate::sema::scope::ScopeKind::Module | crate::sema::scope::ScopeKind::File => {
                 Some(EntityRef {
-                    unit: self.unit_of(w, scope.module)?,
-                    path: vec![e.name.as_str().to_owned()],
+                    unit: self.unit_of(w, module)?,
+                    path: vec![name],
                     ordinal,
                 })
             }
@@ -307,7 +322,7 @@ impl Compiler {
                 let owner_id = *w.index.as_ref()?.types.get(&owner)?;
                 let mut outer = self.entity_ref_of(w, owner_id)?;
 
-                outer.path.push(e.name.as_str().to_owned());
+                outer.path.push(name);
                 outer.ordinal = ordinal;
                 Some(outer)
             }
@@ -315,21 +330,16 @@ impl Compiler {
         }
     }
 
-    pub(super) fn unit_of(&self, w: &Writer, module: ModuleId) -> Option<UnitRef> {
+    pub(super) fn unit_of(&mut self, w: &Writer, module: ModuleId) -> Option<UnitRef> {
         if module == w.module {
             return Some(w.unit.clone());
         }
 
-        let data = &self.ns.modules[module.0 as usize];
-
-        Some(UnitRef {
-            path: self.unit_path(data.path.as_deref()?),
-            params: param_key(&data.params)?,
-        })
+        self.unit_ref_of(module)
     }
 
     /// The reference to an anonymous struct or enum written at `span`.
-    pub(super) fn anonymous_ref(&self, w: &Writer, span: Span) -> Option<EntityRef> {
+    pub(super) fn anonymous_ref(&mut self, w: &Writer, span: Span) -> Option<EntityRef> {
         let info = self.src.files.iter().find(|f| f.id == span.file)?;
         let data = &self.ns.modules[info.module.0 as usize];
         let entry = data.path.as_deref()?;

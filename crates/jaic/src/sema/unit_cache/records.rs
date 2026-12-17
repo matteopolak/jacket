@@ -122,6 +122,11 @@ pub enum SymValue {
     /// The bytes of an aggregate and the pointers inside it, each as what it points at.
     Pointers(Vec<u8>, Vec<SymReloc>),
     Void,
+    /// An integer or enum member of the named type: a module parameter that is one.
+    Constant(TypeRef, i128),
+    /// A member of an enum written in the module's own parameters, which is no declaration of
+    /// the unit: which enum it is, is the module's.
+    Anonymous(i128),
 }
 
 /// A pointer inside a constant: `offset` bytes in, to `target` plus `addend`.
@@ -142,6 +147,12 @@ pub enum SymTarget {
     Proc(EntityRef),
     /// The read-only bytes of a string literal.
     String(Vec<u8>),
+    /// The data of an array literal that no name holds: its bytes and what they point at.
+    Data {
+        bytes: Vec<u8>,
+        align: u64,
+        relocs: Vec<SymReloc>,
+    },
 }
 
 impl Eq for SymValue {
@@ -157,6 +168,8 @@ impl std::hash::Hash for SymValue {
             SymValue::Bool(v) => v.hash(state),
             SymValue::String(v) | SymValue::Bytes(v) => v.hash(state),
             SymValue::Type(t) => t.hash(state),
+            SymValue::Constant(t, v) => (t, v).hash(state),
+            SymValue::Anonymous(v) => v.hash(state),
             SymValue::Proc(e) => e.hash(state),
             SymValue::Pointers(b, r) => (b, r).hash(state),
             SymValue::Null | SymValue::Void => {}

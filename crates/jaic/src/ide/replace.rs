@@ -210,6 +210,8 @@ impl Compiler {
         // A fresh compile reports each syntax error, not only the one the body stopped at.
         self.ed.errors(syntax_errors.iter().map(|e| (id, e)));
 
+        self.ide_unsketch_instantiated(id, made);
+
         // The body and the instances it made: other bodies checked meanwhile (a library body
         // the lints asked for) keep what they recorded.
         let ours: Vec<crate::ide::Owner> = std::iter::once(id)
@@ -242,6 +244,36 @@ impl Compiler {
                 .collect(),
             taken_back,
         })
+    }
+
+    /// A polymorphic procedure the body of `id` instantiates (or reached through the instances it
+    /// made, from `made` on) is no longer one nothing calls: its sketch, made while the body did
+    /// not reach it, is taken back, as a fresh compile makes sketches only of those nothing
+    /// instantiates.
+    fn ide_unsketch_instantiated(&mut self, id: ProcId, made: usize) {
+        let Some(facts) = self.ed.facts() else {
+            return;
+        };
+        let mut reached: Vec<ProcId> = facts.selected_polymorphs.of(crate::ide::Owner::Body(id));
+
+        reached.extend(self.pr.ids_from(made));
+        let origins: Vec<ProcId> = self
+            .pr
+            .iter()
+            .filter(|(_, p)| p.instances.values().any(|i| reached.contains(i)))
+            .map(|(origin, _)| origin)
+            .collect();
+
+        if let Some(facts) = self.ed.facts_mut() {
+            for origin in origins {
+                facts.retract(crate::ide::Owner::Sketch(origin));
+
+                for made in facts.sketched.remove(&origin).into_iter().flatten() {
+                    facts.retract(crate::ide::Owner::Body(ProcId(made as u32)));
+                    facts.retract(crate::ide::Owner::Signature(ProcId(made as u32)));
+                }
+            }
+        }
     }
 
     /// Whether the document `file` has a syntax error outside the block at `span` (in its own
@@ -481,6 +513,38 @@ fn is_plain(stmts: &[ast::Stmt]) -> bool {
         plain
     });
     plain
+}
+
+/// Whether a procedure that `stmts` declare writes a struct or an enum in its body: such a type
+/// is laid out with the facts of its members only by a check of the whole program.
+pub(super) fn declares_a_type_in_a_body(stmts: &[ast::Stmt]) -> bool {
+    stmts.iter().any(|stmt| match &stmt.kind {
+        S::Decl(d) => match d.value.get_parsed().map(|v| &v.kind) {
+            Some(E::Proc(lit)) => lit.body().is_some_and(|b| declares_a_type(&b.stmts)),
+            _ => false,
+        },
+        _ => false,
+    })
+}
+
+/// Whether `stmts` write a struct or an enum anywhere in them, in a procedure's body too.
+fn declares_a_type(stmts: &[ast::Stmt]) -> bool {
+    let mut found = false;
+    let mut inner: Vec<&[ast::Stmt]> = Vec::new();
+
+    ast::walk::walk(stmts, &mut |node, _| {
+        if let Node::Expr(e) = node {
+            match &e.kind {
+                E::Proc(lit) => inner.extend(lit.body().map(|b| b.stmts.as_slice())),
+                E::Struct(_) | E::Enum(_) => found = true,
+                _ => {}
+            }
+        }
+
+        !found
+    });
+
+    found || inner.into_iter().any(declares_a_type)
 }
 
 /// Whether the members of `lit` are named, or numbered by literals and arithmetic on them: an
