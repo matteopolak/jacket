@@ -45,7 +45,15 @@ fn fake_ndk(root: &Path) {
 
 /// The Android SDK `ANDROID_HOME` names. Without one the test says it is skipped, and on a host
 /// that requires its tools (`JACKET_TEST_REQUIRE_TOOLS`) it fails, so a missing SDK is never a pass.
+/// The exception is arm64 Linux: Google ships no build tools for it (`aapt2` is x86-64 only), so
+/// there is no SDK to name, and the test says so.
 fn sdk() -> Option<std::path::PathBuf> {
+    if cfg!(all(target_os = "linux", target_arch = "aarch64")) {
+        toolchain::skip("the Android SDK has no build tools for arm64 Linux");
+
+        return None;
+    }
+
     let found = jacket_config::env::ANDROID_HOME
         .non_empty()
         .map(std::path::PathBuf::from)

@@ -59,7 +59,16 @@ impl Suppressions {
         };
         let mut conditional = Vec::new();
 
-        s.notes(&ast.stmts, &mut conditional);
+        // The walk of the tree finds the notes and where the `#if`s are, which only matters to an
+        // entry: a file that names no suppression is not walked.
+        if text.contains(NOTE)
+            || comments
+                .iter()
+                .any(|c| c.kind == CommentKind::Line && directive(c.body(text)).is_some())
+        {
+            s.notes(&ast.stmts, &mut conditional);
+        }
+
         s.comments(text, tokens, comments);
         // Code in one branch of an `#if` can be what a suppression outside it is for (an
         // import only the Windows branch uses), so a file with any `#if` is not judged.

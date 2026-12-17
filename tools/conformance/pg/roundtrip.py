@@ -128,7 +128,7 @@ def escape(text: str) -> str:
 
 
 def write_literals(path: Path, literals: list[tuple[str, str]]) -> None:
-    path.write_text("".join(f"{kind}\t{escape(text)}\n" for kind, text in literals), encoding="utf-8")
+    path.write_text("".join(f"{kind}\t{escape(text)}\n" for kind, text in literals), encoding="utf-8", newline="\n")
 
 
 def free_port() -> int:

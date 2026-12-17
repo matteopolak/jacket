@@ -291,24 +291,7 @@ impl Compiler {
         match self.default_initializer(ty, span)? {
             None => f.b.zero(addr, size),
             Some(img) => {
-                let g = if let Some(&g) = self.ty.default_globals.get(&ty) {
-                    g
-                } else {
-                    let align = self.align_of(ty, span)?;
-                    let g = self.out.program.add_global(ir::Global {
-                        name: format!("default.{}", self.ty.types.name(ty)),
-                        size,
-                        align,
-                        init: img.bytes.clone(),
-                        relocs: img.relocs.clone(),
-                        read_only: true,
-                        export: None,
-                        section: None,
-                    });
-
-                    self.ty.default_globals.insert(ty, g);
-                    g
-                };
+                let g = self.default_global_of(ty, &img, size, span)?;
                 let src = f.b.global_addr(g);
 
                 f.b.copy(addr, src, size);
@@ -316,6 +299,44 @@ impl Compiler {
         }
 
         Ok(())
+    }
+
+    /// The static copy of the default value of `ty` that variables of it are initialized from,
+    /// made on first use; `None` when the default is all zeros.
+    pub fn default_global(&mut self, ty: TypeId, span: Span) -> Result<Option<ir::GlobalId>> {
+        let size = self.size_of(ty, span)?;
+
+        match self.default_initializer(ty, span)? {
+            None => Ok(None),
+            Some(img) => self.default_global_of(ty, &img, size, span).map(Some),
+        }
+    }
+
+    fn default_global_of(
+        &mut self,
+        ty: TypeId,
+        img: &Aggregate,
+        size: u64,
+        span: Span,
+    ) -> Result<ir::GlobalId> {
+        if let Some(&g) = self.ty.default_globals.get(&ty) {
+            return Ok(g);
+        }
+
+        let align = self.align_of(ty, span)?;
+        let g = self.out.program.add_global(ir::Global {
+            name: format!("default.{}", self.ty.types.name(ty)),
+            size,
+            align,
+            init: img.bytes.clone(),
+            relocs: img.relocs.clone(),
+            read_only: true,
+            export: None,
+            section: None,
+        });
+
+        self.ty.default_globals.insert(ty, g);
+        Ok(g)
     }
 
     /// `initializer_of(T)`: a `(*void) #no_context` procedure that default-initializes.
@@ -351,6 +372,7 @@ impl Compiler {
         let func = self.out.program.reserve_func(name.clone(), key);
 
         self.ty.initializers.insert(ty, func);
+        self.effects_type_func(func);
         let sig = ir::Sig {
             params: vec![Ty::Ptr],
             returns: vec![],

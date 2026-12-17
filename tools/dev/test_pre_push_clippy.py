@@ -183,16 +183,16 @@ class NativeProbeTests(unittest.TestCase):
                 self.assertIsNone(pre_push_clippy.native_probe_dirs())
 
 
-if __name__ == "__main__":
-    unittest.main()
-
 
 
 class ActionPinTests(unittest.TestCase):
-    def test_only_workflow_and_action_changes_need_the_pin_check(self):
-        self.assertTrue(pre_push_clippy.touches_action_pins({"src/a.rs", ".github/workflows/ci.yml"}))
-        self.assertTrue(pre_push_clippy.touches_action_pins({".github/actions/setup/action.yml"}))
-        self.assertFalse(pre_push_clippy.touches_action_pins({"src/a.rs", ".github/pins.json", "docs/x.md"}))
+    def test_only_an_added_or_changed_uses_line_needs_the_pin_check(self):
+        diff = "+++ b/.github/workflows/ci.yml\n@@ -40 +40,2 @@\n"
+        self.assertTrue(pre_push_clippy.adds_action_pins(diff + "+      - uses: actions/checkout@0123 # v4.2.0"))
+        self.assertTrue(pre_push_clippy.adds_action_pins(diff + "+        uses: ./.github/actions/setup"))
+        self.assertFalse(pre_push_clippy.adds_action_pins(diff + "+        run: python3 tools/x.py"))
+        self.assertFalse(pre_push_clippy.adds_action_pins(diff + "-      - uses: actions/checkout@0123 # v4.2.0"))
+        self.assertFalse(pre_push_clippy.adds_action_pins(""))
 
 
 class NativeLibraryTests(unittest.TestCase):
@@ -231,3 +231,7 @@ class NativeLibraryTests(unittest.TestCase):
             ), mock.patch("subprocess.run", side_effect=build):
                 self.assertEqual(pre_push_clippy.native_probe_dirs(), [out])
         self.assertEqual(seen, [False])
+
+
+if __name__ == "__main__":
+    unittest.main()

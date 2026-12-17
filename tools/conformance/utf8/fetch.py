@@ -86,7 +86,7 @@ def fetch() -> Path:
             strict = 0
         points = ",".join(f"{ord(c):x}" for c in raw.decode("utf-8", errors="replace"))
         out.append(f"{name} {raw.hex() or '-'} {strict} {points or '-'}\n")
-    (target / "cases.txt").write_text("".join(out), encoding="ascii")
+    (target / "cases.txt").write_text("".join(out), encoding="ascii", newline="\n")
     return target
 
 

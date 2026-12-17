@@ -50,7 +50,7 @@ async def peer_server(args):
             client_no_context_takeover=args.no_context)]
     async with serve(echo, "127.0.0.1", 0, ssl=context, compression=None,
                      extensions=extensions, subprotocols=["echo"], ping_interval=None) as server:
-        args.port_file.write_text("127.0.0.1:" + str(server.sockets[0].getsockname()[1]))
+        args.port_file.write_text("127.0.0.1:" + str(server.sockets[0].getsockname()[1]), newline="\n")
         await asyncio.Future()
 
 

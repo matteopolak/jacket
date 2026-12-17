@@ -288,9 +288,12 @@ pub(crate) struct LazyLexer<'a> {
 pub(super) const FILL_BATCH: usize = 32;
 
 impl<'a> LazyLexer<'a> {
-    /// An empty token list with room for the tokens of `text`.
+    /// An empty token list with room for the tokens a lazy parse of `text` makes: the declarations
+    /// of a library file, not the bodies (stepped over) nor the branches the platform rules out. Room
+    /// for every token of the text would reserve eight times its size, for the libraries of every
+    /// compile.
     pub(crate) fn buffer(text: &str) -> Vec<Token> {
-        Vec::with_capacity(text.len() / 3 + 16)
+        Vec::with_capacity(text.len() / 12 + 16)
     }
 
     pub(crate) fn new(file: FileId, text: &'a str, target: PlatformTarget) -> Self {

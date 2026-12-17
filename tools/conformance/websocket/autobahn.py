@@ -146,7 +146,7 @@ def fetch_image(cache: Path) -> Path:
                 blob.unlink()
                 raise SystemExit(f"layer {digest} of {REPOSITORY} does not match its digest")
         unpack_layer(blob, root)
-    (root / ".complete").write_text(MANIFEST + "\n")
+    (root / ".complete").write_text(MANIFEST + "\n", newline="\n")
     return root
 
 
@@ -180,7 +180,7 @@ def run_mode(mode: str, image: Path, program: Path, work: Path, native: Path) ->
                 "exclude-agent-cases": {}}
         arguments = [f"127.0.0.1:{port}", "jacket"]
     spec_path = work / f"spec-{mode}.json"
-    spec_path.write_text(json.dumps(spec, indent=1))
+    spec_path.write_text(json.dumps(spec, indent=1), newline="\n")
     loader, libs = loader_arguments(image)
     log = work / f"autobahn-{mode}.log"
     done = run_sandboxed(
@@ -188,7 +188,7 @@ def run_mode(mode: str, image: Path, program: Path, work: Path, native: Path) ->
          str(image / "opt/pypy/bin/wstest"), str(spec_path), str(program), str(port), mode, *arguments],
         reads=[image, program.parent, spec_path.parent, *([native] if native.is_dir() else [])], writes=[out],
         scratch=work / "scratch", check=False, capture=True, timeout=3 * 3600)
-    log.write_text(done.stdout + done.stderr)
+    log.write_text(done.stdout + done.stderr, newline="\n")
     index = out / "index.json"
     if done.returncode != 0 or not index.exists():
         sys.stderr.write((done.stdout + done.stderr)[-4000:])
@@ -246,7 +246,7 @@ def main() -> int:
                 print(f"  {mode} case {case}: expected {before}, got {now}")
                 status = 1
     if args.update:
-        EXPECTED.write_text(json.dumps(updated, indent=1, sort_keys=False) + "\n")
+        EXPECTED.write_text(json.dumps(updated, indent=1, sort_keys=False) + "\n", newline="\n")
         return 0
     return status
 

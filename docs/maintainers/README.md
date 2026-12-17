@@ -12,7 +12,7 @@ How the compiler, the standard library and the tools are built, tested and relea
 
 ## Native and browser
 
-- [LLVM backend](native/llvm-backend.md), [Cranelift backend](native/cranelift-backend.md), [TPDE backend](native/tpde-backend.md), [C ABI](native/c-abi.md), [C++ vtables](native/cpp-vtables.md), [linking](native/native-linking.md), [debug info](../targets/debug-info.md) and [debugger visualizers](../targets/debugger-visualizers.md), [sanitizers](../targets/sanitizers.md), [crash runtime build](native/crash-runtime-build.md).
+- [LLVM backend](native/llvm-backend.md), [Cranelift backend](native/cranelift-backend.md), [TPDE backend](native/tpde-backend.md), [direct backend plan](native/direct-backend-plan.md), [C ABI](native/c-abi.md), [C++ vtables](native/cpp-vtables.md), [linking](native/native-linking.md), [debug info](../targets/debug-info.md) and [debugger visualizers](../targets/debugger-visualizers.md), [sanitizers](../targets/sanitizers.md), [crash runtime build](native/crash-runtime-build.md).
 - [Windows](../targets/windows.md), [Windows console colors](native/windows-console-colors.md).
 - [WebAssembly](../targets/wasm-target.md), [per-CPU Linux POSIX bindings](native/linux-cpu-bindings.md), [embedded and freestanding targets](../targets/embedded.md), [bindings for another target](native/bindings-targets.md), [toolchain discovery](../targets/toolchain-discovery.md).
 - [Browser bundle](browser-bundle.md).

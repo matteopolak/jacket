@@ -124,7 +124,7 @@ def fetch(full: bool = False) -> Path:
             path.write_bytes(data)
     shortest_file = target / "shortest.txt"
     if not shortest_file.exists():
-        shortest_file.write_text("".join(vectors()), encoding="ascii")
+        shortest_file.write_text("".join(vectors()), encoding="ascii", newline="\n")
     return target
 
 

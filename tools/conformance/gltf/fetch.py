@@ -37,7 +37,7 @@ def fetch(samples=False):
                     member.name = os.sep.join(parts)
                     members.append(member)
             tar.extractall(target, members=members, filter="data")
-        stamp.write_text(commit)
+        stamp.write_text(commit, newline="\n")
     return root
 
 

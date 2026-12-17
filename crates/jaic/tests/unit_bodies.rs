@@ -148,6 +148,26 @@ fn compile_entry(
     epoch: u64,
     verify: bool,
 ) -> (Vec<(u64, String)>, jaic::sema::unit_cache::UnitUses) {
+    let (listed, uses, _) = compile_facts(cache, entry, stdlib, epoch, verify);
+
+    (listed, uses)
+}
+
+/// What a compile made besides its functions: the libraries it links, sorted, and how many
+/// globals hold the bytes `1, 2, 3`, which the library of the test takes the address of.
+#[derive(Debug, PartialEq, Eq)]
+struct Made {
+    libraries: Vec<String>,
+    address_copies: usize,
+}
+
+fn compile_facts(
+    cache: Option<&Arc<UnitCache>>,
+    entry: &Path,
+    stdlib: &Path,
+    epoch: u64,
+    verify: bool,
+) -> (Vec<(u64, String)>, jaic::sema::unit_cache::UnitUses, Made) {
     let entry = entry.to_path_buf();
     let stdlib = stdlib.to_path_buf();
     let mut options = Options::host();
@@ -174,8 +194,24 @@ fn compile_entry(
         .expect("the output is prepared");
 
     let listed = listings(&compiler);
+    let p = &compiler.out.program;
+    let mut libraries: Vec<String> = p.libraries.iter().map(|l| l.name.clone()).collect();
+    let copies = p
+        .globals
+        .iter()
+        .filter(|g| g.name == "const" && g.init == [1, 2, 3])
+        .count();
 
-    (listed, compiler.unit_uses)
+    libraries.sort();
+
+    (
+        listed,
+        compiler.unit_uses,
+        Made {
+            libraries,
+            address_copies: copies,
+        },
+    )
 }
 
 #[test]
@@ -421,4 +457,157 @@ fn a_unit_loaded_with_a_type_an_enum_member_and_an_untyped_number_is_stored() {
     );
     assert_eq!(other, expected);
     assert_ne!(other, first);
+}
+
+const OWN_TYPE: &str = "#import \"Basic\";\nItem :: struct { x: int; }\nmain :: () {\n    items: [..] Item;\n    array_add(*items, .{x = 1});\n    print(\"%\\n\", items.count);\n}\n";
+
+#[test]
+fn a_library_generic_over_the_programs_own_type_is_kept_and_taken_back() {
+    let dir = test_support::TempDir::new("unit-bodies-own-type");
+    let cache = Arc::new(UnitCache::default());
+    let (cold, _) = compile_with(&cache, &dir, OWN_TYPE, false);
+    let (_, checked) = compile_with(&cache, &dir, OWN_TYPE, true);
+
+    assert!(checked.body_hit > 0, "{checked:?}");
+
+    let (warm, uses) = compile_with(&cache, &dir, OWN_TYPE, false);
+
+    assert!(uses.body_hit > 0, "{uses:?}");
+    assert_eq!(warm, cold);
+
+    // Another program has other types under the same names: nothing of the first is taken.
+    let other = OWN_TYPE.replace("x: int;", "x: int; y: float;");
+    let (_, uses) = compile_with(&cache, &dir, &other, true);
+
+    assert!(uses.body_built > 0, "{uses:?}");
+}
+
+/// Compiles `program` against a library of one unit with `source` from source, then twice from
+/// the store (kept bodies checked, then taken), and requires the same code and the same
+/// libraries and storage each time; returns what the first compile stored and what the last took.
+fn kept_mini_bodies_make_what_source_makes(
+    source: &str,
+    program: &str,
+    stored: &[&str],
+) -> (
+    jaic::sema::unit_cache::UnitUses,
+    jaic::sema::unit_cache::UnitUses,
+    usize,
+) {
+    let dir = test_support::TempDir::new("unit-bodies-effects");
+    let entry = dir.join("program.jai");
+    let stdlib = mini_library(&dir, source);
+
+    std::fs::write(&entry, program).unwrap();
+
+    let cache = Arc::new(UnitCache::default());
+    let (cold, cold_uses, cold_made) = compile_facts(Some(&cache), &entry, &stdlib, 1, false);
+    // Checking a kept body lowers it as well, so it makes its storage twice: only the code is
+    // compared there.
+    let (checked, ..) = compile_facts(Some(&cache), &entry, &stdlib, 1, true);
+    let (warm, warm_uses, warm_made) = compile_facts(Some(&cache), &entry, &stdlib, 1, false);
+
+    let refused = cache.refused_bodies();
+
+    for name in stored {
+        assert!(!refused.iter().any(|r| r == name), "{name} is refused");
+    }
+
+    assert_eq!(cold, checked);
+    assert_eq!(cold, warm);
+    assert_eq!(cold_made, warm_made);
+
+    (cold_uses, warm_uses, cold_made.address_copies)
+}
+
+#[test]
+fn bodies_taking_a_constants_address_and_running_code_and_naming_a_library_are_kept() {
+    let library = "TABLE :: u8.[1, 2, 3];\n\
+        first :: () -> *u8 { return *TABLE[0]; }\n\
+        second :: () -> *u8 { return *TABLE[0]; }\n\
+        seven :: () -> s64 { return 7; }\n\
+        scaled :: (x: s64) -> s64 { return x * #run seven(); }\n\
+        libm :: #system_library \"libm\";\n\
+        cos_of :: (x: float64) -> float64 #foreign libm \"cos\";\n\
+        wave :: (x: float64) -> float64 { return cos_of(x); }\n";
+    let program = "#import \"Mini\";\n\
+        main :: () { a := first(); b := second(); c := scaled(2); d := wave(1.0); }\n";
+    let (cold, warm, copies) = kept_mini_bodies_make_what_source_makes(
+        library,
+        program,
+        &["first", "second", "scaled", "wave"],
+    );
+
+    assert_eq!(copies, 1, "both bodies share the storage of the table");
+
+    // The five bodies of the unit are all stored, and all are taken.
+    assert!(cold.body_built >= 5, "{cold:?}");
+    assert!(warm.body_hit >= 5, "{warm:?}");
+}
+
+#[test]
+fn the_bodies_of_a_foreign_library_a_constants_address_and_a_run_of_the_library_are_stored() {
+    let dir = test_support::TempDir::new("unit-bodies-refused");
+    let entry = dir.join("program.jai");
+
+    std::fs::write(
+        &entry,
+        "#import \"Basic\";\n#import \"File\";\n#import \"Extensions/Digest\";\n\
+         main :: () {\n    f, ok := file_open(\"x\");\n    if ok file_close(*f);\n    \
+         s := digest(.MD5, \"abc\");\n    print(\"% %\\n\", 1.5, s.bytes[0]);\n}\n",
+    )
+    .unwrap();
+
+    let cache = Arc::new(UnitCache::default());
+    let stdlib = test_support::repo::root().join("stdlib");
+    let (_, uses, _) = compile_facts(Some(&cache), &entry, &stdlib, 1, false);
+    let refused = cache.refused_bodies();
+
+    assert!(uses.body_built > 20, "{uses:?}");
+
+    // `file_close` and `free_runtime_context` name a foreign library, `md5_block` and
+    // `scaled_round` take the address of a table, and `leading_digits` runs code of the library
+    // while it is checked.
+    for name in [
+        "file_close",
+        "free_runtime_context",
+        "md5_block",
+        "scaled_round",
+        "leading_digits",
+    ] {
+        assert!(!refused.iter().any(|r| r == name), "{name} is refused");
+    }
+}
+
+#[test]
+fn a_body_that_needs_another_lowered_inside_it_is_kept_with_the_inner_one() {
+    // `outer` runs `twice` while it is checked, which lowers `twice` and `inner` inside it; `inner`
+    // takes the address of a table, and the three are stored with their own logs.
+    let library = "TABLE :: u8.[1, 2, 3];\n\
+        inner :: (x: s64) -> s64 { p := *TABLE[0]; return x + cast(s64) <<p; }\n\
+        twice :: (x: s64) -> s64 { return inner(x) * 2; }\n\
+        outer :: () -> s64 { return #run twice(3); }\n\
+        user :: (x: s64) -> s64 { return twice(x) + outer(); }\n";
+    let program = "#import \"Mini\";\nmain :: () { a := user(1); }\n";
+    let (cold, warm, _) = kept_mini_bodies_make_what_source_makes(
+        library,
+        program,
+        &["inner", "twice", "outer", "user"],
+    );
+
+    assert!(cold.body_built >= 4, "{cold:?}");
+    assert!(warm.body_hit >= 4, "{warm:?}");
+}
+
+#[test]
+fn bodies_naming_a_type_descriptor_or_a_default_image_are_kept_and_make_them_again() {
+    let library = "Point :: struct { x: s64 = 3; y: s64 = 4; }\n\
+        make :: () -> Point { p: Point; return p; }\n\
+        describe :: () -> *Type_Info { return type_info(Point); }\n";
+    let program = "#import \"Mini\";\nmain :: () { a := make(); b := describe(); }\n";
+    let (cold, warm, _) =
+        kept_mini_bodies_make_what_source_makes(library, program, &["make", "describe"]);
+
+    assert!(cold.body_built >= 2, "{cold:?}");
+    assert!(warm.body_hit >= 2, "{warm:?}");
 }

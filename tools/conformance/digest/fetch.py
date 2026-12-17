@@ -115,11 +115,11 @@ def fetch() -> Path:
                 (target / "sha" / Path(member).name).write_bytes(archive.read(member))
     entries = catalogue()
     (target / "crc-catalogue.txt").write_text(
-        "".join(f"{n} {w} {p:x} {i:x} {int(a)} {int(b)} {x:x} {c:x}\n" for n, w, p, i, a, b, x, c in entries), encoding="ascii"
+        "".join(f"{n} {w} {p:x} {i:x} {int(a)} {int(b)} {x:x} {c:x}\n" for n, w, p, i, a, b, x, c in entries), encoding="ascii", newline="\n"
     )
-    (target / "crc-vectors.txt").write_text("".join(crc_vectors(entries)), encoding="ascii")
+    (target / "crc-vectors.txt").write_text("".join(crc_vectors(entries)), encoding="ascii", newline="\n")
     header = repo_file("xxhash", "tests/sanity_test_vectors.h").decode()
-    (target / "xxhash.txt").write_text("".join(xxhash_vectors(header)), encoding="ascii")
+    (target / "xxhash.txt").write_text("".join(xxhash_vectors(header)), encoding="ascii", newline="\n")
     (target / "LICENSE-xxhash").write_bytes(repo_file("xxhash", "LICENSE"))
     return target
 

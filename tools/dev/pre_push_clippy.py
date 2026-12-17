@@ -388,17 +388,43 @@ def clippy(selected: list[str]) -> int:
     return lint_x86_tests(selected)
 
 
-def touches_action_pins(files: set[str]) -> bool:
-    """Whether `files` include a workflow or local action, the only files that hold action pins."""
-    return any(f.startswith((".github/workflows/", ".github/actions/")) for f in files)
+def pushed_diffs(lines: list[str], *paths: str) -> list[str]:
+    """The diff each pushed ref makes against the default branch, limited to `paths`, with no context."""
+    diffs = []
+    for line in lines:
+        parts = line.split()
+        if len(parts) != 4 or parts[1] == ZERO:
+            continue  # a deleted ref pushes nothing
+        base = git("merge-base", parts[1], "origin/main").strip()
+        if base:
+            diffs.append(git("diff", "-U0", f"{base}...{parts[1]}", "--", *paths))
+    return diffs
+
+
+ACTION_PIN = re.compile(r"^\+\s*(?:-\s*)?uses:")
+
+
+def adds_action_pins(diff: str) -> bool:
+    """Whether `diff` adds or changes a `uses:` line, the only kind of line that holds an action pin.
+
+    A workflow edit that leaves every `uses:` line alone needs no pin check: those pins were checked when
+    they were written, and CI checks them all on every push.
+
+        >>> adds_action_pins("+++ b/.github/workflows/ci.yml\\n+      - uses: actions/checkout@abc # v4")
+        True
+        >>> adds_action_pins("+++ b/.github/workflows/ci.yml\\n+        run: just test")
+        False
+    """
+    return any(ACTION_PIN.match(line) for line in diff.splitlines())
 
 
 def main() -> int:
     if sys.argv[1:] == ["check"]:
         return check()
     if sys.argv[1:] == ["touches-actions"]:
-        # Exit 0 when the pushed commits change an action pin, so the hook checks pins only then.
-        return 0 if touches_action_pins(changed_files(sys.stdin.read().splitlines())) else 1
+        # Exit 0 when the pushed commits add or change an action pin, so the hook checks pins only then.
+        diffs = pushed_diffs(sys.stdin.read().splitlines(), ".github/workflows", ".github/actions")
+        return 0 if any(adds_action_pins(d) for d in diffs) else 1
     if os.environ.get("JACKET_HOOKS_NO_CARGO"):
         print("pre-push: JACKET_HOOKS_NO_CARGO is set; skipping clippy", file=sys.stderr)
         return 0

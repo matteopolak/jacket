@@ -34,7 +34,7 @@ def fetch() -> Path:
     target.mkdir(parents=True, exist_ok=True)
     (target / "LICENSE").write_bytes(license_text)
     lines = [f"{name} {data.hex() or '-'}\n" for name, data in sorted(found.items())]
-    cases.write_text("".join(lines), encoding="ascii")
+    cases.write_text("".join(lines), encoding="ascii", newline="\n")
     return target
 
 

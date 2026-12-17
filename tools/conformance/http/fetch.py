@@ -290,7 +290,7 @@ def main():
 
     target = output_dir("llhttp-conformance")
     target.mkdir(parents=True, exist_ok=True)
-    (target / "cases.jai").write_text("\n".join(out) + "\n", encoding="utf-8")
+    (target / "cases.jai").write_text("\n".join(out) + "\n", encoding="utf-8", newline="\n")
     (target / "LICENSE").write_bytes(repo_file("llhttp", "LICENSE"))
 
     print("wrote %d cases (%d skipped, %d with a deviation)" % (total, skipped, deviations))

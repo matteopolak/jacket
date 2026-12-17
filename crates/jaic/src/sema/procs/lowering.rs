@@ -12,6 +12,7 @@ use crate::sema::{
     Arc, Compiler, Diagnostic, ProcId, Result, Span, Sym, TypeId, Value, ast, err, ir,
 };
 use crate::sema::{INTERRUPT_NOTE, SECTION_NOTE};
+use crate::types::TypeKind;
 
 impl Compiler {
     /// Lower one procedure body to IR.
@@ -88,6 +89,10 @@ impl Compiler {
 
         if log {
             self.effects_begin();
+        } else {
+            // What this body does is in no log: the bodies being lowered around it cannot say
+            // what they did.
+            self.effects_taint();
         }
 
         let result = self.lower_body_inner(id, &slot);
@@ -191,10 +196,11 @@ impl Compiler {
             let (Some(generic), Some(_)) = (info.generic, info.bindings) else {
                 continue;
             };
+            let table = &self.ty.types;
             let made_for_attempt = |key: &[crate::sema::InstanceKeyValue]| {
                 key.iter().any(|k| {
-                    k.ty.0 as usize >= types
-                        || matches!(k.value, Value::Type(t) if t.0 as usize >= types)
+                    declared_in_attempt(table, k.ty, types)
+                        || matches!(k.value, Value::Type(t) if declared_in_attempt(table, t, types))
                 })
             };
             let instances = &mut self.pr.procs[generic.0 as usize].instances;
@@ -936,5 +942,19 @@ impl Compiler {
             span,
             "an `@Interrupt` procedure must be `#c_call #no_context` with no parameters and no results",
         )
+    }
+}
+
+/// Whether `ty` is, or points to or holds, a struct, enum or distinct type the attempt declared (one
+/// numbered `since` or later). A procedure type made on the way is the same for the next attempt, so an
+/// instance for it stays: something else may already refer to it.
+fn declared_in_attempt(types: &crate::types::Types, ty: TypeId, since: usize) -> bool {
+    match types.kind(ty) {
+        TypeKind::Struct(_) | TypeKind::Enum(_) | TypeKind::Distinct(_) => ty.0 as usize >= since,
+        TypeKind::Pointer(inner) => declared_in_attempt(types, *inner, since),
+        TypeKind::Array {
+            elem, ..
+        } => declared_in_attempt(types, *elem, since),
+        _ => false,
     }
 }

@@ -12,7 +12,6 @@ use crate::diagnostics::Code;
 use crate::ide::Recorder;
 use crate::lang_items;
 use crate::sema::Diagnostics;
-use crate::sema::MODULE_ASM_NOTE;
 use crate::sema::Output;
 use crate::target::TargetOs;
 use crate::types::TypeKind;
@@ -565,10 +564,6 @@ impl Compiler {
             }
         }
 
-        // Globals alike in all of their content were told apart by creation order: name them by
-        // what uses them now that every user is lowered.
-        self.out.program.settle_global_keys();
-
         // Root workspace setters may have changed target initialization options
         // while settling or lowering. Update the private target data last.
         self.finalize_runtime_configuration()
@@ -1062,6 +1057,9 @@ impl Compiler {
         self.finalize_runtime_configuration()?;
         self.bake_no_reset_globals();
         self.out.drop_unreferenced_code();
+        // What is left is what uses the globals that are alike: name them by it, not by the
+        // code that was lowered and dropped.
+        self.out.program.settle_global_keys();
         self.instantiate_soft_routines(*caps)?;
         self.reject_c_library_calls_without_a_c_library()?;
         self.enable_stack_traces(Span::NONE);
@@ -1349,7 +1347,9 @@ impl Output {
             }
         }
 
-        for (g, live) in program.globals.iter_mut().zip(globals) {
+        program.release_dead_global_keys(&globals);
+
+        for (g, live) in program.globals.iter_mut().zip(&globals) {
             if !live {
                 g.init = Vec::new();
                 g.relocs = Vec::new();
@@ -1357,57 +1357,12 @@ impl Output {
             }
         }
 
+        program.name_emptied_globals(&globals);
+
         for (x, live) in program.foreigns.iter_mut().zip(foreigns) {
             if !live {
                 x.library = None;
             }
         }
-    }
-}
-
-impl Compiler {
-    /// The text of a string constant noted `@Module_Asm`; `None` for any other entity.
-    fn module_asm_text(&self, entity: EntityId, resolved: &Resolved) -> Result<Option<String>> {
-        let EntityKind::Decl {
-            decl, ..
-        } = &self.entity(entity).kind
-        else {
-            return Ok(None);
-        };
-
-        if !decl.notes.iter().any(|n| n.is(MODULE_ASM_NOTE)) {
-            return Ok(None);
-        }
-
-        let Resolved::Const {
-            value: Value::String(text),
-            ..
-        } = resolved
-        else {
-            return err(
-                Code::ModuleAsmNotString,
-                self.entity(entity).span,
-                "`@Module_Asm` goes on a constant string",
-            );
-        };
-        Ok(Some(String::from_utf8_lossy(text).into_owned()))
-    }
-
-    /// The module's assembly: every `@Module_Asm` constant, in source order.
-    fn collect_module_asm(&mut self) -> Result<()> {
-        let mut texts = Vec::new();
-
-        for i in 0..self.ns.export_entities.len() {
-            let entity = self.ns.export_entities[i];
-
-            if let EntityState::Done(resolved) = self.entity(entity).state.clone()
-                && let Some(text) = self.module_asm_text(entity, &resolved)?
-            {
-                texts.push(text);
-            }
-        }
-
-        self.out.program.module_asm = texts;
-        Ok(())
     }
 }

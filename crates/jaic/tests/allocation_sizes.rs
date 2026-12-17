@@ -53,5 +53,8 @@ fn a_global_larger_than_the_address_space_is_refused_without_asking_the_allocato
     drop(c);
     let largest = LARGEST.load(Ordering::Relaxed);
 
-    assert!(largest < 1 << 40, "asked the allocator for {largest} bytes");
+    assert!(
+        (largest as u64) < 1 << 40,
+        "asked the allocator for {largest} bytes"
+    );
 }

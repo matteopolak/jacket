@@ -389,6 +389,81 @@ Splitting by module and inlining through ThinLTO can produce slower code than on
 
 After editing one procedure body of the program's own code at `-O0`: `main` is parsed and declared again (small), imports hit, the edited body is checked, other bodies of `main` hit the body cache by `(entity, body source hash, observations)`, one function is generated, the executable is linked. After editing a signature in a project library: that unit is rebuilt; if its interface hash changed, importers rebuild, otherwise they hit.
 
+### Caching the program's own files (plan)
+
+**What was measured first.** `examples/editor` (2,841 lines of its own, 97 library units) costs 2,298.6 M from source and 1,344.9 M warm with every library unit and body kept (1.7x). In that warm compile 1,634 library bodies are kept and none is missed. Lowering time by kind (wall time inside `lower_body`, so only the shares matter; nested lowerings overlap): bodies the store refused or never offered, from the library, are about 70% (526 refused: `toml_*`, `json_*`, `property`, `prepare_thread`, instances with program types; 351 not offered, among them 99 anonymous procedures); the 171 bodies written in the program's own files are about 10%; the 1,626 kept bodies are about 12%. `#run` of the library that the store refuses (Toml 13, Args 3, Json 5, Deflate 3) is a few percent. So the program's own text is not where most of the warm cost is: a cache of the program's files that replays their statements and bodies would save at most the 10%, unless it also lets the instances that name the program's types be kept, which is most of the refused 526. That is the case for the work: a program type is nameable once its file is a unit, so an instance of a library template over it can be stored.
+
+**Design.**
+
+- *A program unit.* Each file of the program, or each `#load` group (a file with the files it loads), is exported as a unit named by its path below the program's folder (the folder of the entry file, as `#import,dir` units already are), with a key of its **content hash** and the same options as a library unit. The records are the ones a library unit has (statements with their stubs, entities with answers, struct layouts, bodies, instances, runs); nothing in the format changes except `UnitRef.path`, which may now name a program file.
+- *What a file observes.* Besides the interface hashes of the units it imports and the observations a library unit records, a program file records the content hash of each file its `#load`s, and every `#import`'s unit key. A file that `#insert`s or `#run`s something that reads the file system, the environment or the program parameters is not stored, as for a library unit.
+- *Invalidation.* The store holds, per file, an **interface hash** (what other units can see: the names, signatures, struct layouts, constants, templates' text) and a **body hash** (everything else). A body-only edit changes the file's content hash and body hash but not its interface hash: the file's own bodies are checked again (its entry misses), and every other file that imports or loads it still hits, because they depend on the interface hash only. An interface edit changes the interface hash: the files that name the changed entity miss; the rest hit. This is the rule of the library units, applied with the interface hash of a program file in place of the `stdlib_epoch`.
+- *The main entry.* The file that holds `main`, the `#program_export`s and the metaprogram's output is stored like any other. The program's result (`main`'s lowered code, the program's globals) is made each compile, since it is the reach of everything. What the entry file adds to the shared `Context` (`#add_context`) is part of its interface hash.
+- *`#run` in program files.* A run of a program file is answered from the store by the rule of the library runs (pure, nothing reached that is not stored); a program's `#run` that reads the world is run each compile and makes its file miss.
+- *Build metaprograms.* A `#run build()` that sets options or adds files with `add_build_file` or `add_build_string` is run each compile, and its output (the code it inserts) is part of the observations of the files it adds: a file added by text is hashed by that text. A metaprogram that changes what a file sees (`#placeholder`s it defines, `#add_context`) makes the files that use them miss when it changes.
+- *Editors.* An editor compile does not use the stored things, as today.
+
+**Order of work.** (1) Make a program file nameable: `UnitRef.path` for a program file, a name for the types it declares, so an instance over them is keyable. (2) Export a program's files as units and replay them; a rebuild with nothing changed must list the code a source compile lists. (3) The interface and body hashes, and the miss rule above; the test is an edit of a body, of a signature and of a struct in one file of a program. (4) Measure `examples/editor` after a body-only edit of one file against 2,298.6 M.
+
+**Open fork.** The measurement above says the cheaper lever for the editor is the 526 refused library bodies (instances with the program's types and the `toml`/`json` metaprogramming), and that a cache of the program's files helps mostly because it makes those instances keyable. The plan builds the cache of the program's files; if the orchestrator prefers, the first step can be only the nameable program types (step 1), which gives the instances without replaying any file.
+
+**Step 1 done: program types are nameable.** A program's own module has no path and no unit key of its own. While no metaprogram may add code and the compile is not an editor's, its key is now a hash of the path and text of every program file loaded so far (a file that arrives later makes another key, and what was made before it is not stored under the new one). A struct, an enum or a procedure of the program is named by that key and its declaration, so a body that names it, and an instance of a library template over it, can be stored and found by a compile of the same program. An instance of a polymorphic struct given types (`Table(String, int)`, `File_Watcher(Editor)`) is named by the polymorphic struct and its types, and the parameter scope a body makes by instantiating one no longer makes the body unstorable. Alike constants that were told apart by the order the compile made them in are now keyed by their users after the dead code is dropped, so a compile that replays bodies and one that lowers them list the same keys. Instruction counts (second compile minus first, in one process):
+
+| program | from source | warm before | warm after |
+| --- | --- | --- | --- |
+| hello | 121.1 M | 50.4 M | 50.9 M |
+| Linear + SIMD | 258.1 M | 86.5 M | 87.0 M |
+| `examples/editor` | 2,295.6 M | 1,344.9 M | 1,315.8 M |
+
+The hello and Linear numbers rise by about 0.5 M, the cost of hashing the program's files. The editor gain is 2% and not the 15% the profile suggested: of the bodies still refused when the editor is lowered, the biggest groups are bodies that made a procedure no unit names (79 procedures with no declaration of their own, 30 instances over a value that is not a type) and 68 that made something the log does not hold. The anonymous procedures are next.
+
+**Cold compile with no store.** The recording of a body's effects starts only when a store is attached (`body_slot` returns before `effects_begin` otherwise), and the other bookkeeping is a vector check. Measured with `jaic -check` (instruction counts) against the tree before the body store (`42f83e65`): hello 155.87 M then, 155.84 M now; `examples/editor` 2,315.7 M then, 2,320.2 M now (+0.2%). The one cost that was always paid was settling the keys of alike globals twice, once after lowering and once after the dead code is dropped; the first was removed (+4.9 M on the editor) and the second reads only the globals that need it. The corpus projects are not in this checkout, so the corpus `check` numbers of the CI gate were not measured here.
+
+### What is left (after the missing effects were recorded and nested bodies got logs)
+
+**More kinds of effect are recorded.** A body is no longer refused because lowering it made one of these:
+
+- a library, by resolving the declaration of a foreign procedure it calls (checked against the foreign symbols the body made);
+- the static storage of an aggregate constant's address, the one global every body that takes the address shares (`Output::const_addr_globals`). The stored body keeps the global with the type of the constant, and a replay finds it by its type, bytes and pointers, or makes it once;
+- a `#run` that only computed its answer (`effects_run_done`, the single point a run is recorded at, next to `#modify`).
+
+A body lowered inside another has a log of its own. When it is stored, the outer body takes over what it asked for, so the functions it made are accounted for; when it is refused, the outer body is refused too, as it cannot say what happened. A body lowered with no log taints every body around it.
+
+**Measured** with `crates/jaic/examples/unit_memory_bench.rs` on macOS arm64: instructions retired, `-threads 1`, serial parse, inside the `tools/bench` sandbox, best of three; the warm figure is the mean of two further compiles. "Cold" is a compile from source with no store. The compile that fills the store costs about 2.2 times that, once.
+
+| Project | Cold | Warm before | Warm after counts | Warm after nested logs |
+| --- | --- | --- | --- | --- |
+| `rexim--aoc-2023/02` (small) | 285.1 M | 137.8 M | 133.9 M | 134.0 M |
+| `sjorsdonkers--toml-jai/examples/custom_handlers` | 449.0 M | 292.2 M | 281.8 M | 281.2 M |
+| `segcore--jai-protobuf/tools/protoc-jai` | 603.8 M | 262.1 M | 260.3 M | 258.2 M |
+| `mimhufford--jaidoku` | 570.3 M | 217.5 M | 215.5 M | 215.2 M |
+| `examples/editor` | 2,269.8 M | 1,486.2 M | 1,427.2 M | 1,409.9 M |
+
+Cold compiles do not change (within 0.5% from run to run). The editor's warm compile is 5.1% cheaper in all, with 68 more bodies kept (1,801 to 1,869 of 2,412 lowered). Count mismatches went from 76 to 0 there; the corpus has 3 left (a warning made during lowering).
+
+**Refusals by class.** Counted over 38 projects of `tools/bench/gate-corpus.json` that compile without arguments (8,539 library bodies lowered, 7,277 kept, 1,262 refused) and on `examples/editor` (2,412 lowered, 1,869 kept, 543 refused). Bodies that no unit names (the "no key" rows) are not in the lowered count.
+
+| Class | Corpus | Editor | Expected value |
+| --- | --- | --- | --- |
+| Names a global the compiler made from a type: `type_info.<Type>` | 351 | 141 | High. Made in one place from the type, so a replay can make it again from the stored type. |
+| Names a global the compiler made from a type: `default.<Type>` initializer image | 249 | 135 | High, with the row above. |
+| No key: instance given a type no unit names | 192 | 117 | Medium. Types of the program itself and anonymous structs. |
+| No key: the program's own bodies | 134 | 179 | Needs the cache of the program's own files (the plan above). |
+| Capture refused after every global was named (not split further) | 128 | 62 | Unknown; list what each fails on first. |
+| Made a struct no unit names (declared in a body) | 103 | 12 | Low. |
+| Tainted: a body inside it was refused or had no log, a run was not pure, or lowering failed | 96 | 34 | Medium. Mostly the classes above, reached through a callee that is lowered inside the body. |
+| Made a function or foreign symbol that no procedure it asked for owns | 88 | 11 | Unknown. |
+| Made an instance given a type no unit names | 51 | 28 | Same cause as the "no key" instances. |
+| Needs a procedure that cannot be named (declared inside a struct or a body) | 45 | 13 | Low. |
+| Made a nested procedure or a lambda | 34 | 81 | Low in the corpus, higher in the editor. |
+| Made a macro or polymorphic template inside the body | 32 | 6 | Low. |
+| Names a variable of the runtime (`__jaic_runtime_configuration`, `gl`, `__command_line_arguments`, `context_pointer`) | 46 | 3 | Low to medium: they have no declaration of a unit. |
+| Exported procedure | 16 | 1 | None; never stored. |
+| Instance given a value that is not a type, int, bool or string (`null`, byte arrays) | 11 | 21 | Low. |
+| Counts differ | 3 | 0 | Low. |
+
+**Order I would try.** (1) The `type_info` and `default` globals: together 600 of the 1,262 refusals on the corpus and 276 of the 543 in the editor, in programs of every size. (2) The 128 captures refused with every global named: list what they fail on. (3) Types of the program for instances, which needs the program's own files as units.
+
 ## 7. Milestones
 
 Each step ships alone and is measured. Targets are goals to check, not results. The correctness check for all of them is the same: compile each of the stdlib's test programs and a set of `examples/` with the cache off, cold, warm and after edits, and require identical diagnostics, `-emit_ir` output and (at `-O0` with Cranelift) identical binaries.

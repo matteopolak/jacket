@@ -462,16 +462,16 @@ fn fixed_cases_are_clean() {
 }
 
 #[test]
-fn unused_parameter_variants_one_directory_over() {
-    // `platform/macos/window.jai` and `platform/windows/window.jai` define `set_title` with the
-    // same parameter names; the build loads one of them. `platform/linux/window.jai` takes other
-    // parameters, so it is no variant and its unused one is reported.
+fn unused_parameter_variants_in_a_file_the_program_names() {
+    // `platform/main.jai` loads `macos/window.jai` and names `windows/window.jai` in a branch the build does not
+    // select: both define `set_title` with the same parameter names, so the ignored `title` is the other's.
+    // `platform/linux/window.jai` is a program of its own that names nothing, so its unused parameter is reported.
     let dir = repo().join("tests/lint/unused_parameter/platform");
     let levels = [("unused_parameter", Level::Warn)];
-    let macos = dir.join("macos/window.jai");
-    let (lints, text) = lint(&macos, &levels);
+    let main = dir.join("main.jai");
+    let (lints, text) = lint(&main, &levels);
 
-    assert!(lints.is_empty(), "{}", rendered(&lints, &text, &macos));
+    assert!(lints.is_empty(), "{}", rendered(&lints, &text, &main));
     let linux = dir.join("linux/window.jai");
     let (lints, text) = lint(&linux, &levels);
 
@@ -485,7 +485,7 @@ fn unused_parameter_variants_one_directory_over() {
 
 #[test]
 fn runs_in_one_process_share_no_state() {
-    // `a/win.jai` has an unused parameter that `b/win.jai` (not loaded) also takes: a variant,
+    // `a/win.jai` has an unused parameter that `b/win.jai` (named, not loaded) also takes: a variant,
     // so no lint. Rewriting `b/win.jai` to other parameters and linting `a/win.jai` again
     // must see the new file, not what the first run read.
     let root = TempDir::new("jailint-runs");
@@ -497,7 +497,7 @@ fn runs_in_one_process_share_no_state() {
 
     std::fs::write(
         &a,
-        "set_title :: (w: int, title: string) -> int {\n    return w;\n}\n\nmain :: () {\n    x := set_title(1, \"t\");\n    if x == 99 return;\n}\n",
+        "#if false {\n    #load \"../b/win.jai\";\n}\n\nset_title :: (w: int, title: string) -> int {\n    return w;\n}\n\nmain :: () {\n    x := set_title(1, \"t\");\n    if x == 99 return;\n}\n",
     )
     .unwrap();
     std::fs::write(

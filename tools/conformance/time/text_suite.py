@@ -105,7 +105,7 @@ def fetch() -> Path:
         lines.append(line("date-time", case, f"RFC 3339 section 5.8 {case.description}"))
     for case in string_cases("format-time.json", "validation of time strings (hh:mm:ss)"):
         lines.append(line("time", case, case.description))
-    (target / "cases.txt").write_text("".join(lines), encoding="ascii")
+    (target / "cases.txt").write_text("".join(lines), encoding="ascii", newline="\n")
     (target / "LICENSE-json-schema-test-suite").write_bytes(license_text())
     (target / "rfc3339.txt").write_bytes(archive("rfc3339").read_bytes())
     return target

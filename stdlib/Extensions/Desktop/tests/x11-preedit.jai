@@ -8,7 +8,8 @@ wide :: (text: [] s32) -> X.XIMText {
 
     result.length = cast(u16) text.count;
     result.encoding_is_wchar = 1;
-    result._string.wide_char = text.data;
+    // `wchar_t` is signed on x86-64 and unsigned on arm64 Linux: the binding says which.
+    result._string.wide_char = cast(type_of(result._string.wide_char)) text.data;
 
     return result;
 }

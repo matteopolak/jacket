@@ -21,7 +21,7 @@ def write_suites(output: Path = output_dir("unicode-text-conformance")) -> Path:
     source = open_source(SimpleNamespace(ucd=None, zip=None))
     output.mkdir(parents=True, exist_ok=True)
     for name in SUITES + PROPERTY_FILES:
-        (output / name.split('/')[-1]).write_text(source.read(name), encoding="utf-8")
+        (output / name.split('/')[-1]).write_text(source.read(name), encoding="utf-8", newline="\n")
     return output
 
 

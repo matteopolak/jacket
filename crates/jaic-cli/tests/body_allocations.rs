@@ -245,8 +245,8 @@ fn a_field_of_a_declared_type_allocates_no_thunk() {
     assert!(per_field < 85, "{per_field} tenths of a block per field");
 }
 
-/// A procedure with an unused parameter looks for a variant in the files beside the program that
-/// it does not load, and the files it does load are resolved once for the run: 30 files of 10
+/// A procedure with an unused parameter looks for a variant in the files the program names and does
+/// not load, and the files it does load are resolved once for the run: 30 files of 10
 /// such procedures, with a variant of each beside them, took 201 000 blocks, 163 000 now.
 #[test]
 fn procedures_with_a_variant_beside_the_program_share_one_list_of_loaded_files() {
@@ -275,6 +275,7 @@ fn procedures_with_a_variant_beside_the_program_share_one_list_of_loaded_files()
     }
 
     beside.push(("other.jai".to_string(), variants));
+    main.push_str("#if false {\n    #load \"other.jai\";\n}\n");
     main.push_str(&format!("main :: () {{\n{calls}}}\n"));
 
     let (blocks, _) = counts_beside(&main, &beside, "total");
@@ -420,4 +421,64 @@ fn a_deflate_checksum_does_not_make_a_hasher() {
         direct < hasher,
         "a CRC-32 from Deflate costs {direct} blocks in bodies, from a hasher {hasher}"
     );
+}
+
+/// A file that names no suppression is not walked to find them: 300 variables of 4 nodes each are visited once more
+/// when a comment names one.
+#[test]
+fn a_file_without_suppressions_is_not_walked_for_them() {
+    const VARIABLES: u64 = 300;
+
+    let mut source = String::from("main :: () {\n");
+
+    for i in 0..VARIABLES {
+        source.push_str(&format!("    v{i} := {i} + {i};\n"));
+    }
+
+    source.push_str("}\n");
+    counts(&source, "total");
+
+    let plain = stat("tree-nodes-visited");
+
+    counts(
+        &format!("{source}// jailint: allow(unused_variable)\n"),
+        "total",
+    );
+
+    let with_comment = stat("tree-nodes-visited");
+
+    println!("{plain} nodes visited, {with_comment} with a suppression");
+    assert!(
+        with_comment >= plain + 2 * VARIABLES,
+        "{plain} nodes visited, {with_comment} with a suppression"
+    );
+}
+
+/// A file the program loads is not read for variants, though a `#load` names it: 300 procedures
+/// of a loaded file were walked once for the rules and once more for the variants.
+#[test]
+fn a_loaded_file_is_not_read_again_for_variants() {
+    const PROCEDURES: u64 = 300;
+
+    let mut part = String::from("f :: (a: s64, b: s64) -> s64 { return a; }\n");
+
+    for i in 0..PROCEDURES {
+        part.push_str(&format!(
+            "g{i} :: (x: s64) -> s64 {{ return x + x + x; }}\n"
+        ));
+    }
+
+    let main = "#load \"part.jai\";\nmain :: () { f(1, 2); }\n";
+    let beside = [("part.jai".to_string(), part)];
+
+    counts_beside("main :: () { }\n", &[], "total");
+
+    let empty = stat("tree-nodes-visited");
+
+    counts_beside(main, &beside, "total");
+
+    let visited = stat("tree-nodes-visited").saturating_sub(empty);
+
+    println!("{visited} nodes visited for {PROCEDURES} procedures");
+    assert!(visited < 12 * PROCEDURES, "{visited} nodes visited");
 }

@@ -95,11 +95,11 @@ main :: () {
         exact_tenth := cast(Long_Double) 1 / 10;
 
         assert(from_literal == exact_tenth && cast(float64) from_literal == 0.1);
-        // Out of s64's range: x87 gives the minimum (like fistp), binary128 saturates.
+        // Out of s64's range a conversion saturates, in x87 and binary128 alike.
         beyond: Long_Double = 1;
         for 1..80 beyond *= 2;
 
-        assert(cast(s64) -beyond == -9223372036854775808);
+        assert(cast(s64) -beyond == -9223372036854775808 && cast(s64) beyond == 9223372036854775807);
         // Reflection does not parse the wide type.
         parsed: Long_Double = 2;
 
@@ -108,11 +108,9 @@ main :: () {
         #if CPU == .X64 {
             // x87: a 64-bit significand; one more bit rounds to even.
             assert(one + power_of_half(63) != one && one + power_of_half(64) == one);
-            assert(cast(s64) beyond == -9223372036854775808);
         } else {
             // binary128: a 113-bit significand.
             assert(one + power_of_half(112) != one && one + power_of_half(113) == one);
-            assert(cast(s64) beyond == 9223372036854775807);
         }
 
         print("ok wide\n");

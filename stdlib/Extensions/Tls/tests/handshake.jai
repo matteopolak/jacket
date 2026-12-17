@@ -1,3 +1,4 @@
+// test: skip_on(.WASM, reason = "needs Extensions/Io fibers, which wasm cannot run (no stack switching)")
 // Handshakes on loopback, checked against the protocol documents: the alert numbers and names of
 // RFC 8446 section 6, the alerts a failed handshake sends, ALPN (RFC 7301) and SNI (RFC 6066
 // section 3). The certificates are the test-only ones in fixtures.

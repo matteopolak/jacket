@@ -1113,6 +1113,7 @@ impl Compiler {
             let g = self.constant_global(ty, agg, span)?;
 
             self.out.const_addr_globals.insert(key, g);
+            self.effects_const_addr(g);
             g
         };
 

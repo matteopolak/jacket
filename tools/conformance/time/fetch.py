@@ -91,7 +91,7 @@ def fetch():
             records.append(struct.pack(">H", len(encoded)) + encoded + struct.pack(">I", len(offsets)) + b"".join(offsets)
                            + struct.pack(">I", len(resolutions)) + b"".join(resolutions))
     (root / "vectors.bin").write_bytes(struct.pack(">I", len(records)) + b"".join(records))
-    stamp.write_text(source("tzdata").sha256 + " vectors-v1\n")
+    stamp.write_text(source("tzdata").sha256 + " vectors-v1\n", newline="\n")
     return root
 
 

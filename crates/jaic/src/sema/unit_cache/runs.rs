@@ -153,14 +153,44 @@ impl Compiler {
         cache.put_run(key, epoch, kept);
     }
 
+    /// Notes a finished run in the logs of the bodies being lowered: a run that only computed
+    /// its answer is code that ran at compile time, which a stored body leaves out and a replay
+    /// need not repeat; any other run did something the logs do not hold. This is the single
+    /// point a `#run` of a body is recorded at.
+    pub(in crate::sema) fn effects_run_done(&mut self, mark: &RunMark) {
+        if self.pr.effects.is_empty() {
+            return;
+        }
+
+        if self.run_only_computed_in(mark, true) {
+            self.effects_modify_run(&mark.counts);
+        } else {
+            for log in &mut self.pr.effects {
+                log.tainted = true;
+            }
+        }
+    }
+
     pub(in crate::sema) fn run_only_computed(&mut self, mark: &RunMark) -> bool {
+        self.run_only_computed_in(mark, false)
+    }
+
+    /// [`Self::run_only_computed`]; with `logged`, the libraries, foreign symbols, variables and
+    /// constant addresses that bodies lowered for the run made do not count against it, as the
+    /// logs of those bodies hold them.
+    fn run_only_computed_in(&mut self, mark: &RunMark, logged: bool) -> bool {
         let interp = &self.ct.interp;
+        let same = if logged {
+            mark.counts.same_but_logged(&self.effect_counts())
+        } else {
+            mark.counts.same_but_made(&self.effect_counts())
+        };
 
         if interp.effects != mark.effects
             || interp.ambient != mark.ambient
             || interp.unit_events.noted_so_far() != mark.events
             || self.ct.traps != mark.traps
-            || !mark.counts.same_but_made(&self.effect_counts())
+            || !same
         {
             return false;
         }

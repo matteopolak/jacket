@@ -1,3 +1,4 @@
+// test: skip_on(.WASM, reason = "needs Extensions/Io fibers, which wasm cannot run (no stack switching)")
 // `certificate_names` on certificates assembled byte by byte (X.509 as in RFC 5280, section 4.1 and
 // 4.2.1.6, DER as in ITU-T X.690): every kind of general name, the string types of a common name,
 // long-form lengths, an old version 1 certificate, and certificates cut short. The signature and

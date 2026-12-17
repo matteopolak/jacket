@@ -7,10 +7,11 @@ mod import;
 mod memory;
 mod params;
 mod runs;
+mod slots;
 pub(in crate::sema) use import::Replay;
 pub mod records;
 
-pub(in crate::sema) use bodies::{BodySlot, EffectLog};
+pub(in crate::sema) use bodies::EffectLog;
 pub use bodies::{GlobalRef, InstArg, NameRef, ProcRef, StoredBody, SymArg, SymType};
 pub use export::{
     ExportError, LoadedUnit, export_unit, export_unit_with, loaded_units, reexport_unit,
@@ -18,6 +19,7 @@ pub use export::{
 pub use memory::{CacheStats, Lookup, UnitCache, UnitKey, UnitUses};
 pub(in crate::sema) use runs::{ModifySlot, RunSlot};
 pub use runs::{StoredModify, StoredValue};
+pub(in crate::sema) use slots::BodySlot;
 
 /// The file of the unit whose path (as `UnitRef::path` writes it) is `unit` and whose parameters
 /// are `params`, in the store `dir`.
