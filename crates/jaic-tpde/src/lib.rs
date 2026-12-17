@@ -112,6 +112,8 @@ pub const CAPABILITIES: Capabilities = Capabilities {
     float16: false,
     float128: false,
     x87: true,
+    x87_aggregates: true,
+    quad_aggregates: false,
     dynamic_alloca: false,
 };
 

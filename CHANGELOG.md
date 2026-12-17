@@ -109,6 +109,7 @@ Large projects no longer slow down with their size.
 
 Json and Toml share one core, and the HTTP/2 and WebSocket servers follow their RFCs more closely.
 
+- `File` keeps `\\?\` and UNC roots on Windows in `normalize`, `components`, `join` and `is_absolute`, so `\\?\C:\dir` opens.
 - `freetype`, `Vulkan`, `ImGui` and `nvidia_aftermath` compile on 32-bit Linux: their declarations are read for each Linux CPU.
 - `free_toml` leaves a `skip_deserializing` field alone, as `free_json` does, where it freed a literal stored there.
 - A quoted empty name, `@toml(rename="")`, is a key, as it is in Json.

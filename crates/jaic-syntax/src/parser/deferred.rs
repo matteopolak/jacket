@@ -390,7 +390,7 @@ impl Parser<'_> {
             let skipped = self
                 .feed
                 .as_mut()
-                .is_some_and(|feed| feed.skip_body(&mut self.toks, open));
+                .is_some_and(|feed| feed.skip_body(&mut self.toks, open, false));
 
             if skipped {
                 self.paren_closes.take();

@@ -207,8 +207,8 @@ impl Session {
         let Some((analysis, rows_text)) = self.declarations(uri) else {
             return Vec::new();
         };
-        let at = crate::semantic::Shift::between(rows_text.as_bytes(), doc.text.as_bytes())
-            .to_old_or_edit(at);
+        let at = crate::semantic::DocMap::between(rows_text.as_bytes(), doc.text.as_bytes())
+            .to_compile_or_edit(at, crate::semantic::Bias::Outside);
 
         analysis
             .rows

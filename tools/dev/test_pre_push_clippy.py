@@ -186,3 +186,10 @@ class NativeProbeTests(unittest.TestCase):
 if __name__ == "__main__":
     unittest.main()
 
+
+
+class ActionPinTests(unittest.TestCase):
+    def test_only_workflow_and_action_changes_need_the_pin_check(self):
+        self.assertTrue(pre_push_clippy.touches_action_pins({"src/a.rs", ".github/workflows/ci.yml"}))
+        self.assertTrue(pre_push_clippy.touches_action_pins({".github/actions/setup/action.yml"}))
+        self.assertFalse(pre_push_clippy.touches_action_pins({"src/a.rs", ".github/pins.json", "docs/x.md"}))

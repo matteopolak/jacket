@@ -231,6 +231,24 @@ impl Parser<'_> {
             return self.parse_static_branch();
         }
 
+        // A parse that lexes as it goes steps over the branch in the text, making no tokens for
+        // it, unless it holds `#import` or does not end where a scan can tell: those are found
+        // below, token by token.
+        let at = self.pos;
+
+        if self.recovery.is_none()
+            && self
+                .feed
+                .as_mut()
+                .is_some_and(|feed| feed.skip_body(&mut self.toks, at, true))
+        {
+            self.paren_closes.take();
+            self.pos = at + 2;
+            self.fill_ahead();
+
+            return Ok(Vec::new());
+        }
+
         let mut open = 0usize;
 
         loop {

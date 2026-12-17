@@ -154,7 +154,8 @@ impl Compiler {
     }
 
     /// `hints` without those of constant arguments between overloads: they are matched by their
-    /// own conversion costs.
+    /// own conversion costs. Integer arithmetic (`SCALE * 2`) asks for no float either: a
+    /// candidate that takes integers must still see an integer.
     fn skip_literal_hints(
         &self,
         procs: &[ProcId],
@@ -163,7 +164,9 @@ impl Compiler {
     ) -> Vec<Option<TypeId>> {
         if procs.len() > 1 {
             for (hint, arg) in hints.iter_mut().zip(args) {
-                if crate::sema::binary::is_number_literal(&arg.value) {
+                if crate::sema::binary::is_number_literal(&arg.value)
+                    || crate::sema::binary::is_integer_arithmetic(&arg.value)
+                {
                     *hint = None;
                 }
             }

@@ -531,7 +531,7 @@ impl Session {
     }
 
     /// Like `with_semantic` for a question about `byte` of `uri`, `query` given the offset in
-    /// the text the answer comes from, and the answer the `Shift` from that text to `text`
+    /// the text the answer comes from, and the answer the `DocMap` from that text to `text`
     /// (none unless requests may not compile: then an older compile answers, if `byte` is
     /// outside what was edited since). When the program's compile skipped that code (an
     /// `#if OS == ...` branch, or a file only another target loads) and has no answer,
@@ -543,20 +543,20 @@ impl Session {
         text: &str,
         byte: usize,
         query: impl Fn(&mut semantic::Analysis, &Path, usize) -> Option<T>,
-    ) -> Option<(T, semantic::Shift)> {
+    ) -> Option<(T, semantic::DocMap)> {
         if !self.may_compile() {
             return self.on_older_compile(uri, text, |a, path, shift| {
-                let at = shift.to_old(byte)?;
+                let at = shift.to_compile(byte, crate::semantic::Bias::Outside)?;
                 Some((query(a, path, at)?, shift.clone()))
             });
         }
 
         let found = self.compiled_at(uri, text, byte, |a, path| query(a, path, byte))?;
-        Some((found, semantic::Shift::none()))
+        Some((found, semantic::DocMap::none()))
     }
 
     /// Runs `query` on the compile of `uri`'s program that answers for `text` exactly, else on
-    /// the last one made, with the `Shift` from its text to `text`; none is compiled and the
+    /// the last one made, with the `DocMap` from its text to `text`; none is compiled and the
     /// text is queued for `warm_pending`. Answers made from an older compile mark themselves
     /// with `take_stale`. While the program's only compile is out for its lints, nothing: the
     /// request is answered again once it is back.
@@ -564,7 +564,7 @@ impl Session {
         &self,
         uri: &DocumentUri,
         text: &str,
-        query: impl FnOnce(&mut semantic::Analysis, &Path, &semantic::Shift) -> Option<T>,
+        query: impl FnOnce(&mut semantic::Analysis, &Path, &semantic::DocMap) -> Option<T>,
     ) -> Option<T> {
         let environment = &self.environment;
         let (files, root, dirs) = self.compile_inputs(uri, text)?;
@@ -573,7 +573,7 @@ impl Session {
 
         if let Some(exact) = cache.cached(environment, &root, &dirs, &files) {
             exact.focus(path);
-            return query(exact, path, &semantic::Shift::none());
+            return query(exact, path, &semantic::DocMap::none());
         }
 
         self.want_compile(uri, text);
@@ -586,7 +586,7 @@ impl Session {
 
         let analysis = cache.latest(&root, &dirs)?;
         let old = analysis.text(path)?;
-        let shift = semantic::Shift::between(old.as_bytes(), text.as_bytes());
+        let shift = semantic::DocMap::between(old.as_bytes(), text.as_bytes());
 
         analysis.focus(path);
         query(analysis, path, &shift)

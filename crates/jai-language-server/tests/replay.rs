@@ -5,7 +5,7 @@
 //! recorded, and the hover and definition answers at every name, all sorted by position.
 //!
 //! This is the safety net for anything that reuses or patches an earlier compile (the kept
-//! compiles, last-good answers moved through a `Shift`, per-body re-checks). Add a script for the
+//! compiles, last-good answers moved through a `DocMap`, per-body re-checks). Add a script for the
 //! next kind of edit that code handles.
 use std::collections::BTreeMap;
 use std::path::PathBuf;

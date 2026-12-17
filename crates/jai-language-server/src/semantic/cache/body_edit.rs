@@ -6,9 +6,9 @@ use jaic::source::Span;
 
 use super::Inputs;
 use crate::semantic::Analysis;
+use crate::semantic::common_ends;
 use crate::semantic::doc_map::{DocMap, Place};
 use crate::semantic::edited::Edits;
-use crate::semantic::shift::common_ends;
 
 /// Bodies of one file replaced in a compile before the next edit checks the program again.
 const MAX_REPLACED: usize = 64;
@@ -81,7 +81,7 @@ pub(super) fn locate(entry: &Analysis, inputs: &Inputs) -> Option<Located> {
         map: DocMap::default(),
         text: Arc::from(""),
     });
-    let (target, from, to) = match (edits.map.to_compile(start), edits.map.to_compile(old_end)) {
+    let (target, from, to) = match (edits.map.place(start), edits.map.place(old_end)) {
         (Place::Checked(from), Place::Checked(to)) => (file, from, to),
         (Place::Replaced(a, from), Place::Replaced(b, to)) if a == b => (a, from, to),
         _ => return None,

@@ -34,6 +34,12 @@ pub struct Capabilities {
     pub float128: bool,
     /// x87 `long double` arithmetic.
     pub x87: bool,
+    /// A C aggregate that holds only an x87 `long double` as a parameter or result (x86-64
+    /// System V: the argument is on the stack, 16-byte aligned, and the result is in `st(0)`).
+    pub x87_aggregates: bool,
+    /// A C aggregate of binary128 `long double`s passed in vector registers (`AArch64` outside
+    /// Apple), as a parameter or result.
+    pub quad_aggregates: bool,
     /// Stack storage whose size is known only when it runs (`Inst::StackAlloc`).
     pub dynamic_alloca: bool,
 }
@@ -46,6 +52,8 @@ impl Capabilities {
         float16: true,
         float128: true,
         x87: true,
+        x87_aggregates: true,
+        quad_aggregates: true,
         dynamic_alloca: true,
     };
 }
@@ -57,6 +65,10 @@ pub enum Gap {
     Float16,
     Float128,
     X87,
+    /// A C aggregate holding only a `long double`, passed or returned by value on x86-64.
+    X87Aggregate,
+    /// A C aggregate of binary128 `long double`s, passed or returned by value on `AArch64`.
+    QuadAggregate,
     /// A 128-bit integer operation that needs a routine (`/`, `%`, float conversions, and
     /// `*` and shifts without native `int128`) which the backend does not have.
     Int128(WideIntOp),
@@ -72,6 +84,14 @@ impl Gap {
             }
             Gap::Float16 | Gap::Float128 | Gap::X87 => {
                 "`float16`, `float128` and `long double` arithmetic".to_string()
+            }
+            Gap::X87Aggregate => {
+                "a C struct holding only a `long double`, passed or returned by value on x86-64"
+                    .to_string()
+            }
+            Gap::QuadAggregate => {
+                "a C struct of binary128 `long double`s, passed or returned by value on AArch64"
+                    .to_string()
             }
             Gap::Int128(_) => "`s128` and `u128` division and float conversions on a target without the runtime routines"
                 .to_string(),

@@ -139,6 +139,8 @@ mod inactive_arm_hover;
 mod indexing_choice;
 #[path = "indexing_progress.rs"]
 mod indexing_progress;
+#[path = "inserted_backtick_declarations.rs"]
+mod inserted_backtick_declarations;
 #[path = "interpolates.rs"]
 mod interpolates;
 #[path = "jacket_toml.rs"]

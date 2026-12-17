@@ -1,6 +1,6 @@
 # Language server edit replay
 
-A test runner that applies real edit sequences to one long-lived `Session` and, after every step, compares what it answers with a `Session` opened fresh on the same texts. It guards anything that reuses or patches an earlier compile: kept compiles, last-good answers moved through a `Shift`, and per-body re-checks.
+A test runner that applies real edit sequences to one long-lived `Session` and, after every step, compares what it answers with a `Session` opened fresh on the same texts. It guards anything that reuses or patches an earlier compile: kept compiles, last-good answers moved through a `DocMap`, and per-body re-checks.
 
 ```sh
 cargo nextest run -p jai-language-server --test integration replay::
@@ -16,7 +16,7 @@ A digest (`jaic::ide::verify::Digest`) is a list of sorted sections:
 - hover and definition answers at every reference the compiler recorded;
 - the session's own diagnostics (lints included), hovers and definitions at every identifier of each open document.
 
-`Session::fact_digest` reaches the compile that answers for a document. With `deferred` set the session may not compile for requests, so queries first answer from the last compile through a `Shift`; `check` then runs the compile (`warm_pending`) and compares.
+`Session::fact_digest` reaches the compile that answers for a document. With `deferred` set the session may not compile for requests, so queries first answer from the last compile through a `DocMap`; `check` then runs the compile (`warm_pending`) and compares.
 
 `check_compile_stage` compares the check findings of the first publication (`Stage::Compile`) with a fresh session's and returns how many programs were compiled to answer it. Its lints are left out: they are the ones last published, moved (`carried_lints`), and a fresh session published none.
 

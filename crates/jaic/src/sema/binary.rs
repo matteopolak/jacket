@@ -286,6 +286,19 @@ pub(in crate::sema) fn is_number_literal(e: &ast::Expr) -> bool {
     }
 }
 
+/// Arithmetic of integer literals and names (`SCALE * 2`, `-LIMIT`): no float literal and no
+/// call, so nothing in it asks for a float type.
+pub(in crate::sema) fn is_integer_arithmetic(e: &ast::Expr) -> bool {
+    match &e.kind {
+        E::Int(..) | E::Ident(..) => true,
+        E::Unary(ast::UnOp::Neg | ast::UnOp::Plus | ast::UnOp::BitNot, x) => {
+            is_integer_arithmetic(x)
+        }
+        E::Binary(_, a, b) => is_integer_arithmetic(a) && is_integer_arithmetic(b),
+        _ => false,
+    }
+}
+
 fn is_comparison(op: BinOp) -> bool {
     matches!(
         op,

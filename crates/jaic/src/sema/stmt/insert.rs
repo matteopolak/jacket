@@ -24,7 +24,13 @@ impl Compiler {
             replacements,
         } = stmt;
         let target = target.as_ref();
-        let mut op = self.eval_insert_operand(scope, value)?;
+        // `#insert `Name`: the name is the macro caller's.
+        let (operand_scope, operand) = match (&value.kind, f.backtick_scope, f.macros.last()) {
+            (ast::ExprKind::Backtick(inner), Some(caller), _) => (caller, &**inner),
+            (ast::ExprKind::Backtick(inner), None, Some(frame)) => (frame.caller_scope, &**inner),
+            _ => (scope, value),
+        };
+        let mut op = self.eval_insert_operand(operand_scope, operand)?;
         // `#insert,scope(code) "text"`: the text becomes Code inserted there.
         let string_payload = target.is_some()
             && matches!(

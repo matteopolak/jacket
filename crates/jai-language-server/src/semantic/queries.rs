@@ -750,7 +750,7 @@ impl Analysis {
         super::Placement {
             file,
             edits: self.edits.clone().filter(|e| e.file == file),
-            shift: super::Shift::none(),
+            shift: super::DocMap::none(),
         }
     }
 
@@ -759,7 +759,7 @@ impl Analysis {
     pub(crate) fn at(&self, path: &Path, offset: usize) -> Option<(FileId, u32)> {
         let file = self.file(path)?;
         let (file, offset) = match self.edits.as_ref().filter(|e| e.file == file) {
-            Some(edits) => match edits.map.to_compile(offset) {
+            Some(edits) => match edits.map.place(offset) {
                 Place::Checked(at) => (file, at),
                 Place::Replaced(segment, at) => (segment, at),
             },
@@ -945,13 +945,16 @@ impl Analysis {
         let Some(old) = self.text(path) else {
             return;
         };
-        let shift = super::Shift::between(old.as_bytes(), text.as_bytes());
+        let shift = super::DocMap::between(old.as_bytes(), text.as_bytes());
 
         for name in names.iter_mut() {
             for span in std::iter::once(&mut name.decl).chain(name.docs.as_mut()) {
                 if span.file == file {
-                    span.start = shift.to_new_or_same(span.start as usize) as u32;
-                    span.end = shift.to_new_or_same(span.end as usize) as u32;
+                    span.start = shift
+                        .to_doc_or_same(span.start as usize, crate::semantic::Bias::After)
+                        as u32;
+                    span.end = shift.to_doc_or_same(span.end as usize, crate::semantic::Bias::After)
+                        as u32;
                 }
             }
         }

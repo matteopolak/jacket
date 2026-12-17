@@ -542,3 +542,47 @@ fn stubs_of_the_standard_library_read_as_a_full_parse() {
     // Most of what the library declares is offered.
     assert!(stubs * 3 > statements, "{stubs} of {statements}");
 }
+
+/// The tokens made for `text`, less the bytes the lexer is charged for being made.
+fn tokens_of(text: &Arc<str>) -> (crate::parser::File, u64) {
+    let (parsed, work) = crate::work::measure(|| parse_file_for_target(FileId(1), text, TARGET));
+
+    (parsed.unwrap(), work.saturating_sub(text.len() as u64))
+}
+
+/// A file made around the text of a branch.
+type Shape = fn(&str) -> String;
+
+#[test]
+fn an_inactive_platform_branch_costs_the_tokens_of_its_braces_not_of_its_text() {
+    let inside: String = (0..400)
+        .map(|i| format!("    value_{i} :: (a: s64, b: s64) -> s64 {{ return a + b * {i}; }}\n"))
+        .collect();
+    // The same number of bytes, as one comment.
+    let quiet = format!("    // {}\n", "x".repeat(inside.len() - 8));
+    let cases: [(&str, Shape); 2] = [
+        ("the branch after `#if`", |body| {
+            format!("#if OS == .WINDOWS {{\n{body}}} else {{\n    kept :: 1;\n}}\nafter :: 1;\n")
+        }),
+        ("the branch after `else`", |body| {
+            format!("#if OS == .LINUX {{\n    kept :: 1;\n}} else {{\n{body}}}\nafter :: 1;\n")
+        }),
+    ];
+
+    for (name, make) in cases {
+        let (file, read) = tokens_of(&make(&inside).into());
+        let (_, comment) = tokens_of(&make(&quiet).into());
+        let skipped = file.stmts.iter().all(|stmt| match &stmt.kind {
+            StmtKind::StaticIf(branches) => {
+                branches.then_branch.len() + branches.else_branch.len() <= 1
+            }
+            _ => true,
+        });
+
+        assert!(skipped, "{name} was read");
+        assert!(
+            read < comment + 40,
+            "{name}: {read} tokens for 400 declarations, {comment} for a comment of the same size"
+        );
+    }
+}

@@ -358,10 +358,10 @@ impl<'a> LazyLexer<'a> {
     /// At the `{` that is `toks[open]`: drops the tokens after it and steps over the body to
     /// its matching `}`, which becomes `toks[open + 1]`. False, with nothing changed, when the
     /// body is one the lexer reads itself (`skip::skip_body`) or the lexer cannot go back.
-    pub(crate) fn skip_body(&mut self, toks: &mut Vec<Token>, open: usize) -> bool {
+    pub(crate) fn skip_body(&mut self, toks: &mut Vec<Token>, open: usize, imports: bool) -> bool {
         std::mem::swap(&mut self.lexer.out, toks);
 
-        let skipped = self.lexer.skip_body_at(open);
+        let skipped = self.lexer.skip_body_at(open, imports);
 
         std::mem::swap(&mut self.lexer.out, toks);
 

@@ -82,8 +82,14 @@ impl Session {
             self.with_semantic(uri, text, |a, path| lookup(a, path, callee_start, open))
         } else {
             self.on_older_compile(uri, text, |a, path, shift| {
-                let start = shift.to_old(callee_start)?;
-                lookup(a, path, start, shift.to_old_or_edit(open))
+                let start = shift.to_compile(callee_start, crate::semantic::Bias::Outside)?;
+
+                lookup(
+                    a,
+                    path,
+                    start,
+                    shift.to_compile_or_edit(open, crate::semantic::Bias::Outside),
+                )
             })
         };
         let Some((mut signatures, active)) = found else {

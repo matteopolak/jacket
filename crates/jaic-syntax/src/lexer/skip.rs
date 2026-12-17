@@ -315,16 +315,18 @@ fn here_string_end(src: &[u8], from: usize) -> Option<usize> {
 }
 
 /// The `}` that matches a `{` that ends just before `from`. `None` when the text is not valid
-/// to the lexer before then, when it holds `#import` (a body that imports is read as it is
-/// lexed), or when the `}` is not there.
-pub(crate) fn skip_body(src: &[u8], from: usize) -> Option<BodyEnd> {
+/// to the lexer before then, when it holds `#import` and `imports` is false (a body that imports is read as it is
+/// lexed, unless nothing of it is kept), or when the `}` is not there.
+pub(crate) fn skip_body(src: &[u8], from: usize, imports: bool) -> Option<BodyEnd> {
     let mut scan = Scan::new(src, from);
     let mut depth = 0usize;
 
     loop {
         match scan.next(&BODY_STOPS)? {
             Hit::End => return None,
-            Hit::Directive(name) if &src[name.start..name.end] == b"import" => return None,
+            Hit::Directive(name) if !imports && &src[name.start..name.end] == b"import" => {
+                return None;
+            }
             Hit::Punct {
                 p: P::LBrace, ..
             } => depth += 1,

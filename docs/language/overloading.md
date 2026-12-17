@@ -71,3 +71,11 @@ The compiler type-checks each candidate to determine the overload to use. If no 
 A constructor call may resolve among overloads. Resolution among constructor overloads is independent of declaration order, and the candidates may sit in global scope or in a mix of scopes. [@jblow-2017-07-10-constructors-destructors, 0:23:49] [@jblow-stream-2019-01-29-compiler-debugging-simplification-8, 0:37:53]
 
 A constructor directive may name an overloaded procedure, and the entity pointer passed in first position selects the matching overload. A constructor may also resolve by its arguments when an overload has a struct pointer in first position. [@jblow-stream-2019-01-29-demo-constructors-destructors, 0:45:33] [@jblow-2017-07-10-constructors-destructors, 0:23:29]
+
+## Integer constants next to a float overload
+
+An argument made of integer literals and constant names (`SCALE * 2`) stays an integer when one candidate takes a float and another takes integers, so the integer candidate can match it. An argument with a float literal in it (`n * 14.0`) still asks for the float type.
+
+## `#code` arguments and procedure-typed candidates
+
+A `#code` literal fits only a `Code` parameter. A candidate that takes a procedure type at that position is skipped, wherever it is declared among the overloads.

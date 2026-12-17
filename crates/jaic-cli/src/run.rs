@@ -490,7 +490,7 @@ pub(super) fn compiler_options(cli: &Cli, stdlib: &Path, main: &Path) -> Result<
 fn host_options(cli: &Cli, stdlib: &Path, main: &Path) -> Options {
     let mut inputs = jaic::project::ProgramInputs::for_file(&NativeFs, main, stdlib);
 
-    inputs.extra.clone_from(&cli.shared.imports);
+    inputs.extra.extend(cli.shared.imports.iter().cloned());
     inputs.packages = jaic::sema::PackageImports::grouped(&cli.shared.package_imports);
     let mut options = Options::for_program(&NativeFs, main, &inputs);
 

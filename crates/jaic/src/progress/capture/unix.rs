@@ -165,6 +165,7 @@ pub(crate) fn install(forward: Forward) -> rustix::io::Result<bool> {
         saved_out.as_ref().map_or(-1, AsRawFd::as_raw_fd),
         Ordering::Relaxed,
     );
+    signals::end_cleanly();
     let relay = std::thread::Builder::new()
         .name("jaic-output".into())
         .spawn(move || relay(streams, wake_read, forward))
@@ -279,6 +280,96 @@ pub(crate) fn release_now() {
             #[allow(unsafe_code)]
             let _ = restore(unsafe { BorrowedFd::borrow_raw(fd) });
         }
+    }
+}
+
+/// Ending the process by `SIGINT` or `SIGTERM` while output is relayed.
+///
+/// The default action ends the process at once, and what the program wrote last is still in the
+/// pseudo-terminals, never copied to the real terminal. The handler hands that over ([`release_now`])
+/// and then takes the default action, so the process still ends by the signal and its parent sees
+/// the usual status.
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+#[allow(unsafe_code, reason = "`sigaction` has no safe wrapper in `rustix`")]
+mod signals {
+    use std::ffi::c_int;
+    use std::sync::Once;
+
+    const SIGINT: c_int = 2;
+    const SIGTERM: c_int = 15;
+    const SIG_DFL: usize = 0;
+
+    #[cfg(target_os = "macos")]
+    #[repr(C)]
+    #[derive(Clone, Copy)]
+    struct SigAction {
+        handler: usize,
+        mask: u32,
+        flags: c_int,
+    }
+
+    #[cfg(target_os = "linux")]
+    #[repr(C)]
+    #[derive(Clone, Copy)]
+    struct SigAction {
+        handler: usize,
+        mask: [u64; 16],
+        flags: c_int,
+        restorer: usize,
+    }
+
+    unsafe extern "C" {
+        fn sigaction(sig: c_int, act: *const SigAction, old: *mut SigAction) -> c_int;
+    }
+
+    /// Puts the handler in place for each of the two signals whose action is still the default:
+    /// one that is ignored (a job started in the background) or handled by someone else stays so.
+    pub(super) fn end_cleanly() {
+        static ONCE: Once = Once::new();
+
+        ONCE.call_once(|| {
+            for sig in [SIGINT, SIGTERM] {
+                // SAFETY: an all-zero `sigaction` (default action, empty mask, no flags) is valid.
+                let mut old: SigAction = unsafe { std::mem::zeroed() };
+
+                // SAFETY: `old` is a properly laid out `sigaction` for the call to fill.
+                if unsafe { sigaction(sig, std::ptr::null(), &raw mut old) } != 0
+                    || old.handler != SIG_DFL
+                {
+                    continue;
+                }
+
+                // SAFETY: as above.
+                let mut action: SigAction = unsafe { std::mem::zeroed() };
+                let handler: extern "C" fn(c_int) = on_signal;
+
+                action.handler = handler as usize;
+                // SAFETY: `action` is a properly laid out `sigaction` naming `on_signal`.
+                unsafe { sigaction(sig, &raw const action, std::ptr::null_mut()) };
+            }
+        });
+    }
+
+    /// Only system calls and atomics: it may run anywhere, even where the relay holds a lock.
+    extern "C" fn on_signal(sig: c_int) {
+        super::release_now();
+        // SAFETY: an all-zero `sigaction` is the default action.
+        let action: SigAction = unsafe { std::mem::zeroed() };
+
+        // SAFETY: `action` is a properly laid out `sigaction`.
+        unsafe { sigaction(sig, &raw const action, std::ptr::null_mut()) };
+
+        // The signal is blocked while this handler runs: it takes effect, under the default
+        // action, when the handler returns.
+        if let Some(signal) = rustix::process::Signal::from_named_raw(sig) {
+            let _ = rustix::process::kill_process(rustix::process::getpid(), signal);
+        }
+    }
+}
+
+#[cfg(not(any(target_os = "linux", target_os = "macos")))]
+mod signals {
+    pub(super) fn end_cleanly() {
     }
 }
 
@@ -413,5 +504,137 @@ fn copy(stream: &mut Stream, buffer: &mut [u8], forward: Forward) {
         Ok(0) | Err(Errno::IO) => stream.dead = true,
         Ok(n) => forward(stream.real, &buffer[..n]),
         Err(_) => {}
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::io::Read;
+    use std::os::fd::AsFd;
+    use std::process::{Command, Stdio};
+
+    use super::*;
+
+    /// What the child's relay is handed first: it never returns, so the relay stops reading and
+    /// what the child writes next stays in the pseudo-terminal, where only a drain finds it.
+    fn stall(_real: RawFd, _bytes: &[u8]) {
+        loop {
+            std::thread::park();
+        }
+    }
+
+    /// The file the child with process id `child` creates once its last line is written.
+    fn ready_file(child: u32) -> std::path::PathBuf {
+        std::env::temp_dir().join(format!("jaic-signal-ready-{child}"))
+    }
+
+    /// The child of [`output_still_in_the_pseudo_terminal_survives_a_signal`]: standard error is
+    /// a terminal, so output is relayed. Run on its own, never as a test.
+    #[test]
+    #[ignore = "the child of output_still_in_the_pseudo_terminal_survives_a_signal"]
+    fn signal_child() {
+        use std::io::Write;
+
+        assert!(install(stall).unwrap());
+        println!("stalls the relay");
+        std::io::stdout().flush().unwrap();
+        std::thread::sleep(Duration::from_millis(500));
+        println!("kept by the drain");
+        std::io::stdout().flush().unwrap();
+        // Tells the parent the line is written.
+        let _ = std::fs::write(ready_file(std::process::id()), b"");
+
+        std::thread::sleep(Duration::from_secs(60));
+    }
+
+    /// Output the relay has not read yet is written to the terminal when the compiler is ended by
+    /// `SIGINT` or `SIGTERM`, and the process still ends by that signal.
+    #[test]
+    fn output_still_in_the_pseudo_terminal_survives_a_signal() {
+        use rustix::process::{Pid, Signal};
+
+        for (signal, number) in [(Signal::INT, 2), (Signal::TERM, 15)] {
+            let master = rustix::pty::openpt(
+                rustix::pty::OpenptFlags::RDWR | rustix::pty::OpenptFlags::NOCTTY,
+            )
+            .unwrap();
+
+            rustix::pty::grantpt(&master).unwrap();
+            rustix::pty::unlockpt(&master).unwrap();
+            let name = rustix::pty::ptsname(&master, Vec::new()).unwrap();
+            let slave = rustix::fs::open(
+                name.as_c_str(),
+                OFlags::RDWR | OFlags::NOCTTY | OFlags::CLOEXEC,
+                Mode::empty(),
+            )
+            .unwrap();
+            let stdio = |fd: &OwnedFd| Stdio::from(fd.as_fd().try_clone_to_owned().unwrap());
+            let mut child = Command::new(std::env::current_exe().unwrap())
+                .args([
+                    "--ignored",
+                    "--exact",
+                    "progress::capture::unix::tests::signal_child",
+                    "--nocapture",
+                ])
+                .stdin(Stdio::null())
+                .stdout(stdio(&slave))
+                .stderr(stdio(&slave))
+                .spawn()
+                .unwrap();
+
+            drop(slave);
+
+            // Read the terminal while the child lives: closing the slave side discards output
+            // nobody has read on some systems.
+            let reader = std::thread::spawn({
+                let mut file = std::fs::File::from(master);
+
+                move || {
+                    let mut text = Vec::new();
+                    let mut chunk = [0u8; 1024];
+
+                    while let Ok(n) = file.read(&mut chunk) {
+                        if n == 0 {
+                            break;
+                        }
+
+                        text.extend_from_slice(&chunk[..n]);
+                    }
+
+                    text
+                }
+            });
+            let ready = ready_file(child.id());
+
+            let started = Instant::now();
+
+            while !ready.exists() {
+                assert!(
+                    started.elapsed() < Duration::from_secs(120),
+                    "the child never got ready"
+                );
+                std::thread::sleep(Duration::from_millis(10));
+            }
+
+            rustix::process::kill_process(Pid::from_raw(child.id() as i32).unwrap(), signal)
+                .unwrap();
+            let status = child.wait().unwrap();
+
+            let _ = std::fs::remove_file(&ready);
+
+            // Once the child is gone the slave side is closed: reading ends there.
+            let text = reader.join().unwrap();
+            let text = String::from_utf8_lossy(&text);
+
+            assert!(
+                text.contains("kept by the drain"),
+                "signal {number}: {text:?}"
+            );
+            assert_eq!(
+                std::os::unix::process::ExitStatusExt::signal(&status),
+                Some(number),
+                "signal {number}: {status:?}"
+            );
+        }
     }
 }

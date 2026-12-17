@@ -46,11 +46,11 @@ impl FileCalls {
     fn moved_call(
         &self,
         text: &str,
-        shift: &crate::semantic::Shift,
+        shift: &crate::semantic::DocMap,
         call: &CallFact,
     ) -> Option<usize> {
-        let start = shift.to_new(call.start)?;
-        let end = shift.to_new(call.end)?;
+        let start = shift.to_doc(call.start, crate::semantic::Bias::After)?;
+        let end = shift.to_doc(call.end, crate::semantic::Bias::After)?;
 
         (self.text.get(call.start..call.end)? == text.get(start..end)?).then_some(start)
     }
@@ -383,7 +383,7 @@ impl Session {
         &self,
         uri: &DocumentUri,
         here: &[Site],
-        shift: &crate::semantic::Shift,
+        shift: &crate::semantic::DocMap,
         fact: &CallFact,
         sources: &mut TargetSources,
     ) -> Option<(CallHierarchyItem, usize)> {
@@ -391,7 +391,8 @@ impl Session {
 
         if target == *uri {
             let doc = self.document(uri).ok()?;
-            let declared = shift.to_new(fact.target.site.name_span.0)?;
+            let declared =
+                shift.to_doc(fact.target.site.name_span.0, crate::semantic::Bias::After)?;
             let site = declared_at(here, declared)?;
 
             if site.header != fact.target.site.header {
@@ -450,7 +451,7 @@ impl Session {
             };
             let here = sites(&doc.text, &doc.syntax().parse.file);
             let shift =
-                crate::semantic::Shift::between(graph.file.text.as_bytes(), doc.text.as_bytes());
+                crate::semantic::DocMap::between(graph.file.text.as_bytes(), doc.text.as_bytes());
 
             for fact in &graph.file.calls {
                 let Some(at) = graph.file.moved_call(&doc.text, &shift, fact) else {
@@ -502,7 +503,7 @@ impl Session {
             return Ok(Vec::new());
         };
         let shift =
-            crate::semantic::Shift::between(graph.file.text.as_bytes(), doc.text.as_bytes());
+            crate::semantic::DocMap::between(graph.file.text.as_bytes(), doc.text.as_bytes());
         let mut grouped = Grouped::default();
         let mut sources = HashMap::default();
 

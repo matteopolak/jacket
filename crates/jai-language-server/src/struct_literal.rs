@@ -218,7 +218,10 @@ impl Session {
             })?
         } else {
             self.on_older_compile(uri, &candidate, |a, path, shift| {
-                a.complete_literal_fields(path, shift.to_old_or_edit(site.word.start))
+                a.complete_literal_fields(
+                    path,
+                    shift.to_compile_or_edit(site.word.start, crate::semantic::Bias::Outside),
+                )
             })?
         };
         let range = doc

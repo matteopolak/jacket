@@ -22,6 +22,20 @@ struct MacroCall<'a> {
 }
 
 impl Compiler {
+    /// Whether `scope` is inside an expansion a contextual type probe made.
+    pub(crate) fn in_probed_expansion(&self, mut scope: ScopeId) -> bool {
+        loop {
+            if self.pr.probed_scopes.contains(&scope) {
+                return true;
+            }
+
+            match self.scope(scope).parent {
+                Some(parent) => scope = parent,
+                None => return false,
+            }
+        }
+    }
+
     /// Binds one parameter of a macro in the expansion scope.
     fn bind_macro_param(
         &mut self,
@@ -577,6 +591,10 @@ impl Compiler {
         f.macro_overflow = false;
         let module = self.scope(sig.scope).module;
         let mscope = self.new_scope(ScopeKind::Macro, Some(sig.scope), module, None);
+
+        if self.ed.type_probe {
+            self.pr.probed_scopes.insert(mscope);
+        }
 
         if f.b.func.debug.is_some() {
             f.debug_macro_callers.insert(mscope, caller);

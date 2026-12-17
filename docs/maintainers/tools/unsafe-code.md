@@ -53,7 +53,7 @@ A few items outside those modules opt in one at a time, each with a reason:
 - `jaic::interp::frames` and `threads_inline`: a procedure's compiled frame is borrowed past the borrow of the interpreter, which keeps every frame until it is dropped.
 - `jaic::interp::window` and `read_only`: zeroing pages the window or reservation owns.
 - `jaic::record_build`: a slice over memory the builder allocated and the program has not seen yet.
-- `jaic::progress`: setting an environment variable before other threads start, and asking the terminal for its width.
+- `jaic::progress`: setting an environment variable before other threads start, asking the terminal for its width, and the `SIGINT` and `SIGTERM` handler that hands over relayed output before the process ends.
 - `jaic::ide::rebase` and `jaic-syntax`'s `ast::relocate`: editing syntax-tree nodes in place through their shared pointers.
 - `jaic-syntax`'s `intern` (the symbol table) and `source` (the file table): lock-free and interior-mutable tables. `source`'s small tests run under Miri; `intern`'s two tests and `source`'s randomised ones take longer than Miri's cut-off and are skipped.
 

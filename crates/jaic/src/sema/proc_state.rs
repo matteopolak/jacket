@@ -70,6 +70,9 @@ pub struct ProcState {
     /// Procedures `compiler_make_procedure_live` asked to keep in the program though nothing
     /// calls them.
     pub live_procs: Vec<ProcId>,
+    /// Macro scopes an abandoned contextual type probe expanded in: what they declare is not the
+    /// program's, so the editor's audit leaves it alone.
+    pub probed_scopes: HashSet<ScopeId>,
     /// The procedures declared `#program_export`.
     pub exports: Vec<ProcId>,
     /// Procedure literals and anonymous types, per (AST node, scope).

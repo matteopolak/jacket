@@ -599,6 +599,10 @@ pub const CAPABILITIES: jaic::ir::Capabilities = jaic::ir::Capabilities {
     float16: false,
     float128: false,
     x87: false,
+    // Cranelift has no `st(0)` result and no 16-byte aligned stack argument, and no binary128
+    // vector registers: LLVM compiles these (`jaic::abi::SigPlan::gap`).
+    x87_aggregates: false,
+    quad_aggregates: false,
     dynamic_alloca: false,
 };
 

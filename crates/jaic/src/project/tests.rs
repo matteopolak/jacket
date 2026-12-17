@@ -329,3 +329,37 @@ fn many_roots_reaching_the_same_files_read_each_file_once() {
     assert!(!loaded.contains(Path::new("f0")));
     assert!(fs.edges.borrow().values().all(|&n| n == 1));
 }
+
+#[test]
+fn a_library_inside_the_standard_library_does_not_hide_its_siblings_base_modules() {
+    // `stdlib/File` and `stdlib/Extensions/File`: the tests of `stdlib/Extensions/Postgres` that
+    // write `#import "File"` mean the first, as the tests of any library inside the standard
+    // library do, so the library's own folder is not searched ahead of the standard library.
+    let stdlib = fixture(
+        "library-in-stdlib",
+        &[
+            ("stdlib/prelude/module.jai", ""),
+            ("stdlib/File/module.jai", ""),
+            ("stdlib/Extensions/File/module.jai", ""),
+            ("stdlib/Extensions/Postgres/module.jai", ""),
+            ("stdlib/Extensions/Postgres/tests/conformance/psql.jai", ""),
+            ("outside/Lib/module.jai", ""),
+            ("outside/Lib/tests/check.jai", ""),
+        ],
+    );
+    let root = stdlib.clone();
+    let stdlib = stdlib.join("stdlib");
+    let inside = ProgramInputs::for_file(
+        &crate::sema::NativeFs,
+        &stdlib.join("Extensions/Postgres/tests/conformance/psql.jai"),
+        &stdlib,
+    );
+    let outside = ProgramInputs::for_file(
+        &crate::sema::NativeFs,
+        &root.join("outside/Lib/tests/check.jai"),
+        &stdlib,
+    );
+
+    assert!(inside.extra.is_empty(), "{:?}", inside.extra);
+    assert_eq!(outside.extra, [root.join("outside")]);
+}

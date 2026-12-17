@@ -299,14 +299,14 @@ impl Session {
         let Some((text, lints)) = published.get(key) else {
             return Vec::new();
         };
-        let shift = crate::semantic::Shift::between(text.as_bytes(), doc.text.as_bytes());
+        let shift = crate::semantic::DocMap::between(text.as_bytes(), doc.text.as_bytes());
         let now = doc.text.clone();
         let moved = |label: &mut jailint::SecondaryLabel| {
             if label.path != uri.path() {
                 return Some(());
             }
 
-            (label.start, label.end) = shift.to_new_range(label.start, label.end)?;
+            (label.start, label.end) = shift.range_to_doc(label.start, label.end)?;
             label.text = now.clone();
             Some(())
         };
@@ -316,7 +316,7 @@ impl Session {
             .filter_map(|l| {
                 let mut l = l.clone();
 
-                (l.start, l.end) = shift.to_new_range(l.start, l.end)?;
+                (l.start, l.end) = shift.range_to_doc(l.start, l.end)?;
 
                 for label in &mut l.secondary {
                     moved(label)?;
@@ -324,7 +324,7 @@ impl Session {
 
                 l.fix = l.fix.take().and_then(|mut fix| {
                     for edit in &mut fix.edits {
-                        (edit.start, edit.end) = shift.to_new_range(edit.start, edit.end)?;
+                        (edit.start, edit.end) = shift.range_to_doc(edit.start, edit.end)?;
                     }
 
                     Some(fix)

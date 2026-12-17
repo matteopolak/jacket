@@ -80,6 +80,7 @@ impl Compiler {
             if matches!(e.kind, EntityKind::Decl { .. })
                 && matches!(e.state, EntityState::Unresolved)
                 && self.ide_wants(span.file)
+                && !self.in_probed_expansion(scope)
             {
                 // A record constant may depend on type_of of an earlier field.
                 // Match ordinary unreferenced checking: establish the containing
@@ -188,6 +189,8 @@ impl Compiler {
                 // that never selected it. Keep the cache for later selected uses.
                 || p.bindings.is_some()
                 || p.is_macro
+                // A procedure an abandoned probe made is not the program's; a use queues its body.
+                || p.probed_body
                 || !p.lit.has_body()
                 || p.body_state != crate::sema::procs::BodyState::NotNeeded
             {
