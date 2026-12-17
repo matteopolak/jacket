@@ -21,8 +21,10 @@ fn open() -> Session {
     s
 }
 
+/// A finding of the lint pass: a rule `jailint` owns. The rules `jaic` owns are published with
+/// the compile stage, as soon as the compile is in.
 fn is_lint(d: &Diagnostic) -> bool {
-    matches!(d.code, DiagnosticCode::Lint(_))
+    matches!(d.code, DiagnosticCode::Rule(rule) if rule.owner == jaic::lints::Owner::Jailint)
 }
 
 fn of_source(all: Vec<(String, i32, Vec<Diagnostic>)>) -> Vec<Diagnostic> {
@@ -43,7 +45,9 @@ fn the_compile_stage_carries_no_lints_and_the_full_stage_all_of_them() {
     let first = of_source(s.staged_unless_interrupted(Stage::Compile).unwrap());
 
     assert!(
-        first.iter().any(|d| d.code == DiagnosticCode::Unreachable),
+        first
+            .iter()
+            .any(|d| d.code == DiagnosticCode::rule("unreachable_statements")),
         "{first:?}"
     );
     assert!(!first.iter().any(is_lint), "{first:?}");
@@ -95,4 +99,27 @@ fn the_compile_stage_after_an_edit_carries_the_last_lints_moved() {
     let found: Vec<_> = full.into_iter().filter(is_lint).collect();
 
     assert_eq!(format!("{found:?}"), format!("{carried:?}"));
+}
+
+/// The rules `jaic` owns read only what the compile recorded, so the compile stage publishes
+/// them without waiting for the lint pass.
+#[test]
+fn the_compile_stage_publishes_the_rules_jaic_owns() {
+    let _guard = LOCK
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+
+    jaic::interrupt::request(false);
+    let mut s = session();
+
+    s.open(uri(), 1, "main :: () {\n    spare := 4;\n}\n".into())
+        .unwrap();
+    let first = of_source(s.staged_unless_interrupted(Stage::Compile).unwrap());
+
+    assert!(
+        first
+            .iter()
+            .any(|d| d.code == DiagnosticCode::rule("unused_variable")),
+        "{first:?}"
+    );
 }

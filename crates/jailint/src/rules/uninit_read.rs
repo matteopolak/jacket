@@ -24,11 +24,8 @@ use crate::{Edit, Finding};
 /// The rule's name, group and one-line summary, and its check.
 pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
     name: "uninit_read",
-    category: crate::config::Category::Correctness,
-    summary: "a variable declared `= ---` read before anything is written to it",
     check,
     scope: super::Scope::Procedure,
-    fades: false,
 };
 
 pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {

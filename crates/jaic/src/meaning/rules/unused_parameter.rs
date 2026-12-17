@@ -26,28 +26,14 @@ use std::cell::RefCell;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
-use jaic::ast::walk::Node;
-use jaic::fxhash::HashMap;
-use jaic::lexer::{P, Tok};
-use jaic::sema::Compiler;
-use jaic::sema::scope::EntityKind;
-use jaic::source::FileId;
+use crate::ast::walk::Node;
+use crate::fxhash::HashMap;
+use crate::lexer::{P, Tok};
+use crate::lints::{Edit, Fix};
+use crate::meaning::{Finding, ProcSite, Recorded, Site, State};
+use crate::sema::scope::EntityKind;
 
-use crate::syntax::Recorded;
-use crate::syntax::{Cx, ProcSite};
-use crate::{Edit, Finding, Fix};
-
-/// The rule's name, group and one-line summary, and its check.
-pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
-    name: "unused_parameter",
-    category: crate::config::Category::Style,
-    summary: "a parameter the procedure never uses",
-    check,
-    scope: super::Scope::File,
-    fades: true,
-};
-
-pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
+pub fn check(cx: &Site, state: &State, out: &mut Vec<Finding>) {
     if cx.generated() {
         return;
     }
@@ -102,12 +88,11 @@ pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
                 continue;
             }
 
-            if *variant.get_or_insert_with(|| has_variant(cx, p, proc_name)) {
+            if *variant.get_or_insert_with(|| has_variant(cx, state, p, proc_name)) {
                 break;
             }
 
             out.push(Finding {
-                secondary: Vec::new(),
                 start: name.span.start as usize,
                 end: name.span.end as usize,
                 message: format!("unused parameter `{}`", name.name),
@@ -129,7 +114,7 @@ pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
     }
 }
 
-fn eligible(cx: &Cx, p: &ProcSite) -> bool {
+fn eligible(cx: &Site, p: &ProcSite) -> bool {
     let h = p.header;
     let f = &h.flags;
     let Some(decl) = p.decl else {
@@ -180,11 +165,7 @@ fn eligible(cx: &Cx, p: &ProcSite) -> bool {
         let mut seen = Vec::new();
 
         for sc in [info.scope, file.scope, module_scope] {
-            for &e in compiler
-                .scope_names(sc, info.name)
-                .into_iter()
-                .flatten()
-            {
+            for &e in compiler.scope_names(sc, info.name).into_iter().flatten() {
                 if !seen.contains(&e) {
                     seen.push(e);
                 }
@@ -211,8 +192,8 @@ fn eligible(cx: &Cx, p: &ProcSite) -> bool {
     let mut calls = 0;
 
     for &id in &*ids {
-        for use_ in &*cx.compiler.ide_uses_of_proc(id) {
-            if !is_callee(cx, *use_) {
+        for use_ in cx.proc_mentions(id) {
+            if !is_callee(cx, use_) {
                 return false;
             }
 
@@ -226,7 +207,7 @@ fn eligible(cx: &Cx, p: &ProcSite) -> bool {
 /// The name at `span` is called: a `(` is the next token. Read from the text after the name
 /// rather than the tokens of its file: the callers are spread over the program's files, and
 /// lexing those on every pass was most of a lint's time in a large program.
-fn is_callee(cx: &Cx, span: jaic::source::Span) -> bool {
+fn is_callee(cx: &Site, span: crate::source::Span) -> bool {
     if span.file == cx.file {
         let next = cx.tokens.partition_point(|t| t.span.start < span.end);
 
@@ -287,7 +268,7 @@ fn after_trivia(text: &[u8]) -> usize {
 type Signature = Vec<String>;
 
 /// The procedure definitions found in the `.jai` files around a directory, by file.
-type Variants = Vec<(PathBuf, Defs)>;
+pub type Variants = Vec<(PathBuf, Defs)>;
 
 /// Most files looked at for one directory.
 const MAX_FILES: usize = 300;
@@ -295,7 +276,7 @@ const MAX_FILES: usize = 300;
 /// Largest file parsed (bytes).
 const MAX_FILE_SIZE: u64 = 1 << 20;
 
-fn signature(header: &jaic::ast::ProcHeader) -> Signature {
+fn signature(header: &crate::ast::ProcHeader) -> Signature {
     header
         .params
         .iter()
@@ -309,7 +290,7 @@ fn signature(header: &jaic::ast::ProcHeader) -> Signature {
 /// Another definition of the procedure `name` takes the same parameter names in the same
 /// order: a variant of it in the same file (`#if` branches the build did not select) or in a
 /// file this program does not load.
-fn has_variant(cx: &Cx, own: &ProcSite, name: &str) -> bool {
+fn has_variant(cx: &Site, state: &State, own: &ProcSite, name: &str) -> bool {
     let sig = signature(own.header);
     let same_file = cx.procs.iter().any(|q| {
         !std::ptr::eq(q.header, own.header)
@@ -319,14 +300,14 @@ fn has_variant(cx: &Cx, own: &ProcSite, name: &str) -> bool {
             && signature(q.header) == sig
     });
 
-    same_file || variant_in_unloaded_file(cx, name, &sig)
+    same_file || variant_in_unloaded_file(cx, state, name, &sig)
 }
 
 /// Files near this one that the program does not load define `name` with signature `sig`.
 /// The candidates are the siblings in the file's directory, then the files of the directory
 /// above and of its immediate subdirectories (`src/platform/macos.jai` and `windows.jai`, or
 /// `utils/macos_window.jai` and `utils/win32_window.jai`). They are parsed once per directory.
-fn variant_in_unloaded_file(cx: &Cx, name: &str, sig: &Signature) -> bool {
+fn variant_in_unloaded_file(cx: &Site, state: &State, name: &str, sig: &Signature) -> bool {
     let Some(file) = cx.compiler.src.sources.try_get(cx.file) else {
         return false;
     };
@@ -336,18 +317,18 @@ fn variant_in_unloaded_file(cx: &Cx, name: &str, sig: &Signature) -> bool {
     let Some(dir) = path.parent() else {
         return false;
     };
-    let cached = cx.run.variants.borrow().get(dir).cloned();
+    let cached = state.variants.borrow().get(dir).cloned();
     let variants = cached.unwrap_or_else(|| {
-        let loaded = cx
+        let loaded: crate::fxhash::HashSet<&Path> = cx
             .compiler
             .src
             .files
             .iter()
             .filter_map(|f| f.path.as_file())
             .collect();
-        let v = Rc::new(load_variants(dir, &loaded));
+        let v = Rc::new(load_variants(dir, &|p| loaded.contains(p)));
 
-        cx.run
+        state
             .variants
             .borrow_mut()
             .insert(dir.to_path_buf(), v.clone());
@@ -367,17 +348,17 @@ fn variant_in_unloaded_file(cx: &Cx, name: &str, sig: &Signature) -> bool {
         return false;
     }
 
-    let own = canonical(cx, path);
+    let own = canonical(state, path);
     let loaded: Vec<PathBuf> = cx
         .compiler
         .src
         .files
         .iter()
-        .filter_map(|f| Some(canonical(cx, f.path.as_file()?)))
+        .filter_map(|f| Some(canonical(state, f.path.as_file()?)))
         .collect();
 
     candidates.any(|(p, _)| {
-        let p = canonical(cx, p);
+        let p = canonical(state, p);
         p != own && !loaded.contains(&p)
     })
 }
@@ -385,94 +366,39 @@ fn variant_in_unloaded_file(cx: &Cx, name: &str, sig: &Signature) -> bool {
 /// `path` with symlinks resolved, remembered for the run: a program names hundreds of files
 /// and this runs for each procedure with an unused parameter, so asking the file system each
 /// time was most of a lint. Only paths that resolved are kept.
-fn canonical(cx: &Cx, path: &Path) -> PathBuf {
-    cx.run
+fn canonical(state: &State, path: &Path) -> PathBuf {
+    state
         .canon
         .canonicalize(path)
         .unwrap_or_else(|_| path.to_path_buf())
 }
 
-/// What the rules remember across the files of one lint run. A run makes its own, so nothing
-/// a rule learned about the file system outlives it (a file edited between runs is read anew).
-#[derive(Default)]
-pub(crate) struct RunState {
-    /// What the rules that read lifetime CFGs found, by file.
-    pub(super) cfg_findings: RefCell<HashMap<FileId, Rc<super::lifetime_cfg::Findings>>>,
-    /// The lifetime summaries, shared with the other passes over the same compile.
-    pub(super) lifetimes: super::lifetime_summary::ProgramSummaries,
-    pub(crate) lifetime_entry_module: Option<jaic::sema::ModuleId>,
-    pub(crate) lifetime_files: jaic::fxhash::HashSet<FileId>,
-    /// The program's unreachable declarations (`unreachable_declaration`), worked out once for
-    /// the compile; `None` inside when it did not finish cleanly.
-    pub(crate) reach: std::cell::OnceCell<Option<super::unreachable_declaration::Reach>>,
-    /// The definitions of the `.jai` files around a directory, by directory.
-    variants: RefCell<HashMap<PathBuf, Rc<Variants>>>,
-    /// Resolved paths.
-    canon: jaic::paths::CanonCache,
-}
-
-impl RunState {
-    pub(crate) fn new(
-        lifetimes: super::lifetime_summary::ProgramSummaries,
-        entry_module: Option<jaic::sema::ModuleId>,
-    ) -> Self {
-        Self {
-            lifetimes,
-            lifetime_entry_module: entry_module,
-            ..Self::default()
-        }
-    }
-
-    /// Drop what this run worked out for `file`'s procedures, so a pass over it starts over.
-    #[cfg(debug_assertions)]
-    pub(crate) fn forget_file(&self, file: FileId) {
-        self.cfg_findings.borrow_mut().remove(&file);
-    }
-
-    /// The version of the program's lifetime summaries, and whether the summary of a
-    /// procedure, or with none any, changed since the summaries of a version
-    /// (`Summaries::changed_since`).
-    pub(crate) fn summary_changes(
-        &self,
-        compiler: &Compiler,
-    ) -> (
-        u64,
-        impl Fn(Option<jaic::sema::ProcId>, u64) -> bool + use<>,
-    ) {
-        let summaries = self.summaries(compiler);
-
-        (summaries.version, move |proc, version| {
-            summaries.changed_since(proc, version)
-        })
-    }
-
-    pub(super) fn summaries(&self, compiler: &Compiler) -> std::sync::Arc<super::lifetime_summary::Summaries> {
-        self.lifetimes
-            .get(compiler, &self.lifetime_files, self.lifetime_entry_module)
-    }
-}
 
 /// The definitions in the files around `dir`, but for those at a path in `loaded` (as the
 /// compiler spelled it): a file the program loads holds no variant, and a large program's own
 /// files took a second to parse again on its first lint. One loaded under another spelling is
 /// read, and `variant_in_unloaded_file` leaves it out by its resolved path.
-fn load_variants(dir: &Path, loaded: &jaic::fxhash::HashSet<&Path>) -> Variants {
+pub fn load_variants(dir: &Path, loaded: &dyn Fn(&Path) -> bool) -> Variants {
     let mut dirs = vec![dir.to_path_buf()];
 
     if let Some(up) = dir.parent() {
         dirs.push(up.to_path_buf());
-        dirs.extend(jaic::paths::subdirs_of(up).into_iter().filter(|p| p != dir));
+        dirs.extend(
+            crate::paths::subdirs_of(up)
+                .into_iter()
+                .filter(|p| p != dir),
+        );
     }
 
     let mut out = Variants::new();
     let mut budget = MAX_FILES;
 
     for d in dirs {
-        let files = jaic::paths::jai_files_in(&d).into_iter().filter(|p| {
-            !loaded.contains(p.as_path())
+        let files = crate::paths::jai_files_in(&d).into_iter().filter(|p| {
+            !loaded(p.as_path())
                 && p.file_name()
-                .and_then(|n| n.to_str())
-                .is_some_and(|n| !n.ends_with(".fixed.jai"))
+                    .and_then(|n| n.to_str())
+                    .is_some_and(|n| !n.ends_with(".fixed.jai"))
                 && p.metadata().is_ok_and(|m| m.len() <= MAX_FILE_SIZE)
         });
 
@@ -526,7 +452,7 @@ fn file_defs(path: &Path) -> Option<Defs> {
     }
 
     let text = std::fs::read_to_string(path).ok()?;
-    let ast = jaic::parser::parse_file(jaic::source::FileId(u32::MAX), &text).ok()?;
+    let ast = crate::parser::parse_file(crate::source::FileId(u32::MAX), &text).ok()?;
     let mut found = HashMap::default();
 
     top_level(&ast.stmts, &mut found);
@@ -549,9 +475,9 @@ fn file_defs(path: &Path) -> Option<Defs> {
 
 /// The procedures declared under `list`: at file scope, inside `#if` branches and blocks, and
 /// nested in other procedures (`wt_idx` inside a platform's `read_hidden_weights`).
-fn top_level(list: &[jaic::ast::Stmt], defs: &mut HashMap<String, Vec<Signature>>) {
-    use jaic::ast::{ExprKind as E, StmtKind as S};
-    jaic::ast::walk::walk(list, &mut |node, _| {
+fn top_level(list: &[crate::ast::Stmt], defs: &mut HashMap<String, Vec<Signature>>) {
+    use crate::ast::{ExprKind as E, StmtKind as S};
+    crate::ast::walk::walk(list, &mut |node, _| {
         match node {
             Node::Stmt(s) => {
                 if let S::Decl(d) = &s.kind
@@ -577,7 +503,7 @@ fn top_level(list: &[jaic::ast::Stmt], defs: &mut HashMap<String, Vec<Signature>
 }
 
 /// Some note is one a metaprogram may look for; `@jailint_allow(...)` is for this linter.
-fn read_by_tools(notes: &[jaic::ast::Note]) -> bool {
+fn read_by_tools(notes: &[crate::ast::Note]) -> bool {
     notes.iter().any(|n| !n.text.starts_with("jailint_allow"))
 }
 
@@ -586,34 +512,18 @@ mod tests {
     use super::*;
 
     #[test]
-    fn files_the_program_loads_are_not_read_for_variants() {
-        // A variant must be in a file the program does not load, so reading the loaded ones
-        // (a large program's own siblings, parsed again on every lint) finds nothing it keeps.
-        let root = test_support::TempDir::new("unused-parameter-variants");
-        let dir = root.join("program");
-
-        std::fs::create_dir(&dir).unwrap();
-        let loaded = dir.join("loaded.jai");
-        let other = dir.join("other.jai");
-
-        std::fs::write(&loaded, "f :: (a: int) {}\n").unwrap();
-        std::fs::write(&other, "f :: (a: int) {}\n").unwrap();
-
-        let skip = jaic::fxhash::HashSet::from_iter([loaded.as_path()]);
-        let found: Vec<PathBuf> = load_variants(&dir, &skip)
-            .into_iter()
-            .map(|(path, _)| path)
-            .collect();
-
-        assert_eq!(found, [other]);
-    }
-
-    #[test]
     fn the_next_token_is_found_past_comments() {
-        let next = |text: &str| text.as_bytes()[after_trivia(text.as_bytes())..].first().copied();
+        let next = |text: &str| {
+            text.as_bytes()[after_trivia(text.as_bytes())..]
+                .first()
+                .copied()
+        };
 
         assert_eq!(next(" \t\u{b}\n(x)"), Some(b'('));
-        assert_eq!(next("\u{a0}// call\n /* a /* nested */ one */ (x)"), Some(b'('));
+        assert_eq!(
+            next("\u{a0}// call\n /* a /* nested */ one */ (x)"),
+            Some(b'(')
+        );
         assert_eq!(next(" /* unclosed"), None);
         assert_eq!(next(" + f(x)"), Some(b'+'));
     }

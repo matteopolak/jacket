@@ -19,11 +19,8 @@ use jaic::types::{TypeId, TypeKind, Types};
 /// The rule's name, group and one-line summary, and its check.
 pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
     name: "unnecessary_force_cast",
-    category: crate::config::Category::Complexity,
-    summary: "`cast,force` where the value already has the type or the conversion widens",
     check,
     scope: super::Scope::Procedure,
-    fades: false,
 };
 
 pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {

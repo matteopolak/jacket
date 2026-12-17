@@ -39,7 +39,7 @@ const MAX_READERS: usize = 16384;
 impl Compiler {
     /// Turn on the note watch of this compiler's interpreter when it records for an editor.
     pub(crate) fn ide_watch_notes(&mut self) {
-        if self.ed.is_live() {
+        if self.ed.is_live() || self.has_note_marks() {
             self.ct.interp.watch_notes();
         }
     }
@@ -50,6 +50,8 @@ impl Compiler {
             return;
         };
         let reads = watch.take();
+
+        self.marks_note_reads(&reads);
 
         for read in reads {
             if let Some(reader) = self.note_reader(&read)

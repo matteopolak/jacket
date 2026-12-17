@@ -3,10 +3,10 @@
 use jaic::ast::walk::Node;
 use jaic::ast::{BinOp, Expr, ExprKind as E, Stmt, StmtKind as S, UnOp};
 use jaic::ide::Found;
+use jaic::lints::{Category, LintInfo};
 use jaic::sema::ProcId;
 use jaic::source::Span;
 
-use crate::config::Category;
 use crate::syntax::Cx;
 use crate::{Edit, Finding, Fix, Level};
 
@@ -21,22 +21,77 @@ pub(crate) mod lifetime_summary;
 mod lifetime_targets;
 mod local_scopes;
 
-pub(crate) use lifetime_summary::retain_compile_time_reach;
-pub(crate) use unused_parameter::RunState;
+use std::cell::RefCell;
+use std::rc::Rc;
 
-/// A lint rule's name, group and summary.
+use jaic::fxhash::HashMap;
+use jaic::sema::Compiler;
+use jaic::source::FileId;
+pub(crate) use lifetime_summary::retain_compile_time_reach;
+
+/// What the rules remember across the files of one lint run. A run makes its own, so nothing
+/// a rule learned about the file system outlives it (a file edited between runs is read anew).
+#[derive(Default)]
+pub(crate) struct RunState {
+    /// What the rules that read lifetime CFGs found, by file.
+    pub(crate) cfg_findings: RefCell<HashMap<FileId, Rc<lifetime_cfg::Findings>>>,
+    /// The lifetime summaries, shared with the other passes over the same compile.
+    pub(crate) lifetimes: lifetime_summary::ProgramSummaries,
+    pub(crate) lifetime_entry_module: Option<jaic::sema::ModuleId>,
+    pub(crate) lifetime_files: jaic::fxhash::HashSet<FileId>,
+    /// What the rules `jaic` owns remember across files.
+    pub(crate) meaning: jaic::meaning::State,
+}
+
+impl RunState {
+    pub(crate) fn new(
+        lifetimes: lifetime_summary::ProgramSummaries,
+        entry_module: Option<jaic::sema::ModuleId>,
+    ) -> Self {
+        Self {
+            lifetimes,
+            lifetime_entry_module: entry_module,
+            ..Self::default()
+        }
+    }
+
+    /// Drop what this run worked out for `file`'s procedures, so a pass over it starts over.
+    #[cfg(debug_assertions)]
+    pub(crate) fn forget_file(&self, file: FileId) {
+        self.cfg_findings.borrow_mut().remove(&file);
+    }
+
+    /// The version of the program's lifetime summaries, and whether the summary of a
+    /// procedure, or with none any, changed since the summaries of a version
+    /// (`Summaries::changed_since`).
+    pub(crate) fn summary_changes(
+        &self,
+        compiler: &Compiler,
+    ) -> (
+        u64,
+        impl Fn(Option<jaic::sema::ProcId>, u64) -> bool + use<>,
+    ) {
+        let summaries = self.summaries(compiler);
+
+        (summaries.version, move |proc, version| {
+            summaries.changed_since(proc, version)
+        })
+    }
+
+    fn summaries(&self, compiler: &Compiler) -> std::sync::Arc<lifetime_summary::Summaries> {
+        self.lifetimes
+            .get(compiler, &self.lifetime_files, self.lifetime_entry_module)
+    }
+}
+
+/// A lint rule's check. Its name, group, summary and editor tag are the registry's
+/// ([`jaic::lints`]); this holds what only `jailint` knows.
 pub struct RuleInfo {
-    /// The name used in settings, flags and `allow(...)` comments.
+    /// The name used in settings, flags and `allow(...)` comments: the rule's registry entry.
     pub name: &'static str,
-    /// The rule's group; its level is the rule's default.
-    pub category: Category,
-    /// One line for `--list`.
-    pub summary: &'static str,
     pub(crate) check: fn(&Cx, &mut Vec<Finding>),
     /// What a finding depends on, which decides whether a pass may reuse it (`crate::reuse`).
     pub(crate) scope: Scope,
-    /// Whether a finding marks code nothing uses, which an editor fades as well as underlines.
-    pub fades: bool,
 }
 
 /// What a rule's findings depend on.
@@ -52,6 +107,21 @@ pub(crate) enum Scope {
 }
 
 impl RuleInfo {
+    /// The rule's registry entry. A test requires every rule to have one.
+    pub fn lint(&self) -> &'static LintInfo {
+        jaic::lints::lint(self.name).expect("every rule is in the registry")
+    }
+
+    /// The rule's group; its level is the rule's default.
+    pub fn category(&self) -> Category {
+        self.lint().category
+    }
+
+    /// One line for `--list`.
+    pub fn summary(&self) -> &'static str {
+        self.lint().summary
+    }
+
     /// Why this rule reports a finding, with an executable regression example.
     pub fn explanation(&self) -> String {
         if let Some(text) = lifetime_help::explain(self.name) {
@@ -74,14 +144,14 @@ impl RuleInfo {
             "{}\n\nDefault: {} ({})\n\n{}\n\n{prose}\n\nExample:\n```jai\n{example}```\n",
             self.name,
             self.default().as_str(),
-            self.category.as_str(),
-            self.summary
+            self.category().as_str(),
+            self.summary()
         )
     }
 
-    /// The level the rule has when nothing configures it: its category's.
+    /// The level the rule has when nothing configures it.
     pub fn default(&self) -> Level {
-        self.category.level()
+        self.lint().default
     }
 }
 
@@ -200,19 +270,10 @@ rules! {
     uninit_read,
     union_read,
     unnecessary_force_cast,
-    unknown_allow,
     unnecessary_semicolon,
     unpaired_lock,
     unsigned_range_end_minus_one,
     unreadable_literal,
-    pub(crate) unused_import,
-    pub(crate) unused_note,
-    pub(crate) unreachable_declaration,
-    unused_parameter,
-    unused_private_declaration,
-    unused_result,
-    unused_suppression,
-    unused_variable,
     useless_format,
     useless_resizable,
     use_after_free,
@@ -598,5 +659,25 @@ mod tests {
         let names: Vec<_> = super::RULES.iter().map(|r| r.name).collect();
 
         assert_eq!(names, super::RULE_MODULES);
+    }
+
+    #[test]
+    fn the_registry_and_the_rule_modules_agree_one_to_one() {
+        let owned: Vec<_> = jaic::lints::lints()
+            .iter()
+            .filter(|l| l.owner == jaic::lints::Owner::Jailint)
+            .map(|l| l.name)
+            .collect();
+        let mut modules: Vec<_> = super::RULE_MODULES.to_vec();
+
+        modules.sort_unstable();
+        assert_eq!(
+            owned, modules,
+            "every rule module has one registry entry owned by jailint, and the reverse"
+        );
+
+        for rule in super::RULES {
+            assert_eq!(rule.lint().name, rule.name);
+        }
     }
 }

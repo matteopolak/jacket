@@ -56,7 +56,7 @@ fn fix_all_is_offered_after_the_lints_were_published() {
         .publications()
         .into_iter()
         .flat_map(|(_, _, diagnostics)| diagnostics)
-        .filter(|d| matches!(d.code, DiagnosticCode::Lint(_)))
+        .filter(|d| matches!(d.code, DiagnosticCode::Rule(_)))
         .count();
 
     assert_eq!(lints, 1);

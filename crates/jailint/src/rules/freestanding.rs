@@ -57,11 +57,8 @@ use crate::syntax::Cx;
 /// The rule's name, group and one-line summary, and its check.
 pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
     name: "freestanding",
-    category: crate::config::Category::Restriction,
-    summary: "code that cannot work, or misbehaves, with no operating system or on a microcontroller",
     check,
     scope: super::Scope::File,
-    fades: false,
 };
 
 pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {

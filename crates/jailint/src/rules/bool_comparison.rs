@@ -15,11 +15,8 @@ use jaic::types::TypeId;
 /// The rule's name, group and one-line summary, and its check.
 pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
     name: "bool_comparison",
-    category: crate::config::Category::Complexity,
-    summary: "comparing a bool with `true` or `false`",
     check,
     scope: super::Scope::Procedure,
-    fades: false,
 };
 
 pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {

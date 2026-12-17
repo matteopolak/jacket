@@ -30,11 +30,8 @@ use crate::{Edit, Finding, Fix};
 /// The rule's name, group and one-line summary, and its check.
 pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
     name: "identity_op",
-    category: crate::config::Category::Complexity,
-    summary: "an operation that changes nothing (`x + 0`, `x * 1`)",
     check,
     scope: super::Scope::Procedure,
-    fades: false,
 };
 
 pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {

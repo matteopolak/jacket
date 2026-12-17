@@ -521,6 +521,7 @@ impl Compiler {
                 self.check_expr(f, scope, e, None)?;
 
                 if matches!(e.kind, E::Call { .. }) {
+                    self.marks_discarded(e.span);
                     self.check_must_used(e.span, 0)?;
                 }
 
@@ -1007,6 +1008,7 @@ impl Compiler {
                         self.push_import(
                             target,
                             scope::ImportEntry {
+                                used: crate::sema::scope::UseFlag::default(),
                                 import: import.clone(),
                                 module: None,
                                 loading: false,
@@ -1029,6 +1031,7 @@ impl Compiler {
                         self.push_import(
                             target,
                             scope::ImportEntry {
+                                used: crate::sema::scope::UseFlag::default(),
                                 import: import.clone(),
                                 module: None,
                                 loading: false,

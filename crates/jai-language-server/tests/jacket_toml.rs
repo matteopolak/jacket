@@ -152,7 +152,7 @@ fn a_broken_file_does_not_fall_back_to_default_lint_settings() {
         s.diagnostics(&main)
             .unwrap()
             .iter()
-            .any(|d| matches!(d.code, DiagnosticCode::Lint(_)))
+            .any(|d| matches!(d.code, DiagnosticCode::Rule(_)))
     };
 
     assert!(!linted(&s));

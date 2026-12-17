@@ -30,11 +30,8 @@ use crate::{Edit, Finding, Fix};
 /// The rule's name, group and one-line summary, and its check.
 pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
     name: "detached_doc_comment",
-    category: crate::config::Category::Pedantic,
-    summary: "a comment that reads as a declaration's docs but has a blank line between it and the declaration",
     check,
     scope: super::Scope::Procedure,
-    fades: false,
 };
 
 pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {

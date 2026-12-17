@@ -18,11 +18,8 @@ use jaic::ast::{AssignOp, BinOp, ExprKind as E, StmtKind as S};
 /// The rule's name, group and one-line summary, and its check.
 pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
     name: "manual_assign_op",
-    category: crate::config::Category::Complexity,
-    summary: "`a = a + b` instead of `a += b`",
     check,
     scope: super::Scope::Procedure,
-    fades: false,
 };
 
 pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {

@@ -1,4 +1,4 @@
-//! Deprecation: a use of a declaration that is marked deprecated warns (`deprecated-use`).
+//! Deprecation: a use of a declaration that is marked deprecated warns (`deprecated_use`).
 //!
 //! A declaration is marked by the directive `#deprecated ["message"]`, on a procedure's header
 //! (`f :: () #deprecated "use g" { .. }`) or after any other declaration (`Old :: New

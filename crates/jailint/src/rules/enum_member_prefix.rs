@@ -27,11 +27,8 @@ use jaic::ast::{DeclKind, EnumItem, ExprKind as E, StmtKind as S};
 /// The rule's name, group and one-line summary, and its check.
 pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
     name: "enum_member_prefix",
-    category: crate::config::Category::Style,
-    summary: "every member of an enum starts with the enum's name",
     check,
     scope: super::Scope::Procedure,
-    fades: false,
 };
 
 pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {

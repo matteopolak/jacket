@@ -2,6 +2,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
+use jaic::meaning::rules::unreachable_declaration as unreachable;
 use jaic::paths::CanonCache;
 use jaic::project::Program;
 use jaic::sema::Compiler;
@@ -15,7 +16,6 @@ use super::marked_target::{Marked, marked_target};
 use super::plan::{Notes, canonical};
 use super::{CheckedContext, CompileError, Options};
 use crate::config::Configs;
-use crate::rules::unreachable_declaration as unreachable;
 use crate::{Edit, Fix, Level, Lint, Pass, ProgramSummaries, SecondaryLabel, lint_files};
 
 /// What linting one root found.
@@ -263,7 +263,10 @@ pub(super) fn lint_root(root: &Program, index: usize, shared: &Shared) -> RootRe
         // its file, so each context records what it found dead, owned files or not.
         let wants_reach = lint
             && files.iter().any(|(_, path)| {
-                configs.at(path).level_at(&unreachable::INFO, path) != Level::Allow
+                configs.at(path).levels.level(
+                    jaic::lints::lint("unreachable_declaration").expect("registered"),
+                    Some(path),
+                ) != Level::Allow
             });
         let library = (wants_reach && options.library)
             .then(|| judged_library(&compiler, &files, options, canon));
@@ -363,9 +366,10 @@ fn compiler_warnings(
         )
     };
     let mut lints = Vec::new();
+    let mut silencer = jaic::suppress::Silencer::default();
 
     for warning in &*compiler.diag.warnings {
-        if !files.contains(&warning.span.file) {
+        if !files.contains(&warning.span.file) || silencer.silences(compiler, warning) {
             continue;
         }
 

@@ -152,34 +152,48 @@ impl Compiler {
             drop(parsing);
             crate::progress::file_loaded();
 
-            return self.declare_loaded(path, module, file, &ast);
+            let declared = self.declare_loaded(path, module, file, &ast);
+
+            self.marks_keep(file, ast);
+
+            return declared;
         }
 
         let file = self.read_source(path, span)?;
         let text = self.src.sources.get(file).text.clone();
         let platform = self.library_platform(path);
         let shared;
-        let own;
+        let mut own = None;
         let ast = if let Some(parsed) = self.ed.parse(path, file, platform, &text) {
             shared = parsed;
             &shared.file
         } else {
-            own = match platform {
+            let parsed = match platform {
                 Some(target) => crate::parser::parse_file_for_target(file, &text, target),
-                None => crate::parser::parse_file(file, &text),
+                // A program's own file, when the lint rules want it again afterwards.
+                None => match self.marks_parse(file, &text) {
+                    Some(parsed) => parsed,
+                    None => crate::parser::parse_file(file, &text),
+                },
             }
             .map_err(Box::new)?;
 
             if let Some(ahead) = self.src.ahead.as_ref() {
-                ahead.discover(&own, path);
+                ahead.discover(&parsed, path);
             }
 
-            &own
+            own.insert(parsed)
         };
 
         drop(parsing);
         crate::progress::file_loaded();
-        self.declare_loaded(path, module, file, ast)
+        let declared = self.declare_loaded(path, module, file, ast);
+
+        if let Some(own) = own {
+            self.marks_keep(file, own);
+        }
+
+        declared
     }
 
     /// Enter the parsed file `file` (read from `path`) into `module`.

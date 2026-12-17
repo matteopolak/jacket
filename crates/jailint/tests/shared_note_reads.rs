@@ -52,7 +52,10 @@ fn a_note_read_by_another_program_that_loads_its_file_is_used() {
         ..Config::default()
     };
 
-    config.levels.insert("unused_note".into(), Level::Warn);
+    config
+        .levels
+        .rules
+        .insert("unused_note".into(), Level::Warn);
     let found = run(&options(&dir, config));
 
     assert!(found.incomplete.is_empty(), "{:?}", found.incomplete);

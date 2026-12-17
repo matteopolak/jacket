@@ -188,7 +188,7 @@ const RENAMED_IDENTIFIERS: Migration = Migration {
     summary: "`Swap`, `get_time`, `__temporary_allocator` and a few more have new names",
     ambiguous: false,
     detect: Detect::Error {
-        codes: &["unknown-identifier", "deprecated-use"],
+        codes: &["unknown-identifier", "deprecated_use"],
         answer: renamed_identifier,
         candidate: renamed_identifier_candidate,
     },
@@ -246,7 +246,7 @@ const RENAMED_ARGUMENTS: Migration = Migration {
     summary: "`file_list(..., follow_symlinks = f)` is `follow_directory_symlinks = f`, `NewArray(..., initialized = x)` is `initialize = x`",
     ambiguous: false,
     detect: Detect::Error {
-        codes: &["call-mismatch", "deprecated-use"],
+        codes: &["call-mismatch", "deprecated_use"],
         answer: renamed_argument,
         candidate: |text| {
             RENAMED_ARGUMENT_TABLE
@@ -264,7 +264,7 @@ fn renamed_argument(e: &CompileError, source: &Source) -> Option<Answer> {
         .tokens
         .iter()
         .position(|t| t.span.start as usize == e.start)?;
-    let pair = if e.code == "deprecated-use" {
+    let pair = if e.code == "deprecated_use" {
         source.tokens.get(at..at + 2)?
     } else {
         source.tokens.get(at.checked_sub(2)?..at)?

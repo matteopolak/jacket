@@ -402,6 +402,31 @@ impl Analysis {
         Some(found)
     }
 
+    /// The findings in `path` of the rules `jaic` owns, which read only what the compile
+    /// recorded: they are ready as soon as it is in, before the lint pass has run.
+    pub(crate) fn meaning_lints(
+        &mut self,
+        path: &Path,
+        config: &jailint::config::Config,
+    ) -> Option<Vec<jailint::Lint>> {
+        let file = self.file(path)?;
+
+        // The lints read the file's tree and text whole: they wait for the replaced bodies to
+        // be settled.
+        if self.edits.is_some() {
+            return None;
+        }
+
+        let found = jailint::lint_files(
+            &mut self.compiler,
+            jailint::Pass::new(&self.summaries, self.complete).meaning_only(),
+            &[file],
+            &jailint::config::Configs::new(config),
+        );
+
+        (!jaic::interrupt::fired()).then_some(found)
+    }
+
     /// The spans (start, end) in `path` of the compile errors of `code`.
     pub(crate) fn check_error_spans(
         &self,
@@ -490,11 +515,13 @@ impl Analysis {
             self.enriched = Some(enriched);
         }
 
+        let mut silencer = jaic::suppress::Silencer::default();
         let warnings: Vec<_> = self
             .compiler
             .diag
             .warnings
             .iter()
+            .filter(|w| !silencer.silences(&self.compiler, w))
             .map(|w| {
                 self.compiler
                     .with_name_suggestion(w)

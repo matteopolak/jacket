@@ -5,7 +5,10 @@
 //! error and fail). [`Levels`] is a list of flags, applied in the order they were written, where a
 //! later flag wins. A flag names a code (`format-missing-argument`), or `warnings` (every
 //! warning).
+use std::path::Path;
+
 use super::{Code, Diagnostic, Severity};
+use crate::lints::{LintInfo, LintLevels, Owner, lints, resolve};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 /// How a warning is reported: not at all, as a warning, or as an error.
@@ -36,69 +39,103 @@ impl Level {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Target {
-    Warnings,
-    Code(Code),
-}
-
-/// The levels the command line sets for the compiler's warnings.
+/// The levels the command line and the `[lint]` section of `jacket.toml` set for the rules and
+/// warnings `jaic` makes.
+///
+/// A flag names a rule (by its name or a former one), a category, `compiler` (every warning the
+/// compiler had before the registry) or `warnings` (everything `jaic` owns). Flags win over
+/// `[[lint.overrides]]`, which win over `[lint.rules]`, which win over a rule's default.
 #[derive(Clone, Debug, Default)]
 pub struct Levels {
-    settings: Vec<(Target, Level)>,
+    lint: LintLevels,
 }
 
 impl Levels {
     /// The flags `(name, level)` in the order they were written. An unknown name, or a name that
     /// is an error (which `-A` and `-W` cannot soften), is refused with a message to show.
     pub fn parse(flags: &[(String, Level)]) -> Result<Levels, String> {
-        let mut settings = Vec::new();
+        let mut lint = LintLevels::default();
 
         for (name, level) in flags {
-            let target = match name.as_str() {
-                "warnings" => Target::Warnings,
-                other => match Code::parse(other) {
-                    Some(code) => {
-                        if code.severity() == Severity::Error && *level != Level::Deny {
-                            return Err(format!(
-                                "`{other}` is an error, so it cannot be set to {}\nhelp: only warnings can be allowed or warned; `-D {other}` is already the case",
-                                level.as_str()
-                            ));
-                        }
+            if name == "warnings" {
+                // Every rule `jaic` owns; a later flag wins over an earlier one, so each is set.
+                for rule in lints().iter().filter(|r| r.owner == Owner::Jaic) {
+                    lint.flags.insert(rule.name.to_owned(), *level);
+                }
 
-                        Target::Code(code)
-                    }
-                    None => return Err(unknown(other)),
-                },
-            };
+                continue;
+            }
 
-            settings.push((target, *level));
+            match Code::parse(name) {
+                Some(code) if code.severity() == Severity::Error && *level != Level::Deny => {
+                    return Err(format!(
+                        "`{name}` is an error, so it cannot be set to {}\nhelp: only warnings can be allowed or warned; `-D {name}` is already the case",
+                        level.as_str()
+                    ));
+                }
+                // An error code can only be denied, which it already is; a warning only `jailint`
+                // makes (`lint-incomplete`) has nothing here to set.
+                Some(code) if resolve(code.name()).is_none() => continue,
+                _ => {}
+            }
+
+            lint.flag(name, *level).map_err(|_| unknown(name))?;
         }
 
         Ok(Levels {
-            settings,
+            lint,
         })
     }
 
-    /// The level of `code`: the last flag that names it, or `warn`.
-    pub fn level(&self, code: Code) -> Level {
-        self.settings
-            .iter()
-            .rev()
-            .find(|(target, _)| match target {
-                Target::Warnings => code.severity() == Severity::Warning,
-                Target::Code(named) => *named == code,
-            })
-            .map_or(Level::Warn, |(_, level)| *level)
+    /// These levels with the settings of a `[lint]` section under the flags.
+    #[must_use]
+    pub fn with_settings(mut self, settings: LintLevels) -> Levels {
+        self.lint = LintLevels {
+            flags: std::mem::take(&mut self.lint.flags),
+            deny_warnings: self.lint.deny_warnings,
+            ..settings
+        };
+        self
+    }
+
+    /// Whether a flag names the rule of `code`, so no setting can change its level.
+    pub fn set_by_flag(&self, code: Code) -> bool {
+        resolve(code.name()).is_none_or(|rule| self.lint.flags.contains_key(rule.name))
+    }
+
+    /// Whether a flag names the rule `name`, so no setting can change its level.
+    pub fn set_by_name(&self, name: &str) -> bool {
+        resolve(name).is_none_or(|rule| self.lint.flags.contains_key(rule.name))
+    }
+
+    /// Whether a level can depend on the file: some `[[lint.overrides]]` entry exists.
+    pub fn has_overrides(&self) -> bool {
+        !self.lint.overrides.is_empty()
+    }
+
+    /// The level of `rule` in the file at `path` (outside every override when `None`).
+    pub fn level_of(&self, rule: &LintInfo, path: Option<&Path>) -> Level {
+        self.lint.level(rule, path)
+    }
+
+    /// The level of `code`, for a warning in the file at `path`.
+    pub fn level(&self, code: Code, path: Option<&Path>) -> Level {
+        resolve(code.name()).map_or(Level::Warn, |rule| self.lint.level(rule, path))
     }
 
     /// `d` as the levels have it: `None` when it is allowed, an error when it is denied.
-    pub fn apply(&self, mut d: Diagnostic) -> Option<Diagnostic> {
+    pub fn apply(&self, d: Diagnostic) -> Option<Diagnostic> {
+        self.apply_at(d, None)
+    }
+
+    /// [`Levels::apply`] for a warning in the file at `path`, which `[[lint.overrides]]` can
+    /// set differently from the rest.
+    pub fn apply_at(&self, mut d: Diagnostic, path: Option<&Path>) -> Option<Diagnostic> {
         if d.severity != Severity::Warning {
             return Some(d);
         }
 
-        match self.level(d.code) {
+        match self.level(d.code, path) {
             Level::Allow => None,
             Level::Warn => Some(d),
             Level::Deny => {
@@ -110,11 +147,7 @@ impl Levels {
 }
 
 fn unknown(name: &str) -> String {
-    let names = Code::ALL
-        .iter()
-        .filter(|code| code.severity() == Severity::Warning)
-        .map(|code| code.name())
-        .chain(["warnings"]);
+    let names = crate::lints::names().chain(["warnings"]);
 
     match crate::suggest::closest(name, names) {
         Some(near) => format!("unknown warning `{name}`\nhelp: did you mean `{near}`?"),

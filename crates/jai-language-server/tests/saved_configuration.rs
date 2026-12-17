@@ -8,7 +8,7 @@ fn unused(s: &Session, uri: &DocumentUri) -> Option<DiagnosticSeverity> {
     s.diagnostics(uri)
         .unwrap()
         .into_iter()
-        .find(|d| d.code == DiagnosticCode::Lint("unused_variable"))
+        .find(|d| d.code == DiagnosticCode::rule("unused_variable"))
         .map(|d| d.severity)
 }
 

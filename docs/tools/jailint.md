@@ -2,6 +2,8 @@
 
 `jailint` reports mistakes and unidiomatic code in Jai programs and fixes the ones it safely can. It runs its rules on the program after `jaic` has type-checked it, so each rule knows every expression's type and what every name refers to. `jailsp` shows the same findings in editors, with quick fixes.
 
+The rules about unused and unreachable code (`unused_variable`, `unused_parameter`, `unused_import`, `unused_private_declaration`, `unused_note`, `unused_result`, `unreachable_declaration`, `unknown_allow`, `unused_suppression`) belong to `jaic`: `jaic -check` reports them too, with the same levels, flags and comments. `jailsp` shows them as soon as the compile is in, before the rest of the lints.
+
 ## Linting your code
 
 ```sh
@@ -16,6 +18,9 @@ jacket lint --list                # rules and default levels
 - `-A`, `-W` and `-D` take a rule or a category. `-D warnings` denies all warnings.
 - The compiler's own warnings in the linted files (`warning[cast-shift-precedence]`, as `jacket check` prints them) are reported with the findings.
   - Their codes, and `compiler` for every compiler warning, take levels wherever a rule does: `-A` / `-W` / `-D`, `[lint.rules]` and `[[lint.overrides]]`.
+  - `// jailint: allow(...)`, `allow-file(...)` and `@jailint_allow(...)` silence them too, by code or category (`allow(deprecated_use)`).
+  - `deprecated-use` and `unreachable-statements` are now `deprecated_use` and `unreachable_statements`; the old names still work in settings, flags and comments.
+  - `jaic` reads the same `[lint]` levels from the nearest `jacket.toml`, so `jaic`, `jacket build` and the language server show the same warnings. A rule only `jailint` runs can be named there and on the `jaic` command line; `jaic` ignores it.
   - `-D warnings` denies them too.
   - `--fix` applies the suggestions the compiler marks as safe.
 - `--compile-time-budget` and `--check-time-limit` cap compile-time code per program. They exist only on the command line, so a project cannot raise them.
@@ -686,6 +691,8 @@ Off by default. A note counts as read when compile-time code of the check loaded
 A note in a file several programs load counts as read when any of them read it.
 
 ### unused_parameter
+`jaic` reports this rule too, from what its own compile recorded; `jailint` runs the same check.
+
 Only for procedures whose every caller is in view: named, only called (never taken as a value), called at least once, not overloaded or exported, and with no `#c_call`, `#foreign`, `#expand` or notes.
 
 ### unused_private_declaration
@@ -698,6 +705,8 @@ Procedures declared with `@UseResult` (many in `Basic`, `String` and `Math`). A 
 A name in a `// jailint: allow(...)`, `allow-file(...)` or `@jailint_allow(...)` that no finding was silenced by, reported on the name (or on the whole note).
 
 ### unused_variable
+`jaic` reports this rule too, from what its own compile recorded; `jailint` runs the same check.
+
 A name that appears anywhere else in its block is never reported (this covers `#if`-excluded code and `#asm`).
 
 ### use_after_free
@@ -743,7 +752,7 @@ Diagnostics carry the rule as `code` and link to its `### <rule>` section above.
 - **Compiler warnings** (`compiler_warnings` in `driver/lint_root.rs`). Each compile's warnings in the files it owns become findings named by their code, at the levels of `Config::compiler_level`, with the compiler's suggestions as help lines and the first one's edits as the fix. Only the command line adds them. The language server already shows the compiler's diagnostics.
 - **Leak pass** (`driver/leak.rs`, only with `platform_leak`). Portable roots are compiled again for every target system, and the imports and failed asserts are traced.
 - **Fix** (`fix.rs`). `--fix` applies non-overlapping machine-applicable fixes and re-lints, up to 5 passes. A fix that removes a statement goes through `Cx::statement_removal`, which keeps the `;` of a statement that is the whole brace-less body of a loop, `if`, `defer` or `#if` arm, so the file still parses.
-- **Metaprogram operands.** Style rules that exclude `#code`, `#run` or `#insert` operands use `Cx::in_code_operand` (`crates/jailint/src/syntax.rs`). It indexes ownership in the full source before procedures are collected separately, and `redundant_alias` and `unused_variable` share it. Ordinary procedures called by `#run` stay eligible. Keep the lookup and the `rules/accuracy.rs` regressions together when extending source traversal.
+- **Metaprogram operands.** Style rules that exclude `#code`, `#run` or `#insert` operands use `Site::in_code_operand` (`crates/jaic/src/meaning/site.rs`). It indexes ownership in the full source before procedures are collected separately, and `redundant_alias` and `unused_variable` share it. Ordinary procedures called by `#run` stay eligible. Keep the lookup and the `rules/accuracy.rs` regressions together when extending source traversal.
 
 Glob patterns: the definition is `PathPattern` in `crates/jacket-config/src/pattern.rs`. The formatter has its own matcher in `stdlib/Extensions/Jai_Format/config.jai`. Both run `tests/glob/cases.txt` (`pattern<TAB>path<TAB>match|nomatch`), so add a case there when changing either.
 

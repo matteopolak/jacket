@@ -36,11 +36,8 @@ use jaic::ast::{BinOp, Expr, ExprKind as E};
 /// The rule's name, group and one-line summary, and its check.
 pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
     name: "leaked_temporary",
-    category: crate::config::Category::Suspicious,
-    summary: "an inferred owned result that is only compared, measured, indexed or printed, so nothing can free it",
     check,
     scope: super::Scope::Procedure,
-    fades: false,
 };
 
 pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {

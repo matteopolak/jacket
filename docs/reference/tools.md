@@ -108,9 +108,9 @@ By default jaic builds a native executable. Options may come before or after the
 | `-cache_stats` | print each imported module as `cached` or `rerun <reason>`: what a module cache could not serve |
 | `-no_color` | no colour in diagnostics |
 | `-msvc_format` | one `path(line,col): error: message` line per diagnostic |
-| `-A <code>` | allow a warning: print nothing (`warnings` for all; `jacket explain` lists the codes) |
-| `-W <code>` | warn about a code (the default) |
-| `-D <code>` | deny a warning: print it as an error and fail (`-D warnings` for all) |
+| `-A <code>` | allow a warning or rule: print nothing (a code, a rule, a category, `compiler`, or `warnings` for all; `jacket explain` lists the codes) |
+| `-W <code>` | warn about a code or rule (the default) |
+| `-D <code>` | deny a warning or rule: print it as an error and fail (`-D warnings` for all) |
 | `-quiet` | print nothing but errors (no build status either) |
 | `-verbose` | say what is being done |
 | `-h, -help, --help` | print this help |

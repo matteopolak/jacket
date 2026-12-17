@@ -21,11 +21,8 @@ use crate::{Edit, Finding};
 /// The rule's name, group and one-line summary, and its check.
 pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
     name: "string_literal_write",
-    category: crate::config::Category::Correctness,
-    summary: "a write into a string literal, which is read-only (`s := \"abc\"; s[0] = x;`)",
     check,
     scope: super::Scope::Procedure,
-    fades: false,
 };
 
 pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {

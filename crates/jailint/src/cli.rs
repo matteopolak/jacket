@@ -232,9 +232,9 @@ pub(crate) fn parse(argv: impl IntoIterator<Item = String>) -> Result<Option<Arg
             println!(
                 "{:<26} {:<11} {:<5}  {}",
                 r.name,
-                r.category.as_str(),
+                r.category().as_str(),
                 r.default().as_str(),
-                r.summary
+                r.summary()
             );
         }
 

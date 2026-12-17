@@ -9,6 +9,6 @@ mod module_lookup;
 pub(super) use self::expand::may_overload;
 pub use self::model::{
     Builtin, BuiltinProc, Entity, EntityId, EntityKind, EntityState, Found, ImportEntry, Pending,
-    PendingState, Resolved, Scope, ScopeId, ScopeKind, UsingEntry,
+    PendingState, Resolved, Scope, ScopeId, ScopeKind, UseFlag, UsingEntry,
 };
 pub use self::module_lookup::filter_hides;

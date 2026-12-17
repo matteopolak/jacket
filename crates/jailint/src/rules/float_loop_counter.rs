@@ -19,11 +19,8 @@ use jaic::intern::Sym;
 /// The rule's name, group and one-line summary, and its check.
 pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
     name: "float_loop_counter",
-    category: crate::config::Category::Pedantic,
-    summary: "a `while` loop counted in floats (`while t < 1.0 { t += 0.1; }`)",
     check,
     scope: super::Scope::Procedure,
-    fades: false,
 };
 
 pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {

@@ -22,11 +22,8 @@ use jaic::ast::walk::Node;
 /// The rule's name, group and one-line summary, and its check.
 pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
     name: "unnecessary_semicolon",
-    category: crate::config::Category::Style,
-    summary: "a `;` that ends nothing (`x = 1;;`, `if c { ... };`)",
     check,
     scope: super::Scope::Procedure,
-    fades: false,
 };
 
 pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {

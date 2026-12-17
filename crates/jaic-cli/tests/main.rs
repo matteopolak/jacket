@@ -88,6 +88,8 @@ mod llvm_ir_shape;
 mod llvm_pointer_facts;
 #[path = "loaded_import_scope.rs"]
 mod loaded_import_scope;
+#[path = "meaning_rules.rs"]
+mod meaning_rules;
 #[path = "missing_prerequisites.rs"]
 mod missing_prerequisites;
 #[path = "module_compat.rs"]

@@ -214,7 +214,8 @@ fn allowed_by_comment(rule: &crate::RuleInfo, text: &str, offset: usize) -> bool
         return false;
     };
 
-    crate::suppress::Suppressions::new(text, &tokens, &comments, &ast).allows_rule(rule, offset)
+    jaic::suppress::Suppressions::new(text, &tokens, &comments, &ast)
+        .allows_rule(rule.lint(), offset)
 }
 
 /// The finding for one leak on `os`.

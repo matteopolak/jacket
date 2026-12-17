@@ -21,11 +21,8 @@ use jaic::ast::{Expr, ExprKind as E, StmtKind as S};
 /// The rule's name, group and one-line summary, and its check.
 pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
     name: "assert_constant",
-    category: crate::config::Category::Style,
-    summary: "`assert(true)` or `#assert true`, which can never fail",
     check,
     scope: super::Scope::Procedure,
-    fades: false,
 };
 
 pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {

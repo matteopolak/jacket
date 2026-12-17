@@ -35,7 +35,7 @@ fn project(name: &str, files: &[(&str, &str)]) -> TempDir {
 fn dead(root: &Path) -> Vec<String> {
     let mut config = Config::default();
 
-    config.levels.insert(RULE.into(), Level::Warn);
+    config.levels.rules.insert(RULE.into(), Level::Warn);
     let options = Options {
         compiler_options: jaic::sema::Options::host(),
         source: None,
@@ -312,7 +312,7 @@ fn an_alias_of_a_module_is_used_through_its_members() {
 fn dead_in_library(root: &Path) -> Vec<String> {
     let mut config = Config::default();
 
-    config.levels.insert(RULE.into(), Level::Warn);
+    config.levels.rules.insert(RULE.into(), Level::Warn);
     let options = Options {
         compiler_options: jaic::sema::Options::host(),
         source: Some(root.join("app/main.jai")),

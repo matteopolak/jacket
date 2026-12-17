@@ -20,11 +20,8 @@ use jaic::ast::{BinOp, ExprKind as E, Stmt, StmtKind as S};
 /// The rule's name, group and one-line summary, and its check.
 pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
     name: "cognitive_complexity",
-    category: crate::config::Category::Pedantic,
-    summary: "a procedure whose branching scores above `max-complexity` (default 25)",
     check,
     scope: super::Scope::Procedure,
-    fades: false,
 };
 
 pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {

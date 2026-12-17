@@ -28,11 +28,8 @@ use crate::syntax::Cx;
 /// The rule's name, group and one-line summary, and its check.
 pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
     name: "constant_condition",
-    category: crate::config::Category::Suspicious,
-    summary: "an `if` or `while` whose condition the compiler shows is always true or false",
     check,
     scope: super::Scope::Procedure,
-    fades: false,
 };
 
 pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {

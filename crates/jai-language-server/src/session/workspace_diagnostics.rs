@@ -185,15 +185,15 @@ impl Session {
             if let Ok(range) = lines.range(text, Span::new(start, end)) {
                 items.push(Diagnostic {
                     range,
-                    severity: DiagnosticSeverity::Hint,
-                    code: DiagnosticCode::Unreachable,
+                    severity: DiagnosticSeverity::Warning,
+                    code: DiagnosticCode::rule("unreachable_statements"),
                     message: "unreachable code".into(),
                     related: Vec::new(),
                 });
             }
         }
 
-        items
+        self.apply_rule_levels(path, items)
     }
 
     /// The lints of `path` (whose text is `text`) in `analysis`. `None` when stopped.

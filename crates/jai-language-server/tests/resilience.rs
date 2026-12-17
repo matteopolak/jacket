@@ -131,7 +131,7 @@ fn a_broken_settings_file_is_published_and_holds_back_the_jai_diagnostics() {
     let out = open(&mut s, &main, 1, "main :: () {\n    x := 1;\n}\n");
 
     assert!(messages(&out).is_empty(), "{out:?}");
-    assert!(from_source(&out, &main, "jailint").is_empty(), "{out:?}");
+    assert!(from_source(&out, &main, "jaic").is_empty(), "{out:?}");
     // Fixed: the lints are back.
     let out = open(
         &mut s,
@@ -141,12 +141,12 @@ fn a_broken_settings_file_is_published_and_holds_back_the_jai_diagnostics() {
     );
 
     assert!(from_source(&out, &config, "jacket").is_empty(), "{out:?}");
-    assert_eq!(from_source(&out, &main, "jailint").len(), 1, "{out:?}");
+    assert_eq!(from_source(&out, &main, "jaic").len(), 1, "{out:?}");
     // Broken again: held back again.
     let out = open(&mut s, &config, 3, broken);
 
     assert_eq!(from_source(&out, &config, "jacket").len(), 1, "{out:?}");
-    assert!(from_source(&out, &main, "jailint").is_empty(), "{out:?}");
+    assert!(from_source(&out, &main, "jaic").is_empty(), "{out:?}");
 }
 
 #[test]
@@ -282,7 +282,7 @@ fn unfinished_config_edits_do_not_apply_or_warn_until_saved() {
             out.iter().any(
                 |m| m["params"]["diagnostics"].as_array().is_some_and(|ds| ds
                     .iter()
-                    .any(|d| d["source"] == "jailint" && d["severity"] == 1))
+                    .any(|d| d["source"] == "jaic" && d["severity"] == 1))
             ),
             "{out:?}"
         );
@@ -295,7 +295,7 @@ fn unfinished_config_edits_do_not_apply_or_warn_until_saved() {
 
         assert!(messages(&out).is_empty(), "{out:?}");
         assert_eq!(from_source(&out, config, "jacket").len(), 1, "{out:?}");
-        assert!(from_source(&out, main, "jailint").is_empty(), "{out:?}");
+        assert!(from_source(&out, main, "jaic").is_empty(), "{out:?}");
     }
 
     let out = open(
@@ -309,6 +309,6 @@ fn unfinished_config_edits_do_not_apply_or_warn_until_saved() {
     assert!(!out.iter().any(|m| {
         m["params"]["diagnostics"]
             .as_array()
-            .is_some_and(|ds| ds.iter().any(|d| d["source"] == "jailint"))
+            .is_some_and(|ds| ds.iter().any(|d| d["source"] == "jaic"))
     }));
 }

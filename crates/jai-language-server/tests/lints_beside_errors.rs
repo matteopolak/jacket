@@ -11,7 +11,7 @@ fn diagnostics(name: &str, source: &str) -> Vec<(DiagnosticSeverity, String)> {
     s.diagnostics(&uri)
         .unwrap()
         .into_iter()
-        .filter(|d| d.code != DiagnosticCode::Unreachable)
+        .filter(|d| d.code != DiagnosticCode::rule("unreachable_statements"))
         .map(|d| (d.severity, d.message.lines().next().unwrap().to_string()))
         .collect()
 }

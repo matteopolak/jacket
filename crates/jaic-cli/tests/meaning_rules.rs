@@ -1,0 +1,170 @@
+//! The rules `jaic` owns because they read what the checker recorded: each `tests/lint/<rule>`
+//! fixture run through `jaic -check` reports the findings its snapshot lists.
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+const JAIC: &str = env!("CARGO_BIN_EXE_jaic");
+
+fn repo() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
+}
+
+/// The `line:column` of every `--> file:line:col` in a rendering that is for `rule`.
+fn places(text: &str, rule: &str) -> Vec<String> {
+    let header = format!("warning[{rule}]");
+    let mut out = Vec::new();
+    let mut lines = text.lines();
+
+    while let Some(line) = lines.next() {
+        if line.starts_with(&header)
+            && let Some(at) = lines.next().and_then(|l| l.trim().strip_prefix("--> "))
+        {
+            let mut parts = at.rsplitn(3, ':');
+            let (col, line) = (parts.next().unwrap(), parts.next().unwrap());
+
+            out.push(format!("{line}:{col}"));
+        }
+    }
+
+    out
+}
+
+fn run(file: &Path, args: &[&str]) -> String {
+    let output = Command::new(JAIC)
+        .arg(file)
+        .arg("-check")
+        .arg("-no_color")
+        .args(args)
+        .env("JAIC_STDLIB", repo().join("stdlib"))
+        .output()
+        .unwrap();
+
+    String::from_utf8_lossy(&output.stderr).into_owned()
+}
+
+fn fixture(rule: &str, case: &str) -> PathBuf {
+    repo().join("tests/lint").join(rule).join(case)
+}
+
+fn check_rule(rule: &str) {
+    check_rule_with(rule, &[]);
+}
+
+/// `check_rule` for a rule that is off unless asked for, with `base` the flags that ask.
+fn check_rule_with(rule: &str, base: &[&str]) {
+    let expected = places(
+        &std::fs::read_to_string(fixture(rule, "bad.snap")).unwrap(),
+        rule,
+    );
+
+    assert!(!expected.is_empty(), "{rule}: the snapshot lists nothing");
+    let text = run(&fixture(rule, "bad.jai"), base);
+
+    assert_eq!(places(&text, rule), expected, "{rule}:\n{text}");
+    let text = run(&fixture(rule, "good.jai"), base);
+
+    assert!(
+        places(&text, rule).is_empty(),
+        "{rule} reports its good case:\n{text}"
+    );
+    let text = run(&fixture(rule, "bad.jai"), &[base, &["-A", rule]].concat());
+
+    assert!(
+        places(&text, rule).is_empty(),
+        "-A {rule} still reports:\n{text}"
+    );
+    let text = run(&fixture(rule, "bad.jai"), &[base, &["-D", rule]].concat());
+
+    assert!(
+        text.contains(&format!("error[{rule}]")),
+        "-D {rule} does not deny:\n{text}"
+    );
+}
+
+#[test]
+fn unused_variable_reports_its_fixture() {
+    check_rule("unused_variable");
+}
+
+#[test]
+fn unused_parameter_reports_its_fixture() {
+    check_rule("unused_parameter");
+}
+
+#[test]
+fn unused_private_declaration_reports_its_fixture() {
+    check_rule("unused_private_declaration");
+}
+
+#[test]
+fn unused_import_reports_its_fixture() {
+    check_rule("unused_import");
+}
+
+/// A program that does not compile left code unchecked, so what it never used is not known.
+#[test]
+fn a_program_with_an_error_reports_no_unused_import() {
+    let dir = std::env::temp_dir().join(format!("jaic-meaning-error-{}", std::process::id()));
+    let file = dir.join("main.jai");
+
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(
+        &file,
+        "#import \"Math\";\nmain :: () { x: int = \"not a number\"; }\n",
+    )
+    .unwrap();
+    let text = run(&file, &[]);
+
+    std::fs::remove_dir_all(&dir).ok();
+    assert!(text.contains("error["), "the program fails:\n{text}");
+    assert!(
+        places(&text, "unused_import").is_empty(),
+        "an unused import is reported in a program that did not compile:\n{text}"
+    );
+}
+
+#[test]
+fn unused_note_reports_its_fixture() {
+    check_rule_with("unused_note", &["-W", "unused_note"]);
+}
+
+#[test]
+fn unreachable_declaration_reports_its_fixture() {
+    check_rule_with(
+        "unreachable_declaration",
+        &["-W", "unreachable_declaration"],
+    );
+}
+
+#[test]
+fn unused_result_reports_its_fixture() {
+    check_rule("unused_result");
+}
+
+#[test]
+fn unknown_allow_reports_its_fixture() {
+    check_rule("unknown_allow");
+}
+
+/// `jaic` judges the names of the rules it owns only: the fixture's other stale names
+/// (`todo_marker`, `float_equality`) belong to rules that only `jailint` runs, so nothing here
+/// shows whether they are used. `jailint` reports all of them from the same fixture.
+#[test]
+fn unused_suppression_judges_the_rules_jaic_owns() {
+    let bad = fixture("unused_suppression", "bad.jai");
+    let text = run(&bad, &[]);
+
+    assert_eq!(places(&text, "unused_suppression"), ["19:3"], "{text}");
+    let text = run(&fixture("unused_suppression", "good.jai"), &[]);
+
+    assert!(
+        places(&text, "unused_suppression").is_empty(),
+        "reports its good case:\n{text}"
+    );
+    let text = run(&bad, &["-A", "unused_suppression"]);
+
+    assert!(places(&text, "unused_suppression").is_empty(), "{text}");
+    let text = run(&bad, &["-D", "unused_suppression"]);
+
+    assert!(text.contains("error[unused_suppression]"), "{text}");
+}

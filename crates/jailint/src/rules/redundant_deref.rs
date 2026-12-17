@@ -16,11 +16,8 @@ use jaic::types::TypeKind;
 /// The rule's name, group and one-line summary, and its check.
 pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
     name: "redundant_deref",
-    category: crate::config::Category::Complexity,
-    summary: "`p.*.field` where `p.field` means the same",
     check,
     scope: super::Scope::Procedure,
-    fades: false,
 };
 
 pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {

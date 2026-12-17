@@ -1,4 +1,4 @@
-//! In-source suppression.
+//! In-source suppression, for the findings of `jaic` and `jailint` alike.
 //!
 //! - `// jailint: allow(rule, ...)` on a line of its own covers the next line with code; after
 //!   code it covers its own line.
@@ -6,13 +6,14 @@
 //! - `@jailint_allow(rule, ...)` noted after a declaration (for a procedure, after its body)
 //!   covers the declaration, all of the procedure when it is one.
 //!
-//! `all` stands for every rule.
+//! `all` stands for every rule, and a category name for the rules in it.
 use std::cell::Cell;
 
-use jaic::ast::{File, Note, Stmt, StmtKind};
-use jaic::lexer::{Comment, CommentKind, Tok, Token};
+use crate::ast::{File, Note, Stmt, StmtKind};
+use crate::lexer::{Comment, CommentKind, Tok, Token};
+use crate::lints::{COMPILER, Category, LintInfo, lints};
 
-pub(crate) struct Suppressions {
+pub struct Suppressions {
     entries: Vec<Entry>,
 }
 
@@ -42,17 +43,17 @@ struct Name {
 }
 
 /// A name in a suppression that silenced nothing.
-pub(crate) struct Unused {
+pub struct Unused {
     pub start: usize,
     pub end: usize,
     pub name: String,
 }
 
 const MARKER: &str = "jailint:";
-pub(crate) const NOTE: &str = "jailint_allow";
+pub const NOTE: &str = "jailint_allow";
 
 impl Suppressions {
-    pub(crate) fn new(text: &str, tokens: &[Token], comments: &[Comment], ast: &File) -> Self {
+    pub fn new(text: &str, tokens: &[Token], comments: &[Comment], ast: &File) -> Self {
         let mut s = Suppressions {
             entries: Vec::new(),
         };
@@ -74,16 +75,19 @@ impl Suppressions {
     }
 
     /// A comment or note silences `rule` (by its name, its category or `all`) at `offset`.
-    pub(crate) fn allows_rule(&self, rule: &crate::RuleInfo, offset: usize) -> bool {
-        let by_name = self.allows(rule.name, offset);
-        let by_category = self.allows(rule.category.as_str(), offset);
+    pub fn allows_rule(&self, rule: &LintInfo, offset: usize) -> bool {
+        // Each name that covers the rule is marked used, so none is skipped by an earlier hit.
+        let names = std::iter::once(rule.name)
+            .chain(rule.former.iter().copied())
+            .chain([rule.category.as_str()])
+            .chain(rule.compiler.then_some(COMPILER));
 
-        by_name || by_category
+        names.filter(|name| self.allows(name, offset)).count() > 0
     }
 
     /// A comment or note silences the rule or category `rule` (or `all`) at `offset`. Every
     /// name that does is marked used.
-    pub(crate) fn allows(&self, rule: &str, offset: usize) -> bool {
+    pub fn allows(&self, rule: &str, offset: usize) -> bool {
         let mut found = false;
 
         for entry in &self.entries {
@@ -111,7 +115,7 @@ impl Suppressions {
     /// The names that silenced nothing. `judge` says whether a name could have: it names rules
     /// that all ran (a rule that was off, or that stays quiet on an incomplete compile, proves
     /// nothing), and it is not misspelt (`unknown_allow` reports that).
-    pub(crate) fn unused(&self, judge: &dyn Fn(&str) -> bool) -> Vec<Unused> {
+    pub fn unused(&self, judge: &dyn Fn(&str) -> bool) -> Vec<Unused> {
         let mut out = Vec::new();
 
         for entry in self.entries.iter().filter(|e| !e.conditional) {
@@ -154,7 +158,7 @@ impl Suppressions {
             let scope = if file_wide {
                 Scope::File
             } else {
-                let line_start = jaic::source::line_start(text, start);
+                let line_start = crate::source::line_start(text, start);
 
                 if text[line_start..start].trim().is_empty() {
                     // The next line holding code: the comment lines in between are covered
@@ -163,7 +167,7 @@ impl Suppressions {
                     let Some(t) = tokens.get(next).filter(|t| t.tok != Tok::Eof) else {
                         continue;
                     };
-                    let end = jaic::source::line_end(text, t.span.start as usize);
+                    let end = crate::source::line_end(text, t.span.start as usize);
 
                     Scope::Lines(line_end + 1, end)
                 } else {
@@ -183,40 +187,44 @@ impl Suppressions {
         for s in stmts {
             let mut stack = Vec::new();
 
-            jaic::ast::walk::walk_node(jaic::ast::walk::Node::Stmt(s), &mut stack, &mut |n, _| {
-                match n {
-                    jaic::ast::walk::Node::Stmt(s) => {
-                        if matches!(s.kind, StmtKind::StaticIf(_) | StmtKind::StaticSwitch(_)) {
-                            conditional.push((s.span.start as usize, s.span.end as usize));
-                        }
+            crate::ast::walk::walk_node(
+                crate::ast::walk::Node::Stmt(s),
+                &mut stack,
+                &mut |n, _| {
+                    match n {
+                        crate::ast::walk::Node::Stmt(s) => {
+                            if matches!(s.kind, StmtKind::StaticIf(_) | StmtKind::StaticSwitch(_)) {
+                                conditional.push((s.span.start as usize, s.span.end as usize));
+                            }
 
-                        self.note_list(&s.notes, s.span);
+                            self.note_list(&s.notes, s.span);
 
-                        if let StmtKind::Decl(d) = &s.kind {
-                            self.note_list(&d.notes, s.span.to(d.span));
-                        }
-                    }
-                    jaic::ast::walk::Node::Expr(e) => {
-                        if let jaic::ast::ExprKind::Proc(lit) = &e.kind {
-                            self.note_list(&lit.header.notes, e.span);
-
-                            if let Some(body) = lit.body() {
-                                self.notes(&body.stmts, conditional);
+                            if let StmtKind::Decl(d) = &s.kind {
+                                self.note_list(&d.notes, s.span.to(d.span));
                             }
                         }
+                        crate::ast::walk::Node::Expr(e) => {
+                            if let crate::ast::ExprKind::Proc(lit) = &e.kind {
+                                self.note_list(&lit.header.notes, e.span);
 
-                        if let jaic::ast::ExprKind::Struct(st) = &e.kind {
-                            self.notes(&st.body, conditional);
+                                if let Some(body) = lit.body() {
+                                    self.notes(&body.stmts, conditional);
+                                }
+                            }
+
+                            if let crate::ast::ExprKind::Struct(st) = &e.kind {
+                                self.notes(&st.body, conditional);
+                            }
                         }
                     }
-                }
 
-                true
-            });
+                    true
+                },
+            );
         }
     }
 
-    fn note_list(&mut self, notes: &[Note], span: jaic::source::Span) {
+    fn note_list(&mut self, notes: &[Note], span: crate::source::Span) {
         for note in notes {
             let Some(list) = note.text.strip_prefix(NOTE) else {
                 continue;
@@ -242,38 +250,93 @@ impl Suppressions {
     }
 }
 
+/// Applies the suppressions of the files a run's warnings are in. A file is lexed and parsed the
+/// first time one of its warnings is asked about, so a compile with no warnings does none of this.
+#[derive(Default)]
+pub struct Silencer {
+    files: crate::fxhash::HashMap<crate::source::FileId, Option<Suppressions>>,
+}
+
+impl Silencer {
+    /// The table of `file`, made by `make` the first time it is asked for.
+    pub fn table(
+        &mut self,
+        file: crate::source::FileId,
+        make: impl FnOnce() -> Option<Suppressions>,
+    ) -> Option<&Suppressions> {
+        self.files.entry(file).or_insert_with(make).as_ref()
+    }
+
+    /// The table of `file` if some check already made it.
+    pub fn existing(&self, file: crate::source::FileId) -> Option<&Suppressions> {
+        self.files.get(&file)?.as_ref()
+    }
+
+    /// Whether a comment or note in the source silences `d`, a warning the compiler made. Only a
+    /// warning that is a registered rule can be silenced; errors never are.
+    pub fn silences(
+        &mut self,
+        compiler: &crate::sema::Compiler,
+        d: &crate::diagnostics::Diagnostic,
+    ) -> bool {
+        if d.severity != crate::diagnostics::Severity::Warning {
+            return false;
+        }
+
+        let Some(rule) = crate::lints::resolve(d.code.name()) else {
+            return false;
+        };
+        let file = d.span.file;
+        let entry = self.files.entry(file).or_insert_with(|| {
+            let source = compiler.src.sources.try_get(file)?;
+            let text = &source.text;
+            let (tokens, comments, errors) = crate::lexer::lex_with_trivia(file, text);
+
+            if !errors.is_empty() {
+                return None;
+            }
+
+            let (ast, tokens) = crate::parser::parse_tokens(file, text, tokens);
+
+            Some(Suppressions::new(text, &tokens, &comments, &ast.ok()?))
+        });
+
+        entry
+            .as_ref()
+            .is_some_and(|s| s.allows_rule(rule, d.span.start as usize))
+    }
+}
+
 /// Whether an unused `name` is evidence of anything: it is a rule, a category or `all`, and
 /// every rule it covers ran (`unused_suppression` itself apart).
-pub(crate) fn could_judge(name: &str, ran: &[&str]) -> bool {
-    let covered: Vec<&str> = if name == "all" {
-        crate::RULES.iter().map(|r| r.name).collect()
-    } else if let Some(category) = crate::config::Category::parse(name) {
-        crate::RULES
-            .iter()
-            .filter(|r| r.category == category)
-            .map(|r| r.name)
-            .collect()
-    } else if crate::RULES.iter().any(|r| r.name == name) {
-        vec![name]
+pub fn could_judge(name: &str, ran: &[&str]) -> bool {
+    let mut covered: Box<dyn Iterator<Item = &'static LintInfo>> = if name == "all" {
+        Box::new(lints().iter().filter(|r| !r.compiler))
+    } else if let Some(category) = Category::parse(name) {
+        Box::new(
+            lints()
+                .iter()
+                .filter(move |r| !r.compiler && r.category == category),
+        )
+    } else if let Some(rule) = crate::lints::resolve(name) {
+        Box::new(std::iter::once(rule))
     } else {
         return false;
     };
 
     name != "unused_suppression"
-        && covered
-            .iter()
-            .all(|r| *r == "unused_suppression" || ran.contains(r))
+        && covered.all(|r| r.name == "unused_suppression" || ran.contains(&r.name))
 }
 
 /// Where `part`, a slice of `text`, starts.
-pub(crate) fn offset_in(text: &str, part: &str) -> Option<usize> {
+pub fn offset_in(text: &str, part: &str) -> Option<usize> {
     let start = (part.as_ptr() as usize).checked_sub(text.as_ptr() as usize)?;
     (start + part.len() <= text.len()).then_some(start)
 }
 
 /// The body of a `// jailint: allow(...)` or `allow-file(...)` comment: whether it covers the
 /// whole file, and the names it lists.
-pub(crate) fn directive(body: &str) -> Option<(bool, Vec<&str>)> {
+pub fn directive(body: &str) -> Option<(bool, Vec<&str>)> {
     let rest = body.trim().strip_prefix(MARKER)?.trim();
     let (file_wide, list) = if let Some(l) = rest.strip_prefix("allow-file") {
         (true, l)
@@ -299,13 +362,12 @@ fn rule_list(text: &str) -> Option<Vec<&str>> {
 
 #[cfg(test)]
 mod tests {
-    use jaic::source::FileId;
-
     use super::*;
+    use crate::source::FileId;
 
     fn suppressions(text: &str) -> Suppressions {
-        let (tokens, comments, _) = jaic::lexer::lex_with_trivia(FileId(0), text);
-        let ast = jaic::parser::parse_file(FileId(0), text).unwrap_or(File {
+        let (tokens, comments, _) = crate::lexer::lex_with_trivia(FileId(0), text);
+        let ast = crate::parser::parse_file(FileId(0), text).unwrap_or(File {
             file: FileId(0),
             stmts: Vec::new(),
             lenient: Vec::new(),
@@ -341,7 +403,7 @@ mod tests {
     fn a_category_covers_its_rules() {
         let text = "// jailint: allow-file(pedantic)\nx := 1;\n";
         let s = suppressions(text);
-        let rule = |name: &str| crate::RULES.iter().find(|r| r.name == name).unwrap();
+        let rule = |name: &str| crate::lints::lint(name).unwrap();
 
         assert!(s.allows_rule(rule("magic_number"), text.find("x :=").unwrap()));
         assert!(!s.allows_rule(rule("double_free"), text.find("x :=").unwrap()));

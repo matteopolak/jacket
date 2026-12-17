@@ -31,7 +31,7 @@ fn lints(s: &Session) -> Vec<Diagnostic> {
         .expect("the document is published")
         .2
         .into_iter()
-        .filter(|d| matches!(d.code, DiagnosticCode::Lint(_)))
+        .filter(|d| matches!(d.code, DiagnosticCode::Rule(_)))
         .collect()
 }
 
@@ -71,7 +71,7 @@ fn lints_stay_while_a_statement_is_half_typed() {
         !checked
             .iter()
             .flat_map(|(_, _, all)| all)
-            .any(|d| matches!(d.code, DiagnosticCode::Lint(_)))
+            .any(|d| matches!(d.code, DiagnosticCode::Rule(_)))
     );
 
     // Parsing again, the lints are those of the new text, as a server that never saw the

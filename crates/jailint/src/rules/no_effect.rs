@@ -15,11 +15,8 @@ use jaic::ast::{BinOp, ExprKind as E, StmtKind as S};
 /// The rule's name, group and one-line summary, and its check.
 pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
     name: "no_effect",
-    category: crate::config::Category::Suspicious,
-    summary: "a statement that computes a value and drops it (`x == 5;`)",
     check,
     scope: super::Scope::Procedure,
-    fades: false,
 };
 
 pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {

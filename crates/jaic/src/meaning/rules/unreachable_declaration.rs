@@ -37,31 +37,18 @@
 //! without errors, because code that was not checked records no uses.
 //!
 //! No fix: deleting is the author's call.
-use jaic::ast::ExprKind as E;
-use jaic::ast::StmtKind as S;
-use jaic::ast::walk::Node;
-use jaic::fxhash::{HashMap, HashSet};
-use jaic::lexer::Tok;
-use jaic::sema::Compiler;
-use jaic::source::{FileId, Span};
-
-use super::finding;
-use crate::Finding;
-use crate::syntax::Cx;
-
-/// The rule's name, group and one-line summary, and its check.
-pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
-    name: "unreachable_declaration",
-    category: crate::config::Category::Pedantic,
-    summary: "a top-level declaration that nothing reachable from the program's roots uses",
-    check,
-    scope: super::Scope::File,
-    fades: false,
-};
+use crate::ast::ExprKind as E;
+use crate::ast::StmtKind as S;
+use crate::ast::walk::Node;
+use crate::fxhash::{HashMap, HashSet};
+use crate::lexer::Tok;
+use crate::meaning::{Finding, Site, State};
+use crate::sema::Compiler;
+use crate::source::{FileId, Span};
 
 /// A declaration the program never reaches.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) struct Dead {
+pub struct Dead {
     pub file: FileId,
     /// The declared name.
     pub name: Span,
@@ -70,33 +57,36 @@ pub(crate) struct Dead {
 
 /// The unreachable declarations of every program file of one compile.
 #[derive(Clone, Debug, Default)]
-pub(crate) struct Reach {
+pub struct Reach {
     pub dead: Vec<Dead>,
 }
 
-pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
-    let Some(Some(reach)) = cx.run.reach.get() else {
+pub fn check(site: &Site, state: &State, out: &mut Vec<Finding>) {
+    let Some(Some(reach)) = state.reach.get() else {
         return;
     };
 
-    for dead in reach.dead.iter().filter(|d| d.file == cx.file) {
-        out.push(finding(
-            dead.name,
-            format!(
+    for dead in reach.dead.iter().filter(|d| d.file == site.file) {
+        out.push(Finding {
+            start: dead.name.start as usize,
+            end: dead.name.end as usize,
+            message: format!(
                 "`{}` is not used by anything reachable from the program's roots",
                 dead.text
             ),
-            Some("delete it, or use it from code that runs".into()),
-        ));
+            label: None,
+            help: Some("delete it, or use it from code that runs".into()),
+            fix: None,
+        });
     }
 }
 
 /// The statement contains a `#run`, which executes whether or not anything uses the name it
 /// declares.
-fn runs_at_compile_time(stmt: &jaic::ast::Stmt) -> bool {
+fn runs_at_compile_time(stmt: &crate::ast::Stmt) -> bool {
     let mut found = false;
 
-    jaic::ast::walk::walk(std::slice::from_ref(stmt), &mut |node, _| {
+    crate::ast::walk::walk(std::slice::from_ref(stmt), &mut |node, _| {
         found |= matches!(node, Node::Expr(e) if matches!(e.kind, E::Run { .. }));
         !found
     });
@@ -109,7 +99,7 @@ fn runs_at_compile_time(stmt: &jaic::ast::Stmt) -> bool {
 /// Everything else the compile loaded is the library's API or the program around it, so a use
 /// there keeps a declaration alive. A name written in an unloaded file (another system's code,
 /// a module nothing imports, a test) keeps every declaration of that spelling alive too.
-pub(crate) struct Library {
+pub struct Library {
     pub judged: HashSet<FileId>,
     pub unloaded: Vec<String>,
 }
@@ -123,7 +113,7 @@ struct Item {
 
 /// The unreachable declarations of the program `compiler` built, or `None` when it did not
 /// compile cleanly (`complete`), because unchecked code records no uses.
-pub(crate) fn analyze(
+pub fn analyze(
     compiler: &mut Compiler,
     complete: bool,
     library: Option<&Library>,
@@ -151,7 +141,7 @@ pub(crate) fn analyze(
 
     for &file in &program_files {
         let text = compiler.src.sources.get(file).text.clone();
-        let Ok(ast) = jaic::parser::parse_file(file, &text) else {
+        let Ok(ast) = crate::parser::parse_file(file, &text) else {
             return None;
         };
         let entry = compiler.options.entry_point.clone();
@@ -164,7 +154,7 @@ pub(crate) fn analyze(
                         .name
                         .starts_with("internal/")
             });
-        let mut scope = jaic::ast::ScopeKind::Export;
+        let mut scope = crate::ast::ScopeKind::Export;
         let list = ast
             .stmts
             .iter()
@@ -173,7 +163,7 @@ pub(crate) fn analyze(
                     scope = *kind;
                 }
 
-                let api_export = exports_api && scope == jaic::ast::ScopeKind::Export;
+                let api_export = exports_api && scope == crate::ast::ScopeKind::Export;
                 let judged = match &stmt.kind {
                     S::Decl(decl) => match decl.names.as_slice() {
                         [name]
@@ -305,7 +295,7 @@ pub(crate) fn analyze(
 
     for &file in &program_files {
         let text = compiler.src.sources.get(file).text.clone();
-        let Ok(tokens) = jaic::lexer::lex(file, &text) else {
+        let Ok(tokens) = crate::lexer::lex(file, &text) else {
             continue;
         };
 
@@ -332,7 +322,7 @@ pub(crate) fn analyze(
     }
 
     for text in library.iter().flat_map(|l| &l.unloaded) {
-        let Ok(tokens) = jaic::lexer::lex(FileId(u32::MAX), text) else {
+        let Ok(tokens) = crate::lexer::lex(FileId(u32::MAX), text) else {
             continue;
         };
 

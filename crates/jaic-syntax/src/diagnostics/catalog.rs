@@ -1,6 +1,6 @@
 //! Every diagnostic code, defined once.
 //!
-//! A code is a stable kebab-case name (`type-mismatch`) that stands for one kind of problem. The
+//! A code is a stable kebab-case name (`type-mismatch`; the warnings that are lint rules use the rules' `snake_case` names) that stands for one kind of problem. The
 //! name is what users see in `error[type-mismatch]`, what `jacket explain` takes, what `-A`/`-W`/
 //! `-D` flags accept, and what tools match on instead of message text. Wording can change; a name
 //! stays. To retire one, delete it.
@@ -230,9 +230,9 @@ catalog! {
             "a local used where only its runtime value would exist: in a compile-time expression or an inner procedure";
         TooManyInstances = "too-many-instances", Error,
             "a polymorphic procedure or struct instantiated more times than the compiler allows";
-        DeprecatedUse = "deprecated-use", Warning,
+        DeprecatedUse = "deprecated_use", Warning,
             "a use of a declaration marked `#deprecated`",
-            explain = "A declaration marked `#deprecated` is kept so existing code still compiles, but new code should not use it. The warning points at the use and shows the directive's message, or the name an alias stands for. Read the declaration's doc comment for what replaces it. Allow the warning with `-A deprecated-use` while migrating.",
+            explain = "A declaration marked `#deprecated` is kept so existing code still compiles, but new code should not use it. The warning points at the use and shows the directive's message, or the name an alias stands for. Read the declaration's doc comment for what replaces it. Allow the warning with `-A deprecated_use` while migrating.",
             example = "old_name :: () -> s64 #deprecated \"use new_name\" { return 1; }\nmain :: () { x := old_name(); }   // warning: `old_name` is deprecated: use new_name";
         CastShiftPrecedence = "cast-shift-precedence", Warning,
             "a cast whose operand is a shift, which happens first in the operand's own, narrower type",
@@ -481,7 +481,7 @@ catalog! {
             "a constant that does not fit the integer or float type it is given";
         ModifyRejectedArguments = "modify-rejected-arguments", Error,
             "#modify rejected the arguments to <what><text>";
-        UnreachableStatements = "unreachable-statements", Warning,
+        UnreachableStatements = "unreachable_statements", Warning,
             "statements that follow a `return`, `break` or `continue` and never run";
         TypeNoMember = "type-no-member", Error,
             "type `<shown>` has no member `<name>`";
@@ -901,9 +901,11 @@ catalog! {
 }
 
 impl Code {
-    /// The code called `name`.
+    /// The code called `name`, or that a rule's former name stands for (`deprecated-use`).
     pub fn parse(name: &str) -> Option<Code> {
-        Code::ALL.iter().copied().find(|code| code.name() == name)
+        let find = |name: &str| Code::ALL.iter().copied().find(|code| code.name() == name);
+
+        find(name).or_else(|| find(crate::lints::resolve(name)?.name))
     }
 
     /// Compile-time code's result is unknown, not wrong: editors salvage and hide it.

@@ -29,11 +29,8 @@ use jaic::types::TypeKind;
 /// The rule's name, group and one-line summary, and its check.
 pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
     name: "index_only_loop",
-    category: crate::config::Category::Complexity,
-    summary: "`for i: 0..xs.count-1` where `i` only indexes `xs`",
     check,
     scope: super::Scope::Procedure,
-    fades: false,
 };
 
 pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
