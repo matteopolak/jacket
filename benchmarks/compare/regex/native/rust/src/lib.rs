@@ -1,4 +1,4 @@
-// The Rust `regex` crate and regex-automata's dense DFA behind the C ABI of native/README.md (docs/tools/library-comparisons.md).
+// The Rust `regex` crate and regex-automata's dense DFA behind the C ABI of native/README.md (docs/maintainers/tools/library-comparisons.md).
 // `shim_rust_*` is `regex`, `shim_rust_dfa_*` is the DFA: unanchored forward search, leftmost-first, match ends only,
 // so it has no capture groups and no Unicode `\b`.
 use regex::bytes::Regex;

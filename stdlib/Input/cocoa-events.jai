@@ -291,7 +291,10 @@ emit_mac_wheel :: (window: Window_Type, delta: s32, horizontal: bool, flags: Eve
     event.typical_wheel_delta = 1;
     event.wheel_delta = delta;
 
-    if !horizontal {
+    if horizontal {
+        mouse_wheel_delta.horizontal += delta;
+    } else {
+        mouse_wheel_delta.vertical += delta;
         mouse_delta_z += delta;
         if delta > 0 event.key_code = .MOUSE_WHEEL_UP;
         else event.key_code = .MOUSE_WHEEL_DOWN;

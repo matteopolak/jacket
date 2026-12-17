@@ -47,7 +47,7 @@ pub(super) struct Library {
 }
 
 /// Directories searched for libraries by name before the system's, set once by the driver
-/// (the third-party libraries `tools/native/build_native_libs.py` builds; see docs/tools/native-libs.md).
+/// (the third-party libraries `tools/native/build_native_libs.py` builds; see docs/maintainers/tools/native-libs.md).
 static LIBRARY_DIRS: std::sync::OnceLock<Vec<std::path::PathBuf>> = std::sync::OnceLock::new();
 
 /// Records the driver's library folders.

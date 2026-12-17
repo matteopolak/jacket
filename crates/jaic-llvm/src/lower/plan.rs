@@ -109,6 +109,7 @@ pub(crate) fn lower_program<'ctx>(
         globals: cells(program.globals.len()),
         foreigns: cells(program.foreigns.len()),
         foreign_symbols: RefCell::new(HashMap::default()),
+        sigs: RefCell::new(HashMap::default()),
         exports: export_names(program),
         foreign_ids: foreign_ids(program),
         null_fail: OnceCell::new(),

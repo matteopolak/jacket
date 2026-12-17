@@ -2,7 +2,7 @@
 """Build the third-party C libraries the stdlib binds (stb_image, ...) from pinned sources.
 
 Output: target/native-libs/<os>-<arch>/ (see tools/repo_output.py), which `jaic` searches for `#system_library` /
-`#library` names (see docs/tools/native-libs.md): lib<name>.a and lib<name>.<dylib|so> on macOS
+`#library` names (see docs/maintainers/tools/native-libs.md): lib<name>.a and lib<name>.<dylib|so> on macOS
 and Linux, <name>.lib and <name>.dll on Windows (built with Clang for the MSVC toolchain).
 `--platform windows-<cpu>-mingw` cross-builds lib<name>.a for `jaic -os windows` (MinGW-w64
 or llvm-mingw on the build host; `jaic` links from that folder for a MinGW target).
@@ -359,7 +359,7 @@ def install_prebuilt(lib: dict, src: Path, out: Path, plat: str) -> None:
 
 
 # Symbols a build for macOS or Linux must not leave undefined: the C++ runtime library is not
-# linked into executables that use the archives (see "C++ libraries" in docs/tools/native-libs.md).
+# linked into executables that use the archives (see "C++ libraries" in docs/maintainers/tools/native-libs.md).
 CXX_RUNTIME = re.compile(r'^_?(_Z(nw|na|dl|da|St|NSt|NKSt|TV|TI|TS)|__cxa_(?!atexit|finalize|thread_atexit)|__gxx_|_ZGV)')
 
 

@@ -271,6 +271,7 @@ pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
             label: Some("not found from the documented declaration's scope".into()),
             help: Some(help),
             fix,
+            strict: false,
         });
     }
 }

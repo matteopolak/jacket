@@ -64,7 +64,7 @@ pub const LINT_NOTES: [&str; 36] = [
 
 /// Notes other tools read from the source: `jacket test`'s
 /// ([test notes](../../../../docs/tools/jacket-test.md)) and `@native`, which the
-/// [native library build](../../../../docs/tools/native-libs.md) reads.
+/// [native library build](../../../../docs/maintainers/tools/native-libs.md) reads.
 pub const TOOL_NOTES: [&str; 27] = [
     "allow_leaks",
     "args",

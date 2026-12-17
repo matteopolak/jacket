@@ -6,11 +6,12 @@
 //! Fires when one side is the literal `true` or `false` and the other is a non-constant
 //! expression of type `bool` (checked by the compiler, so `x == true` on an integer or on a
 //! type with `operator ==` is left alone).
-use crate::syntax::{Cx, is_atom};
-use crate::{Edit, Finding, Fix};
 use jaic::ast::walk::{Node, walk};
 use jaic::ast::{BinOp, ExprKind as E};
 use jaic::types::TypeId;
+
+use crate::syntax::{Cx, is_atom};
+use crate::{Edit, Finding, Fix};
 
 /// The rule's name, group and one-line summary, and its check.
 pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
@@ -79,6 +80,7 @@ pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
                     }],
                     machine_applicable: true,
                 }),
+                strict: false,
             });
             true
         });

@@ -56,6 +56,8 @@ struct Backend<'ctx, 'p> {
     foreigns: Vec<OnceCell<PointerValue<'ctx>>>,
     /// Foreign symbols declared so far: ids with one symbol share a declaration.
     foreign_symbols: RefCell<HashMap<&'p str, PointerValue<'ctx>>>,
+    /// Each distinct signature as lowered, shared by every call through it.
+    sigs: RefCell<HashMap<jaic::ir::Sig, std::rc::Rc<plan::Lowered<'ctx>>>>,
     exports: HashMap<&'p str, usize>,
     foreign_ids: HashMap<&'p str, usize>,
     /// `jaic.null_fail`, once a null check needs it.

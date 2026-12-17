@@ -260,9 +260,8 @@ impl Theme {
             let stdout = String::from_utf8_lossy(&output.stdout);
             let _ = std::fs::remove_file(&temp);
 
-            if stderr.contains("built without the `llvm` feature and cannot write native output")
-                || stdout
-                    .contains("built without the `llvm` feature and cannot write native output")
+            if output.status.code()
+                == Some(i32::from(jaic_cli_args::options::NO_NATIVE_BACKEND_STATUS))
             {
                 return Err(format!(
                     "{} cannot write native output, which the documentation theme needs: install a jaic with the native backend",
@@ -457,8 +456,8 @@ chmod +x "$last"
             "jaic",
             r#"#!/bin/sh
 if [ "$1" = '-version' ]; then echo 'fake jaic'; exit 0; fi
-echo 'this jaic was built without the `llvm` feature and cannot write native output' >&2
-exit 1
+echo 'no native output' >&2
+exit 4
 "#,
         );
 

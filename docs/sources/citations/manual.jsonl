@@ -47,6 +47,10 @@
 {"declaration": "ImGui.ImGuiContext", "key": "qiekn/mewlife", "locator": "modules/imgui_sgpu/ui.jai:10", "tier": "code", "date": "2026-09-24"}
 {"declaration": "ImGui.TreeNode", "key": "qiekn/mewlife", "locator": "src/draw_imgui.jai:60", "tier": "code", "date": "2026-09-24"}
 {"declaration": "ImGui.TreeNodeEx", "key": "okmatija/prizm", "locator": "source/ui_utils.jai:351", "tier": "code", "date": "2025-09-06"}
+{"declaration": "Input.Wheel_Delta", "key": "corruptmemory/jai-fun", "locator": "modules/Linux_Display/linux_display.jai:365", "tier": "code", "date": "2026-04-16"}
+{"declaration": "Input.Wheel_Delta", "key": "focus-editor/focus", "locator": "src/main.jai:591", "tier": "code", "date": "2026-12-07"}
+{"declaration": "Input.mouse_wheel_delta", "key": "corruptmemory/jai-fun", "locator": "modules/Linux_Display/linux_display.jai:260", "tier": "code", "date": "2026-04-16"}
+{"declaration": "Input.mouse_wheel_delta", "key": "focus-editor/focus", "locator": "src/main.jai:591", "tier": "code", "date": "2026-12-07"}
 {"declaration": "MacOS_Bundler.codesign", "key": "asmvik/spaced", "locator": "build.jai:93", "tier": "code", "date": "2026-12-01"}
 {"declaration": "MacOS_Bundler.create_app_bundle", "key": "asmvik/spaced", "locator": "build.jai:92", "tier": "code", "date": "2026-12-01"}
 {"declaration": "MacOS_Bundler.create_dmg", "key": "asmvik/spaced", "locator": "build.jai:95", "tier": "code", "date": "2026-12-01"}

@@ -70,6 +70,7 @@ main :: () {
     Input.mouse_delta_x = 13;
     Input.mouse_delta_y = -3;
     Input.mouse_delta_z = -240;
+    Input.mouse_wheel_delta = .{ vertical = -240, horizontal = 120 };
     Input.add_resize_record(first, 160, 120);
     found_resize := false;
 
@@ -82,6 +83,7 @@ main :: () {
     assert(Input.events_this_frame.count == 0);
     assert(state_of(.F5) == .DOWN);
     assert(Input.mouse_delta_x == 0 && Input.mouse_delta_y == 0 && Input.mouse_delta_z == 0);
+    assert(Input.mouse_wheel_delta.vertical == 0 && Input.mouse_wheel_delta.horizontal == 0);
     assert(Input.get_window_resizes().count == 0);
     Input.input_button_states[cast(u32) Input.Key_Code.F5] = .END;
     Input.input_per_frame_event_and_flag_update();

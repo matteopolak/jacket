@@ -952,6 +952,10 @@ impl SourceMap {
 mod tests;
 
 
+/// The record name that stands for every code record: code that writes a tree back
+/// (`compiler_modify_procedure`) needs each member of each node it was given.
+pub const ALL_RECORDS: &str = "*";
+
 /// The members read of each code record, by record name (`*`: every member).
 type ReadMap = crate::fxhash::HashMap<Box<str>, crate::fxhash::HashSet<Box<str>>>;
 
@@ -975,14 +979,18 @@ impl NodeReads {
 
     /// Whether `field` of `record` can be read: named by some access, or its type reflected.
     pub fn wants(&self, record: &str, field: &str) -> bool {
-        self.0
-            .get(record)
-            .is_some_and(|fields| fields.contains(field) || fields.contains("*"))
+        let named = |record: &str| {
+            self.0
+                .get(record)
+                .is_some_and(|fields| fields.contains(field) || fields.contains("*"))
+        };
+
+        named(record) || named(ALL_RECORDS)
     }
 
     /// Whether any member of `record` is read.
     pub fn touches(&self, record: &str) -> bool {
-        self.0.contains_key(record)
+        self.0.contains_key(record) || self.0.contains_key(ALL_RECORDS)
     }
 
     /// Whether the body of a procedure in a TYPECHECKED message can be read: through the message's

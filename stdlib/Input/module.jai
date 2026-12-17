@@ -56,6 +56,16 @@ mouse_delta_y: int;
 // Sources: [@valigo-2025-10-26-native-desktop-programming-immediate-mode-ui, 1:42:36], [@jblow-stream-2021-08-26-juicing-2, 1:33:57], [@jblow-stream-chaos-can-we-kill-him, 0:48:53]
 mouse_delta_z: int;
 
+// How far the mouse wheel turned along each axis, in the units of `Event.wheel_delta`.
+Wheel_Delta :: struct {
+    vertical: s32;
+    horizontal: s32;
+}
+
+// The wheel turns since the last `update_window_events`, by axis. Positive vertical is up.
+// Sources: [@focus-editor/focus, src/main.jai:591], [@corruptmemory/jai-fun, modules/Linux_Display/linux_display.jai:260]
+mouse_wheel_delta: Wheel_Delta;
+
 #if OS == .MACOS {
     // Whether the window is minimized.
     // Sources: [@focus-editor/focus, src/draw.jai:15], [@qiekn/mewlife, modules/imgui_sgpu/input.jai:51], [@goldhorizon/focal, src/draw.jai:15]
@@ -122,6 +132,7 @@ input_per_frame_event_and_flag_update :: () {
     mouse_delta_x = 0;
     mouse_delta_y = 0;
     mouse_delta_z = 0;
+    mouse_wheel_delta = .{};
 }
 
 #scope_module

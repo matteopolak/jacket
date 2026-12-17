@@ -62,8 +62,11 @@ MyWindowProc :: (hwnd: HWND, message: u32, wParam: WPARAM, lParam: LPARAM) -> s6
         event.typical_wheel_delta = WINDOWS_WHEEL_NOTCH;
         event.modifier_flags = windows_mouse_modifiers(wParam);
 
+        if message == WM_MOUSEHWHEEL mouse_wheel_delta.horizontal += delta;
+
         if message == WM_MOUSEWHEEL {
             mouse_delta_z += delta;
+            mouse_wheel_delta.vertical += delta;
             if delta > 0 event.key_code = .MOUSE_WHEEL_UP;
             if delta < 0 event.key_code = .MOUSE_WHEEL_DOWN;
         }

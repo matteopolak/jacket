@@ -19,12 +19,13 @@
 //! (`h + 0xffff_ffff` is `h - 1` either way). Nor are bitwise operators and `==`/`!=`, where the
 //! bit pattern is the point (`h & 0xffff_ffff`, `x == 0xFFFF_FFFF`); anything using `~`; named
 //! constants; casts (`cast,trunc(u8) 300`, `xx`), which say what they mean; enum operands.
-use super::op_text;
-use crate::syntax::{Cx, is_atom};
-use crate::{Edit, Finding, Fix};
 use jaic::ast::walk::walk;
 use jaic::ast::{AssignOp, BinOp, Expr, ExprKind as E, StmtKind as S, UnOp};
 use jaic::types::{TypeId, TypeKind};
+
+use super::op_text;
+use crate::syntax::{Cx, is_atom};
+use crate::{Edit, Finding, Fix};
 
 /// The rule's name, group and one-line summary, and its check.
 pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
@@ -149,6 +150,7 @@ fn check_operand(
             // The result's type changes, which its uses may not accept.
             machine_applicable: false,
         }),
+        strict: false,
     });
 }
 

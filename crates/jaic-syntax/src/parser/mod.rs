@@ -44,8 +44,8 @@ pub use stub::{StubShape, StubSource, stub_shape, stub_stmt};
 pub use syntax::Syntax;
 
 use crate::ast::{File, Ident, Note, Stmt};
-use crate::diagnostics::Code;
 use crate::diagnostics::Diagnostic;
+use crate::diagnostics::{Code, Data};
 pub use crate::lexer::PlatformTarget;
 use crate::lexer::{Literals, P, Tok, Token, TokenList, lex};
 use crate::source::{Applicability, FileId, Span, Suggestion};
@@ -973,13 +973,19 @@ impl<'a> Parser<'a> {
             format!(" {context}")
         };
 
-        self.error(
+        let found = *self.tok();
+        let error = self.error(
             Code::ParseExpectedToken,
             format!(
                 "expected {what}{context}, found {}",
-                describe(*self.tok(), &self.lits)
+                describe(found, &self.lits)
             ),
-        )
+        );
+
+        match found {
+            Tok::Punct(p) => error.with_data(Data::FoundPunct(p)),
+            _ => error,
+        }
     }
 }
 

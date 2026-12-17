@@ -3,10 +3,14 @@
 //! them, and the rest calls the routines the system's runtime library provides (`__multi3`,
 //! `__divti3`, `__ashlti3`, `__floattidf`...), which take and return a 128-bit integer as two
 //! registers, low half first.
-use jaic::ir::{CmpOp, Val, WideIntArith as Arith, WideIntOp};
+use jaic::ir::{Val, WideIntArith as Arith, WideIntOp};
 use tpde_sys::jai::{self, Bin, Cmp, Ty};
 
 use super::{Fx, R, Target};
+
+/// What a 128-bit operation that reaches this file still expressible in halves means.
+const LEGALIZED: &str =
+    "a 128-bit operation that `jaic::ir::legalize_func` rewrites into halves reached the backend";
 
 /// A 128-bit integer as its low and high halves.
 #[derive(Clone, Copy)]
@@ -72,21 +76,6 @@ impl Fx<'_, '_> {
         self.f.conv(jai::Conv::ZExt, Ty::I8, Ty::I64, cond)
     }
 
-    fn add128(&mut self, x: Pair, y: Pair) -> Pair {
-        let f = &mut self.f;
-        let lo = f.bin(Bin::Add, Ty::I64, x.lo, y.lo);
-        let carry = f.cmp(Cmp::ULt, Ty::I64, lo, x.lo);
-        let carry = self.bit64(carry);
-        let f = &mut self.f;
-        let hi = f.bin(Bin::Add, Ty::I64, x.hi, y.hi);
-        let hi = f.bin(Bin::Add, Ty::I64, hi, carry);
-
-        Pair {
-            lo,
-            hi,
-        }
-    }
-
     fn sub128(&mut self, x: Pair, y: Pair) -> Pair {
         let f = &mut self.f;
         let lo = f.bin(Bin::Sub, Ty::I64, x.lo, y.lo);
@@ -115,35 +104,6 @@ impl Fx<'_, '_> {
         let zero = self.f.konst(Ty::I64, 0);
 
         self.f.cmp(Cmp::Eq, Ty::I64, any, zero)
-    }
-
-    /// `x op y` for an ordering: the high halves decide (signed or not, as `op`), and the low
-    /// halves, always unsigned, when the high halves are equal.
-    fn order128(&mut self, op: CmpOp, x: Pair, y: Pair) -> R<u32> {
-        let (high, low) = match op {
-            CmpOp::SLt => (Cmp::SLt, Cmp::ULt),
-            CmpOp::SLe => (Cmp::SLt, Cmp::ULe),
-            CmpOp::SGt => (Cmp::SGt, Cmp::UGt),
-            CmpOp::SGe => (Cmp::SGt, Cmp::UGe),
-            CmpOp::ULt => (Cmp::ULt, Cmp::ULt),
-            CmpOp::ULe => (Cmp::ULt, Cmp::ULe),
-            CmpOp::UGt => (Cmp::UGt, Cmp::UGt),
-            CmpOp::UGe => (Cmp::UGt, Cmp::UGe),
-            _ => return Err(format!("128-bit comparison {op:?}").into()),
-        };
-        let f = &mut self.f;
-        let same = f.cmp(Cmp::Eq, Ty::I64, x.hi, y.hi);
-        let by_high = f.cmp(high, Ty::I64, x.hi, y.hi);
-        let by_low = f.cmp(low, Ty::I64, x.lo, y.lo);
-
-        Ok(f.select(Ty::I8, same, by_low, by_high))
-    }
-
-    /// Whether the top bit of `hi` is set.
-    fn negative(&mut self, hi: u32) -> u32 {
-        let zero = self.f.konst(Ty::I64, 0);
-
-        self.f.cmp(Cmp::SLt, Ty::I64, hi, zero)
     }
 
     /// `x / y` or `x % y`. `MIN / -1` wraps: the routine divides by 1 then and the result is
@@ -252,16 +212,12 @@ impl Fx<'_, '_> {
         args: &[Val],
     ) -> R<Vec<(u32, Ty)>> {
         match op {
-            WideIntOp::Arith(kind) => {
+            WideIntOp::Arith(kind @ (Arith::Mul | Arith::Div | Arith::Rem)) => {
                 let (x, y) = (self.load128(args[1])?, self.load128(args[2])?);
                 let r = match kind {
-                    Arith::Add => self.add128(x, y),
-                    Arith::Sub => self.sub128(x, y),
                     Arith::Mul => self.call128("__multi3", &[x.lo, x.hi, y.lo, y.hi]),
                     Arith::Div | Arith::Rem => self.div128(kind, signed, x, y),
-                    Arith::And => self.halves(Bin::And, x, y),
-                    Arith::Or => self.halves(Bin::Or, x, y),
-                    Arith::Xor => self.halves(Bin::Xor, x, y),
+                    _ => return Err(LEGALIZED.into()),
                 };
 
                 self.store128(args[0], r)?;
@@ -291,94 +247,11 @@ impl Fx<'_, '_> {
 
                 self.store128(args[0], r)?;
             }
-            WideIntOp::Neg => {
-                let x = self.load128(args[1])?;
-                let zero = self.const128(0, 0);
-                let r = self.sub128(zero, x);
-
-                self.store128(args[0], r)?;
-            }
-            WideIntOp::Not => {
-                let x = self.load128(args[1])?;
-                let all = self.const128(u64::MAX, u64::MAX);
-                let r = self.halves(Bin::Xor, x, all);
-
-                self.store128(args[0], r)?;
-            }
-            WideIntOp::Cmp(cmp) => {
+            WideIntOp::Overflows(Arith::Mul) => {
                 let (x, y) = (self.load128(args[0])?, self.load128(args[1])?);
-                let r = match cmp {
-                    CmpOp::Eq => self.eq128(x, y),
-                    CmpOp::Ne => {
-                        let eq = self.eq128(x, y);
-                        let no = self.f.konst(Ty::I8, 0);
-
-                        self.f.cmp(Cmp::Eq, Ty::I8, eq, no)
-                    }
-                    _ => self.order128(cmp, x, y)?,
-                };
+                let r = self.mul_overflows(signed, x, y);
 
                 return Ok(vec![(r, Ty::I8)]);
-            }
-            WideIntOp::Overflows(kind) => {
-                let (x, y) = (self.load128(args[0])?, self.load128(args[1])?);
-                let r = match (kind, signed) {
-                    // Unsigned: the sum wrapped below `x`, or `y` is above `x`.
-                    (Arith::Add, false) => {
-                        let sum = self.add128(x, y);
-                        self.order128(CmpOp::ULt, sum, x)?
-                    }
-                    (Arith::Sub, false) => self.order128(CmpOp::ULt, x, y)?,
-                    // Signed: the result's sign differs from both operands' (a sum) or from
-                    // `x`'s where the operands' signs differ (a difference).
-                    (Arith::Add | Arith::Sub, true) => {
-                        let r = if kind == Arith::Add {
-                            self.add128(x, y)
-                        } else {
-                            self.sub128(x, y)
-                        };
-                        let f = &mut self.f;
-                        let x_flip = f.bin(Bin::Xor, Ty::I64, x.hi, r.hi);
-                        let other = if kind == Arith::Add {
-                            f.bin(Bin::Xor, Ty::I64, y.hi, r.hi)
-                        } else {
-                            f.bin(Bin::Xor, Ty::I64, x.hi, y.hi)
-                        };
-                        let both = f.bin(Bin::And, Ty::I64, x_flip, other);
-
-                        self.negative(both)
-                    }
-                    (Arith::Mul, _) => self.mul_overflows(signed, x, y),
-                    _ => {
-                        return Err(
-                            "overflow check of a 128-bit operation that cannot overflow".into()
-                        );
-                    }
-                };
-
-                return Ok(vec![(r, Ty::I8)]);
-            }
-            WideIntOp::FromS64 | WideIntOp::FromU64 => {
-                let lo = self.get_i64(args[1])?;
-                let hi = if op == WideIntOp::FromS64 {
-                    let sign = self.f.konst(Ty::I64, 63);
-                    self.f.bin(Bin::AShr, Ty::I64, lo, sign)
-                } else {
-                    self.f.konst(Ty::I64, 0)
-                };
-
-                self.store128(
-                    args[0],
-                    Pair {
-                        lo,
-                        hi,
-                    },
-                )?;
-            }
-            WideIntOp::ToI64 => {
-                let x = self.load128(args[0])?;
-
-                return Ok(vec![(x.lo, Ty::I64)]);
             }
             WideIntOp::FromF64 | WideIntOp::FromF32 => {
                 let (x, t) = self.get(args[1])?;
@@ -407,6 +280,7 @@ impl Fx<'_, '_> {
 
                 return Ok(vec![(r, t)]);
             }
+            _ => return Err(LEGALIZED.into()),
         }
 
         Ok(Vec::new())

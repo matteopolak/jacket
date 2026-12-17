@@ -13,7 +13,7 @@
 use cranelift_codegen::ir::{self, AbiParam, ArgumentPurpose, types};
 use cranelift_codegen::isa::CallConv;
 use jaic::abi::{self, Arch, Passing, Piece, PieceTy};
-use jaic::ir::{AggLayout, Conv, Sig, Ty};
+use jaic::ir::{AggLayout, Sig, Ty};
 
 use super::{R, clif_ty, unsupported};
 
@@ -186,32 +186,24 @@ pub(crate) fn lower_sig(
     call_conv: CallConv,
     data: &jaic::layout::DataLayout,
 ) -> R<Lowered> {
-    let cabi = if sig.conv == Conv::C {
-        sig.c_abi.as_deref()
-    } else {
-        None
-    };
+    let plan = abi::SigPlan::new(sig, arch, data);
 
-    if cabi.is_some_and(|c| c.ret_after_this) {
+    if plan.ret_after_this {
         return Err(unsupported("Microsoft C++ member function results"));
     }
 
-    let ret_agg = cabi.and_then(|c| c.ret.clone());
-    let forced_sret = cabi.is_some_and(|c| c.ret_indirect);
+    let widen = abi::variadic_scalar(arch, apple);
     let mut out = ir::Signature::new(call_conv);
     let mut args = Vec::new();
-    let ret = match &ret_agg {
-        Some(layout) => {
-            if let Some(pieces) = abi::classify_ret(arch, layout, data).filter(|_| !forced_sret) {
-                RetPlan::Pieces(layout.clone(), pieces)
-            } else {
-                out.params
-                    .push(AbiParam::special(types::I64, ArgumentPurpose::StructReturn));
-                args.push(AbiArg::Sret);
-                RetPlan::Sret
-            }
+    let ret = match plan.ret {
+        abi::RetPlan::Scalars(tys) => RetPlan::Scalars(tys),
+        abi::RetPlan::Registers(layout, pieces) => RetPlan::Pieces(layout, pieces),
+        abi::RetPlan::Sret => {
+            out.params
+                .push(AbiParam::special(types::I64, ArgumentPurpose::StructReturn));
+            args.push(AbiArg::Sret);
+            RetPlan::Sret
         }
-        None => RetPlan::Scalars(sig.returns.clone()),
     };
 
     match &ret {
@@ -229,10 +221,6 @@ pub(crate) fn lower_sig(
     }
 
     let mut params = Vec::new();
-    let mut budget = abi::RegBudget::new(
-        arch,
-        matches!(ret, RetPlan::Sret) && abi::sret_takes_int_register(arch, forced_sret),
-    );
     let mut b = Builder {
         arch,
         apple,
@@ -241,58 +229,50 @@ pub(crate) fn lower_sig(
         aapcs: Aapcs::default(),
     };
 
-    for (i, &ty) in sig.params.iter().enumerate() {
-        let variadic = sig.c_varargs && i >= sig.c_fixed as usize;
+    let (fixed, is_variadic) = (plan.fixed, plan.variadic);
 
-        if variadic && i == sig.c_fixed as usize && apple && arch.is_aarch64() {
+    for (i, planned) in plan.params.into_iter().enumerate() {
+        let variadic = is_variadic && i >= fixed;
+
+        if variadic && i == fixed && abi::variadic_on_stack(arch, apple) {
             // Apple arm64 passes every variadic argument on the stack, each in 8 bytes.
             b.exhaust(false);
             b.exhaust(true);
         }
 
-        if ret_agg.is_some() && i == sig.out_index() {
-            params.push(ParamPlan::Dropped);
-            continue;
-        }
-
-        let layout = cabi.and_then(|c| c.params.get(i).cloned().flatten());
-        let Some(layout) = layout else {
-            let mut cty = clif_ty(ty)?;
-
-            if variadic && apple && arch.is_aarch64() {
-                cty = if cty.is_float() {
-                    types::F64
-                } else {
-                    types::I64
-                };
+        let (layout, passing) = match planned {
+            abi::ParamPlan::Dropped => {
+                params.push(ParamPlan::Dropped);
+                continue;
             }
+            abi::ParamPlan::Scalar(ty) => {
+                let mut cty = clif_ty(ty)?;
 
-            // Microsoft x64 has a variadic callee read every argument from the general registers
-            // (spilled to the shadow space); a `float` there is its `float64` bits.
-            if variadic && arch == Arch::Win64 && cty.is_float() {
-                cty = types::I64;
+                if variadic {
+                    cty = match (widen, cty.is_float()) {
+                        (abi::VariadicScalar::Stack8, true) => types::F64,
+                        (abi::VariadicScalar::Stack8, false) => types::I64,
+                        (abi::VariadicScalar::FloatBitsInGpr, true) => types::I64,
+                        _ => cty,
+                    };
+                }
+
+                b.push(
+                    cty,
+                    AbiArg::Param {
+                        ir: i,
+                        piece: None,
+                    },
+                );
+                params.push(ParamPlan::Scalar);
+
+                continue;
             }
-
-            budget.scalar(ty);
-            b.push(
-                cty,
-                AbiArg::Param {
-                    ir: i,
-                    piece: None,
-                },
-            );
-            params.push(ParamPlan::Scalar);
-
-            continue;
-        };
-        let passing = if sig.c_varargs {
-            abi::classify_vararg(arch, &layout, data)
-        } else {
-            abi::classify_arg(arch, &layout, data)
+            abi::ParamPlan::Agg(layout, passing) => (layout, passing),
         };
 
-        match budget.aggregate(passing) {
-            Passing::Registers(_) if variadic && apple && arch.is_aarch64() => {
+        match passing {
+            Passing::Registers(_) if variadic && abi::variadic_on_stack(arch, apple) => {
                 // On the stack: the aggregate's memory image in 8-byte units.
                 let pieces: Vec<Piece> = (0..layout.size.div_ceil(8))
                     .map(|k| Piece {
@@ -492,6 +472,31 @@ mod tests {
         });
 
         assert_eq!(fixed.sig.params[1].value_type, types::F64);
+    }
+
+    /// Apple arm64 passes every variadic argument on the stack in 8 bytes: the registers are
+    /// used up first with padding, then a narrow integer is an `int64` and a float a `float64`.
+    #[test]
+    fn apple_arm64_widens_variadic_scalars_after_exhausting_registers() {
+        let sig = Sig {
+            params: vec![Ty::Ptr, Ty::I32, Ty::F32],
+            returns: vec![Ty::I32],
+            conv: Conv::C,
+            c_varargs: true,
+            c_fixed: 1,
+            c_abi: None,
+        };
+        let data = "aarch64-apple-darwin"
+            .parse::<jaic::target::Target>()
+            .unwrap()
+            .data_layout();
+        let l = lower_sig(&sig, Arch::Aarch64, true, CallConv::AppleAarch64, &data).unwrap();
+        let tys: Vec<_> = l.sig.params.iter().map(|p| p.value_type).collect();
+
+        // The pointer, 7 integer paddings, 8 float paddings, then the widened extras.
+        assert_eq!(tys.len(), 1 + 7 + 8 + 2);
+        assert_eq!(tys[tys.len() - 2], types::I64);
+        assert_eq!(tys[tys.len() - 1], types::F64);
     }
 
     /// What `abi.rs` does not cover is refused, so that LLVM builds it.

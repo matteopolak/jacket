@@ -9,12 +9,13 @@
 //! (`xx,trunc` says what it means), nor values masked or shifted to fit (`xx (v & 0xFF)`,
 //! `xx (v >> 56)`). Off by default (`allow`): narrowing `xx` is common and deliberate in
 //! code that talks to C APIs.
-use crate::syntax::Cx;
-use crate::syntax::Recorded;
-use crate::{Edit, Finding, Fix};
 use jaic::ast::walk::walk;
 use jaic::ast::{BinOp, Expr, ExprKind as E};
 use jaic::types::{TypeId, TypeKind, Types};
+
+use crate::syntax::Cx;
+use crate::syntax::Recorded;
+use crate::{Edit, Finding, Fix};
 
 /// The rule's name, group and one-line summary, and its check.
 pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
@@ -94,6 +95,7 @@ pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
                     }],
                     machine_applicable: true,
                 }),
+                strict: false,
             });
             true
         });

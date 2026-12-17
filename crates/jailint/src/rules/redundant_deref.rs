@@ -7,11 +7,12 @@
 //! pointer to a struct or union (a pointer to a pointer, or to an array, is left alone: there
 //! the `.*` matters). `--fix` removes the `.*` when it is written after the pointer; the
 //! prefix form `(<<p).field` is reported without a fix.
-use crate::syntax::Cx;
-use crate::{Edit, Finding, Fix};
 use jaic::ast::walk::walk;
 use jaic::ast::{ExprKind as E, UnOp};
 use jaic::types::TypeKind;
+
+use crate::syntax::Cx;
+use crate::{Edit, Finding, Fix};
 
 /// The rule's name, group and one-line summary, and its check.
 pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
@@ -86,6 +87,7 @@ pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
                 label: None,
                 help: Some(help),
                 fix,
+                strict: false,
             });
             true
         });

@@ -532,6 +532,7 @@ pub(crate) fn finding(span: Span, message: String, help: Option<String>) -> Find
         secondary: Vec::new(),
         help,
         fix: None,
+        strict: false,
     }
 }
 
@@ -595,6 +596,7 @@ pub(crate) fn suggesting(
             edits,
             machine_applicable: false,
         }),
+        strict: false,
     }
 }
 
@@ -623,6 +625,7 @@ pub(crate) fn replacing(
             }],
             machine_applicable,
         }),
+        strict: false,
     }
 }
 

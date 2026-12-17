@@ -1,0 +1,781 @@
+//! What a backend compiles itself, and the rewrite of the rest.
+//!
+//! A backend states its [`Capabilities`]. [`legalize_func`] then rewrites what it can into IR the
+//! backend has (a 128-bit integer operation into 64-bit halves) and [`first_gap`] names the first
+//! construct that is still beyond it, so each reason a build moves to another backend is one
+//! entry of [`Gap`] here and not a table kept in step by hand in the backend.
+//!
+//! `float16`, `float128` and `long double` arithmetic is not rewritten here: sema calls the
+//! procedures of `stdlib/internal/soft-numbers` for it when the options ask
+//! (`Options::soft_wide_floats`), which a backend without the capability sets.
+use std::borrow::Cow;
+
+use super::{
+    BinOp, CmpOp, ConvOp, Func, Inst, Intrinsic, IntrinsicInst, Program, Ty, Val, WideFloat,
+    WideIntArith as Arith, WideIntOp,
+};
+
+/// What a backend lowers itself.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Capabilities {
+    /// `s128` and `u128` addition, multiplication, shifts, comparisons and the rest on values in
+    /// memory. Without it the operations that 64-bit halves express are rewritten into them.
+    pub int128: bool,
+    /// Routines for the 128-bit operations the backend has no instructions for: division,
+    /// remainder and float conversions always, and with no `int128` multiplication and shifts
+    /// too (`__divti3`, `__floattidf`...). Windows toolchains have none.
+    pub int128_routines: bool,
+    /// `float16` arithmetic.
+    pub float16: bool,
+    /// `float128` arithmetic.
+    pub float128: bool,
+    /// x87 `long double` arithmetic.
+    pub x87: bool,
+    /// Stack storage whose size is known only when it runs (`Inst::StackAlloc`).
+    pub dynamic_alloca: bool,
+}
+
+impl Capabilities {
+    /// A backend that lowers every construct (LLVM).
+    pub const ALL: Capabilities = Capabilities {
+        int128: true,
+        int128_routines: true,
+        float16: true,
+        float128: true,
+        x87: true,
+        dynamic_alloca: true,
+    };
+
+    /// Whether the soft routines stand in for every wide float format.
+    pub fn soft_wide_floats(&self) -> bool {
+        !(self.float16 && self.float128 && self.x87)
+    }
+}
+
+/// A construct a backend's [`Capabilities`] leave out.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Gap {
+    DynamicAlloca,
+    Float16,
+    Float128,
+    X87,
+    /// A 128-bit integer operation that needs a routine (`/`, `%`, float conversions, and
+    /// `*` and shifts without native `int128`) which the backend does not have.
+    Int128(WideIntOp),
+}
+
+impl Gap {
+    /// What the backend cannot compile, for a message.
+    pub fn describe(&self) -> String {
+        match self {
+            Gap::DynamicAlloca => {
+                "runtime-sized stack allocations (variadic arguments mixing spread arrays and values)"
+                    .to_string()
+            }
+            Gap::Float16 | Gap::Float128 | Gap::X87 => {
+                "`float16`, `float128` and `long double` arithmetic".to_string()
+            }
+            Gap::Int128(_) => "`s128` and `u128` division and float conversions on a target without the runtime routines"
+                .to_string(),
+        }
+    }
+}
+
+/// The first construct of `program` that `caps` leaves out, with the function it is in.
+pub fn first_gap(program: &Program, caps: &Capabilities) -> Option<(String, Gap)> {
+    for func in program.funcs.iter().flatten() {
+        let found = func
+            .blocks
+            .iter()
+            .flat_map(|b| &b.insts)
+            .find_map(|inst| gap_of(inst, *caps));
+
+        if let Some(gap) = found {
+            let name = if func.name.is_empty() {
+                func.origin.thunk_name().to_string()
+            } else {
+                func.name.clone()
+            };
+
+            return Some((name, gap));
+        }
+    }
+
+    None
+}
+
+fn gap_of(inst: &Inst, caps: Capabilities) -> Option<Gap> {
+    match inst {
+        Inst::StackAlloc {
+            ..
+        } if !caps.dynamic_alloca => Some(Gap::DynamicAlloca),
+        Inst::Intrinsic(call) => match call.op {
+            Intrinsic::Wide(_, fmt) => match fmt {
+                WideFloat::Binary16 if !caps.float16 => Some(Gap::Float16),
+                WideFloat::Binary128 | WideFloat::LongBinary128 if !caps.float128 => {
+                    Some(Gap::Float128)
+                }
+                WideFloat::X87 if !caps.x87 => Some(Gap::X87),
+                _ => None,
+            },
+            Intrinsic::WideInt(op, _) => wide_int_gap(op, caps),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
+/// The gap `op` on 128-bit integers meets on a backend with `caps`, if any.
+pub fn wide_int_gap(op: WideIntOp, caps: Capabilities) -> Option<Gap> {
+    (needs_routine(op, caps) && !caps.int128_routines).then_some(Gap::Int128(op))
+}
+
+/// Whether `op` is a call to a routine of the runtime library on a backend with `caps`.
+fn needs_routine(op: WideIntOp, caps: Capabilities) -> bool {
+    match op {
+        WideIntOp::Arith(Arith::Div | Arith::Rem)
+        | WideIntOp::FromF64
+        | WideIntOp::FromF32
+        | WideIntOp::ToF64
+        | WideIntOp::ToF32 => true,
+        WideIntOp::Arith(Arith::Mul)
+        | WideIntOp::Shl
+        | WideIntOp::Shr
+        | WideIntOp::Overflows(Arith::Mul) => !caps.int128,
+        _ => false,
+    }
+}
+
+/// Whether `op` on 128-bit integers is expressible in 64-bit halves with straight-line code.
+fn in_halves(op: WideIntOp) -> bool {
+    matches!(
+        op,
+        WideIntOp::Arith(Arith::Add | Arith::Sub | Arith::And | Arith::Or | Arith::Xor)
+            | WideIntOp::Neg
+            | WideIntOp::Not
+            | WideIntOp::Cmp(_)
+            | WideIntOp::Overflows(Arith::Add | Arith::Sub)
+            | WideIntOp::FromS64
+            | WideIntOp::FromU64
+            | WideIntOp::ToI64
+    )
+}
+
+/// `func` with every construct of `caps`' gaps that can be rewritten into IR the backend has
+/// rewritten; borrowed when there is nothing to do. A big-endian target keeps the high half
+/// first, which the rewrite does not know yet: its functions are left alone.
+///
+/// A rewrite changes the body of one function and nothing else (signatures, globals and the
+/// ids other functions call are as they were), so the backend asks for each function as it
+/// lowers it and a program is never copied whole.
+pub fn legalize_func<'a>(func: &'a Func, caps: &Capabilities, little: bool) -> Cow<'a, Func> {
+    if caps.int128 || !little || !needs_halves(func) {
+        return Cow::Borrowed(func);
+    }
+
+    let mut func = func.clone();
+
+    split_int128(&mut func);
+    Cow::Owned(func)
+}
+
+fn needs_halves(func: &Func) -> bool {
+    func.blocks
+        .iter()
+        .flat_map(|b| &b.insts)
+        .any(|inst| as_halves(inst).is_some())
+}
+
+fn as_halves(inst: &Inst) -> Option<(&IntrinsicInst, WideIntOp, bool)> {
+    match inst {
+        Inst::Intrinsic(call) => match call.op {
+            Intrinsic::WideInt(op, signed) if in_halves(op) => Some((call, op, signed)),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
+/// A 128-bit integer as its low and high 64-bit halves.
+#[derive(Clone, Copy)]
+struct Pair {
+    lo: Val,
+    hi: Val,
+}
+
+/// Instructions being emitted in place of one.
+struct Emit<'a> {
+    vals: &'a mut Vec<Ty>,
+    out: Vec<Inst>,
+    trusted: &'a mut Vec<Val>,
+}
+
+impl Emit<'_> {
+    fn val(&mut self, ty: Ty) -> Val {
+        self.vals.push(ty);
+
+        Val(self.vals.len() as u32 - 1)
+    }
+
+    fn konst(&mut self, ty: Ty, value: u64) -> Val {
+        let dst = self.val(ty);
+
+        self.out.push(Inst::IConst {
+            dst,
+            ty,
+            value,
+        });
+
+        dst
+    }
+
+    fn bin(&mut self, op: BinOp, ty: Ty, a: Val, b: Val) -> Val {
+        let dst = self.val(ty);
+
+        self.bin_to(dst, op, ty, a, b);
+
+        dst
+    }
+
+    fn bin_to(&mut self, dst: Val, op: BinOp, ty: Ty, a: Val, b: Val) {
+        self.out.push(Inst::Bin {
+            dst,
+            op,
+            ty,
+            a,
+            b,
+        });
+    }
+
+    fn cmp(&mut self, op: CmpOp, a: Val, b: Val) -> Val {
+        let dst = self.val(Ty::I8);
+
+        self.cmp_to(dst, op, a, b);
+
+        dst
+    }
+
+    fn cmp_to(&mut self, dst: Val, op: CmpOp, a: Val, b: Val) {
+        self.out.push(Inst::Cmp {
+            dst,
+            op,
+            ty: Ty::I64,
+            a,
+            b,
+        });
+    }
+
+    /// `cond` (an `I8` 0 or 1) as a 64-bit 0 or 1.
+    fn bit(&mut self, cond: Val) -> Val {
+        let dst = self.val(Ty::I64);
+
+        self.out.push(Inst::Conv {
+            dst,
+            op: ConvOp::ZExt,
+            from: Ty::I8,
+            to: Ty::I64,
+            src: cond,
+        });
+
+        dst
+    }
+
+    /// The 128-bit integer at address `addr`: what the intrinsic read through it, unchecked.
+    fn load(&mut self, addr: Val) -> Pair {
+        self.trusted.push(addr);
+
+        let lo = self.val(Ty::I64);
+
+        self.out.push(Inst::Load {
+            dst: lo,
+            ty: Ty::I64,
+            addr,
+        });
+
+        let eight = self.konst(Ty::I64, 8);
+        let at = self.val(Ty::Ptr);
+
+        self.out.push(Inst::PtrAdd {
+            dst: at,
+            base: addr,
+            offset: eight,
+            inbounds: true,
+        });
+
+        let hi = self.val(Ty::I64);
+
+        self.out.push(Inst::Load {
+            dst: hi,
+            ty: Ty::I64,
+            addr: at,
+        });
+        self.trusted.push(at);
+
+        Pair {
+            lo,
+            hi,
+        }
+    }
+
+    fn store(&mut self, addr: Val, x: Pair) {
+        self.trusted.push(addr);
+        self.out.push(Inst::Store {
+            ty: Ty::I64,
+            addr,
+            value: x.lo,
+        });
+
+        let eight = self.konst(Ty::I64, 8);
+        let at = self.val(Ty::Ptr);
+
+        self.out.push(Inst::PtrAdd {
+            dst: at,
+            base: addr,
+            offset: eight,
+            inbounds: true,
+        });
+        self.trusted.push(at);
+        self.out.push(Inst::Store {
+            ty: Ty::I64,
+            addr: at,
+            value: x.hi,
+        });
+    }
+
+    fn add(&mut self, x: Pair, y: Pair) -> Pair {
+        let lo = self.bin(BinOp::Add, Ty::I64, x.lo, y.lo);
+        let wrapped = self.cmp(CmpOp::ULt, lo, x.lo);
+        let carry = self.bit(wrapped);
+        let hi = self.bin(BinOp::Add, Ty::I64, x.hi, y.hi);
+        let hi = self.bin(BinOp::Add, Ty::I64, hi, carry);
+
+        Pair {
+            lo,
+            hi,
+        }
+    }
+
+    fn sub(&mut self, x: Pair, y: Pair) -> Pair {
+        let lo = self.bin(BinOp::Sub, Ty::I64, x.lo, y.lo);
+        let below = self.cmp(CmpOp::ULt, x.lo, y.lo);
+        let borrow = self.bit(below);
+        let hi = self.bin(BinOp::Sub, Ty::I64, x.hi, y.hi);
+        let hi = self.bin(BinOp::Sub, Ty::I64, hi, borrow);
+
+        Pair {
+            lo,
+            hi,
+        }
+    }
+
+    fn halves(&mut self, op: BinOp, x: Pair, y: Pair) -> Pair {
+        Pair {
+            lo: self.bin(op, Ty::I64, x.lo, y.lo),
+            hi: self.bin(op, Ty::I64, x.hi, y.hi),
+        }
+    }
+
+    fn zero(&mut self) -> Pair {
+        let zero = self.konst(Ty::I64, 0);
+
+        Pair {
+            lo: zero,
+            hi: zero,
+        }
+    }
+
+    /// `x == y` (or `!=`) into `dst`.
+    fn equality_to(&mut self, dst: Val, ne: bool, x: Pair, y: Pair) {
+        let d = self.halves(BinOp::Xor, x, y);
+        let any = self.bin(BinOp::Or, Ty::I64, d.lo, d.hi);
+        let zero = self.konst(Ty::I64, 0);
+
+        self.cmp_to(
+            dst,
+            if ne {
+                CmpOp::Ne
+            } else {
+                CmpOp::Eq
+            },
+            any,
+            zero,
+        );
+    }
+
+    /// `x op y` for an ordering into `dst`: the high halves decide (signed or not, as `op`), and
+    /// the low halves, always unsigned, when the high halves are equal.
+    fn order_to(&mut self, dst: Val, op: CmpOp, x: Pair, y: Pair) {
+        let (high, low) = match op {
+            CmpOp::SLt => (CmpOp::SLt, CmpOp::ULt),
+            CmpOp::SLe => (CmpOp::SLt, CmpOp::ULe),
+            CmpOp::SGt => (CmpOp::SGt, CmpOp::UGt),
+            CmpOp::SGe => (CmpOp::SGt, CmpOp::UGe),
+            CmpOp::ULt => (CmpOp::ULt, CmpOp::ULt),
+            CmpOp::ULe => (CmpOp::ULt, CmpOp::ULe),
+            CmpOp::UGt => (CmpOp::UGt, CmpOp::UGt),
+            _ => (CmpOp::UGt, CmpOp::UGe),
+        };
+        let same = self.cmp(CmpOp::Eq, x.hi, y.hi);
+        let by_high = self.cmp(high, x.hi, y.hi);
+        let by_low = self.cmp(low, x.lo, y.lo);
+        let low_decides = self.bin(BinOp::And, Ty::I8, same, by_low);
+
+        self.bin_to(dst, BinOp::Or, Ty::I8, by_high, low_decides);
+    }
+
+    /// Whether the sign bit of `v` is set, into `dst`.
+    fn negative_to(&mut self, dst: Val, v: Val) {
+        let zero = self.konst(Ty::I64, 0);
+
+        self.cmp_to(dst, CmpOp::SLt, v, zero);
+    }
+}
+
+fn split_int128(func: &mut Func) {
+    let Func {
+        blocks,
+        vals,
+        trusted,
+        ..
+    } = func;
+
+    for block in blocks {
+        if !block.insts.iter().any(|i| as_halves(i).is_some()) {
+            continue;
+        }
+
+        let mut emit = Emit {
+            vals,
+            out: Vec::with_capacity(block.insts.len() + 16),
+            trusted,
+        };
+
+        for inst in std::mem::take(&mut block.insts) {
+            let Some((call, op, signed)) = as_halves(&inst) else {
+                emit.out.push(inst);
+                continue;
+            };
+
+            rewrite(&mut emit, call, op, signed);
+        }
+
+        block.insts = emit.out;
+    }
+}
+
+fn rewrite(e: &mut Emit, call: &IntrinsicInst, op: WideIntOp, signed: bool) {
+    let args = &call.args;
+
+    match op {
+        WideIntOp::Arith(kind) => {
+            let (x, y) = (e.load(args[1]), e.load(args[2]));
+            let r = match kind {
+                Arith::Add => e.add(x, y),
+                Arith::Sub => e.sub(x, y),
+                Arith::And => e.halves(BinOp::And, x, y),
+                Arith::Or => e.halves(BinOp::Or, x, y),
+                _ => e.halves(BinOp::Xor, x, y),
+            };
+
+            e.store(args[0], r);
+        }
+        WideIntOp::Neg => {
+            let x = e.load(args[1]);
+            let zero = e.zero();
+            let r = e.sub(zero, x);
+
+            e.store(args[0], r);
+        }
+        WideIntOp::Not => {
+            let x = e.load(args[1]);
+            let ones = e.konst(Ty::I64, u64::MAX);
+            let all = Pair {
+                lo: ones,
+                hi: ones,
+            };
+            let r = e.halves(BinOp::Xor, x, all);
+
+            e.store(args[0], r);
+        }
+        WideIntOp::Cmp(cmp) => {
+            let (x, y) = (e.load(args[0]), e.load(args[1]));
+            let dst = call.results[0];
+
+            match cmp {
+                CmpOp::Eq => e.equality_to(dst, false, x, y),
+                CmpOp::Ne => e.equality_to(dst, true, x, y),
+                _ => e.order_to(dst, cmp, x, y),
+            }
+        }
+        WideIntOp::Overflows(kind) => {
+            let (x, y) = (e.load(args[0]), e.load(args[1]));
+            let dst = call.results[0];
+
+            match (kind, signed) {
+                // The sum wrapped below `x`.
+                (Arith::Add, false) => {
+                    let sum = e.add(x, y);
+
+                    e.order_to(dst, CmpOp::ULt, sum, x);
+                }
+                (Arith::Sub, false) => e.order_to(dst, CmpOp::ULt, x, y),
+                // The result's sign differs from both operands' (a sum) or from `x`'s where the
+                // operands' signs differ (a difference).
+                _ => {
+                    let add = kind == Arith::Add;
+                    let r = if add {
+                        e.add(x, y)
+                    } else {
+                        e.sub(x, y)
+                    };
+                    let x_flip = e.bin(BinOp::Xor, Ty::I64, x.hi, r.hi);
+                    let other = if add {
+                        e.bin(BinOp::Xor, Ty::I64, y.hi, r.hi)
+                    } else {
+                        e.bin(BinOp::Xor, Ty::I64, x.hi, y.hi)
+                    };
+                    let both = e.bin(BinOp::And, Ty::I64, x_flip, other);
+
+                    e.negative_to(dst, both);
+                }
+            }
+        }
+        WideIntOp::FromS64 | WideIntOp::FromU64 => {
+            let lo = args[1];
+            let hi = if op == WideIntOp::FromS64 {
+                let sixty_three = e.konst(Ty::I64, 63);
+
+                e.bin(BinOp::AShr, Ty::I64, lo, sixty_three)
+            } else {
+                e.konst(Ty::I64, 0)
+            };
+
+            e.store(
+                args[0],
+                Pair {
+                    lo,
+                    hi,
+                },
+            );
+        }
+        _ => {
+            // `ToI64`: the low half.
+            e.trusted.push(args[0]);
+            e.out.push(Inst::Load {
+                dst: call.results[0],
+                ty: Ty::I64,
+                addr: args[0],
+            });
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+
+    use super::*;
+    use crate::interp::SandboxHost;
+    use crate::ir::{FuncId, Linkage};
+    use crate::sema::{Compiler, Options, ProgramSource, VirtualFs};
+
+    /// `program` with each function legalized.
+    fn legalized(program: &Program, caps: Capabilities, little: bool) -> Program {
+        let mut legal = program.clone();
+
+        for func in legal.funcs.iter_mut().flatten() {
+            *func = legalize_func(func, &caps, little).into_owned();
+        }
+
+        legal
+    }
+
+    /// Folds the results of every operation that 64-bit halves express, over operands that sit
+    /// on both sides of each carry, borrow and sign boundary, into one number.
+    const SOURCE: &str = r#"
+        make :: (hi: u64, lo: u64) -> u128 {
+            x: u128 = hi;
+            x = (x << 64) | lo;
+            return x;
+        }
+
+        fold :: (h: u64, x: u64) -> u64 #no_aoc {
+            return h * 1099511628211 + x;
+        }
+
+        absorb :: (h: u64, x: u128) -> u64 {
+            return fold(fold(h, cast,trunc(u64) x), cast,trunc(u64) (x >> 64));
+        }
+
+        check :: () -> u64 {
+            edges: [8] u64 = .[0, 1, 2, 0x7fff_ffff_ffff_ffff, 0x8000_0000_0000_0000, 0x8000_0000_0000_0001, 0xffff_ffff_ffff_fffe, 0xffff_ffff_ffff_ffff];
+            h: u64 = 14695981039346656037;
+
+            for ah: edges for al: edges for bh: edges for bl: edges {
+                a := make(ah, al);
+                b := make(bh, bl);
+                sa := cast,no_check(s128) a;
+                sb := cast,no_check(s128) b;
+
+                h = absorb(h, a + b);
+                h = absorb(h, a - b);
+                h = absorb(h, a & b);
+                h = absorb(h, a | b);
+                h = absorb(h, a ^ b);
+                h = absorb(h, ~a);
+                h = absorb(h, cast,no_check(u128) (-sa));
+                h = absorb(h, cast,no_check(u128) (sa + sb));
+                h = absorb(h, cast,no_check(u128) (sa - sb));
+                h = fold(h, ifx a == b then 1 else 2);
+                h = fold(h, ifx a != b then 3 else 4);
+                h = fold(h, ifx a < b then 5 else 6);
+                h = fold(h, ifx a <= b then 7 else 8);
+                h = fold(h, ifx a > b then 9 else 10);
+                h = fold(h, ifx a >= b then 11 else 12);
+                h = fold(h, ifx sa < sb then 13 else 14);
+                h = fold(h, ifx sa <= sb then 15 else 16);
+                h = fold(h, ifx sa > sb then 17 else 18);
+                h = fold(h, ifx sa >= sb then 19 else 20);
+            }
+
+            return h;
+        }
+
+        #program_export "probe" probe :: () -> u64 { return check(); }
+    "#;
+
+    fn compile() -> Compiler {
+        let mut options = Options::host();
+
+        options.runtime_support = false;
+        let mut compiler = Compiler::new(options, Arc::new(VirtualFs::default()));
+
+        compiler
+            .ct
+            .interp
+            .set_host(Box::new(SandboxHost::default()));
+
+        if let Err(error) = compiler.compile_sources(&[ProgramSource::String(SOURCE.into())]) {
+            panic!("{}", error.render(&compiler.src.sources));
+        }
+
+        compiler.ct.interp.compile_time = false;
+        compiler
+    }
+
+    fn probe(program: &Program) -> FuncId {
+        let at = program
+            .funcs
+            .iter()
+            .position(|f| {
+                f.as_ref()
+                    .is_some_and(|f| f.linkage == Linkage::Export("probe".into()))
+            })
+            .expect("the probe is exported");
+
+        FuncId(at as u32)
+    }
+
+    fn wide_int_ops(program: &Program) -> usize {
+        program
+            .funcs
+            .iter()
+            .flatten()
+            .flat_map(|f| f.blocks.iter().flat_map(|b| &b.insts))
+            .filter(|i| as_halves(i).is_some())
+            .count()
+    }
+
+    /// A backend like TPDE: no 128-bit instructions, the runtime library's routines.
+    const NO_INT128: Capabilities = Capabilities {
+        int128: false,
+        ..Capabilities::ALL
+    };
+
+    /// The program computes the same number with its 128-bit operations as with the halves they
+    /// were rewritten into.
+    #[test]
+    fn halves_compute_what_the_128_bit_operations_do() {
+        let mut native = compile();
+        let id = probe(&native.out.program);
+        let want = native
+            .ct
+            .interp
+            .call(&native.out.program, id, &[])
+            .expect("the program runs");
+        let mut halved = compile();
+        let legal = legalized(&halved.out.program, NO_INT128, true);
+
+        assert!(
+            wide_int_ops(&halved.out.program) > 0,
+            "the source has operations to rewrite"
+        );
+        assert_eq!(wide_int_ops(&legal), 0);
+
+        let got = halved
+            .ct
+            .interp
+            .call(&legal, id, &[])
+            .expect("the legalized program runs");
+
+        assert_eq!(got, want);
+    }
+
+    #[test]
+    fn a_backend_with_the_capability_gets_the_program_as_it_is() {
+        let compiler = compile();
+
+        assert!(
+            compiler
+                .out
+                .program
+                .funcs
+                .iter()
+                .flatten()
+                .all(|f| matches!(legalize_func(f, &Capabilities::ALL, true), Cow::Borrowed(_)))
+        );
+    }
+
+    #[test]
+    fn a_big_endian_target_is_left_alone() {
+        let compiler = compile();
+
+        assert!(
+            compiler
+                .out
+                .program
+                .funcs
+                .iter()
+                .flatten()
+                .all(|f| matches!(legalize_func(f, &NO_INT128, false), Cow::Borrowed(_)))
+        );
+    }
+
+    /// What needs a routine the backend lacks is a gap, named with its function.
+    #[test]
+    fn what_needs_a_missing_routine_is_a_gap() {
+        let compiler = compile();
+        let no_routines = Capabilities {
+            int128_routines: false,
+            ..NO_INT128
+        };
+
+        // Without routines the shifts the source uses have no implementation.
+        let gap = first_gap(&compiler.out.program, &no_routines).expect("a shift is a gap");
+
+        assert!(
+            matches!(gap.1, Gap::Int128(WideIntOp::Shl | WideIntOp::Shr)),
+            "{gap:?}"
+        );
+        // A backend with routines, or with the instructions, has none.
+        assert!(first_gap(&compiler.out.program, &NO_INT128).is_none());
+        assert!(first_gap(&compiler.out.program, &Capabilities::ALL).is_none());
+        // The instructions make the shifts native, so only a division would need a routine.
+        let native = Capabilities {
+            int128_routines: false,
+            ..Capabilities::ALL
+        };
+
+        assert!(first_gap(&compiler.out.program, &native).is_none());
+    }
+}

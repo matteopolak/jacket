@@ -6,5 +6,5 @@
 
 #assert OS == .WINDOWS || OS == .LINUX, "nvidia_aftermath requires its documented native platform";
 
-// One file for every system, with each difference on Windows in an `#if OS == .WINDOWS` block.
+// One file for every system, with each difference between Windows, the Linux CPUs and the rest in an `#if` block.
 #load "declarations.jai";

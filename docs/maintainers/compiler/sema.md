@@ -32,6 +32,7 @@ Sema is demand-driven: a declaration is resolved when something needs it, and ch
 
 `calls/` is split by phase: `mod.rs` ranks candidates, `infer.rs` binds `$T`, `baking.rs` builds baked values, `emit.rs` lowers the chosen call.
 
+- Implicit conversions are classified once, in `sema/convert/classify.rs`: `classify(from, facts, to)` returns a `Conversion` (or none), whose `cost()` ranks overloads, whose variant `coerce` emits code for, and whose existence `convert_const` and the other callers of `implicit_cost` ask. A new implicit conversion is one variant there.
 - Overload ties: equal conversion cost prefers non-polymorphic procedures, then more constrained patterns (`*$T` beats `$T`).
 - `null` binds a type variable only when no other argument does.
 - Baked variadics (`$types: ..Type`) become one constant `[] T`, deduplicated by contents. Instance keys include a constant view's relocation targets.

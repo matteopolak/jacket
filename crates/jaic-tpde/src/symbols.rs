@@ -6,7 +6,7 @@
 //! each object lists only what it refers to. Internal functions and globals another unit uses
 //! ([`Plan::shared_funcs`], [`Plan::shared_globals`]) are global and hidden.
 use jaic::fxhash::HashMap;
-use jaic::ir::{CheckReason, FuncId, GlobalId, Linkage, Program, RelocTarget};
+use jaic::ir::{CheckReason, FuncId, GlobalId, Linkage, LlvmIntrinsic, Program, RelocTarget};
 use jaic::target::Target;
 use tpde_sys::jai::{self, Module};
 
@@ -17,8 +17,12 @@ use super::{R, unsupported};
 pub(crate) enum Foreign {
     Func(u32),
     Data(u32),
-    /// `#intrinsic "llvm.<name>"`: lowered as the operation it names.
-    Llvm(String),
+    /// `#intrinsic "llvm.<name>"`: lowered as the operation it names (`None`: one this backend
+    /// does not lower).
+    Llvm {
+        name: String,
+        op: Option<LlvmIntrinsic>,
+    },
     /// Nothing refers to it (`Program::referenced_foreigns`), so the object does not declare it.
     Unreferenced,
 }
@@ -32,7 +36,10 @@ enum ForeignName {
         data: bool,
         program: Option<FuncId>,
     },
-    Llvm(String),
+    Llvm {
+        name: String,
+        op: Option<LlvmIntrinsic>,
+    },
     Unreferenced,
 }
 
@@ -99,7 +106,10 @@ impl Names {
                 if !referenced {
                     ForeignName::Unreferenced
                 } else if let Some(name) = symbol.strip_prefix("llvm.") {
-                    ForeignName::Llvm(name.to_string())
+                    ForeignName::Llvm {
+                        name: name.to_string(),
+                        op: LlvmIntrinsic::parse(symbol),
+                    }
                 } else {
                     // A runtime may export a function under another name
                     // (`Toolchain::renames`).
@@ -302,7 +312,13 @@ impl<'n> Symbols<'n> {
         let i = id.0 as usize;
 
         Ok(match &self.names.foreigns[i] {
-            ForeignName::Llvm(name) => Foreign::Llvm(name.clone()),
+            ForeignName::Llvm {
+                name,
+                op,
+            } => Foreign::Llvm {
+                name: name.clone(),
+                op: *op,
+            },
             ForeignName::Unreferenced => Foreign::Unreferenced,
             &ForeignName::Symbol {
                 ref name,
@@ -344,9 +360,14 @@ impl<'n> Symbols<'n> {
         sym
     }
 
-    /// Whether foreign symbol `id` is `#intrinsic "llvm.<name>"`.
-    pub(crate) fn is_llvm(&self, id: jaic::ir::ForeignId, name: &str) -> bool {
-        matches!(&self.names.foreigns[id.0 as usize], ForeignName::Llvm(have) if have == name)
+    /// The `llvm.*` operation foreign symbol `id` names, if it is one.
+    pub(crate) fn llvm_op(&self, id: jaic::ir::ForeignId) -> Option<LlvmIntrinsic> {
+        match &self.names.foreigns[id.0 as usize] {
+            ForeignName::Llvm {
+                op, ..
+            } => *op,
+            _ => None,
+        }
     }
 
     /// A C library function (`memcpy`, `sin`...), declared when first used, or the program's
@@ -417,7 +438,9 @@ impl<'n> Symbols<'n> {
                     RelocTarget::Func(id) => self.func(m, program, id)?,
                     RelocTarget::Foreign(id) => match self.foreign(m, program, id)? {
                         Foreign::Func(sym) | Foreign::Data(sym) => sym,
-                        Foreign::Llvm(name) => {
+                        Foreign::Llvm {
+                            name, ..
+                        } => {
                             return Err(unsupported(format!(
                                 "the address of the intrinsic `llvm.{name}`"
                             )));

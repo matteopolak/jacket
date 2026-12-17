@@ -139,6 +139,7 @@ pub(in crate::sema) fn is_deferred(expr: &ast::Expr) -> bool {
                 ..
             } | E::Ifx { .. }
                 | E::Lambda { .. }
+                | E::Insert(..)
         )
         || inferred_flags(expr)
         || autocast_arithmetic(expr)

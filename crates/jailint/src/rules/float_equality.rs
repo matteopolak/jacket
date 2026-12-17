@@ -8,10 +8,11 @@
 //! testing for an exact value that was stored is a common, correct use. Neither are `x != x`
 //! (the NaN test) or comparisons inside `operator ==` and friends. Off by default
 //! (`allow`): "did this value change" checks (`if new != old`) compare exactly on purpose.
-use crate::Finding;
-use crate::syntax::Cx;
 use jaic::ast::walk::walk;
 use jaic::ast::{BinOp, ExprKind as E};
+
+use crate::Finding;
+use crate::syntax::Cx;
 
 /// The rule's name, group and one-line summary, and its check.
 pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
@@ -50,6 +51,7 @@ pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
                         "compare the difference with a tolerance: `abs(a - b) < epsilon`".into(),
                     ),
                     fix: None,
+                    strict: false,
                 });
             }
 

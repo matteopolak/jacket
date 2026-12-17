@@ -1,5 +1,6 @@
 //! The migrations, oldest change first. Each is a `Migration` constant and an entry in
 //! [`MIGRATIONS`]; `docs/tools/jacket-migrate.md` lists them for users.
+use jaic::diagnostics::{BoolRole, Data};
 use jaic::lexer::{P, Tok, Token};
 
 use super::{Answer, CompileError, Detect, Migration, Source};
@@ -545,7 +546,7 @@ fn ifx_semicolon(e: &CompileError, source: &Source) -> Option<Answer> {
             .iter()
             .position(|t| t.tok == Tok::Punct(P::Semi))?;
 
-    if !e.message.ends_with("found `;`")
+    if e.data != Data::FoundPunct(P::Semi)
         || !matches!(&tokens.get(semi + 1)?.tok, Tok::Ident(n) if n.as_str() == "else")
     {
         return None;
@@ -601,9 +602,8 @@ fn table_find_order(e: &CompileError, source: &Source) -> Option<Answer> {
     let at = tokens
         .iter()
         .position(|t| t.span.start as usize == e.start)?;
-    let first = e.message.contains("`bool`") && !e.message.contains("expected `bool`")
-        || e.message.ends_with("type bool");
-    let second = e.message.contains("expected `bool`") || e.code == "value-type";
+    let first = e.data == Data::Bool(BoolRole::Given);
+    let second = e.data == Data::Bool(BoolRole::Wanted) || e.code == "value-type";
 
     if !matches!(&tokens[at].tok, Tok::Ident(_)) || !(first || second) {
         return None;

@@ -3,26 +3,12 @@
 use cranelift_codegen::ir::{
     self, AtomicRmwOp, InstBuilder, MemFlagsData, Value, condcodes::IntCC, types,
 };
-use jaic::ir::{AtomicOp, CheckReason, Intrinsic, Ty, Val};
+use jaic::ir::{AtomicOp, CheckReason, Intrinsic, LlvmIntrinsic, Ty, Val};
 
 use super::R;
 use super::clif_ty;
 use super::data::Helper;
 use super::function::Cx;
-
-/// Whether `llvm_intrinsic` compiles `#intrinsic "llvm.<name>"`; keep it in step with that
-/// match, which `check_program` relies on to find the unsupported ones before lowering.
-pub(crate) fn llvm_intrinsic_supported(name: &str) -> bool {
-    let (op, ty) = name.rsplit_once('.').unwrap_or((name, ""));
-    let float = matches!(ty, "f32" | "f64");
-
-    match op {
-        "trap" => ty.is_empty(),
-        "debugtrap" | "ctpop" => true,
-        "sqrt" | "floor" | "ceil" | "trunc" | "fabs" | "nearbyint" | "rint" | "roundeven" => float,
-        _ => false,
-    }
-}
 
 impl Cx<'_, '_> {
     /// Trap, and go on lowering in a block nothing reaches (a trap ends a Cranelift block, an IR
@@ -593,30 +579,39 @@ impl Cx<'_, '_> {
         Ok(f(&mut self.b, x))
     }
 
-    /// A call to `#intrinsic "llvm.<name>"`: the operation it names.
-    pub(crate) fn llvm_intrinsic(&mut self, name: &str, args: &[Value]) -> R<Vec<Value>> {
-        let (op, ty) = name.rsplit_once('.').unwrap_or((name, ""));
-        let float = matches!(ty, "f32" | "f64");
-        let x = args.first().copied();
+    /// A call to `#intrinsic "llvm.<name>"`: the operation it names (`None`: one this backend
+    /// does not lower).
+    pub(crate) fn llvm_intrinsic(
+        &mut self,
+        name: &str,
+        op: Option<LlvmIntrinsic>,
+        args: &[Value],
+    ) -> R<Vec<Value>> {
+        let Some(op) = op else {
+            return Err(self.unsupported(format!("the intrinsic `llvm.{name}`")));
+        };
+        let operand = || {
+            args.first()
+                .copied()
+                .ok_or_else(|| format!("`llvm.{name}` takes an argument"))
+        };
 
-        Ok(match (op, x) {
-            ("trap", _) if ty.is_empty() => {
+        Ok(match op {
+            LlvmIntrinsic::Trap => {
                 self.trap_here();
                 vec![]
             }
-            ("debugtrap", _) => {
+            LlvmIntrinsic::DebugTrap => {
                 self.b.ins().debugtrap();
                 vec![]
             }
-            ("sqrt", Some(x)) if float => vec![self.b.ins().sqrt(x)],
-            ("floor", Some(x)) if float => vec![self.b.ins().floor(x)],
-            ("ceil", Some(x)) if float => vec![self.b.ins().ceil(x)],
-            ("trunc", Some(x)) if float => vec![self.b.ins().trunc(x)],
-            ("fabs", Some(x)) if float => vec![self.b.ins().fabs(x)],
-            // Rounds to nearest, ties to even, in the default rounding mode.
-            ("nearbyint" | "rint" | "roundeven", Some(x)) if float => vec![self.b.ins().nearest(x)],
-            ("ctpop", Some(x)) => vec![self.b.ins().popcnt(x)],
-            _ => return Err(self.unsupported(format!("the intrinsic `llvm.{name}`"))),
+            LlvmIntrinsic::Sqrt => vec![self.b.ins().sqrt(operand()?)],
+            LlvmIntrinsic::Floor => vec![self.b.ins().floor(operand()?)],
+            LlvmIntrinsic::Ceil => vec![self.b.ins().ceil(operand()?)],
+            LlvmIntrinsic::Trunc => vec![self.b.ins().trunc(operand()?)],
+            LlvmIntrinsic::FAbs => vec![self.b.ins().fabs(operand()?)],
+            LlvmIntrinsic::Nearest => vec![self.b.ins().nearest(operand()?)],
+            LlvmIntrinsic::CtPop => vec![self.b.ins().popcnt(operand()?)],
         })
     }
 }

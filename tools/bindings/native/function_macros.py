@@ -6,7 +6,7 @@ compound-literal macros of `Raylib`:
 
     declarations('Metal', read_header, list_headers)   # the text to append to the module's generated declarations
 
-Docs: docs/tools/native-bindings.md.
+Docs: docs/maintainers/tools/native-bindings.md.
 """
 
 import re

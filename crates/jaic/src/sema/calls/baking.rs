@@ -131,7 +131,7 @@ impl Compiler {
 
         Some(match named {
             Some(code) => code,
-            None => self.add_code(Arc::new(ast::CodeBody::Expr(expr.clone())), arg.scope),
+            None => self.add_code(Arc::new(code_body_of_arg(expr)), arg.scope),
         })
     }
 
@@ -364,5 +364,15 @@ impl Compiler {
             || self.ty.types.is_integer(repr)
             || self.ty.types.is_float(repr)
             || matches!(self.ty.types.kind(repr), crate::types::TypeKind::Enum(_))
+    }
+}
+
+/// The code a `Code` parameter is given by an expression argument: a `#code` literal is its own
+/// body, a braced block is a block of statements, and any other expression is that expression.
+pub(super) fn code_body_of_arg(expr: &ast::Expr) -> ast::CodeBody {
+    match &expr.kind {
+        ast::ExprKind::Code(body) => (**body).clone(),
+        ast::ExprKind::Block(block) => ast::CodeBody::Block((**block).clone()),
+        _ => ast::CodeBody::Expr(expr.clone()),
     }
 }

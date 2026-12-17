@@ -16,12 +16,13 @@
 //! outer loop reads its `it` again after the inner loop. Copying the outer `it` to a name
 //! before the inner loop (`row := it;`), the usual idiom, is not reported. Uses are told
 //! apart by what the compiler resolved each `it` to.
-use crate::Finding;
-use crate::syntax::Cx;
 use jaic::ast::walk::{Node, walk, walk_node};
 use jaic::ast::{For, Stmt, StmtKind as S};
 use jaic::intern::Sym;
 use jaic::sema::EntityId;
+
+use crate::Finding;
+use crate::syntax::Cx;
 
 /// The rule's name, group and one-line summary, and its check.
 pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
@@ -95,6 +96,7 @@ pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
                         label: None,
                         help: Some("name one of the iterators: `for name: ...`".into()),
                         fix: None,
+                        strict: false,
                     });
                 }
 

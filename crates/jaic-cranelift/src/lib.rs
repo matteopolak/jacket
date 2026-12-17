@@ -199,6 +199,7 @@ pub fn emit_objects(program: &Program, options: &Options, path: &Path) -> R<Vec<
         layout: target.data_layout(),
         symbols: &symbols,
         debug_info: options.debug_info,
+        call_site_sigs: std::sync::Mutex::default(),
     };
 
     stages::record(Stage::Unit, declared, declared.elapsed());
@@ -435,6 +436,10 @@ fn check_program(program: &Program, arch: jaic::abi::Arch) -> R<()> {
 
     // What lowering never compiles, found before any function is: each is reported at its
     // function, as lowering would, but without the work of the functions before it.
+    if let Some((func, gap)) = jaic::ir::first_gap(program, &capabilities(arch)) {
+        return Err(unsupported(gap.describe()).at(|| format!("in '{func}'")));
+    }
+
     for func in program.funcs.iter().flatten() {
         for inst in func.blocks.iter().flat_map(|b| &b.insts) {
             if let Some(what) = uncompilable(program, arch, inst) {
@@ -457,31 +462,23 @@ fn check_program(program: &Program, arch: jaic::abi::Arch) -> R<()> {
 fn uncompilable(program: &Program, arch: jaic::abi::Arch, inst: &jaic::ir::Inst) -> Option<String> {
     use jaic::ir::{Callee, Inst, Intrinsic};
 
-    let llvm =
-        |id: &jaic::ir::ForeignId| program.foreigns[id.0 as usize].symbol.strip_prefix("llvm.");
+    let llvm = |id: &jaic::ir::ForeignId| {
+        Some(program.foreigns[id.0 as usize].symbol.as_str()).filter(|s| s.starts_with("llvm."))
+    };
 
     Some(match inst {
-        Inst::StackAlloc {
-            ..
-        } => "runtime-sized stack allocations (variadic arguments mixing spread arrays and values)"
-            .to_string(),
         Inst::ForeignAddr {
             foreign, ..
-        } => format!("the address of the intrinsic `llvm.{}`", llvm(foreign)?),
+        } => format!("the address of the intrinsic `{}`", llvm(foreign)?),
         Inst::Call(call) => match &call.callee {
             Callee::Foreign(id) => {
-                let name = llvm(id).filter(|name| !intrinsics::llvm_intrinsic_supported(name))?;
+                let symbol = llvm(id).filter(|s| jaic::ir::LlvmIntrinsic::parse(s).is_none())?;
 
-                format!("the intrinsic `llvm.{name}`")
+                format!("the intrinsic `{symbol}`")
             }
             _ => return None,
         },
         Inst::Intrinsic(call) => match call.op {
-            Intrinsic::Wide(..) => "`float16`, `float128` and `long double` arithmetic".to_string(),
-            Intrinsic::WideInt(op, _) if !wide_int::supported(op, arch) => {
-                "`s128` and `u128` division and float conversions on a target without the runtime routines"
-                    .to_string()
-            }
             Intrinsic::StringCompare(..) => format!("the `#asm` SIMD operation {:?}", call.op),
             Intrinsic::CpuId
             | Intrinsic::X86Xgetbv
@@ -505,6 +502,26 @@ fn uncompilable(program: &Program, arch: jaic::abi::Arch, inst: &jaic::ir::Inst)
     })
 }
 
+/// What this backend lowers itself, where the toolchain has the 128-bit integer routines
+/// (`jaic::ir::first_gap` names the rest, which LLVM compiles): 128-bit integers natively, and no
+/// `float16`, `float128`, `long double` or runtime-sized stack allocations.
+pub const CAPABILITIES: jaic::ir::Capabilities = jaic::ir::Capabilities {
+    int128: true,
+    int128_routines: true,
+    float16: false,
+    float128: false,
+    x87: false,
+    dynamic_alloca: false,
+};
+
+/// [`CAPABILITIES`] for `arch`: Windows toolchains have no 128-bit integer routines.
+pub fn capabilities(arch: jaic::abi::Arch) -> jaic::ir::Capabilities {
+    jaic::ir::Capabilities {
+        int128_routines: arch != jaic::abi::Arch::Win64,
+        ..CAPABILITIES
+    }
+}
+
 /// What every function's lowering reads; shared by the worker threads.
 pub(crate) struct Shared<'a> {
     pub(crate) program: &'a Program,
@@ -515,6 +532,10 @@ pub(crate) struct Shared<'a> {
     pub(crate) symbols: &'a Symbols,
     /// Whether to write debug information (`docs/targets/debug-info.md`).
     pub(crate) debug_info: bool,
+    /// The lowering of each signature a call site needs, made once however many sites share it
+    /// (a C-variadic call's signature includes its extra arguments' classes).
+    pub(crate) call_site_sigs:
+        std::sync::Mutex<jaic::fxhash::HashMap<jaic::ir::Sig, std::sync::Arc<abi::Lowered>>>,
 }
 
 /// One function's machine code, ready to be placed in the object.
@@ -740,14 +761,6 @@ Source_Code_Location :: struct { fully_pathed_filename: string; line_number: s64
         );
 
         assert!(what.is_some_and(|w| w.contains("runtime-sized stack allocations")));
-    }
-
-    #[test]
-    fn llvm_intrinsics_lowering_does_not_compile_are_named_up_front() {
-        use super::intrinsics::llvm_intrinsic_supported as supported;
-
-        assert!(supported("sqrt.f64") && supported("ctpop.i32") && supported("trap"));
-        assert!(!supported("sqrt.i32") && !supported("bswap.i32") && !supported("trap.x"));
     }
 
     #[test]

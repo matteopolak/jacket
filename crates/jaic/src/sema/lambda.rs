@@ -163,8 +163,11 @@ impl Compiler {
             return Ok(None);
         }
 
+        // Only the binding of this instance: a lambda written inside another lambda's body
+        // sees the outer instance's binding through its scope parents.
         if let Ok(ids) = self.lookup(scope, Sym::intern(LAMBDA_RETURN))
             && let [entity] = ids[..]
+            && self.entity(entity).scope == scope
             && let Ok(Resolved::Const {
                 value: Value::Type(t),
                 ..

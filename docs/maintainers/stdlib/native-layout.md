@@ -14,7 +14,7 @@ The platform-specific parts of `Socket`, `rpmalloc` and the shared C-library dec
 
 - **Socket ABI.** Edit `socket-abi-<os>.jai` in `stdlib/internal/net/` directly. The Linux file has the 64-bit layout, with `size_t`-, `ssize_t`- and `long`-wide fields declared as the POSIX binding's per-CPU `size_t` and `ssize_t`, so the same file serves 32-bit CPUs. A type whose members the POSIX binding declares the same is `P.name`, so a program that imports both modules sees one `sockaddr_in`; only the types with Socket's typed fields (`addrinfo`, the flag and protocol enums) are declared here. `Socket/tests/linux-layout.jai` checks the sizes.
 - **rpmalloc profiles.** `SUPPORTED` in `tools/native_bindings/rpmalloc_profiles.py` lists the profiles the native builds produce; add a profile there and a matching `#if` block to each `internal/bindings/rpmalloc-*` file. Options are module parameters (`ENABLE_ASSERTS`, `ENABLE_STATISTICS`, ...).
-- **C library bindings** (`stdlib/*/declarations.jai`). See [C library bindings](../../tools/native-bindings.md).
+- **C library bindings** (`stdlib/*/declarations.jai`). See [C library bindings](../tools/native-bindings.md).
 - **How public modules expose internal code.** There are two ways:
   - **`#load` into their own scope.** This is the usual way.
   - **Re-export a private module with `using Declarations :: #import "internal/bindings/..."`.** `POSIX` (which re-exports each part of `internal/bindings/posix`), `Windows`, `Curl` and `Objective_C` do this, and `tools/native_bindings/config.py` lists them as `REEXPORTED`. The library's own code imports the private modules directly, so a project that ships its own `POSIX` never reaches the library's internals through it.

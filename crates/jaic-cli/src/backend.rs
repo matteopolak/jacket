@@ -27,6 +27,9 @@ mod native {
     use jaic::build::{BuildSettings, OutputBackend};
     use jaic_cli_args::cli::Cli;
 
+    /// This build cannot write native output.
+    pub(crate) const HAS_NATIVE_BACKEND: bool = false;
+
     pub(crate) fn native_backend(_cli: &Cli) -> NoBackend {
         NoBackend
     }
@@ -40,10 +43,7 @@ mod native {
             _settings: &BuildSettings,
             _output: &Path,
         ) -> Result<(), String> {
-            Err(
-                "this jaic was built without the `llvm` feature and cannot write native output"
-                    .into(),
-            )
+            Err(super::NO_NATIVE_BACKEND.into())
         }
     }
 }
@@ -53,6 +53,50 @@ mod native;
 
 pub(crate) use native::native_backend;
 
+/// What stops a build.
+pub(crate) enum BuildFailure {
+    /// This jaic was built without the `llvm` feature, so it cannot write native output. It
+    /// exits with `NO_NATIVE_BACKEND_STATUS`, which tools read instead of the message.
+    NoNativeBackend,
+    /// Any other failure, as the message to print.
+    Message(String),
+}
+
+impl From<&str> for BuildFailure {
+    fn from(message: &str) -> Self {
+        BuildFailure::Message(message.into())
+    }
+}
+
+impl From<String> for BuildFailure {
+    fn from(message: String) -> Self {
+        BuildFailure::Message(message)
+    }
+}
+
+/// What `NO_NATIVE_BACKEND_STATUS` means, as printed.
+pub(crate) const NO_NATIVE_BACKEND: &str =
+    "this jaic was built without the `llvm` feature and cannot write native output";
+
+/// Whether the backend `-backend` names has no `float16`, `float128` or `long double`
+/// arithmetic of its own, so sema calls `Runtime_Support`'s routines for it
+/// (`Options::soft_wide_floats`). Without `-backend` the backend is chosen after the program is
+/// checked and LLVM is the one that always has it.
+pub(crate) fn soft_wide_floats(backend: Option<jaic_cli_args::cli::CodegenBackend>) -> bool {
+    use jaic_cli_args::cli::CodegenBackend;
+
+    match backend {
+        #[cfg(feature = "tpde")]
+        Some(CodegenBackend::Tpde) => jaic_tpde::CAPABILITIES.soft_wide_floats(),
+        // Refused later, with the way to build it.
+        #[cfg(not(feature = "tpde"))]
+        Some(CodegenBackend::Tpde) => true,
+        #[cfg(feature = "llvm")]
+        Some(CodegenBackend::Cranelift) => jaic_cranelift::CAPABILITIES.soft_wide_floats(),
+        _ => false,
+    }
+}
+
 /// Write the top-level program. `-exe`, `-output_path`, `-intermediate_path` and the
 /// optimization options override what the metaprogram set.
 pub(super) fn build(
@@ -60,7 +104,7 @@ pub(super) fn build(
     cli: &Cli,
     source: &Path,
     mut settings: BuildSettings,
-) -> Result<(), String> {
+) -> Result<(), BuildFailure> {
     let name = cli.exe.clone().unwrap_or_else(|| {
         if settings.output_executable_name.is_empty() {
             source
@@ -115,6 +159,11 @@ pub(super) fn build(
     timings::time("prepare output", || compiler.prepare_compiled_output())
         .map_err(|error| compiler.render(&error))?;
     timings::codegen_input(&compiler.out.program);
+
+    if !native::HAS_NATIVE_BACKEND {
+        return Err(BuildFailure::NoNativeBackend);
+    }
+
     native_backend(cli).write_output(&compiler.out.program, &settings, &output)?;
 
     if cli.verbose {

@@ -8,11 +8,11 @@ use jaic::interp::{NativeHost, SandboxHost, SharedHost};
 use jaic::sema::{Compiler, DeadCode, NativeFs, Options, ProgramSource, SharedFs};
 use jaic::shared::Shared;
 use jaic::target::TargetOs;
-use jaic_cli_args::cli::{Cli, CodegenBackend, Mode};
-use jaic_cli_args::options::NO_MAIN_STATUS;
+use jaic_cli_args::cli::{Cli, Mode};
+use jaic_cli_args::options::{NO_MAIN_STATUS, NO_NATIVE_BACKEND_STATUS};
 use jaic_cli_args::tuning;
 
-use super::backend::{build, native_backend};
+use super::backend::{BuildFailure, NO_NATIVE_BACKEND, build, native_backend, soft_wide_floats};
 use super::leak::{LeakOnExit, flush_sandbox};
 use super::native_paths::native_lib_dirs;
 use super::parse::{check_input, print_cli_error, print_error, shown};
@@ -470,7 +470,7 @@ pub(super) fn compiler_options(cli: &Cli, stdlib: &Path, main: &Path) -> Result<
         }
     }
 
-    options.soft_wide_floats = cli.backend == Some(CodegenBackend::Tpde);
+    options.soft_wide_floats = soft_wide_floats(cli.backend);
     Ok(options)
 }
 
@@ -1006,7 +1006,11 @@ fn write_program(
 
     match build(compiler, cli, path, settings) {
         Ok(()) => ExitCode::SUCCESS,
-        Err(message) => {
+        Err(BuildFailure::NoNativeBackend) => {
+            print_error(NO_NATIVE_BACKEND);
+            ExitCode::from(NO_NATIVE_BACKEND_STATUS)
+        }
+        Err(BuildFailure::Message(message)) => {
             print_error(&message);
             ExitCode::from(1)
         }

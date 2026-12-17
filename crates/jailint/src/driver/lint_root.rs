@@ -236,6 +236,7 @@ pub(super) fn lint_root(root: &Program, index: usize, shared: &Shared) -> RootRe
                     end: span.end as usize,
                     code: d.code.name(),
                     message: d.message.clone(),
+                    data: d.data,
                 });
             }
         }

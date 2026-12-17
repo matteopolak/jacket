@@ -70,59 +70,46 @@ pub(super) struct Arrival {
 
 /// How `sig` crosses a call, when it passes or returns a C aggregate by value.
 pub(super) fn plan(sig: &Sig) -> R<Option<Plan>> {
-    let Some(c) = sig.c_abi.as_deref().filter(|_| sig.conv == Conv::C) else {
-        return Ok(None);
-    };
-
-    if c.ret.is_none() && c.params.iter().all(Option::is_none) {
+    if sig.conv != Conv::C || sig.c_abi.is_none() {
         return Ok(None);
     }
 
-    if c.ret_after_this {
+    let planned = abi::SigPlan::new(sig, Arch::X86_64, &DATA);
+
+    if !planned.has_aggregates() {
+        return Ok(None);
+    }
+
+    if planned.ret_after_this {
         return Err(unsupported("Microsoft C++ member function results"));
     }
 
-    let ret = match &c.ret {
-        None => None,
-        Some(layout) => Some(
-            match abi::classify_ret(Arch::X86_64, layout, &DATA).filter(|_| !c.ret_indirect) {
-                None => Ret::Sret,
-                Some(pieces) if pieces.iter().any(|p| p.ty == PieceTy::X87) => {
-                    Ret::X87(layout.clone())
-                }
-                Some(pieces) => Ret::Pieces(layout.clone(), registers(pieces)?),
-            },
-        ),
-    };
-    let mut budget = abi::RegBudget::new(Arch::X86_64, matches!(ret, Some(Ret::Sret)));
-    let mut params = Vec::with_capacity(sig.params.len());
-
-    for (i, &t) in sig.params.iter().enumerate() {
-        if ret.is_some() && i == sig.out_index() {
-            params.push(Param::Out);
-            continue;
+    let ret = match planned.ret {
+        abi::RetPlan::Scalars(_) => None,
+        abi::RetPlan::Sret => Some(Ret::Sret),
+        abi::RetPlan::Registers(layout, pieces) => {
+            Some(if pieces.iter().any(|p| p.ty == PieceTy::X87) {
+                Ret::X87(layout)
+            } else {
+                Ret::Pieces(layout, registers(pieces)?)
+            })
         }
+    };
+    let mut params = Vec::with_capacity(planned.params.len());
 
-        let Some(layout) = c.params.get(i).cloned().flatten() else {
-            budget.scalar(t);
-            params.push(Param::Scalar);
-
-            continue;
-        };
-        let passing = if sig.c_varargs {
-            abi::classify_vararg(Arch::X86_64, &layout, &DATA)
-        } else {
-            abi::classify_arg(Arch::X86_64, &layout, &DATA)
-        };
-
-        params.push(match budget.aggregate(passing) {
-            // An x87 `long double` is passed in memory.
-            Passing::Registers(pieces) if pieces.iter().any(|p| p.ty == PieceTy::X87) => {
-                Param::ByVal(byval(&layout)?)
-            }
-            Passing::Registers(pieces) => Param::Pieces(layout, registers(pieces)?),
-            Passing::ByVal => Param::ByVal(byval(&layout)?),
-            Passing::Indirect => unreachable!("System V passes no aggregate by reference"),
+    for p in planned.params {
+        params.push(match p {
+            abi::ParamPlan::Scalar(_) => Param::Scalar,
+            abi::ParamPlan::Dropped => Param::Out,
+            abi::ParamPlan::Agg(layout, passing) => match passing {
+                // An x87 `long double` is passed in memory.
+                Passing::Registers(pieces) if pieces.iter().any(|p| p.ty == PieceTy::X87) => {
+                    Param::ByVal(byval(&layout)?)
+                }
+                Passing::Registers(pieces) => Param::Pieces(layout, registers(pieces)?),
+                Passing::ByVal => Param::ByVal(byval(&layout)?),
+                Passing::Indirect => unreachable!("System V passes no aggregate by reference"),
+            },
         });
     }
 

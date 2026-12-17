@@ -52,12 +52,16 @@ impl Compiler {
                 );
             };
 
-            // `$c: Code` takes the argument expression itself, unevaluated.
-            if let Some(t) = &param.ty
-                && !procs::has_poly(t)
-                && self.eval_type(type_scope, t).ok() == Some(TypeId::CODE)
-                && let Some(id) = self.quote_code_arg(arg)
-            {
+            // `$c: Code` and `$c := #code,null` take the argument expression itself, unevaluated.
+            let takes_code = match (&param.ty, &param.default) {
+                (Some(t), _) => {
+                    !procs::has_poly(t) && self.eval_type(type_scope, t).ok() == Some(TypeId::CODE)
+                }
+                (None, Some(d)) => matches!(d.kind, E::Code(_)),
+                (None, None) => false,
+            };
+
+            if takes_code && let Some(id) = self.quote_code_arg(arg) {
                 st.bindings.push((name, Value::Code(id), TypeId::CODE));
                 return Ok(());
             }

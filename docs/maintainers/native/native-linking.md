@@ -28,7 +28,7 @@ A missing library fails at link time with a hint (`link_failure`, `linker_not_ru
 ## Environment variables and flags
 
 - `JAIC_STDLIB`: stdlib directory.
-- `JAIC_NATIVE_LIBS`: where third-party static archives are searched; default `native-libs/<os>-<arch>` (release) or `target/native-libs/<os>-<arch>` ([native libraries](../../tools/native-libs.md)).
+- `JAIC_NATIVE_LIBS`: where third-party static archives are searched; default `native-libs/<os>-<arch>` (release) or `target/native-libs/<os>-<arch>` ([native libraries](../tools/native-libs.md)).
 - `JAIC_LINKER`, `JAIC_AR`: override the linker or archiver.
 - `DEVELOPER_DIR`, `SDKROOT`, `MACOSX_DEPLOYMENT_TARGET`: the Xcode, SDK and minimum macOS of the direct `ld`.
 - Flags: [command line](../../reference/tools.md#compiling).

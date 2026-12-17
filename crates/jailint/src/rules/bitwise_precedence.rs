@@ -16,11 +16,12 @@
 //! (`a | b << c`, `a ^ b & c`, `a | b & c`). The fix writes the parentheses Jai already
 //! implies, so behaviour does not change; it is machine-applicable. If the C reading was the
 //! intent, move the parentheses instead.
+use jaic::ast::walk::walk;
+use jaic::ast::{BinOp, Expr, ExprKind as E};
+
 use super::op_text;
 use crate::syntax::Cx;
 use crate::{Edit, Finding, Fix};
-use jaic::ast::walk::walk;
-use jaic::ast::{BinOp, Expr, ExprKind as E};
 
 /// The rule's name, group and one-line summary, and its check.
 pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
@@ -128,5 +129,6 @@ fn report(cx: &Cx, whole: &Expr, child: &Expr, outer: BinOp, inner: BinOp) -> Fi
             ],
             machine_applicable: true,
         }),
+        strict: false,
     }
 }

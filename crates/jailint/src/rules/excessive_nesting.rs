@@ -21,11 +21,12 @@
 //! level of the first `if`, and `#if` does not count. Reports the first block past the limit on
 //! each path and does not look inside it. The limit is `[lint] max_nesting` in `jacket.toml` or
 //! `--max-nesting` (default 6). Off by default.
-use crate::Finding;
-use crate::syntax::{Cx, ProcSite};
 use jaic::ast::StmtKind as S;
 use jaic::ast::walk::{Node, walk};
 use jaic::source::Span;
+
+use crate::Finding;
+use crate::syntax::{Cx, ProcSite};
 
 /// The rule's name, group and one-line summary, and its check.
 pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
@@ -93,6 +94,7 @@ pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
                         .into(),
                 ),
                 fix: None,
+                strict: false,
             });
             false
         });

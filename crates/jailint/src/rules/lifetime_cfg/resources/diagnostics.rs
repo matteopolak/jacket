@@ -137,6 +137,7 @@ pub(super) fn emit(proof: Proof<'_>, out: &mut Reports) {
                 {
                     f.message =
                         format!("strict mode: `{name}` may be used after release along a bad path");
+                    f.strict = true;
                 }
 
                 if witnesses.len() > 1 && state[index(*cell).unwrap()] == DEAD {
@@ -420,9 +421,10 @@ impl Proof<'_> {
                 if may {
                     f.fix = None;
 
-                    if !f.message.starts_with("strict mode:") {
+                    if !f.strict {
                         f.message =
                             format!("strict mode: possible lifetime violation: {}", f.message);
+                        f.strict = true;
                     }
                 }
 

@@ -99,7 +99,7 @@ impl Compiler {
 
 impl TypeState {
     /// A `*Struct` argument passed to a by-value `Struct` parameter is dereferenced.
-    pub(super) fn auto_deref_arg(&self, from: TypeId, param: TypeId) -> bool {
+    pub(in crate::sema) fn auto_deref_arg(&self, from: TypeId, param: TypeId) -> bool {
         self.types.pointee(from) == Some(param) && self.types.as_struct(param).is_some()
     }
 }

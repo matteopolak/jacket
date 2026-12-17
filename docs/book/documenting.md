@@ -182,7 +182,7 @@ name = "Recipes"
 
 Paths are relative to `jacket.toml`. A command-line flag (`--name`, `--repo`, `--out`) wins over the setting.
 
-- **`path`** is one library: a folder with `module.jai`, or a folder of modules. Every folder with a `module.jai` is a module, except `internal/`, `prelude/` and `tests/`. Your own folder is on the import path, so modules can import each other.
+- **`path`** is one library: a folder with `module.jai`, or a folder of modules. Every folder with a `module.jai` is a module, except `internal/` and `tests/`. Your own folder is on the import path, so modules can import each other.
 - **Categories** group modules under headings. A module goes under the last category whose pattern matches its folder. Add `badge = "labs"` (and `tip`, `color`) to mark its modules and items.
 - **Groups** fold modules inside a heading. Once you have any, every module must be in one.
 - **Pages** are plain Markdown files. The header's link goes to the first. A relative link between pages and to `../api/Module/item/` works.

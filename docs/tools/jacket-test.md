@@ -20,7 +20,6 @@ Exit status:
 jacket test --list --list-target --interp -- -os=wasm
 ```
 
-CI uses the selected-target view for coverage and changed-file filters.
 
 ## Where tests are
 

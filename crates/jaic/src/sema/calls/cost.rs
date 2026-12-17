@@ -3,7 +3,7 @@ use super::poly_hints::CANNOT_INFER;
 use super::{CallArg, arithmetic_literal, inferred_flags, is_deferred};
 use crate::ast::ExprKind as E;
 use crate::diagnostics::{ArgumentFault, Code, Data};
-use crate::sema::convert;
+use crate::sema::convert::{self, Facts};
 use crate::sema::lower::Operand;
 use crate::sema::structs::LitMisfit;
 use crate::sema::{Compiler, Diagnostic, Result, ScopeId, Span, Sym, TypeId, Value, ast, err};
@@ -313,35 +313,35 @@ impl Compiler {
             }
         }
 
-        if self.ty.auto_deref_arg(from, param) {
-            return Ok(convert::SUBTYPE);
-        }
-
         // Code macro parameters may quote a caller variable by name.
         if param == TypeId::CODE
             && macro_call
             && matches!(op, Operand::Place { .. })
             && matches!(arg.expr.as_ref().map(|e| &e.kind), Some(E::Ident(_)))
-            && self.implicit_cost(from, untyped, param).is_none()
+            && self
+                .classify(from, Facts::argument(untyped), param)
+                .is_none()
         {
             return Ok(convert::LITERAL);
         }
 
-        self.implicit_cost(from, untyped, param).ok_or_else(|| {
-            let d = Diagnostic::new(
-                Code::CallMismatch,
-                arg.span,
-                format!(
-                    "argument of type `{}` does not match parameter type `{}`",
-                    self.ty.types.name(from),
-                    self.ty.types.name(param)
-                ),
-            )
-            .with_data(Data::Argument(ArgumentFault::TypeMismatch));
-            let d = self.with_declaration_notes(d, (from, "argument"), (param, "parameter"));
+        self.classify(from, Facts::argument(untyped), param)
+            .map(|c| c.cost())
+            .ok_or_else(|| {
+                let d = Diagnostic::new(
+                    Code::CallMismatch,
+                    arg.span,
+                    format!(
+                        "argument of type `{}` does not match parameter type `{}`",
+                        self.ty.types.name(from),
+                        self.ty.types.name(param)
+                    ),
+                )
+                .with_data(Data::Argument(ArgumentFault::TypeMismatch));
+                let d = self.with_declaration_notes(d, (from, "argument"), (param, "parameter"));
 
-            Box::new(self.with_conversion_hint(d, from, param, arg.site()))
-        })
+                Box::new(self.with_conversion_hint(d, from, param, arg.site()))
+            })
     }
 
     /// `d` with a note saying where each of two types is declared, when they print the same
@@ -508,6 +508,7 @@ impl Compiler {
                     | TypeKind::String
                     | TypeKind::Type
                     | TypeKind::Pointer(_)
+                    | TypeKind::Proc(_)
                     | TypeKind::Array { .. }
                     | TypeKind::Struct(_)
                     | TypeKind::Enum(_)

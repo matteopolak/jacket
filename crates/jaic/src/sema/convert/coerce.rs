@@ -1,5 +1,5 @@
 //! Coercing operands to a target type.
-use super::numeric_conv;
+use super::{Conversion, Facts, numeric_conv};
 use crate::diagnostics::Code;
 use crate::ir::Ty;
 use crate::sema::lower::{FnCtx, Operand};
@@ -12,6 +12,7 @@ impl Compiler {
         &mut self,
         f: &mut FnCtx,
         op: Operand,
+        conv: Conversion,
         to: TypeId,
         span: Span,
     ) -> Result<Operand> {
@@ -36,22 +37,21 @@ impl Compiler {
         } else {
             op
         };
-        let from = if op.ty() == from {
-            from
+        // A literal settled to the target's type converts as that type does.
+        let conv = if op.ty() == from {
+            conv
         } else {
-            op.ty()
+            self.classify(op.ty(), Facts::value(false), to)
+                .unwrap_or(Conversion::Exact)
         };
+        let from = op.ty();
         let fk = self.ty.types.kind(from).clone();
-        let tk = self.ty.types.kind(to).clone();
 
-        match (&fk, &tk) {
+        match (conv, &fk) {
             (
+                Conversion::View,
                 TypeKind::Array {
                     kind: ArrayKind::Fixed(n),
-                    ..
-                },
-                TypeKind::Array {
-                    kind: ArrayKind::View,
                     ..
                 },
             ) => {
@@ -101,12 +101,9 @@ impl Compiler {
                 })
             }
             (
+                Conversion::View,
                 TypeKind::Array {
                     kind: ArrayKind::Resizable,
-                    ..
-                },
-                TypeKind::Array {
-                    kind: ArrayKind::View,
                     ..
                 },
             ) => {
@@ -119,16 +116,7 @@ impl Compiler {
                     val: addr,
                 })
             }
-            (
-                TypeKind::Array {
-                    kind: ArrayKind::View,
-                    ..
-                },
-                TypeKind::Array {
-                    kind: ArrayKind::Resizable,
-                    ..
-                },
-            ) => {
+            (Conversion::BorrowView, _) => {
                 // The resizable array borrows the view's storage: it has no capacity and no
                 // allocator, so the first growth copies into storage of its own and nothing
                 // frees the borrowed memory.
@@ -154,13 +142,7 @@ impl Compiler {
                     val: slot,
                 })
             }
-            (
-                TypeKind::Array {
-                    kind: ArrayKind::Fixed(_),
-                    ..
-                },
-                TypeKind::Pointer(_),
-            ) => {
+            (Conversion::Decay, _) => {
                 let (_, addr) = self.address_of(f, op, span)?;
 
                 Ok(Operand::Value {
@@ -168,7 +150,7 @@ impl Compiler {
                     val: addr,
                 })
             }
-            (TypeKind::Struct(_), _) => {
+            (Conversion::StructSubtype, _) => {
                 let offset = self.subtype_offset(from, to, span)?.unwrap();
                 let (_, addr) = self.address_of(f, op, span)?;
                 let field = f.b.ptr_offset(addr, offset);
@@ -178,7 +160,7 @@ impl Compiler {
                     addr: field,
                 })
             }
-            (TypeKind::Pointer(inner), TypeKind::Struct(_)) => {
+            (Conversion::Deref | Conversion::ArgumentDeref, TypeKind::Pointer(inner)) => {
                 let offset = if *inner == to {
                     0
                 } else {
@@ -191,12 +173,7 @@ impl Compiler {
                     addr: f.b.ptr_offset(v, offset),
                 })
             }
-            (TypeKind::Pointer(inner), TypeKind::Pointer(target))
-                if *target != TypeId::VOID
-                    && *inner != TypeId::VOID
-                    && self.as_offset(*inner, *target).is_none()
-                    && self.as_offset(*inner, to).is_some() =>
-            {
+            (Conversion::PointerMember, TypeKind::Pointer(inner)) => {
                 // `*Wrapper` → its `#as` or `using` member's pointer value: load the member.
                 let offset = self.subtype_offset(*inner, to, span)?.unwrap();
                 let (_, v) = self.rvalue(f, op, span)?;
@@ -206,15 +183,11 @@ impl Compiler {
                     addr: f.b.ptr_offset(v, offset),
                 })
             }
-            (TypeKind::Pointer(inner), TypeKind::Pointer(target))
-                if *target != TypeId::VOID
-                    && *inner != TypeId::VOID
-                    && self.as_offset(*inner, *target).is_none()
-                    && self.as_pointer_member(*inner, *target).is_some() =>
-            {
+            (Conversion::PointerMemberBase, TypeKind::Pointer(inner)) => {
+                let target = self.ty.types.pointee(to).expect("a pointer target");
                 // `*Wrapper` → a base of what its `#as` pointer member points to: load the
                 // member, then move to the base inside the pointee.
-                let (offset, member_ty, base) = self.as_pointer_member(*inner, *target).unwrap();
+                let (offset, member_ty, base) = self.as_pointer_member(*inner, target).unwrap();
                 let (_, v) = self.rvalue(f, op, span)?;
                 let member = Operand::Place {
                     ty: member_ty,
@@ -227,12 +200,11 @@ impl Compiler {
                     val: f.b.ptr_offset(pointee, base),
                 })
             }
-            (TypeKind::Pointer(inner), TypeKind::Pointer(target))
-                if *target != TypeId::VOID && *inner != TypeId::VOID =>
-            {
+            (Conversion::View | Conversion::PointerSubtype, TypeKind::Pointer(inner)) => {
+                let target = self.ty.types.pointee(to).expect("a pointer target");
                 // Unrelated pointee types have no `#as` or `using` path between them: the cast
                 // keeps the address as it is.
-                let offset = self.subtype_offset(*inner, *target, span)?.unwrap_or(0);
+                let offset = self.subtype_offset(*inner, target, span)?.unwrap_or(0);
                 let (_, v) = self.rvalue(f, op, span)?;
                 let val = f.b.ptr_offset(v, offset);
 
@@ -240,19 +212,6 @@ impl Compiler {
                 Ok(Operand::Value {
                     ty: to,
                     val,
-                })
-            }
-            // `*Wrapper` → the value of its `#as` or `using` member (`#as id: u32`).
-            (TypeKind::Pointer(inner), _)
-                if self.ty.types.as_struct(*inner).is_some()
-                    && self.as_offset(*inner, to).is_some() =>
-            {
-                let offset = self.subtype_offset(*inner, to, span)?.unwrap();
-                let (_, v) = self.rvalue(f, op, span)?;
-
-                Ok(Operand::Place {
-                    ty: to,
-                    addr: f.b.ptr_offset(v, offset),
                 })
             }
             _ => self.scalar_convert(f, op, to, span),

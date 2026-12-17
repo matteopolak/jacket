@@ -200,7 +200,7 @@ impl Compiler {
                     None => {
                         let body = match &expr.kind {
                             E::Code(c) => c.clone(),
-                            _ => Arc::new(ast::CodeBody::Expr(expr)),
+                            _ => Arc::new(super::baking::code_body_of_arg(&expr)),
                         };
                         self.add_code(body, caller)
                     }

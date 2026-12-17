@@ -15,11 +15,12 @@
 //! (`!c` becomes `c`, a comparison of numbers, pointers or enums turns into the opposite one) and
 //! removes the `if`; it is machine-applicable unless a comment sits inside the `if` or before it in the loop. Macros are
 //! left alone.
+use jaic::ast::walk::walk;
+use jaic::ast::{Expr, ExprKind as E, Stmt, StmtKind as S, UnOp};
+
 use super::needless_bool::condition;
 use crate::syntax::Cx;
 use crate::{Edit, Finding, Fix};
-use jaic::ast::walk::walk;
-use jaic::ast::{Expr, ExprKind as E, Stmt, StmtKind as S, UnOp};
 
 /// The rule's name, group and one-line summary, and its check.
 pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
@@ -94,6 +95,7 @@ pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
                     ],
                     machine_applicable: !commented,
                 }),
+                strict: false,
             });
             true
         });

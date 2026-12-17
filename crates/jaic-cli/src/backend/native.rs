@@ -150,6 +150,9 @@ mod generate {
     }
 }
 
+/// This build can write native output.
+pub(crate) const HAS_NATIVE_BACKEND: bool = true;
+
 pub(crate) fn native_backend(cli: &Cli) -> NativeBackend {
     NativeBackend {
         codegen: cli.backend,

@@ -124,6 +124,8 @@ pub struct CompileError {
     pub code: &'static str,
     /// The compiler's text.
     pub message: String,
+    /// What the diagnostic carries besides its text.
+    pub data: jaic::diagnostics::Data,
 }
 
 /// One compile of a root, for one operating system and CPU.

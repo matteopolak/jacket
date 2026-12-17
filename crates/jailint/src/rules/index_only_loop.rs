@@ -18,13 +18,14 @@
 //! has no fix and suggests a named iterator: `it` would name the inner element. Writes to elements (`xs[i] = v`, `xs[i].f = v`, `*xs[i]`, passing `xs` to a
 //! call) make the suggestion `for *xs`. Constant arrays (`xs :: T.[...]`) are reported too, except where the
 //! suggestion would be `for *xs`.
-use super::{PlaceUse, is_call_argument, place_use};
-use crate::syntax::{Cx, is_path, root_ident};
-use crate::{Edit, Finding, Fix};
 use jaic::ast::walk::{Node, walk_node};
 use jaic::ast::{BinOp, Expr, ExprKind as E, For, ForOver, Stmt, StmtKind as S};
 use jaic::intern::Sym;
 use jaic::types::TypeKind;
+
+use super::{PlaceUse, is_call_argument, place_use};
+use crate::syntax::{Cx, is_path, root_ident};
+use crate::{Edit, Finding, Fix};
 
 /// The rule's name, group and one-line summary, and its check.
 pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
@@ -389,6 +390,7 @@ fn examine(cx: &Cx, stmt: &Stmt, f: &For) -> Option<Finding> {
         label: None,
         help: Some(help),
         fix,
+        strict: false,
     })
 }
 

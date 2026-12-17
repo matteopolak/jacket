@@ -1,7 +1,7 @@
 //! Where `tools/native/build_native_libs.py` (or a release package) put the third-party libraries
 //! a program links and the interpreter opens: `native-libs/<os>-<cpu>` beside the stdlib, under
 //! the checkout's `target/`, or the main checkout's when this is a linked git worktree. See
-//! `docs/tools/native-libs.md`.
+//! `docs/maintainers/tools/native-libs.md`.
 use std::path::{Path, PathBuf};
 
 use jaic::target::Target;
