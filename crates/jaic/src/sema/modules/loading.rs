@@ -62,11 +62,9 @@ impl Compiler {
             return Ok(());
         }
 
-        let from_library = self
-            .src
-            .sources
-            .try_get(self.src.source_origin(span.file))
-            .is_some_and(|source| {
+        let origin = self.src.source_origin(span.file);
+        let from_library = self.src.generated.contains(&origin)
+            || self.src.sources.try_get(origin).is_some_and(|source| {
                 self.src
                     .canon(&source.path.to_path())
                     .starts_with(self.src.canon(stdlib))
@@ -496,10 +494,27 @@ impl Compiler {
         source: &str,
         target: ScopeId,
     ) -> Result<()> {
+        self.load_string_from(label, source, target, false)
+    }
+
+    /// `load_string_in_scope`; `generated` says jaic wrote the text itself, which lets it import the
+    /// standard library's internal modules.
+    pub(in crate::sema) fn load_string_from(
+        &mut self,
+        label: &str,
+        source: &str,
+        target: ScopeId,
+        generated: bool,
+    ) -> Result<()> {
         self.ct.interp.invalidate_callable_inspections();
         let module = self.scope(target).module;
         let name = SourcePath::virtual_source(label);
         let file = self.src.sources.add(name.clone(), source.into());
+
+        if generated {
+            self.src.generated.insert(file);
+        }
+
         let mut origin_scope = Some(target);
 
         while let Some(scope) = origin_scope {

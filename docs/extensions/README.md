@@ -64,7 +64,6 @@
 | `Postgres` | PostgreSQL client on fibers: TLS, SCRAM(-PLUS)/MD5 auth, extended and simple queries, text and binary codecs | [postgres](postgres.md) |
 | `Web` | static sites: compile-time HTML templates, components, a parallel page writer and link check; `jacket doc`'s theme | [web](web.md) |
 | `String_Literal` | the source location of a byte of a string literal's value, for exact compile-time error spans | [string-literal](string-literal.md) |
-| `Wasi_Runtime` | C library entry points and `_start` for `-os wasm`; jaic adds it itself | [wasm target](../targets/wasm-target.md) |
 
 Compiler behaviour that goes beyond the language: [untyped float constants are float64, and variables declared from one are float32](float-locals.md); [distinct types that take other integers as their own bits with `#from`](distinct-from.md).
 

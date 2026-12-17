@@ -12,8 +12,8 @@ JSON:
     // test.mode: "check-fail"
     // test.diagnostic_contains: "missing argument"
 
-They go at the end so the program's own line numbers stay what the file's checks name. A file in a
-sub-directory is a case only when it has directives, and its name is its path without `.jai`
+They go at the end (`// Ours:` and `// Cites:` lines may follow) so the program's own line
+numbers stay what the file's checks name. A file in a sub-directory is a case only when it has directives, and its name is its path without `.jai`
 (`negative/private-name`); a helper or fixture has none. The same directives drive
 `stdlib_runtime.py`, `jaic_sweep.py`, `windows_cross.py` and the browser runner.
 
@@ -67,6 +67,9 @@ ROW_KEYS = frozenset(
         # workspaces): the interpreter runs all of it, and the native, wasm and cross builds would
         # only repeat that, so only the `interp` mode and the sweep's interpreted run include it.
         "interpreter_only",
+        # The sweep lets the case's workspaces write their output (it passes `-no_workspace_output`
+        # otherwise): the case checks the phases around writing it.
+        "workspace_output",
         # What the case checks depends on dead-code elimination (code nothing calls may be
         # broken on purpose), so the source check keeps it on instead of passing `-no_dce`.
         "uses_dead_code_elimination",
@@ -90,12 +93,17 @@ def test_directories(root=ROOT):
 
 
 DIRECTIVE = re.compile(r"^// test\.(\w+): (.*)$")
+SOURCE_LINE = re.compile(r"^//[/!]?\s*(?:Ours|Cites):")
 
 
 def directives(path):
-    """The `// test.KEY: JSON` lines that end the file at `path`, as a dict (empty with none)."""
+    """The `// test.KEY: JSON` lines that end the file at `path`, as a dict (empty with none).
+
+    `// Ours:` and `// Cites:` lines may follow them or come between them."""
     found = {}
     for line in reversed(path.read_text(encoding="utf-8").splitlines()):
+        if SOURCE_LINE.match(line):
+            continue
         match = DIRECTIVE.match(line)
         if match is None:
             break

@@ -15,7 +15,9 @@ rust_dfa_engine :: Engine.{
         text := PATTERNS[pattern];
         return rust_dfa_compile(cast(s32) pattern, text.data, cast(u64) text.count);
     },
-    free = (re: *void) { rust_dfa_free(re); },
+    free = (re: *void) {
+        rust_dfa_free(re);
+    },
     count_all = (re: *void, text: string) -> int {
         return cast(int) rust_dfa_count_all(re, text.data, cast(u64) text.count);
     },

@@ -74,6 +74,7 @@ build :: () {
 '''
 # Example programs checked as they are, from the repository (their own folders, not copies).
 REAL_PROGRAMS = ("game2d/game", "editor", "sitegen", "kvdb")
+REAL_PROGRAM_NAMES = tuple(f"{name}/check" for name in REAL_PROGRAMS)
 # Reviewed upstream projects (docs/maintainers/tools/perf-gate.md#upstream-projects): one entry file each, checked in a
 # sandboxed copy of its project. Each entry is {"path": "<owner>--<repo>/<entry>.jai", "args": [jaic arguments]}.
 CORPUS_LIST = ROOT / "tools/bench/gate-corpus.json"
@@ -127,7 +128,7 @@ def corpus_workloads(scratch: Path, entries):
     out = []
     for entry in entries:
         project, _, inside = entry["path"].partition("/")
-        copy = scratch / "corpus" / project
+        copy = scratch / "corpus" / project / "tree"
         if not copy.exists():
             copy_tree(CORPUS / project, copy)
         entry_file = copy / inside
@@ -136,19 +137,23 @@ def corpus_workloads(scratch: Path, entries):
 
 
 def workloads(scratch: Path):
-    """(name, directory of the program, entry file, extra jaic arguments, whether it runs sandboxed)."""
-    hello = scratch / "hello"
-    hello.mkdir()
+    """(name, directory of the program, entry file, extra jaic arguments, whether it runs sandboxed).
+
+    Each generated or copied program sits alone in a folder of its own: jaic's unused-parameter rule reads the
+    `.jai` files beside the entry file's folder and in its parent's folders, so neighbours would add their size to
+    its counts."""
+    hello = scratch / "hello" / "program"
+    hello.mkdir(parents=True)
     (hello / "main.jai").write_text(HELLO, encoding='utf-8')
     gens = {}
     # Corpus-shaped programs (tools/bench/corpus-shape.json): (lines, files).
     for lines, files in ((2000, 1), (10000, 1), (60000, 1), (60000, 8)):
-        directory = scratch / f"gen-{lines // 1000}k-{files}f"
-        directory.mkdir()
+        directory = scratch / f"gen-{lines // 1000}k-{files}f" / "program"
+        directory.mkdir(parents=True)
         for name, text in benchgen.generate(lines, 1, files).items():
             (directory / name).write_text(text, encoding='utf-8')
         gens[lines, files] = directory
-    meta = scratch / "gen-2k-meta"
+    meta = scratch / "gen-2k-meta" / "run"
     (meta / "program").mkdir(parents=True)
     for name, text in benchgen.generate(2000, 1, 1).items():
         (meta / "program" / name).write_text(text, encoding='utf-8')
@@ -164,7 +169,7 @@ def workloads(scratch: Path):
         ("gen-60k-8files/check", gens[60000, 8], ["-check"]),
         ("gen-2k/meta", meta, []),
         # Real programs: the shapes a generator misses (modules, polymorphs, compile-time code).
-        *((f"{name}/check", ROOT / "examples" / name, ["-check"]) for name in REAL_PROGRAMS),
+        *((name, ROOT / "examples" / program, ["-check"]) for name, program in zip(REAL_PROGRAM_NAMES, REAL_PROGRAMS)),
     ]
     return [(name, directory, "main.jai", extra, False) for name, directory, extra in own] + corpus_workloads(scratch, corpus_entries())
 

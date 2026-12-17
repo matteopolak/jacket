@@ -67,6 +67,24 @@ class CorpusWorkloadsTest(unittest.TestCase):
         self.assertEqual(len(projects), len(set(projects)))
 
 
+class WorkloadFolders(unittest.TestCase):
+    def test_no_workload_has_a_neighbouring_program_to_scan(self):
+        """jaic's unused-parameter rule reads the `.jai` files beside the entry file's folder and in the folders
+        of its parent, so a workload with neighbours would count their size too."""
+        with tempfile.TemporaryDirectory() as scratch:
+            scratch = Path(scratch)
+            corpus = scratch / "upstream"
+            (corpus / "o--r").mkdir(parents=True)
+            (corpus / "o--r" / "main.jai").write_text("", encoding="utf-8")
+            entries = [{"path": "o--r/main.jai"}]
+            with mock.patch.object(gate, "CORPUS", corpus), mock.patch.object(gate, "corpus_entries", return_value=entries):
+                found = [w for w in gate.workloads(scratch) if w[0] not in gate.REAL_PROGRAM_NAMES]
+            self.assertGreaterEqual(len(found), 10)
+            for name, directory, *_ in found:
+                self.assertEqual([p for p in directory.parent.iterdir() if p.is_dir()], [directory.parent / directory.name],
+                                 name)
+
+
 class ExpectedFailure(unittest.TestCase):
     expected = {"reason": "why", "output_contains": "overflows"}
 

@@ -53,3 +53,22 @@ fn an_imported_modules_unused_struct_is_not_laid_out() {
 
     assert!(result.is_ok(), "{:?}", result.err().map(|d| d.message));
 }
+
+/// `dead_code_elimination = .ALL` keeps nothing unreferenced in the output, but the program's
+/// own struct declarations are still laid out and checked.
+#[test]
+fn the_programs_unused_struct_is_laid_out_even_when_all_dead_code_is_eliminated() {
+    let message = compile_virtual(
+        &[(
+            "/main.jai",
+            "Unused :: struct { member: Missing_Member_Type; }\nmain :: () {}\n",
+        )],
+        "/main.jai",
+        |options| options.dead_code = jaic::sema::DeadCode::All,
+    )
+    .1
+    .unwrap_err()
+    .message;
+
+    assert!(message.contains("Missing_Member_Type"), "{message}");
+}

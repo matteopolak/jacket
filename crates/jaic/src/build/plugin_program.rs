@@ -29,8 +29,9 @@ pub struct PluginProgram<'a> {
     /// Source text added to the program's workspace after `main_file`, in order (`-add`,
     /// `-run`).
     pub added_sources: &'a [String],
-    /// Whether the WASI runtime is added to the program's sources.
-    pub wasi: bool,
+    /// The triple of a WASI command (`wasm32-unknown-wasi`, `wasm64-unknown-wasi`): its workspace
+    /// names it, which makes jaic add the WASI runtime to it.
+    pub wasi_triple: Option<&'a str>,
 }
 
 fn quote(text: &str) -> String {
@@ -39,7 +40,7 @@ fn quote(text: &str) -> String {
 
 /// The metaprogram jaic runs: import each plugin module, then compile the main file in a
 /// workspace using the public Compiler lifecycle procedures, with the build's settings applied
-/// (`Extensions/Build_Settings`) before `-exe` names the program.
+/// (`internal/build-settings`) before `-exe` names the program.
 pub fn plugin_metaprogram(program: &PluginProgram) -> String {
     let lossy = |p: Option<&std::ffi::OsStr>| p.map(|n| n.to_string_lossy().into_owned());
     // `-exe` and `-output_path` name the executable; otherwise it is named after the file, next
@@ -60,7 +61,7 @@ pub fn plugin_metaprogram(program: &PluginProgram) -> String {
     let plugins = program.plugins;
     let mut text = String::from("Compiler :: #import \"Compiler\";\n");
 
-    text += "__jaic_settings :: #import \"Extensions/Build_Settings\";\n__jaic_basic :: #import \"Basic\";\n";
+    text += "__jaic_settings :: #import \"internal/build-settings\";\n__jaic_basic :: #import \"Basic\";\n";
 
     for (i, plugin) in plugins.iter().enumerate() {
         text += &format!(
@@ -82,6 +83,13 @@ pub fn plugin_metaprogram(program: &PluginProgram) -> String {
         "    build.output_executable_name = {};\n",
         quote(&name.unwrap_or_default())
     );
+
+    if let Some(triple) = program.wasi_triple {
+        text += &format!(
+            "    build.llvm_options.target_system_triple = {};\n",
+            quote(triple)
+        );
+    }
 
     // The settings carry `-output_path`; `-exe` with a folder of its own adds to it.
     if dir.is_some() {
@@ -132,13 +140,6 @@ pub fn plugin_metaprogram(program: &PluginProgram) -> String {
         text += &format!("    Compiler.add_build_string({}, w);\n", quote(added));
     }
 
-    if program.wasi {
-        text += &format!(
-            "    Compiler.add_build_string({}, w);\n",
-            quote(super::WASI_RUNTIME_IMPORT)
-        );
-    }
-
     text += "    failed := false;\n    while true {\n        message := Compiler.compiler_wait_for_message();\n        if message == null Compiler.compiler_report(\"\", 0, 0, \"plugin workspace ended without COMPLETE\");\n        for p: plugins if p.message p.message(p, message);\n        if message.workspace == w && message.kind == .COMPLETE {\n            complete := cast(*Compiler.Message_Complete) message;\n            failed = complete.error_code != .NONE;\n            break;\n        }\n    }\n    Compiler.compiler_end_intercept(w);\n    for p: plugins if p.finish p.finish(p);\n    for p: plugins if p.shutdown p.shutdown(p);\n    if failed Compiler.compiler_set_workspace_status(.FAILED, w);\n}\n";
     text
 }
@@ -163,7 +164,7 @@ mod tests {
         exe: Option<&str>,
         output_path: Option<&Path>,
         added: &[String],
-        wasi: bool,
+        wasi: Option<&str>,
     ) -> String {
         plugin_metaprogram(&PluginProgram {
             plugins,
@@ -171,14 +172,14 @@ mod tests {
             exe,
             output_path,
             added_sources: added,
-            wasi,
+            wasi_triple: wasi,
         })
     }
 
     #[test]
     fn imports_each_plugin_with_its_module_parameters() {
         let plugins = [plugin("Check", "", &[]), plugin("Lint", "(LEVEL=2)", &[])];
-        let text = generate(&plugins, None, None, &[], false);
+        let text = generate(&plugins, None, None, &[], None);
 
         assert!(text.starts_with("Compiler :: #import \"Compiler\";\n"));
         assert!(text.contains("__plugin_0 :: #import \"Check\";\n"));
@@ -189,11 +190,11 @@ mod tests {
     #[test]
     fn options_need_an_init_hook() {
         let plugins = [plugin("Check", "", &["-strict", "a\"b"])];
-        let text = generate(&plugins, None, None, &[], false);
+        let text = generate(&plugins, None, None, &[], None);
 
         assert!(text.contains("options_0: [2] string = .[\"-strict\", \"a\\\"b\"];"));
         assert!(text.contains("if !plugins[0].init __jaic_plugin_failure(plugins, 1, w,"));
-        let plain = generate(&[plugin("Check", "", &[])], None, None, &[], false);
+        let plain = generate(&[plugin("Check", "", &[])], None, None, &[], None);
 
         assert!(plain.contains("options_0: [0] string = .[];"));
         assert!(!plain.contains("has options but no init hook"));
@@ -202,43 +203,53 @@ mod tests {
     #[test]
     fn the_executable_is_named_after_the_file_unless_told_otherwise() {
         let plugins = [plugin("Check", "", &[])];
-        let default = generate(&plugins, None, None, &[], false);
+        let default = generate(&plugins, None, None, &[], None);
 
         assert!(default.contains("build.output_executable_name = \"game\";"));
         assert!(!default.contains("build.output_path"));
-        let exe = generate(&plugins, Some("app"), None, &[], false);
+        let exe = generate(&plugins, Some("app"), None, &[], None);
 
         assert!(exe.contains("build.output_executable_name = \"app\";"));
-        let dir = generate(&plugins, None, Some(Path::new("/out")), &[], false);
+        let dir = generate(&plugins, None, Some(Path::new("/out")), &[], None);
 
         assert!(dir.contains("build.output_executable_name = \"game\";"));
         assert!(dir.contains("build.output_path = \"/out\";"));
-        let both = generate(&plugins, Some("app"), Some(Path::new("/out")), &[], false);
+        let both = generate(&plugins, Some("app"), Some(Path::new("/out")), &[], None);
 
         assert!(both.contains("build.output_executable_name = \"app\";"));
         assert!(both.contains("build.output_path = \"/out\";"));
     }
 
     #[test]
-    fn adds_the_program_then_added_code_then_the_wasi_runtime() {
+    fn a_wasi_program_names_its_own_triple_for_its_workspace() {
+        let plugins = [plugin("Check", "", &[])];
+        let native = generate(&plugins, None, None, &[], None);
+
+        assert!(!native.contains("target_system_triple"));
+
+        for triple in ["wasm32-unknown-wasi", "wasm64-unknown-wasi"] {
+            let text = generate(&plugins, None, None, &[], Some(triple));
+
+            assert!(text.contains(&format!(
+                "build.llvm_options.target_system_triple = \"{triple}\";"
+            )));
+        }
+    }
+
+    #[test]
+    fn adds_the_program_then_added_code() {
         let plugins = [plugin("Check", "", &[])];
         let added = ["#run print(\"x\\n\");\n".to_string()];
-        let text = generate(&plugins, None, None, &added, true);
+        let text = generate(&plugins, None, None, &added, None);
         let file = text
             .find("Compiler.add_build_file(\"/src/game.jai\", w);")
             .unwrap();
         let extra = text
             .find("Compiler.add_build_string(\"#run print(\\\"x\\\\n\\\");\\n\", w);")
             .unwrap();
-        let wasi = text
-            .find(&format!(
-                "Compiler.add_build_string({}, w);",
-                quote(super::super::WASI_RUNTIME_IMPORT)
-            ))
-            .unwrap();
 
-        assert!(file < extra && extra < wasi);
-        let without = generate(&plugins, None, None, &[], false);
+        assert!(file < extra);
+        let without = generate(&plugins, None, None, &[], None);
 
         assert_eq!(without.matches("add_build_string").count(), 0);
     }
@@ -252,12 +263,12 @@ mod tests {
                 exe: None,
                 output_path,
                 added_sources: &[],
-                wasi: false,
+                wasi_triple: None,
             })
         };
         let text = program(None);
 
-        assert!(text.contains("__jaic_settings :: #import \"Extensions/Build_Settings\";\n"));
+        assert!(text.contains("__jaic_settings :: #import \"internal/build-settings\";\n"));
         assert!(text.contains("plugins: [0] *Compiler.Metaprogram_Plugin;"));
         let applied = text.find("apply_build_profile(*build);").unwrap();
         let named = text

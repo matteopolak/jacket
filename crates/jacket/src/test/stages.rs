@@ -8,7 +8,7 @@ use super::coverage_plan::coverage_for;
 use super::options::{RunMode, Target};
 use super::partition::keep_part;
 use super::{
-    Case, Settings, Workers, build_all, cases, checked_files, choose_runner, coverage, deps,
+    Case, Settings, Workers, build_all, cases, checked_roots, choose_runner, coverage, deps,
     deps_store, discover, expr_selects, fail, filter, host_cpu, host_os, kind_selected,
     link_probes, partition, prerequisites, review, select, settings, stdlib, watch,
 };
@@ -330,8 +330,8 @@ pub(super) fn prepare(
 /// The tests a run keeps: built, filtered, narrowed by `--changed` and cut to its part.
 pub(super) struct Chosen {
     pub(super) selected: Vec<Case>,
-    /// Under `--check-only`, the test files this part checks.
-    pub(super) owned: Option<std::collections::BTreeSet<(usize, PathBuf)>>,
+    /// Under `--check-only`, the roots whose tests this part checks.
+    pub(super) owned: Option<std::collections::BTreeSet<usize>>,
     pub(super) built: Vec<Option<Built>>,
     pub(super) coverage: Option<coverage::Coverage>,
     /// The toolchain `--list` and `--check-only` discover with.
@@ -554,12 +554,12 @@ pub(super) fn choose(
         };
     }
 
-    // `--check-only` checks each unit test file once across the parts of a split: in the part
-    // that keeps the file's first test, not in every part that keeps any of its tests.
+    // `--check-only` checks each root once across the parts of a split: in the part that keeps
+    // the root's first test, not in every part that keeps any of its tests.
     let owned = args.check_only.then(|| {
         let kept = keep_part(selected.clone(), in_part.as_deref(), time_share.as_ref());
 
-        checked_files(&selected, &kept)
+        checked_roots(&selected, &kept)
     });
 
     selected = keep_part(selected, in_part.as_deref(), time_share.as_ref());

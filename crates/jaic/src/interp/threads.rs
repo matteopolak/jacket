@@ -354,6 +354,7 @@ worker :: (argument:*void)->u32 #c_call {{ {call} return 17; }}
         cancelled_worker_is_reaped(false);
     }
 
+    #[cfg(unix)]
     fn compile_run(body: &str) -> Compiler {
         let mut options = Options::host();
 

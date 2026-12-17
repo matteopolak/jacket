@@ -7,6 +7,7 @@
 #import "Basic";
 #import "Extensions/Testing";
 #import "Extensions/SIMD";
+#import "Math";
 
 // The bytes of `got`'s lanes against the bit patterns `want`.
 spec_bits :: (got: Vector($T, $N), want: [N] u64, what: string, loc := #caller_location) -> bool {
@@ -71,6 +72,7 @@ saturation_every_byte_pair :: () {
 
             for 0..63 {
                 x := start * 64 + it;
+
                 ua.lanes[it] = cast(u8) x;
                 ub.lanes[it] = cast(u8) b;
                 sa.lanes[it] = cast,no_check(s8) x;
@@ -122,11 +124,13 @@ saturation_wider_lanes :: () {
 
     smax: s64 = 9223372036854775807;
     smin: s64 = -9223372036854775807 - 1;
+
     spec_values(saturating_add(s64x2.{ .[smax, smin] }, s64x2.{ .[1, -1] }), .[smax, smin], "SQADD s64");
     spec_values(saturating_sub(s64x2.{ .[smin, smax] }, s64x2.{ .[1, -1] }), .[smin, smax], "SQSUB s64");
     spec_values(saturating_sub(s64x2.{ .[0, 0] }, s64x2.{ .[smin, smax] }), .[smax, -smax], "0 - MIN clamps");
 
     umax: u64 = 0xFFFF_FFFF_FFFF_FFFF;
+
     spec_values(saturating_add(u64x2.{ .[umax, 1] }, u64x2.{ .[1, umax - 1] }), .[umax, umax], "UQADD u64");
     spec_values(saturating_sub(u64x2.{ .[0, umax] }, u64x2.{ .[1, umax] }), .[0, 0], "UQSUB u64");
     spec_values(saturating_sub(u64x2.{ .[umax, 0x8000_0000_0000_0000] }, u64x2.{ .[1, 0x8000_0000_0000_0001] }), .[umax - 1, 0], "UQSUB u64 across the top bit");
@@ -194,6 +198,7 @@ abs_special_values :: () {
     spec_bits(abs(f64x2.{ .[f64_from_bits(F64_NEG_ZERO), f64_from_bits(F64_INF | F64_NEG_ZERO)] }), .[0, F64_INF], "abs of doubles");
 
     nan := abs(f32x4.{ .[f32_from_bits(0xFFC0_0000), 0, 0, 0] });
+
     expect(nan.lanes[0] != nan.lanes[0], "abs of a NaN is a NaN");
 
     spec_values(abs(s8x16.{ .[-128, 127, -127, -1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }), .[-128, 127, 127, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "PABSB");
@@ -219,9 +224,11 @@ sqrt_special_values :: () {
 
     // A subnormal's root is exact when the exponent is even: sqrt(2^-1074) is 2^-537.
     tiny := f64_from_bits(1);
+
     spec_bits(sqrt(f64x2.{ .[tiny, 4] }), .[0x1E60_0000_0000_0000, 0x4000_0000_0000_0000], "sqrt of the smallest subnormal");
 
     inf_nan := sqrt(f32x4.{ .[f32_from_bits(F32_NEG_INF), nan, 1, 0] });
+
     expect(inf_nan.lanes[0] != inf_nan.lanes[0] && inf_nan.lanes[1] != inf_nan.lanes[1], "sqrt(-inf) and sqrt(NaN) are NaNs");
     spec_bits(high_half(inf_nan), .[F32_ONE, 0], "sqrt of 1 and +0");
 }
@@ -274,6 +281,7 @@ mask_bytes_and_bits :: () {
 
     // The wider byte vectors extend the same layout: 32 and 64 lanes.
     long := "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdeX";
+
     expect_equal(to_bits(eq(load(u8x64, long, 0), #char "X")), cast(u64) 1 << 63, "the 64th byte");
     expect_equal(to_bits(eq(load(u8x32, long, 0), #char "0")), 0x0001_0001, "32 lanes");
 
@@ -344,6 +352,7 @@ lookup_out_of_range :: () {
 
     // Narrower vectors than the table work the same way.
     narrow := lookup(table, Vector(u8, 4).{ .[3, 16, 0, 255] });
+
     spec_values(narrow, .[13, 0, 10, 0], "a lookup of 4 lanes");
 }
 
@@ -449,9 +458,10 @@ s32x2 :: Vector(s32, 2);
 bit_patterns :: () {
     spec_bits(f32x4.{ .[1, -2, 0.1, f32_from_bits(F32_INF)] }, .[0x3F80_0000, 0xC000_0000, 0x3DCC_CCCD, 0x7F80_0000], "binary32 patterns");
     spec_bits(f64x2.{ .[1, -2] }, .[0x3FF0_0000_0000_0000, 0xC000_0000_0000_0000], "binary64 patterns");
-    spec_bits(f64x2.{ .[0.1, 3.141592653589793] }, .[0x3FB9_9999_9999_999A, 0x4009_21FB_5444_2D18], "binary64 patterns of 0.1 and pi");
+    spec_bits(f64x2.{ .[0.1, PI64] }, .[0x3FB9_9999_9999_999A, 0x4009_21FB_5444_2D18], "binary64 patterns of 0.1 and pi");
 
     back := bitcast(f32x4, u32x4.{ .[0x3F80_0000, 0xC000_0000, 0x7F80_0000, 0x8000_0000] });
+
     expect(back[0] == 1 && back[1] == -2 && back[2] == f32_from_bits(F32_INF) && back[3] == 0, "bitcast from patterns");
     expect_equal(bitcast(u32x4, back).lanes[3], 0x8000_0000, "-0.0 keeps its sign bit through bitcast");
     expect_equal(bitcast(s64x2, f64x2.{ .[0, 1] }).lanes[1], 0x3FF0_0000_0000_0000, "bitcast of 1.0 to s64");
@@ -492,18 +502,48 @@ known_bit_counts :: () {
 }
 
 // A procedure per topic, so a failure names it.
-saturation_of_bytes :: () { saturation_bytes(); } @test
-saturation_of_every_byte_pair :: () { saturation_every_byte_pair(); } @test
-saturation_of_wider_lanes :: () { saturation_wider_lanes(); } @test
-min_max_of_special_values :: () { min_max_special_values(); } @test
-abs_of_special_values :: () { abs_special_values(); } @test
-sqrt_of_special_values :: () { sqrt_special_values(); } @test
-comparisons_of_special_values :: () { comparison_special_values(); } @test
-masks_to_bytes_and_bits :: () { mask_bytes_and_bits(); } @test
-masks_at_every_position :: () { mask_reductions_at_every_position(); } @test
-lookup_of_out_of_range_indices :: () { lookup_out_of_range(); } @test
-lookup_hex_classification :: () { hex_digit_class(); } @test
-shuffles_like_instructions :: () { shuffle_like_instructions(); } @test
-conversions_of_known_values :: () { conversion_values(); } @test
-bit_patterns_of_floats :: () { bit_patterns(); } @test
-bit_counts_of_known_values :: () { known_bit_counts(); } @test
+saturation_of_bytes :: () {
+    saturation_bytes();
+} @test
+saturation_of_every_byte_pair :: () {
+    saturation_every_byte_pair();
+} @test
+saturation_of_wider_lanes :: () {
+    saturation_wider_lanes();
+} @test
+min_max_of_special_values :: () {
+    min_max_special_values();
+} @test
+abs_of_special_values :: () {
+    abs_special_values();
+} @test
+sqrt_of_special_values :: () {
+    sqrt_special_values();
+} @test
+comparisons_of_special_values :: () {
+    comparison_special_values();
+} @test
+masks_to_bytes_and_bits :: () {
+    mask_bytes_and_bits();
+} @test
+masks_at_every_position :: () {
+    mask_reductions_at_every_position();
+} @test
+lookup_of_out_of_range_indices :: () {
+    lookup_out_of_range();
+} @test
+lookup_hex_classification :: () {
+    hex_digit_class();
+} @test
+shuffles_like_instructions :: () {
+    shuffle_like_instructions();
+} @test
+conversions_of_known_values :: () {
+    conversion_values();
+} @test
+bit_patterns_of_floats :: () {
+    bit_patterns();
+} @test
+bit_counts_of_known_values :: () {
+    known_bit_counts();
+} @test

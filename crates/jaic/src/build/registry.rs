@@ -380,11 +380,11 @@ impl Workspaces {
 
 /// The source jaic compiles before the main file of a build without `+Plugin`: it writes the
 /// build's settings into the main file's workspace with `write_build_settings`
-/// (`Extensions/Build_Settings`), before the program's own compile-time code runs
+/// (`internal/build-settings`), before the program's own compile-time code runs
 /// (`docs/tools/build-profiles.md#where-the-settings-go`).
 pub const SETTINGS_PRELUDE: &str = "#scope_file
 __jaic_compiler :: #import \"Compiler\";
-__jaic_settings :: #import \"Extensions/Build_Settings\";
+__jaic_settings :: #import \"internal/build-settings\";
 __jaic_basic :: #import \"Basic\";
 #run {
     options := __jaic_compiler.get_build_options();
@@ -397,7 +397,7 @@ __jaic_basic :: #import \"Basic\";
 /// The module that makes a wasm program a WASI command (`_start`, the C library subset the
 /// stdlib calls, an allocator); see `docs/targets/wasm-target.md`.
 pub const WASI_RUNTIME_IMPORT: &str =
-    "#import \"Extensions/Wasi_Runtime\"; #import \"Wasi_Numeric_Runtime\";";
+    "#import \"internal/wasi-runtime\"; #import \"internal/wasi-numeric\";";
 
 /// The embedder's host provider for the machine running the compiler, for the host twin
 /// (`sema::host_twin`), which shares `parent`'s workspaces instead of owning a registry.

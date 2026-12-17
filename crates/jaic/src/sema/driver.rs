@@ -24,6 +24,10 @@ pub enum ProgramSource {
     File(std::path::PathBuf),
     /// Source text with no file behind it.
     String(String),
+    /// Source text that jaic writes itself (the settings prelude, the WASI runtime import, the `+Plugin`
+    /// metaprogram). Unlike [`ProgramSource::String`] it may import the standard library's `internal/`
+    /// modules.
+    Generated(String),
     /// Source text added to a module of the workspace (`add_build_string` with a message).
     ModuleString(String, u32),
     /// Source added using a FILE message as the lexical scope selector.
@@ -250,9 +254,12 @@ impl Compiler {
 
         match source {
             ProgramSource::File(path) => self.load_file(path, m, Span::NONE),
-            ProgramSource::String(text) => {
+            ProgramSource::String(text) | ProgramSource::Generated(text) => {
                 let label = format!("added string {}", self.src.added);
-                self.load_string(&label, text, m)
+                let scope = self.ns.modules[m.0 as usize].scope;
+                let generated = matches!(source, ProgramSource::Generated(_));
+
+                self.load_string_from(&label, text, scope, generated)
             }
             ProgramSource::ModuleString(text, module) => {
                 let label = format!("added string {}", self.src.added);
@@ -645,6 +652,12 @@ impl Compiler {
         }
     }
 
+    /// Whether the structs of `module` are laid out though nothing names them: the program's
+    /// own always (`.ALL` drops them from the output, not the check), the others under `.NONE`.
+    fn checks_declared_structs_in(&self, module: ModuleId) -> bool {
+        self.options.dead_code() == DeadCode::None || Some(module) == self.ns.main_module
+    }
+
     fn unreferenced_entity_wanted(&self, id: EntityId) -> bool {
         let e = self.entity(id);
         let EntityKind::Decl {
@@ -807,10 +820,7 @@ impl Compiler {
     /// error even in a struct the program never touches; demand-driven checking alone would
     /// miss it.
     /// Polymorphic structs are checked per instance, when one is made.
-    /// Only in the modules whose unreferenced declarations are checked at all
-    /// (`checks_unreferenced_in`): with the default dead-code elimination that is the program's
-    /// own, as for its procedures. The structs of an imported module are laid out when something
-    /// names them, which is also what lets a unit made from stored records skip the rest.
+    /// Only where `checks_declared_structs_in` says; the others are laid out when named.
     fn check_declared_structs(&mut self) -> Result<()> {
         let mut index = 0;
 
@@ -823,7 +833,7 @@ impl Compiler {
             if !matches!(
                 self.scope(e.scope).kind,
                 ScopeKind::Module | ScopeKind::File | ScopeKind::Root
-            ) || !self.checks_unreferenced_in(self.scope(e.scope).module)
+            ) || !self.checks_declared_structs_in(self.scope(e.scope).module)
             {
                 continue;
             }

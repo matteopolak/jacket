@@ -15,7 +15,9 @@ re2_engine :: Engine.{
         text := PATTERNS[pattern];
         return re2_compile(cast(s32) pattern, text.data, cast(u64) text.count);
     },
-    free = (re: *void) { re2_free(re); },
+    free = (re: *void) {
+        re2_free(re);
+    },
     count_all = (re: *void, text: string) -> int {
         return cast(int) re2_count_all(re, text.data, cast(u64) text.count);
     },

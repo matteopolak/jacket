@@ -160,3 +160,19 @@ test('runtime and input errors cannot satisfy compile-rejection contracts', () =
     );
   }
 });
+test('a fault case reads the message the program wrote before the trap ended it', () => {
+  const contract = { mode: 'fault', exit_code: 1, error_contains: 'it runs only at compile time' };
+  const trapped = {
+    exitCode: null,
+    failurePhase: 'runtime',
+    diagnostics: [{ severity: 'error', message: 'runtime check failed' }],
+  };
+  assert.equal(
+    playgroundContract(contract, {
+      ...trapped,
+      stderr: 'runtime error: `f` is a compiler primitive; it runs only at compile time\n',
+    }).pass,
+    true,
+  );
+  assert.equal(playgroundContract(contract, { ...trapped, stderr: 'something else\n' }).pass, false);
+});

@@ -130,6 +130,29 @@ checksum :: ($A: Algorithm, data: $T, seed: u64 = 0) -> u64 {
     return value;
 }
 
+// The CRC-32 of `data`, as `checksum(.CRC32, data, value)` gives it, without the code that a hasher of any algorithm
+// carries: a program that only takes CRCs checks far less. Pass the previous result as `value` to continue.
+//
+// ```jai
+// #import "Extensions/Digest";
+// assert(crc32(cast([] u8) "123456789") == 0xCBF43926);
+// assert(crc32(cast([] u8) "6789", crc32(cast([] u8) "12345")) == 0xCBF43926);
+// ```
+crc32 :: (data: [] u8, value: u32 = 0) -> u32 {
+    return crc_update(value, *CRC32_TABLES, data);
+}
+
+// The Adler-32 of `data`, as `checksum(.ADLER32, data, value)` gives it, without the code of a hasher. Pass the previous
+// result as `value` to continue; a new computation starts at `1`.
+//
+// ```jai
+// #import "Extensions/Digest";
+// assert(adler32(cast([] u8) "Wikipedia") == 0x11E60398);
+// ```
+adler32 :: (data: [] u8, value: u32 = 1) -> u32 {
+    return adler_update(value, data);
+}
+
 // The result of `A` over the whole file at `path`, read in blocks so a large file is never held in memory.
 //
 // ```jai

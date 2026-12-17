@@ -31,6 +31,7 @@ MD5, SHA-1 and the SHA-2 family are written in Jai. They run on every target (wa
 | `begin(A, seed)`, `update`, `finish`, `reset`, `copy` | the same in pieces; any split gives the same result; using a finished hasher is an error until `reset` |
 | `digest_file(A, path)` | streams a file through the hasher in blocks (uses `Extensions/File`) |
 | `checksum(A, data, seed)` | a 32- or 64-bit algorithm's result as an integer; `seed` continues an earlier value (CRC, Adler, FNV) or seeds xxHash |
+| `crc32(data, value)`, `adler32(data, value)` | the same checksums as `checksum`, as `u32`, without a hasher: a program that only takes these checks less code |
 | `to_hex`, `write_hex`, `from_hex` | hex text and back, strictly |
 | `hmac(A, key, data)` | a message authentication code (HMAC, RFC 2104) with MD5, SHA-1 or a SHA-2 algorithm |
 | `hkdf(A, ikm, salt, info, output)`, `hkdf_extract`, `hkdf_expand` | HKDF (RFC 5869): key material of up to 255 digests derived from a secret; `false` when `output` is longer |

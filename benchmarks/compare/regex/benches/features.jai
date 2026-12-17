@@ -4,7 +4,6 @@
 // against the one `jacket` finds. Patterns are compiled before the timer starts.
 // Run it through tools/bench/library_compare.py with the other regex benchmarks.
 #import "Basic";
-#import "String";
 #import "Extensions/Testing";
 Feature :: #import "Extensions/Regex";
 
@@ -166,7 +165,9 @@ capture_dates__jacket_static :: (b: *Bench) {
     for b {
         all := Feature.captures_all(Typed_Static, feature_text);
         sum := 0;
+
         for all sum += cast(int) it.year + cast(int) it.month + cast(int) it.day;
+
         black_box(sum);
         feature_require(all.count, feature_expected[FEATURE_TYPED]);
         array_free(all);

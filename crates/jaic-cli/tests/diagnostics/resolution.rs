@@ -292,12 +292,11 @@ fn extension_modules_hint() -> String {
 fn an_extension_module_without_its_path_names_the_extensions_import() {
     let dir = TempDir::new("extension-module-path");
     let folder = extension_modules_hint();
-    let cases: [(&str, &str); 5] = [
+    let cases: [(&str, &str); 4] = [
         (
             "Csv",
             "help: `Csv` is a jaic extension (not part of the base library), imported by its path: `#import \"Extensions/Csv\";`",
         ),
-        ("Wasi_Runtime", "`#import \"Extensions/Wasi_Runtime\";`"),
         (
             "Jaic_Extensions",
             "help: `Jaic_Extensions` was removed: use the built-in `float128`, or `#jaic_type long_double` for C's `long double`",

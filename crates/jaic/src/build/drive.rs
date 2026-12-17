@@ -209,7 +209,7 @@ fn advance(
         let settings = &reg.list[id as usize].settings;
 
         if wants_wasi_runtime(settings.llvm_target) {
-            pending.push(ProgramSource::String(WASI_RUNTIME_IMPORT.into()));
+            pending.push(ProgramSource::Generated(WASI_RUNTIME_IMPORT.into()));
         }
     }
 

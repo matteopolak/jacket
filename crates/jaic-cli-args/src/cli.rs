@@ -179,6 +179,9 @@ impl Cli {
             })
             .collect();
         let added = self.added_sources();
+        let triple = wasi
+            .then(|| self.build_target().ok().flatten().map(|t| t.to_string()))
+            .flatten();
 
         jaic::build::plugin_metaprogram(&jaic::build::PluginProgram {
             plugins: &plugins,
@@ -186,7 +189,7 @@ impl Cli {
             exe: self.exe.as_deref(),
             output_path: self.output_path.as_deref(),
             added_sources: &added,
-            wasi,
+            wasi_triple: triple.as_deref(),
         })
     }
 }

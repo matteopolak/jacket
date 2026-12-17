@@ -213,3 +213,18 @@ fn instantiating_structs_does_not_wake_bodies_waiting_for_a_name() {
         "{attempts} body lowerings for {WAITING} bodies"
     );
 }
+
+/// A body that looks up a constant a struct's `#insert` declares waits for the structs that
+/// `#insert` reads, which are laid out by other bodies.
+#[test]
+fn a_body_missing_a_constant_an_insert_declares_waits_for_a_struct_to_be_laid_out() {
+    let source = "#import \"Basic\";\n#import \"Extensions/Variant\";\n\
+                  Earlier :: Variant(s64, string);\n\
+                  Branch_Node :: struct { children: int; }\n\
+                  Mixed :: Variant(*Branch_Node, s64);\n\
+                  main :: () {\n    _early: Earlier;\n    \
+                  if Mixed.case_names[0] != \"branch_node\" exit(1);\n}\n";
+    let (_, error) = attempts(source);
+
+    assert_eq!(error, None);
+}

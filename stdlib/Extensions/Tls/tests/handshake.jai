@@ -62,7 +62,6 @@ probe :: (slot: int, server_file: string, name: string, min := Tls.Tls_Version.T
     Tls.tls_config_free(*client_config);
 }
 
-
 // RFC 8446 section 6 (and the registry it points to, with the alerts of RFC 5246 and RFC 6066 that
 // TLS 1.3 no longer sends): the description numbers and their names. Every other number has none.
 Alert :: struct {

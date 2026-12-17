@@ -2,7 +2,7 @@
 //!
 //! WASI preview 1 has no threads, and wasm code cannot switch stacks, so `Wasi_Runtime` runs a
 //! program's threads one at a time on the host's only thread
-//! (`stdlib/Extensions/Wasi_Runtime/threads.jai`). A thread that blocks makes way by unwinding:
+//! (`stdlib/internal/wasi-runtime/threads.jai`). A thread that blocks makes way by unwinding:
 //! every procedure between the thread's entry and the blocking call returns to the scheduler and
 //! leaves its frame behind. To resume the thread the scheduler calls its entry again, and each
 //! procedure on the way down jumps back to the call it left from.

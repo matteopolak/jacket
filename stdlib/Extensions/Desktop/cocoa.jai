@@ -178,6 +178,7 @@ add_item :: (menu: *void, title: string, key: string, action: bool) -> *void {
     return send(menu, Objc_Api.selector("addItemWithTitle:action:keyEquivalent:"), Cocoa_Window.native_string(title), selector, Cocoa_Window.native_string(key));
 }
 
+// Shows the entry's check mark: the NSMenuItem's state.
 show_checked :: (menu: *Native_Menu, state: *Item_State) {
     if !state.native return;
     Cocoa_Window.argument_message(state.native, "setState:", cast(s64) ifx state.checked then 1 else 0);

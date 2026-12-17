@@ -80,8 +80,8 @@ portable = ["stdlib/**"]
 # Android (the compiler checks Linux, macOS and Windows; Android has no target of its own).
 "stdlib/Android/**" = []
 # WebAssembly only.
-"stdlib/Wasi_Numeric_Runtime/**" = []
-"stdlib/Extensions/Wasi_Runtime/**" = []
+"stdlib/internal/wasi-runtime/**" = []
+"stdlib/internal/wasi-numeric/**" = []
 # Asserts a Windows host, not a Windows target.
 "stdlib/linux_build/**" = []
 # Linux on ARM64 only.
@@ -362,5 +362,4 @@ modules = [
     "stdlib/nvidia_aftermath", "stdlib/MojoShader", "stdlib/freetype", "stdlib/meshoptimizer",
     "stdlib/stb_image", "stdlib/stb_image_resize", "stdlib/stb_image_write",
     "stdlib/Windows_Registry", "stdlib/Windows_Resources", "stdlib/Windows_Utf8",
-    "stdlib/Wasi_Numeric_Runtime", "stdlib/Extensions/Wasi_Runtime",
 ]

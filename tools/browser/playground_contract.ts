@@ -39,7 +39,11 @@ export function playgroundContract(
   const pass =
     'error_contains' in test
       ? diagnosedFailure
-        ? test.exit_code === 1 && hasDiagnostic(test.error_contains ?? '')
+        ? // A trap ends the run with no exit status; a program that said why before it
+          // trapped (a compiler primitive called at run time) wrote that to stderr.
+          test.exit_code === 1 &&
+          (hasDiagnostic(test.error_contains ?? '') ||
+            (result.stderr ?? '').includes(test.error_contains ?? ''))
         : result.exitCode === test.exit_code && output.includes(test.error_contains ?? '')
       : result.exitCode === (test.exit_code ?? 0) &&
         errors.length === 0 &&

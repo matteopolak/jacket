@@ -13,6 +13,8 @@ modules = ["stdlib"]
 # - tests/spec/negative: language-rule violations that must fail to compile.
 # - stdlib/Extensions/Jai_Format/tests/fixtures and range-fixtures: formatter golden inputs, whose code is only there to be
 #   formatted.
+# - tests/fixtures/debug-compile-time and unit-cache: programs a debugger or a unit store reads, with
+#   variables nothing uses and private names nothing refers to on purpose.
 # - fuzz: fuzzer seeds and byte-exact regressions, many deliberately broken.
 # - docs/book/calculator/fails: versions of the book's calculator that must fail to compile.
 exclude = [
@@ -22,6 +24,8 @@ exclude = [
     "tests/spec/negative/**",
     "stdlib/**/tests/negative/**",
     "stdlib/**/tests/driven/**",
+    "tests/fixtures/debug-compile-time/**",
+    "tests/fixtures/unit-cache/**",
     "stdlib/Extensions/Jai_Format/tests/fixtures/**",
     "stdlib/Extensions/Jai_Format/tests/range-fixtures/**",
     "fuzz/**",
@@ -80,6 +84,11 @@ rules = { compiler = "allow" }
 paths = ["tests/spec/**"]
 rules = { compiler = "allow", bool_comparison = "allow", identical_operands = "allow", lossy_xx = "allow", single_case_switch = "allow", cognitive_complexity = "allow", assert_constant = "allow", shadowed_local = "allow", unused_variable = "allow", unused_parameter = "allow", unused_private_declaration = "allow", redundant_alias = "allow", redundant_deref = "allow", manual_assign_op = "allow", absurd_comparison = "allow" }
 
+# Its negative programs are what the compiler's warnings are tested on.
+[[lint.overrides]]
+paths = ["tests/spec/negative/**"]
+rules = { compiler = "warn" }
+
 # Tests, regressions and benchmarks write the flagged shapes on purpose: hand-written copy loops,
 # one-element arrays, wide shifts and unsigned bounds are the inputs under test.
 [[lint.overrides]]
@@ -111,10 +120,11 @@ portable = ["stdlib/**"]
 "stdlib/**/tests/**" = []
 # Android (the compiler checks Linux, macOS and Windows; Android has no target of its own).
 "stdlib/Android/**" = []
+"stdlib/Extensions/Android_App/**" = []
 "stdlib/Toolchains/Android/**" = []
 # WebAssembly only.
-"stdlib/Wasi_Numeric_Runtime/**" = []
-"stdlib/Extensions/Wasi_Runtime/**" = []
+"stdlib/internal/wasi-runtime/**" = []
+"stdlib/internal/wasi-numeric/**" = []
 # No operating system only (`OS == .NONE`).
 "stdlib/Runtime_Support/freestanding.jai" = []
 "stdlib/internal/freestanding-hooks/**" = []
@@ -223,12 +233,13 @@ blank-line-before-return = true # above a return in a longer body
 # - tests/corpus: fixtures pinned by sha256 in tests/corpus/manifest.json, and negative cases
 #   that are deliberately malformed.
 # - stdlib/Extensions/Jai_Format/tests/fixtures and range-fixtures: golden inputs, kept unformatted.
-# - tests/compiler/native/debug-info: the debugger test sets breakpoints at fixed line numbers.
+# - tests/compiler/native/debug-info and tests/fixtures/debug-compile-time: the debugger tests set
+#   breakpoints at fixed line numbers.
 # - fuzz: seeds are fuzzer inputs (odd layout is the point, and the jaifmt target starts from
 #   them) and regressions are byte-exact reproducers.
 # - tests/lint bad.fixed.jai: the linter's fixer output, which its test compares byte for byte
 #   (a fix that empties a block leaves the braces on two lines).
-ignore = ["tests/corpus/**", "stdlib/Extensions/Jai_Format/tests/fixtures/**", "stdlib/Extensions/Jai_Format/tests/range-fixtures/**", "tests/compiler/native/debug-info/**", "tests/spec/negative/**", "fuzz/**", "tests/lint/*/bad.fixed.jai"]
+ignore = ["tests/corpus/**", "stdlib/Extensions/Jai_Format/tests/fixtures/**", "stdlib/Extensions/Jai_Format/tests/range-fixtures/**", "tests/compiler/native/debug-info/**", "tests/fixtures/debug-compile-time/**", "tests/spec/negative/**", "fuzz/**", "tests/lint/*/bad.fixed.jai"]
 
 [test]
 # `jacket test` runs every folder under stdlib that has a `tests/` folder or a `module.jai`
@@ -603,7 +614,7 @@ modules = [
     "stdlib/Jai_Lexer", "stdlib/Project_Generator",
     "stdlib/MacOS_Bundler", "stdlib/Codex", "stdlib/Program_Print", "stdlib/Machine_X64",
     "stdlib/executable_formats", "stdlib/linux_build", "stdlib/Extensions/Service",
-    "stdlib/Extensions/Build_Profile", "stdlib/Extensions/Build_Settings",
+    "stdlib/Extensions/Build_Profile",
 ]
 
 [[doc.group]]
@@ -617,7 +628,6 @@ modules = [
     "stdlib/nvidia_aftermath", "stdlib/MojoShader", "stdlib/freetype", "stdlib/meshoptimizer",
     "stdlib/stb_image", "stdlib/stb_image_resize", "stdlib/stb_image_write",
     "stdlib/Windows_Registry", "stdlib/Windows_Resources", "stdlib/Windows_Utf8",
-    "stdlib/Wasi_Numeric_Runtime", "stdlib/Extensions/Wasi_Runtime",
 ]
 
 [[doc.group]]

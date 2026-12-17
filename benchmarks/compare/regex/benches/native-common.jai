@@ -7,7 +7,7 @@
 // them in only for the libraries named in `--libraries`, so only those files stay in the project.
 
 Engine :: struct {
-    compile: (pattern: int) -> *void;       // null when the engine rejects the pattern
+    compile: (pattern: int) -> *void; // null when the engine rejects the pattern
     free: (re: *void);
     count_all: (re: *void, text: string) -> int;
     match: (re: *void, text: string, captures: bool) -> bool;

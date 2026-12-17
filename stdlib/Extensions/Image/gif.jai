@@ -25,6 +25,77 @@ Gif :: struct {
     frames: [] Gif_Frame;
 }
 
+// One extension block at `at` (after its 0x21): a graphic control block sets the delay, disposal and
+// transparent index of the next image, a NETSCAPE2.0 block the loop count, and any other is skipped.
+// Returns the position after it and, when it is damaged, what is wrong with it.
+gif_extension :: (data: [] u8, at: s64, gif: *Gif, delay_ms: *s32, disposal: *u8, transparent: *s64) -> s64, string {
+    if at >= data.count return at, "truncated GIF extension";
+
+    label := data[at];
+
+    at += 1;
+
+    if label == 0xf9 {
+        if data.count - at < 6 || data[at] != 4 return at, "bad GIF graphic control block";
+
+        disposal.* = (data[at + 1] >> 2) & 7;
+        delay_ms.* = cast(s32) gif_word(data, at + 2) * 10;
+        transparent.* = ifx (data[at + 1] & 1) != 0 then cast(s64) data[at + 4] else -1;
+
+        return at + 6, "";
+    }
+
+    if label == 0xff && data.count - at >= 17 && data[at] == 11 && gif_is(.{ 11, data.data + at + 1 }, "NETSCAPE2.0") && data[at + 12] == 3 && data[at + 13] == 1 {
+        gif.loop_count = cast(s32) gif_word(data, at + 14);
+    }
+
+    next, ok := skip_sub_blocks(data, at);
+    if !ok return next, "truncated GIF extension";
+
+    return next, "";
+}
+
+// Draws the image `indexes` (w by h, rows in the file's order) onto `canvas` with `table`'s colours.
+// False when an index names a colour the table lacks.
+gif_paint :: (canvas: [] u8, table: [] u8, indexes: [] u8, left: s64, top: s64, w: s64, h: s64, width: s64, height: s64, interlaced: bool, transparent: s64) -> bool {
+    for row: 0..h - 1 {
+        y := top + gif_row(row, h, interlaced);
+        if y >= height continue;
+
+        for x: 0..w - 1 {
+            index := cast(s64) indexes[row * w + x];
+            if index == transparent || left + x >= width continue;
+            if index * 3 + 2 >= table.count return false;
+
+            out := (y * width + left + x) * 4;
+            canvas[out] = table[index * 3];
+            canvas[out + 1] = table[index * 3 + 1];
+            canvas[out + 2] = table[index * 3 + 2];
+            canvas[out + 3] = 255;
+        }
+    }
+
+    return true;
+}
+
+// Makes the w by h rectangle at `left`, `top` transparent, as far as it lies on the canvas.
+gif_clear :: (canvas: [] u8, left: s64, top: s64, w: s64, h: s64, width: s64, height: s64) {
+    for row: 0..h - 1 {
+        y := top + row;
+        if y >= height break;
+
+        for x: 0..w - 1 {
+            if left + x >= width break;
+
+            out := (y * width + left + x) * 4;
+            canvas[out] = 0;
+            canvas[out + 1] = 0;
+            canvas[out + 2] = 0;
+            canvas[out + 3] = 0;
+        }
+    }
+}
+
 // Decodes every frame of a GIF (87a or 89a) into full-size RGBA8 canvases: each frame's pixels are
 // drawn over the previous canvas, with transparency and the file's disposal methods applied (clear
 // to transparent, or restore the canvas from before the frame). Frame rectangles that run outside
@@ -94,29 +165,9 @@ decode_gif :: (data: [] u8, limits := Gif_Limits.{}) -> Gif, Image_Error {
         if block == 0x3b break;
 
         if block == 0x21 {
-            if at >= data.count return gif_fail(*frames, .{ .CORRUPT, "truncated GIF extension" });
-
-            label := data[at];
-
-            at += 1;
-
-            if label == 0xf9 {
-                if data.count - at < 6 || data[at] != 4 return gif_fail(*frames, .{ .CORRUPT, "bad GIF graphic control block" });
-
-                disposal = (data[at + 1] >> 2) & 7;
-                delay_ms = cast(s32) gif_word(data, at + 2) * 10;
-                transparent = ifx (data[at + 1] & 1) != 0 then cast(s64) data[at + 4] else -1;
-                at += 6;
-            } else if label == 0xff && data.count - at >= 17 && data[at] == 11 && gif_is(.{ 11, data.data + at + 1 }, "NETSCAPE2.0") && data[at + 12] == 3 && data[at + 13] == 1 {
-                gif.loop_count = cast(s32) gif_word(data, at + 14);
-                ok: bool;
-                at, ok = skip_sub_blocks(data, at);
-                if !ok return gif_fail(*frames, .{ .CORRUPT, "truncated GIF extension" });
-            } else {
-                ok: bool;
-                at, ok = skip_sub_blocks(data, at);
-                if !ok return gif_fail(*frames, .{ .CORRUPT, "truncated GIF extension" });
-            }
+            problem: string;
+            at, problem = gif_extension(data, at, *gif, *delay_ms, *disposal, *transparent);
+            if problem.count return gif_fail(*frames, .{ .CORRUPT, problem });
 
             continue;
         }
@@ -170,22 +221,7 @@ decode_gif :: (data: [] u8, limits := Gif_Limits.{}) -> Gif, Image_Error {
 
         interlaced := (flags & 0x40) != 0;
 
-        for row: 0..h - 1 {
-            y := top + gif_row(row, h, interlaced);
-            if y >= height continue;
-
-            for x: 0..w - 1 {
-                index := cast(s64) indexes[row * w + x];
-                if index == transparent || left + x >= width continue;
-                if index * 3 + 2 >= table.count return gif_fail(*frames, .{ .CORRUPT, "GIF pixel is outside the colour table" });
-
-                out := (y * width + left + x) * 4;
-                canvas[out] = table[index * 3];
-                canvas[out + 1] = table[index * 3 + 1];
-                canvas[out + 2] = table[index * 3 + 2];
-                canvas[out + 3] = 255;
-            }
-        }
+        if !gif_paint(canvas, table, indexes, left, top, w, h, width, height, interlaced, transparent) return gif_fail(*frames, .{ .CORRUPT, "GIF pixel is outside the colour table" });
 
         frame: Gif_Frame;
         frame.image = make_image(gif.width, gif.height, .RGBA8);
@@ -194,20 +230,7 @@ decode_gif :: (data: [] u8, limits := Gif_Limits.{}) -> Gif, Image_Error {
         array_add(*frames, frame);
 
         if disposal == 2 {
-            for row: 0..h - 1 {
-                y := top + row;
-                if y >= height break;
-
-                for x: 0..w - 1 {
-                    if left + x >= width break;
-
-                    out := (y * width + left + x) * 4;
-                    canvas[out] = 0;
-                    canvas[out + 1] = 0;
-                    canvas[out + 2] = 0;
-                    canvas[out + 3] = 0;
-                }
-            }
+            gif_clear(canvas, left, top, w, h, width, height);
         } else if disposal == 3 {
             memcpy(canvas.data, before.data, canvas_bytes);
         }

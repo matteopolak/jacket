@@ -143,6 +143,7 @@ refresh_enabled :: (menu: *Native_Menu, popup: W.HMENU) {
     }
 }
 
+// Shows the entry's check mark in its popup menu.
 show_checked :: (menu: *Native_Menu, state: *Item_State) {
     if !state.parent return;
     W.CheckMenuItem(state.parent, state.action, cast(u32) (W.MF_BYCOMMAND | ifx state.checked then W.MF_CHECKED else W.MF_UNCHECKED));

@@ -5,7 +5,6 @@
 Math :: #import "Math";
 #import "Extensions/SIMD";
 
-
 // ---- seeded inputs ----
 
 rng_state: u64 = 0x9E37_79B9_7F4A_7C15;
@@ -39,9 +38,12 @@ random_lane :: ($T: Type) -> T {
         return cast(T) ((cast(float64) (cast(s64) (next_bits() % 40001) - 20000)) / 16.0);
     } else {
         bits := next_bits();
-        if bits % 8 == 0 bits = (bits >> 8) % 7;  // small values show up, too
+        if bits % 8 == 0 bits = (bits >> 8) % 7; // small values show up, too
+
         result: T;
+
         memcpy(*result, *bits, size_of(T));
+
         return result;
     }
 }
@@ -84,6 +86,7 @@ check_memory :: ($T: Type, $N: int) {
     V :: Vector(T, N);
 
     source: [N + 4] T;
+
     for 0..N + 3 source[it] = random_bytes_lane(T);
 
     from_array := load(V, source, 2);
@@ -99,6 +102,7 @@ check_memory :: ($T: Type, $N: int) {
     for 0..N + 5 sentinel[it] = random_bytes_lane(T);
 
     out := sentinel;
+
     store(from_array, out, 3);
 
     for 0..N + 5 {
@@ -189,10 +193,12 @@ constant_order :: ($N: int, lane: int) -> [N] int {
 // Only the first N / 2 lanes of each are used.
 zip_low_order :: ($N: int) -> [N] int {
     result: [N] int;
+
     for 0..N / 2 - 1 {
         result[2 * it] = it;
         result[2 * it + 1] = N + it;
     }
+
     return result;
 }
 
@@ -216,6 +222,7 @@ check_shape :: ($T: Type, $N: int) {
     V :: Vector(T, N);
     a: V = ---;
     b: V = ---;
+
     for 0..N - 1 {
         a.lanes[it] = random_bytes_lane(T);
         b.lanes[it] = random_bytes_lane(T);
@@ -224,6 +231,7 @@ check_shape :: ($T: Type, $N: int) {
     reversed := reverse(a);
 
     for 0..N - 1 expect(bytes_equal(*reversed.lanes[it], *a.lanes[N - 1 - it]), tprint("reverse: lane % of %", it, N));
+
     expect_same(reverse(reversed), a, "reverse twice");
 
     by_shuffle := shuffle(a, #run reverse_order(N));
@@ -239,6 +247,7 @@ check_shape :: ($T: Type, $N: int) {
     // N rotations by one come back to the start.
     again := a;
     for 1..N again = shuffle(again, #run rotate_order(N, 1));
+
     expect_same(again, a, "rotate by one N times");
 
     broadcast := shuffle(a, #run constant_order(N, N - 1));
@@ -294,6 +303,7 @@ check_masks :: ($T: Type, $N: int) {
 
     a: V = ---;
     b: V = ---;
+
     for 0..N - 1 {
         a.lanes[it] = random_bytes_lane(T);
         b.lanes[it] = random_bytes_lane(T);
@@ -322,6 +332,7 @@ check_masks :: ($T: Type, $N: int) {
 
         for 0..N - 1 {
             set := (bits >> it) & 1 != 0;
+
             expect(m[it] == set, tprint("mask index % of % for %", it, N, bits));
             expect(m.lanes[it] == ifx set then ~cast(Lane) 0 else 0, tprint("mask lane % of % for % is all ones or all zeros", it, N, bits));
 
@@ -406,6 +417,7 @@ check_integer_loops :: ($T: Type, $N: int) {
     for 1..24 {
         a := random_vector(V);
         b := random_vector(V);
+
         // Make the saturating edges likely: some lanes at the extremes.
         for 0..N - 1 {
             if next_bits() % 5 == 0 a.lanes[it] = highest(T);
@@ -458,6 +470,7 @@ check_integer_loops :: ($T: Type, $N: int) {
 
         // The scalar forms apply the scalar to every lane.
         s := b.lanes[0];
+
         expect_same(a + s, a + splat(V, s), "a + scalar");
         expect_same(s + a, a + splat(V, s), "scalar + a");
         expect_same(a - s, a - splat(V, s), "a - scalar");
@@ -476,7 +489,9 @@ check_integer_loops :: ($T: Type, $N: int) {
         // A scalar over a vector: the vector's lanes are 1 to N, which fit every type here.
         counting_up := indices(V) + 1;
         over: V = ---;
+
         for 0..N - 1 over.lanes[it] = small / counting_up.lanes[it];
+
         expect_same(small / counting_up, over, "scalar / a");
 
         // Shifts by every count from 0 to twice the width, which wrap at the width.
@@ -539,7 +554,9 @@ check_float_loops :: ($T: Type, $N: int) {
         a := random_vector(V);
         b := random_vector(V);
         divisor: V = ---;
+
         for 0..N - 1 divisor.lanes[it] = ifx b.lanes[it] == 0 then cast(T) 1 else b.lanes[it];
+
         positive := abs(a);
 
         sum: V = ---;
@@ -580,6 +597,7 @@ check_float_loops :: ($T: Type, $N: int) {
         expect_same(-a, negated, "negate");
         scaled: V = ---;
         over: V = ---;
+
         for 0..N - 1 {
             scaled.lanes[it] = a.lanes[it] / divisor.lanes[0];
             over.lanes[it] = divisor.lanes[0] / divisor.lanes[it];

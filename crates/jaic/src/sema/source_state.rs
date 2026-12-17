@@ -42,6 +42,9 @@ pub struct SourceState {
     /// Lexical provenance of scoped/generated sources, for relative source loads
     /// and the distribution boundary around library-owned internals.
     pub(crate) origins: HashMap<FileId, FileId>,
+    /// The sources jaic wrote itself (`ProgramSource::Generated`), which may import the standard
+    /// library's internal modules.
+    pub(crate) generated: HashSet<FileId>,
     pub(in crate::sema) file_by_path: HashMap<(PathBuf, ModuleId), modules::FileLoadState>,
     /// Whether each source file is the stdlib's, for trap reports (a `#run` can trap often).
     pub(in crate::sema) library_files: RefCell<HashMap<u32, bool>>,
@@ -116,6 +119,7 @@ impl SourceState {
             file_slots: HashMap::default(),
             scope_slots: HashMap::default(),
             origins: HashMap::default(),
+            generated: HashSet::default(),
             file_by_path: HashMap::default(),
             library_files: RefCell::default(),
             string_ranges: RefCell::default(),

@@ -156,6 +156,7 @@ poll_native_menu :: (menu: *Native_Menu) -> u16 {
     // Releases a menu; a no-op on Linux.
     destroy_native_menu :: (menu: *Native_Menu) {}
 
+    // Shows the entry's check mark; a no-op on Linux.
     show_checked :: (menu: *Native_Menu, state: *Item_State) {}
 
     // Linux returns UNSUPPORTED without opening a dialog.

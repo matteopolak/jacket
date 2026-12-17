@@ -227,7 +227,7 @@ fn a_board_skips_the_cases_that_run_a_host_program() {
 }
 
 #[test]
-fn each_unit_test_file_is_type_checked_by_one_part() {
+fn each_root_is_type_checked_whole_by_one_part() {
     let in_file = |name: &str, file: &str| Case {
         file: PathBuf::from(file),
         ..case(name, Kind::Test)
@@ -252,14 +252,10 @@ fn each_unit_test_file_is_type_checked_by_one_part() {
             let in_part = partition(&format!("{how}:{k}/3")).unwrap();
             let kept = keep_part(selected.clone(), Some(&in_part), None);
 
-            checked.extend(checked_files(&selected, &kept));
+            checked.extend(checked_roots(&selected, &kept));
         }
 
-        checked.sort();
-        assert_eq!(
-            checked,
-            [(0, PathBuf::from("/a.jai")), (0, PathBuf::from("/b.jai"))],
-            "{how}"
-        );
+        checked.sort_unstable();
+        assert_eq!(checked, [0], "{how}");
     }
 }

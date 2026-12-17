@@ -79,7 +79,11 @@ refusals :: () {
     defer array_free(bytes);
 
     expect(pbkdf2_hmac(.SHA256, cast([] u8) "password", cast([] u8) "salt", 1, bytes), "[] u8 password and salt");
-    expect(hex_of(bytes) == "120fb6", "[] u8 inputs give the string result");
+    hex := hex_of(bytes);
+
+    defer free(hex);
+
+    expect(hex == "120fb6", "[] u8 inputs give the string result");
 }
 
 main :: () {

@@ -77,4 +77,6 @@ main :: () {
     print("ok\n");
 }
 
+// test.unsupported_modes: ["wasm-interp", "wasm-native"]
+// test.required_capabilities: ["a program built for the host's CPU, which a browser run is not"]
 // test.interpreter_only: true

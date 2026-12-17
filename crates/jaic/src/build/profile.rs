@@ -2,7 +2,7 @@
 //! the warning for a profile that reached no output (`docs/tools/build-profiles.md`).
 //!
 //! jaic applies none of the profile's settings itself. `apply_build_profile`
-//! (`stdlib/Extensions/Build_Settings`) writes them into a `Build_Options`: jaic's settings prelude
+//! (`stdlib/internal/build-settings`) writes them into a `Build_Options`: jaic's settings prelude
 //! for the main file, the `+Plugin` metaprogram and `Default_Metaprogram` for their target, and a
 //! build metaprogram for the workspaces it creates. A workspace received the profile when its
 //! options were set from a workspace that called `apply_build_profile`.

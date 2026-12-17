@@ -311,6 +311,41 @@ main :: () {
     }
 }
 
+/// A build with a `+Plugin` is compiled by a generated metaprogram, which must give the program's
+/// workspace the WASI triple that was asked for, wasm32 or wasm64, so the runtime of that width
+/// is added.
+#[test]
+fn a_plugin_build_gets_the_wasi_runtime_of_its_target() {
+    let dir = TempDir::new("wasm-plugin-runtime");
+
+    std::fs::write(
+        dir.join("main.jai"),
+        "#import \"Basic\";\nmain :: () { print(\"hello %\\n\", size_of(*void)); }\n",
+    )
+    .unwrap();
+
+    for (target, pointer_bytes) in [("wasm32-wasi", 4), ("wasm64-unknown-wasi", 8)] {
+        let module = dir.join(format!("{target}.wasm"));
+        let args = [
+            "main.jai",
+            "-target",
+            target,
+            "-exe",
+            module.to_str().unwrap(),
+            "+Check",
+        ];
+
+        if jaic(&dir, &args).is_none() {
+            return;
+        }
+
+        let output = wasi_run(&module, &[], "");
+
+        assert_eq!(output.status.code(), Some(0), "{}", text(&output.stderr));
+        assert_eq!(text(&output.stdout), format!("hello {pointer_bytes}\n"));
+    }
+}
+
 /// Private runtime hooks keep real cooperative scheduling coverage independent
 /// of the public Thread module's legitimate desktop/Android target guard.
 #[test]

@@ -1144,6 +1144,7 @@ x87_nan_operands :: (a: Quad, b: Quad) -> Quad, Quad #no_context {
 
     a_fraction := a.high & QUAD_FRACTION_HIGH;
     b_fraction := b.high & QUAD_FRACTION_HIGH;
+
     if b_fraction > a_fraction || (b_fraction == a_fraction && b.low > a.low) return b, b;
 
     // The same significand: the positive one.

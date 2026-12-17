@@ -3,7 +3,7 @@
 //! A WASI program cannot create a socket; it can only `sock_accept` on a listener the host
 //! pre-opened and then `sock_recv`, `sock_send` and `sock_shutdown`. The standard library asks for
 //! them by their C names (`accept`, `recv`, `send`, `shutdown`), and the answers here follow what
-//! the WASI runtime (`stdlib/Extensions/Wasi_Runtime/sockets.jai`) makes of those names.
+//! the WASI runtime (`stdlib/internal/wasi-runtime/sockets.jai`) makes of those names.
 
 use std::io::{Read, Write};
 use std::net::{Shutdown, TcpListener, TcpStream, ToSocketAddrs};

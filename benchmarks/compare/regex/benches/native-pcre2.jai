@@ -15,7 +15,9 @@ pcre2_engine :: Engine.{
         text := PATTERNS[pattern];
         return pcre2_compile(cast(s32) pattern, text.data, cast(u64) text.count);
     },
-    free = (re: *void) { pcre2_free(re); },
+    free = (re: *void) {
+        pcre2_free(re);
+    },
     count_all = (re: *void, text: string) -> int {
         return cast(int) pcre2_count_all(re, text.data, cast(u64) text.count);
     },

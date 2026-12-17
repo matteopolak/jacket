@@ -329,6 +329,15 @@ MEMORY_LIMIT_EXIT = 120
 NO_MAIN_EXIT = 3
 
 
+def workspace_flags(mode, windowed, metadata):
+    """`-no_workspace_output` for an interpreted run, which only checks what metaprograms'
+    workspaces produce and writes nothing; a case with `workspace_output` tests the write phases
+    themselves, so its workspaces write (into a folder of their own: `run_case`)."""
+    quiet = mode == "run" and not windowed and not metadata.get("workspace_output")
+
+    return ["-no_workspace_output"] if quiet else []
+
+
 def run_limited(command, cwd, timeout, limit_bytes, jaic=True, environment=None):
     """Runs `command` with jaic's exact allocation limit armed, killing it on timeout. Returns
     (stdout, stderr, code), with code -1 and a one-line verdict as stderr when a limit stopped it.
@@ -846,17 +855,18 @@ def main():
                 return cid, None, out, err, code
         else:
             # A sweep only checks what metaprograms' workspaces produce; it writes nothing.
-            quiet = ["-no_workspace_output"] if mode == "run" and not windowed else []
+            quiet = workspace_flags(mode, windowed, metadata)
             # `run` interprets, `check` only compiles, `build` is jaic's default.
             mode_flag = {"run": ["-interp"], "check": ["-check"], "build": []}[mode]
             if windowed:
                 mode_flag = ["-check"]
-            out, err, code = run_limited(
-                [a.jaic, str(path), *mode_flag, *quiet, *extra],
-                path.parent,
-                a.timeout,
-                limit_bytes,
-            )
+            with tempfile.TemporaryDirectory() as writes:
+                out, err, code = run_limited(
+                    [a.jaic, str(path), *mode_flag, *quiet, *extra],
+                    writes if metadata.get("workspace_output") else path.parent,
+                    a.timeout,
+                    limit_bytes,
+                )
         # `run_after`: the program the build produced is run, and the expectations apply to it.
         if windowed and code == 0:
             return cid, None, out, err, HEADLESS_BUILD

@@ -15,7 +15,9 @@ rust_engine :: Engine.{
         text := PATTERNS[pattern];
         return rust_compile(cast(s32) pattern, text.data, cast(u64) text.count);
     },
-    free = (re: *void) { rust_free(re); },
+    free = (re: *void) {
+        rust_free(re);
+    },
     count_all = (re: *void, text: string) -> int {
         return cast(int) rust_count_all(re, text.data, cast(u64) text.count);
     },

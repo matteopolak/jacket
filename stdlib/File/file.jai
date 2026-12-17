@@ -292,6 +292,7 @@ map_entire_file_start :: (name: string, log_errors := false) -> Map_File_Info, b
 // assert(info.data.count == 0);
 // assert(map_entire_file_end(*info));
 // ```
+// Sources: [@kujukuju/jaiwasmgl, modules/File.jai:83]
 map_entire_file_end :: (info: *Map_File_Info) -> bool {
     #if USE_MAP_FILE {
         released := View.release_view(*info.map_info);

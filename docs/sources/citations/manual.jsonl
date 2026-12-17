@@ -44,6 +44,7 @@
 {"declaration": "Compiler.Message", "key": "onelivesleft/jai-cookbook", "locator": "compiling/make_constructors.jai:24", "tier": "code", "date": "2022-12-07"}
 {"declaration": "Compiler.Message", "key": "onelivesleft/jai-cookbook", "locator": "tools/Locate/Locate.jai:250", "tier": "code", "date": "2022-12-07"}
 {"declaration": "Compiler.set_optimization_level", "key": "kevinw/jai-shooter", "locator": "first.jai:42", "tier": "code", "date": "2020-11-05"}
+{"declaration": "File.map_entire_file_end", "key": "kujukuju/jaiwasmgl", "locator": "modules/File.jai:83", "tier": "code", "date": "2024-09-25"}
 {"declaration": "ImGui.ImGuiContext", "key": "qiekn/mewlife", "locator": "modules/imgui_sgpu/ui.jai:10", "tier": "code", "date": "2026-09-24"}
 {"declaration": "ImGui.TreeNode", "key": "qiekn/mewlife", "locator": "src/draw_imgui.jai:60", "tier": "code", "date": "2026-09-24"}
 {"declaration": "ImGui.TreeNodeEx", "key": "okmatija/prizm", "locator": "source/ui_utils.jai:351", "tier": "code", "date": "2025-09-06"}
@@ -72,6 +73,12 @@
 {"declaration": "Toolchains/iOS.get_ios_target_triple", "key": "constantitus/jai_modules", "locator": "fadec/generate.jai:159", "tier": "code", "date": "2025-12-06"}
 {"declaration": "Toolchains/macOS.get_macos_sdk_path", "key": "focus-editor/focus", "locator": "modules/Objective_C/generate.jai:105", "tier": "code", "date": "2026-11-29"}
 {"declaration": "Toolchains/macOS.get_macos_target_triple", "key": "focus-editor/focus", "locator": "modules/Objective_C/generate.jai:107", "tier": "code", "date": "2026-11-29"}
+{"declaration": "Windows.IUnknown", "key": "kevinw/jai-imgui", "locator": "examples/imgui_impl_d3d11.jai:739", "tier": "code", "date": "2021-12-01"}
+{"declaration": "Windows.IUnknown_AddRef", "key": "creikey/fastcord", "locator": "src/gfx/backend_d3d11_windows.jai:561", "tier": "code", "date": "2026-12-03"}
+{"declaration": "Windows.IUnknown_QueryInterface", "key": "creikey/fastcord", "locator": "src/video/capture_windows.jai:356", "tier": "code", "date": "2026-12-03"}
+{"declaration": "Windows.IUnknown_Release", "key": "creikey/fastcord", "locator": "src/video/capture_windows.jai:27", "tier": "code", "date": "2026-12-03"}
+{"declaration": "Windows.IUnknown_VTable", "key": "kevinw/jai-imgui", "locator": "examples/d3d11_shader.jai:563", "tier": "code", "date": "2021-12-01"}
+{"declaration": "Windows.operator==", "key": "creikey/fastcord", "locator": "src/platform/platform_windows.jai:1222", "tier": "code", "date": "2026-12-03"}
 {"declaration": "Windows_Utf8.wide_to_utf8_new", "key": "luisthiamnye/butterytaskbar2", "locator": "main.jai:242", "tier": "code", "date": "2026-10-26"}
 {"declaration": "Windows_Utf8.wide_to_utf8_new", "key": "onelivesleft/magispell", "locator": "modules/Windows_Spell_Checker/module.jai:53", "tier": "code", "date": "2025-11-07"}
 {"declaration": "dxc_compiler.DXC_Compile", "key": "fda0/treasure", "locator": "src/baker/baker_main.jai:140", "tier": "code", "date": "2026-01-13"}
