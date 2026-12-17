@@ -317,7 +317,8 @@ impl Config {
     /// The level of the compiler's warning `code` in the file at `path`: set by its name or by
     /// `compiler` for any, in the same places and order as a rule's level.
     pub fn compiler_level(&self, code: Code, path: &Path) -> Level {
-        let info = jaic::lints::resolve(code.name()).expect("every compiler warning is registered");
+        let info = jaic::lints::resolve(code.name())
+            .unwrap_or_else(|| panic!("`{}` is not a registered compiler warning", code.name()));
 
         self.levels.level(info, Some(path))
     }

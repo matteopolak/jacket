@@ -1,0 +1,280 @@
+//! Replacing the part of a kept compile that an edit lies in.
+use std::path::{Path, PathBuf};
+
+use jaic::source::{FileId, Span};
+
+use super::body_edit::{BodyEdit, DeclarationEdit, body_edit, declaration_edit};
+use super::inputs::Inputs;
+use super::{Cache, CompileKind, CompileRecord};
+use crate::semantic::{Analysis, Buffers};
+
+impl Cache {
+    /// Keeps `parse`, made ahead of the text with `key`, for a body of it to be replaced from.
+    pub(crate) fn offer_edit_parse(&mut self, key: (u64, usize), parse: jaic::ide::EditParse) {
+        const KEPT: usize = 4;
+
+        self.edit_parses.retain(|(kept, _)| *kept != key);
+        self.edit_parses.push((key, parse));
+
+        if self.edit_parses.len() > KEPT {
+            self.edit_parses.remove(0);
+        }
+    }
+
+    /// The parse made ahead of `text`, once.
+    fn take_edit_parse(&mut self, text: &str) -> Option<jaic::ide::EditParse> {
+        if self.edit_parses.is_empty() {
+            return None;
+        }
+
+        let key = crate::semantic::text_key(text);
+        let at = self.edit_parses.iter().position(|(kept, _)| *kept == key)?;
+
+        Some(self.edit_parses.remove(at).1)
+    }
+
+    /// Make a kept compile of `root` answer for `inputs` by replacing the one procedure body
+    /// they edited, and where it is now: the newest whose text differs from `inputs` in one
+    /// body that `Compiler::ide_replace_body` takes (a newer compile of a completion's trial
+    /// text may differ outside any body). Otherwise `None` and nothing is changed.
+    pub(super) fn replace_body(
+        &mut self,
+        root: &Path,
+        dirs: &[PathBuf],
+        given: &Buffers,
+        inputs: &Inputs,
+    ) -> Option<usize> {
+        let (
+            at,
+            BodyEdit {
+                id,
+                block,
+                block_now,
+                growth,
+                new_text,
+                mut edits,
+            },
+        ) = (0..self.entries.len()).rev().find_map(|at| {
+            let a = &self.entries[at];
+            let kept = a.os.is_none()
+                && a.root == root
+                && a.dirs == dirs
+                && a.usable
+                // Stopped before it was done: facts are missing that an edit might need.
+                && (!a.errors.is_empty() || a.complete);
+
+            Some((at, kept.then(|| body_edit(a, inputs)).flatten()?))
+        })?;
+        let ahead = self.take_edit_parse(&new_text);
+        let entry = &mut self.entries[at];
+        let segment = FileId(entry.compiler.src.sources.len() as u32);
+        // Cut off half way, the body would stay half checked in a compile that is kept.
+        let replaced = match jaic::interrupt::shielded(|| {
+            entry
+                .compiler
+                .ide_replace_body_with(id, &new_text, block_now.0..block_now.1, ahead)
+        }) {
+            Ok(replaced) => replaced,
+            // The compile took in part of the new body: it answers for neither text.
+            Err(refused) => {
+                if refused.changed_compile() {
+                    self.entries.remove(at);
+                }
+
+                return None;
+            }
+        };
+
+        edits.map.replace(block_now, growth, segment);
+        edits.text = new_text;
+        entry.edits = Some(edits);
+        settle_replaced(entry, block, &[], replaced.errors, &replaced.taken_back);
+
+        entry.enriched = None;
+        entry.lints.clear();
+        entry.complete = entry.errors.is_empty();
+        entry.key = inputs.key;
+        entry.files = inputs.files.clone();
+        entry.quick = Some((inputs.quick, given.clone()));
+        let record = CompileRecord {
+            root: root.to_path_buf(),
+            kind: CompileKind::Body,
+            files: block_path(&entry.compiler, block.file)
+                .into_iter()
+                .collect(),
+            seconds: 0.0,
+        };
+
+        self.log.push(record);
+        Some(at)
+    }
+
+    /// Make a kept compile of `root` answer for `inputs` by replacing the one top-level
+    /// declaration they edited (`Compiler::ide_replace_declaration`), checking again the bodies
+    /// that looked up its name. The newest kept compile whose text differs from `inputs` in one
+    /// declaration. Otherwise `None` and nothing is changed.
+    pub(super) fn replace_declaration(
+        &mut self,
+        root: &Path,
+        dirs: &[PathBuf],
+        given: &Buffers,
+        inputs: &Inputs,
+    ) -> Option<usize> {
+        let (
+            at,
+            DeclarationEdit {
+                span,
+                block_now,
+                growth,
+                new_text,
+                mut edits,
+            },
+        ) = (0..self.entries.len()).rev().find_map(|at| {
+            let a = &self.entries[at];
+            let kept = a.os.is_none()
+                && a.root == root
+                && a.dirs == dirs
+                && a.usable
+                && (!a.errors.is_empty() || a.complete);
+
+            Some((at, kept.then(|| declaration_edit(a, inputs)).flatten()?))
+        })?;
+        let entry = &mut self.entries[at];
+        let segment = FileId(entry.compiler.src.sources.len() as u32);
+        let replaced = jaic::interrupt::shielded(|| {
+            entry
+                .compiler
+                .ide_replace_declaration(span, &new_text, block_now.0..block_now.1)
+        });
+
+        let replaced = match replaced {
+            Ok(replaced) => replaced,
+            // A refused edit changes nothing, unless the compile took in part of it: then it
+            // answers for neither text.
+            Err(refused) => {
+                if refused.changed_compile() {
+                    self.entries.remove(at);
+                }
+
+                return None;
+            }
+        };
+
+        edits.map.replace(block_now, growth, segment);
+        edits.text = new_text;
+        entry.edits = Some(edits);
+        settle_replaced(
+            entry,
+            span,
+            &replaced.spans,
+            replaced.errors,
+            &replaced.taken_back,
+        );
+        entry.enriched = None;
+        entry.lints.clear();
+        entry.complete = entry.errors.is_empty();
+        entry.key = inputs.key;
+        entry.files = inputs.files.clone();
+        entry.quick = Some((inputs.quick, given.clone()));
+        self.log.push(CompileRecord {
+            root: root.to_path_buf(),
+            kind: CompileKind::Declaration,
+            files: block_path(&entry.compiler, span.file).into_iter().collect(),
+            seconds: 0.0,
+        });
+        Some(at)
+    }
+}
+
+/// Takes the errors of the replaced part of a kept compile out of it and puts the new ones in.
+fn settle_replaced(
+    entry: &mut Analysis,
+    block: jaic::source::Span,
+    also: &[jaic::source::Span],
+    errors: Vec<jaic::diagnostics::Diagnostic>,
+    taken_back: &[jaic::diagnostics::Diagnostic],
+) {
+    // The old part's errors go, wherever they lie: one it made in a library's compile-time
+    // code stays with that code otherwise.
+    entry.errors.retain(|e| {
+        let in_block =
+            e.span.file == block.file && block.start <= e.span.start && e.span.end <= block.end;
+        let taken_back = taken_back
+            .iter()
+            .any(|old| old.span == e.span && old.message == e.message);
+
+        let in_also = also
+            .iter()
+            .any(|a| e.span.file == a.file && a.start <= e.span.start && e.span.end <= a.end);
+
+        !(in_block || taken_back || in_also)
+    });
+
+    // A part that fails because of a declaration elsewhere (a constant it uses that does not
+    // resolve) returns that declaration's error too, which the entry already holds: a check
+    // of the program reports it once.
+    for error in errors {
+        let known = entry
+            .errors
+            .iter()
+            .any(|e| e.span == error.span && e.message == error.message);
+
+        if !known {
+            entry.errors.push(error);
+        }
+    }
+}
+
+/// Make an analysis whose bodies were replaced (see `Cache::replace_body`) read as a fresh
+/// compile of the text now: the compile's spans of the edited file move to the text
+/// (`Compiler::ide_rebase_file`). Queries read an edited analysis through `Analysis::at` and
+/// `Analysis::doc_span` and need none of this; the lints do, since they read the file's tree
+/// and text whole, so it is done before them. `false` when the compile cannot be moved, and
+/// the caller drops it.
+pub(in crate::semantic) fn settle(analysis: &mut Analysis) -> bool {
+    let Some(edits) = analysis.edits.take() else {
+        return true;
+    };
+    let to_doc = |file, offset| edits.to_doc(file, offset);
+
+    if analysis
+        .compiler
+        .ide_rebase_file(edits.file, edits.text.clone(), &to_doc)
+        .is_err()
+    {
+        return false;
+    }
+
+    // The errors kept beside the compile: a span of the file or of a body's segment moves.
+    for error in &mut analysis.errors {
+        error.spans_mut(&mut |span| {
+            if let (Some(start), Some(end)) =
+                (to_doc(span.file, span.start), to_doc(span.file, span.end))
+            {
+                *span = Span {
+                    file: edits.file,
+                    start,
+                    end,
+                };
+            }
+        });
+    }
+
+    analysis.enriched = None;
+    analysis.lints.clear();
+    // Only the summaries the replaced bodies and moved spans touch are solved again.
+    analysis.summaries.moved(edits.file);
+    analysis.found.borrow_mut().clear();
+    true
+}
+
+/// The path of the file `id` of `compiler`, when it is one on disk.
+fn block_path(compiler: &jaic::sema::Compiler, id: FileId) -> Option<PathBuf> {
+    compiler
+        .src
+        .sources
+        .get(id)
+        .path
+        .as_file()
+        .map(Path::to_path_buf)
+}

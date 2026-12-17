@@ -93,6 +93,14 @@ impl DocMap {
         Some(offset.wrapping_add_signed(run.shift))
     }
 
+    /// Where in the document the block held by `segment` starts.
+    pub(crate) fn segment_start(&self, segment: FileId) -> Option<usize> {
+        self.runs
+            .iter()
+            .find(|r| r.segment == segment)
+            .map(|r| r.doc.0)
+    }
+
     /// Where a document offset is in the compile. An offset on a block's boundary is in the
     /// block, since a cursor at its brace asks about the body being edited.
     pub(crate) fn to_compile(&self, doc: usize) -> Place {

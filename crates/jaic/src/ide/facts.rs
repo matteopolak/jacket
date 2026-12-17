@@ -131,6 +131,9 @@ pub struct IdeFacts {
     /// The names each procedure body looked up, and the scope it looked from: what a new or
     /// removed declaration of the name can change the check of (`Compiler::ide_bodies_looking_up`).
     pub(crate) lookups: OwnedSet<(ScopeId, Sym)>,
+    /// The procedures of declarations an edit took out: they stay in the compiler's tables, and
+    /// a rebase moves what they hold only as it moves what a replaced body made.
+    pub(crate) gone: crate::fxhash::HashSet<ProcId>,
     pub(crate) polymorph_summaries: Option<Vec<super::IdePolymorph>>,
     /// Procedures whose body expanded a macro that returns from its caller.
     pub(crate) macro_returners: OwnedSet<ProcId>,
@@ -887,6 +890,33 @@ impl IdeFacts {
     }
 
     /// Takes back everything `owner` recorded, so it can be checked again.
+    /// Drops the facts of the text at `span`, whichever owner recorded them: what the check of a
+    /// declaration an edit replaces left under the owners that no longer exist as such (the
+    /// audit, the top level).
+    pub(crate) fn forget_within(&mut self, span: Span) {
+        fn drop_in<T: Located>(log: &mut OwnedLog<T>, span: Span) {
+            let at: Vec<usize> = log
+                .in_files(|f| f == span.file)
+                .filter(|(_, item)| {
+                    item.location()
+                        .is_some_and(|l| span.start <= l.start && l.end <= span.end)
+                })
+                .map(|(i, _)| i)
+                .collect();
+
+            for i in at.into_iter().rev() {
+                log.remove(i);
+            }
+        }
+
+        drop_in(&mut self.refs, span);
+        drop_in(&mut self.scopes, span);
+        drop_in(&mut self.calls, span);
+        drop_in(&mut self.interpolation_notes, span);
+        drop_in(&mut self.note_reader_notes, span);
+        self.visible_calls.take();
+    }
+
     pub fn retract(&mut self, owner: Owner) {
         self.exprs.retract(owner);
         self.casts.retract(owner);

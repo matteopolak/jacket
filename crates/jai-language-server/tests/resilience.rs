@@ -205,7 +205,14 @@ fn complete(s: &mut JsonSession, uri: &str, line: u32, character: u32) -> Vec<Va
             },
         }),
     );
-    out[0]["result"]["items"].as_array().unwrap().clone()
+
+    // The answer, which log lines of the server may come before.
+    out.iter()
+        .find(|m| m["id"] == 9 && m.get("method").is_none())
+        .expect("an answer")["result"]["items"]
+        .as_array()
+        .unwrap()
+        .clone()
 }
 
 #[test]

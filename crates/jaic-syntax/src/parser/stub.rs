@@ -78,17 +78,25 @@ pub fn stub_shape(statement: &Stmt, text: &str) -> Option<StubShape> {
     {
         parts
     } else {
-        // A procedure whose header is read now and whose body is not.
+        // A procedure whose header is read now and whose body is not, or a struct or union
+        // with no parameters.
         let value = decl.value.get_parsed()?;
-        let ExprKind::Proc(lit) = &value.kind else {
-            return None;
-        };
 
-        if lit.header.flags.program_export.is_some()
-            || !lit.body_pending()
-            || value.parens.is_some()
-        {
-            return None;
+        match &value.kind {
+            ExprKind::Proc(lit) => {
+                if lit.header.flags.program_export.is_some()
+                    || !lit.body_pending()
+                    || value.parens.is_some()
+                {
+                    return None;
+                }
+            }
+            ExprKind::Struct(lit) => {
+                if !lit.params.is_empty() || value.parens.is_some() {
+                    return None;
+                }
+            }
+            _ => return None,
         }
 
         // The value's first token may come before its expression's span (`inline`, `#no_inline`).

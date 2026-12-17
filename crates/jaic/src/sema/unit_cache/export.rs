@@ -15,6 +15,7 @@ use super::records::{
     StatementRecord, SymReloc, SymTarget, SymValue, TemplateKind, TemplateShape, UnitRecords,
     UnitRef,
 };
+use super::{UnitCache, UnitUses};
 use crate::diagnostics::{Diagnostic, Severity};
 use crate::fxhash::HashMap;
 use crate::intern::Sym;
@@ -97,6 +98,124 @@ pub fn export_unit_with(
 
     compiler.settle_parsed().map_err(ExportError::Unit)?;
     compiler.export_records(module)
+}
+
+/// The units a compile declared from source that the cache lacks, and what makes their records:
+/// work that needs nothing of the compile, so it can run on another thread once the compile has
+/// answered.
+pub struct UnitFill {
+    cache: std::sync::Arc<UnitCache>,
+    epoch: u64,
+    options: Options,
+    fs: SharedFs,
+    units: Vec<(String, LoadedUnit)>,
+}
+
+impl UnitFill {
+    /// Whether there is nothing to make.
+    pub fn is_empty(&self) -> bool {
+        self.units.is_empty()
+    }
+
+    /// Makes each unit's records in a compile of its own and puts them in the cache. Returns
+    /// what was made (`built`, `refused`).
+    pub fn run(self) -> UnitUses {
+        let mut uses = UnitUses::default();
+
+        for (at, (entry, params)) in self.units {
+            // Another fill may have made it since.
+            if self.cache.knows(&at, self.epoch) {
+                continue;
+            }
+
+            match export_unit_with(self.options.clone(), self.fs.clone(), &entry, params) {
+                Ok(records) => {
+                    self.cache
+                        .put(&at, self.epoch, std::sync::Arc::new(records));
+                    uses.built += 1;
+                }
+                Err(
+                    ExportError::Rerun {
+                        ..
+                    }
+                    | ExportError::Unserializable {
+                        ..
+                    },
+                ) => {
+                    self.cache.refuse(&at, self.epoch);
+                    uses.refused += 1;
+                }
+                Err(_) => {}
+            }
+        }
+
+        uses
+    }
+}
+
+impl Compiler {
+    /// The library units this compile declared from source that the
+    /// [`UnitCache`] does not hold yet, as work to do for the compiles that follow. Reads go
+    /// through the file system's untracked view, so they are not counted among what this
+    /// compile read. The compile itself is not touched: its answers do not wait for the work.
+    pub fn unit_cache_fill(&mut self) -> UnitFill {
+        let cache = self.options.unit_cache.clone();
+        // A file system with no named state serves nothing from the cache, but can still fill it
+        // (`-cache_stats`).
+        let epoch = self.src.fs.stdlib_epoch().unwrap_or(0);
+        let mut options = self.options.clone();
+
+        options.unit_cache = None;
+        options.unit_store = None;
+
+        let mut fill = UnitFill {
+            cache: cache.clone().unwrap_or_default(),
+            epoch,
+            options,
+            fs: self
+                .src
+                .fs
+                .untracked()
+                .unwrap_or_else(|| self.src.fs.clone()),
+            units: Vec::new(),
+        };
+
+        let Some(cache) = cache else {
+            return fill;
+        };
+        let units: Vec<LoadedUnit> = self
+            .ns
+            .modules
+            .iter()
+            .filter_map(|m| Some((m.path.clone()?, m.params.clone())))
+            .collect();
+
+        for (entry, params) in units {
+            let Some(key) = param_key(&params) else {
+                continue;
+            };
+
+            if self.library_platform(&entry).is_none() {
+                continue;
+            }
+
+            let at = self.unit_cache_key(&self.unit_path(&entry), &key);
+
+            if !cache.knows(&at, epoch) {
+                fill.units.push((at, (entry, params)));
+            }
+        }
+
+        fill
+    }
+
+    /// [`Self::unit_cache_fill`] done now, on this thread.
+    pub fn fill_unit_cache(&mut self) {
+        let uses = self.unit_cache_fill().run();
+
+        self.unit_uses.built += uses.built;
+        self.unit_uses.refused += uses.refused;
+    }
 }
 
 /// A unit a compile loaded: its entry file and the parameters it was loaded with.

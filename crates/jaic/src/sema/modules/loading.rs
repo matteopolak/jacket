@@ -340,7 +340,7 @@ impl Compiler {
         });
         self.ns.module_cache.insert(key, id);
         let loaded = crate::memory_limit::track_units(|| match stored {
-            Some(records) => self.import_files(id, Arc::new(records), entry),
+            Some(records) => self.import_files(id, records, entry),
             None => self.load_file(entry, id, span),
         });
 

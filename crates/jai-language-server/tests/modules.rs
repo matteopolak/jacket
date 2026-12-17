@@ -40,7 +40,14 @@ fn qualified_constants_globals_and_primitive_aliases_keep_declaration_targets() 
 
 /// The type-checker errors of `file` when the workspace folder is `folder`.
 fn errors(folder: &Path, file: &str) -> Vec<String> {
+    errors_trusting(folder, file, true)
+}
+
+/// [`errors`] for a workspace that may or may not run its metaprograms.
+fn errors_trusting(folder: &Path, file: &str, trusted: bool) -> Vec<String> {
     let mut s = Session::with_environment(Limits::default(), modules_environment(None));
+
+    s.set_trusted(trusted);
 
     s.set_workspace_folders(vec![folder.to_path_buf()]);
     let path = folder.join(file);
@@ -109,7 +116,7 @@ fn jacket_toml_import_path_is_searched() {
 }
 
 #[test]
-fn import_path_added_by_a_build_metaprogram_is_searched() {
+fn import_path_written_in_a_build_metaprogram_is_searched_when_it_is_not_run() {
     let meta = "#run {\n    options := get_build_options();\n    import_path: [..] string;\n    \
                 array_add(*import_path, \"third_party\");\n    array_add(*import_path, ..options.import_path);\n    \
                 options.import_path = import_path;\n}\n";
@@ -122,7 +129,10 @@ fn import_path_added_by_a_build_metaprogram_is_searched() {
         ],
     );
 
-    assert_eq!(errors(&dir, "src/main.jai"), Vec::<String>::new());
+    assert_eq!(
+        errors_trusting(&dir, "src/main.jai", false),
+        Vec::<String>::new()
+    );
 }
 
 #[test]

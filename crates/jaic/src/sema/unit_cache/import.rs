@@ -37,21 +37,98 @@ impl Compiler {
         Ok(module)
     }
 
-    /// The records of the unit whose entry file is `entry` in the store `-dev_unit_store` names,
-    /// if there are any and they are the bytes of a unit of that name.
+    /// The records of the unit whose entry file is `entry`: from the store `-dev_unit_store`
+    /// names, if there are any and they are the bytes of a unit of that name, or else from the
+    /// process's [`UnitCache`](super::UnitCache) when the library is in the state it was made in.
     pub(in crate::sema) fn stored_unit(
-        &self,
+        &mut self,
         entry: &Path,
         params: &[(Sym, Value, TypeId)],
-    ) -> Option<UnitRecords> {
-        let store = self.options.unit_store.as_deref()?;
+    ) -> Option<Arc<UnitRecords>> {
+        if self.options.unit_store.is_none() && self.options.unit_cache.is_none() {
+            return None;
+        }
+
         let unit = self.unit_path(entry);
         let key = super::export::param_key(params)?;
-        let bytes = self.src.fs.read(&super::store_file(store, &unit, &key))?;
-        let records = super::codec::decode(&bytes)?;
 
-        (records.unit.path == unit && records.unit.params == key && !records.files.is_empty())
-            .then_some(records)
+        if let Some(store) = self.options.unit_store.as_deref() {
+            let bytes = self.src.fs.read(&super::store_file(store, &unit, &key))?;
+            let records = super::codec::decode(&bytes)?;
+
+            return (records.unit.path == unit
+                && records.unit.params == key
+                && !records.files.is_empty())
+            .then(|| Arc::new(records));
+        }
+
+        let cache = self.options.unit_cache.clone()?;
+        let epoch = self.src.fs.stdlib_epoch()?;
+
+        self.library_platform(entry)?;
+
+        let found = cache.get(&self.unit_cache_key(&unit, &key), epoch);
+
+        match found {
+            super::Lookup::Records(records) => {
+                self.unit_uses.hit += 1;
+                self.note_unit_files_read(&records, entry);
+                Some(records)
+            }
+            super::Lookup::Refused => {
+                self.unit_uses.refused += 1;
+                None
+            }
+            super::Lookup::Missing => {
+                self.unit_uses.miss += 1;
+                None
+            }
+        }
+    }
+
+    /// What a unit's records were made under: the target and the options the export compile
+    /// read, and the folders `#import` searches.
+    pub(in crate::sema) fn unit_cache_key(
+        &self,
+        unit: &str,
+        params: &[(String, super::records::SymValue)],
+    ) -> String {
+        let o = &self.options;
+
+        format!(
+            "{unit}\0{params:?}\0{:?} {:?} {:?} {:?} {:?} {:?} {:?} {:?} {:?} {:?}",
+            (o.os, o.cpu, o.host),
+            o.layout,
+            (o.long_double, o.own_long_double, o.msvc),
+            (o.import_paths.as_slice(), &o.preload, &o.preload_stdlib),
+            (
+                o.runtime_support,
+                o.runtime_entry_point,
+                o.runtime_initialization
+            ),
+            (
+                o.temporary_storage_size,
+                o.backtrace_on_crash,
+                o.stack_trace
+            ),
+            (o.array_bounds_check, o.null_pointer_check),
+            (o.arithmetic_overflow_check, o.cast_bounds_check),
+            (o.debug_info, o.dead_code, &o.entry_point),
+            (o.defer_library_bodies, o.keep_expression_types),
+        )
+    }
+
+    /// A compile that declared a unit from memory did not read its files, so the file system is
+    /// asked about each: a file system that follows what was read (an editor's) then knows the
+    /// compile depends on them.
+    fn note_unit_files_read(&mut self, records: &UnitRecords, entry: &Path) {
+        let dir = self.src.canon(entry.parent().unwrap_or(Path::new("")));
+
+        for file in &records.files {
+            let path = self.src.canon(&dir.join(&file.path));
+
+            self.src.fs.stamp(&path);
+        }
     }
 
     /// Declares the files of `records` into `module`: the entry file, then the files it loads

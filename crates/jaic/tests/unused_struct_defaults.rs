@@ -31,3 +31,25 @@ fn an_unused_struct_with_good_defaults_compiles() {
 fn a_polymorphic_struct_is_checked_per_instance() {
     check("Box :: struct (T: Type) { n: T = \"text\"; }\nmain :: () {}\n").unwrap();
 }
+
+/// A module the program imports is checked as far as the program uses it, like its procedures:
+/// the struct of it that nothing names is not laid out, so a default in it that is wrong is the
+/// module's own to find (`dead_code_elimination`'s default leaves unreferenced declarations of
+/// imported modules alone).
+#[test]
+fn an_imported_modules_unused_struct_is_not_laid_out() {
+    let result = compile_virtual(
+        &[
+            ("/main.jai", "#import \"Lib\";\nmain :: () {}\n"),
+            (
+                "/modules/Lib/module.jai",
+                "Unused :: struct { n: s64 = \"text\"; }\n",
+            ),
+        ],
+        "/main.jai",
+        |options| options.import_paths = vec!["/modules".into()],
+    )
+    .1;
+
+    assert!(result.is_ok(), "{:?}", result.err().map(|d| d.message));
+}

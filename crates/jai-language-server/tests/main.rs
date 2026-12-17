@@ -52,6 +52,8 @@ mod completion_receivers;
 mod completion_struct_literal;
 #[path = "compound_assignment.rs"]
 mod compound_assignment;
+#[path = "declaration_edit_in_place.rs"]
+mod declaration_edit_in_place;
 #[path = "declaration_implementation.rs"]
 mod declaration_implementation;
 #[path = "decorations_on_workers.rs"]
