@@ -75,7 +75,7 @@ set :: (handle: *void) -> (success: bool, message: string) {
 #import "Basic";
 
 #if OS == .WINDOWS {
-    Windows_Api :: #import "internal/bindings/windows-api";
+    Windows_Api :: #import "internal/bindings/windows-api/user";
 } else #if OS == .MACOS {
     appkit :: #system_library "AppKit"; @native(external)
     objc :: #system_library "objc"; @native(external)

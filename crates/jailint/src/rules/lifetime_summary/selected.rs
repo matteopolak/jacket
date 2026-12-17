@@ -10,7 +10,10 @@ pub(super) fn retain(
     compiler: &jaic::sema::Compiler,
     valid: &mut HashMap<ProcId, &LifetimeBody>,
     files: &HashSet<FileId>,
-) -> Option<HashSet<ProcId>> {
+) -> Option<(
+    HashSet<ProcId>,
+    crate::rules::lifetime_targets::globals::Globals,
+)> {
     if files.is_empty() {
         return None;
     }
@@ -60,5 +63,5 @@ pub(super) fn retain(
     }
 
     valid.retain(|p, _| needed.contains(p));
-    Some(needed)
+    Some((needed, globals.restricted(valid)))
 }

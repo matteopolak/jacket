@@ -57,6 +57,10 @@ pub struct ProcState {
     pub(in crate::sema) missed_names: Vec<Sym>,
     /// Procedures that need their bodies lowered.
     pub body_queue: Vec<ProcId>,
+    /// What the bodies being lowered do, innermost last (`unit_cache::EffectLog`).
+    pub(in crate::sema) effects: Vec<super::unit_cache::EffectLog>,
+    /// What each unit of the library is stored under, once its module has loaded.
+    pub(in crate::sema) unit_keys: HashMap<super::ModuleId, Option<std::sync::Arc<str>>>,
     /// Queued bodies whose last lenient attempt failed at `parked_epoch`: skipped as a group by
     /// `drain_bodies_lenient` until the epoch moves, instead of being looked at on every call.
     pub(crate) parked_bodies: Vec<ProcId>,

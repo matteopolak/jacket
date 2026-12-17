@@ -277,6 +277,9 @@ pub(crate) struct Analysis {
     /// Why it did not: the compiler's first error, then the independent errors the editor
     /// check of the other declarations and bodies found.
     errors: Vec<jaic::diagnostics::Diagnostic>,
+    /// The errors of `errors` that the last replacement of each body put there, by the body: the
+    /// next replacement of it takes them back, as the facts no longer hold them.
+    handed: BTreeMap<jaic::sema::ProcId, Vec<jaic::diagnostics::Diagnostic>>,
     /// Lints found so far, by file.
     lints: BTreeMap<FileId, Vec<jailint::Lint>>,
     /// The syntax diagnostics of the closed workspace files it read (see `Cache::set_syntax`).

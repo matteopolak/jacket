@@ -1,10 +1,10 @@
 //! How a client reaches the debugger: a loopback socket (with a one-time token) or this
 //! process's standard input and output.
-use std::io::{self, BufReader, Read};
+use std::io::{self, BufReader};
 use std::net::{Ipv4Addr, TcpListener};
 use std::sync::Arc;
 
-use jaic::debugger::{Event, Hub, Stream};
+use jaic::debugger::{Event, Hub};
 
 use crate::server::Server;
 
@@ -182,27 +182,30 @@ pub fn start(mode: Mode, hub: Arc<Hub>) -> io::Result<Session> {
     }
 }
 
-/// Forward what `source` yields to the client as output of `stream`.
-fn forward(mut source: impl Read, stream: Stream, hub: &Hub) {
-    let mut buffer = [0u8; 8192];
-
-    while let Ok(n) = source.read(&mut buffer) {
-        if n == 0 {
-            break;
-        }
-
-        hub.emit(Event::Console {
-            stream,
-            text: String::from_utf8_lossy(&buffer[..n]).into_owned(),
-        });
-    }
-}
-
 #[cfg(unix)]
 mod stdio {
     use std::fs::File;
+    use std::io::Read;
 
-    use super::{Arc, Hub, Stream, forward, io};
+    use jaic::debugger::{Event, Stream};
+
+    use super::{Arc, Hub, io};
+
+    /// Forward what `source` yields to the client as output of `stream`.
+    fn forward(mut source: impl Read, stream: Stream, hub: &Hub) {
+        let mut buffer = [0u8; 8192];
+
+        while let Ok(n) = source.read(&mut buffer) {
+            if n == 0 {
+                break;
+            }
+
+            hub.emit(Event::Console {
+                stream,
+                text: String::from_utf8_lossy(&buffer[..n]).into_owned(),
+            });
+        }
+    }
 
     /// Move the protocol to private copies of descriptors 0 and 1, and point descriptors 1 and 2
     /// at pipes whose contents become `output` events, so nothing the compiler or a program

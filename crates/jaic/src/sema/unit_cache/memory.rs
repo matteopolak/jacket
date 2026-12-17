@@ -48,6 +48,20 @@ pub struct UnitUses {
     pub built: u32,
     /// Units that cannot be kept.
     pub refused: u32,
+    /// Bodies taken from memory instead of checked.
+    pub body_hit: u32,
+    /// Bodies of units that were checked, with none held for them.
+    pub body_miss: u32,
+    /// Bodies kept for the compiles that follow.
+    pub body_built: u32,
+    /// Compile-time runs answered from memory instead of run.
+    pub run_hit: u32,
+    /// Compile-time runs that were run with no answer held for them.
+    pub run_miss: u32,
+    /// Answers kept for the compiles that follow.
+    pub run_built: u32,
+    /// `#modify` blocks answered from memory instead of run.
+    pub modify_hit: u32,
 }
 
 impl std::fmt::Display for UnitUses {
@@ -59,6 +73,15 @@ impl std::fmt::Display for UnitUses {
         )
     }
 }
+
+/// The library state a body was kept in, and the body, or `None` when it cannot be kept.
+type KeptBody = (u64, Option<Arc<super::StoredBody>>);
+
+/// What a compile-time run gave, or `None` for a run that cannot be answered from memory.
+/// What a `#modify` block gave, or `None` for one that cannot be answered from memory.
+type KeptModify = (u64, Option<Arc<super::StoredModify>>);
+
+type KeptRun = (u64, Option<Arc<Vec<super::StoredValue>>>);
 
 struct Entry {
     /// The state of the library the records were made in.
@@ -79,6 +102,9 @@ struct Held {
 /// Units kept in memory, bounded in bytes. Shared between threads.
 pub struct UnitCache {
     held: Mutex<Held>,
+    bodies: Mutex<crate::fxhash::HashMap<String, KeptBody>>,
+    runs: Mutex<crate::fxhash::HashMap<String, KeptRun>>,
+    modifies: Mutex<crate::fxhash::HashMap<String, KeptModify>>,
     limit: usize,
     hits: AtomicU64,
     misses: AtomicU64,
@@ -105,6 +131,9 @@ impl UnitCache {
     pub fn new(limit: usize) -> Self {
         Self {
             held: Mutex::new(Held::default()),
+            bodies: Mutex::default(),
+            runs: Mutex::default(),
+            modifies: Mutex::default(),
             limit,
             hits: AtomicU64::new(0),
             misses: AtomicU64::new(0),
@@ -221,8 +250,95 @@ impl UnitCache {
         }
     }
 
+    /// What is kept under `key` in the library state `epoch`: `None` when nothing is, `Some(None)`
+    /// when the body cannot be kept.
+    pub fn body(&self, key: &str, epoch: u64) -> Option<Option<Arc<super::StoredBody>>> {
+        let held = self
+            .bodies
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+
+        held.get(key)
+            .filter(|(at, _)| *at == epoch)
+            .map(|(_, body)| body.clone())
+    }
+
+    /// Keeps `body` under `key` in the library state `epoch`; `None` notes that it cannot be
+    /// kept, so it is not tried again.
+    pub fn put_body(&self, key: String, epoch: u64, body: Option<Arc<super::StoredBody>>) {
+        self.bodies
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .insert(key, (epoch, body));
+    }
+
+    /// What is kept for the run under `key` in the library state `epoch`: `None` when nothing is,
+    /// `Some(None)` when the run cannot be answered from memory.
+    pub fn run(&self, key: &str, epoch: u64) -> Option<Option<Arc<Vec<super::StoredValue>>>> {
+        self.runs
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .get(key)
+            .filter(|(at, _)| *at == epoch)
+            .map(|(_, values)| values.clone())
+    }
+
+    /// Keeps what a run gave under `key`; `None` notes that it cannot be answered from memory.
+    pub fn put_run(&self, key: String, epoch: u64, values: Option<Arc<Vec<super::StoredValue>>>) {
+        self.runs
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .insert(key, (epoch, values));
+    }
+
+    /// What is kept for the `#modify` block under `key` in the library state `epoch`.
+    pub fn modify(&self, key: &str, epoch: u64) -> Option<Option<Arc<super::StoredModify>>> {
+        self.modifies
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .get(key)
+            .filter(|(at, _)| *at == epoch)
+            .map(|(_, answer)| answer.clone())
+    }
+
+    /// Keeps what a `#modify` block gave under `key`; `None` notes that it cannot be kept.
+    pub fn put_modify(&self, key: String, epoch: u64, answer: Option<Arc<super::StoredModify>>) {
+        self.modifies
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .insert(key, (epoch, answer));
+    }
+
+    /// Drops the bodies held and keeps the units, to measure what the bodies save.
+    pub fn forget_bodies(&self) {
+        self.modifies
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clear();
+        self.runs
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clear();
+        self.bodies
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clear();
+    }
+
     /// Drops everything held (the library's folders may all be different).
     pub fn clear(&self) {
+        self.modifies
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clear();
+        self.runs
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clear();
+        self.bodies
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clear();
         let mut held = self.lock();
 
         held.entries.clear();

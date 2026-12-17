@@ -885,6 +885,17 @@ fn candidate(block: &Block) -> Option<(usize, Origin, Span, Option<usize>)> {
     }
 }
 
+/// Stores what a copy took: each target's value, and with `marks` after the values, its mark.
+fn store_copies(state: &mut [u8], copied: &[(usize, u8, u8)], marks: usize) {
+    for &(target, value, mark) in copied {
+        state[target] = value;
+
+        if marks > 0 {
+            state[target + marks] = mark;
+        }
+    }
+}
+
 fn solve(
     cx: &Cx,
     body: &LifetimeBody,
@@ -949,7 +960,9 @@ fn solve(
 
     let exposed = exposed_cells(model, &relevant);
     let width = relevant.len();
-    let born = width * 2;
+    // Only a temporary's reset reads the marks, so no other origin carries them.
+    let born = retained::born(width, origin_kind);
+    let marks = born - width;
     let tokens = retained::tokens(operations.tokens(), born + 1);
     // Before the seed every cell is unknown, which no operation changes; only a task token or
     // a temporary's watermark makes the states ahead of the seed differ from the entry's.
@@ -982,7 +995,7 @@ fn solve(
                 if i == seed && matches!(origin_kind, Origin::Heap | Origin::Temporary) {
                     // Each execution creates a new generation. Retain already-dead aliases,
                     // but do not make old live aliases refer to this fresh allocation.
-                    retained::new_generation(&mut state, width);
+                    retained::new_generation(&mut state, width, origin_kind);
                 }
 
                 if let Some(target) = index(*target) {
@@ -1027,14 +1040,11 @@ fn solve(
                     Some((
                         index(*t)?,
                         index(*s).map_or(UNKNOWN, |s| state[s]),
-                        index(*s).map_or(UNKNOWN, |s| state[s + width]),
+                        index(*s).map_or(UNKNOWN, |s| state[s + marks]),
                     ))
                 }));
 
-                for &(t, value, mark) in &copied {
-                    state[t] = value;
-                    state[t + width] = mark;
-                }
+                store_copies(&mut state, &copied, marks);
             }
             CfgOp::Replace(place) => {
                 for p in std::iter::once(*place).chain(model.places.descendants(*place)) {

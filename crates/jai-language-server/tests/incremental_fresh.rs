@@ -220,7 +220,6 @@ fn undoing_a_multi_range_edit_restores_the_loaded_files_names() {
 /// Found by `incremental_fuzz`, seed 7: a quote typed into a body and deleted again leaves a hover
 /// in the file different from the one of a fresh server.
 #[test]
-#[ignore = "after an edit and its undo in the body of main, the hover of a field in a polymorphic procedure loses its `offset, size, align` line: Cache::replace_body in semantic/cache/replace.rs, being restructured"]
 fn opening_a_string_and_deleting_it_restores_every_hover() {
     let difference = replay(
         "tests/lsp/incremental/main.jai",
@@ -321,7 +320,6 @@ fn emptying_and_saving_the_settings_file_regroups_the_files_like_a_fresh_server(
 /// Found by `incremental_fuzz`, seed 106: removing the return type of a procedure in the loaded
 /// file leaves a warning out of the file's diagnostics.
 #[test]
-#[ignore = "an edited declaration replaced in place lacks a warning (`a procedure type needs #type in a constant`) that a fresh compile reports: Cache::replace_declaration in semantic/cache/replace.rs, being restructured"]
 fn removing_a_loaded_declarations_return_type_reports_the_same_warnings() {
     let difference = replay(
         "tests/lsp/incremental/main.jai",

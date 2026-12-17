@@ -635,11 +635,22 @@ pub(crate) fn completions(shell: argdef::Shell, tool: CompletionTool) -> ExitCod
     ExitCode::SUCCESS
 }
 
+/// Print the version of jacket and of each tool it runs. A reader that leaves early (`| grep -q`)
+/// ends the output without an error.
 pub(crate) fn version() -> ExitCode {
-    println!("jacket {}", env!("CARGO_PKG_VERSION"));
+    use std::io::Write;
 
-    for tool in tools::ALL {
-        println!("{tool}: {}", tool_version(tool));
+    let mut out = std::io::stdout().lock();
+    let lines = std::iter::once(format!("jacket {}", env!("CARGO_PKG_VERSION"))).chain(
+        tools::ALL
+            .iter()
+            .map(|tool| format!("{tool}: {}", tool_version(tool))),
+    );
+
+    for line in lines {
+        if writeln!(out, "{line}").is_err() {
+            break;
+        }
     }
 
     ExitCode::SUCCESS

@@ -35,7 +35,7 @@
 
 #scope_file
 #if OS == .WINDOWS {
-    Clock_Windows :: #import "internal/bindings/windows-api";
+    Clock_Windows :: #import "internal/bindings/windows-api/kernel";
     Counter_Kernel :: #import "internal/time/counter";
 
     counter_frequency: s64;

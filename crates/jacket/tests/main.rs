@@ -91,6 +91,8 @@ mod prerequisites;
 mod run_installed;
 #[path = "target_catalogue.rs"]
 mod target_catalogue;
+#[path = "version_closed_pipe.rs"]
+mod version_closed_pipe;
 #[path = "workspace_cli.rs"]
 mod workspace_cli;
 

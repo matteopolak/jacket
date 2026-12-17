@@ -65,7 +65,9 @@ impl Compiler {
                     } if n > 0 => {
                         let size = self.size_of(from, span)?;
                         let align = self.align_of(from, span)?;
-                        let name = format!("array_literal.{}", self.out.program.globals.len());
+                        // Not numbered: a name that holds the number of globals made so far would make the
+                        // global differ by how many were made before it.
+                        let name = "array_literal".to_string();
                         let global = self.out.program.add_global(ir::Global {
                             name,
                             size,

@@ -3,6 +3,7 @@ use super::{
     Def, Event, HashMap, HashSet, LifetimeArgument, Path, Procs, Projection, Resolver, Root,
     Selector, Step, Summary, TypeId, TypeKind, Val, value,
 };
+use crate::rules::lifetime_summary::Seen;
 
 impl super::prepared::Core<'_> {
     pub(super) fn finish_definition_index(
@@ -343,7 +344,7 @@ impl Resolver<'_> {
 
                     path.root = self.allocation_root(&path.root, value, args)?;
 
-                    return self.substitute(&path, args, all, &mut HashSet::default(), depth + 1);
+                    return self.substitute(&path, args, all, &mut Seen::default(), depth + 1);
                 }
                 Def::Copy(source) if *source != value => {
                     return self.field_origin(*source, ty, projections, all, depth + 1);
@@ -369,13 +370,13 @@ impl Resolver<'_> {
 
             for source in sources {
                 if self
-                    .return_guard(*source, all, &mut HashSet::default())?
+                    .return_guard(*source, all, &mut Seen::default())?
                     .is_some()
                 {
                     return None;
                 }
 
-                let path = self.trace(*source, all, &mut HashSet::default(), depth + 1)?;
+                let path = self.trace(*source, all, &mut Seen::default(), depth + 1)?;
 
                 if origin.as_ref().is_some_and(|old| old != &path) {
                     return None;
@@ -576,7 +577,7 @@ impl Resolver<'_> {
         &self,
         v: Val,
         all: &Procs,
-        visiting: &mut HashSet<Val>,
+        visiting: &mut Seen,
     ) -> Option<Option<(usize, u64)>> {
         if !visiting.insert(v) {
             return None;
@@ -584,10 +585,10 @@ impl Resolver<'_> {
 
         if let Some(cast) = self.address_casts.get(&v).filter(|c| c.to_pointer) {
             let original =
-                self.integer_address_source(cast.source, all, &mut HashSet::default(), 0)?;
+                self.integer_address_source(cast.source, all, &mut Seen::default(), 0)?;
             let guard = self.return_guard(original, all, visiting);
 
-            visiting.remove(&v);
+            visiting.remove(v);
 
             return guard;
         }
@@ -642,7 +643,7 @@ impl Resolver<'_> {
                     }
                 }
                 Def::Indirect(callee, args, index) => {
-                    self.indirect_return(*callee, args, *index, all, &mut HashSet::default(), 0)?;
+                    self.indirect_return(*callee, args, *index, all, &mut Seen::default(), 0)?;
                     None
                 }
                 Def::Address(_) | Def::Borrow(_) | Def::Parameter(_) => None,
@@ -655,7 +656,7 @@ impl Resolver<'_> {
             guard = next;
         }
 
-        visiting.remove(&v);
+        visiting.remove(v);
         Some(guard)
     }
 
@@ -669,7 +670,7 @@ impl Resolver<'_> {
             return (actual == expected).then_some(None);
         }
 
-        let path = self.trace(value(mode)?, all, &mut HashSet::default(), 0)?;
+        let path = self.trace(value(mode)?, all, &mut Seen::default(), 0)?;
         let Root::Parameter(formal) = path.root else {
             return None;
         };
@@ -731,7 +732,7 @@ impl Resolver<'_> {
                 ..
             } = event
             {
-                if self.adjusted_pointer(*value, all, &mut HashSet::default(), 0) {
+                if self.adjusted_pointer(*value, all, &mut Seen::default(), 0) {
                     next.adjusted_returns.insert(*index);
                 }
 
@@ -783,7 +784,7 @@ impl Resolver<'_> {
                     })
                     .or_insert(element);
                 let path = self
-                    .trace(*value, all, &mut HashSet::default(), 0)
+                    .trace(*value, all, &mut Seen::default(), 0)
                     .filter(|p| self.result_carries_storage(*ty, p))
                     .filter(|p| {
                         matches!(
@@ -798,7 +799,7 @@ impl Resolver<'_> {
                                 | Root::Until(_)
                         )
                     })
-                    .zip(self.return_guard(*value, all, &mut HashSet::default()));
+                    .zip(self.return_guard(*value, all, &mut Seen::default()));
 
                 returns
                     .entry(*index)
@@ -861,11 +862,11 @@ impl Resolver<'_> {
                 }
 
                 let path = self
-                    .trace(*value, all, &mut HashSet::default(), 0)
+                    .trace(*value, all, &mut Seen::default(), 0)
                     .filter(|p| {
                         !matches!(p.root, Root::Local(_)) && self.result_carries_storage(*ty, p)
                     })
-                    .zip(self.return_guard(*value, all, &mut HashSet::default()));
+                    .zip(self.return_guard(*value, all, &mut Seen::default()));
 
                 allocations
                     .entry(*index)

@@ -16,13 +16,22 @@ const FIBER_BASE: i64 = 1 << 20;
 type OptLoc = Option<super::debug::Loc>;
 
 impl Interp {
+    /// The slot of the native scheduler's running thread; there is no such scheduler on wasm.
+    fn native_slot(&self) -> Option<usize> {
+        #[cfg(not(target_arch = "wasm32"))]
+        return self.native_current_slot();
+
+        #[cfg(target_arch = "wasm32")]
+        None
+    }
+
     /// The id of the thread that holds the baton.
     pub(super) fn debug_thread_id(&self) -> i64 {
         if let Some(slot) = self.inline_current_slot() {
             return slot as i64 + 1;
         }
 
-        self.native_current_slot().map_or(1, |slot| slot as i64 + 1)
+        self.native_slot().map_or(1, |slot| slot as i64 + 1)
     }
 
     /// The running thread is about to leave interpreted code (a native call, a wait): publish
@@ -31,7 +40,7 @@ impl Interp {
     pub(super) fn debug_park_current(&mut self) -> Option<usize> {
         self.debug.as_ref()?;
 
-        let slot = self.native_current_slot()?;
+        let slot = self.native_slot()?;
 
         self.debug_park_thread(slot);
 

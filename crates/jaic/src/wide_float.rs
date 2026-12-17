@@ -691,17 +691,10 @@ fn truncate(fmt: WideFloat, b: &Bytes) -> i128 {
     }
 }
 
-/// Conversion to `s64`. Out of range (undefined in C and LLVM) this does what the target's
-/// hardware does: x87 `fistp` gives the "integer indefinite" `i64::MIN` (NaN too), binary128
-/// conversions saturate.
+/// Conversion to `s64`: toward zero, saturating at its range; NaN is 0. Compiled code converts with
+/// `llvm.fptosi.sat`, so a value past the range is `i64::MAX` or `i64::MIN`, not the x87 `fistp` result.
 pub fn to_i64(fmt: WideFloat, b: &Bytes) -> i64 {
-    let v = truncate(fmt, b);
-    let in_range = v >= i64::MIN as i128 && v <= i64::MAX as i128;
-
-    match fmt {
-        WideFloat::X87 if !in_range || matches!(decode(fmt, b), Num::Nan(..)) => i64::MIN,
-        _ => v.clamp(i64::MIN as i128, i64::MAX as i128) as i64,
-    }
+    truncate(fmt, b).clamp(i64::MIN as i128, i64::MAX as i128) as i64
 }
 
 /// Conversion to `u64`; out-of-range values saturate.
@@ -1129,6 +1122,10 @@ mod tests {
             assert_eq!(to_u64(fmt, &big), u64::MAX);
             assert_eq!(to_i64(fmt, &from_i64(fmt, i64::MIN)), i64::MIN);
             assert_eq!(to_i64(fmt, &from_f64(fmt, -7.9)), -7);
+            // Past the range a conversion saturates, whatever the format, and NaN is 0.
+            assert_eq!(to_i64(fmt, &from_f64(fmt, 1e30)), i64::MAX);
+            assert_eq!(to_i64(fmt, &from_f64(fmt, -1e30)), i64::MIN);
+            assert_eq!(to_i64(fmt, &from_f64(fmt, 9.3e18)), i64::MAX);
             assert_eq!(to_u64(fmt, &from_f64(fmt, -1.0)), 0);
             let zero = from_f64(fmt, 0.0);
             let inf = arith(fmt, Arith::Div, &from_f64(fmt, 1.0), &zero);

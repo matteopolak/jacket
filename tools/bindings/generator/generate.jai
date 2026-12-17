@@ -12,7 +12,6 @@
 #import "File";
 #import "Hash_Table";
 B :: #import "Bindings_Generator"(TARGET_OS = BINDINGS_OS);
-Overlays :: #import "Extensions/Member_Overlays";
 
 // How one module is generated. A path starts with the name of the pin it is in: `lz4/lib/lz4.h`.
 Module :: struct {
@@ -204,6 +203,61 @@ Output_Group :: struct {
     // Does not select a declaration made in a header whose path holds one of these, whatever `paths` says.
     except_paths: [] string;
 }
+
+// The parts the Windows declarations are written in, one module each (`internal/bindings/windows-api/<name>`): a
+// declaration goes to the first part that selects it by the header that declares it, so a library module imports just
+// the parts of the headers it names, and `Windows` imports them all. `types` takes the headers no other part selects
+// (the base types, `winnt.h` and what has no header: the COM interface tables a macro expands to follow their
+// interface into its part). A part imports the parts that declare what it uses, and no part imports one that
+// imports it: `kernel` (files, processes, threads, memory, the console and the registry) and the parts that are
+// not about windows use `types` and `kernel`, and `user`, which holds the shell and its COM interfaces, uses most
+// of the others.
+WINDOWS_PARTS :: Output_Group.[
+    // What the parts below share with `user`: the message record the window procedures and the COM interfaces take,
+    // and the first message number of an application.
+    .{ name = "types", names = .["MSG", "tagMSG", "LPMSG", "PMSG", "NPMSG", "WM_USER"] },
+    .{ name = "errors", names = .["RPC_STATUS"], paths = .[
+        "/winerror.h",
+    ] },
+    .{ name = "kernel", paths = .[
+        "/winbase.h", "/fileapi.h", "/processthreadsapi.h", "/synchapi.h", "/memoryapi.h", "/libloaderapi.h",
+        "/handleapi.h", "/errhandlingapi.h", "/sysinfoapi.h", "/timezoneapi.h", "/profileapi.h", "/ioapiset.h",
+        "/namedpipeapi.h", "/heapapi.h", "/processenv.h", "/jobapi.h", "/securitybaseapi.h", "/wow64apiset.h",
+        "/threadpoolapiset.h", "/debugapi.h", "/realtimeapiset.h", "/stringapiset.h", "/consoleapi", "/wincon.h",
+        "/wincontypes.h", "/winnls.h", "/winreg.h", "/winver.h", "/winioctl.h", "/virtdisk.h", "/winperf.h",
+    ] },
+    .{ name = "process-tools", paths = .[
+        "/psapi.h", "/tlhelp32.h", "/winsvc.h", "/dbghelp.h", "/_dbg_",
+    ] },
+    .{ name = "shell-api", paths = .[
+        "/shellapi.h",
+    ] },
+    .{ name = "gdi", paths = .[
+        "/wingdi.h",
+    ] },
+    .{ name = "crypto", paths = .[
+        "/wincrypt.h", "/bcrypt.h", "/ncrypt.h", "/winscard.h", "/winsmcrd.h", "/winefs.h",
+    ] },
+    .{ name = "network", paths = .[
+        "/winnetwk.h", "/psdk_inc/_ip_types.h", "/psdk_inc/_fd_types.h", "/psdk_inc/_wsadata.h",
+        "/psdk_inc/_ip_mreq1.h", "/psdk_inc/_xmitfile.h", "/inaddr.h", "/nb30.h", "/mcx.h",
+    ] },
+    .{ name = "com", paths = .[
+        "/objidl.h", "/objidlbase.h", "/oaidl.h", "/ocidl.h", "/oleidl.h", "/wtypes.h", "/wtypesbase.h",
+        "/unknwnbase.h", "/rpcndr.h", "/rpcdce.h", "/rpcdcep.h", "/rpcasync.h", "/propidl.h", "/propsys.h",
+        "/docobj.h", "/exdisp.h", "/ole2.h", "/oleauto.h", "/objbase.h", "/combaseapi.h", "/comcat.h", "/msxml.h",
+        "/urlmon.h", "/structuredquerycondition.h", "/objectarray.h",
+    ] },
+    .{ name = "user", paths = .[
+        "/winuser.h", "/shlobj.h", "/shtypes.h", "/shellscalingapi.h", "/commdlg.h", "/imm.h", "/dwmapi.h",
+        "/shlwapi.h", "/dbt.h", "/shobjidl.h", "/prsht.h", "/shldisp.h", "/commctrl.h", "/uxtheme.h", "/winspool.h",
+        "/ddeml.h", "/dde.h",
+    ] },
+    .{ name = "devices", paths = .[
+        "/mmsystem.h", "/mmeapi.h", "/timeapi.h", "/playsoundapi.h", "/xinput.h", "/hidsdi.h", "/hidpi.h",
+        "/hidusage.h", "/setupapi.h", "/mciapi.h", "/mmsyscom.h", "/mmiscapi.h", "/joystickapi.h", "/tvout.h",
+    ] },
+];
 
 // The parts the POSIX declarations are written in, one module each (`internal/bindings/posix/<name>`): a declaration
 // goes to the first part that selects it by the header that declares it, so a library module imports just the parts of
@@ -828,6 +882,8 @@ MODULES :: Module.[
     },
     .{
         name = "Windows",
+        groups = WINDOWS_PARTS,
+        remainder = "types",
         typed_enums = true,
         // The counter functions take a pointer to the 64-bit integer, which is what public code passes.
         pointer_parameter_types = .[.["QueryPerformanceFrequency", "lpFrequency", "s64"], .["QueryPerformanceCounter", "lpPerformanceCount", "s64"]],
@@ -1188,7 +1244,7 @@ main :: () {
     if module.optional_arguments_file read_optional_arguments_file(*state, *options, module.optional_arguments_file);
 
     if module.parameter_names_file read_parameter_names(*state, module.parameter_names_file);
-    if module.member_overlays_file read_member_overlays(module.member_overlays_file);
+    if module.member_overlays_file read_member_overlays(*options, module.member_overlays_file);
 
     if module.metadata_types_file read_metadata_types(*state, module.metadata_types_file);
 
@@ -1241,8 +1297,10 @@ main :: () {
     }
 
     // The declarations may end in a file-scope section.
-    if !group && state.metadata_enums.count append(*builder, "\n#scope_export\n");
-    if !group for state.metadata_enums if it.used append_metadata_enum(*builder, it);
+    // The enums of the module's metadata that the declarations of this run use. A module in groups has them in the
+    // file of each group that uses them, which `generate.py` moves to a part of their own when several do.
+    if state.metadata_enums.count append(*builder, "\n#scope_export\n");
+    for state.metadata_enums if it.used append_metadata_enum(*builder, it);
 
     if !write_entire_file(args[2], *builder) exit(1);
 }
@@ -1332,8 +1390,8 @@ read_parameter_names :: (state: *Visit_State, path: string) {
     }
 }
 
-// Reads the module's `member_overlays_file` at `path` into the members the overlay extension adds.
-read_member_overlays :: (path: string) {
+// Reads the module's `member_overlays_file` at `path` into `options.member_overlays`.
+read_member_overlays :: (options: *B.Generate_Bindings_Options, path: string) {
     text, found := read_entire_file(path);
     if !found {
         print("cannot read %\n", path);
@@ -1344,7 +1402,7 @@ read_member_overlays :: (path: string) {
         parts := split(line, " ");
         if parts.count != 4 continue;
 
-        array_add(*Overlays.member_overlays, .{
+        array_add(*options.member_overlays, .{
             record = copy_string(parts[0]), member = copy_string(parts[1]), type = copy_string(parts[2]), over = copy_string(parts[3])
         });
     }

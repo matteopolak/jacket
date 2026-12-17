@@ -1,6 +1,7 @@
 //! Indirect calls intersect guarantees over every closed target; an open-world member
 //! removes guarantees without erasing known may effects.
 use super::{Effect, Event, HashMap, HashSet, ProcId, Procs, Resolver};
+use crate::rules::lifetime_summary::Seen;
 use crate::rules::lifetime_targets::Set;
 
 impl Resolver<'_> {
@@ -46,7 +47,7 @@ impl Resolver<'_> {
                     )
             })
             .filter_map(|arg| {
-                self.argument_trace(arg, all, &mut HashSet::default(), 0)
+                self.argument_trace(arg, all, &mut Seen::default(), 0)
                     .map(|target| Effect {
                         target,
                         kind: super::Kind::Unknown,
@@ -61,7 +62,7 @@ impl Resolver<'_> {
             Event::Call {
                 callee, ..
             } => Set {
-                procedures: HashSet::from_iter([*callee]),
+                procedures: [*callee].into_iter().collect(),
                 unknown: false,
                 ..Set::default()
             },
@@ -284,7 +285,7 @@ impl Resolver<'_> {
         args: &[super::LifetimeArgument],
         index: usize,
         all: &Procs,
-        visiting: &mut HashSet<jaic::ir::Val>,
+        visiting: &mut Seen,
         depth: usize,
     ) -> Option<super::Path> {
         let targets = self.targets.get(self.body.procedure, callee);

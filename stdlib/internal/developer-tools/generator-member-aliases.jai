@@ -1,6 +1,5 @@
 #scope_module
 #import "Basic";
-Member_Overlays :: #import "Extensions/Member_Overlays";
 
 // An object-like macro whose value is a path of members, `#define sa_handler __sigaction_u.__sa_handler`: C code
 // writes `act.sa_handler` for `act.__sigaction_u.__sa_handler`.
@@ -172,11 +171,11 @@ gr_append_overlay :: (owner: *Generator_Session.Session, record: *Struct, name: 
     Generator_Session.append_owned(owner, *record.overlays, Declaration_Overlay.{ member, target });
 }
 
-// Adds each member of `member_overlays` (the list of `Extensions/Member_Overlays`) to its record. Returns false after
+// Adds each member of `member_overlays` (`options.member_overlays`) to its record. Returns false after
 // logging the entry that cannot be added: the record or the member it lies over does not exist, the record already has
 // a member of that name, the type is not an integer type or it reaches past the struct or union that holds the member.
-gr_member_overlays :: (generator: *Generator, owner: *Generator_Session.Session) -> bool {
-    for entry: Member_Overlays.member_overlays {
+gr_member_overlays :: (generator: *Generator, owner: *Generator_Session.Session, options: *Generate_Bindings_Options) -> bool {
+    for entry: options.member_overlays {
         record: *Struct;
 
         for declaration: generator.global_scope.members {

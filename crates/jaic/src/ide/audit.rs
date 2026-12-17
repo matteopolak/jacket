@@ -140,6 +140,23 @@ impl Compiler {
             }
         }
 
+        // The members `#add_context` declares are laid out with the context, which a program
+        // does when it first needs it: a program that never does leaves them without facts
+        // (the editor's rename of one) unless this lays it out too.
+        if let Some(span) = self
+            .ns
+            .add_contexts
+            .first()
+            .map(|(decl, _)| decl.span)
+            .filter(|span| self.ide_wants(span.file))
+            && let Ok(t) = self.context_type(span)
+            && let TypeKind::Struct(s) = *self.ty.types.kind(t)
+            && laid_out.insert(s)
+            && let Err(e) = self.layout_struct(s, span)
+        {
+            errors.push(*e);
+        }
+
         // Field defaults are evaluated when a value of the struct is first made, so a struct
         // nothing uses has none: evaluate them for their facts (`void` in `t: Type = void` is a
         // type either way), keeping quiet about their errors as compilation does.

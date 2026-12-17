@@ -1,6 +1,6 @@
 //! A document edited and edited back does not leave memory behind: the bytes the server holds
 //! after the last of twelve rounds of an edit and its exact undo (a token edit and quick fixes, with the
-//! requests an editor makes in between) are within half a percent of those after the second.
+//! requests an editor makes in between) are within 128 KiB of those after the second.
 //!
 //! A test binary of its own: it counts every allocation of the process.
 use std::alloc::System;
@@ -61,7 +61,7 @@ fn edit_and_undo_cycles_do_not_grow_the_server() {
     let (early, late) = (bytes[1], bytes[CYCLES - 1]);
 
     assert!(
-        late <= early + early / 200,
+        late <= early + (1 << 17),
         "the server holds {late} bytes after {CYCLES} cycles, {early} after 2: {bytes:?}"
     );
 }

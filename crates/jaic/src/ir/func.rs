@@ -124,6 +124,8 @@ pub enum FuncOrigin {
     Run,
     /// A constant's initializer evaluated at compile time.
     ConstInit,
+    /// The block of a `#modify`, run to choose the types of a polymorphic call.
+    Modify,
 }
 
 impl Func {
@@ -190,6 +192,7 @@ impl FuncOrigin {
             FuncOrigin::Procedure => "",
             FuncOrigin::Run => "#run",
             FuncOrigin::ConstInit => "#const",
+            FuncOrigin::Modify => "modify",
         }
     }
 }

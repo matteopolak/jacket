@@ -687,6 +687,26 @@ impl Interp {
                         memory.copy(self.host_addr(d), self.host_addr(s), n);
                     }
                 }
+                Op::WideInt {
+                    op,
+                    signed,
+                    has_result,
+                    nargs,
+                    at,
+                } => {
+                    let pool = &code.pool[at as usize..];
+                    let mut args = [0u64; 3];
+
+                    for (slot, &reg) in args.iter_mut().zip(&pool[..nargs as usize]) {
+                        *slot = get(reg);
+                    }
+
+                    let result = tri!(self.wide_int_fast(op, signed, args));
+
+                    if has_result {
+                        set(pool[nargs as usize], result);
+                    }
+                }
                 Op::MemSet {
                     dst,
                     value,

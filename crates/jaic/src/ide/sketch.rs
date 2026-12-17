@@ -175,6 +175,12 @@ impl Compiler {
             }
         }
 
+        let made = first_new..self.pr.procs.len();
+
+        if let Some(ide) = self.ed.facts_mut() {
+            ide.sketched.insert(id, made);
+        }
+
         self.diag.warnings.truncate(warnings);
         self.diag.deferred_errors.truncate(deferred);
         self.ct.asserts.truncate(asserts);

@@ -29,6 +29,6 @@
 
 #scope_file
 #if OS == .WINDOWS {
-    Filetime_Native :: #import "internal/bindings/windows-api";
+    Filetime_Native :: #import "internal/bindings/windows-api/types";
     Filetime_Kernel :: #import "internal/time/filetime";
 }

@@ -98,6 +98,19 @@ impl Compiler {
 
         self.ed.leave(frame);
 
+        // A declaration of a file or a module is the one that owns its error; a local of a body
+        // is part of the body.
+        if let Err(error) = &result
+            && matches!(
+                self.scope(self.entity(id).scope).kind,
+                crate::sema::scope::ScopeKind::Root
+                    | crate::sema::scope::ScopeKind::Module
+                    | crate::sema::scope::ScopeKind::File
+            )
+        {
+            self.ed.entity_failed(id, error);
+        }
+
         self.epochs.resolving_depth -= 1;
 
         match &result {

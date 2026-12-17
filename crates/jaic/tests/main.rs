@@ -348,9 +348,14 @@ fn every_test_file_is_built() {
 
 #[path = "table_memory.rs"]
 mod table_memory;
+#[path = "unit_bodies.rs"]
+mod unit_bodies;
 #[path = "unit_import.rs"]
 mod unit_import;
 #[path = "unit_memory.rs"]
 mod unit_memory;
 #[path = "unit_roundtrip.rs"]
 mod unit_roundtrip;
+
+#[path = "unit_gaps.rs"]
+mod unit_gaps;

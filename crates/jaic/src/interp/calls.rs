@@ -677,6 +677,7 @@ impl Interp {
                 return self.trap_of(TrapKind::Unknown, message);
             }
             Hook::HostMonotonicNanos => {
+                self.ambient += 1;
                 static ORIGIN: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
                 // Start above zero so a reading is never mistaken for an unset value.
                 let nanos = ORIGIN
@@ -717,6 +718,7 @@ impl Interp {
                 return Err(trap);
             }
             Hook::Meta(op, has_context) => {
+                self.ambient += 1;
                 let Some(workspaces) = self.workspaces() else {
                     return self.trap("this build has no compiler workspaces (Compiler module)");
                 };

@@ -47,7 +47,7 @@ gr_run :: (generator: *Generator, options: Generate_Bindings_Options) -> bool {
     for declaration: generator.global_scope.members visit_declarations(gr_prepare_declaration, null, declaration);
 
     gr_member_aliases(generator, owner);
-    if !gr_member_overlays(generator, owner) return false;
+    if !gr_member_overlays(generator, owner, active) return false;
 
     gr_macros(generator, owner, active);
     binding_release_evaluation_probe();

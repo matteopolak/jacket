@@ -16,4 +16,4 @@ reserve :: () #c_call {
 }
 
 #scope_file
-#if OS == .WINDOWS Windows_Api :: #import "internal/bindings/windows-api";
+#if OS == .WINDOWS Windows_Api :: #import "internal/bindings/windows-api/kernel";

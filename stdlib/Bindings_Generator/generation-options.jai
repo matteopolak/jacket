@@ -217,7 +217,25 @@ Generate_Bindings_Options :: struct #type_info_none {
     static_wrapper_prefix: string;
     static_wrapper_specifiers: string;
     static_wrapper_convention: string;
+    // Members to add to records, for names that code uses and the header lacks. Each is laid over a member the record
+    // has, so both read and write the same bytes: `.{ record = "_OVERLAPPED", member = "Offset64", type = "u64", over = "Offset" }`
+    // writes `#overlay (Offset) Offset64: u64`. The generator stops with a message naming the entry when the record or
+    // `over` does not exist, when the record already has a member of that name, or when the type would reach past the
+    // end of the struct or union that holds `over`.
+    member_overlays: [..] Member_Overlay;
 }
+
+// One member to add: `member`, of the integer type `type` (`u8` to `u64` or `s8` to `s64`), in the record named
+// `record` in the header, laid over the member `over` of that record. `over` is searched through the record's
+// anonymous unions and structs, and the new member is added next to it, so it starts at the same byte.
+#scope_module
+Member_Overlay :: struct {
+    record: string;
+    member: string;
+    type: string;
+    over: string;
+}
+#scope_export
 
 // The types of the function-like macro `name`: a parameter type or the result that is empty is the one the body gives.
 // A macro whose body is a list of statements has no result.

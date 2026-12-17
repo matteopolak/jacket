@@ -82,6 +82,9 @@ pub struct UnitEvents {
     events: Vec<UnitEvent>,
     /// Foreign procedures already noted since the last drain, by `ForeignId`.
     noted: Vec<bool>,
+    /// Every event noted since the run began, whatever was drained: what tells a run that noted
+    /// none from one that did.
+    ever: u64,
 }
 
 impl UnitEvents {
@@ -94,6 +97,7 @@ impl UnitEvents {
         }
 
         if !std::mem::replace(&mut self.noted[i], true) {
+            self.ever += 1;
             self.events.push(UnitEvent::HostCall(id));
         }
     }
@@ -107,6 +111,8 @@ impl UnitEvents {
     }
 
     fn push_once(&mut self, event: UnitEvent) {
+        self.ever += 1;
+
         if !self.events.contains(&event) {
             self.events.push(event);
         }
@@ -116,13 +122,25 @@ impl UnitEvents {
     /// events only. Give the result to [`UnitEvents::leave`] when the inner run is over.
     #[must_use]
     pub fn enter(&mut self) -> UnitEvents {
-        std::mem::take(self)
+        let ever = self.ever;
+        let outer = std::mem::take(self);
+
+        self.ever = ever;
+        outer
+    }
+
+    /// How many events were noted so far, drained or not.
+    pub fn noted_so_far(&self) -> u64 {
+        self.ever
     }
 
     /// Puts back what [`UnitEvents::enter`] set aside. The inner run's events must have been
     /// drained by now.
     pub fn leave(&mut self, outer: UnitEvents) {
+        let ever = self.ever;
+
         *self = outer;
+        self.ever = ever;
     }
 
     /// Takes the events noted so far; later calls are noted again.

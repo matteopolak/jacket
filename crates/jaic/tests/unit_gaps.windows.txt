@@ -1,0 +1,20 @@
+Android (importing it): does not compile alone: #assert failed: Android requires its documented native platform
+Debug_Info/module.jai: rerun cycle ()
+Extensions/Android_App (importing it): does not compile alone: #assert failed: Extensions/Android_App builds only for Android
+Extensions/Geometry/module.jai: the polymorphic struct of `Mat(2, float32, false)`
+Extensions/Io_Uring (importing it): does not compile alone: #assert failed: Extensions/Io_Uring is Linux only: io_uring is a Linux kernel interface
+Extensions/Time/module.jai: the polymorphic struct of `Inline_Stack(Build_Frame, 16)`
+Extensions/Wasi_Runtime (importing it): does not compile alone: #assert failed: Wasi_Runtime is only for wasm targets
+Extensions/Web/module.jai: the polymorphic struct of `Map(string, [] string, null, null)`
+Keymap/module.jai: the polymorphic struct of `Bucket_Array(Keymap, 8, true)`
+Linux (importing it): does not compile alone: #assert failed: Linux requires its documented native platform
+Metal (importing it): does not compile alone: #assert failed: Metal requires its documented native platform
+Objective_C (importing it): does not compile alone: #assert failed: Objective_C requires its documented native platform
+POSIX (importing it): does not compile alone: #assert failed: POSIX requires its documented native platform
+Simp/module.jai: the polymorphic struct of `Table(s64, *Glyph_Data, null, null, 70, true)`
+Simple_Package/module.jai: the polymorphic struct of `Table(string, *Entry_Info, null, null, 70, true)`
+Treemap/module.jai: the polymorphic struct of `Bucket_Array(Treemap_Node, 1024, false)`
+Wasi_Numeric_Runtime (importing it): does not compile alone: #assert failed: Wasi_Numeric_Runtime is only for wasm targets
+X11 (importing it): does not compile alone: #assert failed: X11 requires its documented native platform
+internal/debug-info-model/module.jai: rerun cycle ()
+macOS (importing it): does not compile alone: #assert failed: macOS requires its documented native platform

@@ -1,12 +1,9 @@
 //! Logical-entry return contracts and selector substitution.
-use super::{Def, HashSet, LifetimeArgument, Path, Procs, Resolver, Root, Selector, Val, value};
+use super::{Def, LifetimeArgument, Path, Procs, Resolver, Root, Selector, Val, value};
+use crate::rules::lifetime_summary::Seen;
 
 impl Resolver<'_> {
-    pub(in crate::rules) fn stored_address(
-        &self,
-        value: Val,
-        seen: &mut HashSet<Val>,
-    ) -> Option<usize> {
+    pub(in crate::rules) fn stored_address(&self, value: Val, seen: &mut Seen) -> Option<usize> {
         if seen.len() >= 24 || !seen.insert(value) {
             return None;
         }
@@ -34,7 +31,7 @@ impl Resolver<'_> {
             result = Some(p);
         }
 
-        seen.remove(&value);
+        seen.remove(value);
         result
     }
 
@@ -68,7 +65,7 @@ impl Resolver<'_> {
         }
 
         let p = self.places.lookup(&facts.places, a.region)?;
-        let mut target = self.location(p, all, &mut HashSet::default(), 0)?;
+        let mut target = self.location(p, all, &mut Seen::default(), 0)?;
 
         if !matches!(target.root, Root::Parameter(_)) {
             return None;
@@ -106,7 +103,7 @@ impl Resolver<'_> {
         }
 
         let parent = *self.places.descriptor_fields.get(&p)?;
-        let mut target = self.location(parent, all, &mut HashSet::default(), 0)?;
+        let mut target = self.location(parent, all, &mut Seen::default(), 0)?;
         let Root::Parameter(formal) = target.root else {
             return None;
         };
@@ -164,15 +161,10 @@ impl Resolver<'_> {
     }
 
     pub(crate) fn element(&self, value: Val, all: &Procs) -> Option<(Path, Selector)> {
-        self.element_inner(value, all, &mut HashSet::default())
+        self.element_inner(value, all, &mut Seen::default())
     }
 
-    fn element_inner(
-        &self,
-        v: Val,
-        all: &Procs,
-        seen: &mut HashSet<Val>,
-    ) -> Option<(Path, Selector)> {
+    fn element_inner(&self, v: Val, all: &Procs, seen: &mut Seen) -> Option<(Path, Selector)> {
         if seen.len() >= 24 || !seen.insert(v) {
             return None;
         }
@@ -184,7 +176,7 @@ impl Resolver<'_> {
                 let (path, key) = all.get(callee)?.elements.get(index)?;
 
                 Some((
-                    self.substitute(path, args, all, &mut HashSet::default(), 0)?,
+                    self.substitute(path, args, all, &mut Seen::default(), 0)?,
                     self.selector_actual(*key, args, all),
                 ))
             }

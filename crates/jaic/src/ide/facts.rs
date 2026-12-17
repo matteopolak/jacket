@@ -164,6 +164,10 @@ pub struct IdeFacts {
     /// Where the sketches ended, once they have: what a body checked again records afterwards
     /// (see `Compiler::ide_replace_body`) comes after it and is not a sketch's.
     pub sketch_to: Option<SketchMark>,
+    /// The procedures each sketch made (the stand-in instance and what it reached), by the
+    /// polymorphic procedure sketched: their bodies' facts go when an edit makes the procedure
+    /// called.
+    pub(crate) sketched: crate::fxhash::HashMap<crate::sema::ProcId, std::ops::Range<usize>>,
     /// The stand-in types of sketches: anything may be done with a value of one (see
     /// `ide_sketch`).
     pub(crate) stand_ins: OwnedSet<TypeId>,

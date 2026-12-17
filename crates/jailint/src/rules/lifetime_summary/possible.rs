@@ -3,6 +3,7 @@
 use super::{
     Def, Effect, HashSet, Kind, Path, Procs, Projection, Resolver, Root, Step, Summary, Val, value,
 };
+use crate::rules::lifetime_summary::Seen;
 
 impl Resolver<'_> {
     pub(super) fn possible_effects(
@@ -29,7 +30,7 @@ impl Resolver<'_> {
             };
 
             if self
-                .substitute(&effect.target, args, all, &mut HashSet::default(), 0)
+                .substitute(&effect.target, args, all, &mut Seen::default(), 0)
                 .is_some_and(|p| !matches!(p.root, Root::Local(_)))
             {
                 continue;
@@ -48,7 +49,7 @@ impl Resolver<'_> {
                 None
             };
 
-            for mut target in self.possible_value(actual, all, &mut HashSet::default(), 0) {
+            for mut target in self.possible_value(actual, all, &mut Seen::default(), 0) {
                 let mut steps = effect.target.steps.clone();
 
                 if effect.kind == Kind::Free
@@ -77,26 +78,20 @@ impl Resolver<'_> {
         out
     }
 
-    fn possible_value(
-        &self,
-        v: Val,
-        all: &Procs,
-        seen: &mut HashSet<Val>,
-        depth: usize,
-    ) -> HashSet<Path> {
+    fn possible_value(&self, v: Val, all: &Procs, seen: &mut Seen, depth: usize) -> HashSet<Path> {
         if depth > 24 || !seen.insert(v) {
             return HashSet::default();
         }
 
         let mut out = HashSet::default();
 
-        if let Some(path) = self.trace(v, all, &mut HashSet::default(), 0) {
+        if let Some(path) = self.trace(v, all, &mut Seen::default(), 0) {
             let exact = !matches!(path.root, Root::Local(_));
 
             out.insert(path);
 
             if exact {
-                seen.remove(&v);
+                seen.remove(v);
                 return out;
             }
         }
@@ -143,7 +138,7 @@ impl Resolver<'_> {
             }
         }
 
-        seen.remove(&v);
+        seen.remove(v);
         out
     }
 
@@ -151,7 +146,7 @@ impl Resolver<'_> {
         &self,
         p: usize,
         all: &Procs,
-        seen: &mut HashSet<Val>,
+        seen: &mut Seen,
         depth: usize,
     ) -> HashSet<Path> {
         if depth > 24 {
@@ -160,7 +155,7 @@ impl Resolver<'_> {
 
         let mut out = HashSet::default();
 
-        if let Some(path) = self.location(p, all, &mut HashSet::default(), 0) {
+        if let Some(path) = self.location(p, all, &mut Seen::default(), 0) {
             out.insert(path);
         }
 

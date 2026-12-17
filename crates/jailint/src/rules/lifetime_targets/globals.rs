@@ -18,7 +18,7 @@ use jaic::sema::{
     scope::{EntityState, Resolved},
 };
 
-#[derive(Default)]
+#[derive(Default, PartialEq, Debug)]
 pub(in crate::rules) struct Globals {
     pub initial: HashMap<GlobalId, Set>,
     pub users: HashMap<GlobalId, HashSet<ProcId>>,
@@ -66,6 +66,17 @@ pub(super) fn slots(compiler: &Compiler, body: &LifetimeBody) -> HashMap<Val, Sl
 }
 
 impl Globals {
+    /// What `build` would find over only the procedures of `valid`, taken from what it found
+    /// over a program that holds them. That holds when every user of a global that a procedure
+    /// of `valid` uses is itself in `valid`, as the dependency closure of `selected::retain` is.
+    pub(in crate::rules) fn restricted(mut self, valid: &HashMap<ProcId, &LifetimeBody>) -> Self {
+        self.used_by.retain(|id, _| valid.contains_key(id));
+        self.users
+            .retain(|_, users| users.iter().any(|id| valid.contains_key(id)));
+        self.initial.retain(|id, _| self.users.contains_key(id));
+        self
+    }
+
     pub(in crate::rules) fn build(
         compiler: &Compiler,
         valid: &HashMap<ProcId, &LifetimeBody>,

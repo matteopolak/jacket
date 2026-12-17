@@ -60,19 +60,24 @@ struct State {
 impl State {
     /// What a value holds after two paths meet. Parameter `n` on the path where it is not zero and the
     /// caller's allocator on the path where it is zero is `Defaulted(n)`.
-    fn meet(&self, mine: Selection, other: &Self, theirs: Selection) -> Option<Selection> {
+    fn meet(
+        (nonzero, zero): (&[usize], &[usize]),
+        other: &Self,
+        mine: Selection,
+        theirs: Selection,
+    ) -> Option<Selection> {
         if mine == theirs {
             return Some(mine);
         }
 
         match (mine, theirs) {
             (Selection::Parameter(n), Selection::Caller)
-                if self.nonzero.contains(&n) && other.zero.contains(&n) =>
+                if nonzero.contains(&n) && other.zero.contains(&n) =>
             {
                 Some(Selection::Defaulted(n))
             }
             (Selection::Caller, Selection::Parameter(n))
-                if self.zero.contains(&n) && other.nonzero.contains(&n) =>
+                if zero.contains(&n) && other.nonzero.contains(&n) =>
             {
                 Some(Selection::Defaulted(n))
             }
@@ -80,38 +85,49 @@ impl State {
         }
     }
 
+    /// Keeps what both paths agree on; whether that changed anything here.
     fn merge(&mut self, other: &Self) -> bool {
-        let before = self.clone();
-        let mine = std::mem::take(&mut self.values);
+        let Self {
+            values,
+            slots,
+            contexts,
+            current,
+            zero,
+            nonzero,
+        } = self;
+        let mut changed = false;
+        let mut join = |theirs: Option<Selection>, mine: &mut Selection| {
+            let Some(theirs) = theirs else {
+                changed = true;
+                return false;
+            };
 
-        self.values = mine
-            .into_iter()
-            .filter_map(|(k, v)| {
-                let theirs = other.values.get(&k).copied()?;
+            let Some(kept) = Self::meet((nonzero, zero), other, *mine, theirs) else {
+                changed = true;
+                return false;
+            };
 
-                self.meet(v, other, theirs).map(|v| (k, v))
-            })
-            .collect();
-        let mine = std::mem::take(&mut self.slots);
+            changed |= kept != *mine;
+            *mine = kept;
+            true
+        };
 
-        self.slots = mine
-            .into_iter()
-            .filter_map(|(k, v)| {
-                let theirs = other.slots.get(&k).copied()?;
+        values.retain(|k, v| join(other.values.get(k).copied(), v));
+        slots.retain(|k, v| join(other.slots.get(k).copied(), v));
 
-                self.meet(v, other, theirs).map(|v| (k, v))
-            })
-            .collect();
-        self.zero.retain(|n| other.zero.contains(n));
-        self.nonzero.retain(|n| other.nonzero.contains(n));
-        self.contexts
-            .retain(|k, v| other.contexts.get(k) == Some(v));
+        let kept = (zero.len(), nonzero.len(), contexts.len());
 
-        if self.current != other.current {
-            self.current = None;
+        zero.retain(|n| other.zero.contains(n));
+        nonzero.retain(|n| other.nonzero.contains(n));
+        contexts.retain(|k, v| other.contexts.get(k) == Some(v));
+        changed |= kept != (zero.len(), nonzero.len(), contexts.len());
+
+        if *current != other.current && current.is_some() {
+            *current = None;
+            changed = true;
         }
 
-        *self != before
+        changed
     }
 }
 

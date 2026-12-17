@@ -496,8 +496,15 @@ impl Compiler {
             // The procedures this edit made, and nothing the program had before it.
             let file = self.proc(id).span.file;
             let wanted = self.ide_wants(file);
-            let p = self.proc(id);
             let fresh = i >= procs_before;
+
+            // `f: *Table` makes a procedure polymorphic, which is only known once the names
+            // resolve: it is a procedure to check only when it is not.
+            if fresh && wanted {
+                let _ = self.refresh_implicit_poly(id);
+            }
+
+            let p = self.proc(id);
 
             if !fresh
                 || !wanted
@@ -827,8 +834,20 @@ impl Compiler {
             range.start,
         );
         let segment = self.src.sources.add_file(source);
-        let stmts = crate::parser::parse_stmts_range(segment, text, range.clone())
-            .map_err(|_| DeclarationRefused::Syntax)?;
+        let (stmts, lenient) =
+            jaic_syntax::parser::parse_stmts_range_noting(segment, text, range.clone())
+                .map_err(|_| DeclarationRefused::Syntax)?;
+        let was_lenient = self
+            .ed
+            .facts()
+            .and_then(|facts| facts.trees.get(&block.file))
+            .is_some_and(|tree| tree.file.lenient.iter().any(|l| inside(l.span)));
+
+        // A construct read leniently is reported by the parse of the whole file, which a
+        // check of the whole program does again.
+        if !lenient.is_empty() || was_lenient {
+            return Err(DeclarationRefused::Syntax);
+        }
 
         // Nothing left of what was there: what only the deleted declarations reached stays
         // checked in the kept compile, which a compile of the text would not have.
@@ -838,6 +857,10 @@ impl Compiler {
                 .any(|stmt| !matches!(stmt.kind, ast::StmtKind::Decl(_)))
         {
             return Err(DeclarationRefused::NotADeclaration);
+        }
+
+        if super::replace::declares_a_type_in_a_body(&stmts) {
+            return Err(DeclarationRefused::Type);
         }
 
         if super::replace::runs_code(&stmts) {
@@ -900,24 +923,30 @@ impl Compiler {
         let mut news = stmts.into_iter().map(Arc::new);
         let mut edits = Vec::new();
 
-        for (at, &span) in removed.iter().enumerate() {
+        // The declarations after the first go before any comes: a new one may have the name of
+        // an old one that is not where it stands (two swapped).
+        for &span in removed.iter().skip(1) {
             edits.push(DeclarationEdit {
                 file: origin,
                 removed: Some(span),
-                added: news.next().map(|stmt| (stmt, vis)),
+                added: None,
                 shares_place: false,
             });
-
-            if at == 0 {
-                // The rest of the new ones, in the place the first old one had.
-                edits.extend(news.by_ref().map(|stmt| DeclarationEdit {
-                    file: origin,
-                    removed: None,
-                    added: Some((stmt, vis)),
-                    shares_place: true,
-                }));
-            }
         }
+
+        edits.push(DeclarationEdit {
+            file: origin,
+            removed: removed.first().copied(),
+            added: news.next().map(|stmt| (stmt, vis)),
+            shares_place: false,
+        });
+        // The rest of the new ones, in the place the first old one had.
+        edits.extend(news.map(|stmt| DeclarationEdit {
+            file: origin,
+            removed: None,
+            added: Some((stmt, vis)),
+            shares_place: true,
+        }));
 
         self.ide_edit_declarations(&edits)
     }

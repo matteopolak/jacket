@@ -7,6 +7,7 @@ use super::{
     BlockEffects, Effect, Event, HashMap, HashSet, Kind, LifetimeArgument, Path, Procs, Resolver,
     Root, returning_blocks, value,
 };
+use crate::rules::lifetime_summary::Seen;
 
 impl Resolver<'_> {
     /// The fields of parameters that every normal return leaves holding another parameter
@@ -103,7 +104,7 @@ impl Resolver<'_> {
                 let Some(p) = p.filter(|p| self.write_sources.contains_key(p)) else {
                     return Vec::new();
                 };
-                let Some(dest) = self.location(p, all, &mut HashSet::default(), 0) else {
+                let Some(dest) = self.location(p, all, &mut Seen::default(), 0) else {
                     return Vec::new();
                 };
 
@@ -169,7 +170,7 @@ impl Resolver<'_> {
         args: &[LifetimeArgument],
         all: &Procs,
     ) -> Option<(Path, usize)> {
-        let dest = self.substitute(dest, args, all, &mut HashSet::default(), 0)?;
+        let dest = self.substitute(dest, args, all, &mut Seen::default(), 0)?;
         let arg = args.iter().find(|a| a.formal == formal)?;
 
         match self.value(value(arg)?, all)? {
@@ -210,7 +211,7 @@ impl Resolver<'_> {
             .retains
             .iter()
             .filter_map(|(dest, formal)| {
-                let dest = self.substitute(dest, args, all, &mut HashSet::default(), 0)?;
+                let dest = self.substitute(dest, args, all, &mut Seen::default(), 0)?;
                 let arg = args.iter().find(|a| a.formal == *formal)?;
 
                 Some((dest, arg))

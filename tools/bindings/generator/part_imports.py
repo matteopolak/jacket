@@ -17,10 +17,18 @@ WORD = re.compile(r"(?<![\w.,])([A-Za-z_]\w*)(?!\w)(?!\s*:(?!:))")
 
 
 def without_comments_and_strings(text):
-    """`text` without its comments, with each string empty."""
-    text = re.sub(r"//[^\n]*", "", text)
-    text = re.sub(r"/\*.*?\*/", "", text, flags=re.DOTALL)
-    return re.sub(r'"(?:\\.|[^"\\])*"', '""', text)
+    """`text` without its comments, with each string empty. A string is read first where it starts before a comment
+    does, so a `//` inside one is not a comment.
+
+    >>> without_comments_and_strings('a :: "// b"; // c\\nd')
+    'a :: ""; \\nd'
+    """
+    return re.sub(
+        r'"(?:\\.|[^"\\])*"|//[^\n]*|/\*.*?\*/',
+        lambda found: '""' if found.group().startswith('"') else "",
+        text,
+        flags=re.DOTALL,
+    )
 
 
 def scan(text):
@@ -109,23 +117,25 @@ def find_cycle(imports):
         visit(part)
 
 
-def alias(part):
+def alias(part, namespace="Posix"):
     """The name a part is imported under: `dynamic-loading` is `Posix_Dynamic_Loading`.
 
     >>> alias("dynamic-loading")
     'Posix_Dynamic_Loading'
+    >>> alias("shell-api", "Windows_Api")
+    'Windows_Api_Shell_Api'
     """
-    return "Posix_" + "_".join(word.capitalize() for word in part.split("-"))
+    return namespace + "_" + "_".join(word.capitalize() for word in part.split("-"))
 
 
-def add_imports(text, names):
+def add_imports(text, names, prefix=PREFIX, namespace="Posix"):
     """`text` with each part in `names` imported at the start of its `#scope_export` section, and `using` them, so the
     declarations of a part are reached through the parts that name them (`Posix_Time.tm` is the record whether the
     headers declare it in `time` or in `types`)."""
     if not names:
         return text
 
-    lines = "".join(f'using {alias(name)} :: #import "{PREFIX}/{name}";\n' for name in names)
+    lines = "".join(f'using {alias(name, namespace)} :: #import "{prefix}/{name}";\n' for name in names)
     head, marker, rest = text.partition("#scope_export\n")
     return head + marker + "\n" + lines + rest
 
@@ -215,3 +225,81 @@ def drop_unused_import(text, module, names):
         return text
 
     return rest
+
+
+def chunks(text):
+    """`text` after its `#scope_export` as declarations: [name or None, lines], a declaration being the lines from one
+    that starts a line of its own to the next. A layout check (`#assert(offset_of(X, ...))`) is named by what it checks
+    in a third item.
+    """
+    rest = text.partition("#scope_export\n")[2]
+    found = []
+    for line in rest.split("\n"):
+        if line and (line[0].isalpha() or line[0] in "_#") and not line.startswith(("#if", "#else")):
+            named = re.match(r"([A-Za-z_]\w*)\s*(::|:(?!:))", line)
+            checked = re.match(r"#assert\(\s*(?:offset_of|size_of|align_of)\(\s*([A-Za-z_]\w*)", line)
+            found.append([named.group(1) if named else None, [line]] + ([checked.group(1)] if checked else []))
+        elif found:
+            found[-1][1].append(line)
+    return found
+
+
+def follow_interfaces(parts):
+    """`parts` ({name: text}) with the table of each COM interface (`IFooVtbl`, which a macro expands to and so has no
+    header of its own) and its layout checks in the part that declares the interface (`IFoo`). The two name each other,
+    so they cannot be in parts that import each other.
+    """
+    where = {}
+    for part, text in parts.items():
+        for name in definitions(text):
+            where[name] = part
+
+    moved = {}
+    result = dict(parts)
+    for part, text in parts.items():
+        for chunk in chunks(text):
+            name = chunk[0] if chunk[0] else (chunk[2] if len(chunk) > 2 else None)
+            if name and name.endswith("Vtbl") and where.get(name[: -len("Vtbl")], part) != part:
+                moved.setdefault((part, where[name[: -len("Vtbl")]]), []).append(chunk)
+
+    for (source, target), found in moved.items():
+        text = result[source]
+        for chunk in found:
+            body = "\n".join(chunk[1])
+            text = text.replace(body, "", 1)
+        result[source] = text
+        result[target] = result[target].rstrip("\n") + "\n" + "\n".join("\n".join(chunk[1]) for chunk in found) + "\n"
+    return result
+
+
+def hoist_shared_enums(parts, part):
+    """`parts` ({name: text}) with each enum that several of them declare, alike, moved to `part`, which every one of
+    them imports. Each part is written with the enums of the source's metadata (win32metadata) that its own
+    declarations use, so one that two parts use is written in both.
+
+    An enum a part declares that another part declares as something else (the headers' enum of that name) is left to
+    that one: the metadata's is dropped, and the declarations typed with it name the headers' type.
+    """
+    found = {}
+    for name, text in parts.items():
+        for chunk in chunks(text):
+            if chunk[0]:
+                found.setdefault(chunk[0], []).append((name, "\n".join(chunk[1])))
+
+    result = dict(parts)
+    hoisted = []
+    for name, copies in found.items():
+        if len(copies) < 2 or not all(re.match(rf"{re.escape(name)} :: enum(_flags)? ", body) for _, body in copies):
+            continue
+        if len({body for _, body in copies}) != 1:
+            # The headers' enum and the metadata's: keep the one that is not a list of `NAME :: value;` members only.
+            continue
+        for owner, body in copies:
+            result[owner] = result[owner].replace(body, "", 1)
+        hoisted.append(copies[0][1])
+
+    if hoisted:
+        first = next(iter(parts.values()))
+        header = first.partition("#scope_file\n")[0].partition("#scope_export\n")[0]
+        result[part] = header + "#scope_export\n\n" + "\n\n".join(hoisted) + "\n"
+    return result

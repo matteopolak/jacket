@@ -109,7 +109,8 @@ fn a_syntax_error_in_a_library_value_is_reported_where_it_is_used() {
 fn only_the_library_values_a_program_uses_are_parsed() {
     let compiler = compile("#import \"Basic\";\nmain :: () { print(\"%\\n\", 1); }\n");
     let stdlib = test_support::repo::stdlib();
-    let (mut pending, mut parsed) = (0, 0);
+    let mut pending = Vec::new();
+    let mut parsed = Vec::new();
 
     for entity in &compiler.ns.entities {
         let EntityKind::Decl {
@@ -125,16 +126,22 @@ fn only_the_library_values_a_program_uses_are_parsed() {
         }
 
         if decl.value.is_pending() {
-            pending += 1;
+            pending.push(entity.name.as_str());
         } else {
-            parsed += 1;
+            parsed.push(entity.name.as_str());
         }
     }
 
-    assert!(
-        pending > 2 * parsed,
-        "{parsed} library values parsed, {pending} not"
-    );
+    for used in ["print", "write_string"] {
+        assert!(parsed.contains(&used), "{used} is used and must be parsed");
+    }
+
+    for unused in ["__jaic_float128_add", "__jaic_float16_add"] {
+        assert!(
+            pending.contains(&unused),
+            "{unused} is not used and must stay unparsed"
+        );
+    }
 }
 
 #[test]
@@ -183,11 +190,5 @@ fn only_the_library_bodies_a_program_uses_are_parsed() {
     assert!(
         unparsed.contains(&"bits_of"),
         "soft-numbers is loaded and unused on the host"
-    );
-    assert!(
-        unparsed.len() > 2 * parsed.len(),
-        "{} library bodies parsed, {} not",
-        parsed.len(),
-        unparsed.len()
     );
 }

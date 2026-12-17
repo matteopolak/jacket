@@ -46,4 +46,4 @@ release :: (arguments: *Arguments) #no_context {
 
 #scope_file
 #import "internal/libc";
-#if OS == .WINDOWS Windows_Api :: #import "internal/bindings/windows-api";
+#if OS == .WINDOWS Windows_Api :: #import "internal/bindings/windows-api/shell-api";

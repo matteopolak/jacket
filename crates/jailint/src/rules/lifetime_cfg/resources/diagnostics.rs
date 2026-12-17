@@ -643,7 +643,14 @@ fn witnesses(
         };
 
         if let CfgOp::Resource(op) = &model.blocks[i].op
-            && kills(cx, op, kind, region, &state[..=relevant.len() * 2], &index)
+            && kills(
+                cx,
+                op,
+                kind,
+                region,
+                &state[..=super::retained::born(relevant.len(), kind)],
+                &index,
+            )
         {
             let (Op::Free {
                 span: site, ..
@@ -931,7 +938,7 @@ impl Proof<'_> {
                 op,
                 self.kind,
                 self.region,
-                &state[..=self.relevant.len() * 2],
+                &state[..=super::retained::born(self.relevant.len(), self.kind)],
                 &|cell| self.relevant.get(&cell).copied(),
             )
         })
@@ -1182,7 +1189,7 @@ fn entrypoint_activation(cx: &Cx, body: &LifetimeBody) -> bool {
                     .targets
                     .get(caller.procedure, *callee)
                     .procedures
-                    .contains(&body.procedure),
+                    .contains(body.procedure),
                 _ => false,
             })
     })

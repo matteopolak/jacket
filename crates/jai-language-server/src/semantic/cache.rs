@@ -1171,6 +1171,7 @@ impl Cache {
             cost,
             complete: errors.is_empty() && !stopped,
             errors,
+            handed: BTreeMap::new(),
             lints: BTreeMap::new(),
             closed_syntax,
             calls,

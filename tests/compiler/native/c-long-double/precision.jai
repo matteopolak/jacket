@@ -56,5 +56,14 @@ main :: () {
     }
 
     print("\n");
+
+    // A conversion to an integer saturates past its range and turns NaN into zero, as compiled code does.
+    big: Long_Double = 1;
+    for 1..70 big *= 2;
+
+    zero: Long_Double = 0;
+    nan := zero / zero;
+
+    print("% % % % %\n", cast(s64) big, cast(s64) -big, cast(s64) nan, cast(u64) big, cast(s64) cast(Long_Double) 12345);
 }
 // Ours: C long double handling on each jaic backend and in the interpreter

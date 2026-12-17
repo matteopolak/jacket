@@ -68,7 +68,7 @@
 
 #scope_file
 #if OS == .WINDOWS {
-    Calendar_Windows :: #import "internal/bindings/windows-api";
+    Calendar_Windows :: #import "internal/bindings/windows-api/kernel";
     Calendar_Date :: #import "internal/time/gregorian";
 
     windows_calendar_input_failure :: () -> Apollo_Time {

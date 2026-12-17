@@ -7,6 +7,7 @@ use crate::sema::HashSet;
 use crate::sema::lower::{FnCtx, Immutable, Operand};
 use crate::sema::options_access::Frame;
 use crate::sema::scope::{EntityKind, ScopeKind, UsingEntry};
+use crate::sema::unit_cache::BodySlot;
 use crate::sema::{
     Arc, Compiler, Diagnostic, ProcId, Result, Span, Sym, TypeId, Value, ast, err, ir,
 };
@@ -82,7 +83,20 @@ impl Compiler {
 
         self.pr.lowering_depth += 1;
         let frame = self.ed.enter(Owner::Body(id));
-        let result = self.lower_body_inner(id);
+        let slot = self.body_slot(id);
+        let log = matches!(slot, BodySlot::Missing(..));
+
+        if log {
+            self.effects_begin();
+        }
+
+        let result = self.lower_body_inner(id, &slot);
+
+        if let BodySlot::Missing(key, epoch) = slot
+            && log
+        {
+            self.keep_body(id, result.is_ok(), key, epoch);
+        }
 
         self.ed.leave(frame);
 
@@ -235,10 +249,39 @@ impl Compiler {
             .retain(|_, proc| !dropped.contains(proc));
     }
 
-    fn lower_body_inner(&mut self, id: ProcId) -> Result<()> {
+    fn lower_body_inner(&mut self, id: ProcId, slot: &BodySlot) -> Result<()> {
         let Some(ProcTarget::Func(func_id)) = self.proc(id).target else {
             return Ok(());
         };
+
+        let replayed = match slot {
+            BodySlot::Kept(body) => self.take_kept_body(id, body),
+            _ => None,
+        };
+
+        if let Some(func) = replayed {
+            if !self.options.verify_stored_bodies {
+                self.out.program.funcs[func_id.0 as usize] = Some(func);
+
+                return Ok(());
+            }
+
+            // A check of the stored body: lower it as well and compare.
+            let result = self.lower_body_code(id, Some(func_id));
+            let lowered = self.out.program.funcs[func_id.0 as usize]
+                .as_ref()
+                .map(|f| self.listing_by_content(f));
+
+            assert_eq!(
+                lowered,
+                Some(self.listing_by_content(&func)),
+                "the stored body of `{}` is not the one lowering it makes",
+                self.proc(id).name
+            );
+
+            return result;
+        }
+
         self.lower_body_code(id, Some(func_id))
     }
 

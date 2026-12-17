@@ -2,6 +2,7 @@
 use jaic::sema::Compiler;
 
 use super::{Event, HashMap, HashSet, LifetimeBody, ProcId, Procs, Val};
+use crate::rules::lifetime_summary::Seen;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(in crate::rules) struct Observable {
@@ -296,7 +297,7 @@ impl<'a> Values<'a> {
         let actual = arg
             .constant
             .map(|v| Value::Numbers(vec![v]))
-            .or_else(|| super::value(arg).and_then(|v| self.get(c, v, &mut HashSet::default(), 0)));
+            .or_else(|| super::value(arg).and_then(|v| self.get(c, v, &mut Seen::default(), 0)));
 
         match actual {
             Some(Value::Numbers(v)) if !v.is_empty() && v.iter().all(|v| matches!(v, 1 | 2)) => {
@@ -308,7 +309,7 @@ impl<'a> Values<'a> {
         }
     }
 
-    fn get(&self, c: &Compiler, v: Val, seen: &mut HashSet<Val>, depth: usize) -> Option<Value> {
+    fn get(&self, c: &Compiler, v: Val, seen: &mut Seen, depth: usize) -> Option<Value> {
         if depth > 24 || !seen.insert(v) {
             return None;
         }
@@ -364,7 +365,7 @@ impl<'a> Values<'a> {
             result
         })();
 
-        seen.remove(&v);
+        seen.remove(v);
         result
     }
 }

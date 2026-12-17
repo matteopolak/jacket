@@ -14,6 +14,8 @@ jaic builds for Android, `Extensions/UI` updates only what changed, Zed gets an 
 - Calls into overload sets with hundreds of members resolve much faster.
 - Cross-target builds of programs with many `#run` blocks, such as Protobuf schemas, are many times faster.
 - Compile-time code that reads or writes past the end of a heap block stops with an error at that access.
+- A warm compile of a small program replays stored library bodies and costs about 2.25x less.
+- A warm compile of a program using Linear and SIMD costs about 2.85x less.
 
 ### Added
 

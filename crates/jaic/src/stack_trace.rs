@@ -23,8 +23,13 @@ const ADDED_BLOCKS: usize = 12;
 /// result in the interpreter does not push a second node.
 pub fn instrument(program: &mut Program, layout: &TraceLayout, data: &DataLayout) {
     let quiet = quiet_funcs(&program.funcs);
+    // In the order of the functions' keys, so the data made for each (two alike strings are told
+    // apart by when they were made) does not depend on how the functions were numbered.
+    let mut order: Vec<usize> = (0..program.funcs.len()).collect();
 
-    for i in 0..program.funcs.len() {
+    order.sort_by_key(|&i| (program.func_keys[i], i));
+
+    for i in order {
         let Some(info) = program.funcs[i].as_ref().and_then(|f| f.trace.clone()) else {
             continue;
         };

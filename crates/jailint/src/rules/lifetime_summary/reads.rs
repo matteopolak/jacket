@@ -4,6 +4,7 @@ pub(in crate::rules) use protocol::address_query;
 pub(super) use protocol::solve as solve_queries;
 
 use super::{BlockEffects, Event, HashMap, HashSet, Path, ProcId, Procs, Resolver, Root, Summary};
+use crate::rules::lifetime_summary::Seen;
 pub(super) mod foreground;
 
 impl Resolver<'_> {
@@ -106,7 +107,7 @@ impl Resolver<'_> {
                         &s.may_reads
                     }
                 })
-                .filter_map(|p| self.substitute(p, args, all, &mut HashSet::default(), 0))
+                .filter_map(|p| self.substitute(p, args, all, &mut Seen::default(), 0))
                 .filter(|p| matches!(p.root, Root::Parameter(_)))
                 .collect();
 
@@ -136,7 +137,7 @@ impl Resolver<'_> {
             }
         }
 
-        if let Some(p) = self.stored_address(value, &mut HashSet::default())
+        if let Some(p) = self.stored_address(value, &mut Seen::default())
             && self.places.types.get(&p) == Some(&target)
         {
             return Some(p);

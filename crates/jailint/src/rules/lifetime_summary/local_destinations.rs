@@ -1,5 +1,6 @@
 //! Resolve a store through a private, singly assigned local pointer to its stack owner.
-use super::{Def, HashSet, Procs, Projection, Resolver, Root, Step, TypeId, Val};
+use super::{Def, Procs, Projection, Resolver, Root, Step, TypeId, Val};
+use crate::rules::lifetime_summary::Seen;
 
 impl Resolver<'_> {
     pub(in crate::rules) fn local_destination(
@@ -25,16 +26,16 @@ impl Resolver<'_> {
         }
 
         let stable = if let Some([source]) = self.writes.get(&slot).map(Vec::as_slice) {
-            self.private_pointer(*source, &mut HashSet::default())
+            self.private_pointer(*source, &mut Seen::default())
         } else {
-            self.private_pointer(root.0, &mut HashSet::default())
+            self.private_pointer(root.0, &mut Seen::default())
         };
 
         if projections.first() != Some(&Projection::Deref) || !stable {
             return None;
         }
 
-        let path = self.location(p, all, &mut HashSet::default(), 0)?;
+        let path = self.location(p, all, &mut Seen::default(), 0)?;
 
         if let Root::Local(owner) = path.root
             && self.local_fixed_array(owner)
@@ -73,7 +74,7 @@ impl Resolver<'_> {
             })
     }
 
-    fn private_pointer(&self, value: Val, seen: &mut HashSet<Val>) -> bool {
+    fn private_pointer(&self, value: Val, seen: &mut Seen) -> bool {
         if seen.len() >= 24 || !seen.insert(value) {
             return false;
         }
@@ -100,7 +101,7 @@ impl Resolver<'_> {
                 _ => false,
             });
 
-        seen.remove(&value);
+        seen.remove(value);
         valid
     }
 }
