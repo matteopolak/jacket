@@ -266,6 +266,53 @@ impl Compiler {
         Ok(procs)
     }
 
+    /// The `text` index operators that take a base of struct type `target`, written as `written`
+    /// (`target` or a pointer to it). Unrelated lexical operators do not hide built-in pointer
+    /// indexing. A pointer also indexes its memory, so the operators declared beside the struct
+    /// apply to a pointer only where the code imports the struct's module: generic code such as
+    /// `array_add` that indexes a `*T` means the pointer, even when `T` has an index operator.
+    pub(in crate::sema) fn index_operator_candidates(
+        &mut self,
+        scope: ScopeId,
+        text: &str,
+        written: TypeId,
+        target: TypeId,
+    ) -> Result<Vec<ProcId>> {
+        let mut procs = self.operand_operator_candidates(scope, text, &[target])?;
+
+        // Keep index/type/result validation in normal call binding once a receiver applies,
+        // rather than swallowing an arbitrary call error.
+        procs.retain(|&p| self.first_param_accepts(p, target));
+
+        if !procs.is_empty()
+            && self.ty.types.pointee(written).is_some()
+            && !self.imports_home_module(scope, target)
+        {
+            let in_scope = self.operator_candidates(scope, text)?;
+
+            procs.retain(|p| in_scope.contains(p));
+        }
+
+        Ok(procs)
+    }
+
+    /// Whether the code in `scope` is in the module that declares the struct `ty`, or imports it,
+    /// under a name (`V :: #import "Vec"`) or not.
+    fn imports_home_module(&mut self, scope: ScopeId, ty: TypeId) -> bool {
+        let Some(home) = self.ty.struct_home_scope(ty) else {
+            return true;
+        };
+        let here = self.ns.scopes[scope.0 as usize].module;
+        let there = self.ns.scopes[home.0 as usize].module;
+
+        here == there
+            || self.imported_modules(here).contains(&there)
+            || self
+                .namespace_aliases(scope)
+                .iter()
+                .any(|&(_, module)| module == there)
+    }
+
     /// A struct operand no `operator` overload takes stands for its `#as` member that is not a
     /// struct (`#as socket: s32`), so `a.handle == b.handle` compares the integers. The operands
     /// when one is converted, `None` otherwise.
@@ -818,13 +865,18 @@ impl Compiler {
         Ok(Some(r))
     }
 
-    /// Calls the `text` operator overload of the struct `base`, or of the struct it points to, with `index`. Returns `Ok(None)` when `base` is not a struct or no overload takes it as its first parameter, so that built-in indexing applies.
+    /// Calls the `text` operator overload of the struct `base`, or of the struct it points to, with `index`. Returns `Ok(None)` when `base` is not a struct or no overload takes it as its first parameter, so that built-in indexing applies. `written` is the base's type as the code wrote it, before a struct place was taken by address.
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "an operator call's operands and context"
+    )]
     pub fn try_index_operator_overload(
         &mut self,
         f: &mut FnCtx,
         scope: ScopeId,
         text: &str,
         base: &Operand,
+        written: TypeId,
         index: &Operand,
         span: Span,
     ) -> Result<Option<Operand>> {
@@ -835,12 +887,7 @@ impl Compiler {
             return Ok(None);
         }
 
-        let mut procs = self.operand_operator_candidates(scope, text, &[target])?;
-
-        // Unrelated lexical operators do not hide builtin pointer indexing.
-        // Keep index/type/result validation in normal call binding once a
-        // receiver applies, rather than swallowing an arbitrary call error.
-        procs.retain(|&p| self.first_param_accepts(p, target));
+        let procs = self.index_operator_candidates(scope, text, written, target)?;
 
         if procs.is_empty() {
             return Ok(None);

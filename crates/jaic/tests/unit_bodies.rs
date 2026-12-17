@@ -611,3 +611,33 @@ fn bodies_naming_a_type_descriptor_or_a_default_image_are_kept_and_make_them_aga
     assert!(cold.body_built >= 2, "{cold:?}");
     assert!(warm.body_hit >= 2, "{warm:?}");
 }
+
+#[test]
+fn a_run_of_generated_code_is_kept_and_answered_like_a_short_one() {
+    let dir = test_support::TempDir::new("unit-bodies-big-run");
+    let entry = dir.join("program.jai");
+    let steps = "    x += 1;\n".repeat(3000);
+    let big = format!("#import \"Basic\";\n#run {{\n    x := 0;\n{steps}}}\nmain :: () {{}}\n");
+    let stdlib = test_support::repo::root().join("stdlib");
+
+    std::fs::write(&entry, big).unwrap();
+
+    let cache = Arc::new(UnitCache::default());
+    let (_, first, _) = compile_facts(Some(&cache), &entry, &stdlib, 1, false);
+    let (_, second, _) = compile_facts(Some(&cache), &entry, &stdlib, 1, false);
+
+    assert!(first.run_built > 0, "{first:?}");
+    assert!(second.run_hit > first.run_hit, "{second:?}");
+}
+
+#[test]
+fn a_body_written_in_inserted_text_is_kept_by_the_text() {
+    let library = "#insert \"made :: (x: s64) -> s64 { return x + 3; }\";\n\
+        user :: (x: s64) -> s64 { return made(x) * 2; }\n";
+    let program = "#import \"Mini\";\nmain :: () { a := user(1); }\n";
+    let (cold, warm, _) =
+        kept_mini_bodies_make_what_source_makes(library, program, &["made", "user"]);
+
+    assert!(cold.body_built >= 2, "{cold:?}");
+    assert!(warm.body_hit >= 2, "{warm:?}");
+}

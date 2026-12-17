@@ -69,7 +69,7 @@ gm_record_function_macro :: (cur: CXCursor) {
         while true {
             if at >= texts.count || texts[at].kind != .Identifier return;
 
-            Generator_Session.append_owned(session, *macro.parameters, Generator_Session.copy_text(session, texts[at].text));
+            Generator_Session.append_movable_owned(session, *macro.parameters, Generator_Session.copy_text(session, texts[at].text));
             at += 1;
 
             if at >= texts.count return;
@@ -87,7 +87,7 @@ gm_record_function_macro :: (cur: CXCursor) {
         token := texts[index];
         // Stringizing, token pasting and variadic arguments have no procedure form.
         if token.text == "#" || token.text == "##" || token.text == "__VA_ARGS__" return;
-        Generator_Session.append_owned(session, *macro.body, Function_Macro_Token.{ Generator_Session.copy_text(session, token.text), token.kind });
+        Generator_Session.append_movable_owned(session, *macro.body, Function_Macro_Token.{ Generator_Session.copy_text(session, token.text), token.kind });
     }
 
     fill_location(*macro.location, cur);

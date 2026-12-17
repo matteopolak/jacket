@@ -174,7 +174,7 @@ impl Compiler {
     }
 
     /// The modules `module` imports, from the imports of its own scope and of its files.
-    fn imported_modules(&self, module: ModuleId) -> Vec<ModuleId> {
+    pub(in crate::sema) fn imported_modules(&self, module: ModuleId) -> Vec<ModuleId> {
         let mut scopes = vec![self.ns.modules[module.0 as usize].scope];
 
         scopes.extend(

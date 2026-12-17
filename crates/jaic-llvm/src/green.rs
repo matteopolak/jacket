@@ -510,7 +510,7 @@ impl Body {
             Ty::F32 | Ty::F64 => Inst::FConst {
                 dst,
                 ty,
-                value: 0.0,
+                value: jaic::ir::FloatBits(0.0),
             },
             _ => Inst::IConst {
                 dst,

@@ -24,6 +24,11 @@
 //! when the name is also mentioned where the rule cannot follow it (a nested procedure, a code
 //! block): the allocator in force may be temporary storage, and then nothing is leaked.
 //!
+//! A call whose procedure also keeps the result somewhere that outlives the call, in a global
+//! or in storage reached through an argument (`array_add(*owner.items, item); return item;`),
+//! hands the memory to that storage and returns only a borrowed pointer, unless the argument
+//! is the address of the caller's own variable (`open(*local)`), which dies with it.
+//!
 //! Off by default: ownership conventions differ, and a program that allocates once for its whole
 //! run may leak on purpose.
 use jaic::ast::walk::{Node, walk};

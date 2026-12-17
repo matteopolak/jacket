@@ -9,6 +9,7 @@ mod platform_skip;
 mod platform_tests;
 mod punct;
 mod quote;
+mod raw_if;
 mod scan;
 pub(crate) mod skip;
 mod value_map;
@@ -244,6 +245,13 @@ impl<'a> IntoIterator for &'a TokenList {
     fn into_iter(self) -> Self::IntoIter {
         self.tokens.iter()
     }
+}
+
+/// Makes the lexer read every `#if` condition from its tokens (`true`) or from its text first
+/// (`false`, as it is), on this thread.
+#[cfg(test)]
+pub(crate) fn set_raw_if_off(off: bool) {
+    platform_tests::RAW_IF_OFF.with(|flag| flag.set(off));
 }
 
 #[cfg(test)]

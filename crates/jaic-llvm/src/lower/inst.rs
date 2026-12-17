@@ -149,9 +149,10 @@ impl<'ctx> Backend<'ctx, '_> {
                 ty,
                 value,
             } => {
+                let value = value.0;
                 let v = match ty {
-                    Ty::F32 => self.ctx.f32_type().const_float(*value),
-                    _ => self.ctx.f64_type().const_float(*value),
+                    Ty::F32 => self.ctx.f32_type().const_float(value),
+                    _ => self.ctx.f64_type().const_float(value),
                 };
 
                 self.set(st, *dst, v.into());

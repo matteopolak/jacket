@@ -209,7 +209,7 @@ impl Resolver<'_> {
 impl Resolver<'_> {
     /// The value a load of caller-owned memory yields because this body stored it there, found on
     /// first use so the calls in between can be judged by the summaries solved by then.
-    fn stored_load(&self, load: Val, summaries: &Procs) -> Option<Val> {
+    pub(super) fn stored_load(&self, load: Val, summaries: &Procs) -> Option<Val> {
         self.core
             .stored_loads
             .get_or_init(|| {

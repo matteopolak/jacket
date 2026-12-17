@@ -293,6 +293,16 @@ sys_remove_file :: (path: string) -> Fs_Failure {
 
     defer free(name);
 
+    // A link to a folder goes the way a folder does: `DeleteFileW` refuses it.
+    attributes := Windows_Api.GetFileAttributesW(name);
+    folder_link := attributes != Windows_Api.INVALID_FILE_ATTRIBUTES && (attributes & Windows_Api.FILE_ATTRIBUTE_DIRECTORY) != 0 && (attributes & Windows_Api.FILE_ATTRIBUTE_REPARSE_POINT) != 0;
+
+    if folder_link {
+        if Windows_Api.RemoveDirectoryW(name) == 0 return system_failure(path);
+
+        return .{};
+    }
+
     if Windows_Api.DeleteFileW(name) == 0 return system_failure(path);
 
     return .{};

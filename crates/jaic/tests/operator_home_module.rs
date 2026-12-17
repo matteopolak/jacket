@@ -44,6 +44,10 @@ sum :: (a: $T, b: T) -> T { return a + b; }";
 const PICKY: &str = "Pair :: struct (T: Type) { v: T; }
 operator + :: (a: $A/Pair, b: $B/Pair) -> A #modify { return A == B, \"mixed element types\"; } { return a; }";
 
+/// Generic copies through a pointer, in a module that never imports `Vec`.
+const COPY: &str = "put :: (data: *$T, i: int, value: T) { data[i] = value; }
+get :: (data: *$T, i: int) -> T { return data[i]; }";
+
 /// A type whose operator its module keeps to itself.
 const HIDDEN: &str = "Secret :: struct { n: int; }
 #scope_module
@@ -59,6 +63,7 @@ fn compile(main: &str) -> (Result<(), Box<Diagnostic>>, Vec<Diagnostic>, Compile
     fs.insert("/modules/Generic_Ops/module.jai", GENERIC_OPS.as_bytes());
     fs.insert("/modules/Hidden/module.jai", HIDDEN.as_bytes());
     fs.insert("/modules/Picky/module.jai", PICKY.as_bytes());
+    fs.insert("/modules/Copy/module.jai", COPY.as_bytes());
     fs.insert("/main.jai", main.as_bytes());
     // The reflection types a `#modify` reads.
     fs.insert(
@@ -379,4 +384,23 @@ fn a_modify_that_rejects_a_plain_import_does_not_ask_for_it_again() {
 
     assert!(import_suggestions(&error).is_empty(), "{text}");
     assert!(!text.contains("is declared in the"), "{text}");
+}
+
+#[test]
+fn a_pointer_indexed_in_a_module_that_does_not_import_the_type_module_is_a_pointer() {
+    // `Copy` indexes a `*T` and never imports `Vec`, so `Grid`'s `operator *[]` is not what its
+    // `data[i]` means there: the pointer steps to the next `Grid`.
+    compiles_cleanly(
+        "#import \"Copy\"; V :: #import \"Vec\";
+        verify :: () -> bool {
+            grids: [3] V.Grid;
+            g: V.Grid;
+            g.cells[1] = 7;
+            put(grids.data, 2, g);
+            h := get(grids.data, 2);
+            return grids[2].cells[1] == 7 && h.cells[1] == 7 && grids[0].cells[1] == 0;
+        }
+        #assert verify();
+        main :: () {}",
+    );
 }

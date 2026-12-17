@@ -291,7 +291,7 @@ def main_variadic(here):
         cs.append(c + "\n")
         js.append(j + "\n")
         checks.append(k)
-    js.append("main :: () {\n" + "\n".join(checks) + "\n    if failures == 0 print(\"ok\\n\");\n}\n")
+    js.append("main :: () {\n" + "\n".join(checks) + "\n    if failures == 0 print(\"ok\\n\");\n}\n// Ours: C variadic calls with aggregates on each jaic backend and in the interpreter\n")
     os.makedirs(os.path.join(here, "..", "c-variadic-aggregates"), exist_ok=True)
     out = os.path.join(here, "..", "c-variadic-aggregates")
     with open(os.path.join(out, "variadics.c"), "w") as f:
@@ -336,7 +336,7 @@ def main(argv=None):
             cs.append(c + "\n")
             js.append(j + "\n")
             checks.append(k)
-        js.append("main :: () {\n" + "\n".join(checks) + "\n    if failures == 0 print(\"ok\\n\");\n}\n")
+        js.append("main :: () {\n" + "\n".join(checks) + "\n    if failures == 0 print(\"ok\\n\");\n}\n// Ours: C aggregate passing and returning on each jaic backend and in the interpreter\n")
         programs.append("\n".join(js))
     with open(os.path.join(here, "shapes.c"), "w") as f:
         f.write("\n".join(cs))

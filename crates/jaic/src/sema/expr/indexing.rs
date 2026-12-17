@@ -16,7 +16,9 @@ impl Compiler {
         index: &Operand,
         span: Span,
     ) -> Result<Option<Operand>> {
-        if !self.pointer_index_reachable(scope, base.ty())? {
+        let written = base.ty();
+
+        if !self.pointer_index_reachable(scope, written)? {
             return Ok(None);
         }
 
@@ -55,7 +57,8 @@ impl Compiler {
             // normal call binder retains their type and conversion rules.
             operand => operand,
         };
-        let Some(result) = self.try_index_operator_overload(f, scope, "*[]", &base, index, span)?
+        let Some(result) =
+            self.try_index_operator_overload(f, scope, "*[]", &base, written, index, span)?
         else {
             return Ok(None);
         };
@@ -88,9 +91,9 @@ impl Compiler {
             return Ok(false);
         }
 
-        let procs = self.operand_operator_candidates(scope, "*[]", &[target])?;
-
-        Ok(procs.iter().any(|&p| self.first_param_accepts(p, target)))
+        Ok(!self
+            .index_operator_candidates(scope, "*[]", ty, target)?
+            .is_empty())
     }
 
     /// [`Self::pointer_index_reachable`] for the base expression of an indexed assignment target
@@ -355,7 +358,8 @@ impl Compiler {
             None
         };
         // `operator []` when one matches, else `operator *[]` dereferenced.
-        let getter = self.try_index_operator_overload(f, scope, "[]", &base_op, &index_op, span);
+        let getter =
+            self.try_index_operator_overload(f, scope, "[]", &base_op, bty, &index_op, span);
 
         if let Ok(Some(result)) = getter {
             return Ok(result);

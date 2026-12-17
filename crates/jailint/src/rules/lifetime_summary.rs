@@ -47,6 +47,7 @@ mod global_destinations;
 mod indirect;
 mod infer;
 mod interfaces;
+mod keeps;
 mod local_destinations;
 mod nullable;
 mod observable;
@@ -277,6 +278,11 @@ pub(super) struct Summary {
     pub read_members: HashMap<usize, HashSet<Vec<jaic::intern::Sym>>>,
     pub unknown_write: HashSet<usize>,
     pub escapes: HashSet<usize>,
+    /// `(kept, holder)`: the body keeps parameter `kept` where the caller still reaches it,
+    /// through parameter `holder` or, for `None`, in a global (see `keeps`).
+    pub keeps: HashSet<(usize, Option<usize>)>,
+    /// `(result, holder)`: result `result` is an allocation the body also keeps that way.
+    pub kept_returns: HashSet<(usize, Option<usize>)>,
     pub normal_return: Option<bool>,
     pub may: HashMap<Effect, Vec<Site>>,
     pub guaranteed: HashMap<Effect, Vec<Site>>,
@@ -922,6 +928,7 @@ struct Writes {
     effects: Vec<(Effect, Vec<Site>)>,
     unknown: HashSet<usize>,
     escapes: HashSet<usize>,
+    keeps: keeps::Keeps,
     retains: HashMap<Path, usize>,
     /// Places written on every path that returns normally.
     overwrites: HashSet<Path>,

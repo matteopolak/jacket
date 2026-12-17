@@ -1,3 +1,4 @@
+// test: skip_on(.WASM, reason = "needs the mbedTLS bindings, which have no wasm layout")
 // The keyed-digest declarations of the generated mbedTLS bindings (`internal/bindings/mbedtls`) against the published vectors:
 // HMAC-SHA-256 of RFC 4231 (test case 2), HKDF-SHA-256 of RFC 5869 (test case 1), and the constant-time comparison.
 #import "Basic";

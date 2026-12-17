@@ -419,50 +419,54 @@ The hello and Linear numbers rise by about 0.5 M, the cost of hashing the progra
 
 **Cold compile with no store.** The recording of a body's effects starts only when a store is attached (`body_slot` returns before `effects_begin` otherwise), and the other bookkeeping is a vector check. Measured with `jaic -check` (instruction counts) against the tree before the body store (`42f83e65`): hello 155.87 M then, 155.84 M now; `examples/editor` 2,315.7 M then, 2,320.2 M now (+0.2%). The one cost that was always paid was settling the keys of alike globals twice, once after lowering and once after the dead code is dropped; the first was removed (+4.9 M on the editor) and the second reads only the globals that need it. The corpus projects are not in this checkout, so the corpus `check` numbers of the CI gate were not measured here.
 
-### What is left (after the missing effects were recorded and nested bodies got logs)
+### What is left (after type descriptors and default images were made replayable)
 
 **More kinds of effect are recorded.** A body is no longer refused because lowering it made one of these:
 
 - a library, by resolving the declaration of a foreign procedure it calls (checked against the foreign symbols the body made);
 - the static storage of an aggregate constant's address, the one global every body that takes the address shares (`Output::const_addr_globals`). The stored body keeps the global with the type of the constant, and a replay finds it by its type, bytes and pointers, or makes it once;
-- a `#run` that only computed its answer (`effects_run_done`, the single point a run is recorded at, next to `#modify`).
+- a `#run` that only computed its answer (`effects_run_done`, the single point a run is recorded at, next to `#modify`);
+- the `Type_Info` descriptor of a type and the default image a variable of a type is initialized from. The stored body names the type (`GlobalRef::TypeInfo`, `GlobalRef::Default`) and a replay asks for the global again, which builds what lowering the body would have built, and the initializer procedure that the descriptor makes (`effects_type_func`).
 
 A body lowered inside another has a log of its own. When it is stored, the outer body takes over what it asked for, so the functions it made are accounted for; when it is refused, the outer body is refused too, as it cannot say what happened. A body lowered with no log taints every body around it.
 
+The key of a run holds a fingerprint of its code, not the code: the instructions are hashed as they are (`ir::Inst` and the types under it derive `Hash`; a float constant is hashed by its bits), after the numbers of functions, globals and foreign symbols were replaced by what they stand for, and each global it names is hashed once. A run of generated code costs time in step with its size and no memory for a key (`asbott--One-Std/bindings/jai/example` has one run of 35,000 instructions that the key as text made cost 180 M of its 400 M warm compile).
+
 **Measured** with `crates/jaic/examples/unit_memory_bench.rs` on macOS arm64: instructions retired, `-threads 1`, serial parse, inside the `tools/bench` sandbox, best of three; the warm figure is the mean of two further compiles. "Cold" is a compile from source with no store. The compile that fills the store costs about 2.2 times that, once.
 
-| Project | Cold | Warm before | Warm after counts | Warm after nested logs |
-| --- | --- | --- | --- | --- |
-| `rexim--aoc-2023/02` (small) | 285.1 M | 137.8 M | 133.9 M | 134.0 M |
-| `sjorsdonkers--toml-jai/examples/custom_handlers` | 449.0 M | 292.2 M | 281.8 M | 281.2 M |
-| `segcore--jai-protobuf/tools/protoc-jai` | 603.8 M | 262.1 M | 260.3 M | 258.2 M |
-| `mimhufford--jaidoku` | 570.3 M | 217.5 M | 215.5 M | 215.2 M |
-| `examples/editor` | 2,269.8 M | 1,486.2 M | 1,427.2 M | 1,409.9 M |
+| Project | Cold | Warm before | After effects | After nested logs | After type globals and run limit |
+| --- | --- | --- | --- | --- | --- |
+| `rexim--aoc-2023/02` (small) | 285.1 M | 137.8 M | 133.9 M | 134.0 M | 121.1 M |
+| `sjorsdonkers--toml-jai/examples/custom_handlers` | 449.0 M | 292.2 M | 281.8 M | 281.2 M | 249.3 M |
+| `segcore--jai-protobuf/tools/protoc-jai` | 603.8 M | 262.1 M | 260.3 M | 258.2 M | 233.5 M |
+| `mimhufford--jaidoku` | 570.3 M | 217.5 M | 215.5 M | 215.2 M | 186.2 M |
+| `asbott--One-Std/bindings/jai/example` | 385.1 M | 406.0 M | | | 260.3 M |
+| `examples/editor` | 2,269.8 M | 1,486.2 M | 1,427.2 M | 1,409.9 M | 1,218.2 M |
 
-Cold compiles do not change (within 0.5% from run to run). The editor's warm compile is 5.1% cheaper in all, with 68 more bodies kept (1,801 to 1,869 of 2,412 lowered). Count mismatches went from 76 to 0 there; the corpus has 3 left (a warning made during lowering).
+Cold compiles do not change (within 0.5% from run to run). The editor's warm compile is 18.0% cheaper in all, with 292 more bodies kept (1,801 to 2,093 of 2,412 lowered). `One-Std` was slower warm than cold, by the key of that one run; it is now 32% cheaper than cold, and what is left of its warm cost is declaring the program's own 3,200-line bindings, which only the cache of the program's own files can remove.
 
-**Refusals by class.** Counted over 38 projects of `tools/bench/gate-corpus.json` that compile without arguments (8,539 library bodies lowered, 7,277 kept, 1,262 refused) and on `examples/editor` (2,412 lowered, 1,869 kept, 543 refused). Bodies that no unit names (the "no key" rows) are not in the lowered count.
+**Refusals by class.** Counted over 38 projects of `tools/bench/gate-corpus.json` that compile without arguments (8,539 library bodies lowered, 7,917 kept, 622 refused; before this round 7,277 kept and 1,262 refused) and on `examples/editor` (2,412 lowered, 2,093 kept, 319 refused; before 1,801 and 543). Bodies that no unit names (the "no key" rows) are not in the lowered count.
 
 | Class | Corpus | Editor | Expected value |
 | --- | --- | --- | --- |
-| Names a global the compiler made from a type: `type_info.<Type>` | 351 | 141 | High. Made in one place from the type, so a replay can make it again from the stored type. |
-| Names a global the compiler made from a type: `default.<Type>` initializer image | 249 | 135 | High, with the row above. |
 | No key: instance given a type no unit names | 192 | 117 | Medium. Types of the program itself and anonymous structs. |
 | No key: the program's own bodies | 134 | 179 | Needs the cache of the program's own files (the plan above). |
-| Capture refused after every global was named (not split further) | 128 | 62 | Unknown; list what each fails on first. |
-| Made a struct no unit names (declared in a body) | 103 | 12 | Low. |
-| Tainted: a body inside it was refused or had no log, a run was not pure, or lowering failed | 96 | 34 | Medium. Mostly the classes above, reached through a callee that is lowered inside the body. |
-| Made a function or foreign symbol that no procedure it asked for owns | 88 | 11 | Unknown. |
-| Made an instance given a type no unit names | 51 | 28 | Same cause as the "no key" instances. |
-| Needs a procedure that cannot be named (declared inside a struct or a body) | 45 | 13 | Low. |
-| Made a nested procedure or a lambda | 34 | 81 | Low in the corpus, higher in the editor. |
+| Function from an `#insert` that is not a file of a unit (the `find_*` procedures of `Extensions/Text`): kept since by naming the text by the file that inserted it and a hash; the 21 of the editor are kept | 0 | 0 | Done. |
+| Names a variable of a unit that no name finds (`gl`, `on_closing`, array literals) | 73 | not split | Low to medium. The count is over the corpus and the editor together. |
+| Made a struct no unit names (declared in a body) | 106 | 13 | Low. |
+| Made an instance given a type no unit names | 55 | 28 | Same cause as the "no key" instances. |
+| Needs a procedure that cannot be named (declared inside a struct or a body) | 45 | 14 | Low. |
+| Made a nested procedure or a lambda | 44 | 82 | Low in the corpus, higher in the editor. |
+| Names the descriptor or default image of a type no unit names | 39 | 16 | Same cause as the instances. |
 | Made a macro or polymorphic template inside the body | 32 | 6 | Low. |
-| Names a variable of the runtime (`__jaic_runtime_configuration`, `gl`, `__command_line_arguments`, `context_pointer`) | 46 | 3 | Low to medium: they have no declaration of a unit. |
+| Tainted: a body inside it was refused or had no log, a run was not pure, or lowering failed | 28 | 22 | Falls with the classes above. |
+| Names a variable with no declaration of a unit (`__jaic_runtime_configuration`, `gl`, `type_info.generic.Vector`, array literals) | 56 | 14 | Low to medium. |
 | Exported procedure | 16 | 1 | None; never stored. |
-| Instance given a value that is not a type, int, bool or string (`null`, byte arrays) | 11 | 21 | Low. |
+| Instance given a value that is not a type, int, bool or string (`null`, byte arrays), or of a template no unit names | 26 | 21 | Low. |
+| Made a function or foreign symbol that no procedure it asked for owns | 4 | 2 | Low. |
 | Counts differ | 3 | 0 | Low. |
 
-**Order I would try.** (1) The `type_info` and `default` globals: together 600 of the 1,262 refusals on the corpus and 276 of the 543 in the editor, in programs of every size. (2) The 128 captures refused with every global named: list what they fail on. (3) Types of the program for instances, which needs the program's own files as units.
+**Order I would try.** (1) The variables of the runtime and of units that no name finds (`gl`, `__jaic_runtime_configuration`, `type_info.generic.<Poly>`): each is a global the compiler makes at one place, but the runtime one carries a recorded dependency on the temporary-storage size that a replay would have to make again. (2) Types of the program for instances and descriptors, which needs the program's own files as units: that is the rows 1, 5 and 8, 286 refusals on the corpus. (3) The cache of the program's own files, which also removes the declare cost of a large bindings file.
 
 ## 7. Milestones
 

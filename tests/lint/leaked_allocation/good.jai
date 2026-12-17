@@ -16,6 +16,44 @@ make :: () -> *Parser {
     return parser;
 }
 
+Owner :: struct {
+    parsers: [..] *Parser;
+}
+
+// Keeps the parser in storage the caller reaches: `owner.parsers` owns it, not the caller.
+open :: (owner: *Owner) -> *Parser {
+    parser := New(Parser);
+    array_add(*owner.parsers, parser);
+    return parser;
+}
+
+// The same, in a global.
+open_registered :: () -> *Parser {
+    parser := New(Parser);
+    array_add(*registry, parser);
+    return parser;
+}
+
+// The same, through a procedure that keeps it.
+open_kept :: (owner: *Owner) -> *Parser {
+    parser := New(Parser);
+    keep(owner, parser);
+    return parser;
+}
+
+keep :: (owner: *Owner, parser: *Parser) {
+    array_add(*owner.parsers, parser);
+}
+
+// Opened into an owner the caller passed in, which the caller frees.
+open_into :: (owner: *Owner) {
+    opened := open(owner);
+    opened.depth = 1;
+
+    kept := open_kept(owner);
+    kept.depth = 2;
+}
+
 // Temporary storage is reset by the program, not freed.
 temporary :: () {
     push_allocator(temp);
@@ -61,4 +99,7 @@ main :: () {
 
     temporary();
     temporary_call();
+
+    registered := open_registered();
+    registered.depth = 3;
 }

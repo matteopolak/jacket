@@ -58,3 +58,7 @@ path = "tests/allocation_sizes.rs"
 [[test]]
 name = "alloc_profile"
 path = "tests/alloc_profile.rs"
+
+[[test]]
+name = "unit_run_key"
+path = "tests/unit_run_key.rs"

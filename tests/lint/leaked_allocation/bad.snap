@@ -2,34 +2,58 @@
 source: crates/jailint/tests/rules.rs
 ---
 warning[leaked_allocation]: `parser` holds memory from `New` that is never freed, returned or handed on
-  --> tests/lint/leaked_allocation/bad.jai:8:5
+  --> tests/lint/leaked_allocation/bad.jai:26:5
    |
- 8 |     parser := New(Parser);
+26 |     parser := New(Parser);
    |     ^^^^^^
    |
 help: free it when done, for example `defer free(parser);` right after this line
    |
- 9 +     defer free(parser);
+27 +     defer free(parser);
    |
    = note: see https://jacket.matteopolak.com/lint-rules/leaked_allocation
 
 warning[leaked_allocation]: `buffer` holds memory from `alloc` that is never freed, returned or handed on
-  --> tests/lint/leaked_allocation/bad.jai:12:5
+  --> tests/lint/leaked_allocation/bad.jai:30:5
    |
-12 |     buffer := cast(*u8) alloc(64);
+30 |     buffer := cast(*u8) alloc(64);
    |     ^^^^^^
    |
 help: free it when done, for example `defer free(buffer);` right after this line
    |
-13 +     defer free(buffer);
+31 +     defer free(buffer);
    |
    = note: see https://jacket.matteopolak.com/lint-rules/leaked_allocation
 
 warning[leaked_allocation]: `name` holds memory from `copy_string` that is never freed, returned or handed on
-  --> tests/lint/leaked_allocation/bad.jai:15:5
+  --> tests/lint/leaked_allocation/bad.jai:33:5
    |
-15 |     name := copy_string("name");
+33 |     name := copy_string("name");
    |     ^^^^
    |
    = help: free it when done, for example `defer free(name);` right after this line
+   = note: see https://jacket.matteopolak.com/lint-rules/leaked_allocation
+
+warning[leaked_allocation]: `scratch` holds memory from `open_scratch` that is never freed, returned or handed on
+  --> tests/lint/leaked_allocation/bad.jai:36:5
+   |
+36 |     scratch := open_scratch();
+   |     ^^^^^^^
+   |
+help: free it when done, for example `defer free(scratch);` right after this line
+   |
+37 +     defer free(scratch);
+   |
+   = note: see https://jacket.matteopolak.com/lint-rules/leaked_allocation
+
+warning[leaked_allocation]: `opened` holds memory from `open` that is never freed, returned or handed on
+  --> tests/lint/leaked_allocation/bad.jai:41:5
+   |
+41 |     opened := open(*owner);
+   |     ^^^^^^
+   |
+help: free it when done, for example `defer free(opened);` right after this line
+   |
+42 +     defer free(opened);
+   |
    = note: see https://jacket.matteopolak.com/lint-rules/leaked_allocation

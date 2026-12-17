@@ -49,7 +49,7 @@ impl WideFloat {
 }
 
 /// Operations of the `Wide` IR intrinsic that take two operands.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
 pub enum Arith {
     Add,
     Sub,

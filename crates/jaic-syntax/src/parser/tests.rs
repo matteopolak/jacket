@@ -2,6 +2,7 @@
 mod deferred;
 mod expressions;
 mod headers_and_types;
+mod raw_if;
 mod recovery;
 mod statements;
 mod struct_eq;
