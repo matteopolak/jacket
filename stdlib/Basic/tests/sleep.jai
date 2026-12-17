@@ -27,6 +27,7 @@ monotonic_seconds :: () -> float64 {
     }
 }
 
+// Cites: [@gorevojd/my-jai-name, module.jai:203]
 //= stdout
 //| ok
 //= stderr

@@ -89,4 +89,5 @@ main :: () {
     print("mojoshader ok\n");
 }
 
+// Ours: MojoShader binding checked against the pinned library
 //= exit 0

@@ -13,7 +13,7 @@ use crate::typing_files;
 
 fn session() -> Session {
     let stdlib = test_support::repo::stdlib().canonicalize().unwrap();
-    Session::with_environment(Limits::default(), typing_files::native_environment(stdlib))
+    Session::new(Limits::default(), typing_files::native_environment(stdlib))
 }
 
 fn open(text: &str) -> Session {

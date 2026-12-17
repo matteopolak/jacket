@@ -11,3 +11,4 @@ BLOCK :: #run raw_block();
 main :: () {
     assert(BLOCK != null);
 }
+// Ours: how jaic captures a #run result that points at memory of unknown size

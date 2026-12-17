@@ -20,3 +20,4 @@ main :: () {
 // test.mode: "check-fail"
 // test.diagnostic_contains: "Plain does not satisfy the restriction `Node`"
 // test.positive_baseline: "type-parameter-restriction"
+// Cites: [@jblow-stream-2020-12-03-programming-3, 2:54:04], [@jblow-stream-2026-02-07-slow-day-lets-get-it-done, 0:11:41]

@@ -66,5 +66,6 @@ main :: () {
     print("ok\n");
 }
 
+// Cites: [@corruptmemory/jai-wayland, src/xml.jai:265], [@mimhufford/adventofcode, 2015/06.jai:4]
 //= stdout
 //| ok

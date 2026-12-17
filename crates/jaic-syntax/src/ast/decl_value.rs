@@ -37,6 +37,9 @@ impl std::fmt::Debug for DeclValue {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match &self.0 {
             Value::Parsed(value) => value.fmt(f),
+            Value::Deferred(deferred) if crate::parser::printing_ranges() => {
+                write!(f, "Deferred{:?}", deferred.parts())
+            }
             Value::Deferred(deferred) => {
                 let parsed = deferred.parsed();
 

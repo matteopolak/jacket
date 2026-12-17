@@ -47,7 +47,7 @@ fn hover(uri: &str, id: u64, line: u32, character: u32) -> Value {
 
 #[test]
 fn a_hover_right_after_an_edit_answers_from_the_edited_text() {
-    let mut json = JsonSession::with_environment(Limits::default(), lean_environment());
+    let mut json = JsonSession::new(Limits::default(), lean_environment());
     let (wake, woken) = channel();
 
     json.compile_on_workers(std::sync::Arc::new(move || {
@@ -83,7 +83,7 @@ fn a_hover_right_after_an_edit_answers_from_the_edited_text() {
 
 #[test]
 fn a_hover_after_an_edit_in_a_body_answers_from_the_compile_moved_to_the_edited_text() {
-    let mut json = JsonSession::with_environment(Limits::default(), lean_environment());
+    let mut json = JsonSession::new(Limits::default(), lean_environment());
     let (wake, woken) = channel();
 
     json.compile_on_workers(std::sync::Arc::new(move || {
@@ -127,7 +127,7 @@ fn a_hover_after_an_edit_in_a_body_answers_from_the_compile_moved_to_the_edited_
 
 #[test]
 fn document_symbols_right_after_an_edit_answer_from_the_outline_made_ahead() {
-    let mut json = JsonSession::with_environment(Limits::default(), lean_environment());
+    let mut json = JsonSession::new(Limits::default(), lean_environment());
     let (wake, woken) = channel();
 
     json.compile_on_workers(std::sync::Arc::new(move || {

@@ -12,3 +12,4 @@ main :: () {
     assert(*D.ignored_asserts == *N.ignored_asserts);
     print("ok\n");
 }
+// Ours: which names jaic's Debug module keeps private

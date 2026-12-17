@@ -42,6 +42,7 @@ main :: () {
     print("ok\n");
 }
 
+// Cites: [@dbechrd/dlb_001, enet/enet.jai:370], [@dinkelspiel/prairie, prairie.jai:75], [@rluba/jai-redis, module.jai:16]
 //= stdout
 //| ok
 //= stderr

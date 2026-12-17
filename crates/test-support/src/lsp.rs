@@ -114,7 +114,7 @@ pub fn session_over(fs: SharedFs, import_paths: &[&str], preload: Option<&str>) 
     let import_paths: Vec<PathBuf> = import_paths.iter().map(PathBuf::from).collect();
     let preload = preload.map(PathBuf::from);
 
-    Session::with_environment(
+    Session::new(
         Limits::default(),
         Environment {
             services: None,
@@ -134,12 +134,12 @@ pub fn session_over(fs: SharedFs, import_paths: &[&str], preload: Option<&str>) 
 
 /// A session over [`environment`].
 pub fn session() -> Session {
-    Session::with_environment(Limits::default(), environment())
+    Session::new(Limits::default(), environment())
 }
 
 /// A session over [`lean_environment`].
 pub fn lean_session() -> Session {
-    Session::with_environment(Limits::default(), lean_environment())
+    Session::new(Limits::default(), lean_environment())
 }
 
 /// The document URI single-file tests open their text under.

@@ -53,6 +53,7 @@ main :: () {
     print("ok\n");
 }
 
+// Cites: [@nick-celestin-zizic/joogle, codex_view/src/info.jai:24], [@jblow-stream-2022-01-10-delivering-value-people, 1:47:32]
 //= stdout
 //| explicit base offset=-12 matches=true
 //| copied string=hello  points into copy=true

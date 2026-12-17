@@ -70,4 +70,5 @@ main :: () {
     print("sdl2 ok\n");
 }
 
+// Ours: SDL binding generated from the headers, checked against the installed library
 //= exit 0

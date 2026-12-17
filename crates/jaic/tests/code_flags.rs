@@ -1,4 +1,6 @@
 //! Syntax export flags are the documented public numbers, not private AST discriminants.
+//!
+//! Ours: jaic's own representations, checks and compile pipeline
 use jaic::{
     ast::{CodeBody, ExprKind, StmtKind},
     builtin_keys::SyntaxKey,

@@ -23,3 +23,4 @@ main :: () {
 
 // test.unsupported_modes: ["wasm-interp", "wasm-native"]
 // test.required_capabilities: ["native Basic.exit assertion/termination path"]
+// Ours: how jaic lays out struct literals in its constant image and native code

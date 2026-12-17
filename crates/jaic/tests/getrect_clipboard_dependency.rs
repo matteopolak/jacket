@@ -1,4 +1,6 @@
 //! The text actions compile to the clipboard calls of the Linux backend; nothing is executed.
+//!
+//! Ours: how jaic targets, hosts and links platforms, and its native runtime
 use std::path::PathBuf;
 use std::sync::Arc;
 

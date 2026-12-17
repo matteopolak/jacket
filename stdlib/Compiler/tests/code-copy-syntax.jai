@@ -64,6 +64,7 @@ main :: () {
     print("ok\n");
 }
 
+// Ours: jaic's copy of code values through the node API
 //= stdout
 //| ok
 //= stderr

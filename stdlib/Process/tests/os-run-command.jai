@@ -22,5 +22,6 @@ main :: () {
     print("ok\n");
 }
 
+// Cites: [@kevinw/jai-shooter, first.jai:80], [@corruptmemory/jai-wayland, first.jai:355]
 //= stdout
 //| ok

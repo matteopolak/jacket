@@ -26,3 +26,4 @@ main :: () {
     assert(first.x == 1 && second.x == 7);
     print("ok\n");
 }
+// Cites: [@jblow-stream-2025-03-29-buying-melania-coin, 1:15:35], [@jblow-stream-2025-03-26-you-are-educated-stupid-cannot-understand, 1:30:21]

@@ -22,3 +22,4 @@ main :: () {
 // test.unsupported_modes: ["wasm-interp", "wasm-native"]
 // test.required_capabilities: ["native Socket/POSIX select ABI"]
 // test.required_os: ["linux", "macos"]
+// Ours: the native Socket select ABI layout jaic uses

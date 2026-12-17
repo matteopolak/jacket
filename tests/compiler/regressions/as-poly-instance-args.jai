@@ -31,3 +31,4 @@ value_of :: (b: *Base($T)) -> T {
     d.value = 5;
     assert(value_of(*d) == 5);
 }
+// Cites: [@jblow-stream-2021-12-10-documenting-continued, 1:29:00], [@jblow-stream-2025-03-28-late-night-overhead-map-club, 1:19:38]

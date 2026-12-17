@@ -32,6 +32,7 @@ main :: () {
     print("canonical decimal precision ok\n");
 }
 
+// Cites: [@jblow-stream-2021-07-31-harvey-dent-can-we-trust-him, 2:55:44], [@danieltan1517/chess-jai, ui.jai:2110]
 //= stdout
 //| canonical decimal precision ok
 //= exit 0

@@ -45,5 +45,6 @@ main :: () {
     print("ok\n");
 }
 
+// Cites: [@jai-toolbox/random, module.jai:14], [@jdiaz97/bombjai, src/core/main.jai:11]
 //= stdout
 //| ok

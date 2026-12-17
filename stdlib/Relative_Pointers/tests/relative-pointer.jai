@@ -83,5 +83,6 @@ main :: () {
     write_string("ok\n");
 }
 
+// Cites: [@nick-celestin-zizic/joogle, codex_view/src/info.jai:24], [@jblow-stream-2022-01-10-delivering-value-people, 0:50:02]
 //= stdout
 //| ok

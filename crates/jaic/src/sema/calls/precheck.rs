@@ -349,6 +349,7 @@ impl Compiler {
                             && c.cost < crate::sema::convert::INT_TO_FLOAT;
 
                         (
+                            c.mixed_spread,
                             u32::from(!written),
                             c.cost,
                             u32::from(written && !plain),

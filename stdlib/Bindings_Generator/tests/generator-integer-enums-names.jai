@@ -52,4 +52,5 @@ main :: () {
     assert(notes.count == 1 && contains(notes[0], "XY_THING_") && contains(notes[0], "`XyThingFlags`") && contains(notes[0], "`Xy_Thing_Flag`"), "both claims are reported");
 }
 
+// Ours: generator output for integer enums names
 //= exit 0

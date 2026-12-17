@@ -81,6 +81,7 @@ main :: () {
 #scope_module
 #import "Basic";
 
+// Ours: macOS pasteboard glue
 //= stdout
 //| ok
 //= stderr

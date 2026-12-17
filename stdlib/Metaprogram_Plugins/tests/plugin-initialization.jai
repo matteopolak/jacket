@@ -14,4 +14,5 @@ Matrix_Plugins :: #import "Metaprogram_Plugins";
     Matrix_Basic.array_free(results);
 }
 
+// Cites: [@jblow-stream-2025-07-14-compiler-game-programming, 0:57:44], [@de-senk/msf_gif, first.jai:60]
 //= exit 0

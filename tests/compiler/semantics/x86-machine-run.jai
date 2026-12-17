@@ -200,3 +200,4 @@ main :: () {
 
     print("x86 machine ok\n");
 }
+// Ours: jaic's x86-64 machine instruction encoding

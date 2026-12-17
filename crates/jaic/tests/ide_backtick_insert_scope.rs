@@ -1,6 +1,8 @@
 //! A macro declares `_condition` in its caller's scope with a backtick `#insert`, and a second
 //! `#insert,scope(call)` of the same macro reads it. Checked as an editor checks, with a call of
 //! the macro in the code another call of it takes, the name is still known.
+//!
+//! Ours: editor (IDE) facts and lookups of jaic
 use std::sync::Arc;
 
 use jaic::build::{BuildEnv, Workspaces};

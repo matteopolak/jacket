@@ -82,3 +82,4 @@ main :: () {
     ok, old = compare_and_swap(*slot, 10, 12);
     assert(!ok && old == 11 && slot == 11, "prelude.5: compare_and_swap fails on mismatch");
 }
+// Ours: the prelude and runtime-support module contents of jaic

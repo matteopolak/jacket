@@ -22,3 +22,4 @@ main :: () {
 
 // test.unsupported_modes: ["wasm-interp", "wasm-native"]
 // test.required_capabilities: ["native Basic.exit assertion/termination path"]
+// Cites: [@onelivesleft/jai-cookbook, compiling/generate_code_for_tags.jai:59]

@@ -30,4 +30,5 @@ main :: () {
     print("ok\n");
 }
 
+// Ours: POSIX bindings shared with Socket
 //= exit 0

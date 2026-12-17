@@ -113,6 +113,9 @@ struct Candidate {
     specificity: u32,
     /// How many members the literal arguments leave to their defaults: fewer fits better.
     fit: u32,
+    /// A spread shares its variadic parameter with other arguments, which the call rejects: any
+    /// candidate that takes the arguments otherwise is preferred.
+    mixed_spread: bool,
 }
 
 /// An argument that names no type of its own: one still waiting for its parameter's type

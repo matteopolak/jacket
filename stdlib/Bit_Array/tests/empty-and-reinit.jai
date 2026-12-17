@@ -58,5 +58,6 @@ main :: () {
     print("ok\n");
 }
 
+// Cites: [@clorl/chai-8, main.jai:21], [@jblow-stream-2019-10-01-compiler-programming-better-error-messages, 2:44:00]
 //= stdout
 //| ok

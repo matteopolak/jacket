@@ -1,5 +1,7 @@
 //! A foreign procedure is classified once and called many times: every kind of argument and
 //! result must still come out right on the second call and the thousandth.
+//!
+//! Ours: how jaic targets, hosts and links platforms, and its native runtime
 
 use jaic::sema::ProgramSource;
 use test_support::compiler::bare_compiler;

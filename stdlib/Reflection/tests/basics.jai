@@ -46,5 +46,6 @@ main :: () {
     print("ok\n");
 }
 
+// Cites: [@kevinw/jaitro, src/config.jai:50], [@valigo-2025-02-27-opengl-loader-library-jai-from-scratch, 3:01:20]
 //= stdout
 //| ok

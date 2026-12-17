@@ -24,4 +24,5 @@ main :: () {
     print("generator selector contract subset passed\n");
 }
 
+// Ours: generator behaviour for selector
 //= exit 0

@@ -70,3 +70,4 @@ main :: () {
 
 // test.interpreter_only: true
 // test.uses_dead_code_elimination: true
+// Cites: [@jblow-2024-09-16-compiler-q-september-2024, 1:29:23], [@tsoding-daily-2022-02-11-automatically-removing-unused-code, 0:42:43]

@@ -66,5 +66,6 @@ main :: () {
     write_string("ok\n");
 }
 
+// Cites: [@jai-toolbox/math, triangle_bounding_volume_hierarchy.jai:81], [@breush/sloubi-chess, src/display/smart-mover.jai:216]
 //= stdout
 //| ok

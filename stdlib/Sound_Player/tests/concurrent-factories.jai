@@ -73,6 +73,7 @@ main :: () {
     print("ok\n");
 }
 
+// Cites: [@jdiaz97/bombjai, game.jai:30], [@mohankumargupta/shortcuts, shortcuts.jai:187], [@qiekn/enigmash, src/core/audio.jai:9]
 //= stdout
 //| native-device-opened
 //| ok

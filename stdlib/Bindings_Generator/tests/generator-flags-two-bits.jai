@@ -26,4 +26,5 @@ main :: () {
     assert(contains(text, "plain_kind :: enum u32 {"), "two values under another name are an enum");
 }
 
+// Ours: generator output for flags two bits
 //= exit 0

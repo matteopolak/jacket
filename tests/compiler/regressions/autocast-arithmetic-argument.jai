@@ -18,3 +18,4 @@ main :: () {
     assert(place(xx (h * 2), xx (h / 2) + 1) == 15004);
     print("ok\n");
 }
+// Cites: [@jblow-stream-2019-01-29-game-engine-programming-sound-hud, 1:07:18]

@@ -55,4 +55,5 @@ main :: () {
     assert(notes.count == 1 && contains(notes[0], "IA_LIMIT_") && contains(notes[0], "ia_count"), "the run after `ia_count` is reported");
 }
 
+// Ours: generator output for integer enums adjacent
 //= exit 0

@@ -242,7 +242,7 @@ impl Session {
     fn resolve_sites(&self, uri: &DocumentUri, sites: &[Site]) -> Vec<Vec<Decl>> {
         let none = || vec![Vec::new(); sites.len()];
 
-        if sites.is_empty() || self.environment.is_none() {
+        if sites.is_empty() {
             return none();
         }
 

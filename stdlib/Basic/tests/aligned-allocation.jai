@@ -47,6 +47,7 @@ main :: () {
     print("ok\n");
 }
 
+// Cites: [@isomorphic-tech/jai-tree-sitter, tests/test.jai:23], [@mimhufford/adventofcode, 2015/06.jai:4]
 //= stdout
 //| ok
 //= stderr

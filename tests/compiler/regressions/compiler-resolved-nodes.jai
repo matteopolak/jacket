@@ -145,3 +145,4 @@ JAI
 main :: () {}
 
 // test.interpreter_only: true
+// Cites: [@jblow-stream-2026-01-27-compilersgiving, 2:15:01], [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 3:53:44]

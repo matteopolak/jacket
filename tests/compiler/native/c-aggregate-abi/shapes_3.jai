@@ -542,3 +542,4 @@ main :: () {
     if !passd_pk_i8i16i8i32(cb_dbl_pk_i8i16i8i32, 7) fail("pk_i8i16i8i32: callback argument after eight doubles");
     if failures == 0 print("ok\n");
 }
+// Ours: C aggregate passing and returning on each jaic backend and in the interpreter

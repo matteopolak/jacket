@@ -13,3 +13,4 @@ main :: () {
     assert(Own.from_nested_using() == 2);
     print("ok\n");
 }
+// Cites: [@jblow-stream-2019-01-29-compiler-debugging-simplification-involving, 0:56:54], [@jblow-stream-2019-01-29-compiler-debugging-simplification-involving, 0:57:18], [@jblow-stream-2024-11-06-compiler-q-september-2024, 1:59:20]

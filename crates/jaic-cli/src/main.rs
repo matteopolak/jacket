@@ -9,17 +9,34 @@ use self::parse::{color_choice, parse, report_cli_error};
 use self::run::run;
 use self::usage::usage_text;
 
+/// The allocator under the counter. With the `move-realloc` feature it moves a block at every
+/// `realloc` once `JAIC_MOVE_REALLOC` is set (`jaic::move_alloc`); without it, nothing is added.
+#[cfg(feature = "move-realloc")]
+type Wrapped<A> = jaic::move_alloc::MoveOnRealloc<A>;
+#[cfg(not(feature = "move-realloc"))]
+type Wrapped<A> = A;
+
+#[cfg(feature = "move-realloc")]
+const fn wrap<A>(allocator: A) -> Wrapped<A> {
+    jaic::move_alloc::MoveOnRealloc(allocator)
+}
+
+#[cfg(not(feature = "move-realloc"))]
+const fn wrap<A>(allocator: A) -> Wrapped<A> {
+    allocator
+}
+
 /// Every Rust allocation goes through the counter that enforces `JAIC_MEMORY_LIMIT`; unarmed it
 /// costs one relaxed load per call. The `mimalloc` feature (on in every LLVM build) puts mimalloc under it.
 #[cfg(not(feature = "mimalloc"))]
 #[global_allocator]
-static ALLOCATOR: jaic::memory_limit::CountingAllocator =
-    jaic::memory_limit::CountingAllocator(std::alloc::System);
+static ALLOCATOR: jaic::memory_limit::CountingAllocator<Wrapped<std::alloc::System>> =
+    jaic::memory_limit::CountingAllocator(wrap(std::alloc::System));
 
 #[cfg(feature = "mimalloc")]
 #[global_allocator]
-static ALLOCATOR: jaic::memory_limit::CountingAllocator<mimalloc::MiMalloc> =
-    jaic::memory_limit::CountingAllocator(mimalloc::MiMalloc);
+static ALLOCATOR: jaic::memory_limit::CountingAllocator<Wrapped<mimalloc::MiMalloc>> =
+    jaic::memory_limit::CountingAllocator(wrap(mimalloc::MiMalloc));
 
 // What jaic prints to stderr takes the build status line down first (`jaic::progress`).
 macro_rules! eprintln {
@@ -396,6 +413,12 @@ fn main() -> ExitCode {
     #[cfg(all(feature = "llvm", feature = "mimalloc"))]
     jaic_native::fix_malloc_zone_for_fork();
     install_panic_hook();
+
+    #[cfg(feature = "move-realloc")]
+    if let Some(skipped) = jacket_config::env::MOVE_REALLOC.os() {
+        jaic::move_alloc::enable_after(skipped.to_str().and_then(|n| n.parse().ok()).unwrap_or(0));
+    }
+
     // Read as the OS gave them: linker arguments and paths need not be UTF-8.
     let args: Vec<std::ffi::OsString> = std::env::args_os().skip(1).collect();
     // Colour and layout first, so even command-line mistakes use them.

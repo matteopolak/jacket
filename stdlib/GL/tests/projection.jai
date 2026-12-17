@@ -13,6 +13,7 @@ main :: () {
     write_string("ok\n");
 }
 
+// Ours: GL and WGL context glue
 //= stdout
 //| ok
 //= stderr

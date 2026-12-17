@@ -27,3 +27,4 @@ main :: () {
     assert(size_of(Sys.Window) == 8);
     assert(Sys.Count == 3);
 }
+// Cites: [@jblow-stream-2019-09-04-learning-adts-clojure-transpiled-wasm-aws, 1:41:25], [@jblow-2016-03-17-demo-structs-parameters, 0:53:11]

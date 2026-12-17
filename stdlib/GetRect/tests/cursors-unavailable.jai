@@ -17,6 +17,7 @@ main :: () {
     print("cursor provider explicitly unavailable\n");
 }
 
+// Ours: GetRect's platform clipboard and cursor glue
 //= stdout
 //| cursor provider explicitly unavailable
 //= exit 0

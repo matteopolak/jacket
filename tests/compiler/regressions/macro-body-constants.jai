@@ -43,3 +43,4 @@ main :: () {
 
     assert(sum == 15);
 }
+// Cites: [@valigo-2025-11-23-opengl-work-will-continue-until-morale, 0:44:30], [@jblow-2019-08-18-compiler-q-macros-iteration, 0:28:35]

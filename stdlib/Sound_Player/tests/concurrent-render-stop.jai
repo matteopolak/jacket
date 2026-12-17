@@ -111,6 +111,7 @@ main :: () {
     print("ok\n");
 }
 
+// Cites: [@jblow-2015-09-28-livestream-asynchronous-ogg-decompression-adpcm, 0:17:35], [@jblow-stream-2019-09-04-lets-try-make-lockfree-data-structures, 0:22:12], [@autols/autolib, audio.jai:31]
 //= stdout
 //| native-device-opened
 //| ok

@@ -1,5 +1,7 @@
 //! Each top-level compile-time evaluation has a block budget of its own, and a host can stop
 //! compile-time code altogether (an editor's wall-clock limit).
+//!
+//! Ours: jaic's internals: interpreter, memory, IR and compile limits
 use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;

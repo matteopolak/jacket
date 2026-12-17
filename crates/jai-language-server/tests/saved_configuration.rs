@@ -87,7 +87,7 @@ fn save_and_watcher_notifications_publish_the_problem_without_a_popup() {
             ("jacket.toml", "[project]\n"),
         ],
     );
-    let mut s = JsonSession::with_environment(Limits::default(), test_support::lsp::environment());
+    let mut s = JsonSession::new(Limits::default(), test_support::lsp::environment());
     let init = send(
         &mut s,
         json!({"jsonrpc":"2.0","id":1,"method":"initialize","params":{"rootUri":test_support::lsp::uri_of(&dir).as_str()}}),

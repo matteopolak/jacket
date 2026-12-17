@@ -21,4 +21,5 @@ main :: () {
     assert(contains(text, "REINCLUDED_LIMIT :: 40"), "the macro of the listed header is bound");
 }
 
+// Ours: generator output for reincluded source
 //= exit 0

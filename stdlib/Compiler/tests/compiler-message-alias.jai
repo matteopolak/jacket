@@ -20,6 +20,7 @@ main :: () {
     print("ok\n");
 }
 
+// Cites: [@kevinw/jai-shooter, first.jai:52], [@nafonso/netrix, build.jai:132], [@corruptmemory/jai-wayland, first.jai:295]
 //= stdout
 //| ok
 //= stderr

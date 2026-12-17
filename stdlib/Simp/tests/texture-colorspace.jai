@@ -62,4 +62,5 @@ main :: () {
     print("ok\n");
 }
 
+// Cites: [@baileysostek/jaispritesheet, JaiSpritesheet/module.jai:15], [@hfr4/jai_aseprite_file_loader, example/example.jai:129], [@irvingwash/pcompa, main.jai:43]
 //= exit 0

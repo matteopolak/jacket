@@ -41,4 +41,5 @@ main :: () {
     inspect_bitmap :: (test_case: s32) -> s32 #foreign probe "window_clipboard_probe";
 }
 
+// Cites: [@davidcolson/photon, source/main.jai:1390], [@breush/lava-jai, modules/Crater/dwm.jai:101], [@kevinw/jai-shooter, src/main.jai:1140]
 //= exit 0

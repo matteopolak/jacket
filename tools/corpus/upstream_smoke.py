@@ -32,7 +32,7 @@ from stdlib.case_capabilities import user_deferred_reason
 import corpus.upstream_sandbox as usb
 from toolkit.process import NEW_GROUP, stop_tree
 from toolkit.repo import ROOT
-from repo_output import host_platform, output_dir, upstream_root
+from repo_output import host_platform, mark_upstream_standalone, output_dir, upstream_root
 from toolkit.cli import add_jaic_argument
 
 UPSTREAM = upstream_root()
@@ -667,6 +667,7 @@ def run_check(check, args, plat, shots):
 
 def main():
     global STDLIB
+    mark_upstream_standalone(UPSTREAM)
     ap = argparse.ArgumentParser(description=__doc__)
     add_jaic_argument(ap, required=True, type=str)
     ap.add_argument("--platform", default=host_platform())

@@ -83,4 +83,5 @@ main :: () {
     print("target triples passed\n");
 }
 
+// Ours: generator behaviour for target triples
 //= exit 0

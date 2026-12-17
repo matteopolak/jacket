@@ -17,3 +17,4 @@ main :: () {
 
     print("%\n", text);
 }
+// Ours: jaic's 16-bit and 32-bit targets

@@ -1,7 +1,7 @@
 // test: only(.LINUX,.MACOS)
 // A `Vk*Flags` typedef is the `enum_flags` of its `Vk*FlagBits`, also with a vendor suffix, so the bits combine by name.
 #import "Basic";
-Vulkan :: #import "Vulkan"()(VK_NO_PROTOTYPES = true);
+Vulkan :: #import "Vulkan"(VK_NO_PROTOTYPES = true);
 
 main :: () {
     severity: Vulkan.VkDebugUtilsMessageSeverityFlagsEXT = .ERROR_BIT_EXT | .WARNING_BIT_EXT;
@@ -13,5 +13,6 @@ main :: () {
     print("ok\n");
 }
 
+// Ours: Vulkan binding generated from the header
 //= stdout
 //| ok

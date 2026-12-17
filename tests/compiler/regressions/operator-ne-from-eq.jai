@@ -31,3 +31,4 @@ main :: () {
 
 // test.unsupported_modes: ["wasm-interp", "wasm-native"]
 // test.required_capabilities: ["native Basic.exit assertion/termination path"]
+// Cites: [@jblow-stream-2019-01-29-demo-constructors-destructors, 1:27:08], [@jblow-stream-2023-07-13-treemap-viewer-part-5-short-stream, 0:05:32]

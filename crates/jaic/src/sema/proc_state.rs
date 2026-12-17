@@ -44,6 +44,14 @@ pub struct ProcState {
     pub deferred_bodies: u64,
     /// How many of the `deferred_bodies` something later needed.
     pub promoted_bodies: u64,
+    /// How many times a body was lowered, a body that failed and was tried again counted again.
+    pub body_attempts: u64,
+    /// While a drain waits for failed bodies (`Waiters`): how many drains are open, the names
+    /// declared where a lookup can find them (`None`: something else a lookup sees changed, an
+    /// import or a `using`), and the names lookups missed.
+    pub(in crate::sema) waiting_depth: u32,
+    pub(in crate::sema) declared_log: Vec<Option<Sym>>,
+    pub(in crate::sema) missed_names: Vec<Sym>,
     /// Procedures that need their bodies lowered.
     pub body_queue: Vec<ProcId>,
     /// Queued bodies whose last lenient attempt failed at `parked_epoch`: skipped as a group by

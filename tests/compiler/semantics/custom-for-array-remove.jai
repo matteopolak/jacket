@@ -48,3 +48,4 @@ main :: () {
     assert(visited == 6 && wrapper.bag.items.count == 3);
     assert(wrapper.bag.items[0] == 1 && wrapper.bag.items[1] == 5 && wrapper.bag.items[2] == 3);
 }
+// Cites: [@jblow-stream-2023-02-18-compiler-q-people, 1:41:21], [@jblow-stream-2020-12-03-programming-compiler-bugs-then-maybe-game, 4:12:02]

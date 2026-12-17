@@ -65,4 +65,5 @@ main :: () {
     for packet.after check(it == 0xfedcba9876543210);
 }
 
+// Ours: SDL binding generated from the headers, checked against the installed library
 //= exit 0

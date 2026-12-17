@@ -31,7 +31,7 @@ fn run() {
             .is_empty()
     );
     let text = std::fs::read_to_string(&root).unwrap();
-    let mut s = jai_language_server::Session::with_environment(
+    let mut s = jai_language_server::Session::new(
         Limits::default(),
         test_support::lsp::environment_at(stdlib, None),
     );

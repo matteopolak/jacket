@@ -18,6 +18,31 @@ class ExampleCaseTests(unittest.TestCase):
                 self.assertIn("contains", expect, cid)
 
 
+class CaseFilesTests(unittest.TestCase):
+    def test_a_finished_case_gives_back_its_scratch_copy_and_sandbox_folder(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            copy = Path(tmp) / "copy"
+            scratch = Path(tmp) / "scratch"
+            kept = Path(tmp) / "kept"
+            for folder in (copy, scratch, kept):
+                (folder / "inner").mkdir(parents=True)
+
+            with mock.patch.dict(jaic_sweep.WORKDIRS, {"a": copy, "b": kept}):
+                jaic_sweep.release_case("a", (object(), scratch))
+
+                self.assertFalse(copy.exists())
+                self.assertFalse(scratch.exists())
+                self.assertTrue(kept.exists())
+                self.assertNotIn("a", jaic_sweep.WORKDIRS)
+
+    def test_a_case_without_setup_gets_its_copy_when_it_starts(self):
+        plain = {"id": "plain", "path": "o--r/a.jai", "mode": "run"}
+        with_setup = {"id": "setup", "path": "o--r/a.jai", "mode": "run", "setup": [["true"]]}
+
+        self.assertFalse(jaic_sweep.copy_before_setup(plain))
+        self.assertTrue(jaic_sweep.copy_before_setup(with_setup))
+
+
 class SetNameTests(unittest.TestCase):
     def test_an_unknown_set_name_lists_the_sets(self):
         with self.assertRaisesRegex(SystemExit, "unknown set `modules`.*corpus.*upstream"):

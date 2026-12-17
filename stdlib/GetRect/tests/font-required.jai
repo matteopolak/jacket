@@ -6,5 +6,6 @@ main :: () {
     G.em(1.0, null);
 }
 
+// Ours: GetRect's platform clipboard and cursor glue
 //= stdout
 //= stderr

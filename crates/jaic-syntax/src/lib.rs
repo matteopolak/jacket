@@ -5,6 +5,7 @@
 
 #[doc(hidden)]
 pub mod macros;
+pub mod move_alloc;
 
 pub mod ast;
 pub mod citations;

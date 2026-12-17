@@ -25,6 +25,7 @@ main :: () #no_aoc {
     print("ok\n");
 }
 
+// Cites: [@dbechrd/jai-trivial, module.jai:35], [@c4llv07e/jai_projects, imgui.jai:194]
 //= stdout
 //| ok
 //= stderr

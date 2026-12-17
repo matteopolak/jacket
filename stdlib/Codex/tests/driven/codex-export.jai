@@ -23,6 +23,7 @@ main :: () {
         if name == "conditional" {
             assert(record.metrics.if_points == 10 && record.metrics.maximum_if_depth == 2);
             assert(record.num_expressions > 0 && record.l0 > 0 && record.l1 >= record.l0);
+            assert(R.decode(*record.type).count > 0 && R.decode(*record.type)[0] == #char "(", "type %", R.decode(*record.type));
             found_conditional = true;
         }
 

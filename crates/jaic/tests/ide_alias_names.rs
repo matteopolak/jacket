@@ -1,6 +1,8 @@
 //! A constant bound to another declaration (`X :: Y;`) is its own name: go to definition and
 //! references stop at the `X :: Y;` line, and the `Y` on that line reaches `Y`. Features that
 //! need the procedure itself still get it.
+//!
+//! Ours: editor (IDE) facts and lookups of jaic
 use std::sync::Arc;
 
 use jaic::ide::{IdeFacts, IdeRoot};

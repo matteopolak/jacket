@@ -229,9 +229,10 @@ impl Session {
         &self,
         uri: &DocumentUri,
     ) -> Result<Vec<Diagnostic>, Error> {
-        let (Ok(doc), Some(env)) = (self.document(uri), self.environment.as_ref()) else {
+        let Ok(doc) = self.document(uri) else {
             return Ok(Vec::new());
         };
+        let env = &self.environment;
         let roots = self.sibling_roots(uri);
 
         if roots.is_empty() {
@@ -276,9 +277,7 @@ impl Session {
     /// Bring the closed files no program reaches up to date: their syntax diagnostics and the
     /// note that says they are not checked as part of a program, open or closed. `true` when that changed.
     fn refresh_unreached(&self) -> bool {
-        let Some(env) = self.environment.as_ref() else {
-            return false;
-        };
+        let env = &self.environment;
         let wanted: Vec<PathBuf> = self.unreached_files().into_iter().collect();
         let mut old = std::mem::take(&mut self.workspace_diagnostics.borrow_mut().unreached);
         let mut now = BTreeMap::new();
@@ -345,7 +344,7 @@ impl Session {
             return None;
         }
 
-        let env = self.environment.as_ref()?;
+        let env = &self.environment;
         Some(self.checked_entries(env).iter().cloned().collect())
     }
 
@@ -528,7 +527,7 @@ impl Session {
     /// The diagnostics of every workspace file the program `root` holds, none when it is not
     /// compiled or input stops it (see `snapshot_program`).
     fn take_snapshot(&self, root: &Path) -> Option<Snapshot> {
-        let env = self.environment.as_ref()?;
+        let env = &self.environment;
         let buffers = self.open_buffers();
         let dirs = self.import_dirs(root);
         let _background = self.background();
@@ -619,9 +618,7 @@ impl Session {
     /// armed span: whether they were added. They are made on a worker with the compile lent
     /// to it, so until it is back they are not.
     pub(super) fn lint_program(&self, root: &Path) -> bool {
-        let Some(env) = self.environment.as_ref() else {
-            return false;
-        };
+        let env = &self.environment;
         let buffers = self.open_buffers();
         let dirs = self.import_dirs(root);
         let _background = self.background();
@@ -831,7 +828,7 @@ impl Session {
             return None;
         }
 
-        let env = self.environment.as_ref()?;
+        let env = &self.environment;
         let path = jaic::paths::file_identity(&*env.fs, Path::new(uri.path()));
         let state = self.workspace_diagnostics.borrow();
         let current = self.document(uri).ok().map(|doc| doc.key.0);
@@ -856,7 +853,7 @@ impl Session {
             return None;
         }
 
-        let env = self.environment.as_ref()?;
+        let env = &self.environment;
         let path = jaic::paths::file_identity(&*env.fs, Path::new(uri.path()));
         let state = self.workspace_diagnostics.borrow();
         let mut found: Option<Vec<Diagnostic>> = None;

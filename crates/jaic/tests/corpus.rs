@@ -1,5 +1,7 @@
 //! Corpus sweep: `JAIC_CORPUS_ROOT=<repo> JAIC_CORPUS_STAGE=lex|parse cargo test -p jaic --test integration corpus:: -- --ignored --nocapture`.
 //! Walks public upstream projects and standard-library sources and reports failures.
+//!
+//! Ours: Jacket's own tooling and the compiler/library contract
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 

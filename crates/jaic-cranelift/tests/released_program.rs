@@ -218,3 +218,58 @@ fn functions_go_into_the_object_one_at_a_time_in_a_fixed_order() {
         "the largest functions come first: {first} bytes in the first ten, {last} in the last"
     );
 }
+
+/// An internal function's symbol name is held once, in the object: the module that declares it
+/// keeps none, where it kept two copies of it.
+#[test]
+fn a_function_name_is_held_once_while_the_object_is_built() {
+    const COUNT: usize = 400;
+    const LONG: usize = 4000;
+
+    jaic::pool::configure(1);
+    let pad = "n".repeat(LONG);
+    let mut source = String::new();
+    let mut calls = String::new();
+
+    for i in 0..COUNT {
+        source += &format!("f{i}_{pad} :: (x: s64) -> s64 {{ return x * {i} + 1; }}\n");
+        calls += &format!("total += f{i}_{pad}({i}); ");
+    }
+
+    source += &format!("total: s64;\nmain :: () {{ {calls}}}\n");
+    let mut options = Options::host();
+
+    options.cpu = TargetCpu::X64;
+    options.runtime_support = false;
+    let mut fs = VirtualFs::default();
+
+    fs.insert("/app/main.jai", source.as_bytes());
+    let mut c = Compiler::new(options, Arc::new(fs));
+
+    if let Err(e) = c.compile_sources(&[ProgramSource::File("/app/main.jai".into())]) {
+        panic!("{}", e.render(&c.src.sources));
+    }
+
+    c.collect_debug_types();
+    drop(source);
+    drop(calls);
+
+    let dir = TempDir::new("cranelift-names");
+    let options = jaic_native::Options {
+        target: Some("x86_64-unknown-linux-gnu".parse().unwrap()),
+        ..Default::default()
+    };
+    let before = live();
+
+    PEAK.store(before, Relaxed);
+    jaic_cranelift::emit_objects(&mut c.out.program, &options, &dir.join("main.o")).unwrap();
+
+    let peak = PEAK.load(Relaxed) - before;
+
+    // A name is about 4,000 bytes here. The rest of a function takes about 5,000; held three
+    // times, the names alone would make 25,000 a function.
+    assert!(
+        peak < COUNT * 18_000,
+        "emitting {COUNT} functions with {LONG} byte names held {peak} bytes at once"
+    );
+}

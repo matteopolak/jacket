@@ -37,6 +37,7 @@ from_counter :: (counter: s64, frequency: s64) -> Apollo_Time {
     return .{ low, high };
 }
 
+// Ours: platform kernel calls and their arithmetic
 //= stdout
 //| ok
 //= stderr

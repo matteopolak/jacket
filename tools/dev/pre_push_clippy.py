@@ -27,7 +27,9 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import build_slot  # noqa: E402
 import dev  # noqa: E402
-from toolkit.repo import cargo_binary  # noqa: E402
+from repo_output import output_dir  # noqa: E402
+from toolkit.hashing import sha256_file  # noqa: E402
+from toolkit.repo import cargo_binary, cargo_target_dir  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 RUSTUP = "https://rustup.rs"
@@ -275,8 +277,58 @@ def repo_checks() -> int:
     return 1 if failures else 0
 
 
+# Native test-probe libraries the stdlib tests link against: (what they are, where they are built, the script that
+# builds them, and the files whose contents decide when they are stale). `jacket test` also reads them through
+# JAIC_NATIVE_LIBS.
+NATIVE_PROBES = (
+    ("binding probes", "production-bindings/native", "tools/native/build_ci_native_bindings.py", ("--output", "{out}"),
+     ("tools/native_bindings", "tools/native/build_ci_native_bindings.py", "stdlib/Bindings_Generator/tests/driven/sdk")),
+    ("window drivers", "window-native", "tools/window_render/window_render_native.py", (),
+     ("tools/window_render/window_render_native.py", "tools/window_render/window-render-sdl-database.json")),
+    ("audio output", "audio-native", "tools/native/audio_build_native.py", (),
+     ("tools/native/audio_build_native.py", "tools/native/audio_native_plan.json", "stdlib/internal/audio/native")),
+)
+
+
+def tree_digest(paths: tuple[str, ...]) -> str:
+    """One digest of the contents of `paths` (files, or folders searched whole)."""
+    import hashlib
+
+    digest = hashlib.sha256()
+    for path in paths:
+        base = ROOT / path
+        for file in sorted([base] if base.is_file() else base.rglob("*")):
+            if file.is_file():
+                digest.update(f"{file.relative_to(ROOT).as_posix()}:{sha256_file(file)}\n".encode())
+    return digest.hexdigest()
+
+
+def native_probe_dirs() -> list[Path] | None:
+    """Builds the native probe libraries whose sources changed since they were last built (nothing when they are
+    current) and returns the folders that hold them, or None when a build failed."""
+    dirs = []
+    for name, folder, script, args, sources in NATIVE_PROBES:
+        out = cargo_target_dir(resolve=True) / folder if folder == "audio-native" else output_dir(folder)
+        marker = out / ".built-for"
+        digest = tree_digest(sources)
+        if not (marker.is_file() and marker.read_text().strip() == digest):
+            print(f"pre-push: building the {name}", file=sys.stderr)
+            command = [sys.executable, str(ROOT / script), *(arg.format(out=out) for arg in args)]
+            if subprocess.run(command, cwd=ROOT, env=dict(os.environ, PYTHONPATH=str(ROOT / "tools"))).returncode:
+                print(f"pre-push: building the {name} failed: {' '.join(command)}", file=sys.stderr)
+                return None
+            out.mkdir(parents=True, exist_ok=True)
+            marker.write_text(digest + "\n")
+        dirs.append(out)
+    return dirs
+
+
 def stdlib_tests(files: list[str]) -> int:
-    """`jacket test` on the modules holding `files`, natively, with the checkout's debug jaic and jacket."""
+    """`jacket test` on the modules holding `files`, natively, with the checkout's debug jaic and jacket.
+
+The native libraries the tests link against (stdlib libraries, binding probes, window drivers, the audio output)
+are built first when their sources changed, so a fresh checkout or a stale build never reaches the tests as a
+link error."""
     roots = stdlib_roots(files)
     if not roots:
         return 0
@@ -284,7 +336,14 @@ def stdlib_tests(files: list[str]) -> int:
     build = subprocess.run(["cargo", "build", "--locked", "-q", "-p", "jaic-cli", "-p", "jacket"], cwd=ROOT)
     if build.returncode:
         return build.returncode
-    env = dict(os.environ, JAIC_STDLIB=str(ROOT / "stdlib"), PATH=f"{cargo_binary('jaic').parent}{os.pathsep}{os.environ['PATH']}")
+    if dev.build_native():
+        return 1
+    probes = native_probe_dirs()
+    if probes is None:
+        return 1
+    libs = os.pathsep.join([*map(str, probes), *filter(None, [os.environ.get("JAIC_NATIVE_LIBS")])])
+    env = dict(os.environ, JAIC_STDLIB=str(ROOT / "stdlib"), JAIC_NATIVE_LIBS=libs,
+               PATH=f"{cargo_binary('jaic').parent}{os.pathsep}{os.environ['PATH']}")
     command = [str(cargo_binary("jacket")), "test", "-q", *(arg for root in roots for arg in ("--path", root))]
     result = subprocess.run(command, cwd=ROOT, env=env)
     if result.returncode:

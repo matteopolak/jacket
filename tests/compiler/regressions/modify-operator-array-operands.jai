@@ -18,3 +18,4 @@ main :: () {
     assert(c[0] == 11 && c[1] == 22 && c[2] == 33);
     print("ok\n");
 }
+// Cites: [@judah-2024-04-22-jai-w-judah-003-modify, 0:09:57], [@jblow-2015-04-02-polymorphic-procedures-part-2, 0:30:53]

@@ -1,4 +1,6 @@
 //! Messages of compile-time failures: `#assert` formatting and `#insert` of unsuitable values.
+//!
+//! Ours: how jaic words, codes and hints its diagnostics
 use test_support::compiler::compile_source;
 
 fn error_of(source: &str) -> String {

@@ -40,6 +40,7 @@ main :: () {
     print("GetRect canonical Linux clipboard text actions ok\n");
 }
 
+// Cites: [@jblow-stream-2021-07-30-harvey-dent-can-we-trust-him, 0:05:04], [@jblow-stream-2021-07-30-harvey-dent-can-we-trust-him-envti7swcmu, 3:23:22], [@jblow-stream-2021-07-31-harvey-dent-can-we-trust-him, 0:03:49]
 //= stdout
 //| GetRect canonical Linux clipboard text actions ok
 //= exit 0

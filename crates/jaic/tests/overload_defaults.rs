@@ -1,5 +1,7 @@
 //! A call that gives every parameter a value is taken by the overload that needs no default
 //! over one that fills some from defaults.
+//!
+//! Cites: [@jblow-stream-2023-03-30-highlight-programming-language-q, 0:54:18], [@jblow-stream-2023-03-29-programming-language-q, 0:59:59]
 use test_support::compiler::compile_source;
 
 fn outcome(source: &str) -> Result<(), String> {

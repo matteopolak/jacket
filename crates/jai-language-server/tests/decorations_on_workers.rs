@@ -48,7 +48,7 @@ fn labels(reply: &Value) -> Vec<String> {
 
 #[test]
 fn an_inlay_hint_swaps_to_the_type_of_the_text_as_it_is_now() {
-    let mut json = JsonSession::with_environment(Limits::default(), lean_environment());
+    let mut json = JsonSession::new(Limits::default(), lean_environment());
     let (wake, landed) = channel();
 
     json.compile_on_workers(std::sync::Arc::new(move || {
@@ -105,7 +105,7 @@ fn an_inlay_hint_swaps_to_the_type_of_the_text_as_it_is_now() {
 
 #[test]
 fn an_edit_inside_a_body_answers_its_hints_at_once() {
-    let mut json = JsonSession::with_environment(Limits::default(), lean_environment());
+    let mut json = JsonSession::new(Limits::default(), lean_environment());
     let (wake, landed) = channel();
 
     json.compile_on_workers(std::sync::Arc::new(move || {

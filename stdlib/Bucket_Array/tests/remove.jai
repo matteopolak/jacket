@@ -183,5 +183,6 @@ main :: () {
     write_string("ok\n");
 }
 
+// Cites: [@davidcolson/photon, source/project.jai:82], [@jblow-stream-2019-01-29-game-engine-programming-animation-stuff, 1:56:20]
 //= stdout
 //| ok

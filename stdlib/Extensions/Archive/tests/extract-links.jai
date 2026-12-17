@@ -16,6 +16,16 @@
         return archive, bytes;
     }
 
+    // Windows makes a symbolic link only for a user who may (developer mode or an administrator): the tests that extract one wait for that.
+    links_can_be_made :: (t: *Test) -> bool {
+        folder := Links_Fs.join(temp_dir(t), "probe");
+
+        if Links_Fs.failed(Links_Fs.make_dir(folder)) return false;
+        if Links_Fs.failed(Links_Fs.write_text(Links_Fs.join(folder, "target"), "x")) return false;
+
+        return !Links_Fs.failed(Links_Fs.make_link(Links_Fs.join(folder, "link"), "target"));
+    }
+
     links_dest_is_empty :: (path: string) -> bool {
         entries, failure, _ := Links_Fs.list(path);
         defer Links_Fs.free_entries(entries);
@@ -24,6 +34,8 @@
     }
 
     links_inside_the_folder :: (t: *Test) {
+        if !links_can_be_made(t) return;
+
         dest := temp_dir(t);
         archive, bytes := links_tar(Archive_Item.[
             .{ name = "d/", kind = .DIRECTORY },
@@ -134,6 +146,8 @@
     } @test
 
     links_modes_and_stripped_folders :: (t: *Test) {
+        if !links_can_be_made(t) return;
+
         dest := temp_dir(t);
         archive, bytes := links_tar(Archive_Item.[
             .{ name = "pkg/", kind = .DIRECTORY },

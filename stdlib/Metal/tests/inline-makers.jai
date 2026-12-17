@@ -27,6 +27,7 @@ main :: () {
     print("position: % %\n", position.x, position.y);
 }
 
+// Ours: Metal binding generated from the headers
 //= stdout
 //| color: 0.25 0.5 0.75 1
 //| origin: 1 2 3

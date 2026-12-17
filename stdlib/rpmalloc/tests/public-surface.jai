@@ -29,5 +29,6 @@ main :: () {
     print("ok\n");
 }
 
+// Cites: [@jblow-stream-2023-12-18-game-n-compiler, 1:12:08], [@valigo-2025-10-27-native-desktop-programming-immediate-mode-ui, 0:58:21], [@raphael-luba-2023-11-17-jai-compiler-figuring-out-wasm-situation, 0:33:52]
 //= stdout
 //| ok

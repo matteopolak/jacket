@@ -56,5 +56,6 @@ main :: () {
     print("ok\n");
 }
 
+// Cites: [@jblow-stream-2021-03-21-lets-program-video-game-also-snacks, 0:38:43], [@jblow-stream-2019-10-01-compiler-programming-better-error-messages, 4:41:16]
 //= stdout
 //| ok

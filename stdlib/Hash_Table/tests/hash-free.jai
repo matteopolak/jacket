@@ -100,3 +100,4 @@ key_hash :: (key: Key) -> u32 {
 key_equal :: (a: Key, b: Key) -> bool {
     return a.number == b.number;
 }
+// Cites: [@jblow-stream-2021-07-28-harvey-dent-can-we-trust-him, 5:32:07], [@jblow-2022-01-18-game-engine-programming-simple-package-format, 2:28:25]

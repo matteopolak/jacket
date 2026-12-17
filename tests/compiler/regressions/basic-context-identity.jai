@@ -14,3 +14,4 @@ main :: () {
 }
 
 #import "Basic";
+// Cites: [@jblow-stream-2020-07-23-compiler-lets-documenting-2, 0:44:30], [@valigo-2025-10-19-test-runner-from-scratch-advanced, 2:41:52]

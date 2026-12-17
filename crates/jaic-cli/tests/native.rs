@@ -17,6 +17,8 @@ mod fibers_and_options;
 mod formatter_fixtures;
 #[path = "native/jaifmt_and_windows.rs"]
 mod jaifmt_and_windows;
+#[path = "native/llvm_intrinsics.rs"]
+mod llvm_intrinsics;
 #[path = "native/plugins_and_links.rs"]
 mod plugins_and_links;
 #[path = "native/sha_procedures.rs"]

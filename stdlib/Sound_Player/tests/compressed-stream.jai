@@ -49,6 +49,7 @@ main :: () {
     print("ok\n");
 }
 
+// Cites: [@jdiaz97/bombjai, src/core/main.jai:139], [@jblow-stream-2025-07-30-temporary-ai-voice-acting-short-stream, 0:50:24], [@mohankumargupta/shortcuts, shortcuts.jai:103]
 //= stdout
 //| native-device-opened
 //| ok

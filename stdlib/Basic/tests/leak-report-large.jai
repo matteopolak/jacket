@@ -122,5 +122,6 @@ main :: () {
     print("ok\n");
 }
 
+// Cites: [@ivo-balbaert/the_way_to_jai, examples/21/21.2_leak_detect.jai:9], [@aceinetx/jaixpr, main.jai:181]
 //= stdout
 //| ok

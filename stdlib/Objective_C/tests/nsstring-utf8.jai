@@ -31,6 +31,7 @@ main :: () {
     release(copy);
 }
 
+// Ours: Objective-C runtime facade over the Apple frameworks
 //= stdout
 //| length: 9
 //| utf8 bytes: 14

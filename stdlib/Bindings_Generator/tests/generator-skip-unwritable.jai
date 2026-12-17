@@ -26,4 +26,5 @@ main :: () {
     assert(!contains(text, "operator"), "the member function that cannot be written is left out");
 }
 
+// Ours: generator output for skip unwritable
 //= exit 0

@@ -108,7 +108,7 @@ A new per-system file under `stdlib/internal` (imports `windows-api`, a part of 
 python3 tools/dev/pre_push_clippy.py check
 ```
 
-`check` lints the packages HEAD changes against `origin/main`, runs `jacket test --path` on the stdlib modules it changes (debug `jaic` and `jacket`; the stdlib runtime tests are not part of `cargo nextest`), and, when all pass, records HEAD's tree in `.git/jacket-clippy-ok` (the latest 20 trees, each with what it covered: the packages and `stdlib-tests`). Only the changed modules' own tests run, in seconds; the tests in other modules that a change reaches run in CI (`--changed` would compile every root with the debug compiler first, about four minutes). The hook fails, with that command in its message, when a pushed commit changes Rust or the stdlib and its tree has no record covering it. Any change to the tree, including an amend or rebase, needs a new `check` (a warm build is quick). Uncommitted Rust or stdlib changes are checked but not recorded. `check` fails, rather than skipping, when `cargo` is missing or `cargo metadata` fails.
+`check` lints the packages HEAD changes against `origin/main`, runs `jacket test --path` on the stdlib modules it changes (debug `jaic` and `jacket`; the stdlib runtime tests are not part of `cargo nextest`), and, when all pass, records HEAD's tree in `.git/jacket-clippy-ok` (the latest 20 trees, each with what it covered: the packages and `stdlib-tests`). Before the tests, `check` builds the native libraries they link against when their sources changed: the stdlib libraries, the binding probes (`target/production-bindings/native`), the window drivers (`target/window-native`) and the audio output (`audio-native` in the cargo target folder), and puts them on `JAIC_NATIVE_LIBS`; a failed build stops the check. Only the changed modules' own tests run, in seconds; the tests in other modules that a change reaches run in CI (`--changed` would compile every root with the debug compiler first, about four minutes). The hook fails, with that command in its message, when a pushed commit changes Rust or the stdlib and its tree has no record covering it. Any change to the tree, including an amend or rebase, needs a new `check` (a warm build is quick). Uncommitted Rust or stdlib changes are checked but not recorded. `check` fails, rather than skipping, when `cargo` is missing or `cargo metadata` fails.
 
 With `JACKET_HOOKS_NO_CARGO=1` the clippy check is skipped in both modes; without it, missing `cargo` fails as above.
 
@@ -134,6 +134,10 @@ tools/dev/alloc_peak.py stats.txt --phase codegen --func --depth 0
 ```
 
 Stacks are recorded on Linux and macOS, and `alloc_peak.py` resolves them on Linux. `-threads 1` shows one thread's share; the default thread count adds what the parallel stages hold at once. Sampling slows the compile, so read bytes from it, not time.
+
+## Finding a pointer kept across a growth
+
+In a build with `--features move-realloc`, `JAIC_MOVE_REALLOC=<n>` makes every `realloc` after the first `n` move its block to a new place and fill the old one with `0xDD`, so code that kept a pointer into a `Vec` or `String` across a push reads garbage at once instead of working while the allocator happens to grow in place. `JAIC_MOVE_REALLOC=0` moves them all; the largest `n` that breaks a program names the `realloc` that matters. `crates/jaic-syntax/tests/move_realloc.rs` parses the standard library's `Basic` under it.
 
 ## Output directory
 

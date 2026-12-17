@@ -29,4 +29,5 @@ C :: #import "Compiler";
 
 main :: () {}
 
+// Ours: how jaic exposes the workspace to the module
 //= exit 0

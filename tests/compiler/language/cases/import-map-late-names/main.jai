@@ -25,3 +25,4 @@ main :: () {
     assert(SDLNet_port_of(peer.address) == 8080, "mapped names resolve in types declared before the import");
     print("ok\n");
 }
+// Cites: [@jblow-stream-2022-10-21-finishing-documenting-compiler-stuff-starbucks, 2:05:05], [@jblow-stream-2022-11-01-delivering-value-people, 0:50:34]

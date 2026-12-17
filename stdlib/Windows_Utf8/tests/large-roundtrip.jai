@@ -35,6 +35,7 @@ main :: () {
     print("utf-16 units: %\n", expected_units);
 }
 
+// Cites: [@jblow-stream-modern-c, 6:00:20], [@jblow-stream-2021-03-22-finest-worksong-exhuming-mccarthy-strange-one-m5ghhq8wlec, 1:42:29]
 //= stdout
 //| round trip: ok
 //| utf-16 units: 125000

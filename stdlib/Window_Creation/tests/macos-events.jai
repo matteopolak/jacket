@@ -121,4 +121,5 @@ main :: () {
     print("ok\n");
 }
 
+// Ours: macOS window glue
 //= exit 0

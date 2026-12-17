@@ -1,6 +1,8 @@
 //! Warnings carry the fix when it is clear: a format string and its arguments that disagree, code
 //! after a `return`, a procedure that can end without one. Each test applies the edit and
 //! compiles the result to show the warning is gone and the program still builds.
+//!
+//! Ours: how jaic words, codes and hints its diagnostics
 use jaic::diagnostics::Diagnostic;
 use jaic::source::Applicability;
 use test_support::compiler::compile_with_stdlib;

@@ -26,4 +26,5 @@ main :: () {
     assert(contains(text, "use_numbers ::"), "the nonnull array of integers is written");
 }
 
+// Ours: generator output for nullable array parameter
 //= exit 0

@@ -9,7 +9,7 @@ use test_support::lsp::{file_uri, virtual_session};
 fn errors(files: &[(&str, &str)], import_paths: &[&str], main: &str, text: &str) -> Vec<String> {
     let mut session = if main.starts_with("/waits/full") {
         // Inserting text runs the program's compile-time code, which needs the runtime.
-        Session::with_environment(
+        Session::new(
             Limits::default(),
             Environment {
                 fs: Arc::new(jaic::sema::NativeFs),

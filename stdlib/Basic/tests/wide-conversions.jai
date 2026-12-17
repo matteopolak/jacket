@@ -33,6 +33,7 @@ main :: () {
     print("ok\n");
 }
 
+// Cites: [@bhattaraiashish/pixl, modules/Raddbg/example.jai:67], [@dlandahl/theos-2, kernel/time.jai:933]
 //= stdout
 //| ok
 //= stderr

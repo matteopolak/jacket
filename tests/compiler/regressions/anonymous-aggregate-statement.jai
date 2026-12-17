@@ -36,3 +36,4 @@ main :: () {
 
     print("ok\n");
 }
+// Cites: [@jblow-stream-2019-09-04-compiler-cleanups-restructurings-wmj36y8yuk, 0:05:35], [@wookash-podcast-2026-01-24-jonathan-blow-sips-golden-monkey-talks, 2:10:55]

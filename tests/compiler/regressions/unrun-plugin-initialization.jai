@@ -20,3 +20,4 @@ build :: () {
 }
 
 // test.uses_dead_code_elimination: true
+// Cites: [@jblow-stream-2025-07-14-compiler-game-programming, 0:58:40]

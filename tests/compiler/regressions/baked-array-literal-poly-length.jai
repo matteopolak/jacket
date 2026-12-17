@@ -12,3 +12,4 @@ main :: () {
     assert(n == 4, "N is %", n);
     assert(total == 10.0, "total is %", total);
 }
+// Cites: [@jblow-stream-2021-12-10-documenting-continued, 1:52:28], [@jblow-stream-2025-05-03-gaming-now-compiler-later, 5:31:39]

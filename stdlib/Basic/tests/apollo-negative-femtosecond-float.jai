@@ -16,4 +16,5 @@ main :: () {
     if seconds != -1.0e-15 exit(4);
 }
 
+// Cites: [@ivo-balbaert/the_way_to_jai, examples/06/6B/6B.2_measuring_time.jai:18], [@arjenwitteveen/jai-midi, midi.jai:13]
 //= stdout

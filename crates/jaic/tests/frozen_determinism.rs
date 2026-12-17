@@ -1,4 +1,6 @@
 //! Values frozen out of compile-time memory do not depend on where the interpreter put it.
+//!
+//! Ours: jaic's internals: interpreter, memory, IR and compile limits
 use std::sync::Arc;
 
 use jaic::sema::{Compiler, NativeFs, Options, ProgramSource};

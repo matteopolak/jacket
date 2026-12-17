@@ -156,7 +156,7 @@ mod tests {
         std::fs::create_dir_all(&root).unwrap();
         std::fs::write(root.join("kept.jai"), "kept :: 1;\n").unwrap();
         std::fs::write(root.join("edited.jai"), "before :: 1;\n").unwrap();
-        let mut session = Session::with_environment(
+        let mut session = Session::new(
             Limits::default(),
             Environment {
                 services: None,
@@ -181,7 +181,7 @@ mod tests {
         std::fs::write(root.join("edited.jai"), "after_the_edit :: 2;\n").unwrap();
         let scans = session.workspace_scanner.borrow().scans().unwrap();
         let made = scans.get().unwrap();
-        let env = session.environment.clone().unwrap();
+        let env = session.environment.clone();
         let sources = session.sources(&env);
         let mut index = Index::default();
         let kept = sources.scan(&mut index, &root.join("kept.jai"));

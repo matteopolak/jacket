@@ -52,3 +52,4 @@ main :: () {
 
     assert(row.cells[0] == 5);
 }
+// Cites: [@jblow-clips-2026-10-20-jonathan-blow-why-jai-avoids-fixed, 0:15:47]

@@ -1,4 +1,6 @@
 //! Only the retained syntax extensions expose private compiler hooks to Jai.
+//!
+//! Ours: Jacket's own tooling and the compiler/library contract
 use std::collections::BTreeSet;
 
 use jaic::{build::MetaOp, interp::Hook};

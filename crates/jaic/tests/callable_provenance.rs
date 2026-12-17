@@ -1,4 +1,6 @@
 //! Declaration metadata must not be selected by structural procedure `TypeId`.
+//!
+//! Ours: jaic's own representations, checks and compile pipeline
 use std::sync::Arc;
 
 use jaic::sema::{Compiler, Options, ProgramSource};

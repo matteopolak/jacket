@@ -79,6 +79,7 @@ main :: () {
     print("ok\n");
 }
 
+// Cites: [@autols/autolib, audio.jai:42], [@cakez77/terraria_clone, terraria_clone.jai:413], [@kevinw/jai-shooter, src/main.jai:1462]
 //= stdout
 //| native-device-opened
 //| ok

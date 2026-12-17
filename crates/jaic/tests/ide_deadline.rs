@@ -1,6 +1,8 @@
 //! The wall-clock limit of an editor's check also reaches the compiler's own work, not only
 //! interpreted code: a check that spends its time elsewhere stops with a "checking stopped"
 //! notice instead of running its course.
+//!
+//! Ours: editor (IDE) facts and lookups of jaic
 use std::path::Path;
 use std::sync::Arc;
 use std::time::{Duration, Instant};

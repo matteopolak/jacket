@@ -12,7 +12,7 @@ impl Session {
     /// they are known: while the workspace's files are scanned or a document is parsed, or in a
     /// session without modules.
     pub fn programs(&self) -> Option<Vec<(PathBuf, bool)>> {
-        let env = self.environment.as_ref()?;
+        let env = &self.environment;
 
         if self.scanning() || self.parsing() {
             return None;
@@ -53,19 +53,14 @@ impl Session {
             return;
         }
 
-        let before = self
-            .environment
-            .as_ref()
-            .map(|env| self.checked_entries(env));
+        let before = self.checked_entries(&self.environment);
 
         self.indexing = indexing;
 
-        if let Some((before, env)) = before.zip(self.environment.as_ref()) {
-            let now = self.checked_entries(env);
+        let now = self.checked_entries(&self.environment);
 
-            for entry in before.difference(&now) {
-                self.semantic.borrow_mut().forget_program(entry);
-            }
+        for entry in before.difference(&now) {
+            self.semantic.borrow_mut().forget_program(entry);
         }
 
         self.call_graphs.borrow_mut().clear();
@@ -115,9 +110,6 @@ impl Session {
 
     /// `entry` as the workspace's entries are keyed.
     fn entry_key(&self, entry: &Path) -> PathBuf {
-        match self.environment.as_ref() {
-            Some(env) => self.key(env, entry),
-            None => entry.to_path_buf(),
-        }
+        self.key(&self.environment, entry)
     }
 }

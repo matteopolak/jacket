@@ -23,3 +23,4 @@ main :: () {
     });
     assert(ran == 1);
 }
+// Cites: [@valigo-2026-05-19-world-not-ready-jai, 0:10:36], [@jblow-stream-2019-01-29-compiler-debugging-simplification-involving, 0:24:22]

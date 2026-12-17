@@ -20,3 +20,4 @@ main :: () {
     assert(view[index] == 6);
     print("ok\n");
 }
+// Cites: [@jblow-stream-2019-09-04-compiler-pro-gramming-important-safety-features, 2:04:14], [@jblow-stream-2022-07-11-bananas-resurrection, 3:11:06]

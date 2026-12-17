@@ -22,5 +22,6 @@ main :: () {
     print("ok\n");
 }
 
+// Cites: [@etodanik/testicular, run.jai:207], [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 0:43:00]
 //= stdout
 //| ok

@@ -8,3 +8,4 @@ main :: () {
     assert(Remaining.public_alpha == 17, "qualified lookup remains available");
     print("ok\n");
 }
+// Cites: [@jblow-stream-2025-03-19-macrodata-refinement, 0:54:10], [@jblow-stream-2022-10-21-finishing-documenting-compiler-stuff-starbucks, 1:53:27]

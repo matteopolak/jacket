@@ -11,6 +11,8 @@
 //! The dumps are `insta` snapshots in `tests/snapshots/`. After an intended change to what is
 //! recorded, rewrite them with `INSTA_UPDATE=always cargo test -p jaic --test integration ide_facts_golden::`
 //! (or `cargo insta review`) and read the diff.
+//!
+//! Ours: editor (IDE) facts and lookups of jaic
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 

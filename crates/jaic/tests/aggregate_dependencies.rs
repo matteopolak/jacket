@@ -1,4 +1,6 @@
 //! Declaration lookup must not request offsets from a record being laid out.
+//!
+//! Ours: jaic's own representations, checks and compile pipeline
 use test_support::compiler::compile_with_stdlib;
 
 fn check(source: &str) -> Result<(), String> {

@@ -35,3 +35,4 @@ main :: () {
     assert(untouched_reset == 5);
     print("ok\n");
 }
+// Cites: [@jblow-stream-2022-11-01-delivering-value-people, 0:47:25], [@jblow-stream-2023-09-12-super-morning-o-bros, 0:02:06]

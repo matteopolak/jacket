@@ -1,4 +1,6 @@
 //! Code and data that only compile-time code uses are not part of the compiled output.
+//!
+//! Ours: jaic's own representations, checks and compile pipeline
 use jaic::sema::Compiler;
 use test_support::compiler::compile_virtual;
 

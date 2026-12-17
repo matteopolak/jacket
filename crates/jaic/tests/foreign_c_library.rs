@@ -1,5 +1,7 @@
 //! Compile-time code built for another C library than the host's is answered in the target's
 //! ABI, or refused, never handed to the host's C library as if the two were the same.
+//!
+//! Ours: how jaic targets, hosts and links platforms, and its native runtime
 use std::path::PathBuf;
 use std::sync::Arc;
 

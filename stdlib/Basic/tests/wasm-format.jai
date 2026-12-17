@@ -8,4 +8,5 @@ main :: () {
     print("canonical float formatting ok\n");
 }
 
+// Ours: the wasm target glue of jaic
 //= exit 0

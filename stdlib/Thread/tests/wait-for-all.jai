@@ -118,5 +118,6 @@ main :: () {
     print("ok\n");
 }
 
+// Cites: [@jblow-stream-2021-03-29-compiler-thread-stuff, 3:08:55], [@arjenwitteveen/jai-midi, platforms/linux.jai:126]
 //= stdout
 //| ok

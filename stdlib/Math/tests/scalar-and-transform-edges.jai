@@ -341,3 +341,4 @@ planes_from_points_and_normals :: () {
 #scope_file
 
 M :: #import "Math";
+// Cites: [@apilatosba/nvidia_sadeg, modules/osor_vulkan/example/src/main.jai:225], [@dinkelspiel/lavender, src/compositor/anim.jai:26]

@@ -51,3 +51,4 @@ c_callback :: (x: s32) -> s32 #c_call {
 
 // test.unsupported_modes: ["wasm-interp", "wasm-native"]
 // test.required_capabilities: ["native Basic.exit assertion/termination path"]
+// Cites: [@jblow-stream-2025-02-23-christmas-compiler-cleanup-club, 3:49:00]

@@ -53,6 +53,7 @@ main :: () {
     print("ok\n");
 }
 
+// Cites: [@kevinw/jai-shooter, first.jai:42]
 //= stdout
 //| ok
 //= stderr

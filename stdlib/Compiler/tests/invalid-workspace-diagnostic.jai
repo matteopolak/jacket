@@ -7,6 +7,7 @@ C :: #import "Compiler";
 
 main :: () {}
 
+// Ours: jaic's diagnostic for an invalid workspace
 //= stdout
 //= stderr
 //= exit 1

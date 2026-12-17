@@ -42,3 +42,4 @@ main :: () {
 }
 
 // test.interpreter_only: true
+// Cites: [@onelivesleft/jai-cookbook, compiling/generate_code_for_tags.jai:59], [@jblow-stream-2018-08-28-compiler-programming-jon-blow-plays-dead, 0:52:50]

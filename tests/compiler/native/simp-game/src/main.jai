@@ -86,3 +86,4 @@ write_player_png :: (path: string) {
         exit(1);
     }
 }
+// Ours: jaic's Simp window and game loop on native targets

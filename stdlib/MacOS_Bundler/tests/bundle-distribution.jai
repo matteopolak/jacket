@@ -57,5 +57,6 @@ main :: () {
     print("ok %\n", other);
 }
 
+// Cites: [@asmvik/spaced, build.jai:86], [@colinbellino/chess-jai, first.jai:81]
 //= stdout
 //| ok plain.app

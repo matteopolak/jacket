@@ -51,3 +51,4 @@ main :: () {
     assert(Numbers(1, 2) != Numbers(1, 3));
     print("ok\n");
 }
+// Cites: [@jblow-stream-2019-01-29-compiler-programming-tired-stream-just-looking, 3:21:43], [@jblow-stream-2021-06-07-editing-text-files-2, 0:55:43]

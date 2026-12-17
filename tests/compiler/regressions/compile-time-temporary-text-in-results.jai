@@ -38,3 +38,4 @@ main :: () {
     assert(WORDS[0] == "a1" && WORDS[1] == "b2");
     print("ok\n");
 }
+// Cites: [@data-types-variables-2026-11-20-learning-jai-programming-episode-3, 0:29:00], [@jblow-stream-2020-12-03-programming-compiler-stuff-maybe-ship, 7:37:34]

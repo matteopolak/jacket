@@ -1,4 +1,6 @@
 //! Nominal inheritance controls; dispatch never depends on type names.
+//!
+//! Ours: jaic's own representations, checks and compile pipeline
 use test_support::compiler::compile_virtual_rendered;
 
 fn compile(source: &str, private: bool) -> Result<(), String> {

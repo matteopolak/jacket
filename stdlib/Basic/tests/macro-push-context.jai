@@ -21,6 +21,7 @@ main :: () {
     print("ok\n");
 }
 
+// Cites: [@jblow-stream-2025-02-23-christmas-compiler-cleanup-club-f3d2jnadrso, 2:25:05]
 //= stdout
 //| ok
 //= stderr

@@ -1,5 +1,7 @@
 //! A constant, procedure or type of a body can be used above the line that declares it; a
 //! variable cannot (`tests/spec/constants.jai`).
+//!
+//! Cites: [@jblow-stream-2023-07-20-compiler-situation, 1:24:38], [@jblow-stream-2022-01-01-making-value-people, 1:52:58]
 
 use jaic::diagnostics::Code;
 use test_support::compiler::compile_with_modules as compile;

@@ -29,4 +29,5 @@ main :: () {
     assert(contains(text, "clock: al_clock_t"), "records take the enum");
 }
 
+// Ours: generator output for integer enums aliases
 //= exit 0

@@ -26,3 +26,4 @@ verify :: () -> bool {
 main :: () {
     assert(verify());
 }
+// Cites: [@jblow-clips-2026-10-20-jonathan-blow-why-jai-avoids-fixed, 0:15:47]

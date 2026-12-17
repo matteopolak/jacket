@@ -70,3 +70,4 @@ H :: #import "Hash_Table";
 collide :: (key: s64) -> u32 {
     return 0;
 }
+// Cites: [@n00bmind/dumpty, src/glyph_cache.jai:154], [@jblow-2022-01-18-game-engine-programming-simple-package-format, 2:28:25]

@@ -31,4 +31,5 @@ main :: () {
     assert(!contains(text, "CONFIG_INIT ::"), "the initializer macro is not bound");
 }
 
+// Ours: generator output for initializer defaults
 //= exit 0

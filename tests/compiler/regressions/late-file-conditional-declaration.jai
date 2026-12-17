@@ -29,3 +29,4 @@ JAI
 }
 
 // test.interpreter_only: true
+// Ours: when a declaration from a file added during compilation becomes visible to earlier files

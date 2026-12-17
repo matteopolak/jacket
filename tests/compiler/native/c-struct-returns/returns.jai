@@ -1625,3 +1625,4 @@ main :: () { // jailint: allow(cognitive_complexity)
     if !is_uf64x2i8(call_uf64x2i8(make_uf64x2i8, 9), 9) fail("uf64x2i8: callback return round trip");
     if failures == 0 print("ok\n");
 }
+// Ours: C struct returns on each jaic backend and in the interpreter

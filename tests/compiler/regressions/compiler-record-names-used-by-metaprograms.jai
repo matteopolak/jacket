@@ -86,3 +86,4 @@ only_at_compile_time :: () #compile_time {}
 
     assert(header.procedure_flags & .COMPILE_TIME_ONLY != 0);
 }
+// Cites: [@jblow-stream-2021-03-25-shipping-bugsnax-may-be-involved, 0:59:22], [@acoto87/jai-modules, meta/module.jai:100]

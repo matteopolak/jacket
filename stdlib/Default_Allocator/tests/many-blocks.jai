@@ -53,5 +53,6 @@ main :: () {
     print("ok\n");
 }
 
+// Cites: [@gmoshkin/log_viewer, main.jai:5380]
 //= stdout
 //| ok

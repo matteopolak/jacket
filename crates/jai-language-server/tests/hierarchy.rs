@@ -355,14 +355,19 @@ outer :: () {
 fn request(json: &mut JsonSession, id: u32, method: &str, params: Value) -> Value {
     let message = json!({"jsonrpc": "2.0", "id": id, "method": method, "params": params});
     let out = json.handle_json(&message.to_string()).unwrap();
-    let last: Value = serde_json::from_str(out.last().unwrap()).unwrap();
+    // The answer to this request: the server's log lines may follow it.
+    let answer = out
+        .iter()
+        .map(|m| serde_json::from_str::<Value>(m).unwrap())
+        .find(|m| m["id"] == id && m.get("method").is_none())
+        .expect("an answer");
 
-    last["result"].clone()
+    answer["result"].clone()
 }
 
 #[test]
 fn the_server_advertises_and_answers_the_requests() {
-    let mut json = JsonSession::with_environment(Limits::default(), environment());
+    let mut json = JsonSession::new(Limits::default(), environment());
     let init = request(&mut json, 1, "initialize", json!({}));
 
     assert_eq!(init["capabilities"]["callHierarchyProvider"], true);
@@ -425,7 +430,7 @@ fn the_server_advertises_and_answers_the_requests() {
 
 #[test]
 fn a_diagnostics_pull_makes_a_cold_call_hierarchy_ready() {
-    let mut json = JsonSession::with_environment(Limits::default(), environment());
+    let mut json = JsonSession::new(Limits::default(), environment());
 
     json.defer_compiles(true);
     json.defer_publications(true);
@@ -575,7 +580,7 @@ fn selection_answers_every_position() {
     let ranges = s.selection_ranges(&uri(), &positions).unwrap();
 
     assert_eq!(ranges.len(), 2);
-    let mut json = JsonSession::with_environment(Limits::default(), environment());
+    let mut json = JsonSession::new(Limits::default(), environment());
 
     request(&mut json, 1, "initialize", json!({}));
     json.handle_json(

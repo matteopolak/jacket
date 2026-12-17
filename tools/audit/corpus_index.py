@@ -128,7 +128,6 @@ FORMS = {
     "string-interpolation-hole": r"%\{",
     # forms jaic rejects
     "rejected:place-directive": r"#place\b",
-    "rejected:loose-enum": r"\.loose\b",
     "rejected:foreign-library-directive": r"#foreign_(?:system_)?library\b",
     "rejected:float-exponent-without-fraction": r"(?<![\w.])\d+[eE][-+]?\d+\b",
     "rejected:struct-align-directive": r"\bstruct\s*#align\b",

@@ -98,6 +98,7 @@ libc :: #system_library "libc";
 native_memset :: (memory: *void, byte: s32, count: u64) -> *void #foreign libc "memset";
 native_signal :: (signal: s32, handler: *void) -> *void #foreign libc "signal";
 
+// Cites: [@jblow-stream-2022-08-03-counter-strike-watch-party, 0:06:50], [@breush/sloubi-chess, src/main.jai:106]
 //= stdout
 //| ok
 //= stderr

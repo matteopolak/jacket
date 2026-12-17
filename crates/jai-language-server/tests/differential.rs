@@ -67,7 +67,7 @@ struct Client {
 impl Client {
     fn start(folder: &Path, hold_refreshes: bool) -> Self {
         let mut client = Self {
-            json: JsonSession::with_environment(Limits::default(), environment()),
+            json: JsonSession::new(Limits::default(), environment()),
             next_id: 100,
             progress: BTreeMap::new(),
             outstanding: Vec::new(),

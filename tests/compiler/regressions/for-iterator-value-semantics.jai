@@ -229,3 +229,4 @@ main :: () {
 
     print("ok\n");
 }
+// Cites: [@reddit-2024-06-24-how-square-every-item-array-1dna3bz], [@jblow-2014-12-11-q-iteration-arrays-uninitialized-values-enums, 0:04:50]

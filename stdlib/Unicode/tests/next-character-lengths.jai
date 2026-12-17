@@ -28,3 +28,4 @@ next_character_trusts_the_lead_byte_only :: () {
 #scope_file
 
 U :: #import "Unicode";
+// Cites: [@davidcolson/photon, source/main.jai:1508]

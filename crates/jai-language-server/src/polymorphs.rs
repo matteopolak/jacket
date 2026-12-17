@@ -101,7 +101,7 @@ enum Need {
 impl Session {
     /// The open texts for a compile, and their hashes by canonical key.
     fn polymorph_buffers(&self) -> (Buffers, BTreeMap<PathBuf, u64>) {
-        let env = self.environment.as_ref().expect("checked by callers");
+        let env = &self.environment;
         let buffers: Buffers = Arc::new(
             self.documents
                 .iter()
@@ -152,7 +152,7 @@ impl Session {
     /// The editor's own compiles are not evicted for it. Whether it was summarized: not when the
     /// compile was handed to a worker or stopped, and the program stays queued then.
     fn summarize(&self, root: &Path, dirs: Vec<PathBuf>, buffers: &Buffers) -> bool {
-        let env = self.environment.as_ref().expect("checked by callers");
+        let env = &self.environment;
         let sources = self.sources(env);
         let trusted = self.trusted();
         // A build metaprogram's compile is also the one the editor's requests for the files it
@@ -239,11 +239,6 @@ impl Session {
         // Compiles a check replaced are freed now, after its diagnostics went out.
         self.semantic.borrow_mut().free_retired();
 
-        if self.environment.is_none() {
-            self.polymorph_index.borrow_mut().pending.clear();
-            return false;
-        }
-
         let (buffers, open) = self.polymorph_buffers();
 
         loop {
@@ -282,9 +277,7 @@ impl Session {
         &self,
         uri: &DocumentUri,
     ) -> Vec<(Span, String, Vec<String>, bool)> {
-        let Some(env) = &self.environment else {
-            return Vec::new();
-        };
+        let env = &self.environment;
         let mut roots = self.checked_entries(env).as_ref().clone();
 
         if roots.is_empty() {

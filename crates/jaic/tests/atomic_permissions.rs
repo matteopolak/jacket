@@ -1,4 +1,6 @@
 //! Permission-metadata controls; no process memory is accessed.
+//!
+//! Ours: jaic's internals: interpreter, memory, IR and compile limits
 #[path = "../src/interp/probe_maps.rs"]
 mod maps;
 

@@ -68,6 +68,7 @@ main :: () {
     print("ok\n");
 }
 
+// Ours: jaic's managed global data segments
 //= stdout
 //| ok
 //= stderr

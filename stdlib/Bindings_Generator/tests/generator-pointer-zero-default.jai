@@ -27,4 +27,5 @@ main :: () {
     assert(contains(text, "label: *u8 = null"), "so does a member with a wrapper");
 }
 
+// Ours: generator output for pointer zero default
 //= exit 0

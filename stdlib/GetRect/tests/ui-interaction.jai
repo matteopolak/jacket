@@ -60,6 +60,7 @@ prepare :: (font: type_of(G.Label_Theme.font), text: string, effects: type_of(G.
 
 draw_text :: (font: type_of(G.Label_Theme.font), x: s64, y: s64, color: Vector4, effects: type_of(G.Label_Theme.effects) = 0) {}
 
+// Cites: [@jblow-stream-2022-03-13-ui-situation, 0:25:46], [@jblow-stream-2022-07-31-value-go-brrrrrrr, 1:26:34], [@jblow-stream-2021-07-28-harvey-dent-can-we-trust-him, 4:10:56]
 //= stdout
 //| ui interaction ok
 //= exit 0

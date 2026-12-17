@@ -125,7 +125,7 @@ impl jaic::sema::FileSystem for ProvenAlias {
 
 #[test]
 fn filesystem_proven_alias_uses_one_current_open_document_and_edit_identity() {
-    let mut s = Session::with_environment(
+    let mut s = Session::new(
         Limits::default(),
         Environment {
             services: None,
@@ -192,7 +192,7 @@ fn native_windows_drive_uri_resolves_production_print() {
     // the coordinator runs it on Windows. It is not counted as macOS confirmation.
     let stdlib = jaic::canonicalize(test_support::repo::stdlib()).unwrap();
     let configured = stdlib.clone();
-    let mut s = Session::with_environment(
+    let mut s = Session::new(
         Limits::default(),
         Environment {
             services: None,

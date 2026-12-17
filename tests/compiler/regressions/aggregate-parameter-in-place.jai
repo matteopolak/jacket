@@ -56,3 +56,4 @@ main :: () {
     assert(whole_address(t));
     assert(t.kind == 7);
 }
+// Cites: [@valigo-2025-10-26-native-desktop-programming-immediate-mode-ui, 2:03:12], [@valigo-2025-10-26-native-desktop-programming-immediate-mode-ui, 2:04:09]

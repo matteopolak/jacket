@@ -31,4 +31,5 @@ main :: () {
     assert(!contains(text, "OTHER :: cast"), "an unrelated macro is not a member");
 }
 
+// Ours: generator output for standalone macro enum
 //= exit 0

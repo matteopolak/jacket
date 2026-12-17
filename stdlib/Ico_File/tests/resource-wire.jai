@@ -74,4 +74,5 @@ main :: () {
     print("ok\n");
 }
 
+// Ours: Jacket resource encoding
 //= exit 0

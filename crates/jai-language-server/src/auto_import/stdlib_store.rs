@@ -509,7 +509,7 @@ mod tests {
     fn warmed(root: &Path) -> (Session, Arc<Reads>) {
         let stdlib = root.join("stdlib");
         let reads = Arc::new(Reads::default());
-        let mut session = Session::with_environment(
+        let mut session = Session::new(
             Limits::default(),
             Environment {
                 services: None,

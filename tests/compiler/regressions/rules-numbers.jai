@@ -96,3 +96,4 @@ main :: () {
 
     print("ok\n");
 }
+// Cites: [@understanding-types-time-2026-11-20-learning-jai-programming-episode-4, 0:29:35], [@understanding-types-time-2026-11-20-learning-jai-programming-episode-4, 0:29:05], [@jblow-2019-10-31-livestream-metaprogramming-use-case-command-line-twqxtf7vfzk, 1:49:50]

@@ -22,4 +22,5 @@ main :: () {
     assert(contains(text, "PLAIN :: 2.5"), "a plain float is unchanged");
 }
 
+// Ours: generator output for float exponent
 //= exit 0

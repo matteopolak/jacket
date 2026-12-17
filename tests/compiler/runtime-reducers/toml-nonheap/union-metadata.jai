@@ -48,3 +48,4 @@ main :: () {
     assert(value.discriminator == .TEXT && value.phrase == "chosen");
     print("union metadata/layout ok\n");
 }
+// Ours: Extensions/Toml format code generation

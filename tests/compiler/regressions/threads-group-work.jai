@@ -228,3 +228,4 @@ monotonic_ns :: () -> s64 {
 
 // test.unsupported_modes: ["wasm-interp", "wasm-native"]
 // test.required_capabilities: ["native Thread public module guard and synchronization"]
+// Cites: [@jblow-stream-2021-03-29-compiler-thread-stuff, 3:08:55], [@ivo-balbaert/the_way_to_jai, examples/31/31.3_thread_groups.jai:16], [@danieltan1517/chess-jai, search.jai:11]

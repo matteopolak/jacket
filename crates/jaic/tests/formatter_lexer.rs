@@ -1,6 +1,8 @@
 //! The formatter (`stdlib/Extensions/Jai_Format/lexer.jai`) has a lexer of its own, because it
 //! keeps comments and whitespace. Its punctuation table must be jaic's, spelling for spelling and
 //! in the same order (longest match first); every spelling must also lex as one token.
+//!
+//! Ours: Jacket's own tooling and the compiler/library contract
 use jaic::lexer::{Lexed, Tok, punctuation_spellings};
 use jaic::source::FileId;
 

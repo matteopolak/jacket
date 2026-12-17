@@ -55,6 +55,7 @@ record_draw :: (x: s64, y: s64) {
     last_y = y;
 }
 
+// Cites: [@jblow-stream-2021-07-28-harvey-dent-can-we-trust-him, 4:10:56], [@jblow-stream-2021-07-30-harvey-dent-can-we-trust-him, 0:46:38], [@arjenwitteveen/jai-midi, examples/keys.jai:75]
 //= stdout
 //| render callbacks ok
 //= exit 0

@@ -1,4 +1,6 @@
 //! Raw pointer values are not requests to read/freeze their pointees.
+//!
+//! Ours: jaic's own representations, checks and compile pipeline
 use jaic::sema::Compiler;
 use jaic::target::TargetCpu;
 use test_support::compiler::compile_for_cpu;

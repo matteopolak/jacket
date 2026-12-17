@@ -46,4 +46,5 @@ main :: () {
     assert(gone == W.INVALID_HANDLE_VALUE, "OPEN_EXISTING does not create a file");
 }
 
+// Ours: Windows binding generated from the headers and metadata
 //= exit 0

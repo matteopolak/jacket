@@ -30,3 +30,4 @@ main :: () {
 
     print("ok\n");
 }
+// Ours: jaic's Windows variadic calling convention

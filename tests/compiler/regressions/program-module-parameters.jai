@@ -10,3 +10,4 @@ main :: () {
     n: Configured.Message = m;
     assert(is_verbose() && Configured.is_verbose());
 }
+// Cites: [@jblow-stream-2021-07-02-making-thing, 0:28:04], [@jblow-stream-2021-07-02-making-thing, 0:29:16]

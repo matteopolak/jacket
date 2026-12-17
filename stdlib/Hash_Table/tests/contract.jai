@@ -254,3 +254,4 @@ exercise :: ($T: Type) {
     H.table_add(*table, 99, 88);
     expect(H.table_find_pointer(*table, 99).* == 88);
 }
+// Cites: [@jblow-2017-02-01-game-engine-programming-animation-playback, 0:08:44], [@jblow-2022-01-18-game-engine-programming-simple-package-format, 2:28:25]

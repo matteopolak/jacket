@@ -34,7 +34,7 @@ pub(super) fn takes_context_type(e: &ast::Expr) -> bool {
 }
 
 /// A bare `xx`: it converts to whatever type its context gives it.
-fn is_bare_cast(e: &ast::Expr) -> bool {
+pub(super) fn is_bare_cast(e: &ast::Expr) -> bool {
     matches!(
         e.kind,
         E::Cast {

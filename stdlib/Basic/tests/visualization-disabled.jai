@@ -25,6 +25,7 @@ main :: () {
     B.print("ok\n");
 }
 
+// Ours: Jacket allocation visualizer channel
 //= stdout
 //| ok
 //= stderr

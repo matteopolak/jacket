@@ -2,6 +2,8 @@
 //! through the innermost scope recorded at a position, so a block checked without recording its
 //! span hides its locals from completion (a `#run { }` block once offered to import a module's
 //! `options` in place of the local being typed).
+//!
+//! Ours: editor (IDE) facts and lookups of jaic
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 

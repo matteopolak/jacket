@@ -1,5 +1,7 @@
 //! The check that a stack copy lowering made never leaves its procedure (`ir::escapes`) stays
 //! quiet on addresses the program itself returns or keeps, right or wrong.
+//!
+//! Ours: jaic's internals: interpreter, memory, IR and compile limits
 use std::sync::Arc;
 
 use jaic::sema::{Compiler, NativeFs, Options, ProgramSource};

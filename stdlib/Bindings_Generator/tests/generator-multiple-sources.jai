@@ -61,4 +61,5 @@ main :: () {
     assert(contains(spelled, "SpelledRecord :: struct") && contains(spelled, "LateRecord :: struct"), "a source reached by another spelling is bound");
 }
 
+// Ours: generator output for multiple sources
 //= exit 0

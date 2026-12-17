@@ -63,6 +63,7 @@ check_off_capacity :: () {
     for byte: guarded.canary check(byte == 206);
 }
 
+// Cites: [@jblow-2019-10-31-livestream-metaprogramming-use-case-command-line, 0:07:29], [@demonkingswarn/stream-timer, modules/Qrencode/module.jai:88]
 //= stdout
 //| ok
 //= stderr

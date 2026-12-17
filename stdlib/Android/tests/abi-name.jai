@@ -13,5 +13,6 @@ main :: () {
     print("ok\n");
 }
 
+// Cites: [@creikey/fastcord, build.jai:341]
 //= stdout
 //| ok

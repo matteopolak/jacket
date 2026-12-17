@@ -44,3 +44,4 @@ JAI
     assert(added);
     print("ok\n");
 }
+// Cites: [@jblow-stream-2021-12-10-documenting-continued, 1:29:00], [@onelivesleft/jai-cookbook, compiling/generate_code_for_tags.jai:59]

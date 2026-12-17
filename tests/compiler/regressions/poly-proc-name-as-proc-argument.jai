@@ -40,3 +40,4 @@ main :: () {
     // A named variadic keeps absorbing positional values until a later named argument.
     assert(varargs_named(s = "x", v = 1, "are", 2.0, i = 3) == 303);
 }
+// Cites: [@jblow-stream-2019-01-29-compiler-bug-fixin, 2:46:25], [@jblow-stream-2019-01-29-big-structural-change-again-compiler-uh, 0:33:00]

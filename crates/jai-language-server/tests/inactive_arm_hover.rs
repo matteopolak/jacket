@@ -61,7 +61,7 @@ fn hovers(s: &Session) -> Vec<(String, Option<String>)> {
 fn an_alias_in_a_skipped_arm_is_described_the_same_each_time() {
     // Linux skips the `.MACOS` arms; asking about the call's name looks the callee up, which
     // must not bind the alias before the hover on it is asked for.
-    let mut s = Session::with_environment(
+    let mut s = Session::new(
         Limits::default(),
         modules_environment(Some(TargetOs::Linux)),
     );

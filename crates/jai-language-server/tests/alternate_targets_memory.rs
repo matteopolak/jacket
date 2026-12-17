@@ -16,7 +16,7 @@ fn compiles_for_other_targets_do_not_pile_up() {
          main :: () {{}}\n",
         "x".repeat(PADDING)
     );
-    let mut s = Session::with_environment(
+    let mut s = Session::new(
         Limits::default(),
         modules_environment(Some(TargetOs::Linux)),
     );

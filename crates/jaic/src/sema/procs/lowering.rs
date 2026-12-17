@@ -3,6 +3,7 @@ use super::model::{BodyState, ProcInfo, ProcTarget, Signature};
 use crate::diagnostics::Code;
 use crate::ide::{Owner, Recorder};
 use crate::ir::Ty;
+use crate::sema::HashSet;
 use crate::sema::lower::{FnCtx, Immutable, Operand};
 use crate::sema::options_access::Frame;
 use crate::sema::scope::{EntityKind, ScopeKind, UsingEntry};
@@ -23,6 +24,8 @@ impl Compiler {
         if let Some(error) = self.ide_cached_body_failure(id, self.lower_epoch()) {
             return Err(error);
         }
+
+        self.pr.body_attempts += 1;
 
         let misses = (
             self.epochs.placeholder_misses,
@@ -59,6 +62,7 @@ impl Compiler {
     fn lower_body_uncached(&mut self, id: ProcId) -> Result<()> {
         let error_mark = self.ed.error_count();
         let executions = self.ct.executions;
+        let made = (self.pr.procs.len(), self.ns.scopes.len());
 
         self.diag.dependencies.begin_body(id);
         self.meta.export.expression_types.remove(&id);
@@ -100,6 +104,7 @@ impl Compiler {
 
         if result.is_err() {
             self.meta.export.expression_types.remove(&id);
+            self.discard_attempt_procs(made);
         }
 
         if self.ed.is_live() {
@@ -130,6 +135,63 @@ impl Compiler {
         };
 
         result
+    }
+
+    /// A body that failed leaves the procedures its attempt wrote inside it (a nested procedure,
+    /// a lambda) with scopes only the attempt could reach: the next attempt writes its own. They
+    /// become records nothing refers to, so a body tried again does not leave copies behind and
+    /// nothing lowers them. `made` is how many procedures and scopes there were when it began.
+    fn discard_attempt_procs(&mut self, made: (usize, usize)) {
+        // The editor keeps what a failed body made, to answer from.
+        if self.ed.is_live() {
+            return;
+        }
+
+        let (procs, scopes) = made;
+
+        for index in scopes..self.ns.scopes.len() {
+            self.ns.scopes[index].abandoned = true;
+        }
+
+        let mut dropped = HashSet::default();
+
+        for (index, info) in self.pr.procs.iter().enumerate().skip(procs) {
+            if info.placeholder
+                || (info.scope.0 as usize) < scopes
+                || info.export.is_some()
+                || info.generic.is_some()
+                || info.bindings.is_some()
+                || matches!(info.body_state, BodyState::Lowering)
+            {
+                continue;
+            }
+
+            dropped.insert(ProcId(index as u32));
+        }
+
+        if dropped.is_empty() {
+            return;
+        }
+
+        for id in &dropped {
+            let info = &mut self.pr.procs[id.0 as usize];
+
+            info.placeholder = true;
+            info.body_state = BodyState::NotNeeded;
+
+            if let Some(ProcTarget::Func(func)) = info.target
+                && let Some(slot) = self.out.program.funcs.get_mut(func.0 as usize)
+            {
+                *slot = None;
+            }
+        }
+
+        self.pr
+            .body_queue
+            .retain(|queued| !dropped.contains(queued));
+        self.pr
+            .anonymous_procs
+            .retain(|_, proc| !dropped.contains(proc));
     }
 
     fn lower_body_inner(&mut self, id: ProcId) -> Result<()> {

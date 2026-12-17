@@ -82,3 +82,4 @@ main :: () {
 
     print("ok\n");
 }
+// Cites: [@reddit-2024-01-27-leftassociative-exponentiation-1ac8mym], [@jblow-2024-01-26-discussion-casey-muratori-about-how-easy, 1:01:56]

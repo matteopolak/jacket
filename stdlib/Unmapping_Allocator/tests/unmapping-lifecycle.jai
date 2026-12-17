@@ -73,6 +73,7 @@ main :: () {
 #scope_file
 #if OS == .WINDOWS W :: #import "Windows";
 
+// Cites: [@jblow-stream-2022-08-03-counter-strike-watch-party, 0:06:50], [@breush/sloubi-chess, src/main.jai:106]
 //= stdout
 //| ok
 //= stderr

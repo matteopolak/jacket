@@ -153,3 +153,4 @@ main :: () {
 
     print("ok\n");
 }
+// Cites: [@tsoding-daily-2021-05-23-when-ui-library-bad-offline-stream, 0:15:26], [@karl-zylinski-2025-08-04-watch-odin-programmer-try-jai-live, 2:12:30]

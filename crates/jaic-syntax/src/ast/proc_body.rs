@@ -17,6 +17,9 @@ impl std::fmt::Debug for ProcBody {
         match self {
             ProcBody::Absent => f.write_str("None"),
             ProcBody::Parsed(block) => f.debug_tuple("Some").field(block).finish(),
+            ProcBody::Deferred(deferred) if crate::parser::printing_ranges() => {
+                write!(f, "Deferred{:?}", deferred.parts())
+            }
             ProcBody::Deferred(deferred) => {
                 let parsed = deferred.parsed();
 

@@ -30,4 +30,5 @@ main :: () {
     assert(contains(text, "FbWideFlags :: u64;") && contains(text, "FbWideFlagBits :: enum u32 {"), "a typedef of another size stays an integer");
 }
 
+// Ours: generator output for integer enums bits
 //= exit 0

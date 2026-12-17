@@ -44,3 +44,4 @@ JAI
 }
 
 // test.interpreter_only: true
+// Cites: [@acoto87/jai-modules, meta/module.jai:113], [@breush/lava-jai, modules/Sill/plugin.jai:119]

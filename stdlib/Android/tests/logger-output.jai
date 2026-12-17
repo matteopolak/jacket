@@ -65,4 +65,5 @@ main :: () {
     if context.allocator.proc != allocator.proc || context.allocator.data != allocator.data abort();
 }
 
+// Ours: Android logger host control over the shared runtime queues
 //= exit 0

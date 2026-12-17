@@ -25,4 +25,5 @@ main :: () {
     assert(!contains(text, "__gnuc_va_list ::"), "the typedef of the builtin list type is not written");
 }
 
+// Ours: generator output for va list
 //= exit 0

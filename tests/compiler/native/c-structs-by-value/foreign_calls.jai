@@ -15,3 +15,4 @@ main :: () {
     print("%\n", many(1, 2, 3, 4, 5, 6, 7, .{ 100, 200, 300 }, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 2));
     print("%\n", narrow_tail(1, 2, 3, 4, 5, 6, 7, 8, 1, 1, 1, 1, 1, 1, 1, 1, -3, 4, 250, -6, 7.5, 8));
 }
+// Ours: C structs by value on each jaic backend and in the interpreter

@@ -103,3 +103,4 @@ main :: () {
 
     print("ok\n");
 }
+// Cites: [@jblow-stream-2021-11-25-compiler-work-sorry-fake-news-marathon, 2:54:31], [@jblow-stream-2019-01-29-compiler-refactor-optimization-scope, 0:32:25], [@jblow-stream-2021-03-22-sidney-coleman-tuesdays-2, 1:30:00]

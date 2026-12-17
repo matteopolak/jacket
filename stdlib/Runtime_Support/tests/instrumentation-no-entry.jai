@@ -7,5 +7,6 @@ call_default_hooks :: () {
     R.__instrumentation_second();
 }
 
+// Ours: Jacket instrumentation hooks
 //= stdout
 //= stderr

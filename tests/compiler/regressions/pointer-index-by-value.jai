@@ -20,3 +20,4 @@ main :: () {
     text[2] = 9;
     assert(v[1] == 7 && v[2] == 9 && text[0] == 1);
 }
+// Cites: [@jblow-clips-2026-10-20-jonathan-blow-why-jai-avoids-fixed, 0:15:47]

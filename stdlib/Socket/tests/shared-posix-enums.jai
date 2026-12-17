@@ -23,6 +23,7 @@ main :: () {
     assert(cast(u32) SHUT.RDWR == 2);
 }
 
+// Ours: POSIX bindings shared with Socket
 //= stdout
 //| flags 5 socktype 1 protocol 6
 //| message flags 6

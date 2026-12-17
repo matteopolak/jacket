@@ -45,4 +45,5 @@ main :: () {
     assert(constants == 1, "a macro of the same name declares the constant once");
 }
 
+// Ours: generator output for enum constants
 //= exit 0

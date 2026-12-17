@@ -30,6 +30,7 @@ main :: () {
     R.runtime_support_default_logger("error\n", null, info);
 }
 
+// Cites: [@ivo-balbaert/the_way_to_jai, examples/05/5.8_write.jai:5], [@ivo-balbaert/the_way_to_jai, examples/05/5.8_write.jai:4]
 //= stdout
 //| 0|18446744073709551615|ff|1010|ff|-37|9223372036854775807|done
 //| unsynchronized

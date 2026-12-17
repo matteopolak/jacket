@@ -33,3 +33,4 @@ duplicate_keys_are_stored_and_the_first_is_set_and_removed_first :: () {
 Hash_Table :: #import "Hash_Table";
 
 Table :: Hash_Table.Table(s64, s64);
+// Cites: [@jblow-2017-02-01-game-engine-programming-animation-playback, 0:08:44], [@jblow-2022-01-18-game-engine-programming-simple-package-format, 2:28:25]

@@ -25,7 +25,7 @@ const MAIN: &str = "#import \"Basic\";\nmain :: () { print(\"hi\\n\"); }\n";
 
 fn started(files: &[(&str, &str)]) -> (JsonSession, test_support::TempDir) {
     let dir = project("entry-traversals", files);
-    let mut json = JsonSession::with_environment(Limits::default(), environment());
+    let mut json = JsonSession::new(Limits::default(), environment());
 
     send(
         &mut json,

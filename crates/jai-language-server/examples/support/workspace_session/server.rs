@@ -36,10 +36,8 @@ pub(super) struct Server {
 
 impl Server {
     pub(super) fn start(folder: &Path, stdlib: &Path, trusted: bool, workers: bool) -> Self {
-        let mut json = JsonSession::with_environment(
-            Limits::default(),
-            native_environment(stdlib.to_path_buf()),
-        );
+        let mut json =
+            JsonSession::new(Limits::default(), native_environment(stdlib.to_path_buf()));
 
         json.set_trusted(trusted);
 

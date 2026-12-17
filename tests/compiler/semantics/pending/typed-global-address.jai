@@ -19,3 +19,4 @@ main :: () {
     assert(settings.callback() == 42);
     print("ok\n");
 }
+// Cites: [@jblow-stream-2019-01-29-compiler-progress-report-demo, 1:17:35], [@valigo-2026-05-19-world-not-ready-jai, 0:30:26]

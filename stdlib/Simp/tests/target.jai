@@ -8,4 +8,5 @@ main :: () {
     assert(texture.width == 1);
 }
 
+// Cites: [@irvingwash/pcompa, main.jai:43]
 //= exit 0

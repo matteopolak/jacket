@@ -23,6 +23,7 @@ main :: () {
     print("ok\n");
 }
 
+// Cites: [@jblow-stream-2025-02-23-christmas-compiler-cleanup-club, 1:37:55], [@steven-mccauley-2026-11-23-learning-jai-programming-episode-6, 0:41:02]
 //= stdout
 //| ok
 //= stderr

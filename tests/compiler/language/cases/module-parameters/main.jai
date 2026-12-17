@@ -12,3 +12,4 @@ main :: () {
     assert(Large_Alias.next_sequence() == 2, "identical argument list reuses instance");
     print("ok\n");
 }
+// Cites: [@jblow-stream-2019-01-29-libraries-discussion, 1:48:45], [@jblow-stream-2019-01-29-libraries-discussion, 1:48:32]

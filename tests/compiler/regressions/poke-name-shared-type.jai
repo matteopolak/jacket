@@ -15,3 +15,4 @@ main :: () {
     Poke_Target.set_mode(m);
     assert(Poke_Target.current == .a);
 }
+// Cites: [@jblow-stream-2019-09-04-compiler-big-structural-changes, 3:45:53], [@reddit-2023-02-10-transcript-december-2022-qa-10yion6-l1, 248]

@@ -3,4 +3,5 @@
 S :: #import "Simp";
 #load "support/bitmap-test.jai";
 
+// Ours: Simp's bitmap and font glue
 //= exit 0

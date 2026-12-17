@@ -25,7 +25,7 @@ fn parse(messages: Vec<String>) -> Vec<Value> {
 
 #[test]
 fn a_request_for_the_same_text_waits_for_the_lints() {
-    let mut json = JsonSession::with_environment(Limits::default(), lean_environment());
+    let mut json = JsonSession::new(Limits::default(), lean_environment());
     let (wake, landed): (_, Receiver<()>) = channel();
 
     json.compile_on_workers(std::sync::Arc::new(move || {

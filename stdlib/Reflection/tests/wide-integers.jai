@@ -45,6 +45,7 @@ main :: () {
     assert(wide == (cast(u128) 1 << 64));
 }
 
+// Cites: [@kevinw/jaitro, src/config.jai:50]
 //= stdout
 //| s128 low: true
 //| rest: tail

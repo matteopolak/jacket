@@ -11,4 +11,5 @@ main :: () {
     assert(W.QueryPerformanceCounter(*second) != 0 && second >= first, "the counter does not go back");
 }
 
+// Ours: Windows binding generated from the headers and metadata
 //= exit 0

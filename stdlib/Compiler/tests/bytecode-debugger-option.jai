@@ -16,5 +16,6 @@ main :: () {
     print("ok\n");
 }
 
+// Ours: jaic's warning for the bytecode debugger option
 //= stdout
 //| ok

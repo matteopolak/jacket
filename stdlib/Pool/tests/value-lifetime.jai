@@ -66,5 +66,6 @@ main :: () {
     print("ok\n");
 }
 
+// Cites: [@tsoding-daily-2023-06-27-do-we-even-need-garbage-collector, 0:34:06], [@jblow-2015-05-21-demo-implicit-context, 0:04:54]
 //= stdout
 //| ok

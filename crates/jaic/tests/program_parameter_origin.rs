@@ -1,4 +1,6 @@
 //! Program settings belong to workspace main inputs, not imported modules.
+//!
+//! Ours: jaic's own representations, checks and compile pipeline
 use std::path::Path;
 use std::sync::Arc;
 

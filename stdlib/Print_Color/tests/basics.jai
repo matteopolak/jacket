@@ -16,6 +16,7 @@ main :: () {
     print("ok\n");
 }
 
+// Cites: [@arnaudvalensi/squirrel-whisperer, src/tests.jai:21], [@4iwen/voxerra, engine/core/logging.jai:170]
 //= stdout
 //| \x1b[1;31mcolor 42\x1b[0m\x1b[4;32mscope\x1b[0mok
 //= stderr

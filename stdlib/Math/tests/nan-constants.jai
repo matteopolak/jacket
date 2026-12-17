@@ -28,3 +28,4 @@ float64_nan_is_a_quiet_nan :: () {
     expect((bits.u & 0x0008000000000000) != 0, "the quiet bit (bit 51) must be set");
     expect(bits.u == 0x7FF8000000000000);
 } @test
+// Cites: [@acoto87/jai-modules, math-jai/math.jai:56], [@acoto87/jai-modules, math-jai/math.jai:106]

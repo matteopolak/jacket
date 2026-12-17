@@ -1,4 +1,6 @@
 //! Public filter symbols select original operator declarations, never their internal names.
+//!
+//! Ours: jaic's own representations, checks and compile pipeline
 
 use test_support::compiler::compile_virtual_rendered;
 

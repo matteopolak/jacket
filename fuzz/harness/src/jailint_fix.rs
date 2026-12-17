@@ -96,7 +96,7 @@ pub fn jailint_fix(data: &[u8]) {
 /// `original` with every safe fix applied until none is left; `None` when there was nothing to
 /// fix (or the session refused the text).
 fn fix_all(original: &str) -> Option<String> {
-    let mut session = Session::with_environment(Limits::default(), jai_wasm::lsp_environment());
+    let mut session = Session::new(Limits::default(), jai_wasm::lsp_environment());
     let uri = DocumentUri::parse("file:///workspace/main.jai").expect("valid uri");
     session.open(uri.clone(), 1, original.to_string()).ok()?;
     let context = ActionContext {

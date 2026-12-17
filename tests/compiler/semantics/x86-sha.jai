@@ -81,3 +81,4 @@ sha256msg1_plain :: (a: *u32, b: *u32) #c_call {
         movdqu.x [a], s;
     }
 }
+// Ours: jaic's x86-64 machine instruction encoding

@@ -52,6 +52,7 @@ main :: () {
     print("ok\n");
 }
 
+// Cites: [@acoto87/jai-modules, meta/module.jai:143]
 //= stdout
 //| ok
 //= stderr

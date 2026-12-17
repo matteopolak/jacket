@@ -37,5 +37,6 @@ main :: () {
     print("ok\n");
 }
 
+// Cites: [@arjenwitteveen/jai-midi, examples/output.jai:38], [@jai-toolbox/random, module.jai:14]
 //= stdout
 //| ok

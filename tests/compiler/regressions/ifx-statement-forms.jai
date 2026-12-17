@@ -39,3 +39,4 @@ main :: () {
     assert(n == 5);
     print("ok\n");
 }
+// Cites: [@mimhufford/adventofcode, 2019/18.jai:14]

@@ -25,4 +25,5 @@ main :: () {
     assert(contains(text, "strcspn ::"), "strcspn is written");
 }
 
+// Ours: generator output for builtin size
 //= exit 0

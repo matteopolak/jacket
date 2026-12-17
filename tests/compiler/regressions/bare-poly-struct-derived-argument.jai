@@ -69,3 +69,4 @@ main :: () {
     assert(visit(*item, *w) == "custom" && visit(*f, *w) == "generic");
     print("ok\n");
 }
+// Cites: [@jblow-stream-2021-12-10-documenting-continued, 1:29:00], [@jblow-stream-2025-03-28-late-night-overhead-map-club, 1:19:38]

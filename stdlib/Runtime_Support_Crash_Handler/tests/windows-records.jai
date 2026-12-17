@@ -63,4 +63,5 @@ main :: () {
 #scope_file
 #if OS == .WINDOWS sdk_context_layout :: (size: *u64, pc: *u64, sp: *u64, fp: *u64) #foreign sdk "platform_io_sdk_context_layout";
 
+// Ours: Windows platform glue (Win32 calls and console, not Jai behaviour)
 //= exit 0

@@ -54,9 +54,11 @@ impl Session {
     }
 
     fn warm_auto_import_inner(&self, stoppable: bool) {
-        let Some(env) = self.environment.as_ref().filter(|_| self.auto_import) else {
+        if !self.auto_import {
             return;
-        };
+        }
+
+        let env = &self.environment;
         let Some(uri) = self.documents.keys().next() else {
             return;
         };
@@ -139,9 +141,7 @@ impl Session {
     /// The `[project] entry` files whose run is still unknown and could attribute `uri` to a
     /// program, with a hash of what each would be run from (see `Index::probed`).
     pub(crate) fn unrecorded_builds(&self, uri: &DocumentUri) -> Vec<(PathBuf, u64)> {
-        let Some(env) = self.environment.as_ref() else {
-            return Vec::new();
-        };
+        let env = &self.environment;
         let sources = self.sources(env);
         let mut index = self.index.borrow_mut();
         let program = sources.program(&mut index, Path::new(uri.path()), &self.workspace_folders);
@@ -192,7 +192,7 @@ impl Session {
     /// The entry file of the project program `uri` belongs to (`[project] entry`, an
     /// inferred entry, or the file that loads it), read from disk and the open documents.
     pub(crate) fn project_root(&self, uri: &DocumentUri) -> Option<PathBuf> {
-        let env = self.environment.as_ref()?;
+        let env = &self.environment;
         let sources = self.sources(env);
         let mut index = self.index.borrow_mut();
         let program = sources.program(&mut index, Path::new(uri.path()), &self.workspace_folders);
@@ -203,9 +203,7 @@ impl Session {
     /// The other entries whose programs reach `uri`: `project_root` answers for it (hover,
     /// navigation), and its diagnostics are those of every program it is in.
     pub(crate) fn sibling_roots(&self, uri: &DocumentUri) -> Vec<PathBuf> {
-        let Some(env) = self.environment.as_ref() else {
-            return Vec::new();
-        };
+        let env = &self.environment;
         // Only the workspace's programs, but those unloaded: an inferred entry that another
         // entry's program already includes (a file a build metaprogram compiles) is part of
         // that program, not a program of its own.
@@ -224,9 +222,11 @@ impl Session {
 
     /// Whether `uri` is a project file that no entry of its project loads or imports.
     pub(crate) fn is_unreached(&self, uri: &DocumentUri) -> bool {
-        let Some(env) = self.environment.as_ref().filter(|_| self.trusted()) else {
+        if !self.trusted() {
             return false;
-        };
+        }
+
+        let env = &self.environment;
         let entries = self.workspace_entry_set(env);
         let path = Path::new(uri.path());
 
@@ -247,9 +247,11 @@ impl Session {
 
     /// The project files no entry reaches.
     pub(crate) fn unreached_files(&self) -> BTreeSet<PathBuf> {
-        let Some(env) = self.environment.as_ref().filter(|_| self.trusted()) else {
+        if !self.trusted() {
             return BTreeSet::new();
-        };
+        }
+
+        let env = &self.environment;
         let entries = self.workspace_entry_set(env);
         let reached = self.reached_files(env, &entries);
         let sources = self.sources(env);
@@ -265,9 +267,7 @@ impl Session {
     /// `root` compiles other files by running a build metaprogram (`add_build_file("x", w)`),
     /// which an untrusted workspace does not: those files are compiled as their own programs.
     pub(crate) fn is_build_metaprogram(&self, root: &Path) -> bool {
-        let Some(env) = self.environment.as_ref() else {
-            return false;
-        };
+        let env = &self.environment;
         let sources = self.sources(env);
         let mut index = self.index.borrow_mut();
 
@@ -283,9 +283,11 @@ impl Session {
         query: &str,
         room: usize,
     ) -> Vec<crate::model::SymbolInformation> {
-        let Some(env) = self.environment.as_ref().filter(|_| room > 0) else {
+        if room == 0 {
             return Vec::new();
-        };
+        }
+
+        let env = &self.environment;
         let roots: BTreeSet<PathBuf> = self
             .workspace_entry_set(env)
             .iter()
@@ -426,9 +428,11 @@ impl Session {
         prefix: &str,
         visible: &BTreeSet<String>,
     ) -> (Vec<CompletionItem>, bool) {
-        let Some(env) = self.environment.as_ref().filter(|_| self.auto_import) else {
+        if !self.auto_import {
             return (Vec::new(), false);
-        };
+        }
+
+        let env = &self.environment;
 
         if prefix.chars().count() < MIN_PREFIX {
             return (Vec::new(), true);

@@ -73,3 +73,4 @@ main :: () {
     assert(total == 0 + 11 + 22);
     print("ok\n");
 }
+// Cites: [@jblow-stream-2023-05-13-highlight-compiler-q-plus-chai-ice, 0:38:14], [@jblow-stream-2023-07-06-blowing-off-steam-by-working-stupid, 2:40:21]

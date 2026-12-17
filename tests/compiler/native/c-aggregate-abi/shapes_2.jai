@@ -542,3 +542,4 @@ main :: () {
     if !passd_nf32(cb_dbl_nf32, 7) fail("nf32: callback argument after eight doubles");
     if failures == 0 print("ok\n");
 }
+// Ours: C aggregate passing and returning on each jaic backend and in the interpreter

@@ -13,3 +13,4 @@ main :: () {
     assert(Operating_System_Tag.OUNCE != Operating_System_Tag.NN_SWITCH);
     print("ok\n");
 }
+// Ours: jaic's OS tag names for its Switch target

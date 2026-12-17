@@ -46,3 +46,4 @@ main :: () {
     assert(info.members[5].notes[0] == "note,(hello world)");
     print("ok\n");
 }
+// Cites: [@jblow-stream-2021-07-21-discussion-about-notes, 0:20:30], [@reddit-2023-02-10-transcript-december-2022-qa-j7ybr10]

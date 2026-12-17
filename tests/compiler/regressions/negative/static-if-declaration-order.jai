@@ -12,3 +12,4 @@ main :: () {
 
 // test.mode: "check-fail"
 // test.diagnostic_contains: "static-if-declaration-order.jai:7:1"
+// Ours: which of two identical overloads jaic reports

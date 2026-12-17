@@ -52,3 +52,4 @@ program_result :: () -> s32 {
 }
 
 main :: () {}
+// Cites: [@reddit-2026-03-13-how-would-you-describe-compare-jais-oa6a9hu], [@jblow-stream-2021-03-21-morning-compiler-programming, 2:53:50]

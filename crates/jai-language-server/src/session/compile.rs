@@ -209,7 +209,7 @@ impl Session {
     }
 
     fn work_out_inputs(&self, uri: &DocumentUri, text: &str) -> Option<CompileInputs> {
-        let environment = self.environment.as_ref()?;
+        let environment = &self.environment;
         let mut known = Vec::new();
         let files: BTreeMap<PathBuf, Arc<[u8]>> = self
             .documents
@@ -325,7 +325,7 @@ impl Session {
         text: &str,
         query: impl FnOnce(&mut semantic::Analysis, &Path) -> Option<T>,
     ) -> Result<Option<T>, Unchecked> {
-        let environment = self.environment.as_ref().ok_or(Unchecked::NoEnvironment)?;
+        let environment = &self.environment;
 
         if !self.may_compile() {
             return self.with_cached_semantic(uri, text, query).ok_or_else(|| {
@@ -356,7 +356,7 @@ impl Session {
         text: &str,
         query: impl FnOnce(&mut semantic::Analysis, &Path) -> Option<T>,
     ) -> Option<Option<T>> {
-        let environment = self.environment.as_ref()?;
+        let environment = &self.environment;
         let (files, root, dirs) = self.compile_inputs(uri, text)?;
         let mut cache = self.semantic.borrow_mut();
         let analysis = cache.cached(environment, &root, &dirs, &files)?;
@@ -481,9 +481,7 @@ impl Session {
     /// instead of a scan of their text. A run that fails is not repeated until the
     /// metaprogram, what it loads or `jacket.toml` changes.
     fn run_unrecorded_builds(&self, uri: &DocumentUri, files: &BTreeMap<PathBuf, Arc<[u8]>>) {
-        let Some(environment) = self.environment.as_ref() else {
-            return;
-        };
+        let environment = &self.environment;
 
         if !self.trusted() {
             return;
@@ -568,7 +566,7 @@ impl Session {
         text: &str,
         query: impl FnOnce(&mut semantic::Analysis, &Path, &semantic::Shift) -> Option<T>,
     ) -> Option<T> {
-        let environment = self.environment.as_ref()?;
+        let environment = &self.environment;
         let (files, root, dirs) = self.compile_inputs(uri, text)?;
         let path = Path::new(uri.path());
         let mut cache = self.semantic.borrow_mut();
@@ -610,9 +608,7 @@ impl Session {
     /// Whether the cache holds a compile of `uri`'s program as it stands now (all open
     /// documents as they are), without compiling it.
     pub(crate) fn holds_compile(&self, uri: &DocumentUri) -> bool {
-        let Some(environment) = self.environment.as_ref() else {
-            return false;
-        };
+        let environment = &self.environment;
         let Ok(doc) = self.document(uri) else {
             return false;
         };
@@ -647,7 +643,7 @@ impl Session {
         byte: usize,
         query: impl Fn(&mut semantic::Analysis, &Path) -> Option<T>,
     ) -> Option<T> {
-        let environment = self.environment.as_ref()?;
+        let environment = &self.environment;
         let (files, root, dirs) = self.compile_inputs(uri, text)?;
         let path = Path::new(uri.path());
         let mut cache = self.semantic.borrow_mut();
@@ -738,7 +734,7 @@ impl Session {
         at: usize,
         query: impl FnOnce(&mut semantic::Analysis, &Path) -> Option<T>,
     ) -> Option<T> {
-        let environment = self.environment.as_ref()?;
+        let environment = &self.environment;
         let (files, root, dirs) = self.compile_inputs(uri, text)?;
         let mut cache = self.semantic.borrow_mut();
         let path = Path::new(uri.path());
@@ -767,8 +763,6 @@ impl Drop for Background<'_> {
 /// Why a semantic check was not made.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Unchecked {
-    /// The session has no environment to check against: there is nothing to show.
-    NoEnvironment,
     /// Requests may not compile and no compile is kept; `warm_pending` will make one.
     Deferred,
     /// The compile was stopped by newer input or did not complete.

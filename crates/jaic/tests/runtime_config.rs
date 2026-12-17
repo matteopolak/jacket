@@ -1,4 +1,6 @@
 //! Private compiler/runtime configuration has target storage, not a public module parameter.
+//!
+//! Ours: how jaic targets, hosts and links platforms, and its native runtime
 use std::sync::Arc;
 
 use jaic::sema::{Compiler, Options, ProgramSource, VirtualFs};

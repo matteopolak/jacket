@@ -67,6 +67,7 @@ main :: () {
     print("numerics core ok\n");
 }
 
+// Cites: [@dirthutgames/emberborn-voxel, src/voxel/voxel_volume.jai:45], [@kevinw/jai-gpu, headless_ir/compute_semantics_runner.jai:1274]
 //= stdout
 //| numerics core ok
 //= exit 0

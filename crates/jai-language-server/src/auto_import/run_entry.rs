@@ -36,7 +36,7 @@ impl Session {
     /// is known by the string literals of its `add_build_file` calls, resolved against its
     /// folder.
     pub(crate) fn run_entry(&self, uri: &DocumentUri) -> Option<RunEntry> {
-        let env = self.environment.as_ref()?;
+        let env = &self.environment;
         let sources = self.sources(env);
         let mut index = self.index.borrow_mut();
         let key = sources.key(Path::new(uri.path()));

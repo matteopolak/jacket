@@ -26,3 +26,4 @@ main :: () {
 
     print("ok\n");
 }
+// Cites: [@jblow-stream-2025-03-19-macrodata-refinement, 0:22:57], [@andreherman-2026-11-18-pong-from-scratch-jai-1, 0:45:40]

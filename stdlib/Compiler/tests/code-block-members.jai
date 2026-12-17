@@ -43,6 +43,7 @@ main :: () {
     print("ok\n");
 }
 
+// Cites: [@evocn/graphics, modules/ctags/module.jai:65], [@ntaulbut/npp_jai_completion, module.jai:94], [@jai-toolbox/rename, module.jai:249]
 //= stdout
 //| ok
 //= stderr

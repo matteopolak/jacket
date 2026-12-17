@@ -13,3 +13,4 @@ cpuid_register :: (leaf: u32, subleaf: u32, index: u32) -> u32 #c_call {
 
     return d;
 }
+// Ours: jaic's x86-64 inline assembly and CPUID support

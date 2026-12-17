@@ -23,4 +23,5 @@ main :: () {
     assert(contains(text, "WARNED_COUNT :: 3"), "the listed header's macro is bound");
 }
 
+// Ours: generator output for warning argument
 //= exit 0

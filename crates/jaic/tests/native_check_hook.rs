@@ -1,4 +1,6 @@
 //! The native diagnostic extension is private and optional, with strict validation.
+//!
+//! Ours: jaic's internals: interpreter, memory, IR and compile limits
 use std::sync::Arc;
 
 use jaic::sema::{Compiler, Options, ProgramSource, VirtualFs};

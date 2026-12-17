@@ -1,5 +1,7 @@
 //! A canonical type alias does not import its defining scope's operators by name; operator
 //! syntax still finds the public ones declared beside the type.
+//!
+//! Ours: jaic's own representations, checks and compile pipeline
 
 use test_support::compiler::compile_virtual_rendered;
 

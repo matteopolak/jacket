@@ -70,6 +70,7 @@ main :: () {
 deny_read :: (memory: *void) -> s32 #foreign TEST_VM "test_unmapping_deny_read";
 restore :: (memory: *void) -> s32 #foreign TEST_VM "test_unmapping_restore";
 
+// Cites: [@jblow-stream-2022-08-03-counter-strike-watch-party, 0:06:50], [@breush/sloubi-chess, src/main.jai:106]
 //= stdout
 //| ok
 //= stderr

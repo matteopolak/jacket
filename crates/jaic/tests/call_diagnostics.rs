@@ -1,4 +1,6 @@
 //! Ordinary variadic header/call diagnostics; no native execution.
+//!
+//! Ours: how jaic words, codes and hints its diagnostics
 use std::sync::Arc;
 
 use jaic::sema::{Compiler, Options, ProgramSource, VirtualFs};

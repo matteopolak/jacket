@@ -12,5 +12,6 @@ main :: () {
     print("ok\n");
 }
 
+// Cites: [@tsoding-daily-2023-06-27-do-we-even-need-garbage-collector, 0:34:06], [@ivo-balbaert/the_way_to_jai, examples/34/34.3_pool.jai:8]
 //= stdout
 //| ok

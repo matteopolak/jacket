@@ -10,3 +10,4 @@ cpu_query :: (leaf: u32, subleaf: u32, output: *[4] u64) #c_call {
 }
 
 main :: () {}
+// Ours: jaic's x86-64 inline assembly and CPUID support

@@ -75,4 +75,5 @@ main :: () {
     print("macro-print ok\n");
 }
 
+// Ours: generator output for run macro print
 //= exit 0

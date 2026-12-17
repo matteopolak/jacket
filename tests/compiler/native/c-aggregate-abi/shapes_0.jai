@@ -532,3 +532,4 @@ main :: () {
     if !passd_f32x5(cb_dbl_f32x5, 7) fail("f32x5: callback argument after eight doubles");
     if failures == 0 print("ok\n");
 }
+// Ours: C aggregate passing and returning on each jaic backend and in the interpreter

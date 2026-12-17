@@ -39,4 +39,5 @@ main :: () {
     check(together, "both");
 }
 
+// Ours: generator output for comment sources
 //= exit 0

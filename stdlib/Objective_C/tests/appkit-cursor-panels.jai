@@ -28,4 +28,5 @@ main :: () {
     }
 }
 
+// Ours: Objective-C runtime facade over the Apple frameworks
 //= exit 0

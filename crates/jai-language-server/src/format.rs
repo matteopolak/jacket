@@ -21,8 +21,6 @@ pub(crate) struct Spec {
 
 #[derive(Clone, Debug)]
 pub(crate) struct FormatCall {
-    /// The name written before the `(` of the call.
-    pub callee: String,
     /// The format string literal, quotes included.
     pub string: Span,
     pub specs: Vec<Spec>,
@@ -37,7 +35,7 @@ pub(crate) fn calls(tokens: &[Token], text: &str) -> Vec<FormatCall> {
     let mut out = Vec::new();
 
     for (i, token) in tokens.iter().enumerate() {
-        let Tok::Ident(name) = &token.tok else {
+        let Tok::Ident(_) = &token.tok else {
             continue;
         };
 
@@ -62,7 +60,6 @@ pub(crate) fn calls(tokens: &[Token], text: &str) -> Vec<FormatCall> {
         let rest = &args[at + 1..];
 
         out.push(FormatCall {
-            callee: name.as_str().to_string(),
             string,
             specs: specs(text, string),
             args: rest

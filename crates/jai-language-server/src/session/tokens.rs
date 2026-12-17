@@ -227,22 +227,16 @@ impl Session {
         let analysis = &self
             .analysis_for(uri)
             .expect("opened document has analysis");
-        let classes: BTreeMap<usize, (usize, IdeClass)> = if self.environment.is_some() {
-            self.identifier_classes(uri, within.clone())
-                .into_iter()
-                .map(|(span, class)| (span.start, (span.end, class)))
-                .collect()
-        } else {
-            BTreeMap::new()
-        };
-        let deprecated: HashSet<usize> = if self.environment.is_some() {
-            self.deprecated_uses(uri)
-                .into_iter()
-                .map(|(span, _)| span.start)
-                .collect()
-        } else {
-            HashSet::default()
-        };
+        let classes: BTreeMap<usize, (usize, IdeClass)> = self
+            .identifier_classes(uri, within.clone())
+            .into_iter()
+            .map(|(span, class)| (span.start, (span.end, class)))
+            .collect();
+        let deprecated: HashSet<usize> = self
+            .deprecated_uses(uri)
+            .into_iter()
+            .map(|(span, _)| span.start)
+            .collect();
         // `$T` / `$$T`: the name is a type parameter throughout its procedure.
         let mut poly: HashMap<&str, Vec<Span>> = HashMap::default();
         let mut poly_declarations: HashSet<Span> = HashSet::default();
@@ -434,19 +428,17 @@ impl Session {
         }
 
         // Links in doc comments, colored like what they name (a comment has no token of its own).
-        if self.environment.is_some() {
-            let mut links = self.doc_link_tokens(uri);
+        let mut links = self.doc_link_tokens(uri);
 
-            links.retain(|(span, ..)| touches(*span));
+        links.retain(|(span, ..)| touches(*span));
 
-            if !links.is_empty() {
-                pieces.extend(
-                    links
-                        .into_iter()
-                        .map(|(span, kind, readonly)| (span, kind, false, readonly, false)),
-                );
-                pieces.sort_by_key(|p| p.0.start);
-            }
+        if !links.is_empty() {
+            pieces.extend(
+                links
+                    .into_iter()
+                    .map(|(span, kind, readonly)| (span, kind, false, readonly, false)),
+            );
+            pieces.sort_by_key(|p| p.0.start);
         }
 
         crate::semantic::classified(pieces.len());

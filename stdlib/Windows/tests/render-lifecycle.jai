@@ -80,4 +80,5 @@ main :: () {
     print("ok\n");
 }
 
+// Ours: Windows binding generated from the headers and metadata
 //= exit 0

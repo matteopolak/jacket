@@ -1,4 +1,6 @@
 //! Inherited field layout contracts of the public record shapes.
+//!
+//! Ours: jaic's own representations, checks and compile pipeline
 use std::sync::Arc;
 
 use jaic::{

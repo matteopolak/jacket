@@ -1,5 +1,7 @@
 //! The messages of struct, enum and `using` diagnostics, as rendered: headline, snippet, notes and
 //! help. Each case is a short program that triggers one code.
+//!
+//! Ours: how jaic words, codes and hints its diagnostics
 use jaic::sema::{Compiler, NativeFs, Options, ProgramSource};
 
 /// The rendered error of `source`.

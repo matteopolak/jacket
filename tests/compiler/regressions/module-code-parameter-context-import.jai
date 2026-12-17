@@ -11,3 +11,4 @@ main :: () {
 
 // test.unsupported_modes: ["wasm-interp", "wasm-native"]
 // test.required_capabilities: ["native threads"]
+// Ours: the order in which jaic builds Context and evaluates import arguments

@@ -305,7 +305,7 @@ fn the_workspace_report_of_a_file_follows_an_unsaved_change_to_what_it_loads() {
         uri_of(&project.path().join("lib.jai")),
         uri_of(&project.path().join("main.jai")),
     );
-    let mut json = jai_language_server::JsonSession::with_environment(
+    let mut json = jai_language_server::JsonSession::new(
         jai_language_server::Limits::default(),
         test_support::lsp::environment(),
     );
@@ -425,7 +425,7 @@ fn starting_up_compiles_each_program_once_for_its_check_and_its_lints() {
         )]);
     }
 
-    let mut json = jai_language_server::JsonSession::with_environment(
+    let mut json = jai_language_server::JsonSession::new(
         jai_language_server::Limits::default(),
         test_support::lsp::environment(),
     );
@@ -523,7 +523,7 @@ fn starting_up_on_workers_compiles_each_program_once() {
         )]);
     }
 
-    let mut json = jai_language_server::JsonSession::with_environment(
+    let mut json = jai_language_server::JsonSession::new(
         jai_language_server::Limits::default(),
         test_support::lsp::environment(),
     );

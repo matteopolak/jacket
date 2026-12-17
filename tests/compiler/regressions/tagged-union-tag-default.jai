@@ -48,3 +48,4 @@ main :: () {
     h.t = "x";
     assert(h.t == "x");
 }
+// Cites: [@jblow-stream-2026-03-21-compiler-bit-then-game-debugging, 0:41:37], [@valigo-2025-10-22-automatic-error-handling-crazy-jai, 1:21:33]

@@ -31,4 +31,5 @@ main :: () {
     assert(contains(text, "\nEC_MODE_SLOW :: 2;"), "so is one of an enum that is not flags");
 }
 
+// Ours: generator output for typed enum constants
 //= exit 0

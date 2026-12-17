@@ -98,8 +98,6 @@ pub(crate) struct Analysis {
     pub bases: Vec<(usize, Sym)>,
     /// Calls with a literal format string (candidates; see `Session::format_calls`).
     pub format_calls: Vec<crate::format::FormatCall>,
-    /// Names this document declares with the `@PrintLike` note.
-    pub print_like: jaic::fxhash::HashSet<String>,
     /// The procedures this document declares with a `@test` note.
     pub test_procedures: Vec<crate::test_lenses::TestProcedure>,
     /// The name of the procedure `main` this document declares at its top level.
@@ -191,7 +189,6 @@ impl Analysis {
             outline: vec![],
             bases: vec![],
             format_calls: vec![],
-            print_like: jaic::fxhash::HashSet::default(),
             test_procedures: vec![],
             main_procedure: None,
             type_parameters: vec![],
@@ -370,7 +367,7 @@ impl Analysis {
         Some(id)
     }
 
-    /// The `@PrintLike` names, `@test` procedures and `$` parameters of the document's procedures.
+    /// The `@test` procedures and `$` parameters of the document's procedures.
     fn procedure_facts(&mut self, file: &jaic::ast::File) {
         for item in ide_facts::top_level(file) {
             if let ide_facts::TopLevelKind::Decl(decl) = item.kind
@@ -382,11 +379,6 @@ impl Analysis {
         }
 
         for procedure in ide_facts::procedures(file) {
-            if procedure.has_note(jaic::format_string::PRINT_LIKE_NOTE) {
-                self.print_like
-                    .insert(procedure.name.name.as_str().to_owned());
-            }
-
             self.test_procedures
                 .extend(crate::test_lenses::TestProcedure::of(&procedure));
             let scope = span_of(procedure.span);

@@ -95,7 +95,7 @@ fn errors_with(settle_before_manifest: bool, inside: bool) -> Vec<String> {
         &[("app/main.jai", MAIN), ("libs/Shapes/module.jai", MODULE)],
     );
     let mut client = Client {
-        json: JsonSession::with_environment(Limits::default(), environment()),
+        json: JsonSession::new(Limits::default(), environment()),
         dir,
         notes: Vec::new(),
     };

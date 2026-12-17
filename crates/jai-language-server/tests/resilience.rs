@@ -42,7 +42,7 @@ fn open(session: &mut JsonSession, uri: &str, version: i32, text: &str) -> Vec<V
 #[cfg(debug_assertions)]
 #[test]
 fn a_panic_is_an_error_response_and_the_server_keeps_working() {
-    let mut s = JsonSession::new(Limits::default());
+    let mut s = JsonSession::new(Limits::default(), test_support::lsp::lean_environment());
 
     send(
         &mut s,
@@ -85,7 +85,7 @@ fn a_panic_is_an_error_response_and_the_server_keeps_working() {
 }
 
 fn with_environment() -> JsonSession {
-    JsonSession::with_environment(Limits::default(), environment())
+    JsonSession::new(Limits::default(), environment())
 }
 
 fn messages(out: &[Value]) -> Vec<String> {

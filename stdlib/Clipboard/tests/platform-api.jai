@@ -10,5 +10,6 @@ main :: () {
     assert(get != null && text != null && bitmap != null);
 }
 
+// Cites: [@breush/lava-jai, modules/Crater/dwm.jai:101], [@davidcolson/photon, source/main.jai:1390], [@kevinw/jai-shooter, src/main.jai:1140]
 //= stdout
 //= stderr

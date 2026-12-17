@@ -28,4 +28,5 @@ main :: () {
     assert(!contains(text, "enum"), "no Jai enum is written");
 }
 
+// Ours: generator output for c enum integers
 //= exit 0

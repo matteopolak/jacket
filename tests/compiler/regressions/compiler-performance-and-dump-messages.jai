@@ -145,3 +145,4 @@ main :: () {
 
 // test.required_browser_host_capabilities: ["compiler-monotonic-clock"]
 // test.interpreter_only: true
+// Cites: [@jblow-stream-2023-08-24-chaice-cream-plus-compiler, 0:08:57], [@acoto87/jai-modules, meta/module.jai:100]

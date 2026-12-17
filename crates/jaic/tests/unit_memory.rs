@@ -5,7 +5,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use jaic::sema::FileSystem;
-use jaic::sema::unit_cache::{UnitCache, UnitUses};
+use jaic::sema::unit_cache::{UnitCache, UnitUses, export_unit_with, loaded_units};
 use jaic::sema::{Compiler, NativeFs, Options, ProgramSource};
 
 /// The real files, in a library state that the test changes by hand, as an editor's would.
@@ -131,4 +131,68 @@ fn a_unit_kept_in_memory_is_declared_from_it_until_the_library_changes() {
     );
     assert_eq!(after.answer, cold.answer);
     assert!(cache.stats().stale > 0);
+}
+
+#[test]
+fn units_made_from_the_compile_that_declared_them_are_those_a_compile_of_each_makes() {
+    let dir = test_support::TempDir::new("unit-memory-here");
+    let fs = Arc::new(Epoch(AtomicU64::new(1)));
+    let cache = Arc::new(UnitCache::default());
+    let made = run(&fs, &cache, &dir);
+    let stdlib = test_support::repo::root().join("stdlib");
+    let mut options = Options::host();
+
+    options.import_paths = vec![stdlib.clone()];
+    options.set_stdlib(&NativeFs, &stdlib);
+
+    let units = loaded_units(options.clone(), fs.clone(), &dir.join("program.jai")).unwrap();
+    let kept = cache.kept();
+    let mut compared = 0;
+
+    assert!(made.uses.built > 0, "{:?}", made.uses);
+
+    for (entry, params) in units {
+        // Alone, the unit is exported by a compile that has nothing else of the program.
+        let Ok(alone) = export_unit_with(options.clone(), fs.clone(), &entry, params) else {
+            continue;
+        };
+        let Some((_, here)) = kept.iter().find(|(_, r)| r.unit == alone.unit) else {
+            continue;
+        };
+
+        assert!(**here == alone, "the records of {:?} differ", alone.unit);
+        compared += 1;
+    }
+
+    assert!(compared > 5, "{compared} units compared");
+}
+
+#[test]
+fn a_procedure_with_a_plain_header_and_a_body_is_kept_as_a_stub() {
+    use jaic::sema::unit_cache::records::StatementKind;
+
+    let dir = test_support::TempDir::new("unit-memory-stubs");
+    let fs = Arc::new(Epoch(AtomicU64::new(1)));
+    let cache = Arc::new(UnitCache::default());
+
+    run(&fs, &cache, &dir);
+
+    let (mut stubs, mut read) = (0, 0);
+
+    for (_, records) in cache.kept() {
+        for file in &records.files {
+            for statement in &file.statements {
+                match (&statement.stub, statement.kind) {
+                    (Some(_), _) => stubs += 1,
+                    (None, StatementKind::Declaration) => read += 1,
+                    _ => {}
+                }
+            }
+        }
+    }
+
+    // What is read again from its range costs a parse each time the library is declared from
+    // memory: only what has to be (notes, polymorphic and foreign procedures, variables).
+    assert!(stubs > 1000, "{stubs} stubs");
+    assert!(read < 300, "{read} declarations read again, {stubs} stubs");
 }

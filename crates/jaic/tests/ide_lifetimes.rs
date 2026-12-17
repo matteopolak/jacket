@@ -1,4 +1,6 @@
 //! The sidecar records checked instances and lowering choices, never sketches or failures.
+//!
+//! Ours: editor (IDE) facts and lookups of jaic
 use std::sync::Arc;
 
 use jaic::ide::lifetimes::{LifetimeBody, LifetimeEvent as Event, LifetimeOperand};

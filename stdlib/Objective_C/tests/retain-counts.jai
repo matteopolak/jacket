@@ -41,6 +41,7 @@ main :: () {
     release(object);
 }
 
+// Ours: Objective-C runtime facade over the Apple frameworks
 //= stdout
 //| new: 1
 //| after retain: 2

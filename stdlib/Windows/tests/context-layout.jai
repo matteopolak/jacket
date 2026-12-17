@@ -35,4 +35,5 @@ main :: () {
     assert(context_record.ContextFlags == xx W.CONTEXT_CONTROL);
 }
 
+// Ours: Windows binding generated from the headers and metadata
 //= exit 0

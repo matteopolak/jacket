@@ -104,4 +104,5 @@ main :: () {
     assert(contains(text, "// Below `LINK_LIMIT`, which is a macro.\n FIRST ::"), "a macro in an enum value's comment is code");
 }
 
+// Ours: generator output for comment markdown
 //= exit 0

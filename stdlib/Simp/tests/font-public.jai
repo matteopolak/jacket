@@ -4,4 +4,5 @@ File :: #import "File";
 S :: #import "Simp";
 #load "support/font-test.jai";
 
+// Ours: Simp's bitmap and font glue
 //= exit 0

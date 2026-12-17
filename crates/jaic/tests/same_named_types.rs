@@ -1,5 +1,7 @@
 //! Two instances of one parameterized module declare distinct types with the same name; a
 //! mismatch between them names the instance each one comes from.
+//!
+//! Ours: how jaic words, codes and hints its diagnostics
 use test_support::compiler::compile_virtual;
 
 fn message(main: &str) -> String {

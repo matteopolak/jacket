@@ -133,7 +133,7 @@ fn a_file_without_tests_has_no_lenses() {
 
 #[test]
 fn the_setting_turns_the_lenses_off_and_asks_the_client_to_fetch_again() {
-    let mut server = JsonSession::new(Limits::default());
+    let mut server = JsonSession::new(Limits::default(), test_support::lsp::lean_environment());
     let mut send = |message: Value| -> Vec<Value> {
         server
             .handle_json(&message.to_string())

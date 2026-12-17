@@ -42,6 +42,7 @@ main :: () {
     print("ok\n");
 }
 
+// Cites: [@jblow-2019-10-31-livestream-metaprogramming-use-case-command-line-twqxtf7vfzk, 1:11:33]
 //= stdout
 //| ok
 //= stderr

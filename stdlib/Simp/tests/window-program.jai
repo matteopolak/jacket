@@ -25,4 +25,5 @@ main :: () {
     print("% %\n", w, h);
 }
 
+// Ours: Simp's window backend glue
 //= exit 0

@@ -32,7 +32,7 @@ fn specifiers(s: &Session, text: &str) -> Vec<(Position, u32)> {
 
 #[test]
 fn directives_follow_the_print_like_note_not_the_name() {
-    let mut s = Session::with_environment(Limits::default(), environment());
+    let mut s = Session::new(Limits::default(), environment());
 
     s.open(uri(), 1, SOURCE.into()).unwrap();
     let found = specifiers(&s, SOURCE);
@@ -69,7 +69,7 @@ fn directives_follow_the_print_like_note_not_the_name() {
 
 #[test]
 fn count_mismatches_warn_only_for_print_like_callees() {
-    let mut s = Session::with_environment(Limits::default(), environment());
+    let mut s = Session::new(Limits::default(), environment());
 
     s.open(uri(), 1, SOURCE.into()).unwrap();
     let warnings: Vec<_> = s
@@ -96,7 +96,7 @@ fn count_mismatches_warn_only_for_print_like_callees() {
 
 #[test]
 fn hovering_a_directive_names_its_argument() {
-    let mut s = Session::with_environment(Limits::default(), environment());
+    let mut s = Session::new(Limits::default(), environment());
 
     s.open(uri(), 1, SOURCE.into()).unwrap();
     let base = SOURCE.find("shout(\"x % y %\"").unwrap();
@@ -122,7 +122,7 @@ fn hovering_a_directive_names_its_argument() {
 
 #[test]
 fn without_a_compile_the_documents_own_declarations_decide() {
-    let mut s = Session::new(Limits::default());
+    let mut s = Session::new(Limits::default(), test_support::lsp::lean_environment());
     let text = "shout :: (what: string, parts: ..Any) { } @PrintLike\n\
         plain :: (what: string, parts: ..Any) { }\n\
         main :: () {\n    shout(\"a % b\", 1);\n    plain(\"a % b\", 1);\n}\n";

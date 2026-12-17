@@ -145,7 +145,7 @@ fn serve(untrusted: bool, stdlib: std::path::PathBuf) -> Result<u8, Box<dyn std:
 
     use jai_language_server::JsonSession;
     let limits = jai_language_server::Limits::default();
-    let mut session = JsonSession::with_environment(limits, native_environment(stdlib));
+    let mut session = JsonSession::new(limits, native_environment(stdlib));
 
     use_cache_folder(&mut session);
     session.defer_publications(true);

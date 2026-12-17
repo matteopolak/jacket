@@ -26,6 +26,7 @@ main :: () {
     print("ok\n");
 }
 
+// Cites: [@dbechrd/jai-trivial, module.jai:35], [@gorevojd/my-jai-hash-set, module.jai:49]
 //= stdout
 //| ok
 //= stderr

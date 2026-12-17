@@ -1,4 +1,6 @@
 //! Checked expressions must retain the actual procedure-instance result type.
+//!
+//! Ours: jaic's own representations, checks and compile pipeline
 
 use jaic::{
     records::{FieldRef, Item, RecordTag, Records},

@@ -45,3 +45,4 @@ main :: () {
     assert(total == 5);
     print("ok\n");
 }
+// Cites: [@jblow-stream-2021-07-30-harvey-dent-can-we-trust-him, 2:05:25], [@jblow-stream-2019-09-04-compiler-pro-gramming, 5:09:47]

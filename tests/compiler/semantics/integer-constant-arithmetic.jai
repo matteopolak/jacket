@@ -137,3 +137,4 @@ program_result :: () -> s32 {
 }
 
 main :: () {}
+// Cites: [@jblow-stream-2019-09-04-compiler-pro-gramming-important-safety-features, 0:12:10], [@understanding-types-time-2026-11-20-learning-jai-programming-episode-4, 0:29:05]

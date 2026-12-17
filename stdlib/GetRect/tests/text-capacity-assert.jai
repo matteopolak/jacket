@@ -14,5 +14,6 @@ main :: () {
     print("capacity assertion missed\n");
 }
 
+// Cites: [@jblow-stream-2023-01-31-double-tap-ez-clap, 3:15:05], [@danieltan1517/chess-jai, ui.jai:1205], [@jblow-stream-2021-08-04-harvey-dent-can-we-trust-him, 0:18:29]
 //= stdout
 //= stderr

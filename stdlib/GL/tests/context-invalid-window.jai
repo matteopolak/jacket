@@ -7,4 +7,5 @@ main :: () {
     GL.gl_create_context(WT.INVALID_WINDOW);
 }
 
+// Ours: GL context glue for an invalid window
 //= exit 0

@@ -166,9 +166,6 @@ catalog! {
             "`#place a;` in a struct body, the older way to overlay members",
             explain = "`#place a;` in a struct body starts the members after it at the offset of `a`. The current spelling is `#overlay(a)` before the member that shares the space. `#place` still compiles and means the same. `jacket migrate` rewrites `#place name;`.",
             example = "S :: struct { a: u16; #place a; b: float64; }";
-        LooseEnum = "loose-enum", Error,
-            "`Enum.loose` as a type",
-            explain = "`Enum.loose` as a type is not supported. Write the enum's integer type and `cast(Enum)` instead.";
         ForeignLibrary = "foreign-library-directive", Warning,
             "`#foreign_library` and `#foreign_system_library`, the older spellings of `#library` and `#system_library`",
             explain = "`#foreign_library` and `#foreign_system_library` are deprecated spellings of `#library` and `#system_library`. They still compile and mean the same. `jacket migrate` rewrites them.",

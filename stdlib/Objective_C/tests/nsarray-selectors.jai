@@ -45,6 +45,7 @@ main :: () {
     print("is NSArray: %\n", query(cast(*void) array, sel_register("isKindOfClass:"), cast(*void) objc_getClass("NSArray")) != NO);
 }
 
+// Ours: Objective-C runtime facade over the Apple frameworks
 //= stdout
 //| count: 3
 //| second: two

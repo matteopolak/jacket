@@ -1,4 +1,6 @@
 //! Passive IDE entry metadata must report captured paths without guessing.
+//!
+//! Ours: editor (IDE) facts and lookups of jaic
 use std::path::PathBuf;
 use std::sync::Arc;
 

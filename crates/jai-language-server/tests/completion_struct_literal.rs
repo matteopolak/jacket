@@ -195,7 +195,7 @@ fn array_add_offers_element_fields() {
     let (text, at) = cursor(&format!(
         "#import \"Basic\";\n{FOO}main :: () {{ array: [..] Foo; array_add(*array, .{{ | }}); }}"
     ));
-    let mut session = jai_language_server::Session::with_environment(
+    let mut session = jai_language_server::Session::new(
         jai_language_server::Limits::default(),
         test_support::lsp::environment(),
     );
@@ -237,7 +237,7 @@ fn unresolved_generic_bindings_do_not_invent_literal_fields() {
 #[test]
 fn inline_and_multiline_wire_sort_keys_survive_edits() {
     use serde_json::json;
-    let mut session = jai_language_server::JsonSession::with_environment(
+    let mut session = jai_language_server::JsonSession::new(
         jai_language_server::Limits::default(),
         test_support::lsp::lean_environment(),
     );
@@ -349,7 +349,7 @@ fn the_return_types_of_a_procedure_value_do_not_count_as_positional_values() {
 fn a_literal_of_a_module_vector_offers_its_fields() {
     let (text, at) =
         cursor("#import \"Extensions/Linear\";\nmain :: () { v := Vec3.{ x = 1, |y = 2 }; }\n");
-    let mut session = jai_language_server::Session::with_environment(
+    let mut session = jai_language_server::Session::new(
         jai_language_server::Limits::default(),
         test_support::lsp::environment(),
     );
@@ -373,7 +373,7 @@ fn an_empty_literal_for_a_procedure_with_modify_offers_the_fields() {
         "{FOO}take :: (p: $V, f := Foo.{{}}, k := 0) -> V #modify {{ return true; }} {{ return p; }}\n\
          main :: () {{ x := take(1, .{{|}}, 2); }}"
     ));
-    let mut session = jai_language_server::Session::with_environment(
+    let mut session = jai_language_server::Session::new(
         jai_language_server::Limits::default(),
         test_support::lsp::environment(),
     );
@@ -476,7 +476,7 @@ fn an_enum_field_value_offers_its_members() {
 
 fn full_labels(source: &str) -> Vec<String> {
     let (text, at) = cursor(source);
-    let mut session = jai_language_server::Session::with_environment(
+    let mut session = jai_language_server::Session::new(
         jai_language_server::Limits::default(),
         test_support::lsp::environment(),
     );

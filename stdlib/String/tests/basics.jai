@@ -125,3 +125,4 @@ wildcards_and_negative_start_offsets :: () {
 #scope_file
 
 S :: #import "String";
+// Cites: [@acoto87/jai-modules, strings/module.jai:86], [@cyanmargh/jaigl, load_obj.jai:149]

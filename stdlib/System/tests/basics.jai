@@ -59,3 +59,4 @@ error_values_and_strings_follow_errno :: () {
     #if OS != .WINDOWS P :: #import "POSIX";
     #if OS != .WINDOWS Errno :: #import "internal/errno-write";
 }
+// Cites: [@davidcolson/photon, source/async.jai:228], [@jblow-stream-2024-10-04-delivering-value-people, 0:43:49]

@@ -71,4 +71,5 @@ main :: () {
     RPM.rpmalloc_finalize();
 }
 
+// Ours: rpmalloc configuration glue of Jacket
 //= exit 0

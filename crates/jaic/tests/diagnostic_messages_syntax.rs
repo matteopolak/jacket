@@ -2,6 +2,8 @@
 //! test names the code it pins down. After an intended wording change, rewrite the snapshots
 //! with `INSTA_UPDATE=always cargo test -p jaic --test integration diagnostic_messages_syntax::`
 //! and read the diff.
+//!
+//! Ours: how jaic words, codes and hints its diagnostics
 use jaic::diagnostics::Code;
 use test_support::assert_snapshot;
 use test_support::compiler::compile_source;

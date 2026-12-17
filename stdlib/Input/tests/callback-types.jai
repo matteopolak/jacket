@@ -34,4 +34,5 @@ main :: () {
     print("ok\n");
 }
 
+// Ours: native input decoding glue
 //= exit 0

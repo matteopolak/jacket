@@ -263,6 +263,7 @@ main :: () {
     spot_checks();
 }
 
+// Ours: jaic's s128, u128, float128 and float16 types
 //= stdout
 //| u128 + 13301172376857036934
 //| u128 - 13549897208464422039

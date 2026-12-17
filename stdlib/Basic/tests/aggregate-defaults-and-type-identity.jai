@@ -45,6 +45,7 @@ main :: () {
     print("ok\n");
 }
 
+// Cites: [@jblow-2019-10-31-livestream-metaprogramming-use-case-command-line, 0:07:29], [@arjenwitteveen/jai-midi, module.jai:146]
 //= stdout
 //| ok
 //= stderr

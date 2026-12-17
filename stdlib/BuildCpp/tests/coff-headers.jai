@@ -60,6 +60,7 @@ prefix :: (header: *[32] u8, count: s64) -> [] u8 {
     print("ok\n");
 }
 
+// Ours: COFF output of Jacket's C++ build step
 //= stdout
 //| ok
 //= stderr

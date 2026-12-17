@@ -55,6 +55,7 @@ main :: () {
     print("%\n", name_of(type_info(string)));
 }
 
+// Cites: [@jblow-2015-02-12-demo-run-time-compile-time-type, 0:03:39]
 //= stdout
 //| true
 //| number

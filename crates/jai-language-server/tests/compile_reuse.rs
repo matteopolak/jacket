@@ -197,7 +197,7 @@ fn a_compile_does_not_ask_the_file_system_again_for_paths_an_earlier_one_resolve
     });
 
     env.fs = asked.clone();
-    let mut s = Session::with_environment(jai_language_server::Limits::default(), env);
+    let mut s = Session::new(jai_language_server::Limits::default(), env);
     let um = uri_of(&dir.join("main.jai"));
 
     s.open(um.clone(), 1, main.into()).unwrap();

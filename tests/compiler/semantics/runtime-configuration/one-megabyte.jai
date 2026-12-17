@@ -17,3 +17,4 @@ main :: () {
     assert(storage.data[1048575] == 73);
     print("ok\n");
 }
+// Ours: jaic's runtime configuration options

@@ -74,6 +74,7 @@ main :: () {
     print("ok\n");
 }
 
+// Cites: [@kujukuju/kodajai, input_poll_tests.jai:6], [@lmariscal/jai_ply, ply.jai:36]
 //= stdout
 //| ok
 //= stderr

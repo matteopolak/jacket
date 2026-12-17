@@ -17,3 +17,4 @@ main :: () {
     assert(report.records[0].zone == *context._OriginalTools.zones[0]);
     print("ok\n");
 }
+// Cites: [@jblow-stream-2020-07-23-compiler-lets-documenting-2, 0:45:34], [@jblow-stream-2022-10-21-finishing-documenting-compiler-stuff-starbucks, 2:29:16]

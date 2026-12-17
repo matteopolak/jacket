@@ -273,4 +273,5 @@ main :: () {
     print("generator naming contracts passed\n");
 }
 
+// Cites: [@wrapperup/jai-vulkan, generate.jai:104], [@arjenwitteveen/jai-midi, generate.jai:125], [@apilatosba/vulkanjaiimguibackend, generate.jai:392]
 //= exit 0

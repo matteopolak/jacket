@@ -15,3 +15,4 @@ main :: () {
     if line_of() != 15 exit(2);
     print("ok\n");
 }
+// Cites: [@valigo-2026-05-19-world-not-ready-jai, 0:25:06], [@jblow-stream-2021-07-31-harvey-dent-can-we-trust-him, 2:55:06]

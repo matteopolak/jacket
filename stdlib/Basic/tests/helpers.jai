@@ -76,6 +76,7 @@ main :: () {
     print("ok\n");
 }
 
+// Cites: [@mimhufford/adventofcode, 2021/05.jai:7], [@jblow-2017-10-04-compiler-debugging, 0:55:40]
 //= stdout
 //| ok
 //= stderr

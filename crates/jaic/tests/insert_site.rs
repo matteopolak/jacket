@@ -1,4 +1,6 @@
 //! An error in the text of a string `#insert` names the `#insert` that produced it.
+//!
+//! Ours: editor (IDE) facts and lookups of jaic
 use test_support::compiler::{compile_virtual, slash_paths};
 
 #[test]

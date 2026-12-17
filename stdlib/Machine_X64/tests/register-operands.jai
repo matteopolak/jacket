@@ -30,6 +30,7 @@ main :: () {
     print("ok\n");
 }
 
+// Ours: Jacket's x64 operand encoding
 //= stdout
 //| ok
 //= stderr

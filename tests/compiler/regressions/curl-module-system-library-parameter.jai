@@ -10,3 +10,4 @@ main :: () {
 
 // test.unsupported_modes: ["wasm-interp", "wasm-native"]
 // test.required_capabilities: ["the system libcurl, which has no wasm build"]
+// Ours: the Curl bindings' module parameter

@@ -68,4 +68,5 @@ deinit :: S.deinit;
 get_image_size :: S.get_image_size;
 get_image_bytes_per_texel :: S.get_image_bytes_per_texel;
 
+// Cites: [@baileysostek/jaispritesheet, JaiSpritesheet/module.jai:15], [@irvingwash/pcompa, main.jai:43], [@jblow-stream-2021-07-28-harvey-dent-can-we-trust-him, 3:48:53]
 //= exit 0

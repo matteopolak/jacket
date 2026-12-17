@@ -24,4 +24,5 @@ main :: () {
     print("mimic spacing flags passed\n");
 }
 
+// Cites: [@happyplace/jolt-jai, generate.jai:365], [@gabrielmfern/forbear, build.jai:342]
 //= exit 0

@@ -76,3 +76,4 @@ main :: () {
 
 // test.unsupported_modes: ["wasm-interp", "wasm-native"]
 // test.required_capabilities: ["native Basic.exit assertion/termination path"]
+// Cites: [@jblow-stream-2021-07-29-harvey-dent-can-we-trust-him-ezgdjvmyeh0, 2:56:32], [@jblow-stream-2021-07-28-harvey-dent-can-we-trust-him, 4:37:36]

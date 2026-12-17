@@ -39,5 +39,6 @@ main :: () {
     print("ok\n");
 }
 
+// Cites: [@onelivesleft/magispell, build.jai:88], [@jblow-stream-2022-07-11-bananas-resurrection, 0:19:45]
 //= stdout
 //| ok

@@ -38,6 +38,7 @@ main :: () {
     print("ok\n");
 }
 
+// Cites: [@de-senk/pimp, src/immediate_mode_magic.jai:469], [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 0:20:09]
 //= stdout
 //| logged once=true text=value = -42 (s64)
 //| builder text: value = -42  (s64)

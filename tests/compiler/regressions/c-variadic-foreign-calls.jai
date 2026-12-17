@@ -54,3 +54,4 @@ main :: () {
 
     print("ok\n");
 }
+// Ours: the Apple arm64 calling convention for variadic foreign calls

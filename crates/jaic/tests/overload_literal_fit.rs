@@ -1,5 +1,7 @@
 //! Overloads are ranked by how well a literal argument fits each candidate, and a call that two
 //! candidates take equally well is an error.
+//!
+//! Cites: [@jblow-stream-2023-03-30-highlight-programming-language-q, 0:54:18], [@jblow-stream-2023-03-29-programming-language-q, 0:59:59]
 use test_support::compiler::compile_source;
 
 fn outcome(source: &str) -> Result<(), String> {

@@ -1,5 +1,7 @@
 //! A call whose argument and parameter types print the same (two copies of one module, say) says
 //! where each type is declared.
+//!
+//! Ours: how jaic words, codes and hints its diagnostics
 use jaic::diagnostics::Diagnostic;
 use test_support::compiler::{compile_virtual, compile_virtual_rendered};
 

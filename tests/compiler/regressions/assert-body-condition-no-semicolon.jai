@@ -20,3 +20,4 @@ main :: () {
     assert(round_down(5, 2) == 4);
     print("ok\n");
 }
+// Cites: [@jblow-stream-2021-12-08-new-rewind-ui-streaming-as-long, 3:08:44], [@jblow-2018-01-13-constexpr-fix-assert-fix-if-fix, 1:26:46]

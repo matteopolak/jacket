@@ -29,3 +29,4 @@ main :: () {
     context.settings = *other_settings;
     assert(level_now() == 9);
 }
+// Cites: [@jblow-stream-2025-02-23-christmas-compiler-cleanup-club, 2:27:25], [@jblow-stream-2022-01-14-dangerous-threads-crew-starring-casey-white, 0:59:26]

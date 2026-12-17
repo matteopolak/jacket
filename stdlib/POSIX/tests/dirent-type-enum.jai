@@ -30,5 +30,6 @@ main :: () {
     print("ok\n");
 }
 
+// Ours: POSIX binding generated from the C library headers
 //= stdout
 //| ok

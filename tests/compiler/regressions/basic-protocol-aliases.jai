@@ -24,3 +24,4 @@ main :: () {
 }
 
 #import "Basic";
+// Ours: where jaic's standard library declares the protocol types

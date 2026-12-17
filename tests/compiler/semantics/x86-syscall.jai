@@ -18,3 +18,4 @@ machine_write :: (fd: s64, data: *u8, count: s64) -> s64 #c_call {
 }
 
 main :: () {}
+// Ours: jaic's x86-64 machine instruction encoding

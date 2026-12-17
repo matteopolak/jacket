@@ -27,6 +27,7 @@ main :: () {
     print("ok\n");
 }
 
+// Cites: [@corruptmemory/jai-wayland, src/xml.jai:265], [@mimhufford/adventofcode, 2015/2015.jai:7]
 //= stdout
 //| 4 ab\x20
 //| ok

@@ -25,4 +25,5 @@ main :: () {
     print("ok\n");
 }
 
+// Cites: [@jai-toolbox/engine, windowed_program.jai:96], [@jdiaz97/bombjai, src/core/main.jai:33], [@mohankumargupta/shortcuts, shortcuts.jai:216]
 //= exit 0

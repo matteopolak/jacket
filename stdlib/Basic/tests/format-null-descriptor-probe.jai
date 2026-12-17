@@ -12,5 +12,6 @@ main :: () {
     print("%\n", type_to_string(null));
 }
 
+// Ours: how jaic faults on invalid arguments at run time
 //= stdout
 //= stderr

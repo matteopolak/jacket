@@ -120,3 +120,4 @@ machine_seed32 :: (output: *u64) -> u32 #c_call {
 }
 
 main :: () {}
+// Ours: jaic's x86-64 machine instruction encoding

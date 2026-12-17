@@ -351,3 +351,4 @@ main :: () {
 
     print("ok\n");
 }
+// Cites: [@andreherman-2026-11-18-pong-from-scratch-jai-1, 0:03:54], [@cakez-2023-11-27-i-tried-jai-can-it-replace, 0:09:08]

@@ -25,5 +25,6 @@ main :: () {
     print("ok\n");
 }
 
+// Cites: [@mimhufford/adventofcode, 2023/25.jai:51], [@jai-toolbox/random, module.jai:14]
 //= stdout
 //| ok

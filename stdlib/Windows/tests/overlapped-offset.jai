@@ -21,4 +21,5 @@ main :: () {
     assert(offset_of(W.OVERLAPPED, "Internal") == 0 && offset_of(W.OVERLAPPED, "hEvent") == 24, "the other members keep their places");
 }
 
+// Ours: Windows binding generated from the headers and metadata
 //= exit 0

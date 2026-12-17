@@ -63,3 +63,4 @@ JAI
     assert(reported_before_last_phase);
     print("ok\n");
 }
+// Cites: [@jblow-stream-2021-03-25-shipping-bugsnax-may-be-involved, 1:09:30], [@valigo-2026-06-16-power-simplicity-jai, 0:14:11]

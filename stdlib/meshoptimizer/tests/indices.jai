@@ -231,4 +231,5 @@ main :: () {
     print("ok\n");
 }
 
+// Ours: meshoptimizer binding checked against the library
 //= exit 0

@@ -84,6 +84,7 @@ copy_bytes :: (source: [] u8) -> [] u8 {
     return result;
 }
 
+// Cites: [@jai-toolbox/assets, module.jai:82], [@jai-toolbox/assets, module.jai:41]
 //= stdout
 //| valid entries=1 first=only size=3
 //| bad magic loaded=false errors=1

@@ -22,4 +22,5 @@ main :: () {
     assert(contains(text, "#assert(align_of(packed) == 1);"), "the record is not aligned");
 }
 
+// Ours: generator output for packed members
 //= exit 0

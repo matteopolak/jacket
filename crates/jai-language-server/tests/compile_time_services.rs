@@ -28,7 +28,7 @@ fn session_with_services(jaic: PathBuf, folder: &std::path::Path) -> Session {
             ..ServiceConfig::default()
         },
     ))));
-    let mut s = Session::with_environment(Limits::default(), environment);
+    let mut s = Session::new(Limits::default(), environment);
 
     s.set_workspace_folders(vec![folder.to_path_buf()]);
     s

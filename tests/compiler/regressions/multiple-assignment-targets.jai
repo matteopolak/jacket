@@ -28,3 +28,4 @@ main :: () {
     assert(ok && count == 1, "% %", ok, count);
     print("ok\n");
 }
+// Cites: [@jblow-2015-03-10-arguments-return-values, 0:35:20]

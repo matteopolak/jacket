@@ -150,6 +150,10 @@ fn a_replaced_copy_is_not_touched_when_the_remote_cannot_be_read() {
 #[cfg(unix)]
 #[test]
 fn an_add_that_fails_after_the_clone_leaves_no_submodule_behind() {
+    if dep_support::cannot_deny_writes() {
+        return;
+    }
+
     use std::os::unix::fs::PermissionsExt;
     let (project, origin) = released();
     let file = project.dir.join("jacket.toml");

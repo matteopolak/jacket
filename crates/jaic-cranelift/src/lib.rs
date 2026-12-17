@@ -172,7 +172,7 @@ pub fn supports(target: jaic::target::Target) -> bool {
 /// `emit_objects` would get. Returns the objects written (always just `path`).
 ///
 /// Once the code and data are in the object, `program` gives up its function bodies
-/// ([`Program::release_bodies`]) and its globals ([`Program::release_globals`]), which the debug
+/// (each as it is compiled, [`Func::release_body`]) and its globals ([`Program::release_globals`]), which the debug
 /// sections and the linker never read, so they are not held while the object is finished.
 ///
 /// # Errors
@@ -199,6 +199,39 @@ pub fn emit_objects(program: &mut Program, options: &Options, path: &Path) -> R<
     let layout = target.data_layout();
 
     symbols.check_data(program)?;
+
+    // Everything this backend can refuse is found now, while the program is whole for another
+    // backend; lowering then asserts instead of refusing.
+    let call_site_sigs = {
+        let shared = Shared {
+            program: &*program,
+            isa: &*isa,
+            target,
+            arch,
+            layout,
+            symbols: &symbols,
+            debug_info: options.debug_info,
+            check_failed_sig: None,
+            call_site_sigs: std::sync::Mutex::default(),
+        };
+
+        check_lowering(&shared)?;
+        shared.call_site_sigs
+    };
+
+    // The functions leave the program, each to be freed as soon as it is compiled. The data does
+    // not wait for the code: its bytes go into the object now, and the globals are freed before
+    // any function is compiled.
+    let check_failed_sig = program
+        .check_failed
+        .and_then(|id| program.func(id))
+        .map(|f| f.sig.clone());
+    let funcs = program.take_funcs();
+
+    symbols.define_data(&mut module, program, target.is_apple())?;
+    program.release_globals();
+    let bodies: Vec<std::sync::Mutex<Option<jaic::ir::Func>>> =
+        funcs.into_iter().map(std::sync::Mutex::new).collect();
     let shared = Shared {
         program: &*program,
         isa: &*isa,
@@ -207,7 +240,8 @@ pub fn emit_objects(program: &mut Program, options: &Options, path: &Path) -> R<
         layout,
         symbols: &symbols,
         debug_info: options.debug_info,
-        call_site_sigs: std::sync::Mutex::default(),
+        check_failed_sig,
+        call_site_sigs,
     };
 
     stages::record(Stage::Unit, declared, declared.elapsed());
@@ -215,7 +249,7 @@ pub fn emit_objects(program: &mut Program, options: &Options, path: &Path) -> R<
     // so the code is held once, not once as compiled and once more in the object.
     let mut defined = Defined::default();
 
-    compile_all(&shared, |unit| defined.define(&mut module, unit))?;
+    compile_all(&shared, &bodies, |unit| defined.define(&mut module, unit))?;
 
     if let Some(&id) = symbols.helpers.get(&data::Helper::NullFail) {
         let mut ctx = cranelift_codegen::Context::new();
@@ -245,9 +279,17 @@ pub fn emit_objects(program: &mut Program, options: &Options, path: &Path) -> R<
         }
     }
 
-    // Nothing lowers from the program any more, and no check that could send the build to
-    // another backend is left (`check_data` has run): the bodies are not needed again.
-    program.release_bodies();
+    drop(shared);
+    // What the debug sections and the linker read of each function stays.
+    program.restore_funcs(
+        bodies
+            .into_iter()
+            .map(|slot| {
+                slot.into_inner()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner)
+            })
+            .collect(),
+    );
     symbols.release_signatures();
     let place = Place {
         target,
@@ -298,7 +340,7 @@ fn object(
     program: &mut Program,
     shared: &Place,
     isa: &dyn cranelift_codegen::isa::TargetIsa,
-    mut module: ObjectModule,
+    module: ObjectModule,
     defined: Defined,
     options: &Options,
     path: &Path,
@@ -309,10 +351,10 @@ fn object(
         unwind,
     } = defined;
 
-    symbols.define_data(&mut module, program, target.is_apple())?;
-    program.release_globals();
     let program = &*program;
     let mut product = module.finish();
+
+    symbols.name_internal(&mut product, program);
     let frames: Vec<_> = unwind
         .into_iter()
         .map(|(id, size, info)| unwind::Frame {
@@ -568,6 +610,135 @@ pub fn capabilities(arch: jaic::abi::Arch) -> jaic::ir::Capabilities {
     }
 }
 
+/// The classes of the extra arguments a C-variadic call passes beyond `sig`'s parameters.
+pub(crate) fn call_site_extra(
+    func: &jaic::ir::Func,
+    sig: &jaic::ir::Sig,
+    args: &[jaic::ir::Val],
+) -> Vec<jaic::ir::Ty> {
+    if !sig.c_varargs {
+        return Vec::new();
+    }
+
+    args.iter()
+        .skip(sig.params.len())
+        .map(|a| func.vals[a.0 as usize])
+        .collect()
+}
+
+/// `sig` as a call passing `extra` after its parameters lowers it: a C-variadic call's extra
+/// arguments are added as the scalars they are.
+pub(crate) fn call_site_sig_of<'s>(
+    sig: &'s jaic::ir::Sig,
+    extra: &[jaic::ir::Ty],
+) -> std::borrow::Cow<'s, jaic::ir::Sig> {
+    if extra.is_empty() {
+        return std::borrow::Cow::Borrowed(sig);
+    }
+
+    let mut full = sig.clone();
+
+    full.params.extend_from_slice(extra);
+    std::borrow::Cow::Owned(full)
+}
+
+/// Finds what lowering would refuse, before any function is compiled: it lowers every call
+/// signature the functions use (into `shared.call_site_sigs`, where lowering reads them) and
+/// checks the operations whose support depends on their operands. Together with
+/// [`check_program`], what refusal this backend has is found here, so that LLVM can take the
+/// build while the program is whole.
+fn check_lowering(shared: &Shared) -> R<()> {
+    use jaic::ir::{Callee, Inst, Intrinsic, Ty};
+
+    let program = shared.program;
+    let symbols = shared.symbols;
+
+    for func in program.funcs.iter().flatten() {
+        let named = |e: Error| {
+            e.at(|| {
+                format!(
+                    "in '{}'",
+                    if func.name.is_empty() {
+                        func.origin.thunk_name()
+                    } else {
+                        &func.name
+                    }
+                )
+            })
+        };
+
+        for inst in func.blocks.iter().flat_map(|b| &b.insts) {
+            match inst {
+                Inst::Call(call) => {
+                    let sig = match &call.callee {
+                        Callee::Indirect(_, sig) => Some(&**sig),
+                        // A C-variadic function has no signature of its own to declare it
+                        // with: each call site lowers its own.
+                        Callee::Foreign(id)
+                            if matches!(
+                                symbols.foreigns[id.0 as usize],
+                                data::ForeignSym::Func(_)
+                            ) && symbols.foreign_sigs[id.0 as usize].is_none() =>
+                        {
+                            Some(&program.foreigns[id.0 as usize].sig)
+                        }
+                        _ => None,
+                    };
+
+                    if let Some(sig) = sig {
+                        let extra = call_site_extra(func, sig, &call.args);
+
+                        shared
+                            .lowered_sig(&call_site_sig_of(sig, &extra))
+                            .map_err(named)?;
+                    }
+                }
+                Inst::Intrinsic(call) => match call.op {
+                    Intrinsic::X86Random {
+                        width, ..
+                    } if shared.arch.is_x86_64()
+                        && !matches!(width, Ty::I16 | Ty::I32 | Ty::I64) =>
+                    {
+                        return Err(named(unsupported(
+                            "an x86 random instruction of this width",
+                        )));
+                    }
+                    Intrinsic::WideInt(op, _) if !wide_int::supported(op, shared.arch) => {
+                        return Err(named(unsupported(
+                            "`s128` and `u128` division and float conversions on a target without the runtime routines",
+                        )));
+                    }
+                    _ => {}
+                },
+                _ => {}
+            }
+        }
+    }
+
+    Ok(())
+}
+
+impl Shared<'_> {
+    /// Lowers `sig` into the cache lowering reads, unless it is there.
+    fn lowered_sig(&self, sig: &jaic::ir::Sig) -> R<()> {
+        let mut cache = self.call_site_sigs.lock().expect("signature cache");
+
+        if !cache.contains_key(sig) {
+            let lowered = abi::lower_sig(
+                sig,
+                self.arch,
+                self.target.is_apple(),
+                self.symbols.call_conv,
+                &self.layout,
+            )?;
+
+            cache.insert(sig.clone(), std::sync::Arc::new(lowered));
+        }
+
+        Ok(())
+    }
+}
+
 /// What a function's debug information is made of besides the code: its index in the program,
 /// the line of its first statement, its source positions and where its variables live.
 type DebugInput = (
@@ -589,6 +760,8 @@ pub(crate) struct Shared<'a> {
     pub(crate) debug_info: bool,
     /// The lowering of each signature a call site needs, made once however many sites share it
     /// (a C-variadic call's signature includes its extra arguments' classes).
+    /// The signature of `Program::check_failed`, read before the functions leave the program.
+    pub(crate) check_failed_sig: Option<jaic::ir::Sig>,
     pub(crate) call_site_sigs:
         std::sync::Mutex<jaic::fxhash::HashMap<jaic::ir::Sig, std::sync::Arc<abi::Lowered>>>,
 }
@@ -618,16 +791,23 @@ const INSTS_PER_TASK: usize = 2_000;
 
 /// Lower and compile every function with a body, in parallel; `sink` takes each result on this
 /// thread in task order, as soon as it and those before it are done.
-fn compile_all(shared: &Shared, mut sink: impl FnMut(Compiled) -> R<()>) -> R<()> {
+fn compile_all(
+    shared: &Shared,
+    bodies: &[std::sync::Mutex<Option<jaic::ir::Func>>],
+    mut sink: impl FnMut(Compiled) -> R<()>,
+) -> R<()> {
     let size = |f: &jaic::ir::Func| f.blocks.iter().map(|b| b.insts.len() + 1).sum::<usize>();
     // Largest first, in tasks of about `INSTS_PER_TASK` instructions: the pool starts the big
     // functions early and the small ones even out the end.
-    let mut funcs: Vec<(usize, usize)> = shared
-        .program
-        .funcs
+    let mut funcs: Vec<(usize, usize)> = bodies
         .iter()
         .enumerate()
-        .filter_map(|(i, f)| f.as_ref().map(|f| (i, size(f))))
+        .filter_map(|(i, f)| {
+            f.lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .as_ref()
+                .map(|f| (i, size(f)))
+        })
         .collect();
 
     funcs.sort_by_key(|&(i, n)| (std::cmp::Reverse(n), i));
@@ -656,7 +836,7 @@ fn compile_all(shared: &Shared, mut sink: impl FnMut(Compiled) -> R<()>) -> R<()
             let mut fb = cranelift_frontend::FunctionBuilderContext::new();
 
             for &(i, _) in tasks[task] {
-                out.push(compile_one(shared, i, &mut ctx, &mut fb)?);
+                out.push(compile_one(shared, &bodies[i], i, &mut ctx, &mut fb)?);
             }
 
             Ok::<_, Error>(out)
@@ -671,13 +851,36 @@ fn compile_all(shared: &Shared, mut sink: impl FnMut(Compiled) -> R<()>) -> R<()
     )
 }
 
+/// Compiles the function in `slot` and leaves what debug information and linking read of it
+/// there, its body freed.
 fn compile_one(
     shared: &Shared,
+    slot: &std::sync::Mutex<Option<jaic::ir::Func>>,
     index: usize,
     ctx: &mut cranelift_codegen::Context,
     fb: &mut cranelift_frontend::FunctionBuilderContext,
 ) -> R<Compiled> {
-    let func = shared.program.funcs[index].as_ref().expect("has a body");
+    let mut func = slot
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .take()
+        .expect("has a body");
+    let compiled = compile_body(shared, &func, index, ctx, fb);
+
+    func.release_body();
+    *slot
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(func);
+    compiled
+}
+
+fn compile_body(
+    shared: &Shared,
+    func: &jaic::ir::Func,
+    index: usize,
+    ctx: &mut cranelift_codegen::Context,
+    fb: &mut cranelift_frontend::FunctionBuilderContext,
+) -> R<Compiled> {
     let name = if func.name.is_empty() {
         func.origin.thunk_name().to_string()
     } else {
@@ -691,7 +894,7 @@ fn compile_one(
 
     ctx.clear();
     let lowered = stages::time(Stage::Lower, || {
-        function::lower(shared, index, &mut ctx.func, fb)
+        function::lower(shared, index, func, &mut ctx.func, fb)
     })
     .map_err(|e| e.at(|| format!("in '{name}'")))?;
 

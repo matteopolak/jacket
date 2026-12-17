@@ -57,4 +57,5 @@ detach_virtual :: (index: s32) -> s32 #foreign library "SDL_JoystickDetachVirtua
 set_button :: (device: *SDL.SDL_Joystick, button: s32, value: u8) -> s32 #foreign library "SDL_JoystickSetVirtualButton";
 set_axis :: (device: *SDL.SDL_Joystick, axis: s32, value: s16) -> s32 #foreign library "SDL_JoystickSetVirtualAxis";
 
+// Ours: virtual gamepad backend of Jacket
 //= exit 0

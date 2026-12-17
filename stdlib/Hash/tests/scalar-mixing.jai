@@ -21,6 +21,7 @@ main :: () {
     print("ok\n");
 }
 
+// Cites: [@de-senk/pimp, src/immediate_mode_magic.jai:10], [@gorevojd/my-jai-hash-set, module.jai:49]
 //= stdout
 //| ok
 //= stderr

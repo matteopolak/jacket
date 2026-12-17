@@ -27,4 +27,5 @@ main :: () {
     assert(contains(text, "FLAG_PAIR :: cast(u32) (0xc0000000);"), "an expression of unsigned constants keeps their type");
 }
 
+// Ours: generator output for macro unsigned width
 //= exit 0

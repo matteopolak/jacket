@@ -43,6 +43,7 @@ main :: () {
     print("ok\n");
 }
 
+// Cites: [@carterhall/ender, main.jai:245], [@apilatosba/nvidia_sadeg, modules/osor_vulkan/example/src/main.jai:225]
 //= stdout
 //| ok
 //= stderr

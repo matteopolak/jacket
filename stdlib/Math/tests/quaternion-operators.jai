@@ -42,6 +42,7 @@ main :: () {
     print("ok\n");
 }
 
+// Cites: [@jblow-stream-2025-02-23-christmas-compiler-cleanup-club, 1:37:55], [@dinkelspiel/lavender, src/compositor/anim.jai:26]
 //= stdout
 //| ok
 //= stderr

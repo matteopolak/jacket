@@ -172,3 +172,4 @@ slice :: (s: string, start: s64, count: s64) -> string {
     result.count = count;
     return result;
 }
+// Cites: [@jblow-stream-2020-07-23-compiler-lets-documenting, 0:27:14], [@jblow-stream-2023-06-28-programming-language-user-q, 1:51:30]

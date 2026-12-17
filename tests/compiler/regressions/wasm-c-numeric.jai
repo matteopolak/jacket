@@ -58,3 +58,4 @@ main :: () {
 
 // test.required_os: ["wasm"]
 // test.stdout: "ok\n"
+// Ours: the C-string and numeric helpers of the wasm runtime in jaic

@@ -48,3 +48,4 @@ main :: () {
     assert(total == 4 + 2 + 1);
     assert(skipped == 1);
 }
+// Cites: [@jblow-stream-2022-08-03-counter-strike-watch-party, 1:17:04], [@jblow-stream-2021-03-21-spooky-halloween-documentating-snacks-starring, 1:20:26], [@jblow-stream-2020-07-23-compiler-lets-fixing-bugs-found-by, 1:10:46], [@jblow-stream-2020-12-04-programming-oceananigans-8, 1:15:34]

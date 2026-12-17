@@ -48,3 +48,4 @@ main :: () {
 
     print("ok\n");
 }
+// Cites: [@jblow-stream-2020-12-03-programming-3, 2:54:04], [@jblow-stream-2026-02-07-slow-day-lets-get-it-done, 0:11:41]

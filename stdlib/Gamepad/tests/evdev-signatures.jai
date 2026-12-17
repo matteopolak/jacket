@@ -239,4 +239,5 @@ main :: () {
     print("ok\n");
 }
 
+// Ours: evdev binding signatures checked against the kernel header
 //= exit 0

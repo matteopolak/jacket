@@ -2,6 +2,8 @@
 //!
 //! Its own test binary: the counting allocator is the global one and sampling is turned on for the
 //! whole process.
+//!
+//! Ours: jaic's internals: interpreter, memory, IR and compile limits
 use std::alloc::System;
 use std::hint::black_box;
 

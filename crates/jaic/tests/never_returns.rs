@@ -1,5 +1,7 @@
 //! Procedures that never return end their callers' blocks: the code after a call to one is
 //! recorded as dead for the editor and the linter.
+//!
+//! Ours: editor (IDE) facts and lookups of jaic
 
 use jaic::ide::{IdeFacts, IdeRoot};
 use jaic::sema::ProgramSource;

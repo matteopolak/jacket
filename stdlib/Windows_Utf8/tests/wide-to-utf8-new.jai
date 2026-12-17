@@ -20,6 +20,7 @@ main :: () {
     print("ok\n");
 }
 
+// Cites: [@luisthiamnye/butterytaskbar2, main.jai:242], [@colinbellino/jai-code-hot-reloading-example, library.jai:8]
 //= stdout
 //| ok
 //= stderr

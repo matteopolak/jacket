@@ -34,3 +34,4 @@ N :: #import "developer-tools-check-names";
     header.procedure_flags |= .CPP_METHOD;
     assert(!C.verify_elsewhere_binding(*header, .WINDOWS, .X64));
 }
+// Ours: the Check plugin of jaic

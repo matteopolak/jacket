@@ -74,7 +74,7 @@ fn main() {
     let line: u32 = line.parse::<u32>().expect("a line number") - 1;
     let text = std::fs::read_to_string(&file).expect("a readable file");
     let uri = DocumentUri::parse(&format!("file://{}", file.display())).expect("a file URI");
-    let mut session = Session::with_environment(Limits::default(), environment(stdlib));
+    let mut session = Session::new(Limits::default(), environment(stdlib));
 
     session.set_workspace_folders(vec![dir]);
     session.open(uri.clone(), 1, text.clone()).expect("open");

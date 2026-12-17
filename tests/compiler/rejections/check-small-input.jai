@@ -4,3 +4,4 @@ small_sum :: (a: u8, b: u8) -> u8 #c_call {
 }
 
 main :: () {}
+// Ours: the Check plugin of jaic

@@ -30,4 +30,5 @@ main :: () {
     print("discovery report written for independent Windows SDK comparison\n");
 }
 
+// Cites: [@jblow-stream-2019-01-29-compiler-programming-making-single-file, 4:18:50], [@jblow-stream-2019-01-29-compiler-programming-finishing-visual-studio, 0:22:59]
 //= exit 0

@@ -674,7 +674,7 @@ fn semantic_tokens_leave_language_tagged_here_strings_to_the_editor() {
     const TEXT: &str =
         "SHADER :: #string,cr wgsl\n@vertex fn vs() {}\nwgsl;\nTEXT :: #string END\nplain\nEND;\n";
 
-    let mut s = Session::new(Limits::default());
+    let mut s = Session::new(Limits::default(), test_support::lsp::lean_environment());
 
     s.open(uri(), 1, TEXT.into()).unwrap();
     let tokens = s.semantic_tokens(&uri()).unwrap();
@@ -782,7 +782,7 @@ fn outline_folding_lenses_and_workspace_symbols() {
 
 #[test]
 fn protocol_exposes_the_new_requests() {
-    let mut json = JsonSession::with_environment(Limits::default(), environment());
+    let mut json = JsonSession::new(Limits::default(), environment());
     let send = |json: &mut JsonSession, message: serde_json::Value| -> serde_json::Value {
         let out = json.handle_json(&message.to_string()).unwrap();
 
@@ -1055,7 +1055,7 @@ fn lints_are_diagnostics_with_quick_fixes() {
     assert_eq!(edits[0].new_text, "ready");
     assert_eq!(actions[1].kind, Some("source.fixAll.jailint"));
     // Over the wire: the rule is the code and jailint the source.
-    let mut json = JsonSession::with_environment(Limits::default(), environment());
+    let mut json = JsonSession::new(Limits::default(), environment());
     let init = serde_json::json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}});
 
     json.handle_json(&init.to_string()).unwrap();
@@ -1119,7 +1119,7 @@ main :: () {
 
 /// A JSON session with `text` open as `uri()`.
 fn opened(text: &str) -> JsonSession {
-    let mut json = JsonSession::with_environment(Limits::default(), environment());
+    let mut json = JsonSession::new(Limits::default(), environment());
     let init = request(&mut json, "initialize", serde_json::json!({}));
     let kinds = &init["capabilities"]["codeActionProvider"]["codeActionKinds"];
 

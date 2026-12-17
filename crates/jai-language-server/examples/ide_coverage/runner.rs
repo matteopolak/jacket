@@ -461,7 +461,7 @@ impl Audit {
             jaic::target::select_os_cpu(&mut options, os, cpu);
             options
         });
-        let mut session = Session::with_environment(Limits::default(), env);
+        let mut session = Session::new(Limits::default(), env);
 
         session.set_workspace_folders(vec![dir.canonicalize().unwrap_or(dir)]);
 

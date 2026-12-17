@@ -1,4 +1,6 @@
 //! Naming reaches the real SDK only through validated scheduler identities.
+//!
+//! Ours: how jaic targets, hosts and links platforms, and its native runtime
 #![cfg(any(target_os = "linux", target_os = "macos"))]
 
 use jaic::sema::ProgramSource;

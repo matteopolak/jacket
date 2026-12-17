@@ -9,5 +9,6 @@ main :: () {
     W.toggle_fullscreen(window, true, *saved);
 }
 
+// Ours: AppKit enum use by the macOS window glue
 //= stdout
 //= stderr

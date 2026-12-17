@@ -14,3 +14,4 @@ main :: () {
     assert(u == 1 && v == 2, "#run with fewer names takes the leading values");
     print("ok\n");
 }
+// Cites: [@jblow-stream-2021-07-11-someday-we-will-have-created-enough, 1:17:14]

@@ -36,3 +36,4 @@ check :: () -> s32 #c_call {
 
     return 0;
 }
+// Ours: jaic's x86-64 inline assembly register operands

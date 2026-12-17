@@ -1,4 +1,6 @@
 //! `#symmetric` on an ordinary two-argument procedure accepts the arguments in either order.
+//!
+//! Cites: [@jblow-stream-2025-03-19-overtime-contingency-protocol, 1:17:10]
 use jaic::sema::ProgramSource;
 use test_support::compiler::bare_compiler as compiler;
 

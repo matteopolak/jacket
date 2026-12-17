@@ -18,6 +18,25 @@ class UpstreamRootTests(unittest.TestCase):
             self.assertEqual(repo_output.upstream_root(), repo_output.main_checkout() / 'corpus' / 'upstream')
 
 
+class UpstreamStandaloneTests(unittest.TestCase):
+    def test_the_root_gets_an_empty_settings_file_once(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            repo_output.mark_upstream_standalone(root)
+            marker = root / 'jacket.toml'
+            self.assertTrue(marker.is_file())
+            self.assertEqual([line for line in marker.read_text().splitlines() if not line.startswith('#')], [])
+            marker.write_text('[lint]\n')
+            repo_output.mark_upstream_standalone(root)
+            self.assertEqual(marker.read_text(), '[lint]\n')
+
+    def test_a_missing_root_is_not_created(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder) / 'absent'
+            repo_output.mark_upstream_standalone(root)
+            self.assertFalse(root.exists())
+
+
 class MainCheckoutTests(unittest.TestCase):
     def test_a_checkout_without_version_control_is_its_own_main(self):
         with tempfile.TemporaryDirectory() as folder:

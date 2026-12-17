@@ -70,6 +70,7 @@ main :: () {
         value_of(type_of(Code_Cast.cast_flags), "VERY_FORCE"));
 }
 
+// Cites: [@evocn/graphics, modules/ctags/module.jai:66], [@acoto87/jai-modules, meta/module.jai:140], [@electro593/just-an-idea, server/src/modules/Ast_Visitor.jai:294]
 //= stdout
 //| IS_PARENTHESIZED COMPILE_TIME_ONLY | SYNTACTICALLY_MARKED_AS_COMPILE_TIME TYPE_ONLY
 //| CODE_OF INITIALIZER_OF

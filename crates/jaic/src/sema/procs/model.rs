@@ -104,8 +104,9 @@ pub struct ProcInfo {
     pub generic: Option<ProcId>,
     /// The symbol of a `#program_export` procedure: the name given, or the procedure's own.
     pub export: Option<String>,
-    /// A record nothing refers to, made only under `JAIC_PROC_SCRAMBLE` to move the ids of the
-    /// procedures after it (`ProcState::next_id`). Passes over every procedure skip it
+    /// A record nothing refers to: made under `JAIC_PROC_SCRAMBLE` to move the ids of the
+    /// procedures after it (`ProcState::next_id`), or left by a body's failed attempt for a
+    /// nested procedure it wrote (`discard_attempt_procs`). Passes over every procedure skip it
     /// (`ProcState::next_from`).
     pub placeholder: bool,
 }

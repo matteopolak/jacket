@@ -264,7 +264,7 @@ pub(super) fn check(
         baseline_syntax_errors: parsed.diagnostics.len(),
         ..Report::default()
     };
-    let mut s = Session::with_environment(Limits::default(), environment(stdlib));
+    let mut s = Session::new(Limits::default(), environment(stdlib));
     // The corpus worker checks this source file, including its real imports/loads.
     // An inferred application entry may deliberately exclude it on the host target.
     let config = file_uri(&path.parent().unwrap().join("jacket.toml"));

@@ -90,3 +90,4 @@ overlay_check :: () -> s32 #c_call {
 
 #assert overlay_check() == 0;
 main :: () {}
+// Cites: [@reddit-2023-12-07-im-porting-piece-code-that-was-kcdcdrs], [@jblow-stream-2023-07-20-compiler-situation, 1:24:38]

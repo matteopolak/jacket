@@ -1,4 +1,6 @@
 //! Dependency-order regression, independent of standard-library modules.
+//!
+//! Ours: editor (IDE) facts and lookups of jaic
 use std::sync::Arc;
 
 use jaic::ide::IdeFacts;

@@ -7,4 +7,5 @@ main :: () {
     print("%\n", window);
 }
 
+// Ours: macOS window glue
 //= exit 0

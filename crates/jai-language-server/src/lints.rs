@@ -460,14 +460,9 @@ fn sentence(title: &str) -> String {
     }
 }
 
-/// What a check answered, `None` while it cannot be known yet: a session with nothing to check
-/// against answers nothing, as does a file the compile did not load.
+/// What a check answered, `None` while it cannot be known yet.
 fn known<T>(answer: Result<Option<T>, Unchecked>) -> Option<Option<T>> {
-    match answer {
-        Ok(answer) => Some(answer),
-        Err(Unchecked::NoEnvironment) => Some(None),
-        Err(Unchecked::Deferred | Unchecked::Failed) => None,
-    }
+    answer.ok()
 }
 
 /// `message` is `unused_suppression`'s finding for a name that is a rule `jailint` owns, a

@@ -20,3 +20,4 @@ check_exports :: () {
 main :: () {
     print("ok\n");
 }
+// Ours: the Check plugin's exports

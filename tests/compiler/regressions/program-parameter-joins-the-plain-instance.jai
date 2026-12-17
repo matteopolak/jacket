@@ -14,3 +14,4 @@ main :: () {
     assert(Plain.traced() && Traced.traced());
     print("ok\n");
 }
+// Cites: [@jblow-stream-2021-07-30-harvey-dent-can-we-trust-him, 0:47:51], [@jblow-stream-2021-07-02-making-thing, 1:00:26]

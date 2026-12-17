@@ -47,4 +47,5 @@ main :: () {
     assert(!contains(source, "point_count"), "a function with a symbol has no wrapper");
 }
 
+// Ours: generator output for static wrappers
 //= exit 0

@@ -39,3 +39,4 @@ sum :: (bag: Bag) -> int {
 main :: () {
     assert(sum(.{ 4 }) == 6);
 }
+// Cites: [@corpus-commits-2026-12-04-update-big-jai-version-kevinw-peel], [@jblow-stream-2019-10-01-compiler-demo-macros-iteration, 1:59:49]

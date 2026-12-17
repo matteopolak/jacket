@@ -39,6 +39,7 @@ main :: () {
     print("ok\n");
 }
 
+// Ours: C ABI storage of the host thread library
 //= stdout
 //| ok
 //= stderr

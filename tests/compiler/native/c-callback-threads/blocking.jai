@@ -134,3 +134,4 @@ main :: () {
     thread_deinit(*worker);
     print("progress while a thread waits in C: % %\n", total, worker_result);
 }
+// Ours: jaic's interpreter bridge for C threads calling #c_call procedures

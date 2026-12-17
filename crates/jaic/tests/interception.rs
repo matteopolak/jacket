@@ -1,4 +1,6 @@
 //! Canonical body interception for called procedures in system and user modules.
+//!
+//! Ours: jaic's internals: interpreter, memory, IR and compile limits
 use std::path::Path;
 use std::sync::Arc;
 

@@ -21,7 +21,7 @@ fn refreshes(messages: &[Value], method: &str) -> Vec<Value> {
 }
 
 fn started() -> JsonSession {
-    let mut json = JsonSession::with_environment(Limits::default(), environment());
+    let mut json = JsonSession::new(Limits::default(), environment());
 
     send(
         &mut json,

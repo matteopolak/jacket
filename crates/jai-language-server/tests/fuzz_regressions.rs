@@ -4,7 +4,10 @@ use jai_language_server::{DocumentUri, Limits, Position, Range, Session, TextCha
 use test_support::lsp::{file_uri, session};
 
 fn open(text: &str) -> (Session, DocumentUri) {
-    open_in(Session::new(Limits::default()), text)
+    open_in(
+        Session::new(Limits::default(), test_support::lsp::lean_environment()),
+        text,
+    )
 }
 
 /// [`open`] in a session that type-checks against the repository's stdlib.

@@ -279,7 +279,12 @@ pub fn root_of(fs: &dyn Files, dir: &Path) -> Result<Option<(PathBuf, Workspace)
             continue;
         }
 
-        let text = crate::read(fs, &file)?;
+        // A file above the folder that cannot be read (a sandbox hides it, permissions deny it)
+        // cannot be shown to list the folder as a member, and the folder's own file is already
+        // read: only that one is an error.
+        let Ok(text) = crate::read(fs, &file) else {
+            continue;
+        };
 
         if !text.contains("workspace") {
             continue;
@@ -638,6 +643,30 @@ mod tests {
                 .unwrap()
                 .is_none()
         );
+    }
+
+    #[test]
+    fn an_unreadable_file_above_does_not_stop_the_search() {
+        struct Hidden<'a>(Mem<'a>, &'a str);
+
+        impl Files for Hidden<'_> {
+            fn is_file(&self, path: &Path) -> bool {
+                path == Path::new(self.1) || self.0.is_file(path)
+            }
+
+            fn read(&self, path: &Path) -> std::io::Result<String> {
+                if path == Path::new(self.1) {
+                    return Err(std::io::ErrorKind::PermissionDenied.into());
+                }
+
+                self.0.read(path)
+            }
+        }
+
+        let fs = Hidden(Mem(vec![("/w/app/jacket.toml", "")]), "/w/jacket.toml");
+
+        assert_eq!(root_of(&fs, Path::new("/w/app")).unwrap(), None);
+        assert!(load(&fs, Path::new("/w/app")).unwrap().is_some());
     }
 
     #[test]

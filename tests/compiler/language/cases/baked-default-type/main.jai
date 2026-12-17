@@ -26,3 +26,4 @@ main :: () {
     assert(stack.count == 3, "a bool is the flag");
     print("ok\n");
 }
+// Cites: [@jblow-stream-2019-09-04-compiler-pro-gramming-o2cilbogtxs, 3:18:50], [@jblow-2018-06-06-q-after-compiler-demo-small-features, 0:20:10]

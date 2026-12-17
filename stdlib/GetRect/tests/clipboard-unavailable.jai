@@ -17,6 +17,7 @@ main :: () {
     print("named pasteboard provider explicitly unavailable\n");
 }
 
+// Ours: GetRect's platform clipboard and cursor glue
 //= stdout
 //| named pasteboard provider explicitly unavailable
 //= exit 0

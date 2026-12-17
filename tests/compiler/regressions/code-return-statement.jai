@@ -35,3 +35,4 @@ main :: () {
     assert(events.count == 1);
     assert(events[0] == "macro defer");
 }
+// Cites: [@jblow-stream-2021-07-28-harvey-dent-can-we-trust-him-xjpdfu7zjyy, 0:47:42], [@raphael-luba-2026-05-14-compiler-bug-smashing-party-lq89ewxwmvk, 0:42:13]

@@ -382,7 +382,7 @@ impl Symbols {
         let mut funcs = Vec::with_capacity(program.funcs.len());
         let mut func_sigs = Vec::with_capacity(program.funcs.len());
 
-        for (i, func) in program.funcs.iter().enumerate() {
+        for func in &program.funcs {
             let Some(func) = func else {
                 funcs.push(None);
                 func_sigs.push(None);
@@ -400,19 +400,23 @@ impl Symbols {
             // `#target_features` only permits instructions; without vector operations this
             // backend has none to use, so the procedure is compiled for the baseline.
             let lowered = lower(&func.sig).map_err(|e| e.at(|| format!("in '{}'", func.name)))?;
-            let (name, linkage) = match &func.linkage {
-                IrLinkage::Export(name) => (name.clone(), Linkage::Export),
-                IrLinkage::Internal => (program.func_symbol(i), Linkage::Local),
-            };
-            let id = if let Some(&id) = by_name.get(&name) {
-                id
-            } else {
-                let id = module
-                    .declare_function(&name, linkage, &declared)
-                    .map_err(err)?;
+            // An internal function is declared without a name, which the module would keep twice
+            // beside the object's copy; `Symbols::name_internal` gives it its own once the
+            // object is made.
+            let id = match &func.linkage {
+                IrLinkage::Export(name) => {
+                    if let Some(&id) = by_name.get(name) {
+                        id
+                    } else {
+                        let id = module
+                            .declare_function(name, Linkage::Export, &declared)
+                            .map_err(err)?;
 
-                by_name.insert(name, id);
-                id
+                        by_name.insert(name.clone(), id);
+                        id
+                    }
+                }
+                IrLinkage::Internal => module.declare_anonymous_function(&declared).map_err(err)?,
             };
 
             funcs.push(Some(id));
@@ -526,18 +530,22 @@ impl Symbols {
 
         let mut globals = Vec::with_capacity(program.globals.len());
         let mut offsets = vec![None; program.globals.len()];
-        let mut merged = Vec::new();
         let described: jaic::fxhash::HashSet<usize> = program
             .debug_globals
             .iter()
             .map(|g| g.global.0 as usize)
             .collect();
-        let shared = if program
+        // The shared object is made once at its size, with room for each constant's alignment:
+        // growing it by doubling would hold up to twice the constants.
+        let room: usize = program
             .globals
             .iter()
             .enumerate()
-            .any(|(i, g)| mergeable(g) && !described.contains(&i))
-        {
+            .filter(|&(i, g)| mergeable(g) && !described.contains(&i))
+            .map(|(_, g)| g.init.len() + g.align.max(1) as usize - 1)
+            .sum();
+        let mut merged = Vec::with_capacity(room);
+        let shared = if room > 0 {
             Some(
                 module
                     .declare_data("jaic.constants", Linkage::Local, false, false)
@@ -618,6 +626,25 @@ impl Symbols {
             local_funcs,
             coff: target.os == jaic::target::TargetOs::Windows,
         })
+    }
+
+    /// Gives each internal function the symbol name `Program::func_symbol` says, in the object
+    /// the module made.
+    pub(crate) fn name_internal(
+        &self,
+        product: &mut cranelift_object::ObjectProduct,
+        program: &Program,
+    ) {
+        for (i, id) in self.funcs.iter().enumerate() {
+            let (Some(id), Some(func)) = (id, program.funcs[i].as_ref()) else {
+                continue;
+            };
+
+            if func.linkage == IrLinkage::Internal {
+                product.object.symbol_mut(product.function_symbol(*id)).name =
+                    program.func_symbol(i).into_bytes();
+            }
+        }
     }
 
     /// Frees the signatures lowering read, once every function is compiled.
@@ -702,28 +729,6 @@ impl Symbols {
         program: &mut Program,
         macho: bool,
     ) -> R<()> {
-        if let Some(&shared) = self
-            .offsets
-            .iter()
-            .position(Option::is_some)
-            .and_then(|first| self.globals.get(first))
-        {
-            let mut d = DataDescription::new();
-
-            let bytes = std::mem::take(
-                &mut *self
-                    .merged
-                    .lock()
-                    .unwrap_or_else(std::sync::PoisonError::into_inner),
-            );
-
-            d.define(bytes.into_boxed_slice());
-            d.set_align(MERGED_ALIGN);
-            module
-                .define_data(shared, &d)
-                .map_err(|e| format!("the constants: {e}"))?;
-        }
-
         for i in 0..program.globals.len() {
             if self.offsets[i].is_some() {
                 // Its bytes are in the shared object.
@@ -801,6 +806,30 @@ impl Symbols {
 
             d.define(bytes.into_boxed_slice());
             module.define_data(id, &d).map_err(|e| e.to_string())?;
+        }
+
+        // Last: the object grows its section by doubling when something is appended after the
+        // largest constant, which would hold up to the size of the constants again.
+        if let Some(&shared) = self
+            .offsets
+            .iter()
+            .position(Option::is_some)
+            .and_then(|first| self.globals.get(first))
+        {
+            let mut d = DataDescription::new();
+
+            let bytes = std::mem::take(
+                &mut *self
+                    .merged
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner),
+            );
+
+            d.define(bytes.into_boxed_slice());
+            d.set_align(MERGED_ALIGN);
+            module
+                .define_data(shared, &d)
+                .map_err(|e| format!("the constants: {e}"))?;
         }
 
         Ok(())

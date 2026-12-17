@@ -19,6 +19,7 @@ main :: () {
     print("ok\n");
 }
 
+// Cites: [@evocn/graphics, modules/ctags/module.jai:67], [@irvingwash/mechjet, build.jai:220], [@tsoding-daily-2026-06-13-ctags-vs-etags, 0:10:05]
 //= stdout
 //| ok
 //= stderr

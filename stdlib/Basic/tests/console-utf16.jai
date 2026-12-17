@@ -93,3 +93,4 @@ a_full_buffer_stops_between_characters :: () {
     expect_equal(wide[1], 0xde00);
     expect_equal(wide[2], 0x63);
 } @test
+// Ours: console platform glue

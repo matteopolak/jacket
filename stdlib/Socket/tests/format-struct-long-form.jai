@@ -14,4 +14,5 @@ main :: () {
     }
 }
 
+// Ours: socket binding over the POSIX and Windows headers
 //= exit 0

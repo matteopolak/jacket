@@ -15,3 +15,4 @@ main :: () {
     line = fgets(buffer.data, 64, stdin);
     print("then %\n", line == null);
 }
+// Ours: standard input on jaic's browser (WASM) target

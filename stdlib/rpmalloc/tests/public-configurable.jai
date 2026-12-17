@@ -87,4 +87,5 @@ main :: () {
     exercise_heap(262144);
 }
 
+// Cites: [@jblow-stream-2023-12-18-game-n-compiler, 1:13:09], [@petengine/petengine, source/common/arena.jai:44], [@valigo-2025-10-27-native-desktop-programming-immediate-mode-ui, 0:58:21]
 //= exit 0

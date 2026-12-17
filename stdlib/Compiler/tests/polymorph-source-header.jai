@@ -53,6 +53,7 @@ main :: () {
     print("ok\n");
 }
 
+// Cites: [@jblow-stream-2021-09-16-value, 0:29:03], [@dbechrd/jai-assertive, module.jai:115], [@jblow-stream-2022-11-01-delivering-value-people, 0:07:15]
 //= stdout
 //| ok
 //= stderr

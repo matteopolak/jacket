@@ -28,4 +28,5 @@ main :: () {
     assert(!contains(text, "COMMAND_LINE_VALUE"), "a command-line value is not bound");
 }
 
+// Ours: generator output for command line macros
 //= exit 0

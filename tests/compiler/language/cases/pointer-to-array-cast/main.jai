@@ -12,3 +12,4 @@ main :: () {
     assert(bytes[0] == 1 && bytes[3] == 4, "the bytes are the value's");
     print("ok\n");
 }
+// Cites: [@jblow-stream-2019-01-29-saturday-night-compiler-improvement-stream-party, 0:44:38]

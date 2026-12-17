@@ -144,3 +144,4 @@ naive_compare :: (a: string, b: string) -> int {
 
     return 0;
 }
+// Cites: [@mimhufford/adventofcode, 2018/04.jai:4], [@mimhufford/adventofcode, 2015/05.jai:50]

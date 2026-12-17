@@ -15,7 +15,7 @@ fn send(session: &mut JsonSession, message: Value) -> Vec<Value> {
 }
 
 fn opened() -> JsonSession {
-    let mut session = JsonSession::new(Limits::default());
+    let mut session = JsonSession::new(Limits::default(), test_support::lsp::lean_environment());
 
     send(
         &mut session,
@@ -65,7 +65,7 @@ fn positions(data: &[u64]) -> Vec<(u64, u64, u64)> {
 
 #[test]
 fn the_capabilities_offer_range_and_delta() {
-    let mut session = JsonSession::new(Limits::default());
+    let mut session = JsonSession::new(Limits::default(), test_support::lsp::lean_environment());
     let out = send(
         &mut session,
         json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}}),

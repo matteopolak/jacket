@@ -74,5 +74,6 @@ main :: () {
     write_string("ok\n");
 }
 
+// Cites: [@mintoya/open-jai, utils/stress.jai:3168], [@mintoya/open-jai, utils/stress.jai:3171]
 //= stdout
 //| ok

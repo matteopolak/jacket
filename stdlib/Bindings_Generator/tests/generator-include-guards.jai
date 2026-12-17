@@ -30,4 +30,5 @@ main :: () {
     assert(!contains(text, "DEFINED_GUARD_42"), "the #if !defined guard is not bound");
 }
 
+// Ours: generator output for include guards
 //= exit 0

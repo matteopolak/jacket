@@ -28,4 +28,5 @@ main :: () {
     assert(!contains(text, "NOT_SIGNED_SHIFTED :: cast"), "the complement of a signed value needs no width");
 }
 
+// Ours: generator output for macro complement
 //= exit 0

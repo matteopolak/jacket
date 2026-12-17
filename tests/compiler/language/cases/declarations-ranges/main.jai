@@ -33,3 +33,4 @@ main :: () {
     assert(tone == .HIGH && narrowed == 8, "explicit enum and integer conversions");
     print("ok\n");
 }
+// Cites: [@jblow-2023-05-09-improving-invaders, 2:34:57], [@jblow-2014-10-31-demo-base-language-compile-time-execution, 0:17:24]

@@ -72,7 +72,7 @@ fn messages(json: &mut JsonSession, message: serde_json::Value) -> Vec<serde_jso
 }
 
 fn initialized(capabilities: serde_json::Value) -> (JsonSession, serde_json::Value) {
-    let mut json = JsonSession::with_environment(Limits::default(), environment());
+    let mut json = JsonSession::new(Limits::default(), environment());
     let init = messages(
         &mut json,
         serde_json::json!({"jsonrpc": "2.0", "id": 1, "method": "initialize",

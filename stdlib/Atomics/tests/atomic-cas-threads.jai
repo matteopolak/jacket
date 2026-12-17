@@ -70,5 +70,6 @@ main :: () {
     print("ok\n");
 }
 
+// Cites: [@dlandahl/theos-2, kernel/kernel.jai:2352], [@jblow-2019-04-07-compiler-programming-rant-polymorphic-intrinsics, 1:58:41]
 //= stdout
 //| ok

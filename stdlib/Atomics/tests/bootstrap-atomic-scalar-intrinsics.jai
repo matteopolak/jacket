@@ -34,5 +34,6 @@ main :: () {
     print("ok\n");
 }
 
+// Ours: how jaic bootstraps the runtime
 //= stdout
 //| ok

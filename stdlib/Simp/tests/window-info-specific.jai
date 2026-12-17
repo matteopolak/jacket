@@ -35,6 +35,7 @@ main :: () {
     print("ok\n");
 }
 
+// Cites: [@jblow-stream-2022-02-11-dangerous-nights-crew-florida-edition, 1:58:45], [@focus-editor/focus, modules/Simp/backend/gl.jai:162], [@jblow-stream-2025-07-14-compiler-game-programming, 3:17:09]
 //= stdout
 //| ok
 //= exit 0

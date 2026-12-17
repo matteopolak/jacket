@@ -135,3 +135,4 @@ free_with :: (allocator: Allocator, memory: *void) {
 
 // test.unsupported_modes: ["wasm-interp", "wasm-native"]
 // test.required_capabilities: ["native Thread public module guard and synchronization"]
+// Cites: [@arjenwitteveen/jai-midi, platforms/linux.jai:122], [@jblow-stream-2021-03-29-compiler-thread-stuff, 4:27:06]

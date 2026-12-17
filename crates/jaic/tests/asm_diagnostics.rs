@@ -1,5 +1,7 @@
 //! The messages of `#asm` diagnostics, as rendered: headline, snippet, notes and help.
 //! Each case is a short program that triggers one code; x86-64-only instructions name their CPU.
+//!
+//! Ours: how jaic words, codes and hints its diagnostics
 use jaic::target::TargetCpu;
 
 /// The rendered error of `source` for `cpu`, or the host when `None`.

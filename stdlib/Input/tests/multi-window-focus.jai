@@ -69,4 +69,5 @@ main :: () {
 #scope_file
 #load "support/macos-fixtures.jai";
 
+// Cites: [@arjenwitteveen/jai-midi, examples/keys.jai:86], [@carterhall/ender, main.jai:100], [@jblow-stream-2021-11-15-high-bitrate-pro-compiler-streamer, 0:03:11]
 //= exit 0

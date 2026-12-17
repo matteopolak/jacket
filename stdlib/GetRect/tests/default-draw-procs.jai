@@ -21,6 +21,7 @@ main :: () {
     print("default draw procs ok\n");
 }
 
+// Cites: [@arjenwitteveen/jai-midi, examples/keys.jai:75], [@jblow-stream-2021-07-30-harvey-dent-can-we-trust-him, 0:46:38]
 //= stdout
 //| default draw procs ok
 //= exit 0

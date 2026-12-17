@@ -31,4 +31,5 @@ main :: () {
     print("ok\n");
 }
 
+// Ours: generator output for typedef from
 //= exit 0

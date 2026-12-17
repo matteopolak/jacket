@@ -39,7 +39,7 @@ fn settle(json: &mut JsonSession, landed: &Receiver<()>) -> Vec<Value> {
 
 #[test]
 fn a_pull_parked_for_the_parse_is_answered_when_a_later_message_takes_the_parse_in() {
-    let mut json = JsonSession::with_environment(Limits::default(), lean_environment());
+    let mut json = JsonSession::new(Limits::default(), lean_environment());
     let (wake, landed): (_, Receiver<()>) = channel();
 
     json.compile_on_workers(std::sync::Arc::new(move || {

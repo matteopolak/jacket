@@ -92,6 +92,7 @@ main :: () {
     print("ok\n");
 }
 
+// Cites: [@arnaudvalensi/squirrel-whisperer, src/tests.jai:59], [@cakez77/terraria_clone, terraria_clone.jai:193]
 //= stdout
 //| exact ok=true tag=1 channels=2 rate=44100 avg=176400 align=4 bits=16 cbSize=0 samples=8 first=1 last=251
 //| overclaimed ok=true tag=1 channels=2 rate=44100 avg=176400 align=4 bits=16 cbSize=0 samples=8 first=1 last=251

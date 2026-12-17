@@ -23,4 +23,5 @@ main :: () {
     assert(!contains(text, "__storage"), "no byte array stands in for the unions");
 }
 
+// Ours: generator output for anonymous only
 //= exit 0

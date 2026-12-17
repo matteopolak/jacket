@@ -255,12 +255,43 @@ fn modify_without_polymorph_variables_is_reported_at_the_block() {
     }
 }
 
+/// The help line for importing the `Extensions` folder itself: every module in `stdlib/Extensions`
+/// (a folder with a `module.jai`, or a `.jai` file) by its path, sorted.
+fn extension_modules_hint() -> String {
+    let mut modules: Vec<String> =
+        std::fs::read_dir(test_support::repo::stdlib().join("Extensions"))
+            .unwrap()
+            .filter_map(|entry| {
+                let entry = entry.unwrap();
+                let name = entry.file_name().into_string().unwrap();
+
+                if entry.file_type().unwrap().is_dir() {
+                    entry
+                        .path()
+                        .join("module.jai")
+                        .is_file()
+                        .then(|| format!("`Extensions/{name}`"))
+                } else {
+                    name.strip_suffix(".jai")
+                        .map(|module| format!("`Extensions/{module}`"))
+                }
+            })
+            .collect();
+
+    modules.sort();
+    format!(
+        "help: `Extensions` is the folder of jaic's extension modules, not a module: import one of them by its path: {}",
+        modules.join(", ")
+    )
+}
+
 /// jaic's own modules live in stdlib/Extensions and are imported by that path: a bare name
 /// (or the folder) says which import to write, and a removed `long double` module names the
 /// built-in types that replace it.
 #[test]
 fn an_extension_module_without_its_path_names_the_extensions_import() {
     let dir = TempDir::new("extension-module-path");
+    let folder = extension_modules_hint();
     let cases: [(&str, &str); 5] = [
         (
             "Csv",
@@ -275,10 +306,7 @@ fn an_extension_module_without_its_path_names_the_extensions_import() {
             "Extensions/Long_Double",
             "help: `Extensions/Long_Double` was removed: use the built-in `float128`",
         ),
-        (
-            "Extensions",
-            "help: `Extensions` is the folder of jaic's extension modules, not a module: import one of them by its path: `Extensions/Android_App`, `Extensions/Archive`, ",
-        ),
+        ("Extensions", &folder),
     ];
 
     for (i, (name, help)) in cases.iter().enumerate() {

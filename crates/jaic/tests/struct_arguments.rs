@@ -1,3 +1,4 @@
+//! Ours: jaic's own representations, checks and compile pipeline
 mod bindings {
     //! Typed generic-struct argument inference, without application code.
     use std::sync::Arc;

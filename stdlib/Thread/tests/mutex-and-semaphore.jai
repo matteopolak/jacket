@@ -40,6 +40,7 @@ main :: () {
     print("ok\n");
 }
 
+// Cites: [@arjenwitteveen/jai-midi, platforms/linux.jai:122], [@gorevojd/my-jai-name, module.jai:121]
 //= stdout
 //| ok
 //= stderr

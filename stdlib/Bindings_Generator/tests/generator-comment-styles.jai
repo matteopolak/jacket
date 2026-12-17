@@ -66,4 +66,5 @@ main :: () {
     assert(contains(text, "// Markdown blocks.\n//\n// | a | b |\n// |---|---|\n// | 1 | 2 |\n//\n// # Heading\n// Text under the heading.\n//\n// ## Html heading\n// Copyright \xc2\xa9 2020 and a space \xe2\x80\x94 and a dash.\nmarkdown_blocks ::"), "tables, headings, <h2> and entities");
 }
 
+// Ours: generator output for comment styles
 //= exit 0

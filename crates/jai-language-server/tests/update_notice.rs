@@ -10,7 +10,7 @@ use serde_json::{Value, json};
 const MESSAGE: &str = "jacket 0.43.0 is available (you have 0.42.0); run `jacket upgrade`";
 
 fn session(found: Option<UpdateAvailable>, asked: &Rc<Cell<u32>>) -> JsonSession {
-    let mut s = JsonSession::with_environment(Limits::default(), test_support::lsp::environment());
+    let mut s = JsonSession::new(Limits::default(), test_support::lsp::environment());
     let asked = Rc::clone(asked);
 
     s.set_update_check(Box::new(move || {
@@ -113,7 +113,7 @@ fn no_newer_release_sends_nothing() {
 
 #[test]
 fn a_session_without_a_check_says_nothing() {
-    let mut s = JsonSession::with_environment(Limits::default(), test_support::lsp::environment());
+    let mut s = JsonSession::new(Limits::default(), test_support::lsp::environment());
     let messages = initialize(&mut s, json!({}));
 
     assert!(

@@ -63,3 +63,4 @@ main :: () {
     print("size %\n", size);
     assert(size == 32);
 }
+// Cites: [@corpus-commits-2026-12-01-array-syntax-yanchith-editor], [@jblow-stream-value, 2:37:57]

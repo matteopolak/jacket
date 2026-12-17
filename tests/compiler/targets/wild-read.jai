@@ -8,3 +8,4 @@ wild :: () -> int {
 X :: #run wild();
 
 main :: () {}
+// Ours: the interpreter's fault report for a wild read

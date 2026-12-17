@@ -89,4 +89,5 @@ main :: () {
     print("freetype ok\n");
 }
 
+// Ours: FreeType binding checked against the library
 //= exit 0

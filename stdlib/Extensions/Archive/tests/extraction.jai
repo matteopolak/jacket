@@ -1,4 +1,4 @@
-// test: skip_on(.WASM, reason = "safe extraction needs POSIX directory handles and a file system")
+// test: skip_on(.WASM, reason = "extraction needs a file system")
 
 #if OS != .WASM {
     #import "Basic";
@@ -58,8 +58,7 @@
         }
     } @test
 
-    // Writing files is only supported where extract has directory handles; elsewhere it reports UNSUPPORTED.
-    #if OS == .MACOS || OS == .LINUX {
+    #if OS != .WASM {
         nested_archive_is_data :: (t: *Test) {
             // A nested ZIP is data, never an instruction to recurse during extraction.
             current, err := encode_archive(Archive_Item.[.{ name = "payload", data = cast([] u8) "content" }], .ZIP);
@@ -106,23 +105,6 @@
             again := extract(*a, temp_dir(t));
 
             expect(again.kind == .IO);
-        } @test
-    } else {
-        extract_unsupported :: (t: *Test) {
-            bytes, error := encode_archive(Archive_Item.[.{ name = "a", data = cast([] u8) "hello" }], .ZIP);
-
-            require(error.kind == .NONE);
-            defer free(bytes.data);
-            a, e := read_archive(bytes, .ZIP);
-
-            require(e.kind == .NONE);
-            defer free(*a);
-            failure := extract(*a, temp_dir(t));
-
-            expect(failure.kind == .UNSUPPORTED);
-            _, written := read_entire_file(tprint("%/a", temp_dir(t)));
-
-            expect(!written);
         } @test
     }
 

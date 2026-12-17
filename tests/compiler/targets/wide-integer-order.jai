@@ -14,3 +14,4 @@ main :: () {
     print("% %\n", quotient == (cast(s128) 1) << 64, (-shifted) >> 70 == -1);
     print("% %\n", words[0], words[1]);
 }
+// Ours: jaic's big-endian targets

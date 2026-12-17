@@ -49,5 +49,6 @@ main :: () {
     print("ok\n");
 }
 
+// Cites: [@jblow-stream-2019-01-29-game-engine-programming-sound-system, 1:47:31], [@jdiaz97/bombjai, game.jai:30], [@jblow-stream-2025-07-30-temporary-ai-voice-acting-short-stream, 0:50:24]
 //= stdout
 //| ok

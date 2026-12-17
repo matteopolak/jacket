@@ -1021,6 +1021,10 @@ fn a_shared_copy_that_cannot_be_cloned_leaves_the_add_undone() {
 #[cfg(unix)]
 #[test]
 fn a_shared_copy_that_cannot_be_recorded_is_not_left_behind() {
+    if dep_support::cannot_deny_writes() {
+        return;
+    }
+
     let mut world = World::new(true);
 
     diamond(&mut world);
@@ -1147,6 +1151,10 @@ fn a_shared_copy_replaced_by_another_repository_comes_back_when_the_new_one_fail
 #[cfg(unix)]
 #[test]
 fn a_shared_copy_from_another_repository_is_replaced_by_the_old_one_on_a_later_failure() {
+    if dep_support::cannot_deny_writes() {
+        return;
+    }
+
     let world = moved_repository();
     // The new copy is cloned, then jacket.toml turns read-only until a submodule is removed.
     let path = dep_support::git_shim(

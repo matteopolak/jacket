@@ -35,4 +35,5 @@ main :: () {
     assert(contains(text, "\nPORT_OTHER :: 4;"), "the other value is written");
 }
 
+// Ours: generator output for macro in enum
 //= exit 0

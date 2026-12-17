@@ -4,4 +4,5 @@ main :: () {
     write_strings("o", "k", "\n");
 }
 
+// Cites: [@ivo-balbaert/the_way_to_jai, examples/05/5.8_write.jai:3]
 //= exit 0

@@ -133,4 +133,21 @@ main :: () {
     print("ok\n");
 }
 
+#scope_module
+Atlas_Tracking_Allocator :: struct {
+    base: Allocator;
+    blocks: int;
+}
+
+atlas_tracking_allocator :: (mode: Allocator_Mode, size: s64, old_size: s64, old_memory: *void, allocator_data: *void) -> *void {
+    state := cast(*Atlas_Tracking_Allocator) allocator_data;
+    result := state.base.proc(mode, size, old_size, old_memory, state.base.data);
+
+    if (mode == .ALLOCATE || mode == .RESIZE) && old_memory == null && result != null state.blocks += 1;
+    if mode == .FREE && old_memory != null state.blocks -= 1;
+
+    return result;
+}
+
+// Cites: [@jblow-2018-07-26-game-engine-programming-sound-hud, 0:20:21], [@jblow-2018-02-05-super-stream-sunday-more-compiler-debugging, 1:44:01], [@gmoshkin/log_viewer, main.jai:5608]
 //= exit 0

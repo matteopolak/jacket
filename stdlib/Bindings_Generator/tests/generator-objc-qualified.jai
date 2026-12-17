@@ -31,4 +31,5 @@ main :: () {
     assert(contains(text, "items :: (self: *QualifiedUser) -> *QualifiedList"), "List<id<Protocol>> * is a pointer to List");
 }
 
+// Ours: generator output for objc qualified
 //= exit 0

@@ -32,3 +32,4 @@ main :: () {
         assert(contains(text, line), "missing: %", line);
     }
 }
+// Ours: how jaic's Program_Print spells scope directives

@@ -9,3 +9,4 @@ main :: () {
     assert(Plain.answer == 42);
     print("ok\n");
 }
+// Cites: [@ksnnacar/enet-jai, examples/example.jai:3]

@@ -30,3 +30,4 @@ draw :: (using p: *Player) {
     Simp.set_shader_for_images(*texture);
     Simp.immediate_quad(x, y, x + 16, y + 16, .{ 1, 1, 1, 1 });
 }
+// Ours: jaic's Simp window and game loop on native targets

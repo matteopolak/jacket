@@ -62,3 +62,4 @@ behaves_like_a_list_of_pairs :: (operations: [] Operation) {
 #scope_file
 
 H :: #import "Hash_Table";
+// Cites: [@jblow-2017-02-01-game-engine-programming-animation-playback, 0:08:44], [@ivo-balbaert/the_way_to_jai, examples/34/34.2_hash_table.jai:35]

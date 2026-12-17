@@ -21,6 +21,7 @@ main :: () {
     print("ok\n");
 }
 
+// Ours: X11 clipboard glue
 //= stdout
 //| ok
 //= stderr

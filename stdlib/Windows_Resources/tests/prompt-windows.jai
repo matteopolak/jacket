@@ -26,4 +26,5 @@ main :: () {
 _wputenv_s :: (name: *u16, value: *u16) -> s32 #c_call #foreign Crt;
 Crt :: #library,system "ucrt";
 
+// Cites: [@jblow-stream-2019-01-29-compiler-programming-finishing-visual-studio, 0:22:59]
 //= exit 0

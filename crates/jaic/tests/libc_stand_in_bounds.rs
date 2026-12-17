@@ -1,5 +1,7 @@
 //! The sandbox's `memcpy`, `memmove`, `memset`, `memcmp`, `strlen`, `strcmp` and `strncmp` stand-ins check every byte they touch
 //! against the interpreter's memory, and the compile-time error names the call.
+//!
+//! Ours: jaic's internals: interpreter, memory, IR and compile limits
 use std::sync::Arc;
 
 use jaic::sema::{Compiler, Options, ProgramSource, VirtualFs};

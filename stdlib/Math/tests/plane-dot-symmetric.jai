@@ -11,5 +11,6 @@ main :: () {
     print("ok\n");
 }
 
+// Cites: [@byteron/zeon, modules/Engine/math.jai:138], [@apilatosba/nvidia_sadeg, modules/osor_vulkan/example/src/main.jai:225]
 //= stdout
 //| ok

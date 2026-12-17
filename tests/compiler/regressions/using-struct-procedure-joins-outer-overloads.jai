@@ -37,3 +37,4 @@ main :: () {
 
     print("ok\n");
 }
+// Cites: [@episode-7-unions-2026-11-24-learning-jai-programming, 0:22:57], [@jblow-stream-2025-02-23-christmas-compiler-cleanup-club, 1:52:14], [@jblow-stream-2019-01-29-compiler-debugging-simplification-involving, 0:56:54]

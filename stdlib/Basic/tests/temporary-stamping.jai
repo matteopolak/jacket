@@ -59,6 +59,7 @@ capture_free :: (mode: Allocator_Mode, requested_size: s64, old_size: s64, old_m
     return tracker.underlying.proc(mode, requested_size, old_size, old_memory, tracker.underlying.data);
 }
 
+// Cites: [@ninadsachania/elementary-cellular-automaton, modules/raylib/extra.jai:13], [@gufnz/jaimodules-jai_parser, examples/snapshot_oracle.jai:155]
 //= stdout
 //| ok
 //= stderr

@@ -21,4 +21,5 @@ main :: () {
     print("ok\n");
 }
 
+// Ours: DirectSound binding layout checked against the Windows headers
 //= exit 0

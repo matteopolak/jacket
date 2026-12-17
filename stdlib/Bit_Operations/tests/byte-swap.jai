@@ -44,5 +44,6 @@ main :: () {
     print("ok\n");
 }
 
+// Cites: [@jblow-stream-2025-02-25-compiler-work-cool-inline-assembly-feature-bumxq9akfg, 3:06:07], [@jblow-stream-2025-02-25-compiler-work-cool-inline-assembly-feature-bumxq9akfg, 3:14:50]
 //= stdout
 //| ok

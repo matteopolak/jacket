@@ -11,7 +11,7 @@ fn send(session: &mut JsonSession, message: Value) -> Vec<Value> {
 }
 
 fn started() -> JsonSession {
-    let mut session = JsonSession::new(Limits::default());
+    let mut session = JsonSession::new(Limits::default(), test_support::lsp::lean_environment());
 
     send(
         &mut session,
@@ -168,10 +168,13 @@ fn an_oversized_request_gets_an_error_response() {
 
 #[test]
 fn publications_over_the_output_limit_do_not_end_the_session() {
-    let mut session = JsonSession::new(Limits {
-        output_bytes: 300,
-        ..Limits::default()
-    });
+    let mut session = JsonSession::new(
+        Limits {
+            output_bytes: 300,
+            ..Limits::default()
+        },
+        test_support::lsp::lean_environment(),
+    );
 
     session.defer_publications(true);
     send(

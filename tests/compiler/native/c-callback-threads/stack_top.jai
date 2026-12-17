@@ -15,3 +15,4 @@ twice :: (x: s32) -> s32 #c_call {
 main :: () {
     print("from the stack top: %\n", call_at_stack_top(twice, 21));
 }
+// Ours: jaic's #c_call entry from C threads

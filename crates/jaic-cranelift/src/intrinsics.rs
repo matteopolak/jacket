@@ -210,7 +210,7 @@ impl Cx<'_, '_> {
 
                 vec![ok, self.coerce(prev, clif_ty(ty)?)]
             }
-            _ => return Err(self.unsupported(format!("the atomic operation {op:?}"))),
+            _ => unreachable!("`intrinsic` sends only atomic and volatile accesses here"),
         })
     }
 
@@ -612,6 +612,8 @@ impl Cx<'_, '_> {
             LlvmIntrinsic::FAbs => vec![self.b.ins().fabs(operand()?)],
             LlvmIntrinsic::Nearest => vec![self.b.ins().nearest(operand()?)],
             LlvmIntrinsic::CtPop => vec![self.b.ins().popcnt(operand()?)],
+            LlvmIntrinsic::BitReverse => vec![self.b.ins().bitrev(operand()?)],
+            LlvmIntrinsic::ByteSwap => vec![self.b.ins().bswap(operand()?)],
         })
     }
 }

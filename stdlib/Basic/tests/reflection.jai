@@ -50,6 +50,7 @@ main :: () {
     print("ok\n");
 }
 
+// Cites: [@cooldove/jl, src/jl.jai:85], [@davidcolson/vulkanrenderer, modules/vulkan/examples/example.jai:462]
 //= stdout
 //| ok
 //= stderr

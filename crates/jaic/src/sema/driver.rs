@@ -451,7 +451,7 @@ impl Compiler {
                 let _ = self.proc_func(p, self.proc(p).span);
             }
 
-            self.drain_bodies_lenient();
+            self.lower_ready_bodies();
         } else {
             self.drain_bodies()?;
         }
@@ -658,7 +658,10 @@ impl Compiler {
 
         let scope = self.scope(e.scope);
 
-        if !self.checks_unreferenced_in(scope.module) || self.inside_instance(e.scope) {
+        if scope.abandoned
+            || !self.checks_unreferenced_in(scope.module)
+            || self.inside_instance(e.scope)
+        {
             return false;
         }
 

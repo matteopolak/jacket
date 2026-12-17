@@ -84,3 +84,4 @@ main :: () {
 // test.unsupported_modes: ["wasm-interp", "wasm-native"]
 // test.required_capabilities: ["native Basic.exit assertion/termination path"]
 // test.interpreter_only: true
+// Cites: [@jblow-stream-2023-09-01-morning-compiler, 0:44:45], [@jblow-stream-2023-09-02-going-over-sokoban-looking-arithmetic-overflows, 1:07:15]

@@ -524,3 +524,4 @@ main :: () {
     if !passd_u8x3(cb_dbl_u8x3, 7) fail("u8x3: callback argument after eight doubles");
     if failures == 0 print("ok\n");
 }
+// Ours: C aggregate passing and returning on each jaic backend and in the interpreter

@@ -63,3 +63,4 @@ main :: () {
 
     print("ok\n");
 }
+// Ours: how jaic builds constant data for a literal that writes a pointer over a nonzero default

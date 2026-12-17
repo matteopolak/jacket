@@ -24,3 +24,4 @@ main :: () {
 
     assert(total == 6);
 }
+// Cites: [@jblow-stream-2023-05-13-highlight-compiler-q-plus-chai-ice, 0:38:14], [@jblow-stream-2023-07-06-blowing-off-steam-by-working-stupid, 2:40:21], [@jblow-stream-2019-09-04-compiler-pro-gramming-o2cilbogtxs, 1:54:06], [@jblow-stream-2019-09-04-compiler-pro-gramming, 2:26:51]

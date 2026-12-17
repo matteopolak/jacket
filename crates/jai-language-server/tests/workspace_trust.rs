@@ -174,7 +174,7 @@ fn protocol_starts_untrusted_and_switches_at_runtime() {
     let at = at(RUNS, "ANSWER + 1");
 
     for switch in ["jai/setTrusted", "workspace/didChangeConfiguration"] {
-        let mut s = JsonSession::with_environment(Limits::default(), environment());
+        let mut s = JsonSession::new(Limits::default(), environment());
 
         send(
             &mut s,

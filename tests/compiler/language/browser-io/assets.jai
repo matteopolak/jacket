@@ -15,3 +15,4 @@ main :: () {
 
     print("escaped %\n", escaped);
 }
+// Ours: the browser target's asset loading through Extensions/Assets

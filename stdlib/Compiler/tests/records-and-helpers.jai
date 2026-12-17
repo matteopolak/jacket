@@ -31,6 +31,7 @@ main :: () {
     print("ok\n");
 }
 
+// Cites: [@acoto87/jai-modules, meta/module.jai:139], [@gufnz/jai, print_precedences.jai:64], [@acoto87/war1-jai, main.jai:34]
 //= stdout
 //| ok
 //= stderr

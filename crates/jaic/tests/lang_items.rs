@@ -1,5 +1,7 @@
 //! The compiler's contract with the standard library, checked against the real prelude: every
 //! type it names resolves, and the layouts in `jaic::layout` agree with the prelude's structs.
+//!
+//! Ours: Jacket's own tooling and the compiler/library contract
 use std::sync::Arc;
 
 use jaic::sema::{Compiler, NativeFs, Options, PreludeType, ProgramSource};

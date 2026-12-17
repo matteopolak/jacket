@@ -7,4 +7,5 @@ main :: () {
     print("overflow assertion was missed\n");
 }
 
+// Cites: [@kevinw/jai-gpu, headless_ir/compute_semantics_runner.jai:1274], [@dirthutgames/emberborn-voxel, src/voxel/voxel_volume.jai:45]
 //= stdout

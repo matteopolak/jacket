@@ -1,4 +1,6 @@
 //! Computed `using` filters are arrays of strings, read back at the target's string stride.
+//!
+//! Ours: jaic's own representations, checks and compile pipeline
 use std::sync::Arc;
 
 use jaic::sema::{Compiler, Options, ProgramSource, VirtualFs};

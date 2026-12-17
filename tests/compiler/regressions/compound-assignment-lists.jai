@@ -24,3 +24,4 @@ main :: () {
     assert(c == 6 && d == 7, "% %", c, d);
     print("ok\n");
 }
+// Cites: [@jblow-2015-03-10-arguments-return-values, 0:33:05], [@jblow-2015-03-10-arguments-return-values, 0:43:29]

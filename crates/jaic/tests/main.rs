@@ -1,6 +1,8 @@
 //! `jaic`'s integration tests, built as one binary so the compiler is linked once.
 //! Every file in this folder is a module here, its own `[[test]]` in `Cargo.toml`, or a
 //! support module another file declares; `every_test_file_is_built` fails otherwise.
+//!
+//! Ours: Jacket's own tooling and the compiler/library contract
 
 #[path = "aggregate_dependencies.rs"]
 mod aggregate_dependencies;
@@ -16,6 +18,8 @@ mod atomics;
 mod bake_overloads;
 #[path = "black_box.rs"]
 mod black_box;
+#[path = "body_waits.rs"]
+mod body_waits;
 #[path = "call_declaration_hints.rs"]
 mod call_declaration_hints;
 #[path = "call_diagnostic_codes.rs"]

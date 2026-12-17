@@ -7,6 +7,7 @@ main :: () {
     write_string("ok\n");
 }
 
+// Ours: Jacket instrumentation hooks
 //= stdout
 //| ok
 //= stderr

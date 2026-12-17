@@ -26,6 +26,7 @@ main :: () {
     print("default: %\n", C.is_subclass_of(type_info(Derived), "Base"));
 }
 
+// Cites: [@hasexd/jai-test, src/ECS.jai:4]
 //= stdout
 //| first_call=true
 //|   Derived of Base: true

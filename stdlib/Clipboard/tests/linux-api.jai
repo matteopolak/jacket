@@ -21,4 +21,5 @@ exercise_defaults :: (win: X.Window) {
     os_clipboard_set_bitmap(win = win, width = 1, height = 1, pixels = null, channels = 4);
 }
 
+// Ours: X11 clipboard glue
 //= exit 0

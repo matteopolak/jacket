@@ -62,3 +62,4 @@ main :: () {
     assert(compared > 0);
     assert(find(*key, xs) == found);
 }
+// Ours: the interpreter's native thunks for #c_call callbacks

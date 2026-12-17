@@ -25,4 +25,5 @@ main :: () {
     assert(contains(text, "takes_named :: (callback: named_callback)"), "a pointer to a named function type is the procedure type");
 }
 
+// Ours: generator output for function types
 //= exit 0

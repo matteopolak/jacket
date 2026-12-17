@@ -37,5 +37,6 @@ main :: () {
     print("ok\n");
 }
 
+// Cites: [@isomorphic-tech/jai-tree-sitter, tests/test.jai:23]
 //= stdout
 //| ok

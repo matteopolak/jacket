@@ -17,5 +17,6 @@ main :: () {
     print("ok\n");
 }
 
+// Cites: [@nafonso/netrix, build.jai:67]
 //= stdout
 //| ok

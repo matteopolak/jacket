@@ -46,4 +46,5 @@ main :: () {
     assert(!contains(unwrapped, "_CFormat"), "`generate_printf_wrappers` turns the wrappers off");
 }
 
+// Ours: generator output for printf wrappers
 //= exit 0

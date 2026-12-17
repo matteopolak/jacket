@@ -15,4 +15,5 @@ main :: () {
     assert(result.size.width == 56 && result.size.height == 78);
 }
 
+// Ours: macOS window glue
 //= exit 0

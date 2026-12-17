@@ -62,3 +62,4 @@ main :: () {
 }
 
 // test.interpreter_only: true
+// Ours: when jaic lowers bodies that do not compile yet

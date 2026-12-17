@@ -21,6 +21,7 @@ main :: () {
     M.CFRelease(utc);
 }
 
+// Ours: macOS framework binding generated from the headers
 //= stdout
 //| date: 2001-1-1
 //| time: 0:0:0

@@ -68,3 +68,4 @@ JAI
 };
 
 // test.interpreter_only: true
+// Cites: [@acoto87/jai-modules, meta/module.jai:155], [@jblow-clips-2026-09-17-jonathan-blow-running-code-compile-time, 0:16:20]

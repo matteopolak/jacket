@@ -1,9 +1,12 @@
 use jai_language_server::{JsonSession, Limits, RequestId};
 use serde_json::{Value, json};
 
-/// Hover text of `answer` (a syntax-only session) after initializing with `capabilities`.
+/// Hover text of `answer` after
+/// initializing with `capabilities`.
 fn hover_with(capabilities: Value) -> Value {
-    let mut session = JsonSession::new(Limits::default());
+    let mut session = JsonSession::new(Limits::default(), test_support::lsp::lean_environment());
+
+    session.defer_compiles(true);
 
     send(
         &mut session,
@@ -54,9 +57,7 @@ fn hovers_are_markdown_when_the_client_renders_it() {
     let value = markdown["value"].as_str().unwrap();
 
     assert!(
-        value.starts_with(
-            "```jai\n#scope_export answer :: () -> int {return 42;}\n```\n\nSource syntax"
-        ),
+        value.starts_with("```jai\n#scope_export answer :: () -> int\n```"),
         "{value}"
     );
 
@@ -70,9 +71,7 @@ fn hovers_are_markdown_when_the_client_renders_it() {
         let value = plain["value"].as_str().unwrap();
 
         assert!(
-            value.starts_with(
-                "#scope_export answer :: () -> int {return 42;}\n\nSource syntax declaration."
-            ),
+            value.starts_with("#scope_export answer :: () -> int"),
             "{value}"
         );
     }
@@ -105,7 +104,7 @@ fn initialize(session: &mut JsonSession) {
 
 #[test]
 fn jsonrpc_lifecycle_and_notification_response_rules_are_real() {
-    let mut session = JsonSession::new(Limits::default());
+    let mut session = JsonSession::new(Limits::default(), test_support::lsp::lean_environment());
     let before = send(
         &mut session,
         json!({ "jsonrpc": "2.0", "id": 0, "method": "textDocument/hover", "params": {} }),
@@ -133,10 +132,10 @@ fn jsonrpc_lifecycle_and_notification_response_rules_are_real() {
 
 #[test]
 fn versioned_diagnostics_completion_hover_and_definition_use_standard_shapes() {
-    let mut session = JsonSession::new(Limits::default());
+    let mut session = JsonSession::new(Limits::default(), test_support::lsp::lean_environment());
 
     initialize(&mut session);
-    let text = "answer :: () -> int {return 42;}\nmain :: () -> int {return answer();}";
+    let text = "answer :: () -> int {return 42;}\nmain :: () {answer();}";
     let open = send(
         &mut session,
         json!({
@@ -170,7 +169,7 @@ fn versioned_diagnostics_completion_hover_and_definition_use_standard_shapes() {
                 "method": method,
                 "params": {
                     "textDocument": { "uri": "file:///workspace/main.jai" },
-                    "position": { "line": 1, "character": 27 },
+                    "position": { "line": 1, "character": 14 },
                 },
             }),
         );
@@ -195,7 +194,7 @@ fn versioned_diagnostics_completion_hover_and_definition_use_standard_shapes() {
                 .unwrap();
 
             assert_eq!(answer["kind"], 3);
-            assert!(answer["detail"].as_str().unwrap().contains("return 42"));
+            assert!(answer["detail"].as_str().unwrap().contains("-> int"));
         }
     }
 
@@ -263,7 +262,7 @@ fn versioned_diagnostics_completion_hover_and_definition_use_standard_shapes() {
 
 #[test]
 fn queued_cancellation_and_completed_responses_have_distinct_semantics() {
-    let mut session = JsonSession::new(Limits::default());
+    let mut session = JsonSession::new(Limits::default(), test_support::lsp::lean_environment());
 
     initialize(&mut session);
     session.cancel_request(RequestId::Number(7)).unwrap();
@@ -289,7 +288,7 @@ fn queued_cancellation_and_completed_responses_have_distinct_semantics() {
 
 #[test]
 fn malformed_json_invalid_identifiers_and_message_limits_fail_explicitly() {
-    let mut session = JsonSession::new(Limits::default());
+    let mut session = JsonSession::new(Limits::default(), test_support::lsp::lean_environment());
     let output: Value = serde_json::from_str(&session.handle_json("{").unwrap()[0]).unwrap();
 
     assert_eq!(output["error"]["code"], -32700);
@@ -300,17 +299,20 @@ fn malformed_json_invalid_identifiers_and_message_limits_fail_explicitly() {
     );
 
     assert_eq!(invalid[0]["error"]["code"], -32600);
-    let mut tiny = JsonSession::new(Limits {
-        message_bytes: 4,
-        ..Limits::default()
-    });
+    let mut tiny = JsonSession::new(
+        Limits {
+            message_bytes: 4,
+            ..Limits::default()
+        },
+        test_support::lsp::lean_environment(),
+    );
 
     assert!(tiny.handle_json("{\"x\":1}").is_err());
 }
 
 #[test]
 fn deferred_publications_wait_for_the_flush_and_use_the_latest_text() {
-    let mut session = JsonSession::new(Limits::default());
+    let mut session = JsonSession::new(Limits::default(), test_support::lsp::lean_environment());
 
     session.defer_publications(true);
     initialize(&mut session);
@@ -358,7 +360,7 @@ fn deferred_publications_wait_for_the_flush_and_use_the_latest_text() {
 
 #[test]
 fn doc_comments_reach_hover_and_completion_resolve_is_advertised() {
-    let mut session = JsonSession::new(Limits::default());
+    let mut session = JsonSession::new(Limits::default(), test_support::lsp::lean_environment());
     let init = send(
         &mut session,
         json!({
@@ -420,7 +422,8 @@ fn doc_comments_reach_hover_and_completion_resolve_is_advertised() {
 #[test]
 fn request_ids_may_be_any_whole_number_and_are_echoed_as_received() {
     for raw in ["1.0", "7", "-4", "9007199254740993", "\"abc\"", "\"1\""] {
-        let mut session = JsonSession::new(Limits::default());
+        let mut session =
+            JsonSession::new(Limits::default(), test_support::lsp::lean_environment());
 
         initialize(&mut session);
         let request = format!(r#"{{"jsonrpc":"2.0","id":{raw},"method":"shutdown"}}"#);
@@ -431,7 +434,7 @@ fn request_ids_may_be_any_whole_number_and_are_echoed_as_received() {
         assert!(output.get("error").is_none(), "{raw}");
     }
 
-    let mut session = JsonSession::new(Limits::default());
+    let mut session = JsonSession::new(Limits::default(), test_support::lsp::lean_environment());
 
     for raw in ["1.5", "true", "null", "1e300"] {
         let request = format!(r#"{{"jsonrpc":"2.0","id":{raw},"method":"shutdown"}}"#);
@@ -444,7 +447,7 @@ fn request_ids_may_be_any_whole_number_and_are_echoed_as_received() {
 
 #[test]
 fn a_cancellation_matches_the_same_number_written_either_way() {
-    let mut session = JsonSession::new(Limits::default());
+    let mut session = JsonSession::new(Limits::default(), test_support::lsp::lean_environment());
 
     initialize(&mut session);
     let cancel = r#"{"jsonrpc":"2.0","method":"$/cancelRequest","params":{"id":7}}"#;

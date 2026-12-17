@@ -47,4 +47,5 @@ main :: () {
     for expected assert(contains(text, it), "missing:\n%", it);
 }
 
+// Ours: generator output for function macro libraries
 //= exit 0

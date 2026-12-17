@@ -50,6 +50,7 @@ to_ticks :: (at: Apollo_Time) -> u64, bool {
     return words_to_ticks(at.low, at.high);
 }
 
+// Ours: platform kernel calls and their arithmetic
 //= stdout
 //| ok
 //= stderr

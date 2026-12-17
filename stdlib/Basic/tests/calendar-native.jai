@@ -58,6 +58,7 @@ main :: () {
 #scope_file
 #if OS == .MACOS || OS == .LINUX || OS == .ANDROID P :: #import "POSIX";
 
+// Ours: the native platform layer and its host calls
 //= stdout
 //| ok
 //= stderr

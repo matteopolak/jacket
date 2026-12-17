@@ -30,7 +30,7 @@ fn root_prelude_preserves_diagnostics_hover_and_definition() {
         let main = root.parent().unwrap().join("main.jai");
 
         std::fs::write(&main, text).unwrap();
-        let mut session = Session::with_environment(Limits::default(), modules_environment(None));
+        let mut session = Session::new(Limits::default(), modules_environment(None));
 
         session.set_workspace_folders(vec![root.parent().unwrap().to_path_buf()]);
         let uri = uri_of(&main);

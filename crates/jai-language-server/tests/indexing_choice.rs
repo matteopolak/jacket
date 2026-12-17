@@ -27,7 +27,7 @@ fn parse(out: Vec<String>) -> Vec<Value> {
 /// A session on `dir` keeping its choices in `store`, initialized with `options`: it and what
 /// the `initialized` notification sent.
 fn start(dir: &std::path::Path, store: &TempDir, options: Value) -> (JsonSession, Vec<Value>) {
-    let mut json = JsonSession::with_environment(Limits::default(), environment());
+    let mut json = JsonSession::new(Limits::default(), environment());
     let mut options = options;
 
     options["programStatus"] = json!(true);

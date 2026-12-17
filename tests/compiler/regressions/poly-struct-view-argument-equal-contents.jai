@@ -40,3 +40,4 @@ main :: () {
     assert(type_of(shorter) != type_of(a));
     assert(type_of(Sized(2, .[1, 3])) != type_of(d));
 }
+// Cites: [@jblow-stream-2019-01-29-compiler-programming-4, 0:14:51], [@jblow-2017-10-05-compiler-debugging-2, 1:07:44]

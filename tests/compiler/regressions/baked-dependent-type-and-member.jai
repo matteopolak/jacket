@@ -40,3 +40,4 @@ main :: () {
     assert(through(Outer, HELP) == "inner");
     print("ok\n");
 }
+// Cites: [@jblow-stream-2021-12-10-documenting-continued, 1:52:28], [@jblow-stream-2025-05-03-gaming-now-compiler-later, 5:31:39]

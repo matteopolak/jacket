@@ -39,7 +39,7 @@ impl Editor {
         std::fs::write(dir.join("jacket.toml"), "").unwrap();
         std::fs::write(dir.join("main.jai"), main).unwrap();
         let mut editor = Self {
-            session: JsonSession::new(Limits::default()),
+            session: JsonSession::new(Limits::default(), test_support::lsp::lean_environment()),
             next: 1,
         };
         let options = formatter.map_or(json!({}), |p| json!({ "formatter": { "path": p } }));

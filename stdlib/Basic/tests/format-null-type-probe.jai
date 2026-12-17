@@ -13,6 +13,7 @@ main :: () {
     print("%\n", record);
 }
 
+// Ours: how jaic faults on invalid arguments at run time
 //= stdout
 //| void
 //| {void, 0}

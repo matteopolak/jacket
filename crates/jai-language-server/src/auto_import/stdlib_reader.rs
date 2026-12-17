@@ -150,7 +150,7 @@ mod tests {
         std::fs::create_dir_all(root.join("project")).unwrap();
         std::fs::write(stdlib.join("Alpha/module.jai"), "alpha_one :: 1;\n").unwrap();
         let folder = stdlib.clone();
-        let mut session = Session::with_environment(
+        let mut session = Session::new(
             Limits::default(),
             Environment {
                 services: None,

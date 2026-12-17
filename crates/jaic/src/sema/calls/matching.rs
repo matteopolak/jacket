@@ -235,12 +235,18 @@ impl Compiler {
             }
         }
 
+        let mixed_spread = slots.iter().any(|slot| {
+            matches!(slot, Slot::Variadic(list)
+                if list.len() > 1 && list.iter().any(|&a| args[a].spread))
+        });
+
         Ok(Candidate {
             proc: proc_id,
             slots,
             cost,
             specificity,
             fit,
+            mixed_spread,
         })
     }
 

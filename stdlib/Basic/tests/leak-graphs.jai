@@ -84,6 +84,7 @@ main :: () {
     B.print("ok\n");
 }
 
+// Cites: [@aceinetx/jaixpr, main.jai:181], [@jblow-2019-10-31-livestream-metaprogramming-use-case-command-line, 0:07:29]
 //= stdout
 //| ok
 //= stderr

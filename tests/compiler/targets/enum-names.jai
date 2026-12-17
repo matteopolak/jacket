@@ -18,3 +18,4 @@ main :: () {
     defer free(text);
     print("%\n", text);
 }
+// Ours: jaic's 16/32-bit and big-endian targets

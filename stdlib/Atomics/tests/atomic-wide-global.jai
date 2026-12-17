@@ -17,5 +17,6 @@ main :: () {
     print("ok\n");
 }
 
+// Cites: [@jblow-2019-04-07-compiler-programming-rant-polymorphic-intrinsics, 1:58:41]
 //= stdout
 //| ok

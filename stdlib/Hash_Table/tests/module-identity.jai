@@ -19,3 +19,4 @@ H2 :: #import "Hash_Table"(COUNT_COLLISIONS = false);
     #assert H1.Table(string, s64) != H2.Table(string, s64);
     #assert T1.Thread != T2.Thread;
 }
+// Ours: how jaic builds the module for each target

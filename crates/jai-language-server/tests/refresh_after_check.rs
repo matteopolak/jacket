@@ -83,7 +83,7 @@ fn publish_until_landed(json: &mut JsonSession, landed: &Receiver<()>) -> usize 
 
 #[test]
 fn a_check_on_a_worker_is_asked_about_once_it_lands() {
-    let mut json = JsonSession::with_environment(Limits::default(), lean_environment());
+    let mut json = JsonSession::new(Limits::default(), lean_environment());
     let (wake, landed): (_, Receiver<()>) = channel();
 
     json.compile_on_workers(std::sync::Arc::new(move || {
@@ -122,7 +122,7 @@ fn a_check_on_a_worker_is_asked_about_once_it_lands() {
 
 #[test]
 fn a_pulling_client_is_asked_to_pull_again_once_the_check_lands() {
-    let mut json = JsonSession::with_environment(Limits::default(), lean_environment());
+    let mut json = JsonSession::new(Limits::default(), lean_environment());
     let (wake, landed): (_, Receiver<()>) = channel();
 
     json.compile_on_workers(std::sync::Arc::new(move || {

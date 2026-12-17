@@ -1,6 +1,8 @@
 //! A procedure fills the temporaries a branch may read, and only one side reads them: the filling
 //! belongs on that side. `assert(ok, "bad %", x)` builds its message and argument list for every
 //! caller, and only a failure looks at them.
+//!
+//! Ours: jaic's internals: interpreter, memory, IR and compile limits
 use jaic::ir::{
     Builder, Callee, Conv, DebugVar, Func, FuncDebug, FuncId, Inst, Program, Sig, Ty,
     sink_initializers,

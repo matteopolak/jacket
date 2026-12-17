@@ -23,4 +23,5 @@ main :: () {
     }
 }
 
+// Ours: generator output for nostdlibinc defaults
 //= exit 0

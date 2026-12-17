@@ -56,3 +56,4 @@ main :: () {}
 
 // test.interpreter_only: true
 // test.uses_dead_code_elimination: true
+// Cites: [@jblow-stream-2021-07-21-discussion-about-notes, 2:58:18], [@jblow-stream-2021-09-16-value, 0:29:03]

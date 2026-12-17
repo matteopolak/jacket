@@ -184,4 +184,5 @@ main :: () {
 #scope_file
 #load "support/macos-fixtures.jai";
 
+// Ours: Input's own handling of the temporary allocator
 //= exit 0

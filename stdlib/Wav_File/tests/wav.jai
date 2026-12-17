@@ -38,5 +38,6 @@ main :: () {
     print("ok\n");
 }
 
+// Cites: [@arnaudvalensi/squirrel-whisperer, src/tests.jai:59], [@arnaudvalensi/squirrel-whisperer, src/tests.jai:61]
 //= stdout
 //| ok

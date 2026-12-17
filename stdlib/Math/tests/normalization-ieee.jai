@@ -46,6 +46,7 @@ main :: () {
     print("IEEE normalization ok\n");
 }
 
+// Cites: [@dinkelspiel/lavender, src/compositor/layout.jai:352], [@de-senk/pimp, examples/src/camera.jai:76]
 //= stdout
 //| IEEE normalization ok
 //= exit 0

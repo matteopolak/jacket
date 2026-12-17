@@ -23,3 +23,4 @@ main :: () {
     a[1] = Cursor.{ 9 };
     assert(cs[0].pos == 3 && cs[1].pos == 9);
 }
+// Cites: [@jblow-clips-2026-10-20-jonathan-blow-why-jai-avoids-fixed, 0:15:47]
