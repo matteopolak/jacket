@@ -10,12 +10,13 @@
 //! no less than the bit width of the left operand's integer type. Left operands that are
 //! constants (`1 << 40` takes its type from where it is used) and rotates (`<<<`, `>>>`, which
 //! wrap the count) are not looked at.
-use super::int_literal;
-use crate::Finding;
-use crate::syntax::Cx;
 use jaic::ast::walk::walk;
 use jaic::ast::{AssignOp, BinOp, Expr, ExprKind as E, StmtKind as S};
 use jaic::source::Span;
+
+use super::int_literal;
+use crate::Finding;
+use crate::syntax::Cx;
 
 /// The rule's name, group and one-line summary, and its check.
 pub(crate) const INFO: super::RuleInfo = super::RuleInfo {

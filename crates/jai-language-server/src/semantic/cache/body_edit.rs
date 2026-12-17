@@ -15,6 +15,9 @@ const MAX_REPLACED: usize = 64;
 
 /// The one body of a kept compile that an edit to `inputs` lies in, and where it is now.
 pub(super) struct BodyEdit {
+    /// The program the file is in: `None` for the one answering, else its place in
+    /// `Analysis::others`.
+    pub(super) program: Option<usize>,
     pub(super) id: ProcId,
     /// The body's block as the compile has it.
     pub(super) block: Span,
@@ -30,17 +33,29 @@ pub(super) struct BodyEdit {
 /// (`target`: the file, or the segment of a body or declaration replaced before) and the range
 /// there, and what the document is now.
 pub(super) struct Located {
+    /// See `BodyEdit::program`.
+    pub(super) program: Option<usize>,
     pub(super) target: jaic::source::FileId,
     pub(super) from: u32,
     pub(super) to: u32,
     pub(super) growth: isize,
     pub(super) new: Arc<[u8]>,
+    /// Whether the text the edit puts in is only white space.
+    pub(super) blank: bool,
+    /// Whether the text the edit takes out is only white space.
+    pub(super) cleared: bool,
+    /// Whether the text the edit puts in holds more than white space and comments.
+    pub(super) code: bool,
     pub(super) edits: Edits,
 }
 
 /// Where the edit that makes `entry` answer for `inputs` lies: when a single open file differs
 /// from what it read, inside text the compile still has (not in a replaced part's old text).
-pub(super) fn locate(entry: &Analysis, inputs: &Inputs) -> Option<Located> {
+pub(super) fn locate(
+    entry: &Analysis,
+    inputs: &Inputs,
+    in_built_programs: bool,
+) -> Option<Located> {
     if !entry.files.keys().eq(inputs.files.keys()) {
         return None;
     }
@@ -58,25 +73,38 @@ pub(super) fn locate(entry: &Analysis, inputs: &Inputs) -> Option<Located> {
 
     // A metaprogram that loaded the file too (it is among the programs beside the answering
     // one) may have built the program from its text: an edit then checks the program again.
-    if (entry.others.iter())
-        .any(|p| crate::semantic::compile::find_file(&p.compiler, path).is_some())
-    {
-        return None;
-    }
-
+    // A file only a program the metaprogram built has is edited there, when that is a body the
+    // metaprogram did not read (`Compiler::ide_bodies_read_by_metaprogram`).
+    let holders: Vec<usize> = (entry.others.iter().enumerate())
+        .filter(|(_, p)| crate::semantic::compile::find_file(&p.compiler, path).is_some())
+        .map(|(at, _)| at)
+        .collect();
     let old = &entry.files[path];
-    let file = entry.file(path)?;
+    let (program, held) = match (entry.file(path), holders.as_slice()) {
+        (Some(file), []) => (None, (file, entry.edits.as_ref())),
+        (None, [at])
+            if in_built_programs
+                && !entry.others[*at].compiler.ide_bodies_read_by_metaprogram() =>
+        {
+            let other = &entry.others[*at];
+            let file = crate::semantic::compile::find_file(&other.compiler, path)?;
+
+            (Some(*at), (file, other.edits.as_ref()))
+        }
+        _ => return None,
+    };
+    let (file, held) = held;
     let (prefix, suffix) = common_ends(old, new);
     let (start, old_end) = (prefix, old.len() - suffix);
     let growth = new.len() as isize - old.len() as isize;
 
     // Parts replaced in another file, or many in this one: a check of the program starts the
     // map over.
-    if (entry.edits.as_ref()).is_some_and(|e| e.file != file || e.map.len() >= MAX_REPLACED) {
+    if held.is_some_and(|e| e.file != file || e.map.len() >= MAX_REPLACED) {
         return None;
     }
 
-    let edits = entry.edits.clone().unwrap_or_else(|| Edits {
+    let edits = held.cloned().unwrap_or_else(|| Edits {
         file,
         map: DocMap::default(),
         text: Arc::from(""),
@@ -88,11 +116,17 @@ pub(super) fn locate(entry: &Analysis, inputs: &Inputs) -> Option<Located> {
     };
 
     Some(Located {
+        program,
         target,
         from: from as u32,
         to: to as u32,
         growth,
         new: new.clone(),
+        blank: new[prefix..new.len() - suffix]
+            .iter()
+            .all(u8::is_ascii_whitespace),
+        cleared: old[prefix..old_end].iter().all(u8::is_ascii_whitespace),
+        code: holds_code(&new[prefix..new.len() - suffix]),
         edits,
     })
 }
@@ -101,14 +135,20 @@ pub(super) fn locate(entry: &Analysis, inputs: &Inputs) -> Option<Located> {
 /// single open file differs from what it read, inside one body it checked.
 pub(super) fn body_edit(entry: &Analysis, inputs: &Inputs) -> Option<BodyEdit> {
     let Located {
+        program,
         target,
         from,
         to,
         growth,
         new,
         edits,
-    } = locate(entry, inputs)?;
-    let (id, block) = entry.compiler.ide_body_containing(target, from, to)?;
+        ..
+    } = locate(entry, inputs, true)?;
+    let compiler = match program {
+        None => &entry.compiler,
+        Some(at) => &entry.others[at].compiler,
+    };
+    let (id, block) = compiler.ide_body_containing(target, from, to)?;
     let (block_start, block_end) = edits.place(block)?;
 
     // A body inside a replaced declaration is part of that declaration's block: replacing it
@@ -118,6 +158,7 @@ pub(super) fn body_edit(entry: &Analysis, inputs: &Inputs) -> Option<BodyEdit> {
     }
 
     Some(BodyEdit {
+        program,
         id,
         block,
         block_now: (block_start, block_end.wrapping_add_signed(growth)),
@@ -129,8 +170,10 @@ pub(super) fn body_edit(entry: &Analysis, inputs: &Inputs) -> Option<BodyEdit> {
 
 /// The one top-level declaration of a kept compile that an edit to its inputs lies in.
 pub(super) struct DeclarationEdit {
-    /// The declaration as the compile has it.
-    pub(super) span: Span,
+    /// The declarations that go, as the compile has them, and the block from the start of the
+    /// first to the end of the last (or the whole of the edit, when it lies between them).
+    pub(super) removed: Vec<Span>,
+    pub(super) block: Span,
     pub(super) block_now: (usize, usize),
     pub(super) growth: isize,
     pub(super) new_text: Arc<str>,
@@ -146,18 +189,61 @@ pub(super) fn declaration_edit(entry: &Analysis, inputs: &Inputs) -> Option<Decl
         to,
         growth,
         new,
+        blank,
+        cleared,
+        code,
         edits,
-    } = locate(entry, inputs)?;
-    let span = entry
-        .compiler
-        .ide_declaration_containing(target, from, to)?;
-    let (start, end) = edits.place(span)?;
+        ..
+    } = locate(entry, inputs, false)?;
+    let (removed, hull) = entry.compiler.ide_declarations_touching(target, from, to)?;
+    // White space between two declarations changes nothing to declare.
+    // Text between declarations that is not white space (a comment) is read with what follows
+    // it: taking it out or changing it can change what the rest of the file is.
+    let reaches = removed.iter().any(|d| d.start < to && from < d.end);
+
+    if !reaches && (!cleared || !code) {
+        return None;
+    }
+
+    // A name pasted between declarations may be one that bodies with errors missed: they are
+    // checked again from what they failed on, which a compile of the text does not.
+    if !reaches && !entry.errors.is_empty() {
+        return None;
+    }
+
+    if blank && !removed.iter().any(|d| d.start < from && to < d.end) {
+        return None;
+    }
+
+    // The edit's own text counts: between declarations it lies outside all of them.
+    let block = Span {
+        file: target,
+        start: hull.start.min(from),
+        end: hull.end.max(to),
+    };
+    let (start, end) = edits.place(block)?;
 
     Some(DeclarationEdit {
-        span,
+        removed,
+        block,
         block_now: (start, end.wrapping_add_signed(growth)),
         growth,
         new_text: Arc::from(std::str::from_utf8(&new).ok()?),
         edits,
+    })
+}
+
+/// Whether `text` holds a token: more than white space and comments.
+fn holds_code(text: &[u8]) -> bool {
+    let Ok(text) = std::str::from_utf8(text) else {
+        return false;
+    };
+
+    jaic::lexer::lex(jaic::source::FileId(0), text).is_ok_and(|tokens| {
+        tokens
+            .into_parts()
+            .0
+            .iter()
+            .any(|t| !matches!(t.tok, jaic::lexer::Tok::Eof))
     })
 }

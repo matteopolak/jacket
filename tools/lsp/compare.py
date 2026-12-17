@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Language-server comparison over every file `jaic -check` accepts (docs/maintainers/tools/lsp-compare.md).
+"""Language-server comparison over every file `jaic -check` accepts (docs/maintainers/tools/lsp-testing.md).
 
 Picks the files (stdlib, tests/compiler, examples, the reviewed upstream corpus, jaigen programs),
 keeps those `jaic -check` accepts, runs the `lsp_compare` example over them in chunks, then runs each

@@ -483,6 +483,27 @@ fn is_plain(stmts: &[ast::Stmt]) -> bool {
     plain
 }
 
+/// Whether the members of `lit` are named, or numbered by literals and arithmetic on them: an
+/// enum with any other value (a name, a call) asks the compile to evaluate code.
+fn plain_enum(lit: &ast::EnumLit) -> bool {
+    fn plain(expr: &ast::Expr) -> bool {
+        match &expr.kind {
+            E::Int(..) | E::Bool(_) | E::Str(_) => true,
+            E::Unary(_, a) => plain(a),
+            E::Binary(_, a, b) => plain(a) && plain(b),
+            _ => false,
+        }
+    }
+
+    lit.base
+        .as_ref()
+        .is_none_or(|b| matches!(b.kind, E::Ident(_)))
+        && lit.items.iter().all(|item| match item {
+            ast::EnumItem::Member(m) => m.value.as_ref().is_none_or(plain),
+            _ => false,
+        })
+}
+
 /// Whether `stmts` hold anything that runs compile-time code or loads more source (`#run`,
 /// `#insert`, `#code`, `#import`, `#load`, `#asm`, `#add_context`): what a finished compile cannot
 /// do again, however plain the rest is.
@@ -500,7 +521,7 @@ pub(super) fn runs_code(stmts: &[ast::Stmt]) -> bool {
                         inner.push(&lit.body);
                         inner.extend(lit.modify.as_ref().map(|b| b.stmts.as_slice()));
                     }
-                    E::Enum(_) => found = true,
+                    E::Enum(lit) => found |= !plain_enum(lit),
                     _ => {}
                 }
 
@@ -552,5 +573,22 @@ mod tests {
         assert!(!is_plain(&parse("{ #run foo(); }").stmts));
         assert!(!is_plain(&parse("{ k :: P.{ a = 1 }; }").stmts));
         assert!(!is_plain(&parse("{ P :: struct { a: int; }; }").stmts));
+    }
+
+    #[test]
+    fn an_enum_of_named_and_numbered_members_is_plain_and_one_that_calls_is_not() {
+        let parse = |text: &str| {
+            let text: Arc<str> = text.into();
+            let range = 0..text.len();
+
+            crate::parser::parse_decl_range(crate::source::FileId(0), &text, range, None).unwrap()
+        };
+
+        assert!(!runs_code(&[parse(
+            "C :: enum { A; B :: 2; D :: 1 << 3; }"
+        )]));
+        assert!(!runs_code(&[parse("C :: enum u8 { A; B; }")]));
+        assert!(runs_code(&[parse("C :: enum { A :: f(); }")]));
+        assert!(runs_code(&[parse("C :: enum { A; #insert \"B;\"; }")]));
     }
 }

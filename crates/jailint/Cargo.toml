@@ -42,3 +42,8 @@ path = "tests/main.rs"
 [[test]]
 name = "lint_each"
 path = "tests/lint_each.rs"
+
+# Installs a counting allocator for the whole process, so no other test may share its binary.
+[[test]]
+name = "lifetime_allocations"
+path = "tests/lifetime_allocations.rs"

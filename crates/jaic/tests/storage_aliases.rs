@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use jaic::sema::{Compiler, Options, ProgramSource, VirtualFs};
 use jaic::target::{TargetCpu, TargetOs};
-use test_support::bootstrap;
+use test_support::compiler::bootstrap;
 
 fn compile(source: &str, os: TargetOs, cpu: TargetCpu) -> (Compiler, jaic::sema::Result<()>) {
     let mut options = Options::host();

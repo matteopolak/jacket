@@ -4,8 +4,8 @@
 use std::sync::Arc;
 
 use jaic::sema::{Compiler, Options, ProgramSource, VirtualFs};
-use test_support::bootstrap;
 use test_support::compiler::bare_compiler as compiler;
+use test_support::compiler::bootstrap;
 
 
 #[test]

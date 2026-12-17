@@ -49,12 +49,13 @@ fn typing_in_one_program_does_not_recompile_another() {
         assert_eq!(s.compile_counts().0, compiled, "b.jai never loads a.jai");
     }
 
-    // An edit outside a body, which the kept compile cannot answer for, with a type error.
+    // An edit outside a body that runs code, which the kept compile cannot answer for, with a type
+    // error.
     replace(
         &mut s,
         &ua,
         6,
-        "T :: struct { n: int = \"\"; }\nmain :: () {}\n",
+        "T :: struct { n: int = \"\"; }\nK :: #run 1;\nmain :: () {}\n",
     );
     assert!(!messages(&s, &ua).is_empty());
     assert_eq!(

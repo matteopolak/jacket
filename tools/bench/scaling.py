@@ -5,7 +5,7 @@ Usage: tools/bench/scaling.py [--jaic PATH] [--session PATH] [--no-lsp] [--count
                               [--jobs N] [--list]
 
 `gate.py` compares fixed workloads with a baseline, where a quadratic term at a small size looks like noise.
-Here each shape of `tools/scalegen.py` (and the language-server scenarios of `lsp_scaling.py`) runs at sizes N,
+Here each shape of `tools/bench/scalegen.py` (and the language-server scenarios of `lsp_scaling.py`) runs at sizes N,
 2N, 4N and 8N, plus a floor size whose cost is the fixed part (standard library, start-up). The instructions
 executed are counted (valgrind's cachegrind, or `perf stat` with `--counter perf`), so the numbers do not move
 with the machine. The exponent is the least-squares slope of log(cost - floor cost) against log(size - floor

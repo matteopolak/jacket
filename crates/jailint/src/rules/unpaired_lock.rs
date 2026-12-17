@@ -22,13 +22,14 @@
 //! branch that unlocks while its sibling does not, `#insert`, `using` and macro calls. A
 //! procedure that is itself `@Locks` is a wrapper and is not checked, and so is a lock taken
 //! inside a nested block.
+use jaic::ast::walk::{Node, walk_node};
+use jaic::ast::{Expr, ExprKind as E, Stmt, StmtKind as S};
+use jaic::source::Span;
+
 use super::frees::opaque;
 use super::{calls_noted, finding, has_note, statement_range, suggesting};
 use crate::syntax::Cx;
 use crate::{Edit, Finding};
-use jaic::ast::walk::{Node, walk_node};
-use jaic::ast::{Expr, ExprKind as E, Stmt, StmtKind as S};
-use jaic::source::Span;
 
 /// What happens to a held lock along the statements that follow the call.
 enum Flow {

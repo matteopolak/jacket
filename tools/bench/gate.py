@@ -141,7 +141,7 @@ def workloads(scratch: Path):
     hello.mkdir()
     (hello / "main.jai").write_text(HELLO, encoding='utf-8')
     gens = {}
-    # Corpus-shaped programs (tools/corpus-shape.json): (lines, files).
+    # Corpus-shaped programs (tools/bench/corpus-shape.json): (lines, files).
     for lines, files in ((2000, 1), (10000, 1), (60000, 1), (60000, 8)):
         directory = scratch / f"gen-{lines // 1000}k-{files}f"
         directory.mkdir()

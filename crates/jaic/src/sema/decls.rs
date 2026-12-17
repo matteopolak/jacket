@@ -869,6 +869,22 @@ impl Compiler {
             return Ok(ty);
         }
 
+        // A name that is a type declared in a file or module (`HANDLE`, `Vector3`) is read the
+        // same way, without checking an expression.
+        if let ast::ExprKind::Ident(name) = expr.kind
+            && !self.ed.is_live()
+            && let Some(ty) = self.plain_type_named(scope, name, expr.span)?
+        {
+            self.record_expression_type_in(
+                Expression::constant_in(scope),
+                expr.span,
+                TypeId::TYPE,
+                false,
+            );
+
+            return Ok(ty);
+        }
+
         let op = self.eval_const(scope, expr, Some(TypeId::TYPE))?;
         self.operand_as_type(op, expr.span)
     }
@@ -923,7 +939,12 @@ impl Compiler {
             EntityKind::Const {
                 value: Value::Type(ty),
                 ..
-            } => Ok(Some(*ty)),
+            } => {
+                let ty = *ty;
+
+                self.marks_named(span, &ids);
+                Ok(Some(ty))
+            }
             EntityKind::Decl {
                 ..
             } if !self.out.reads_runtime_storage(id) => {
@@ -933,7 +954,10 @@ impl Compiler {
                     Resolved::Const {
                         value: Value::Type(ty),
                         ..
-                    } => Ok(Some(ty)),
+                    } => {
+                        self.marks_named(span, &ids);
+                        Ok(Some(ty))
+                    }
                     _ => Ok(None),
                 }
             }

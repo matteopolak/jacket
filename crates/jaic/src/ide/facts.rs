@@ -914,6 +914,9 @@ impl IdeFacts {
         drop_in(&mut self.calls, span);
         drop_in(&mut self.interpolation_notes, span);
         drop_in(&mut self.note_reader_notes, span);
+        self.enum_decls.retain(|_, at| {
+            !(at.file == span.file && span.start <= at.start && at.end <= span.end)
+        });
         self.visible_calls.take();
     }
 

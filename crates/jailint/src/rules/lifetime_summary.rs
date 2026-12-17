@@ -67,7 +67,7 @@ mod temporary;
 mod tests;
 mod writes;
 
-use flow::{acyclic, guaranteed, returning_blocks, sccs};
+use flow::{BlockEffects, acyclic, guaranteed, returning_blocks, sccs};
 pub(super) use ordering::Ordering;
 pub(super) use prepared::Prepared;
 use procs::Procs;

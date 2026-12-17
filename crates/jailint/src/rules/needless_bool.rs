@@ -15,12 +15,13 @@
 //!
 //! The fixes are machine-applicable. Comments inside a rewritten `if` keep it from being
 //! offered, so nothing written there is lost.
-use super::{op_text, pure, replacing, statement_range};
-use crate::Finding;
-use crate::syntax::{Cx, is_atom};
 use jaic::ast::walk::{Node, walk};
 use jaic::ast::{AssignOp, BinOp, Expr, ExprKind as E, Stmt, StmtKind as S};
 use jaic::types::{TypeId, TypeKind};
+
+use super::{op_text, pure, replacing, statement_range};
+use crate::Finding;
+use crate::syntax::{Cx, is_atom};
 
 /// The rule's name, group and one-line summary, and its check.
 pub(crate) const INFO: super::RuleInfo = super::RuleInfo {

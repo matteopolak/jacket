@@ -195,7 +195,7 @@ def der_children(data, start, end):
 
 
 def pem_der(path):
-    lines = [l for l in path.read_text().splitlines() if l and not l.startswith("-----")]
+    lines = [line for line in path.read_text().splitlines() if line and not line.startswith("-----")]
     return base64.b64decode("".join(lines))
 
 

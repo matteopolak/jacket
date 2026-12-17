@@ -91,6 +91,11 @@ fn lsp_typing() {
 }
 
 #[test]
+fn lsp_incremental() {
+    replay("lsp_incremental", jai_fuzz_harness::lsp_incremental);
+}
+
+#[test]
 fn jailint_fix() {
     replay("jailint_fix", jai_fuzz_harness::jailint_fix);
 }
@@ -138,6 +143,11 @@ fn codeview() {
 #[test]
 fn deb() {
     replay("deb", jai_fuzz_harness::deb);
+}
+
+#[test]
+fn dap() {
+    replay("dap", jai_fuzz_harness::dap);
 }
 
 // END generated

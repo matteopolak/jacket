@@ -72,8 +72,17 @@ impl Session {
             return None;
         }
 
+        // The classification is about the program as the open files made it: another file that
+        // differs now (a declaration edited in it, or edited and put back) can change what any
+        // name here means.
+        let (inputs, ..) = self.compile_inputs(uri, &doc.text)?;
+
         if Arc::ptr_eq(&history.text, &doc.text) || *history.text == *doc.text {
-            return Some(history.pieces);
+            return (inputs == history.inputs).then_some(history.pieces);
+        }
+
+        if !same_but_for(&history.inputs, &inputs, &history.text, &doc.text) {
+            return None;
         }
 
         if !history.clean || !doc.lexical_damage.is_empty() || !doc.syntax().lexed.errors.is_empty()
@@ -187,6 +196,10 @@ impl Session {
             return;
         }
 
+        let Some((inputs, ..)) = self.compile_inputs(uri, &doc.text) else {
+            return;
+        };
+
         let mut history = self.token_history.borrow_mut();
 
         if history.len() >= 64 {
@@ -200,6 +213,7 @@ impl Session {
                 pieces,
                 compiles: self.compile_counts().0,
                 clean: doc.lexical_damage.is_empty() && doc.syntax().lexed.errors.is_empty(),
+                inputs,
             },
         );
     }
@@ -548,6 +562,23 @@ pub(crate) struct TokenHistory {
     compiles: usize,
     /// The text had no lexical error.
     clean: bool,
+    /// The text of every open file of the program then.
+    inputs: crate::semantic::Buffers,
+}
+
+/// Whether the open files `before` and `now` are the same but for the one that held `old` and
+/// holds `new`.
+fn same_but_for(
+    before: &crate::semantic::Buffers,
+    now: &crate::semantic::Buffers,
+    old: &str,
+    new: &str,
+) -> bool {
+    before.len() == now.len()
+        && before.iter().all(|(path, was)| match now.get(path) {
+            Some(is) => is == was || (**was == *old.as_bytes() && **is == *new.as_bytes()),
+            None => false,
+        })
 }
 
 /// The line and UTF-16 column of offsets in a text, each found from the one before: in order,

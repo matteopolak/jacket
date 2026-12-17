@@ -1,4 +1,4 @@
-//! Seeded typing sessions over source files; see docs/maintainers/tools/lsp-fuzzing.md.
+//! Seeded typing sessions over source files; see docs/maintainers/tools/lsp-testing.md.
 //!
 //! ```text
 //! cargo run --release -p jai-language-server --example typing_fuzz -- \
@@ -10,6 +10,11 @@
 #[path = "support/typing_files.rs"]
 mod typing_files;
 #[path = "support/typing_session.rs"]
+#[allow(
+    dead_code,
+    unused_imports,
+    reason = "the checker serves other includers too"
+)]
 mod typing_session;
 
 use std::path::PathBuf;

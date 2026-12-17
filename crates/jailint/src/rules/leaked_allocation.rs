@@ -31,11 +31,7 @@ use jaic::ast::{BinOp, Block, Decl, Expr, ExprKind as E, ProcHeader, Stmt, StmtK
 use jaic::sema::EntityId;
 use jaic::types::TypeKind;
 
-use super::{
-    callee_procs,
-    effects,
-    finding, statement_range, suggesting,
-};
+use super::{callee_procs, effects, finding, statement_range, suggesting};
 use crate::syntax::Cx;
 use crate::{Edit, Finding};
 
@@ -144,8 +140,7 @@ fn allocation<'a>(cx: &Cx, d: &'a Decl) -> Option<&'a Expr> {
         return None;
     };
 
-    (effects::owned_return(cx, callee, args) && !args.iter().any(|a| a.context))
-        .then_some(value)
+    (effects::owned_return(cx, callee, args) && !args.iter().any(|a| a.context)).then_some(value)
 }
 
 /// The procedure may run under another allocator, or does something the scan cannot follow.

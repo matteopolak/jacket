@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """Generate corpus-shaped Jai programs of a requested size for compile-speed benchmarks.
 
-    python3 tools/benchgen.py --lines 60000 --seed 1 --out /tmp/gen60k [--files 8] [--shape tools/corpus-shape.json]
+    python3 tools/bench/benchgen.py --lines 60000 --seed 1 --out /tmp/gen60k [--files 8] [--shape tools/bench/corpus-shape.json]
 
 Unlike `tools/differential/jaigen.py` (a differential tester that stresses semantics), this generator stresses the
 compiler's throughput on code that looks like real programs: procedure bodies, struct and enum
 declarations, control flow, polymorphism and compile-time code are sampled from the distributions that
-`tools/jaistats.py` measured on the upstream corpus (`tools/corpus-shape.json`). The output is
+`tools/bench/jaistats.py` measured on the upstream corpus (`tools/bench/corpus-shape.json`). The output is
 deterministic for a seed, uses only `Basic`, `Math`, `String` and `Hash_Table`, links, and runs: `main`
 calls a driver per group of procedures, folds every result into a checksum and prints it, so nothing is
 dead. Compilers must print the same checksum.
@@ -1026,7 +1026,7 @@ def generate(
     shape: dict | None = None,
     trace: bool = False,
 ) -> dict[str, str]:
-    shape = shape or json.loads((ROOT / "tools" / "corpus-shape.json").read_text())
+    shape = shape or json.loads((ROOT / "tools" / "bench" / "corpus-shape.json").read_text())
     return Gen(seed, shape, trace).generate(lines, files)
 
 
@@ -1037,7 +1037,7 @@ def main() -> None:
     ap.add_argument("--lines", type=int, default=10000)
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--files", type=int, default=1)
-    ap.add_argument("--shape", type=Path, default=ROOT / "tools" / "corpus-shape.json")
+    ap.add_argument("--shape", type=Path, default=ROOT / "tools" / "bench" / "corpus-shape.json")
     ap.add_argument(
         "--trace",
         action="store_true",

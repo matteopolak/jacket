@@ -1,5 +1,5 @@
 name: fuzzing
-# Nightly libFuzzer runs of every target (docs/maintainers/tools/testing.md). The saved crash inputs are
+# Nightly libFuzzer runs of every target (docs/maintainers/tools/fuzzing.md). The saved crash inputs are
 # replayed on every push and pull request by the `fuzz-regressions` job of ci.yml.
 on:
   schedule:
@@ -34,7 +34,7 @@ jobs:
         with: {persist-credentials: false}
       - name: Read fuzz/targets.json
         id: list
-        run: echo "matrix=$(python3 fuzz/seed_corpus.py --matrix)" >> "$GITHUB_OUTPUT"
+        run: echo "matrix=$(python3 tools/fuzz/fuzz.py matrix compiler)" >> "$GITHUB_OUTPUT"
   fuzz:
     needs: targets
     name: fuzz ${{ matrix.target }}
@@ -61,11 +61,11 @@ jobs:
           name: fuzz-corpus-${{ matrix.target }}
           path: fuzz/corpus/${{ matrix.target }}
       - name: Add seeds from the repository
-        run: python3 fuzz/seed_corpus.py ${{ matrix.target }}
+        run: python3 tools/fuzz/fuzz.py seed ${{ matrix.target }}
       - name: Fuzz
         # Leaves time for the steps after it, which run even when this one is cut short.
         timeout-minutes: 25
-        run: fuzz/run.sh ${{ matrix.target }} "$SECONDS_PER_TARGET" "$(nproc)"
+        run: python3 tools/fuzz/fuzz.py run ${{ matrix.target }} --seconds "$SECONDS_PER_TARGET" --workers "$(nproc)"
       - name: Summarize the findings
         # Replays each saved input and writes the panic message and the input (hex dump and escaped
         # text) to the job summary, so no artifact needs downloading to see what broke.
@@ -78,13 +78,7 @@ jobs:
         # cargo fuzz cmin replaces the corpus only once it has finished, so a cut-off keeps it.
         timeout-minutes: 10
         continue-on-error: true
-        working-directory: fuzz
-        # The unit timeout is the target's own, as in `fuzz/run.sh`.
-        run: |
-          read -r _ unit_timeout <<< "$(python3 seed_corpus.py --settings ${{ matrix.target }})"
-          cargo fuzz cmin --sanitizer none --debug-assertions \
-            --target "$(rustc -vV | sed -n 's/^host: //p')" ${{ matrix.target }} \
-            corpus/${{ matrix.target }} -- -timeout="$unit_timeout" -rss_limit_mb=4096
+        run: python3 tools/fuzz/fuzz.py cmin ${{ matrix.target }}
       - name: Save the corpus
         if: always()
         # An artifact, not a cache entry: see .github/actions/fuzz-corpus. Two weeks cover missed nights.
@@ -111,10 +105,10 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: {persist-credentials: false}
-      # Every module under stdlib/ that tools/fuzz/targets.json does not skip, in groups.
-      - name: Read stdlib/ and tools/fuzz/targets.json
+      # Every module under stdlib/ that fuzz/stdlib/targets.json does not skip, in groups.
+      - name: Read stdlib/ and fuzz/stdlib/targets.json
         id: list
-        run: echo "matrix=$(python3 tools/fuzz/stdlib_fuzz.py --matrix)" >> "$GITHUB_OUTPUT"
+        run: echo "matrix=$(python3 tools/fuzz/fuzz.py matrix stdlib)" >> "$GITHUB_OUTPUT"
   stdlib:
     needs: stdlib-targets
     name: fuzz stdlib group ${{ matrix.name }}

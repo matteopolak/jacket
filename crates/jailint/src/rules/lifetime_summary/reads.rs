@@ -3,7 +3,7 @@ mod protocol;
 pub(in crate::rules) use protocol::address_query;
 pub(super) use protocol::solve as solve_queries;
 
-use super::{Event, HashMap, HashSet, Path, ProcId, Procs, Resolver, Root, Summary};
+use super::{BlockEffects, Event, HashMap, HashSet, Path, ProcId, Procs, Resolver, Root, Summary};
 pub(super) mod foreground;
 
 impl Resolver<'_> {
@@ -56,10 +56,11 @@ impl Resolver<'_> {
         }
 
         let candidates: HashSet<_> = effects.iter().flatten().map(|(e, _)| e.clone()).collect();
+        let located = BlockEffects::new(&effects);
 
         candidates
             .into_iter()
-            .filter(|e| !guaranteed || super::guaranteed(self.body, &effects, e).is_some())
+            .filter(|e| !guaranteed || super::guaranteed(self.body, &located, e).is_some())
             .map(|e| e.target)
             .collect()
     }

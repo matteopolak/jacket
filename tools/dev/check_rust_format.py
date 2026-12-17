@@ -29,6 +29,18 @@ def uncovered_packages(root: Path) -> list[str]:
     return sorted(path.relative_to(root).as_posix() for path in authored - covered)
 
 
+def rust_sources(root: Path) -> list[str]:
+    """Every tracked Rust source of the workspace crates. `cargo fmt --all` reaches a file only through a `mod`
+    item it can read, so a module a macro declares (`rules! { name, ... }`) is formatted by naming it.
+
+    >>> rust_sources(Path(__file__).resolve().parents[2])[0].startswith("crates/")
+    True
+    """
+    listing = subprocess.run(["git", "-c", "core.quotepath=off", "ls-files", "--", "crates/**/*.rs"], cwd=root,
+                             check=True, capture_output=True, text=True).stdout
+    return sorted(listing.splitlines())
+
+
 def main() -> int:
     root = Path(__file__).resolve().parents[2]
     try:
@@ -41,7 +53,8 @@ def main() -> int:
                   file=sys.stderr)
             return 1
 
-        commands = [["cargo", "fmt", "--all", "--", "--check"]]
+        commands = [["cargo", "fmt", "--all", "--", "--check"],
+                    ["rustfmt", "--edition", "2024", "--check", *rust_sources(root)]]
         commands.extend(["cargo", "fmt", "--manifest-path", manifest, "--", "--check"]
                         for manifest in standalone_manifests(root))
         # rustfmt does not add blank lines inside blocks or between items; tools/rust-spacing does.

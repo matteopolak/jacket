@@ -91,13 +91,61 @@ impl Builder {
     /// Starts a function whose entry block is empty and whose parameters are the first `sig.params.len()` values.
     pub fn new(name: String, sig: Sig) -> Self {
         let vals = sig.params.clone();
+
+        Self::from_parts(
+            name,
+            sig,
+            vals,
+            vec![Block::new(Vec::new(), Term::Unreachable)],
+            Vec::new(),
+            crate::fxhash::HashMap::default(),
+            Vec::new(),
+        )
+    }
+
+    /// A builder for a new function that reuses the lists of `old`, which is finished with: the
+    /// small constant expressions the compiler checks by the thousand then ask the allocator
+    /// for nothing. The function starts as empty as one from [`Builder::new`].
+    pub fn recycled(old: Builder, name: String, sig: Sig) -> Self {
+        let Func {
+            mut vals,
+            mut blocks,
+            mut slots,
+            ..
+        } = old.func;
+        let mut object_bytes = old.object_bytes;
+        let mut param_copies = old.param_copies;
+
+        vals.clear();
+        vals.extend_from_slice(&sig.params);
+        slots.clear();
+        object_bytes.clear();
+        param_copies.clear();
+        blocks.truncate(1);
+
+        let mut insts = blocks.pop().map(|b| b.insts).unwrap_or_default();
+
+        insts.clear();
+        blocks.push(Block::new(insts, Term::Unreachable));
+        Self::from_parts(name, sig, vals, blocks, slots, object_bytes, param_copies)
+    }
+
+    fn from_parts(
+        name: String,
+        sig: Sig,
+        vals: Vec<Ty>,
+        blocks: Vec<Block>,
+        slots: Vec<Slot>,
+        object_bytes: crate::fxhash::HashMap<Val, u64>,
+        param_copies: Vec<ParamCopy>,
+    ) -> Self {
         let func = Func {
             name,
             origin: FuncOrigin::Procedure,
             sig,
             linkage: Linkage::Internal,
-            slots: Vec::new(),
-            blocks: vec![Block::new(Vec::new(), Term::Unreachable)],
+            slots,
+            blocks,
             vals,
             source_file: 0,
             trace: None,
@@ -116,8 +164,8 @@ impl Builder {
             func,
             current: BlockId(0),
             last_loc: None,
-            object_bytes: crate::fxhash::HashMap::default(),
-            param_copies: Vec::new(),
+            object_bytes,
+            param_copies,
             consts: [(Ty::I8, 0, Val(0)); BLOCK_CONSTS],
             const_len: 0,
             const_block: BlockId(0),

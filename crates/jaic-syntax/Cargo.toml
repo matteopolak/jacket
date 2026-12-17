@@ -11,6 +11,7 @@ description = "Jai compiler front end: source files, diagnostics, lexer, parser 
 pulldown-cmark.workspace = true
 similar = { version = "2.7", default-features = false }
 jacket-config = { path = "../jacket-config" }
+structeq = { path = "../structeq" }
 
 [lints]
 workspace = true

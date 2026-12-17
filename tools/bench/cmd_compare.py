@@ -424,7 +424,7 @@ class Comparison:
                   'entry': entry, 'plan': {'import_dirs': list(workload.plans[job.mode].import_dirs)}}
         if isinstance(workload.source, Generated):
             g = workload.source
-            source['generator'] = {'script': 'tools/benchgen.py', 'lines': g.lines, 'seed': g.seed, 'files': g.files}
+            source['generator'] = {'script': 'tools/bench/benchgen.py', 'lines': g.lines, 'seed': g.seed, 'files': g.files}
         warm_file_cache(*(c.path for c in self.compilers.values()))
         names = list(self.compilers)
         seen = {n: self.observe(job, n, workdir) for n in names}

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Measure the shape of real Jai code: procedure and struct sizes, control-flow mix, polymorphism, ...
 
-    python3 tools/jaistats.py [DIR ...] [--out tools/corpus-shape.json] [--max-file-lines 20000]
+    python3 tools/bench/jaistats.py [DIR ...] [--out tools/bench/corpus-shape.json] [--max-file-lines 20000]
 
 Scans every `.jai` file under the given directories (default `corpus/upstream`) with a lightweight
 lexer (no parsing), and writes the distributions that `tools/bench/main.py` samples from. Comments and

@@ -139,8 +139,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: {persist-credentials: false}
-      # Every skip and deny in the stdlib fuzz targets has a reason and names something that exists.
-      - name: Stdlib fuzz targets
+      # Every skip and deny in the stdlib fuzz targets has a reason, and every crate is fuzzed or exempt with one.
+      - name: Fuzz targets and coverage list
         run: PYTHONPATH=tools python3 tools/fuzz/check_targets.py
       # ruff's default rules over the Python tooling (ruff.toml; the version is pinned in .github/pins.json).
       - name: Python lint
@@ -187,7 +187,7 @@ jobs:
       - name: Validate fuzz dependency ages
         run: python3 tools/ci/check_dependency_age.py --lockfile fuzz/Cargo.lock
       - name: Replay fuzz/regressions through the harnesses
-        run: cargo test --locked --manifest-path fuzz/harness/Cargo.toml
+        run: python3 tools/fuzz/fuzz.py replay --kind compiler
   fuzz-summary-acceptance:
     if: github.event_name == 'workflow_dispatch' && inputs.fuzz_summary
     name: synthetic panic summary acceptance
@@ -1096,7 +1096,7 @@ jobs:
         # Every case under fuzz/regressions/stdlib, interpreted, so a fixed bug stays fixed
         # (docs/maintainers/tools/stdlib-fuzzing.md; the nightly fuzzing is fuzz.yml).
         if: ${{ always() && !cancelled() && matrix.shard == 'suites' && matrix.platform == 'linux-x64' }}
-        run: PYTHONPATH=tools python3 tools/fuzz/stdlib_fuzz.py --replay --jaic target/release/jaic --no-sandbox
+        run: python3 tools/fuzz/fuzz.py replay --kind stdlib --jaic target/release/jaic --no-sandbox
       - name: Keep the seconds each stdlib test took
         # The input of tools/ci/test_times.py, which `record-test-times` turns into the table for `time:K/N` partitions.
         if: ${{ always() && !cancelled() && matrix.jacket_test }}

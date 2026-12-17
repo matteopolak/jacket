@@ -2,7 +2,7 @@
 
 `jacket.toml` names `entries` programs. All but the last are build metaprograms that run a compiler
 message loop and add generated code (`add_build_string`), as code generation plugins do; the last is a
-plain host entry. Each program is a tools/benchgen.py program split over `files` parts in its own folder.
+plain host entry. Each program is a tools/bench/benchgen.py program split over `files` parts in its own folder.
 `tests/` holds `tests` small test programs, which `jacket test` builds as entries of their own.
 
 The document an editor opens first is the middle part of the first program, with one type error

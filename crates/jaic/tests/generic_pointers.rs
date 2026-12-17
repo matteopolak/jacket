@@ -1,5 +1,5 @@
 //! Reductions of default generic pointee identity and constraint binding.
-use test_support::bootstrap::compile;
+use test_support::compiler::bootstrap::compile;
 
 #[test]
 fn implicit_default_pointees_bind_the_same_constraint_as_explicit_instances() {

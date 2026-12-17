@@ -10,12 +10,13 @@
 //! the same at the bottom of a signed type (`s8 < -128`). Only the low end is checked: the
 //! width of aliases like `c_ulong` differs between platforms, so a comparison with the top of
 //! a type may matter on another one.
-use super::{int_literal, op_text, replacing};
-use crate::Finding;
-use crate::syntax::Cx;
 use jaic::ast::walk::walk;
 use jaic::ast::{BinOp, ExprKind as E};
 use jaic::types::TypeKind;
+
+use super::{int_literal, op_text, replacing};
+use crate::Finding;
+use crate::syntax::Cx;
 
 /// The rule's name, group and one-line summary, and its check.
 pub(crate) const INFO: super::RuleInfo = super::RuleInfo {

@@ -655,6 +655,11 @@ Each `#no_abc`, `#no_aoc` and `#asm` needs a comment on its own line or the line
 ### unclosed_resource
 A local that an `@Opens` call acquired something for, and that nothing closes.
 
+### unconditional_recursion
+A named procedure whose body reaches a call to itself on every path, so it never returns. The usual cause is a rename: `free :: (pool: *Pool)` ending in `free(pool)` calls itself, where `free(cast(*void) pool)` calls the library's `free`. Which procedure a call reaches is decided by overload resolution, so a call that picks another overload is not recursion.
+
+Reported when the first statement that can matter calls the procedure in a place that always runs: nothing before it returns, and for an `if` both branches do. A call under `&&`, `||`, an `ifx` branch, a loop body or a `switch` case is not counted. Polymorphic procedures and macros are not checked.
+
 ### uninit_read
 The first mention after the declaration, in the same block, decides. A write anywhere (even inside an `if`) ends the check, so only straight-line reads are reported.
 

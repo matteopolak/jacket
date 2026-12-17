@@ -14,12 +14,13 @@
 //! Fires on a local `name: T;` of a struct type with no value, directly followed by one or
 //! more plain assignments to distinct fields of `name` (`name.field = value;`) whose values do
 //! not mention `name`. The editor offers the literal when no comment sits among the statements.
-use super::{statement_lists, statement_range, suggesting};
-use crate::syntax::Cx;
-use crate::{Edit, Finding};
 use jaic::ast::{AssignOp, DeclKind, ExprKind as E, Stmt, StmtKind as S};
 use jaic::sema::scope::EntityKind;
 use jaic::types::TypeKind;
+
+use super::{statement_lists, statement_range, suggesting};
+use crate::syntax::Cx;
+use crate::{Edit, Finding};
 
 /// The rule's name, group and one-line summary, and its check.
 pub(crate) const INFO: super::RuleInfo = super::RuleInfo {

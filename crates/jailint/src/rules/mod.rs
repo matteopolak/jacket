@@ -14,6 +14,7 @@ use crate::{Edit, Finding, Fix, Level};
 mod effects;
 mod frees;
 mod lifetime_cfg;
+pub(crate) use lifetime_cfg::allocations as lifetime_allocations;
 mod lifetime_help;
 mod lifetime_movement;
 mod lifetime_places;
@@ -267,6 +268,7 @@ rules! {
     too_many_arguments,
     unchecked_directive,
     unclosed_resource,
+    unconditional_recursion,
     uninit_read,
     union_read,
     unnecessary_force_cast,

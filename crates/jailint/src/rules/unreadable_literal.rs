@@ -19,11 +19,12 @@
 //! A literal with any `_` is taken as grouped the way its author wanted. Octal literals, floats
 //! with an exponent, literals in macros and generated files are skipped. The fix adds the
 //! separators and is machine-applicable.
+use jaic::lexer::Tok;
+use jaic::source::Span;
+
 use super::replacing;
 use crate::Finding;
 use crate::syntax::Cx;
-use jaic::lexer::Tok;
-use jaic::source::Span;
 
 /// The rule's name, group and one-line summary, and its check.
 pub(crate) const INFO: super::RuleInfo = super::RuleInfo {

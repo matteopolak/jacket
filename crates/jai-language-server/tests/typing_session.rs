@@ -1,8 +1,13 @@
-//! A fixed-seed slice of the typing-session checker (see docs/maintainers/tools/lsp-fuzzing.md). The example
+//! A fixed-seed slice of the typing-session checker (see docs/maintainers/tools/lsp-testing.md). The example
 //! `typing_fuzz` runs the same checker over many more files and seeds.
 use crate::typing_files;
 #[path = "../examples/support/typing_session.rs"]
-mod checker;
+#[allow(
+    dead_code,
+    unused_imports,
+    reason = "the checker serves other includers too"
+)]
+pub(crate) mod checker;
 
 use std::path::{Path, PathBuf};
 

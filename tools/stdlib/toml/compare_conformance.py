@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Run the same pinned cases against independent Rust/Python and a permitted Jai black box.
+"""Run the same pinned cases against independent Rust/Python and the community Jai parser.
 
-The community adapter is deliberately labelled a read/write interoperability pipeline. Its
-public API lacks documented tagged-value access; no implementation source is inspected.
+The community adapter is a read/write interoperability pipeline: the library's public API
+has no documented tagged-value access, so it is checked through its own output.
 """
 from __future__ import annotations
 import argparse

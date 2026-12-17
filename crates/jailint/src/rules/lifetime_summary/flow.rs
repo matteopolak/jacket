@@ -90,9 +90,36 @@ pub(super) fn returning_blocks(
     Live(forward)
 }
 
+/// The effects of each block of a body, with the blocks each effect occurs in.
+pub(super) struct BlockEffects<'a> {
+    blocks: &'a [Vec<(Effect, Vec<super::Site>)>],
+    occurs: HashMap<&'a Effect, Vec<usize>>,
+}
+
+impl<'a> BlockEffects<'a> {
+    pub(super) fn new(blocks: &'a [Vec<(Effect, Vec<super::Site>)>]) -> Self {
+        let mut occurs = HashMap::<&Effect, Vec<usize>>::default();
+
+        for (i, block) in blocks.iter().enumerate() {
+            for (effect, _) in block {
+                let at = occurs.entry(effect).or_default();
+
+                if at.last() != Some(&i) {
+                    at.push(i);
+                }
+            }
+        }
+
+        Self {
+            blocks,
+            occurs,
+        }
+    }
+}
+
 pub(super) fn guaranteed(
     body: &LifetimeBody,
-    effects: &[Vec<(Effect, Vec<super::Site>)>],
+    effects: &BlockEffects<'_>,
     target: &Effect,
 ) -> Option<Vec<super::Site>> {
     guaranteed_except(body, effects, target, &HashSet::default())
@@ -100,17 +127,28 @@ pub(super) fn guaranteed(
 
 pub(super) fn guaranteed_except(
     body: &LifetimeBody,
-    effects: &[Vec<(Effect, Vec<super::Site>)>],
+    effects: &BlockEffects<'_>,
     target: &Effect,
     skipped: &HashSet<(usize, usize)>,
 ) -> Option<Vec<super::Site>> {
+    let mut hit = vec![false; body.blocks.len()];
+
+    for &block in effects.occurs.get(target).into_iter().flatten() {
+        hit[block] = true;
+    }
+
     let mut states = vec![0u8; body.blocks.len()];
 
     states[0] = 1;
     let mut queue = std::collections::VecDeque::from([0]);
 
     while let Some(i) = queue.pop_front() {
-        let state = if effects[i].iter().any(|(e, _)| e == target) {
+        // A return reached on a path without the effect settles the answer.
+        if body.blocks[i].normal_return && states[i] & 1 != 0 && !hit[i] {
+            return None;
+        }
+
+        let state = if hit[i] {
             2
         } else {
             states[i]
@@ -136,7 +174,7 @@ pub(super) fn guaranteed_except(
         if b.normal_return && states[i] != 0 {
             returns += 1;
 
-            if states[i] & 1 != 0 && !effects[i].iter().any(|(e, _)| e == target) {
+            if states[i] & 1 != 0 && !hit[i] {
                 return None;
             }
         }
@@ -146,17 +184,31 @@ pub(super) fn guaranteed_except(
         return None;
     }
 
-    let mut incoming = vec![Vec::new(); body.blocks.len()];
+    // The edges from reached blocks into each block, in one buffer: those into `b` are
+    // `edges[start[b]..start[b + 1]]`.
+    let mut start = vec![0usize; body.blocks.len() + 1];
+    let kept = |i: usize, next: usize| states[i] != 0 && !skipped.contains(&(i, next));
 
-    for (i, block) in body
-        .blocks
-        .iter()
-        .enumerate()
-        .filter(|(i, _)| states[*i] != 0)
-    {
+    for (i, block) in body.blocks.iter().enumerate() {
         for &next in &block.successors {
-            if !skipped.contains(&(i, next)) {
-                incoming[next].push(i);
+            if kept(i, next) {
+                start[next + 1] += 1;
+            }
+        }
+    }
+
+    for b in 0..body.blocks.len() {
+        start[b + 1] += start[b];
+    }
+
+    let mut edges = vec![0usize; start[body.blocks.len()]];
+    let mut fill = start.clone();
+
+    for (i, block) in body.blocks.iter().enumerate() {
+        for &next in &block.successors {
+            if kept(i, next) {
+                edges[fill[next]] = i;
+                fill[next] += 1;
             }
         }
     }
@@ -176,10 +228,12 @@ pub(super) fn guaranteed_except(
             continue;
         }
 
-        if let Some((_, witness)) = effects[i].iter().rev().find(|(e, _)| e == target) {
+        if hit[i]
+            && let Some((_, witness)) = effects.blocks[i].iter().rev().find(|(e, _)| e == target)
+        {
             witnesses.push(witness.clone());
         } else {
-            queue.extend(&incoming[i]);
+            queue.extend(&edges[start[i]..start[i + 1]]);
         }
     }
 

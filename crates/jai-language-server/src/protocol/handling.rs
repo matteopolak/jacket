@@ -120,6 +120,11 @@ impl JsonSession {
         self.session.set_trusted(trusted);
     }
 
+    /// `Session::record_compile_log`.
+    pub fn record_compile_log(&mut self, on: bool) {
+        self.session.record_compile_log(on);
+    }
+
     /// (compiles so far, compiles alive); see `Session::compile_counts`.
     pub fn compile_counts(&self) -> (usize, usize) {
         self.session.compile_counts()

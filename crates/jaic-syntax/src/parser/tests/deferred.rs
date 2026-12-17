@@ -588,3 +588,23 @@ fn an_inactive_platform_branch_costs_the_tokens_of_its_braces_not_of_its_text() 
         );
     }
 }
+
+#[test]
+fn a_range_of_declarations_is_read_as_each_of_them() {
+    let text: Arc<str> =
+        "a :: 1;\nf :: (x: s64) -> s64 { return x; }\n\n// note\nb: s64 = 2;\n".into();
+    let stmts = crate::parser::parse_stmts_range(FileId(1), &text, 0..text.len()).unwrap();
+    let names: Vec<_> = stmts
+        .iter()
+        .map(|stmt| match &stmt.kind {
+            StmtKind::Decl(decl) => decl.names[0].name.as_str().to_owned(),
+            _ => String::from("?"),
+        })
+        .collect();
+
+    assert_eq!(names, ["a", "f", "b"]);
+
+    let half: Arc<str> = "a :: 1;\nf :: (x: s64) -> s64 { return".into();
+
+    assert!(crate::parser::parse_stmts_range(FileId(1), &half, 0..half.len()).is_err());
+}

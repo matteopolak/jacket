@@ -1,5 +1,5 @@
 name: fuzzing (weekly)
-# Weekly and by hand, beside the nightly runs in fuzz.yml (docs/maintainers/tools/testing.md#fuzzing):
+# Weekly and by hand, beside the nightly runs in fuzz.yml (docs/maintainers/tools/fuzzing.md):
 # - the targets that run Jai code, under AddressSanitizer, since the interpreter dereferences
 #   program addresses and calls native code;
 # - a coverage report of each target's corpus, so code no target reaches is visible.
@@ -36,7 +36,7 @@ jobs:
         with: {persist-credentials: false}
       - name: Read fuzz/targets.json
         id: list
-        run: echo "matrix=$(python3 fuzz/seed_corpus.py --matrix)" >> "$GITHUB_OUTPUT"
+        run: echo "matrix=$(python3 tools/fuzz/fuzz.py matrix compiler)" >> "$GITHUB_OUTPUT"
   asan:
     name: fuzz ${{ matrix.target }} (AddressSanitizer)
     runs-on: ubuntu-24.04
@@ -60,12 +60,12 @@ jobs:
           name: fuzz-corpus-${{ matrix.target }}
           path: fuzz/corpus/${{ matrix.target }}
       - name: Add seeds from the repository
-        run: python3 fuzz/seed_corpus.py ${{ matrix.target }}
+        run: python3 tools/fuzz/fuzz.py seed ${{ matrix.target }}
       - name: Fuzz under AddressSanitizer
         timeout-minutes: 45
         env:
           FUZZ_SANITIZER: address
-        run: fuzz/run.sh ${{ matrix.target }} "${{ inputs.seconds || '1800' }}" "$(nproc)"
+        run: python3 tools/fuzz/fuzz.py run ${{ matrix.target }} --seconds "${{ inputs.seconds || '1800' }}" --workers "$(nproc)"
       - name: Summarize the findings
         # A panic replays without the sanitizer; an ASan report is in the uploaded fuzz log.
         if: ${{ failure() }}
@@ -104,24 +104,19 @@ jobs:
           name: fuzz-corpus-${{ matrix.target }}
           path: fuzz/corpus/${{ matrix.target }}
       - name: Add seeds from the repository
-        run: python3 fuzz/seed_corpus.py ${{ matrix.target }}
+        run: python3 tools/fuzz/fuzz.py seed ${{ matrix.target }}
       - name: Fuzz a corpus when the cache held none
         # The nightly corpora expire after two weeks, and a target with no repository seeds then has
         # nothing to replay.
         timeout-minutes: 15
         run: |
           if [ -z "$(ls -A fuzz/corpus/${{ matrix.target }} 2>/dev/null)" ]; then
-            fuzz/run.sh ${{ matrix.target }} 300 "$(nproc)"
+            python3 tools/fuzz/fuzz.py run ${{ matrix.target }} --seconds 300 --workers "$(nproc)"
           fi
       - name: Replay the corpus with coverage
-        # Slow targets replay a sample, as the nightly run does (fuzz/seed_corpus.py trim_corpus).
+        # Slow targets replay a sample, as the nightly run does (tools/fuzz/seed_corpus.py trim_corpus).
         timeout-minutes: 40
-        working-directory: fuzz
-        run: |
-          python3 seed_corpus.py --trim ${{ matrix.target }}
-          read -r _ unit_timeout <<< "$(python3 seed_corpus.py --settings ${{ matrix.target }})"
-          cargo fuzz coverage --sanitizer none --target "$(rustc -vV | sed -n 's/^host: //p')" \
-            ${{ matrix.target }} corpus/${{ matrix.target }} -- -timeout="$unit_timeout" -rss_limit_mb=4096
+        run: python3 tools/fuzz/fuzz.py coverage ${{ matrix.target }}
       - name: Summarize the coverage
         run: python3 tools/fuzz/coverage_summary.py ${{ matrix.target }} --report "fuzz/coverage/${{ matrix.target }}/report"
       - name: Upload the report

@@ -32,23 +32,14 @@ from toolkit.cli import add_jaic_argument
 from toolkit.download import pinned_archive
 from toolkit.repo import stdlib_env
 from toolkit.sandboxed import run_sandboxed
+from toolkit.test_data import source
 
 HERE = Path(__file__).resolve().parent
 FAILURE_LIST = HERE / "failure_list.txt"
 
-PROTOBUF = "37.0"
-SOURCES = {
-    "protobuf": (
-        f"https://github.com/protocolbuffers/protobuf/releases/download/v{PROTOBUF}/protobuf-{PROTOBUF}.tar.gz",
-        "d754516f16e6b7ebe8a7bb7584e58660732cfff9e26a06d559153d72ed52467d", f"protobuf-{PROTOBUF}"),
-    # The versions protobuf's cmake/dependencies.cmake names for its CMake build.
-    "abseil": (
-        "https://github.com/abseil/abseil-cpp/releases/download/20250814.1/abseil-cpp-20250814.1.tar.gz",
-        "1692f77d1739bacf3f94337188b78583cf09bab7e420d2dc6c5605a4f86785a1", "abseil-cpp-20250814.1"),
-    "jsoncpp": (
-        "https://github.com/open-source-parsers/jsoncpp/archive/refs/tags/1.9.6.tar.gz",
-        "f93b6dd7ce796b13d02c108bc9f79812245a82e577581c4c9aabe57075c90ea2", "jsoncpp-1.9.6"),
-}
+# The pins are in tools/test-data.toml: name here, `root` there is the folder inside the archive.
+SOURCES = {"protobuf": "protobuf-conformance", "abseil": "abseil-cpp", "jsoncpp": "jsoncpp"}
+PROTOBUF = source("protobuf-conformance").get("version")
 
 SUMMARY = re.compile(
     r"CONFORMANCE (?:SUITE )?(PASSED|FAILED): (\d+) successes, (\d+) skipped, (\d+) expected failures, "
@@ -58,10 +49,12 @@ SUMMARY = re.compile(
 def fetch_sources(cache: Path) -> dict[str, Path]:
     """The pinned sources, unpacked under `cache` (nothing in them is run here)."""
     folders = {}
-    for name, (url, digest, root) in SOURCES.items():
+    for name, entry in SOURCES.items():
+        pin = source(entry)
+        root = pin.get("root")
         folder = cache / root
         if not folder.is_dir():
-            pinned_archive(url, digest, root, folder, cache=cache / f"{root}.tar.gz")
+            pinned_archive(pin.url, pin.sha256, root, folder, cache=cache / f"{root}.tar.gz")
         folders[name] = folder
     return folders
 

@@ -18,6 +18,8 @@ members = [
     "crates/jaic-cli-args",
     "crates/argdef",
     "crates/argdef-derive",
+    "crates/structeq",
+    "crates/structeq-derive",
     "crates/jailint",
     "crates/jacket-config",
     "crates/jacket-output",

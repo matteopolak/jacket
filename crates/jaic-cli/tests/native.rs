@@ -6,6 +6,7 @@ use std::process::Command;
 
 use jaic_toolchain::quiet_crash;
 use test_support::TempDir;
+use test_support::repo::root as repo_root;
 
 mod abi_layout;
 #[path = "native/c_abi.rs"]
@@ -49,10 +50,6 @@ fn jaic() -> Command {
     }
 
     command
-}
-
-fn repo_root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
 
 /// The LLVM IR a build wrote to `path`, with the IR of the other codegen units appended. A build

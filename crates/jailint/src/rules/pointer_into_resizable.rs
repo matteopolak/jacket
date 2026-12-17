@@ -8,5 +8,10 @@ pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
 };
 
 pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
-    out.extend(super::lifetime_cfg::findings(cx).pointer_into_resizable.iter().cloned());
+    out.extend(
+        super::lifetime_cfg::findings(cx)
+            .pointer_into_resizable
+            .iter()
+            .cloned(),
+    );
 }

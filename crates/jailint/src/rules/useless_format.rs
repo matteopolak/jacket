@@ -8,6 +8,10 @@
 //! editor offers `s` for a `tprint` and `copy_string(s)` for a `sprint`. They are suggestions
 //! rather than fixes because a `tprint` result lives in temporary storage and a `sprint`
 //! result is owned by the caller, so replacing either changes who may free what.
+use jaic::ast::ExprKind as E;
+use jaic::ast::walk::walk;
+use jaic::types::TypeId;
+
 use super::{
     calls_noted,
     effects::{self, Effect},
@@ -16,9 +20,6 @@ use super::{
 use crate::Edit;
 use crate::Finding;
 use crate::syntax::{Cx, is_atom};
-use jaic::ast::ExprKind as E;
-use jaic::ast::walk::walk;
-use jaic::types::TypeId;
 
 /// The rule's name, group and one-line summary, and its check.
 pub(crate) const INFO: super::RuleInfo = super::RuleInfo {

@@ -26,3 +26,8 @@ fn run_seeds(target: &str, run: fn(&[u8])) {
 fn program_memory() {
     run_seeds("program_memory", jai_fuzz_harness::program_memory);
 }
+
+#[test]
+fn dap() {
+    run_seeds("dap", jai_fuzz_harness::dap);
+}

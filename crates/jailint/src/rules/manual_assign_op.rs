@@ -9,11 +9,12 @@
 //! compound form converts nothing differently). For `+`, `*`, `&`, `|` and `^` on integers,
 //! `a = b OP a` is reported too, when `b` has no side effects (`a = f() + a` reads `a` after
 //! `f` ran, `a += f()` before). The fix is machine-applicable.
+use jaic::ast::walk::walk;
+use jaic::ast::{AssignOp, BinOp, ExprKind as E, StmtKind as S};
+
 use super::{op_text, pure, replacing};
 use crate::Finding;
 use crate::syntax::Cx;
-use jaic::ast::walk::walk;
-use jaic::ast::{AssignOp, BinOp, ExprKind as E, StmtKind as S};
 
 /// The rule's name, group and one-line summary, and its check.
 pub(crate) const INFO: super::RuleInfo = super::RuleInfo {

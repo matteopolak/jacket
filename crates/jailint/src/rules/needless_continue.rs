@@ -15,10 +15,11 @@
 //! end of the `if`/`else` branches that close it. The fix removes the statement when other
 //! statements share its block; a `continue` that is its block's only statement (`if c continue;`
 //! last in the loop) leaves an `if` with no effect, so it is reported without a fix.
+use jaic::ast::{Stmt, StmtKind as S};
+
 use super::{finding, replacing};
 use crate::Finding;
 use crate::syntax::Cx;
-use jaic::ast::{Stmt, StmtKind as S};
 
 /// The rule's name, group and one-line summary, and its check.
 pub(crate) const INFO: super::RuleInfo = super::RuleInfo {

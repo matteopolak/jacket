@@ -110,7 +110,7 @@ The lint pass runs again on the settled compile, reusing the findings of the sta
 cargo run --release -p jai-language-server --example edit_bench -- examples/game2d examples/game2d/game/main.jai 97
 ```
 
-Test: `replay::body_edits_replace_the_body_in_the_kept_compile` compares every answer of a whole round (diagnostics, lints, hover, definition, references, completion, signature help, semantic tokens, inlay hints, code actions) with a fresh session after each edit, and asserts no program was compiled for the body edits ([language server edit replay](../tools/lsp-replay.md)).
+Test: `replay::body_edits_replace_the_body_in_the_kept_compile` compares every answer of a whole round (diagnostics, lints, hover, definition, references, completion, signature help, semantic tokens, inlay hints, code actions) with a fresh session after each edit, and asserts no program was compiled for the body edits ([language server edit replay](../tools/lsp-testing.md)).
 
 ## Lifetime sidecar
 
@@ -138,4 +138,4 @@ A use of a constant written `X :: Y;` records what `X` stands for in `IdeRef::wh
 - Prefer a lookup here over a map in a feature; the second copy forgets the sketch mark.
 - For cursor positions use `refs_at` / `member_use_at` in `facts.rs`, which match by offset instead of exact span.
 
-Tests: `crates/jaic/tests/ide_span_index.rs`. `ide::verify` renders the facts and the hover and definition answers as a sorted digest, for comparing two analyses of one text ([edit replay](../tools/lsp-replay.md)).
+Tests: `crates/jaic/tests/ide_span_index.rs`. `ide::verify` renders the facts and the hover and definition answers as a sorted digest, for comparing two analyses of one text ([edit replay](../tools/lsp-testing.md#language-server-edit-replay)).

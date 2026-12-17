@@ -570,8 +570,15 @@ impl FnCtx {
     }
 
     pub fn new(name: String, sig: ir::Sig, file: FileId) -> Self {
-        let mut b = Builder::new(name, sig);
+        Self::around(Builder::new(name, sig), file)
+    }
 
+    /// A context for a new function that reuses the lists of `spare`, which is finished with.
+    pub fn recycled(spare: FnCtx, name: String, sig: ir::Sig, file: FileId) -> Self {
+        Self::around(Builder::recycled(spare.b, name, sig), file)
+    }
+
+    fn around(mut b: Builder, file: FileId) -> Self {
         // The file its lines are in, for debug info and coverage.
         b.func.source_file = file.0;
         Self {

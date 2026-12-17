@@ -7,10 +7,11 @@
 //! (names, member paths, indexing; no calls), spelled the same, of the same type. Between
 //! two types the pair is a conversion demo or round trip (`u = handle; handle = u;`), not a
 //! swap.
+use jaic::ast::{AssignOp, Expr, Stmt, StmtKind as S};
+
 use super::{finding, same_pure, statement_lists, statement_range, suggesting};
 use crate::syntax::Cx;
 use crate::{Edit, Finding};
-use jaic::ast::{AssignOp, Expr, Stmt, StmtKind as S};
 
 /// The rule's name, group and one-line summary, and its check.
 pub(crate) const INFO: super::RuleInfo = super::RuleInfo {

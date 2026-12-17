@@ -2,7 +2,7 @@
 
 use super::{
     Clock, Diagnostic, DiagnosticCode, DocumentUri, Error, FileId, Hover, Location, Position,
-    SemanticToken, Session, here_strings, identifier_starts, pos_of,
+    Range, SemanticToken, Session, here_strings, identifier_starts, pos_of,
 };
 
 /// A request made to a session, kept so that a failing run can be replayed with the same
@@ -15,6 +15,8 @@ pub(crate) enum Query {
     Definition(DocumentUri, Position),
     Completion(DocumentUri, Position),
     SignatureHelp(DocumentUri, Position),
+    Symbols(DocumentUri),
+    InlayHints(DocumentUri, Range),
 }
 
 impl Query {
@@ -27,6 +29,8 @@ impl Query {
             Self::Definition(u, p) => drop(session.definition(u, *p)),
             Self::Completion(u, p) => drop(session.completion(u, *p)),
             Self::SignatureHelp(u, p) => drop(session.signature_help(u, *p)),
+            Self::Symbols(u) => drop(session.document_symbols(u)),
+            Self::InlayHints(u, r) => drop(session.inlay_hints(u, *r)),
         }
     }
 }

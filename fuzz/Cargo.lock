@@ -376,6 +376,7 @@ dependencies = [
  "jai-language-server",
  "jai-wasm",
  "jaic",
+ "jaic-debug",
  "jaic-native",
  "toml",
 ]
@@ -456,6 +457,7 @@ dependencies = [
  "jacket-config",
  "pulldown-cmark",
  "similar",
+ "structeq",
 ]
 
 [[package]]
@@ -746,6 +748,22 @@ name = "strsim"
 version = "0.11.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7da8b5736845d9f2fcb837ea5d9e2628564b3b043a70948a3f0b778838c5fb4f"
+
+[[package]]
+name = "structeq"
+version = "0.46.1"
+dependencies = [
+ "structeq-derive",
+]
+
+[[package]]
+name = "structeq-derive"
+version = "0.46.1"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 3.0.9",
+]
 
 [[package]]
 name = "syn"

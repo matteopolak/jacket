@@ -303,3 +303,53 @@ repo = "libjpeg-turbo/libjpeg-turbo"
 commit = "0103036f949f30c4f794e2032a03eb183b007092"
 follow = false
 license = "BSD-3-Clause AND IJG"
+
+# The sources of the protobuf conformance runner (tools/conformance/protobuf/run.py), built in the sandbox. The
+# abseil and jsoncpp versions are the ones protobuf's cmake/dependencies.cmake names for its CMake build.
+[protobuf-conformance]
+url = "https://github.com/protocolbuffers/protobuf/releases/download/v37.0/protobuf-37.0.tar.gz"
+sha256 = "d754516f16e6b7ebe8a7bb7584e58660732cfff9e26a06d559153d72ed52467d"
+version = "37.0"
+root = "protobuf-37.0"
+follow = false
+license = "BSD-3-Clause"
+
+[abseil-cpp]
+url = "https://github.com/abseil/abseil-cpp/releases/download/20250814.1/abseil-cpp-20250814.1.tar.gz"
+sha256 = "1692f77d1739bacf3f94337188b78583cf09bab7e420d2dc6c5605a4f86785a1"
+version = "20250814.1"
+root = "abseil-cpp-20250814.1"
+follow = false
+license = "Apache-2.0"
+
+[jsoncpp]
+url = "https://github.com/open-source-parsers/jsoncpp/archive/refs/tags/1.9.6.tar.gz"
+sha256 = "f93b6dd7ce796b13d02c108bc9f79812245a82e577581c4c9aabe57075c90ea2"
+version = "1.9.6"
+root = "jsoncpp-1.9.6"
+follow = false
+license = "MIT"
+
+# The gRPC revision whose negative HTTP/2 peer tools/grpc/conformance/run-negative.py runs; the caller supplies the checkout.
+[grpc-negative-peer]
+repo = "grpc/grpc"
+commit = "f2f2334fb937ec78b3dc629ccc163b06913deb40"
+follow = false
+license = "Apache-2.0"
+
+# The Autobahn test suite's container image: the URL is the image manifest, the digest the manifest's own
+# (tools/conformance/websocket/autobahn.py downloads its layers and checks each against the manifest).
+[autobahn-testsuite]
+url = "https://registry-1.docker.io/v2/crossbario/autobahn-testsuite/manifests/sha256:519915fb568b04c9383f70a1c405ae3ff44ab9e35835b085239c258b6fac3074"
+sha256 = "519915fb568b04c9383f70a1c405ae3ff44ab9e35835b085239c258b6fac3074"
+version = "25.10.1"
+follow = false
+license = "Apache-2.0"
+
+# Compile-time regular expressions, built into the regex benchmark's C++ shim (benchmarks/compare/regex/native/build.py).
+[ctre]
+repo = "hanickadot/compile-time-regular-expressions"
+commit = "eb9577aae3515d14e6c5564f9aeb046d2e7c1124"
+tag = "v3.9.0"
+follow = false
+license = "Apache-2.0 WITH LLVM-exception"

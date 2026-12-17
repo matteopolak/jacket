@@ -1,13 +1,16 @@
 //! Directive flag sets of procedure and struct headers, and the check bits of blocks.
 use std::sync::Arc;
 
+use structeq::StructEq;
+
 use super::{Expr, Ident, LambdaKind};
 
 /// The on/off directives of a procedure header, as one set of bits.
 ///
 /// Read them through the `ProcFlags` accessors (`flags.c_call()`); the parser sets them with
 /// `ProcFlags::set(ProcBits::C_CALL)`. Adding a flag is one line in the `proc_bits!` list.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, StructEq, Default, PartialEq, Eq)]
+#[struct_eq(crate::parser::Compare)]
 pub struct ProcBits(u16);
 
 macro_rules! proc_bits {
@@ -52,7 +55,8 @@ proc_bits! {
 /// The runtime checks a `#no_abc` / `#no_aoc` directive turns off, as one set of bits.
 ///
 /// A block, a lowering state and a procedure's directives all carry one; `a.with(b)` merges two.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, StructEq, Default, PartialEq, Eq)]
+#[struct_eq(crate::parser::Compare)]
 pub struct CheckBits(u8);
 
 impl CheckBits {
@@ -100,7 +104,8 @@ impl CheckBits {
     }
 }
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, StructEq, Default)]
+#[struct_eq(crate::parser::Compare)]
 /// The directives of a procedure header: the on/off bits (read through the getters, such as
 /// `c_call()`) and the ones that carry a value.
 pub struct ProcFlags {
@@ -152,7 +157,8 @@ impl ProcFlags {
     }
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, StructEq, Default, PartialEq, Eq)]
+#[struct_eq(crate::parser::Compare)]
 /// A `#no_inline` or `#inline` directive on a procedure header.
 pub enum CallHintFlag {
     #[default]
@@ -166,7 +172,8 @@ pub enum CallHintFlag {
 ///
 /// The bit values are the ones `Code_Struct.flags` reports to metaprograms (bit 1 is `union`,
 /// bit 6 is a tagged union; both come from the literal, not from directives).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, StructEq, Default, PartialEq, Eq)]
+#[struct_eq(crate::parser::Compare)]
 pub struct StructBits(u8);
 
 impl StructBits {
@@ -200,7 +207,8 @@ impl StructBits {
     }
 }
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, StructEq, Default)]
+#[struct_eq(crate::parser::Compare)]
 /// The directives of a struct header: the flag bits (see [`StructBits`]) and `#align`.
 pub struct StructFlags {
     bits: StructBits,

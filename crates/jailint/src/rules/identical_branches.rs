@@ -8,13 +8,14 @@
 //! link of an `else if` chain (`else if f == .LAST { A } else { A }`) usually names its case
 //! before the default on purpose. `#if` is left alone: its branches are often the same code
 //! written for two platforms.
-use super::{finding, pure, suggesting};
-use crate::syntax::{Cx, is_atom};
-use crate::{Edit, Finding};
 use jaic::ast::walk::Node;
 use jaic::ast::walk::walk;
 use jaic::ast::{ExprKind as E, Stmt, StmtKind as S};
 use jaic::lexer::Token;
+
+use super::{finding, pure, suggesting};
+use crate::syntax::{Cx, is_atom};
+use crate::{Edit, Finding};
 
 /// The rule's name, group and one-line summary, and its check.
 pub(crate) const INFO: super::RuleInfo = super::RuleInfo {

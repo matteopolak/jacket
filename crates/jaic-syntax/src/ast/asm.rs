@@ -1,23 +1,28 @@
 //! Inline assembly nodes.
+use structeq::StructEq;
+
 use super::{Expr, Ident};
 use crate::source::Span;
 
 /// `#asm FEATURE, FEATURE { item; item; ... }`
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, StructEq)]
+#[struct_eq(crate::parser::Compare)]
 pub struct AsmBlock {
     /// Feature-set modifiers written between `#asm` and `{` (`AVX, AVX2`).
     pub features: Vec<Ident>,
     pub items: Vec<AsmItem>,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, StructEq)]
+#[struct_eq(crate::parser::Compare)]
 pub enum AsmItem {
     Inst(AsmInst),
     /// `x: gpr;`, `t: gpr === a;` or `x === a;`
     Decl(AsmDecl),
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, StructEq)]
+#[struct_eq(crate::parser::Compare)]
 pub struct AsmInst {
     /// Mnemonic as written, including a `lock_` / `rep_` prefix.
     pub mnemonic: Ident,
@@ -29,7 +34,8 @@ pub struct AsmInst {
     pub span: Span,
 }
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, StructEq, Default)]
+#[struct_eq(crate::parser::Compare)]
 pub struct AsmEvex {
     /// `&` (merging) or `&*` (zeroing, `true`) with the mask register operand.
     pub mask: Option<(Box<AsmOperand>, bool)>,
@@ -37,7 +43,8 @@ pub struct AsmEvex {
     pub round: Option<Option<char>>,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, StructEq)]
+#[struct_eq(crate::parser::Compare)]
 pub enum AsmSize {
     /// `.b` `.w` `.d` `.q` `.8` `.16` `.32` `.64` `.x` `.y` `.z`
     Suffix(Ident),
@@ -45,7 +52,8 @@ pub enum AsmSize {
     Dynamic(Box<Expr>),
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, StructEq)]
+#[struct_eq(crate::parser::Compare)]
 pub enum AsmOperand {
     /// A variable or constant expression (`count`, `17`, `-127`, `*x`).
     Value(Expr),
@@ -55,7 +63,8 @@ pub enum AsmOperand {
     Decl(AsmDecl),
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, StructEq)]
+#[struct_eq(crate::parser::Compare)]
 pub struct AsmDecl {
     pub name: Ident,
     /// False for a pin of an existing variable (`x === a`).
@@ -66,7 +75,8 @@ pub struct AsmDecl {
     pub pin: Option<AsmPin>,
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, StructEq)]
+#[struct_eq(crate::parser::Compare)]
 pub enum AsmPin {
     /// A named register: `=== a`.
     Name(Ident),
@@ -74,7 +84,8 @@ pub enum AsmPin {
     Index(u128),
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, StructEq)]
+#[struct_eq(crate::parser::Compare)]
 pub struct AsmMem {
     pub terms: Vec<AsmMemTerm>,
     /// `[mem]!`: EVEX broadcast of a single element.
@@ -83,7 +94,8 @@ pub struct AsmMem {
 }
 
 /// One `+ value` / `- value` / `+ value*scale` term of a memory operand.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, StructEq)]
+#[struct_eq(crate::parser::Compare)]
 pub struct AsmMemTerm {
     pub negate: bool,
     pub value: Expr,

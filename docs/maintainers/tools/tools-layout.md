@@ -1,6 +1,6 @@
 # tools/ layout
 
-`tools/` holds the repo's build, check, generation and CI scripts (Python and Node, standard library only). One folder per subsystem; the files at the top (`repo_output.py`, `benchgen.py`, `jaistats.py`, ...) are shared helpers every folder imports by bare name, and newer shared helpers live in `toolkit/`.
+`tools/` holds the repo's build, check, generation and CI scripts (Python and Node, standard library only). One folder per subsystem; the files at the top (`repo_output.py`, ...) are shared helpers every folder imports by bare name, and newer shared helpers live in `toolkit/`.
 
 ## Finding a script
 
@@ -20,9 +20,9 @@ There is no single front-door script: [CI job selection](ci-job-selection.md) re
 | `dev/` | The workflow behind the Justfile (`dev.py`), format checks, staged-file lists, `linux_x64.sh` ([container](linux-container.md)) |
 | `developer_checks/` | Checks of the Bindings_Generator tooling; `check_developer_tools.py` runs them as one unittest module. A new `check_developer_*.py` needs a `CHECKS` entry. Target triples come from `toolkit.platforms` (re-exported as `dev_common.TRIPLES`); `dev_common.WINDOWS_ARCHES` and `LINUX_ARCHES` are the per-architecture loop lists |
 | `differential/` | `jaic_diff.py`, `jaic_meta.py`, `jaic_reduce.py`, `jaic_sweep.py`, `jaigen.py` ([testing](testing.md), [metamorphic tests](metamorphic.md)) |
-| `fuzz/` | The stdlib fuzzer ([stdlib fuzzing](stdlib-fuzzing.md)) |
+| `fuzz/` | The fuzz workspace, manifests, regressions and stdlib hooks ([fuzzing](fuzzing.md)) |
 | `generators/` | Generators of checked-in files |
-| `lsp/` | Language-server comparison with the compiler ([LSP comparison](lsp-compare.md)) |
+| `lsp/` | Language-server comparison with the compiler ([LSP comparison](lsp-testing.md)) |
 | `native_libs/` | Builds of the third-party C libraries the stdlib binds, and CI native stages: `build_native_libs.py`, `ci_native_deps.sh` |
 | `binding_providers/` | Pinned native providers built for the binding tests (`build_dependencies.py`), and rpmalloc profiles |
 | `numerics/` | The generator of the `stdlib/Math` numeric test program |

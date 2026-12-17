@@ -73,7 +73,7 @@ On macOS each crash makes `ReportCrash` symbolicate and save a report. Test harn
 
 | Staged files | Check |
 | --- | --- |
-| `*.jai` | `jaifmt --check`; `jailint -D warnings` |
+| `*.jai` | `jaifmt --check`; `jailint -D warnings` on the staged files that the root `jacket.toml`'s `[lint] exclude` and the negative-fixture notes leave in, as a folder scan does |
 | `crates/**/*.rs` | `rustfmt --check`; `rust-spacing --check` |
 | shell scripts | `shellcheck` (skipped if not installed) |
 | `tools/**/*.py`, `.github/**/*.py` | `ruff check` with `ruff.toml`, as CI does (skipped if not installed) |
@@ -176,7 +176,7 @@ A fix is done when a test fails before it and passes after it, on a machine CI h
 | Workflow | Runs |
 | --- | --- |
 | `ci.yml` | pushes to `main`, pull requests, nightly and manual runs |
-| `fuzz.yml` | nightly fuzzing ([testing](testing.md#fuzzing)) |
+| `fuzz.yml` | nightly fuzzing ([fuzzing](fuzzing.md)) |
 | `http-conformance.yml` | when `stdlib/Extensions/Http/**` or its harness changes |
 | `float-corpus.yml` | nightly: the whole float parsing corpus (`JACKET_FLOAT_FULL=1`) |
 | `websocket-conformance.yml` | nightly, and when `stdlib/Extensions/WebSocket/**` or `tools/conformance/websocket/**` changes |

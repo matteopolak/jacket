@@ -10,7 +10,7 @@ use jaic::{
     source::Span,
     types::TypeId,
 };
-use test_support::bootstrap;
+use test_support::compiler::bootstrap;
 
 fn compiler(source: &str) -> Compiler {
     let (compiler, result) = bootstrap::compile_app(source);

@@ -601,15 +601,13 @@ impl Compiler {
                 .flatten();
 
             if matches!(kind, StatementKind::Declaration | StatementKind::Directive) {
-                // What each reading below is compared with, made once.
-                let want = crate::parser::shape_of_ranges(stmt);
                 // Read again, it must be the statement the file has. Starting at the statement
                 // spares the comments before it; a keyword that belongs to it (`using`) needs
                 // the range to start where the statement before ended.
                 let tight =
                     crate::parser::parse_decl_range_in(file, &text, start..end, target, nested);
 
-                if !matches!(&tight, Ok(again) if crate::parser::shape_of_ranges(again) == want) {
+                if !matches!(&tight, Ok(again) if crate::parser::same_ranges(again, stmt)) {
                     start = after.min(start);
                 }
 
@@ -620,7 +618,7 @@ impl Compiler {
                 };
 
                 match read {
-                    Ok(again) if crate::parser::shape_of_ranges(&again) == want => {
+                    Ok(again) if crate::parser::same_ranges(&again, stmt) => {
                         stub =
                             shape.filter(|shape| stub_reads_as(file, &text, target, stmt, shape));
                     }

@@ -304,7 +304,7 @@ Every binary test (proto2, proto3 and editions) and every JSON test in both dire
 
 `jacket bench --path stdlib/Extensions/Protobuf` has a case per shape (mixed messages, packed numbers, deep nesting, logs, spans, schema generation) and mode (encode, size, owned or borrowed decode, UTF-8 checking on and off, proto3 and plain JSON). Use `jacket bench --path stdlib/Extensions/Protobuf --interp generation` for generation in the interpreter.
 
-A nightly job in `.github/workflows/fuzz.yml` fuzzes the binary and JSON decoders under ASan (`tools/fuzz/properties/Protobuf.jai`).
+A nightly job in `.github/workflows/fuzz.yml` fuzzes the binary and JSON decoders under ASan (`fuzz/stdlib/properties/Protobuf.jai`).
 
 ## Real-world schemas
 

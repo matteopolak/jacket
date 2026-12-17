@@ -1,12 +1,15 @@
 //! Parentheses around an expression: where they are, and the source range an expression covers
 //! once they are counted.
+use structeq::StructEq;
+
 use super::{Expr, ExprKind, walk};
 use crate::source::Span;
 
 /// How far the outermost parentheses around an expression reach past its span, in bytes. Two
 /// small distances rather than a [`Span`], so an expression stays small; a gap wider than
 /// 65535 bytes (a huge comment inside the parentheses) is cut short.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, StructEq, PartialEq, Eq)]
+#[struct_eq(crate::parser::Compare)]
 pub struct Parens {
     before: u16,
     after: std::num::NonZeroU16,

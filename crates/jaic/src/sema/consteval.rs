@@ -17,17 +17,48 @@ use crate::types::TypeKind;
 impl Compiler {
     /// A fresh compile-time function context. Thunks take the context pointer.
     pub fn thunk_ctx(&self, origin: ir::FuncOrigin, file: FileId) -> FnCtx {
-        let sig = ir::Sig {
+        Self::prepared_thunk(
+            FnCtx::new(String::new(), Self::thunk_sig(), file),
+            origin,
+            file,
+        )
+    }
+
+    /// `thunk_ctx`, made from the lists of the last context given back with [`Self::give_back_thunk`]
+    /// when there is one. Most constants fold without running, so one context serves them all.
+    pub(in crate::sema) fn thunk_ctx_reusing(
+        &mut self,
+        origin: ir::FuncOrigin,
+        file: FileId,
+    ) -> FnCtx {
+        match self.pr.spare_thunk.take() {
+            Some(spare) => Self::prepared_thunk(
+                FnCtx::recycled(spare, String::new(), Self::thunk_sig(), file),
+                origin,
+                file,
+            ),
+            None => self.thunk_ctx(origin, file),
+        }
+    }
+
+    /// A thunk context that did not run, to be reused by the next `thunk_ctx_reusing`.
+    pub(in crate::sema) fn give_back_thunk(&mut self, f: FnCtx) {
+        self.pr.spare_thunk = Some(f);
+    }
+
+    fn thunk_sig() -> ir::Sig {
+        ir::Sig {
             params: vec![Ty::Ptr],
             returns: vec![],
             conv: ir::Conv::Jai,
             c_varargs: false,
             c_fixed: 0,
             c_abi: None,
-        };
-        // Named only once it runs (`call_thunk`): most fold to a constant and never do.
-        let mut f = FnCtx::new(String::new(), sig, file);
+        }
+    }
 
+    fn prepared_thunk(mut f: FnCtx, origin: ir::FuncOrigin, file: FileId) -> FnCtx {
+        // Named only once it runs (`call_thunk`): most fold to a constant and never do.
         f.b.func.origin = origin;
         f.compile_time = true;
 

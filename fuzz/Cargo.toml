@@ -104,6 +104,13 @@ doc = false
 bench = false
 
 [[bin]]
+name = "lsp_incremental"
+path = "fuzz_targets/lsp_incremental.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
 name = "jailint_fix"
 path = "fuzz_targets/jailint_fix.rs"
 test = false
@@ -169,6 +176,13 @@ bench = false
 [[bin]]
 name = "deb"
 path = "fuzz_targets/deb.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "dap"
+path = "fuzz_targets/dap.rs"
 test = false
 doc = false
 bench = false

@@ -18,11 +18,12 @@
 //! with `#insert` or `using`, enums declared `using` (whose members are used without the enum's
 //! name, where the prefix is what tells them apart), and enums in generated files, are skipped. No fix is offered:
 //! renaming members changes every use of them.
+use jaic::ast::walk::Node;
+use jaic::ast::{DeclKind, EnumItem, ExprKind as E, StmtKind as S};
+
 use super::finding;
 use crate::Finding;
 use crate::syntax::Cx;
-use jaic::ast::walk::Node;
-use jaic::ast::{DeclKind, EnumItem, ExprKind as E, StmtKind as S};
 
 /// The rule's name, group and one-line summary, and its check.
 pub(crate) const INFO: super::RuleInfo = super::RuleInfo {

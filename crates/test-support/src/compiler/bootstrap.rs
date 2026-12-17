@@ -27,7 +27,7 @@ Type_Info_Struct :: struct {
 /// A compiler that preloads [`BOOTSTRAP`] followed by `extra`, over `fs` (which may hold more
 /// modules), with the runtime support module off. The prelude is `/lib/prelude/module.jai`.
 pub fn compiler_with(extra: &str, fs: jaic::sema::VirtualFs) -> jaic::sema::Compiler {
-    compiler_over(jaic::sema::Options::host(), extra, fs)
+    compiler_over(super::host_options(None), extra, fs)
 }
 
 fn compiler_over(
@@ -35,7 +35,6 @@ fn compiler_over(
     extra: &str,
     mut fs: jaic::sema::VirtualFs,
 ) -> jaic::sema::Compiler {
-    options.runtime_support = false;
     options.preload = Some("/lib/prelude/module.jai".into());
     fs.insert(
         "/lib/prelude/module.jai",
@@ -55,7 +54,7 @@ pub fn compile(source: &str) -> (jaic::sema::Compiler, jaic::sema::Result<()>) {
 
 /// Compile `source` as `/app/main.jai` over [`BOOTSTRAP`].
 pub fn compile_app(source: &str) -> (jaic::sema::Compiler, jaic::sema::Result<()>) {
-    compile_app_over(jaic::sema::Options::host(), source)
+    compile_app_over(super::host_options(None), source)
 }
 
 /// [`compile_app`] for `cpu`, on the host's OS.
@@ -63,10 +62,7 @@ pub fn compile_app_for_cpu(
     cpu: jaic::target::TargetCpu,
     source: &str,
 ) -> (jaic::sema::Compiler, jaic::sema::Result<()>) {
-    let mut options = jaic::sema::Options::host();
-
-    jaic::target::select_os_cpu(&mut options, None, Some(cpu));
-    compile_app_over(options, source)
+    compile_app_over(super::host_options(Some(cpu)), source)
 }
 
 fn compile_app_over(

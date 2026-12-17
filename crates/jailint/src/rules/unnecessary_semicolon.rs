@@ -13,11 +13,12 @@
 //! written, and is left alone. Macros and generated files are skipped. The fix removes the `;`
 //! (and its line when it is alone on one). The `;` that is the whole body of an `#if` or its
 //! `else` (`#if debug;`) is left alone for the same reason.
+use jaic::ast::StmtKind as S;
+use jaic::ast::walk::Node;
+
 use super::replacing;
 use crate::Finding;
 use crate::syntax::Cx;
-use jaic::ast::StmtKind as S;
-use jaic::ast::walk::Node;
 
 /// The rule's name, group and one-line summary, and its check.
 pub(crate) const INFO: super::RuleInfo = super::RuleInfo {

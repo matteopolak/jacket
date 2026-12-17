@@ -29,8 +29,11 @@ import signal
 import subprocess
 import sys
 import tempfile
+import tomllib
 from pathlib import Path
 import build_slot
+import check_rust_format
+import path_glob
 
 from toolkit import llvm
 from toolkit.process import run as toolkit_run
@@ -368,6 +371,8 @@ def cmd_fmt(args) -> int:
             spacing = [str(ensure_spacing(args.jobs)), *check]
             if whole:
                 failed |= bool(run(["cargo", "fmt", "--all", *(["--", "--check"] if args.check else [])]))
+                # Modules that a macro declares are not followed by `cargo fmt`.
+                failed |= bool(run(["rustfmt", "--edition", "2024", *check, *check_rust_format.rust_sources(ROOT)]))
                 failed |= bool(run(spacing))
             else:
                 failed |= bool(run(["rustfmt", "--edition", "2024", *check, *rust]))
@@ -873,6 +878,20 @@ def negative_fixture(path: str) -> bool:
     return False
 
 
+def lint_excluded(config: Path, path: str) -> bool:
+    """Whether the `[lint] exclude` of `config` (a jacket.toml) leaves `path` out of a lint run: the files a folder
+    scan skips, such as the lint rules' deliberately bad cases. jailint lints a file named on its command line even
+    then, so the hook applies the setting itself, with the patterns `jailint` reads (`path_glob`).
+
+    >>> lint_excluded(ROOT / "jacket.toml", "tests/lint/double_free/bad.jai")
+    True
+    """
+    if not config.is_file():
+        return False
+    lint = tomllib.loads(config.read_text()).get("lint", {})
+    return any(path_glob.matches(pattern, path) for pattern in lint.get("exclude", []))
+
+
 def check_jai(hook: Hook, jai: list[str]) -> None:
     if not hook.skipped("jaifmt"):
         jaifmt = hook_jaifmt(hook)
@@ -898,7 +917,7 @@ def check_jai(hook: Hook, jai: list[str]) -> None:
             hook_warn("partially staged, linted as in the working tree: " + " ".join(changed.split()))
         # A platform's modules (Windows, Linux, X11, ...) cannot compile on another host, as in `just lint`.
         hook.say("jailint -D warnings")
-        lintable = [f for f in jai if not negative_fixture(f)]
+        lintable = [f for f in jai if not negative_fixture(f) and not lint_excluded(hook.tmp / "jacket.toml", f)]
         if not lintable:
             return
         status, output = run_captured([jailint, "-D", "warnings", "--allow-incomplete", *lintable])

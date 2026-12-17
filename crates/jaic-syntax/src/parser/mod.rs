@@ -107,71 +107,39 @@ pub fn parse_file_stoppable(
 /// How many statements `parse_file_stoppable` parses between two questions to `stop`.
 pub const STOP_POLL_STATEMENTS: u32 = 256;
 
-/// Whether two syntax trees are the same but for the file they were read from and the numbers
+/// Whether two statements are the same but for the file they were read from and the numbers
 /// given to their nodes in the order they were made: what a statement read again from its range
-/// must equal.
-pub fn same_shape(a: &dyn std::fmt::Debug, b: &dyn std::fmt::Debug) -> bool {
-    shape_text(a) == shape_text(b)
+/// must equal. A body or value the parser stepped over is read to be compared.
+pub fn same_shape(a: &Stmt, b: &Stmt) -> bool {
+    structeq::StructEq::struct_eq(
+        a,
+        b,
+        &Compare {
+            read_deferred: true,
+        },
+    )
 }
 
-thread_local! {
-    static COMPACT: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+/// How statements are compared (`structeq::StructEq`'s context).
+#[derive(Clone, Copy, Debug)]
+pub struct Compare {
+    /// Whether a body or value the parser stepped over is read to be compared. When it is not,
+    /// it stands for where it is and the state it is read in, which is all a parse of it
+    /// depends on.
+    pub read_deferred: bool,
 }
 
-/// Whether a tree is being printed for [`shape_of_ranges`]: a body or value the parser stepped
-/// over prints where it is and the state it is read in, not what it reads as.
-pub(crate) fn printing_ranges() -> bool {
-    COMPACT.get()
-}
-
-/// [`shape`], where a body or value the parser stepped over stands for the text it is read from
-/// and the parser state it is read in (a parse is a function of both), without being read. Two
-/// trees of one parse mode have equal shapes of ranges when they have equal shapes.
-pub fn shape_of_ranges(tree: &dyn std::fmt::Debug) -> String {
-    let before = COMPACT.replace(true);
-    let text = shape_text(tree);
-
-    COMPACT.set(before);
-    text
-}
-
-/// What [`same_shape`] compares of a tree, made once to be compared with several others: a tree
-/// reads as another when their shapes are equal.
-pub fn shape(tree: &dyn std::fmt::Debug) -> String {
-    shape_text(tree)
-}
-
-/// A tree's debug text with the numbers that differ between two parses of the same text (the
-/// file, and the ids made in creation order) taken out.
-fn shape_text(tree: &dyn std::fmt::Debug) -> String {
-    let text = format!("{tree:?}");
-    let mut out = String::with_capacity(text.len());
-    let mut rest = text.as_str();
-
-    // One pass: the next name that opens a number to take out is found from where the last one
-    // ended, not by searching the whole rest of the text for each kind again.
-    while let Some(at) = rest.find(['F', 'A']) {
-        let after = &rest[at..];
-        let name = ["FileId(", "AstId("]
-            .into_iter()
-            .find(|name| after.starts_with(name));
-
-        let Some(name) = name else {
-            out.push_str(&rest[..=at]);
-            rest = &rest[at + 1..];
-
-            continue;
-        };
-        let open = at + name.len();
-        let close = open + rest[open..].find(')').unwrap_or(0);
-
-        out.push_str(&rest[..open]);
-        out.push(')');
-        rest = &rest[close + 1..];
-    }
-
-    out.push_str(rest);
-    out
+/// [`same_shape`], where a body or value the parser stepped over stands for the text it is read
+/// from and the parser state it is read in (a parse is a function of both), without being read.
+/// Two statements of one parse mode are equal by their ranges when they are equal by their shape.
+pub fn same_ranges(a: &Stmt, b: &Stmt) -> bool {
+    structeq::StructEq::struct_eq(
+        a,
+        b,
+        &Compare {
+            read_deferred: false,
+        },
+    )
 }
 
 /// Parses the one top-level statement in `text[range]`, the way [`parse_file_for_target`] (for a
@@ -257,6 +225,30 @@ pub fn parse_decl_range_in(
         Some(stmt) if parser.at_eof() => Ok(stmt),
         _ => Err(not_one_statement(file, &range)),
     }
+}
+
+/// The statements written in `text[range]`, in order, each with its `;`, for the editor to read
+/// a run of pasted declarations at once. An error when the range holds text that is not whole
+/// statements.
+pub fn parse_stmts_range(
+    file: FileId,
+    text: &std::sync::Arc<str>,
+    range: std::ops::Range<usize>,
+) -> Result<Vec<Stmt>, Diagnostic> {
+    let slice = &text[..range.end];
+    let tokens = crate::lexer::lex_within(file, slice, range, true)?;
+    let mut parser = Parser::new(slice, tokens);
+    let mut stmts = Vec::new();
+
+    while !parser.at_eof() {
+        match parser.parse_stmt_recovering(None)? {
+            Some(stmt) if matches!(stmt.kind, crate::ast::StmtKind::Empty) => {}
+            Some(stmt) => stmts.push(stmt),
+            None => break,
+        }
+    }
+
+    Ok(stmts)
 }
 
 fn not_one_statement(file: FileId, range: &std::ops::Range<usize>) -> Diagnostic {

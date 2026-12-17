@@ -1,0 +1,13 @@
+[package]
+name = "structeq"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license = "MIT OR Apache-2.0"
+description = "Structural equality, field by field, where some types (ids, spans' files) always compare equal."
+
+[dependencies]
+structeq-derive = { path = "../structeq-derive" }
+
+[lints]
+workspace = true

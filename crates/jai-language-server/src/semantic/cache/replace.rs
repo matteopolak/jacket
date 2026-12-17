@@ -47,6 +47,7 @@ impl Cache {
         let (
             at,
             BodyEdit {
+                program,
                 id,
                 block,
                 block_now,
@@ -67,6 +68,12 @@ impl Cache {
         })?;
         let ahead = self.take_edit_parse(&new_text);
         let entry = &mut self.entries[at];
+
+        // The program the file is in answers: it is edited as the answering one is.
+        if let Some(program) = program {
+            entry.answer_from(program);
+        }
+
         let segment = FileId(entry.compiler.src.sources.len() as u32);
         // Cut off half way, the body would stay half checked in a compile that is kept.
         let replaced = match jaic::interrupt::shielded(|| {
@@ -105,7 +112,7 @@ impl Cache {
             seconds: 0.0,
         };
 
-        self.log.push(record);
+        self.log_replacement(|| record);
         Some(at)
     }
 
@@ -123,7 +130,8 @@ impl Cache {
         let (
             at,
             DeclarationEdit {
-                span,
+                removed,
+                block,
                 block_now,
                 growth,
                 new_text,
@@ -142,9 +150,12 @@ impl Cache {
         let entry = &mut self.entries[at];
         let segment = FileId(entry.compiler.src.sources.len() as u32);
         let replaced = jaic::interrupt::shielded(|| {
-            entry
-                .compiler
-                .ide_replace_declaration(span, &new_text, block_now.0..block_now.1)
+            entry.compiler.ide_replace_declarations(
+                &removed,
+                block,
+                &new_text,
+                block_now.0..block_now.1,
+            )
         });
 
         let replaced = match replaced {
@@ -165,7 +176,7 @@ impl Cache {
         entry.edits = Some(edits);
         settle_replaced(
             entry,
-            span,
+            block,
             &replaced.spans,
             replaced.errors,
             &replaced.taken_back,
@@ -176,10 +187,14 @@ impl Cache {
         entry.key = inputs.key;
         entry.files = inputs.files.clone();
         entry.quick = Some((inputs.quick, given.clone()));
-        self.log.push(CompileRecord {
+        let files = block_path(&entry.compiler, block.file)
+            .into_iter()
+            .collect();
+
+        self.log_replacement(|| CompileRecord {
             root: root.to_path_buf(),
             kind: CompileKind::Declaration,
-            files: block_path(&entry.compiler, span.file).into_iter().collect(),
+            files,
             seconds: 0.0,
         });
         Some(at)
@@ -232,6 +247,28 @@ fn settle_replaced(
 /// and text whole, so it is done before them. `false` when the compile cannot be moved, and
 /// the caller drops it.
 pub(in crate::semantic) fn settle(analysis: &mut Analysis) -> bool {
+    // Each program holds its own edits: the one answering, and those a metaprogram built.
+    for at in 0..analysis.others.len() {
+        if analysis.others[at].edits.is_none() {
+            continue;
+        }
+
+        analysis.answer_from(at);
+
+        let settled = settle_answering(analysis);
+
+        analysis.answer_from(at);
+
+        if !settled {
+            return false;
+        }
+    }
+
+    settle_answering(analysis)
+}
+
+/// `settle` for the program that answers.
+fn settle_answering(analysis: &mut Analysis) -> bool {
     let Some(edits) = analysis.edits.take() else {
         return true;
     };

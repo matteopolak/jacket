@@ -205,7 +205,7 @@ impl Compiler {
         what: Option<&'static str>,
     ) -> Result<Operand> {
         let file = self.scope_file(scope);
-        let mut f = self.thunk_ctx(ir::FuncOrigin::ConstInit, file);
+        let mut f = self.thunk_ctx_reusing(ir::FuncOrigin::ConstInit, file);
 
         f.expression_scope = Some(scope);
         f.constant_only = what;
@@ -230,7 +230,10 @@ impl Compiler {
                 // Not foldable: run the thunk.
                 self.run_thunk(f, op, expr.span)
             }
-            _ => Ok(op),
+            _ => {
+                self.give_back_thunk(f);
+                Ok(op)
+            }
         }
     }
 

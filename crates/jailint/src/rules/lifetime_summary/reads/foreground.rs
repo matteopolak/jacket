@@ -5,7 +5,7 @@ use jaic::intern::Sym;
 use jaic::sema::Compiler;
 
 use super::{Event, HashMap, HashSet, Path, ProcId, Procs, Resolver, Root, Summary};
-use crate::rules::lifetime_summary::{Effect, Kind, Summaries, acyclic, guaranteed};
+use crate::rules::lifetime_summary::{BlockEffects, Effect, Kind, Summaries, acyclic, guaranteed};
 
 /// The member names at the start of `steps`, and whether `steps` ends there.
 fn leading_members(steps: &[super::super::Step]) -> (Vec<Sym>, bool) {
@@ -160,10 +160,11 @@ impl Resolver<'_> {
             })
             .collect();
         let candidates: HashSet<_> = effects.iter().flatten().map(|(e, _)| e.clone()).collect();
+        let located = BlockEffects::new(&effects);
 
         candidates
             .into_iter()
-            .filter(|e| !must || guaranteed(self.body, &effects, e).is_some())
+            .filter(|e| !must || guaranteed(self.body, &located, e).is_some())
             .filter_map(|e| match e.target.root {
                 Root::Parameter(n) => Some(n),
                 _ => None,

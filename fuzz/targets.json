@@ -68,6 +68,13 @@
     "seed_limit": 2048,
     "corpus_max": 40
   },
+  "lsp_incremental": {
+    "max_len": 2048,
+    "timeout": 120,
+    "seeds": "programs",
+    "seed_limit": 2048,
+    "corpus_max": 40
+  },
   "jailint_fix": {
     "max_len": 4096,
     "timeout": 30,
@@ -123,5 +130,11 @@
     "max_len": 4096,
     "timeout": 5,
     "seeds": "deb"
+  },
+  "dap": {
+    "max_len": 4096,
+    "timeout": 10,
+    "seeds": "raw",
+    "seed_limit": 4096
   }
 }

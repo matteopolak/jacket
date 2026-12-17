@@ -28,6 +28,8 @@ Each rule's source (`crates/jailint/src/rules/<rule>.rs`) opens with a doc comme
 - A task token or temporary storage makes the states before the candidate matter, and those candidates sweep the whole procedure.
 - Repeated address-of on one place is one definition, however many times the body writes it.
 - `JAILINT_LIFETIME_STATS=1` prints a `lifetime-cfg-build` line for each CFG built and the `sweep_blocks` total of dataflow blocks visited. `tests/lifetime_scaling.rs` holds that total to linear growth.
+- A sweep allocates no table of its own: `region::Graph` lends the per-block tables to each candidate's scope and states and takes them back cleared, a block's state is a slice of one buffer, and the witness searches read the graph's predecessor lists instead of building them. `tests/lifetime_allocations.rs` bounds the allocations the lifetime rules request on one program.
+- `cargo run --release -p jailint --example lifetime_counts -- ROOT...` prints the lifetime rules' findings sorted, one per line, on stdout, and the allocations they requested on stderr. Diff the stdout of two builds to check that a change leaves the findings alone; `--off` runs without those rules, so `time -l` (macOS) or `perf stat` (Linux) instructions of a run minus those of the same run with `--off` is what the rules cost.
 
 ### Lint reuse in the language server
 

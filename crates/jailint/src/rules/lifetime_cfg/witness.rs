@@ -21,16 +21,6 @@ pub(super) fn strict_path(
     cell: usize,
     invalidators: &[Span],
 ) -> (Vec<(Span, bool)>, String) {
-    let mut incoming = vec![Vec::new(); model.blocks.len()];
-
-    for (from, block) in model.blocks.iter().enumerate() {
-        if reachable.get(from).is_some() {
-            for &to in &block.next {
-                incoming[to].push(from);
-            }
-        }
-    }
-
     let start = Node {
         block: at,
         cell,
@@ -51,7 +41,11 @@ pub(super) fn strict_path(
             continue;
         }
 
-        for &p in &incoming[node.block] {
+        for &p in reachable
+            .predecessors(node.block)
+            .iter()
+            .filter(|&&p| reachable.get(p).is_some())
+        {
             let mut before = Node {
                 block: p,
                 ..node

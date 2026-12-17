@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Generate Jai programs of a requested size N in shapes that expose work growing faster than linearly.
 
-    python3 tools/scalegen.py --shape waiting_lookups --size 400 --out /tmp/scale
+    python3 tools/bench/scalegen.py --shape waiting_lookups --size 400 --out /tmp/scale
 
-`tools/benchgen.py` writes programs shaped like real code at a few fixed sizes, where a quadratic term hides in
+`tools/bench/benchgen.py` writes programs shaped like real code at a few fixed sizes, where a quadratic term hides in
 the noise. Each shape here repeats one construct N times, so the compiler's cost for it should grow in step with
 N; `tools/bench/scaling.py` measures several sizes and fits the exponent. A shape's `floor` is the size whose
 fixed cost (standard library, start-up) is subtracted before the fit; `limit` is the exponent it may not exceed
@@ -270,7 +270,7 @@ def run_layout_checks(n: int) -> dict[str, str]:
 
 
 def long_file(n: int) -> dict[str, str]:
-    """A corpus-shaped file of n lines (`tools/benchgen.py`)."""
+    """A corpus-shaped file of n lines (`tools/bench/benchgen.py`)."""
     return benchgen.generate(max(n, 1), 1, 1)
 
 

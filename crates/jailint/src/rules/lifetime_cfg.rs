@@ -208,6 +208,14 @@ pub(crate) struct Findings {
     pub(crate) remove_in_for: Vec<Finding>,
 }
 
+static ALLOCATIONS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// The allocations the lifetime passes have requested, building the program's summaries aside, counted when
+/// `jaic::memory_limit::count_allocations` is on and nothing else allocates (a run of one job).
+pub(crate) fn allocations() -> u64 {
+    ALLOCATIONS.load(std::sync::atomic::Ordering::Relaxed)
+}
+
 /// The findings in `cx`'s file of the rules that read lifetime CFGs and are on there, worked
 /// out once per file. Each procedure's CFG is built once, read by each of those rules in turn
 /// and dropped, so the pass holds one procedure's CFG at a time.
@@ -231,6 +239,7 @@ fn pass(cx: &Cx) -> Findings {
         return found;
     };
     let summaries = &*cx.run.summaries(cx.compiler);
+    let started = jaic::memory_limit::tally();
     // Hash iteration order must not affect the order of diagnostics.
     let mut bodies: Vec<_> = facts
         .lifetime_bodies_in(cx.file)
@@ -297,6 +306,10 @@ fn pass(cx: &Cx) -> Findings {
         found.pointer_into_resizable = resizable.finish(cx);
     }
 
+    ALLOCATIONS.fetch_add(
+        jaic::memory_limit::tally().since(started).allocations,
+        std::sync::atomic::Ordering::Relaxed,
+    );
     found
 }
 
@@ -714,9 +727,14 @@ fn solve(
     let scope = graph.scope(blocks, candidate, reads);
     let (mut states, mut queue) = scope.begin(graph, vec![UNKNOWN; relevant.len()]);
 
+    // The state of the block being visited, reused from one block to the next.
+    let mut state = Vec::new();
+    let mut values = Vec::new();
+
     while let Some(i) = queue.pop_front() {
         *sweep_blocks += 1;
-        let mut state = states.visited(i).unwrap().clone();
+        state.clear();
+        state.extend_from_slice(states.visited(i).unwrap());
 
         match &blocks[i].op {
             Op::LogicalBorrow(target, ..)
@@ -763,19 +781,17 @@ fn solve(
                 }
             }
             Op::Copy(pairs) => {
-                let values: Vec<_> = pairs
-                    .iter()
-                    .filter_map(|(target, source)| {
-                        let &target = relevant.get(target)?;
-                        let value = relevant
-                            .get(source)
-                            .map_or(UNKNOWN, |&source| state[source]);
+                values.clear();
+                values.extend(pairs.iter().filter_map(|(target, source)| {
+                    let &target = relevant.get(target)?;
+                    let value = relevant
+                        .get(source)
+                        .map_or(UNKNOWN, |&source| state[source]);
 
-                        Some((target, value))
-                    })
-                    .collect();
+                    Some((target, value))
+                }));
 
-                for (target, value) in values {
+                for &(target, value) in &values {
                     state[target] = value;
                 }
             }
@@ -869,18 +885,6 @@ fn invalidation_cut(
     element: Option<(Selector, Option<i128>)>,
 ) -> Vec<Span> {
     let blocks = &model.blocks;
-    let mut incoming = vec![Vec::new(); blocks.len()];
-
-    for (from, block) in blocks
-        .iter()
-        .enumerate()
-        .filter(|(i, _)| states.get(*i).is_some())
-    {
-        for &to in &block.next {
-            incoming[to].push(from);
-        }
-    }
-
     let mut seen = HashSet::default();
     let mut queue = VecDeque::from([(use_at, use_cell)]);
     let mut spans = Vec::new();
@@ -957,7 +961,13 @@ fn invalidation_cut(
             _ => {}
         }
 
-        queue.extend(incoming[i].iter().map(|&p| (p, cell)));
+        queue.extend(
+            states
+                .predecessors(i)
+                .iter()
+                .filter(|&&p| states.get(p).is_some())
+                .map(|&p| (p, cell)),
+        );
     }
 
     spans.sort_unstable_by_key(|s| (s.file.0, s.start, s.end));

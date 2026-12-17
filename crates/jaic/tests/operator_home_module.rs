@@ -63,7 +63,7 @@ fn compile(main: &str) -> (Result<(), Box<Diagnostic>>, Vec<Diagnostic>, Compile
     // The reflection types a `#modify` reads.
     fs.insert(
         "/prelude/module.jai",
-        test_support::bootstrap::BOOTSTRAP.as_bytes(),
+        test_support::compiler::bootstrap::BOOTSTRAP.as_bytes(),
     );
     let mut options = Options::host();
 

@@ -39,6 +39,8 @@ use jaic::source::FileId;
 
 #[path = "typing_session/clock.rs"]
 mod clock;
+#[path = "typing_session/incremental.rs"]
+mod incremental;
 #[path = "typing_session/open.rs"]
 mod open;
 #[path = "typing_session/rig.rs"]
@@ -49,6 +51,9 @@ mod snapshot;
 mod text;
 
 use clock::Clock;
+pub(crate) use incremental::{
+    Action, Edit, Failure, IncReport, Op, replay, run_incremental, undo_cycles,
+};
 use open::open_session;
 use rig::{Rig, here_strings};
 pub(crate) use snapshot::Query;

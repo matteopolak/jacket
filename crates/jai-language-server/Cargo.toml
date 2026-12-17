@@ -57,3 +57,7 @@ path = "tests/postgres_typed_queries.rs"
 [[test]]
 name = "scale"
 path = "tests/scale.rs"
+
+[[test]]
+name = "incremental_memory"
+path = "tests/incremental_memory.rs"

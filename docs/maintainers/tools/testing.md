@@ -100,35 +100,7 @@ The same workflow also runs the [metamorphic tests](metamorphic.md): programs ch
 
 ## Fuzzing
 
-cargo-fuzz (libFuzzer). Every panic, abort, hang, stack overflow and runaway allocation is a bug: bad input must give a diagnostic. `jaifmt` must also not change what a program means.
-
-`fuzz/` is its own Cargo workspace. `fuzz/harness` has one function per target taking `&[u8]`, plus the grammar-based generator; `cargo test` replays inputs through it. `fuzz/targets.json` is the one list of targets (length, timeout, seed tree). `lsp_json` also checks that the framing layer gives the same messages however its input is cut into pieces (the first two input bytes choose the piece size and body limit), and hands the session the messages the decoder gives, from the framed lines and from the raw bytes read as a stream. `program_memory` runs the interpreter's program-memory accessor ([unsafe code](unsafe-code.md)) through random loads, stores, copies, fills and atomics over a buffer and compares each with the same operation on a slice. Targets: `lexer`, `parser`, `check`, `interp`, `generated`, `lsp`, `lsp_json`, `lsp_edits`, `lsp_typing`, `lsp_workspace`, `jaifmt`, `jailint_fix`, `jacket_config`, `metaprogram`, `program_memory`, and these for what jacket and the interpreter read from outside:
-
-| Target | Reads | Checks |
-| --- | --- | --- |
-| `jacket_dep` | gitlinks, `.gitmodules`, `git ls-remote` output, a dependency spec and a dependency's `jacket.toml`, separated by `0xff` bytes | every submodule path and every search folder a dependency adds stays inside the project or the dependency |
-| `windows_imports` | a Windows import library (the first byte picks the CPU) | each DLL it names is a bare file name, and each import names one of them |
-| `doc_diagnostic` | a compiler message, coloured for the docs site | the output is balanced `<span>` markup whose text is the escaped input |
-| `coverage` | a `jaic -coverage` run file and `llvm-dwarfdump` line table, separated by a `0xff` byte | a test's rows are inside its block table, and each block's lines are valid |
-| `codeview` | a Jai type name, as the native backend writes it into CodeView debug info | without `<` or `>` in the input, every `<` the name gains is closed, and none closes early |
-| `deb` | a Debian package (`ar` archive) | a found `data.tar*` member lies inside the input, after the archive header |
-
-```sh
-cargo install cargo-fuzz
-fuzz/run.sh check 1200 4        # target, seconds, workers
-cargo run --release --manifest-path fuzz/harness/Cargo.toml --example replay -- check fuzz/artifacts/check/crash-*
-```
-
-- `run.sh` gives each worker and the parent an equal share of three quarters of the machine's memory as libFuzzer's `-rss_limit_mb`, up to 4 GiB, so the workers together stay under the machine's memory and an over-limit input is reported as an out-of-memory finding instead of a kernel kill ("deadly signal").
-- Compile-time code and `main` run in the playground sandbox. `BLOCK_BUDGET` stops loops. The interpreter uses real memory, so an input building a pointer from an integer can crash the fuzzer without a compiler bug; the compiler's own reads of program memory go through `Interp::read`/`write`.
-- Corpora are built by `fuzz/seed_corpus.py` and not committed; CI keeps each nightly corpus as a two-week artifact of `fuzz.yml` (`.github/actions/fuzz-corpus` restores the newest), not as a cache entry, so the corpora never use up the cache budget. A target whose input is not source text (`"seeds": "raw"` in `targets.json`) starts from the files in `fuzz/seeds_raw/<target>/`, which `cargo test` also runs (`harness/tests/raw_seeds.rs`).
-- Every fixed crash gets its minimized input in `fuzz/regressions/<target>/` and a test next to the fix.
-- CI: `fuzz-regressions` in `ci.yml` replays the saved inputs; `fuzz.yml` fuzzes nightly, one job per target.
-- `fuzz-weekly.yml` fuzzes `interp`, `check`, `metaprogram` and `generated` under AddressSanitizer, and writes a coverage table of each target's corpus to the run summary (`tools/fuzz/coverage_summary.py`; the full per-file report is an artifact). Locally: `FUZZ_SANITIZER=address fuzz/run.sh interp 300`.
-- The fuzz workspace has its own lockfile. After a dependency change of a shared crate, update both.
-- Span-reading code must use `SourceMap::snippet`/`try_get`; declaration spans can be `Span::NONE`.
-
-To add a target: `pub fn <name>(data: &[u8])` in `harness/src/lib.rs`, a file in `fuzz_targets/`, an entry in `targets.json`, then `PYTHONPATH=tools python3 tools/fuzz/sync_targets.py`. For the generator, add statement kinds in `stmt`, expressions in `expr`, declarations in `top_decl`; never generate pointers made from integers. Stdlib procedures are fuzzed separately: [stdlib fuzzing](stdlib-fuzzing.md).
+Every fuzzer, its layout, the one runner and the CI wiring are in [fuzzing](fuzzing.md).
 
 ## Stdlib runtime tests
 
@@ -176,22 +148,6 @@ The same CI step also runs `jacket test --check-only --os <os>` for linux, macos
 ## Objective-C selector check
 
 Selectors are strings, so a typo type-checks and fails at run time. `cargo test -p jaic-cli --test objc_selectors` reads literal `sel_registerName` calls: the argument count must equal the number of `:` (every host), and on macOS the method must exist (checked via the Objective-C runtime against `tests/compiler/objc-selectors.txt`). Pass selectors as literals. If a method only exists on newer macOS, list it in that file with the reason `since macOS <version>`: hosts older than that version must lack it, and that version and newer ones must have it.
-
-## Crash summary
-
-On a fuzz failure, `tools/fuzz/crash_summary.py` appends each retained input's identity, SHA-256, a bounded hex/text view and the replay panic and backtrace to the Actions summary. A replay build failure is a reporting failure: the inputs stay visible, no replay is attempted and the command exits 1. The summary step is `continue-on-error`, so its result stays separate from the failed fuzz step's.
-
-`tools/fuzz/validate_crash_summary.py` compiles a small Rust harness that panics on known bytes and checks panic capture, the non-zero replay status, the bounded backtrace, the exact input bytes and the report. It is synthetic and finds no compiler bug.
-
-```sh
-PYTHONPATH=tools python3 tools/fuzz/validate_crash_summary.py --out target/panic-summary
-# Hosted, manual only; this opt-in job does not share corpus/build caches:
-gh workflow run ci.yml --ref YOUR_BRANCH -f jobs=docs -F fuzz_summary=true
-```
-
-`summary.md`, `replay.json` and the hash-named input are the output; the hosted job uploads them even when the validator fails. To check that the real `failure()` scheduling works, use a disposable manual-only ref: run the validator with `--phase fuzz` in the fuzz step (expected non-zero), then `--phase summary` in the unchanged failure-gated summary step. Only the deliberate panic step may fail; summary and artifact upload must succeed. Keep this injection out of the deliverable branch.
-
-Change the report format in `crash_summary.py`, real-process acceptance in `validate_crash_summary.py` and boundary tests in `test_crash_summary.py`.
 
 ## Rust tests that run only by hand
 

@@ -15,11 +15,12 @@
 //! - an integer constant of 2³² or more cast to a pointer.
 //!
 //! Off by default (`restriction`): enable it for a project that targets a narrow CPU. No fix.
+use jaic::ast::walk::walk;
+use jaic::ast::{BinOp, Expr, ExprKind as E};
+
 use super::finding;
 use crate::Finding;
 use crate::syntax::Cx;
-use jaic::ast::walk::walk;
-use jaic::ast::{BinOp, Expr, ExprKind as E};
 
 /// The rule's name, group and one-line summary, and its check.
 pub(crate) const INFO: super::RuleInfo = super::RuleInfo {

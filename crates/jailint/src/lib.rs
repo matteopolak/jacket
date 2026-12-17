@@ -45,6 +45,20 @@ pub fn summaries_built() -> u64 {
     rules::lifetime_summary::built()
 }
 
+/// The allocations the lifetime rules have requested in this process, counted while
+/// `jaic::memory_limit::count_allocations` is on. A test of the allocations a pass makes
+/// reads it before and after, with no other pass running.
+///
+/// ```
+/// assert_eq!(
+///     jailint::lifetime_allocations(),
+///     jailint::lifetime_allocations()
+/// );
+/// ```
+pub fn lifetime_allocations() -> u64 {
+    rules::lifetime_allocations()
+}
+
 /// How many top-level statements this thread's lint passes reused the findings of instead of
 /// checking them again: those an edit inside other procedure bodies cannot have changed. A test
 /// compares two counts to check that a pass reused some.

@@ -1,4 +1,6 @@
 //! Bounded path specialization over the lowered lifetime operations.
+use std::rc::Rc;
+
 use super::{Block, HashMap, LifetimeBody, Op};
 
 /// Specialize only the analysis CFG, keeping semantic definitions and summaries unique.
@@ -42,10 +44,20 @@ fn specialize(mut blocks: Vec<Block>, body: &LifetimeBody, scalar: bool) -> Vec<
     }
 
     let ids: HashMap<_, _> = slots.into_iter().enumerate().map(|(i, v)| (v, i)).collect();
-    let initial = (0usize, vec![0u8; ids.len()], controls.initial());
-    let mut seen = HashMap::from_iter([(initial.clone(), 0)]);
+    // A state is its block, what the tests so far imply and the private integers. The last two
+    // are interned, so a state costs three words however many slots there are.
+    let mut implied = Interner::<u8>::default();
+    let mut integers = Interner::<Option<u64>>::default();
+    let initial = (
+        0usize,
+        implied.id(&vec![0u8; ids.len()]),
+        integers.id(&controls.initial()),
+    );
+    let mut seen = HashMap::from_iter([(initial, 0)]);
     let mut pending = vec![initial];
     let mut out = Vec::new();
+    let mut edge_scratch = Vec::new();
+    let mut number_scratch = Vec::new();
     let limit = blocks
         .len()
         .saturating_mul(if scalar {
@@ -54,30 +66,38 @@ fn specialize(mut blocks: Vec<Block>, body: &LifetimeBody, scalar: bool) -> Vec<
             4
         })
         .clamp(64, 65536);
-    let mut cursor = 0;
 
-    while cursor < pending.len() {
+    for cursor in 0.. {
+        let Some(&(original, state, numbers_before)) = pending.get(cursor) else {
+            break;
+        };
+
         if jaic::interrupt::should_stop() {
             return blocks;
         }
 
-        let (original, state, mut numbers) = pending[cursor].clone();
+        let mut numbers = numbers_before;
 
         if scalar && let Op::Control(i) = blocks[original].op {
-            controls.apply(i, &mut numbers);
+            number_scratch.clear();
+            number_scratch.extend_from_slice(integers.get(numbers_before));
+            controls.apply(i, &mut number_scratch);
+            numbers = integers.id(&number_scratch);
         }
 
-        let mut block = blocks[original].clone();
-
-        block.next.clear();
-        let mut remap = HashMap::default();
+        let mut block = Block {
+            op: blocks[original].op.clone(),
+            next: Vec::new(),
+            site: blocks[original].site,
+        };
+        let mut remap = Vec::new();
 
         for &next in &blocks[original].next {
             if scalar
                 && let Op::Decision(_, yes, no, _, condition) = block.op
                 && yes != no
             {
-                if let Some(truth) = controls.condition(condition, &numbers) {
+                if let Some(truth) = controls.condition(condition, integers.get(numbers)) {
                     if (next == yes) != truth {
                         continue;
                     }
@@ -86,7 +106,7 @@ fn specialize(mut blocks: Vec<Block>, body: &LifetimeBody, scalar: bool) -> Vec<
                 }
             }
 
-            let mut edge = state.clone();
+            let mut edge = state;
 
             if let Op::Decision(_, yes, no, _, condition) = block.op
                 && yes != no
@@ -99,15 +119,21 @@ fn specialize(mut blocks: Vec<Block>, body: &LifetimeBody, scalar: bool) -> Vec<
                 } else {
                     1
                 };
+                let before = implied.get(state)[slot];
 
-                if edge[slot] != 0 && edge[slot] != known {
+                if before != 0 && before != known {
                     continue;
                 }
 
-                edge[slot] = known;
+                if before != known {
+                    edge_scratch.clear();
+                    edge_scratch.extend_from_slice(implied.get(state));
+                    edge_scratch[slot] = known;
+                    edge = implied.id(&edge_scratch);
+                }
             }
 
-            let key = (next, edge, numbers.clone());
+            let key = (next, edge, numbers);
             let id = if let Some(&id) = seen.get(&key) {
                 id
             } else {
@@ -121,23 +147,60 @@ fn specialize(mut blocks: Vec<Block>, body: &LifetimeBody, scalar: bool) -> Vec<
 
                 let id = pending.len();
 
-                seen.insert(key.clone(), id);
+                seen.insert(key, id);
                 pending.push(key);
                 id
             };
 
             block.next.push(id);
-            remap.insert(next, id);
+            remap.push((next, id));
         }
 
         if let Op::Decision(_, yes, no, ..) = &mut block.op {
-            *yes = remap.get(yes).copied().unwrap_or(cursor);
-            *no = remap.get(no).copied().unwrap_or(cursor);
+            let find = |to: usize| remap.iter().find(|r| r.0 == to).map(|r| r.1);
+
+            *yes = find(*yes).unwrap_or(cursor);
+            *no = find(*no).unwrap_or(cursor);
         }
 
         out.push(block);
-        cursor += 1;
     }
 
     out
+}
+
+/// Slices stored once each and named by a small number.
+struct Interner<T> {
+    ids: HashMap<Rc<[T]>, u32>,
+    values: Vec<Rc<[T]>>,
+}
+
+impl<T> Default for Interner<T> {
+    fn default() -> Self {
+        Self {
+            ids: HashMap::default(),
+            values: Vec::new(),
+        }
+    }
+}
+
+impl<T: Clone + Eq + std::hash::Hash> Interner<T> {
+    /// The number of `value`, which is the same for equal slices.
+    fn id(&mut self, value: &[T]) -> u32 {
+        if let Some(&id) = self.ids.get(value) {
+            return id;
+        }
+
+        let id = self.values.len() as u32;
+        let stored: Rc<[T]> = value.into();
+
+        self.values.push(stored.clone());
+        self.ids.insert(stored, id);
+        id
+    }
+
+    /// The slice numbered `id`.
+    fn get(&self, id: u32) -> &[T] {
+        &self.values[id as usize]
+    }
 }

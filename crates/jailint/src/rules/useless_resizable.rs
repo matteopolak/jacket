@@ -16,16 +16,17 @@
 //! (according to checked effects). Passing the array anywhere else (to a procedure, into another variable,
 //! out of a `return`) may need the `[..]` type, so those locals are left alone, as are adds
 //! made inside loops, branches or with several items at once. No fix.
-use super::effects::{self, Effect};
-use super::{calls_noted, statement_lists};
-use crate::Finding;
-use crate::syntax::Cx;
 use jaic::ast::walk::{Node, walk};
 use jaic::ast::{
     ArraySize, Decl, DeclKind, Expr, ExprKind as E, ForOver, Stmt, StmtKind as S, UnOp,
 };
 use jaic::fxhash::HashSet;
 use jaic::source::Span;
+
+use super::effects::{self, Effect};
+use super::{calls_noted, statement_lists};
+use crate::Finding;
+use crate::syntax::Cx;
 
 /// The rule's name, group and one-line summary, and its check.
 pub(crate) const INFO: super::RuleInfo = super::RuleInfo {

@@ -356,6 +356,8 @@ NARROW = {
         "crates/jaic-cli-args/src/**",
         "crates/argdef/src/**",
         "crates/argdef-derive/src/**",
+        "crates/structeq/src/**",
+        "crates/structeq-derive/src/**",
         "crates/jaic/src/**",
         "crates/jaic-syntax/src/**",
         "tools/differential/**",

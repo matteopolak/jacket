@@ -28,6 +28,12 @@ impl Compiler {
     /// instance. Call after `ide_check_all`, only for an editor: the facts name stand-in types,
     /// which a linter should not see.
     pub fn ide_sketch_polymorphs(&mut self) {
+        self.ide_sketch_polymorphs_from(0);
+    }
+
+    /// `ide_sketch_polymorphs` for the procedures from `first` on: what an edit declared, in a
+    /// compile that was sketched already.
+    pub(crate) fn ide_sketch_polymorphs_from(&mut self, first: usize) {
         let (entities, procs) = (self.ns.entities.len(), self.pr.procs.len());
         let Some(ide) = self.ed.facts_mut() else {
             return;
@@ -57,7 +63,8 @@ impl Compiler {
                     .is_some_and(|ide| ide.expanded_macros.contains(i))
             };
 
-            if !(p.is_poly || p.is_macro)
+            if (id.0 as usize) < first
+                || !(p.is_poly || p.is_macro)
                 || p.bindings.is_some()
                 || p.instances.values().any(|&i| self.ide_body_checked(i))
                 || (p.is_macro
@@ -79,7 +86,10 @@ impl Compiler {
             }
         }
 
-        self.ide_sketch_structs();
+        if first == 0 {
+            self.ide_sketch_structs();
+        }
+
         let (entities, procs) = (self.ns.entities.len(), self.pr.procs.len());
 
         if let Some(ide) = self.ed.facts_mut() {

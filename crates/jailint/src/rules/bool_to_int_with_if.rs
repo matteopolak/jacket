@@ -13,14 +13,15 @@
 //! literals `1` and `0` (either way round, the second as `cast(int) !c`), and on an `if`/`else`
 //! that assigns them to the same side-effect-free target. The editor offers the cast, naming the
 //! result's type; `--fix` leaves it.
-use super::needless_bool::condition;
-use super::{pure, suggesting};
-use crate::syntax::Cx;
-use crate::{Edit, Finding};
 use jaic::ast::walk::{Node, walk};
 use jaic::ast::{AssignOp, Expr, ExprKind as E, Stmt, StmtKind as S};
 use jaic::source::Span;
 use jaic::types::TypeId;
+
+use super::needless_bool::condition;
+use super::{pure, suggesting};
+use crate::syntax::Cx;
+use crate::{Edit, Finding};
 
 /// The rule's name, group and one-line summary, and its check.
 pub(crate) const INFO: super::RuleInfo = super::RuleInfo {

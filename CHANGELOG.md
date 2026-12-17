@@ -54,6 +54,7 @@ Compile-time code catches heap overruns.
 - A [Zed extension](docs/editors/zed-extension.md) highlights Jai with a Tree-sitter grammar and starts `jailsp`.
 - `Bindings_Generator` turns header comments into Markdown doc comments ([bindings comments](docs/tools/bindings-comments.md)).
 - The language server fades code that an unused-code lint marks.
+- `unconditional_recursion` denies a procedure that calls itself on every path, such as `free(pool)` inside `free`.
 - `jaic` itself reports unused code, takes `-W`, `-A` and `-D` for every rule and reads `[lint]` from `jacket.toml`.
 
 ### Changed
