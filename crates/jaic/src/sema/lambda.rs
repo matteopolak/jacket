@@ -256,9 +256,28 @@ impl Compiler {
         bindings: &mut Vec<(Sym, Value, TypeId)>,
         span: Span,
     ) -> Result<()> {
+        let Some((_, ty)) = self.lambda_for_pattern(pattern, arg, def_scope, bindings, span)?
+        else {
+            return Ok(());
+        };
+
+        self.match_pattern(pattern, ty, bindings, def_scope)
+    }
+
+    /// The instance of a lambda for a procedure type pattern such as `(T) -> $R`, and its type:
+    /// the lambda is instantiated with the parameter types bound so far. `None` when `pattern`
+    /// is no procedure type.
+    pub fn lambda_for_pattern(
+        &mut self,
+        pattern: &ast::Expr,
+        arg: (ScopeId, &Arc<ast::ProcHeader>, &ast::Expr),
+        def_scope: ScopeId,
+        bindings: &[(Sym, Value, TypeId)],
+        span: Span,
+    ) -> Result<Option<(ProcId, TypeId)>> {
         let (arg_scope, header, body) = arg;
         let E::ProcType(pattern_header) = &pattern.kind else {
-            return Ok(());
+            return Ok(None);
         };
 
         if pattern_header.params.len() != header.params.len() {
@@ -282,7 +301,7 @@ impl Compiler {
             ));
         }
 
-        let known = self.const_scope(def_scope, bindings.clone(), span);
+        let known = self.const_scope(def_scope, bindings.to_vec(), span);
         let mut params = Vec::new();
 
         for p in &pattern_header.params {
@@ -306,7 +325,7 @@ impl Compiler {
         let inst = self.lambda_instance(proc, &params, ret, span)?;
         let ty = self.proc_type(inst, span)?;
 
-        self.match_pattern(pattern, ty, bindings, def_scope)
+        Ok(Some((inst, ty)))
     }
 }
 

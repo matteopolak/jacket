@@ -19,6 +19,7 @@ lsp = ["compiler", "dep:jai-language-server"]
 
 [dependencies]
 insta = { version = "=1.49.0" }
+serde_json = "=1.0.154"
 jacket-config = { path = "../jacket-config" }
 jaic = { path = "../jaic" }
 jaic-syntax = { path = "../jaic-syntax" }

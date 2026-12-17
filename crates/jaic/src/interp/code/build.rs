@@ -13,7 +13,12 @@ type LoweredLocs = (Vec<(u32, u32, u32)>, Vec<(u32, u32)>);
 /// only calls and failures look at it, so it is looked up there instead: calls and `Op::Ir`
 /// carry their location, and `Code::loc_at` finds the one in effect at any op. Returns the
 /// distinct locations and where each applies.
-fn lower_locs(ops: &mut Vec<Op>, pool: &mut [u32], blocks: &mut [CodeBlock]) -> LoweredLocs {
+fn lower_locs(
+    ops: &mut Vec<Op>,
+    pool: &mut [u32],
+    blocks: &mut [CodeBlock],
+    debug: bool,
+) -> LoweredLocs {
     let mut locs: Vec<(u32, u32, u32)> = Vec::new();
     let mut index = crate::fxhash::HashMap::default();
     let mut marks = Vec::new();
@@ -22,6 +27,9 @@ fn lower_locs(ops: &mut Vec<Op>, pool: &mut [u32], blocks: &mut [CodeBlock]) -> 
 
     for block in blocks.iter_mut() {
         let (start, end) = (block.start as usize, block.end as usize);
+        // The line the debug form last marked in this block: a statement's several locations
+        // on one line are one stop.
+        let mut marked: Option<(u32, u32)> = None;
 
         block.start = kept.len() as u32;
 
@@ -39,6 +47,15 @@ fn lower_locs(ops: &mut Vec<Op>, pool: &mut [u32], blocks: &mut [CodeBlock]) -> 
                         locs.len() as u32 - 1
                     });
                     marks.push((kept.len() as u32, current));
+
+                    if debug && marked != Some((file, line)) {
+                        marked = Some((file, line));
+                        kept.push(Op::Line {
+                            file,
+                            line,
+                            col,
+                        });
+                    }
                 }
                 Op::Call {
                     at, ..
@@ -126,6 +143,30 @@ fn entry_locs(func: &ir::Func) -> Vec<Option<(u32, u32, u32)>> {
     entry
 }
 
+/// The slots that hold a variable a debugger shows.
+fn debug_slots(func: &ir::Func) -> Vec<bool> {
+    let mut keep = vec![false; func.slots.len()];
+    let Some(debug) = &func.debug else {
+        return keep;
+    };
+    let named: crate::fxhash::HashSet<u32> = debug.vars.iter().map(|v| v.addr.0).collect();
+
+    for block in &func.blocks {
+        for inst in &block.insts {
+            if let Inst::SlotAddr {
+                dst,
+                slot,
+            } = inst
+                && named.contains(&dst.0)
+            {
+                keep[slot.0 as usize] = true;
+            }
+        }
+    }
+
+    keep
+}
+
 pub(in crate::interp) fn fingerprint(func: &ir::Func) -> (usize, usize, usize, usize) {
     (
         func.blocks.as_ptr() as usize,
@@ -178,12 +219,21 @@ pub(super) struct Builder<'a> {
     pub(super) block_start_mark: usize,
 }
 
+/// What kind of code to make from the IR.
+#[derive(Clone, Copy)]
+pub(in crate::interp) struct Form {
+    /// Join blocks that run one after another (`flow::straighten`).
+    pub straighten: bool,
+    /// Keep a marker at each statement for a debugger (`Op::Line`).
+    pub debug: bool,
+}
+
 pub(in crate::interp) fn build(
     func: &ir::Func,
     frame_offsets: &[u64],
     late_value: &dyn Fn(ir::FuncId) -> bool,
     read_only: &dyn Fn(GlobalId) -> bool,
-    straighten: bool,
+    form: Form,
     layout: &DataLayout,
     addresses: AddressMap,
 ) -> Code {
@@ -380,9 +430,15 @@ pub(in crate::interp) fn build(
         block.end = ops.len() as u32;
     }
 
+    // A debugger reads variables from their slots: those stay in memory.
+    let keep = if form.debug {
+        debug_slots(func)
+    } else {
+        Vec::new()
+    };
     let nregs = promote::promote(
         func,
-        frame_offsets,
+        (frame_offsets, &keep),
         &b.defs,
         &mut ops,
         &mut b.pool,
@@ -394,11 +450,11 @@ pub(in crate::interp) fn build(
         *op = specialize(*op, layout, addresses);
     }
 
-    if straighten && !switches().no_flow {
+    if form.straighten && !switches().no_flow {
         flow::straighten(&mut ops, &mut blocks);
     }
 
-    let (locs, loc_marks) = lower_locs(&mut ops, &mut b.pool, &mut blocks);
+    let (locs, loc_marks) = lower_locs(&mut ops, &mut b.pool, &mut blocks, form.debug);
     // Endings named blocks; now they name ops.
     let mut regs = nregs;
 

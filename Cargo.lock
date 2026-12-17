@@ -599,6 +599,7 @@ dependencies = [
  "jacket-output",
  "jaic",
  "jaic-cli-args",
+ "jaic-debug",
  "jaic-toolchain",
  "jailint",
  "pulldown-cmark",
@@ -688,6 +689,7 @@ dependencies = [
  "jaic",
  "jaic-cli-args",
  "jaic-cranelift",
+ "jaic-debug",
  "jaic-llvm",
  "jaic-native",
  "jaic-toolchain",
@@ -719,6 +721,17 @@ dependencies = [
  "jaic-dwarf",
  "jaic-native",
  "object",
+ "test-support",
+]
+
+[[package]]
+name = "jaic-debug"
+version = "0.46.1"
+dependencies = [
+ "jacket-config",
+ "jaic",
+ "rustix",
+ "serde_json",
  "test-support",
 ]
 
@@ -1177,6 +1190,7 @@ dependencies = [
  "jaic-syntax",
  "jaic-toolchain",
  "rustix",
+ "serde_json",
  "windows-sys",
 ]
 

@@ -1,6 +1,6 @@
 // Launches VS Code with the extension and runs test/e2e/suite in its extension host.
 //
-//   JAILSP=/path/to/jailsp JAIFMT=/path/to/jaifmt [VSCODE_EXECUTABLE=...] npm run test:e2e
+//   JAILSP=/path/to/jailsp JAIFMT=/path/to/jaifmt JAIC=/path/to/jaic [VSCODE_EXECUTABLE=...] npm run test:e2e
 //
 // Use the real formatter: the selection tests check statement formatting as well as applying
 // edits. VS Code is downloaded into .vscode-test/ unless VSCODE_EXECUTABLE names an installed one.
@@ -53,6 +53,9 @@ async function main(): Promise<void> {
   const jaifmt = process.env.JAIFMT;
   if (!jaifmt) throw new Error("set JAIFMT to a jaifmt executable built from this checkout (jaic jaifmt/main.jai -exe target/jaifmt)");
 
+  const jaic = process.env.JAIC;
+  if (!jaic) throw new Error("set JAIC to a jaic executable built from this checkout (cargo build -p jaic-cli); the compile-time debugging tests run it");
+
   const workspace = mkdtempSync(path.join(tmpdir(), "jai-e2e-"));
   cpSync(path.join(root, "test", "e2e", "fixture"), workspace, { recursive: true });
   mkdirSync(path.join(workspace, ".vscode"), { recursive: true });
@@ -62,8 +65,26 @@ async function main(): Promise<void> {
       {
         "jacket.server.path": path.resolve(jailsp),
         "jacket.formatter.path": path.resolve(jaifmt),
+        "jacket.compiler.path": path.resolve(jaic),
         "jacket.toolchain.autoDownload": "never",
         "jacket.trace.server": "messages",
+      },
+      null,
+      2,
+    ),
+  );
+
+  // The compile-time debugging tests start these by name; `followWith` runs the second after the first.
+  const program = path.join(workspace, "compile_time.jai");
+  writeFileSync(
+    path.join(workspace, ".vscode", "launch.json"),
+    JSON.stringify(
+      {
+        version: "0.2.0",
+        configurations: [
+          { type: "jai-compile-time", request: "launch", name: "Compile time, then the next", file: program, followWith: "The next one" },
+          { type: "jai-compile-time", request: "launch", name: "The next one", file: program },
+        ],
       },
       null,
       2,

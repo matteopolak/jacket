@@ -18,6 +18,7 @@ The Visual Studio Code extension (ID `matteopolak.jacket`) gives VS Code Jai sup
 - **Test explorer.** It lists tests with `jacket test --list --format json` (files, tests, `@cases` cases) and relists on save. It runs tests with `jacket test --format json --exact NAME...` and maps events as they stream. A failed check becomes a message at its file and line. It needs a trusted workspace. `jailsp` also puts *Run test* and *Debug test* lenses over each `@test`. *Debug* only shows a message, since there is no Jai debug configuration.
 - **Notes' places.** `jailsp` publishes each place a diagnostic's note points to as a hint with `data.related` ([the language server](../maintainers/compiler/language-server.md#diagnostics-notes)). VS Code draws hints as faint dots, so `relatedNotesUi.ts` underlines those hints with a wavy line in the `jai.relatedDiagnostic` theme colour (green by default; `workbench.colorCustomizations` changes it). `jacket.diagnostics.underlineRelated` turns it off. Hovering a note's place shows the note, then the whole diagnostic, with links to its place and its other notes; hovering the diagnostic links to each note.
 - **Run and Debug above `main`.** `jailsp` puts *Run* and *Debug* above the top-level `main` of a file that is a program's entry; a `main` in a module, or in a file another file loads, has none. *Run* starts a task and *Debug* starts the `jai` debug configuration. A file nothing else builds is run with `jacket run <file>`, as *Run File* does, and debugged with `jaic -O0`. A file that is an entry in `jacket.toml` is built by `jacket`, which applies the project's settings. A file a build script adds with `add_build_file` runs through that script: `jacket run <script>`, or for *Debug* `jacket build <script>` and then CodeLLDB on the executable the build reports. `jacket.codeLens.run` turns them off. Debugging needs the CodeLLDB extension.
+- **Compile-time debugging.** The `jai-compile-time` debug type stops at breakpoints in `#run`, metaprograms and build scripts, with no other extension needed; see [debugging compile-time code](../tools/debugging-compile-time-code.md#in-vs-code). *Jacket: Debug Compile-Time Code* starts it for the open file.
 - **Commands.** *Run File* runs `jacket run <file> <jacket.run.arguments>`, which builds the file natively and runs it; *Build/Check File* run `jaic <file> [-check] <jacket.run.arguments>`. Each runs as a task. `source.fixAll.jailint` works with `editor.codeActionsOnSave`.
 
 ### Finding the tools
@@ -86,7 +87,7 @@ corepack enable && pnpm install
 pnpm run build           # grammar, schemas, dist/extension.cjs
 pnpm run lint            # oxlint, tsc, generated files up to date
 pnpm test                # unit and grammar tests
-JAILSP=../../target/debug/jailsp [JAIFMT=...] pnpm run test:e2e
+JAILSP=../../target/debug/jailsp JAIFMT=... JAIC=../../target/debug/jaic pnpm run test:e2e
 pnpm run package         # jacket-vscode-<version>.vsix
 ```
 

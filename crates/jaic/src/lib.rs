@@ -16,6 +16,7 @@ pub mod abi;
 pub mod alloc_profile;
 pub mod build;
 pub mod builtin_keys;
+pub mod debugger;
 pub mod doc_inserts;
 pub mod few;
 pub mod fiber;

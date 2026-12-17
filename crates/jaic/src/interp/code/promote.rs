@@ -314,6 +314,9 @@ pub(super) fn visit(op: &mut Op, pool: &mut [u32], f: &mut impl FnMut(Use, &mut 
         | Op::Loc {
             ..
         }
+        | Op::Line {
+            ..
+        }
         | Op::Ir {
             ..
         }
@@ -483,7 +486,7 @@ struct Pass<'a> {
 /// indices) into registers, and tidy up after. Returns the number of registers now needed.
 pub(super) fn promote(
     func: &ir::Func,
-    offsets: &[u64],
+    (offsets, keep): (&[u64], &[bool]),
     defs: &[u32],
     ops: &mut Vec<Op>,
     pool: &mut Vec<u32>,
@@ -491,7 +494,7 @@ pub(super) fn promote(
     layout: &DataLayout,
 ) -> usize {
     let base = func.vals.len() as u32;
-    let Some(pieces) = pieces(func, offsets, ops, layout) else {
+    let Some(pieces) = pieces(func, offsets, keep, ops, layout) else {
         return base as usize;
     };
     // The pieces' registers, in the order of their offsets.
@@ -581,12 +584,15 @@ fn store_to(r: u32, size: u8, value: u32) -> Op {
 fn pieces(
     func: &ir::Func,
     offsets: &[u64],
+    keep: &[bool],
     ops: &[Op],
     layout: &DataLayout,
 ) -> Option<HashMap<u64, (u8, u32)>> {
     let slot_of = |off: u64| offsets.partition_point(|&o| o <= off).checked_sub(1);
     // Slots whose address is taken, or that are reached any other way than by frame ops.
-    let mut bad = vec![false; func.slots.len()];
+    let mut bad: Vec<bool> = (0..func.slots.len())
+        .map(|s| keep.get(s).copied().unwrap_or(false))
+        .collect();
     let mut accesses: Vec<Vec<(u64, u8)>> = vec![Vec::new(); func.slots.len()];
 
     for op in ops {

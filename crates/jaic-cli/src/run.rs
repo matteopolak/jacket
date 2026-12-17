@@ -25,6 +25,9 @@ const RUN_COST_ROWS: usize = 25;
 /// ten times what the editor allows, since a build may legitimately spend longer than a keystroke.
 const DEFAULT_RUN_BUDGET: u64 = 10 * jaic::ide::lint_compile::CheckLimits::DEFAULT_EVAL_STEPS;
 
+/// The same for a session under `-debug_compile_time`.
+const DEBUG_RUN_BUDGET: u64 = 100 * DEFAULT_RUN_BUDGET;
+
 pub(super) fn run(cli: Cli) -> ExitCode {
     jaic::knobs::set(tuning::knobs(&cli));
 
@@ -36,8 +39,21 @@ pub(super) fn run(cli: Cli) -> ExitCode {
         jaic::alloc_profile::enable();
     }
 
+    let debugger = match start_debugger(&cli) {
+        Ok(session) => session,
+        Err(code) => return code,
+    };
+
     start_progress(&cli);
-    let code = timings::time("total", || compile_and_run(cli));
+
+    let code = match &debugger {
+        // Nothing runs until the client has said it is ready; one that left first ends the compile.
+        Some(session) if !session.hub().wait_configured() => {
+            print_error("the debugger client left before the compile started");
+            ExitCode::from(1)
+        }
+        _ => timings::time("total", || compile_and_run(cli)),
+    };
 
     // A failed compile ends with the failed verdict; a finished one already printed its own.
     jaic::progress::abandon();
@@ -53,7 +69,47 @@ pub(super) fn run(cli: Cli) -> ExitCode {
     }
 
     jaic::interp::line_cover::write();
+
+    if let Some(session) = debugger {
+        // `ExitCode` hides its value, so the client is told whether the compile succeeded.
+        session.finish(i32::from(code != ExitCode::SUCCESS));
+    }
+
     code
+}
+
+/// Start the debugger `-debug_compile_time` asked for, if it did.
+fn start_debugger(cli: &Cli) -> Result<Option<jaic_debug::Session>, ExitCode> {
+    let Some(value) = &cli.tuning.debug_compile_time else {
+        return Ok(None);
+    };
+
+    // A stored unit is declared from its record, so its `#run` would never run to be stopped in.
+    if cli.tuning.unit_store.is_some() {
+        print_error(
+            "`-debug_compile_time` and `-dev_unit_store` cannot be used together: a unit read \
+             from the store does not run its compile-time code",
+        );
+
+        return Err(ExitCode::from(2));
+    }
+
+    let started = jaic_debug::parse_mode(value)
+        .map_err(|message| std::io::Error::new(std::io::ErrorKind::InvalidInput, message))
+        .and_then(|mode| {
+            let hub = jaic::debugger::Hub::new();
+
+            jaic::debugger::install(Arc::clone(&hub));
+            jaic_debug::start(mode, hub)
+        });
+
+    match started {
+        Ok(session) => Ok(Some(session)),
+        Err(error) => {
+            print_error(&error.to_string());
+            Err(ExitCode::from(2))
+        }
+    }
 }
 
 fn compile_and_run(mut cli: Cli) -> ExitCode {
@@ -502,11 +558,13 @@ fn host_options(cli: &Cli, stdlib: &Path, main: &Path) -> Options {
     options.eval_step_limit = match cli.tuning.run_budget {
         Some(0) => None,
         Some(blocks) => Some(blocks),
+        // A debugger is slow and a stop is not work: a runaway loop still ends, much later.
+        None if cli.tuning.debug_compile_time.is_some() => Some(DEBUG_RUN_BUDGET),
         None => Some(DEFAULT_RUN_BUDGET),
     };
     options.eval_step_flag = Some("-run_budget");
-    // Only native output has a use for variable and type descriptions.
-    options.debug_info = cli.mode == Mode::Build;
+    // Native output and a compile-time debugger have a use for variable and type descriptions.
+    options.debug_info = cli.mode == Mode::Build || cli.tuning.debug_compile_time.is_some();
 
     if cli.backtrace_on_crash && options.os != TargetOs::Wasm {
         options.backtrace_on_crash = true;

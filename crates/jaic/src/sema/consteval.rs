@@ -30,6 +30,23 @@ impl Compiler {
 
         f.b.func.origin = origin;
         f.compile_time = true;
+
+        // A debugger shows the code of a `#run` like any procedure's: it names the thunk's
+        // frame and gets the variables the block declares.
+        if crate::debugger::attached().is_some() {
+            f.b.func.debug = Some(Box::new(ir::FuncDebug {
+                name: origin.thunk_name().to_string(),
+                file: file.0,
+                line: 0,
+                scopes: vec![ir::DebugScope {
+                    parent: 0,
+                    line: 0,
+                    col: 0,
+                }],
+                vars: Vec::new(),
+            }));
+        }
+
         f.take_context_param(f.b.param(0));
         f
     }
@@ -152,6 +169,13 @@ impl Compiler {
         }
 
         let mut func = f.b.finish();
+
+        if let Some(debug) = func.debug.as_mut() {
+            let (line, _) = self.src.sources.get(span.file).line_col(span.start);
+
+            debug.file = span.file.0;
+            debug.line = line;
+        }
 
         if func.name.is_empty() {
             func.name = func.origin.thunk_name().into();

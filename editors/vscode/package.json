@@ -270,6 +270,126 @@
             }
           }
         ]
+      },
+      {
+        "type": "jai-compile-time",
+        "label": "Jai (compile time)",
+        "languages": [
+          "jai"
+        ],
+        "configurationAttributes": {
+          "launch": {
+            "properties": {
+              "file": {
+                "type": "string",
+                "default": "${file}",
+                "markdownDescription": "The `.jai` file whose compile-time code to debug: built with `jaic`, or the build script when `via` is `script`."
+              },
+              "via": {
+                "type": "string",
+                "enum": [
+                  "file",
+                  "project",
+                  "script"
+                ],
+                "default": "file",
+                "markdownDescription": "How it is started: `file` with `jaic`, or a `project` entry or a build `script` with `jacket build --debug-meta`."
+              },
+              "target": {
+                "type": "string",
+                "markdownDescription": "The file `jacket build` is given for `project` and `script`. Defaults to `file`."
+              },
+              "projectRoot": {
+                "type": "string",
+                "markdownDescription": "The folder `jacket build` runs in for `project` and `script`. Defaults to the file's folder."
+              },
+              "args": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "default": [],
+                "markdownDescription": "Extra compiler arguments, after the ones the debugger adds."
+              },
+              "followWith": {
+                "type": "string",
+                "markdownDescription": "The name of another launch configuration to start when the compile ends without an error, for example a `jai` one that debugs the program that was just built."
+              }
+            }
+          },
+          "attach": {
+            "required": [
+              "port",
+              "token"
+            ],
+            "properties": {
+              "port": {
+                "type": "number",
+                "markdownDescription": "The port in `jaic: debugger listening on 127.0.0.1:PORT token=TOKEN`."
+              },
+              "token": {
+                "type": "string",
+                "markdownDescription": "The one-time token from the same line."
+              },
+              "host": {
+                "type": "string",
+                "default": "127.0.0.1",
+                "markdownDescription": "The compiler listens on the loopback address only."
+              }
+            }
+          }
+        },
+        "initialConfigurations": [
+          {
+            "type": "jai-compile-time",
+            "request": "launch",
+            "name": "Debug compile time of current file",
+            "file": "${file}"
+          },
+          {
+            "type": "jai-compile-time",
+            "request": "launch",
+            "name": "Debug the build script",
+            "file": "${workspaceFolder}/build.jai",
+            "via": "script",
+            "projectRoot": "${workspaceFolder}"
+          }
+        ],
+        "configurationSnippets": [
+          {
+            "label": "Jai: Debug Compile Time",
+            "description": "Stop at breakpoints in #run, metaprograms and build scripts",
+            "body": {
+              "type": "jai-compile-time",
+              "request": "launch",
+              "name": "Debug compile time of ${1:main.jai}",
+              "file": "^\"\\${workspaceFolder}/${1:main.jai}\""
+            }
+          },
+          {
+            "label": "Jai: Debug Build Script",
+            "description": "Debug the build script with jacket build --debug-meta",
+            "body": {
+              "type": "jai-compile-time",
+              "request": "launch",
+              "name": "Debug the build script",
+              "file": "^\"\\${workspaceFolder}/${1:build.jai}\"",
+              "via": "script",
+              "projectRoot": "^\"\\${workspaceFolder}\""
+            }
+          },
+          {
+            "label": "Jai: Debug Compile Time, Then Program",
+            "description": "Debug the compile-time code, then the program it built with CodeLLDB",
+            "body": {
+              "type": "jai-compile-time",
+              "request": "launch",
+              "name": "Debug compile time of ${1:main.jai}",
+              "file": "^\"\\${workspaceFolder}/${1:main.jai}\"",
+              "followWith": "${2:Debug main.jai}"
+            }
+          }
+        ]
       }
     ],
     "colors": [
@@ -295,6 +415,12 @@
         "title": "Run File",
         "category": "Jacket",
         "icon": "$(play)"
+      },
+      {
+        "command": "jacket.debugCompileTime",
+        "title": "Debug Compile-Time Code",
+        "category": "Jacket",
+        "icon": "$(debug-alt)"
       },
       {
         "command": "jacket.buildFile",
@@ -344,6 +470,10 @@
         },
         {
           "command": "jacket.checkFile",
+          "when": "editorLangId == jai"
+        },
+        {
+          "command": "jacket.debugCompileTime",
           "when": "editorLangId == jai"
         }
       ],

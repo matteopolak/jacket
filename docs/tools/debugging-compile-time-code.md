@@ -1,0 +1,68 @@
+# Debugging compile-time code
+
+`jaic -debug_compile_time` lets an editor stop inside code the compiler runs while it compiles: a `#run`, a metaprogram, a build script. It speaks the [Debug Adapter Protocol](https://microsoft.github.io/debug-adapter-protocol/), so any editor with a DAP client can use it. The design is in [compile-time debugging](../maintainers/compiler/compile-time-debugging.md); this page says what works today.
+
+## Start a session
+
+```sh
+jaic main.jai -debug_compile_time           # listen on 127.0.0.1 and wait for a client
+jaic main.jai -debug_compile_time=5678      # listen on a fixed port
+jaic main.jai -debug_compile_time=stdio     # speak the protocol on standard input and output
+```
+
+- `jacket build --debug-meta[=stdio|PORT]` is the same for a project: the build script, the metaprograms it drives and every `#run` wait for a client. `jacket check` and `jacket run` take it too.
+- The compile does not start until the client sends `configurationDone`.
+- Listening prints one line on standard error, `jaic: debugger listening on 127.0.0.1:PORT token=TOKEN`. Set `JAIC_DEBUG_ADDRESS_FILE` to also get `{"host", "port", "token"}` as JSON in a file.
+- The client sends the token as the `token` field of its `launch` or `attach` request. A client without it is refused and disconnected.
+- In `stdio` mode, what the compiler and your code print arrives as `output` events, so it cannot corrupt the stream.
+- The session ends with `exited` and `terminated`; the exit code is 0 for a compile that succeeded.
+
+## What works today
+
+- **Breakpoints** on lines of `.jai` files, including conditional ones (any expression `Evaluate` accepts, such as `i == 2 && total > 10`), hit counts (`3`, `>= 3`, `% 4`) and log points. A breakpoint is grey (unverified) until the procedure that holds it has been built, which happens when it is first called.
+- **Stopping and going on**: continue, step over, step in, step out and pause. Stepping is by line.
+- **Call stack** of the interpreter's procedures, without generated procedures that have no source.
+- **Failures.** A failed `assert`, an out-of-bounds index, a null pointer, a division by zero, a runaway recursion or an exhausted `-run_budget` stop the session as an exception with the stack intact. Continue lets the compile report it as usual.
+- **Stepping out of the last frame** of a `#run` ends the step; the compile goes on.
+- A client that disconnects, or dies, while the program is stopped ends the compile with `compile stopped by the debugger`.
+- Raising the step budget: a session allows a hundred times the default `-run_budget`, so a runaway loop still ends; give `-run_budget` to change it.
+
+- **Variables.** Parameters and locals of the selected frame, with their types: numbers, bools, strings, enums and flag enums, structs, unions, arrays, array views, pointers, `Any` and `Type`. A name in an inner block hides an outer one. Structs, arrays and pointers open to their members; long arrays page. A pointer that cannot be read shows `<unreadable>` and does no harm.
+- **Watch, hover and the debug console** evaluate paths such as `shape.origin.x`, `numbers[i + 1]`, `pointer.*`, `label.count` and comparisons. Expressions only read; calling a procedure is not supported.
+
+- **Metaprograms and workspaces.** A breakpoint in a `#run` block, in a message loop or in a handler stops there. When a workspace's own `#run` stops, the stack ends with a dimmed `[compiler]` frame and then the metaprogram that was waiting. Stepping over `compiler_wait_for_message` runs the compiler until the next message.
+- **Generated code.** Text from `#insert` or `add_build_string` opens in the editor as a read-only source, and you can stop and step in it like any file.
+- Not with `-dev_unit_store`; a stored unit would not run its `#run` code.
+
+- **Threads.** The Threads list shows every thread of the compile-time program and where it is, such as `thread 2 (lock)` for a thread waiting for a mutex. Stopping is for all of them. Variables are for the thread that stopped. Pause waits for the next statement and says so if the program is in a native call.
+
+## In VS Code
+
+The extension has a second debug type, `jai-compile-time`. It needs no other extension: it starts `jaic` or `jacket` as the debug adapter, so gutter breakpoints, the Run and Debug view, the call stack, Variables, Watch, hover and the debug console work as for any program. The compile's own output appears in the debug console.
+
+- **F5 on a build script.** *Add Configuration* offers *Debug the build script*, which runs `jacket build build.jai --debug-meta=stdio`. *Debug compile time of current file* runs `jaic FILE -debug_compile_time=stdio`. *Jacket: Debug Compile-Time Code* does the same for the open file without a launch.json.
+- **Attach.** `{ "type": "jai-compile-time", "request": "attach", "port": 5678, "token": "..." }` connects to a compiler that printed its listening line, for example one in a terminal started with `jacket build --debug-meta`.
+- **Then the program.** Give the configuration `"followWith": "Name of a jai configuration"` and, when the compile ends without an error, the extension starts that configuration (CodeLLDB on the built program). A compound launch also works if you want both at once.
+- It needs a trusted workspace, since the compiler runs the code.
+
+## Other editors
+
+Any DAP client can start `jaic FILE -debug_compile_time=stdio` (or `jacket build --debug-meta=stdio`) as its adapter command, or connect to the port in listen mode with the token.
+
+## Staying attached across rebuilds
+
+`jacket watch --debug-meta` builds, then builds again whenever a `.jai` file in the project changes, and keeps one debug session for all of them. Attach or launch from the editor once (use `jacket watch --debug-meta=stdio` as the adapter command); the breakpoints you set stay, are set again in each build, and stop each time compile-time code reaches them. When a build ends the console says so and waits for the next edit. Disconnecting ends `jacket watch`.
+
+- Only the stdio session is offered (`--debug-meta=PORT` is refused).
+- Breakpoints set between builds are kept and show as unverified until the next build.
+- Only `.jai` files below the project folder start a rebuild.
+- Without `--debug-meta` the command just rebuilds on each change.
+
+## What it costs
+
+Nothing when you do not ask for it: a compile without `-debug_compile_time` executes the same instructions as before the debugger existed. In a session, a line with a conditional breakpoint costs about 4,400 instructions each time the program passes it, so put a condition on a line a loop passes ten million times only when you can wait for it; every statement of a debugged compile also pays a small line check. The measurement is in [compile-time debugging](../maintainers/compiler/compile-time-debugging.md#measured-answers).
+
+## Safety
+
+- A listening session binds `127.0.0.1` only, serves one client, and refuses a client without the one-time token.
+- The editor runs the compiler, which runs your code: open the workspace as trusted only if you trust that code.

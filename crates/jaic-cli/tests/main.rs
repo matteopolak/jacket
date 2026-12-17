@@ -36,6 +36,8 @@ mod compiler_catalogue;
 mod compiler_primitives;
 #[path = "cross_run_scaling.rs"]
 mod cross_run_scaling;
+#[path = "debug_compile_time.rs"]
+mod debug_compile_time;
 #[path = "default_metaprogram.rs"]
 mod default_metaprogram;
 #[path = "deferred_calls.rs"]

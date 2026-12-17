@@ -290,8 +290,28 @@ pub(crate) fn jaic_argv(
     }
 
     argv.extend(project_flags(args, ctx.loaded, ctx.profile)?);
-    argv.extend(args.iter().cloned());
+    argv.extend(debug_meta(args));
     Ok(argv)
+}
+
+/// `args` with jacket's `--debug-meta[=stdio|PORT]` spelled the way jaic takes it,
+/// `-debug_compile_time[=...]`: the build script and everything it runs wait for a debugger.
+pub(crate) fn debug_meta(args: &[OsString]) -> Vec<OsString> {
+    let region = flag_region(args).len();
+
+    args.iter()
+        .enumerate()
+        .map(|(i, arg)| {
+            let spelled = text(arg);
+
+            match spelled.strip_prefix("--debug-meta") {
+                Some(rest) if i < region && (rest.is_empty() || rest.starts_with('=')) => {
+                    OsString::from(format!("-debug_compile_time{rest}"))
+                }
+                _ => arg.clone(),
+            }
+        })
+        .collect()
 }
 
 /// Where a build's output may go into the project's output folder: whether jacket places the

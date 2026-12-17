@@ -4,7 +4,7 @@
 //                                             images/icon.svg
 //   node scripts/build.ts doc-image [--check]  1200×630 documentation social image from docs/images/logo.svg
 //   node scripts/build.ts schemas             schemas/jacket.schema.json (not committed) from jailint's
-//                                             rules (crates/jailint/src/rules) and the keys the
+//                                             rules (the registry in crates/jaic-syntax/src/lints.rs) and the keys the
 //                                             config parsers accept, so a new rule or key is completed and
 //                                             validated in the TOML files without editing a schema by hand
 //   node scripts/build.ts license             copies the repository's LICENSE next to package.json (vsce wants
@@ -87,30 +87,24 @@ async function docImage(check: boolean) {
 
 const DOCS = "https://github.com/matteopolak/jacket/blob/main/docs/tools";
 
-// The rules, in the order of the `rules!` list in rules/mod.rs; each rule's module exports its own
-// `INFO` (name, category, summary).
-export function parseRules(registry: string, moduleSource: (name: string) => string) {
-  const list = /rules!\s*\{([^}]*)\}/.exec(registry);
-  if (!list) throw new Error("no rules! list in crates/jailint/src/rules/mod.rs");
-  const names = list[1]!
-    .split(",")
-    .map((entry) => entry.replace(/^\s*pub\([a-z]+\)\s*/, "").trim())
-    .filter(Boolean);
+// The rules `jailint` checks, in the order of the registry table in crates/jaic-syntax/src/lints.rs:
+// each `LintInfo::jailint(name, Category::X, "summary")` entry.
+export function parseRules(registry: string) {
+  const entry = /LintInfo::jailint\(\s*"([a-z_]+)",\s*Category::(\w+),\s*"((?:[^"\\]|\\.)*)"\s*,?\s*\)/g;
   const rules: { name: string; level: string; summary: string }[] = [];
-  const info = /INFO:\s*super::RuleInfo\s*=\s*super::RuleInfo\s*\{\s*name:\s*"([a-z_]+)",\s*category:\s*crate::config::Category::(\w+),\s*summary:\s*"((?:[^"\\]|\\.)*)"/;
-  for (const name of names) {
-    const match = info.exec(moduleSource(name));
-    if (!match) throw new Error(`rule module ${name} has no INFO`);
-    if (match[1] !== name) throw new Error(`rule module ${name} is named ${match[1]}`);
+  for (const match of registry.matchAll(entry)) {
+    const name = match[1]!;
     const category = match[2]!.toLowerCase();
     const level = CATEGORIES[category];
     if (level === undefined) throw new Error(`rule ${name} has unknown category ${category}`);
     rules.push({ name, level: level[0], summary: match[3]!.replace(/\\(.)/g, "$1") });
   }
+  const declared = registry.split("LintInfo::jailint(").length - 1;
+  if (declared !== rules.length) throw new Error(`${declared} jailint rules in the registry, but ${rules.length} could be read`);
   return rules;
 }
 
-// Each category's default level and meaning, as in crates/jailint/src/config.rs.
+// Each category's default level and meaning, as in `Category` in crates/jaic-syntax/src/lints.rs.
 const CATEGORIES: Record<string, [string, string]> = {
   correctness: ["deny", "code that is wrong: it does not do what it says"],
   suspicious: ["warn", "code that is most likely wrong, or does nothing"],
@@ -121,11 +115,9 @@ const CATEGORIES: Record<string, [string, string]> = {
   restriction: ["allow", "checks that forbid things a project may choose to avoid"],
 };
 
-const rulesDir = join(repository, "crates/jailint/src/rules");
-const rules = parseRules(readFileSync(join(rulesDir, "mod.rs"), "utf8"), (name) =>
-  readFileSync(join(rulesDir, `${name}.rs`), "utf8"),
-);
-if (rules.length < 10) throw new Error(`found only ${rules.length} rules in crates/jailint/src/rules/mod.rs`);
+const registryFile = "crates/jaic-syntax/src/lints.rs";
+const rules = parseRules(readFileSync(join(repository, registryFile), "utf8"));
+if (rules.length < 10) throw new Error(`found only ${rules.length} rules in ${registryFile}`);
 
 const level = (rule: { name: string; level: string; summary: string }) => ({
   type: "string",

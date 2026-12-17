@@ -350,6 +350,35 @@ impl Interp {
         inline_idle && native_idle
     }
 
+    /// The slot of the running thread, when the inline scheduler is in use.
+    pub(super) fn inline_current_slot(&self) -> Option<usize> {
+        self.isched.as_ref().map(|s| s.current)
+    }
+
+    /// The saved stacks of the threads that are not running: slot, calls and location.
+    pub(super) fn inline_thread_stacks(
+        &self,
+    ) -> Vec<(usize, Vec<super::Call>, Option<super::debug::Loc>)> {
+        let Some(sched) = self.isched.as_ref() else {
+            return Vec::new();
+        };
+
+        sched
+            .live
+            .iter()
+            .filter(|&&slot| slot != sched.current)
+            .map(|&slot| {
+                let rec = &sched.threads[slot];
+
+                match &rec.exec {
+                    Some(exec) => (slot, exec.calls.clone(), exec.loc),
+                    // Not started yet: it is at its first procedure.
+                    None => (slot, vec![(rec.func, None)], None),
+                }
+            })
+            .collect()
+    }
+
     fn isched(&mut self) -> &mut InlineSched {
         let handle_size = self.layout.pointer_size;
 

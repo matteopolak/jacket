@@ -23,7 +23,7 @@ OUTPUTS = [
 ]
 
 # `jacket` commands whose arguments belong to a tool: their `--help` is that tool's.
-PASSTHROUGH = {"build", "check", "run", "lint", "fmt", "lsp", "jaic", "jailint", "jailsp", "jaifmt"}
+PASSTHROUGH = {"build", "check", "run", "watch", "lint", "fmt", "lsp", "jaic", "jailint", "jailsp", "jaifmt"}
 
 
 def cargo(*args):
@@ -176,7 +176,7 @@ def tools_page():
         "`[experimental]` settings become `jaic` flags unless you pass them. "
         "[The `jaic` command line](../tools/cli.md) says how the flags fit together.\n",
         "#### Commands\n",
-        command_rows(jacket, ["build", "check", "run", "clean", "jaic"]),
+        command_rows(jacket, ["build", "check", "run", "watch", "clean", "jaic"]),
         "#### jaic\n",
         block(jaic, 5),
         "`--target NAME` builds for a `[target.NAME]` of `jacket.toml` or a built-in board; `jacket toolchain` "

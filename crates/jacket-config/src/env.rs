@@ -342,6 +342,11 @@ vars! {
         default: "unset",
         summary: "A file `jaic` appends the absolute path of each executable it writes to. `jacket run` and `jacket test` set it, because a metaprogram picks the name. A file that cannot be written fails the build.",
     }
+    DEBUG_ADDRESS_FILE {
+        name: "JAIC_DEBUG_ADDRESS_FILE", group: Handoff, readers: [Jaic],
+        default: "unset",
+        summary: "A file `jaic -debug_compile_time` writes the address and one-time token of its debugger to, as JSON, once it listens. An editor reads it instead of scraping standard error.",
+    }
     PROJECT {
         name: "JACKET_PROJECT", group: Handoff, readers: [Jaic],
         default: "the main file's name",

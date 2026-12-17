@@ -24,6 +24,9 @@ mod arith;
 mod calls;
 #[cfg(test)]
 mod contention_tests;
+mod debug;
+mod debug_inspect;
+mod debug_threads;
 mod executable_path;
 mod fibers;
 mod foreign;
@@ -34,6 +37,7 @@ mod heap_arena;
 mod host;
 mod host_insts;
 mod host_pages;
+pub mod inspect;
 mod intrinsics;
 mod ir_fallback;
 mod last_error;
@@ -357,6 +361,8 @@ pub struct Interp {
     /// Which notes the program reads, for the editor; `None` when nothing asked
     /// (`watch_notes`).
     pub note_watch: Option<Box<note_watch::NoteWatch>>,
+    /// The debugger attached to this process (`-debug_compile_time`); `None` without one.
+    debug: Option<Box<debug::DebugState>>,
 }
 
 /// Empty read-only data for a program whose memory is `window` (or host memory).
@@ -590,6 +596,7 @@ impl Interp {
             refused_calls: 0,
             lines: line_cover::enabled().then(Default::default),
             note_watch: None,
+            debug: debug::DebugState::attached(),
         }
     }
 

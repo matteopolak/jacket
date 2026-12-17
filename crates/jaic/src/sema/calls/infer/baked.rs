@@ -66,6 +66,35 @@ impl Compiler {
                 return Ok(());
             }
 
+            // `$f: (T, T) -> $R` given a lambda: the lambda is instantiated for the types bound so far, binds
+            // `$R` from its body and is the constant.
+            if let (
+                Some(pattern),
+                Some(ast::Expr {
+                    kind:
+                        E::Lambda {
+                            header: lambda_header,
+                            body,
+                        },
+                    ..
+                }),
+            ) = (&param.ty, &arg.expr)
+                && arg.op.is_none()
+                && procs::has_poly(pattern)
+                && let Some((inst, ty)) = self.lambda_for_pattern(
+                    pattern,
+                    (arg.scope, lambda_header, body),
+                    def_scope,
+                    &st.bindings,
+                    arg.span,
+                )?
+            {
+                self.match_pattern(pattern, ty, &mut st.bindings, def_scope)?;
+                st.bindings.push((name, Value::Proc(inst), ty));
+
+                return Ok(());
+            }
+
             let op = if let Some(op) = arg.op.clone() {
                 op
             } else {

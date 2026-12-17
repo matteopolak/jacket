@@ -98,6 +98,12 @@ pub(crate) fn parse<T: Args, S: AsRef<OsStr>>(spec: &Spec, args: &[S]) -> Result
         if opt.kind == Kind::Value {
             let missing = || Error::missing(name, opt.needs);
 
+            if opt.bare && inline.is_none() {
+                out.apply(opt.id, name, Input::Value(""))?;
+
+                continue;
+            }
+
             if opt.os {
                 let value = match inline {
                     Some(value) => OsString::from(value),

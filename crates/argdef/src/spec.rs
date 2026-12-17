@@ -48,6 +48,8 @@ pub struct Opt {
     /// Stop parsing once seen.
     pub exit: bool,
     pub attached: bool,
+    /// The value is optional and only ever inline: `-name` alone gives an empty one, `-name=x` gives `x`.
+    pub bare: bool,
     /// The value is kept as the OS gave it, not decoded as UTF-8 (`FromOsArg`).
     pub os: bool,
     /// For `Rest`: the marker that ends it.
@@ -74,6 +76,7 @@ impl Opt {
         hidden: false,
         exit: false,
         attached: false,
+        bare: false,
         os: false,
         until: "",
         prefix: "",

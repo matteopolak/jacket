@@ -15,6 +15,12 @@ use crate::source::Span;
 use crate::types::{ArrayKind, LayoutState, TypeId, TypeKind};
 
 impl Compiler {
+    /// Whether statements of `file` get positions although the procedure is in another file: a
+    /// debugger steps through the text an `#insert` made, which is a source of its own.
+    pub(super) fn debugs_virtual(&self, file: crate::source::FileId) -> bool {
+        crate::debugger::attached().is_some() && self.src.sources.get(file).is_virtual()
+    }
+
     /// Start the debug side table of a procedure body being lowered.
     pub(super) fn begin_func_debug(&mut self, f: &mut FnCtx, id: ProcId, span: Span) {
         if !self.options.debug_info() {
@@ -165,8 +171,20 @@ impl Compiler {
 
         pending.extend(self.out.program.debug_globals.iter().map(|g| g.ty));
 
+        let mut known = std::mem::take(&mut self.out.program.debug_types);
+
+        self.describe_closure(pending, &mut known);
+        self.out.program.debug_types = known;
+    }
+
+    /// The debug types of `roots` and of every type they are made of, added to `known`.
+    pub(crate) fn describe_closure(
+        &mut self,
+        mut pending: Vec<u32>,
+        known: &mut crate::fxhash::HashMap<u32, DebugType>,
+    ) {
         while let Some(key) = pending.pop() {
-            if self.out.program.debug_types.contains_key(&key) {
+            if known.contains_key(&key) {
                 continue;
             }
 
@@ -193,7 +211,7 @@ impl Compiler {
                 _ => {}
             }
 
-            self.out.program.debug_types.insert(key, ty);
+            known.insert(key, ty);
         }
     }
 

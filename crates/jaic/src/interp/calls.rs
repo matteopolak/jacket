@@ -105,6 +105,13 @@ impl Interp {
             (self.compile_time && self.call_nesting == 0).then(crate::platform::Stopwatch::start);
 
         self.call_nesting += 1;
+
+        if self.call_nesting == 1
+            && let Some(debug) = self.debug.as_mut()
+        {
+            debug.begin_run();
+        }
+
         let mut result = self.guarded(program, calls, |this| this.exec(program, func, args));
 
         if self.call_nesting == 1

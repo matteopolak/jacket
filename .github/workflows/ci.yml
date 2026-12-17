@@ -734,6 +734,8 @@ jobs:
         env:
           JAILSP: ${{ github.workspace }}/target/debug/jailsp
           JAIFMT: ${{ github.workspace }}/target/jaifmt
+          JAIC: ${{ github.workspace }}/target/debug/jaic
+          JAIC_STDLIB: ${{ github.workspace }}/stdlib
         working-directory: editors/vscode
         run: xvfb-run -a pnpm run test:e2e
       - name: Package the .vsix

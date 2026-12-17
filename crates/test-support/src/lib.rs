@@ -1,6 +1,7 @@
 //! Shared helpers for the workspace's Rust tests. A dev-dependency only (`publish = false`).
 //!
 //! - [`tmp`]: per-test scratch directories that clean up after themselves.
+//! - [`dap`]: a Debug Adapter Protocol client for tests of `-debug_compile_time`.
 //! - [`determinism`]: run `jaic` under several symbol-number scrambles and compare.
 //! - [`no_access`]: address space that faults on every access, for wild-pointer tests.
 //! - [`process`]: run a child process and fail with its output unless it succeeds.
@@ -18,6 +19,7 @@
 //! links) must not use it at all: linking both builds defines the interpreter's fiber
 //! routines twice, which fails on Linux. Put such a test under `crates/jaic/tests/`.
 
+pub mod dap;
 pub mod determinism;
 pub mod ir;
 pub mod layout;
