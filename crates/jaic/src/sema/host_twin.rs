@@ -4,7 +4,7 @@ use super::lower::Operand;
 use super::scope::ScopeKind;
 use super::{
     Compiler, Diagnostic, FileInfo, HashMap, HashSet, ModuleId, Options, ProgramSource, Result,
-    ScopeId, Span, TypeId, ast, ir,
+    ScopeId, Span, Sym, TypeId, ast, ir,
 };
 use crate::diagnostics::Code;
 use crate::ide::Recorder;
@@ -27,6 +27,29 @@ pub(crate) struct TwinSlot {
     /// A run is in progress and the twin is out of its slot: a plain `#run` the target meets
     /// meanwhile runs on the target.
     lent: bool,
+    /// In the twin, while it checks a run for the target: every name looked up.
+    recording: bool,
+    references: HashSet<Sym>,
+}
+
+impl TwinSlot {
+    pub(super) fn recording(&self) -> bool {
+        self.recording
+    }
+
+    pub(super) fn note_reference(&mut self, name: Sym) {
+        self.references.insert(name);
+    }
+}
+
+/// Where a run's scope lies in the twin.
+struct TwinMapping {
+    /// The twin's copy of the run's file scope.
+    twin_scope: ScopeId,
+    /// The run's file scope here.
+    file_scope: ScopeId,
+    /// The blocks and procedures between the run and its file scope here.
+    local: Vec<ScopeId>,
 }
 
 /// A top-level constant `#run`: the file scope it is written in and its byte range there.
@@ -74,8 +97,8 @@ impl Compiler {
         self.check_run_gated(scope, body, expected, span, None)
     }
 
-    /// Like `check_run_inner_all`; `gate` sees the type of a run expression before it runs, and
-    /// declining it (`false`) skips the run, returning no operands.
+    /// Like `check_run_inner_all`; `gate` sees the type of a run expression (`void` for a block)
+    /// before it runs, and declining it (`false`) skips the run, returning no operands.
     pub(super) fn check_run_gated(
         &mut self,
         scope: ScopeId,
@@ -126,6 +149,12 @@ impl Compiler {
 
                 if !f.b.is_terminated() {
                     self.emit_defers(&mut f, 0, span)?;
+                }
+
+                if let Some(gate) = gate
+                    && !gate(self, TypeId::VOID)
+                {
+                    return Ok(Vec::new());
                 }
 
                 self.run_thunk_all(f, Operand::Void, span)
@@ -367,9 +396,10 @@ impl Compiler {
         let Some(twin) = slot.as_deref_mut() else {
             return Ok(None);
         };
-        let Some(twin_scope) = self.map_scope_to_twin(twin, scope, span) else {
+        let Some(mapping) = self.map_scope_to_twin(twin, scope) else {
             return Ok(None);
         };
+        let twin_scope = mapping.twin_scope;
         // A top-level run maps to the twin's copy of its file, where the twin keeps its result.
         let key = self
             .twin_run_key(scope, body, span)
@@ -402,15 +432,32 @@ impl Compiler {
             twin.epochs.placeholder_misses,
         );
         let mut declined = false;
+        let mut gated = false;
+        let codes_before = twin.pr.codes.len();
+
+        twin.ct.twin.references.clear();
+        twin.ct.twin.recording = true;
+
         let result = {
             let mut gate = |twin: &mut Compiler, ty: TypeId| {
-                let importable = self.can_import_host_type(twin, ty, span);
+                gated = true;
+                // The run is about to execute: what it looks up from here on is its callees'.
+                twin.ct.twin.recording = false;
+
+                let agrees = self.references_agree(twin, &mapping, codes_before);
+                let importable = agrees && self.can_import_host_type(twin, ty, span);
 
                 declined = !importable;
                 importable
             };
             twin.check_run_gated(twin_scope, body, None, span, Some(&mut gate))
         };
+
+        twin.ct.twin.recording = false;
+
+        // A run that needed no execution (a constant, a type) has no gate to ask.
+        declined |=
+            !gated && result.is_ok() && !self.references_agree(twin, &mapping, codes_before);
 
         if declined {
             // Nothing ran: the target compiler runs it.
@@ -437,6 +484,8 @@ impl Compiler {
 
         match result {
             Ok(operands) => {
+                self.meta.perf.twin_runs += 1;
+
                 if let Some(key) = key {
                     twin.ct.twin.results.insert(key, operands.clone());
                 }
@@ -559,7 +608,7 @@ impl Compiler {
 
     /// The target's file scope for a file scope of the twin.
     fn scope_from_twin(&self, twin: &Compiler, scope: ScopeId) -> Option<ScopeId> {
-        let info = twin.src.files.iter().find(|file| file.scope == scope)?;
+        let info = twin.src.file_of_scope(scope)?;
         let host = &twin.ns.modules[info.module.0 as usize];
         let main = twin.ns.main_module == Some(info.module);
 
@@ -610,22 +659,10 @@ impl Compiler {
     }
 
     /// The twin's scope that stands for `scope`, which must be a file scope or lie inside
-    /// procedures whose own names the run does not use.
-    fn map_scope_to_twin(
-        &mut self,
-        twin: &mut Compiler,
-        scope: ScopeId,
-        span: Span,
-    ) -> Option<ScopeId> {
-        let text = self.src.sources.snippet(span).to_owned();
-
-        // A `#code` literal in the run names a scope of the target program.
-        if text.contains("#code") {
-            return None;
-        }
-
-        let used = words(&text);
+    /// procedures and blocks whose declarations the run may not use (`references_agree`).
+    fn map_scope_to_twin(&mut self, twin: &mut Compiler, scope: ScopeId) -> Option<TwinMapping> {
         let mut current = scope;
+        let mut local = Vec::new();
 
         loop {
             let found = self.scope(current);
@@ -636,14 +673,11 @@ impl Compiler {
                     if !found.usings.is_empty()
                         || !found.fallbacks.is_empty()
                         || found.inserted_into.is_some()
-                        || self
-                            .scope_all_names(current)
-                            .keys()
-                            .any(|name| used.contains(name.as_str()))
                     {
                         return None;
                     }
 
+                    local.push(current);
                     current = found.parent?;
                 }
                 _ => return None,
@@ -651,7 +685,7 @@ impl Compiler {
         }
 
         let (path, module) = {
-            let info = self.src.files.iter().find(|file| file.scope == current)?;
+            let info = self.src.file_of_scope(current)?;
             (info.path.clone(), info.module)
         };
         let twin_module = self.map_module_to_twin(twin, module)?;
@@ -664,41 +698,59 @@ impl Compiler {
             .iter()
             .find(|file: &&FileInfo| file.module == twin_module && file.path == path)
             .map(|file| file.scope)?;
-        // The run may sit in an `#if` branch only the target takes, where the file declares names
-        // (an import, a constant) the host program's copy of the file does not have.
-        // The file's names live in its scope and, up to the module, in the scopes above it.
-        let declared = |compiler: &Compiler, mut scope: ScopeId| -> HashSet<String> {
-            let mut names = HashSet::<String>::default();
 
+        Some(TwinMapping {
+            twin_scope,
+            file_scope: current,
+            local,
+        })
+    }
+
+    /// Whether the run the twin just checked means the same here. It does when it names nothing
+    /// a procedure or block around it declares (the twin sees only the file), nothing the
+    /// target's copy of the file or its modules declares and the host's copy lacks (an `#if`
+    /// branch only the target takes), and makes no `#code`, which names a scope of this program.
+    /// The names are the lookups the twin made while checking, so names an `#insert` made count
+    /// and a word in a comment does not.
+    fn references_agree(
+        &self,
+        twin: &Compiler,
+        mapping: &TwinMapping,
+        codes_before: usize,
+    ) -> bool {
+        if twin.pr.codes.len() != codes_before {
+            return false;
+        }
+
+        // The file's names live in its scope and, up to the module, in the scopes above it.
+        let declared = |compiler: &Compiler, mut scope: ScopeId, name: Sym| -> bool {
             loop {
                 let found = compiler.scope(scope);
 
-                names.extend(
-                    compiler
-                        .scope_all_names(scope)
-                        .keys()
-                        .map(|name| name.as_str().to_owned()),
-                );
-                names.extend(
-                    found
+                if compiler.scope_names(scope, name).is_some()
+                    || found
                         .imports
                         .iter()
-                        .filter_map(|entry| entry.import.name)
-                        .map(|name| name.name.as_str().to_owned()),
-                );
+                        .any(|entry| entry.import.name.is_some_and(|n| n.name == name))
+                {
+                    return true;
+                }
 
                 match (found.kind, found.parent) {
                     (ScopeKind::File, Some(parent)) => scope = parent,
-                    _ => return names,
+                    _ => return false,
                 }
             }
         };
-        let host_names = declared(twin, twin_scope);
-        let missing = declared(self, current)
-            .iter()
-            .any(|name| used.contains(name.as_str()) && !host_names.contains(name));
 
-        (!missing).then_some(twin_scope)
+        twin.ct.twin.references.iter().all(|&name| {
+            !mapping
+                .local
+                .iter()
+                .any(|&scope| self.scope_names(scope, name).is_some())
+                && (!declared(self, mapping.file_scope, name)
+                    || declared(twin, mapping.twin_scope, name))
+        })
     }
 
     /// The twin's instance of `module`: the same entry file with the same arguments.

@@ -1,0 +1,8 @@
+# h2spec cases the HTTP/2 server fails, one `package case` line each, under a comment that says why.
+# A failure not listed here, and a listed case that passes, fail the run.
+#
+# h2spec 2.6.0 tests RFC 7540, whose section 5.3.1 makes a stream that depends on itself a stream error. RFC 9113
+# deprecates the priority scheme, drops that rule and tells endpoints to ignore priority signals, which the
+# server does: it reads the priority fields of HEADERS and PRIORITY frames and discards them.
+http2/5.3.1 Sends HEADERS frame that depends on itself
+http2/5.3.1 Sends PRIORITY frame that depend on itself

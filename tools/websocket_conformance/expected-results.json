@@ -1,0 +1,36 @@
+{
+ "server": {
+  "7.1.6": {
+   "behavior": "INFORMATIONAL",
+   "close": "INFORMATIONAL",
+   "reason": "Autobahn calls the outcome implementation defined: the 256 KiB message and the close frame arrive back to back, and a peer may answer the close before the message is written."
+  },
+  "7.13.1": {
+   "behavior": "INFORMATIONAL",
+   "close": "INFORMATIONAL",
+   "reason": "Autobahn leaves the reaction to close code 5000 undefined; the peer answers 1002."
+  },
+  "7.13.2": {
+   "behavior": "INFORMATIONAL",
+   "close": "INFORMATIONAL",
+   "reason": "Autobahn leaves the reaction to close code 65535 undefined; the peer answers 1002."
+  }
+ },
+ "client": {
+  "7.1.6": {
+   "behavior": "INFORMATIONAL",
+   "close": "INFORMATIONAL",
+   "reason": "Autobahn calls the outcome implementation defined: the 256 KiB message and the close frame arrive back to back, and a peer may answer the close before the message is written."
+  },
+  "7.13.1": {
+   "behavior": "INFORMATIONAL",
+   "close": "INFORMATIONAL",
+   "reason": "Autobahn leaves the reaction to close code 5000 undefined; the peer answers 1002."
+  },
+  "7.13.2": {
+   "behavior": "INFORMATIONAL",
+   "close": "INFORMATIONAL",
+   "reason": "Autobahn leaves the reaction to close code 65535 undefined; the peer answers 1002."
+  }
+ }
+}

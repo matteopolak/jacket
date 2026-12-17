@@ -1,3 +1,4 @@
+// Ours: float parsing and shortest printing give the bits and digits of two published corpora.
 // Float parsing against Nigel Tao's parse-number-fxx-test-data corpus, and shortest printing against exact
 // vectors (the `float-conformance` folder of the output directory, made by tools/float_conformance/fetch.py).
 //

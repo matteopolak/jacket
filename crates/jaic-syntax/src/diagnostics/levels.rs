@@ -108,6 +108,11 @@ impl Levels {
         resolve(name).is_none_or(|rule| self.lint.flags.contains_key(rule.name))
     }
 
+    /// Whether `rule` is on for some file (see `LintLevels::is_on_somewhere`).
+    pub fn is_on_somewhere(&self, rule: &LintInfo) -> bool {
+        self.lint.is_on_somewhere(rule)
+    }
+
     /// Whether a level can depend on the file: some `[[lint.overrides]]` entry exists.
     pub fn has_overrides(&self) -> bool {
         !self.lint.overrides.is_empty()

@@ -243,6 +243,22 @@ The linter infers most lifetime effects from procedure bodies. Write these notes
 | `@ReturnsStandardHandle` | returns the standard input, output or error handle its first argument names (bodiless only) |
 | `@RegistersBorrower(r,cb,data)`, `@StartsBorrower(r)`, `@CompletesBorrower(r)`, `@EndsBorrower(r)` | a worker `r` keeps `data` for callback `cb` from start until it completes or ends |
 
+## What runs where
+
+Every rule and compiler warning is one entry in a registry (`jaic_syntax::lints`): its name, category, default level, tag, summary and owner. Levels, `jacket.toml` settings, `-A`, `-W`, `-D` and the `// jailint: allow(...)` comments are resolved in one place for `jaic`, `jailint` and the language server, so they agree.
+
+`jaic` owns the rules that only need what the type checker already saw: the nine listed at the top of this page. They are in `jaic::meaning::rules`, and `jailint` runs the same code over its own compile. `jailint` owns the rest.
+
+Cost follows what is switched on:
+
+- A rule that is allowed does none of its work. `jaic` works out the rules that are on before the compile, from the flags and from the `[lint]` section of the nearest `jacket.toml`, and a compile with every rule allowed keeps nothing for them.
+- Name resolution sets a `used` bit on the entity (or on the import) it returns, one store. A rule reads the bits afterwards, and only for the program's own files, never the standard library's. The compile also keeps the parse and tokens of those files, so a rule does not read them again.
+- A file is read again only when it can have a finding: it declares a variable no name resolved to, has an import nothing went through, calls a `@UseResult` procedure as a statement, or writes the text a rule looks for.
+- `unreachable_declaration` needs the use graph, which only the editor's record holds, so the compile records it only while that rule is on. It is off by default.
+- The editor keeps its own used-name record, which is taken back when an edited body is checked again. A bit cannot be taken back, so the editor's lint pass does not read the bits.
+
+The language server publishes the findings of `jaic`'s rules as soon as the compile is in and the rest after the lint pass. A suppression naming a rule that only `jailint` runs is judged by the lint pass: `jaic` alone judges only the names of its own rules.
+
 ## Rules
 
 Each rule has a category that sets its default level:

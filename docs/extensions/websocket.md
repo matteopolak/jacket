@@ -118,7 +118,21 @@ jaic stdlib/Extensions/WebSocket/tests/support/conformance.jai -exe target/ws-co
 PYTHONPATH=tools target/ws-conformance python3.14 target/ws-peer target/ws-interop
 ```
 
-The driver asserts the expected ten-result pass list over ws and wss, with and without compression, including no-context-takeover. It uses the pinned Python `websockets` wheel and reports that Autobahn was not run. The `websocket interop` workflow (`.github/workflows/websocket-conformance.yml`) runs it nightly on Linux. Full Autobahn acceptance needs a separate Docker run and is not in CI.
+The driver asserts the expected ten-result pass list over ws and wss, with and without compression, including no-context-takeover. It uses the pinned Python `websockets` wheel. The `websocket interop` workflow (`.github/workflows/websocket-conformance.yml`) runs it nightly on Linux.
+
+### Autobahn
+
+The [Autobahn testsuite](https://github.com/crossbario/autobahn-testsuite) (the `crossbario/autobahn-testsuite` 25.10.1 image) tests the server with `fuzzingclient` against an echo server, and the client with `fuzzingserver`, over every case including permessage-deflate:
+
+```sh
+PYTHONPATH=tools python3 tools/websocket_conformance/autobahn.py
+```
+
+No Docker is needed. The script downloads the image's layers from the registry, checks the manifest and each layer against their SHA-256, and unpacks them into a folder. `wstest` runs from that folder, with its own PyPy and libraries, in the `tools/bench` sandbox (`bwrap`) beside `tools/websocket_conformance/autobahn/server.jai` or `client.jai`: no network but their own loopback, no home directory, no repository.
+
+As the server and as the client, 514 of the 517 cases are plain OK. The other three, 7.1.6, 7.13.1 and 7.13.2, are ones Autobahn grades informational because the specification leaves the behaviour open (the order of a message and a close sent back to back, and the answer to close codes 5000 and 65535).
+
+`tools/websocket_conformance/expected-results.json` holds every case whose result is not plain OK, and the run fails when a result differs from it in either direction. The `autobahn` job of the same workflow runs it.
 
 ## Requirements
 

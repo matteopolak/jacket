@@ -123,7 +123,7 @@ case "$cmd" in
   cross-up)
     cross_name=jacket-cross
     cross_image="${CROSS_IMAGE:-jacket-cross:bookworm}"
-    if ! container image list 2>/dev/null | grep -q "^${cross_image%%:*} "; then
+    if ! grep -q "^${cross_image%%:*} " < <(container image list 2>/dev/null); then
       echo "the cross image $cross_image is missing: run \`tools/dev/linux_x64.sh sysroots\` once, with the network" >&2
       exit 1
     fi

@@ -2,6 +2,7 @@
 //! argument failed to bind it or bound it differently, and how to give the type by hand. See
 //! docs/compiler/polymorph-reporting.md.
 use super::{CallArg, Compiler, Diagnostic, E, Slot, Span, Sym, TypeId, ast};
+use crate::diagnostics::{ArgumentFault, Data};
 use crate::types::{ArrayKind, TypeKind};
 
 /// Where inference first bound each type variable: the argument and the type it gave.
@@ -20,8 +21,10 @@ pub(super) const ARRAY_KIND_MISMATCH: &str = "array kind mismatch with ";
 
 /// The variable a conflict diagnostic is about.
 pub(super) fn conflicting_variable(d: &Diagnostic) -> Option<Sym> {
-    let rest = d.message.strip_prefix(CONFLICT)?;
-    Some(Sym::intern(rest.split('`').next()?))
+    match d.data {
+        Data::Argument(ArgumentFault::Conflict(name)) => Some(name),
+        _ => None,
+    }
 }
 
 /// The fixed length of an array type.

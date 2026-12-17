@@ -47,7 +47,7 @@ impl Compiler {
         let ty = self.ty.types.new_enum(EnumInfo {
             name,
             base,
-            members: Vec::new(),
+            members: Arc::from([]),
             is_flags: lit.flags_enum,
             specified: lit.specified,
             complete: lit.complete,
@@ -99,7 +99,7 @@ impl Compiler {
                 entities.push((name, id));
             }
 
-            self.ty.types.enums[enum_id.0 as usize].members = members;
+            self.ty.types.enums[enum_id.0 as usize].members = members.into();
             self.ty.enum_member_entities.insert(enum_id, entities);
             Ok(ty)
         })();

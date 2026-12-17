@@ -88,11 +88,28 @@ fn nested_structs_are_scoped_to_their_owner() {
 
 #[test]
 fn the_character_pointer_is_as_wide_as_the_target_pointer() {
-    // `string.data` is described through a synthetic pointer type, which has the target's size.
+    // `string.data` is a pointer to a real character type, which has the target's size.
     for (pointer_size, width) in [(None, 8), (Some(4), 4)] {
         let compiler = prepared_for(pointer_size);
         let types = &compiler.out.program.debug_types;
-        let pointer = &types[&jaic::ir::DEBUG_CHAR_PTR];
+        let string = types
+            .values()
+            .find(|t| t.name == "string")
+            .expect("the string type");
+        let jaic::ir::DebugTypeKind::Struct {
+            fields, ..
+        } = &string.kind
+        else {
+            panic!("string is a struct");
+        };
+        let data = fields.iter().find(|f| f.name == "data").unwrap();
+        let pointer = &types[&data.ty];
+
+        assert!(matches!(pointer.kind, jaic::ir::DebugTypeKind::Pointer(_)));
+        assert!(
+            types.keys().all(|&key| key < u32::MAX - 16),
+            "a stand-in key"
+        );
 
         assert_eq!(pointer.size, width, "{pointer_size:?}");
     }

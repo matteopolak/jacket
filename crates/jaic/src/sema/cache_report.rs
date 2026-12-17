@@ -131,11 +131,7 @@ impl UnitReport {
 
 impl Compiler {
     fn module_of_file(&self, file: FileId) -> Option<ModuleId> {
-        self.src
-            .files
-            .iter()
-            .find(|f| f.id == file)
-            .map(|f| f.module)
+        self.src.file_info(file).map(|f| f.module)
     }
 
     /// Adds the options read while checking something written at `span` to its module.

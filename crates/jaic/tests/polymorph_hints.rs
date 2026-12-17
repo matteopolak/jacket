@@ -364,3 +364,19 @@ fn argument_failures_carry_their_kind_for_ranking() {
         inferred.data
     );
 }
+
+#[test]
+fn a_conflict_names_its_variable_in_the_diagnostic_data() {
+    use jaic::diagnostics::{ArgumentFault, Data};
+
+    let (_, error) = failure(
+        "Box :: struct($T: Type) { v: T; }\nboth :: (a: $T, b: Box($T)) {}\n\
+         main :: () { s: Box(string); both(1, s); }",
+    );
+
+    assert!(
+        matches!(error.data, Data::Argument(ArgumentFault::Conflict(name)) if name.as_str() == "T"),
+        "{:?}",
+        error.data
+    );
+}

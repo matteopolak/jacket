@@ -246,8 +246,7 @@ pub struct DebugGlobal {
     pub line: u32,
 }
 
-/// Debug description of a Jai type, keyed by `TypeId` in `Program::debug_types`
-/// (plus the synthetic keys [`DEBUG_CHAR`] and [`DEBUG_CHAR_PTR`]).
+/// Debug description of a Jai type, keyed by `TypeId` in `Program::debug_types`.
 #[derive(Clone, Debug)]
 pub struct DebugType {
     /// The type's name, as [`crate::types::Types::debug_name`] spells it; for a struct declared
@@ -261,12 +260,6 @@ pub struct DebugType {
     /// `Owner::Name` and never take two `Entry` structs for one.
     pub scope: Option<u32>,
 }
-
-/// `u8` shown as a character: the pointee of `string.data`, so debuggers print text.
-pub const DEBUG_CHAR: u32 = u32::MAX - 1;
-
-/// A pointer to [`DEBUG_CHAR`].
-pub const DEBUG_CHAR_PTR: u32 = u32::MAX - 2;
 
 /// The shape of a [`DebugType`]. Types it refers to are `Program::debug_types` keys.
 #[derive(Clone, Debug)]

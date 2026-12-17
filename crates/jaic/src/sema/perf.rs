@@ -59,6 +59,12 @@ pub struct PerfStats {
     pub poly_order: Vec<ProcId>,
     /// How many instances were made in answer to requests.
     pub solves_used: u64,
+    /// Plain `#run`s of a cross build that the host twin ran instead of this compiler.
+    pub twin_runs: u64,
+    /// The metaprogram asked for the report's `#run` or polymorph sections, so uses of
+    /// polymorphic procedures are recorded. Few builds ask, and the record costs a map entry
+    /// and a set insert on every call.
+    pub track_polys: bool,
 }
 
 impl PerfStats {
@@ -100,6 +106,10 @@ impl PerfStats {
 
     /// A use of polymorphic procedure `source` at `span` asked for an instance.
     pub fn poly_request(&mut self, source: ProcId, existing: bool, span: Span) {
+        if !self.track_polys {
+            return;
+        }
+
         let stat = self.polys.entry(source).or_insert_with(|| {
             self.poly_order.push(source);
             PolyStat::default()
@@ -119,6 +129,10 @@ impl PerfStats {
     /// The request made `instance`.
     pub fn poly_instance(&mut self, source: ProcId, instance: ProcId, span: Span) {
         self.solves_used += 1;
+
+        if !self.track_polys {
+            return;
+        }
 
         if let Some(stat) = self.polys.get_mut(&source) {
             stat.instances.push((instance, span));

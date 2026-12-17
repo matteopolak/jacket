@@ -2,13 +2,18 @@ name: http conformance
 # The HTTP codec against llhttp's fixtures, the smuggling table and the chunking tests, in all four
 # `jacket test` modes (tools/stdlib/http_conformance.py, docs/extensions/http-codec.md). It runs when the
 # Http module or this harness changes, and by hand; every push already runs the same tests among
-# the stdlib `jacket test` legs, so this adds the focused report and the optional external suites.
+# the stdlib `jacket test` legs, so this adds the focused report and the optional external suites. The h2spec job
+# runs the pinned h2spec against the HTTP/2 server in the bench sandbox (tools/stdlib/h2spec_conformance.py).
 on:
   push:
     branches: [main]
     paths:
       - stdlib/Extensions/Http/**
       - tools/stdlib/http_conformance.py
+      - tools/stdlib/h2spec_conformance.py
+      - tools/stdlib/h2spec_expected_failures.txt
+      - tools/stdlib/h2spec/**
+      - tools/toolkit/sandboxed.py
       - tools/native/http_native.py
       - tools/corpus/gen_http_corpus.py
       - tools/corpus/http_deviations.json
@@ -17,6 +22,10 @@ on:
     paths:
       - stdlib/Extensions/Http/**
       - tools/stdlib/http_conformance.py
+      - tools/stdlib/h2spec_conformance.py
+      - tools/stdlib/h2spec_expected_failures.txt
+      - tools/stdlib/h2spec/**
+      - tools/toolkit/sandboxed.py
       - tools/native/http_native.py
       - tools/corpus/gen_http_corpus.py
       - tools/corpus/http_deviations.json
@@ -83,3 +92,29 @@ jobs:
             ${{ runner.temp }}/io-observed-copy/receipt.json
           retention-days: 7
           if-no-files-found: warn
+  h2spec:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      CARGO_INCREMENTAL: '0'
+      JAIC_NATIVE_LIBS: ${{ github.workspace }}/target/http-native-libs
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      - name: Install the pinned toolchain
+        run: python3 tools/ci/install_pinned.py rust
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with: {python-version: '3.14'}
+      - uses: ./.github/actions/setup-llvm
+      - name: Install bubblewrap
+        # h2spec is a downloaded binary and runs in a sandbox (tools/bench/sandbox.py); Ubuntu 24.04
+        # restricts the unprivileged user namespaces bubblewrap needs.
+        run: |
+          bash tools/ci/apt_install.sh bubblewrap
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - name: Build pinned HTTP TLS SDK (static and shared)
+        run: python3 tools/native/http_native.py --out "$JAIC_NATIVE_LIBS"
+      - name: Build jaic
+        run: cargo build --locked -p jaic-cli
+      - name: h2spec against the HTTP/2 server
+        run: python3 -u tools/stdlib/h2spec_conformance.py --jaic target/debug/jaic

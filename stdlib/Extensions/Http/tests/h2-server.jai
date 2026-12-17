@@ -905,6 +905,58 @@ protocol_errors :: (base: string, server: *Server) {
     check(result.status == 200 && contains(text_of(result), tprint("custom=%", big_value)), "a header block in HEADERS and CONTINUATION frames");
 }
 
+// Waits for the server's RST_STREAM on stream `id` and checks its code.
+expect_reset :: (peer: *Peer, id: u32, code: H2_Error, what: string) {
+    exchange: Exchange;
+
+    exchange.results.allocator = temp;
+
+    read_results(peer, *exchange, .[id]);
+
+    result := result_for(*exchange, id);
+
+    check(result.reset && result.reset_code == cast(u32) code, "% -> RST_STREAM %: got reset % code %", what, code, result.reset, result.reset_code);
+}
+
+// Data on a stream that has ended or was reset (RFC 9113 section 5.1) is a stream error, and the connection carries on.
+closed_streams :: (base: string, server: *Server) {
+    peer := connect_peer(server);
+
+    defer disconnect(peer);
+
+    handshake(peer);
+
+    // DATA after the request and the response both ended.
+    id := request(peer, "GET", "/ping");
+    exchange: Exchange;
+
+    exchange.results.allocator = temp;
+
+    read_results(peer, *exchange, .[id]);
+
+    out: [..] u8;
+
+    out.allocator = temp;
+
+    h2_put_data(*out, id, bytes_of("late"), false);
+    send_bytes(peer, out);
+
+    expect_reset(peer, id, .STREAM_CLOSED, "DATA on a closed stream");
+
+    // DATA after the peer reset the stream.
+    id = request(peer, "POST", "/size", .[], false);
+    out.count = 0;
+    h2_put_rst_stream(*out, id, .CANCEL);
+    h2_put_data(*out, id, bytes_of("late"), false);
+    send_bytes(peer, out);
+
+    expect_reset(peer, id, .STREAM_CLOSED, "DATA after RST_STREAM");
+
+    result := fetch(peer, "GET", "/ping");
+
+    check(result.status == 200 && text_of(result) == "pong", "the connection carries on");
+}
+
 // The stream limit: the third stream of a server that allows two is refused.
 stream_limit :: (base: string, server: *Server) {
     peer := connect_peer(server);
@@ -1065,6 +1117,7 @@ main :: () {
     run_server(*app, large_request);
     run_server(*app, many_streams);
     run_server(*app, protocol_errors);
+    run_server(*app, closed_streams);
     run_server(*app, negotiation);
     run_server(*app, bad_preface);
     run_server(*app, shutdown);

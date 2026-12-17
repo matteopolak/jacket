@@ -31,8 +31,8 @@ pub use self::checks::{
 pub use self::checks_off::{CheckKind, Checks, turn_off as turn_off_checks};
 pub use self::escapes::{Escape, Escaping, escaping_temporary};
 pub use self::func::{
-    Block, DEBUG_CHAR, DEBUG_CHAR_PTR, DebugField, DebugGlobal, DebugScope, DebugType,
-    DebugTypeKind, DebugVar, Func, FuncDebug, FuncOrigin, InlineHint, Linkage, Slot, TraceInfo,
+    Block, DebugField, DebugGlobal, DebugScope, DebugType, DebugTypeKind, DebugVar, Func,
+    FuncDebug, FuncOrigin, InlineHint, Linkage, Slot, TraceInfo,
 };
 pub use self::insts::{
     AggLayout, ArmSha, AtomicOp, CAbi, CallInst, Callee, Inst, Intrinsic, IntrinsicInst,

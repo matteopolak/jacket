@@ -277,3 +277,54 @@ fn a_host_twin_that_cannot_be_made_is_reported_as_a_warning() {
         warnings[0].message
     );
 }
+
+/// How many `#run`s the host twin ran when `source` compiled for another target.
+fn twin_runs(source: &str) -> u64 {
+    let mut compiler = compiler_for(source, true);
+
+    if let Err(error) = compiler.compile_program(Path::new("/main.jai")) {
+        panic!("{}", error.render(&compiler.src.sources));
+    }
+
+    compiler.meta.perf.twin_runs
+}
+
+#[test]
+fn a_name_in_a_comment_does_not_keep_a_run_off_the_twin() {
+    let source = "\
+        f :: () -> int { x := 1; y :: #run /* x */ 2 + 5; return y + x; }\n\
+        main :: () { f(); }";
+
+    assert_eq!(twin_runs(source), 1);
+}
+
+#[test]
+fn a_run_naming_a_local_constant_stays_on_the_target() {
+    // The twin sees only the file's `x`; the procedure's own `x` is what the run means.
+    let source = "\
+        x :: 5;\n\
+        f :: () { x :: 6; y :: #run x; #assert y == 6; }\n\
+        main :: () { f(); }";
+
+    assert_eq!(twin_runs(source), 0);
+}
+
+#[test]
+fn a_run_naming_only_the_files_names_runs_on_the_twin() {
+    let source = "\
+        x :: 5;\n\
+        f :: () { z := 1; y :: #run x; #assert y == 5; }\n\
+        main :: () { f(); }";
+
+    assert_eq!(twin_runs(source), 1);
+}
+
+#[test]
+fn a_run_that_makes_code_stays_on_the_target() {
+    let source = "\
+        x :: 5;\n\
+        f :: () { c :: #run #code x; }\n\
+        main :: () { f(); }";
+
+    assert_eq!(twin_runs(source), 0);
+}

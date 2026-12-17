@@ -182,7 +182,7 @@ pub fn optional(name: &str) -> Option<PathBuf> {
 }
 
 fn resolve(name: &str, must_exist: bool) -> Option<PathBuf> {
-    let found = find(name);
+    let found = find(name).filter(|path| name != "node" || node_is_new_enough(path, must_exist));
 
     if found.is_none() {
         let lookup = lookup();
@@ -296,11 +296,36 @@ pub fn mingw_gcc() -> Option<PathBuf> {
     optional("x86_64-w64-mingw32-gcc")
 }
 
-/// `node`'s major version, when it runs.
-#[must_use]
-pub fn node_major() -> Option<u32> {
-    let output = Command::new("node").arg("--version").output().ok()?;
+/// The oldest `node` that runs the WebAssembly modules from jaic: they use 64-bit tables and
+/// memories (Memory64), which `node` has from 24.
+const NODE_MIN_MAJOR: u32 = 24;
+
+/// The major version of the `node` at `node`, when it runs.
+fn node_major(node: &Path) -> Option<u32> {
+    let output = Command::new(node).arg("--version").output().ok()?;
     parse_node_major(&String::from_utf8_lossy(&output.stdout))
+}
+
+/// Whether the `node` at `path` is [`NODE_MIN_MAJOR`] or newer. When it is not, prints how to
+/// get one and returns false, or panics with the same note when `must_exist`.
+fn node_is_new_enough(path: &Path, must_exist: bool) -> bool {
+    let major = node_major(path);
+
+    if major.is_some_and(|m| m >= NODE_MIN_MAJOR) {
+        return true;
+    }
+
+    let found = major.map_or_else(
+        || "a `node` that does not run".to_string(),
+        |m| format!("node {m}"),
+    );
+    let note = format!(
+        "{found} cannot run jaic's WebAssembly modules, which need node {NODE_MIN_MAJOR} or newer\nnote: install node {NODE_MIN_MAJOR} (`nvm install {NODE_MIN_MAJOR}`, or https://nodejs.org) and put it first on `PATH`"
+    );
+
+    assert!(!must_exist, "required test tool `node` is too old\n{note}");
+    skip(&note);
+    false
 }
 
 fn parse_node_major(version: &str) -> Option<u32> {
@@ -313,20 +338,13 @@ fn parse_node_major(version: &str) -> Option<u32> {
         .ok()
 }
 
-/// `node` with the flags WebAssembly modules from jaic need (Memory64 is on by default from
-/// node 24), as a command to add a script and arguments to. `None` after a note when node is
-/// missing; see [`optional`].
+/// `node` as a command to add a script and arguments to. `None` after a note when node is
+/// missing or older than node 24, which the WebAssembly modules from jaic need; see [`optional`].
 #[must_use]
 pub fn node() -> Option<Command> {
-    optional("node")?;
-    let major = node_major()?;
-    let mut command = Command::new("node");
+    let mut command = Command::new(optional("node")?);
 
     command.arg("--no-warnings");
-
-    if major < 24 {
-        command.arg("--experimental-wasm-memory64");
-    }
 
     Some(command)
 }
@@ -353,6 +371,21 @@ mod tests {
         let jaic = dir.write(&format!("jaic{suffix}"), "");
 
         assert_eq!(jaic_beside(&jacket), Some(jaic));
+    }
+
+    #[test]
+    fn a_node_older_than_24_is_skipped_with_a_note() {
+        let dir = crate::tmp::TempDir::new("toolchain-old-node");
+        let node = dir.write("node", "#!/bin/sh\necho v22.23.1\n");
+
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+
+            std::fs::set_permissions(&node, std::fs::Permissions::from_mode(0o755)).unwrap();
+            assert!(!node_is_new_enough(&node, false));
+            assert!(std::panic::catch_unwind(|| node_is_new_enough(&node, true)).is_err());
+        }
     }
 
     #[test]

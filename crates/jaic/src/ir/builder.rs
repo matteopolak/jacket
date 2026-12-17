@@ -36,6 +36,8 @@ pub struct Builder {
     /// The last store, if nothing that could change memory has run since: the block, the
     /// address, the class stored and the value.
     last_store: Option<(BlockId, Val, Ty, Val)>,
+    /// Whether a load may be answered with the last stored value.
+    forward_loads: bool,
 }
 
 /// Constants remembered per block: a lookup scans them, so a block that defines more forgets
@@ -120,6 +122,7 @@ impl Builder {
             const_len: 0,
             const_block: BlockId(0),
             last_store: None,
+            forward_loads: true,
         }
     }
 
@@ -560,10 +563,18 @@ impl Builder {
         dst
     }
 
+    /// Makes every later [`Builder::load`] define a value of its own. Code that records each load
+    /// as the definition of its result needs that: a forwarded load would define a value
+    /// that the store already defined.
+    pub fn keep_loads(&mut self) {
+        self.forward_loads = false;
+    }
+
     /// Defines the `ty` value stored at `addr`: the value just stored there, when the store is
     /// the last thing in the block that wrote memory.
     pub fn load(&mut self, ty: Ty, addr: Val) -> Val {
-        if let Some((block, at, stored, value)) = self.last_store
+        if self.forward_loads
+            && let Some((block, at, stored, value)) = self.last_store
             && block == self.current
             && at == addr
             && stored == ty
@@ -943,6 +954,23 @@ mod tests {
         // Still there for the next load, until something else is written.
         assert_eq!(b.load(Ty::I64, addr), value);
         assert_eq!(loads(b), 0);
+    }
+
+    #[test]
+    fn kept_loads_each_define_their_own_value() {
+        let mut b = empty("kept loads");
+        let slot = b.slot(8, 8);
+        let addr = b.slot_addr(slot);
+        let value = b.iconst(Ty::I64, 5);
+
+        b.keep_loads();
+        b.store(Ty::I64, addr, value);
+
+        let first = b.load(Ty::I64, addr);
+
+        assert_ne!(first, value);
+        assert_ne!(b.load(Ty::I64, addr), first);
+        assert_eq!(loads(b), 2);
     }
 
     #[test]

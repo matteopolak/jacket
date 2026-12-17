@@ -4,7 +4,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use super::modules::{self};
-use super::{FileInfo, ModuleId};
+use super::{FileInfo, ModuleId, ScopeId};
 use crate::fxhash::{HashMap, HashSet};
 use crate::parse_ahead::ParseAhead;
 use crate::paths::CanonCache;
@@ -36,6 +36,9 @@ pub struct SourceState {
     pub sources: SourceMap,
     /// The loaded files with their module and scope.
     pub files: Vec<FileInfo>,
+    /// Where each loaded file is in `files`, by id and by file scope (`add_file` keeps them).
+    file_slots: HashMap<FileId, u32>,
+    scope_slots: HashMap<ScopeId, u32>,
     /// Lexical provenance of scoped/generated sources, for relative source loads
     /// and the distribution boundary around library-owned internals.
     pub(crate) origins: HashMap<FileId, FileId>,
@@ -77,6 +80,29 @@ pub struct SourceState {
 }
 
 impl SourceState {
+    /// Record a loaded file.
+    pub(in crate::sema) fn add_file(&mut self, info: FileInfo) {
+        let slot = self.files.len() as u32;
+
+        self.file_slots.insert(info.id, slot);
+        self.scope_slots.insert(info.scope, slot);
+        self.files.push(info);
+    }
+
+    /// The loaded file `id`, if it is one (a string or a generated source is not).
+    pub fn file_info(&self, id: FileId) -> Option<&FileInfo> {
+        self.file_slots
+            .get(&id)
+            .map(|&slot| &self.files[slot as usize])
+    }
+
+    /// The loaded file whose scope is `scope`.
+    pub fn file_of_scope(&self, scope: ScopeId) -> Option<&FileInfo> {
+        self.scope_slots
+            .get(&scope)
+            .map(|&slot| &self.files[slot as usize])
+    }
+
     /// Creates the state for a compile that reads through `fs`.
     pub fn new(fs: SharedFs) -> Self {
         Self {
@@ -87,6 +113,8 @@ impl SourceState {
             ahead: None,
             sources: SourceMap::default(),
             files: Vec::default(),
+            file_slots: HashMap::default(),
+            scope_slots: HashMap::default(),
             origins: HashMap::default(),
             file_by_path: HashMap::default(),
             library_files: RefCell::default(),

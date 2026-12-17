@@ -805,6 +805,8 @@ impl Compiler {
         if self.ed.facts().is_some_and(|i| i.lint) && !self.ed.sketching() {
             self.ed.facts_mut().unwrap().forget_lifetime_body(id);
             f.lifetimes = Some(Box::<LifetimeRecording>::default());
+            // The recording takes each load as the definition of its result.
+            f.b.keep_loads();
         }
     }
 

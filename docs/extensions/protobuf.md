@@ -265,7 +265,15 @@ See the [independent peer procedure](../tools/grpc-interop.md) for the required 
 
 ## Conformance and speed
 
-`benchmarks/compare/protobuf/conformance/testee.jai` runs Google's `conformance_test_runner` against this module, generating the test messages from a protobuf checkout given at build time: `jaic -O2 testee.jai -add 'PROTOBUF_ROOT :: "/path/to/protobuf";'`. The runner is upstream code, so it runs only inside the `tools/bench` sandbox, with `--maximum_edition 2024 --enforce_recommended --failure_list failure_list.txt`. Every binary test (proto2, proto3 and editions) and every JSON test in both directions passes, and the failure list is empty. Text-format tests are skipped.
+`tools/protobuf_conformance/run.py` runs Google's `conformance_test_runner` (protobuf 37.0) against this module, on Linux:
+
+```sh
+PYTHONPATH=tools python3 tools/protobuf_conformance/run.py
+```
+
+It downloads the release with the abseil and jsoncpp it needs (all SHA-256 checked), builds the runner with CMake and runs it, all inside the `tools/bench` sandbox (`bwrap`): no network, no home directory, no repository. `tools/protobuf_conformance/testee.jai` is the program the runner drives over stdin and stdout. It generates the test messages from the release's own `.proto` files, and runs with `--maximum_edition 2024 --enforce_recommended`.
+
+Every binary test (proto2, proto3 and editions) and every JSON test in both directions passes (5,786 passed), and `failure_list.txt` is empty. The testee reports what it does not support as skipped: the 4 tests on the unstable edition, which is newer than 2024, and all 909 tests of the text format suite. The `protobuf conformance` workflow runs it nightly.
 
 `jacket bench --path stdlib/Extensions/Protobuf` has a case per shape (mixed messages, packed numbers, deep nesting, logs, spans, schema generation) and mode (encode, size, owned or borrowed decode, UTF-8 checking on and off, proto3 and plain JSON). Use `jacket bench --path stdlib/Extensions/Protobuf --interp generation` for generation in the interpreter.
 

@@ -83,3 +83,29 @@ fn the_lightbulb_does_not_compile() {
         .unwrap();
     assert_eq!(session.compile_counts().0, 0);
 }
+
+/// The fixes of a rule `jaic` owns and of one `jailint` owns are one action, each with its
+/// rule as the code of the diagnostic it fixes.
+#[test]
+fn fix_all_covers_the_rules_of_both_owners() {
+    let mut session = Session::with_environment(Limits::default(), environment());
+
+    session.defer_compiles(true);
+    let uri = file_uri("/fix-all/both.jai");
+    let text = LINT.replace("ready := is_ready", "spare := 4;\nready := is_ready");
+
+    session.open(uri.clone(), 1, text).unwrap();
+    let rules: Vec<_> = session
+        .publications()
+        .into_iter()
+        .flat_map(|(_, _, diagnostics)| diagnostics)
+        .filter_map(|d| match d.code {
+            DiagnosticCode::Rule(rule) => Some(rule.name),
+            _ => None,
+        })
+        .collect();
+
+    assert!(rules.contains(&"unused_variable"), "{rules:?}");
+    assert!(rules.contains(&"bool_comparison"), "{rules:?}");
+    assert_eq!(fix_all_titles(&session, &uri), ["Fix 2 lint problems"]);
+}

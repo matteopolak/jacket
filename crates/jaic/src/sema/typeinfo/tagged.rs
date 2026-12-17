@@ -38,7 +38,7 @@ impl Compiler {
 
         let tag_members = match self.ty.types.kind(tag.ty) {
             TypeKind::Enum(e) => self.ty.types.enum_info(*e).members.clone(),
-            _ => Vec::new(),
+            _ => std::sync::Arc::from([]),
         };
         let mut bindings = Vec::new();
 

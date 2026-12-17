@@ -22,6 +22,11 @@ impl Compiler {
     /// of a scope are consulted after its own names.
     pub fn lookup_full(&mut self, scope: ScopeId, name: Sym) -> Result<Found> {
         self.ide_note_lookup(scope, name);
+
+        if self.ct.twin.recording() {
+            self.ct.twin.note_reference(name);
+        }
+
         let found = self.lookup_full_raw(scope, name)?;
 
         // A `#placeholder` reached through an import gives way to its definition (added

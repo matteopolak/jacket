@@ -132,7 +132,9 @@ impl Compiler {
             align: 1,
             layout: LayoutState::Pending,
             poly_parent: None,
-            poly_args: poly.as_ref().map(|(_, v)| v.clone()).unwrap_or_default(),
+            poly_args: poly
+                .as_ref()
+                .map_or_else(|| Arc::from([]), |(_, v)| Arc::from(v.as_slice())),
             owner,
             span: lit.span,
         });

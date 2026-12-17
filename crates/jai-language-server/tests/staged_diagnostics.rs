@@ -123,3 +123,107 @@ fn the_compile_stage_publishes_the_rules_jaic_owns() {
         "{first:?}"
     );
 }
+
+/// A stale suppression of a rule only `jailint` runs is judged by the full stage; the compile
+/// stage after an edit keeps it where it was, and judges the names of the rules `jaic` owns.
+#[test]
+fn the_compile_stage_judges_the_suppressions_of_the_rules_jaic_owns() {
+    let _guard = LOCK
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+
+    jaic::interrupt::request(false);
+    let mut s = session();
+
+    s.open(
+        uri(),
+        1,
+        "#import \"Basic\";\nmain :: () {\n    // jailint: allow(unused_variable)\n    x := 1;\n    print(\"%\", x);\n}\n"
+            .into(),
+    )
+    .unwrap();
+    let first = of_source(s.staged_unless_interrupted(Stage::Compile).unwrap());
+
+    assert!(
+        first
+            .iter()
+            .any(|d| d.code == DiagnosticCode::rule("unused_suppression")),
+        "{first:?}"
+    );
+}
+
+fn unused_variables(all: &[Diagnostic]) -> usize {
+    all.iter()
+        .filter(|d| d.code == DiagnosticCode::rule("unused_variable"))
+        .count()
+}
+
+fn replace_all(s: &mut Session, version: i32, text: &str) {
+    let edit = jai_language_server::TextChange {
+        range: None,
+        range_length: None,
+        text: text.into(),
+    };
+
+    s.change(&uri(), version, &[edit]).unwrap();
+}
+
+/// What names a variable is part of the text, not of a past check: taking the only use away
+/// reports the variable again, and putting it back clears the finding, at both stages.
+#[test]
+fn unused_variable_findings_follow_the_edits() {
+    let _guard = LOCK
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+
+    jaic::interrupt::request(false);
+    let mut s = session();
+    let used = "#import \"Basic\";\nmain :: () {\n    n := 4;\n    print(\"%\\n\", n);\n}\n";
+    let unused = "#import \"Basic\";\nmain :: () {\n    n := 4;\n}\n";
+
+    s.open(uri(), 1, used.into()).unwrap();
+    let full = of_source(s.staged_unless_interrupted(Stage::Full).unwrap());
+
+    assert_eq!(unused_variables(&full), 0, "{full:?}");
+
+    for (version, text, expected) in [(2, unused, 1), (3, used, 0), (4, unused, 1), (5, used, 0)] {
+        replace_all(&mut s, version, text);
+        let first = of_source(s.staged_unless_interrupted(Stage::Compile).unwrap());
+
+        assert_eq!(
+            unused_variables(&first),
+            expected,
+            "compile, v{version}: {first:?}"
+        );
+        let full = of_source(s.staged_unless_interrupted(Stage::Full).unwrap());
+
+        assert_eq!(
+            unused_variables(&full),
+            expected,
+            "full, v{version}: {full:?}"
+        );
+    }
+}
+
+/// A variable used only by a procedure that is edited stays reported once the use goes, though
+/// the body that used it was checked before.
+#[test]
+fn a_use_taken_back_by_editing_its_body_is_taken_back() {
+    let _guard = LOCK
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+
+    jaic::interrupt::request(false);
+    let mut s = session();
+    let before = "#import \"Basic\";\nmain :: () {\n    n := 4;\n    show :: () { print(\"%\\n\", 1); }\n    show();\n    print(\"%\\n\", n);\n}\n";
+    let after = "#import \"Basic\";\nmain :: () {\n    n := 4;\n    show :: () { print(\"%\\n\", 1); }\n    show();\n}\n";
+
+    s.open(uri(), 1, before.into()).unwrap();
+    let full = of_source(s.staged_unless_interrupted(Stage::Full).unwrap());
+
+    assert_eq!(unused_variables(&full), 0, "{full:?}");
+    replace_all(&mut s, 2, after);
+    let full = of_source(s.staged_unless_interrupted(Stage::Full).unwrap());
+
+    assert_eq!(unused_variables(&full), 1, "{full:?}");
+}
