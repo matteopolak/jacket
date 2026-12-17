@@ -295,11 +295,11 @@ octal :: (h: [] u8, at: s64, width: s64, value: u64) {
     }
 }
 
-tar_header :: (w: *Archive_Output, name: string, link: string, size: s64, mtime: s64, kind: u8) {
+tar_header :: (w: *Archive_Output, name: string, link: string, size: s64, mtime: s64, kind: u8, mode: u32 = 0) {
     h: [512] u8;
     if name.count memcpy(h.data, name.data, min(name.count, 100));
 
-    octal(h, 100, 8, 420);
+    octal(h, 100, 8, ifx mode then mode else 420);
     octal(h, 108, 8, 0);
     octal(h, 116, 8, 0);
     octal(h, 124, 12, cast(u64) size);
@@ -355,7 +355,7 @@ tar_write :: (w: *Archive_Output, items: [] Archive_Item) -> Archive_Error {
 
         kind := ifx it.kind == .DIRECTORY then #char "5" else ifx it.kind == .SYMLINK then #char "2" else ifx it.kind == .HARDLINK then #char "1" else #char "0";
 
-        tar_header(w, it.name, it.link, ifx it.data.count > 0x1ffffffff then 0 else it.data.count, it.mtime, cast(u8) kind);
+        tar_header(w, it.name, it.link, ifx it.data.count > 0x1ffffffff then 0 else it.data.count, it.mtime, cast(u8) kind, it.mode & 0xFFF);
         emit(w, it.data);
         emit(w, slice(zero, 0, (512 - it.data.count % 512) % 512));
 

@@ -8,7 +8,7 @@
 #import "Basic";
 #import "String";
 #import "Extensions/Csv";
-#load "../../test-support/counting-allocator.jai";
+CT :: #import "Extensions/Testing";
 
 failures := 0;
 
@@ -83,11 +83,11 @@ Way :: enum {
 
 // Decodes under the tracking allocator and frees what came back.
 decode_and_release :: ($T: Type, way: Way, text: string, label: string, expectation: bool) {
-    tally: Tally;
+    tally: CT.Tally;
     succeeded := true;
 
     {
-        push_allocator(tally_proc, *tally);
+        push_allocator(CT.tally_proc, *tally);
 
         if way == .WHOLE {
             rows, error := from_csv(T, text, .{ header = true });

@@ -1,6 +1,6 @@
 # Protobuf
 
-`Extensions/Protobuf` reads and writes Protocol Buffers in the binary wire format and the proto3 JSON mapping. Types, encoders and decoders are generated at compile time from a `.proto` schema, with no `protoc` and no build file. It supports proto3, proto2 and editions 2023 and 2024, and passes Google's binary and JSON conformance suites.
+`Extensions/Protobuf` reads and writes Protocol Buffers in the binary wire format, the proto3 JSON mapping and the text format. Types, encoders and decoders are generated at compile time from a `.proto` schema, with no `protoc` and no build file. It supports proto3, proto2 and editions 2023 and 2024, and passes Google's binary and JSON conformance suites, and answers its text format tests.
 
 ## Compared with other libraries
 
@@ -12,10 +12,10 @@
 | Unknown fields | kept and written back | dropped |
 | Malformed input | rejects field 0 and stray end-group tags; depth limit | accepts them; no depth limit |
 | Recursive messages | yes | do not compile |
-| proto3 JSON, extensions, equality | yes | no |
+| proto3 JSON, text format, extensions, equality | yes | no |
 | Well-known types | built in | need the files |
 | Editions | 2023 and 2024 | proto3 behaviour only |
-| Text format, reflection | no | no |
+| Reflection | no | no |
 
 <!-- bench-results:protobuf -->
 | Workload | jacket | borrow | unchecked | jai_protobuf |
@@ -228,6 +228,32 @@ The well-known types use their own forms:
 
 JSON costs nothing until a program calls it. The codec for a message is built from its Jai type on first use, and a schema module only adds a few notes and the registry.
 
+### Text format
+
+```jai
+text := Proto.to_text(person);
+back, text_error := Proto.from_text(Api.Person, "name: 'Ada' tags: ['a', 'b'] address { city: \"London\" }");
+```
+
+Output is one field per line, indented by two spaces, in declaration order:
+
+```
+name: "Ada"
+tags: "a"
+tags: "b"
+address {
+  city: "London"
+}
+```
+
+- Enums print by name and read by name or number. Strings and bytes use the C escapes, `\x`, octal, `\u` and `\U`, and adjacent literals join.
+- Messages may use `{}` or `<>`, and `:` before them is optional. Fields may be separated by `,` or `;`, repeated fields may be written as a list `[1, 2]`, and `#` starts a comment.
+- A map is a repeated `key`/`value` message. Map order is not specified.
+- `Any` prints as `[type.googleapis.com/pkg.Type] { ... }` when its type is in `Text_Options.registry` (a schema module's `proto_text_registry`, or several joined). Extensions print as `[pkg.name]`. Group fields use the message's name.
+- Unknown fields are an error, except reserved names, or any name with `ignore_unknown_fields`. `print_unknown_fields` prints the ones a message kept, by number.
+- `Text_Options`: `single_line`, `print_unknown_fields`, `ignore_unknown_fields`, `max_depth` (100), `registry`.
+- Errors use `.BAD_TEXT`, `.BAD_VALUE`, `.UNKNOWN_FIELD`, `.DUPLICATE_FIELD`, `.UNKNOWN_TYPE` and `.MISSING_REQUIRED`, with the path of the field.
+
 ### Memory
 
 A copying decode allocates a handful of blocks, not one allocation per field. Strings and bytes are copied into chunks that grow with the input, never more than the bytes left to read. Repeated fields and nested messages come from an arena owned by the top-level message. Decoding 2,000 tracing spans makes 18 allocations. A `borrow` decode uses the same arena and makes 14.
@@ -261,7 +287,8 @@ See the [independent peer procedure](../maintainers/tools/grpc-interop.md) for t
 
 - Editions newer than 2024. Unknown features are a schema error. Custom feature extensions (`pb.cpp` and the like) are ignored.
 - `service` blocks produce no code unless `GRPC` is on (see above).
-- The text format and reflection.
+- Reflection.
+- Reading unknown fields by number from text. They are printed (`print_unknown_fields`) but not parsed.
 
 ## Conformance and speed
 
@@ -273,7 +300,7 @@ PYTHONPATH=tools python3 tools/protobuf_conformance/run.py
 
 It downloads the release with the abseil and jsoncpp it needs (all SHA-256 checked), builds the runner with CMake and runs it, all inside the `tools/bench` sandbox (`bwrap`): no network, no home directory, no repository. `tools/protobuf_conformance/testee.jai` is the program the runner drives over stdin and stdout. It generates the test messages from the release's own `.proto` files, and runs with `--maximum_edition 2024 --enforce_recommended`.
 
-Every binary test (proto2, proto3 and editions) and every JSON test in both directions passes (5,786 passed), and `failure_list.txt` is empty. The testee reports what it does not support as skipped: the 4 tests on the unstable edition, which is newer than 2024, and all 909 tests of the text format suite. The `protobuf conformance` workflow runs it nightly.
+Every binary test (proto2, proto3 and editions) and every JSON test in both directions passes (5,786 passed), and `failure_list.txt` is empty. The testee answers the text format tests too, and reports what it does not support as skipped: the 4 tests on the unstable edition, which is newer than 2024, and the JSPB format. The `protobuf conformance` workflow runs it nightly.
 
 `jacket bench --path stdlib/Extensions/Protobuf` has a case per shape (mixed messages, packed numbers, deep nesting, logs, spans, schema generation) and mode (encode, size, owned or borrowed decode, UTF-8 checking on and off, proto3 and plain JSON). Use `jacket bench --path stdlib/Extensions/Protobuf --interp generation` for generation in the interpreter.
 

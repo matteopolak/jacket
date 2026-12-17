@@ -1,3 +1,4 @@
+// Ours: the interpreter's cooperative thread scheduler
 // Threads run under the interpreter's cooperative scheduler: start, join, a mutex and an atomic.
 #import "Basic";
 #import "Atomics";
@@ -19,7 +20,7 @@ worker :: (thread: *Thread) -> s64 {
 }
 
 main :: () {
-    // As in `jai` (with Thread's DEBUG off), a mutex is just the OS lock and is recursive.
+    // With Thread's DEBUG off, a mutex is just the OS lock and is recursive.
     #assert size_of(Mutex) == size_of(Per_OS_Critical_Section_Type);
     #assert type_info(Mutex).members.count == 1;
     init(*mutex);

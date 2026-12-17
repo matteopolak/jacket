@@ -4,7 +4,7 @@
 U :: #import "Extensions/Uuid";
 J :: #import "Extensions/Json";
 Map :: #import "Extensions/Hash_Map";
-#load "../../test-support/counting-allocator.jai";
+CT :: #import "Extensions/Testing";
 
 Record :: struct {
     id: Uuid; @json(with=uuid_json)
@@ -31,10 +31,10 @@ uuid_conformance :: () {
         "2489e9ad-2ee2-8e00-8ec9-32d5f69181c0",
         "5c146b14-3c52-8afd-938a-375d0df1fbf6"
     ];
-    tally: Tally;
+    tally: CT.Tally;
 
     {
-        push_allocator(tally_proc, *tally);
+        push_allocator(CT.tally_proc, *tally);
 
         for text: vectors {
             value := must(text);
@@ -167,10 +167,10 @@ name_boundaries :: () {
     names := string.["", "日本語", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"];
     v3 := string.["c87ee674-4ddc-3efe-a74e-dfe25da5d7b3", "f9e3b804-0a0d-3dd0-a874-0baf0cb21aab", "12adee6c-b187-318d-82d2-f934bf55422b", "66d96f29-a22d-37a1-9666-8af5b81cf1f2", "3a55c73f-2fc6-3ce3-9219-6b3699fdb604"];
     v5 := string.["4ebd0208-8328-5d69-8c44-ec50939c0967", "9786f370-913c-51ea-845e-7f3469bc5966", "7280cc42-274a-5c4a-91fc-ae23f853eeb7", "69349718-028b-5ff0-a00f-c024ded6e6ee", "efd9d9de-780b-5e83-a3e7-30a408967cf8"];
-    tally: Tally;
+    tally: CT.Tally;
 
     {
-        push_allocator(tally_proc, *tally);
+        push_allocator(CT.tally_proc, *tally);
 
         // Python uuid reference results across hash-block/padding boundaries and UTF-8.
         for name, i: names {

@@ -1,12 +1,12 @@
 #import "Basic";
 #import "Extensions/WebSocket";
-#load "../../test-support/counting-allocator.jai";
+CT :: #import "Extensions/Testing";
 
 main :: () {
-    tally: Tally;
+    tally: CT.Tally;
 
     {
-        push_allocator(tally_proc, *tally);
+        push_allocator(CT.tally_proc, *tally);
 
         for masked: 0..1 {
             for size: s64.[126, 65536] {

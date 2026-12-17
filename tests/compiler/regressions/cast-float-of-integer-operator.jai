@@ -1,6 +1,7 @@
 // The operands of `&`, `|`, `^` and `%` under a float cast keep their integer types and only the
 // result is converted (jaigen seeds 62030 and 62063 failed with "operator BitAnd is not defined
 // for float32"). The same holds when the float type comes from a declaration.
+// Cites: [@understanding-types-time-2026-11-20-learning-jai-programming-episode-4, 0:38:33], [@jdiaz97/bombjai, src/core/assets.jai:27]
 #import "Basic";
 
 main :: () {

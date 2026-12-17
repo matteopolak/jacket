@@ -16,7 +16,7 @@ check :: (condition: bool, what: string, loc := #caller_location) {
     failures += 1;
 }
 
-#load "../../test-support/counting-allocator.jai";
+CT :: #import "Extensions/Testing";
 
 Circle :: struct {
     radius: int;
@@ -162,10 +162,10 @@ late :: () {
 }
 
 leaks :: () {
-    tally: Tally;
+    tally: CT.Tally;
 
     {
-        push_allocator(tally_proc, *tally);
+        push_allocator(CT.tally_proc, *tally);
 
         a := decode(Holder, "{\"external\":{\"circle\":{\"radius\":1}},\"internal\":{\"kind\":\"none\"},\"adjacent\":null,\"loose\":null}");
 

@@ -3,7 +3,7 @@
 // allocator or context value set in one fiber does not leak into another.
 #import "Basic";
 Io :: #import "Extensions/Io";
-#load "../../test-support/counting-allocator.jai";
+CT :: #import "Extensions/Testing";
 
 #add_context marker: int;
 
@@ -39,7 +39,7 @@ observer :: (index: int) {
 }
 
 // A pushed allocator is inherited by the fibers spawned inside it, and only by them.
-tally: Tally;
+tally: CT.Tally;
 
 allocating_fiber :: () {
     before := tally.allocations;
@@ -97,7 +97,7 @@ root :: () {
     Io.add(*group, 1);
 
     {
-        push_allocator(tally_proc, *tally);
+        push_allocator(CT.tally_proc, *tally);
         Io.spawn(allocating_fiber);
     }
 

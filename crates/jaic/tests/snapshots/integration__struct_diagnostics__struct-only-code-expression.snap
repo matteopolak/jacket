@@ -2,6 +2,6 @@
 source: crates/jaic/tests/struct_diagnostics.rs
 ---
 <added string 1>:1:40: error[struct-only-code-expression]: only Code that holds one expression has a type
-    main :: () { c :: #code { 1; }; t := c.type; }
+    main :: () { c :: #code x := 1; t := c.type; }
                                            ^^^^
-help: use `.type` on code written as `#code expression`, not on a `#code { ... }` block
+help: use `.type` on code written as `#code expression` or `#code { ... }`, not on a single statement

@@ -20,16 +20,16 @@ check :: (condition: bool, what: string) {
     failures += 1;
 }
 
-#load "../../test-support/counting-allocator.jai";
+CT :: #import "Extensions/Testing";
 
 // Nothing is formatted inside the tracked scope: tprint's temporary storage would be counted.
 decode_and_release :: (bytes: [] u8, label: string) {
-    tally: Tally;
+    tally: CT.Tally;
     ok: bool;
     pixels: int;
 
     {
-        push_allocator(tally_proc, *tally);
+        push_allocator(CT.tally_proc, *tally);
 
         image, failure_decoded := decode_image(bytes);
         decoded := failure_decoded.kind == .NONE;

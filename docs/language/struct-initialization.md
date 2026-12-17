@@ -66,7 +66,7 @@ If several overloads accept arrays and the literal's type does not tell them apa
 
 ## Storage of literals
 
-An unbound struct literal lives in read-only storage dedicated to struct literals, not in the storage of a named variable. Writing to that storage can crash. Array literals are allocated in writable global data, with the compiler setting their base address. They are not kept in the read-only data section. [@jblow-stream-2022-10-21-finishing-documenting-compiler-stuff-starbucks, 3:29:59] [@jblow-stream-2022-10-21-finishing-documenting-compiler-stuff-starbucks, 3:30:31] [@jblow-stream-2020-12-03-programming-compiler-stuff-maybe-ship, 2:21:36] [@jblow-stream-2020-12-03-programming-compiler-stuff-maybe-ship, 2:23:34]
+A struct literal whose address is taken, as in `*Vector4.{}`, gives a pointer to writable storage. Each evaluation of the expression builds a new literal, so a write through the pointer never shows in a later evaluation, and two such expressions never share storage. Array literals are allocated in writable global data, with the compiler setting their base address. They are not kept in the read-only data section. [@hywlzx/breakout-jai, game.jai:43] [@jblow-stream-2022-10-21-finishing-documenting-compiler-stuff-starbucks, 3:30:31] [@jblow-stream-2020-12-03-programming-compiler-stuff-maybe-ship, 2:23:34]
 
 ## Default values
 

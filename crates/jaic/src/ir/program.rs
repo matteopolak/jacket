@@ -150,6 +150,10 @@ pub struct Program {
     /// Assembly for the whole module (`@Module_Asm` on a string constant), in source order:
     /// reset code and the like, which the program's own symbols name.
     pub module_asm: Vec<String>,
+    /// The soft-numbers procedures instantiated for the `float16`, `float128` and `long double`
+    /// operations the backend lacks, by name (`ir::soft_routine`): `ir::legalize_func` calls
+    /// them in place of the operations.
+    pub soft_float_routines: crate::fxhash::HashMap<String, FuncId>,
     /// Foreign symbols, indexed by `ForeignId`.
     pub foreigns: Vec<Foreign>,
     /// Libraries, indexed by `Foreign::library`.

@@ -24,7 +24,7 @@ Without the `typed` form, the expression after `#code` is not typechecked, and i
 
 ### Type member
 
-Each constant of type `Code` exposes a `type` member, which gives the type of the outermost expression the code represents. Dereferencing `.type` is an error when the `Code` value has no inferred type or is `#code,null`. [@jblow-stream-2022-03-10-twitch-partner-swag-unboxing, 1:27:31] [@jblow-stream-2022-03-12-ui-situation, 2:30:02]
+Each constant of type `Code` exposes a `type` member, which gives the type of the outermost expression the code represents. A `#code { ... }` block has the type `void`, which lets a macro that returns `body.type` take blocks and expressions alike. [@gabrielmfern/forbear, forbear.jai:6913] Dereferencing `.type` is an error when the `Code` value has no inferred type or is `#code,null`. [@jblow-stream-2022-03-10-twitch-partner-swag-unboxing, 1:27:31] [@jblow-stream-2022-03-12-ui-situation, 2:30:02]
 
 ## Passing code
 

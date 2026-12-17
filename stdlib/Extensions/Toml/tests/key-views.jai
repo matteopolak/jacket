@@ -1,16 +1,16 @@
 #import "Basic";
 #import "Extensions/Toml";
-#load "../../test-support/counting-allocator.jai";
+CT :: #import "Extensions/Testing";
 #load "../key-storage.jai";
 
 MIXED :: "alpha = 1\n\"quoted\" = 2\n'lit' = 3\n\"esc\\u0061ped\" = 4\n\"\" = 5\n\"nul\\u0000key\" = 6\nvalue = 'payload'\n# beta\n";
 
 main :: () {
-    tally: Tally;
+    tally: CT.Tally;
     doc: Toml_Document;
 
     {
-        push_allocator(tally_proc, *tally);
+        push_allocator(CT.tally_proc, *tally);
         input := copy_string(MIXED);
         error: Toml_Error;
         doc, error = parse_toml(input);

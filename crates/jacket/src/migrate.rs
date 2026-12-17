@@ -370,21 +370,8 @@ fn write(path: &Path, before: &str, after: &str) -> Result<(), String> {
         ));
     }
 
-    let name = path
-        .file_name()
-        .ok_or_else(|| format!("cannot write `{}`: it names no file", path.display()))?
-        .to_string_lossy();
-    let temp = path.with_file_name(format!(".{name}.migrate"));
-    let failed = |e: std::io::Error| {
-        // The original is untouched; the temporary file is ours and is all there is to undo.
-        std::fs::remove_file(&temp).ok();
-        format!("cannot write `{}`: {}", path.display(), jaic::io_reason(&e))
-    };
-    let permissions = std::fs::metadata(path).map_err(failed)?.permissions();
-
-    std::fs::write(&temp, after).map_err(failed)?;
-    std::fs::set_permissions(&temp, permissions).map_err(failed)?;
-    std::fs::rename(&temp, path).map_err(failed)
+    jacket_config::fs::write_atomic(path, after)
+        .map_err(|e| format!("cannot write `{}`: {}", path.display(), jaic::io_reason(&e)))
 }
 
 #[cfg(test)]

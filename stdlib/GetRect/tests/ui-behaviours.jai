@@ -1,4 +1,5 @@
 // test: skip_on(.ANDROID, .WASM, reason = "needs a native window, and Window_Type has no wasm target")
+// Ours: GetRect widget behaviours in the standard library
 // Behaviours of widgets that the other tests do not reach: dropdown lists and subwindows stay drawn while open and follow `z`,
 // `append_text` never replaces a selection, repeated Tab cycles the completions of the typed text, and a keyframe
 // added to a wrapping color animation gets the color the wrapped gradient has there.

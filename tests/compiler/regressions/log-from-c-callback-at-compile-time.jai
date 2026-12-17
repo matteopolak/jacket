@@ -1,3 +1,4 @@
+// Ours: how jaic runs a C callback that logs while compile-time code is calling C
 // At compile time, a callback that C calls may log through a logger that the code calling C set up: the logger's body
 // has to be ready before C runs, since nothing can wait for a body inside the callback.
 #import "Basic";

@@ -12,6 +12,7 @@ proto_emit_schema :: (s: *proto_Schema, b: *String_Builder) {
     append(b, "#scope_export\n");
     proto_emit_packages(s, b);
     proto_emit_registry(s, b);
+    proto_emit_text_registry(s, b);
 }
 
 // A package level: its own types and nested packages, in order of first declaration.
@@ -723,6 +724,18 @@ proto_emit_check :: (s: *proto_Schema, b: *String_Builder, node: *proto_Node) {
 proto_emit_json_notes :: (b: *String_Builder, f: *proto_Field) {
     if f.jai != f.name proto_emit(b, " @%", proto_quote(proto_schema_format("proto_name=%", f.name)));
 
+    // Text format writes a group-like field (a delimited message named after its field) under
+    // its message's name, and reads either name.
+    if !f.map_entry && proto_field_kind(f) == "GROUP" {
+        lowered := to_lower_copy(f.target.name);
+
+        defer free(lowered);
+
+        if lowered == f.name proto_emit(b, " @%", proto_quote(proto_schema_format("proto_group=%", f.target.name)));
+    }
+
+    if !f.map_entry && proto_field_kind(f) == "RAW_STRING" append(b, " @proto_raw");
+
     target := f.target;
     if f.map_entry target = f.map_entry.fields[1].target;
     if !target || target.kind != .ENUM return;
@@ -766,6 +779,18 @@ proto_emit_json_support :: (s: *proto_Schema, b: *String_Builder, node: *proto_N
         if kind.count proto_emit(b, "proto_well_known :: proto_r.Well_Known.%;\n", kind);
     }
 
+    // Text format skips the field names a message reserves.
+    if node.reserved_names.count {
+        append(b, "proto_reserved_names :: string.[");
+
+        for node.reserved_names {
+            if it_index append(b, ", ");
+            append(b, proto_quote(it));
+        }
+
+        append(b, "];\n");
+    }
+
     // JSON prints and reads the extensions this schema declares as `[full.name]` keys.
     for node.extensions proto_emit(b, "proto_extension_% :: %;\n", it_index, it.jai);
 
@@ -785,6 +810,18 @@ proto_emit_registry :: (s: *proto_Schema, b: *String_Builder) {
     for s.nodes {
         if it.kind != .MESSAGE || it.synthetic continue;
         proto_emit(b, ".{\"%\", proto_r.Json_Any(%).run},\n", it.full, it.jai);
+    }
+
+    append(b, "];\n");
+}
+
+// The same for the text format of google.protobuf.Any, read through `proto_text_registry`.
+proto_emit_text_registry :: (s: *proto_Schema, b: *String_Builder) {
+    append(b, "proto_text_registry :: proto_r.Text_Type.[\n");
+
+    for s.nodes {
+        if it.kind != .MESSAGE || it.synthetic continue;
+        proto_emit(b, ".{\"%\", proto_r.Text_Any(%).run},\n", it.full, it.jai);
     }
 
     append(b, "];\n");

@@ -92,16 +92,7 @@ impl State {
 
     /// Writes the state to `path`, through a sibling file so a reader never sees half of it.
     pub fn write(&self, path: &Path) -> std::io::Result<()> {
-        if let Some(dir) = path.parent() {
-            std::fs::create_dir_all(dir)?;
-        }
-
-        let temp = path.with_extension(format!("{}.tmp", std::process::id()));
-
-        std::fs::write(&temp, self.render())?;
-        std::fs::rename(&temp, path).inspect_err(|_| {
-            let _ = std::fs::remove_file(&temp);
-        })
+        crate::fs::write_atomic(path, self.render())
     }
 
     /// Records a finished lookup at `now`. A failed one (`None`) keeps what was known, so the

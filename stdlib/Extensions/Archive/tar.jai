@@ -310,6 +310,9 @@ tar_entry :: (h: [] u8, pending: Tar_Overrides, global: Tar_Overrides, size: s64
     e.size = size;
     e.mtime = cast(float64) mtime;
 
+    mode, mode_ok := tar_number(slice(h, 100, 8));
+    if mode_ok e.mode = cast(u32) (mode & 0xFFF);
+
     // A local keyword wins over the global one, and a local deletion leaves the header block's value.
     if !pending.path_deleted {
         text := ifx pending.path.count then pending.path else global.path;

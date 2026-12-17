@@ -8,7 +8,6 @@
     #import "Extensions/System";
     #import "Extensions/Testing";
     #import "Extensions/Gltf";
-    #import,file "../../test-support/counting-allocator.jai";
 
     #scope_export
     local_resolver_containment :: (t: *Test) {

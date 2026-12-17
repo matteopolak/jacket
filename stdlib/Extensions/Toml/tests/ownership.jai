@@ -1,16 +1,16 @@
 #import "Basic";
 #import "String";
 #import "Extensions/Toml";
-#load "../../test-support/counting-allocator.jai";
+CT :: #import "Extensions/Testing";
 
 DOCUMENT :: "title = 'tool'\n[[records]]\nname = \"a\\nb\"\nvalues = [1, {x = 2}]\nat = 2000-02-29T12:34:56.123456789012Z\n";
 
 main :: () {
     for 0..DOCUMENT.count {
-        tally: Tally;
+        tally: CT.Tally;
 
         {
-            push_allocator(tally_proc, *tally);
+            push_allocator(CT.tally_proc, *tally);
             doc := parse_toml(slice(DOCUMENT, 0, it));
             free_toml(*doc);
         }
@@ -19,10 +19,10 @@ main :: () {
     }
 
     for limit: 0..2048 {
-        tally: Tally;
+        tally: CT.Tally;
 
         {
-            push_allocator(tally_proc, *tally);
+            push_allocator(CT.tally_proc, *tally);
             limited := parse_toml("", .{ max_retained_bytes = limit });
             free_toml(*limited);
         }
@@ -30,11 +30,11 @@ main :: () {
         assert(tally.outstanding == 0, tprint("budget rollback leak at %", limit));
     }
 
-    tally: Tally;
+    tally: CT.Tally;
     doc: Toml_Document;
 
     {
-        push_allocator(tally_proc, *tally);
+        push_allocator(CT.tally_proc, *tally);
         input := copy_string(DOCUMENT);
         error: Toml_Error;
         doc, error = parse_toml(input);

@@ -311,8 +311,8 @@ pub(crate) fn clean(args: &crate::cli::CleanArgs, cwd: &Path) -> ExitCode {
     let mut total = 0;
     let mut from = Some(shown.as_str());
 
-    if folder.join(jacket_output::INDEX_FILE).is_file() {
-        let index = match jacket_output::Index::open(&folder) {
+    if folder.join(jacket_output::LOCK_DIR).is_dir() {
+        let index = match jacket_output::Folder::open(&folder) {
             Ok(index) => index,
             Err(error) => return fail(error),
         };

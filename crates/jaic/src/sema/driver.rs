@@ -1026,9 +1026,17 @@ impl Compiler {
     /// Before a backend writes the program: compiled code keeps `context.stack_trace` itself
     /// (`stack_trace::instrument`; the interpreter does it at run time). Idempotent.
     pub fn prepare_compiled_output(&mut self) -> Result<()> {
+        self.prepare_compiled_output_for(&ir::Capabilities::ALL)
+    }
+
+    /// [`Self::prepare_compiled_output`] for a backend that lowers what `caps` say: the
+    /// `float16`, `float128` and `long double` operations it lacks get the soft-numbers
+    /// procedures `ir::legalize_func` calls for them.
+    pub fn prepare_compiled_output_for(&mut self, caps: &ir::Capabilities) -> Result<()> {
         self.finalize_runtime_configuration()?;
         self.bake_no_reset_globals();
         self.out.drop_unreferenced_code();
+        self.instantiate_soft_routines(*caps)?;
         self.reject_c_library_calls_without_a_c_library()?;
         self.enable_stack_traces(Span::NONE);
         ir::sink_initializers(&mut self.out.program);

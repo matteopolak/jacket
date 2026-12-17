@@ -181,6 +181,7 @@ Archive_Entry :: struct {
     size: s64; // uncompressed size
     compressed_size: s64; // stored size
     mtime: float64; // seconds since the Unix epoch
+    mode: u32; // the permission bits of a TAR entry (`0o755` is `0x1ED`); 0 when the format has none
     method: Archive_Method;
     crc: u32; // CRC-32 of the uncompressed bytes (ZIP)
     offset: s64; // where the payload starts in the archive
@@ -253,6 +254,7 @@ Archive_Item :: struct {
     kind: Archive_Kind;
     link: string; // the target of a symlink or hardlink (TAR only)
     mtime: s64; // seconds since the Unix epoch
+    mode: u32; // TAR only: the permission bits, such as `0x1ED` for `0o755`; 0 writes `0x1A4` (`0o644`)
     method: Archive_Method; // ZIP only
 }
 

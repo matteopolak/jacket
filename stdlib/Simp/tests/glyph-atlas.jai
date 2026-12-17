@@ -3,7 +3,7 @@
 Basic :: #import "Basic";
 #import "freetype";
 S :: #import "Simp";
-#load "../../Extensions/test-support/counting-allocator.jai";
+CT :: #import "Extensions/Testing";
 
 Font_Page :: S.Font_Page;
 Font_Line :: S.Font_Line;
@@ -24,10 +24,10 @@ main :: () {
     assert(font != null);
     defer S.destroy(font);
     assert(FT_Set_Pixel_Sizes(font.face, 0, 24) == 0);
-    tally: Tally;
+    tally: CT.Tally;
     base := context.allocator;
 
-    context.allocator = .{ tally_proc, *tally };
+    context.allocator = .{ CT.tally_proc, *tally };
 
     defer {
         context.allocator = base;

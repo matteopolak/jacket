@@ -1,7 +1,7 @@
 // test: skip_on(.WASM, reason = "needs the Thread module, which has no wasm target (no OS threads)")
 #import "Basic";
 BG :: #import "Bindings_Generator";
-#load "../../Extensions/test-support/counting-allocator.jai";
+CT :: #import "Extensions/Testing";
 
 check_operators :: () {
     inputs := string.["<=>", "->*", "->", "++", "--", "==", "!=", ">=", "<=", "<<", ">>", "&&", "||", "+", "-", "*", "/", "%", "^", "&", "|", "~", "<", ">", "[]", "!", "=", ",", "()", "\"\""];
@@ -249,10 +249,10 @@ check_enum_compute :: () {
 
 // The names these procedures return are never the caller's to free: nothing they return is a live heap allocation.
 check_result_ownership :: () {
-    tally: Tally;
+    tally: CT.Tally;
 
     {
-        push_allocator(tally_proc, *tally);
+        push_allocator(CT.tally_proc, *tally);
         reserved := BG.avoid_reserved_names("cast");
         spelled := BG.replace_operator_name("operator ++");
         kept := BG.replace_operator_name("operator +", true);

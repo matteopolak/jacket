@@ -117,12 +117,18 @@ impl Compiler {
                 ..
             } if name.as_str() == "type" => {
                 let body = self.pr.codes[code.0 as usize].clone();
+
+                // A block yields no value, so `#if body.type == void` tells it from an expression.
+                if matches!(&*body, ast::CodeBody::Block(_)) {
+                    return Ok(Operand::Type(TypeId::VOID));
+                }
+
                 let ast::CodeBody::Expr(e) = &*body else {
                     return err_help(
                         Code::StructOnlyCodeExpression,
                         span,
                         "only Code that holds one expression has a type",
-                        "use `.type` on code written as `#code expression`, not on a `#code { ... }` block",
+                        "use `.type` on code written as `#code expression` or `#code { ... }`, not on a single statement",
                     );
                 };
                 let code_scope = self.pr.code_scopes[code.0 as usize];

@@ -5,15 +5,18 @@
 //! construct that is still beyond it, so each reason a build moves to another backend is one
 //! entry of [`Gap`] here and not a table kept in step by hand in the backend.
 //!
-//! `float16`, `float128` and `long double` arithmetic is not rewritten here: sema calls the
-//! procedures of `stdlib/internal/soft-numbers` for it when the options ask
-//! (`Options::soft_wide_floats`), which a backend without the capability sets.
+//! `float16`, `float128` and `long double` arithmetic a backend lacks becomes a call to the
+//! matching procedure of `stdlib/internal/soft-numbers`. The compiler instantiates the ones the
+//! program needs once it knows what the backend lacks (`Compiler::instantiate_soft_routines`) and
+//! records them in `Program::soft_float_routines`; [`legalize_func`] replaces each operation with
+//! the call.
 use std::borrow::Cow;
 
 use super::{
-    BinOp, CmpOp, ConvOp, Func, Inst, Intrinsic, IntrinsicInst, Program, Ty, Val, WideFloat,
-    WideIntArith as Arith, WideIntOp,
+    BinOp, CallInst, Callee, CmpOp, ConvOp, Func, FuncId, Inst, Intrinsic, IntrinsicInst, Program,
+    Ty, Val, WideFloat, WideIntArith as Arith, WideIntOp, WideOp,
 };
+use crate::fxhash::HashMap;
 
 /// What a backend lowers itself.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -45,11 +48,6 @@ impl Capabilities {
         x87: true,
         dynamic_alloca: true,
     };
-
-    /// Whether the soft routines stand in for every wide float format.
-    pub fn soft_wide_floats(&self) -> bool {
-        !(self.float16 && self.float128 && self.x87)
-    }
 }
 
 /// A construct a backend's [`Capabilities`] leave out.
@@ -88,7 +86,7 @@ pub fn first_gap(program: &Program, caps: &Capabilities) -> Option<(String, Gap)
             .blocks
             .iter()
             .flat_map(|b| &b.insts)
-            .find_map(|inst| gap_of(inst, *caps));
+            .find_map(|inst| gap_of(inst, *caps, &program.soft_float_routines));
 
         if let Some(gap) = found {
             let name = if func.name.is_empty() {
@@ -104,21 +102,78 @@ pub fn first_gap(program: &Program, caps: &Capabilities) -> Option<(String, Gap)
     None
 }
 
-fn gap_of(inst: &Inst, caps: Capabilities) -> Option<Gap> {
+fn gap_of(inst: &Inst, caps: Capabilities, routines: &HashMap<String, FuncId>) -> Option<Gap> {
     match inst {
         Inst::StackAlloc {
             ..
         } if !caps.dynamic_alloca => Some(Gap::DynamicAlloca),
         Inst::Intrinsic(call) => match call.op {
-            Intrinsic::Wide(_, fmt) => match fmt {
-                WideFloat::Binary16 if !caps.float16 => Some(Gap::Float16),
-                WideFloat::Binary128 | WideFloat::LongBinary128 if !caps.float128 => {
-                    Some(Gap::Float128)
-                }
-                WideFloat::X87 if !caps.x87 => Some(Gap::X87),
-                _ => None,
-            },
+            Intrinsic::Wide(op, fmt) => {
+                float_gap(fmt, caps).filter(|_| !routines.contains_key(&soft_routine(op, fmt)))
+            }
             Intrinsic::WideInt(op, _) => wide_int_gap(op, caps),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
+fn float_gap(fmt: WideFloat, caps: Capabilities) -> Option<Gap> {
+    match fmt {
+        WideFloat::Binary16 if !caps.float16 => Some(Gap::Float16),
+        WideFloat::Binary128 | WideFloat::LongBinary128 if !caps.float128 => Some(Gap::Float128),
+        WideFloat::X87 if !caps.x87 => Some(Gap::X87),
+        _ => None,
+    }
+}
+
+/// The name of the soft-numbers procedure that does `op` on `fmt`.
+pub fn soft_routine(op: WideOp, fmt: WideFloat) -> String {
+    let format = match fmt {
+        WideFloat::Binary16 => "float16",
+        WideFloat::X87 => "long_double",
+        WideFloat::Binary128 | WideFloat::LongBinary128 => "float128",
+    };
+    let operation = match op {
+        WideOp::Arith(super::WideArith::Add) => "add",
+        WideOp::Arith(super::WideArith::Sub) => "subtract",
+        WideOp::Arith(super::WideArith::Mul) => "multiply",
+        WideOp::Arith(super::WideArith::Div) => "divide",
+        WideOp::Neg => "negate",
+        WideOp::Cmp(_) => "compare",
+        WideOp::FromF64 => "from_float64",
+        WideOp::FromF32 => "from_float32",
+        WideOp::FromS64 => "from_s64",
+        WideOp::FromU64 => "from_u64",
+        WideOp::FromS128 => "from_s128",
+        WideOp::FromU128 => "from_u128",
+        WideOp::ToF64 => "to_float64",
+        WideOp::ToF32 => "to_float32",
+        WideOp::ToS64 => "to_s64",
+        WideOp::ToU64 => "to_u64",
+        WideOp::ToS128 => "to_s128",
+        WideOp::ToU128 => "to_u128",
+        WideOp::ToF16 => "to_float16",
+    };
+
+    format!("__jaic_{format}_{operation}")
+}
+
+/// The soft-numbers procedures `func` needs on a backend with `caps`.
+pub fn soft_routines_wanted(func: &Func, caps: Capabilities) -> Vec<String> {
+    func.blocks
+        .iter()
+        .flat_map(|b| &b.insts)
+        .filter_map(|inst| as_soft(inst, caps))
+        .map(|(_, op, fmt)| soft_routine(op, fmt))
+        .collect()
+}
+
+/// A `float16`, `float128` or `long double` operation a backend with `caps` lacks.
+fn as_soft(inst: &Inst, caps: Capabilities) -> Option<(&IntrinsicInst, WideOp, WideFloat)> {
+    match inst {
+        Inst::Intrinsic(call) => match call.op {
+            Intrinsic::Wide(op, fmt) if float_gap(fmt, caps).is_some() => Some((call, op, fmt)),
             _ => None,
         },
         _ => None,
@@ -168,15 +223,98 @@ fn in_halves(op: WideIntOp) -> bool {
 /// A rewrite changes the body of one function and nothing else (signatures, globals and the
 /// ids other functions call are as they were), so the backend asks for each function as it
 /// lowers it and a program is never copied whole.
-pub fn legalize_func<'a>(func: &'a Func, caps: &Capabilities, little: bool) -> Cow<'a, Func> {
-    if caps.int128 || !little || !needs_halves(func) {
+pub fn legalize_func<'a>(
+    func: &'a Func,
+    caps: Capabilities,
+    little: bool,
+    routines: &dyn Fn(&str) -> Option<FuncId>,
+) -> Cow<'a, Func> {
+    let halves = !caps.int128 && little && needs_halves(func);
+    let soft = func
+        .blocks
+        .iter()
+        .flat_map(|b| &b.insts)
+        .any(|i| soft_call(i, caps, routines).is_some());
+
+    if !halves && !soft {
         return Cow::Borrowed(func);
     }
 
     let mut func = func.clone();
 
-    split_int128(&mut func);
+    if halves {
+        split_int128(&mut func);
+    }
+
+    if soft {
+        call_soft_routines(&mut func, caps, routines);
+    }
+
     Cow::Owned(func)
+}
+
+/// The routine that stands for `inst`, when `caps` lack it and the program has one.
+fn soft_call(
+    inst: &Inst,
+    caps: Capabilities,
+    routines: &dyn Fn(&str) -> Option<FuncId>,
+) -> Option<FuncId> {
+    let (_, op, fmt) = as_soft(inst, caps)?;
+
+    routines(&soft_routine(op, fmt))
+}
+
+/// Each operation `caps` lack, as a call to its soft-numbers procedure. A comparison's procedure
+/// answers -1, 0 or 1 for the order and 2 when either operand is NaN.
+fn call_soft_routines(
+    func: &mut Func,
+    caps: Capabilities,
+    routines: &dyn Fn(&str) -> Option<FuncId>,
+) {
+    let Func {
+        blocks,
+        vals,
+        trusted,
+        ..
+    } = func;
+
+    for block in blocks {
+        let mut emit = Emit {
+            vals,
+            out: Vec::with_capacity(block.insts.len() + 4),
+            trusted,
+        };
+
+        for inst in std::mem::take(&mut block.insts) {
+            let (Some(routine), Some((call, op, _))) =
+                (soft_call(&inst, caps, routines), as_soft(&inst, caps))
+            else {
+                emit.out.push(inst);
+                continue;
+            };
+            let callee = Callee::Func(routine);
+
+            let WideOp::Cmp(cmp) = op else {
+                emit.out.push(Inst::Call(Box::new(CallInst {
+                    results: call.results.clone(),
+                    callee,
+                    args: call.args.clone(),
+                })));
+                continue;
+            };
+
+            let order = emit.val(Ty::I32);
+
+            emit.out.push(Inst::Call(Box::new(CallInst {
+                results: vec![order],
+                callee,
+                args: call.args.clone(),
+            })));
+            emit.float_order_to(call.results[0], cmp, order);
+        }
+
+        block.insts = emit.out;
+    }
 }
 
 fn needs_halves(func: &Func) -> bool {
@@ -262,6 +400,52 @@ impl Emit<'_> {
             ty: Ty::I64,
             a,
             b,
+        });
+    }
+
+    /// Whether `order` (-1, 0, 1, or 2 when either operand is NaN) satisfies the float comparison
+    /// `op`, into `dst`.
+    fn float_order_to(&mut self, dst: Val, op: CmpOp, order: Val) {
+        match op {
+            CmpOp::FEq => self.is_order_to(dst, order, 0),
+            CmpOp::FLt => self.is_order_to(dst, order, -1),
+            CmpOp::FGt => self.is_order_to(dst, order, 1),
+            CmpOp::FNe => {
+                let equal = self.is_order(order, 0);
+                let one = self.konst(Ty::I8, 1);
+
+                self.bin_to(dst, BinOp::Xor, Ty::I8, equal, one);
+            }
+            CmpOp::FLe => {
+                let (x, y) = (self.is_order(order, -1), self.is_order(order, 0));
+
+                self.bin_to(dst, BinOp::Or, Ty::I8, x, y);
+            }
+            _ => {
+                let (x, y) = (self.is_order(order, 1), self.is_order(order, 0));
+
+                self.bin_to(dst, BinOp::Or, Ty::I8, x, y);
+            }
+        }
+    }
+
+    fn is_order(&mut self, order: Val, want: i32) -> Val {
+        let dst = self.val(Ty::I8);
+
+        self.is_order_to(dst, order, want);
+
+        dst
+    }
+
+    fn is_order_to(&mut self, dst: Val, order: Val, want: i32) {
+        let k = self.konst(Ty::I32, u64::from(want as u32));
+
+        self.out.push(Inst::Cmp {
+            dst,
+            op: CmpOp::Eq,
+            ty: Ty::I32,
+            a: order,
+            b: k,
         });
     }
 
@@ -584,7 +768,7 @@ mod tests {
         let mut legal = program.clone();
 
         for func in legal.funcs.iter_mut().flatten() {
-            *func = legalize_func(func, &caps, little).into_owned();
+            *func = legalize_func(func, caps, little, &|_| None).into_owned();
         }
 
         legal
@@ -732,7 +916,10 @@ mod tests {
                 .funcs
                 .iter()
                 .flatten()
-                .all(|f| matches!(legalize_func(f, &Capabilities::ALL, true), Cow::Borrowed(_)))
+                .all(|f| matches!(
+                    legalize_func(f, Capabilities::ALL, true, &|_| None),
+                    Cow::Borrowed(_)
+                ))
         );
     }
 
@@ -747,8 +934,78 @@ mod tests {
                 .funcs
                 .iter()
                 .flatten()
-                .all(|f| matches!(legalize_func(f, &NO_INT128, false), Cow::Borrowed(_)))
+                .all(|f| matches!(
+                    legalize_func(f, NO_INT128, false, &|_| None),
+                    Cow::Borrowed(_)
+                ))
         );
+    }
+
+    /// A `float128` operation the backend lacks becomes a call to the procedure the program
+    /// holds for it; a comparison turns the order it answers with into the boolean.
+    #[test]
+    fn missing_float_operations_call_their_soft_routines() {
+        let mut options = Options::host();
+
+        options.runtime_support = false;
+        let mut compiler = Compiler::new(options, Arc::new(VirtualFs::default()));
+
+        compiler
+            .compile_sources(&[ProgramSource::String(
+                "add :: (a: float128, b: float128) -> float128 { return a + b; }\n\
+                 less :: (a: float128, b: float128) -> bool { return a < b; }\n\
+                 main :: () { x := add(1, 2); y := less(x, 4); }"
+                    .into(),
+            )])
+            .expect("the source compiles");
+        let program = &compiler.out.program;
+        let soft = FuncId(0);
+        let caps = Capabilities {
+            float128: false,
+            ..Capabilities::ALL
+        };
+        let routines: HashMap<String, FuncId> = [
+            ("__jaic_float128_add".to_string(), soft),
+            ("__jaic_float128_compare".to_string(), soft),
+        ]
+        .into_iter()
+        .collect();
+        let wide = |f: &Func| {
+            f.blocks
+                .iter()
+                .flat_map(|b| &b.insts)
+                .filter(|i| as_soft(i, caps).is_some())
+                .count()
+        };
+        let calls = |f: &Func| {
+            f.blocks
+                .iter()
+                .flat_map(|b| &b.insts)
+                .filter(|i| matches!(i, Inst::Call(c) if matches!(c.callee, Callee::Func(id) if id == soft)))
+                .count()
+        };
+        let (mut seen_wide, mut seen_calls) = (0, 0);
+
+        for func in program.funcs.iter().flatten() {
+            let legal = legalize_func(func, caps, true, &|name| routines.get(name).copied());
+
+            assert_eq!(wide(&legal), 0, "{}", func.name);
+            seen_wide += wide(func);
+            seen_calls += calls(&legal) - calls(func);
+        }
+
+        assert!(seen_wide >= 2, "the source has operations to replace");
+        assert_eq!(seen_calls, seen_wide);
+        assert_eq!(
+            first_gap(program, &caps).map(|(_, gap)| gap),
+            Some(Gap::Float128),
+            "without the procedures the operations are a gap"
+        );
+
+        let mut with = program.clone();
+
+        with.soft_float_routines = routines;
+        assert_eq!(first_gap(&with, &caps), None);
     }
 
     /// What needs a routine the backend lacks is a gap, named with its function.

@@ -139,6 +139,13 @@ pub trait OutputBackend: Send {
         Ok(output.to_path_buf())
     }
 
+    /// What this backend lowers itself under `settings`, which decides what the compiler
+    /// prepares for it: the soft-numbers procedures for each `float16`, `float128` and
+    /// `long double` operation it lacks. Everything by default.
+    fn capabilities(&self, _settings: &BuildSettings) -> ir::Capabilities {
+        ir::Capabilities::ALL
+    }
+
     /// Compiles `program` under `settings` and writes the result to `output`. Fails with the
     /// message to report. A backend that has compiled the whole program may free what only it
     /// read ([`ir::Program::release_bodies`]), so a program is written once.

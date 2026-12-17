@@ -59,11 +59,8 @@ fn unpack(dir: &Path) -> std::io::Result<()> {
     fs::create_dir_all(dir)?;
 
     for (name, bytes) in embedded::FILES {
-        // Written beside the target and renamed, so concurrent jaic runs never see a partial file.
-        let temporary = dir.join(format!(".{name}.{}", std::process::id()));
-
-        fs::write(&temporary, bytes)?;
-        fs::rename(&temporary, dir.join(name))?;
+        // Whole or not at all, so concurrent jaic runs never see a partial file.
+        jacket_config::fs::write_atomic(&dir.join(name), bytes)?;
     }
 
     Ok(())

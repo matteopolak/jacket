@@ -21,7 +21,7 @@ check :: (condition: bool, what: string, loc := #caller_location) {
     failures += 1;
 }
 
-#load "../../test-support/counting-allocator.jai";
+CT :: #import "Extensions/Testing";
 
 Named :: struct {
     name: string;
@@ -68,14 +68,14 @@ Expectation :: enum {
 }
 
 decode_and_release :: (text: string, label: string, expectation: Expectation) {
-    tally: Tally;
+    tally: CT.Tally;
     succeeded: bool;
     kind: Json_Error_Kind;
     offset: int;
     default_result: bool;
 
     {
-        push_allocator(tally_proc, *tally);
+        push_allocator(CT.tally_proc, *tally);
 
         value, error := scanned(Plain, text);
 
@@ -140,11 +140,11 @@ shapes :: () {
 // free on what decoded: the live case of each variant is released, the variant zeroed, and a
 // second call does nothing.
 releasing :: () {
-    tally: Tally;
+    tally: CT.Tally;
     cleared: bool;
 
     {
-        push_allocator(tally_proc, *tally);
+        push_allocator(CT.tally_proc, *tally);
 
         value := scanned(Plain, DOCUMENT);
 

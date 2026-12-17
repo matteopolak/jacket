@@ -1,3 +1,4 @@
+// Ours: the phases in which an Icon plugin is initialized and shut down
 #import "Basic";
 I :: #import "Icon";
 C :: #import "Compiler";

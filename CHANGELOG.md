@@ -30,7 +30,10 @@ UI signals, and one module each for files, digests, text and the system.
 - `Extensions/Digest` has MD5, SHA-1, SHA-2, CRCs, FNV-1a, xxHash, XXH3, Meow, `hmac`, `hkdf`, `pbkdf2_hmac` and a constant-time `equal`.
 - `Extensions/System` has environment variables, `run` with captured output and exit status, host and user name, and `process_id`.
 - `Http.download` saves a response body to a file; managed PostgreSQL uses it and no longer needs `curl`.
+- `Archive.extract` makes links that stay inside the folder, keeps TAR permissions and runs on Windows; managed PostgreSQL drops `tar`.
+- `Testing` has `Tally` and `tally_proc`, which count allocations in programs the test runner does not run.
 - `Extensions/Text` has strict UTF-8, vectorized search, trim, split, join, replace, case and whole-number parsing.
+- `Extensions/Protobuf` reads and writes the protobuf text format (`to_text`, `from_text`), with `Any`, extensions, groups, maps and unknown fields.
 
 #### Language and compiler
 

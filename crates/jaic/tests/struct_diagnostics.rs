@@ -66,7 +66,7 @@ main :: () { p: P(T = int, U = 5); }";
     struct_not_member: "struct-not-member", r"S :: struct { a: int; }
 T :: struct { using s: S; zz = 5; }
 main :: () { }";
-    struct_only_code_expression: "struct-only-code-expression", r"main :: () { c :: #code { 1; }; t := c.type; }";
+    struct_only_code_expression: "struct-only-code-expression", r"main :: () { c :: #code x := 1; t := c.type; }";
     struct_overlay_needs_field: "struct-overlay-needs-field", r"S :: struct { a: int; #overlay(5) b: int; }
 main :: () { }";
     struct_overlay_needs_following: "struct-overlay-needs-following", r"S :: struct { a: int; #overlay(a) }

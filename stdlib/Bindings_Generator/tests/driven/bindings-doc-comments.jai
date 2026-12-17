@@ -2,14 +2,14 @@
 #import "File";
 #import "String";
 B :: #import "Bindings_Generator";
-#load "../../../Extensions/test-support/counting-allocator.jai";
+CT :: #import "Extensions/Testing";
 
 check_comments :: () {
-    tally: Tally;
+    tally: CT.Tally;
 
     {
         push_context,defer_pop;
-        push_allocator(tally_proc, *tally);
+        push_allocator(CT.tally_proc, *tally);
         generator: B.Generator;
 
         context.generator = *generator;

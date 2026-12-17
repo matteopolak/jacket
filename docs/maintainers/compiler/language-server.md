@@ -70,7 +70,7 @@ A cold file has no semantic snapshot to query. Integration tests that require it
 - **Linked editing**: a local variable, parameter or loop name is edited together with its uses. Only names the syntax layer binds to a single local and the check's references agree on; globals, members and types are not linked, nor is anything while the text has no compile.
 - **Unreachable code**: a faded `unreachable_statements` warning. How a rule is shown (faded, struck through or plain) is its `tag` in the lint registry (`jaic::lints`); the server reads it, and decides nothing by rule name.
 - **Expansions**: `jai.showExpansion` shows what an `#insert`, `#run` or macro produced.
-- **Semantic tokens**: the legend is append-only (`SemanticTokenKind`). `full`, `range` (the tokens that start in the range) and `full/delta` (one edit against the last answer sent for the document; the result ids are a counter, `JsonSession::token_results`).
+- **Semantic tokens**: the legend is append-only (`SemanticTokenKind`). `full`, `range` (the tokens that start in the range) and `full/delta` (one edit against the last answer sent for the document; the result ids are a counter, `JsonSession::token_results`). After an edit inside one procedure body of the compile the last whole answer was made from, `full` and `full/delta` classify that body again and keep the rest of the last answer, moved by the length change (`Session::spliced_pieces`); an edit that touches a quote, comment, brace, backslash, `#` or `@`, spans two bodies, or leaves the text lexically damaged classifies the whole document. `tests/token_splice.rs` compares the result with a whole classification after random edits.
 
 ### Lints and quick fixes
 

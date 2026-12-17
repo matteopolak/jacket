@@ -1,13 +1,13 @@
 #import "Basic";
 #import "Extensions/Jai_Format";
-#load "../../test-support/counting-allocator.jai";
+CT :: #import "Extensions/Testing";
 
 // Replacing `ignore` through apply_setting releases the globs it replaces.
 main :: () {
-    tally: Tally;
+    tally: CT.Tally;
 
     {
-        push_allocator(tally_proc, *tally);
+        push_allocator(CT.tally_proc, *tally);
 
         config, failure_ok := parse_config("[format]\nignore = ['a', 'b']\n");
         ok := failure_ok.kind == .NONE;

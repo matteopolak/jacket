@@ -115,15 +115,9 @@ pub(super) fn store(deps: &Path, root: &Path, records: &[Vec<String>], started: 
     let Ok(text) = serde_json::to_vec(&entry) else {
         return;
     };
-    // Through a rename, so a reader never sees half an entry.
-    let mut temporary = path.as_os_str().to_owned();
-
-    temporary.push(format!(".{}.tmp", std::process::id()));
-    let temporary = std::path::PathBuf::from(temporary);
-
-    if std::fs::write(&temporary, text).is_err() || std::fs::rename(&temporary, &path).is_err() {
-        let _ = std::fs::remove_file(&temporary);
-    }
+    // A reader never sees half an entry. A cache that cannot be written only costs the next
+    // run a listing, so the failure is not an error.
+    let _ = jacket_config::fs::write_atomic(&path, text);
 }
 
 /// `path` as the compiler writes it in a dependency list.

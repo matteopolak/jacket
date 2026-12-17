@@ -17,7 +17,7 @@ check :: (condition: bool, what: string, loc := #caller_location) {
     failures += 1;
 }
 
-#load "../../test-support/counting-allocator.jai";
+CT :: #import "Extensions/Testing";
 
 Plain :: struct {
     a: int;
@@ -102,7 +102,7 @@ duplicate_keys :: () {
 
     check(error.kind == .DUPLICATE_FIELD, "a repeated key is an error by default");
 
-    tally: Tally;
+    tally: CT.Tally;
     name: string;
     tags: int;
     last_a: int;
@@ -112,7 +112,7 @@ duplicate_keys :: () {
     extra_kind: Json_Kind;
 
     {
-        push_allocator(tally_proc, *tally);
+        push_allocator(CT.tally_proc, *tally);
 
         value, failure := scanned(Owner, text, .{ duplicate_keys = .LAST });
 
@@ -141,7 +141,7 @@ duplicate_keys :: () {
     tally = .{};
 
     {
-        push_allocator(tally_proc, *tally);
+        push_allocator(CT.tally_proc, *tally);
 
         _, failure := scanned(Owner, "{\"name\":\"a\",\"tags\":[\"x\"],\"name\":\"b\",\"tags\":[\"y\"],\"inner\":7}", .{ duplicate_keys = .LAST });
 
@@ -154,7 +154,7 @@ duplicate_keys :: () {
     tally = .{};
 
     {
-        push_allocator(tally_proc, *tally);
+        push_allocator(CT.tally_proc, *tally);
 
         value, failure := scanned(Settings, "{\"theme\":\"a\",\"note\":\"first\",\"note\":null,\"items\":[\"p\"],\"items\":[\"q\",\"r\"],\"theme\":\"b\"}", .{ duplicate_keys = .LAST });
 
@@ -288,11 +288,11 @@ maybe :: () {
     free_json(*nested);
 
     // A failure inside a Maybe releases what was read.
-    tally: Tally;
+    tally: CT.Tally;
     kind: Json_Error_Kind;
 
     {
-        push_allocator(tally_proc, *tally);
+        push_allocator(CT.tally_proc, *tally);
 
         _, failure := scanned(Settings, "{\"theme\":\"a\",\"note\":\"n\",\"items\":[\"x\",\"y\",3]}");
 
@@ -304,7 +304,7 @@ maybe :: () {
     tally = .{};
 
     {
-        push_allocator(tally_proc, *tally);
+        push_allocator(CT.tally_proc, *tally);
 
         ok, ok_error := scanned(Settings, "{\"theme\":\"a\",\"note\":\"n\",\"items\":[\"x\"]}");
 

@@ -2,7 +2,7 @@
 #import "Basic";
 I :: #import "Ico_File";
 F :: #import "File";
-#load "../../Extensions/test-support/counting-allocator.jai";
+CT :: #import "Extensions/Testing";
 
 errors: int;
 
@@ -69,10 +69,10 @@ check_rgba :: (folder: string, name: string, with_alpha: bool = true) {
 }
 
 check_ownership :: (path: string, accepted: bool) {
-    tally: Tally;
+    tally: CT.Tally;
 
     {
-        push_allocator(tally_proc, *tally);
+        push_allocator(CT.tally_proc, *tally);
         encoded := I.create_ico_file_from_bitmap_filename(path);
         defer free(encoded);
         assert((encoded.count > 0) == accepted);

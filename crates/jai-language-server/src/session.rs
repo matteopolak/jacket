@@ -324,6 +324,8 @@ pub struct Session {
     /// Each open document's tokens and type hints from its own program's last compile, which
     /// answer while that compile is out of the cache (see `decorations`).
     kept_decorations: RefCell<decorations::KeptDecorations>,
+    /// Each document's last whole semantic classification (see `Session::spliced_pieces`).
+    token_history: RefCell<BTreeMap<DocumentUri, tokens::TokenHistory>>,
 }
 
 /// The lints of a document's last full publication and the text they were for.
@@ -402,6 +404,7 @@ impl Session {
             indexing: Indexing::Programs,
             published_lints: RefCell::default(),
             kept_decorations: RefCell::default(),
+            token_history: RefCell::default(),
         }
     }
 }

@@ -257,11 +257,16 @@ impl Compiler {
     /// [`Self::param_is_code`], or `None` before the name has resolved to a type.
     pub(crate) fn param_code_known(&mut self, proc: ProcId, param: &ast::Param) -> Option<bool> {
         let Some(ty) = &param.ty else {
-            // `children := #code,null` has the type of its default.
-            return Some(matches!(
-                param.default.as_ref().map(|d| &d.kind),
-                Some(ast::ExprKind::Code(_))
-            ));
+            // `$children := #code,null` takes the argument's code: it has the type of its default. A
+            // parameter that is not baked is a value, and an overload that takes one beside it
+            // (`add_build_string`'s `code := #code,null`) still matches the values it is given.
+            return Some(
+                param.baked
+                    && matches!(
+                        param.default.as_ref().map(|d| &d.kind),
+                        Some(ast::ExprKind::Code(_))
+                    ),
+            );
         };
         let ast::ExprKind::Ident(name) = ty.kind else {
             return Some(false);

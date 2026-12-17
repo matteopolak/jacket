@@ -1052,6 +1052,12 @@ https://github.com/historybeginsatsumer/jai-numerics
 
 Commit: de6f1a5af0577b1b0e71eb0e5561c0e7593a70a5
 
+## hywlzx/breakout-jai
+
+https://github.com/hywlzx/breakout-jai
+
+Commit: aa938ca319a45e5d42c3495b01a802fa3e4d4f45
+
 ## irvingwash/jai_gltf
 
 https://github.com/irvingwash/jai_gltf

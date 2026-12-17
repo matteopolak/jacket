@@ -3,7 +3,7 @@
 C :: #import "Shared_Memory_Channel";
 P :: #import "POSIX";
 Layout :: #import "internal/shared-memory";
-#load "../../Extensions/test-support/counting-allocator.jai";
+CT :: #import "Extensions/Testing";
 
 name_error_reported: bool;
 
@@ -30,9 +30,9 @@ main :: () {
     name := sprint("portable-%-channel", P.getpid());
 
     defer free(name);
-    tally: Tally;
+    tally: CT.Tally;
     scoped := context;
-    scoped.allocator = .{ tally_proc, *tally };
+    scoped.allocator = .{ CT.tally_proc, *tally };
     ok: bool;
     reader: C.Read_Channel;
 

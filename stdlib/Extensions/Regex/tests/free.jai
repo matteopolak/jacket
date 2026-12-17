@@ -2,15 +2,15 @@
 // leaves nothing behind.
 #import "Basic";
 Regex :: #import "Extensions/Regex";
-#load "../../test-support/counting-allocator.jai";
+CT :: #import "Extensions/Testing";
 
 PATTERNS :: string.["a+b", "(?<year>[0-9]{4})-(?<month>[0-9]{2})", "\\p{Greek}+|[^x]*y", "(?i)hello\\b", "(a|ab)(c|bcd)"];
 
 main :: () {
-    tally: Tally;
+    tally: CT.Tally;
     scoped := context;
 
-    scoped.allocator = .{ tally_proc, *tally };
+    scoped.allocator = .{ CT.tally_proc, *tally };
 
     push_context scoped {
         for PATTERNS {

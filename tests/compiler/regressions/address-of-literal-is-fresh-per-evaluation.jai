@@ -1,5 +1,6 @@
 // `*T.{..}` takes the address of a literal that is built anew each time it is evaluated, so a
 // write through the pointer never shows up in a later evaluation.
+// Cites: [@hywlzx/breakout-jai, game.jai:43], [@hywlzx/breakout-jai, game.jai:79]
 #import "Basic";
 
 Counter :: struct {

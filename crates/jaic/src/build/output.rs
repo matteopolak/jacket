@@ -162,8 +162,17 @@ pub(super) fn write_now(
     super::profile::turn_off_checks(compiler, &settings);
     // Output preparation prunes checked-but-unreferenced bodies and freezes runtime globals for
     // emission.
+    let caps = shared
+        .borrow()
+        .env
+        .backend
+        .as_ref()
+        .map_or(crate::ir::Capabilities::ALL, |backend| {
+            backend.capabilities(&settings)
+        });
+
     compiler
-        .prepare_compiled_output()
+        .prepare_compiled_output_for(&caps)
         .map_err(|error| compiler.render(&error))?;
     let links = matches!(
         settings.output_type,

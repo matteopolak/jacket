@@ -184,6 +184,8 @@ Json_Flags :: enum_flags u8 {
     CLOSED;
     NULL;
     FORCE;
+    // A string field whose bytes aren't checked for UTF-8.
+    RAW;
 }
 
 // ---- writing ----
@@ -968,6 +970,12 @@ json_integer_into :: (text: string, out: *$T) -> bool {
     negative, magnitude, ok := json_integer(text);
     if !ok return false;
 
+    return json_store_integer(negative, magnitude, out);
+}
+
+// Stores a sign and magnitude in an integer of type T when it fits.
+json_store_integer :: (negative: bool, magnitude: u64, out: *$T) -> bool {
+
     #if T == s32 || T == s64 {
         LOW :: #run -> s64 {
             if T == s32 return -2147483648;
@@ -1742,6 +1750,8 @@ Json_Plan :: struct {
     oneof: string;
     index: s64;
     at: s64 = -1;
+    // The name a delimited (group) field is written under in text.
+    group: string;
 }
 
 // lowerCamelCase: underscores dropped, the letter after one capitalized.
@@ -1805,6 +1815,8 @@ json_plan_member :: (plan: *[..] Json_Plan, member: *Type_Info_Struct_Member, ac
         else if begins_with(it, "proto_at_") p.at = string_to_int(slice(it, 9, it.count - 9));
         else if it == "proto_closed" array_add(*flags, ".CLOSED");
         else if it == "proto_null" array_add(*flags, ".NULL");
+        else if it == "proto_raw" array_add(*flags, ".RAW");
+        else if begins_with(it, "proto_group=") p.group = slice(it, 12, it.count - 12);
         else if begins_with(it, "proto_enum=") {
             b: String_Builder;
 

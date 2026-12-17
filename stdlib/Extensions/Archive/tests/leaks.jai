@@ -1,7 +1,6 @@
 #import "Basic";
 #import "Extensions/Archive";
 #import "Extensions/Testing";
-#load "../../test-support/counting-allocator.jai";
 
 ownership :: (t: *Test) {
     for format: Archive_Format.[.ZIP, .TAR, .TAR_GZIP] {

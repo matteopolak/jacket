@@ -1,0 +1,171 @@
+// Ours: extraction of symbolic and hard links, permission bits and `strip_components`, and the archives that try to escape.
+#if OS != .WASM {
+    #import "Basic";
+    #import "Extensions/Archive";
+    #import "Extensions/Testing";
+    Links_Fs :: #import "Extensions/File";
+
+    links_tar :: (items: [] Archive_Item) -> Archive, [] u8 {
+        bytes, error := encode_archive(items, .TAR);
+
+        assert(error.kind == .NONE);
+        archive, failure := read_archive(bytes, .TAR);
+
+        assert(failure.kind == .NONE);
+
+        return archive, bytes;
+    }
+
+    links_dest_is_empty :: (path: string) -> bool {
+        entries, failure, _ := Links_Fs.list(path);
+        defer Links_Fs.free_entries(entries);
+
+        return !Links_Fs.failed(failure) && entries.count == 0;
+    }
+
+    links_inside_the_folder :: (t: *Test) {
+        dest := temp_dir(t);
+        archive, bytes := links_tar(Archive_Item.[
+            .{ name = "d/", kind = .DIRECTORY },
+            .{ name = "d/a.txt", data = cast([] u8) "hi" },
+            .{ name = "d/ln", kind = .SYMLINK, link = "a.txt" },
+            .{ name = "up", kind = .SYMLINK, link = "d/a.txt" },
+            .{ name = "d/back", kind = .SYMLINK, link = "../d/a.txt" },
+            .{ name = "d/self", kind = .SYMLINK, link = "." },
+            .{ name = "copy", kind = .HARDLINK, link = "d/a.txt" },
+        ]);
+
+        defer free(bytes.data);
+        defer free(*archive);
+        error := extract(*archive, dest);
+
+        require(error.kind == .NONE);
+
+        for path: string.["d/ln", "up", "d/back"] {
+            info, failure := Links_Fs.stat(Links_Fs.join(dest, path), follow_links = false);
+
+            expect(!Links_Fs.failed(failure) && info.kind == .LINK, path);
+            text, read_failure := Links_Fs.read_text(Links_Fs.join(dest, path));
+
+            defer free(text);
+
+            expect(!Links_Fs.failed(read_failure) && text == "hi", path);
+        }
+
+        info, failure := Links_Fs.stat(Links_Fs.join(dest, "copy"), follow_links = false);
+
+        expect(!Links_Fs.failed(failure) && info.kind == .FILE);
+        text, read_failure := Links_Fs.read_text(Links_Fs.join(dest, "copy"));
+
+        defer free(text);
+
+        expect(!Links_Fs.failed(read_failure) && text == "hi");
+    } @test
+
+    links_that_escape_write_nothing :: (t: *Test) {
+        cases := Archive_Item.[
+            .{ name = "x", kind = .SYMLINK, link = "../out" },
+            .{ name = "d/x", kind = .SYMLINK, link = "../../out" },
+            .{ name = "x", kind = .SYMLINK, link = "/etc/passwd" },
+            .{ name = "x", kind = .SYMLINK, link = "a/../../out" },
+            .{ name = "x", kind = .SYMLINK, link = ".." },
+            .{ name = "x", kind = .SYMLINK, link = "a\\..\\..\\out" },
+            .{ name = "x", kind = .SYMLINK, link = "C:/out" },
+            .{ name = "x", kind = .SYMLINK, link = "" },
+            .{ name = "x", kind = .HARDLINK, link = "missing" },
+            .{ name = "x", kind = .HARDLINK, link = "../out" },
+            .{ name = "x", kind = .HARDLINK, link = "/etc/passwd" },
+            .{ name = "x", kind = .HARDLINK, link = "x" },
+        ];
+
+        for cases {
+            dest := tprint("%/%", temp_dir(t), it_index);
+
+            require(!Links_Fs.failed(Links_Fs.make_dir(dest)));
+            archive, bytes := links_tar(Archive_Item.[.{ name = "a", data = cast([] u8) "a" }, it]);
+
+            defer free(bytes.data);
+            defer free(*archive);
+            error := extract(*archive, dest);
+
+            expect(error.kind == .PATH, tprint("case % (%)", it_index, it.link));
+            expect(links_dest_is_empty(dest), tprint("case % wrote something", it_index));
+        }
+    } @test
+
+    links_refused :: (t: *Test, items: [] Archive_Item, label: string) {
+        dest := tprint("%/%", temp_dir(t), label);
+
+        require(!Links_Fs.failed(Links_Fs.make_dir(dest)));
+        archive, bytes := links_tar(items);
+
+        defer free(bytes.data);
+        defer free(*archive);
+        error := extract(*archive, dest);
+
+        expect(error.kind == .PATH, label);
+        expect(links_dest_is_empty(dest), label);
+    }
+
+    links_are_never_parents_and_hard_links_need_files :: (t: *Test) {
+        links_refused(t, .[.{ name = "ln", kind = .SYMLINK, link = "." }, .{ name = "ln/file", data = cast([] u8) "x" }], "below-a-link");
+        links_refused(t, .[.{ name = "d/", kind = .DIRECTORY }, .{ name = "ln", kind = .HARDLINK, link = "d" }], "hard-link-to-a-folder");
+        links_refused(t, .[.{ name = "s", kind = .SYMLINK, link = "." }, .{ name = "h", kind = .HARDLINK, link = "s" }], "hard-link-to-a-link");
+        links_refused(t, .[.{ name = "h", kind = .HARDLINK, link = "f" }, .{ name = "f", data = cast([] u8) "x" }], "hard-link-before-its-file");
+    } @test
+
+    links_in_the_way_are_not_followed :: (t: *Test) {
+        outside := tprint("%/outside", temp_dir(t));
+        dest := tprint("%/dest", temp_dir(t));
+
+        require(!Links_Fs.failed(Links_Fs.make_dir(outside)));
+        require(!Links_Fs.failed(Links_Fs.make_dir(dest)));
+
+        if Links_Fs.failed(Links_Fs.make_link(Links_Fs.join(dest, "sub"), outside)) return;
+
+        archive, bytes := links_tar(Archive_Item.[.{ name = "sub/file", data = cast([] u8) "bad" }]);
+
+        defer free(bytes.data);
+        defer free(*archive);
+        error := extract(*archive, dest);
+
+        expect(error.kind == .IO);
+        expect(links_dest_is_empty(outside));
+    } @test
+
+    links_modes_and_stripped_folders :: (t: *Test) {
+        dest := temp_dir(t);
+        archive, bytes := links_tar(Archive_Item.[
+            .{ name = "pkg/", kind = .DIRECTORY },
+            .{ name = "pkg/bin/", kind = .DIRECTORY },
+            .{ name = "pkg/bin/run", data = cast([] u8) "#!", mode = 0x1ED },
+            .{ name = "pkg/lib/real", data = cast([] u8) "lib" },
+            .{ name = "pkg/lib/alias", kind = .SYMLINK, link = "real" },
+            .{ name = "pkg/lib/hard", kind = .HARDLINK, link = "pkg/lib/real" },
+            .{ name = "top", data = cast([] u8) "skipped" },
+        ]);
+
+        defer free(bytes.data);
+        defer free(*archive);
+
+        expect(archive.entries[2].mode == 0x1ED && archive.entries[3].mode == 0x1A4);
+        error := extract(*archive, dest, strip_components = 1);
+
+        require(error.kind == .NONE);
+        info, failure := Links_Fs.stat(Links_Fs.join(dest, "bin/run"));
+
+        expect(!Links_Fs.failed(failure) && info.kind == .FILE);
+        #if OS != .WINDOWS expect((info.permissions & 0x1C0) == 0x1C0 && (info.permissions & 0x2) == 0);
+        text, read_failure := Links_Fs.read_text(Links_Fs.join(dest, "lib/alias"));
+
+        defer free(text);
+
+        expect(!Links_Fs.failed(read_failure) && text == "lib");
+        expect(!Links_Fs.exists(Links_Fs.join(dest, "top")) && !Links_Fs.exists(Links_Fs.join(dest, "pkg")));
+        text2, hard_failure := Links_Fs.read_text(Links_Fs.join(dest, "lib/hard"));
+
+        defer free(text2);
+
+        expect(!Links_Fs.failed(hard_failure) && text2 == "lib");
+    } @test
+}

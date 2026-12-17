@@ -10,7 +10,6 @@ Proto :: #import "Extensions/Protobuf";
 Api :: #import "Extensions/Protobuf/Schema"(PATH = #run Proto.beside("fixtures/all.proto"));
 Flat :: #import "Extensions/Protobuf/Schema"(PATH = #run Proto.beside("fixtures/all.proto"), MAP = .ARRAY, STRIP_ENUM_PREFIX = true);
 Tables :: #import "Extensions/Protobuf/Schema"(PATH = #run Proto.beside("fixtures/all.proto"), MAP = .TABLE);
-#import,file "../../test-support/counting-allocator.jai";
 
 // The wire form of `records` and `statuses` entries.
 MAP_BYTES :: u8.[0xba, 0x01, 0x07, 0x0a, 0x01, 0x61, 0x12, 0x02, 0x08, 0x01, 0xba, 0x01, 0x07, 0x0a, 0x01, 0x61, 0x12, 0x02, 0x20, 0x02, 0xc2, 0x01, 0x04, 0x08, 0x01, 0x10, 0x01, 0xc2, 0x01, 0x04, 0x08, 0x01, 0x10, 0x02, 0xc2, 0x01, 0x00];

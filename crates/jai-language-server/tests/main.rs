@@ -289,6 +289,8 @@ mod suggestion_actions;
 mod test_lenses;
 #[path = "text_work.rs"]
 mod text_work;
+#[path = "token_splice.rs"]
+mod token_splice;
 #[path = "trait_this_hang.rs"]
 mod trait_this_hang;
 #[path = "type_hierarchy.rs"]

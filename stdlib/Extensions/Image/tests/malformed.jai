@@ -11,7 +11,7 @@ Env_Output_File :: #import "File";
 
 #insert #run Env_Output_File.read_entire_file(Env_Output.output_path("image-conformance/png_cases.jai"));
 
-#load "../../test-support/counting-allocator.jai";
+CT :: #import "Extensions/Testing";
 
 Expectation :: enum {
     SUCCEEDS;
@@ -20,11 +20,11 @@ Expectation :: enum {
 }
 
 // Decodes under the tracking allocator and frees the result. Returns whether it decoded.
-attempt :: (data: [] u8, max_pixels: s64, tally: *Tally) -> bool {
+attempt :: (data: [] u8, max_pixels: s64, tally: *CT.Tally) -> bool {
     ok: bool;
 
     {
-        push_allocator(tally_proc, tally);
+        push_allocator(CT.tally_proc, tally);
         image, failure_decoded := decode_image(data, .{ max_pixels = max_pixels });
         decoded := failure_decoded.kind == .NONE;
 
@@ -42,7 +42,7 @@ attempt :: (data: [] u8, max_pixels: s64, tally: *Tally) -> bool {
 }
 
 probe :: (data: [] u8, label: string, expectation: Expectation, max_pixels: s64 = DEFAULT_MAX_PIXELS) {
-    tally: Tally;
+    tally: CT.Tally;
     ok := attempt(data, max_pixels, *tally);
 
     if expectation == .SUCCEEDS check(ok, tprint("% decodes", label));
@@ -120,7 +120,7 @@ main :: () {
     array_add(*files, ppm);
 
     for data: files {
-        tally: Tally;
+        tally: CT.Tally;
         check(!attempt(data, 99, *tally), "refused over the limit");
         check(tally.largest == 0 && tally.outstanding == 0, "nothing allocated over the limit");
         check(attempt(data, 100, *tally), "accepted at the limit");
@@ -200,7 +200,7 @@ main :: () {
     }
 
     for claims {
-        tally: Tally;
+        tally: CT.Tally;
         ok := attempt(it, DEFAULT_MAX_PIXELS, *tally);
         check(!ok, tprint("claim % is refused", it_index));
         check(tally.largest < 1000000, tprint("claim % allocated % bytes", it_index, tally.largest));

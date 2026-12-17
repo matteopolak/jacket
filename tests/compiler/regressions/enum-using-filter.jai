@@ -1,5 +1,6 @@
 // `using,only(...)` and `using,except(...)` inside an enum body bring in only the selected
 // names of the other enum. The dropped ones are not reachable through this enum.
+// Cites: [@fda0/treasure, src/game/game_key.jai:7], [@electro593/just-an-idea, server/src/modules/Sqlite.jai:38]
 #import "Basic";
 
 Scancode :: enum u32 {

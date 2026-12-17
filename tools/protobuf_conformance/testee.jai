@@ -1,4 +1,4 @@
-// Binary and JSON conformance protocol. Supply PROTOBUF_ROOT with jaic -add at build time.
+// Binary, JSON and text format conformance protocol. Supply PROTOBUF_ROOT with jaic -add at build time.
 #import "Basic";
 Proto :: #import "Extensions/Protobuf";
 Protocol :: #import "Extensions/Protobuf/Schema"(PATH = #run tprint("%/conformance/conformance.proto", PROTOBUF_ROOT));
@@ -36,9 +36,10 @@ write_exact :: (bytes: [] u8) -> bool {
     return true;
 }
 
-transcode :: ($T: Type, request: C.ConformanceRequest, registry: [] Proto.Json_Type) -> C.ConformanceResponse {
+transcode :: ($T: Type, request: C.ConformanceRequest, registry: [] Proto.Json_Type, text_registry: [] Proto.Text_Type) -> C.ConformanceResponse {
     response: C.ConformanceResponse;
     options := Proto.Json_Options.{ registry = registry };
+    text_options := Proto.Text_Options.{ registry = text_registry, print_unknown_fields = request.print_unknown_fields };
 
     if request.test_category == .JSON_IGNORE_UNKNOWN_PARSING_TEST options.ignore_unknown_fields = true;
 
@@ -46,6 +47,7 @@ transcode :: ($T: Type, request: C.ConformanceRequest, registry: [] Proto.Json_T
     error: Proto.Protobuf_Error;
 
     if request.payload.which == .PROTOBUF_PAYLOAD value, error = Proto.decode(T, request.payload.protobuf_payload);
+    else if request.payload.which == .TEXT_PAYLOAD value, error = Proto.from_text(T, request.payload.text_payload, text_options);
     else value, error = Proto.from_json(T, request.payload.json_payload, options);
 
     defer Proto.free_protobuf(*value);
@@ -53,6 +55,13 @@ transcode :: ($T: Type, request: C.ConformanceRequest, registry: [] Proto.Json_T
     if error.kind != .NONE {
         response.result.which = .PARSE_ERROR;
         response.result.parse_error = sprint("protobuf error % at %: % %", error.kind, error.offset, error.path, error.message);
+        return response;
+    }
+
+    if request.requested_output_format == .TEXT_FORMAT {
+        response.result.which = .TEXT_PAYLOAD;
+        response.result.text_payload = Proto.to_text(value, text_options);
+
         return response;
     }
 
@@ -83,6 +92,18 @@ transcode :: ($T: Type, request: C.ConformanceRequest, registry: [] Proto.Json_T
     return response;
 }
 
+// The tests name an Any's type in one schema while the message under test is from another, so
+// the text codecs of every test schema are listed together.
+text_types: [..] Proto.Text_Type;
+
+collect_text_types :: () {
+    for P2.proto_text_registry array_add(*text_types, it);
+    for P3.proto_text_registry array_add(*text_types, it);
+    for E2.proto_text_registry array_add(*text_types, it);
+    for E3.proto_text_registry array_add(*text_types, it);
+    for E23.proto_text_registry array_add(*text_types, it);
+}
+
 respond :: (request: C.ConformanceRequest) -> C.ConformanceResponse {
     result: C.ConformanceResponse;
 
@@ -91,20 +112,20 @@ respond :: (request: C.ConformanceRequest) -> C.ConformanceResponse {
         return result;
     }
 
-    input_ok := request.payload.which == .PROTOBUF_PAYLOAD || request.payload.which == .JSON_PAYLOAD;
-    output_ok := request.requested_output_format == .PROTOBUF || request.requested_output_format == .JSON;
+    input_ok := request.payload.which == .PROTOBUF_PAYLOAD || request.payload.which == .JSON_PAYLOAD || request.payload.which == .TEXT_PAYLOAD;
+    output_ok := request.requested_output_format == .PROTOBUF || request.requested_output_format == .JSON || request.requested_output_format == .TEXT_FORMAT;
 
     if !input_ok || !output_ok {
         result.result.which = .SKIPPED;
-        result.result.skipped = copy_string("text and JSPB formats are out of scope");
+        result.result.skipped = copy_string("the JSPB format is out of scope");
         return result;
     }
 
-    if request.message_type == "protobuf_test_messages.proto2.TestAllTypesProto2" return transcode(P2.protobuf_test_messages.proto2.TestAllTypesProto2, request, P2.proto_registry);
-    if request.message_type == "protobuf_test_messages.proto3.TestAllTypesProto3" return transcode(P3.protobuf_test_messages.proto3.TestAllTypesProto3, request, P3.proto_registry);
-    if request.message_type == "protobuf_test_messages.editions.proto2.TestAllTypesProto2" return transcode(E2.protobuf_test_messages.editions.proto2.TestAllTypesProto2, request, E2.proto_registry);
-    if request.message_type == "protobuf_test_messages.editions.proto3.TestAllTypesProto3" return transcode(E3.protobuf_test_messages.editions.proto3.TestAllTypesProto3, request, E3.proto_registry);
-    if request.message_type == "protobuf_test_messages.editions.TestAllTypesEdition2023" return transcode(E23.protobuf_test_messages.editions.TestAllTypesEdition2023, request, E23.proto_registry);
+    if request.message_type == "protobuf_test_messages.proto2.TestAllTypesProto2" return transcode(P2.protobuf_test_messages.proto2.TestAllTypesProto2, request, P2.proto_registry, text_types);
+    if request.message_type == "protobuf_test_messages.proto3.TestAllTypesProto3" return transcode(P3.protobuf_test_messages.proto3.TestAllTypesProto3, request, P3.proto_registry, text_types);
+    if request.message_type == "protobuf_test_messages.editions.proto2.TestAllTypesProto2" return transcode(E2.protobuf_test_messages.editions.proto2.TestAllTypesProto2, request, E2.proto_registry, text_types);
+    if request.message_type == "protobuf_test_messages.editions.proto3.TestAllTypesProto3" return transcode(E3.protobuf_test_messages.editions.proto3.TestAllTypesProto3, request, E3.proto_registry, text_types);
+    if request.message_type == "protobuf_test_messages.editions.TestAllTypesEdition2023" return transcode(E23.protobuf_test_messages.editions.TestAllTypesEdition2023, request, E23.proto_registry, text_types);
 
     result.result.which = .SKIPPED;
     result.result.skipped = sprint("unsupported message/edition: %", request.message_type);
@@ -113,6 +134,8 @@ respond :: (request: C.ConformanceRequest) -> C.ConformanceResponse {
 }
 
 main :: () {
+    collect_text_types();
+
     while true {
         header: [4] u8;
         if !read_exact(header) break;

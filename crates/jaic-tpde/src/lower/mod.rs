@@ -485,7 +485,9 @@ pub(crate) fn function(
         .as_ref()
         .ok_or("function has no body")?;
     // Only this function's body changes: the rest of the program is read as it is.
-    let func = &*jaic::ir::legalize_func(func, &crate::CAPABILITIES, true);
+    let func = &*jaic::ir::legalize_func(func, crate::CAPABILITIES, true, &|name| {
+        program.soft_float_routines.get(name).copied()
+    });
     let sym = syms.func(m, program, jaic::ir::FuncId(index as u32))?;
 
     let first_val = m.vals.len() as u32;

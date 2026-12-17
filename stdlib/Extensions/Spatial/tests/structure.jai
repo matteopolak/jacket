@@ -6,8 +6,6 @@
 #import "Extensions/Geometry";
 #import "Extensions/Spatial";
 
-#load "../../test-support/counting-allocator.jai";
-
 // ---- Surface area (the cost of a tree) ----
 
 // The cost is the total surface area of the inner boxes (the perimeter in 2D). By hand: a unit box
