@@ -1,6 +1,8 @@
 //! Rule queries use checked body summaries, including selected polymorphic instances.
-use jaic::ast::{Arg, Expr, ExprKind};
+use jaic::ast::{Arg, Expr, ExprKind, UnOp};
 use jaic::sema::ProcId;
+use jaic::sema::scope::EntityKind;
+use jaic::types::{ArrayKind, TypeKind};
 
 use super::{callee_procs, lifetime_summary};
 use crate::syntax::Cx;
@@ -94,9 +96,14 @@ pub(super) fn calls(cx: &Cx, callee: &Expr, effect: Effect) -> bool {
 }
 
 /// The call returns memory it owns: the callee allocates with the context allocator, or with an
-/// allocator parameter that this call leaves at its default.
+/// allocator parameter that this call leaves at its default, and does not keep it where the
+/// caller's caller still reaches it (see [`handed_on`]).
 pub(super) fn owned_return(cx: &Cx, callee: &Expr, args: &[Arg]) -> bool {
     every_target(cx, callee, |proc, summary| {
+        if handed_on(cx, proc, summary, args) {
+            return false;
+        }
+
         if Effect::OwnedReturn.matches(cx, proc, summary) {
             return true;
         }
@@ -131,6 +138,74 @@ pub(super) fn owned_return(cx: &Cx, callee: &Expr, args: &[Arg]) -> bool {
             && position.is_some_and(|p| positional <= p)
             && !args.iter().any(|a| a.name.is_some_and(|a| a.name == name))
     })
+}
+
+/// The callee keeps its result in a global, or in storage reached through an argument that
+/// is not this call's own stack storage (`array_add(*ui.overlays, overlay)` for a `ui` the
+/// caller was given): the result belongs to that storage, not to the caller. Storage that
+/// dies with the calling frame (`*local`, `*local.field`) hands nothing on.
+fn handed_on(cx: &Cx, proc: ProcId, summary: &lifetime_summary::Summary, args: &[Arg]) -> bool {
+    summary.kept_returns.iter().any(|&(result, holder)| {
+        result == 0
+            && holder.is_none_or(|formal| {
+                argument(cx, proc, formal, args).is_none_or(|a| !frame_storage(cx, a))
+            })
+    })
+}
+
+/// The argument this call passes for formal `formal`, unless it is left at its default.
+fn argument<'a>(cx: &Cx, proc: ProcId, formal: usize, args: &'a [Arg]) -> Option<&'a Expr> {
+    let procedure = &cx.compiler.pr.procs[proc.0 as usize];
+    let name = procedure.sig.as_ref()?.params.get(formal)?.name?;
+
+    if let Some(named) = args.iter().find(|a| a.name.is_some_and(|a| a.name == name)) {
+        return Some(&named.value);
+    }
+
+    let position = procedure
+        .lit
+        .header
+        .params
+        .iter()
+        .position(|q| q.name.is_some_and(|q| q.name == name))?;
+
+    args.iter()
+        .filter(|a| a.name.is_none() && !a.context && a.target.is_none())
+        .nth(position)
+        .filter(|a| !a.spread)
+        .map(|a| &a.value)
+}
+
+/// `*x`, `*x.field` or `*x[0]` for a variable `x` of the calling procedure, with no pointer on
+/// the way: the address of storage that dies with the call's frame.
+fn frame_storage(cx: &Cx, e: &Expr) -> bool {
+    fn place(cx: &Cx, e: &Expr) -> bool {
+        let types = &cx.compiler.ty.types;
+
+        match &e.kind {
+            ExprKind::Ident(_) => match &*cx.entities(e.span) {
+                [only] => matches!(cx.compiler.entity(*only).kind, EntityKind::Local { .. }),
+                _ => false,
+            },
+            ExprKind::Member(base, _) => {
+                cx.ty(base).is_some_and(|t| !types.is_pointer(t)) && place(cx, base)
+            }
+            ExprKind::Index(base, _) => {
+                cx.ty(base).is_some_and(|t| {
+                    matches!(
+                        types.kind(types.repr(t)),
+                        TypeKind::Array {
+                            kind: ArrayKind::Fixed(_),
+                            ..
+                        }
+                    )
+                }) && place(cx, base)
+            }
+            _ => false,
+        }
+    }
+
+    matches!(&e.kind, ExprKind::Unary(UnOp::Star, inner) if place(cx, inner))
 }
 
 fn every_target(

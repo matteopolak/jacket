@@ -64,6 +64,8 @@ pub struct ProcState {
     pub(in crate::sema) effects: Vec<super::unit_cache::EffectLog>,
     /// What each unit of the library is stored under, once its module has loaded.
     pub(in crate::sema) unit_keys: HashMap<super::ModuleId, Option<std::sync::Arc<str>>>,
+    /// The module of each unit of the library that a stored body asked for by its key.
+    pub(in crate::sema) unit_modules: HashMap<String, super::ModuleId>,
     /// The files the program key was made from, and the key.
     pub(in crate::sema) program_key: Option<(usize, Option<std::sync::Arc<str>>)>,
     /// Queued bodies whose last lenient attempt failed at `parked_epoch`: skipped as a group by

@@ -7,6 +7,21 @@ use super::punct::P;
 use super::scan::Lexer;
 use super::scan::{note_end, skip_string};
 
+/// The bytes `skip_block` acts on: braces, a new line, the start of a string, note or comment, and
+/// `#` (a here-string).
+static SPECIAL: [bool; 256] = {
+    let mut table = [false; 256];
+
+    table[b'{' as usize] = true;
+    table[b'}' as usize] = true;
+    table[b'\n' as usize] = true;
+    table[b'"' as usize] = true;
+    table[b'@' as usize] = true;
+    table[b'/' as usize] = true;
+    table[b'#' as usize] = true;
+    table
+};
+
 impl Lexer<'_> {
     /// Follows the nesting of braces so a file-level `#if` can be recognized, and steps over
     /// the body of one the platform rules out.
@@ -32,14 +47,17 @@ impl Lexer<'_> {
             }
             P::LBrace => {
                 let dead = matches!(self.chain, Chain::Else | Chain::Condition);
+                let forced = self.forced.take();
 
                 self.chain = Chain::None;
 
                 let decided = if dead && self.opaque_braces == 0 {
                     Some(false)
                 } else if self.opaque_braces == 0 {
-                    self.platform
-                        .and_then(|target| self.condition_before_brace(target))
+                    forced.or_else(|| {
+                        self.platform
+                            .and_then(|target| self.condition_before_brace(target))
+                    })
                 } else {
                     None
                 };
@@ -103,6 +121,16 @@ impl Lexer<'_> {
         let mut newline = false;
 
         while at < src.len() {
+            // Most bytes of a block mean nothing here: go on to the next that does.
+            at += src[at..]
+                .iter()
+                .position(|&c| SPECIAL[c as usize])
+                .unwrap_or(src.len() - at);
+
+            if at >= src.len() {
+                break;
+            }
+
             match src[at] {
                 b'{' => depth += 1,
                 b'}' => {

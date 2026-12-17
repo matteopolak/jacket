@@ -4,6 +4,23 @@ use super::{
 };
 use crate::wide_float::{Arith as WideArith, WideFloat};
 
+/// A float constant, hashed and compared by its bits so a function can be fingerprinted; it
+/// prints as the float does.
+#[derive(Clone, Copy, PartialEq)]
+pub struct FloatBits(pub f64);
+
+impl std::fmt::Debug for FloatBits {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        std::fmt::Debug::fmt(&self.0, f)
+    }
+}
+
+impl std::hash::Hash for FloatBits {
+    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+        self.0.to_bits().hash(state);
+    }
+}
+
 /// Memory orders of the atomic intrinsics (the `Memory_Order` enum of `stdlib/Atomics.jai`).
 pub const ORDER_RELAXED: u8 = 0;
 
@@ -13,7 +30,7 @@ pub const ORDER_ACQ_REL: u8 = 3;
 pub const ORDER_SEQ_CST: u8 = 4;
 
 /// The operation of an `Intrinsic::AtomicRmw`.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
 pub enum AtomicOp {
     Xchg,
     Add,
@@ -125,7 +142,7 @@ impl ArmSha {
 }
 
 /// Built-in operations with backend-specific implementations.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
 pub enum Intrinsic {
     /// `(dst, src, size)`.
     Memcpy,
@@ -275,7 +292,7 @@ pub enum Intrinsic {
 /// Operations on the floats kept in memory (`float16`, `float128`, x87 `long double`). `dst`, `a`
 /// and `b` are addresses of values of the format; scalar operands and results are ordinary
 /// registers.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
 pub enum WideOp {
     /// (dst, a, b)
     Arith(WideArith),
@@ -311,7 +328,7 @@ pub enum WideOp {
 /// operands and results are ordinary registers. The semantics are `crate::int_arith`'s at 128
 /// bits: `+ - *` wrap, a shift by 128 or more gives 0 (or the sign for a signed right shift),
 /// `MIN / -1` wraps. A division by zero is the caller's to rule out: sema checks first.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
 pub enum WideIntOp {
     /// (dst, a, b)
     Arith(crate::int128::Arith),
@@ -341,7 +358,7 @@ pub enum WideIntOp {
 }
 
 /// The target of a call.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Hash)]
 pub enum Callee {
     Func(FuncId),
     Foreign(ForeignId),
@@ -404,7 +421,7 @@ pub struct AggLayout {
 }
 
 /// A call instruction: `results` receive the values the callee returns.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Hash)]
 pub struct CallInst {
     pub results: Vec<Val>,
     pub callee: Callee,
@@ -412,7 +429,7 @@ pub struct CallInst {
 }
 
 /// An intrinsic instruction: `results` receive the values the operation yields.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Hash)]
 pub struct IntrinsicInst {
     pub results: Vec<Val>,
     pub op: Intrinsic,
@@ -420,7 +437,7 @@ pub struct IntrinsicInst {
 }
 
 /// One instruction of a block. Most define the value named `dst`.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Hash)]
 pub enum Inst {
     IConst {
         dst: Val,
@@ -430,7 +447,7 @@ pub enum Inst {
     FConst {
         dst: Val,
         ty: Ty,
-        value: f64,
+        value: FloatBits,
     },
     Bin {
         dst: Val,
@@ -525,7 +542,7 @@ pub enum Inst {
 const _: () = assert!(std::mem::size_of::<Inst>() <= 24);
 
 /// How a block ends.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Hash)]
 pub enum Term {
     Jump(BlockId),
     Branch {

@@ -101,9 +101,9 @@ impl Compiler {
 
         let types: Vec<String> = tys.iter().map(|&t| self.ty.types.name(t)).collect();
         let key = format!(
-            "{}\0{types:?}\0{}",
+            "{}\0{types:?}\0{:032x}",
             self.unit_cache_key("#run", &[]),
-            self.stable_listing(&f.b.func)
+            self.run_fingerprint(&f.b.func)
         );
 
         match cache.run(&key, epoch) {
@@ -283,74 +283,142 @@ impl Compiler {
         }
     }
 
-    /// The listing of `func` with what its numbers stand for in place of them, and no line
-    /// markers: two compiles that numbered the program apart list the same code alike.
-    fn stable_listing(&self, func: &ir::Func) -> String {
-        let program = &self.out.program;
-        let mut text = String::new();
+    /// A fingerprint of the code of `func`: its signature, slots and instructions, with what the
+    /// numbers of functions, globals and foreign symbols stand for in place of them and no line
+    /// markers, so two compiles that numbered the program apart give the same one. The code is
+    /// hashed as it is, with no text of it; a global it names is hashed once however often it
+    /// is named.
+    fn run_fingerprint(&self, func: &ir::Func) -> u128 {
+        use std::hash::Hash;
 
-        for line in func.listing().lines() {
-            if !line.trim_start().starts_with("Loc {") {
-                text.push_str(line);
-                text.push('\n');
+        /// What a number outside the function stands for.
+        enum Named {
+            Func(u32),
+            Global(u32),
+            Foreign(u32),
+        }
+
+        let program = &self.out.program;
+        let mut copy = func.clone();
+        let mut named: Vec<Named> = Vec::new();
+        let mut index: crate::fxhash::HashMap<(u8, u32), u32> = crate::fxhash::HashMap::default();
+        let mut number = |kind: u8, id: u32, named: &mut Vec<Named>| -> u32 {
+            *index.entry((kind, id)).or_insert_with(|| {
+                named.push(match kind {
+                    0 => Named::Func(id),
+                    1 => Named::Global(id),
+                    _ => Named::Foreign(id),
+                });
+
+                named.len() as u32 - 1
+            })
+        };
+
+        copy.visit_refs(|r| {
+            match r {
+                ir::Ref::Func(f) => f.0 = number(0, f.0, &mut named),
+                ir::Ref::Global(g) => g.0 = number(1, g.0, &mut named),
+                ir::Ref::Foreign(f) => f.0 = number(2, f.0, &mut named),
+                ir::Ref::File(_) => {}
+            }
+
+            true
+        });
+
+        let mut print = Fingerprint::new();
+
+        copy.display_name().hash(&mut print);
+        copy.sig.params.hash(&mut print);
+        copy.sig.returns.hash(&mut print);
+
+        for slot in &copy.slots {
+            (slot.size, slot.align).hash(&mut print);
+        }
+
+        for block in &copy.blocks {
+            for inst in block
+                .insts
+                .iter()
+                .filter(|i| !matches!(i, ir::Inst::Loc { .. }))
+            {
+                inst.hash(&mut print);
+            }
+
+            block.term.hash(&mut print);
+        }
+
+        for what in &named {
+            match what {
+                Named::Func(f) => program.func_keys.get(*f as usize).hash(&mut print),
+                Named::Global(g) => global_fingerprint(program, *g as usize).hash(&mut print),
+                Named::Foreign(f) => program
+                    .foreigns
+                    .get(*f as usize)
+                    .map(|f| &f.symbol)
+                    .hash(&mut print),
             }
         }
 
-        let text = replace_numbers(&text, "GlobalId(", |n| {
-            let g = program.globals.get(n)?;
-            let mut out = format!("{}:{}:{}:{:?}", g.name, g.size, g.align, g.init);
-
-            for r in &g.relocs {
-                out.push_str(&format!(" +{}@{}=", r.offset, r.addend));
-
-                match r.target {
-                    RelocTarget::Func(f) => {
-                        out.push_str(&format!("F{:x}", program.func_keys.get(f.0 as usize)?));
-                    }
-                    RelocTarget::Global(x) => {
-                        let target = program.globals.get(x.0 as usize)?;
-
-                        out.push_str(&format!("G{}:{}", target.name, target.size));
-                    }
-                    RelocTarget::Foreign(x) => {
-                        out.push_str(&program.foreigns.get(x.0 as usize)?.symbol);
-                    }
-                }
-            }
-
-            Some(out)
-        });
-        let text = replace_numbers(&text, "FuncId(", |n| {
-            Some(format!("{:x}", program.func_keys.get(n)?))
-        });
-
-        replace_numbers(&text, "ForeignId(", |n| {
-            Some(program.foreigns.get(n)?.symbol.clone())
-        })
+        print.finish128()
     }
 }
 
-/// `text` with each `mark` followed by a number written as what `name` says that number stands for.
-fn replace_numbers(text: &str, mark: &str, name: impl Fn(usize) -> Option<String>) -> String {
-    let mut out = String::with_capacity(text.len());
-    let mut rest = text;
+/// Two 64-bit hashes of what is written, as one number.
+struct Fingerprint(std::hash::DefaultHasher, std::hash::DefaultHasher);
 
-    while let Some(at) = rest.find(mark) {
-        let (before, after) = rest.split_at(at + mark.len());
-        let digits = after.bytes().take_while(u8::is_ascii_digit).count();
+impl Fingerprint {
+    fn new() -> Fingerprint {
+        let mut second = std::hash::DefaultHasher::new();
 
-        out.push_str(before);
-
-        match after[..digits].parse::<usize>().ok().and_then(&name) {
-            Some(named) => out.push_str(&named),
-            None => out.push_str(&after[..digits]),
-        }
-
-        rest = &after[digits..];
+        std::hash::Hasher::write(&mut second, b"run fingerprint");
+        Fingerprint(std::hash::DefaultHasher::new(), second)
     }
 
-    out.push_str(rest);
-    out
+    fn finish128(&self) -> u128 {
+        (u128::from(std::hash::Hasher::finish(&self.0)) << 64)
+            | u128::from(std::hash::Hasher::finish(&self.1))
+    }
+}
+
+impl std::hash::Hasher for Fingerprint {
+    fn write(&mut self, bytes: &[u8]) {
+        std::hash::Hasher::write(&mut self.0, bytes);
+        std::hash::Hasher::write(&mut self.1, bytes);
+    }
+
+    fn finish(&self) -> u64 {
+        std::hash::Hasher::finish(&self.0)
+    }
+}
+
+/// What global `n` stands for in a fingerprint: its name and layout, and what its bytes and
+/// pointers are.
+fn global_fingerprint(program: &ir::Program, n: usize) -> Option<u128> {
+    use std::hash::Hash;
+
+    let g = program.globals.get(n)?;
+    let mut print = Fingerprint::new();
+
+    (&g.name, g.size, g.align).hash(&mut print);
+    g.init.hash(&mut print);
+
+    for r in &g.relocs {
+        (r.offset, r.addend).hash(&mut print);
+
+        match r.target {
+            RelocTarget::Func(f) => (0_u8, program.func_keys.get(f.0 as usize)?).hash(&mut print),
+            RelocTarget::Global(x) => {
+                let target = program.globals.get(x.0 as usize)?;
+
+                (1_u8, &target.name, target.size).hash(&mut print);
+            }
+            RelocTarget::Foreign(x) => {
+                (2_u8, &program.foreigns.get(x.0 as usize)?.symbol).hash(&mut print);
+            }
+        }
+    }
+
+    Some(print.finish128())
 }
 
 /// What a `#modify` block gave: the final values of its variables, or why it rejected them.

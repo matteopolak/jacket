@@ -34,9 +34,10 @@ impl Cx<'_, '_> {
                 ty,
                 value,
             } => {
+                let value = value.0;
                 let v = match ty {
-                    Ty::F32 => self.b.ins().f32const(Ieee32::with_float(*value as f32)),
-                    _ => self.b.ins().f64const(*value),
+                    Ty::F32 => self.b.ins().f32const(Ieee32::with_float(value as f32)),
+                    _ => self.b.ins().f64const(value),
                 };
 
                 self.set(*dst, v);

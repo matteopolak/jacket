@@ -42,6 +42,11 @@ fn compare_decides_known_tags_only() {
     assert_eq!(target.compare("ARCH", "X64", true), None);
 }
 
+thread_local! {
+    /// Set to read every condition from its tokens.
+    pub(super) static RAW_IF_OFF: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
 const LINUX_X64: PlatformTarget = PlatformTarget {
     os: "LINUX",
     cpu: "X64",

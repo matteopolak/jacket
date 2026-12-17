@@ -236,6 +236,7 @@ impl Builder<'_> {
                 ty,
                 value,
             } => {
+                let value = value.0;
                 let bits = if ty == Ty::F32 {
                     (value as f32).to_bits() as u64
                 } else {

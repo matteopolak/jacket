@@ -9,7 +9,7 @@
 use std::cmp::Ordering;
 
 /// The two-operand operations of `ir::WideIntOp::Arith`.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
 pub enum Arith {
     Add,
     Sub,

@@ -37,6 +37,8 @@ pub(super) struct Lexer<'a> {
     /// Where the lexer is in the arms after a file-level `#if` block the platform picked, which
     /// are all dead: [`Chain`].
     pub(super) chain: super::platform_skip::Chain,
+    /// What `raw_if` decided about the `{` that comes next.
+    pub(super) forced: Option<bool>,
     /// Asked every `STOP_POLL_TOKENS` tokens (`lex_stoppable`).
     pub(super) stop: Option<&'a mut dyn FnMut() -> bool>,
     /// Tokens left until `stop` is asked; `u32::MAX` (never reached in practice) without one.
@@ -191,6 +193,7 @@ impl<'a> Lexer<'a> {
             opaque_braces: 0,
             last_if: usize::MAX,
             chain: super::platform_skip::Chain::None,
+            forced: None,
             stop: None,
             countdown: u32::MAX,
             stopped: false,
@@ -473,6 +476,10 @@ impl<'a> Lexer<'a> {
                 }
 
                 self.push(Tok::Directive(sym), start);
+
+                if name == "if" {
+                    self.raw_if(local);
+                }
             }
         } else if c == b'@' {
             self.at += 1;

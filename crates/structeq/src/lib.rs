@@ -7,8 +7,8 @@
 //! /// A number given to nodes in the order they were made.
 //! struct Id(u32);
 //!
-//! impl StructEq for Id {
-//!     fn struct_eq(&self, _: &Self, _: &()) -> bool {
+//! impl<Cx: ?Sized> StructEq<Cx> for Id {
+//!     fn struct_eq(&self, _: &Self, _: &Cx) -> bool {
 //!         true
 //!     }
 //! }

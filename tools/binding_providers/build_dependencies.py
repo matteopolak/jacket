@@ -6,6 +6,7 @@ credentials, compiler binaries, or Jai compiler sources are involved.
 """
 
 import argparse
+import os
 from pathlib import Path
 import platform
 import shutil
@@ -200,11 +201,15 @@ def main():
     # shallow clone). Name the pinned revision instead.
     changeset = 'git-' + manifest['mojoshader']['revision'][:8]
     identity = f'-DMOJOSHADER_NO_VERSION_INCLUDE -DMOJOSHADER_CHANGESET=\\"{changeset}\\"'
+    # CMake still writes that answer into the tree's own mojoshader_version.h, which the probes
+    # include: git stops at the vendor folder, so it is "???", not this checkout's commits (two
+    # lines when HEAD is a merge, which no longer compiles).
+    configure_env = {**os.environ, 'GIT_CEILING_DIRECTORIES': str(Path(mojo).resolve().parent)}
     for shared in (False, True):
         build = args.output/('mojoshader-shared' if shared else 'mojoshader-static')
         run(['cmake','-S',mojo,'-B',build,'-DCMAKE_BUILD_TYPE=Release',
              '-DCMAKE_POLICY_VERSION_MINIMUM=3.5','-DCMAKE_C_FLAGS='+identity,'-DCOMPILER_SUPPORT=ON','-DEFFECT_SUPPORT=ON',
-             '-DBUILD_SHARED_LIBS='+('ON' if shared else 'OFF')])
+             '-DBUILD_SHARED_LIBS='+('ON' if shared else 'OFF')], env=configure_env)
         run(['cmake','--build',build,'--target','mojoshader','--parallel','4'])
         suffix = ('.dylib' if platform.system()=='Darwin' else '.so') if shared else '.a'
         shutil.copy2(build/('libmojoshader'+suffix),args.output/('libmojoshader'+suffix))

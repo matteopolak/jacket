@@ -1041,3 +1041,37 @@ fn a_name_declared_under_an_if_that_needs_the_run_using_it_is_a_cycle() {
         "{text}"
     );
 }
+
+#[test]
+fn a_module_argument_that_reads_type_info_waits_for_a_struct_being_resolved() {
+    // Laying out `One` for the first import's argument resolves `V3`, whose `#modify` runs and so
+    // needs Context, which loads the other imports. Their arguments' runs read `V3`, directly or
+    // through `first_field`: they wait until it is resolved.
+    let main = r#"
+        V :: struct(N: int) #modify { return N > 0, "bad"; } { x: float; }
+        V3 :: V(3);
+        is_v3 :: (info: *Type_Info) -> string {
+            if info == cast(*Type_Info) V3 return "V3";
+            return "other";
+        }
+        One :: struct { p: V3; }
+        Two :: struct { hp: s32; }
+        first_field :: (info: *Type_Info_Struct) -> string { return is_v3(info.members[0].type); }
+        A :: #import "Gen"(TEXT = #run is_v3(type_info(One).members[0].type));
+        B :: #import "Gen"(TEXT = #run is_v3(type_info(Two).members[0].type));
+        C :: #import "Gen"(TEXT = #run first_field(type_info(Two)));
+        #assert A.TEXT == "V3" && B.TEXT == "other" && C.TEXT == "other";
+        main :: () {}
+    "#;
+    let files = [
+        (
+            "/lib/prelude/module.jai",
+            test_support::compiler::bootstrap::BOOTSTRAP,
+        ),
+        ("/lib/Gen/module.jai", "#module_parameters(TEXT: string);"),
+        ("/app/main.jai", main),
+    ];
+    let mut c = compiler(&files, true);
+
+    succeeds(&mut c);
+}

@@ -93,7 +93,13 @@ impl Compiler {
                 let id = EntityId(index as u32);
                 let e = self.entity(id);
 
-                if matches!(e.state, EntityState::Resolving) {
+                // So is one whose arguments run code while a declaration is being resolved (the
+                // Context is wanted by a `#modify` that runs while `V3 :: V(3)` resolves): the run
+                // may need that declaration, and fails partway through if it does.
+                let waits = matches!(&e.kind, EntityKind::Import(import)
+                    if self.epochs.resolving_depth > 0 && arguments_run_code(import));
+
+                if matches!(e.state, EntityState::Resolving) || waits {
                     skipped.get_or_insert(index);
                     index += 1;
 
@@ -233,4 +239,25 @@ impl SourceState {
 
         listing.as_ref()?.contains(name).then(|| dir.join(name))
     }
+}
+
+/// Whether an import's arguments run code (`#import "M"(TEXT = #run f())`).
+fn arguments_run_code(import: &ast::Import) -> bool {
+    let mut found = false;
+
+    for arg in &import.params {
+        ast::walk::walk_node(
+            ast::walk::Node::Expr(&arg.value),
+            &mut Vec::new(),
+            &mut |node, _| {
+                found |= matches!(
+                    node.expr().map(|e| &e.kind),
+                    Some(ast::ExprKind::Run { .. })
+                );
+                !found
+            },
+        );
+    }
+
+    found
 }

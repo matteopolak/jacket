@@ -484,7 +484,7 @@ impl Builder {
         self.push(Inst::FConst {
             dst,
             ty,
-            value,
+            value: super::FloatBits(value),
         });
         dst
     }

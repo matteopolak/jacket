@@ -116,6 +116,7 @@ impl Resolver<'_> {
             effects: writes,
             unknown: unknown_write,
             escapes,
+            keeps: self.infer_keeps(all),
             retains,
             overwrites,
             free_then_write,
@@ -331,16 +332,25 @@ impl super::Summaries {
                         effects: writes,
                         unknown: unknown_write,
                         escapes,
+                        keeps,
                         retains,
                         overwrites,
                         free_then_write,
                     } = resolver.infer_writes(&self.procs);
                     let summary = std::sync::Arc::make_mut(self.procs.get_mut(id).unwrap());
-                    let previous = summary.unknown_write.len() + summary.escapes.len();
+                    let count = |s: &super::Summary| {
+                        s.unknown_write.len()
+                            + s.escapes.len()
+                            + s.keeps.len()
+                            + s.kept_returns.len()
+                    };
+                    let previous = count(summary);
 
                     summary.unknown_write.extend(unknown_write);
                     summary.escapes.extend(escapes);
-                    changed |= previous != summary.unknown_write.len() + summary.escapes.len();
+                    summary.keeps.extend(keeps.formals);
+                    summary.kept_returns.extend(keeps.returns);
+                    changed |= previous != count(summary);
                     let before = summary.may.len();
 
                     summary.may.retain(|e, _| !matches!(e.target.root, Root::Parameter(p) if e.kind == Kind::Write && summary.unknown_write.contains(&p)));

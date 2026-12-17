@@ -36,8 +36,10 @@ impl Interp {
                 ty,
                 value,
             } => {
+                let value = value.0;
+
                 vals[dst.0 as usize] = if *ty == Ty::F32 {
-                    (*value as f32).to_bits() as u64
+                    (value as f32).to_bits() as u64
                 } else {
                     value.to_bits()
                 };

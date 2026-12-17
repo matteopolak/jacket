@@ -12,10 +12,12 @@ on:
       - determinism
       - differential
       - discover upstreams
+      - float corpus
       - fuzzing
       - fuzzing (weekly)
       - lsp-compare
       - mutants
+      - protobuf conformance
       - rust coverage
       - sanitizers
       - upstream corpus

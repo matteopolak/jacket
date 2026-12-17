@@ -38,7 +38,7 @@ pub use self::func::{
     FuncDebug, FuncOrigin, InlineHint, Linkage, Slot, TraceInfo,
 };
 pub use self::insts::{
-    AggLayout, ArmSha, AtomicOp, CAbi, CallInst, Callee, Inst, Intrinsic, IntrinsicInst,
+    AggLayout, ArmSha, AtomicOp, CAbi, CallInst, Callee, FloatBits, Inst, Intrinsic, IntrinsicInst,
     ORDER_ACQ_REL, ORDER_ACQUIRE, ORDER_RELAXED, ORDER_RELEASE, ORDER_SEQ_CST, Sig, Term,
     WideIntOp, WideOp, X86Fence, X86Prefetch, X86Sha,
 };
@@ -167,7 +167,7 @@ impl Ty {
     }
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
 pub enum BinOp {
     Add,
     Sub,
@@ -190,7 +190,7 @@ pub enum BinOp {
     FDiv,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
 pub enum CmpOp {
     Eq,
     Ne,
@@ -210,7 +210,7 @@ pub enum CmpOp {
     FGe,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
 pub enum ConvOp {
     Trunc,
     ZExt,
@@ -225,7 +225,7 @@ pub enum ConvOp {
     Bitcast,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
 pub enum UnOp {
     Neg,
     Not,

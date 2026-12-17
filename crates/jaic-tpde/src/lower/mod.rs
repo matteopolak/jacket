@@ -816,8 +816,9 @@ impl Fx<'_, '_> {
                 ty: t,
                 value,
             } => {
+                let value = value.0;
                 let (t, bits) = match t {
-                    ir::Ty::F32 => (Ty::F32, u64::from((*value as f32).to_bits())),
+                    ir::Ty::F32 => (Ty::F32, u64::from((value as f32).to_bits())),
                     ir::Ty::F64 => (Ty::F64, value.to_bits()),
                     _ => return Err("float constant of integer type".into()),
                 };

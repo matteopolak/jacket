@@ -5,6 +5,7 @@ pub mod codec;
 mod export;
 mod import;
 mod memory;
+mod names;
 mod params;
 mod runs;
 mod slots;
@@ -12,7 +13,7 @@ pub(in crate::sema) use import::Replay;
 pub mod records;
 
 pub(in crate::sema) use bodies::EffectLog;
-pub use bodies::{GlobalRef, InstArg, NameRef, ProcRef, StoredBody, SymArg, SymType};
+pub use bodies::{FileRef, GlobalRef, InstArg, NameRef, ProcRef, StoredBody, SymArg, SymType};
 pub use export::{
     ExportError, LoadedUnit, export_unit, export_unit_with, loaded_units, reexport_unit,
 };
