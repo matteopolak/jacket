@@ -252,3 +252,28 @@ fn a_discarded_procedure_literal_run_compiles_in_a_cross_build() {
     // `#run () { ... }` without a call evaluates to the procedure and runs nothing.
     compile("#run () { x := 1; }; main :: () {}", true).unwrap();
 }
+
+#[test]
+fn a_host_twin_that_cannot_be_made_is_reported_as_a_warning() {
+    // `OS == BUILD_OS` holds only in the host compiler, so only the twin fails to load.
+    let mut compiler = compiler_for(
+        "#if OS == BUILD_OS { #import \"Not_There\"; }\nX :: #run 6 * 7;\n#assert X == 42;\nmain :: () {}",
+        true,
+    );
+
+    compiler.compile_program(Path::new("/main.jai")).unwrap();
+
+    let warnings: Vec<_> = compiler
+        .diag
+        .warnings
+        .iter()
+        .filter(|w| w.code == jaic::diagnostics::Code::HostTwinUnavailable)
+        .collect();
+
+    assert_eq!(warnings.len(), 1, "{:?}", compiler.diag.warnings);
+    assert!(
+        warnings[0].message.contains("Not_There"),
+        "{}",
+        warnings[0].message
+    );
+}

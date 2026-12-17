@@ -641,6 +641,10 @@ Every environment variable `jaic`, `jacket`, `jailint` and the language server r
 Path lists use the platform separator (`:` on Linux and macOS, `;` on Windows). An empty value counts as unset wherever a setting says so.
 
 #### Settings
+| `JAI_BASE_URL` | Where the installers fetch `v<version>/SHA256SUMS` and the archive from, for a mirror or a `file://` folder; it needs `JAI_VERSION`. | the repository's GitHub releases | installers |
+| `JAI_BIN_DIR` | The folder `install.sh` puts its symlinks to the tools in. | `~/.local/bin` | installers |
+| `JAI_INSTALL_DIR` | Where the installers unpack each version. | `~/.local/share/jai` (`install.sh`), `%LOCALAPPDATA%\Programs\jai` (`install.ps1`) | installers |
+| `JAI_VERSION` | The release `install.sh` and `install.ps1` install, as `0.46.0` or `v0.46.0`. | unset: the latest release | installers |
 
 | Variable | Meaning | When unset | Read by |
 | --- | --- | --- | --- |
@@ -661,7 +665,6 @@ Path lists use the platform separator (`:` on Linux and macOS, `;` on Windows). 
 | `JAIC_COMPILER_RT` | The compiler-rt builtins a freestanding build links: one archive. Also the `-compiler_rt` flag. | `lib/clang/<version>/lib/<triple>/libclang_rt.builtins.a` in the build's LLVM | jaic |
 | `JAIC_DIAGNOSTICS` | The diagnostic layout: `plain`, `ascii` or `unicode`. | by terminal: `unicode` or `ascii` on one, `plain` otherwise | jaic, jailint |
 | `JAIC_DSYM` | When set, a macOS debug build writes a `.dSYM` bundle instead of keeping its object files. | unset: macOS debug builds keep their object files for the debugger | jaic |
-| `JAIC_HOST_TWIN_DEBUG` | When set, the host twin prints what it generates. | unset | jaic |
 | `JAIC_ID_SCRAMBLE` | The same as `JAIC_SYM_SCRAMBLE`, for AST ids. | unset | jaic |
 | `JAIC_LINKER` | The program that links executables and libraries. Empty counts as unset. Also the `-linker` flag. | the linker found for the target | jaic |
 | `JAIC_MEMORY_LIMIT` | Stop with exit status 120 once this much memory is allocated: bytes, or a number with a `K`, `M` or `G` suffix; `0` turns every limit off. Child processes inherit it. | unset: the program's own `malloc` calls stop at the machine's physical memory | jaic |

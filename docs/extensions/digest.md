@@ -72,4 +72,4 @@ assert(pbkdf2_hmac(.SHA256, password, random_salt, 600000, verifier));
 
 ## Not built yet
 
-A streaming HMAC, the SHA-NI and Arm SHA instruction paths, BLAKE2/BLAKE3. `xxh3` is the 64-bit form with seed 0, as a one-shot on whole bytes; there is no streaming XXH3 `Algorithm` yet. The plan is in [organization](organization.md).
+A streaming HMAC, the SHA-NI and Arm SHA instruction paths, BLAKE2/BLAKE3. `xxh3` is the 64-bit form with seed 0, as a one-shot on whole bytes; there is no streaming XXH3 `Algorithm` yet. The area map is in [organization](organization.md).

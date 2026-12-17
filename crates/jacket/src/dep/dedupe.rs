@@ -150,7 +150,8 @@ fn gather(ctx: &Ctx, project: &Project) -> Result<(BTreeMap<String, Vec<Need>>, 
             continue;
         }
 
-        let Some(manifest) = package::read(&path.under(&project.dir)) else {
+        let Some(manifest) = package::read(&path.under(&project.dir)).map_err(DepError::new)?
+        else {
             continue;
         };
 
@@ -781,7 +782,7 @@ pub(super) fn covered(project: &Project, path: &SubPath) -> Result<Vec<SubPath>>
         return Ok(Vec::new());
     }
 
-    let Some(manifest) = package::read(&path.under(&project.dir)) else {
+    let Some(manifest) = package::read(&path.under(&project.dir)).map_err(DepError::new)? else {
         return Ok(Vec::new());
     };
 
@@ -810,7 +811,8 @@ pub(super) fn checkout_nested(ctx: &mut Ctx, project: &Project) -> Result<()> {
 fn report_vendored(ctx: &mut Ctx, project: &Project) -> Result<()> {
     for (by, entry) in &project.config.dependencies {
         let path = path_of(by, entry)?;
-        let Some(manifest) = package::read(&path.under(&project.dir)) else {
+        let Some(manifest) = package::read(&path.under(&project.dir)).map_err(DepError::new)?
+        else {
             continue;
         };
         let nested = ctx.git.submodules(&path.under(&project.dir))?;

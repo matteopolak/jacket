@@ -18,7 +18,7 @@
 #module_parameters(SCALAR_GROUPS := false);
 
 // A hash map from `Key` to `Value`. Integers, enums, bools, pointers, strings and floats work as keys out of the box
-// (a struct is hashed as its bytes, and needs an `equal`); pass `hash` and `equal` for anything else. `hash` is a `(Key) -> u64` that mixes
+// (a struct of integers, enums and bools with no padding is hashed as its bytes, and needs an `equal`); pass `hash` and `equal` for anything else. `hash` is a `(Key) -> u64` that mixes
 // well at both ends: the low bits pick the slot and the top seven bits are the tag. `fx_hash`, `xxh64`, `fnv1a` and
 // `meow` of `Extensions/Digest` fit directly. The zero value is an empty map that allocates on the first insert; free it
 // with [free].
@@ -470,8 +470,9 @@ block_size :: inline (map: *Map) -> s64 {
 }
 
 // The default hash of a key: integers, enums, bools and pointers use `fx_hash`, strings use `xxh3`, and any other key (a
-// struct, an array of numbers) is hashed as the bytes of the value, so it has to hold no padding bytes that differ between
-// equal keys and no pointer to content that equality looks at; pass `hash` and `equal` for those.
+// struct, an array of numbers) is hashed as the bytes of the value. Such a key may hold only integers, enums and bools,
+// with no padding between or after its fields: a string, a view or resizable array, a float or padding would make equal
+// keys differ in their bytes, so the program does not compile; pass `hash` and `equal` for those.
 default_hash :: (key: $K) -> u64 {
     #if K == string {
         return Digest.xxh3(key);
@@ -485,9 +486,44 @@ default_hash :: (key: $K) -> u64 {
 
         return Digest.fx_hash((cast(*u64) *number).*);
     } else {
+        #assert bytes_decide_equality(type_info(K)) "Hash_Map: a key that holds a string, a view or resizable array, a float or padding cannot be hashed as bytes; pass `hash` and `equal`";
+
         copy := key;
 
         return Digest.fx_hash(([] u8).{ size_of(K), cast(*u8) *copy });
+    }
+}
+
+// Whether two values of the type are equal exactly when all their bytes are: it holds only integers, enums and bools,
+// and its fields leave no gap between them or after the last.
+bytes_decide_equality :: (info: *Type_Info) -> bool {
+    if info.type == {
+        case .INTEGER; #through;
+        case .ENUM; #through;
+        case .BOOL;
+            return true;
+        case .ARRAY;
+            array := cast(*Type_Info_Array) info;
+
+            return array.array_type == .FIXED && bytes_decide_equality(array.element_type);
+        case .STRUCT;
+            record := cast(*Type_Info_Struct) info;
+            covered: s64;
+
+            for member: record.members {
+                if member.flags & .CONSTANT continue;
+
+                if member.flags & .OVERLAY return false;
+
+                // Fields come in declaration order, so a gap shows as an offset past what the fields so far cover.
+                if member.offset_in_bytes != covered || !bytes_decide_equality(member.type) return false;
+
+                covered += member.type.runtime_size;
+            }
+
+            return covered == record.runtime_size;
+        case;
+            return false;
     }
 }
 

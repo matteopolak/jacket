@@ -22,6 +22,14 @@ TOOLS="jaic jailsp jailint jaifmt jacket"
 say() { printf '%s\n' "$*"; }
 fail() { printf 'error: %s\n' "$*" >&2; exit 1; }
 
+# GNU wget can be held to https and TLS 1.2 as curl is below; BusyBox's wget has no such options and
+# takes https URLs as they are.
+wget_tls() {
+    if wget --help 2>&1 | grep -q -e --https-only; then
+        printf '%s\n' "--https-only --secure-protocol=TLSv1_2"
+    fi
+}
+
 download() { # url dest
     if command -v curl > /dev/null 2>&1; then
         case "$1" in
@@ -29,7 +37,8 @@ download() { # url dest
             *) curl --proto '=https' --tlsv1.2 -fsSL --retry 3 -o "$2" "$1" ;;
         esac
     elif command -v wget > /dev/null 2>&1; then
-        wget -q -O "$2" "$1"
+        # shellcheck disable=SC2046
+        wget -q $(wget_tls) -O "$2" "$1"
     else
         fail "neither curl nor wget is installed"
     fi
@@ -40,7 +49,8 @@ latest_version() {
     if command -v curl > /dev/null 2>&1; then
         url="$(curl --proto '=https' --tlsv1.2 -fsSLI -o /dev/null -w '%{url_effective}' "https://github.com/$REPO/releases/latest")"
     else
-        url="$(wget -q -S --max-redirect=0 -O /dev/null "https://github.com/$REPO/releases/latest" 2>&1 | sed -n 's/^ *[Ll]ocation: *//p' | tail -n 1)"
+        # shellcheck disable=SC2046
+        url="$(wget -q -S $(wget_tls) --max-redirect=0 -O /dev/null "https://github.com/$REPO/releases/latest" 2>&1 | sed -n 's/^ *[Ll]ocation: *//p' | tail -n 1)"
     fi
     url="$(printf '%s' "$url" | tr -d '\r')"
     case "$url" in

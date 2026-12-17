@@ -113,11 +113,7 @@ fn rerun_names(case: &Case, failed_subtests: &[&str]) -> String {
 /// `text` in the SGR `code` when `color` is on, else unchanged. Shared by `jacket test` and
 /// `jacket bench`.
 pub(super) fn paint(color: bool, code: &str, text: &str) -> String {
-    if color {
-        format!("\x1b[{code}m{text}\x1b[0m")
-    } else {
-        text.to_string()
-    }
+    jaic::progress::Look::new(color, false).paint(code, text)
 }
 
 /// Whether output is coloured: `NO_COLOR`, `FORCE_COLOR` and the terminal decide.

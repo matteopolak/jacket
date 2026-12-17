@@ -10,7 +10,10 @@
 
 root=$(git rev-parse --show-toplevel) || exit 0
 cd "$root" || exit 0
-[ -f tools/dev/dev.py ] || exit 0
+if [ ! -f tools/dev/dev.py ]; then
+    echo 'pre-commit: tools/dev/dev.py is missing, so nothing can be checked: restore it, or skip once with git commit --no-verify' >&2
+    exit 1
+fi
 if ! command -v python3 >/dev/null 2>&1; then
     echo 'pre-commit: python3 not found: install it, or skip once with git commit --no-verify' >&2
     exit 1

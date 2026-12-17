@@ -60,8 +60,14 @@ enum Reach {
 }
 
 /// The program with its blocking procedures rewritten, or `None` when nothing needs it: the
-/// program cannot start a thread, or it has no `Wasi_Runtime`.
-pub(crate) fn instrument(program: &Program, layout: &jaic::layout::DataLayout) -> Option<Program> {
+/// target is not WASI (it runs no scheduler, so no program is scanned), the program cannot
+/// start a thread, or it has no `Wasi_Runtime`.
+pub(crate) fn instrument(program: &Program, target: jaic::target::Target) -> Option<Program> {
+    if target.os != jaic::target::TargetOs::Wasm {
+        return None;
+    }
+
+    let layout = &target.data_layout();
     let exports: HashMap<&str, usize> = program
         .funcs
         .iter()

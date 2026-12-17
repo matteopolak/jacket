@@ -49,17 +49,23 @@ def run(command: list[str]) -> int:
         return 124
 
 
-def attempt(command: list[str], label: str, args: list[str]) -> int:
-    """Run the test, then once more on the fallback adapter if there was none."""
+def attempt(command: list[str], label: str, args: list[str]) -> tuple[int, str]:
+    """Run the test, then once more on the fallback adapter if there was none.
+
+    Returns the exit status and the adapter the run used: "" for the host's own, " (fallback adapter)".
+    """
     for extra in ([], ["fallback"]):
-        print(f"--- {label}{' (fallback adapter)' if extra else ''}", flush=True)
+        used = " (fallback adapter)" if extra else ""
+        print(f"--- {label}{used}", flush=True)
+        if extra:
+            print("no adapter on the host's own GPU; asking for the fallback adapter", flush=True)
         program_args = args + extra
         if program_args and "-interp" in command:
             program_args = ["--", *program_args]
         status = run(command + program_args)
         if status != NO_ADAPTER:
-            return status
-    return NO_ADAPTER
+            return status, used
+    return NO_ADAPTER, ""
 
 
 def main() -> int:
@@ -107,13 +113,13 @@ def main() -> int:
     }
     built = run([jaic, str(test), "-exe", str(out)])
     results["jaic (native)"] = (
-        attempt([str(exe)], "built executable", program_args) if built == 0 else built
+        attempt([str(exe)], "built executable", program_args) if built == 0 else (built, "")
     )
 
     failed = False
-    for mode, status in results.items():
+    for mode, (status, used) in results.items():
         if status == 0:
-            print(f"{mode}: passed")
+            print(f"{mode}: passed{used}")
         elif status == NO_ADAPTER and not args.require_adapter:
             print(f"{mode}: skipped, no WebGPU adapter on this host")
         else:

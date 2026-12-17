@@ -4,6 +4,7 @@
 #import "Basic";
 Io :: #import "Extensions/Io";
 Atomics :: #import "Atomics";
+Files :: #import "Extensions/File";
 
 LOOPBACK :: "127.0.0.1:0";
 
@@ -1552,26 +1553,32 @@ run_threads_here :: () {
 
 // Files
 
-// The directory the file tests write in, set by `make_scratch`. Each process has its own: the
-// runner starts a test's interpreted and native runs at once, from the same folder.
+// The folder the file tests write in, made by `make_scratch` in the system's temporary folder. Each
+// process has its own: the runner starts a test's interpreted and native runs at once.
 scratch: string;
+scratch_dir: Files.Temp_Dir;
 
 make_scratch :: () {
     if scratch return;
 
-    #if OS == .WINDOWS {
-        scratch = sprint(".scratch/io-engine-%", Windows.GetCurrentProcessId());
-        Windows.CreateDirectoryA(".scratch", null);
-        Windows.CreateDirectoryA(temp_c_string(scratch), null);
-    } else {
-        libc :: #system_library "libc";
-        mkdir :: (path: *u8, mode: u32) -> s32 #foreign libc;
-        getpid :: () -> s32 #foreign libc;
+    failure: Files.Fs_Failure;
 
-        scratch = sprint(".scratch/io-engine-%", getpid());
-        mkdir(".scratch", 0x1ed);
-        mkdir(temp_c_string(scratch), 0x1ed);
-    }
+    scratch_dir, failure = Files.make_temp_dir("io-engine-");
+
+    assert(!Files.failed(failure), "making the scratch folder: %", failure);
+
+    scratch = scratch_dir.path;
+}
+
+// Deletes the scratch folder and what the tests left in it. `make_scratch` makes a new one on the next call.
+remove_scratch :: () {
+    if !scratch.count return;
+
+    failure := Files.remove_temp_dir(*scratch_dir);
+
+    assert(!Files.failed(failure), "removing the scratch folder: %", failure);
+
+    scratch = "";
 }
 
 test_file_round_trip :: () {
@@ -2417,4 +2424,6 @@ run_group :: (group: () -> ()) {
         run_threads_here();
         pending_threads = false;
     }
+
+    remove_scratch();
 }

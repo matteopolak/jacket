@@ -20,11 +20,17 @@ Box :: struct (T: Type) {
 main :: () #program_export {
     a: Box(int);
     b: Box(float);
+    text := \"x\";
 }
 ";
 
 /// Compile `MAIN` with debug information and prepare its output, as writing an executable does.
 fn prepared() -> Compiler {
+    prepared_for(None)
+}
+
+/// As `prepared`, with data pointers of `pointer_size` bytes when given.
+fn prepared_for(pointer_size: Option<u8>) -> Compiler {
     let mut fs = VirtualFs::default();
 
     fs.insert("/prelude.jai", PRELUDE.as_bytes());
@@ -34,6 +40,12 @@ fn prepared() -> Compiler {
     options.runtime_support = false;
     options.debug_info = true;
     options.preload = Some(Path::new("/prelude.jai").to_path_buf());
+
+    if let Some(pointer_size) = pointer_size {
+        options.layout.pointer_size = pointer_size;
+        options.layout.pointer_align = pointer_size;
+    }
+
     let mut compiler = Compiler::new(options, Arc::new(fs));
 
     compiler
@@ -72,4 +84,16 @@ fn nested_structs_are_scoped_to_their_owner() {
             .all(|t| t.scope.is_none()),
         "a top-level struct has no owner"
     );
+}
+
+#[test]
+fn the_character_pointer_is_as_wide_as_the_target_pointer() {
+    // `string.data` is described through a synthetic pointer type, which has the target's size.
+    for (pointer_size, width) in [(None, 8), (Some(4), 4)] {
+        let compiler = prepared_for(pointer_size);
+        let types = &compiler.out.program.debug_types;
+        let pointer = &types[&jaic::ir::DEBUG_CHAR_PTR];
+
+        assert_eq!(pointer.size, width, "{pointer_size:?}");
+    }
 }

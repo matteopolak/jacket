@@ -38,6 +38,19 @@ class Comparison(unittest.TestCase):
         self.assertEqual(gate.compare({"w": {"alloc_blocks": 1000}}, {"w": {"alloc_blocks": 1030}}, 2.0)[0], [])
 
 
+class Instructions(unittest.TestCase):
+    def test_a_missing_valgrind_fails_unless_instructions_are_skipped(self):
+        with mock.patch.object(gate.shutil, "which", return_value=None):
+            with self.assertRaises(SystemExit) as stopped:
+                gate.wants_instructions(False)
+            self.assertIn("apt install valgrind", str(stopped.exception))
+            self.assertFalse(gate.wants_instructions(True))
+
+    def test_an_installed_valgrind_counts_instructions(self):
+        with mock.patch.object(gate.shutil, "which", return_value="/usr/bin/valgrind"):
+            self.assertTrue(gate.wants_instructions(False))
+
+
 class CorpusWorkloadsTest(unittest.TestCase):
     def test_a_missing_project_fails_with_the_fetch_command(self):
         with tempfile.TemporaryDirectory() as empty, mock.patch.object(gate, "CORPUS", Path(empty)):

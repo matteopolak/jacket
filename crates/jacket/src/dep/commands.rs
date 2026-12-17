@@ -1052,7 +1052,9 @@ fn apply(ctx: &mut Ctx, project: &mut Project, plan: &Planned, keep_range: bool)
     } = plan;
 
     ctx.git.move_to(&project.dir, path, &next.commit)?;
-    let manifest = package::read(&path.under(&project.dir)).unwrap_or_default();
+    let manifest = package::read(&path.under(&project.dir))
+        .map_err(|why| DepError::new(format!("{name}: {why}")))?
+        .unwrap_or_default();
 
     package::check_jacket_version(&manifest.package, env!("CARGO_PKG_VERSION"))
         .map_err(|why| DepError::new(format!("{name}: {why}")))?;

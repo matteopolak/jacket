@@ -149,5 +149,19 @@ class ScratchCopyTests(unittest.TestCase):
             self.assertTrue(jaic_sweep.needs_workdir(case, native=False))
 
 
+class CoverageIngestTests(unittest.TestCase):
+    def test_a_failed_ingest_stops_the_sweep_with_its_output(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            exe = Path(scratch) / "prog"
+            (Path(scratch) / "prog.1.cov").write_text("")
+            failed = mock.Mock(returncode=3, stdout="", stderr="bad cov")
+            with (
+                mock.patch.object(jaic_sweep, "COVERAGE_DIR", Path(scratch)),
+                mock.patch.object(jaic_sweep.subprocess, "run", return_value=failed),
+            ):
+                with self.assertRaisesRegex(SystemExit, "(?s)coverage ingest of .*failed \\(exit 3\\).*bad cov"):
+                    jaic_sweep.ingest_coverage(exe, Path("a/b.jai"))
+
+
 if __name__ == "__main__":
     unittest.main()

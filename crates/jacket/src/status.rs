@@ -89,11 +89,7 @@ impl Style {
 
     /// `text` in the SGR style `code` (`"1;32"`), or unchanged when colour is off.
     pub(crate) fn paint(self, code: &str, text: &str) -> String {
-        if self.color {
-            format!("\x1b[{code}m{text}\x1b[0m")
-        } else {
-            text.to_string()
-        }
+        Look::new(self.color, false).paint(code, text)
     }
 
     /// The look of this style's output: its colour and, by the diagnostics renderer's rule,

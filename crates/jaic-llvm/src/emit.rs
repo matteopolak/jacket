@@ -418,10 +418,7 @@ pub(super) fn apply_codegen_attributes(
 pub fn emit_object(program: &Program, options: &Options, path: &Path) -> Result<(), String> {
     let instrumented = green::instrument(
         program,
-        &options
-            .target
-            .unwrap_or_else(jaic::target::Target::host)
-            .data_layout(),
+        options.target.unwrap_or_else(jaic::target::Target::host),
     );
     let program = instrumented.as_ref().unwrap_or(program);
 
@@ -568,10 +565,7 @@ pub fn emit_objects(
     // WASI programs that start threads run them as green threads (`green.rs`).
     let instrumented = green::instrument(
         program,
-        &options
-            .target
-            .unwrap_or_else(jaic::target::Target::host)
-            .data_layout(),
+        options.target.unwrap_or_else(jaic::target::Target::host),
     );
     let program = instrumented.as_ref().unwrap_or(program);
 

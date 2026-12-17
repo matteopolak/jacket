@@ -119,7 +119,7 @@ On Unix, `jacket run` replaces itself with the program (`exec`), so signals, the
 - Claims of different entries never wait for each other. There is no lock over the folder.
 - A holder found dead has its leases dropped, and the entries it held are measured once.
 
-**Transactions.** Every change is one short `BEGIN IMMEDIATE` transaction, so concurrent jackets serialise only for the length of a transaction. A claim costs about 0.1 ms.
+**Transactions.** Every change is one short `BEGIN IMMEDIATE` transaction, so concurrent jackets serialise only for the length of a transaction.
 
 **Layout version.** The index records the layout it was made with. A jacket that finds another version refuses the folder and names the version, rather than reading it as its own. `jacket clean`, or the jacket that made the folder, fixes that. Any layout change bumps the version.
 
@@ -163,7 +163,7 @@ tools/dev/cargo-slot bench -p jacket-output --bench contention
 tools/dev/cargo-slot bench -p jacket-output --bench contention -- --dir "$OTHER_FS" --workers 32
 ```
 
-On an M-series Mac (APFS, internal SSD), a claim takes 0.1–0.3 ms. The total over 20 000 entries takes 0.5 ms. Evicting all 20 000 takes 61 ms. Deleting their files, which the detached deleter does, takes 6 s. Renames and deletions dominate, at about 0.25 ms each on APFS and 2–3 ms on exFAT.
+A claim and the size total are index operations; evicting an entry is one index change, and deleting its files is the detached deleter's work. File renames and deletions dominate the cost, and they cost more on some file systems (exFAT) than on others (APFS), so run the benchmark on the volume the folder lives on.
 
 ## Changing it
 

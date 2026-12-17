@@ -207,5 +207,31 @@ class SharedVectors(unittest.TestCase):
                 )
 
 
+class WgetOptions(unittest.TestCase):
+    """The options `install.sh` gives wget, which has no curl to hold it to https and TLS 1.2."""
+
+    def options(self, help_text):
+        with tempfile.TemporaryDirectory() as scratch:
+            fake = Path(scratch) / "wget"
+            fake.write_text(f"#!/bin/sh\ncat <<'END'\n{help_text}\nEND\n")
+            fake.chmod(0o755)
+            script = "sed -n '/^wget_tls()/,/^}/p' install.sh > \"$1/fn.sh\"; . \"$1/fn.sh\"; wget_tls"
+            env = {**os.environ, "PATH": f"{scratch}{os.pathsep}{os.environ['PATH']}"}
+            result = subprocess.run(
+                ["sh", "-c", script, "sh", scratch], cwd=ROOT, env=env, capture_output=True, text=True
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            return result.stdout.split()
+
+    def test_gnu_wget_is_held_to_https_and_tls_1_2(self):
+        self.assertEqual(
+            self.options("  --https-only  follow only HTTPS links"),
+            ["--https-only", "--secure-protocol=TLSv1_2"],
+        )
+
+    def test_a_wget_without_those_options_gets_none(self):
+        self.assertEqual(self.options("BusyBox v1.36 multi-call binary.\nUsage: wget [-qc] URL"), [])
+
+
 if __name__ == "__main__":
     unittest.main()

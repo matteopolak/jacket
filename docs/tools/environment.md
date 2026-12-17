@@ -8,7 +8,7 @@ The table lives in `jacket-config` because every tool already depends on it: `ja
 
 - A variable that is set must name something that works. A missing folder (`JAIC_STDLIB`, `JAIC_NATIVE_LIBS`, `LLVM_PREFIX`, `SDKROOT`) or a value that does not parse (`MACOSX_DEPLOYMENT_TARGET`) is an error that names the variable and the fix. The reader never moves on to the next place in its search.
 - Path-valued variables are resolved once, where they are read. `JACKET_OUTPUT_DIR` is the one relative path that is not taken from the working directory. A relative value is below the checkout the standard library is in. That holds for the `native-libs/` lookup, the test prerequisites and the `--coverage` report alike. `--coverage-out` is taken from the working directory.
-- The registry covers only what the Rust binaries read. Stdlib programs and CI scripts read their own variables (`JAI_IO_*`, `JACKET_PG_*`, `JAI_INSTALL_DIR`, ...) from Jai and shell code.
+- The registry covers what the Rust binaries and the installers (`install.sh`, `install.ps1`) read. Stdlib programs and CI scripts read their own variables (`JAI_IO_*`, `JACKET_PG_*`, ...) from Jai and shell code.
 - Setting a variable (`std::env::set_var`) is not covered by the lint. It is `unsafe` in edition 2024, and each use already carries a safety comment.
 
 ## Reading a variable
