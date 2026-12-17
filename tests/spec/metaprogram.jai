@@ -260,4 +260,7 @@ main :: () {
     print("ok\n");
 }
 
+// test.unsupported_modes: ["wasm-interp", "wasm-native"]
+// test.required_capabilities: ["workspace output written to files"]
 // test.interpreter_only: true
+// test.workspace_output: true

@@ -462,6 +462,7 @@ wasi_ftruncate :: (fd: s32, length: s64) -> s32 #c_call {
 
     code := wasi_fd_filestat_set_size(fd, cast,no_check(u64) length);
     if code != 0 return failed(code);
+
     return 0;
 }
 

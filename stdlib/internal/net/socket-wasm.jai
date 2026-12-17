@@ -142,7 +142,7 @@ inet_pton :: (family: s32, source: *u8, destination: *void) -> s32 {
     return -1;
 }
 
-// The calls WASI has, for a socket the host pre-opened (Extensions/Wasi_Runtime answers them).
+// The calls WASI has, for a socket the host pre-opened (internal/wasi-runtime answers them).
 accept :: (fd: s32, address: *sockaddr, length: *socklen_t) -> s32 #foreign libc;
 recv :: (fd: s32, buffer: *void, count: size_t, flags: MSG) -> ssize_t #foreign libc;
 send :: (fd: s32, buffer: *void, count: size_t, flags: MSG) -> ssize_t #foreign libc;

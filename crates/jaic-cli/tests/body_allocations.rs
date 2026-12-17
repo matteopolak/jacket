@@ -382,3 +382,42 @@ fn the_rules_do_not_walk_a_procedures_body_again_for_its_variables() {
     println!("{visited} nodes visited for {VARIABLES} variables");
     assert!(visited < 18 * VARIABLES, "{visited} nodes visited");
 }
+
+/// Importing `Extensions/System` does not declare the whole C library: it asks the system for the process id through
+/// the file bindings that `Extensions/File` imports anyway. A program that imports it, which `Extensions/File` and
+/// everything that reads files does, cost 2.1 times the empty program in blocks with the `POSIX` module, 1.4 times
+/// without it.
+#[test]
+fn importing_system_does_not_declare_the_whole_c_library() {
+    let empty = allocations("main :: () {}\n", "total");
+    let system = allocations(
+        "System :: #import \"Extensions/System\";\nmain :: () { System.process_id(); }\n",
+        "total",
+    );
+
+    println!("empty {empty} blocks, system {system} blocks");
+    assert!(
+        system * 10 < empty * 16,
+        "importing System costs {system} blocks, an empty program {empty}"
+    );
+}
+
+/// Deflate takes its checksums from `Digest.crc32` and `Digest.adler32`, not from a hasher of `Digest.checksum`: a
+/// hasher brings the code of every algorithm along, which cost the examples that compress 10 percent of a compile.
+#[test]
+fn a_deflate_checksum_does_not_make_a_hasher() {
+    let direct = allocations(
+        "#import \"Basic\";\nDeflate :: #import \"Extensions/Deflate\";\nmain :: () { print(\"%\\n\", Deflate.crc32(cast([] u8) \"abc\")); }\n",
+        "bodies",
+    );
+    let hasher = allocations(
+        "#import \"Basic\";\nDigest :: #import \"Extensions/Digest\";\nmain :: () { print(\"%\\n\", Digest.checksum(.CRC32, \"abc\")); }\n",
+        "bodies",
+    );
+
+    println!("direct {direct} blocks, hasher {hasher} blocks");
+    assert!(
+        direct < hasher,
+        "a CRC-32 from Deflate costs {direct} blocks in bodies, from a hasher {hasher}"
+    );
+}

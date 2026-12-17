@@ -8,7 +8,7 @@ Tls_Names :: #import "Extensions/Tls";
 
 // Not named `Tls`: the test programs of this folder are built as one, and host-names.jai has that name.
 // DER building. Everything lives in temporary storage: the tests switch to it, so nothing leaks.
-tlv :: (tag: u8, parts: .. [] u8) -> [] u8 {
+tlv :: (tag: u8, parts: ..[] u8) -> [] u8 {
     length := 0;
 
     for parts length += it.count;
@@ -33,7 +33,7 @@ tlv :: (tag: u8, parts: .. [] u8) -> [] u8 {
     return out;
 }
 
-join_bytes :: (parts: .. [] u8) -> [] u8 {
+join_bytes :: (parts: ..[] u8) -> [] u8 {
     out: [..] u8;
 
     for parts for byte: it array_add(*out, byte);
@@ -54,7 +54,7 @@ CN :: u8.[0x55, 0x04, 0x03];
 ORGANIZATION :: u8.[0x55, 0x04, 0x0a];
 
 // A name of single-valued relative distinguished names.
-name_of :: (attributes: .. [] u8) -> [] u8 {
+name_of :: (attributes: ..[] u8) -> [] u8 {
     out: [..] u8;
 
     for attributes for byte: tlv(0x31, it) array_add(*out, byte);
@@ -71,11 +71,11 @@ extension :: (id: [] u8, critical: bool, value: [] u8) -> [] u8 {
 SAN_ID :: u8.[0x55, 0x1d, 0x11];
 BASIC_CONSTRAINTS_ID :: u8.[0x55, 0x1d, 0x13];
 
-alternative_names :: (critical: bool, entries: .. [] u8) -> [] u8 {
+alternative_names :: (critical: bool, entries: ..[] u8) -> [] u8 {
     return extension(SAN_ID, critical, tlv(0x30, ..entries));
 }
 
-certificate_of :: (subject: [] u8, extensions: [] [] u8, version_3 := true) -> [] u8 {
+certificate_of :: (subject: [] u8, extensions: [][] u8, version_3 := true) -> [] u8 {
     algorithm := tlv(0x30, tlv(0x06, u8.[0x2a, 0x86, 0x48, 0xce, 0x3d, 0x04, 0x03, 0x02]));
     key_info := tlv(0x30, tlv(0x30, tlv(0x06, u8.[0x2a, 0x86, 0x48, 0xce, 0x3d, 0x02, 0x01])), tlv(0x03, u8.[0x00, 0x04]));
     validity := tlv(0x30, tlv(0x17, bytes_of("200101000000Z")), tlv(0x17, bytes_of("210101000000Z")));
@@ -235,7 +235,7 @@ long_form_lengths :: () {
 
     for 0..199 array_add(*long, cast(u8) ifx it == 3 || it == 100 then #char "." else #char "a");
 
-    entries: [..] [] u8;
+    entries: [..][] u8;
 
     array_add(*entries, tlv(0x82, long));
 

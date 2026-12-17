@@ -57,6 +57,7 @@ mouse_delta_y: int;
 mouse_delta_z: int;
 
 // How far the mouse wheel turned along each axis, in the units of `Event.wheel_delta`.
+// Sources: [@focus-editor/focus, src/main.jai:591], [@corruptmemory/jai-fun, modules/Linux_Display/linux_display.jai:365]
 Wheel_Delta :: struct {
     vertical: s32;
     horizontal: s32;

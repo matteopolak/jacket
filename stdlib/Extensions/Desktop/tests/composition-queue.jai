@@ -32,6 +32,7 @@ main :: () {
 
     // During a pump, an event is ordered after the ordinary events already received.
     if !I.events_this_frame.allocator.proc I.events_this_frame.allocator = context.default_allocator;
+
     array_add(*I.events_this_frame, .{ type = .TEXT_INPUT, utf32 = 65 });
     array_add(*I.events_this_frame, .{ type = .TEXT_INPUT, utf32 = 66 });
     queue_composition(first, owned("かな"), false, false, 3);

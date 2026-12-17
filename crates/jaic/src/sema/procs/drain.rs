@@ -24,6 +24,10 @@ struct Waiting {
     /// one of them is declared. `None`: it failed some other way, so any change to what a lookup
     /// sees may repair it.
     names: Option<Vec<Sym>>,
+    /// `ProcState::layouts_done` when it failed for want of a constant a struct has not declared
+    /// yet: what a struct's `#insert` declares may need another struct laid out, so it is tried
+    /// again when any struct is. `None`: it failed some other way.
+    layouts_at: Option<u64>,
     /// `source_epoch` when it failed: a source, file, module or compile-time run since may have
     /// brought what it needs, whatever it missed.
     epoch: u64,
@@ -51,6 +55,9 @@ impl Waiters {
         self.entries.retain_mut(|waiting| {
             let since = &log[waiting.log_at..];
             let wakes = waiting.epoch != epoch
+                || waiting
+                    .layouts_at
+                    .is_some_and(|laid| laid != c.pr.layouts_done)
                 || since.iter().any(|(entry, scope)| {
                     (scope.0 as usize) < waiting.scopes_at
                         && match (entry, &waiting.names) {
@@ -117,6 +124,7 @@ impl Compiler {
 
         Waiting {
             id,
+            layouts_at: (error.code == Code::StructTypeNoConstant).then_some(self.pr.layouts_done),
             error,
             names,
             epoch: self.source_epoch(),

@@ -367,7 +367,7 @@ copy_one :: (source: string, destination: string) -> bool {
     return true;
 }
 
-Settings :: #import "Extensions/Build_Settings";
+Settings :: #import "internal/build-settings";
 
 #import "Basic";
 #import "String";

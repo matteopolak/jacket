@@ -35,4 +35,4 @@ Install LLD with `brew install lld` or Debian's `lld-23`. Runtimes need Memory64
 
 ## Requirements
 
-LLVM with the WebAssembly target, `wasm-ld`, node 24 for tests. Internal: `crates/jaic-llvm` (`lower.rs`, `wasm.rs`, `green.rs`), `crates/jaic/src/abi.rs`, `stdlib/Extensions/Wasi_Runtime`.
+LLVM with the WebAssembly target, `wasm-ld`, node 24 for tests. Internal: `crates/jaic-llvm` (`lower.rs`, `wasm.rs`, `green.rs`), `crates/jaic/src/abi.rs`, `stdlib/internal/wasi-runtime`.

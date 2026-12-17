@@ -50,4 +50,4 @@ The OS the procedures look at is `options.os_target`, so a cross build gets the 
 
 ## Requirements
 
-`Compiler` (`Build_Options`, messages), `Extensions/Build_Settings`, `Basic`, `String`, `File`, `File_Utilities`, jaic's `-build_settings`, and `jacket-config` (`profile::Data`).
+`Compiler` (`Build_Options`, messages), `Basic`, `String`, `File`, `File_Utilities`, jaic's `-build_settings`, and `jacket-config` (`profile::Data`).

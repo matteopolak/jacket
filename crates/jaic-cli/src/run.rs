@@ -813,7 +813,7 @@ fn compile_front_end(
         let mut sources: Vec<ProgramSource> = cli
             .build_settings
             .changes_settings()
-            .then(|| ProgramSource::String(jaic::build::SETTINGS_PRELUDE.into()))
+            .then(|| ProgramSource::Generated(jaic::build::SETTINGS_PRELUDE.into()))
             .into_iter()
             .collect();
 
@@ -822,7 +822,7 @@ fn compile_front_end(
         sources.extend(cli.added_sources().into_iter().map(ProgramSource::String));
 
         if wasi {
-            sources.push(ProgramSource::String(
+            sources.push(ProgramSource::Generated(
                 jaic::build::WASI_RUNTIME_IMPORT.into(),
             ));
         }
@@ -837,7 +837,7 @@ fn compile_front_end(
         let source = cli.plugin_metaprogram(path, wasi);
 
         timings::time("front end", || {
-            let compiled = compiler.compile_sources(&[ProgramSource::String(source)]);
+            let compiled = compiler.compile_sources(&[ProgramSource::Generated(source)]);
 
             timings::set_workspaces(workspaces.borrow().created_workspaces());
             compiled

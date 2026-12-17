@@ -30,7 +30,7 @@ impl<'ctx, 'p> Backend<'ctx, 'p> {
                 .file_paths
                 .get(func.source_file as usize)
                 .and_then(|p| std::path::Path::new(p).parent()?.file_name())
-                .is_some_and(|dir| dir == "Wasi_Runtime")
+                .is_some_and(|dir| dir == "wasi-runtime")
     }
 
     /// Linkage of an internal symbol: hidden and external when other modules refer to it

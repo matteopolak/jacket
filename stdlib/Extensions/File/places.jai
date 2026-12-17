@@ -78,12 +78,12 @@ resolve_places :: (place: Place, home: string, windows_folder: string, xdg: stri
     }
 }
 
-// The path of the running program's own file, in temporary storage, or "" when the system does not say. Not on wasm.
-//
-// ```jai,skip_on(wasm)
-// assert(executable_path().count >= 0);
-// ```
 #if OS != .WASM {
+    // The path of the running program's own file, in temporary storage, or "" when the system does not say. Not on wasm.
+    //
+    // ```jai,skip_on(wasm)
+    // assert(executable_path().count >= 0);
+    // ```
     executable_path :: () -> string {
         return Sys.get_path_of_running_executable();
     }

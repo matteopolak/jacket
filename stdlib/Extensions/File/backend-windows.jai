@@ -377,7 +377,7 @@ sys_working_directory :: () -> string, Fs_Failure {
     if !ok return "", .{ .INVALID, 0, "" };
 
     // Paths in this module use `/`.
-    for 0..text.count - 1 if text[it] == #char "\\" text[it] = #char "/";
+    for *text if it.* == #char "\\" it.* = #char "/";
 
     return text, .{};
 }
@@ -615,8 +615,8 @@ sys_make_link :: (path: string, target: string) -> Fs_Failure {
 
     defer free(text);
 
-    for 0..text.count - 1 {
-        if text[it] == #char "/" text[it] = #char "\\";
+    for *text {
+        if it.* == #char "/" it.* = #char "\\";
     }
 
     name := wide(path);
@@ -678,8 +678,8 @@ sys_read_link :: (path: string) -> string, Fs_Failure {
 
     if !converted return "", .{ .INVALID, 0, path };
 
-    for 0..text.count - 1 {
-        if text[it] == #char "\\" text[it] = #char "/";
+    for *text {
+        if it.* == #char "\\" it.* = #char "/";
     }
 
     return text, .{};

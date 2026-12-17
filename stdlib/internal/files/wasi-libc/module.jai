@@ -1,4 +1,4 @@
-// C ABI supplied by Extensions/Wasi_Runtime and the interpreter's sandbox.
+// C ABI supplied by internal/wasi-runtime and the interpreter's sandbox.
 // Streams and directories are opaque: no host POSIX aggregate layout is assumed.
 FILE :: struct {};
 DIR :: struct {};

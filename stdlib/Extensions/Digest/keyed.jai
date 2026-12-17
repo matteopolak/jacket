@@ -233,6 +233,7 @@ equal :: (a: string, b: string) -> bool {
     return same_bytes(view_of(a), view_of(b));
 }
 
+// Whether two byte arrays are the same, in time that depends on their length and not on their content.
 equal :: (a: [] u8, b: [] u8) -> bool {
     return same_bytes(a, b);
 }

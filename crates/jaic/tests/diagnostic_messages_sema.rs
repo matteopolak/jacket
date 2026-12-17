@@ -460,6 +460,43 @@ fn a_standard_library_internal_file_loaded_from_a_program() {
     );
 }
 
+/// Compiles `source` as one program source against a library with an internal module.
+fn compile_importing_internal(
+    source: impl FnOnce(String) -> ProgramSource,
+) -> Result<(), jaic::diagnostics::Code> {
+    let mut fs = VirtualFs::default();
+
+    fs.insert("/stdlib/prelude/module.jai", "".as_bytes());
+    fs.insert(
+        "/stdlib/internal/inner/module.jai",
+        "inner_value :: 7;".as_bytes(),
+    );
+    let mut options = Options::host();
+
+    options.runtime_support = false;
+    options.import_paths = vec!["/stdlib".into()];
+    options.set_stdlib(&fs, Path::new("/stdlib"));
+    let mut compiler = Compiler::new(options, Arc::new(fs));
+    let text = "#import \"internal/inner\";\nmain :: () {}".to_string();
+
+    compiler
+        .compile_sources(&[source(text)])
+        .map_err(|error| error.code)
+}
+
+#[test]
+fn code_a_user_adds_cannot_import_standard_library_internals() {
+    assert_eq!(
+        compile_importing_internal(ProgramSource::String),
+        Err(Code::ModuleStandardLibraryInternal)
+    );
+}
+
+#[test]
+fn source_jaic_generates_may_import_standard_library_internals() {
+    assert_eq!(compile_importing_internal(ProgramSource::Generated), Ok(()));
+}
+
 #[test]
 fn more_module_arguments_than_parameters() {
     assert_snapshot!(

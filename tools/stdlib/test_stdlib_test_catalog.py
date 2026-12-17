@@ -26,6 +26,17 @@ class Directives(unittest.TestCase):
                 {"interpreter_only": True, "unsupported_modes": ["wasm-interp"]},
             )
 
+    def test_a_source_line_after_the_directives_does_not_hide_them(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            path = self.write(
+                Path(temporary),
+                "a.jai",
+                "main :: () {}\n\n// test.required_os: [\"linux\"]\n"
+                "// Ours: the layout jaic uses\n// Cites: a public project\n",
+            )
+
+            self.assertEqual(catalog.directives(path), {"required_os": ["linux"]})
+
     def test_a_comment_in_the_program_is_not_a_directive(self):
         with tempfile.TemporaryDirectory() as temporary:
             path = self.write(

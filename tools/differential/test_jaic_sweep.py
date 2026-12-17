@@ -18,6 +18,17 @@ class ExampleCaseTests(unittest.TestCase):
                 self.assertIn("contains", expect, cid)
 
 
+class WorkspaceFlagsTests(unittest.TestCase):
+    def test_an_interpreted_run_writes_no_workspace_output_unless_the_case_tests_the_write_phases(self):
+        quiet = ["-no_workspace_output"]
+
+        self.assertEqual(jaic_sweep.workspace_flags("run", False, {}), quiet)
+        self.assertEqual(jaic_sweep.workspace_flags("run", False, {"interpreter_only": True}), quiet)
+        self.assertEqual(jaic_sweep.workspace_flags("run", False, {"workspace_output": True}), [])
+        self.assertEqual(jaic_sweep.workspace_flags("run", True, {}), [])
+        self.assertEqual(jaic_sweep.workspace_flags("check", False, {}), [])
+
+
 class CaseFilesTests(unittest.TestCase):
     def test_a_finished_case_gives_back_its_scratch_copy_and_sandbox_folder(self):
         with tempfile.TemporaryDirectory() as tmp:

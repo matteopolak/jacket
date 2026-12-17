@@ -57,12 +57,16 @@ records_sum_to_zero :: (hex: string) -> bool {
     for line: split(hex, "\n",, temp) {
         if !line.count continue;
         if line[0] != #char ":" return false;
+
         sum: u32;
+
         for index: 0..(line.count - 1) / 2 - 1 {
             sum += nibble(line[1 + 2 * index]) * 16 + nibble(line[2 + 2 * index]);
         }
+
         if sum & 0xff != 0 return false;
     }
+
     return true;
 }
 
@@ -80,8 +84,10 @@ pair :: (line: string, at: s64) -> u32 {
 hex_to_image :: (hex: string, base: u64, size: s64) -> [] u8 {
     image := NewArray(size, u8,, temp);
     upper: u64;
+
     for line: split(hex, "\n",, temp) {
         if !line.count continue;
+
         length := cast(s64) pair(line, 1);
         offset := cast(u64) pair(line, 3) * 256 + cast(u64) pair(line, 5);
         type := pair(line, 7);
@@ -91,6 +97,7 @@ hex_to_image :: (hex: string, base: u64, size: s64) -> [] u8 {
 
         for index: 0..length - 1 image[cast(s64) ((upper << 16 | offset) - base) + index] = cast(u8) pair(line, 9 + 2 * index);
     }
+
     return image;
 }
 
@@ -108,6 +115,7 @@ intel_hex_specification_example_record :: (t: *Test) {
 intel_hex_splits_long_segments_into_sixteen_byte_records :: (t: *Test) {
     data: [40] u8;
     for 0..39 data[it] = cast(u8) (0x30 + it);
+
     segments: [1] Images.Segment;
     segments[0] = .{ 0, .{ 40, data.data } };
 
@@ -121,6 +129,7 @@ intel_hex_splits_long_segments_into_sixteen_byte_records :: (t: *Test) {
 intel_hex_starts_a_new_extended_address_at_each_64_kib_window :: (t: *Test) {
     data: [16] u8;
     for 0..15 data[it] = cast(u8) (1 + it);
+
     segments: [1] Images.Segment;
     segments[0] = .{ 0xFFF8, .{ 16, data.data } };
 
@@ -149,6 +158,7 @@ intel_hex_of_nothing_is_the_start_and_end_records :: (t: *Test) {
 intel_hex_round_trips_through_a_reader :: (t: *Test) {
     data: [100] u8;
     for 0..99 data[it] = cast,no_check(u8) (it * 7 + 3);
+
     segments: [1] Images.Segment;
     segments[0] = .{ 0x0801_FFD0, .{ 100, data.data } }; // crosses a 64 KiB boundary
 
@@ -165,14 +175,17 @@ uf2_spreads_a_segment_over_blocks :: (t: *Test) {
     // 0x0A324655 and 0x9E5D5157, final magic 0x0AB16F30, 256 bytes of payload in a 512-byte block.
     data: [600] u8;
     for 0..599 data[it] = cast(u8) (it % 251 + 1);
+
     segments: [1] Images.Segment;
     segments[0] = .{ 0x1000_0000, .{ 600, data.data } };
 
     image := Images.uf2_image(segments, 0xe48bff56,, temp);
 
     require_equal(image.count, 3 * 512);
+
     for 0..2 {
         block := it * 512;
+
         expect_equal(read_u32(image, block), 0x0a324655);
         expect_equal(read_u32(image, block + 4), 0x9e5d5157);
         expect_equal(read_u32(image, block + 8), 0x2000);
@@ -196,8 +209,10 @@ uf2_spreads_a_segment_over_blocks :: (t: *Test) {
 uf2_numbers_blocks_across_segments :: (t: *Test) {
     a: [300] u8;
     b: [10] u8;
+
     for 0..299 a[it] = 1;
     for 0..9 b[it] = 2;
+
     segments: [2] Images.Segment;
     segments[0] = .{ 0x2000, .{ 300, a.data } };
     segments[1] = .{ 0x9000_0000, .{ 10, b.data } };
@@ -246,6 +261,7 @@ elf_segments_refuse_malformed_files :: (t: *Test) {
     good := make_elf32(1, 0, 0x100, data);
 
     _, _, reason := Images.elf_segments(.{ 51, good.data },, temp);
+
     expect_equal(reason, "not an ELF file");
 
     bad_magic := copy_of(good);

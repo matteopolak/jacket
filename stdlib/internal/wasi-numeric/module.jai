@@ -1,3 +1,5 @@
+#assert OS == .WASM "internal/wasi-numeric is only for wasm targets";
+
 // Independent C-locale wrappers around Basic's direct binary32/binary64 parser.
 #scope_module
 B :: #import "Basic";

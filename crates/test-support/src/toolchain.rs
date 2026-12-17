@@ -222,19 +222,28 @@ pub fn paired_jaic(_jacket: &Path) -> PathBuf {
     built_jaic()
 }
 
-/// The profile folder of the cargo target directory this test was built in: the test executable
-/// is somewhere below `<target>/<profile folder>`, and cargo marks the target directory with a
-/// `CACHEDIR.TAG`.
+/// The profile folder of the cargo target directory this test was built in.
 fn profile_dir() -> PathBuf {
     let exe = std::env::current_exe().expect("the test executable");
 
+    profile_dir_of(&exe)
+        .unwrap_or_else(|| panic!("{} is not inside a cargo target directory", exe.display()))
+}
+
+/// The profile folder (`<target>/debug`) a test executable is below: the parent of the nearest
+/// `deps` folder (where cargo puts it) or `build` folder (where a build script's output goes, and
+/// where an archived test run unpacks it). Nothing else of the layout need exist: an archive
+/// holds no `CACHEDIR.TAG` and no dependencies.
+fn profile_dir_of(exe: &Path) -> Option<PathBuf> {
     exe.ancestors()
         .find(|dir| {
-            dir.parent()
-                .is_some_and(|up| up.join("CACHEDIR.TAG").is_file())
+            matches!(
+                dir.file_name().and_then(|name| name.to_str()),
+                Some("deps" | "build")
+            )
         })
-        .unwrap_or_else(|| panic!("{} is not inside a cargo target directory", exe.display()))
-        .to_path_buf()
+        .and_then(Path::parent)
+        .map(Path::to_path_buf)
 }
 
 /// The `jaifmt` of this checkout, `<target directory>/jaifmt`, built the way `dev.py` builds it:
@@ -509,6 +518,21 @@ mod tests {
         build_workspace_bin("jaic-cli", "jaic");
 
         assert_eq!(stamp(), before);
+    }
+
+    #[test]
+    fn the_profile_folder_is_found_from_a_test_beside_its_dependencies_or_in_a_build_output() {
+        let profile = Path::new("/work/target/debug");
+
+        assert_eq!(
+            profile_dir_of(&profile.join("deps").join("integration-1")),
+            Some(profile.to_path_buf())
+        );
+        assert_eq!(
+            profile_dir_of(&profile.join("build/jacket/hash/out/integration-1")),
+            Some(profile.to_path_buf())
+        );
+        assert_eq!(profile_dir_of(Path::new("/elsewhere/x")), None);
     }
 
     #[test]

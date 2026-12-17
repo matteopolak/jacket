@@ -90,14 +90,22 @@ check_uuid :: (text: string, version: s64, variant: string) {
 
     defer free(formatted);
 
-    if formatted != to_lower_copy(text) fail(tprint("`%` formatted as `%`", text, formatted));
+    wanted := to_lower_copy(text);
+
+    defer free(wanted);
+
+    if formatted != wanted fail(tprint("`%` formatted as `%`", text, formatted));
 
     // The other notations of the same UUID.
     lower := to_lower_copy(formatted);
 
     defer free(lower);
 
-    for notation: string.[tprint("urn:uuid:%", lower), tprint("{%}", lower), tprint("urn:uuid:%", to_upper_copy(lower)), to_upper_copy(lower)] {
+    upper := to_upper_copy(lower);
+
+    defer free(upper);
+
+    for notation: string.[tprint("urn:uuid:%", lower), tprint("{%}", lower), tprint("urn:uuid:%", upper), upper] {
         other, error := U.parse_uuid(notation);
 
         if error.kind != .NONE || other != id fail(tprint("notation `%` of `%`", notation, text));

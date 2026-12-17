@@ -28,18 +28,18 @@ load_suite_cases :: (relative: string) -> [] Suite_Case {
     cases: [..] Suite_Case;
     start := 0;
 
-    for 0..file.count - 1 {
-        if file[it] != #char "\n" continue;
+    for byte, position: file {
+        if byte != #char "\n" continue;
 
-        line := string.{ it - start, file.data + start };
+        line := string.{ position - start, file.data + start };
 
-        start = it + 1;
+        start = position + 1;
 
         space := 0;
 
-        for 0..line.count - 1 {
-            if line[it] == #char " " {
-                space = it;
+        for character, offset: line {
+            if character == #char " " {
+                space = offset;
                 break;
             }
         }

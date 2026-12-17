@@ -977,50 +977,42 @@ fn execute(
     }
 }
 
-/// The unit test files (root and path) to type-check in the part that keeps `kept`: those whose
-/// first test in `selected` is in `kept`. Every part names its files from the same `selected`
-/// list, so each file is checked by exactly one part.
-fn checked_files(selected: &[Case], kept: &[Case]) -> BTreeSet<(usize, PathBuf)> {
+/// The roots whose unit tests to type-check in the part that keeps `kept`: those whose first test
+/// in `selected` is in `kept`. Every part names its roots from the same `selected` list, so each
+/// root is checked by exactly one part. A root is checked whole: its test files are one module,
+/// and a file may use what another declares.
+fn checked_roots(selected: &[Case], kept: &[Case]) -> BTreeSet<usize> {
     let kept: BTreeSet<&str> = kept.iter().map(|case| case.name.as_str()).collect();
     let mut seen = BTreeSet::new();
     let mut owned = BTreeSet::new();
 
     for case in selected.iter().filter(|case| case.kind == Kind::Test) {
-        let file = (case.root, case.file.clone());
-
-        if seen.insert(file.clone()) && kept.contains(case.name.as_str()) {
-            owned.insert(file);
+        if seen.insert(case.root) && kept.contains(case.name.as_str()) {
+            owned.insert(case.root);
         }
     }
 
     owned
 }
 
-/// Type-checks the unit test `owned` files, a root's at a time and `jobs` roots at once, for the
-/// target of `toolchain`, printing each root that does not. Whether all of them passed.
+/// Type-checks the unit tests of the `owned` roots, `jobs` roots at once, for the target of
+/// `toolchain`, printing each root that does not. Whether all of them passed.
 fn check_roots(
     roots: &[discover::Root],
-    owned: &BTreeSet<(usize, PathBuf)>,
+    owned: &BTreeSet<usize>,
     root_flags: &[Vec<String>],
     work: &Path,
     toolchain: &Toolchain,
     jobs: usize,
 ) -> bool {
     let passed = crate::parallel::map(roots, jobs, |i, root| {
-        let files: Vec<PathBuf> = root
-            .unit
-            .iter()
-            .filter(|file| owned.contains(&(i, (*file).clone())))
-            .cloned()
-            .collect();
-
-        if files.is_empty() {
+        if !owned.contains(&i) || root.unit.is_empty() {
             return true;
         }
 
         let work = work.join(format!("check-{i}"));
 
-        match build::check_unit(&files, &root_flags[i], &work, toolchain) {
+        match build::check_unit(&root.unit, &root_flags[i], &work, toolchain) {
             Ok(()) => true,
             Err(output) => {
                 crate::status::error(format_args!(

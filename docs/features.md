@@ -150,7 +150,6 @@ New here? [Install Jacket](#installing), then read [the book](book/README.md).
 ### Embedded, WebAssembly and Android
 
 - [`Embedded`](extensions/embedded.md): runtime, memory maps and boards for programs with no operating system.
-- [`Wasi_Runtime`](targets/wasm-target.md): the C library entry points that `-os wasm` adds itself.
 - [`Android_App`](extensions/android-app.md): an Android native activity's window, assets and log.
 
 ## Installing

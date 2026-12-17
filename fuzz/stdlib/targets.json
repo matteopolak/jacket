@@ -321,9 +321,6 @@
   "Extensions/System": {
     "skip": "touches files, the network, processes, threads or the machine's global state"
   },
-  "Extensions/Wasi_Runtime": {
-    "skip": "touches files, the network, processes, threads or the machine's global state"
-  },
   "Extensions/Web": {
     "skip": "touches files, the network, processes, threads or the machine's global state"
   },
@@ -358,9 +355,6 @@
     "skip": "touches files, the network, processes, threads or the machine's global state"
   },
   "Runtime_Support_Crash_Handler": {
-    "skip": "touches files, the network, processes, threads or the machine's global state"
-  },
-  "Wasi_Numeric_Runtime": {
     "skip": "touches files, the network, processes, threads or the machine's global state"
   },
   "Overwriting_Allocator": {
@@ -421,9 +415,6 @@
     "skip": "compiler and build metaprogram support: runs only inside a compile"
   },
   "Extensions/Build_Profile": {
-    "skip": "compiler and build metaprogram support: runs only inside a compile"
-  },
-  "Extensions/Build_Settings": {
     "skip": "compiler and build metaprogram support: runs only inside a compile"
   },
   "Extensions/Jai_Format": {

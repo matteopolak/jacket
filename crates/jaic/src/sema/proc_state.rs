@@ -55,6 +55,9 @@ pub struct ProcState {
     pub(in crate::sema) waiting_depth: u32,
     pub(in crate::sema) declared_log: Vec<(Option<Sym>, ScopeId)>,
     pub(in crate::sema) missed_names: Vec<Sym>,
+    /// How many structs have been laid out: what a body that failed for want of a struct's
+    /// member waits for.
+    pub(in crate::sema) layouts_done: u64,
     /// Procedures that need their bodies lowered.
     pub body_queue: Vec<ProcId>,
     /// What the bodies being lowered do, innermost last (`unit_cache::EffectLog`).

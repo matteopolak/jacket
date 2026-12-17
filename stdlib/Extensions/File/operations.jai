@@ -359,19 +359,19 @@ replace :: (from: string, to: string) -> Fs_Failure {
     return sys_rename(from, to);
 }
 
-// Sets when the content of `path` was last changed, in nanoseconds since 1970-01-01 UTC, the unit of `Info.modified_ns`. The
-// system may keep less precision than that. A link is followed. Not on wasm: the name does not exist there.
-//
-// ```jai,skip_on(wasm)
-// folder := make_temp_dir("jai-doc-modified-");
-// defer remove_temp_dir(*folder);
-// path := join(folder.path, "a.txt");
-// assert(!failed(write_text(path, "a")));
-// assert(!failed(set_modified(path, 1500000000 * 1000000000)));
-// info, _ := stat(path);
-// assert(info.modified_ns == 1500000000 * 1000000000);
-// ```
 #if OS != .WASM {
+    // Sets when the content of `path` was last changed, in nanoseconds since 1970-01-01 UTC, the unit of `Info.modified_ns`. The
+    // system may keep less precision than that. A link is followed. Not on wasm: the name does not exist there.
+    //
+    // ```jai,skip_on(wasm)
+    // folder := make_temp_dir("jai-doc-modified-");
+    // defer remove_temp_dir(*folder);
+    // path := join(folder.path, "a.txt");
+    // assert(!failed(write_text(path, "a")));
+    // assert(!failed(set_modified(path, 1500000000 * 1000000000)));
+    // info, _ := stat(path);
+    // assert(info.modified_ns == 1500000000 * 1000000000);
+    // ```
     set_modified :: (path: string, modified_ns: s64) -> Fs_Failure {
         if !path.count return .{ .INVALID, 0, path };
 

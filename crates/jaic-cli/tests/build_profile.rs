@@ -256,11 +256,11 @@ fn default_settings_are_the_options_a_workspace_starts_with() {
     let dir = TempDir::new("build-profile-default-options");
     let source = r#"#import "Basic";
 #import "Compiler";
-Settings :: #import "Extensions/Build_Settings";
+Settings :: #import "Extensions/Build_Profile";
 #run {
     o := get_build_options();
     w := o;
-    Settings.write_build_settings(*w);
+    Settings.apply_build_profile(*w);
     level := o.llvm_options.bitcode_optimization_setting;
     assert(level == .UNSET || level == .O0);
     assert(o.array_bounds_check == w.array_bounds_check && o.null_pointer_check == w.null_pointer_check);

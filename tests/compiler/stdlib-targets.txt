@@ -117,14 +117,6 @@ Unmapping_Allocator wasm: Unmapping_Allocator/module.jai: #assert failed: `OS ==
 Vulkan android-arm64: Vulkan/module.jai: #assert failed: Vulkan requires its documented native platform
 Vulkan android-x64: Vulkan/module.jai: #assert failed: Vulkan requires its documented native platform
 Vulkan wasm: Vulkan/module.jai: #assert failed: Vulkan requires its documented native platform
-Wasi_Numeric_Runtime android-arm64: Wasi_Numeric_Runtime/module.jai: #assert failed: Wasi_Numeric_Runtime is only for wasm targets
-Wasi_Numeric_Runtime android-x64: Wasi_Numeric_Runtime/module.jai: #assert failed: Wasi_Numeric_Runtime is only for wasm targets
-Wasi_Numeric_Runtime linux-arm64: Wasi_Numeric_Runtime/module.jai: #assert failed: Wasi_Numeric_Runtime is only for wasm targets
-Wasi_Numeric_Runtime linux-x64: Wasi_Numeric_Runtime/module.jai: #assert failed: Wasi_Numeric_Runtime is only for wasm targets
-Wasi_Numeric_Runtime macos-arm64: Wasi_Numeric_Runtime/module.jai: #assert failed: Wasi_Numeric_Runtime is only for wasm targets
-Wasi_Numeric_Runtime macos-x64: Wasi_Numeric_Runtime/module.jai: #assert failed: Wasi_Numeric_Runtime is only for wasm targets
-Wasi_Numeric_Runtime windows-arm64: Wasi_Numeric_Runtime/module.jai: #assert failed: Wasi_Numeric_Runtime is only for wasm targets
-Wasi_Numeric_Runtime windows-x64: Wasi_Numeric_Runtime/module.jai: #assert failed: Wasi_Numeric_Runtime is only for wasm targets
 Window_Creation wasm: Window_Creation/module.jai: #assert failed: Window_Creation has no declarations for this target
 Window_Type wasm: Window_Type/module.jai: #assert failed: Window_Type has no native handle for this target
 Windows android-arm64: Windows/module.jai: #assert failed: Windows requires its documented native platform
@@ -249,14 +241,6 @@ Extensions/Tls wasm: Extensions/Tls/module.jai: #assert failed: Extensions/Tls r
 Extensions/UI android-arm64: Extensions/Desktop/module.jai: #assert failed: Extensions/Desktop drives native windows on macOS, Windows and Linux
 Extensions/UI android-x64: Extensions/Desktop/module.jai: #assert failed: Extensions/Desktop drives native windows on macOS, Windows and Linux
 Extensions/UI wasm: Extensions/UI/module.jai: #assert failed: Extensions/UI needs a native window and GPU, and has no WebAssembly backend yet
-Extensions/Wasi_Runtime android-arm64: Extensions/Wasi_Runtime/module.jai: #assert failed: Wasi_Runtime is only for wasm targets
-Extensions/Wasi_Runtime android-x64: Extensions/Wasi_Runtime/module.jai: #assert failed: Wasi_Runtime is only for wasm targets
-Extensions/Wasi_Runtime linux-arm64: Extensions/Wasi_Runtime/module.jai: #assert failed: Wasi_Runtime is only for wasm targets
-Extensions/Wasi_Runtime linux-x64: Extensions/Wasi_Runtime/module.jai: #assert failed: Wasi_Runtime is only for wasm targets
-Extensions/Wasi_Runtime macos-arm64: Extensions/Wasi_Runtime/module.jai: #assert failed: Wasi_Runtime is only for wasm targets
-Extensions/Wasi_Runtime macos-x64: Extensions/Wasi_Runtime/module.jai: #assert failed: Wasi_Runtime is only for wasm targets
-Extensions/Wasi_Runtime windows-arm64: Extensions/Wasi_Runtime/module.jai: #assert failed: Wasi_Runtime is only for wasm targets
-Extensions/Wasi_Runtime windows-x64: Extensions/Wasi_Runtime/module.jai: #assert failed: Wasi_Runtime is only for wasm targets
 Extensions/Web wasm: Extensions/Web/module.jai: #assert failed: Extensions/Web writes pages from worker threads, and WebAssembly has none
 Extensions/WebGPU android-arm64: Extensions/WebGPU/module.jai: module `Window_Creation` has no exported member `get_dimensions`
 Extensions/WebGPU android-x64: Extensions/WebGPU/module.jai: module `Window_Creation` has no exported member `get_dimensions`
