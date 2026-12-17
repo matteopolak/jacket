@@ -13,7 +13,7 @@ inserting_a_handle_twice_is_refused_and_keeps_the_first_box :: () {
     grid: Grid(3, float32, int);
 
     init(*grid, 4);
-    defer deinit(*grid);
+    defer free(*grid);
 
     expect(insert(*grid, 1, unit_box(0, 0, 0)), "first insert");
     expect(!insert(*grid, 1, unit_box(50, 50, 50)), "second insert");
@@ -27,7 +27,7 @@ deleting_or_moving_a_missing_handle_reports_false :: () {
     grid: Grid(3, float32, int);
 
     init(*grid, 4);
-    defer deinit(*grid);
+    defer free(*grid);
 
     expect(!delete(*grid, 9), "delete");
     expect(!move(*grid, 9, unit_box(0, 0, 0)), "move");
@@ -41,7 +41,7 @@ an_empty_query_box_finds_nothing :: () {
     grid: Grid(3, float32, int);
 
     init(*grid, 4);
-    defer deinit(*grid);
+    defer free(*grid);
     insert(*grid, 1, unit_box(0, 0, 0));
 
     found: [..] int;
@@ -55,7 +55,7 @@ touching_boxes_are_found :: () {
     grid: Grid(3, float32, int);
 
     init(*grid, 4);
-    defer deinit(*grid);
+    defer free(*grid);
     insert(*grid, 1, unit_box(0, 0, 0));
 
     found: [..] int;
@@ -69,7 +69,7 @@ an_item_on_a_cell_boundary_is_reported_once :: () {
     grid: Grid(3, float32, int);
 
     init(*grid, 1);
-    defer deinit(*grid);
+    defer free(*grid);
     insert(*grid, 1, .{ Vec3.{ -2, -2, -2 }, Vec3.{ 3, 3, 3 } });
 
     found: [..] int;
@@ -83,7 +83,7 @@ a_cleared_grid_is_empty_and_reusable :: () {
     grid: Grid(2, float32, int);
 
     init(*grid, 2);
-    defer deinit(*grid);
+    defer free(*grid);
     insert(*grid, 1, Aabb2.{ Vec2.ZERO, Vec2.ONE });
     clear(*grid);
     expect(grid.count == 0 && !contains(*grid, 1), "cleared");
@@ -100,7 +100,7 @@ a_tree_over_no_items_answers_nothing :: () {
     bvh: Bvh(3, float32, int);
 
     build(*bvh, Bvh_Item(3, float32, int).[]);
-    defer deinit(*bvh);
+    defer free(*bvh);
 
     found: [..] int;
 
@@ -121,7 +121,7 @@ a_tree_over_one_item_and_identical_boxes_works :: () {
     for *items it.* = .{ it_index, unit_box(1, 1, 1) };
 
     build(*bvh, items);
-    defer deinit(*bvh);
+    defer free(*bvh);
 
     found: [..] int;
 
@@ -140,7 +140,7 @@ a_tree_without_bins_splits_at_the_median :: () {
     }
 
     build(*bvh, items, .{ bins = 0 });
-    defer deinit(*bvh);
+    defer free(*bvh);
 
     found: [..] int;
 
@@ -153,7 +153,7 @@ moving_a_missing_handle_in_a_tree_reports_false :: () {
     bvh: Bvh(2, float32, int);
 
     build(*bvh, Bvh_Item(2, float32, int).[.{ 1, Aabb2.{ Vec2.ZERO, Vec2.ONE } }]);
-    defer deinit(*bvh);
+    defer free(*bvh);
     expect(!move(*bvh, 2, Aabb2.{ Vec2.ZERO, Vec2.ONE }), "move");
     expect(contains(*bvh, 1) && !contains(*bvh, 2), "contains");
 } @test
@@ -162,7 +162,7 @@ a_ray_starting_inside_a_box_hits_it_at_distance_zero :: () {
     bvh: Bvh(3, float32, int);
 
     build(*bvh, Bvh_Item(3, float32, int).[.{ 4, .{ Vec3.{ -1, -1, -1 }, Vec3.{ 1, 1, 1 } } }]);
-    defer deinit(*bvh);
+    defer free(*bvh);
 
     handle, distance, found := raycast_boxes(*bvh, Ray3.{ Vec3.ZERO, Vec3.X });
 
@@ -177,7 +177,7 @@ a_callback_that_rejects_every_item_finds_nothing :: () {
     bvh: Bvh(3, float32, int);
 
     build(*bvh, Bvh_Item(3, float32, int).[.{ 4, unit_box(0, 0, 0) }]);
-    defer deinit(*bvh);
+    defer free(*bvh);
 
     _, _, found := raycast(*bvh, Ray3.{ Vec3.{ -5, 0.5, 0.5 }, Vec3.X }, reject);
 

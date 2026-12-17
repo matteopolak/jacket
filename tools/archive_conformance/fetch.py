@@ -9,22 +9,21 @@ import base64
 import tarfile
 
 from repo_output import output_dir
-from toolkit.download import pinned
+from toolkit.test_data import archive as test_archive
 
-URL = "https://codeload.github.com/golang/go/tar.gz/refs/tags/go1.23.0"
-SHA256 = "0bc1065ced4718d43c8cf945e7c321b6a8814defd4f7cae9588719494021bddf"
 
 
 def fetch():
     """Verify the source digest and unpack only regular fixture files, never Go/Jai sources."""
-    packed = pinned(URL, SHA256, "archive-conformance/go.tar.gz")
+    packed = test_archive("go")
     target = output_dir("archive-conformance")
     with tarfile.open(packed) as archive:
         for member in archive:
             for kind in ("zip", "tar"):
-                prefix = f"go-go1.23.0/src/archive/{kind}/testdata/"
-                if member.isfile() and member.name.startswith(prefix):
-                    name = member.name[len(prefix):]
+                prefix = f"src/archive/{kind}/testdata/"
+                inside = member.name.split("/", 1)[-1]
+                if member.isfile() and inside.startswith(prefix):
+                    name = inside[len(prefix):]
                     if "/" in name or name in (".", ".."):
                         raise ValueError(name)
                     output = target / kind / name

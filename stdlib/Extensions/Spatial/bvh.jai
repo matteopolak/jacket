@@ -8,7 +8,7 @@
 
 // Builds the tree over `items`, copying them, with `allocator` as the allocator for everything it
 // holds from now on (`context.allocator` by default). Handles must be unique. A tree that already
-// holds items is freed first. `options` picks the split: see [Bvh_Options]. Call [deinit] to free the
+// holds items is freed first. `options` picks the split: see [Bvh_Options]. Call [free] to free the
 // tree. Building takes about `n log n` steps. A tree can also start empty and grow with [insert], but
 // building over the whole set gives the better tree.
 //
@@ -22,11 +22,11 @@
 // ];
 // bvh: Bvh(3, float32, int);
 // build(*bvh, items);
-// defer deinit(*bvh);
+// defer free(*bvh);
 // assert(bvh.items.count == 3);
 // ```
 build :: (bvh: *$B/Bvh, items: [] Bvh_Item(B.N, B.T, B.Handle), options: Bvh_Options = .{}, allocator: Allocator = context.allocator) {
-    if bvh.allocator.proc deinit(bvh);
+    if bvh.allocator.proc free(bvh);
 
     bvh.* = .{};
     bvh.allocator = allocator;
@@ -113,10 +113,10 @@ build :: (bvh: *$B/Bvh, items: [] Bvh_Item(B.N, B.T, B.Handle), options: Bvh_Opt
 // #import "Extensions/Linear";
 // bvh: Bvh(2, float32, int);
 // build(*bvh, Bvh_Item(2, float32, int).[.{ 1, Aabb2.{ min = Vec2.ZERO, max = Vec2.ONE } }]);
-// deinit(*bvh);
+// free(*bvh);
 // assert(bvh.items.count == 0);
 // ```
-deinit :: (bvh: *$B/Bvh) {
+free :: (bvh: *$B/Bvh) {
     push_allocator(bvh.allocator);
 
     array_reset(*bvh.nodes);
@@ -137,7 +137,7 @@ deinit :: (bvh: *$B/Bvh) {
 // #import "Extensions/Linear";
 // bvh: Bvh(2, float32, int);
 // build(*bvh, Bvh_Item(2, float32, int).[.{ 1, Aabb2.{ min = Vec2.ZERO, max = Vec2.ONE } }]);
-// defer deinit(*bvh);
+// defer free(*bvh);
 // move(*bvh, 1, Aabb2.{ min = Vec2.{ 9, 9 }, max = Vec2.{ 10, 10 } });
 // rebuild(*bvh);
 // found: [..] int;
@@ -163,7 +163,7 @@ rebuild :: (bvh: *$B/Bvh, options: Bvh_Options = .{}) {
 // #import "Extensions/Geometry";
 // #import "Extensions/Linear";
 // bvh: Bvh(2, float32, int);
-// defer deinit(*bvh);
+// defer free(*bvh);
 // assert(insert(*bvh, 7, Aabb2.{ min = Vec2.ZERO, max = Vec2.ONE }));
 // assert(!insert(*bvh, 7, Aabb2.{ min = Vec2.ZERO, max = Vec2.ONE }));
 // assert(bvh.items.count == 1);
@@ -203,7 +203,7 @@ insert :: (bvh: *$B/Bvh, handle: B.Handle, box: Aabb(B.N, B.T)) -> bool {
 //     .{ 1, Aabb2.{ min = Vec2.ZERO, max = Vec2.ONE } },
 //     .{ 2, Aabb2.{ min = Vec2.{ 4, 4 }, max = Vec2.{ 5, 5 } } },
 // ]);
-// defer deinit(*bvh);
+// defer free(*bvh);
 // assert(delete(*bvh, 1) && !delete(*bvh, 1));
 // assert(bvh.items.count == 1 && !contains(*bvh, 1));
 // ```
@@ -242,7 +242,7 @@ delete :: (bvh: *$B/Bvh, handle: B.Handle) -> bool {
 // #import "Extensions/Linear";
 // bvh: Bvh(2, float32, int);
 // build(*bvh, Bvh_Item(2, float32, int).[.{ 1, Aabb2.{ min = Vec2.ZERO, max = Vec2.ONE } }]);
-// defer deinit(*bvh);
+// defer free(*bvh);
 // assert(move(*bvh, 1, Aabb2.{ min = Vec2.{ 9, 9 }, max = Vec2.{ 10, 10 } }));
 // found: [..] int;
 // defer array_free(found);
@@ -282,7 +282,7 @@ move :: (bvh: *$B/Bvh, handle: B.Handle, box: Aabb(B.N, B.T)) -> bool {
 //     .{ 1, Aabb2.{ min = Vec2.ZERO, max = Vec2.ONE } },
 //     .{ 2, Aabb2.{ min = Vec2.{ 1, 0 }, max = Vec2.{ 2, 1 } } },
 // ]);
-// defer deinit(*bvh);
+// defer free(*bvh);
 // assert(cost(*bvh) == 6);
 // ```
 cost :: (bvh: *$B/Bvh) -> B.T {
@@ -302,7 +302,7 @@ cost :: (bvh: *$B/Bvh) -> B.T {
 // #import "Extensions/Linear";
 // bvh: Bvh(2, float32, int);
 // build(*bvh, Bvh_Item(2, float32, int).[.{ 1, Aabb2.{ min = Vec2.ZERO, max = Vec2.ONE } }]);
-// defer deinit(*bvh);
+// defer free(*bvh);
 // assert(contains(*bvh, 1) && !contains(*bvh, 2));
 // ```
 contains :: (bvh: *$B/Bvh, handle: B.Handle) -> bool {
@@ -323,7 +323,7 @@ contains :: (bvh: *$B/Bvh, handle: B.Handle) -> bool {
 //     .{ "tree", Aabb3.{ min = Vec3.ZERO, max = Vec3.{ 1, 5, 1 } } },
 //     .{ "rock", Aabb3.{ min = Vec3.{ 30, 0, 0 }, max = Vec3.{ 32, 2, 2 } } },
 // ]);
-// defer deinit(*bvh);
+// defer free(*bvh);
 // found: [..] string;
 // defer array_free(found);
 // query(*bvh, Sphere3.{ center = Vec3.{ 3, 1, 0 }, radius = 2.5 }, *found);
@@ -363,7 +363,7 @@ query :: (bvh: *$B/Bvh, shape: $S, results: *[..] B.Handle) {
 //     .{ 1, Aabb2.{ min = Vec2.{ 3, 0 }, max = Vec2.{ 4, 1 } } },
 //     .{ 2, Aabb2.{ min = Vec2.{ 9, 0 }, max = Vec2.{ 10, 1 } } },
 // ]);
-// defer deinit(*bvh);
+// defer free(*bvh);
 // found: [..] int;
 // defer array_free(found);
 // query_radius(*bvh, Vec2.ZERO, 5, *found);
@@ -386,7 +386,7 @@ query_radius :: (bvh: *$B/Bvh, center: Vec(B.N, B.T), radius: B.T, results: *[..
 //     .{ 1, Aabb3.{ min = Vec3.{ -1, -1, -6 }, max = Vec3.{ 1, 1, -5 } } },
 //     .{ 2, Aabb3.{ min = Vec3.{ -1, -1, 5 }, max = Vec3.{ 1, 1, 6 } } },
 // ]);
-// defer deinit(*bvh);
+// defer free(*bvh);
 // f := frustum_zo(Frustum, perspective_rh_zo(Mat4, radians(cast(float) 90.0), 1, 1, 100));
 // found: [..] int;
 // defer array_free(found);
@@ -455,7 +455,7 @@ query_frustum :: (bvh: *$B/Bvh, frustum: $F/Frustum_Of, results: *[..] B.Handle)
 //     .{ 0, bounds(scene.spheres[0]) },
 //     .{ 1, bounds(scene.spheres[1]) },
 // ]);
-// defer deinit(*bvh);
+// defer free(*bvh);
 // ray := Ray3.{ origin = Vec3.{ 0, 0, 10 }, direction = Vec3.NEG_Z };
 // handle, distance, found := raycast(*bvh, ray, exact, *scene);
 // assert(found && handle == 0 && distance == 9);
@@ -475,7 +475,7 @@ raycast :: (bvh: *$B/Bvh, ray: Ray(B.N, B.T), callback: (B.Handle, Ray(B.N, B.T)
 //     .{ 1, Aabb3.{ min = Vec3.{ -1, -1, -3 }, max = Vec3.{ 1, 1, -2 } } },
 //     .{ 2, Aabb3.{ min = Vec3.{ -1, -1, -9 }, max = Vec3.{ 1, 1, -8 } } },
 // ]);
-// defer deinit(*bvh);
+// defer free(*bvh);
 // ray := Ray3.{ origin = Vec3.ZERO, direction = Vec3.NEG_Z };
 // handle, distance, found := raycast_boxes(*bvh, ray);
 // assert(found && handle == 1 && distance == 2);

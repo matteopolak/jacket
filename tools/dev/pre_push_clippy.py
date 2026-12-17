@@ -26,6 +26,7 @@ from pathlib import Path
 # Run as a script (`python3 tools/dev/pre_push_clippy.py check`) or by the hook, with or without PYTHONPATH=tools.
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import build_slot  # noqa: E402
+import dev  # noqa: E402
 from toolkit.repo import cargo_binary  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -240,6 +241,9 @@ def check() -> int:
     if os.environ.get("JACKET_HOOKS_NO_CARGO"):
         print("pre-push: JACKET_HOOKS_NO_CARGO is set; skipping clippy", file=sys.stderr)
         return 0
+    code = repo_checks()
+    if code:
+        return code
     head = git("rev-parse", "HEAD").strip()
     files = changed_files([f"HEAD {head} HEAD {ZERO}"])
     selected = packages(files)
@@ -259,6 +263,16 @@ def check() -> int:
     if code == 0 and not dirty:
         write_stamp(stamp_file(), tree_of("HEAD"), selected + ([STDLIB_TESTS] if stdlib else []))
     return code
+
+
+def repo_checks() -> int:
+    """The repository text checks the pre-commit hook runs (test sources, changelog, paths, ...), on
+    the whole tree, so commits that reached HEAD without that hook (cherry-picks, rebases) are held too."""
+    names = [name for name in dev.REPO_CHECKS if name not in dev.BUILT_REPO_CHECKS]
+    failures = dev.repo_check_failures(names, skip_missing=True)
+    for script, output in failures.items():
+        print(f"pre-push: {script} failed:\n{output}", file=sys.stderr)
+    return 1 if failures else 0
 
 
 def stdlib_tests(files: list[str]) -> int:

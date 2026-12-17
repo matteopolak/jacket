@@ -18,3 +18,21 @@ In the playground, the module calls the host procedure `jai_asset_fetch`, which 
 - resolves the path under `assets.base` and refuses results outside it,
 - fetches with `credentials: "omit"` and `redirect: "error"`,
 - caps the size at `assets.limit` (16 MiB by default).
+
+## Packages
+
+`free_package(*pack)` releases a package read with `Simple_Package`, which has no deinitializer for a `Load_Package`:
+
+```jai
+#import "Simple_Package";
+#import "Extensions/Assets";
+
+pack: Load_Package;
+assert(init_from_file(*pack, "assets.pack"));
+free_package(*pack);
+```
+
+- It releases the entries and the lookup table, and leaves the package empty.
+- For a package read by `init_from_file`, it also releases the file bytes in `package.data`. Bytes handed to `init_from_memory` stay yours; the reader records that it did not allocate them (`owns_data`).
+- Entry names and payload views point into `package.data` and dangle after the call.
+- The readers in `stdlib/Simple_Package` set `Load_Package.owns_data`. A new reader that allocates `data` must set it.

@@ -9,7 +9,7 @@
 
 grid: Grid(2, float32, int);
 init(*grid, 8);
-defer deinit(*grid);
+defer free(*grid);
 
 insert(*grid, 1, Aabb2.{Vec2.{0, 0}, Vec2.{2, 2}});
 insert(*grid, 2, Aabb2.{Vec2.{40, 0}, Vec2.{42, 2}});
@@ -38,7 +38,7 @@ A handle is any value `Extensions/Hash_Map` can key: an integer, an index, a poi
 
 ## Grid
 
-- `init(*grid, cell_size, allocator)` and `deinit`. `clear` empties it and keeps its memory.
+- `init(*grid, cell_size, allocator)` and `free`. `clear` empties it and keeps its memory.
 - `insert`, `delete` and `move` return false when the handle is already present (insert) or missing (the others).
 - `contains` and `box_of` look an item up by handle. `grid.count` is the number of items.
 
@@ -49,7 +49,7 @@ The tree's insertion, sibling choice and rotations follow the dynamic tree of Bo
 - `build(*bvh, items, options, allocator)` builds over a slice of `Bvh_Item`. It builds with the binned surface area heuristic; `bins = 0` halves at the median instead, which builds faster and queries a little slower. A `Bvh` that was never built starts empty.
 - `insert`, `delete` and `move` change the tree at once, each in about `log n` steps, and return false when the handle is already present (insert) or missing (the others). Insertion hangs the item beside the node it enlarges least and rotates subtrees to keep the tree balanced, as in Box2D's dynamic tree (MIT).
 - `cost(*bvh)` is the total surface area of the inner boxes. After many edits it grows above a fresh tree's cost over the same items; `rebuild` builds again over the current boxes and restores query speed. When most items move every frame, `rebuild` per frame or a `Grid` is cheaper than moving them one by one.
-- `contains` and `deinit` as for the grid. `bvh.items.count` is the number of items.
+- `contains` and `free` as for the grid. `bvh.items.count` is the number of items.
 
 ## Queries
 

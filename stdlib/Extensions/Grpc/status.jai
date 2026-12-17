@@ -264,13 +264,6 @@ parse_code :: (text: string) -> int {
     return result;
 }
 
-status_hex :: (c: u8) -> int {
-    if c >= #char "0" && c <= #char "9" return c - #char "0";
-    if c >= #char "a" && c <= #char "f" return c - #char "a" + 10;
-    if c >= #char "A" && c <= #char "F" return c - #char "A" + 10;
-    return -1;
-}
-
 decode_status_message :: (text: string) -> string {
     out := alloc_string(text.count);
     at := 0;
@@ -278,8 +271,8 @@ decode_status_message :: (text: string) -> string {
 
     while i < text.count {
         c := text[i];
-        if c == #char "%" && i + 2 < text.count && status_hex(text[i + 1]) >= 0 && status_hex(text[i + 2]) >= 0 {
-            c = cast(u8) (status_hex(text[i + 1]) * 16 + status_hex(text[i + 2]));
+        if c == #char "%" && i + 2 < text.count && Text.hex_digit(text[i + 1]) >= 0 && Text.hex_digit(text[i + 2]) >= 0 {
+            c = cast(u8) (Text.hex_digit(text[i + 1]) * 16 + Text.hex_digit(text[i + 2]));
             i += 2;
         }
 

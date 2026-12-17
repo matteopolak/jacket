@@ -4,7 +4,10 @@
 #import "Basic";
 #import "Extensions/Image";
 #load "helpers/common.jai";
-#load "fixtures/ico_cases.jai";
+Env_Output :: #import "Extensions/System";
+Env_Output_File :: #import "File";
+
+#insert #run Env_Output_File.read_entire_file(Env_Output.output_path("image-conformance/ico_cases.jai"));
 
 main :: () {
     for case: ICO_CASES {

@@ -32,10 +32,10 @@ For a program you want to feed input or read while it runs, use `create_process`
 
 ## The machine
 
-`host_name()` and `user_name()` give the machine and the user, in temporary storage; `""` when the system will not say.
+`host_name()` and `user_name()` give the machine and the user, in temporary storage; `""` when the system will not say. `process_id()` is the number the system gave the running program.
 For the processor count use `Extensions/Io`'s `processor_count`.
 
-`run`, `host_name` and `user_name` do not exist on wasm. The environment functions do.
+`run`, `host_name`, `user_name` and `process_id` do not exist on wasm. The environment functions do.
 
 ## Replaces
 

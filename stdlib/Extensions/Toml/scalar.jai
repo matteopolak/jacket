@@ -3,61 +3,45 @@
 // Returns the offending byte and a static message; successful checks need no reader state.
 toml_utf8_error :: (text: string) -> int, string {
     // Valid text, the usual case, is checked a word at a time; the loop below only locates a defect.
-    if Utf8.is_valid(text) return -1, "";
+    if Text.is_valid(text) return -1, "";
 
     i := 0;
     while i < text.count {
-        first := text[i];
-        if first < 128 {
+        if text[i] < 128 {
             i += 1;
             continue;
         }
 
-        count := 0;
-        scalar: u32;
-        minimum: u32;
+        _, size := Text.decode(text, i);
+        if size == 0 return toml_utf8_defect(text, i);
 
-        if first >= 0xc2 && first <= 0xdf {
-            count = 2;
-            scalar = first & 31;
-            minimum = 0x80;
-        } else if first >= 0xe0 && first <= 0xef {
-            count = 3;
-            scalar = first & 15;
-            minimum = 0x800;
-        } else if first >= 0xf0 && first <= 0xf4 {
-            count = 4;
-            scalar = first & 7;
-            minimum = 0x10000;
-        } else return i, "invalid UTF-8";
-
-        if count > text.count - i return i, "truncated UTF-8";
-
-        for j: 1..count - 1 {
-            byte := text[i + j];
-            if (byte & 0xc0) != 0x80 return i + j, "invalid UTF-8 continuation";
-            scalar = (scalar << 6) | (byte & 63);
-        }
-
-        if scalar < minimum || scalar > 0x10ffff || (scalar >= 0xd800 && scalar <= 0xdfff) return i, "invalid Unicode scalar";
-
-        i += count;
+        i += size;
     }
 
     return -1, "";
+}
+
+// The offending byte and why, for the sequence at `at` that strict decoding rejects.
+toml_utf8_defect :: (text: string, at: int) -> int, string {
+    first := text[at];
+    count := 0;
+
+    if first >= 0xc2 && first <= 0xdf count = 2;
+    else if first >= 0xe0 && first <= 0xef count = 3;
+    else if first >= 0xf0 && first <= 0xf4 count = 4;
+
+    if count == 0 return at, "invalid UTF-8";
+    if count > text.count - at return at, "truncated UTF-8";
+
+    for j: 1..count - 1 if (text[at + j] & 0xc0) != 0x80 return at + j, "invalid UTF-8 continuation";
+
+    return at, "invalid Unicode scalar";
 }
 
 toml_validate_utf8 :: (r: *Toml_Reader) -> bool {
     at, message := toml_utf8_error(r.text);
     if at < 0 return true;
     return toml_fail(r, .ENCODING, message, at);
-}
-
-toml_hex :: (c: u8) -> int {
-    if c >= 48 && c <= 57 return c - 48;
-    if c >= 65 && c <= 70 return c - 65 + 10;
-    if c >= 97 && c <= 102 return c - 97 + 10;
-    return -1;
 }
 
 toml_append_scalar :: (builder: *String_Builder, scalar: u32) {
@@ -305,7 +289,7 @@ toml_string_escape :: (r: *Toml_Reader, builder: *String_Builder, multiline: boo
         scalar: u32;
 
         for 1..digits {
-            digit := toml_hex(toml_peek(r));
+            digit := Text.hex_digit(toml_peek(r));
             if digit < 0 {
                 toml_fail(r, .SYNTAX, "expected hexadecimal escape digit");
                 return -1;
@@ -349,11 +333,11 @@ toml_digits :: (token: string, pos: *int, base: int) -> bool {
         c := token[pos.*];
         if c == 95 {
             if !previous_digit || pos.* + 1 >= token.count return false;
-            next := toml_hex(token[pos.* + 1]);
+            next := Text.hex_digit(token[pos.* + 1]);
             if next < 0 || next >= base return false;
             previous_digit = false;
         } else {
-            digit := toml_hex(c);
+            digit := Text.hex_digit(c);
             if digit < 0 || digit >= base break;
             previous_digit = true;
         }
@@ -458,7 +442,7 @@ toml_scalar :: (r: *Toml_Reader, token: string, start: int) -> *Toml_Value {
     for i: first_digit..token.count - 1 {
         if token[i] == 95 continue;
 
-        digit := cast(u64) toml_hex(token[i]);
+        digit := cast(u64) Text.hex_digit(token[i]);
         if magnitude > (limit - digit) / cast(u64) base {
             toml_fail(r, .RANGE, "integer out of signed 64-bit range", start);
             return null;

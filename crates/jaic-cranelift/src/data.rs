@@ -375,6 +375,9 @@ impl Symbols {
         let apple = target.is_apple();
         let lower = |sig: &jaic::ir::Sig| lower_sig(sig, arch, apple, call_conv, &layout);
         let err = |e: cranelift_module::ModuleError| e.to_string();
+        // The module keeps a copy of each declaration's signature that nothing reads: calls are
+        // lowered from `func_sigs` and `foreign_sigs`, so a declaration carries none.
+        let declared = ir::Signature::new(call_conv);
         let mut by_name: HashMap<String, FuncId> = HashMap::default();
         let mut funcs = Vec::with_capacity(program.funcs.len());
         let mut func_sigs = Vec::with_capacity(program.funcs.len());
@@ -405,7 +408,7 @@ impl Symbols {
                 id
             } else {
                 let id = module
-                    .declare_function(&name, linkage, &lowered.sig)
+                    .declare_function(&name, linkage, &declared)
                     .map_err(err)?;
 
                 by_name.insert(name, id);
@@ -486,12 +489,8 @@ impl Symbols {
             let id = if let Some(&id) = by_name.get(name) {
                 id
             } else {
-                let sig = match &lowered {
-                    Some(l) => l.sig.clone(),
-                    None => ir::Signature::new(call_conv),
-                };
                 let id = module
-                    .declare_function(name, Linkage::Import, &sig)
+                    .declare_function(name, Linkage::Import, &declared)
                     .map_err(err)?;
 
                 by_name.insert(name.to_string(), id);
@@ -621,16 +620,86 @@ impl Symbols {
         })
     }
 
+    /// Frees the signatures lowering read, once every function is compiled.
+    pub(crate) fn release_signatures(&mut self) {
+        self.func_sigs = Vec::new();
+        self.foreign_sigs = Vec::new();
+    }
+
     /// Whether function `id` is defined in this object.
     pub(crate) fn is_local(&self, id: FuncId) -> bool {
         self.coff || self.local_funcs[id.as_u32() as usize]
     }
 
-    /// Give every program global and source file name its contents.
+    /// What the pointer in a global at `reloc` is, or why this backend cannot write it. Both
+    /// [`Symbols::check_data`] and [`Symbols::define_data`] ask, so what the first accepts the
+    /// second writes.
+    fn reloc_target(
+        &self,
+        program: &Program,
+        g: &jaic::ir::Global,
+        reloc: &jaic::ir::Reloc,
+    ) -> R<RelocTo> {
+        let func = |id: FuncId| {
+            if reloc.addend != 0 {
+                return Err(unsupported(
+                    "an offset from a procedure's address in a global",
+                ));
+            }
+
+            Ok(RelocTo::Func(id))
+        };
+        let data = |id: DataId, base: i64| RelocTo::Data(id, reloc.addend + base);
+
+        match reloc.target {
+            RelocTarget::Global(id) => Ok(data(
+                self.globals[id.0 as usize],
+                i64::from(self.offsets[id.0 as usize].unwrap_or(0)),
+            )),
+            RelocTarget::Func(id) => match self.funcs[id.0 as usize] {
+                Some(f) => func(f),
+                None => Err(format!(
+                    "global '{}' refers to '{}', which was never lowered",
+                    g.name, program.func_names[id.0 as usize]
+                )
+                .into()),
+            },
+            RelocTarget::Foreign(id) => match &self.foreigns[id.0 as usize] {
+                ForeignSym::Func(f) => func(*f),
+                ForeignSym::Data(id) => Ok(data(*id, 0)),
+                ForeignSym::DllData(_) => Err(unsupported(format!(
+                    "the address of the DLL variable `{}` in a global",
+                    program.foreigns[id.0 as usize].symbol
+                ))),
+                ForeignSym::Llvm {
+                    name, ..
+                } => Err(unsupported(format!(
+                    "the address of the intrinsic `llvm.{name}`"
+                ))),
+                ForeignSym::Unreferenced => Err(unreferenced(program, id)),
+            },
+        }
+    }
+
+    /// Finds what [`Symbols::define_data`] would reject as unsupported, before any function is
+    /// compiled and before anything of the program is freed, so another backend can write it.
+    pub(crate) fn check_data(&self, program: &Program) -> R<()> {
+        for g in &program.globals {
+            for reloc in &g.relocs {
+                self.reloc_target(program, g, reloc)?;
+            }
+        }
+
+        Ok(())
+    }
+
+    /// Give every program global and source file name its contents. A global's bytes and
+    /// relocations are taken from the program as they are defined, so the object is the only
+    /// holder of them.
     pub(crate) fn define_data(
         &self,
         module: &mut ObjectModule,
-        program: &Program,
+        program: &mut Program,
         macho: bool,
     ) -> R<()> {
         if let Some(&shared) = self
@@ -655,78 +724,44 @@ impl Symbols {
                 .map_err(|e| format!("the constants: {e}"))?;
         }
 
-        for (i, g) in program.globals.iter().enumerate() {
+        for i in 0..program.globals.len() {
             if self.offsets[i].is_some() {
+                // Its bytes are in the shared object.
+                program.globals[i].init = Vec::new();
+
                 continue;
             }
 
             let mut d = DataDescription::new();
+            let g = &program.globals[i];
             let size = g.size.max(g.init.len() as u64).max(1) as usize;
 
             if g.relocs.is_empty() && g.init.iter().all(|&b| b == 0) {
                 d.define_zeroinit(size);
             } else {
-                let mut bytes = g.init.clone();
+                let mut bytes = std::mem::take(&mut program.globals[i].init);
 
                 bytes.resize(size, 0);
                 d.define(bytes.into_boxed_slice());
             }
 
+            let g = &program.globals[i];
+
             for reloc in &g.relocs {
                 let offset = u32::try_from(reloc.offset)
                     .map_err(|_| format!("global '{}' is too large", g.name))?;
-                let func = |d: &mut DataDescription, id: FuncId| {
-                    if reloc.addend != 0 {
-                        return Err(unsupported(
-                            "an offset from a procedure's address in a global",
-                        ));
+
+                match self.reloc_target(program, g, reloc)? {
+                    RelocTo::Func(id) => {
+                        let f = d.import_function(ModuleRelocTarget::user(0, id.as_u32()));
+
+                        d.write_function_addr(offset, f);
                     }
+                    RelocTo::Data(id, addend) => {
+                        let gv = d.import_global_value(ModuleRelocTarget::user(1, id.as_u32()));
 
-                    let f = d.import_function(ModuleRelocTarget::user(0, id.as_u32()));
-
-                    d.write_function_addr(offset, f);
-                    Ok(())
-                };
-                let data = |d: &mut DataDescription, id: DataId, base: i64| {
-                    let gv = d.import_global_value(ModuleRelocTarget::user(1, id.as_u32()));
-
-                    d.write_data_addr(offset, gv, reloc.addend + base);
-                };
-
-                match reloc.target {
-                    RelocTarget::Global(id) => data(
-                        &mut d,
-                        self.globals[id.0 as usize],
-                        i64::from(self.offsets[id.0 as usize].unwrap_or(0)),
-                    ),
-                    RelocTarget::Func(id) => match self.funcs[id.0 as usize] {
-                        Some(f) => func(&mut d, f)?,
-                        None => {
-                            return Err(format!(
-                                "global '{}' refers to '{}', which was never lowered",
-                                g.name, program.func_names[id.0 as usize]
-                            )
-                            .into());
-                        }
-                    },
-                    RelocTarget::Foreign(id) => match &self.foreigns[id.0 as usize] {
-                        ForeignSym::Func(f) => func(&mut d, *f)?,
-                        ForeignSym::Data(id) => data(&mut d, *id, 0),
-                        ForeignSym::DllData(_) => {
-                            return Err(unsupported(format!(
-                                "the address of the DLL variable `{}` in a global",
-                                program.foreigns[id.0 as usize].symbol
-                            )));
-                        }
-                        ForeignSym::Llvm {
-                            name, ..
-                        } => {
-                            return Err(unsupported(format!(
-                                "the address of the intrinsic `llvm.{name}`"
-                            )));
-                        }
-                        ForeignSym::Unreferenced => return Err(unreferenced(program, id)),
-                    },
+                        d.write_data_addr(offset, gv, addend);
+                    }
                 }
             }
 
@@ -746,6 +781,8 @@ impl Symbols {
             module
                 .define_data(self.globals[i], &d)
                 .map_err(|e| format!("global '{}': {e}", g.name))?;
+            program.globals[i].init = Vec::new();
+            program.globals[i].relocs = Vec::new();
         }
 
         for (file, id) in self.check_files.iter().enumerate() {
@@ -768,6 +805,13 @@ impl Symbols {
 
         Ok(())
     }
+}
+
+/// What a pointer in a global's bytes points at.
+enum RelocTo {
+    Func(FuncId),
+    /// A data object and the offset from it.
+    Data(DataId, i64),
 }
 
 /// The alignment of the object that holds the constants.

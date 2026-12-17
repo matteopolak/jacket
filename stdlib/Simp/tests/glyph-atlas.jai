@@ -3,6 +3,7 @@
 Basic :: #import "Basic";
 #import "freetype";
 S :: #import "Simp";
+#load "../../Extensions/test-support/counting-allocator.jai";
 
 Font_Page :: S.Font_Page;
 Font_Line :: S.Font_Line;
@@ -23,13 +24,14 @@ main :: () {
     assert(font != null);
     defer S.destroy(font);
     assert(FT_Set_Pixel_Sizes(font.face, 0, 24) == 0);
-    tracking: Atlas_Tracking_Allocator;
-    tracking.base = context.allocator;
-    context.allocator = .{ atlas_tracking_allocator, *tracking };
+    tally: Tally;
+    base := context.allocator;
+
+    context.allocator = .{ tally_proc, *tally };
 
     defer {
-        context.allocator = tracking.base;
-        assert(tracking.blocks == 0, "CPU atlas allocation leaked");
+        context.allocator = base;
+        assert(tally.outstanding == 0, "CPU atlas allocation leaked");
     }
 
     page := atlas_create_page(128, 128);
@@ -129,22 +131,6 @@ main :: () {
     }
 
     print("ok\n");
-}
-
-#scope_module
-Atlas_Tracking_Allocator :: struct {
-    base: Allocator;
-    blocks: int;
-}
-
-atlas_tracking_allocator :: (mode: Allocator_Mode, size: s64, old_size: s64, old_memory: *void, allocator_data: *void) -> *void {
-    state := cast(*Atlas_Tracking_Allocator) allocator_data;
-    result := state.base.proc(mode, size, old_size, old_memory, state.base.data);
-
-    if (mode == .ALLOCATE || mode == .RESIZE) && old_memory == null && result != null state.blocks += 1;
-    if mode == .FREE && old_memory != null state.blocks -= 1;
-
-    return result;
 }
 
 //= exit 0

@@ -8,10 +8,9 @@ from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 from repo_output import output_dir
-from toolkit.download import pinned
+from toolkit.test_data import archive as test_archive
+from toolkit.test_data import source
 
-URL = "https://files.pythonhosted.org/packages/5c/23/c7abc0ca0a1526a0774eca151daeb8de62ec457e77262b66b359c3c7679e/tzdata-2025.2-py2.py3-none-any.whl"
-SHA256 = "1a403fada01ff9221ca8044d701868fa132215d84beb92242d9acd2147f667a8"
 EPOCH = datetime(1970, 1, 1, tzinfo=timezone.utc)
 
 
@@ -33,9 +32,9 @@ def fetch():
     """Write deterministic vectors and the wheel's zoneinfo under the output directory."""
     root = output_dir("time-conformance")
     stamp = root / ".complete"
-    if stamp.exists() and stamp.read_text() == SHA256 + " vectors-v1\n":
+    if stamp.exists() and stamp.read_text() == source("tzdata").sha256 + " vectors-v1\n":
         return root
-    archive = pinned(URL, SHA256, "time/tzdata-2025.2.whl")
+    archive = test_archive("tzdata")
     root.mkdir(parents=True, exist_ok=True)
     records = []
     with zipfile.ZipFile(archive) as wheel:
@@ -92,7 +91,7 @@ def fetch():
             records.append(struct.pack(">H", len(encoded)) + encoded + struct.pack(">I", len(offsets)) + b"".join(offsets)
                            + struct.pack(">I", len(resolutions)) + b"".join(resolutions))
     (root / "vectors.bin").write_bytes(struct.pack(">I", len(records)) + b"".join(records))
-    stamp.write_text(SHA256 + " vectors-v1\n")
+    stamp.write_text(source("tzdata").sha256 + " vectors-v1\n")
     return root
 
 

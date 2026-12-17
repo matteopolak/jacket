@@ -1,6 +1,7 @@
 // test: skip_on(.WASM, reason = "needs the Thread module, which has no wasm target (no OS threads)")
 #import "Basic";
 BG :: #import "Bindings_Generator";
+#load "../../Extensions/test-support/counting-allocator.jai";
 
 check_operators :: () {
     inputs := string.["<=>", "->*", "->", "++", "--", "==", "!=", ">=", "<=", "<<", ">>", "&&", "||", "+", "-", "*", "/", "%", "^", "&", "|", "~", "<", ">", "[]", "!", "=", ",", "()", "\"\""];
@@ -247,21 +248,11 @@ check_enum_compute :: () {
 }
 
 // The names these procedures return are never the caller's to free: nothing they return is a live heap allocation.
-live_allocations := 0;
-base_allocator: Allocator;
-
-counting_allocator :: (mode: Allocator_Mode, size: s64, old_size: s64, old_memory: *void, allocator_data: *void) -> *void {
-    if mode == .ALLOCATE live_allocations += 1;
-    if mode == .FREE live_allocations -= 1;
-
-    return base_allocator.proc(mode, size, old_size, old_memory, base_allocator.data);
-}
-
 check_result_ownership :: () {
-    base_allocator = context.allocator;
+    tally: Tally;
 
     {
-        push_allocator(counting_allocator, null);
+        push_allocator(tally_proc, *tally);
         reserved := BG.avoid_reserved_names("cast");
         spelled := BG.replace_operator_name("operator ++");
         kept := BG.replace_operator_name("operator +", true);
@@ -270,7 +261,7 @@ check_result_ownership :: () {
         assert(reserved == "_cast" && spelled == "operator_plus_plus" && kept == "operator+" && plain == "ordinary");
     }
 
-    assert(live_allocations == 0, "% allocations are left for the caller to free", live_allocations);
+    assert(tally.outstanding == 0, "% allocations are left for the caller to free", tally.outstanding);
 }
 
 main :: () {

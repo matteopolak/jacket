@@ -1,6 +1,6 @@
 """The JPEG gate's inventory: pinned source files and the cases derived from them.
 
-`manifest.json` pins each source set by repository, revision and the SHA-256 of every file. A case is
+`manifest.json` names each source set's entry in `tools/test-data.toml` and holds the SHA-256 of every file. A case is
 every `.jpg`/`.jpeg` among those files; its class comes from its folder and its expectation from its
 class, unless the manifest lists an exception. Only facts that cannot be read from the files (reference
 baselines, reviewed expectations, unsupported processes) are stored per case.
@@ -10,6 +10,8 @@ baselines, reviewed expectations, unsupported processes) are stored per case.
 """
 
 import urllib.parse
+
+from toolkit.test_data import raw_url
 
 CASE_SUFFIXES = (".jpg", ".jpeg")
 CASE_FOLDERS = ("invalid", "valid", "crash-repro", "non-conformant")
@@ -28,9 +30,8 @@ def sources(manifest):
     """Every pinned file as {local path: {"url", "sha256"}}; the local path is `<set>/<repository path>`."""
     found = {}
     for source_set in manifest["sets"]:
-        base = source_set["repository"].replace("https://github.com/", "")
         for path, digest in source_set["files"].items():
-            url = f"https://raw.githubusercontent.com/{base}/{source_set['revision']}/{path}"
+            url = raw_url(source_set["source"], path)
             found[f"{source_set['name']}/{path}"] = {
                 "url": urllib.parse.quote(url, safe=":/%"),
                 "sha256": digest,

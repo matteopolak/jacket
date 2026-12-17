@@ -227,9 +227,6 @@ Extensions/Android_App macos-x64: Extensions/Android_App/module.jai: #assert fai
 Extensions/Android_App wasm: Extensions/Android_App/module.jai: #assert failed: Extensions/Android_App builds only for Android
 Extensions/Android_App windows-arm64: Extensions/Android_App/module.jai: #assert failed: Extensions/Android_App builds only for Android
 Extensions/Android_App windows-x64: Extensions/Android_App/module.jai: #assert failed: Extensions/Android_App builds only for Android
-Extensions/Audio_Device android-arm64: Extensions/Audio_Device/module.jai: #assert failed: Extensions/Audio_Device builds for macOS, Linux and Windows, where Extensions/SDL3 runs
-Extensions/Audio_Device android-x64: Extensions/Audio_Device/module.jai: #assert failed: Extensions/Audio_Device builds for macOS, Linux and Windows, where Extensions/SDL3 runs
-Extensions/Audio_Device wasm: Extensions/Audio_Device/module.jai: #assert failed: Extensions/Audio_Device builds for macOS, Linux and Windows, where Extensions/SDL3 runs
 Extensions/Desktop android-arm64: Extensions/Desktop/module.jai: #assert failed: Extensions/Desktop drives native windows on macOS, Windows and Linux
 Extensions/Desktop android-x64: Extensions/Desktop/module.jai: #assert failed: Extensions/Desktop drives native windows on macOS, Windows and Linux
 Extensions/Desktop wasm: Extensions/Desktop/module.jai: #assert failed: Extensions/Desktop drives native windows on macOS, Windows and Linux
@@ -241,11 +238,6 @@ Extensions/Io_Uring macos-x64: Extensions/Io_Uring/module.jai: #assert failed: E
 Extensions/Io_Uring wasm: Extensions/Io_Uring/module.jai: #assert failed: Extensions/Io_Uring is Linux only: io_uring is a Linux kernel interface
 Extensions/Io_Uring windows-arm64: Extensions/Io_Uring/module.jai: #assert failed: Extensions/Io_Uring is Linux only: io_uring is a Linux kernel interface
 Extensions/Io_Uring windows-x64: Extensions/Io_Uring/module.jai: #assert failed: Extensions/Io_Uring is Linux only: io_uring is a Linux kernel interface
-Extensions/Mimalloc android-arm64: Extensions/Mimalloc/module.jai: #assert failed: Extensions/Mimalloc supports macOS and Linux only; use Extensions/Tlsf or the default allocator elsewhere
-Extensions/Mimalloc android-x64: Extensions/Mimalloc/module.jai: #assert failed: Extensions/Mimalloc supports macOS and Linux only; use Extensions/Tlsf or the default allocator elsewhere
-Extensions/Mimalloc wasm: Extensions/Mimalloc/module.jai: #assert failed: Extensions/Mimalloc supports macOS and Linux only; use Extensions/Tlsf or the default allocator elsewhere
-Extensions/Mimalloc windows-arm64: Extensions/Mimalloc/module.jai: #assert failed: Extensions/Mimalloc supports macOS and Linux only; use Extensions/Tlsf or the default allocator elsewhere
-Extensions/Mimalloc windows-x64: Extensions/Mimalloc/module.jai: #assert failed: Extensions/Mimalloc supports macOS and Linux only; use Extensions/Tlsf or the default allocator elsewhere
 Extensions/Postgres wasm: Extensions/Postgres/module.jai: #assert failed: Extensions/Postgres runs on fibers over Io, and WebAssembly has neither
 Extensions/Raylib android-arm64: Extensions/Raylib/module.jai: #assert failed: Extensions/Raylib supports macOS, Linux and Windows x64/arm64
 Extensions/Raylib android-x64: Extensions/Raylib/module.jai: #assert failed: Extensions/Raylib supports macOS, Linux and Windows x64/arm64

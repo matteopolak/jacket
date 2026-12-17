@@ -1,8 +1,10 @@
-// JSONTestSuite (nst/JSONTestSuite, MIT; fixtures/JSONTestSuite/LICENSE and SOURCE.txt): every `y_` case must be
+// test: skip_on(.WASM, reason = "reads the fetched JSONTestSuite cases from files")
+// JSONTestSuite (nst/JSONTestSuite, MIT; fetched by tools/json_conformance/fetch.py, see suite_cases.inc): every `y_` case must be
 // accepted, every `n_` case rejected, and the `i_` cases (the standard leaves them open) must
 // not crash. The choices made for the `i_` cases are listed in docs/extensions/json.md and pinned
 // here, so a change in behavior is noticed.
 //
+//     PYTHONPATH=tools python3 tools/json_conformance/fetch.py
 //     jaic stdlib/Extensions/Json/tests/suite.jai -interp
 
 #import "Basic";
@@ -10,7 +12,7 @@
 #import "Extensions/Json";
 #load "scan.inc";
 
-#load "fixtures/suite_cases.jai";
+#load "suite_cases.inc";
 
 failures := 0;
 
@@ -26,7 +28,9 @@ run_suite :: () {
     accepted_i := 0;
     rejected_i := 0;
 
-    for SUITE_CASES {
+    cases := load_suite_cases("json-conformance/cases.txt");
+
+    for cases {
         value, error := scanned(Json_Value, it.text);
         accepted := error.kind == .NONE;
 

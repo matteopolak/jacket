@@ -15,8 +15,8 @@ on:
       - tools/stdlib/h2spec/**
       - tools/toolkit/sandboxed.py
       - tools/native/http_native.py
-      - tools/corpus/gen_http_corpus.py
-      - tools/corpus/http_deviations.json
+      - tools/http_conformance/fetch.py
+      - tools/http_conformance/deviations.json
       - .github/workflows/http-conformance.yml
   pull_request:
     paths:
@@ -27,8 +27,8 @@ on:
       - tools/stdlib/h2spec/**
       - tools/toolkit/sandboxed.py
       - tools/native/http_native.py
-      - tools/corpus/gen_http_corpus.py
-      - tools/corpus/http_deviations.json
+      - tools/http_conformance/fetch.py
+      - tools/http_conformance/deviations.json
       - .github/workflows/http-conformance.yml
   workflow_dispatch:
 permissions:

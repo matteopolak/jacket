@@ -101,3 +101,171 @@ pub fn units<R: Send>(
         })
         .collect()
 }
+
+/// Run `task(0)` to `task(count - 1)` on the pool and hand each result to `consume` on the
+/// calling thread, in order, as soon as it and every result before it is ready. Unlike
+/// [`units`], which keeps every result until the last task is done, only the results that
+/// finished ahead of their turn wait.
+///
+/// `consume` stops at its first error, which is returned once the running tasks have finished.
+/// Called from a pool thread, which may not wait for the others, it consumes after they are all
+/// done. A task that panics panics here too, once the results before it are consumed.
+///
+/// ```
+/// let mut sum = 0;
+/// let mut seen = Vec::new();
+///
+/// jaic::pool::units_in_order(
+///     4,
+///     |i| i * 10,
+///     |n| {
+///         seen.push(n);
+///         sum += n;
+///         Ok::<(), ()>(())
+///     },
+/// )
+/// .unwrap();
+/// assert_eq!(seen, [0, 10, 20, 30]);
+/// assert_eq!(sum, 60);
+/// ```
+///
+/// # Errors
+/// What `consume` returned first.
+pub fn units_in_order<R: Send, E>(
+    count: usize,
+    task: impl Fn(usize) -> R + Sync,
+    mut consume: impl FnMut(R) -> Result<(), E>,
+) -> Result<(), E> {
+    use std::sync::{Condvar, Mutex, PoisonError};
+
+    type Slot<R> = Option<std::thread::Result<R>>;
+
+    let ready: (Mutex<Vec<Slot<R>>>, Condvar) = (
+        Mutex::new((0..count).map(|_| None).collect()),
+        Condvar::new(),
+    );
+    let pool = get();
+    let mut next = 0;
+    let mut outcome = Ok(());
+    let mut panicked = None;
+    let take = |index: usize, wait: bool| -> Option<std::thread::Result<R>> {
+        let mut slots = ready.0.lock().unwrap_or_else(PoisonError::into_inner);
+
+        while wait && slots[index].is_none() {
+            slots = ready.1.wait(slots).unwrap_or_else(PoisonError::into_inner);
+        }
+
+        slots[index].take()
+    };
+    // Settles one result: consumes it, or keeps its panic.
+    let mut settle = |result: std::thread::Result<R>| match result {
+        Ok(value) => consume(value).map_err(Some),
+        Err(payload) => {
+            panicked = Some(payload);
+            Err(None)
+        }
+    };
+    let blocking = pool.current_thread_index().is_none();
+
+    pool.in_place_scope(|scope| {
+        for index in 0..count {
+            let (task, ready) = (&task, &ready);
+
+            scope.spawn(move |_| {
+                let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| task(index)));
+
+                ready.0.lock().unwrap_or_else(PoisonError::into_inner)[index] = Some(result);
+                ready.1.notify_all();
+            });
+        }
+
+        while blocking && next < count && outcome.is_ok() {
+            if let Some(result) = take(next, true)
+                && let Err(error) = settle(result)
+            {
+                outcome = Err(error);
+            }
+
+            next += 1;
+        }
+    });
+
+    while next < count && outcome.is_ok() {
+        if let Some(result) = take(next, false)
+            && let Err(error) = settle(result)
+        {
+            outcome = Err(error);
+        }
+
+        next += 1;
+    }
+
+    if let Some(payload) = panicked {
+        std::panic::resume_unwind(payload);
+    }
+
+    match outcome {
+        Err(Some(error)) => Err(error),
+        _ => Ok(()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn results_are_consumed_in_order_whatever_order_they_finish() {
+        let mut seen = Vec::new();
+
+        units_in_order(
+            64,
+            |i| {
+                // Early tasks take longest.
+                std::thread::sleep(std::time::Duration::from_micros((64 - i as u64) * 20));
+                i
+            },
+            |i| {
+                seen.push(i);
+                Ok::<(), ()>(())
+            },
+        )
+        .unwrap();
+
+        assert_eq!(seen, (0..64).collect::<Vec<_>>());
+    }
+
+    #[test]
+    fn the_first_error_stops_the_consuming_and_comes_back() {
+        let mut seen = Vec::new();
+        let result = units_in_order(
+            10,
+            |i| i,
+            |i| {
+                seen.push(i);
+
+                if i == 3 {
+                    Err(i)
+                } else {
+                    Ok(())
+                }
+            },
+        );
+
+        assert_eq!(result, Err(3));
+        assert_eq!(seen, [0, 1, 2, 3]);
+    }
+
+    #[test]
+    #[should_panic(expected = "task five")]
+    fn a_panicking_task_panics_the_caller_without_a_hang() {
+        let _ = units_in_order(
+            8,
+            |i| {
+                assert!(i != 5, "task five");
+                i
+            },
+            |_| Ok::<(), ()>(()),
+        );
+    }
+}

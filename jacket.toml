@@ -130,7 +130,6 @@ portable = ["stdlib/**"]
 "stdlib/Linux/**" = ["linux"]
 "stdlib/X11/**" = ["linux"]
 "stdlib/Extensions/Io_Uring/**" = ["linux"]
-"stdlib/Extensions/Mimalloc/**" = ["linux", "macos"]
 # macOS.
 "stdlib/macOS/**" = ["macos"]
 "stdlib/Metal/**" = ["macos"]
@@ -311,8 +310,7 @@ name = "Memory and allocators"
 modules = [
     "stdlib/Memory", "stdlib/Default_Allocator", "stdlib/Flat_Pool", "stdlib/Pool",
     "stdlib/Overwriting_Allocator", "stdlib/Unmapping_Allocator", "stdlib/rpmalloc",
-    "stdlib/Extensions/Frame_Arena", "stdlib/Extensions/Stack_Allocator", "stdlib/Extensions/Tlsf",
-    "stdlib/Extensions/Mimalloc",
+    "stdlib/Extensions/Allocators",
 ]
 
 [[doc.group]]
@@ -340,7 +338,7 @@ modules = [
     "stdlib/File", "stdlib/File_Utilities", "stdlib/File_Watcher", "stdlib/Process",
     "stdlib/System", "stdlib/Clipboard", "stdlib/Command_Line", "stdlib/Simple_Package",
     "stdlib/Extensions/Args", "stdlib/Extensions/System", "stdlib/Extensions/Assets", "stdlib/Extensions/Pty",
-    "stdlib/Extensions/Simple_Package", "stdlib/Extensions/File",
+    "stdlib/Extensions/File",
 ]
 
 [[doc.group]]
@@ -372,7 +370,7 @@ modules = [
 name = "Audio and video"
 modules = [
     "stdlib/Adpcm", "stdlib/Sound_Player", "stdlib/Wav_File", "stdlib/stb_vorbis",
-    "stdlib/Extensions/Audio_Stream", "stdlib/Extensions/Audio_Output", "stdlib/Extensions/Audio_Device",
+    "stdlib/Extensions/Audio",
 ]
 
 [[doc.group]]

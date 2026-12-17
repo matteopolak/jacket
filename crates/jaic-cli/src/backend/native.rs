@@ -30,7 +30,7 @@ mod generate {
     /// everywhere.
     pub(super) fn with(
         backend: Option<CodegenBackend>,
-        program: &Program,
+        program: &mut Program,
         options: &Options,
         path: &Path,
         whole: bool,
@@ -71,7 +71,7 @@ mod generate {
 
     /// Cranelift's objects, or (inner `Err`) why it cannot write this build.
     fn cranelift(
-        program: &Program,
+        program: &mut Program,
         options: &Options,
         path: &Path,
     ) -> Result<Result<Vec<PathBuf>, String>, String> {
@@ -574,7 +574,7 @@ impl OutputBackend for NativeBackend {
 
     fn write_output(
         &mut self,
-        program: &jaic::ir::Program,
+        program: &mut jaic::ir::Program,
         settings: &BuildSettings,
         output: &Path,
     ) -> Result<(), String> {
@@ -710,7 +710,7 @@ impl OutputBackend for NativeBackend {
 
     fn write_objects(
         &mut self,
-        program: &jaic::ir::Program,
+        program: &mut jaic::ir::Program,
         settings: &BuildSettings,
         output: &Path,
     ) -> Result<jaic::build::LinkObjects, String> {

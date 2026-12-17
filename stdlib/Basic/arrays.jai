@@ -332,8 +332,7 @@ array_ordered_remove_by_value :: inline (array_pointer: *[] $T, item: T) -> bool
 // Removes every element equal to `item`, each by moving the last element into its place; returns how many were removed.
 //
 // With `$stop_after_first` set it removes at most one. Equality is `==`. The order of
-// the survivors is not kept. Each removal searches from the start again, so removing many matches from a long
-// array is quadratic.
+// the survivors is not kept. The array is read once, so removing many matches from a long array takes linear time.
 //
 // ```jai
 // values: [..] int;
@@ -350,10 +349,15 @@ array_ordered_remove_by_value :: inline (array_pointer: *[] $T, item: T) -> bool
 // Sources: [@mimhufford/adventofcode, 2018/07.jai:17], [@breush/lava-jai, modules/Sill/entity.jai:64], [@chowdhury-dsp/wdf_compiler, compiler/modules/netlist_converter.jai:378]
 array_unordered_remove_by_value :: inline (array: *[] $T, item: T, $stop_after_first := false) -> s64 {
     removed: s64;
+    index: s64;
 
-    while true {
-        found, index := array_find(array.*, item);
-        if !found break;
+    // One pass: the last element moves into each hole and is looked at in turn, so the survivors end up where removing the
+    // first match again and again would leave them.
+    while index < array.count {
+        if array.*[index] != item {
+            index += 1;
+            continue;
+        }
 
         array_unordered_remove_by_index(array, index);
         removed += 1;

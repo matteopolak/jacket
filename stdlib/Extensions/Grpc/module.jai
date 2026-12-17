@@ -50,6 +50,7 @@
 #scope_module
 #import "Basic";
 #import "String";
+Text :: #import "Extensions/Text";
 Base64 :: #import "Base64";
 Http :: #import "Extensions/Http";
 Deflate :: #import "Extensions/Deflate";

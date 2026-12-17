@@ -43,8 +43,8 @@ percent_decode :: (text: string, plus_is_space := false) -> string {
     while i < text.count {
         c := text[i];
 
-        if c == #char "%" && i + 2 < text.count && hex_digit(text[i + 1]) >= 0 && hex_digit(text[i + 2]) >= 0 {
-            out[count] = cast(u8) (hex_digit(text[i + 1]) * 16 + hex_digit(text[i + 2]));
+        if c == #char "%" && i + 2 < text.count && Text.hex_digit(text[i + 1]) >= 0 && Text.hex_digit(text[i + 2]) >= 0 {
+            out[count] = cast(u8) (Text.hex_digit(text[i + 1]) * 16 + Text.hex_digit(text[i + 2]));
             count += 1;
             i += 3;
         } else if plus_is_space && c == #char "+" {
@@ -311,11 +311,3 @@ default_port :: (url: Url) -> u16 {
 }
 
 #scope_module
-
-hex_digit :: (c: u8) -> int {
-    if c >= #char "0" && c <= #char "9" return c - #char "0";
-    if c >= #char "a" && c <= #char "f" return c - #char "a" + 10;
-    if c >= #char "A" && c <= #char "F" return c - #char "A" + 10;
-
-    return -1;
-}

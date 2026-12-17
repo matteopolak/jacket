@@ -1,0 +1,305 @@
+# The published test data the tests fetch on demand (tools/toolkit/test_data.py; format in docs/maintainers/tools/test-data.md).
+# One entry per source. A `repo` entry is pinned by `commit`; a `url` entry by `sha256`.
+
+[json-test-suite]
+repo = "nst/JSONTestSuite"
+commit = "1ef36fa01286573e846ac449e8683f8833c5b26a"
+path = "test_parsing"
+license = "MIT"
+
+[llhttp]
+repo = "nodejs/llhttp"
+commit = "69936dbc22922e596a05dfa912fc11d9a7af2136"
+path = "test"
+license = "MIT"
+
+[json-schema-test-suite]
+repo = "json-schema-org/JSON-Schema-Test-Suite"
+commit = "b529d5fbf5e200f4723c3a7f895ca1e8aeb07572"
+path = "tests"
+license = "MIT"
+
+[csv-spectrum]
+repo = "max-mapper/csv-spectrum"
+commit = "d30e80f8b99d2eecb3778f1d7b9ed1cb425502ec"
+license = "BSD-2-Clause"
+
+# Go's archive/zip, archive/tar and compress testdata of one release. A toolchain release is not tracked.
+[go]
+repo = "golang/go"
+commit = "6885bad7dd86880be6929c02085e5c7a67ff2887"
+tag = "go1.23.0"
+follow = false
+license = "BSD-3-Clause"
+
+[zlib]
+repo = "madler/zlib"
+commit = "51b7f2abdade71cd9bb0e7a373ef2610ec6f9daf"
+tag = "v1.3.1"
+license = "Zlib"
+
+[xxhash]
+repo = "Cyan4973/xxHash"
+commit = "e626a72bc2321cd320e953a0ccf1584cad60f363"
+tag = "v0.8.3"
+license = "BSD-2-Clause"
+
+[parse-number-fxx-test-data]
+repo = "nigeltao/parse-number-fxx-test-data"
+commit = "55d79b184b7d8fac2e143e89dc19b766ec4e54b8"
+license = "Apache-2.0"
+files = [
+    "exhaustive-float16.txt", "freetype-2-7.txt", "google-wuffs.txt", "ibm-fpgen.txt",
+    "lemire-fast-double-parser.txt", "lemire-fast-float.txt", "more-test-cases.txt", "tencent-rapidjson.txt",
+]
+large_files = [
+    "google-double-conversion.txt", "remyoudompheng-fptest-0.txt", "remyoudompheng-fptest-1.txt",
+    "remyoudompheng-fptest-2.txt", "remyoudompheng-fptest-3.txt", "ulfjack-ryu.txt",
+]
+
+[gltf-validator]
+repo = "KhronosGroup/glTF-Validator"
+commit = "602c54043ba66856b2e68c40fdf2bced975cdb8a"
+license = "Apache-2.0"
+
+# The sample models are a 1.1 GB download; each asset has its own licence.
+[gltf-sample-assets]
+repo = "KhronosGroup/glTF-Sample-Assets"
+commit = "8f492390ddc7a2ae221a1369ef560589cf8c70fb"
+license = "per asset"
+
+[utf8-stress-test]
+url = "https://www.cl.cam.ac.uk/~mgk25/ucs/examples/UTF-8-test.txt"
+sha256 = "b51cfe9a8d2689c90b10a13a3624092d546e0837c6ff835b6e5d713c5749c8c6"
+license = "CC-BY-4.0"
+
+[rfc9562]
+url = "https://www.rfc-editor.org/rfc/rfc9562.txt"
+sha256 = "041870106b8701d9fa9261dcbc1679a6b7ab18cb179b37b69d7232431eac8042"
+license = "IETF Trust"
+
+[rfc3339]
+url = "https://www.rfc-editor.org/rfc/rfc3339.txt"
+sha256 = "9ab2b8864a85dca73a88f49b0927bc7bc85f596926e4fd1890905777924e700a"
+license = "IETF Trust"
+
+[tzdata]
+url = "https://files.pythonhosted.org/packages/5c/23/c7abc0ca0a1526a0774eca151daeb8de62ec457e77262b66b359c3c7679e/tzdata-2025.2-py2.py3-none-any.whl"
+sha256 = "1a403fada01ff9221ca8044d701868fa132215d84beb92242d9acd2147f667a8"
+license = "Apache-2.0"
+
+[nist-sha-test-vectors]
+url = "https://csrc.nist.gov/CSRC/media/Projects/Cryptographic-Algorithm-Validation-Program/documents/shs/shabytetestvectors.zip"
+sha256 = "929ef80b7b3418aca026643f6f248815913b60e01741a44bba9e118067f4c9b8"
+license = "US government work"
+
+[reveng-crc-catalogue]
+url = "https://reveng.sourceforge.io/crc-catalogue/all.htm"
+sha256 = "18b47f524998ae38890ed5f83d2feb17fa97a0130aff1df2b1af7e29ed269e5d"
+license = "none stated; parameters and check values only"
+
+# PostgreSQL's source tarballs, for its regression, TAP and psql suites. Each major follows its own minor releases.
+[postgresql-15]
+url = "https://ftp.postgresql.org/pub/source/v15.19/postgresql-15.19.tar.bz2"
+sha256 = "e1a64a87a46b825b88c082e4518161a47aab53c45694964f8ba1df28f7859f89"
+version = "15.19"
+feed = "github-tags:postgres/postgres"
+tag_pattern = "REL_(15)_(\\d+)"
+license = "PostgreSQL"
+
+[postgresql-16]
+url = "https://ftp.postgresql.org/pub/source/v16.15/postgresql-16.15.tar.bz2"
+sha256 = "c1575341fa7bd40f5274ea465b34390f4dc64cdd0770af327005caaeb9f6b7ed"
+version = "16.15"
+feed = "github-tags:postgres/postgres"
+tag_pattern = "REL_(16)_(\\d+)"
+license = "PostgreSQL"
+
+[postgresql-17]
+url = "https://ftp.postgresql.org/pub/source/v17.11/postgresql-17.11.tar.bz2"
+sha256 = "dd27f2b3c59e73ed14aa3324901242bf69a032a6347805f274e6260322d42979"
+version = "17.11"
+feed = "github-tags:postgres/postgres"
+tag_pattern = "REL_(17)_(\\d+)"
+license = "PostgreSQL"
+
+[postgresql-18]
+url = "https://ftp.postgresql.org/pub/source/v18.6/postgresql-18.6.tar.bz2"
+sha256 = "555610c24d53e4316da5b7d3fc25c279d96856d5e0e23ee308c328c5fa881d9f"
+version = "18.6"
+feed = "github-tags:postgres/postgres"
+tag_pattern = "REL_(18)_(\\d+)"
+license = "PostgreSQL"
+
+# The next major's pre-release, for the workflow's allowed-to-fail beta job.
+[postgresql-19]
+url = "https://ftp.postgresql.org/pub/source/v19rc1/postgresql-19rc1.tar.bz2"
+sha256 = "af105fc8e960fc836a09fc2cd7f582b49fd17675d9d36631abe3a565bfd7d701"
+version = "19rc1"
+follow = false
+license = "PostgreSQL"
+
+[perl-ipc-run]
+url = "https://cpan.metacpan.org/authors/id/T/TO/TODDR/IPC-Run-20231003.0.tar.gz"
+sha256 = "eb25bbdf5913d291797ef1bfe998f15130b455d3ed02aacde6856f0b25e4fe57"
+version = "20231003.0"
+license = "Artistic-1.0-Perl OR GPL-1.0-or-later"
+
+[websockets]
+url = "https://files.pythonhosted.org/packages/fa/a8/5b41e0da817d64113292ab1f8247140aac61cbf6cfd085d6a0fa77f4984f/websockets-15.0.1-py3-none-any.whl"
+sha256 = "f7a866fbc1e97b5c617ee4116daaa09b722101d4a3c170c787450ba409f9736f"
+version = "15.0.1"
+feed = "pypi:websockets"
+license = "BSD-3-Clause"
+
+[h2spec]
+url = "https://github.com/summerwind/h2spec/releases/download/v2.6.0/h2spec_linux_amd64.tar.gz"
+sha256 = "157ee0de702e01ad40e752dbf074b366027e550c8e7504f9450da2809e279318"
+version = "2.6.0"
+feed = "github-release:summerwind/h2spec"
+tag_prefix = "v"
+license = "MIT"
+
+# The cases of Extensions/Vt/tests/conformance.jai were ported from this commit by hand.
+[vte]
+repo = "alacritty/vte"
+commit = "89c9c22f5b8fcc3feba0a9d9f50a020801e74acc"
+follow = false
+license = "MIT"
+
+[unicode-ucd]
+url = "https://www.unicode.org/Public/17.0.0/ucd/UCD.zip"
+sha256 = "2066d1909b2ea93916ce092da1c0ee4808ea3ef8407c94b4f14f5b7eb263d28e"
+version = "17.0.0"
+license = "Unicode-3.0"
+
+[simdjson]
+repo = "simdjson/simdjson"
+commit = "f46c7b0dfd6dc76c6acbd40d6523c93d72808757"
+license = "Apache-2.0"
+
+[nativejson-benchmark]
+repo = "miloyip/nativejson-benchmark"
+commit = "478d5727c2a4048e835a29c65adecc7d795360d5"
+license = "MIT"
+
+# The image corpora. Their manifests hold the digest of every file, so the sources are reviewed by hand, not followed.
+[image-pngsuite]
+repo = "lunapaint/pngsuite"
+commit = "8cd768dd0d0063195174d0d01cacbd5a7d1e5605"
+follow = false
+original_url = "http://www.schaik.com/pngsuite/PngSuite-2017jul19.tgz"
+original_sha256 = "0294b244c95a8342c01b00010cf34abdcabc7c6a34fd0fe1bd963917537bfdc8"
+license = "PngSuite"
+
+[image-codec-corpus]
+repo = "imazen/codec-corpus"
+commit = "ac980c295cb62c925d03d47990925d49c36eef18"
+follow = false
+license = "per file; see jpeg-conformance/SOURCES.md"
+
+[image-pillow]
+repo = "python-pillow/Pillow"
+commit = "86b3eab2840ccba1c74b804bdcc5c09cfbd8b48d"
+follow = false
+license = "MIT-CMU"
+
+[image-qoi]
+repo = "phoboslab/qoi"
+commit = "ffb2d2cb74a1de60819b21b939f7209aa53e91c1"
+follow = false
+license = "MIT"
+
+[image-bmpsuite]
+url = "https://entropymine.com/jason/bmpsuite/releases/bmpsuite-2.8.zip"
+sha256 = "f1b1f18c4f310b76bf317378e64f25b84f875a3d0976fab33ff10befdb35d13f"
+license = "public domain"
+
+# Built to make the reference decoder; the manifest's expected outputs come from this release.
+[libjpeg-turbo]
+repo = "libjpeg-turbo/libjpeg-turbo"
+commit = "c85e6b905bf237038faa936dab160ebfc5da0344"
+tag = "3.2.0"
+follow = false
+license = "BSD-3-Clause AND IJG AND Zlib"
+
+# The real-world .proto sources of tools/protobuf_schemas; `schemas.json` says which files each set takes and the digest
+# of the result, so they move by hand with it.
+
+[protobuf-onnx]
+repo = "onnx/onnx"
+commit = "0a253103157926201618657bdc40d8c3c7fc756a"
+follow = false
+license = "per project"
+
+[protobuf-otel]
+repo = "open-telemetry/opentelemetry-proto"
+commit = "169f2f2c7c1550c364d5eecb05d1b6163a011b06"
+follow = false
+license = "per project"
+
+[protobuf-googleapis]
+repo = "googleapis/googleapis"
+commit = "4a5e0c5f4116f213ba5495c72c72fb2f1e6ad984"
+follow = false
+license = "per project"
+
+[protobuf-envoy]
+repo = "envoyproxy/envoy"
+commit = "4c43cfc09b14ca6c7ae2a27d852fe87674420712"
+follow = false
+license = "per project"
+
+[protobuf-pgv]
+repo = "envoyproxy/protoc-gen-validate"
+commit = "414042a5ff2e98dc47f8161937316a25b1da5bba"
+follow = false
+license = "per project"
+
+[protobuf-xds]
+repo = "cncf/xds"
+commit = "dba9d589def2cd10099a3a64887d859188c2f57a"
+follow = false
+license = "per project"
+
+[protobuf-k8s-api]
+repo = "kubernetes/api"
+commit = "f4451c0ccd1bde156948d5dbd11190b530b73f33"
+follow = false
+license = "per project"
+
+[protobuf-k8s-apimachinery]
+repo = "kubernetes/apimachinery"
+commit = "b26d01364f13520dfdecb540fc63253be5b76662"
+follow = false
+license = "per project"
+
+[protobuf-prometheus-client-model]
+repo = "prometheus/client_model"
+commit = "7c1a1b81eba301a47b3a7586810af31171f71a9b"
+follow = false
+license = "per project"
+
+[protobuf-cel-spec]
+repo = "google/cel-spec"
+commit = "21ec6f4e52e8d694687ff9ed7408d3eccbb955d7"
+follow = false
+license = "per project"
+
+[protobuf-protobuf]
+repo = "protocolbuffers/protobuf"
+commit = "bbe8d1453a434300f1ffed0e314ab4ed8a6bdd5b"
+follow = false
+license = "per project"
+
+[protobuf-tensorflow]
+repo = "tensorflow/tensorflow"
+commit = "8fcfe8f863ef2669d401327ba0568cdc70833355"
+follow = false
+license = "per project"
+
+[image-libjpeg-turbo-testimages]
+repo = "libjpeg-turbo/libjpeg-turbo"
+commit = "0103036f949f30c4f794e2032a03eb183b007092"
+follow = false
+license = "BSD-3-Clause AND IJG"

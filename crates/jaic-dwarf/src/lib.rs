@@ -35,6 +35,9 @@ pub struct FuncDebug {
     /// Index into `Program::funcs`.
     pub index: usize,
     pub name: String,
+    /// The line of the function's first statement ([`first_line`]), read when the function is
+    /// compiled so that its body need not stay for the debug information.
+    pub first_line: Option<u32>,
     pub locs: Vec<SrcLoc>,
     /// Code ranges `[start, end)` and the `locs` entry each is at, in address order.
     pub ranges: Vec<(u32, u32, u32)>,
@@ -321,7 +324,7 @@ impl<'p, S> Writer<'p, S> {
             addend: i64::from(offset),
         };
         let file = self.file(func.source_file);
-        let first = first_line(func);
+        let first = f.first_line;
         let line = debug.map_or_else(|| first.unwrap_or(0), |d| d.line);
         let name = debug
             .map(|d| d.name.as_str())
@@ -898,9 +901,22 @@ impl<S> Encoded<S> {
     /// begins.
     fn concat(parts: Vec<Encoded<S>>) -> Encoded<S> {
         let mut all = Encoded {
-            symbols: Vec::new(),
+            symbols: Vec::with_capacity(parts.iter().map(|p| p.symbols.len()).sum()),
             sections: Vec::new(),
         };
+        // What each section grows to, so the joined buffers are made once at their size and not
+        // grown by doubling beside the parts they take from.
+        let mut totals: Vec<(gimli::SectionId, usize, usize)> = Vec::new();
+
+        for (id, data, relocs) in parts.iter().flat_map(|p| &p.sections) {
+            match totals.iter_mut().find(|(have, ..)| have == id) {
+                Some((_, bytes, count)) => {
+                    *bytes += data.len();
+                    *count += relocs.len();
+                }
+                None => totals.push((*id, data.len(), relocs.len())),
+            }
+        }
 
         for part in parts {
             let start = |sections: &[EncodedSection], id| {
@@ -937,12 +953,22 @@ impl<S> Encoded<S> {
                     r
                 });
 
-                match all.sections.iter_mut().find(|(have, ..)| *have == id) {
-                    Some((_, whole, all_relocs)) => {
-                        whole.extend(data);
-                        all_relocs.extend(moved);
-                    }
-                    None => all.sections.push((id, data, moved.collect())),
+                if let Some((_, whole, all_relocs)) =
+                    all.sections.iter_mut().find(|(have, ..)| *have == id)
+                {
+                    whole.extend(data);
+                    all_relocs.extend(moved);
+                } else {
+                    let &(_, bytes, count) = totals
+                        .iter()
+                        .find(|(have, ..)| *have == id)
+                        .expect("counted");
+                    let mut whole = Vec::with_capacity(bytes);
+                    let mut all_relocs = Vec::with_capacity(count);
+
+                    whole.extend(data);
+                    all_relocs.extend(moved);
+                    all.sections.push((id, whole, all_relocs));
                 }
             }
         }
@@ -1070,5 +1096,27 @@ mod tests {
             [(4, 3), (8, 2), (20, 15), (24, 2)]
         );
         assert!(matches!(relocs[3].target, RelocationTarget::Symbol(1)));
+    }
+
+    /// Joined sections are allocated at the size of their parts, not grown by doubling, which
+    /// left up to as much again unused beside the parts it was copied from.
+    #[test]
+    fn joined_sections_hold_no_spare_room() {
+        let unit = |bytes: usize, relocations: usize| Encoded {
+            symbols: vec![0_u32],
+            sections: vec![(
+                DebugInfo,
+                vec![0; bytes],
+                (0..relocations)
+                    .map(|i| reloc(i, RelocationTarget::Section(DebugInfo), 0))
+                    .collect(),
+            )],
+        };
+        let all = Encoded::concat(vec![unit(1000, 30), unit(3000, 50), unit(70, 3)]);
+        let (_, data, relocs) = &all.sections[0];
+
+        assert_eq!((data.len(), relocs.len()), (4070, 83));
+        assert_eq!((data.capacity(), relocs.capacity()), (4070, 83));
+        assert_eq!(all.symbols.capacity(), 3);
     }
 }

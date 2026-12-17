@@ -5,12 +5,13 @@
 #import "Basic";
 #import "String";
 #import "Extensions/System";
-Proc :: #import "Process";
+Files :: #import "Extensions/File";
 Io :: #import "Extensions/Io";
 Pg :: #import "Extensions/Postgres";
 
 main :: () {
     test_logic();
+    test_lock();
 
     if environment_variable("JAI_PG_TEST_MANAGED") == "1" {
         Io.io_run(() {
@@ -28,12 +29,6 @@ test_logic :: () {
     assert(Pg.managed_triple_for(.LINUX, true, true) == "aarch64-unknown-linux-musl");
     assert(Pg.managed_triple_for(.WINDOWS, false, true) == "x86_64-pc-windows-msvc");
 
-    assert(Pg.managed_cache_dir_for(.MACOS, "/Users/a", "", "") == "/Users/a/Library/Caches/jacket/postgres");
-    assert(Pg.managed_cache_dir_for(.LINUX, "/home/a", "", "") == "/home/a/.cache/jacket/postgres");
-    assert(Pg.managed_cache_dir_for(.LINUX, "/home/a", "/x/cache", "") == "/x/cache/jacket/postgres");
-    assert(Pg.managed_cache_dir_for(.WINDOWS, "C:\\Users\\a", "", "C:\\L") == "C:\\L\\jacket\\postgres");
-    assert(Pg.managed_cache_dir_for(.LINUX, "", "", "") == "");
-
     // Every platform the triple function can name has a pinned checksum, 64 hex digits long.
     for os: Pg.Managed_Os.[.MACOS, .LINUX, .WINDOWS] {
         for arm: bool.[false, true] {
@@ -50,7 +45,40 @@ test_logic :: () {
     assert(here != "", "no release for this platform");
     assert(Pg.managed_checksum(Pg.MANAGED_VERSION, here).count == 64);
     assert(Pg.managed_checksum("1.0.0", here) == "");
-    assert(Pg.managed_cache_dir() != "");
+    cache := Pg.managed_cache_dir();
+
+    assert(cache != "" && cache.count > "jacket/postgres".count && ends_with(cache, "jacket/postgres"));
+}
+
+// A start that fails still takes the lock and gives it back: the same data folder can be tried again at once.
+test_lock :: () {
+    folder, made := Files.make_temp_dir("jai-pg-managed-lock-");
+
+    assert(!Files.failed(made));
+    defer Files.remove_temp_dir(*folder);
+
+    settings: Pg.Managed_Settings;
+
+    settings.version = "1.0.0";
+    settings.cache_dir = folder.path;
+    settings.data_dir = Files.join(folder.path, "data");
+
+    for 0..2 {
+        error := Pg.prepare_managed(settings);
+
+        assert(contains(error, "no pinned checksum"), "prepare %: %", it, error);
+        assert(Files.is_file(Files.join(folder.path, "data.lock")));
+    }
+
+    // Another stream of the same file cannot take the lock while a start holds it, and can once the start is over.
+    file, opened := Files.open(Files.join(folder.path, "data.lock"), .APPEND);
+
+    assert(!Files.failed(opened));
+
+    got, failure := Files.try_lock(*file);
+
+    assert(!Files.failed(failure) && got);
+    assert(!Files.failed(Files.close(*file)));
 }
 
 test_real :: () {
@@ -97,7 +125,7 @@ test_real :: () {
 
     assert(bad != "");
 
-    remove_tree(root);
+    assert(!Files.failed(Files.remove_tree(root)));
 }
 
 check_server :: (server: Pg.Managed_Server) {
@@ -115,16 +143,6 @@ check_server :: (server: Pg.Managed_Server) {
 
     assert(begins_with(version, "PostgreSQL 17."), "version: %", version);
     assert(Pg.get(*result, 0, 1, string) == "off");
-}
-
-remove_tree :: (path: string) {
-    #if OS == .WINDOWS {
-        native := copy_string(path,, temp);
-        for *native if it.* == #char "/" it.* = #char "\\";
-        Proc.run_command("cmd", "/c", "rmdir", "/s", "/q", native);
-    } else {
-        Proc.run_command("rm", "-rf", path);
-    }
 }
 
 //= stdout

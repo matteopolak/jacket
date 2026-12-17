@@ -12,7 +12,7 @@
 #import "Extensions/Json";
 #load "scan.inc";
 
-#load "fixtures/suite_cases.jai";
+#load "suite_cases.inc";
 
 failures := 0;
 
@@ -214,7 +214,9 @@ damage :: (text: string) -> string {
 }
 
 main :: () {
-    for SUITE_CASES same(it.text, it.name);
+    #if OS != .WASM {
+        for load_suite_cases("json-conformance/cases.txt") same(it.text, it.name);
+    }
 
     random_seed(20261012);
 

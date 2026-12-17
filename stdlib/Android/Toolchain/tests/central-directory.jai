@@ -2,33 +2,18 @@
 Z :: #import "internal/archives/central-directory";
 F :: #import "File";
 #import "Extensions/System";
-
-Tracking :: struct {
-    base: Allocator;
-    outstanding: s64;
-}
-
-tracking_allocator :: (mode: Allocator_Mode, requested_size: s64, old_size: s64, old_memory: *void, allocator_data: *void) -> *void {
-    state := cast(*Tracking) allocator_data;
-    result := state.base.proc(mode, requested_size, old_size, old_memory, state.base.data);
-
-    if mode == .ALLOCATE && result state.outstanding += 1;
-    if mode == .RESIZE && !old_memory && result state.outstanding += 1;
-    if mode == .FREE && old_memory state.outstanding -= 1;
-
-    return result;
-}
+#load "../../../Extensions/test-support/counting-allocator.jai";
 
 main :: () {
     #assert !#exists(Z.read_u32);
-    state := Tracking.{ base = context.allocator };
+    tally: Tally;
     scoped := context;
-    scoped.allocator = .{ tracking_allocator, *state };
+    scoped.allocator = .{ tally_proc, *tally };
     push_context scoped {
         run_cases();
     }
 
-    assert(state.outstanding == 0, "ZIP loader/test leaked allocations: %", state.outstanding);
+    assert(tally.outstanding == 0, "ZIP loader/test leaked allocations: %", tally.outstanding);
     print("ok\n");
 }
 

@@ -29,7 +29,7 @@ saslprep :: (password: string) -> string, bool {
     at := 0;
 
     while at < password.count {
-        code, size := Utf8.decode(password, at);
+        code, size := Text.decode(password, at);
         if size == 0 return password, false;
 
         at += size;
@@ -55,7 +55,7 @@ saslprep :: (password: string) -> string, bool {
 
 utf8_append :: (out: *[..] u8, code: u32) {
     buffer: [4] u8;
-    size := Utf8.encode(code, buffer.data);
+    size := Text.encode(code, buffer.data);
 
     for 0..size - 1 array_add(out, buffer[it]);
 }

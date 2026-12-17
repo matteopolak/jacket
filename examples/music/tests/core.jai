@@ -2,7 +2,7 @@
 #import "File";
 #import "Extensions/Testing";
 #import,dir "../player";
-Audio :: #import "Extensions/Audio_Stream";
+Audio :: #import "Extensions/Audio";
 
 lrc_timestamps_offsets_and_duplicates :: () {
     lyrics := parse_lyrics("[ar:Someone]\r\n[00:02.50][00:01.2]hello\r\n[00:61]bad\n[00:01.200]second\n[offset:-200]\n[00:00.001]start\n");

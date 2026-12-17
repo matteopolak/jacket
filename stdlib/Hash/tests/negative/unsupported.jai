@@ -13,7 +13,7 @@ main :: () {
 //| unsupported.jai:9:5: error[call-no-overload-matches-arguments]: no overload of `get_hash` matches these arguments among 3 overloads
 //|         H.get_hash(Thing.{ 1 });
 //|         ^^^^^^^^^^^^^^^^^^^^^^^
-//| ../../hash.jai:158:13: note: #modify rejected the arguments to `get_hash`: get_hash requires an integer, boolean, enum, pointer, or float
+//| ../../hash.jai:161:13: note: #modify rejected the arguments to `get_hash`: get_hash requires an integer, boolean, enum, pointer, or float
 //|     get_hash :: (x: $T, h := HASH_INIT) -> u32 #modify {
 //|                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 //|

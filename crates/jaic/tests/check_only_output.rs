@@ -91,7 +91,7 @@ struct InspectEmission(Shared<Vec<bool>>);
 impl OutputBackend for InspectEmission {
     fn write_output(
         &mut self,
-        program: &jaic::ir::Program,
+        program: &mut jaic::ir::Program,
         _: &BuildSettings,
         _: &Path,
     ) -> Result<(), String> {

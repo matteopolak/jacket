@@ -859,7 +859,7 @@ fill_struct :: ($pattern: string, engine: *Engine, text: string, s: int, e: int,
 #import "Hash_Table";
 #import "Compiler";
 Byte_Search :: #import "Extensions/Text";
-Utf8 :: #import "Extensions/Text";
+Text :: #import "Extensions/Text";
 Memory_Pool :: #import "Pool";
 
 #load "unicode.jai";

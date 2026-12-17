@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Fetch the pinned real-world `.proto` sets used to test `Extensions/Protobuf/Schema`.
 
-Each source repository is downloaded as a tarball of one pinned commit and only its `.proto`
+Each source repository (an entry `protobuf-<name>` of `tools/test-data.toml`) is downloaded as a tarball of one pinned commit and only its `.proto`
 files are extracted into a cache folder outside the repository (never vendored). The fetched
 files are untrusted data: they are written as plain files and nothing in them is ever run.
 
@@ -33,6 +33,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 from repo_output import output_dir  # noqa: E402
 from toolkit.download import fetch  # noqa: E402
+from toolkit.test_data import source  # noqa: E402
 PINS = HERE / "schemas.json"
 DEFAULT_CACHE = str(output_dir("protobuf-schemas"))
 IMPORT = re.compile(r'^\s*import\s+(?:public\s+|weak\s+)?"([^"]+)"', re.M)
@@ -61,8 +62,8 @@ def selected(mount: dict, relative: str) -> str | None:
     return mount["dst"] + rest
 
 
-def extract(source: dict, mounts: list[tuple[dict, Path]]) -> None:
-    tarball = fetch(f"https://codeload.github.com/{source['repo']}/tar.gz/{source['commit']}", timeout=120)
+def extract(pin, mounts: list[tuple[dict, Path]]) -> None:
+    tarball = fetch(f"https://codeload.github.com/{pin.repo}/tar.gz/{pin.commit}", timeout=120)
     with tarfile.open(fileobj=io.BytesIO(tarball), mode="r|gz") as archive:
         for member in archive:
             if not member.isfile():  # symlinks and devices are never extracted
@@ -125,7 +126,7 @@ def fetch_sets(names: list[str], cache: Path, print_hashes: bool, force: bool) -
         for mount in sets[name]["mounts"]:
             todo.setdefault(mount["source"], []).append((mount, cache / (name + ".partial")))
     for source_name, mounts in todo.items():
-        extract(pins["sources"][source_name], mounts)
+        extract(source("protobuf-" + source_name), mounts)
     for name in names:
         partial = cache / (name + ".partial")
         if partial.exists():

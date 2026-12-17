@@ -8,13 +8,12 @@ from pathlib import Path
 import sys
 import unicodedata
 import zipfile
-from toolkit.download import pinned
+from toolkit.test_data import archive, source
 from toolkit.hashing import sha256_file
 from toolkit.repo import ROOT
 
-UCD_VERSION = "17.0.0"
-UCD_URL = f"https://www.unicode.org/Public/{UCD_VERSION}/ucd/UCD.zip"
-UCD_SHA256 = "2066d1909b2ea93916ce092da1c0ee4808ea3ef8407c94b4f14f5b7eb263d28e"
+UCD_VERSION = source("unicode-ucd").get("version")
+UCD_SHA256 = source("unicode-ucd").sha256
 MAX_CP = 0x10FFFF
 LINE_WIDTH = 110
 
@@ -60,7 +59,7 @@ def open_source(args):
         if digest != UCD_SHA256:
             raise SystemExit(f"{path}: SHA-256 {digest} does not match the pinned {UCD_SHA256}")
     else:
-        path = pinned(UCD_URL, UCD_SHA256, f"ucd-{UCD_VERSION}.zip")
+        path = archive("unicode-ucd")
     return Source(archive=zipfile.ZipFile(io.BytesIO(path.read_bytes())))
 
 

@@ -30,15 +30,10 @@ import tarfile
 import zlib
 from pathlib import Path
 
-from archive_conformance.fetch import SHA256 as GO_SHA256
-from archive_conformance.fetch import URL as GO_URL
 from repo_output import output_dir
-from toolkit.download import pinned
+from toolkit.test_data import archive as test_archive
+from toolkit.test_data import repo_file, source
 
-ZLIB_COMMIT = "51b7f2abdade71cd9bb0e7a373ef2610ec6f9daf"
-ZLIB_BASE = f"https://raw.githubusercontent.com/madler/zlib/{ZLIB_COMMIT}"
-INFCOVER_SHA = "13a0d18d8bca440c4617d88c2236913f53eedebc50e469be472edd4280c697e5"
-ZLIB_LICENSE_SHA = "845efc77857d485d91fb3e0b884aaa929368c717ae8186b66fe1ed2495753243"
 
 STRING = r'"(?:[^"\\]|\\.)*"'
 INF_CALL = re.compile(
@@ -102,7 +97,7 @@ class Cases:
 
 
 def infcover(cases: Cases) -> None:
-    source = pinned(f"{ZLIB_BASE}/test/infcover.c", INFCOVER_SHA, "deflate-conformance/infcover.c").read_text()
+    source = repo_file("zlib", "test/infcover.c").decode()
     calls = INF_CALL.findall(source)
     assert len(calls) == 26, len(calls)
     for index, (hex_text, what, step, window, length, error) in enumerate(calls):
@@ -126,12 +121,13 @@ def infcover(cases: Cases) -> None:
 
 
 def go_streams(cases: Cases, target: Path) -> None:
-    packed = pinned(GO_URL, GO_SHA256, "archive-conformance/go.tar.gz")
-    prefix = "go-go1.23.0/src/compress/flate/testdata/"
+    packed = test_archive("go")
+    root = f"go-{source('go').commit}/"
+    prefix = root + "src/compress/flate/testdata/"
     with tarfile.open(packed) as archive:
         files = {m.name[len(prefix):]: archive.extractfile(m).read() for m in archive if m.isfile() and m.name.startswith(prefix)}
-        (target / "LICENSE-go").write_bytes(archive.extractfile("go-go1.23.0/LICENSE").read())
-        gzip_member = archive.extractfile("go-go1.23.0/src/compress/gzip/testdata/issue6550.gz.base64")
+        (target / "LICENSE-go").write_bytes(archive.extractfile(root + "LICENSE").read())
+        gzip_member = archive.extractfile(root + "src/compress/gzip/testdata/issue6550.gz.base64")
         issue = gzip_member.read()
     for name in sorted(files):
         if name.startswith("huffman-") and name.endswith(".golden"):
@@ -257,7 +253,7 @@ def fetch() -> Path:
     infcover(cases)
     go_streams(cases, target)
     generated(cases)
-    license_text = pinned(f"{ZLIB_BASE}/LICENSE", ZLIB_LICENSE_SHA, "deflate-conformance/LICENSE-zlib").read_bytes()
+    license_text = repo_file("zlib", "LICENSE")
     (target / "LICENSE-zlib").write_bytes(license_text)
     (target / "cases.txt").write_text("".join(cases.lines), encoding="ascii")
     return target

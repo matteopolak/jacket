@@ -27,7 +27,7 @@ fn program(source: &str) -> Compiler {
 
 fn object(c: &Compiler, target: &str, path: &std::path::Path) {
     jaic_cranelift::emit_objects(
-        &c.out.program,
+        &mut c.out.program.clone(),
         &jaic_native::Options {
             target: Some(target.parse().unwrap()),
             ..Default::default()
@@ -295,7 +295,7 @@ fn cpuid_is_unsupported_off_x86_64() {
     let c = program(include_str!("../../../tests/compiler/semantics/cpuid.jai"));
     let dir = TempDir::new("cranelift-cpuid-arm");
     let error = jaic_cranelift::emit_objects(
-        &c.out.program,
+        &mut c.out.program.clone(),
         &jaic_native::Options {
             target: Some("aarch64-unknown-linux-gnu".parse().unwrap()),
             ..Default::default()
@@ -327,7 +327,7 @@ fn machine_instructions_are_unsupported_off_x86_64() {
         let c = program(source);
         let dir = TempDir::new("cranelift-machine-arm");
         let error = jaic_cranelift::emit_objects(
-            &c.out.program,
+            &mut c.out.program.clone(),
             &jaic_native::Options {
                 target: Some("aarch64-unknown-linux-gnu".parse().unwrap()),
                 ..Default::default()

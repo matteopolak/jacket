@@ -13,6 +13,12 @@ defer free(text);
 user, error2 := get_json("https://example.com/users/1", User);
 ```
 
+`download(url, path)` saves a body to a file, following redirects: a bad status is `.STATUS`, a body over `max_size` is `.TOO_LARGE` and a file that cannot be written is `.FILE`.
+
+```jai
+error := download("https://example.com/archive.tar.gz", "archive.tar.gz", max_size = 64 * 1024 * 1024);
+```
+
 A `Client` holds what requests share:
 
 ```jai

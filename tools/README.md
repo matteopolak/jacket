@@ -137,8 +137,6 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | `bindings_corpus.py` | Checks Bindings_Generator's struct sizes, alignments and field offsets against clang for pinned C libraries. | - |
 | `corpus_updates.py` | See what changed in the pinned upstream repositories, look at it, and move pins. | CI, tools |
 | `discover_upstreams.py` | List public Jai repositories the upstream corpus does not know yet. | CI, tools |
-| `gen_http_corpus.py` | Turns the vendored llhttp fixtures (MIT) into stdlib/Extensions/Http/tests/fixtures/llhttp_cases.jai, | CI, tools |
-| `gen_json_corpus.py` | Turns the vendored JSONTestSuite cases (nst/JSONTestSuite, MIT) into stdlib/Extensions/Json/tests/fixtures/suite_cases.jai, | tools |
 | `gen_regex_corpus.py` | Writes stdlib/Extensions/Regex/tests/fixtures/differential_cases.jai: random patterns and texts, | tools |
 | `scan_upstream.py` | Static risk scan of pinned upstream Jai sources. Reads files, never runs or builds anything. | tools |
 | `select_upstream_cases.py` | Which upstream sweep cases run on a platform, and which repositories they need. | CI, tools |

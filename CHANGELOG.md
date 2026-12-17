@@ -28,7 +28,8 @@ UI signals, and one module each for files, digests, text and the system.
 - `Extensions/SIMD` has the arm64 and x86-64 SHA-1, SHA-256 and SHA-512 instructions as procedures, and `cpu_features` reports them.
 - `Extensions/File` has atomic writes, streams, sorted listings, glob, copy, move, links, locks, disk space, temp files and mapping.
 - `Extensions/Digest` has MD5, SHA-1, SHA-2, CRCs, FNV-1a, xxHash, XXH3, Meow, `hmac`, `hkdf`, `pbkdf2_hmac` and a constant-time `equal`.
-- `Extensions/System` has environment variables, `run` with captured output and exit status, and host and user name.
+- `Extensions/System` has environment variables, `run` with captured output and exit status, host and user name, and `process_id`.
+- `Http.download` saves a response body to a file; managed PostgreSQL uses it and no longer needs `curl`.
 - `Extensions/Text` has strict UTF-8, vectorized search, trim, split, join, replace, case and whole-number parsing.
 
 #### Language and compiler
@@ -72,6 +73,9 @@ Format values have one release procedure, so `free` can no longer pick the wrong
 - `File`, `Process` and `Socket` programs parse only the POSIX headers they use: a third fewer instructions to check.
 - `File_Ops`, `Directory_List`, `File_Map`, `Md5`, `Meow_Portable`, `Utf8`, `Byte_Search` and `Environment` are removed; use `Extensions/File`, `Digest`, `Text` and `System`.
 - `Extensions/Hash_Map`'s `hash` returns `u64` (it was `u32`), as does `uuid_hash`, and strings hash with `xxh3`.
+- `Frame_Arena`, `Stack_Allocator`, `Tlsf` and `Mimalloc` are one module, `Extensions/Allocators`; `fini` and `release` are now `free`.
+- `Audio_Stream`, `Audio_Output` and `Audio_Device` are one module, `Extensions/Audio`; `free_package` is in `Extensions/Assets`.
+- `Spatial`'s `deinit` is now `free`.
 - `Extensions/UI` replaces `begin_frame`, `end_frame`, `key` and `state` with `mount`, `frame`, signals and handlers ([ui-reactive](docs/stdlib/ui-reactive.md)).
 
 #### Tools and editors
@@ -102,7 +106,7 @@ Large projects no longer slow down with their size.
 
 Json and Toml share one core, and the HTTP/2 and WebSocket servers follow their RFCs more closely.
 
-- `freetype`, `Vulkan`, `ImGui` and `nvidia_aftermath` compile on 32-bit Linux: their declarations are read for each Linux CPU, where records and `ptrdiff_t` used the 64-bit sizes.
+- `freetype`, `Vulkan`, `ImGui` and `nvidia_aftermath` compile on 32-bit Linux: their declarations are read for each Linux CPU.
 - `free_toml` leaves a `skip_deserializing` field alone, as `free_json` does, where it freed a literal stored there.
 - A quoted empty name, `@toml(rename="")`, is a key, as it is in Json.
 - `@json(flatten)` on a `Variant` field is reported by name, where it produced code that did not compile.

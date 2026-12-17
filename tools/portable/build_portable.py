@@ -508,6 +508,9 @@ def data_fixtures():
     from time_conformance.text_suite import fetch as time_text_suite
 
     time_text_suite()
+    from json_conformance.fetch import fetch as json_suite
+
+    json_suite()
 
 
 def bench_data(suites=()):

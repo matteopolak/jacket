@@ -39,7 +39,7 @@ fn many_string_literals_are_one_symbol() {
         ..Default::default()
     };
 
-    jaic_cranelift::emit_objects(&c.out.program, &options, &path).unwrap();
+    jaic_cranelift::emit_objects(&mut c.out.program, &options, &path).unwrap();
 
     let bytes = std::fs::read(&path).unwrap();
     let file = object::File::parse(&*bytes).unwrap();

@@ -10,7 +10,7 @@ MAX_U64_DIGITS :: 20;
 
 // How many bytes of `text` starting at `at` form one well-formed UTF-8 sequence, or 0.
 utf8_sequence_length :: inline (text: string, at: int) -> int {
-    _, size := Utf8.decode(text, at);
+    _, size := Text.decode(text, at);
 
     return size;
 }

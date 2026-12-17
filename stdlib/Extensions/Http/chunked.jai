@@ -17,7 +17,7 @@ parse_chunked :: (p: *Parser, data: [] u8) -> consumed: int, event: Event {
                 c := data[pos];
 
                 pos += 1;
-                digit := hex_value(c);
+                digit := Text.hex_digit(c);
 
                 if digit >= 0 {
                     p.chunk_digits += 1;

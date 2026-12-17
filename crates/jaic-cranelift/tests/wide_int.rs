@@ -53,7 +53,7 @@ fn wide_integer_arithmetic_compiles_for_x86_64_targets() {
         let c = program(os);
 
         jaic_cranelift::emit_objects(
-            &c.out.program,
+            &mut c.out.program.clone(),
             &jaic_native::Options {
                 target: Some(target.parse().unwrap()),
                 ..Default::default()

@@ -56,6 +56,7 @@ location_of_byte :: (literal: *Code_Literal, byte: int) -> Source_Code_Location,
 }
 
 #scope_module
+Text :: #import "Extensions/Text";
 
 // The byte offset of a 1-based line and (byte) column, or -1.
 offset_of :: (text: string, line: int, column: int) -> int {
@@ -211,15 +212,10 @@ utf8 :: (code: u32) -> [] u8 {
     out: [..] u8;
     out.allocator = temp;
 
-    if code < 0x80 {
-        array_add(*out, cast(u8) code);
-    } else if code < 0x800 {
-        array_add(*out, cast(u8) (0xc0 | (code >> 6)), cast(u8) (0x80 | (code & 0x3f)));
-    } else if code < 0x10000 {
-        array_add(*out, cast(u8) (0xe0 | (code >> 12)), cast(u8) (0x80 | ((code >> 6) & 0x3f)), cast(u8) (0x80 | (code & 0x3f)));
-    } else {
-        array_add(*out, cast(u8) (0xf0 | (code >> 18)), cast(u8) (0x80 | ((code >> 12) & 0x3f)), cast(u8) (0x80 | ((code >> 6) & 0x3f)), cast(u8) (0x80 | (code & 0x3f)));
-    }
+    bytes: [4] u8;
+    count := Text.encode(code, bytes.data);
+
+    for 0..count - 1 array_add(*out, bytes[it]);
 
     return out;
 }

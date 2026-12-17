@@ -43,11 +43,11 @@ Managed_Settings :: struct {
 // on (-1 when the file or key is missing) and `managed_version = "16.11.1"` picks a release.
 // JACKET_PG_MANAGED and JACKET_PG_MANAGED_VERSION win over both.
 project_managed_settings :: (root: string) -> managed: s64, version: string {
-    path := join(root, "/jacket.toml",, temp);
-    if !File_Utilities.file_exists(path) return -1, "";
+    path := Files.join(root, "jacket.toml");
+    if !Files.exists(path) return -1, "";
 
-    text, ok := read_entire_file(path,, temp);
-    if !ok return -1, "";
+    text, failure := Files.read_text(path,, temp);
+    if Files.failed(failure) return -1, "";
 
     managed := -1;
     version := "";
@@ -178,6 +178,9 @@ MANAGED_SOCKET_PORT :: 5432;
 MANAGED_PORT_BASE :: 49152;
 MANAGED_PORT_SPAN :: 16000;
 
+// The largest release archive a download may be, in bytes; the archives are tens of megabytes.
+MANAGED_DOWNLOAD_LIMIT :: 512 * 1024 * 1024;
+
 MANAGED_RELEASE_URL :: "https://github.com/theseus-rs/postgresql-binaries/releases/download";
 
 // The release's name for a platform, or "" when it publishes nothing for it. `musl` only matters
@@ -213,7 +216,7 @@ managed_triple :: () -> string {
     } else #if OS == .WINDOWS {
         return managed_triple_for(.WINDOWS, CPU == .ARM64, false);
     } else #if OS == .LINUX {
-        musl := file_exists_managed("/lib/ld-musl-x86_64.so.1") || file_exists_managed("/lib/ld-musl-aarch64.so.1");
+        musl := Files.exists("/lib/ld-musl-x86_64.so.1") || Files.exists("/lib/ld-musl-aarch64.so.1");
         return managed_triple_for(.LINUX, CPU == .ARM64, musl);
     } else {
         return "";
@@ -226,38 +229,18 @@ managed_checksum :: (version: string, triple: string) -> string {
     return "";
 }
 
-// The per-user folder for downloaded binaries, from the platform's conventions. The arguments are
-// the environment variables it reads, so the choice can be checked without them.
-managed_cache_dir_for :: (os: Managed_Os, home: string, xdg_cache_home: string, local_app_data: string) -> string {
-    if os == {
-        case .WINDOWS;
-            if local_app_data return sprint("%\\jacket\\postgres", local_app_data);
-            if home return sprint("%\\AppData\\Local\\jacket\\postgres", home);
-        case .MACOS;
-            if home return sprint("%/Library/Caches/jacket/postgres", home);
-        case .LINUX;
-            if xdg_cache_home return sprint("%/jacket/postgres", xdg_cache_home);
-            if home return sprint("%/.cache/jacket/postgres", home);
-    }
-
-    return "";
-}
-
-// The folder managed mode keeps downloaded releases in: the user's cache folder on each OS
-// (`XDG_CACHE_HOME` or `~/.cache` on Linux).
+// The folder managed mode keeps downloaded releases in: `jacket/postgres` in the user's cache folder (`XDG_CACHE_HOME` or
+// `~/.cache` on Linux, `~/Library/Caches` on macOS, `LOCALAPPDATA` on Windows). Empty when the system has no cache folder.
 managed_cache_dir :: () -> string {
-    #if OS == .WINDOWS {
-        return managed_cache_dir_for(.WINDOWS, environment_variable("USERPROFILE"), "", environment_variable("LOCALAPPDATA"));
-    } else #if OS == .MACOS {
-        return managed_cache_dir_for(.MACOS, environment_variable("HOME"), "", "");
-    } else {
-        return managed_cache_dir_for(.LINUX, environment_variable("HOME"), environment_variable("XDG_CACHE_HOME"), "");
-    }
+    cache := Files.cache_directory();
+    if !cache return "";
+
+    return Files.join(cache, "jacket", "postgres");
 }
 
 // Downloads the release for this machine into the cache unless it is there, and returns its
-// `bin` folder. Safe to run in several processes at once: each unpacks into its own folder and
-// the first to rename it into place wins.
+// `bin` folder. Callers hold the managed-mode lock, so one process at a time unpacks into a new
+// folder of its own and renames it into place.
 ensure_binaries :: (settings: Managed_Settings) -> bin_dir: string, error: string {
     triple := managed_triple();
     if !triple return "", sprint("no PostgreSQL binaries are published for this platform");
@@ -274,29 +257,31 @@ ensure_binaries :: (settings: Managed_Settings) -> bin_dir: string, error: strin
 
     if managed_binaries_ready(bin) return bin, "";
 
-    if !make_directory_if_it_does_not_exist(cache, true) return "", sprint("cannot create %", cache);
+    made := Files.make_dir(cache, parents = true);
+    if Files.failed(made) return "", sprint("cannot create %: %", cache, Files.describe(made));
 
-    work := sprint("%/.tmp-%-%", cache, managed_process_id(), to_microseconds(current_time_monotonic()));
-    if !make_directory_if_it_does_not_exist(work) return "", sprint("cannot create %", work);
+    // Inside the cache, so that the unpacked folder moves into place within one volume.
+    work, work_failure := Files.make_temp_dir(".tmp-", cache);
+    if Files.failed(work_failure) return "", sprint("cannot create a folder in %: %", cache, Files.describe(work_failure));
 
-    defer managed_remove_tree(work);
+    defer Files.remove_temp_dir(*work);
 
-    archive := sprint("%/archive.tar.gz", work);
+    archive := Files.join(work.path, "archive.tar.gz");
     url := sprint("%/%/postgresql-%-%.tar.gz", MANAGED_RELEASE_URL, settings.version, settings.version, triple);
-    ok, text := managed_run("curl", "-fsSL", "--retry", "3", "-o", archive, url);
+    download_error := managed_download(url, archive);
 
-    if !ok return "", sprint("downloading % failed (managed mode needs `curl` on the PATH): %", url, text);
+    if download_error return "", sprint("downloading % failed: %", url, download_error);
 
-    data, read_ok := read_entire_file(archive);
-    if !read_ok return "", sprint("cannot read the downloaded %", archive);
+    sum, digest_failure := Digest.digest_file(.SHA256, archive);
+    if Files.failed(digest_failure) return "", sprint("cannot read the downloaded %: %", archive, Files.describe(digest_failure));
 
-    actual := managed_sha256_hex(data);
-
-    free(data.data);
+    actual := Digest.to_hex(sum);
     if actual != expected return "", sprint("the download of % does not match the pinned checksum (got %, want %)", url, actual, expected);
 
-    unpacked := sprint("%/unpacked", work);
-    if !make_directory_if_it_does_not_exist(unpacked) return "", sprint("cannot create %", unpacked);
+    unpacked := Files.join(work.path, "unpacked");
+
+    made = Files.make_dir(unpacked);
+    if Files.failed(made) return "", sprint("cannot create %: %", unpacked, Files.describe(made));
 
     // Windows ships bsdtar in System32; Git's GNU tar, often earlier on PATH, reads `C:` as a host.
     tar := "tar";
@@ -306,15 +291,12 @@ ensure_binaries :: (settings: Managed_Settings) -> bin_dir: string, error: strin
         if system_root tar = tprint("%\\System32\\tar.exe", system_root);
     }
 
-    ok, text = managed_run(tar, "-xzf", archive, "-C", unpacked, "--strip-components=1");
+    ok, text := managed_run(tar, "-xzf", archive, "-C", unpacked, "--strip-components=1");
     if !ok return "", sprint("unpacking the archive failed (managed mode needs `tar` on the PATH): %", text);
     if !managed_binaries_ready(sprint("%/bin", unpacked)) return "", sprint("the archive has no bin/pg_ctl: %", url);
 
-    if !file_move(unpacked, root) {
-        // Another process finished first.
-        if managed_binaries_ready(bin) return bin, "";
-        return "", sprint("cannot move the unpacked binaries to %", root);
-    }
+    moved := Files.move(unpacked, root);
+    if Files.failed(moved) return "", sprint("cannot move the unpacked binaries to %: %", root, Files.describe(moved));
 
     return bin, "";
 }
@@ -325,8 +307,9 @@ ensure_binaries :: (settings: Managed_Settings) -> bin_dir: string, error: strin
 //
 // The cluster uses `fsync = off`, `synchronous_commit = off` and `full_page_writes = off`: it is
 // for throwaway data and loses it on a crash. Two processes starting the same data folder take
-// turns on a lock folder next to it (`<data_dir>.lock`): the second waits for the first, then
-// finds the server running and reuses it. A lock whose owner has died is taken over.
+// turns on a lock file next to it (`<data_dir>.lock`): the second waits for the first, then
+// finds the server running and reuses it. The system drops the lock when its owner ends, so one
+// that died holds nothing.
 start_managed :: (settings: Managed_Settings) -> Managed_Server, error: string {
     data := managed_data_dir(settings);
     if !data return .{}, "no cache folder: set HOME (or Managed_Settings.cache_dir or data_dir)";
@@ -334,7 +317,7 @@ start_managed :: (settings: Managed_Settings) -> Managed_Server, error: string {
     lock, lock_error := acquire_managed_lock(data);
     if lock_error return .{}, lock_error;
 
-    defer release_managed_lock(lock);
+    defer release_managed_lock(*lock);
 
     return start_managed_locked(settings);
 }
@@ -361,7 +344,7 @@ prepare_managed :: (settings: Managed_Settings) -> error: string {
     lock, lock_error := acquire_managed_lock(data);
     if lock_error return lock_error;
 
-    defer release_managed_lock(lock);
+    defer release_managed_lock(*lock);
 
     _, error := prepare_managed_locked(settings);
 
@@ -378,23 +361,29 @@ prepare_managed_locked :: (settings: Managed_Settings) -> bin: string, error: st
     if managed_has_quote(data) return "", sprint("the data folder must not contain a single quote: %", data);
 
     marker := sprint("%/.jacket-managed", data);
-    if !file_exists_managed(marker) {
-        if file_exists_managed(sprint("%/PG_VERSION", data)) {
+    if !Files.exists(marker) {
+        if Files.exists(sprint("%/PG_VERSION", data)) {
             return "", sprint("% holds a PostgreSQL cluster that managed mode did not create (or an initdb that did not finish); remove it or pick another data_dir", data);
         }
 
-        if !make_directory_if_it_does_not_exist(data, true) return "", sprint("cannot create %", data);
+        made := Files.make_dir(data, parents = true);
+        if Files.failed(made) return "", sprint("cannot create %: %", data, Files.describe(made));
 
         ok, text := managed_run(managed_tool(bin, "initdb"), "-D", data, "-U", "postgres", "--auth=trust", "-E", "UTF8", "--locale=C", "--no-sync");
         if !ok return "", sprint("initdb failed: %", text);
 
         conf := sprint("%/postgresql.conf", data);
-        existing, read_ok := read_entire_file(conf);
+        existing, read_failure := Files.read_text(conf);
 
-        if !read_ok return "", sprint("cannot read %", conf);
+        if Files.failed(read_failure) return "", sprint("cannot read %", Files.describe(read_failure));
 
-        if !write_entire_file(conf, sprint("%\n\ninclude_if_exists = 'jacket.conf'\n", existing)) return "", sprint("cannot write %", conf);
-        if !write_entire_file(marker, "managed by Jacket: initdb finished\n") return "", sprint("cannot write %", marker);
+        defer free(existing);
+
+        written := Files.write_text(conf, sprint("%\n\ninclude_if_exists = 'jacket.conf'\n", existing));
+        if Files.failed(written) return "", sprint("cannot write %", Files.describe(written));
+
+        written = Files.write_text(marker, "managed by Jacket: initdb finished\n");
+        if Files.failed(written) return "", sprint("cannot write %", Files.describe(written));
     }
 
     return bin, "";
@@ -425,7 +414,7 @@ start_managed_locked :: (settings: Managed_Settings) -> Managed_Server, error: s
     socket_dir := "";
 
     #if OS == .WINDOWS {
-        if port == 0 port = cast(u16) (MANAGED_PORT_BASE + (managed_process_id() * 31 + to_microseconds(current_time_monotonic())) % MANAGED_PORT_SPAN);
+        if port == 0 port = cast(u16) (MANAGED_PORT_BASE + (process_id() * 31 + to_microseconds(current_time_monotonic())) % MANAGED_PORT_SPAN);
     } else {
         if port == 0 port = MANAGED_SOCKET_PORT;
 
@@ -433,12 +422,13 @@ start_managed_locked :: (settings: Managed_Settings) -> Managed_Server, error: s
         if !socket_dir socket_dir = managed_default_socket_dir(data);
         if managed_has_quote(socket_dir) return .{}, sprint("the socket folder must not contain a single quote: %", socket_dir);
         if socket_dir.count + 16 > 100 return .{}, sprint("the socket folder % is too long for a Unix socket; set Managed_Settings.socket_dir to a shorter path", socket_dir);
-        if !make_directory_if_it_does_not_exist(socket_dir, true) return .{}, sprint("cannot create %", socket_dir);
+
+        made := Files.make_dir(socket_dir, parents = true);
+        if Files.failed(made) return .{}, sprint("cannot create %: %", socket_dir, Files.describe(made));
     }
 
-    if !write_entire_file(sprint("%/jacket.conf", data), managed_conf(port, socket_dir, settings.extra_conf)) {
-        return .{}, sprint("cannot write %/jacket.conf", data);
-    }
+    written := Files.write_text(sprint("%/jacket.conf", data), managed_conf(port, socket_dir, settings.extra_conf));
+    if Files.failed(written) return .{}, sprint("cannot write %/jacket.conf: %", data, Files.describe(written));
 
     start_ok, text := managed_run_start(managed_tool(bin, "pg_ctl"), "start", "-D", data, "-l", sprint("%/server.log", data), "-w", "-t", sprint("%", settings.timeout_seconds));
     if !start_ok return .{}, sprint("pg_ctl start failed: % (see %/server.log)", text, data);
@@ -468,109 +458,56 @@ stop_managed :: (server: *Managed_Server, force := false) -> string {
 #scope_file
 
 Proc :: #import "Process";
-File_Utilities :: #import "File_Utilities";
+Files :: #import "Extensions/File";
+Sys :: #import "Extensions/System";
 
-#if OS == .WINDOWS {
-    MANAGED_EXE :: ".exe";
-
-    Windows_Api :: #import "internal/bindings/windows-api";
-
-    managed_process_id :: () -> s64 {
-        return Windows_Api.GetCurrentProcessId();
-    }
-
-    // True when this call created the folder: false when it exists already (or cannot be made).
-    managed_create_exclusive :: (path: string) -> bool {
-        return Windows_Api.CreateDirectoryA(temp_c_string(path), null) != 0;
-    }
-
-    // Windows has no cheap test for a dead owner: a lock there is only given up on after the wait.
-    managed_process_alive :: (pid: s64) -> bool {
-        return true;
-    }
-} else {
-    MANAGED_EXE :: "";
-
-    libc_managed :: #system_library "libc"; @native(external)
-    getpid_managed :: () -> s32 #foreign libc_managed "getpid";
-
-    managed_process_id :: () -> s64 {
-        return getpid_managed();
-    }
-
-    mkdir_managed :: (path: *u8, mode: u32) -> s32 #foreign libc_managed "mkdir";
-    kill_managed :: (pid: s32, signal: s32) -> s32 #foreign libc_managed "kill";
-
-    // True when this call created the folder (mode 0755): `mkdir` fails when it exists, which makes it a lock.
-    managed_create_exclusive :: (path: string) -> bool {
-        return mkdir_managed(temp_c_string(path), 493) == 0;
-    }
-
-    managed_process_alive :: (pid: s64) -> bool {
-        return kill_managed(cast(s32) pid, 0) == 0;
-    }
+#if TLS {
+    Http :: #import "Extensions/Http";
 }
+
+MANAGED_EXE :: ifx OS == .WINDOWS then ".exe" else "";
 
 // How long to wait for another process that holds the lock: it may be downloading the archive.
 MANAGED_LOCK_WAIT_SECONDS :: 600;
-// How long a lock folder may stay without a `pid` file before it is taken to be abandoned.
-MANAGED_LOCK_PID_GRACE_MS :: 5_000;
 
-// Takes the lock folder `<data>.lock`, waiting for its holder to finish. Returns the folder.
-acquire_managed_lock :: (data: string) -> lock: string, error: string {
-    lock := sprint("%.lock", data);
-    parent_end := find_index_from_right(lock, #char "/");
+// Takes the lock file `<data>.lock`, waiting for its holder to finish. Returns the open file, which holds the lock until it
+// is closed.
+acquire_managed_lock :: (data: string) -> lock: Files.Stream, error: string {
+    path := sprint("%.lock", data);
+    parent := Files.parent(path);
 
-    if parent_end > 0 {
-        parent := slice(lock, 0, parent_end);
-        if !make_directory_if_it_does_not_exist(parent, true) return "", sprint("cannot create %", parent);
+    if parent {
+        made := Files.make_dir(parent, parents = true);
+        if Files.failed(made) return .{}, sprint("cannot create %: %", parent, Files.describe(made));
     }
 
+    // Opening for append creates the file when it is missing and never empties it.
+    lock, opened := Files.open(path, .APPEND);
+    if Files.failed(opened) return .{}, sprint("cannot open %: %", path, Files.describe(opened));
+
     waited := 0;
-    pid_missing := 0;
 
     while waited <= MANAGED_LOCK_WAIT_SECONDS * 1000 {
-        if managed_create_exclusive(lock) {
-            if !write_entire_file(sprint("%/pid", lock), sprint("%\n", managed_process_id())) {
-                managed_remove_tree(lock);
-                return "", sprint("cannot write %/pid", lock);
-            }
+        got, failure := Files.try_lock(*lock);
 
-            return lock, "";
+        if Files.failed(failure) {
+            Files.close(*lock);
+            return .{}, sprint("cannot lock %: %", path, Files.describe(failure));
         }
 
-        // Is the holder gone? Then the lock is abandoned; remove it and try again at once.
-        text, ok := read_entire_file(sprint("%/pid", lock));
-        stale := false;
-
-        if ok {
-            pid, valid := string_to_int(trim(text));
-            stale = valid && !managed_process_alive(pid);
-        } else {
-            // The holder may be between making the folder and writing its pid.
-            pid_missing += 100;
-            stale = pid_missing >= MANAGED_LOCK_PID_GRACE_MS;
-        }
-
-        if stale {
-            managed_remove_tree(lock);
-            pid_missing = 0;
-            continue;
-        }
+        if got return lock, "";
 
         sleep_milliseconds(100);
         waited += 100;
     }
 
-    return "", sprint("another process has been starting the managed server for %s; if none is, remove %", MANAGED_LOCK_WAIT_SECONDS, lock);
+    Files.close(*lock);
+
+    return .{}, sprint("another process has been starting the managed server for %s; if none is, remove %", MANAGED_LOCK_WAIT_SECONDS, path);
 }
 
-release_managed_lock :: (lock: string) {
-    managed_remove_tree(lock);
-}
-
-file_exists_managed :: (path: string) -> bool {
-    return File_Utilities.file_exists(path);
+release_managed_lock :: (lock: *Files.Stream) {
+    Files.close(lock);
 }
 
 managed_tool :: (bin: string, name: string) -> string {
@@ -578,7 +515,7 @@ managed_tool :: (bin: string, name: string) -> string {
 }
 
 managed_binaries_ready :: (bin: string) -> bool {
-    return file_exists_managed(managed_tool(bin, "pg_ctl")) && file_exists_managed(managed_tool(bin, "postgres"));
+    return Files.exists(managed_tool(bin, "pg_ctl")) && Files.exists(managed_tool(bin, "postgres"));
 }
 
 managed_major :: (version: string) -> string {
@@ -595,14 +532,29 @@ managed_has_quote :: (path: string) -> bool {
 
 // Runs a program, capturing its output. The text is what it printed on failure.
 managed_run :: (args: ..string) -> bool, string {
-    result, output, errors, _ := Proc.run_command(..args, capture_and_return_output = true);
-    if result.type == .FAILED_TO_LAUNCH return false, sprint("cannot run %", args[0]);
+    result := Sys.run(..args);
 
-    if result.type != .EXITED || result.exit_code != 0 {
-        return false, sprint("% exited with %: % %", args[0], result.exit_code, errors, output);
+    defer Sys.free_run(*result);
+
+    if result.status == .NOT_STARTED return false, sprint("cannot run %", args[0]);
+
+    if !Sys.succeeded(result) {
+        return false, sprint("% exited with %: % %", args[0], result.code, result.err, result.out);
     }
 
-    return true, output;
+    return true, copy_string(result.out,, temp);
+}
+
+// Downloads `url` into the file `path`: an error text, empty when it worked.
+managed_download :: (url: string, path: string) -> string {
+    #if TLS {
+        error := Http.download(url, path, max_size = MANAGED_DOWNLOAD_LIMIT);
+        if error.kind != .NONE return Http.error_text(error);
+
+        return "";
+    } else {
+        return "managed mode needs the Extensions/Tls module to download over https; build with TLS on";
+    }
 }
 
 // Runs `pg_ctl start`. On Windows the server it launches inherits pg_ctl's output handles and
@@ -623,26 +575,12 @@ managed_run_start :: (args: ..string) -> bool, string {
     return true, "";
 }
 
-managed_remove_tree :: (path: string) {
-    #if OS == .WINDOWS {
-        native := copy_string(path,, temp);
-        for *native if it.* == #char "/" it.* = #char "\\";
-        managed_run("cmd", "/c", "rmdir", "/s", "/q", native);
-    } else {
-        managed_run("rm", "-rf", path);
-    }
-}
-
-managed_sha256_hex :: (data: string) -> string {
-    return Digest.to_hex(Digest.digest(.SHA256, data));
-}
-
 // A short folder for the socket when the data folder's own path would not fit in a socket address.
 managed_default_socket_dir :: (data: string) -> string {
     inside := sprint("%/sock", data);
     if inside.count + 16 <= 100 return inside;
 
-    return sprint("/tmp/jacket-pg-%", slice(managed_sha256_hex(data), 0, 16));
+    return sprint("/tmp/jacket-pg-%", slice(Digest.to_hex(Digest.digest(.SHA256, data)), 0, 16));
 }
 
 managed_conf :: (port: u16, socket_dir: string, extra: string) -> string {
@@ -705,8 +643,8 @@ PID_LINE_PORT :: 3;
 PID_LINE_SOCKET :: 4;
 
 managed_describe_running :: (server: *Managed_Server) -> bool {
-    text, ok := read_entire_file(sprint("%/postmaster.pid", server.data_dir));
-    if !ok return false;
+    text, failure := Files.read_text(sprint("%/postmaster.pid", server.data_dir));
+    if Files.failed(failure) return false;
 
     defer free(text.data);
     lines := split(text, "\n");

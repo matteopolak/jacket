@@ -34,6 +34,7 @@ pub(crate) enum Home {
 pub(crate) fn func_debug(
     index: usize,
     name: String,
+    first_line: Option<u32>,
     locs: Vec<SrcLoc>,
     homes: &[Option<Home>],
     compiled: &cranelift_codegen::CompiledCode,
@@ -66,6 +67,7 @@ pub(crate) fn func_debug(
     FuncDebug {
         index,
         name,
+        first_line,
         locs,
         ranges,
         vars,
@@ -82,6 +84,9 @@ pub(crate) struct Place {
 
 /// The (segment, section) names of a Mach-O section.
 type SegmentAndSection = (Vec<u8>, Vec<u8>);
+
+/// A section's address, file offset and size in the written object.
+type SectionPlace = (u64, u64, u64);
 
 /// A value in a debug section to raise by the address of the section it points into, which the
 /// object writer only knows when it lays the file out (Mach-O; [`patch_macho`]).
@@ -141,10 +146,12 @@ fn install(
     let symbols = encoded.symbols;
 
     // Each section's bytes move into the object, so the encoded copy is not held beside it.
-    for (id, mut data, relocations) in encoded.sections {
+    for (id, data, relocations) in encoded.sections {
         let id = &id;
         let section = ids[id];
-        let mut relocs = Vec::new();
+
+        // The object checks each relocation against the section's size.
+        object.set_section_data(section, data, 1);
 
         for r in &relocations {
             match r.target {
@@ -176,14 +183,17 @@ fn install(
                         });
                     }
 
-                    relocs.push((r.offset, r.size, object.section_symbol(target), addend));
+                    let target = object.section_symbol(target);
+
+                    add_absolute(object, section, r.offset, r.size, target, addend)?;
                 }
                 RelocationTarget::Section(to) => {
                     // Mach-O debug sections stay in the objects and are never linked
                     // together: an offset into another one is final as it is.
                     if macho {
                         layout.write_uint(
-                            &mut data[r.offset..r.offset + r.size as usize],
+                            &mut object.section_mut(section).data_mut()
+                                [r.offset..r.offset + r.size as usize],
                             r.addend as u64,
                         );
                     } else {
@@ -195,86 +205,132 @@ fn install(
                             .into());
                         };
 
-                        relocs.push((r.offset, r.size, object.section_symbol(to), r.addend));
+                        let to = object.section_symbol(to);
+
+                        add_absolute(object, section, r.offset, r.size, to, r.addend)?;
                     }
                 }
             }
-        }
-
-        object.set_section_data(section, data, 1);
-
-        for (offset, size, symbol, addend) in relocs {
-            object
-                .add_relocation(
-                    section,
-                    ObjReloc {
-                        offset: offset as u64,
-                        symbol,
-                        addend,
-                        flags: RelocationFlags::Generic {
-                            kind: RelocationKind::Absolute,
-                            encoding: RelocationEncoding::Generic,
-                            size: size * 8,
-                        },
-                    },
-                )
-                .map_err(|e| format!("could not write debug information: {e}"))?;
         }
     }
 
     Ok(patches)
 }
 
-/// Add each section's address to the values that point into it, in the written Mach-O object
-/// `bytes`. Relocations in debug sections are against sections, and on Mach-O the value in
-/// place is the address the relocation resolves to in the object, as lldb and `dsymutil` read
-/// it; the object writer stores only the offset.
+/// An absolute relocation of `size` bytes at `offset` in `section`, to `symbol` plus `addend`.
+fn add_absolute(
+    object: &mut Object<'static>,
+    section: SectionId,
+    offset: usize,
+    size: u8,
+    symbol: SymbolId,
+    addend: i64,
+) -> R<()> {
+    object
+        .add_relocation(
+            section,
+            ObjReloc {
+                offset: offset as u64,
+                symbol,
+                addend,
+                flags: RelocationFlags::Generic {
+                    kind: RelocationKind::Absolute,
+                    encoding: RelocationEncoding::Generic,
+                    size: size * 8,
+                },
+            },
+        )
+        .map_err(|e| format!("could not write debug information: {e}").into())
+}
+
+/// Add each section's address to the values that point into it, in the Mach-O object written at
+/// `path`. Relocations in debug sections are against sections, and on Mach-O the value in place
+/// is the address the relocation resolves to in the object, as lldb and `dsymutil` read it; the
+/// object writer stores only the offset.
+///
+/// Only the headers and one debug section at a time are read, patched and written back, so the
+/// object is not held in memory whole.
 pub(crate) fn patch_macho(
-    bytes: &mut [u8],
+    path: &std::path::Path,
     patches: &[Patch],
     layout: &jaic::layout::DataLayout,
 ) -> R<()> {
+    use std::io::{Read, Seek, SeekFrom, Write};
+
     use object::{Object as _, ObjectSection as _};
 
     if patches.is_empty() {
         return Ok(());
     }
 
-    let file =
-        object::File::parse(&*bytes).map_err(|e| format!("could not read the object: {e}"))?;
-    let mut sections: HashMap<(Vec<u8>, Vec<u8>), (u64, u64)> = HashMap::default();
+    let failed = |reason: &dyn std::fmt::Display| format!("could not patch the object: {reason}");
+    let mut file = std::fs::OpenOptions::new()
+        .read(true)
+        .write(true)
+        .open(path)
+        .map_err(|e| failed(&jaic::io_reason(&e)))?;
+    // Section address, file offset and size, by (segment, section).
+    let mut sections: HashMap<SegmentAndSection, SectionPlace> = HashMap::default();
 
-    for s in file.sections() {
-        let segment = s
-            .segment_name_bytes()
-            .map_err(|e| e.to_string())?
-            .unwrap_or_default()
-            .to_vec();
-        let name = s.name_bytes().map_err(|e| e.to_string())?.to_vec();
-        let offset = s.file_range().map_or(0, |(offset, _)| offset);
+    {
+        let cache = object::read::ReadCache::new(&file);
+        let parsed = object::File::parse(&cache).map_err(|e| failed(&e))?;
 
-        sections.insert((segment, name), (s.address(), offset));
+        for s in parsed.sections() {
+            let segment = s
+                .segment_name_bytes()
+                .map_err(|e| e.to_string())?
+                .unwrap_or_default()
+                .to_vec();
+            let name = s.name_bytes().map_err(|e| e.to_string())?.to_vec();
+            let (offset, size) = s.file_range().unwrap_or((0, 0));
+
+            sections.insert((segment, name), (s.address(), offset, size));
+        }
     }
 
-    drop(file);
+    let mut by_section: Vec<(&'static str, Vec<&Patch>)> = Vec::new();
 
     for p in patches {
-        let Some(&(target, _)) = sections.get(&*p.target) else {
-            return Err(format!("no section `{}`", String::from_utf8_lossy(&p.target.1)).into());
-        };
+        match by_section
+            .iter_mut()
+            .find(|(name, _)| *name == p.debug_section)
+        {
+            Some((_, list)) => list.push(p),
+            None => by_section.push((p.debug_section, vec![p])),
+        }
+    }
 
-        if target == 0 {
-            continue;
+    for (name, list) in by_section {
+        let key = (b"__DWARF".to_vec(), name.as_bytes().to_vec());
+        let Some(&(_, base, size)) = sections.get(&key) else {
+            return Err(format!("no section `{name}`").into());
+        };
+        let mut bytes = vec![0; size as usize];
+
+        file.seek(SeekFrom::Start(base))
+            .and_then(|_| file.read_exact(&mut bytes))
+            .map_err(|e| failed(&jaic::io_reason(&e)))?;
+
+        for p in list {
+            let Some(&(target, ..)) = sections.get(&*p.target) else {
+                return Err(
+                    format!("no section `{}`", String::from_utf8_lossy(&p.target.1)).into(),
+                );
+            };
+
+            if target == 0 {
+                continue;
+            }
+
+            let value = layout.read_u64(&bytes[p.offset..p.offset + 8]);
+
+            layout.write_u64(&mut bytes[p.offset..p.offset + 8], value + target);
         }
 
-        let key = (b"__DWARF".to_vec(), p.debug_section.as_bytes().to_vec());
-        let Some(&(_, base)) = sections.get(&key) else {
-            return Err(format!("no section `{}`", p.debug_section).into());
-        };
-        let at = base as usize + p.offset;
-        let value = layout.read_u64(&bytes[at..at + 8]);
-
-        layout.write_u64(&mut bytes[at..at + 8], value + target);
+        file.seek(SeekFrom::Start(base))
+            .and_then(|_| file.write_all(&bytes))
+            .map_err(|e| failed(&jaic::io_reason(&e)))?;
     }
 
     Ok(())
@@ -302,5 +358,85 @@ fn macho_name(id: gimli::SectionId) -> &'static str {
         gimli::SectionId::DebugLocLists => "__debug_loclists",
         gimli::SectionId::DebugFrame => "__debug_frame",
         _ => "__debug_other",
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use object::write::{Object, StandardSection};
+    use object::{Architecture, BinaryFormat, Endianness, SectionKind};
+
+    use super::*;
+
+    /// The values in a Mach-O object's debug sections that point into another section get that
+    /// section's address added in the file, and nothing else in the file changes.
+    #[test]
+    fn macho_debug_addresses_are_patched_in_the_written_file() {
+        let mut object = Object::new(
+            BinaryFormat::MachO,
+            Architecture::X86_64,
+            Endianness::Little,
+        );
+        let text = object.section_id(StandardSection::Text);
+        let data = object.section_id(StandardSection::Data);
+        let info = object.add_section(
+            b"__DWARF".to_vec(),
+            b"__debug_info".to_vec(),
+            SectionKind::Debug,
+        );
+
+        object.append_section_data(text, &[0x90; 100], 16);
+        object.append_section_data(data, &[7; 64], 16);
+        object.set_section_data(info, vec![1; 32], 1);
+
+        let dir = test_support::TempDir::new("macho-patch");
+        let path = dir.join("patch.o");
+        let file = std::fs::File::create(&path).unwrap();
+
+        object.write_stream(std::io::BufWriter::new(file)).unwrap();
+        let before = std::fs::read(&path).unwrap();
+        let (address, info_at) = {
+            use object::{Object as _, ObjectSection as _};
+
+            let parsed = object::File::parse(&*before).unwrap();
+            let data = parsed.section_by_name("__data").unwrap();
+            let info = parsed.section_by_name("__debug_info").unwrap();
+
+            (data.address(), info.file_range().unwrap().0 as usize)
+        };
+
+        assert_ne!(address, 0, "the data section is laid out after the text");
+        let target: Rc<SegmentAndSection> = Rc::new((b"__DATA".to_vec(), b"__data".to_vec()));
+        let patches = [8, 24].map(|offset| Patch {
+            debug_section: "__debug_info",
+            offset,
+            target: Rc::clone(&target),
+        });
+        let layout = jaic::layout::DataLayout::lp64_little();
+
+        patch_macho(&path, &patches, &layout).unwrap();
+
+        let after = std::fs::read(&path).unwrap();
+        let base = layout.read_u64(&[1; 8]);
+
+        assert_eq!(after.len(), before.len());
+
+        for (i, (a, b)) in after.iter().zip(&before).enumerate() {
+            let patched = [8, 24]
+                .iter()
+                .any(|&o| (info_at + o..info_at + o + 8).contains(&i));
+
+            assert!(
+                a == b || patched,
+                "byte {i} changed outside the patched values"
+            );
+        }
+
+        for offset in [8, 24] {
+            let at = info_at + offset;
+            let value = layout.read_u64(&after[at..at + 8]);
+
+            assert_eq!(value, base + address);
+        }
     }
 }

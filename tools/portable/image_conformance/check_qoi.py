@@ -9,6 +9,8 @@ import ctypes as C
 import sys
 import json
 
+from toolkit.test_data import source
+
 root = Path(sys.argv[1]).resolve()
 reference = root / "qoi-reference"
 library = reference / "libqoi_reference.so"
@@ -79,7 +81,7 @@ for mode in sys.argv[2:]:
             assert rgba == expected, (mode, case["name"], variant)
             encoder_checks += 1
 summary = {
-    "revision": "ffb2d2cb74a1de60819b21b939f7209aa53e91c1",
+    "revision": source("image-qoi").commit,
     "header_sha256": hashlib.sha256((reference / "qoi.h").read_bytes()).hexdigest(),
     "reference_cases": 648,
     "opcode_cases": 24,

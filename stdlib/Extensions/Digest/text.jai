@@ -59,8 +59,8 @@ from_hex :: ($S: Type, text: string) -> S, bool {
     if text.count != 2 * count return sum, false;
 
     for 0..count - 1 {
-        high := hex_value(text[it * 2]);
-        low := hex_value(text[it * 2 + 1]);
+        high := Text.hex_digit(text[it * 2]);
+        low := Text.hex_digit(text[it * 2 + 1]);
 
         if high < 0 || low < 0 {
             none: S;
@@ -73,12 +73,5 @@ from_hex :: ($S: Type, text: string) -> S, bool {
     return sum, true;
 }
 
-#scope_module
-
-hex_value :: (c: u8) -> s64 {
-    if c >= #char "0" && c <= #char "9" return c - #char "0";
-    if c >= #char "a" && c <= #char "f" return c - #char "a" + 10;
-    if c >= #char "A" && c <= #char "F" return c - #char "A" + 10;
-
-    return -1;
-}
+#scope_file
+Text :: #import "Extensions/Text";

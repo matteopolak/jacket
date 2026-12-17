@@ -581,14 +581,6 @@ json_array_next :: (r: *Json_Reader, first: *bool) -> Array_Status {
 
 #scope_module
 
-hex_value :: (c: u8) -> int {
-    if c >= #char "0" && c <= #char "9" return c - #char "0";
-    if c >= #char "a" && c <= #char "f" return c - #char "a" + 10;
-    if c >= #char "A" && c <= #char "F" return c - #char "A" + 10;
-
-    return -1;
-}
-
 // Four hex digits at `at`, or -1.
 hex4 :: (text: string, at: int) -> int #no_abc {
     if at + 4 > text.count return -1;
@@ -596,7 +588,7 @@ hex4 :: (text: string, at: int) -> int #no_abc {
     value := 0;
 
     for 0..3 {
-        digit := hex_value(text[at + it]);
+        digit := Text.hex_digit(text[at + it]);
 
         if digit < 0 return -1;
 
@@ -833,7 +825,7 @@ unescape_into :: (raw: string, dest: *u8, scalar: bool) -> int {
                 code = 0x10000 + ((code - 0xd800) << 10) + (low - 0xdc00);
             }
 
-            out += Utf8.encode(cast(u32) code, *dest[out]);
+            out += Text.encode(cast(u32) code, *dest[out]);
 
             continue;
         }

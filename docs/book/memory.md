@@ -185,7 +185,7 @@ main :: () {
     print("% allocations, % frees\n", counts.allocations, counts.frees);
 ```
 
-Of the 17 allocations, only the four token arrays are given back. The standard library has allocators for common patterns, such as a pool that frees everything at once ([Pool](../../stdlib/Pool)) and an arena ([Extensions/Frame_Arena](../extensions/frame-arena.md)).
+Of the 17 allocations, only the four token arrays are given back. The standard library has allocators for common patterns, such as a pool that frees everything at once ([Pool](../../stdlib/Pool)) and an arena ([Extensions/Allocators](../extensions/allocators.md)).
 
 ## Temporary storage
 

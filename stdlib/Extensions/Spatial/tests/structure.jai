@@ -19,7 +19,7 @@ two_boxes_cost_the_area_of_their_union :: () {
         .{ 1, .{ Vec3.ZERO, Vec3.ONE } },
         .{ 2, .{ Vec3.{ 1, 0, 0 }, Vec3.{ 2, 1, 1 } } },
     ]);
-    defer deinit(*bvh);
+    defer free(*bvh);
 
     expect(cost(*bvh) == 10, tprint("cost %", cost(*bvh)));
 } @test
@@ -37,7 +37,7 @@ the_surface_area_heuristic_pairs_the_close_boxes :: () {
     for layout: 0..2 {
         bvh: Bvh(3, float32, int);
 
-        defer deinit(*bvh);
+        defer free(*bvh);
 
         if layout == 0 {
             build(*bvh, items);
@@ -66,7 +66,7 @@ inserting_a_box_pairs_it_with_its_neighbor :: () {
     for k: 0..3 {
         bvh: Bvh(2, float32, int);
 
-        defer deinit(*bvh);
+        defer free(*bvh);
 
         boxes := Aabb2.[a, b, c];
 
@@ -99,6 +99,7 @@ everything_the_grid_holds_comes_from_its_own_allocator :: () {
     other: Tally;
 
     items := diagonal(40);
+
     defer array_free(items);
 
     {
@@ -108,6 +109,7 @@ everything_the_grid_holds_comes_from_its_own_allocator :: () {
         for items insert(*grid, it.handle, it.box);
         for items move(*grid, it.handle, items[(it_index + 1) % items.count].box);
         for items if it_index % 3 == 0 delete(*grid, it.handle);
+
         clear(*grid);
         insert(*grid, 1, .{ Vec3.ZERO, Vec3.ONE });
     }
@@ -118,11 +120,11 @@ everything_the_grid_holds_comes_from_its_own_allocator :: () {
 
     {
         push_allocator(tally_proc, *other);
-        deinit(*grid);
+        free(*grid);
     }
 
-    expect(own.outstanding == 0, tprint("% blocks left after deinit", own.outstanding));
-    expect(other.allocations == 0 && other.outstanding == 0, "deinit touched the context allocator");
+    expect(own.outstanding == 0, tprint("% blocks left after free", own.outstanding));
+    expect(other.allocations == 0 && other.outstanding == 0, "free touched the context allocator");
 } @test
 
 everything_the_tree_holds_comes_from_its_own_allocator :: () {
@@ -131,6 +133,7 @@ everything_the_tree_holds_comes_from_its_own_allocator :: () {
     other: Tally;
 
     items := diagonal(40);
+
     defer array_free(items);
 
     {
@@ -157,11 +160,11 @@ everything_the_tree_holds_comes_from_its_own_allocator :: () {
 
     {
         push_allocator(tally_proc, *other);
-        deinit(*bvh);
+        free(*bvh);
     }
 
-    expect(own.outstanding == 0, tprint("% blocks left after deinit", own.outstanding));
-    expect(other.allocations == 0 && other.outstanding == 0, "deinit touched the context allocator");
+    expect(own.outstanding == 0, tprint("% blocks left after free", own.outstanding));
+    expect(other.allocations == 0 && other.outstanding == 0, "free touched the context allocator");
 } @test
 
 // ---- Far away ----
@@ -172,13 +175,14 @@ boxes_beyond_the_range_of_cell_numbers_are_still_told_apart :: () {
     grid: Grid(2, float32, int);
 
     init(*grid, 1);
-    defer deinit(*grid);
+    defer free(*grid);
 
     xs := float32.[1.5e9, 2.5e9, 4.0e9, -1.5e9, -2.5e9, 1.0e12, -1.0e12, 0];
 
     for xs insert(*grid, it_index, Aabb2.{ Vec2.{ it, 0 }, Vec2.{ it + 1000, 1 } });
 
     found: [..] int;
+
     defer array_free(found);
 
     for xs {
@@ -202,5 +206,5 @@ building_over_a_duplicate_handle_fails_an_assert :: () {
     bvh: Bvh(2, float32, int);
 
     build(*bvh, items);
-    deinit(*bvh);
+    free(*bvh);
 } @test @should_fail

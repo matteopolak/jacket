@@ -55,6 +55,9 @@ pub(crate) fn sections(
                 FuncDebug {
                     index: f.index,
                     name: f.name,
+                    first_line: program.funcs[f.index]
+                        .as_ref()
+                        .and_then(jaic_dwarf::first_line),
                     locs: f.locs,
                     ranges,
                     vars: Vec::new(),

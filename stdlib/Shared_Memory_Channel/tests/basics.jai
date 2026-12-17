@@ -3,22 +3,7 @@
 C :: #import "Shared_Memory_Channel";
 P :: #import "POSIX";
 Layout :: #import "internal/shared-memory";
-
-Tracking :: struct {
-    base: Allocator;
-    outstanding: s64;
-}
-
-tracking_allocator :: (mode: Allocator_Mode, requested_size: s64, old_size: s64, old_memory: *void, allocator_data: *void) -> *void {
-    state := cast(*Tracking) allocator_data;
-    result := state.base.proc(mode, requested_size, old_size, old_memory, state.base.data);
-
-    if mode == .ALLOCATE && result state.outstanding += 1;
-    if mode == .RESIZE && !old_memory && result state.outstanding += 1;
-    if mode == .FREE && old_memory state.outstanding -= 1;
-
-    return result;
-}
+#load "../../Extensions/test-support/counting-allocator.jai";
 
 name_error_reported: bool;
 
@@ -45,9 +30,9 @@ main :: () {
     name := sprint("portable-%-channel", P.getpid());
 
     defer free(name);
-    tracking := Tracking.{ base = context.allocator };
+    tally: Tally;
     scoped := context;
-    scoped.allocator = .{ tracking_allocator, *tracking };
+    scoped.allocator = .{ tally_proc, *tally };
     ok: bool;
     reader: C.Read_Channel;
 
@@ -55,7 +40,7 @@ main :: () {
         ok, reader = C.reader_create_channel(name, 512);
     }
 
-    assert(tracking.outstanding > 0);
+    assert(tally.outstanding > 0);
 
     assert(ok && reader.header.data_size_in_bytes == 256);
     connected, writer := C.writer_connect(name);
@@ -138,7 +123,7 @@ main :: () {
     reader.header.magic = old_magic;
     assert(C.writer_disconnect(*writer));
     assert(C.reader_release_channel(*reader));
-    assert(tracking.outstanding == 0);
+    assert(tally.outstanding == 0);
     connected, writer = C.writer_connect(name, true);
     assert(!connected);
     print("ok\n");

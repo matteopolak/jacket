@@ -24,11 +24,9 @@ import re
 from pathlib import Path
 
 from repo_output import output_dir
-from toolkit.download import pinned
+from toolkit.test_data import archive
 from toolkit.format_suite import license_text, string_cases
 
-URL = "https://www.rfc-editor.org/rfc/rfc9562.txt"
-SHA256 = "041870106b8701d9fa9261dcbc1679a6b7ab18cb179b37b69d7232431eac8042"
 UUID = r"[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}"
 
 
@@ -76,7 +74,7 @@ def vectors(text: str) -> list[str]:
 def fetch() -> Path:
     target = output_dir("uuid-conformance")
     target.mkdir(parents=True, exist_ok=True)
-    source = pinned(URL, SHA256, "uuid-conformance/rfc9562.txt")
+    source = archive("rfc9562")
     text = source.read_text(encoding="utf-8")
     (target / "rfc9562.txt").write_bytes(source.read_bytes())
     (target / "vectors.txt").write_text("".join(vectors(text)), encoding="ascii")

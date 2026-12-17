@@ -17,6 +17,7 @@
 // ```
 
 #import "Basic";
+Text :: #import "Extensions/Text";
 #load "rng.jai";
 #load "values.jai";
 #load "runner.jai";

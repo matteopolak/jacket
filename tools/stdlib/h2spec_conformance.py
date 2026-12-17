@@ -4,7 +4,7 @@
     python3 tools/stdlib/h2spec_conformance.py
     python3 tools/stdlib/h2spec_conformance.py --jaic path/to/jaic --update   # rewrite the expected failures
 
-h2spec is the pinned release binary (SHA-256 checked). It runs in the `bench.sandbox` sandbox together with the
+h2spec is the release binary tools/test-data.toml pins (SHA-256 checked). It runs in the `bench.sandbox` sandbox together with the
 server under test (`tools/stdlib/h2spec/server.jai`, built here with the compiler under test): no network beyond
 their own loopback, no home directory, no repository. The strict mode is on, so the SHOULD rules are tested too.
 
@@ -27,7 +27,8 @@ from pathlib import Path
 from native.http_native import ensure_native_libraries
 from repo_output import shared_output_dir
 from toolkit.cli import add_jaic_argument
-from toolkit.download import pinned
+from toolkit.test_data import archive as test_archive
+from toolkit.test_data import source
 from toolkit.repo import stdlib_env
 from toolkit.sandboxed import run_sandboxed
 
@@ -35,9 +36,7 @@ HERE = Path(__file__).resolve().parent
 SERVER = HERE / "h2spec" / "server.jai"
 EXPECTED = HERE / "h2spec_expected_failures.txt"
 
-H2SPEC = "2.6.0"
-ARCHIVE = (f"https://github.com/summerwind/h2spec/releases/download/v{H2SPEC}/h2spec_linux_amd64.tar.gz",
-           "157ee0de702e01ad40e752dbf074b366027e550c8e7504f9450da2809e279318")
+H2SPEC = source("h2spec").get("version")
 PORT = 18443
 
 # Starts the server, waits for its port, runs h2spec, stops the server; h2spec's status is the result.
@@ -58,7 +57,7 @@ def fetch_h2spec(work: Path) -> Path:
         raise SystemExit("the h2spec run is Linux only")
     binary = work / "h2spec"
     if not binary.exists():
-        archive = pinned(ARCHIVE[0], ARCHIVE[1], f"h2spec/h2spec-{H2SPEC}-linux-amd64.tar.gz")
+        archive = test_archive("h2spec")
         with tarfile.open(archive) as tar:
             tar.extract(tar.getmember("h2spec"), work, filter="data")
         binary.chmod(0o755)

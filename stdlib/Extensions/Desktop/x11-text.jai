@@ -8,6 +8,7 @@
 // Xlib needs the process to have chosen its locale to know how to decode text, so the first use calls
 // `setlocale(LC_CTYPE, "")`, which reads the usual LC_* and LANG variables.
 Posix_Text :: #import "internal/bindings/posix/text";
+Text :: #import "Extensions/Text";
 
 Text_Context :: struct {
     window: X11.Window;
@@ -355,21 +356,10 @@ report_preedit :: (found: *Text_Context) {
 }
 
 append_utf8 :: (text: *[..] u8, point: u32) {
-    if point < 0x80 {
-        array_add(text, cast(u8) point);
-    } else if point < 0x800 {
-        array_add(text, cast(u8) (0xC0 | (point >> 6)));
-        array_add(text, cast(u8) (0x80 | (point & 0x3F)));
-    } else if point < 0x10000 {
-        array_add(text, cast(u8) (0xE0 | (point >> 12)));
-        array_add(text, cast(u8) (0x80 | ((point >> 6) & 0x3F)));
-        array_add(text, cast(u8) (0x80 | (point & 0x3F)));
-    } else {
-        array_add(text, cast(u8) (0xF0 | (point >> 18)));
-        array_add(text, cast(u8) (0x80 | ((point >> 12) & 0x3F)));
-        array_add(text, cast(u8) (0x80 | ((point >> 6) & 0x3F)));
-        array_add(text, cast(u8) (0x80 | (point & 0x3F)));
-    }
+    bytes: [4] u8;
+    count := Text.encode(point, bytes.data);
+
+    for 0..count - 1 array_add(text, bytes[it]);
 }
 
 // Reads the code points of an `XIMText`: wide characters are UTF-32 on Linux, and multi-byte text is in the locale's

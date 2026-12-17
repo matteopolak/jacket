@@ -31,11 +31,7 @@ their path, so the import says the code is jaic-only:
 | `#import "Extensions/Pack";` | Half floats, normalized integers, packed color words, octahedral vectors, quaternions in 32 bits and a bit packer ([docs](../../docs/extensions/pack.md)) |
 | `#import "Extensions/System";` | Environment variables, `run` for programs with captured output and exit status, host and user name ([docs](../../docs/extensions/system.md)) |
 | `#import "Extensions/Text";` | Strict UTF-8, vectorized search, trim, split, join, replace, ASCII case and whole-number parsing ([docs](../../docs/extensions/text.md)) |
-| `#import "Extensions/Mimalloc";` | mimalloc as a `context.allocator`, with heaps freed in one call ([docs](../../docs/extensions/mimalloc.md)) |
-| `#import "Extensions/Tlsf";` | A constant-time two-level segregated fit allocator over memory you provide ([docs](../../docs/extensions/tlsf.md)) |
-| `#import "Extensions/Frame_Arena";` | Fixed-capacity per-frame arenas, including a double-frame pair ([docs](../../docs/extensions/frame-arena.md)) |
-| `#import "Extensions/Stack_Allocator";` | A last-in, first-out allocator with `mark` and `rewind` ([docs](../../docs/extensions/stack-allocator.md)) |
-| `#import "Extensions/Simple_Package";` | `free_package`, which releases a `Simple_Package` `Load_Package` after `init_from_file` ([docs](../../docs/extensions/simple-package.md)) |
+| `#import "Extensions/Allocators";` | Per-frame arenas, a stack allocator, a constant-time general allocator and mimalloc as a `context.allocator` ([docs](../../docs/extensions/allocators.md)) |
 | `#import "Extensions/Android_App";` | The window, assets and system log of an Android native activity, on top of `Android` ([docs](../../docs/extensions/android-app.md)) |
 | `#import "Extensions/File";` | Files, folders and paths in one module: atomic whole-file writes, streams, sorted listings and walks, copy and move, temp files and memory mapping ([docs](../../docs/extensions/file.md)) |
 | `#import "Extensions/Digest";` | MD5, SHA-1 and SHA-2 in Jai, checksums and fast hashes, one shape for one-shot, incremental and file digests ([docs](../../docs/extensions/digest.md)) |

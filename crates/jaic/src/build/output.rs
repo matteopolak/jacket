@@ -174,7 +174,7 @@ pub(super) fn write_now(
         let mut reg = shared.borrow_mut();
 
         if let Some(backend) = reg.env.backend.as_mut() {
-            let objects = backend.write_objects(&compiler.out.program, &settings, &output);
+            let objects = backend.write_objects(&mut compiler.out.program, &settings, &output);
 
             return match objects {
                 Ok(o) => {
@@ -221,7 +221,7 @@ pub(super) fn write_now(
             .as_mut()
             .expect("only a backend writes output");
 
-        backend.write_output(&compiler.out.program, &settings, &output)
+        backend.write_output(&mut compiler.out.program, &settings, &output)
     };
 
     match &written {

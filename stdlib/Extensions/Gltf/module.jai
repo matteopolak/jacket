@@ -341,6 +341,7 @@ reference :: (value: Json_Field(u32)) -> s64 {
 #import "Hash_Table";
 #import "Extensions/Json";
 #import "Base64";
+Text :: #import "Extensions/Text";
 
 // One bounded URI path for both buffer and image resources.
 resolve_resource :: (uri: string, resolver: Gltf_Resolver, limit: s64, image: bool) -> string, bool {

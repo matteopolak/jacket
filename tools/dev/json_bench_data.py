@@ -13,23 +13,25 @@ import sys
 from pathlib import Path
 
 
-from toolkit.download import fetch
+from toolkit.test_data import repo_file
 from repo_output import output_dir
 
-SIMDJSON = "https://raw.githubusercontent.com/simdjson/simdjson/master/jsonexamples/"
-NATIVEJSON = "https://raw.githubusercontent.com/miloyip/nativejson-benchmark/master/data/"
-FILES = [("twitter.json", SIMDJSON), ("canada.json", NATIVEJSON), ("citm_catalog.json", SIMDJSON)]
+FILES = [
+    ("twitter.json", "simdjson", "jsonexamples/"),
+    ("canada.json", "nativejson-benchmark", "data/"),
+    ("citm_catalog.json", "simdjson", "jsonexamples/"),
+]
 
 
 def fetch_data(target=None):
     target = target or output_dir("json-bench-data")
     os.makedirs(target, exist_ok=True)
 
-    for name, base in FILES:
+    for name, entry, folder in FILES:
         path = os.path.join(target, name)
 
         if not os.path.exists(path):
-            Path(path).write_bytes(fetch(base + name))
+            Path(path).write_bytes(repo_file(entry, folder + name))
 
         print("%s: %d bytes" % (path, os.path.getsize(path)))
 

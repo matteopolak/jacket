@@ -315,30 +315,7 @@ random_code_point :: (r: *Rng) -> u32 {
 
 // Writes `code` at `dst` as UTF-8 and returns the byte count.
 put_code_point :: (dst: *u8, code: u32) -> s64 {
-    if code < 0x80 {
-        dst[0] = cast,trunc(u8) code;
-        return 1;
-    }
-
-    if code < 0x800 {
-        dst[0] = cast,trunc(u8) (0xC0 | (code >> 6));
-        dst[1] = cast,trunc(u8) (0x80 | (code & 0x3F));
-        return 2;
-    }
-
-    if code < 0x10000 {
-        dst[0] = cast,trunc(u8) (0xE0 | (code >> 12));
-        dst[1] = cast,trunc(u8) (0x80 | ((code >> 6) & 0x3F));
-        dst[2] = cast,trunc(u8) (0x80 | (code & 0x3F));
-        return 3;
-    }
-
-    dst[0] = cast,trunc(u8) (0xF0 | (code >> 18));
-    dst[1] = cast,trunc(u8) (0x80 | ((code >> 12) & 0x3F));
-    dst[2] = cast,trunc(u8) (0x80 | ((code >> 6) & 0x3F));
-    dst[3] = cast,trunc(u8) (0x80 | (code & 0x3F));
-
-    return 4;
+    return Text.encode(code, dst);
 }
 
 // Writes one malformed sequence of at most four bytes and returns its length.

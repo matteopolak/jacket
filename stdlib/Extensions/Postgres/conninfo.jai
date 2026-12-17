@@ -145,8 +145,8 @@ uri_decode :: (text: string) -> string, Pg_Error {
         high, low := -1, -1;
 
         if i + 2 < text.count {
-            high = hex_value(text[i + 1]);
-            low = hex_value(text[i + 2]);
+            high = Text.hex_digit(text[i + 1]);
+            low = Text.hex_digit(text[i + 2]);
         }
 
         if high < 0 || low < 0 {

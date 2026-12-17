@@ -132,12 +132,12 @@ New here? [Install Jacket](#installing), then read [the book](book/README.md).
 - [`Image`](extensions/image.md): decode and encode common formats, resize, crop and rotate.
 - [`Linear`](extensions/linear.md), [`Geometry`](extensions/geometry.md) and [`Spatial`](extensions/spatial.md): vector math, shape queries and spatial indexes.
 - [`Color`](extensions/color.md), [`Ease`](extensions/ease.md), [`Noise`](extensions/noise.md) and [`Pack`](extensions/pack.md): color spaces, easing and springs, procedural noise, and packed GPU formats.
-- [`Audio_Stream`](extensions/audio-stream.md) and [`Audio_Output`](extensions/audio-output.md): WAV and Ogg Vorbis decoding, and buffered playback.
+- [`Audio`](extensions/audio.md): WAV and Ogg Vorbis decoding, buffered playback and an SDL3 device.
 - [`SIMD`](extensions/simd.md): portable vector types.
 
 ### Memory and performance
 
-- [`Mimalloc`](extensions/mimalloc.md), [`Tlsf`](extensions/tlsf.md), [`Frame_Arena`](extensions/frame-arena.md) and [`Stack_Allocator`](extensions/stack-allocator.md): allocators for different jobs.
+- [`Allocators`](extensions/allocators.md): frame arenas, a stack allocator, `Tlsf` and mimalloc, for different jobs.
 - [`Iprof_Trace`](extensions/iprof-trace.md): per-frame profiling timelines.
 
 ### Testing and tooling
@@ -145,7 +145,7 @@ New here? [Install Jacket](#installing), then read [the book](book/README.md).
 - [`Testing`](extensions/testing.md): `@test` procedures, checks, subtests and a leak-checking allocator.
 - [`Fuzz`](extensions/fuzz.md): argument generators and fuzz runners.
 - [`Jai_Format`](tools/jaifmt.md): the formatter as a library.
-- [`Build_Profile`](extensions/build-profile.md), [`Simple_Package`](extensions/simple-package.md) and [`String_Literal`](extensions/string-literal.md): helpers for build programs and compile-time errors.
+- [`Build_Profile`](extensions/build-profile.md) and [`String_Literal`](extensions/string-literal.md): helpers for build programs and compile-time errors.
 
 ### Embedded, WebAssembly and Android
 

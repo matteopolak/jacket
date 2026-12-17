@@ -15,6 +15,7 @@ import sys
 import time
 
 from ci.pins import load
+from toolkit.test_data import source
 from fetch import fetch
 from toolkit.repo import ROOT
 
@@ -104,8 +105,8 @@ async def run(args):
     pins = load()
     if sys.version.split()[0] != pins["python_websocket"]:
         raise RuntimeError(f"use pinned Python {pins['python_websocket']}")
-    assert importlib.metadata.version("websockets") == pins["websockets"]
-    print(f"Python {sys.version.split()[0]}, websockets {pins['websockets']}", flush=True)
+    assert importlib.metadata.version("websockets") == source("websockets").get("version")
+    print(f"Python {sys.version.split()[0]}, websockets {source('websockets').get('version')}", flush=True)
     env = dict(os.environ, JAIC_STDLIB=str(ROOT / "stdlib"))
     # Eight direction/transport/extension combinations, plus no-context-takeover clients.
     for tls in (False, True):

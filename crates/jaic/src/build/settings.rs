@@ -140,10 +140,11 @@ pub trait OutputBackend: Send {
     }
 
     /// Compiles `program` under `settings` and writes the result to `output`. Fails with the
-    /// message to report.
+    /// message to report. A backend that has compiled the whole program may free what only it
+    /// read ([`ir::Program::release_bodies`]), so a program is written once.
     fn write_output(
         &mut self,
-        program: &ir::Program,
+        program: &mut ir::Program,
         settings: &BuildSettings,
         output: &std::path::Path,
     ) -> Result<(), String>;
@@ -152,7 +153,7 @@ pub trait OutputBackend: Send {
     /// linker needs, without linking.
     fn write_objects(
         &mut self,
-        _program: &ir::Program,
+        _program: &mut ir::Program,
         _settings: &BuildSettings,
         _output: &std::path::Path,
     ) -> Result<LinkObjects, String> {
