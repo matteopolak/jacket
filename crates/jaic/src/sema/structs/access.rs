@@ -565,8 +565,8 @@ impl Compiler {
         }
 
         match self.ty.types.kind(t).clone() {
+            // `Direction.loose`: the enum type that takes any value of its integer type.
             TypeKind::Enum(_) if name.as_str() == "loose" => {
-                self.reject_lenient_loose_enum(span, t);
                 Ok(Operand::Type(self.ty.types.loose_enum(t)))
             }
             TypeKind::Enum(e) => {

@@ -114,22 +114,58 @@ pub fn same_shape(a: &dyn std::fmt::Debug, b: &dyn std::fmt::Debug) -> bool {
     shape_text(a) == shape_text(b)
 }
 
+thread_local! {
+    static COMPACT: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Whether a tree is being printed for [`shape_of_ranges`]: a body or value the parser stepped
+/// over prints where it is and the state it is read in, not what it reads as.
+pub(crate) fn printing_ranges() -> bool {
+    COMPACT.get()
+}
+
+/// [`shape`], where a body or value the parser stepped over stands for the text it is read from
+/// and the parser state it is read in (a parse is a function of both), without being read. Two
+/// trees of one parse mode have equal shapes of ranges when they have equal shapes.
+pub fn shape_of_ranges(tree: &dyn std::fmt::Debug) -> String {
+    let before = COMPACT.replace(true);
+    let text = shape_text(tree);
+
+    COMPACT.set(before);
+    text
+}
+
+/// What [`same_shape`] compares of a tree, made once to be compared with several others: a tree
+/// reads as another when their shapes are equal.
+pub fn shape(tree: &dyn std::fmt::Debug) -> String {
+    shape_text(tree)
+}
+
 /// A tree's debug text with the numbers that differ between two parses of the same text (the
 /// file, and the ids made in creation order) taken out.
 fn shape_text(tree: &dyn std::fmt::Debug) -> String {
     let text = format!("{tree:?}");
-    let mut out = String::new();
+    let mut out = String::with_capacity(text.len());
     let mut rest = text.as_str();
 
-    while let Some(at) = [rest.find("FileId("), rest.find("AstId(")]
-        .into_iter()
-        .flatten()
-        .min()
-    {
-        let open = at + rest[at..].find('(').unwrap_or(0);
+    // One pass: the next name that opens a number to take out is found from where the last one
+    // ended, not by searching the whole rest of the text for each kind again.
+    while let Some(at) = rest.find(['F', 'A']) {
+        let after = &rest[at..];
+        let name = ["FileId(", "AstId("]
+            .into_iter()
+            .find(|name| after.starts_with(name));
+
+        let Some(name) = name else {
+            out.push_str(&rest[..=at]);
+            rest = &rest[at + 1..];
+
+            continue;
+        };
+        let open = at + name.len();
         let close = open + rest[open..].find(')').unwrap_or(0);
 
-        out.push_str(&rest[..=open]);
+        out.push_str(&rest[..open]);
         out.push(')');
         rest = &rest[close + 1..];
     }

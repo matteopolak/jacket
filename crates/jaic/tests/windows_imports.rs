@@ -1,4 +1,6 @@
 //! Portable metadata controls; these tests never load or execute a Windows DLL.
+//!
+//! Ours: how jaic targets, hosts and links platforms, and its native runtime
 #![allow(
     clippy::disallowed_methods,
     reason = "Win32 records and wide strings are little-endian on every Windows target"

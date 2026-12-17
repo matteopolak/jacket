@@ -51,3 +51,4 @@ main :: () {
 }
 
 #import "Basic";
+// Cites: [@jblow-stream-2022-10-21-finishing-documenting-compiler-stuff-starbucks, 2:05:05], [@jblow-stream-2022-11-01-delivering-value-people, 0:50:34]

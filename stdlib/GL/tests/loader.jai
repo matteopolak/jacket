@@ -19,4 +19,5 @@ main :: () {
     print("resolved native glGetStringi\n");
 }
 
+// Ours: macOS GL loader glue
 //= exit 0

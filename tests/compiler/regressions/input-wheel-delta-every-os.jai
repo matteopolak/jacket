@@ -12,3 +12,4 @@ main :: () {
 
 // test.unsupported_modes: ["wasm-interp", "wasm-native"]
 // test.required_capabilities: ["a native window handle type (Window_Type has no wasm target)"]
+// Cites: [@52gearsent-svg/focus, modules/Linux_Display/ldx_input.jai:359]

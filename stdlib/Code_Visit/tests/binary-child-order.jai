@@ -20,5 +20,6 @@ main :: () {
     print("ok\n");
 }
 
+// Cites: [@kujukuju/metathreadsafe, module.jai:235]
 //= stdout
 //| ok

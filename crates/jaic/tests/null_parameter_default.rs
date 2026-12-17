@@ -1,4 +1,6 @@
 //! A parameter declared `p := null` takes a pointer to anything, like the local `p := null;`.
+//!
+//! Cites: [@jblow-2015-03-10-arguments-return-values, 0:02:39]
 use test_support::compiler::compile_source;
 
 fn outcome(source: &str) -> Result<(), String> {

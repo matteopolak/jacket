@@ -45,6 +45,7 @@ main :: () {
     print("ok\n");
 }
 
+// Cites: [@irvingwash/mechjet, build.jai:220], [@jblow-stream-2019-09-04-prematurely-optimizing-left-pad-js, 0:33:31], [@gabrielmfern/forbear, build.jai:468]
 //= stdout
 //| ok
 //= stderr

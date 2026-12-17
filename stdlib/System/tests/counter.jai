@@ -59,3 +59,4 @@ cpu_counter_lies_between_two_reads_of_the_clock :: () {
     #if CPU == .X64 F :: #import "internal/numerics/load-fence";
     #if CPU != .X64 P :: #import "POSIX";
 }
+// Cites: [@yanchith/editor, modules/Profiler/runtime.jai:51]

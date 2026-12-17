@@ -16,4 +16,5 @@ main :: () {
     print("ok\n");
 }
 
+// Ours: Gamepad glue over the shared SDL binding
 //= exit 0

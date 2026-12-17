@@ -63,3 +63,4 @@ signal_permit :: () {
     assert(pthread_cond_signal(*condition) == 0);
     assert(pthread_mutex_unlock(*mutex) == 0);
 }
+// Ours: jaic's sandbox host

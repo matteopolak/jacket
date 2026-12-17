@@ -63,3 +63,4 @@ c_library :: #system_library "libc";
 } else {
     C_Long :: s64;
 }
+// Ours: jaic's 32-bit and big-endian targets

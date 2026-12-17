@@ -1,4 +1,6 @@
 //! The lexer's platform tags cover every target the compiler can select.
+//!
+//! Ours: how jaic targets, hosts and links platforms, and its native runtime
 use jaic::lexer::{CPU_TAGS, OS_TAGS};
 use jaic::target::{TargetCpu, TargetOs, cpu_member, os_member};
 

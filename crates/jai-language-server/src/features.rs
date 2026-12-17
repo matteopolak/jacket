@@ -294,23 +294,15 @@ impl OpenFiles<'_> {
 
 impl jaic::sema::FileSystem for OpenFiles<'_> {
     fn read(&self, path: &Path) -> Option<Vec<u8>> {
-        self.session.environment.as_ref()?.fs.read(path)
+        self.session.environment.fs.read(path)
     }
 
     fn is_file(&self, path: &Path) -> bool {
-        self.open(path)
-            || self
-                .session
-                .environment
-                .as_ref()
-                .is_some_and(|e| e.fs.is_file(path))
+        self.open(path) || self.session.environment.fs.is_file(path)
     }
 
     fn is_dir(&self, path: &Path) -> bool {
-        self.session
-            .environment
-            .as_ref()
-            .is_some_and(|e| e.fs.is_dir(path))
+        self.session.environment.fs.is_dir(path)
     }
 }
 

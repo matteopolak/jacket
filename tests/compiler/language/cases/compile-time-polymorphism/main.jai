@@ -25,3 +25,4 @@ main :: () {
            "polymorphic calls and compile-time evaluation");
     print("ok\n");
 }
+// Cites: [@hn-2022-11-23-porting-58k-lines-d-c-jai-33722903], [@reddit-2025-05-19-why-dont-jai-users-share-their-mt38mp3]

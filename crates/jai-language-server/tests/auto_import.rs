@@ -9,7 +9,7 @@ use serde_json::{Value, json};
 use test_support::lsp::{end_of, environment_at, modules_environment, project, uri_of};
 
 fn session() -> Session {
-    Session::with_environment(
+    Session::new(
         Limits::default(),
         modules_environment(Some(jaic::target::TargetOs::Linux)),
     )
@@ -402,7 +402,7 @@ fn only_modules_for_the_target_os() {
         auto(&list, "GetModuleHandleW"),
         [] as [&jai_language_server::CompletionItem; 0]
     );
-    let mut windows = Session::with_environment(
+    let mut windows = Session::new(
         Limits::default(),
         modules_environment(Some(jaic::target::TargetOs::Windows)),
     );
@@ -490,7 +490,7 @@ fn user_module_and_project_files() {
 
 /// A session whose stdlib is `stdlib`.
 fn session_with_stdlib(stdlib: PathBuf) -> Session {
-    Session::with_environment(
+    Session::new(
         Limits::default(),
         environment_at(stdlib, Some(jaic::target::TargetOs::Linux)),
     )
@@ -762,7 +762,7 @@ fn notify(session: &mut JsonSession, method: &str, params: Value) {
 
 #[test]
 fn json_protocol_and_settings() {
-    let mut s = JsonSession::with_environment(
+    let mut s = JsonSession::new(
         Limits::default(),
         modules_environment(Some(jaic::target::TargetOs::Linux)),
     );
@@ -871,7 +871,7 @@ fn workspace_symbols_include_project_files_that_are_not_open() {
     s.open(uri_of(&dir.join("util/shapes.jai")), 1, shapes.into())
         .unwrap();
     assert_eq!(names(&s, "circle").len(), 4);
-    let mut small = Session::with_environment(
+    let mut small = Session::new(
         Limits {
             symbols: 2,
             ..Limits::default()
@@ -1142,7 +1142,7 @@ fn first_completion_scans_each_stdlib_file_once() {
     let mut environment = environment_at(dir.join("stdlib"), None);
 
     environment.fs = fs.clone();
-    let mut s = Session::with_environment(Limits::default(), environment);
+    let mut s = Session::new(Limits::default(), environment);
     let text = "#import \"Used\";\nmain :: () { alp }";
     let list = complete_at(&mut s, &dir.join("main.jai"), text, "alp");
 
@@ -1187,7 +1187,7 @@ fn a_module_offers_the_names_of_the_files_its_target_loads() {
         options.cpu = jaic::target::TargetCpu::X64;
         options
     });
-    let mut s = Session::with_environment(Limits::default(), environment);
+    let mut s = Session::new(Limits::default(), environment);
     let text = "main :: () { platform_ }";
     let list = complete_at(&mut s, &dir.join("main.jai"), text, "platform_");
 

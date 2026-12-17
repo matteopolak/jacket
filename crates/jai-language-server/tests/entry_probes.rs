@@ -68,7 +68,7 @@ fn test_programs_are_found_by_reading_each_file_once() {
     let mut env = environment();
 
     env.fs = fs.clone();
-    let mut json = JsonSession::with_environment(Limits::default(), env);
+    let mut json = JsonSession::new(Limits::default(), env);
 
     json.handle_json(
         &json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
@@ -115,7 +115,7 @@ fn workspace_symbols_find_every_file_of_a_large_project() {
     let mut names = Vec::new();
 
     for _ in 0..2 {
-        let mut session = Session::with_environment(Limits::default(), environment());
+        let mut session = Session::new(Limits::default(), environment());
 
         session.set_workspace_folders(vec![dir.path().to_path_buf()]);
         names.push(

@@ -28,4 +28,5 @@ main :: () {
 #scope_file
 #import "Basic";
 
+// Cites: [@52gearsent-svg/focus, src/platform/macos.jai:102], [@ahmedqarmout2/raylib-jai, examples/core/core_smooth_pixelperfect.jai:61]
 //= exit 0

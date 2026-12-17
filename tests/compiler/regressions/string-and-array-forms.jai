@@ -179,3 +179,4 @@ total :: (values: [] int) -> int {
     for values sum += it;
     return sum;
 }
+// Cites: [@valigo-2026-05-19-world-not-ready-jai, 0:16:54], [@jblow-2015-09-23-adding-sound-sample-game, 2:14:17], [@jblow-stream-2020-06-22-programming-discussion-making-programming, 4:46:31]

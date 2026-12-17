@@ -27,4 +27,5 @@ main :: () {
     assert(contains(text, "PAGE_INCLUDED :: 7"), "a macro whose name ends in _INCLUDED is bound when nothing guards the header with it");
 }
 
+// Ours: generator output for macro name suffix
 //= exit 0

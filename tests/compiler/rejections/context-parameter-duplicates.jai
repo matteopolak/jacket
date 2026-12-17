@@ -6,3 +6,4 @@ main :: () {
     A.set_value();
     B.set_value();
 }
+// Ours: how jaic rejects repeated context fields from module parameters

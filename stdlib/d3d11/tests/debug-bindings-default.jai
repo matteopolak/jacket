@@ -11,5 +11,6 @@ main :: () {
     print("ok\n");
 }
 
+// Ours: Direct3D binding generated from the headers
 //= stdout
 //| ok

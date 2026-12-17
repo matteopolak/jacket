@@ -84,3 +84,4 @@ main :: () {
 }
 
 // test.interpreter_only: true
+// Cites: [@jblow-stream-2020-07-23-compiler-lets-fixing-bugs-found-by-kuemxj1hb4, 0:32:18], [@steven-mccauley-2026-11-22-learning-jai-programming-episode-5, 0:31:52]

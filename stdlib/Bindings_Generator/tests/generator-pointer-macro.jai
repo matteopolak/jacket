@@ -24,4 +24,5 @@ main :: () {
     assert(contains(text, "ROOT_KEY :: cast(*Handle__)  cast,trunc(u64) ((cast,trunc(s32) 0x80000001))"), "a pointer made through a 32-bit integer cast of a large constant wraps it");
 }
 
+// Ours: generator output for pointer macro
 //= exit 0

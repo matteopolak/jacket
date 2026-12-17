@@ -25,3 +25,4 @@ main :: () {
     assert(to_string(buf.data, 2) == "42");
     assert(a + b + c + d + e + f == 21);
 }
+// Ours: jaic's operator lookup on a C variadic call

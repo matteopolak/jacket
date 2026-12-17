@@ -24,3 +24,4 @@ main :: () {
 
     print("ok\n");
 }
+// Cites: [@jblow-2014-10-31-demo-base-language-compile-time-execution, 0:21:33]

@@ -21,6 +21,7 @@ main :: () {
     print("ok\n");
 }
 
+// Cites: [@mimhufford/adventofcode, 2021/05.jai:7], [@arjenwitteveen/jai-midi, examples/keys.jai:81]
 //= stdout
 //| ok
 //= stderr

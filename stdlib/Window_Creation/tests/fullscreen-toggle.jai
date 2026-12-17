@@ -177,4 +177,5 @@ main :: () {
     }
 }
 
+// Ours: window glue for fullscreen toggling
 //= exit 0

@@ -1,4 +1,6 @@
 //! Required target libraries and embedding host services have separate phases.
+//!
+//! Ours: how jaic targets, hosts and links platforms, and its native runtime
 use std::sync::Arc;
 
 use jaic::shared::Shared;

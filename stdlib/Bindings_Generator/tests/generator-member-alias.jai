@@ -32,4 +32,5 @@ main :: () {
     assert(!contains(text, "unknown_record"), "a path from no member is not an alias");
 }
 
+// Ours: generator output for member alias
 //= exit 0

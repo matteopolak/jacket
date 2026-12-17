@@ -23,4 +23,5 @@ main :: () {
     assert(contains(text, "HANDLER_ERROR :: cast,trunc(handler_t)"), "the error handler is written with all its bits");
 }
 
+// Ours: generator output for macro handler cast
 //= exit 0

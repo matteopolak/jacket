@@ -95,5 +95,6 @@ make_symlink :: (target: string, path: string) -> bool {
 
 P :: #import "POSIX";
 
+// Cites: [@corruptmemory/understanding-graphics-apis, first.jai:88], [@ivo-balbaert/the_way_to_jai, examples/27/27.4_del_dirs.jai:25]
 //= stdout
 //| ok

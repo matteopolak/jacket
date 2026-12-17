@@ -221,7 +221,7 @@ fn document_links_share_import_options_within_one_request() {
         counted.fetch_add(1, Ordering::Relaxed);
         options(path)
     });
-    let mut s = Session::with_environment(jai_language_server::Limits::default(), environment);
+    let mut s = Session::new(jai_language_server::Limits::default(), environment);
     let uri = file_uri("/link-options/main.jai");
 
     s.open(

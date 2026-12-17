@@ -5,7 +5,7 @@ use std::rc::Rc;
 use jaic::ide::lint_compile::CheckLimits;
 
 use super::Session;
-use crate::semantic::{self, Environment};
+use crate::semantic;
 use crate::{DocumentUri, Error, Limits, VirtualSources};
 
 impl Session {
@@ -263,8 +263,8 @@ impl Session {
     pub fn take_service_arrivals(&mut self) -> bool {
         let arrived = self
             .environment
+            .services
             .as_ref()
-            .and_then(|env| env.services.as_ref())
             .is_some_and(|services| services.take_arrivals());
 
         if arrived {
@@ -280,8 +280,8 @@ impl Session {
     /// Some compile-time service answer is still pending.
     pub fn services_waiting(&self) -> bool {
         self.environment
+            .services
             .as_ref()
-            .and_then(|env| env.services.as_ref())
             .is_some_and(|services| services.waiting())
     }
 
@@ -324,18 +324,17 @@ impl Session {
 
         self.workspace_folders = keys;
 
-        if let Some(env) = self.environment.as_ref() {
-            let identities = self
-                .workspace_folders
-                .iter()
-                .map(|dir| jaic::paths::file_identity(&*env.fs, dir))
-                .collect();
+        let env = &self.environment;
+        let identities = self
+            .workspace_folders
+            .iter()
+            .map(|dir| jaic::paths::file_identity(&*env.fs, dir))
+            .collect();
 
-            self.semantic.borrow_mut().set_syntax_folders(identities);
-            self.workspace_scanner
-                .borrow_mut()
-                .scan(env, &self.workspace_folders);
-        }
+        self.semantic.borrow_mut().set_syntax_folders(identities);
+        self.workspace_scanner
+            .borrow_mut()
+            .scan(env, &self.workspace_folders);
 
         self.touch();
     }
@@ -358,9 +357,7 @@ impl Session {
             return true;
         }
 
-        let Some(env) = self.environment.as_ref() else {
-            return false;
-        };
+        let env = &self.environment;
 
         if self.semantic.borrow().compiles_waiting() {
             return false;
@@ -388,9 +385,7 @@ impl Session {
     /// Whether `path`, a settings file, now says what the compiles that read it saw: only its
     /// comments or blank lines changed.
     fn settings_say_the_same(&self, path: &Path) -> bool {
-        let Some(env) = self.environment.as_ref() else {
-            return false;
-        };
+        let env = &self.environment;
         let key = self.key(env, path);
         let text = match self.open_file_uri(path) {
             Some(uri) => self.document_text(&uri).ok().map(|t| t.as_bytes().to_vec()),
@@ -425,10 +420,7 @@ impl Session {
             self.keys.clear();
         }
 
-        let path = self.environment.as_ref().map_or_else(
-            || jaic::paths::identity_spelling(path),
-            |env| self.key(env, path),
-        );
+        let path = self.key(&self.environment, path);
         let path = path.as_path();
 
         self.semantic.borrow().stdlib.touched(path);
@@ -473,20 +465,6 @@ impl Session {
         if created_or_deleted && self.analyses.values().any(|a| !a.loads.is_empty()) {
             self.rebuild();
         }
-    }
-
-    /// A session that also type-checks the open documents against `environment`'s modules.
-    pub fn with_environment(limits: Limits, environment: Environment) -> Self {
-        let session = Self {
-            environment: Some(environment),
-            ..Self::new(limits)
-        };
-
-        session
-            .semantic
-            .borrow_mut()
-            .set_syntax(crate::semantic::SyntaxOf::new(limits));
-        session
     }
 
     /// The limits the session was made with.

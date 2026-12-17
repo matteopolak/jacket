@@ -24,9 +24,8 @@ fn check_handler<'a>(
         return Ok(None);
     };
     let sig = sh
-        .program
-        .func(handler)
-        .map(|f| &f.sig)
+        .check_failed_sig
+        .as_ref()
         .ok_or("private native check reporter has no body")?;
 
     if sig.params.len() != 6 || sig.params[5] != Ty::Ptr {

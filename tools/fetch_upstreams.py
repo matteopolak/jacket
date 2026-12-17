@@ -18,7 +18,7 @@ import threading
 import time
 
 from corpus import upstream_manifest
-from repo_output import main_checkout, shared_output_dir, upstream_root
+from repo_output import main_checkout, mark_upstream_standalone, shared_output_dir, upstream_root
 from toolkit.repo import ROOT
 
 REPOSITORIES = (
@@ -1705,6 +1705,7 @@ def main() -> None:
                 flush=True,
             )
     upstream = upstream_root()
+    mark_upstream_standalone(upstream)
     # Module links are relative to the default root; another root holds only its own repositories.
     links = MODULE_LINKS if upstream == DEFAULT_UPSTREAM_ROOT else ()
     for link, target in links:

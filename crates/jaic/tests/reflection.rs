@@ -1,4 +1,6 @@
 //! Generic-default metadata exposed through the public record fields.
+//!
+//! Ours: jaic's own representations, checks and compile pipeline
 use jaic::{sema::Compiler, target::TargetCpu};
 use test_support::bootstrap::{compile_app as compile, compile_app_for_cpu};
 

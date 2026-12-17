@@ -35,3 +35,4 @@ render :: (code: Code) -> string {
 main :: () {
     print("ok\n");
 }
+// Cites: [@jblow-stream-2021-07-11-someday-we-will-have-created-enough, 1:17:14], [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 3:53:44]

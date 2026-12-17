@@ -62,6 +62,21 @@ def upstream_root() -> Path:
     return Path(value).resolve() if value else main_checkout() / 'corpus' / 'upstream'
 
 
+def mark_upstream_standalone(root: Path | None = None) -> None:
+    """Writes an empty `jacket.toml` at the upstream root, so a jaic compile of a corpus program finds
+    that file first and never the settings of the repository above it (a file a sandbox may not even
+    read). Leaves an existing file alone and does nothing when the root does not exist yet.
+
+    ```py
+    mark_upstream_standalone()  # before compiling anything under `corpus/upstream`
+    ```
+    """
+    root = upstream_root() if root is None else root
+    marker = root / 'jacket.toml'
+    if root.is_dir() and not marker.exists():
+        marker.write_text('# Ends the settings lookup of corpus programs here: they compile as standalone projects.\n', encoding='utf-8')
+
+
 def host_platform() -> str:
     """`<os>-<cpu>` of this machine, e.g. `macos-arm64`, `linux-x64`, `windows-x64`: the names of
     the per-platform directories under `target/`."""

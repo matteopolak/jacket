@@ -50,10 +50,7 @@ impl Session {
             return None;
         }
 
-        let path = self
-            .environment
-            .as_ref()
-            .map_or(path.clone(), |e| jaic::paths::file_identity(&*e.fs, &path));
+        let path = jaic::paths::file_identity(&*self.environment.fs, &path);
         self.client_uri(&path)
     }
 

@@ -34,3 +34,4 @@ main :: () {
 
     assert(s == "hi");
 }
+// Cites: [@tsoding-daily-2026-05-27-i-rewrote-my-entire-project-jai, 1:46:16], [@jblow-stream-2020-07-23-compiler-lets-documenting-2, 0:31:41]

@@ -29,3 +29,4 @@ main :: () {
     counter += 1;
     print("% % % % % % % % % % %\n", b, flag, name, w, c, arr, n1.value, f, p.*, list, counter);
 }
+// Ours: the debug information jaic emits

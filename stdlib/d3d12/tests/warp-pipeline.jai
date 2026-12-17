@@ -209,6 +209,7 @@ main :: () {
     release(factory);
 }
 
+// Ours: Direct3D binding generated from the headers
 //= stdout
 //| device created
 //| rtv heap: ok

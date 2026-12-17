@@ -5,7 +5,7 @@ use crate::diagnostics::Code;
 use crate::sema::TypeState;
 use crate::sema::calls::binop_text;
 use crate::sema::convert::Site;
-use crate::sema::expr::takes_sibling_type;
+use crate::sema::expr::{is_bare_cast, takes_sibling_type};
 use crate::sema::lower::{FnCtx, Operand};
 use crate::sema::{Compiler, Diagnostic, Result, ScopeId, Span, TypeId, Value, ast};
 use crate::types::TypeKind;
@@ -55,6 +55,16 @@ impl Compiler {
             );
             let hint = if is_cmp || typed {
                 Some(r.ty())
+            } else if lhs_expected.is_none()
+                && is_bare_cast(a)
+                && let Operand::Const {
+                    ty,
+                    value,
+                    ..
+                } = &r
+            {
+                // `xx (x + 1) % 20`: with nothing else to go by, the cast goes to the literal's type.
+                Some(self.ty.default_untyped(*ty, value))
             } else {
                 lhs_expected
             };

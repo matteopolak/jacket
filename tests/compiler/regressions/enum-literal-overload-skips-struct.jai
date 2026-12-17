@@ -34,3 +34,4 @@ main :: () {
     assert(pair(.{ x = 2 }, .B) == 3);
     print("ok\n");
 }
+// Cites: [@jblow-stream-2020-07-23-compiler-lets-fixing-bugs-found-by, 1:10:46], [@jblow-stream-2020-12-04-programming-oceananigans-8, 1:15:34]

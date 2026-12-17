@@ -38,4 +38,5 @@ main :: () {
     assert(contains(text, "first: clk_t"), "a record's member takes the enum");
 }
 
+// Ours: generator output for typedef macro enum
 //= exit 0

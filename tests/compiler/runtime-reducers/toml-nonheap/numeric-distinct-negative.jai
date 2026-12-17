@@ -8,3 +8,4 @@ main :: () {
     number := cast(Distinct_Number) cast(float64) 8.5;
     requires_plain_float(number);
 }
+// Ours: Extensions/Toml format code generation

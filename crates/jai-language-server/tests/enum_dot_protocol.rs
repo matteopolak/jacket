@@ -34,7 +34,7 @@ impl Editor {
 
     /// Opened, with nothing compiled yet.
     fn open_cold() -> Self {
-        let mut json = JsonSession::with_environment(Limits::default(), lean_environment());
+        let mut json = JsonSession::new(Limits::default(), lean_environment());
 
         json.defer_compiles(true);
         let uri = file_uri("/enum_dot/main.jai").as_str().to_string();

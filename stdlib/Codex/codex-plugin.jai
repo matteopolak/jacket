@@ -80,6 +80,7 @@ log_help :: (p: *Metaprogram_Plugin) {
 #import "Compiler";
 #import "File";
 Relative :: #import "Relative_Pointers";
+Program_Print :: #import "Program_Print";
 Offsets :: #import "internal/containers/offset-slots";
 
 #if OS == .MACOS || OS == .LINUX || OS == .ANDROID {
@@ -107,6 +108,22 @@ Codex_Fixup :: struct {
     field: s64;
     target: s64;
     count: s16;
+}
+
+// The parameters and results of `header` as written, such as `(a: int) -> (int)`.
+codex_signature :: (header: *Code_Procedure_Header) -> string {
+    builder: String_Builder;
+
+    init_string_builder(*builder);
+    defer free_buffers(*builder);
+    bodies := Program_Print.print_procedure_bodies;
+
+    Program_Print.print_procedure_bodies = false;
+    defer Program_Print.print_procedure_bodies = bodies;
+
+    if !Program_Print.print_expression(*builder, header) return copy_string("");
+
+    return builder_to_string(*builder);
 }
 
 codex_emit_string :: (builder: *String_Builder, fixups: *[..] Codex_Fixup, offset: s64, value: string) {
@@ -245,6 +262,10 @@ codex_encode :: (state: *Codex_State) -> string, bool {
 
         append(builder, cast(*u8) *record, size_of(Procedure_Record));
         codex_emit_string(builder, *fixups, offset + cast(s64) *record.name - cast(s64) *record, body.header.name);
+        signature := codex_signature(body.header);
+
+        codex_emit_string(builder, *fixups, offset + cast(s64) *record.type - cast(s64) *record, signature);
+        free(signature);
     }
 
     if builder.failed return "", false;

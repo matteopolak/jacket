@@ -22,4 +22,5 @@ main :: () {
     assert(!contains(text, "page_size: u32 #align"), "the member after the union takes no alignment of the record");
 }
 
+// Ours: generator output for anonymous first member
 //= exit 0

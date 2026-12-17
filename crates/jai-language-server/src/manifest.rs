@@ -165,9 +165,7 @@ impl Session {
         kind: PathKind,
         replace: Option<Range>,
     ) -> Vec<CompletionItem> {
-        let Some(environment) = &self.environment else {
-            return Vec::new();
-        };
+        let environment = &self.environment;
         let base = Path::new(uri.path()).parent().unwrap_or(Path::new("/"));
         let root = base.join(folder);
 

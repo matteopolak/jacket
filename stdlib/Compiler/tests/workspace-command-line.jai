@@ -30,5 +30,6 @@ main :: () {
     print("ok\n");
 }
 
+// Cites: [@corruptmemory/jai-wayland, first.jai:295]
 //= stdout
 //| ok

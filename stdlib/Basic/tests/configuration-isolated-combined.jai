@@ -40,6 +40,7 @@ check_combined_configuration :: () {
     }
 }
 
+// Cites: [@jblow-2019-10-31-livestream-metaprogramming-use-case-command-line, 0:07:29], [@ninadsachania/elementary-cellular-automaton, modules/raylib/extra.jai:13]
 //= stdout
 //| ok
 //= stderr

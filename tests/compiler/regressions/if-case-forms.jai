@@ -170,3 +170,4 @@ main :: () {
 
     print("ok\n");
 }
+// Cites: [@valigo-2026-06-16-power-simplicity-jai, 0:14:46], [@tsoding-daily-2022-12-10-coding-rope-secret-language-you-have, 1:05:50], [@software-unscripted-2025-11-15-jonathan-blow-programming-language-design, 0:19:50]

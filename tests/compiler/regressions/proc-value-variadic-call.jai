@@ -38,3 +38,4 @@ main :: () {
     assert(p(2, 3, 4) == 4);
     assert(p(2) == 2);
 }
+// Cites: [@jblow-stream-2019-09-04-compiler-pro-gramming-bwmv4sox3re, 1:24:14], [@jblow-2015-03-10-arguments-return-values, 0:18:14]

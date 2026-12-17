@@ -1,5 +1,7 @@
 //! Compiler hooks called from a thread a compile-time run started see the same symbols and record
 //! names as the compiling thread.
+//!
+//! Ours: jaic's internals: interpreter, memory, IR and compile limits
 #![cfg(unix)]
 use std::sync::Arc;
 

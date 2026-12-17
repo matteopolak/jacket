@@ -1,4 +1,6 @@
 //! Default-value identity checks, without calling a Type formatter.
+//!
+//! Ours: jaic's own representations, checks and compile pipeline
 
 use jaic::{
     sema::{

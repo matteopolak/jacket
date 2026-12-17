@@ -44,6 +44,7 @@ main :: () {
     print("ok\n");
 }
 
+// Ours: socket binding over the POSIX and Windows headers
 //= stdout
 //| ok
 //= stderr

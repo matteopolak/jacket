@@ -27,4 +27,5 @@ main :: () {
     assert(!contains(text, "Mode: Mode"), "no member is named as its own type");
 }
 
+// Ours: generator output for member named as type
 //= exit 0

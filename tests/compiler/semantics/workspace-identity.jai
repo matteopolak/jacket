@@ -17,3 +17,4 @@ main :: () {
     assert(first_child != second_child);
     print("ok\n");
 }
+// Cites: [@valigo-2026-06-16-power-simplicity-jai, 0:02:55], [@unofficial-abner-coimbre-2019-01-11-2-jai-wednesday-workspaces, 0:23:24]

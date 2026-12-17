@@ -17,3 +17,4 @@ main :: () {
 
 // test.unsupported_modes: ["wasm-interp", "wasm-native"]
 // test.required_capabilities: ["native System guard; M64 only on CPU.X64"]
+// Ours: how the System module exposes the Machine_X64 aliases in jaic

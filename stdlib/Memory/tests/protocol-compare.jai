@@ -32,5 +32,6 @@ main :: () {
     print("ok\n");
 }
 
+// Ours: the wire layout of Jacket memory debugger records
 //= stdout
 //| ok

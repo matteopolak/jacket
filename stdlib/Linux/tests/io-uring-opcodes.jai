@@ -13,3 +13,4 @@ main :: () {
     assert(IORING_OP_NOP == 0);
     print("close % openat %\n", IORING_OP_CLOSE, IORING_OP_OPENAT);
 }
+// Ours: Linux binding generated from the kernel headers

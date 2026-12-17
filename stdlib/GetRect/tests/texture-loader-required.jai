@@ -6,5 +6,6 @@ main :: () {
     require_texture("caller-provided pixels");
 }
 
+// Cites: [@jblow-stream-2022-03-13-ui-situation, 0:40:00]
 //= stdout
 //= stderr

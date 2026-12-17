@@ -63,3 +63,4 @@ main :: () {
     assert(ok && slot == 7);
     print("ok\n");
 }
+// Cites: [@jblow-stream-2026-06-18-compilerrrrr-q8zrljzo1s0, 0:39:00], [@jblow-stream-2026-06-18-compilerrrrr-q8zrljzo1s0, 0:34:01]

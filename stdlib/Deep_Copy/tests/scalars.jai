@@ -59,5 +59,6 @@ main :: () {
     print("ok\n");
 }
 
+// Cites: [@jblow-2018-05-29-scope-speedup-part-3, 2:24:16]
 //= stdout
 //| ok

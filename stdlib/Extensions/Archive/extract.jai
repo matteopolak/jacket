@@ -295,7 +295,7 @@ find_kind :: (seen: *Map.Map(string, Archive_Kind), name: string) -> Archive_Kin
 
     // The same extraction through `Extensions/File`: each place is checked with `stat` (no link followed) just before it is made.
     extract_with_file_calls :: (a: *Archive, dest_dir: string, names: [] string, links: [] string) -> Archive_Error {
-        root := Fs.normalize(dest_dir);
+        root := dest_dir;
 
         if !Fs.is_directory(root) return problem(.IO, "cannot open extraction directory");
 

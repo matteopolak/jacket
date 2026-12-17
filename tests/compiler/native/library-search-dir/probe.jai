@@ -13,3 +13,4 @@ FROM_COMPILE_TIME :: #run search_probe_value();
 main :: () {
     print("% %\n", FROM_COMPILE_TIME, search_probe_value());
 }
+// Ours: where jaic searches for foreign libraries

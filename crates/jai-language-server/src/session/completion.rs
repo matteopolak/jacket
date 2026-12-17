@@ -102,10 +102,7 @@ impl Session {
         // compile of the text with a placeholder to make, which this request waits for.
         let needs_probe = self.stale_used.get() && self.probe_pending();
 
-        if answered(&found)
-            || self.may_compile()
-            || self.environment.is_none()
-            || (self.holds_older_compile(uri) && !needs_probe)
+        if answered(&found) || self.may_compile() || (self.holds_older_compile(uri) && !needs_probe)
         {
             return found;
         }
@@ -542,11 +539,10 @@ impl Session {
             // through a symbolic link.
             let here = files
                 .iter()
-                .find(|(_, path)| match &self.environment {
-                    Some(env) => {
-                        self.key(env, Path::new(path)) == self.key(env, Path::new(uri.path()))
-                    }
-                    None => path.as_str() == uri.path(),
+                .find(|(_, path)| {
+                    let env = &self.environment;
+
+                    self.key(env, Path::new(path)) == self.key(env, Path::new(uri.path()))
                 })
                 .map(|(id, _)| *id);
             let declaration_start = enclosing_declaration_start(&doc.text, byte);

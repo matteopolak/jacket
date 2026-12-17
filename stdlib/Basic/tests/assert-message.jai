@@ -42,6 +42,7 @@ main :: () {
     print("ok\n");
 }
 
+// Cites: [@fda0/treasure, src/baker/baker_main.jai:245]
 //= stdout
 //| ok
 //= stderr

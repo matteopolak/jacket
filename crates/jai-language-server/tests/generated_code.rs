@@ -103,7 +103,7 @@ fn the_pull_for_a_generated_document_answers_with_its_errors() {
     use test_support::lsp::{environment, uri_of};
 
     let dir = erroring_project();
-    let mut json = JsonSession::with_environment(Limits::default(), environment());
+    let mut json = JsonSession::new(Limits::default(), environment());
     let mut send = |message: Value| -> Vec<Value> {
         json.handle_json(&message.to_string())
             .unwrap()
@@ -169,7 +169,7 @@ fn push_clients_get_the_errors_of_an_open_generated_document() {
     use test_support::lsp::{environment, uri_of};
 
     let dir = erroring_project();
-    let mut json = JsonSession::with_environment(Limits::default(), environment());
+    let mut json = JsonSession::new(Limits::default(), environment());
     let mut send = |message: Value| -> Vec<Value> {
         json.handle_json(&message.to_string())
             .unwrap()

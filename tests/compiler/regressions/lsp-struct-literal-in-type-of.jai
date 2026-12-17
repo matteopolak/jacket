@@ -19,3 +19,4 @@ main :: () {
     assert(value.a == 0 && value.b == 0, "a default Inner");
     print("ok\n");
 }
+// Ours: the language server comparison in docs/maintainers/tools/lsp-compare.md

@@ -1,4 +1,6 @@
 //! Module configuration controls.
+//!
+//! Ours: jaic's own representations, checks and compile pipeline
 
 use jaic::sema::Compiler;
 use test_support::compiler::compile_virtual;

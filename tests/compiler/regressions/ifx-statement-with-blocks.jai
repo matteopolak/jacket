@@ -37,3 +37,4 @@ main :: () {
     assert(value == 14);
     print("ok\n");
 }
+// Cites: [@mimhufford/adventofcode, 2019/18.jai:14]

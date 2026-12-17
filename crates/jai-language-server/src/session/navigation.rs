@@ -166,9 +166,7 @@ impl Session {
         text: &str,
         byte: usize,
     ) -> Vec<crate::semantic::Decl> {
-        let Some(environment) = self.environment.as_ref() else {
-            return Vec::new();
-        };
+        let environment = &self.environment;
         let Some((files, root, dirs)) = self.compile_inputs(uri, text) else {
             return Vec::new();
         };
@@ -349,7 +347,7 @@ impl Session {
             return Some(doc.text.to_string());
         }
 
-        let bytes = self.environment.as_ref()?.fs.read(Path::new(uri.path()))?;
+        let bytes = self.environment.fs.read(Path::new(uri.path()))?;
         Some(String::from_utf8_lossy(&bytes).into_owned())
     }
 

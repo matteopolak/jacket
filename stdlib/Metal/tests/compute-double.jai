@@ -59,6 +59,7 @@ main :: () {
     for i: 0..15 print("%\n", output[i]);
 }
 
+// Ours: Metal binding on the host GPU
 //= stdout
 //| 2000
 //| 2006

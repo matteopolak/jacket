@@ -79,3 +79,4 @@ not_the_global :: (ident: *Code_Node) -> bool {
 main :: () {}
 
 // test.interpreter_only: true
+// Cites: [@jblow-stream-2021-03-22-finest-worksong-exhuming-mccarthy-strange-one-m5ghhq8wlec, 1:31:34], [@dbechrd/jai-trivial, module.jai:295]

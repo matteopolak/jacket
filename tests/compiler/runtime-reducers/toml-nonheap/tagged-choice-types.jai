@@ -8,3 +8,4 @@ Probe_Choice :: union discriminator: Probe_Tag = .COUNT {
     .COUNT,, quantity: s64 = ---;
     .TEXT,, phrase: string = ---;
 }
+// Ours: Extensions/Toml format code generation

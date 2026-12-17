@@ -156,5 +156,6 @@ main :: () {
     print("ok\n");
 }
 
+// Cites: [@alecgoncharow/tinyrenderer-jai, build.jai:493], [@corruptmemory/jai-http, first.jai:211]
 //= stdout
 //| ok

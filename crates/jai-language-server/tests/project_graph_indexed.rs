@@ -23,7 +23,7 @@ fn send(json: &mut JsonSession, message: &Value) -> Vec<Value> {
 }
 
 fn start(folder: &Path) -> JsonSession {
-    let mut json = JsonSession::with_environment(Limits::default(), environment());
+    let mut json = JsonSession::new(Limits::default(), environment());
 
     send(
         &mut json,

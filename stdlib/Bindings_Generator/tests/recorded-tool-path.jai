@@ -32,4 +32,5 @@ main :: () {
     print("recorded tool path passed\n");
 }
 
+// Ours: generator behaviour for recorded tool path
 //= exit 0

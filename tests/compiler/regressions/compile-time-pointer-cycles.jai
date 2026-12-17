@@ -46,3 +46,4 @@ main :: () {
     assert(s.self.self == s.self && s.self.value == 7);
     print("ok\n");
 }
+// Ours: how jaic copies a #run result into the program

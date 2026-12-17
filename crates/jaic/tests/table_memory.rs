@@ -1,5 +1,7 @@
 //! What the compiler's entity and scope tables hold while a program is compiled: the entries
 //! and less than a chunk's room, never a doubled buffer.
+//!
+//! Ours: jaic's internals: interpreter, memory, IR and compile limits
 use std::sync::Arc;
 
 use jaic::sema::scope::{Entity, Scope};

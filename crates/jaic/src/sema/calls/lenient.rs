@@ -318,24 +318,6 @@ impl Compiler {
         }
     }
 
-    /// Warn about `Enum.loose`, the type of an enum's values that is not one of its members.
-    pub(in crate::sema) fn reject_lenient_loose_enum(&mut self, span: Span, ty: TypeId) {
-        let name = self.ty.types.name(ty);
-        let d = Diagnostic::new(
-            Code::LooseEnum,
-            span,
-            format!("`loose` is not a member of `{name}`"),
-        );
-        let repr = self.ty.types.name(self.ty.types.repr(ty));
-        let d = d
-            .with_label("an enum type that takes any value of its integer type")
-            .with_help(format!(
-                "write the integer type, `{repr}`, and cast to `{name}` where the enum is needed"
-            ));
-
-        self.reject(d);
-    }
-
     /// Where `span` stands in a real file: a span in text an `#insert` produced stands at the
     /// `#insert`.
     pub(in crate::sema) fn insert_origin(&self, mut span: Span) -> Span {

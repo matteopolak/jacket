@@ -171,4 +171,5 @@ wait_child :: (child: *P.Process, timeout: s64) -> bool, bool, u32 {
     return ok, result.type == .EXITED, cast,no_check(u32) result.exit_code;
 }
 
+// Ours: Windows platform glue (Win32 calls and console, not Jai behaviour)
 //= exit 0

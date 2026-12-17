@@ -53,3 +53,4 @@ main :: () {
     assert(n == 6);
     print("% %\n", v.data.count, n);
 }
+// Cites: [@jblow-stream-2026-01-27-compilersgiving, 2:15:01], [@jblow-stream-2022-03-10-twitch-partner-swag-unboxing, 1:27:31]

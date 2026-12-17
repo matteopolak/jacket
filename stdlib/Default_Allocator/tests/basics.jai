@@ -46,5 +46,6 @@ main :: () {
     print("ok\n");
 }
 
+// Cites: [@gmoshkin/log_viewer, main.jai:5380], [@nemoinfo/tensor, .old/tensor.jai:119]
 //= stdout
 //| ok

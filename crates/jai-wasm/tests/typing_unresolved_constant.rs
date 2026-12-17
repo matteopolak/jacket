@@ -26,7 +26,7 @@ main :: () {
 
 fn session(text: &str) -> (Session, DocumentUri) {
     let uri = DocumentUri::parse("file:///workspace/main.jai").unwrap();
-    let mut session = Session::with_environment(Limits::default(), jai_wasm::lsp_environment());
+    let mut session = Session::new(Limits::default(), jai_wasm::lsp_environment());
 
     session.set_check_time_limit(0.0);
     session.open(uri.clone(), 1, text.into()).unwrap();

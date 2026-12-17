@@ -53,6 +53,7 @@ main :: () {
     print("ok\n");
 }
 
+// Cites: [@dbechrd/jai-simpler, audio.jai:19], [@jdiaz97/bombjai, src/core/main.jai:139], [@mohankumargupta/shortcuts, shortcuts.jai:99]
 //= stdout
 //| native-device-opened
 //| ok

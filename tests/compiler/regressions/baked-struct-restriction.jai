@@ -28,3 +28,4 @@ main :: () {
 
 // test.unsupported_modes: ["wasm-interp", "wasm-native"]
 // test.required_capabilities: ["native Basic.exit assertion/termination path"]
+// Cites: [@jblow-stream-2021-07-30-harvey-dent-can-we-trust-him-envti7swcmu, 2:06:34], [@jblow-stream-2019-01-29-demo-implicit-polymorphism-stronger-type-info, 0:19:29]

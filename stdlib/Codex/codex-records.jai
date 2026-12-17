@@ -55,7 +55,7 @@ File_Record :: struct #no_padding {
     from_a_string: bool;
 }
 
-// A typechecked procedure body: where it is, how large it is and its [Metrics].
+// A typechecked procedure body: where it is, how large it is, its [Metrics], its name and its signature.
 // Sources: [@jblow-stream-2022-07-07-bananas-resurrections, 2:40:13], [@jblow-2023-05-15-treemap-viewer-part-4, 0:56:21], [@jblow-stream-2022-07-11-bananas-resurrection, 0:22:07]
 Procedure_Record :: struct #no_padding {
     file_index: s32;
@@ -67,6 +67,8 @@ Procedure_Record :: struct #no_padding {
     num_expressions: u32;
     metrics: Metrics;
     name: Relative_String(s16);
+    // The procedure's signature as written: its parameters and results.
+    type: Relative_String(s16);
 }
 
 // A `.codex` file's bytes with its records indexed. `memory` and `header` borrow the file bytes;

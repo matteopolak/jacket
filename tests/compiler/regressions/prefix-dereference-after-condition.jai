@@ -21,3 +21,4 @@ main :: () {
     assert(x == 13);
     print("ok\n");
 }
+// Cites: [@valigo-2026-05-19-world-not-ready-jai, 0:30:41], [@valigo-2025-02-02-jai-metaprogramming-detecting-implicit, 0:22:16]

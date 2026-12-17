@@ -16,3 +16,4 @@ main :: () {
     assert(wrap(8, index) == 3, "a baked procedure constant converts to the integer type it meets");
     print("ok\n");
 }
+// Cites: [@jblow-stream-2021-12-10-documenting-continued, 0:22:49], [@jblow-stream-2021-11-28-delivering-bitter-herb-people, 0:40:10]

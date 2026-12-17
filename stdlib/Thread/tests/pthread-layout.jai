@@ -40,5 +40,6 @@ T :: #import "Thread";
 
 main :: () {}
 
+// Ours: C ABI layout of the host thread library, checked against its headers
 //= stdout
 //= stderr

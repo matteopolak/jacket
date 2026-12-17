@@ -14,5 +14,6 @@ main :: () {
     print("ok\n");
 }
 
+// Cites: [@mintoya/open-jai, utils/stress.jai:2932]
 //= stdout
 //| ok

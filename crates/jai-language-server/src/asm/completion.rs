@@ -179,33 +179,30 @@ impl Session {
             String::from_utf8(bytes).unwrap_or_default()
         };
 
-        if self.environment.is_some() {
-            // Without the block; braces it left open (an unterminated block took the
-            // procedure's `}`) are closed at the end, which keeps every offset.
-            let mut probe = blank(at, (block.span().end as usize).min(text.len()));
-            let open = jaic::lexer::lex_ide(FileId(0), &probe)
-                .0
-                .iter()
-                .fold(0i64, |depth, t| match t.tok {
-                    Tok::Punct(P::LBrace | P::DotBrace) => depth + 1,
-                    Tok::Punct(P::RBrace) => depth - 1,
-                    _ => depth,
-                });
+        // Without the block; braces it left open (an unterminated block took the
+        // procedure's `}`) are closed at the end, which keeps every offset.
+        let mut probe = blank(at, (block.span().end as usize).min(text.len()));
+        let open = jaic::lexer::lex_ide(FileId(0), &probe)
+            .0
+            .iter()
+            .fold(0i64, |depth, t| match t.tok {
+                Tok::Punct(P::LBrace | P::DotBrace) => depth + 1,
+                Tok::Punct(P::RBrace) => depth - 1,
+                _ => depth,
+            });
 
-            if open > 0 {
-                probe.push('\n');
-                probe.push_str(&"}".repeat(open as usize));
-            }
-
-            if let Some(names) =
-                self.with_semantic(uri, &probe, |a, path| a.complete(path, at, &[]))
-            {
-                return names
-                    .into_iter()
-                    .filter(|n| matches!(n.kind, IdeKind::Variable | IdeKind::Constant))
-                    .collect();
-            }
+        if open > 0 {
+            probe.push('\n');
+            probe.push_str(&"}".repeat(open as usize));
         }
+
+        if let Some(names) = self.with_semantic(uri, &probe, |a, path| a.complete(path, at, &[])) {
+            return names
+                .into_iter()
+                .filter(|n| matches!(n.kind, IdeKind::Variable | IdeKind::Constant))
+                .collect();
+        }
+
 
         let Some((analysis, rows_text)) = self.declarations(uri) else {
             return Vec::new();

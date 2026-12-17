@@ -279,7 +279,7 @@ fn semantic_tokens_take_time_in_proportion_to_the_lines() {
 /// A `didOpen` message past the old 1 MiB cap is accepted, and later requests find the document.
 #[test]
 fn large_message_is_accepted_through_the_json_session() {
-    let mut json = JsonSession::with_environment(Limits::default(), environment());
+    let mut json = JsonSession::new(Limits::default(), environment());
     let text = generated(30_000);
 
     assert!(text.len() > 1024 * 1024);
@@ -320,10 +320,13 @@ fn large_message_is_accepted_through_the_json_session() {
 /// the later requests alone failing with "document is not open".
 #[test]
 fn refused_document_is_reported_to_the_client() {
-    let mut json = JsonSession::new(Limits {
-        document_bytes: 1024,
-        ..Limits::default()
-    });
+    let mut json = JsonSession::new(
+        Limits {
+            document_bytes: 1024,
+            ..Limits::default()
+        },
+        test_support::lsp::lean_environment(),
+    );
 
     json.handle_json(
         &serde_json::json!({ "jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {} })

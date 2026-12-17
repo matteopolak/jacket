@@ -254,4 +254,5 @@ main :: () {
     assert(context_pointer() == null);
 }
 
+// Ours: rpmalloc callbacks of the bundled library
 //= exit 0

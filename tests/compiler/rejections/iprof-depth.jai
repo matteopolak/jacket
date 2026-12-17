@@ -6,3 +6,4 @@ main :: () {
     I.zones[0].initted = true;
     for 0..I.MAX_DEPTH I.zone_begin(0);
 }
+// Ours: the Iprof module checks of jaic

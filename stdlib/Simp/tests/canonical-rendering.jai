@@ -73,6 +73,7 @@ load :: (texture: *S.Texture, memory: [] u8, srgb: bool, build_mipmaps: bool) ->
     return true;
 }
 
+// Cites: [@jblow-stream-2019-01-29-programming-slideshow-software-from-scratch, 1:14:18], [@irvingwash/pcompa, main.jai:43], [@nick-celestin-zizic/joogle, codex_view/src/main.jai:330]
 //= stdout
 //| canonical rendering types and metrics ok
 //= exit 0

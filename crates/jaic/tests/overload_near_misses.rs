@@ -1,5 +1,7 @@
 //! A call no overload takes says how many overloads it tried and notes the nearest few, each with
 //! the reason it missed. A single procedure keeps its own message.
+//!
+//! Ours: how jaic words, codes and hints its diagnostics
 use jaic::diagnostics::Diagnostic;
 use test_support::compiler::compile_virtual;
 

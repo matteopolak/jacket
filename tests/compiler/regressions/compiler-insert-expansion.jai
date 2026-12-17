@@ -58,3 +58,4 @@ twice :: (value: int, $body: Code) #expand {
 }
 
 main :: () {}
+// Cites: [@acoto87/jai-modules, meta/module.jai:122], [@cbouwense/terraria-clone, build.jai:21]

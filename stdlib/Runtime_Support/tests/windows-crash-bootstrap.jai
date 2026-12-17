@@ -8,4 +8,5 @@ main :: () {
     R.__jai_runtime_fini(ctx);
 }
 
+// Ours: Windows platform glue (Win32 calls and console, not Jai behaviour)
 //= exit 0

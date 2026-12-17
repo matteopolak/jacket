@@ -22,3 +22,4 @@ main :: () {
 
     assert(sum == 3, "got %", sum);
 }
+// Cites: [@corpus-commits-2026-12-04-update-big-jai-version-kevinw-peel], [@jblow-stream-2019-10-01-compiler-demo-macros-iteration, 1:59:49]

@@ -33,6 +33,7 @@ main :: () {
     print("ok\n");
 }
 
+// Ours: jaic's import path record
 //= stdout
 //| ok
 //= stderr

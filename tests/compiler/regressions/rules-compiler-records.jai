@@ -114,3 +114,4 @@ main :: () {
 }
 
 // test.interpreter_only: true
+// Cites: [@jblow-stream-2022-07-31-value-go-brrrrrrr, 0:13:44], [@jblow-stream-2019-01-29-game-engine-programming-compile-time-checks, 1:03:24], [@jblow-stream-2026-01-27-compilersgiving, 2:15:01]

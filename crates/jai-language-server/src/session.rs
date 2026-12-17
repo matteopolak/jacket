@@ -213,8 +213,8 @@ pub struct Session {
     /// Last analysis of each document that parsed, with the text it was built from: completion
     /// keeps offering its names while the text being typed does not parse.
     pub(crate) parsed: BTreeMap<DocumentUri, Parsed>,
-    /// Type-checked answers (absent: syntax only).
-    pub(crate) environment: Option<Environment>,
+    /// What type-checked answers read their files and compiler options from.
+    pub(crate) environment: Environment,
     pub(crate) semantic: RefCell<semantic::Cache>,
     pub(crate) call_graphs: RefCell<BTreeMap<DocumentUri, Rc<crate::hierarchy::CallGraph>>>,
     pub(crate) polymorph_index: RefCell<crate::polymorphs::Index>,
@@ -351,15 +351,16 @@ impl Session {
         crate::auto_import::memo_key(&self.keys, env, path)
     }
 
-    /// A session that answers from syntax alone, with no type checking.
-    pub fn new(limits: Limits) -> Self {
-        Self {
+    /// A session over `environment`, which the type-checked answers read their files and
+    /// compiler options from.
+    pub fn new(limits: Limits, environment: Environment) -> Self {
+        let session = Self {
             limits,
             documents: BTreeMap::new(),
             parses: parsing::Parses::default(),
             analyses: BTreeMap::new(),
             parsed: BTreeMap::new(),
-            environment: None,
+            environment,
             semantic: RefCell::default(),
             call_graphs: RefCell::default(),
             polymorph_index: RefCell::default(),
@@ -409,7 +410,13 @@ impl Session {
             kept_decorations: RefCell::default(),
             workspace_trusted: Cell::new(true),
             token_history: RefCell::default(),
-        }
+        };
+
+        session
+            .semantic
+            .borrow_mut()
+            .set_syntax(crate::semantic::SyntaxOf::new(limits));
+        session
     }
 }
 

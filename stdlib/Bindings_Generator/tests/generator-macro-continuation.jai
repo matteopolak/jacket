@@ -21,4 +21,5 @@ main :: () {
     assert(contains(text, "CONTINUED_ALL ::"), "the multi-line macro is bound");
 }
 
+// Ours: generator output for macro continuation
 //= exit 0

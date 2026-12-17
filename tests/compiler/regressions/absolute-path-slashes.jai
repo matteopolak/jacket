@@ -9,3 +9,4 @@ main :: () {
     for *path assert(it.* != #char "\\", "backslash in '%'", path);
     print("ok\n");
 }
+// Ours: how jaic spells absolute paths on Windows

@@ -33,4 +33,5 @@ main :: () {
     assert(!contains(text, "Device_Create :: inline (this: *Device1,"), "a written parent's wrappers take the derived pointer as they are");
 }
 
+// Ours: generator output for vtable omitted parent
 //= exit 0

@@ -25,4 +25,5 @@ main :: () {
     assert(contains(text, "CASE_SYSTEM_LIMIT :: 9"), "the macro of the header under the named folder is bound");
 }
 
+// Ours: generator output for case path
 //= exit 0

@@ -101,6 +101,7 @@ main :: () {
     print("deleted\n");
 }
 
+// Ours: Windows registry binding
 //= stdout
 //| product name: Windows
 //| major version: 10

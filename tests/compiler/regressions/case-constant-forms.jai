@@ -51,3 +51,4 @@ main :: () {
     assert(name(.RED) == "red" && name(.GREEN) == "green");
     print("ok\n");
 }
+// Cites: [@valigo-2025-10-25-native-desktop-programming-immediate-mode-ui, 3:07:15], [@steven-mccauley-2026-11-25-learning-jai-programming-episode-8, 0:18:03]

@@ -10,3 +10,4 @@ main :: () {}
 
 #scope_file
 __jaic_runtime_temporary_storage_size :: () -> s64 #intrinsic #no_context;
+// Ours: jaic's runtime configuration options

@@ -36,3 +36,4 @@
 }
 
 main :: () {}
+// Cites: [@jblow-2017-01-31-game-engine-programming-console-commands-cool, 3:23:11], [@lambdaconf-2025-07-09-jonathan-blow-jai-demo-design-explanation, 0:12:17]

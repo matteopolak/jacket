@@ -20,6 +20,7 @@ main :: () {
     print("text capacity rejection ok\n");
 }
 
+// Cites: [@jblow-stream-2023-01-31-double-tap-ez-clap, 3:15:05], [@danieltan1517/chess-jai, ui.jai:1205], [@jblow-stream-2025-03-19-macrodata-refinement, 1:15:33]
 //= stdout
 //| text capacity rejection ok
 //= stderr

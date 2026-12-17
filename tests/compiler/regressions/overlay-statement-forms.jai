@@ -68,3 +68,4 @@ main :: () {
     assert(size_of(Two) == 2);
     print("ok\n");
 }
+// Cites: [@jblow-stream-2026-01-30-compilerino, 0:44:46], [@reddit-2026-03-29-does-jai-have-anything-like-bit-od43n5y]

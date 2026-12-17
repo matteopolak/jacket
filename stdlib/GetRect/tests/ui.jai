@@ -52,6 +52,7 @@ deactivate :: (w: *type_of(G.Button_State.widget)) {
     deactivated += 1;
 }
 
+// Cites: [@jblow-stream-2022-03-13-ui-situation, 4:16:39], [@jblow-stream-2022-07-31-value-go-brrrrrrr, 1:26:34], [@loochio/ez, src/engine.jai:851]
 //= stdout
 //| ui contracts ok
 //= exit 0

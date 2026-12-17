@@ -1,6 +1,8 @@
 //! The help on conversion and cast errors is a rewrite of the code: a `cast`, a dereference,
 //! an address, a comparison, a range or a flag. Each test checks the message and the help, then
 //! applies the edit to the source and compiles the result to show it type-checks.
+//!
+//! Ours: how jaic words, codes and hints its diagnostics
 
 use jaic::diagnostics::Diagnostic;
 use jaic::sema::Compiler;

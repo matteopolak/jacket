@@ -1,5 +1,7 @@
 //! A struct or import that fails to resolve is not evaluated again until something changed,
 //! so a program that depends on one does not repeat the failure for every lookup that meets it.
+//!
+//! Ours: editor (IDE) facts and lookups of jaic
 use std::sync::Arc;
 
 use jaic::ide::{IdeFacts, IdeRoot};

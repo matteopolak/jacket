@@ -281,9 +281,7 @@ impl Session {
     }
 
     fn semantic_indexing_pending(&self) -> bool {
-        let Some(env) = self.environment.as_ref() else {
-            return false;
-        };
+        let env = &self.environment;
 
         if !self.trusted() || self.workspace_folders.is_empty() && self.documents.is_empty() {
             return false;
@@ -348,7 +346,7 @@ impl Session {
 
     fn index_workspace_entry(&self) -> Option<(usize, usize)> {
         self.indexing_held.set(false);
-        let env = self.environment.as_ref()?;
+        let env = &self.environment;
         let generation = self.generation.get();
         let entries = self.checked_entries(env);
 
@@ -460,9 +458,7 @@ impl Session {
     /// many sources their last check read, so a huge program does not hold up the count; programs
     /// not checked yet keep their place among the cheap ones.
     fn ranked(&self, entries: &BTreeSet<PathBuf>) -> Vec<PathBuf> {
-        let Some(env) = self.environment.as_ref() else {
-            return entries.iter().cloned().collect();
-        };
+        let env = &self.environment;
         let open: BTreeSet<PathBuf> = self
             .documents
             .keys()

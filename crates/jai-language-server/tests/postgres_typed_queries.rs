@@ -59,7 +59,7 @@ fn a_bad_column_is_reported_once_the_describe_answer_arrives() {
             ..ServiceConfig::default()
         },
     ))));
-    let mut s = Session::with_environment(Limits::default(), environment);
+    let mut s = Session::new(Limits::default(), environment);
 
     s.set_workspace_folders(vec![dir.to_path_buf()]);
     let (uri, _) = test_support::lsp::open_from_disk(&mut s, &dir, "main.jai");
@@ -121,7 +121,7 @@ fn a_typed_row_hovers_as_its_columns() {
             ..ServiceConfig::default()
         },
     ))));
-    let mut s = Session::with_environment(Limits::default(), environment);
+    let mut s = Session::new(Limits::default(), environment);
 
     s.set_workspace_folders(vec![dir.to_path_buf()]);
     let (uri, text) = test_support::lsp::open_from_disk(&mut s, &dir, "main.jai");

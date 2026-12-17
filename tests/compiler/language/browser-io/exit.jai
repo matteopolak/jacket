@@ -8,3 +8,4 @@ main :: () {
     c_exit(7);
     print("after\n");
 }
+// Ours: process exit on jaic's browser (WASM) target

@@ -20,3 +20,4 @@ main :: () {
     assert(K > 0.00987 && K < 0.00988);
     print("ok\n");
 }
+// Ours: jaic's rules for untyped float constants (docs/extensions/float-locals.md)

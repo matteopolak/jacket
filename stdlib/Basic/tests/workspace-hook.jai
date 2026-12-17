@@ -6,5 +6,6 @@ main :: () {
     write_string("ok\n");
 }
 
+// Ours: how jaic exposes the workspace to the module
 //= stdout
 //| ok

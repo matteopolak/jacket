@@ -57,4 +57,5 @@ main :: () {
 #scope_file
 #load "support/macos-fixtures.jai";
 
+// Ours: Input's own handling of the context allocator
 //= exit 0

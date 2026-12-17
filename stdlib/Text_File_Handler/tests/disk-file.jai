@@ -57,6 +57,7 @@ main :: () {
     print("ok\n");
 }
 
+// Cites: [@jblow-stream-2019-01-29-super-stream-sunday-launcher-box, 2:24:45], [@jblow-2017-08-04-slideshow-program-part-2-input-handling, 1:00:43]
 //= stdout
 //| failed=false version=4 data_count=57
 //| [4] first 1

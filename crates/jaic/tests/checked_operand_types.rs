@@ -1,4 +1,6 @@
 //! Exported operands retain contextual types from actual checking, including folded globals.
+//!
+//! Ours: jaic's own representations, checks and compile pipeline
 use std::path::Path;
 use std::sync::Arc;
 

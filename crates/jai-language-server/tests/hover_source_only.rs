@@ -3,8 +3,10 @@ use jai_language_server::{DocumentUri, Limits, Position, Session};
 
 fn quoted(text: &str) -> String {
     let uri = DocumentUri::parse("file:///lsp-test/main.jai").unwrap();
-    let mut s = Session::new(Limits::default());
+    let mut s = Session::new(Limits::default(), test_support::lsp::lean_environment());
 
+    // No compile is made, so the answer is the declaration as written.
+    s.defer_compiles(true);
     s.open(uri.clone(), 1, text.into()).unwrap();
     let at = Position {
         line: 0,

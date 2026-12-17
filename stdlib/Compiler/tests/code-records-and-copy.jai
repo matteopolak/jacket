@@ -25,6 +25,7 @@ main :: () {
     print("ok\n");
 }
 
+// Cites: [@jblow-stream-2022-03-10-twitch-partner-swag-unboxing, 1:27:31], [@acoto87/jai-modules, meta/module.jai:139]
 //= stdout
 //| ok
 //= stderr

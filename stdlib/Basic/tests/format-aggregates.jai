@@ -139,6 +139,7 @@ count_error :: (message: string, data: *void, info: Log_Info) {
     (cast(*int) data).* += 1;
 }
 
+// Cites: [@valigo-2025-02-22-jai-enterprise-opengl-can-we-actually, 2:12:21], [@arjenwitteveen/jai-midi, module.jai:146]
 //= stdout
 //| ok
 //= stderr

@@ -22,3 +22,4 @@ main :: () {
     assert(second(false) == null && second(true) != null);
     print("ok\n");
 }
+// Cites: [@acoto87/jai-modules, meta/module.jai:105], [@jblow-stream-2021-07-28-harvey-dent-can-we-trust-him-xjpdfu7zjyy, 0:47:42]

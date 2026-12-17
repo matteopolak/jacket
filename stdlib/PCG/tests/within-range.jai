@@ -27,5 +27,6 @@ main :: () {
     print("ok\n");
 }
 
+// Cites: [@dbechrd/jai-simpler, audio.jai:60], [@murky15/codebase, code/archive/bean_game/main.jai:1175]
 //= stdout
 //| ok

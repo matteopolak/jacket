@@ -34,5 +34,6 @@ main :: () {
     print("% %\n", expression, block);
 }
 
+// Cites: [@jblow-stream-2022-07-11-bananas-resurrection, 0:19:45]
 //= stdout
 //| PROCEDURE_CALL BLOCK

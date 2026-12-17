@@ -18,7 +18,7 @@ fn qualified_constants_globals_and_primitive_aliases_keep_declaration_targets() 
             ),
         ],
     );
-    let mut s = Session::with_environment(Limits::default(), modules_environment(None));
+    let mut s = Session::new(Limits::default(), modules_environment(None));
 
     s.set_workspace_folders(vec![dir.to_path_buf()]);
     let uri = uri_of(&dir.join("main.jai"));
@@ -45,7 +45,7 @@ fn errors(folder: &Path, file: &str) -> Vec<String> {
 
 /// [`errors`] for a workspace that may or may not run its metaprograms.
 fn errors_trusting(folder: &Path, file: &str, trusted: bool) -> Vec<String> {
-    let mut s = Session::with_environment(Limits::default(), modules_environment(None));
+    let mut s = Session::new(Limits::default(), modules_environment(None));
 
     s.set_trusted(trusted);
 
@@ -143,7 +143,7 @@ fn constant_struct_literals_navigate_and_highlight_like_variables() {
         "constant-literals",
         &[("main.jai", text), ("modules/Wgpu_Like/module.jai", module)],
     );
-    let mut s = Session::with_environment(Limits::default(), modules_environment(None));
+    let mut s = Session::new(Limits::default(), modules_environment(None));
 
     s.set_workspace_folders(vec![dir.to_path_buf()]);
     let uri = uri_of(&dir.join("main.jai"));

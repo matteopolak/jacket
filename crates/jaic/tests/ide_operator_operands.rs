@@ -1,5 +1,7 @@
 //! An operator that runs an overload is a use of that overload, and its token ends where the
 //! operand after it starts: go to definition on that operand reaches the operand.
+//!
+//! Ours: editor (IDE) facts and lookups of jaic
 use std::sync::Arc;
 
 use jaic::ide::{IdeFacts, IdeRoot};

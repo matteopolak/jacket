@@ -39,6 +39,7 @@ left_cursor :: (image: L.Pointer_Image, widget: *Left_Widget) {
     left_calls += 1;
 }
 
+// Cites: [@jblow-stream-2022-02-11-dangerous-nights-crew-florida-edition, 0:25:36], [@jblow-stream-2022-03-13-ui-situation, 4:16:39]
 //= stdout
 //| caller cursor callbacks ok
 //= exit 0

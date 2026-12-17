@@ -53,3 +53,4 @@ scan_returns_the_values_it_read :: () {
 #scope_file
 
 #import "String";
+// Cites: [@hadopire/adventofcode_2025, d08.jai:138], [@alexover1/grap, grap.jai:60]

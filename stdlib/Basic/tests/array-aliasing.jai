@@ -59,6 +59,7 @@ main :: () {
     print("ok\n");
 }
 
+// Cites: [@gmoshkin/dotfiles, jai/clipboard.jai:43], [@exercism/jai, exercises/shared/generator/canonical_data.jai:87]
 //= stdout
 //| ok
 //= stderr

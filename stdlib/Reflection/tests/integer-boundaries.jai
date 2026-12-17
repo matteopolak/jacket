@@ -68,5 +68,6 @@ main :: () {
     print("ok\n");
 }
 
+// Cites: [@rluba/jai-postgres, module.jai:512], [@kevinw/jaitro, src/config.jai:50]
 //= stdout
 //| ok

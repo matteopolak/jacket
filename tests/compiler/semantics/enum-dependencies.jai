@@ -43,3 +43,4 @@ program_result :: () -> s32 {
 }
 
 main :: () {}
+// Cites: [@jblow-stream-2023-07-06-blowing-off-steam-by-working-stupid-yejcsohslr0, 2:58:56], [@jblow-stream-2023-07-20-compiler-situation, 1:24:38]

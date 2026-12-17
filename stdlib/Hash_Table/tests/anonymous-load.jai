@@ -8,5 +8,6 @@ main :: () {
     print("ok\n");
 }
 
+// Ours: how jaic loads anonymous modules
 //= stdout
 //| ok

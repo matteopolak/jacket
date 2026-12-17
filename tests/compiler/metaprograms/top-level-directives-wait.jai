@@ -47,3 +47,4 @@ JAI
     assert(added);
     print("ok\n");
 }
+// Cites: [@onelivesleft/jai-cookbook, compiling/generate_code_for_tags.jai:59], [@jblow-stream-2021-03-25-shipping-bugsnax-may-be-involved, 1:09:30]

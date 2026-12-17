@@ -56,7 +56,7 @@ fn main() {
     let statement = format!("{}bench_edit := 1;\n", &target[..indent]);
     let uri = DocumentUri::parse(&format!("file://{}", file.display())).expect("a file URI");
 
-    let mut session = Session::with_environment(Limits::default(), environment(stdlib));
+    let mut session = Session::new(Limits::default(), environment(stdlib));
 
     session.set_workspace_folders(vec![dir]);
     let started = Instant::now();

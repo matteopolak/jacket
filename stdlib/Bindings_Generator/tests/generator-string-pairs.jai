@@ -46,4 +46,5 @@ main :: () {
     assert(!contains(plain, "text: string"), "the overloads are off by default");
 }
 
+// Ours: generator output for string pairs
 //= exit 0

@@ -70,6 +70,7 @@ main :: () {
     print("ok\n");
 }
 
+// Cites: [@gorevojd/my-jai-hash-set, module.jai:49]
 //= stdout
 //| ok
 //= stderr

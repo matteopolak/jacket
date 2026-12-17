@@ -134,10 +134,23 @@ fn builder(dir: &Path, apply: bool, after: &str) -> String {
     let out = dir.join("out");
 
     std::fs::write(dir.join("main.jai"), NARROWING).unwrap();
+    // An import the program does not use is a warning of its own, so each is written only when
+    // something below reads it.
+    let basic = if after.is_empty() {
+        ""
+    } else {
+        "#import \"Basic\";"
+    };
+    let profile = if apply || !after.is_empty() {
+        "#import \"Extensions/Build_Profile\";"
+    } else {
+        ""
+    };
+
     format!(
-        r#"#import "Basic";
+        r#"{basic}
 #import "Compiler";
-#import "Extensions/Build_Profile";
+{profile}
 #run {{
     set_build_options_dc(.{{do_output = false}});
     w := compiler_create_workspace("program");

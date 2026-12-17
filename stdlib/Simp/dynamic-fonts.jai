@@ -281,6 +281,21 @@ generate_quads_for_prepared_text :: (font: *Dynamic_Font, x: s64, y: s64, effect
     place_prepared_glyphs(font, x, y, effect_flags, true);
 }
 
+// The glyph of `utf32` in `font`, packed into a texture page first if the font has not drawn it yet. The glyph is
+// owned by the font.
+//
+// ```jai,no_run
+// font: *Dynamic_Font;
+// if font {
+//     glyph := find_or_create_glyph(font, #char "A");
+//     assert(glyph.advance > 0);
+// }
+// ```
+// Sources: [@nick-celestin-zizic/clay-jai, example/source/main.jai:351]
+find_or_create_glyph :: (font: *Dynamic_Font, utf32: u32, effects: Font_Effects = 0) -> *Glyph_Data {
+    return font_glyph(font, utf32, effects);
+}
+
 #scope_module
 Dynamic_Storage :: struct {
     font: *Dynamic_Font;

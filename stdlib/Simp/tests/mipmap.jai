@@ -46,4 +46,5 @@ main :: () {
     print("ok\n");
 }
 
+// Cites: [@baileysostek/jaispritesheet, JaiSpritesheet/module.jai:82], [@jblow-stream-2021-07-28-harvey-dent-can-we-trust-him, 3:48:53], [@hfr4/jai_aseprite_file_loader, example/example.jai:127]
 //= exit 0

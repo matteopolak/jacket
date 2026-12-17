@@ -67,7 +67,7 @@ fn labels(messages: &[Value], id: u64) -> Vec<String> {
 
 #[test]
 fn a_hint_survives_a_syntax_error_and_swaps_once_the_text_checks() {
-    let mut json = JsonSession::with_environment(Limits::default(), lean_environment());
+    let mut json = JsonSession::new(Limits::default(), lean_environment());
     let (wake, landed) = channel();
 
     json.compile_on_workers(std::sync::Arc::new(move || {

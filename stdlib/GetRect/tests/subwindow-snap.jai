@@ -44,5 +44,6 @@ main :: () {
     print("ok\n");
 }
 
+// Cites: [@jblow-stream-2022-03-13-ui-situation, 0:25:46], [@bit69tream/nbtex, gui.jai:249], [@danieltan1517/chess-jai, ui.jai:1158]
 //= stdout
 //| ok

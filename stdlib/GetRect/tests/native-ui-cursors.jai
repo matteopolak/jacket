@@ -38,6 +38,7 @@ caller_cursor :: (image: G.Pointer_Image, widget: *Widget) {
     // Deliberately no system set: this test never changes the visible cursor.
 }
 
+// Cites: [@jblow-stream-2022-02-11-dangerous-nights-crew-florida-edition, 0:39:38], [@jblow-stream-2022-03-13-ui-situation, 4:16:39], [@jblow-stream-2022-02-12-getrect, 0:47:49]
 //= stdout
 //| native UI cursor lifecycle ok
 //= exit 0

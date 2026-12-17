@@ -57,6 +57,7 @@ main :: () {
     print("diagnostics: ok\n");
 }
 
+// Cites: [@jblow-stream-2019-01-29-compiler-bug-fixin-yo6vytkxboe, 1:47:23]
 //= stdout
 //| magic: DXBC
 //| version field: 1

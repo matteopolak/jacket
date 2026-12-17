@@ -58,6 +58,7 @@ main :: () {
     print("ok\n");
 }
 
+// Cites: [@blanktiger/thread_context, barrier.jai:11], [@arjenwitteveen/jai-midi, platforms/linux.jai:122]
 //= stdout
 //| ok
 //= stderr

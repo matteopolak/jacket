@@ -31,4 +31,5 @@ main :: () {
     assert(W.AdjustWindowRect(*rect, W.WS_OVERLAPPEDWINDOW, menu) != 0, "a BOOL variable is an argument");
 }
 
+// Ours: Windows binding generated from the headers and metadata
 //= exit 0

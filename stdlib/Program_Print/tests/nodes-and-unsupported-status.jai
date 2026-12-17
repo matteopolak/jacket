@@ -27,5 +27,6 @@ main :: () {
     print("ok\n");
 }
 
+// Cites: [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 0:43:00], [@kevinw/peel, modules/JDLL/module.jai:216]
 //= stdout
 //| ok

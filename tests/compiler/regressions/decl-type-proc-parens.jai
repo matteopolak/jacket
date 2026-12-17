@@ -29,3 +29,4 @@ main :: () {
 
 // test.unsupported_modes: ["wasm-interp", "wasm-native"]
 // test.required_capabilities: ["native Basic.exit assertion/termination path"]
+// Cites: [@jblow-2014-11-22-working-dependency-stuff, 0:01:42], [@jblow-stream-2023-07-21-quality-craftsmanship, 1:42:06]

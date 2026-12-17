@@ -22,3 +22,4 @@
     set_build_options(options, w);
     add_build_file(tprint("%program.jai", #filepath), w);
 }
+// Ours: jaic's WASM and WASI output

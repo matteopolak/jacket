@@ -23,4 +23,5 @@ main :: () {
     assert(contains(text, "_IS_upper :: cast(u32) (4)"), "the other keeps its single underscore");
 }
 
+// Ours: generator output for enum leading underscore
 //= exit 0

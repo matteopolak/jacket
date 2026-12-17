@@ -31,4 +31,5 @@ main :: () {
     assert(contains(text, "plain :: (buffer: *void, size: u32, overlapped: *Overlapped = null)"), "only the trailing run takes null");
 }
 
+// Ours: generator output for optional arguments
 //= exit 0

@@ -35,3 +35,4 @@ main :: () {
     assert(size_of(type_of(data.count)) == 8);
     print("ok\n");
 }
+// Cites: [@jblow-stream-2025-03-29-buying-melania-coin, 1:15:35], [@jblow-stream-2025-03-26-you-are-educated-stupid-cannot-understand, 1:30:21]

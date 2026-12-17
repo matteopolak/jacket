@@ -102,4 +102,5 @@ main :: () {
 #scope_file
 #load "support/macos-fixtures.jai";
 
+// Cites: [@kevinw/jai-shooter, src/macosx.jai:471], [@arjenwitteveen/jai-midi, examples/keys.jai:101], [@carterhall/ender, main.jai:100]
 //= exit 0

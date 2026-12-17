@@ -281,7 +281,7 @@ fn all_child_workspaces_of_a_build_contribute() {
             ("modules/Lib/module.jai", lib),
         ],
     );
-    let mut s = jai_language_server::Session::with_environment(
+    let mut s = jai_language_server::Session::new(
         jai_language_server::Limits::default(),
         test_support::lsp::modules_environment(None),
     );
@@ -497,7 +497,7 @@ fn background_summaries_refresh_code_lenses() {
             ("b_lib.jai", "twice :: (x: $T) -> T { return x + x; }\n"),
         ],
     );
-    let mut s = JsonSession::with_environment(Limits::default(), test_support::lsp::environment());
+    let mut s = JsonSession::new(Limits::default(), test_support::lsp::environment());
     let send = |s: &mut JsonSession, message: Value| -> Vec<Value> {
         s.handle_json(&message.to_string())
             .unwrap()

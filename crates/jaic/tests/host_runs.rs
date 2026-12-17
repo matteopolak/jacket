@@ -1,4 +1,6 @@
 //! Isolated host evaluation transfers values, never target lexical bindings.
+//!
+//! Ours: how jaic targets, hosts and links platforms, and its native runtime
 use std::path::Path;
 use std::sync::Arc;
 

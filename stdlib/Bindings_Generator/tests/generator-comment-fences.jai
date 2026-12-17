@@ -32,4 +32,5 @@ main :: () {
     assert(contains(text, "// A list item - with a dash and ---- inside the sentence.\nkept_inline: s32;"), "dashes inside text are kept");
 }
 
+// Ours: generator output for comment fences
 //= exit 0

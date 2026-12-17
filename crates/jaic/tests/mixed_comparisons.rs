@@ -1,4 +1,6 @@
 //! An integer and a float compare under the conversion arithmetic uses: the integer becomes the float.
+//!
+//! Cites: [@understanding-types-time-2026-11-20-learning-jai-programming-episode-4, 0:04:08], [@understanding-types-time-2026-11-20-learning-jai-programming-episode-4, 0:04:26]
 use test_support::compiler::compile_source;
 
 /// Whether `source` compiles.

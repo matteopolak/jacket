@@ -232,6 +232,11 @@ vars! {
         default: "unset: the program's own `malloc` calls stop at the machine's physical memory",
         summary: "Stop with exit status 120 once this much memory is allocated: bytes, or a number with a `K`, `M` or `G` suffix; `0` turns every limit off. Child processes inherit it.",
     }
+    MOVE_REALLOC {
+        name: "JAIC_MOVE_REALLOC", group: Settings, readers: [Jaic],
+        default: "unset: a block grows in place when the allocator can",
+        summary: "With the `move-realloc` build feature: make every `realloc` after the first `n` move its block and fill the old one with `0xDD`, to find code that keeps a pointer across a growth. `0` moves them all.",
+    }
     TCP_LISTEN {
         name: "JAIC_TCPLISTEN", group: Settings, readers: [Jaic],
         default: "unset: a `-interp -os wasm` run has no sockets",

@@ -37,6 +37,7 @@ main :: () {
     exit(0);
 }
 
+// Ours: Windows platform glue (Win32 calls and console, not Jai behaviour)
 //= stdout
 //| ok
 //= stderr

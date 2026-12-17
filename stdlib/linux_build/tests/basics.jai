@@ -63,4 +63,5 @@ main :: () {
     write_string("ok\n");
 }
 
+// Ours: Jacket's Linux build step
 //= exit 0

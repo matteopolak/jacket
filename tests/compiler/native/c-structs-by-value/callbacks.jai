@@ -43,3 +43,4 @@ main :: () {
     print("% %\n", apply_mixed(mixed_back), apply_mixed_v2(v2_back));
     print("%\n", apply_narrow_tail(narrow_back));
 }
+// Ours: C structs by value on each jaic backend and in the interpreter

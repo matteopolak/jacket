@@ -17,3 +17,4 @@ main :: () {
 
     print("%\n", as_integer.*);
 }
+// Ours: jaic's big-endian targets

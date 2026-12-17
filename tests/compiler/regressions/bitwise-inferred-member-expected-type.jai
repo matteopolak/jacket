@@ -29,3 +29,4 @@ main :: () {
     assert(cast(int) (.C & h.flags) == 4);
     print("ok\n");
 }
+// Cites: [@jblow-stream-2020-07-23-compiler-lets-fixing-bugs-found-by, 1:10:46], [@jblow-stream-2022-03-13-ui-situation-uzs406dpshe, 2:53:48]

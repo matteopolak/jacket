@@ -516,7 +516,7 @@
         {"id": "vk-engine-core-check", "disabled": "upstream-broken: Source/Core/serialize_deserialize.jai:276 has a `#complete` switch on `Type_Info_Tag` that has no `.SCOPE` case.", "only": ["linux-x64"], "only_reason": "Modules/ImGui/generate.jai asserts `Unsupported platform` on macOS", "path": "ostef--Vk-Engine/Build.jai", "mode": "check", "args": ["-I", "Modules", "-I", "Source", "-os", "linux", "-cpu", "x64", "-", "Core"], "copy": ["ostef--Vk-Engine", "ostef--Jolt-Jai"], "link": ["ostef--Linalg", "ostef--JoltC"], "setup": [["sh", "-c", "for f in ImGui/Libs/Linux/libImGui.so Vulkan/Libs/Linux/libVkMemAlloc.a JoltPhysics/Libs/Linux/libJoltC.so; do mkdir -p \"Modules/$(dirname $f)\" && touch \"Modules/$f\"; done"]], "why_check": "targets linux, which this host cannot run"},
         {"id": "vk-engine-renderer-check", "only": ["linux-x64"], "only_reason": "Modules/ImGui/generate.jai asserts `Unsupported platform` on macOS", "path": "ostef--Vk-Engine/Build.jai", "mode": "check", "args": ["-I", "Modules", "-I", "Source", "-os", "linux", "-cpu", "x64", "-", "Renderer"], "copy": ["ostef--Vk-Engine", "ostef--Jolt-Jai"], "link": ["ostef--Linalg", "ostef--JoltC"], "setup": [["sh", "-c", "for f in ImGui/Libs/Linux/libImGui.so Vulkan/Libs/Linux/libVkMemAlloc.a JoltPhysics/Libs/Linux/libJoltC.so; do mkdir -p \"Modules/$(dirname $f)\" && touch \"Modules/$f\"; done"]], "why_check": "targets linux, which this host cannot run"},
         {"id": "vk-engine-game-check", "only": ["linux-x64"], "only_reason": "Modules/ImGui/generate.jai asserts `Unsupported platform` on macOS", "path": "ostef--Vk-Engine/Build.jai", "mode": "check", "args": ["-I", "Modules", "-I", "Source", "-os", "linux", "-cpu", "x64", "-", "Game"], "copy": ["ostef--Vk-Engine", "ostef--Jolt-Jai"], "link": ["ostef--Linalg", "ostef--JoltC"], "setup": [["sh", "-c", "for f in ImGui/Libs/Linux/libImGui.so Vulkan/Libs/Linux/libVkMemAlloc.a JoltPhysics/Libs/Linux/libJoltC.so; do mkdir -p \"Modules/$(dirname $f)\" && touch \"Modules/$f\"; done"]], "why_check": "targets linux, which this host cannot run"},
-        {"id": "vk-engine-editor-check", "disabled": "jaic-gap: Source/Core/Build/asset.jai:39 passes the `Message_Import` of the Core module to `add_build_string(text, workspace, message)` and jaic stops with `Code scope must belong to the running workspace`.", "only": ["linux-x64"], "only_reason": "Modules/ImGui/generate.jai asserts `Unsupported platform` on macOS", "path": "ostef--Vk-Engine/Build.jai", "mode": "check", "args": ["-I", "Modules", "-I", "Source", "-os", "linux", "-cpu", "x64", "-", "Editor"], "copy": ["ostef--Vk-Engine", "ostef--Jolt-Jai"], "link": ["ostef--Linalg", "ostef--JoltC"], "setup": [["sh", "-c", "for f in ImGui/Libs/Linux/libImGui.so Vulkan/Libs/Linux/libVkMemAlloc.a JoltPhysics/Libs/Linux/libJoltC.so; do mkdir -p \"Modules/$(dirname $f)\" && touch \"Modules/$f\"; done"]], "why_check": "targets linux, which this host cannot run"}
+        {"id": "vk-engine-editor-check", "only": ["linux-x64"], "only_reason": "Modules/ImGui/generate.jai asserts `Unsupported platform` on macOS", "path": "ostef--Vk-Engine/Build.jai", "mode": "check", "args": ["-I", "Modules", "-I", "Source", "-os", "linux", "-cpu", "x64", "-", "Editor"], "copy": ["ostef--Vk-Engine", "ostef--Jolt-Jai"], "link": ["ostef--Linalg", "ostef--JoltC"], "setup": [["sh", "-c", "for f in ImGui/Libs/Linux/libImGui.so Vulkan/Libs/Linux/libVkMemAlloc.a JoltPhysics/Libs/Linux/libJoltC.so; do mkdir -p \"Modules/$(dirname $f)\" && touch \"Modules/$f\"; done"]], "why_check": "targets linux, which this host cannot run"}
       ],
       "smoke": [
         {
@@ -2220,7 +2220,7 @@
       "file_count": 21,
       "cases": [
         {"id": "star-joogle-main", "path": "nick-celestin-zizic--joogle/main.jai", "mode": "check", "args": ["-", "build"], "why_check": "build program: its job is to drive a compile, not to print a result"},
-        {"id": "star-joogle-codex-view-build", "disabled": "jaic-gap: src/search.jai:12 reads `Procedure_Record.type`, the procedure's signature text, which the Codex records jaic writes do not carry.", "path": "nick-celestin-zizic--joogle/codex_view/build.jai", "mode": "check", "why_check": "build program: its job is to drive a compile, not to print a result"}
+        {"id": "star-joogle-codex-view-build", "path": "nick-celestin-zizic--joogle/codex_view/build.jai", "mode": "check", "why_check": "build program: its job is to drive a compile, not to print a result"}
       ]
     },
     {
@@ -2511,7 +2511,7 @@
       "file_count": 20,
       "cases": [
         {"id": "star-physics-avbd-2d-module", "path": "de-senk--Physics_AVBD_2D/module.jai", "mode": "check", "copy": ["de-senk--Physics_AVBD_2D"], "setup": [["sed", "-i.bak", "s/Swap(/swap(/g", "src/maths.jai"]], "why_check": "library or module file with no entry point to run"},
-        {"id": "star-physics-avbd-2d-examples-paper-example-src-main", "disabled": "jaic-gap: imgui_sdl_gl.jai:294 assigns `null` to `io.Fonts.TexID`, which the ImGui bindings regenerated from the 1.92 headers type as `ImTextureRef`.", "path": "de-senk--Physics_AVBD_2D/examples/paper_example/src/main.jai", "mode": "check", "copy": ["de-senk--Physics_AVBD_2D"], "setup": [["ln", "-s", "de-senk--Physics_AVBD_2D", "../../../../Physics_AVBD_2D"], ["sed", "-i.bak", "s/Swap(/swap(/g", "../../../src/maths.jai"]], "why_check": "reads files or input, or its output varies between runs"}
+        {"id": "star-physics-avbd-2d-examples-paper-example-src-main", "disabled": "needs-older-version: imgui_sdl_gl.jai:294 assigns `null` to `io.Fonts.TexID`, which is a pointer before ImGui 1.92 renamed it `TexRef` (an `ImTextureRef`); the code is written for the ImGui before 1.92.", "path": "de-senk--Physics_AVBD_2D/examples/paper_example/src/main.jai", "mode": "check", "copy": ["de-senk--Physics_AVBD_2D"], "setup": [["ln", "-s", "de-senk--Physics_AVBD_2D", "../../../../Physics_AVBD_2D"], ["sed", "-i.bak", "s/Swap(/swap(/g", "../../../src/maths.jai"]], "why_check": "reads files or input, or its output varies between runs"}
       ]
     },
     {
@@ -2829,7 +2829,7 @@
       "selection": "recent-source",
       "file_count": 51,
       "cases": [
-        {"id": "star-sokoban-src-build", "disabled": "jaic-gap: src/audio.jai:65 uses `Mixer_Sound_Data` and `make_stream(sound_player, data)` of the struct-based Sound_Player interface; our Sound_Player has `Sound_Data` and global `sound_player_init`/`make_stream`.", "path": "daafu--sokoban/src/build.jai", "mode": "check", "copy": ["daafu--sokoban"], "setup": [["sh", "-c", "printf \"get_time :: () -> float64 { return seconds_since_init(); }\\n\" >> game.jai"]], "why_check": "build program: its job is to drive a compile, not to print a result"}
+        {"id": "star-sokoban-src-build", "disabled": "needs-older-version: src/audio.jai:65 uses `Mixer_Sound_Data` and `make_stream(sound_player, data)` of the struct-based Sound_Player (`New(Sound_Player)`), the interface before the module-level `Sound_Player` that newer code (`Sound_Player.update()`) uses.", "path": "daafu--sokoban/src/build.jai", "mode": "check", "copy": ["daafu--sokoban"], "setup": [["sh", "-c", "printf \"get_time :: () -> float64 { return seconds_since_init(); }\\n\" >> game.jai"]], "why_check": "build program: its job is to drive a compile, not to print a result"}
       ]
     },
     {
@@ -3080,7 +3080,7 @@
       "selection": "recent-source",
       "file_count": 21,
       "cases": [
-        {"id": "star-clay-jai-example-build", "disabled": "jaic-gap: example/source/main.jai:351 calls `Simp.find_or_create_glyph(font, char)`, which our Simp does not declare.", "path": "nick-celestin-zizic--clay-jai/example/build.jai", "mode": "check", "copy": ["nick-celestin-zizic--clay-jai"], "why_check": "build program: its job is to drive a compile, not to print a result"},
+        {"id": "star-clay-jai-example-build", "path": "nick-celestin-zizic--clay-jai/example/build.jai", "mode": "check", "copy": ["nick-celestin-zizic--clay-jai"], "why_check": "build program: its job is to drive a compile, not to print a result"},
         {"id": "star-clay-jai-module", "path": "nick-celestin-zizic--clay-jai/module.jai", "mode": "check", "why_check": "library or module file with no entry point to run"},
         {"id": "star-clay-jai-example-source-main", "path": "nick-celestin-zizic--clay-jai/example/source/main.jai", "mode": "check", "disabled": "upstream-broken for current Hash_Table: example/source/main.jai:315-316 `font, found := table_find(*simp_fonts, table_id); if found return font;` (the current table_find returns (success, value))."}
       ]
@@ -5036,7 +5036,7 @@
       "selection": "recent-source",
       "file_count": 12,
       "cases": [
-        {"id": "recent-life-imgui-sd-gl", "disabled": "jaic-gap: imgui_sd_gl.jai:93 indexes `draw_data.CmdLists`, which the ImGui bindings regenerated from the 1.92 headers declare as an `ImVector(*ImDrawList)` with no `[]`.", "path": "NemoInfo--life/imgui_sd_gl.jai", "mode": "check", "review": "pending"},
+        {"id": "recent-life-imgui-sd-gl", "disabled": "needs-older-version: imgui_sd_gl.jai:92-93 reads `draw_data.CmdListsCount` and indexes `draw_data.CmdLists`, which ImGui 1.92 replaced with `CmdLists.Size` and an `ImVector`; the code is written for the ImGui before 1.92.", "path": "NemoInfo--life/imgui_sd_gl.jai", "mode": "check", "review": "pending"},
         {"id": "recent-life-gpu", "path": "NemoInfo--life/life.jai", "mode": "check", "review": "pending", "disabled": "upstream-broken: widgets.jai:185:36: error[call-mismatch]: in call to `CalcTextSize`: argument of type `string` does not match parameter type `*u8`"}
       ]
     },
@@ -6003,7 +6003,7 @@
       "selection": "recent-source",
       "file_count": 3,
       "cases": [
-        {"id": "inventory-52hells-volk-jai-module", "disabled": "jaic-gap: module.jai:13 passes `VK_NO_PROTOTYPES = true` in the first parameter group, `#import \"Vulkan\"(VK_NO_PROTOTYPES = true)`; our Vulkan declares it in the second, `#module_parameters()(...)`.", "path": "52Hells--Volk-Jai/module.jai", "mode": "check", "review": "pending"}
+        {"id": "inventory-52hells-volk-jai-module", "path": "52Hells--Volk-Jai/module.jai", "mode": "check", "review": "pending"}
       ]
     },
     {
@@ -6123,7 +6123,7 @@
       "selection": "recent-source",
       "file_count": 36,
       "cases": [
-        {"id": "inventory-anna-cherno-raylib-platformer-build", "disabled": "jaic-gap: source/draw.jai:43 calls `atan2(xx a, xx b)` and expects the `float32` overload; jaic picks the `float64` one because it is declared first.", "args": ["-I", "../_modules"], "path": "anna-cherno--raylib-platformer/build.jai", "mode": "check", "review": "pending"}
+        {"id": "inventory-anna-cherno-raylib-platformer-build", "args": ["-I", "../_modules"], "path": "anna-cherno--raylib-platformer/build.jai", "mode": "check", "review": "pending"}
       ]
     },
     {
@@ -6337,7 +6337,7 @@
       "selection": "recent-source",
       "file_count": 6,
       "cases": [
-        {"id": "inventory-caseyavila-recorder-src-main", "disabled": "jaic-gap: imgui_sdl_gl.jai:293 assigns `null` to `io.Fonts.TexID`, which the ImGui bindings regenerated from the 1.92 headers type as `ImTextureRef`.", "path": "caseyavila--recorder/src/main.jai", "mode": "check", "review": "pending"}
+        {"id": "inventory-caseyavila-recorder-src-main", "disabled": "needs-older-version: imgui_sdl_gl.jai:293 assigns `null` to `io.Fonts.TexID`, which is a pointer before ImGui 1.92 renamed it `TexRef` (an `ImTextureRef`); the code is written for the ImGui before 1.92.", "path": "caseyavila--recorder/src/main.jai", "mode": "check", "review": "pending"}
       ]
     },
     {
@@ -6446,7 +6446,7 @@
       "selection": "recent-source",
       "file_count": 14,
       "cases": [
-        {"id": "inventory-cyanmargh-clay-jai-main", "path": "CyanMARgh--clay-jai/main.jai", "mode": "check", "review": "pending"}
+        {"id": "inventory-cyanmargh-clay-jai-main", "only": ["linux-x64"], "only_reason": "clay_and_raylib_handshake.jai declares `roundf #foreign libm` only under `#if OS == .LINUX`", "path": "CyanMARgh--clay-jai/main.jai", "mode": "check", "review": "pending"}
       ]
     },
     {
@@ -7019,7 +7019,7 @@
       "selection": "recent-source",
       "file_count": 13,
       "cases": [
-        {"id": "inventory-jai-ports-enet-module", "path": "Jai-Ports--enet/module.jai", "mode": "check", "review": "pending"}
+        {"id": "inventory-jai-ports-enet-module", "only": ["linux-x64"], "only_reason": "src/cpp_transpiler_runtime.jai:14 calls glibc's `__errno_location`, which POSIX declares only on Linux", "path": "Jai-Ports--enet/module.jai", "mode": "check", "review": "pending"}
       ]
     },
     {
@@ -7030,7 +7030,7 @@
       "selection": "recent-source",
       "file_count": 164,
       "cases": [
-        {"id": "inventory-jai-ports-libvpx-module", "path": "Jai-Ports--libvpx/module.jai", "mode": "check", "review": "pending"}
+        {"id": "inventory-jai-ports-libvpx-module", "only": ["linux-x64"], "only_reason": "src/cpp_transpiler_runtime.jai:14 calls glibc's `__errno_location`, which POSIX declares only on Linux", "path": "Jai-Ports--libvpx/module.jai", "mode": "check", "review": "pending"}
       ]
     },
     {
@@ -7052,7 +7052,7 @@
       "selection": "recent-source",
       "file_count": 31,
       "cases": [
-        {"id": "inventory-jai-ports-libyuv-module", "path": "Jai-Ports--libyuv/module.jai", "mode": "check", "review": "pending"}
+        {"id": "inventory-jai-ports-libyuv-module", "only": ["linux-x64", "macos-x64"], "only_reason": "upstream-broken on arm64: the non-x64 `else` branch of `c_transpiler_simd_i128_xor_store_ref` (src/cpp_transpiler_runtime.jai:423) XORs `[16] u8` arrays, for which `^` is not defined", "path": "Jai-Ports--libyuv/module.jai", "mode": "check", "review": "pending"}
       ]
     },
     {
@@ -7063,7 +7063,7 @@
       "selection": "recent-source",
       "file_count": 142,
       "cases": [
-        {"id": "inventory-jai-ports-opus-module", "path": "Jai-Ports--opus/module.jai", "mode": "check", "review": "pending"}
+        {"id": "inventory-jai-ports-opus-module", "only": ["linux-x64"], "only_reason": "src/cpp_transpiler_runtime.jai:14 calls glibc's `__errno_location`, which POSIX declares only on Linux", "path": "Jai-Ports--opus/module.jai", "mode": "check", "review": "pending"}
       ]
     },
     {
@@ -7074,7 +7074,7 @@
       "selection": "recent-source",
       "file_count": 5,
       "cases": [
-        {"id": "inventory-jai-ports-xatlas-module", "path": "Jai-Ports--xatlas/module.jai", "mode": "check", "review": "pending"}
+        {"id": "inventory-jai-ports-xatlas-module", "only": ["linux-x64"], "only_reason": "src/cpp_transpiler_runtime.jai:14 calls glibc's `__errno_location`, which POSIX declares only on Linux", "path": "Jai-Ports--xatlas/module.jai", "mode": "check", "review": "pending"}
       ]
     },
     {
@@ -7588,7 +7588,7 @@
       "selection": "recent-source",
       "file_count": 7,
       "cases": [
-        {"id": "inventory-jai-toolbox-tbx-fs-build", "disabled": "jaic-gap: src/dispatch.jai:407 reads `table_find` as `(value, found)`; the standard library returns `(found, value)`.", "path": "jai-toolbox--tbx_fs/build.jai", "mode": "check", "review": "pending"}
+        {"id": "inventory-jai-toolbox-tbx-fs-build", "disabled": "needs-older-version: src/dispatch.jai:407 reads `table_find` as `(value, found)`, the order before mid-2025; Hash_Table returns `(found, value)` since.", "path": "jai-toolbox--tbx_fs/build.jai", "mode": "check", "review": "pending"}
       ]
     },
     {
@@ -7731,7 +7731,7 @@
       "selection": "recent-source",
       "file_count": 9,
       "cases": [
-        {"id": "inventory-jakenv-snakejai-first", "disabled": "jaic-gap: source/snake.jai:95 applies `%` to a `float32` in `wrap`; jaic defines `%` for integers only.", "path": "Jakenv--SnakeJai/first.jai", "mode": "check", "review": "pending"}
+        {"id": "inventory-jakenv-snakejai-first", "path": "Jakenv--SnakeJai/first.jai", "mode": "check", "review": "pending"}
       ]
     },
     {
@@ -7870,7 +7870,7 @@
       "selection": "recent-source",
       "file_count": 17,
       "cases": [
-        {"id": "inventory-loochio-ez2-build", "disabled": "jaic-gap: src/imgui_sdl_gl.jai:295 assigns `null` to `io.Fonts.TexID`, which the ImGui bindings regenerated from the 1.92 headers type as `ImTextureRef`.", "path": "loochio--ez2/build.jai", "mode": "check", "review": "pending", "args": ["-os", "windows", "-cpu", "x64"], "why_check": "targets windows, which this host cannot run"}
+        {"id": "inventory-loochio-ez2-build", "disabled": "needs-older-version: src/imgui_sdl_gl.jai:295 assigns `null` to `io.Fonts.TexID`, which is a pointer before ImGui 1.92 renamed it `TexRef` (an `ImTextureRef`); the code is written for the ImGui before 1.92.", "path": "loochio--ez2/build.jai", "mode": "check", "review": "pending", "args": ["-os", "windows", "-cpu", "x64"], "why_check": "targets windows, which this host cannot run"}
       ]
     },
     {
@@ -7947,7 +7947,7 @@
       "selection": "recent-source",
       "file_count": 222,
       "cases": [
-        {"id": "inventory-loochio-jenga12-build", "disabled": "jaic-gap: src/engine/imgui.jai:297 assigns `null` to `io.Fonts.TexID`, which the ImGui bindings regenerated from the 1.92 headers type as `ImTextureRef`.", "path": "loochio--jengA12/build.jai", "mode": "check", "review": "pending"}
+        {"id": "inventory-loochio-jenga12-build", "disabled": "needs-older-version: src/engine/imgui.jai:297 assigns `null` to `io.Fonts.TexID`, which is a pointer before ImGui 1.92 renamed it `TexRef` (an `ImTextureRef`); the code is written for the ImGui before 1.92.", "path": "loochio--jengA12/build.jai", "mode": "check", "review": "pending"}
       ]
     },
     {
@@ -8132,7 +8132,7 @@
       "selection": "recent-source",
       "file_count": 3,
       "cases": [
-        {"id": "inventory-ninadsachania-lmc-main", "disabled": "jaic-gap: imgui_sdl_gl.jai:294 assigns `null` to `io.Fonts.TexID`, which the ImGui bindings regenerated from the 1.92 headers type as `ImTextureRef`.", "path": "ninadsachania--lmc/main.jai", "mode": "check", "review": "pending"}
+        {"id": "inventory-ninadsachania-lmc-main", "disabled": "needs-older-version: imgui_sdl_gl.jai:294 assigns `null` to `io.Fonts.TexID`, which is a pointer before ImGui 1.92 renamed it `TexRef` (an `ImTextureRef`); the code is written for the ImGui before 1.92.", "path": "ninadsachania--lmc/main.jai", "mode": "check", "review": "pending"}
       ]
     },
     {
@@ -8176,7 +8176,7 @@
       "selection": "recent-source",
       "file_count": 5,
       "cases": [
-        {"id": "inventory-nmsobri-jai-http-server-main", "disabled": "jaic-gap: modules/Server.jai:82 reads `table_find` as `(value, found)`; the standard library returns `(found, value)`.", "path": "nmsobri--jai-http-server/main.jai", "mode": "check", "review": "pending"}
+        {"id": "inventory-nmsobri-jai-http-server-main", "disabled": "needs-older-version: modules/Server.jai:82 reads `table_find` as `(value, found)`, the order before mid-2025; Hash_Table returns `(found, value)` since.", "path": "nmsobri--jai-http-server/main.jai", "mode": "check", "review": "pending"}
       ]
     },
     {
@@ -8490,7 +8490,7 @@
       "selection": "recent-source",
       "file_count": 6,
       "cases": [
-        {"id": "inventory-stuart-mouse-jai-any-hash-table-module", "disabled": "jaic-gap: module.jai:334 iterates with the named for-expansion `iterate_table_entries`, which our Hash_Table does not provide.", "path": "Stuart-Mouse--jai-any-hash-table/module.jai", "mode": "check", "review": "pending"}
+        {"id": "inventory-stuart-mouse-jai-any-hash-table-module", "disabled": "upstream-broken: module.jai:334 iterates with `for :iterate_table_entries`, which neither the repository nor Hash_Table declares; the repository's expansion is its `for_expansion` at line 116.", "path": "Stuart-Mouse--jai-any-hash-table/module.jai", "mode": "check", "review": "pending"}
       ]
     },
     {
@@ -8890,7 +8890,7 @@
       "selection": "recent-source",
       "file_count": 10,
       "cases": [
-        {"id": "inventory-ostef-jaison-module", "disabled": "jaic-gap: generic.jai:219 reads `table_find` as `(value, success)`; the standard library returns `(success, value)`.", "path": "ostef--jaison/module.jai", "mode": "check", "review": "pending"}
+        {"id": "inventory-ostef-jaison-module", "disabled": "needs-older-version: generic.jai:219 reads `table_find` as `(value, success)`, the order before mid-2025; Hash_Table returns `(success, value)` since.", "path": "ostef--jaison/module.jai", "mode": "check", "review": "pending"}
       ]
     },
     {
@@ -9380,7 +9380,7 @@
       "selection": "recent-source",
       "file_count": 31,
       "cases": [
-        {"id": "recent-qai-main", "disabled": "jaic-gap: imgui_backend.jai:22 assigns `null` to `io.Fonts.TexID`, which the ImGui bindings regenerated from the 1.92 headers type as `ImTextureRef`.", "path": "Thoq-jar--qai/src/main.jai", "mode": "check", "review": "pending", "args": ["-I", "../modules"]},
+        {"id": "recent-qai-main", "disabled": "needs-older-version: imgui_backend.jai:22 assigns `null` to `io.Fonts.TexID`, which is a pointer before ImGui 1.92 renamed it `TexRef` (an `ImTextureRef`); the code is written for the ImGui before 1.92.", "path": "Thoq-jar--qai/src/main.jai", "mode": "check", "review": "pending", "args": ["-I", "../modules"]},
         {"id": "recent-qai-build", "disabled": "needs-native-lib: first.jai copies libSDL2 and the ImGui library out of `<compiler base path>/modules/<name>/<os>/`, which holds no such files here.", "path": "Thoq-jar--qai/first.jai", "mode": "check", "review": "pending", "why_check": "build program: its job is to drive a compile, not to print a result"}
       ]
     },

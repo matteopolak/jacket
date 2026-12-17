@@ -24,4 +24,5 @@ main :: () {
     assert(contains(text, "\"%.3f\".data"), "the string default is written");
 }
 
+// Ours: generator output for string default
 //= exit 0

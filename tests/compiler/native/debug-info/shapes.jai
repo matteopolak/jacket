@@ -26,3 +26,4 @@ total_of :: (xs: [] $T) -> T {
     }
     return total;
 }
+// Ours: the debug information jaic emits

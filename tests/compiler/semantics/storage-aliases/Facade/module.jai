@@ -7,3 +7,4 @@ default_read :: (value: Handle = storage_alias_counter) -> Handle #no_context {
 classify :: (value: $T) -> bool #no_context {
     return T == Handle && type_of(value) == Handle;
 }
+// Ours: jaic's handling of #elsewhere storage across module instances

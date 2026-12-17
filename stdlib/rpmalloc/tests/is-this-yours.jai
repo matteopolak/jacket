@@ -39,5 +39,6 @@ main :: () {
     print("ok\n");
 }
 
+// Cites: [@jblow-stream-2023-12-18-game-n-compiler, 1:08:03]
 //= stdout
 //| ok

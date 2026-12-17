@@ -15,6 +15,7 @@ main :: () {
     print("unreachable\n");
 }
 
+// Ours: how jaic faults on invalid arguments at run time
 //= stdout
 //| 7
 //| true

@@ -27,4 +27,5 @@ main :: () {
     assert(contains(text, "e: *[3] s32"), "an array of unknown length points to its first row");
 }
 
+// Ours: generator output for array parameter length
 //= exit 0

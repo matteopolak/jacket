@@ -19,4 +19,5 @@ main :: () {
     }
 }
 
+// Ours: macOS pasteboard glue
 //= exit 0

@@ -22,4 +22,5 @@ main :: () {
     assert(!contains(text, "holder.shared_tag"), "the tag is not qualified by the record that first mentioned it");
 }
 
+// Ours: generator output for c tag scope
 //= exit 0

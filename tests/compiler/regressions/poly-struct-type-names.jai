@@ -36,3 +36,4 @@ main :: () {
 }
 
 #import "Basic";
+// Ours: how reflected names and parameters of polymorphic struct instances are spelled

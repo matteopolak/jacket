@@ -32,7 +32,7 @@ fn lens_titles(json: &mut JsonSession, uri: &str, id: u64) -> Vec<String> {
 
 #[test]
 fn the_summary_a_request_left_waits_for_the_compile_a_worker_has() {
-    let mut json = JsonSession::with_environment(Limits::default(), lean_environment());
+    let mut json = JsonSession::new(Limits::default(), lean_environment());
     let (wake, landed): (_, Receiver<()>) = channel();
 
     json.compile_on_workers(std::sync::Arc::new(move || {

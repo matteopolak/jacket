@@ -66,3 +66,4 @@ main :: () {
     assert(m == 14);
     print("ok\n");
 }
+// Cites: [@the-audio-programmer-2023-06-15-chowdsp-coding-livestream-14-simd-from, 1:28:10], [@jblow-stream-2022-05-07-late-night-apollo-time, 1:16:35]

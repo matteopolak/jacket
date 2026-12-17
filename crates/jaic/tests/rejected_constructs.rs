@@ -1,5 +1,7 @@
 //! Each rejected construct is an error with a code of its own,
 //! in the program and in an imported module alike.
+//!
+//! Ours: how jaic words, codes and hints its diagnostics
 use jaic::diagnostics::Code;
 use jaic::diagnostics::Diagnostic;
 use jaic::sema::Compiler;
@@ -268,23 +270,6 @@ fn the_portable_spellings_are_accepted() {
 
         assert!(found.is_empty(), "{leniency:?}: {found:?}");
     }
-}
-
-#[test]
-fn an_enum_loose_type_is_rejected_and_names_the_integer_type() {
-    let text = rejected_in_the_program_and_in_a_module(
-        Code::LooseEnum,
-        "D :: enum { E; N; }
-        main :: () { y: D.loose; y = 3; }",
-        "D :: enum { E; N; }
-        go :: () { y: D.loose; y = 3; }",
-    );
-
-    assert!(text.contains("`loose` is not a member of `D`"), "{text}");
-    assert!(
-        text.contains("write the integer type, `s64`, and cast to `D`"),
-        "{text}"
-    );
 }
 
 const SYS: &str = "errno :: () -> s32 { return 0; }

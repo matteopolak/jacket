@@ -100,6 +100,7 @@ main :: () {
     print("ok\n");
 }
 
+// Cites: [@blanktiger/jai-stb_truetype, generate.jai:95], [@jblow-stream-2022-11-01-delivering-value-people, 0:34:52], [@davidcolson/photon, modules/treesitter/generate.jai:57]
 //= stdout
 //| ok
 //= stderr

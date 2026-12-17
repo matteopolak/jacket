@@ -65,6 +65,7 @@ main :: () {
     print("ok\n");
 }
 
+// Cites: [@dinkelspiel/lavender, src/compositor/config.jai:211], [@jblow-2017-07-27-animation-control-6, 0:24:53]
 //= stdout
 //| ok
 //= stderr

@@ -98,3 +98,4 @@ next_character_replaces_each_byte_of_a_surrogate :: () {
 
     assert_that(text, is("A"));
 } @test
+// Cites: [@gorevojd/my-jai-core, string_utils.jai:119], [@stuart-mouse/imjson, module.jai:435]

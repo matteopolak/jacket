@@ -32,3 +32,4 @@ program_result :: () -> s32 {
 }
 
 main :: () {}
+// Ours: jaic's handling of #elsewhere storage across module instances

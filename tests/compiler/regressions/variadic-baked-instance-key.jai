@@ -53,3 +53,4 @@ main :: () {
     assert(p1 != p3);
     print("ok\n");
 }
+// Cites: [@jblow-stream-2024-10-04-delivering-value-people, 0:33:49], [@jblow-2017-07-10-constructors-destructors, 0:25:51]

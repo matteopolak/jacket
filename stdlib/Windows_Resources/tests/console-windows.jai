@@ -22,4 +22,5 @@ check_console :: () {
 
 main :: () {}
 
+// Cites: [@jblow-stream-2022-01-01-making-value-people, 0:04:26]
 //= exit 0

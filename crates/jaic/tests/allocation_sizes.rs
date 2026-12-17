@@ -3,6 +3,8 @@
 //! and the address sanitizer's allocator (at most 1 TiB a block) aborts the compiler instead.
 //!
 //! Its own test binary: the global allocator records the largest request.
+//!
+//! Ours: jaic's internals: interpreter, memory, IR and compile limits
 #![allow(unsafe_code)]
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::sync::atomic::{AtomicUsize, Ordering};

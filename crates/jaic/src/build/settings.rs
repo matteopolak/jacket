@@ -148,7 +148,7 @@ pub trait OutputBackend: Send {
 
     /// Compiles `program` under `settings` and writes the result to `output`. Fails with the
     /// message to report. A backend that has compiled the whole program may free what only it
-    /// read ([`ir::Program::release_bodies`]), so a program is written once.
+    /// read ([`ir::Func::release_body`]), so a program is written once.
     fn write_output(
         &mut self,
         program: &mut ir::Program,

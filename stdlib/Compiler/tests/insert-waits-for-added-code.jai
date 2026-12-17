@@ -38,6 +38,7 @@ main :: () {
     print("ok\n");
 }
 
+// Cites: [@gabrielmfern/forbear, build.jai:468], [@corruptmemory/jai-wayland, first.jai:295]
 //= stdout
 //| ok
 //= stderr

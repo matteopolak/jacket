@@ -8,6 +8,7 @@ main :: () {
     print("%\n", incorrectly_narrowed);
 }
 
+// Ours: how jaic words a checked-cast failure
 //= stdout
 //= stderr
 //= exit 1

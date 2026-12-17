@@ -68,6 +68,7 @@ load :: (texture: *Renderer.Texture, memory: [] u8, srgb: bool, build_mipmaps: b
     return true;
 }
 
+// Cites: [@jblow-stream-2021-07-28-harvey-dent-can-we-trust-him, 4:10:56], [@jblow-stream-2022-03-13-ui-situation, 0:40:00], [@jblow-stream-2021-08-02-harvey-dent-can-we-trust-him, 0:22:34]
 //= stdout
 //| alternate type indicator ok
 //= exit 0

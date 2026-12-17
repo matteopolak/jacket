@@ -28,6 +28,7 @@ main :: () {
     print("ok\n");
 }
 
+// Cites: [@mimhufford/adventofcode, 2015/2015.jai:7]
 //= stdout
 //| ok
 //= stderr

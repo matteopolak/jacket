@@ -13,3 +13,4 @@ low_unsigned :: (a: u64, b: u64) -> u64 #c_call {
 }
 
 main :: () {}
+// Cites: [@raphael-luba-2023-11-16-jai-compiler-figuring-out-wasm-situation, 2:15:59], [@jblow-stream-2019-09-04-compiler-programming-intrinsics-memcpy-memset, 3:04:25]

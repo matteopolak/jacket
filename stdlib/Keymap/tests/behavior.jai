@@ -164,4 +164,5 @@ main :: () {
     print("ok\n");
 }
 
+// Cites: [@dbechrd/jai-simpler, input.jai:15], [@jblow-2017-01-31-game-engine-programming-console-commands-cool, 0:17:39]
 //= exit 0

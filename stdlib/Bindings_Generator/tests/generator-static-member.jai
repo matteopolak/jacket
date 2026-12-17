@@ -24,4 +24,5 @@ main :: () {
     assert(!contains(text, "scratch"), "the static array is not a field");
 }
 
+// Ours: generator output for static member
 //= exit 0

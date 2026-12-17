@@ -24,3 +24,4 @@ check :: () -> s32 #c_call {
 
     return 0;
 }
+// Cites: [@jblow-stream-2021-11-22-if-jackass, 1:30:22], [@jblow-stream-2019-01-29-saturday-night-compiler-improvement-stream-party, 2:22:20]

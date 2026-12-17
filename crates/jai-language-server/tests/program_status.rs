@@ -15,7 +15,7 @@ fn parse(out: Vec<String>) -> Vec<Value> {
 }
 
 fn start(dir: &std::path::Path) -> JsonSession {
-    let mut json = JsonSession::with_environment(Limits::default(), environment());
+    let mut json = JsonSession::new(Limits::default(), environment());
 
     json.set_progress_delay(std::time::Duration::ZERO);
     send(
@@ -478,7 +478,7 @@ fn several_programs_check_as_one_busy_state() {
     for workers in [false, true] {
         let dir = project("one_busy_state", &borrowed);
         let (wake, landed) = std::sync::mpsc::channel();
-        let mut json = JsonSession::with_environment(Limits::default(), environment());
+        let mut json = JsonSession::new(Limits::default(), environment());
 
         json.set_progress_delay(std::time::Duration::ZERO);
 
@@ -582,7 +582,7 @@ fn the_status_is_made_while_an_opened_file_is_still_parsing() {
             ("other.jai", "other :: () {}\n"),
         ],
     );
-    let mut json = JsonSession::with_environment(Limits::default(), environment());
+    let mut json = JsonSession::new(Limits::default(), environment());
 
     json.compile_on_workers(std::sync::Arc::new(|| {}));
     json.defer_publications(true);

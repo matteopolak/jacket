@@ -82,3 +82,4 @@ check :: () -> s32 #no_context {
 main :: () #no_context {
     ExitProcess(cast(u32) check());
 }
+// Ours: jaic's Windows thread support

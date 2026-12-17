@@ -1,4 +1,6 @@
 //! Constant immutability and documented foreign storage reexport regressions.
+//!
+//! Ours: jaic's own representations, checks and compile pipeline
 use std::sync::Arc;
 
 use jaic::sema::{Compiler, Options, ProgramSource, VirtualFs};

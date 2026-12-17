@@ -23,6 +23,7 @@ main :: () {
     print("empty length: %\n", M.CFStringGetLength(empty));
 }
 
+// Cites: [@rubenbala/uppies, src/platform/platform_macos.jai:530]
 //= stdout
 //| string type: true
 //| length: 5

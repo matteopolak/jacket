@@ -1,5 +1,7 @@
 //! A name brought in twice through `using` is reported at the second declaration of the name,
 //! with notes at the other declaration and at each `using` that brought a name in.
+//!
+//! Ours: jaic's own representations, checks and compile pipeline
 use jaic::diagnostics::Diagnostic;
 use jaic::source::Span;
 use test_support::compiler::compile_source;

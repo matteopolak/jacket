@@ -15,3 +15,4 @@ main :: () {
     assert(f == 8);
     print("ok\n");
 }
+// Cites: [@jblow-stream-2019-01-29-super-stream-sunday-compiler-debugging-2, 2:20:29], [@jblow-stream-2019-01-29-super-stream-sunday-launcher-box, 0:30:49]

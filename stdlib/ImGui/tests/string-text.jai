@@ -45,4 +45,5 @@ main :: () {
     DestroyContext(ctx);
 }
 
+// Ours: ImGui binding generated from the pinned header
 //= exit 0

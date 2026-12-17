@@ -1,5 +1,7 @@
 //! `@Interpolates("mode")`: holes in a literal become positional arguments, checked in the
 //! caller's scope with spans inside the string.
+//!
+//! Ours: jaic's own representations, checks and compile pipeline
 use std::sync::Arc;
 
 use jaic::sema::{Compiler, NativeFs, Options, ProgramSource};

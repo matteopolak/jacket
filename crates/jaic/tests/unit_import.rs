@@ -1,6 +1,8 @@
 //! A unit imported from its records behaves like the same unit compiled from source
 //! ([module cache](../../../docs/maintainers/compiler/module-cache.md#step-a-writing-and-loading-a-unit)):
 //! a harness exports the unit in a compile of its own and imports it into a fresh `Compiler`.
+//!
+//! Ours: Jacket's own tooling and the compiler/library contract
 use std::path::Path;
 use std::sync::Arc;
 

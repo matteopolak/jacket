@@ -27,9 +27,9 @@ fn send(json: &mut JsonSession, message: &Value) -> Vec<Value> {
 
 fn session(with_environment: bool) -> (JsonSession, String) {
     let mut json = if with_environment {
-        JsonSession::with_environment(Limits::default(), environment())
+        JsonSession::new(Limits::default(), environment())
     } else {
-        JsonSession::new(Limits::default())
+        JsonSession::new(Limits::default(), test_support::lsp::lean_environment())
     };
 
     send(

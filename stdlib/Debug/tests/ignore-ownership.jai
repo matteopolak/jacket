@@ -52,4 +52,5 @@ main :: () {
     print("ok\n");
 }
 
+// Cites: [@jblow-2018-09-20-game-engine-programming-animation-graph-features, 2:25:31], [@kevinw/peel, src/host.jai:35]
 //= exit 0

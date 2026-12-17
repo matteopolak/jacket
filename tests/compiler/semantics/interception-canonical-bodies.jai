@@ -89,3 +89,4 @@
 }
 
 main :: () {}
+// Cites: [@lambdaconf-2025-07-09-jonathan-blow-jai-demo-design-explanation, 0:12:17], [@jblow-stream-2019-01-29-compiler-progress-report-demo, 1:55:21]

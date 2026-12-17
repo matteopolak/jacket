@@ -40,4 +40,5 @@ main :: () {
     }
 }
 
+// Ours: macOS window glue
 //= exit 0

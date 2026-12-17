@@ -23,7 +23,7 @@ fn progress_values(files: &[(&str, &str)]) -> Vec<Value> {
 /// As `progress_values`, with progress shown only for work that runs past `delay`.
 fn progress_values_after(files: &[(&str, &str)], delay: Duration) -> Vec<Value> {
     let dir = project("progress", files);
-    let mut json = JsonSession::with_environment(Limits::default(), environment());
+    let mut json = JsonSession::new(Limits::default(), environment());
 
     json.set_progress_delay(delay);
     let root = uri_of(dir.path());
@@ -127,7 +127,7 @@ fn progress_counts_entries_and_never_goes_back() {
 #[test]
 fn no_progress_is_created_for_a_client_that_does_not_show_it() {
     let dir = project("progress_off", &[("a.jai", "main :: () {}\n")]);
-    let mut json = JsonSession::with_environment(Limits::default(), environment());
+    let mut json = JsonSession::new(Limits::default(), environment());
 
     messages(
         &mut json,

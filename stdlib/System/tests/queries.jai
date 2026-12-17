@@ -72,3 +72,4 @@ the_last_error_is_reported_with_a_description :: () {
     else P :: #import "POSIX";
     #if OS != .WINDOWS Errno :: #import "internal/errno-write";
 }
+// Cites: [@davidcolson/photon, source/async.jai:228], [@jblow-stream-2024-10-04-delivering-value-people, 0:43:49]

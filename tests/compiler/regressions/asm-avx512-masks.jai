@@ -573,3 +573,4 @@ main :: () { // jailint: allow(cognitive_complexity)
 
 // test.unsupported_modes: ["wasm-interp", "wasm-native"]
 // test.required_capabilities: ["native Basic.exit assertion/termination path"]
+// Ours: x86 instruction results from the CPU definitions, lowered by jaic's #asm backend

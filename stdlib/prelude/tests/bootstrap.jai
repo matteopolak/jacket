@@ -4,4 +4,5 @@
 #assert cast(u32) Operating_System_Tag.MACOS == 6;
 #assert size_of(Source_Code_Location) == 32;
 
+// Ours: how jaic bootstraps the runtime
 //= exit 0

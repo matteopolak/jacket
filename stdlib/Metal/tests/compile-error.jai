@@ -19,6 +19,7 @@ main :: () {
     print("description non-empty: %\n", NSString.length(NSError.localizedDescription(error)) > 0);
 }
 
+// Ours: Metal binding on the host GPU
 //= stdout
 //| library null: true
 //| error set: true

@@ -144,5 +144,6 @@ main :: () {
 #if OS == .MACOS || OS == .LINUX || OS == .ANDROID P :: #import "POSIX";
 #if OS == .WINDOWS W :: #import "Windows";
 
+// Cites: [@valigo-2025-11-19-integrating-more-opengl-live-jai-programming, 0:52:51], [@davidcolson/ui, ui.jai:532]
 //= stdout
 //| ok

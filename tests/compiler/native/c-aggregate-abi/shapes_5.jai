@@ -220,3 +220,4 @@ main :: () {
     if !is_big1k(call_big1k(make_big1k, 9), 9) fail("big1k: callback return round trip");
     if failures == 0 print("ok\n");
 }
+// Ours: C aggregate passing and returning on each jaic backend and in the interpreter

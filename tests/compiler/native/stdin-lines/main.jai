@@ -42,3 +42,4 @@ main :: () {
 #scope_file
 #if OS == .WINDOWS W :: #import "Windows";
 else P :: #import "POSIX";
+// Ours: jaic's native standard-input handling

@@ -23,4 +23,5 @@ main :: () {
     assert(contains(text, "__bitfield_anonymous_1_1: u32"), "the bit-field unit of the second record has another name");
 }
 
+// Ours: generator output for anonymous names
 //= exit 0

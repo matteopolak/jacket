@@ -85,6 +85,7 @@ main :: () {
     B.print("ok\n");
 }
 
+// Cites: [@jai-toolbox/arena, module.jai:30], [@arnaudvalensi/squirrel-whisperer, src/main.jai:54]
 //= stdout
 //| ok
 //= stderr

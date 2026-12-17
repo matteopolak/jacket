@@ -157,4 +157,5 @@ clipboard_available :: () -> bool {
     }
 }
 
+// Cites: [@davidcolson/photon, source/main.jai:1390], [@breush/lava-jai, modules/Crater/dwm.jai:101], [@kevinw/jai-shooter, src/main.jai:1140]
 //= exit 0

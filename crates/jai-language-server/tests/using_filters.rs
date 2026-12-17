@@ -58,7 +58,7 @@ fn using_filter_modifiers_have_contextual_hover_without_semantic_analysis() {
         ("except", "", "except the selected names"),
     ] {
         let text = format!("using /* 🐕 */ ,\n {name}{suffix}");
-        let mut s = Session::new(Limits::default());
+        let mut s = Session::new(Limits::default(), test_support::lsp::lean_environment());
         let uri = file_uri("/filters/main.jai");
 
         s.open(uri.clone(), 1, text.clone()).unwrap();
@@ -84,7 +84,7 @@ fn using_filter_modifiers_have_contextual_hover_without_semantic_analysis() {
 #[test]
 fn filter_words_remain_ordinary_identifiers_outside_using_modifiers() {
     let uri = file_uri("/filters/main.jai");
-    let mut s = Session::new(Limits::default());
+    let mut s = Session::new(Limits::default(), test_support::lsp::lean_environment());
     let text = "except :: 42; only :: 5; map :: 6;\nmain :: () { n := except + only + map; s := \"using,except(foo)\"; }\n// using,except(foo)\n";
 
     s.open(uri.clone(), 1, text.into()).unwrap();

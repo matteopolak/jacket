@@ -8,3 +8,4 @@ main :: () {
     assert(Scope.root_of_nine() == 3);
     print("ok\n");
 }
+// Cites: [@karl-zylinski-2025-08-12-morning-stream-some-more-jai, 0:41:49], [@jblow-stream-2023-06-28-programming-language-user-q, 1:09:51]

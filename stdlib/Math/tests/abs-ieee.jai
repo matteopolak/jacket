@@ -34,6 +34,7 @@ main :: () {
     print("IEEE absolute value ok\n");
 }
 
+// Cites: [@dinkelspiel/lavender, src/compositor/anim.jai:26], [@frading/jai-2-029-nan-handling, repro_full.jai:58]
 //= stdout
 //| IEEE absolute value ok
 //= exit 0

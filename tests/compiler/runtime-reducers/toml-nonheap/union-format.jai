@@ -15,3 +15,4 @@ main :: () {
     print("count long: %\n", formatStruct(count, use_long_form_if_more_than_this_many_members = -1));
     print("text long: %\n", formatStruct(text, use_long_form_if_more_than_this_many_members = -1));
 }
+// Ours: Extensions/Toml format code generation

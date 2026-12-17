@@ -24,4 +24,5 @@ main :: () {
     assert(contains(text, "HALF :: "), "a finite float is still a number");
 }
 
+// Ours: generator output for nonfinite floats
 //= exit 0

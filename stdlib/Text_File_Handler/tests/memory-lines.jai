@@ -52,6 +52,7 @@ main :: () {
     print("ok\n");
 }
 
+// Cites: [@konnortimmons1297/code_searcher, code_search.jai:485], [@jblow-2017-08-04-slideshow-program-part-2-input-handling, 1:00:43]
 //= stdout
 //| version=2 failed=false first_line=1
 //| line 0 (4): [width   640] left=[width] right=[640]

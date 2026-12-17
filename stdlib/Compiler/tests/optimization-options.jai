@@ -22,6 +22,7 @@ main :: () {
     print("ok\n");
 }
 
+// Cites: [@corruptmemory/jai-wayland, first.jai:257], [@acoto87/war1-jai, main.jai:34]
 //= stdout
 //| ok
 //= stderr

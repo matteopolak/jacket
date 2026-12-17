@@ -28,3 +28,4 @@ main :: () {
     p.a = 0x0002_0001;
     assert(p.low == 1 && p.high == 2);
 }
+// Cites: [@valigo-2025-01-18-jai-game-tools-programming-windows-edition, 5:28:37]

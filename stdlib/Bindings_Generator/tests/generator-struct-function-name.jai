@@ -26,4 +26,5 @@ main :: () {
     assert(contains(text, "flock_ :: (fd: s32, operation: s32)"), "the flock function is declared beside it");
 }
 
+// Ours: generator output for struct function name
 //= exit 0

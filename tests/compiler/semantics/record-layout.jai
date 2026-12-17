@@ -20,3 +20,4 @@ main :: () {
     assert(size_of(Table.Padded) == 64);
     print("ok\n");
 }
+// Cites: [@tsoding-daily-2023-06-27-do-we-even-need-garbage-collector, 1:30:08], [@jblow-stream-2020-06-22-compiler-lets-documenting, 1:29:42]

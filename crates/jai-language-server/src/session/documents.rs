@@ -73,11 +73,11 @@ impl Session {
 
         self.admit(&uri, text.len(), 0)?;
         let unchanged = !crate::lints::is_config(&uri)
-            && self.environment.as_ref().is_some_and(|env| {
-                env.fs
-                    .read(Path::new(uri.path()))
-                    .is_some_and(|bytes| String::from_utf8_lossy(&bytes) == text)
-            });
+            && self
+                .environment
+                .fs
+                .read(Path::new(uri.path()))
+                .is_some_and(|bytes| String::from_utf8_lossy(&bytes) == text);
 
         if unchanged {
             self.touch();
@@ -242,22 +242,18 @@ impl Session {
 
     /// [`Self::config_on_disk`], with the reason a file could not be read.
     pub(crate) fn read_config_on_disk(&self, path: &Path) -> std::io::Result<String> {
-        match &self.environment {
-            Some(env) => {
-                let bytes = env
-                    .fs
-                    .read(path)
-                    .ok_or_else(|| std::io::Error::from(std::io::ErrorKind::NotFound))?;
+        let bytes = self
+            .environment
+            .fs
+            .read(path)
+            .ok_or_else(|| std::io::Error::from(std::io::ErrorKind::NotFound))?;
 
-                String::from_utf8(bytes).map_err(|_| {
-                    std::io::Error::new(
-                        std::io::ErrorKind::InvalidData,
-                        "stream did not contain valid UTF-8",
-                    )
-                })
-            }
-            None => std::fs::read_to_string(path),
-        }
+        String::from_utf8(bytes).map_err(|_| {
+            std::io::Error::new(
+                std::io::ErrorKind::InvalidData,
+                "stream did not contain valid UTF-8",
+            )
+        })
     }
 
     /// Watch notifications describe disk state, never the unfinished editor buffer.
@@ -338,11 +334,10 @@ impl Session {
         let key = self.document_uri(uri).ok_or(Error::MissingDocument)?;
         let uri = &key;
         let unchanged = self.documents.get(uri).is_some_and(|doc| {
-            self.environment.as_ref().is_some_and(|env| {
-                env.fs
-                    .read(Path::new(uri.path()))
-                    .is_some_and(|bytes| String::from_utf8_lossy(&bytes) == *doc.text)
-            })
+            self.environment
+                .fs
+                .read(Path::new(uri.path()))
+                .is_some_and(|bytes| String::from_utf8_lossy(&bytes) == *doc.text)
         });
 
         if unchanged {
@@ -470,7 +465,6 @@ impl Session {
             Some(findings)
         }) {
             Ok(found) => found.unwrap_or_default(),
-            Err(super::Unchecked::NoEnvironment) => Vec::new(),
             Err(_) => return Err(Error::CheckUnavailable),
         };
         let syntax = SyntaxErrors::new(
@@ -735,7 +729,7 @@ impl Session {
             return Some(uri);
         }
 
-        let env = self.environment.as_ref()?;
+        let env = &self.environment;
         let want = self.key(env, path);
         let mut identities = self.open_file_identities.borrow_mut();
         let known = identities.get_or_insert_with(|| {

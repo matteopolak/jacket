@@ -26,5 +26,6 @@ main :: () {
     print("ok\n");
 }
 
+// Cites: [@breush/sloubi-chess, src/display/uci.jai:5], [@creikey/fastcord, build.jai:676]
 //= stdout
 //| ok

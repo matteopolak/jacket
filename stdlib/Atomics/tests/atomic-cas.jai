@@ -64,5 +64,6 @@ main :: () {
     print("ok\n");
 }
 
+// Cites: [@gufnz/jai, oldModules/File_Async/thread_pool.jai:555], [@jblow-2019-04-07-compiler-programming-rant-polymorphic-intrinsics, 1:58:41]
 //= stdout
 //| ok

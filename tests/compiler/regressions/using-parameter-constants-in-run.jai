@@ -23,3 +23,4 @@ main :: () {
     assert(has(*b, string));
     assert(!has(*b, int));
 }
+// Cites: [@jblow-stream-2023-07-06-blowing-off-steam-by-working-stupid-yejcsohslr0, 2:55:38], [@jblow-2015-04-01-polymorphic-procedures-part-1, 0:35:51]

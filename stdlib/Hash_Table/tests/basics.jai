@@ -33,3 +33,4 @@ H :: #import "Hash_Table";
 constant_hash :: (key: s64) -> u32 {
     return 5;
 }
+// Cites: [@jblow-2022-01-18-game-engine-programming-simple-package-format, 2:28:25], [@jblow-2017-02-01-game-engine-programming-animation-playback, 0:08:44]

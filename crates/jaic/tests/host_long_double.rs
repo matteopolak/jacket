@@ -1,6 +1,8 @@
 //! A `long double` computed by compile-time code has the host's format; the program being built
 //! gets the same number in the target's format. The host is replaced (`Options::host`) so the two
 //! formats differ whatever machine runs the test.
+//!
+//! Ours: how jaic targets, hosts and links platforms, and its native runtime
 use std::path::Path;
 use std::sync::Arc;
 

@@ -20,3 +20,4 @@ main :: () {
     assert(total == 11, "defer runs when the procedure scope exits");
     print("ok\n");
 }
+// Cites: [@jblow-2015-03-10-arguments-return-values, 0:02:39], [@jblow-2015-03-10-arguments-return-values, 0:10:02], [@valigo-2026-05-19-world-not-ready-jai, 0:23:38]

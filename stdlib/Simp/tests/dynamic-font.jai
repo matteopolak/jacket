@@ -21,6 +21,10 @@ main :: () {
     other := S.get_font_at_size(.{ bytes.count, bytes.data }, 32);
 
     assert(other != null && other != font && other.private1 == font.private1);
+    glyph := S.find_or_create_glyph(font, #char "A");
+
+    assert(glyph != null && glyph.utf32 == #char "A" && glyph.advance > 0 && glyph.height > 0);
+    assert(S.find_or_create_glyph(font, #char "A") == glyph);
     width := S.prepare_text(font, "Aé A");
 
     assert(width > 0 && font.temporary_glyphs.count == 4);
@@ -82,4 +86,5 @@ main :: () {
     print("ok\n");
 }
 
+// Cites: [@jblow-stream-2021-07-31-harvey-dent-can-we-trust-him-ikfxywdl5og, 1:09:07], [@jblow-stream-2022-03-13-ui-situation-uzs406dpshe, 5:13:50], [@tracemyers/vai, src/render_text.jai:787]
 //= exit 0

@@ -23,4 +23,5 @@ main :: () {
     assert(!contains(text, "flags: SmallStack(s32, cast(s32) (3), u16) ="), "an argument of the member's type is not its value");
 }
 
+// Ours: generator output for template default argument
 //= exit 0

@@ -30,3 +30,4 @@ main :: () {
     assert(PRODUCT == factorial(7));
     print("ok\n");
 }
+// Ours: portable compile-time control for jaic's own mixed native System/Process regressions

@@ -1,5 +1,7 @@
 //! Explicit casts: the range check on narrowing and sign-changing casts, constant folding, and the bit-level
 //! reinterpretations, each checked by `#assert` over compile-time execution.
+//!
+//! Cites: [@jblow-stream-2022-07-31-value-go-brrrrrrr, 1:43:23], [@jblow-stream-2021-05-15-bugsnax-from-mailbag, 0:24:56]
 use test_support::compiler::compile_source;
 
 /// Compiles `source`, which must hold.

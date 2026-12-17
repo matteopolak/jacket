@@ -65,5 +65,6 @@ main :: () {
     print("ok\n");
 }
 
+// Cites: [@grouflon/yae-jai, resources/animation.jai:308], [@breush/sloubi-chess, src/display/smart-mover.jai:216]
 //= stdout
 //| ok

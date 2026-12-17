@@ -51,3 +51,4 @@ main :: () {
     assert(type_of(mask & ~0x7) == s64 && mask & ~0x7 == 0xf8);
     print("ok\n");
 }
+// Cites: [@understanding-types-time-2026-11-20-learning-jai-programming-episode-4, 0:29:49], [@understanding-types-time-2026-11-20-learning-jai-programming-episode-4, 0:30:13]

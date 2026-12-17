@@ -816,6 +816,24 @@ atan :: inline (y: float32) -> float32 {
 // assert(abs(atan2(cast(float64) -1, cast(float64) 0) + PI64 / 2) < 0.000001);
 // ```
 // Sources: [@jblow-stream-2021-07-04-aggro-situation, 1:23:17], [@karl-zylinski-2025-08-04-watch-odin-programmer-try-jai-live, 3:25:25], [@ahmedqarmout2/raylib-jai, examples/shapes/shapes_ellipse_collision.jai:105]
+atan2 :: (y: float, x: float) -> float {
+    return cast(float) atan2(cast(float64) y, cast(float64) x);
+}
+
+// Angle in radians of the point (`x`, `y`) from the positive x axis, between -pi and pi. Uses
+// the signs of both to pick the quadrant.
+//
+// - y: the vertical component.
+// - x: the horizontal component.
+
+// The angle of the point (`x`, `y`) from the positive x axis in radians, in [-pi, pi], using the signs of both to pick the quadrant. Note the argument order: `y` first. `atan2(0, x)` is 0 for positive `x` and pi for negative `x` (negative pi when `y` is -0.0); `atan2(0, 0)` is 0. NaN in either argument gives NaN.
+//
+// ```jai
+// assert(abs(atan2(cast(float64) 1, cast(float64) 1) - PI64 / 4) < 0.000001);
+// assert(abs(atan2(cast(float64) 1, cast(float64) -1) - 3 * PI64 / 4) < 0.000001);
+// assert(abs(atan2(cast(float64) -1, cast(float64) 0) + PI64 / 2) < 0.000001);
+// ```
+// Sources: [@jblow-stream-2021-07-04-aggro-situation, 1:23:17], [@karl-zylinski-2025-08-04-watch-odin-programmer-try-jai-live, 3:25:25], [@ahmedqarmout2/raylib-jai, examples/shapes/shapes_ellipse_collision.jai:105]
 atan2 :: (y: float64, x: float64) -> float64 {
     if isnan(x) || isnan(y) return FLOAT64_NAN;
 
@@ -848,24 +866,6 @@ atan2 :: (y: float64, x: float64) -> float64 {
     }
 
     return a;
-}
-
-// Angle in radians of the point (`x`, `y`) from the positive x axis, between -pi and pi. Uses
-// the signs of both to pick the quadrant.
-//
-// - y: the vertical component.
-// - x: the horizontal component.
-
-// The angle of the point (`x`, `y`) from the positive x axis in radians, in [-pi, pi], using the signs of both to pick the quadrant. Note the argument order: `y` first. `atan2(0, x)` is 0 for positive `x` and pi for negative `x` (negative pi when `y` is -0.0); `atan2(0, 0)` is 0. NaN in either argument gives NaN.
-//
-// ```jai
-// assert(abs(atan2(cast(float64) 1, cast(float64) 1) - PI64 / 4) < 0.000001);
-// assert(abs(atan2(cast(float64) 1, cast(float64) -1) - 3 * PI64 / 4) < 0.000001);
-// assert(abs(atan2(cast(float64) -1, cast(float64) 0) + PI64 / 2) < 0.000001);
-// ```
-// Sources: [@jblow-stream-2021-07-04-aggro-situation, 1:23:17], [@karl-zylinski-2025-08-04-watch-odin-programmer-try-jai-live, 3:25:25], [@ahmedqarmout2/raylib-jai, examples/shapes/shapes_ellipse_collision.jai:105]
-atan2 :: (y: float, x: float) -> float {
-    return cast(float) atan2(cast(float64) y, cast(float64) x);
 }
 
 // Arcsine, in radians between -pi/2 and pi/2.

@@ -38,3 +38,4 @@ main :: () {
     assert(name_of(.["a", "b"]) == 2);
     assert(name_of(.[1, 2, 3]) == 30);
 }
+// Cites: [@jblow-stream-2021-11-01-delivering-value-people-also-tea, 2:24:11], [@jblow-stream-2022-01-01-making-value-people, 3:10:40]

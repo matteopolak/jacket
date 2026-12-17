@@ -29,4 +29,5 @@ main :: () {
     print("ok\n");
 }
 
+// Ours: Simp's handling of a closed window
 //= exit 0

@@ -52,6 +52,7 @@ main :: () {
     print("native clipboard ok\n");
 }
 
+// Ours: GetRect's platform clipboard and cursor glue
 //= stdout
 //| native clipboard ok
 //= exit 0

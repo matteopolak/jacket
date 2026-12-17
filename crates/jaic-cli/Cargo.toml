@@ -32,6 +32,9 @@ mimalloc = { version = "=0.1.52", optional = true, default-features = false }
 mimalloc = { version = "=0.1.52", optional = true, default-features = false, features = ["override"] }
 
 [features]
+# `JAIC_MOVE_REALLOC` makes every `realloc` move its block, to find a pointer kept across a growth
+# (docs/maintainers/tools/development.md); a build without it pays nothing for the check.
+move-realloc = []
 default = ["dynamic-llvm", "mimalloc"]
 # Native output (`jaic`): Cranelift for unoptimized builds, LLVM for the rest
 # (docs/maintainers/native/cranelift-backend.md); without it jaic only checks and interprets.

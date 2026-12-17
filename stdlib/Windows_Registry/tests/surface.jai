@@ -9,6 +9,7 @@ main :: () {
     print("ok\n");
 }
 
+// Ours: Windows registry binding
 //= stdout
 //| ok
 //= stderr

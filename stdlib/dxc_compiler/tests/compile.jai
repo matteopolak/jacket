@@ -27,5 +27,6 @@ main :: () {
     print("magic: %\n", magic);
 }
 
+// Cites: [@fda0/treasure, src/baker/baker_main.jai:116]
 //= stdout
 //| magic: DXBC

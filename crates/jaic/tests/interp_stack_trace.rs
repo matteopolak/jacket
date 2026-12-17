@@ -1,5 +1,7 @@
 //! `context.stack_trace` as a program sees it while the interpreter runs it: the chain's names,
 //! call lines and depths, and its restoration when a call returns.
+//!
+//! Ours: jaic's internals: interpreter, memory, IR and compile limits
 use std::sync::Arc;
 
 use jaic::sema::{Compiler, NativeFs, Options, ProgramSource};

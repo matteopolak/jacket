@@ -28,6 +28,7 @@ main :: () {
     print("ok\n");
 }
 
+// Cites: [@valigo-2025-02-22-jai-enterprise-opengl-can-we-actually, 2:12:21]
 //= stdout
 //| ok
 //= stderr

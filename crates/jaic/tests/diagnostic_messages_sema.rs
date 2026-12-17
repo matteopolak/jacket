@@ -2,6 +2,8 @@
 //! the code it pins down. After an intended wording change, rewrite the snapshots with
 //! `INSTA_UPDATE=always cargo test -p jaic --test integration diagnostic_messages_sema::` and
 //! read the diff.
+//!
+//! Ours: how jaic words, codes and hints its diagnostics
 use std::path::Path;
 use std::sync::Arc;
 

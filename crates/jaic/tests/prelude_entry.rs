@@ -1,3 +1,4 @@
+//! Ours: Jacket's own tooling and the compiler/library contract
 use std::path::Path;
 
 use jaic::sema::VirtualFs;

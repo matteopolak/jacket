@@ -124,3 +124,4 @@ resource_id :: (r: *Resource) -> int {
 
 // test.unsupported_modes: ["wasm-interp", "wasm-native"]
 // test.required_capabilities: ["native Basic.exit assertion/termination path"]
+// Cites: [@jblow-stream-2025-03-28-late-night-overhead-map-club, 1:19:38]

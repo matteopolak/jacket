@@ -62,4 +62,5 @@ main :: () {
     print("simp-image: ok\n");
 }
 
+// Cites: [@baileysostek/jaispritesheet, JaiSpritesheet/module.jai:15], [@hfr4/jai_aseprite_file_loader, example/example.jai:129], [@bhattaraiashish/pixl, source/main.jai:343]
 //= exit 0

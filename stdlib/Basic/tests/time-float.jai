@@ -50,6 +50,7 @@ main :: () {
     write_string("ok\n");
 }
 
+// Cites: [@ivo-balbaert/the_way_to_jai, examples/06/6B/6B.2_measuring_time.jai:18], [@arjenwitteveen/jai-midi, midi.jai:13]
 //= stdout
 //| ok
 //= stderr

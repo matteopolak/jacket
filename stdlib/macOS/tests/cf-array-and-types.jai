@@ -31,6 +31,7 @@ main :: () {
     for i: 0..2 M.CFRelease(values[i]);
 }
 
+// Ours: macOS framework binding generated from the headers
 //= stdout
 //| count: 3
 //| second length: 3

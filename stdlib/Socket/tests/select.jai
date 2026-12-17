@@ -10,6 +10,7 @@ main :: () {
     print("ok\n");
 }
 
+// Ours: select over the POSIX binding
 //= stdout
 //| ok
 //= stderr

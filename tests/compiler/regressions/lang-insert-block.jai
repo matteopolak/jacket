@@ -64,3 +64,4 @@ main :: () {
 }
 
 #import "Basic";
+// Cites: [@reddit-2022-11-15-question-about-insert-string-iwfr1xo], [@jblow-stream-2019-01-29-compiler-debugging-simplification-programming, 2:19:48]

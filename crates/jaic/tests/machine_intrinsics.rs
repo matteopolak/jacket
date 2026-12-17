@@ -1,3 +1,4 @@
+//! Ours: how jaic targets, hosts and links platforms, and its native runtime
 #[path = "support/register_source.rs"]
 mod registers_source;
 

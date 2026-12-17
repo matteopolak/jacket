@@ -31,4 +31,5 @@ main :: () {
     print("ok\n");
 }
 
+// Ours: jaic's sentinel procedure constants
 //= exit 0

@@ -23,7 +23,7 @@ fn pull_after_edit(capability: Value) -> (Value, String) {
     let dir = project("related-documents", &[("lib.jai", LIB), ("main.jai", MAIN)]);
     let lib = uri_of(&dir.path().join("lib.jai")).as_str().to_string();
     let main = uri_of(&dir.path().join("main.jai")).as_str().to_string();
-    let mut json = JsonSession::with_environment(Limits::default(), environment());
+    let mut json = JsonSession::new(Limits::default(), environment());
 
     send(
         &mut json,

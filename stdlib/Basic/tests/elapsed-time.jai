@@ -48,6 +48,7 @@ main :: () {
     }
 }
 
+// Cites: [@arjenwitteveen/jai-midi, examples/keys.jai:81], [@konnortimmons1297/code_searcher, code_search.jai:556]
 //= stdout
 //| ok
 //= stderr

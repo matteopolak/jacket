@@ -39,4 +39,5 @@ main :: () {
     assert(contains(text, "Step :: enum "), "a C enum that counts is not flags");
 }
 
+// Ours: generator output for macro groups
 //= exit 0

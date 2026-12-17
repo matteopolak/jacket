@@ -60,6 +60,7 @@ main :: () {
     print("default font ok\n");
 }
 
+// Cites: [@jblow-stream-2021-07-28-harvey-dent-can-we-trust-him, 4:10:56], [@arjenwitteveen/jai-midi, examples/keys.jai:173], [@loochio/jeng1, source/editor.jai:14]
 //= stdout
 //| default font ok
 //= exit 0

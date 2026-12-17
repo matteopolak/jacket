@@ -65,5 +65,6 @@ main :: () {
     B.print("ok\n");
 }
 
+// Cites: [@jblow-2017-02-01-game-engine-programming-animation-playback, 0:08:44], [@jblow-2022-01-18-game-engine-programming-simple-package-format, 2:28:25]
 //= stdout
 //| ok

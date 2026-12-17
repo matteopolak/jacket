@@ -19,3 +19,4 @@ main :: () {
     print("arguments %\n", arguments.count - 1);
     for index: 1..arguments.count - 1 print("%\n", arguments[index]);
 }
+// Ours: jaic's WASM 32-bit runtime

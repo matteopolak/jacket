@@ -11,3 +11,4 @@ main :: () {
     assert(A.bump() == 2 && B.bump() == 2, "each instance retains its own globals");
     print("ok\n");
 }
+// Cites: [@jblow-stream-2021-07-02-making-thing, 0:26:08], [@jblow-stream-2021-07-02-making-thing, 2:47:21]

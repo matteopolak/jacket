@@ -23,3 +23,4 @@ probe :: () -> bool {
 
 VERIFIED :: #run probe();
 #assert VERIFIED;
+// Cites: [@kujukuju/kodajai, src/shaders/hotswap/ExternalShaderLoader.jai:33], [@nick-celestin-zizic/joogle, codex_view/src/draw_live_allocations.jai:1074]

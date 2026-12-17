@@ -50,6 +50,7 @@ main :: () {
     write_string("ok\n");
 }
 
+// Cites: [@jblow-stream-2025-02-24-christmas-compiler-cleanup-club, 2:08:19]
 //= stdout
 //| ok
 //= stderr

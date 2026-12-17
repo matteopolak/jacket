@@ -310,3 +310,4 @@ main :: () {
     if !vaafter_pk_i8f64(1, 2, 3, 4, 5, 6, 7, 2, make_pk_i8f64(7), make_pk_i8f64(10)) fail("pk_i8f64: variadic aggregates after the registers");
     if failures == 0 print("ok\n");
 }
+// Ours: C variadic calls with aggregates on each jaic backend and in the interpreter

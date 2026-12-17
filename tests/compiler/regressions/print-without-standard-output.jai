@@ -26,3 +26,4 @@ main :: () {
 
 // test.unsupported_modes: ["wasm-interp", "wasm-native"]
 // test.required_capabilities: ["native POSIX close or Windows SetStdHandle to remove standard output"]
+// Ours: behaviour of a program started without standard output handles, a platform fact

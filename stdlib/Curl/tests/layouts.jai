@@ -16,5 +16,6 @@ main :: () {
     print("ok\n");
 }
 
+// Ours: Curl binding layout checked against the C headers
 //= stdout
 //| ok

@@ -1,4 +1,6 @@
 //! A compile-time program that uses a block after freeing it gets a trap, not freed host memory.
+//!
+//! Ours: jaic's internals: interpreter, memory, IR and compile limits
 use std::sync::Arc;
 
 use jaic::sema::{Compiler, Options, ProgramSource, VirtualFs};

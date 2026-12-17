@@ -30,3 +30,4 @@ main :: () {
     assert(n == 42);
     print("% %\n", calls, n);
 }
+// Cites: [@jblow-stream-2020-07-23-compiler-lets-fixing-bugs-found-by-kuemxj1hb4, 1:30:00], [@jblow-2019-10-31-livestream-metaprogramming-use-case-command-line, 1:07:54]

@@ -39,4 +39,5 @@ main :: () {
     print("ok\n");
 }
 
+// Ours: ImGui binding generated from the pinned header
 //= exit 0

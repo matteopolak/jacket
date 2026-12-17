@@ -31,3 +31,4 @@ value: 'false'
 value: '0'
 value: ''
 */
+// Cites: [@valigo-2025-11-05-systems-programming-linux-jai-test-runner, 1:01:31], [@wookash-podcast-2026-04-22-valigos-cursed-jai-macros, 0:24:04]

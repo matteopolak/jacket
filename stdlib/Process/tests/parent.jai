@@ -19,4 +19,5 @@ main :: () {
     print("ok\n");
 }
 
+// Cites: [@breush/sloubi-chess, src/display/uci.jai:5], [@breush/sloubi-chess, src/display/uci.jai:69]
 //= exit 0

@@ -39,5 +39,6 @@ main :: () {
     print("ok\n");
 }
 
+// Cites: [@ninadsachania/elementary-cellular-automaton, modules/raylib/extra.jai:13], [@chowdhury-dsp/wdf_compiler, compiler/modules/wdf_compile.jai:67]
 //= stdout
 //| ok

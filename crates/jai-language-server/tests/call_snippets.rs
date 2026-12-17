@@ -6,7 +6,7 @@ use serde_json::{Value, json};
 use test_support::lsp::{cursor, file_uri, lean_environment, session as stdlib_session};
 
 fn session(snippets: bool, mode: CallSnippets) -> Session {
-    let mut s = Session::with_environment(Limits::default(), lean_environment());
+    let mut s = Session::new(Limits::default(), lean_environment());
 
     s.set_snippet_support(snippets);
     s.set_call_snippets(mode);
@@ -275,7 +275,7 @@ fn find<'a>(reply: &'a Value, label: &str) -> &'a Value {
 #[test]
 fn the_wire_item_is_a_snippet_that_asks_for_parameter_hints() {
     let text = "add :: (a: int, b: int) -> int { return a + b; }\nmain :: () {\n    ad\n}\n";
-    let mut s = JsonSession::with_environment(Limits::default(), lean_environment());
+    let mut s = JsonSession::new(Limits::default(), lean_environment());
 
     request(
         &mut s,
@@ -321,7 +321,7 @@ fn the_wire_item_is_a_snippet_that_asks_for_parameter_hints() {
 #[test]
 fn a_client_without_snippet_support_gets_plain_text() {
     let text = "add :: (a: int) {}\nmain :: () {\n    ad\n}\n";
-    let mut s = JsonSession::with_environment(Limits::default(), lean_environment());
+    let mut s = JsonSession::new(Limits::default(), lean_environment());
 
     request(&mut s, 1, "initialize", json!({ "capabilities": {} }));
     notify(&mut s, "initialized", json!({}));
@@ -467,7 +467,7 @@ fn long_structs_and_enums_name_their_closing_brace_too() {
 
 #[test]
 fn the_closing_brace_setting_arrives_over_the_protocol() {
-    let mut s = JsonSession::with_environment(Limits::default(), lean_environment());
+    let mut s = JsonSession::new(Limits::default(), lean_environment());
 
     request(
         &mut s,

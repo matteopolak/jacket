@@ -486,6 +486,10 @@ impl Fx<'_, '_> {
                 LlvmIntrinsic::Trunc => (self.libm("trunc", &[x], t)?, t),
                 LlvmIntrinsic::Nearest => (self.libm("nearbyint", &[x], t)?, t),
                 LlvmIntrinsic::CtPop => (self.f.un(jai::Un::PopCnt, t, x), t),
+                LlvmIntrinsic::ByteSwap => (self.f.un(jai::Un::BSwap, t, x), t),
+                LlvmIntrinsic::BitReverse => {
+                    return Err(unsupported("the intrinsic `llvm.bitreverse`"));
+                }
                 LlvmIntrinsic::Trap | LlvmIntrinsic::DebugTrap => {
                     unreachable!("handled above")
                 }

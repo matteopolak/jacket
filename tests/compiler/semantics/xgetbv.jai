@@ -61,3 +61,4 @@ xgetbv_flags :: (index: u32, lhs: u64, rhs: u64) -> bool #c_call {
         && sign_before == sign_after && overflow_before == overflow_after
         && parity_before == parity_after;
 }
+// Ours: jaic's x86-64 inline assembly and CPUID support

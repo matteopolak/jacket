@@ -39,5 +39,6 @@ main :: () {
     print("ok\n");
 }
 
+// Cites: [@davidcolson/photon, build.jai:122], [@deondree/framework, build.jai:46]
 //= stdout
 //| ok

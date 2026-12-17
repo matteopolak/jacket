@@ -23,3 +23,4 @@ main :: () {
     print("% members, % foreign procedures\n", info.members.count, found);
     assert(found == 2);
 }
+// Ours: how jaic lists a struct's foreign procedures in type info and links without them

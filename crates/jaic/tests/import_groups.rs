@@ -1,4 +1,6 @@
 //! Public Code import calls retain both syntax groups, including empty groups.
+//!
+//! Ours: jaic's own representations, checks and compile pipeline
 use jaic::{
     ast::{CodeBody, ExprKind, StmtKind},
     parser,

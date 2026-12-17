@@ -48,6 +48,7 @@ main :: () {
     print("ok\n");
 }
 
+// Cites: [@gorevojd/my-jai-blob, module.jai:29], [@jblow-stream-2021-03-22-sidney-coleman-tuesdays-2, 0:49:40]
 //= stdout
 //| ok
 //= stderr

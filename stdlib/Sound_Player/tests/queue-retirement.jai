@@ -40,4 +40,5 @@ main :: () {
     print("ok\n");
 }
 
+// Cites: [@jblow-2015-09-28-livestream-asynchronous-ogg-decompression-adpcm, 0:17:35], [@jblow-stream-2019-09-04-lets-try-make-lockfree-data-structures, 0:22:12], [@jblow-stream-2025-07-30-temporary-ai-voice-acting-short-stream, 0:49:49]
 //= exit 0

@@ -21,4 +21,5 @@ main :: () {
     assert(W.JobObjectExtendedLimitInformation == W.JOBOBJECTINFOCLASS.ExtendedLimitInformation);
 }
 
+// Ours: Windows binding generated from the headers and metadata
 //= exit 0

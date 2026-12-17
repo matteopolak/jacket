@@ -90,3 +90,4 @@ main :: () {
 
 // test.unsupported_modes: ["wasm-interp", "wasm-native"]
 // test.required_capabilities: ["native host compiler: plain #run executes on the host twin"]
+// Ours: how jaic carries #run results across OS and CPU targets

@@ -26,4 +26,5 @@ main :: () {
     assert(!contains(text, "identifier_of"), "an inline specialization of a template is left out");
 }
 
+// Ours: generator output for inline specialization
 //= exit 0

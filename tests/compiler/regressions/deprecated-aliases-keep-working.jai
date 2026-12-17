@@ -24,3 +24,4 @@ main :: () {
 
     assert(ARGUMENTS == #run get_build_options().compile_time_command_line.count);
 }
+// Ours: jaic's deprecation warnings for the standard library's older names

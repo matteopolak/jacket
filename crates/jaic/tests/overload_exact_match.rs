@@ -1,5 +1,7 @@
 //! An argument that fits a parameter without conversion beats one that needs a conversion,
 //! whether or not the exact parameter is polymorphic; among equal fits a plain one wins.
+//!
+//! Cites: [@jblow-stream-2023-03-30-highlight-programming-language-q, 0:54:18], [@jblow-stream-2020-01-07-metaprogramming-stuff-2, 1:44:45]
 use test_support::compiler::compile_source;
 
 fn outcome(source: &str) -> Result<(), String> {

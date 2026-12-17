@@ -192,7 +192,7 @@ fn project_settings(path: &Path) -> Option<(PathBuf, String)> {
 /// A session with `text` open as `path`, made the entry as an editor opening a project's main
 /// file has it (see [`project_settings`]).
 fn open(args: &Args, path: &Path, uri: &DocumentUri, text: &str) -> Option<Session> {
-    let mut session = Session::with_environment(
+    let mut session = Session::new(
         Limits::default(),
         typing_files::native_environment(args.stdlib.clone()),
     );

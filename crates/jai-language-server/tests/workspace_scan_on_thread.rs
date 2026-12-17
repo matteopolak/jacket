@@ -25,7 +25,7 @@ fn a_hover_asked_while_the_workspace_is_scanned_is_answered_once_it_is() {
 
     std::fs::write(root.join("main.jai"), text).unwrap();
     std::fs::write(root.join("part.jai"), "answer :: 42;\n").unwrap();
-    let mut json = JsonSession::with_environment(Limits::default(), lean_environment());
+    let mut json = JsonSession::new(Limits::default(), lean_environment());
     let (wake, woken) = channel();
 
     json.compile_on_workers(std::sync::Arc::new(move || {

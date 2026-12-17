@@ -28,4 +28,5 @@ main :: () {
     print("ok\n");
 }
 
+// Ours: Linux binding generated from the kernel headers
 //= exit 0

@@ -19,3 +19,4 @@ main :: () {
     assert(small == make(), "so does the integer type it is made from");
     print("ok\n");
 }
+// Cites: [@jblow-stream-2021-11-27-blast-processing, 1:40:42], [@jblow-stream-2021-11-27-blast-processing, 1:40:42]

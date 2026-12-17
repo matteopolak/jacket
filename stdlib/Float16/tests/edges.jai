@@ -78,6 +78,7 @@ main :: () {
     print("numeric edges ok\n");
 }
 
+// Cites: [@kevinw/jai-gpu, headless_ir/compute_semantics_runner.jai:1274], [@dirthutgames/emberborn-voxel, src/voxel/voxel_volume.jai:45]
 //= stdout
 //| numeric edges ok
 //= exit 0

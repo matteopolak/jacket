@@ -11,6 +11,7 @@ main :: () {
     print("widget hash ok\n");
 }
 
+// Cites: [@jblow-stream-2021-07-29-harvey-dent-can-we-trust-him-zv5ws7uzja, 4:36:20]
 //= stdout
 //| widget hash ok
 //= exit 0

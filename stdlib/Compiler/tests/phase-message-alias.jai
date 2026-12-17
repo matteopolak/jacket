@@ -10,6 +10,7 @@ main :: () {
     print("ok\n");
 }
 
+// Ours: jaic's message kind aliases
 //= stdout
 //| ok
 //= stderr

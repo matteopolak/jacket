@@ -59,3 +59,4 @@ quoted_effect :: () -> int {
 }
 
 // test.interpreter_only: true
+// Cites: [@jblow-stream-2021-09-16-value, 0:29:03], [@acoto87/jai-modules, meta/module.jai:139]

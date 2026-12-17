@@ -56,6 +56,7 @@ mouse :: (window: type_of(G.Button_State.widget.window), right_handed: bool) -> 
     return 50, 50, true;
 }
 
+// Cites: [@jblow-stream-2022-03-13-ui-situation, 0:25:46], [@jblow-stream-2022-07-31-value-go-brrrrrrr, 1:26:34], [@jblow-stream-2021-07-31-harvey-dent-can-we-trust-him, 0:51:01]
 //= stdout
 //| canonical wheel events ok
 //= exit 0

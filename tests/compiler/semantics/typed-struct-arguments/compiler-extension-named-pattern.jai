@@ -90,3 +90,4 @@ check :: () -> bool {
 main :: () {
     B.assert(check());
 }
+// Cites: [@jblow-stream-2021-12-10-documenting-continued, 0:22:49], [@jblow-stream-2020-06-22-programming-compiler-stuff, 2:04:00]

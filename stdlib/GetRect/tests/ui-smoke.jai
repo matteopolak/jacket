@@ -109,6 +109,7 @@ mouse :: (window: type_of(G.Button_State.widget.window), right_handed: bool) -> 
 scissor :: (x0: s32, y0: s32, x1: s32, y1: s32) {}
 clear :: () {}
 
+// Cites: [@jblow-stream-2021-07-28-harvey-dent-can-we-trust-him, 4:10:56], [@jblow-stream-2021-08-18-chaos-can-we-trust-him, 0:31:50], [@jblow-stream-2022-03-13-ui-situation, 4:16:39]
 //= stdout
 //| ui smoke ok
 //= exit 0

@@ -39,3 +39,4 @@
     assert(answered);
     print("ok\n");
 }
+// Cites: [@jblow-clips-2026-09-17-jonathan-blow-running-code-compile-time, 0:16:20], [@jblow-2017-01-31-game-engine-programming-console-commands-cool, 1:42:15]

@@ -53,3 +53,4 @@ main :: () {
 }
 
 // test.interpreter_only: true
+// Cites: [@jblow-clips-2026-09-17-jonathan-blow-running-code-compile-time, 0:16:20], [@jblow-stream-2021-03-25-shipping-bugsnax-may-be-involved, 1:09:30]

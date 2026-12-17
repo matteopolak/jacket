@@ -677,3 +677,4 @@ main :: () {
 }
 
 // test.required_cpu: "x64"
+// Ours: how jaic lowers #asm to plain operations in the interpreter and native builds

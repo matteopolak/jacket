@@ -115,3 +115,4 @@ main :: () {
 
     print("ok\n");
 }
+// Cites: [@jblow-stream-2020-06-22-programming-discussion-making-programming, 4:43:52], [@jblow-2024-01-26-discussion-casey-muratori-about-how-easy, 0:53:26], [@valigo-2026-05-19-world-not-ready-jai, 0:30:41]

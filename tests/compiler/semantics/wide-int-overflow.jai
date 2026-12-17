@@ -37,3 +37,4 @@ main :: () {
 
     print("%\n", checksum);
 }
+// Ours: jaic's s128, u128, float128 and float16 types

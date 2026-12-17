@@ -35,5 +35,6 @@ main :: () {
     print("ok\n");
 }
 
+// Ours: Jacket memory debugger hooks
 //= stdout
 //| ok

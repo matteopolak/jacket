@@ -20,4 +20,5 @@ main :: () {
     assert(contains(text, "} #align 16;"), "the record's alignment is written on the union");
 }
 
+// Ours: generator output for anonymous alignment
 //= exit 0

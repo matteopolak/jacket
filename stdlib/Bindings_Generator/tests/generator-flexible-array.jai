@@ -22,4 +22,5 @@ main :: () {
     assert(contains(text, "#assert(size_of(recipe) == 4);"), "the packed record keeps its size");
 }
 
+// Ours: generator output for flexible array
 //= exit 0

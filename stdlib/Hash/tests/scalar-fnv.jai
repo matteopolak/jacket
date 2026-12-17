@@ -13,6 +13,7 @@ main :: () {
     print("ok\n");
 }
 
+// Cites: [@davidcolson/photon, source/document.jai:2228]
 //= stdout
 //| ok
 //= stderr

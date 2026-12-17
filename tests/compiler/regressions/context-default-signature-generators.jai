@@ -17,3 +17,4 @@ main :: () {
     assert(Generator.from_module() == 3);
     print("ok\n");
 }
+// Cites: [@jblow-stream-2023-05-13-highlight-compiler-q-plus-chai-ice, 0:47:34]

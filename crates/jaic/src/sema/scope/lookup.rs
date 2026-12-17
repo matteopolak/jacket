@@ -29,6 +29,10 @@ impl Compiler {
 
         let found = self.lookup_full_raw(scope, name)?;
 
+        if self.pr.waiting_depth > 0 && matches!(&found, Found::Entities(ids) if ids.is_empty()) {
+            self.pr.missed_names.push(name);
+        }
+
         // A `#placeholder` reached through an import gives way to its definition (added
         // to the module by a metaprogram) found along with it.
         Ok(match found {

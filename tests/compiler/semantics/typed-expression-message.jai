@@ -33,3 +33,4 @@
 }
 
 main :: () {}
+// Cites: [@jblow-stream-2021-03-22-finest-worksong-exhuming-mccarthy-strange-one-m5ghhq8wlec, 1:31:34], [@jblow-clips-2026-10-24-hidden-cost-sharing-compilers-syntax-tree, 0:07:22]

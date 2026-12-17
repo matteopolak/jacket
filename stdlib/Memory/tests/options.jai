@@ -12,5 +12,6 @@ main :: () {
     print("ok\n");
 }
 
+// Cites: [@raphael-luba-2026-06-17-jai-compiler-bug-smashing-party, 2:46:31]
 //= stdout
 //| ok

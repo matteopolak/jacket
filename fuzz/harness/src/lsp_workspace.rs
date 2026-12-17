@@ -177,7 +177,7 @@ fn edit(w: &mut Workspace, u: &mut Unstructured) -> Result<()> {
 }
 
 fn fresh_diagnostics(texts: &[String]) -> Vec<Vec<Diagnostic>> {
-    let mut session = Session::with_environment(Limits::default(), jai_wasm::lsp_environment());
+    let mut session = Session::new(Limits::default(), jai_wasm::lsp_environment());
     for (d, text) in texts.iter().enumerate() {
         let _ = session.open(uri(d), 1, text.clone());
     }
@@ -187,7 +187,7 @@ fn fresh_diagnostics(texts: &[String]) -> Vec<Vec<Diagnostic>> {
 }
 
 fn run(files: &[String], ops: &[u8]) {
-    let mut session = Session::with_environment(Limits::default(), jai_wasm::lsp_environment());
+    let mut session = Session::new(Limits::default(), jai_wasm::lsp_environment());
     for (d, text) in files.iter().enumerate() {
         if session.open(uri(d), 1, text.clone()).is_err() {
             return;

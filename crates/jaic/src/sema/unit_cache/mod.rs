@@ -8,7 +8,7 @@ pub(in crate::sema) use import::Replay;
 pub mod records;
 
 pub use export::{
-    ExportError, LoadedUnit, UnitFill, export_unit, export_unit_with, loaded_units, reexport_unit,
+    ExportError, LoadedUnit, export_unit, export_unit_with, loaded_units, reexport_unit,
 };
 pub use memory::{CacheStats, Lookup, UnitCache, UnitKey, UnitUses};
 

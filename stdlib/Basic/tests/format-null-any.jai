@@ -40,6 +40,7 @@ main :: () {
     print("continued\n");
 }
 
+// Cites: [@jblow-2019-10-31-livestream-metaprogramming-use-case-command-line, 0:07:29], [@jblow-2019-10-31-livestream-metaprogramming-use-case-command-line, 0:07:44]
 //= stdout
 //| continued
 //= stderr

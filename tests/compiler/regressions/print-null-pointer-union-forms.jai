@@ -74,3 +74,4 @@ main :: () {
 }
 
 #import "Basic";
+// Cites: [@andreherman-2026-11-18-pong-from-scratch-jai-1, 0:04:42], [@jblow-2015-05-08-replacing-printf-part-2, 0:31:03]

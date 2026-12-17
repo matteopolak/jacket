@@ -1,4 +1,6 @@
 //! `editors/lexicon.json` is generated from the compiler's lexicon.
+//!
+//! Ours: Jacket's own tooling and the compiler/library contract
 
 #[test]
 fn editors_lexicon_json_is_current() {

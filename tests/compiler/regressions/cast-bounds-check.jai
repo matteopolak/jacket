@@ -88,3 +88,4 @@ main :: () {
 }
 
 // test.interpreter_only: true
+// Cites: [@jblow-stream-2019-09-04-compiler-pro-gramming-important-safety-features, 0:28:41], [@jblow-stream-2022-07-31-value-go-brrrrrrr, 1:43:23]

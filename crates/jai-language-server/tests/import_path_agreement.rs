@@ -67,7 +67,7 @@ fn language_server_linter_and_command_line_search_the_same_folders() {
     assert_eq!(existing(linted), expected);
 
     // The language server, over the live text of the open file.
-    let mut session = Session::with_environment(Limits::default(), modules_environment(None));
+    let mut session = Session::new(Limits::default(), modules_environment(None));
 
     session.set_workspace_folders(vec![dir.to_path_buf()]);
     let uri = uri_of(&dir.join("main.jai"));
@@ -116,7 +116,7 @@ fn changing_the_workspace_folders_changes_the_module_folders_served() {
             ("sub/main.jai", "main :: () {}\n"),
         ],
     );
-    let mut session = Session::with_environment(Limits::default(), modules_environment(None));
+    let mut session = Session::new(Limits::default(), modules_environment(None));
 
     session.set_workspace_folders(vec![dir.to_path_buf()]);
     let uri = uri_of(&dir.join("sub/main.jai"));
@@ -172,7 +172,7 @@ fn a_dependency_folder_is_searched_for_an_entry_in_a_subfolder() {
     assert!(linted.contains(&deps[0]), "{linted:?}");
 
     // The language server.
-    let mut session = Session::with_environment(Limits::default(), modules_environment(None));
+    let mut session = Session::new(Limits::default(), modules_environment(None));
 
     session.set_workspace_folders(vec![dir.to_path_buf()]);
     let uri = uri_of(&main);

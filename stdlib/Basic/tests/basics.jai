@@ -36,6 +36,7 @@ main :: () {
     print("% % % %\n", -42, true, "text", cast(u32) 55);
 }
 
+// Cites: [@jblow-2019-10-31-livestream-metaprogramming-use-case-command-line, 0:07:29], [@demonkingswarn/stream-timer, modules/Qrencode/module.jai:88]
 //= stdout
 //| -42 true text 55
 //= stderr

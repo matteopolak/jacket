@@ -51,6 +51,7 @@ check_on_capacity :: () {
     for byte: guarded.canary B.assert(byte == 206);
 }
 
+// Cites: [@jblow-2019-10-31-livestream-metaprogramming-use-case-command-line, 0:07:29], [@n00bmind/json.jai, modules/unotest.jai:571]
 //= stdout
 //| ok
 //= stderr

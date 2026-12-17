@@ -5,6 +5,7 @@ main :: () {
     print("ok\n");
 }
 
+// Ours: the wasm target glue of jaic
 //= stdout
 //| ok
 //= stderr

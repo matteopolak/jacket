@@ -276,5 +276,6 @@ main :: () {
     print("ok\n");
 }
 
+// Cites: [@jblow-stream-2025-07-28-sometimes-you-just-got-set-up, 0:00:00]
 //= stdout
 //| ok

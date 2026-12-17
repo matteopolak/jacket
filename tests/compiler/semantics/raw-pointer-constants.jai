@@ -88,3 +88,4 @@ program_result :: () -> s32 {
 }
 
 main :: () {}
+// Ours: jaic's pointer constants under AddressSanitizer

@@ -1,4 +1,6 @@
 //! Conditional exports, import cycles and configured runtime identity.
+//!
+//! Ours: jaic's own representations, checks and compile pipeline
 use std::path::Path;
 use std::sync::Arc;
 

@@ -40,7 +40,7 @@ impl jaic::sema::FileSystem for AliasFs {
 }
 
 fn fixture(text: &str) -> (Session, DocumentUri, DocumentUri) {
-    let mut s = Session::with_environment(
+    let mut s = Session::new(
         Limits::default(),
         Environment {
             services: None,
@@ -155,7 +155,7 @@ fn alias_public_hover_definition_and_completion_force_lexical_fallback() {
     let text = "#scope_file\nsecret :: 42;\nmain :: () { local := 1; value := local; private_value := secret; }";
     let (mut s, stored, alias) = fixture(text);
 
-    s.environment.as_mut().unwrap().options = Arc::new(|_| {
+    s.environment.options = Arc::new(|_| {
         let mut o = jaic::sema::Options::host();
 
         o.preload = Some(PathBuf::from("/alias/unavailable-prelude.jai"));
@@ -200,7 +200,7 @@ fn alias_assembly_completion_retains_lexical_scope_names() {
     let text = "main :: () {\ncount: s64 = 0;\n#asm {\nr: gpr;\npopcnt r, co\n}\n}";
     let (mut s, _, alias) = fixture(text);
 
-    s.environment.as_mut().unwrap().options = Arc::new(|_| {
+    s.environment.options = Arc::new(|_| {
         let mut o = jaic::sema::Options::host();
 
         o.preload = Some(PathBuf::from("/alias/unavailable-prelude.jai"));
@@ -263,7 +263,7 @@ impl jaic::sema::FileSystem for CountingFs {
 #[test]
 fn the_open_document_behind_a_path_is_resolved_once() {
     let asked = Shared::new(0);
-    let mut s = Session::with_environment(
+    let mut s = Session::new(
         Limits::default(),
         Environment {
             services: None,

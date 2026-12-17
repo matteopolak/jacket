@@ -28,4 +28,5 @@ main :: () {
     assert(contains(text, "Usage_Read:"), "each constant is still declared under its C name");
 }
 
+// Ours: generator output for constant enums
 //= exit 0

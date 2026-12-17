@@ -28,4 +28,5 @@ main :: () {
     assert(!contains(text, "HERE_AND_NOW ::"), "a macro that combines a position macro is not bound");
 }
 
+// Ours: generator output for position macros
 //= exit 0

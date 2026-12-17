@@ -1,6 +1,8 @@
 //! A compile that looks the standard library up for a suggestion does not count every file of
 //! it as read when the file system names an epoch for the library, and builds the index once per
 //! epoch.
+//!
+//! Ours: jaic's internals: interpreter, memory, IR and compile limits
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};

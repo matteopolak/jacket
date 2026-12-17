@@ -35,3 +35,4 @@ main :: () {
     assert(cast(s64) u == -12);
     print("ok\n");
 }
+// Cites: [@jblow-stream-2019-09-04-compiler-pro-gramming-important-safety-features, 0:28:41]

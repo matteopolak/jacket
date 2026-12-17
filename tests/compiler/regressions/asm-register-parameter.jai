@@ -24,3 +24,4 @@ main :: () {
     assert(c == 17, "c: %", c);
     print("ok\n");
 }
+// Cites: [@jblow-stream-2022-01-01-making-value-people, 3:20:00]

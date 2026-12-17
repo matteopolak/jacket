@@ -121,4 +121,5 @@ main :: () {
     print("ok\n");
 }
 
+// Cites: [@ivo-balbaert/the_way_to_jai, examples/27/27.4_del_dirs.jai:25], [@corruptmemory/jai-wayland, first.jai:261]
 //= exit 0

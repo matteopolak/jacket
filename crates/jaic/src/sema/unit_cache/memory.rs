@@ -148,6 +148,19 @@ impl UnitCache {
         }
     }
 
+    /// The records held, by key.
+    pub fn kept(&self) -> Vec<(String, Arc<UnitRecords>)> {
+        let mut kept: Vec<_> = self
+            .lock()
+            .entries
+            .iter()
+            .filter_map(|(k, e)| Some((k.clone(), e.records.clone()?)))
+            .collect();
+
+        kept.sort_by(|a, b| a.0.cmp(&b.0));
+        kept
+    }
+
     /// Whether something (records, or that there are none to keep) is held for `key` in `epoch`,
     /// without counting it as a question.
     pub fn knows(&self, key: &str, epoch: u64) -> bool {

@@ -43,6 +43,7 @@ main :: () {
     print("%", plist);
 }
 
+// Cites: [@asmvik/spaced, build.jai:92]
 //= stdout
 //| executable copy: payload
 //| executable bit kept: true

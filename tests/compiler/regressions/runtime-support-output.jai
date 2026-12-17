@@ -16,3 +16,4 @@ probe :: () -> bool {
 
 VERIFIED :: #run probe();
 #assert VERIFIED;
+// Ours: jaic Runtime_Support internals, not public module behaviour

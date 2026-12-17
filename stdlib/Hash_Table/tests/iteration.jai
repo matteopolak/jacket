@@ -52,3 +52,4 @@ using H;
 hash_key :: (key: s64) -> u32 {
     return 2;
 }
+// Cites: [@jblow-stream-2021-07-28-harvey-dent-can-we-trust-him, 5:32:07], [@breush/lava-jai, modules/Magma/vulkan/engine.jai:3]

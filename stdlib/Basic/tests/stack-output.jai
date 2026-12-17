@@ -7,6 +7,7 @@ main :: () {
     print_stack_trace(*node, prefix = "ERR ");
 }
 
+// Cites: [@alourencodev/logssaurus, module.jai:109]
 //= stdout
 //| OUT 'walk' at tree.jai:3
 //= stderr

@@ -40,6 +40,7 @@ main :: () {
     print("ok\n");
 }
 
+// Ours: the native platform layer and its host calls
 //= stdout
 //| ok
 //= stderr

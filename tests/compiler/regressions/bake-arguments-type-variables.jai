@@ -41,3 +41,4 @@ main :: () {
     assert(names[1] == ".b", "the baked argument was used");
     print("ok\n");
 }
+// Cites: [@jblow-stream-2019-01-29-robustness-weird-polymorphism-cases, 0:55:43], [@jblow-stream-2019-01-29-compiler-debugging-simplification-programming, 1:54:34]

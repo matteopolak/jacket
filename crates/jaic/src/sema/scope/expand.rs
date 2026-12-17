@@ -1,5 +1,5 @@
 //! Expanding pending declarations and plain static ifs.
-use super::model::{EntityKind, PendingState, ScopeId};
+use super::model::{EntityKind, EntityState, PendingState, ScopeId};
 use crate::diagnostics::Code;
 use crate::sema::Epochs;
 use crate::sema::namespaces::Expanding;
@@ -70,6 +70,77 @@ fn is_plain_item(stmt: &ast::Stmt) -> bool {
             plain_condition(value) && cases.iter().all(|c| c.values.iter().all(plain_condition))
         }
         _ => false,
+    }
+}
+
+/// How one attempt to expand a pending item went, for `should_wait`.
+struct ItemAttempt {
+    /// `placeholder_misses`, `in_progress_misses` and `ct.executions` before it.
+    misses: u64,
+    in_progress: u64,
+    executions: u64,
+    /// The compile-time code spent its whole budget.
+    spent: bool,
+    /// Expanded from inside a body being lowered.
+    reentrant: bool,
+}
+
+/// What a failed item waits for.
+enum ItemWait {
+    /// A name or `#placeholder` nothing declares yet.
+    Declaration,
+    /// A constant that is being resolved by the lookup that reached the item.
+    Resolution,
+    /// A `using,map` mapper that is still running.
+    Mapper,
+    /// A body that is being lowered.
+    Reentrant,
+}
+
+impl Compiler {
+    /// Whether a failed `result` of expanding an item is not final but waits for something, and
+    /// for what. Compile-time code that ran and failed is terminal, and one that spent its budget
+    /// fails the same way every time.
+    fn should_wait(&self, result: &Result<()>, attempt: &ItemAttempt) -> Option<ItemWait> {
+        let Err(e) = result else {
+            return None;
+        };
+
+        if attempt.spent {
+            return None;
+        }
+
+        let ran = self.ct.executions != attempt.executions;
+        let in_progress = self.epochs.in_progress_misses != attempt.in_progress;
+
+        if !ran && self.epochs.waits_for_placeholder(attempt.misses) {
+            return Some(ItemWait::Declaration);
+        }
+
+        // A name nothing declares yet may be added by a metaprogram (`add_build_string` after
+        // `TYPECHECKED_ALL_WE_CAN`): the item waits until `finish_program`, which reports the
+        // name when no more code can arrive.
+        if !ran && !self.epochs.placeholders_final && e.code == Code::UnknownIdentifier {
+            return Some(ItemWait::Declaration);
+        }
+
+        if !ran
+            && in_progress
+            && e.message.starts_with("circular dependency while resolving")
+            && self
+                .ns
+                .entities
+                .iter()
+                .any(|e| matches!(e.state, EntityState::Resolving))
+        {
+            return Some(ItemWait::Resolution);
+        }
+
+        if self.epochs.mapping_imports > 0 && in_progress {
+            return Some(ItemWait::Mapper);
+        }
+
+        (attempt.reentrant && !ran && in_progress).then_some(ItemWait::Reentrant)
     }
 }
 
@@ -173,83 +244,45 @@ impl Compiler {
                 // Retry only unresolved semantic work. A generator that executed
                 // and failed is terminal, even while its enclosing body is lowering.
                 // Compile-time code that spent its whole budget fails the same way every time.
-                let spent = self.ct.interp.budget_traps != budget_traps;
+                let attempt = ItemAttempt {
+                    misses,
+                    in_progress,
+                    executions,
+                    spent: self.ct.interp.budget_traps != budget_traps,
+                    reentrant,
+                };
 
-                if result.is_err()
-                    && !spent
-                    && self.ct.executions == executions
-                    && self.epochs.waits_for_placeholder(misses)
-                {
+                if let Some(wait) = self.should_wait(&result, &attempt) {
                     let stalled = self.epochs.declaration_generation;
                     let stalled_misses = self.epochs.placeholder_misses - misses;
                     let item = &mut self.scope_mut(scope).pending[i];
 
                     item.state = PendingState::Waiting;
-                    item.stalled_at = Some(stalled);
-                    item.stalled_misses = stalled_misses;
 
-                    return Ok(());
-                }
+                    match wait {
+                        // Nothing it could read is new until a declaration appears.
+                        ItemWait::Declaration => {
+                            item.stalled_at = Some(stalled);
+                            item.stalled_misses = stalled_misses;
+                        }
+                        // A constant still being resolved is part of the lookup that brought us
+                        // here: the item is tried again once it is done.
+                        ItemWait::Resolution => {
+                            item.blocked = result.err();
+                            self.epochs.items_blocked = true;
+                        }
+                        // A `using,map` mapper still running; the next lookup tries again.
+                        ItemWait::Mapper => {}
+                        // The body being lowered cannot call what is mid-lowering: the item is
+                        // put back and its error kept for later.
+                        ItemWait::Reentrant => {
+                            self.ns.deferred_pending.push(scope);
 
-                // A name nothing declares yet may be added by a metaprogram (`add_build_string`
-                // after `TYPECHECKED_ALL_WE_CAN`): the item waits until `finish_program`, which
-                // reports the name when no more code can arrive.
-                if let Err(e) = &result
-                    && !spent
-                    && !self.epochs.placeholders_final
-                    && self.ct.executions == executions
-                    && e.code == Code::UnknownIdentifier
-                {
-                    let stalled = self.epochs.declaration_generation;
-                    let stalled_misses = self.epochs.placeholder_misses - misses;
-                    let item = &mut self.scope_mut(scope).pending[i];
-
-                    item.state = PendingState::Waiting;
-                    item.stalled_at = Some(stalled);
-                    item.stalled_misses = stalled_misses;
-
-                    return Ok(());
-                }
-
-                // A condition that reaches a constant still being resolved (the lookup that
-                // brought us here is part of resolving it) fails only because of that
-                // outer resolution; the item is retried once the constant is done.
-                if let Err(e) = &result
-                    && !spent
-                    && self.ct.executions == executions
-                    && self.epochs.in_progress_misses != in_progress
-                    && e.code == Code::CircularDependency
-                    && self.epochs.resolving_depth > 0
-                {
-                    let item = &mut self.scope_mut(scope).pending[i];
-
-                    item.state = PendingState::Waiting;
-                    item.blocked = result.err();
-                    self.epochs.items_blocked = true;
-
-                    return Ok(());
-                }
-
-                // A `using,map` mapper that is still running leaves names undeclared that the item
-                // needs; it is tried again with the next lookup, once the mapper is done.
-                if self.epochs.mapping_imports > 0
-                    && !spent
-                    && self.epochs.in_progress_misses != in_progress
-                    && result.is_err()
-                {
-                    self.scope_mut(scope).pending[i].state = PendingState::Waiting;
-                    return Ok(());
-                }
-
-                if reentrant
-                    && !spent
-                    && self.ct.executions == executions
-                    && self.epochs.in_progress_misses != in_progress
-                    && let Err(e) = result
-                {
-                    self.scope_mut(scope).pending[i].state = PendingState::Waiting;
-                    self.ns.deferred_pending.push(scope);
-                    self.diag.deferred_errors.push(e);
+                            if let Err(e) = result {
+                                self.diag.deferred_errors.push(e);
+                            }
+                        }
+                    }
 
                     return Ok(());
                 }

@@ -23,4 +23,5 @@ main :: () {
     assert(!contains(text, "Undeclared :: struct {} // Native incomplete type; pointers only.\nUndeclared"), "it is written once");
 }
 
+// Ours: generator output for undeclared tag
 //= exit 0

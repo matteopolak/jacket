@@ -31,5 +31,6 @@ main :: () {
     print("ok\n");
 }
 
+// Cites: [@breush/sloubi-chess, src/display/smart-mover.jai:216], [@jai-toolbox/math, triangle_bounding_volume_hierarchy.jai:81]
 //= stdout
 //| ok

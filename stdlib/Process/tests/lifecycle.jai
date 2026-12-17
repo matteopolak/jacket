@@ -38,4 +38,5 @@ main :: () {
     print("ok\n");
 }
 
+// Cites: [@corruptmemory/jai-wayland, first.jai:355], [@breush/sloubi-chess, src/display/uci.jai:5]
 //= exit 0

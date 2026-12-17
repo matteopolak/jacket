@@ -184,6 +184,7 @@ main :: () {
     print("ok\n");
 }
 
+// Ours: GL and WGL context glue
 //= stdout
 //| ok
 //= stderr

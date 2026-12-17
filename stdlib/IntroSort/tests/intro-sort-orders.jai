@@ -102,5 +102,6 @@ main :: () {
     print("ok\n");
 }
 
+// Cites: [@lungsin/advent-of-code, 2026/day1/day1.jai:34]
 //= stdout
 //| ok

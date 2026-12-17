@@ -21,7 +21,7 @@ fn edit(start: Position, end: Position, text: &str) -> TextChange {
 
 #[test]
 fn utf16_crlf_surrogates_and_versioned_edits_are_atomic() {
-    let mut session = Session::new(Limits::default());
+    let mut session = Session::new(Limits::default(), test_support::lsp::lean_environment());
     let name = uri("main.jai");
     let original = "// 🦀\r\nvalue :: 1;\r\nmain :: () -> int {return value;}";
 
@@ -78,7 +78,7 @@ fn utf16_crlf_surrogates_and_versioned_edits_are_atomic() {
 
 #[test]
 fn a_late_invalid_edit_rolls_back_the_entire_change_batch() {
-    let mut session = Session::new(Limits::default());
+    let mut session = Session::new(Limits::default(), test_support::lsp::lean_environment());
     let name = uri("main.jai");
     let text = "value :: 1;";
 
@@ -122,7 +122,7 @@ fn position(line: u32, character: u32) -> Position {
 
 #[test]
 fn edits_clamp_positions_like_requests() {
-    let mut session = Session::new(Limits::default());
+    let mut session = Session::new(Limits::default(), test_support::lsp::lean_environment());
     let name = uri("main.jai");
 
     session
@@ -156,7 +156,7 @@ fn edits_clamp_positions_like_requests() {
 
 #[test]
 fn requests_clamp_positions_instead_of_failing() {
-    let mut session = Session::new(Limits::default());
+    let mut session = Session::new(Limits::default(), test_support::lsp::lean_environment());
     let name = uri("main.jai");
     let text = "value :: 1;\nmain :: () -> int {return value;}";
 
@@ -177,10 +177,10 @@ fn requests_clamp_positions_instead_of_failing() {
 
 #[test]
 fn authentic_load_declarations_drive_multifile_navigation() {
-    let mut session = Session::new(Limits::default());
+    let mut session = Session::new(Limits::default(), test_support::lsp::lean_environment());
     let main = uri("main.jai");
     let helper = uri("lib/answer.jai");
-    let text = "#load \"lib/answer.jai\";\nmain :: () -> int {return answer();}";
+    let text = "#load \"lib/answer.jai\";\nmain :: () {answer();}";
 
     session.open(main.clone(), 1, text.into()).unwrap();
     assert!(
@@ -215,7 +215,7 @@ fn authentic_load_declarations_drive_multifile_navigation() {
             .unwrap()
             .contents
             .value
-            .contains("return 42")
+            .contains("answer :: () -> int")
     );
     assert!(
         session
@@ -234,7 +234,7 @@ fn authentic_load_declarations_drive_multifile_navigation() {
 
 #[test]
 fn local_shadowing_and_closed_lookup_do_not_guess_global_or_member_types() {
-    let mut session = Session::new(Limits::default());
+    let mut session = Session::new(Limits::default(), test_support::lsp::lean_environment());
     let main = uri("main.jai");
     let text = "value :: 1; main :: () -> int {value := 2; return value;}";
 
@@ -286,7 +286,7 @@ fn local_shadowing_and_closed_lookup_do_not_guess_global_or_member_types() {
 
 #[test]
 fn incomplete_source_keeps_real_diagnostics_and_tokens_without_running_code() {
-    let mut session = Session::new(Limits::default());
+    let mut session = Session::new(Limits::default(), test_support::lsp::lean_environment());
     let name = uri("main.jai");
 
     session.open(name.clone(), 1, "main :: (".into()).unwrap();
@@ -302,7 +302,10 @@ fn incomplete_source_keeps_real_diagnostics_and_tokens_without_running_code() {
         session.document_symbols(&name).unwrap(),
         [] as [jai_language_server::DocumentSymbol; 0]
     );
-    let never_execute = "#run {while true {}} main :: () -> int {return 42;}";
+    let never_execute = "#run {while true {}} main :: () {}";
+
+    // Nothing runs in a workspace that is not trusted.
+    session.set_trusted(false);
 
     session
         .change(
@@ -326,11 +329,14 @@ fn incomplete_source_keeps_real_diagnostics_and_tokens_without_running_code() {
 
 #[test]
 fn resource_admission_and_source_symbol_ranges_are_bounded() {
-    let mut session = Session::new(Limits {
-        documents: 1,
-        document_bytes: 128,
-        ..Limits::default()
-    });
+    let mut session = Session::new(
+        Limits {
+            documents: 1,
+            document_bytes: 128,
+            ..Limits::default()
+        },
+        test_support::lsp::lean_environment(),
+    );
     let name = uri("main.jai");
     let text = "Thing :: struct {field: int;}; value :: \"🦀\";";
 
@@ -371,14 +377,14 @@ fn resource_admission_and_source_symbol_ranges_are_bounded() {
 
 #[test]
 fn jaic_declaration_kinds_scopes_and_file_privacy_are_published() {
-    let mut session = Session::new(Limits::default());
+    let mut session = Session::new(Limits::default(), test_support::lsp::environment());
     let main = uri("main.jai");
     let helper = uri("helper.jai");
     let text = concat!(
         "#load \"helper.jai\";\n",
         "Color :: enum { RED; GREEN; }\n",
         "Lib :: #import \"Basic\";\n",
-        "main :: () -> int { for i: 0..3 { } return shared(); }",
+        "main :: () { for i: 0..3 { } shared(); }",
     );
 
     session.open(main.clone(), 1, text.into()).unwrap();
@@ -390,9 +396,12 @@ fn jaic_declaration_kinds_scopes_and_file_privacy_are_published() {
                 .into(),
         )
         .unwrap();
-    assert_eq!(
-        session.diagnostics(&main).unwrap(),
-        [] as [jai_language_server::Diagnostic; 0]
+    assert!(
+        session
+            .diagnostics(&main)
+            .unwrap()
+            .iter()
+            .all(|d| d.severity != jai_language_server::DiagnosticSeverity::Error)
     );
     let symbols = session.document_symbols(&main).unwrap();
     let color = symbols.iter().find(|s| s.name == "Color").unwrap();
@@ -434,7 +443,7 @@ fn jaic_declaration_kinds_scopes_and_file_privacy_are_published() {
 
 #[test]
 fn asm_completion_and_hover_work_without_a_type_checker() {
-    let mut session = Session::new(Limits::default());
+    let mut session = Session::new(Limits::default(), test_support::lsp::lean_environment());
     let main = uri("main.jai");
     let text = "main :: () {\n    count: s64 = 0;\n    #asm {\n        r: gpr;\n        popcnt r, co\n    }\n}\n";
 

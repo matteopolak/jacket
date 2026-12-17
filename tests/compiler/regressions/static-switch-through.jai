@@ -33,3 +33,4 @@ main :: () {
     assert(OTHER == "default");
     print("ok\n");
 }
+// Cites: [@valigo-2026-06-16-power-simplicity-jai, 0:14:46]

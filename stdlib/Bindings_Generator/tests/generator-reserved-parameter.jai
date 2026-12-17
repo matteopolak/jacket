@@ -22,4 +22,5 @@ main :: () {
     assert(!contains(text, " Code:"), "no declaration is named Code");
 }
 
+// Ours: generator output for reserved parameter
 //= exit 0

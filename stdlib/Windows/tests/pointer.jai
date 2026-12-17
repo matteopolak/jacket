@@ -107,4 +107,5 @@ scenario :: (first: W.HWND, second: W.HWND) -> bool {
     return true;
 }
 
+// Ours: Windows binding generated from the headers and metadata
 //= exit 0

@@ -24,3 +24,4 @@ main :: () {
     assert(g(substring = "y", s = "x", start_index = 2) == 102);
     print("ok\n");
 }
+// Cites: [@jblow-2017-01-31-game-engine-programming-console-commands-cool, 1:47:55], [@jblow-2015-09-28-livestream-asynchronous-ogg-decompression-adpcm, 2:38:24]

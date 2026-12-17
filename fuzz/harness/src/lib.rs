@@ -319,7 +319,7 @@ fn query_all(session: &Session, uri: &DocumentUri, text: &str) {
 pub fn lsp(data: &[u8]) {
     let text = String::from_utf8_lossy(data).into_owned();
     on_compiler_stack(|| {
-        let mut session = Session::with_environment(Limits::default(), jai_wasm::lsp_environment());
+        let mut session = Session::new(Limits::default(), jai_wasm::lsp_environment());
         let uri = DocumentUri::parse("file:///workspace/main.jai").expect("valid uri");
         if session.open(uri.clone(), 1, text.clone()).is_err() {
             return;
@@ -423,7 +423,7 @@ pub fn lsp_json(data: &[u8]) {
 /// `messages` into a JSON session after a standard `initialize` handshake.
 fn run_session(messages: &[String]) {
     on_compiler_stack(|| {
-        let mut session = jai_language_server::JsonSession::with_environment(
+        let mut session = jai_language_server::JsonSession::new(
             Limits::default(),
             jai_wasm::lsp_environment(),
         );

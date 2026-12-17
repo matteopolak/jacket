@@ -70,3 +70,4 @@ main :: () {
 
 // test.unsupported_modes: ["wasm-interp", "wasm-native"]
 // test.required_capabilities: ["native Basic.exit assertion/termination path"]
+// Cites: [@jblow-stream-2022-05-07-late-night-apollo-time, 1:16:20], [@jblow-stream-2022-05-07-late-night-apollo-time, 1:16:35]

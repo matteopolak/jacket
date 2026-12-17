@@ -69,3 +69,4 @@ main :: () {
 
     print("ok\n");
 }
+// Cites: [@jblow-stream-2025-11-27-fast-travel, 0:04:57], [@jblow-stream-2021-07-11-someday-we-will-have-created-enough, 0:28:11]

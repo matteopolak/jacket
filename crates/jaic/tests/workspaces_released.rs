@@ -1,4 +1,6 @@
 //! The registry of a build is dropped with its owner, whatever the compile ended with.
+//!
+//! Ours: Jacket's own tooling and the compiler/library contract
 use std::sync::Arc;
 
 use jaic::build::{BuildEnv, WorkspaceObserver, Workspaces};

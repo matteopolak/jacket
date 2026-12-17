@@ -24,7 +24,7 @@ fn fixture(configured: bool) -> (Session, DocumentUri, Arc<AtomicUsize>) {
 
     let calls = Arc::new(AtomicUsize::new(0));
     let observed = calls.clone();
-    let mut session = Session::with_environment(
+    let mut session = Session::new(
         Limits::default(),
         Environment {
             services: None,
@@ -132,7 +132,7 @@ fn serialization_never_adds_raw_paths_to_existing_redacted_reports() {
 }
 
 #[test]
-fn unknown_observations_remain_null_and_syntax_only_has_no_semantic_context() {
+fn unknown_observations_remain_null_and_a_session_without_a_compile_has_no_semantic_context() {
     let unknown = jai_language_server::SemanticAnalysisContext::default();
     let json = serde_json::to_value(unknown).unwrap();
 
@@ -140,7 +140,9 @@ fn unknown_observations_remain_null_and_syntax_only_has_no_semantic_context() {
         assert!(json[field].is_null());
     }
 
-    let mut syntax = Session::new(Limits::default());
+    let mut syntax = Session::new(Limits::default(), test_support::lsp::lean_environment());
+
+    syntax.defer_compiles(true);
     let uri = file_uri("/observed/leaf.jai");
 
     syntax.open(uri.clone(), 1, "answer :: 42;".into()).unwrap();

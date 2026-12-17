@@ -80,3 +80,4 @@ main :: () {
 
     print("% % %\n", call_holder(*baked, 3), result, calls);
 }
+// Ours: jaic's #c_call thunks and interpreter-to-native bridge

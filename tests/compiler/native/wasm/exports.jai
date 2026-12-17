@@ -23,3 +23,4 @@ count_bits_export :: (x: u64) -> s64 #c_call {
 }
 
 main :: () {}
+// Ours: jaic's WASM and WASI output

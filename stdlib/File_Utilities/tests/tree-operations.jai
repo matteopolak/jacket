@@ -60,5 +60,6 @@ main :: () {
     print("ok\n");
 }
 
+// Cites: [@corruptmemory/jai-wayland, first.jai:383], [@deondree/framework, build.jai:46]
 //= stdout
 //| ok

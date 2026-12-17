@@ -32,5 +32,6 @@ main :: () {
     print("ok\n");
 }
 
+// Cites: [@kujukuju/kodajai, src/shaders/hotswap/ExternalShaderLoader.jai:30], [@daseinphaos/jai-outliner, main.jai:66]
 //= stdout
 //| ok

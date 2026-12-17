@@ -12,3 +12,4 @@ own_text :: #run -> string {
 main :: () {
     print("%\n", own_text.count > 0);
 }
+// Ours: jaic's 32-bit targets at compile time

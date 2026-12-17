@@ -16,5 +16,6 @@ main :: () {
     print("ok\n");
 }
 
+// Ours: X11 binding layout checked against the headers
 //= stdout
 //| ok

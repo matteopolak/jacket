@@ -108,6 +108,7 @@ count_error :: (message: string, data: *void, info: Log_Info) {
     (cast(*int) data).* += 1;
 }
 
+// Cites: [@jblow-2019-10-31-livestream-metaprogramming-use-case-command-line, 0:07:29], [@corruptmemory/jai-wayland, src/xml.jai:265]
 //= stdout
 //| ok
 //= stderr

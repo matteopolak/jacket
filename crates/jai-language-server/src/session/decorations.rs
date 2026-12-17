@@ -96,7 +96,7 @@ impl Session {
     /// requests may not compile and the cache holds none for these inputs. Only then is a kept
     /// answer worth more than a new one.
     fn decorations_lack_compile(&self, uri: &DocumentUri) -> bool {
-        self.environment.is_some() && !self.may_compile() && !self.holds_compile(uri)
+        !self.may_compile() && !self.holds_compile(uri)
     }
 
     /// A kept answer about `uri` as it is now, by `pick`, when its compile is gone. One made

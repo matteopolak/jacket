@@ -22,4 +22,5 @@ main :: () {
     assert(!contains(text, "icmp_like.idseq"), "the nested record has no path to assert through");
 }
 
+// Ours: generator output for nested in unnamed
 //= exit 0

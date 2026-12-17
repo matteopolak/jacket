@@ -1,4 +1,6 @@
 //! Compiler-host constants must remain independent of the selected output target.
+//!
+//! Ours: how jaic targets, hosts and links platforms, and its native runtime
 use std::sync::Arc;
 
 use jaic::sema::{Compiler, Options, ProgramSource, VirtualFs};

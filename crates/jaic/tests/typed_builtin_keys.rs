@@ -1,5 +1,7 @@
 //! The typed builtin keys and values in `jaic::builtin_keys` must match the enums that stdlib
 //! declares: the builtins receive the Jai enum's integer value.
+//!
+//! Ours: Jacket's own tooling and the compiler/library contract
 
 use jaic::builtin_keys::*;
 

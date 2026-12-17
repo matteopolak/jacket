@@ -35,3 +35,4 @@ main :: () {
     assert(size_of(Raised) == 32);
     print("ok\n");
 }
+// Cites: [@valigo-2025-10-22-automatic-error-handling-crazy-jai, 2:26:21], [@episode-7-unions-2026-11-24-learning-jai-programming, 0:09:44]

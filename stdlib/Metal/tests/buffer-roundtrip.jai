@@ -42,6 +42,7 @@ main :: () {
     print("copy last byte: %\n", copied_bytes[15]);
 }
 
+// Ours: Metal binding on the host GPU
 //= stdout
 //| length: 16
 //| write matches: true

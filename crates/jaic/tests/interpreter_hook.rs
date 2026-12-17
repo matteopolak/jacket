@@ -1,4 +1,6 @@
 //! Private interpreter transport is optional and cannot relax the public runtime surface.
+//!
+//! Ours: jaic's internals: interpreter, memory, IR and compile limits
 use std::sync::Arc;
 
 use jaic::sema::{Compiler, Options, ProgramSource, VirtualFs};

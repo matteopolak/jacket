@@ -13,3 +13,4 @@ main :: () {
     spans: [..] Span;
     array_add(*spans, .{ 1, 2, 3 });
 }
+// Ours: the jaic diagnostic that names the member a positional literal leaves without a value

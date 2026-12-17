@@ -43,4 +43,5 @@ main :: () {
     #assert type_of(saved_context.Xmm0) == W.M128A;
 }
 
+// Ours: Windows binding generated from the headers and metadata
 //= exit 0

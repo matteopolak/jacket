@@ -1493,7 +1493,6 @@ def main():
     area = None
     reject_form = {
         "place-directive": "rejected:place-directive",
-        "loose-enum": "rejected:loose-enum",
         "foreign-library-directive": "rejected:foreign-library-directive",
         "unnamed-library-directive": "rejected:unnamed-library-directive",
         "float-exponent-without-fraction": "rejected:float-exponent-without-fraction",

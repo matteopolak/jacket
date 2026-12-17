@@ -23,3 +23,4 @@ main :: () {
     print("%\n", r.x);
     assert(r.x == 3);
 }
+// Cites: [@jblow-stream-2023-03-30-highlight-programming-language-q, 0:54:18], [@jblow-stream-2020-01-07-metaprogramming-stuff-2, 1:44:45]

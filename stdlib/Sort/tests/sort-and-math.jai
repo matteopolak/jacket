@@ -22,5 +22,6 @@ main :: () {
     print("ok\n");
 }
 
+// Cites: [@jai-toolbox/math, triangle_bounding_volume_hierarchy.jai:81]
 //= stdout
 //| ok

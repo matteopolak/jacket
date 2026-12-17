@@ -16,5 +16,6 @@ main :: () {
     print("ok\n");
 }
 
+// Cites: [@corruptmemory/jai-wayland, first.jai:261], [@ivo-balbaert/the_way_to_jai, examples/27/27.4_del_dirs.jai:25]
 //= stdout
 //| ok

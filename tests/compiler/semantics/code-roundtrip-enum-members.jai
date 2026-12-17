@@ -52,3 +52,4 @@ main :: () {
 
     assert(edited == 19);
 }
+// Cites: [@jblow-stream-2026-01-27-compilersgiving, 2:15:01], [@reddit-2021-03-29-soa-memory-layout-still-focus-jai-gsqmqbi]

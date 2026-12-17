@@ -77,7 +77,7 @@ make_help :: (memory: [] u8) -> (success: bool, help: Codex_Help, error_string: 
         record := cast(*Procedure_Record) (memory.data + cursor);
 
         cursor += size_of(Procedure_Record);
-        if !codex_check_string(memory, *record.name, *cursor) || record.file_index < 0 || record.file_index >= help.files.count {
+        if !codex_check_string(memory, *record.name, *cursor) || !codex_check_string(memory, *record.type, *cursor) || record.file_index < 0 || record.file_index >= help.files.count {
             deinit(*help);
             return false, .{}, "Codex: invalid procedure record";
         }

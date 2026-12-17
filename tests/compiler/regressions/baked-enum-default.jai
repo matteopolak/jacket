@@ -31,3 +31,4 @@ flags :: ($info := Info.{}) -> int {
 
 // test.unsupported_modes: ["wasm-interp", "wasm-native"]
 // test.required_capabilities: ["System.get_number_of_processors / native System guard"]
+// Cites: [@jblow-stream-2019-09-04-compiler-pro-gramming-o2cilbogtxs, 3:18:50]

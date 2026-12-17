@@ -4,7 +4,7 @@ use jai_language_server::{JsonSession, Limits};
 use serde_json::{Value, json};
 
 fn initialized(capabilities: &Value) -> Vec<Value> {
-    let mut json = JsonSession::new(Limits::default());
+    let mut json = JsonSession::new(Limits::default(), test_support::lsp::lean_environment());
 
     json.handle_json(
         &json!({"jsonrpc": "2.0", "id": 1, "method": "initialize",

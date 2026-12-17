@@ -29,6 +29,7 @@ main :: () {
     print("ok\n");
 }
 
+// Cites: [@gufnz/jaimodules-bucket_allocator, tests.jai:13]
 //= stdout
 //| ok
 //= stderr

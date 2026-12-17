@@ -46,3 +46,4 @@ JAI
     assert(added);
     print("ok\n");
 }
+// Cites: [@onelivesleft/jai-cookbook, compiling/generate_code_for_tags.jai:59]

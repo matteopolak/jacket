@@ -381,7 +381,7 @@ fn a_rejected_construct_in_the_program_file_is_an_error_with_a_fix() {
     let output = jaic_on(
         &dir,
         "main.jai",
-        "D :: enum { E; N; }\nmain :: () { y: D.loose; y = 3; }\n",
+        "#library,link_always \"libm\";\nmain :: () { }\n",
         "-check",
         &[],
     );
@@ -390,8 +390,8 @@ fn a_rejected_construct_in_the_program_file_is_an_error_with_a_fix() {
     assert_in_order(
         &stderr(&output),
         &[
-            "error[loose-enum]: `loose` is not a member of `D`",
-            "help: write the integer type, `s64`, and cast to `D` where the enum is needed",
+            "error[unnamed-library-directive]: `#library` needs a name here",
+            "help: bind it to a name: `lib :: #library,link_always \"name\";`",
         ],
     );
 }
@@ -403,7 +403,7 @@ fn a_rejected_construct_in_an_imported_module_is_an_error_too() {
     std::fs::create_dir_all(dir.join("Lib")).unwrap();
     std::fs::write(
         dir.join("Lib/module.jai"),
-        "D :: enum { E; N; }\ngo :: () { y: D.loose; y = 3; }\n",
+        "#library,link_always \"libm\";\ngo :: () { }\n",
     )
     .unwrap();
     let output = jaic_on(
@@ -416,7 +416,7 @@ fn a_rejected_construct_in_an_imported_module_is_an_error_too() {
 
     assert_eq!(output.status.code(), Some(1), "{}", stderr(&output));
     assert!(
-        stderr(&output).contains("error[loose-enum]"),
+        stderr(&output).contains("error[unnamed-library-directive]"),
         "{}",
         stderr(&output)
     );

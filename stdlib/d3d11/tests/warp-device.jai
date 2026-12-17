@@ -116,6 +116,7 @@ main :: () {
     release(device);
 }
 
+// Ours: Direct3D binding generated from the headers
 //= stdout
 //| device created
 //| buffer mismatches: 0

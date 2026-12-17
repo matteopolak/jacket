@@ -65,3 +65,4 @@ Placed :: struct {
 }
 
 add_placed :: (p: Placed, q: Placed) -> Placed #foreign structs "add_v2";
+// Ours: C structs by value on each jaic backend and in the interpreter

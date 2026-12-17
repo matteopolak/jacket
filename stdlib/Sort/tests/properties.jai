@@ -56,3 +56,4 @@ compare_numbers :: (a: s64, b: s64) -> s64 {
     if a > b return 1;
     return 0;
 }
+// Cites: [@jai-toolbox/math, triangle_bounding_volume_hierarchy.jai:81], [@corruptmemory/understanding-graphics-apis, first.jai:273]

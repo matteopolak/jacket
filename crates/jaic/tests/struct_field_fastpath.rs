@@ -1,6 +1,8 @@
 //! Struct field types and constant size asserts: what a field's builtin type name means when a
 //! declaration shadows it, what a failing `#assert` says, and the offsets `offset_of` reports
 //! through nested and `using` members.
+//!
+//! Ours: jaic's own representations, checks and compile pipeline
 use jaic::sema::{Compiler, NativeFs, Options, ProgramSource};
 
 /// Compiles `source`: `Ok` when it checks, else the rendered error.

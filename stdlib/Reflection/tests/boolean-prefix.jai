@@ -22,5 +22,6 @@ main :: () {
     print("ok\n");
 }
 
+// Cites: [@kevinw/jaitro, src/config.jai:50]
 //= stdout
 //| ok

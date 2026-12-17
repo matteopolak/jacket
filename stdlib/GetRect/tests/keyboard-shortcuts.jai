@@ -22,6 +22,7 @@ main :: () {
     print("canonical keyboard shortcuts ok\n");
 }
 
+// Cites: [@jblow-stream-2021-07-30-harvey-dent-can-we-trust-him-envti7swcmu, 2:35:22], [@jblow-stream-2021-07-30-harvey-dent-can-we-trust-him-yhlocm7h0ny, 0:28:58], [@jblow-stream-2023-01-31-double-tap-ez-clap, 3:15:05]
 //= stdout
 //| canonical keyboard shortcuts ok
 //= exit 0

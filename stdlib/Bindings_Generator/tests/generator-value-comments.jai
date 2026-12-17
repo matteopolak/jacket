@@ -34,4 +34,5 @@ main :: () {
     assert(!contains(text, "```"), "no comment after a declaration is fenced as code");
 }
 
+// Ours: generator output for value comments
 //= exit 0

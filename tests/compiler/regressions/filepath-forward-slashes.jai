@@ -12,3 +12,4 @@ main :: () {
     assert(#filepath.count > 0 && #filepath[#filepath.count - 1] == #char "/");
     print("ok\n");
 }
+// Ours: jaic's #file and #filepath spelling on Windows hosts

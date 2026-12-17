@@ -55,3 +55,4 @@ JAI
 }
 
 // test.interpreter_only: true
+// Cites: [@acoto87/jai-modules, meta/module.jai:143], [@jblow-stream-2025-02-23-christmas-compiler-cleanup-club, 3:49:00]

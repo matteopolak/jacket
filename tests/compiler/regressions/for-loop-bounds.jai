@@ -112,3 +112,4 @@ check :: () -> bool {
 main :: () {
     assert(check());
 }
+// Cites: [@jblow-2023-05-09-improving-invaders, 2:34:57], [@jblow-stream-2021-03-22-sidney-coleman-tuesdays, 0:10:29]

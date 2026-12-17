@@ -202,7 +202,7 @@ fn interrupted_warm_up_retries_without_caching_partial_modules() {
         ],
     );
     let uri = test_support::lsp::uri_of(&dir.join("main.jai"));
-    let mut session = jai_language_server::Session::with_environment(
+    let mut session = jai_language_server::Session::new(
         jai_language_server::Limits::default(),
         test_support::lsp::modules_environment(None),
     );
@@ -335,10 +335,8 @@ fn interrupted_warm_up_keeps_completed_scans_but_retries_the_interrupted_file() 
     let mut environment = test_support::lsp::environment_at(dir.join("stdlib"), None);
 
     environment.fs = fs.clone();
-    let mut session = jai_language_server::Session::with_environment(
-        jai_language_server::Limits::default(),
-        environment,
-    );
+    let mut session =
+        jai_language_server::Session::new(jai_language_server::Limits::default(), environment);
 
     session
         .open(

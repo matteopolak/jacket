@@ -97,7 +97,7 @@ impl Compiler {
                 .insert(name, crate::few::Few::from(sorted));
         }
 
-        self.namespace_changed(scope);
+        self.note_namespace_change(scope, Some(name));
     }
 
     /// Takes entity `id` out of the names of `scope`: the name no longer finds it. The entity
@@ -122,11 +122,21 @@ impl Compiler {
     /// an expanded item). Bodies' own scopes are remade by every attempt to lower them, so
     /// only the others count: see `lower_epoch`.
     pub(in crate::sema) fn namespace_changed(&mut self, scope: ScopeId) {
+        self.note_namespace_change(scope, None);
+    }
+
+    /// `namespace_changed`, for a change that is `name` being declared in `scope`: a body that
+    /// failed for want of that name is the one to try again (`Waiters`).
+    fn note_namespace_change(&mut self, scope: ScopeId, name: Option<Sym>) {
         if !matches!(
             self.scope(scope).kind,
             ScopeKind::Proc | ScopeKind::Block | ScopeKind::Macro
         ) {
             self.epochs.namespace_generation += 1;
+
+            if self.pr.waiting_depth > 0 {
+                self.pr.declared_log.push(name);
+            }
 
             if matches!(
                 self.scope(scope).kind,

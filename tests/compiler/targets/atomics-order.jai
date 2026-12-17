@@ -43,3 +43,4 @@ atomic_fetch_sub_order :: (pointer: *$T, value: T, order: s64) -> T #intrinsic;
 atomic_fetch_and_order :: (pointer: *$T, value: T, order: s64) -> T #intrinsic;
 atomic_fetch_or_order :: (pointer: *$T, value: T, order: s64) -> T #intrinsic;
 atomic_fetch_xor_order :: (pointer: *$T, value: T, order: s64) -> T #intrinsic;
+// Ours: jaic's big-endian and 16/32-bit targets

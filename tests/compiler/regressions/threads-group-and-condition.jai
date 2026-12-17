@@ -90,3 +90,4 @@ main :: () {
 
 // test.unsupported_modes: ["wasm-interp", "wasm-native"]
 // test.required_capabilities: ["native Thread public module guard and synchronization"]
+// Cites: [@jblow-stream-2021-03-29-compiler-thread-stuff, 3:08:55], [@blanktiger/thread_context, barrier.jai:11], [@arjenwitteveen/jai-midi, platforms/linux.jai:302]

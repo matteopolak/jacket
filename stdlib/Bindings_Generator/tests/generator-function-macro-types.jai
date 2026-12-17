@@ -58,4 +58,5 @@ main :: () {
     assert(contains(given, "CLEAR_SCREEN :: inline (screen: *Screen_Info) {\n    screen.width = 0;\n}"), "a statement list continued over lines, with given types");
 }
 
+// Ours: generator output for function macro types
 //= exit 0

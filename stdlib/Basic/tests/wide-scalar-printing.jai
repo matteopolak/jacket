@@ -64,6 +64,7 @@ main :: () {
     assert(!over);
 }
 
+// Cites: [@arjenwitteveen/jai-midi, module.jai:159], [@mimhufford/adventofcode, 2015/2015.jai:7]
 //= stdout
 //| -12345678901234567890000000000000 340282366920938463463374607431768211455
 //| ffffffffffffffffffffffffffffffff

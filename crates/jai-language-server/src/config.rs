@@ -76,11 +76,7 @@ impl Files for SessionFiles<'_> {
     fn is_file(&self, path: &Path) -> bool {
         self.0.open_file_uri(path).is_some_and(|u| {
             self.0.saved_configs.contains_key(&u) || self.0.documents.contains_key(&u)
-        }) || self
-            .0
-            .environment
-            .as_ref()
-            .map_or_else(|| path.is_file(), |env| env.fs.is_file(path))
+        }) || self.0.environment.fs.is_file(path)
     }
 
     fn read(&self, path: &Path) -> std::io::Result<String> {

@@ -215,3 +215,4 @@ main :: () {
 
 // test.unsupported_modes: ["wasm-interp", "wasm-native"]
 // test.required_capabilities: ["native Basic.exit assertion/termination path"]
+// Cites: [@jblow-2016-05-07-demo-first-class-ish-types, 0:17:44], [@jblow-2017-06-27-compiler-programming-polymorphism-cleanup-3, 0:37:36]

@@ -63,5 +63,6 @@ main :: () {
     write_string("ok\n");
 }
 
+// Ours: the shape of Jacket public declarations
 //= stdout
 //| ok

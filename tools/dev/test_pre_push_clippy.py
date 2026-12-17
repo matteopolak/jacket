@@ -155,6 +155,34 @@ class StampTests(unittest.TestCase):
         self.assertIn("pre_push_clippy.py check", err.getvalue())
 
 
+class NativeProbeTests(unittest.TestCase):
+    def test_a_probe_is_built_only_when_its_sources_changed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "audio-native"
+            probes = (("audio output", "audio-native", "tools/native/audio_build_native.py", (), ("tools/native/audio_native_plan.json",)),)
+            calls = []
+
+            def run(command, **_):
+                calls.append(command)
+                return subprocess.CompletedProcess(command, 0)
+
+            with mock.patch.object(pre_push_clippy, "NATIVE_PROBES", probes), \
+                    mock.patch.object(pre_push_clippy, "cargo_target_dir", return_value=Path(tmp)), \
+                    mock.patch("subprocess.run", side_effect=run):
+                self.assertEqual(pre_push_clippy.native_probe_dirs(), [out])
+                self.assertEqual(pre_push_clippy.native_probe_dirs(), [out])
+            self.assertEqual(len(calls), 1)
+
+    def test_a_failed_probe_build_stops_the_tests(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            probes = (("audio output", "audio-native", "tools/native/audio_build_native.py", (), ("tools/native/audio_native_plan.json",)),)
+            failed = subprocess.CompletedProcess([], 1)
+            with mock.patch.object(pre_push_clippy, "NATIVE_PROBES", probes), \
+                    mock.patch.object(pre_push_clippy, "cargo_target_dir", return_value=Path(tmp)), \
+                    mock.patch("subprocess.run", return_value=failed):
+                self.assertIsNone(pre_push_clippy.native_probe_dirs())
+
+
 if __name__ == "__main__":
     unittest.main()
 

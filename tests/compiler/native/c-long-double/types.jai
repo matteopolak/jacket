@@ -32,3 +32,4 @@ box_apply :: (f: (LdBox, s32) -> LdBox #c_call, b: LdBox) -> LdBox #foreign long
 
 ld_vsum :: (n: s32, args: ..Any) -> Long_Double #foreign longdouble;
 ld_vmix :: (n: s32, args: ..Any) -> Long_Double #foreign longdouble;
+// Ours: C long double handling on each jaic backend and in the interpreter

@@ -21,4 +21,5 @@ main :: () {
     assert(contains(text, "PLAIN :: cast(u32)"), "another constant is an ordinary cast");
 }
 
+// Ours: generator output for cast negative
 //= exit 0

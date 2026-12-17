@@ -29,5 +29,6 @@ main :: () {
     print("ok\n");
 }
 
+// Cites: [@murky15/codebase, code/archive/bean_game/map_and_menu.jai:87], [@murky15/codebase, code/archive/bean_game/main.jai:1175]
 //= stdout
 //| ok

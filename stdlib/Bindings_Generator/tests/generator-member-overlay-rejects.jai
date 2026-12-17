@@ -33,4 +33,5 @@ main :: () {
     assert(!generates(.{ record = "small", member = "pair", type = "float32", over = "a" }), "a type that is not an integer is an error");
 }
 
+// Ours: generator output for member overlay rejects
 //= exit 0

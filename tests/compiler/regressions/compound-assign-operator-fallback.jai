@@ -29,3 +29,4 @@ main :: () {
     v /= V.{ 2, 1 };
     assert(v.x == 1 && v.y == 1);
 }
+// Cites: [@jblow-stream-2019-11-06-chillaxed-compiler-working-stream, 0:47:34], [@jblow-stream-2021-11-27-compiler-enhancement-short-morning-stream, 1:07:35]

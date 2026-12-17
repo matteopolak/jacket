@@ -15,6 +15,7 @@ main :: () {
     print("native cursor lifecycle ok\n");
 }
 
+// Ours: GetRect's platform clipboard and cursor glue
 //= stdout
 //| native cursor lifecycle ok
 //= exit 0

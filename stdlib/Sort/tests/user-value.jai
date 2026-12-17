@@ -39,5 +39,6 @@ main :: () {
     print("ok\n");
 }
 
+// Cites: [@jai-toolbox/math, triangle_bounding_volume_hierarchy.jai:81], [@jblow-stream-delivering-value-people, 1:19:22]
 //= stdout
 //| ok

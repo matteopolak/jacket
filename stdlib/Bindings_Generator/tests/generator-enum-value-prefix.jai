@@ -25,4 +25,5 @@ main :: () {
     assert(!contains(text, "pixel_format_unknown :: cast"), "no value is declared with the enum's name");
 }
 
+// Ours: generator output for enum value prefix
 //= exit 0

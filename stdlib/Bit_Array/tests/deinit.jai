@@ -32,3 +32,4 @@ an_array_can_be_set_up_again_after_deinit :: () {
 #scope_file
 
 Bits :: #import "Bit_Array";
+// Cites: [@clorl/chai-8, main.jai:21], [@jblow-stream-2021-03-21-lets-program-video-game-also-snacks, 0:38:43]

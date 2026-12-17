@@ -1,5 +1,7 @@
 //! A float local declared from an untyped constant in `#insert`ed text takes the type its uses
 //! ask for, and the body is lowered a bounded number of times.
+//!
+//! Ours: jaic's own representations, checks and compile pipeline
 use std::sync::Arc;
 
 use jaic::sema::{Compiler, NativeFs, Options, ProgramSource};

@@ -9,7 +9,8 @@ use crate::types::{EnumInfo, TypeKind};
 
 #[derive(Clone, Debug)]
 pub enum Initializer {
-    Explicit(ast::Expr),
+    /// Boxed: an expression is larger than anything else an entity's kind holds.
+    Explicit(Box<ast::Expr>),
     Implicit {
         previous: Option<EntityId>,
         flags: bool,
@@ -163,7 +164,7 @@ impl Compiler {
             }
 
             let initializer = match &member.value {
-                Some(value) => Initializer::Explicit(value.clone()),
+                Some(value) => Initializer::Explicit(Box::new(value.clone())),
                 None if known_order => Initializer::Implicit {
                     previous: preceding,
                     flags,

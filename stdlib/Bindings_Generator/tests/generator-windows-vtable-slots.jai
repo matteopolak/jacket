@@ -50,4 +50,5 @@ main :: () {
 
 quiet :: (_text: string, _data: *void, _info: Log_Info) {}
 
+// Ours: generator output for windows vtable slots
 //= exit 0

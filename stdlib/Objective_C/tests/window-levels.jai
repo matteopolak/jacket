@@ -22,4 +22,5 @@ main :: () {
     native_level :: (key: s32) -> s32 #foreign core_graphics "CGWindowLevelForKey";
 }
 
+// Ours: Objective-C runtime facade over the Apple frameworks
 //= exit 0

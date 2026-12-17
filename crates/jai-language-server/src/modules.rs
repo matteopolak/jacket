@@ -210,9 +210,7 @@ impl crate::Session {
     /// The module folders found for the program rooted at `root`, cached until a file they were
     /// read from changes or a file is created or deleted.
     pub(crate) fn import_dirs(&self, root: &Path) -> Vec<PathBuf> {
-        let Some(env) = self.environment.as_ref() else {
-            return Vec::new();
-        };
+        let env = &self.environment;
         let mut index = self.index.borrow_mut();
         let sources = self.sources(env);
 
@@ -224,7 +222,7 @@ impl crate::Session {
     /// The compiler options for the program rooted at `root`: the environment's, with the
     /// module folders `import_dirs` finds in front of the standard library.
     pub(crate) fn options_for(&self, root: &Path) -> Option<jaic::sema::Options> {
-        let env = self.environment.as_ref()?;
+        let env = &self.environment;
         let mut options = (env.options)(root);
 
         project::add_import_dirs(&mut options.import_paths, &self.import_dirs(root));

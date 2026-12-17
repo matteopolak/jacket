@@ -27,4 +27,5 @@ main :: () {
     assert(contains(text, "#overlay (a) pair: s16"), "a member of a plain record is added to it");
 }
 
+// Ours: generator output for member overlay
 //= exit 0

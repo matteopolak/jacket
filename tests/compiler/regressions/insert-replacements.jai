@@ -35,3 +35,4 @@ main :: () {
 
     assert(seen == 4 && g.removed == 2);
 }
+// Cites: [@jblow-stream-2023-02-18-compiler-q-people, 1:41:21], [@jblow-2022-12-21-programming-language-q-december-2022, 1:33:23]

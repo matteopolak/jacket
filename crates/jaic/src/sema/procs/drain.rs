@@ -1,19 +1,75 @@
 //! Draining queued bodies and lowering everything reachable from a root.
 use super::model::{BodyState, ProcTarget};
+use crate::diagnostics::Code;
 use crate::fxhash::HashSet;
 use crate::ide::Recorder;
 use crate::sema::ProcState;
 use crate::sema::scope::ScopeKind;
-use crate::sema::{Compiler, Diagnostic, ProcId, Result, ir};
+use crate::sema::{Compiler, Diagnostic, ProcId, Result, Sym, ir};
 use crate::types::StructId;
 
-/// What one pass of `drain_bodies` collects.
+/// What `drain_bodies` keeps: the bodies that failed, each with what it waits for, and those
+/// that failed after compile-time code ran.
+#[derive(Default)]
 pub(in crate::sema) struct DrainPass {
-    /// How many procedures existed when the pass began: only their bodies count as progress.
-    existing: usize,
-    failed: Vec<(ProcId, Box<Diagnostic>)>,
+    waiters: Waiters,
     final_failures: Vec<(ProcId, Box<Diagnostic>)>,
-    progress: bool,
+}
+
+/// A body that failed, and the change that may let it succeed.
+struct Waiting {
+    id: ProcId,
+    error: Box<Diagnostic>,
+    /// The names its lookups missed, when it failed for want of a name: it is tried again when
+    /// one of them is declared. `None`: it failed some other way, so any change to what a lookup
+    /// sees may repair it.
+    names: Option<Vec<Sym>>,
+    /// `lower_epoch` when it failed: a source, file, module or compile-time run since may have
+    /// brought what it needs, whatever it missed.
+    epoch: u64,
+    /// How much of `ProcState::declared_log` there was when it failed: what its own attempt
+    /// declared does not count.
+    log_at: usize,
+}
+
+/// The failed bodies of one drain, in the order they failed.
+#[derive(Default)]
+struct Waiters {
+    entries: Vec<Waiting>,
+}
+
+impl Waiters {
+    /// The bodies a change since they failed lets try again, no longer waiting.
+    fn wake(&mut self, c: &Compiler) -> Vec<ProcId> {
+        let log = &c.pr.declared_log;
+        let epoch = c.lower_epoch();
+        let mut woken = Vec::new();
+
+        self.entries.retain_mut(|waiting| {
+            let since = &log[waiting.log_at..];
+            let wakes = waiting.epoch != epoch
+                || since.iter().any(|entry| match (entry, &waiting.names) {
+                    (None, _) => true,
+                    (Some(_), None) => true,
+                    (Some(declared), Some(names)) => names.contains(declared),
+                });
+
+            waiting.log_at = log.len();
+
+            if wakes {
+                woken.push(waiting.id);
+            }
+
+            !wakes
+        });
+
+        woken
+    }
+
+    /// Every waiting body, for sources a metaprogram added: they may declare anything.
+    fn wake_all(&mut self) -> Vec<ProcId> {
+        self.entries.drain(..).map(|waiting| waiting.id).collect()
+    }
 }
 
 impl Compiler {
@@ -24,11 +80,41 @@ impl Compiler {
         }
 
         let traps = self.ct.traps;
+        let missed = self.pr.missed_names.len();
 
         match self.lower_body(id) {
-            Ok(()) => pass.progress |= (id.0 as usize) < pass.existing,
+            Ok(()) => {}
             Err(e) if self.ct.traps != traps => pass.final_failures.push((id, e)),
-            Err(e) => pass.failed.push((id, e)),
+            Err(e) => {
+                let waiting = self.waiting_for(id, e, missed);
+
+                pass.waiters.entries.push(waiting);
+            }
+        }
+
+        self.pr.missed_names.truncate(missed);
+    }
+
+    /// The record of body `id` failing with `error`, `missed` being how many names lookups had
+    /// missed when it began: what it waits for, which is the one place a failure's cause is
+    /// worked out. A body that failed for want of a name waits for that name; any other failure
+    /// waits for something a lookup sees to change.
+    fn waiting_for(&self, id: ProcId, error: Box<Diagnostic>, missed: usize) -> Waiting {
+        let names = (error.code == Code::UnknownIdentifier && self.pr.missed_names.len() > missed)
+            .then(|| {
+                let mut names = self.pr.missed_names[missed..].to_vec();
+
+                names.sort_unstable();
+                names.dedup();
+                names
+            });
+
+        Waiting {
+            id,
+            error,
+            names,
+            epoch: self.lower_epoch(),
+            log_at: self.pr.declared_log.len(),
         }
     }
 
@@ -38,7 +124,7 @@ impl Compiler {
     /// lowered early.
     pub fn lower_source_bodies(&mut self) {
         if self.options.dead_code() != crate::sema::DeadCode::All && self.queue_source_bodies() {
-            let _ = self.drain_bodies_lenient();
+            self.lower_ready_bodies();
             let _ = self.pull_workspace_sources();
         }
     }
@@ -102,71 +188,76 @@ impl Compiler {
     }
 
     /// Lower all queued procedure bodies.
-    /// A body that fails is retried while other bodies still lower: one lowered later may
-    /// declare what it needs (`#insert,scope(...)` into a file). The first error of a pass
-    /// that made no progress is reported. Only bodies that existed when the pass started
-    /// count as progress: a failing body re-creates its nested procedures on every retry,
-    /// and lowering those must not keep the loop alive.
+    /// A body that fails waits for what it needs: when it failed for want of a name, until that
+    /// name is declared (one lowered later may declare it, `#insert,scope(...)` into a file);
+    /// otherwise until what a lookup sees changes. Nothing is tried again because some other body
+    /// was lowered. When nothing is left to run, the first error is reported.
     pub fn drain_bodies(&mut self) -> Result<()> {
         self.pr.unpark_bodies();
+        self.pr.waiting_depth += 1;
+
+        let result = self.drain_waiting();
+
+        self.pr.waiting_depth -= 1;
+
+        if self.pr.waiting_depth == 0 {
+            self.pr.declared_log.clear();
+            self.pr.missed_names.clear();
+        }
+
+        result
+    }
+
+    fn drain_waiting(&mut self) -> Result<()> {
         // Bodies whose compile-time code ran and failed: a retry would run it again on top of
         // what the failed run left behind, so they are final.
-        let mut final_failures = Vec::new();
+        let mut pass = DrainPass {
+            waiters: Waiters::default(),
+            final_failures: Vec::new(),
+        };
 
         loop {
-            let mut pass = DrainPass {
-                existing: self.pr.procs.len(),
-                failed: Vec::new(),
-                final_failures: std::mem::take(&mut final_failures),
-                progress: false,
-            };
-
             while let Some(id) = self.pr.body_queue.pop() {
                 self.drain_one(id, &mut pass);
             }
-
-            let DrainPass {
-                mut failed,
-                final_failures: finals,
-                progress,
-                ..
-            } = pass;
-
-            final_failures = finals;
 
             // A body that ran compile-time code may have added source (`add_build_string` in a
             // macro): the bodies that failed for lack of it are tried again, and its own
             // declarations are checked even when nothing failed.
             let added = self.pull_workspace_sources()?;
+            let woken = if added {
+                pass.waiters.wake_all()
+            } else {
+                pass.waiters.wake(self)
+            };
 
-            if failed.is_empty() && final_failures.is_empty() {
-                if added {
-                    continue;
-                }
-
-                return Ok(());
-            }
-
-            if !failed.is_empty() && !progress && !added && self.queue_source_bodies() {
-                // Stuck: a body the program's sources declare but nothing reached yet may add
-                // what the failed ones need (`add_build_string` in a macro).
-                self.pr
-                    .body_queue
-                    .extend(failed.into_iter().rev().map(|(id, _)| id));
+            if added || !woken.is_empty() {
+                self.pr.body_queue.extend(woken.into_iter().rev());
                 continue;
             }
 
-            if failed.is_empty() || !(progress || added) {
-                // Only the first is reported; an editor wants the others too.
-                failed.splice(0..0, final_failures);
-                self.ed.errors(failed.iter().map(|(id, e)| (*id, &**e)));
-
-                return Err(failed.into_iter().next().unwrap().1);
+            if pass.waiters.entries.is_empty() && pass.final_failures.is_empty() {
+                return Ok(());
             }
 
-            self.pr
-                .body_queue
-                .extend(failed.into_iter().rev().map(|(id, _)| id));
+            // Stuck: a body the program's sources declare but nothing reached yet may add
+            // what the failed ones need (`add_build_string` in a macro).
+            if !pass.waiters.entries.is_empty() && self.queue_source_bodies() {
+                continue;
+            }
+
+            // Only the first is reported; an editor wants the others too.
+            let mut failed = std::mem::take(&mut pass.final_failures);
+
+            failed.extend(
+                pass.waiters
+                    .entries
+                    .drain(..)
+                    .map(|waiting| (waiting.id, waiting.error)),
+            );
+            self.ed.errors(failed.iter().map(|(id, e)| (*id, &**e)));
+
+            return Err(failed.into_iter().next().unwrap().1);
         }
     }
 
@@ -178,9 +269,35 @@ impl Compiler {
         self.drain_lenient(false)
     }
 
+    /// `drain_bodies_lenient` for callers that have no use for the error: a body that cannot be
+    /// lowered yet stays queued, and the final drain reports it.
+    pub fn lower_ready_bodies(&mut self) {
+        self.drain_lenient(false);
+    }
+
+    /// `lower_ready_bodies` that stops only between bodies (see `drain_lenient`).
+    fn lower_ready_bodies_between(&mut self) {
+        self.drain_lenient(true);
+    }
+
     /// `drain_bodies_lenient`; `between` notices a stop only between bodies, never inside one,
     /// and leaves the bodies it did not reach queued.
     fn drain_lenient(&mut self, between: bool) -> Option<Box<Diagnostic>> {
+        self.pr.waiting_depth += 1;
+
+        let first = self.drain_lenient_waiting(between);
+
+        self.pr.waiting_depth -= 1;
+
+        if self.pr.waiting_depth == 0 {
+            self.pr.declared_log.clear();
+            self.pr.missed_names.clear();
+        }
+
+        first
+    }
+
+    fn drain_lenient_waiting(&mut self, between: bool) -> Option<Box<Diagnostic>> {
         let mut first: Option<Box<Diagnostic>>;
         let mut retry = Vec::new();
         // Failed after their compile-time code ran: not tried again within this call.
@@ -197,12 +314,11 @@ impl Compiler {
             self.pr.unpark_bodies();
         }
 
-        // A body that fails is tried again while others still lower: one lowered later may
-        // declare what it needs (`#insert,scope(...)` into a file), as `drain_bodies` does.
-        loop {
-            let existing = self.pr.procs.len();
-            let mut progress = false;
+        // A body that fails waits for what it needs, as in `drain_bodies`: one lowered later may
+        // declare it (`#insert,scope(...)` into a file).
+        let mut waiters = Waiters::default();
 
+        loop {
             first = None;
 
             while let Some(id) = self.pr.body_queue.pop() {
@@ -243,6 +359,7 @@ impl Compiler {
                     self.epochs.in_progress_misses,
                 );
                 let traps = self.ct.traps;
+                let missed = self.pr.missed_names.len();
 
                 let lowered = if between {
                     crate::interrupt::shielded(|| self.lower_body(id))
@@ -252,7 +369,6 @@ impl Compiler {
 
                 match lowered {
                     Ok(()) => {
-                        progress |= (id.0 as usize) < existing;
                         self.pr.lenient_failures.remove(&id);
                     }
                     Err(e) => {
@@ -278,20 +394,27 @@ impl Compiler {
                             continue;
                         }
 
-                        first.get_or_insert(e);
-                        retry.push(id);
+                        first.get_or_insert_with(|| e.clone());
+                        waiters.entries.push(self.waiting_for(id, e, missed));
                     }
                 }
+
+                self.pr.missed_names.truncate(missed);
             }
 
-            if retry.is_empty() || !progress || (between && crate::interrupt::fired()) {
+            let woken = waiters.wake(self);
+
+            if woken.is_empty() || (between && crate::interrupt::fired()) {
                 break;
             }
 
-            self.pr.body_queue.append(&mut retry);
+            self.pr.body_queue.extend(woken.into_iter().rev());
         }
 
         self.pr.body_queue.extend(retry);
+        self.pr
+            .body_queue
+            .extend(waiters.entries.iter().map(|waiting| waiting.id));
         self.pr.body_queue.extend(finished);
         first = first.or(finished_error);
 
@@ -479,7 +602,8 @@ impl Compiler {
 
         // Their failures are the library's, which no answer shows.
         let unseen = self.caches.unseen.replace(true);
-        let _ = self.drain_lenient(true);
+
+        self.lower_ready_bodies_between();
 
         self.caches.unseen.set(unseen);
 

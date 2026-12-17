@@ -98,4 +98,5 @@ check_program :: (executable: string) {
     assert(result.type == .EXITED && result.exit_code == 0 && !timed && output == "answer 42\r\n" && errors == "");
 }
 
+// Cites: [@jblow-stream-2022-11-01-delivering-value-people, 0:34:57], [@blanktiger/jai-stb_truetype, generate.jai:95], [@spanzeri/jai-slang-bindings, test/build_android.jai:182]
 //= exit 0

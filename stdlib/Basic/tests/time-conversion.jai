@@ -119,6 +119,7 @@ main :: () {
 #if OS == .MACOS || OS == .LINUX || OS == .ANDROID Native_Time :: #import "POSIX";
 #if OS == .WINDOWS Native_Filetime :: #import "Windows";
 
+// Cites: [@awayofmusic/awayofmusic, platform_thegame.jai:384], [@davidcolson/photon, source/async.jai:46]
 //= stdout
 //| ok
 //= stderr

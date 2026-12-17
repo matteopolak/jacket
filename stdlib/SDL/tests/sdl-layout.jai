@@ -77,4 +77,5 @@ main :: () {
     for byte: guarded.after assert(byte == 0xc7);
 }
 
+// Ours: SDL binding generated from the headers, checked against the installed library
 //= exit 0

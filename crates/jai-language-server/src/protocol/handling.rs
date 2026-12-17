@@ -14,14 +14,10 @@ use super::{JsonSession, Lifecycle, ProtocolError, RequestId, UpdateAvailable};
 use crate::{Error, Limits, MarkupKind, Session, Stage};
 
 impl JsonSession {
-    /// A server that does not type-check: answers come from syntax alone.
-    pub fn new(limits: Limits) -> Self {
-        Self::with_session(Session::new(limits))
-    }
-
-    /// A session that type-checks the open documents (see `Session::with_environment`).
-    pub fn with_environment(limits: Limits, environment: crate::Environment) -> Self {
-        Self::with_session(Session::with_environment(limits, environment))
+    /// A server that type-checks the open documents against `environment` (see
+    /// `Session::new`).
+    pub fn new(limits: Limits, environment: crate::Environment) -> Self {
+        Self::with_session(Session::new(limits, environment))
     }
 
     fn with_session(session: Session) -> Self {

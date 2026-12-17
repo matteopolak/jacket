@@ -6,7 +6,7 @@ use super::{Input, Limits, Session};
 /// opening those documents has it. The checker's own and every fresh one it compares with are
 /// made here.
 pub(super) fn open_session(input: &Input<'_>, texts: &[String]) -> Result<Session, String> {
-    let mut session = Session::with_environment(Limits::default(), (input.environment)());
+    let mut session = Session::new(Limits::default(), (input.environment)());
 
     // Answers must not depend on how fast the machine is: a check that hit a wall-clock limit
     // is partial, and a fresh session would not be partial in the same places. A runaway

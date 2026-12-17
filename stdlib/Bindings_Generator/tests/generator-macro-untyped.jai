@@ -24,4 +24,5 @@ main :: () {
     assert(contains(text, "PAIR_SIZE :: 8;"), "the value of a sizeof is an untyped integer");
 }
 
+// Ours: generator output for macro untyped
 //= exit 0

@@ -1,4 +1,6 @@
 //! A check-only child must retain checked IR for subsequent semantic analysis.
+//!
+//! Ours: jaic's internals: interpreter, memory, IR and compile limits
 use std::path::Path;
 use std::sync::Arc;
 

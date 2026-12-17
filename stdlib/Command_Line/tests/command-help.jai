@@ -11,6 +11,7 @@ main :: () {
     print("ok\n");
 }
 
+// Cites: [@chowdhury-dsp/wdf_compiler, compiler/wdf_compiler.jai:24], [@jai-toolbox/mwe_periodic_loop, src/main.jai:29]
 //= stdout
 //| configuration comment
 //|   --alpha\x20

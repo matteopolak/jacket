@@ -36,3 +36,4 @@ scan_consumes_a_literal_percent :: () {
 #scope_file
 
 Str :: #import "String";
+// Cites: [@cyanmargh/jaigl, load_obj.jai:149], [@corruptmemory/jai-wayland, src/xml.jai:91]

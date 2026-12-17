@@ -32,3 +32,4 @@ main :: () {
     assert(model == 1);
     print("ok\n");
 }
+// Cites: [@jblow-stream-2024-11-06-compiler-q-september-2024, 1:59:20], [@jblow-2018-05-27-serious-lambda-refactor-part-2, 0:10:08]

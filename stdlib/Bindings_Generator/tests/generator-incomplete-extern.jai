@@ -24,4 +24,5 @@ main :: () {
     assert(!contains(text, "hidden_class:") && !contains(text, "hidden_tag_class:") && !contains(text, "hidden_table:"), "incomplete variables are omitted");
 }
 
+// Ours: generator output for incomplete extern
 //= exit 0

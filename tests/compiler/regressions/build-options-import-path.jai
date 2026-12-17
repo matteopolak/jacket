@@ -38,3 +38,4 @@ main :: () {
 }
 
 // test.interpreter_only: true
+// Cites: [@valigo-2026-06-16-power-simplicity-jai, 0:10:42], [@jblow-stream-2021-11-01-delivering-value-people-also-tea, 5:50:08]

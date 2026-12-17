@@ -26,3 +26,4 @@ string_hashes :: () {
 sdbm_of_nothing_is_its_seed :: () {
     assert_that(H.sdbm_hash(null, 0), is(5381));
 } @test
+// Cites: [@mimhufford/adventofcode, 2016/05.jai:20]

@@ -10,6 +10,7 @@ main :: () {
     for info.members print("% %\n", it.name, it.offset_in_bytes);
 }
 
+// Ours: macOS framework binding generated from the headers
 //= stdout
 //| size 40
 //| version 0

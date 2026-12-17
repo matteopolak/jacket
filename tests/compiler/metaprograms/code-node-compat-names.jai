@@ -90,3 +90,4 @@ END
 }
 
 main :: () {}
+// Cites: [@jblow-clips-2026-10-24-hidden-cost-sharing-compilers-syntax-tree, 0:07:22], [@jblow-stream-2019-01-29-compiler-programming-splitting-atom-table-remove, 1:35:58]

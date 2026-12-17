@@ -82,5 +82,6 @@ main :: () {
     print("ok\n");
 }
 
+// Cites: [@acoto87/war1-jai, main.jai:34]
 //= stdout
 //| ok

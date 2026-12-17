@@ -40,7 +40,7 @@ fn fix_all_titles(session: &Session, uri: &DocumentUri) -> Vec<String> {
 }
 
 fn session() -> (Session, DocumentUri) {
-    let mut session = Session::with_environment(Limits::default(), environment());
+    let mut session = Session::new(Limits::default(), environment());
 
     session.defer_compiles(true);
     let uri = file_uri("/fix-all/lint.jai");
@@ -88,7 +88,7 @@ fn the_lightbulb_does_not_compile() {
 /// rule as the code of the diagnostic it fixes.
 #[test]
 fn fix_all_covers_the_rules_of_both_owners() {
-    let mut session = Session::with_environment(Limits::default(), environment());
+    let mut session = Session::new(Limits::default(), environment());
 
     session.defer_compiles(true);
     let uri = file_uri("/fix-all/both.jai");

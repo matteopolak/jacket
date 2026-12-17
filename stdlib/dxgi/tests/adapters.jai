@@ -71,6 +71,7 @@ main :: () {
     W.IUnknown_Release(cast(*W.IUnknown) factory);
 }
 
+// Ours: DXGI binding generated from the headers
 //= stdout
 //| enumeration ended with NOT_FOUND
 //| warp vendor: 0x1414

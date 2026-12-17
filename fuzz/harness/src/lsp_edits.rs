@@ -287,7 +287,7 @@ pub fn lsp_edits(data: &[u8]) {
     };
     let text = String::from_utf8_lossy(doc).into_owned();
     crate::on_compiler_stack(|| {
-        let mut session = Session::with_environment(Limits::default(), jai_wasm::lsp_environment());
+        let mut session = Session::new(Limits::default(), jai_wasm::lsp_environment());
         let uris = [
             DocumentUri::parse("file:///workspace/main.jai").expect("valid uri"),
             DocumentUri::parse("file:///workspace/b.jai").expect("valid uri"),

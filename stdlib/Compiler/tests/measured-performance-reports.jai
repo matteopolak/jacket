@@ -92,6 +92,7 @@ main :: () {
     print("ok\n");
 }
 
+// Cites: [@jblow-stream-2023-08-24-chaice-cream-plus-compiler, 0:08:57], [@corruptmemory/jai-wayland, first.jai:295]
 //= stdout
 //| ok
 //= stderr

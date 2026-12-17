@@ -1,6 +1,8 @@
 //! Tests inside `crates/jaic/src/` never use `test_support`. That crate links its own build of
 //! `jaic`, so a unit test that uses it puts two copies of the interpreter's fiber routines in
 //! one binary, and the Linux link fails. Such tests belong under `crates/jaic/tests/`.
+//!
+//! Ours: Jacket's own tooling and the compiler/library contract
 use std::path::{Path, PathBuf};
 
 fn sources(dir: &Path, out: &mut Vec<PathBuf>) {

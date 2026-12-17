@@ -49,6 +49,7 @@ main :: () {
     print("ok\n");
 }
 
+// Cites: [@jblow-2015-09-23-adding-sound-sample-game, 0:06:16], [@jblow-2018-07-26-game-engine-programming-sound-hud, 1:40:32], [@jdiaz97/bombjai, game.jai:30]
 //= stdout
 //| ok
 //= stderr

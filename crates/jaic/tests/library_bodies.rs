@@ -1,5 +1,7 @@
 //! Standard library procedure bodies and constant values are parsed when first used, the
 //! program's own at once.
+//!
+//! Ours: jaic's own representations, checks and compile pipeline
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 

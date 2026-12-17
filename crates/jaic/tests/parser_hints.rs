@@ -1,6 +1,8 @@
 //! Syntax errors carry the edit that fixes them when it is clear: a missing `;`, a missing `}`,
 //! an escape that is not one, a comment or here-string left open. Each test applies the edit
 //! and compiles the result to show it was the fix.
+//!
+//! Ours: how jaic words, codes and hints its diagnostics
 
 use jaic::diagnostics::Diagnostic;
 use jaic::source::Applicability;

@@ -37,3 +37,4 @@ main :: () {
     assert(printed == 5);
     print("ok\n");
 }
+// Cites: [@valigo-2025-01-18-jai-game-tools-programming-windows-edition, 5:28:37], [@jblow-stream-2026-01-30-compilerino, 0:44:46], [@jblow-stream-2026-02-05-value, 1:20:08]

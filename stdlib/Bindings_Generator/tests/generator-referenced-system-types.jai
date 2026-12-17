@@ -28,4 +28,5 @@ main :: () {
     assert(!contains(text, "HUNUSED"), "a system typedef nothing names stays out");
 }
 
+// Ours: generator output for referenced system types
 //= exit 0

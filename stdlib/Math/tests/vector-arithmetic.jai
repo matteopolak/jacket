@@ -37,6 +37,7 @@ check :: (a: $T, b: T, product: T, quotient: T, reciprocal: T) {
     assert(result == quotient);
 }
 
+// Cites: [@jai-toolbox/math, module.jai:352], [@4iwen/raytracing, color.jai:3]
 //= stdout
 //| ok
 //= stderr

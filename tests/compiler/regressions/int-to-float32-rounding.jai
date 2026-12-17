@@ -41,3 +41,4 @@ main :: () {
     assert(cast(float32) small == -16777216.0);
     print("ok\n");
 }
+// Ours: how jaic's interpreter and backends round an integer converted to float32

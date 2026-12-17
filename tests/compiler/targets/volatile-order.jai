@@ -11,3 +11,4 @@ main :: () {
 
     print("% % %\n", word, bytes[0], volatile_load(cast(*u16) *word));
 }
+// Ours: jaic's big-endian targets

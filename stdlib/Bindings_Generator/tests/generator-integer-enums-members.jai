@@ -50,4 +50,5 @@ main :: () {
     assert(contains(notes[1], "`ET_*`") && contains(notes[1], "`e_tag`") && contains(notes[1], "`e_type`"), "so are the two claims");
 }
 
+// Ours: generator output for integer enums members
 //= exit 0

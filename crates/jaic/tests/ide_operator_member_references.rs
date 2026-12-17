@@ -1,5 +1,7 @@
 //! A field read or written through an indexing operator (`b[2].deleted`, where `operator *[]`
 //! returns a pointer to the element) is a use of that field: references and renames reach it.
+//!
+//! Ours: editor (IDE) facts and lookups of jaic
 use std::sync::Arc;
 
 use jaic::ide::{IdeFacts, IdeRoot};

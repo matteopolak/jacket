@@ -9,6 +9,26 @@ use test_support::TempDir;
 
 pub(crate) mod forge;
 
+/// Whether the tests run as root, for which a read-only file is still writable, so a test that
+/// needs a permission failure cannot make one. Prints why the test is skipped when it is.
+///
+/// ```ignore
+/// if dep_support::cannot_deny_writes() {
+///     return;
+/// }
+/// ```
+#[cfg(unix)]
+pub(crate) fn cannot_deny_writes() -> bool {
+    let id = Command::new("id").arg("-u").output().expect("id runs");
+    let root = String::from_utf8_lossy(&id.stdout).trim() == "0";
+
+    if root {
+        eprintln!("skipped: running as root, where a read-only file can still be written");
+    }
+
+    root
+}
+
 pub(crate) fn git(dir: &Path, args: &[&str]) -> String {
     let output = Command::new("git")
         .current_dir(dir)

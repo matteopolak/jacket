@@ -243,3 +243,4 @@ main :: () {
 
     print("ok\n");
 }
+// Ours: x86 instruction results from the CPU definitions, lowered by jaic's #asm backend

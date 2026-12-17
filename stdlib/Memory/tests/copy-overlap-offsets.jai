@@ -35,5 +35,6 @@ main :: () {
     print("ok\n");
 }
 
+// Cites: [@gabrielmfern/forbear, forbear.jai:189]
 //= stdout
 //| ok

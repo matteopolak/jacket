@@ -54,3 +54,4 @@ callback: (int) -> int;
 }
 
 main :: () {}
+// Cites: [@dbechrd/jai-assertive, module.jai:115], [@absolute-bajoding-2026-11-19-computers-dont-need-line-numbers-humans, 0:04:53]

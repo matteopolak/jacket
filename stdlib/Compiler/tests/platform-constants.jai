@@ -9,4 +9,5 @@ main :: () {
     assert(options.machine_options.count == MACHINE_OPTIONS_SIZE);
 }
 
+// Cites: [@acoto87/war1-jai, main.jai:34]
 //= exit 0

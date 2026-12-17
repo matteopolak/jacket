@@ -84,6 +84,7 @@ main :: () {
     print("ok\n");
 }
 
+// Cites: [@arnaudvalensi/squirrel-whisperer, src/tests.jai:59], [@bsalmon842/bs_modules, Sound_Player_bs842/load.jai:61]
 //= stdout
 //| ok=true tag=17 channels=1 rate=8000 align=256 bits=4 cbSize=2
 //| per_block=505 fact=1010 samples=ADPCMDAT

@@ -11,7 +11,7 @@ enum Client {
 }
 
 fn start(client: Client, text: &str) -> JsonSession {
-    let mut json = JsonSession::with_environment(Limits::default(), environment());
+    let mut json = JsonSession::new(Limits::default(), environment());
     let params = match client {
         Client::Snippets => {
             json!({"capabilities": {"workspace": {"workspaceEdit": {"snippetEditSupport": true}}}})

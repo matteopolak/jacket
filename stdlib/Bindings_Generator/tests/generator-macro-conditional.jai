@@ -23,4 +23,5 @@ main :: () {
     assert(contains(text, "PICKED :: ifx (LIMIT > 10) then (LIMIT / 2) else 0x0;"), "a parenthesized condition stays");
 }
 
+// Ours: generator output for macro conditional
 //= exit 0

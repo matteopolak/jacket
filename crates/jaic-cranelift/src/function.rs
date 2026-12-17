@@ -14,10 +14,10 @@ use jaic::abi::{Arch, Piece};
 use jaic::fxhash::HashMap;
 use jaic::ir::{BlockId, Callee, Func, NullChecks, Sig, Term, Ty, Val};
 
-use super::abi::{AbiArg, Lowered, ParamPlan, RetPlan, lower_sig};
+use super::abi::{AbiArg, Lowered, ParamPlan, RetPlan};
 use super::data::{ForeignSym, Helper};
 use super::debuginfo::{Home, SrcLoc};
-use super::{R, Shared, clif_ty, unsupported};
+use super::{R, Shared, call_site_extra, call_site_sig_of, clif_ty};
 
 /// What a call goes through.
 pub(crate) enum Target {
@@ -70,12 +70,10 @@ pub(crate) struct LoweredFunc {
 pub(crate) fn lower(
     shared: &Shared,
     index: usize,
+    func: &Func,
     f: &mut ir::Function,
     fb: &mut FunctionBuilderContext,
 ) -> R<LoweredFunc> {
-    let func = shared.program.funcs[index]
-        .as_ref()
-        .ok_or("function has no body")?;
     // What the backend lacks is calls to soft-numbers procedures; the rest of the program is read
     // as it is.
     let func = &*jaic::ir::legalize_func(func, crate::capabilities(shared.arch), true, &|name| {
@@ -587,26 +585,15 @@ impl<'a, 'f> Cx<'a, 'f> {
         self.func_ref(id, &sig)
     }
 
-    /// The lowering of `sig`, made once per distinct signature.
+    /// The lowering of `sig`, which the scan before lowering made (`Shared::lowered_sig`).
     pub(crate) fn lower_sig(&self, sig: &Sig) -> R<Arc<Lowered>> {
-        let sh = self.sh;
-        let mut cache = sh.call_site_sigs.lock().expect("signature cache");
-
-        if let Some(lowered) = cache.get(sig) {
-            return Ok(lowered.clone());
-        }
-
-        let lowered = Arc::new(lower_sig(
-            sig,
-            sh.arch,
-            sh.target.is_apple(),
-            sh.symbols.call_conv,
-            &sh.layout,
-        )?);
-
-        cache.insert(sig.clone(), lowered.clone());
-
-        Ok(lowered)
+        self.sh
+            .call_site_sigs
+            .lock()
+            .expect("signature cache")
+            .get(sig)
+            .cloned()
+            .ok_or_else(|| "a call's signature was not lowered before the functions".into())
     }
 
     // ----- calls ----------------------------------------------------------------
@@ -682,19 +669,9 @@ impl<'a, 'f> Cx<'a, 'f> {
     /// The lowering of `sig` for a call with `args`: a C-variadic call's extra arguments are
     /// added as the scalars they are.
     fn call_site_sig(&self, sig: &Sig, args: &[Val]) -> R<Arc<Lowered>> {
-        if sig.c_varargs && args.len() > sig.params.len() {
-            let mut full = sig.clone();
+        let extra = call_site_extra(self.func, sig, args);
 
-            full.params.extend(
-                args[sig.params.len()..]
-                    .iter()
-                    .map(|a| self.func.vals[a.0 as usize]),
-            );
-
-            return self.lower_sig(&full);
-        }
-
-        self.lower_sig(sig)
+        self.lower_sig(&call_site_sig_of(sig, &extra))
     }
 
     /// Emit a call with the C ABI applied to by-value aggregates; returns the IR results.
@@ -866,8 +843,10 @@ impl<'a, 'f> Cx<'a, 'f> {
     }
 
     /// The error for an unsupported construct inside this function.
+    /// A construct this backend does not lower. `check_lowering` refuses every one of them
+    /// before any function is compiled, so reaching one here is a fault in that scan.
     pub(crate) fn unsupported(&self, what: impl std::fmt::Display) -> super::Error {
-        unsupported(what)
+        format!("{what} was not refused by the scan before lowering").into()
     }
 }
 

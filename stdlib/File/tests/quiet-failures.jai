@@ -24,6 +24,7 @@ main :: () {
     print("ok\n");
 }
 
+// Cites: [@jblow-stream-2023-09-07-late-night-tired-sokoban-error-log, 0:15:22], [@jblow-stream-2021-03-22-sidney-coleman-tuesdays-2, 5:00:17]
 //= stdout
 //| ok
 //= stderr

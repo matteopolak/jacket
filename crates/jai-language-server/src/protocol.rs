@@ -182,9 +182,23 @@ mod tests {
         assert!(requests.is_disjoint(&notifications));
     }
 
+    fn lean_environment() -> crate::Environment {
+        crate::Environment {
+            services: None,
+            fs: std::sync::Arc::new(jaic::sema::NativeFs),
+            options: std::sync::Arc::new(|_| {
+                let mut options = jaic::sema::Options::host();
+
+                options.runtime_support = false;
+                options.stack_trace = false;
+                options
+            }),
+        }
+    }
+
     #[test]
     fn duplicate_workspace_folders_are_kept_once() {
-        let mut session = super::JsonSession::new(crate::Limits::default());
+        let mut session = super::JsonSession::new(crate::Limits::default(), lean_environment());
         let init = serde_json::json!({
             "jsonrpc": "2.0",
             "id": 1,

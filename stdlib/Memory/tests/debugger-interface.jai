@@ -92,5 +92,6 @@ deny_resize :: (mode: Allocator_Mode, size: s64, old_size: s64, old_memory: *voi
 
 #load "../../Basic/tests/support/test-heap.jai";
 
+// Ours: Jacket memory debugger hooks
 //= stdout
 //| ok

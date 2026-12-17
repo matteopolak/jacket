@@ -86,3 +86,4 @@ main :: () {
 // test.required_capabilities: ["POSIX imports"]
 // test.required_os: ["linux", "macos"]
 // test.interpreter_only: true
+// Cites: [@jblow-stream-2021-11-15-high-bitrate-pro-compiler-streamer, 0:38:41], [@jblow-stream-2021-11-15-high-bitrate-pro-compiler-streamer, 0:40:04]

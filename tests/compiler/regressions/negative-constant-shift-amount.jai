@@ -22,3 +22,4 @@ main :: () {
 }
 
 #run main();
+// Cites: [@jblow-stream-2020-07-23-compiler-pro-gramming-various-operator-stuff, 2:59:03], [@jblow-stream-2020-07-23-compiler-lets-fixing-bugs-found-by, 0:26:11]

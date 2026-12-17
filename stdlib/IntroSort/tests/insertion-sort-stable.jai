@@ -59,5 +59,6 @@ main :: () {
     print("ok\n");
 }
 
+// Cites: [@daseinphaos/rematch, modules/Rematch/compile.jai:73], [@lungsin/advent-of-code, 2026/day1/day1.jai:34]
 //= stdout
 //| ok

@@ -36,4 +36,5 @@ use_each :: (device11: *ID3D11Device, device12: *ID3D12Device, factory: *IDXGIFa
 
 main :: () {}
 
+// Ours: Direct3D binding shared helpers of Jacket
 //= exit 0

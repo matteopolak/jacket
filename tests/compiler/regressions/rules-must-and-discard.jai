@@ -81,3 +81,4 @@ main :: () {
 
 // test.unsupported_modes: ["wasm-interp", "wasm-native"]
 // test.required_capabilities: ["native Basic.exit assertion/termination path"]
+// Cites: [@jblow-stream-2019-01-29-compiler-bug-fixin-yo6vytkxboe, 0:17:02], [@unofficial-abner-coimbre-2019-01-11-1-jai-wednesday-language-basics, 0:41:04]

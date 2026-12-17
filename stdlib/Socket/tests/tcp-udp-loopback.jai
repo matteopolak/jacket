@@ -688,4 +688,5 @@ begins_with :: (s: string, prefix: string) -> bool {
     return string.{ prefix.count, s.data } == prefix;
 }
 
+// Cites: [@dinkelspiel/prairie, prairie.jai:102], [@rluba/jai-redis, module.jai:16], [@dbechrd/dlb_001, enet/enet.jai:370]
 //= exit 0

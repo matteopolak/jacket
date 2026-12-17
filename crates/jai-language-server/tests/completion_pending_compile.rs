@@ -63,7 +63,7 @@ fn a_member_list_asked_right_after_an_edit_comes_from_the_last_compile() {
 
 #[test]
 fn a_member_list_asked_while_the_first_compile_is_on_a_worker_waits_for_it() {
-    let mut json = JsonSession::with_environment(Limits::default(), lean_environment());
+    let mut json = JsonSession::new(Limits::default(), lean_environment());
     let (wake, landed): (_, Receiver<()>) = channel();
 
     json.compile_on_workers(Arc::new(move || {

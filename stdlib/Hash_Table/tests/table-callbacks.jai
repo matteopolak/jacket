@@ -64,3 +64,4 @@ same_key :: (a: Key, b: Key) -> bool {
     compare_calls += 1;
     return a.value == b.value;
 }
+// Cites: [@jblow-2017-02-01-game-engine-programming-animation-playback, 0:08:44], [@jblow-2017-07-20-animation-control-1, 0:30:53]

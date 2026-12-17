@@ -38,4 +38,5 @@ same_desc :: (desc: Compiler.D3D12_SHADER_DESC) -> D3D12.D3D12_SHADER_DESC {
 
 main :: () {}
 
+// Ours: Direct3D binding shared helpers of Jacket
 //= exit 0

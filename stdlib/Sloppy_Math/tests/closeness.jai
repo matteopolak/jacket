@@ -35,5 +35,6 @@ main :: () {
     print("ok\n");
 }
 
+// Cites: [@beattiecameron/gltf_parser, example.jai:178]
 //= stdout
 //| ok

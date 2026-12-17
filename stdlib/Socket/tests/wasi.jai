@@ -95,5 +95,6 @@ main :: () {
     print("ok\n");
 }
 
+// Ours: WASI socket glue
 //= stdout
 //| ok

@@ -19,6 +19,7 @@ main :: () {
     context.allocator.proc(.FREE, 0, 64, memory, context.allocator.data);
 }
 
+// Cites: [@clorl/chai-8, main.jai:475], [@ivo-balbaert/the_way_to_jai, examples/05/5.8_write.jai:4]
 //= stdout
 //| runtime -9223372036854775808 ff
 //= stderr

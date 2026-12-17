@@ -16,5 +16,6 @@ main :: () {
     print("ok\n");
 }
 
+// Cites: [@murky15/codebase, code/archive/bean_game/map_and_menu.jai:87], [@dbechrd/jai-simpler, audio.jai:74]
 //= stdout
 //| ok

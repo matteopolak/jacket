@@ -14,5 +14,6 @@ main :: () {
     print("ok\n");
 }
 
+// Ours: Linux binding generated from the kernel headers
 //= stdout
 //| ok

@@ -68,7 +68,7 @@ impl Client {
     fn start(caps: Value, options: Value) -> Client {
         let dir = project("replay", &[("main.jai", TEXT)]);
         let store = TempDir::new("jailsp-replay-store");
-        let mut json = JsonSession::with_environment(Limits::default(), environment());
+        let mut json = JsonSession::new(Limits::default(), environment());
 
         json.set_index_store(Some(store.path().to_path_buf()));
         let mut client = Client {

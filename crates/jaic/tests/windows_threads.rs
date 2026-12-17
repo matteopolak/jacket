@@ -1,3 +1,4 @@
+//! Ours: how jaic targets, hosts and links platforms, and its native runtime
 mod win32_threads {
     //! Host-independent execution of the interpreter's Win32 scheduler API.
     use jaic::sema::ProgramSource;

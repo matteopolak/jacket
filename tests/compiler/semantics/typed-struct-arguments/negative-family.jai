@@ -14,3 +14,4 @@ main :: () {
     other: Other(int, 20);
     write(*other, 1);
 }
+// Cites: [@jblow-stream-2019-01-29-saturday-night-compiler-improvement-stream-party, 4:25:22], [@jblow-stream-2021-06-24-bugsnax-little-old-place-where, 4:36:26]

@@ -21,7 +21,7 @@ fn a_call_mismatch_is_anchored_at_the_call_and_not_at_the_declaration() {
         "call-mismatch-anchor",
         &[("lib.jai", LIB), ("main.jai", MAIN)],
     );
-    let mut s = Session::with_environment(Limits::default(), environment());
+    let mut s = Session::new(Limits::default(), environment());
 
     s.open(uri_of(&dir.path().join("lib.jai")), 1, LIB.into())
         .unwrap();

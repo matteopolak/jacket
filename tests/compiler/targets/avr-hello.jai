@@ -12,3 +12,4 @@ main :: () {
 reset :: () #c_call #no_context {
     Board.start(main);
 }
+// Ours: jaic's AVR target

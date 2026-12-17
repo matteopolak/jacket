@@ -22,6 +22,10 @@ pub enum LlvmIntrinsic {
     Nearest,
     /// `llvm.ctpop.i<N>`.
     CtPop,
+    /// `llvm.bitreverse.i<N>`.
+    BitReverse,
+    /// `llvm.bswap.i<N>`.
+    ByteSwap,
 }
 
 impl LlvmIntrinsic {
@@ -36,6 +40,8 @@ impl LlvmIntrinsic {
             "trap" if ty.is_empty() => LlvmIntrinsic::Trap,
             "debugtrap" if ty.is_empty() => LlvmIntrinsic::DebugTrap,
             "ctpop" if ty.starts_with('i') => LlvmIntrinsic::CtPop,
+            "bitreverse" if ty.starts_with('i') => LlvmIntrinsic::BitReverse,
+            "bswap" if ty.starts_with('i') => LlvmIntrinsic::ByteSwap,
             "sqrt" if float => LlvmIntrinsic::Sqrt,
             "floor" if float => LlvmIntrinsic::Floor,
             "ceil" if float => LlvmIntrinsic::Ceil,
@@ -67,6 +73,8 @@ mod tests {
             ("llvm.roundeven.f64", Nearest),
             ("llvm.ctpop.i32", CtPop),
             ("llvm.ctpop.i64", CtPop),
+            ("llvm.bitreverse.i64", BitReverse),
+            ("llvm.bswap.i32", ByteSwap),
         ];
 
         for (name, op) in cases {
@@ -79,7 +87,8 @@ mod tests {
         for name in [
             "llvm.sqrt.i32",
             "llvm.sqrt",
-            "llvm.bswap.i32",
+            "llvm.bswap.f32",
+            "llvm.ctlz.i32", // its flag is an `i1`, which no Jai type declares
             "llvm.trap.x",
             "llvm.ctpop.f32",
             "sqrt.f64",

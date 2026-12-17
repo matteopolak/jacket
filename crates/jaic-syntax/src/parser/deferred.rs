@@ -166,6 +166,18 @@ impl DeferredBody {
         self.range.span()
     }
 
+    /// Where the body is and the state it is read in, as [`DeferredValue::parts`] does.
+    pub(crate) fn parts(&self) -> (u32, u32, bool, [u16; 3]) {
+        let c = self.range.context;
+
+        (
+            self.range.start,
+            self.range.end,
+            self.range.newline,
+            [c.depth, c.static_if_depth, c.file_level_depth],
+        )
+    }
+
     pub(crate) fn is_parsed(&self) -> bool {
         self.parsed.get().is_some()
     }

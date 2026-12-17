@@ -1,6 +1,8 @@
 //! The lookups by source span (`Compiler::ide_entities_at` and the others): each answers from
 //! the record of one small program, and none of them sees what a sketch of a polymorphic
 //! procedure recorded.
+//!
+//! Ours: editor (IDE) facts and lookups of jaic
 use std::sync::Arc;
 
 use jaic::ide::{IdeFacts, IdeRoot};

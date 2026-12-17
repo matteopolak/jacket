@@ -75,3 +75,4 @@ check_order :: (info: *Type_Info_Struct, names: [] string) {
     expect(info.members.count == names.count);
     for member, index: info.members expect(member.name == names[index], tprint("member % is %, expected %", index, member.name, names[index]));
 }
+// Cites: [@jblow-2017-02-01-game-engine-programming-animation-playback, 0:08:44]

@@ -1,4 +1,6 @@
 //! Native thread entry signatures are checked before allocating an OS thread.
+//!
+//! Ours: how jaic targets, hosts and links platforms, and its native runtime
 
 use jaic::sema::ProgramSource;
 use test_support::compiler::bare_compiler;

@@ -541,8 +541,7 @@ fn requests_a_config_file_has_no_answer_for_reply_empty() {
     use jai_language_server::{JsonSession, Limits};
     use serde_json::{Value, json};
 
-    let mut s =
-        JsonSession::with_environment(Limits::default(), test_support::lsp::lean_environment());
+    let mut s = JsonSession::new(Limits::default(), test_support::lsp::lean_environment());
     let mut send = |message: Value| -> Vec<Value> {
         s.handle_json(&message.to_string())
             .unwrap()

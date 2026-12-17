@@ -97,7 +97,7 @@ mod tests {
         }
 
         let dir = DiskFs.key(&dir);
-        let mut session = Session::with_environment(
+        let mut session = Session::new(
             Limits::default(),
             Environment {
                 services: None,

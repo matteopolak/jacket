@@ -147,4 +147,5 @@ main :: () {
     print("toplevel ok\n");
 }
 
+// Ours: generator output for run toplevel
 //= exit 0

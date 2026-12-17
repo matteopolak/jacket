@@ -34,3 +34,4 @@ main :: () {
     assert(indices == 6);
     print("ok\n");
 }
+// Cites: [@tsoding-daily-2022-06-27-custom-hot-reloading-jai, 1:04:12], [@jblow-stream-2019-09-04-compiler-pro-gramming-o2cilbogtxs, 1:24:39], [@jblow-stream-2020-12-03-programming-compiler-bugs-then-maybe-game, 4:12:02], [@jblow-stream-2019-09-04-compiler-pro-gramming, 3:03:14]

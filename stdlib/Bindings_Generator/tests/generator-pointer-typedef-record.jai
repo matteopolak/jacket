@@ -22,4 +22,5 @@ main :: () {
     assert(contains(text, "anonymous_handle :: *_anonymous_handle"), "the typedef names a pointer to it");
 }
 
+// Ours: generator output for pointer typedef record
 //= exit 0

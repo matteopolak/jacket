@@ -123,3 +123,4 @@ main :: () {
     assert(walked[0] == 30 && walked[1] == 2 && walked[4] == 10 && walked[5] == 0, "named expansion order");
     print("ok\n");
 }
+// Cites: [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 0:10:08], [@jblow-stream-2025-02-23-christmas-compiler-cleanup-club, 2:27:25], [@jblow-2022-12-21-programming-language-q-december-2022, 1:31:41]

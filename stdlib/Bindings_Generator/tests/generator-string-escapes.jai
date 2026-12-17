@@ -21,4 +21,5 @@ main :: () {
     assert(contains(text, "QUOTE ::"), "the second macro is written");
 }
 
+// Ours: generator output for string escapes
 //= exit 0

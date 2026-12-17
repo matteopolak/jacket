@@ -33,3 +33,4 @@ main :: () {
     assert(untyped_runtime(add, 3) == 6);
     print("ok\n");
 }
+// Cites: [@jblow-stream-2020-07-23-compiler-lets-fixing-bugs-found-by-kuemxj1hb4, 2:38:49], [@jblow-stream-2019-09-04-compiler-programming-over-hotel-wifi-well, 1:22:11]

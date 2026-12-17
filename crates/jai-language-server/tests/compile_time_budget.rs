@@ -212,7 +212,7 @@ fn an_isolated_host_run_is_in_the_cost_list_at_its_own_directive() {
     } else {
         jaic::target::TargetOs::Windows
     };
-    let mut s = Session::with_environment(
+    let mut s = Session::new(
         Limits::default(),
         test_support::lsp::environment_at(test_support::lsp::stdlib(), Some(other)),
     );
@@ -305,7 +305,7 @@ fn open_runaway(s: &mut JsonSession, uri: &str) -> Vec<Value> {
 
 #[test]
 fn the_client_hears_of_a_limit_at_the_evaluation_that_hit_it() {
-    let mut s = JsonSession::with_environment(Limits::default(), test_support::lsp::environment());
+    let mut s = JsonSession::new(Limits::default(), test_support::lsp::environment());
 
     send(
         &mut s,
@@ -353,7 +353,7 @@ fn the_client_hears_of_a_limit_at_the_evaluation_that_hit_it() {
 
 #[test]
 fn a_client_that_did_not_ask_gets_no_limit_notice() {
-    let mut s = JsonSession::with_environment(Limits::default(), test_support::lsp::environment());
+    let mut s = JsonSession::new(Limits::default(), test_support::lsp::environment());
 
     send(
         &mut s,

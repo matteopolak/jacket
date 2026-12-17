@@ -1,4 +1,6 @@
 //! `ARCHITECTURE` names the CPU family exactly, where `CPU` shares `.CUSTOM` between targets.
+//!
+//! Ours: how jaic targets, hosts and links platforms, and its native runtime
 use std::sync::Arc;
 
 use jaic::sema::{Compiler, Options, ProgramSource, VirtualFs};

@@ -22,4 +22,5 @@ main :: () {
     assert(contains(text, "PLAIN_CAST :: cast(u64) U16_MAX"), "a cast alone stays unparenthesized");
 }
 
+// Ours: generator output for cast shift
 //= exit 0

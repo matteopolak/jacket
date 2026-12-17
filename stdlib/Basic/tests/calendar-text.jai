@@ -36,6 +36,7 @@ main :: () {
     print("ok\n");
 }
 
+// Cites: [@ahmedqarmout2/raylib-jai, examples/shaders/shaders_hot_reloading.jai:107], [@rluba/hyperserve, module.jai:1241]
 //= stdout
 //| ok
 //= stderr

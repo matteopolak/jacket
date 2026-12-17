@@ -31,18 +31,6 @@ impl Session {
             c.string.start <= within.end && c.string.end >= within.start
         };
 
-        if self.environment.is_none() {
-            let local = &analysis.print_like;
-
-            return analysis
-                .format_calls
-                .iter()
-                .filter(touches)
-                .filter(|c| local.contains(&c.callee))
-                .cloned()
-                .collect();
-        }
-
         let formats = self
             .checked(uri, |a, placement| {
                 let mut formats = std::collections::BTreeSet::new();

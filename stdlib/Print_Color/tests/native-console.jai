@@ -112,4 +112,5 @@ main :: () {
     print("ok\n");
 }
 
+// Ours: console platform glue
 //= exit 0

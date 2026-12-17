@@ -58,3 +58,4 @@ shutdown :: (p: *C.Metaprogram_Plugin) {
     require(p == *plugin && (state == 4 || state == 1));
     state = 5;
 }
+// Cites: [@jblow-stream-2025-07-14-compiler-game-programming, 1:42:22], [@jblow-stream-2025-07-14-compiler-game-programming, 0:58:40]

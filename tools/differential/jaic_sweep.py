@@ -31,7 +31,7 @@ from toolkit.repo import ROOT
 from toolkit.cli import add_jaic_argument
 from corpus import select_upstream_cases, upstream_manifest
 from fetch_upstreams import link_folder
-from repo_output import upstream_root
+from repo_output import mark_upstream_standalone, upstream_root
 from corpus import upstream_sandbox as usb
 import threading
 
@@ -530,6 +530,20 @@ def run_native(
         shutil.rmtree(exe.parent, ignore_errors=True)
 
 
+def copy_before_setup(c):
+    """Whether upstream case `c` needs its scratch copy before the sweep starts: its setup commands build into it. A case
+    with no setup gets its copy when it starts, so a full run holds one copy per running case, not one per case."""
+    return bool(c.get("setup"))
+
+
+def release_case(cid, box):
+    """Deletes what case `cid` wrote: its scratch copy of the project and the sandbox folder `box` of its commands."""
+    root = WORKDIRS.pop(cid, None)
+    for folder in (root, box[1] if box else None):
+        if folder is not None:
+            shutil.rmtree(folder, ignore_errors=True)
+
+
 def run_setup(c, jaic):
     """Runs upstream case `c`'s setup commands in its entry point's folder. A missing folder skips
     them: the case then fails as a missing entry point."""
@@ -693,6 +707,7 @@ def main():
 
     global SANDBOX
     if "upstream" in a.sets:
+        mark_upstream_standalone(UPSTREAM)
         try:
             confined = usb.policy(a.no_sandbox)
         except usb.Unsandboxed as error:
@@ -720,9 +735,10 @@ def main():
     if "upstream" in a.sets:
         for c in upstream_manifest.cases(UPSTREAM_CASES):
             if a.filter in c["id"] and wanted(c["id"]) and not (select_upstream_cases.pending(c) and not SANDBOX):
-                if "copy" in c or (SANDBOX and needs_workdir(c, a.native)):
-                    WORKDIRS[c["id"]] = make_workdir(c, a.native)
-                run_setup(c, a.jaic)
+                if copy_before_setup(c):
+                    if "copy" in c or (SANDBOX and needs_workdir(c, a.native)):
+                        WORKDIRS[c["id"]] = make_workdir(c, a.native)
+                    run_setup(c, a.jaic)
     todo = take_shard(
         [
             c
@@ -735,12 +751,27 @@ def main():
     if not todo:
         ap.error("test selection is empty")
 
+    manifest_cases = {c["id"]: c for c in upstream_manifest.cases(UPSTREAM_CASES)} if "upstream" in a.sets else {}
+
     def run(case):
-        _case.box = case_box(case[0])
-        _case.cid = case[0]
+        cid = case[0]
+        c = manifest_cases.get(cid)
+
+        if (
+            c is not None
+            and cid not in WORKDIRS
+            and not (cid in DISABLED_REASONS and not a.include_disabled)
+            and not (select_upstream_cases.pending(c) and not SANDBOX)
+            and ("copy" in c or (SANDBOX and needs_workdir(c, a.native)))
+        ):
+            WORKDIRS[cid] = make_workdir(c, a.native)
+
+        _case.box = case_box(cid)
+        _case.cid = cid
         try:
             return run_case(case)
         finally:
+            release_case(cid, _case.box)
             _case.box = None
             _case.cid = None
 

@@ -23,4 +23,5 @@ main :: () {
     assert(!contains(text, "__"), "no `__` name is written");
 }
 
+// Ours: generator output for underscore typedef
 //= exit 0

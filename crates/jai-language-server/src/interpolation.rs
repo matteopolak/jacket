@@ -184,10 +184,6 @@ impl Session {
 
     /// The interpolated literals of the document, from the last check of its text.
     pub(crate) fn interpolation_sites(&self, uri: &DocumentUri) -> Vec<Site> {
-        if self.environment.is_none() {
-            return Vec::new();
-        }
-
         let (Some(analysis), Ok(doc)) = (self.analysis_for(uri), self.document(uri)) else {
             return Vec::new();
         };

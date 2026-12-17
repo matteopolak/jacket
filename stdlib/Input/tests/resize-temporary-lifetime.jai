@@ -29,4 +29,5 @@ main :: () {
 #scope_file
 #load "support/macos-fixtures.jai";
 
+// Ours: Input's own lifetime of resize records
 //= exit 0

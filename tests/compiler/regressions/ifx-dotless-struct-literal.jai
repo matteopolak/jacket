@@ -74,3 +74,4 @@ main :: () {
 
     assert(w.inner.a == 6 && w.inner.b == 5);
 }
+// Cites: [@corpus-commits-2026-12-04-3-remove-extra-dot-syntax-dbechrd-jai], [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 2:11:25], [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 2:13:37]

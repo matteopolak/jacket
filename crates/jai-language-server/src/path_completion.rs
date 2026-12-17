@@ -45,9 +45,7 @@ impl Session {
         let mut entries = BTreeSet::new();
 
         for root in &roots {
-            if let Some(environment) = &self.environment {
-                entries.extend(environment.fs.list_dir(root));
-            }
+            entries.extend(self.environment.fs.list_dir(root));
 
             for open in self.documents.keys() {
                 let Ok(rest) = Path::new(open.path()).strip_prefix(root) else {

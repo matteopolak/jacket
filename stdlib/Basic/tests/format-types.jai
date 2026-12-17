@@ -19,6 +19,7 @@ main :: () {
     print("ok\n");
 }
 
+// Cites: [@gufnz/jaimodules-jai_parser, examples/code_field_inventory.jai:22]
 //= stdout
 //| ok
 //= stderr

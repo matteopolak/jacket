@@ -24,3 +24,4 @@ main :: () {
     assert(sin(0.0) == 0);
     print("ok\n");
 }
+// Ours: the order in which jaic loads modules and evaluates a static #if against module parameters

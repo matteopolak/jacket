@@ -57,4 +57,5 @@ main :: () {
     print("ok\n");
 }
 
+// Ours: Windows GDI platform glue
 //= exit 0
