@@ -443,6 +443,7 @@ impl Out {
             w.str(&f.path);
             w.list(&f.statements, |w, s: &StatementRecord| {
                 w.span(&s.range);
+                w.u32(u32::from(s.nested));
 
                 match s.kind {
                     StatementKind::Declaration => w.u8(0),
@@ -828,6 +829,7 @@ impl In<'_> {
                     path: r.str()?,
                     statements: r.list(|r| {
                         let range = r.span()?;
+                        let nested = u16::try_from(r.u32()?).ok()?;
                         let kind = match r.u8()? {
                             0 => StatementKind::Declaration,
                             1 => StatementKind::Directive,
@@ -874,6 +876,7 @@ impl In<'_> {
                         Some(StatementRecord {
                             range,
                             kind,
+                            nested,
                             stub,
                         })
                     })?,
@@ -933,6 +936,7 @@ mod tests {
                     .map(|(kind, stub)| StatementRecord {
                         range,
                         kind,
+                        nested: 1,
                         stub,
                     })
                     .collect(),

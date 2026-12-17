@@ -62,8 +62,167 @@ __CPU_SETSIZE :: 1024;
 
 #if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
     __NCPUBITS :: 32;
+    __SIZEOF_SEM_T :: 16;
+    __sysconf :: (__name: s32) -> s32 #c_call #foreign libc;
+    __cpu_mask :: u32;
+
+    cpu_set_t :: struct {
+        __bits: [32] __cpu_mask #align 4;
+    }
+
+    __sched_cpucount :: (__setsize: u32, __setp: *cpu_set_t) -> s32 #c_call #foreign libpthread;
+    __sched_cpualloc :: (__count: u32) -> *cpu_set_t #c_call #foreign libpthread;
+    sched_rr_get_interval :: (__pid: s32, __t: *timespec) -> s32 #c_call #foreign libc "__sched_rr_get_interval64";
+    sched_setaffinity :: (__pid: s32, __cpusetsize: u32, __cpuset: *cpu_set_t) -> s32 #c_call #foreign libc;
+    sched_getaffinity :: (__pid: s32, __cpusetsize: u32, __cpuset: *cpu_set_t) -> s32 #c_call #foreign libc;
+
+    // Cleanup buffers
+    _pthread_cleanup_buffer :: struct {
+        __routine: (unknown0: *void) -> void #c_call #align 4; // Function to call.
+        __arg: *void; // Its argument.
+        __canceltype: s32; // Saved cancellation type.
+        __prev: *_pthread_cleanup_buffer; // Chaining of cleanup functions.
+    }
+
+    pthread_timedjoin_np :: (__th: pthread_t, __thread_return: **void, __abstime: *timespec) -> s32 #c_call #foreign libpthread "__pthread_timedjoin_np64";
+    pthread_clockjoin_np :: (__th: pthread_t, __thread_return: **void, __clockid: clockid_t, __abstime: *timespec) -> s32 #c_call #foreign libpthread "__pthread_clockjoin_np64";
+    // Get the size of the guard area created for stack overflow protection.
+    pthread_attr_getguardsize :: (__attr: *pthread_attr_t, __guardsize: *u32) -> s32 #c_call #foreign libpthread;
+    // Set the size of the guard area created for stack overflow protection.
+    pthread_attr_setguardsize :: (__attr: *pthread_attr_t, __guardsize: u32) -> s32 #c_call #foreign libpthread;
+    // Return the currently used minimal stack size.
+    pthread_attr_getstacksize :: (__attr: *pthread_attr_t, __stacksize: *u32) -> s32 #c_call #foreign libpthread;
+    // Add information about the minimum stack size needed for the thread to be started. This size must
+    // never be less than `PTHREAD_STACK_MIN` and must also not exceed the system limits.
+    pthread_attr_setstacksize :: (__attr: *pthread_attr_t, __stacksize: u32) -> s32 #c_call #foreign libpthread;
+    // Return the previously set address for the stack.
+    pthread_attr_getstack :: (__attr: *pthread_attr_t, __stackaddr: **void, __stacksize: *u32) -> s32 #c_call #foreign libpthread;
+    // The following two interfaces are intended to replace the last two. They require setting the
+    // address as well as the size since only setting the address will make the implementation on some
+    // architectures impossible.
+    pthread_attr_setstack :: (__attr: *pthread_attr_t, __stackaddr: *void, __stacksize: u32) -> s32 #c_call #foreign libpthread;
+    // Thread created with attribute ATTR will be limited to run only on the processors represented in
+    // CPUSET.
+    pthread_attr_setaffinity_np :: (__attr: *pthread_attr_t, __cpusetsize: u32, __cpuset: *cpu_set_t) -> s32 #c_call #foreign libpthread;
+    // Get bit set in CPUSET representing the processors threads created with ATTR can run on.
+    pthread_attr_getaffinity_np :: (__attr: *pthread_attr_t, __cpusetsize: u32, __cpuset: *cpu_set_t) -> s32 #c_call #foreign libpthread;
+    // Get thread name visible in the kernel and its interfaces.
+    pthread_getname_np :: (__target_thread: pthread_t, __buf: *u8, __buflen: u32) -> s32 #c_call #foreign libpthread;
+    // Limit specified thread TH to run only on the processors represented in CPUSET.
+    pthread_setaffinity_np :: (__th: pthread_t, __cpusetsize: u32, __cpuset: *cpu_set_t) -> s32 #c_call #foreign libpthread;
+    // Get bit set in CPUSET representing the processors TH can run on.
+    pthread_getaffinity_np :: (__th: pthread_t, __cpusetsize: u32, __cpuset: *cpu_set_t) -> s32 #c_call #foreign libpthread;
+
+    // Structure to hold the cleanup handler information.
+    __pthread_cleanup_frame :: struct {
+        __cancel_routine: (unknown0: *void) -> void #c_call #align 4;
+        __cancel_arg: *void;
+        __do_it: s32;
+        __cancel_type: s32;
+    }
+
+    pthread_mutex_timedlock :: (__mutex: *pthread_mutex_t, __abstime: *timespec) -> s32 #c_call #foreign libpthread "__pthread_mutex_timedlock64";
+    pthread_mutex_clocklock :: (__mutex: *pthread_mutex_t, __clockid: clockid_t, __abstime: *timespec) -> s32 #c_call #foreign libpthread "__pthread_mutex_clocklock64";
+    pthread_rwlock_timedrdlock :: (__rwlock: *pthread_rwlock_t, __abstime: *timespec) -> s32 #c_call #foreign libpthread "__pthread_rwlock_timedrdlock64";
+    pthread_rwlock_clockrdlock :: (__rwlock: *pthread_rwlock_t, __clockid: clockid_t, __abstime: *timespec) -> s32 #c_call #foreign libpthread "__pthread_rwlock_clockrdlock64";
+    pthread_rwlock_timedwrlock :: (__rwlock: *pthread_rwlock_t, __abstime: *timespec) -> s32 #c_call #foreign libpthread "__pthread_rwlock_timedwrlock64";
+    pthread_rwlock_clockwrlock :: (__rwlock: *pthread_rwlock_t, __clockid: clockid_t, __abstime: *timespec) -> s32 #c_call #foreign libpthread "__pthread_rwlock_clockwrlock64";
+    pthread_cond_timedwait :: (__cond: *pthread_cond_t, __mutex: *pthread_mutex_t, __abstime: *timespec) -> s32 #c_call #foreign libpthread "__pthread_cond_timedwait64";
+    pthread_cond_clockwait :: (__cond: *pthread_cond_t, __mutex: *pthread_mutex_t, __clock_id: s32, __abstime: *timespec) -> s32 #c_call #foreign libpthread "__pthread_cond_clockwait64";
+
+    sem_t :: union {
+        __size: [16] u8 #align 4;
+        __align: s32;
+    }
+
+    sem_timedwait :: (__sem: *sem_t, __abstime: *timespec) -> s32 #c_call #foreign libc "__sem_timedwait64";
+    sem_clockwait :: (__sem: *sem_t, clock: clockid_t, __abstime: *timespec) -> s32 #c_call #foreign libc "__sem_clockwait64";
 } else {
     __NCPUBITS :: 64;
+    __SIZEOF_SEM_T :: 32;
+    __sysconf :: (__name: s32) -> s64 #c_call #foreign libc;
+    __cpu_mask :: u64;
+
+    cpu_set_t :: struct {
+        __bits: [16] __cpu_mask #align 8;
+    }
+
+    __sched_cpucount :: (__setsize: u64, __setp: *cpu_set_t) -> s32 #c_call #foreign libpthread;
+    __sched_cpualloc :: (__count: u64) -> *cpu_set_t #c_call #foreign libpthread;
+    sched_rr_get_interval :: (__pid: s32, __t: *timespec) -> s32 #c_call #foreign libc;
+    sched_setaffinity :: (__pid: s32, __cpusetsize: u64, __cpuset: *cpu_set_t) -> s32 #c_call #foreign libc;
+    sched_getaffinity :: (__pid: s32, __cpusetsize: u64, __cpuset: *cpu_set_t) -> s32 #c_call #foreign libc;
+
+    // Cleanup buffers
+    _pthread_cleanup_buffer :: struct {
+        __routine: (unknown0: *void) -> void #c_call #align 8; // Function to call.
+        __arg: *void; // Its argument.
+        __canceltype: s32; // Saved cancellation type.
+        __prev: *_pthread_cleanup_buffer; // Chaining of cleanup functions.
+    }
+
+    // Make calling thread wait for termination of the thread TH, but only until TIMEOUT. The exit
+    // status of the thread is stored in `THREAD_RETURN`, if `THREAD_RETURN` is not NULL.
+    //
+    // This function is a cancellation point and therefore not marked with `__THROW`.
+    pthread_timedjoin_np :: (__th: pthread_t, __thread_return: **void, __abstime: *timespec) -> s32 #c_call #foreign libpthread;
+    // Make calling thread wait for termination of the thread TH, but only until TIMEOUT measured
+    // against the clock specified by CLOCKID. The exit status of the thread is stored in
+    // *`THREAD_RETURN`, if `THREAD_RETURN` is not NULL.
+    //
+    // This function is a cancellation point and therefore not marked with `__THROW`.
+    pthread_clockjoin_np :: (__th: pthread_t, __thread_return: **void, __clockid: clockid_t, __abstime: *timespec) -> s32 #c_call #foreign libpthread;
+    // Get the size of the guard area created for stack overflow protection.
+    pthread_attr_getguardsize :: (__attr: *pthread_attr_t, __guardsize: *u64) -> s32 #c_call #foreign libpthread;
+    // Set the size of the guard area created for stack overflow protection.
+    pthread_attr_setguardsize :: (__attr: *pthread_attr_t, __guardsize: u64) -> s32 #c_call #foreign libpthread;
+    // Return the currently used minimal stack size.
+    pthread_attr_getstacksize :: (__attr: *pthread_attr_t, __stacksize: *u64) -> s32 #c_call #foreign libpthread;
+    // Add information about the minimum stack size needed for the thread to be started. This size must
+    // never be less than `PTHREAD_STACK_MIN` and must also not exceed the system limits.
+    pthread_attr_setstacksize :: (__attr: *pthread_attr_t, __stacksize: u64) -> s32 #c_call #foreign libpthread;
+    // Return the previously set address for the stack.
+    pthread_attr_getstack :: (__attr: *pthread_attr_t, __stackaddr: **void, __stacksize: *u64) -> s32 #c_call #foreign libpthread;
+    // The following two interfaces are intended to replace the last two. They require setting the
+    // address as well as the size since only setting the address will make the implementation on some
+    // architectures impossible.
+    pthread_attr_setstack :: (__attr: *pthread_attr_t, __stackaddr: *void, __stacksize: u64) -> s32 #c_call #foreign libpthread;
+    // Thread created with attribute ATTR will be limited to run only on the processors represented in
+    // CPUSET.
+    pthread_attr_setaffinity_np :: (__attr: *pthread_attr_t, __cpusetsize: u64, __cpuset: *cpu_set_t) -> s32 #c_call #foreign libpthread;
+    // Get bit set in CPUSET representing the processors threads created with ATTR can run on.
+    pthread_attr_getaffinity_np :: (__attr: *pthread_attr_t, __cpusetsize: u64, __cpuset: *cpu_set_t) -> s32 #c_call #foreign libpthread;
+    // Get thread name visible in the kernel and its interfaces.
+    pthread_getname_np :: (__target_thread: pthread_t, __buf: *u8, __buflen: u64) -> s32 #c_call #foreign libpthread;
+    // Limit specified thread TH to run only on the processors represented in CPUSET.
+    pthread_setaffinity_np :: (__th: pthread_t, __cpusetsize: u64, __cpuset: *cpu_set_t) -> s32 #c_call #foreign libpthread;
+    // Get bit set in CPUSET representing the processors TH can run on.
+    pthread_getaffinity_np :: (__th: pthread_t, __cpusetsize: u64, __cpuset: *cpu_set_t) -> s32 #c_call #foreign libpthread;
+
+    // Structure to hold the cleanup handler information.
+    __pthread_cleanup_frame :: struct {
+        __cancel_routine: (unknown0: *void) -> void #c_call #align 8;
+        __cancel_arg: *void;
+        __do_it: s32;
+        __cancel_type: s32;
+    }
+
+    pthread_mutex_timedlock :: (__mutex: *pthread_mutex_t, __abstime: *timespec) -> s32 #c_call #foreign libpthread;
+    pthread_mutex_clocklock :: (__mutex: *pthread_mutex_t, __clockid: clockid_t, __abstime: *timespec) -> s32 #c_call #foreign libpthread;
+    pthread_rwlock_timedrdlock :: (__rwlock: *pthread_rwlock_t, __abstime: *timespec) -> s32 #c_call #foreign libpthread;
+    pthread_rwlock_clockrdlock :: (__rwlock: *pthread_rwlock_t, __clockid: clockid_t, __abstime: *timespec) -> s32 #c_call #foreign libpthread;
+    pthread_rwlock_timedwrlock :: (__rwlock: *pthread_rwlock_t, __abstime: *timespec) -> s32 #c_call #foreign libpthread;
+    pthread_rwlock_clockwrlock :: (__rwlock: *pthread_rwlock_t, __clockid: clockid_t, __abstime: *timespec) -> s32 #c_call #foreign libpthread;
+    pthread_cond_timedwait :: (__cond: *pthread_cond_t, __mutex: *pthread_mutex_t, __abstime: *timespec) -> s32 #c_call #foreign libpthread;
+    pthread_cond_clockwait :: (__cond: *pthread_cond_t, __mutex: *pthread_mutex_t, __clock_id: s32, __abstime: *timespec) -> s32 #c_call #foreign libpthread;
+
+    sem_t :: union {
+        __size: [32] u8 #align 8;
+        __align: s64;
+    }
+
+    sem_timedwait :: (__sem: *sem_t, __abstime: *timespec) -> s32 #c_call #foreign libc;
+    sem_clockwait :: (__sem: *sem_t, clock: clockid_t, __abstime: *timespec) -> s32 #c_call #foreign libc;
 }
 
 // Access macros for `cpu_set`.
@@ -88,48 +247,13 @@ PTHREAD_ONCE_INIT :: 0x0;
 PTHREAD_BARRIER_SERIAL_THREAD :: -1;
 // Special return value from [pthread_attr_getsigmask_np] if the signal mask has not been set.
 PTHREAD_ATTR_NO_SIGMASK_NP :: -1;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    __SIZEOF_SEM_T :: 16;
-} else {
-    __SIZEOF_SEM_T :: 32;
-}
-
 // Value returned if `sem_open` failed.
 SEM_FAILED :: cast(*sem_t) 0x0;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    __sysconf :: (__name: s32) -> s32 #c_call #foreign libc;
-} else {
-    __sysconf :: (__name: s32) -> s64 #c_call #foreign libc;
-}
-
 clone :: (__fn: (__arg: *void) -> s32 #c_call, __child_stack: *void, __flags: s32, __arg: *void, varargs_0: ..Any) -> s32 #c_call #foreign libpthread;
 unshare :: (__flags: s32) -> s32 #c_call #foreign libc;
 sched_getcpu :: () -> s32 #c_call #foreign libc;
 getcpu :: (unknown0: *u32, unknown1: *u32) -> s32 #c_call #foreign libc;
 setns :: (__fd: s32, __nstype: s32) -> s32 #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    __cpu_mask :: u32;
-
-    cpu_set_t :: struct {
-        __bits: [32] __cpu_mask #align 4;
-    }
-
-    __sched_cpucount :: (__setsize: u32, __setp: *cpu_set_t) -> s32 #c_call #foreign libpthread;
-    __sched_cpualloc :: (__count: u32) -> *cpu_set_t #c_call #foreign libpthread;
-} else {
-    __cpu_mask :: u64;
-
-    cpu_set_t :: struct {
-        __bits: [16] __cpu_mask #align 8;
-    }
-
-    __sched_cpucount :: (__setsize: u64, __setp: *cpu_set_t) -> s32 #c_call #foreign libpthread;
-    __sched_cpualloc :: (__count: u64) -> *cpu_set_t #c_call #foreign libpthread;
-}
-
 __sched_cpufree :: (__set: *cpu_set_t) -> void #c_call #foreign libpthread;
 sched_setparam :: (__pid: s32, __param: *sched_param) -> s32 #c_call #foreign libc;
 sched_getparam :: (__pid: s32, __param: *sched_param) -> s32 #c_call #foreign libc;
@@ -138,16 +262,6 @@ sched_getscheduler :: (__pid: s32) -> s32 #c_call #foreign libc;
 sched_yield :: () -> s32 #c_call #foreign libc;
 sched_get_priority_max :: (__algorithm: s32) -> s32 #c_call #foreign libc;
 sched_get_priority_min :: (__algorithm: s32) -> s32 #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    sched_rr_get_interval :: (__pid: s32, __t: *timespec) -> s32 #c_call #foreign libc "__sched_rr_get_interval64";
-    sched_setaffinity :: (__pid: s32, __cpusetsize: u32, __cpuset: *cpu_set_t) -> s32 #c_call #foreign libc;
-    sched_getaffinity :: (__pid: s32, __cpusetsize: u32, __cpuset: *cpu_set_t) -> s32 #c_call #foreign libc;
-} else {
-    sched_rr_get_interval :: (__pid: s32, __t: *timespec) -> s32 #c_call #foreign libc;
-    sched_setaffinity :: (__pid: s32, __cpusetsize: u64, __cpuset: *cpu_set_t) -> s32 #c_call #foreign libc;
-    sched_getaffinity :: (__pid: s32, __cpusetsize: u64, __cpuset: *cpu_set_t) -> s32 #c_call #foreign libc;
-}
 
 // Detach state.
 PTHREAD_CREATE :: enum u32 {
@@ -237,24 +351,6 @@ PTHREAD_PROCESS :: enum u32 {
     PTHREAD_PROCESS_SHARED :: SHARED;
 }
 
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // Cleanup buffers
-    _pthread_cleanup_buffer :: struct {
-        __routine: (unknown0: *void) -> void #c_call #align 4; // Function to call.
-        __arg: *void; // Its argument.
-        __canceltype: s32; // Saved cancellation type.
-        __prev: *_pthread_cleanup_buffer; // Chaining of cleanup functions.
-    }
-} else {
-    // Cleanup buffers
-    _pthread_cleanup_buffer :: struct {
-        __routine: (unknown0: *void) -> void #c_call #align 8; // Function to call.
-        __arg: *void; // Its argument.
-        __canceltype: s32; // Saved cancellation type.
-        __prev: *_pthread_cleanup_buffer; // Chaining of cleanup functions.
-    }
-}
-
 // Cancellation
 PTHREAD_CANCEL :: enum u32 {
     ENABLE :: cast(u32) (0);
@@ -286,24 +382,6 @@ pthread_join :: (__th: pthread_t, __thread_return: **void) -> s32 #c_call #forei
 // Check whether thread TH has terminated. If yes return the status of the thread in
 // *`THREAD_RETURN`, if `THREAD_RETURN` is not NULL.
 pthread_tryjoin_np :: (__th: pthread_t, __thread_return: **void) -> s32 #c_call #foreign libpthread;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    pthread_timedjoin_np :: (__th: pthread_t, __thread_return: **void, __abstime: *timespec) -> s32 #c_call #foreign libpthread "__pthread_timedjoin_np64";
-    pthread_clockjoin_np :: (__th: pthread_t, __thread_return: **void, __clockid: clockid_t, __abstime: *timespec) -> s32 #c_call #foreign libpthread "__pthread_clockjoin_np64";
-} else {
-    // Make calling thread wait for termination of the thread TH, but only until TIMEOUT. The exit
-    // status of the thread is stored in `THREAD_RETURN`, if `THREAD_RETURN` is not NULL.
-    //
-    // This function is a cancellation point and therefore not marked with `__THROW`.
-    pthread_timedjoin_np :: (__th: pthread_t, __thread_return: **void, __abstime: *timespec) -> s32 #c_call #foreign libpthread;
-    // Make calling thread wait for termination of the thread TH, but only until TIMEOUT measured
-    // against the clock specified by CLOCKID. The exit status of the thread is stored in
-    // *`THREAD_RETURN`, if `THREAD_RETURN` is not NULL.
-    //
-    // This function is a cancellation point and therefore not marked with `__THROW`.
-    pthread_clockjoin_np :: (__th: pthread_t, __thread_return: **void, __clockid: clockid_t, __abstime: *timespec) -> s32 #c_call #foreign libpthread;
-}
-
 // Indicate that the thread TH is never to be joined with `PTHREAD_JOIN`. The resources of TH will
 // therefore be freed immediately when it terminates, instead of waiting for another thread to
 // perform `PTHREAD_JOIN` on it.
@@ -321,19 +399,6 @@ pthread_attr_destroy :: (__attr: *pthread_attr_t) -> s32 #c_call #foreign libpth
 pthread_attr_getdetachstate :: (__attr: *pthread_attr_t, __detachstate: *s32) -> s32 #c_call #foreign libpthread;
 // Set detach state attribute.
 pthread_attr_setdetachstate :: (__attr: *pthread_attr_t, __detachstate: s32) -> s32 #c_call #foreign libpthread;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // Get the size of the guard area created for stack overflow protection.
-    pthread_attr_getguardsize :: (__attr: *pthread_attr_t, __guardsize: *u32) -> s32 #c_call #foreign libpthread;
-    // Set the size of the guard area created for stack overflow protection.
-    pthread_attr_setguardsize :: (__attr: *pthread_attr_t, __guardsize: u32) -> s32 #c_call #foreign libpthread;
-} else {
-    // Get the size of the guard area created for stack overflow protection.
-    pthread_attr_getguardsize :: (__attr: *pthread_attr_t, __guardsize: *u64) -> s32 #c_call #foreign libpthread;
-    // Set the size of the guard area created for stack overflow protection.
-    pthread_attr_setguardsize :: (__attr: *pthread_attr_t, __guardsize: u64) -> s32 #c_call #foreign libpthread;
-}
-
 // Return in *PARAM the scheduling parameters of *ATTR.
 pthread_attr_getschedparam :: (__attr: *pthread_attr_t, __param: *sched_param) -> s32 #c_call #foreign libpthread;
 // Set scheduling parameters (priority, etc) in *ATTR according to PARAM.
@@ -356,43 +421,6 @@ pthread_attr_getstackaddr :: (__attr: *pthread_attr_t, __stackaddr: **void) -> s
 // grows up or down the value must either be higher or lower than all the address in the memory
 // block. The minimal size of the block must be `PTHREAD_STACK_MIN`.
 pthread_attr_setstackaddr :: (__attr: *pthread_attr_t, __stackaddr: *void) -> s32 #c_call #foreign libpthread;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // Return the currently used minimal stack size.
-    pthread_attr_getstacksize :: (__attr: *pthread_attr_t, __stacksize: *u32) -> s32 #c_call #foreign libpthread;
-    // Add information about the minimum stack size needed for the thread to be started. This size must
-    // never be less than `PTHREAD_STACK_MIN` and must also not exceed the system limits.
-    pthread_attr_setstacksize :: (__attr: *pthread_attr_t, __stacksize: u32) -> s32 #c_call #foreign libpthread;
-    // Return the previously set address for the stack.
-    pthread_attr_getstack :: (__attr: *pthread_attr_t, __stackaddr: **void, __stacksize: *u32) -> s32 #c_call #foreign libpthread;
-    // The following two interfaces are intended to replace the last two. They require setting the
-    // address as well as the size since only setting the address will make the implementation on some
-    // architectures impossible.
-    pthread_attr_setstack :: (__attr: *pthread_attr_t, __stackaddr: *void, __stacksize: u32) -> s32 #c_call #foreign libpthread;
-    // Thread created with attribute ATTR will be limited to run only on the processors represented in
-    // CPUSET.
-    pthread_attr_setaffinity_np :: (__attr: *pthread_attr_t, __cpusetsize: u32, __cpuset: *cpu_set_t) -> s32 #c_call #foreign libpthread;
-    // Get bit set in CPUSET representing the processors threads created with ATTR can run on.
-    pthread_attr_getaffinity_np :: (__attr: *pthread_attr_t, __cpusetsize: u32, __cpuset: *cpu_set_t) -> s32 #c_call #foreign libpthread;
-} else {
-    // Return the currently used minimal stack size.
-    pthread_attr_getstacksize :: (__attr: *pthread_attr_t, __stacksize: *u64) -> s32 #c_call #foreign libpthread;
-    // Add information about the minimum stack size needed for the thread to be started. This size must
-    // never be less than `PTHREAD_STACK_MIN` and must also not exceed the system limits.
-    pthread_attr_setstacksize :: (__attr: *pthread_attr_t, __stacksize: u64) -> s32 #c_call #foreign libpthread;
-    // Return the previously set address for the stack.
-    pthread_attr_getstack :: (__attr: *pthread_attr_t, __stackaddr: **void, __stacksize: *u64) -> s32 #c_call #foreign libpthread;
-    // The following two interfaces are intended to replace the last two. They require setting the
-    // address as well as the size since only setting the address will make the implementation on some
-    // architectures impossible.
-    pthread_attr_setstack :: (__attr: *pthread_attr_t, __stackaddr: *void, __stacksize: u64) -> s32 #c_call #foreign libpthread;
-    // Thread created with attribute ATTR will be limited to run only on the processors represented in
-    // CPUSET.
-    pthread_attr_setaffinity_np :: (__attr: *pthread_attr_t, __cpusetsize: u64, __cpuset: *cpu_set_t) -> s32 #c_call #foreign libpthread;
-    // Get bit set in CPUSET representing the processors threads created with ATTR can run on.
-    pthread_attr_getaffinity_np :: (__attr: *pthread_attr_t, __cpusetsize: u64, __cpuset: *cpu_set_t) -> s32 #c_call #foreign libpthread;
-}
-
 // Get the default attributes used by [pthread_create] in this process.
 pthread_getattr_default_np :: (__attr: *pthread_attr_t) -> s32 #c_call #foreign libpthread;
 // Store *SIGMASK as the signal mask for the new thread in *ATTR.
@@ -412,15 +440,6 @@ pthread_setschedparam :: (__target_thread: pthread_t, __policy: s32, __param: *s
 pthread_getschedparam :: (__target_thread: pthread_t, __policy: *s32, __param: *sched_param) -> s32 #c_call #foreign libpthread;
 // Set the scheduling priority for `TARGET_THREAD`.
 pthread_setschedprio :: (__target_thread: pthread_t, __prio: s32) -> s32 #c_call #foreign libpthread;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // Get thread name visible in the kernel and its interfaces.
-    pthread_getname_np :: (__target_thread: pthread_t, __buf: *u8, __buflen: u32) -> s32 #c_call #foreign libpthread;
-} else {
-    // Get thread name visible in the kernel and its interfaces.
-    pthread_getname_np :: (__target_thread: pthread_t, __buf: *u8, __buflen: u64) -> s32 #c_call #foreign libpthread;
-}
-
 // Set thread name visible in the kernel and its interfaces.
 pthread_setname_np :: (__target_thread: pthread_t, __name: *u8) -> s32 #c_call #foreign libpthread;
 // Determine level of concurrency.
@@ -428,19 +447,6 @@ pthread_getconcurrency :: () -> s32 #c_call #foreign libpthread;
 // Set new concurrency level to LEVEL.
 pthread_setconcurrency :: (__level: s32) -> s32 #c_call #foreign libpthread;
 pthread_yield :: () -> s32 #c_call #foreign libpthread;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // Limit specified thread TH to run only on the processors represented in CPUSET.
-    pthread_setaffinity_np :: (__th: pthread_t, __cpusetsize: u32, __cpuset: *cpu_set_t) -> s32 #c_call #foreign libpthread;
-    // Get bit set in CPUSET representing the processors TH can run on.
-    pthread_getaffinity_np :: (__th: pthread_t, __cpusetsize: u32, __cpuset: *cpu_set_t) -> s32 #c_call #foreign libpthread;
-} else {
-    // Limit specified thread TH to run only on the processors represented in CPUSET.
-    pthread_setaffinity_np :: (__th: pthread_t, __cpusetsize: u64, __cpuset: *cpu_set_t) -> s32 #c_call #foreign libpthread;
-    // Get bit set in CPUSET representing the processors TH can run on.
-    pthread_getaffinity_np :: (__th: pthread_t, __cpusetsize: u64, __cpuset: *cpu_set_t) -> s32 #c_call #foreign libpthread;
-}
-
 // Guarantee that the initialization function `INIT_ROUTINE` will be called only once, even if
 // `pthread_once` is executed several times with the same `ONCE_CONTROL` argument. `ONCE_CONTROL`
 // must point to a static or extern variable initialized to [PTHREAD_ONCE_INIT].
@@ -471,33 +477,6 @@ pthread_testcancel :: () -> void #c_call #foreign libpthread;
         __cancel_jmp_buf: [1] __cancel_jmp_buf_tag #align 4;
         __pad: [4] *void;
     }
-
-    // Structure to hold the cleanup handler information.
-    __pthread_cleanup_frame :: struct {
-        __cancel_routine: (unknown0: *void) -> void #c_call #align 4;
-        __cancel_arg: *void;
-        __do_it: s32;
-        __cancel_type: s32;
-    }
-} else #if ARCHITECTURE == .ARM {
-    // Cancellation handling with integration into exception handling.
-    __cancel_jmp_buf_tag :: struct {
-        __cancel_jmp_buf: __jmp_buf #align 8;
-        __mask_was_saved: s32;
-    }
-
-    __pthread_unwind_buf_t :: struct {
-        __cancel_jmp_buf: [1] __cancel_jmp_buf_tag #align 8;
-        __pad: [4] *void;
-    }
-
-    // Structure to hold the cleanup handler information.
-    __pthread_cleanup_frame :: struct {
-        __cancel_routine: (unknown0: *void) -> void #c_call #align 4;
-        __cancel_arg: *void;
-        __do_it: s32;
-        __cancel_type: s32;
-    }
 } else #if ARCHITECTURE == .POWERPC64 {
     // Cancellation handling with integration into exception handling.
     __cancel_jmp_buf_tag :: struct {
@@ -509,14 +488,6 @@ pthread_testcancel :: () -> void #c_call #foreign libpthread;
         __cancel_jmp_buf: [1] __cancel_jmp_buf_tag #align 16;
         __pad: [4] *void;
     }
-
-    // Structure to hold the cleanup handler information.
-    __pthread_cleanup_frame :: struct {
-        __cancel_routine: (unknown0: *void) -> void #c_call #align 8;
-        __cancel_arg: *void;
-        __do_it: s32;
-        __cancel_type: s32;
-    }
 } else {
     // Cancellation handling with integration into exception handling.
     __cancel_jmp_buf_tag :: struct {
@@ -527,14 +498,6 @@ pthread_testcancel :: () -> void #c_call #foreign libpthread;
     __pthread_unwind_buf_t :: struct {
         __cancel_jmp_buf: [1] __cancel_jmp_buf_tag #align 8;
         __pad: [4] *void;
-    }
-
-    // Structure to hold the cleanup handler information.
-    __pthread_cleanup_frame :: struct {
-        __cancel_routine: (unknown0: *void) -> void #c_call #align 8;
-        __cancel_arg: *void;
-        __do_it: s32;
-        __cancel_type: s32;
     }
 }
 
@@ -552,15 +515,6 @@ pthread_mutex_destroy :: (__mutex: *pthread_mutex_t) -> s32 #c_call #foreign lib
 pthread_mutex_trylock :: (__mutex: *pthread_mutex_t) -> s32 #c_call #foreign libpthread;
 // Lock a mutex.
 pthread_mutex_lock :: (__mutex: *pthread_mutex_t) -> s32 #c_call #foreign libpthread;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    pthread_mutex_timedlock :: (__mutex: *pthread_mutex_t, __abstime: *timespec) -> s32 #c_call #foreign libpthread "__pthread_mutex_timedlock64";
-    pthread_mutex_clocklock :: (__mutex: *pthread_mutex_t, __clockid: clockid_t, __abstime: *timespec) -> s32 #c_call #foreign libpthread "__pthread_mutex_clocklock64";
-} else {
-    pthread_mutex_timedlock :: (__mutex: *pthread_mutex_t, __abstime: *timespec) -> s32 #c_call #foreign libpthread;
-    pthread_mutex_clocklock :: (__mutex: *pthread_mutex_t, __clockid: clockid_t, __abstime: *timespec) -> s32 #c_call #foreign libpthread;
-}
-
 // Unlock a mutex.
 pthread_mutex_unlock :: (__mutex: *pthread_mutex_t) -> s32 #c_call #foreign libpthread;
 // Get the priority ceiling of MUTEX.
@@ -609,28 +563,10 @@ pthread_rwlock_destroy :: (__rwlock: *pthread_rwlock_t) -> s32 #c_call #foreign 
 pthread_rwlock_rdlock :: (__rwlock: *pthread_rwlock_t) -> s32 #c_call #foreign libpthread;
 // Try to acquire read lock for RWLOCK.
 pthread_rwlock_tryrdlock :: (__rwlock: *pthread_rwlock_t) -> s32 #c_call #foreign libpthread;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    pthread_rwlock_timedrdlock :: (__rwlock: *pthread_rwlock_t, __abstime: *timespec) -> s32 #c_call #foreign libpthread "__pthread_rwlock_timedrdlock64";
-    pthread_rwlock_clockrdlock :: (__rwlock: *pthread_rwlock_t, __clockid: clockid_t, __abstime: *timespec) -> s32 #c_call #foreign libpthread "__pthread_rwlock_clockrdlock64";
-} else {
-    pthread_rwlock_timedrdlock :: (__rwlock: *pthread_rwlock_t, __abstime: *timespec) -> s32 #c_call #foreign libpthread;
-    pthread_rwlock_clockrdlock :: (__rwlock: *pthread_rwlock_t, __clockid: clockid_t, __abstime: *timespec) -> s32 #c_call #foreign libpthread;
-}
-
 // Acquire write lock for RWLOCK.
 pthread_rwlock_wrlock :: (__rwlock: *pthread_rwlock_t) -> s32 #c_call #foreign libpthread;
 // Try to acquire write lock for RWLOCK.
 pthread_rwlock_trywrlock :: (__rwlock: *pthread_rwlock_t) -> s32 #c_call #foreign libpthread;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    pthread_rwlock_timedwrlock :: (__rwlock: *pthread_rwlock_t, __abstime: *timespec) -> s32 #c_call #foreign libpthread "__pthread_rwlock_timedwrlock64";
-    pthread_rwlock_clockwrlock :: (__rwlock: *pthread_rwlock_t, __clockid: clockid_t, __abstime: *timespec) -> s32 #c_call #foreign libpthread "__pthread_rwlock_clockwrlock64";
-} else {
-    pthread_rwlock_timedwrlock :: (__rwlock: *pthread_rwlock_t, __abstime: *timespec) -> s32 #c_call #foreign libpthread;
-    pthread_rwlock_clockwrlock :: (__rwlock: *pthread_rwlock_t, __clockid: clockid_t, __abstime: *timespec) -> s32 #c_call #foreign libpthread;
-}
-
 // Unlock RWLOCK.
 pthread_rwlock_unlock :: (__rwlock: *pthread_rwlock_t) -> s32 #c_call #foreign libpthread;
 // Initialize attribute object ATTR with default values.
@@ -659,15 +595,6 @@ pthread_cond_broadcast :: (__cond: *pthread_cond_t) -> s32 #c_call #foreign libp
 //
 // This function is a cancellation point and therefore not marked with `__THROW`.
 pthread_cond_wait :: (__cond: *pthread_cond_t, __mutex: *pthread_mutex_t) -> s32 #c_call #foreign libpthread;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    pthread_cond_timedwait :: (__cond: *pthread_cond_t, __mutex: *pthread_mutex_t, __abstime: *timespec) -> s32 #c_call #foreign libpthread "__pthread_cond_timedwait64";
-    pthread_cond_clockwait :: (__cond: *pthread_cond_t, __mutex: *pthread_mutex_t, __clock_id: s32, __abstime: *timespec) -> s32 #c_call #foreign libpthread "__pthread_cond_clockwait64";
-} else {
-    pthread_cond_timedwait :: (__cond: *pthread_cond_t, __mutex: *pthread_mutex_t, __abstime: *timespec) -> s32 #c_call #foreign libpthread;
-    pthread_cond_clockwait :: (__cond: *pthread_cond_t, __mutex: *pthread_mutex_t, __clock_id: s32, __abstime: *timespec) -> s32 #c_call #foreign libpthread;
-}
-
 // Initialize condition variable attribute ATTR.
 pthread_condattr_init :: (__attr: *pthread_condattr_t) -> s32 #c_call #foreign libpthread;
 // Destroy condition variable attribute ATTR.
@@ -727,18 +654,6 @@ pthread_getcpuclockid :: (__thread_id: pthread_t, __clock_id: *s32) -> s32 #c_ca
 // handlers are called in FIFO (first added, first called).
 pthread_atfork :: (__prepare: () -> void #c_call, __parent: () -> void #c_call, __child: () -> void #c_call) -> s32 #c_call #foreign libpthread;
 
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    sem_t :: union {
-        __size: [16] u8 #align 4;
-        __align: s32;
-    }
-} else {
-    sem_t :: union {
-        __size: [32] u8 #align 8;
-        __align: s64;
-    }
-}
-
 // Initialize semaphore object SEM to VALUE. If PSHARED then share it with other processes.
 sem_init :: (__sem: *sem_t, __pshared: s32, __value: u32) -> s32 #c_call #foreign libc;
 // Free resources associated with semaphore object SEM.
@@ -753,15 +668,6 @@ sem_unlink :: (__name: *u8) -> s32 #c_call #foreign libc;
 //
 // This function is a cancellation point and therefore not marked with `__THROW`.
 sem_wait :: (__sem: *sem_t) -> s32 #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    sem_timedwait :: (__sem: *sem_t, __abstime: *timespec) -> s32 #c_call #foreign libc "__sem_timedwait64";
-    sem_clockwait :: (__sem: *sem_t, clock: clockid_t, __abstime: *timespec) -> s32 #c_call #foreign libc "__sem_clockwait64";
-} else {
-    sem_timedwait :: (__sem: *sem_t, __abstime: *timespec) -> s32 #c_call #foreign libc;
-    sem_clockwait :: (__sem: *sem_t, clock: clockid_t, __abstime: *timespec) -> s32 #c_call #foreign libc;
-}
-
 // Test whether SEM is posted.
 sem_trywait :: (__sem: *sem_t) -> s32 #c_call #foreign libc;
 // Post SEM.
@@ -770,133 +676,33 @@ sem_post :: (__sem: *sem_t) -> s32 #c_call #foreign libc;
 sem_getvalue :: (__sem: *sem_t, __sval: *s32) -> s32 #c_call #foreign libc;
 
 #scope_file
-#if CPU == .ARM64 {
-    #import "Basic";
-}
+#import "Basic";
 
 #assert(size_of(cpu_set_t) == 128);
 
 #if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
     #assert(align_of(cpu_set_t) == 4);
-} else {
-    #assert(align_of(cpu_set_t) == 8);
-}
-
-#assert(offset_of(cpu_set_t, "__bits") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
     #assert(size_of(_pthread_cleanup_buffer) == 16);
     #assert(align_of(_pthread_cleanup_buffer) == 4);
-} else {
-    #assert(size_of(_pthread_cleanup_buffer) == 32);
-    #assert(align_of(_pthread_cleanup_buffer) == 8);
-}
-
-#assert(offset_of(_pthread_cleanup_buffer, "__routine") == 0);
-
-#if CPU == .X64 {
-    #assert(offset_of(_pthread_cleanup_buffer, "__arg") == 8);
-    #assert(offset_of(_pthread_cleanup_buffer, "__canceltype") == 16);
-    #assert(offset_of(_pthread_cleanup_buffer, "__prev") == 24);
-    #assert(size_of(__cancel_jmp_buf_tag) == 72);
-    #assert(align_of(__cancel_jmp_buf_tag) == 8);
-} else #if CPU == .ARM64 {
-    #assert(offset_of(_pthread_cleanup_buffer, "__arg") == 8);
-    #assert(offset_of(_pthread_cleanup_buffer, "__canceltype") == 16);
-    #assert(offset_of(_pthread_cleanup_buffer, "__prev") == 24);
-    #assert(size_of(__cancel_jmp_buf_tag) == 184);
-    #assert(align_of(__cancel_jmp_buf_tag) == 8);
-} else #if ARCHITECTURE == .X86 {
     #assert(offset_of(_pthread_cleanup_buffer, "__arg") == 4);
     #assert(offset_of(_pthread_cleanup_buffer, "__canceltype") == 8);
     #assert(offset_of(_pthread_cleanup_buffer, "__prev") == 12);
-    #assert(size_of(__cancel_jmp_buf_tag) == 28);
-    #assert(align_of(__cancel_jmp_buf_tag) == 4);
-} else #if ARCHITECTURE == .ARM {
-    #assert(offset_of(_pthread_cleanup_buffer, "__arg") == 4);
-    #assert(offset_of(_pthread_cleanup_buffer, "__canceltype") == 8);
-    #assert(offset_of(_pthread_cleanup_buffer, "__prev") == 12);
-    #assert(size_of(__cancel_jmp_buf_tag) == 264);
-    #assert(align_of(__cancel_jmp_buf_tag) == 8);
-} else #if ARCHITECTURE == .POWERPC64 {
-    #assert(offset_of(_pthread_cleanup_buffer, "__arg") == 8);
-    #assert(offset_of(_pthread_cleanup_buffer, "__canceltype") == 16);
-    #assert(offset_of(_pthread_cleanup_buffer, "__prev") == 24);
-    #assert(size_of(__cancel_jmp_buf_tag) == 528);
-    #assert(align_of(__cancel_jmp_buf_tag) == 16);
-} else {
-    #assert(offset_of(_pthread_cleanup_buffer, "__arg") == 8);
-    #assert(offset_of(_pthread_cleanup_buffer, "__canceltype") == 16);
-    #assert(offset_of(_pthread_cleanup_buffer, "__prev") == 24);
-    #assert(size_of(__cancel_jmp_buf_tag) == 152);
-    #assert(align_of(__cancel_jmp_buf_tag) == 8);
-}
-
-#assert(offset_of(__cancel_jmp_buf_tag, "__cancel_jmp_buf") == 0);
-
-#if CPU == .X64 {
-    #assert(offset_of(__cancel_jmp_buf_tag, "__mask_was_saved") == 64);
-    #assert(size_of(__pthread_unwind_buf_t) == 104);
-    #assert(align_of(__pthread_unwind_buf_t) == 8);
-} else #if CPU == .ARM64 {
-    #assert(offset_of(__cancel_jmp_buf_tag, "__mask_was_saved") == 176);
-    #assert(size_of(__pthread_unwind_buf_t) == 216);
-    #assert(align_of(__pthread_unwind_buf_t) == 8);
-} else #if ARCHITECTURE == .X86 {
-    #assert(offset_of(__cancel_jmp_buf_tag, "__mask_was_saved") == 24);
-    #assert(size_of(__pthread_unwind_buf_t) == 44);
-    #assert(align_of(__pthread_unwind_buf_t) == 4);
-} else #if ARCHITECTURE == .ARM {
-    #assert(offset_of(__cancel_jmp_buf_tag, "__mask_was_saved") == 256);
-    #assert(size_of(__pthread_unwind_buf_t) == 280);
-    #assert(align_of(__pthread_unwind_buf_t) == 8);
-} else #if ARCHITECTURE == .POWERPC64 {
-    #assert(offset_of(__cancel_jmp_buf_tag, "__mask_was_saved") == 512);
-    #assert(size_of(__pthread_unwind_buf_t) == 560);
-    #assert(align_of(__pthread_unwind_buf_t) == 16);
-} else {
-    #assert(offset_of(__cancel_jmp_buf_tag, "__mask_was_saved") == 144);
-    #assert(size_of(__pthread_unwind_buf_t) == 184);
-    #assert(align_of(__pthread_unwind_buf_t) == 8);
-}
-
-#assert(offset_of(__pthread_unwind_buf_t, "__cancel_jmp_buf") == 0);
-
-#if CPU == .X64 {
-    #assert(offset_of(__pthread_unwind_buf_t, "__pad") == 72);
-    #assert(size_of(__pthread_cleanup_frame) == 24);
-    #assert(align_of(__pthread_cleanup_frame) == 8);
-} else #if CPU == .ARM64 {
-    #assert(offset_of(__pthread_unwind_buf_t, "__pad") == 184);
-    #assert(size_of(__pthread_cleanup_frame) == 24);
-    #assert(align_of(__pthread_cleanup_frame) == 8);
-} else #if ARCHITECTURE == .X86 {
-    #assert(offset_of(__pthread_unwind_buf_t, "__pad") == 28);
     #assert(size_of(__pthread_cleanup_frame) == 16);
     #assert(align_of(__pthread_cleanup_frame) == 4);
-} else #if ARCHITECTURE == .ARM {
-    #assert(offset_of(__pthread_unwind_buf_t, "__pad") == 264);
-    #assert(size_of(__pthread_cleanup_frame) == 16);
-    #assert(align_of(__pthread_cleanup_frame) == 4);
-} else #if ARCHITECTURE == .POWERPC64 {
-    #assert(offset_of(__pthread_unwind_buf_t, "__pad") == 528);
-    #assert(size_of(__pthread_cleanup_frame) == 24);
-    #assert(align_of(__pthread_cleanup_frame) == 8);
-} else {
-    #assert(offset_of(__pthread_unwind_buf_t, "__pad") == 152);
-    #assert(size_of(__pthread_cleanup_frame) == 24);
-    #assert(align_of(__pthread_cleanup_frame) == 8);
-}
-
-#assert(offset_of(__pthread_cleanup_frame, "__cancel_routine") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
     #assert(offset_of(__pthread_cleanup_frame, "__cancel_arg") == 4);
     #assert(offset_of(__pthread_cleanup_frame, "__do_it") == 8);
     #assert(offset_of(__pthread_cleanup_frame, "__cancel_type") == 12);
     #assert(size_of(sem_t) == 16);
     #assert(align_of(sem_t) == 4);
 } else {
+    #assert(align_of(cpu_set_t) == 8);
+    #assert(size_of(_pthread_cleanup_buffer) == 32);
+    #assert(align_of(_pthread_cleanup_buffer) == 8);
+    #assert(offset_of(_pthread_cleanup_buffer, "__arg") == 8);
+    #assert(offset_of(_pthread_cleanup_buffer, "__canceltype") == 16);
+    #assert(offset_of(_pthread_cleanup_buffer, "__prev") == 24);
+    #assert(size_of(__pthread_cleanup_frame) == 24);
+    #assert(align_of(__pthread_cleanup_frame) == 8);
     #assert(offset_of(__pthread_cleanup_frame, "__cancel_arg") == 8);
     #assert(offset_of(__pthread_cleanup_frame, "__do_it") == 16);
     #assert(offset_of(__pthread_cleanup_frame, "__cancel_type") == 20);
@@ -904,5 +710,54 @@ sem_getvalue :: (__sem: *sem_t, __sval: *s32) -> s32 #c_call #foreign libc;
     #assert(align_of(sem_t) == 8);
 }
 
+#assert(offset_of(cpu_set_t, "__bits") == 0);
+#assert(offset_of(_pthread_cleanup_buffer, "__routine") == 0);
+
+#if CPU == .X64 {
+    #assert(size_of(__cancel_jmp_buf_tag) == 72);
+    #assert(offset_of(__cancel_jmp_buf_tag, "__mask_was_saved") == 64);
+    #assert(size_of(__pthread_unwind_buf_t) == 104);
+    #assert(offset_of(__pthread_unwind_buf_t, "__pad") == 72);
+} else #if CPU == .ARM64 {
+    #assert(size_of(__cancel_jmp_buf_tag) == 184);
+    #assert(offset_of(__cancel_jmp_buf_tag, "__mask_was_saved") == 176);
+    #assert(size_of(__pthread_unwind_buf_t) == 216);
+    #assert(offset_of(__pthread_unwind_buf_t, "__pad") == 184);
+} else #if ARCHITECTURE == .X86 {
+    #assert(size_of(__cancel_jmp_buf_tag) == 28);
+    #assert(offset_of(__cancel_jmp_buf_tag, "__mask_was_saved") == 24);
+    #assert(size_of(__pthread_unwind_buf_t) == 44);
+    #assert(offset_of(__pthread_unwind_buf_t, "__pad") == 28);
+} else #if ARCHITECTURE == .ARM {
+    #assert(size_of(__cancel_jmp_buf_tag) == 264);
+    #assert(offset_of(__cancel_jmp_buf_tag, "__mask_was_saved") == 256);
+    #assert(size_of(__pthread_unwind_buf_t) == 280);
+    #assert(offset_of(__pthread_unwind_buf_t, "__pad") == 264);
+} else #if ARCHITECTURE == .POWERPC64 {
+    #assert(size_of(__cancel_jmp_buf_tag) == 528);
+    #assert(offset_of(__cancel_jmp_buf_tag, "__mask_was_saved") == 512);
+    #assert(size_of(__pthread_unwind_buf_t) == 560);
+    #assert(offset_of(__pthread_unwind_buf_t, "__pad") == 528);
+} else {
+    #assert(size_of(__cancel_jmp_buf_tag) == 152);
+    #assert(offset_of(__cancel_jmp_buf_tag, "__mask_was_saved") == 144);
+    #assert(size_of(__pthread_unwind_buf_t) == 184);
+    #assert(offset_of(__pthread_unwind_buf_t, "__pad") == 152);
+}
+
+#if ARCHITECTURE == .X86 {
+    #assert(align_of(__cancel_jmp_buf_tag) == 4);
+    #assert(align_of(__pthread_unwind_buf_t) == 4);
+} else #if ARCHITECTURE == .POWERPC64 {
+    #assert(align_of(__cancel_jmp_buf_tag) == 16);
+    #assert(align_of(__pthread_unwind_buf_t) == 16);
+} else {
+    #assert(align_of(__cancel_jmp_buf_tag) == 8);
+    #assert(align_of(__pthread_unwind_buf_t) == 8);
+}
+
+#assert(offset_of(__cancel_jmp_buf_tag, "__cancel_jmp_buf") == 0);
+#assert(offset_of(__pthread_unwind_buf_t, "__cancel_jmp_buf") == 0);
+#assert(offset_of(__pthread_cleanup_frame, "__cancel_routine") == 0);
 #assert(offset_of(sem_t, "__size") == 0);
 #assert(offset_of(sem_t, "__align") == 0);

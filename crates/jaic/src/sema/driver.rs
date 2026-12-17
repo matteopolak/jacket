@@ -660,7 +660,7 @@ impl Compiler {
 
         let scope = self.scope(e.scope);
 
-        if scope.abandoned
+        if self.ns.abandoned_scopes.contains(&e.scope)
             || !self.checks_unreferenced_in(scope.module)
             || self.inside_instance(e.scope)
         {

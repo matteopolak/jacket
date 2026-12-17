@@ -219,7 +219,9 @@ impl Compiler {
         }
     }
 
-    pub(crate) fn ide_note_expr(&mut self, expr: &ast::Expr, op: &Operand) {
+    /// Note what checking `expr` made of `op`. `target_made` says the check read something the
+    /// compile target decides, so the value is not the same on every target.
+    pub(crate) fn ide_note_expr(&mut self, expr: &ast::Expr, op: &Operand, target_made: bool) {
         if self.ed.facts().is_some_and(|i| i.lint) && self.ide_wants(expr.span.file) {
             let ty = op.ty();
             let constant = matches!(op, Operand::Const { .. });
@@ -230,7 +232,7 @@ impl Compiler {
         }
 
         if self.ed.is_live() {
-            self.ide_note_ainfo(expr, op);
+            self.ide_note_ainfo(expr, op, target_made);
         }
 
         if let ast::ExprKind::Call {

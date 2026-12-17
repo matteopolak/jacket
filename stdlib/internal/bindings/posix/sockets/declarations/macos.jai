@@ -4424,9 +4424,7 @@ IP6F :: enum u32 {
 }
 
 #scope_file
-#if !(CPU == .X64) {
-    #import "Basic";
-}
+#import "Basic";
 
 #assert(size_of(sa_endpoints) == 40);
 #assert(align_of(sa_endpoints) == 8);

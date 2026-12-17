@@ -287,7 +287,7 @@ pub(crate) struct Analysis {
     summaries: jailint::ProgramSummaries,
     /// `errors` with the help worked out when they are rendered (the imports that declare an
     /// unknown name read the standard library, so it waits for the first use).
-    enriched: Option<Vec<jaic::diagnostics::Diagnostic>>,
+    enriched: Option<Enriched>,
     /// `file`'s answers by the path asked for: canonicalizing every compiled file's path for
     /// each request was a quarter of a hover.
     found: RefCell<BTreeMap<PathBuf, Option<FileId>>>,
@@ -307,6 +307,14 @@ pub(crate) struct Analysis {
     idle: bool,
 }
 
+/// What the findings of a file are made from, worked out once for the compile: its errors with
+/// their help, and the warnings no comment silences. Reading a file's suppression comments
+/// lexes and parses it, so each file must be read once, not once per file asked about.
+struct Enriched {
+    errors: Vec<jaic::diagnostics::Diagnostic>,
+    warnings: Vec<jaic::diagnostics::Diagnostic>,
+}
+
 /// A program one compile produced, with what is known of it so far. The answering one lives in
 /// `Analysis`'s own fields; the others wait in `Analysis::others`.
 struct Program {
@@ -316,7 +324,7 @@ struct Program {
     errors: Vec<jaic::diagnostics::Diagnostic>,
     lints: BTreeMap<FileId, Vec<jailint::Lint>>,
     summaries: jailint::ProgramSummaries,
-    enriched: Option<Vec<jaic::diagnostics::Diagnostic>>,
+    enriched: Option<Enriched>,
 }
 
 impl From<compile::Checked> for Program {

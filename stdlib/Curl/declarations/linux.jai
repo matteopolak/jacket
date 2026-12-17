@@ -45,9 +45,645 @@ LIBCURL_TIMESTAMP :: "[unreleased]";
 #if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
     CURL_FORMAT_CURL_OFF_T :: "lld";
     CURL_FORMAT_CURL_OFF_TU :: "llu";
+    CURLAUTH_ONLY :: cast(u32) (0x80000000);
+    CURLAUTH_ANY :: cast(u32) (0xfffffeef);
+    CURLAUTH_ANYSAFE :: cast(u32) (0xfffffeee);
+    // all types supported by server
+    CURLSSH_AUTH_ANY :: cast(u32) (0xffffffff);
+    CURLSSH_AUTH_DEFAULT :: cast(u32) (0xffffffff);
+    // old-style enable "everything"
+    CURLPROTO_ALL :: cast(u32) (0xffffffff);
+    // Special `size_t` value signaling a null-terminated string.
+    CURL_ZERO_TERMINATED :: cast(u32) (0xffffffff);
+    __fd_mask :: s32;
+
+    fd_set :: struct {
+        __fds_bits: [32] __fd_mask #align 4;
+    }
+
+    curl_write_callback :: #type (buffer: *u8, size: u32, nitems: u32, outstream: *void) -> u32 #c_call;
+    // if splitting of data transfer is enabled, this callback is called before download of an
+    // individual chunk started. Note that parameter "remains" works only for FTP wildcard downloading
+    // (for now), otherwise is not used
+    curl_chunk_bgn_callback :: #type (transfer_info: *void, ptr: *void, remains: s32) -> s32 #c_call;
+    // If splitting of data transfer is enabled this callback is called after download of an individual
+    // chunk finished. Note! After this callback was set then it have to be called FOR ALL chunks. Even
+    // if downloading of this chunk was skipped in `CHUNK_BGN_FUNC`. This is the reason why we do not
+    // need "`transfer_info`" parameter in this callback and we are not interested in "remains"
+    // parameter too.
+    curl_chunk_end_callback :: #type (ptr: *void) -> s32 #c_call;
+    curl_read_callback :: #type (buffer: *u8, size: u32, nitems: u32, instream: *void) -> u32 #c_call;
+    // The following typedef's are signatures of malloc, free, realloc, strdup and calloc respectively.
+    // Function pointers of these types can be passed to the [curl_global_init_mem] function to set user
+    // defined memory management callback routines.
+    curl_malloc_callback :: #type (size: u32) -> *void #c_call;
+    curl_realloc_callback :: #type (ptr: *void, size: u32) -> *void #c_call;
+    curl_calloc_callback :: #type (nmemb: u32, size: u32) -> *void #c_call;
+
+    curl_debug_callback :: #type (handle: *CURL, type: curl_infotype, data: *u8, size: u32, userptr: *void) -> s32 #c_call;
+    // This prototype applies to all conversion callbacks
+    curl_conv_callback :: #type (buffer: *u8, length: u32) -> CURLcode #c_call;
+
+    curl_khkey :: struct {
+        // points to a null-terminated string encoded with base64 if len is zero, otherwise to the "raw"
+        // data
+        key: *u8 #align 4;
+        len: u32;
+        keytype: curl_khtype;
+    }
+
+    curl_sshhostkeycallback :: #type (clientp: *void, keytype: s32, key: *u8, keylen: u32) -> s32 #c_call;
+
+    curl_hstsentry :: struct {
+        name: *u8 #align 4;
+        namelen: u32;
+        __bitfield: u8;
+        /*
+         includeSubDomains: u32; /* 1 bits */
+        */
+        expire: [18] u8; // YYYYMMDD HH:MM:SS [null-terminated]
+    }
+
+    curl_index :: struct {
+        index: u32 #align 4; // the provided entry's "index" or count
+        total: u32; // total number of entries to save
+    }
+
+    curl_strnequal :: (s1: *u8, s2: *u8, n: u32) -> s32 #c_call #foreign libcurl;
+    // NAME `curl_mime_data()`
+    //
+    // DESCRIPTION
+    //
+    // Set mime part data source from memory data,
+    curl_mime_data :: (part: *curl_mimepart, data: *u8, datasize: u32) -> CURLcode #c_call #foreign libcurl;
+
+    // structure to be used as parameter for `CURLFORM_ARRAY`
+    curl_forms :: struct {
+        option: CURLformoption #align 4;
+        value: *u8;
+    }
+
+    // callback function for [curl_formget] The void *arg pointer is the one passed as second argument
+    // to [curl_formget]. The character buffer passed to it must not be freed. Should return the buffer
+    // length passed to it as the argument "len" on success.
+    curl_formget_callback :: #type (arg: *void, buf: *u8, len: u32) -> u32 #c_call;
+    // NAME `curl_global_init()`
+    //
+    // DESCRIPTION
+    //
+    // `curl_global_init()` should be invoked exactly once for each application that uses libcurl and
+    // before any call of other libcurl functions.
+    //
+    // This function is thread-safe if [CURL_VERSION_THREADSAFE] is set in the
+    // curl_version_info_data.features flag (fetch by [curl_version_info]).
+    curl_global_init :: (flags: s32) -> CURLcode #c_call #foreign libcurl;
+    // NAME `curl_global_init_mem()`
+    //
+    // DESCRIPTION
+    //
+    // [curl_global_init] or `curl_global_init_mem()` should be invoked exactly once for each
+    // application that uses libcurl. This function can be used to initialize libcurl and set user
+    // defined memory management callback functions. Users can implement memory management routines to
+    // check for memory leaks, check for misuse of the curl library etc. User registered callback
+    // routines is invoked by this library instead of the system memory management routines like malloc,
+    // free etc.
+    curl_global_init_mem :: (flags: s32, m: curl_malloc_callback, f: curl_free_callback, r: curl_realloc_callback, s: curl_strdup_callback, c: curl_calloc_callback) -> CURLcode #c_call #foreign libcurl;
+
+    // linked-list structure for the `CURLOPT_QUOTE` option (and other)
+    curl_slist :: struct {
+        data: *u8 #align 4;
+        next: *curl_slist;
+    }
+
+    // NAME [curl_global_sslset]
+    //
+    // DESCRIPTION
+    //
+    // When built with multiple SSL backends, [curl_global_sslset] allows to choose one. This function
+    // can only be called once, and it must be called *before* [curl_global_init].
+    //
+    // The backend can be identified by the id (e.g. `CURLSSLBACKEND_OPENSSL`). The backend can also be
+    // specified via the name parameter (passing -1 as id). If both id and name are specified, the name
+    // is ignored. If neither id nor name are specified, the function fails with
+    // `CURLSSLSET_UNKNOWN_BACKEND` and set the "avail" pointer to the null-terminated list of available
+    // backends.
+    //
+    // Upon success, the function returns `CURLSSLSET_OK`.
+    //
+    // If the specified SSL backend is not available, the function returns `CURLSSLSET_UNKNOWN_BACKEND`
+    // and sets the "avail" pointer to a null-terminated list of available SSL backends.
+    //
+    // The SSL backend can be set only once. If it has already been set, a subsequent attempt to change
+    // it results in a `CURLSSLSET_TOO_LATE`.
+    curl_ssl_backend :: struct {
+        id: curl_sslbackend #align 4;
+        name: *u8;
+    }
+
+    // info about the certificate chain, for SSL backends that support it. Asked for with
+    // `CURLOPT_CERTINFO` / `CURLINFO_CERTINFO`
+    curl_certinfo :: struct {
+        num_of_certs: s32 #align 4; // number of certificates with information
+        // for each index in this array, there is a linked list with textual information for a certificate
+        // in the format "name:content". eg "Subject:foo", "Issuer:bar", etc.
+        certinfo: **curl_slist;
+    }
+
+    // Information about the SSL library used and the respective internal SSL handle, which can be used
+    // to obtain further information regarding the connection. Asked for with `CURLINFO_TLS_SSL_PTR` or
+    // `CURLINFO_TLS_SESSION`.
+    curl_tlssessioninfo :: struct {
+        backend: curl_sslbackend #align 4;
+        internals: *void;
+    }
+
+    curl_version_info_data :: struct {
+        age: CURLversion #align 4; // age of the returned struct
+        version: *u8; // [LIBCURL_VERSION]
+        version_num: u32; // [LIBCURL_VERSION_NUM]
+        host: *u8; // OS/host/cpu/machine when configured
+        features: s32; // bitmask, see defines below
+        ssl_version: *u8; // human readable string
+        ssl_version_num: s32; // not used anymore, always 0
+        libz_version: *u8; // human readable string
+        // protocols is terminated by an entry with a NULL protoname
+        protocols: **u8;
+        // The fields below this were added in `CURLVERSION_SECOND`
+        ares: *u8;
+        ares_num: s32;
+        // This field was added in `CURLVERSION_THIRD`
+        libidn: *u8;
+        // Same as '`_libiconv_version`' if built with `HAVE_ICONV`
+        iconv_ver_num: s32;
+        libssh_version: *u8; // human readable string
+        // Numeric Brotli version (MAJOR << 24) | (MINOR << 12) | PATCH
+        brotli_ver_num: u32;
+        brotli_version: *u8; // human readable string.
+        // Numeric nghttp2 version (MAJOR << 16) | (MINOR << 8) | PATCH
+        nghttp2_ver_num: u32;
+        nghttp2_version: *u8; // human readable string.
+        // human readable quic (+ HTTP/3) library + version or NULL
+        quic_version: *u8;
+        // the built-in default `CURLOPT_CAINFO`, might be NULL
+        cainfo: *u8;
+        // the built-in default `CURLOPT_CAPATH`, might be NULL
+        capath: *u8;
+        // Numeric Zstd version (MAJOR << 24) | (MINOR << 12) | PATCH
+        zstd_ver_num: u32;
+        zstd_version: *u8; // human readable string.
+        hyper_version: *u8; // human readable string.
+        gsasl_version: *u8; // human readable string.
+        // These fields were added in `CURLVERSION_ELEVENTH` `feature_names` is terminated by an entry with
+        // a NULL feature name
+        feature_names: **u8;
+        rtmp_version: *u8; // human readable string.
+    }
+
+    // NAME `curl_easy_ssls_import()`
+    //
+    // DESCRIPTION
+    //
+    // The `curl_easy_ssls_import` function adds a previously exported SSL session to the SSL session
+    // cache of the easy handle (or the underlying share).
+    curl_easy_ssls_import :: (curl: *CURL, session_key: *u8, shmac: *u8, shmac_len: u32, sdata: *u8, sdata_len: u32) -> CURLcode #c_call #foreign libcurl;
+    // This is the `curl_ssls_export_cb` callback prototype. It is passed to [curl_easy_ssls_export] to
+    // extract SSL sessions/tickets.
+    curl_ssls_export_cb :: #type (curl: *CURL, userptr: *void, session_key: *u8, shmac: *u8, shmac_len: u32, sdata: *u8, sdata_len: u32, valid_until: curl_off_t, ietf_tls_id: s32, alpn: *u8, earlydata_max: u32) -> CURLcode #c_call;
+
+    curl_blob :: struct {
+        data: *void #align 4;
+        len: u32;
+        // bit 0 is defined, the rest are reserved and should be left zeroes
+        flags: u32;
+    }
+
+    // NAME `curl_easy_recv()`
+    //
+    // DESCRIPTION
+    //
+    // Receives data from the connected socket. Use after successful [curl_easy_perform] with
+    // `CURLOPT_CONNECT_ONLY` option.
+    curl_easy_recv :: (curl: *CURL, buffer: *void, buflen: u32, n: *u32) -> CURLcode #c_call #foreign libcurl;
+    // NAME `curl_easy_send()`
+    //
+    // DESCRIPTION
+    //
+    // Sends data over the connected socket. Use after successful [curl_easy_perform] with
+    // `CURLOPT_CONNECT_ONLY` option.
+    curl_easy_send :: (curl: *CURL, buffer: *void, buflen: u32, n: *u32) -> CURLcode #c_call #foreign libcurl;
+
+    CURLMsg :: struct {
+        msg: CURLMSG #align 4; // what this message means
+        easy_handle: *CURL; // the handle it concerns
+        data: union {
+            whatever: *void #align 4; // message-specific data
+            result: CURLcode; // return code for transfer
+        };
+    }
+
+    // Name: `curl_multi_timer_callback`
+    //
+    // Desc: Called by libcurl whenever the library detects a change in the maximum number of
+    // milliseconds the app is allowed to wait before [curl_multi_socket] or [curl_multi_perform] must
+    // be called (to allow libcurl's timed events to take place).
+    //
+    // Returns: The callback should return zero.
+    curl_multi_timer_callback :: #type (m: *CURLM, timeout_ms: s32, userp: *void) -> s32 #c_call;
+    // Name: `curl_multi_timeout()`
+    //
+    // Desc: Returns the maximum number of milliseconds the app is allowed to wait before
+    // [curl_multi_socket] or [curl_multi_perform] must be called (to allow libcurl's timed events to
+    // take place).
+    //
+    // Returns: CURLM error code.
+    curl_multi_timeout :: (m: *CURLM, timeout_ms: *s32) -> CURLMcode #c_call #foreign libcurl;
+
+    curl_pushheader_bynum :: (h: *curl_pushheaders, num: u32) -> *u8 #c_call #foreign libcurl;
+    curl_push_callback :: #type (parent: *CURL, easy: *CURL, num_headers: u32, headers: *curl_pushheaders, userp: *void) -> s32 #c_call;
+
+    // The `CURLOPTTYPE_*` id ranges can still be used to figure out what type/size to use for
+    // [curl_easy_setopt] for the given id
+    curl_easyoption :: struct {
+        name: *u8 #align 4;
+        id: CURLoption;
+        type: curl_easytype;
+        flags: u32;
+    }
+
+    curl_header :: struct {
+        name: *u8 #align 4; // this might not use the same case
+        value: *u8;
+        amount: u32; // number of headers using this name
+        index: u32; // ... of this instance, 0 or higher
+        origin: u32; // see bits below
+        anchor: *void; // handle privately used by libcurl
+    }
+
+    curl_easy_header :: (curl: *CURL, name: *u8, nameindex: u32, origin: u32, request: s32, hout: **curl_header) -> CURLHcode #c_call #foreign libcurl;
+    // NAME `curl_ws_recv()`
+    //
+    // DESCRIPTION
+    //
+    // Receives data from the websocket connection. Use after successful [curl_easy_perform] with
+    // `CURLOPT_CONNECT_ONLY` option.
+    curl_ws_recv :: (curl: *CURL, buffer: *void, buflen: u32, recv: *u32, metap: **curl_ws_frame) -> CURLcode #c_call #foreign libcurl;
+    // NAME `curl_ws_send()`
+    //
+    // DESCRIPTION
+    //
+    // Sends data over the websocket connection. Use after successful [curl_easy_perform] with
+    // `CURLOPT_CONNECT_ONLY` option.
+    curl_ws_send :: (curl: *CURL, buffer_arg: *void, buflen: u32, sent: *u32, fragsize: curl_off_t, flags: u32) -> CURLcode #c_call #foreign libcurl;
+    curl_msnprintf :: (buffer: *u8, maxlength: u32, format: *u8, varargs_0: ..Any) -> s32 #c_call #foreign libcurl;
+    Wcurl_read_callback1 :: #type (unknown0: *u8, unknown1: u32, unknown2: u32, unknown3: *void) -> u32 #c_call;
+    Wcurl_read_callback2 :: #type (unknown0: *u8, unknown1: u32, unknown2: u32, unknown3: *void) -> u32 #c_call;
+    Wcurl_read_callback3 :: #type (unknown0: *u8, unknown1: u32, unknown2: u32, unknown3: *FILE) -> u32 #c_call;
+    Wcurl_read_callback4 :: #type (unknown0: *void, unknown1: u32, unknown2: u32, unknown3: *void) -> u32 #c_call;
+    Wcurl_read_callback5 :: #type (unknown0: *void, unknown1: u32, unknown2: u32, unknown3: *void) -> u32 #c_call;
+    Wcurl_read_callback6 :: #type (unknown0: *void, unknown1: u32, unknown2: u32, unknown3: *FILE) -> u32 #c_call;
+    Wcurl_write_callback1 :: #type (unknown0: *u8, unknown1: u32, unknown2: u32, unknown3: *void) -> u32 #c_call;
+    Wcurl_write_callback2 :: #type (unknown0: *u8, unknown1: u32, unknown2: u32, unknown3: *void) -> u32 #c_call;
+    Wcurl_write_callback3 :: #type (unknown0: *u8, unknown1: u32, unknown2: u32, unknown3: *FILE) -> u32 #c_call;
+    Wcurl_write_callback4 :: #type (unknown0: *void, unknown1: u32, unknown2: u32, unknown3: *void) -> u32 #c_call;
+    Wcurl_write_callback5 :: #type (unknown0: *void, unknown1: u32, unknown2: u32, unknown3: *void) -> u32 #c_call;
+    Wcurl_write_callback6 :: #type (unknown0: *void, unknown1: u32, unknown2: u32, unknown3: *FILE) -> u32 #c_call;
+    Wcurl_debug_callback1 :: #type (unknown0: *CURL, unknown1: curl_infotype, unknown2: *u8, unknown3: u32, unknown4: *void) -> s32 #c_call;
+    Wcurl_debug_callback2 :: #type (unknown0: *CURL, unknown1: curl_infotype, unknown2: *u8, unknown3: u32, unknown4: *void) -> s32 #c_call;
+    Wcurl_debug_callback3 :: #type (unknown0: *CURL, unknown1: curl_infotype, unknown2: *u8, unknown3: u32, unknown4: *void) -> s32 #c_call;
+    Wcurl_debug_callback4 :: #type (unknown0: *CURL, unknown1: curl_infotype, unknown2: *u8, unknown3: u32, unknown4: *void) -> s32 #c_call;
+    Wcurl_debug_callback5 :: #type (unknown0: *CURL, unknown1: curl_infotype, unknown2: *u8, unknown3: u32, unknown4: *void) -> s32 #c_call;
+    Wcurl_debug_callback6 :: #type (unknown0: *CURL, unknown1: curl_infotype, unknown2: *u8, unknown3: u32, unknown4: *void) -> s32 #c_call;
+    Wcurl_debug_callback7 :: #type (unknown0: *CURL, unknown1: curl_infotype, unknown2: *u8, unknown3: u32, unknown4: *void) -> s32 #c_call;
+    Wcurl_debug_callback8 :: #type (unknown0: *CURL, unknown1: curl_infotype, unknown2: *u8, unknown3: u32, unknown4: *void) -> s32 #c_call;
+    Wcurl_conv_callback1 :: #type (unknown0: *u8, length: u32) -> CURLcode #c_call;
+    Wcurl_conv_callback2 :: #type (unknown0: *u8, length: u32) -> CURLcode #c_call;
+    Wcurl_conv_callback3 :: #type (unknown0: *void, length: u32) -> CURLcode #c_call;
+    Wcurl_conv_callback4 :: #type (unknown0: *void, length: u32) -> CURLcode #c_call;
+    Wcurl_chunk_bgn_callback1 :: #type (unknown0: *curl_fileinfo, unknown1: *void, unknown2: s32) -> s32 #c_call;
+    Wcurl_chunk_bgn_callback2 :: #type (unknown0: *void, unknown1: *void, unknown2: s32) -> s32 #c_call;
+    Wcurl_interleave_callback1 :: #type (p: *void, s: u32, n: u32, u: *void) -> u32 #c_call;
+    Wcurl_interleave_callback2 :: #type (p: *u8, s: u32, n: u32, u: *void) -> u32 #c_call;
 } else {
     CURL_FORMAT_CURL_OFF_T :: "ld";
     CURL_FORMAT_CURL_OFF_TU :: "lu";
+    CURLAUTH_ONLY :: 2147483648;
+    CURLAUTH_ANY :: 4294967023;
+    CURLAUTH_ANYSAFE :: 4294967022;
+    // all types supported by server
+    CURLSSH_AUTH_ANY :: 4294967295;
+    CURLSSH_AUTH_DEFAULT :: CURLSSH_AUTH_ANY;
+    // old-style enable "everything"
+    CURLPROTO_ALL :: 4294967295;
+    // Special `size_t` value signaling a null-terminated string.
+    CURL_ZERO_TERMINATED :: cast(u64) (0xffffffffffffffff);
+    __fd_mask :: s64;
+
+    fd_set :: struct {
+        __fds_bits: [16] __fd_mask #align 8;
+    }
+
+    curl_write_callback :: #type (buffer: *u8, size: u64, nitems: u64, outstream: *void) -> u64 #c_call;
+    // if splitting of data transfer is enabled, this callback is called before download of an
+    // individual chunk started. Note that parameter "remains" works only for FTP wildcard downloading
+    // (for now), otherwise is not used
+    curl_chunk_bgn_callback :: #type (transfer_info: *void, ptr: *void, remains: s32) -> s64 #c_call;
+    // If splitting of data transfer is enabled this callback is called after download of an individual
+    // chunk finished. Note! After this callback was set then it have to be called FOR ALL chunks. Even
+    // if downloading of this chunk was skipped in `CHUNK_BGN_FUNC`. This is the reason why we do not
+    // need "`transfer_info`" parameter in this callback and we are not interested in "remains"
+    // parameter too.
+    curl_chunk_end_callback :: #type (ptr: *void) -> s64 #c_call;
+    curl_read_callback :: #type (buffer: *u8, size: u64, nitems: u64, instream: *void) -> u64 #c_call;
+    // The following typedef's are signatures of malloc, free, realloc, strdup and calloc respectively.
+    // Function pointers of these types can be passed to the [curl_global_init_mem] function to set user
+    // defined memory management callback routines.
+    curl_malloc_callback :: #type (size: u64) -> *void #c_call;
+    curl_realloc_callback :: #type (ptr: *void, size: u64) -> *void #c_call;
+    curl_calloc_callback :: #type (nmemb: u64, size: u64) -> *void #c_call;
+
+    curl_debug_callback :: #type (handle: *CURL, type: curl_infotype, data: *u8, size: u64, userptr: *void) -> s32 #c_call;
+    // This prototype applies to all conversion callbacks
+    curl_conv_callback :: #type (buffer: *u8, length: u64) -> CURLcode #c_call;
+
+    curl_khkey :: struct {
+        // points to a null-terminated string encoded with base64 if len is zero, otherwise to the "raw"
+        // data
+        key: *u8 #align 8;
+        len: u64;
+        keytype: curl_khtype;
+    }
+
+    curl_sshhostkeycallback :: #type (clientp: *void, keytype: s32, key: *u8, keylen: u64) -> s32 #c_call;
+
+    curl_hstsentry :: struct {
+        name: *u8 #align 8;
+        namelen: u64;
+        __bitfield: u8;
+        /*
+         includeSubDomains: u32; /* 1 bits */
+        */
+        expire: [18] u8; // YYYYMMDD HH:MM:SS [null-terminated]
+    }
+
+    curl_index :: struct {
+        index: u64 #align 8; // the provided entry's "index" or count
+        total: u64; // total number of entries to save
+    }
+
+    curl_strnequal :: (s1: *u8, s2: *u8, n: u64) -> s32 #c_call #foreign libcurl;
+    // NAME `curl_mime_data()`
+    //
+    // DESCRIPTION
+    //
+    // Set mime part data source from memory data,
+    curl_mime_data :: (part: *curl_mimepart, data: *u8, datasize: u64) -> CURLcode #c_call #foreign libcurl;
+
+    // structure to be used as parameter for `CURLFORM_ARRAY`
+    curl_forms :: struct {
+        option: CURLformoption #align 8;
+        value: *u8;
+    }
+
+    // callback function for [curl_formget] The void *arg pointer is the one passed as second argument
+    // to [curl_formget]. The character buffer passed to it must not be freed. Should return the buffer
+    // length passed to it as the argument "len" on success.
+    curl_formget_callback :: #type (arg: *void, buf: *u8, len: u64) -> u64 #c_call;
+    // NAME `curl_global_init()`
+    //
+    // DESCRIPTION
+    //
+    // `curl_global_init()` should be invoked exactly once for each application that uses libcurl and
+    // before any call of other libcurl functions.
+    //
+    // This function is thread-safe if [CURL_VERSION_THREADSAFE] is set in the
+    // curl_version_info_data.features flag (fetch by [curl_version_info]).
+    curl_global_init :: (flags: s64) -> CURLcode #c_call #foreign libcurl;
+    // NAME `curl_global_init_mem()`
+    //
+    // DESCRIPTION
+    //
+    // [curl_global_init] or `curl_global_init_mem()` should be invoked exactly once for each
+    // application that uses libcurl. This function can be used to initialize libcurl and set user
+    // defined memory management callback functions. Users can implement memory management routines to
+    // check for memory leaks, check for misuse of the curl library etc. User registered callback
+    // routines is invoked by this library instead of the system memory management routines like malloc,
+    // free etc.
+    curl_global_init_mem :: (flags: s64, m: curl_malloc_callback, f: curl_free_callback, r: curl_realloc_callback, s: curl_strdup_callback, c: curl_calloc_callback) -> CURLcode #c_call #foreign libcurl;
+
+    // linked-list structure for the `CURLOPT_QUOTE` option (and other)
+    curl_slist :: struct {
+        data: *u8 #align 8;
+        next: *curl_slist;
+    }
+
+    // NAME [curl_global_sslset]
+    //
+    // DESCRIPTION
+    //
+    // When built with multiple SSL backends, [curl_global_sslset] allows to choose one. This function
+    // can only be called once, and it must be called *before* [curl_global_init].
+    //
+    // The backend can be identified by the id (e.g. `CURLSSLBACKEND_OPENSSL`). The backend can also be
+    // specified via the name parameter (passing -1 as id). If both id and name are specified, the name
+    // is ignored. If neither id nor name are specified, the function fails with
+    // `CURLSSLSET_UNKNOWN_BACKEND` and set the "avail" pointer to the null-terminated list of available
+    // backends.
+    //
+    // Upon success, the function returns `CURLSSLSET_OK`.
+    //
+    // If the specified SSL backend is not available, the function returns `CURLSSLSET_UNKNOWN_BACKEND`
+    // and sets the "avail" pointer to a null-terminated list of available SSL backends.
+    //
+    // The SSL backend can be set only once. If it has already been set, a subsequent attempt to change
+    // it results in a `CURLSSLSET_TOO_LATE`.
+    curl_ssl_backend :: struct {
+        id: curl_sslbackend #align 8;
+        name: *u8;
+    }
+
+    // info about the certificate chain, for SSL backends that support it. Asked for with
+    // `CURLOPT_CERTINFO` / `CURLINFO_CERTINFO`
+    curl_certinfo :: struct {
+        num_of_certs: s32 #align 8; // number of certificates with information
+        // for each index in this array, there is a linked list with textual information for a certificate
+        // in the format "name:content". eg "Subject:foo", "Issuer:bar", etc.
+        certinfo: **curl_slist;
+    }
+
+    // Information about the SSL library used and the respective internal SSL handle, which can be used
+    // to obtain further information regarding the connection. Asked for with `CURLINFO_TLS_SSL_PTR` or
+    // `CURLINFO_TLS_SESSION`.
+    curl_tlssessioninfo :: struct {
+        backend: curl_sslbackend #align 8;
+        internals: *void;
+    }
+
+    curl_version_info_data :: struct {
+        age: CURLversion #align 8; // age of the returned struct
+        version: *u8; // [LIBCURL_VERSION]
+        version_num: u32; // [LIBCURL_VERSION_NUM]
+        host: *u8; // OS/host/cpu/machine when configured
+        features: s32; // bitmask, see defines below
+        ssl_version: *u8; // human readable string
+        ssl_version_num: s64; // not used anymore, always 0
+        libz_version: *u8; // human readable string
+        // protocols is terminated by an entry with a NULL protoname
+        protocols: **u8;
+        // The fields below this were added in `CURLVERSION_SECOND`
+        ares: *u8;
+        ares_num: s32;
+        // This field was added in `CURLVERSION_THIRD`
+        libidn: *u8;
+        // Same as '`_libiconv_version`' if built with `HAVE_ICONV`
+        iconv_ver_num: s32;
+        libssh_version: *u8; // human readable string
+        // Numeric Brotli version (MAJOR << 24) | (MINOR << 12) | PATCH
+        brotli_ver_num: u32;
+        brotli_version: *u8; // human readable string.
+        // Numeric nghttp2 version (MAJOR << 16) | (MINOR << 8) | PATCH
+        nghttp2_ver_num: u32;
+        nghttp2_version: *u8; // human readable string.
+        // human readable quic (+ HTTP/3) library + version or NULL
+        quic_version: *u8;
+        // the built-in default `CURLOPT_CAINFO`, might be NULL
+        cainfo: *u8;
+        // the built-in default `CURLOPT_CAPATH`, might be NULL
+        capath: *u8;
+        // Numeric Zstd version (MAJOR << 24) | (MINOR << 12) | PATCH
+        zstd_ver_num: u32;
+        zstd_version: *u8; // human readable string.
+        hyper_version: *u8; // human readable string.
+        gsasl_version: *u8; // human readable string.
+        // These fields were added in `CURLVERSION_ELEVENTH` `feature_names` is terminated by an entry with
+        // a NULL feature name
+        feature_names: **u8;
+        rtmp_version: *u8; // human readable string.
+    }
+
+    // NAME `curl_easy_ssls_import()`
+    //
+    // DESCRIPTION
+    //
+    // The `curl_easy_ssls_import` function adds a previously exported SSL session to the SSL session
+    // cache of the easy handle (or the underlying share).
+    curl_easy_ssls_import :: (curl: *CURL, session_key: *u8, shmac: *u8, shmac_len: u64, sdata: *u8, sdata_len: u64) -> CURLcode #c_call #foreign libcurl;
+    // This is the `curl_ssls_export_cb` callback prototype. It is passed to [curl_easy_ssls_export] to
+    // extract SSL sessions/tickets.
+    curl_ssls_export_cb :: #type (curl: *CURL, userptr: *void, session_key: *u8, shmac: *u8, shmac_len: u64, sdata: *u8, sdata_len: u64, valid_until: curl_off_t, ietf_tls_id: s32, alpn: *u8, earlydata_max: u64) -> CURLcode #c_call;
+
+    curl_blob :: struct {
+        data: *void #align 8;
+        len: u64;
+        // bit 0 is defined, the rest are reserved and should be left zeroes
+        flags: u32;
+    }
+
+    // NAME `curl_easy_recv()`
+    //
+    // DESCRIPTION
+    //
+    // Receives data from the connected socket. Use after successful [curl_easy_perform] with
+    // `CURLOPT_CONNECT_ONLY` option.
+    curl_easy_recv :: (curl: *CURL, buffer: *void, buflen: u64, n: *u64) -> CURLcode #c_call #foreign libcurl;
+    // NAME `curl_easy_send()`
+    //
+    // DESCRIPTION
+    //
+    // Sends data over the connected socket. Use after successful [curl_easy_perform] with
+    // `CURLOPT_CONNECT_ONLY` option.
+    curl_easy_send :: (curl: *CURL, buffer: *void, buflen: u64, n: *u64) -> CURLcode #c_call #foreign libcurl;
+
+    CURLMsg :: struct {
+        msg: CURLMSG #align 8; // what this message means
+        easy_handle: *CURL; // the handle it concerns
+        data: union {
+            whatever: *void #align 8; // message-specific data
+            result: CURLcode; // return code for transfer
+        };
+    }
+
+    // Name: `curl_multi_timer_callback`
+    //
+    // Desc: Called by libcurl whenever the library detects a change in the maximum number of
+    // milliseconds the app is allowed to wait before [curl_multi_socket] or [curl_multi_perform] must
+    // be called (to allow libcurl's timed events to take place).
+    //
+    // Returns: The callback should return zero.
+    curl_multi_timer_callback :: #type (m: *CURLM, timeout_ms: s64, userp: *void) -> s32 #c_call;
+    // Name: `curl_multi_timeout()`
+    //
+    // Desc: Returns the maximum number of milliseconds the app is allowed to wait before
+    // [curl_multi_socket] or [curl_multi_perform] must be called (to allow libcurl's timed events to
+    // take place).
+    //
+    // Returns: CURLM error code.
+    curl_multi_timeout :: (m: *CURLM, timeout_ms: *s64) -> CURLMcode #c_call #foreign libcurl;
+
+    curl_pushheader_bynum :: (h: *curl_pushheaders, num: u64) -> *u8 #c_call #foreign libcurl;
+    curl_push_callback :: #type (parent: *CURL, easy: *CURL, num_headers: u64, headers: *curl_pushheaders, userp: *void) -> s32 #c_call;
+
+    // The `CURLOPTTYPE_*` id ranges can still be used to figure out what type/size to use for
+    // [curl_easy_setopt] for the given id
+    curl_easyoption :: struct {
+        name: *u8 #align 8;
+        id: CURLoption;
+        type: curl_easytype;
+        flags: u32;
+    }
+
+    curl_header :: struct {
+        name: *u8 #align 8; // this might not use the same case
+        value: *u8;
+        amount: u64; // number of headers using this name
+        index: u64; // ... of this instance, 0 or higher
+        origin: u32; // see bits below
+        anchor: *void; // handle privately used by libcurl
+    }
+
+    curl_easy_header :: (curl: *CURL, name: *u8, nameindex: u64, origin: u32, request: s32, hout: **curl_header) -> CURLHcode #c_call #foreign libcurl;
+    // NAME `curl_ws_recv()`
+    //
+    // DESCRIPTION
+    //
+    // Receives data from the websocket connection. Use after successful [curl_easy_perform] with
+    // `CURLOPT_CONNECT_ONLY` option.
+    curl_ws_recv :: (curl: *CURL, buffer: *void, buflen: u64, recv: *u64, metap: **curl_ws_frame) -> CURLcode #c_call #foreign libcurl;
+    // NAME `curl_ws_send()`
+    //
+    // DESCRIPTION
+    //
+    // Sends data over the websocket connection. Use after successful [curl_easy_perform] with
+    // `CURLOPT_CONNECT_ONLY` option.
+    curl_ws_send :: (curl: *CURL, buffer_arg: *void, buflen: u64, sent: *u64, fragsize: curl_off_t, flags: u32) -> CURLcode #c_call #foreign libcurl;
+    curl_msnprintf :: (buffer: *u8, maxlength: u64, format: *u8, varargs_0: ..Any) -> s32 #c_call #foreign libcurl;
+    Wcurl_read_callback1 :: #type (unknown0: *u8, unknown1: u64, unknown2: u64, unknown3: *void) -> u64 #c_call;
+    Wcurl_read_callback2 :: #type (unknown0: *u8, unknown1: u64, unknown2: u64, unknown3: *void) -> u64 #c_call;
+    Wcurl_read_callback3 :: #type (unknown0: *u8, unknown1: u64, unknown2: u64, unknown3: *FILE) -> u64 #c_call;
+    Wcurl_read_callback4 :: #type (unknown0: *void, unknown1: u64, unknown2: u64, unknown3: *void) -> u64 #c_call;
+    Wcurl_read_callback5 :: #type (unknown0: *void, unknown1: u64, unknown2: u64, unknown3: *void) -> u64 #c_call;
+    Wcurl_read_callback6 :: #type (unknown0: *void, unknown1: u64, unknown2: u64, unknown3: *FILE) -> u64 #c_call;
+    Wcurl_write_callback1 :: #type (unknown0: *u8, unknown1: u64, unknown2: u64, unknown3: *void) -> u64 #c_call;
+    Wcurl_write_callback2 :: #type (unknown0: *u8, unknown1: u64, unknown2: u64, unknown3: *void) -> u64 #c_call;
+    Wcurl_write_callback3 :: #type (unknown0: *u8, unknown1: u64, unknown2: u64, unknown3: *FILE) -> u64 #c_call;
+    Wcurl_write_callback4 :: #type (unknown0: *void, unknown1: u64, unknown2: u64, unknown3: *void) -> u64 #c_call;
+    Wcurl_write_callback5 :: #type (unknown0: *void, unknown1: u64, unknown2: u64, unknown3: *void) -> u64 #c_call;
+    Wcurl_write_callback6 :: #type (unknown0: *void, unknown1: u64, unknown2: u64, unknown3: *FILE) -> u64 #c_call;
+    Wcurl_debug_callback1 :: #type (unknown0: *CURL, unknown1: curl_infotype, unknown2: *u8, unknown3: u64, unknown4: *void) -> s32 #c_call;
+    Wcurl_debug_callback2 :: #type (unknown0: *CURL, unknown1: curl_infotype, unknown2: *u8, unknown3: u64, unknown4: *void) -> s32 #c_call;
+    Wcurl_debug_callback3 :: #type (unknown0: *CURL, unknown1: curl_infotype, unknown2: *u8, unknown3: u64, unknown4: *void) -> s32 #c_call;
+    Wcurl_debug_callback4 :: #type (unknown0: *CURL, unknown1: curl_infotype, unknown2: *u8, unknown3: u64, unknown4: *void) -> s32 #c_call;
+    Wcurl_debug_callback5 :: #type (unknown0: *CURL, unknown1: curl_infotype, unknown2: *u8, unknown3: u64, unknown4: *void) -> s32 #c_call;
+    Wcurl_debug_callback6 :: #type (unknown0: *CURL, unknown1: curl_infotype, unknown2: *u8, unknown3: u64, unknown4: *void) -> s32 #c_call;
+    Wcurl_debug_callback7 :: #type (unknown0: *CURL, unknown1: curl_infotype, unknown2: *u8, unknown3: u64, unknown4: *void) -> s32 #c_call;
+    Wcurl_debug_callback8 :: #type (unknown0: *CURL, unknown1: curl_infotype, unknown2: *u8, unknown3: u64, unknown4: *void) -> s32 #c_call;
+    Wcurl_conv_callback1 :: #type (unknown0: *u8, length: u64) -> CURLcode #c_call;
+    Wcurl_conv_callback2 :: #type (unknown0: *u8, length: u64) -> CURLcode #c_call;
+    Wcurl_conv_callback3 :: #type (unknown0: *void, length: u64) -> CURLcode #c_call;
+    Wcurl_conv_callback4 :: #type (unknown0: *void, length: u64) -> CURLcode #c_call;
+    Wcurl_chunk_bgn_callback1 :: #type (unknown0: *curl_fileinfo, unknown1: *void, unknown2: s32) -> s64 #c_call;
+    Wcurl_chunk_bgn_callback2 :: #type (unknown0: *void, unknown1: *void, unknown2: s32) -> s64 #c_call;
+    Wcurl_interleave_callback1 :: #type (p: *void, s: u64, n: u64, u: *void) -> u64 #c_call;
+    Wcurl_interleave_callback2 :: #type (p: *u8, s: u64, n: u64, u: *void) -> u64 #c_call;
 }
 
 CURL_SOCKET_BAD :: -1;
@@ -244,30 +880,10 @@ CURLAUTH_NTLM_WB :: 32;
 CURLAUTH_BEARER :: 64;
 CURLAUTH_AWS_SIGV4 :: 128;
 CURLAUTH_HTTPSIG :: 256;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    CURLAUTH_ONLY :: cast(u32) (0x80000000);
-    CURLAUTH_ANY :: cast(u32) (0xfffffeef);
-    CURLAUTH_ANYSAFE :: cast(u32) (0xfffffeee);
-} else {
-    CURLAUTH_ONLY :: 2147483648;
-    CURLAUTH_ANY :: 4294967023;
-    CURLAUTH_ANYSAFE :: 4294967022;
-}
-
 // constants for `CURLOPT_HTTPSIG_ALGORITHM`
 CURLHTTPSIG_NONE :: 0x0;
 CURLHTTPSIG_ED25519 :: 1;
 CURLHTTPSIG_HMAC_SHA256 :: 2;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // all types supported by server
-    CURLSSH_AUTH_ANY :: cast(u32) (0xffffffff);
-} else {
-    // all types supported by server
-    CURLSSH_AUTH_ANY :: 4294967295;
-}
-
 CURLSSH_AUTH_NONE :: 0x0; // none allowed, silly but complete
 CURLSSH_AUTH_PUBLICKEY :: 1 << 0x0; // public/private key files
 CURLSSH_AUTH_PASSWORD :: 1 << 1; // password
@@ -275,13 +891,6 @@ CURLSSH_AUTH_HOST :: 1 << 2; // host key files
 CURLSSH_AUTH_KEYBOARD :: 1 << 3; // keyboard interactive
 CURLSSH_AUTH_AGENT :: 1 << 4; // agent (ssh-agent, pageant...)
 CURLSSH_AUTH_GSSAPI :: 1 << 5; // gssapi (kerberos, ...)
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    CURLSSH_AUTH_DEFAULT :: cast(u32) (0xffffffff);
-} else {
-    CURLSSH_AUTH_DEFAULT :: CURLSSH_AUTH_ANY;
-}
-
 CURLGSSAPI_DELEGATION_NONE :: 0x0; // no delegation (default)
 CURLGSSAPI_DELEGATION_POLICY_FLAG :: 1 << 0x0; // if permitted by policy
 CURLGSSAPI_DELEGATION_FLAG :: 1 << 1; // delegate always
@@ -389,15 +998,6 @@ CURLPROTO_SMB :: 1 << 26;
 CURLPROTO_SMBS :: 1 << 27;
 CURLPROTO_MQTT :: 1 << 28;
 CURLPROTO_GOPHERS :: 1 << 29;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // old-style enable "everything"
-    CURLPROTO_ALL :: cast(u32) (0xffffffff);
-} else {
-    // old-style enable "everything"
-    CURLPROTO_ALL :: 4294967295;
-}
-
 // long may be 32 or 64 bits, but we should never depend on anything else but 32
 CURLOPTTYPE_LONG :: 0x0;
 CURLOPTTYPE_OBJECTPOINT :: 10000;
@@ -504,15 +1104,6 @@ CURL_TIMECOND_NONE :: 0x0;
 CURL_TIMECOND_IFMODSINCE :: 1;
 CURL_TIMECOND_IFUNMODSINCE :: 2;
 CURL_TIMECOND_LASTMOD :: 3;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // Special `size_t` value signaling a null-terminated string.
-    CURL_ZERO_TERMINATED :: cast(u32) (0xffffffff);
-} else {
-    // Special `size_t` value signaling a null-terminated string.
-    CURL_ZERO_TERMINATED :: cast(u64) (0xffffffffffffffff);
-}
-
 CURLMIMEOPT_FORMESCAPE :: 1 << 0x0; // Use backslash-escaping for forms
 CURLINFO_STRING :: 0x100000;
 CURLINFO_LONG :: 0x200000;
@@ -582,21 +1173,6 @@ CURLPAUSE_CONT :: CURLPAUSE_RECV_CONT | CURLPAUSE_SEND_CONT;
 CURL_BLOB_COPY :: 1; // tell libcurl to copy the data
 CURL_BLOB_NOCOPY :: 0x0; // tell libcurl to NOT copy the data
 time_t :: s64;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    __fd_mask :: s32;
-
-    fd_set :: struct {
-        __fds_bits: [32] __fd_mask #align 4;
-    }
-} else {
-    __fd_mask :: s64;
-
-    fd_set :: struct {
-        __fds_bits: [16] __fd_mask #align 8;
-    }
-}
-
 socklen_t :: u32;
 sa_family_t :: u16;
 
@@ -640,6 +1216,62 @@ curl_off_t :: s64;
         _mode: s32;
         _unused2: [40] u8;
     }
+
+    curl_httppost :: struct {
+        next: *curl_httppost #align 4; // next entry in the list
+        name: *u8; // pointer to allocated name
+        namelength: s32; // length of name length
+        contents: *u8; // pointer to allocated data contents
+        // length of contents field, see also [CURL_HTTPPOST_LARGE]
+        contentslength: s32;
+        buffer: *u8; // pointer to allocated buffer contents
+        bufferlength: s32; // length of buffer field
+        contenttype: *u8; // Content-Type
+        contentheader: *curl_slist; // list of extra headers for this form
+        // if one field name has more than one file, this link should link to following files
+        more: *curl_httppost;
+        flags: s32; // as defined below
+        // The filename to show. If not set, the actual filename is used (if this is a file part)
+        showfilename: *u8;
+        // custom pointer used for `HTTPPOST_CALLBACK` posts
+        userp: *void;
+        // alternative length of contents field. Used if [CURL_HTTPPOST_LARGE] is set. Added in 7.46.0
+        contentlen: curl_off_t;
+    }
+
+    // Information about a single file, used when doing FTP wildcard matching
+    curl_fileinfo :: struct {
+        filename: *u8 #align 4;
+        filetype: curlfiletype;
+        time: time_t; // always zero!
+        perm: u32;
+        uid: s32;
+        gid: s32;
+        size: curl_off_t;
+        hardlinks: s32;
+        strings: struct {
+            // If some of these fields is not NULL, it is a pointer to `b_data`.
+            time: *u8 #align 4;
+            perm: *u8;
+            user: *u8;
+            group: *u8;
+            target: *u8; // pointer to the target filename of a symlink
+        };
+        flags: u32;
+        // These are libcurl private struct fields. Previously used by libcurl, so they must never be
+        // interfered with.
+        b_data: *u8;
+        b_size: u32;
+        b_used: u32;
+    }
+
+    curl_ws_frame :: struct {
+        age: s32 #align 4; // zero
+        flags: s32; // See the `CURLWS_*` defines
+        offset: curl_off_t; // the offset of this data into the frame
+        bytesleft: curl_off_t; // number of pending bytes left of the payload
+        len: u32; // size of the current data chunk
+    }
 } else #if ARCHITECTURE == .ARM {
     _IO_FILE :: struct {
         _flags: s32 #align 8;
@@ -672,6 +1304,62 @@ curl_off_t :: s64;
         _mode: s32;
         _unused2: [40] u8;
     }
+
+    curl_httppost :: struct {
+        next: *curl_httppost #align 8; // next entry in the list
+        name: *u8; // pointer to allocated name
+        namelength: s32; // length of name length
+        contents: *u8; // pointer to allocated data contents
+        // length of contents field, see also [CURL_HTTPPOST_LARGE]
+        contentslength: s32;
+        buffer: *u8; // pointer to allocated buffer contents
+        bufferlength: s32; // length of buffer field
+        contenttype: *u8; // Content-Type
+        contentheader: *curl_slist; // list of extra headers for this form
+        // if one field name has more than one file, this link should link to following files
+        more: *curl_httppost;
+        flags: s32; // as defined below
+        // The filename to show. If not set, the actual filename is used (if this is a file part)
+        showfilename: *u8;
+        // custom pointer used for `HTTPPOST_CALLBACK` posts
+        userp: *void;
+        // alternative length of contents field. Used if [CURL_HTTPPOST_LARGE] is set. Added in 7.46.0
+        contentlen: curl_off_t;
+    }
+
+    // Information about a single file, used when doing FTP wildcard matching
+    curl_fileinfo :: struct {
+        filename: *u8 #align 8;
+        filetype: curlfiletype;
+        time: time_t; // always zero!
+        perm: u32;
+        uid: s32;
+        gid: s32;
+        size: curl_off_t;
+        hardlinks: s32;
+        strings: struct {
+            // If some of these fields is not NULL, it is a pointer to `b_data`.
+            time: *u8 #align 4;
+            perm: *u8;
+            user: *u8;
+            group: *u8;
+            target: *u8; // pointer to the target filename of a symlink
+        };
+        flags: u32;
+        // These are libcurl private struct fields. Previously used by libcurl, so they must never be
+        // interfered with.
+        b_data: *u8;
+        b_size: u32;
+        b_used: u32;
+    }
+
+    curl_ws_frame :: struct {
+        age: s32 #align 8; // zero
+        flags: s32; // See the `CURLWS_*` defines
+        offset: curl_off_t; // the offset of this data into the frame
+        bytesleft: curl_off_t; // number of pending bytes left of the payload
+        len: u32; // size of the current data chunk
+    }
 } else {
     _IO_FILE :: struct {
         _flags: s32 #align 8;
@@ -703,6 +1391,62 @@ curl_off_t :: s64;
         __pad5: u64;
         _mode: s32;
         _unused2: [20] u8;
+    }
+
+    curl_httppost :: struct {
+        next: *curl_httppost #align 8; // next entry in the list
+        name: *u8; // pointer to allocated name
+        namelength: s64; // length of name length
+        contents: *u8; // pointer to allocated data contents
+        // length of contents field, see also [CURL_HTTPPOST_LARGE]
+        contentslength: s64;
+        buffer: *u8; // pointer to allocated buffer contents
+        bufferlength: s64; // length of buffer field
+        contenttype: *u8; // Content-Type
+        contentheader: *curl_slist; // list of extra headers for this form
+        // if one field name has more than one file, this link should link to following files
+        more: *curl_httppost;
+        flags: s64; // as defined below
+        // The filename to show. If not set, the actual filename is used (if this is a file part)
+        showfilename: *u8;
+        // custom pointer used for `HTTPPOST_CALLBACK` posts
+        userp: *void;
+        // alternative length of contents field. Used if [CURL_HTTPPOST_LARGE] is set. Added in 7.46.0
+        contentlen: curl_off_t;
+    }
+
+    // Information about a single file, used when doing FTP wildcard matching
+    curl_fileinfo :: struct {
+        filename: *u8 #align 8;
+        filetype: curlfiletype;
+        time: time_t; // always zero!
+        perm: u32;
+        uid: s32;
+        gid: s32;
+        size: curl_off_t;
+        hardlinks: s64;
+        strings: struct {
+            // If some of these fields is not NULL, it is a pointer to `b_data`.
+            time: *u8 #align 8;
+            perm: *u8;
+            user: *u8;
+            group: *u8;
+            target: *u8; // pointer to the target filename of a symlink
+        };
+        flags: u32;
+        // These are libcurl private struct fields. Previously used by libcurl, so they must never be
+        // interfered with.
+        b_data: *u8;
+        b_size: u64;
+        b_used: u64;
+    }
+
+    curl_ws_frame :: struct {
+        age: s32 #align 8; // zero
+        flags: s32; // See the `CURLWS_*` defines
+        offset: curl_off_t; // the offset of this data into the frame
+        bytesleft: curl_off_t; // number of pending bytes left of the payload
+        len: u64; // size of the current data chunk
     }
 }
 
@@ -749,87 +1493,12 @@ curl_sslbackend :: enum u32 {
     CURLSSLBACKEND_RUSTLS :: RUSTLS;
 }
 
-#if ARCHITECTURE == .X86 {
-    curl_httppost :: struct {
-        next: *curl_httppost #align 4; // next entry in the list
-        name: *u8; // pointer to allocated name
-        namelength: s32; // length of name length
-        contents: *u8; // pointer to allocated data contents
-        // length of contents field, see also [CURL_HTTPPOST_LARGE]
-        contentslength: s32;
-        buffer: *u8; // pointer to allocated buffer contents
-        bufferlength: s32; // length of buffer field
-        contenttype: *u8; // Content-Type
-        contentheader: *curl_slist; // list of extra headers for this form
-        // if one field name has more than one file, this link should link to following files
-        more: *curl_httppost;
-        flags: s32; // as defined below
-        // The filename to show. If not set, the actual filename is used (if this is a file part)
-        showfilename: *u8;
-        // custom pointer used for `HTTPPOST_CALLBACK` posts
-        userp: *void;
-        // alternative length of contents field. Used if [CURL_HTTPPOST_LARGE] is set. Added in 7.46.0
-        contentlen: curl_off_t;
-    }
-} else #if ARCHITECTURE == .ARM {
-    curl_httppost :: struct {
-        next: *curl_httppost #align 8; // next entry in the list
-        name: *u8; // pointer to allocated name
-        namelength: s32; // length of name length
-        contents: *u8; // pointer to allocated data contents
-        // length of contents field, see also [CURL_HTTPPOST_LARGE]
-        contentslength: s32;
-        buffer: *u8; // pointer to allocated buffer contents
-        bufferlength: s32; // length of buffer field
-        contenttype: *u8; // Content-Type
-        contentheader: *curl_slist; // list of extra headers for this form
-        // if one field name has more than one file, this link should link to following files
-        more: *curl_httppost;
-        flags: s32; // as defined below
-        // The filename to show. If not set, the actual filename is used (if this is a file part)
-        showfilename: *u8;
-        // custom pointer used for `HTTPPOST_CALLBACK` posts
-        userp: *void;
-        // alternative length of contents field. Used if [CURL_HTTPPOST_LARGE] is set. Added in 7.46.0
-        contentlen: curl_off_t;
-    }
-} else {
-    curl_httppost :: struct {
-        next: *curl_httppost #align 8; // next entry in the list
-        name: *u8; // pointer to allocated name
-        namelength: s64; // length of name length
-        contents: *u8; // pointer to allocated data contents
-        // length of contents field, see also [CURL_HTTPPOST_LARGE]
-        contentslength: s64;
-        buffer: *u8; // pointer to allocated buffer contents
-        bufferlength: s64; // length of buffer field
-        contenttype: *u8; // Content-Type
-        contentheader: *curl_slist; // list of extra headers for this form
-        // if one field name has more than one file, this link should link to following files
-        more: *curl_httppost;
-        flags: s64; // as defined below
-        // The filename to show. If not set, the actual filename is used (if this is a file part)
-        showfilename: *u8;
-        // custom pointer used for `HTTPPOST_CALLBACK` posts
-        userp: *void;
-        // alternative length of contents field. Used if [CURL_HTTPPOST_LARGE] is set. Added in 7.46.0
-        contentlen: curl_off_t;
-    }
-}
-
 // This is the `CURLOPT_PROGRESSFUNCTION` callback prototype. It is now considered deprecated but
 // was the only choice up until 7.31.0
 curl_progress_callback :: #type (clientp: *void, dltotal: float64, dlnow: float64, ultotal: float64, ulnow: float64) -> s32 #c_call;
 // This is the `CURLOPT_XFERINFOFUNCTION` callback prototype. It was introduced in 7.32.0, avoids
 // the use of floating point numbers and provides more detailed information.
 curl_xferinfo_callback :: #type (clientp: *void, dltotal: curl_off_t, dlnow: curl_off_t, ultotal: curl_off_t, ulnow: curl_off_t) -> s32 #c_call;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    curl_write_callback :: #type (buffer: *u8, size: u32, nitems: u32, outstream: *void) -> u32 #c_call;
-} else {
-    curl_write_callback :: #type (buffer: *u8, size: u64, nitems: u64, outstream: *void) -> u64 #c_call;
-}
-
 // This callback is called when a new resolver request is made
 curl_resolver_start_callback :: #type (resolver_state: *void, reserved: *void, userdata: *void) -> s32 #c_call;
 
@@ -856,130 +1525,10 @@ curlfiletype :: enum u32 {
     CURLFILETYPE_UNKNOWN :: UNKNOWN;
 }
 
-#if ARCHITECTURE == .X86 {
-    // Information about a single file, used when doing FTP wildcard matching
-    curl_fileinfo :: struct {
-        filename: *u8 #align 4;
-        filetype: curlfiletype;
-        time: time_t; // always zero!
-        perm: u32;
-        uid: s32;
-        gid: s32;
-        size: curl_off_t;
-        hardlinks: s32;
-        strings: struct {
-            // If some of these fields is not NULL, it is a pointer to `b_data`.
-            time: *u8 #align 4;
-            perm: *u8;
-            user: *u8;
-            group: *u8;
-            target: *u8; // pointer to the target filename of a symlink
-        };
-        flags: u32;
-        // These are libcurl private struct fields. Previously used by libcurl, so they must never be
-        // interfered with.
-        b_data: *u8;
-        b_size: u32;
-        b_used: u32;
-    }
-
-    // if splitting of data transfer is enabled, this callback is called before download of an
-    // individual chunk started. Note that parameter "remains" works only for FTP wildcard downloading
-    // (for now), otherwise is not used
-    curl_chunk_bgn_callback :: #type (transfer_info: *void, ptr: *void, remains: s32) -> s32 #c_call;
-    // If splitting of data transfer is enabled this callback is called after download of an individual
-    // chunk finished. Note! After this callback was set then it have to be called FOR ALL chunks. Even
-    // if downloading of this chunk was skipped in `CHUNK_BGN_FUNC`. This is the reason why we do not
-    // need "`transfer_info`" parameter in this callback and we are not interested in "remains"
-    // parameter too.
-    curl_chunk_end_callback :: #type (ptr: *void) -> s32 #c_call;
-} else #if ARCHITECTURE == .ARM {
-    // Information about a single file, used when doing FTP wildcard matching
-    curl_fileinfo :: struct {
-        filename: *u8 #align 8;
-        filetype: curlfiletype;
-        time: time_t; // always zero!
-        perm: u32;
-        uid: s32;
-        gid: s32;
-        size: curl_off_t;
-        hardlinks: s32;
-        strings: struct {
-            // If some of these fields is not NULL, it is a pointer to `b_data`.
-            time: *u8 #align 4;
-            perm: *u8;
-            user: *u8;
-            group: *u8;
-            target: *u8; // pointer to the target filename of a symlink
-        };
-        flags: u32;
-        // These are libcurl private struct fields. Previously used by libcurl, so they must never be
-        // interfered with.
-        b_data: *u8;
-        b_size: u32;
-        b_used: u32;
-    }
-
-    // if splitting of data transfer is enabled, this callback is called before download of an
-    // individual chunk started. Note that parameter "remains" works only for FTP wildcard downloading
-    // (for now), otherwise is not used
-    curl_chunk_bgn_callback :: #type (transfer_info: *void, ptr: *void, remains: s32) -> s32 #c_call;
-    // If splitting of data transfer is enabled this callback is called after download of an individual
-    // chunk finished. Note! After this callback was set then it have to be called FOR ALL chunks. Even
-    // if downloading of this chunk was skipped in `CHUNK_BGN_FUNC`. This is the reason why we do not
-    // need "`transfer_info`" parameter in this callback and we are not interested in "remains"
-    // parameter too.
-    curl_chunk_end_callback :: #type (ptr: *void) -> s32 #c_call;
-} else {
-    // Information about a single file, used when doing FTP wildcard matching
-    curl_fileinfo :: struct {
-        filename: *u8 #align 8;
-        filetype: curlfiletype;
-        time: time_t; // always zero!
-        perm: u32;
-        uid: s32;
-        gid: s32;
-        size: curl_off_t;
-        hardlinks: s64;
-        strings: struct {
-            // If some of these fields is not NULL, it is a pointer to `b_data`.
-            time: *u8 #align 8;
-            perm: *u8;
-            user: *u8;
-            group: *u8;
-            target: *u8; // pointer to the target filename of a symlink
-        };
-        flags: u32;
-        // These are libcurl private struct fields. Previously used by libcurl, so they must never be
-        // interfered with.
-        b_data: *u8;
-        b_size: u64;
-        b_used: u64;
-    }
-
-    // if splitting of data transfer is enabled, this callback is called before download of an
-    // individual chunk started. Note that parameter "remains" works only for FTP wildcard downloading
-    // (for now), otherwise is not used
-    curl_chunk_bgn_callback :: #type (transfer_info: *void, ptr: *void, remains: s32) -> s64 #c_call;
-    // If splitting of data transfer is enabled this callback is called after download of an individual
-    // chunk finished. Note! After this callback was set then it have to be called FOR ALL chunks. Even
-    // if downloading of this chunk was skipped in `CHUNK_BGN_FUNC`. This is the reason why we do not
-    // need "`transfer_info`" parameter in this callback and we are not interested in "remains"
-    // parameter too.
-    curl_chunk_end_callback :: #type (ptr: *void) -> s64 #c_call;
-}
-
 // callback type for wildcard downloading pattern matching. If the string matches the pattern,
 // return [CURL_FNMATCHFUNC_MATCH] value, etc.
 curl_fnmatch_callback :: #type (ptr: *void, pattern: *u8, _string: *u8) -> s32 #c_call;
 curl_seek_callback :: #type (instream: *void, offset: curl_off_t, origin: s32) -> s32 #c_call;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    curl_read_callback :: #type (buffer: *u8, size: u32, nitems: u32, instream: *void) -> u32 #c_call;
-} else {
-    curl_read_callback :: #type (buffer: *u8, size: u64, nitems: u64, instream: *void) -> u64 #c_call;
-}
-
 curl_trailer_callback :: #type (list: **curl_slist, userdata: *void) -> s32 #c_call;
 
 curlsocktype :: enum u32 {
@@ -1027,34 +1576,8 @@ curliocmd :: enum u32 {
 }
 
 curl_ioctl_callback :: #type (handle: *CURL, cmd: s32, clientp: *void) -> curlioerr #c_call;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // The following typedef's are signatures of malloc, free, realloc, strdup and calloc respectively.
-    // Function pointers of these types can be passed to the [curl_global_init_mem] function to set user
-    // defined memory management callback routines.
-    curl_malloc_callback :: #type (size: u32) -> *void #c_call;
-} else {
-    // The following typedef's are signatures of malloc, free, realloc, strdup and calloc respectively.
-    // Function pointers of these types can be passed to the [curl_global_init_mem] function to set user
-    // defined memory management callback routines.
-    curl_malloc_callback :: #type (size: u64) -> *void #c_call;
-}
-
 curl_free_callback :: #type (ptr: *void) -> void #c_call;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    curl_realloc_callback :: #type (ptr: *void, size: u32) -> *void #c_call;
-} else {
-    curl_realloc_callback :: #type (ptr: *void, size: u64) -> *void #c_call;
-}
-
 curl_strdup_callback :: #type (str: *u8) -> *u8 #c_call;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    curl_calloc_callback :: #type (nmemb: u32, size: u32) -> *void #c_call;
-} else {
-    curl_calloc_callback :: #type (nmemb: u64, size: u64) -> *void #c_call;
-}
 
 // the kind of data that is passed to `information_callback`
 curl_infotype :: enum u32 {
@@ -1074,12 +1597,6 @@ curl_infotype :: enum u32 {
     CURLINFO_SSL_DATA_OUT :: SSL_DATA_OUT;
     END :: cast(u32) (7);
     CURLINFO_END :: END;
-}
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    curl_debug_callback :: #type (handle: *CURL, type: curl_infotype, data: *u8, size: u32, userptr: *void) -> s32 #c_call;
-} else {
-    curl_debug_callback :: #type (handle: *CURL, type: curl_infotype, data: *u8, size: u64, userptr: *void) -> s32 #c_call;
 }
 
 // This is the `CURLOPT_PREREQFUNCTION` callback prototype.
@@ -1397,14 +1914,6 @@ CURLproxycode :: enum u32 {
     CURLPX_LAST :: LAST;
 }
 
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // This prototype applies to all conversion callbacks
-    curl_conv_callback :: #type (buffer: *u8, length: u32) -> CURLcode #c_call;
-} else {
-    // This prototype applies to all conversion callbacks
-    curl_conv_callback :: #type (buffer: *u8, length: u64) -> CURLcode #c_call;
-}
-
 curl_ssl_ctx_callback :: #type (curl: *CURL, ssl_ctx: *void, userptr: *void) -> CURLcode #c_call;
 
 curl_proxytype :: enum u32 {
@@ -1424,24 +1933,6 @@ curl_khtype :: enum u32 {
     CURLKHTYPE_ECDSA :: ECDSA;
     ED25519 :: cast(u32) (5);
     CURLKHTYPE_ED25519 :: ED25519;
-}
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    curl_khkey :: struct {
-        // points to a null-terminated string encoded with base64 if len is zero, otherwise to the "raw"
-        // data
-        key: *u8 #align 4;
-        len: u32;
-        keytype: curl_khtype;
-    }
-} else {
-    curl_khkey :: struct {
-        // points to a null-terminated string encoded with base64 if len is zero, otherwise to the "raw"
-        // data
-        key: *u8 #align 8;
-        len: u64;
-        keytype: curl_khtype;
-    }
 }
 
 // this is the set of return values expected from the [curl_sshkeycallback] callback
@@ -1476,12 +1967,6 @@ curl_khmatch :: enum u32 {
 
 curl_sshkeycallback :: #type (easy: *CURL, knownkey: *curl_khkey, foundkey: *curl_khkey, unknown3: curl_khmatch, clientp: *void) -> s32 #c_call;
 
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    curl_sshhostkeycallback :: #type (clientp: *void, keytype: s32, key: *u8, keylen: u32) -> s32 #c_call;
-} else {
-    curl_sshhostkeycallback :: #type (clientp: *void, keytype: s32, key: *u8, keylen: u64) -> s32 #c_call;
-}
-
 curl_usessl :: enum u32 {
     CURLUSESSL_LAST :: cast(u32) (4); // not an option, never use
 }
@@ -1502,28 +1987,6 @@ curl_ftpmethod :: enum u32 {
     CURLFTPMETHOD_LAST :: cast(u32) (4); // not an option, never use
 }
 
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    curl_hstsentry :: struct {
-        name: *u8 #align 4;
-        namelen: u32;
-        __bitfield: u8;
-        /*
-         includeSubDomains: u32; /* 1 bits */
-        */
-        expire: [18] u8; // YYYYMMDD HH:MM:SS [null-terminated]
-    }
-} else {
-    curl_hstsentry :: struct {
-        name: *u8 #align 8;
-        namelen: u64;
-        __bitfield: u8;
-        /*
-         includeSubDomains: u32; /* 1 bits */
-        */
-        expire: [18] u8; // YYYYMMDD HH:MM:SS [null-terminated]
-    }
-}
-
 set_includeSubDomains :: (fields: *curl_hstsentry, value: bool) {
     if value fields.__bitfield |= 1 << 0;
     else fields.__bitfield &= ~cast(u8) (1 << 0);
@@ -1531,18 +1994,6 @@ set_includeSubDomains :: (fields: *curl_hstsentry, value: bool) {
 
 get_includeSubDomains :: (fields: curl_hstsentry) -> bool {
     return (fields.__bitfield & (1 << 0)) != 0;
-}
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    curl_index :: struct {
-        index: u32 #align 4; // the provided entry's "index" or count
-        total: u32; // total number of entries to save
-    }
-} else {
-    curl_index :: struct {
-        index: u64 #align 8; // the provided entry's "index" or count
-        total: u64; // total number of entries to save
-    }
 }
 
 CURLSTScode :: enum u32 {
@@ -2906,13 +3357,6 @@ curl_TimeCond :: enum u32 {
 
 // `curl_strequal()` and [curl_strnequal] are subject for removal in a future release
 curl_strequal :: (s1: *u8, s2: *u8) -> s32 #c_call #foreign libcurl;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    curl_strnequal :: (s1: *u8, s2: *u8, n: u32) -> s32 #c_call #foreign libcurl;
-} else {
-    curl_strnequal :: (s1: *u8, s2: *u8, n: u64) -> s32 #c_call #foreign libcurl;
-}
-
 curl_mime :: struct {} // Native incomplete type; pointers only.
 curl_mimepart :: struct {} // Native incomplete type; pointers only.
 // NAME `curl_mime_init()`
@@ -2957,23 +3401,6 @@ curl_mime_type :: (part: *curl_mimepart, mimetype: *u8) -> CURLcode #c_call #for
 //
 // Set mime data transfer encoder.
 curl_mime_encoder :: (part: *curl_mimepart, encoding: *u8) -> CURLcode #c_call #foreign libcurl;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // NAME `curl_mime_data()`
-    //
-    // DESCRIPTION
-    //
-    // Set mime part data source from memory data,
-    curl_mime_data :: (part: *curl_mimepart, data: *u8, datasize: u32) -> CURLcode #c_call #foreign libcurl;
-} else {
-    // NAME `curl_mime_data()`
-    //
-    // DESCRIPTION
-    //
-    // Set mime part data source from memory data,
-    curl_mime_data :: (part: *curl_mimepart, data: *u8, datasize: u64) -> CURLcode #c_call #foreign libcurl;
-}
-
 // NAME `curl_mime_filedata()`
 //
 // DESCRIPTION
@@ -3051,20 +3478,6 @@ CURLformoption :: enum u32 {
     CURLFORM_LASTENTRY :: LASTENTRY;
 }
 
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // structure to be used as parameter for `CURLFORM_ARRAY`
-    curl_forms :: struct {
-        option: CURLformoption #align 4;
-        value: *u8;
-    }
-} else {
-    // structure to be used as parameter for `CURLFORM_ARRAY`
-    curl_forms :: struct {
-        option: CURLformoption #align 8;
-        value: *u8;
-    }
-}
-
 // use this for multipart formpost building Returns code for [curl_formadd]
 //
 // Returns: `CURL_FORMADD_OK` on success `CURL_FORMADD_MEMORY` if the FormInfo allocation fails
@@ -3105,19 +3518,6 @@ CURLFORMcode :: enum u32 {
 // Pretty advanced function for building multi-part formposts. Each invoke adds one part that
 // together construct a full post. Then use `CURLOPT_HTTPPOST` to send it off to libcurl.
 curl_formadd :: (httppost: **curl_httppost, last_post: **curl_httppost, varargs_0: ..Any) -> CURLFORMcode #c_call #foreign libcurl;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // callback function for [curl_formget] The void *arg pointer is the one passed as second argument
-    // to [curl_formget]. The character buffer passed to it must not be freed. Should return the buffer
-    // length passed to it as the argument "len" on success.
-    curl_formget_callback :: #type (arg: *void, buf: *u8, len: u32) -> u32 #c_call;
-} else {
-    // callback function for [curl_formget] The void *arg pointer is the one passed as second argument
-    // to [curl_formget]. The character buffer passed to it must not be freed. Should return the buffer
-    // length passed to it as the argument "len" on success.
-    curl_formget_callback :: #type (arg: *void, buf: *u8, len: u64) -> u64 #c_call;
-}
-
 // NAME `curl_formget()`
 //
 // DESCRIPTION
@@ -3170,53 +3570,6 @@ curl_unescape :: (_string: *u8, length: s32) -> *u8 #c_call #foreign libcurl;
 // Provided for de-allocation in the same translation unit that did the allocation. Added in libcurl
 // 7.10
 curl_free :: (p: *void) -> void #c_call #foreign libcurl;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // NAME `curl_global_init()`
-    //
-    // DESCRIPTION
-    //
-    // `curl_global_init()` should be invoked exactly once for each application that uses libcurl and
-    // before any call of other libcurl functions.
-    //
-    // This function is thread-safe if [CURL_VERSION_THREADSAFE] is set in the
-    // curl_version_info_data.features flag (fetch by [curl_version_info]).
-    curl_global_init :: (flags: s32) -> CURLcode #c_call #foreign libcurl;
-    // NAME `curl_global_init_mem()`
-    //
-    // DESCRIPTION
-    //
-    // [curl_global_init] or `curl_global_init_mem()` should be invoked exactly once for each
-    // application that uses libcurl. This function can be used to initialize libcurl and set user
-    // defined memory management callback functions. Users can implement memory management routines to
-    // check for memory leaks, check for misuse of the curl library etc. User registered callback
-    // routines is invoked by this library instead of the system memory management routines like malloc,
-    // free etc.
-    curl_global_init_mem :: (flags: s32, m: curl_malloc_callback, f: curl_free_callback, r: curl_realloc_callback, s: curl_strdup_callback, c: curl_calloc_callback) -> CURLcode #c_call #foreign libcurl;
-} else {
-    // NAME `curl_global_init()`
-    //
-    // DESCRIPTION
-    //
-    // `curl_global_init()` should be invoked exactly once for each application that uses libcurl and
-    // before any call of other libcurl functions.
-    //
-    // This function is thread-safe if [CURL_VERSION_THREADSAFE] is set in the
-    // curl_version_info_data.features flag (fetch by [curl_version_info]).
-    curl_global_init :: (flags: s64) -> CURLcode #c_call #foreign libcurl;
-    // NAME `curl_global_init_mem()`
-    //
-    // DESCRIPTION
-    //
-    // [curl_global_init] or `curl_global_init_mem()` should be invoked exactly once for each
-    // application that uses libcurl. This function can be used to initialize libcurl and set user
-    // defined memory management callback functions. Users can implement memory management routines to
-    // check for memory leaks, check for misuse of the curl library etc. User registered callback
-    // routines is invoked by this library instead of the system memory management routines like malloc,
-    // free etc.
-    curl_global_init_mem :: (flags: s64, m: curl_malloc_callback, f: curl_free_callback, r: curl_realloc_callback, s: curl_strdup_callback, c: curl_calloc_callback) -> CURLcode #c_call #foreign libcurl;
-}
-
 // NAME `curl_global_cleanup()`
 //
 // DESCRIPTION
@@ -3233,70 +3586,6 @@ curl_global_cleanup :: () -> void #c_call #foreign libcurl;
 // This function is thread-safe if [CURL_VERSION_THREADSAFE] is set in the
 // curl_version_info_data.features flag (fetch by [curl_version_info]).
 curl_global_trace :: (config: *u8) -> CURLcode #c_call #foreign libcurl;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // linked-list structure for the `CURLOPT_QUOTE` option (and other)
-    curl_slist :: struct {
-        data: *u8 #align 4;
-        next: *curl_slist;
-    }
-
-    // NAME [curl_global_sslset]
-    //
-    // DESCRIPTION
-    //
-    // When built with multiple SSL backends, [curl_global_sslset] allows to choose one. This function
-    // can only be called once, and it must be called *before* [curl_global_init].
-    //
-    // The backend can be identified by the id (e.g. `CURLSSLBACKEND_OPENSSL`). The backend can also be
-    // specified via the name parameter (passing -1 as id). If both id and name are specified, the name
-    // is ignored. If neither id nor name are specified, the function fails with
-    // `CURLSSLSET_UNKNOWN_BACKEND` and set the "avail" pointer to the null-terminated list of available
-    // backends.
-    //
-    // Upon success, the function returns `CURLSSLSET_OK`.
-    //
-    // If the specified SSL backend is not available, the function returns `CURLSSLSET_UNKNOWN_BACKEND`
-    // and sets the "avail" pointer to a null-terminated list of available SSL backends.
-    //
-    // The SSL backend can be set only once. If it has already been set, a subsequent attempt to change
-    // it results in a `CURLSSLSET_TOO_LATE`.
-    curl_ssl_backend :: struct {
-        id: curl_sslbackend #align 4;
-        name: *u8;
-    }
-} else {
-    // linked-list structure for the `CURLOPT_QUOTE` option (and other)
-    curl_slist :: struct {
-        data: *u8 #align 8;
-        next: *curl_slist;
-    }
-
-    // NAME [curl_global_sslset]
-    //
-    // DESCRIPTION
-    //
-    // When built with multiple SSL backends, [curl_global_sslset] allows to choose one. This function
-    // can only be called once, and it must be called *before* [curl_global_init].
-    //
-    // The backend can be identified by the id (e.g. `CURLSSLBACKEND_OPENSSL`). The backend can also be
-    // specified via the name parameter (passing -1 as id). If both id and name are specified, the name
-    // is ignored. If neither id nor name are specified, the function fails with
-    // `CURLSSLSET_UNKNOWN_BACKEND` and set the "avail" pointer to the null-terminated list of available
-    // backends.
-    //
-    // Upon success, the function returns `CURLSSLSET_OK`.
-    //
-    // If the specified SSL backend is not available, the function returns `CURLSSLSET_UNKNOWN_BACKEND`
-    // and sets the "avail" pointer to a null-terminated list of available SSL backends.
-    //
-    // The SSL backend can be set only once. If it has already been set, a subsequent attempt to change
-    // it results in a `CURLSSLSET_TOO_LATE`.
-    curl_ssl_backend :: struct {
-        id: curl_sslbackend #align 8;
-        name: *u8;
-    }
-}
 
 CURLsslset :: enum u32 {
     OK :: cast(u32) (0);
@@ -3330,42 +3619,6 @@ curl_slist_free_all :: (list: *curl_slist) -> void #c_call #foreign libcurl;
 // Returns the time, in seconds since 1 Jan 1970 of the time string given in the first argument. The
 // time argument in the second parameter is unused and should be set to NULL.
 curl_getdate :: (p: *u8, unused: *time_t) -> time_t #c_call #foreign libcurl;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // info about the certificate chain, for SSL backends that support it. Asked for with
-    // `CURLOPT_CERTINFO` / `CURLINFO_CERTINFO`
-    curl_certinfo :: struct {
-        num_of_certs: s32 #align 4; // number of certificates with information
-        // for each index in this array, there is a linked list with textual information for a certificate
-        // in the format "name:content". eg "Subject:foo", "Issuer:bar", etc.
-        certinfo: **curl_slist;
-    }
-
-    // Information about the SSL library used and the respective internal SSL handle, which can be used
-    // to obtain further information regarding the connection. Asked for with `CURLINFO_TLS_SSL_PTR` or
-    // `CURLINFO_TLS_SESSION`.
-    curl_tlssessioninfo :: struct {
-        backend: curl_sslbackend #align 4;
-        internals: *void;
-    }
-} else {
-    // info about the certificate chain, for SSL backends that support it. Asked for with
-    // `CURLOPT_CERTINFO` / `CURLINFO_CERTINFO`
-    curl_certinfo :: struct {
-        num_of_certs: s32 #align 8; // number of certificates with information
-        // for each index in this array, there is a linked list with textual information for a certificate
-        // in the format "name:content". eg "Subject:foo", "Issuer:bar", etc.
-        certinfo: **curl_slist;
-    }
-
-    // Information about the SSL library used and the respective internal SSL handle, which can be used
-    // to obtain further information regarding the connection. Asked for with `CURLINFO_TLS_SSL_PTR` or
-    // `CURLINFO_TLS_SESSION`.
-    curl_tlssessioninfo :: struct {
-        backend: curl_sslbackend #align 8;
-        internals: *void;
-    }
-}
 
 CURLINFO :: enum u32 {
     NONE :: cast(u32) (0); // first, never use this
@@ -3657,92 +3910,6 @@ CURLversion :: enum u32 {
     CURLVERSION_LAST :: LAST;
 }
 
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    curl_version_info_data :: struct {
-        age: CURLversion #align 4; // age of the returned struct
-        version: *u8; // [LIBCURL_VERSION]
-        version_num: u32; // [LIBCURL_VERSION_NUM]
-        host: *u8; // OS/host/cpu/machine when configured
-        features: s32; // bitmask, see defines below
-        ssl_version: *u8; // human readable string
-        ssl_version_num: s32; // not used anymore, always 0
-        libz_version: *u8; // human readable string
-        // protocols is terminated by an entry with a NULL protoname
-        protocols: **u8;
-        // The fields below this were added in `CURLVERSION_SECOND`
-        ares: *u8;
-        ares_num: s32;
-        // This field was added in `CURLVERSION_THIRD`
-        libidn: *u8;
-        // Same as '`_libiconv_version`' if built with `HAVE_ICONV`
-        iconv_ver_num: s32;
-        libssh_version: *u8; // human readable string
-        // Numeric Brotli version (MAJOR << 24) | (MINOR << 12) | PATCH
-        brotli_ver_num: u32;
-        brotli_version: *u8; // human readable string.
-        // Numeric nghttp2 version (MAJOR << 16) | (MINOR << 8) | PATCH
-        nghttp2_ver_num: u32;
-        nghttp2_version: *u8; // human readable string.
-        // human readable quic (+ HTTP/3) library + version or NULL
-        quic_version: *u8;
-        // the built-in default `CURLOPT_CAINFO`, might be NULL
-        cainfo: *u8;
-        // the built-in default `CURLOPT_CAPATH`, might be NULL
-        capath: *u8;
-        // Numeric Zstd version (MAJOR << 24) | (MINOR << 12) | PATCH
-        zstd_ver_num: u32;
-        zstd_version: *u8; // human readable string.
-        hyper_version: *u8; // human readable string.
-        gsasl_version: *u8; // human readable string.
-        // These fields were added in `CURLVERSION_ELEVENTH` `feature_names` is terminated by an entry with
-        // a NULL feature name
-        feature_names: **u8;
-        rtmp_version: *u8; // human readable string.
-    }
-} else {
-    curl_version_info_data :: struct {
-        age: CURLversion #align 8; // age of the returned struct
-        version: *u8; // [LIBCURL_VERSION]
-        version_num: u32; // [LIBCURL_VERSION_NUM]
-        host: *u8; // OS/host/cpu/machine when configured
-        features: s32; // bitmask, see defines below
-        ssl_version: *u8; // human readable string
-        ssl_version_num: s64; // not used anymore, always 0
-        libz_version: *u8; // human readable string
-        // protocols is terminated by an entry with a NULL protoname
-        protocols: **u8;
-        // The fields below this were added in `CURLVERSION_SECOND`
-        ares: *u8;
-        ares_num: s32;
-        // This field was added in `CURLVERSION_THIRD`
-        libidn: *u8;
-        // Same as '`_libiconv_version`' if built with `HAVE_ICONV`
-        iconv_ver_num: s32;
-        libssh_version: *u8; // human readable string
-        // Numeric Brotli version (MAJOR << 24) | (MINOR << 12) | PATCH
-        brotli_ver_num: u32;
-        brotli_version: *u8; // human readable string.
-        // Numeric nghttp2 version (MAJOR << 16) | (MINOR << 8) | PATCH
-        nghttp2_ver_num: u32;
-        nghttp2_version: *u8; // human readable string.
-        // human readable quic (+ HTTP/3) library + version or NULL
-        quic_version: *u8;
-        // the built-in default `CURLOPT_CAINFO`, might be NULL
-        cainfo: *u8;
-        // the built-in default `CURLOPT_CAPATH`, might be NULL
-        capath: *u8;
-        // Numeric Zstd version (MAJOR << 24) | (MINOR << 12) | PATCH
-        zstd_ver_num: u32;
-        zstd_version: *u8; // human readable string.
-        hyper_version: *u8; // human readable string.
-        gsasl_version: *u8; // human readable string.
-        // These fields were added in `CURLVERSION_ELEVENTH` `feature_names` is terminated by an entry with
-        // a NULL feature name
-        feature_names: **u8;
-        rtmp_version: *u8; // human readable string.
-    }
-}
-
 // NAME `curl_version_info()`
 //
 // DESCRIPTION
@@ -3770,31 +3937,6 @@ curl_share_strerror :: (error: CURLSHcode) -> *u8 #c_call #foreign libcurl;
 // The `curl_easy_pause` function pauses or unpauses transfers. Select the new state by setting the
 // action bitmask, use the convenience defines below.
 curl_easy_pause :: (curl: *CURL, action: s32) -> CURLcode #c_call #foreign libcurl;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // NAME `curl_easy_ssls_import()`
-    //
-    // DESCRIPTION
-    //
-    // The `curl_easy_ssls_import` function adds a previously exported SSL session to the SSL session
-    // cache of the easy handle (or the underlying share).
-    curl_easy_ssls_import :: (curl: *CURL, session_key: *u8, shmac: *u8, shmac_len: u32, sdata: *u8, sdata_len: u32) -> CURLcode #c_call #foreign libcurl;
-    // This is the `curl_ssls_export_cb` callback prototype. It is passed to [curl_easy_ssls_export] to
-    // extract SSL sessions/tickets.
-    curl_ssls_export_cb :: #type (curl: *CURL, userptr: *void, session_key: *u8, shmac: *u8, shmac_len: u32, sdata: *u8, sdata_len: u32, valid_until: curl_off_t, ietf_tls_id: s32, alpn: *u8, earlydata_max: u32) -> CURLcode #c_call;
-} else {
-    // NAME `curl_easy_ssls_import()`
-    //
-    // DESCRIPTION
-    //
-    // The `curl_easy_ssls_import` function adds a previously exported SSL session to the SSL session
-    // cache of the easy handle (or the underlying share).
-    curl_easy_ssls_import :: (curl: *CURL, session_key: *u8, shmac: *u8, shmac_len: u64, sdata: *u8, sdata_len: u64) -> CURLcode #c_call #foreign libcurl;
-    // This is the `curl_ssls_export_cb` callback prototype. It is passed to [curl_easy_ssls_export] to
-    // extract SSL sessions/tickets.
-    curl_ssls_export_cb :: #type (curl: *CURL, userptr: *void, session_key: *u8, shmac: *u8, shmac_len: u64, sdata: *u8, sdata_len: u64, valid_until: curl_off_t, ietf_tls_id: s32, alpn: *u8, earlydata_max: u64) -> CURLcode #c_call;
-}
-
 // NAME `curl_easy_ssls_export()`
 //
 // DESCRIPTION
@@ -3802,22 +3944,6 @@ curl_easy_pause :: (curl: *CURL, action: s32) -> CURLcode #c_call #foreign libcu
 // The `curl_easy_ssls_export` function iterates over all SSL sessions stored in the easy handle (or
 // underlying share) and invokes the passed callback.
 curl_easy_ssls_export :: (curl: *CURL, export_fn: curl_ssls_export_cb, userptr: *void) -> CURLcode #c_call #foreign libcurl;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    curl_blob :: struct {
-        data: *void #align 4;
-        len: u32;
-        // bit 0 is defined, the rest are reserved and should be left zeroes
-        flags: u32;
-    }
-} else {
-    curl_blob :: struct {
-        data: *void #align 8;
-        len: u64;
-        // bit 0 is defined, the rest are reserved and should be left zeroes
-        flags: u32;
-    }
-}
 
 curl_easy_init :: () -> *CURL #c_call #foreign libcurl;
 curl_easy_setopt :: (curl: *CURL, option: CURLoption, varargs_0: ..Any) -> CURLcode #c_call #foreign libcurl;
@@ -3852,39 +3978,6 @@ curl_easy_duphandle :: (curl: *CURL) -> *CURL #c_call #foreign libcurl;
 //
 // It does keep: live connections, the Session ID cache, the DNS cache and the cookies.
 curl_easy_reset :: (curl: *CURL) -> void #c_call #foreign libcurl;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // NAME `curl_easy_recv()`
-    //
-    // DESCRIPTION
-    //
-    // Receives data from the connected socket. Use after successful [curl_easy_perform] with
-    // `CURLOPT_CONNECT_ONLY` option.
-    curl_easy_recv :: (curl: *CURL, buffer: *void, buflen: u32, n: *u32) -> CURLcode #c_call #foreign libcurl;
-    // NAME `curl_easy_send()`
-    //
-    // DESCRIPTION
-    //
-    // Sends data over the connected socket. Use after successful [curl_easy_perform] with
-    // `CURLOPT_CONNECT_ONLY` option.
-    curl_easy_send :: (curl: *CURL, buffer: *void, buflen: u32, n: *u32) -> CURLcode #c_call #foreign libcurl;
-} else {
-    // NAME `curl_easy_recv()`
-    //
-    // DESCRIPTION
-    //
-    // Receives data from the connected socket. Use after successful [curl_easy_perform] with
-    // `CURLOPT_CONNECT_ONLY` option.
-    curl_easy_recv :: (curl: *CURL, buffer: *void, buflen: u64, n: *u64) -> CURLcode #c_call #foreign libcurl;
-    // NAME `curl_easy_send()`
-    //
-    // DESCRIPTION
-    //
-    // Sends data over the connected socket. Use after successful [curl_easy_perform] with
-    // `CURLOPT_CONNECT_ONLY` option.
-    curl_easy_send :: (curl: *CURL, buffer: *void, buflen: u64, n: *u64) -> CURLcode #c_call #foreign libcurl;
-}
-
 // NAME `curl_easy_upkeep()`
 //
 // DESCRIPTION
@@ -3937,26 +4030,6 @@ CURLMSG :: enum u32 {
     CURLMSG_DONE :: DONE;
     LAST :: cast(u32) (2); // last, not used
     CURLMSG_LAST :: LAST;
-}
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    CURLMsg :: struct {
-        msg: CURLMSG #align 4; // what this message means
-        easy_handle: *CURL; // the handle it concerns
-        data: union {
-            whatever: *void #align 4; // message-specific data
-            result: CURLcode; // return code for transfer
-        };
-    }
-} else {
-    CURLMsg :: struct {
-        msg: CURLMSG #align 8; // what this message means
-        easy_handle: *CURL; // the handle it concerns
-        data: union {
-            whatever: *void #align 8; // message-specific data
-            result: CURLcode; // return code for transfer
-        };
-    }
 }
 
 curl_waitfd :: struct {
@@ -4057,50 +4130,9 @@ curl_multi_info_read :: (m: *CURLM, msgs_in_queue: *s32) -> *CURLMsg #c_call #fo
 // Returns: A pointer to a null-terminated error message.
 curl_multi_strerror :: (error: CURLMcode) -> *u8 #c_call #foreign libcurl;
 curl_socket_callback :: #type (easy: *CURL, s: curl_socket_t, what: s32, userp: *void, socketp: *void) -> s32 #c_call;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // Name: `curl_multi_timer_callback`
-    //
-    // Desc: Called by libcurl whenever the library detects a change in the maximum number of
-    // milliseconds the app is allowed to wait before [curl_multi_socket] or [curl_multi_perform] must
-    // be called (to allow libcurl's timed events to take place).
-    //
-    // Returns: The callback should return zero.
-    curl_multi_timer_callback :: #type (m: *CURLM, timeout_ms: s32, userp: *void) -> s32 #c_call;
-} else {
-    // Name: `curl_multi_timer_callback`
-    //
-    // Desc: Called by libcurl whenever the library detects a change in the maximum number of
-    // milliseconds the app is allowed to wait before [curl_multi_socket] or [curl_multi_perform] must
-    // be called (to allow libcurl's timed events to take place).
-    //
-    // Returns: The callback should return zero.
-    curl_multi_timer_callback :: #type (m: *CURLM, timeout_ms: s64, userp: *void) -> s32 #c_call;
-}
-
 curl_multi_socket :: (m: *CURLM, s: curl_socket_t, running_handles: *s32) -> CURLMcode #c_call #foreign libcurl;
 curl_multi_socket_action :: (m: *CURLM, s: curl_socket_t, ev_bitmask: s32, running_handles: *s32) -> CURLMcode #c_call #foreign libcurl;
 curl_multi_socket_all :: (m: *CURLM, running_handles: *s32) -> CURLMcode #c_call #foreign libcurl;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // Name: `curl_multi_timeout()`
-    //
-    // Desc: Returns the maximum number of milliseconds the app is allowed to wait before
-    // [curl_multi_socket] or [curl_multi_perform] must be called (to allow libcurl's timed events to
-    // take place).
-    //
-    // Returns: CURLM error code.
-    curl_multi_timeout :: (m: *CURLM, timeout_ms: *s32) -> CURLMcode #c_call #foreign libcurl;
-} else {
-    // Name: `curl_multi_timeout()`
-    //
-    // Desc: Returns the maximum number of milliseconds the app is allowed to wait before
-    // [curl_multi_socket] or [curl_multi_perform] must be called (to allow libcurl's timed events to
-    // take place).
-    //
-    // Returns: CURLM error code.
-    curl_multi_timeout :: (m: *CURLM, timeout_ms: *s64) -> CURLMcode #c_call #foreign libcurl;
-}
 
 CURLMoption :: enum u32 {
     // This is the socket callback function pointer
@@ -4246,21 +4278,7 @@ CURLMinfo_offt :: enum u32 {
 // Returns: `CULRM_OK` or error when value could not be obtained.
 curl_multi_get_offt :: (m: *CURLM, info: CURLMinfo_offt, pvalue: *curl_off_t) -> CURLMcode #c_call #foreign libcurl;
 curl_pushheaders :: struct {} // Native incomplete type; pointers only.
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    curl_pushheader_bynum :: (h: *curl_pushheaders, num: u32) -> *u8 #c_call #foreign libcurl;
-} else {
-    curl_pushheader_bynum :: (h: *curl_pushheaders, num: u64) -> *u8 #c_call #foreign libcurl;
-}
-
 curl_pushheader_byname :: (h: *curl_pushheaders, name: *u8) -> *u8 #c_call #foreign libcurl;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    curl_push_callback :: #type (parent: *CURL, easy: *CURL, num_headers: u32, headers: *curl_pushheaders, userp: *void) -> s32 #c_call;
-} else {
-    curl_push_callback :: #type (parent: *CURL, easy: *CURL, num_headers: u64, headers: *curl_pushheaders, userp: *void) -> s32 #c_call;
-}
-
 // Name: `curl_multi_waitfds()`
 //
 // Desc: Ask curl for fds for polling. The app can use these to poll on. We want
@@ -4413,49 +4431,9 @@ curl_easytype :: enum u32 {
     CURLOT_FUNCTION :: FUNCTION;
 }
 
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // The `CURLOPTTYPE_*` id ranges can still be used to figure out what type/size to use for
-    // [curl_easy_setopt] for the given id
-    curl_easyoption :: struct {
-        name: *u8 #align 4;
-        id: CURLoption;
-        type: curl_easytype;
-        flags: u32;
-    }
-} else {
-    // The `CURLOPTTYPE_*` id ranges can still be used to figure out what type/size to use for
-    // [curl_easy_setopt] for the given id
-    curl_easyoption :: struct {
-        name: *u8 #align 8;
-        id: CURLoption;
-        type: curl_easytype;
-        flags: u32;
-    }
-}
-
 curl_easy_option_by_name :: (name: *u8) -> *curl_easyoption #c_call #foreign libcurl;
 curl_easy_option_by_id :: (id: CURLoption) -> *curl_easyoption #c_call #foreign libcurl;
 curl_easy_option_next :: (prev: *curl_easyoption) -> *curl_easyoption #c_call #foreign libcurl;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    curl_header :: struct {
-        name: *u8 #align 4; // this might not use the same case
-        value: *u8;
-        amount: u32; // number of headers using this name
-        index: u32; // ... of this instance, 0 or higher
-        origin: u32; // see bits below
-        anchor: *void; // handle privately used by libcurl
-    }
-} else {
-    curl_header :: struct {
-        name: *u8 #align 8; // this might not use the same case
-        value: *u8;
-        amount: u64; // number of headers using this name
-        index: u64; // ... of this instance, 0 or higher
-        origin: u32; // see bits below
-        anchor: *void; // handle privately used by libcurl
-    }
-}
 
 CURLHcode :: enum u32 {
     OK :: cast(u32) (0);
@@ -4476,84 +4454,7 @@ CURLHcode :: enum u32 {
     CURLHE_NOT_BUILT_IN :: NOT_BUILT_IN;
 }
 
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    curl_easy_header :: (curl: *CURL, name: *u8, nameindex: u32, origin: u32, request: s32, hout: **curl_header) -> CURLHcode #c_call #foreign libcurl;
-} else {
-    curl_easy_header :: (curl: *CURL, name: *u8, nameindex: u64, origin: u32, request: s32, hout: **curl_header) -> CURLHcode #c_call #foreign libcurl;
-}
-
 curl_easy_nextheader :: (curl: *CURL, origin: u32, request: s32, prev: *curl_header) -> *curl_header #c_call #foreign libcurl;
-
-#if ARCHITECTURE == .X86 {
-    curl_ws_frame :: struct {
-        age: s32 #align 4; // zero
-        flags: s32; // See the `CURLWS_*` defines
-        offset: curl_off_t; // the offset of this data into the frame
-        bytesleft: curl_off_t; // number of pending bytes left of the payload
-        len: u32; // size of the current data chunk
-    }
-
-    // NAME `curl_ws_recv()`
-    //
-    // DESCRIPTION
-    //
-    // Receives data from the websocket connection. Use after successful [curl_easy_perform] with
-    // `CURLOPT_CONNECT_ONLY` option.
-    curl_ws_recv :: (curl: *CURL, buffer: *void, buflen: u32, recv: *u32, metap: **curl_ws_frame) -> CURLcode #c_call #foreign libcurl;
-    // NAME `curl_ws_send()`
-    //
-    // DESCRIPTION
-    //
-    // Sends data over the websocket connection. Use after successful [curl_easy_perform] with
-    // `CURLOPT_CONNECT_ONLY` option.
-    curl_ws_send :: (curl: *CURL, buffer_arg: *void, buflen: u32, sent: *u32, fragsize: curl_off_t, flags: u32) -> CURLcode #c_call #foreign libcurl;
-} else #if ARCHITECTURE == .ARM {
-    curl_ws_frame :: struct {
-        age: s32 #align 8; // zero
-        flags: s32; // See the `CURLWS_*` defines
-        offset: curl_off_t; // the offset of this data into the frame
-        bytesleft: curl_off_t; // number of pending bytes left of the payload
-        len: u32; // size of the current data chunk
-    }
-
-    // NAME `curl_ws_recv()`
-    //
-    // DESCRIPTION
-    //
-    // Receives data from the websocket connection. Use after successful [curl_easy_perform] with
-    // `CURLOPT_CONNECT_ONLY` option.
-    curl_ws_recv :: (curl: *CURL, buffer: *void, buflen: u32, recv: *u32, metap: **curl_ws_frame) -> CURLcode #c_call #foreign libcurl;
-    // NAME `curl_ws_send()`
-    //
-    // DESCRIPTION
-    //
-    // Sends data over the websocket connection. Use after successful [curl_easy_perform] with
-    // `CURLOPT_CONNECT_ONLY` option.
-    curl_ws_send :: (curl: *CURL, buffer_arg: *void, buflen: u32, sent: *u32, fragsize: curl_off_t, flags: u32) -> CURLcode #c_call #foreign libcurl;
-} else {
-    curl_ws_frame :: struct {
-        age: s32 #align 8; // zero
-        flags: s32; // See the `CURLWS_*` defines
-        offset: curl_off_t; // the offset of this data into the frame
-        bytesleft: curl_off_t; // number of pending bytes left of the payload
-        len: u64; // size of the current data chunk
-    }
-
-    // NAME `curl_ws_recv()`
-    //
-    // DESCRIPTION
-    //
-    // Receives data from the websocket connection. Use after successful [curl_easy_perform] with
-    // `CURLOPT_CONNECT_ONLY` option.
-    curl_ws_recv :: (curl: *CURL, buffer: *void, buflen: u64, recv: *u64, metap: **curl_ws_frame) -> CURLcode #c_call #foreign libcurl;
-    // NAME `curl_ws_send()`
-    //
-    // DESCRIPTION
-    //
-    // Sends data over the websocket connection. Use after successful [curl_easy_perform] with
-    // `CURLOPT_CONNECT_ONLY` option.
-    curl_ws_send :: (curl: *CURL, buffer_arg: *void, buflen: u64, sent: *u64, fragsize: curl_off_t, flags: u32) -> CURLcode #c_call #foreign libcurl;
-}
 
 // NAME `curl_ws_start_frame()`
 //
@@ -4566,43 +4467,7 @@ curl_ws_meta :: (curl: *CURL) -> *curl_ws_frame #c_call #foreign libcurl;
 curl_mprintf :: (format: *u8, varargs_0: ..Any) -> s32 #c_call #foreign libcurl;
 curl_mfprintf :: (fd: *FILE, format: *u8, varargs_0: ..Any) -> s32 #c_call #foreign libcurl;
 curl_msprintf :: (buffer: *u8, format: *u8, varargs_0: ..Any) -> s32 #c_call #foreign libcurl;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    curl_msnprintf :: (buffer: *u8, maxlength: u32, format: *u8, varargs_0: ..Any) -> s32 #c_call #foreign libcurl;
-} else {
-    curl_msnprintf :: (buffer: *u8, maxlength: u64, format: *u8, varargs_0: ..Any) -> s32 #c_call #foreign libcurl;
-}
-
 curl_maprintf :: (format: *u8, varargs_0: ..Any) -> *u8 #c_call #foreign libcurl;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    Wcurl_read_callback1 :: #type (unknown0: *u8, unknown1: u32, unknown2: u32, unknown3: *void) -> u32 #c_call;
-    Wcurl_read_callback2 :: #type (unknown0: *u8, unknown1: u32, unknown2: u32, unknown3: *void) -> u32 #c_call;
-    Wcurl_read_callback3 :: #type (unknown0: *u8, unknown1: u32, unknown2: u32, unknown3: *FILE) -> u32 #c_call;
-    Wcurl_read_callback4 :: #type (unknown0: *void, unknown1: u32, unknown2: u32, unknown3: *void) -> u32 #c_call;
-    Wcurl_read_callback5 :: #type (unknown0: *void, unknown1: u32, unknown2: u32, unknown3: *void) -> u32 #c_call;
-    Wcurl_read_callback6 :: #type (unknown0: *void, unknown1: u32, unknown2: u32, unknown3: *FILE) -> u32 #c_call;
-    Wcurl_write_callback1 :: #type (unknown0: *u8, unknown1: u32, unknown2: u32, unknown3: *void) -> u32 #c_call;
-    Wcurl_write_callback2 :: #type (unknown0: *u8, unknown1: u32, unknown2: u32, unknown3: *void) -> u32 #c_call;
-    Wcurl_write_callback3 :: #type (unknown0: *u8, unknown1: u32, unknown2: u32, unknown3: *FILE) -> u32 #c_call;
-    Wcurl_write_callback4 :: #type (unknown0: *void, unknown1: u32, unknown2: u32, unknown3: *void) -> u32 #c_call;
-    Wcurl_write_callback5 :: #type (unknown0: *void, unknown1: u32, unknown2: u32, unknown3: *void) -> u32 #c_call;
-    Wcurl_write_callback6 :: #type (unknown0: *void, unknown1: u32, unknown2: u32, unknown3: *FILE) -> u32 #c_call;
-} else {
-    Wcurl_read_callback1 :: #type (unknown0: *u8, unknown1: u64, unknown2: u64, unknown3: *void) -> u64 #c_call;
-    Wcurl_read_callback2 :: #type (unknown0: *u8, unknown1: u64, unknown2: u64, unknown3: *void) -> u64 #c_call;
-    Wcurl_read_callback3 :: #type (unknown0: *u8, unknown1: u64, unknown2: u64, unknown3: *FILE) -> u64 #c_call;
-    Wcurl_read_callback4 :: #type (unknown0: *void, unknown1: u64, unknown2: u64, unknown3: *void) -> u64 #c_call;
-    Wcurl_read_callback5 :: #type (unknown0: *void, unknown1: u64, unknown2: u64, unknown3: *void) -> u64 #c_call;
-    Wcurl_read_callback6 :: #type (unknown0: *void, unknown1: u64, unknown2: u64, unknown3: *FILE) -> u64 #c_call;
-    Wcurl_write_callback1 :: #type (unknown0: *u8, unknown1: u64, unknown2: u64, unknown3: *void) -> u64 #c_call;
-    Wcurl_write_callback2 :: #type (unknown0: *u8, unknown1: u64, unknown2: u64, unknown3: *void) -> u64 #c_call;
-    Wcurl_write_callback3 :: #type (unknown0: *u8, unknown1: u64, unknown2: u64, unknown3: *FILE) -> u64 #c_call;
-    Wcurl_write_callback4 :: #type (unknown0: *void, unknown1: u64, unknown2: u64, unknown3: *void) -> u64 #c_call;
-    Wcurl_write_callback5 :: #type (unknown0: *void, unknown1: u64, unknown2: u64, unknown3: *void) -> u64 #c_call;
-    Wcurl_write_callback6 :: #type (unknown0: *void, unknown1: u64, unknown2: u64, unknown3: *FILE) -> u64 #c_call;
-}
-
 Wcurl_ioctl_callback1 :: #type (unknown0: *CURL, unknown1: s32, unknown2: *void) -> curlioerr #c_call;
 Wcurl_ioctl_callback2 :: #type (unknown0: *CURL, unknown1: s32, unknown2: *void) -> curlioerr #c_call;
 Wcurl_ioctl_callback3 :: #type (unknown0: *CURL, unknown1: curliocmd, unknown2: *void) -> curlioerr #c_call;
@@ -4615,27 +4480,6 @@ Wcurl_opensocket_callback3 :: #type (unknown0: *void, unknown1: curlsocktype, un
 Wcurl_opensocket_callback4 :: #type (unknown0: *void, unknown1: curlsocktype, unknown2: *curl_sockaddr) -> curl_socket_t #c_call;
 Wcurl_progress_callback1 :: #type (unknown0: *void, unknown1: float64, unknown2: float64, unknown3: float64, unknown4: float64) -> s32 #c_call;
 Wcurl_progress_callback2 :: #type (unknown0: *void, unknown1: float64, unknown2: float64, unknown3: float64, unknown4: float64) -> s32 #c_call;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    Wcurl_debug_callback1 :: #type (unknown0: *CURL, unknown1: curl_infotype, unknown2: *u8, unknown3: u32, unknown4: *void) -> s32 #c_call;
-    Wcurl_debug_callback2 :: #type (unknown0: *CURL, unknown1: curl_infotype, unknown2: *u8, unknown3: u32, unknown4: *void) -> s32 #c_call;
-    Wcurl_debug_callback3 :: #type (unknown0: *CURL, unknown1: curl_infotype, unknown2: *u8, unknown3: u32, unknown4: *void) -> s32 #c_call;
-    Wcurl_debug_callback4 :: #type (unknown0: *CURL, unknown1: curl_infotype, unknown2: *u8, unknown3: u32, unknown4: *void) -> s32 #c_call;
-    Wcurl_debug_callback5 :: #type (unknown0: *CURL, unknown1: curl_infotype, unknown2: *u8, unknown3: u32, unknown4: *void) -> s32 #c_call;
-    Wcurl_debug_callback6 :: #type (unknown0: *CURL, unknown1: curl_infotype, unknown2: *u8, unknown3: u32, unknown4: *void) -> s32 #c_call;
-    Wcurl_debug_callback7 :: #type (unknown0: *CURL, unknown1: curl_infotype, unknown2: *u8, unknown3: u32, unknown4: *void) -> s32 #c_call;
-    Wcurl_debug_callback8 :: #type (unknown0: *CURL, unknown1: curl_infotype, unknown2: *u8, unknown3: u32, unknown4: *void) -> s32 #c_call;
-} else {
-    Wcurl_debug_callback1 :: #type (unknown0: *CURL, unknown1: curl_infotype, unknown2: *u8, unknown3: u64, unknown4: *void) -> s32 #c_call;
-    Wcurl_debug_callback2 :: #type (unknown0: *CURL, unknown1: curl_infotype, unknown2: *u8, unknown3: u64, unknown4: *void) -> s32 #c_call;
-    Wcurl_debug_callback3 :: #type (unknown0: *CURL, unknown1: curl_infotype, unknown2: *u8, unknown3: u64, unknown4: *void) -> s32 #c_call;
-    Wcurl_debug_callback4 :: #type (unknown0: *CURL, unknown1: curl_infotype, unknown2: *u8, unknown3: u64, unknown4: *void) -> s32 #c_call;
-    Wcurl_debug_callback5 :: #type (unknown0: *CURL, unknown1: curl_infotype, unknown2: *u8, unknown3: u64, unknown4: *void) -> s32 #c_call;
-    Wcurl_debug_callback6 :: #type (unknown0: *CURL, unknown1: curl_infotype, unknown2: *u8, unknown3: u64, unknown4: *void) -> s32 #c_call;
-    Wcurl_debug_callback7 :: #type (unknown0: *CURL, unknown1: curl_infotype, unknown2: *u8, unknown3: u64, unknown4: *void) -> s32 #c_call;
-    Wcurl_debug_callback8 :: #type (unknown0: *CURL, unknown1: curl_infotype, unknown2: *u8, unknown3: u64, unknown4: *void) -> s32 #c_call;
-}
-
 Wcurl_ssl_ctx_callback1 :: #type (unknown0: *CURL, unknown1: *void, unknown2: *void) -> CURLcode #c_call;
 Wcurl_ssl_ctx_callback2 :: #type (unknown0: *CURL, unknown1: *void, unknown2: *void) -> CURLcode #c_call;
 Wcurl_ssl_ctx_callback3 :: #type (unknown0: *CURL, unknown1: *void, unknown2: *void) -> CURLcode #c_call;
@@ -4644,63 +4488,13 @@ Wcurl_ssl_ctx_callback5 :: Wcurl_ssl_ctx_callback1;
 Wcurl_ssl_ctx_callback6 :: Wcurl_ssl_ctx_callback1;
 Wcurl_ssl_ctx_callback7 :: Wcurl_ssl_ctx_callback1;
 Wcurl_ssl_ctx_callback8 :: Wcurl_ssl_ctx_callback1;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    Wcurl_conv_callback1 :: #type (unknown0: *u8, length: u32) -> CURLcode #c_call;
-    Wcurl_conv_callback2 :: #type (unknown0: *u8, length: u32) -> CURLcode #c_call;
-    Wcurl_conv_callback3 :: #type (unknown0: *void, length: u32) -> CURLcode #c_call;
-    Wcurl_conv_callback4 :: #type (unknown0: *void, length: u32) -> CURLcode #c_call;
-} else {
-    Wcurl_conv_callback1 :: #type (unknown0: *u8, length: u64) -> CURLcode #c_call;
-    Wcurl_conv_callback2 :: #type (unknown0: *u8, length: u64) -> CURLcode #c_call;
-    Wcurl_conv_callback3 :: #type (unknown0: *void, length: u64) -> CURLcode #c_call;
-    Wcurl_conv_callback4 :: #type (unknown0: *void, length: u64) -> CURLcode #c_call;
-}
-
 Wcurl_seek_callback1 :: #type (unknown0: *void, unknown1: curl_off_t, unknown2: s32) -> CURLcode #c_call;
 Wcurl_seek_callback2 :: #type (unknown0: *void, unknown1: curl_off_t, unknown2: s32) -> CURLcode #c_call;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    Wcurl_chunk_bgn_callback1 :: #type (unknown0: *curl_fileinfo, unknown1: *void, unknown2: s32) -> s32 #c_call;
-    Wcurl_chunk_bgn_callback2 :: #type (unknown0: *void, unknown1: *void, unknown2: s32) -> s32 #c_call;
-    Wcurl_interleave_callback1 :: #type (p: *void, s: u32, n: u32, u: *void) -> u32 #c_call;
-    Wcurl_interleave_callback2 :: #type (p: *u8, s: u32, n: u32, u: *void) -> u32 #c_call;
-} else {
-    Wcurl_chunk_bgn_callback1 :: #type (unknown0: *curl_fileinfo, unknown1: *void, unknown2: s32) -> s64 #c_call;
-    Wcurl_chunk_bgn_callback2 :: #type (unknown0: *void, unknown1: *void, unknown2: s32) -> s64 #c_call;
-    Wcurl_interleave_callback1 :: #type (p: *void, s: u64, n: u64, u: *void) -> u64 #c_call;
-    Wcurl_interleave_callback2 :: #type (p: *u8, s: u64, n: u64, u: *void) -> u64 #c_call;
-}
-
 #scope_file
 #assert(size_of(fd_set) == 128);
 
 #if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
     #assert(align_of(fd_set) == 4);
-} else {
-    #assert(align_of(fd_set) == 8);
-}
-
-#assert(offset_of(fd_set, "__fds_bits") == 0);
-#assert(size_of(sockaddr) == 16);
-#assert(align_of(sockaddr) == 2);
-#assert(offset_of(sockaddr, "sa_family") == 0);
-#assert(offset_of(sockaddr, "sa_data") == 2);
-
-#if ARCHITECTURE == .X86 {
-    #assert(size_of(_IO_FILE) == 148);
-    #assert(align_of(_IO_FILE) == 4);
-} else #if ARCHITECTURE == .ARM {
-    #assert(size_of(_IO_FILE) == 152);
-    #assert(align_of(_IO_FILE) == 8);
-} else {
-    #assert(size_of(_IO_FILE) == 216);
-    #assert(align_of(_IO_FILE) == 8);
-}
-
-#assert(offset_of(_IO_FILE, "_flags") == 0);
-
-#if ARCHITECTURE == .X86 {
     #assert(offset_of(_IO_FILE, "_IO_read_ptr") == 4);
     #assert(offset_of(_IO_FILE, "_IO_read_end") == 8);
     #assert(offset_of(_IO_FILE, "_IO_read_base") == 12);
@@ -4721,83 +4515,6 @@ Wcurl_seek_callback2 :: #type (unknown0: *void, unknown1: curl_off_t, unknown2: 
     #assert(offset_of(_IO_FILE, "_vtable_offset") == 70);
     #assert(offset_of(_IO_FILE, "_shortbuf") == 71);
     #assert(offset_of(_IO_FILE, "_lock") == 72);
-    #assert(offset_of(_IO_FILE, "_offset") == 76);
-    #assert(offset_of(_IO_FILE, "_codecvt") == 84);
-    #assert(offset_of(_IO_FILE, "_wide_data") == 88);
-    #assert(offset_of(_IO_FILE, "_freeres_list") == 92);
-    #assert(offset_of(_IO_FILE, "_freeres_buf") == 96);
-    #assert(offset_of(_IO_FILE, "__pad5") == 100);
-    #assert(offset_of(_IO_FILE, "_mode") == 104);
-    #assert(offset_of(_IO_FILE, "_unused2") == 108);
-    #assert(size_of(curl_httppost) == 60);
-    #assert(align_of(curl_httppost) == 4);
-} else #if ARCHITECTURE == .ARM {
-    #assert(offset_of(_IO_FILE, "_IO_read_ptr") == 4);
-    #assert(offset_of(_IO_FILE, "_IO_read_end") == 8);
-    #assert(offset_of(_IO_FILE, "_IO_read_base") == 12);
-    #assert(offset_of(_IO_FILE, "_IO_write_base") == 16);
-    #assert(offset_of(_IO_FILE, "_IO_write_ptr") == 20);
-    #assert(offset_of(_IO_FILE, "_IO_write_end") == 24);
-    #assert(offset_of(_IO_FILE, "_IO_buf_base") == 28);
-    #assert(offset_of(_IO_FILE, "_IO_buf_end") == 32);
-    #assert(offset_of(_IO_FILE, "_IO_save_base") == 36);
-    #assert(offset_of(_IO_FILE, "_IO_backup_base") == 40);
-    #assert(offset_of(_IO_FILE, "_IO_save_end") == 44);
-    #assert(offset_of(_IO_FILE, "_markers") == 48);
-    #assert(offset_of(_IO_FILE, "_chain") == 52);
-    #assert(offset_of(_IO_FILE, "_fileno") == 56);
-    #assert(offset_of(_IO_FILE, "_flags2") == 60);
-    #assert(offset_of(_IO_FILE, "_old_offset") == 64);
-    #assert(offset_of(_IO_FILE, "_cur_column") == 68);
-    #assert(offset_of(_IO_FILE, "_vtable_offset") == 70);
-    #assert(offset_of(_IO_FILE, "_shortbuf") == 71);
-    #assert(offset_of(_IO_FILE, "_lock") == 72);
-    #assert(offset_of(_IO_FILE, "_offset") == 80);
-    #assert(offset_of(_IO_FILE, "_codecvt") == 88);
-    #assert(offset_of(_IO_FILE, "_wide_data") == 92);
-    #assert(offset_of(_IO_FILE, "_freeres_list") == 96);
-    #assert(offset_of(_IO_FILE, "_freeres_buf") == 100);
-    #assert(offset_of(_IO_FILE, "__pad5") == 104);
-    #assert(offset_of(_IO_FILE, "_mode") == 108);
-    #assert(offset_of(_IO_FILE, "_unused2") == 112);
-    #assert(size_of(curl_httppost) == 64);
-    #assert(align_of(curl_httppost) == 8);
-} else {
-    #assert(offset_of(_IO_FILE, "_IO_read_ptr") == 8);
-    #assert(offset_of(_IO_FILE, "_IO_read_end") == 16);
-    #assert(offset_of(_IO_FILE, "_IO_read_base") == 24);
-    #assert(offset_of(_IO_FILE, "_IO_write_base") == 32);
-    #assert(offset_of(_IO_FILE, "_IO_write_ptr") == 40);
-    #assert(offset_of(_IO_FILE, "_IO_write_end") == 48);
-    #assert(offset_of(_IO_FILE, "_IO_buf_base") == 56);
-    #assert(offset_of(_IO_FILE, "_IO_buf_end") == 64);
-    #assert(offset_of(_IO_FILE, "_IO_save_base") == 72);
-    #assert(offset_of(_IO_FILE, "_IO_backup_base") == 80);
-    #assert(offset_of(_IO_FILE, "_IO_save_end") == 88);
-    #assert(offset_of(_IO_FILE, "_markers") == 96);
-    #assert(offset_of(_IO_FILE, "_chain") == 104);
-    #assert(offset_of(_IO_FILE, "_fileno") == 112);
-    #assert(offset_of(_IO_FILE, "_flags2") == 116);
-    #assert(offset_of(_IO_FILE, "_old_offset") == 120);
-    #assert(offset_of(_IO_FILE, "_cur_column") == 128);
-    #assert(offset_of(_IO_FILE, "_vtable_offset") == 130);
-    #assert(offset_of(_IO_FILE, "_shortbuf") == 131);
-    #assert(offset_of(_IO_FILE, "_lock") == 136);
-    #assert(offset_of(_IO_FILE, "_offset") == 144);
-    #assert(offset_of(_IO_FILE, "_codecvt") == 152);
-    #assert(offset_of(_IO_FILE, "_wide_data") == 160);
-    #assert(offset_of(_IO_FILE, "_freeres_list") == 168);
-    #assert(offset_of(_IO_FILE, "_freeres_buf") == 176);
-    #assert(offset_of(_IO_FILE, "__pad5") == 184);
-    #assert(offset_of(_IO_FILE, "_mode") == 192);
-    #assert(offset_of(_IO_FILE, "_unused2") == 196);
-    #assert(size_of(curl_httppost) == 112);
-    #assert(align_of(curl_httppost) == 8);
-}
-
-#assert(offset_of(curl_httppost, "next") == 0);
-
-#if ARCHITECTURE == .X86 {
     #assert(offset_of(curl_httppost, "name") == 4);
     #assert(offset_of(curl_httppost, "namelength") == 8);
     #assert(offset_of(curl_httppost, "contents") == 12);
@@ -4810,207 +4527,40 @@ Wcurl_seek_callback2 :: #type (unknown0: *void, unknown1: curl_off_t, unknown2: 
     #assert(offset_of(curl_httppost, "flags") == 40);
     #assert(offset_of(curl_httppost, "showfilename") == 44);
     #assert(offset_of(curl_httppost, "userp") == 48);
-    #assert(offset_of(curl_httppost, "contentlen") == 52);
-    #assert(size_of(curl_fileinfo) == 76);
-    #assert(align_of(curl_fileinfo) == 4);
-} else #if ARCHITECTURE == .ARM {
-    #assert(offset_of(curl_httppost, "name") == 4);
-    #assert(offset_of(curl_httppost, "namelength") == 8);
-    #assert(offset_of(curl_httppost, "contents") == 12);
-    #assert(offset_of(curl_httppost, "contentslength") == 16);
-    #assert(offset_of(curl_httppost, "buffer") == 20);
-    #assert(offset_of(curl_httppost, "bufferlength") == 24);
-    #assert(offset_of(curl_httppost, "contenttype") == 28);
-    #assert(offset_of(curl_httppost, "contentheader") == 32);
-    #assert(offset_of(curl_httppost, "more") == 36);
-    #assert(offset_of(curl_httppost, "flags") == 40);
-    #assert(offset_of(curl_httppost, "showfilename") == 44);
-    #assert(offset_of(curl_httppost, "userp") == 48);
-    #assert(offset_of(curl_httppost, "contentlen") == 56);
-    #assert(size_of(curl_fileinfo) == 80);
-    #assert(align_of(curl_fileinfo) == 8);
-} else {
-    #assert(offset_of(curl_httppost, "name") == 8);
-    #assert(offset_of(curl_httppost, "namelength") == 16);
-    #assert(offset_of(curl_httppost, "contents") == 24);
-    #assert(offset_of(curl_httppost, "contentslength") == 32);
-    #assert(offset_of(curl_httppost, "buffer") == 40);
-    #assert(offset_of(curl_httppost, "bufferlength") == 48);
-    #assert(offset_of(curl_httppost, "contenttype") == 56);
-    #assert(offset_of(curl_httppost, "contentheader") == 64);
-    #assert(offset_of(curl_httppost, "more") == 72);
-    #assert(offset_of(curl_httppost, "flags") == 80);
-    #assert(offset_of(curl_httppost, "showfilename") == 88);
-    #assert(offset_of(curl_httppost, "userp") == 96);
-    #assert(offset_of(curl_httppost, "contentlen") == 104);
-    #assert(size_of(curl_fileinfo) == 128);
-    #assert(align_of(curl_fileinfo) == 8);
-}
-
-#assert(offset_of(curl_fileinfo, "filename") == 0);
-
-#if ARCHITECTURE == .X86 {
     #assert(offset_of(curl_fileinfo, "filetype") == 4);
     #assert(offset_of(curl_fileinfo, "time") == 8);
     #assert(offset_of(curl_fileinfo, "perm") == 16);
     #assert(offset_of(curl_fileinfo, "uid") == 20);
     #assert(offset_of(curl_fileinfo, "gid") == 24);
-    #assert(offset_of(curl_fileinfo, "size") == 28);
-    #assert(offset_of(curl_fileinfo, "hardlinks") == 36);
-    #assert(offset_of(curl_fileinfo, "strings") == 40);
-    #assert(offset_of(curl_fileinfo, "flags") == 60);
-    #assert(offset_of(curl_fileinfo, "b_data") == 64);
-    #assert(offset_of(curl_fileinfo, "b_size") == 68);
-    #assert(offset_of(curl_fileinfo, "b_used") == 72);
-} else #if ARCHITECTURE == .ARM {
-    #assert(offset_of(curl_fileinfo, "filetype") == 4);
-    #assert(offset_of(curl_fileinfo, "time") == 8);
-    #assert(offset_of(curl_fileinfo, "perm") == 16);
-    #assert(offset_of(curl_fileinfo, "uid") == 20);
-    #assert(offset_of(curl_fileinfo, "gid") == 24);
-    #assert(offset_of(curl_fileinfo, "size") == 32);
-    #assert(offset_of(curl_fileinfo, "hardlinks") == 40);
-    #assert(offset_of(curl_fileinfo, "strings") == 44);
-    #assert(offset_of(curl_fileinfo, "flags") == 64);
-    #assert(offset_of(curl_fileinfo, "b_data") == 68);
-    #assert(offset_of(curl_fileinfo, "b_size") == 72);
-    #assert(offset_of(curl_fileinfo, "b_used") == 76);
-} else {
-    #assert(offset_of(curl_fileinfo, "filetype") == 8);
-    #assert(offset_of(curl_fileinfo, "time") == 16);
-    #assert(offset_of(curl_fileinfo, "perm") == 24);
-    #assert(offset_of(curl_fileinfo, "uid") == 28);
-    #assert(offset_of(curl_fileinfo, "gid") == 32);
-    #assert(offset_of(curl_fileinfo, "size") == 40);
-    #assert(offset_of(curl_fileinfo, "hardlinks") == 48);
-    #assert(offset_of(curl_fileinfo, "strings") == 56);
-    #assert(offset_of(curl_fileinfo, "flags") == 96);
-    #assert(offset_of(curl_fileinfo, "b_data") == 104);
-    #assert(offset_of(curl_fileinfo, "b_size") == 112);
-    #assert(offset_of(curl_fileinfo, "b_used") == 120);
-}
-
-#assert(size_of(curl_sockaddr) == 32);
-#assert(align_of(curl_sockaddr) == 4);
-#assert(offset_of(curl_sockaddr, "family") == 0);
-#assert(offset_of(curl_sockaddr, "socktype") == 4);
-#assert(offset_of(curl_sockaddr, "protocol") == 8);
-#assert(offset_of(curl_sockaddr, "addrlen") == 12);
-#assert(offset_of(curl_sockaddr, "addr") == 16);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
     #assert(size_of(curl_khkey) == 12);
     #assert(align_of(curl_khkey) == 4);
-} else {
-    #assert(size_of(curl_khkey) == 24);
-    #assert(align_of(curl_khkey) == 8);
-}
-
-#assert(offset_of(curl_khkey, "key") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
     #assert(offset_of(curl_khkey, "len") == 4);
     #assert(offset_of(curl_khkey, "keytype") == 8);
     #assert(size_of(curl_hstsentry) == 28);
     #assert(align_of(curl_hstsentry) == 4);
-} else {
-    #assert(offset_of(curl_khkey, "len") == 8);
-    #assert(offset_of(curl_khkey, "keytype") == 16);
-    #assert(size_of(curl_hstsentry) == 40);
-    #assert(align_of(curl_hstsentry) == 8);
-}
-
-#assert(offset_of(curl_hstsentry, "name") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
     #assert(offset_of(curl_hstsentry, "namelen") == 4);
     #assert(offset_of(curl_hstsentry, "__bitfield") == 8);
     #assert(offset_of(curl_hstsentry, "expire") == 9);
     #assert(size_of(curl_index) == 8);
     #assert(align_of(curl_index) == 4);
-} else {
-    #assert(offset_of(curl_hstsentry, "namelen") == 8);
-    #assert(offset_of(curl_hstsentry, "__bitfield") == 16);
-    #assert(offset_of(curl_hstsentry, "expire") == 17);
-    #assert(size_of(curl_index) == 16);
-    #assert(align_of(curl_index) == 8);
-}
-
-#assert(offset_of(curl_index, "index") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
     #assert(offset_of(curl_index, "total") == 4);
     #assert(size_of(curl_forms) == 8);
     #assert(align_of(curl_forms) == 4);
-} else {
-    #assert(offset_of(curl_index, "total") == 8);
-    #assert(size_of(curl_forms) == 16);
-    #assert(align_of(curl_forms) == 8);
-}
-
-#assert(offset_of(curl_forms, "option") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
     #assert(offset_of(curl_forms, "value") == 4);
     #assert(size_of(curl_slist) == 8);
     #assert(align_of(curl_slist) == 4);
-} else {
-    #assert(offset_of(curl_forms, "value") == 8);
-    #assert(size_of(curl_slist) == 16);
-    #assert(align_of(curl_slist) == 8);
-}
-
-#assert(offset_of(curl_slist, "data") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
     #assert(offset_of(curl_slist, "next") == 4);
     #assert(size_of(curl_ssl_backend) == 8);
     #assert(align_of(curl_ssl_backend) == 4);
-} else {
-    #assert(offset_of(curl_slist, "next") == 8);
-    #assert(size_of(curl_ssl_backend) == 16);
-    #assert(align_of(curl_ssl_backend) == 8);
-}
-
-#assert(offset_of(curl_ssl_backend, "id") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
     #assert(offset_of(curl_ssl_backend, "name") == 4);
     #assert(size_of(curl_certinfo) == 8);
     #assert(align_of(curl_certinfo) == 4);
-} else {
-    #assert(offset_of(curl_ssl_backend, "name") == 8);
-    #assert(size_of(curl_certinfo) == 16);
-    #assert(align_of(curl_certinfo) == 8);
-}
-
-#assert(offset_of(curl_certinfo, "num_of_certs") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
     #assert(offset_of(curl_certinfo, "certinfo") == 4);
     #assert(size_of(curl_tlssessioninfo) == 8);
     #assert(align_of(curl_tlssessioninfo) == 4);
-} else {
-    #assert(offset_of(curl_certinfo, "certinfo") == 8);
-    #assert(size_of(curl_tlssessioninfo) == 16);
-    #assert(align_of(curl_tlssessioninfo) == 8);
-}
-
-#assert(offset_of(curl_tlssessioninfo, "backend") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
     #assert(offset_of(curl_tlssessioninfo, "internals") == 4);
     #assert(size_of(curl_version_info_data) == 108);
     #assert(align_of(curl_version_info_data) == 4);
-} else {
-    #assert(offset_of(curl_tlssessioninfo, "internals") == 8);
-    #assert(size_of(curl_version_info_data) == 216);
-    #assert(align_of(curl_version_info_data) == 8);
-}
-
-#assert(offset_of(curl_version_info_data, "age") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
     #assert(offset_of(curl_version_info_data, "version") == 4);
     #assert(offset_of(curl_version_info_data, "version_num") == 8);
     #assert(offset_of(curl_version_info_data, "host") == 12);
@@ -5039,7 +4589,92 @@ Wcurl_seek_callback2 :: #type (unknown0: *void, unknown1: curl_off_t, unknown2: 
     #assert(offset_of(curl_version_info_data, "rtmp_version") == 104);
     #assert(size_of(curl_blob) == 12);
     #assert(align_of(curl_blob) == 4);
+    #assert(offset_of(curl_blob, "len") == 4);
+    #assert(offset_of(curl_blob, "flags") == 8);
+    #assert(size_of(CURLMsg) == 12);
+    #assert(align_of(CURLMsg) == 4);
+    #assert(offset_of(CURLMsg, "easy_handle") == 4);
+    #assert(offset_of(CURLMsg, "data") == 8);
+    #assert(size_of(curl_easyoption) == 16);
+    #assert(align_of(curl_easyoption) == 4);
+    #assert(offset_of(curl_easyoption, "id") == 4);
+    #assert(offset_of(curl_easyoption, "type") == 8);
+    #assert(offset_of(curl_easyoption, "flags") == 12);
+    #assert(size_of(curl_header) == 24);
+    #assert(align_of(curl_header) == 4);
+    #assert(offset_of(curl_header, "value") == 4);
+    #assert(offset_of(curl_header, "amount") == 8);
+    #assert(offset_of(curl_header, "index") == 12);
+    #assert(offset_of(curl_header, "origin") == 16);
+    #assert(offset_of(curl_header, "anchor") == 20);
 } else {
+    #assert(align_of(fd_set) == 8);
+    #assert(offset_of(_IO_FILE, "_IO_read_ptr") == 8);
+    #assert(offset_of(_IO_FILE, "_IO_read_end") == 16);
+    #assert(offset_of(_IO_FILE, "_IO_read_base") == 24);
+    #assert(offset_of(_IO_FILE, "_IO_write_base") == 32);
+    #assert(offset_of(_IO_FILE, "_IO_write_ptr") == 40);
+    #assert(offset_of(_IO_FILE, "_IO_write_end") == 48);
+    #assert(offset_of(_IO_FILE, "_IO_buf_base") == 56);
+    #assert(offset_of(_IO_FILE, "_IO_buf_end") == 64);
+    #assert(offset_of(_IO_FILE, "_IO_save_base") == 72);
+    #assert(offset_of(_IO_FILE, "_IO_backup_base") == 80);
+    #assert(offset_of(_IO_FILE, "_IO_save_end") == 88);
+    #assert(offset_of(_IO_FILE, "_markers") == 96);
+    #assert(offset_of(_IO_FILE, "_chain") == 104);
+    #assert(offset_of(_IO_FILE, "_fileno") == 112);
+    #assert(offset_of(_IO_FILE, "_flags2") == 116);
+    #assert(offset_of(_IO_FILE, "_old_offset") == 120);
+    #assert(offset_of(_IO_FILE, "_cur_column") == 128);
+    #assert(offset_of(_IO_FILE, "_vtable_offset") == 130);
+    #assert(offset_of(_IO_FILE, "_shortbuf") == 131);
+    #assert(offset_of(_IO_FILE, "_lock") == 136);
+    #assert(offset_of(curl_httppost, "name") == 8);
+    #assert(offset_of(curl_httppost, "namelength") == 16);
+    #assert(offset_of(curl_httppost, "contents") == 24);
+    #assert(offset_of(curl_httppost, "contentslength") == 32);
+    #assert(offset_of(curl_httppost, "buffer") == 40);
+    #assert(offset_of(curl_httppost, "bufferlength") == 48);
+    #assert(offset_of(curl_httppost, "contenttype") == 56);
+    #assert(offset_of(curl_httppost, "contentheader") == 64);
+    #assert(offset_of(curl_httppost, "more") == 72);
+    #assert(offset_of(curl_httppost, "flags") == 80);
+    #assert(offset_of(curl_httppost, "showfilename") == 88);
+    #assert(offset_of(curl_httppost, "userp") == 96);
+    #assert(offset_of(curl_fileinfo, "filetype") == 8);
+    #assert(offset_of(curl_fileinfo, "time") == 16);
+    #assert(offset_of(curl_fileinfo, "perm") == 24);
+    #assert(offset_of(curl_fileinfo, "uid") == 28);
+    #assert(offset_of(curl_fileinfo, "gid") == 32);
+    #assert(size_of(curl_khkey) == 24);
+    #assert(align_of(curl_khkey) == 8);
+    #assert(offset_of(curl_khkey, "len") == 8);
+    #assert(offset_of(curl_khkey, "keytype") == 16);
+    #assert(size_of(curl_hstsentry) == 40);
+    #assert(align_of(curl_hstsentry) == 8);
+    #assert(offset_of(curl_hstsentry, "namelen") == 8);
+    #assert(offset_of(curl_hstsentry, "__bitfield") == 16);
+    #assert(offset_of(curl_hstsentry, "expire") == 17);
+    #assert(size_of(curl_index) == 16);
+    #assert(align_of(curl_index) == 8);
+    #assert(offset_of(curl_index, "total") == 8);
+    #assert(size_of(curl_forms) == 16);
+    #assert(align_of(curl_forms) == 8);
+    #assert(offset_of(curl_forms, "value") == 8);
+    #assert(size_of(curl_slist) == 16);
+    #assert(align_of(curl_slist) == 8);
+    #assert(offset_of(curl_slist, "next") == 8);
+    #assert(size_of(curl_ssl_backend) == 16);
+    #assert(align_of(curl_ssl_backend) == 8);
+    #assert(offset_of(curl_ssl_backend, "name") == 8);
+    #assert(size_of(curl_certinfo) == 16);
+    #assert(align_of(curl_certinfo) == 8);
+    #assert(offset_of(curl_certinfo, "certinfo") == 8);
+    #assert(size_of(curl_tlssessioninfo) == 16);
+    #assert(align_of(curl_tlssessioninfo) == 8);
+    #assert(offset_of(curl_tlssessioninfo, "internals") == 8);
+    #assert(size_of(curl_version_info_data) == 216);
+    #assert(align_of(curl_version_info_data) == 8);
     #assert(offset_of(curl_version_info_data, "version") == 8);
     #assert(offset_of(curl_version_info_data, "version_num") == 16);
     #assert(offset_of(curl_version_info_data, "host") == 24);
@@ -5068,90 +4703,136 @@ Wcurl_seek_callback2 :: #type (unknown0: *void, unknown1: curl_off_t, unknown2: 
     #assert(offset_of(curl_version_info_data, "rtmp_version") == 208);
     #assert(size_of(curl_blob) == 24);
     #assert(align_of(curl_blob) == 8);
-}
-
-#assert(offset_of(curl_blob, "data") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(curl_blob, "len") == 4);
-    #assert(offset_of(curl_blob, "flags") == 8);
-    #assert(size_of(CURLMsg) == 12);
-    #assert(align_of(CURLMsg) == 4);
-} else {
     #assert(offset_of(curl_blob, "len") == 8);
     #assert(offset_of(curl_blob, "flags") == 16);
     #assert(size_of(CURLMsg) == 24);
     #assert(align_of(CURLMsg) == 8);
-}
-
-#assert(offset_of(CURLMsg, "msg") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(CURLMsg, "easy_handle") == 4);
-    #assert(offset_of(CURLMsg, "data") == 8);
-} else {
     #assert(offset_of(CURLMsg, "easy_handle") == 8);
     #assert(offset_of(CURLMsg, "data") == 16);
-}
-
-#assert(size_of(curl_waitfd) == 8);
-#assert(align_of(curl_waitfd) == 4);
-#assert(offset_of(curl_waitfd, "fd") == 0);
-#assert(offset_of(curl_waitfd, "events") == 4);
-#assert(offset_of(curl_waitfd, "revents") == 6);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(size_of(curl_easyoption) == 16);
-    #assert(align_of(curl_easyoption) == 4);
-} else {
     #assert(size_of(curl_easyoption) == 24);
     #assert(align_of(curl_easyoption) == 8);
-}
-
-#assert(offset_of(curl_easyoption, "name") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(curl_easyoption, "id") == 4);
-    #assert(offset_of(curl_easyoption, "type") == 8);
-    #assert(offset_of(curl_easyoption, "flags") == 12);
-    #assert(size_of(curl_header) == 24);
-    #assert(align_of(curl_header) == 4);
-} else {
     #assert(offset_of(curl_easyoption, "id") == 8);
     #assert(offset_of(curl_easyoption, "type") == 12);
     #assert(offset_of(curl_easyoption, "flags") == 16);
     #assert(size_of(curl_header) == 48);
     #assert(align_of(curl_header) == 8);
-}
-
-#assert(offset_of(curl_header, "name") == 0);
-
-#if ARCHITECTURE == .X86 {
-    #assert(offset_of(curl_header, "value") == 4);
-    #assert(offset_of(curl_header, "amount") == 8);
-    #assert(offset_of(curl_header, "index") == 12);
-    #assert(offset_of(curl_header, "origin") == 16);
-    #assert(offset_of(curl_header, "anchor") == 20);
-    #assert(size_of(curl_ws_frame) == 28);
-    #assert(align_of(curl_ws_frame) == 4);
-} else #if ARCHITECTURE == .ARM {
-    #assert(offset_of(curl_header, "value") == 4);
-    #assert(offset_of(curl_header, "amount") == 8);
-    #assert(offset_of(curl_header, "index") == 12);
-    #assert(offset_of(curl_header, "origin") == 16);
-    #assert(offset_of(curl_header, "anchor") == 20);
-    #assert(size_of(curl_ws_frame) == 32);
-    #assert(align_of(curl_ws_frame) == 8);
-} else {
     #assert(offset_of(curl_header, "value") == 8);
     #assert(offset_of(curl_header, "amount") == 16);
     #assert(offset_of(curl_header, "index") == 24);
     #assert(offset_of(curl_header, "origin") == 32);
     #assert(offset_of(curl_header, "anchor") == 40);
+}
+
+#assert(offset_of(fd_set, "__fds_bits") == 0);
+#assert(size_of(sockaddr) == 16);
+#assert(align_of(sockaddr) == 2);
+#assert(offset_of(sockaddr, "sa_family") == 0);
+#assert(offset_of(sockaddr, "sa_data") == 2);
+
+#if ARCHITECTURE == .X86 {
+    #assert(size_of(_IO_FILE) == 148);
+    #assert(offset_of(_IO_FILE, "_offset") == 76);
+    #assert(offset_of(_IO_FILE, "_codecvt") == 84);
+    #assert(offset_of(_IO_FILE, "_wide_data") == 88);
+    #assert(offset_of(_IO_FILE, "_freeres_list") == 92);
+    #assert(offset_of(_IO_FILE, "_freeres_buf") == 96);
+    #assert(offset_of(_IO_FILE, "__pad5") == 100);
+    #assert(offset_of(_IO_FILE, "_mode") == 104);
+    #assert(offset_of(_IO_FILE, "_unused2") == 108);
+    #assert(size_of(curl_httppost) == 60);
+    #assert(offset_of(curl_httppost, "contentlen") == 52);
+    #assert(size_of(curl_fileinfo) == 76);
+    #assert(offset_of(curl_fileinfo, "size") == 28);
+    #assert(offset_of(curl_fileinfo, "hardlinks") == 36);
+    #assert(offset_of(curl_fileinfo, "strings") == 40);
+    #assert(offset_of(curl_fileinfo, "flags") == 60);
+    #assert(offset_of(curl_fileinfo, "b_data") == 64);
+    #assert(offset_of(curl_fileinfo, "b_size") == 68);
+    #assert(offset_of(curl_fileinfo, "b_used") == 72);
+} else #if ARCHITECTURE == .ARM {
+    #assert(size_of(_IO_FILE) == 152);
+    #assert(offset_of(_IO_FILE, "_offset") == 80);
+    #assert(offset_of(_IO_FILE, "_codecvt") == 88);
+    #assert(offset_of(_IO_FILE, "_wide_data") == 92);
+    #assert(offset_of(_IO_FILE, "_freeres_list") == 96);
+    #assert(offset_of(_IO_FILE, "_freeres_buf") == 100);
+    #assert(offset_of(_IO_FILE, "__pad5") == 104);
+    #assert(offset_of(_IO_FILE, "_mode") == 108);
+    #assert(offset_of(_IO_FILE, "_unused2") == 112);
+    #assert(size_of(curl_httppost) == 64);
+    #assert(offset_of(curl_httppost, "contentlen") == 56);
+    #assert(size_of(curl_fileinfo) == 80);
+    #assert(offset_of(curl_fileinfo, "size") == 32);
+    #assert(offset_of(curl_fileinfo, "hardlinks") == 40);
+    #assert(offset_of(curl_fileinfo, "strings") == 44);
+    #assert(offset_of(curl_fileinfo, "flags") == 64);
+    #assert(offset_of(curl_fileinfo, "b_data") == 68);
+    #assert(offset_of(curl_fileinfo, "b_size") == 72);
+    #assert(offset_of(curl_fileinfo, "b_used") == 76);
+} else {
+    #assert(size_of(_IO_FILE) == 216);
+    #assert(offset_of(_IO_FILE, "_offset") == 144);
+    #assert(offset_of(_IO_FILE, "_codecvt") == 152);
+    #assert(offset_of(_IO_FILE, "_wide_data") == 160);
+    #assert(offset_of(_IO_FILE, "_freeres_list") == 168);
+    #assert(offset_of(_IO_FILE, "_freeres_buf") == 176);
+    #assert(offset_of(_IO_FILE, "__pad5") == 184);
+    #assert(offset_of(_IO_FILE, "_mode") == 192);
+    #assert(offset_of(_IO_FILE, "_unused2") == 196);
+    #assert(size_of(curl_httppost) == 112);
+    #assert(offset_of(curl_httppost, "contentlen") == 104);
+    #assert(size_of(curl_fileinfo) == 128);
+    #assert(offset_of(curl_fileinfo, "size") == 40);
+    #assert(offset_of(curl_fileinfo, "hardlinks") == 48);
+    #assert(offset_of(curl_fileinfo, "strings") == 56);
+    #assert(offset_of(curl_fileinfo, "flags") == 96);
+    #assert(offset_of(curl_fileinfo, "b_data") == 104);
+    #assert(offset_of(curl_fileinfo, "b_size") == 112);
+    #assert(offset_of(curl_fileinfo, "b_used") == 120);
+}
+
+#if ARCHITECTURE == .X86 {
+    #assert(align_of(_IO_FILE) == 4);
+    #assert(align_of(curl_httppost) == 4);
+    #assert(align_of(curl_fileinfo) == 4);
+    #assert(size_of(curl_ws_frame) == 28);
+    #assert(align_of(curl_ws_frame) == 4);
+} else {
+    #assert(align_of(_IO_FILE) == 8);
+    #assert(align_of(curl_httppost) == 8);
+    #assert(align_of(curl_fileinfo) == 8);
     #assert(size_of(curl_ws_frame) == 32);
     #assert(align_of(curl_ws_frame) == 8);
 }
 
+#assert(offset_of(_IO_FILE, "_flags") == 0);
+#assert(offset_of(curl_httppost, "next") == 0);
+#assert(offset_of(curl_fileinfo, "filename") == 0);
+#assert(size_of(curl_sockaddr) == 32);
+#assert(align_of(curl_sockaddr) == 4);
+#assert(offset_of(curl_sockaddr, "family") == 0);
+#assert(offset_of(curl_sockaddr, "socktype") == 4);
+#assert(offset_of(curl_sockaddr, "protocol") == 8);
+#assert(offset_of(curl_sockaddr, "addrlen") == 12);
+#assert(offset_of(curl_sockaddr, "addr") == 16);
+#assert(offset_of(curl_khkey, "key") == 0);
+#assert(offset_of(curl_hstsentry, "name") == 0);
+#assert(offset_of(curl_index, "index") == 0);
+#assert(offset_of(curl_forms, "option") == 0);
+#assert(offset_of(curl_slist, "data") == 0);
+#assert(offset_of(curl_ssl_backend, "id") == 0);
+#assert(offset_of(curl_certinfo, "num_of_certs") == 0);
+#assert(offset_of(curl_tlssessioninfo, "backend") == 0);
+#assert(offset_of(curl_version_info_data, "age") == 0);
+#assert(offset_of(curl_blob, "data") == 0);
+#assert(offset_of(CURLMsg, "msg") == 0);
+#assert(size_of(curl_waitfd) == 8);
+#assert(align_of(curl_waitfd) == 4);
+#assert(offset_of(curl_waitfd, "fd") == 0);
+#assert(offset_of(curl_waitfd, "events") == 4);
+#assert(offset_of(curl_waitfd, "revents") == 6);
+#assert(offset_of(curl_easyoption, "name") == 0);
+#assert(offset_of(curl_header, "name") == 0);
 #assert(offset_of(curl_ws_frame, "age") == 0);
 #assert(offset_of(curl_ws_frame, "flags") == 4);
 #assert(offset_of(curl_ws_frame, "offset") == 8);

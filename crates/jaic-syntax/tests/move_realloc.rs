@@ -16,6 +16,7 @@ static ALLOCATOR: MoveOnRealloc<System> = MoveOnRealloc(System);
 const TARGET: PlatformTarget = PlatformTarget {
     os: "LINUX",
     cpu: "X64",
+    architecture: "X64",
 };
 
 fn stdlib_files() -> Vec<std::path::PathBuf> {

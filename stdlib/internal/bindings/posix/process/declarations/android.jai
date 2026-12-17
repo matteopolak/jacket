@@ -139,6 +139,64 @@ PT_STEP :: PTRACE_SINGLESTEP;
 
 #if CPU == .X64 {
     PT_GETFPREGS :: PTRACE_GETFPREGS;
+    CAP_LAST_CAP :: CAP_CHECKPOINT_RESTORE;
+    R15 :: 0x0;
+    R14 :: 1;
+    R13 :: 2;
+    R12 :: 3;
+    RBP :: 4;
+    RBX :: 5;
+    R11 :: 6;
+    R10 :: 7;
+    R9 :: 8;
+    R8 :: 9;
+    RAX :: 10;
+    RCX :: 11;
+    RDX :: 12;
+    RSI :: 13;
+    RDI :: 14;
+    ORIG_RAX :: 15;
+    RIP :: 16;
+    CS :: 17;
+    EFLAGS :: 18;
+    RSP :: 19;
+    SS :: 20;
+    FS_BASE :: 21;
+    GS_BASE :: 22;
+    DS :: 23;
+    ES :: 24;
+    FS :: 25;
+    GS :: 26;
+
+    anon_enum_process :: enum_flags u32 {
+        UNAME26 :: cast(u32) (131072);
+        ADDR_NO_RANDOMIZE :: cast(u32) (262144);
+        FDPIC_FUNCPTRS :: cast(u32) (524288);
+        MMAP_PAGE_ZERO :: cast(u32) (1048576);
+        ADDR_COMPAT_LAYOUT :: cast(u32) (2097152);
+        READ_IMPLIES_EXEC :: cast(u32) (4194304);
+        ADDR_LIMIT_32BIT :: cast(u32) (8388608);
+        SHORT_INODE :: cast(u32) (16777216);
+        WHOLE_SECONDS :: cast(u32) (33554432);
+        STICKY_TIMEOUTS :: cast(u32) (67108864);
+        ADDR_LIMIT_3GB :: cast(u32) (134217728);
+    }
+} else {
+    CAP_LAST_CAP :: CAP_CHECKPOINT_RESTORE;
+
+    anon_enum :: enum_flags u32 {
+        UNAME26 :: cast(u32) (131072);
+        ADDR_NO_RANDOMIZE :: cast(u32) (262144);
+        FDPIC_FUNCPTRS :: cast(u32) (524288);
+        MMAP_PAGE_ZERO :: cast(u32) (1048576);
+        ADDR_COMPAT_LAYOUT :: cast(u32) (2097152);
+        READ_IMPLIES_EXEC :: cast(u32) (4194304);
+        ADDR_LIMIT_32BIT :: cast(u32) (8388608);
+        SHORT_INODE :: cast(u32) (16777216);
+        WHOLE_SECONDS :: cast(u32) (33554432);
+        STICKY_TIMEOUTS :: cast(u32) (67108864);
+        ADDR_LIMIT_3GB :: cast(u32) (134217728);
+    }
 }
 
 PT_ATTACH :: PTRACE_ATTACH;
@@ -382,39 +440,6 @@ CAP_PERFMON :: 38;
 CAP_BPF :: 39;
 CAP_CHECKPOINT_RESTORE :: 40;
 
-#if CPU == .X64 {
-    CAP_LAST_CAP :: CAP_CHECKPOINT_RESTORE;
-    R15 :: 0x0;
-    R14 :: 1;
-    R13 :: 2;
-    R12 :: 3;
-    RBP :: 4;
-    RBX :: 5;
-    R11 :: 6;
-    R10 :: 7;
-    R9 :: 8;
-    R8 :: 9;
-    RAX :: 10;
-    RCX :: 11;
-    RDX :: 12;
-    RSI :: 13;
-    RDI :: 14;
-    ORIG_RAX :: 15;
-    RIP :: 16;
-    CS :: 17;
-    EFLAGS :: 18;
-    RSP :: 19;
-    SS :: 20;
-    FS_BASE :: 21;
-    GS_BASE :: 22;
-    DS :: 23;
-    ES :: 24;
-    FS :: 25;
-    GS :: 26;
-} else {
-    CAP_LAST_CAP :: CAP_CHECKPOINT_RESTORE;
-}
-
 rusage :: struct {
     ru_utime: timeval #align 8;
     ru_stime: timeval;
@@ -540,36 +565,6 @@ prctl_mm_map :: struct {
 //
 // Returns -1 and sets `errno` on failure; success values vary by option.
 prctl :: (__op: s32, varargs_0: ..Any) -> s32 #c_call #foreign libc;
-
-#if CPU == .X64 {
-    anon_enum_process :: enum_flags u32 {
-        UNAME26 :: cast(u32) (131072);
-        ADDR_NO_RANDOMIZE :: cast(u32) (262144);
-        FDPIC_FUNCPTRS :: cast(u32) (524288);
-        MMAP_PAGE_ZERO :: cast(u32) (1048576);
-        ADDR_COMPAT_LAYOUT :: cast(u32) (2097152);
-        READ_IMPLIES_EXEC :: cast(u32) (4194304);
-        ADDR_LIMIT_32BIT :: cast(u32) (8388608);
-        SHORT_INODE :: cast(u32) (16777216);
-        WHOLE_SECONDS :: cast(u32) (33554432);
-        STICKY_TIMEOUTS :: cast(u32) (67108864);
-        ADDR_LIMIT_3GB :: cast(u32) (134217728);
-    }
-} else {
-    anon_enum :: enum_flags u32 {
-        UNAME26 :: cast(u32) (131072);
-        ADDR_NO_RANDOMIZE :: cast(u32) (262144);
-        FDPIC_FUNCPTRS :: cast(u32) (524288);
-        MMAP_PAGE_ZERO :: cast(u32) (1048576);
-        ADDR_COMPAT_LAYOUT :: cast(u32) (2097152);
-        READ_IMPLIES_EXEC :: cast(u32) (4194304);
-        ADDR_LIMIT_32BIT :: cast(u32) (8388608);
-        SHORT_INODE :: cast(u32) (16777216);
-        WHOLE_SECONDS :: cast(u32) (33554432);
-        STICKY_TIMEOUTS :: cast(u32) (67108864);
-        ADDR_LIMIT_3GB :: cast(u32) (134217728);
-    }
-}
 
 PER :: enum u32 {
     LINUX :: cast(u32) (0);

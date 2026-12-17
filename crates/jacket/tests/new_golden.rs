@@ -41,9 +41,7 @@ fn text(out: &Output) -> String {
 
 #[test]
 fn create_missing_writes_missing_compile_fail_diagnostics() {
-    if toolchain::jaic_beside(Path::new(env!("CARGO_BIN_EXE_jacket"))).is_none() {
-        return;
-    }
+    let _ = toolchain::paired_jaic(Path::new(env!("CARGO_BIN_EXE_jacket")));
 
     let project = project();
     let source = project.join("tests/compile_fail/bad.jai");
@@ -70,9 +68,7 @@ fn create_missing_writes_missing_compile_fail_diagnostics() {
 
 #[test]
 fn missing_diagnostics_fail_and_are_not_written_without_the_flag() {
-    if toolchain::jaic_beside(Path::new(env!("CARGO_BIN_EXE_jacket"))).is_none() {
-        return;
-    }
+    let _ = toolchain::paired_jaic(Path::new(env!("CARGO_BIN_EXE_jacket")));
 
     let project = project();
     let out = run(&project, false);

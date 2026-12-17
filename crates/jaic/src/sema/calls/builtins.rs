@@ -119,6 +119,14 @@ impl Compiler {
             self.align_of(ty, span)?
         };
 
+        if self
+            .ty
+            .types
+            .layout_varies(ty, b == BuiltinProc::SizeOf, b == BuiltinProc::AlignOf)
+        {
+            self.epochs.target_reads += 1;
+        }
+
         Ok(Operand::Const {
             ty: TypeId::S64,
             value: Value::Int(v as i128),
@@ -532,6 +540,10 @@ impl Compiler {
                     format!("`{tn}` has no member `{part}` at a fixed offset"),
                 );
             }
+        }
+
+        if self.ty.types.layout_varies(ty, true, true) {
+            self.epochs.target_reads += 1;
         }
 
         Ok(Operand::Const {

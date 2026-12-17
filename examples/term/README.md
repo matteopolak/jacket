@@ -1,6 +1,6 @@
 # term
 
-A small terminal emulator for macOS and Linux. It runs `$SHELL` on a real pseudoterminal and paints a cell grid with `Extensions/UI`. Windows type-checks and reports that ConPTY is unsupported.
+A small terminal emulator for macOS, Linux and Windows. It runs `$SHELL` (`%COMSPEC%` on Windows, through ConPTY) on a real pseudoterminal and paints a cell grid with `Extensions/UI`.
 
 ```sh
 jaic examples/term/main.jai -exe "$T/term"

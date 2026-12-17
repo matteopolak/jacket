@@ -33,68 +33,9 @@ __has_safe_buffers :: 1;
 
 #if CPU == .X64 {
     __DARWIN_ONLY_64_BIT_INO_T :: 0x0;
-} else {
-    __DARWIN_ONLY_64_BIT_INO_T :: 1;
-}
-
-__DARWIN_ONLY_UNIX_CONFORMANCE :: 1;
-
-#if CPU == .X64 {
     __DARWIN_ONLY_VERS_1050 :: 0x0;
-} else {
-    __DARWIN_ONLY_VERS_1050 :: 1;
-}
-
-__DARWIN_UNIX03 :: 1;
-__DARWIN_64_BIT_INO_T :: 1;
-__DARWIN_VERS_1050 :: 1;
-__DARWIN_NON_CANCELABLE :: 0x0;
-
-#if CPU == .X64 {
     __DARWIN_SUF_64_BIT_INO_T :: "$INODE64";
     __DARWIN_SUF_1050 :: "$1050";
-}
-
-__DARWIN_SUF_EXTSN :: "$DARWIN_EXTSN";
-// Set a single macro which will always be defined and can be used to determine the appropriate
-// namespace. For POSIX, these values will correspond to `_POSIX_C_SOURCE` value. Currently there
-// are two additional levels corresponding to ANSI (`_ANSI_SOURCE`) and Darwin extensions
-// (`_DARWIN_C_SOURCE`)
-__DARWIN_C_ANSI :: 0x1000;
-__DARWIN_C_FULL :: 900000;
-__DARWIN_C_LEVEL :: __DARWIN_C_FULL;
-__STDC_WANT_LIB_EXT1__ :: 1;
-__DARWIN_NO_LONG_LONG :: 0x0;
-_DARWIN_FEATURE_64_BIT_INODE :: 1;
-
-#if !(CPU == .X64) {
-    _DARWIN_FEATURE_ONLY_64_BIT_INODE :: 1;
-    _DARWIN_FEATURE_ONLY_VERS_1050 :: 1;
-}
-
-_DARWIN_FEATURE_ONLY_UNIX_CONFORMANCE :: 1;
-_DARWIN_FEATURE_UNIX_CONFORMANCE :: 3;
-// We intentionally define to nothing pointer attributes which do not have an impact on the ABI.
-// `__indexable` and `__bidi_indexable` are not defined because of the ABI incompatibility that
-// makes the diagnostic preferable.
-__has_ptrcheck :: 0x0;
-__DARWIN_NULL :: cast(*void) 0x0;
-__PTHREAD_SIZE__ :: 8176;
-__PTHREAD_ATTR_SIZE__ :: 56;
-__PTHREAD_MUTEXATTR_SIZE__ :: 8;
-__PTHREAD_MUTEX_SIZE__ :: 56;
-__PTHREAD_CONDATTR_SIZE__ :: 8;
-__PTHREAD_COND_SIZE__ :: 40;
-__PTHREAD_ONCE_SIZE__ :: 8;
-__PTHREAD_RWLOCK_SIZE__ :: 192;
-__PTHREAD_RWLOCKATTR_SIZE__ :: 16;
-__DARWIN_WCHAR_MAX :: 2147483647;
-__DARWIN_WCHAR_MIN :: -0x7fffffff - 1;
-__DARWIN_WEOF :: cast,trunc(s32) -1;
-_FORTIFY_SOURCE :: 2; // on by default
-USER_ADDR_NULL :: cast(u64) 0x0;
-
-#if CPU == .X64 {
     FP_PREC_24B :: 0x0;
     FP_PREC_53B :: 2;
     FP_PREC_64B :: 3;
@@ -106,680 +47,9 @@ USER_ADDR_NULL :: cast(u64) 0x0;
     _X86_INSTRUCTION_STATE_MAX_INSN_BYTES :: 2448 - 64 - 4;
     _X86_INSTRUCTION_STATE_CACHELINE_SIZE :: 64;
     __LASTBRANCH_MAX :: 32;
-} else {
-    __DARWIN_OPAQUE_ARM_THREAD_STATE64 :: 0x0;
-}
-
-// Define the order of 32-bit words in 64-bit words.
-_QUAD_HIGHWORD :: 1;
-_QUAD_LOWWORD :: 0x0;
-// Definitions for byte order, according to byte significance from low address to high.
-__DARWIN_LITTLE_ENDIAN :: 1234;
-__DARWIN_BIG_ENDIAN :: 4321; // MSB first: 68000, ibm, net
-__DARWIN_PDP_ENDIAN :: 3412; // LSB first in word, MSW first in long
-LITTLE_ENDIAN :: __DARWIN_LITTLE_ENDIAN;
-BIG_ENDIAN :: __DARWIN_BIG_ENDIAN;
-PDP_ENDIAN :: __DARWIN_PDP_ENDIAN;
-__DARWIN_BYTE_ORDER :: __DARWIN_LITTLE_ENDIAN;
-BYTE_ORDER :: __DARWIN_BYTE_ORDER;
-SEEK_SET :: 0x0; // set file offset to offset
-SEEK_CUR :: 1; // set file offset to current plus offset
-SEEK_END :: 2; // set file offset to EOF plus offset
-SEEK_HOLE :: 3; // set file offset to the start of the next hole greater than or equal to the supplied offset
-SEEK_DATA :: 4; // set file offset to the start of the next non-hole file region greater than or equal to the supplied offset
-_POSIX_VDISABLE :: cast(u8) (0xff);
-__DARWIN_FD_SETSIZE :: 1024;
-__DARWIN_NBBY :: 8; // bits in a byte
-__DARWIN_NFDBITS :: 32; // bits per mask
-FD_SETSIZE :: __DARWIN_FD_SETSIZE;
-O_SYNC :: 0x0080; // synch I/O file integrity
-O_DSYNC :: 0x400000; // synch I/O data integrity
-// File type
-S_IFMT :: 0xf000;
-S_IFIFO :: 0x1000; // `[XSI]` named pipe (fifo)
-S_IFCHR :: 0x2000; // `[XSI]` character special
-S_IFDIR :: 0x4000; // `[XSI]` directory
-S_IFBLK :: 0x6000; // `[XSI]` block special
-S_IFREG :: 0x8000; // `[XSI]` regular
-S_IFLNK :: 0xa000; // `[XSI]` symbolic link
-S_IFSOCK :: 0xc000; // `[XSI]` socket
-S_IFWHT :: 0xe000; // OBSOLETE: whiteout
-// Read, write, execute/search by owner
-S_IRWXU :: 0x1c0;
-S_IRUSR :: 0x100; // `[XSI]` R for owner
-S_IWUSR :: 0x80; // `[XSI]` W for owner
-S_IXUSR :: 0x40; // `[XSI]` X for owner
-// Read, write, execute/search by group
-S_IRWXG :: 0x38;
-S_IRGRP :: 0x20; // `[XSI]` R for group
-S_IWGRP :: 0x10; // `[XSI]` W for group
-S_IXGRP :: 0x8; // `[XSI]` X for group
-// Read, write, execute/search by others
-S_IRWXO :: 0x7;
-S_IROTH :: 0x4; // `[XSI]` R for other
-S_IWOTH :: 0x2; // `[XSI]` W for other
-S_IXOTH :: 0x1; // `[XSI]` X for other
-S_ISUID :: 0x800; // `[XSI]` set user id on execution
-S_ISGID :: 0x400; // `[XSI]` set group id on execution
-S_ISVTX :: 0x200; // `[XSI]` directory restrcted delete
-S_ISTXT :: S_ISVTX; // sticky bit: not supported
-S_IREAD :: S_IRUSR; // backward compatability
-S_IWRITE :: S_IWUSR; // backward compatability
-S_IEXEC :: S_IXUSR; // backward compatability
-NBBY :: __DARWIN_NBBY; // bits in a byte
-NFDBITS :: __DARWIN_NFDBITS; // bits per mask
-// Round p (pointer or byte index) up to a correctly-aligned value for all data types (int, long,
-// ...). The result is unsigned int and must be cast to any desired pointer type.
-__DARWIN_ALIGNBYTES :: 7;
-__DARWIN_ALIGNBYTES32 :: 3;
-BSD :: 199506; // System version (year & month).
-BSD4_3 :: 1;
-BSD4_4 :: 1;
-NeXTBSD :: 1995064; // [NeXTBSD] version (year, month, release)
-NeXTBSD4_0 :: 0x0; // [NeXTBSD] 4.0
-ARG_MAX :: 1024 * 1024;
-CHILD_MAX :: 266; // max simultaneous processes
-GID_MAX :: 2147483647; // max value for a [gid_t] (2^31-2)
-LINK_MAX :: 32767; // max file link count
-MAX_CANON :: 1024; // max bytes in term canon input line
-MAX_INPUT :: 1024; // max bytes in terminal input
-// **Note:** Many filesystems (including HFS & APFS) may support names longer than `NAME_MAX` bytes.
-// See manpage for `getdirentries` and `readdir` for details.
-NAME_MAX :: 255;
-NGROUPS_MAX :: 16; // max supplemental group id's
-UID_MAX :: 2147483647; // max value for a [uid_t] (2^31-2)
-OPEN_MAX :: 10240; // max open files per process - todo, make a config option?
-PATH_MAX :: 1024; // max bytes in pathname
-PIPE_BUF :: 512; // max bytes for atomic pipe writes
-BC_BASE_MAX :: 99; // max ibase/obase values in bc(1)
-BC_DIM_MAX :: 2048; // max array elements in bc(1)
-BC_SCALE_MAX :: 99; // max scale value in bc(1)
-BC_STRING_MAX :: 1000; // max const string length in bc(1)
-CHARCLASS_NAME_MAX :: 14; // max character class name size
-COLL_WEIGHTS_MAX :: 2; // max weights for order keyword
-EQUIV_CLASS_MAX :: 2;
-EXPR_NEST_MAX :: 32; // max expressions nested in expr(1)
-LINE_MAX :: 2048; // max bytes in an input line
-RE_DUP_MAX :: 255; // max RE's in interval notation
-NZERO :: 20; // default priority `[XSI]`
-MAXCOMLEN :: 16; // max command name remembered
-MAXINTERP :: 64; // max interpreter file name length
-MAXLOGNAME :: 255; // max login name length
-MAXUPRC :: CHILD_MAX; // max simultaneous processes
-NCARGS :: ARG_MAX; // max bytes for an exec function
-NGROUPS :: NGROUPS_MAX; // max number groups
-NOFILE :: 256; // default max open files per process
-NOGROUP :: 65535; // marker for empty group set member
-MAXHOSTNAMELEN :: 256; // max hostname size
-MAXDOMNAMELEN :: 256; // maximum domain name length
-// Round p (pointer or byte index) up to a correctly-aligned value for all data types (int, long,
-// ...). The result is unsigned int and must be cast to any desired pointer type.
-ALIGNBYTES :: __DARWIN_ALIGNBYTES;
-NBPG :: 4096; // bytes/page
-PGOFSET :: NBPG - 1; // byte offset into page
-PGSHIFT :: 12; // LOG2(NBPG)
-DEV_BSIZE :: 512;
-DEV_BSHIFT :: 9; // log2([DEV_BSIZE])
-BLKDEV_IOSIZE :: 2048;
-
-#if CPU == .X64 {
     MAXPHYS :: 128 * 1024; // max raw I/O transfer size
-} else {
-    MAXPHYS :: 64 * 1024; // max raw I/O transfer size
-}
-
-CLSIZE :: 1;
-CLSIZELOG2 :: 0x0;
-// Constants related to network buffer management. MCLBYTES must be no larger than CLBYTES (the
-// software page size), and, on machines that exchange pages of input or output buffers with mbuf
-// clusters (`MAPPED_MBUFS`), MCLBYTES must also be an integral multiple of the hardware page size.
-MSIZESHIFT :: 8;
-MSIZE :: 1 << MSIZESHIFT; // size of an mbuf
-MCLSHIFT :: 11; // 2048
-MCLBYTES :: 1 << MCLSHIFT; // size of an mbuf cluster
-MBIGCLSHIFT :: 12; // 4096
-MBIGCLBYTES :: 1 << MBIGCLSHIFT; // size of a big cluster
-M16KCLSHIFT :: 14; // 16384
-M16KCLBYTES :: 1 << M16KCLSHIFT; // size of a jumbo cluster
-MCLOFSET :: MCLBYTES - 1;
-
-#if CPU == .X64 {
     NMBCLUSTERS :: (1024 * 1024) / MCLBYTES; // cl map size: 1MB
-}
 
-// Priorities. Note that with 32 run queues, differences less than 4 are insignificant.
-PSWP :: 0x0;
-PVM :: 4;
-PINOD :: 8;
-PRIBIO :: 16;
-PVFS :: 20;
-PZERO :: 22; // No longer magic, shouldn't be here. XXX
-PSOCK :: 24;
-PWAIT :: 32;
-PLOCK :: 36;
-PPAUSE :: 40;
-PUSER :: 50;
-MAXPRI :: 127; // Priorities range from 0 through MAXPRI.
-PRIMASK :: 0x0ff;
-PCATCH :: 0x100; // OR'd with pri for tsleep to check signals
-PTTYBLOCK :: 0x200; // for tty SIGTTOU and SIGTTIN blocking
-PDROP :: 0x400; // OR'd with pri to stop re-aquistion of mutex upon wakeup
-PSPIN :: 0x800; // OR'd with pri to require mutex in spin mode upon wakeup
-NBPW :: 4; // number of bytes per word (integer)
-CMASK :: 0x12; // default file mask: [S_IWGRP]|[S_IWOTH]
-NODEV :: cast,trunc(s32) (-1); // non-existent device
-// Clustering of hardware pages on machines with ridiculously small page sizes is done here. The
-// paging subsystem deals with units of CLSIZE pte's describing NBPG (from machine/param.h) pages
-// each.
-CLBYTES :: CLSIZE * NBPG;
-CLOFSET :: CLSIZE * NBPG - 1; // for clusters, like PGOFSET
-CLOFF :: CLOFSET;
-CLSHIFT :: PGSHIFT + CLSIZELOG2;
-CBLOCK :: 64; // Clist block size, must be a power of 2.
-CBQSIZE :: CBLOCK / NBBY; // Quote bytes/cblock - can do better.
-// Data chars/clist.
-CBSIZE :: 48;
-CROUND :: CBLOCK - 1; // Clist rounding.
-// File system parameters and macros.
-//
-// The file system is made out of blocks of at most MAXPHYS units, with smaller units (fragments)
-// only in the last direct block. MAXBSIZE primarily determines the size of buffers in the buffer
-// pool. It may be made larger than MAXPHYS without any effect on existing file systems; however
-// making it smaller may make some file systems unmountable. We set this to track the value of
-// `MAX_UPL_TRANSFER_BYTES` from osfmk/mach/memory_object_types.h to bound it at the maximum UPL
-// size.
-MAXBSIZE :: 256 * 4096;
-MAXPHYSIO :: MAXPHYS;
-MAXFRAG :: 8;
-MAXPHYSIO_WIRED :: 16 * 1024 * 1024;
-// MAXPATHLEN defines the longest permissable path length after expanding symbolic links. It is used
-// to allocate a temporary buffer from the buffer pool in which to do the name expansion, hence
-// should be a power of two, and must be less than or equal to MAXBSIZE. MAXSYMLINKS defines the
-// maximum number of symbolic links that may be expanded in a path name. It should be set high
-// enough to allow all legitimate uses, but halt infinite loops reasonably quickly.
-MAXPATHLEN :: PATH_MAX;
-MAXSYMLINKS :: 32;
-// Scale factor for scaled integers used to count %cpu time and load avgs.
-//
-// The number of CPU `tick's that map to a unique `%age' can be expressed by the formula (1 / (2 ^
-// (FSHIFT - 11))). The maximum load average that can be calculated (assuming 32 bits) can be
-// closely approximated using the formula (2 ^ (2 * (16 - FSHIFT))) for (FSHIFT < 15).
-//
-// For the scheduler to maintain a 1:1 mapping of CPU `tick` to `%age`, FSHIFT must be at least 11;
-// this gives us a maximum load avg of ~1024.
-FSHIFT :: 11;
-FSCALE :: 1 << FSHIFT;
-TRUE :: 1;
-FALSE :: 0x0;
-// `MACH_PORT_NULL` is a legal value that can be carried in messages. It indicates the absence of
-// any port or port rights. (A port argument keeps the message from being "simple", even if the
-// value is `MACH_PORT_NULL`.) The value [MACH_PORT_DEAD] is also a legal value that can be carried
-// in messages. It indicates that a port right was present, but it died.
-MACH_PORT_NULL :: 0x0;
-MACH_PORT_DEAD :: cast(u32) (0xffffffff);
-MACH_PORT_RIGHT_SEND :: cast(u32) 0x0;
-MACH_PORT_RIGHT_RECEIVE :: cast(u32) 1;
-MACH_PORT_RIGHT_SEND_ONCE :: cast(u32) 2;
-MACH_PORT_RIGHT_PORT_SET :: cast(u32) 3;
-MACH_PORT_RIGHT_DEAD_NAME :: cast(u32) 4;
-MACH_PORT_RIGHT_LABELH :: cast(u32) 5; // obsolete right
-MACH_PORT_RIGHT_NUMBER :: cast(u32) 6; // right not implemented
-MACH_PORT_TYPE_NONE :: cast(u32) 0x0;
-MACH_PORT_TYPE_SEND :: 65536;
-MACH_PORT_TYPE_RECEIVE :: 131072;
-MACH_PORT_TYPE_SEND_ONCE :: 262144;
-MACH_PORT_TYPE_PORT_SET :: 524288;
-MACH_PORT_TYPE_DEAD_NAME :: 1048576;
-MACH_PORT_TYPE_LABELH :: 2097152; // obsolete
-// Dummy type bits that mach_port_type/mach_port_names can return.
-MACH_PORT_TYPE_DNREQUEST :: cast(u32) (0x80000000);
-MACH_PORT_TYPE_SPREQUEST :: 0x40000000;
-MACH_PORT_TYPE_SPREQUEST_DELAYED :: 0x20000000;
-// Convenient combinations.
-MACH_PORT_TYPE_SEND_RECEIVE :: MACH_PORT_TYPE_SEND | MACH_PORT_TYPE_RECEIVE;
-MACH_PORT_TYPE_SEND_RIGHTS :: MACH_PORT_TYPE_SEND | MACH_PORT_TYPE_SEND_ONCE;
-MACH_PORT_TYPE_PORT_RIGHTS :: MACH_PORT_TYPE_SEND_RIGHTS | MACH_PORT_TYPE_RECEIVE;
-MACH_PORT_TYPE_PORT_OR_DEAD :: MACH_PORT_TYPE_PORT_RIGHTS | MACH_PORT_TYPE_DEAD_NAME;
-MACH_PORT_TYPE_ALL_RIGHTS :: MACH_PORT_TYPE_PORT_OR_DEAD | MACH_PORT_TYPE_PORT_SET;
-// Are there outstanding send rights for a given port?
-MACH_PORT_SRIGHTS_NONE :: 0x0;
-MACH_PORT_SRIGHTS_PRESENT :: 1; // srights
-// System-wide values for setting queue limits on a port
-MACH_PORT_QLIMIT_ZERO :: 0x0;
-MACH_PORT_QLIMIT_BASIC :: 5;
-MACH_PORT_QLIMIT_SMALL :: 16;
-MACH_PORT_QLIMIT_LARGE :: 1024;
-MACH_PORT_QLIMIT_KERNEL_SOFT :: 4 * MACH_PORT_QLIMIT_LARGE;
-MACH_PORT_QLIMIT_KERNEL :: 65534;
-MACH_PORT_QLIMIT_MIN :: MACH_PORT_QLIMIT_ZERO;
-MACH_PORT_QLIMIT_DEFAULT :: MACH_PORT_QLIMIT_BASIC;
-MACH_PORT_QLIMIT_MAX :: MACH_PORT_QLIMIT_LARGE;
-// Possible values for `mps_flags` (part of [mach_port_status_t])
-MACH_PORT_STATUS_FLAG_TEMPOWNER :: 0x01;
-MACH_PORT_STATUS_FLAG_GUARDED :: 0x02;
-MACH_PORT_STATUS_FLAG_STRICT_GUARD :: 0x04;
-MACH_PORT_STATUS_FLAG_IMP_DONATION :: 0x08;
-MACH_PORT_STATUS_FLAG_REVIVE :: 0x10;
-MACH_PORT_STATUS_FLAG_TASKPTR :: 0x20;
-MACH_PORT_STATUS_FLAG_GUARD_IMMOVABLE_RECEIVE :: 0x40;
-MACH_PORT_STATUS_FLAG_NO_GRANT :: 0x80; // Obsolete
-MACH_PORT_LIMITS_INFO :: 1; // uses [mach_port_limits_t]
-MACH_PORT_RECEIVE_STATUS :: 2; // uses [mach_port_status_t]
-MACH_PORT_DNREQUESTS_SIZE :: 3; // info is int
-MACH_PORT_TEMPOWNER :: 4; // indicates receive right will be reassigned to another task
-MACH_PORT_IMPORTANCE_RECEIVER :: 5; // indicates recieve right accepts priority donation
-MACH_PORT_DENAP_RECEIVER :: 6; // indicates receive right accepts de-nap donation
-MACH_PORT_INFO_EXT :: 7; // uses [mach_port_info_ext_t]
-MACH_PORT_GUARD_INFO :: 8; // asserts if the strict guard value is correct
-MACH_PORT_SERVICE_THROTTLED :: 9; // info is an integer that indicates if service port is throttled or not
-MACH_PORT_LIMITS_INFO_COUNT :: 1;
-MACH_PORT_RECEIVE_STATUS_COUNT :: 10;
-MACH_PORT_DNREQUESTS_SIZE_COUNT :: 1;
-MACH_PORT_INFO_EXT_COUNT :: 17;
-MACH_PORT_GUARD_INFO_COUNT :: 2;
-MACH_PORT_SERVICE_THROTTLED_COUNT :: 1;
-// Structure used to pass information about the service port
-MACH_SERVICE_PORT_INFO_STRING_NAME_MAX_BUF_LEN :: 255;
-MACH_SERVICE_PORT_INFO_COUNT :: 0;
-// Platform binaries are not allowed to send OOL port array to any port.
-//
-// `MACH_MSG_OOL_PORTS_DESCRIPTOR` are allowed to be sent ONLY to receive rights that are explicitly
-// allow to receive that descriptor.
-//
-// Such ports have a dedicated port type, and are created using the
-// [MPO_CONNECTION_PORT_WITH_PORT_ARRAY] flag.
-//
-// Creation of such ports requires the binary to have the following entitlement.
-MACH_PORT_CONNECTION_PORT_WITH_PORT_ARRAY :: "com.apple.developer.allow-connection-port-with-port-array";
-// Allows 1p process to create weak reply port
-MACH_PORT_WEAK_REPLY_ENTITLEMENT :: "com.apple.private.allow-weak-reply-port";
-// Allows process to create read port for `kernel_task` - only works on dev/debug kernels
-MACH_PORT_KERNEL_READ_ENTITLEMENT :: "com.apple.private.system-task-ports.kernel.read";
-// MPO options flags
-MPO_CONTEXT_AS_GUARD :: 0x01;
-MPO_QLIMIT :: 0x02; // Set qlimit for the port msg queue
-MPO_TEMPOWNER :: 0x04; // Set the tempowner bit of the port
-MPO_IMPORTANCE_RECEIVER :: 0x08; // Mark the port as importance receiver
-MPO_INSERT_SEND_RIGHT :: 0x10; // Insert a send right for the port
-MPO_STRICT :: 0x20; // Apply strict guarding for port
-MPO_DENAP_RECEIVER :: 0x40; // Mark the port as App de-nap receiver
-MPO_IMMOVABLE_RECEIVE :: 0x80; // Mark the port as immovable; protected by the guard context
-MPO_FILTER_MSG :: 0x100; // Allow message filtering
-MPO_TG_BLOCK_TRACKING :: 0x200; // Track blocking relationship for thread group during sync IPC
-MPO_ENFORCE_REPLY_PORT_SEMANTICS :: 0x2000; // When talking to this port, local port of mach msg needs to follow reply port semantics.
-// This service port has requested security hardening
-MPO_STRICT_SERVICE_PORT :: MPO_SERVICE_PORT | MPO_ENFORCE_REPLY_PORT_SEMANTICS;
-MPO_OPTIONS_MASK :: 9215;
-MPO_PORT_TYPE_MASK :: 121856; // 0x1dc00
-// These need to be defined for libxpc and other clients who `#ifdef`
-MPO_PORT :: 0;
-MPO_SERVICE_PORT :: 1024;
-MPO_CONNECTION_PORT :: 2048;
-MPO_REPLY_PORT :: 4096;
-MPO_WEAK_REPLY_PORT :: 16384;
-MPO_NOTIFICATION_PORT :: 17408;
-MPO_EXCEPTION_PORT :: 32768;
-MPO_CONNECTION_PORT_WITH_PORT_ARRAY :: 65536;
-// For bincompat: weak reply port used to be called provisional reply port
-MPO_PROVISIONAL_REPLY_PORT :: MPO_WEAK_REPLY_PORT;
-MPO_UNUSED_BITS :: ~(MPO_OPTIONS_MASK | MPO_PORT_TYPE_MASK);
-// Denotes an anonymous service
-MPO_ANONYMOUS_SERVICE :: cast(u32) (0xfffffffe);
-// `EXC_GUARD` represents a guard violation for both mach ports and file descriptors. `GUARD_TYPE_`
-// is used to differentiate among them.
-GUARD_TYPE_MACH_PORT :: 0x1;
-MAX_FATAL_kGUARD_EXC_CODE :: 128;
-MAX_OPTIONAL_kGUARD_EXC_CODE :: 524288;
-// Mach port guard flags.
-MPG_FLAGS_NONE :: 0x00;
-// These flags are used as bits in the subcode of `kGUARD_EXC_STRICT_REPLY` exceptions.
-MPG_FLAGS_STRICT_REPLY_INVALID_VOUCHER :: 0x04;
-MPG_FLAGS_STRICT_REPLY_MISMATCHED_PERSONA :: 0x10;
-// These flags are used as bits in the subcode of `kGUARD_EXC_MOD_REFS` exceptions.
-MPG_FLAGS_MOD_REFS_PINNED_DEALLOC :: 0x01;
-MPG_FLAGS_MOD_REFS_PINNED_DESTROY :: 0x02;
-MPG_FLAGS_MOD_REFS_PINNED_COPYIN :: 0x03;
-// These flags are used as bits in the subcode of `kGUARD_EXC_INVALID_RIGHT` exceptions.
-MPG_FLAGS_INVALID_RIGHT_RECV :: 0x01;
-MPG_FLAGS_INVALID_RIGHT_DELTA :: 0x02; // `ipc_right_delta()`
-MPG_FLAGS_INVALID_RIGHT_DESTRUCT :: 0x03; // `ipc_right_destruct()`
-MPG_FLAGS_INVALID_RIGHT_COPYIN :: 0x04; // `ipc_right_copyin()`
-MPG_FLAGS_INVALID_RIGHT_DEALLOC :: 0x05; // `ipc_right_dealloc()`
-MPG_FLAGS_INVALID_RIGHT_DEALLOC_KERNEL :: 0x06; // `mach_port_deallocate_kernel()`
-MPG_FLAGS_INVALID_RIGHT_TRANSLATE_PORT :: 0x07; // port in `ipc_object_translate_port_pset()`
-MPG_FLAGS_INVALID_RIGHT_TRANSLATE_PSET :: 0x08; // pset in `ipc_object_translate_port_pset()`
-// These flags are used as bits in the subcode of `kGUARD_EXC_INVALID_VALUE` exceptions.
-MPG_FLAGS_INVALID_VALUE_PEEK :: 0x01;
-MPG_FLAGS_INVALID_VALUE_DELTA :: 0x02; // `ipc_right_delta()`
-MPG_FLAGS_INVALID_VALUE_DESTRUCT :: 0x03; // `ipc_right_destruct()`
-// These flags are used as bits in the subcode of `kGUARD_EXC_KERN_FAILURE` exceptions.
-MPG_FLAGS_KERN_FAILURE_TASK :: 0x01;
-MPG_FLAGS_KERN_FAILURE_NOTIFY_TYPE :: 0x02; // not using `IOT_NOTIFICATION_PORT` for pd notification
-MPG_FLAGS_KERN_FAILURE_NOTIFY_RECV :: 0x03; // notification port not owned by launchd
-MPG_FLAGS_KERN_FAILURE_MULTI_NOTI :: 0x04; // register multiple pd notification
-// These flags are used as bits in the subcode of `kGUARD_EXC_SEND_INVALID_RIGHT` exceptions.
-MPG_FLAGS_SEND_INVALID_RIGHT_PORT :: 0x01;
-MPG_FLAGS_SEND_INVALID_RIGHT_OOL_PORT :: 0x02; // `ipc_kmsg_copyin_ool_ports_descriptor()`
-MPG_FLAGS_SEND_INVALID_RIGHT_GUARDED :: 0x03; // `ipc_kmsg_copyin_guarded_port_descriptor`
-// These flags are used as bits in the subcode of `kGUARD_EXC_INVALID_OPTIONS` exceptions.
-MPG_FLAGS_INVALID_OPTIONS_OOL_DISP :: 0x01;
-MPG_FLAGS_INVALID_OPTIONS_OOL_ARRAYS :: 0x02; // `ipc_validate_kmsg_header_from_user()`
-MPG_FLAGS_INVALID_OPTIONS_OOL_RIGHT :: 0x03; // `ipc_validate_kmsg_header_from_user()`
-// Flags for `mach_port_guard_with_flags`. These flags extend the attributes associated with a
-// guarded port.
-MPG_STRICT :: 0x01;
-MPG_IMMOVABLE_RECEIVE :: 0x02; // Receive right cannot be moved out of the space
-KERN_SUCCESS :: 0x0;
-KERN_INVALID_ADDRESS :: 1;
-// Specified address is not currently valid.
-KERN_PROTECTION_FAILURE :: 2;
-// Specified memory is valid, but does not permit the required forms of access.
-KERN_NO_SPACE :: 3;
-// The address range specified is already in use, or no address range of the size specified could be
-// found.
-KERN_INVALID_ARGUMENT :: 4;
-// The function requested was not applicable to this type of argument, or an argument is invalid
-KERN_FAILURE :: 5;
-// The function could not be performed. A catch-all.
-KERN_RESOURCE_SHORTAGE :: 6;
-// A system resource could not be allocated to fulfill this request. This failure may not be
-// permanent.
-KERN_NOT_RECEIVER :: 7;
-// The task in question does not hold receive rights for the port argument.
-KERN_NO_ACCESS :: 8;
-// Bogus access restriction.
-KERN_MEMORY_FAILURE :: 9;
-// During a page fault, the target address refers to a memory object that has been destroyed. This
-// failure is permanent.
-KERN_MEMORY_ERROR :: 10;
-// During a page fault, the memory object indicated that the data could not be returned. This
-// failure may be temporary; future attempts to access this same data may succeed, as defined by the
-// memory object.
-KERN_ALREADY_IN_SET :: 11;
-// The receive right is already a member of the portset.
-KERN_NOT_IN_SET :: 12;
-// The receive right is not a member of a port set.
-KERN_NAME_EXISTS :: 13;
-// The name already denotes a right in the task.
-KERN_ABORTED :: 14;
-// The operation was aborted. Ipc code will catch this and reflect it as a message error.
-KERN_INVALID_NAME :: 15;
-// The name doesn't denote a right in the task.
-KERN_INVALID_TASK :: 16;
-// Target task isn't an active task.
-KERN_INVALID_RIGHT :: 17;
-// The name denotes a right, but not an appropriate right.
-KERN_INVALID_VALUE :: 18;
-// A blatant range error.
-KERN_UREFS_OVERFLOW :: 19;
-// Operation would overflow limit on user-references.
-KERN_INVALID_CAPABILITY :: 20;
-// The supplied (port) capability is improper.
-KERN_RIGHT_EXISTS :: 21;
-// The task already has send or receive rights for the port under another name.
-KERN_INVALID_HOST :: 22;
-// Target host isn't actually a host.
-KERN_MEMORY_PRESENT :: 23;
-// An attempt was made to supply "precious" data for memory that is already present in a memory
-// object.
-KERN_MEMORY_DATA_MOVED :: 24;
-// A page was requested of a memory manager via `memory_object_data_request` for an object using a
-// `MEMORY_OBJECT_COPY_CALL` strategy, with the `VM_PROT_WANTS_COPY` flag being used to specify that
-// the page desired is for a copy of the object, and the memory manager has detected the page was
-// pushed into a copy of the object while the kernel was walking the shadow chain from the copy to
-// the object. This error code is delivered via `memory_object_data_error` and is handled by the
-// kernel (it forces the kernel to restart the fault). It will not be seen by users.
-KERN_MEMORY_RESTART_COPY :: 25;
-// A strategic copy was attempted of an object upon which a quicker copy is now possible. The caller
-// should retry the copy using `vm_object_copy_quickly`. This error code is seen only by the kernel.
-KERN_INVALID_PROCESSOR_SET :: 26;
-// An argument applied to assert processor set privilege was not a processor set control port.
-KERN_POLICY_LIMIT :: 27;
-// The specified scheduling attributes exceed the thread's limits.
-KERN_INVALID_POLICY :: 28;
-// The specified scheduling policy is not currently enabled for the processor set.
-KERN_INVALID_OBJECT :: 29;
-// The external memory manager failed to initialize the memory object.
-KERN_ALREADY_WAITING :: 30;
-// A thread is attempting to wait for an event for which there is already a waiting thread.
-KERN_DEFAULT_SET :: 31;
-// An attempt was made to destroy the default processor set.
-KERN_EXCEPTION_PROTECTED :: 32;
-// An attempt was made to fetch an exception port that is protected, or to abort a thread while
-// processing a protected exception.
-KERN_INVALID_LEDGER :: 33;
-// A ledger was required but not supplied.
-KERN_INVALID_MEMORY_CONTROL :: 34;
-// The port was not a memory cache control port.
-KERN_INVALID_SECURITY :: 35;
-// An argument supplied to assert security privilege was not a host security port.
-KERN_NOT_DEPRESSED :: 36;
-// `thread_depress_abort` was called on a thread which was not currently depressed.
-KERN_TERMINATED :: 37;
-// Object has been terminated and is no longer available
-KERN_LOCK_SET_DESTROYED :: 38;
-// Lock set has been destroyed and is no longer available.
-KERN_LOCK_UNSTABLE :: 39;
-// The thread holding the lock terminated before releasing the lock
-KERN_LOCK_OWNED :: 40;
-// The lock is already owned by another thread
-KERN_LOCK_OWNED_SELF :: 41;
-// The lock is already owned by the calling thread
-KERN_SEMAPHORE_DESTROYED :: 42;
-// Semaphore has been destroyed and is no longer available.
-KERN_RPC_SERVER_TERMINATED :: 43;
-// Return from RPC indicating the target server was terminated before it successfully replied
-KERN_RPC_TERMINATE_ORPHAN :: 44;
-// Terminate an orphaned activation.
-KERN_RPC_CONTINUE_ORPHAN :: 45;
-// Allow an orphaned activation to continue executing.
-KERN_NOT_SUPPORTED :: 46;
-// Empty thread activation (No thread linked to it)
-KERN_NODE_DOWN :: 47;
-// Remote node down or inaccessible.
-KERN_NOT_WAITING :: 48;
-// A signalled thread was not actually waiting.
-KERN_OPERATION_TIMED_OUT :: 49;
-// Some thread-oriented operation (`semaphore_wait`) timed out
-KERN_CODESIGN_ERROR :: 50;
-// During a page fault, indicates that the page was rejected as a result of a signature check.
-KERN_POLICY_STATIC :: 51;
-// The requested property cannot be changed at this time.
-KERN_INSUFFICIENT_BUFFER_SIZE :: 52;
-// The provided buffer is of insufficient size for the requested data.
-KERN_DENIED :: 53;
-// Denied by security policy
-KERN_MISSING_KC :: 54;
-// The KC on which the function is operating is missing
-KERN_INVALID_KC :: 55;
-// The KC on which the function is operating is invalid
-KERN_NOT_FOUND :: 56;
-// A search or query operation did not return a result
-KERN_INVALID_GUARD_OBJECT_SLOT :: 57;
-// Access to an guarded object slot attempted
-KERN_RETURN_MAX :: 0x100;
-
-#if !(CPU == .X64) {
-    PPNUM_MAX :: cast(u32) (0xffffffff);
-    // For use with `mach_vm_update_pointers_with_remote_tags`. This definition must be kept in sync
-    // with the definition in mach_types.defs.
-    VM_OFFSET_LIST_MAX :: 1024;
-    VM_MAP_NULL :: cast(mach_port_t) 0x0;
-    VM_MAP_INSPECT_NULL :: cast(mach_port_t) 0x0;
-    VM_MAP_READ_NULL :: cast(mach_port_t) 0x0;
-    UPL_NULL :: cast(mach_port_t) 0x0;
-    VM_NAMED_ENTRY_NULL :: cast(mach_port_t) 0x0;
-    MACH_VM_RANGE_FLAVOR_DEFAULT :: 1;
-}
-
-GRAFTDMG_SECURE_BOOT_CRYPTEX_ARGS_VERSION :: 1;
-MAX_GRAFT_ARGS_SIZE :: 512;
-// Flag values for secure_boot_cryptex_args.sbc_flags
-SBC_PRESERVE_MOUNT :: 0x0001;
-SBC_ALTERNATE_SHARED_REGION :: 0x0002; // Binaries within should use alternate shared region
-SBC_SYSTEM_CONTENT :: 0x0004; // Cryptex contains system content
-SBC_PANIC_ON_AUTHFAIL :: 0x0008; // On failure to authenticate, panic
-SBC_STRICT_AUTH :: 0x0010; // Strict authentication mode
-SBC_PRESERVE_GRAFT :: 0x0020; // Preserve graft itself until unmount
-SBC_SKIP_AUTH :: 0x0040; // No authentication mode (check root hash only)
-// Flag values for ungraftdmg
-UNGRAFTDMG_NOFORCE :: 0x0000000000000002;
-
-#if CPU == .X64 {
-    PPNUM_MAX :: cast(u32) (0xffffffff);
-    // For use with `mach_vm_update_pointers_with_remote_tags`. This definition must be kept in sync
-    // with the definition in mach_types.defs.
-    VM_OFFSET_LIST_MAX :: 1024;
-    VM_MAP_NULL :: cast(mach_port_t) 0x0;
-    VM_MAP_INSPECT_NULL :: cast(mach_port_t) 0x0;
-    VM_MAP_READ_NULL :: cast(mach_port_t) 0x0;
-    UPL_NULL :: cast(mach_port_t) 0x0;
-    VM_NAMED_ENTRY_NULL :: cast(mach_port_t) 0x0;
-    MACH_VM_RANGE_FLAVOR_DEFAULT :: 1;
-}
-
-// Reserved clock id values for default clocks.
-SYSTEM_CLOCK :: 0x0;
-CALENDAR_CLOCK :: 1;
-REALTIME_CLOCK :: 0x0;
-// Attribute names.
-CLOCK_GET_TIME_RES :: 1;
-// 2	 * was `map_time` call resolution
-CLOCK_ALARM_CURRES :: 3;
-CLOCK_ALARM_MINRES :: 4; // minimum alarm resolution
-CLOCK_ALARM_MAXRES :: 5; // maximum alarm resolution
-NSEC_PER_USEC :: 1000; // nanoseconds per microsecond
-USEC_PER_SEC :: 1000000; // microseconds per second
-NSEC_PER_SEC :: 1000000000; // nanoseconds per second
-NSEC_PER_MSEC :: 1000000; // nanoseconds per millisecond
-// Alarm parameter defines.
-ALRMTYPE :: 0xff;
-TIME_ABSOLUTE :: 0x00; // absolute time
-TIME_RELATIVE :: 0x01; // relative time
-TASK_NULL :: cast(mach_port_t) 0x0;
-TASK_NAME_NULL :: cast(mach_port_t) 0x0;
-TASK_INSPECT_NULL :: cast(mach_port_t) 0x0;
-TASK_READ_NULL :: cast(mach_port_t) 0x0;
-THREAD_NULL :: cast(mach_port_t) 0x0;
-THREAD_INSPECT_NULL :: cast(mach_port_t) 0x0;
-THREAD_READ_NULL :: cast(mach_port_t) 0x0;
-TID_NULL :: cast(u64) 0x0;
-THR_ACT_NULL :: cast(mach_port_t) 0x0;
-IPC_SPACE_NULL :: cast(mach_port_t) 0x0;
-IPC_SPACE_READ_NULL :: cast(mach_port_t) 0x0;
-IPC_SPACE_INSPECT_NULL :: cast(mach_port_t) 0x0;
-COALITION_NULL :: cast(mach_port_t) 0x0;
-HOST_NULL :: cast(mach_port_t) 0x0;
-HOST_PRIV_NULL :: cast(mach_port_t) 0x0;
-HOST_SECURITY_NULL :: cast(mach_port_t) 0x0;
-PROCESSOR_SET_NULL :: cast(mach_port_t) 0x0;
-PROCESSOR_NULL :: cast(mach_port_t) 0x0;
-SEMAPHORE_NULL :: cast(mach_port_t) 0x0;
-LOCK_SET_NULL :: cast(mach_port_t) 0x0;
-LEDGER_NULL :: cast(mach_port_t) 0x0;
-ALARM_NULL :: cast(mach_port_t) 0x0;
-CLOCK_NULL :: cast(u64) 0x0;
-UND_SERVER_NULL :: cast(mach_port_t) 0x0;
-ARCADE_REG_NULL :: cast(mach_port_t) 0x0;
-MACH_EVENTLINK_NULL :: cast(mach_port_t) 0x0;
-IPC_EVENTLINK_NULL :: cast(mach_port_t) 0x0;
-TASK_ID_TOKEN_NULL :: cast(mach_port_t) 0x0;
-KCDATA_OBJECT_NULL :: cast(mach_port_t) 0x0;
-TASK_FLAVOR_CONTROL :: 0x0; // a [task_t]
-TASK_FLAVOR_READ :: 1; // a [task_read_t]
-TASK_FLAVOR_INSPECT :: 2; // a [task_inspect_t]
-TASK_FLAVOR_NAME :: 3; // a [task_name_t]
-TASK_FLAVOR_MAX :: TASK_FLAVOR_NAME;
-THREAD_FLAVOR_CONTROL :: 0x0; // a [thread_t]
-THREAD_FLAVOR_READ :: 1; // a [thread_read_t]
-THREAD_FLAVOR_INSPECT :: 2; // a [thread_inspect_t]
-THREAD_FLAVOR_MAX :: THREAD_FLAVOR_INSPECT;
-LEDGER_ITEM_INFINITY :: cast(u32) (0xffffffff);
-LEDGER_ENTRY_ID_INVALID :: cast(u32) 0x0;
-LEDGER_LIMIT_INFINITY :: cast(s64) ((1 << 63) - 1);
-OSATOMIC_DEPRECATED :: 1;
-OSSPINLOCK_DEPRECATED :: 1;
-// The default value for an `[OSSpinLock]`.
-//
-// The convention is that unlocked is zero, locked is nonzero.
-OS_SPINLOCK_INIT :: 0x0;
-KAUTH_GUID_SIZE :: 16; // 128-bit identifier
-
-__mbstate_t :: union {
-    __mbstate8: [128] u8 #align 8;
-    _mbstateL: s64;
-}
-
-__darwin_va_list :: __builtin_va_list;
-__darwin_uuid_t :: [16] u8;
-__darwin_uuid_string_t :: [37] u8;
-
-__darwin_pthread_handler_rec :: struct {
-    __routine: (unknown0: *void) -> void #c_call #align 8;
-    __arg: *void;
-    __next: *__darwin_pthread_handler_rec;
-}
-
-_opaque_pthread_attr_t :: struct {
-    __sig: s64 #align 8;
-    __opaque: [56] u8;
-}
-
-_opaque_pthread_cond_t :: struct {
-    __sig: s64 #align 8;
-    __opaque: [40] u8;
-}
-
-_opaque_pthread_condattr_t :: struct {
-    __sig: s64 #align 8;
-    __opaque: [8] u8;
-}
-
-_opaque_pthread_mutex_t :: struct {
-    __sig: s64 #align 8;
-    __opaque: [56] u8;
-}
-
-_opaque_pthread_mutexattr_t :: struct {
-    __sig: s64 #align 8;
-    __opaque: [8] u8;
-}
-
-_opaque_pthread_once_t :: struct {
-    __sig: s64 #align 8;
-    __opaque: [8] u8;
-}
-
-_opaque_pthread_rwlock_t :: struct {
-    __sig: s64 #align 8;
-    __opaque: [192] u8;
-}
-
-_opaque_pthread_rwlockattr_t :: struct {
-    __sig: s64 #align 8;
-    __opaque: [16] u8;
-}
-
-_opaque_pthread_t :: struct {
-    __sig: s64 #align 8;
-    __cleanup_stack: *__darwin_pthread_handler_rec;
-    __opaque: [8176] u8;
-}
-
-__darwin_pthread_t :: *_opaque_pthread_t;
-pid_t :: s32;
-id_t :: u32;
-register_t :: s64;
-user_addr_t :: u64;
-user_size_t :: u64;
-user_ssize_t :: s64;
-user_long_t :: s64;
-user_ulong_t :: u64;
-user_time_t :: s64;
-user_off_t :: s64;
-syscall_arg_t :: u64;
-
-#if CPU == .X64 {
     __darwin_i386_thread_state :: struct {
         __eax: u32 #align 4;
         __ebx: u32;
@@ -1306,7 +576,42 @@ syscall_arg_t :: u64;
     __darwin_x86_cpmu_state64 :: struct {
         __ctrs: [16] u64 #align 8;
     }
+
+    select :: (unknown0: s32, unknown1: *fd_set, unknown2: *fd_set, unknown3: *fd_set, unknown4: *timeval) -> s32 #c_call #foreign libc "select$1050";
+    mach_port_context_t :: mach_vm_address_t;
+
+    mach_port_status :: struct {
+        mps_pset: mach_port_rights_t #align 4;
+        mps_seqno: mach_port_seqno_t;
+        mps_mscount: mach_port_mscount_t;
+        mps_qlimit: mach_port_msgcount_t;
+        mps_msgcount: mach_port_msgcount_t;
+        mps_sorights: mach_port_rights_t;
+        mps_srights: u32;
+        mps_pdrequest: u32;
+        mps_nsrequest: u32;
+        mps_flags: u32;
+    }
+
+    mach_port_qos :: struct {
+        __bitfield: u32 #align 4;
+        /*
+         name: u32; /* 1 bits */
+         prealloc: u32; /* 1 bits */
+         pad1: u32; /* 30 bits */
+        */
+        len: u32;
+    }
+
+    kern_return_t :: s32;
 } else {
+    __DARWIN_ONLY_64_BIT_INO_T :: 1;
+    __DARWIN_ONLY_VERS_1050 :: 1;
+    _DARWIN_FEATURE_ONLY_64_BIT_INODE :: 1;
+    _DARWIN_FEATURE_ONLY_VERS_1050 :: 1;
+    __DARWIN_OPAQUE_ARM_THREAD_STATE64 :: 0x0;
+    MAXPHYS :: 64 * 1024; // max raw I/O transfer size
+
     __darwin_arm_exception_state :: struct {
         __exception: u32 #align 4;
         __fsr: u32;
@@ -1411,7 +716,726 @@ syscall_arg_t :: u64;
     __darwin_arm_cpmu_state64 :: struct {
         __ctrs: [16] u64 #align 8;
     }
+
+    select :: (unknown0: s32, unknown1: *fd_set, unknown2: *fd_set, unknown3: *fd_set, unknown4: *timeval) -> s32 #c_call #foreign libc;
+    vm32_offset_t :: u32;
+    vm32_address_t :: u32;
+    vm32_size_t :: u32;
+    mach_port_context_t :: vm_offset_t;
+
+    mach_port_status :: struct {
+        mps_pset: mach_port_rights_t #align 4;
+        mps_seqno: mach_port_seqno_t;
+        mps_mscount: mach_port_mscount_t;
+        mps_qlimit: mach_port_msgcount_t;
+        mps_msgcount: mach_port_msgcount_t;
+        mps_sorights: mach_port_rights_t;
+        mps_srights: s32;
+        mps_pdrequest: s32;
+        mps_nsrequest: s32;
+        mps_flags: u32;
+    }
+
+    mach_port_qos :: struct {
+        __bitfield: u32 #align 4;
+        /*
+         name: u32; /* 1 bits */
+         prealloc: u32; /* 1 bits */
+         pad1: s32; /* 30 bits */
+        */
+        len: u32;
+    }
+
+    kern_return_t :: s32;
+
+    _OSUnalignedU16 :: struct #no_padding {
+        __val: u16 #align 1;
+    }
+
+    _OSUnalignedU32 :: struct #no_padding {
+        __val: u32 #align 1;
+    }
+
+    _OSUnalignedU64 :: struct #no_padding {
+        __val: u64 #align 1;
+    }
 }
+
+__DARWIN_ONLY_UNIX_CONFORMANCE :: 1;
+__DARWIN_UNIX03 :: 1;
+__DARWIN_64_BIT_INO_T :: 1;
+__DARWIN_VERS_1050 :: 1;
+__DARWIN_NON_CANCELABLE :: 0x0;
+__DARWIN_SUF_EXTSN :: "$DARWIN_EXTSN";
+// Set a single macro which will always be defined and can be used to determine the appropriate
+// namespace. For POSIX, these values will correspond to `_POSIX_C_SOURCE` value. Currently there
+// are two additional levels corresponding to ANSI (`_ANSI_SOURCE`) and Darwin extensions
+// (`_DARWIN_C_SOURCE`)
+__DARWIN_C_ANSI :: 0x1000;
+__DARWIN_C_FULL :: 900000;
+__DARWIN_C_LEVEL :: __DARWIN_C_FULL;
+__STDC_WANT_LIB_EXT1__ :: 1;
+__DARWIN_NO_LONG_LONG :: 0x0;
+_DARWIN_FEATURE_64_BIT_INODE :: 1;
+_DARWIN_FEATURE_ONLY_UNIX_CONFORMANCE :: 1;
+_DARWIN_FEATURE_UNIX_CONFORMANCE :: 3;
+// We intentionally define to nothing pointer attributes which do not have an impact on the ABI.
+// `__indexable` and `__bidi_indexable` are not defined because of the ABI incompatibility that
+// makes the diagnostic preferable.
+__has_ptrcheck :: 0x0;
+__DARWIN_NULL :: cast(*void) 0x0;
+__PTHREAD_SIZE__ :: 8176;
+__PTHREAD_ATTR_SIZE__ :: 56;
+__PTHREAD_MUTEXATTR_SIZE__ :: 8;
+__PTHREAD_MUTEX_SIZE__ :: 56;
+__PTHREAD_CONDATTR_SIZE__ :: 8;
+__PTHREAD_COND_SIZE__ :: 40;
+__PTHREAD_ONCE_SIZE__ :: 8;
+__PTHREAD_RWLOCK_SIZE__ :: 192;
+__PTHREAD_RWLOCKATTR_SIZE__ :: 16;
+__DARWIN_WCHAR_MAX :: 2147483647;
+__DARWIN_WCHAR_MIN :: -0x7fffffff - 1;
+__DARWIN_WEOF :: cast,trunc(s32) -1;
+_FORTIFY_SOURCE :: 2; // on by default
+USER_ADDR_NULL :: cast(u64) 0x0;
+// Define the order of 32-bit words in 64-bit words.
+_QUAD_HIGHWORD :: 1;
+_QUAD_LOWWORD :: 0x0;
+// Definitions for byte order, according to byte significance from low address to high.
+__DARWIN_LITTLE_ENDIAN :: 1234;
+__DARWIN_BIG_ENDIAN :: 4321; // MSB first: 68000, ibm, net
+__DARWIN_PDP_ENDIAN :: 3412; // LSB first in word, MSW first in long
+LITTLE_ENDIAN :: __DARWIN_LITTLE_ENDIAN;
+BIG_ENDIAN :: __DARWIN_BIG_ENDIAN;
+PDP_ENDIAN :: __DARWIN_PDP_ENDIAN;
+__DARWIN_BYTE_ORDER :: __DARWIN_LITTLE_ENDIAN;
+BYTE_ORDER :: __DARWIN_BYTE_ORDER;
+SEEK_SET :: 0x0; // set file offset to offset
+SEEK_CUR :: 1; // set file offset to current plus offset
+SEEK_END :: 2; // set file offset to EOF plus offset
+SEEK_HOLE :: 3; // set file offset to the start of the next hole greater than or equal to the supplied offset
+SEEK_DATA :: 4; // set file offset to the start of the next non-hole file region greater than or equal to the supplied offset
+_POSIX_VDISABLE :: cast(u8) (0xff);
+__DARWIN_FD_SETSIZE :: 1024;
+__DARWIN_NBBY :: 8; // bits in a byte
+__DARWIN_NFDBITS :: 32; // bits per mask
+FD_SETSIZE :: __DARWIN_FD_SETSIZE;
+O_SYNC :: 0x0080; // synch I/O file integrity
+O_DSYNC :: 0x400000; // synch I/O data integrity
+// File type
+S_IFMT :: 0xf000;
+S_IFIFO :: 0x1000; // `[XSI]` named pipe (fifo)
+S_IFCHR :: 0x2000; // `[XSI]` character special
+S_IFDIR :: 0x4000; // `[XSI]` directory
+S_IFBLK :: 0x6000; // `[XSI]` block special
+S_IFREG :: 0x8000; // `[XSI]` regular
+S_IFLNK :: 0xa000; // `[XSI]` symbolic link
+S_IFSOCK :: 0xc000; // `[XSI]` socket
+S_IFWHT :: 0xe000; // OBSOLETE: whiteout
+// Read, write, execute/search by owner
+S_IRWXU :: 0x1c0;
+S_IRUSR :: 0x100; // `[XSI]` R for owner
+S_IWUSR :: 0x80; // `[XSI]` W for owner
+S_IXUSR :: 0x40; // `[XSI]` X for owner
+// Read, write, execute/search by group
+S_IRWXG :: 0x38;
+S_IRGRP :: 0x20; // `[XSI]` R for group
+S_IWGRP :: 0x10; // `[XSI]` W for group
+S_IXGRP :: 0x8; // `[XSI]` X for group
+// Read, write, execute/search by others
+S_IRWXO :: 0x7;
+S_IROTH :: 0x4; // `[XSI]` R for other
+S_IWOTH :: 0x2; // `[XSI]` W for other
+S_IXOTH :: 0x1; // `[XSI]` X for other
+S_ISUID :: 0x800; // `[XSI]` set user id on execution
+S_ISGID :: 0x400; // `[XSI]` set group id on execution
+S_ISVTX :: 0x200; // `[XSI]` directory restrcted delete
+S_ISTXT :: S_ISVTX; // sticky bit: not supported
+S_IREAD :: S_IRUSR; // backward compatability
+S_IWRITE :: S_IWUSR; // backward compatability
+S_IEXEC :: S_IXUSR; // backward compatability
+NBBY :: __DARWIN_NBBY; // bits in a byte
+NFDBITS :: __DARWIN_NFDBITS; // bits per mask
+// Round p (pointer or byte index) up to a correctly-aligned value for all data types (int, long,
+// ...). The result is unsigned int and must be cast to any desired pointer type.
+__DARWIN_ALIGNBYTES :: 7;
+__DARWIN_ALIGNBYTES32 :: 3;
+BSD :: 199506; // System version (year & month).
+BSD4_3 :: 1;
+BSD4_4 :: 1;
+NeXTBSD :: 1995064; // [NeXTBSD] version (year, month, release)
+NeXTBSD4_0 :: 0x0; // [NeXTBSD] 4.0
+ARG_MAX :: 1024 * 1024;
+CHILD_MAX :: 266; // max simultaneous processes
+GID_MAX :: 2147483647; // max value for a [gid_t] (2^31-2)
+LINK_MAX :: 32767; // max file link count
+MAX_CANON :: 1024; // max bytes in term canon input line
+MAX_INPUT :: 1024; // max bytes in terminal input
+// **Note:** Many filesystems (including HFS & APFS) may support names longer than `NAME_MAX` bytes.
+// See manpage for `getdirentries` and `readdir` for details.
+NAME_MAX :: 255;
+NGROUPS_MAX :: 16; // max supplemental group id's
+UID_MAX :: 2147483647; // max value for a [uid_t] (2^31-2)
+OPEN_MAX :: 10240; // max open files per process - todo, make a config option?
+PATH_MAX :: 1024; // max bytes in pathname
+PIPE_BUF :: 512; // max bytes for atomic pipe writes
+BC_BASE_MAX :: 99; // max ibase/obase values in bc(1)
+BC_DIM_MAX :: 2048; // max array elements in bc(1)
+BC_SCALE_MAX :: 99; // max scale value in bc(1)
+BC_STRING_MAX :: 1000; // max const string length in bc(1)
+CHARCLASS_NAME_MAX :: 14; // max character class name size
+COLL_WEIGHTS_MAX :: 2; // max weights for order keyword
+EQUIV_CLASS_MAX :: 2;
+EXPR_NEST_MAX :: 32; // max expressions nested in expr(1)
+LINE_MAX :: 2048; // max bytes in an input line
+RE_DUP_MAX :: 255; // max RE's in interval notation
+NZERO :: 20; // default priority `[XSI]`
+MAXCOMLEN :: 16; // max command name remembered
+MAXINTERP :: 64; // max interpreter file name length
+MAXLOGNAME :: 255; // max login name length
+MAXUPRC :: CHILD_MAX; // max simultaneous processes
+NCARGS :: ARG_MAX; // max bytes for an exec function
+NGROUPS :: NGROUPS_MAX; // max number groups
+NOFILE :: 256; // default max open files per process
+NOGROUP :: 65535; // marker for empty group set member
+MAXHOSTNAMELEN :: 256; // max hostname size
+MAXDOMNAMELEN :: 256; // maximum domain name length
+// Round p (pointer or byte index) up to a correctly-aligned value for all data types (int, long,
+// ...). The result is unsigned int and must be cast to any desired pointer type.
+ALIGNBYTES :: __DARWIN_ALIGNBYTES;
+NBPG :: 4096; // bytes/page
+PGOFSET :: NBPG - 1; // byte offset into page
+PGSHIFT :: 12; // LOG2(NBPG)
+DEV_BSIZE :: 512;
+DEV_BSHIFT :: 9; // log2([DEV_BSIZE])
+BLKDEV_IOSIZE :: 2048;
+CLSIZE :: 1;
+CLSIZELOG2 :: 0x0;
+// Constants related to network buffer management. MCLBYTES must be no larger than CLBYTES (the
+// software page size), and, on machines that exchange pages of input or output buffers with mbuf
+// clusters (`MAPPED_MBUFS`), MCLBYTES must also be an integral multiple of the hardware page size.
+MSIZESHIFT :: 8;
+MSIZE :: 1 << MSIZESHIFT; // size of an mbuf
+MCLSHIFT :: 11; // 2048
+MCLBYTES :: 1 << MCLSHIFT; // size of an mbuf cluster
+MBIGCLSHIFT :: 12; // 4096
+MBIGCLBYTES :: 1 << MBIGCLSHIFT; // size of a big cluster
+M16KCLSHIFT :: 14; // 16384
+M16KCLBYTES :: 1 << M16KCLSHIFT; // size of a jumbo cluster
+MCLOFSET :: MCLBYTES - 1;
+// Priorities. Note that with 32 run queues, differences less than 4 are insignificant.
+PSWP :: 0x0;
+PVM :: 4;
+PINOD :: 8;
+PRIBIO :: 16;
+PVFS :: 20;
+PZERO :: 22; // No longer magic, shouldn't be here. XXX
+PSOCK :: 24;
+PWAIT :: 32;
+PLOCK :: 36;
+PPAUSE :: 40;
+PUSER :: 50;
+MAXPRI :: 127; // Priorities range from 0 through MAXPRI.
+PRIMASK :: 0x0ff;
+PCATCH :: 0x100; // OR'd with pri for tsleep to check signals
+PTTYBLOCK :: 0x200; // for tty SIGTTOU and SIGTTIN blocking
+PDROP :: 0x400; // OR'd with pri to stop re-aquistion of mutex upon wakeup
+PSPIN :: 0x800; // OR'd with pri to require mutex in spin mode upon wakeup
+NBPW :: 4; // number of bytes per word (integer)
+CMASK :: 0x12; // default file mask: [S_IWGRP]|[S_IWOTH]
+NODEV :: cast,trunc(s32) (-1); // non-existent device
+// Clustering of hardware pages on machines with ridiculously small page sizes is done here. The
+// paging subsystem deals with units of CLSIZE pte's describing NBPG (from machine/param.h) pages
+// each.
+CLBYTES :: CLSIZE * NBPG;
+CLOFSET :: CLSIZE * NBPG - 1; // for clusters, like PGOFSET
+CLOFF :: CLOFSET;
+CLSHIFT :: PGSHIFT + CLSIZELOG2;
+CBLOCK :: 64; // Clist block size, must be a power of 2.
+CBQSIZE :: CBLOCK / NBBY; // Quote bytes/cblock - can do better.
+// Data chars/clist.
+CBSIZE :: 48;
+CROUND :: CBLOCK - 1; // Clist rounding.
+// File system parameters and macros.
+//
+// The file system is made out of blocks of at most MAXPHYS units, with smaller units (fragments)
+// only in the last direct block. MAXBSIZE primarily determines the size of buffers in the buffer
+// pool. It may be made larger than MAXPHYS without any effect on existing file systems; however
+// making it smaller may make some file systems unmountable. We set this to track the value of
+// `MAX_UPL_TRANSFER_BYTES` from osfmk/mach/memory_object_types.h to bound it at the maximum UPL
+// size.
+MAXBSIZE :: 256 * 4096;
+MAXPHYSIO :: MAXPHYS;
+MAXFRAG :: 8;
+MAXPHYSIO_WIRED :: 16 * 1024 * 1024;
+// MAXPATHLEN defines the longest permissable path length after expanding symbolic links. It is used
+// to allocate a temporary buffer from the buffer pool in which to do the name expansion, hence
+// should be a power of two, and must be less than or equal to MAXBSIZE. MAXSYMLINKS defines the
+// maximum number of symbolic links that may be expanded in a path name. It should be set high
+// enough to allow all legitimate uses, but halt infinite loops reasonably quickly.
+MAXPATHLEN :: PATH_MAX;
+MAXSYMLINKS :: 32;
+// Scale factor for scaled integers used to count %cpu time and load avgs.
+//
+// The number of CPU `tick's that map to a unique `%age' can be expressed by the formula (1 / (2 ^
+// (FSHIFT - 11))). The maximum load average that can be calculated (assuming 32 bits) can be
+// closely approximated using the formula (2 ^ (2 * (16 - FSHIFT))) for (FSHIFT < 15).
+//
+// For the scheduler to maintain a 1:1 mapping of CPU `tick` to `%age`, FSHIFT must be at least 11;
+// this gives us a maximum load avg of ~1024.
+FSHIFT :: 11;
+FSCALE :: 1 << FSHIFT;
+TRUE :: 1;
+FALSE :: 0x0;
+// `MACH_PORT_NULL` is a legal value that can be carried in messages. It indicates the absence of
+// any port or port rights. (A port argument keeps the message from being "simple", even if the
+// value is `MACH_PORT_NULL`.) The value [MACH_PORT_DEAD] is also a legal value that can be carried
+// in messages. It indicates that a port right was present, but it died.
+MACH_PORT_NULL :: 0x0;
+MACH_PORT_DEAD :: cast(u32) (0xffffffff);
+MACH_PORT_RIGHT_SEND :: cast(u32) 0x0;
+MACH_PORT_RIGHT_RECEIVE :: cast(u32) 1;
+MACH_PORT_RIGHT_SEND_ONCE :: cast(u32) 2;
+MACH_PORT_RIGHT_PORT_SET :: cast(u32) 3;
+MACH_PORT_RIGHT_DEAD_NAME :: cast(u32) 4;
+MACH_PORT_RIGHT_LABELH :: cast(u32) 5; // obsolete right
+MACH_PORT_RIGHT_NUMBER :: cast(u32) 6; // right not implemented
+MACH_PORT_TYPE_NONE :: cast(u32) 0x0;
+MACH_PORT_TYPE_SEND :: 65536;
+MACH_PORT_TYPE_RECEIVE :: 131072;
+MACH_PORT_TYPE_SEND_ONCE :: 262144;
+MACH_PORT_TYPE_PORT_SET :: 524288;
+MACH_PORT_TYPE_DEAD_NAME :: 1048576;
+MACH_PORT_TYPE_LABELH :: 2097152; // obsolete
+// Dummy type bits that mach_port_type/mach_port_names can return.
+MACH_PORT_TYPE_DNREQUEST :: cast(u32) (0x80000000);
+MACH_PORT_TYPE_SPREQUEST :: 0x40000000;
+MACH_PORT_TYPE_SPREQUEST_DELAYED :: 0x20000000;
+// Convenient combinations.
+MACH_PORT_TYPE_SEND_RECEIVE :: MACH_PORT_TYPE_SEND | MACH_PORT_TYPE_RECEIVE;
+MACH_PORT_TYPE_SEND_RIGHTS :: MACH_PORT_TYPE_SEND | MACH_PORT_TYPE_SEND_ONCE;
+MACH_PORT_TYPE_PORT_RIGHTS :: MACH_PORT_TYPE_SEND_RIGHTS | MACH_PORT_TYPE_RECEIVE;
+MACH_PORT_TYPE_PORT_OR_DEAD :: MACH_PORT_TYPE_PORT_RIGHTS | MACH_PORT_TYPE_DEAD_NAME;
+MACH_PORT_TYPE_ALL_RIGHTS :: MACH_PORT_TYPE_PORT_OR_DEAD | MACH_PORT_TYPE_PORT_SET;
+// Are there outstanding send rights for a given port?
+MACH_PORT_SRIGHTS_NONE :: 0x0;
+MACH_PORT_SRIGHTS_PRESENT :: 1; // srights
+// System-wide values for setting queue limits on a port
+MACH_PORT_QLIMIT_ZERO :: 0x0;
+MACH_PORT_QLIMIT_BASIC :: 5;
+MACH_PORT_QLIMIT_SMALL :: 16;
+MACH_PORT_QLIMIT_LARGE :: 1024;
+MACH_PORT_QLIMIT_KERNEL_SOFT :: 4 * MACH_PORT_QLIMIT_LARGE;
+MACH_PORT_QLIMIT_KERNEL :: 65534;
+MACH_PORT_QLIMIT_MIN :: MACH_PORT_QLIMIT_ZERO;
+MACH_PORT_QLIMIT_DEFAULT :: MACH_PORT_QLIMIT_BASIC;
+MACH_PORT_QLIMIT_MAX :: MACH_PORT_QLIMIT_LARGE;
+// Possible values for `mps_flags` (part of [mach_port_status_t])
+MACH_PORT_STATUS_FLAG_TEMPOWNER :: 0x01;
+MACH_PORT_STATUS_FLAG_GUARDED :: 0x02;
+MACH_PORT_STATUS_FLAG_STRICT_GUARD :: 0x04;
+MACH_PORT_STATUS_FLAG_IMP_DONATION :: 0x08;
+MACH_PORT_STATUS_FLAG_REVIVE :: 0x10;
+MACH_PORT_STATUS_FLAG_TASKPTR :: 0x20;
+MACH_PORT_STATUS_FLAG_GUARD_IMMOVABLE_RECEIVE :: 0x40;
+MACH_PORT_STATUS_FLAG_NO_GRANT :: 0x80; // Obsolete
+MACH_PORT_LIMITS_INFO :: 1; // uses [mach_port_limits_t]
+MACH_PORT_RECEIVE_STATUS :: 2; // uses [mach_port_status_t]
+MACH_PORT_DNREQUESTS_SIZE :: 3; // info is int
+MACH_PORT_TEMPOWNER :: 4; // indicates receive right will be reassigned to another task
+MACH_PORT_IMPORTANCE_RECEIVER :: 5; // indicates recieve right accepts priority donation
+MACH_PORT_DENAP_RECEIVER :: 6; // indicates receive right accepts de-nap donation
+MACH_PORT_INFO_EXT :: 7; // uses [mach_port_info_ext_t]
+MACH_PORT_GUARD_INFO :: 8; // asserts if the strict guard value is correct
+MACH_PORT_SERVICE_THROTTLED :: 9; // info is an integer that indicates if service port is throttled or not
+MACH_PORT_LIMITS_INFO_COUNT :: 1;
+MACH_PORT_RECEIVE_STATUS_COUNT :: 10;
+MACH_PORT_DNREQUESTS_SIZE_COUNT :: 1;
+MACH_PORT_INFO_EXT_COUNT :: 17;
+MACH_PORT_GUARD_INFO_COUNT :: 2;
+MACH_PORT_SERVICE_THROTTLED_COUNT :: 1;
+// Structure used to pass information about the service port
+MACH_SERVICE_PORT_INFO_STRING_NAME_MAX_BUF_LEN :: 255;
+MACH_SERVICE_PORT_INFO_COUNT :: 0;
+// Platform binaries are not allowed to send OOL port array to any port.
+//
+// `MACH_MSG_OOL_PORTS_DESCRIPTOR` are allowed to be sent ONLY to receive rights that are explicitly
+// allow to receive that descriptor.
+//
+// Such ports have a dedicated port type, and are created using the
+// [MPO_CONNECTION_PORT_WITH_PORT_ARRAY] flag.
+//
+// Creation of such ports requires the binary to have the following entitlement.
+MACH_PORT_CONNECTION_PORT_WITH_PORT_ARRAY :: "com.apple.developer.allow-connection-port-with-port-array";
+// Allows 1p process to create weak reply port
+MACH_PORT_WEAK_REPLY_ENTITLEMENT :: "com.apple.private.allow-weak-reply-port";
+// Allows process to create read port for `kernel_task` - only works on dev/debug kernels
+MACH_PORT_KERNEL_READ_ENTITLEMENT :: "com.apple.private.system-task-ports.kernel.read";
+// MPO options flags
+MPO_CONTEXT_AS_GUARD :: 0x01;
+MPO_QLIMIT :: 0x02; // Set qlimit for the port msg queue
+MPO_TEMPOWNER :: 0x04; // Set the tempowner bit of the port
+MPO_IMPORTANCE_RECEIVER :: 0x08; // Mark the port as importance receiver
+MPO_INSERT_SEND_RIGHT :: 0x10; // Insert a send right for the port
+MPO_STRICT :: 0x20; // Apply strict guarding for port
+MPO_DENAP_RECEIVER :: 0x40; // Mark the port as App de-nap receiver
+MPO_IMMOVABLE_RECEIVE :: 0x80; // Mark the port as immovable; protected by the guard context
+MPO_FILTER_MSG :: 0x100; // Allow message filtering
+MPO_TG_BLOCK_TRACKING :: 0x200; // Track blocking relationship for thread group during sync IPC
+MPO_ENFORCE_REPLY_PORT_SEMANTICS :: 0x2000; // When talking to this port, local port of mach msg needs to follow reply port semantics.
+// This service port has requested security hardening
+MPO_STRICT_SERVICE_PORT :: MPO_SERVICE_PORT | MPO_ENFORCE_REPLY_PORT_SEMANTICS;
+MPO_OPTIONS_MASK :: 9215;
+MPO_PORT_TYPE_MASK :: 121856; // 0x1dc00
+// These need to be defined for libxpc and other clients who `#ifdef`
+MPO_PORT :: 0;
+MPO_SERVICE_PORT :: 1024;
+MPO_CONNECTION_PORT :: 2048;
+MPO_REPLY_PORT :: 4096;
+MPO_WEAK_REPLY_PORT :: 16384;
+MPO_NOTIFICATION_PORT :: 17408;
+MPO_EXCEPTION_PORT :: 32768;
+MPO_CONNECTION_PORT_WITH_PORT_ARRAY :: 65536;
+// For bincompat: weak reply port used to be called provisional reply port
+MPO_PROVISIONAL_REPLY_PORT :: MPO_WEAK_REPLY_PORT;
+MPO_UNUSED_BITS :: ~(MPO_OPTIONS_MASK | MPO_PORT_TYPE_MASK);
+// Denotes an anonymous service
+MPO_ANONYMOUS_SERVICE :: cast(u32) (0xfffffffe);
+// `EXC_GUARD` represents a guard violation for both mach ports and file descriptors. `GUARD_TYPE_`
+// is used to differentiate among them.
+GUARD_TYPE_MACH_PORT :: 0x1;
+MAX_FATAL_kGUARD_EXC_CODE :: 128;
+MAX_OPTIONAL_kGUARD_EXC_CODE :: 524288;
+// Mach port guard flags.
+MPG_FLAGS_NONE :: 0x00;
+// These flags are used as bits in the subcode of `kGUARD_EXC_STRICT_REPLY` exceptions.
+MPG_FLAGS_STRICT_REPLY_INVALID_VOUCHER :: 0x04;
+MPG_FLAGS_STRICT_REPLY_MISMATCHED_PERSONA :: 0x10;
+// These flags are used as bits in the subcode of `kGUARD_EXC_MOD_REFS` exceptions.
+MPG_FLAGS_MOD_REFS_PINNED_DEALLOC :: 0x01;
+MPG_FLAGS_MOD_REFS_PINNED_DESTROY :: 0x02;
+MPG_FLAGS_MOD_REFS_PINNED_COPYIN :: 0x03;
+// These flags are used as bits in the subcode of `kGUARD_EXC_INVALID_RIGHT` exceptions.
+MPG_FLAGS_INVALID_RIGHT_RECV :: 0x01;
+MPG_FLAGS_INVALID_RIGHT_DELTA :: 0x02; // `ipc_right_delta()`
+MPG_FLAGS_INVALID_RIGHT_DESTRUCT :: 0x03; // `ipc_right_destruct()`
+MPG_FLAGS_INVALID_RIGHT_COPYIN :: 0x04; // `ipc_right_copyin()`
+MPG_FLAGS_INVALID_RIGHT_DEALLOC :: 0x05; // `ipc_right_dealloc()`
+MPG_FLAGS_INVALID_RIGHT_DEALLOC_KERNEL :: 0x06; // `mach_port_deallocate_kernel()`
+MPG_FLAGS_INVALID_RIGHT_TRANSLATE_PORT :: 0x07; // port in `ipc_object_translate_port_pset()`
+MPG_FLAGS_INVALID_RIGHT_TRANSLATE_PSET :: 0x08; // pset in `ipc_object_translate_port_pset()`
+// These flags are used as bits in the subcode of `kGUARD_EXC_INVALID_VALUE` exceptions.
+MPG_FLAGS_INVALID_VALUE_PEEK :: 0x01;
+MPG_FLAGS_INVALID_VALUE_DELTA :: 0x02; // `ipc_right_delta()`
+MPG_FLAGS_INVALID_VALUE_DESTRUCT :: 0x03; // `ipc_right_destruct()`
+// These flags are used as bits in the subcode of `kGUARD_EXC_KERN_FAILURE` exceptions.
+MPG_FLAGS_KERN_FAILURE_TASK :: 0x01;
+MPG_FLAGS_KERN_FAILURE_NOTIFY_TYPE :: 0x02; // not using `IOT_NOTIFICATION_PORT` for pd notification
+MPG_FLAGS_KERN_FAILURE_NOTIFY_RECV :: 0x03; // notification port not owned by launchd
+MPG_FLAGS_KERN_FAILURE_MULTI_NOTI :: 0x04; // register multiple pd notification
+// These flags are used as bits in the subcode of `kGUARD_EXC_SEND_INVALID_RIGHT` exceptions.
+MPG_FLAGS_SEND_INVALID_RIGHT_PORT :: 0x01;
+MPG_FLAGS_SEND_INVALID_RIGHT_OOL_PORT :: 0x02; // `ipc_kmsg_copyin_ool_ports_descriptor()`
+MPG_FLAGS_SEND_INVALID_RIGHT_GUARDED :: 0x03; // `ipc_kmsg_copyin_guarded_port_descriptor`
+// These flags are used as bits in the subcode of `kGUARD_EXC_INVALID_OPTIONS` exceptions.
+MPG_FLAGS_INVALID_OPTIONS_OOL_DISP :: 0x01;
+MPG_FLAGS_INVALID_OPTIONS_OOL_ARRAYS :: 0x02; // `ipc_validate_kmsg_header_from_user()`
+MPG_FLAGS_INVALID_OPTIONS_OOL_RIGHT :: 0x03; // `ipc_validate_kmsg_header_from_user()`
+// Flags for `mach_port_guard_with_flags`. These flags extend the attributes associated with a
+// guarded port.
+MPG_STRICT :: 0x01;
+MPG_IMMOVABLE_RECEIVE :: 0x02; // Receive right cannot be moved out of the space
+KERN_SUCCESS :: 0x0;
+KERN_INVALID_ADDRESS :: 1;
+// Specified address is not currently valid.
+KERN_PROTECTION_FAILURE :: 2;
+// Specified memory is valid, but does not permit the required forms of access.
+KERN_NO_SPACE :: 3;
+// The address range specified is already in use, or no address range of the size specified could be
+// found.
+KERN_INVALID_ARGUMENT :: 4;
+// The function requested was not applicable to this type of argument, or an argument is invalid
+KERN_FAILURE :: 5;
+// The function could not be performed. A catch-all.
+KERN_RESOURCE_SHORTAGE :: 6;
+// A system resource could not be allocated to fulfill this request. This failure may not be
+// permanent.
+KERN_NOT_RECEIVER :: 7;
+// The task in question does not hold receive rights for the port argument.
+KERN_NO_ACCESS :: 8;
+// Bogus access restriction.
+KERN_MEMORY_FAILURE :: 9;
+// During a page fault, the target address refers to a memory object that has been destroyed. This
+// failure is permanent.
+KERN_MEMORY_ERROR :: 10;
+// During a page fault, the memory object indicated that the data could not be returned. This
+// failure may be temporary; future attempts to access this same data may succeed, as defined by the
+// memory object.
+KERN_ALREADY_IN_SET :: 11;
+// The receive right is already a member of the portset.
+KERN_NOT_IN_SET :: 12;
+// The receive right is not a member of a port set.
+KERN_NAME_EXISTS :: 13;
+// The name already denotes a right in the task.
+KERN_ABORTED :: 14;
+// The operation was aborted. Ipc code will catch this and reflect it as a message error.
+KERN_INVALID_NAME :: 15;
+// The name doesn't denote a right in the task.
+KERN_INVALID_TASK :: 16;
+// Target task isn't an active task.
+KERN_INVALID_RIGHT :: 17;
+// The name denotes a right, but not an appropriate right.
+KERN_INVALID_VALUE :: 18;
+// A blatant range error.
+KERN_UREFS_OVERFLOW :: 19;
+// Operation would overflow limit on user-references.
+KERN_INVALID_CAPABILITY :: 20;
+// The supplied (port) capability is improper.
+KERN_RIGHT_EXISTS :: 21;
+// The task already has send or receive rights for the port under another name.
+KERN_INVALID_HOST :: 22;
+// Target host isn't actually a host.
+KERN_MEMORY_PRESENT :: 23;
+// An attempt was made to supply "precious" data for memory that is already present in a memory
+// object.
+KERN_MEMORY_DATA_MOVED :: 24;
+// A page was requested of a memory manager via `memory_object_data_request` for an object using a
+// `MEMORY_OBJECT_COPY_CALL` strategy, with the `VM_PROT_WANTS_COPY` flag being used to specify that
+// the page desired is for a copy of the object, and the memory manager has detected the page was
+// pushed into a copy of the object while the kernel was walking the shadow chain from the copy to
+// the object. This error code is delivered via `memory_object_data_error` and is handled by the
+// kernel (it forces the kernel to restart the fault). It will not be seen by users.
+KERN_MEMORY_RESTART_COPY :: 25;
+// A strategic copy was attempted of an object upon which a quicker copy is now possible. The caller
+// should retry the copy using `vm_object_copy_quickly`. This error code is seen only by the kernel.
+KERN_INVALID_PROCESSOR_SET :: 26;
+// An argument applied to assert processor set privilege was not a processor set control port.
+KERN_POLICY_LIMIT :: 27;
+// The specified scheduling attributes exceed the thread's limits.
+KERN_INVALID_POLICY :: 28;
+// The specified scheduling policy is not currently enabled for the processor set.
+KERN_INVALID_OBJECT :: 29;
+// The external memory manager failed to initialize the memory object.
+KERN_ALREADY_WAITING :: 30;
+// A thread is attempting to wait for an event for which there is already a waiting thread.
+KERN_DEFAULT_SET :: 31;
+// An attempt was made to destroy the default processor set.
+KERN_EXCEPTION_PROTECTED :: 32;
+// An attempt was made to fetch an exception port that is protected, or to abort a thread while
+// processing a protected exception.
+KERN_INVALID_LEDGER :: 33;
+// A ledger was required but not supplied.
+KERN_INVALID_MEMORY_CONTROL :: 34;
+// The port was not a memory cache control port.
+KERN_INVALID_SECURITY :: 35;
+// An argument supplied to assert security privilege was not a host security port.
+KERN_NOT_DEPRESSED :: 36;
+// `thread_depress_abort` was called on a thread which was not currently depressed.
+KERN_TERMINATED :: 37;
+// Object has been terminated and is no longer available
+KERN_LOCK_SET_DESTROYED :: 38;
+// Lock set has been destroyed and is no longer available.
+KERN_LOCK_UNSTABLE :: 39;
+// The thread holding the lock terminated before releasing the lock
+KERN_LOCK_OWNED :: 40;
+// The lock is already owned by another thread
+KERN_LOCK_OWNED_SELF :: 41;
+// The lock is already owned by the calling thread
+KERN_SEMAPHORE_DESTROYED :: 42;
+// Semaphore has been destroyed and is no longer available.
+KERN_RPC_SERVER_TERMINATED :: 43;
+// Return from RPC indicating the target server was terminated before it successfully replied
+KERN_RPC_TERMINATE_ORPHAN :: 44;
+// Terminate an orphaned activation.
+KERN_RPC_CONTINUE_ORPHAN :: 45;
+// Allow an orphaned activation to continue executing.
+KERN_NOT_SUPPORTED :: 46;
+// Empty thread activation (No thread linked to it)
+KERN_NODE_DOWN :: 47;
+// Remote node down or inaccessible.
+KERN_NOT_WAITING :: 48;
+// A signalled thread was not actually waiting.
+KERN_OPERATION_TIMED_OUT :: 49;
+// Some thread-oriented operation (`semaphore_wait`) timed out
+KERN_CODESIGN_ERROR :: 50;
+// During a page fault, indicates that the page was rejected as a result of a signature check.
+KERN_POLICY_STATIC :: 51;
+// The requested property cannot be changed at this time.
+KERN_INSUFFICIENT_BUFFER_SIZE :: 52;
+// The provided buffer is of insufficient size for the requested data.
+KERN_DENIED :: 53;
+// Denied by security policy
+KERN_MISSING_KC :: 54;
+// The KC on which the function is operating is missing
+KERN_INVALID_KC :: 55;
+// The KC on which the function is operating is invalid
+KERN_NOT_FOUND :: 56;
+// A search or query operation did not return a result
+KERN_INVALID_GUARD_OBJECT_SLOT :: 57;
+// Access to an guarded object slot attempted
+KERN_RETURN_MAX :: 0x100;
+GRAFTDMG_SECURE_BOOT_CRYPTEX_ARGS_VERSION :: 1;
+MAX_GRAFT_ARGS_SIZE :: 512;
+// Flag values for secure_boot_cryptex_args.sbc_flags
+SBC_PRESERVE_MOUNT :: 0x0001;
+SBC_ALTERNATE_SHARED_REGION :: 0x0002; // Binaries within should use alternate shared region
+SBC_SYSTEM_CONTENT :: 0x0004; // Cryptex contains system content
+SBC_PANIC_ON_AUTHFAIL :: 0x0008; // On failure to authenticate, panic
+SBC_STRICT_AUTH :: 0x0010; // Strict authentication mode
+SBC_PRESERVE_GRAFT :: 0x0020; // Preserve graft itself until unmount
+SBC_SKIP_AUTH :: 0x0040; // No authentication mode (check root hash only)
+// Flag values for ungraftdmg
+UNGRAFTDMG_NOFORCE :: 0x0000000000000002;
+PPNUM_MAX :: cast(u32) (0xffffffff);
+// For use with `mach_vm_update_pointers_with_remote_tags`. This definition must be kept in sync
+// with the definition in mach_types.defs.
+VM_OFFSET_LIST_MAX :: 1024;
+VM_MAP_NULL :: cast(mach_port_t) 0x0;
+VM_MAP_INSPECT_NULL :: cast(mach_port_t) 0x0;
+VM_MAP_READ_NULL :: cast(mach_port_t) 0x0;
+UPL_NULL :: cast(mach_port_t) 0x0;
+VM_NAMED_ENTRY_NULL :: cast(mach_port_t) 0x0;
+MACH_VM_RANGE_FLAVOR_DEFAULT :: 1;
+// Reserved clock id values for default clocks.
+SYSTEM_CLOCK :: 0x0;
+CALENDAR_CLOCK :: 1;
+REALTIME_CLOCK :: 0x0;
+// Attribute names.
+CLOCK_GET_TIME_RES :: 1;
+// 2	 * was `map_time` call resolution
+CLOCK_ALARM_CURRES :: 3;
+CLOCK_ALARM_MINRES :: 4; // minimum alarm resolution
+CLOCK_ALARM_MAXRES :: 5; // maximum alarm resolution
+NSEC_PER_USEC :: 1000; // nanoseconds per microsecond
+USEC_PER_SEC :: 1000000; // microseconds per second
+NSEC_PER_SEC :: 1000000000; // nanoseconds per second
+NSEC_PER_MSEC :: 1000000; // nanoseconds per millisecond
+// Alarm parameter defines.
+ALRMTYPE :: 0xff;
+TIME_ABSOLUTE :: 0x00; // absolute time
+TIME_RELATIVE :: 0x01; // relative time
+TASK_NULL :: cast(mach_port_t) 0x0;
+TASK_NAME_NULL :: cast(mach_port_t) 0x0;
+TASK_INSPECT_NULL :: cast(mach_port_t) 0x0;
+TASK_READ_NULL :: cast(mach_port_t) 0x0;
+THREAD_NULL :: cast(mach_port_t) 0x0;
+THREAD_INSPECT_NULL :: cast(mach_port_t) 0x0;
+THREAD_READ_NULL :: cast(mach_port_t) 0x0;
+TID_NULL :: cast(u64) 0x0;
+THR_ACT_NULL :: cast(mach_port_t) 0x0;
+IPC_SPACE_NULL :: cast(mach_port_t) 0x0;
+IPC_SPACE_READ_NULL :: cast(mach_port_t) 0x0;
+IPC_SPACE_INSPECT_NULL :: cast(mach_port_t) 0x0;
+COALITION_NULL :: cast(mach_port_t) 0x0;
+HOST_NULL :: cast(mach_port_t) 0x0;
+HOST_PRIV_NULL :: cast(mach_port_t) 0x0;
+HOST_SECURITY_NULL :: cast(mach_port_t) 0x0;
+PROCESSOR_SET_NULL :: cast(mach_port_t) 0x0;
+PROCESSOR_NULL :: cast(mach_port_t) 0x0;
+SEMAPHORE_NULL :: cast(mach_port_t) 0x0;
+LOCK_SET_NULL :: cast(mach_port_t) 0x0;
+LEDGER_NULL :: cast(mach_port_t) 0x0;
+ALARM_NULL :: cast(mach_port_t) 0x0;
+CLOCK_NULL :: cast(u64) 0x0;
+UND_SERVER_NULL :: cast(mach_port_t) 0x0;
+ARCADE_REG_NULL :: cast(mach_port_t) 0x0;
+MACH_EVENTLINK_NULL :: cast(mach_port_t) 0x0;
+IPC_EVENTLINK_NULL :: cast(mach_port_t) 0x0;
+TASK_ID_TOKEN_NULL :: cast(mach_port_t) 0x0;
+KCDATA_OBJECT_NULL :: cast(mach_port_t) 0x0;
+TASK_FLAVOR_CONTROL :: 0x0; // a [task_t]
+TASK_FLAVOR_READ :: 1; // a [task_read_t]
+TASK_FLAVOR_INSPECT :: 2; // a [task_inspect_t]
+TASK_FLAVOR_NAME :: 3; // a [task_name_t]
+TASK_FLAVOR_MAX :: TASK_FLAVOR_NAME;
+THREAD_FLAVOR_CONTROL :: 0x0; // a [thread_t]
+THREAD_FLAVOR_READ :: 1; // a [thread_read_t]
+THREAD_FLAVOR_INSPECT :: 2; // a [thread_inspect_t]
+THREAD_FLAVOR_MAX :: THREAD_FLAVOR_INSPECT;
+LEDGER_ITEM_INFINITY :: cast(u32) (0xffffffff);
+LEDGER_ENTRY_ID_INVALID :: cast(u32) 0x0;
+LEDGER_LIMIT_INFINITY :: cast(s64) ((1 << 63) - 1);
+OSATOMIC_DEPRECATED :: 1;
+OSSPINLOCK_DEPRECATED :: 1;
+// The default value for an `[OSSpinLock]`.
+//
+// The convention is that unlocked is zero, locked is nonzero.
+OS_SPINLOCK_INIT :: 0x0;
+KAUTH_GUID_SIZE :: 16; // 128-bit identifier
+
+__mbstate_t :: union {
+    __mbstate8: [128] u8 #align 8;
+    _mbstateL: s64;
+}
+
+__darwin_va_list :: __builtin_va_list;
+__darwin_uuid_t :: [16] u8;
+__darwin_uuid_string_t :: [37] u8;
+
+__darwin_pthread_handler_rec :: struct {
+    __routine: (unknown0: *void) -> void #c_call #align 8;
+    __arg: *void;
+    __next: *__darwin_pthread_handler_rec;
+}
+
+_opaque_pthread_attr_t :: struct {
+    __sig: s64 #align 8;
+    __opaque: [56] u8;
+}
+
+_opaque_pthread_cond_t :: struct {
+    __sig: s64 #align 8;
+    __opaque: [40] u8;
+}
+
+_opaque_pthread_condattr_t :: struct {
+    __sig: s64 #align 8;
+    __opaque: [8] u8;
+}
+
+_opaque_pthread_mutex_t :: struct {
+    __sig: s64 #align 8;
+    __opaque: [56] u8;
+}
+
+_opaque_pthread_mutexattr_t :: struct {
+    __sig: s64 #align 8;
+    __opaque: [8] u8;
+}
+
+_opaque_pthread_once_t :: struct {
+    __sig: s64 #align 8;
+    __opaque: [8] u8;
+}
+
+_opaque_pthread_rwlock_t :: struct {
+    __sig: s64 #align 8;
+    __opaque: [192] u8;
+}
+
+_opaque_pthread_rwlockattr_t :: struct {
+    __sig: s64 #align 8;
+    __opaque: [16] u8;
+}
+
+_opaque_pthread_t :: struct {
+    __sig: s64 #align 8;
+    __cleanup_stack: *__darwin_pthread_handler_rec;
+    __opaque: [8176] u8;
+}
+
+__darwin_pthread_t :: *_opaque_pthread_t;
+pid_t :: s32;
+id_t :: u32;
+register_t :: s64;
+user_addr_t :: u64;
+user_size_t :: u64;
+user_ssize_t :: s64;
+user_long_t :: s64;
+user_ulong_t :: u64;
+user_time_t :: s64;
+user_off_t :: s64;
+syscall_arg_t :: u64;
 
 pthread_attr_t :: _opaque_pthread_attr_t;
 
@@ -1458,13 +1482,6 @@ timespec :: struct {
 
 time_t :: s64;
 suseconds_t :: s32;
-
-#if CPU == .X64 {
-    select :: (unknown0: s32, unknown1: *fd_set, unknown2: *fd_set, unknown3: *fd_set, unknown4: *timeval) -> s32 #c_call #foreign libc "select$1050";
-} else {
-    select :: (unknown0: s32, unknown1: *fd_set, unknown2: *fd_set, unknown3: *fd_set, unknown4: *timeval) -> s32 #c_call #foreign libc;
-}
-
 uuid_t :: __darwin_uuid_t;
 _filesec :: struct {} // Native incomplete type; pointers only.
 filesec_t :: *_filesec;
@@ -1522,16 +1539,6 @@ mach_vm_size_t :: u64;
 vm_map_offset_t :: u64;
 vm_map_address_t :: u64;
 vm_map_size_t :: u64;
-
-#if CPU == .X64 {
-    mach_port_context_t :: mach_vm_address_t;
-} else {
-    vm32_offset_t :: u32;
-    vm32_address_t :: u32;
-    vm32_size_t :: u32;
-    mach_port_context_t :: vm_offset_t;
-}
-
 mach_port_name_t :: u32;
 mach_port_name_array_t :: *mach_port_name_t;
 mach_port_array_t :: *mach_port_t;
@@ -1545,34 +1552,6 @@ mach_port_mscount_t :: u32;
 mach_port_msgcount_t :: u32;
 mach_port_rights_t :: u32;
 mach_port_srights_t :: u32;
-
-#if CPU == .X64 {
-    mach_port_status :: struct {
-        mps_pset: mach_port_rights_t #align 4;
-        mps_seqno: mach_port_seqno_t;
-        mps_mscount: mach_port_mscount_t;
-        mps_qlimit: mach_port_msgcount_t;
-        mps_msgcount: mach_port_msgcount_t;
-        mps_sorights: mach_port_rights_t;
-        mps_srights: u32;
-        mps_pdrequest: u32;
-        mps_nsrequest: u32;
-        mps_flags: u32;
-    }
-} else {
-    mach_port_status :: struct {
-        mps_pset: mach_port_rights_t #align 4;
-        mps_seqno: mach_port_seqno_t;
-        mps_mscount: mach_port_mscount_t;
-        mps_qlimit: mach_port_msgcount_t;
-        mps_msgcount: mach_port_msgcount_t;
-        mps_sorights: mach_port_rights_t;
-        mps_srights: s32;
-        mps_pdrequest: s32;
-        mps_nsrequest: s32;
-        mps_flags: u32;
-    }
-}
 
 mach_port_status_t :: mach_port_status;
 
@@ -1597,28 +1576,6 @@ mach_port_guard_info :: struct {
 mach_port_guard_info_t :: mach_port_guard_info;
 mach_port_info_t :: *s32;
 mach_port_flavor_t :: s32;
-
-#if CPU == .X64 {
-    mach_port_qos :: struct {
-        __bitfield: u32 #align 4;
-        /*
-         name: u32; /* 1 bits */
-         prealloc: u32; /* 1 bits */
-         pad1: u32; /* 30 bits */
-        */
-        len: u32;
-    }
-} else {
-    mach_port_qos :: struct {
-        __bitfield: u32 #align 4;
-        /*
-         name: u32; /* 1 bits */
-         prealloc: u32; /* 1 bits */
-         pad1: s32; /* 30 bits */
-        */
-        len: u32;
-    }
-}
 
 mach_port_qos_t :: mach_port_qos;
 
@@ -1758,65 +1715,6 @@ mach_port_guard_exception_codes :: enum u32 {
     kGUARD_EXC_MOD_REFS_NON_FATAL :: MOD_REFS_NON_FATAL;
     IMMOVABLE_NON_FATAL :: cast(u32) (4194304);
     kGUARD_EXC_IMMOVABLE_NON_FATAL :: IMMOVABLE_NON_FATAL;
-}
-
-#if CPU == .X64 {
-    kern_return_t :: s32;
-} else {
-    kern_return_t :: s32;
-    pointer_t :: vm_offset_t;
-    vm_address_t :: vm_offset_t;
-    addr64_t :: u64;
-    reg64_t :: u32;
-    ppnum_t :: u32;
-    vm_map_t :: mach_port_t;
-    vm_map_read_t :: mach_port_t;
-    vm_map_inspect_t :: mach_port_t;
-    upl_t :: mach_port_t;
-    vm_named_entry_t :: mach_port_t;
-    mach_vm_offset_list_t :: *mach_vm_offset_t;
-    vm_object_offset_t :: u64;
-    vm_object_size_t :: u64;
-
-    mach_vm_range :: struct {
-        min_address: mach_vm_offset_t #align 8;
-        max_address: mach_vm_offset_t;
-    }
-
-    mach_vm_range_t :: *mach_vm_range;
-
-    mach_vm_range_flavor_t :: enum u32 {
-        INVALID :: cast(u32) (0);
-        MACH_VM_RANGE_FLAVOR_INVALID :: INVALID;
-        V1 :: cast(u32) (1);
-        MACH_VM_RANGE_FLAVOR_V1 :: V1;
-    }
-
-    mach_vm_range_flags_t :: enum u64 {
-        MACH_VM_RANGE_NONE :: cast(u64) (0);
-    }
-
-    mach_vm_range_tag_t :: enum u16 {
-        DEFAULT :: cast(u16) (0);
-        MACH_VM_RANGE_DEFAULT :: DEFAULT;
-        DATA :: cast(u16) (1);
-        MACH_VM_RANGE_DATA :: DATA;
-        FIXED :: cast(u16) (2);
-        MACH_VM_RANGE_FIXED :: FIXED;
-    }
-
-    mach_vm_range_recipe_v1_t :: struct #no_padding {
-        __bitfield: u64 #align 1;
-        /*
-         flags: mach_vm_range_flags_t; /* 48 bits */
-         range_tag: mach_vm_range_tag_t; /* 8 bits */
-         vm_tag: u8; /* 8 bits */
-        */
-        range: mach_vm_range #align 1;
-    }
-
-    mach_vm_range_recipe_t :: mach_vm_range_recipe_v1_t;
-    mach_vm_range_recipes_raw_t :: *u8;
 }
 
 ipc_info_object_type_t :: enum u32 {
@@ -2062,61 +1960,59 @@ cryptex_auth_type_t :: enum u32 {
     CRYPTEX_AUTH_MAX :: cast(u32) (9);
 }
 
-#if CPU == .X64 {
-    pointer_t :: vm_offset_t;
-    vm_address_t :: vm_offset_t;
-    addr64_t :: u64;
-    reg64_t :: u32;
-    ppnum_t :: u32;
-    vm_map_t :: mach_port_t;
-    vm_map_read_t :: mach_port_t;
-    vm_map_inspect_t :: mach_port_t;
-    upl_t :: mach_port_t;
-    vm_named_entry_t :: mach_port_t;
-    mach_vm_offset_list_t :: *mach_vm_offset_t;
-    vm_object_offset_t :: u64;
-    vm_object_size_t :: u64;
+pointer_t :: vm_offset_t;
+vm_address_t :: vm_offset_t;
+addr64_t :: u64;
+reg64_t :: u32;
+ppnum_t :: u32;
+vm_map_t :: mach_port_t;
+vm_map_read_t :: mach_port_t;
+vm_map_inspect_t :: mach_port_t;
+upl_t :: mach_port_t;
+vm_named_entry_t :: mach_port_t;
+mach_vm_offset_list_t :: *mach_vm_offset_t;
+vm_object_offset_t :: u64;
+vm_object_size_t :: u64;
 
-    mach_vm_range :: struct {
-        min_address: mach_vm_offset_t #align 8;
-        max_address: mach_vm_offset_t;
-    }
-
-    mach_vm_range_t :: *mach_vm_range;
-
-    mach_vm_range_flavor_t :: enum u32 {
-        INVALID :: cast(u32) (0);
-        MACH_VM_RANGE_FLAVOR_INVALID :: INVALID;
-        V1 :: cast(u32) (1);
-        MACH_VM_RANGE_FLAVOR_V1 :: V1;
-    }
-
-    mach_vm_range_flags_t :: enum u64 {
-        MACH_VM_RANGE_NONE :: cast(u64) (0);
-    }
-
-    mach_vm_range_tag_t :: enum u16 {
-        DEFAULT :: cast(u16) (0);
-        MACH_VM_RANGE_DEFAULT :: DEFAULT;
-        DATA :: cast(u16) (1);
-        MACH_VM_RANGE_DATA :: DATA;
-        FIXED :: cast(u16) (2);
-        MACH_VM_RANGE_FIXED :: FIXED;
-    }
-
-    mach_vm_range_recipe_v1_t :: struct #no_padding {
-        __bitfield: u64 #align 1;
-        /*
-         flags: mach_vm_range_flags_t; /* 48 bits */
-         range_tag: mach_vm_range_tag_t; /* 8 bits */
-         vm_tag: u8; /* 8 bits */
-        */
-        range: mach_vm_range #align 1;
-    }
-
-    mach_vm_range_recipe_t :: mach_vm_range_recipe_v1_t;
-    mach_vm_range_recipes_raw_t :: *u8;
+mach_vm_range :: struct {
+    min_address: mach_vm_offset_t #align 8;
+    max_address: mach_vm_offset_t;
 }
+
+mach_vm_range_t :: *mach_vm_range;
+
+mach_vm_range_flavor_t :: enum u32 {
+    INVALID :: cast(u32) (0);
+    MACH_VM_RANGE_FLAVOR_INVALID :: INVALID;
+    V1 :: cast(u32) (1);
+    MACH_VM_RANGE_FLAVOR_V1 :: V1;
+}
+
+mach_vm_range_flags_t :: enum u64 {
+    MACH_VM_RANGE_NONE :: cast(u64) (0);
+}
+
+mach_vm_range_tag_t :: enum u16 {
+    DEFAULT :: cast(u16) (0);
+    MACH_VM_RANGE_DEFAULT :: DEFAULT;
+    DATA :: cast(u16) (1);
+    MACH_VM_RANGE_DATA :: DATA;
+    FIXED :: cast(u16) (2);
+    MACH_VM_RANGE_FIXED :: FIXED;
+}
+
+mach_vm_range_recipe_v1_t :: struct #no_padding {
+    __bitfield: u64 #align 1;
+    /*
+     flags: mach_vm_range_flags_t; /* 48 bits */
+     range_tag: mach_vm_range_tag_t; /* 8 bits */
+     vm_tag: u8; /* 8 bits */
+    */
+    range: mach_vm_range #align 1;
+}
+
+mach_vm_range_recipe_t :: mach_vm_range_recipe_v1_t;
+mach_vm_range_recipes_raw_t :: *u8;
 
 virtual_memory_guard_exception_code_t :: enum u32 {
     DEALLOC_GAP :: cast(u32) (1);
@@ -2276,20 +2172,6 @@ ledger_amount_t :: s64;
 emulation_vector_t :: *mach_vm_offset_t;
 user_subsystem_t :: *u8;
 labelstr_t :: *u8;
-
-#if !(CPU == .X64) {
-    _OSUnalignedU16 :: struct #no_padding {
-        __val: u16 #align 1;
-    }
-
-    _OSUnalignedU32 :: struct #no_padding {
-        __val: u32 #align 1;
-    }
-
-    _OSUnalignedU64 :: struct #no_padding {
-        __val: u64 #align 1;
-    }
-}
 
 anon_enum :: enum u32 {
     OSUnknownByteOrder :: cast(u32) (0);
@@ -2809,9 +2691,7 @@ panic_with_data_flags :: enum_flags u32 {
 }
 
 #scope_file
-#if !(CPU == .X64) {
-    #import "Basic";
-}
+#import "Basic";
 
 #assert(size_of(__mbstate_t) == 128);
 #assert(align_of(__mbstate_t) == 8);
@@ -3410,6 +3290,15 @@ panic_with_data_flags :: enum_flags u32 {
     #assert(size_of(__darwin_arm_cpmu_state64) == 128);
     #assert(align_of(__darwin_arm_cpmu_state64) == 8);
     #assert(offset_of(__darwin_arm_cpmu_state64, "__ctrs") == 0);
+    #assert(size_of(_OSUnalignedU16) == 2);
+    #assert(align_of(_OSUnalignedU16) == 1);
+    #assert(offset_of(_OSUnalignedU16, "__val") == 0);
+    #assert(size_of(_OSUnalignedU32) == 4);
+    #assert(align_of(_OSUnalignedU32) == 1);
+    #assert(offset_of(_OSUnalignedU32, "__val") == 0);
+    #assert(size_of(_OSUnalignedU64) == 8);
+    #assert(align_of(_OSUnalignedU64) == 1);
+    #assert(offset_of(_OSUnalignedU64, "__val") == 0);
 }
 
 #assert(size_of(__darwin_sigaltstack) == 24);
@@ -3475,18 +3364,6 @@ panic_with_data_flags :: enum_flags u32 {
 #assert(align_of(mach_port_options) == 8);
 #assert(offset_of(mach_port_options, "flags") == 0);
 #assert(offset_of(mach_port_options, "mpl") == 4);
-
-#if !(CPU == .X64) {
-    #assert(size_of(mach_vm_range) == 16);
-    #assert(align_of(mach_vm_range) == 8);
-    #assert(offset_of(mach_vm_range, "min_address") == 0);
-    #assert(offset_of(mach_vm_range, "max_address") == 8);
-    #assert(size_of(mach_vm_range_recipe_v1_t) == 24);
-    #assert(align_of(mach_vm_range_recipe_v1_t) == 1);
-    #assert(offset_of(mach_vm_range_recipe_v1_t, "__bitfield") == 0);
-    #assert(offset_of(mach_vm_range_recipe_v1_t, "range") == 8);
-}
-
 #assert(size_of(ipc_info_space) == 24);
 #assert(align_of(ipc_info_space) == 4);
 #assert(offset_of(ipc_info_space, "iis_genno_mask") == 0);
@@ -3539,35 +3416,18 @@ panic_with_data_flags :: enum_flags u32 {
 #assert(align_of(graft_args) == 4);
 #assert(offset_of(graft_args, "max_size") == 0);
 #assert(offset_of(graft_args, "sbc_args") == 0);
-
-#if CPU == .X64 {
-    #assert(size_of(mach_vm_range) == 16);
-    #assert(align_of(mach_vm_range) == 8);
-    #assert(offset_of(mach_vm_range, "min_address") == 0);
-    #assert(offset_of(mach_vm_range, "max_address") == 8);
-    #assert(size_of(mach_vm_range_recipe_v1_t) == 24);
-    #assert(align_of(mach_vm_range_recipe_v1_t) == 1);
-    #assert(offset_of(mach_vm_range_recipe_v1_t, "__bitfield") == 0);
-    #assert(offset_of(mach_vm_range_recipe_v1_t, "range") == 8);
-}
-
+#assert(size_of(mach_vm_range) == 16);
+#assert(align_of(mach_vm_range) == 8);
+#assert(offset_of(mach_vm_range, "min_address") == 0);
+#assert(offset_of(mach_vm_range, "max_address") == 8);
+#assert(size_of(mach_vm_range_recipe_v1_t) == 24);
+#assert(align_of(mach_vm_range_recipe_v1_t) == 1);
+#assert(offset_of(mach_vm_range_recipe_v1_t, "__bitfield") == 0);
+#assert(offset_of(mach_vm_range_recipe_v1_t, "range") == 8);
 #assert(size_of(mach_timespec) == 8);
 #assert(align_of(mach_timespec) == 4);
 #assert(offset_of(mach_timespec, "tv_sec") == 0);
 #assert(offset_of(mach_timespec, "tv_nsec") == 4);
-
-#if !(CPU == .X64) {
-    #assert(size_of(_OSUnalignedU16) == 2);
-    #assert(align_of(_OSUnalignedU16) == 1);
-    #assert(offset_of(_OSUnalignedU16, "__val") == 0);
-    #assert(size_of(_OSUnalignedU32) == 4);
-    #assert(align_of(_OSUnalignedU32) == 1);
-    #assert(offset_of(_OSUnalignedU32, "__val") == 0);
-    #assert(size_of(_OSUnalignedU64) == 8);
-    #assert(align_of(_OSUnalignedU64) == 1);
-    #assert(offset_of(_OSUnalignedU64, "__val") == 0);
-}
-
 #assert(size_of(OSFifoQueueHead) == 32);
 #assert(align_of(OSFifoQueueHead) == 16);
 #assert(offset_of(OSFifoQueueHead, "opaque1") == 0);

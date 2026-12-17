@@ -258,6 +258,52 @@ pub struct Target {
     pub memory32: bool,
 }
 
+/// The data layout of every target there is: what a size or an alignment is compared against to
+/// tell whether it depends on the target.
+pub fn data_layouts() -> &'static [DataLayout] {
+    static LAYOUTS: std::sync::OnceLock<Vec<DataLayout>> = std::sync::OnceLock::new();
+
+    LAYOUTS.get_or_init(|| {
+        let oses = [
+            TargetOs::Windows,
+            TargetOs::Linux,
+            TargetOs::MacOS,
+            TargetOs::Wasm,
+            TargetOs::Android,
+            TargetOs::None,
+        ];
+        let cpus = [
+            TargetCpu::X64,
+            TargetCpu::Arm64,
+            TargetCpu::X86,
+            TargetCpu::S390x,
+            TargetCpu::PowerPc64,
+            TargetCpu::Arm,
+            TargetCpu::Avr,
+            TargetCpu::Wasm,
+        ];
+        let mut layouts: Vec<DataLayout> = Vec::new();
+
+        for os in oses {
+            for cpu in cpus {
+                for memory32 in [false, true] {
+                    let mut target = Target::new(os, cpu);
+
+                    target.memory32 = memory32;
+
+                    let layout = target.data_layout();
+
+                    if !layouts.contains(&layout) {
+                        layouts.push(layout);
+                    }
+                }
+            }
+        }
+
+        layouts
+    })
+}
+
 impl Target {
     /// The OS and CPU with the usual environment for it: MSVC on Windows, glibc on Linux, WASI on
     /// wasm.

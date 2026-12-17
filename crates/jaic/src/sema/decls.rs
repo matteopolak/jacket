@@ -26,7 +26,15 @@ impl Compiler {
     pub fn resolve_entity(&mut self, id: EntityId) -> Result<Resolved> {
         self.check_not_stopped(self.entity(id).span)?;
         self.out.begin_runtime_storage_dependencies();
+        let target_reads = self.epochs.target_reads;
         let result = self.resolve_entity_with_runtime_dependencies(id);
+
+        if self.epochs.target_made.contains(&id) {
+            self.epochs.target_reads += 1;
+        } else if self.epochs.target_reads != target_reads {
+            self.epochs.target_made.insert(id);
+        }
+
         let values = self.out.end_runtime_storage_dependencies()?;
 
         if result.is_ok() {
@@ -208,6 +216,8 @@ impl Compiler {
                 ),
             ),
             "IS_CROSS_COMPILING" => {
+                self.epochs.target_reads += 1;
+
                 return Ok(Resolved::Const {
                     value: Value::Bool(
                         (self.options.os(), self.options.cpu()) != (host_os, host_cpu),
@@ -226,6 +236,8 @@ impl Compiler {
             // Whether this build records which lines run (`-coverage`): the test runner then
             // tells the coverage runtime where each test starts.
             "_JAIC_COVERAGE" => {
+                self.epochs.target_reads += 1;
+
                 return Ok(Resolved::Const {
                     value: Value::Bool(crate::knobs::get().coverage.is_some()),
                     ty: TypeId::BOOL,
@@ -238,8 +250,10 @@ impl Compiler {
                 });
             }
             "TEMPORARY_STORAGE_SIZE" => {
+                self.epochs.target_reads += 1;
                 self.out
                     .note_runtime_storage_dependencies(&[self.options.temporary_storage_size()]);
+
                 return Ok(Resolved::Const {
                     value: Value::Int(self.options.temporary_storage_size() as i128),
                     ty: TypeId::S64,
@@ -259,6 +273,10 @@ impl Compiler {
             }
             _ => unreachable!(),
         };
+
+        // `OS`, `BUILD_OS`, `CPU`, `BUILD_CPU` and `ARCHITECTURE` end here.
+        self.epochs.target_reads += 1;
+
         let Some(preload) = self.ns.preload else {
             return err(
                 Code::PreloadMissingDeclaration,

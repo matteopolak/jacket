@@ -31,6 +31,8 @@ main :: () {
 
     // shlobj_core.h.
     #assert(W.BIF_RETURNONLYFSDIRS == 0x00000001);
+    #assert(W.BFFM_INITIALIZED == 1);
+    #assert(W.BFFM_SETSELECTIONW == 0x0467);
 
     // The accelerator flags the menu builds for Ctrl+K and Ctrl+Shift+K stay distinct.
     #assert((W.FVIRTKEY | W.FCONTROL) == 0x09);

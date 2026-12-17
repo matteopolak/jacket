@@ -355,9 +355,7 @@ cfsetspeed :: (unknown0: *termios, unknown1: speed_t) -> s32 #c_call #foreign li
 tcgetsid :: (unknown0: s32) -> pid_t #c_call #foreign libc;
 
 #scope_file
-#if !(CPU == .X64) {
-    #import "Basic";
-}
+#import "Basic";
 
 #assert(size_of(winsize) == 8);
 #assert(align_of(winsize) == 2);

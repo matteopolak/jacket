@@ -198,38 +198,165 @@ fn resolve(name: &str, must_exist: bool) -> Option<PathBuf> {
     found
 }
 
-/// The `jaic` that sits beside the `jacket` executable `jacket`, as in an unpacked archive. `None`
-/// (after a note) when it has not been built: `cargo test -p jacket` alone does not build it.
+/// The up-to-date `jaic` of the target directory and profile this test was built in.
+///
+/// Cargo builds only the package under test, so a `jaic` left in the target directory may be
+/// older than its sources. This runs `cargo build -p jaic-cli --bin jaic` for that directory and
+/// profile (once per test process; a current build is a no-op) and returns the result.
+///
+/// # Panics
+///
+/// When the build fails, naming the command.
 #[must_use]
-pub fn jaic_beside(jacket: &Path) -> Option<PathBuf> {
-    let jaic = jacket
-        .parent()?
-        .join(format!("jaic{}", std::env::consts::EXE_SUFFIX));
-
-    if !jaic.is_file() {
-        skip("build `jaic` first (`cargo build -p jaic-cli`)");
-        return None;
-    }
-
-    Some(jaic)
+pub fn built_jaic() -> PathBuf {
+    workspace_bin("jaic-cli", "jaic")
 }
 
-/// The `jaic` built beside `jacket`, for a test that cannot do without it. Panics, naming the
-/// command that builds it, when it is missing: `cargo test -p jacket` builds only `jacket`, so
-/// `jaic` has to be built into the same target directory first.
+/// The `jaic` for the `jacket` test executable `jacket`; see [`built_jaic`].
+///
+/// # Panics
+///
+/// When the build fails, naming the command.
 #[must_use]
-pub fn paired_jaic(jacket: &Path) -> PathBuf {
-    let jaic = jacket
+pub fn paired_jaic(_jacket: &Path) -> PathBuf {
+    built_jaic()
+}
+
+/// The profile folder of the cargo target directory this test was built in: the test executable
+/// is somewhere below `<target>/<profile folder>`, and cargo marks the target directory with a
+/// `CACHEDIR.TAG`.
+fn profile_dir() -> PathBuf {
+    let exe = std::env::current_exe().expect("the test executable");
+
+    exe.ancestors()
+        .find(|dir| {
+            dir.parent()
+                .is_some_and(|up| up.join("CACHEDIR.TAG").is_file())
+        })
+        .unwrap_or_else(|| panic!("{} is not inside a cargo target directory", exe.display()))
+        .to_path_buf()
+}
+
+/// The `jaifmt` of this checkout, `<target directory>/jaifmt`, built the way `dev.py` builds it:
+/// `python3 tools/dev/dev.py ensure-jaifmt` rebuilds it when `jaic` or its sources are newer or
+/// it came from another checkout (once per test process). Never one from `PATH`.
+///
+/// # Panics
+///
+/// When the build fails or the file is missing afterwards, naming the command.
+#[must_use]
+pub fn built_jaifmt() -> PathBuf {
+    static BUILT: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
+
+    BUILT
+        .get_or_init(|| {
+            let target = profile_dir()
+                .parent()
+                .expect("the profile folder is in the target directory")
+                .to_path_buf();
+            let root = crate::repo::root();
+            let python = if cfg!(windows) {
+                "python"
+            } else {
+                "python3"
+            };
+            let command = format!(
+                "CARGO_TARGET_DIR={} PYTHONPATH=tools {python} tools/dev/dev.py ensure-jaifmt",
+                target.display()
+            );
+            // The tests run in separate processes: one builds while the others wait.
+            let lock = std::fs::File::create(target.join("jaifmt.lock"))
+                .unwrap_or_else(|e| panic!("cannot make the lock for `{command}`: {e}"));
+
+            lock.lock().expect("lock jaifmt.lock");
+            let status = Command::new(python)
+                .args(["tools/dev/dev.py", "ensure-jaifmt"])
+                .current_dir(&root)
+                .env("CARGO_TARGET_DIR", &target)
+                .env("PYTHONPATH", root.join("tools"))
+                .status()
+                .unwrap_or_else(|e| panic!("cannot run `{command}`: {e}"));
+
+            assert!(
+                status.success(),
+                "`{command}` failed (run it in {})",
+                root.display()
+            );
+            let path = target.join(format!("jaifmt{}", std::env::consts::EXE_SUFFIX));
+
+            assert!(
+                path.is_file(),
+                "`{command}` did not make {}",
+                path.display()
+            );
+            path
+        })
+        .clone()
+}
+
+/// The binary `bin` of workspace package `package`, built into the target directory and profile
+/// of the running test (once per process). Use this for a binary of another package, which
+/// `cargo test` does not build.
+///
+/// # Panics
+///
+/// When the build fails or the binary is missing afterwards, naming the command.
+#[must_use]
+pub fn workspace_bin(package: &str, bin: &str) -> PathBuf {
+    static BUILT: std::sync::Mutex<Vec<(String, PathBuf)>> = std::sync::Mutex::new(Vec::new());
+
+    let mut built = BUILT
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+
+    if let Some((_, path)) = built.iter().find(|(name, _)| name == bin) {
+        return path.clone();
+    }
+
+    let profile_dir = profile_dir();
+    let target = profile_dir
         .parent()
-        .expect("jacket has a folder")
-        .join(format!("jaic{}", std::env::consts::EXE_SUFFIX));
+        .expect("the profile folder is in the target directory");
+    let folder = profile_dir
+        .file_name()
+        .and_then(|name| name.to_str())
+        .expect("profile name");
+    let profile = if folder == "debug" {
+        "dev"
+    } else {
+        folder
+    };
+    let command = format!(
+        "cargo build --locked -p {package} --bin {bin} --profile {profile} --target-dir {}",
+        target.display()
+    );
+    let status = Command::new("cargo")
+        .args([
+            "build",
+            "--quiet",
+            "--locked",
+            "-p",
+            package,
+            "--bin",
+            bin,
+            "--profile",
+            profile,
+        ])
+        .arg("--target-dir")
+        .arg(target)
+        .status()
+        .unwrap_or_else(|e| panic!("cannot run `{command}`: {e}"));
+
+    assert!(status.success(), "`{command}` failed");
+    let path = profile_dir.join(format!("{bin}{}", std::env::consts::EXE_SUFFIX));
 
     assert!(
-        jaic.is_file(),
-        "{} is missing: this test runs the `jaic` built beside `jacket`; build it into the same target directory with `cargo build -p jaic-cli` (same profile, same CARGO_TARGET_DIR)",
-        jaic.display()
+        path.is_file(),
+        "`{command}` did not make {}",
+        path.display()
     );
-    jaic
+    built.push((bin.to_string(), path.clone()));
+    path
 }
 
 /// The C compiler for host builds: `CC`, else `clang` on Windows (MSVC hosts have no `cc`)
@@ -359,18 +486,6 @@ mod tests {
         let file = dir.write("tool", "");
 
         assert_eq!(find(file.to_str().unwrap()), Some(file));
-    }
-
-    #[test]
-    fn jaic_is_found_beside_jacket_and_a_missing_one_skips() {
-        let dir = crate::tmp::TempDir::new("toolchain-jaic");
-        let suffix = std::env::consts::EXE_SUFFIX;
-        let jacket = dir.join(format!("jacket{suffix}"));
-
-        assert_eq!(jaic_beside(&jacket), None);
-        let jaic = dir.write(&format!("jaic{suffix}"), "");
-
-        assert_eq!(jaic_beside(&jacket), Some(jaic));
     }
 
     #[test]

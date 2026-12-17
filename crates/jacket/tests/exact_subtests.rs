@@ -16,9 +16,7 @@ three :: (t: *Test) {
 
 #[test]
 fn exact_runs_every_named_subtest_of_a_test() {
-    if toolchain::jaic_beside(Path::new(env!("CARGO_BIN_EXE_jacket"))).is_none() {
-        return;
-    }
+    let _ = toolchain::paired_jaic(Path::new(env!("CARGO_BIN_EXE_jacket")));
 
     let project = TempDir::new("jacket-exact-subtests");
     let tests = project.join("tests");

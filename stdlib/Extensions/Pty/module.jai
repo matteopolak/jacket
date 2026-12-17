@@ -1,4 +1,5 @@
-// Nonblocking pseudoterminal sessions for macOS and Linux.
+// Nonblocking pseudoterminal sessions: a child process on a PTY on macOS and Linux, and on a pseudoconsole (ConPTY) on
+// Windows 10 version 1809 and later.
 // @experimental
 
 #import "Basic";
@@ -11,13 +12,25 @@ Session :: struct {
     pid: s32 = -1;
     // True once poll_exit has reaped the child.
     exited: bool;
-    // Native waitpid status, valid after exited becomes true.
+    // Native waitpid status on macOS and Linux, the process's exit code on Windows. Valid after exited becomes true.
     status: s32;
+    // The Windows pseudoconsole, its two pipe ends and the child; all null elsewhere and when closed.
+    windows: Windows_Handles;
 }
 
-// Starts `shell` as an interactive shell, or with `-c command` when command is nonempty.
-// The child inherits the environment with TERM=xterm-256color. Call before starting other threads.
-// Returns false on setup failure. Windows returns unsupported without importing POSIX.
+// What a Windows session holds. Treat it as opaque.
+Windows_Handles :: struct {
+    console: *void;
+    input: *void; // written to send keys
+    output: *void; // read for the screen's bytes
+    process: *void;
+}
+
+// Starts `shell` as an interactive shell, or with `-c command` when command is nonempty (`/c command` when `shell` is
+// `cmd` or `cmd.exe`). On macOS and Linux the child inherits the environment with TERM=xterm-256color and the call
+// should come before other threads start. On Windows the child runs on a pseudoconsole and writes the escape sequences
+// a terminal emulator reads, and `shell` is a program found as `CreateProcess` finds it.
+// Returns false on setup failure, and on Windows before version 1809.
 // ```jai,no_run
 // session, ok := open_session("/bin/sh", "printf hello", 80, 24);
 // if ok close_session(*session);
@@ -115,10 +128,13 @@ open_session :: (shell: string, command: string = "", cols: int = 80, rows: int 
         result.pid = pid;
 
         return result, true;
+    } else #if OS == .WINDOWS {
+        return open_windows_session(shell, command, cols, rows);
     } else return result, false;
 }
 
-// Reads available output: positive byte count, zero for would-block, -1 for EOF/error.
+// Reads available output: positive byte count, zero for would-block, -1 for EOF/error. On Windows the end comes once the
+// child has exited and everything it wrote has been read.
 // The caller owns `buffer`. `poll_exit` separately reports the child's exit status.
 read_session :: (session: *Session, buffer: [] u8) -> int {
     #if OS == .MACOS || OS == .LINUX {
@@ -126,6 +142,8 @@ read_session :: (session: *Session, buffer: [] u8) -> int {
         if n < 0 && (c_errno_address().* == P_Errno.EAGAIN || c_errno_address().* == P_Errno.EINTR) return 0;
         if n <= 0 return -1;
         return n;
+    } else #if OS == .WINDOWS {
+        return read_windows_session(session, buffer);
     } else return -1;
 }
 
@@ -135,24 +153,30 @@ write_session :: (session: *Session, text: string) -> int {
     #if OS == .MACOS || OS == .LINUX {
         n := P_Files.write(session.fd, text.data, cast(P_Types.size_t) text.count);
         return max(0, n);
+    } else #if OS == .WINDOWS {
+        return write_windows_session(session, text);
     } else return 0;
 }
 
-// Changes the PTY size. The kernel sends SIGWINCH to its foreground process group.
+// Changes the PTY size. The kernel sends SIGWINCH to its foreground process group; on Windows the console resizes its buffer.
 resize_session :: (session: *Session, cols: int, rows: int) -> bool {
     #if OS == .MACOS || OS == .LINUX {
         if cols < 1 || rows < 1 || cols > 65535 || rows > 65535 return false;
         size := Window_Size.{ cast(u16) rows, cast(u16) cols, 0, 0 };
         return native_ioctl(session.fd, SET_SIZE, *size) == 0;
+    } else #if OS == .WINDOWS {
+        return resize_windows_session(session, cols, rows);
     } else return false;
 }
 
-// Reaps the child without blocking. `status` is the native wait status, not an exit code.
+// Reaps the child without blocking. `status` is the native wait status on macOS and Linux, and the exit code on Windows.
 poll_exit :: (session: *Session) -> bool {
     #if OS == .MACOS || OS == .LINUX {
         if !session.exited && session.pid > 0 {
             if P_Process.waitpid(session.pid, *session.status, P_Process.WNOHANG) == session.pid session.exited = true;
         }
+    } else #if OS == .WINDOWS {
+        windows_poll_exit(session);
     }
 
     return session.exited;
@@ -168,12 +192,18 @@ close_session :: (session: *Session) {
             P_Signals.kill(session.pid, P_Signals.SIGKILL);
             P_Process.waitpid(session.pid, *session.status, 0);
         }
+    } else #if OS == .WINDOWS {
+        close_windows_session(session);
     }
 
     session.* = .{};
 }
 
 #scope_file
+#if OS == .WINDOWS {
+    #load "windows.jai";
+}
+
 #if OS == .MACOS || OS == .LINUX {
     #import "String";
     P_Errno :: #import "internal/bindings/posix/errno";

@@ -35,6 +35,26 @@ impl ProjectFs for Listing<'_, '_> {
 }
 
 impl Sources<'_> {
+    /// Whether the run of `entry` recorded `file` among the sources it checked. A plain entry's
+    /// run says nothing once a file it read changed (its text says it all). A build metaprogram's
+    /// still does until it runs again: only that run knows which files it added, and without it
+    /// they would be checked as programs of their own, without the code the metaprogram adds.
+    fn built_by(&self, index: &mut Index, entry: &Path, file: &Path) -> bool {
+        if !index
+            .builds
+            .get(entry)
+            .is_some_and(|facts| facts.sources.contains_key(file))
+        {
+            return false;
+        }
+
+        !index.stale_source_graphs.contains_key(entry)
+            || self
+                .closure(index, entry)
+                .iter()
+                .any(|source| self.scan(index, source).adds_build_files)
+    }
+
     /// Validate compiler-observed ownership only for sources whose buffers or disk state changed.
     fn refresh_source_graphs(&self, index: &mut Index) {
         let topology = std::mem::take(&mut index.source_graphs_topology);
@@ -274,13 +294,9 @@ impl Sources<'_> {
 
         entries.retain(|entry| {
             declared.contains(entry)
-                || !candidates.range(..entry.clone()).any(|owner| {
-                    !index.stale_source_graphs.contains_key(owner)
-                        && index
-                            .builds
-                            .get(owner)
-                            .is_some_and(|facts| facts.sources.contains_key(entry))
-                })
+                || !candidates
+                    .range(..entry.clone())
+                    .any(|owner| self.built_by(index, owner, entry))
         });
         (entries, tests)
     }
@@ -414,12 +430,7 @@ impl Sources<'_> {
         entries
             .into_iter()
             .filter(|entry| {
-                self.closure(index, entry).contains(&key)
-                    || (!index.stale_source_graphs.contains_key(entry)
-                        && index
-                            .builds
-                            .get(entry)
-                            .is_some_and(|facts| facts.sources.contains_key(&key)))
+                self.closure(index, entry).contains(&key) || self.built_by(index, entry, &key)
             })
             .collect()
     }
@@ -579,12 +590,7 @@ impl Sources<'_> {
 
         if found.is_none() {
             for entry in &entries {
-                if !index.stale_source_graphs.contains_key(entry)
-                    && index
-                        .builds
-                        .get(entry)
-                        .is_some_and(|facts| facts.sources.contains_key(file))
-                {
+                if self.built_by(index, entry, file) {
                     // Ownership includes imports; the lexical load closure still determines
                     // which declarations are visible without an import.
                     found = Some((entry.clone(), self.closure(index, entry)));

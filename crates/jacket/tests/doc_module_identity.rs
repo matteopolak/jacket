@@ -7,7 +7,8 @@ use test_support::{TempDir, toolchain};
 fn tools() -> Option<PathBuf> {
     let jacket = PathBuf::from(env!("CARGO_BIN_EXE_jacket"));
 
-    toolchain::jaic_beside(&jacket)?;
+    let _ = toolchain::paired_jaic(&jacket);
+
     Some(jacket)
 }
 

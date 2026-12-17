@@ -22,6 +22,8 @@ jaic builds for Android, `Extensions/UI` updates only what changed, Zed gets an 
 UI signals, and one module each for files, digests, text and the system.
 
 - `Extensions/UI` has signals, memos and effects: widgets are built once, and a change repaints only the nodes that read it.
+- `Extensions/System` has `random_bytes`, which fills a buffer from the system's secure random generator.
+- `Extensions/Pty` runs sessions on Windows through ConPTY, and the terminal example runs there.
 - `show` and `each` build and free dynamic structure, `after` sets a timer, and `bind` ties any node property to signals.
 - `Basic` has `U128` arithmetic, comparisons and shifts.
 - `multiply_64bits_with_overflow` is one widening multiply instead of four 32-bit ones.
@@ -97,6 +99,7 @@ Format values have one release procedure, so `free` can no longer pick the wrong
 Large projects no longer slow down with their size.
 
 - A call into an overload set is matched only against the overloads that can take its arguments.
+- The language server finishes indexing projects whose build program adds code, such as the Focus editor.
 - A cross-target build compiles its host-side compile-time code once, not once per `#run`.
 - Nested macro expansions no longer rescan every finished item of a scope.
 - Checks skip library procedure bodies without lexing them, and a token takes 24 bytes.
@@ -128,6 +131,7 @@ Json and Toml share one core, and the HTTP/2 and WebSocket servers follow their 
 The language server no longer hangs or reports errors the compiler does not.
 
 - The language server no longer reports errors for code a build program had not finished generating. (#105, @ctzcs)
+- The editor no longer fades code that is unreachable only on some targets, such as `if OS == .WINDOWS`.
 - The language server no longer reports errors for bodies checked before a build program added the names they use.
 - A missing-operator error lists three overloads and one help line instead of every `operator` in scope.
 - A build program whose compile-time code fails no longer makes the language server retry it forever.

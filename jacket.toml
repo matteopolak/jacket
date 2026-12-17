@@ -321,6 +321,22 @@ before-build = true
 env = { PYTHONPATH = "{project}/tools" }
 
 [[test.setup]]
+name = "the Ease reference tables"
+run = "tools/conformance/ease/generate.py"
+mentions = ["ease-conformance/"]
+outputs = ["ease-conformance/cases.jai"]
+before-build = true
+env = { PYTHONPATH = "{project}/tools" }
+
+[[test.setup]]
+name = "the Color reference tables"
+run = "tools/conformance/color/generate.py"
+mentions = ["color-conformance/"]
+outputs = ["color-conformance/cases.jai"]
+before-build = true
+env = { PYTHONPATH = "{project}/tools" }
+
+[[test.setup]]
 name = "the Linear conformance data"
 run = "tools/conformance/stdlib/linear.py"
 mentions = ["linear-conformance/"]

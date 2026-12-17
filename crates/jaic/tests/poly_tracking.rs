@@ -41,12 +41,16 @@ fn nothing_is_recorded_when_no_report_was_asked_for() {
 #[test]
 fn every_request_is_recorded_when_a_report_was_asked_for() {
     let compiler = compile(true);
-    let stats: Vec<_> = compiler.meta.perf.polys.values().collect();
-    let twice = stats
+    let twice = compiler
+        .meta
+        .perf
+        .polys
         .iter()
-        .find(|stat| stat.call_sites == 3)
-        .expect("three call sites");
+        .find(|(source, _)| compiler.proc(**source).name.as_str() == "twice")
+        .map(|(_, stat)| stat)
+        .expect("twice was requested");
 
+    assert_eq!(twice.call_sites, 3);
     // `twice(1)` and `twice(2)` share the instance made for `s64`.
     assert_eq!(twice.instances.len(), 2);
     assert_eq!(twice.by_constants, 1);

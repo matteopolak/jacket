@@ -13,9 +13,31 @@ using Posix_Types :: #import "internal/bindings/posix/types";
 #if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
     // It's easier to assume 8-bit bytes than to get `CHAR_BIT`.
     __NFDBITS :: 32;
+    __fd_mask :: s32;
+
+    fd_set :: struct {
+        fds_bits: [32] __fd_mask #align 4;
+    }
+
+    select :: (__nfds: s32, __readfds: *fd_set, __writefds: *fd_set, __exceptfds: *fd_set, __timeout: *timeval) -> s32 #c_call #foreign libc "__select64";
+    pselect :: (__nfds: s32, __readfds: *fd_set, __writefds: *fd_set, __exceptfds: *fd_set, __timeout: *timespec, __sigmask: *__sigset_t) -> s32 #c_call #foreign libc "__pselect64";
+    nfds_t :: u32;
+
+    epoll_pwait2 :: (__epfd: s32, __ev: *epoll_event, __maxevs: s32, __timeout: *timespec, __ss: *__sigset_t) -> s32 #c_call #foreign libc "__epoll_pwait2_time64";
 } else {
     // It's easier to assume 8-bit bytes than to get `CHAR_BIT`.
     __NFDBITS :: 64;
+    __fd_mask :: s64;
+
+    fd_set :: struct {
+        fds_bits: [16] __fd_mask #align 8;
+    }
+
+    select :: (__nfds: s32, __readfds: *fd_set, __writefds: *fd_set, __exceptfds: *fd_set, __timeout: *timeval) -> s32 #c_call #foreign libc;
+    pselect :: (__nfds: s32, __readfds: *fd_set, __writefds: *fd_set, __exceptfds: *fd_set, __timeout: *timespec, __sigmask: *__sigset_t) -> s32 #c_call #foreign libc;
+    nfds_t :: u64;
+
+    epoll_pwait2 :: (__epfd: s32, __events: *epoll_event, __maxevents: s32, __timeout: *timespec, __ss: *__sigset_t) -> s32 #c_call #foreign libc;
 }
 
 // Maximum number of file descriptors in `fd_set`.
@@ -196,32 +218,7 @@ FAN_NOPIDFD :: FAN_NOFD;
 FAN_EPIDFD :: -2;
 // Helper functions to deal with [fanotify_event_metadata] buffers
 FAN_EVENT_METADATA_LEN :: 24;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    __fd_mask :: s32;
-
-    fd_set :: struct {
-        fds_bits: [32] __fd_mask #align 4;
-    }
-} else {
-    __fd_mask :: s64;
-
-    fd_set :: struct {
-        fds_bits: [16] __fd_mask #align 8;
-    }
-}
-
 fd_mask :: __fd_mask;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    select :: (__nfds: s32, __readfds: *fd_set, __writefds: *fd_set, __exceptfds: *fd_set, __timeout: *timeval) -> s32 #c_call #foreign libc "__select64";
-    pselect :: (__nfds: s32, __readfds: *fd_set, __writefds: *fd_set, __exceptfds: *fd_set, __timeout: *timespec, __sigmask: *__sigset_t) -> s32 #c_call #foreign libc "__pselect64";
-    nfds_t :: u32;
-} else {
-    select :: (__nfds: s32, __readfds: *fd_set, __writefds: *fd_set, __exceptfds: *fd_set, __timeout: *timeval) -> s32 #c_call #foreign libc;
-    pselect :: (__nfds: s32, __readfds: *fd_set, __writefds: *fd_set, __exceptfds: *fd_set, __timeout: *timespec, __sigmask: *__sigset_t) -> s32 #c_call #foreign libc;
-    nfds_t :: u64;
-}
 
 pollfd :: struct {
     fd: s32 #align 4;
@@ -261,12 +258,62 @@ EPOLL_EVENTS :: enum_flags u32 {
         _u32: u32;
         _u64: u64;
     }
+
+    signalfd_siginfo :: struct {
+        ssi_signo: u32 #align 4;
+        ssi_errno: s32;
+        ssi_code: s32;
+        ssi_pid: u32;
+        ssi_uid: u32;
+        ssi_fd: s32;
+        ssi_tid: u32;
+        ssi_band: u32;
+        ssi_overrun: u32;
+        ssi_trapno: u32;
+        ssi_status: s32;
+        ssi_int: s32;
+        ssi_ptr: u64;
+        ssi_utime: u64;
+        ssi_stime: u64;
+        ssi_addr: u64;
+        ssi_addr_lsb: u16;
+        __pad2: u16;
+        ssi_syscall: s32;
+        ssi_call_addr: u64;
+        ssi_arch: u32;
+        __pad: [28] u8;
+    }
 } else {
     epoll_data :: union {
         ptr: *void #align 8;
         fd: s32;
         _u32: u32;
         _u64: u64;
+    }
+
+    signalfd_siginfo :: struct {
+        ssi_signo: u32 #align 8;
+        ssi_errno: s32;
+        ssi_code: s32;
+        ssi_pid: u32;
+        ssi_uid: u32;
+        ssi_fd: s32;
+        ssi_tid: u32;
+        ssi_band: u32;
+        ssi_overrun: u32;
+        ssi_trapno: u32;
+        ssi_status: s32;
+        ssi_int: s32;
+        ssi_ptr: u64;
+        ssi_utime: u64;
+        ssi_stime: u64;
+        ssi_addr: u64;
+        ssi_addr_lsb: u16;
+        __pad2: u16;
+        ssi_syscall: s32;
+        ssi_call_addr: u64;
+        ssi_arch: u32;
+        __pad: [28] u8;
     }
 }
 
@@ -310,12 +357,6 @@ epoll_wait :: (__epfd: s32, __events: *epoll_event, __maxevents: s32, __timeout:
 // This function is a cancellation point and therefore not marked with `__THROW`.
 epoll_pwait :: (__epfd: s32, __events: *epoll_event, __maxevents: s32, __timeout: s32, __ss: *__sigset_t) -> s32 #c_call #foreign libc;
 
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    epoll_pwait2 :: (__epfd: s32, __ev: *epoll_event, __maxevs: s32, __timeout: *timespec, __ss: *__sigset_t) -> s32 #c_call #foreign libc "__epoll_pwait2_time64";
-} else {
-    epoll_pwait2 :: (__epfd: s32, __events: *epoll_event, __maxevents: s32, __timeout: *timespec, __ss: *__sigset_t) -> s32 #c_call #foreign libc;
-}
-
 IN :: enum u32 {
     CLOEXEC :: cast(u32) (524288);
     IN_CLOEXEC :: CLOEXEC;
@@ -358,58 +399,6 @@ eventfd :: (__count: u32, __flags: s32) -> s32 #c_call #foreign libc;
 eventfd_read :: (__fd: s32, __value: *eventfd_t) -> s32 #c_call #foreign libc;
 // Increment event counter.
 eventfd_write :: (__fd: s32, __value: eventfd_t) -> s32 #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 {
-    signalfd_siginfo :: struct {
-        ssi_signo: u32 #align 4;
-        ssi_errno: s32;
-        ssi_code: s32;
-        ssi_pid: u32;
-        ssi_uid: u32;
-        ssi_fd: s32;
-        ssi_tid: u32;
-        ssi_band: u32;
-        ssi_overrun: u32;
-        ssi_trapno: u32;
-        ssi_status: s32;
-        ssi_int: s32;
-        ssi_ptr: u64;
-        ssi_utime: u64;
-        ssi_stime: u64;
-        ssi_addr: u64;
-        ssi_addr_lsb: u16;
-        __pad2: u16;
-        ssi_syscall: s32;
-        ssi_call_addr: u64;
-        ssi_arch: u32;
-        __pad: [28] u8;
-    }
-} else {
-    signalfd_siginfo :: struct {
-        ssi_signo: u32 #align 8;
-        ssi_errno: s32;
-        ssi_code: s32;
-        ssi_pid: u32;
-        ssi_uid: u32;
-        ssi_fd: s32;
-        ssi_tid: u32;
-        ssi_band: u32;
-        ssi_overrun: u32;
-        ssi_trapno: u32;
-        ssi_status: s32;
-        ssi_int: s32;
-        ssi_ptr: u64;
-        ssi_utime: u64;
-        ssi_stime: u64;
-        ssi_addr: u64;
-        ssi_addr_lsb: u16;
-        __pad2: u16;
-        ssi_syscall: s32;
-        ssi_call_addr: u64;
-        ssi_arch: u32;
-        __pad: [28] u8;
-    }
-}
 
 // Request notification for delivery of signals in MASK to be performed using descriptor FD.
 signalfd :: (__fd: s32, __mask: *sigset_t, __flags: s32) -> s32 #c_call #foreign libc;
@@ -482,9 +471,7 @@ fanotify_init :: (__flags: u32, __event_f_flags: u32) -> s32 #c_call #foreign li
 fanotify_mark :: (__fanotify_fd: s32, __flags: u32, __mask: u64, __dfd: s32, __pathname: *u8) -> s32 #c_call #foreign libc;
 
 #scope_file
-#if CPU == .ARM64 {
-    #import "Basic";
-}
+#import "Basic";
 
 #assert(size_of(fd_set) == 128);
 
@@ -504,8 +491,10 @@ fanotify_mark :: (__fanotify_fd: s32, __flags: u32, __mask: u64, __dfd: s32, __p
 
 #if ARCHITECTURE == .X86 {
     #assert(align_of(epoll_data) == 4);
+    #assert(align_of(signalfd_siginfo) == 4);
 } else {
     #assert(align_of(epoll_data) == 8);
+    #assert(align_of(signalfd_siginfo) == 8);
 }
 
 #assert(offset_of(epoll_data, "ptr") == 0);
@@ -516,19 +505,14 @@ fanotify_mark :: (__fanotify_fd: s32, __flags: u32, __mask: u64, __dfd: s32, __p
 #if CPU == .X64 || ARCHITECTURE == .X86 {
     #assert(size_of(epoll_event) == 12);
     #assert(align_of(epoll_event) == 1);
+    #assert(offset_of(epoll_event, "data") == 4);
 } else {
     #assert(size_of(epoll_event) == 16);
     #assert(align_of(epoll_event) == 8);
-}
-
-#assert(offset_of(epoll_event, "events") == 0);
-
-#if CPU == .X64 || ARCHITECTURE == .X86 {
-    #assert(offset_of(epoll_event, "data") == 4);
-} else {
     #assert(offset_of(epoll_event, "data") == 8);
 }
 
+#assert(offset_of(epoll_event, "events") == 0);
 #assert(size_of(inotify_event) == 16);
 #assert(align_of(inotify_event) == 4);
 #assert(offset_of(inotify_event, "wd") == 0);
@@ -537,13 +521,6 @@ fanotify_mark :: (__fanotify_fd: s32, __flags: u32, __mask: u64, __dfd: s32, __p
 #assert(offset_of(inotify_event, "len") == 12);
 #assert(offset_of(inotify_event, "name") == 16);
 #assert(size_of(signalfd_siginfo) == 128);
-
-#if ARCHITECTURE == .X86 {
-    #assert(align_of(signalfd_siginfo) == 4);
-} else {
-    #assert(align_of(signalfd_siginfo) == 8);
-}
-
 #assert(offset_of(signalfd_siginfo, "ssi_signo") == 0);
 #assert(offset_of(signalfd_siginfo, "ssi_errno") == 4);
 #assert(offset_of(signalfd_siginfo, "ssi_code") == 8);

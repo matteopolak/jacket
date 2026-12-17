@@ -105,6 +105,72 @@ SHADOW :: _PATH_SHADOW;
         pw_dir: *u8; // Home directory.
         pw_shell: *u8; // Shell program.
     }
+
+    // This function is not part of POSIX and therefore no official cancellation point. But due to
+    // similarity with an POSIX interface or due to the implementation it is a cancellation point and
+    // therefore not marked with `__THROW`.
+    getpwent_r :: (__resultbuf: *passwd, __buffer: *u8, __buflen: u32, __result: **passwd) -> s32 #c_call #foreign libc;
+    getpwuid_r :: (__uid: u32, __resultbuf: *passwd, __buffer: *u8, __buflen: u32, __result: **passwd) -> s32 #c_call #foreign libc;
+    getpwnam_r :: (__name: *u8, __resultbuf: *passwd, __buffer: *u8, __buflen: u32, __result: **passwd) -> s32 #c_call #foreign libc;
+    // Read a user database entry from STREAM. This function is not standardized and probably never
+    // will.
+    //
+    // This function is not part of POSIX and therefore no official cancellation point. But due to
+    // similarity with an POSIX interface or due to the implementation it is a cancellation point and
+    // therefore not marked with `__THROW`.
+    fgetpwent_r :: (__stream: *FILE, __resultbuf: *passwd, __buffer: *u8, __buflen: u32, __result: **passwd) -> s32 #c_call #foreign libc;
+
+    // The group structure.
+    group :: struct {
+        gr_name: *u8 #align 4; // Group name.
+        gr_passwd: *u8; // Password.
+        gr_gid: u32; // Group ID.
+        gr_mem: **u8; // Member list.
+    }
+
+    getgrent_r :: (__resultbuf: *group, __buffer: *u8, __buflen: u32, __result: **group) -> s32 #c_call #foreign libc;
+    // Search for an entry with a matching group ID.
+    //
+    // This function is a possible cancellation point and therefore not marked with `__THROW`.
+    getgrgid_r :: (__gid: u32, __resultbuf: *group, __buffer: *u8, __buflen: u32, __result: **group) -> s32 #c_call #foreign libc;
+    // Search for an entry with a matching group name.
+    //
+    // This function is a possible cancellation point and therefore not marked with `__THROW`.
+    getgrnam_r :: (__name: *u8, __resultbuf: *group, __buffer: *u8, __buflen: u32, __result: **group) -> s32 #c_call #foreign libc;
+    // Read a group entry from STREAM. This function is not standardized an probably never will.
+    //
+    // This function is not part of POSIX and therefore no official cancellation point. But due to
+    // similarity with an POSIX interface or due to the implementation it is a cancellation point and
+    // therefore not marked with `__THROW`.
+    fgetgrent_r :: (__stream: *FILE, __resultbuf: *group, __buffer: *u8, __buflen: u32, __result: **group) -> s32 #c_call #foreign libc;
+    // Set the group set for the current user to GROUPS (N of them).
+    setgroups :: (__n: u32, __groups: *u32) -> s32 #c_call #foreign libc;
+
+    // A record in the shadow database.
+    spwd :: struct {
+        sp_namp: *u8 #align 4; // Login name.
+        sp_pwdp: *u8; // Hashed passphrase.
+        sp_lstchg: s32; // Date of last change.
+        sp_min: s32; // Minimum number of days between changes.
+        sp_max: s32; // Maximum number of days between changes.
+        // Number of days to warn user to change the password.
+        sp_warn: s32;
+        // Number of days the account may be inactive.
+        sp_inact: s32;
+        // Number of days since 1970-01-01 until account expires.
+        sp_expire: s32;
+        sp_flag: u32; // Reserved.
+    }
+
+    // Reentrant versions of some of the functions above.
+    //
+    // These functions are not part of POSIX and therefore no official cancellation point. But due to
+    // similarity with an POSIX interface or due to the implementation they are cancellation points and
+    // therefore not marked with `__THROW`.
+    getspent_r :: (__result_buf: *spwd, __buffer: *u8, __buflen: u32, __result: **spwd) -> s32 #c_call #foreign libc;
+    getspnam_r :: (__name: *u8, __result_buf: *spwd, __buffer: *u8, __buflen: u32, __result: **spwd) -> s32 #c_call #foreign libc;
+    sgetspent_r :: (__string: *u8, __result_buf: *spwd, __buffer: *u8, __buflen: u32, __result: **spwd) -> s32 #c_call #foreign libc;
+    fgetspent_r :: (__stream: *FILE, __result_buf: *spwd, __buffer: *u8, __buflen: u32, __result: **spwd) -> s32 #c_call #foreign libc;
 } else {
     // A record in the user database.
     passwd :: struct {
@@ -117,6 +183,72 @@ SHADOW :: _PATH_SHADOW;
         pw_dir: *u8; // Home directory.
         pw_shell: *u8; // Shell program.
     }
+
+    // This function is not part of POSIX and therefore no official cancellation point. But due to
+    // similarity with an POSIX interface or due to the implementation it is a cancellation point and
+    // therefore not marked with `__THROW`.
+    getpwent_r :: (__resultbuf: *passwd, __buffer: *u8, __buflen: u64, __result: **passwd) -> s32 #c_call #foreign libc;
+    getpwuid_r :: (__uid: u32, __resultbuf: *passwd, __buffer: *u8, __buflen: u64, __result: **passwd) -> s32 #c_call #foreign libc;
+    getpwnam_r :: (__name: *u8, __resultbuf: *passwd, __buffer: *u8, __buflen: u64, __result: **passwd) -> s32 #c_call #foreign libc;
+    // Read a user database entry from STREAM. This function is not standardized and probably never
+    // will.
+    //
+    // This function is not part of POSIX and therefore no official cancellation point. But due to
+    // similarity with an POSIX interface or due to the implementation it is a cancellation point and
+    // therefore not marked with `__THROW`.
+    fgetpwent_r :: (__stream: *FILE, __resultbuf: *passwd, __buffer: *u8, __buflen: u64, __result: **passwd) -> s32 #c_call #foreign libc;
+
+    // The group structure.
+    group :: struct {
+        gr_name: *u8 #align 8; // Group name.
+        gr_passwd: *u8; // Password.
+        gr_gid: u32; // Group ID.
+        gr_mem: **u8; // Member list.
+    }
+
+    getgrent_r :: (__resultbuf: *group, __buffer: *u8, __buflen: u64, __result: **group) -> s32 #c_call #foreign libc;
+    // Search for an entry with a matching group ID.
+    //
+    // This function is a possible cancellation point and therefore not marked with `__THROW`.
+    getgrgid_r :: (__gid: u32, __resultbuf: *group, __buffer: *u8, __buflen: u64, __result: **group) -> s32 #c_call #foreign libc;
+    // Search for an entry with a matching group name.
+    //
+    // This function is a possible cancellation point and therefore not marked with `__THROW`.
+    getgrnam_r :: (__name: *u8, __resultbuf: *group, __buffer: *u8, __buflen: u64, __result: **group) -> s32 #c_call #foreign libc;
+    // Read a group entry from STREAM. This function is not standardized an probably never will.
+    //
+    // This function is not part of POSIX and therefore no official cancellation point. But due to
+    // similarity with an POSIX interface or due to the implementation it is a cancellation point and
+    // therefore not marked with `__THROW`.
+    fgetgrent_r :: (__stream: *FILE, __resultbuf: *group, __buffer: *u8, __buflen: u64, __result: **group) -> s32 #c_call #foreign libc;
+    // Set the group set for the current user to GROUPS (N of them).
+    setgroups :: (__n: u64, __groups: *u32) -> s32 #c_call #foreign libc;
+
+    // A record in the shadow database.
+    spwd :: struct {
+        sp_namp: *u8 #align 8; // Login name.
+        sp_pwdp: *u8; // Hashed passphrase.
+        sp_lstchg: s64; // Date of last change.
+        sp_min: s64; // Minimum number of days between changes.
+        sp_max: s64; // Maximum number of days between changes.
+        // Number of days to warn user to change the password.
+        sp_warn: s64;
+        // Number of days the account may be inactive.
+        sp_inact: s64;
+        // Number of days since 1970-01-01 until account expires.
+        sp_expire: s64;
+        sp_flag: u64; // Reserved.
+    }
+
+    // Reentrant versions of some of the functions above.
+    //
+    // These functions are not part of POSIX and therefore no official cancellation point. But due to
+    // similarity with an POSIX interface or due to the implementation they are cancellation points and
+    // therefore not marked with `__THROW`.
+    getspent_r :: (__result_buf: *spwd, __buffer: *u8, __buflen: u64, __result: **spwd) -> s32 #c_call #foreign libc;
+    getspnam_r :: (__name: *u8, __result_buf: *spwd, __buffer: *u8, __buflen: u64, __result: **spwd) -> s32 #c_call #foreign libc;
+    sgetspent_r :: (__string: *u8, __result_buf: *spwd, __buffer: *u8, __buflen: u64, __result: **spwd) -> s32 #c_call #foreign libc;
+    fgetspent_r :: (__stream: *FILE, __result_buf: *spwd, __buffer: *u8, __buflen: u64, __result: **spwd) -> s32 #c_call #foreign libc;
 }
 
 // Rewind the user database stream.
@@ -151,37 +283,6 @@ getpwuid :: (__uid: u32) -> *passwd #c_call #foreign libc;
 //
 // This function is a possible cancellation point and therefore not marked with `__THROW`.
 getpwnam :: (__name: *u8) -> *passwd #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // This function is not part of POSIX and therefore no official cancellation point. But due to
-    // similarity with an POSIX interface or due to the implementation it is a cancellation point and
-    // therefore not marked with `__THROW`.
-    getpwent_r :: (__resultbuf: *passwd, __buffer: *u8, __buflen: u32, __result: **passwd) -> s32 #c_call #foreign libc;
-    getpwuid_r :: (__uid: u32, __resultbuf: *passwd, __buffer: *u8, __buflen: u32, __result: **passwd) -> s32 #c_call #foreign libc;
-    getpwnam_r :: (__name: *u8, __resultbuf: *passwd, __buffer: *u8, __buflen: u32, __result: **passwd) -> s32 #c_call #foreign libc;
-    // Read a user database entry from STREAM. This function is not standardized and probably never
-    // will.
-    //
-    // This function is not part of POSIX and therefore no official cancellation point. But due to
-    // similarity with an POSIX interface or due to the implementation it is a cancellation point and
-    // therefore not marked with `__THROW`.
-    fgetpwent_r :: (__stream: *FILE, __resultbuf: *passwd, __buffer: *u8, __buflen: u32, __result: **passwd) -> s32 #c_call #foreign libc;
-} else {
-    // This function is not part of POSIX and therefore no official cancellation point. But due to
-    // similarity with an POSIX interface or due to the implementation it is a cancellation point and
-    // therefore not marked with `__THROW`.
-    getpwent_r :: (__resultbuf: *passwd, __buffer: *u8, __buflen: u64, __result: **passwd) -> s32 #c_call #foreign libc;
-    getpwuid_r :: (__uid: u32, __resultbuf: *passwd, __buffer: *u8, __buflen: u64, __result: **passwd) -> s32 #c_call #foreign libc;
-    getpwnam_r :: (__name: *u8, __resultbuf: *passwd, __buffer: *u8, __buflen: u64, __result: **passwd) -> s32 #c_call #foreign libc;
-    // Read a user database entry from STREAM. This function is not standardized and probably never
-    // will.
-    //
-    // This function is not part of POSIX and therefore no official cancellation point. But due to
-    // similarity with an POSIX interface or due to the implementation it is a cancellation point and
-    // therefore not marked with `__THROW`.
-    fgetpwent_r :: (__stream: *FILE, __resultbuf: *passwd, __buffer: *u8, __buflen: u64, __result: **passwd) -> s32 #c_call #foreign libc;
-}
-
 // Write a traditional /etc/passwd line, based on the user database entry for the given UID, to
 // BUFFER; space for BUFFER must be allocated by the caller.
 //
@@ -189,24 +290,6 @@ getpwnam :: (__name: *u8) -> *passwd #c_call #foreign libc;
 // similarity with an POSIX interface or due to the implementation it is a cancellation point and
 // therefore not marked with `__THROW`.
 getpw :: (__uid: u32, __buffer: *u8) -> s32 #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // The group structure.
-    group :: struct {
-        gr_name: *u8 #align 4; // Group name.
-        gr_passwd: *u8; // Password.
-        gr_gid: u32; // Group ID.
-        gr_mem: **u8; // Member list.
-    }
-} else {
-    // The group structure.
-    group :: struct {
-        gr_name: *u8 #align 8; // Group name.
-        gr_passwd: *u8; // Password.
-        gr_gid: u32; // Group ID.
-        gr_mem: **u8; // Member list.
-    }
-}
 
 // Rewind the group-file stream.
 //
@@ -240,45 +323,6 @@ getgrgid :: (__gid: u32) -> *group #c_call #foreign libc;
 //
 // This function is a possible cancellation point and therefore not marked with `__THROW`.
 getgrnam :: (__name: *u8) -> *group #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    getgrent_r :: (__resultbuf: *group, __buffer: *u8, __buflen: u32, __result: **group) -> s32 #c_call #foreign libc;
-    // Search for an entry with a matching group ID.
-    //
-    // This function is a possible cancellation point and therefore not marked with `__THROW`.
-    getgrgid_r :: (__gid: u32, __resultbuf: *group, __buffer: *u8, __buflen: u32, __result: **group) -> s32 #c_call #foreign libc;
-    // Search for an entry with a matching group name.
-    //
-    // This function is a possible cancellation point and therefore not marked with `__THROW`.
-    getgrnam_r :: (__name: *u8, __resultbuf: *group, __buffer: *u8, __buflen: u32, __result: **group) -> s32 #c_call #foreign libc;
-    // Read a group entry from STREAM. This function is not standardized an probably never will.
-    //
-    // This function is not part of POSIX and therefore no official cancellation point. But due to
-    // similarity with an POSIX interface or due to the implementation it is a cancellation point and
-    // therefore not marked with `__THROW`.
-    fgetgrent_r :: (__stream: *FILE, __resultbuf: *group, __buffer: *u8, __buflen: u32, __result: **group) -> s32 #c_call #foreign libc;
-    // Set the group set for the current user to GROUPS (N of them).
-    setgroups :: (__n: u32, __groups: *u32) -> s32 #c_call #foreign libc;
-} else {
-    getgrent_r :: (__resultbuf: *group, __buffer: *u8, __buflen: u64, __result: **group) -> s32 #c_call #foreign libc;
-    // Search for an entry with a matching group ID.
-    //
-    // This function is a possible cancellation point and therefore not marked with `__THROW`.
-    getgrgid_r :: (__gid: u32, __resultbuf: *group, __buffer: *u8, __buflen: u64, __result: **group) -> s32 #c_call #foreign libc;
-    // Search for an entry with a matching group name.
-    //
-    // This function is a possible cancellation point and therefore not marked with `__THROW`.
-    getgrnam_r :: (__name: *u8, __resultbuf: *group, __buffer: *u8, __buflen: u64, __result: **group) -> s32 #c_call #foreign libc;
-    // Read a group entry from STREAM. This function is not standardized an probably never will.
-    //
-    // This function is not part of POSIX and therefore no official cancellation point. But due to
-    // similarity with an POSIX interface or due to the implementation it is a cancellation point and
-    // therefore not marked with `__THROW`.
-    fgetgrent_r :: (__stream: *FILE, __resultbuf: *group, __buffer: *u8, __buflen: u64, __result: **group) -> s32 #c_call #foreign libc;
-    // Set the group set for the current user to GROUPS (N of them).
-    setgroups :: (__n: u64, __groups: *u32) -> s32 #c_call #foreign libc;
-}
-
 // Store at most *NGROUPS members of the group set for USER into GROUPS. Also include GROUP. The
 // actual number of groups found is returned in *NGROUPS. Return -1 if the if *NGROUPS is too small.
 //
@@ -331,6 +375,12 @@ __exit_status :: struct {
         #overlay (ut_tv) ut_time: timeval;
         #overlay (ut_tv) ut_xtime: timeval;
     }
+
+    lastlog :: struct {
+        ll_time: s64 #align 8;
+        ll_line: [32] u8;
+        ll_host: [256] u8;
+    }
 } else {
     utmpx :: struct {
         ut_type: s16 #align 4;
@@ -368,6 +418,12 @@ __exit_status :: struct {
         __glibc_reserved: [20] u8;
         #overlay (ut_tv.tv_sec) ut_time: s32;
         #overlay (ut_tv.tv_sec) ut_xtime: s32;
+    }
+
+    lastlog :: struct {
+        ll_time: s32 #align 4;
+        ll_line: [32] u8;
+        ll_host: [256] u8;
     }
 }
 
@@ -420,20 +476,6 @@ getutmp :: (__utmpx: *utmpx, __utmp: *utmp) -> void #c_call #foreign libc;
 // therefore not marked with `__THROW`.
 getutmpx :: (__utmp: *utmp, __utmpx: *utmpx) -> void #c_call #foreign libc;
 
-#if CPU == .ARM64 || ARCHITECTURE == .S390X {
-    lastlog :: struct {
-        ll_time: s64 #align 8;
-        ll_line: [32] u8;
-        ll_host: [256] u8;
-    }
-} else {
-    lastlog :: struct {
-        ll_time: s32 #align 4;
-        ll_line: [32] u8;
-        ll_host: [256] u8;
-    }
-}
-
 exit_status :: struct {
     e_termination: s16 #align 2;
     e_exit: s16;
@@ -454,40 +496,6 @@ pututline :: (__utmp_ptr: *utmp) -> *utmp #c_call #foreign libc;
 getutent_r :: (__buffer: *utmp, __result: **utmp) -> s32 #c_call #foreign libc;
 getutid_r :: (__id: *utmp, __buffer: *utmp, __result: **utmp) -> s32 #c_call #foreign libc;
 getutline_r :: (__line: *utmp, __buffer: *utmp, __result: **utmp) -> s32 #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // A record in the shadow database.
-    spwd :: struct {
-        sp_namp: *u8 #align 4; // Login name.
-        sp_pwdp: *u8; // Hashed passphrase.
-        sp_lstchg: s32; // Date of last change.
-        sp_min: s32; // Minimum number of days between changes.
-        sp_max: s32; // Maximum number of days between changes.
-        // Number of days to warn user to change the password.
-        sp_warn: s32;
-        // Number of days the account may be inactive.
-        sp_inact: s32;
-        // Number of days since 1970-01-01 until account expires.
-        sp_expire: s32;
-        sp_flag: u32; // Reserved.
-    }
-} else {
-    // A record in the shadow database.
-    spwd :: struct {
-        sp_namp: *u8 #align 8; // Login name.
-        sp_pwdp: *u8; // Hashed passphrase.
-        sp_lstchg: s64; // Date of last change.
-        sp_min: s64; // Minimum number of days between changes.
-        sp_max: s64; // Maximum number of days between changes.
-        // Number of days to warn user to change the password.
-        sp_warn: s64;
-        // Number of days the account may be inactive.
-        sp_inact: s64;
-        // Number of days since 1970-01-01 until account expires.
-        sp_expire: s64;
-        sp_flag: u64; // Reserved.
-    }
-}
 
 // Open database for reading.
 //
@@ -531,51 +539,17 @@ fgetspent :: (__stream: *FILE) -> *spwd #c_call #foreign libc;
 // similarity with an POSIX interface or due to the implementation it is a cancellation point and
 // therefore not marked with `__THROW`.
 putspent :: (__p: *spwd, __stream: *FILE) -> s32 #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // Reentrant versions of some of the functions above.
-    //
-    // These functions are not part of POSIX and therefore no official cancellation point. But due to
-    // similarity with an POSIX interface or due to the implementation they are cancellation points and
-    // therefore not marked with `__THROW`.
-    getspent_r :: (__result_buf: *spwd, __buffer: *u8, __buflen: u32, __result: **spwd) -> s32 #c_call #foreign libc;
-    getspnam_r :: (__name: *u8, __result_buf: *spwd, __buffer: *u8, __buflen: u32, __result: **spwd) -> s32 #c_call #foreign libc;
-    sgetspent_r :: (__string: *u8, __result_buf: *spwd, __buffer: *u8, __buflen: u32, __result: **spwd) -> s32 #c_call #foreign libc;
-    fgetspent_r :: (__stream: *FILE, __result_buf: *spwd, __buffer: *u8, __buflen: u32, __result: **spwd) -> s32 #c_call #foreign libc;
-} else {
-    // Reentrant versions of some of the functions above.
-    //
-    // These functions are not part of POSIX and therefore no official cancellation point. But due to
-    // similarity with an POSIX interface or due to the implementation they are cancellation points and
-    // therefore not marked with `__THROW`.
-    getspent_r :: (__result_buf: *spwd, __buffer: *u8, __buflen: u64, __result: **spwd) -> s32 #c_call #foreign libc;
-    getspnam_r :: (__name: *u8, __result_buf: *spwd, __buffer: *u8, __buflen: u64, __result: **spwd) -> s32 #c_call #foreign libc;
-    sgetspent_r :: (__string: *u8, __result_buf: *spwd, __buffer: *u8, __buflen: u64, __result: **spwd) -> s32 #c_call #foreign libc;
-    fgetspent_r :: (__stream: *FILE, __result_buf: *spwd, __buffer: *u8, __buflen: u64, __result: **spwd) -> s32 #c_call #foreign libc;
-}
-
 // Request exclusive access to /etc/passwd and /etc/shadow.
 lckpwdf :: () -> s32 #c_call #foreign libc;
 // Release exclusive access to /etc/passwd and /etc/shadow.
 ulckpwdf :: () -> s32 #c_call #foreign libc;
 
 #scope_file
-#if CPU == .ARM64 {
-    #import "Basic";
-
-    #assert(size_of(passwd) == 48);
-    #assert(align_of(passwd) == 8);
-} else #if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(size_of(passwd) == 28);
-    #assert(align_of(passwd) == 4);
-} else {
-    #assert(size_of(passwd) == 48);
-    #assert(align_of(passwd) == 8);
-}
-
-#assert(offset_of(passwd, "pw_name") == 0);
+#import "Basic";
 
 #if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
+    #assert(size_of(passwd) == 28);
+    #assert(align_of(passwd) == 4);
     #assert(offset_of(passwd, "pw_passwd") == 4);
     #assert(offset_of(passwd, "pw_uid") == 8);
     #assert(offset_of(passwd, "pw_gid") == 12);
@@ -584,7 +558,22 @@ ulckpwdf :: () -> s32 #c_call #foreign libc;
     #assert(offset_of(passwd, "pw_shell") == 24);
     #assert(size_of(group) == 16);
     #assert(align_of(group) == 4);
+    #assert(offset_of(group, "gr_passwd") == 4);
+    #assert(offset_of(group, "gr_gid") == 8);
+    #assert(offset_of(group, "gr_mem") == 12);
+    #assert(size_of(spwd) == 36);
+    #assert(align_of(spwd) == 4);
+    #assert(offset_of(spwd, "sp_pwdp") == 4);
+    #assert(offset_of(spwd, "sp_lstchg") == 8);
+    #assert(offset_of(spwd, "sp_min") == 12);
+    #assert(offset_of(spwd, "sp_max") == 16);
+    #assert(offset_of(spwd, "sp_warn") == 20);
+    #assert(offset_of(spwd, "sp_inact") == 24);
+    #assert(offset_of(spwd, "sp_expire") == 28);
+    #assert(offset_of(spwd, "sp_flag") == 32);
 } else {
+    #assert(size_of(passwd) == 48);
+    #assert(align_of(passwd) == 8);
     #assert(offset_of(passwd, "pw_passwd") == 8);
     #assert(offset_of(passwd, "pw_uid") == 16);
     #assert(offset_of(passwd, "pw_gid") == 20);
@@ -593,20 +582,23 @@ ulckpwdf :: () -> s32 #c_call #foreign libc;
     #assert(offset_of(passwd, "pw_shell") == 40);
     #assert(size_of(group) == 32);
     #assert(align_of(group) == 8);
-}
-
-#assert(offset_of(group, "gr_name") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(group, "gr_passwd") == 4);
-    #assert(offset_of(group, "gr_gid") == 8);
-    #assert(offset_of(group, "gr_mem") == 12);
-} else {
     #assert(offset_of(group, "gr_passwd") == 8);
     #assert(offset_of(group, "gr_gid") == 16);
     #assert(offset_of(group, "gr_mem") == 24);
+    #assert(size_of(spwd) == 72);
+    #assert(align_of(spwd) == 8);
+    #assert(offset_of(spwd, "sp_pwdp") == 8);
+    #assert(offset_of(spwd, "sp_lstchg") == 16);
+    #assert(offset_of(spwd, "sp_min") == 24);
+    #assert(offset_of(spwd, "sp_max") == 32);
+    #assert(offset_of(spwd, "sp_warn") == 40);
+    #assert(offset_of(spwd, "sp_inact") == 48);
+    #assert(offset_of(spwd, "sp_expire") == 56);
+    #assert(offset_of(spwd, "sp_flag") == 64);
 }
 
+#assert(offset_of(passwd, "pw_name") == 0);
+#assert(offset_of(group, "gr_name") == 0);
 #assert(size_of(__exit_status) == 4);
 #assert(align_of(__exit_status) == 2);
 #assert(offset_of(__exit_status, "e_termination") == 0);
@@ -615,9 +607,41 @@ ulckpwdf :: () -> s32 #c_call #foreign libc;
 #if CPU == .ARM64 || ARCHITECTURE == .S390X {
     #assert(size_of(utmpx) == 400);
     #assert(align_of(utmpx) == 8);
+    #assert(offset_of(utmpx, "ut_tv") == 344);
+    #assert(offset_of(utmpx, "ut_addr_v6") == 360);
+    #assert(offset_of(utmpx, "__glibc_reserved") == 376);
+    #assert(offset_of(utmpx, "ut_time") == 344);
+    #assert(offset_of(utmpx, "ut_xtime") == 344);
+    #assert(size_of(utmp) == 400);
+    #assert(align_of(utmp) == 8);
+    #assert(offset_of(utmp, "ut_tv") == 344);
+    #assert(offset_of(utmp, "ut_addr_v6") == 360);
+    #assert(offset_of(utmp, "__glibc_reserved") == 376);
+    #assert(offset_of(utmp, "ut_time") == 344);
+    #assert(offset_of(utmp, "ut_xtime") == 344);
+    #assert(size_of(lastlog) == 296);
+    #assert(align_of(lastlog) == 8);
+    #assert(offset_of(lastlog, "ll_line") == 8);
+    #assert(offset_of(lastlog, "ll_host") == 40);
 } else {
     #assert(size_of(utmpx) == 384);
     #assert(align_of(utmpx) == 4);
+    #assert(offset_of(utmpx, "ut_tv") == 340);
+    #assert(offset_of(utmpx, "ut_addr_v6") == 348);
+    #assert(offset_of(utmpx, "__glibc_reserved") == 364);
+    #assert(offset_of(utmpx, "ut_time") == 340);
+    #assert(offset_of(utmpx, "ut_xtime") == 340);
+    #assert(size_of(utmp) == 384);
+    #assert(align_of(utmp) == 4);
+    #assert(offset_of(utmp, "ut_tv") == 340);
+    #assert(offset_of(utmp, "ut_addr_v6") == 348);
+    #assert(offset_of(utmp, "__glibc_reserved") == 364);
+    #assert(offset_of(utmp, "ut_time") == 340);
+    #assert(offset_of(utmp, "ut_xtime") == 340);
+    #assert(size_of(lastlog) == 292);
+    #assert(align_of(lastlog) == 4);
+    #assert(offset_of(lastlog, "ll_line") == 4);
+    #assert(offset_of(lastlog, "ll_host") == 36);
 }
 
 #assert(offset_of(utmpx, "ut_type") == 0);
@@ -628,25 +652,6 @@ ulckpwdf :: () -> s32 #c_call #foreign libc;
 #assert(offset_of(utmpx, "ut_host") == 76);
 #assert(offset_of(utmpx, "ut_exit") == 332);
 #assert(offset_of(utmpx, "ut_session") == 336);
-
-#if CPU == .ARM64 || ARCHITECTURE == .S390X {
-    #assert(offset_of(utmpx, "ut_tv") == 344);
-    #assert(offset_of(utmpx, "ut_addr_v6") == 360);
-    #assert(offset_of(utmpx, "__glibc_reserved") == 376);
-    #assert(offset_of(utmpx, "ut_time") == 344);
-    #assert(offset_of(utmpx, "ut_xtime") == 344);
-    #assert(size_of(utmp) == 400);
-    #assert(align_of(utmp) == 8);
-} else {
-    #assert(offset_of(utmpx, "ut_tv") == 340);
-    #assert(offset_of(utmpx, "ut_addr_v6") == 348);
-    #assert(offset_of(utmpx, "__glibc_reserved") == 364);
-    #assert(offset_of(utmpx, "ut_time") == 340);
-    #assert(offset_of(utmpx, "ut_xtime") == 340);
-    #assert(size_of(utmp) == 384);
-    #assert(align_of(utmp) == 4);
-}
-
 #assert(offset_of(utmp, "ut_type") == 0);
 #assert(offset_of(utmp, "ut_pid") == 4);
 #assert(offset_of(utmp, "ut_line") == 8);
@@ -655,66 +660,9 @@ ulckpwdf :: () -> s32 #c_call #foreign libc;
 #assert(offset_of(utmp, "ut_host") == 76);
 #assert(offset_of(utmp, "ut_exit") == 332);
 #assert(offset_of(utmp, "ut_session") == 336);
-
-#if CPU == .ARM64 || ARCHITECTURE == .S390X {
-    #assert(offset_of(utmp, "ut_tv") == 344);
-    #assert(offset_of(utmp, "ut_addr_v6") == 360);
-    #assert(offset_of(utmp, "__glibc_reserved") == 376);
-    #assert(offset_of(utmp, "ut_time") == 344);
-    #assert(offset_of(utmp, "ut_xtime") == 344);
-    #assert(size_of(lastlog) == 296);
-    #assert(align_of(lastlog) == 8);
-} else {
-    #assert(offset_of(utmp, "ut_tv") == 340);
-    #assert(offset_of(utmp, "ut_addr_v6") == 348);
-    #assert(offset_of(utmp, "__glibc_reserved") == 364);
-    #assert(offset_of(utmp, "ut_time") == 340);
-    #assert(offset_of(utmp, "ut_xtime") == 340);
-    #assert(size_of(lastlog) == 292);
-    #assert(align_of(lastlog) == 4);
-}
-
 #assert(offset_of(lastlog, "ll_time") == 0);
-
-#if CPU == .ARM64 || ARCHITECTURE == .S390X {
-    #assert(offset_of(lastlog, "ll_line") == 8);
-    #assert(offset_of(lastlog, "ll_host") == 40);
-} else {
-    #assert(offset_of(lastlog, "ll_line") == 4);
-    #assert(offset_of(lastlog, "ll_host") == 36);
-}
-
 #assert(size_of(exit_status) == 4);
 #assert(align_of(exit_status) == 2);
 #assert(offset_of(exit_status, "e_termination") == 0);
 #assert(offset_of(exit_status, "e_exit") == 2);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(size_of(spwd) == 36);
-    #assert(align_of(spwd) == 4);
-} else {
-    #assert(size_of(spwd) == 72);
-    #assert(align_of(spwd) == 8);
-}
-
 #assert(offset_of(spwd, "sp_namp") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(spwd, "sp_pwdp") == 4);
-    #assert(offset_of(spwd, "sp_lstchg") == 8);
-    #assert(offset_of(spwd, "sp_min") == 12);
-    #assert(offset_of(spwd, "sp_max") == 16);
-    #assert(offset_of(spwd, "sp_warn") == 20);
-    #assert(offset_of(spwd, "sp_inact") == 24);
-    #assert(offset_of(spwd, "sp_expire") == 28);
-    #assert(offset_of(spwd, "sp_flag") == 32);
-} else {
-    #assert(offset_of(spwd, "sp_pwdp") == 8);
-    #assert(offset_of(spwd, "sp_lstchg") == 16);
-    #assert(offset_of(spwd, "sp_min") == 24);
-    #assert(offset_of(spwd, "sp_max") == 32);
-    #assert(offset_of(spwd, "sp_warn") == 40);
-    #assert(offset_of(spwd, "sp_inact") == 48);
-    #assert(offset_of(spwd, "sp_expire") == 56);
-    #assert(offset_of(spwd, "sp_flag") == 64);
-}

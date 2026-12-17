@@ -76,6 +76,9 @@ pub struct Namespaces {
     /// Declarations the driver resolves even when unreferenced: `#program_export`
     /// procedures and `link_always` libraries.
     pub export_entities: Vec<EntityId>,
+    /// Scopes a body's failed attempt made that nothing refers to any more: the next attempt
+    /// makes its own. What they declare is not checked as unreferenced.
+    pub abandoned_scopes: HashSet<ScopeId>,
     /// Scopes with top-level items put back to waiting because they failed while
     /// procedure bodies were mid-lowering (retried by `expand_all`).
     pub deferred_pending: Vec<ScopeId>,
@@ -120,6 +123,7 @@ impl Default for Namespaces {
             reexport_visiting: Vec::default(),
             thunk_scopes: HashMap::default(),
             export_entities: Vec::default(),
+            abandoned_scopes: HashSet::default(),
             deferred_pending: Vec::default(),
             unsettled: BTreeSet::default(),
             named_imports_done: 0,

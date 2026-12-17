@@ -9,6 +9,7 @@ use crate::source::FileId;
 const TARGET: PlatformTarget = PlatformTarget {
     os: "LINUX",
     cpu: "X64",
+    architecture: "X64",
 };
 
 fn procs(file: &crate::ast::File) -> Vec<Arc<ProcLit>> {
@@ -257,20 +258,21 @@ fn deferred_parts_of_the_standard_library_match_a_full_parse() {
     jai_files(&root.join("examples"), &mut files);
 
     let targets = [
-        ("LINUX", "X64"),
-        ("MACOS", "ARM64"),
-        ("WINDOWS", "X64"),
-        ("WASM", "CUSTOM"),
+        ("LINUX", "X64", "X64"),
+        ("MACOS", "ARM64", "ARM64"),
+        ("WINDOWS", "X64", "X64"),
+        ("WASM", "CUSTOM", "WASM32"),
     ];
     let mut compared = 0;
 
     for path in &files {
         let text: Arc<str> = std::fs::read_to_string(path).unwrap().into();
 
-        for (os, cpu) in targets {
+        for (os, cpu, architecture) in targets {
             let target = PlatformTarget {
                 os,
                 cpu,
+                architecture,
             };
             let Ok(full) = parse_library_file(FileId(1), &text, target, false) else {
                 continue;

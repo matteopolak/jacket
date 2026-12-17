@@ -95,7 +95,7 @@ impl Compiler {
                             parens: None,
                         };
 
-                        self.ide_note_expr(&expr, &place);
+                        self.ide_note_expr(&expr, &place, false);
                     }
 
                     place

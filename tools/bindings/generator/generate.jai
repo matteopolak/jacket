@@ -37,6 +37,9 @@ Module :: struct {
     prefix_libraries: [][2] string;
     // File-scope text written before the declarations: the `#library` constant and the imports.
     preamble: string;
+    // Writes `ptrdiff_t` before the preamble, as wide as a pointer on the CPU the declarations are for, for headers that
+    // name the type without declaring it.
+    pointer_difference: bool;
     // Text written after `#scope_export`, before the declarations: a `#library` constant that programs name in their own
     // `#foreign` declarations.
     exported: string;
@@ -320,14 +323,18 @@ POSIX_PARTS :: Output_Group.[
         "/bits/mathcalls", "/math.h", "/bits/math", "/fenv.h", "/bits/fenv", "/float.h", "/bits/floatn",
         "/tgmath", "/ftw.h", "/fts.h", "/fts_compat.h",
     ] },
+    // The system call numbers (`SYS_read`, `__NR_read`): a program that makes raw system calls imports them, and the
+    // rest of the declarations do not carry them.
+    .{ name = "syscalls", paths = .[
+        "/sys/syscall.h", "/bits/syscall", "/asm/unistd", "/asm-generic/unistd", "/bits/glibc-syscalls",
+    ] },
     .{ name = "files", paths = .[
         "/bits/sysconf", "/obstack.h", "/unistd.h", "/sys/unistd.h", "/bits/unistd", "/bits/confname",
         "/bits/posix_opt", "/bits/environments", "/bits/posix", "/fcntl.h", "/sys/fcntl.h", "/bits/fcntl",
         "/asm-generic/fcntl", "/asm/fcntl", "/linux/fcntl", "/bits/flock", "/bits/lockf", "/sys/file.h",
         "/sys/stat.h", "/bits/stat", "/bits/struct_stat", "/linux/stat.h", "/bits/statx", "/dirent.h",
         "/sys/dirent.h", "/bits/dirent", "/stdio.h", "/_stdio.h", "/sys/stdio", "/bits/stdio",
-        "/secure/_stdio", "/xlocale/_stdio", "/sys/syscall.h", "/bits/syscall", "/asm/unistd",
-        "/asm-generic/unistd", "/bits/glibc-syscalls", "/sys/dir.h", "/sys/uio.h", "/sys/attr.h",
+        "/secure/_stdio", "/xlocale/_stdio", "/sys/dir.h", "/sys/uio.h", "/sys/attr.h",
     ] },
     .{ name = "mach", paths = .[
         "/malloc/", "/mach/", "/mach_debug/",
@@ -416,7 +423,8 @@ MODULES :: Module.[
         defines = .["STB_IMAGE_WRITE_IMPLEMENTATION"],
         omit = .["STB_IMAGE_WRITE_IMPLEMENTATION", "stbiw__ZHASH", "stbi__write_context", "stb_image_write_test"],
         library = "libstb_image_write",
-        preamble = "ptrdiff_t :: s64;\nlibstb_image_write :: #library,system \"stb_image_write\";",
+        pointer_difference = true,
+        preamble = "libstb_image_write :: #library,system \"stb_image_write\";",
     },
     .{
         name = "stb_vorbis",
@@ -453,7 +461,8 @@ MODULES :: Module.[
         // On Linux `ptrdiff_t` and the other system types the declarations name are the ones of the CPU's headers.
         linux_bind_referenced_types = true,
         linux_preamble = "#import \"Math\";\nlibfreetype :: #library,system \"freetype\";",
-        preamble = "#import \"Math\";\nptrdiff_t :: s64;\nlibfreetype :: #library,system \"freetype\";",
+        pointer_difference = true,
+        preamble = "#import \"Math\";\nlibfreetype :: #library,system \"freetype\";",
     },
     .{
         name = "dxgi",
@@ -722,7 +731,8 @@ MODULES :: Module.[
         bound_paths = .["/usr/include/"],
         headers = .["@sdk/usr/include/stdlib.h", "@sdk/usr/include/stdio.h", "@sdk/usr/include/string.h", "@sdk/usr/include/strings.h", "@sdk/usr/include/unistd.h", "@sdk/usr/include/fcntl.h", "@sdk/usr/include/sys/stat.h", "@sdk/usr/include/sys/types.h", "@sdk/usr/include/sys/mman.h", "@sdk/usr/include/dirent.h", "@sdk/usr/include/signal.h", "@sdk/usr/include/pthread.h", "@sdk/usr/include/dlfcn.h", "@sdk/usr/include/errno.h", "@sdk/usr/include/time.h", "@sdk/usr/include/sys/time.h", "@sdk/usr/include/sys/socket.h", "@sdk/usr/include/netinet/in.h", "@sdk/usr/include/netinet/tcp.h", "@sdk/usr/include/arpa/inet.h", "@sdk/usr/include/netdb.h", "@sdk/usr/include/poll.h", "@sdk/usr/include/sys/select.h", "@sdk/usr/include/sys/wait.h", "@sdk/usr/include/sys/resource.h", "@sdk/usr/include/sys/ioctl.h", "@sdk/usr/include/termios.h", "@sdk/usr/include/sys/uio.h", "@sdk/usr/include/sys/un.h", "@sdk/usr/include/semaphore.h", "@sdk/usr/include/spawn.h", "@sdk/usr/include/sched.h", "@sdk/usr/include/locale.h", "@sdk/usr/include/wchar.h", "@sdk/usr/include/ctype.h", "@sdk/usr/include/setjmp.h", "@sdk/usr/include/sys/syscall.h", "@sdk/usr/include/sys/utsname.h", "@sdk/usr/include/sys/param.h", "@sdk/usr/include/libgen.h", "@sdk/usr/include/glob.h", "@sdk/usr/include/fnmatch.h", "@sdk/usr/include/ifaddrs.h", "@sdk/usr/include/net/if.h", "@sdk/usr/include/sys/mount.h", "@sdk/usr/include/sys/statvfs.h", "@sdk/usr/include/utime.h", "@sdk/usr/include/regex.h", "@sdk/usr/include/fts.h", "@sdk/usr/include/sys/file.h", "@sdk/usr/include/sys/random.h", "@sdk/usr/include/sys/sem.h", "@sdk/usr/include/sys/shm.h", "@sdk/usr/include/sys/msg.h", "@sdk/usr/include/sys/ipc.h", "@sdk/usr/include/net/route.h", "@sdk/usr/include/netinet/ip.h", "@sdk/usr/include/netinet/udp.h", "@sdk/usr/include/netinet/ip_icmp.h", "@sdk/usr/include/netinet/in_systm.h", "@sdk/usr/include/netinet/ip6.h", "@sdk/usr/include/sys/cdefs.h", "@sdk/usr/include/sys/times.h", "@sdk/usr/include/pwd.h", "@sdk/usr/include/grp.h", "@sdk/usr/include/langinfo.h", "@sdk/usr/include/iconv.h", "@sdk/usr/include/inttypes.h", "@sdk/usr/include/stdint.h", "@sdk/usr/include/limits.h", "@sdk/usr/include/math.h", "@sdk/usr/include/complex.h", "@sdk/usr/include/fenv.h", "@sdk/usr/include/assert.h", "@sdk/usr/include/getopt.h", "@sdk/usr/include/nl_types.h", "@sdk/usr/include/paths.h", "@sdk/usr/include/malloc.h", "@sdk/usr/include/sys/xattr.h", "@sdk/usr/include/sys/queue.h", "@sdk/usr/include/sys/reboot.h", "@sdk/usr/include/sys/ptrace.h", "@sdk/usr/include/utmpx.h", "@sdk/usr/include/syslog.h", "@sdk/usr/include/search.h", "@sdk/usr/include/err.h", "@sdk/usr/include/sysexits.h", "@sdk/usr/include/ar.h", "@sdk/usr/include/tar.h", "@sdk/usr/include/cpio.h", "@sdk/usr/include/ftw.h", "@sdk/usr/include/sys/epoll.h", "@sdk/usr/include/sys/inotify.h", "@sdk/usr/include/sys/eventfd.h", "@sdk/usr/include/sys/signalfd.h", "@sdk/usr/include/sys/timerfd.h", "@sdk/usr/include/sys/prctl.h", "@sdk/usr/include/sys/sendfile.h", "@sdk/usr/include/sys/auxv.h", "@sdk/usr/include/sys/sysinfo.h", "@sdk/usr/include/sys/statfs.h", "@sdk/usr/include/sys/vfs.h", "@sdk/usr/include/sys/fsuid.h", "@sdk/usr/include/sys/personality.h", "@sdk/usr/include/mntent.h", "@sdk/usr/include/pty.h", "@sdk/usr/include/execinfo.h", "@sdk/usr/include/ucontext.h", "@sdk/usr/include/sys/ucontext.h", "@sdk/usr/include/sys/user.h", "@sdk/usr/include/sys/mtio.h", "@sdk/usr/include/sys/klog.h", "@sdk/usr/include/sys/timex.h", "@sdk/usr/include/sys/quota.h", "@sdk/usr/include/sys/swap.h", "@sdk/usr/include/sys/vt.h", "@sdk/usr/include/sys/pidfd.h", "@sdk/usr/include/sys/sysmacros.h", "@sdk/usr/include/sys/signal.h", "@sdk/usr/include/sys/ttydefaults.h", "@sdk/usr/include/net/ethernet.h", "@sdk/usr/include/net/if_arp.h", "@sdk/usr/include/netinet/if_ether.h", "@sdk/usr/include/netinet/icmp6.h", "@sdk/usr/include/netinet/ether.h", "@sdk/usr/include/netpacket/packet.h", "@sdk/usr/include/elf.h", "@sdk/usr/include/endian.h", "@sdk/usr/include/byteswap.h", "@sdk/usr/include/lastlog.h", "@sdk/usr/include/utmp.h", "@sdk/usr/include/resolv.h", "@sdk/usr/include/threads.h", "@sdk/usr/include/uchar.h", "@sdk/usr/include/wctype.h", "@sdk/usr/include/sys/system_properties.h", "@sdk/usr/include/sys/capability.h", "@sdk/usr/include/sys/cachectl.h", "@sdk/usr/include/sys/hwprobe.h", "@sdk/usr/include/sys/thread_properties.h", "@sdk/usr/include/sys/procfs.h", "@sdk/usr/include/sys/errno.h", "@sdk/usr/include/sys/fcntl.h", "@sdk/usr/include/sys/poll.h", "@sdk/usr/include/sys/unistd.h", "@sdk/usr/include/sys/endian.h", "@sdk/usr/include/sys/sysconf.h", "@sdk/usr/include/sys/limits.h", "@sdk/usr/include/sys/ifunc.h", "@sdk/usr/include/net/if_packet.h", "@sdk/usr/include/netinet/in6.h", "@sdk/usr/include/stdio_ext.h", "@sdk/usr/include/error.h", "@sdk/usr/include/link.h", "@sdk/usr/include/termio.h", "@sdk/usr/include/wait.h", "@sdk/usr/include/syscall.h", "@sdk/usr/include/xlocale.h", "@sdk/usr/include/memory.h", "@sdk/usr/include/alloca.h", "@sdk/usr/include/features.h", "@sdk/usr/include/android/api-level.h", "@sdk/usr/include/android/versioning.h", "@sdk/usr/include/sys/reg.h"],
         library = "libc",
-        preamble = "#import \"Math\";\nptrdiff_t :: s64;\n// The 128-bit vector registers of the ARM saved contexts.\nU128 :: [2] u64;\n// The compiler's variadic argument list, which the C library's `va_list` names: its layout depends on the CPU.\n#if CPU == .X64 {\n    __va_list_tag :: struct {\n        gp_offset: u32;\n        fp_offset: u32;\n        overflow_arg_area: *void;\n        reg_save_area: *void;\n    }\n\n    __builtin_va_list :: [1] __va_list_tag;\n} else {\n    __builtin_va_list :: struct {\n        stack: *void;\n        gr_top: *void;\n        vr_top: *void;\n        gr_offs: s32;\n        vr_offs: s32;\n    }\n}\nlibc :: #library,system \"c\"; @native(external)\nlibdl :: #library,system \"dl\"; @native(external)",
+        pointer_difference = true,
+        preamble = "#import \"Math\";\n// The 128-bit vector registers of the ARM saved contexts.\nU128 :: [2] u64;\n// The compiler's variadic argument list, which the C library's `va_list` names: its layout depends on the CPU.\n#if CPU == .X64 {\n    __va_list_tag :: struct {\n        gp_offset: u32;\n        fp_offset: u32;\n        overflow_arg_area: *void;\n        reg_save_area: *void;\n    }\n\n    __builtin_va_list :: [1] __va_list_tag;\n} else {\n    __builtin_va_list :: struct {\n        stack: *void;\n        gr_top: *void;\n        vr_top: *void;\n        gr_offs: s32;\n        vr_offs: s32;\n    }\n}\nlibc :: #library,system \"c\"; @native(external)\nlibdl :: #library,system \"dl\"; @native(external)",
     },
     .{
         name = "Android",
@@ -1200,8 +1210,12 @@ main :: () {
 
     append(*header_builder, header);
     append(*header_builder, "\n#scope_file\n\n");
+
     if BINDINGS_OS == Operating_System_Tag.LINUX && module.linux_preamble.count append(*header_builder, module.linux_preamble);
-    else append(*header_builder, module.preamble);
+    else {
+        if module.pointer_difference append(*header_builder, "#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {\n    ptrdiff_t :: s32;\n} else {\n    ptrdiff_t :: s64;\n}\n");
+        append(*header_builder, module.preamble);
+    }
 
     append(*header_builder, "\n");
     append(*header_builder, builder_to_string(*library_lines));

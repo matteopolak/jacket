@@ -4,9 +4,14 @@
 
 #scope_file
 
+#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
+    ptrdiff_t :: s32;
+} else {
+    ptrdiff_t :: s64;
+}
+
 #import "Math";
 
-ptrdiff_t :: s64;
 libfreetype :: #library,system "freetype";
 
 #scope_export

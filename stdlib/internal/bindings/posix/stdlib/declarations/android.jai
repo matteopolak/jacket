@@ -224,11 +224,15 @@ mblen :: (__s: *u8, __n: u64) -> s32 #c_call #foreign libc;
     mbtowc :: (__wc_ptr: *s32, __s: *u8, __n: u64) -> s32 #c_call #foreign libc;
     wctomb :: (__dst: *u8, __wc: s32) -> s32 #c_call #foreign libc;
     wcstombs :: (__dst: *u8, __src: *s32, __n: u64) -> u64 #c_call #foreign libc;
+    wcstoimax :: (__s: *s32, __end_ptr: **s32, __base: s32) -> intmax_t #c_call #foreign libc;
+    wcstoumax :: (__s: *s32, __end_ptr: **s32, __base: s32) -> uintmax_t #c_call #foreign libc;
 } else {
     mbstowcs :: (__dst: *u32, __src: *u8, __n: u64) -> u64 #c_call #foreign libc;
     mbtowc :: (__wc_ptr: *u32, __s: *u8, __n: u64) -> s32 #c_call #foreign libc;
     wctomb :: (__dst: *u8, __wc: u32) -> s32 #c_call #foreign libc;
     wcstombs :: (__dst: *u8, __src: *u32, __n: u64) -> u64 #c_call #foreign libc;
+    wcstoimax :: (__s: *u32, __end_ptr: **u32, __base: s32) -> intmax_t #c_call #foreign libc;
+    wcstoumax :: (__s: *u32, __end_ptr: **u32, __base: s32) -> uintmax_t #c_call #foreign libc;
 }
 
 __ctype_get_mb_cur_max :: () -> u64 #c_call #foreign libc;
@@ -253,14 +257,6 @@ imaxabs :: (__i: intmax_t) -> intmax_t #c_call #foreign libc;
 imaxdiv :: (__numerator: intmax_t, __denominator: intmax_t) -> imaxdiv_t #c_call #foreign libc;
 strtoimax :: (__s: *u8, __end_ptr: **u8, __base: s32) -> intmax_t #c_call #foreign libc;
 strtoumax :: (__s: *u8, __end_ptr: **u8, __base: s32) -> uintmax_t #c_call #foreign libc;
-
-#if CPU == .X64 {
-    wcstoimax :: (__s: *s32, __end_ptr: **s32, __base: s32) -> intmax_t #c_call #foreign libc;
-    wcstoumax :: (__s: *s32, __end_ptr: **s32, __base: s32) -> uintmax_t #c_call #foreign libc;
-} else {
-    wcstoimax :: (__s: *u32, __end_ptr: **u32, __base: s32) -> intmax_t #c_call #foreign libc;
-    wcstoumax :: (__s: *u32, __end_ptr: **u32, __base: s32) -> uintmax_t #c_call #foreign libc;
-}
 
 #scope_file
 #import "Basic";

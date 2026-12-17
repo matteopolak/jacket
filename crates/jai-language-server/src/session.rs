@@ -467,6 +467,9 @@ pub(crate) use indexing::Indexing;
 mod navigation;
 mod parsing;
 mod programs;
+#[cfg(test)]
+#[path = "stale_build_tests.rs"]
+mod stale_build_tests;
 mod symbols;
 mod tokens;
 #[cfg(test)]

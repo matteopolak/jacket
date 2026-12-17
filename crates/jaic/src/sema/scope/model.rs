@@ -196,9 +196,6 @@ pub struct Scope {
     /// Scopes consulted for names nothing else binds (code made by `compiler_get_code`
     /// falls back on the scopes its nodes were written in).
     pub fallbacks: Vec<ScopeId>,
-    /// A body's attempt that failed made this scope, and nothing refers to it any more: the
-    /// next attempt makes its own. What it declares is not checked as unreferenced.
-    pub abandoned: bool,
 }
 
 /// What expansion has worked out about a scope's `pending` list.
@@ -242,7 +239,6 @@ impl Scope {
             proc_depth,
             proc: None,
             fallbacks: Vec::new(),
-            abandoned: false,
         }
     }
 

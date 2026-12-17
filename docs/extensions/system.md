@@ -30,6 +30,15 @@ defer free_run(*result);
 
 For a program you want to feed input or read while it runs, use `create_process` from the public `Process` module.
 
+## Random bytes
+
+```jai,skip_on(wasm)
+key: [16] u8;
+assert(random_bytes(key));
+```
+
+`random_bytes(out)` fills a buffer from the system's secure random generator (`getentropy`, or `BCryptGenRandom` on Windows) and returns `false` when the system could not give the bytes; the buffer is then not to be used. Use it for tokens, keys and salts. It does not exist on wasm.
+
 ## The machine
 
 `host_name()` and `user_name()` give the machine and the user, in temporary storage; `""` when the system will not say. `process_id()` is the number the system gave the running program.

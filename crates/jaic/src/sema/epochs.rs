@@ -4,6 +4,12 @@
 /// Counters and flags that say how far checking has got, in particular what may change a cached failure.
 #[derive(Default)]
 pub struct Epochs {
+    /// Bumped each time checking reads something the compile target decides (`OS`, `CPU`, a
+    /// type's size) or a constant made from one. An expression whose check moved it can have
+    /// another value on another target.
+    pub(in crate::sema) target_reads: u64,
+    /// The declarations whose value was made from a target read: reading one counts as one.
+    pub(in crate::sema) target_made: crate::fxhash::HashSet<crate::sema::EntityId>,
     /// Bumped whenever a name, import, `using` or expanded item becomes visible in a scope
     /// that is not a body's own (`Scope::namespace_changed`): part of `lower_epoch`.
     pub(in crate::sema) namespace_generation: u64,

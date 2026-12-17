@@ -22,209 +22,8 @@ using Posix_Types :: #import "internal/bindings/posix/types";
     FP_XSTATE_MAGIC2_SIZE :: 4;
     X86_FXSR_MAGIC :: 0x0000;
     _KERNEL_NSIG :: 32;
-} else {
-    FPSIMD_MAGIC :: 0x46508001;
-    ESR_MAGIC :: 0x45535201;
-    EXTRA_MAGIC :: 0x45585401;
-    SVE_MAGIC :: 0x53564501;
-    SVE_SIG_FLAG_SM :: 0x1;
-    TPIDR2_MAGIC :: 0x54504902;
-    ZA_MAGIC :: 0x54366345;
-    ZT_MAGIC :: 0x5a544e01;
-    __SVE_VQ_BYTES :: 16;
-    __SVE_VQ_MIN :: 1;
-    __SVE_VQ_MAX :: 512;
-    __SVE_VL_MIN :: __SVE_VQ_MIN * __SVE_VQ_BYTES;
-    __SVE_VL_MAX :: __SVE_VQ_MAX * __SVE_VQ_BYTES;
-    __SVE_NUM_ZREGS :: 32;
-    __SVE_NUM_PREGS :: 16;
-    __SVE_ZREGS_OFFSET :: 0x0;
-    SVE_VQ_BYTES :: __SVE_VQ_BYTES;
-    SVE_VQ_MIN :: __SVE_VQ_MIN;
-    SVE_VQ_MAX :: __SVE_VQ_MAX;
-    SVE_VL_MIN :: __SVE_VL_MIN;
-    SVE_VL_MAX :: __SVE_VL_MAX;
-    SVE_NUM_ZREGS :: __SVE_NUM_ZREGS;
-    SVE_NUM_PREGS :: __SVE_NUM_PREGS;
-    SVE_SIG_REGS_OFFSET :: 16;
-    SVE_SIG_ZREGS_OFFSET :: SVE_SIG_REGS_OFFSET + __SVE_ZREGS_OFFSET;
-    ZA_SIG_REGS_OFFSET :: 16;
-    ZT_SIG_REG_SIZE :: 512;
-    ZT_SIG_REG_BYTES :: ZT_SIG_REG_SIZE / 8;
-    ZT_SIG_REGS_OFFSET :: 16;
-    SA_RESTORER :: 0x04000000;
-    MINSIGSTKSZ :: 5120;
-    SIGSTKSZ :: 16384;
-    _KERNEL__NSIG :: 64;
-    _NSIG_BPW :: __BITS_PER_LONG;
-    _NSIG_WORDS :: _KERNEL__NSIG / _NSIG_BPW;
-}
-
-SIGHUP :: 1;
-SIGINT :: 2;
-SIGQUIT :: 3;
-SIGILL :: 4;
-SIGTRAP :: 5;
-SIGABRT :: 6;
-SIGIOT :: 6;
-SIGBUS :: 7;
-SIGFPE :: 8;
-SIGKILL :: 9;
-SIGUSR1 :: 10;
-SIGSEGV :: 11;
-SIGUSR2 :: 12;
-SIGPIPE :: 13;
-SIGALRM :: 14;
-SIGTERM :: 15;
-SIGSTKFLT :: 16;
-SIGCHLD :: 17;
-SIGCONT :: 18;
-SIGSTOP :: 19;
-SIGTSTP :: 20;
-SIGTTIN :: 21;
-SIGTTOU :: 22;
-SIGURG :: 23;
-SIGXCPU :: 24;
-SIGXFSZ :: 25;
-SIGVTALRM :: 26;
-SIGPROF :: 27;
-SIGWINCH :: 28;
-SIGIO :: 29;
-SIGPOLL :: SIGIO;
-SIGPWR :: 30;
-SIGSYS :: 31;
-SIGUNUSED :: 31;
-__SIGRTMIN :: 32;
-__SIGRTMAX :: _KERNEL__NSIG;
-
-#if CPU == .X64 {
-    SA_RESTORER :: 0x04000000;
     MINSIGSTKSZ :: 2048;
     SIGSTKSZ :: 8192;
-}
-
-SA_NOCLDSTOP :: 0x00000001;
-SA_NOCLDWAIT :: 0x00000002;
-SA_SIGINFO :: 0x00000004;
-SA_UNSUPPORTED :: 0x00000400;
-SA_EXPOSE_TAGBITS :: 0x00000800;
-SA_ONSTACK :: 0x08000000;
-SA_RESTART :: 0x10000000;
-SA_NODEFER :: 0x40000000;
-SA_RESETHAND :: cast(u32) (0x80000000);
-SA_NOMASK :: SA_NODEFER;
-SA_ONESHOT :: cast(u32) (0x80000000);
-SIG_BLOCK :: 0x0;
-SIG_UNBLOCK :: 1;
-SIG_SETMASK :: 2;
-SIG_DFL :: cast(__sighandler_t) 0x0;
-SIG_IGN :: cast(__sighandler_t) 1;
-SIG_ERR :: cast,trunc(__sighandler_t) -1;
-SI_MAX_SIZE :: 128;
-__ADDR_BND_PKEY_PAD :: 8;
-SI_USER :: 0x0;
-SI_KERNEL :: 0x80;
-SI_QUEUE :: -1;
-SI_TIMER :: -2;
-SI_MESGQ :: -3;
-SI_ASYNCIO :: -4;
-SI_SIGIO :: -5;
-SI_TKILL :: -6;
-SI_DETHREAD :: -7;
-SI_ASYNCNL :: -60;
-ILL_ILLOPC :: 1;
-ILL_ILLOPN :: 2;
-ILL_ILLADR :: 3;
-ILL_ILLTRP :: 4;
-ILL_PRVOPC :: 5;
-ILL_PRVREG :: 6;
-ILL_COPROC :: 7;
-ILL_BADSTK :: 8;
-ILL_BADIADDR :: 9;
-__ILL_BREAK :: 10;
-__ILL_BNDMOD :: 11;
-NSIGILL :: 11;
-FPE_INTDIV :: 1;
-FPE_INTOVF :: 2;
-FPE_FLTDIV :: 3;
-FPE_FLTOVF :: 4;
-FPE_FLTUND :: 5;
-FPE_FLTRES :: 6;
-FPE_FLTINV :: 7;
-FPE_FLTSUB :: 8;
-__FPE_DECOVF :: 9;
-__FPE_DECDIV :: 10;
-__FPE_DECERR :: 11;
-__FPE_INVASC :: 12;
-__FPE_INVDEC :: 13;
-FPE_FLTUNK :: 14;
-FPE_CONDTRAP :: 15;
-NSIGFPE :: 15;
-SEGV_MAPERR :: 1;
-SEGV_ACCERR :: 2;
-SEGV_BNDERR :: 3;
-SEGV_PKUERR :: 4;
-SEGV_ACCADI :: 5;
-SEGV_ADIDERR :: 6;
-SEGV_ADIPERR :: 7;
-SEGV_MTEAERR :: 8;
-SEGV_MTESERR :: 9;
-SEGV_CPERR :: 10;
-NSIGSEGV :: 10;
-BUS_ADRALN :: 1;
-BUS_ADRERR :: 2;
-BUS_OBJERR :: 3;
-BUS_MCEERR_AR :: 4;
-BUS_MCEERR_AO :: 5;
-NSIGBUS :: 5;
-TRAP_BRKPT :: 1;
-TRAP_TRACE :: 2;
-TRAP_BRANCH :: 3;
-TRAP_HWBKPT :: 4;
-TRAP_UNK :: 5;
-TRAP_PERF :: 6;
-NSIGTRAP :: 6;
-TRAP_PERF_FLAG_ASYNC :: 1 << 0x0;
-CLD_EXITED :: 1;
-CLD_KILLED :: 2;
-CLD_DUMPED :: 3;
-CLD_TRAPPED :: 4;
-CLD_STOPPED :: 5;
-CLD_CONTINUED :: 6;
-NSIGCHLD :: 6;
-POLL_IN :: 1;
-POLL_OUT :: 2;
-POLL_MSG :: 3;
-POLL_ERR :: 4;
-POLL_PRI :: 5;
-POLL_HUP :: 6;
-NSIGPOLL :: 6;
-SYS_SECCOMP :: 1;
-SYS_USER_DISPATCH :: 2;
-NSIGSYS :: 2;
-EMT_TAGOVF :: 1;
-NSIGEMT :: 1;
-SIGEV_SIGNAL :: 0x0;
-SIGEV_NONE :: 1;
-SIGEV_THREAD :: 2;
-SIGEV_THREAD_ID :: 4;
-__ARCH_SIGEV_PREAMBLE_SIZE :: 16;
-SIGEV_MAX_SIZE :: 64;
-SIGEV_PAD_SIZE :: 12;
-SS_ONSTACK :: 1;
-SS_DISABLE :: 2;
-SS_AUTODISARM :: cast(u32) (0x80000000);
-SS_FLAG_BITS :: cast(u32) (0x80000000);
-
-#if CPU == .X64 {
-    _KERNEL__NSIG :: 64;
-}
-
-// Userspace's NSIG is the kernel's _NSIG + 1.
-_NSIG :: _KERNEL__NSIG + 1;
-NSIG :: _NSIG;
-
-#if CPU == .X64 {
     REG_R8 :: 0;
     REG_R9 :: 1;
     REG_R10 :: 2;
@@ -260,78 +59,9 @@ NSIG :: _NSIG;
     PTRACE_GET_THREAD_AREA :: 25;
     PTRACE_SET_THREAD_AREA :: 26;
     PTRACE_ARCH_PRCTL :: 30;
-} else {
-    NGREG :: 34; // x0..x30 + sp + pc + pstate
-    PSR_MODE_EL0t :: 0x00000000;
-    PSR_MODE_EL1t :: 0x00000004;
-    PSR_MODE_EL1h :: 0x00000005;
-    PSR_MODE_EL2t :: 0x00000008;
-    PSR_MODE_EL2h :: 0x00000009;
-    PSR_MODE_EL3t :: 0x0000000c;
-    PSR_MODE_EL3h :: 0x0000000d;
-    PSR_MODE_MASK :: 0x0000000f;
-    PSR_MODE32_BIT :: 0x00000010;
-    PSR_F_BIT :: 0x00000040;
-    PSR_I_BIT :: 0x00000080;
-    PSR_A_BIT :: 0x00000100;
-    PSR_D_BIT :: 0x00000200;
-    PSR_BTYPE_MASK :: 0x00000c00;
-    PSR_SSBS_BIT :: 0x00001000;
-    PSR_PAN_BIT :: 0x00400000;
-    PSR_UAO_BIT :: 0x00800000;
-    PSR_DIT_BIT :: 0x01000000;
-    PSR_TCO_BIT :: 0x02000000;
-    PSR_V_BIT :: 0x10000000;
-    PSR_C_BIT :: 0x20000000;
-    PSR_Z_BIT :: 0x40000000;
-    PSR_N_BIT :: cast(u32) (0x80000000);
-    PSR_BTYPE_SHIFT :: 10;
-    PSR_f :: cast(u32) (0xff000000);
-    PSR_s :: 0x00ff0000;
-    PSR_x :: 0x0000ff00;
-    PSR_c :: 0x000000ff;
-    PSR_BTYPE_NONE :: 0b00 << PSR_BTYPE_SHIFT;
-    PSR_BTYPE_JC :: 0b01 << PSR_BTYPE_SHIFT;
-    PSR_BTYPE_C :: 0b10 << PSR_BTYPE_SHIFT;
-    PSR_BTYPE_J :: 0b11 << PSR_BTYPE_SHIFT;
-}
-
-PTRACE_SYSEMU :: 31;
-PTRACE_SYSEMU_SINGLESTEP :: 32;
-
-#if CPU == .X64 {
     PTRACE_SINGLEBLOCK :: 33;
-} else {
-    PTRACE_PEEKMTETAGS :: 33;
-    PTRACE_POKEMTETAGS :: 34;
-    SVE_PT_REGS_MASK :: 1 << 0x0;
-    SVE_PT_REGS_FPSIMD :: 0x0;
-    SVE_PT_REGS_SVE :: SVE_PT_REGS_MASK;
-    SVE_PT_VL_INHERIT :: (1 << 17) >> 16;
-    SVE_PT_VL_ONEXEC :: (1 << 18) >> 16;
-    SVE_PT_REGS_OFFSET :: 16;
-    SVE_PT_FPSIMD_OFFSET :: SVE_PT_REGS_OFFSET;
-    SVE_PT_SVE_FPSR_SIZE :: 4;
-    SVE_PT_SVE_FPCR_SIZE :: 4;
-    SVE_PT_SVE_OFFSET :: SVE_PT_REGS_OFFSET;
-    SVE_PT_SVE_ZREGS_OFFSET :: SVE_PT_REGS_OFFSET + __SVE_ZREGS_OFFSET;
-    ZA_PT_VL_INHERIT :: (1 << 17) >> 16;
-    ZA_PT_VL_ONEXEC :: (1 << 18) >> 16;
-    ZA_PT_ZA_OFFSET :: 16;
-}
-
-SFD_CLOEXEC :: O_CLOEXEC;
-SFD_NONBLOCK :: O_NONBLOCK;
-
-#if CPU == .X64 {
     ELF_NGREG :: 27;
-} else {
-    ELF_NGREG :: 34;
-}
 
-ELF_PRARGSZ :: 80;
-
-#if CPU == .X64 {
     _fpx_sw_bytes :: struct {
         magic1: u32 #align 8;
         extended_size: u32;
@@ -511,261 +241,8 @@ ELF_PRARGSZ :: 80;
         reserved1: [8] u64;
     }
 
-    siginfo :: struct {
-        using anonymous_0: union {
-            using anonymous_0_0: struct {
-                si_signo: s32 #align 8;
-                si_errno: s32;
-                si_code: s32;
-                _sifields: __sifields;
-                #overlay (_sifields._kill._pid) si_pid: s32;
-                #overlay (_sifields._kill._uid) si_uid: u32;
-                #overlay (_sifields._timer._tid) si_tid: s32;
-                #overlay (_sifields._timer._overrun) si_overrun: s32;
-                #overlay (_sifields._timer._sys_private) si_sys_private: s32;
-                #overlay (_sifields._sigchld._status) si_status: s32;
-                #overlay (_sifields._sigchld._utime) si_utime: s64;
-                #overlay (_sifields._sigchld._stime) si_stime: s64;
-                #overlay (_sifields._rt._sigval) si_value: sigval_t;
-                #overlay (_sifields._rt._sigval.sival_int) si_int: s32;
-                #overlay (_sifields._rt._sigval.sival_ptr) si_ptr: *void;
-                #overlay (_sifields._sigfault._addr) si_addr: *void;
-                #overlay (_sifields._sigpoll._band) si_band: s64;
-                #overlay (_sifields._sigpoll._fd) si_fd: s32;
-                #overlay (_sifields._sigsys._call_addr) si_call_addr: *void;
-                #overlay (_sifields._sigsys._syscall) si_syscall: s32;
-                #overlay (_sifields._sigsys._arch) si_arch: u32;
-            };
-            _si_pad: [32] s32;
-        };
-    }
-
     sigset_t :: u64;
-} else {
-    sigcontext :: struct #no_padding {
-        fault_address: u64 #align 16;
-        regs: [31] u64;
-        sp: u64;
-        pc: u64;
-        pstate: u64;
-        __padding_280: [8] u8;
-        __reserved: [4096] u8;
-    }
 
-    _aarch64_ctx :: struct {
-        magic: u32 #align 4;
-        size: u32;
-    }
-
-    fpsimd_context :: struct {
-        head: _aarch64_ctx #align 16;
-        fpsr: u32;
-        fpcr: u32;
-        vregs: [32] U128;
-    }
-
-    esr_context :: struct {
-        head: _aarch64_ctx #align 8;
-        esr: u64;
-    }
-
-    extra_context :: struct {
-        head: _aarch64_ctx #align 8;
-        datap: u64;
-        size: u32;
-        __reserved: [3] u32;
-    }
-
-    sve_context :: struct {
-        head: _aarch64_ctx #align 4;
-        vl: u16;
-        flags: u16;
-        __reserved: [2] u16;
-    }
-
-    tpidr2_context :: struct {
-        head: _aarch64_ctx #align 8;
-        tpidr2: u64;
-    }
-
-    za_context :: struct {
-        head: _aarch64_ctx #align 4;
-        vl: u16;
-        __reserved: [3] u16;
-    }
-
-    zt_context :: struct {
-        head: _aarch64_ctx #align 4;
-        nregs: u16;
-        __reserved: [3] u16;
-    }
-
-    sigset_t :: struct {
-        sig: [1] u64 #align 8;
-    }
-
-    old_sigset_t :: u64;
-}
-
-__signalfn_t :: #type (unknown0: s32) -> void #c_call;
-__sighandler_t :: #type __signalfn_t;
-__restorefn_t :: #type () -> void #c_call;
-__sigrestore_t :: #type __restorefn_t;
-
-__kernel_sigaction :: struct {
-    sa_handler: __sighandler_t #align 8;
-    sa_flags: u64;
-    sa_restorer: __sigrestore_t;
-    sa_mask: sigset_t;
-}
-
-sigaltstack :: struct {
-    ss_sp: *void #align 8;
-    ss_flags: s32;
-    ss_size: u64;
-}
-
-stack_t :: sigaltstack;
-
-sigval :: union {
-    sival_int: s32 #align 8;
-    sival_ptr: *void;
-}
-
-sigval_t :: sigval;
-
-__sifields :: union {
-    _kill: struct {
-        _pid: s32 #align 4;
-        _uid: u32;
-    } #align 8;
-    _timer: struct {
-        _tid: s32 #align 8;
-        _overrun: s32;
-        _sigval: sigval_t;
-        _sys_private: s32;
-    };
-    _rt: struct {
-        _pid: s32 #align 8;
-        _uid: u32;
-        _sigval: sigval_t;
-    };
-    _sigchld: struct {
-        _pid: s32 #align 8;
-        _uid: u32;
-        _status: s32;
-        _utime: s64;
-        _stime: s64;
-    };
-    _sigfault: struct {
-        _addr: *void #align 8;
-        using anonymous_0: union {
-            _trapno: s32 #align 8;
-            _addr_lsb: s16;
-            _addr_bnd: struct {
-                _dummy_bnd: [8] u8 #align 8;
-                _lower: *void;
-                _upper: *void;
-            };
-            _addr_pkey: struct {
-                _dummy_pkey: [8] u8 #align 4;
-                _pkey: u32;
-            };
-            _perf: struct {
-                _data: u64 #align 8;
-                _type: u32;
-                _flags: u32;
-            };
-        };
-    };
-    _sigpoll: struct {
-        _band: s64 #align 8;
-        _fd: s32;
-    };
-    _sigsys: struct {
-        _call_addr: *void #align 8;
-        _syscall: s32;
-        _arch: u32;
-    };
-}
-
-#if !(CPU == .X64) {
-    siginfo :: struct {
-        using anonymous_0: union {
-            using anonymous_0_0: struct {
-                si_signo: s32 #align 8;
-                si_errno: s32;
-                si_code: s32;
-                _sifields: __sifields;
-                #overlay (_sifields._kill._pid) si_pid: s32;
-                #overlay (_sifields._kill._uid) si_uid: u32;
-                #overlay (_sifields._timer._tid) si_tid: s32;
-                #overlay (_sifields._timer._overrun) si_overrun: s32;
-                #overlay (_sifields._timer._sys_private) si_sys_private: s32;
-                #overlay (_sifields._sigchld._status) si_status: s32;
-                #overlay (_sifields._sigchld._utime) si_utime: s64;
-                #overlay (_sifields._sigchld._stime) si_stime: s64;
-                #overlay (_sifields._rt._sigval) si_value: sigval_t;
-                #overlay (_sifields._rt._sigval.sival_int) si_int: s32;
-                #overlay (_sifields._rt._sigval.sival_ptr) si_ptr: *void;
-                #overlay (_sifields._sigfault._addr) si_addr: *void;
-                #overlay (_sifields._sigpoll._band) si_band: s64;
-                #overlay (_sifields._sigpoll._fd) si_fd: s32;
-                #overlay (_sifields._sigsys._call_addr) si_call_addr: *void;
-                #overlay (_sifields._sigsys._syscall) si_syscall: s32;
-                #overlay (_sifields._sigsys._arch) si_arch: u32;
-            };
-            _si_pad: [32] s32;
-        };
-    }
-}
-
-siginfo_t :: siginfo;
-
-sigevent :: struct {
-    sigev_value: sigval_t #align 8;
-    sigev_signo: s32;
-    sigev_notify: s32;
-    _sigev_un: union {
-        _pad: [12] s32 #align 8;
-        _tid: s32;
-        _sigev_thread: struct {
-            _function: (unknown0: sigval_t) -> void #c_call #align 8;
-            _attribute: *void;
-        };
-    };
-    #overlay (_sigev_un._sigev_thread._function) sigev_notify_function: (unknown0: sigval_t) -> void #c_call;
-    #overlay (_sigev_un._sigev_thread._attribute) sigev_notify_attributes: *void;
-    #overlay (_sigev_un._tid) sigev_notify_thread_id: s32;
-}
-
-sigevent_t :: sigevent;
-sig_atomic_t :: s32;
-sig_t :: __sighandler_t;
-sighandler_t :: __sighandler_t;
-sigset64_t :: sigset_t;
-
-sigaction_t :: struct {
-    sa_flags: s32 #align 8;
-    using anonymous_0: union {
-        sa_handler: sighandler_t #align 8;
-        sa_sigaction: (unknown0: s32, unknown1: *siginfo, unknown2: *void) -> void #c_call;
-    };
-    sa_mask: sigset_t;
-    sa_restorer: () -> void #c_call;
-}
-
-sigaction64 :: struct {
-    sa_flags: s32 #align 8;
-    using anonymous_0: union {
-        sa_handler: sighandler_t #align 8;
-        sa_sigaction: (unknown0: s32, unknown1: *siginfo, unknown2: *void) -> void #c_call;
-    };
-    sa_mask: sigset_t;
-    sa_restorer: () -> void #c_call;
-}
-
-#if CPU == .X64 {
     user_fpregs_struct :: struct {
         cwd: u16 #align 8;
         swd: u16;
@@ -905,7 +382,186 @@ sigaction64 :: struct {
         };
         __fpregs_mem: _libc_fpstate;
     }
+
+    // The type of the buffer used by sigsetjmp()/siglongjmp().
+    sigjmp_buf :: [12] s64;
+    // The type of the buffer used by setjmp()/longjmp().
+    jmp_buf :: [11] s64;
+
+    pt_regs :: struct {
+        r15: u64 #align 8;
+        r14: u64;
+        r13: u64;
+        r12: u64;
+        rbp: u64;
+        rbx: u64;
+        r11: u64;
+        r10: u64;
+        r9: u64;
+        r8: u64;
+        rax: u64;
+        rcx: u64;
+        rdx: u64;
+        rsi: u64;
+        rdi: u64;
+        orig_rax: u64;
+        rip: u64;
+        cs: u64;
+        eflags: u64;
+        rsp: u64;
+        ss: u64;
+    }
+
+    elf_gregset_t :: [27] elf_greg_t;
 } else {
+    FPSIMD_MAGIC :: 0x46508001;
+    ESR_MAGIC :: 0x45535201;
+    EXTRA_MAGIC :: 0x45585401;
+    SVE_MAGIC :: 0x53564501;
+    SVE_SIG_FLAG_SM :: 0x1;
+    TPIDR2_MAGIC :: 0x54504902;
+    ZA_MAGIC :: 0x54366345;
+    ZT_MAGIC :: 0x5a544e01;
+    __SVE_VQ_BYTES :: 16;
+    __SVE_VQ_MIN :: 1;
+    __SVE_VQ_MAX :: 512;
+    __SVE_VL_MIN :: __SVE_VQ_MIN * __SVE_VQ_BYTES;
+    __SVE_VL_MAX :: __SVE_VQ_MAX * __SVE_VQ_BYTES;
+    __SVE_NUM_ZREGS :: 32;
+    __SVE_NUM_PREGS :: 16;
+    __SVE_ZREGS_OFFSET :: 0x0;
+    SVE_VQ_BYTES :: __SVE_VQ_BYTES;
+    SVE_VQ_MIN :: __SVE_VQ_MIN;
+    SVE_VQ_MAX :: __SVE_VQ_MAX;
+    SVE_VL_MIN :: __SVE_VL_MIN;
+    SVE_VL_MAX :: __SVE_VL_MAX;
+    SVE_NUM_ZREGS :: __SVE_NUM_ZREGS;
+    SVE_NUM_PREGS :: __SVE_NUM_PREGS;
+    SVE_SIG_REGS_OFFSET :: 16;
+    SVE_SIG_ZREGS_OFFSET :: SVE_SIG_REGS_OFFSET + __SVE_ZREGS_OFFSET;
+    ZA_SIG_REGS_OFFSET :: 16;
+    ZT_SIG_REG_SIZE :: 512;
+    ZT_SIG_REG_BYTES :: ZT_SIG_REG_SIZE / 8;
+    ZT_SIG_REGS_OFFSET :: 16;
+    MINSIGSTKSZ :: 5120;
+    SIGSTKSZ :: 16384;
+    _NSIG_BPW :: __BITS_PER_LONG;
+    _NSIG_WORDS :: _KERNEL__NSIG / _NSIG_BPW;
+    NGREG :: 34; // x0..x30 + sp + pc + pstate
+    PSR_MODE_EL0t :: 0x00000000;
+    PSR_MODE_EL1t :: 0x00000004;
+    PSR_MODE_EL1h :: 0x00000005;
+    PSR_MODE_EL2t :: 0x00000008;
+    PSR_MODE_EL2h :: 0x00000009;
+    PSR_MODE_EL3t :: 0x0000000c;
+    PSR_MODE_EL3h :: 0x0000000d;
+    PSR_MODE_MASK :: 0x0000000f;
+    PSR_MODE32_BIT :: 0x00000010;
+    PSR_F_BIT :: 0x00000040;
+    PSR_I_BIT :: 0x00000080;
+    PSR_A_BIT :: 0x00000100;
+    PSR_D_BIT :: 0x00000200;
+    PSR_BTYPE_MASK :: 0x00000c00;
+    PSR_SSBS_BIT :: 0x00001000;
+    PSR_PAN_BIT :: 0x00400000;
+    PSR_UAO_BIT :: 0x00800000;
+    PSR_DIT_BIT :: 0x01000000;
+    PSR_TCO_BIT :: 0x02000000;
+    PSR_V_BIT :: 0x10000000;
+    PSR_C_BIT :: 0x20000000;
+    PSR_Z_BIT :: 0x40000000;
+    PSR_N_BIT :: cast(u32) (0x80000000);
+    PSR_BTYPE_SHIFT :: 10;
+    PSR_f :: cast(u32) (0xff000000);
+    PSR_s :: 0x00ff0000;
+    PSR_x :: 0x0000ff00;
+    PSR_c :: 0x000000ff;
+    PSR_BTYPE_NONE :: 0b00 << PSR_BTYPE_SHIFT;
+    PSR_BTYPE_JC :: 0b01 << PSR_BTYPE_SHIFT;
+    PSR_BTYPE_C :: 0b10 << PSR_BTYPE_SHIFT;
+    PSR_BTYPE_J :: 0b11 << PSR_BTYPE_SHIFT;
+    PTRACE_PEEKMTETAGS :: 33;
+    PTRACE_POKEMTETAGS :: 34;
+    SVE_PT_REGS_MASK :: 1 << 0x0;
+    SVE_PT_REGS_FPSIMD :: 0x0;
+    SVE_PT_REGS_SVE :: SVE_PT_REGS_MASK;
+    SVE_PT_VL_INHERIT :: (1 << 17) >> 16;
+    SVE_PT_VL_ONEXEC :: (1 << 18) >> 16;
+    SVE_PT_REGS_OFFSET :: 16;
+    SVE_PT_FPSIMD_OFFSET :: SVE_PT_REGS_OFFSET;
+    SVE_PT_SVE_FPSR_SIZE :: 4;
+    SVE_PT_SVE_FPCR_SIZE :: 4;
+    SVE_PT_SVE_OFFSET :: SVE_PT_REGS_OFFSET;
+    SVE_PT_SVE_ZREGS_OFFSET :: SVE_PT_REGS_OFFSET + __SVE_ZREGS_OFFSET;
+    ZA_PT_VL_INHERIT :: (1 << 17) >> 16;
+    ZA_PT_VL_ONEXEC :: (1 << 18) >> 16;
+    ZA_PT_ZA_OFFSET :: 16;
+    ELF_NGREG :: 34;
+
+    sigcontext :: struct #no_padding {
+        fault_address: u64 #align 16;
+        regs: [31] u64;
+        sp: u64;
+        pc: u64;
+        pstate: u64;
+        __padding_280: [8] u8;
+        __reserved: [4096] u8;
+    }
+
+    _aarch64_ctx :: struct {
+        magic: u32 #align 4;
+        size: u32;
+    }
+
+    fpsimd_context :: struct {
+        head: _aarch64_ctx #align 16;
+        fpsr: u32;
+        fpcr: u32;
+        vregs: [32] U128;
+    }
+
+    esr_context :: struct {
+        head: _aarch64_ctx #align 8;
+        esr: u64;
+    }
+
+    extra_context :: struct {
+        head: _aarch64_ctx #align 8;
+        datap: u64;
+        size: u32;
+        __reserved: [3] u32;
+    }
+
+    sve_context :: struct {
+        head: _aarch64_ctx #align 4;
+        vl: u16;
+        flags: u16;
+        __reserved: [2] u16;
+    }
+
+    tpidr2_context :: struct {
+        head: _aarch64_ctx #align 8;
+        tpidr2: u64;
+    }
+
+    za_context :: struct {
+        head: _aarch64_ctx #align 4;
+        vl: u16;
+        __reserved: [3] u16;
+    }
+
+    zt_context :: struct {
+        head: _aarch64_ctx #align 4;
+        nregs: u16;
+        __reserved: [3] u16;
+    }
+
+    sigset_t :: struct {
+        sig: [1] u64 #align 8;
+    }
+
+    old_sigset_t :: u64;
+
     user_regs_struct :: struct {
         regs: [31] u64 #align 8;
         sp: u64;
@@ -935,93 +591,12 @@ sigaction64 :: struct {
         __padding: [120] u8;
         uc_mcontext: mcontext_t;
     }
-}
 
-ucontext_t :: ucontext;
-__libc_current_sigrtmin :: () -> s32 #c_call #foreign libc;
-__libc_current_sigrtmax :: () -> s32 #c_call #foreign libc;
-sys_siglist: [65] *u8 #elsewhere libc;
-sys_signame: [65] *u8 #elsewhere libc;
-sigaction :: (__signal: s32, __new_action: *sigaction_t, __old_action: *sigaction_t) -> s32 #c_call #foreign libc;
-siginterrupt :: (__signal: s32, __flag: s32) -> s32 #c_call #foreign libc;
-signal :: (__signal: s32, __handler: sighandler_t) -> sighandler_t #c_call #foreign libc;
-sigaddset :: (__set: *sigset_t, __signal: s32) -> s32 #c_call #foreign libc;
-sigdelset :: (__set: *sigset_t, __signal: s32) -> s32 #c_call #foreign libc;
-sigemptyset :: (__set: *sigset_t) -> s32 #c_call #foreign libc;
-sigfillset :: (__set: *sigset_t) -> s32 #c_call #foreign libc;
-sigismember :: (__set: *sigset_t, __signal: s32) -> s32 #c_call #foreign libc;
-sigpending :: (__set: *sigset_t) -> s32 #c_call #foreign libc;
-sigprocmask :: (__how: s32, __new_set: *sigset_t, __old_set: *sigset_t) -> s32 #c_call #foreign libc;
-sigsuspend :: (__mask: *sigset_t) -> s32 #c_call #foreign libc;
-sigwait :: (__set: *sigset_t, __signal: *s32) -> s32 #c_call #foreign libc;
-raise :: (__signal: s32) -> s32 #c_call #foreign libc;
-kill :: (__pid: pid_t, __signal: s32) -> s32 #c_call #foreign libc;
-killpg :: (__pgrp: s32, __signal: s32) -> s32 #c_call #foreign libc;
-tgkill :: (__tgid: s32, __tid: s32, __signal: s32) -> s32 #c_call #foreign libc;
-sigaltstack_ :: (__new_signal_stack: *stack_t, __old_signal_stack: *stack_t) -> s32 #c_call #foreign libc "sigaltstack";
-psiginfo :: (__info: *siginfo_t, __msg: *u8) -> void #c_call #foreign libc;
-psignal :: (__signal: s32, __msg: *u8) -> void #c_call #foreign libc;
-pthread_kill :: (__pthread: pthread_t, __signal: s32) -> s32 #c_call #foreign libc;
-pthread_sigmask :: (__how: s32, __new_set: *sigset_t, __old_set: *sigset_t) -> s32 #c_call #foreign libc;
-
-#if CPU == .X64 {
-    // The type of the buffer used by sigsetjmp()/siglongjmp().
-    sigjmp_buf :: [12] s64;
-    // The type of the buffer used by setjmp()/longjmp().
-    jmp_buf :: [11] s64;
-} else {
     // The type of the buffer used by sigsetjmp()/siglongjmp().
     sigjmp_buf :: [33] s64;
     // The type of the buffer used by setjmp()/longjmp().
     jmp_buf :: [32] s64;
-}
 
-// Equivalent to [sigsetjmp] with the second argument 0, so that the signal mask is not saved.
-_setjmp :: (__env: jmp_buf) -> s32 #c_call #foreign libc;
-// Equivalent to [siglongjmp].
-_longjmp :: (__env: jmp_buf, __value: s32) -> void #c_call #foreign libc;
-// Equivalent to [sigsetjmp] with the second argument 1, so that the signal mask is saved.
-setjmp :: (__env: jmp_buf) -> s32 #c_call #foreign libc;
-// Equivalent to [siglongjmp].
-longjmp :: (__env: jmp_buf, __value: s32) -> void #c_call #foreign libc;
-// [sigsetjmp(3)](http://man7.org/linux/man-pages/man3/sigsetjmp.3.html) sets the target of a future
-// [siglongjmp] call, saving or not saving the current signal mask based on the second argument.
-//
-// Returns 0 when first called, and returns the value passed to [siglongjmp] when returning here as
-// a result of a [siglongjmp] call.
-sigsetjmp :: (__env: sigjmp_buf, __save_signal_mask: s32) -> s32 #c_call #foreign libc;
-// [siglongjmp(3)](http://man7.org/linux/man-pages/man3/siglongjmp.3.html) transfers control back to
-// the site of the [sigsetjmp] call that initialized the given jump buffer, returning the given
-// value.
-//
-// Does not return.
-siglongjmp :: (__env: sigjmp_buf, __value: s32) -> void #c_call #foreign libc;
-
-#if CPU == .X64 {
-    pt_regs :: struct {
-        r15: u64 #align 8;
-        r14: u64;
-        r13: u64;
-        r12: u64;
-        rbp: u64;
-        rbx: u64;
-        r11: u64;
-        r10: u64;
-        r9: u64;
-        r8: u64;
-        rax: u64;
-        rcx: u64;
-        rdx: u64;
-        rsi: u64;
-        rdi: u64;
-        orig_rax: u64;
-        rip: u64;
-        cs: u64;
-        eflags: u64;
-        rsp: u64;
-        ss: u64;
-    }
-} else {
     user_pt_regs :: struct {
         regs: [31] u64 #align 8;
         sp: u64;
@@ -1079,7 +654,371 @@ siglongjmp :: (__env: sigjmp_buf, __value: s32) -> void #c_call #foreign libc;
         flags: u16;
         __reserved: u16;
     }
+
+    elf_gregset_t :: [34] elf_greg_t;
 }
+
+SIGHUP :: 1;
+SIGINT :: 2;
+SIGQUIT :: 3;
+SIGILL :: 4;
+SIGTRAP :: 5;
+SIGABRT :: 6;
+SIGIOT :: 6;
+SIGBUS :: 7;
+SIGFPE :: 8;
+SIGKILL :: 9;
+SIGUSR1 :: 10;
+SIGSEGV :: 11;
+SIGUSR2 :: 12;
+SIGPIPE :: 13;
+SIGALRM :: 14;
+SIGTERM :: 15;
+SIGSTKFLT :: 16;
+SIGCHLD :: 17;
+SIGCONT :: 18;
+SIGSTOP :: 19;
+SIGTSTP :: 20;
+SIGTTIN :: 21;
+SIGTTOU :: 22;
+SIGURG :: 23;
+SIGXCPU :: 24;
+SIGXFSZ :: 25;
+SIGVTALRM :: 26;
+SIGPROF :: 27;
+SIGWINCH :: 28;
+SIGIO :: 29;
+SIGPOLL :: SIGIO;
+SIGPWR :: 30;
+SIGSYS :: 31;
+SIGUNUSED :: 31;
+__SIGRTMIN :: 32;
+__SIGRTMAX :: _KERNEL__NSIG;
+SA_RESTORER :: 0x04000000;
+SA_NOCLDSTOP :: 0x00000001;
+SA_NOCLDWAIT :: 0x00000002;
+SA_SIGINFO :: 0x00000004;
+SA_UNSUPPORTED :: 0x00000400;
+SA_EXPOSE_TAGBITS :: 0x00000800;
+SA_ONSTACK :: 0x08000000;
+SA_RESTART :: 0x10000000;
+SA_NODEFER :: 0x40000000;
+SA_RESETHAND :: cast(u32) (0x80000000);
+SA_NOMASK :: SA_NODEFER;
+SA_ONESHOT :: cast(u32) (0x80000000);
+SIG_BLOCK :: 0x0;
+SIG_UNBLOCK :: 1;
+SIG_SETMASK :: 2;
+SIG_DFL :: cast(__sighandler_t) 0x0;
+SIG_IGN :: cast(__sighandler_t) 1;
+SIG_ERR :: cast,trunc(__sighandler_t) -1;
+SI_MAX_SIZE :: 128;
+__ADDR_BND_PKEY_PAD :: 8;
+SI_USER :: 0x0;
+SI_KERNEL :: 0x80;
+SI_QUEUE :: -1;
+SI_TIMER :: -2;
+SI_MESGQ :: -3;
+SI_ASYNCIO :: -4;
+SI_SIGIO :: -5;
+SI_TKILL :: -6;
+SI_DETHREAD :: -7;
+SI_ASYNCNL :: -60;
+ILL_ILLOPC :: 1;
+ILL_ILLOPN :: 2;
+ILL_ILLADR :: 3;
+ILL_ILLTRP :: 4;
+ILL_PRVOPC :: 5;
+ILL_PRVREG :: 6;
+ILL_COPROC :: 7;
+ILL_BADSTK :: 8;
+ILL_BADIADDR :: 9;
+__ILL_BREAK :: 10;
+__ILL_BNDMOD :: 11;
+NSIGILL :: 11;
+FPE_INTDIV :: 1;
+FPE_INTOVF :: 2;
+FPE_FLTDIV :: 3;
+FPE_FLTOVF :: 4;
+FPE_FLTUND :: 5;
+FPE_FLTRES :: 6;
+FPE_FLTINV :: 7;
+FPE_FLTSUB :: 8;
+__FPE_DECOVF :: 9;
+__FPE_DECDIV :: 10;
+__FPE_DECERR :: 11;
+__FPE_INVASC :: 12;
+__FPE_INVDEC :: 13;
+FPE_FLTUNK :: 14;
+FPE_CONDTRAP :: 15;
+NSIGFPE :: 15;
+SEGV_MAPERR :: 1;
+SEGV_ACCERR :: 2;
+SEGV_BNDERR :: 3;
+SEGV_PKUERR :: 4;
+SEGV_ACCADI :: 5;
+SEGV_ADIDERR :: 6;
+SEGV_ADIPERR :: 7;
+SEGV_MTEAERR :: 8;
+SEGV_MTESERR :: 9;
+SEGV_CPERR :: 10;
+NSIGSEGV :: 10;
+BUS_ADRALN :: 1;
+BUS_ADRERR :: 2;
+BUS_OBJERR :: 3;
+BUS_MCEERR_AR :: 4;
+BUS_MCEERR_AO :: 5;
+NSIGBUS :: 5;
+TRAP_BRKPT :: 1;
+TRAP_TRACE :: 2;
+TRAP_BRANCH :: 3;
+TRAP_HWBKPT :: 4;
+TRAP_UNK :: 5;
+TRAP_PERF :: 6;
+NSIGTRAP :: 6;
+TRAP_PERF_FLAG_ASYNC :: 1 << 0x0;
+CLD_EXITED :: 1;
+CLD_KILLED :: 2;
+CLD_DUMPED :: 3;
+CLD_TRAPPED :: 4;
+CLD_STOPPED :: 5;
+CLD_CONTINUED :: 6;
+NSIGCHLD :: 6;
+POLL_IN :: 1;
+POLL_OUT :: 2;
+POLL_MSG :: 3;
+POLL_ERR :: 4;
+POLL_PRI :: 5;
+POLL_HUP :: 6;
+NSIGPOLL :: 6;
+SYS_SECCOMP :: 1;
+SYS_USER_DISPATCH :: 2;
+NSIGSYS :: 2;
+EMT_TAGOVF :: 1;
+NSIGEMT :: 1;
+SIGEV_SIGNAL :: 0x0;
+SIGEV_NONE :: 1;
+SIGEV_THREAD :: 2;
+SIGEV_THREAD_ID :: 4;
+__ARCH_SIGEV_PREAMBLE_SIZE :: 16;
+SIGEV_MAX_SIZE :: 64;
+SIGEV_PAD_SIZE :: 12;
+SS_ONSTACK :: 1;
+SS_DISABLE :: 2;
+SS_AUTODISARM :: cast(u32) (0x80000000);
+SS_FLAG_BITS :: cast(u32) (0x80000000);
+_KERNEL__NSIG :: 64;
+// Userspace's NSIG is the kernel's _NSIG + 1.
+_NSIG :: _KERNEL__NSIG + 1;
+NSIG :: _NSIG;
+PTRACE_SYSEMU :: 31;
+PTRACE_SYSEMU_SINGLESTEP :: 32;
+SFD_CLOEXEC :: O_CLOEXEC;
+SFD_NONBLOCK :: O_NONBLOCK;
+ELF_PRARGSZ :: 80;
+
+siginfo :: struct {
+    using anonymous_0: union {
+        using anonymous_0_0: struct {
+            si_signo: s32 #align 8;
+            si_errno: s32;
+            si_code: s32;
+            _sifields: __sifields;
+            #overlay (_sifields._kill._pid) si_pid: s32;
+            #overlay (_sifields._kill._uid) si_uid: u32;
+            #overlay (_sifields._timer._tid) si_tid: s32;
+            #overlay (_sifields._timer._overrun) si_overrun: s32;
+            #overlay (_sifields._timer._sys_private) si_sys_private: s32;
+            #overlay (_sifields._sigchld._status) si_status: s32;
+            #overlay (_sifields._sigchld._utime) si_utime: s64;
+            #overlay (_sifields._sigchld._stime) si_stime: s64;
+            #overlay (_sifields._rt._sigval) si_value: sigval_t;
+            #overlay (_sifields._rt._sigval.sival_int) si_int: s32;
+            #overlay (_sifields._rt._sigval.sival_ptr) si_ptr: *void;
+            #overlay (_sifields._sigfault._addr) si_addr: *void;
+            #overlay (_sifields._sigpoll._band) si_band: s64;
+            #overlay (_sifields._sigpoll._fd) si_fd: s32;
+            #overlay (_sifields._sigsys._call_addr) si_call_addr: *void;
+            #overlay (_sifields._sigsys._syscall) si_syscall: s32;
+            #overlay (_sifields._sigsys._arch) si_arch: u32;
+        };
+        _si_pad: [32] s32;
+    };
+}
+
+__signalfn_t :: #type (unknown0: s32) -> void #c_call;
+__sighandler_t :: #type __signalfn_t;
+__restorefn_t :: #type () -> void #c_call;
+__sigrestore_t :: #type __restorefn_t;
+
+__kernel_sigaction :: struct {
+    sa_handler: __sighandler_t #align 8;
+    sa_flags: u64;
+    sa_restorer: __sigrestore_t;
+    sa_mask: sigset_t;
+}
+
+sigaltstack :: struct {
+    ss_sp: *void #align 8;
+    ss_flags: s32;
+    ss_size: u64;
+}
+
+stack_t :: sigaltstack;
+
+sigval :: union {
+    sival_int: s32 #align 8;
+    sival_ptr: *void;
+}
+
+sigval_t :: sigval;
+
+__sifields :: union {
+    _kill: struct {
+        _pid: s32 #align 4;
+        _uid: u32;
+    } #align 8;
+    _timer: struct {
+        _tid: s32 #align 8;
+        _overrun: s32;
+        _sigval: sigval_t;
+        _sys_private: s32;
+    };
+    _rt: struct {
+        _pid: s32 #align 8;
+        _uid: u32;
+        _sigval: sigval_t;
+    };
+    _sigchld: struct {
+        _pid: s32 #align 8;
+        _uid: u32;
+        _status: s32;
+        _utime: s64;
+        _stime: s64;
+    };
+    _sigfault: struct {
+        _addr: *void #align 8;
+        using anonymous_0: union {
+            _trapno: s32 #align 8;
+            _addr_lsb: s16;
+            _addr_bnd: struct {
+                _dummy_bnd: [8] u8 #align 8;
+                _lower: *void;
+                _upper: *void;
+            };
+            _addr_pkey: struct {
+                _dummy_pkey: [8] u8 #align 4;
+                _pkey: u32;
+            };
+            _perf: struct {
+                _data: u64 #align 8;
+                _type: u32;
+                _flags: u32;
+            };
+        };
+    };
+    _sigpoll: struct {
+        _band: s64 #align 8;
+        _fd: s32;
+    };
+    _sigsys: struct {
+        _call_addr: *void #align 8;
+        _syscall: s32;
+        _arch: u32;
+    };
+}
+
+siginfo_t :: siginfo;
+
+sigevent :: struct {
+    sigev_value: sigval_t #align 8;
+    sigev_signo: s32;
+    sigev_notify: s32;
+    _sigev_un: union {
+        _pad: [12] s32 #align 8;
+        _tid: s32;
+        _sigev_thread: struct {
+            _function: (unknown0: sigval_t) -> void #c_call #align 8;
+            _attribute: *void;
+        };
+    };
+    #overlay (_sigev_un._sigev_thread._function) sigev_notify_function: (unknown0: sigval_t) -> void #c_call;
+    #overlay (_sigev_un._sigev_thread._attribute) sigev_notify_attributes: *void;
+    #overlay (_sigev_un._tid) sigev_notify_thread_id: s32;
+}
+
+sigevent_t :: sigevent;
+sig_atomic_t :: s32;
+sig_t :: __sighandler_t;
+sighandler_t :: __sighandler_t;
+sigset64_t :: sigset_t;
+
+sigaction_t :: struct {
+    sa_flags: s32 #align 8;
+    using anonymous_0: union {
+        sa_handler: sighandler_t #align 8;
+        sa_sigaction: (unknown0: s32, unknown1: *siginfo, unknown2: *void) -> void #c_call;
+    };
+    sa_mask: sigset_t;
+    sa_restorer: () -> void #c_call;
+}
+
+sigaction64 :: struct {
+    sa_flags: s32 #align 8;
+    using anonymous_0: union {
+        sa_handler: sighandler_t #align 8;
+        sa_sigaction: (unknown0: s32, unknown1: *siginfo, unknown2: *void) -> void #c_call;
+    };
+    sa_mask: sigset_t;
+    sa_restorer: () -> void #c_call;
+}
+
+ucontext_t :: ucontext;
+__libc_current_sigrtmin :: () -> s32 #c_call #foreign libc;
+__libc_current_sigrtmax :: () -> s32 #c_call #foreign libc;
+sys_siglist: [65] *u8 #elsewhere libc;
+sys_signame: [65] *u8 #elsewhere libc;
+sigaction :: (__signal: s32, __new_action: *sigaction_t, __old_action: *sigaction_t) -> s32 #c_call #foreign libc;
+siginterrupt :: (__signal: s32, __flag: s32) -> s32 #c_call #foreign libc;
+signal :: (__signal: s32, __handler: sighandler_t) -> sighandler_t #c_call #foreign libc;
+sigaddset :: (__set: *sigset_t, __signal: s32) -> s32 #c_call #foreign libc;
+sigdelset :: (__set: *sigset_t, __signal: s32) -> s32 #c_call #foreign libc;
+sigemptyset :: (__set: *sigset_t) -> s32 #c_call #foreign libc;
+sigfillset :: (__set: *sigset_t) -> s32 #c_call #foreign libc;
+sigismember :: (__set: *sigset_t, __signal: s32) -> s32 #c_call #foreign libc;
+sigpending :: (__set: *sigset_t) -> s32 #c_call #foreign libc;
+sigprocmask :: (__how: s32, __new_set: *sigset_t, __old_set: *sigset_t) -> s32 #c_call #foreign libc;
+sigsuspend :: (__mask: *sigset_t) -> s32 #c_call #foreign libc;
+sigwait :: (__set: *sigset_t, __signal: *s32) -> s32 #c_call #foreign libc;
+raise :: (__signal: s32) -> s32 #c_call #foreign libc;
+kill :: (__pid: pid_t, __signal: s32) -> s32 #c_call #foreign libc;
+killpg :: (__pgrp: s32, __signal: s32) -> s32 #c_call #foreign libc;
+tgkill :: (__tgid: s32, __tid: s32, __signal: s32) -> s32 #c_call #foreign libc;
+sigaltstack_ :: (__new_signal_stack: *stack_t, __old_signal_stack: *stack_t) -> s32 #c_call #foreign libc "sigaltstack";
+psiginfo :: (__info: *siginfo_t, __msg: *u8) -> void #c_call #foreign libc;
+psignal :: (__signal: s32, __msg: *u8) -> void #c_call #foreign libc;
+pthread_kill :: (__pthread: pthread_t, __signal: s32) -> s32 #c_call #foreign libc;
+pthread_sigmask :: (__how: s32, __new_set: *sigset_t, __old_set: *sigset_t) -> s32 #c_call #foreign libc;
+// Equivalent to [sigsetjmp] with the second argument 0, so that the signal mask is not saved.
+_setjmp :: (__env: jmp_buf) -> s32 #c_call #foreign libc;
+// Equivalent to [siglongjmp].
+_longjmp :: (__env: jmp_buf, __value: s32) -> void #c_call #foreign libc;
+// Equivalent to [sigsetjmp] with the second argument 1, so that the signal mask is saved.
+setjmp :: (__env: jmp_buf) -> s32 #c_call #foreign libc;
+// Equivalent to [siglongjmp].
+longjmp :: (__env: jmp_buf, __value: s32) -> void #c_call #foreign libc;
+// [sigsetjmp(3)](http://man7.org/linux/man-pages/man3/sigsetjmp.3.html) sets the target of a future
+// [siglongjmp] call, saving or not saving the current signal mask based on the second argument.
+//
+// Returns 0 when first called, and returns the value passed to [siglongjmp] when returning here as
+// a result of a [siglongjmp] call.
+sigsetjmp :: (__env: sigjmp_buf, __save_signal_mask: s32) -> s32 #c_call #foreign libc;
+// [siglongjmp(3)](http://man7.org/linux/man-pages/man3/siglongjmp.3.html) transfers control back to
+// the site of the [sigsetjmp] call that initialized the given jump buffer, returning the given
+// value.
+//
+// Does not return.
+siglongjmp :: (__env: sigjmp_buf, __value: s32) -> void #c_call #foreign libc;
 
 signalfd_siginfo :: struct {
     ssi_signo: u32 #align 8;
@@ -1107,13 +1046,6 @@ signalfd_siginfo :: struct {
 }
 
 elf_greg_t :: u64;
-
-#if CPU == .X64 {
-    elf_gregset_t :: [27] elf_greg_t;
-} else {
-    elf_gregset_t :: [34] elf_greg_t;
-}
-
 elf_fpregset_t :: fpregset_t;
 prgregset_t :: elf_gregset_t;
 prfpregset_t :: elf_fpregset_t;
@@ -1281,114 +1213,6 @@ elf_siginfo :: struct {
     #assert(offset_of(sigcontext, "cr2") == 176);
     #assert(offset_of(sigcontext, "fpstate") == 184);
     #assert(offset_of(sigcontext, "reserved1") == 192);
-    #assert(size_of(siginfo) == 128);
-    #assert(align_of(siginfo) == 8);
-} else {
-    #assert(size_of(sigcontext) == 4384);
-    #assert(align_of(sigcontext) == 16);
-    #assert(offset_of(sigcontext, "fault_address") == 0);
-    #assert(offset_of(sigcontext, "regs") == 8);
-    #assert(offset_of(sigcontext, "sp") == 256);
-    #assert(offset_of(sigcontext, "pc") == 264);
-    #assert(offset_of(sigcontext, "pstate") == 272);
-    #assert(offset_of(sigcontext, "__padding_280") == 280);
-    #assert(offset_of(sigcontext, "__reserved") == 288);
-    #assert(size_of(_aarch64_ctx) == 8);
-    #assert(align_of(_aarch64_ctx) == 4);
-    #assert(offset_of(_aarch64_ctx, "magic") == 0);
-    #assert(offset_of(_aarch64_ctx, "size") == 4);
-    #assert(size_of(fpsimd_context) == 528);
-    #assert(align_of(fpsimd_context) == 16);
-    #assert(offset_of(fpsimd_context, "head") == 0);
-    #assert(offset_of(fpsimd_context, "fpsr") == 8);
-    #assert(offset_of(fpsimd_context, "fpcr") == 12);
-    #assert(offset_of(fpsimd_context, "vregs") == 16);
-    #assert(size_of(esr_context) == 16);
-    #assert(align_of(esr_context) == 8);
-    #assert(offset_of(esr_context, "head") == 0);
-    #assert(offset_of(esr_context, "esr") == 8);
-    #assert(size_of(extra_context) == 32);
-    #assert(align_of(extra_context) == 8);
-    #assert(offset_of(extra_context, "head") == 0);
-    #assert(offset_of(extra_context, "datap") == 8);
-    #assert(offset_of(extra_context, "size") == 16);
-    #assert(offset_of(extra_context, "__reserved") == 20);
-    #assert(size_of(sve_context) == 16);
-    #assert(align_of(sve_context) == 4);
-    #assert(offset_of(sve_context, "head") == 0);
-    #assert(offset_of(sve_context, "vl") == 8);
-    #assert(offset_of(sve_context, "flags") == 10);
-    #assert(offset_of(sve_context, "__reserved") == 12);
-    #assert(size_of(tpidr2_context) == 16);
-    #assert(align_of(tpidr2_context) == 8);
-    #assert(offset_of(tpidr2_context, "head") == 0);
-    #assert(offset_of(tpidr2_context, "tpidr2") == 8);
-    #assert(size_of(za_context) == 16);
-    #assert(align_of(za_context) == 4);
-    #assert(offset_of(za_context, "head") == 0);
-    #assert(offset_of(za_context, "vl") == 8);
-    #assert(offset_of(za_context, "__reserved") == 10);
-    #assert(size_of(zt_context) == 16);
-    #assert(align_of(zt_context) == 4);
-    #assert(offset_of(zt_context, "head") == 0);
-    #assert(offset_of(zt_context, "nregs") == 8);
-    #assert(offset_of(zt_context, "__reserved") == 10);
-    #assert(size_of(sigset_t) == 8);
-    #assert(align_of(sigset_t) == 8);
-    #assert(offset_of(sigset_t, "sig") == 0);
-}
-
-#assert(size_of(__kernel_sigaction) == 32);
-#assert(align_of(__kernel_sigaction) == 8);
-#assert(offset_of(__kernel_sigaction, "sa_handler") == 0);
-#assert(offset_of(__kernel_sigaction, "sa_flags") == 8);
-#assert(offset_of(__kernel_sigaction, "sa_restorer") == 16);
-#assert(offset_of(__kernel_sigaction, "sa_mask") == 24);
-#assert(size_of(sigaltstack) == 24);
-#assert(align_of(sigaltstack) == 8);
-#assert(offset_of(sigaltstack, "ss_sp") == 0);
-#assert(offset_of(sigaltstack, "ss_flags") == 8);
-#assert(offset_of(sigaltstack, "ss_size") == 16);
-#assert(size_of(sigval) == 8);
-#assert(align_of(sigval) == 8);
-#assert(offset_of(sigval, "sival_int") == 0);
-#assert(offset_of(sigval, "sival_ptr") == 0);
-#assert(size_of(__sifields) == 32);
-#assert(align_of(__sifields) == 8);
-#assert(offset_of(__sifields, "_kill") == 0);
-#assert(offset_of(__sifields, "_timer") == 0);
-#assert(offset_of(__sifields, "_rt") == 0);
-#assert(offset_of(__sifields, "_sigchld") == 0);
-#assert(offset_of(__sifields, "_sigfault") == 0);
-#assert(offset_of(__sifields, "_sigpoll") == 0);
-#assert(offset_of(__sifields, "_sigsys") == 0);
-
-#if !(CPU == .X64) {
-    #assert(size_of(siginfo) == 128);
-    #assert(align_of(siginfo) == 8);
-}
-
-#assert(size_of(sigevent) == 64);
-#assert(align_of(sigevent) == 8);
-#assert(offset_of(sigevent, "sigev_value") == 0);
-#assert(offset_of(sigevent, "sigev_signo") == 8);
-#assert(offset_of(sigevent, "sigev_notify") == 12);
-#assert(offset_of(sigevent, "_sigev_un") == 16);
-#assert(offset_of(sigevent, "sigev_notify_function") == 16);
-#assert(offset_of(sigevent, "sigev_notify_attributes") == 24);
-#assert(offset_of(sigevent, "sigev_notify_thread_id") == 16);
-#assert(size_of(sigaction_t) == 32);
-#assert(align_of(sigaction_t) == 8);
-#assert(offset_of(sigaction_t, "sa_flags") == 0);
-#assert(offset_of(sigaction_t, "sa_mask") == 16);
-#assert(offset_of(sigaction_t, "sa_restorer") == 24);
-#assert(size_of(sigaction64) == 32);
-#assert(align_of(sigaction64) == 8);
-#assert(offset_of(sigaction64, "sa_flags") == 0);
-#assert(offset_of(sigaction64, "sa_mask") == 16);
-#assert(offset_of(sigaction64, "sa_restorer") == 24);
-
-#if CPU == .X64 {
     #assert(size_of(user_fpregs_struct) == 512);
     #assert(align_of(user_fpregs_struct) == 8);
     #assert(offset_of(user_fpregs_struct, "cwd") == 0);
@@ -1403,13 +1227,6 @@ elf_siginfo :: struct {
     #assert(offset_of(user_fpregs_struct, "xmm_space") == 160);
     #assert(offset_of(user_fpregs_struct, "padding") == 416);
     #assert(size_of(user_regs_struct) == 216);
-} else {
-    #assert(size_of(user_regs_struct) == 272);
-}
-
-#assert(align_of(user_regs_struct) == 8);
-
-#if CPU == .X64 {
     #assert(offset_of(user_regs_struct, "r15") == 0);
     #assert(offset_of(user_regs_struct, "r14") == 8);
     #assert(offset_of(user_regs_struct, "r13") == 16);
@@ -1486,25 +1303,6 @@ elf_siginfo :: struct {
     #assert(offset_of(mcontext_t, "__reserved1") == 192);
     #assert(size_of(ucontext) == 816);
     #assert(align_of(ucontext) == 8);
-} else {
-    #assert(offset_of(user_regs_struct, "regs") == 0);
-    #assert(offset_of(user_regs_struct, "sp") == 248);
-    #assert(offset_of(user_regs_struct, "pc") == 256);
-    #assert(offset_of(user_regs_struct, "pstate") == 264);
-    #assert(size_of(user_fpsimd_struct) == 528);
-    #assert(align_of(user_fpsimd_struct) == 16);
-    #assert(offset_of(user_fpsimd_struct, "vregs") == 0);
-    #assert(offset_of(user_fpsimd_struct, "fpsr") == 512);
-    #assert(offset_of(user_fpsimd_struct, "fpcr") == 516);
-    #assert(size_of(ucontext) == 4560);
-    #assert(align_of(ucontext) == 16);
-}
-
-#assert(offset_of(ucontext, "uc_flags") == 0);
-#assert(offset_of(ucontext, "uc_link") == 8);
-#assert(offset_of(ucontext, "uc_stack") == 16);
-
-#if CPU == .X64 {
     #assert(offset_of(ucontext, "uc_mcontext") == 40);
     #assert(offset_of(ucontext, "__fpregs_mem") == 304);
     #assert(size_of(pt_regs) == 168);
@@ -1531,6 +1329,70 @@ elf_siginfo :: struct {
     #assert(offset_of(pt_regs, "rsp") == 152);
     #assert(offset_of(pt_regs, "ss") == 160);
 } else {
+    #assert(size_of(sigcontext) == 4384);
+    #assert(align_of(sigcontext) == 16);
+    #assert(offset_of(sigcontext, "fault_address") == 0);
+    #assert(offset_of(sigcontext, "regs") == 8);
+    #assert(offset_of(sigcontext, "sp") == 256);
+    #assert(offset_of(sigcontext, "pc") == 264);
+    #assert(offset_of(sigcontext, "pstate") == 272);
+    #assert(offset_of(sigcontext, "__padding_280") == 280);
+    #assert(offset_of(sigcontext, "__reserved") == 288);
+    #assert(size_of(_aarch64_ctx) == 8);
+    #assert(align_of(_aarch64_ctx) == 4);
+    #assert(offset_of(_aarch64_ctx, "magic") == 0);
+    #assert(offset_of(_aarch64_ctx, "size") == 4);
+    #assert(size_of(fpsimd_context) == 528);
+    #assert(align_of(fpsimd_context) == 16);
+    #assert(offset_of(fpsimd_context, "head") == 0);
+    #assert(offset_of(fpsimd_context, "fpsr") == 8);
+    #assert(offset_of(fpsimd_context, "fpcr") == 12);
+    #assert(offset_of(fpsimd_context, "vregs") == 16);
+    #assert(size_of(esr_context) == 16);
+    #assert(align_of(esr_context) == 8);
+    #assert(offset_of(esr_context, "head") == 0);
+    #assert(offset_of(esr_context, "esr") == 8);
+    #assert(size_of(extra_context) == 32);
+    #assert(align_of(extra_context) == 8);
+    #assert(offset_of(extra_context, "head") == 0);
+    #assert(offset_of(extra_context, "datap") == 8);
+    #assert(offset_of(extra_context, "size") == 16);
+    #assert(offset_of(extra_context, "__reserved") == 20);
+    #assert(size_of(sve_context) == 16);
+    #assert(align_of(sve_context) == 4);
+    #assert(offset_of(sve_context, "head") == 0);
+    #assert(offset_of(sve_context, "vl") == 8);
+    #assert(offset_of(sve_context, "flags") == 10);
+    #assert(offset_of(sve_context, "__reserved") == 12);
+    #assert(size_of(tpidr2_context) == 16);
+    #assert(align_of(tpidr2_context) == 8);
+    #assert(offset_of(tpidr2_context, "head") == 0);
+    #assert(offset_of(tpidr2_context, "tpidr2") == 8);
+    #assert(size_of(za_context) == 16);
+    #assert(align_of(za_context) == 4);
+    #assert(offset_of(za_context, "head") == 0);
+    #assert(offset_of(za_context, "vl") == 8);
+    #assert(offset_of(za_context, "__reserved") == 10);
+    #assert(size_of(zt_context) == 16);
+    #assert(align_of(zt_context) == 4);
+    #assert(offset_of(zt_context, "head") == 0);
+    #assert(offset_of(zt_context, "nregs") == 8);
+    #assert(offset_of(zt_context, "__reserved") == 10);
+    #assert(size_of(sigset_t) == 8);
+    #assert(align_of(sigset_t) == 8);
+    #assert(offset_of(sigset_t, "sig") == 0);
+    #assert(size_of(user_regs_struct) == 272);
+    #assert(offset_of(user_regs_struct, "regs") == 0);
+    #assert(offset_of(user_regs_struct, "sp") == 248);
+    #assert(offset_of(user_regs_struct, "pc") == 256);
+    #assert(offset_of(user_regs_struct, "pstate") == 264);
+    #assert(size_of(user_fpsimd_struct) == 528);
+    #assert(align_of(user_fpsimd_struct) == 16);
+    #assert(offset_of(user_fpsimd_struct, "vregs") == 0);
+    #assert(offset_of(user_fpsimd_struct, "fpsr") == 512);
+    #assert(offset_of(user_fpsimd_struct, "fpcr") == 516);
+    #assert(size_of(ucontext) == 4560);
+    #assert(align_of(ucontext) == 16);
     #assert(offset_of(ucontext, "__padding") == 48);
     #assert(offset_of(ucontext, "uc_mcontext") == 176);
     #assert(size_of(user_pt_regs) == 272);
@@ -1581,6 +1443,55 @@ elf_siginfo :: struct {
     #assert(offset_of(user_za_header, "__reserved") == 14);
 }
 
+#assert(size_of(siginfo) == 128);
+#assert(align_of(siginfo) == 8);
+#assert(size_of(__kernel_sigaction) == 32);
+#assert(align_of(__kernel_sigaction) == 8);
+#assert(offset_of(__kernel_sigaction, "sa_handler") == 0);
+#assert(offset_of(__kernel_sigaction, "sa_flags") == 8);
+#assert(offset_of(__kernel_sigaction, "sa_restorer") == 16);
+#assert(offset_of(__kernel_sigaction, "sa_mask") == 24);
+#assert(size_of(sigaltstack) == 24);
+#assert(align_of(sigaltstack) == 8);
+#assert(offset_of(sigaltstack, "ss_sp") == 0);
+#assert(offset_of(sigaltstack, "ss_flags") == 8);
+#assert(offset_of(sigaltstack, "ss_size") == 16);
+#assert(size_of(sigval) == 8);
+#assert(align_of(sigval) == 8);
+#assert(offset_of(sigval, "sival_int") == 0);
+#assert(offset_of(sigval, "sival_ptr") == 0);
+#assert(size_of(__sifields) == 32);
+#assert(align_of(__sifields) == 8);
+#assert(offset_of(__sifields, "_kill") == 0);
+#assert(offset_of(__sifields, "_timer") == 0);
+#assert(offset_of(__sifields, "_rt") == 0);
+#assert(offset_of(__sifields, "_sigchld") == 0);
+#assert(offset_of(__sifields, "_sigfault") == 0);
+#assert(offset_of(__sifields, "_sigpoll") == 0);
+#assert(offset_of(__sifields, "_sigsys") == 0);
+#assert(size_of(sigevent) == 64);
+#assert(align_of(sigevent) == 8);
+#assert(offset_of(sigevent, "sigev_value") == 0);
+#assert(offset_of(sigevent, "sigev_signo") == 8);
+#assert(offset_of(sigevent, "sigev_notify") == 12);
+#assert(offset_of(sigevent, "_sigev_un") == 16);
+#assert(offset_of(sigevent, "sigev_notify_function") == 16);
+#assert(offset_of(sigevent, "sigev_notify_attributes") == 24);
+#assert(offset_of(sigevent, "sigev_notify_thread_id") == 16);
+#assert(size_of(sigaction_t) == 32);
+#assert(align_of(sigaction_t) == 8);
+#assert(offset_of(sigaction_t, "sa_flags") == 0);
+#assert(offset_of(sigaction_t, "sa_mask") == 16);
+#assert(offset_of(sigaction_t, "sa_restorer") == 24);
+#assert(size_of(sigaction64) == 32);
+#assert(align_of(sigaction64) == 8);
+#assert(offset_of(sigaction64, "sa_flags") == 0);
+#assert(offset_of(sigaction64, "sa_mask") == 16);
+#assert(offset_of(sigaction64, "sa_restorer") == 24);
+#assert(align_of(user_regs_struct) == 8);
+#assert(offset_of(ucontext, "uc_flags") == 0);
+#assert(offset_of(ucontext, "uc_link") == 8);
+#assert(offset_of(ucontext, "uc_stack") == 16);
 #assert(size_of(signalfd_siginfo) == 128);
 #assert(align_of(signalfd_siginfo) == 8);
 #assert(offset_of(signalfd_siginfo, "ssi_signo") == 0);

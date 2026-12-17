@@ -62,7 +62,11 @@ impl Compiler {
     fn lower_body_uncached(&mut self, id: ProcId) -> Result<()> {
         let error_mark = self.ed.error_count();
         let executions = self.ct.executions;
-        let made = (self.pr.procs.len(), self.ns.scopes.len());
+        let made = (
+            self.pr.procs.len(),
+            self.ns.scopes.len(),
+            self.ty.types.type_count(),
+        );
 
         self.diag.dependencies.begin_body(id);
         self.meta.export.expression_types.remove(&id);
@@ -141,19 +145,56 @@ impl Compiler {
     /// a lambda) with scopes only the attempt could reach: the next attempt writes its own. They
     /// become records nothing refers to, so a body tried again does not leave copies behind and
     /// nothing lowers them. `made` is how many procedures and scopes there were when it began.
-    fn discard_attempt_procs(&mut self, made: (usize, usize)) {
+    fn discard_attempt_procs(&mut self, made: (usize, usize, usize)) {
         // The editor keeps what a failed body made, to answer from.
         if self.ed.is_live() {
             return;
         }
 
-        let (procs, scopes) = made;
+        let (procs, scopes, types) = made;
 
         for index in scopes..self.ns.scopes.len() {
-            self.ns.scopes[index].abandoned = true;
+            self.ns
+                .abandoned_scopes
+                .insert(crate::sema::scope::ScopeId(index as u32));
         }
 
         let mut dropped = HashSet::default();
+
+        // An instance of a generic procedure made for a type the attempt declared (a struct written in
+        // the body) can be asked for by nothing else: the next attempt declares its own type.
+        for index in procs..self.pr.procs.len() {
+            let id = ProcId(index as u32);
+            let info = &self.pr.procs[index];
+
+            if info.placeholder
+                || info.export.is_some()
+                || matches!(info.body_state, BodyState::Lowering)
+            {
+                continue;
+            }
+
+            let (Some(generic), Some(_)) = (info.generic, info.bindings) else {
+                continue;
+            };
+            let made_for_attempt = |key: &[crate::sema::InstanceKeyValue]| {
+                key.iter().any(|k| {
+                    k.ty.0 as usize >= types
+                        || matches!(k.value, Value::Type(t) if t.0 as usize >= types)
+                })
+            };
+            let instances = &mut self.pr.procs[generic.0 as usize].instances;
+            let Some(key) = instances
+                .iter()
+                .find(|(key, proc)| **proc == id && made_for_attempt(key))
+                .map(|(key, _)| key.clone())
+            else {
+                continue;
+            };
+
+            instances.remove(&key);
+            dropped.insert(id);
+        }
 
         for (index, info) in self.pr.procs.iter().enumerate().skip(procs) {
             if info.placeholder

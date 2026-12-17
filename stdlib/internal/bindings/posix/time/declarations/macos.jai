@@ -219,9 +219,7 @@ tzhead :: struct {
 }
 
 #scope_file
-#if !(CPU == .X64) {
-    #import "Basic";
-}
+#import "Basic";
 
 #assert(size_of(tm) == 56);
 #assert(align_of(tm) == 8);

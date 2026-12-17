@@ -135,6 +135,8 @@ mod import_path_agreement;
 mod import_paths;
 #[path = "inactive_arm_hover.rs"]
 mod inactive_arm_hover;
+#[path = "index_warning_files.rs"]
+mod index_warning_files;
 #[path = "indexing_choice.rs"]
 mod indexing_choice;
 #[path = "indexing_progress.rs"]

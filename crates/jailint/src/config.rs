@@ -569,7 +569,10 @@ mod tests {
         assert_eq!(config.level(rule("float_equality")), Level::Warn);
         assert_eq!(config.level(rule("lossy_xx")), Level::Allow);
         assert_eq!(config.level(rule("double_free")), Level::Warn);
-        assert_eq!(config.level(rule("unused_import")), Level::Warn);
+        // `unused_import` belongs to jaic, so it is read from the registry, not from `RULES`.
+        let unused_import = jaic::lints::lint("unused_import").unwrap();
+
+        assert_eq!(config.levels.level(unused_import, None), Level::Warn);
         let defaults = parse("").unwrap();
 
         assert_eq!(defaults.level(rule("double_free")), Level::Deny);

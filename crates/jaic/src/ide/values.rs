@@ -275,12 +275,16 @@ impl IdeFacts {
 
 impl Compiler {
     /// Note what the integer or bool expression `expr`, which checked to `op`, can be.
-    pub(crate) fn ide_note_ainfo(&mut self, expr: &ast::Expr, op: &Operand) {
+    ///
+    /// A value `target_made` (read from the compile target, or from a constant made of one) can
+    /// be anything its type allows: another target gives another value, so no branch on it is
+    /// ruled out.
+    pub(crate) fn ide_note_ainfo(&mut self, expr: &ast::Expr, op: &Operand, target_made: bool) {
         if self.ed.sketching() || !self.ide_wants_pub(expr.span.file) {
             return;
         }
 
-        let info = self.compute_ainfo(expr, op);
+        let info = self.compute_ainfo(expr, op, target_made);
 
         self.ide_note_macro_writes(expr);
 
@@ -301,7 +305,7 @@ impl Compiler {
         }
     }
 
-    fn compute_ainfo(&self, expr: &ast::Expr, op: &Operand) -> Option<AInfo> {
+    fn compute_ainfo(&self, expr: &ast::Expr, op: &Operand, target_made: bool) -> Option<AInfo> {
         let ide = self.ed.facts()?;
 
         if let Operand::Const {
@@ -321,7 +325,11 @@ impl Compiler {
                 .unwrap_or((Interval::of_type(64, true)?, false));
 
             return Some(AInfo {
-                iv: Interval::point(v),
+                iv: if target_made {
+                    range
+                } else {
+                    Interval::point(v)
+                },
                 range,
                 unsigned: unsigned && !*untyped,
                 local: None,

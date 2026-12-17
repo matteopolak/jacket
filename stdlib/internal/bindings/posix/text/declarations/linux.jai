@@ -379,36 +379,1054 @@ SNAN :: 0h7FF4000000000000;
 
 #if ARCHITECTURE == .ARM {
     SNANL :: 0h7FF4000000000000;
+    wcstold :: (__nptr: *u32, __endptr: **u32) -> float64 #c_call #foreign libc;
+    wcstold_l :: (__nptr: *u32, __endptr: **u32, __loc: locale_t) -> float64 #c_call #foreign libc;
+    nexttoward :: (__x: float64, __y: float64) -> float64 #c_call #foreign libc;
+    __nexttoward :: (__x: float64, __y: float64) -> float64 #c_call #foreign libc;
+    nexttowardf :: (__x: float32, __y: float64) -> float32 #c_call #foreign libc;
+    __nexttowardf :: (__x: float32, __y: float64) -> float32 #c_call #foreign libc;
+    __fpclassifyl :: (__value: float64) -> s32 #c_call #foreign libc;
+    __signbitl :: (__value: float64) -> s32 #c_call #foreign libc;
+    __isinfl :: (__value: float64) -> s32 #c_call #foreign libc;
+    __finitel :: (__value: float64) -> s32 #c_call #foreign libc;
+    __isnanl :: (__value: float64) -> s32 #c_call #foreign libc;
+    __iseqsigl :: (__x: float64, __y: float64) -> s32 #c_call #foreign libc;
+    __issignalingl :: (__value: float64) -> s32 #c_call #foreign libc;
+    acosl :: (__x: float64) -> float64 #c_call #foreign libc;
+    __acosl :: (__x: float64) -> float64 #c_call #foreign libc;
+    asinl :: (__x: float64) -> float64 #c_call #foreign libc;
+    __asinl :: (__x: float64) -> float64 #c_call #foreign libc;
+    atanl :: (__x: float64) -> float64 #c_call #foreign libc;
+    __atanl :: (__x: float64) -> float64 #c_call #foreign libc;
+    atan2l :: (__y: float64, __x: float64) -> float64 #c_call #foreign libc;
+    __atan2l :: (__y: float64, __x: float64) -> float64 #c_call #foreign libc;
+    cosl :: (__x: float64) -> float64 #c_call #foreign libc;
+    __cosl :: (__x: float64) -> float64 #c_call #foreign libc;
+    sinl :: (__x: float64) -> float64 #c_call #foreign libc;
+    __sinl :: (__x: float64) -> float64 #c_call #foreign libc;
+    tanl :: (__x: float64) -> float64 #c_call #foreign libc;
+    __tanl :: (__x: float64) -> float64 #c_call #foreign libc;
+    coshl :: (__x: float64) -> float64 #c_call #foreign libc;
+    __coshl :: (__x: float64) -> float64 #c_call #foreign libc;
+    sinhl :: (__x: float64) -> float64 #c_call #foreign libc;
+    __sinhl :: (__x: float64) -> float64 #c_call #foreign libc;
+    tanhl :: (__x: float64) -> float64 #c_call #foreign libc;
+    __tanhl :: (__x: float64) -> float64 #c_call #foreign libc;
+    sincosl :: (__x: float64, __sinx: *float64, __cosx: *float64) -> void #c_call #foreign libc;
+    __sincosl :: (__x: float64, __sinx: *float64, __cosx: *float64) -> void #c_call #foreign libc;
+    acoshl :: (__x: float64) -> float64 #c_call #foreign libc;
+    __acoshl :: (__x: float64) -> float64 #c_call #foreign libc;
+    asinhl :: (__x: float64) -> float64 #c_call #foreign libc;
+    __asinhl :: (__x: float64) -> float64 #c_call #foreign libc;
+    atanhl :: (__x: float64) -> float64 #c_call #foreign libc;
+    __atanhl :: (__x: float64) -> float64 #c_call #foreign libc;
+    expl :: (__x: float64) -> float64 #c_call #foreign libc;
+    __expl :: (__x: float64) -> float64 #c_call #foreign libc;
+    frexpl :: (__x: float64, __exponent: *s32) -> float64 #c_call #foreign libc;
+    __frexpl :: (__x: float64, __exponent: *s32) -> float64 #c_call #foreign libc;
+    ldexpl :: (__x: float64, __exponent: s32) -> float64 #c_call #foreign libc;
+    __ldexpl :: (__x: float64, __exponent: s32) -> float64 #c_call #foreign libc;
+    logl :: (__x: float64) -> float64 #c_call #foreign libc;
+    __logl :: (__x: float64) -> float64 #c_call #foreign libc;
+    log10l :: (__x: float64) -> float64 #c_call #foreign libc;
+    __log10l :: (__x: float64) -> float64 #c_call #foreign libc;
+    modfl :: (__x: float64, __iptr: *float64) -> float64 #c_call #foreign libc;
+    __modfl :: (__x: float64, __iptr: *float64) -> float64 #c_call #foreign libc;
+    exp10l :: (__x: float64) -> float64 #c_call #foreign libc;
+    __exp10l :: (__x: float64) -> float64 #c_call #foreign libc;
+    expm1l :: (__x: float64) -> float64 #c_call #foreign libc;
+    __expm1l :: (__x: float64) -> float64 #c_call #foreign libc;
+    log1pl :: (__x: float64) -> float64 #c_call #foreign libc;
+    __log1pl :: (__x: float64) -> float64 #c_call #foreign libc;
+    logbl :: (__x: float64) -> float64 #c_call #foreign libc;
+    __logbl :: (__x: float64) -> float64 #c_call #foreign libc;
+    exp2l :: (__x: float64) -> float64 #c_call #foreign libc;
+    __exp2l :: (__x: float64) -> float64 #c_call #foreign libc;
+    log2l :: (__x: float64) -> float64 #c_call #foreign libc;
+    __log2l :: (__x: float64) -> float64 #c_call #foreign libc;
+    powl :: (__x: float64, __y: float64) -> float64 #c_call #foreign libc;
+    __powl :: (__x: float64, __y: float64) -> float64 #c_call #foreign libc;
+    sqrtl :: (__x: float64) -> float64 #c_call #foreign libc;
+    __sqrtl :: (__x: float64) -> float64 #c_call #foreign libc;
+    hypotl :: (__x: float64, __y: float64) -> float64 #c_call #foreign libc;
+    __hypotl :: (__x: float64, __y: float64) -> float64 #c_call #foreign libc;
+    cbrtl :: (__x: float64) -> float64 #c_call #foreign libc;
+    __cbrtl :: (__x: float64) -> float64 #c_call #foreign libc;
+    ceill :: (__x: float64) -> float64 #c_call #foreign libc;
+    __ceill :: (__x: float64) -> float64 #c_call #foreign libc;
+    fabsl :: (__x: float64) -> float64 #c_call #foreign libc;
+    __fabsl :: (__x: float64) -> float64 #c_call #foreign libc;
+    floorl :: (__x: float64) -> float64 #c_call #foreign libc;
+    __floorl :: (__x: float64) -> float64 #c_call #foreign libc;
+    fmodl :: (__x: float64, __y: float64) -> float64 #c_call #foreign libc;
+    __fmodl :: (__x: float64, __y: float64) -> float64 #c_call #foreign libc;
+    isinfl :: (__value: float64) -> s32 #c_call #foreign libc;
+    finitel :: (__value: float64) -> s32 #c_call #foreign libc;
+    dreml :: (__x: float64, __y: float64) -> float64 #c_call #foreign libc;
+    __dreml :: (__x: float64, __y: float64) -> float64 #c_call #foreign libc;
+    significandl :: (__x: float64) -> float64 #c_call #foreign libc;
+    __significandl :: (__x: float64) -> float64 #c_call #foreign libc;
+    copysignl :: (__x: float64, __y: float64) -> float64 #c_call #foreign libc;
+    __copysignl :: (__x: float64, __y: float64) -> float64 #c_call #foreign libc;
+    nanl :: (__tagb: *u8) -> float64 #c_call #foreign libc;
+    __nanl :: (__tagb: *u8) -> float64 #c_call #foreign libc;
+    isnanl :: (__value: float64) -> s32 #c_call #foreign libc;
+    j0l :: (unknown0: float64) -> float64 #c_call #foreign libc;
+    __j0l :: (unknown0: float64) -> float64 #c_call #foreign libc;
+    j1l :: (unknown0: float64) -> float64 #c_call #foreign libc;
+    __j1l :: (unknown0: float64) -> float64 #c_call #foreign libc;
+    jnl :: (unknown0: s32, unknown1: float64) -> float64 #c_call #foreign libc;
+    __jnl :: (unknown0: s32, unknown1: float64) -> float64 #c_call #foreign libc;
+    y0l :: (unknown0: float64) -> float64 #c_call #foreign libc;
+    __y0l :: (unknown0: float64) -> float64 #c_call #foreign libc;
+    y1l :: (unknown0: float64) -> float64 #c_call #foreign libc;
+    __y1l :: (unknown0: float64) -> float64 #c_call #foreign libc;
+    ynl :: (unknown0: s32, unknown1: float64) -> float64 #c_call #foreign libc;
+    __ynl :: (unknown0: s32, unknown1: float64) -> float64 #c_call #foreign libc;
+    erfl :: (unknown0: float64) -> float64 #c_call #foreign libc;
+    __erfl :: (unknown0: float64) -> float64 #c_call #foreign libc;
+    erfcl :: (unknown0: float64) -> float64 #c_call #foreign libc;
+    __erfcl :: (unknown0: float64) -> float64 #c_call #foreign libc;
+    lgammal :: (unknown0: float64) -> float64 #c_call #foreign libc;
+    __lgammal :: (unknown0: float64) -> float64 #c_call #foreign libc;
+    tgammal :: (unknown0: float64) -> float64 #c_call #foreign libc;
+    __tgammal :: (unknown0: float64) -> float64 #c_call #foreign libc;
+    gammal :: (unknown0: float64) -> float64 #c_call #foreign libc;
+    __gammal :: (unknown0: float64) -> float64 #c_call #foreign libc;
+    lgammal_r :: (unknown0: float64, __signgamp: *s32) -> float64 #c_call #foreign libc;
+    __lgammal_r :: (unknown0: float64, __signgamp: *s32) -> float64 #c_call #foreign libc;
+    rintl :: (__x: float64) -> float64 #c_call #foreign libc;
+    __rintl :: (__x: float64) -> float64 #c_call #foreign libc;
+    nextafterl :: (__x: float64, __y: float64) -> float64 #c_call #foreign libc;
+    __nextafterl :: (__x: float64, __y: float64) -> float64 #c_call #foreign libc;
+    nexttowardl :: (__x: float64, __y: float64) -> float64 #c_call #foreign libc;
+    __nexttowardl :: (__x: float64, __y: float64) -> float64 #c_call #foreign libc;
+    nextdownl :: (__x: float64) -> float64 #c_call #foreign libc;
+    __nextdownl :: (__x: float64) -> float64 #c_call #foreign libc;
+    nextupl :: (__x: float64) -> float64 #c_call #foreign libc;
+    __nextupl :: (__x: float64) -> float64 #c_call #foreign libc;
+    remainderl :: (__x: float64, __y: float64) -> float64 #c_call #foreign libc;
+    __remainderl :: (__x: float64, __y: float64) -> float64 #c_call #foreign libc;
+    scalbnl :: (__x: float64, __n: s32) -> float64 #c_call #foreign libc;
+    __scalbnl :: (__x: float64, __n: s32) -> float64 #c_call #foreign libc;
+    ilogbl :: (__x: float64) -> s32 #c_call #foreign libc;
+    __ilogbl :: (__x: float64) -> s32 #c_call #foreign libc;
+    llogbl :: (__x: float64) -> s32 #c_call #foreign libc;
+    __llogbl :: (__x: float64) -> s32 #c_call #foreign libc;
+    scalblnl :: (__x: float64, __n: s32) -> float64 #c_call #foreign libc;
+    __scalblnl :: (__x: float64, __n: s32) -> float64 #c_call #foreign libc;
+    nearbyintl :: (__x: float64) -> float64 #c_call #foreign libc;
+    __nearbyintl :: (__x: float64) -> float64 #c_call #foreign libc;
+    roundl :: (__x: float64) -> float64 #c_call #foreign libc;
+    __roundl :: (__x: float64) -> float64 #c_call #foreign libc;
+    truncl :: (__x: float64) -> float64 #c_call #foreign libc;
+    __truncl :: (__x: float64) -> float64 #c_call #foreign libc;
+    remquol :: (__x: float64, __y: float64, __quo: *s32) -> float64 #c_call #foreign libc;
+    __remquol :: (__x: float64, __y: float64, __quo: *s32) -> float64 #c_call #foreign libc;
+    lrintl :: (__x: float64) -> s32 #c_call #foreign libc;
+    __lrintl :: (__x: float64) -> s32 #c_call #foreign libc;
+    llrintl :: (__x: float64) -> s64 #c_call #foreign libc;
+    __llrintl :: (__x: float64) -> s64 #c_call #foreign libc;
+    lroundl :: (__x: float64) -> s32 #c_call #foreign libc;
+    __lroundl :: (__x: float64) -> s32 #c_call #foreign libc;
+    llroundl :: (__x: float64) -> s64 #c_call #foreign libc;
+    __llroundl :: (__x: float64) -> s64 #c_call #foreign libc;
+    fdiml :: (__x: float64, __y: float64) -> float64 #c_call #foreign libc;
+    __fdiml :: (__x: float64, __y: float64) -> float64 #c_call #foreign libc;
+    fmaxl :: (__x: float64, __y: float64) -> float64 #c_call #foreign libc;
+    __fmaxl :: (__x: float64, __y: float64) -> float64 #c_call #foreign libc;
+    fminl :: (__x: float64, __y: float64) -> float64 #c_call #foreign libc;
+    __fminl :: (__x: float64, __y: float64) -> float64 #c_call #foreign libc;
+    fmal :: (__x: float64, __y: float64, __z: float64) -> float64 #c_call #foreign libc;
+    __fmal :: (__x: float64, __y: float64, __z: float64) -> float64 #c_call #foreign libc;
+    roundevenl :: (__x: float64) -> float64 #c_call #foreign libc;
+    __roundevenl :: (__x: float64) -> float64 #c_call #foreign libc;
+    fromfpl :: (__x: float64, __round: s32, __width: u32) -> s64 #c_call #foreign libc;
+    __fromfpl :: (__x: float64, __round: s32, __width: u32) -> s64 #c_call #foreign libc;
+    ufromfpl :: (__x: float64, __round: s32, __width: u32) -> u64 #c_call #foreign libc;
+    __ufromfpl :: (__x: float64, __round: s32, __width: u32) -> u64 #c_call #foreign libc;
+    fromfpxl :: (__x: float64, __round: s32, __width: u32) -> s64 #c_call #foreign libc;
+    __fromfpxl :: (__x: float64, __round: s32, __width: u32) -> s64 #c_call #foreign libc;
+    ufromfpxl :: (__x: float64, __round: s32, __width: u32) -> u64 #c_call #foreign libc;
+    __ufromfpxl :: (__x: float64, __round: s32, __width: u32) -> u64 #c_call #foreign libc;
+    canonicalizel :: (__cx: *float64, __x: *float64) -> s32 #c_call #foreign libc;
+    fmaxmagl :: (__x: float64, __y: float64) -> float64 #c_call #foreign libc;
+    __fmaxmagl :: (__x: float64, __y: float64) -> float64 #c_call #foreign libc;
+    fminmagl :: (__x: float64, __y: float64) -> float64 #c_call #foreign libc;
+    __fminmagl :: (__x: float64, __y: float64) -> float64 #c_call #foreign libc;
+    fmaximuml :: (__x: float64, __y: float64) -> float64 #c_call #foreign libc;
+    __fmaximuml :: (__x: float64, __y: float64) -> float64 #c_call #foreign libc;
+    fminimuml :: (__x: float64, __y: float64) -> float64 #c_call #foreign libc;
+    __fminimuml :: (__x: float64, __y: float64) -> float64 #c_call #foreign libc;
+    fmaximum_numl :: (__x: float64, __y: float64) -> float64 #c_call #foreign libc;
+    __fmaximum_numl :: (__x: float64, __y: float64) -> float64 #c_call #foreign libc;
+    fminimum_numl :: (__x: float64, __y: float64) -> float64 #c_call #foreign libc;
+    __fminimum_numl :: (__x: float64, __y: float64) -> float64 #c_call #foreign libc;
+    fmaximum_magl :: (__x: float64, __y: float64) -> float64 #c_call #foreign libc;
+    __fmaximum_magl :: (__x: float64, __y: float64) -> float64 #c_call #foreign libc;
+    fminimum_magl :: (__x: float64, __y: float64) -> float64 #c_call #foreign libc;
+    __fminimum_magl :: (__x: float64, __y: float64) -> float64 #c_call #foreign libc;
+    fmaximum_mag_numl :: (__x: float64, __y: float64) -> float64 #c_call #foreign libc;
+    __fmaximum_mag_numl :: (__x: float64, __y: float64) -> float64 #c_call #foreign libc;
+    fminimum_mag_numl :: (__x: float64, __y: float64) -> float64 #c_call #foreign libc;
+    __fminimum_mag_numl :: (__x: float64, __y: float64) -> float64 #c_call #foreign libc;
+    totalorderl :: (__x: *float64, __y: *float64) -> s32 #c_call #foreign libc;
+    totalordermagl :: (__x: *float64, __y: *float64) -> s32 #c_call #foreign libc;
+    getpayloadl :: (__x: *float64) -> float64 #c_call #foreign libc;
+    __getpayloadl :: (__x: *float64) -> float64 #c_call #foreign libc;
+    setpayloadl :: (__x: *float64, __payload: float64) -> s32 #c_call #foreign libc;
+    setpayloadsigl :: (__x: *float64, __payload: float64) -> s32 #c_call #foreign libc;
+    scalbl :: (__x: float64, __n: float64) -> float64 #c_call #foreign libc;
+    __scalbl :: (__x: float64, __n: float64) -> float64 #c_call #foreign libc;
+    faddl :: (__x: float64, __y: float64) -> float32 #c_call #foreign libc;
+    fdivl :: (__x: float64, __y: float64) -> float32 #c_call #foreign libc;
+    ffmal :: (__x: float64, __y: float64, __z: float64) -> float32 #c_call #foreign libc;
+    fmull :: (__x: float64, __y: float64) -> float32 #c_call #foreign libc;
+    fsqrtl :: (__x: float64) -> float32 #c_call #foreign libc;
+    fsubl :: (__x: float64, __y: float64) -> float32 #c_call #foreign libc;
+    daddl :: (__x: float64, __y: float64) -> float64 #c_call #foreign libc;
+    ddivl :: (__x: float64, __y: float64) -> float64 #c_call #foreign libc;
+    dfmal :: (__x: float64, __y: float64, __z: float64) -> float64 #c_call #foreign libc;
+    dmull :: (__x: float64, __y: float64) -> float64 #c_call #foreign libc;
+    dsqrtl :: (__x: float64) -> float64 #c_call #foreign libc;
+    dsubl :: (__x: float64, __y: float64) -> float64 #c_call #foreign libc;
 }
 
 SNANF32 :: 0h7FE00000;
 SNANF64 :: 0h7FF4000000000000;
 SNANF32X :: 0h7FF4000000000000;
 
-#if CPU == .X64 {
+#if CPU == .X64 || ARCHITECTURE == .X86 {
     FP_ILOGB0 :: -2147483647 - 1;
     FP_ILOGBNAN :: -2147483647 - 1;
-    __FP_LONG_MAX :: 0x7fffffffffffffff;
     FP_LLOGB0 :: -__FP_LONG_MAX - 1;
     FP_LLOGBNAN :: -__FP_LONG_MAX - 1;
-} else #if ARCHITECTURE == .X86 {
-    FP_ILOGB0 :: -2147483647 - 1;
-    FP_ILOGBNAN :: -2147483647 - 1;
-    __FP_LONG_MAX :: 0x7fffffff;
-    FP_LLOGB0 :: -__FP_LONG_MAX - 1;
-    FP_LLOGBNAN :: -__FP_LONG_MAX - 1;
-} else #if ARCHITECTURE == .ARM {
-    FP_ILOGB0 :: -2147483647;
-    FP_ILOGBNAN :: 2147483647;
-    __FP_LONG_MAX :: 0x7fffffff;
-    FP_LLOGB0 :: -__FP_LONG_MAX;
-    FP_LLOGBNAN :: __FP_LONG_MAX;
+
+    anon_enum_4 :: enum s32 {
+        __ISwupper :: cast(s32) (0);
+        __ISwlower :: cast(s32) (1);
+        __ISwalpha :: cast(s32) (2);
+        __ISwdigit :: cast(s32) (3);
+        __ISwxdigit :: cast(s32) (4);
+        __ISwspace :: cast(s32) (5);
+        __ISwprint :: cast(s32) (6);
+        __ISwgraph :: cast(s32) (7);
+        __ISwblank :: cast(s32) (8);
+        __ISwcntrl :: cast(s32) (9);
+        __ISwpunct :: cast(s32) (10);
+        __ISwalnum :: cast(s32) (11);
+
+        _ISwupper :: cast(s32) (16777216);
+        _ISwlower :: cast(s32) (33554432);
+        _ISwalpha :: cast(s32) (67108864);
+        _ISwdigit :: cast(s32) (134217728);
+        _ISwxdigit :: cast(s32) (268435456);
+        _ISwspace :: cast(s32) (536870912);
+        _ISwprint :: cast(s32) (1073741824);
+        _ISwgraph :: cast(s32) (-2147483648);
+        _ISwblank :: cast(s32) (65536);
+        _ISwcntrl :: cast(s32) (131072);
+        _ISwpunct :: cast(s32) (262144);
+        _ISwalnum :: cast(s32) (524288);
+    }
 } else {
     FP_ILOGB0 :: -2147483647;
     FP_ILOGBNAN :: 2147483647;
-    __FP_LONG_MAX :: 0x7fffffffffffffff;
     FP_LLOGB0 :: -__FP_LONG_MAX;
     FP_LLOGBNAN :: __FP_LONG_MAX;
+}
+
+#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
+    __FP_LONG_MAX :: 0x7fffffff;
+    memccpy :: (__dest: *void, __src: *void, __c: s32, __n: u32) -> *void #c_call #foreign libc;
+    // Compare N bytes of S1 and S2. Return zero if S1 and S2 are equal. Return some non-zero value
+    // otherwise.
+    //
+    // Essentially `__memcmpeq` has the exact same semantics as memcmp except the return value is less
+    // constrained. memcmp is always a correct implementation of `__memcmpeq`. As well !!memcmp,
+    // -memcmp, or bcmp are correct implementations.
+    //
+    // `__memcmpeq` is meant to be used by compilers when memcmp return is only used for its boolean
+    // value.
+    //
+    // `__memcmpeq` is declared only for use by compilers. Programs should continue to use memcmp.
+    __memcmpeq :: (__s1: *void, __s2: *void, __n: u32) -> s32 #c_call #foreign libc;
+    memchr :: (__s: *void, __c: s32, __n: u32) -> *void #c_call #foreign libc;
+    memrchr :: (__s: *void, __c: s32, __n: u32) -> *void #c_call #foreign libc;
+    // Copy no more than N characters of SRC to DEST.
+    strncpy :: (__dest: *u8, __src: *u8, __n: u32) -> *u8 #c_call #foreign libc;
+    // Append no more than N characters from SRC onto DEST.
+    strncat :: (__dest: *u8, __src: *u8, __n: u32) -> *u8 #c_call #foreign libc;
+    // Compare N characters of S1 and S2.
+    strncmp :: (__s1: *u8, __s2: *u8, __n: u32) -> s32 #c_call #foreign libc;
+    // Put a transformation of SRC into no more than N bytes of DEST.
+    strxfrm :: (__dest: *u8, __src: *u8, __n: u32) -> u32 #c_call #foreign libc;
+    // Put a transformation of SRC into no more than N bytes of DEST, using sorting rules from L.
+    strxfrm_l :: (__dest: *u8, __src: *u8, __n: u32, __l: locale_t) -> u32 #c_call #foreign libc;
+    strndup :: (__string: *u8, __n: u32) -> *u8 #c_call #foreign libc;
+    // Return the length of the initial segment of S which consists entirely of characters not in
+    // REJECT.
+    strcspn :: (__s: *u8, __reject: *u8) -> u32 #c_call #foreign libc;
+    // Return the length of the initial segment of S which consists entirely of characters in ACCEPT.
+    strspn :: (__s: *u8, __accept: *u8) -> u32 #c_call #foreign libc;
+    // Find the first occurrence of NEEDLE in HAYSTACK. NEEDLE is NEEDLELEN bytes long; HAYSTACK is
+    // HAYSTACKLEN bytes long.
+    memmem :: (__haystack: *void, __haystacklen: u32, __needle: *void, __needlelen: u32) -> *void #c_call #foreign libc;
+    // Copy N bytes of SRC to DEST, return pointer to bytes after the last written byte.
+    __mempcpy :: (__dest: *void, __src: *void, __n: u32) -> *void #c_call #foreign libc;
+    mempcpy :: (__dest: *void, __src: *void, __n: u32) -> *void #c_call #foreign libc;
+    // Return the length of S.
+    strlen :: (__s: *u8) -> u32 #c_call #foreign libc;
+    // Find the length of STRING, but scan at most MAXLEN characters. If no '\0' terminator is found in
+    // that many characters, return MAXLEN.
+    strnlen :: (__string: *u8, __maxlen: u32) -> u32 #c_call #foreign libc;
+    // If a temporary buffer is required, at most BUFLEN bytes of BUF will be used.
+    strerror_r :: (__errnum: s32, __buf: *u8, __buflen: u32) -> *u8 #c_call #foreign libc;
+    bcmp :: (__s1: *void, __s2: *void, __n: u32) -> s32 #c_call #foreign libc;
+    bcopy :: (__src: *void, __dest: *void, __n: u32) -> void #c_call #foreign libc;
+    bzero :: (__s: *void, __n: u32) -> void #c_call #foreign libc;
+    ffsl :: (__l: s32) -> s32 #c_call #foreign libc;
+    strncasecmp :: (__s1: *u8, __s2: *u8, __n: u32) -> s32 #c_call #foreign libc;
+    strncasecmp_l :: (__s1: *u8, __s2: *u8, __n: u32, __loc: locale_t) -> s32 #c_call #foreign libc;
+    // Set N bytes of S to 0. The compiler will not delete a call to this function, even if S is dead
+    // after the call.
+    explicit_bzero :: (__s: *void, __n: u32) -> void #c_call #foreign libc;
+    // Copy no more than N characters of SRC to DEST, returning the address of the last character
+    // written into DEST.
+    __stpncpy :: (__dest: *u8, __src: *u8, __n: u32) -> *u8 #c_call #foreign libc;
+    stpncpy :: (__dest: *u8, __src: *u8, __n: u32) -> *u8 #c_call #foreign libc;
+    // Frobnicate N bytes of S.
+    memfrob :: (__s: *void, __n: u32) -> *void #c_call #foreign libc;
+
+    // Structure giving information about numeric and monetary notation.
+    lconv :: struct {
+        decimal_point: *u8 #align 4; // Decimal point character.
+        thousands_sep: *u8; // Thousands separator.
+        // Each element is the number of digits in each group; elements with higher indices are farther
+        // left. An element with value `CHAR_MAX` means that no further grouping is done. An element with
+        // value 0 means that the previous element is used for all groups farther left.
+        grouping: *u8;
+        // First three chars are a currency symbol from ISO 4217. Fourth char is the separator. Fifth char
+        // is '\0'.
+        int_curr_symbol: *u8;
+        currency_symbol: *u8; // Local currency symbol.
+        mon_decimal_point: *u8; // Decimal point character.
+        mon_thousands_sep: *u8; // Thousands separator.
+        mon_grouping: *u8; // Like `grouping` element (above).
+        positive_sign: *u8; // Sign for positive values.
+        negative_sign: *u8; // Sign for negative values.
+        int_frac_digits: u8; // Int'l fractional digits.
+        frac_digits: u8; // Local fractional digits.
+        // 1 if `currency_symbol` precedes a positive value, 0 if succeeds.
+        p_cs_precedes: u8;
+        // 1 iff a space separates `currency_symbol` from a positive value.
+        p_sep_by_space: u8;
+        // 1 if `currency_symbol` precedes a negative value, 0 if succeeds.
+        n_cs_precedes: u8;
+        // 1 iff a space separates `currency_symbol` from a negative value.
+        n_sep_by_space: u8;
+        // Positive and negative sign positions: 0 Parentheses surround the quantity and `currency_symbol`.
+        // 1 The sign string precedes the quantity and `currency_symbol`. 2 The sign string follows the
+        // quantity and `currency_symbol`. 3 The sign string immediately precedes the `currency_symbol`. 4
+        // The sign string immediately follows the `currency_symbol`.
+        p_sign_posn: u8;
+        n_sign_posn: u8;
+        // 1 if `int_curr_symbol` precedes a positive value, 0 if succeeds.
+        int_p_cs_precedes: u8;
+        // 1 iff a space separates `int_curr_symbol` from a positive value.
+        int_p_sep_by_space: u8;
+        // 1 if `int_curr_symbol` precedes a negative value, 0 if succeeds.
+        int_n_cs_precedes: u8;
+        // 1 iff a space separates `int_curr_symbol` from a negative value.
+        int_n_sep_by_space: u8;
+        // Positive and negative sign positions: 0 Parentheses surround the quantity and `int_curr_symbol`.
+        // 1 The sign string precedes the quantity and `int_curr_symbol`. 2 The sign string follows the
+        // quantity and `int_curr_symbol`. 3 The sign string immediately precedes the `int_curr_symbol`. 4
+        // The sign string immediately follows the `int_curr_symbol`.
+        int_p_sign_posn: u8;
+        int_n_sign_posn: u8;
+    }
+
+    // Return number of bytes in multibyte character pointed to by S.
+    __mbrlen :: (__s: *u8, __n: u32, __ps: *mbstate_t) -> u32 #c_call #foreign libc;
+    mbrlen :: (__s: *u8, __n: u32, __ps: *mbstate_t) -> u32 #c_call #foreign libc;
+
+    glob_t :: struct {
+        gl_pathc: u32 #align 4; // Count of paths matched by the pattern.
+        gl_pathv: **u8; // List of matched pathnames.
+        gl_offs: u32; // Slots to reserve in `gl_pathv`.
+        gl_flags: s32; // Set to FLAGS, maybe | [GLOB_MAGCHAR].
+        // If the [GLOB_ALTDIRFUNC] flag is set, the following functions are used instead of the normal
+        // file access functions.
+        gl_closedir: (unknown0: *void) -> void #c_call;
+        gl_readdir: (unknown0: *void) -> *dirent #c_call;
+        gl_opendir: (unknown0: *u8) -> *void #c_call;
+        gl_lstat: (unknown0: *u8, unknown1: *stat_t) -> s32 #c_call;
+        gl_stat: (unknown0: *u8, unknown1: *stat_t) -> s32 #c_call;
+    }
+
+    glob64_t :: struct {
+        gl_pathc: u32 #align 4;
+        gl_pathv: **u8;
+        gl_offs: u32;
+        gl_flags: s32;
+        // If the [GLOB_ALTDIRFUNC] flag is set, the following functions are used instead of the normal
+        // file access functions.
+        gl_closedir: (unknown0: *void) -> void #c_call;
+        gl_readdir: (unknown0: *void) -> *dirent64 #c_call;
+        gl_opendir: (unknown0: *u8) -> *void #c_call;
+        gl_lstat: (unknown0: *u8, unknown1: *stat64_t) -> s32 #c_call;
+        gl_stat: (unknown0: *u8, unknown1: *stat64_t) -> s32 #c_call;
+    }
+
+    glob :: (__pattern: *u8, __flags: s32, __errfunc: (unknown0: *u8, unknown1: s32) -> s32 #c_call, __pglob: *glob_t) -> s32 #c_call #foreign libc "__glob64_time64";
+    globfree :: (__pglob: *glob_t) -> void #c_call #foreign libc "__globfree64_time64";
+    glob64 :: (__pattern: *u8, __flags: s32, __errfunc: (unknown0: *u8, unknown1: s32) -> s32 #c_call, __pglob: *glob64_t) -> s32 #c_call #foreign libc "__glob64_time64";
+    globfree64 :: (__pglob: *glob64_t) -> void #c_call #foreign libc "__globfree64_time64";
+
+    // Structure describing a word-expansion run.
+    wordexp_t :: struct {
+        we_wordc: u32 #align 4; // Count of words matched.
+        we_wordv: **u8; // List of expanded words.
+        we_offs: u32; // Slots to reserve in `we_wordv`.
+    }
+
+    // The following two types have to be signed and unsigned integer type wide enough to hold a value
+    // of a pointer. For most ANSI compilers `ptrdiff_t` and `size_t` should be likely OK. Still size of
+    // these two types is 2 for Microsoft C. Ugh...
+    s_reg_t :: s32;
+    active_reg_t :: u32;
+    // The following bits are used to determine the regexp syntax we recognize. The set/not-set meanings
+    // are chosen so that Emacs syntax remains the value 0. The bits are given in alphabetical order,
+    // and the definitions shifted by one from the previous bit; thus, when we add or remove a bit, only
+    // one other definition need change.
+    reg_syntax_t :: u32;
+
+    re_pattern_buffer :: struct {
+        // Space that holds the compiled pattern. The type 'struct [re_dfa_t]' is private and is not
+        // declared here.
+        buffer: *re_dfa_t #align 4;
+        // Number of bytes to which 'buffer' points.
+        allocated: u32;
+        // Number of bytes actually used in 'buffer'.
+        used: u32;
+        // Syntax setting with which the pattern was compiled.
+        syntax: reg_syntax_t;
+        // Pointer to a fastmap, if any, otherwise zero. [re_search] uses the fastmap, if there is one, to
+        // skip over impossible starting points for matches.
+        fastmap: *u8;
+        // Either a translate table to apply to all characters before comparing them, or zero for no
+        // translation. The translation is applied to a pattern when it is compiled and to a string when it
+        // is matched.
+        translate: *u8;
+        // Number of subexpressions found by the compiler.
+        re_nsub: u32;
+        __bitfield: u32;
+        /*
+         // Zero if this pattern cannot match the empty string, one else. Well, in truth it's used only in
+         // '[re_search_2]', to see whether or not we should use the fastmap, so we don't set this
+         // absolutely perfectly; see '[re_compile_fastmap]' (the "duplicate" case).
+         can_be_null: u32; /* 1 bits */
+         regs_allocated: u32; /* 2 bits */
+         // Set to zero when '[re_compile_pattern]' compiles a pattern; set to one by
+         // '[re_compile_fastmap]' if it updates the fastmap.
+         fastmap_accurate: u32; /* 1 bits */
+         // If set, '[re_match_2]' does not return information about subexpressions.
+         no_sub: u32; /* 1 bits */
+         // If set, a beginning-of-line anchor doesn't match at the beginning of the string.
+         not_bol: u32; /* 1 bits */
+         // Similarly for an end-of-line anchor.
+         not_eol: u32; /* 1 bits */
+         // If true, an anchor at a newline matches.
+         newline_anchor: u32; /* 1 bits */
+        */
+    }
+
+    // This is the structure we store register match data in. See regex.texinfo for a full description
+    // of what registers match.
+    re_registers :: struct {
+        num_regs: u32 #align 4;
+        start: *regoff_t;
+        end: *regoff_t;
+    }
+
+    // Compile the regular expression PATTERN, with length LENGTH and syntax given by the global
+    // '`re_syntax_options`', into the buffer BUFFER. Return NULL if successful, and an error string if
+    // not.
+    //
+    // To free the allocated storage, you must call 'regfree' on BUFFER. Note that the translate table
+    // must either have been initialized by 'regcomp', with a malloc'ed value, or set to NULL before
+    // calling 'regfree'.
+    re_compile_pattern :: (__pattern: *u8, __length: u32, __buffer: *re_pattern_buffer) -> *u8 #c_call #foreign libc;
+    regerror :: (__errcode: s32, __preg: *regex_t, __errbuf: *u8, __errbuf_size: u32) -> u32 #c_call #foreign libc;
+    fts_children :: (unknown0: *FTS, unknown1: s32) -> *FTSENT #c_call #foreign libc "__fts64_children_time64";
+    fts_close :: (unknown0: *FTS) -> s32 #c_call #foreign libc "__fts64_close_time64";
+    fts_open :: (unknown0: **u8, unknown1: s32, unknown2: (unknown0: **FTSENT, unknown1: **FTSENT) -> s32 #c_call) -> *FTS #c_call #foreign libc "__fts64_open_time64";
+    fts_read :: (unknown0: *FTS) -> *FTSENT #c_call #foreign libc "__fts64_read_time64";
+    fts_set :: (unknown0: *FTS, unknown1: *FTSENT, unknown2: s32) -> s32 #c_call #foreign libc "__fts64_set_time64";
+    fts64_children :: (unknown0: *FTS64, unknown1: s32) -> *FTSENT #c_call #foreign libc "__fts64_children_time64";
+    fts64_close :: (unknown0: *FTS64) -> s32 #c_call #foreign libc "__fts64_close_time64";
+    fts64_open :: (unknown0: **u8, unknown1: s32, unknown2: (unknown0: **FTSENT64, unknown1: **FTSENT64) -> s32 #c_call) -> *FTS #c_call #foreign libc "__fts64_open_time64";
+    fts64_read :: (unknown0: *FTS64) -> *FTSENT #c_call #foreign libc "__fts64_read_time64";
+    fts64_set :: (unknown0: *FTS64, unknown1: *FTSENT64, unknown2: s32) -> s32 #c_call #foreign libc "__fts64_set_time64";
+    // Convert at most *INBYTESLEFT bytes from *INBUF according to the code conversion algorithm
+    // specified by CD and place up to OUTBYTESLEFT bytes in buffer at *OUTBUF.
+    iconv :: (__cd: iconv_t, __inbuf: **u8, __inbytesleft: *u32, __outbuf: **u8, __outbytesleft: *u32) -> u32 #c_call #foreign libc;
+    llogb :: (__x: float64) -> s32 #c_call #foreign libc;
+    __llogb :: (__x: float64) -> s32 #c_call #foreign libc;
+    scalbln :: (__x: float64, __n: s32) -> float64 #c_call #foreign libc;
+    __scalbln :: (__x: float64, __n: s32) -> float64 #c_call #foreign libc;
+    lrint :: (__x: float64) -> s32 #c_call #foreign libc;
+    __lrint :: (__x: float64) -> s32 #c_call #foreign libc;
+    lround :: (__x: float64) -> s32 #c_call #foreign libc;
+    __lround :: (__x: float64) -> s32 #c_call #foreign libc;
+    llogbf :: (__x: float32) -> s32 #c_call #foreign libc;
+    __llogbf :: (__x: float32) -> s32 #c_call #foreign libc;
+    scalblnf :: (__x: float32, __n: s32) -> float32 #c_call #foreign libc;
+    __scalblnf :: (__x: float32, __n: s32) -> float32 #c_call #foreign libc;
+    lrintf :: (__x: float32) -> s32 #c_call #foreign libc;
+    __lrintf :: (__x: float32) -> s32 #c_call #foreign libc;
+    lroundf :: (__x: float32) -> s32 #c_call #foreign libc;
+    __lroundf :: (__x: float32) -> s32 #c_call #foreign libc;
+    llogbf32 :: (__x: _Float32) -> s32 #c_call #foreign libc;
+    __llogbf32 :: (__x: _Float32) -> s32 #c_call #foreign libc;
+    scalblnf32 :: (__x: _Float32, __n: s32) -> _Float32 #c_call #foreign libc;
+    __scalblnf32 :: (__x: _Float32, __n: s32) -> _Float32 #c_call #foreign libc;
+    lrintf32 :: (__x: _Float32) -> s32 #c_call #foreign libc;
+    __lrintf32 :: (__x: _Float32) -> s32 #c_call #foreign libc;
+    lroundf32 :: (__x: _Float32) -> s32 #c_call #foreign libc;
+    __lroundf32 :: (__x: _Float32) -> s32 #c_call #foreign libc;
+    llogbf64 :: (__x: _Float64) -> s32 #c_call #foreign libc;
+    __llogbf64 :: (__x: _Float64) -> s32 #c_call #foreign libc;
+    scalblnf64 :: (__x: _Float64, __n: s32) -> _Float64 #c_call #foreign libc;
+    __scalblnf64 :: (__x: _Float64, __n: s32) -> _Float64 #c_call #foreign libc;
+    lrintf64 :: (__x: _Float64) -> s32 #c_call #foreign libc;
+    __lrintf64 :: (__x: _Float64) -> s32 #c_call #foreign libc;
+    lroundf64 :: (__x: _Float64) -> s32 #c_call #foreign libc;
+    __lroundf64 :: (__x: _Float64) -> s32 #c_call #foreign libc;
+    llogbf32x :: (__x: _Float32x) -> s32 #c_call #foreign libc;
+    __llogbf32x :: (__x: _Float32x) -> s32 #c_call #foreign libc;
+    scalblnf32x :: (__x: _Float32x, __n: s32) -> _Float32x #c_call #foreign libc;
+    __scalblnf32x :: (__x: _Float32x, __n: s32) -> _Float32x #c_call #foreign libc;
+    lrintf32x :: (__x: _Float32x) -> s32 #c_call #foreign libc;
+    __lrintf32x :: (__x: _Float32x) -> s32 #c_call #foreign libc;
+    lroundf32x :: (__x: _Float32x) -> s32 #c_call #foreign libc;
+    __lroundf32x :: (__x: _Float32x) -> s32 #c_call #foreign libc;
+
+    option :: struct {
+        name: *u8 #align 4;
+        has_arg: s32;
+        flag: *s32;
+        val: s32;
+    }
+
+    // Formatting a monetary value according to the current locale.
+    strfmon :: (__s: *u8, __maxsize: u32, __format: *u8, varargs_0: ..Any) -> s32 #c_call #foreign libc;
+    // Formatting a monetary value according to the given locale.
+    strfmon_l :: (__s: *u8, __maxsize: u32, __loc: locale_t, __format: *u8, varargs_0: ..Any) -> s32 #c_call #foreign libc;
+
+    qelem :: struct {
+        q_forw: *qelem #align 4;
+        q_back: *qelem;
+        q_data: [1] u8;
+    }
+
+    entry :: struct {
+        key: *u8 #align 4;
+        data: *void;
+    }
+
+    // Create a new hashing table which will at most contain NEL elements.
+    hcreate :: (__nel: u32) -> s32 #c_call #foreign libc;
+
+    // Data type for reentrant functions.
+    hsearch_data :: struct {
+        table: *_ENTRY #align 4;
+        size: u32;
+        filled: u32;
+    }
+
+    hcreate_r :: (__nel: u32, __htab: *hsearch_data) -> s32 #c_call #foreign libc;
+    // Perform linear search for KEY by comparing by COMPAR in an array [BASE,BASE+NMEMB*SIZE).
+    lfind :: (__key: *void, __base: *void, __nmemb: *u32, __size: u32, __compar: __compar_fn_t) -> *void #c_call #foreign libc;
+    // Perform linear search for KEY by comparing by COMPAR function in array [BASE,BASE+NMEMB*SIZE) and
+    // insert entry if not found.
+    lsearch :: (__key: *void, __base: *void, __nmemb: *u32, __size: u32, __compar: __compar_fn_t) -> *void #c_call #foreign libc;
+
+    ftw :: (__dir: *u8, __func: __ftw_func_t, __descriptors: s32) -> s32 #c_call #foreign libc "__ftw64_time64";
+    ftw64 :: (__dir: *u8, __func: __ftw64_func_t, __descriptors: s32) -> s32 #c_call #foreign libc "__ftw64_time64";
+    nftw :: (__dir: *u8, __func: __nftw_func_t, __descriptors: s32, __flag: s32) -> s32 #c_call #foreign libc "__nftw64_time64";
+    nftw64 :: (__dir: *u8, __func: __nftw64_func_t, __descriptors: s32, __flag: s32) -> s32 #c_call #foreign libc "__nftw64_time64";
+    __argz_create :: (__argv: **u8, __argz: **u8, __len: *u32) -> error_t #c_call #foreign libc;
+    argz_create :: (__argv: **u8, __argz: **u8, __len: *u32) -> error_t #c_call #foreign libc;
+    argz_create_sep :: (__string: *u8, __sep: s32, __argz: **u8, __len: *u32) -> error_t #c_call #foreign libc;
+    __argz_count :: (__argz: *u8, __len: u32) -> u32 #c_call #foreign libc;
+    argz_count :: (__argz: *u8, __len: u32) -> u32 #c_call #foreign libc;
+    __argz_extract :: (__argz: *u8, __len: u32, __argv: **u8) -> void #c_call #foreign libc;
+    argz_extract :: (__argz: *u8, __len: u32, __argv: **u8) -> void #c_call #foreign libc;
+    __argz_stringify :: (__argz: *u8, __len: u32, __sep: s32) -> void #c_call #foreign libc;
+    argz_stringify :: (__argz: *u8, __len: u32, __sep: s32) -> void #c_call #foreign libc;
+    argz_append :: (__argz: **u8, __argz_len: *u32, __buf: *u8, __buf_len: u32) -> error_t #c_call #foreign libc;
+    argz_add :: (__argz: **u8, __argz_len: *u32, __str: *u8) -> error_t #c_call #foreign libc;
+    argz_add_sep :: (__argz: **u8, __argz_len: *u32, __string: *u8, __delim: s32) -> error_t #c_call #foreign libc;
+    argz_delete :: (__argz: **u8, __argz_len: *u32, __entry: *u8) -> void #c_call #foreign libc;
+    argz_insert :: (__argz: **u8, __argz_len: *u32, __before: *u8, __entry: *u8) -> error_t #c_call #foreign libc;
+    argz_replace :: (__argz: **u8, __argz_len: *u32, __str: *u8, __with: *u8, __replace_count: *u32) -> error_t #c_call #foreign libc;
+    __argz_next :: (__argz: *u8, __argz_len: u32, __entry: *u8) -> *u8 #c_call #foreign libc;
+    argz_next :: (__argz: *u8, __argz_len: u32, __entry: *u8) -> *u8 #c_call #foreign libc;
+    // Returns a pointer to the entry in ENVZ for NAME, or 0 if there is none.
+    envz_entry :: (__envz: *u8, __envz_len: u32, __name: *u8) -> *u8 #c_call #foreign libc;
+    // Returns a pointer to the value portion of the entry in ENVZ for NAME, or 0 if there is none.
+    envz_get :: (__envz: *u8, __envz_len: u32, __name: *u8) -> *u8 #c_call #foreign libc;
+    // Adds an entry for NAME with value VALUE to ENVZ & `ENVZ_LEN`. If an entry with the same name
+    // already exists in ENVZ, it is removed. If VALUE is NULL, then the new entry will a special null
+    // one, for which [envz_get] will return NULL, although [envz_entry] will still return an entry;
+    // this is handy because when merging with another envz, the null entry can override an entry in the
+    // other one. Null entries can be removed with [envz_strip] ().
+    envz_add :: (__envz: **u8, __envz_len: *u32, __name: *u8, __value: *u8) -> error_t #c_call #foreign libc;
+    // Adds each entry in ENVZ2 to ENVZ & `ENVZ_LEN`, as if with [envz_add]. If OVERRIDE is true, then
+    // values in ENVZ2 will supersede those with the same name in ENV, otherwise not.
+    envz_merge :: (__envz: **u8, __envz_len: *u32, __envz2: *u8, __envz2_len: u32, __override: s32) -> error_t #c_call #foreign libc;
+    // Remove the entry for NAME from ENVZ & `ENVZ_LEN`, if any.
+    envz_remove :: (__envz: **u8, __envz_len: *u32, __name: *u8) -> void #c_call #foreign libc;
+    // Remove null entries.
+    envz_strip :: (__envz: **u8, __envz_len: *u32) -> void #c_call #foreign libc;
+
+    // Type of a printf specifier-arginfo function. INFO gives information about the format
+    // specification. N, ARGTYPES, *SIZE has to contain the size of the parameter for user-defined
+    // types, and return value are as for [parse_printf_format] except that -1 should be returned if the
+    // handler cannot handle this case. This allows to partially overwrite the functionality of existing
+    // format specifiers.
+    printf_arginfo_size_function :: #type (__info: *printf_info, __n: u32, __argtypes: *s32, __size: *s32) -> s32 #c_call;
+    // Old version of '`printf_arginfo_function`' without a SIZE parameter.
+    printf_arginfo_function :: #type (__info: *printf_info, __n: u32, __argtypes: *s32) -> s32 #c_call;
+    // Parse FMT, and fill in N elements of ARGTYPES with the types needed for the conversions FMT
+    // specifies. Returns the number of arguments required by FMT.
+    //
+    // The ARGINFO function registered with a user-defined format is passed a `struct printf_info`
+    // describing the format spec being parsed. A width or precision of `INT_MIN` means a `*` was used
+    // to indicate that the width/precision will come from an arg. The function should fill in the array
+    // it is passed with the types of the arguments it wants, and return the number of arguments it
+    // wants.
+    parse_printf_format :: (__fmt: *u8, __n: u32, __argtypes: *s32) -> u32 #c_call #foreign libc;
+
+    // This is the appropriate argument information function for `printf_size`.
+    printf_size_info :: (__info: *printf_info, __n: u32, __argtypes: *s32) -> s32 #c_call #foreign libc;
+    // Similar to `gettext` but select the plural form corresponding to the number N.
+    ngettext :: (__msgid1: *u8, __msgid2: *u8, __n: u32) -> *u8 #c_call #foreign libc;
+    // Similar to `dgettext` but select the plural form corresponding to the number N.
+    dngettext :: (__domainname: *u8, __msgid1: *u8, __msgid2: *u8, __n: u32) -> *u8 #c_call #foreign libc;
+    // Similar to `dcgettext` but select the plural form corresponding to the number N.
+    dcngettext :: (__domainname: *u8, __msgid1: *u8, __msgid2: *u8, __n: u32, __category: s32) -> *u8 #c_call #foreign libc;
+    // Write [char8_t] representation of multibyte character pointed to by S to PC8.
+    mbrtoc8 :: (__pc8: *char8_t, __s: *u8, __n: u32, __p: *mbstate_t) -> u32 #c_call #foreign libc;
+    // Write multibyte representation of [char8_t] C8 to S.
+    c8rtomb :: (__s: *u8, __c8: char8_t, __ps: *mbstate_t) -> u32 #c_call #foreign libc;
+    // Write [char16_t] representation of multibyte character pointed to by S to PC16.
+    mbrtoc16 :: (__pc16: *char16_t, __s: *u8, __n: u32, __p: *mbstate_t) -> u32 #c_call #foreign libc;
+    // Write multibyte representation of [char16_t] C16 to S.
+    c16rtomb :: (__s: *u8, __c16: char16_t, __ps: *mbstate_t) -> u32 #c_call #foreign libc;
+    // Write [char32_t] representation of multibyte character pointed to by S to PC32.
+    mbrtoc32 :: (__pc32: *char32_t, __s: *u8, __n: u32, __p: *mbstate_t) -> u32 #c_call #foreign libc;
+    // Write multibyte representation of [char32_t] C32 to S.
+    c32rtomb :: (__s: *u8, __c32: char32_t, __ps: *mbstate_t) -> u32 #c_call #foreign libc;
+    wctype_t :: u32;
+} else {
+    __FP_LONG_MAX :: 0x7fffffffffffffff;
+    memccpy :: (__dest: *void, __src: *void, __c: s32, __n: u64) -> *void #c_call #foreign libc;
+    // Compare N bytes of S1 and S2. Return zero if S1 and S2 are equal. Return some non-zero value
+    // otherwise.
+    //
+    // Essentially `__memcmpeq` has the exact same semantics as memcmp except the return value is less
+    // constrained. memcmp is always a correct implementation of `__memcmpeq`. As well !!memcmp,
+    // -memcmp, or bcmp are correct implementations.
+    //
+    // `__memcmpeq` is meant to be used by compilers when memcmp return is only used for its boolean
+    // value.
+    //
+    // `__memcmpeq` is declared only for use by compilers. Programs should continue to use memcmp.
+    __memcmpeq :: (__s1: *void, __s2: *void, __n: u64) -> s32 #c_call #foreign libc;
+    memchr :: (__s: *void, __c: s32, __n: u64) -> *void #c_call #foreign libc;
+    memrchr :: (__s: *void, __c: s32, __n: u64) -> *void #c_call #foreign libc;
+    // Copy no more than N characters of SRC to DEST.
+    strncpy :: (__dest: *u8, __src: *u8, __n: u64) -> *u8 #c_call #foreign libc;
+    // Append no more than N characters from SRC onto DEST.
+    strncat :: (__dest: *u8, __src: *u8, __n: u64) -> *u8 #c_call #foreign libc;
+    // Compare N characters of S1 and S2.
+    strncmp :: (__s1: *u8, __s2: *u8, __n: u64) -> s32 #c_call #foreign libc;
+    // Put a transformation of SRC into no more than N bytes of DEST.
+    strxfrm :: (__dest: *u8, __src: *u8, __n: u64) -> u64 #c_call #foreign libc;
+    // Put a transformation of SRC into no more than N bytes of DEST, using sorting rules from L.
+    strxfrm_l :: (__dest: *u8, __src: *u8, __n: u64, __l: locale_t) -> u64 #c_call #foreign libc;
+    strndup :: (__string: *u8, __n: u64) -> *u8 #c_call #foreign libc;
+    // Return the length of the initial segment of S which consists entirely of characters not in
+    // REJECT.
+    strcspn :: (__s: *u8, __reject: *u8) -> u64 #c_call #foreign libc;
+    // Return the length of the initial segment of S which consists entirely of characters in ACCEPT.
+    strspn :: (__s: *u8, __accept: *u8) -> u64 #c_call #foreign libc;
+    // Find the first occurrence of NEEDLE in HAYSTACK. NEEDLE is NEEDLELEN bytes long; HAYSTACK is
+    // HAYSTACKLEN bytes long.
+    memmem :: (__haystack: *void, __haystacklen: u64, __needle: *void, __needlelen: u64) -> *void #c_call #foreign libc;
+    // Copy N bytes of SRC to DEST, return pointer to bytes after the last written byte.
+    __mempcpy :: (__dest: *void, __src: *void, __n: u64) -> *void #c_call #foreign libc;
+    mempcpy :: (__dest: *void, __src: *void, __n: u64) -> *void #c_call #foreign libc;
+    // Return the length of S.
+    strlen :: (__s: *u8) -> u64 #c_call #foreign libc;
+    // Find the length of STRING, but scan at most MAXLEN characters. If no '\0' terminator is found in
+    // that many characters, return MAXLEN.
+    strnlen :: (__string: *u8, __maxlen: u64) -> u64 #c_call #foreign libc;
+    // If a temporary buffer is required, at most BUFLEN bytes of BUF will be used.
+    strerror_r :: (__errnum: s32, __buf: *u8, __buflen: u64) -> *u8 #c_call #foreign libc;
+    bcmp :: (__s1: *void, __s2: *void, __n: u64) -> s32 #c_call #foreign libc;
+    bcopy :: (__src: *void, __dest: *void, __n: u64) -> void #c_call #foreign libc;
+    bzero :: (__s: *void, __n: u64) -> void #c_call #foreign libc;
+    ffsl :: (__l: s64) -> s32 #c_call #foreign libc;
+    strncasecmp :: (__s1: *u8, __s2: *u8, __n: u64) -> s32 #c_call #foreign libc;
+    strncasecmp_l :: (__s1: *u8, __s2: *u8, __n: u64, __loc: locale_t) -> s32 #c_call #foreign libc;
+    // Set N bytes of S to 0. The compiler will not delete a call to this function, even if S is dead
+    // after the call.
+    explicit_bzero :: (__s: *void, __n: u64) -> void #c_call #foreign libc;
+    // Copy no more than N characters of SRC to DEST, returning the address of the last character
+    // written into DEST.
+    __stpncpy :: (__dest: *u8, __src: *u8, __n: u64) -> *u8 #c_call #foreign libc;
+    stpncpy :: (__dest: *u8, __src: *u8, __n: u64) -> *u8 #c_call #foreign libc;
+    // Frobnicate N bytes of S.
+    memfrob :: (__s: *void, __n: u64) -> *void #c_call #foreign libc;
+
+    // Structure giving information about numeric and monetary notation.
+    lconv :: struct {
+        decimal_point: *u8 #align 8; // Decimal point character.
+        thousands_sep: *u8; // Thousands separator.
+        // Each element is the number of digits in each group; elements with higher indices are farther
+        // left. An element with value `CHAR_MAX` means that no further grouping is done. An element with
+        // value 0 means that the previous element is used for all groups farther left.
+        grouping: *u8;
+        // First three chars are a currency symbol from ISO 4217. Fourth char is the separator. Fifth char
+        // is '\0'.
+        int_curr_symbol: *u8;
+        currency_symbol: *u8; // Local currency symbol.
+        mon_decimal_point: *u8; // Decimal point character.
+        mon_thousands_sep: *u8; // Thousands separator.
+        mon_grouping: *u8; // Like `grouping` element (above).
+        positive_sign: *u8; // Sign for positive values.
+        negative_sign: *u8; // Sign for negative values.
+        int_frac_digits: u8; // Int'l fractional digits.
+        frac_digits: u8; // Local fractional digits.
+        // 1 if `currency_symbol` precedes a positive value, 0 if succeeds.
+        p_cs_precedes: u8;
+        // 1 iff a space separates `currency_symbol` from a positive value.
+        p_sep_by_space: u8;
+        // 1 if `currency_symbol` precedes a negative value, 0 if succeeds.
+        n_cs_precedes: u8;
+        // 1 iff a space separates `currency_symbol` from a negative value.
+        n_sep_by_space: u8;
+        // Positive and negative sign positions: 0 Parentheses surround the quantity and `currency_symbol`.
+        // 1 The sign string precedes the quantity and `currency_symbol`. 2 The sign string follows the
+        // quantity and `currency_symbol`. 3 The sign string immediately precedes the `currency_symbol`. 4
+        // The sign string immediately follows the `currency_symbol`.
+        p_sign_posn: u8;
+        n_sign_posn: u8;
+        // 1 if `int_curr_symbol` precedes a positive value, 0 if succeeds.
+        int_p_cs_precedes: u8;
+        // 1 iff a space separates `int_curr_symbol` from a positive value.
+        int_p_sep_by_space: u8;
+        // 1 if `int_curr_symbol` precedes a negative value, 0 if succeeds.
+        int_n_cs_precedes: u8;
+        // 1 iff a space separates `int_curr_symbol` from a negative value.
+        int_n_sep_by_space: u8;
+        // Positive and negative sign positions: 0 Parentheses surround the quantity and `int_curr_symbol`.
+        // 1 The sign string precedes the quantity and `int_curr_symbol`. 2 The sign string follows the
+        // quantity and `int_curr_symbol`. 3 The sign string immediately precedes the `int_curr_symbol`. 4
+        // The sign string immediately follows the `int_curr_symbol`.
+        int_p_sign_posn: u8;
+        int_n_sign_posn: u8;
+    }
+
+    // Return number of bytes in multibyte character pointed to by S.
+    __mbrlen :: (__s: *u8, __n: u64, __ps: *mbstate_t) -> u64 #c_call #foreign libc;
+    mbrlen :: (__s: *u8, __n: u64, __ps: *mbstate_t) -> u64 #c_call #foreign libc;
+
+    glob_t :: struct {
+        gl_pathc: u64 #align 8; // Count of paths matched by the pattern.
+        gl_pathv: **u8; // List of matched pathnames.
+        gl_offs: u64; // Slots to reserve in `gl_pathv`.
+        gl_flags: s32; // Set to FLAGS, maybe | [GLOB_MAGCHAR].
+        // If the [GLOB_ALTDIRFUNC] flag is set, the following functions are used instead of the normal
+        // file access functions.
+        gl_closedir: (unknown0: *void) -> void #c_call;
+        gl_readdir: (unknown0: *void) -> *dirent #c_call;
+        gl_opendir: (unknown0: *u8) -> *void #c_call;
+        gl_lstat: (unknown0: *u8, unknown1: *stat_t) -> s32 #c_call;
+        gl_stat: (unknown0: *u8, unknown1: *stat_t) -> s32 #c_call;
+    }
+
+    glob64_t :: struct {
+        gl_pathc: u64 #align 8;
+        gl_pathv: **u8;
+        gl_offs: u64;
+        gl_flags: s32;
+        // If the [GLOB_ALTDIRFUNC] flag is set, the following functions are used instead of the normal
+        // file access functions.
+        gl_closedir: (unknown0: *void) -> void #c_call;
+        gl_readdir: (unknown0: *void) -> *dirent64 #c_call;
+        gl_opendir: (unknown0: *u8) -> *void #c_call;
+        gl_lstat: (unknown0: *u8, unknown1: *stat64_t) -> s32 #c_call;
+        gl_stat: (unknown0: *u8, unknown1: *stat64_t) -> s32 #c_call;
+    }
+
+    glob :: (__pattern: *u8, __flags: s32, __errfunc: (unknown0: *u8, unknown1: s32) -> s32 #c_call, __pglob: *glob_t) -> s32 #c_call #foreign libc;
+    // Free storage allocated in PGLOB by a previous `glob` call.
+    globfree :: (__pglob: *glob_t) -> void #c_call #foreign libc;
+    glob64 :: (__pattern: *u8, __flags: s32, __errfunc: (unknown0: *u8, unknown1: s32) -> s32 #c_call, __pglob: *glob64_t) -> s32 #c_call #foreign libc;
+    globfree64 :: (__pglob: *glob64_t) -> void #c_call #foreign libc;
+
+    // Structure describing a word-expansion run.
+    wordexp_t :: struct {
+        we_wordc: u64 #align 8; // Count of words matched.
+        we_wordv: **u8; // List of expanded words.
+        we_offs: u64; // Slots to reserve in `we_wordv`.
+    }
+
+    // The following two types have to be signed and unsigned integer type wide enough to hold a value
+    // of a pointer. For most ANSI compilers `ptrdiff_t` and `size_t` should be likely OK. Still size of
+    // these two types is 2 for Microsoft C. Ugh...
+    s_reg_t :: s64;
+    active_reg_t :: u64;
+    // The following bits are used to determine the regexp syntax we recognize. The set/not-set meanings
+    // are chosen so that Emacs syntax remains the value 0. The bits are given in alphabetical order,
+    // and the definitions shifted by one from the previous bit; thus, when we add or remove a bit, only
+    // one other definition need change.
+    reg_syntax_t :: u64;
+
+    re_pattern_buffer :: struct {
+        // Space that holds the compiled pattern. The type 'struct [re_dfa_t]' is private and is not
+        // declared here.
+        buffer: *re_dfa_t #align 8;
+        // Number of bytes to which 'buffer' points.
+        allocated: u64;
+        // Number of bytes actually used in 'buffer'.
+        used: u64;
+        // Syntax setting with which the pattern was compiled.
+        syntax: reg_syntax_t;
+        // Pointer to a fastmap, if any, otherwise zero. [re_search] uses the fastmap, if there is one, to
+        // skip over impossible starting points for matches.
+        fastmap: *u8;
+        // Either a translate table to apply to all characters before comparing them, or zero for no
+        // translation. The translation is applied to a pattern when it is compiled and to a string when it
+        // is matched.
+        translate: *u8;
+        // Number of subexpressions found by the compiler.
+        re_nsub: u64;
+        __bitfield: u32;
+        /*
+         // Zero if this pattern cannot match the empty string, one else. Well, in truth it's used only in
+         // '[re_search_2]', to see whether or not we should use the fastmap, so we don't set this
+         // absolutely perfectly; see '[re_compile_fastmap]' (the "duplicate" case).
+         can_be_null: u32; /* 1 bits */
+         regs_allocated: u32; /* 2 bits */
+         // Set to zero when '[re_compile_pattern]' compiles a pattern; set to one by
+         // '[re_compile_fastmap]' if it updates the fastmap.
+         fastmap_accurate: u32; /* 1 bits */
+         // If set, '[re_match_2]' does not return information about subexpressions.
+         no_sub: u32; /* 1 bits */
+         // If set, a beginning-of-line anchor doesn't match at the beginning of the string.
+         not_bol: u32; /* 1 bits */
+         // Similarly for an end-of-line anchor.
+         not_eol: u32; /* 1 bits */
+         // If true, an anchor at a newline matches.
+         newline_anchor: u32; /* 1 bits */
+        */
+    }
+
+    // This is the structure we store register match data in. See regex.texinfo for a full description
+    // of what registers match.
+    re_registers :: struct {
+        num_regs: u32 #align 8;
+        start: *regoff_t;
+        end: *regoff_t;
+    }
+
+    // Compile the regular expression PATTERN, with length LENGTH and syntax given by the global
+    // '`re_syntax_options`', into the buffer BUFFER. Return NULL if successful, and an error string if
+    // not.
+    //
+    // To free the allocated storage, you must call 'regfree' on BUFFER. Note that the translate table
+    // must either have been initialized by 'regcomp', with a malloc'ed value, or set to NULL before
+    // calling 'regfree'.
+    re_compile_pattern :: (__pattern: *u8, __length: u64, __buffer: *re_pattern_buffer) -> *u8 #c_call #foreign libc;
+    regerror :: (__errcode: s32, __preg: *regex_t, __errbuf: *u8, __errbuf_size: u64) -> u64 #c_call #foreign libc;
+    fts_children :: (unknown0: *FTS, unknown1: s32) -> *FTSENT #c_call #foreign libc;
+    fts_close :: (unknown0: *FTS) -> s32 #c_call #foreign libc;
+    fts_open :: (unknown0: **u8, unknown1: s32, unknown2: (unknown0: **FTSENT, unknown1: **FTSENT) -> s32 #c_call) -> *FTS #c_call #foreign libc;
+    fts_read :: (unknown0: *FTS) -> *FTSENT #c_call #foreign libc;
+    fts_set :: (unknown0: *FTS, unknown1: *FTSENT, unknown2: s32) -> s32 #c_call #foreign libc;
+    fts64_children :: (unknown0: *FTS64, unknown1: s32) -> *FTSENT64 #c_call #foreign libc;
+    fts64_close :: (unknown0: *FTS64) -> s32 #c_call #foreign libc;
+    fts64_open :: (unknown0: **u8, unknown1: s32, unknown2: (unknown0: **FTSENT64, unknown1: **FTSENT64) -> s32 #c_call) -> *FTS64 #c_call #foreign libc;
+    fts64_read :: (unknown0: *FTS64) -> *FTSENT64 #c_call #foreign libc;
+    fts64_set :: (unknown0: *FTS64, unknown1: *FTSENT64, unknown2: s32) -> s32 #c_call #foreign libc;
+    // Convert at most *INBYTESLEFT bytes from *INBUF according to the code conversion algorithm
+    // specified by CD and place up to OUTBYTESLEFT bytes in buffer at *OUTBUF.
+    iconv :: (__cd: iconv_t, __inbuf: **u8, __inbytesleft: *u64, __outbuf: **u8, __outbytesleft: *u64) -> u64 #c_call #foreign libc;
+    llogb :: (__x: float64) -> s64 #c_call #foreign libc;
+    __llogb :: (__x: float64) -> s64 #c_call #foreign libc;
+    scalbln :: (__x: float64, __n: s64) -> float64 #c_call #foreign libc;
+    __scalbln :: (__x: float64, __n: s64) -> float64 #c_call #foreign libc;
+    lrint :: (__x: float64) -> s64 #c_call #foreign libc;
+    __lrint :: (__x: float64) -> s64 #c_call #foreign libc;
+    lround :: (__x: float64) -> s64 #c_call #foreign libc;
+    __lround :: (__x: float64) -> s64 #c_call #foreign libc;
+    llogbf :: (__x: float32) -> s64 #c_call #foreign libc;
+    __llogbf :: (__x: float32) -> s64 #c_call #foreign libc;
+    scalblnf :: (__x: float32, __n: s64) -> float32 #c_call #foreign libc;
+    __scalblnf :: (__x: float32, __n: s64) -> float32 #c_call #foreign libc;
+    lrintf :: (__x: float32) -> s64 #c_call #foreign libc;
+    __lrintf :: (__x: float32) -> s64 #c_call #foreign libc;
+    lroundf :: (__x: float32) -> s64 #c_call #foreign libc;
+    __lroundf :: (__x: float32) -> s64 #c_call #foreign libc;
+    llogbf32 :: (__x: _Float32) -> s64 #c_call #foreign libc;
+    __llogbf32 :: (__x: _Float32) -> s64 #c_call #foreign libc;
+    scalblnf32 :: (__x: _Float32, __n: s64) -> _Float32 #c_call #foreign libc;
+    __scalblnf32 :: (__x: _Float32, __n: s64) -> _Float32 #c_call #foreign libc;
+    lrintf32 :: (__x: _Float32) -> s64 #c_call #foreign libc;
+    __lrintf32 :: (__x: _Float32) -> s64 #c_call #foreign libc;
+    lroundf32 :: (__x: _Float32) -> s64 #c_call #foreign libc;
+    __lroundf32 :: (__x: _Float32) -> s64 #c_call #foreign libc;
+    llogbf64 :: (__x: _Float64) -> s64 #c_call #foreign libc;
+    __llogbf64 :: (__x: _Float64) -> s64 #c_call #foreign libc;
+    scalblnf64 :: (__x: _Float64, __n: s64) -> _Float64 #c_call #foreign libc;
+    __scalblnf64 :: (__x: _Float64, __n: s64) -> _Float64 #c_call #foreign libc;
+    lrintf64 :: (__x: _Float64) -> s64 #c_call #foreign libc;
+    __lrintf64 :: (__x: _Float64) -> s64 #c_call #foreign libc;
+    lroundf64 :: (__x: _Float64) -> s64 #c_call #foreign libc;
+    __lroundf64 :: (__x: _Float64) -> s64 #c_call #foreign libc;
+    llogbf32x :: (__x: _Float32x) -> s64 #c_call #foreign libc;
+    __llogbf32x :: (__x: _Float32x) -> s64 #c_call #foreign libc;
+    scalblnf32x :: (__x: _Float32x, __n: s64) -> _Float32x #c_call #foreign libc;
+    __scalblnf32x :: (__x: _Float32x, __n: s64) -> _Float32x #c_call #foreign libc;
+    lrintf32x :: (__x: _Float32x) -> s64 #c_call #foreign libc;
+    __lrintf32x :: (__x: _Float32x) -> s64 #c_call #foreign libc;
+    lroundf32x :: (__x: _Float32x) -> s64 #c_call #foreign libc;
+    __lroundf32x :: (__x: _Float32x) -> s64 #c_call #foreign libc;
+
+    option :: struct {
+        name: *u8 #align 8;
+        has_arg: s32;
+        flag: *s32;
+        val: s32;
+    }
+
+    // Formatting a monetary value according to the current locale.
+    strfmon :: (__s: *u8, __maxsize: u64, __format: *u8, varargs_0: ..Any) -> s64 #c_call #foreign libc;
+    // Formatting a monetary value according to the given locale.
+    strfmon_l :: (__s: *u8, __maxsize: u64, __loc: locale_t, __format: *u8, varargs_0: ..Any) -> s64 #c_call #foreign libc;
+
+    qelem :: struct {
+        q_forw: *qelem #align 8;
+        q_back: *qelem;
+        q_data: [1] u8;
+    }
+
+    entry :: struct {
+        key: *u8 #align 8;
+        data: *void;
+    }
+
+    // Create a new hashing table which will at most contain NEL elements.
+    hcreate :: (__nel: u64) -> s32 #c_call #foreign libc;
+
+    // Data type for reentrant functions.
+    hsearch_data :: struct {
+        table: *_ENTRY #align 8;
+        size: u32;
+        filled: u32;
+    }
+
+    hcreate_r :: (__nel: u64, __htab: *hsearch_data) -> s32 #c_call #foreign libc;
+    // Perform linear search for KEY by comparing by COMPAR in an array [BASE,BASE+NMEMB*SIZE).
+    lfind :: (__key: *void, __base: *void, __nmemb: *u64, __size: u64, __compar: __compar_fn_t) -> *void #c_call #foreign libc;
+    // Perform linear search for KEY by comparing by COMPAR function in array [BASE,BASE+NMEMB*SIZE) and
+    // insert entry if not found.
+    lsearch :: (__key: *void, __base: *void, __nmemb: *u64, __size: u64, __compar: __compar_fn_t) -> *void #c_call #foreign libc;
+
+    ftw :: (__dir: *u8, __func: __ftw_func_t, __descriptors: s32) -> s32 #c_call #foreign libc;
+    ftw64 :: (__dir: *u8, __func: __ftw64_func_t, __descriptors: s32) -> s32 #c_call #foreign libc;
+    nftw :: (__dir: *u8, __func: __nftw_func_t, __descriptors: s32, __flag: s32) -> s32 #c_call #foreign libc;
+    nftw64 :: (__dir: *u8, __func: __nftw64_func_t, __descriptors: s32, __flag: s32) -> s32 #c_call #foreign libc;
+    __argz_create :: (__argv: **u8, __argz: **u8, __len: *u64) -> error_t #c_call #foreign libc;
+    argz_create :: (__argv: **u8, __argz: **u8, __len: *u64) -> error_t #c_call #foreign libc;
+    argz_create_sep :: (__string: *u8, __sep: s32, __argz: **u8, __len: *u64) -> error_t #c_call #foreign libc;
+    __argz_count :: (__argz: *u8, __len: u64) -> u64 #c_call #foreign libc;
+    argz_count :: (__argz: *u8, __len: u64) -> u64 #c_call #foreign libc;
+    __argz_extract :: (__argz: *u8, __len: u64, __argv: **u8) -> void #c_call #foreign libc;
+    argz_extract :: (__argz: *u8, __len: u64, __argv: **u8) -> void #c_call #foreign libc;
+    __argz_stringify :: (__argz: *u8, __len: u64, __sep: s32) -> void #c_call #foreign libc;
+    argz_stringify :: (__argz: *u8, __len: u64, __sep: s32) -> void #c_call #foreign libc;
+    argz_append :: (__argz: **u8, __argz_len: *u64, __buf: *u8, __buf_len: u64) -> error_t #c_call #foreign libc;
+    argz_add :: (__argz: **u8, __argz_len: *u64, __str: *u8) -> error_t #c_call #foreign libc;
+    argz_add_sep :: (__argz: **u8, __argz_len: *u64, __string: *u8, __delim: s32) -> error_t #c_call #foreign libc;
+    argz_delete :: (__argz: **u8, __argz_len: *u64, __entry: *u8) -> void #c_call #foreign libc;
+    argz_insert :: (__argz: **u8, __argz_len: *u64, __before: *u8, __entry: *u8) -> error_t #c_call #foreign libc;
+    argz_replace :: (__argz: **u8, __argz_len: *u64, __str: *u8, __with: *u8, __replace_count: *u32) -> error_t #c_call #foreign libc;
+    __argz_next :: (__argz: *u8, __argz_len: u64, __entry: *u8) -> *u8 #c_call #foreign libc;
+    argz_next :: (__argz: *u8, __argz_len: u64, __entry: *u8) -> *u8 #c_call #foreign libc;
+    // Returns a pointer to the entry in ENVZ for NAME, or 0 if there is none.
+    envz_entry :: (__envz: *u8, __envz_len: u64, __name: *u8) -> *u8 #c_call #foreign libc;
+    // Returns a pointer to the value portion of the entry in ENVZ for NAME, or 0 if there is none.
+    envz_get :: (__envz: *u8, __envz_len: u64, __name: *u8) -> *u8 #c_call #foreign libc;
+    // Adds an entry for NAME with value VALUE to ENVZ & `ENVZ_LEN`. If an entry with the same name
+    // already exists in ENVZ, it is removed. If VALUE is NULL, then the new entry will a special null
+    // one, for which [envz_get] will return NULL, although [envz_entry] will still return an entry;
+    // this is handy because when merging with another envz, the null entry can override an entry in the
+    // other one. Null entries can be removed with [envz_strip] ().
+    envz_add :: (__envz: **u8, __envz_len: *u64, __name: *u8, __value: *u8) -> error_t #c_call #foreign libc;
+    // Adds each entry in ENVZ2 to ENVZ & `ENVZ_LEN`, as if with [envz_add]. If OVERRIDE is true, then
+    // values in ENVZ2 will supersede those with the same name in ENV, otherwise not.
+    envz_merge :: (__envz: **u8, __envz_len: *u64, __envz2: *u8, __envz2_len: u64, __override: s32) -> error_t #c_call #foreign libc;
+    // Remove the entry for NAME from ENVZ & `ENVZ_LEN`, if any.
+    envz_remove :: (__envz: **u8, __envz_len: *u64, __name: *u8) -> void #c_call #foreign libc;
+    // Remove null entries.
+    envz_strip :: (__envz: **u8, __envz_len: *u64) -> void #c_call #foreign libc;
+
+    // Type of a printf specifier-arginfo function. INFO gives information about the format
+    // specification. N, ARGTYPES, *SIZE has to contain the size of the parameter for user-defined
+    // types, and return value are as for [parse_printf_format] except that -1 should be returned if the
+    // handler cannot handle this case. This allows to partially overwrite the functionality of existing
+    // format specifiers.
+    printf_arginfo_size_function :: #type (__info: *printf_info, __n: u64, __argtypes: *s32, __size: *s32) -> s32 #c_call;
+    // Old version of '`printf_arginfo_function`' without a SIZE parameter.
+    printf_arginfo_function :: #type (__info: *printf_info, __n: u64, __argtypes: *s32) -> s32 #c_call;
+    // Parse FMT, and fill in N elements of ARGTYPES with the types needed for the conversions FMT
+    // specifies. Returns the number of arguments required by FMT.
+    //
+    // The ARGINFO function registered with a user-defined format is passed a `struct printf_info`
+    // describing the format spec being parsed. A width or precision of `INT_MIN` means a `*` was used
+    // to indicate that the width/precision will come from an arg. The function should fill in the array
+    // it is passed with the types of the arguments it wants, and return the number of arguments it
+    // wants.
+    parse_printf_format :: (__fmt: *u8, __n: u64, __argtypes: *s32) -> u64 #c_call #foreign libc;
+
+    // This is the appropriate argument information function for `printf_size`.
+    printf_size_info :: (__info: *printf_info, __n: u64, __argtypes: *s32) -> s32 #c_call #foreign libc;
+    // Similar to `gettext` but select the plural form corresponding to the number N.
+    ngettext :: (__msgid1: *u8, __msgid2: *u8, __n: u64) -> *u8 #c_call #foreign libc;
+    // Similar to `dgettext` but select the plural form corresponding to the number N.
+    dngettext :: (__domainname: *u8, __msgid1: *u8, __msgid2: *u8, __n: u64) -> *u8 #c_call #foreign libc;
+    // Similar to `dcgettext` but select the plural form corresponding to the number N.
+    dcngettext :: (__domainname: *u8, __msgid1: *u8, __msgid2: *u8, __n: u64, __category: s32) -> *u8 #c_call #foreign libc;
+    // Write [char8_t] representation of multibyte character pointed to by S to PC8.
+    mbrtoc8 :: (__pc8: *char8_t, __s: *u8, __n: u64, __p: *mbstate_t) -> u64 #c_call #foreign libc;
+    // Write multibyte representation of [char8_t] C8 to S.
+    c8rtomb :: (__s: *u8, __c8: char8_t, __ps: *mbstate_t) -> u64 #c_call #foreign libc;
+    // Write [char16_t] representation of multibyte character pointed to by S to PC16.
+    mbrtoc16 :: (__pc16: *char16_t, __s: *u8, __n: u64, __p: *mbstate_t) -> u64 #c_call #foreign libc;
+    // Write multibyte representation of [char16_t] C16 to S.
+    c16rtomb :: (__s: *u8, __c16: char16_t, __ps: *mbstate_t) -> u64 #c_call #foreign libc;
+    // Write [char32_t] representation of multibyte character pointed to by S to PC32.
+    mbrtoc32 :: (__pc32: *char32_t, __s: *u8, __n: u64, __p: *mbstate_t) -> u64 #c_call #foreign libc;
+    // Write multibyte representation of [char32_t] C32 to S.
+    c32rtomb :: (__s: *u8, __c32: char32_t, __ps: *mbstate_t) -> u64 #c_call #foreign libc;
+    wctype_t :: u64;
 }
 
 FP_INT_UPWARD :: 0x0;
@@ -493,41 +1511,119 @@ M_2_SQRTPIf32x :: cast(float64) (1.1283791670955126); // 2/sqrt(pi)
 M_SQRT2f32x :: cast(float64) (1.4142135623730951); // sqrt(2)
 M_SQRT1_2f32x :: cast(float64) (0.7071067811865476); // 1/sqrt(2)
 
-#if CPU == .ARM64 {
-    FE_INVALID :: 1;
-    FE_DIVBYZERO :: 2;
-    FE_OVERFLOW :: 4;
-    FE_UNDERFLOW :: 8;
-    FE_INEXACT :: 16;
-    // Amount to shift by to convert an exception bit in FPSR to a an exception bit mask in FPCR.
-    FE_EXCEPT_SHIFT :: 8;
-    // All supported exceptions.
-    FE_ALL_EXCEPT :: FE_INVALID | FE_DIVBYZERO | FE_OVERFLOW | FE_UNDERFLOW | FE_INEXACT;
-    // Define bits representing rounding modes in the FPCR Rmode field.
-    FE_TONEAREST :: 0x000000;
-    FE_UPWARD :: 0x400000;
-    FE_DOWNWARD :: 0x800000;
-    FE_TOWARDZERO :: 0xc00000;
-} else #if ARCHITECTURE == .ARM {
-    FE_INVALID :: 1;
-    FE_DIVBYZERO :: 2;
-    FE_OVERFLOW :: 4;
-    FE_UNDERFLOW :: 8;
-    FE_INEXACT :: 16;
-    // Amount to shift by to convert an exception to a mask bit.
-    FE_EXCEPT_SHIFT :: 8;
-    // All supported exceptions.
-    FE_ALL_EXCEPT :: FE_INVALID | FE_DIVBYZERO | FE_OVERFLOW | FE_UNDERFLOW | FE_INEXACT;
-    FE_TONEAREST :: 0x0;
-    FE_UPWARD :: 0x400000;
-    FE_DOWNWARD :: 0x800000;
-    FE_TOWARDZERO :: 0xc00000;
+#if CPU == .X64 || ARCHITECTURE == .X86 {
+    FE_INVALID :: 0x01;
+    FE_DIVBYZERO :: 0x04;
+    FE_OVERFLOW :: 0x08;
+    FE_INEXACT :: 0x20;
+    FE_DOWNWARD :: 0x400;
+    FE_UPWARD :: 0x800;
+    FE_TOWARDZERO :: 0xc00;
+
+    FE :: enum u32 {
+        TONEAREST :: cast(u32) (0);
+        FE_TONEAREST :: TONEAREST;
+        DOWNWARD :: cast(u32) (1024);
+        FE_DOWNWARD :: DOWNWARD;
+        UPWARD :: cast(u32) (2048);
+        FE_UPWARD :: UPWARD;
+        TOWARDZERO :: cast(u32) (3072);
+        FE_TOWARDZERO :: TOWARDZERO;
+    }
 } else #if ARCHITECTURE == .POWERPC64 {
-    FE_INEXACT :: 1 << (31 - 6);
-    FE_DIVBYZERO :: 1 << (31 - 5);
-    FE_UNDERFLOW :: 1 << (31 - 4);
-    FE_OVERFLOW :: 1 << (31 - 3);
     FE_INVALID :: 1 << (31 - 2);
+    FE_DIVBYZERO :: 1 << (31 - 5);
+    FE_OVERFLOW :: 1 << (31 - 3);
+    FE_INEXACT :: 1 << (31 - 6);
+    FE_DOWNWARD :: 3;
+    FE_UPWARD :: 2;
+    FE_TOWARDZERO :: 1;
+
+    FE :: enum_flags u32 {
+        INEXACT :: cast(u32) (33554432);
+        FE_INEXACT :: INEXACT;
+        DIVBYZERO :: cast(u32) (67108864);
+        FE_DIVBYZERO :: DIVBYZERO;
+        UNDERFLOW :: cast(u32) (134217728);
+        FE_UNDERFLOW :: UNDERFLOW;
+        OVERFLOW :: cast(u32) (268435456);
+        FE_OVERFLOW :: OVERFLOW;
+
+        INVALID :: cast(u32) (536870912);
+        FE_INVALID :: INVALID;
+
+        INVALID_SNAN :: cast(u32) (16777216);
+        FE_INVALID_SNAN :: INVALID_SNAN;
+
+        INVALID_ISI :: cast(u32) (8388608);
+        FE_INVALID_ISI :: INVALID_ISI;
+
+        INVALID_IDI :: cast(u32) (4194304);
+        FE_INVALID_IDI :: INVALID_IDI;
+
+        INVALID_ZDZ :: cast(u32) (2097152);
+        FE_INVALID_ZDZ :: INVALID_ZDZ;
+
+        INVALID_IMZ :: cast(u32) (1048576);
+        FE_INVALID_IMZ :: INVALID_IMZ;
+
+        INVALID_COMPARE :: cast(u32) (524288);
+        FE_INVALID_COMPARE :: INVALID_COMPARE;
+
+        INVALID_SOFTWARE :: cast(u32) (1024);
+        FE_INVALID_SOFTWARE :: INVALID_SOFTWARE;
+
+        INVALID_SQRT :: cast(u32) (512);
+        FE_INVALID_SQRT :: INVALID_SQRT;
+
+        INVALID_INTEGER_CONVERSION :: cast(u32) (256);
+        FE_INVALID_INTEGER_CONVERSION :: INVALID_INTEGER_CONVERSION;
+    }
+} else #if ARCHITECTURE == .S390X {
+    FE_INVALID :: 0x80;
+    FE_DIVBYZERO :: 0x40;
+    FE_OVERFLOW :: 0x20;
+    FE_INEXACT :: 0x08;
+    FE_DOWNWARD :: 0x3;
+    FE_UPWARD :: 0x2;
+    FE_TOWARDZERO :: 0x1;
+
+    FE :: enum_flags u32 {
+        INVALID :: cast(u32) (128);
+        FE_INVALID :: INVALID;
+        DIVBYZERO :: cast(u32) (64);
+        FE_DIVBYZERO :: DIVBYZERO;
+        OVERFLOW :: cast(u32) (32);
+        FE_OVERFLOW :: OVERFLOW;
+        UNDERFLOW :: cast(u32) (16);
+        FE_UNDERFLOW :: UNDERFLOW;
+        INEXACT :: cast(u32) (8);
+        FE_INEXACT :: INEXACT;
+    }
+} else {
+    FE_INVALID :: 1;
+    FE_DIVBYZERO :: 2;
+    FE_OVERFLOW :: 4;
+    FE_INEXACT :: 16;
+    FE_DOWNWARD :: 0x800000;
+    FE_UPWARD :: 0x400000;
+    FE_TOWARDZERO :: 0xc00000;
+
+    FE :: enum_flags u32 {
+        INVALID :: cast(u32) (1);
+        FE_INVALID :: INVALID;
+        DIVBYZERO :: cast(u32) (2);
+        FE_DIVBYZERO :: DIVBYZERO;
+        OVERFLOW :: cast(u32) (4);
+        FE_OVERFLOW :: OVERFLOW;
+        UNDERFLOW :: cast(u32) (8);
+        FE_UNDERFLOW :: UNDERFLOW;
+        INEXACT :: cast(u32) (16);
+        FE_INEXACT :: INEXACT;
+    }
+}
+
+#if ARCHITECTURE == .POWERPC64 {
     FE_INVALID_SNAN :: 1 << (31 - 7);
     FE_INVALID_ISI :: 1 << (31 - 8);
     FE_INVALID_IDI :: 1 << (31 - 9);
@@ -538,36 +1634,45 @@ M_SQRT1_2f32x :: cast(float64) (0.7071067811865476); // 1/sqrt(2)
     FE_INVALID_SQRT :: 1 << (31 - 22);
     FE_INVALID_INTEGER_CONVERSION :: 1 << (31 - 23);
     FE_ALL_INVALID :: 33031936;
-    FE_ALL_EXCEPT :: FE_INEXACT | FE_DIVBYZERO | FE_UNDERFLOW | FE_OVERFLOW | FE_INVALID;
-    FE_TONEAREST :: 0x0;
-    FE_TOWARDZERO :: 1;
-    FE_UPWARD :: 2;
-    FE_DOWNWARD :: 3;
-} else #if ARCHITECTURE == .S390X {
-    FE_INVALID :: 0x80;
-    FE_DIVBYZERO :: 0x40;
-    FE_OVERFLOW :: 0x20;
+    __fe_dfl_env: fenv_t #elsewhere libc;
+    __fe_enabled_env: fenv_t #elsewhere libc;
+    __fe_nonieee_env: fenv_t #elsewhere libc;
+    __fe_dfl_mode: femode_t #elsewhere libc;
+}
+
+#if CPU == .ARM64 || ARCHITECTURE == .ARM {
+    FE_UNDERFLOW :: 8;
+} else #if ARCHITECTURE == .POWERPC64 {
+    FE_UNDERFLOW :: 1 << (31 - 4);
+} else {
     FE_UNDERFLOW :: 0x10;
-    FE_INEXACT :: 0x08;
+}
+
+#if CPU == .ARM64 {
+    // Amount to shift by to convert an exception bit in FPSR to a an exception bit mask in FPCR.
+    FE_EXCEPT_SHIFT :: 8;
+} else #if ARCHITECTURE == .ARM {
+    // Amount to shift by to convert an exception to a mask bit.
+    FE_EXCEPT_SHIFT :: 8;
+}
+
+#if CPU == .ARM64 || ARCHITECTURE == .ARM {
+    // All supported exceptions.
+    FE_ALL_EXCEPT :: FE_INVALID | FE_DIVBYZERO | FE_OVERFLOW | FE_UNDERFLOW | FE_INEXACT;
+} else #if ARCHITECTURE == .S390X {
     // We dont use the y bit of the DXC in the floating point control register as glibc has no FE
     // encoding for fe inexact incremented or fe inexact truncated. We currently use the flag bits in
     // the fpc as these are sticky for feholdenv & feupdatenv as it is defined in the HP Manpages.
     FE_ALL_EXCEPT :: FE_INEXACT | FE_DIVBYZERO | FE_UNDERFLOW | FE_OVERFLOW | FE_INVALID;
-    FE_TONEAREST :: 0x0;
-    FE_DOWNWARD :: 0x3;
-    FE_UPWARD :: 0x2;
-    FE_TOWARDZERO :: 0x1;
 } else {
-    FE_INVALID :: 0x01;
-    FE_DIVBYZERO :: 0x04;
-    FE_OVERFLOW :: 0x08;
-    FE_UNDERFLOW :: 0x10;
-    FE_INEXACT :: 0x20;
     FE_ALL_EXCEPT :: FE_INEXACT | FE_DIVBYZERO | FE_UNDERFLOW | FE_OVERFLOW | FE_INVALID;
+}
+
+#if CPU == .ARM64 {
+    // Define bits representing rounding modes in the FPCR Rmode field.
+    FE_TONEAREST :: 0x000000;
+} else {
     FE_TONEAREST :: 0x0;
-    FE_DOWNWARD :: 0x400;
-    FE_UPWARD :: 0x800;
-    FE_TOWARDZERO :: 0xc00;
 }
 
 // Names for the values of the '`has_arg`' field of 'struct option'.
@@ -599,129 +1704,22 @@ PA_FLAG_SHORT :: 1 << 10;
 PA_FLAG_PTR :: 1 << 11;
 // We define an additional symbol to signal that we use the GNU implementation of gettext.
 __USE_GNU_GETTEXT :: 1;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    memccpy :: (__dest: *void, __src: *void, __c: s32, __n: u32) -> *void #c_call #foreign libc;
-    // Compare N bytes of S1 and S2. Return zero if S1 and S2 are equal. Return some non-zero value
-    // otherwise.
-    //
-    // Essentially `__memcmpeq` has the exact same semantics as memcmp except the return value is less
-    // constrained. memcmp is always a correct implementation of `__memcmpeq`. As well !!memcmp,
-    // -memcmp, or bcmp are correct implementations.
-    //
-    // `__memcmpeq` is meant to be used by compilers when memcmp return is only used for its boolean
-    // value.
-    //
-    // `__memcmpeq` is declared only for use by compilers. Programs should continue to use memcmp.
-    __memcmpeq :: (__s1: *void, __s2: *void, __n: u32) -> s32 #c_call #foreign libc;
-    memchr :: (__s: *void, __c: s32, __n: u32) -> *void #c_call #foreign libc;
-} else {
-    memccpy :: (__dest: *void, __src: *void, __c: s32, __n: u64) -> *void #c_call #foreign libc;
-    // Compare N bytes of S1 and S2. Return zero if S1 and S2 are equal. Return some non-zero value
-    // otherwise.
-    //
-    // Essentially `__memcmpeq` has the exact same semantics as memcmp except the return value is less
-    // constrained. memcmp is always a correct implementation of `__memcmpeq`. As well !!memcmp,
-    // -memcmp, or bcmp are correct implementations.
-    //
-    // `__memcmpeq` is meant to be used by compilers when memcmp return is only used for its boolean
-    // value.
-    //
-    // `__memcmpeq` is declared only for use by compilers. Programs should continue to use memcmp.
-    __memcmpeq :: (__s1: *void, __s2: *void, __n: u64) -> s32 #c_call #foreign libc;
-    memchr :: (__s: *void, __c: s32, __n: u64) -> *void #c_call #foreign libc;
-}
-
 rawmemchr :: (__s: *void, __c: s32) -> *void #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    memrchr :: (__s: *void, __c: s32, __n: u32) -> *void #c_call #foreign libc;
-} else {
-    memrchr :: (__s: *void, __c: s32, __n: u64) -> *void #c_call #foreign libc;
-}
-
 // Copy SRC to DEST.
 strcpy :: (__dest: *u8, __src: *u8) -> *u8 #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // Copy no more than N characters of SRC to DEST.
-    strncpy :: (__dest: *u8, __src: *u8, __n: u32) -> *u8 #c_call #foreign libc;
-} else {
-    // Copy no more than N characters of SRC to DEST.
-    strncpy :: (__dest: *u8, __src: *u8, __n: u64) -> *u8 #c_call #foreign libc;
-}
-
 // Append SRC onto DEST.
 strcat :: (__dest: *u8, __src: *u8) -> *u8 #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // Append no more than N characters from SRC onto DEST.
-    strncat :: (__dest: *u8, __src: *u8, __n: u32) -> *u8 #c_call #foreign libc;
-} else {
-    // Append no more than N characters from SRC onto DEST.
-    strncat :: (__dest: *u8, __src: *u8, __n: u64) -> *u8 #c_call #foreign libc;
-}
-
 // Compare S1 and S2.
 strcmp :: (__s1: *u8, __s2: *u8) -> s32 #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // Compare N characters of S1 and S2.
-    strncmp :: (__s1: *u8, __s2: *u8, __n: u32) -> s32 #c_call #foreign libc;
-} else {
-    // Compare N characters of S1 and S2.
-    strncmp :: (__s1: *u8, __s2: *u8, __n: u64) -> s32 #c_call #foreign libc;
-}
-
 // Compare the collated forms of S1 and S2.
 strcoll :: (__s1: *u8, __s2: *u8) -> s32 #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // Put a transformation of SRC into no more than N bytes of DEST.
-    strxfrm :: (__dest: *u8, __src: *u8, __n: u32) -> u32 #c_call #foreign libc;
-} else {
-    // Put a transformation of SRC into no more than N bytes of DEST.
-    strxfrm :: (__dest: *u8, __src: *u8, __n: u64) -> u64 #c_call #foreign libc;
-}
-
 // Compare the collated forms of S1 and S2, using sorting rules from L.
 strcoll_l :: (__s1: *u8, __s2: *u8, __l: locale_t) -> s32 #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // Put a transformation of SRC into no more than N bytes of DEST, using sorting rules from L.
-    strxfrm_l :: (__dest: *u8, __src: *u8, __n: u32, __l: locale_t) -> u32 #c_call #foreign libc;
-} else {
-    // Put a transformation of SRC into no more than N bytes of DEST, using sorting rules from L.
-    strxfrm_l :: (__dest: *u8, __src: *u8, __n: u64, __l: locale_t) -> u64 #c_call #foreign libc;
-}
-
 // Duplicate S, returning an identical malloc'd string.
 strdup :: (__s: *u8) -> *u8 #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    strndup :: (__string: *u8, __n: u32) -> *u8 #c_call #foreign libc;
-} else {
-    strndup :: (__string: *u8, __n: u64) -> *u8 #c_call #foreign libc;
-}
-
 strchr :: (__s: *u8, __c: s32) -> *u8 #c_call #foreign libc;
 strrchr :: (__s: *u8, __c: s32) -> *u8 #c_call #foreign libc;
 strchrnul :: (__s: *u8, __c: s32) -> *u8 #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // Return the length of the initial segment of S which consists entirely of characters not in
-    // REJECT.
-    strcspn :: (__s: *u8, __reject: *u8) -> u32 #c_call #foreign libc;
-    // Return the length of the initial segment of S which consists entirely of characters in ACCEPT.
-    strspn :: (__s: *u8, __accept: *u8) -> u32 #c_call #foreign libc;
-} else {
-    // Return the length of the initial segment of S which consists entirely of characters not in
-    // REJECT.
-    strcspn :: (__s: *u8, __reject: *u8) -> u64 #c_call #foreign libc;
-    // Return the length of the initial segment of S which consists entirely of characters in ACCEPT.
-    strspn :: (__s: *u8, __accept: *u8) -> u64 #c_call #foreign libc;
-}
-
 strpbrk :: (__s: *u8, __accept: *u8) -> *u8 #c_call #foreign libc;
 strstr :: (__haystack: *u8, __needle: *u8) -> *u8 #c_call #foreign libc;
 // Divide S into tokens separated by characters in DELIM.
@@ -731,94 +1729,20 @@ strtok :: (__s: *u8, __delim: *u8) -> *u8 #c_call #foreign libc;
 __strtok_r :: (__s: *u8, __delim: *u8, __save_ptr: **u8) -> *u8 #c_call #foreign libc;
 strtok_r :: (__s: *u8, __delim: *u8, __save_ptr: **u8) -> *u8 #c_call #foreign libc;
 strcasestr :: (__haystack: *u8, __needle: *u8) -> *u8 #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // Find the first occurrence of NEEDLE in HAYSTACK. NEEDLE is NEEDLELEN bytes long; HAYSTACK is
-    // HAYSTACKLEN bytes long.
-    memmem :: (__haystack: *void, __haystacklen: u32, __needle: *void, __needlelen: u32) -> *void #c_call #foreign libc;
-    // Copy N bytes of SRC to DEST, return pointer to bytes after the last written byte.
-    __mempcpy :: (__dest: *void, __src: *void, __n: u32) -> *void #c_call #foreign libc;
-    mempcpy :: (__dest: *void, __src: *void, __n: u32) -> *void #c_call #foreign libc;
-    // Return the length of S.
-    strlen :: (__s: *u8) -> u32 #c_call #foreign libc;
-    // Find the length of STRING, but scan at most MAXLEN characters. If no '\0' terminator is found in
-    // that many characters, return MAXLEN.
-    strnlen :: (__string: *u8, __maxlen: u32) -> u32 #c_call #foreign libc;
-} else {
-    // Find the first occurrence of NEEDLE in HAYSTACK. NEEDLE is NEEDLELEN bytes long; HAYSTACK is
-    // HAYSTACKLEN bytes long.
-    memmem :: (__haystack: *void, __haystacklen: u64, __needle: *void, __needlelen: u64) -> *void #c_call #foreign libc;
-    // Copy N bytes of SRC to DEST, return pointer to bytes after the last written byte.
-    __mempcpy :: (__dest: *void, __src: *void, __n: u64) -> *void #c_call #foreign libc;
-    mempcpy :: (__dest: *void, __src: *void, __n: u64) -> *void #c_call #foreign libc;
-    // Return the length of S.
-    strlen :: (__s: *u8) -> u64 #c_call #foreign libc;
-    // Find the length of STRING, but scan at most MAXLEN characters. If no '\0' terminator is found in
-    // that many characters, return MAXLEN.
-    strnlen :: (__string: *u8, __maxlen: u64) -> u64 #c_call #foreign libc;
-}
-
 // Return a string describing the meaning of the `errno` code in ERRNUM.
 strerror :: (__errnum: s32) -> *u8 #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // If a temporary buffer is required, at most BUFLEN bytes of BUF will be used.
-    strerror_r :: (__errnum: s32, __buf: *u8, __buflen: u32) -> *u8 #c_call #foreign libc;
-} else {
-    // If a temporary buffer is required, at most BUFLEN bytes of BUF will be used.
-    strerror_r :: (__errnum: s32, __buf: *u8, __buflen: u64) -> *u8 #c_call #foreign libc;
-}
-
 // Return a string describing the meaning of tthe error in ERR.
 strerrordesc_np :: (__err: s32) -> *u8 #c_call #foreign libc;
 // Return a string with the error name in ERR.
 strerrorname_np :: (__err: s32) -> *u8 #c_call #foreign libc;
 // Translate error number to string according to the locale L.
 strerror_l :: (__errnum: s32, __l: locale_t) -> *u8 #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    bcmp :: (__s1: *void, __s2: *void, __n: u32) -> s32 #c_call #foreign libc;
-    bcopy :: (__src: *void, __dest: *void, __n: u32) -> void #c_call #foreign libc;
-    bzero :: (__s: *void, __n: u32) -> void #c_call #foreign libc;
-} else {
-    bcmp :: (__s1: *void, __s2: *void, __n: u64) -> s32 #c_call #foreign libc;
-    bcopy :: (__src: *void, __dest: *void, __n: u64) -> void #c_call #foreign libc;
-    bzero :: (__s: *void, __n: u64) -> void #c_call #foreign libc;
-}
-
 index :: (__s: *u8, __c: s32) -> *u8 #c_call #foreign libc;
 rindex :: (__s: *u8, __c: s32) -> *u8 #c_call #foreign libc;
 ffs :: (__i: s32) -> s32 #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    ffsl :: (__l: s32) -> s32 #c_call #foreign libc;
-} else {
-    ffsl :: (__l: s64) -> s32 #c_call #foreign libc;
-}
-
 ffsll :: (__ll: s64) -> s32 #c_call #foreign libc;
 strcasecmp :: (__s1: *u8, __s2: *u8) -> s32 #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    strncasecmp :: (__s1: *u8, __s2: *u8, __n: u32) -> s32 #c_call #foreign libc;
-} else {
-    strncasecmp :: (__s1: *u8, __s2: *u8, __n: u64) -> s32 #c_call #foreign libc;
-}
-
 strcasecmp_l :: (__s1: *u8, __s2: *u8, __loc: locale_t) -> s32 #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    strncasecmp_l :: (__s1: *u8, __s2: *u8, __n: u32, __loc: locale_t) -> s32 #c_call #foreign libc;
-    // Set N bytes of S to 0. The compiler will not delete a call to this function, even if S is dead
-    // after the call.
-    explicit_bzero :: (__s: *void, __n: u32) -> void #c_call #foreign libc;
-} else {
-    strncasecmp_l :: (__s1: *u8, __s2: *u8, __n: u64, __loc: locale_t) -> s32 #c_call #foreign libc;
-    // Set N bytes of S to 0. The compiler will not delete a call to this function, even if S is dead
-    // after the call.
-    explicit_bzero :: (__s: *void, __n: u64) -> void #c_call #foreign libc;
-}
-
 // Return the next DELIM-delimited token from *STRINGP, terminating it with a '\0', and update
 // *STRINGP to point past it.
 strsep :: (__stringp: **u8, __delim: *u8) -> *u8 #c_call #foreign libc;
@@ -831,137 +1755,15 @@ sigdescr_np :: (__sig: s32) -> *u8 #c_call #foreign libc;
 // Copy SRC to DEST, returning the address of the terminating '\0' in DEST.
 __stpcpy :: (__dest: *u8, __src: *u8) -> *u8 #c_call #foreign libc;
 stpcpy :: (__dest: *u8, __src: *u8) -> *u8 #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // Copy no more than N characters of SRC to DEST, returning the address of the last character
-    // written into DEST.
-    __stpncpy :: (__dest: *u8, __src: *u8, __n: u32) -> *u8 #c_call #foreign libc;
-    stpncpy :: (__dest: *u8, __src: *u8, __n: u32) -> *u8 #c_call #foreign libc;
-} else {
-    // Copy no more than N characters of SRC to DEST, returning the address of the last character
-    // written into DEST.
-    __stpncpy :: (__dest: *u8, __src: *u8, __n: u64) -> *u8 #c_call #foreign libc;
-    stpncpy :: (__dest: *u8, __src: *u8, __n: u64) -> *u8 #c_call #foreign libc;
-}
-
 // Compare S1 and S2 as strings holding name & indices/version numbers.
 strverscmp :: (__s1: *u8, __s2: *u8) -> s32 #c_call #foreign libc;
 // Sautee STRING briskly.
 strfry :: (__string: *u8) -> *u8 #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // Frobnicate N bytes of S.
-    memfrob :: (__s: *void, __n: u32) -> *void #c_call #foreign libc;
-} else {
-    // Frobnicate N bytes of S.
-    memfrob :: (__s: *void, __n: u64) -> *void #c_call #foreign libc;
-}
-
 optarg: *u8 #elsewhere libc;
 optind: s32 #elsewhere libc;
 opterr: s32 #elsewhere libc;
 optopt: s32 #elsewhere libc;
 getopt :: (___argc: s32, ___argv: **u8, __shortopts: *u8) -> s32 #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // Structure giving information about numeric and monetary notation.
-    lconv :: struct {
-        decimal_point: *u8 #align 4; // Decimal point character.
-        thousands_sep: *u8; // Thousands separator.
-        // Each element is the number of digits in each group; elements with higher indices are farther
-        // left. An element with value `CHAR_MAX` means that no further grouping is done. An element with
-        // value 0 means that the previous element is used for all groups farther left.
-        grouping: *u8;
-        // First three chars are a currency symbol from ISO 4217. Fourth char is the separator. Fifth char
-        // is '\0'.
-        int_curr_symbol: *u8;
-        currency_symbol: *u8; // Local currency symbol.
-        mon_decimal_point: *u8; // Decimal point character.
-        mon_thousands_sep: *u8; // Thousands separator.
-        mon_grouping: *u8; // Like `grouping` element (above).
-        positive_sign: *u8; // Sign for positive values.
-        negative_sign: *u8; // Sign for negative values.
-        int_frac_digits: u8; // Int'l fractional digits.
-        frac_digits: u8; // Local fractional digits.
-        // 1 if `currency_symbol` precedes a positive value, 0 if succeeds.
-        p_cs_precedes: u8;
-        // 1 iff a space separates `currency_symbol` from a positive value.
-        p_sep_by_space: u8;
-        // 1 if `currency_symbol` precedes a negative value, 0 if succeeds.
-        n_cs_precedes: u8;
-        // 1 iff a space separates `currency_symbol` from a negative value.
-        n_sep_by_space: u8;
-        // Positive and negative sign positions: 0 Parentheses surround the quantity and `currency_symbol`.
-        // 1 The sign string precedes the quantity and `currency_symbol`. 2 The sign string follows the
-        // quantity and `currency_symbol`. 3 The sign string immediately precedes the `currency_symbol`. 4
-        // The sign string immediately follows the `currency_symbol`.
-        p_sign_posn: u8;
-        n_sign_posn: u8;
-        // 1 if `int_curr_symbol` precedes a positive value, 0 if succeeds.
-        int_p_cs_precedes: u8;
-        // 1 iff a space separates `int_curr_symbol` from a positive value.
-        int_p_sep_by_space: u8;
-        // 1 if `int_curr_symbol` precedes a negative value, 0 if succeeds.
-        int_n_cs_precedes: u8;
-        // 1 iff a space separates `int_curr_symbol` from a negative value.
-        int_n_sep_by_space: u8;
-        // Positive and negative sign positions: 0 Parentheses surround the quantity and `int_curr_symbol`.
-        // 1 The sign string precedes the quantity and `int_curr_symbol`. 2 The sign string follows the
-        // quantity and `int_curr_symbol`. 3 The sign string immediately precedes the `int_curr_symbol`. 4
-        // The sign string immediately follows the `int_curr_symbol`.
-        int_p_sign_posn: u8;
-        int_n_sign_posn: u8;
-    }
-} else {
-    // Structure giving information about numeric and monetary notation.
-    lconv :: struct {
-        decimal_point: *u8 #align 8; // Decimal point character.
-        thousands_sep: *u8; // Thousands separator.
-        // Each element is the number of digits in each group; elements with higher indices are farther
-        // left. An element with value `CHAR_MAX` means that no further grouping is done. An element with
-        // value 0 means that the previous element is used for all groups farther left.
-        grouping: *u8;
-        // First three chars are a currency symbol from ISO 4217. Fourth char is the separator. Fifth char
-        // is '\0'.
-        int_curr_symbol: *u8;
-        currency_symbol: *u8; // Local currency symbol.
-        mon_decimal_point: *u8; // Decimal point character.
-        mon_thousands_sep: *u8; // Thousands separator.
-        mon_grouping: *u8; // Like `grouping` element (above).
-        positive_sign: *u8; // Sign for positive values.
-        negative_sign: *u8; // Sign for negative values.
-        int_frac_digits: u8; // Int'l fractional digits.
-        frac_digits: u8; // Local fractional digits.
-        // 1 if `currency_symbol` precedes a positive value, 0 if succeeds.
-        p_cs_precedes: u8;
-        // 1 iff a space separates `currency_symbol` from a positive value.
-        p_sep_by_space: u8;
-        // 1 if `currency_symbol` precedes a negative value, 0 if succeeds.
-        n_cs_precedes: u8;
-        // 1 iff a space separates `currency_symbol` from a negative value.
-        n_sep_by_space: u8;
-        // Positive and negative sign positions: 0 Parentheses surround the quantity and `currency_symbol`.
-        // 1 The sign string precedes the quantity and `currency_symbol`. 2 The sign string follows the
-        // quantity and `currency_symbol`. 3 The sign string immediately precedes the `currency_symbol`. 4
-        // The sign string immediately follows the `currency_symbol`.
-        p_sign_posn: u8;
-        n_sign_posn: u8;
-        // 1 if `int_curr_symbol` precedes a positive value, 0 if succeeds.
-        int_p_cs_precedes: u8;
-        // 1 iff a space separates `int_curr_symbol` from a positive value.
-        int_p_sep_by_space: u8;
-        // 1 if `int_curr_symbol` precedes a negative value, 0 if succeeds.
-        int_n_cs_precedes: u8;
-        // 1 iff a space separates `int_curr_symbol` from a negative value.
-        int_n_sep_by_space: u8;
-        // Positive and negative sign positions: 0 Parentheses surround the quantity and `int_curr_symbol`.
-        // 1 The sign string precedes the quantity and `int_curr_symbol`. 2 The sign string follows the
-        // quantity and `int_curr_symbol`. 3 The sign string immediately precedes the `int_curr_symbol`. 4
-        // The sign string immediately follows the `int_curr_symbol`.
-        int_p_sign_posn: u8;
-        int_n_sign_posn: u8;
-    }
-}
 
 // Set and/or return the current locale.
 setlocale :: (__category: s32, __locale: *u8) -> *u8 #c_call #foreign libc;
@@ -982,624 +1784,80 @@ freelocale :: (__dataset: locale_t) -> void #c_call #foreign libc;
 // `setlocale`.
 uselocale :: (__dataset: locale_t) -> locale_t #c_call #foreign libc;
 
-#if CPU == .ARM64 {
-    // Copy SRC to DEST.
-    wcscpy :: (__dest: *u32, __src: *u32) -> *u32 #c_call #foreign libc;
-    // Copy no more than N wide-characters of SRC to DEST.
-    wcsncpy :: (__dest: *u32, __src: *u32, __n: u64) -> *u32 #c_call #foreign libc;
-    // Append SRC onto DEST.
-    wcscat :: (__dest: *u32, __src: *u32) -> *u32 #c_call #foreign libc;
-    // Append no more than N wide-characters of SRC onto DEST.
-    wcsncat :: (__dest: *u32, __src: *u32, __n: u64) -> *u32 #c_call #foreign libc;
-    // Compare S1 and S2.
-    wcscmp :: (__s1: *u32, __s2: *u32) -> s32 #c_call #foreign libc;
-    // Compare N wide-characters of S1 and S2.
-    wcsncmp :: (__s1: *u32, __s2: *u32, __n: u64) -> s32 #c_call #foreign libc;
-    // Compare S1 and S2, ignoring case.
-    wcscasecmp :: (__s1: *u32, __s2: *u32) -> s32 #c_call #foreign libc;
-    // Compare no more than N chars of S1 and S2, ignoring case.
-    wcsncasecmp :: (__s1: *u32, __s2: *u32, __n: u64) -> s32 #c_call #foreign libc;
-    // Similar to the two functions above but take the information from the provided locale and not the
-    // global locale.
-    wcscasecmp_l :: (__s1: *u32, __s2: *u32, __loc: locale_t) -> s32 #c_call #foreign libc;
-    wcsncasecmp_l :: (__s1: *u32, __s2: *u32, __n: u64, __loc: locale_t) -> s32 #c_call #foreign libc;
-    // Compare S1 and S2, both interpreted as appropriate to the [LC_COLLATE] category of the current
-    // locale.
-    wcscoll :: (__s1: *u32, __s2: *u32) -> s32 #c_call #foreign libc;
-    // Transform S2 into array pointed to by S1 such that if wcscmp is applied to two transformed
-    // strings the result is the as applying `wcscoll` to the original strings.
-    wcsxfrm :: (__s1: *u32, __s2: *u32, __n: u64) -> u64 #c_call #foreign libc;
-    // Compare S1 and S2, both interpreted as appropriate to the [LC_COLLATE] category of the given
-    // locale.
-    wcscoll_l :: (__s1: *u32, __s2: *u32, __loc: locale_t) -> s32 #c_call #foreign libc;
-    // Transform S2 into array pointed to by S1 such that if wcscmp is applied to two transformed
-    // strings the result is the as applying `wcscoll` to the original strings.
-    wcsxfrm_l :: (__s1: *u32, __s2: *u32, __n: u64, __loc: locale_t) -> u64 #c_call #foreign libc;
-    // Duplicate S, returning an identical malloc'd string.
-    wcsdup :: (__s: *u32) -> *u32 #c_call #foreign libc;
-    wcschr :: (__wcs: *u32, __wc: u32) -> *u32 #c_call #foreign libc;
-    wcsrchr :: (__wcs: *u32, __wc: u32) -> *u32 #c_call #foreign libc;
-    // This function is similar to `wcschr`. But it returns a pointer to the closing NUL wide character
-    // in case C is not found in S.
-    wcschrnul :: (__s: *u32, __wc: u32) -> *u32 #c_call #foreign libc;
-    // Return the length of the initial segmet of WCS which consists entirely of wide characters not in
-    // REJECT.
-    wcscspn :: (__wcs: *u32, __reject: *u32) -> u64 #c_call #foreign libc;
-    // Return the length of the initial segmet of WCS which consists entirely of wide characters in
-    // ACCEPT.
-    wcsspn :: (__wcs: *u32, __accept: *u32) -> u64 #c_call #foreign libc;
-    wcspbrk :: (__wcs: *u32, __accept: *u32) -> *u32 #c_call #foreign libc;
-    wcsstr :: (__haystack: *u32, __needle: *u32) -> *u32 #c_call #foreign libc;
-    // Divide WCS into tokens separated by characters in DELIM.
-    wcstok :: (__s: *u32, __delim: *u32, __ptr: **u32) -> *u32 #c_call #foreign libc;
-    // Return the number of wide characters in S.
-    wcslen :: (__s: *u32) -> u64 #c_call #foreign libc;
-    wcswcs :: (__haystack: *u32, __needle: *u32) -> *u32 #c_call #foreign libc;
-    // Return the number of wide characters in S, but at most MAXLEN.
-    wcsnlen :: (__s: *u32, __maxlen: u64) -> u64 #c_call #foreign libc;
-    wmemchr :: (__s: *u32, __c: u32, __n: u64) -> *u32 #c_call #foreign libc;
-    // Compare N wide characters of S1 and S2.
-    wmemcmp :: (__s1: *u32, __s2: *u32, __n: u64) -> s32 #c_call #foreign libc;
-    // Copy N wide characters of SRC to DEST.
-    wmemcpy :: (__s1: *u32, __s2: *u32, __n: u64) -> *u32 #c_call #foreign libc;
-    // Copy N wide characters of SRC to DEST, guaranteeing correct behavior for overlapping strings.
-    wmemmove :: (__s1: *u32, __s2: *u32, __n: u64) -> *u32 #c_call #foreign libc;
-    // Set N wide characters of S to C.
-    wmemset :: (__s: *u32, __c: u32, __n: u64) -> *u32 #c_call #foreign libc;
-    // Copy N wide characters of SRC to DEST and return pointer to following wide character.
-    wmempcpy :: (__s1: *u32, __s2: *u32, __n: u64) -> *u32 #c_call #foreign libc;
-} else #if ARCHITECTURE == .X86 {
-    // Copy SRC to DEST.
-    wcscpy :: (__dest: *s32, __src: *s32) -> *s32 #c_call #foreign libc;
-    // Copy no more than N wide-characters of SRC to DEST.
-    wcsncpy :: (__dest: *s32, __src: *s32, __n: u32) -> *s32 #c_call #foreign libc;
-    // Append SRC onto DEST.
-    wcscat :: (__dest: *s32, __src: *s32) -> *s32 #c_call #foreign libc;
-    // Append no more than N wide-characters of SRC onto DEST.
-    wcsncat :: (__dest: *s32, __src: *s32, __n: u32) -> *s32 #c_call #foreign libc;
-    // Compare S1 and S2.
-    wcscmp :: (__s1: *s32, __s2: *s32) -> s32 #c_call #foreign libc;
-    // Compare N wide-characters of S1 and S2.
-    wcsncmp :: (__s1: *s32, __s2: *s32, __n: u32) -> s32 #c_call #foreign libc;
-    // Compare S1 and S2, ignoring case.
-    wcscasecmp :: (__s1: *s32, __s2: *s32) -> s32 #c_call #foreign libc;
-    // Compare no more than N chars of S1 and S2, ignoring case.
-    wcsncasecmp :: (__s1: *s32, __s2: *s32, __n: u32) -> s32 #c_call #foreign libc;
-    // Similar to the two functions above but take the information from the provided locale and not the
-    // global locale.
-    wcscasecmp_l :: (__s1: *s32, __s2: *s32, __loc: locale_t) -> s32 #c_call #foreign libc;
-    wcsncasecmp_l :: (__s1: *s32, __s2: *s32, __n: u32, __loc: locale_t) -> s32 #c_call #foreign libc;
-    // Compare S1 and S2, both interpreted as appropriate to the [LC_COLLATE] category of the current
-    // locale.
-    wcscoll :: (__s1: *s32, __s2: *s32) -> s32 #c_call #foreign libc;
-    // Transform S2 into array pointed to by S1 such that if wcscmp is applied to two transformed
-    // strings the result is the as applying `wcscoll` to the original strings.
-    wcsxfrm :: (__s1: *s32, __s2: *s32, __n: u32) -> u32 #c_call #foreign libc;
-    // Compare S1 and S2, both interpreted as appropriate to the [LC_COLLATE] category of the given
-    // locale.
-    wcscoll_l :: (__s1: *s32, __s2: *s32, __loc: locale_t) -> s32 #c_call #foreign libc;
-    // Transform S2 into array pointed to by S1 such that if wcscmp is applied to two transformed
-    // strings the result is the as applying `wcscoll` to the original strings.
-    wcsxfrm_l :: (__s1: *s32, __s2: *s32, __n: u32, __loc: locale_t) -> u32 #c_call #foreign libc;
-    // Duplicate S, returning an identical malloc'd string.
-    wcsdup :: (__s: *s32) -> *s32 #c_call #foreign libc;
-    wcschr :: (__wcs: *s32, __wc: s32) -> *s32 #c_call #foreign libc;
-    wcsrchr :: (__wcs: *s32, __wc: s32) -> *s32 #c_call #foreign libc;
-    // This function is similar to `wcschr`. But it returns a pointer to the closing NUL wide character
-    // in case C is not found in S.
-    wcschrnul :: (__s: *s32, __wc: s32) -> *s32 #c_call #foreign libc;
-    // Return the length of the initial segmet of WCS which consists entirely of wide characters not in
-    // REJECT.
-    wcscspn :: (__wcs: *s32, __reject: *s32) -> u32 #c_call #foreign libc;
-    // Return the length of the initial segmet of WCS which consists entirely of wide characters in
-    // ACCEPT.
-    wcsspn :: (__wcs: *s32, __accept: *s32) -> u32 #c_call #foreign libc;
-    wcspbrk :: (__wcs: *s32, __accept: *s32) -> *s32 #c_call #foreign libc;
-    wcsstr :: (__haystack: *s32, __needle: *s32) -> *s32 #c_call #foreign libc;
-    // Divide WCS into tokens separated by characters in DELIM.
-    wcstok :: (__s: *s32, __delim: *s32, __ptr: **s32) -> *s32 #c_call #foreign libc;
-    // Return the number of wide characters in S.
-    wcslen :: (__s: *s32) -> u32 #c_call #foreign libc;
-    wcswcs :: (__haystack: *s32, __needle: *s32) -> *s32 #c_call #foreign libc;
-    // Return the number of wide characters in S, but at most MAXLEN.
-    wcsnlen :: (__s: *s32, __maxlen: u32) -> u32 #c_call #foreign libc;
-    wmemchr :: (__s: *s32, __c: s32, __n: u32) -> *s32 #c_call #foreign libc;
-    // Compare N wide characters of S1 and S2.
-    wmemcmp :: (__s1: *s32, __s2: *s32, __n: u32) -> s32 #c_call #foreign libc;
-    // Copy N wide characters of SRC to DEST.
-    wmemcpy :: (__s1: *s32, __s2: *s32, __n: u32) -> *s32 #c_call #foreign libc;
-    // Copy N wide characters of SRC to DEST, guaranteeing correct behavior for overlapping strings.
-    wmemmove :: (__s1: *s32, __s2: *s32, __n: u32) -> *s32 #c_call #foreign libc;
-    // Set N wide characters of S to C.
-    wmemset :: (__s: *s32, __c: s32, __n: u32) -> *s32 #c_call #foreign libc;
-    // Copy N wide characters of SRC to DEST and return pointer to following wide character.
-    wmempcpy :: (__s1: *s32, __s2: *s32, __n: u32) -> *s32 #c_call #foreign libc;
-} else #if ARCHITECTURE == .ARM {
-    // Copy SRC to DEST.
-    wcscpy :: (__dest: *u32, __src: *u32) -> *u32 #c_call #foreign libc;
-    // Copy no more than N wide-characters of SRC to DEST.
-    wcsncpy :: (__dest: *u32, __src: *u32, __n: u32) -> *u32 #c_call #foreign libc;
-    // Append SRC onto DEST.
-    wcscat :: (__dest: *u32, __src: *u32) -> *u32 #c_call #foreign libc;
-    // Append no more than N wide-characters of SRC onto DEST.
-    wcsncat :: (__dest: *u32, __src: *u32, __n: u32) -> *u32 #c_call #foreign libc;
-    // Compare S1 and S2.
-    wcscmp :: (__s1: *u32, __s2: *u32) -> s32 #c_call #foreign libc;
-    // Compare N wide-characters of S1 and S2.
-    wcsncmp :: (__s1: *u32, __s2: *u32, __n: u32) -> s32 #c_call #foreign libc;
-    // Compare S1 and S2, ignoring case.
-    wcscasecmp :: (__s1: *u32, __s2: *u32) -> s32 #c_call #foreign libc;
-    // Compare no more than N chars of S1 and S2, ignoring case.
-    wcsncasecmp :: (__s1: *u32, __s2: *u32, __n: u32) -> s32 #c_call #foreign libc;
-    // Similar to the two functions above but take the information from the provided locale and not the
-    // global locale.
-    wcscasecmp_l :: (__s1: *u32, __s2: *u32, __loc: locale_t) -> s32 #c_call #foreign libc;
-    wcsncasecmp_l :: (__s1: *u32, __s2: *u32, __n: u32, __loc: locale_t) -> s32 #c_call #foreign libc;
-    // Compare S1 and S2, both interpreted as appropriate to the [LC_COLLATE] category of the current
-    // locale.
-    wcscoll :: (__s1: *u32, __s2: *u32) -> s32 #c_call #foreign libc;
-    // Transform S2 into array pointed to by S1 such that if wcscmp is applied to two transformed
-    // strings the result is the as applying `wcscoll` to the original strings.
-    wcsxfrm :: (__s1: *u32, __s2: *u32, __n: u32) -> u32 #c_call #foreign libc;
-    // Compare S1 and S2, both interpreted as appropriate to the [LC_COLLATE] category of the given
-    // locale.
-    wcscoll_l :: (__s1: *u32, __s2: *u32, __loc: locale_t) -> s32 #c_call #foreign libc;
-    // Transform S2 into array pointed to by S1 such that if wcscmp is applied to two transformed
-    // strings the result is the as applying `wcscoll` to the original strings.
-    wcsxfrm_l :: (__s1: *u32, __s2: *u32, __n: u32, __loc: locale_t) -> u32 #c_call #foreign libc;
-    // Duplicate S, returning an identical malloc'd string.
-    wcsdup :: (__s: *u32) -> *u32 #c_call #foreign libc;
-    wcschr :: (__wcs: *u32, __wc: u32) -> *u32 #c_call #foreign libc;
-    wcsrchr :: (__wcs: *u32, __wc: u32) -> *u32 #c_call #foreign libc;
-    // This function is similar to `wcschr`. But it returns a pointer to the closing NUL wide character
-    // in case C is not found in S.
-    wcschrnul :: (__s: *u32, __wc: u32) -> *u32 #c_call #foreign libc;
-    // Return the length of the initial segmet of WCS which consists entirely of wide characters not in
-    // REJECT.
-    wcscspn :: (__wcs: *u32, __reject: *u32) -> u32 #c_call #foreign libc;
-    // Return the length of the initial segmet of WCS which consists entirely of wide characters in
-    // ACCEPT.
-    wcsspn :: (__wcs: *u32, __accept: *u32) -> u32 #c_call #foreign libc;
-    wcspbrk :: (__wcs: *u32, __accept: *u32) -> *u32 #c_call #foreign libc;
-    wcsstr :: (__haystack: *u32, __needle: *u32) -> *u32 #c_call #foreign libc;
-    // Divide WCS into tokens separated by characters in DELIM.
-    wcstok :: (__s: *u32, __delim: *u32, __ptr: **u32) -> *u32 #c_call #foreign libc;
-    // Return the number of wide characters in S.
-    wcslen :: (__s: *u32) -> u32 #c_call #foreign libc;
-    wcswcs :: (__haystack: *u32, __needle: *u32) -> *u32 #c_call #foreign libc;
-    // Return the number of wide characters in S, but at most MAXLEN.
-    wcsnlen :: (__s: *u32, __maxlen: u32) -> u32 #c_call #foreign libc;
-    wmemchr :: (__s: *u32, __c: u32, __n: u32) -> *u32 #c_call #foreign libc;
-    // Compare N wide characters of S1 and S2.
-    wmemcmp :: (__s1: *u32, __s2: *u32, __n: u32) -> s32 #c_call #foreign libc;
-    // Copy N wide characters of SRC to DEST.
-    wmemcpy :: (__s1: *u32, __s2: *u32, __n: u32) -> *u32 #c_call #foreign libc;
-    // Copy N wide characters of SRC to DEST, guaranteeing correct behavior for overlapping strings.
-    wmemmove :: (__s1: *u32, __s2: *u32, __n: u32) -> *u32 #c_call #foreign libc;
-    // Set N wide characters of S to C.
-    wmemset :: (__s: *u32, __c: u32, __n: u32) -> *u32 #c_call #foreign libc;
-    // Copy N wide characters of SRC to DEST and return pointer to following wide character.
-    wmempcpy :: (__s1: *u32, __s2: *u32, __n: u32) -> *u32 #c_call #foreign libc;
-} else {
-    // Copy SRC to DEST.
-    wcscpy :: (__dest: *s32, __src: *s32) -> *s32 #c_call #foreign libc;
-    // Copy no more than N wide-characters of SRC to DEST.
-    wcsncpy :: (__dest: *s32, __src: *s32, __n: u64) -> *s32 #c_call #foreign libc;
-    // Append SRC onto DEST.
-    wcscat :: (__dest: *s32, __src: *s32) -> *s32 #c_call #foreign libc;
-    // Append no more than N wide-characters of SRC onto DEST.
-    wcsncat :: (__dest: *s32, __src: *s32, __n: u64) -> *s32 #c_call #foreign libc;
-    // Compare S1 and S2.
-    wcscmp :: (__s1: *s32, __s2: *s32) -> s32 #c_call #foreign libc;
-    // Compare N wide-characters of S1 and S2.
-    wcsncmp :: (__s1: *s32, __s2: *s32, __n: u64) -> s32 #c_call #foreign libc;
-    // Compare S1 and S2, ignoring case.
-    wcscasecmp :: (__s1: *s32, __s2: *s32) -> s32 #c_call #foreign libc;
-    // Compare no more than N chars of S1 and S2, ignoring case.
-    wcsncasecmp :: (__s1: *s32, __s2: *s32, __n: u64) -> s32 #c_call #foreign libc;
-    // Similar to the two functions above but take the information from the provided locale and not the
-    // global locale.
-    wcscasecmp_l :: (__s1: *s32, __s2: *s32, __loc: locale_t) -> s32 #c_call #foreign libc;
-    wcsncasecmp_l :: (__s1: *s32, __s2: *s32, __n: u64, __loc: locale_t) -> s32 #c_call #foreign libc;
-    // Compare S1 and S2, both interpreted as appropriate to the [LC_COLLATE] category of the current
-    // locale.
-    wcscoll :: (__s1: *s32, __s2: *s32) -> s32 #c_call #foreign libc;
-    // Transform S2 into array pointed to by S1 such that if wcscmp is applied to two transformed
-    // strings the result is the as applying `wcscoll` to the original strings.
-    wcsxfrm :: (__s1: *s32, __s2: *s32, __n: u64) -> u64 #c_call #foreign libc;
-    // Compare S1 and S2, both interpreted as appropriate to the [LC_COLLATE] category of the given
-    // locale.
-    wcscoll_l :: (__s1: *s32, __s2: *s32, __loc: locale_t) -> s32 #c_call #foreign libc;
-    // Transform S2 into array pointed to by S1 such that if wcscmp is applied to two transformed
-    // strings the result is the as applying `wcscoll` to the original strings.
-    wcsxfrm_l :: (__s1: *s32, __s2: *s32, __n: u64, __loc: locale_t) -> u64 #c_call #foreign libc;
-    // Duplicate S, returning an identical malloc'd string.
-    wcsdup :: (__s: *s32) -> *s32 #c_call #foreign libc;
-    wcschr :: (__wcs: *s32, __wc: s32) -> *s32 #c_call #foreign libc;
-    wcsrchr :: (__wcs: *s32, __wc: s32) -> *s32 #c_call #foreign libc;
-    // This function is similar to `wcschr`. But it returns a pointer to the closing NUL wide character
-    // in case C is not found in S.
-    wcschrnul :: (__s: *s32, __wc: s32) -> *s32 #c_call #foreign libc;
-    // Return the length of the initial segmet of WCS which consists entirely of wide characters not in
-    // REJECT.
-    wcscspn :: (__wcs: *s32, __reject: *s32) -> u64 #c_call #foreign libc;
-    // Return the length of the initial segmet of WCS which consists entirely of wide characters in
-    // ACCEPT.
-    wcsspn :: (__wcs: *s32, __accept: *s32) -> u64 #c_call #foreign libc;
-    wcspbrk :: (__wcs: *s32, __accept: *s32) -> *s32 #c_call #foreign libc;
-    wcsstr :: (__haystack: *s32, __needle: *s32) -> *s32 #c_call #foreign libc;
-    // Divide WCS into tokens separated by characters in DELIM.
-    wcstok :: (__s: *s32, __delim: *s32, __ptr: **s32) -> *s32 #c_call #foreign libc;
-    // Return the number of wide characters in S.
-    wcslen :: (__s: *s32) -> u64 #c_call #foreign libc;
-    wcswcs :: (__haystack: *s32, __needle: *s32) -> *s32 #c_call #foreign libc;
-    // Return the number of wide characters in S, but at most MAXLEN.
-    wcsnlen :: (__s: *s32, __maxlen: u64) -> u64 #c_call #foreign libc;
-    wmemchr :: (__s: *s32, __c: s32, __n: u64) -> *s32 #c_call #foreign libc;
-    // Compare N wide characters of S1 and S2.
-    wmemcmp :: (__s1: *s32, __s2: *s32, __n: u64) -> s32 #c_call #foreign libc;
-    // Copy N wide characters of SRC to DEST.
-    wmemcpy :: (__s1: *s32, __s2: *s32, __n: u64) -> *s32 #c_call #foreign libc;
-    // Copy N wide characters of SRC to DEST, guaranteeing correct behavior for overlapping strings.
-    wmemmove :: (__s1: *s32, __s2: *s32, __n: u64) -> *s32 #c_call #foreign libc;
-    // Set N wide characters of S to C.
-    wmemset :: (__s: *s32, __c: s32, __n: u64) -> *s32 #c_call #foreign libc;
-    // Copy N wide characters of SRC to DEST and return pointer to following wide character.
-    wmempcpy :: (__s1: *s32, __s2: *s32, __n: u64) -> *s32 #c_call #foreign libc;
-}
-
-// Determine whether C constitutes a valid (one-byte) multibyte character.
-btowc :: (__c: s32) -> wint_t #c_call #foreign libc;
-// Determine whether C corresponds to a member of the extended character set whose multibyte
-// representation is a single byte.
-wctob :: (__c: wint_t) -> s32 #c_call #foreign libc;
-// Determine whether PS points to an object representing the initial state.
-mbsinit :: (__ps: *mbstate_t) -> s32 #c_call #foreign libc;
-
-#if CPU == .ARM64 {
-    // Write wide character representation of multibyte character pointed to by S to PWC.
-    mbrtowc :: (__pwc: *u32, __s: *u8, __n: u64, __p: *mbstate_t) -> u64 #c_call #foreign libc;
-    // Write multibyte representation of wide character WC to S.
-    wcrtomb :: (__s: *u8, __wc: u32, __ps: *mbstate_t) -> u64 #c_call #foreign libc;
-    // Return number of bytes in multibyte character pointed to by S.
-    __mbrlen :: (__s: *u8, __n: u64, __ps: *mbstate_t) -> u64 #c_call #foreign libc;
-    mbrlen :: (__s: *u8, __n: u64, __ps: *mbstate_t) -> u64 #c_call #foreign libc;
-    // Write wide character representation of multibyte character string SRC to DST.
-    mbsrtowcs :: (__dst: *u32, __src: **u8, __len: u64, __ps: *mbstate_t) -> u64 #c_call #foreign libc;
-    // Write multibyte character representation of wide character string SRC to DST.
-    wcsrtombs :: (__dst: *u8, __src: **u32, __len: u64, __ps: *mbstate_t) -> u64 #c_call #foreign libc;
-    // Write wide character representation of at most NMC bytes of the multibyte character string SRC to
-    // DST.
-    mbsnrtowcs :: (__dst: *u32, __src: **u8, __nmc: u64, __len: u64, __ps: *mbstate_t) -> u64 #c_call #foreign libc;
-    // Write multibyte character representation of at most NWC characters from the wide character string
-    // SRC to DST.
-    wcsnrtombs :: (__dst: *u8, __src: **u32, __nwc: u64, __len: u64, __ps: *mbstate_t) -> u64 #c_call #foreign libc;
-    // Determine number of column positions required for C.
-    wcwidth :: (__c: u32) -> s32 #c_call #foreign libc;
-    // Determine number of column positions required for first N wide characters (or fewer if S ends
-    // before this) in S.
-    wcswidth :: (__s: *u32, __n: u64) -> s32 #c_call #foreign libc;
-    // Convert initial portion of the wide string NPTR to `double` representation.
-    wcstod :: (__nptr: *u32, __endptr: **u32) -> float64 #c_call #foreign libc;
-    // Likewise for `float` and `long double` sizes of floating-point numbers.
-    wcstof :: (__nptr: *u32, __endptr: **u32) -> float32 #c_call #foreign libc;
-    wcstof32 :: (__nptr: *u32, __endptr: **u32) -> _Float32 #c_call #foreign libc;
-    wcstof64 :: (__nptr: *u32, __endptr: **u32) -> _Float64 #c_call #foreign libc;
-    wcstof32x :: (__nptr: *u32, __endptr: **u32) -> _Float32x #c_call #foreign libc;
-    // Convert initial portion of wide string NPTR to `long int` representation.
-    wcstol :: (__nptr: *u32, __endptr: **u32, __base: s32) -> s64 #c_call #foreign libc;
-    // Convert initial portion of wide string NPTR to `unsigned long int` representation.
-    wcstoul :: (__nptr: *u32, __endptr: **u32, __base: s32) -> u64 #c_call #foreign libc;
-    // Convert initial portion of wide string NPTR to `long long int` representation.
-    wcstoll :: (__nptr: *u32, __endptr: **u32, __base: s32) -> s64 #c_call #foreign libc;
-    // Convert initial portion of wide string NPTR to `unsigned long long int` representation.
-    wcstoull :: (__nptr: *u32, __endptr: **u32, __base: s32) -> u64 #c_call #foreign libc;
-    // Convert initial portion of wide string NPTR to `long long int` representation.
-    wcstoq :: (__nptr: *u32, __endptr: **u32, __base: s32) -> s64 #c_call #foreign libc;
-    // Convert initial portion of wide string NPTR to `unsigned long long int` representation.
-    wcstouq :: (__nptr: *u32, __endptr: **u32, __base: s32) -> u64 #c_call #foreign libc;
-    // Parallel versions of the functions above which take the locale to use as an additional parameter.
-    // These are GNU extensions inspired by the POSIX.1-2008 extended locale API.
-    wcstol_l :: (__nptr: *u32, __endptr: **u32, __base: s32, __loc: locale_t) -> s64 #c_call #foreign libc;
-    wcstoul_l :: (__nptr: *u32, __endptr: **u32, __base: s32, __loc: locale_t) -> u64 #c_call #foreign libc;
-    wcstoll_l :: (__nptr: *u32, __endptr: **u32, __base: s32, __loc: locale_t) -> s64 #c_call #foreign libc;
-    wcstoull_l :: (__nptr: *u32, __endptr: **u32, __base: s32, __loc: locale_t) -> u64 #c_call #foreign libc;
-    wcstod_l :: (__nptr: *u32, __endptr: **u32, __loc: locale_t) -> float64 #c_call #foreign libc;
-    wcstof_l :: (__nptr: *u32, __endptr: **u32, __loc: locale_t) -> float32 #c_call #foreign libc;
-    wcstof32_l :: (__nptr: *u32, __endptr: **u32, __loc: locale_t) -> _Float32 #c_call #foreign libc;
-    wcstof64_l :: (__nptr: *u32, __endptr: **u32, __loc: locale_t) -> _Float64 #c_call #foreign libc;
-    wcstof32x_l :: (__nptr: *u32, __endptr: **u32, __loc: locale_t) -> _Float32x #c_call #foreign libc;
-    // Copy SRC to DEST, returning the address of the terminating L'\0' in DEST.
-    wcpcpy :: (__dest: *u32, __src: *u32) -> *u32 #c_call #foreign libc;
-    // Copy no more than N characters of SRC to DEST, returning the address of the last character
-    // written into DEST.
-    wcpncpy :: (__dest: *u32, __src: *u32, __n: u64) -> *u32 #c_call #foreign libc;
-    // Like `OPEN_MEMSTREAM`, but the stream is wide oriented and produces a wide character string.
-    open_wmemstream :: (__bufloc: **u32, __sizeloc: *u64) -> *__FILE #c_call #foreign libc;
-} else #if ARCHITECTURE == .X86 {
-    // Write wide character representation of multibyte character pointed to by S to PWC.
-    mbrtowc :: (__pwc: *s32, __s: *u8, __n: u32, __p: *mbstate_t) -> u32 #c_call #foreign libc;
-    // Write multibyte representation of wide character WC to S.
-    wcrtomb :: (__s: *u8, __wc: s32, __ps: *mbstate_t) -> u32 #c_call #foreign libc;
-    // Return number of bytes in multibyte character pointed to by S.
-    __mbrlen :: (__s: *u8, __n: u32, __ps: *mbstate_t) -> u32 #c_call #foreign libc;
-    mbrlen :: (__s: *u8, __n: u32, __ps: *mbstate_t) -> u32 #c_call #foreign libc;
-    // Write wide character representation of multibyte character string SRC to DST.
-    mbsrtowcs :: (__dst: *s32, __src: **u8, __len: u32, __ps: *mbstate_t) -> u32 #c_call #foreign libc;
-    // Write multibyte character representation of wide character string SRC to DST.
-    wcsrtombs :: (__dst: *u8, __src: **s32, __len: u32, __ps: *mbstate_t) -> u32 #c_call #foreign libc;
-    // Write wide character representation of at most NMC bytes of the multibyte character string SRC to
-    // DST.
-    mbsnrtowcs :: (__dst: *s32, __src: **u8, __nmc: u32, __len: u32, __ps: *mbstate_t) -> u32 #c_call #foreign libc;
-    // Write multibyte character representation of at most NWC characters from the wide character string
-    // SRC to DST.
-    wcsnrtombs :: (__dst: *u8, __src: **s32, __nwc: u32, __len: u32, __ps: *mbstate_t) -> u32 #c_call #foreign libc;
-    // Determine number of column positions required for C.
-    wcwidth :: (__c: s32) -> s32 #c_call #foreign libc;
-    // Determine number of column positions required for first N wide characters (or fewer if S ends
-    // before this) in S.
-    wcswidth :: (__s: *s32, __n: u32) -> s32 #c_call #foreign libc;
-    // Convert initial portion of the wide string NPTR to `double` representation.
-    wcstod :: (__nptr: *s32, __endptr: **s32) -> float64 #c_call #foreign libc;
-    // Likewise for `float` and `long double` sizes of floating-point numbers.
-    wcstof :: (__nptr: *s32, __endptr: **s32) -> float32 #c_call #foreign libc;
-    wcstof32 :: (__nptr: *s32, __endptr: **s32) -> _Float32 #c_call #foreign libc;
-    wcstof64 :: (__nptr: *s32, __endptr: **s32) -> _Float64 #c_call #foreign libc;
-    wcstof32x :: (__nptr: *s32, __endptr: **s32) -> _Float32x #c_call #foreign libc;
-    // Convert initial portion of wide string NPTR to `long int` representation.
-    wcstol :: (__nptr: *s32, __endptr: **s32, __base: s32) -> s32 #c_call #foreign libc;
-    // Convert initial portion of wide string NPTR to `unsigned long int` representation.
-    wcstoul :: (__nptr: *s32, __endptr: **s32, __base: s32) -> u32 #c_call #foreign libc;
-    // Convert initial portion of wide string NPTR to `long long int` representation.
-    wcstoll :: (__nptr: *s32, __endptr: **s32, __base: s32) -> s64 #c_call #foreign libc;
-    // Convert initial portion of wide string NPTR to `unsigned long long int` representation.
-    wcstoull :: (__nptr: *s32, __endptr: **s32, __base: s32) -> u64 #c_call #foreign libc;
-    // Convert initial portion of wide string NPTR to `long long int` representation.
-    wcstoq :: (__nptr: *s32, __endptr: **s32, __base: s32) -> s64 #c_call #foreign libc;
-    // Convert initial portion of wide string NPTR to `unsigned long long int` representation.
-    wcstouq :: (__nptr: *s32, __endptr: **s32, __base: s32) -> u64 #c_call #foreign libc;
-    // Parallel versions of the functions above which take the locale to use as an additional parameter.
-    // These are GNU extensions inspired by the POSIX.1-2008 extended locale API.
-    wcstol_l :: (__nptr: *s32, __endptr: **s32, __base: s32, __loc: locale_t) -> s32 #c_call #foreign libc;
-    wcstoul_l :: (__nptr: *s32, __endptr: **s32, __base: s32, __loc: locale_t) -> u32 #c_call #foreign libc;
-    wcstoll_l :: (__nptr: *s32, __endptr: **s32, __base: s32, __loc: locale_t) -> s64 #c_call #foreign libc;
-    wcstoull_l :: (__nptr: *s32, __endptr: **s32, __base: s32, __loc: locale_t) -> u64 #c_call #foreign libc;
-    wcstod_l :: (__nptr: *s32, __endptr: **s32, __loc: locale_t) -> float64 #c_call #foreign libc;
-    wcstof_l :: (__nptr: *s32, __endptr: **s32, __loc: locale_t) -> float32 #c_call #foreign libc;
-    wcstof32_l :: (__nptr: *s32, __endptr: **s32, __loc: locale_t) -> _Float32 #c_call #foreign libc;
-    wcstof64_l :: (__nptr: *s32, __endptr: **s32, __loc: locale_t) -> _Float64 #c_call #foreign libc;
-    wcstof32x_l :: (__nptr: *s32, __endptr: **s32, __loc: locale_t) -> _Float32x #c_call #foreign libc;
-    // Copy SRC to DEST, returning the address of the terminating L'\0' in DEST.
-    wcpcpy :: (__dest: *s32, __src: *s32) -> *s32 #c_call #foreign libc;
-    // Copy no more than N characters of SRC to DEST, returning the address of the last character
-    // written into DEST.
-    wcpncpy :: (__dest: *s32, __src: *s32, __n: u32) -> *s32 #c_call #foreign libc;
-    // Like `OPEN_MEMSTREAM`, but the stream is wide oriented and produces a wide character string.
-    open_wmemstream :: (__bufloc: **s32, __sizeloc: *u32) -> *__FILE #c_call #foreign libc;
-} else #if ARCHITECTURE == .ARM {
-    // Write wide character representation of multibyte character pointed to by S to PWC.
-    mbrtowc :: (__pwc: *u32, __s: *u8, __n: u32, __p: *mbstate_t) -> u32 #c_call #foreign libc;
-    // Write multibyte representation of wide character WC to S.
-    wcrtomb :: (__s: *u8, __wc: u32, __ps: *mbstate_t) -> u32 #c_call #foreign libc;
-    // Return number of bytes in multibyte character pointed to by S.
-    __mbrlen :: (__s: *u8, __n: u32, __ps: *mbstate_t) -> u32 #c_call #foreign libc;
-    mbrlen :: (__s: *u8, __n: u32, __ps: *mbstate_t) -> u32 #c_call #foreign libc;
-    // Write wide character representation of multibyte character string SRC to DST.
-    mbsrtowcs :: (__dst: *u32, __src: **u8, __len: u32, __ps: *mbstate_t) -> u32 #c_call #foreign libc;
-    // Write multibyte character representation of wide character string SRC to DST.
-    wcsrtombs :: (__dst: *u8, __src: **u32, __len: u32, __ps: *mbstate_t) -> u32 #c_call #foreign libc;
-    // Write wide character representation of at most NMC bytes of the multibyte character string SRC to
-    // DST.
-    mbsnrtowcs :: (__dst: *u32, __src: **u8, __nmc: u32, __len: u32, __ps: *mbstate_t) -> u32 #c_call #foreign libc;
-    // Write multibyte character representation of at most NWC characters from the wide character string
-    // SRC to DST.
-    wcsnrtombs :: (__dst: *u8, __src: **u32, __nwc: u32, __len: u32, __ps: *mbstate_t) -> u32 #c_call #foreign libc;
-    // Determine number of column positions required for C.
-    wcwidth :: (__c: u32) -> s32 #c_call #foreign libc;
-    // Determine number of column positions required for first N wide characters (or fewer if S ends
-    // before this) in S.
-    wcswidth :: (__s: *u32, __n: u32) -> s32 #c_call #foreign libc;
-    // Convert initial portion of the wide string NPTR to `double` representation.
-    wcstod :: (__nptr: *u32, __endptr: **u32) -> float64 #c_call #foreign libc;
-    // Likewise for `float` and `long double` sizes of floating-point numbers.
-    wcstof :: (__nptr: *u32, __endptr: **u32) -> float32 #c_call #foreign libc;
-    wcstold :: (__nptr: *u32, __endptr: **u32) -> float64 #c_call #foreign libc;
-    wcstof32 :: (__nptr: *u32, __endptr: **u32) -> _Float32 #c_call #foreign libc;
-    wcstof64 :: (__nptr: *u32, __endptr: **u32) -> _Float64 #c_call #foreign libc;
-    wcstof32x :: (__nptr: *u32, __endptr: **u32) -> _Float32x #c_call #foreign libc;
-    // Convert initial portion of wide string NPTR to `long int` representation.
-    wcstol :: (__nptr: *u32, __endptr: **u32, __base: s32) -> s32 #c_call #foreign libc;
-    // Convert initial portion of wide string NPTR to `unsigned long int` representation.
-    wcstoul :: (__nptr: *u32, __endptr: **u32, __base: s32) -> u32 #c_call #foreign libc;
-    // Convert initial portion of wide string NPTR to `long long int` representation.
-    wcstoll :: (__nptr: *u32, __endptr: **u32, __base: s32) -> s64 #c_call #foreign libc;
-    // Convert initial portion of wide string NPTR to `unsigned long long int` representation.
-    wcstoull :: (__nptr: *u32, __endptr: **u32, __base: s32) -> u64 #c_call #foreign libc;
-    // Convert initial portion of wide string NPTR to `long long int` representation.
-    wcstoq :: (__nptr: *u32, __endptr: **u32, __base: s32) -> s64 #c_call #foreign libc;
-    // Convert initial portion of wide string NPTR to `unsigned long long int` representation.
-    wcstouq :: (__nptr: *u32, __endptr: **u32, __base: s32) -> u64 #c_call #foreign libc;
-    // Parallel versions of the functions above which take the locale to use as an additional parameter.
-    // These are GNU extensions inspired by the POSIX.1-2008 extended locale API.
-    wcstol_l :: (__nptr: *u32, __endptr: **u32, __base: s32, __loc: locale_t) -> s32 #c_call #foreign libc;
-    wcstoul_l :: (__nptr: *u32, __endptr: **u32, __base: s32, __loc: locale_t) -> u32 #c_call #foreign libc;
-    wcstoll_l :: (__nptr: *u32, __endptr: **u32, __base: s32, __loc: locale_t) -> s64 #c_call #foreign libc;
-    wcstoull_l :: (__nptr: *u32, __endptr: **u32, __base: s32, __loc: locale_t) -> u64 #c_call #foreign libc;
-    wcstod_l :: (__nptr: *u32, __endptr: **u32, __loc: locale_t) -> float64 #c_call #foreign libc;
-    wcstof_l :: (__nptr: *u32, __endptr: **u32, __loc: locale_t) -> float32 #c_call #foreign libc;
-    wcstold_l :: (__nptr: *u32, __endptr: **u32, __loc: locale_t) -> float64 #c_call #foreign libc;
-    wcstof32_l :: (__nptr: *u32, __endptr: **u32, __loc: locale_t) -> _Float32 #c_call #foreign libc;
-    wcstof64_l :: (__nptr: *u32, __endptr: **u32, __loc: locale_t) -> _Float64 #c_call #foreign libc;
-    wcstof32x_l :: (__nptr: *u32, __endptr: **u32, __loc: locale_t) -> _Float32x #c_call #foreign libc;
-    // Copy SRC to DEST, returning the address of the terminating L'\0' in DEST.
-    wcpcpy :: (__dest: *u32, __src: *u32) -> *u32 #c_call #foreign libc;
-    // Copy no more than N characters of SRC to DEST, returning the address of the last character
-    // written into DEST.
-    wcpncpy :: (__dest: *u32, __src: *u32, __n: u32) -> *u32 #c_call #foreign libc;
-    // Like `OPEN_MEMSTREAM`, but the stream is wide oriented and produces a wide character string.
-    open_wmemstream :: (__bufloc: **u32, __sizeloc: *u32) -> *__FILE #c_call #foreign libc;
-} else {
-    // Write wide character representation of multibyte character pointed to by S to PWC.
-    mbrtowc :: (__pwc: *s32, __s: *u8, __n: u64, __p: *mbstate_t) -> u64 #c_call #foreign libc;
-    // Write multibyte representation of wide character WC to S.
-    wcrtomb :: (__s: *u8, __wc: s32, __ps: *mbstate_t) -> u64 #c_call #foreign libc;
-    // Return number of bytes in multibyte character pointed to by S.
-    __mbrlen :: (__s: *u8, __n: u64, __ps: *mbstate_t) -> u64 #c_call #foreign libc;
-    mbrlen :: (__s: *u8, __n: u64, __ps: *mbstate_t) -> u64 #c_call #foreign libc;
-    // Write wide character representation of multibyte character string SRC to DST.
-    mbsrtowcs :: (__dst: *s32, __src: **u8, __len: u64, __ps: *mbstate_t) -> u64 #c_call #foreign libc;
-    // Write multibyte character representation of wide character string SRC to DST.
-    wcsrtombs :: (__dst: *u8, __src: **s32, __len: u64, __ps: *mbstate_t) -> u64 #c_call #foreign libc;
-    // Write wide character representation of at most NMC bytes of the multibyte character string SRC to
-    // DST.
-    mbsnrtowcs :: (__dst: *s32, __src: **u8, __nmc: u64, __len: u64, __ps: *mbstate_t) -> u64 #c_call #foreign libc;
-    // Write multibyte character representation of at most NWC characters from the wide character string
-    // SRC to DST.
-    wcsnrtombs :: (__dst: *u8, __src: **s32, __nwc: u64, __len: u64, __ps: *mbstate_t) -> u64 #c_call #foreign libc;
-    // Determine number of column positions required for C.
-    wcwidth :: (__c: s32) -> s32 #c_call #foreign libc;
-    // Determine number of column positions required for first N wide characters (or fewer if S ends
-    // before this) in S.
-    wcswidth :: (__s: *s32, __n: u64) -> s32 #c_call #foreign libc;
-    // Convert initial portion of the wide string NPTR to `double` representation.
-    wcstod :: (__nptr: *s32, __endptr: **s32) -> float64 #c_call #foreign libc;
-    // Likewise for `float` and `long double` sizes of floating-point numbers.
-    wcstof :: (__nptr: *s32, __endptr: **s32) -> float32 #c_call #foreign libc;
-    wcstof32 :: (__nptr: *s32, __endptr: **s32) -> _Float32 #c_call #foreign libc;
-    wcstof64 :: (__nptr: *s32, __endptr: **s32) -> _Float64 #c_call #foreign libc;
-    wcstof32x :: (__nptr: *s32, __endptr: **s32) -> _Float32x #c_call #foreign libc;
-    // Convert initial portion of wide string NPTR to `long int` representation.
-    wcstol :: (__nptr: *s32, __endptr: **s32, __base: s32) -> s64 #c_call #foreign libc;
-    // Convert initial portion of wide string NPTR to `unsigned long int` representation.
-    wcstoul :: (__nptr: *s32, __endptr: **s32, __base: s32) -> u64 #c_call #foreign libc;
-    // Convert initial portion of wide string NPTR to `long long int` representation.
-    wcstoll :: (__nptr: *s32, __endptr: **s32, __base: s32) -> s64 #c_call #foreign libc;
-    // Convert initial portion of wide string NPTR to `unsigned long long int` representation.
-    wcstoull :: (__nptr: *s32, __endptr: **s32, __base: s32) -> u64 #c_call #foreign libc;
-    // Convert initial portion of wide string NPTR to `long long int` representation.
-    wcstoq :: (__nptr: *s32, __endptr: **s32, __base: s32) -> s64 #c_call #foreign libc;
-    // Convert initial portion of wide string NPTR to `unsigned long long int` representation.
-    wcstouq :: (__nptr: *s32, __endptr: **s32, __base: s32) -> u64 #c_call #foreign libc;
-    // Parallel versions of the functions above which take the locale to use as an additional parameter.
-    // These are GNU extensions inspired by the POSIX.1-2008 extended locale API.
-    wcstol_l :: (__nptr: *s32, __endptr: **s32, __base: s32, __loc: locale_t) -> s64 #c_call #foreign libc;
-    wcstoul_l :: (__nptr: *s32, __endptr: **s32, __base: s32, __loc: locale_t) -> u64 #c_call #foreign libc;
-    wcstoll_l :: (__nptr: *s32, __endptr: **s32, __base: s32, __loc: locale_t) -> s64 #c_call #foreign libc;
-    wcstoull_l :: (__nptr: *s32, __endptr: **s32, __base: s32, __loc: locale_t) -> u64 #c_call #foreign libc;
-    wcstod_l :: (__nptr: *s32, __endptr: **s32, __loc: locale_t) -> float64 #c_call #foreign libc;
-    wcstof_l :: (__nptr: *s32, __endptr: **s32, __loc: locale_t) -> float32 #c_call #foreign libc;
-    wcstof32_l :: (__nptr: *s32, __endptr: **s32, __loc: locale_t) -> _Float32 #c_call #foreign libc;
-    wcstof64_l :: (__nptr: *s32, __endptr: **s32, __loc: locale_t) -> _Float64 #c_call #foreign libc;
-    wcstof32x_l :: (__nptr: *s32, __endptr: **s32, __loc: locale_t) -> _Float32x #c_call #foreign libc;
-    // Copy SRC to DEST, returning the address of the terminating L'\0' in DEST.
-    wcpcpy :: (__dest: *s32, __src: *s32) -> *s32 #c_call #foreign libc;
-    // Copy no more than N characters of SRC to DEST, returning the address of the last character
-    // written into DEST.
-    wcpncpy :: (__dest: *s32, __src: *s32, __n: u64) -> *s32 #c_call #foreign libc;
-    // Like `OPEN_MEMSTREAM`, but the stream is wide oriented and produces a wide character string.
-    open_wmemstream :: (__bufloc: **s32, __sizeloc: *u64) -> *__FILE #c_call #foreign libc;
-}
-
-// Select orientation for stream.
-fwide :: (__fp: *__FILE, __mode: s32) -> s32 #c_call #foreign libc;
-
-#if CPU == .ARM64 {
-    // Write formatted output to STREAM.
-    //
-    // This function is a possible cancellation point and therefore not marked with `__THROW`.
-    fwprintf :: (__stream: *__FILE, __format: *u32, varargs_0: ..Any) -> s32 #c_call #foreign libc;
-    // Write formatted output to stdout.
-    //
-    // This function is a possible cancellation point and therefore not marked with `__THROW`.
-    wprintf :: (__format: *u32, varargs_0: ..Any) -> s32 #c_call #foreign libc;
-    // Write formatted output of at most N characters to S.
-    swprintf :: (__s: *u32, __n: u64, __format: *u32, varargs_0: ..Any) -> s32 #c_call #foreign libc;
-    // Read formatted input from STREAM.
-    //
-    // This function is a possible cancellation point and therefore not marked with `__THROW`.
-    fwscanf :: (__stream: *__FILE, __format: *u32, varargs_0: ..Any) -> s32 #c_call #foreign libc;
-    // Read formatted input from stdin.
-    //
-    // This function is a possible cancellation point and therefore not marked with `__THROW`.
-    wscanf :: (__format: *u32, varargs_0: ..Any) -> s32 #c_call #foreign libc;
-    // Read formatted input from S.
-    swscanf :: (__s: *u32, __format: *u32, varargs_0: ..Any) -> s32 #c_call #foreign libc;
-} else #if ARCHITECTURE == .X86 {
-    // Write formatted output to STREAM.
-    //
-    // This function is a possible cancellation point and therefore not marked with `__THROW`.
-    fwprintf :: (__stream: *__FILE, __format: *s32, varargs_0: ..Any) -> s32 #c_call #foreign libc;
-    // Write formatted output to stdout.
-    //
-    // This function is a possible cancellation point and therefore not marked with `__THROW`.
-    wprintf :: (__format: *s32, varargs_0: ..Any) -> s32 #c_call #foreign libc;
-    // Write formatted output of at most N characters to S.
-    swprintf :: (__s: *s32, __n: u32, __format: *s32, varargs_0: ..Any) -> s32 #c_call #foreign libc;
-    // Read formatted input from STREAM.
-    //
-    // This function is a possible cancellation point and therefore not marked with `__THROW`.
-    fwscanf :: (__stream: *__FILE, __format: *s32, varargs_0: ..Any) -> s32 #c_call #foreign libc;
-    // Read formatted input from stdin.
-    //
-    // This function is a possible cancellation point and therefore not marked with `__THROW`.
-    wscanf :: (__format: *s32, varargs_0: ..Any) -> s32 #c_call #foreign libc;
-    // Read formatted input from S.
-    swscanf :: (__s: *s32, __format: *s32, varargs_0: ..Any) -> s32 #c_call #foreign libc;
-} else #if ARCHITECTURE == .ARM {
-    // Write formatted output to STREAM.
-    //
-    // This function is a possible cancellation point and therefore not marked with `__THROW`.
-    fwprintf :: (__stream: *__FILE, __format: *u32, varargs_0: ..Any) -> s32 #c_call #foreign libc;
-    // Write formatted output to stdout.
-    //
-    // This function is a possible cancellation point and therefore not marked with `__THROW`.
-    wprintf :: (__format: *u32, varargs_0: ..Any) -> s32 #c_call #foreign libc;
-    // Write formatted output of at most N characters to S.
-    swprintf :: (__s: *u32, __n: u32, __format: *u32, varargs_0: ..Any) -> s32 #c_call #foreign libc;
-    // Read formatted input from STREAM.
-    //
-    // This function is a possible cancellation point and therefore not marked with `__THROW`.
-    fwscanf :: (__stream: *__FILE, __format: *u32, varargs_0: ..Any) -> s32 #c_call #foreign libc;
-    // Read formatted input from stdin.
-    //
-    // This function is a possible cancellation point and therefore not marked with `__THROW`.
-    wscanf :: (__format: *u32, varargs_0: ..Any) -> s32 #c_call #foreign libc;
-    // Read formatted input from S.
-    swscanf :: (__s: *u32, __format: *u32, varargs_0: ..Any) -> s32 #c_call #foreign libc;
-} else {
-    // Write formatted output to STREAM.
-    //
-    // This function is a possible cancellation point and therefore not marked with `__THROW`.
-    fwprintf :: (__stream: *__FILE, __format: *s32, varargs_0: ..Any) -> s32 #c_call #foreign libc;
-    // Write formatted output to stdout.
-    //
-    // This function is a possible cancellation point and therefore not marked with `__THROW`.
-    wprintf :: (__format: *s32, varargs_0: ..Any) -> s32 #c_call #foreign libc;
-    // Write formatted output of at most N characters to S.
-    swprintf :: (__s: *s32, __n: u64, __format: *s32, varargs_0: ..Any) -> s32 #c_call #foreign libc;
-    // Read formatted input from STREAM.
-    //
-    // This function is a possible cancellation point and therefore not marked with `__THROW`.
-    fwscanf :: (__stream: *__FILE, __format: *s32, varargs_0: ..Any) -> s32 #c_call #foreign libc;
-    // Read formatted input from stdin.
-    //
-    // This function is a possible cancellation point and therefore not marked with `__THROW`.
-    wscanf :: (__format: *s32, varargs_0: ..Any) -> s32 #c_call #foreign libc;
-    // Read formatted input from S.
-    swscanf :: (__s: *s32, __format: *s32, varargs_0: ..Any) -> s32 #c_call #foreign libc;
-}
-
-// Read a character from STREAM.
-//
-// These functions are possible cancellation points and therefore not marked with `__THROW`.
-fgetwc :: (__stream: *__FILE) -> wint_t #c_call #foreign libc;
-getwc :: (__stream: *__FILE) -> wint_t #c_call #foreign libc;
-// Read a character from stdin.
-//
-// This function is a possible cancellation point and therefore not marked with `__THROW`.
-getwchar :: () -> wint_t #c_call #foreign libc;
-
 #if CPU == .ARM64 || ARCHITECTURE == .ARM {
+    // Copy SRC to DEST.
+    wcscpy :: (__dest: *u32, __src: *u32) -> *u32 #c_call #foreign libc;
+    // Append SRC onto DEST.
+    wcscat :: (__dest: *u32, __src: *u32) -> *u32 #c_call #foreign libc;
+    // Compare S1 and S2.
+    wcscmp :: (__s1: *u32, __s2: *u32) -> s32 #c_call #foreign libc;
+    // Compare S1 and S2, ignoring case.
+    wcscasecmp :: (__s1: *u32, __s2: *u32) -> s32 #c_call #foreign libc;
+    // Similar to the two functions above but take the information from the provided locale and not the
+    // global locale.
+    wcscasecmp_l :: (__s1: *u32, __s2: *u32, __loc: locale_t) -> s32 #c_call #foreign libc;
+    // Compare S1 and S2, both interpreted as appropriate to the [LC_COLLATE] category of the current
+    // locale.
+    wcscoll :: (__s1: *u32, __s2: *u32) -> s32 #c_call #foreign libc;
+    // Compare S1 and S2, both interpreted as appropriate to the [LC_COLLATE] category of the given
+    // locale.
+    wcscoll_l :: (__s1: *u32, __s2: *u32, __loc: locale_t) -> s32 #c_call #foreign libc;
+    // Duplicate S, returning an identical malloc'd string.
+    wcsdup :: (__s: *u32) -> *u32 #c_call #foreign libc;
+    wcschr :: (__wcs: *u32, __wc: u32) -> *u32 #c_call #foreign libc;
+    wcsrchr :: (__wcs: *u32, __wc: u32) -> *u32 #c_call #foreign libc;
+    // This function is similar to `wcschr`. But it returns a pointer to the closing NUL wide character
+    // in case C is not found in S.
+    wcschrnul :: (__s: *u32, __wc: u32) -> *u32 #c_call #foreign libc;
+    wcspbrk :: (__wcs: *u32, __accept: *u32) -> *u32 #c_call #foreign libc;
+    wcsstr :: (__haystack: *u32, __needle: *u32) -> *u32 #c_call #foreign libc;
+    // Divide WCS into tokens separated by characters in DELIM.
+    wcstok :: (__s: *u32, __delim: *u32, __ptr: **u32) -> *u32 #c_call #foreign libc;
+    wcswcs :: (__haystack: *u32, __needle: *u32) -> *u32 #c_call #foreign libc;
+    // Determine number of column positions required for C.
+    wcwidth :: (__c: u32) -> s32 #c_call #foreign libc;
+    // Convert initial portion of the wide string NPTR to `double` representation.
+    wcstod :: (__nptr: *u32, __endptr: **u32) -> float64 #c_call #foreign libc;
+    // Likewise for `float` and `long double` sizes of floating-point numbers.
+    wcstof :: (__nptr: *u32, __endptr: **u32) -> float32 #c_call #foreign libc;
+    wcstof32 :: (__nptr: *u32, __endptr: **u32) -> _Float32 #c_call #foreign libc;
+    wcstof64 :: (__nptr: *u32, __endptr: **u32) -> _Float64 #c_call #foreign libc;
+    wcstof32x :: (__nptr: *u32, __endptr: **u32) -> _Float32x #c_call #foreign libc;
+    // Convert initial portion of wide string NPTR to `long long int` representation.
+    wcstoll :: (__nptr: *u32, __endptr: **u32, __base: s32) -> s64 #c_call #foreign libc;
+    // Convert initial portion of wide string NPTR to `unsigned long long int` representation.
+    wcstoull :: (__nptr: *u32, __endptr: **u32, __base: s32) -> u64 #c_call #foreign libc;
+    // Convert initial portion of wide string NPTR to `long long int` representation.
+    wcstoq :: (__nptr: *u32, __endptr: **u32, __base: s32) -> s64 #c_call #foreign libc;
+    // Convert initial portion of wide string NPTR to `unsigned long long int` representation.
+    wcstouq :: (__nptr: *u32, __endptr: **u32, __base: s32) -> u64 #c_call #foreign libc;
+    wcstoll_l :: (__nptr: *u32, __endptr: **u32, __base: s32, __loc: locale_t) -> s64 #c_call #foreign libc;
+    wcstoull_l :: (__nptr: *u32, __endptr: **u32, __base: s32, __loc: locale_t) -> u64 #c_call #foreign libc;
+    wcstod_l :: (__nptr: *u32, __endptr: **u32, __loc: locale_t) -> float64 #c_call #foreign libc;
+    wcstof_l :: (__nptr: *u32, __endptr: **u32, __loc: locale_t) -> float32 #c_call #foreign libc;
+    wcstof32_l :: (__nptr: *u32, __endptr: **u32, __loc: locale_t) -> _Float32 #c_call #foreign libc;
+    wcstof64_l :: (__nptr: *u32, __endptr: **u32, __loc: locale_t) -> _Float64 #c_call #foreign libc;
+    wcstof32x_l :: (__nptr: *u32, __endptr: **u32, __loc: locale_t) -> _Float32x #c_call #foreign libc;
+    // Copy SRC to DEST, returning the address of the terminating L'\0' in DEST.
+    wcpcpy :: (__dest: *u32, __src: *u32) -> *u32 #c_call #foreign libc;
+    // Write formatted output to STREAM.
+    //
+    // This function is a possible cancellation point and therefore not marked with `__THROW`.
+    fwprintf :: (__stream: *__FILE, __format: *u32, varargs_0: ..Any) -> s32 #c_call #foreign libc;
+    // Write formatted output to stdout.
+    //
+    // This function is a possible cancellation point and therefore not marked with `__THROW`.
+    wprintf :: (__format: *u32, varargs_0: ..Any) -> s32 #c_call #foreign libc;
+    // Read formatted input from STREAM.
+    //
+    // This function is a possible cancellation point and therefore not marked with `__THROW`.
+    fwscanf :: (__stream: *__FILE, __format: *u32, varargs_0: ..Any) -> s32 #c_call #foreign libc;
+    // Read formatted input from stdin.
+    //
+    // This function is a possible cancellation point and therefore not marked with `__THROW`.
+    wscanf :: (__format: *u32, varargs_0: ..Any) -> s32 #c_call #foreign libc;
+    // Read formatted input from S.
+    swscanf :: (__s: *u32, __format: *u32, varargs_0: ..Any) -> s32 #c_call #foreign libc;
     // Write a character to STREAM.
     //
     // These functions are possible cancellation points and therefore not marked with `__THROW`.
@@ -1617,7 +1875,135 @@ getwchar :: () -> wint_t #c_call #foreign libc;
     //
     // This function is a possible cancellation point and therefore not marked with `__THROW`.
     fputws :: (__ws: *u32, __stream: *__FILE) -> s32 #c_call #foreign libc;
+    // Faster version when locking is not necessary.
+    //
+    // This function is not part of POSIX and therefore no official cancellation point. But due to
+    // similarity with an POSIX interface or due to the implementation it is a cancellation point and
+    // therefore not marked with `__THROW`.
+    fputwc_unlocked :: (__wc: u32, __stream: *__FILE) -> wint_t #c_call #foreign libc;
+    // These are defined to be equivalent to the `char` functions defined in POSIX.1:1996.
+    //
+    // These functions are not part of POSIX and therefore no official cancellation point. But due to
+    // similarity with an POSIX interface or due to the implementation they are cancellation points and
+    // therefore not marked with `__THROW`.
+    putwc_unlocked :: (__wc: u32, __stream: *__FILE) -> wint_t #c_call #foreign libc;
+    putwchar_unlocked :: (__wc: u32) -> wint_t #c_call #foreign libc;
+    // This function does the same as `fgetws` but does not lock the stream.
+    //
+    // This function is not part of POSIX and therefore no official cancellation point. But due to
+    // similarity with an POSIX interface or due to the implementation it is a cancellation point and
+    // therefore not marked with `__THROW`.
+    fgetws_unlocked :: (__ws: *u32, __n: s32, __stream: *__FILE) -> *u32 #c_call #foreign libc;
+    // This function does the same as `fputws` but does not lock the stream.
+    //
+    // This function is not part of POSIX and therefore no official cancellation point. But due to
+    // similarity with an POSIX interface or due to the implementation it is a cancellation point and
+    // therefore not marked with `__THROW`.
+    fputws_unlocked :: (__ws: *u32, __stream: *__FILE) -> s32 #c_call #foreign libc;
+
+    printf_info :: struct {
+        prec: s32 #align 4; // Precision.
+        width: s32; // Width.
+        spec: u32; // Format letter.
+        __bitfield: u16;
+        /*
+         is_long_double: u32; /* 1 bits */ // L flag.
+         is_short: u32; /* 1 bits */ // h flag.
+         is_long: u32; /* 1 bits */ // l flag.
+         alt: u32; /* 1 bits */ // # flag.
+         space: u32; /* 1 bits */ // Space flag.
+         left: u32; /* 1 bits */ // - flag.
+         showsign: u32; /* 1 bits */ // + flag.
+         group: u32; /* 1 bits */ // ' flag.
+         extra: u32; /* 1 bits */ // For special use.
+         is_char: u32; /* 1 bits */ // hh flag.
+         wide: u32; /* 1 bits */ // Nonzero for wide character streams.
+         i18n: u32; /* 1 bits */ // I flag.
+         // Floating-point argument is ABI-compatible with IEC 60559 binary128.
+         is_binary128: u32; /* 1 bits */
+         __pad: u32; /* 3 bits */ // Unused so far.
+        */
+        user: u16; // Bits for user-installed modifiers.
+        pad: u32; // Padding character.
+    }
+
+    // Register a new modifier character sequence. If the call succeeds it returns a positive value
+    // representing the bit set in the USER field in 'struct [printf_info]'.
+    register_printf_modifier :: (__str: *u32) -> s32 #c_call #foreign libc;
 } else {
+    // Copy SRC to DEST.
+    wcscpy :: (__dest: *s32, __src: *s32) -> *s32 #c_call #foreign libc;
+    // Append SRC onto DEST.
+    wcscat :: (__dest: *s32, __src: *s32) -> *s32 #c_call #foreign libc;
+    // Compare S1 and S2.
+    wcscmp :: (__s1: *s32, __s2: *s32) -> s32 #c_call #foreign libc;
+    // Compare S1 and S2, ignoring case.
+    wcscasecmp :: (__s1: *s32, __s2: *s32) -> s32 #c_call #foreign libc;
+    // Similar to the two functions above but take the information from the provided locale and not the
+    // global locale.
+    wcscasecmp_l :: (__s1: *s32, __s2: *s32, __loc: locale_t) -> s32 #c_call #foreign libc;
+    // Compare S1 and S2, both interpreted as appropriate to the [LC_COLLATE] category of the current
+    // locale.
+    wcscoll :: (__s1: *s32, __s2: *s32) -> s32 #c_call #foreign libc;
+    // Compare S1 and S2, both interpreted as appropriate to the [LC_COLLATE] category of the given
+    // locale.
+    wcscoll_l :: (__s1: *s32, __s2: *s32, __loc: locale_t) -> s32 #c_call #foreign libc;
+    // Duplicate S, returning an identical malloc'd string.
+    wcsdup :: (__s: *s32) -> *s32 #c_call #foreign libc;
+    wcschr :: (__wcs: *s32, __wc: s32) -> *s32 #c_call #foreign libc;
+    wcsrchr :: (__wcs: *s32, __wc: s32) -> *s32 #c_call #foreign libc;
+    // This function is similar to `wcschr`. But it returns a pointer to the closing NUL wide character
+    // in case C is not found in S.
+    wcschrnul :: (__s: *s32, __wc: s32) -> *s32 #c_call #foreign libc;
+    wcspbrk :: (__wcs: *s32, __accept: *s32) -> *s32 #c_call #foreign libc;
+    wcsstr :: (__haystack: *s32, __needle: *s32) -> *s32 #c_call #foreign libc;
+    // Divide WCS into tokens separated by characters in DELIM.
+    wcstok :: (__s: *s32, __delim: *s32, __ptr: **s32) -> *s32 #c_call #foreign libc;
+    wcswcs :: (__haystack: *s32, __needle: *s32) -> *s32 #c_call #foreign libc;
+    // Determine number of column positions required for C.
+    wcwidth :: (__c: s32) -> s32 #c_call #foreign libc;
+    // Convert initial portion of the wide string NPTR to `double` representation.
+    wcstod :: (__nptr: *s32, __endptr: **s32) -> float64 #c_call #foreign libc;
+    // Likewise for `float` and `long double` sizes of floating-point numbers.
+    wcstof :: (__nptr: *s32, __endptr: **s32) -> float32 #c_call #foreign libc;
+    wcstof32 :: (__nptr: *s32, __endptr: **s32) -> _Float32 #c_call #foreign libc;
+    wcstof64 :: (__nptr: *s32, __endptr: **s32) -> _Float64 #c_call #foreign libc;
+    wcstof32x :: (__nptr: *s32, __endptr: **s32) -> _Float32x #c_call #foreign libc;
+    // Convert initial portion of wide string NPTR to `long long int` representation.
+    wcstoll :: (__nptr: *s32, __endptr: **s32, __base: s32) -> s64 #c_call #foreign libc;
+    // Convert initial portion of wide string NPTR to `unsigned long long int` representation.
+    wcstoull :: (__nptr: *s32, __endptr: **s32, __base: s32) -> u64 #c_call #foreign libc;
+    // Convert initial portion of wide string NPTR to `long long int` representation.
+    wcstoq :: (__nptr: *s32, __endptr: **s32, __base: s32) -> s64 #c_call #foreign libc;
+    // Convert initial portion of wide string NPTR to `unsigned long long int` representation.
+    wcstouq :: (__nptr: *s32, __endptr: **s32, __base: s32) -> u64 #c_call #foreign libc;
+    wcstoll_l :: (__nptr: *s32, __endptr: **s32, __base: s32, __loc: locale_t) -> s64 #c_call #foreign libc;
+    wcstoull_l :: (__nptr: *s32, __endptr: **s32, __base: s32, __loc: locale_t) -> u64 #c_call #foreign libc;
+    wcstod_l :: (__nptr: *s32, __endptr: **s32, __loc: locale_t) -> float64 #c_call #foreign libc;
+    wcstof_l :: (__nptr: *s32, __endptr: **s32, __loc: locale_t) -> float32 #c_call #foreign libc;
+    wcstof32_l :: (__nptr: *s32, __endptr: **s32, __loc: locale_t) -> _Float32 #c_call #foreign libc;
+    wcstof64_l :: (__nptr: *s32, __endptr: **s32, __loc: locale_t) -> _Float64 #c_call #foreign libc;
+    wcstof32x_l :: (__nptr: *s32, __endptr: **s32, __loc: locale_t) -> _Float32x #c_call #foreign libc;
+    // Copy SRC to DEST, returning the address of the terminating L'\0' in DEST.
+    wcpcpy :: (__dest: *s32, __src: *s32) -> *s32 #c_call #foreign libc;
+    // Write formatted output to STREAM.
+    //
+    // This function is a possible cancellation point and therefore not marked with `__THROW`.
+    fwprintf :: (__stream: *__FILE, __format: *s32, varargs_0: ..Any) -> s32 #c_call #foreign libc;
+    // Write formatted output to stdout.
+    //
+    // This function is a possible cancellation point and therefore not marked with `__THROW`.
+    wprintf :: (__format: *s32, varargs_0: ..Any) -> s32 #c_call #foreign libc;
+    // Read formatted input from STREAM.
+    //
+    // This function is a possible cancellation point and therefore not marked with `__THROW`.
+    fwscanf :: (__stream: *__FILE, __format: *s32, varargs_0: ..Any) -> s32 #c_call #foreign libc;
+    // Read formatted input from stdin.
+    //
+    // This function is a possible cancellation point and therefore not marked with `__THROW`.
+    wscanf :: (__format: *s32, varargs_0: ..Any) -> s32 #c_call #foreign libc;
+    // Read formatted input from S.
+    swscanf :: (__s: *s32, __format: *s32, varargs_0: ..Any) -> s32 #c_call #foreign libc;
     // Write a character to STREAM.
     //
     // These functions are possible cancellation points and therefore not marked with `__THROW`.
@@ -1635,8 +2021,383 @@ getwchar :: () -> wint_t #c_call #foreign libc;
     //
     // This function is a possible cancellation point and therefore not marked with `__THROW`.
     fputws :: (__ws: *s32, __stream: *__FILE) -> s32 #c_call #foreign libc;
+    // Faster version when locking is not necessary.
+    //
+    // This function is not part of POSIX and therefore no official cancellation point. But due to
+    // similarity with an POSIX interface or due to the implementation it is a cancellation point and
+    // therefore not marked with `__THROW`.
+    fputwc_unlocked :: (__wc: s32, __stream: *__FILE) -> wint_t #c_call #foreign libc;
+    // These are defined to be equivalent to the `char` functions defined in POSIX.1:1996.
+    //
+    // These functions are not part of POSIX and therefore no official cancellation point. But due to
+    // similarity with an POSIX interface or due to the implementation they are cancellation points and
+    // therefore not marked with `__THROW`.
+    putwc_unlocked :: (__wc: s32, __stream: *__FILE) -> wint_t #c_call #foreign libc;
+    putwchar_unlocked :: (__wc: s32) -> wint_t #c_call #foreign libc;
+    // This function does the same as `fgetws` but does not lock the stream.
+    //
+    // This function is not part of POSIX and therefore no official cancellation point. But due to
+    // similarity with an POSIX interface or due to the implementation it is a cancellation point and
+    // therefore not marked with `__THROW`.
+    fgetws_unlocked :: (__ws: *s32, __n: s32, __stream: *__FILE) -> *s32 #c_call #foreign libc;
+    // This function does the same as `fputws` but does not lock the stream.
+    //
+    // This function is not part of POSIX and therefore no official cancellation point. But due to
+    // similarity with an POSIX interface or due to the implementation it is a cancellation point and
+    // therefore not marked with `__THROW`.
+    fputws_unlocked :: (__ws: *s32, __stream: *__FILE) -> s32 #c_call #foreign libc;
+
+    printf_info :: struct {
+        prec: s32 #align 4; // Precision.
+        width: s32; // Width.
+        spec: s32; // Format letter.
+        __bitfield: u16;
+        /*
+         is_long_double: u32; /* 1 bits */ // L flag.
+         is_short: u32; /* 1 bits */ // h flag.
+         is_long: u32; /* 1 bits */ // l flag.
+         alt: u32; /* 1 bits */ // # flag.
+         space: u32; /* 1 bits */ // Space flag.
+         left: u32; /* 1 bits */ // - flag.
+         showsign: u32; /* 1 bits */ // + flag.
+         group: u32; /* 1 bits */ // ' flag.
+         extra: u32; /* 1 bits */ // For special use.
+         is_char: u32; /* 1 bits */ // hh flag.
+         wide: u32; /* 1 bits */ // Nonzero for wide character streams.
+         i18n: u32; /* 1 bits */ // I flag.
+         // Floating-point argument is ABI-compatible with IEC 60559 binary128.
+         is_binary128: u32; /* 1 bits */
+         __pad: u32; /* 3 bits */ // Unused so far.
+        */
+        user: u16; // Bits for user-installed modifiers.
+        pad: s32; // Padding character.
+    }
+
+    // Register a new modifier character sequence. If the call succeeds it returns a positive value
+    // representing the bit set in the USER field in 'struct [printf_info]'.
+    register_printf_modifier :: (__str: *s32) -> s32 #c_call #foreign libc;
 }
 
+#if CPU == .ARM64 {
+    // Copy no more than N wide-characters of SRC to DEST.
+    wcsncpy :: (__dest: *u32, __src: *u32, __n: u64) -> *u32 #c_call #foreign libc;
+    // Append no more than N wide-characters of SRC onto DEST.
+    wcsncat :: (__dest: *u32, __src: *u32, __n: u64) -> *u32 #c_call #foreign libc;
+    // Compare N wide-characters of S1 and S2.
+    wcsncmp :: (__s1: *u32, __s2: *u32, __n: u64) -> s32 #c_call #foreign libc;
+    // Compare no more than N chars of S1 and S2, ignoring case.
+    wcsncasecmp :: (__s1: *u32, __s2: *u32, __n: u64) -> s32 #c_call #foreign libc;
+    wcsncasecmp_l :: (__s1: *u32, __s2: *u32, __n: u64, __loc: locale_t) -> s32 #c_call #foreign libc;
+    // Transform S2 into array pointed to by S1 such that if wcscmp is applied to two transformed
+    // strings the result is the as applying `wcscoll` to the original strings.
+    wcsxfrm :: (__s1: *u32, __s2: *u32, __n: u64) -> u64 #c_call #foreign libc;
+    // Transform S2 into array pointed to by S1 such that if wcscmp is applied to two transformed
+    // strings the result is the as applying `wcscoll` to the original strings.
+    wcsxfrm_l :: (__s1: *u32, __s2: *u32, __n: u64, __loc: locale_t) -> u64 #c_call #foreign libc;
+    // Return the length of the initial segmet of WCS which consists entirely of wide characters not in
+    // REJECT.
+    wcscspn :: (__wcs: *u32, __reject: *u32) -> u64 #c_call #foreign libc;
+    // Return the length of the initial segmet of WCS which consists entirely of wide characters in
+    // ACCEPT.
+    wcsspn :: (__wcs: *u32, __accept: *u32) -> u64 #c_call #foreign libc;
+    // Return the number of wide characters in S.
+    wcslen :: (__s: *u32) -> u64 #c_call #foreign libc;
+    // Return the number of wide characters in S, but at most MAXLEN.
+    wcsnlen :: (__s: *u32, __maxlen: u64) -> u64 #c_call #foreign libc;
+    wmemchr :: (__s: *u32, __c: u32, __n: u64) -> *u32 #c_call #foreign libc;
+    // Compare N wide characters of S1 and S2.
+    wmemcmp :: (__s1: *u32, __s2: *u32, __n: u64) -> s32 #c_call #foreign libc;
+    // Copy N wide characters of SRC to DEST.
+    wmemcpy :: (__s1: *u32, __s2: *u32, __n: u64) -> *u32 #c_call #foreign libc;
+    // Copy N wide characters of SRC to DEST, guaranteeing correct behavior for overlapping strings.
+    wmemmove :: (__s1: *u32, __s2: *u32, __n: u64) -> *u32 #c_call #foreign libc;
+    // Set N wide characters of S to C.
+    wmemset :: (__s: *u32, __c: u32, __n: u64) -> *u32 #c_call #foreign libc;
+    // Copy N wide characters of SRC to DEST and return pointer to following wide character.
+    wmempcpy :: (__s1: *u32, __s2: *u32, __n: u64) -> *u32 #c_call #foreign libc;
+    // Write wide character representation of multibyte character pointed to by S to PWC.
+    mbrtowc :: (__pwc: *u32, __s: *u8, __n: u64, __p: *mbstate_t) -> u64 #c_call #foreign libc;
+    // Write multibyte representation of wide character WC to S.
+    wcrtomb :: (__s: *u8, __wc: u32, __ps: *mbstate_t) -> u64 #c_call #foreign libc;
+    // Write wide character representation of multibyte character string SRC to DST.
+    mbsrtowcs :: (__dst: *u32, __src: **u8, __len: u64, __ps: *mbstate_t) -> u64 #c_call #foreign libc;
+    // Write multibyte character representation of wide character string SRC to DST.
+    wcsrtombs :: (__dst: *u8, __src: **u32, __len: u64, __ps: *mbstate_t) -> u64 #c_call #foreign libc;
+    // Write wide character representation of at most NMC bytes of the multibyte character string SRC to
+    // DST.
+    mbsnrtowcs :: (__dst: *u32, __src: **u8, __nmc: u64, __len: u64, __ps: *mbstate_t) -> u64 #c_call #foreign libc;
+    // Write multibyte character representation of at most NWC characters from the wide character string
+    // SRC to DST.
+    wcsnrtombs :: (__dst: *u8, __src: **u32, __nwc: u64, __len: u64, __ps: *mbstate_t) -> u64 #c_call #foreign libc;
+    // Determine number of column positions required for first N wide characters (or fewer if S ends
+    // before this) in S.
+    wcswidth :: (__s: *u32, __n: u64) -> s32 #c_call #foreign libc;
+    // Convert initial portion of wide string NPTR to `long int` representation.
+    wcstol :: (__nptr: *u32, __endptr: **u32, __base: s32) -> s64 #c_call #foreign libc;
+    // Convert initial portion of wide string NPTR to `unsigned long int` representation.
+    wcstoul :: (__nptr: *u32, __endptr: **u32, __base: s32) -> u64 #c_call #foreign libc;
+    // Parallel versions of the functions above which take the locale to use as an additional parameter.
+    // These are GNU extensions inspired by the POSIX.1-2008 extended locale API.
+    wcstol_l :: (__nptr: *u32, __endptr: **u32, __base: s32, __loc: locale_t) -> s64 #c_call #foreign libc;
+    wcstoul_l :: (__nptr: *u32, __endptr: **u32, __base: s32, __loc: locale_t) -> u64 #c_call #foreign libc;
+    // Copy no more than N characters of SRC to DEST, returning the address of the last character
+    // written into DEST.
+    wcpncpy :: (__dest: *u32, __src: *u32, __n: u64) -> *u32 #c_call #foreign libc;
+    // Like `OPEN_MEMSTREAM`, but the stream is wide oriented and produces a wide character string.
+    open_wmemstream :: (__bufloc: **u32, __sizeloc: *u64) -> *__FILE #c_call #foreign libc;
+    // Write formatted output of at most N characters to S.
+    swprintf :: (__s: *u32, __n: u64, __format: *u32, varargs_0: ..Any) -> s32 #c_call #foreign libc;
+    // Format TP into S according to FORMAT. Write no more than MAXSIZE wide characters and return the
+    // number of wide characters written, or 0 if it would exceed MAXSIZE.
+    wcsftime :: (__s: *u32, __maxsize: u64, __format: *u32, __tp: *tm) -> u64 #c_call #foreign libc;
+    // Similar to `wcsftime` but takes the information from the provided locale and not the global
+    // locale.
+    wcsftime_l :: (__s: *u32, __maxsize: u64, __format: *u32, __tp: *tm, __loc: locale_t) -> u64 #c_call #foreign libc;
+} else #if ARCHITECTURE == .X86 {
+    // Copy no more than N wide-characters of SRC to DEST.
+    wcsncpy :: (__dest: *s32, __src: *s32, __n: u32) -> *s32 #c_call #foreign libc;
+    // Append no more than N wide-characters of SRC onto DEST.
+    wcsncat :: (__dest: *s32, __src: *s32, __n: u32) -> *s32 #c_call #foreign libc;
+    // Compare N wide-characters of S1 and S2.
+    wcsncmp :: (__s1: *s32, __s2: *s32, __n: u32) -> s32 #c_call #foreign libc;
+    // Compare no more than N chars of S1 and S2, ignoring case.
+    wcsncasecmp :: (__s1: *s32, __s2: *s32, __n: u32) -> s32 #c_call #foreign libc;
+    wcsncasecmp_l :: (__s1: *s32, __s2: *s32, __n: u32, __loc: locale_t) -> s32 #c_call #foreign libc;
+    // Transform S2 into array pointed to by S1 such that if wcscmp is applied to two transformed
+    // strings the result is the as applying `wcscoll` to the original strings.
+    wcsxfrm :: (__s1: *s32, __s2: *s32, __n: u32) -> u32 #c_call #foreign libc;
+    // Transform S2 into array pointed to by S1 such that if wcscmp is applied to two transformed
+    // strings the result is the as applying `wcscoll` to the original strings.
+    wcsxfrm_l :: (__s1: *s32, __s2: *s32, __n: u32, __loc: locale_t) -> u32 #c_call #foreign libc;
+    // Return the length of the initial segmet of WCS which consists entirely of wide characters not in
+    // REJECT.
+    wcscspn :: (__wcs: *s32, __reject: *s32) -> u32 #c_call #foreign libc;
+    // Return the length of the initial segmet of WCS which consists entirely of wide characters in
+    // ACCEPT.
+    wcsspn :: (__wcs: *s32, __accept: *s32) -> u32 #c_call #foreign libc;
+    // Return the number of wide characters in S.
+    wcslen :: (__s: *s32) -> u32 #c_call #foreign libc;
+    // Return the number of wide characters in S, but at most MAXLEN.
+    wcsnlen :: (__s: *s32, __maxlen: u32) -> u32 #c_call #foreign libc;
+    wmemchr :: (__s: *s32, __c: s32, __n: u32) -> *s32 #c_call #foreign libc;
+    // Compare N wide characters of S1 and S2.
+    wmemcmp :: (__s1: *s32, __s2: *s32, __n: u32) -> s32 #c_call #foreign libc;
+    // Copy N wide characters of SRC to DEST.
+    wmemcpy :: (__s1: *s32, __s2: *s32, __n: u32) -> *s32 #c_call #foreign libc;
+    // Copy N wide characters of SRC to DEST, guaranteeing correct behavior for overlapping strings.
+    wmemmove :: (__s1: *s32, __s2: *s32, __n: u32) -> *s32 #c_call #foreign libc;
+    // Set N wide characters of S to C.
+    wmemset :: (__s: *s32, __c: s32, __n: u32) -> *s32 #c_call #foreign libc;
+    // Copy N wide characters of SRC to DEST and return pointer to following wide character.
+    wmempcpy :: (__s1: *s32, __s2: *s32, __n: u32) -> *s32 #c_call #foreign libc;
+    // Write wide character representation of multibyte character pointed to by S to PWC.
+    mbrtowc :: (__pwc: *s32, __s: *u8, __n: u32, __p: *mbstate_t) -> u32 #c_call #foreign libc;
+    // Write multibyte representation of wide character WC to S.
+    wcrtomb :: (__s: *u8, __wc: s32, __ps: *mbstate_t) -> u32 #c_call #foreign libc;
+    // Write wide character representation of multibyte character string SRC to DST.
+    mbsrtowcs :: (__dst: *s32, __src: **u8, __len: u32, __ps: *mbstate_t) -> u32 #c_call #foreign libc;
+    // Write multibyte character representation of wide character string SRC to DST.
+    wcsrtombs :: (__dst: *u8, __src: **s32, __len: u32, __ps: *mbstate_t) -> u32 #c_call #foreign libc;
+    // Write wide character representation of at most NMC bytes of the multibyte character string SRC to
+    // DST.
+    mbsnrtowcs :: (__dst: *s32, __src: **u8, __nmc: u32, __len: u32, __ps: *mbstate_t) -> u32 #c_call #foreign libc;
+    // Write multibyte character representation of at most NWC characters from the wide character string
+    // SRC to DST.
+    wcsnrtombs :: (__dst: *u8, __src: **s32, __nwc: u32, __len: u32, __ps: *mbstate_t) -> u32 #c_call #foreign libc;
+    // Determine number of column positions required for first N wide characters (or fewer if S ends
+    // before this) in S.
+    wcswidth :: (__s: *s32, __n: u32) -> s32 #c_call #foreign libc;
+    // Convert initial portion of wide string NPTR to `long int` representation.
+    wcstol :: (__nptr: *s32, __endptr: **s32, __base: s32) -> s32 #c_call #foreign libc;
+    // Convert initial portion of wide string NPTR to `unsigned long int` representation.
+    wcstoul :: (__nptr: *s32, __endptr: **s32, __base: s32) -> u32 #c_call #foreign libc;
+    // Parallel versions of the functions above which take the locale to use as an additional parameter.
+    // These are GNU extensions inspired by the POSIX.1-2008 extended locale API.
+    wcstol_l :: (__nptr: *s32, __endptr: **s32, __base: s32, __loc: locale_t) -> s32 #c_call #foreign libc;
+    wcstoul_l :: (__nptr: *s32, __endptr: **s32, __base: s32, __loc: locale_t) -> u32 #c_call #foreign libc;
+    // Copy no more than N characters of SRC to DEST, returning the address of the last character
+    // written into DEST.
+    wcpncpy :: (__dest: *s32, __src: *s32, __n: u32) -> *s32 #c_call #foreign libc;
+    // Like `OPEN_MEMSTREAM`, but the stream is wide oriented and produces a wide character string.
+    open_wmemstream :: (__bufloc: **s32, __sizeloc: *u32) -> *__FILE #c_call #foreign libc;
+    // Write formatted output of at most N characters to S.
+    swprintf :: (__s: *s32, __n: u32, __format: *s32, varargs_0: ..Any) -> s32 #c_call #foreign libc;
+    // Format TP into S according to FORMAT. Write no more than MAXSIZE wide characters and return the
+    // number of wide characters written, or 0 if it would exceed MAXSIZE.
+    wcsftime :: (__s: *s32, __maxsize: u32, __format: *s32, __tp: *tm) -> u32 #c_call #foreign libc;
+    // Similar to `wcsftime` but takes the information from the provided locale and not the global
+    // locale.
+    wcsftime_l :: (__s: *s32, __maxsize: u32, __format: *s32, __tp: *tm, __loc: locale_t) -> u32 #c_call #foreign libc;
+} else #if ARCHITECTURE == .ARM {
+    // Copy no more than N wide-characters of SRC to DEST.
+    wcsncpy :: (__dest: *u32, __src: *u32, __n: u32) -> *u32 #c_call #foreign libc;
+    // Append no more than N wide-characters of SRC onto DEST.
+    wcsncat :: (__dest: *u32, __src: *u32, __n: u32) -> *u32 #c_call #foreign libc;
+    // Compare N wide-characters of S1 and S2.
+    wcsncmp :: (__s1: *u32, __s2: *u32, __n: u32) -> s32 #c_call #foreign libc;
+    // Compare no more than N chars of S1 and S2, ignoring case.
+    wcsncasecmp :: (__s1: *u32, __s2: *u32, __n: u32) -> s32 #c_call #foreign libc;
+    wcsncasecmp_l :: (__s1: *u32, __s2: *u32, __n: u32, __loc: locale_t) -> s32 #c_call #foreign libc;
+    // Transform S2 into array pointed to by S1 such that if wcscmp is applied to two transformed
+    // strings the result is the as applying `wcscoll` to the original strings.
+    wcsxfrm :: (__s1: *u32, __s2: *u32, __n: u32) -> u32 #c_call #foreign libc;
+    // Transform S2 into array pointed to by S1 such that if wcscmp is applied to two transformed
+    // strings the result is the as applying `wcscoll` to the original strings.
+    wcsxfrm_l :: (__s1: *u32, __s2: *u32, __n: u32, __loc: locale_t) -> u32 #c_call #foreign libc;
+    // Return the length of the initial segmet of WCS which consists entirely of wide characters not in
+    // REJECT.
+    wcscspn :: (__wcs: *u32, __reject: *u32) -> u32 #c_call #foreign libc;
+    // Return the length of the initial segmet of WCS which consists entirely of wide characters in
+    // ACCEPT.
+    wcsspn :: (__wcs: *u32, __accept: *u32) -> u32 #c_call #foreign libc;
+    // Return the number of wide characters in S.
+    wcslen :: (__s: *u32) -> u32 #c_call #foreign libc;
+    // Return the number of wide characters in S, but at most MAXLEN.
+    wcsnlen :: (__s: *u32, __maxlen: u32) -> u32 #c_call #foreign libc;
+    wmemchr :: (__s: *u32, __c: u32, __n: u32) -> *u32 #c_call #foreign libc;
+    // Compare N wide characters of S1 and S2.
+    wmemcmp :: (__s1: *u32, __s2: *u32, __n: u32) -> s32 #c_call #foreign libc;
+    // Copy N wide characters of SRC to DEST.
+    wmemcpy :: (__s1: *u32, __s2: *u32, __n: u32) -> *u32 #c_call #foreign libc;
+    // Copy N wide characters of SRC to DEST, guaranteeing correct behavior for overlapping strings.
+    wmemmove :: (__s1: *u32, __s2: *u32, __n: u32) -> *u32 #c_call #foreign libc;
+    // Set N wide characters of S to C.
+    wmemset :: (__s: *u32, __c: u32, __n: u32) -> *u32 #c_call #foreign libc;
+    // Copy N wide characters of SRC to DEST and return pointer to following wide character.
+    wmempcpy :: (__s1: *u32, __s2: *u32, __n: u32) -> *u32 #c_call #foreign libc;
+    // Write wide character representation of multibyte character pointed to by S to PWC.
+    mbrtowc :: (__pwc: *u32, __s: *u8, __n: u32, __p: *mbstate_t) -> u32 #c_call #foreign libc;
+    // Write multibyte representation of wide character WC to S.
+    wcrtomb :: (__s: *u8, __wc: u32, __ps: *mbstate_t) -> u32 #c_call #foreign libc;
+    // Write wide character representation of multibyte character string SRC to DST.
+    mbsrtowcs :: (__dst: *u32, __src: **u8, __len: u32, __ps: *mbstate_t) -> u32 #c_call #foreign libc;
+    // Write multibyte character representation of wide character string SRC to DST.
+    wcsrtombs :: (__dst: *u8, __src: **u32, __len: u32, __ps: *mbstate_t) -> u32 #c_call #foreign libc;
+    // Write wide character representation of at most NMC bytes of the multibyte character string SRC to
+    // DST.
+    mbsnrtowcs :: (__dst: *u32, __src: **u8, __nmc: u32, __len: u32, __ps: *mbstate_t) -> u32 #c_call #foreign libc;
+    // Write multibyte character representation of at most NWC characters from the wide character string
+    // SRC to DST.
+    wcsnrtombs :: (__dst: *u8, __src: **u32, __nwc: u32, __len: u32, __ps: *mbstate_t) -> u32 #c_call #foreign libc;
+    // Determine number of column positions required for first N wide characters (or fewer if S ends
+    // before this) in S.
+    wcswidth :: (__s: *u32, __n: u32) -> s32 #c_call #foreign libc;
+    // Convert initial portion of wide string NPTR to `long int` representation.
+    wcstol :: (__nptr: *u32, __endptr: **u32, __base: s32) -> s32 #c_call #foreign libc;
+    // Convert initial portion of wide string NPTR to `unsigned long int` representation.
+    wcstoul :: (__nptr: *u32, __endptr: **u32, __base: s32) -> u32 #c_call #foreign libc;
+    // Parallel versions of the functions above which take the locale to use as an additional parameter.
+    // These are GNU extensions inspired by the POSIX.1-2008 extended locale API.
+    wcstol_l :: (__nptr: *u32, __endptr: **u32, __base: s32, __loc: locale_t) -> s32 #c_call #foreign libc;
+    wcstoul_l :: (__nptr: *u32, __endptr: **u32, __base: s32, __loc: locale_t) -> u32 #c_call #foreign libc;
+    // Copy no more than N characters of SRC to DEST, returning the address of the last character
+    // written into DEST.
+    wcpncpy :: (__dest: *u32, __src: *u32, __n: u32) -> *u32 #c_call #foreign libc;
+    // Like `OPEN_MEMSTREAM`, but the stream is wide oriented and produces a wide character string.
+    open_wmemstream :: (__bufloc: **u32, __sizeloc: *u32) -> *__FILE #c_call #foreign libc;
+    // Write formatted output of at most N characters to S.
+    swprintf :: (__s: *u32, __n: u32, __format: *u32, varargs_0: ..Any) -> s32 #c_call #foreign libc;
+    // Format TP into S according to FORMAT. Write no more than MAXSIZE wide characters and return the
+    // number of wide characters written, or 0 if it would exceed MAXSIZE.
+    wcsftime :: (__s: *u32, __maxsize: u32, __format: *u32, __tp: *tm) -> u32 #c_call #foreign libc;
+    // Similar to `wcsftime` but takes the information from the provided locale and not the global
+    // locale.
+    wcsftime_l :: (__s: *u32, __maxsize: u32, __format: *u32, __tp: *tm, __loc: locale_t) -> u32 #c_call #foreign libc;
+} else {
+    // Copy no more than N wide-characters of SRC to DEST.
+    wcsncpy :: (__dest: *s32, __src: *s32, __n: u64) -> *s32 #c_call #foreign libc;
+    // Append no more than N wide-characters of SRC onto DEST.
+    wcsncat :: (__dest: *s32, __src: *s32, __n: u64) -> *s32 #c_call #foreign libc;
+    // Compare N wide-characters of S1 and S2.
+    wcsncmp :: (__s1: *s32, __s2: *s32, __n: u64) -> s32 #c_call #foreign libc;
+    // Compare no more than N chars of S1 and S2, ignoring case.
+    wcsncasecmp :: (__s1: *s32, __s2: *s32, __n: u64) -> s32 #c_call #foreign libc;
+    wcsncasecmp_l :: (__s1: *s32, __s2: *s32, __n: u64, __loc: locale_t) -> s32 #c_call #foreign libc;
+    // Transform S2 into array pointed to by S1 such that if wcscmp is applied to two transformed
+    // strings the result is the as applying `wcscoll` to the original strings.
+    wcsxfrm :: (__s1: *s32, __s2: *s32, __n: u64) -> u64 #c_call #foreign libc;
+    // Transform S2 into array pointed to by S1 such that if wcscmp is applied to two transformed
+    // strings the result is the as applying `wcscoll` to the original strings.
+    wcsxfrm_l :: (__s1: *s32, __s2: *s32, __n: u64, __loc: locale_t) -> u64 #c_call #foreign libc;
+    // Return the length of the initial segmet of WCS which consists entirely of wide characters not in
+    // REJECT.
+    wcscspn :: (__wcs: *s32, __reject: *s32) -> u64 #c_call #foreign libc;
+    // Return the length of the initial segmet of WCS which consists entirely of wide characters in
+    // ACCEPT.
+    wcsspn :: (__wcs: *s32, __accept: *s32) -> u64 #c_call #foreign libc;
+    // Return the number of wide characters in S.
+    wcslen :: (__s: *s32) -> u64 #c_call #foreign libc;
+    // Return the number of wide characters in S, but at most MAXLEN.
+    wcsnlen :: (__s: *s32, __maxlen: u64) -> u64 #c_call #foreign libc;
+    wmemchr :: (__s: *s32, __c: s32, __n: u64) -> *s32 #c_call #foreign libc;
+    // Compare N wide characters of S1 and S2.
+    wmemcmp :: (__s1: *s32, __s2: *s32, __n: u64) -> s32 #c_call #foreign libc;
+    // Copy N wide characters of SRC to DEST.
+    wmemcpy :: (__s1: *s32, __s2: *s32, __n: u64) -> *s32 #c_call #foreign libc;
+    // Copy N wide characters of SRC to DEST, guaranteeing correct behavior for overlapping strings.
+    wmemmove :: (__s1: *s32, __s2: *s32, __n: u64) -> *s32 #c_call #foreign libc;
+    // Set N wide characters of S to C.
+    wmemset :: (__s: *s32, __c: s32, __n: u64) -> *s32 #c_call #foreign libc;
+    // Copy N wide characters of SRC to DEST and return pointer to following wide character.
+    wmempcpy :: (__s1: *s32, __s2: *s32, __n: u64) -> *s32 #c_call #foreign libc;
+    // Write wide character representation of multibyte character pointed to by S to PWC.
+    mbrtowc :: (__pwc: *s32, __s: *u8, __n: u64, __p: *mbstate_t) -> u64 #c_call #foreign libc;
+    // Write multibyte representation of wide character WC to S.
+    wcrtomb :: (__s: *u8, __wc: s32, __ps: *mbstate_t) -> u64 #c_call #foreign libc;
+    // Write wide character representation of multibyte character string SRC to DST.
+    mbsrtowcs :: (__dst: *s32, __src: **u8, __len: u64, __ps: *mbstate_t) -> u64 #c_call #foreign libc;
+    // Write multibyte character representation of wide character string SRC to DST.
+    wcsrtombs :: (__dst: *u8, __src: **s32, __len: u64, __ps: *mbstate_t) -> u64 #c_call #foreign libc;
+    // Write wide character representation of at most NMC bytes of the multibyte character string SRC to
+    // DST.
+    mbsnrtowcs :: (__dst: *s32, __src: **u8, __nmc: u64, __len: u64, __ps: *mbstate_t) -> u64 #c_call #foreign libc;
+    // Write multibyte character representation of at most NWC characters from the wide character string
+    // SRC to DST.
+    wcsnrtombs :: (__dst: *u8, __src: **s32, __nwc: u64, __len: u64, __ps: *mbstate_t) -> u64 #c_call #foreign libc;
+    // Determine number of column positions required for first N wide characters (or fewer if S ends
+    // before this) in S.
+    wcswidth :: (__s: *s32, __n: u64) -> s32 #c_call #foreign libc;
+    // Convert initial portion of wide string NPTR to `long int` representation.
+    wcstol :: (__nptr: *s32, __endptr: **s32, __base: s32) -> s64 #c_call #foreign libc;
+    // Convert initial portion of wide string NPTR to `unsigned long int` representation.
+    wcstoul :: (__nptr: *s32, __endptr: **s32, __base: s32) -> u64 #c_call #foreign libc;
+    // Parallel versions of the functions above which take the locale to use as an additional parameter.
+    // These are GNU extensions inspired by the POSIX.1-2008 extended locale API.
+    wcstol_l :: (__nptr: *s32, __endptr: **s32, __base: s32, __loc: locale_t) -> s64 #c_call #foreign libc;
+    wcstoul_l :: (__nptr: *s32, __endptr: **s32, __base: s32, __loc: locale_t) -> u64 #c_call #foreign libc;
+    // Copy no more than N characters of SRC to DEST, returning the address of the last character
+    // written into DEST.
+    wcpncpy :: (__dest: *s32, __src: *s32, __n: u64) -> *s32 #c_call #foreign libc;
+    // Like `OPEN_MEMSTREAM`, but the stream is wide oriented and produces a wide character string.
+    open_wmemstream :: (__bufloc: **s32, __sizeloc: *u64) -> *__FILE #c_call #foreign libc;
+    // Write formatted output of at most N characters to S.
+    swprintf :: (__s: *s32, __n: u64, __format: *s32, varargs_0: ..Any) -> s32 #c_call #foreign libc;
+    // Format TP into S according to FORMAT. Write no more than MAXSIZE wide characters and return the
+    // number of wide characters written, or 0 if it would exceed MAXSIZE.
+    wcsftime :: (__s: *s32, __maxsize: u64, __format: *s32, __tp: *tm) -> u64 #c_call #foreign libc;
+    // Similar to `wcsftime` but takes the information from the provided locale and not the global
+    // locale.
+    wcsftime_l :: (__s: *s32, __maxsize: u64, __format: *s32, __tp: *tm, __loc: locale_t) -> u64 #c_call #foreign libc;
+}
+
+// Determine whether C constitutes a valid (one-byte) multibyte character.
+btowc :: (__c: s32) -> wint_t #c_call #foreign libc;
+// Determine whether C corresponds to a member of the extended character set whose multibyte
+// representation is a single byte.
+wctob :: (__c: wint_t) -> s32 #c_call #foreign libc;
+// Determine whether PS points to an object representing the initial state.
+mbsinit :: (__ps: *mbstate_t) -> s32 #c_call #foreign libc;
+// Select orientation for stream.
+fwide :: (__fp: *__FILE, __mode: s32) -> s32 #c_call #foreign libc;
+// Read a character from STREAM.
+//
+// These functions are possible cancellation points and therefore not marked with `__THROW`.
+fgetwc :: (__stream: *__FILE) -> wint_t #c_call #foreign libc;
+getwc :: (__stream: *__FILE) -> wint_t #c_call #foreign libc;
+// Read a character from stdin.
+//
+// This function is a possible cancellation point and therefore not marked with `__THROW`.
+getwchar :: () -> wint_t #c_call #foreign libc;
 // Push a character back onto the input buffer of STREAM.
 //
 // This function is a possible cancellation point and therefore not marked with `__THROW`.
@@ -1655,216 +2416,7 @@ getwchar_unlocked :: () -> wint_t #c_call #foreign libc;
 // therefore not marked with `__THROW`.
 fgetwc_unlocked :: (__stream: *__FILE) -> wint_t #c_call #foreign libc;
 
-#if CPU == .ARM64 {
-    // Faster version when locking is not necessary.
-    //
-    // This function is not part of POSIX and therefore no official cancellation point. But due to
-    // similarity with an POSIX interface or due to the implementation it is a cancellation point and
-    // therefore not marked with `__THROW`.
-    fputwc_unlocked :: (__wc: u32, __stream: *__FILE) -> wint_t #c_call #foreign libc;
-    // These are defined to be equivalent to the `char` functions defined in POSIX.1:1996.
-    //
-    // These functions are not part of POSIX and therefore no official cancellation point. But due to
-    // similarity with an POSIX interface or due to the implementation they are cancellation points and
-    // therefore not marked with `__THROW`.
-    putwc_unlocked :: (__wc: u32, __stream: *__FILE) -> wint_t #c_call #foreign libc;
-    putwchar_unlocked :: (__wc: u32) -> wint_t #c_call #foreign libc;
-    // This function does the same as `fgetws` but does not lock the stream.
-    //
-    // This function is not part of POSIX and therefore no official cancellation point. But due to
-    // similarity with an POSIX interface or due to the implementation it is a cancellation point and
-    // therefore not marked with `__THROW`.
-    fgetws_unlocked :: (__ws: *u32, __n: s32, __stream: *__FILE) -> *u32 #c_call #foreign libc;
-    // This function does the same as `fputws` but does not lock the stream.
-    //
-    // This function is not part of POSIX and therefore no official cancellation point. But due to
-    // similarity with an POSIX interface or due to the implementation it is a cancellation point and
-    // therefore not marked with `__THROW`.
-    fputws_unlocked :: (__ws: *u32, __stream: *__FILE) -> s32 #c_call #foreign libc;
-    // Format TP into S according to FORMAT. Write no more than MAXSIZE wide characters and return the
-    // number of wide characters written, or 0 if it would exceed MAXSIZE.
-    wcsftime :: (__s: *u32, __maxsize: u64, __format: *u32, __tp: *tm) -> u64 #c_call #foreign libc;
-    // Similar to `wcsftime` but takes the information from the provided locale and not the global
-    // locale.
-    wcsftime_l :: (__s: *u32, __maxsize: u64, __format: *u32, __tp: *tm, __loc: locale_t) -> u64 #c_call #foreign libc;
-
-    anon_enum_text :: enum_flags u32 {
-        ISupper :: cast(u32) (256); // UPPERCASE.
-        _ISupper :: ISupper;
-        ISlower :: cast(u32) (512); // lowercase.
-        _ISlower :: ISlower;
-        ISalpha :: cast(u32) (1024); // Alphabetic.
-        _ISalpha :: ISalpha;
-        ISdigit :: cast(u32) (2048); // Numeric.
-        _ISdigit :: ISdigit;
-        ISxdigit :: cast(u32) (4096); // Hexadecimal numeric.
-        _ISxdigit :: ISxdigit;
-        ISspace :: cast(u32) (8192); // Whitespace.
-        _ISspace :: ISspace;
-        ISprint :: cast(u32) (16384); // Printing.
-        _ISprint :: ISprint;
-        ISgraph :: cast(u32) (32768); // Graphical.
-        _ISgraph :: ISgraph;
-        ISblank :: cast(u32) (1); // Blank (usually SPC and TAB).
-        _ISblank :: ISblank;
-        IScntrl :: cast(u32) (2); // Control character.
-        _IScntrl :: IScntrl;
-        ISpunct :: cast(u32) (4); // Punctuation.
-        _ISpunct :: ISpunct;
-        ISalnum :: cast(u32) (8); // Alphanumeric.
-        _ISalnum :: ISalnum;
-    }
-} else #if ARCHITECTURE == .X86 {
-    // Faster version when locking is not necessary.
-    //
-    // This function is not part of POSIX and therefore no official cancellation point. But due to
-    // similarity with an POSIX interface or due to the implementation it is a cancellation point and
-    // therefore not marked with `__THROW`.
-    fputwc_unlocked :: (__wc: s32, __stream: *__FILE) -> wint_t #c_call #foreign libc;
-    // These are defined to be equivalent to the `char` functions defined in POSIX.1:1996.
-    //
-    // These functions are not part of POSIX and therefore no official cancellation point. But due to
-    // similarity with an POSIX interface or due to the implementation they are cancellation points and
-    // therefore not marked with `__THROW`.
-    putwc_unlocked :: (__wc: s32, __stream: *__FILE) -> wint_t #c_call #foreign libc;
-    putwchar_unlocked :: (__wc: s32) -> wint_t #c_call #foreign libc;
-    // This function does the same as `fgetws` but does not lock the stream.
-    //
-    // This function is not part of POSIX and therefore no official cancellation point. But due to
-    // similarity with an POSIX interface or due to the implementation it is a cancellation point and
-    // therefore not marked with `__THROW`.
-    fgetws_unlocked :: (__ws: *s32, __n: s32, __stream: *__FILE) -> *s32 #c_call #foreign libc;
-    // This function does the same as `fputws` but does not lock the stream.
-    //
-    // This function is not part of POSIX and therefore no official cancellation point. But due to
-    // similarity with an POSIX interface or due to the implementation it is a cancellation point and
-    // therefore not marked with `__THROW`.
-    fputws_unlocked :: (__ws: *s32, __stream: *__FILE) -> s32 #c_call #foreign libc;
-    // Format TP into S according to FORMAT. Write no more than MAXSIZE wide characters and return the
-    // number of wide characters written, or 0 if it would exceed MAXSIZE.
-    wcsftime :: (__s: *s32, __maxsize: u32, __format: *s32, __tp: *tm) -> u32 #c_call #foreign libc;
-    // Similar to `wcsftime` but takes the information from the provided locale and not the global
-    // locale.
-    wcsftime_l :: (__s: *s32, __maxsize: u32, __format: *s32, __tp: *tm, __loc: locale_t) -> u32 #c_call #foreign libc;
-
-    anon_enum_text :: enum_flags u32 {
-        ISupper :: cast(u32) (256); // UPPERCASE.
-        _ISupper :: ISupper;
-        ISlower :: cast(u32) (512); // lowercase.
-        _ISlower :: ISlower;
-        ISalpha :: cast(u32) (1024); // Alphabetic.
-        _ISalpha :: ISalpha;
-        ISdigit :: cast(u32) (2048); // Numeric.
-        _ISdigit :: ISdigit;
-        ISxdigit :: cast(u32) (4096); // Hexadecimal numeric.
-        _ISxdigit :: ISxdigit;
-        ISspace :: cast(u32) (8192); // Whitespace.
-        _ISspace :: ISspace;
-        ISprint :: cast(u32) (16384); // Printing.
-        _ISprint :: ISprint;
-        ISgraph :: cast(u32) (32768); // Graphical.
-        _ISgraph :: ISgraph;
-        ISblank :: cast(u32) (1); // Blank (usually SPC and TAB).
-        _ISblank :: ISblank;
-        IScntrl :: cast(u32) (2); // Control character.
-        _IScntrl :: IScntrl;
-        ISpunct :: cast(u32) (4); // Punctuation.
-        _ISpunct :: ISpunct;
-        ISalnum :: cast(u32) (8); // Alphanumeric.
-        _ISalnum :: ISalnum;
-    }
-} else #if ARCHITECTURE == .ARM {
-    // Faster version when locking is not necessary.
-    //
-    // This function is not part of POSIX and therefore no official cancellation point. But due to
-    // similarity with an POSIX interface or due to the implementation it is a cancellation point and
-    // therefore not marked with `__THROW`.
-    fputwc_unlocked :: (__wc: u32, __stream: *__FILE) -> wint_t #c_call #foreign libc;
-    // These are defined to be equivalent to the `char` functions defined in POSIX.1:1996.
-    //
-    // These functions are not part of POSIX and therefore no official cancellation point. But due to
-    // similarity with an POSIX interface or due to the implementation they are cancellation points and
-    // therefore not marked with `__THROW`.
-    putwc_unlocked :: (__wc: u32, __stream: *__FILE) -> wint_t #c_call #foreign libc;
-    putwchar_unlocked :: (__wc: u32) -> wint_t #c_call #foreign libc;
-    // This function does the same as `fgetws` but does not lock the stream.
-    //
-    // This function is not part of POSIX and therefore no official cancellation point. But due to
-    // similarity with an POSIX interface or due to the implementation it is a cancellation point and
-    // therefore not marked with `__THROW`.
-    fgetws_unlocked :: (__ws: *u32, __n: s32, __stream: *__FILE) -> *u32 #c_call #foreign libc;
-    // This function does the same as `fputws` but does not lock the stream.
-    //
-    // This function is not part of POSIX and therefore no official cancellation point. But due to
-    // similarity with an POSIX interface or due to the implementation it is a cancellation point and
-    // therefore not marked with `__THROW`.
-    fputws_unlocked :: (__ws: *u32, __stream: *__FILE) -> s32 #c_call #foreign libc;
-    // Format TP into S according to FORMAT. Write no more than MAXSIZE wide characters and return the
-    // number of wide characters written, or 0 if it would exceed MAXSIZE.
-    wcsftime :: (__s: *u32, __maxsize: u32, __format: *u32, __tp: *tm) -> u32 #c_call #foreign libc;
-    // Similar to `wcsftime` but takes the information from the provided locale and not the global
-    // locale.
-    wcsftime_l :: (__s: *u32, __maxsize: u32, __format: *u32, __tp: *tm, __loc: locale_t) -> u32 #c_call #foreign libc;
-
-    anon_enum_text :: enum_flags u32 {
-        ISupper :: cast(u32) (256); // UPPERCASE.
-        _ISupper :: ISupper;
-        ISlower :: cast(u32) (512); // lowercase.
-        _ISlower :: ISlower;
-        ISalpha :: cast(u32) (1024); // Alphabetic.
-        _ISalpha :: ISalpha;
-        ISdigit :: cast(u32) (2048); // Numeric.
-        _ISdigit :: ISdigit;
-        ISxdigit :: cast(u32) (4096); // Hexadecimal numeric.
-        _ISxdigit :: ISxdigit;
-        ISspace :: cast(u32) (8192); // Whitespace.
-        _ISspace :: ISspace;
-        ISprint :: cast(u32) (16384); // Printing.
-        _ISprint :: ISprint;
-        ISgraph :: cast(u32) (32768); // Graphical.
-        _ISgraph :: ISgraph;
-        ISblank :: cast(u32) (1); // Blank (usually SPC and TAB).
-        _ISblank :: ISblank;
-        IScntrl :: cast(u32) (2); // Control character.
-        _IScntrl :: IScntrl;
-        ISpunct :: cast(u32) (4); // Punctuation.
-        _ISpunct :: ISpunct;
-        ISalnum :: cast(u32) (8); // Alphanumeric.
-        _ISalnum :: ISalnum;
-    }
-} else #if ARCHITECTURE == .S390X {
-    // Faster version when locking is not necessary.
-    //
-    // This function is not part of POSIX and therefore no official cancellation point. But due to
-    // similarity with an POSIX interface or due to the implementation it is a cancellation point and
-    // therefore not marked with `__THROW`.
-    fputwc_unlocked :: (__wc: s32, __stream: *__FILE) -> wint_t #c_call #foreign libc;
-    // These are defined to be equivalent to the `char` functions defined in POSIX.1:1996.
-    //
-    // These functions are not part of POSIX and therefore no official cancellation point. But due to
-    // similarity with an POSIX interface or due to the implementation they are cancellation points and
-    // therefore not marked with `__THROW`.
-    putwc_unlocked :: (__wc: s32, __stream: *__FILE) -> wint_t #c_call #foreign libc;
-    putwchar_unlocked :: (__wc: s32) -> wint_t #c_call #foreign libc;
-    // This function does the same as `fgetws` but does not lock the stream.
-    //
-    // This function is not part of POSIX and therefore no official cancellation point. But due to
-    // similarity with an POSIX interface or due to the implementation it is a cancellation point and
-    // therefore not marked with `__THROW`.
-    fgetws_unlocked :: (__ws: *s32, __n: s32, __stream: *__FILE) -> *s32 #c_call #foreign libc;
-    // This function does the same as `fputws` but does not lock the stream.
-    //
-    // This function is not part of POSIX and therefore no official cancellation point. But due to
-    // similarity with an POSIX interface or due to the implementation it is a cancellation point and
-    // therefore not marked with `__THROW`.
-    fputws_unlocked :: (__ws: *s32, __stream: *__FILE) -> s32 #c_call #foreign libc;
-    // Format TP into S according to FORMAT. Write no more than MAXSIZE wide characters and return the
-    // number of wide characters written, or 0 if it would exceed MAXSIZE.
-    wcsftime :: (__s: *s32, __maxsize: u64, __format: *s32, __tp: *tm) -> u64 #c_call #foreign libc;
-    // Similar to `wcsftime` but takes the information from the provided locale and not the global
-    // locale.
-    wcsftime_l :: (__s: *s32, __maxsize: u64, __format: *s32, __tp: *tm, __loc: locale_t) -> u64 #c_call #foreign libc;
-
+#if ARCHITECTURE == .S390X {
     anon_enum_text :: enum_flags u32 {
         ISupper :: cast(u32) (1); // UPPERCASE.
         _ISupper :: ISupper;
@@ -1892,38 +2444,6 @@ fgetwc_unlocked :: (__stream: *__FILE) -> wint_t #c_call #foreign libc;
         _ISalnum :: ISalnum;
     }
 } else {
-    // Faster version when locking is not necessary.
-    //
-    // This function is not part of POSIX and therefore no official cancellation point. But due to
-    // similarity with an POSIX interface or due to the implementation it is a cancellation point and
-    // therefore not marked with `__THROW`.
-    fputwc_unlocked :: (__wc: s32, __stream: *__FILE) -> wint_t #c_call #foreign libc;
-    // These are defined to be equivalent to the `char` functions defined in POSIX.1:1996.
-    //
-    // These functions are not part of POSIX and therefore no official cancellation point. But due to
-    // similarity with an POSIX interface or due to the implementation they are cancellation points and
-    // therefore not marked with `__THROW`.
-    putwc_unlocked :: (__wc: s32, __stream: *__FILE) -> wint_t #c_call #foreign libc;
-    putwchar_unlocked :: (__wc: s32) -> wint_t #c_call #foreign libc;
-    // This function does the same as `fgetws` but does not lock the stream.
-    //
-    // This function is not part of POSIX and therefore no official cancellation point. But due to
-    // similarity with an POSIX interface or due to the implementation it is a cancellation point and
-    // therefore not marked with `__THROW`.
-    fgetws_unlocked :: (__ws: *s32, __n: s32, __stream: *__FILE) -> *s32 #c_call #foreign libc;
-    // This function does the same as `fputws` but does not lock the stream.
-    //
-    // This function is not part of POSIX and therefore no official cancellation point. But due to
-    // similarity with an POSIX interface or due to the implementation it is a cancellation point and
-    // therefore not marked with `__THROW`.
-    fputws_unlocked :: (__ws: *s32, __stream: *__FILE) -> s32 #c_call #foreign libc;
-    // Format TP into S according to FORMAT. Write no more than MAXSIZE wide characters and return the
-    // number of wide characters written, or 0 if it would exceed MAXSIZE.
-    wcsftime :: (__s: *s32, __maxsize: u64, __format: *s32, __tp: *tm) -> u64 #c_call #foreign libc;
-    // Similar to `wcsftime` but takes the information from the provided locale and not the global
-    // locale.
-    wcsftime_l :: (__s: *s32, __maxsize: u64, __format: *s32, __tp: *tm, __loc: locale_t) -> u64 #c_call #foreign libc;
-
     anon_enum_text :: enum_flags u32 {
         ISupper :: cast(u32) (256); // UPPERCASE.
         _ISupper :: ISupper;
@@ -2024,75 +2544,6 @@ dirname :: (__path: *u8) -> *u8 #c_call #foreign libc;
 // version available under the real name.
 __xpg_basename :: (__path: *u8) -> *u8 #c_call #foreign libc;
 
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    glob_t :: struct {
-        gl_pathc: u32 #align 4; // Count of paths matched by the pattern.
-        gl_pathv: **u8; // List of matched pathnames.
-        gl_offs: u32; // Slots to reserve in `gl_pathv`.
-        gl_flags: s32; // Set to FLAGS, maybe | [GLOB_MAGCHAR].
-        // If the [GLOB_ALTDIRFUNC] flag is set, the following functions are used instead of the normal
-        // file access functions.
-        gl_closedir: (unknown0: *void) -> void #c_call;
-        gl_readdir: (unknown0: *void) -> *dirent #c_call;
-        gl_opendir: (unknown0: *u8) -> *void #c_call;
-        gl_lstat: (unknown0: *u8, unknown1: *stat_t) -> s32 #c_call;
-        gl_stat: (unknown0: *u8, unknown1: *stat_t) -> s32 #c_call;
-    }
-
-    glob64_t :: struct {
-        gl_pathc: u32 #align 4;
-        gl_pathv: **u8;
-        gl_offs: u32;
-        gl_flags: s32;
-        // If the [GLOB_ALTDIRFUNC] flag is set, the following functions are used instead of the normal
-        // file access functions.
-        gl_closedir: (unknown0: *void) -> void #c_call;
-        gl_readdir: (unknown0: *void) -> *dirent64 #c_call;
-        gl_opendir: (unknown0: *u8) -> *void #c_call;
-        gl_lstat: (unknown0: *u8, unknown1: *stat64_t) -> s32 #c_call;
-        gl_stat: (unknown0: *u8, unknown1: *stat64_t) -> s32 #c_call;
-    }
-
-    glob :: (__pattern: *u8, __flags: s32, __errfunc: (unknown0: *u8, unknown1: s32) -> s32 #c_call, __pglob: *glob_t) -> s32 #c_call #foreign libc "__glob64_time64";
-    globfree :: (__pglob: *glob_t) -> void #c_call #foreign libc "__globfree64_time64";
-    glob64 :: (__pattern: *u8, __flags: s32, __errfunc: (unknown0: *u8, unknown1: s32) -> s32 #c_call, __pglob: *glob64_t) -> s32 #c_call #foreign libc "__glob64_time64";
-    globfree64 :: (__pglob: *glob64_t) -> void #c_call #foreign libc "__globfree64_time64";
-} else {
-    glob_t :: struct {
-        gl_pathc: u64 #align 8; // Count of paths matched by the pattern.
-        gl_pathv: **u8; // List of matched pathnames.
-        gl_offs: u64; // Slots to reserve in `gl_pathv`.
-        gl_flags: s32; // Set to FLAGS, maybe | [GLOB_MAGCHAR].
-        // If the [GLOB_ALTDIRFUNC] flag is set, the following functions are used instead of the normal
-        // file access functions.
-        gl_closedir: (unknown0: *void) -> void #c_call;
-        gl_readdir: (unknown0: *void) -> *dirent #c_call;
-        gl_opendir: (unknown0: *u8) -> *void #c_call;
-        gl_lstat: (unknown0: *u8, unknown1: *stat_t) -> s32 #c_call;
-        gl_stat: (unknown0: *u8, unknown1: *stat_t) -> s32 #c_call;
-    }
-
-    glob64_t :: struct {
-        gl_pathc: u64 #align 8;
-        gl_pathv: **u8;
-        gl_offs: u64;
-        gl_flags: s32;
-        // If the [GLOB_ALTDIRFUNC] flag is set, the following functions are used instead of the normal
-        // file access functions.
-        gl_closedir: (unknown0: *void) -> void #c_call;
-        gl_readdir: (unknown0: *void) -> *dirent64 #c_call;
-        gl_opendir: (unknown0: *u8) -> *void #c_call;
-        gl_lstat: (unknown0: *u8, unknown1: *stat64_t) -> s32 #c_call;
-        gl_stat: (unknown0: *u8, unknown1: *stat64_t) -> s32 #c_call;
-    }
-
-    glob :: (__pattern: *u8, __flags: s32, __errfunc: (unknown0: *u8, unknown1: s32) -> s32 #c_call, __pglob: *glob_t) -> s32 #c_call #foreign libc;
-    // Free storage allocated in PGLOB by a previous `glob` call.
-    globfree :: (__pglob: *glob_t) -> void #c_call #foreign libc;
-    glob64 :: (__pattern: *u8, __flags: s32, __errfunc: (unknown0: *u8, unknown1: s32) -> s32 #c_call, __pglob: *glob64_t) -> s32 #c_call #foreign libc;
-    globfree64 :: (__pglob: *glob64_t) -> void #c_call #foreign libc;
-}
-
 // Return nonzero if PATTERN contains any metacharacters. Metacharacters can be quoted with
 // backslashes if QUOTE is nonzero.
 //
@@ -2115,22 +2566,6 @@ anon_enum_1_text :: enum_flags u32 {
     __WRDE_FLAGS :: WRDE_FLAGS;
 }
 
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // Structure describing a word-expansion run.
-    wordexp_t :: struct {
-        we_wordc: u32 #align 4; // Count of words matched.
-        we_wordv: **u8; // List of expanded words.
-        we_offs: u32; // Slots to reserve in `we_wordv`.
-    }
-} else {
-    // Structure describing a word-expansion run.
-    wordexp_t :: struct {
-        we_wordc: u64 #align 8; // Count of words matched.
-        we_wordv: **u8; // List of expanded words.
-        we_offs: u64; // Slots to reserve in `we_wordv`.
-    }
-}
-
 // Possible nonzero return values from `wordexp`.
 WRDE :: enum s32 {
     NOSYS :: cast(s32) (-1); // Never used since we support `wordexp`.
@@ -2151,31 +2586,6 @@ WRDE :: enum s32 {
 wordexp :: (__words: *u8, __pwordexp: *wordexp_t, __flags: s32) -> s32 #c_call #foreign libc;
 // Free the storage allocated by a `wordexp` call.
 wordfree :: (__wordexp: *wordexp_t) -> void #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // The following two types have to be signed and unsigned integer type wide enough to hold a value
-    // of a pointer. For most ANSI compilers `ptrdiff_t` and `size_t` should be likely OK. Still size of
-    // these two types is 2 for Microsoft C. Ugh...
-    s_reg_t :: s32;
-    active_reg_t :: u32;
-    // The following bits are used to determine the regexp syntax we recognize. The set/not-set meanings
-    // are chosen so that Emacs syntax remains the value 0. The bits are given in alphabetical order,
-    // and the definitions shifted by one from the previous bit; thus, when we add or remove a bit, only
-    // one other definition need change.
-    reg_syntax_t :: u32;
-} else {
-    // The following two types have to be signed and unsigned integer type wide enough to hold a value
-    // of a pointer. For most ANSI compilers `ptrdiff_t` and `size_t` should be likely OK. Still size of
-    // these two types is 2 for Microsoft C. Ugh...
-    s_reg_t :: s64;
-    active_reg_t :: u64;
-    // The following bits are used to determine the regexp syntax we recognize. The set/not-set meanings
-    // are chosen so that Emacs syntax remains the value 0. The bits are given in alphabetical order,
-    // and the definitions shifted by one from the previous bit; thus, when we add or remove a bit, only
-    // one other definition need change.
-    reg_syntax_t :: u64;
-}
-
 // This global variable defines the particular regexp syntax to use (for some interfaces). When a
 // regexp is compiled, the syntax used is stored in the pattern buffer, so changing this does not
 // affect already-compiled regexps.
@@ -2242,109 +2652,9 @@ reg_errcode_t :: enum s32 {
     REG_ERPAREN :: ERPAREN;
 }
 
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    re_pattern_buffer :: struct {
-        // Space that holds the compiled pattern. The type 'struct [re_dfa_t]' is private and is not
-        // declared here.
-        buffer: *re_dfa_t #align 4;
-        // Number of bytes to which 'buffer' points.
-        allocated: u32;
-        // Number of bytes actually used in 'buffer'.
-        used: u32;
-        // Syntax setting with which the pattern was compiled.
-        syntax: reg_syntax_t;
-        // Pointer to a fastmap, if any, otherwise zero. [re_search] uses the fastmap, if there is one, to
-        // skip over impossible starting points for matches.
-        fastmap: *u8;
-        // Either a translate table to apply to all characters before comparing them, or zero for no
-        // translation. The translation is applied to a pattern when it is compiled and to a string when it
-        // is matched.
-        translate: *u8;
-        // Number of subexpressions found by the compiler.
-        re_nsub: u32;
-        __bitfield: u32;
-        /*
-         // Zero if this pattern cannot match the empty string, one else. Well, in truth it's used only in
-         // '[re_search_2]', to see whether or not we should use the fastmap, so we don't set this
-         // absolutely perfectly; see '[re_compile_fastmap]' (the "duplicate" case).
-         can_be_null: u32; /* 1 bits */
-         regs_allocated: u32; /* 2 bits */
-         // Set to zero when '[re_compile_pattern]' compiles a pattern; set to one by
-         // '[re_compile_fastmap]' if it updates the fastmap.
-         fastmap_accurate: u32; /* 1 bits */
-         // If set, '[re_match_2]' does not return information about subexpressions.
-         no_sub: u32; /* 1 bits */
-         // If set, a beginning-of-line anchor doesn't match at the beginning of the string.
-         not_bol: u32; /* 1 bits */
-         // Similarly for an end-of-line anchor.
-         not_eol: u32; /* 1 bits */
-         // If true, an anchor at a newline matches.
-         newline_anchor: u32; /* 1 bits */
-        */
-    }
-} else {
-    re_pattern_buffer :: struct {
-        // Space that holds the compiled pattern. The type 'struct [re_dfa_t]' is private and is not
-        // declared here.
-        buffer: *re_dfa_t #align 8;
-        // Number of bytes to which 'buffer' points.
-        allocated: u64;
-        // Number of bytes actually used in 'buffer'.
-        used: u64;
-        // Syntax setting with which the pattern was compiled.
-        syntax: reg_syntax_t;
-        // Pointer to a fastmap, if any, otherwise zero. [re_search] uses the fastmap, if there is one, to
-        // skip over impossible starting points for matches.
-        fastmap: *u8;
-        // Either a translate table to apply to all characters before comparing them, or zero for no
-        // translation. The translation is applied to a pattern when it is compiled and to a string when it
-        // is matched.
-        translate: *u8;
-        // Number of subexpressions found by the compiler.
-        re_nsub: u64;
-        __bitfield: u32;
-        /*
-         // Zero if this pattern cannot match the empty string, one else. Well, in truth it's used only in
-         // '[re_search_2]', to see whether or not we should use the fastmap, so we don't set this
-         // absolutely perfectly; see '[re_compile_fastmap]' (the "duplicate" case).
-         can_be_null: u32; /* 1 bits */
-         regs_allocated: u32; /* 2 bits */
-         // Set to zero when '[re_compile_pattern]' compiles a pattern; set to one by
-         // '[re_compile_fastmap]' if it updates the fastmap.
-         fastmap_accurate: u32; /* 1 bits */
-         // If set, '[re_match_2]' does not return information about subexpressions.
-         no_sub: u32; /* 1 bits */
-         // If set, a beginning-of-line anchor doesn't match at the beginning of the string.
-         not_bol: u32; /* 1 bits */
-         // Similarly for an end-of-line anchor.
-         not_eol: u32; /* 1 bits */
-         // If true, an anchor at a newline matches.
-         newline_anchor: u32; /* 1 bits */
-        */
-    }
-}
-
 regex_t :: re_pattern_buffer;
 // The traditional GNU regex implementation mishandles strings longer than `INT_MAX`.
 regoff_t :: s32;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // This is the structure we store register match data in. See regex.texinfo for a full description
-    // of what registers match.
-    re_registers :: struct {
-        num_regs: u32 #align 4;
-        start: *regoff_t;
-        end: *regoff_t;
-    }
-} else {
-    // This is the structure we store register match data in. See regex.texinfo for a full description
-    // of what registers match.
-    re_registers :: struct {
-        num_regs: u32 #align 8;
-        start: *regoff_t;
-        end: *regoff_t;
-    }
-}
 
 // POSIX specification for registers. Aside from the different names than '[re_registers]', POSIX
 // uses an array of structures, instead of a structure of arrays.
@@ -2356,27 +2666,6 @@ regmatch_t :: struct {
 // Sets the current default syntax to SYNTAX, and return the old syntax. You can also simply assign
 // to the '`re_syntax_options`' variable.
 re_set_syntax :: (__syntax: reg_syntax_t) -> reg_syntax_t #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // Compile the regular expression PATTERN, with length LENGTH and syntax given by the global
-    // '`re_syntax_options`', into the buffer BUFFER. Return NULL if successful, and an error string if
-    // not.
-    //
-    // To free the allocated storage, you must call 'regfree' on BUFFER. Note that the translate table
-    // must either have been initialized by 'regcomp', with a malloc'ed value, or set to NULL before
-    // calling 'regfree'.
-    re_compile_pattern :: (__pattern: *u8, __length: u32, __buffer: *re_pattern_buffer) -> *u8 #c_call #foreign libc;
-} else {
-    // Compile the regular expression PATTERN, with length LENGTH and syntax given by the global
-    // '`re_syntax_options`', into the buffer BUFFER. Return NULL if successful, and an error string if
-    // not.
-    //
-    // To free the allocated storage, you must call 'regfree' on BUFFER. Note that the translate table
-    // must either have been initialized by 'regcomp', with a malloc'ed value, or set to NULL before
-    // calling 'regfree'.
-    re_compile_pattern :: (__pattern: *u8, __length: u64, __buffer: *re_pattern_buffer) -> *u8 #c_call #foreign libc;
-}
-
 // Compile a fastmap for the compiled pattern in BUFFER; used to accelerate searches. Return 0 if
 // successful and -2 if was an internal error.
 re_compile_fastmap :: (__buffer: *re_pattern_buffer) -> s32 #c_call #foreign libc;
@@ -2404,13 +2693,6 @@ re_match_2 :: (__buffer: *re_pattern_buffer, __string1: *u8, __length1: regoff_t
 re_set_registers :: (__buffer: *re_pattern_buffer, __regs: *re_registers, __num_regs: u32, __starts: *regoff_t, __ends: *regoff_t) -> void #c_call #foreign libc;
 // POSIX compatibility.
 regcomp :: (__preg: *regex_t, __pattern: *u8, __cflags: s32) -> s32 #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    regerror :: (__errcode: s32, __preg: *regex_t, __errbuf: *u8, __errbuf_size: u32) -> u32 #c_call #foreign libc;
-} else {
-    regerror :: (__errcode: s32, __preg: *regex_t, __errbuf: *u8, __errbuf_size: u64) -> u64 #c_call #foreign libc;
-}
-
 regfree :: (__preg: *regex_t) -> void #c_call #foreign libc;
 
 #if ARCHITECTURE == .X86 {
@@ -2439,78 +2721,6 @@ regfree :: (__preg: *regex_t) -> void #c_call #foreign libc;
         fts_compar: (unknown0: *void, unknown1: *void) -> s32 #c_call; // compare fn
         fts_options: s32; // [fts_open] options, global flags
     }
-
-    _ftsent :: struct {
-        fts_cycle: *_ftsent #align 4; // cycle node
-        fts_parent: *_ftsent; // parent directory
-        fts_link: *_ftsent; // next file in directory
-        fts_number: s32; // local numeric value
-        fts_pointer: *void; // local address value
-        fts_accpath: *u8; // access path
-        fts_path: *u8; // root path
-        fts_errno: s32; // errno for this node
-        fts_symfd: s32; // fd for symlink
-        fts_pathlen: u16; // strlen(`fts_path`)
-        fts_namelen: u16; // strlen(`fts_name`)
-        fts_ino: ino_t; // inode
-        fts_dev: dev_t; // device
-        fts_nlink: nlink_t; // link count
-        fts_level: s16; // depth (-1 to N)
-        fts_info: u16; // user flags for FTSENT structure
-        fts_flags: u16; // private flags for FTSENT structure
-        fts_instr: u16; // [fts_set] instructions
-        fts_statp: *stat_t; // stat(2) information
-        fts_name: [1] u8; // file name
-    }
-} else #if ARCHITECTURE == .ARM {
-    FTS :: struct {
-        fts_cur: *_ftsent #align 8; // current node
-        fts_child: *_ftsent; // linked list of children
-        fts_array: **_ftsent; // sort array
-        fts_dev: dev_t; // starting device #
-        fts_path: *u8; // path for this descent
-        fts_rfd: s32; // fd for root
-        fts_pathlen: s32; // sizeof(path)
-        fts_nitems: s32; // elements in the sort array
-        fts_compar: (unknown0: *void, unknown1: *void) -> s32 #c_call; // compare fn
-        fts_options: s32; // [fts_open] options, global flags
-    }
-
-    FTS64 :: struct {
-        fts_cur: *_ftsent64 #align 8; // current node
-        fts_child: *_ftsent64; // linked list of children
-        fts_array: **_ftsent64; // sort array
-        fts_dev: dev_t; // starting device #
-        fts_path: *u8; // path for this descent
-        fts_rfd: s32; // fd for root
-        fts_pathlen: s32; // sizeof(path)
-        fts_nitems: s32; // elements in the sort array
-        fts_compar: (unknown0: *void, unknown1: *void) -> s32 #c_call; // compare fn
-        fts_options: s32; // [fts_open] options, global flags
-    }
-
-    _ftsent :: struct {
-        fts_cycle: *_ftsent #align 8; // cycle node
-        fts_parent: *_ftsent; // parent directory
-        fts_link: *_ftsent; // next file in directory
-        fts_number: s32; // local numeric value
-        fts_pointer: *void; // local address value
-        fts_accpath: *u8; // access path
-        fts_path: *u8; // root path
-        fts_errno: s32; // errno for this node
-        fts_symfd: s32; // fd for symlink
-        fts_pathlen: u16; // strlen(`fts_path`)
-        fts_namelen: u16; // strlen(`fts_name`)
-        fts_ino: ino_t; // inode
-        fts_dev: dev_t; // device
-        fts_nlink: nlink_t; // link count
-        fts_level: s16; // depth (-1 to N)
-        fts_info: u16; // user flags for FTSENT structure
-        fts_flags: u16; // private flags for FTSENT structure
-        fts_instr: u16; // [fts_set] instructions
-        fts_statp: *stat_t; // stat(2) information
-        fts_name: [1] u8; // file name
-    }
 } else {
     FTS :: struct {
         fts_cur: *_ftsent #align 8; // current node
@@ -2537,12 +2747,14 @@ regfree :: (__preg: *regex_t) -> void #c_call #foreign libc;
         fts_compar: (unknown0: *void, unknown1: *void) -> s32 #c_call; // compare fn
         fts_options: s32; // [fts_open] options, global flags
     }
+}
 
+#if ARCHITECTURE == .X86 {
     _ftsent :: struct {
-        fts_cycle: *_ftsent #align 8; // cycle node
+        fts_cycle: *_ftsent #align 4; // cycle node
         fts_parent: *_ftsent; // parent directory
         fts_link: *_ftsent; // next file in directory
-        fts_number: s64; // local numeric value
+        fts_number: s32; // local numeric value
         fts_pointer: *void; // local address value
         fts_accpath: *u8; // access path
         fts_path: *u8; // root path
@@ -2560,11 +2772,7 @@ regfree :: (__preg: *regex_t) -> void #c_call #foreign libc;
         fts_statp: *stat_t; // stat(2) information
         fts_name: [1] u8; // file name
     }
-}
 
-FTSENT :: _ftsent;
-
-#if ARCHITECTURE == .X86 {
     _ftsent64 :: struct {
         fts_cycle: *_ftsent64 #align 4; // cycle node
         fts_parent: *_ftsent64; // parent directory
@@ -2588,6 +2796,29 @@ FTSENT :: _ftsent;
         fts_name: [1] u8; // file name
     }
 } else #if ARCHITECTURE == .ARM {
+    _ftsent :: struct {
+        fts_cycle: *_ftsent #align 8; // cycle node
+        fts_parent: *_ftsent; // parent directory
+        fts_link: *_ftsent; // next file in directory
+        fts_number: s32; // local numeric value
+        fts_pointer: *void; // local address value
+        fts_accpath: *u8; // access path
+        fts_path: *u8; // root path
+        fts_errno: s32; // errno for this node
+        fts_symfd: s32; // fd for symlink
+        fts_pathlen: u16; // strlen(`fts_path`)
+        fts_namelen: u16; // strlen(`fts_name`)
+        fts_ino: ino_t; // inode
+        fts_dev: dev_t; // device
+        fts_nlink: nlink_t; // link count
+        fts_level: s16; // depth (-1 to N)
+        fts_info: u16; // user flags for FTSENT structure
+        fts_flags: u16; // private flags for FTSENT structure
+        fts_instr: u16; // [fts_set] instructions
+        fts_statp: *stat_t; // stat(2) information
+        fts_name: [1] u8; // file name
+    }
+
     _ftsent64 :: struct {
         fts_cycle: *_ftsent64 #align 8; // cycle node
         fts_parent: *_ftsent64; // parent directory
@@ -2611,6 +2842,29 @@ FTSENT :: _ftsent;
         fts_name: [1] u8; // file name
     }
 } else {
+    _ftsent :: struct {
+        fts_cycle: *_ftsent #align 8; // cycle node
+        fts_parent: *_ftsent; // parent directory
+        fts_link: *_ftsent; // next file in directory
+        fts_number: s64; // local numeric value
+        fts_pointer: *void; // local address value
+        fts_accpath: *u8; // access path
+        fts_path: *u8; // root path
+        fts_errno: s32; // errno for this node
+        fts_symfd: s32; // fd for symlink
+        fts_pathlen: u16; // strlen(`fts_path`)
+        fts_namelen: u16; // strlen(`fts_name`)
+        fts_ino: ino_t; // inode
+        fts_dev: dev_t; // device
+        fts_nlink: nlink_t; // link count
+        fts_level: s16; // depth (-1 to N)
+        fts_info: u16; // user flags for FTSENT structure
+        fts_flags: u16; // private flags for FTSENT structure
+        fts_instr: u16; // [fts_set] instructions
+        fts_statp: *stat_t; // stat(2) information
+        fts_name: [1] u8; // file name
+    }
+
     _ftsent64 :: struct {
         fts_cycle: *_ftsent64 #align 8; // cycle node
         fts_parent: *_ftsent64; // parent directory
@@ -2635,32 +2889,9 @@ FTSENT :: _ftsent;
     }
 }
 
+FTSENT :: _ftsent;
+
 FTSENT64 :: _ftsent64;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    fts_children :: (unknown0: *FTS, unknown1: s32) -> *FTSENT #c_call #foreign libc "__fts64_children_time64";
-    fts_close :: (unknown0: *FTS) -> s32 #c_call #foreign libc "__fts64_close_time64";
-    fts_open :: (unknown0: **u8, unknown1: s32, unknown2: (unknown0: **FTSENT, unknown1: **FTSENT) -> s32 #c_call) -> *FTS #c_call #foreign libc "__fts64_open_time64";
-    fts_read :: (unknown0: *FTS) -> *FTSENT #c_call #foreign libc "__fts64_read_time64";
-    fts_set :: (unknown0: *FTS, unknown1: *FTSENT, unknown2: s32) -> s32 #c_call #foreign libc "__fts64_set_time64";
-    fts64_children :: (unknown0: *FTS64, unknown1: s32) -> *FTSENT #c_call #foreign libc "__fts64_children_time64";
-    fts64_close :: (unknown0: *FTS64) -> s32 #c_call #foreign libc "__fts64_close_time64";
-    fts64_open :: (unknown0: **u8, unknown1: s32, unknown2: (unknown0: **FTSENT64, unknown1: **FTSENT64) -> s32 #c_call) -> *FTS #c_call #foreign libc "__fts64_open_time64";
-    fts64_read :: (unknown0: *FTS64) -> *FTSENT #c_call #foreign libc "__fts64_read_time64";
-    fts64_set :: (unknown0: *FTS64, unknown1: *FTSENT64, unknown2: s32) -> s32 #c_call #foreign libc "__fts64_set_time64";
-} else {
-    fts_children :: (unknown0: *FTS, unknown1: s32) -> *FTSENT #c_call #foreign libc;
-    fts_close :: (unknown0: *FTS) -> s32 #c_call #foreign libc;
-    fts_open :: (unknown0: **u8, unknown1: s32, unknown2: (unknown0: **FTSENT, unknown1: **FTSENT) -> s32 #c_call) -> *FTS #c_call #foreign libc;
-    fts_read :: (unknown0: *FTS) -> *FTSENT #c_call #foreign libc;
-    fts_set :: (unknown0: *FTS, unknown1: *FTSENT, unknown2: s32) -> s32 #c_call #foreign libc;
-    fts64_children :: (unknown0: *FTS64, unknown1: s32) -> *FTSENT64 #c_call #foreign libc;
-    fts64_close :: (unknown0: *FTS64) -> s32 #c_call #foreign libc;
-    fts64_open :: (unknown0: **u8, unknown1: s32, unknown2: (unknown0: **FTSENT64, unknown1: **FTSENT64) -> s32 #c_call) -> *FTS64 #c_call #foreign libc;
-    fts64_read :: (unknown0: *FTS64) -> *FTSENT64 #c_call #foreign libc;
-    fts64_set :: (unknown0: *FTS64, unknown1: *FTSENT64, unknown2: s32) -> s32 #c_call #foreign libc;
-}
-
 nl_catd :: *void;
 nl_item :: s32;
 catopen :: (__cat_name: *u8, __flag: s32) -> nl_catd #c_call #foreign libc;
@@ -3445,17 +3676,6 @@ iconv_close :: (__cd: iconv_t) -> s32 #c_call #foreign libc;
 //
 // This function is a possible cancellation point and therefore not marked with `__THROW`.
 iconv_open :: (__tocode: *u8, __fromcode: *u8) -> iconv_t #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // Convert at most *INBYTESLEFT bytes from *INBUF according to the code conversion algorithm
-    // specified by CD and place up to OUTBYTESLEFT bytes in buffer at *OUTBUF.
-    iconv :: (__cd: iconv_t, __inbuf: **u8, __inbytesleft: *u32, __outbuf: **u8, __outbytesleft: *u32) -> u32 #c_call #foreign libc;
-} else {
-    // Convert at most *INBYTESLEFT bytes from *INBUF according to the code conversion algorithm
-    // specified by CD and place up to OUTBYTESLEFT bytes in buffer at *OUTBUF.
-    iconv :: (__cd: iconv_t, __inbuf: **u8, __inbytesleft: *u64, __outbuf: **u8, __outbytesleft: *u64) -> u64 #c_call #foreign libc;
-}
-
 float_t :: float32;
 double_t :: float64;
 
@@ -3571,12 +3791,6 @@ rint :: (__x: float64) -> float64 #c_call #foreign libc;
 __rint :: (__x: float64) -> float64 #c_call #foreign libc;
 nextafter :: (__x: float64, __y: float64) -> float64 #c_call #foreign libc;
 __nextafter :: (__x: float64, __y: float64) -> float64 #c_call #foreign libc;
-
-#if ARCHITECTURE == .ARM {
-    nexttoward :: (__x: float64, __y: float64) -> float64 #c_call #foreign libc;
-    __nexttoward :: (__x: float64, __y: float64) -> float64 #c_call #foreign libc;
-}
-
 nextdown :: (__x: float64) -> float64 #c_call #foreign libc;
 __nextdown :: (__x: float64) -> float64 #c_call #foreign libc;
 nextup :: (__x: float64) -> float64 #c_call #foreign libc;
@@ -3587,19 +3801,6 @@ scalbn :: (__x: float64, __n: s32) -> float64 #c_call #foreign libc;
 __scalbn :: (__x: float64, __n: s32) -> float64 #c_call #foreign libc;
 ilogb :: (__x: float64) -> s32 #c_call #foreign libc;
 __ilogb :: (__x: float64) -> s32 #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    llogb :: (__x: float64) -> s32 #c_call #foreign libc;
-    __llogb :: (__x: float64) -> s32 #c_call #foreign libc;
-    scalbln :: (__x: float64, __n: s32) -> float64 #c_call #foreign libc;
-    __scalbln :: (__x: float64, __n: s32) -> float64 #c_call #foreign libc;
-} else {
-    llogb :: (__x: float64) -> s64 #c_call #foreign libc;
-    __llogb :: (__x: float64) -> s64 #c_call #foreign libc;
-    scalbln :: (__x: float64, __n: s64) -> float64 #c_call #foreign libc;
-    __scalbln :: (__x: float64, __n: s64) -> float64 #c_call #foreign libc;
-}
-
 nearbyint :: (__x: float64) -> float64 #c_call #foreign libc;
 __nearbyint :: (__x: float64) -> float64 #c_call #foreign libc;
 round :: (__x: float64) -> float64 #c_call #foreign libc;
@@ -3608,26 +3809,8 @@ trunc :: (__x: float64) -> float64 #c_call #foreign libc;
 __trunc :: (__x: float64) -> float64 #c_call #foreign libc;
 remquo :: (__x: float64, __y: float64, __quo: *s32) -> float64 #c_call #foreign libc;
 __remquo :: (__x: float64, __y: float64, __quo: *s32) -> float64 #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    lrint :: (__x: float64) -> s32 #c_call #foreign libc;
-    __lrint :: (__x: float64) -> s32 #c_call #foreign libc;
-} else {
-    lrint :: (__x: float64) -> s64 #c_call #foreign libc;
-    __lrint :: (__x: float64) -> s64 #c_call #foreign libc;
-}
-
 llrint :: (__x: float64) -> s64 #c_call #foreign libc;
 __llrint :: (__x: float64) -> s64 #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    lround :: (__x: float64) -> s32 #c_call #foreign libc;
-    __lround :: (__x: float64) -> s32 #c_call #foreign libc;
-} else {
-    lround :: (__x: float64) -> s64 #c_call #foreign libc;
-    __lround :: (__x: float64) -> s64 #c_call #foreign libc;
-}
-
 llround :: (__x: float64) -> s64 #c_call #foreign libc;
 __llround :: (__x: float64) -> s64 #c_call #foreign libc;
 fdim :: (__x: float64, __y: float64) -> float64 #c_call #foreign libc;
@@ -3791,12 +3974,6 @@ rintf :: (__x: float32) -> float32 #c_call #foreign libc;
 __rintf :: (__x: float32) -> float32 #c_call #foreign libc;
 nextafterf :: (__x: float32, __y: float32) -> float32 #c_call #foreign libc;
 __nextafterf :: (__x: float32, __y: float32) -> float32 #c_call #foreign libc;
-
-#if ARCHITECTURE == .ARM {
-    nexttowardf :: (__x: float32, __y: float64) -> float32 #c_call #foreign libc;
-    __nexttowardf :: (__x: float32, __y: float64) -> float32 #c_call #foreign libc;
-}
-
 nextdownf :: (__x: float32) -> float32 #c_call #foreign libc;
 __nextdownf :: (__x: float32) -> float32 #c_call #foreign libc;
 nextupf :: (__x: float32) -> float32 #c_call #foreign libc;
@@ -3807,19 +3984,6 @@ scalbnf :: (__x: float32, __n: s32) -> float32 #c_call #foreign libc;
 __scalbnf :: (__x: float32, __n: s32) -> float32 #c_call #foreign libc;
 ilogbf :: (__x: float32) -> s32 #c_call #foreign libc;
 __ilogbf :: (__x: float32) -> s32 #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    llogbf :: (__x: float32) -> s32 #c_call #foreign libc;
-    __llogbf :: (__x: float32) -> s32 #c_call #foreign libc;
-    scalblnf :: (__x: float32, __n: s32) -> float32 #c_call #foreign libc;
-    __scalblnf :: (__x: float32, __n: s32) -> float32 #c_call #foreign libc;
-} else {
-    llogbf :: (__x: float32) -> s64 #c_call #foreign libc;
-    __llogbf :: (__x: float32) -> s64 #c_call #foreign libc;
-    scalblnf :: (__x: float32, __n: s64) -> float32 #c_call #foreign libc;
-    __scalblnf :: (__x: float32, __n: s64) -> float32 #c_call #foreign libc;
-}
-
 nearbyintf :: (__x: float32) -> float32 #c_call #foreign libc;
 __nearbyintf :: (__x: float32) -> float32 #c_call #foreign libc;
 roundf :: (__x: float32) -> float32 #c_call #foreign libc;
@@ -3828,26 +3992,8 @@ truncf :: (__x: float32) -> float32 #c_call #foreign libc;
 __truncf :: (__x: float32) -> float32 #c_call #foreign libc;
 remquof :: (__x: float32, __y: float32, __quo: *s32) -> float32 #c_call #foreign libc;
 __remquof :: (__x: float32, __y: float32, __quo: *s32) -> float32 #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    lrintf :: (__x: float32) -> s32 #c_call #foreign libc;
-    __lrintf :: (__x: float32) -> s32 #c_call #foreign libc;
-} else {
-    lrintf :: (__x: float32) -> s64 #c_call #foreign libc;
-    __lrintf :: (__x: float32) -> s64 #c_call #foreign libc;
-}
-
 llrintf :: (__x: float32) -> s64 #c_call #foreign libc;
 __llrintf :: (__x: float32) -> s64 #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    lroundf :: (__x: float32) -> s32 #c_call #foreign libc;
-    __lroundf :: (__x: float32) -> s32 #c_call #foreign libc;
-} else {
-    lroundf :: (__x: float32) -> s64 #c_call #foreign libc;
-    __lroundf :: (__x: float32) -> s64 #c_call #foreign libc;
-}
-
 llroundf :: (__x: float32) -> s64 #c_call #foreign libc;
 __llroundf :: (__x: float32) -> s64 #c_call #foreign libc;
 fdimf :: (__x: float32, __y: float32) -> float32 #c_call #foreign libc;
@@ -3897,203 +4043,6 @@ setpayloadf :: (__x: *float32, __payload: float32) -> s32 #c_call #foreign libc;
 setpayloadsigf :: (__x: *float32, __payload: float32) -> s32 #c_call #foreign libc;
 scalbf :: (__x: float32, __n: float32) -> float32 #c_call #foreign libc;
 __scalbf :: (__x: float32, __n: float32) -> float32 #c_call #foreign libc;
-
-#if ARCHITECTURE == .ARM {
-    __fpclassifyl :: (__value: float64) -> s32 #c_call #foreign libc;
-    __signbitl :: (__value: float64) -> s32 #c_call #foreign libc;
-    __isinfl :: (__value: float64) -> s32 #c_call #foreign libc;
-    __finitel :: (__value: float64) -> s32 #c_call #foreign libc;
-    __isnanl :: (__value: float64) -> s32 #c_call #foreign libc;
-    __iseqsigl :: (__x: float64, __y: float64) -> s32 #c_call #foreign libc;
-    __issignalingl :: (__value: float64) -> s32 #c_call #foreign libc;
-    acosl :: (__x: float64) -> float64 #c_call #foreign libc;
-    __acosl :: (__x: float64) -> float64 #c_call #foreign libc;
-    asinl :: (__x: float64) -> float64 #c_call #foreign libc;
-    __asinl :: (__x: float64) -> float64 #c_call #foreign libc;
-    atanl :: (__x: float64) -> float64 #c_call #foreign libc;
-    __atanl :: (__x: float64) -> float64 #c_call #foreign libc;
-    atan2l :: (__y: float64, __x: float64) -> float64 #c_call #foreign libc;
-    __atan2l :: (__y: float64, __x: float64) -> float64 #c_call #foreign libc;
-    cosl :: (__x: float64) -> float64 #c_call #foreign libc;
-    __cosl :: (__x: float64) -> float64 #c_call #foreign libc;
-    sinl :: (__x: float64) -> float64 #c_call #foreign libc;
-    __sinl :: (__x: float64) -> float64 #c_call #foreign libc;
-    tanl :: (__x: float64) -> float64 #c_call #foreign libc;
-    __tanl :: (__x: float64) -> float64 #c_call #foreign libc;
-    coshl :: (__x: float64) -> float64 #c_call #foreign libc;
-    __coshl :: (__x: float64) -> float64 #c_call #foreign libc;
-    sinhl :: (__x: float64) -> float64 #c_call #foreign libc;
-    __sinhl :: (__x: float64) -> float64 #c_call #foreign libc;
-    tanhl :: (__x: float64) -> float64 #c_call #foreign libc;
-    __tanhl :: (__x: float64) -> float64 #c_call #foreign libc;
-    sincosl :: (__x: float64, __sinx: *float64, __cosx: *float64) -> void #c_call #foreign libc;
-    __sincosl :: (__x: float64, __sinx: *float64, __cosx: *float64) -> void #c_call #foreign libc;
-    acoshl :: (__x: float64) -> float64 #c_call #foreign libc;
-    __acoshl :: (__x: float64) -> float64 #c_call #foreign libc;
-    asinhl :: (__x: float64) -> float64 #c_call #foreign libc;
-    __asinhl :: (__x: float64) -> float64 #c_call #foreign libc;
-    atanhl :: (__x: float64) -> float64 #c_call #foreign libc;
-    __atanhl :: (__x: float64) -> float64 #c_call #foreign libc;
-    expl :: (__x: float64) -> float64 #c_call #foreign libc;
-    __expl :: (__x: float64) -> float64 #c_call #foreign libc;
-    frexpl :: (__x: float64, __exponent: *s32) -> float64 #c_call #foreign libc;
-    __frexpl :: (__x: float64, __exponent: *s32) -> float64 #c_call #foreign libc;
-    ldexpl :: (__x: float64, __exponent: s32) -> float64 #c_call #foreign libc;
-    __ldexpl :: (__x: float64, __exponent: s32) -> float64 #c_call #foreign libc;
-    logl :: (__x: float64) -> float64 #c_call #foreign libc;
-    __logl :: (__x: float64) -> float64 #c_call #foreign libc;
-    log10l :: (__x: float64) -> float64 #c_call #foreign libc;
-    __log10l :: (__x: float64) -> float64 #c_call #foreign libc;
-    modfl :: (__x: float64, __iptr: *float64) -> float64 #c_call #foreign libc;
-    __modfl :: (__x: float64, __iptr: *float64) -> float64 #c_call #foreign libc;
-    exp10l :: (__x: float64) -> float64 #c_call #foreign libc;
-    __exp10l :: (__x: float64) -> float64 #c_call #foreign libc;
-    expm1l :: (__x: float64) -> float64 #c_call #foreign libc;
-    __expm1l :: (__x: float64) -> float64 #c_call #foreign libc;
-    log1pl :: (__x: float64) -> float64 #c_call #foreign libc;
-    __log1pl :: (__x: float64) -> float64 #c_call #foreign libc;
-    logbl :: (__x: float64) -> float64 #c_call #foreign libc;
-    __logbl :: (__x: float64) -> float64 #c_call #foreign libc;
-    exp2l :: (__x: float64) -> float64 #c_call #foreign libc;
-    __exp2l :: (__x: float64) -> float64 #c_call #foreign libc;
-    log2l :: (__x: float64) -> float64 #c_call #foreign libc;
-    __log2l :: (__x: float64) -> float64 #c_call #foreign libc;
-    powl :: (__x: float64, __y: float64) -> float64 #c_call #foreign libc;
-    __powl :: (__x: float64, __y: float64) -> float64 #c_call #foreign libc;
-    sqrtl :: (__x: float64) -> float64 #c_call #foreign libc;
-    __sqrtl :: (__x: float64) -> float64 #c_call #foreign libc;
-    hypotl :: (__x: float64, __y: float64) -> float64 #c_call #foreign libc;
-    __hypotl :: (__x: float64, __y: float64) -> float64 #c_call #foreign libc;
-    cbrtl :: (__x: float64) -> float64 #c_call #foreign libc;
-    __cbrtl :: (__x: float64) -> float64 #c_call #foreign libc;
-    ceill :: (__x: float64) -> float64 #c_call #foreign libc;
-    __ceill :: (__x: float64) -> float64 #c_call #foreign libc;
-    fabsl :: (__x: float64) -> float64 #c_call #foreign libc;
-    __fabsl :: (__x: float64) -> float64 #c_call #foreign libc;
-    floorl :: (__x: float64) -> float64 #c_call #foreign libc;
-    __floorl :: (__x: float64) -> float64 #c_call #foreign libc;
-    fmodl :: (__x: float64, __y: float64) -> float64 #c_call #foreign libc;
-    __fmodl :: (__x: float64, __y: float64) -> float64 #c_call #foreign libc;
-    isinfl :: (__value: float64) -> s32 #c_call #foreign libc;
-    finitel :: (__value: float64) -> s32 #c_call #foreign libc;
-    dreml :: (__x: float64, __y: float64) -> float64 #c_call #foreign libc;
-    __dreml :: (__x: float64, __y: float64) -> float64 #c_call #foreign libc;
-    significandl :: (__x: float64) -> float64 #c_call #foreign libc;
-    __significandl :: (__x: float64) -> float64 #c_call #foreign libc;
-    copysignl :: (__x: float64, __y: float64) -> float64 #c_call #foreign libc;
-    __copysignl :: (__x: float64, __y: float64) -> float64 #c_call #foreign libc;
-    nanl :: (__tagb: *u8) -> float64 #c_call #foreign libc;
-    __nanl :: (__tagb: *u8) -> float64 #c_call #foreign libc;
-    isnanl :: (__value: float64) -> s32 #c_call #foreign libc;
-    j0l :: (unknown0: float64) -> float64 #c_call #foreign libc;
-    __j0l :: (unknown0: float64) -> float64 #c_call #foreign libc;
-    j1l :: (unknown0: float64) -> float64 #c_call #foreign libc;
-    __j1l :: (unknown0: float64) -> float64 #c_call #foreign libc;
-    jnl :: (unknown0: s32, unknown1: float64) -> float64 #c_call #foreign libc;
-    __jnl :: (unknown0: s32, unknown1: float64) -> float64 #c_call #foreign libc;
-    y0l :: (unknown0: float64) -> float64 #c_call #foreign libc;
-    __y0l :: (unknown0: float64) -> float64 #c_call #foreign libc;
-    y1l :: (unknown0: float64) -> float64 #c_call #foreign libc;
-    __y1l :: (unknown0: float64) -> float64 #c_call #foreign libc;
-    ynl :: (unknown0: s32, unknown1: float64) -> float64 #c_call #foreign libc;
-    __ynl :: (unknown0: s32, unknown1: float64) -> float64 #c_call #foreign libc;
-    erfl :: (unknown0: float64) -> float64 #c_call #foreign libc;
-    __erfl :: (unknown0: float64) -> float64 #c_call #foreign libc;
-    erfcl :: (unknown0: float64) -> float64 #c_call #foreign libc;
-    __erfcl :: (unknown0: float64) -> float64 #c_call #foreign libc;
-    lgammal :: (unknown0: float64) -> float64 #c_call #foreign libc;
-    __lgammal :: (unknown0: float64) -> float64 #c_call #foreign libc;
-    tgammal :: (unknown0: float64) -> float64 #c_call #foreign libc;
-    __tgammal :: (unknown0: float64) -> float64 #c_call #foreign libc;
-    gammal :: (unknown0: float64) -> float64 #c_call #foreign libc;
-    __gammal :: (unknown0: float64) -> float64 #c_call #foreign libc;
-    lgammal_r :: (unknown0: float64, __signgamp: *s32) -> float64 #c_call #foreign libc;
-    __lgammal_r :: (unknown0: float64, __signgamp: *s32) -> float64 #c_call #foreign libc;
-    rintl :: (__x: float64) -> float64 #c_call #foreign libc;
-    __rintl :: (__x: float64) -> float64 #c_call #foreign libc;
-    nextafterl :: (__x: float64, __y: float64) -> float64 #c_call #foreign libc;
-    __nextafterl :: (__x: float64, __y: float64) -> float64 #c_call #foreign libc;
-    nexttowardl :: (__x: float64, __y: float64) -> float64 #c_call #foreign libc;
-    __nexttowardl :: (__x: float64, __y: float64) -> float64 #c_call #foreign libc;
-    nextdownl :: (__x: float64) -> float64 #c_call #foreign libc;
-    __nextdownl :: (__x: float64) -> float64 #c_call #foreign libc;
-    nextupl :: (__x: float64) -> float64 #c_call #foreign libc;
-    __nextupl :: (__x: float64) -> float64 #c_call #foreign libc;
-    remainderl :: (__x: float64, __y: float64) -> float64 #c_call #foreign libc;
-    __remainderl :: (__x: float64, __y: float64) -> float64 #c_call #foreign libc;
-    scalbnl :: (__x: float64, __n: s32) -> float64 #c_call #foreign libc;
-    __scalbnl :: (__x: float64, __n: s32) -> float64 #c_call #foreign libc;
-    ilogbl :: (__x: float64) -> s32 #c_call #foreign libc;
-    __ilogbl :: (__x: float64) -> s32 #c_call #foreign libc;
-    llogbl :: (__x: float64) -> s32 #c_call #foreign libc;
-    __llogbl :: (__x: float64) -> s32 #c_call #foreign libc;
-    scalblnl :: (__x: float64, __n: s32) -> float64 #c_call #foreign libc;
-    __scalblnl :: (__x: float64, __n: s32) -> float64 #c_call #foreign libc;
-    nearbyintl :: (__x: float64) -> float64 #c_call #foreign libc;
-    __nearbyintl :: (__x: float64) -> float64 #c_call #foreign libc;
-    roundl :: (__x: float64) -> float64 #c_call #foreign libc;
-    __roundl :: (__x: float64) -> float64 #c_call #foreign libc;
-    truncl :: (__x: float64) -> float64 #c_call #foreign libc;
-    __truncl :: (__x: float64) -> float64 #c_call #foreign libc;
-    remquol :: (__x: float64, __y: float64, __quo: *s32) -> float64 #c_call #foreign libc;
-    __remquol :: (__x: float64, __y: float64, __quo: *s32) -> float64 #c_call #foreign libc;
-    lrintl :: (__x: float64) -> s32 #c_call #foreign libc;
-    __lrintl :: (__x: float64) -> s32 #c_call #foreign libc;
-    llrintl :: (__x: float64) -> s64 #c_call #foreign libc;
-    __llrintl :: (__x: float64) -> s64 #c_call #foreign libc;
-    lroundl :: (__x: float64) -> s32 #c_call #foreign libc;
-    __lroundl :: (__x: float64) -> s32 #c_call #foreign libc;
-    llroundl :: (__x: float64) -> s64 #c_call #foreign libc;
-    __llroundl :: (__x: float64) -> s64 #c_call #foreign libc;
-    fdiml :: (__x: float64, __y: float64) -> float64 #c_call #foreign libc;
-    __fdiml :: (__x: float64, __y: float64) -> float64 #c_call #foreign libc;
-    fmaxl :: (__x: float64, __y: float64) -> float64 #c_call #foreign libc;
-    __fmaxl :: (__x: float64, __y: float64) -> float64 #c_call #foreign libc;
-    fminl :: (__x: float64, __y: float64) -> float64 #c_call #foreign libc;
-    __fminl :: (__x: float64, __y: float64) -> float64 #c_call #foreign libc;
-    fmal :: (__x: float64, __y: float64, __z: float64) -> float64 #c_call #foreign libc;
-    __fmal :: (__x: float64, __y: float64, __z: float64) -> float64 #c_call #foreign libc;
-    roundevenl :: (__x: float64) -> float64 #c_call #foreign libc;
-    __roundevenl :: (__x: float64) -> float64 #c_call #foreign libc;
-    fromfpl :: (__x: float64, __round: s32, __width: u32) -> s64 #c_call #foreign libc;
-    __fromfpl :: (__x: float64, __round: s32, __width: u32) -> s64 #c_call #foreign libc;
-    ufromfpl :: (__x: float64, __round: s32, __width: u32) -> u64 #c_call #foreign libc;
-    __ufromfpl :: (__x: float64, __round: s32, __width: u32) -> u64 #c_call #foreign libc;
-    fromfpxl :: (__x: float64, __round: s32, __width: u32) -> s64 #c_call #foreign libc;
-    __fromfpxl :: (__x: float64, __round: s32, __width: u32) -> s64 #c_call #foreign libc;
-    ufromfpxl :: (__x: float64, __round: s32, __width: u32) -> u64 #c_call #foreign libc;
-    __ufromfpxl :: (__x: float64, __round: s32, __width: u32) -> u64 #c_call #foreign libc;
-    canonicalizel :: (__cx: *float64, __x: *float64) -> s32 #c_call #foreign libc;
-    fmaxmagl :: (__x: float64, __y: float64) -> float64 #c_call #foreign libc;
-    __fmaxmagl :: (__x: float64, __y: float64) -> float64 #c_call #foreign libc;
-    fminmagl :: (__x: float64, __y: float64) -> float64 #c_call #foreign libc;
-    __fminmagl :: (__x: float64, __y: float64) -> float64 #c_call #foreign libc;
-    fmaximuml :: (__x: float64, __y: float64) -> float64 #c_call #foreign libc;
-    __fmaximuml :: (__x: float64, __y: float64) -> float64 #c_call #foreign libc;
-    fminimuml :: (__x: float64, __y: float64) -> float64 #c_call #foreign libc;
-    __fminimuml :: (__x: float64, __y: float64) -> float64 #c_call #foreign libc;
-    fmaximum_numl :: (__x: float64, __y: float64) -> float64 #c_call #foreign libc;
-    __fmaximum_numl :: (__x: float64, __y: float64) -> float64 #c_call #foreign libc;
-    fminimum_numl :: (__x: float64, __y: float64) -> float64 #c_call #foreign libc;
-    __fminimum_numl :: (__x: float64, __y: float64) -> float64 #c_call #foreign libc;
-    fmaximum_magl :: (__x: float64, __y: float64) -> float64 #c_call #foreign libc;
-    __fmaximum_magl :: (__x: float64, __y: float64) -> float64 #c_call #foreign libc;
-    fminimum_magl :: (__x: float64, __y: float64) -> float64 #c_call #foreign libc;
-    __fminimum_magl :: (__x: float64, __y: float64) -> float64 #c_call #foreign libc;
-    fmaximum_mag_numl :: (__x: float64, __y: float64) -> float64 #c_call #foreign libc;
-    __fmaximum_mag_numl :: (__x: float64, __y: float64) -> float64 #c_call #foreign libc;
-    fminimum_mag_numl :: (__x: float64, __y: float64) -> float64 #c_call #foreign libc;
-    __fminimum_mag_numl :: (__x: float64, __y: float64) -> float64 #c_call #foreign libc;
-    totalorderl :: (__x: *float64, __y: *float64) -> s32 #c_call #foreign libc;
-    totalordermagl :: (__x: *float64, __y: *float64) -> s32 #c_call #foreign libc;
-    getpayloadl :: (__x: *float64) -> float64 #c_call #foreign libc;
-    __getpayloadl :: (__x: *float64) -> float64 #c_call #foreign libc;
-    setpayloadl :: (__x: *float64, __payload: float64) -> s32 #c_call #foreign libc;
-    setpayloadsigl :: (__x: *float64, __payload: float64) -> s32 #c_call #foreign libc;
-    scalbl :: (__x: float64, __n: float64) -> float64 #c_call #foreign libc;
-    __scalbl :: (__x: float64, __n: float64) -> float64 #c_call #foreign libc;
-}
-
 acosf32 :: (__x: _Float32) -> _Float32 #c_call #foreign libc;
 __acosf32 :: (__x: _Float32) -> _Float32 #c_call #foreign libc;
 asinf32 :: (__x: _Float32) -> _Float32 #c_call #foreign libc;
@@ -4202,19 +4151,6 @@ scalbnf32 :: (__x: _Float32, __n: s32) -> _Float32 #c_call #foreign libc;
 __scalbnf32 :: (__x: _Float32, __n: s32) -> _Float32 #c_call #foreign libc;
 ilogbf32 :: (__x: _Float32) -> s32 #c_call #foreign libc;
 __ilogbf32 :: (__x: _Float32) -> s32 #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    llogbf32 :: (__x: _Float32) -> s32 #c_call #foreign libc;
-    __llogbf32 :: (__x: _Float32) -> s32 #c_call #foreign libc;
-    scalblnf32 :: (__x: _Float32, __n: s32) -> _Float32 #c_call #foreign libc;
-    __scalblnf32 :: (__x: _Float32, __n: s32) -> _Float32 #c_call #foreign libc;
-} else {
-    llogbf32 :: (__x: _Float32) -> s64 #c_call #foreign libc;
-    __llogbf32 :: (__x: _Float32) -> s64 #c_call #foreign libc;
-    scalblnf32 :: (__x: _Float32, __n: s64) -> _Float32 #c_call #foreign libc;
-    __scalblnf32 :: (__x: _Float32, __n: s64) -> _Float32 #c_call #foreign libc;
-}
-
 nearbyintf32 :: (__x: _Float32) -> _Float32 #c_call #foreign libc;
 __nearbyintf32 :: (__x: _Float32) -> _Float32 #c_call #foreign libc;
 roundf32 :: (__x: _Float32) -> _Float32 #c_call #foreign libc;
@@ -4223,26 +4159,8 @@ truncf32 :: (__x: _Float32) -> _Float32 #c_call #foreign libc;
 __truncf32 :: (__x: _Float32) -> _Float32 #c_call #foreign libc;
 remquof32 :: (__x: _Float32, __y: _Float32, __quo: *s32) -> _Float32 #c_call #foreign libc;
 __remquof32 :: (__x: _Float32, __y: _Float32, __quo: *s32) -> _Float32 #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    lrintf32 :: (__x: _Float32) -> s32 #c_call #foreign libc;
-    __lrintf32 :: (__x: _Float32) -> s32 #c_call #foreign libc;
-} else {
-    lrintf32 :: (__x: _Float32) -> s64 #c_call #foreign libc;
-    __lrintf32 :: (__x: _Float32) -> s64 #c_call #foreign libc;
-}
-
 llrintf32 :: (__x: _Float32) -> s64 #c_call #foreign libc;
 __llrintf32 :: (__x: _Float32) -> s64 #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    lroundf32 :: (__x: _Float32) -> s32 #c_call #foreign libc;
-    __lroundf32 :: (__x: _Float32) -> s32 #c_call #foreign libc;
-} else {
-    lroundf32 :: (__x: _Float32) -> s64 #c_call #foreign libc;
-    __lroundf32 :: (__x: _Float32) -> s64 #c_call #foreign libc;
-}
-
 llroundf32 :: (__x: _Float32) -> s64 #c_call #foreign libc;
 __llroundf32 :: (__x: _Float32) -> s64 #c_call #foreign libc;
 fdimf32 :: (__x: _Float32, __y: _Float32) -> _Float32 #c_call #foreign libc;
@@ -4398,19 +4316,6 @@ scalbnf64 :: (__x: _Float64, __n: s32) -> _Float64 #c_call #foreign libc;
 __scalbnf64 :: (__x: _Float64, __n: s32) -> _Float64 #c_call #foreign libc;
 ilogbf64 :: (__x: _Float64) -> s32 #c_call #foreign libc;
 __ilogbf64 :: (__x: _Float64) -> s32 #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    llogbf64 :: (__x: _Float64) -> s32 #c_call #foreign libc;
-    __llogbf64 :: (__x: _Float64) -> s32 #c_call #foreign libc;
-    scalblnf64 :: (__x: _Float64, __n: s32) -> _Float64 #c_call #foreign libc;
-    __scalblnf64 :: (__x: _Float64, __n: s32) -> _Float64 #c_call #foreign libc;
-} else {
-    llogbf64 :: (__x: _Float64) -> s64 #c_call #foreign libc;
-    __llogbf64 :: (__x: _Float64) -> s64 #c_call #foreign libc;
-    scalblnf64 :: (__x: _Float64, __n: s64) -> _Float64 #c_call #foreign libc;
-    __scalblnf64 :: (__x: _Float64, __n: s64) -> _Float64 #c_call #foreign libc;
-}
-
 nearbyintf64 :: (__x: _Float64) -> _Float64 #c_call #foreign libc;
 __nearbyintf64 :: (__x: _Float64) -> _Float64 #c_call #foreign libc;
 roundf64 :: (__x: _Float64) -> _Float64 #c_call #foreign libc;
@@ -4419,26 +4324,8 @@ truncf64 :: (__x: _Float64) -> _Float64 #c_call #foreign libc;
 __truncf64 :: (__x: _Float64) -> _Float64 #c_call #foreign libc;
 remquof64 :: (__x: _Float64, __y: _Float64, __quo: *s32) -> _Float64 #c_call #foreign libc;
 __remquof64 :: (__x: _Float64, __y: _Float64, __quo: *s32) -> _Float64 #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    lrintf64 :: (__x: _Float64) -> s32 #c_call #foreign libc;
-    __lrintf64 :: (__x: _Float64) -> s32 #c_call #foreign libc;
-} else {
-    lrintf64 :: (__x: _Float64) -> s64 #c_call #foreign libc;
-    __lrintf64 :: (__x: _Float64) -> s64 #c_call #foreign libc;
-}
-
 llrintf64 :: (__x: _Float64) -> s64 #c_call #foreign libc;
 __llrintf64 :: (__x: _Float64) -> s64 #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    lroundf64 :: (__x: _Float64) -> s32 #c_call #foreign libc;
-    __lroundf64 :: (__x: _Float64) -> s32 #c_call #foreign libc;
-} else {
-    lroundf64 :: (__x: _Float64) -> s64 #c_call #foreign libc;
-    __lroundf64 :: (__x: _Float64) -> s64 #c_call #foreign libc;
-}
-
 llroundf64 :: (__x: _Float64) -> s64 #c_call #foreign libc;
 __llroundf64 :: (__x: _Float64) -> s64 #c_call #foreign libc;
 fdimf64 :: (__x: _Float64, __y: _Float64) -> _Float64 #c_call #foreign libc;
@@ -4594,19 +4481,6 @@ scalbnf32x :: (__x: _Float32x, __n: s32) -> _Float32x #c_call #foreign libc;
 __scalbnf32x :: (__x: _Float32x, __n: s32) -> _Float32x #c_call #foreign libc;
 ilogbf32x :: (__x: _Float32x) -> s32 #c_call #foreign libc;
 __ilogbf32x :: (__x: _Float32x) -> s32 #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    llogbf32x :: (__x: _Float32x) -> s32 #c_call #foreign libc;
-    __llogbf32x :: (__x: _Float32x) -> s32 #c_call #foreign libc;
-    scalblnf32x :: (__x: _Float32x, __n: s32) -> _Float32x #c_call #foreign libc;
-    __scalblnf32x :: (__x: _Float32x, __n: s32) -> _Float32x #c_call #foreign libc;
-} else {
-    llogbf32x :: (__x: _Float32x) -> s64 #c_call #foreign libc;
-    __llogbf32x :: (__x: _Float32x) -> s64 #c_call #foreign libc;
-    scalblnf32x :: (__x: _Float32x, __n: s64) -> _Float32x #c_call #foreign libc;
-    __scalblnf32x :: (__x: _Float32x, __n: s64) -> _Float32x #c_call #foreign libc;
-}
-
 nearbyintf32x :: (__x: _Float32x) -> _Float32x #c_call #foreign libc;
 __nearbyintf32x :: (__x: _Float32x) -> _Float32x #c_call #foreign libc;
 roundf32x :: (__x: _Float32x) -> _Float32x #c_call #foreign libc;
@@ -4615,26 +4489,8 @@ truncf32x :: (__x: _Float32x) -> _Float32x #c_call #foreign libc;
 __truncf32x :: (__x: _Float32x) -> _Float32x #c_call #foreign libc;
 remquof32x :: (__x: _Float32x, __y: _Float32x, __quo: *s32) -> _Float32x #c_call #foreign libc;
 __remquof32x :: (__x: _Float32x, __y: _Float32x, __quo: *s32) -> _Float32x #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    lrintf32x :: (__x: _Float32x) -> s32 #c_call #foreign libc;
-    __lrintf32x :: (__x: _Float32x) -> s32 #c_call #foreign libc;
-} else {
-    lrintf32x :: (__x: _Float32x) -> s64 #c_call #foreign libc;
-    __lrintf32x :: (__x: _Float32x) -> s64 #c_call #foreign libc;
-}
-
 llrintf32x :: (__x: _Float32x) -> s64 #c_call #foreign libc;
 __llrintf32x :: (__x: _Float32x) -> s64 #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    lroundf32x :: (__x: _Float32x) -> s32 #c_call #foreign libc;
-    __lroundf32x :: (__x: _Float32x) -> s32 #c_call #foreign libc;
-} else {
-    lroundf32x :: (__x: _Float32x) -> s64 #c_call #foreign libc;
-    __lroundf32x :: (__x: _Float32x) -> s64 #c_call #foreign libc;
-}
-
 llroundf32x :: (__x: _Float32x) -> s64 #c_call #foreign libc;
 __llroundf32x :: (__x: _Float32x) -> s64 #c_call #foreign libc;
 fdimf32x :: (__x: _Float32x, __y: _Float32x) -> _Float32x #c_call #foreign libc;
@@ -4688,22 +4544,6 @@ ffma :: (__x: float64, __y: float64, __z: float64) -> float32 #c_call #foreign l
 fmul :: (__x: float64, __y: float64) -> float32 #c_call #foreign libc;
 fsqrt :: (__x: float64) -> float32 #c_call #foreign libc;
 fsub :: (__x: float64, __y: float64) -> float32 #c_call #foreign libc;
-
-#if ARCHITECTURE == .ARM {
-    faddl :: (__x: float64, __y: float64) -> float32 #c_call #foreign libc;
-    fdivl :: (__x: float64, __y: float64) -> float32 #c_call #foreign libc;
-    ffmal :: (__x: float64, __y: float64, __z: float64) -> float32 #c_call #foreign libc;
-    fmull :: (__x: float64, __y: float64) -> float32 #c_call #foreign libc;
-    fsqrtl :: (__x: float64) -> float32 #c_call #foreign libc;
-    fsubl :: (__x: float64, __y: float64) -> float32 #c_call #foreign libc;
-    daddl :: (__x: float64, __y: float64) -> float64 #c_call #foreign libc;
-    ddivl :: (__x: float64, __y: float64) -> float64 #c_call #foreign libc;
-    dfmal :: (__x: float64, __y: float64, __z: float64) -> float64 #c_call #foreign libc;
-    dmull :: (__x: float64, __y: float64) -> float64 #c_call #foreign libc;
-    dsqrtl :: (__x: float64) -> float64 #c_call #foreign libc;
-    dsubl :: (__x: float64, __y: float64) -> float64 #c_call #foreign libc;
-}
-
 f32addf32x :: (__x: _Float32x, __y: _Float32x) -> _Float32 #c_call #foreign libc;
 f32divf32x :: (__x: _Float32x, __y: _Float32x) -> _Float32 #c_call #foreign libc;
 f32fmaf32x :: (__x: _Float32x, __y: _Float32x, __z: _Float32x) -> _Float32 #c_call #foreign libc;
@@ -4739,7 +4579,7 @@ FP :: enum u32 {
     FP_NORMAL :: NORMAL;
 }
 
-#if CPU == .X64 {
+#if CPU == .X64 || ARCHITECTURE == .X86 {
     anon_enum_3 :: enum_flags u32 {
         FE_INVALID :: cast(u32) (1);
         FE_DENORM :: cast(u32) (2);
@@ -4749,129 +4589,65 @@ FP :: enum u32 {
         FE_UNDERFLOW :: cast(u32) (16);
         FE_INEXACT :: cast(u32) (32);
     }
+} else #if ARCHITECTURE == .S390X {
+    anon_enum_3 :: enum u32 {
+        __ISwupper :: cast(u32) (0);
+        __ISwlower :: cast(u32) (1);
+        __ISwalpha :: cast(u32) (2);
+        __ISwdigit :: cast(u32) (3);
+        __ISwxdigit :: cast(u32) (4);
+        __ISwspace :: cast(u32) (5);
+        __ISwprint :: cast(u32) (6);
+        __ISwgraph :: cast(u32) (7);
+        __ISwblank :: cast(u32) (8);
+        __ISwcntrl :: cast(u32) (9);
+        __ISwpunct :: cast(u32) (10);
+        __ISwalnum :: cast(u32) (11);
 
-    FE :: enum u32 {
-        TONEAREST :: cast(u32) (0);
-        FE_TONEAREST :: TONEAREST;
-        DOWNWARD :: cast(u32) (1024);
-        FE_DOWNWARD :: DOWNWARD;
-        UPWARD :: cast(u32) (2048);
-        FE_UPWARD :: UPWARD;
-        TOWARDZERO :: cast(u32) (3072);
-        FE_TOWARDZERO :: TOWARDZERO;
+        _ISwupper :: cast(u32) (1);
+        _ISwlower :: cast(u32) (2);
+        _ISwalpha :: cast(u32) (4);
+        _ISwdigit :: cast(u32) (8);
+        _ISwxdigit :: cast(u32) (16);
+        _ISwspace :: cast(u32) (32);
+        _ISwprint :: cast(u32) (64);
+        _ISwgraph :: cast(u32) (128);
+        _ISwblank :: cast(u32) (256);
+        _ISwcntrl :: cast(u32) (512);
+        _ISwpunct :: cast(u32) (1024);
+        _ISwalnum :: cast(u32) (2048);
     }
+} else {
+    anon_enum_3 :: enum s32 {
+        __ISwupper :: cast(s32) (0);
+        __ISwlower :: cast(s32) (1);
+        __ISwalpha :: cast(s32) (2);
+        __ISwdigit :: cast(s32) (3);
+        __ISwxdigit :: cast(s32) (4);
+        __ISwspace :: cast(s32) (5);
+        __ISwprint :: cast(s32) (6);
+        __ISwgraph :: cast(s32) (7);
+        __ISwblank :: cast(s32) (8);
+        __ISwcntrl :: cast(s32) (9);
+        __ISwpunct :: cast(s32) (10);
+        __ISwalnum :: cast(s32) (11);
 
-    fexcept_t :: u16;
-
-    fenv_t :: struct {
-        __control_word: u16 #align 4;
-        __glibc_reserved1: u16;
-        __status_word: u16;
-        __glibc_reserved2: u16;
-        __tags: u16;
-        __glibc_reserved3: u16;
-        __eip: u32;
-        __cs_selector: u16;
-        __bitfield: u16;
-        /*
-         __opcode: u32; /* 11 bits */
-         __glibc_reserved4: u32; /* 5 bits */
-        */
-        __data_offset: u32;
-        __data_selector: u16;
-        __glibc_reserved5: u16;
-        __mxcsr: u32;
+        _ISwupper :: cast(s32) (16777216);
+        _ISwlower :: cast(s32) (33554432);
+        _ISwalpha :: cast(s32) (67108864);
+        _ISwdigit :: cast(s32) (134217728);
+        _ISwxdigit :: cast(s32) (268435456);
+        _ISwspace :: cast(s32) (536870912);
+        _ISwprint :: cast(s32) (1073741824);
+        _ISwgraph :: cast(s32) (-2147483648);
+        _ISwblank :: cast(s32) (65536);
+        _ISwcntrl :: cast(s32) (131072);
+        _ISwpunct :: cast(s32) (262144);
+        _ISwalnum :: cast(s32) (524288);
     }
+}
 
-    femode_t :: struct {
-        __control_word: u16 #align 4;
-        __glibc_reserved: u16;
-        __mxcsr: u32;
-    }
-} else #if CPU == .ARM64 {
-    FE :: enum_flags u32 {
-        INVALID :: cast(u32) (1);
-        FE_INVALID :: INVALID;
-        DIVBYZERO :: cast(u32) (2);
-        FE_DIVBYZERO :: DIVBYZERO;
-        OVERFLOW :: cast(u32) (4);
-        FE_OVERFLOW :: OVERFLOW;
-        UNDERFLOW :: cast(u32) (8);
-        FE_UNDERFLOW :: UNDERFLOW;
-        INEXACT :: cast(u32) (16);
-        FE_INEXACT :: INEXACT;
-    }
-
-    fexcept_t :: u32;
-
-    fenv_t :: struct {
-        __fpcr: u32 #align 4;
-        __fpsr: u32;
-    }
-
-    femode_t :: u32;
-} else #if ARCHITECTURE == .X86 {
-    anon_enum_3 :: enum_flags u32 {
-        FE_INVALID :: cast(u32) (1);
-        FE_DENORM :: cast(u32) (2);
-        __FE_DENORM :: FE_DENORM;
-        FE_DIVBYZERO :: cast(u32) (4);
-        FE_OVERFLOW :: cast(u32) (8);
-        FE_UNDERFLOW :: cast(u32) (16);
-        FE_INEXACT :: cast(u32) (32);
-    }
-
-    FE :: enum u32 {
-        TONEAREST :: cast(u32) (0);
-        FE_TONEAREST :: TONEAREST;
-        DOWNWARD :: cast(u32) (1024);
-        FE_DOWNWARD :: DOWNWARD;
-        UPWARD :: cast(u32) (2048);
-        FE_UPWARD :: UPWARD;
-        TOWARDZERO :: cast(u32) (3072);
-        FE_TOWARDZERO :: TOWARDZERO;
-    }
-
-    fexcept_t :: u16;
-
-    fenv_t :: struct {
-        __control_word: u16 #align 4;
-        __glibc_reserved1: u16;
-        __status_word: u16;
-        __glibc_reserved2: u16;
-        __tags: u16;
-        __glibc_reserved3: u16;
-        __eip: u32;
-        __cs_selector: u16;
-        __bitfield: u16;
-        /*
-         __opcode: u32; /* 11 bits */
-         __glibc_reserved4: u32; /* 5 bits */
-        */
-        __data_offset: u32;
-        __data_selector: u16;
-        __glibc_reserved5: u16;
-    }
-
-    femode_t :: struct {
-        __control_word: u16 #align 4;
-        __glibc_reserved: u16;
-        __mxcsr: u32;
-    }
-} else #if ARCHITECTURE == .ARM {
-    FE :: enum_flags u32 {
-        INVALID :: cast(u32) (1);
-        FE_INVALID :: INVALID;
-        DIVBYZERO :: cast(u32) (2);
-        FE_DIVBYZERO :: DIVBYZERO;
-        OVERFLOW :: cast(u32) (4);
-        FE_OVERFLOW :: OVERFLOW;
-        UNDERFLOW :: cast(u32) (8);
-        FE_UNDERFLOW :: UNDERFLOW;
-        INEXACT :: cast(u32) (16);
-        FE_INEXACT :: INEXACT;
-    }
-
+#if ARCHITECTURE == .ARM {
     FE_1 :: enum u32 {
         TONEAREST :: cast(u32) (0);
         FE_TONEAREST :: TONEAREST;
@@ -4882,107 +4658,102 @@ FP :: enum u32 {
         TOWARDZERO :: cast(u32) (12582912);
         FE_TOWARDZERO :: TOWARDZERO;
     }
+} else #if ARCHITECTURE == .POWERPC64 {
+    FE_1 :: enum u32 {
+        TONEAREST :: cast(u32) (0);
+        FE_TONEAREST :: TONEAREST;
+        TOWARDZERO :: cast(u32) (1);
+        FE_TOWARDZERO :: TOWARDZERO;
+        UPWARD :: cast(u32) (2);
+        FE_UPWARD :: UPWARD;
+        DOWNWARD :: cast(u32) (3);
+        FE_DOWNWARD :: DOWNWARD;
+    }
+} else #if ARCHITECTURE == .S390X {
+    FE_1 :: enum u32 {
+        TONEAREST :: cast(u32) (0);
+        FE_TONEAREST :: TONEAREST;
+        DOWNWARD :: cast(u32) (3);
+        FE_DOWNWARD :: DOWNWARD;
+        UPWARD :: cast(u32) (2);
+        FE_UPWARD :: UPWARD;
+        TOWARDZERO :: cast(u32) (1);
+        FE_TOWARDZERO :: TOWARDZERO;
+    }
+}
 
+#if CPU == .X64 || ARCHITECTURE == .X86 {
+    fexcept_t :: u16;
+
+    femode_t :: struct {
+        __control_word: u16 #align 4;
+        __glibc_reserved: u16;
+        __mxcsr: u32;
+    }
+} else #if ARCHITECTURE == .POWERPC64 {
+    fexcept_t :: u32;
+    femode_t :: float64;
+} else {
     fexcept_t :: u32;
 
+    femode_t :: u32;
+}
+
+#if CPU == .X64 {
+    fenv_t :: struct {
+        __control_word: u16 #align 4;
+        __glibc_reserved1: u16;
+        __status_word: u16;
+        __glibc_reserved2: u16;
+        __tags: u16;
+        __glibc_reserved3: u16;
+        __eip: u32;
+        __cs_selector: u16;
+        __bitfield: u16;
+        /*
+         __opcode: u32; /* 11 bits */
+         __glibc_reserved4: u32; /* 5 bits */
+        */
+        __data_offset: u32;
+        __data_selector: u16;
+        __glibc_reserved5: u16;
+        __mxcsr: u32;
+    }
+} else #if CPU == .ARM64 {
+    fenv_t :: struct {
+        __fpcr: u32 #align 4;
+        __fpsr: u32;
+    }
+} else #if ARCHITECTURE == .X86 {
+    fenv_t :: struct {
+        __control_word: u16 #align 4;
+        __glibc_reserved1: u16;
+        __status_word: u16;
+        __glibc_reserved2: u16;
+        __tags: u16;
+        __glibc_reserved3: u16;
+        __eip: u32;
+        __cs_selector: u16;
+        __bitfield: u16;
+        /*
+         __opcode: u32; /* 11 bits */
+         __glibc_reserved4: u32; /* 5 bits */
+        */
+        __data_offset: u32;
+        __data_selector: u16;
+        __glibc_reserved5: u16;
+    }
+} else #if ARCHITECTURE == .ARM {
     fenv_t :: struct {
         __cw: u32 #align 4;
     }
-
-    femode_t :: u32;
 } else #if ARCHITECTURE == .POWERPC64 {
-    FE :: enum_flags u32 {
-        INEXACT :: cast(u32) (33554432);
-        FE_INEXACT :: INEXACT;
-        DIVBYZERO :: cast(u32) (67108864);
-        FE_DIVBYZERO :: DIVBYZERO;
-        UNDERFLOW :: cast(u32) (134217728);
-        FE_UNDERFLOW :: UNDERFLOW;
-        OVERFLOW :: cast(u32) (268435456);
-        FE_OVERFLOW :: OVERFLOW;
-
-        INVALID :: cast(u32) (536870912);
-        FE_INVALID :: INVALID;
-
-        INVALID_SNAN :: cast(u32) (16777216);
-        FE_INVALID_SNAN :: INVALID_SNAN;
-
-        INVALID_ISI :: cast(u32) (8388608);
-        FE_INVALID_ISI :: INVALID_ISI;
-
-        INVALID_IDI :: cast(u32) (4194304);
-        FE_INVALID_IDI :: INVALID_IDI;
-
-        INVALID_ZDZ :: cast(u32) (2097152);
-        FE_INVALID_ZDZ :: INVALID_ZDZ;
-
-        INVALID_IMZ :: cast(u32) (1048576);
-        FE_INVALID_IMZ :: INVALID_IMZ;
-
-        INVALID_COMPARE :: cast(u32) (524288);
-        FE_INVALID_COMPARE :: INVALID_COMPARE;
-
-        INVALID_SOFTWARE :: cast(u32) (1024);
-        FE_INVALID_SOFTWARE :: INVALID_SOFTWARE;
-
-        INVALID_SQRT :: cast(u32) (512);
-        FE_INVALID_SQRT :: INVALID_SQRT;
-
-        INVALID_INTEGER_CONVERSION :: cast(u32) (256);
-        FE_INVALID_INTEGER_CONVERSION :: INVALID_INTEGER_CONVERSION;
-    }
-
-    FE_1 :: enum u32 {
-        TONEAREST :: cast(u32) (0);
-        FE_TONEAREST :: TONEAREST;
-        TOWARDZERO :: cast(u32) (1);
-        FE_TOWARDZERO :: TOWARDZERO;
-        UPWARD :: cast(u32) (2);
-        FE_UPWARD :: UPWARD;
-        DOWNWARD :: cast(u32) (3);
-        FE_DOWNWARD :: DOWNWARD;
-    }
-
-    fexcept_t :: u32;
     fenv_t :: float64;
-    __fe_dfl_env: fenv_t #elsewhere libc;
-    __fe_enabled_env: fenv_t #elsewhere libc;
-    __fe_nonieee_env: fenv_t #elsewhere libc;
-    femode_t :: float64;
-    __fe_dfl_mode: femode_t #elsewhere libc;
 } else {
-    FE :: enum_flags u32 {
-        INVALID :: cast(u32) (128);
-        FE_INVALID :: INVALID;
-        DIVBYZERO :: cast(u32) (64);
-        FE_DIVBYZERO :: DIVBYZERO;
-        OVERFLOW :: cast(u32) (32);
-        FE_OVERFLOW :: OVERFLOW;
-        UNDERFLOW :: cast(u32) (16);
-        FE_UNDERFLOW :: UNDERFLOW;
-        INEXACT :: cast(u32) (8);
-        FE_INEXACT :: INEXACT;
-    }
-
-    FE_1 :: enum u32 {
-        TONEAREST :: cast(u32) (0);
-        FE_TONEAREST :: TONEAREST;
-        DOWNWARD :: cast(u32) (3);
-        FE_DOWNWARD :: DOWNWARD;
-        UPWARD :: cast(u32) (2);
-        FE_UPWARD :: UPWARD;
-        TOWARDZERO :: cast(u32) (1);
-        FE_TOWARDZERO :: TOWARDZERO;
-    }
-
-    fexcept_t :: u32;
-
     fenv_t :: struct {
         __fpc: fexcept_t #align 8;
         __unused: *void;
     }
-
-    femode_t :: u32;
 }
 
 // Clear the supported exceptions represented by EXCEPTS.
@@ -5030,49 +4801,8 @@ fedisableexcept :: (__excepts: s32) -> s32 #c_call #foreign libc;
 // Return enabled exceptions.
 fegetexcept :: () -> s32 #c_call #foreign libc;
 
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    option :: struct {
-        name: *u8 #align 4;
-        has_arg: s32;
-        flag: *s32;
-        val: s32;
-    }
-} else {
-    option :: struct {
-        name: *u8 #align 8;
-        has_arg: s32;
-        flag: *s32;
-        val: s32;
-    }
-}
-
 getopt_long :: (___argc: s32, ___argv: **u8, __shortopts: *u8, __longopts: *option, __longind: *s32) -> s32 #c_call #foreign libc;
 getopt_long_only :: (___argc: s32, ___argv: **u8, __shortopts: *u8, __longopts: *option, __longind: *s32) -> s32 #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // Formatting a monetary value according to the current locale.
-    strfmon :: (__s: *u8, __maxsize: u32, __format: *u8, varargs_0: ..Any) -> s32 #c_call #foreign libc;
-    // Formatting a monetary value according to the given locale.
-    strfmon_l :: (__s: *u8, __maxsize: u32, __loc: locale_t, __format: *u8, varargs_0: ..Any) -> s32 #c_call #foreign libc;
-
-    qelem :: struct {
-        q_forw: *qelem #align 4;
-        q_back: *qelem;
-        q_data: [1] u8;
-    }
-} else {
-    // Formatting a monetary value according to the current locale.
-    strfmon :: (__s: *u8, __maxsize: u64, __format: *u8, varargs_0: ..Any) -> s64 #c_call #foreign libc;
-    // Formatting a monetary value according to the given locale.
-    strfmon_l :: (__s: *u8, __maxsize: u64, __loc: locale_t, __format: *u8, varargs_0: ..Any) -> s64 #c_call #foreign libc;
-
-    qelem :: struct {
-        q_forw: *qelem #align 8;
-        q_back: *qelem;
-        q_data: [1] u8;
-    }
-}
-
 // Insert ELEM into a doubly-linked list, after PREV.
 insque :: (__elem: *void, __prev: *void) -> void #c_call #foreign libc;
 // Unlink ELEM from the doubly-linked list that it is in.
@@ -5084,18 +4814,6 @@ ACTION :: enum u32 {
     ENTER :: cast(u32) (1);
 }
 
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    entry :: struct {
-        key: *u8 #align 4;
-        data: *void;
-    }
-} else {
-    entry :: struct {
-        key: *u8 #align 8;
-        data: *void;
-    }
-}
-
 ENTRY :: entry;
 // Opaque type for internal use.
 _ENTRY :: struct {} // Native incomplete type; pointers only.
@@ -5103,43 +4821,11 @@ _ENTRY :: struct {} // Native incomplete type; pointers only.
 // or signal error by returning NULL. If ACTION is `ENTER` replace existing data (if any) with
 // ITEM.data.
 hsearch :: (__item: ENTRY, __action: ACTION) -> *ENTRY #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // Create a new hashing table which will at most contain NEL elements.
-    hcreate :: (__nel: u32) -> s32 #c_call #foreign libc;
-} else {
-    // Create a new hashing table which will at most contain NEL elements.
-    hcreate :: (__nel: u64) -> s32 #c_call #foreign libc;
-}
-
 // Destroy current internal hashing table.
 hdestroy :: () -> void #c_call #foreign libc;
 
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // Data type for reentrant functions.
-    hsearch_data :: struct {
-        table: *_ENTRY #align 4;
-        size: u32;
-        filled: u32;
-    }
-} else {
-    // Data type for reentrant functions.
-    hsearch_data :: struct {
-        table: *_ENTRY #align 8;
-        size: u32;
-        filled: u32;
-    }
-}
-
 // Reentrant versions which can handle multiple hashing tables at the same time.
 hsearch_r :: (__item: ENTRY, __action: ACTION, __retval: **ENTRY, __htab: *hsearch_data) -> s32 #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    hcreate_r :: (__nel: u32, __htab: *hsearch_data) -> s32 #c_call #foreign libc;
-} else {
-    hcreate_r :: (__nel: u64, __htab: *hsearch_data) -> s32 #c_call #foreign libc;
-}
-
 hdestroy_r :: (__htab: *hsearch_data) -> void #c_call #foreign libc;
 
 // The tsearch routines are very interesting. They make many assumptions about the compiler. It
@@ -5170,20 +4856,6 @@ twalk_r :: (__root: *void, unknown1: (__nodep: *void, __value: VISIT, __closure:
 __free_fn_t :: #type (__nodep: *void) -> void #c_call;
 // Destroy the whole tree, call FREEFCT for each node or leaf.
 tdestroy :: (__root: *void, __freefct: __free_fn_t) -> void #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // Perform linear search for KEY by comparing by COMPAR in an array [BASE,BASE+NMEMB*SIZE).
-    lfind :: (__key: *void, __base: *void, __nmemb: *u32, __size: u32, __compar: __compar_fn_t) -> *void #c_call #foreign libc;
-    // Perform linear search for KEY by comparing by COMPAR function in array [BASE,BASE+NMEMB*SIZE) and
-    // insert entry if not found.
-    lsearch :: (__key: *void, __base: *void, __nmemb: *u32, __size: u32, __compar: __compar_fn_t) -> *void #c_call #foreign libc;
-} else {
-    // Perform linear search for KEY by comparing by COMPAR in an array [BASE,BASE+NMEMB*SIZE).
-    lfind :: (__key: *void, __base: *void, __nmemb: *u64, __size: u64, __compar: __compar_fn_t) -> *void #c_call #foreign libc;
-    // Perform linear search for KEY by comparing by COMPAR function in array [BASE,BASE+NMEMB*SIZE) and
-    // insert entry if not found.
-    lsearch :: (__key: *void, __base: *void, __nmemb: *u64, __size: u64, __compar: __compar_fn_t) -> *void #c_call #foreign libc;
-}
 
 // Values for the FLAG argument to the user function passed to `ftw` and 'nftw'.
 FTW :: enum u32 {
@@ -5249,269 +4921,9 @@ __ftw_func_t :: #type (__filename: *u8, __status: *stat_t, __flag: s32) -> s32 #
 __ftw64_func_t :: #type (__filename: *u8, __status: *stat64_t, __flag: s32) -> s32 #c_call;
 __nftw_func_t :: #type (__filename: *u8, __status: *stat_t, __flag: s32, __info: *FTW_3) -> s32 #c_call;
 __nftw64_func_t :: #type (__filename: *u8, __status: *stat64_t, __flag: s32, __info: *FTW_3) -> s32 #c_call;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    ftw :: (__dir: *u8, __func: __ftw_func_t, __descriptors: s32) -> s32 #c_call #foreign libc "__ftw64_time64";
-    ftw64 :: (__dir: *u8, __func: __ftw64_func_t, __descriptors: s32) -> s32 #c_call #foreign libc "__ftw64_time64";
-    nftw :: (__dir: *u8, __func: __nftw_func_t, __descriptors: s32, __flag: s32) -> s32 #c_call #foreign libc "__nftw64_time64";
-    nftw64 :: (__dir: *u8, __func: __nftw64_func_t, __descriptors: s32, __flag: s32) -> s32 #c_call #foreign libc "__nftw64_time64";
-} else {
-    ftw :: (__dir: *u8, __func: __ftw_func_t, __descriptors: s32) -> s32 #c_call #foreign libc;
-    ftw64 :: (__dir: *u8, __func: __ftw64_func_t, __descriptors: s32) -> s32 #c_call #foreign libc;
-    nftw :: (__dir: *u8, __func: __nftw_func_t, __descriptors: s32, __flag: s32) -> s32 #c_call #foreign libc;
-    nftw64 :: (__dir: *u8, __func: __nftw64_func_t, __descriptors: s32, __flag: s32) -> s32 #c_call #foreign libc;
-}
-
 gnu_dev_major :: (__dev: u64) -> u32 #c_call #foreign libc;
 gnu_dev_minor :: (__dev: u64) -> u32 #c_call #foreign libc;
 gnu_dev_makedev :: (__major: u32, __minor: u32) -> u64 #c_call #foreign libc;
-
-#if CPU == .ARM64 {
-    __argz_create :: (__argv: **u8, __argz: **u8, __len: *u64) -> error_t #c_call #foreign libc;
-    argz_create :: (__argv: **u8, __argz: **u8, __len: *u64) -> error_t #c_call #foreign libc;
-    argz_create_sep :: (__string: *u8, __sep: s32, __argz: **u8, __len: *u64) -> error_t #c_call #foreign libc;
-    __argz_count :: (__argz: *u8, __len: u64) -> u64 #c_call #foreign libc;
-    argz_count :: (__argz: *u8, __len: u64) -> u64 #c_call #foreign libc;
-    __argz_extract :: (__argz: *u8, __len: u64, __argv: **u8) -> void #c_call #foreign libc;
-    argz_extract :: (__argz: *u8, __len: u64, __argv: **u8) -> void #c_call #foreign libc;
-    __argz_stringify :: (__argz: *u8, __len: u64, __sep: s32) -> void #c_call #foreign libc;
-    argz_stringify :: (__argz: *u8, __len: u64, __sep: s32) -> void #c_call #foreign libc;
-    argz_append :: (__argz: **u8, __argz_len: *u64, __buf: *u8, __buf_len: u64) -> error_t #c_call #foreign libc;
-    argz_add :: (__argz: **u8, __argz_len: *u64, __str: *u8) -> error_t #c_call #foreign libc;
-    argz_add_sep :: (__argz: **u8, __argz_len: *u64, __string: *u8, __delim: s32) -> error_t #c_call #foreign libc;
-    argz_delete :: (__argz: **u8, __argz_len: *u64, __entry: *u8) -> void #c_call #foreign libc;
-    argz_insert :: (__argz: **u8, __argz_len: *u64, __before: *u8, __entry: *u8) -> error_t #c_call #foreign libc;
-    argz_replace :: (__argz: **u8, __argz_len: *u64, __str: *u8, __with: *u8, __replace_count: *u32) -> error_t #c_call #foreign libc;
-    __argz_next :: (__argz: *u8, __argz_len: u64, __entry: *u8) -> *u8 #c_call #foreign libc;
-    argz_next :: (__argz: *u8, __argz_len: u64, __entry: *u8) -> *u8 #c_call #foreign libc;
-    // Returns a pointer to the entry in ENVZ for NAME, or 0 if there is none.
-    envz_entry :: (__envz: *u8, __envz_len: u64, __name: *u8) -> *u8 #c_call #foreign libc;
-    // Returns a pointer to the value portion of the entry in ENVZ for NAME, or 0 if there is none.
-    envz_get :: (__envz: *u8, __envz_len: u64, __name: *u8) -> *u8 #c_call #foreign libc;
-    // Adds an entry for NAME with value VALUE to ENVZ & `ENVZ_LEN`. If an entry with the same name
-    // already exists in ENVZ, it is removed. If VALUE is NULL, then the new entry will a special null
-    // one, for which [envz_get] will return NULL, although [envz_entry] will still return an entry;
-    // this is handy because when merging with another envz, the null entry can override an entry in the
-    // other one. Null entries can be removed with [envz_strip] ().
-    envz_add :: (__envz: **u8, __envz_len: *u64, __name: *u8, __value: *u8) -> error_t #c_call #foreign libc;
-    // Adds each entry in ENVZ2 to ENVZ & `ENVZ_LEN`, as if with [envz_add]. If OVERRIDE is true, then
-    // values in ENVZ2 will supersede those with the same name in ENV, otherwise not.
-    envz_merge :: (__envz: **u8, __envz_len: *u64, __envz2: *u8, __envz2_len: u64, __override: s32) -> error_t #c_call #foreign libc;
-    // Remove the entry for NAME from ENVZ & `ENVZ_LEN`, if any.
-    envz_remove :: (__envz: **u8, __envz_len: *u64, __name: *u8) -> void #c_call #foreign libc;
-    // Remove null entries.
-    envz_strip :: (__envz: **u8, __envz_len: *u64) -> void #c_call #foreign libc;
-
-    printf_info :: struct {
-        prec: s32 #align 4; // Precision.
-        width: s32; // Width.
-        spec: u32; // Format letter.
-        __bitfield: u16;
-        /*
-         is_long_double: u32; /* 1 bits */ // L flag.
-         is_short: u32; /* 1 bits */ // h flag.
-         is_long: u32; /* 1 bits */ // l flag.
-         alt: u32; /* 1 bits */ // # flag.
-         space: u32; /* 1 bits */ // Space flag.
-         left: u32; /* 1 bits */ // - flag.
-         showsign: u32; /* 1 bits */ // + flag.
-         group: u32; /* 1 bits */ // ' flag.
-         extra: u32; /* 1 bits */ // For special use.
-         is_char: u32; /* 1 bits */ // hh flag.
-         wide: u32; /* 1 bits */ // Nonzero for wide character streams.
-         i18n: u32; /* 1 bits */ // I flag.
-         // Floating-point argument is ABI-compatible with IEC 60559 binary128.
-         is_binary128: u32; /* 1 bits */
-         __pad: u32; /* 3 bits */ // Unused so far.
-        */
-        user: u16; // Bits for user-installed modifiers.
-        pad: u32; // Padding character.
-    }
-} else #if ARCHITECTURE == .X86 {
-    __argz_create :: (__argv: **u8, __argz: **u8, __len: *u32) -> error_t #c_call #foreign libc;
-    argz_create :: (__argv: **u8, __argz: **u8, __len: *u32) -> error_t #c_call #foreign libc;
-    argz_create_sep :: (__string: *u8, __sep: s32, __argz: **u8, __len: *u32) -> error_t #c_call #foreign libc;
-    __argz_count :: (__argz: *u8, __len: u32) -> u32 #c_call #foreign libc;
-    argz_count :: (__argz: *u8, __len: u32) -> u32 #c_call #foreign libc;
-    __argz_extract :: (__argz: *u8, __len: u32, __argv: **u8) -> void #c_call #foreign libc;
-    argz_extract :: (__argz: *u8, __len: u32, __argv: **u8) -> void #c_call #foreign libc;
-    __argz_stringify :: (__argz: *u8, __len: u32, __sep: s32) -> void #c_call #foreign libc;
-    argz_stringify :: (__argz: *u8, __len: u32, __sep: s32) -> void #c_call #foreign libc;
-    argz_append :: (__argz: **u8, __argz_len: *u32, __buf: *u8, __buf_len: u32) -> error_t #c_call #foreign libc;
-    argz_add :: (__argz: **u8, __argz_len: *u32, __str: *u8) -> error_t #c_call #foreign libc;
-    argz_add_sep :: (__argz: **u8, __argz_len: *u32, __string: *u8, __delim: s32) -> error_t #c_call #foreign libc;
-    argz_delete :: (__argz: **u8, __argz_len: *u32, __entry: *u8) -> void #c_call #foreign libc;
-    argz_insert :: (__argz: **u8, __argz_len: *u32, __before: *u8, __entry: *u8) -> error_t #c_call #foreign libc;
-    argz_replace :: (__argz: **u8, __argz_len: *u32, __str: *u8, __with: *u8, __replace_count: *u32) -> error_t #c_call #foreign libc;
-    __argz_next :: (__argz: *u8, __argz_len: u32, __entry: *u8) -> *u8 #c_call #foreign libc;
-    argz_next :: (__argz: *u8, __argz_len: u32, __entry: *u8) -> *u8 #c_call #foreign libc;
-    // Returns a pointer to the entry in ENVZ for NAME, or 0 if there is none.
-    envz_entry :: (__envz: *u8, __envz_len: u32, __name: *u8) -> *u8 #c_call #foreign libc;
-    // Returns a pointer to the value portion of the entry in ENVZ for NAME, or 0 if there is none.
-    envz_get :: (__envz: *u8, __envz_len: u32, __name: *u8) -> *u8 #c_call #foreign libc;
-    // Adds an entry for NAME with value VALUE to ENVZ & `ENVZ_LEN`. If an entry with the same name
-    // already exists in ENVZ, it is removed. If VALUE is NULL, then the new entry will a special null
-    // one, for which [envz_get] will return NULL, although [envz_entry] will still return an entry;
-    // this is handy because when merging with another envz, the null entry can override an entry in the
-    // other one. Null entries can be removed with [envz_strip] ().
-    envz_add :: (__envz: **u8, __envz_len: *u32, __name: *u8, __value: *u8) -> error_t #c_call #foreign libc;
-    // Adds each entry in ENVZ2 to ENVZ & `ENVZ_LEN`, as if with [envz_add]. If OVERRIDE is true, then
-    // values in ENVZ2 will supersede those with the same name in ENV, otherwise not.
-    envz_merge :: (__envz: **u8, __envz_len: *u32, __envz2: *u8, __envz2_len: u32, __override: s32) -> error_t #c_call #foreign libc;
-    // Remove the entry for NAME from ENVZ & `ENVZ_LEN`, if any.
-    envz_remove :: (__envz: **u8, __envz_len: *u32, __name: *u8) -> void #c_call #foreign libc;
-    // Remove null entries.
-    envz_strip :: (__envz: **u8, __envz_len: *u32) -> void #c_call #foreign libc;
-
-    printf_info :: struct {
-        prec: s32 #align 4; // Precision.
-        width: s32; // Width.
-        spec: s32; // Format letter.
-        __bitfield: u16;
-        /*
-         is_long_double: u32; /* 1 bits */ // L flag.
-         is_short: u32; /* 1 bits */ // h flag.
-         is_long: u32; /* 1 bits */ // l flag.
-         alt: u32; /* 1 bits */ // # flag.
-         space: u32; /* 1 bits */ // Space flag.
-         left: u32; /* 1 bits */ // - flag.
-         showsign: u32; /* 1 bits */ // + flag.
-         group: u32; /* 1 bits */ // ' flag.
-         extra: u32; /* 1 bits */ // For special use.
-         is_char: u32; /* 1 bits */ // hh flag.
-         wide: u32; /* 1 bits */ // Nonzero for wide character streams.
-         i18n: u32; /* 1 bits */ // I flag.
-         // Floating-point argument is ABI-compatible with IEC 60559 binary128.
-         is_binary128: u32; /* 1 bits */
-         __pad: u32; /* 3 bits */ // Unused so far.
-        */
-        user: u16; // Bits for user-installed modifiers.
-        pad: s32; // Padding character.
-    }
-} else #if ARCHITECTURE == .ARM {
-    __argz_create :: (__argv: **u8, __argz: **u8, __len: *u32) -> error_t #c_call #foreign libc;
-    argz_create :: (__argv: **u8, __argz: **u8, __len: *u32) -> error_t #c_call #foreign libc;
-    argz_create_sep :: (__string: *u8, __sep: s32, __argz: **u8, __len: *u32) -> error_t #c_call #foreign libc;
-    __argz_count :: (__argz: *u8, __len: u32) -> u32 #c_call #foreign libc;
-    argz_count :: (__argz: *u8, __len: u32) -> u32 #c_call #foreign libc;
-    __argz_extract :: (__argz: *u8, __len: u32, __argv: **u8) -> void #c_call #foreign libc;
-    argz_extract :: (__argz: *u8, __len: u32, __argv: **u8) -> void #c_call #foreign libc;
-    __argz_stringify :: (__argz: *u8, __len: u32, __sep: s32) -> void #c_call #foreign libc;
-    argz_stringify :: (__argz: *u8, __len: u32, __sep: s32) -> void #c_call #foreign libc;
-    argz_append :: (__argz: **u8, __argz_len: *u32, __buf: *u8, __buf_len: u32) -> error_t #c_call #foreign libc;
-    argz_add :: (__argz: **u8, __argz_len: *u32, __str: *u8) -> error_t #c_call #foreign libc;
-    argz_add_sep :: (__argz: **u8, __argz_len: *u32, __string: *u8, __delim: s32) -> error_t #c_call #foreign libc;
-    argz_delete :: (__argz: **u8, __argz_len: *u32, __entry: *u8) -> void #c_call #foreign libc;
-    argz_insert :: (__argz: **u8, __argz_len: *u32, __before: *u8, __entry: *u8) -> error_t #c_call #foreign libc;
-    argz_replace :: (__argz: **u8, __argz_len: *u32, __str: *u8, __with: *u8, __replace_count: *u32) -> error_t #c_call #foreign libc;
-    __argz_next :: (__argz: *u8, __argz_len: u32, __entry: *u8) -> *u8 #c_call #foreign libc;
-    argz_next :: (__argz: *u8, __argz_len: u32, __entry: *u8) -> *u8 #c_call #foreign libc;
-    // Returns a pointer to the entry in ENVZ for NAME, or 0 if there is none.
-    envz_entry :: (__envz: *u8, __envz_len: u32, __name: *u8) -> *u8 #c_call #foreign libc;
-    // Returns a pointer to the value portion of the entry in ENVZ for NAME, or 0 if there is none.
-    envz_get :: (__envz: *u8, __envz_len: u32, __name: *u8) -> *u8 #c_call #foreign libc;
-    // Adds an entry for NAME with value VALUE to ENVZ & `ENVZ_LEN`. If an entry with the same name
-    // already exists in ENVZ, it is removed. If VALUE is NULL, then the new entry will a special null
-    // one, for which [envz_get] will return NULL, although [envz_entry] will still return an entry;
-    // this is handy because when merging with another envz, the null entry can override an entry in the
-    // other one. Null entries can be removed with [envz_strip] ().
-    envz_add :: (__envz: **u8, __envz_len: *u32, __name: *u8, __value: *u8) -> error_t #c_call #foreign libc;
-    // Adds each entry in ENVZ2 to ENVZ & `ENVZ_LEN`, as if with [envz_add]. If OVERRIDE is true, then
-    // values in ENVZ2 will supersede those with the same name in ENV, otherwise not.
-    envz_merge :: (__envz: **u8, __envz_len: *u32, __envz2: *u8, __envz2_len: u32, __override: s32) -> error_t #c_call #foreign libc;
-    // Remove the entry for NAME from ENVZ & `ENVZ_LEN`, if any.
-    envz_remove :: (__envz: **u8, __envz_len: *u32, __name: *u8) -> void #c_call #foreign libc;
-    // Remove null entries.
-    envz_strip :: (__envz: **u8, __envz_len: *u32) -> void #c_call #foreign libc;
-
-    printf_info :: struct {
-        prec: s32 #align 4; // Precision.
-        width: s32; // Width.
-        spec: u32; // Format letter.
-        __bitfield: u16;
-        /*
-         is_long_double: u32; /* 1 bits */ // L flag.
-         is_short: u32; /* 1 bits */ // h flag.
-         is_long: u32; /* 1 bits */ // l flag.
-         alt: u32; /* 1 bits */ // # flag.
-         space: u32; /* 1 bits */ // Space flag.
-         left: u32; /* 1 bits */ // - flag.
-         showsign: u32; /* 1 bits */ // + flag.
-         group: u32; /* 1 bits */ // ' flag.
-         extra: u32; /* 1 bits */ // For special use.
-         is_char: u32; /* 1 bits */ // hh flag.
-         wide: u32; /* 1 bits */ // Nonzero for wide character streams.
-         i18n: u32; /* 1 bits */ // I flag.
-         // Floating-point argument is ABI-compatible with IEC 60559 binary128.
-         is_binary128: u32; /* 1 bits */
-         __pad: u32; /* 3 bits */ // Unused so far.
-        */
-        user: u16; // Bits for user-installed modifiers.
-        pad: u32; // Padding character.
-    }
-} else {
-    __argz_create :: (__argv: **u8, __argz: **u8, __len: *u64) -> error_t #c_call #foreign libc;
-    argz_create :: (__argv: **u8, __argz: **u8, __len: *u64) -> error_t #c_call #foreign libc;
-    argz_create_sep :: (__string: *u8, __sep: s32, __argz: **u8, __len: *u64) -> error_t #c_call #foreign libc;
-    __argz_count :: (__argz: *u8, __len: u64) -> u64 #c_call #foreign libc;
-    argz_count :: (__argz: *u8, __len: u64) -> u64 #c_call #foreign libc;
-    __argz_extract :: (__argz: *u8, __len: u64, __argv: **u8) -> void #c_call #foreign libc;
-    argz_extract :: (__argz: *u8, __len: u64, __argv: **u8) -> void #c_call #foreign libc;
-    __argz_stringify :: (__argz: *u8, __len: u64, __sep: s32) -> void #c_call #foreign libc;
-    argz_stringify :: (__argz: *u8, __len: u64, __sep: s32) -> void #c_call #foreign libc;
-    argz_append :: (__argz: **u8, __argz_len: *u64, __buf: *u8, __buf_len: u64) -> error_t #c_call #foreign libc;
-    argz_add :: (__argz: **u8, __argz_len: *u64, __str: *u8) -> error_t #c_call #foreign libc;
-    argz_add_sep :: (__argz: **u8, __argz_len: *u64, __string: *u8, __delim: s32) -> error_t #c_call #foreign libc;
-    argz_delete :: (__argz: **u8, __argz_len: *u64, __entry: *u8) -> void #c_call #foreign libc;
-    argz_insert :: (__argz: **u8, __argz_len: *u64, __before: *u8, __entry: *u8) -> error_t #c_call #foreign libc;
-    argz_replace :: (__argz: **u8, __argz_len: *u64, __str: *u8, __with: *u8, __replace_count: *u32) -> error_t #c_call #foreign libc;
-    __argz_next :: (__argz: *u8, __argz_len: u64, __entry: *u8) -> *u8 #c_call #foreign libc;
-    argz_next :: (__argz: *u8, __argz_len: u64, __entry: *u8) -> *u8 #c_call #foreign libc;
-    // Returns a pointer to the entry in ENVZ for NAME, or 0 if there is none.
-    envz_entry :: (__envz: *u8, __envz_len: u64, __name: *u8) -> *u8 #c_call #foreign libc;
-    // Returns a pointer to the value portion of the entry in ENVZ for NAME, or 0 if there is none.
-    envz_get :: (__envz: *u8, __envz_len: u64, __name: *u8) -> *u8 #c_call #foreign libc;
-    // Adds an entry for NAME with value VALUE to ENVZ & `ENVZ_LEN`. If an entry with the same name
-    // already exists in ENVZ, it is removed. If VALUE is NULL, then the new entry will a special null
-    // one, for which [envz_get] will return NULL, although [envz_entry] will still return an entry;
-    // this is handy because when merging with another envz, the null entry can override an entry in the
-    // other one. Null entries can be removed with [envz_strip] ().
-    envz_add :: (__envz: **u8, __envz_len: *u64, __name: *u8, __value: *u8) -> error_t #c_call #foreign libc;
-    // Adds each entry in ENVZ2 to ENVZ & `ENVZ_LEN`, as if with [envz_add]. If OVERRIDE is true, then
-    // values in ENVZ2 will supersede those with the same name in ENV, otherwise not.
-    envz_merge :: (__envz: **u8, __envz_len: *u64, __envz2: *u8, __envz2_len: u64, __override: s32) -> error_t #c_call #foreign libc;
-    // Remove the entry for NAME from ENVZ & `ENVZ_LEN`, if any.
-    envz_remove :: (__envz: **u8, __envz_len: *u64, __name: *u8) -> void #c_call #foreign libc;
-    // Remove null entries.
-    envz_strip :: (__envz: **u8, __envz_len: *u64) -> void #c_call #foreign libc;
-
-    printf_info :: struct {
-        prec: s32 #align 4; // Precision.
-        width: s32; // Width.
-        spec: s32; // Format letter.
-        __bitfield: u16;
-        /*
-         is_long_double: u32; /* 1 bits */ // L flag.
-         is_short: u32; /* 1 bits */ // h flag.
-         is_long: u32; /* 1 bits */ // l flag.
-         alt: u32; /* 1 bits */ // # flag.
-         space: u32; /* 1 bits */ // Space flag.
-         left: u32; /* 1 bits */ // - flag.
-         showsign: u32; /* 1 bits */ // + flag.
-         group: u32; /* 1 bits */ // ' flag.
-         extra: u32; /* 1 bits */ // For special use.
-         is_char: u32; /* 1 bits */ // hh flag.
-         wide: u32; /* 1 bits */ // Nonzero for wide character streams.
-         i18n: u32; /* 1 bits */ // I flag.
-         // Floating-point argument is ABI-compatible with IEC 60559 binary128.
-         is_binary128: u32; /* 1 bits */
-         __pad: u32; /* 3 bits */ // Unused so far.
-        */
-        user: u16; // Bits for user-installed modifiers.
-        pad: s32; // Padding character.
-    }
-}
-
 // Type of a printf specifier-handler function. STREAM is the FILE on which to write output. INFO
 // gives information about the format specification. ARGS is a vector of pointers to the argument
 // data; the number of pointers will be the number returned by the associated arginfo function for
@@ -5519,27 +4931,6 @@ gnu_dev_makedev :: (__major: u32, __minor: u32) -> u64 #c_call #foreign libc;
 //
 // The function should return the number of characters written, or -1 for errors.
 printf_function :: #type (__stream: *FILE, __info: *printf_info, __args: **void) -> s32 #c_call;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // Type of a printf specifier-arginfo function. INFO gives information about the format
-    // specification. N, ARGTYPES, *SIZE has to contain the size of the parameter for user-defined
-    // types, and return value are as for [parse_printf_format] except that -1 should be returned if the
-    // handler cannot handle this case. This allows to partially overwrite the functionality of existing
-    // format specifiers.
-    printf_arginfo_size_function :: #type (__info: *printf_info, __n: u32, __argtypes: *s32, __size: *s32) -> s32 #c_call;
-    // Old version of '`printf_arginfo_function`' without a SIZE parameter.
-    printf_arginfo_function :: #type (__info: *printf_info, __n: u32, __argtypes: *s32) -> s32 #c_call;
-} else {
-    // Type of a printf specifier-arginfo function. INFO gives information about the format
-    // specification. N, ARGTYPES, *SIZE has to contain the size of the parameter for user-defined
-    // types, and return value are as for [parse_printf_format] except that -1 should be returned if the
-    // handler cannot handle this case. This allows to partially overwrite the functionality of existing
-    // format specifiers.
-    printf_arginfo_size_function :: #type (__info: *printf_info, __n: u64, __argtypes: *s32, __size: *s32) -> s32 #c_call;
-    // Old version of '`printf_arginfo_function`' without a SIZE parameter.
-    printf_arginfo_function :: #type (__info: *printf_info, __n: u64, __argtypes: *s32) -> s32 #c_call;
-}
-
 // Type of a function to get a value of a user-defined from the variable argument list.
 printf_va_arg_function :: #type (__mem: *void, __ap: *va_list) -> void #c_call;
 // Register FUNC to be called to format SPEC specifiers; ARGINFO must be specified to determine how
@@ -5548,42 +4939,9 @@ register_printf_specifier :: (__spec: s32, __func: printf_function, __arginfo: p
 // Obsolete interface similar to [register_printf_specifier]. It can only handle basic data types
 // because the ARGINFO callback does not return information on the size of the user-defined type.
 register_printf_function :: (__spec: s32, __func: printf_function, __arginfo: printf_arginfo_function) -> s32 #c_call #foreign libc;
-
-#if CPU == .ARM64 || ARCHITECTURE == .ARM {
-    // Register a new modifier character sequence. If the call succeeds it returns a positive value
-    // representing the bit set in the USER field in 'struct [printf_info]'.
-    register_printf_modifier :: (__str: *u32) -> s32 #c_call #foreign libc;
-} else {
-    // Register a new modifier character sequence. If the call succeeds it returns a positive value
-    // representing the bit set in the USER field in 'struct [printf_info]'.
-    register_printf_modifier :: (__str: *s32) -> s32 #c_call #foreign libc;
-}
-
 // Register variable argument handler for user type. The return value is to be used in ARGINFO
 // functions to signal the use of the type.
 register_printf_type :: (__fct: printf_va_arg_function) -> s32 #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // Parse FMT, and fill in N elements of ARGTYPES with the types needed for the conversions FMT
-    // specifies. Returns the number of arguments required by FMT.
-    //
-    // The ARGINFO function registered with a user-defined format is passed a `struct printf_info`
-    // describing the format spec being parsed. A width or precision of `INT_MIN` means a `*` was used
-    // to indicate that the width/precision will come from an arg. The function should fill in the array
-    // it is passed with the types of the arguments it wants, and return the number of arguments it
-    // wants.
-    parse_printf_format :: (__fmt: *u8, __n: u32, __argtypes: *s32) -> u32 #c_call #foreign libc;
-} else {
-    // Parse FMT, and fill in N elements of ARGTYPES with the types needed for the conversions FMT
-    // specifies. Returns the number of arguments required by FMT.
-    //
-    // The ARGINFO function registered with a user-defined format is passed a `struct printf_info`
-    // describing the format spec being parsed. A width or precision of `INT_MIN` means a `*` was used
-    // to indicate that the width/precision will come from an arg. The function should fill in the array
-    // it is passed with the types of the arguments it wants, and return the number of arguments it
-    // wants.
-    parse_printf_format :: (__fmt: *u8, __n: u64, __argtypes: *s32) -> u64 #c_call #foreign libc;
-}
 
 // Codes returned by `parse_printf_format` for basic types.
 //
@@ -5614,15 +4972,6 @@ PA :: enum u32 {
 // ('k' for kilo, 'm' for mega etc). If the format specifier is a uppercase character powers of 1000
 // are used. Otherwise powers of 1024.
 printf_size :: (__fp: *FILE, __info: *printf_info, __args: **void) -> s32 #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // This is the appropriate argument information function for `printf_size`.
-    printf_size_info :: (__info: *printf_info, __n: u32, __argtypes: *s32) -> s32 #c_call #foreign libc;
-} else {
-    // This is the appropriate argument information function for `printf_size`.
-    printf_size_info :: (__info: *printf_info, __n: u64, __argtypes: *s32) -> s32 #c_call #foreign libc;
-}
-
 // Look up MSGID in the current default message catalog for the current [LC_MESSAGES] locale. If not
 // found, returns MSGID itself (the default text).
 gettext :: (__msgid: *u8) -> *u8 #c_call #foreign libc;
@@ -5632,23 +4981,6 @@ __dgettext :: (__domainname: *u8, __msgid: *u8) -> *u8 #c_call #foreign libc;
 // Look up MSGID in the DOMAINNAME message catalog for the current CATEGORY locale.
 dcgettext :: (__domainname: *u8, __msgid: *u8, __category: s32) -> *u8 #c_call #foreign libc;
 __dcgettext :: (__domainname: *u8, __msgid: *u8, __category: s32) -> *u8 #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // Similar to `gettext` but select the plural form corresponding to the number N.
-    ngettext :: (__msgid1: *u8, __msgid2: *u8, __n: u32) -> *u8 #c_call #foreign libc;
-    // Similar to `dgettext` but select the plural form corresponding to the number N.
-    dngettext :: (__domainname: *u8, __msgid1: *u8, __msgid2: *u8, __n: u32) -> *u8 #c_call #foreign libc;
-    // Similar to `dcgettext` but select the plural form corresponding to the number N.
-    dcngettext :: (__domainname: *u8, __msgid1: *u8, __msgid2: *u8, __n: u32, __category: s32) -> *u8 #c_call #foreign libc;
-} else {
-    // Similar to `gettext` but select the plural form corresponding to the number N.
-    ngettext :: (__msgid1: *u8, __msgid2: *u8, __n: u64) -> *u8 #c_call #foreign libc;
-    // Similar to `dgettext` but select the plural form corresponding to the number N.
-    dngettext :: (__domainname: *u8, __msgid1: *u8, __msgid2: *u8, __n: u64) -> *u8 #c_call #foreign libc;
-    // Similar to `dcgettext` but select the plural form corresponding to the number N.
-    dcngettext :: (__domainname: *u8, __msgid1: *u8, __msgid2: *u8, __n: u64, __category: s32) -> *u8 #c_call #foreign libc;
-}
-
 // Set the current default message catalog to DOMAINNAME. If DOMAINNAME is null, return the current
 // default. If DOMAINNAME is "", reset to the default of "messages".
 textdomain :: (__domainname: *u8) -> *u8 #c_call #foreign libc;
@@ -5663,219 +4995,6 @@ char8_t :: u8;
 // Define the 16-bit and 32-bit character types.
 char16_t :: u16;
 char32_t :: u32;
-
-#if CPU == .X64 {
-    // Write [char8_t] representation of multibyte character pointed to by S to PC8.
-    mbrtoc8 :: (__pc8: *char8_t, __s: *u8, __n: u64, __p: *mbstate_t) -> u64 #c_call #foreign libc;
-    // Write multibyte representation of [char8_t] C8 to S.
-    c8rtomb :: (__s: *u8, __c8: char8_t, __ps: *mbstate_t) -> u64 #c_call #foreign libc;
-    // Write [char16_t] representation of multibyte character pointed to by S to PC16.
-    mbrtoc16 :: (__pc16: *char16_t, __s: *u8, __n: u64, __p: *mbstate_t) -> u64 #c_call #foreign libc;
-    // Write multibyte representation of [char16_t] C16 to S.
-    c16rtomb :: (__s: *u8, __c16: char16_t, __ps: *mbstate_t) -> u64 #c_call #foreign libc;
-    // Write [char32_t] representation of multibyte character pointed to by S to PC32.
-    mbrtoc32 :: (__pc32: *char32_t, __s: *u8, __n: u64, __p: *mbstate_t) -> u64 #c_call #foreign libc;
-    // Write multibyte representation of [char32_t] C32 to S.
-    c32rtomb :: (__s: *u8, __c32: char32_t, __ps: *mbstate_t) -> u64 #c_call #foreign libc;
-    wctype_t :: u64;
-
-    anon_enum_4 :: enum s32 {
-        __ISwupper :: cast(s32) (0);
-        __ISwlower :: cast(s32) (1);
-        __ISwalpha :: cast(s32) (2);
-        __ISwdigit :: cast(s32) (3);
-        __ISwxdigit :: cast(s32) (4);
-        __ISwspace :: cast(s32) (5);
-        __ISwprint :: cast(s32) (6);
-        __ISwgraph :: cast(s32) (7);
-        __ISwblank :: cast(s32) (8);
-        __ISwcntrl :: cast(s32) (9);
-        __ISwpunct :: cast(s32) (10);
-        __ISwalnum :: cast(s32) (11);
-
-        _ISwupper :: cast(s32) (16777216);
-        _ISwlower :: cast(s32) (33554432);
-        _ISwalpha :: cast(s32) (67108864);
-        _ISwdigit :: cast(s32) (134217728);
-        _ISwxdigit :: cast(s32) (268435456);
-        _ISwspace :: cast(s32) (536870912);
-        _ISwprint :: cast(s32) (1073741824);
-        _ISwgraph :: cast(s32) (-2147483648);
-        _ISwblank :: cast(s32) (65536);
-        _ISwcntrl :: cast(s32) (131072);
-        _ISwpunct :: cast(s32) (262144);
-        _ISwalnum :: cast(s32) (524288);
-    }
-} else #if ARCHITECTURE == .X86 {
-    // Write [char8_t] representation of multibyte character pointed to by S to PC8.
-    mbrtoc8 :: (__pc8: *char8_t, __s: *u8, __n: u32, __p: *mbstate_t) -> u32 #c_call #foreign libc;
-    // Write multibyte representation of [char8_t] C8 to S.
-    c8rtomb :: (__s: *u8, __c8: char8_t, __ps: *mbstate_t) -> u32 #c_call #foreign libc;
-    // Write [char16_t] representation of multibyte character pointed to by S to PC16.
-    mbrtoc16 :: (__pc16: *char16_t, __s: *u8, __n: u32, __p: *mbstate_t) -> u32 #c_call #foreign libc;
-    // Write multibyte representation of [char16_t] C16 to S.
-    c16rtomb :: (__s: *u8, __c16: char16_t, __ps: *mbstate_t) -> u32 #c_call #foreign libc;
-    // Write [char32_t] representation of multibyte character pointed to by S to PC32.
-    mbrtoc32 :: (__pc32: *char32_t, __s: *u8, __n: u32, __p: *mbstate_t) -> u32 #c_call #foreign libc;
-    // Write multibyte representation of [char32_t] C32 to S.
-    c32rtomb :: (__s: *u8, __c32: char32_t, __ps: *mbstate_t) -> u32 #c_call #foreign libc;
-    wctype_t :: u32;
-
-    anon_enum_4 :: enum s32 {
-        __ISwupper :: cast(s32) (0);
-        __ISwlower :: cast(s32) (1);
-        __ISwalpha :: cast(s32) (2);
-        __ISwdigit :: cast(s32) (3);
-        __ISwxdigit :: cast(s32) (4);
-        __ISwspace :: cast(s32) (5);
-        __ISwprint :: cast(s32) (6);
-        __ISwgraph :: cast(s32) (7);
-        __ISwblank :: cast(s32) (8);
-        __ISwcntrl :: cast(s32) (9);
-        __ISwpunct :: cast(s32) (10);
-        __ISwalnum :: cast(s32) (11);
-
-        _ISwupper :: cast(s32) (16777216);
-        _ISwlower :: cast(s32) (33554432);
-        _ISwalpha :: cast(s32) (67108864);
-        _ISwdigit :: cast(s32) (134217728);
-        _ISwxdigit :: cast(s32) (268435456);
-        _ISwspace :: cast(s32) (536870912);
-        _ISwprint :: cast(s32) (1073741824);
-        _ISwgraph :: cast(s32) (-2147483648);
-        _ISwblank :: cast(s32) (65536);
-        _ISwcntrl :: cast(s32) (131072);
-        _ISwpunct :: cast(s32) (262144);
-        _ISwalnum :: cast(s32) (524288);
-    }
-} else #if ARCHITECTURE == .ARM {
-    // Write [char8_t] representation of multibyte character pointed to by S to PC8.
-    mbrtoc8 :: (__pc8: *char8_t, __s: *u8, __n: u32, __p: *mbstate_t) -> u32 #c_call #foreign libc;
-    // Write multibyte representation of [char8_t] C8 to S.
-    c8rtomb :: (__s: *u8, __c8: char8_t, __ps: *mbstate_t) -> u32 #c_call #foreign libc;
-    // Write [char16_t] representation of multibyte character pointed to by S to PC16.
-    mbrtoc16 :: (__pc16: *char16_t, __s: *u8, __n: u32, __p: *mbstate_t) -> u32 #c_call #foreign libc;
-    // Write multibyte representation of [char16_t] C16 to S.
-    c16rtomb :: (__s: *u8, __c16: char16_t, __ps: *mbstate_t) -> u32 #c_call #foreign libc;
-    // Write [char32_t] representation of multibyte character pointed to by S to PC32.
-    mbrtoc32 :: (__pc32: *char32_t, __s: *u8, __n: u32, __p: *mbstate_t) -> u32 #c_call #foreign libc;
-    // Write multibyte representation of [char32_t] C32 to S.
-    c32rtomb :: (__s: *u8, __c32: char32_t, __ps: *mbstate_t) -> u32 #c_call #foreign libc;
-    wctype_t :: u32;
-
-    anon_enum_3 :: enum s32 {
-        __ISwupper :: cast(s32) (0);
-        __ISwlower :: cast(s32) (1);
-        __ISwalpha :: cast(s32) (2);
-        __ISwdigit :: cast(s32) (3);
-        __ISwxdigit :: cast(s32) (4);
-        __ISwspace :: cast(s32) (5);
-        __ISwprint :: cast(s32) (6);
-        __ISwgraph :: cast(s32) (7);
-        __ISwblank :: cast(s32) (8);
-        __ISwcntrl :: cast(s32) (9);
-        __ISwpunct :: cast(s32) (10);
-        __ISwalnum :: cast(s32) (11);
-
-        _ISwupper :: cast(s32) (16777216);
-        _ISwlower :: cast(s32) (33554432);
-        _ISwalpha :: cast(s32) (67108864);
-        _ISwdigit :: cast(s32) (134217728);
-        _ISwxdigit :: cast(s32) (268435456);
-        _ISwspace :: cast(s32) (536870912);
-        _ISwprint :: cast(s32) (1073741824);
-        _ISwgraph :: cast(s32) (-2147483648);
-        _ISwblank :: cast(s32) (65536);
-        _ISwcntrl :: cast(s32) (131072);
-        _ISwpunct :: cast(s32) (262144);
-        _ISwalnum :: cast(s32) (524288);
-    }
-} else #if ARCHITECTURE == .S390X {
-    // Write [char8_t] representation of multibyte character pointed to by S to PC8.
-    mbrtoc8 :: (__pc8: *char8_t, __s: *u8, __n: u64, __p: *mbstate_t) -> u64 #c_call #foreign libc;
-    // Write multibyte representation of [char8_t] C8 to S.
-    c8rtomb :: (__s: *u8, __c8: char8_t, __ps: *mbstate_t) -> u64 #c_call #foreign libc;
-    // Write [char16_t] representation of multibyte character pointed to by S to PC16.
-    mbrtoc16 :: (__pc16: *char16_t, __s: *u8, __n: u64, __p: *mbstate_t) -> u64 #c_call #foreign libc;
-    // Write multibyte representation of [char16_t] C16 to S.
-    c16rtomb :: (__s: *u8, __c16: char16_t, __ps: *mbstate_t) -> u64 #c_call #foreign libc;
-    // Write [char32_t] representation of multibyte character pointed to by S to PC32.
-    mbrtoc32 :: (__pc32: *char32_t, __s: *u8, __n: u64, __p: *mbstate_t) -> u64 #c_call #foreign libc;
-    // Write multibyte representation of [char32_t] C32 to S.
-    c32rtomb :: (__s: *u8, __c32: char32_t, __ps: *mbstate_t) -> u64 #c_call #foreign libc;
-    wctype_t :: u64;
-
-    anon_enum_3 :: enum u32 {
-        __ISwupper :: cast(u32) (0);
-        __ISwlower :: cast(u32) (1);
-        __ISwalpha :: cast(u32) (2);
-        __ISwdigit :: cast(u32) (3);
-        __ISwxdigit :: cast(u32) (4);
-        __ISwspace :: cast(u32) (5);
-        __ISwprint :: cast(u32) (6);
-        __ISwgraph :: cast(u32) (7);
-        __ISwblank :: cast(u32) (8);
-        __ISwcntrl :: cast(u32) (9);
-        __ISwpunct :: cast(u32) (10);
-        __ISwalnum :: cast(u32) (11);
-
-        _ISwupper :: cast(u32) (1);
-        _ISwlower :: cast(u32) (2);
-        _ISwalpha :: cast(u32) (4);
-        _ISwdigit :: cast(u32) (8);
-        _ISwxdigit :: cast(u32) (16);
-        _ISwspace :: cast(u32) (32);
-        _ISwprint :: cast(u32) (64);
-        _ISwgraph :: cast(u32) (128);
-        _ISwblank :: cast(u32) (256);
-        _ISwcntrl :: cast(u32) (512);
-        _ISwpunct :: cast(u32) (1024);
-        _ISwalnum :: cast(u32) (2048);
-    }
-} else {
-    // Write [char8_t] representation of multibyte character pointed to by S to PC8.
-    mbrtoc8 :: (__pc8: *char8_t, __s: *u8, __n: u64, __p: *mbstate_t) -> u64 #c_call #foreign libc;
-    // Write multibyte representation of [char8_t] C8 to S.
-    c8rtomb :: (__s: *u8, __c8: char8_t, __ps: *mbstate_t) -> u64 #c_call #foreign libc;
-    // Write [char16_t] representation of multibyte character pointed to by S to PC16.
-    mbrtoc16 :: (__pc16: *char16_t, __s: *u8, __n: u64, __p: *mbstate_t) -> u64 #c_call #foreign libc;
-    // Write multibyte representation of [char16_t] C16 to S.
-    c16rtomb :: (__s: *u8, __c16: char16_t, __ps: *mbstate_t) -> u64 #c_call #foreign libc;
-    // Write [char32_t] representation of multibyte character pointed to by S to PC32.
-    mbrtoc32 :: (__pc32: *char32_t, __s: *u8, __n: u64, __p: *mbstate_t) -> u64 #c_call #foreign libc;
-    // Write multibyte representation of [char32_t] C32 to S.
-    c32rtomb :: (__s: *u8, __c32: char32_t, __ps: *mbstate_t) -> u64 #c_call #foreign libc;
-    wctype_t :: u64;
-
-    anon_enum_3 :: enum s32 {
-        __ISwupper :: cast(s32) (0);
-        __ISwlower :: cast(s32) (1);
-        __ISwalpha :: cast(s32) (2);
-        __ISwdigit :: cast(s32) (3);
-        __ISwxdigit :: cast(s32) (4);
-        __ISwspace :: cast(s32) (5);
-        __ISwprint :: cast(s32) (6);
-        __ISwgraph :: cast(s32) (7);
-        __ISwblank :: cast(s32) (8);
-        __ISwcntrl :: cast(s32) (9);
-        __ISwpunct :: cast(s32) (10);
-        __ISwalnum :: cast(s32) (11);
-
-        _ISwupper :: cast(s32) (16777216);
-        _ISwlower :: cast(s32) (33554432);
-        _ISwalpha :: cast(s32) (67108864);
-        _ISwdigit :: cast(s32) (134217728);
-        _ISwxdigit :: cast(s32) (268435456);
-        _ISwspace :: cast(s32) (536870912);
-        _ISwprint :: cast(s32) (1073741824);
-        _ISwgraph :: cast(s32) (-2147483648);
-        _ISwblank :: cast(s32) (65536);
-        _ISwcntrl :: cast(s32) (131072);
-        _ISwpunct :: cast(s32) (262144);
-        _ISwalnum :: cast(s32) (524288);
-    }
-}
-
 iswalnum :: (__wc: wint_t) -> s32 #c_call #foreign libc;
 iswalpha :: (__wc: wint_t) -> s32 #c_call #foreign libc;
 iswcntrl :: (__wc: wint_t) -> s32 #c_call #foreign libc;
@@ -5950,22 +5069,11 @@ towctrans_l :: (__wc: wint_t, __desc: wctrans_t, __locale: locale_t) -> wint_t #
 re_dfa_t :: struct {} // Native incomplete type; pointers only.
 
 #scope_file
-#if CPU == .ARM64 {
-    #import "Basic";
-
-    #assert(size_of(lconv) == 96);
-    #assert(align_of(lconv) == 8);
-} else #if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(size_of(lconv) == 56);
-    #assert(align_of(lconv) == 4);
-} else {
-    #assert(size_of(lconv) == 96);
-    #assert(align_of(lconv) == 8);
-}
-
-#assert(offset_of(lconv, "decimal_point") == 0);
+#import "Basic";
 
 #if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
+    #assert(size_of(lconv) == 56);
+    #assert(align_of(lconv) == 4);
     #assert(offset_of(lconv, "thousands_sep") == 4);
     #assert(offset_of(lconv, "grouping") == 8);
     #assert(offset_of(lconv, "int_curr_symbol") == 12);
@@ -5991,7 +5099,94 @@ re_dfa_t :: struct {} // Native incomplete type; pointers only.
     #assert(offset_of(lconv, "int_n_sign_posn") == 53);
     #assert(size_of(glob_t) == 36);
     #assert(align_of(glob_t) == 4);
+    #assert(offset_of(glob_t, "gl_pathv") == 4);
+    #assert(offset_of(glob_t, "gl_offs") == 8);
+    #assert(offset_of(glob_t, "gl_flags") == 12);
+    #assert(offset_of(glob_t, "gl_closedir") == 16);
+    #assert(offset_of(glob_t, "gl_readdir") == 20);
+    #assert(offset_of(glob_t, "gl_opendir") == 24);
+    #assert(offset_of(glob_t, "gl_lstat") == 28);
+    #assert(offset_of(glob_t, "gl_stat") == 32);
+    #assert(size_of(glob64_t) == 36);
+    #assert(align_of(glob64_t) == 4);
+    #assert(offset_of(glob64_t, "gl_pathv") == 4);
+    #assert(offset_of(glob64_t, "gl_offs") == 8);
+    #assert(offset_of(glob64_t, "gl_flags") == 12);
+    #assert(offset_of(glob64_t, "gl_closedir") == 16);
+    #assert(offset_of(glob64_t, "gl_readdir") == 20);
+    #assert(offset_of(glob64_t, "gl_opendir") == 24);
+    #assert(offset_of(glob64_t, "gl_lstat") == 28);
+    #assert(offset_of(glob64_t, "gl_stat") == 32);
+    #assert(size_of(wordexp_t) == 12);
+    #assert(align_of(wordexp_t) == 4);
+    #assert(offset_of(wordexp_t, "we_wordv") == 4);
+    #assert(offset_of(wordexp_t, "we_offs") == 8);
+    #assert(size_of(re_pattern_buffer) == 32);
+    #assert(align_of(re_pattern_buffer) == 4);
+    #assert(offset_of(re_pattern_buffer, "allocated") == 4);
+    #assert(offset_of(re_pattern_buffer, "used") == 8);
+    #assert(offset_of(re_pattern_buffer, "syntax") == 12);
+    #assert(offset_of(re_pattern_buffer, "fastmap") == 16);
+    #assert(offset_of(re_pattern_buffer, "translate") == 20);
+    #assert(offset_of(re_pattern_buffer, "re_nsub") == 24);
+    #assert(offset_of(re_pattern_buffer, "__bitfield") == 28);
+    #assert(size_of(re_registers) == 12);
+    #assert(align_of(re_registers) == 4);
+    #assert(offset_of(re_registers, "start") == 4);
+    #assert(offset_of(re_registers, "end") == 8);
+    #assert(offset_of(FTS, "fts_child") == 4);
+    #assert(offset_of(FTS, "fts_array") == 8);
+    #assert(offset_of(FTS64, "fts_child") == 4);
+    #assert(offset_of(FTS64, "fts_array") == 8);
+    #assert(offset_of(_ftsent, "fts_parent") == 4);
+    #assert(offset_of(_ftsent, "fts_link") == 8);
+    #assert(offset_of(_ftsent, "fts_number") == 12);
+    #assert(offset_of(_ftsent, "fts_pointer") == 16);
+    #assert(offset_of(_ftsent, "fts_accpath") == 20);
+    #assert(offset_of(_ftsent, "fts_path") == 24);
+    #assert(offset_of(_ftsent, "fts_errno") == 28);
+    #assert(offset_of(_ftsent, "fts_symfd") == 32);
+    #assert(offset_of(_ftsent, "fts_pathlen") == 36);
+    #assert(offset_of(_ftsent, "fts_namelen") == 38);
+    #assert(offset_of(_ftsent, "fts_ino") == 40);
+    #assert(offset_of(_ftsent, "fts_dev") == 48);
+    #assert(offset_of(_ftsent, "fts_nlink") == 56);
+    #assert(offset_of(_ftsent, "fts_statp") == 68);
+    #assert(offset_of(_ftsent, "fts_name") == 72);
+    #assert(offset_of(_ftsent64, "fts_parent") == 4);
+    #assert(offset_of(_ftsent64, "fts_link") == 8);
+    #assert(offset_of(_ftsent64, "fts_number") == 12);
+    #assert(offset_of(_ftsent64, "fts_pointer") == 16);
+    #assert(offset_of(_ftsent64, "fts_accpath") == 20);
+    #assert(offset_of(_ftsent64, "fts_path") == 24);
+    #assert(offset_of(_ftsent64, "fts_errno") == 28);
+    #assert(offset_of(_ftsent64, "fts_symfd") == 32);
+    #assert(offset_of(_ftsent64, "fts_pathlen") == 36);
+    #assert(offset_of(_ftsent64, "fts_namelen") == 38);
+    #assert(offset_of(_ftsent64, "fts_ino") == 40);
+    #assert(offset_of(_ftsent64, "fts_dev") == 48);
+    #assert(offset_of(_ftsent64, "fts_nlink") == 56);
+    #assert(offset_of(_ftsent64, "fts_statp") == 68);
+    #assert(offset_of(_ftsent64, "fts_name") == 72);
+    #assert(size_of(option) == 16);
+    #assert(align_of(option) == 4);
+    #assert(offset_of(option, "has_arg") == 4);
+    #assert(offset_of(option, "flag") == 8);
+    #assert(offset_of(option, "val") == 12);
+    #assert(size_of(qelem) == 12);
+    #assert(align_of(qelem) == 4);
+    #assert(offset_of(qelem, "q_back") == 4);
+    #assert(offset_of(qelem, "q_data") == 8);
+    #assert(size_of(entry) == 8);
+    #assert(align_of(entry) == 4);
+    #assert(offset_of(entry, "data") == 4);
+    #assert(size_of(hsearch_data) == 12);
+    #assert(align_of(hsearch_data) == 4);
+    #assert(offset_of(hsearch_data, "size") == 4);
+    #assert(offset_of(hsearch_data, "filled") == 8);
 } else {
+    #assert(size_of(lconv) == 96);
+    #assert(align_of(lconv) == 8);
     #assert(offset_of(lconv, "thousands_sep") == 8);
     #assert(offset_of(lconv, "grouping") == 16);
     #assert(offset_of(lconv, "int_curr_symbol") == 24);
@@ -6017,22 +5212,6 @@ re_dfa_t :: struct {} // Native incomplete type; pointers only.
     #assert(offset_of(lconv, "int_n_sign_posn") == 93);
     #assert(size_of(glob_t) == 72);
     #assert(align_of(glob_t) == 8);
-}
-
-#assert(offset_of(glob_t, "gl_pathc") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(glob_t, "gl_pathv") == 4);
-    #assert(offset_of(glob_t, "gl_offs") == 8);
-    #assert(offset_of(glob_t, "gl_flags") == 12);
-    #assert(offset_of(glob_t, "gl_closedir") == 16);
-    #assert(offset_of(glob_t, "gl_readdir") == 20);
-    #assert(offset_of(glob_t, "gl_opendir") == 24);
-    #assert(offset_of(glob_t, "gl_lstat") == 28);
-    #assert(offset_of(glob_t, "gl_stat") == 32);
-    #assert(size_of(glob64_t) == 36);
-    #assert(align_of(glob64_t) == 4);
-} else {
     #assert(offset_of(glob_t, "gl_pathv") == 8);
     #assert(offset_of(glob_t, "gl_offs") == 16);
     #assert(offset_of(glob_t, "gl_flags") == 24);
@@ -6043,22 +5222,6 @@ re_dfa_t :: struct {} // Native incomplete type; pointers only.
     #assert(offset_of(glob_t, "gl_stat") == 64);
     #assert(size_of(glob64_t) == 72);
     #assert(align_of(glob64_t) == 8);
-}
-
-#assert(offset_of(glob64_t, "gl_pathc") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(glob64_t, "gl_pathv") == 4);
-    #assert(offset_of(glob64_t, "gl_offs") == 8);
-    #assert(offset_of(glob64_t, "gl_flags") == 12);
-    #assert(offset_of(glob64_t, "gl_closedir") == 16);
-    #assert(offset_of(glob64_t, "gl_readdir") == 20);
-    #assert(offset_of(glob64_t, "gl_opendir") == 24);
-    #assert(offset_of(glob64_t, "gl_lstat") == 28);
-    #assert(offset_of(glob64_t, "gl_stat") == 32);
-    #assert(size_of(wordexp_t) == 12);
-    #assert(align_of(wordexp_t) == 4);
-} else {
     #assert(offset_of(glob64_t, "gl_pathv") == 8);
     #assert(offset_of(glob64_t, "gl_offs") == 16);
     #assert(offset_of(glob64_t, "gl_flags") == 24);
@@ -6069,35 +5232,10 @@ re_dfa_t :: struct {} // Native incomplete type; pointers only.
     #assert(offset_of(glob64_t, "gl_stat") == 64);
     #assert(size_of(wordexp_t) == 24);
     #assert(align_of(wordexp_t) == 8);
-}
-
-#assert(offset_of(wordexp_t, "we_wordc") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(wordexp_t, "we_wordv") == 4);
-    #assert(offset_of(wordexp_t, "we_offs") == 8);
-    #assert(size_of(re_pattern_buffer) == 32);
-    #assert(align_of(re_pattern_buffer) == 4);
-} else {
     #assert(offset_of(wordexp_t, "we_wordv") == 8);
     #assert(offset_of(wordexp_t, "we_offs") == 16);
     #assert(size_of(re_pattern_buffer) == 64);
     #assert(align_of(re_pattern_buffer) == 8);
-}
-
-#assert(offset_of(re_pattern_buffer, "buffer") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(re_pattern_buffer, "allocated") == 4);
-    #assert(offset_of(re_pattern_buffer, "used") == 8);
-    #assert(offset_of(re_pattern_buffer, "syntax") == 12);
-    #assert(offset_of(re_pattern_buffer, "fastmap") == 16);
-    #assert(offset_of(re_pattern_buffer, "translate") == 20);
-    #assert(offset_of(re_pattern_buffer, "re_nsub") == 24);
-    #assert(offset_of(re_pattern_buffer, "__bitfield") == 28);
-    #assert(size_of(re_registers) == 12);
-    #assert(align_of(re_registers) == 4);
-} else {
     #assert(offset_of(re_pattern_buffer, "allocated") == 8);
     #assert(offset_of(re_pattern_buffer, "used") == 16);
     #assert(offset_of(re_pattern_buffer, "syntax") == 24);
@@ -6107,18 +5245,66 @@ re_dfa_t :: struct {} // Native incomplete type; pointers only.
     #assert(offset_of(re_pattern_buffer, "__bitfield") == 56);
     #assert(size_of(re_registers) == 24);
     #assert(align_of(re_registers) == 8);
-}
-
-#assert(offset_of(re_registers, "num_regs") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(re_registers, "start") == 4);
-    #assert(offset_of(re_registers, "end") == 8);
-} else {
     #assert(offset_of(re_registers, "start") == 8);
     #assert(offset_of(re_registers, "end") == 16);
+    #assert(offset_of(FTS, "fts_child") == 8);
+    #assert(offset_of(FTS, "fts_array") == 16);
+    #assert(offset_of(FTS64, "fts_child") == 8);
+    #assert(offset_of(FTS64, "fts_array") == 16);
+    #assert(offset_of(_ftsent, "fts_parent") == 8);
+    #assert(offset_of(_ftsent, "fts_link") == 16);
+    #assert(offset_of(_ftsent, "fts_number") == 24);
+    #assert(offset_of(_ftsent, "fts_pointer") == 32);
+    #assert(offset_of(_ftsent, "fts_accpath") == 40);
+    #assert(offset_of(_ftsent, "fts_path") == 48);
+    #assert(offset_of(_ftsent, "fts_errno") == 56);
+    #assert(offset_of(_ftsent, "fts_symfd") == 60);
+    #assert(offset_of(_ftsent, "fts_pathlen") == 64);
+    #assert(offset_of(_ftsent, "fts_namelen") == 66);
+    #assert(offset_of(_ftsent, "fts_ino") == 72);
+    #assert(offset_of(_ftsent, "fts_dev") == 80);
+    #assert(offset_of(_ftsent, "fts_nlink") == 88);
+    #assert(offset_of(_ftsent, "fts_statp") == 104);
+    #assert(offset_of(_ftsent, "fts_name") == 112);
+    #assert(offset_of(_ftsent64, "fts_parent") == 8);
+    #assert(offset_of(_ftsent64, "fts_link") == 16);
+    #assert(offset_of(_ftsent64, "fts_number") == 24);
+    #assert(offset_of(_ftsent64, "fts_pointer") == 32);
+    #assert(offset_of(_ftsent64, "fts_accpath") == 40);
+    #assert(offset_of(_ftsent64, "fts_path") == 48);
+    #assert(offset_of(_ftsent64, "fts_errno") == 56);
+    #assert(offset_of(_ftsent64, "fts_symfd") == 60);
+    #assert(offset_of(_ftsent64, "fts_pathlen") == 64);
+    #assert(offset_of(_ftsent64, "fts_namelen") == 66);
+    #assert(offset_of(_ftsent64, "fts_ino") == 72);
+    #assert(offset_of(_ftsent64, "fts_dev") == 80);
+    #assert(offset_of(_ftsent64, "fts_nlink") == 88);
+    #assert(offset_of(_ftsent64, "fts_statp") == 104);
+    #assert(offset_of(_ftsent64, "fts_name") == 112);
+    #assert(size_of(option) == 32);
+    #assert(align_of(option) == 8);
+    #assert(offset_of(option, "has_arg") == 8);
+    #assert(offset_of(option, "flag") == 16);
+    #assert(offset_of(option, "val") == 24);
+    #assert(size_of(qelem) == 24);
+    #assert(align_of(qelem) == 8);
+    #assert(offset_of(qelem, "q_back") == 8);
+    #assert(offset_of(qelem, "q_data") == 16);
+    #assert(size_of(entry) == 16);
+    #assert(align_of(entry) == 8);
+    #assert(offset_of(entry, "data") == 8);
+    #assert(size_of(hsearch_data) == 16);
+    #assert(align_of(hsearch_data) == 8);
+    #assert(offset_of(hsearch_data, "size") == 8);
+    #assert(offset_of(hsearch_data, "filled") == 12);
 }
 
+#assert(offset_of(lconv, "decimal_point") == 0);
+#assert(offset_of(glob_t, "gl_pathc") == 0);
+#assert(offset_of(glob64_t, "gl_pathc") == 0);
+#assert(offset_of(wordexp_t, "we_wordc") == 0);
+#assert(offset_of(re_pattern_buffer, "buffer") == 0);
+#assert(offset_of(re_registers, "num_regs") == 0);
 #assert(size_of(regmatch_t) == 8);
 #assert(align_of(regmatch_t) == 4);
 #assert(offset_of(regmatch_t, "rm_so") == 0);
@@ -6126,20 +5312,6 @@ re_dfa_t :: struct {} // Native incomplete type; pointers only.
 
 #if ARCHITECTURE == .X86 {
     #assert(size_of(FTS) == 44);
-    #assert(align_of(FTS) == 4);
-} else #if ARCHITECTURE == .ARM {
-    #assert(size_of(FTS) == 48);
-    #assert(align_of(FTS) == 8);
-} else {
-    #assert(size_of(FTS) == 72);
-    #assert(align_of(FTS) == 8);
-}
-
-#assert(offset_of(FTS, "fts_cur") == 0);
-
-#if ARCHITECTURE == .X86 {
-    #assert(offset_of(FTS, "fts_child") == 4);
-    #assert(offset_of(FTS, "fts_array") == 8);
     #assert(offset_of(FTS, "fts_dev") == 12);
     #assert(offset_of(FTS, "fts_path") == 20);
     #assert(offset_of(FTS, "fts_rfd") == 24);
@@ -6148,38 +5320,6 @@ re_dfa_t :: struct {} // Native incomplete type; pointers only.
     #assert(offset_of(FTS, "fts_compar") == 36);
     #assert(offset_of(FTS, "fts_options") == 40);
     #assert(size_of(FTS64) == 44);
-    #assert(align_of(FTS64) == 4);
-} else #if ARCHITECTURE == .ARM {
-    #assert(offset_of(FTS, "fts_child") == 4);
-    #assert(offset_of(FTS, "fts_array") == 8);
-    #assert(offset_of(FTS, "fts_dev") == 16);
-    #assert(offset_of(FTS, "fts_path") == 24);
-    #assert(offset_of(FTS, "fts_rfd") == 28);
-    #assert(offset_of(FTS, "fts_pathlen") == 32);
-    #assert(offset_of(FTS, "fts_nitems") == 36);
-    #assert(offset_of(FTS, "fts_compar") == 40);
-    #assert(offset_of(FTS, "fts_options") == 44);
-    #assert(size_of(FTS64) == 48);
-    #assert(align_of(FTS64) == 8);
-} else {
-    #assert(offset_of(FTS, "fts_child") == 8);
-    #assert(offset_of(FTS, "fts_array") == 16);
-    #assert(offset_of(FTS, "fts_dev") == 24);
-    #assert(offset_of(FTS, "fts_path") == 32);
-    #assert(offset_of(FTS, "fts_rfd") == 40);
-    #assert(offset_of(FTS, "fts_pathlen") == 44);
-    #assert(offset_of(FTS, "fts_nitems") == 48);
-    #assert(offset_of(FTS, "fts_compar") == 56);
-    #assert(offset_of(FTS, "fts_options") == 64);
-    #assert(size_of(FTS64) == 72);
-    #assert(align_of(FTS64) == 8);
-}
-
-#assert(offset_of(FTS64, "fts_cur") == 0);
-
-#if ARCHITECTURE == .X86 {
-    #assert(offset_of(FTS64, "fts_child") == 4);
-    #assert(offset_of(FTS64, "fts_array") == 8);
     #assert(offset_of(FTS64, "fts_dev") == 12);
     #assert(offset_of(FTS64, "fts_path") == 20);
     #assert(offset_of(FTS64, "fts_rfd") == 24);
@@ -6188,10 +5328,17 @@ re_dfa_t :: struct {} // Native incomplete type; pointers only.
     #assert(offset_of(FTS64, "fts_compar") == 36);
     #assert(offset_of(FTS64, "fts_options") == 40);
     #assert(size_of(_ftsent) == 76);
-    #assert(align_of(_ftsent) == 4);
+    #assert(size_of(_ftsent64) == 76);
 } else #if ARCHITECTURE == .ARM {
-    #assert(offset_of(FTS64, "fts_child") == 4);
-    #assert(offset_of(FTS64, "fts_array") == 8);
+    #assert(size_of(FTS) == 48);
+    #assert(offset_of(FTS, "fts_dev") == 16);
+    #assert(offset_of(FTS, "fts_path") == 24);
+    #assert(offset_of(FTS, "fts_rfd") == 28);
+    #assert(offset_of(FTS, "fts_pathlen") == 32);
+    #assert(offset_of(FTS, "fts_nitems") == 36);
+    #assert(offset_of(FTS, "fts_compar") == 40);
+    #assert(offset_of(FTS, "fts_options") == 44);
+    #assert(size_of(FTS64) == 48);
     #assert(offset_of(FTS64, "fts_dev") == 16);
     #assert(offset_of(FTS64, "fts_path") == 24);
     #assert(offset_of(FTS64, "fts_rfd") == 28);
@@ -6200,10 +5347,17 @@ re_dfa_t :: struct {} // Native incomplete type; pointers only.
     #assert(offset_of(FTS64, "fts_compar") == 40);
     #assert(offset_of(FTS64, "fts_options") == 44);
     #assert(size_of(_ftsent) == 80);
-    #assert(align_of(_ftsent) == 8);
+    #assert(size_of(_ftsent64) == 80);
 } else {
-    #assert(offset_of(FTS64, "fts_child") == 8);
-    #assert(offset_of(FTS64, "fts_array") == 16);
+    #assert(size_of(FTS) == 72);
+    #assert(offset_of(FTS, "fts_dev") == 24);
+    #assert(offset_of(FTS, "fts_path") == 32);
+    #assert(offset_of(FTS, "fts_rfd") == 40);
+    #assert(offset_of(FTS, "fts_pathlen") == 44);
+    #assert(offset_of(FTS, "fts_nitems") == 48);
+    #assert(offset_of(FTS, "fts_compar") == 56);
+    #assert(offset_of(FTS, "fts_options") == 64);
+    #assert(size_of(FTS64) == 72);
     #assert(offset_of(FTS64, "fts_dev") == 24);
     #assert(offset_of(FTS64, "fts_path") == 32);
     #assert(offset_of(FTS64, "fts_rfd") == 40);
@@ -6212,193 +5366,89 @@ re_dfa_t :: struct {} // Native incomplete type; pointers only.
     #assert(offset_of(FTS64, "fts_compar") == 56);
     #assert(offset_of(FTS64, "fts_options") == 64);
     #assert(size_of(_ftsent) == 120);
-    #assert(align_of(_ftsent) == 8);
+    #assert(size_of(_ftsent64) == 120);
 }
 
+#if ARCHITECTURE == .X86 {
+    #assert(align_of(FTS) == 4);
+    #assert(align_of(FTS64) == 4);
+    #assert(align_of(_ftsent) == 4);
+    #assert(align_of(_ftsent64) == 4);
+} else {
+    #assert(align_of(FTS) == 8);
+    #assert(align_of(FTS64) == 8);
+    #assert(align_of(_ftsent) == 8);
+    #assert(align_of(_ftsent64) == 8);
+}
+
+#assert(offset_of(FTS, "fts_cur") == 0);
+#assert(offset_of(FTS64, "fts_cur") == 0);
 #assert(offset_of(_ftsent, "fts_cycle") == 0);
 
 #if CPU == .ARM64 {
-    #assert(offset_of(_ftsent, "fts_parent") == 8);
-    #assert(offset_of(_ftsent, "fts_link") == 16);
-    #assert(offset_of(_ftsent, "fts_number") == 24);
-    #assert(offset_of(_ftsent, "fts_pointer") == 32);
-    #assert(offset_of(_ftsent, "fts_accpath") == 40);
-    #assert(offset_of(_ftsent, "fts_path") == 48);
-    #assert(offset_of(_ftsent, "fts_errno") == 56);
-    #assert(offset_of(_ftsent, "fts_symfd") == 60);
-    #assert(offset_of(_ftsent, "fts_pathlen") == 64);
-    #assert(offset_of(_ftsent, "fts_namelen") == 66);
-    #assert(offset_of(_ftsent, "fts_ino") == 72);
-    #assert(offset_of(_ftsent, "fts_dev") == 80);
-    #assert(offset_of(_ftsent, "fts_nlink") == 88);
     #assert(offset_of(_ftsent, "fts_level") == 92);
     #assert(offset_of(_ftsent, "fts_info") == 94);
     #assert(offset_of(_ftsent, "fts_flags") == 96);
     #assert(offset_of(_ftsent, "fts_instr") == 98);
-    #assert(offset_of(_ftsent, "fts_statp") == 104);
-    #assert(offset_of(_ftsent, "fts_name") == 112);
-    #assert(size_of(_ftsent64) == 120);
-    #assert(align_of(_ftsent64) == 8);
-} else #if ARCHITECTURE == .X86 {
-    #assert(offset_of(_ftsent, "fts_parent") == 4);
-    #assert(offset_of(_ftsent, "fts_link") == 8);
-    #assert(offset_of(_ftsent, "fts_number") == 12);
-    #assert(offset_of(_ftsent, "fts_pointer") == 16);
-    #assert(offset_of(_ftsent, "fts_accpath") == 20);
-    #assert(offset_of(_ftsent, "fts_path") == 24);
-    #assert(offset_of(_ftsent, "fts_errno") == 28);
-    #assert(offset_of(_ftsent, "fts_symfd") == 32);
-    #assert(offset_of(_ftsent, "fts_pathlen") == 36);
-    #assert(offset_of(_ftsent, "fts_namelen") == 38);
-    #assert(offset_of(_ftsent, "fts_ino") == 40);
-    #assert(offset_of(_ftsent, "fts_dev") == 48);
-    #assert(offset_of(_ftsent, "fts_nlink") == 56);
+    #assert(offset_of(_ftsent64, "fts_level") == 92);
+    #assert(offset_of(_ftsent64, "fts_info") == 94);
+    #assert(offset_of(_ftsent64, "fts_flags") == 96);
+    #assert(offset_of(_ftsent64, "fts_instr") == 98);
+} else #if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
     #assert(offset_of(_ftsent, "fts_level") == 60);
     #assert(offset_of(_ftsent, "fts_info") == 62);
     #assert(offset_of(_ftsent, "fts_flags") == 64);
     #assert(offset_of(_ftsent, "fts_instr") == 66);
-    #assert(offset_of(_ftsent, "fts_statp") == 68);
-    #assert(offset_of(_ftsent, "fts_name") == 72);
-    #assert(size_of(_ftsent64) == 76);
-    #assert(align_of(_ftsent64) == 4);
-} else #if ARCHITECTURE == .ARM {
-    #assert(offset_of(_ftsent, "fts_parent") == 4);
-    #assert(offset_of(_ftsent, "fts_link") == 8);
-    #assert(offset_of(_ftsent, "fts_number") == 12);
-    #assert(offset_of(_ftsent, "fts_pointer") == 16);
-    #assert(offset_of(_ftsent, "fts_accpath") == 20);
-    #assert(offset_of(_ftsent, "fts_path") == 24);
-    #assert(offset_of(_ftsent, "fts_errno") == 28);
-    #assert(offset_of(_ftsent, "fts_symfd") == 32);
-    #assert(offset_of(_ftsent, "fts_pathlen") == 36);
-    #assert(offset_of(_ftsent, "fts_namelen") == 38);
-    #assert(offset_of(_ftsent, "fts_ino") == 40);
-    #assert(offset_of(_ftsent, "fts_dev") == 48);
-    #assert(offset_of(_ftsent, "fts_nlink") == 56);
-    #assert(offset_of(_ftsent, "fts_level") == 60);
-    #assert(offset_of(_ftsent, "fts_info") == 62);
-    #assert(offset_of(_ftsent, "fts_flags") == 64);
-    #assert(offset_of(_ftsent, "fts_instr") == 66);
-    #assert(offset_of(_ftsent, "fts_statp") == 68);
-    #assert(offset_of(_ftsent, "fts_name") == 72);
-    #assert(size_of(_ftsent64) == 80);
-    #assert(align_of(_ftsent64) == 8);
+    #assert(offset_of(_ftsent64, "fts_level") == 60);
+    #assert(offset_of(_ftsent64, "fts_info") == 62);
+    #assert(offset_of(_ftsent64, "fts_flags") == 64);
+    #assert(offset_of(_ftsent64, "fts_instr") == 66);
 } else {
-    #assert(offset_of(_ftsent, "fts_parent") == 8);
-    #assert(offset_of(_ftsent, "fts_link") == 16);
-    #assert(offset_of(_ftsent, "fts_number") == 24);
-    #assert(offset_of(_ftsent, "fts_pointer") == 32);
-    #assert(offset_of(_ftsent, "fts_accpath") == 40);
-    #assert(offset_of(_ftsent, "fts_path") == 48);
-    #assert(offset_of(_ftsent, "fts_errno") == 56);
-    #assert(offset_of(_ftsent, "fts_symfd") == 60);
-    #assert(offset_of(_ftsent, "fts_pathlen") == 64);
-    #assert(offset_of(_ftsent, "fts_namelen") == 66);
-    #assert(offset_of(_ftsent, "fts_ino") == 72);
-    #assert(offset_of(_ftsent, "fts_dev") == 80);
-    #assert(offset_of(_ftsent, "fts_nlink") == 88);
     #assert(offset_of(_ftsent, "fts_level") == 96);
     #assert(offset_of(_ftsent, "fts_info") == 98);
     #assert(offset_of(_ftsent, "fts_flags") == 100);
     #assert(offset_of(_ftsent, "fts_instr") == 102);
-    #assert(offset_of(_ftsent, "fts_statp") == 104);
-    #assert(offset_of(_ftsent, "fts_name") == 112);
-    #assert(size_of(_ftsent64) == 120);
-    #assert(align_of(_ftsent64) == 8);
+    #assert(offset_of(_ftsent64, "fts_level") == 96);
+    #assert(offset_of(_ftsent64, "fts_info") == 98);
+    #assert(offset_of(_ftsent64, "fts_flags") == 100);
+    #assert(offset_of(_ftsent64, "fts_instr") == 102);
 }
 
 #assert(offset_of(_ftsent64, "fts_cycle") == 0);
 
 #if CPU == .X64 {
-    #assert(offset_of(_ftsent64, "fts_parent") == 8);
-    #assert(offset_of(_ftsent64, "fts_link") == 16);
-    #assert(offset_of(_ftsent64, "fts_number") == 24);
-    #assert(offset_of(_ftsent64, "fts_pointer") == 32);
-    #assert(offset_of(_ftsent64, "fts_accpath") == 40);
-    #assert(offset_of(_ftsent64, "fts_path") == 48);
-    #assert(offset_of(_ftsent64, "fts_errno") == 56);
-    #assert(offset_of(_ftsent64, "fts_symfd") == 60);
-    #assert(offset_of(_ftsent64, "fts_pathlen") == 64);
-    #assert(offset_of(_ftsent64, "fts_namelen") == 66);
-    #assert(offset_of(_ftsent64, "fts_ino") == 72);
-    #assert(offset_of(_ftsent64, "fts_dev") == 80);
-    #assert(offset_of(_ftsent64, "fts_nlink") == 88);
-    #assert(offset_of(_ftsent64, "fts_level") == 96);
-    #assert(offset_of(_ftsent64, "fts_info") == 98);
-    #assert(offset_of(_ftsent64, "fts_flags") == 100);
-    #assert(offset_of(_ftsent64, "fts_instr") == 102);
-    #assert(offset_of(_ftsent64, "fts_statp") == 104);
-    #assert(offset_of(_ftsent64, "fts_name") == 112);
     #assert(size_of(fenv_t) == 32);
-    #assert(align_of(fenv_t) == 4);
-    #assert(offset_of(fenv_t, "__control_word") == 0);
-    #assert(offset_of(fenv_t, "__glibc_reserved1") == 2);
-    #assert(offset_of(fenv_t, "__status_word") == 4);
-    #assert(offset_of(fenv_t, "__glibc_reserved2") == 6);
-    #assert(offset_of(fenv_t, "__tags") == 8);
-    #assert(offset_of(fenv_t, "__glibc_reserved3") == 10);
-    #assert(offset_of(fenv_t, "__eip") == 12);
-    #assert(offset_of(fenv_t, "__cs_selector") == 16);
-    #assert(offset_of(fenv_t, "__bitfield") == 18);
-    #assert(offset_of(fenv_t, "__data_offset") == 20);
-    #assert(offset_of(fenv_t, "__data_selector") == 24);
-    #assert(offset_of(fenv_t, "__glibc_reserved5") == 26);
-    #assert(offset_of(fenv_t, "__mxcsr") == 28);
-    #assert(size_of(femode_t) == 8);
-    #assert(align_of(femode_t) == 4);
-    #assert(offset_of(femode_t, "__control_word") == 0);
-    #assert(offset_of(femode_t, "__glibc_reserved") == 2);
-    #assert(offset_of(femode_t, "__mxcsr") == 4);
-    #assert(size_of(option) == 32);
-    #assert(align_of(option) == 8);
 } else #if CPU == .ARM64 {
-    #assert(offset_of(_ftsent64, "fts_parent") == 8);
-    #assert(offset_of(_ftsent64, "fts_link") == 16);
-    #assert(offset_of(_ftsent64, "fts_number") == 24);
-    #assert(offset_of(_ftsent64, "fts_pointer") == 32);
-    #assert(offset_of(_ftsent64, "fts_accpath") == 40);
-    #assert(offset_of(_ftsent64, "fts_path") == 48);
-    #assert(offset_of(_ftsent64, "fts_errno") == 56);
-    #assert(offset_of(_ftsent64, "fts_symfd") == 60);
-    #assert(offset_of(_ftsent64, "fts_pathlen") == 64);
-    #assert(offset_of(_ftsent64, "fts_namelen") == 66);
-    #assert(offset_of(_ftsent64, "fts_ino") == 72);
-    #assert(offset_of(_ftsent64, "fts_dev") == 80);
-    #assert(offset_of(_ftsent64, "fts_nlink") == 88);
-    #assert(offset_of(_ftsent64, "fts_level") == 92);
-    #assert(offset_of(_ftsent64, "fts_info") == 94);
-    #assert(offset_of(_ftsent64, "fts_flags") == 96);
-    #assert(offset_of(_ftsent64, "fts_instr") == 98);
-    #assert(offset_of(_ftsent64, "fts_statp") == 104);
-    #assert(offset_of(_ftsent64, "fts_name") == 112);
     #assert(size_of(fenv_t) == 8);
+} else #if ARCHITECTURE == .X86 {
+    #assert(size_of(fenv_t) == 28);
+} else #if ARCHITECTURE == .ARM {
+    #assert(size_of(fenv_t) == 4);
+} else #if ARCHITECTURE == .POWERPC64 {} else {
+    #assert(size_of(fenv_t) == 16);
+}
+
+#if ARCHITECTURE == .POWERPC64 {} else #if ARCHITECTURE == .S390X {
+    #assert(align_of(fenv_t) == 8);
+} else {
     #assert(align_of(fenv_t) == 4);
+}
+
+#if CPU == .ARM64 {
     #assert(offset_of(fenv_t, "__fpcr") == 0);
     #assert(offset_of(fenv_t, "__fpsr") == 4);
-    #assert(size_of(option) == 32);
-    #assert(align_of(option) == 8);
-} else #if ARCHITECTURE == .X86 {
-    #assert(offset_of(_ftsent64, "fts_parent") == 4);
-    #assert(offset_of(_ftsent64, "fts_link") == 8);
-    #assert(offset_of(_ftsent64, "fts_number") == 12);
-    #assert(offset_of(_ftsent64, "fts_pointer") == 16);
-    #assert(offset_of(_ftsent64, "fts_accpath") == 20);
-    #assert(offset_of(_ftsent64, "fts_path") == 24);
-    #assert(offset_of(_ftsent64, "fts_errno") == 28);
-    #assert(offset_of(_ftsent64, "fts_symfd") == 32);
-    #assert(offset_of(_ftsent64, "fts_pathlen") == 36);
-    #assert(offset_of(_ftsent64, "fts_namelen") == 38);
-    #assert(offset_of(_ftsent64, "fts_ino") == 40);
-    #assert(offset_of(_ftsent64, "fts_dev") == 48);
-    #assert(offset_of(_ftsent64, "fts_nlink") == 56);
-    #assert(offset_of(_ftsent64, "fts_level") == 60);
-    #assert(offset_of(_ftsent64, "fts_info") == 62);
-    #assert(offset_of(_ftsent64, "fts_flags") == 64);
-    #assert(offset_of(_ftsent64, "fts_instr") == 66);
-    #assert(offset_of(_ftsent64, "fts_statp") == 68);
-    #assert(offset_of(_ftsent64, "fts_name") == 72);
-    #assert(size_of(fenv_t) == 28);
-    #assert(align_of(fenv_t) == 4);
+}
+
+#if ARCHITECTURE == .ARM {
+    #assert(offset_of(fenv_t, "__cw") == 0);
+}
+
+#if ARCHITECTURE == .S390X {
+    #assert(offset_of(fenv_t, "__fpc") == 0);
+    #assert(offset_of(fenv_t, "__unused") == 8);
+}
+
+#if CPU == .X64 || ARCHITECTURE == .X86 {
     #assert(offset_of(fenv_t, "__control_word") == 0);
     #assert(offset_of(fenv_t, "__glibc_reserved1") == 2);
     #assert(offset_of(fenv_t, "__status_word") == 4);
@@ -6416,135 +5466,16 @@ re_dfa_t :: struct {} // Native incomplete type; pointers only.
     #assert(offset_of(femode_t, "__control_word") == 0);
     #assert(offset_of(femode_t, "__glibc_reserved") == 2);
     #assert(offset_of(femode_t, "__mxcsr") == 4);
-    #assert(size_of(option) == 16);
-    #assert(align_of(option) == 4);
-} else #if ARCHITECTURE == .ARM {
-    #assert(offset_of(_ftsent64, "fts_parent") == 4);
-    #assert(offset_of(_ftsent64, "fts_link") == 8);
-    #assert(offset_of(_ftsent64, "fts_number") == 12);
-    #assert(offset_of(_ftsent64, "fts_pointer") == 16);
-    #assert(offset_of(_ftsent64, "fts_accpath") == 20);
-    #assert(offset_of(_ftsent64, "fts_path") == 24);
-    #assert(offset_of(_ftsent64, "fts_errno") == 28);
-    #assert(offset_of(_ftsent64, "fts_symfd") == 32);
-    #assert(offset_of(_ftsent64, "fts_pathlen") == 36);
-    #assert(offset_of(_ftsent64, "fts_namelen") == 38);
-    #assert(offset_of(_ftsent64, "fts_ino") == 40);
-    #assert(offset_of(_ftsent64, "fts_dev") == 48);
-    #assert(offset_of(_ftsent64, "fts_nlink") == 56);
-    #assert(offset_of(_ftsent64, "fts_level") == 60);
-    #assert(offset_of(_ftsent64, "fts_info") == 62);
-    #assert(offset_of(_ftsent64, "fts_flags") == 64);
-    #assert(offset_of(_ftsent64, "fts_instr") == 66);
-    #assert(offset_of(_ftsent64, "fts_statp") == 68);
-    #assert(offset_of(_ftsent64, "fts_name") == 72);
-    #assert(size_of(fenv_t) == 4);
-    #assert(align_of(fenv_t) == 4);
-    #assert(offset_of(fenv_t, "__cw") == 0);
-    #assert(size_of(option) == 16);
-    #assert(align_of(option) == 4);
-} else #if ARCHITECTURE == .POWERPC64 {
-    #assert(offset_of(_ftsent64, "fts_parent") == 8);
-    #assert(offset_of(_ftsent64, "fts_link") == 16);
-    #assert(offset_of(_ftsent64, "fts_number") == 24);
-    #assert(offset_of(_ftsent64, "fts_pointer") == 32);
-    #assert(offset_of(_ftsent64, "fts_accpath") == 40);
-    #assert(offset_of(_ftsent64, "fts_path") == 48);
-    #assert(offset_of(_ftsent64, "fts_errno") == 56);
-    #assert(offset_of(_ftsent64, "fts_symfd") == 60);
-    #assert(offset_of(_ftsent64, "fts_pathlen") == 64);
-    #assert(offset_of(_ftsent64, "fts_namelen") == 66);
-    #assert(offset_of(_ftsent64, "fts_ino") == 72);
-    #assert(offset_of(_ftsent64, "fts_dev") == 80);
-    #assert(offset_of(_ftsent64, "fts_nlink") == 88);
-    #assert(offset_of(_ftsent64, "fts_level") == 96);
-    #assert(offset_of(_ftsent64, "fts_info") == 98);
-    #assert(offset_of(_ftsent64, "fts_flags") == 100);
-    #assert(offset_of(_ftsent64, "fts_instr") == 102);
-    #assert(offset_of(_ftsent64, "fts_statp") == 104);
-    #assert(offset_of(_ftsent64, "fts_name") == 112);
-    #assert(size_of(option) == 32);
-    #assert(align_of(option) == 8);
-} else {
-    #assert(offset_of(_ftsent64, "fts_parent") == 8);
-    #assert(offset_of(_ftsent64, "fts_link") == 16);
-    #assert(offset_of(_ftsent64, "fts_number") == 24);
-    #assert(offset_of(_ftsent64, "fts_pointer") == 32);
-    #assert(offset_of(_ftsent64, "fts_accpath") == 40);
-    #assert(offset_of(_ftsent64, "fts_path") == 48);
-    #assert(offset_of(_ftsent64, "fts_errno") == 56);
-    #assert(offset_of(_ftsent64, "fts_symfd") == 60);
-    #assert(offset_of(_ftsent64, "fts_pathlen") == 64);
-    #assert(offset_of(_ftsent64, "fts_namelen") == 66);
-    #assert(offset_of(_ftsent64, "fts_ino") == 72);
-    #assert(offset_of(_ftsent64, "fts_dev") == 80);
-    #assert(offset_of(_ftsent64, "fts_nlink") == 88);
-    #assert(offset_of(_ftsent64, "fts_level") == 96);
-    #assert(offset_of(_ftsent64, "fts_info") == 98);
-    #assert(offset_of(_ftsent64, "fts_flags") == 100);
-    #assert(offset_of(_ftsent64, "fts_instr") == 102);
-    #assert(offset_of(_ftsent64, "fts_statp") == 104);
-    #assert(offset_of(_ftsent64, "fts_name") == 112);
-    #assert(size_of(fenv_t) == 16);
-    #assert(align_of(fenv_t) == 8);
-    #assert(offset_of(fenv_t, "__fpc") == 0);
-    #assert(offset_of(fenv_t, "__unused") == 8);
-    #assert(size_of(option) == 32);
-    #assert(align_of(option) == 8);
+}
+
+#if CPU == .X64 {
+    #assert(offset_of(fenv_t, "__mxcsr") == 28);
 }
 
 #assert(offset_of(option, "name") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(option, "has_arg") == 4);
-    #assert(offset_of(option, "flag") == 8);
-    #assert(offset_of(option, "val") == 12);
-    #assert(size_of(qelem) == 12);
-    #assert(align_of(qelem) == 4);
-} else {
-    #assert(offset_of(option, "has_arg") == 8);
-    #assert(offset_of(option, "flag") == 16);
-    #assert(offset_of(option, "val") == 24);
-    #assert(size_of(qelem) == 24);
-    #assert(align_of(qelem) == 8);
-}
-
 #assert(offset_of(qelem, "q_forw") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(qelem, "q_back") == 4);
-    #assert(offset_of(qelem, "q_data") == 8);
-    #assert(size_of(entry) == 8);
-    #assert(align_of(entry) == 4);
-} else {
-    #assert(offset_of(qelem, "q_back") == 8);
-    #assert(offset_of(qelem, "q_data") == 16);
-    #assert(size_of(entry) == 16);
-    #assert(align_of(entry) == 8);
-}
-
 #assert(offset_of(entry, "key") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(entry, "data") == 4);
-    #assert(size_of(hsearch_data) == 12);
-    #assert(align_of(hsearch_data) == 4);
-} else {
-    #assert(offset_of(entry, "data") == 8);
-    #assert(size_of(hsearch_data) == 16);
-    #assert(align_of(hsearch_data) == 8);
-}
-
 #assert(offset_of(hsearch_data, "table") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(hsearch_data, "size") == 4);
-    #assert(offset_of(hsearch_data, "filled") == 8);
-} else {
-    #assert(offset_of(hsearch_data, "size") == 8);
-    #assert(offset_of(hsearch_data, "filled") == 12);
-}
-
 #assert(size_of(FTW_3) == 8);
 #assert(align_of(FTW_3) == 4);
 #assert(offset_of(FTW_3, "base") == 0);

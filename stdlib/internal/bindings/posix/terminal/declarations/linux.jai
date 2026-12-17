@@ -10,16 +10,6 @@ libc :: #library,system "c"; @native(external)
 
 using Posix_Files :: #import "internal/bindings/posix/files";
 
-#if ARCHITECTURE == .ARM || ARCHITECTURE == .S390X {
-    FIOQSIZE :: 0x545E;
-} else #if ARCHITECTURE == .POWERPC64 {
-    _IOC_SIZEBITS :: 13;
-    _IOC_DIRBITS :: 3;
-    _IOC_NONE :: 1;
-    _IOC_READ :: 2;
-    _IOC_WRITE :: 4;
-}
-
 // The following is for compatibility across the various Linux platforms. The generic ioctl
 // numbering scheme doesn't really enforce a type field. De facto, however, the top 8 bits of the
 // lower 16 bits are indeed used as a type field, so we might just as well make this explicit here.
@@ -27,50 +17,14 @@ using Posix_Files :: #import "internal/bindings/posix/files";
 _IOC_NRBITS :: 8;
 _IOC_TYPEBITS :: 8;
 
-#if !(ARCHITECTURE == .POWERPC64) {
-    _IOC_SIZEBITS :: 14;
-    _IOC_DIRBITS :: 2;
-}
-
-_IOC_NRMASK :: (1 << _IOC_NRBITS) - 1;
-_IOC_TYPEMASK :: (1 << _IOC_TYPEBITS) - 1;
-_IOC_SIZEMASK :: (1 << _IOC_SIZEBITS) - 1;
-_IOC_DIRMASK :: (1 << _IOC_DIRBITS) - 1;
-_IOC_NRSHIFT :: 0x0;
-_IOC_TYPESHIFT :: _IOC_NRSHIFT + _IOC_NRBITS;
-_IOC_SIZESHIFT :: _IOC_TYPESHIFT + _IOC_TYPEBITS;
-_IOC_DIRSHIFT :: _IOC_SIZESHIFT + _IOC_SIZEBITS;
-
 #if ARCHITECTURE == .POWERPC64 {
+    _IOC_SIZEBITS :: 13;
+    _IOC_DIRBITS :: 3;
+    _IOC_NONE :: 1;
+    _IOC_WRITE :: 4;
     // ...and for the drivers/sound files...
     IOC_IN :: cast(u32) (0x80000000);
     IOC_OUT :: _IOC_READ << _IOC_DIRSHIFT;
-} else {
-    _IOC_NONE :: 0x0;
-    _IOC_WRITE :: 1;
-    _IOC_READ :: 2;
-    // ...and for the drivers/sound files...
-    IOC_IN :: _IOC_WRITE << _IOC_DIRSHIFT;
-    IOC_OUT :: cast(u32) (0x80000000);
-}
-
-IOC_INOUT :: cast(u32) (0xc0000000);
-IOCSIZE_MASK :: _IOC_SIZEMASK << _IOC_SIZESHIFT;
-IOCSIZE_SHIFT :: _IOC_SIZESHIFT;
-
-#if ARCHITECTURE == .POWERPC64 {
-    FIOCLEX :: 536897025;
-    FIONCLEX :: 536897026;
-    FIOASYNC :: 2147772029;
-    FIONBIO :: 2147772030;
-    FIONREAD :: 1074030207;
-    TIOCINQ :: FIONREAD;
-    FIOQSIZE :: 1074292352;
-    TIOCGETP :: 1074164744;
-    TIOCSETP :: 2147906569;
-    TIOCSETN :: 2147906570; // TIOCSETP wo flush
-    TIOCSETC :: 2147906577;
-    TIOCGETC :: 1074164754;
     TCGETS :: 1077703699;
     TCSETS :: 2151445524;
     TCSETSW :: 2151445525;
@@ -82,16 +36,197 @@ IOCSIZE_SHIFT :: _IOC_SIZESHIFT;
     TCSBRK :: 536900637;
     TCXONC :: 536900638;
     TCFLSH :: 536900639;
-    TIOCSWINSZ :: 2148037735;
-    TIOCGWINSZ :: 1074295912;
-    TIOCSTART :: 536900718; // start output, like ^Q
-    TIOCSTOP :: 536900719; // stop output, like ^S
+    TIOCGPGRP :: 1074033783;
+    TIOCSPGRP :: 2147775606;
     TIOCOUTQ :: 1074033779; // output queue size
     TIOCGLTC :: 1074164852;
     TIOCSLTC :: 2147906677;
-    TIOCSPGRP :: 2147775606;
-    TIOCGPGRP :: 1074033783;
+    TIOCGWINSZ :: 1074295912;
+    TIOCSTART :: 536900718; // start output, like ^Q
+    TIOCSTOP :: 536900719; // stop output, like ^S
+    TIOCSWINSZ :: 2148037735;
+    FIONREAD :: 1074030207;
+    FIONBIO :: 2147772030;
+    TIOCGRS485 :: 0x542e;
+    TIOCSRS485 :: 0x542f;
+    TIOCSPTLCK :: 2147767345; // Lock/unlock Pty
+    TIOCSIG :: 2147767350; // Generate signal on Pty slave
+    TIOCGPTPEER :: 536892481; // Safely open the slave
+    FIONCLEX :: 536897026;
+    FIOCLEX :: 536897025;
+    FIOASYNC :: 2147772029;
+    TIOCGETP :: 1074164744;
+    TIOCSETP :: 2147906569;
+    TIOCSETN :: 2147906570; // TIOCSETP wo flush
+    TIOCSETC :: 2147906577;
+    TIOCGETC :: 1074164754;
+    TIOCPKT_DATA :: 0x0;
+    // ioctl (fd, TIOCSERGETLSR, &result) where result may be as below
+    TIOCSER_TEMT :: 0x01;
+    NCC :: 10;
+    TIOCM_LE :: 0x001;
+    TIOCM_OUT1 :: 0x2000;
+    TIOCM_OUT2 :: 0x4000;
+    TIOCM_LOOP :: 0x8000;
+    VTIME :: 7;
+    VMIN :: 5;
+    VSWTC :: 9;
+    VSTART :: 13;
+    VSTOP :: 14;
+    VSUSP :: 12;
+    VEOL :: 6;
+    VREPRINT :: 11;
+    VDISCARD :: 16;
+    VWERASE :: 10;
+    VEOL2 :: 8;
+    BRKINT :: 0x2;
+    IGNPAR :: 0x4;
+    PARMRK :: 0x8;
+    INPCK :: 0x10;
+    ISTRIP :: 0x20;
+    INLCR :: 0x40;
+    IGNCR :: 0x80;
+    ICRNL :: 0x100;
+    IUCLC :: 0x1000;
+    IXON :: 0x200;
+    IXANY :: 0x800;
+    IXOFF :: 0x400;
+    IMAXBEL :: 0x2000;
+    IUTF8 :: 0x4000;
+    OLCUC :: 0x4;
+    ONLCR :: 0x2;
+    OCRNL :: 0x8;
+    ONOCR :: 0x10;
+    ONLRET :: 0x20;
+    OFILL :: 0x40;
+    OFDEL :: 0x80;
+    NLDLY :: 0x300;
+    NL0 :: 0x0;
+    NL1 :: 0x100;
+    NL2 :: 0x200;
+    NL3 :: 0x300;
+    CRDLY :: 0x3000;
+    CR0 :: 0x0;
+    CR1 :: 0x1000;
+    CR2 :: 0x2000;
+    CR3 :: 0x3000;
+    TABDLY :: 0xc00;
+    TAB0 :: 0x0;
+    TAB1 :: 0x400;
+    TAB2 :: 0x800;
+    TAB3 :: 0xc00;
+    BSDLY :: 0x8000;
+    BS0 :: 0x0;
+    BS1 :: 0x8000;
+    FFDLY :: 0x4000;
+    FF0 :: 0x0;
+    FF1 :: 0x4000;
+    VTDLY :: 0x10000;
+    VT0 :: 0x0;
+    VT1 :: 0x10000;
+    XTABS :: 0xc00;
+    CBAUD :: 0xff;
+    CBAUDEX :: 0x10;
+    CMSPAR :: 0x40000000; // mark or space (stick) parity
+    CRTSCTS :: cast(u32) (0x80000000); // flow control
+    B57600 :: 0x10;
+    B115200 :: 0x11;
+    B230400 :: 0x12;
+    B460800 :: 0x13;
+    B500000 :: 0x14;
+    B576000 :: 0x15;
+    B921600 :: 0x16;
+    B1000000 :: 0x17;
+    B1152000 :: 0x18;
+    B1500000 :: 0x19;
+    B2000000 :: 0x1a;
+    B2500000 :: 0x1b;
+    B3000000 :: 0x1c;
+    B3500000 :: 0x1d;
+    B4000000 :: 0x1e;
+    CSIZE :: 0x300;
+    CS6 :: 0x100;
+    CS7 :: 0x200;
+    CS8 :: 0x300;
+    CSTOPB :: 0x400;
+    CREAD :: 0x800;
+    PARENB :: 0x1000;
+    PARODD :: 0x2000;
+    HUPCL :: 0x4000;
+    CLOCAL :: 0x8000;
+    // `c_lflag` bits
+    ISIG :: 0x00000080;
+    ICANON :: 0x00000100;
+    XCASE :: 0x00004000;
+    ECHO :: 0x00000008;
+    ECHOE :: 0x00000002;
+    ECHOK :: 0x00000004;
+    ECHONL :: 0x00000010;
+    NOFLSH :: cast(u32) (0x80000000);
+    TOSTOP :: 0x00400000;
+    ECHOCTL :: 0x00000040;
+    ECHOPRT :: 0x00000020;
+    ECHOKE :: 0x00000001;
+    FLUSHO :: 0x00800000;
+    PENDIN :: 0x20000000;
+    IEXTEN :: 0x00000400;
+    EXTPROC :: 0x10000000;
+    // `c_cc` characters
+    _VINTR :: 0x0;
+    _VQUIT :: 1;
+    _VERASE :: 2;
+    _VKILL :: 3;
+    _VEOF :: 4;
+    _VMIN :: 5;
+    _VEOL :: 6;
+    _VTIME :: 7;
+    _VEOL2 :: 8;
+    _VSWTC :: 9;
+
+    termio :: struct {
+        c_iflag: u16 #align 2;
+        c_oflag: u16;
+        c_cflag: u16;
+        c_lflag: u16;
+        c_line: u8;
+        c_cc: [10] u8;
+    }
+
+    // On some systems this type is not defined by <bits/ioctl-types.h>; in that case, the functions are
+    // just stubs that return ENOSYS.
+    sgttyb :: struct {
+        sg_ispeed: u8 #align 2;
+        sg_ospeed: u8;
+        sg_erase: u8;
+        sg_kill: u8;
+        sg_flags: s16;
+    }
+
+    tchars :: struct {
+        t_intrc: u8 #align 1;
+        t_quitc: u8;
+        t_startc: u8;
+        t_stopc: u8;
+        t_eofc: u8;
+        t_brkc: u8;
+    }
+
+    ltchars :: struct {
+        t_suspc: u8 #align 1;
+        t_dsuspc: u8;
+        t_rprntc: u8;
+        t_flushc: u8;
+        t_werasc: u8;
+        t_lnextc: u8;
+    }
 } else {
+    _IOC_SIZEBITS :: 14;
+    _IOC_DIRBITS :: 2;
+    _IOC_NONE :: 0x0;
+    _IOC_WRITE :: 1;
+    // ...and for the drivers/sound files...
+    IOC_IN :: _IOC_WRITE << _IOC_DIRSHIFT;
+    IOC_OUT :: cast(u32) (0x80000000);
     // 0x54 is just a magic number to make these relatively unique ('T')
     TCGETS :: 0x5401;
     TCSETS :: 0x5402;
@@ -104,74 +239,192 @@ IOCSIZE_SHIFT :: _IOC_SIZESHIFT;
     TCSBRK :: 0x5409;
     TCXONC :: 0x540A;
     TCFLSH :: 0x540B;
-}
-
-TIOCEXCL :: 0x540C;
-TIOCNXCL :: 0x540D;
-TIOCSCTTY :: 0x540E;
-
-#if !(ARCHITECTURE == .POWERPC64) {
     TIOCGPGRP :: 0x540F;
     TIOCSPGRP :: 0x5410;
     TIOCOUTQ :: 0x5411;
-}
-
-TIOCSTI :: 0x5412;
-
-#if !(ARCHITECTURE == .POWERPC64) {
     TIOCGWINSZ :: 0x5413;
     TIOCSWINSZ :: 0x5414;
+    FIONREAD :: 0x541B;
+    FIONBIO :: 0x5421;
+    TIOCGRS485 :: 0x542E;
+    TIOCSRS485 :: 0x542F;
+    TIOCSPTLCK :: 1074025521; // Lock/unlock Pty
+    TCGETX :: 0x5432; // SYS5 TCGETX compatibility
+    TCSETX :: 0x5433;
+    TCSETXF :: 0x5434;
+    TCSETXW :: 0x5435;
+    TIOCSIG :: 1074025526; // pty: generate signal
+    TIOCGPTPEER :: 21569; // Safely open the slave
+    FIONCLEX :: 0x5450;
+    FIOCLEX :: 0x5451;
+    FIOASYNC :: 0x5452;
+    // Used for packet mode
+    TIOCPKT_DATA :: 0x0;
+    TIOCSER_TEMT :: 0x01; // Transmitter physically empty
+    NCC :: 8;
+    // modem lines
+    TIOCM_LE :: 0x001;
+    VTIME :: 5;
+    VMIN :: 6;
+    VSWTC :: 7;
+    VSTART :: 8;
+    VSTOP :: 9;
+    VSUSP :: 10;
+    VEOL :: 11;
+    VREPRINT :: 12;
+    VDISCARD :: 13;
+    VWERASE :: 14;
+    VEOL2 :: 16;
+    BRKINT :: 0x2; // Signal interrupt on break.
+    IGNPAR :: 0x4; // Ignore characters with parity errors.
+    PARMRK :: 0x8; // Mark parity and framing errors.
+    INPCK :: 0x10; // Enable input parity check.
+    ISTRIP :: 0x20; // Strip 8th bit off characters.
+    INLCR :: 0x40; // Map NL to CR on input.
+    IGNCR :: 0x80; // Ignore CR.
+    ICRNL :: 0x100; // Map CR to NL on input.
+    // Map uppercase characters to lowercase on input (not in POSIX).
+    IUCLC :: 0x200;
+    IXON :: 0x400; // Enable start/stop output control.
+    IXANY :: 0x800; // Enable any character to restart output.
+    IXOFF :: 0x1000; // Enable start/stop input control.
+    // Ring bell when input queue is full (not in POSIX).
+    IMAXBEL :: 0x2000;
+    IUTF8 :: 0x4000; // Input is UTF8 (not in POSIX).
+    // Map lowercase characters to uppercase on output. (not in POSIX).
+    OLCUC :: 0x2;
+    ONLCR :: 0x4; // Map NL to CR-NL on output.
+    OCRNL :: 0x8; // Map CR to NL on output.
+    ONOCR :: 0x10; // No CR output at column 0.
+    ONLRET :: 0x20; // NL performs CR function.
+    OFILL :: 0x40; // Use fill characters for delay.
+    OFDEL :: 0x80; // Fill is DEL.
+    NLDLY :: 0x100; // Select newline delays:
+    NL0 :: 0x0; // Newline type 0.
+    NL1 :: 0x100; // Newline type 1.
+    CRDLY :: 0x600; // Select carriage-return delays:
+    CR0 :: 0x0; // Carriage-return delay type 0.
+    CR1 :: 0x200; // Carriage-return delay type 1.
+    CR2 :: 0x400; // Carriage-return delay type 2.
+    CR3 :: 0x600; // Carriage-return delay type 3.
+    TABDLY :: 0x1800; // Select horizontal-tab delays:
+    TAB0 :: 0x0; // Horizontal-tab delay type 0.
+    TAB1 :: 0x800; // Horizontal-tab delay type 1.
+    TAB2 :: 0x1000; // Horizontal-tab delay type 2.
+    TAB3 :: 0x1800; // Expand tabs to spaces.
+    BSDLY :: 0x2000; // Select backspace delays:
+    BS0 :: 0x0; // Backspace-delay type 0.
+    BS1 :: 0x2000; // Backspace-delay type 1.
+    FFDLY :: 0x8000; // Select form-feed delays:
+    FF0 :: 0x0; // Form-feed delay type 0.
+    FF1 :: 0x8000; // Form-feed delay type 1.
+    VTDLY :: 0x4000; // Select vertical-tab delays:
+    VT0 :: 0x0; // Vertical-tab delay type 0.
+    VT1 :: 0x4000; // Vertical-tab delay type 1.
+    XTABS :: 0x1800;
+    CBAUD :: 0x100f; // Baud speed mask (not in POSIX).
+    // Extra baud speed mask, included in CBAUD. (not in POSIX).
+    CBAUDEX :: 0x1000;
+    CIBAUD :: 0x100f0000; // Input baud rate (not used).
+    CMSPAR :: 0x40000000; // Mark or space (stick) parity.
+    CRTSCTS :: cast(u32) (0x80000000); // Flow control.
+    // Extra output baud rates (not in POSIX).
+    B57600 :: 0x1001;
+    B115200 :: 0x1002;
+    B230400 :: 0x1003;
+    B460800 :: 0x1004;
+    B500000 :: 0x1005;
+    B576000 :: 0x1006;
+    B921600 :: 0x1007;
+    B1000000 :: 0x1008;
+    B1152000 :: 0x1009;
+    B1500000 :: 0x100a;
+    B2000000 :: 0x100b;
+    B2500000 :: 0x100c;
+    B3000000 :: 0x100d;
+    B3500000 :: 0x100e;
+    B4000000 :: 0x100f;
+    // `c_cflag` bits.
+    CSIZE :: 0x30;
+    CS6 :: 0x10;
+    CS7 :: 0x20;
+    CS8 :: 0x30;
+    CSTOPB :: 0x40;
+    CREAD :: 0x80;
+    PARENB :: 0x100;
+    PARODD :: 0x200;
+    HUPCL :: 0x400;
+    CLOCAL :: 0x800;
+    // `c_lflag` bits
+    ISIG :: 0x1;
+    ICANON :: 0x2; // Canonical input (erase and kill processing).
+    XCASE :: 0x4;
+    ECHO :: 0x8; // Enable echo.
+    // Echo erase character as error-correcting backspace.
+    ECHOE :: 0x10;
+    ECHOK :: 0x20; // Echo KILL.
+    ECHONL :: 0x40; // Echo NL.
+    NOFLSH :: 0x80; // Disable flush after interrupt or quit.
+    TOSTOP :: 0x100; // Send SIGTTOU for background output.
+    // If ECHO is also set, terminal special characters other than TAB, NL, START, and STOP are echoed
+    // as ^X, where X is the character with ASCII code 0x40 greater than the special character (not in
+    // POSIX).
+    ECHOCTL :: 0x200;
+    // If ICANON and ECHO are also set, characters are printed as they are being erased (not in POSIX).
+    ECHOPRT :: 0x400;
+    // If ICANON is also set, KILL is echoed by erasing each character on the line, as specified by
+    // ECHOE and ECHOPRT (not in POSIX).
+    ECHOKE :: 0x800;
+    // Output is being flushed. This flag is toggled by typing the DISCARD character (not in POSIX).
+    FLUSHO :: 0x1000;
+    // All characters in the input queue are reprinted when the next character is read (not in POSIX).
+    PENDIN :: 0x4000;
+    // Enable implementation-defined input processing.
+    IEXTEN :: 0x8000;
+    EXTPROC :: 0x10000;
+
+    termio :: struct {
+        c_iflag: u16 #align 2;
+        c_oflag: u16;
+        c_cflag: u16;
+        c_lflag: u16;
+        c_line: u8;
+        c_cc: [8] u8;
+    }
+
+    // On some systems this type is not defined by <bits/ioctl-types.h>; in that case, the functions are
+    // just stubs that return ENOSYS.
+    sgttyb :: struct {} // Native incomplete type; pointers only.
 }
 
+_IOC_NRMASK :: (1 << _IOC_NRBITS) - 1;
+_IOC_TYPEMASK :: (1 << _IOC_TYPEBITS) - 1;
+_IOC_SIZEMASK :: (1 << _IOC_SIZEBITS) - 1;
+_IOC_DIRMASK :: (1 << _IOC_DIRBITS) - 1;
+_IOC_NRSHIFT :: 0x0;
+_IOC_TYPESHIFT :: _IOC_NRSHIFT + _IOC_NRBITS;
+_IOC_SIZESHIFT :: _IOC_TYPESHIFT + _IOC_TYPEBITS;
+_IOC_DIRSHIFT :: _IOC_SIZESHIFT + _IOC_SIZEBITS;
+_IOC_READ :: 2;
+IOC_INOUT :: cast(u32) (0xc0000000);
+IOCSIZE_MASK :: _IOC_SIZEMASK << _IOC_SIZESHIFT;
+IOCSIZE_SHIFT :: _IOC_SIZESHIFT;
+TIOCEXCL :: 0x540C;
+TIOCNXCL :: 0x540D;
+TIOCSCTTY :: 0x540E;
+TIOCSTI :: 0x5412;
 TIOCMGET :: 0x5415;
 TIOCMBIS :: 0x5416;
 TIOCMBIC :: 0x5417;
 TIOCMSET :: 0x5418;
-
-#if ARCHITECTURE == .POWERPC64 {
-    TIOCM_LE :: 0x001;
-    TIOCM_DTR :: 0x002;
-    TIOCM_RTS :: 0x004;
-    TIOCM_ST :: 0x008;
-    TIOCM_SR :: 0x010;
-    TIOCM_CTS :: 0x020;
-    TIOCM_CAR :: 0x040;
-    TIOCM_RNG :: 0x080;
-    TIOCM_DSR :: 0x100;
-    TIOCM_CD :: TIOCM_CAR;
-    TIOCM_RI :: TIOCM_RNG;
-    TIOCM_OUT1 :: 0x2000;
-    TIOCM_OUT2 :: 0x4000;
-    TIOCM_LOOP :: 0x8000;
-}
-
 TIOCGSOFTCAR :: 0x5419;
 TIOCSSOFTCAR :: 0x541A;
-
-#if !(ARCHITECTURE == .POWERPC64) {
-    FIONREAD :: 0x541B;
-    TIOCINQ :: FIONREAD;
-}
-
+TIOCINQ :: FIONREAD;
 TIOCLINUX :: 0x541C;
 TIOCCONS :: 0x541D;
 TIOCGSERIAL :: 0x541E;
 TIOCSSERIAL :: 0x541F;
 TIOCPKT :: 0x5420;
-
-#if ARCHITECTURE == .POWERPC64 {
-    TIOCPKT_DATA :: 0x0;
-    TIOCPKT_FLUSHREAD :: 1;
-    TIOCPKT_FLUSHWRITE :: 2;
-    TIOCPKT_STOP :: 4;
-    TIOCPKT_START :: 8;
-    TIOCPKT_NOSTOP :: 16;
-    TIOCPKT_DOSTOP :: 32;
-    TIOCPKT_IOCTL :: 64;
-} else {
-    FIONBIO :: 0x5421;
-}
-
 TIOCNOTTY :: 0x5422;
 TIOCSETD :: 0x5423;
 TIOCGETD :: 0x5424;
@@ -181,61 +434,26 @@ TIOCCBRK :: 0x5428; // BSD compatibility
 TIOCGSID :: 0x5429; // Return the session ID of FD
 
 #if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    TIOCGRS485 :: 0x542E;
-    TIOCSRS485 :: 0x542F;
     TIOCGPTN :: cast(u32) (0x80045430); // Get Pty Number (of pty-mux device)
-    TIOCSPTLCK :: 1074025521; // Lock/unlock Pty
     TIOCGDEV :: cast(u32) (0x80045432); // Get primary device node of /dev/console
-    TCGETX :: 0x5432; // SYS5 TCGETX compatibility
-    TCSETX :: 0x5433;
-    TCSETXF :: 0x5434;
-    TCSETXW :: 0x5435;
-    TIOCSIG :: 1074025526; // pty: generate signal
-} else #if ARCHITECTURE == .POWERPC64 {
-    TIOCGRS485 :: 0x542e;
-    TIOCSRS485 :: 0x542f;
-    TIOCGPTN :: 1074025520; // Get Pty Number (of pty-mux device)
-    TIOCSPTLCK :: 2147767345; // Lock/unlock Pty
-    TIOCGDEV :: 1074025522; // Get primary device node of /dev/console
-    TIOCSIG :: 2147767350; // Generate signal on Pty slave
-} else {
-    TIOCGRS485 :: 0x542E;
-    TIOCSRS485 :: 0x542F;
-    TIOCGPTN :: 2147767344; // Get Pty Number (of pty-mux device)
-    TIOCSPTLCK :: 1074025521; // Lock/unlock Pty
-    TIOCGDEV :: 2147767346; // Get primary device node of /dev/console
-    TCGETX :: 0x5432; // SYS5 TCGETX compatibility
-    TCSETX :: 0x5433;
-    TCSETXF :: 0x5434;
-    TCSETXW :: 0x5435;
-    TIOCSIG :: 1074025526; // pty: generate signal
-}
-
-TIOCVHANGUP :: 0x5437;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
     TIOCGPKT :: cast(u32) (0x80045438); // Get packet mode state
     TIOCGPTLCK :: cast(u32) (0x80045439); // Get Pty lock state
     TIOCGEXCL :: cast(u32) (0x80045440); // Get exclusive mode state
-    TIOCGPTPEER :: 21569; // Safely open the slave
-    FIONCLEX :: 0x5450;
-    FIOCLEX :: 0x5451;
-    FIOASYNC :: 0x5452;
 } else #if ARCHITECTURE == .POWERPC64 {
+    TIOCGPTN :: 1074025520; // Get Pty Number (of pty-mux device)
+    TIOCGDEV :: 1074025522; // Get primary device node of /dev/console
     TIOCGPKT :: 1074025528; // Get packet mode state
     TIOCGPTLCK :: 1074025529; // Get Pty lock state
     TIOCGEXCL :: 1074025536; // Get exclusive mode state
-    TIOCGPTPEER :: 536892481; // Safely open the slave
 } else {
+    TIOCGPTN :: 2147767344; // Get Pty Number (of pty-mux device)
+    TIOCGDEV :: 2147767346; // Get primary device node of /dev/console
     TIOCGPKT :: 2147767352; // Get packet mode state
     TIOCGPTLCK :: 2147767353; // Get Pty lock state
     TIOCGEXCL :: 2147767360; // Get exclusive mode state
-    TIOCGPTPEER :: 21569; // Safely open the slave
-    FIONCLEX :: 0x5450;
-    FIOCLEX :: 0x5451;
-    FIOASYNC :: 0x5452;
 }
 
+TIOCVHANGUP :: 0x5437;
 TIOCSERCONFIG :: 0x5453;
 TIOCSERGWILD :: 0x5454;
 TIOCSERSWILD :: 0x5455;
@@ -243,42 +461,26 @@ TIOCGLCKTRMIOS :: 0x5456;
 TIOCSLCKTRMIOS :: 0x5457;
 TIOCSERGSTRUCT :: 0x5458; // For debugging only
 TIOCSERGETLSR :: 0x5459; // Get line status register
-
-#if ARCHITECTURE == .POWERPC64 {
-    // ioctl (fd, TIOCSERGETLSR, &result) where result may be as below
-    TIOCSER_TEMT :: 0x01;
-}
-
 TIOCSERGETMULTI :: 0x545A; // Get multiport config
 TIOCSERSETMULTI :: 0x545B; // Set multiport config
 TIOCMIWAIT :: 0x545C; // wait for a change on serial input line(s)
 TIOCGICOUNT :: 0x545D; // read serial port `__inline__` interrupt counts
 
 #if ARCHITECTURE == .ARM || ARCHITECTURE == .S390X {
-    // Used for packet mode
-    TIOCPKT_DATA :: 0x0;
-    TIOCPKT_FLUSHREAD :: 1;
-    TIOCPKT_FLUSHWRITE :: 2;
-    TIOCPKT_STOP :: 4;
-    TIOCPKT_START :: 8;
-    TIOCPKT_NOSTOP :: 16;
-    TIOCPKT_DOSTOP :: 32;
-    TIOCPKT_IOCTL :: 64;
-    TIOCSER_TEMT :: 0x01; // Transmitter physically empty
-} else #if ARCHITECTURE == .POWERPC64 {} else {
+    FIOQSIZE :: 0x545E;
+} else #if ARCHITECTURE == .POWERPC64 {
+    FIOQSIZE :: 1074292352;
+} else {
     FIOQSIZE :: 0x5460;
-    // Used for packet mode
-    TIOCPKT_DATA :: 0x0;
-    TIOCPKT_FLUSHREAD :: 1;
-    TIOCPKT_FLUSHWRITE :: 2;
-    TIOCPKT_STOP :: 4;
-    TIOCPKT_START :: 8;
-    TIOCPKT_NOSTOP :: 16;
-    TIOCPKT_DOSTOP :: 32;
-    TIOCPKT_IOCTL :: 64;
-    TIOCSER_TEMT :: 0x01; // Transmitter physically empty
 }
 
+TIOCPKT_FLUSHREAD :: 1;
+TIOCPKT_FLUSHWRITE :: 2;
+TIOCPKT_STOP :: 4;
+TIOCPKT_START :: 8;
+TIOCPKT_NOSTOP :: 16;
+TIOCPKT_DOSTOP :: 32;
+TIOCPKT_IOCTL :: 64;
 // Routing table calls.
 SIOCADDRT :: 0x890B;
 SIOCDELRT :: 0x890C; // delete routing table entry
@@ -343,25 +545,16 @@ SIOCDELDLCI :: 0x8981; // Delete DLCI device
 SIOCDEVPRIVATE :: 0x89F0;
 // These 16 ioctl calls are protocol private
 SIOCPROTOPRIVATE :: 0x89E0;
-
-#if ARCHITECTURE == .POWERPC64 {
-    NCC :: 10;
-} else {
-    NCC :: 8;
-    // modem lines
-    TIOCM_LE :: 0x001;
-    TIOCM_DTR :: 0x002;
-    TIOCM_RTS :: 0x004;
-    TIOCM_ST :: 0x008;
-    TIOCM_SR :: 0x010;
-    TIOCM_CTS :: 0x020;
-    TIOCM_CAR :: 0x040;
-    TIOCM_RNG :: 0x080;
-    TIOCM_DSR :: 0x100;
-    TIOCM_CD :: TIOCM_CAR;
-    TIOCM_RI :: TIOCM_RNG;
-}
-
+TIOCM_DTR :: 0x002;
+TIOCM_RTS :: 0x004;
+TIOCM_ST :: 0x008;
+TIOCM_SR :: 0x010;
+TIOCM_CTS :: 0x020;
+TIOCM_CAR :: 0x040;
+TIOCM_RNG :: 0x080;
+TIOCM_DSR :: 0x100;
+TIOCM_CD :: TIOCM_CAR;
+TIOCM_RI :: TIOCM_RNG;
 // line disciplines
 N_TTY :: 0x0;
 N_SLIP :: 1;
@@ -416,146 +609,11 @@ VQUIT :: 1;
 VERASE :: 2;
 VKILL :: 3;
 VEOF :: 4;
-
-#if ARCHITECTURE == .POWERPC64 {
-    VMIN :: 5;
-    VEOL :: 6;
-    VTIME :: 7;
-    VEOL2 :: 8;
-    VSWTC :: 9;
-    VWERASE :: 10;
-    VREPRINT :: 11;
-    VSUSP :: 12;
-    VSTART :: 13;
-    VSTOP :: 14;
-} else {
-    VTIME :: 5;
-    VMIN :: 6;
-    VSWTC :: 7;
-    VSTART :: 8;
-    VSTOP :: 9;
-    VSUSP :: 10;
-    VEOL :: 11;
-    VREPRINT :: 12;
-    VDISCARD :: 13;
-    VWERASE :: 14;
-}
-
 VLNEXT :: 15;
-
-#if ARCHITECTURE == .POWERPC64 {
-    VDISCARD :: 16;
-} else {
-    VEOL2 :: 16;
-}
-
 // `c_iflag` bits
 IGNBRK :: 0x1;
-
-#if ARCHITECTURE == .POWERPC64 {
-    BRKINT :: 0x2;
-    IGNPAR :: 0x4;
-    PARMRK :: 0x8;
-    INPCK :: 0x10;
-    ISTRIP :: 0x20;
-    INLCR :: 0x40;
-    IGNCR :: 0x80;
-    ICRNL :: 0x100;
-    IXON :: 0x200;
-    IXOFF :: 0x400;
-    IXANY :: 0x800;
-    IUCLC :: 0x1000;
-    IMAXBEL :: 0x2000;
-    IUTF8 :: 0x4000;
-} else {
-    BRKINT :: 0x2; // Signal interrupt on break.
-    IGNPAR :: 0x4; // Ignore characters with parity errors.
-    PARMRK :: 0x8; // Mark parity and framing errors.
-    INPCK :: 0x10; // Enable input parity check.
-    ISTRIP :: 0x20; // Strip 8th bit off characters.
-    INLCR :: 0x40; // Map NL to CR on input.
-    IGNCR :: 0x80; // Ignore CR.
-    ICRNL :: 0x100; // Map CR to NL on input.
-    // Map uppercase characters to lowercase on input (not in POSIX).
-    IUCLC :: 0x200;
-    IXON :: 0x400; // Enable start/stop output control.
-    IXANY :: 0x800; // Enable any character to restart output.
-    IXOFF :: 0x1000; // Enable start/stop input control.
-    // Ring bell when input queue is full (not in POSIX).
-    IMAXBEL :: 0x2000;
-    IUTF8 :: 0x4000; // Input is UTF8 (not in POSIX).
-}
-
 // `c_oflag` bits
 OPOST :: 0x1;
-
-#if ARCHITECTURE == .POWERPC64 {
-    ONLCR :: 0x2;
-    OLCUC :: 0x4;
-    OCRNL :: 0x8;
-    ONOCR :: 0x10;
-    ONLRET :: 0x20;
-    OFILL :: 0x40;
-    OFDEL :: 0x80;
-    NLDLY :: 0x300;
-    NL0 :: 0x0;
-    NL1 :: 0x100;
-    NL2 :: 0x200;
-    NL3 :: 0x300;
-    TABDLY :: 0xc00;
-    TAB0 :: 0x0;
-    TAB1 :: 0x400;
-    TAB2 :: 0x800;
-    TAB3 :: 0xc00;
-    CRDLY :: 0x3000;
-    CR0 :: 0x0;
-    CR1 :: 0x1000;
-    CR2 :: 0x2000;
-    CR3 :: 0x3000;
-    FFDLY :: 0x4000;
-    FF0 :: 0x0;
-    FF1 :: 0x4000;
-    BSDLY :: 0x8000;
-    BS0 :: 0x0;
-    BS1 :: 0x8000;
-    VTDLY :: 0x10000;
-    VT0 :: 0x0;
-    VT1 :: 0x10000;
-    XTABS :: 0xc00;
-} else {
-    // Map lowercase characters to uppercase on output. (not in POSIX).
-    OLCUC :: 0x2;
-    ONLCR :: 0x4; // Map NL to CR-NL on output.
-    OCRNL :: 0x8; // Map CR to NL on output.
-    ONOCR :: 0x10; // No CR output at column 0.
-    ONLRET :: 0x20; // NL performs CR function.
-    OFILL :: 0x40; // Use fill characters for delay.
-    OFDEL :: 0x80; // Fill is DEL.
-    NLDLY :: 0x100; // Select newline delays:
-    NL0 :: 0x0; // Newline type 0.
-    NL1 :: 0x100; // Newline type 1.
-    CRDLY :: 0x600; // Select carriage-return delays:
-    CR0 :: 0x0; // Carriage-return delay type 0.
-    CR1 :: 0x200; // Carriage-return delay type 1.
-    CR2 :: 0x400; // Carriage-return delay type 2.
-    CR3 :: 0x600; // Carriage-return delay type 3.
-    TABDLY :: 0x1800; // Select horizontal-tab delays:
-    TAB0 :: 0x0; // Horizontal-tab delay type 0.
-    TAB1 :: 0x800; // Horizontal-tab delay type 1.
-    TAB2 :: 0x1000; // Horizontal-tab delay type 2.
-    TAB3 :: 0x1800; // Expand tabs to spaces.
-    BSDLY :: 0x2000; // Select backspace delays:
-    BS0 :: 0x0; // Backspace-delay type 0.
-    BS1 :: 0x2000; // Backspace-delay type 1.
-    FFDLY :: 0x8000; // Select form-feed delays:
-    FF0 :: 0x0; // Form-feed delay type 0.
-    FF1 :: 0x8000; // Form-feed delay type 1.
-    VTDLY :: 0x4000; // Select vertical-tab delays:
-    VT0 :: 0x0; // Vertical-tab delay type 0.
-    VT1 :: 0x4000; // Vertical-tab delay type 1.
-    XTABS :: 0x1800;
-}
-
 // `c_cflag` bit meaning
 B0 :: 0x0;
 B50 :: 0x1;
@@ -575,129 +633,8 @@ B19200 :: 0xe;
 B38400 :: 0xf;
 EXTA :: B19200;
 EXTB :: B38400;
-
-#if ARCHITECTURE == .POWERPC64 {
-    CBAUD :: 0xff;
-    CBAUDEX :: 0x10;
-    CMSPAR :: 0x40000000; // mark or space (stick) parity
-    CRTSCTS :: cast(u32) (0x80000000); // flow control
-    B57600 :: 0x10;
-    B115200 :: 0x11;
-    B230400 :: 0x12;
-    B460800 :: 0x13;
-    B500000 :: 0x14;
-    B576000 :: 0x15;
-    B921600 :: 0x16;
-    B1000000 :: 0x17;
-    B1152000 :: 0x18;
-    B1500000 :: 0x19;
-    B2000000 :: 0x1a;
-    B2500000 :: 0x1b;
-    B3000000 :: 0x1c;
-    B3500000 :: 0x1d;
-    B4000000 :: 0x1e;
-} else {
-    CBAUD :: 0x100f; // Baud speed mask (not in POSIX).
-    // Extra baud speed mask, included in CBAUD. (not in POSIX).
-    CBAUDEX :: 0x1000;
-    CIBAUD :: 0x100f0000; // Input baud rate (not used).
-    CMSPAR :: 0x40000000; // Mark or space (stick) parity.
-    CRTSCTS :: cast(u32) (0x80000000); // Flow control.
-    // Extra output baud rates (not in POSIX).
-    B57600 :: 0x1001;
-    B115200 :: 0x1002;
-    B230400 :: 0x1003;
-    B460800 :: 0x1004;
-    B500000 :: 0x1005;
-    B576000 :: 0x1006;
-    B921600 :: 0x1007;
-    B1000000 :: 0x1008;
-    B1152000 :: 0x1009;
-    B1500000 :: 0x100a;
-    B2000000 :: 0x100b;
-    B2500000 :: 0x100c;
-    B3000000 :: 0x100d;
-    B3500000 :: 0x100e;
-    B4000000 :: 0x100f;
-}
-
 __MAX_BAUD :: B4000000;
-
-#if ARCHITECTURE == .POWERPC64 {
-    CSIZE :: 0x300;
-} else {
-    // `c_cflag` bits.
-    CSIZE :: 0x30;
-}
-
 CS5 :: 0x0;
-
-#if ARCHITECTURE == .POWERPC64 {
-    CS6 :: 0x100;
-    CS7 :: 0x200;
-    CS8 :: 0x300;
-    CSTOPB :: 0x400;
-    CREAD :: 0x800;
-    PARENB :: 0x1000;
-    PARODD :: 0x2000;
-    HUPCL :: 0x4000;
-    CLOCAL :: 0x8000;
-    // `c_lflag` bits
-    ISIG :: 0x00000080;
-    ICANON :: 0x00000100;
-    XCASE :: 0x00004000;
-    ECHO :: 0x00000008;
-    ECHOE :: 0x00000002;
-    ECHOK :: 0x00000004;
-    ECHONL :: 0x00000010;
-    NOFLSH :: cast(u32) (0x80000000);
-    TOSTOP :: 0x00400000;
-    ECHOCTL :: 0x00000040;
-    ECHOPRT :: 0x00000020;
-    ECHOKE :: 0x00000001;
-    FLUSHO :: 0x00800000;
-    PENDIN :: 0x20000000;
-    IEXTEN :: 0x00000400;
-    EXTPROC :: 0x10000000;
-} else {
-    CS6 :: 0x10;
-    CS7 :: 0x20;
-    CS8 :: 0x30;
-    CSTOPB :: 0x40;
-    CREAD :: 0x80;
-    PARENB :: 0x100;
-    PARODD :: 0x200;
-    HUPCL :: 0x400;
-    CLOCAL :: 0x800;
-    // `c_lflag` bits
-    ISIG :: 0x1;
-    ICANON :: 0x2; // Canonical input (erase and kill processing).
-    XCASE :: 0x4;
-    ECHO :: 0x8; // Enable echo.
-    // Echo erase character as error-correcting backspace.
-    ECHOE :: 0x10;
-    ECHOK :: 0x20; // Echo KILL.
-    ECHONL :: 0x40; // Echo NL.
-    NOFLSH :: 0x80; // Disable flush after interrupt or quit.
-    TOSTOP :: 0x100; // Send SIGTTOU for background output.
-    // If ECHO is also set, terminal special characters other than TAB, NL, START, and STOP are echoed
-    // as ^X, where X is the character with ASCII code 0x40 greater than the special character (not in
-    // POSIX).
-    ECHOCTL :: 0x200;
-    // If ICANON and ECHO are also set, characters are printed as they are being erased (not in POSIX).
-    ECHOPRT :: 0x400;
-    // If ICANON is also set, KILL is echoed by erasing each character on the line, as specified by
-    // ECHOE and ECHOPRT (not in POSIX).
-    ECHOKE :: 0x800;
-    // Output is being flushed. This flag is toggled by typing the DISCARD character (not in POSIX).
-    FLUSHO :: 0x1000;
-    // All characters in the input queue are reprinted when the next character is read (not in POSIX).
-    PENDIN :: 0x4000;
-    // Enable implementation-defined input processing.
-    IEXTEN :: 0x8000;
-    EXTPROC :: 0x10000;
-}
-
 // [tcflow] and TCXONC use these
 TCOOFF :: 0x0;
 TCOON :: 1;
@@ -711,21 +648,6 @@ TCIOFLUSH :: 2;
 TCSANOW :: 0x0;
 TCSADRAIN :: 1;
 TCSAFLUSH :: 2;
-
-#if ARCHITECTURE == .POWERPC64 {
-    // `c_cc` characters
-    _VINTR :: 0x0;
-    _VQUIT :: 1;
-    _VERASE :: 2;
-    _VKILL :: 3;
-    _VEOF :: 4;
-    _VMIN :: 5;
-    _VEOL :: 6;
-    _VTIME :: 7;
-    _VEOL2 :: 8;
-    _VSWTC :: 9;
-}
-
 // These constants are also useful for user-level apps (e.g., VC resizing).
 MIN_NR_CONSOLES :: 1;
 MAX_NR_CONSOLES :: 63; // serial lines start at 64
@@ -843,38 +765,63 @@ winsize :: struct {
 }
 
 #if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    termio :: struct {
-        c_iflag: u16 #align 2;
-        c_oflag: u16;
-        c_cflag: u16;
-        c_lflag: u16;
-        c_line: u8;
-        c_cc: [8] u8;
-    }
-
     ioctl :: (__fd: s32, __request: u32, varargs_0: ..Any) -> s32 #c_call #foreign libc "__ioctl_time64";
-} else #if ARCHITECTURE == .POWERPC64 {
-    termio :: struct {
-        c_iflag: u16 #align 2;
-        c_oflag: u16;
-        c_cflag: u16;
-        c_lflag: u16;
-        c_line: u8;
-        c_cc: [10] u8;
+
+    consolefontdesc :: struct {
+        charcount: u16 #align 4;
+        charheight: u16;
+        chardata: *u8;
     }
 
-    ioctl :: (__fd: s32, __request: u64, varargs_0: ..Any) -> s32 #c_call #foreign libc;
+    unimapdesc :: struct {
+        entry_ct: u16 #align 4;
+        entries: *unipair;
+    }
+
+    console_font_op :: struct {
+        op: u32 #align 4;
+        flags: u32;
+        width: u32;
+        height: u32;
+        charcount: u32;
+        data: *u8;
+    }
+
+    console_font :: struct {
+        width: u32 #align 4;
+        height: u32;
+        charcount: u32;
+        data: *u8;
+    }
 } else {
-    termio :: struct {
-        c_iflag: u16 #align 2;
-        c_oflag: u16;
-        c_cflag: u16;
-        c_lflag: u16;
-        c_line: u8;
-        c_cc: [8] u8;
+    ioctl :: (__fd: s32, __request: u64, varargs_0: ..Any) -> s32 #c_call #foreign libc;
+
+    consolefontdesc :: struct {
+        charcount: u16 #align 8;
+        charheight: u16;
+        chardata: *u8;
     }
 
-    ioctl :: (__fd: s32, __request: u64, varargs_0: ..Any) -> s32 #c_call #foreign libc;
+    unimapdesc :: struct {
+        entry_ct: u16 #align 8;
+        entries: *unipair;
+    }
+
+    console_font_op :: struct {
+        op: u32 #align 8;
+        flags: u32;
+        width: u32;
+        height: u32;
+        charcount: u32;
+        data: *u8;
+    }
+
+    console_font :: struct {
+        width: u32 #align 8;
+        height: u32;
+        charcount: u32;
+        data: *u8;
+    }
 }
 
 cc_t :: u8;
@@ -890,36 +837,6 @@ termios :: struct {
     c_cc: [32] cc_t;
     c_ispeed: speed_t;
     c_ospeed: speed_t;
-}
-
-#if ARCHITECTURE == .POWERPC64 {
-    // On some systems this type is not defined by <bits/ioctl-types.h>; in that case, the functions are
-    // just stubs that return ENOSYS.
-    sgttyb :: struct {
-        sg_ispeed: u8 #align 2;
-        sg_ospeed: u8;
-        sg_erase: u8;
-        sg_kill: u8;
-        sg_flags: s16;
-    }
-
-    tchars :: struct {
-        t_intrc: u8 #align 1;
-        t_quitc: u8;
-        t_startc: u8;
-        t_stopc: u8;
-        t_eofc: u8;
-        t_brkc: u8;
-    }
-
-    ltchars :: struct {
-        t_suspc: u8 #align 1;
-        t_dsuspc: u8;
-        t_rprntc: u8;
-        t_flushc: u8;
-        t_werasc: u8;
-        t_lnextc: u8;
-    }
 }
 
 // Return the output baud rate stored in *`TERMIOS_P`.
@@ -999,37 +916,11 @@ vt_setactivate :: struct {
     mode: vt_mode;
 }
 
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    consolefontdesc :: struct {
-        charcount: u16 #align 4;
-        charheight: u16;
-        chardata: *u8;
-    }
-} else {
-    consolefontdesc :: struct {
-        charcount: u16 #align 8;
-        charheight: u16;
-        chardata: *u8;
-    }
-}
-
 scrnmap_t :: u8;
 
 unipair :: struct {
     unicode: u16 #align 2;
     fontpos: u16;
-}
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    unimapdesc :: struct {
-        entry_ct: u16 #align 4;
-        entries: *unipair;
-    }
-} else {
-    unimapdesc :: struct {
-        entry_ct: u16 #align 8;
-        entries: *unipair;
-    }
 }
 
 unimapinit :: struct {
@@ -1081,73 +972,13 @@ kbd_repeat :: struct {
     period: s32;
 }
 
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    console_font_op :: struct {
-        op: u32 #align 4;
-        flags: u32;
-        width: u32;
-        height: u32;
-        charcount: u32;
-        data: *u8;
-    }
-
-    console_font :: struct {
-        width: u32 #align 4;
-        height: u32;
-        charcount: u32;
-        data: *u8;
-    }
-
-    // On some systems this type is not defined by <bits/ioctl-types.h>; in that case, the functions are
-    // just stubs that return ENOSYS.
-    sgttyb :: struct {} // Native incomplete type; pointers only.
-} else #if ARCHITECTURE == .POWERPC64 {
-    console_font_op :: struct {
-        op: u32 #align 8;
-        flags: u32;
-        width: u32;
-        height: u32;
-        charcount: u32;
-        data: *u8;
-    }
-
-    console_font :: struct {
-        width: u32 #align 8;
-        height: u32;
-        charcount: u32;
-        data: *u8;
-    }
-} else {
-    console_font_op :: struct {
-        op: u32 #align 8;
-        flags: u32;
-        width: u32;
-        height: u32;
-        charcount: u32;
-        data: *u8;
-    }
-
-    console_font :: struct {
-        width: u32 #align 8;
-        height: u32;
-        charcount: u32;
-        data: *u8;
-    }
-
-    // On some systems this type is not defined by <bits/ioctl-types.h>; in that case, the functions are
-    // just stubs that return ENOSYS.
-    sgttyb :: struct {} // Native incomplete type; pointers only.
-}
-
 // Fill in *PARAMS with terminal parameters associated with FD.
 gtty :: (__fd: s32, __params: *sgttyb) -> s32 #c_call #foreign libc;
 // Set the terminal parameters associated with FD to *PARAMS.
 stty :: (__fd: s32, __params: *sgttyb) -> s32 #c_call #foreign libc;
 
 #scope_file
-#if CPU == .ARM64 {
-    #import "Basic";
-}
+#import "Basic";
 
 #assert(size_of(winsize) == 8);
 #assert(align_of(winsize) == 2);
@@ -1158,29 +989,6 @@ stty :: (__fd: s32, __params: *sgttyb) -> s32 #c_call #foreign libc;
 
 #if ARCHITECTURE == .POWERPC64 {
     #assert(size_of(termio) == 20);
-} else {
-    #assert(size_of(termio) == 18);
-}
-
-#assert(align_of(termio) == 2);
-#assert(offset_of(termio, "c_iflag") == 0);
-#assert(offset_of(termio, "c_oflag") == 2);
-#assert(offset_of(termio, "c_cflag") == 4);
-#assert(offset_of(termio, "c_lflag") == 6);
-#assert(offset_of(termio, "c_line") == 8);
-#assert(offset_of(termio, "c_cc") == 9);
-#assert(size_of(termios) == 60);
-#assert(align_of(termios) == 4);
-#assert(offset_of(termios, "c_iflag") == 0);
-#assert(offset_of(termios, "c_oflag") == 4);
-#assert(offset_of(termios, "c_cflag") == 8);
-#assert(offset_of(termios, "c_lflag") == 12);
-#assert(offset_of(termios, "c_line") == 16);
-#assert(offset_of(termios, "c_cc") == 17);
-#assert(offset_of(termios, "c_ispeed") == 52);
-#assert(offset_of(termios, "c_ospeed") == 56);
-
-#if ARCHITECTURE == .POWERPC64 {
     #assert(size_of(sgttyb) == 6);
     #assert(align_of(sgttyb) == 2);
     #assert(offset_of(sgttyb, "sg_ispeed") == 0);
@@ -1204,8 +1012,27 @@ stty :: (__fd: s32, __params: *sgttyb) -> s32 #c_call #foreign libc;
     #assert(offset_of(ltchars, "t_flushc") == 3);
     #assert(offset_of(ltchars, "t_werasc") == 4);
     #assert(offset_of(ltchars, "t_lnextc") == 5);
+} else {
+    #assert(size_of(termio) == 18);
 }
 
+#assert(align_of(termio) == 2);
+#assert(offset_of(termio, "c_iflag") == 0);
+#assert(offset_of(termio, "c_oflag") == 2);
+#assert(offset_of(termio, "c_cflag") == 4);
+#assert(offset_of(termio, "c_lflag") == 6);
+#assert(offset_of(termio, "c_line") == 8);
+#assert(offset_of(termio, "c_cc") == 9);
+#assert(size_of(termios) == 60);
+#assert(align_of(termios) == 4);
+#assert(offset_of(termios, "c_iflag") == 0);
+#assert(offset_of(termios, "c_oflag") == 4);
+#assert(offset_of(termios, "c_cflag") == 8);
+#assert(offset_of(termios, "c_lflag") == 12);
+#assert(offset_of(termios, "c_line") == 16);
+#assert(offset_of(termios, "c_cc") == 17);
+#assert(offset_of(termios, "c_ispeed") == 52);
+#assert(offset_of(termios, "c_ospeed") == 56);
 #assert(size_of(vt_mode) == 8);
 #assert(align_of(vt_mode) == 2);
 #assert(offset_of(vt_mode, "mode") == 0);
@@ -1245,41 +1072,38 @@ stty :: (__fd: s32, __params: *sgttyb) -> s32 #c_call #foreign libc;
 #if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
     #assert(size_of(consolefontdesc) == 8);
     #assert(align_of(consolefontdesc) == 4);
+    #assert(offset_of(consolefontdesc, "chardata") == 4);
+    #assert(size_of(unimapdesc) == 8);
+    #assert(align_of(unimapdesc) == 4);
+    #assert(offset_of(unimapdesc, "entries") == 4);
+    #assert(size_of(console_font_op) == 24);
+    #assert(align_of(console_font_op) == 4);
+    #assert(offset_of(console_font_op, "data") == 20);
+    #assert(size_of(console_font) == 16);
+    #assert(align_of(console_font) == 4);
+    #assert(offset_of(console_font, "data") == 12);
 } else {
     #assert(size_of(consolefontdesc) == 16);
     #assert(align_of(consolefontdesc) == 8);
+    #assert(offset_of(consolefontdesc, "chardata") == 8);
+    #assert(size_of(unimapdesc) == 16);
+    #assert(align_of(unimapdesc) == 8);
+    #assert(offset_of(unimapdesc, "entries") == 8);
+    #assert(size_of(console_font_op) == 32);
+    #assert(align_of(console_font_op) == 8);
+    #assert(offset_of(console_font_op, "data") == 24);
+    #assert(size_of(console_font) == 24);
+    #assert(align_of(console_font) == 8);
+    #assert(offset_of(console_font, "data") == 16);
 }
 
 #assert(offset_of(consolefontdesc, "charcount") == 0);
 #assert(offset_of(consolefontdesc, "charheight") == 2);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(consolefontdesc, "chardata") == 4);
-} else {
-    #assert(offset_of(consolefontdesc, "chardata") == 8);
-}
-
 #assert(size_of(unipair) == 4);
 #assert(align_of(unipair) == 2);
 #assert(offset_of(unipair, "unicode") == 0);
 #assert(offset_of(unipair, "fontpos") == 2);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(size_of(unimapdesc) == 8);
-    #assert(align_of(unimapdesc) == 4);
-} else {
-    #assert(size_of(unimapdesc) == 16);
-    #assert(align_of(unimapdesc) == 8);
-}
-
 #assert(offset_of(unimapdesc, "entry_ct") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(unimapdesc, "entries") == 4);
-} else {
-    #assert(offset_of(unimapdesc, "entries") == 8);
-}
-
 #assert(size_of(unimapinit) == 6);
 #assert(align_of(unimapinit) == 2);
 #assert(offset_of(unimapinit, "advised_hashsize") == 0);
@@ -1320,37 +1144,11 @@ stty :: (__fd: s32, __params: *sgttyb) -> s32 #c_call #foreign libc;
 #assert(align_of(kbd_repeat) == 4);
 #assert(offset_of(kbd_repeat, "delay") == 0);
 #assert(offset_of(kbd_repeat, "period") == 4);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(size_of(console_font_op) == 24);
-    #assert(align_of(console_font_op) == 4);
-} else {
-    #assert(size_of(console_font_op) == 32);
-    #assert(align_of(console_font_op) == 8);
-}
-
 #assert(offset_of(console_font_op, "op") == 0);
 #assert(offset_of(console_font_op, "flags") == 4);
 #assert(offset_of(console_font_op, "width") == 8);
 #assert(offset_of(console_font_op, "height") == 12);
 #assert(offset_of(console_font_op, "charcount") == 16);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(console_font_op, "data") == 20);
-    #assert(size_of(console_font) == 16);
-    #assert(align_of(console_font) == 4);
-} else {
-    #assert(offset_of(console_font_op, "data") == 24);
-    #assert(size_of(console_font) == 24);
-    #assert(align_of(console_font) == 8);
-}
-
 #assert(offset_of(console_font, "width") == 0);
 #assert(offset_of(console_font, "height") == 4);
 #assert(offset_of(console_font, "charcount") == 8);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(console_font, "data") == 12);
-} else {
-    #assert(offset_of(console_font, "data") == 16);
-}

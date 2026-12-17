@@ -288,6 +288,8 @@ impl Silencer {
         };
         let file = d.span.file;
         let entry = self.files.entry(file).or_insert_with(|| {
+            crate::stats::SUPPRESSION_TABLES.bump();
+
             let source = compiler.src.sources.try_get(file)?;
             let text = &source.text;
             let (tokens, comments, errors) = crate::lexer::lex_with_trivia(file, text);

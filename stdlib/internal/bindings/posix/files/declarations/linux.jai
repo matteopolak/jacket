@@ -210,99 +210,299 @@ _POSIX_TRACE_LOG :: -1;
 // Typed memory objects are not available.
 _POSIX_TYPED_MEMORY_OBJECTS :: -1;
 
-#if CPU == .X64 {
-    // We also have no use (for now) for an environment with bigger pointers and offsets.
-    _POSIX_V7_LPBIG_OFFBIG :: -1;
-    _POSIX_V6_LPBIG_OFFBIG :: -1;
-    _XBS5_LPBIG_OFFBIG :: -1;
-    // By default we have 64-bit wide `long int`, pointers and `off_t`.
-    _POSIX_V7_LP64_OFF64 :: 1;
-    _POSIX_V6_LP64_OFF64 :: 1;
-    _XBS5_LP64_OFF64 :: 1;
-    __ILP32_OFF32_CFLAGS :: "-m32";
-    __ILP32_OFF32_LDFLAGS :: "-m32";
-    __ILP32_OFFBIG_CFLAGS :: "-m32 -D_LARGEFILE_SOURCE -D_FILE_OFFSET_BITS=64";
-    __ILP32_OFFBIG_LDFLAGS :: "-m32";
-    __LP64_OFF64_CFLAGS :: "-m64";
-    __LP64_OFF64_LDFLAGS :: "-m64";
-} else #if CPU == .ARM64 {
+#if CPU == .ARM64 {
     // We can never provide environments with 32-bit wide pointers.
     _POSIX_V7_ILP32_OFF32 :: -1;
     _POSIX_V7_ILP32_OFFBIG :: -1;
-    _POSIX_V6_ILP32_OFF32 :: -1;
-    _POSIX_V6_ILP32_OFFBIG :: -1;
-    _XBS5_ILP32_OFF32 :: -1;
-    _XBS5_ILP32_OFFBIG :: -1;
-    // We also have no use (for now) for an environment with bigger pointers and offsets.
-    _POSIX_V7_LPBIG_OFFBIG :: -1;
-    _POSIX_V6_LPBIG_OFFBIG :: -1;
-    _XBS5_LPBIG_OFFBIG :: -1;
-    // By default we have 64-bit wide `long int`, pointers and `off_t`.
-    _POSIX_V7_LP64_OFF64 :: 1;
-    _POSIX_V6_LP64_OFF64 :: 1;
-    _XBS5_LP64_OFF64 :: 1;
 } else #if ARCHITECTURE == .X86 {
+    // -m32 has 32-bit wide `off_t`.
+    _POSIX_V7_ILP32_OFF32 :: 1;
     // We have 32-bit wide `int`, `long int` and pointers and all platforms support LFS. -mx32 has
     // 64-bit wide `off_t`.
     _POSIX_V7_ILP32_OFFBIG :: 1;
-    _POSIX_V6_ILP32_OFFBIG :: 1;
-    _XBS5_ILP32_OFFBIG :: 1;
-    // -m32 has 32-bit wide `off_t`.
-    _POSIX_V7_ILP32_OFF32 :: 1;
-    _POSIX_V6_ILP32_OFF32 :: 1;
-    _XBS5_ILP32_OFF32 :: 1;
-    __ILP32_OFF32_CFLAGS :: "-m32";
-    __ILP32_OFF32_LDFLAGS :: "-m32";
-    __ILP32_OFFBIG_CFLAGS :: "-m32 -D_LARGEFILE_SOURCE -D_FILE_OFFSET_BITS=64";
-    __ILP32_OFFBIG_LDFLAGS :: "-m32";
-    __LP64_OFF64_CFLAGS :: "-m64";
-    __LP64_OFF64_LDFLAGS :: "-m64";
 } else #if ARCHITECTURE == .ARM {
     // By default we have 32-bit wide `int`, `long int`, pointers and `off_t` and all platforms support
     // LFS.
     _POSIX_V7_ILP32_OFF32 :: 1;
     _POSIX_V7_ILP32_OFFBIG :: 1;
+}
+
+#if CPU == .ARM64 {
+    _POSIX_V6_ILP32_OFF32 :: -1;
+    _POSIX_V6_ILP32_OFFBIG :: -1;
+    _XBS5_ILP32_OFF32 :: -1;
+    _XBS5_ILP32_OFFBIG :: -1;
+} else #if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
     _POSIX_V6_ILP32_OFF32 :: 1;
     _POSIX_V6_ILP32_OFFBIG :: 1;
     _XBS5_ILP32_OFF32 :: 1;
     _XBS5_ILP32_OFFBIG :: 1;
+}
+
+#if ARCHITECTURE == .X86 {
+    statvfs :: struct {
+        f_bsize: u32 #align 4;
+        f_frsize: u32;
+        f_blocks: u64;
+        f_bfree: u64;
+        f_bavail: u64;
+        f_files: u64;
+        f_ffree: u64;
+        f_favail: u64;
+        f_fsid: u32;
+        __f_unused: s32;
+        f_flag: u32;
+        f_namemax: u32;
+        __f_spare: [6] s32;
+    }
+
+    statvfs64 :: struct {
+        f_bsize: u32 #align 4;
+        f_frsize: u32;
+        f_blocks: u64;
+        f_bfree: u64;
+        f_bavail: u64;
+        f_files: u64;
+        f_ffree: u64;
+        f_favail: u64;
+        f_fsid: u32;
+        __f_unused: s32;
+        f_flag: u32;
+        f_namemax: u32;
+        __f_spare: [6] s32;
+    }
+} else #if ARCHITECTURE == .ARM {
+    _POSIX_V7_LPBIG_OFFBIG :: -1;
     // We can never provide environments with 64-bit wide pointers.
     _POSIX_V7_LP64_OFF64 :: -1;
-    _POSIX_V7_LPBIG_OFFBIG :: -1;
     _POSIX_V6_LP64_OFF64 :: -1;
-    _POSIX_V6_LPBIG_OFFBIG :: -1;
     _XBS5_LP64_OFF64 :: -1;
-    _XBS5_LPBIG_OFFBIG :: -1;
-    // CFLAGS.
-    __ILP32_OFFBIG_CFLAGS :: "-D_LARGEFILE_SOURCE -D_FILE_OFFSET_BITS=64";
-} else #if ARCHITECTURE == .POWERPC64 {
-    // We also have no use (for now) for an environment with bigger pointers and offsets.
-    _POSIX_V7_LPBIG_OFFBIG :: -1;
-    _POSIX_V6_LPBIG_OFFBIG :: -1;
-    _XBS5_LPBIG_OFFBIG :: -1;
-    // By default we have 64-bit wide `long int`, pointers and `off_t`.
-    _POSIX_V7_LP64_OFF64 :: 1;
-    _POSIX_V6_LP64_OFF64 :: 1;
-    _XBS5_LP64_OFF64 :: 1;
-    __ILP32_OFF32_CFLAGS :: "-m32";
-    __ILP32_OFFBIG_CFLAGS :: "-m32 -D_LARGEFILE_SOURCE -D_FILE_OFFSET_BITS=64";
-    __ILP32_OFF32_LDFLAGS :: "-m32";
-    __ILP32_OFFBIG_LDFLAGS :: "-m32";
-    __LP64_OFF64_CFLAGS :: "-m64";
-    __LP64_OFF64_LDFLAGS :: "-m64";
+
+    statvfs :: struct {
+        f_bsize: u32 #align 8;
+        f_frsize: u32;
+        f_blocks: u64;
+        f_bfree: u64;
+        f_bavail: u64;
+        f_files: u64;
+        f_ffree: u64;
+        f_favail: u64;
+        f_fsid: u32;
+        __f_unused: s32;
+        f_flag: u32;
+        f_namemax: u32;
+        __f_spare: [6] s32;
+    }
+
+    statvfs64 :: struct {
+        f_bsize: u32 #align 8;
+        f_frsize: u32;
+        f_blocks: u64;
+        f_bfree: u64;
+        f_bavail: u64;
+        f_files: u64;
+        f_ffree: u64;
+        f_favail: u64;
+        f_fsid: u32;
+        __f_unused: s32;
+        f_flag: u32;
+        f_namemax: u32;
+        __f_spare: [6] s32;
+    }
 } else {
     // We also have no use (for now) for an environment with bigger pointers and offsets.
     _POSIX_V7_LPBIG_OFFBIG :: -1;
-    _POSIX_V6_LPBIG_OFFBIG :: -1;
-    _XBS5_LPBIG_OFFBIG :: -1;
     // By default we have 64-bit wide `long int`, pointers and `off_t`.
     _POSIX_V7_LP64_OFF64 :: 1;
     _POSIX_V6_LP64_OFF64 :: 1;
     _XBS5_LP64_OFF64 :: 1;
+
+    statvfs :: struct {
+        f_bsize: u64 #align 8;
+        f_frsize: u64;
+        f_blocks: u64;
+        f_bfree: u64;
+        f_bavail: u64;
+        f_files: u64;
+        f_ffree: u64;
+        f_favail: u64;
+        f_fsid: u64;
+        f_flag: u64;
+        f_namemax: u64;
+        __f_spare: [6] s32;
+    }
+
+    statvfs64 :: struct {
+        f_bsize: u64 #align 8;
+        f_frsize: u64;
+        f_blocks: u64;
+        f_bfree: u64;
+        f_bavail: u64;
+        f_files: u64;
+        f_ffree: u64;
+        f_favail: u64;
+        f_fsid: u64;
+        f_flag: u64;
+        f_namemax: u64;
+        __f_spare: [6] s32;
+    }
+}
+
+#if ARCHITECTURE == .X86 {
+    flock :: struct {
+        l_type: s16 #align 4;
+        l_whence: s16;
+        l_start: s64;
+        l_len: s64;
+        l_pid: s32;
+    }
+
+    flock64 :: struct {
+        l_type: s16 #align 4;
+        l_whence: s16;
+        l_start: s64;
+        l_len: s64;
+        l_pid: s32;
+    }
+
+    statx_timestamp :: struct {
+        tv_sec: s64 #align 4;
+        tv_nsec: u32;
+        __reserved: s32;
+    }
+
+    statx_t :: struct {
+        stx_mask: u32 #align 4;
+        stx_blksize: u32;
+        stx_attributes: u64;
+        stx_nlink: u32;
+        stx_uid: u32;
+        stx_gid: u32;
+        stx_mode: u16;
+        __spare0: [1] u16;
+        stx_ino: u64;
+        stx_size: u64;
+        stx_blocks: u64;
+        stx_attributes_mask: u64;
+        stx_atime: statx_timestamp;
+        stx_btime: statx_timestamp;
+        stx_ctime: statx_timestamp;
+        stx_mtime: statx_timestamp;
+        stx_rdev_major: u32;
+        stx_rdev_minor: u32;
+        stx_dev_major: u32;
+        stx_dev_minor: u32;
+        stx_mnt_id: u64;
+        stx_dio_mem_align: u32;
+        stx_dio_offset_align: u32;
+        __spare3: [12] u64;
+    }
+
+    dirent :: struct {
+        d_ino: u64 #align 4;
+        d_off: s64;
+        d_reclen: u16;
+        d_type: DT;
+        d_name: [256] u8;
+    }
+
+    dirent64 :: struct {
+        d_ino: u64 #align 4;
+        d_off: s64;
+        d_reclen: u16;
+        d_type: DT;
+        d_name: [256] u8;
+    }
+} else {
+    _POSIX_V6_LPBIG_OFFBIG :: -1;
+    _XBS5_LPBIG_OFFBIG :: -1;
+
+    flock :: struct {
+        l_type: s16 #align 8;
+        l_whence: s16;
+        l_start: s64;
+        l_len: s64;
+        l_pid: s32;
+    }
+
+    flock64 :: struct {
+        l_type: s16 #align 8;
+        l_whence: s16;
+        l_start: s64;
+        l_len: s64;
+        l_pid: s32;
+    }
+
+    statx_timestamp :: struct {
+        tv_sec: s64 #align 8;
+        tv_nsec: u32;
+        __reserved: s32;
+    }
+
+    statx_t :: struct {
+        stx_mask: u32 #align 8;
+        stx_blksize: u32;
+        stx_attributes: u64;
+        stx_nlink: u32;
+        stx_uid: u32;
+        stx_gid: u32;
+        stx_mode: u16;
+        __spare0: [1] u16;
+        stx_ino: u64;
+        stx_size: u64;
+        stx_blocks: u64;
+        stx_attributes_mask: u64;
+        stx_atime: statx_timestamp;
+        stx_btime: statx_timestamp;
+        stx_ctime: statx_timestamp;
+        stx_mtime: statx_timestamp;
+        stx_rdev_major: u32;
+        stx_rdev_minor: u32;
+        stx_dev_major: u32;
+        stx_dev_minor: u32;
+        stx_mnt_id: u64;
+        stx_dio_mem_align: u32;
+        stx_dio_offset_align: u32;
+        __spare3: [12] u64;
+    }
+
+    dirent :: struct {
+        d_ino: u64 #align 8;
+        d_off: s64;
+        d_reclen: u16;
+        d_type: DT;
+        d_name: [256] u8;
+    }
+
+    dirent64 :: struct {
+        d_ino: u64 #align 8;
+        d_off: s64;
+        d_reclen: u16;
+        d_type: DT;
+        d_name: [256] u8;
+    }
+}
+
+#if CPU == .ARM64 || ARCHITECTURE == .ARM {} else #if ARCHITECTURE == .S390X {
     __ILP32_OFF32_CFLAGS :: "-m31";
-    __ILP32_OFFBIG_CFLAGS :: "-m31 -D_LARGEFILE_SOURCE -D_FILE_OFFSET_BITS=64";
     __ILP32_OFF32_LDFLAGS :: "-m31";
     __ILP32_OFFBIG_LDFLAGS :: "-m31";
+} else {
+    __ILP32_OFF32_CFLAGS :: "-m32";
+    __ILP32_OFF32_LDFLAGS :: "-m32";
+    __ILP32_OFFBIG_LDFLAGS :: "-m32";
+}
+
+#if CPU == .ARM64 {} else #if ARCHITECTURE == .ARM {
+    // CFLAGS.
+    __ILP32_OFFBIG_CFLAGS :: "-D_LARGEFILE_SOURCE -D_FILE_OFFSET_BITS=64";
+} else #if ARCHITECTURE == .S390X {
+    __ILP32_OFFBIG_CFLAGS :: "-m31 -D_LARGEFILE_SOURCE -D_FILE_OFFSET_BITS=64";
+} else {
+    __ILP32_OFFBIG_CFLAGS :: "-m32 -D_LARGEFILE_SOURCE -D_FILE_OFFSET_BITS=64";
+}
+
+#if !(CPU == .ARM64 || ARCHITECTURE == .ARM) {
     __LP64_OFF64_CFLAGS :: "-m64";
     __LP64_OFF64_LDFLAGS :: "-m64";
 }
@@ -629,43 +829,30 @@ F_LOCK :: 1; // Lock a region for exclusive use.
 F_TLOCK :: 2; // Test and lock a region for exclusive use.
 F_TEST :: 3; // Test a region for other processes locks.
 
-#if CPU == .X64 {
+#if CPU == .X64 || CPU == .ARM64 {
     __O_LARGEFILE :: 0x0;
+} else #if ARCHITECTURE == .X86 {
+    __O_LARGEFILE :: 0x8000;
+} else #if ARCHITECTURE == .ARM {
+    __O_LARGEFILE :: 0x20000;
+} else {
+    // Not necessary, files are always with 64bit `off_t`.
+    __O_LARGEFILE :: 0x0;
+}
+
+#if CPU == .X64 || ARCHITECTURE == .S390X {
     // Not necessary, we always have 64-bit offsets.
     F_GETLK64 :: 5;
     F_SETLK64 :: 6; // Set record locking info (non-blocking).
     F_SETLKW64 :: 7; // Set record locking info (blocking).
 } else #if CPU == .ARM64 {
-    __O_DIRECTORY :: 0x4000;
-    __O_NOFOLLOW :: 0x8000;
-    __O_DIRECT :: 0x10000;
-    __O_LARGEFILE :: 0x0;
     F_GETLK64 :: 5;
     F_SETLK64 :: 6;
     F_SETLKW64 :: 7;
-} else #if ARCHITECTURE == .X86 {} else #if ARCHITECTURE == .ARM {
-    __O_DIRECTORY :: 0x4000; // Must be a directory.
-    __O_NOFOLLOW :: 0x8000; // Do not follow links.
-    __O_DIRECT :: 0x10000; // Direct disk access.
-    __O_LARGEFILE :: 0x20000;
-} else #if ARCHITECTURE == .POWERPC64 {
-    __O_DIRECTORY :: 0x4000; // Must be a directory.
-    __O_NOFOLLOW :: 0x8000; // Do not follow links.
-    __O_DIRECT :: 0x20000; // Direct disk access.
-    // Not necessary, files are always with 64bit `off_t`.
-    __O_LARGEFILE :: 0x0;
-    F_GETLK :: 5;
-    F_SETLK :: 6;
-    F_SETLKW :: 7;
 } else {
-    // Not necessary, files are always with 64bit `off_t`.
-    __O_LARGEFILE :: 0x0;
-    // Not necessary, we always have 64-bit offsets.
-    F_GETLK64 :: 5;
-    F_SETLK64 :: 6; // Set record locking info (non-blocking).
-    F_SETLKW64 :: 7; // Set record locking info (blocking).
-    __POSIX_FADV_DONTNEED :: 6; // Don't need these pages.
-    __POSIX_FADV_NOREUSE :: 7; // Data will be accessed once.
+    F_GETLK64 :: 12; // Get record locking info.
+    F_SETLK64 :: 13; // Set record locking info (non-blocking).
+    F_SETLKW64 :: 14; // Set record locking info (blocking).
 }
 
 // open/fcntl.
@@ -684,18 +871,26 @@ O_SYNC :: 0x101000;
 O_FSYNC :: O_SYNC;
 O_ASYNC :: 0x2000;
 
-#if CPU == .X64 || ARCHITECTURE == .S390X {
-    __O_DIRECTORY :: 0x10000;
-    __O_NOFOLLOW :: 0x20000;
-} else #if ARCHITECTURE == .X86 {
-    __O_LARGEFILE :: 0x8000;
+#if CPU == .ARM64 {
+    __O_DIRECTORY :: 0x4000;
+    __O_NOFOLLOW :: 0x8000;
+} else #if ARCHITECTURE == .ARM || ARCHITECTURE == .POWERPC64 {
+    __O_DIRECTORY :: 0x4000; // Must be a directory.
+    __O_NOFOLLOW :: 0x8000; // Do not follow links.
+} else {
     __O_DIRECTORY :: 0x10000;
     __O_NOFOLLOW :: 0x20000;
 }
 
 __O_CLOEXEC :: 0x80000;
 
-#if !(CPU == .ARM64 || ARCHITECTURE == .ARM || ARCHITECTURE == .POWERPC64) {
+#if CPU == .ARM64 {
+    __O_DIRECT :: 0x10000;
+} else #if ARCHITECTURE == .ARM {
+    __O_DIRECT :: 0x10000; // Direct disk access.
+} else #if ARCHITECTURE == .POWERPC64 {
+    __O_DIRECT :: 0x20000; // Direct disk access.
+} else {
     __O_DIRECT :: 0x4000;
 }
 
@@ -704,17 +899,10 @@ __O_PATH :: 0x200000;
 __O_DSYNC :: 0x1000;
 __O_TMPFILE :: 0x400000 | __O_DIRECTORY;
 
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    F_GETLK :: F_GETLK64; // Get record locking info.
-    F_SETLK :: F_SETLK64; // Set record locking info (non-blocking).
-    F_SETLKW :: F_SETLKW64; // Set record locking info (blocking).
-    F_GETLK64 :: 12; // Get record locking info.
-    F_SETLK64 :: 13; // Set record locking info (non-blocking).
-    F_SETLKW64 :: 14; // Set record locking info (blocking).
-} else #if ARCHITECTURE == .POWERPC64 {
-    F_GETLK64 :: 12; // Get record locking info.
-    F_SETLK64 :: 13; // Set record locking info (non-blocking).
-    F_SETLKW64 :: 14; // Set record locking info (blocking).
+#if ARCHITECTURE == .POWERPC64 {
+    F_GETLK :: 5;
+    F_SETLK :: 6;
+    F_SETLKW :: 7;
 } else {
     F_GETLK :: F_GETLK64; // Get record locking info.
     F_SETLK :: F_SETLK64; // Set record locking info (non-blocking).
@@ -813,7 +1001,10 @@ FASYNC :: O_ASYNC;
 FNONBLOCK :: O_NONBLOCK;
 FNDELAY :: O_NDELAY;
 
-#if !(ARCHITECTURE == .S390X) {
+#if ARCHITECTURE == .S390X {
+    __POSIX_FADV_DONTNEED :: 6; // Don't need these pages.
+    __POSIX_FADV_NOREUSE :: 7; // Data will be accessed once.
+} else {
     __POSIX_FADV_DONTNEED :: 4;
     __POSIX_FADV_NOREUSE :: 5;
 }
@@ -958,9 +1149,551 @@ __statx_defined :: 1;
 
 #if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
     _DIRENT_MATCHES_DIRENT64 :: 0x0;
+    fpos_t :: _G_fpos64_t;
+    tmpfile :: () -> *FILE #c_call #foreign libc "tmpfile64";
+    fopen :: (__filename: *u8, __modes: *u8) -> *FILE #c_call #foreign libc "fopen64";
+    freopen :: (__filename: *u8, __modes: *u8, __stream: *FILE) -> *FILE #c_call #foreign libc "freopen64";
+    // Create a new stream that refers to a memory buffer.
+    fmemopen :: (__s: *void, __len: u32, __modes: *u8) -> *FILE #c_call #foreign libc;
+    // Open a stream that writes into a malloc'd buffer that is expanded as necessary. *BUFLOC and
+    // *SIZELOC are updated with the buffer's location and the number of characters written on fflush or
+    // fclose.
+    open_memstream :: (__bufloc: **u8, __sizeloc: *u32) -> *FILE #c_call #foreign libc;
+    // Make STREAM use buffering mode MODE. If BUF is not NULL, use N bytes of it for buffering; else
+    // allocate an internal buffer N bytes long.
+    setvbuf :: (__stream: *FILE, __buf: *u8, __modes: s32, __n: u32) -> s32 #c_call #foreign libc;
+    // If BUF is NULL, make STREAM unbuffered. Else make it use SIZE bytes of BUF for buffering.
+    setbuffer :: (__stream: *FILE, __buf: *u8, __size: u32) -> void #c_call #foreign libc;
+    // Maximum chars of output to write in MAXLEN.
+    snprintf :: (__s: *u8, __maxlen: u32, __format: *u8, varargs_0: ..Any) -> s32 #c_call #foreign libc;
+    // Read up to (and including) a DELIMITER from STREAM into *LINEPTR (and null-terminate it).
+    // *LINEPTR is a pointer returned from malloc (or NULL), pointing to *N characters of space. It is
+    // realloc'd as necessary. Returns the number of characters read (not including the null
+    // terminator), or -1 on error or EOF.
+    //
+    // These functions are not part of POSIX and therefore no official cancellation point. But due to
+    // similarity with an POSIX interface or due to the implementation they are cancellation points and
+    // therefore not marked with `__THROW`.
+    __getdelim :: (__lineptr: **u8, __n: *u32, __delimiter: s32, __stream: *FILE) -> s32 #c_call #foreign libc;
+    getdelim :: (__lineptr: **u8, __n: *u32, __delimiter: s32, __stream: *FILE) -> s32 #c_call #foreign libc;
+    // Like `getdelim`, but reads up to a newline.
+    //
+    // This function is not part of POSIX and therefore no official cancellation point. But due to
+    // similarity with an POSIX interface or due to the implementation it is a cancellation point and
+    // therefore not marked with `__THROW`.
+    getline :: (__lineptr: **u8, __n: *u32, __stream: *FILE) -> s32 #c_call #foreign libc;
+    // Read chunks of generic data from STREAM.
+    //
+    // This function is a possible cancellation point and therefore not marked with `__THROW`.
+    fread :: (__ptr: *void, __size: u32, __n: u32, __stream: *FILE) -> u32 #c_call #foreign libc;
+    // Write chunks of generic data to STREAM.
+    //
+    // This function is a possible cancellation point and therefore not marked with `__THROW`.
+    fwrite :: (__ptr: *void, __size: u32, __n: u32, __s: *FILE) -> u32 #c_call #foreign libc;
+    // Faster versions when locking is not necessary.
+    //
+    // These functions are not part of POSIX and therefore no official cancellation point. But due to
+    // similarity with an POSIX interface or due to the implementation they are cancellation points and
+    // therefore not marked with `__THROW`.
+    fread_unlocked :: (__ptr: *void, __size: u32, __n: u32, __stream: *FILE) -> u32 #c_call #foreign libc;
+    fwrite_unlocked :: (__ptr: *void, __size: u32, __n: u32, __stream: *FILE) -> u32 #c_call #foreign libc;
+    // Seek to a certain position on STREAM.
+    //
+    // This function is a possible cancellation point and therefore not marked with `__THROW`.
+    fseek :: (__stream: *FILE, __off: s32, __whence: s32) -> s32 #c_call #foreign libc;
+    // Return the current position of STREAM.
+    //
+    // This function is a possible cancellation point and therefore not marked with `__THROW`.
+    ftell :: (__stream: *FILE) -> s32 #c_call #foreign libc;
+    fseeko :: (__stream: *FILE, __off: s64, __whence: s32) -> s32 #c_call #foreign libc "fseeko64";
+    ftello :: (__stream: *FILE) -> s64 #c_call #foreign libc "ftello64";
+    fgetpos :: (__stream: *FILE, __pos: *fpos_t) -> s32 #c_call #foreign libc "fgetpos64";
+    fsetpos :: (__stream: *FILE, __pos: *fpos_t) -> s32 #c_call #foreign libc "fsetpos64";
+
+    obstack :: struct {
+        chunk_size: s32 #align 4; // preferred size to allocate chunks in
+        chunk: *_obstack_chunk; // address of current struct `obstack_chunk`
+        object_base: *u8; // address of object we are building
+        next_free: *u8; // where to add next char to current object
+        chunk_limit: *u8; // address of char after current chunk
+        temp: union {
+            tempint: s32 #align 4;
+            tempptr: *void;
+        }; // Temporary for some macros.
+        alignment_mask: s32; // Mask of alignment for each object.
+        // These prototypes vary based on '`use_extra_arg`', and we use casts to the prototypeless function
+        // type in all assignments, but having prototypes here quiets -Wstrict-prototypes.
+        chunkfun: (unknown0: *void, unknown1: s32) -> *_obstack_chunk #c_call;
+        freefun: (unknown0: *void, unknown1: *_obstack_chunk) -> void #c_call;
+        extra_arg: *void; // first arg for chunk alloc/dealloc funcs
+        __bitfield: u32;
+        /*
+         use_extra_arg: u32; /* 1 bits */ // chunk alloc/dealloc funcs take extra arg
+         // There is a possibility that the current chunk contains a zero-length object. This prevents
+         // freeing the chunk if we allocate a bigger chunk to replace it.
+         maybe_empty_object: u32; /* 1 bits */
+         // No longer used, as we now call the failed handler on error, but retained for binary
+         // compatibility.
+         alloc_failed: u32; /* 1 bits */
+        */
+    }
+
+    lseek :: (__fd: s32, __offset: s64, __whence: s32) -> s64 #c_call #foreign libc "lseek64";
+    // Read NBYTES into BUF from FD. Return the number read, -1 for errors or 0 for EOF.
+    //
+    // This function is a cancellation point and therefore not marked with `__THROW`.
+    read :: (__fd: s32, __buf: *void, __nbytes: u32) -> s32 #c_call #foreign libc;
+    // Write N bytes of BUF to FD. Return the number written, or -1.
+    //
+    // This function is a cancellation point and therefore not marked with `__THROW`.
+    write :: (__fd: s32, __buf: *void, __n: u32) -> s32 #c_call #foreign libc;
+    pread :: (__fd: s32, __buf: *void, __nbytes: u32, __offset: s64) -> s32 #c_call #foreign libc "pread64";
+    pwrite :: (__fd: s32, __buf: *void, __nbytes: u32, __offset: s64) -> s32 #c_call #foreign libc "pwrite64";
+    // Read NBYTES into BUF from FD at the given position OFFSET without changing the file pointer.
+    // Return the number read, -1 for errors or 0 for EOF.
+    pread64 :: (__fd: s32, __buf: *void, __nbytes: u32, __offset: s64) -> s32 #c_call #foreign libc;
+    // Write N bytes of BUF to FD at the given position OFFSET without changing the file pointer. Return
+    // the number written, or -1.
+    pwrite64 :: (__fd: s32, __buf: *void, __n: u32, __offset: s64) -> s32 #c_call #foreign libc;
+    // Get the pathname of the current working directory, and put it in SIZE bytes of BUF. Returns NULL
+    // if the directory couldn't be determined or SIZE was too small. If successful, returns BUF. In
+    // GNU, if BUF is NULL, an array is allocated with `malloc`; the array is SIZE bytes long, unless
+    // SIZE == 0, in which case it is as big as necessary.
+    getcwd :: (__buf: *u8, __size: u32) -> *u8 #c_call #foreign libc;
+    // Get file-specific configuration information about PATH.
+    pathconf :: (__path: *u8, __name: s32) -> s32 #c_call #foreign libc;
+    // Get file-specific configuration about descriptor FD.
+    fpathconf :: (__fd: s32, __name: s32) -> s32 #c_call #foreign libc;
+    // Get the value of the system variable NAME.
+    sysconf :: (__name: s32) -> s32 #c_call #foreign libc;
+    // Get the value of the string-valued system variable NAME.
+    confstr :: (__name: s32, __buf: *u8, __len: u32) -> u32 #c_call #foreign libc;
+    // Store at most BUFLEN characters of the pathname of the terminal FD is open on in BUF. Return 0 on
+    // success, otherwise an error number.
+    ttyname_r :: (__fd: s32, __buf: *u8, __buflen: u32) -> s32 #c_call #foreign libc;
+    // Read the contents of the symbolic link PATH into no more than LEN bytes of BUF. The contents are
+    // not null-terminated. Returns the number of characters read, or -1 for errors.
+    readlink :: (__path: *u8, __buf: *u8, __len: u32) -> s32 #c_call #foreign libc;
+    // Like readlink but a relative PATH is interpreted relative to FD.
+    readlinkat :: (__fd: s32, __path: *u8, __buf: *u8, __len: u32) -> s32 #c_call #foreign libc;
+    // Return at most `NAME_LEN` characters of the login name of the user in NAME. If it cannot be
+    // determined or some other error occurred, return the error code. Otherwise return 0.
+    //
+    // This function is a possible cancellation point and therefore not marked with `__THROW`.
+    getlogin_r :: (__name: *u8, __name_len: u32) -> s32 #c_call #foreign libc;
+    // Put the name of the current host in no more than LEN bytes of NAME. The result is null-terminated
+    // if LEN is large enough for the full name and the terminator.
+    gethostname :: (__name: *u8, __len: u32) -> s32 #c_call #foreign libc;
+    // Set the name of the current host to NAME, which is LEN bytes long. This call is restricted to the
+    // super-user.
+    sethostname :: (__name: *u8, __len: u32) -> s32 #c_call #foreign libc;
+    // Set the current machine's Internet number to ID. This call is restricted to the super-user.
+    sethostid :: (__id: s32) -> s32 #c_call #foreign libc;
+    // Get and set the NIS (aka YP) domain name, if any. Called just like `gethostname` and
+    // `sethostname`. The NIS domain name is usually the empty string when not using NIS.
+    getdomainname :: (__name: *u8, __len: u32) -> s32 #c_call #foreign libc;
+    setdomainname :: (__name: *u8, __len: u32) -> s32 #c_call #foreign libc;
+    // Enable statistical profiling, writing samples of the PC into at most SIZE bytes of
+    // `SAMPLE_BUFFER`; every processor clock tick while profiling is enabled, the system examines the
+    // user PC and increments `SAMPLE_BUFFER`[((PC - OFFSET) / 2) * SCALE / 65536]. If SCALE is zero,
+    // disable profiling. Returns zero on success, -1 on error.
+    profil :: (__sample_buffer: *u16, __size: u32, __offset: u32, __scale: u32) -> s32 #c_call #foreign libc;
+    // Return identifier for the current host.
+    gethostid :: () -> s32 #c_call #foreign libc;
+    truncate :: (__file: *u8, __length: s64) -> s32 #c_call #foreign libc "truncate64";
+    ftruncate :: (__fd: s32, __length: s64) -> s32 #c_call #foreign libc "ftruncate64";
+    // Increase or decrease the end of accessible data space by DELTA bytes. If successful, returns the
+    // address the previous end of data space (i.e. the beginning of the new space, if DELTA > 0);
+    // returns (void *) -1 for errors (with errno set).
+    sbrk :: (__delta: s32) -> *void #c_call #foreign libc;
+    // Invoke `system call` number SYSNO, passing it the remaining arguments. This is completely
+    // system-dependent, and not often useful.
+    //
+    // In Unix, `syscall` sets `errno` for all errors and most calls return -1 for errors; in many
+    // systems you cannot pass arguments or get return values for all system calls (`pipe`, `fork`, and
+    // `getppid` typically among them).
+    //
+    // In Mach, all system calls take normal arguments and always return an error code (zero for
+    // success).
+    syscall :: (__sysno: s32, varargs_0: ..Any) -> s32 #c_call #foreign libc;
+    lockf :: (__fd: s32, __cmd: s32, __len: s64) -> s32 #c_call #foreign libc "lockf64";
+    // Copy LENGTH bytes from INFD to OUTFD.
+    copy_file_range :: (__infd: s32, __pinoff: *s64, __outfd: s32, __poutoff: *s64, __length: u32, __flags: u32) -> s32 #c_call #foreign libc;
+    // Swab pairs bytes in the first N bytes of the area pointed to by FROM and copy the result to TO.
+    // The value of TO must not be in the range [FROM - N + 1, FROM - 1]. If N is odd the first byte in
+    // FROM is without partner.
+    swab :: (__from: *void, __to: *void, __n: s32) -> void #c_call #foreign libc;
+    readahead :: (__fd: s32, __offset: s64, __count: u32) -> s32 #c_call #foreign libc;
+    vmsplice :: (__fdout: s32, __iov: *iovec, __count: u32, __flags: u32) -> s32 #c_call #foreign libc;
+    splice :: (__fdin: s32, __offin: *s64, __fdout: s32, __offout: *s64, __len: u32, __flags: u32) -> s32 #c_call #foreign libc;
+    tee :: (__fdin: s32, __fdout: s32, __len: u32, __flags: u32) -> s32 #c_call #foreign libc;
+    fallocate :: (__fd: s32, __mode: s32, __offset: s64, __len: s64) -> s32 #c_call #foreign libc "fallocate64";
+    fcntl :: (__fd: s32, __request: s32, varargs_0: ..Any) -> s32 #c_call #foreign libc "__fcntl_time64";
+    fcntl64 :: (__fd: s32, __request: s32, varargs_0: ..Any) -> s32 #c_call #foreign libc "__fcntl_time64";
+    open :: (__file: *u8, __oflag: s32, varargs_0: ..Any) -> s32 #c_call #foreign libc "open64";
+    openat :: (__fd: s32, __file: *u8, __oflag: s32, varargs_0: ..Any) -> s32 #c_call #foreign libc "openat64";
+    creat :: (__file: *u8, __mode: mode_t) -> s32 #c_call #foreign libc "creat64";
+    posix_fadvise :: (__fd: s32, __offset: s64, __len: s64, __advise: s32) -> s32 #c_call #foreign libc "posix_fadvise64";
+    posix_fallocate :: (__fd: s32, __offset: s64, __len: s64) -> s32 #c_call #foreign libc "posix_fallocate64";
+    stat64 :: (__file: *u8, __buf: *stat64_t) -> s32 #c_call #foreign libc "__stat64_time64";
+    fstat64 :: (__fd: s32, __buf: *stat64_t) -> s32 #c_call #foreign libc "__fstat64_time64";
+    fstatat :: (__fd: s32, __file: *u8, __buf: *stat_t, __flag: s32) -> s32 #c_call #foreign libc "__fstatat64_time64";
+    fstatat64 :: (__fd: s32, __file: *u8, __buf: *stat64_t, __flag: s32) -> s32 #c_call #foreign libc "__fstatat64_time64";
+    lstat64 :: (__file: *u8, __buf: *stat64_t) -> s32 #c_call #foreign libc "__lstat64_time64";
+    utimensat :: (fd: s32, __path: *u8, __times: *[2] timespec, flags: s32) -> s32 #c_call #foreign libc "__utimensat64";
+    futimens :: (fd: s32, __times: *[2] timespec) -> s32 #c_call #foreign libc "__futimens64";
+
+    readdir :: (__dirp: *DIR) -> *dirent #c_call #foreign libc "readdir64";
+    readdir_r :: (__dirp: *DIR, __entry: *dirent, __result: **dirent) -> s32 #c_call #foreign libc "readdir64_r";
+    // Seek to position POS on DIRP.
+    seekdir :: (__dirp: *DIR, __pos: s32) -> void #c_call #foreign libc;
+    // Return the current position of DIRP.
+    telldir :: (__dirp: *DIR) -> s32 #c_call #foreign libc;
+    scandir :: (__dir: *u8, __namelist: ***dirent, __selector: (unknown0: *dirent) -> s32 #c_call, __cmp: (unknown0: **dirent, unknown1: **dirent) -> s32 #c_call) -> s32 #c_call #foreign libc "scandir64";
+    scandirat :: (__dfd: s32, __dir: *u8, __namelist: ***dirent, __selector: (unknown0: *dirent) -> s32 #c_call, __cmp: (unknown0: **dirent, unknown1: **dirent) -> s32 #c_call) -> s32 #c_call #foreign libc "scandirat64";
+    alphasort :: (__e1: **dirent, __e2: **dirent) -> s32 #c_call #foreign libc "alphasort64";
+    getdirentries :: (__fd: s32, __buf: *u8, __nbytes: u32, __basep: *s64) -> s32 #c_call #foreign libc "getdirentries64";
+    getdirentries64 :: (__fd: s32, __buf: *u8, __nbytes: u32, __basep: *s64) -> s32 #c_call #foreign libc;
+    versionsort :: (__e1: **dirent, __e2: **dirent) -> s32 #c_call #foreign libc "versionsort64";
+    getdents64 :: (__fd: s32, __buffer: *void, __length: u32) -> s32 #c_call #foreign libc;
+    // Read data from file descriptor FD, and put the result in the buffers described by IOVEC, which is
+    // a vector of COUNT 'struct iovec's. The buffers are filled in the order specified. Operates just
+    // like 'read' (see <unistd.h>) except that data are put in IOVEC instead of a contiguous buffer.
+    //
+    // This function is a cancellation point and therefore not marked with `__THROW`.
+    readv :: (__fd: s32, __iovec: *iovec, __count: s32) -> s32 #c_call #foreign libc;
+    // Write data pointed by the buffers described by IOVEC, which is a vector of COUNT 'struct iovec's,
+    // to file descriptor FD. The data is written in the order specified. Operates just like 'write'
+    // (see <unistd.h>) except that the data are taken from IOVEC instead of a contiguous buffer.
+    //
+    // This function is a cancellation point and therefore not marked with `__THROW`.
+    writev :: (__fd: s32, __iovec: *iovec, __count: s32) -> s32 #c_call #foreign libc;
+    preadv :: (__fd: s32, __iovec: *iovec, __count: s32, __offset: s64) -> s32 #c_call #foreign libc "preadv64";
+    pwritev :: (__fd: s32, __iovec: *iovec, __count: s32, __offset: s64) -> s32 #c_call #foreign libc "pwritev64";
+    // Read data from file descriptor FD at the given position OFFSET without change the file pointer,
+    // and put the result in the buffers described by IOVEC, which is a vector of COUNT 'struct iovec's.
+    // The buffers are filled in the order specified. Operates just like 'pread' (see <unistd.h>) except
+    // that data are put in IOVEC instead of a contiguous buffer.
+    //
+    // This function is a cancellation point and therefore not marked with `__THROW`.
+    preadv64 :: (__fd: s32, __iovec: *iovec, __count: s32, __offset: s64) -> s32 #c_call #foreign libc;
+    // Write data pointed by the buffers described by IOVEC, which is a vector of COUNT 'struct iovec's,
+    // to file descriptor FD at the given position OFFSET without change the file pointer. The data is
+    // written in the order specified. Operates just like 'pwrite' (see <unistd.h>) except that the data
+    // are taken from IOVEC instead of a contiguous buffer.
+    //
+    // This function is a cancellation point and therefore not marked with `__THROW`.
+    pwritev64 :: (__fd: s32, __iovec: *iovec, __count: s32, __offset: s64) -> s32 #c_call #foreign libc;
+    preadv2 :: (__fd: s32, __iovec: *iovec, __count: s32, __offset: s64, __flags: s32) -> s32 #c_call #foreign libc "preadv64v2";
+    pwritev2 :: (__fd: s32, __iovec: *iovec, __count: s32, __offset: s64, __flags: s32) -> s32 #c_call #foreign libc "pwritev64v2";
+    // Same as preadv but with an additional flag argumenti defined at uio.h.
+    preadv64v2 :: (__fp: s32, __iovec: *iovec, __count: s32, __offset: s64, ___flags: s32) -> s32 #c_call #foreign libc;
+    // Same as preadv but with an additional flag argument defined at uio.h.
+    pwritev64v2 :: (__fd: s32, __iodev: *iovec, __count: s32, __offset: s64, __flags: s32) -> s32 #c_call #foreign libc;
+
+    _obstack_chunk :: struct {
+        limit: *u8 #align 4; // 1 past end of this chunk
+        prev: *_obstack_chunk; // address of prior chunk or NULL
+        contents: [4] u8; // objects begin here
+    }
+
+    _obstack_begin :: (unknown0: *obstack, unknown1: s32, unknown2: s32, unknown3: (unknown0: s32) -> *void #c_call, unknown4: (unknown0: *void) -> void #c_call) -> s32 #c_call #foreign libc;
+    _obstack_begin_1 :: (unknown0: *obstack, unknown1: s32, unknown2: s32, unknown3: (unknown0: *void, unknown1: s32) -> *void #c_call, unknown4: (unknown0: *void, unknown1: *void) -> void #c_call, unknown5: *void) -> s32 #c_call #foreign libc;
 } else {
     // Inform libc code that these two types are effectively identical.
     _DIRENT_MATCHES_DIRENT64 :: 1;
+    fpos_t :: _G_fpos_t;
+    tmpfile :: () -> *FILE #c_call #foreign libc;
+    // Open a file and create a new stream for it.
+    //
+    // This function is a possible cancellation point and therefore not marked with `__THROW`.
+    fopen :: (__filename: *u8, __modes: *u8) -> *FILE #c_call #foreign libc;
+    // Open a file, replacing an existing stream with it.
+    //
+    // This function is a possible cancellation point and therefore not marked with `__THROW`.
+    freopen :: (__filename: *u8, __modes: *u8, __stream: *FILE) -> *FILE #c_call #foreign libc;
+    // Create a new stream that refers to a memory buffer.
+    fmemopen :: (__s: *void, __len: u64, __modes: *u8) -> *FILE #c_call #foreign libc;
+    // Open a stream that writes into a malloc'd buffer that is expanded as necessary. *BUFLOC and
+    // *SIZELOC are updated with the buffer's location and the number of characters written on fflush or
+    // fclose.
+    open_memstream :: (__bufloc: **u8, __sizeloc: *u64) -> *FILE #c_call #foreign libc;
+    // Make STREAM use buffering mode MODE. If BUF is not NULL, use N bytes of it for buffering; else
+    // allocate an internal buffer N bytes long.
+    setvbuf :: (__stream: *FILE, __buf: *u8, __modes: s32, __n: u64) -> s32 #c_call #foreign libc;
+    // If BUF is NULL, make STREAM unbuffered. Else make it use SIZE bytes of BUF for buffering.
+    setbuffer :: (__stream: *FILE, __buf: *u8, __size: u64) -> void #c_call #foreign libc;
+    // Maximum chars of output to write in MAXLEN.
+    snprintf :: (__s: *u8, __maxlen: u64, __format: *u8, varargs_0: ..Any) -> s32 #c_call #foreign libc;
+    // Read up to (and including) a DELIMITER from STREAM into *LINEPTR (and null-terminate it).
+    // *LINEPTR is a pointer returned from malloc (or NULL), pointing to *N characters of space. It is
+    // realloc'd as necessary. Returns the number of characters read (not including the null
+    // terminator), or -1 on error or EOF.
+    //
+    // These functions are not part of POSIX and therefore no official cancellation point. But due to
+    // similarity with an POSIX interface or due to the implementation they are cancellation points and
+    // therefore not marked with `__THROW`.
+    __getdelim :: (__lineptr: **u8, __n: *u64, __delimiter: s32, __stream: *FILE) -> s64 #c_call #foreign libc;
+    getdelim :: (__lineptr: **u8, __n: *u64, __delimiter: s32, __stream: *FILE) -> s64 #c_call #foreign libc;
+    // Like `getdelim`, but reads up to a newline.
+    //
+    // This function is not part of POSIX and therefore no official cancellation point. But due to
+    // similarity with an POSIX interface or due to the implementation it is a cancellation point and
+    // therefore not marked with `__THROW`.
+    getline :: (__lineptr: **u8, __n: *u64, __stream: *FILE) -> s64 #c_call #foreign libc;
+    // Read chunks of generic data from STREAM.
+    //
+    // This function is a possible cancellation point and therefore not marked with `__THROW`.
+    fread :: (__ptr: *void, __size: u64, __n: u64, __stream: *FILE) -> u64 #c_call #foreign libc;
+    // Write chunks of generic data to STREAM.
+    //
+    // This function is a possible cancellation point and therefore not marked with `__THROW`.
+    fwrite :: (__ptr: *void, __size: u64, __n: u64, __s: *FILE) -> u64 #c_call #foreign libc;
+    // Faster versions when locking is not necessary.
+    //
+    // These functions are not part of POSIX and therefore no official cancellation point. But due to
+    // similarity with an POSIX interface or due to the implementation they are cancellation points and
+    // therefore not marked with `__THROW`.
+    fread_unlocked :: (__ptr: *void, __size: u64, __n: u64, __stream: *FILE) -> u64 #c_call #foreign libc;
+    fwrite_unlocked :: (__ptr: *void, __size: u64, __n: u64, __stream: *FILE) -> u64 #c_call #foreign libc;
+    // Seek to a certain position on STREAM.
+    //
+    // This function is a possible cancellation point and therefore not marked with `__THROW`.
+    fseek :: (__stream: *FILE, __off: s64, __whence: s32) -> s32 #c_call #foreign libc;
+    // Return the current position of STREAM.
+    //
+    // This function is a possible cancellation point and therefore not marked with `__THROW`.
+    ftell :: (__stream: *FILE) -> s64 #c_call #foreign libc;
+    // Seek to a certain position on STREAM.
+    //
+    // This function is a possible cancellation point and therefore not marked with `__THROW`.
+    fseeko :: (__stream: *FILE, __off: s64, __whence: s32) -> s32 #c_call #foreign libc;
+    // Return the current position of STREAM.
+    //
+    // This function is a possible cancellation point and therefore not marked with `__THROW`.
+    ftello :: (__stream: *FILE) -> s64 #c_call #foreign libc;
+    // Get STREAM's position.
+    //
+    // This function is a possible cancellation point and therefore not marked with `__THROW`.
+    fgetpos :: (__stream: *FILE, __pos: *fpos_t) -> s32 #c_call #foreign libc;
+    // Set STREAM's position.
+    //
+    // This function is a possible cancellation point and therefore not marked with `__THROW`.
+    fsetpos :: (__stream: *FILE, __pos: *fpos_t) -> s32 #c_call #foreign libc;
+
+    obstack :: struct {
+        chunk_size: s64 #align 8; // preferred size to allocate chunks in
+        chunk: *_obstack_chunk; // address of current struct `obstack_chunk`
+        object_base: *u8; // address of object we are building
+        next_free: *u8; // where to add next char to current object
+        chunk_limit: *u8; // address of char after current chunk
+        temp: union {
+            tempint: s64 #align 8;
+            tempptr: *void;
+        }; // Temporary for some macros.
+        alignment_mask: s32; // Mask of alignment for each object.
+        // These prototypes vary based on '`use_extra_arg`', and we use casts to the prototypeless function
+        // type in all assignments, but having prototypes here quiets -Wstrict-prototypes.
+        chunkfun: (unknown0: *void, unknown1: s64) -> *_obstack_chunk #c_call;
+        freefun: (unknown0: *void, unknown1: *_obstack_chunk) -> void #c_call;
+        extra_arg: *void; // first arg for chunk alloc/dealloc funcs
+        __bitfield: u32;
+        /*
+         use_extra_arg: u32; /* 1 bits */ // chunk alloc/dealloc funcs take extra arg
+         // There is a possibility that the current chunk contains a zero-length object. This prevents
+         // freeing the chunk if we allocate a bigger chunk to replace it.
+         maybe_empty_object: u32; /* 1 bits */
+         // No longer used, as we now call the failed handler on error, but retained for binary
+         // compatibility.
+         alloc_failed: u32; /* 1 bits */
+        */
+    }
+
+    lseek :: (__fd: s32, __offset: s64, __whence: s32) -> s64 #c_call #foreign libc;
+    // Read NBYTES into BUF from FD. Return the number read, -1 for errors or 0 for EOF.
+    //
+    // This function is a cancellation point and therefore not marked with `__THROW`.
+    read :: (__fd: s32, __buf: *void, __nbytes: u64) -> s64 #c_call #foreign libc;
+    // Write N bytes of BUF to FD. Return the number written, or -1.
+    //
+    // This function is a cancellation point and therefore not marked with `__THROW`.
+    write :: (__fd: s32, __buf: *void, __n: u64) -> s64 #c_call #foreign libc;
+    // Read NBYTES into BUF from FD at the given position OFFSET without changing the file pointer.
+    // Return the number read, -1 for errors or 0 for EOF.
+    //
+    // This function is a cancellation point and therefore not marked with `__THROW`.
+    pread :: (__fd: s32, __buf: *void, __nbytes: u64, __offset: s64) -> s64 #c_call #foreign libc;
+    // Write N bytes of BUF to FD at the given position OFFSET without changing the file pointer. Return
+    // the number written, or -1.
+    //
+    // This function is a cancellation point and therefore not marked with `__THROW`.
+    pwrite :: (__fd: s32, __buf: *void, __n: u64, __offset: s64) -> s64 #c_call #foreign libc;
+    // Read NBYTES into BUF from FD at the given position OFFSET without changing the file pointer.
+    // Return the number read, -1 for errors or 0 for EOF.
+    pread64 :: (__fd: s32, __buf: *void, __nbytes: u64, __offset: s64) -> s64 #c_call #foreign libc;
+    // Write N bytes of BUF to FD at the given position OFFSET without changing the file pointer. Return
+    // the number written, or -1.
+    pwrite64 :: (__fd: s32, __buf: *void, __n: u64, __offset: s64) -> s64 #c_call #foreign libc;
+    // Get the pathname of the current working directory, and put it in SIZE bytes of BUF. Returns NULL
+    // if the directory couldn't be determined or SIZE was too small. If successful, returns BUF. In
+    // GNU, if BUF is NULL, an array is allocated with `malloc`; the array is SIZE bytes long, unless
+    // SIZE == 0, in which case it is as big as necessary.
+    getcwd :: (__buf: *u8, __size: u64) -> *u8 #c_call #foreign libc;
+    // Get file-specific configuration information about PATH.
+    pathconf :: (__path: *u8, __name: s32) -> s64 #c_call #foreign libc;
+    // Get file-specific configuration about descriptor FD.
+    fpathconf :: (__fd: s32, __name: s32) -> s64 #c_call #foreign libc;
+    // Get the value of the system variable NAME.
+    sysconf :: (__name: s32) -> s64 #c_call #foreign libc;
+    // Get the value of the string-valued system variable NAME.
+    confstr :: (__name: s32, __buf: *u8, __len: u64) -> u64 #c_call #foreign libc;
+    // Store at most BUFLEN characters of the pathname of the terminal FD is open on in BUF. Return 0 on
+    // success, otherwise an error number.
+    ttyname_r :: (__fd: s32, __buf: *u8, __buflen: u64) -> s32 #c_call #foreign libc;
+    // Read the contents of the symbolic link PATH into no more than LEN bytes of BUF. The contents are
+    // not null-terminated. Returns the number of characters read, or -1 for errors.
+    readlink :: (__path: *u8, __buf: *u8, __len: u64) -> s64 #c_call #foreign libc;
+    // Like readlink but a relative PATH is interpreted relative to FD.
+    readlinkat :: (__fd: s32, __path: *u8, __buf: *u8, __len: u64) -> s64 #c_call #foreign libc;
+    // Return at most `NAME_LEN` characters of the login name of the user in NAME. If it cannot be
+    // determined or some other error occurred, return the error code. Otherwise return 0.
+    //
+    // This function is a possible cancellation point and therefore not marked with `__THROW`.
+    getlogin_r :: (__name: *u8, __name_len: u64) -> s32 #c_call #foreign libc;
+    // Put the name of the current host in no more than LEN bytes of NAME. The result is null-terminated
+    // if LEN is large enough for the full name and the terminator.
+    gethostname :: (__name: *u8, __len: u64) -> s32 #c_call #foreign libc;
+    // Set the name of the current host to NAME, which is LEN bytes long. This call is restricted to the
+    // super-user.
+    sethostname :: (__name: *u8, __len: u64) -> s32 #c_call #foreign libc;
+    // Set the current machine's Internet number to ID. This call is restricted to the super-user.
+    sethostid :: (__id: s64) -> s32 #c_call #foreign libc;
+    // Get and set the NIS (aka YP) domain name, if any. Called just like `gethostname` and
+    // `sethostname`. The NIS domain name is usually the empty string when not using NIS.
+    getdomainname :: (__name: *u8, __len: u64) -> s32 #c_call #foreign libc;
+    setdomainname :: (__name: *u8, __len: u64) -> s32 #c_call #foreign libc;
+    // Enable statistical profiling, writing samples of the PC into at most SIZE bytes of
+    // `SAMPLE_BUFFER`; every processor clock tick while profiling is enabled, the system examines the
+    // user PC and increments `SAMPLE_BUFFER`[((PC - OFFSET) / 2) * SCALE / 65536]. If SCALE is zero,
+    // disable profiling. Returns zero on success, -1 on error.
+    profil :: (__sample_buffer: *u16, __size: u64, __offset: u64, __scale: u32) -> s32 #c_call #foreign libc;
+    // Return identifier for the current host.
+    gethostid :: () -> s64 #c_call #foreign libc;
+    truncate :: (__file: *u8, __length: s64) -> s32 #c_call #foreign libc;
+    ftruncate :: (__fd: s32, __length: s64) -> s32 #c_call #foreign libc;
+    // Increase or decrease the end of accessible data space by DELTA bytes. If successful, returns the
+    // address the previous end of data space (i.e. the beginning of the new space, if DELTA > 0);
+    // returns (void *) -1 for errors (with errno set).
+    sbrk :: (__delta: s64) -> *void #c_call #foreign libc;
+    // Invoke `system call` number SYSNO, passing it the remaining arguments. This is completely
+    // system-dependent, and not often useful.
+    //
+    // In Unix, `syscall` sets `errno` for all errors and most calls return -1 for errors; in many
+    // systems you cannot pass arguments or get return values for all system calls (`pipe`, `fork`, and
+    // `getppid` typically among them).
+    //
+    // In Mach, all system calls take normal arguments and always return an error code (zero for
+    // success).
+    syscall :: (__sysno: s64, varargs_0: ..Any) -> s64 #c_call #foreign libc;
+    lockf :: (__fd: s32, __cmd: s32, __len: s64) -> s32 #c_call #foreign libc;
+    // Copy LENGTH bytes from INFD to OUTFD.
+    copy_file_range :: (__infd: s32, __pinoff: *s64, __outfd: s32, __poutoff: *s64, __length: u64, __flags: u32) -> s64 #c_call #foreign libc;
+    // Swab pairs bytes in the first N bytes of the area pointed to by FROM and copy the result to TO.
+    // The value of TO must not be in the range [FROM - N + 1, FROM - 1]. If N is odd the first byte in
+    // FROM is without partner.
+    swab :: (__from: *void, __to: *void, __n: s64) -> void #c_call #foreign libc;
+    readahead :: (__fd: s32, __offset: s64, __count: u64) -> s64 #c_call #foreign libc;
+    vmsplice :: (__fdout: s32, __iov: *iovec, __count: u64, __flags: u32) -> s64 #c_call #foreign libc;
+    splice :: (__fdin: s32, __offin: *s64, __fdout: s32, __offout: *s64, __len: u64, __flags: u32) -> s64 #c_call #foreign libc;
+    tee :: (__fdin: s32, __fdout: s32, __len: u64, __flags: u32) -> s64 #c_call #foreign libc;
+    fallocate :: (__fd: s32, __mode: s32, __offset: s64, __len: s64) -> s32 #c_call #foreign libc;
+    fcntl :: (__fd: s32, __cmd: s32, varargs_0: ..Any) -> s32 #c_call #foreign libc;
+    fcntl64 :: (__fd: s32, __cmd: s32, varargs_0: ..Any) -> s32 #c_call #foreign libc;
+    open :: (__file: *u8, __oflag: s32, varargs_0: ..Any) -> s32 #c_call #foreign libc;
+    openat :: (__fd: s32, __file: *u8, __oflag: s32, varargs_0: ..Any) -> s32 #c_call #foreign libc;
+    creat :: (__file: *u8, __mode: mode_t) -> s32 #c_call #foreign libc;
+    posix_fadvise :: (__fd: s32, __offset: s64, __len: s64, __advise: s32) -> s32 #c_call #foreign libc;
+    posix_fallocate :: (__fd: s32, __offset: s64, __len: s64) -> s32 #c_call #foreign libc;
+    stat64 :: (__file: *u8, __buf: *stat64_t) -> s32 #c_call #foreign libc;
+    fstat64 :: (__fd: s32, __buf: *stat64_t) -> s32 #c_call #foreign libc;
+    fstatat :: (__fd: s32, __file: *u8, __buf: *stat_t, __flag: s32) -> s32 #c_call #foreign libc;
+    fstatat64 :: (__fd: s32, __file: *u8, __buf: *stat64_t, __flag: s32) -> s32 #c_call #foreign libc;
+    lstat64 :: (__file: *u8, __buf: *stat64_t) -> s32 #c_call #foreign libc;
+    // Set file access and modification times relative to directory file descriptor.
+    utimensat :: (__fd: s32, __path: *u8, __times: *[2] timespec, __flags: s32) -> s32 #c_call #foreign libc;
+    // Set file access and modification times of the file associated with FD.
+    futimens :: (__fd: s32, __times: *[2] timespec) -> s32 #c_call #foreign libc;
+
+    readdir :: (__dirp: *DIR) -> *dirent #c_call #foreign libc;
+    readdir_r :: (__dirp: *DIR, __entry: *dirent, __result: **dirent) -> s32 #c_call #foreign libc;
+    // Seek to position POS on DIRP.
+    seekdir :: (__dirp: *DIR, __pos: s64) -> void #c_call #foreign libc;
+    // Return the current position of DIRP.
+    telldir :: (__dirp: *DIR) -> s64 #c_call #foreign libc;
+    scandir :: (__dir: *u8, __namelist: ***dirent, __selector: (unknown0: *dirent) -> s32 #c_call, __cmp: (unknown0: **dirent, unknown1: **dirent) -> s32 #c_call) -> s32 #c_call #foreign libc;
+    scandirat :: (__dfd: s32, __dir: *u8, __namelist: ***dirent, __selector: (unknown0: *dirent) -> s32 #c_call, __cmp: (unknown0: **dirent, unknown1: **dirent) -> s32 #c_call) -> s32 #c_call #foreign libc;
+    alphasort :: (__e1: **dirent, __e2: **dirent) -> s32 #c_call #foreign libc;
+    getdirentries :: (__fd: s32, __buf: *u8, __nbytes: u64, __basep: *s64) -> s64 #c_call #foreign libc;
+    getdirentries64 :: (__fd: s32, __buf: *u8, __nbytes: u64, __basep: *s64) -> s64 #c_call #foreign libc;
+    versionsort :: (__e1: **dirent, __e2: **dirent) -> s32 #c_call #foreign libc;
+    getdents64 :: (__fd: s32, __buffer: *void, __length: u64) -> s64 #c_call #foreign libc;
+    // Read data from file descriptor FD, and put the result in the buffers described by IOVEC, which is
+    // a vector of COUNT 'struct iovec's. The buffers are filled in the order specified. Operates just
+    // like 'read' (see <unistd.h>) except that data are put in IOVEC instead of a contiguous buffer.
+    //
+    // This function is a cancellation point and therefore not marked with `__THROW`.
+    readv :: (__fd: s32, __iovec: *iovec, __count: s32) -> s64 #c_call #foreign libc;
+    // Write data pointed by the buffers described by IOVEC, which is a vector of COUNT 'struct iovec's,
+    // to file descriptor FD. The data is written in the order specified. Operates just like 'write'
+    // (see <unistd.h>) except that the data are taken from IOVEC instead of a contiguous buffer.
+    //
+    // This function is a cancellation point and therefore not marked with `__THROW`.
+    writev :: (__fd: s32, __iovec: *iovec, __count: s32) -> s64 #c_call #foreign libc;
+    // Read data from file descriptor FD at the given position OFFSET without change the file pointer,
+    // and put the result in the buffers described by IOVEC, which is a vector of COUNT 'struct iovec's.
+    // The buffers are filled in the order specified. Operates just like 'pread' (see <unistd.h>) except
+    // that data are put in IOVEC instead of a contiguous buffer.
+    //
+    // This function is a cancellation point and therefore not marked with `__THROW`.
+    preadv :: (__fd: s32, __iovec: *iovec, __count: s32, __offset: s64) -> s64 #c_call #foreign libc;
+    // Write data pointed by the buffers described by IOVEC, which is a vector of COUNT 'struct iovec's,
+    // to file descriptor FD at the given position OFFSET without change the file pointer. The data is
+    // written in the order specified. Operates just like 'pwrite' (see <unistd.h>) except that the data
+    // are taken from IOVEC instead of a contiguous buffer.
+    //
+    // This function is a cancellation point and therefore not marked with `__THROW`.
+    pwritev :: (__fd: s32, __iovec: *iovec, __count: s32, __offset: s64) -> s64 #c_call #foreign libc;
+    // Read data from file descriptor FD at the given position OFFSET without change the file pointer,
+    // and put the result in the buffers described by IOVEC, which is a vector of COUNT 'struct iovec's.
+    // The buffers are filled in the order specified. Operates just like 'pread' (see <unistd.h>) except
+    // that data are put in IOVEC instead of a contiguous buffer.
+    //
+    // This function is a cancellation point and therefore not marked with `__THROW`.
+    preadv64 :: (__fd: s32, __iovec: *iovec, __count: s32, __offset: s64) -> s64 #c_call #foreign libc;
+    // Write data pointed by the buffers described by IOVEC, which is a vector of COUNT 'struct iovec's,
+    // to file descriptor FD at the given position OFFSET without change the file pointer. The data is
+    // written in the order specified. Operates just like 'pwrite' (see <unistd.h>) except that the data
+    // are taken from IOVEC instead of a contiguous buffer.
+    //
+    // This function is a cancellation point and therefore not marked with `__THROW`.
+    pwritev64 :: (__fd: s32, __iovec: *iovec, __count: s32, __offset: s64) -> s64 #c_call #foreign libc;
+    // Same as preadv but with an additional flag argumenti defined at uio.h.
+    preadv2 :: (__fp: s32, __iovec: *iovec, __count: s32, __offset: s64, ___flags: s32) -> s64 #c_call #foreign libc;
+    // Same as preadv but with an additional flag argument defined at uio.h.
+    pwritev2 :: (__fd: s32, __iodev: *iovec, __count: s32, __offset: s64, __flags: s32) -> s64 #c_call #foreign libc;
+    // Same as preadv but with an additional flag argumenti defined at uio.h.
+    preadv64v2 :: (__fp: s32, __iovec: *iovec, __count: s32, __offset: s64, ___flags: s32) -> s64 #c_call #foreign libc;
+    // Same as preadv but with an additional flag argument defined at uio.h.
+    pwritev64v2 :: (__fd: s32, __iodev: *iovec, __count: s32, __offset: s64, __flags: s32) -> s64 #c_call #foreign libc;
+
+    _obstack_chunk :: struct {
+        limit: *u8 #align 8; // 1 past end of this chunk
+        prev: *_obstack_chunk; // address of prior chunk or NULL
+        contents: [4] u8; // objects begin here
+    }
+
+    _obstack_begin :: (unknown0: *obstack, unknown1: s32, unknown2: s32, unknown3: (unknown0: s64) -> *void #c_call, unknown4: (unknown0: *void) -> void #c_call) -> s32 #c_call #foreign libc;
+    _obstack_begin_1 :: (unknown0: *obstack, unknown1: s32, unknown2: s32, unknown3: (unknown0: *void, unknown1: s64) -> *void #c_call, unknown4: (unknown0: *void, unknown1: *void) -> void #c_call, unknown5: *void) -> s32 #c_call #foreign libc;
 }
 
 DT_UNKNOWN :: 0;
@@ -974,3402 +1707,6 @@ DT_SOCK :: 12;
 DT_WHT :: 14;
 MAXNAMLEN :: NAME_MAX;
 UIO_MAXIOV :: __IOV_MAX;
-
-#if CPU == .X64 {
-    // x32 syscall flag bit. Some user programs expect syscall NR macros and `__X32_SYSCALL_BIT` to have
-    // type int, even though syscall numbers are, for practical purposes, unsigned long.
-    //
-    // Fortunately, expressions like (nr & ~`__X32_SYSCALL_BIT`) do the right thing regardless.
-    __X32_SYSCALL_BIT :: 0x40000000;
-    __NR_read :: 0x0;
-    __NR_write :: 1;
-    __NR_open :: 2;
-    __NR_close :: 3;
-    __NR_stat :: 4;
-    __NR_fstat :: 5;
-    __NR_lstat :: 6;
-    __NR_poll :: 7;
-    __NR_lseek :: 8;
-    __NR_mmap :: 9;
-    __NR_mprotect :: 10;
-    __NR_munmap :: 11;
-    __NR_brk :: 12;
-    __NR_rt_sigaction :: 13;
-    __NR_rt_sigprocmask :: 14;
-    __NR_rt_sigreturn :: 15;
-    __NR_ioctl :: 16;
-    __NR_pread64 :: 17;
-    __NR_pwrite64 :: 18;
-    __NR_readv :: 19;
-    __NR_writev :: 20;
-    __NR_access :: 21;
-    __NR_pipe :: 22;
-    __NR_select :: 23;
-    __NR_sched_yield :: 24;
-    __NR_mremap :: 25;
-    __NR_msync :: 26;
-    __NR_mincore :: 27;
-    __NR_madvise :: 28;
-    __NR_shmget :: 29;
-    __NR_shmat :: 30;
-    __NR_shmctl :: 31;
-    __NR_dup :: 32;
-    __NR_dup2 :: 33;
-    __NR_pause :: 34;
-    __NR_nanosleep :: 35;
-    __NR_getitimer :: 36;
-    __NR_alarm :: 37;
-    __NR_setitimer :: 38;
-    __NR_getpid :: 39;
-    __NR_sendfile :: 40;
-    __NR_socket :: 41;
-    __NR_connect :: 42;
-    __NR_accept :: 43;
-    __NR_sendto :: 44;
-    __NR_recvfrom :: 45;
-    __NR_sendmsg :: 46;
-    __NR_recvmsg :: 47;
-    __NR_shutdown :: 48;
-    __NR_bind :: 49;
-    __NR_listen :: 50;
-    __NR_getsockname :: 51;
-    __NR_getpeername :: 52;
-    __NR_socketpair :: 53;
-    __NR_setsockopt :: 54;
-    __NR_getsockopt :: 55;
-    __NR_clone :: 56;
-    __NR_fork :: 57;
-    __NR_vfork :: 58;
-    __NR_execve :: 59;
-    __NR_exit :: 60;
-    __NR_wait4 :: 61;
-    __NR_kill :: 62;
-    __NR_uname :: 63;
-    __NR_semget :: 64;
-    __NR_semop :: 65;
-    __NR_semctl :: 66;
-    __NR_shmdt :: 67;
-    __NR_msgget :: 68;
-    __NR_msgsnd :: 69;
-    __NR_msgrcv :: 70;
-    __NR_msgctl :: 71;
-    __NR_fcntl :: 72;
-    __NR_flock :: 73;
-    __NR_fsync :: 74;
-    __NR_fdatasync :: 75;
-    __NR_truncate :: 76;
-    __NR_ftruncate :: 77;
-    __NR_getdents :: 78;
-    __NR_getcwd :: 79;
-    __NR_chdir :: 80;
-    __NR_fchdir :: 81;
-    __NR_rename :: 82;
-    __NR_mkdir :: 83;
-    __NR_rmdir :: 84;
-    __NR_creat :: 85;
-    __NR_link :: 86;
-    __NR_unlink :: 87;
-    __NR_symlink :: 88;
-    __NR_readlink :: 89;
-    __NR_chmod :: 90;
-    __NR_fchmod :: 91;
-    __NR_chown :: 92;
-    __NR_fchown :: 93;
-    __NR_lchown :: 94;
-    __NR_umask :: 95;
-    __NR_gettimeofday :: 96;
-    __NR_getrlimit :: 97;
-    __NR_getrusage :: 98;
-    __NR_sysinfo :: 99;
-    __NR_times :: 100;
-    __NR_ptrace :: 101;
-    __NR_getuid :: 102;
-    __NR_syslog :: 103;
-    __NR_getgid :: 104;
-    __NR_setuid :: 105;
-    __NR_setgid :: 106;
-    __NR_geteuid :: 107;
-    __NR_getegid :: 108;
-    __NR_setpgid :: 109;
-    __NR_getppid :: 110;
-    __NR_getpgrp :: 111;
-    __NR_setsid :: 112;
-    __NR_setreuid :: 113;
-    __NR_setregid :: 114;
-    __NR_getgroups :: 115;
-    __NR_setgroups :: 116;
-    __NR_setresuid :: 117;
-    __NR_getresuid :: 118;
-    __NR_setresgid :: 119;
-    __NR_getresgid :: 120;
-    __NR_getpgid :: 121;
-    __NR_setfsuid :: 122;
-    __NR_setfsgid :: 123;
-    __NR_getsid :: 124;
-    __NR_capget :: 125;
-    __NR_capset :: 126;
-    __NR_rt_sigpending :: 127;
-    __NR_rt_sigtimedwait :: 128;
-    __NR_rt_sigqueueinfo :: 129;
-    __NR_rt_sigsuspend :: 130;
-    __NR_sigaltstack :: 131;
-    __NR_utime :: 132;
-    __NR_mknod :: 133;
-    __NR_uselib :: 134;
-    __NR_personality :: 135;
-    __NR_ustat :: 136;
-    __NR_statfs :: 137;
-    __NR_fstatfs :: 138;
-    __NR_sysfs :: 139;
-    __NR_getpriority :: 140;
-    __NR_setpriority :: 141;
-    __NR_sched_setparam :: 142;
-    __NR_sched_getparam :: 143;
-    __NR_sched_setscheduler :: 144;
-    __NR_sched_getscheduler :: 145;
-    __NR_sched_get_priority_max :: 146;
-    __NR_sched_get_priority_min :: 147;
-    __NR_sched_rr_get_interval :: 148;
-    __NR_mlock :: 149;
-    __NR_munlock :: 150;
-    __NR_mlockall :: 151;
-    __NR_munlockall :: 152;
-    __NR_vhangup :: 153;
-    __NR_modify_ldt :: 154;
-    __NR_pivot_root :: 155;
-    __NR__sysctl :: 156;
-    __NR_prctl :: 157;
-    __NR_arch_prctl :: 158;
-    __NR_adjtimex :: 159;
-    __NR_setrlimit :: 160;
-    __NR_chroot :: 161;
-    __NR_sync :: 162;
-    __NR_acct :: 163;
-    __NR_settimeofday :: 164;
-    __NR_mount :: 165;
-    __NR_umount2 :: 166;
-    __NR_swapon :: 167;
-    __NR_swapoff :: 168;
-    __NR_reboot :: 169;
-    __NR_sethostname :: 170;
-    __NR_setdomainname :: 171;
-    __NR_iopl :: 172;
-    __NR_ioperm :: 173;
-    __NR_create_module :: 174;
-    __NR_init_module :: 175;
-    __NR_delete_module :: 176;
-    __NR_get_kernel_syms :: 177;
-    __NR_query_module :: 178;
-    __NR_quotactl :: 179;
-    __NR_nfsservctl :: 180;
-    __NR_getpmsg :: 181;
-    __NR_putpmsg :: 182;
-    __NR_afs_syscall :: 183;
-    __NR_tuxcall :: 184;
-    __NR_security :: 185;
-    __NR_gettid :: 186;
-    __NR_readahead :: 187;
-    __NR_setxattr :: 188;
-    __NR_lsetxattr :: 189;
-    __NR_fsetxattr :: 190;
-    __NR_getxattr :: 191;
-    __NR_lgetxattr :: 192;
-    __NR_fgetxattr :: 193;
-    __NR_listxattr :: 194;
-    __NR_llistxattr :: 195;
-    __NR_flistxattr :: 196;
-    __NR_removexattr :: 197;
-    __NR_lremovexattr :: 198;
-    __NR_fremovexattr :: 199;
-    __NR_tkill :: 200;
-    __NR_time :: 201;
-    __NR_futex :: 202;
-    __NR_sched_setaffinity :: 203;
-    __NR_sched_getaffinity :: 204;
-    __NR_set_thread_area :: 205;
-    __NR_io_setup :: 206;
-    __NR_io_destroy :: 207;
-    __NR_io_getevents :: 208;
-    __NR_io_submit :: 209;
-    __NR_io_cancel :: 210;
-    __NR_get_thread_area :: 211;
-    __NR_lookup_dcookie :: 212;
-    __NR_epoll_create :: 213;
-    __NR_epoll_ctl_old :: 214;
-    __NR_epoll_wait_old :: 215;
-    __NR_remap_file_pages :: 216;
-    __NR_getdents64 :: 217;
-    __NR_set_tid_address :: 218;
-    __NR_restart_syscall :: 219;
-    __NR_semtimedop :: 220;
-    __NR_fadvise64 :: 221;
-    __NR_timer_create :: 222;
-    __NR_timer_settime :: 223;
-    __NR_timer_gettime :: 224;
-    __NR_timer_getoverrun :: 225;
-    __NR_timer_delete :: 226;
-    __NR_clock_settime :: 227;
-    __NR_clock_gettime :: 228;
-    __NR_clock_getres :: 229;
-    __NR_clock_nanosleep :: 230;
-    __NR_exit_group :: 231;
-    __NR_epoll_wait :: 232;
-    __NR_epoll_ctl :: 233;
-    __NR_tgkill :: 234;
-    __NR_utimes :: 235;
-    __NR_vserver :: 236;
-    __NR_mbind :: 237;
-    __NR_set_mempolicy :: 238;
-    __NR_get_mempolicy :: 239;
-    __NR_mq_open :: 240;
-    __NR_mq_unlink :: 241;
-    __NR_mq_timedsend :: 242;
-    __NR_mq_timedreceive :: 243;
-    __NR_mq_notify :: 244;
-    __NR_mq_getsetattr :: 245;
-    __NR_kexec_load :: 246;
-    __NR_waitid :: 247;
-    __NR_add_key :: 248;
-    __NR_request_key :: 249;
-    __NR_keyctl :: 250;
-    __NR_ioprio_set :: 251;
-    __NR_ioprio_get :: 252;
-    __NR_inotify_init :: 253;
-    __NR_inotify_add_watch :: 254;
-    __NR_inotify_rm_watch :: 255;
-    __NR_migrate_pages :: 256;
-    __NR_openat :: 257;
-    __NR_mkdirat :: 258;
-    __NR_mknodat :: 259;
-    __NR_fchownat :: 260;
-    __NR_futimesat :: 261;
-    __NR_newfstatat :: 262;
-    __NR_unlinkat :: 263;
-    __NR_renameat :: 264;
-    __NR_linkat :: 265;
-    __NR_symlinkat :: 266;
-    __NR_readlinkat :: 267;
-    __NR_fchmodat :: 268;
-    __NR_faccessat :: 269;
-    __NR_pselect6 :: 270;
-    __NR_ppoll :: 271;
-    __NR_unshare :: 272;
-    __NR_set_robust_list :: 273;
-    __NR_get_robust_list :: 274;
-    __NR_splice :: 275;
-    __NR_tee :: 276;
-    __NR_sync_file_range :: 277;
-    __NR_vmsplice :: 278;
-    __NR_move_pages :: 279;
-    __NR_utimensat :: 280;
-    __NR_epoll_pwait :: 281;
-    __NR_signalfd :: 282;
-    __NR_timerfd_create :: 283;
-    __NR_eventfd :: 284;
-    __NR_fallocate :: 285;
-    __NR_timerfd_settime :: 286;
-    __NR_timerfd_gettime :: 287;
-    __NR_accept4 :: 288;
-    __NR_signalfd4 :: 289;
-    __NR_eventfd2 :: 290;
-    __NR_epoll_create1 :: 291;
-    __NR_dup3 :: 292;
-    __NR_pipe2 :: 293;
-    __NR_inotify_init1 :: 294;
-    __NR_preadv :: 295;
-    __NR_pwritev :: 296;
-    __NR_rt_tgsigqueueinfo :: 297;
-    __NR_perf_event_open :: 298;
-    __NR_recvmmsg :: 299;
-    __NR_fanotify_init :: 300;
-    __NR_fanotify_mark :: 301;
-    __NR_prlimit64 :: 302;
-    __NR_name_to_handle_at :: 303;
-    __NR_open_by_handle_at :: 304;
-    __NR_clock_adjtime :: 305;
-    __NR_syncfs :: 306;
-    __NR_sendmmsg :: 307;
-    __NR_setns :: 308;
-    __NR_getcpu :: 309;
-    __NR_process_vm_readv :: 310;
-    __NR_process_vm_writev :: 311;
-    __NR_kcmp :: 312;
-    __NR_finit_module :: 313;
-    __NR_sched_setattr :: 314;
-    __NR_sched_getattr :: 315;
-    __NR_renameat2 :: 316;
-    __NR_seccomp :: 317;
-    __NR_getrandom :: 318;
-    __NR_memfd_create :: 319;
-    __NR_kexec_file_load :: 320;
-    __NR_bpf :: 321;
-    __NR_execveat :: 322;
-    __NR_userfaultfd :: 323;
-    __NR_membarrier :: 324;
-    __NR_mlock2 :: 325;
-    __NR_copy_file_range :: 326;
-    __NR_preadv2 :: 327;
-    __NR_pwritev2 :: 328;
-    __NR_pkey_mprotect :: 329;
-    __NR_pkey_alloc :: 330;
-    __NR_pkey_free :: 331;
-    __NR_statx :: 332;
-    __NR_io_pgetevents :: 333;
-    __NR_rseq :: 334;
-    __NR_pidfd_send_signal :: 424;
-    __NR_io_uring_setup :: 425;
-    __NR_io_uring_enter :: 426;
-    __NR_io_uring_register :: 427;
-    __NR_open_tree :: 428;
-    __NR_move_mount :: 429;
-    __NR_fsopen :: 430;
-    __NR_fsconfig :: 431;
-    __NR_fsmount :: 432;
-    __NR_fspick :: 433;
-    __NR_pidfd_open :: 434;
-    __NR_clone3 :: 435;
-    __NR_close_range :: 436;
-    __NR_openat2 :: 437;
-    __NR_pidfd_getfd :: 438;
-    __NR_faccessat2 :: 439;
-    __NR_process_madvise :: 440;
-    __NR_epoll_pwait2 :: 441;
-    __NR_mount_setattr :: 442;
-    __NR_quotactl_fd :: 443;
-    __NR_landlock_create_ruleset :: 444;
-    __NR_landlock_add_rule :: 445;
-    __NR_landlock_restrict_self :: 446;
-    __NR_memfd_secret :: 447;
-    __NR_process_mrelease :: 448;
-    __NR_futex_waitv :: 449;
-    __NR_set_mempolicy_home_node :: 450;
-} else #if CPU == .ARM64 {
-    __NR_io_setup :: 0x0;
-    __NR_io_destroy :: 1;
-    __NR_io_submit :: 2;
-    __NR_io_cancel :: 3;
-    __NR_io_getevents :: 4;
-    // fs/xattr.c
-    __NR_setxattr :: 5;
-    __NR_lsetxattr :: 6;
-    __NR_fsetxattr :: 7;
-    __NR_getxattr :: 8;
-    __NR_lgetxattr :: 9;
-    __NR_fgetxattr :: 10;
-    __NR_listxattr :: 11;
-    __NR_llistxattr :: 12;
-    __NR_flistxattr :: 13;
-    __NR_removexattr :: 14;
-    __NR_lremovexattr :: 15;
-    __NR_fremovexattr :: 16;
-    // fs/dcache.c
-    __NR_getcwd :: 17;
-    // fs/cookies.c
-    __NR_lookup_dcookie :: 18;
-    // fs/eventfd.c
-    __NR_eventfd2 :: 19;
-    // fs/eventpoll.c
-    __NR_epoll_create1 :: 20;
-    __NR_epoll_ctl :: 21;
-    __NR_epoll_pwait :: 22;
-    // fs/fcntl.c
-    __NR_dup :: 23;
-    __NR_dup3 :: 24;
-    __NR3264_fcntl :: 25;
-    // fs/inotify_user.c
-    __NR_inotify_init1 :: 26;
-    __NR_inotify_add_watch :: 27;
-    __NR_inotify_rm_watch :: 28;
-    // fs/ioctl.c
-    __NR_ioctl :: 29;
-    // fs/ioprio.c
-    __NR_ioprio_set :: 30;
-    __NR_ioprio_get :: 31;
-    // fs/locks.c
-    __NR_flock :: 32;
-    // fs/namei.c
-    __NR_mknodat :: 33;
-    __NR_mkdirat :: 34;
-    __NR_unlinkat :: 35;
-    __NR_symlinkat :: 36;
-    __NR_linkat :: 37;
-    // renameat is superseded with flags by renameat2
-    __NR_renameat :: 38;
-    // fs/namespace.c
-    __NR_umount2 :: 39;
-    __NR_mount :: 40;
-    __NR_pivot_root :: 41;
-    // fs/nfsctl.c
-    __NR_nfsservctl :: 42;
-    // fs/open.c
-    __NR3264_statfs :: 43;
-    __NR3264_fstatfs :: 44;
-    __NR3264_truncate :: 45;
-    __NR3264_ftruncate :: 46;
-    __NR_fallocate :: 47;
-    __NR_faccessat :: 48;
-    __NR_chdir :: 49;
-    __NR_fchdir :: 50;
-    __NR_chroot :: 51;
-    __NR_fchmod :: 52;
-    __NR_fchmodat :: 53;
-    __NR_fchownat :: 54;
-    __NR_fchown :: 55;
-    __NR_openat :: 56;
-    __NR_close :: 57;
-    __NR_vhangup :: 58;
-    // fs/pipe.c
-    __NR_pipe2 :: 59;
-    // fs/quota.c
-    __NR_quotactl :: 60;
-    // fs/readdir.c
-    __NR_getdents64 :: 61;
-    // fs/read_write.c
-    __NR3264_lseek :: 62;
-    __NR_read :: 63;
-    __NR_write :: 64;
-    __NR_readv :: 65;
-    __NR_writev :: 66;
-    __NR_pread64 :: 67;
-    __NR_pwrite64 :: 68;
-    __NR_preadv :: 69;
-    __NR_pwritev :: 70;
-    // fs/sendfile.c
-    __NR3264_sendfile :: 71;
-    __NR_pselect6 :: 72;
-    __NR_ppoll :: 73;
-    // fs/signalfd.c
-    __NR_signalfd4 :: 74;
-    // fs/splice.c
-    __NR_vmsplice :: 75;
-    __NR_splice :: 76;
-    __NR_tee :: 77;
-    // fs/stat.c
-    __NR_readlinkat :: 78;
-    __NR3264_fstatat :: 79;
-    __NR3264_fstat :: 80;
-    // fs/sync.c
-    __NR_sync :: 81;
-    __NR_fsync :: 82;
-    __NR_fdatasync :: 83;
-    __NR_sync_file_range :: 84;
-    // fs/timerfd.c
-    __NR_timerfd_create :: 85;
-    __NR_timerfd_settime :: 86;
-    __NR_timerfd_gettime :: 87;
-    __NR_utimensat :: 88;
-    // kernel/acct.c
-    __NR_acct :: 89;
-    // kernel/capability.c
-    __NR_capget :: 90;
-    __NR_capset :: 91;
-    // kernel/exec_domain.c
-    __NR_personality :: 92;
-    // kernel/exit.c
-    __NR_exit :: 93;
-    __NR_exit_group :: 94;
-    __NR_waitid :: 95;
-    // kernel/fork.c
-    __NR_set_tid_address :: 96;
-    __NR_unshare :: 97;
-    __NR_futex :: 98;
-    __NR_set_robust_list :: 99;
-    __NR_get_robust_list :: 100;
-    __NR_nanosleep :: 101;
-    // kernel/itimer.c
-    __NR_getitimer :: 102;
-    __NR_setitimer :: 103;
-    // kernel/kexec.c
-    __NR_kexec_load :: 104;
-    // kernel/module.c
-    __NR_init_module :: 105;
-    __NR_delete_module :: 106;
-    // kernel/posix-timers.c
-    __NR_timer_create :: 107;
-    __NR_timer_gettime :: 108;
-    __NR_timer_getoverrun :: 109;
-    __NR_timer_settime :: 110;
-    __NR_timer_delete :: 111;
-    __NR_clock_settime :: 112;
-    __NR_clock_gettime :: 113;
-    __NR_clock_getres :: 114;
-    __NR_clock_nanosleep :: 115;
-    // kernel/printk.c
-    __NR_syslog :: 116;
-    // kernel/ptrace.c
-    __NR_ptrace :: 117;
-    // kernel/sched/core.c
-    __NR_sched_setparam :: 118;
-    __NR_sched_setscheduler :: 119;
-    __NR_sched_getscheduler :: 120;
-    __NR_sched_getparam :: 121;
-    __NR_sched_setaffinity :: 122;
-    __NR_sched_getaffinity :: 123;
-    __NR_sched_yield :: 124;
-    __NR_sched_get_priority_max :: 125;
-    __NR_sched_get_priority_min :: 126;
-    __NR_sched_rr_get_interval :: 127;
-    // kernel/signal.c
-    __NR_restart_syscall :: 128;
-    __NR_kill :: 129;
-    __NR_tkill :: 130;
-    __NR_tgkill :: 131;
-    __NR_sigaltstack :: 132;
-    __NR_rt_sigsuspend :: 133;
-    __NR_rt_sigaction :: 134;
-    __NR_rt_sigprocmask :: 135;
-    __NR_rt_sigpending :: 136;
-    __NR_rt_sigtimedwait :: 137;
-    __NR_rt_sigqueueinfo :: 138;
-    __NR_rt_sigreturn :: 139;
-    // kernel/sys.c
-    __NR_setpriority :: 140;
-    __NR_getpriority :: 141;
-    __NR_reboot :: 142;
-    __NR_setregid :: 143;
-    __NR_setgid :: 144;
-    __NR_setreuid :: 145;
-    __NR_setuid :: 146;
-    __NR_setresuid :: 147;
-    __NR_getresuid :: 148;
-    __NR_setresgid :: 149;
-    __NR_getresgid :: 150;
-    __NR_setfsuid :: 151;
-    __NR_setfsgid :: 152;
-    __NR_times :: 153;
-    __NR_setpgid :: 154;
-    __NR_getpgid :: 155;
-    __NR_getsid :: 156;
-    __NR_setsid :: 157;
-    __NR_getgroups :: 158;
-    __NR_setgroups :: 159;
-    __NR_uname :: 160;
-    __NR_sethostname :: 161;
-    __NR_setdomainname :: 162;
-    // getrlimit and setrlimit are superseded with prlimit64
-    __NR_getrlimit :: 163;
-    __NR_setrlimit :: 164;
-    __NR_getrusage :: 165;
-    __NR_umask :: 166;
-    __NR_prctl :: 167;
-    __NR_getcpu :: 168;
-    __NR_gettimeofday :: 169;
-    __NR_settimeofday :: 170;
-    __NR_adjtimex :: 171;
-    // kernel/sys.c
-    __NR_getpid :: 172;
-    __NR_getppid :: 173;
-    __NR_getuid :: 174;
-    __NR_geteuid :: 175;
-    __NR_getgid :: 176;
-    __NR_getegid :: 177;
-    __NR_gettid :: 178;
-    __NR_sysinfo :: 179;
-    // ipc/mqueue.c
-    __NR_mq_open :: 180;
-    __NR_mq_unlink :: 181;
-    __NR_mq_timedsend :: 182;
-    __NR_mq_timedreceive :: 183;
-    __NR_mq_notify :: 184;
-    __NR_mq_getsetattr :: 185;
-    // ipc/msg.c
-    __NR_msgget :: 186;
-    __NR_msgctl :: 187;
-    __NR_msgrcv :: 188;
-    __NR_msgsnd :: 189;
-    // ipc/sem.c
-    __NR_semget :: 190;
-    __NR_semctl :: 191;
-    __NR_semtimedop :: 192;
-    __NR_semop :: 193;
-    // ipc/shm.c
-    __NR_shmget :: 194;
-    __NR_shmctl :: 195;
-    __NR_shmat :: 196;
-    __NR_shmdt :: 197;
-    // net/socket.c
-    __NR_socket :: 198;
-    __NR_socketpair :: 199;
-    __NR_bind :: 200;
-    __NR_listen :: 201;
-    __NR_accept :: 202;
-    __NR_connect :: 203;
-    __NR_getsockname :: 204;
-    __NR_getpeername :: 205;
-    __NR_sendto :: 206;
-    __NR_recvfrom :: 207;
-    __NR_setsockopt :: 208;
-    __NR_getsockopt :: 209;
-    __NR_shutdown :: 210;
-    __NR_sendmsg :: 211;
-    __NR_recvmsg :: 212;
-    // mm/filemap.c
-    __NR_readahead :: 213;
-    // mm/nommu.c, also with MMU
-    __NR_brk :: 214;
-    __NR_munmap :: 215;
-    __NR_mremap :: 216;
-    // security/keys/keyctl.c
-    __NR_add_key :: 217;
-    __NR_request_key :: 218;
-    __NR_keyctl :: 219;
-    // arch/example/kernel/sys_example.c
-    __NR_clone :: 220;
-    __NR_execve :: 221;
-    __NR3264_mmap :: 222;
-    // mm/fadvise.c
-    __NR3264_fadvise64 :: 223;
-    __NR_swapon :: 224;
-    __NR_swapoff :: 225;
-    __NR_mprotect :: 226;
-    __NR_msync :: 227;
-    __NR_mlock :: 228;
-    __NR_munlock :: 229;
-    __NR_mlockall :: 230;
-    __NR_munlockall :: 231;
-    __NR_mincore :: 232;
-    __NR_madvise :: 233;
-    __NR_remap_file_pages :: 234;
-    __NR_mbind :: 235;
-    __NR_get_mempolicy :: 236;
-    __NR_set_mempolicy :: 237;
-    __NR_migrate_pages :: 238;
-    __NR_move_pages :: 239;
-    __NR_rt_tgsigqueueinfo :: 240;
-    __NR_perf_event_open :: 241;
-    __NR_accept4 :: 242;
-    __NR_recvmmsg :: 243;
-    // Architectures may provide up to 16 syscalls of their own starting with this value.
-    __NR_arch_specific_syscall :: 244;
-    __NR_wait4 :: 260;
-    __NR_prlimit64 :: 261;
-    __NR_fanotify_init :: 262;
-    __NR_fanotify_mark :: 263;
-    __NR_name_to_handle_at :: 264;
-    __NR_open_by_handle_at :: 265;
-    __NR_clock_adjtime :: 266;
-    __NR_syncfs :: 267;
-    __NR_setns :: 268;
-    __NR_sendmmsg :: 269;
-    __NR_process_vm_readv :: 270;
-    __NR_process_vm_writev :: 271;
-    __NR_kcmp :: 272;
-    __NR_finit_module :: 273;
-    __NR_sched_setattr :: 274;
-    __NR_sched_getattr :: 275;
-    __NR_renameat2 :: 276;
-    __NR_seccomp :: 277;
-    __NR_getrandom :: 278;
-    __NR_memfd_create :: 279;
-    __NR_bpf :: 280;
-    __NR_execveat :: 281;
-    __NR_userfaultfd :: 282;
-    __NR_membarrier :: 283;
-    __NR_mlock2 :: 284;
-    __NR_copy_file_range :: 285;
-    __NR_preadv2 :: 286;
-    __NR_pwritev2 :: 287;
-    __NR_pkey_mprotect :: 288;
-    __NR_pkey_alloc :: 289;
-    __NR_pkey_free :: 290;
-    __NR_statx :: 291;
-    __NR_io_pgetevents :: 292;
-    __NR_rseq :: 293;
-    __NR_kexec_file_load :: 294;
-    __NR_pidfd_send_signal :: 424;
-    __NR_io_uring_setup :: 425;
-    __NR_io_uring_enter :: 426;
-    __NR_io_uring_register :: 427;
-    __NR_open_tree :: 428;
-    __NR_move_mount :: 429;
-    __NR_fsopen :: 430;
-    __NR_fsconfig :: 431;
-    __NR_fsmount :: 432;
-    __NR_fspick :: 433;
-    __NR_pidfd_open :: 434;
-    __NR_clone3 :: 435;
-    __NR_close_range :: 436;
-    __NR_openat2 :: 437;
-    __NR_pidfd_getfd :: 438;
-    __NR_faccessat2 :: 439;
-    __NR_process_madvise :: 440;
-    __NR_epoll_pwait2 :: 441;
-    __NR_mount_setattr :: 442;
-    __NR_quotactl_fd :: 443;
-    __NR_landlock_create_ruleset :: 444;
-    __NR_landlock_add_rule :: 445;
-    __NR_landlock_restrict_self :: 446;
-    __NR_memfd_secret :: 447;
-    __NR_process_mrelease :: 448;
-    __NR_futex_waitv :: 449;
-    __NR_set_mempolicy_home_node :: 450;
-    __NR_syscalls :: 451;
-    __NR_fcntl :: __NR3264_fcntl;
-    __NR_statfs :: __NR3264_statfs;
-    __NR_fstatfs :: __NR3264_fstatfs;
-    __NR_truncate :: __NR3264_truncate;
-    __NR_ftruncate :: __NR3264_ftruncate;
-    __NR_lseek :: __NR3264_lseek;
-    __NR_sendfile :: __NR3264_sendfile;
-    __NR_newfstatat :: __NR3264_fstatat;
-    __NR_fstat :: __NR3264_fstat;
-    __NR_mmap :: __NR3264_mmap;
-    __NR_fadvise64 :: __NR3264_fadvise64;
-} else #if ARCHITECTURE == .X86 {
-    // x32 syscall flag bit. Some user programs expect syscall NR macros and `__X32_SYSCALL_BIT` to have
-    // type int, even though syscall numbers are, for practical purposes, unsigned long.
-    //
-    // Fortunately, expressions like (nr & ~`__X32_SYSCALL_BIT`) do the right thing regardless.
-    __X32_SYSCALL_BIT :: 0x40000000;
-    __NR_restart_syscall :: 0x0;
-    __NR_exit :: 1;
-    __NR_fork :: 2;
-    __NR_read :: 3;
-    __NR_write :: 4;
-    __NR_open :: 5;
-    __NR_close :: 6;
-    __NR_waitpid :: 7;
-    __NR_creat :: 8;
-    __NR_link :: 9;
-    __NR_unlink :: 10;
-    __NR_execve :: 11;
-    __NR_chdir :: 12;
-    __NR_time :: 13;
-    __NR_mknod :: 14;
-    __NR_chmod :: 15;
-    __NR_lchown :: 16;
-    __NR_break :: 17;
-    __NR_oldstat :: 18;
-    __NR_lseek :: 19;
-    __NR_getpid :: 20;
-    __NR_mount :: 21;
-    __NR_umount :: 22;
-    __NR_setuid :: 23;
-    __NR_getuid :: 24;
-    __NR_stime :: 25;
-    __NR_ptrace :: 26;
-    __NR_alarm :: 27;
-    __NR_oldfstat :: 28;
-    __NR_pause :: 29;
-    __NR_utime :: 30;
-    __NR_stty :: 31;
-    __NR_gtty :: 32;
-    __NR_access :: 33;
-    __NR_nice :: 34;
-    __NR_ftime :: 35;
-    __NR_sync :: 36;
-    __NR_kill :: 37;
-    __NR_rename :: 38;
-    __NR_mkdir :: 39;
-    __NR_rmdir :: 40;
-    __NR_dup :: 41;
-    __NR_pipe :: 42;
-    __NR_times :: 43;
-    __NR_prof :: 44;
-    __NR_brk :: 45;
-    __NR_setgid :: 46;
-    __NR_getgid :: 47;
-    __NR_signal :: 48;
-    __NR_geteuid :: 49;
-    __NR_getegid :: 50;
-    __NR_acct :: 51;
-    __NR_umount2 :: 52;
-    __NR_lock :: 53;
-    __NR_ioctl :: 54;
-    __NR_fcntl :: 55;
-    __NR_mpx :: 56;
-    __NR_setpgid :: 57;
-    __NR_ulimit :: 58;
-    __NR_oldolduname :: 59;
-    __NR_umask :: 60;
-    __NR_chroot :: 61;
-    __NR_ustat :: 62;
-    __NR_dup2 :: 63;
-    __NR_getppid :: 64;
-    __NR_getpgrp :: 65;
-    __NR_setsid :: 66;
-    __NR_sigaction :: 67;
-    __NR_sgetmask :: 68;
-    __NR_ssetmask :: 69;
-    __NR_setreuid :: 70;
-    __NR_setregid :: 71;
-    __NR_sigsuspend :: 72;
-    __NR_sigpending :: 73;
-    __NR_sethostname :: 74;
-    __NR_setrlimit :: 75;
-    __NR_getrlimit :: 76;
-    __NR_getrusage :: 77;
-    __NR_gettimeofday :: 78;
-    __NR_settimeofday :: 79;
-    __NR_getgroups :: 80;
-    __NR_setgroups :: 81;
-    __NR_select :: 82;
-    __NR_symlink :: 83;
-    __NR_oldlstat :: 84;
-    __NR_readlink :: 85;
-    __NR_uselib :: 86;
-    __NR_swapon :: 87;
-    __NR_reboot :: 88;
-    __NR_readdir :: 89;
-    __NR_mmap :: 90;
-    __NR_munmap :: 91;
-    __NR_truncate :: 92;
-    __NR_ftruncate :: 93;
-    __NR_fchmod :: 94;
-    __NR_fchown :: 95;
-    __NR_getpriority :: 96;
-    __NR_setpriority :: 97;
-    __NR_profil :: 98;
-    __NR_statfs :: 99;
-    __NR_fstatfs :: 100;
-    __NR_ioperm :: 101;
-    __NR_socketcall :: 102;
-    __NR_syslog :: 103;
-    __NR_setitimer :: 104;
-    __NR_getitimer :: 105;
-    __NR_stat :: 106;
-    __NR_lstat :: 107;
-    __NR_fstat :: 108;
-    __NR_olduname :: 109;
-    __NR_iopl :: 110;
-    __NR_vhangup :: 111;
-    __NR_idle :: 112;
-    __NR_vm86old :: 113;
-    __NR_wait4 :: 114;
-    __NR_swapoff :: 115;
-    __NR_sysinfo :: 116;
-    __NR_ipc :: 117;
-    __NR_fsync :: 118;
-    __NR_sigreturn :: 119;
-    __NR_clone :: 120;
-    __NR_setdomainname :: 121;
-    __NR_uname :: 122;
-    __NR_modify_ldt :: 123;
-    __NR_adjtimex :: 124;
-    __NR_mprotect :: 125;
-    __NR_sigprocmask :: 126;
-    __NR_create_module :: 127;
-    __NR_init_module :: 128;
-    __NR_delete_module :: 129;
-    __NR_get_kernel_syms :: 130;
-    __NR_quotactl :: 131;
-    __NR_getpgid :: 132;
-    __NR_fchdir :: 133;
-    __NR_bdflush :: 134;
-    __NR_sysfs :: 135;
-    __NR_personality :: 136;
-    __NR_afs_syscall :: 137;
-    __NR_setfsuid :: 138;
-    __NR_setfsgid :: 139;
-    __NR__llseek :: 140;
-    __NR_getdents :: 141;
-    __NR__newselect :: 142;
-    __NR_flock :: 143;
-    __NR_msync :: 144;
-    __NR_readv :: 145;
-    __NR_writev :: 146;
-    __NR_getsid :: 147;
-    __NR_fdatasync :: 148;
-    __NR__sysctl :: 149;
-    __NR_mlock :: 150;
-    __NR_munlock :: 151;
-    __NR_mlockall :: 152;
-    __NR_munlockall :: 153;
-    __NR_sched_setparam :: 154;
-    __NR_sched_getparam :: 155;
-    __NR_sched_setscheduler :: 156;
-    __NR_sched_getscheduler :: 157;
-    __NR_sched_yield :: 158;
-    __NR_sched_get_priority_max :: 159;
-    __NR_sched_get_priority_min :: 160;
-    __NR_sched_rr_get_interval :: 161;
-    __NR_nanosleep :: 162;
-    __NR_mremap :: 163;
-    __NR_setresuid :: 164;
-    __NR_getresuid :: 165;
-    __NR_vm86 :: 166;
-    __NR_query_module :: 167;
-    __NR_poll :: 168;
-    __NR_nfsservctl :: 169;
-    __NR_setresgid :: 170;
-    __NR_getresgid :: 171;
-    __NR_prctl :: 172;
-    __NR_rt_sigreturn :: 173;
-    __NR_rt_sigaction :: 174;
-    __NR_rt_sigprocmask :: 175;
-    __NR_rt_sigpending :: 176;
-    __NR_rt_sigtimedwait :: 177;
-    __NR_rt_sigqueueinfo :: 178;
-    __NR_rt_sigsuspend :: 179;
-    __NR_pread64 :: 180;
-    __NR_pwrite64 :: 181;
-    __NR_chown :: 182;
-    __NR_getcwd :: 183;
-    __NR_capget :: 184;
-    __NR_capset :: 185;
-    __NR_sigaltstack :: 186;
-    __NR_sendfile :: 187;
-    __NR_getpmsg :: 188;
-    __NR_putpmsg :: 189;
-    __NR_vfork :: 190;
-    __NR_ugetrlimit :: 191;
-    __NR_mmap2 :: 192;
-    __NR_truncate64 :: 193;
-    __NR_ftruncate64 :: 194;
-    __NR_stat64 :: 195;
-    __NR_lstat64 :: 196;
-    __NR_fstat64 :: 197;
-    __NR_lchown32 :: 198;
-    __NR_getuid32 :: 199;
-    __NR_getgid32 :: 200;
-    __NR_geteuid32 :: 201;
-    __NR_getegid32 :: 202;
-    __NR_setreuid32 :: 203;
-    __NR_setregid32 :: 204;
-    __NR_getgroups32 :: 205;
-    __NR_setgroups32 :: 206;
-    __NR_fchown32 :: 207;
-    __NR_setresuid32 :: 208;
-    __NR_getresuid32 :: 209;
-    __NR_setresgid32 :: 210;
-    __NR_getresgid32 :: 211;
-    __NR_chown32 :: 212;
-    __NR_setuid32 :: 213;
-    __NR_setgid32 :: 214;
-    __NR_setfsuid32 :: 215;
-    __NR_setfsgid32 :: 216;
-    __NR_pivot_root :: 217;
-    __NR_mincore :: 218;
-    __NR_madvise :: 219;
-    __NR_getdents64 :: 220;
-    __NR_fcntl64 :: 221;
-    __NR_gettid :: 224;
-    __NR_readahead :: 225;
-    __NR_setxattr :: 226;
-    __NR_lsetxattr :: 227;
-    __NR_fsetxattr :: 228;
-    __NR_getxattr :: 229;
-    __NR_lgetxattr :: 230;
-    __NR_fgetxattr :: 231;
-    __NR_listxattr :: 232;
-    __NR_llistxattr :: 233;
-    __NR_flistxattr :: 234;
-    __NR_removexattr :: 235;
-    __NR_lremovexattr :: 236;
-    __NR_fremovexattr :: 237;
-    __NR_tkill :: 238;
-    __NR_sendfile64 :: 239;
-    __NR_futex :: 240;
-    __NR_sched_setaffinity :: 241;
-    __NR_sched_getaffinity :: 242;
-    __NR_set_thread_area :: 243;
-    __NR_get_thread_area :: 244;
-    __NR_io_setup :: 245;
-    __NR_io_destroy :: 246;
-    __NR_io_getevents :: 247;
-    __NR_io_submit :: 248;
-    __NR_io_cancel :: 249;
-    __NR_fadvise64 :: 250;
-    __NR_exit_group :: 252;
-    __NR_lookup_dcookie :: 253;
-    __NR_epoll_create :: 254;
-    __NR_epoll_ctl :: 255;
-    __NR_epoll_wait :: 256;
-    __NR_remap_file_pages :: 257;
-    __NR_set_tid_address :: 258;
-    __NR_timer_create :: 259;
-    __NR_timer_settime :: 260;
-    __NR_timer_gettime :: 261;
-    __NR_timer_getoverrun :: 262;
-    __NR_timer_delete :: 263;
-    __NR_clock_settime :: 264;
-    __NR_clock_gettime :: 265;
-    __NR_clock_getres :: 266;
-    __NR_clock_nanosleep :: 267;
-    __NR_statfs64 :: 268;
-    __NR_fstatfs64 :: 269;
-    __NR_tgkill :: 270;
-    __NR_utimes :: 271;
-    __NR_fadvise64_64 :: 272;
-    __NR_vserver :: 273;
-    __NR_mbind :: 274;
-    __NR_get_mempolicy :: 275;
-    __NR_set_mempolicy :: 276;
-    __NR_mq_open :: 277;
-    __NR_mq_unlink :: 278;
-    __NR_mq_timedsend :: 279;
-    __NR_mq_timedreceive :: 280;
-    __NR_mq_notify :: 281;
-    __NR_mq_getsetattr :: 282;
-    __NR_kexec_load :: 283;
-    __NR_waitid :: 284;
-    __NR_add_key :: 286;
-    __NR_request_key :: 287;
-    __NR_keyctl :: 288;
-    __NR_ioprio_set :: 289;
-    __NR_ioprio_get :: 290;
-    __NR_inotify_init :: 291;
-    __NR_inotify_add_watch :: 292;
-    __NR_inotify_rm_watch :: 293;
-    __NR_migrate_pages :: 294;
-    __NR_openat :: 295;
-    __NR_mkdirat :: 296;
-    __NR_mknodat :: 297;
-    __NR_fchownat :: 298;
-    __NR_futimesat :: 299;
-    __NR_fstatat64 :: 300;
-    __NR_unlinkat :: 301;
-    __NR_renameat :: 302;
-    __NR_linkat :: 303;
-    __NR_symlinkat :: 304;
-    __NR_readlinkat :: 305;
-    __NR_fchmodat :: 306;
-    __NR_faccessat :: 307;
-    __NR_pselect6 :: 308;
-    __NR_ppoll :: 309;
-    __NR_unshare :: 310;
-    __NR_set_robust_list :: 311;
-    __NR_get_robust_list :: 312;
-    __NR_splice :: 313;
-    __NR_sync_file_range :: 314;
-    __NR_tee :: 315;
-    __NR_vmsplice :: 316;
-    __NR_move_pages :: 317;
-    __NR_getcpu :: 318;
-    __NR_epoll_pwait :: 319;
-    __NR_utimensat :: 320;
-    __NR_signalfd :: 321;
-    __NR_timerfd_create :: 322;
-    __NR_eventfd :: 323;
-    __NR_fallocate :: 324;
-    __NR_timerfd_settime :: 325;
-    __NR_timerfd_gettime :: 326;
-    __NR_signalfd4 :: 327;
-    __NR_eventfd2 :: 328;
-    __NR_epoll_create1 :: 329;
-    __NR_dup3 :: 330;
-    __NR_pipe2 :: 331;
-    __NR_inotify_init1 :: 332;
-    __NR_preadv :: 333;
-    __NR_pwritev :: 334;
-    __NR_rt_tgsigqueueinfo :: 335;
-    __NR_perf_event_open :: 336;
-    __NR_recvmmsg :: 337;
-    __NR_fanotify_init :: 338;
-    __NR_fanotify_mark :: 339;
-    __NR_prlimit64 :: 340;
-    __NR_name_to_handle_at :: 341;
-    __NR_open_by_handle_at :: 342;
-    __NR_clock_adjtime :: 343;
-    __NR_syncfs :: 344;
-    __NR_sendmmsg :: 345;
-    __NR_setns :: 346;
-    __NR_process_vm_readv :: 347;
-    __NR_process_vm_writev :: 348;
-    __NR_kcmp :: 349;
-    __NR_finit_module :: 350;
-    __NR_sched_setattr :: 351;
-    __NR_sched_getattr :: 352;
-    __NR_renameat2 :: 353;
-    __NR_seccomp :: 354;
-    __NR_getrandom :: 355;
-    __NR_memfd_create :: 356;
-    __NR_bpf :: 357;
-    __NR_execveat :: 358;
-    __NR_socket :: 359;
-    __NR_socketpair :: 360;
-    __NR_bind :: 361;
-    __NR_connect :: 362;
-    __NR_listen :: 363;
-    __NR_accept4 :: 364;
-    __NR_getsockopt :: 365;
-    __NR_setsockopt :: 366;
-    __NR_getsockname :: 367;
-    __NR_getpeername :: 368;
-    __NR_sendto :: 369;
-    __NR_sendmsg :: 370;
-    __NR_recvfrom :: 371;
-    __NR_recvmsg :: 372;
-    __NR_shutdown :: 373;
-    __NR_userfaultfd :: 374;
-    __NR_membarrier :: 375;
-    __NR_mlock2 :: 376;
-    __NR_copy_file_range :: 377;
-    __NR_preadv2 :: 378;
-    __NR_pwritev2 :: 379;
-    __NR_pkey_mprotect :: 380;
-    __NR_pkey_alloc :: 381;
-    __NR_pkey_free :: 382;
-    __NR_statx :: 383;
-    __NR_arch_prctl :: 384;
-    __NR_io_pgetevents :: 385;
-    __NR_rseq :: 386;
-    __NR_semget :: 393;
-    __NR_semctl :: 394;
-    __NR_shmget :: 395;
-    __NR_shmctl :: 396;
-    __NR_shmat :: 397;
-    __NR_shmdt :: 398;
-    __NR_msgget :: 399;
-    __NR_msgsnd :: 400;
-    __NR_msgrcv :: 401;
-    __NR_msgctl :: 402;
-    __NR_clock_gettime64 :: 403;
-    __NR_clock_settime64 :: 404;
-    __NR_clock_adjtime64 :: 405;
-    __NR_clock_getres_time64 :: 406;
-    __NR_clock_nanosleep_time64 :: 407;
-    __NR_timer_gettime64 :: 408;
-    __NR_timer_settime64 :: 409;
-    __NR_timerfd_gettime64 :: 410;
-    __NR_timerfd_settime64 :: 411;
-    __NR_utimensat_time64 :: 412;
-    __NR_pselect6_time64 :: 413;
-    __NR_ppoll_time64 :: 414;
-    __NR_io_pgetevents_time64 :: 416;
-    __NR_recvmmsg_time64 :: 417;
-    __NR_mq_timedsend_time64 :: 418;
-    __NR_mq_timedreceive_time64 :: 419;
-    __NR_semtimedop_time64 :: 420;
-    __NR_rt_sigtimedwait_time64 :: 421;
-    __NR_futex_time64 :: 422;
-    __NR_sched_rr_get_interval_time64 :: 423;
-    __NR_pidfd_send_signal :: 424;
-    __NR_io_uring_setup :: 425;
-    __NR_io_uring_enter :: 426;
-    __NR_io_uring_register :: 427;
-    __NR_open_tree :: 428;
-    __NR_move_mount :: 429;
-    __NR_fsopen :: 430;
-    __NR_fsconfig :: 431;
-    __NR_fsmount :: 432;
-    __NR_fspick :: 433;
-    __NR_pidfd_open :: 434;
-    __NR_clone3 :: 435;
-    __NR_close_range :: 436;
-    __NR_openat2 :: 437;
-    __NR_pidfd_getfd :: 438;
-    __NR_faccessat2 :: 439;
-    __NR_process_madvise :: 440;
-    __NR_epoll_pwait2 :: 441;
-    __NR_mount_setattr :: 442;
-    __NR_quotactl_fd :: 443;
-    __NR_landlock_create_ruleset :: 444;
-    __NR_landlock_add_rule :: 445;
-    __NR_landlock_restrict_self :: 446;
-    __NR_memfd_secret :: 447;
-    __NR_process_mrelease :: 448;
-    __NR_futex_waitv :: 449;
-    __NR_set_mempolicy_home_node :: 450;
-} else #if ARCHITECTURE == .ARM {
-    __NR_OABI_SYSCALL_BASE :: 0x900000;
-    __NR_SYSCALL_MASK :: 0x0fffff;
-    __NR_SYSCALL_BASE :: 0x0;
-    __NR_restart_syscall :: __NR_SYSCALL_BASE + 0x0;
-    __NR_exit :: __NR_SYSCALL_BASE + 1;
-    __NR_fork :: __NR_SYSCALL_BASE + 2;
-    __NR_read :: __NR_SYSCALL_BASE + 3;
-    __NR_write :: __NR_SYSCALL_BASE + 4;
-    __NR_open :: __NR_SYSCALL_BASE + 5;
-    __NR_close :: __NR_SYSCALL_BASE + 6;
-    __NR_creat :: __NR_SYSCALL_BASE + 8;
-    __NR_link :: __NR_SYSCALL_BASE + 9;
-    __NR_unlink :: __NR_SYSCALL_BASE + 10;
-    __NR_execve :: __NR_SYSCALL_BASE + 11;
-    __NR_chdir :: __NR_SYSCALL_BASE + 12;
-    __NR_mknod :: __NR_SYSCALL_BASE + 14;
-    __NR_chmod :: __NR_SYSCALL_BASE + 15;
-    __NR_lchown :: __NR_SYSCALL_BASE + 16;
-    __NR_lseek :: __NR_SYSCALL_BASE + 19;
-    __NR_getpid :: __NR_SYSCALL_BASE + 20;
-    __NR_mount :: __NR_SYSCALL_BASE + 21;
-    __NR_setuid :: __NR_SYSCALL_BASE + 23;
-    __NR_getuid :: __NR_SYSCALL_BASE + 24;
-    __NR_ptrace :: __NR_SYSCALL_BASE + 26;
-    __NR_pause :: __NR_SYSCALL_BASE + 29;
-    __NR_access :: __NR_SYSCALL_BASE + 33;
-    __NR_nice :: __NR_SYSCALL_BASE + 34;
-    __NR_sync :: __NR_SYSCALL_BASE + 36;
-    __NR_kill :: __NR_SYSCALL_BASE + 37;
-    __NR_rename :: __NR_SYSCALL_BASE + 38;
-    __NR_mkdir :: __NR_SYSCALL_BASE + 39;
-    __NR_rmdir :: __NR_SYSCALL_BASE + 40;
-    __NR_dup :: __NR_SYSCALL_BASE + 41;
-    __NR_pipe :: __NR_SYSCALL_BASE + 42;
-    __NR_times :: __NR_SYSCALL_BASE + 43;
-    __NR_brk :: __NR_SYSCALL_BASE + 45;
-    __NR_setgid :: __NR_SYSCALL_BASE + 46;
-    __NR_getgid :: __NR_SYSCALL_BASE + 47;
-    __NR_geteuid :: __NR_SYSCALL_BASE + 49;
-    __NR_getegid :: __NR_SYSCALL_BASE + 50;
-    __NR_acct :: __NR_SYSCALL_BASE + 51;
-    __NR_umount2 :: __NR_SYSCALL_BASE + 52;
-    __NR_ioctl :: __NR_SYSCALL_BASE + 54;
-    __NR_fcntl :: __NR_SYSCALL_BASE + 55;
-    __NR_setpgid :: __NR_SYSCALL_BASE + 57;
-    __NR_umask :: __NR_SYSCALL_BASE + 60;
-    __NR_chroot :: __NR_SYSCALL_BASE + 61;
-    __NR_ustat :: __NR_SYSCALL_BASE + 62;
-    __NR_dup2 :: __NR_SYSCALL_BASE + 63;
-    __NR_getppid :: __NR_SYSCALL_BASE + 64;
-    __NR_getpgrp :: __NR_SYSCALL_BASE + 65;
-    __NR_setsid :: __NR_SYSCALL_BASE + 66;
-    __NR_sigaction :: __NR_SYSCALL_BASE + 67;
-    __NR_setreuid :: __NR_SYSCALL_BASE + 70;
-    __NR_setregid :: __NR_SYSCALL_BASE + 71;
-    __NR_sigsuspend :: __NR_SYSCALL_BASE + 72;
-    __NR_sigpending :: __NR_SYSCALL_BASE + 73;
-    __NR_sethostname :: __NR_SYSCALL_BASE + 74;
-    __NR_setrlimit :: __NR_SYSCALL_BASE + 75;
-    __NR_getrusage :: __NR_SYSCALL_BASE + 77;
-    __NR_gettimeofday :: __NR_SYSCALL_BASE + 78;
-    __NR_settimeofday :: __NR_SYSCALL_BASE + 79;
-    __NR_getgroups :: __NR_SYSCALL_BASE + 80;
-    __NR_setgroups :: __NR_SYSCALL_BASE + 81;
-    __NR_symlink :: __NR_SYSCALL_BASE + 83;
-    __NR_readlink :: __NR_SYSCALL_BASE + 85;
-    __NR_uselib :: __NR_SYSCALL_BASE + 86;
-    __NR_swapon :: __NR_SYSCALL_BASE + 87;
-    __NR_reboot :: __NR_SYSCALL_BASE + 88;
-    __NR_munmap :: __NR_SYSCALL_BASE + 91;
-    __NR_truncate :: __NR_SYSCALL_BASE + 92;
-    __NR_ftruncate :: __NR_SYSCALL_BASE + 93;
-    __NR_fchmod :: __NR_SYSCALL_BASE + 94;
-    __NR_fchown :: __NR_SYSCALL_BASE + 95;
-    __NR_getpriority :: __NR_SYSCALL_BASE + 96;
-    __NR_setpriority :: __NR_SYSCALL_BASE + 97;
-    __NR_statfs :: __NR_SYSCALL_BASE + 99;
-    __NR_fstatfs :: __NR_SYSCALL_BASE + 100;
-    __NR_syslog :: __NR_SYSCALL_BASE + 103;
-    __NR_setitimer :: __NR_SYSCALL_BASE + 104;
-    __NR_getitimer :: __NR_SYSCALL_BASE + 105;
-    __NR_stat :: __NR_SYSCALL_BASE + 106;
-    __NR_lstat :: __NR_SYSCALL_BASE + 107;
-    __NR_fstat :: __NR_SYSCALL_BASE + 108;
-    __NR_vhangup :: __NR_SYSCALL_BASE + 111;
-    __NR_wait4 :: __NR_SYSCALL_BASE + 114;
-    __NR_swapoff :: __NR_SYSCALL_BASE + 115;
-    __NR_sysinfo :: __NR_SYSCALL_BASE + 116;
-    __NR_fsync :: __NR_SYSCALL_BASE + 118;
-    __NR_sigreturn :: __NR_SYSCALL_BASE + 119;
-    __NR_clone :: __NR_SYSCALL_BASE + 120;
-    __NR_setdomainname :: __NR_SYSCALL_BASE + 121;
-    __NR_uname :: __NR_SYSCALL_BASE + 122;
-    __NR_adjtimex :: __NR_SYSCALL_BASE + 124;
-    __NR_mprotect :: __NR_SYSCALL_BASE + 125;
-    __NR_sigprocmask :: __NR_SYSCALL_BASE + 126;
-    __NR_init_module :: __NR_SYSCALL_BASE + 128;
-    __NR_delete_module :: __NR_SYSCALL_BASE + 129;
-    __NR_quotactl :: __NR_SYSCALL_BASE + 131;
-    __NR_getpgid :: __NR_SYSCALL_BASE + 132;
-    __NR_fchdir :: __NR_SYSCALL_BASE + 133;
-    __NR_bdflush :: __NR_SYSCALL_BASE + 134;
-    __NR_sysfs :: __NR_SYSCALL_BASE + 135;
-    __NR_personality :: __NR_SYSCALL_BASE + 136;
-    __NR_setfsuid :: __NR_SYSCALL_BASE + 138;
-    __NR_setfsgid :: __NR_SYSCALL_BASE + 139;
-    __NR__llseek :: __NR_SYSCALL_BASE + 140;
-    __NR_getdents :: __NR_SYSCALL_BASE + 141;
-    __NR__newselect :: __NR_SYSCALL_BASE + 142;
-    __NR_flock :: __NR_SYSCALL_BASE + 143;
-    __NR_msync :: __NR_SYSCALL_BASE + 144;
-    __NR_readv :: __NR_SYSCALL_BASE + 145;
-    __NR_writev :: __NR_SYSCALL_BASE + 146;
-    __NR_getsid :: __NR_SYSCALL_BASE + 147;
-    __NR_fdatasync :: __NR_SYSCALL_BASE + 148;
-    __NR__sysctl :: __NR_SYSCALL_BASE + 149;
-    __NR_mlock :: __NR_SYSCALL_BASE + 150;
-    __NR_munlock :: __NR_SYSCALL_BASE + 151;
-    __NR_mlockall :: __NR_SYSCALL_BASE + 152;
-    __NR_munlockall :: __NR_SYSCALL_BASE + 153;
-    __NR_sched_setparam :: __NR_SYSCALL_BASE + 154;
-    __NR_sched_getparam :: __NR_SYSCALL_BASE + 155;
-    __NR_sched_setscheduler :: __NR_SYSCALL_BASE + 156;
-    __NR_sched_getscheduler :: __NR_SYSCALL_BASE + 157;
-    __NR_sched_yield :: __NR_SYSCALL_BASE + 158;
-    __NR_sched_get_priority_max :: __NR_SYSCALL_BASE + 159;
-    __NR_sched_get_priority_min :: __NR_SYSCALL_BASE + 160;
-    __NR_sched_rr_get_interval :: __NR_SYSCALL_BASE + 161;
-    __NR_nanosleep :: __NR_SYSCALL_BASE + 162;
-    __NR_mremap :: __NR_SYSCALL_BASE + 163;
-    __NR_setresuid :: __NR_SYSCALL_BASE + 164;
-    __NR_getresuid :: __NR_SYSCALL_BASE + 165;
-    __NR_poll :: __NR_SYSCALL_BASE + 168;
-    __NR_nfsservctl :: __NR_SYSCALL_BASE + 169;
-    __NR_setresgid :: __NR_SYSCALL_BASE + 170;
-    __NR_getresgid :: __NR_SYSCALL_BASE + 171;
-    __NR_prctl :: __NR_SYSCALL_BASE + 172;
-    __NR_rt_sigreturn :: __NR_SYSCALL_BASE + 173;
-    __NR_rt_sigaction :: __NR_SYSCALL_BASE + 174;
-    __NR_rt_sigprocmask :: __NR_SYSCALL_BASE + 175;
-    __NR_rt_sigpending :: __NR_SYSCALL_BASE + 176;
-    __NR_rt_sigtimedwait :: __NR_SYSCALL_BASE + 177;
-    __NR_rt_sigqueueinfo :: __NR_SYSCALL_BASE + 178;
-    __NR_rt_sigsuspend :: __NR_SYSCALL_BASE + 179;
-    __NR_pread64 :: __NR_SYSCALL_BASE + 180;
-    __NR_pwrite64 :: __NR_SYSCALL_BASE + 181;
-    __NR_chown :: __NR_SYSCALL_BASE + 182;
-    __NR_getcwd :: __NR_SYSCALL_BASE + 183;
-    __NR_capget :: __NR_SYSCALL_BASE + 184;
-    __NR_capset :: __NR_SYSCALL_BASE + 185;
-    __NR_sigaltstack :: __NR_SYSCALL_BASE + 186;
-    __NR_sendfile :: __NR_SYSCALL_BASE + 187;
-    __NR_vfork :: __NR_SYSCALL_BASE + 190;
-    __NR_ugetrlimit :: __NR_SYSCALL_BASE + 191;
-    __NR_mmap2 :: __NR_SYSCALL_BASE + 192;
-    __NR_truncate64 :: __NR_SYSCALL_BASE + 193;
-    __NR_ftruncate64 :: __NR_SYSCALL_BASE + 194;
-    __NR_stat64 :: __NR_SYSCALL_BASE + 195;
-    __NR_lstat64 :: __NR_SYSCALL_BASE + 196;
-    __NR_fstat64 :: __NR_SYSCALL_BASE + 197;
-    __NR_lchown32 :: __NR_SYSCALL_BASE + 198;
-    __NR_getuid32 :: __NR_SYSCALL_BASE + 199;
-    __NR_getgid32 :: __NR_SYSCALL_BASE + 200;
-    __NR_geteuid32 :: __NR_SYSCALL_BASE + 201;
-    __NR_getegid32 :: __NR_SYSCALL_BASE + 202;
-    __NR_setreuid32 :: __NR_SYSCALL_BASE + 203;
-    __NR_setregid32 :: __NR_SYSCALL_BASE + 204;
-    __NR_getgroups32 :: __NR_SYSCALL_BASE + 205;
-    __NR_setgroups32 :: __NR_SYSCALL_BASE + 206;
-    __NR_fchown32 :: __NR_SYSCALL_BASE + 207;
-    __NR_setresuid32 :: __NR_SYSCALL_BASE + 208;
-    __NR_getresuid32 :: __NR_SYSCALL_BASE + 209;
-    __NR_setresgid32 :: __NR_SYSCALL_BASE + 210;
-    __NR_getresgid32 :: __NR_SYSCALL_BASE + 211;
-    __NR_chown32 :: __NR_SYSCALL_BASE + 212;
-    __NR_setuid32 :: __NR_SYSCALL_BASE + 213;
-    __NR_setgid32 :: __NR_SYSCALL_BASE + 214;
-    __NR_setfsuid32 :: __NR_SYSCALL_BASE + 215;
-    __NR_setfsgid32 :: __NR_SYSCALL_BASE + 216;
-    __NR_getdents64 :: __NR_SYSCALL_BASE + 217;
-    __NR_pivot_root :: __NR_SYSCALL_BASE + 218;
-    __NR_mincore :: __NR_SYSCALL_BASE + 219;
-    __NR_madvise :: __NR_SYSCALL_BASE + 220;
-    __NR_fcntl64 :: __NR_SYSCALL_BASE + 221;
-    __NR_gettid :: __NR_SYSCALL_BASE + 224;
-    __NR_readahead :: __NR_SYSCALL_BASE + 225;
-    __NR_setxattr :: __NR_SYSCALL_BASE + 226;
-    __NR_lsetxattr :: __NR_SYSCALL_BASE + 227;
-    __NR_fsetxattr :: __NR_SYSCALL_BASE + 228;
-    __NR_getxattr :: __NR_SYSCALL_BASE + 229;
-    __NR_lgetxattr :: __NR_SYSCALL_BASE + 230;
-    __NR_fgetxattr :: __NR_SYSCALL_BASE + 231;
-    __NR_listxattr :: __NR_SYSCALL_BASE + 232;
-    __NR_llistxattr :: __NR_SYSCALL_BASE + 233;
-    __NR_flistxattr :: __NR_SYSCALL_BASE + 234;
-    __NR_removexattr :: __NR_SYSCALL_BASE + 235;
-    __NR_lremovexattr :: __NR_SYSCALL_BASE + 236;
-    __NR_fremovexattr :: __NR_SYSCALL_BASE + 237;
-    __NR_tkill :: __NR_SYSCALL_BASE + 238;
-    __NR_sendfile64 :: __NR_SYSCALL_BASE + 239;
-    __NR_futex :: __NR_SYSCALL_BASE + 240;
-    __NR_sched_setaffinity :: __NR_SYSCALL_BASE + 241;
-    __NR_sched_getaffinity :: __NR_SYSCALL_BASE + 242;
-    __NR_io_setup :: __NR_SYSCALL_BASE + 243;
-    __NR_io_destroy :: __NR_SYSCALL_BASE + 244;
-    __NR_io_getevents :: __NR_SYSCALL_BASE + 245;
-    __NR_io_submit :: __NR_SYSCALL_BASE + 246;
-    __NR_io_cancel :: __NR_SYSCALL_BASE + 247;
-    __NR_exit_group :: __NR_SYSCALL_BASE + 248;
-    __NR_lookup_dcookie :: __NR_SYSCALL_BASE + 249;
-    __NR_epoll_create :: __NR_SYSCALL_BASE + 250;
-    __NR_epoll_ctl :: __NR_SYSCALL_BASE + 251;
-    __NR_epoll_wait :: __NR_SYSCALL_BASE + 252;
-    __NR_remap_file_pages :: __NR_SYSCALL_BASE + 253;
-    __NR_set_tid_address :: __NR_SYSCALL_BASE + 256;
-    __NR_timer_create :: __NR_SYSCALL_BASE + 257;
-    __NR_timer_settime :: __NR_SYSCALL_BASE + 258;
-    __NR_timer_gettime :: __NR_SYSCALL_BASE + 259;
-    __NR_timer_getoverrun :: __NR_SYSCALL_BASE + 260;
-    __NR_timer_delete :: __NR_SYSCALL_BASE + 261;
-    __NR_clock_settime :: __NR_SYSCALL_BASE + 262;
-    __NR_clock_gettime :: __NR_SYSCALL_BASE + 263;
-    __NR_clock_getres :: __NR_SYSCALL_BASE + 264;
-    __NR_clock_nanosleep :: __NR_SYSCALL_BASE + 265;
-    __NR_statfs64 :: __NR_SYSCALL_BASE + 266;
-    __NR_fstatfs64 :: __NR_SYSCALL_BASE + 267;
-    __NR_tgkill :: __NR_SYSCALL_BASE + 268;
-    __NR_utimes :: __NR_SYSCALL_BASE + 269;
-    __NR_arm_fadvise64_64 :: __NR_SYSCALL_BASE + 270;
-    __NR_pciconfig_iobase :: __NR_SYSCALL_BASE + 271;
-    __NR_pciconfig_read :: __NR_SYSCALL_BASE + 272;
-    __NR_pciconfig_write :: __NR_SYSCALL_BASE + 273;
-    __NR_mq_open :: __NR_SYSCALL_BASE + 274;
-    __NR_mq_unlink :: __NR_SYSCALL_BASE + 275;
-    __NR_mq_timedsend :: __NR_SYSCALL_BASE + 276;
-    __NR_mq_timedreceive :: __NR_SYSCALL_BASE + 277;
-    __NR_mq_notify :: __NR_SYSCALL_BASE + 278;
-    __NR_mq_getsetattr :: __NR_SYSCALL_BASE + 279;
-    __NR_waitid :: __NR_SYSCALL_BASE + 280;
-    __NR_socket :: __NR_SYSCALL_BASE + 281;
-    __NR_bind :: __NR_SYSCALL_BASE + 282;
-    __NR_connect :: __NR_SYSCALL_BASE + 283;
-    __NR_listen :: __NR_SYSCALL_BASE + 284;
-    __NR_accept :: __NR_SYSCALL_BASE + 285;
-    __NR_getsockname :: __NR_SYSCALL_BASE + 286;
-    __NR_getpeername :: __NR_SYSCALL_BASE + 287;
-    __NR_socketpair :: __NR_SYSCALL_BASE + 288;
-    __NR_send :: __NR_SYSCALL_BASE + 289;
-    __NR_sendto :: __NR_SYSCALL_BASE + 290;
-    __NR_recv :: __NR_SYSCALL_BASE + 291;
-    __NR_recvfrom :: __NR_SYSCALL_BASE + 292;
-    __NR_shutdown :: __NR_SYSCALL_BASE + 293;
-    __NR_setsockopt :: __NR_SYSCALL_BASE + 294;
-    __NR_getsockopt :: __NR_SYSCALL_BASE + 295;
-    __NR_sendmsg :: __NR_SYSCALL_BASE + 296;
-    __NR_recvmsg :: __NR_SYSCALL_BASE + 297;
-    __NR_semop :: __NR_SYSCALL_BASE + 298;
-    __NR_semget :: __NR_SYSCALL_BASE + 299;
-    __NR_semctl :: __NR_SYSCALL_BASE + 300;
-    __NR_msgsnd :: __NR_SYSCALL_BASE + 301;
-    __NR_msgrcv :: __NR_SYSCALL_BASE + 302;
-    __NR_msgget :: __NR_SYSCALL_BASE + 303;
-    __NR_msgctl :: __NR_SYSCALL_BASE + 304;
-    __NR_shmat :: __NR_SYSCALL_BASE + 305;
-    __NR_shmdt :: __NR_SYSCALL_BASE + 306;
-    __NR_shmget :: __NR_SYSCALL_BASE + 307;
-    __NR_shmctl :: __NR_SYSCALL_BASE + 308;
-    __NR_add_key :: __NR_SYSCALL_BASE + 309;
-    __NR_request_key :: __NR_SYSCALL_BASE + 310;
-    __NR_keyctl :: __NR_SYSCALL_BASE + 311;
-    __NR_semtimedop :: __NR_SYSCALL_BASE + 312;
-    __NR_vserver :: __NR_SYSCALL_BASE + 313;
-    __NR_ioprio_set :: __NR_SYSCALL_BASE + 314;
-    __NR_ioprio_get :: __NR_SYSCALL_BASE + 315;
-    __NR_inotify_init :: __NR_SYSCALL_BASE + 316;
-    __NR_inotify_add_watch :: __NR_SYSCALL_BASE + 317;
-    __NR_inotify_rm_watch :: __NR_SYSCALL_BASE + 318;
-    __NR_mbind :: __NR_SYSCALL_BASE + 319;
-    __NR_get_mempolicy :: __NR_SYSCALL_BASE + 320;
-    __NR_set_mempolicy :: __NR_SYSCALL_BASE + 321;
-    __NR_openat :: __NR_SYSCALL_BASE + 322;
-    __NR_mkdirat :: __NR_SYSCALL_BASE + 323;
-    __NR_mknodat :: __NR_SYSCALL_BASE + 324;
-    __NR_fchownat :: __NR_SYSCALL_BASE + 325;
-    __NR_futimesat :: __NR_SYSCALL_BASE + 326;
-    __NR_fstatat64 :: __NR_SYSCALL_BASE + 327;
-    __NR_unlinkat :: __NR_SYSCALL_BASE + 328;
-    __NR_renameat :: __NR_SYSCALL_BASE + 329;
-    __NR_linkat :: __NR_SYSCALL_BASE + 330;
-    __NR_symlinkat :: __NR_SYSCALL_BASE + 331;
-    __NR_readlinkat :: __NR_SYSCALL_BASE + 332;
-    __NR_fchmodat :: __NR_SYSCALL_BASE + 333;
-    __NR_faccessat :: __NR_SYSCALL_BASE + 334;
-    __NR_pselect6 :: __NR_SYSCALL_BASE + 335;
-    __NR_ppoll :: __NR_SYSCALL_BASE + 336;
-    __NR_unshare :: __NR_SYSCALL_BASE + 337;
-    __NR_set_robust_list :: __NR_SYSCALL_BASE + 338;
-    __NR_get_robust_list :: __NR_SYSCALL_BASE + 339;
-    __NR_splice :: __NR_SYSCALL_BASE + 340;
-    __NR_arm_sync_file_range :: __NR_SYSCALL_BASE + 341;
-    __NR_tee :: __NR_SYSCALL_BASE + 342;
-    __NR_vmsplice :: __NR_SYSCALL_BASE + 343;
-    __NR_move_pages :: __NR_SYSCALL_BASE + 344;
-    __NR_getcpu :: __NR_SYSCALL_BASE + 345;
-    __NR_epoll_pwait :: __NR_SYSCALL_BASE + 346;
-    __NR_kexec_load :: __NR_SYSCALL_BASE + 347;
-    __NR_utimensat :: __NR_SYSCALL_BASE + 348;
-    __NR_signalfd :: __NR_SYSCALL_BASE + 349;
-    __NR_timerfd_create :: __NR_SYSCALL_BASE + 350;
-    __NR_eventfd :: __NR_SYSCALL_BASE + 351;
-    __NR_fallocate :: __NR_SYSCALL_BASE + 352;
-    __NR_timerfd_settime :: __NR_SYSCALL_BASE + 353;
-    __NR_timerfd_gettime :: __NR_SYSCALL_BASE + 354;
-    __NR_signalfd4 :: __NR_SYSCALL_BASE + 355;
-    __NR_eventfd2 :: __NR_SYSCALL_BASE + 356;
-    __NR_epoll_create1 :: __NR_SYSCALL_BASE + 357;
-    __NR_dup3 :: __NR_SYSCALL_BASE + 358;
-    __NR_pipe2 :: __NR_SYSCALL_BASE + 359;
-    __NR_inotify_init1 :: __NR_SYSCALL_BASE + 360;
-    __NR_preadv :: __NR_SYSCALL_BASE + 361;
-    __NR_pwritev :: __NR_SYSCALL_BASE + 362;
-    __NR_rt_tgsigqueueinfo :: __NR_SYSCALL_BASE + 363;
-    __NR_perf_event_open :: __NR_SYSCALL_BASE + 364;
-    __NR_recvmmsg :: __NR_SYSCALL_BASE + 365;
-    __NR_accept4 :: __NR_SYSCALL_BASE + 366;
-    __NR_fanotify_init :: __NR_SYSCALL_BASE + 367;
-    __NR_fanotify_mark :: __NR_SYSCALL_BASE + 368;
-    __NR_prlimit64 :: __NR_SYSCALL_BASE + 369;
-    __NR_name_to_handle_at :: __NR_SYSCALL_BASE + 370;
-    __NR_open_by_handle_at :: __NR_SYSCALL_BASE + 371;
-    __NR_clock_adjtime :: __NR_SYSCALL_BASE + 372;
-    __NR_syncfs :: __NR_SYSCALL_BASE + 373;
-    __NR_sendmmsg :: __NR_SYSCALL_BASE + 374;
-    __NR_setns :: __NR_SYSCALL_BASE + 375;
-    __NR_process_vm_readv :: __NR_SYSCALL_BASE + 376;
-    __NR_process_vm_writev :: __NR_SYSCALL_BASE + 377;
-    __NR_kcmp :: __NR_SYSCALL_BASE + 378;
-    __NR_finit_module :: __NR_SYSCALL_BASE + 379;
-    __NR_sched_setattr :: __NR_SYSCALL_BASE + 380;
-    __NR_sched_getattr :: __NR_SYSCALL_BASE + 381;
-    __NR_renameat2 :: __NR_SYSCALL_BASE + 382;
-    __NR_seccomp :: __NR_SYSCALL_BASE + 383;
-    __NR_getrandom :: __NR_SYSCALL_BASE + 384;
-    __NR_memfd_create :: __NR_SYSCALL_BASE + 385;
-    __NR_bpf :: __NR_SYSCALL_BASE + 386;
-    __NR_execveat :: __NR_SYSCALL_BASE + 387;
-    __NR_userfaultfd :: __NR_SYSCALL_BASE + 388;
-    __NR_membarrier :: __NR_SYSCALL_BASE + 389;
-    __NR_mlock2 :: __NR_SYSCALL_BASE + 390;
-    __NR_copy_file_range :: __NR_SYSCALL_BASE + 391;
-    __NR_preadv2 :: __NR_SYSCALL_BASE + 392;
-    __NR_pwritev2 :: __NR_SYSCALL_BASE + 393;
-    __NR_pkey_mprotect :: __NR_SYSCALL_BASE + 394;
-    __NR_pkey_alloc :: __NR_SYSCALL_BASE + 395;
-    __NR_pkey_free :: __NR_SYSCALL_BASE + 396;
-    __NR_statx :: __NR_SYSCALL_BASE + 397;
-    __NR_rseq :: __NR_SYSCALL_BASE + 398;
-    __NR_io_pgetevents :: __NR_SYSCALL_BASE + 399;
-    __NR_migrate_pages :: __NR_SYSCALL_BASE + 400;
-    __NR_kexec_file_load :: __NR_SYSCALL_BASE + 401;
-    __NR_clock_gettime64 :: __NR_SYSCALL_BASE + 403;
-    __NR_clock_settime64 :: __NR_SYSCALL_BASE + 404;
-    __NR_clock_adjtime64 :: __NR_SYSCALL_BASE + 405;
-    __NR_clock_getres_time64 :: __NR_SYSCALL_BASE + 406;
-    __NR_clock_nanosleep_time64 :: __NR_SYSCALL_BASE + 407;
-    __NR_timer_gettime64 :: __NR_SYSCALL_BASE + 408;
-    __NR_timer_settime64 :: __NR_SYSCALL_BASE + 409;
-    __NR_timerfd_gettime64 :: __NR_SYSCALL_BASE + 410;
-    __NR_timerfd_settime64 :: __NR_SYSCALL_BASE + 411;
-    __NR_utimensat_time64 :: __NR_SYSCALL_BASE + 412;
-    __NR_pselect6_time64 :: __NR_SYSCALL_BASE + 413;
-    __NR_ppoll_time64 :: __NR_SYSCALL_BASE + 414;
-    __NR_io_pgetevents_time64 :: __NR_SYSCALL_BASE + 416;
-    __NR_recvmmsg_time64 :: __NR_SYSCALL_BASE + 417;
-    __NR_mq_timedsend_time64 :: __NR_SYSCALL_BASE + 418;
-    __NR_mq_timedreceive_time64 :: __NR_SYSCALL_BASE + 419;
-    __NR_semtimedop_time64 :: __NR_SYSCALL_BASE + 420;
-    __NR_rt_sigtimedwait_time64 :: __NR_SYSCALL_BASE + 421;
-    __NR_futex_time64 :: __NR_SYSCALL_BASE + 422;
-    __NR_sched_rr_get_interval_time64 :: __NR_SYSCALL_BASE + 423;
-    __NR_pidfd_send_signal :: __NR_SYSCALL_BASE + 424;
-    __NR_io_uring_setup :: __NR_SYSCALL_BASE + 425;
-    __NR_io_uring_enter :: __NR_SYSCALL_BASE + 426;
-    __NR_io_uring_register :: __NR_SYSCALL_BASE + 427;
-    __NR_open_tree :: __NR_SYSCALL_BASE + 428;
-    __NR_move_mount :: __NR_SYSCALL_BASE + 429;
-    __NR_fsopen :: __NR_SYSCALL_BASE + 430;
-    __NR_fsconfig :: __NR_SYSCALL_BASE + 431;
-    __NR_fsmount :: __NR_SYSCALL_BASE + 432;
-    __NR_fspick :: __NR_SYSCALL_BASE + 433;
-    __NR_pidfd_open :: __NR_SYSCALL_BASE + 434;
-    __NR_clone3 :: __NR_SYSCALL_BASE + 435;
-    __NR_close_range :: __NR_SYSCALL_BASE + 436;
-    __NR_openat2 :: __NR_SYSCALL_BASE + 437;
-    __NR_pidfd_getfd :: __NR_SYSCALL_BASE + 438;
-    __NR_faccessat2 :: __NR_SYSCALL_BASE + 439;
-    __NR_process_madvise :: __NR_SYSCALL_BASE + 440;
-    __NR_epoll_pwait2 :: __NR_SYSCALL_BASE + 441;
-    __NR_mount_setattr :: __NR_SYSCALL_BASE + 442;
-    __NR_quotactl_fd :: __NR_SYSCALL_BASE + 443;
-    __NR_landlock_create_ruleset :: __NR_SYSCALL_BASE + 444;
-    __NR_landlock_add_rule :: __NR_SYSCALL_BASE + 445;
-    __NR_landlock_restrict_self :: __NR_SYSCALL_BASE + 446;
-    __NR_process_mrelease :: __NR_SYSCALL_BASE + 448;
-    __NR_futex_waitv :: __NR_SYSCALL_BASE + 449;
-    __NR_set_mempolicy_home_node :: __NR_SYSCALL_BASE + 450;
-    __NR_sync_file_range2 :: __NR_arm_sync_file_range;
-    // The following SWIs are ARM private.
-    __ARM_NR_BASE :: __NR_SYSCALL_BASE + 0x0f0000;
-    __ARM_NR_breakpoint :: __ARM_NR_BASE + 1;
-    __ARM_NR_cacheflush :: __ARM_NR_BASE + 2;
-    __ARM_NR_usr26 :: __ARM_NR_BASE + 3;
-    __ARM_NR_usr32 :: __ARM_NR_BASE + 4;
-    __ARM_NR_set_tls :: __ARM_NR_BASE + 5;
-    __ARM_NR_get_tls :: __ARM_NR_BASE + 6;
-} else #if ARCHITECTURE == .POWERPC64 {
-    __NR_restart_syscall :: 0x0;
-    __NR_exit :: 1;
-    __NR_fork :: 2;
-    __NR_read :: 3;
-    __NR_write :: 4;
-    __NR_open :: 5;
-    __NR_close :: 6;
-    __NR_waitpid :: 7;
-    __NR_creat :: 8;
-    __NR_link :: 9;
-    __NR_unlink :: 10;
-    __NR_execve :: 11;
-    __NR_chdir :: 12;
-    __NR_time :: 13;
-    __NR_mknod :: 14;
-    __NR_chmod :: 15;
-    __NR_lchown :: 16;
-    __NR_break :: 17;
-    __NR_oldstat :: 18;
-    __NR_lseek :: 19;
-    __NR_getpid :: 20;
-    __NR_mount :: 21;
-    __NR_umount :: 22;
-    __NR_setuid :: 23;
-    __NR_getuid :: 24;
-    __NR_stime :: 25;
-    __NR_ptrace :: 26;
-    __NR_alarm :: 27;
-    __NR_oldfstat :: 28;
-    __NR_pause :: 29;
-    __NR_utime :: 30;
-    __NR_stty :: 31;
-    __NR_gtty :: 32;
-    __NR_access :: 33;
-    __NR_nice :: 34;
-    __NR_ftime :: 35;
-    __NR_sync :: 36;
-    __NR_kill :: 37;
-    __NR_rename :: 38;
-    __NR_mkdir :: 39;
-    __NR_rmdir :: 40;
-    __NR_dup :: 41;
-    __NR_pipe :: 42;
-    __NR_times :: 43;
-    __NR_prof :: 44;
-    __NR_brk :: 45;
-    __NR_setgid :: 46;
-    __NR_getgid :: 47;
-    __NR_signal :: 48;
-    __NR_geteuid :: 49;
-    __NR_getegid :: 50;
-    __NR_acct :: 51;
-    __NR_umount2 :: 52;
-    __NR_lock :: 53;
-    __NR_ioctl :: 54;
-    __NR_fcntl :: 55;
-    __NR_mpx :: 56;
-    __NR_setpgid :: 57;
-    __NR_ulimit :: 58;
-    __NR_oldolduname :: 59;
-    __NR_umask :: 60;
-    __NR_chroot :: 61;
-    __NR_ustat :: 62;
-    __NR_dup2 :: 63;
-    __NR_getppid :: 64;
-    __NR_getpgrp :: 65;
-    __NR_setsid :: 66;
-    __NR_sigaction :: 67;
-    __NR_sgetmask :: 68;
-    __NR_ssetmask :: 69;
-    __NR_setreuid :: 70;
-    __NR_setregid :: 71;
-    __NR_sigsuspend :: 72;
-    __NR_sigpending :: 73;
-    __NR_sethostname :: 74;
-    __NR_setrlimit :: 75;
-    __NR_getrlimit :: 76;
-    __NR_getrusage :: 77;
-    __NR_gettimeofday :: 78;
-    __NR_settimeofday :: 79;
-    __NR_getgroups :: 80;
-    __NR_setgroups :: 81;
-    __NR_select :: 82;
-    __NR_symlink :: 83;
-    __NR_oldlstat :: 84;
-    __NR_readlink :: 85;
-    __NR_uselib :: 86;
-    __NR_swapon :: 87;
-    __NR_reboot :: 88;
-    __NR_readdir :: 89;
-    __NR_mmap :: 90;
-    __NR_munmap :: 91;
-    __NR_truncate :: 92;
-    __NR_ftruncate :: 93;
-    __NR_fchmod :: 94;
-    __NR_fchown :: 95;
-    __NR_getpriority :: 96;
-    __NR_setpriority :: 97;
-    __NR_profil :: 98;
-    __NR_statfs :: 99;
-    __NR_fstatfs :: 100;
-    __NR_ioperm :: 101;
-    __NR_socketcall :: 102;
-    __NR_syslog :: 103;
-    __NR_setitimer :: 104;
-    __NR_getitimer :: 105;
-    __NR_stat :: 106;
-    __NR_lstat :: 107;
-    __NR_fstat :: 108;
-    __NR_olduname :: 109;
-    __NR_iopl :: 110;
-    __NR_vhangup :: 111;
-    __NR_idle :: 112;
-    __NR_vm86 :: 113;
-    __NR_wait4 :: 114;
-    __NR_swapoff :: 115;
-    __NR_sysinfo :: 116;
-    __NR_ipc :: 117;
-    __NR_fsync :: 118;
-    __NR_sigreturn :: 119;
-    __NR_clone :: 120;
-    __NR_setdomainname :: 121;
-    __NR_uname :: 122;
-    __NR_modify_ldt :: 123;
-    __NR_adjtimex :: 124;
-    __NR_mprotect :: 125;
-    __NR_sigprocmask :: 126;
-    __NR_create_module :: 127;
-    __NR_init_module :: 128;
-    __NR_delete_module :: 129;
-    __NR_get_kernel_syms :: 130;
-    __NR_quotactl :: 131;
-    __NR_getpgid :: 132;
-    __NR_fchdir :: 133;
-    __NR_bdflush :: 134;
-    __NR_sysfs :: 135;
-    __NR_personality :: 136;
-    __NR_afs_syscall :: 137;
-    __NR_setfsuid :: 138;
-    __NR_setfsgid :: 139;
-    __NR__llseek :: 140;
-    __NR_getdents :: 141;
-    __NR__newselect :: 142;
-    __NR_flock :: 143;
-    __NR_msync :: 144;
-    __NR_readv :: 145;
-    __NR_writev :: 146;
-    __NR_getsid :: 147;
-    __NR_fdatasync :: 148;
-    __NR__sysctl :: 149;
-    __NR_mlock :: 150;
-    __NR_munlock :: 151;
-    __NR_mlockall :: 152;
-    __NR_munlockall :: 153;
-    __NR_sched_setparam :: 154;
-    __NR_sched_getparam :: 155;
-    __NR_sched_setscheduler :: 156;
-    __NR_sched_getscheduler :: 157;
-    __NR_sched_yield :: 158;
-    __NR_sched_get_priority_max :: 159;
-    __NR_sched_get_priority_min :: 160;
-    __NR_sched_rr_get_interval :: 161;
-    __NR_nanosleep :: 162;
-    __NR_mremap :: 163;
-    __NR_setresuid :: 164;
-    __NR_getresuid :: 165;
-    __NR_query_module :: 166;
-    __NR_poll :: 167;
-    __NR_nfsservctl :: 168;
-    __NR_setresgid :: 169;
-    __NR_getresgid :: 170;
-    __NR_prctl :: 171;
-    __NR_rt_sigreturn :: 172;
-    __NR_rt_sigaction :: 173;
-    __NR_rt_sigprocmask :: 174;
-    __NR_rt_sigpending :: 175;
-    __NR_rt_sigtimedwait :: 176;
-    __NR_rt_sigqueueinfo :: 177;
-    __NR_rt_sigsuspend :: 178;
-    __NR_pread64 :: 179;
-    __NR_pwrite64 :: 180;
-    __NR_chown :: 181;
-    __NR_getcwd :: 182;
-    __NR_capget :: 183;
-    __NR_capset :: 184;
-    __NR_sigaltstack :: 185;
-    __NR_sendfile :: 186;
-    __NR_getpmsg :: 187;
-    __NR_putpmsg :: 188;
-    __NR_vfork :: 189;
-    __NR_ugetrlimit :: 190;
-    __NR_readahead :: 191;
-    __NR_pciconfig_read :: 198;
-    __NR_pciconfig_write :: 199;
-    __NR_pciconfig_iobase :: 200;
-    __NR_multiplexer :: 201;
-    __NR_getdents64 :: 202;
-    __NR_pivot_root :: 203;
-    __NR_madvise :: 205;
-    __NR_mincore :: 206;
-    __NR_gettid :: 207;
-    __NR_tkill :: 208;
-    __NR_setxattr :: 209;
-    __NR_lsetxattr :: 210;
-    __NR_fsetxattr :: 211;
-    __NR_getxattr :: 212;
-    __NR_lgetxattr :: 213;
-    __NR_fgetxattr :: 214;
-    __NR_listxattr :: 215;
-    __NR_llistxattr :: 216;
-    __NR_flistxattr :: 217;
-    __NR_removexattr :: 218;
-    __NR_lremovexattr :: 219;
-    __NR_fremovexattr :: 220;
-    __NR_futex :: 221;
-    __NR_sched_setaffinity :: 222;
-    __NR_sched_getaffinity :: 223;
-    __NR_tuxcall :: 225;
-    __NR_io_setup :: 227;
-    __NR_io_destroy :: 228;
-    __NR_io_getevents :: 229;
-    __NR_io_submit :: 230;
-    __NR_io_cancel :: 231;
-    __NR_set_tid_address :: 232;
-    __NR_fadvise64 :: 233;
-    __NR_exit_group :: 234;
-    __NR_lookup_dcookie :: 235;
-    __NR_epoll_create :: 236;
-    __NR_epoll_ctl :: 237;
-    __NR_epoll_wait :: 238;
-    __NR_remap_file_pages :: 239;
-    __NR_timer_create :: 240;
-    __NR_timer_settime :: 241;
-    __NR_timer_gettime :: 242;
-    __NR_timer_getoverrun :: 243;
-    __NR_timer_delete :: 244;
-    __NR_clock_settime :: 245;
-    __NR_clock_gettime :: 246;
-    __NR_clock_getres :: 247;
-    __NR_clock_nanosleep :: 248;
-    __NR_swapcontext :: 249;
-    __NR_tgkill :: 250;
-    __NR_utimes :: 251;
-    __NR_statfs64 :: 252;
-    __NR_fstatfs64 :: 253;
-    __NR_rtas :: 255;
-    __NR_sys_debug_setcontext :: 256;
-    __NR_migrate_pages :: 258;
-    __NR_mbind :: 259;
-    __NR_get_mempolicy :: 260;
-    __NR_set_mempolicy :: 261;
-    __NR_mq_open :: 262;
-    __NR_mq_unlink :: 263;
-    __NR_mq_timedsend :: 264;
-    __NR_mq_timedreceive :: 265;
-    __NR_mq_notify :: 266;
-    __NR_mq_getsetattr :: 267;
-    __NR_kexec_load :: 268;
-    __NR_add_key :: 269;
-    __NR_request_key :: 270;
-    __NR_keyctl :: 271;
-    __NR_waitid :: 272;
-    __NR_ioprio_set :: 273;
-    __NR_ioprio_get :: 274;
-    __NR_inotify_init :: 275;
-    __NR_inotify_add_watch :: 276;
-    __NR_inotify_rm_watch :: 277;
-    __NR_spu_run :: 278;
-    __NR_spu_create :: 279;
-    __NR_pselect6 :: 280;
-    __NR_ppoll :: 281;
-    __NR_unshare :: 282;
-    __NR_splice :: 283;
-    __NR_tee :: 284;
-    __NR_vmsplice :: 285;
-    __NR_openat :: 286;
-    __NR_mkdirat :: 287;
-    __NR_mknodat :: 288;
-    __NR_fchownat :: 289;
-    __NR_futimesat :: 290;
-    __NR_newfstatat :: 291;
-    __NR_unlinkat :: 292;
-    __NR_renameat :: 293;
-    __NR_linkat :: 294;
-    __NR_symlinkat :: 295;
-    __NR_readlinkat :: 296;
-    __NR_fchmodat :: 297;
-    __NR_faccessat :: 298;
-    __NR_get_robust_list :: 299;
-    __NR_set_robust_list :: 300;
-    __NR_move_pages :: 301;
-    __NR_getcpu :: 302;
-    __NR_epoll_pwait :: 303;
-    __NR_utimensat :: 304;
-    __NR_signalfd :: 305;
-    __NR_timerfd_create :: 306;
-    __NR_eventfd :: 307;
-    __NR_sync_file_range2 :: 308;
-    __NR_fallocate :: 309;
-    __NR_subpage_prot :: 310;
-    __NR_timerfd_settime :: 311;
-    __NR_timerfd_gettime :: 312;
-    __NR_signalfd4 :: 313;
-    __NR_eventfd2 :: 314;
-    __NR_epoll_create1 :: 315;
-    __NR_dup3 :: 316;
-    __NR_pipe2 :: 317;
-    __NR_inotify_init1 :: 318;
-    __NR_perf_event_open :: 319;
-    __NR_preadv :: 320;
-    __NR_pwritev :: 321;
-    __NR_rt_tgsigqueueinfo :: 322;
-    __NR_fanotify_init :: 323;
-    __NR_fanotify_mark :: 324;
-    __NR_prlimit64 :: 325;
-    __NR_socket :: 326;
-    __NR_bind :: 327;
-    __NR_connect :: 328;
-    __NR_listen :: 329;
-    __NR_accept :: 330;
-    __NR_getsockname :: 331;
-    __NR_getpeername :: 332;
-    __NR_socketpair :: 333;
-    __NR_send :: 334;
-    __NR_sendto :: 335;
-    __NR_recv :: 336;
-    __NR_recvfrom :: 337;
-    __NR_shutdown :: 338;
-    __NR_setsockopt :: 339;
-    __NR_getsockopt :: 340;
-    __NR_sendmsg :: 341;
-    __NR_recvmsg :: 342;
-    __NR_recvmmsg :: 343;
-    __NR_accept4 :: 344;
-    __NR_name_to_handle_at :: 345;
-    __NR_open_by_handle_at :: 346;
-    __NR_clock_adjtime :: 347;
-    __NR_syncfs :: 348;
-    __NR_sendmmsg :: 349;
-    __NR_setns :: 350;
-    __NR_process_vm_readv :: 351;
-    __NR_process_vm_writev :: 352;
-    __NR_finit_module :: 353;
-    __NR_kcmp :: 354;
-    __NR_sched_setattr :: 355;
-    __NR_sched_getattr :: 356;
-    __NR_renameat2 :: 357;
-    __NR_seccomp :: 358;
-    __NR_getrandom :: 359;
-    __NR_memfd_create :: 360;
-    __NR_bpf :: 361;
-    __NR_execveat :: 362;
-    __NR_switch_endian :: 363;
-    __NR_userfaultfd :: 364;
-    __NR_membarrier :: 365;
-    __NR_mlock2 :: 378;
-    __NR_copy_file_range :: 379;
-    __NR_preadv2 :: 380;
-    __NR_pwritev2 :: 381;
-    __NR_kexec_file_load :: 382;
-    __NR_statx :: 383;
-    __NR_pkey_alloc :: 384;
-    __NR_pkey_free :: 385;
-    __NR_pkey_mprotect :: 386;
-    __NR_rseq :: 387;
-    __NR_io_pgetevents :: 388;
-    __NR_semtimedop :: 392;
-    __NR_semget :: 393;
-    __NR_semctl :: 394;
-    __NR_shmget :: 395;
-    __NR_shmctl :: 396;
-    __NR_shmat :: 397;
-    __NR_shmdt :: 398;
-    __NR_msgget :: 399;
-    __NR_msgsnd :: 400;
-    __NR_msgrcv :: 401;
-    __NR_msgctl :: 402;
-    __NR_pidfd_send_signal :: 424;
-    __NR_io_uring_setup :: 425;
-    __NR_io_uring_enter :: 426;
-    __NR_io_uring_register :: 427;
-    __NR_open_tree :: 428;
-    __NR_move_mount :: 429;
-    __NR_fsopen :: 430;
-    __NR_fsconfig :: 431;
-    __NR_fsmount :: 432;
-    __NR_fspick :: 433;
-    __NR_pidfd_open :: 434;
-    __NR_clone3 :: 435;
-    __NR_close_range :: 436;
-    __NR_openat2 :: 437;
-    __NR_pidfd_getfd :: 438;
-    __NR_faccessat2 :: 439;
-    __NR_process_madvise :: 440;
-    __NR_epoll_pwait2 :: 441;
-    __NR_mount_setattr :: 442;
-    __NR_quotactl_fd :: 443;
-    __NR_landlock_create_ruleset :: 444;
-    __NR_landlock_add_rule :: 445;
-    __NR_landlock_restrict_self :: 446;
-    __NR_process_mrelease :: 448;
-    __NR_futex_waitv :: 449;
-    __NR_set_mempolicy_home_node :: 450;
-} else {
-    __NR_exit :: 1;
-    __NR_fork :: 2;
-    __NR_read :: 3;
-    __NR_write :: 4;
-    __NR_open :: 5;
-    __NR_close :: 6;
-    __NR_restart_syscall :: 7;
-    __NR_creat :: 8;
-    __NR_link :: 9;
-    __NR_unlink :: 10;
-    __NR_execve :: 11;
-    __NR_chdir :: 12;
-    __NR_mknod :: 14;
-    __NR_chmod :: 15;
-    __NR_lseek :: 19;
-    __NR_getpid :: 20;
-    __NR_mount :: 21;
-    __NR_umount :: 22;
-    __NR_ptrace :: 26;
-    __NR_alarm :: 27;
-    __NR_pause :: 29;
-    __NR_utime :: 30;
-    __NR_access :: 33;
-    __NR_nice :: 34;
-    __NR_sync :: 36;
-    __NR_kill :: 37;
-    __NR_rename :: 38;
-    __NR_mkdir :: 39;
-    __NR_rmdir :: 40;
-    __NR_dup :: 41;
-    __NR_pipe :: 42;
-    __NR_times :: 43;
-    __NR_brk :: 45;
-    __NR_signal :: 48;
-    __NR_acct :: 51;
-    __NR_umount2 :: 52;
-    __NR_ioctl :: 54;
-    __NR_fcntl :: 55;
-    __NR_setpgid :: 57;
-    __NR_umask :: 60;
-    __NR_chroot :: 61;
-    __NR_ustat :: 62;
-    __NR_dup2 :: 63;
-    __NR_getppid :: 64;
-    __NR_getpgrp :: 65;
-    __NR_setsid :: 66;
-    __NR_sigaction :: 67;
-    __NR_sigsuspend :: 72;
-    __NR_sigpending :: 73;
-    __NR_sethostname :: 74;
-    __NR_setrlimit :: 75;
-    __NR_getrusage :: 77;
-    __NR_gettimeofday :: 78;
-    __NR_settimeofday :: 79;
-    __NR_symlink :: 83;
-    __NR_readlink :: 85;
-    __NR_uselib :: 86;
-    __NR_swapon :: 87;
-    __NR_reboot :: 88;
-    __NR_readdir :: 89;
-    __NR_mmap :: 90;
-    __NR_munmap :: 91;
-    __NR_truncate :: 92;
-    __NR_ftruncate :: 93;
-    __NR_fchmod :: 94;
-    __NR_getpriority :: 96;
-    __NR_setpriority :: 97;
-    __NR_statfs :: 99;
-    __NR_fstatfs :: 100;
-    __NR_socketcall :: 102;
-    __NR_syslog :: 103;
-    __NR_setitimer :: 104;
-    __NR_getitimer :: 105;
-    __NR_stat :: 106;
-    __NR_lstat :: 107;
-    __NR_fstat :: 108;
-    __NR_lookup_dcookie :: 110;
-    __NR_vhangup :: 111;
-    __NR_idle :: 112;
-    __NR_wait4 :: 114;
-    __NR_swapoff :: 115;
-    __NR_sysinfo :: 116;
-    __NR_ipc :: 117;
-    __NR_fsync :: 118;
-    __NR_sigreturn :: 119;
-    __NR_clone :: 120;
-    __NR_setdomainname :: 121;
-    __NR_uname :: 122;
-    __NR_adjtimex :: 124;
-    __NR_mprotect :: 125;
-    __NR_sigprocmask :: 126;
-    __NR_create_module :: 127;
-    __NR_init_module :: 128;
-    __NR_delete_module :: 129;
-    __NR_get_kernel_syms :: 130;
-    __NR_quotactl :: 131;
-    __NR_getpgid :: 132;
-    __NR_fchdir :: 133;
-    __NR_bdflush :: 134;
-    __NR_sysfs :: 135;
-    __NR_personality :: 136;
-    __NR_afs_syscall :: 137;
-    __NR_getdents :: 141;
-    __NR_select :: 142;
-    __NR_flock :: 143;
-    __NR_msync :: 144;
-    __NR_readv :: 145;
-    __NR_writev :: 146;
-    __NR_getsid :: 147;
-    __NR_fdatasync :: 148;
-    __NR__sysctl :: 149;
-    __NR_mlock :: 150;
-    __NR_munlock :: 151;
-    __NR_mlockall :: 152;
-    __NR_munlockall :: 153;
-    __NR_sched_setparam :: 154;
-    __NR_sched_getparam :: 155;
-    __NR_sched_setscheduler :: 156;
-    __NR_sched_getscheduler :: 157;
-    __NR_sched_yield :: 158;
-    __NR_sched_get_priority_max :: 159;
-    __NR_sched_get_priority_min :: 160;
-    __NR_sched_rr_get_interval :: 161;
-    __NR_nanosleep :: 162;
-    __NR_mremap :: 163;
-    __NR_query_module :: 167;
-    __NR_poll :: 168;
-    __NR_nfsservctl :: 169;
-    __NR_prctl :: 172;
-    __NR_rt_sigreturn :: 173;
-    __NR_rt_sigaction :: 174;
-    __NR_rt_sigprocmask :: 175;
-    __NR_rt_sigpending :: 176;
-    __NR_rt_sigtimedwait :: 177;
-    __NR_rt_sigqueueinfo :: 178;
-    __NR_rt_sigsuspend :: 179;
-    __NR_pread64 :: 180;
-    __NR_pwrite64 :: 181;
-    __NR_getcwd :: 183;
-    __NR_capget :: 184;
-    __NR_capset :: 185;
-    __NR_sigaltstack :: 186;
-    __NR_sendfile :: 187;
-    __NR_getpmsg :: 188;
-    __NR_putpmsg :: 189;
-    __NR_vfork :: 190;
-    __NR_getrlimit :: 191;
-    __NR_lchown :: 198;
-    __NR_getuid :: 199;
-    __NR_getgid :: 200;
-    __NR_geteuid :: 201;
-    __NR_getegid :: 202;
-    __NR_setreuid :: 203;
-    __NR_setregid :: 204;
-    __NR_getgroups :: 205;
-    __NR_setgroups :: 206;
-    __NR_fchown :: 207;
-    __NR_setresuid :: 208;
-    __NR_getresuid :: 209;
-    __NR_setresgid :: 210;
-    __NR_getresgid :: 211;
-    __NR_chown :: 212;
-    __NR_setuid :: 213;
-    __NR_setgid :: 214;
-    __NR_setfsuid :: 215;
-    __NR_setfsgid :: 216;
-    __NR_pivot_root :: 217;
-    __NR_mincore :: 218;
-    __NR_madvise :: 219;
-    __NR_getdents64 :: 220;
-    __NR_readahead :: 222;
-    __NR_setxattr :: 224;
-    __NR_lsetxattr :: 225;
-    __NR_fsetxattr :: 226;
-    __NR_getxattr :: 227;
-    __NR_lgetxattr :: 228;
-    __NR_fgetxattr :: 229;
-    __NR_listxattr :: 230;
-    __NR_llistxattr :: 231;
-    __NR_flistxattr :: 232;
-    __NR_removexattr :: 233;
-    __NR_lremovexattr :: 234;
-    __NR_fremovexattr :: 235;
-    __NR_gettid :: 236;
-    __NR_tkill :: 237;
-    __NR_futex :: 238;
-    __NR_sched_setaffinity :: 239;
-    __NR_sched_getaffinity :: 240;
-    __NR_tgkill :: 241;
-    __NR_io_setup :: 243;
-    __NR_io_destroy :: 244;
-    __NR_io_getevents :: 245;
-    __NR_io_submit :: 246;
-    __NR_io_cancel :: 247;
-    __NR_exit_group :: 248;
-    __NR_epoll_create :: 249;
-    __NR_epoll_ctl :: 250;
-    __NR_epoll_wait :: 251;
-    __NR_set_tid_address :: 252;
-    __NR_fadvise64 :: 253;
-    __NR_timer_create :: 254;
-    __NR_timer_settime :: 255;
-    __NR_timer_gettime :: 256;
-    __NR_timer_getoverrun :: 257;
-    __NR_timer_delete :: 258;
-    __NR_clock_settime :: 259;
-    __NR_clock_gettime :: 260;
-    __NR_clock_getres :: 261;
-    __NR_clock_nanosleep :: 262;
-    __NR_statfs64 :: 265;
-    __NR_fstatfs64 :: 266;
-    __NR_remap_file_pages :: 267;
-    __NR_mbind :: 268;
-    __NR_get_mempolicy :: 269;
-    __NR_set_mempolicy :: 270;
-    __NR_mq_open :: 271;
-    __NR_mq_unlink :: 272;
-    __NR_mq_timedsend :: 273;
-    __NR_mq_timedreceive :: 274;
-    __NR_mq_notify :: 275;
-    __NR_mq_getsetattr :: 276;
-    __NR_kexec_load :: 277;
-    __NR_add_key :: 278;
-    __NR_request_key :: 279;
-    __NR_keyctl :: 280;
-    __NR_waitid :: 281;
-    __NR_ioprio_set :: 282;
-    __NR_ioprio_get :: 283;
-    __NR_inotify_init :: 284;
-    __NR_inotify_add_watch :: 285;
-    __NR_inotify_rm_watch :: 286;
-    __NR_migrate_pages :: 287;
-    __NR_openat :: 288;
-    __NR_mkdirat :: 289;
-    __NR_mknodat :: 290;
-    __NR_fchownat :: 291;
-    __NR_futimesat :: 292;
-    __NR_newfstatat :: 293;
-    __NR_unlinkat :: 294;
-    __NR_renameat :: 295;
-    __NR_linkat :: 296;
-    __NR_symlinkat :: 297;
-    __NR_readlinkat :: 298;
-    __NR_fchmodat :: 299;
-    __NR_faccessat :: 300;
-    __NR_pselect6 :: 301;
-    __NR_ppoll :: 302;
-    __NR_unshare :: 303;
-    __NR_set_robust_list :: 304;
-    __NR_get_robust_list :: 305;
-    __NR_splice :: 306;
-    __NR_sync_file_range :: 307;
-    __NR_tee :: 308;
-    __NR_vmsplice :: 309;
-    __NR_move_pages :: 310;
-    __NR_getcpu :: 311;
-    __NR_epoll_pwait :: 312;
-    __NR_utimes :: 313;
-    __NR_fallocate :: 314;
-    __NR_utimensat :: 315;
-    __NR_signalfd :: 316;
-    __NR_timerfd :: 317;
-    __NR_eventfd :: 318;
-    __NR_timerfd_create :: 319;
-    __NR_timerfd_settime :: 320;
-    __NR_timerfd_gettime :: 321;
-    __NR_signalfd4 :: 322;
-    __NR_eventfd2 :: 323;
-    __NR_inotify_init1 :: 324;
-    __NR_pipe2 :: 325;
-    __NR_dup3 :: 326;
-    __NR_epoll_create1 :: 327;
-    __NR_preadv :: 328;
-    __NR_pwritev :: 329;
-    __NR_rt_tgsigqueueinfo :: 330;
-    __NR_perf_event_open :: 331;
-    __NR_fanotify_init :: 332;
-    __NR_fanotify_mark :: 333;
-    __NR_prlimit64 :: 334;
-    __NR_name_to_handle_at :: 335;
-    __NR_open_by_handle_at :: 336;
-    __NR_clock_adjtime :: 337;
-    __NR_syncfs :: 338;
-    __NR_setns :: 339;
-    __NR_process_vm_readv :: 340;
-    __NR_process_vm_writev :: 341;
-    __NR_s390_runtime_instr :: 342;
-    __NR_kcmp :: 343;
-    __NR_finit_module :: 344;
-    __NR_sched_setattr :: 345;
-    __NR_sched_getattr :: 346;
-    __NR_renameat2 :: 347;
-    __NR_seccomp :: 348;
-    __NR_getrandom :: 349;
-    __NR_memfd_create :: 350;
-    __NR_bpf :: 351;
-    __NR_s390_pci_mmio_write :: 352;
-    __NR_s390_pci_mmio_read :: 353;
-    __NR_execveat :: 354;
-    __NR_userfaultfd :: 355;
-    __NR_membarrier :: 356;
-    __NR_recvmmsg :: 357;
-    __NR_sendmmsg :: 358;
-    __NR_socket :: 359;
-    __NR_socketpair :: 360;
-    __NR_bind :: 361;
-    __NR_connect :: 362;
-    __NR_listen :: 363;
-    __NR_accept4 :: 364;
-    __NR_getsockopt :: 365;
-    __NR_setsockopt :: 366;
-    __NR_getsockname :: 367;
-    __NR_getpeername :: 368;
-    __NR_sendto :: 369;
-    __NR_sendmsg :: 370;
-    __NR_recvfrom :: 371;
-    __NR_recvmsg :: 372;
-    __NR_shutdown :: 373;
-    __NR_mlock2 :: 374;
-    __NR_copy_file_range :: 375;
-    __NR_preadv2 :: 376;
-    __NR_pwritev2 :: 377;
-    __NR_s390_guarded_storage :: 378;
-    __NR_statx :: 379;
-    __NR_s390_sthyi :: 380;
-    __NR_kexec_file_load :: 381;
-    __NR_io_pgetevents :: 382;
-    __NR_rseq :: 383;
-    __NR_pkey_mprotect :: 384;
-    __NR_pkey_alloc :: 385;
-    __NR_pkey_free :: 386;
-    __NR_semtimedop :: 392;
-    __NR_semget :: 393;
-    __NR_semctl :: 394;
-    __NR_shmget :: 395;
-    __NR_shmctl :: 396;
-    __NR_shmat :: 397;
-    __NR_shmdt :: 398;
-    __NR_msgget :: 399;
-    __NR_msgsnd :: 400;
-    __NR_msgrcv :: 401;
-    __NR_msgctl :: 402;
-    __NR_pidfd_send_signal :: 424;
-    __NR_io_uring_setup :: 425;
-    __NR_io_uring_enter :: 426;
-    __NR_io_uring_register :: 427;
-    __NR_open_tree :: 428;
-    __NR_move_mount :: 429;
-    __NR_fsopen :: 430;
-    __NR_fsconfig :: 431;
-    __NR_fsmount :: 432;
-    __NR_fspick :: 433;
-    __NR_pidfd_open :: 434;
-    __NR_clone3 :: 435;
-    __NR_close_range :: 436;
-    __NR_openat2 :: 437;
-    __NR_pidfd_getfd :: 438;
-    __NR_faccessat2 :: 439;
-    __NR_process_madvise :: 440;
-    __NR_epoll_pwait2 :: 441;
-    __NR_mount_setattr :: 442;
-    __NR_quotactl_fd :: 443;
-    __NR_landlock_create_ruleset :: 444;
-    __NR_landlock_add_rule :: 445;
-    __NR_landlock_restrict_self :: 446;
-    __NR_process_mrelease :: 448;
-    __NR_futex_waitv :: 449;
-    __NR_set_mempolicy_home_node :: 450;
-}
-
-__GLIBC_LINUX_VERSION_CODE :: 332544;
-
-#if CPU == .X64 {
-    SYS__sysctl :: __NR__sysctl;
-    SYS_accept :: __NR_accept;
-} else #if CPU == .ARM64 {
-    SYS_accept :: __NR_accept;
-} else #if ARCHITECTURE == .X86 {
-    SYS__llseek :: __NR__llseek;
-    SYS__newselect :: __NR__newselect;
-    SYS__sysctl :: __NR__sysctl;
-} else #if ARCHITECTURE == .S390X {
-    SYS__sysctl :: __NR__sysctl;
-} else {
-    SYS__llseek :: __NR__llseek;
-    SYS__newselect :: __NR__newselect;
-    SYS__sysctl :: __NR__sysctl;
-    SYS_accept :: __NR_accept;
-}
-
-SYS_accept4 :: __NR_accept4;
-
-#if !(CPU == .ARM64) {
-    SYS_access :: __NR_access;
-}
-
-SYS_acct :: __NR_acct;
-SYS_add_key :: __NR_add_key;
-SYS_adjtimex :: __NR_adjtimex;
-
-#if CPU == .X64 {
-    SYS_afs_syscall :: __NR_afs_syscall;
-    SYS_alarm :: __NR_alarm;
-    SYS_arch_prctl :: __NR_arch_prctl;
-} else #if CPU == .ARM64 {} else #if ARCHITECTURE == .X86 {
-    SYS_afs_syscall :: __NR_afs_syscall;
-    SYS_alarm :: __NR_alarm;
-    SYS_arch_prctl :: __NR_arch_prctl;
-    SYS_bdflush :: __NR_bdflush;
-} else #if ARCHITECTURE == .ARM {
-    SYS_arm_fadvise64_64 :: __NR_arm_fadvise64_64;
-    SYS_arm_sync_file_range :: __NR_arm_sync_file_range;
-    SYS_bdflush :: __NR_bdflush;
-} else {
-    SYS_afs_syscall :: __NR_afs_syscall;
-    SYS_alarm :: __NR_alarm;
-    SYS_bdflush :: __NR_bdflush;
-}
-
-SYS_bind :: __NR_bind;
-SYS_bpf :: __NR_bpf;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .POWERPC64 {
-    SYS_break :: __NR_break;
-}
-
-SYS_brk :: __NR_brk;
-SYS_capget :: __NR_capget;
-SYS_capset :: __NR_capset;
-SYS_chdir :: __NR_chdir;
-
-#if CPU == .ARM64 {} else #if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    SYS_chmod :: __NR_chmod;
-    SYS_chown :: __NR_chown;
-    SYS_chown32 :: __NR_chown32;
-} else {
-    SYS_chmod :: __NR_chmod;
-    SYS_chown :: __NR_chown;
-}
-
-SYS_chroot :: __NR_chroot;
-SYS_clock_adjtime :: __NR_clock_adjtime;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    SYS_clock_adjtime64 :: __NR_clock_adjtime64;
-}
-
-SYS_clock_getres :: __NR_clock_getres;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    SYS_clock_getres_time64 :: __NR_clock_getres_time64;
-}
-
-SYS_clock_gettime :: __NR_clock_gettime;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    SYS_clock_gettime64 :: __NR_clock_gettime64;
-}
-
-SYS_clock_nanosleep :: __NR_clock_nanosleep;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    SYS_clock_nanosleep_time64 :: __NR_clock_nanosleep_time64;
-}
-
-SYS_clock_settime :: __NR_clock_settime;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    SYS_clock_settime64 :: __NR_clock_settime64;
-}
-
-SYS_clone :: __NR_clone;
-SYS_clone3 :: __NR_clone3;
-SYS_close :: __NR_close;
-SYS_close_range :: __NR_close_range;
-SYS_connect :: __NR_connect;
-SYS_copy_file_range :: __NR_copy_file_range;
-
-#if CPU == .ARM64 {} else #if ARCHITECTURE == .ARM {
-    SYS_creat :: __NR_creat;
-} else {
-    SYS_creat :: __NR_creat;
-    SYS_create_module :: __NR_create_module;
-}
-
-SYS_delete_module :: __NR_delete_module;
-SYS_dup :: __NR_dup;
-
-#if !(CPU == .ARM64) {
-    SYS_dup2 :: __NR_dup2;
-}
-
-SYS_dup3 :: __NR_dup3;
-
-#if !(CPU == .ARM64) {
-    SYS_epoll_create :: __NR_epoll_create;
-}
-
-SYS_epoll_create1 :: __NR_epoll_create1;
-SYS_epoll_ctl :: __NR_epoll_ctl;
-
-#if CPU == .X64 {
-    SYS_epoll_ctl_old :: __NR_epoll_ctl_old;
-}
-
-SYS_epoll_pwait :: __NR_epoll_pwait;
-SYS_epoll_pwait2 :: __NR_epoll_pwait2;
-
-#if CPU == .X64 {
-    SYS_epoll_wait :: __NR_epoll_wait;
-    SYS_epoll_wait_old :: __NR_epoll_wait_old;
-    SYS_eventfd :: __NR_eventfd;
-} else #if CPU == .ARM64 {} else {
-    SYS_epoll_wait :: __NR_epoll_wait;
-    SYS_eventfd :: __NR_eventfd;
-}
-
-SYS_eventfd2 :: __NR_eventfd2;
-SYS_execve :: __NR_execve;
-SYS_execveat :: __NR_execveat;
-SYS_exit :: __NR_exit;
-SYS_exit_group :: __NR_exit_group;
-SYS_faccessat :: __NR_faccessat;
-SYS_faccessat2 :: __NR_faccessat2;
-
-#if ARCHITECTURE == .X86 {
-    SYS_fadvise64 :: __NR_fadvise64;
-    SYS_fadvise64_64 :: __NR_fadvise64_64;
-} else #if ARCHITECTURE == .ARM {} else {
-    SYS_fadvise64 :: __NR_fadvise64;
-}
-
-SYS_fallocate :: __NR_fallocate;
-SYS_fanotify_init :: __NR_fanotify_init;
-SYS_fanotify_mark :: __NR_fanotify_mark;
-SYS_fchdir :: __NR_fchdir;
-SYS_fchmod :: __NR_fchmod;
-SYS_fchmodat :: __NR_fchmodat;
-SYS_fchown :: __NR_fchown;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    SYS_fchown32 :: __NR_fchown32;
-}
-
-SYS_fchownat :: __NR_fchownat;
-SYS_fcntl :: __NR_fcntl;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    SYS_fcntl64 :: __NR_fcntl64;
-}
-
-SYS_fdatasync :: __NR_fdatasync;
-SYS_fgetxattr :: __NR_fgetxattr;
-SYS_finit_module :: __NR_finit_module;
-SYS_flistxattr :: __NR_flistxattr;
-SYS_flock :: __NR_flock;
-
-#if !(CPU == .ARM64) {
-    SYS_fork :: __NR_fork;
-}
-
-SYS_fremovexattr :: __NR_fremovexattr;
-SYS_fsconfig :: __NR_fsconfig;
-SYS_fsetxattr :: __NR_fsetxattr;
-SYS_fsmount :: __NR_fsmount;
-SYS_fsopen :: __NR_fsopen;
-SYS_fspick :: __NR_fspick;
-SYS_fstat :: __NR_fstat;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    SYS_fstat64 :: __NR_fstat64;
-    SYS_fstatat64 :: __NR_fstatat64;
-}
-
-SYS_fstatfs :: __NR_fstatfs;
-
-#if !(CPU == .X64 || CPU == .ARM64) {
-    SYS_fstatfs64 :: __NR_fstatfs64;
-}
-
-SYS_fsync :: __NR_fsync;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .POWERPC64 {
-    SYS_ftime :: __NR_ftime;
-}
-
-SYS_ftruncate :: __NR_ftruncate;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    SYS_ftruncate64 :: __NR_ftruncate64;
-}
-
-SYS_futex :: __NR_futex;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    SYS_futex_time64 :: __NR_futex_time64;
-}
-
-SYS_futex_waitv :: __NR_futex_waitv;
-
-#if CPU == .ARM64 {} else #if ARCHITECTURE == .ARM {
-    SYS_futimesat :: __NR_futimesat;
-} else {
-    SYS_futimesat :: __NR_futimesat;
-    SYS_get_kernel_syms :: __NR_get_kernel_syms;
-}
-
-SYS_get_mempolicy :: __NR_get_mempolicy;
-SYS_get_robust_list :: __NR_get_robust_list;
-
-#if CPU == .X64 || ARCHITECTURE == .X86 {
-    SYS_get_thread_area :: __NR_get_thread_area;
-}
-
-SYS_getcpu :: __NR_getcpu;
-SYS_getcwd :: __NR_getcwd;
-
-#if !(CPU == .ARM64) {
-    SYS_getdents :: __NR_getdents;
-}
-
-SYS_getdents64 :: __NR_getdents64;
-SYS_getegid :: __NR_getegid;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    SYS_getegid32 :: __NR_getegid32;
-}
-
-SYS_geteuid :: __NR_geteuid;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    SYS_geteuid32 :: __NR_geteuid32;
-}
-
-SYS_getgid :: __NR_getgid;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    SYS_getgid32 :: __NR_getgid32;
-}
-
-SYS_getgroups :: __NR_getgroups;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    SYS_getgroups32 :: __NR_getgroups32;
-}
-
-SYS_getitimer :: __NR_getitimer;
-SYS_getpeername :: __NR_getpeername;
-SYS_getpgid :: __NR_getpgid;
-
-#if !(CPU == .ARM64) {
-    SYS_getpgrp :: __NR_getpgrp;
-}
-
-SYS_getpid :: __NR_getpid;
-
-#if !(CPU == .ARM64 || ARCHITECTURE == .ARM) {
-    SYS_getpmsg :: __NR_getpmsg;
-}
-
-SYS_getppid :: __NR_getppid;
-SYS_getpriority :: __NR_getpriority;
-SYS_getrandom :: __NR_getrandom;
-SYS_getresgid :: __NR_getresgid;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    SYS_getresgid32 :: __NR_getresgid32;
-}
-
-SYS_getresuid :: __NR_getresuid;
-
-#if ARCHITECTURE == .X86 {
-    SYS_getresuid32 :: __NR_getresuid32;
-    SYS_getrlimit :: __NR_getrlimit;
-} else #if ARCHITECTURE == .ARM {
-    SYS_getresuid32 :: __NR_getresuid32;
-} else {
-    SYS_getrlimit :: __NR_getrlimit;
-}
-
-SYS_getrusage :: __NR_getrusage;
-SYS_getsid :: __NR_getsid;
-SYS_getsockname :: __NR_getsockname;
-SYS_getsockopt :: __NR_getsockopt;
-SYS_gettid :: __NR_gettid;
-SYS_gettimeofday :: __NR_gettimeofday;
-SYS_getuid :: __NR_getuid;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    SYS_getuid32 :: __NR_getuid32;
-}
-
-SYS_getxattr :: __NR_getxattr;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .POWERPC64 {
-    SYS_gtty :: __NR_gtty;
-    SYS_idle :: __NR_idle;
-} else #if ARCHITECTURE == .S390X {
-    SYS_idle :: __NR_idle;
-}
-
-SYS_init_module :: __NR_init_module;
-SYS_inotify_add_watch :: __NR_inotify_add_watch;
-
-#if !(CPU == .ARM64) {
-    SYS_inotify_init :: __NR_inotify_init;
-}
-
-SYS_inotify_init1 :: __NR_inotify_init1;
-SYS_inotify_rm_watch :: __NR_inotify_rm_watch;
-SYS_io_cancel :: __NR_io_cancel;
-SYS_io_destroy :: __NR_io_destroy;
-SYS_io_getevents :: __NR_io_getevents;
-SYS_io_pgetevents :: __NR_io_pgetevents;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    SYS_io_pgetevents_time64 :: __NR_io_pgetevents_time64;
-}
-
-SYS_io_setup :: __NR_io_setup;
-SYS_io_submit :: __NR_io_submit;
-SYS_io_uring_enter :: __NR_io_uring_enter;
-SYS_io_uring_register :: __NR_io_uring_register;
-SYS_io_uring_setup :: __NR_io_uring_setup;
-SYS_ioctl :: __NR_ioctl;
-
-#if CPU == .X64 || ARCHITECTURE == .X86 || ARCHITECTURE == .POWERPC64 {
-    SYS_ioperm :: __NR_ioperm;
-    SYS_iopl :: __NR_iopl;
-}
-
-SYS_ioprio_get :: __NR_ioprio_get;
-SYS_ioprio_set :: __NR_ioprio_set;
-
-#if !(CPU == .X64 || CPU == .ARM64 || ARCHITECTURE == .ARM) {
-    SYS_ipc :: __NR_ipc;
-}
-
-SYS_kcmp :: __NR_kcmp;
-
-#if !(ARCHITECTURE == .X86) {
-    SYS_kexec_file_load :: __NR_kexec_file_load;
-}
-
-SYS_kexec_load :: __NR_kexec_load;
-SYS_keyctl :: __NR_keyctl;
-SYS_kill :: __NR_kill;
-SYS_landlock_add_rule :: __NR_landlock_add_rule;
-SYS_landlock_create_ruleset :: __NR_landlock_create_ruleset;
-SYS_landlock_restrict_self :: __NR_landlock_restrict_self;
-
-#if CPU == .ARM64 {} else #if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    SYS_lchown :: __NR_lchown;
-    SYS_lchown32 :: __NR_lchown32;
-} else {
-    SYS_lchown :: __NR_lchown;
-}
-
-SYS_lgetxattr :: __NR_lgetxattr;
-
-#if !(CPU == .ARM64) {
-    SYS_link :: __NR_link;
-}
-
-SYS_linkat :: __NR_linkat;
-SYS_listen :: __NR_listen;
-SYS_listxattr :: __NR_listxattr;
-SYS_llistxattr :: __NR_llistxattr;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .POWERPC64 {
-    SYS_lock :: __NR_lock;
-}
-
-SYS_lookup_dcookie :: __NR_lookup_dcookie;
-SYS_lremovexattr :: __NR_lremovexattr;
-SYS_lseek :: __NR_lseek;
-SYS_lsetxattr :: __NR_lsetxattr;
-
-#if CPU == .ARM64 {} else #if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    SYS_lstat :: __NR_lstat;
-    SYS_lstat64 :: __NR_lstat64;
-} else {
-    SYS_lstat :: __NR_lstat;
-}
-
-SYS_madvise :: __NR_madvise;
-SYS_mbind :: __NR_mbind;
-SYS_membarrier :: __NR_membarrier;
-SYS_memfd_create :: __NR_memfd_create;
-
-#if CPU == .X64 || CPU == .ARM64 || ARCHITECTURE == .X86 {
-    SYS_memfd_secret :: __NR_memfd_secret;
-}
-
-SYS_migrate_pages :: __NR_migrate_pages;
-SYS_mincore :: __NR_mincore;
-
-#if !(CPU == .ARM64) {
-    SYS_mkdir :: __NR_mkdir;
-}
-
-SYS_mkdirat :: __NR_mkdirat;
-
-#if !(CPU == .ARM64) {
-    SYS_mknod :: __NR_mknod;
-}
-
-SYS_mknodat :: __NR_mknodat;
-SYS_mlock :: __NR_mlock;
-SYS_mlock2 :: __NR_mlock2;
-SYS_mlockall :: __NR_mlockall;
-
-#if CPU == .X64 || ARCHITECTURE == .POWERPC64 {
-    SYS_mmap :: __NR_mmap;
-    SYS_modify_ldt :: __NR_modify_ldt;
-} else #if ARCHITECTURE == .X86 {
-    SYS_mmap :: __NR_mmap;
-    SYS_mmap2 :: __NR_mmap2;
-    SYS_modify_ldt :: __NR_modify_ldt;
-} else #if ARCHITECTURE == .ARM {
-    SYS_mmap2 :: __NR_mmap2;
-} else {
-    SYS_mmap :: __NR_mmap;
-}
-
-SYS_mount :: __NR_mount;
-SYS_mount_setattr :: __NR_mount_setattr;
-SYS_move_mount :: __NR_move_mount;
-SYS_move_pages :: __NR_move_pages;
-SYS_mprotect :: __NR_mprotect;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .POWERPC64 {
-    SYS_mpx :: __NR_mpx;
-}
-
-SYS_mq_getsetattr :: __NR_mq_getsetattr;
-SYS_mq_notify :: __NR_mq_notify;
-SYS_mq_open :: __NR_mq_open;
-SYS_mq_timedreceive :: __NR_mq_timedreceive;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    SYS_mq_timedreceive_time64 :: __NR_mq_timedreceive_time64;
-}
-
-SYS_mq_timedsend :: __NR_mq_timedsend;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    SYS_mq_timedsend_time64 :: __NR_mq_timedsend_time64;
-}
-
-SYS_mq_unlink :: __NR_mq_unlink;
-SYS_mremap :: __NR_mremap;
-SYS_msgctl :: __NR_msgctl;
-SYS_msgget :: __NR_msgget;
-SYS_msgrcv :: __NR_msgrcv;
-SYS_msgsnd :: __NR_msgsnd;
-SYS_msync :: __NR_msync;
-
-#if ARCHITECTURE == .POWERPC64 {
-    SYS_multiplexer :: __NR_multiplexer;
-}
-
-SYS_munlock :: __NR_munlock;
-SYS_munlockall :: __NR_munlockall;
-SYS_munmap :: __NR_munmap;
-SYS_name_to_handle_at :: __NR_name_to_handle_at;
-SYS_nanosleep :: __NR_nanosleep;
-
-#if !(ARCHITECTURE == .X86 || ARCHITECTURE == .ARM) {
-    SYS_newfstatat :: __NR_newfstatat;
-}
-
-SYS_nfsservctl :: __NR_nfsservctl;
-
-#if CPU == .X64 {
-    SYS_open :: __NR_open;
-} else #if CPU == .ARM64 {} else #if ARCHITECTURE == .X86 || ARCHITECTURE == .POWERPC64 {
-    SYS_nice :: __NR_nice;
-    SYS_oldfstat :: __NR_oldfstat;
-    SYS_oldlstat :: __NR_oldlstat;
-    SYS_oldolduname :: __NR_oldolduname;
-    SYS_oldstat :: __NR_oldstat;
-    SYS_olduname :: __NR_olduname;
-    SYS_open :: __NR_open;
-} else {
-    SYS_nice :: __NR_nice;
-    SYS_open :: __NR_open;
-}
-
-SYS_open_by_handle_at :: __NR_open_by_handle_at;
-SYS_open_tree :: __NR_open_tree;
-SYS_openat :: __NR_openat;
-SYS_openat2 :: __NR_openat2;
-
-#if CPU == .ARM64 {} else #if ARCHITECTURE == .ARM || ARCHITECTURE == .POWERPC64 {
-    SYS_pause :: __NR_pause;
-    SYS_pciconfig_iobase :: __NR_pciconfig_iobase;
-    SYS_pciconfig_read :: __NR_pciconfig_read;
-    SYS_pciconfig_write :: __NR_pciconfig_write;
-} else {
-    SYS_pause :: __NR_pause;
-}
-
-SYS_perf_event_open :: __NR_perf_event_open;
-SYS_personality :: __NR_personality;
-SYS_pidfd_getfd :: __NR_pidfd_getfd;
-SYS_pidfd_open :: __NR_pidfd_open;
-SYS_pidfd_send_signal :: __NR_pidfd_send_signal;
-
-#if !(CPU == .ARM64) {
-    SYS_pipe :: __NR_pipe;
-}
-
-SYS_pipe2 :: __NR_pipe2;
-SYS_pivot_root :: __NR_pivot_root;
-SYS_pkey_alloc :: __NR_pkey_alloc;
-SYS_pkey_free :: __NR_pkey_free;
-SYS_pkey_mprotect :: __NR_pkey_mprotect;
-
-#if !(CPU == .ARM64) {
-    SYS_poll :: __NR_poll;
-}
-
-SYS_ppoll :: __NR_ppoll;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    SYS_ppoll_time64 :: __NR_ppoll_time64;
-}
-
-SYS_prctl :: __NR_prctl;
-SYS_pread64 :: __NR_pread64;
-SYS_preadv :: __NR_preadv;
-SYS_preadv2 :: __NR_preadv2;
-SYS_prlimit64 :: __NR_prlimit64;
-SYS_process_madvise :: __NR_process_madvise;
-SYS_process_mrelease :: __NR_process_mrelease;
-SYS_process_vm_readv :: __NR_process_vm_readv;
-SYS_process_vm_writev :: __NR_process_vm_writev;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .POWERPC64 {
-    SYS_prof :: __NR_prof;
-    SYS_profil :: __NR_profil;
-}
-
-SYS_pselect6 :: __NR_pselect6;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    SYS_pselect6_time64 :: __NR_pselect6_time64;
-}
-
-SYS_ptrace :: __NR_ptrace;
-
-#if !(CPU == .ARM64 || ARCHITECTURE == .ARM) {
-    SYS_putpmsg :: __NR_putpmsg;
-}
-
-SYS_pwrite64 :: __NR_pwrite64;
-SYS_pwritev :: __NR_pwritev;
-SYS_pwritev2 :: __NR_pwritev2;
-
-#if !(CPU == .ARM64 || ARCHITECTURE == .ARM) {
-    SYS_query_module :: __NR_query_module;
-}
-
-SYS_quotactl :: __NR_quotactl;
-SYS_quotactl_fd :: __NR_quotactl_fd;
-SYS_read :: __NR_read;
-SYS_readahead :: __NR_readahead;
-
-#if CPU == .X64 || ARCHITECTURE == .ARM {
-    SYS_readlink :: __NR_readlink;
-} else #if CPU == .ARM64 {} else {
-    SYS_readdir :: __NR_readdir;
-    SYS_readlink :: __NR_readlink;
-}
-
-SYS_readlinkat :: __NR_readlinkat;
-SYS_readv :: __NR_readv;
-SYS_reboot :: __NR_reboot;
-
-#if ARCHITECTURE == .ARM || ARCHITECTURE == .POWERPC64 {
-    SYS_recv :: __NR_recv;
-}
-
-SYS_recvfrom :: __NR_recvfrom;
-SYS_recvmmsg :: __NR_recvmmsg;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    SYS_recvmmsg_time64 :: __NR_recvmmsg_time64;
-}
-
-SYS_recvmsg :: __NR_recvmsg;
-SYS_remap_file_pages :: __NR_remap_file_pages;
-SYS_removexattr :: __NR_removexattr;
-
-#if !(CPU == .ARM64) {
-    SYS_rename :: __NR_rename;
-}
-
-SYS_renameat :: __NR_renameat;
-SYS_renameat2 :: __NR_renameat2;
-SYS_request_key :: __NR_request_key;
-SYS_restart_syscall :: __NR_restart_syscall;
-
-#if !(CPU == .ARM64) {
-    SYS_rmdir :: __NR_rmdir;
-}
-
-SYS_rseq :: __NR_rseq;
-SYS_rt_sigaction :: __NR_rt_sigaction;
-SYS_rt_sigpending :: __NR_rt_sigpending;
-SYS_rt_sigprocmask :: __NR_rt_sigprocmask;
-SYS_rt_sigqueueinfo :: __NR_rt_sigqueueinfo;
-SYS_rt_sigreturn :: __NR_rt_sigreturn;
-SYS_rt_sigsuspend :: __NR_rt_sigsuspend;
-SYS_rt_sigtimedwait :: __NR_rt_sigtimedwait;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    SYS_rt_sigtimedwait_time64 :: __NR_rt_sigtimedwait_time64;
-}
-
-SYS_rt_tgsigqueueinfo :: __NR_rt_tgsigqueueinfo;
-
-#if ARCHITECTURE == .POWERPC64 {
-    SYS_rtas :: __NR_rtas;
-} else #if ARCHITECTURE == .S390X {
-    SYS_s390_guarded_storage :: __NR_s390_guarded_storage;
-    SYS_s390_pci_mmio_read :: __NR_s390_pci_mmio_read;
-    SYS_s390_pci_mmio_write :: __NR_s390_pci_mmio_write;
-    SYS_s390_runtime_instr :: __NR_s390_runtime_instr;
-    SYS_s390_sthyi :: __NR_s390_sthyi;
-}
-
-SYS_sched_get_priority_max :: __NR_sched_get_priority_max;
-SYS_sched_get_priority_min :: __NR_sched_get_priority_min;
-SYS_sched_getaffinity :: __NR_sched_getaffinity;
-SYS_sched_getattr :: __NR_sched_getattr;
-SYS_sched_getparam :: __NR_sched_getparam;
-SYS_sched_getscheduler :: __NR_sched_getscheduler;
-SYS_sched_rr_get_interval :: __NR_sched_rr_get_interval;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    SYS_sched_rr_get_interval_time64 :: __NR_sched_rr_get_interval_time64;
-}
-
-SYS_sched_setaffinity :: __NR_sched_setaffinity;
-SYS_sched_setattr :: __NR_sched_setattr;
-SYS_sched_setparam :: __NR_sched_setparam;
-SYS_sched_setscheduler :: __NR_sched_setscheduler;
-SYS_sched_yield :: __NR_sched_yield;
-SYS_seccomp :: __NR_seccomp;
-
-#if CPU == .X64 {
-    SYS_security :: __NR_security;
-    SYS_select :: __NR_select;
-} else #if CPU == .ARM64 || ARCHITECTURE == .ARM {} else {
-    SYS_select :: __NR_select;
-}
-
-SYS_semctl :: __NR_semctl;
-SYS_semget :: __NR_semget;
-
-#if ARCHITECTURE == .X86 {
-    SYS_semtimedop_time64 :: __NR_semtimedop_time64;
-} else #if ARCHITECTURE == .ARM {
-    SYS_semop :: __NR_semop;
-    SYS_semtimedop :: __NR_semtimedop;
-    SYS_semtimedop_time64 :: __NR_semtimedop_time64;
-    SYS_send :: __NR_send;
-} else #if ARCHITECTURE == .POWERPC64 {
-    SYS_semtimedop :: __NR_semtimedop;
-    SYS_send :: __NR_send;
-} else #if ARCHITECTURE == .S390X {
-    SYS_semtimedop :: __NR_semtimedop;
-} else {
-    SYS_semop :: __NR_semop;
-    SYS_semtimedop :: __NR_semtimedop;
-}
-
-SYS_sendfile :: __NR_sendfile;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    SYS_sendfile64 :: __NR_sendfile64;
-}
-
-SYS_sendmmsg :: __NR_sendmmsg;
-SYS_sendmsg :: __NR_sendmsg;
-SYS_sendto :: __NR_sendto;
-SYS_set_mempolicy :: __NR_set_mempolicy;
-SYS_set_mempolicy_home_node :: __NR_set_mempolicy_home_node;
-SYS_set_robust_list :: __NR_set_robust_list;
-
-#if CPU == .X64 || ARCHITECTURE == .X86 {
-    SYS_set_thread_area :: __NR_set_thread_area;
-}
-
-SYS_set_tid_address :: __NR_set_tid_address;
-SYS_setdomainname :: __NR_setdomainname;
-SYS_setfsgid :: __NR_setfsgid;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    SYS_setfsgid32 :: __NR_setfsgid32;
-}
-
-SYS_setfsuid :: __NR_setfsuid;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    SYS_setfsuid32 :: __NR_setfsuid32;
-}
-
-SYS_setgid :: __NR_setgid;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    SYS_setgid32 :: __NR_setgid32;
-}
-
-SYS_setgroups :: __NR_setgroups;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    SYS_setgroups32 :: __NR_setgroups32;
-}
-
-SYS_sethostname :: __NR_sethostname;
-SYS_setitimer :: __NR_setitimer;
-SYS_setns :: __NR_setns;
-SYS_setpgid :: __NR_setpgid;
-SYS_setpriority :: __NR_setpriority;
-SYS_setregid :: __NR_setregid;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    SYS_setregid32 :: __NR_setregid32;
-}
-
-SYS_setresgid :: __NR_setresgid;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    SYS_setresgid32 :: __NR_setresgid32;
-}
-
-SYS_setresuid :: __NR_setresuid;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    SYS_setresuid32 :: __NR_setresuid32;
-}
-
-SYS_setreuid :: __NR_setreuid;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    SYS_setreuid32 :: __NR_setreuid32;
-}
-
-SYS_setrlimit :: __NR_setrlimit;
-SYS_setsid :: __NR_setsid;
-SYS_setsockopt :: __NR_setsockopt;
-SYS_settimeofday :: __NR_settimeofday;
-SYS_setuid :: __NR_setuid;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    SYS_setuid32 :: __NR_setuid32;
-}
-
-SYS_setxattr :: __NR_setxattr;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .POWERPC64 {
-    SYS_sgetmask :: __NR_sgetmask;
-}
-
-SYS_shmat :: __NR_shmat;
-SYS_shmctl :: __NR_shmctl;
-SYS_shmdt :: __NR_shmdt;
-SYS_shmget :: __NR_shmget;
-SYS_shutdown :: __NR_shutdown;
-
-#if !(CPU == .X64 || CPU == .ARM64) {
-    SYS_sigaction :: __NR_sigaction;
-}
-
-SYS_sigaltstack :: __NR_sigaltstack;
-
-#if CPU == .X64 || ARCHITECTURE == .ARM {
-    SYS_signalfd :: __NR_signalfd;
-} else #if CPU == .ARM64 {} else {
-    SYS_signal :: __NR_signal;
-    SYS_signalfd :: __NR_signalfd;
-}
-
-SYS_signalfd4 :: __NR_signalfd4;
-
-#if !(CPU == .X64 || CPU == .ARM64) {
-    SYS_sigpending :: __NR_sigpending;
-    SYS_sigprocmask :: __NR_sigprocmask;
-    SYS_sigreturn :: __NR_sigreturn;
-    SYS_sigsuspend :: __NR_sigsuspend;
-}
-
-SYS_socket :: __NR_socket;
-
-#if !(CPU == .X64 || CPU == .ARM64 || ARCHITECTURE == .ARM) {
-    SYS_socketcall :: __NR_socketcall;
-}
-
-SYS_socketpair :: __NR_socketpair;
-SYS_splice :: __NR_splice;
-
-#if CPU == .ARM64 {} else #if ARCHITECTURE == .X86 {
-    SYS_ssetmask :: __NR_ssetmask;
-    SYS_stat :: __NR_stat;
-    SYS_stat64 :: __NR_stat64;
-} else #if ARCHITECTURE == .ARM {
-    SYS_stat :: __NR_stat;
-    SYS_stat64 :: __NR_stat64;
-} else #if ARCHITECTURE == .POWERPC64 {
-    SYS_spu_create :: __NR_spu_create;
-    SYS_spu_run :: __NR_spu_run;
-    SYS_ssetmask :: __NR_ssetmask;
-    SYS_stat :: __NR_stat;
-} else {
-    SYS_stat :: __NR_stat;
-}
-
-SYS_statfs :: __NR_statfs;
-
-#if !(CPU == .X64 || CPU == .ARM64) {
-    SYS_statfs64 :: __NR_statfs64;
-}
-
-SYS_statx :: __NR_statx;
-
-#if ARCHITECTURE == .X86 {
-    SYS_stime :: __NR_stime;
-    SYS_stty :: __NR_stty;
-} else #if ARCHITECTURE == .POWERPC64 {
-    SYS_stime :: __NR_stime;
-    SYS_stty :: __NR_stty;
-    SYS_subpage_prot :: __NR_subpage_prot;
-    SYS_swapcontext :: __NR_swapcontext;
-}
-
-SYS_swapoff :: __NR_swapoff;
-SYS_swapon :: __NR_swapon;
-
-#if CPU == .ARM64 {} else #if ARCHITECTURE == .POWERPC64 {
-    SYS_switch_endian :: __NR_switch_endian;
-    SYS_symlink :: __NR_symlink;
-} else {
-    SYS_symlink :: __NR_symlink;
-}
-
-SYS_symlinkat :: __NR_symlinkat;
-SYS_sync :: __NR_sync;
-
-#if ARCHITECTURE == .ARM || ARCHITECTURE == .POWERPC64 {
-    SYS_sync_file_range2 :: __NR_sync_file_range2;
-} else {
-    SYS_sync_file_range :: __NR_sync_file_range;
-}
-
-SYS_syncfs :: __NR_syncfs;
-
-#if CPU == .ARM64 {} else #if ARCHITECTURE == .POWERPC64 {
-    SYS_sys_debug_setcontext :: __NR_sys_debug_setcontext;
-    SYS_sysfs :: __NR_sysfs;
-} else {
-    SYS_sysfs :: __NR_sysfs;
-}
-
-SYS_sysinfo :: __NR_sysinfo;
-SYS_syslog :: __NR_syslog;
-SYS_tee :: __NR_tee;
-SYS_tgkill :: __NR_tgkill;
-
-#if CPU == .X64 || ARCHITECTURE == .X86 || ARCHITECTURE == .POWERPC64 {
-    SYS_time :: __NR_time;
-}
-
-SYS_timer_create :: __NR_timer_create;
-SYS_timer_delete :: __NR_timer_delete;
-SYS_timer_getoverrun :: __NR_timer_getoverrun;
-SYS_timer_gettime :: __NR_timer_gettime;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    SYS_timer_gettime64 :: __NR_timer_gettime64;
-}
-
-SYS_timer_settime :: __NR_timer_settime;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    SYS_timer_settime64 :: __NR_timer_settime64;
-} else #if ARCHITECTURE == .S390X {
-    SYS_timerfd :: __NR_timerfd;
-}
-
-SYS_timerfd_create :: __NR_timerfd_create;
-SYS_timerfd_gettime :: __NR_timerfd_gettime;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    SYS_timerfd_gettime64 :: __NR_timerfd_gettime64;
-}
-
-SYS_timerfd_settime :: __NR_timerfd_settime;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    SYS_timerfd_settime64 :: __NR_timerfd_settime64;
-}
-
-SYS_times :: __NR_times;
-SYS_tkill :: __NR_tkill;
-SYS_truncate :: __NR_truncate;
-
-#if CPU == .X64 {
-    SYS_tuxcall :: __NR_tuxcall;
-} else #if ARCHITECTURE == .X86 {
-    SYS_truncate64 :: __NR_truncate64;
-    SYS_ugetrlimit :: __NR_ugetrlimit;
-    SYS_ulimit :: __NR_ulimit;
-} else #if ARCHITECTURE == .ARM {
-    SYS_truncate64 :: __NR_truncate64;
-    SYS_ugetrlimit :: __NR_ugetrlimit;
-} else #if ARCHITECTURE == .POWERPC64 {
-    SYS_tuxcall :: __NR_tuxcall;
-    SYS_ugetrlimit :: __NR_ugetrlimit;
-    SYS_ulimit :: __NR_ulimit;
-}
-
-SYS_umask :: __NR_umask;
-
-#if !(CPU == .X64 || CPU == .ARM64 || ARCHITECTURE == .ARM) {
-    SYS_umount :: __NR_umount;
-}
-
-SYS_umount2 :: __NR_umount2;
-SYS_uname :: __NR_uname;
-
-#if !(CPU == .ARM64) {
-    SYS_unlink :: __NR_unlink;
-}
-
-SYS_unlinkat :: __NR_unlinkat;
-SYS_unshare :: __NR_unshare;
-
-#if !(CPU == .ARM64) {
-    SYS_uselib :: __NR_uselib;
-}
-
-SYS_userfaultfd :: __NR_userfaultfd;
-
-#if CPU == .ARM64 {} else #if ARCHITECTURE == .ARM {
-    SYS_ustat :: __NR_ustat;
-} else {
-    SYS_ustat :: __NR_ustat;
-    SYS_utime :: __NR_utime;
-}
-
-SYS_utimensat :: __NR_utimensat;
-
-#if CPU == .ARM64 {} else #if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    SYS_utimensat_time64 :: __NR_utimensat_time64;
-    SYS_utimes :: __NR_utimes;
-    SYS_vfork :: __NR_vfork;
-} else {
-    SYS_utimes :: __NR_utimes;
-    SYS_vfork :: __NR_vfork;
-}
-
-SYS_vhangup :: __NR_vhangup;
-
-#if ARCHITECTURE == .X86 {
-    SYS_vm86 :: __NR_vm86;
-    SYS_vm86old :: __NR_vm86old;
-} else #if ARCHITECTURE == .POWERPC64 {
-    SYS_vm86 :: __NR_vm86;
-}
-
-SYS_vmsplice :: __NR_vmsplice;
-
-#if CPU == .X64 || ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    SYS_vserver :: __NR_vserver;
-}
-
-SYS_wait4 :: __NR_wait4;
-SYS_waitid :: __NR_waitid;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .POWERPC64 {
-    SYS_waitpid :: __NR_waitpid;
-}
-
-SYS_write :: __NR_write;
-SYS_writev :: __NR_writev;
 ST_RDONLY :: 1;
 ST_NOSUID :: 2;
 ST_NODEV :: 4;
@@ -4383,13 +1720,6 @@ ST_NOATIME :: 1024;
 ST_NODIRATIME :: 2048;
 ST_RELATIME :: 4096;
 va_list :: __gnuc_va_list;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    fpos_t :: _G_fpos64_t;
-} else {
-    fpos_t :: _G_fpos_t;
-}
-
 fpos64_t :: _G_fpos64_t;
 stdin: *FILE #elsewhere libc; // Standard input stream.
 stdout: *FILE #elsewhere libc; // Standard output stream.
@@ -4406,13 +1736,6 @@ renameat2 :: (__oldfd: s32, __old: *u8, __newfd: s32, __new: *u8, __flags: u32) 
 //
 // This function is a possible cancellation point and therefore not marked with `__THROW`.
 fclose :: (__stream: *FILE) -> s32 #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    tmpfile :: () -> *FILE #c_call #foreign libc "tmpfile64";
-} else {
-    tmpfile :: () -> *FILE #c_call #foreign libc;
-}
-
 tmpfile64 :: () -> *FILE #c_call #foreign libc;
 // Generate a temporary filename.
 tmpnam :: (unknown0: *[20] u8) -> *u8 #c_call #foreign libc;
@@ -4441,21 +1764,6 @@ fflush_unlocked :: (__stream: *FILE) -> s32 #c_call #foreign libc;
 // similarity with an POSIX interface or due to the implementation it is a cancellation point and
 // therefore not marked with `__THROW`.
 fcloseall :: () -> s32 #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    fopen :: (__filename: *u8, __modes: *u8) -> *FILE #c_call #foreign libc "fopen64";
-    freopen :: (__filename: *u8, __modes: *u8, __stream: *FILE) -> *FILE #c_call #foreign libc "freopen64";
-} else {
-    // Open a file and create a new stream for it.
-    //
-    // This function is a possible cancellation point and therefore not marked with `__THROW`.
-    fopen :: (__filename: *u8, __modes: *u8) -> *FILE #c_call #foreign libc;
-    // Open a file, replacing an existing stream with it.
-    //
-    // This function is a possible cancellation point and therefore not marked with `__THROW`.
-    freopen :: (__filename: *u8, __modes: *u8, __stream: *FILE) -> *FILE #c_call #foreign libc;
-}
-
 fopen64 :: (__filename: *u8, __modes: *u8) -> *FILE #c_call #foreign libc;
 freopen64 :: (__filename: *u8, __modes: *u8, __stream: *FILE) -> *FILE #c_call #foreign libc;
 // Create a new stream that refers to an existing system file descriptor.
@@ -4463,40 +1771,8 @@ fdopen :: (__fd: s32, __modes: *u8) -> *FILE #c_call #foreign libc;
 // Create a new stream that refers to the given magic cookie, and uses the given functions for input
 // and output.
 fopencookie :: (__magic_cookie: *void, __modes: *u8, __io_funcs: cookie_io_functions_t) -> *FILE #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // Create a new stream that refers to a memory buffer.
-    fmemopen :: (__s: *void, __len: u32, __modes: *u8) -> *FILE #c_call #foreign libc;
-    // Open a stream that writes into a malloc'd buffer that is expanded as necessary. *BUFLOC and
-    // *SIZELOC are updated with the buffer's location and the number of characters written on fflush or
-    // fclose.
-    open_memstream :: (__bufloc: **u8, __sizeloc: *u32) -> *FILE #c_call #foreign libc;
-} else {
-    // Create a new stream that refers to a memory buffer.
-    fmemopen :: (__s: *void, __len: u64, __modes: *u8) -> *FILE #c_call #foreign libc;
-    // Open a stream that writes into a malloc'd buffer that is expanded as necessary. *BUFLOC and
-    // *SIZELOC are updated with the buffer's location and the number of characters written on fflush or
-    // fclose.
-    open_memstream :: (__bufloc: **u8, __sizeloc: *u64) -> *FILE #c_call #foreign libc;
-}
-
 // If BUF is NULL, make STREAM unbuffered. Else make it use buffer BUF, of size BUFSIZ.
 setbuf :: (__stream: *FILE, __buf: *u8) -> void #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // Make STREAM use buffering mode MODE. If BUF is not NULL, use N bytes of it for buffering; else
-    // allocate an internal buffer N bytes long.
-    setvbuf :: (__stream: *FILE, __buf: *u8, __modes: s32, __n: u32) -> s32 #c_call #foreign libc;
-    // If BUF is NULL, make STREAM unbuffered. Else make it use SIZE bytes of BUF for buffering.
-    setbuffer :: (__stream: *FILE, __buf: *u8, __size: u32) -> void #c_call #foreign libc;
-} else {
-    // Make STREAM use buffering mode MODE. If BUF is not NULL, use N bytes of it for buffering; else
-    // allocate an internal buffer N bytes long.
-    setvbuf :: (__stream: *FILE, __buf: *u8, __modes: s32, __n: u64) -> s32 #c_call #foreign libc;
-    // If BUF is NULL, make STREAM unbuffered. Else make it use SIZE bytes of BUF for buffering.
-    setbuffer :: (__stream: *FILE, __buf: *u8, __size: u64) -> void #c_call #foreign libc;
-}
-
 // Make STREAM line-buffered.
 setlinebuf :: (__stream: *FILE) -> void #c_call #foreign libc;
 // Write formatted output to STREAM.
@@ -4509,15 +1785,6 @@ fprintf :: (__stream: *FILE, __format: *u8, varargs_0: ..Any) -> s32 #c_call #fo
 printf :: (__format: *u8, varargs_0: ..Any) -> s32 #c_call #foreign libc;
 // Write formatted output to S.
 sprintf :: (__s: *u8, __format: *u8, varargs_0: ..Any) -> s32 #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // Maximum chars of output to write in MAXLEN.
-    snprintf :: (__s: *u8, __maxlen: u32, __format: *u8, varargs_0: ..Any) -> s32 #c_call #foreign libc;
-} else {
-    // Maximum chars of output to write in MAXLEN.
-    snprintf :: (__s: *u8, __maxlen: u64, __format: *u8, varargs_0: ..Any) -> s32 #c_call #foreign libc;
-}
-
 __asprintf :: (__ptr: **u8, __fmt: *u8, varargs_0: ..Any) -> s32 #c_call #foreign libc;
 asprintf :: (__ptr: **u8, __fmt: *u8, varargs_0: ..Any) -> s32 #c_call #foreign libc;
 dprintf :: (__fd: s32, __fmt: *u8, varargs_0: ..Any) -> s32 #c_call #foreign libc;
@@ -4587,43 +1854,6 @@ fgets :: (__s: *u8, __n: s32, __stream: *FILE) -> *u8 #c_call #foreign libc;
 // similarity with an POSIX interface or due to the implementation it is a cancellation point and
 // therefore not marked with `__THROW`.
 fgets_unlocked :: (__s: *u8, __n: s32, __stream: *FILE) -> *u8 #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // Read up to (and including) a DELIMITER from STREAM into *LINEPTR (and null-terminate it).
-    // *LINEPTR is a pointer returned from malloc (or NULL), pointing to *N characters of space. It is
-    // realloc'd as necessary. Returns the number of characters read (not including the null
-    // terminator), or -1 on error or EOF.
-    //
-    // These functions are not part of POSIX and therefore no official cancellation point. But due to
-    // similarity with an POSIX interface or due to the implementation they are cancellation points and
-    // therefore not marked with `__THROW`.
-    __getdelim :: (__lineptr: **u8, __n: *u32, __delimiter: s32, __stream: *FILE) -> s32 #c_call #foreign libc;
-    getdelim :: (__lineptr: **u8, __n: *u32, __delimiter: s32, __stream: *FILE) -> s32 #c_call #foreign libc;
-    // Like `getdelim`, but reads up to a newline.
-    //
-    // This function is not part of POSIX and therefore no official cancellation point. But due to
-    // similarity with an POSIX interface or due to the implementation it is a cancellation point and
-    // therefore not marked with `__THROW`.
-    getline :: (__lineptr: **u8, __n: *u32, __stream: *FILE) -> s32 #c_call #foreign libc;
-} else {
-    // Read up to (and including) a DELIMITER from STREAM into *LINEPTR (and null-terminate it).
-    // *LINEPTR is a pointer returned from malloc (or NULL), pointing to *N characters of space. It is
-    // realloc'd as necessary. Returns the number of characters read (not including the null
-    // terminator), or -1 on error or EOF.
-    //
-    // These functions are not part of POSIX and therefore no official cancellation point. But due to
-    // similarity with an POSIX interface or due to the implementation they are cancellation points and
-    // therefore not marked with `__THROW`.
-    __getdelim :: (__lineptr: **u8, __n: *u64, __delimiter: s32, __stream: *FILE) -> s64 #c_call #foreign libc;
-    getdelim :: (__lineptr: **u8, __n: *u64, __delimiter: s32, __stream: *FILE) -> s64 #c_call #foreign libc;
-    // Like `getdelim`, but reads up to a newline.
-    //
-    // This function is not part of POSIX and therefore no official cancellation point. But due to
-    // similarity with an POSIX interface or due to the implementation it is a cancellation point and
-    // therefore not marked with `__THROW`.
-    getline :: (__lineptr: **u8, __n: *u64, __stream: *FILE) -> s64 #c_call #foreign libc;
-}
-
 // Write a string to STREAM.
 //
 // This function is a possible cancellation point and therefore not marked with `__THROW`.
@@ -4636,97 +1866,16 @@ puts :: (__s: *u8) -> s32 #c_call #foreign libc;
 //
 // This function is a possible cancellation point and therefore not marked with `__THROW`.
 ungetc :: (__c: s32, __stream: *FILE) -> s32 #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // Read chunks of generic data from STREAM.
-    //
-    // This function is a possible cancellation point and therefore not marked with `__THROW`.
-    fread :: (__ptr: *void, __size: u32, __n: u32, __stream: *FILE) -> u32 #c_call #foreign libc;
-    // Write chunks of generic data to STREAM.
-    //
-    // This function is a possible cancellation point and therefore not marked with `__THROW`.
-    fwrite :: (__ptr: *void, __size: u32, __n: u32, __s: *FILE) -> u32 #c_call #foreign libc;
-} else {
-    // Read chunks of generic data from STREAM.
-    //
-    // This function is a possible cancellation point and therefore not marked with `__THROW`.
-    fread :: (__ptr: *void, __size: u64, __n: u64, __stream: *FILE) -> u64 #c_call #foreign libc;
-    // Write chunks of generic data to STREAM.
-    //
-    // This function is a possible cancellation point and therefore not marked with `__THROW`.
-    fwrite :: (__ptr: *void, __size: u64, __n: u64, __s: *FILE) -> u64 #c_call #foreign libc;
-}
-
 // This function does the same as `fputs` but does not lock the stream.
 //
 // This function is not part of POSIX and therefore no official cancellation point. But due to
 // similarity with an POSIX interface or due to the implementation it is a cancellation point and
 // therefore not marked with `__THROW`.
 fputs_unlocked :: (__s: *u8, __stream: *FILE) -> s32 #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // Faster versions when locking is not necessary.
-    //
-    // These functions are not part of POSIX and therefore no official cancellation point. But due to
-    // similarity with an POSIX interface or due to the implementation they are cancellation points and
-    // therefore not marked with `__THROW`.
-    fread_unlocked :: (__ptr: *void, __size: u32, __n: u32, __stream: *FILE) -> u32 #c_call #foreign libc;
-    fwrite_unlocked :: (__ptr: *void, __size: u32, __n: u32, __stream: *FILE) -> u32 #c_call #foreign libc;
-    // Seek to a certain position on STREAM.
-    //
-    // This function is a possible cancellation point and therefore not marked with `__THROW`.
-    fseek :: (__stream: *FILE, __off: s32, __whence: s32) -> s32 #c_call #foreign libc;
-    // Return the current position of STREAM.
-    //
-    // This function is a possible cancellation point and therefore not marked with `__THROW`.
-    ftell :: (__stream: *FILE) -> s32 #c_call #foreign libc;
-} else {
-    // Faster versions when locking is not necessary.
-    //
-    // These functions are not part of POSIX and therefore no official cancellation point. But due to
-    // similarity with an POSIX interface or due to the implementation they are cancellation points and
-    // therefore not marked with `__THROW`.
-    fread_unlocked :: (__ptr: *void, __size: u64, __n: u64, __stream: *FILE) -> u64 #c_call #foreign libc;
-    fwrite_unlocked :: (__ptr: *void, __size: u64, __n: u64, __stream: *FILE) -> u64 #c_call #foreign libc;
-    // Seek to a certain position on STREAM.
-    //
-    // This function is a possible cancellation point and therefore not marked with `__THROW`.
-    fseek :: (__stream: *FILE, __off: s64, __whence: s32) -> s32 #c_call #foreign libc;
-    // Return the current position of STREAM.
-    //
-    // This function is a possible cancellation point and therefore not marked with `__THROW`.
-    ftell :: (__stream: *FILE) -> s64 #c_call #foreign libc;
-}
-
 // Rewind to the beginning of STREAM.
 //
 // This function is a possible cancellation point and therefore not marked with `__THROW`.
 rewind :: (__stream: *FILE) -> void #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    fseeko :: (__stream: *FILE, __off: s64, __whence: s32) -> s32 #c_call #foreign libc "fseeko64";
-    ftello :: (__stream: *FILE) -> s64 #c_call #foreign libc "ftello64";
-    fgetpos :: (__stream: *FILE, __pos: *fpos_t) -> s32 #c_call #foreign libc "fgetpos64";
-    fsetpos :: (__stream: *FILE, __pos: *fpos_t) -> s32 #c_call #foreign libc "fsetpos64";
-} else {
-    // Seek to a certain position on STREAM.
-    //
-    // This function is a possible cancellation point and therefore not marked with `__THROW`.
-    fseeko :: (__stream: *FILE, __off: s64, __whence: s32) -> s32 #c_call #foreign libc;
-    // Return the current position of STREAM.
-    //
-    // This function is a possible cancellation point and therefore not marked with `__THROW`.
-    ftello :: (__stream: *FILE) -> s64 #c_call #foreign libc;
-    // Get STREAM's position.
-    //
-    // This function is a possible cancellation point and therefore not marked with `__THROW`.
-    fgetpos :: (__stream: *FILE, __pos: *fpos_t) -> s32 #c_call #foreign libc;
-    // Set STREAM's position.
-    //
-    // This function is a possible cancellation point and therefore not marked with `__THROW`.
-    fsetpos :: (__stream: *FILE, __pos: *fpos_t) -> s32 #c_call #foreign libc;
-}
-
 fseeko64 :: (__stream: *FILE, __off: s64, __whence: s32) -> s32 #c_call #foreign libc;
 ftello64 :: (__stream: *FILE) -> s64 #c_call #foreign libc;
 fgetpos64 :: (__stream: *FILE, __pos: *fpos64_t) -> s32 #c_call #foreign libc;
@@ -4762,64 +1911,6 @@ ctermid :: (__s: *u8) -> *u8 #c_call #foreign libc;
 // Return the name of the current user.
 cuserid :: (__s: *u8) -> *u8 #c_call #foreign libc;
 
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    obstack :: struct {
-        chunk_size: s32 #align 4; // preferred size to allocate chunks in
-        chunk: *_obstack_chunk; // address of current struct `obstack_chunk`
-        object_base: *u8; // address of object we are building
-        next_free: *u8; // where to add next char to current object
-        chunk_limit: *u8; // address of char after current chunk
-        temp: union {
-            tempint: s32 #align 4;
-            tempptr: *void;
-        }; // Temporary for some macros.
-        alignment_mask: s32; // Mask of alignment for each object.
-        // These prototypes vary based on '`use_extra_arg`', and we use casts to the prototypeless function
-        // type in all assignments, but having prototypes here quiets -Wstrict-prototypes.
-        chunkfun: (unknown0: *void, unknown1: s32) -> *_obstack_chunk #c_call;
-        freefun: (unknown0: *void, unknown1: *_obstack_chunk) -> void #c_call;
-        extra_arg: *void; // first arg for chunk alloc/dealloc funcs
-        __bitfield: u32;
-        /*
-         use_extra_arg: u32; /* 1 bits */ // chunk alloc/dealloc funcs take extra arg
-         // There is a possibility that the current chunk contains a zero-length object. This prevents
-         // freeing the chunk if we allocate a bigger chunk to replace it.
-         maybe_empty_object: u32; /* 1 bits */
-         // No longer used, as we now call the failed handler on error, but retained for binary
-         // compatibility.
-         alloc_failed: u32; /* 1 bits */
-        */
-    }
-} else {
-    obstack :: struct {
-        chunk_size: s64 #align 8; // preferred size to allocate chunks in
-        chunk: *_obstack_chunk; // address of current struct `obstack_chunk`
-        object_base: *u8; // address of object we are building
-        next_free: *u8; // where to add next char to current object
-        chunk_limit: *u8; // address of char after current chunk
-        temp: union {
-            tempint: s64 #align 8;
-            tempptr: *void;
-        }; // Temporary for some macros.
-        alignment_mask: s32; // Mask of alignment for each object.
-        // These prototypes vary based on '`use_extra_arg`', and we use casts to the prototypeless function
-        // type in all assignments, but having prototypes here quiets -Wstrict-prototypes.
-        chunkfun: (unknown0: *void, unknown1: s64) -> *_obstack_chunk #c_call;
-        freefun: (unknown0: *void, unknown1: *_obstack_chunk) -> void #c_call;
-        extra_arg: *void; // first arg for chunk alloc/dealloc funcs
-        __bitfield: u32;
-        /*
-         use_extra_arg: u32; /* 1 bits */ // chunk alloc/dealloc funcs take extra arg
-         // There is a possibility that the current chunk contains a zero-length object. This prevents
-         // freeing the chunk if we allocate a bigger chunk to replace it.
-         maybe_empty_object: u32; /* 1 bits */
-         // No longer used, as we now call the failed handler on error, but retained for binary
-         // compatibility.
-         alloc_failed: u32; /* 1 bits */
-        */
-    }
-}
-
 // Write formatted output to an obstack.
 obstack_printf :: (__obstack: *obstack, __format: *u8, varargs_0: ..Any) -> s32 #c_call #foreign libc;
 // Acquire ownership of STREAM.
@@ -4843,13 +1934,6 @@ execveat :: (__fd: s32, __path: *u8, __argv: **u8, __envp: **u8, __flags: s32) -
 // Test for access to FILE relative to the directory FD is open on. If [AT_EACCESS] is set in FLAG,
 // then use effective IDs like `eaccess`, otherwise use real IDs like `access`.
 faccessat :: (__fd: s32, __file: *u8, __type: s32, __flag: s32) -> s32 #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    lseek :: (__fd: s32, __offset: s64, __whence: s32) -> s64 #c_call #foreign libc "lseek64";
-} else {
-    lseek :: (__fd: s32, __offset: s64, __whence: s32) -> s64 #c_call #foreign libc;
-}
-
 lseek64 :: (__fd: s32, __offset: s64, __whence: s32) -> s64 #c_call #foreign libc;
 // Close the file descriptor FD.
 //
@@ -4857,51 +1941,6 @@ lseek64 :: (__fd: s32, __offset: s64, __whence: s32) -> s64 #c_call #foreign lib
 close :: (__fd: s32) -> s32 #c_call #foreign libc;
 // Close all open file descriptors greater than or equal to LOWFD. Negative LOWFD is clamped to 0.
 closefrom :: (__lowfd: s32) -> void #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // Read NBYTES into BUF from FD. Return the number read, -1 for errors or 0 for EOF.
-    //
-    // This function is a cancellation point and therefore not marked with `__THROW`.
-    read :: (__fd: s32, __buf: *void, __nbytes: u32) -> s32 #c_call #foreign libc;
-    // Write N bytes of BUF to FD. Return the number written, or -1.
-    //
-    // This function is a cancellation point and therefore not marked with `__THROW`.
-    write :: (__fd: s32, __buf: *void, __n: u32) -> s32 #c_call #foreign libc;
-    pread :: (__fd: s32, __buf: *void, __nbytes: u32, __offset: s64) -> s32 #c_call #foreign libc "pread64";
-    pwrite :: (__fd: s32, __buf: *void, __nbytes: u32, __offset: s64) -> s32 #c_call #foreign libc "pwrite64";
-    // Read NBYTES into BUF from FD at the given position OFFSET without changing the file pointer.
-    // Return the number read, -1 for errors or 0 for EOF.
-    pread64 :: (__fd: s32, __buf: *void, __nbytes: u32, __offset: s64) -> s32 #c_call #foreign libc;
-    // Write N bytes of BUF to FD at the given position OFFSET without changing the file pointer. Return
-    // the number written, or -1.
-    pwrite64 :: (__fd: s32, __buf: *void, __n: u32, __offset: s64) -> s32 #c_call #foreign libc;
-} else {
-    // Read NBYTES into BUF from FD. Return the number read, -1 for errors or 0 for EOF.
-    //
-    // This function is a cancellation point and therefore not marked with `__THROW`.
-    read :: (__fd: s32, __buf: *void, __nbytes: u64) -> s64 #c_call #foreign libc;
-    // Write N bytes of BUF to FD. Return the number written, or -1.
-    //
-    // This function is a cancellation point and therefore not marked with `__THROW`.
-    write :: (__fd: s32, __buf: *void, __n: u64) -> s64 #c_call #foreign libc;
-    // Read NBYTES into BUF from FD at the given position OFFSET without changing the file pointer.
-    // Return the number read, -1 for errors or 0 for EOF.
-    //
-    // This function is a cancellation point and therefore not marked with `__THROW`.
-    pread :: (__fd: s32, __buf: *void, __nbytes: u64, __offset: s64) -> s64 #c_call #foreign libc;
-    // Write N bytes of BUF to FD at the given position OFFSET without changing the file pointer. Return
-    // the number written, or -1.
-    //
-    // This function is a cancellation point and therefore not marked with `__THROW`.
-    pwrite :: (__fd: s32, __buf: *void, __n: u64, __offset: s64) -> s64 #c_call #foreign libc;
-    // Read NBYTES into BUF from FD at the given position OFFSET without changing the file pointer.
-    // Return the number read, -1 for errors or 0 for EOF.
-    pread64 :: (__fd: s32, __buf: *void, __nbytes: u64, __offset: s64) -> s64 #c_call #foreign libc;
-    // Write N bytes of BUF to FD at the given position OFFSET without changing the file pointer. Return
-    // the number written, or -1.
-    pwrite64 :: (__fd: s32, __buf: *void, __n: u64, __offset: s64) -> s64 #c_call #foreign libc;
-}
-
 // Same as pipe but apply flags passed in FLAGS to the new file descriptors.
 pipe2 :: (__pipedes: *[2] s32, __flags: s32) -> s32 #c_call #foreign libc;
 // Schedule an alarm. In SECONDS seconds, the process will get a SIGALRM. If SECONDS is zero, any
@@ -4940,21 +1979,6 @@ fchownat :: (__fd: s32, __file: *u8, __owner: u32, __group: u32, __flag: s32) ->
 chdir :: (__path: *u8) -> s32 #c_call #foreign libc;
 // Change the process's working directory to the one FD is open on.
 fchdir :: (__fd: s32) -> s32 #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // Get the pathname of the current working directory, and put it in SIZE bytes of BUF. Returns NULL
-    // if the directory couldn't be determined or SIZE was too small. If successful, returns BUF. In
-    // GNU, if BUF is NULL, an array is allocated with `malloc`; the array is SIZE bytes long, unless
-    // SIZE == 0, in which case it is as big as necessary.
-    getcwd :: (__buf: *u8, __size: u32) -> *u8 #c_call #foreign libc;
-} else {
-    // Get the pathname of the current working directory, and put it in SIZE bytes of BUF. Returns NULL
-    // if the directory couldn't be determined or SIZE was too small. If successful, returns BUF. In
-    // GNU, if BUF is NULL, an array is allocated with `malloc`; the array is SIZE bytes long, unless
-    // SIZE == 0, in which case it is as big as necessary.
-    getcwd :: (__buf: *u8, __size: u64) -> *u8 #c_call #foreign libc;
-}
-
 // Return a malloc'd string containing the current directory name. If the environment variable `PWD`
 // is set, and its value is correct, that value is used.
 get_current_dir_name :: () -> *u8 #c_call #foreign libc;
@@ -5644,26 +2668,6 @@ _CS :: enum u32 {
     _CS_V7_ENV :: V7_ENV;
 }
 
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // Get file-specific configuration information about PATH.
-    pathconf :: (__path: *u8, __name: s32) -> s32 #c_call #foreign libc;
-    // Get file-specific configuration about descriptor FD.
-    fpathconf :: (__fd: s32, __name: s32) -> s32 #c_call #foreign libc;
-    // Get the value of the system variable NAME.
-    sysconf :: (__name: s32) -> s32 #c_call #foreign libc;
-    // Get the value of the string-valued system variable NAME.
-    confstr :: (__name: s32, __buf: *u8, __len: u32) -> u32 #c_call #foreign libc;
-} else {
-    // Get file-specific configuration information about PATH.
-    pathconf :: (__path: *u8, __name: s32) -> s64 #c_call #foreign libc;
-    // Get file-specific configuration about descriptor FD.
-    fpathconf :: (__fd: s32, __name: s32) -> s64 #c_call #foreign libc;
-    // Get the value of the system variable NAME.
-    sysconf :: (__name: s32) -> s64 #c_call #foreign libc;
-    // Get the value of the string-valued system variable NAME.
-    confstr :: (__name: s32, __buf: *u8, __len: u64) -> u64 #c_call #foreign libc;
-}
-
 // Get the process ID of the calling process.
 getpid :: () -> s32 #c_call #foreign libc;
 // Get the process ID of the calling process's parent.
@@ -5738,17 +2742,6 @@ _Fork :: () -> s32 #c_call #foreign libc;
 // Return the pathname of the terminal FD is open on, or NULL on errors. The returned storage is
 // good only until the next call to this function.
 ttyname :: (__fd: s32) -> *u8 #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // Store at most BUFLEN characters of the pathname of the terminal FD is open on in BUF. Return 0 on
-    // success, otherwise an error number.
-    ttyname_r :: (__fd: s32, __buf: *u8, __buflen: u32) -> s32 #c_call #foreign libc;
-} else {
-    // Store at most BUFLEN characters of the pathname of the terminal FD is open on in BUF. Return 0 on
-    // success, otherwise an error number.
-    ttyname_r :: (__fd: s32, __buf: *u8, __buflen: u64) -> s32 #c_call #foreign libc;
-}
-
 // Return 1 if FD is a valid descriptor associated with a terminal, zero if not.
 isatty :: (__fd: s32) -> s32 #c_call #foreign libc;
 // Return the index into the active-logins file (utmp) for the controlling terminal.
@@ -5760,28 +2753,8 @@ link :: (__from: *u8, __to: *u8) -> s32 #c_call #foreign libc;
 linkat :: (__fromfd: s32, __from: *u8, __tofd: s32, __to: *u8, __flags: s32) -> s32 #c_call #foreign libc;
 // Make a symbolic link to FROM named TO.
 symlink :: (__from: *u8, __to: *u8) -> s32 #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // Read the contents of the symbolic link PATH into no more than LEN bytes of BUF. The contents are
-    // not null-terminated. Returns the number of characters read, or -1 for errors.
-    readlink :: (__path: *u8, __buf: *u8, __len: u32) -> s32 #c_call #foreign libc;
-} else {
-    // Read the contents of the symbolic link PATH into no more than LEN bytes of BUF. The contents are
-    // not null-terminated. Returns the number of characters read, or -1 for errors.
-    readlink :: (__path: *u8, __buf: *u8, __len: u64) -> s64 #c_call #foreign libc;
-}
-
 // Like symlink but a relative path in TO is interpreted relative to TOFD.
 symlinkat :: (__from: *u8, __tofd: s32, __to: *u8) -> s32 #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // Like readlink but a relative PATH is interpreted relative to FD.
-    readlinkat :: (__fd: s32, __path: *u8, __buf: *u8, __len: u32) -> s32 #c_call #foreign libc;
-} else {
-    // Like readlink but a relative PATH is interpreted relative to FD.
-    readlinkat :: (__fd: s32, __path: *u8, __buf: *u8, __len: u64) -> s64 #c_call #foreign libc;
-}
-
 // Remove the link NAME.
 unlink :: (__name: *u8) -> s32 #c_call #foreign libc;
 // Remove the link NAME relative to FD.
@@ -5796,72 +2769,13 @@ tcsetpgrp :: (__fd: s32, __pgrp_id: s32) -> s32 #c_call #foreign libc;
 //
 // This function is a possible cancellation point and therefore not marked with `__THROW`.
 getlogin :: () -> *u8 #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // Return at most `NAME_LEN` characters of the login name of the user in NAME. If it cannot be
-    // determined or some other error occurred, return the error code. Otherwise return 0.
-    //
-    // This function is a possible cancellation point and therefore not marked with `__THROW`.
-    getlogin_r :: (__name: *u8, __name_len: u32) -> s32 #c_call #foreign libc;
-} else {
-    // Return at most `NAME_LEN` characters of the login name of the user in NAME. If it cannot be
-    // determined or some other error occurred, return the error code. Otherwise return 0.
-    //
-    // This function is a possible cancellation point and therefore not marked with `__THROW`.
-    getlogin_r :: (__name: *u8, __name_len: u64) -> s32 #c_call #foreign libc;
-}
-
 // Set the login name returned by `getlogin`.
 setlogin :: (__name: *u8) -> s32 #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // Put the name of the current host in no more than LEN bytes of NAME. The result is null-terminated
-    // if LEN is large enough for the full name and the terminator.
-    gethostname :: (__name: *u8, __len: u32) -> s32 #c_call #foreign libc;
-    // Set the name of the current host to NAME, which is LEN bytes long. This call is restricted to the
-    // super-user.
-    sethostname :: (__name: *u8, __len: u32) -> s32 #c_call #foreign libc;
-    // Set the current machine's Internet number to ID. This call is restricted to the super-user.
-    sethostid :: (__id: s32) -> s32 #c_call #foreign libc;
-    // Get and set the NIS (aka YP) domain name, if any. Called just like `gethostname` and
-    // `sethostname`. The NIS domain name is usually the empty string when not using NIS.
-    getdomainname :: (__name: *u8, __len: u32) -> s32 #c_call #foreign libc;
-    setdomainname :: (__name: *u8, __len: u32) -> s32 #c_call #foreign libc;
-} else {
-    // Put the name of the current host in no more than LEN bytes of NAME. The result is null-terminated
-    // if LEN is large enough for the full name and the terminator.
-    gethostname :: (__name: *u8, __len: u64) -> s32 #c_call #foreign libc;
-    // Set the name of the current host to NAME, which is LEN bytes long. This call is restricted to the
-    // super-user.
-    sethostname :: (__name: *u8, __len: u64) -> s32 #c_call #foreign libc;
-    // Set the current machine's Internet number to ID. This call is restricted to the super-user.
-    sethostid :: (__id: s64) -> s32 #c_call #foreign libc;
-    // Get and set the NIS (aka YP) domain name, if any. Called just like `gethostname` and
-    // `sethostname`. The NIS domain name is usually the empty string when not using NIS.
-    getdomainname :: (__name: *u8, __len: u64) -> s32 #c_call #foreign libc;
-    setdomainname :: (__name: *u8, __len: u64) -> s32 #c_call #foreign libc;
-}
-
 // Revoke access permissions to all processes currently communicating with the control terminal, and
 // then send a SIGHUP signal to the process group of the control terminal.
 vhangup :: () -> s32 #c_call #foreign libc;
 // Revoke the access of all descriptors currently open on FILE.
 revoke :: (__file: *u8) -> s32 #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // Enable statistical profiling, writing samples of the PC into at most SIZE bytes of
-    // `SAMPLE_BUFFER`; every processor clock tick while profiling is enabled, the system examines the
-    // user PC and increments `SAMPLE_BUFFER`[((PC - OFFSET) / 2) * SCALE / 65536]. If SCALE is zero,
-    // disable profiling. Returns zero on success, -1 on error.
-    profil :: (__sample_buffer: *u16, __size: u32, __offset: u32, __scale: u32) -> s32 #c_call #foreign libc;
-} else {
-    // Enable statistical profiling, writing samples of the PC into at most SIZE bytes of
-    // `SAMPLE_BUFFER`; every processor clock tick while profiling is enabled, the system examines the
-    // user PC and increments `SAMPLE_BUFFER`[((PC - OFFSET) / 2) * SCALE / 65536]. If SCALE is zero,
-    // disable profiling. Returns zero on success, -1 on error.
-    profil :: (__sample_buffer: *u16, __size: u64, __offset: u64, __scale: u32) -> s32 #c_call #foreign libc;
-}
-
 // Successive calls return the shells listed in `/etc/shells`.
 getusershell :: () -> *u8 #c_call #foreign libc;
 endusershell :: () -> void #c_call #foreign libc;
@@ -5881,15 +2795,6 @@ getpass :: (__prompt: *u8) -> *u8 #c_call #foreign libc;
 fsync :: (__fd: s32) -> s32 #c_call #foreign libc;
 // Make all changes done to all files on the file system associated with FD actually appear on disk.
 syncfs :: (__fd: s32) -> s32 #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // Return identifier for the current host.
-    gethostid :: () -> s32 #c_call #foreign libc;
-} else {
-    // Return identifier for the current host.
-    gethostid :: () -> s64 #c_call #foreign libc;
-}
-
 // Make all changes done to all files actually appear on disk.
 sync :: () -> void #c_call #foreign libc;
 // Return the number of bytes in a page. This is the system's page size, which is not necessarily
@@ -5897,70 +2802,12 @@ sync :: () -> void #c_call #foreign libc;
 getpagesize :: () -> s32 #c_call #foreign libc;
 // Return the maximum number of file descriptors the current process could possibly have.
 getdtablesize :: () -> s32 #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    truncate :: (__file: *u8, __length: s64) -> s32 #c_call #foreign libc "truncate64";
-} else {
-    truncate :: (__file: *u8, __length: s64) -> s32 #c_call #foreign libc;
-}
-
 truncate64 :: (__file: *u8, __length: s64) -> s32 #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    ftruncate :: (__fd: s32, __length: s64) -> s32 #c_call #foreign libc "ftruncate64";
-} else {
-    ftruncate :: (__fd: s32, __length: s64) -> s32 #c_call #foreign libc;
-}
-
 ftruncate64 :: (__fd: s32, __length: s64) -> s32 #c_call #foreign libc;
 // Set the end of accessible data space (aka "the break") to ADDR. Returns zero on success and -1
 // for errors (with errno set).
 brk :: (__addr: *void) -> s32 #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // Increase or decrease the end of accessible data space by DELTA bytes. If successful, returns the
-    // address the previous end of data space (i.e. the beginning of the new space, if DELTA > 0);
-    // returns (void *) -1 for errors (with errno set).
-    sbrk :: (__delta: s32) -> *void #c_call #foreign libc;
-    // Invoke `system call` number SYSNO, passing it the remaining arguments. This is completely
-    // system-dependent, and not often useful.
-    //
-    // In Unix, `syscall` sets `errno` for all errors and most calls return -1 for errors; in many
-    // systems you cannot pass arguments or get return values for all system calls (`pipe`, `fork`, and
-    // `getppid` typically among them).
-    //
-    // In Mach, all system calls take normal arguments and always return an error code (zero for
-    // success).
-    syscall :: (__sysno: s32, varargs_0: ..Any) -> s32 #c_call #foreign libc;
-    lockf :: (__fd: s32, __cmd: s32, __len: s64) -> s32 #c_call #foreign libc "lockf64";
-} else {
-    // Increase or decrease the end of accessible data space by DELTA bytes. If successful, returns the
-    // address the previous end of data space (i.e. the beginning of the new space, if DELTA > 0);
-    // returns (void *) -1 for errors (with errno set).
-    sbrk :: (__delta: s64) -> *void #c_call #foreign libc;
-    // Invoke `system call` number SYSNO, passing it the remaining arguments. This is completely
-    // system-dependent, and not often useful.
-    //
-    // In Unix, `syscall` sets `errno` for all errors and most calls return -1 for errors; in many
-    // systems you cannot pass arguments or get return values for all system calls (`pipe`, `fork`, and
-    // `getppid` typically among them).
-    //
-    // In Mach, all system calls take normal arguments and always return an error code (zero for
-    // success).
-    syscall :: (__sysno: s64, varargs_0: ..Any) -> s64 #c_call #foreign libc;
-    lockf :: (__fd: s32, __cmd: s32, __len: s64) -> s32 #c_call #foreign libc;
-}
-
 lockf64 :: (__fd: s32, __cmd: s32, __len: s64) -> s32 #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // Copy LENGTH bytes from INFD to OUTFD.
-    copy_file_range :: (__infd: s32, __pinoff: *s64, __outfd: s32, __poutoff: *s64, __length: u32, __flags: u32) -> s32 #c_call #foreign libc;
-} else {
-    // Copy LENGTH bytes from INFD to OUTFD.
-    copy_file_range :: (__infd: s32, __pinoff: *s64, __outfd: s32, __poutoff: *s64, __length: u64, __flags: u32) -> s64 #c_call #foreign libc;
-}
-
 // Synchronize at least the data part of a file with the underlying media.
 fdatasync :: (__fildes: s32) -> s32 #c_call #foreign libc;
 // One-way hash PHRASE, returning a string suitable for storage in the user database. SALT selects
@@ -5968,59 +2815,12 @@ fdatasync :: (__fildes: s32) -> s32 #c_call #foreign libc;
 // the same passphrase. The return value points to static storage which will be overwritten by the
 // next call to crypt.
 crypt :: (__key: *u8, __salt: *u8) -> *u8 #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // Swab pairs bytes in the first N bytes of the area pointed to by FROM and copy the result to TO.
-    // The value of TO must not be in the range [FROM - N + 1, FROM - 1]. If N is odd the first byte in
-    // FROM is without partner.
-    swab :: (__from: *void, __to: *void, __n: s32) -> void #c_call #foreign libc;
-} else {
-    // Swab pairs bytes in the first N bytes of the area pointed to by FROM and copy the result to TO.
-    // The value of TO must not be in the range [FROM - N + 1, FROM - 1]. If N is odd the first byte in
-    // FROM is without partner.
-    swab :: (__from: *void, __to: *void, __n: s64) -> void #c_call #foreign libc;
-}
-
 // Close all file descriptors in the range FD up to `MAX_FD`. The flag FLAGS are define by the
 // `CLOSE_RANGE` prefix. This function behaves like close on the range and gaps where the file
 // descriptor is invalid or errors encountered while closing file descriptors are ignored. Returns 0
 // on successor or -1 for failure (and sets errno accordingly).
 close_range :: (__fd: u32, __max_fd: u32, __flags: s32) -> s32 #c_call #foreign libc;
 gettid :: () -> s32 #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 {
-    flock :: struct {
-        l_type: s16 #align 4;
-        l_whence: s16;
-        l_start: s64;
-        l_len: s64;
-        l_pid: s32;
-    }
-
-    flock64 :: struct {
-        l_type: s16 #align 4;
-        l_whence: s16;
-        l_start: s64;
-        l_len: s64;
-        l_pid: s32;
-    }
-} else {
-    flock :: struct {
-        l_type: s16 #align 8;
-        l_whence: s16;
-        l_start: s64;
-        l_len: s64;
-        l_pid: s32;
-    }
-
-    flock64 :: struct {
-        l_type: s16 #align 8;
-        l_whence: s16;
-        l_start: s64;
-        l_len: s64;
-        l_pid: s32;
-    }
-}
 
 __pid_type :: enum u32 {
     TID :: cast(u32) (0);
@@ -6044,26 +2844,7 @@ file_handle :: struct {
     f_handle: [0] u8;
 }
 
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    readahead :: (__fd: s32, __offset: s64, __count: u32) -> s32 #c_call #foreign libc;
-} else {
-    readahead :: (__fd: s32, __offset: s64, __count: u64) -> s64 #c_call #foreign libc;
-}
-
 sync_file_range :: (__fd: s32, __offset: s64, __count: s64, __flags: u32) -> s32 #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    vmsplice :: (__fdout: s32, __iov: *iovec, __count: u32, __flags: u32) -> s32 #c_call #foreign libc;
-    splice :: (__fdin: s32, __offin: *s64, __fdout: s32, __offout: *s64, __len: u32, __flags: u32) -> s32 #c_call #foreign libc;
-    tee :: (__fdin: s32, __fdout: s32, __len: u32, __flags: u32) -> s32 #c_call #foreign libc;
-    fallocate :: (__fd: s32, __mode: s32, __offset: s64, __len: s64) -> s32 #c_call #foreign libc "fallocate64";
-} else {
-    vmsplice :: (__fdout: s32, __iov: *iovec, __count: u64, __flags: u32) -> s64 #c_call #foreign libc;
-    splice :: (__fdin: s32, __offin: *s64, __fdout: s32, __offout: *s64, __len: u64, __flags: u32) -> s64 #c_call #foreign libc;
-    tee :: (__fdin: s32, __fdout: s32, __len: u64, __flags: u32) -> s64 #c_call #foreign libc;
-    fallocate :: (__fd: s32, __mode: s32, __offset: s64, __len: s64) -> s32 #c_call #foreign libc;
-}
-
 fallocate64 :: (__fd: s32, __mode: s32, __offset: s64, __len: s64) -> s32 #c_call #foreign libc;
 name_to_handle_at :: (__dfd: s32, __name: *u8, __handle: *file_handle, __mnt_id: *s32, __flags: s32) -> s32 #c_call #foreign libc;
 open_by_handle_at :: (__mountdirfd: s32, __handle: *file_handle, __flags: s32) -> s32 #c_call #foreign libc;
@@ -6110,10 +2891,6 @@ open_by_handle_at :: (__mountdirfd: s32, __handle: *file_handle, __flags: s32) -
         #overlay (st_mtim) st_mtime: timespec;
         #overlay (st_ctim) st_ctime: timespec;
     }
-
-    fcntl :: (__fd: s32, __cmd: s32, varargs_0: ..Any) -> s32 #c_call #foreign libc;
-    fcntl64 :: (__fd: s32, __cmd: s32, varargs_0: ..Any) -> s32 #c_call #foreign libc;
-    open :: (__file: *u8, __oflag: s32, varargs_0: ..Any) -> s32 #c_call #foreign libc;
 } else #if CPU == .ARM64 {
     stat_t :: struct {
         st_dev: u64 #align 8;
@@ -6158,10 +2935,6 @@ open_by_handle_at :: (__mountdirfd: s32, __handle: *file_handle, __flags: s32) -
         #overlay (st_mtim) st_mtime: timespec;
         #overlay (st_ctim) st_ctime: timespec;
     }
-
-    fcntl :: (__fd: s32, __cmd: s32, varargs_0: ..Any) -> s32 #c_call #foreign libc;
-    fcntl64 :: (__fd: s32, __cmd: s32, varargs_0: ..Any) -> s32 #c_call #foreign libc;
-    open :: (__file: *u8, __oflag: s32, varargs_0: ..Any) -> s32 #c_call #foreign libc;
 } else #if ARCHITECTURE == .X86 {
     stat_t :: struct {
         st_dev: u64 #align 4;
@@ -6200,10 +2973,6 @@ open_by_handle_at :: (__mountdirfd: s32, __handle: *file_handle, __flags: s32) -
         #overlay (st_mtim) st_mtime: timespec;
         #overlay (st_ctim) st_ctime: timespec;
     }
-
-    fcntl :: (__fd: s32, __request: s32, varargs_0: ..Any) -> s32 #c_call #foreign libc "__fcntl_time64";
-    fcntl64 :: (__fd: s32, __request: s32, varargs_0: ..Any) -> s32 #c_call #foreign libc "__fcntl_time64";
-    open :: (__file: *u8, __oflag: s32, varargs_0: ..Any) -> s32 #c_call #foreign libc "open64";
 } else #if ARCHITECTURE == .ARM {
     stat_t :: struct {
         st_dev: u64 #align 8;
@@ -6242,10 +3011,6 @@ open_by_handle_at :: (__mountdirfd: s32, __handle: *file_handle, __flags: s32) -
         #overlay (st_mtim) st_mtime: timespec;
         #overlay (st_ctim) st_ctime: timespec;
     }
-
-    fcntl :: (__fd: s32, __request: s32, varargs_0: ..Any) -> s32 #c_call #foreign libc "__fcntl_time64";
-    fcntl64 :: (__fd: s32, __request: s32, varargs_0: ..Any) -> s32 #c_call #foreign libc "__fcntl_time64";
-    open :: (__file: *u8, __oflag: s32, varargs_0: ..Any) -> s32 #c_call #foreign libc "open64";
 } else #if ARCHITECTURE == .POWERPC64 {
     stat_t :: struct {
         st_dev: u64 #align 8;
@@ -6292,10 +3057,6 @@ open_by_handle_at :: (__mountdirfd: s32, __handle: *file_handle, __flags: s32) -
         #overlay (st_mtim) st_mtime: timespec;
         #overlay (st_ctim) st_ctime: timespec;
     }
-
-    fcntl :: (__fd: s32, __cmd: s32, varargs_0: ..Any) -> s32 #c_call #foreign libc;
-    fcntl64 :: (__fd: s32, __cmd: s32, varargs_0: ..Any) -> s32 #c_call #foreign libc;
-    open :: (__file: *u8, __oflag: s32, varargs_0: ..Any) -> s32 #c_call #foreign libc;
 } else {
     stat_t :: struct {
         st_dev: u64 #align 8;
@@ -6338,60 +3099,13 @@ open_by_handle_at :: (__mountdirfd: s32, __handle: *file_handle, __flags: s32) -
         #overlay (st_mtim) st_mtime: timespec;
         #overlay (st_ctim) st_ctime: timespec;
     }
-
-    fcntl :: (__fd: s32, __cmd: s32, varargs_0: ..Any) -> s32 #c_call #foreign libc;
-    fcntl64 :: (__fd: s32, __cmd: s32, varargs_0: ..Any) -> s32 #c_call #foreign libc;
-    open :: (__file: *u8, __oflag: s32, varargs_0: ..Any) -> s32 #c_call #foreign libc;
 }
 
 open64 :: (__file: *u8, __oflag: s32, varargs_0: ..Any) -> s32 #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    openat :: (__fd: s32, __file: *u8, __oflag: s32, varargs_0: ..Any) -> s32 #c_call #foreign libc "openat64";
-} else {
-    openat :: (__fd: s32, __file: *u8, __oflag: s32, varargs_0: ..Any) -> s32 #c_call #foreign libc;
-}
-
 openat64 :: (__fd: s32, __file: *u8, __oflag: s32, varargs_0: ..Any) -> s32 #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    creat :: (__file: *u8, __mode: mode_t) -> s32 #c_call #foreign libc "creat64";
-} else {
-    creat :: (__file: *u8, __mode: mode_t) -> s32 #c_call #foreign libc;
-}
-
 creat64 :: (__file: *u8, __mode: mode_t) -> s32 #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    posix_fadvise :: (__fd: s32, __offset: s64, __len: s64, __advise: s32) -> s32 #c_call #foreign libc "posix_fadvise64";
-} else {
-    posix_fadvise :: (__fd: s32, __offset: s64, __len: s64, __advise: s32) -> s32 #c_call #foreign libc;
-}
-
 posix_fadvise64 :: (__fd: s32, __offset: s64, __len: s64, __advise: s32) -> s32 #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    posix_fallocate :: (__fd: s32, __offset: s64, __len: s64) -> s32 #c_call #foreign libc "posix_fallocate64";
-} else {
-    posix_fallocate :: (__fd: s32, __offset: s64, __len: s64) -> s32 #c_call #foreign libc;
-}
-
 posix_fallocate64 :: (__fd: s32, __offset: s64, __len: s64) -> s32 #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    stat64 :: (__file: *u8, __buf: *stat64_t) -> s32 #c_call #foreign libc "__stat64_time64";
-    fstat64 :: (__fd: s32, __buf: *stat64_t) -> s32 #c_call #foreign libc "__fstat64_time64";
-    fstatat :: (__fd: s32, __file: *u8, __buf: *stat_t, __flag: s32) -> s32 #c_call #foreign libc "__fstatat64_time64";
-    fstatat64 :: (__fd: s32, __file: *u8, __buf: *stat64_t, __flag: s32) -> s32 #c_call #foreign libc "__fstatat64_time64";
-    lstat64 :: (__file: *u8, __buf: *stat64_t) -> s32 #c_call #foreign libc "__lstat64_time64";
-} else {
-    stat64 :: (__file: *u8, __buf: *stat64_t) -> s32 #c_call #foreign libc;
-    fstat64 :: (__fd: s32, __buf: *stat64_t) -> s32 #c_call #foreign libc;
-    fstatat :: (__fd: s32, __file: *u8, __buf: *stat_t, __flag: s32) -> s32 #c_call #foreign libc;
-    fstatat64 :: (__fd: s32, __file: *u8, __buf: *stat64_t, __flag: s32) -> s32 #c_call #foreign libc;
-    lstat64 :: (__file: *u8, __buf: *stat64_t) -> s32 #c_call #foreign libc;
-}
-
 // Set file access permissions for FILE to MODE. If FILE is a symbolic link, this affects its target
 // instead.
 chmod :: (__file: *u8, __mode: u32) -> s32 #c_call #foreign libc;
@@ -6420,154 +3134,7 @@ mkfifo :: (__path: *u8, __mode: u32) -> s32 #c_call #foreign libc;
 // Like mkfifo, create a new FIFO with permission bits MODE. But interpret relative PATH names
 // relative to the directory associated with FD.
 mkfifoat :: (__fd: s32, __path: *u8, __mode: u32) -> s32 #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 {
-    utimensat :: (fd: s32, __path: *u8, __times: *[2] timespec, flags: s32) -> s32 #c_call #foreign libc "__utimensat64";
-    futimens :: (fd: s32, __times: *[2] timespec) -> s32 #c_call #foreign libc "__futimens64";
-
-    statx_timestamp :: struct {
-        tv_sec: s64 #align 4;
-        tv_nsec: u32;
-        __reserved: s32;
-    }
-
-    statx_t :: struct {
-        stx_mask: u32 #align 4;
-        stx_blksize: u32;
-        stx_attributes: u64;
-        stx_nlink: u32;
-        stx_uid: u32;
-        stx_gid: u32;
-        stx_mode: u16;
-        __spare0: [1] u16;
-        stx_ino: u64;
-        stx_size: u64;
-        stx_blocks: u64;
-        stx_attributes_mask: u64;
-        stx_atime: statx_timestamp;
-        stx_btime: statx_timestamp;
-        stx_ctime: statx_timestamp;
-        stx_mtime: statx_timestamp;
-        stx_rdev_major: u32;
-        stx_rdev_minor: u32;
-        stx_dev_major: u32;
-        stx_dev_minor: u32;
-        stx_mnt_id: u64;
-        stx_dio_mem_align: u32;
-        stx_dio_offset_align: u32;
-        __spare3: [12] u64;
-    }
-} else #if ARCHITECTURE == .ARM {
-    utimensat :: (fd: s32, __path: *u8, __times: *[2] timespec, flags: s32) -> s32 #c_call #foreign libc "__utimensat64";
-    futimens :: (fd: s32, __times: *[2] timespec) -> s32 #c_call #foreign libc "__futimens64";
-
-    statx_timestamp :: struct {
-        tv_sec: s64 #align 8;
-        tv_nsec: u32;
-        __reserved: s32;
-    }
-
-    statx_t :: struct {
-        stx_mask: u32 #align 8;
-        stx_blksize: u32;
-        stx_attributes: u64;
-        stx_nlink: u32;
-        stx_uid: u32;
-        stx_gid: u32;
-        stx_mode: u16;
-        __spare0: [1] u16;
-        stx_ino: u64;
-        stx_size: u64;
-        stx_blocks: u64;
-        stx_attributes_mask: u64;
-        stx_atime: statx_timestamp;
-        stx_btime: statx_timestamp;
-        stx_ctime: statx_timestamp;
-        stx_mtime: statx_timestamp;
-        stx_rdev_major: u32;
-        stx_rdev_minor: u32;
-        stx_dev_major: u32;
-        stx_dev_minor: u32;
-        stx_mnt_id: u64;
-        stx_dio_mem_align: u32;
-        stx_dio_offset_align: u32;
-        __spare3: [12] u64;
-    }
-} else {
-    // Set file access and modification times relative to directory file descriptor.
-    utimensat :: (__fd: s32, __path: *u8, __times: *[2] timespec, __flags: s32) -> s32 #c_call #foreign libc;
-    // Set file access and modification times of the file associated with FD.
-    futimens :: (__fd: s32, __times: *[2] timespec) -> s32 #c_call #foreign libc;
-
-    statx_timestamp :: struct {
-        tv_sec: s64 #align 8;
-        tv_nsec: u32;
-        __reserved: s32;
-    }
-
-    statx_t :: struct {
-        stx_mask: u32 #align 8;
-        stx_blksize: u32;
-        stx_attributes: u64;
-        stx_nlink: u32;
-        stx_uid: u32;
-        stx_gid: u32;
-        stx_mode: u16;
-        __spare0: [1] u16;
-        stx_ino: u64;
-        stx_size: u64;
-        stx_blocks: u64;
-        stx_attributes_mask: u64;
-        stx_atime: statx_timestamp;
-        stx_btime: statx_timestamp;
-        stx_ctime: statx_timestamp;
-        stx_mtime: statx_timestamp;
-        stx_rdev_major: u32;
-        stx_rdev_minor: u32;
-        stx_dev_major: u32;
-        stx_dev_minor: u32;
-        stx_mnt_id: u64;
-        stx_dio_mem_align: u32;
-        stx_dio_offset_align: u32;
-        __spare3: [12] u64;
-    }
-}
-
 statx :: (__dirfd: s32, __path: *u8, __flags: s32, __mask: u32, __buf: *statx_t) -> s32 #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 {
-    dirent :: struct {
-        d_ino: u64 #align 4;
-        d_off: s64;
-        d_reclen: u16;
-        d_type: DT;
-        d_name: [256] u8;
-    }
-
-    dirent64 :: struct {
-        d_ino: u64 #align 4;
-        d_off: s64;
-        d_reclen: u16;
-        d_type: DT;
-        d_name: [256] u8;
-    }
-} else {
-    dirent :: struct {
-        d_ino: u64 #align 8;
-        d_off: s64;
-        d_reclen: u16;
-        d_type: DT;
-        d_name: [256] u8;
-    }
-
-    dirent64 :: struct {
-        d_ino: u64 #align 8;
-        d_off: s64;
-        d_reclen: u16;
-        d_type: DT;
-        d_name: [256] u8;
-    }
-}
 
 // File types for `d_type`.
 DT :: enum u8 {
@@ -6607,297 +3174,20 @@ opendir :: (__name: *u8) -> *DIR #c_call #foreign libc;
 //
 // This function is a possible cancellation point and therefore not marked with `__THROW`.
 fdopendir :: (__fd: s32) -> *DIR #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    readdir :: (__dirp: *DIR) -> *dirent #c_call #foreign libc "readdir64";
-} else {
-    readdir :: (__dirp: *DIR) -> *dirent #c_call #foreign libc;
-}
-
 readdir64 :: (__dirp: *DIR) -> *dirent64 #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    readdir_r :: (__dirp: *DIR, __entry: *dirent, __result: **dirent) -> s32 #c_call #foreign libc "readdir64_r";
-} else {
-    readdir_r :: (__dirp: *DIR, __entry: *dirent, __result: **dirent) -> s32 #c_call #foreign libc;
-}
-
 readdir64_r :: (__dirp: *DIR, __entry: *dirent64, __result: **dirent64) -> s32 #c_call #foreign libc;
 // Rewind DIRP to the beginning of the directory.
 rewinddir :: (__dirp: *DIR) -> void #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // Seek to position POS on DIRP.
-    seekdir :: (__dirp: *DIR, __pos: s32) -> void #c_call #foreign libc;
-    // Return the current position of DIRP.
-    telldir :: (__dirp: *DIR) -> s32 #c_call #foreign libc;
-} else {
-    // Seek to position POS on DIRP.
-    seekdir :: (__dirp: *DIR, __pos: s64) -> void #c_call #foreign libc;
-    // Return the current position of DIRP.
-    telldir :: (__dirp: *DIR) -> s64 #c_call #foreign libc;
-}
-
 // Return the file descriptor used by DIRP.
 dirfd :: (__dirp: *DIR) -> s32 #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    scandir :: (__dir: *u8, __namelist: ***dirent, __selector: (unknown0: *dirent) -> s32 #c_call, __cmp: (unknown0: **dirent, unknown1: **dirent) -> s32 #c_call) -> s32 #c_call #foreign libc "scandir64";
-} else {
-    scandir :: (__dir: *u8, __namelist: ***dirent, __selector: (unknown0: *dirent) -> s32 #c_call, __cmp: (unknown0: **dirent, unknown1: **dirent) -> s32 #c_call) -> s32 #c_call #foreign libc;
-}
-
 // This function is like `scandir` but it uses the 64bit dirent structure. Please note that the CMP
 // function must now work with struct dirent64 **.
 scandir64 :: (__dir: *u8, __namelist: ***dirent64, __selector: (unknown0: *dirent64) -> s32 #c_call, __cmp: (unknown0: **dirent64, unknown1: **dirent64) -> s32 #c_call) -> s32 #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    scandirat :: (__dfd: s32, __dir: *u8, __namelist: ***dirent, __selector: (unknown0: *dirent) -> s32 #c_call, __cmp: (unknown0: **dirent, unknown1: **dirent) -> s32 #c_call) -> s32 #c_call #foreign libc "scandirat64";
-} else {
-    scandirat :: (__dfd: s32, __dir: *u8, __namelist: ***dirent, __selector: (unknown0: *dirent) -> s32 #c_call, __cmp: (unknown0: **dirent, unknown1: **dirent) -> s32 #c_call) -> s32 #c_call #foreign libc;
-}
-
 // This function is like `scandir` but it uses the 64bit dirent structure. Please note that the CMP
 // function must now work with struct dirent64 **.
 scandirat64 :: (__dfd: s32, __dir: *u8, __namelist: ***dirent64, __selector: (unknown0: *dirent64) -> s32 #c_call, __cmp: (unknown0: **dirent64, unknown1: **dirent64) -> s32 #c_call) -> s32 #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    alphasort :: (__e1: **dirent, __e2: **dirent) -> s32 #c_call #foreign libc "alphasort64";
-} else {
-    alphasort :: (__e1: **dirent, __e2: **dirent) -> s32 #c_call #foreign libc;
-}
-
 alphasort64 :: (__e1: **dirent64, __e2: **dirent64) -> s32 #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    getdirentries :: (__fd: s32, __buf: *u8, __nbytes: u32, __basep: *s64) -> s32 #c_call #foreign libc "getdirentries64";
-    getdirentries64 :: (__fd: s32, __buf: *u8, __nbytes: u32, __basep: *s64) -> s32 #c_call #foreign libc;
-    versionsort :: (__e1: **dirent, __e2: **dirent) -> s32 #c_call #foreign libc "versionsort64";
-} else {
-    getdirentries :: (__fd: s32, __buf: *u8, __nbytes: u64, __basep: *s64) -> s64 #c_call #foreign libc;
-    getdirentries64 :: (__fd: s32, __buf: *u8, __nbytes: u64, __basep: *s64) -> s64 #c_call #foreign libc;
-    versionsort :: (__e1: **dirent, __e2: **dirent) -> s32 #c_call #foreign libc;
-}
-
 versionsort64 :: (__e1: **dirent64, __e2: **dirent64) -> s32 #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 {
-    getdents64 :: (__fd: s32, __buffer: *void, __length: u32) -> s32 #c_call #foreign libc;
-    // Read data from file descriptor FD, and put the result in the buffers described by IOVEC, which is
-    // a vector of COUNT 'struct iovec's. The buffers are filled in the order specified. Operates just
-    // like 'read' (see <unistd.h>) except that data are put in IOVEC instead of a contiguous buffer.
-    //
-    // This function is a cancellation point and therefore not marked with `__THROW`.
-    readv :: (__fd: s32, __iovec: *iovec, __count: s32) -> s32 #c_call #foreign libc;
-    // Write data pointed by the buffers described by IOVEC, which is a vector of COUNT 'struct iovec's,
-    // to file descriptor FD. The data is written in the order specified. Operates just like 'write'
-    // (see <unistd.h>) except that the data are taken from IOVEC instead of a contiguous buffer.
-    //
-    // This function is a cancellation point and therefore not marked with `__THROW`.
-    writev :: (__fd: s32, __iovec: *iovec, __count: s32) -> s32 #c_call #foreign libc;
-    preadv :: (__fd: s32, __iovec: *iovec, __count: s32, __offset: s64) -> s32 #c_call #foreign libc "preadv64";
-    pwritev :: (__fd: s32, __iovec: *iovec, __count: s32, __offset: s64) -> s32 #c_call #foreign libc "pwritev64";
-    // Read data from file descriptor FD at the given position OFFSET without change the file pointer,
-    // and put the result in the buffers described by IOVEC, which is a vector of COUNT 'struct iovec's.
-    // The buffers are filled in the order specified. Operates just like 'pread' (see <unistd.h>) except
-    // that data are put in IOVEC instead of a contiguous buffer.
-    //
-    // This function is a cancellation point and therefore not marked with `__THROW`.
-    preadv64 :: (__fd: s32, __iovec: *iovec, __count: s32, __offset: s64) -> s32 #c_call #foreign libc;
-    // Write data pointed by the buffers described by IOVEC, which is a vector of COUNT 'struct iovec's,
-    // to file descriptor FD at the given position OFFSET without change the file pointer. The data is
-    // written in the order specified. Operates just like 'pwrite' (see <unistd.h>) except that the data
-    // are taken from IOVEC instead of a contiguous buffer.
-    //
-    // This function is a cancellation point and therefore not marked with `__THROW`.
-    pwritev64 :: (__fd: s32, __iovec: *iovec, __count: s32, __offset: s64) -> s32 #c_call #foreign libc;
-    pwritev2 :: (__fd: s32, __iovec: *iovec, __count: s32, __offset: s64, __flags: s32) -> s32 #c_call #foreign libc "pwritev64v2";
-    preadv2 :: (__fd: s32, __iovec: *iovec, __count: s32, __offset: s64, __flags: s32) -> s32 #c_call #foreign libc "preadv64v2";
-    // Same as preadv but with an additional flag argumenti defined at uio.h.
-    preadv64v2 :: (__fp: s32, __iovec: *iovec, __count: s32, __offset: s64, ___flags: s32) -> s32 #c_call #foreign libc;
-    // Same as preadv but with an additional flag argument defined at uio.h.
-    pwritev64v2 :: (__fd: s32, __iodev: *iovec, __count: s32, __offset: s64, __flags: s32) -> s32 #c_call #foreign libc;
-
-    statvfs :: struct {
-        f_bsize: u32 #align 4;
-        f_frsize: u32;
-        f_blocks: u64;
-        f_bfree: u64;
-        f_bavail: u64;
-        f_files: u64;
-        f_ffree: u64;
-        f_favail: u64;
-        f_fsid: u32;
-        __f_unused: s32;
-        f_flag: u32;
-        f_namemax: u32;
-        __f_spare: [6] s32;
-    }
-
-    statvfs64 :: struct {
-        f_bsize: u32 #align 4;
-        f_frsize: u32;
-        f_blocks: u64;
-        f_bfree: u64;
-        f_bavail: u64;
-        f_files: u64;
-        f_ffree: u64;
-        f_favail: u64;
-        f_fsid: u32;
-        __f_unused: s32;
-        f_flag: u32;
-        f_namemax: u32;
-        __f_spare: [6] s32;
-    }
-} else #if ARCHITECTURE == .ARM {
-    getdents64 :: (__fd: s32, __buffer: *void, __length: u32) -> s32 #c_call #foreign libc;
-    // Read data from file descriptor FD, and put the result in the buffers described by IOVEC, which is
-    // a vector of COUNT 'struct iovec's. The buffers are filled in the order specified. Operates just
-    // like 'read' (see <unistd.h>) except that data are put in IOVEC instead of a contiguous buffer.
-    //
-    // This function is a cancellation point and therefore not marked with `__THROW`.
-    readv :: (__fd: s32, __iovec: *iovec, __count: s32) -> s32 #c_call #foreign libc;
-    // Write data pointed by the buffers described by IOVEC, which is a vector of COUNT 'struct iovec's,
-    // to file descriptor FD. The data is written in the order specified. Operates just like 'write'
-    // (see <unistd.h>) except that the data are taken from IOVEC instead of a contiguous buffer.
-    //
-    // This function is a cancellation point and therefore not marked with `__THROW`.
-    writev :: (__fd: s32, __iovec: *iovec, __count: s32) -> s32 #c_call #foreign libc;
-    preadv :: (__fd: s32, __iovec: *iovec, __count: s32, __offset: s64) -> s32 #c_call #foreign libc "preadv64";
-    pwritev :: (__fd: s32, __iovec: *iovec, __count: s32, __offset: s64) -> s32 #c_call #foreign libc "pwritev64";
-    // Read data from file descriptor FD at the given position OFFSET without change the file pointer,
-    // and put the result in the buffers described by IOVEC, which is a vector of COUNT 'struct iovec's.
-    // The buffers are filled in the order specified. Operates just like 'pread' (see <unistd.h>) except
-    // that data are put in IOVEC instead of a contiguous buffer.
-    //
-    // This function is a cancellation point and therefore not marked with `__THROW`.
-    preadv64 :: (__fd: s32, __iovec: *iovec, __count: s32, __offset: s64) -> s32 #c_call #foreign libc;
-    // Write data pointed by the buffers described by IOVEC, which is a vector of COUNT 'struct iovec's,
-    // to file descriptor FD at the given position OFFSET without change the file pointer. The data is
-    // written in the order specified. Operates just like 'pwrite' (see <unistd.h>) except that the data
-    // are taken from IOVEC instead of a contiguous buffer.
-    //
-    // This function is a cancellation point and therefore not marked with `__THROW`.
-    pwritev64 :: (__fd: s32, __iovec: *iovec, __count: s32, __offset: s64) -> s32 #c_call #foreign libc;
-    pwritev2 :: (__fd: s32, __iovec: *iovec, __count: s32, __offset: s64, __flags: s32) -> s32 #c_call #foreign libc "pwritev64v2";
-    preadv2 :: (__fd: s32, __iovec: *iovec, __count: s32, __offset: s64, __flags: s32) -> s32 #c_call #foreign libc "preadv64v2";
-    // Same as preadv but with an additional flag argumenti defined at uio.h.
-    preadv64v2 :: (__fp: s32, __iovec: *iovec, __count: s32, __offset: s64, ___flags: s32) -> s32 #c_call #foreign libc;
-    // Same as preadv but with an additional flag argument defined at uio.h.
-    pwritev64v2 :: (__fd: s32, __iodev: *iovec, __count: s32, __offset: s64, __flags: s32) -> s32 #c_call #foreign libc;
-
-    statvfs :: struct {
-        f_bsize: u32 #align 8;
-        f_frsize: u32;
-        f_blocks: u64;
-        f_bfree: u64;
-        f_bavail: u64;
-        f_files: u64;
-        f_ffree: u64;
-        f_favail: u64;
-        f_fsid: u32;
-        __f_unused: s32;
-        f_flag: u32;
-        f_namemax: u32;
-        __f_spare: [6] s32;
-    }
-
-    statvfs64 :: struct {
-        f_bsize: u32 #align 8;
-        f_frsize: u32;
-        f_blocks: u64;
-        f_bfree: u64;
-        f_bavail: u64;
-        f_files: u64;
-        f_ffree: u64;
-        f_favail: u64;
-        f_fsid: u32;
-        __f_unused: s32;
-        f_flag: u32;
-        f_namemax: u32;
-        __f_spare: [6] s32;
-    }
-} else {
-    getdents64 :: (__fd: s32, __buffer: *void, __length: u64) -> s64 #c_call #foreign libc;
-    // Read data from file descriptor FD, and put the result in the buffers described by IOVEC, which is
-    // a vector of COUNT 'struct iovec's. The buffers are filled in the order specified. Operates just
-    // like 'read' (see <unistd.h>) except that data are put in IOVEC instead of a contiguous buffer.
-    //
-    // This function is a cancellation point and therefore not marked with `__THROW`.
-    readv :: (__fd: s32, __iovec: *iovec, __count: s32) -> s64 #c_call #foreign libc;
-    // Write data pointed by the buffers described by IOVEC, which is a vector of COUNT 'struct iovec's,
-    // to file descriptor FD. The data is written in the order specified. Operates just like 'write'
-    // (see <unistd.h>) except that the data are taken from IOVEC instead of a contiguous buffer.
-    //
-    // This function is a cancellation point and therefore not marked with `__THROW`.
-    writev :: (__fd: s32, __iovec: *iovec, __count: s32) -> s64 #c_call #foreign libc;
-    // Read data from file descriptor FD at the given position OFFSET without change the file pointer,
-    // and put the result in the buffers described by IOVEC, which is a vector of COUNT 'struct iovec's.
-    // The buffers are filled in the order specified. Operates just like 'pread' (see <unistd.h>) except
-    // that data are put in IOVEC instead of a contiguous buffer.
-    //
-    // This function is a cancellation point and therefore not marked with `__THROW`.
-    preadv :: (__fd: s32, __iovec: *iovec, __count: s32, __offset: s64) -> s64 #c_call #foreign libc;
-    // Write data pointed by the buffers described by IOVEC, which is a vector of COUNT 'struct iovec's,
-    // to file descriptor FD at the given position OFFSET without change the file pointer. The data is
-    // written in the order specified. Operates just like 'pwrite' (see <unistd.h>) except that the data
-    // are taken from IOVEC instead of a contiguous buffer.
-    //
-    // This function is a cancellation point and therefore not marked with `__THROW`.
-    pwritev :: (__fd: s32, __iovec: *iovec, __count: s32, __offset: s64) -> s64 #c_call #foreign libc;
-    // Read data from file descriptor FD at the given position OFFSET without change the file pointer,
-    // and put the result in the buffers described by IOVEC, which is a vector of COUNT 'struct iovec's.
-    // The buffers are filled in the order specified. Operates just like 'pread' (see <unistd.h>) except
-    // that data are put in IOVEC instead of a contiguous buffer.
-    //
-    // This function is a cancellation point and therefore not marked with `__THROW`.
-    preadv64 :: (__fd: s32, __iovec: *iovec, __count: s32, __offset: s64) -> s64 #c_call #foreign libc;
-    // Write data pointed by the buffers described by IOVEC, which is a vector of COUNT 'struct iovec's,
-    // to file descriptor FD at the given position OFFSET without change the file pointer. The data is
-    // written in the order specified. Operates just like 'pwrite' (see <unistd.h>) except that the data
-    // are taken from IOVEC instead of a contiguous buffer.
-    //
-    // This function is a cancellation point and therefore not marked with `__THROW`.
-    pwritev64 :: (__fd: s32, __iovec: *iovec, __count: s32, __offset: s64) -> s64 #c_call #foreign libc;
-    // Same as preadv but with an additional flag argumenti defined at uio.h.
-    preadv2 :: (__fp: s32, __iovec: *iovec, __count: s32, __offset: s64, ___flags: s32) -> s64 #c_call #foreign libc;
-    // Same as preadv but with an additional flag argument defined at uio.h.
-    pwritev2 :: (__fd: s32, __iodev: *iovec, __count: s32, __offset: s64, __flags: s32) -> s64 #c_call #foreign libc;
-    // Same as preadv but with an additional flag argumenti defined at uio.h.
-    preadv64v2 :: (__fp: s32, __iovec: *iovec, __count: s32, __offset: s64, ___flags: s32) -> s64 #c_call #foreign libc;
-    // Same as preadv but with an additional flag argument defined at uio.h.
-    pwritev64v2 :: (__fd: s32, __iodev: *iovec, __count: s32, __offset: s64, __flags: s32) -> s64 #c_call #foreign libc;
-
-    statvfs :: struct {
-        f_bsize: u64 #align 8;
-        f_frsize: u64;
-        f_blocks: u64;
-        f_bfree: u64;
-        f_bavail: u64;
-        f_files: u64;
-        f_ffree: u64;
-        f_favail: u64;
-        f_fsid: u64;
-        f_flag: u64;
-        f_namemax: u64;
-        __f_spare: [6] s32;
-    }
-
-    statvfs64 :: struct {
-        f_bsize: u64 #align 8;
-        f_frsize: u64;
-        f_blocks: u64;
-        f_bfree: u64;
-        f_bavail: u64;
-        f_files: u64;
-        f_ffree: u64;
-        f_favail: u64;
-        f_fsid: u64;
-        f_flag: u64;
-        f_namemax: u64;
-        __f_spare: [6] s32;
-    }
-}
 
 ST :: enum_flags u32 {
     RDONLY :: cast(u32) (1);
@@ -6959,12 +3249,6 @@ flock_ :: (__fd: s32, __operation: s32) -> s32 #c_call #foreign libc "flock";
         f_flags: s32;
         f_spare: [4] s32;
     }
-
-    _obstack_chunk :: struct {
-        limit: *u8 #align 4; // 1 past end of this chunk
-        prev: *_obstack_chunk; // address of prior chunk or NULL
-        contents: [4] u8; // objects begin here
-    }
 } else #if ARCHITECTURE == .ARM {
     statfs :: struct {
         f_type: s32 #align 8;
@@ -6994,12 +3278,6 @@ flock_ :: (__fd: s32, __operation: s32) -> s32 #c_call #foreign libc "flock";
         f_frsize: s32;
         f_flags: s32;
         f_spare: [4] s32;
-    }
-
-    _obstack_chunk :: struct {
-        limit: *u8 #align 4; // 1 past end of this chunk
-        prev: *_obstack_chunk; // address of prior chunk or NULL
-        contents: [4] u8; // objects begin here
     }
 } else #if ARCHITECTURE == .S390X {
     statfs :: struct {
@@ -7031,12 +3309,6 @@ flock_ :: (__fd: s32, __operation: s32) -> s32 #c_call #foreign libc "flock";
         f_flags: u32;
         f_spare: [4] u32;
     }
-
-    _obstack_chunk :: struct {
-        limit: *u8 #align 8; // 1 past end of this chunk
-        prev: *_obstack_chunk; // address of prior chunk or NULL
-        contents: [4] u8; // objects begin here
-    }
 } else {
     statfs :: struct {
         f_type: s64 #align 8;
@@ -7067,25 +3339,10 @@ flock_ :: (__fd: s32, __operation: s32) -> s32 #c_call #foreign libc "flock";
         f_flags: s64;
         f_spare: [4] s64;
     }
-
-    _obstack_chunk :: struct {
-        limit: *u8 #align 8; // 1 past end of this chunk
-        prev: *_obstack_chunk; // address of prior chunk or NULL
-        contents: [4] u8; // objects begin here
-    }
 }
 
 // Declare the external functions we use; they are in obstack.c.
 _obstack_newchunk :: (unknown0: *obstack, unknown1: s32) -> void #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    _obstack_begin :: (unknown0: *obstack, unknown1: s32, unknown2: s32, unknown3: (unknown0: s32) -> *void #c_call, unknown4: (unknown0: *void) -> void #c_call) -> s32 #c_call #foreign libc;
-    _obstack_begin_1 :: (unknown0: *obstack, unknown1: s32, unknown2: s32, unknown3: (unknown0: *void, unknown1: s32) -> *void #c_call, unknown4: (unknown0: *void, unknown1: *void) -> void #c_call, unknown5: *void) -> s32 #c_call #foreign libc;
-} else {
-    _obstack_begin :: (unknown0: *obstack, unknown1: s32, unknown2: s32, unknown3: (unknown0: s64) -> *void #c_call, unknown4: (unknown0: *void) -> void #c_call) -> s32 #c_call #foreign libc;
-    _obstack_begin_1 :: (unknown0: *obstack, unknown1: s32, unknown2: s32, unknown3: (unknown0: *void, unknown1: s64) -> *void #c_call, unknown4: (unknown0: *void, unknown1: *void) -> void #c_call, unknown5: *void) -> s32 #c_call #foreign libc;
-}
-
 _obstack_memory_used :: (unknown0: *obstack) -> s32 #c_call #foreign libc;
 obstack_free :: (unknown0: *obstack, unknown1: *void) -> void #c_call #foreign libc;
 // Error handler called when '`obstack_chunk_alloc`' failed to allocate more memory. This can be set
@@ -7096,48 +3353,56 @@ obstack_alloc_failed_handler: () -> void #c_call #elsewhere libc;
 obstack_exit_failure: s32 #elsewhere libc;
 
 #scope_file
-#if CPU == .ARM64 {
-    #import "Basic";
+#import "Basic";
 
-    #assert(size_of(obstack) == 88);
-    #assert(align_of(obstack) == 8);
-} else #if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
+#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
     #assert(size_of(obstack) == 44);
     #assert(align_of(obstack) == 4);
+    #assert(offset_of(obstack, "chunk") == 4);
+    #assert(offset_of(obstack, "object_base") == 8);
+    #assert(offset_of(obstack, "next_free") == 12);
+    #assert(offset_of(obstack, "chunk_limit") == 16);
+    #assert(offset_of(obstack, "temp") == 20);
+    #assert(offset_of(obstack, "alignment_mask") == 24);
+    #assert(offset_of(obstack, "chunkfun") == 28);
+    #assert(offset_of(obstack, "freefun") == 32);
+    #assert(offset_of(obstack, "extra_arg") == 36);
+    #assert(offset_of(obstack, "__bitfield") == 40);
+    #assert(offset_of(stat_t, "st_size") == 40);
+    #assert(offset_of(stat64_t, "st_size") == 40);
+    #assert(size_of(statvfs) == 96);
+    #assert(offset_of(statvfs, "f_frsize") == 4);
+    #assert(offset_of(statvfs, "f_blocks") == 8);
+    #assert(offset_of(statvfs, "f_bfree") == 16);
+    #assert(offset_of(statvfs, "f_bavail") == 24);
+    #assert(offset_of(statvfs, "f_files") == 32);
+    #assert(offset_of(statvfs, "f_ffree") == 40);
+    #assert(offset_of(statvfs, "f_favail") == 48);
+    #assert(offset_of(statvfs, "f_fsid") == 56);
+    #assert(offset_of(statvfs, "__f_unused") == 60);
+    #assert(offset_of(statvfs, "f_flag") == 64);
+    #assert(offset_of(statvfs, "f_namemax") == 68);
+    #assert(offset_of(statvfs, "__f_spare") == 72);
+    #assert(size_of(statvfs64) == 96);
+    #assert(offset_of(statvfs64, "f_frsize") == 4);
+    #assert(offset_of(statvfs64, "f_blocks") == 8);
+    #assert(offset_of(statvfs64, "f_bfree") == 16);
+    #assert(offset_of(statvfs64, "f_bavail") == 24);
+    #assert(offset_of(statvfs64, "f_files") == 32);
+    #assert(offset_of(statvfs64, "f_ffree") == 40);
+    #assert(offset_of(statvfs64, "f_favail") == 48);
+    #assert(offset_of(statvfs64, "f_fsid") == 56);
+    #assert(offset_of(statvfs64, "__f_unused") == 60);
+    #assert(offset_of(statvfs64, "f_flag") == 64);
+    #assert(offset_of(statvfs64, "f_namemax") == 68);
+    #assert(offset_of(statvfs64, "__f_spare") == 72);
+    #assert(size_of(_obstack_chunk) == 12);
+    #assert(align_of(_obstack_chunk) == 4);
+    #assert(offset_of(_obstack_chunk, "prev") == 4);
+    #assert(offset_of(_obstack_chunk, "contents") == 8);
 } else {
     #assert(size_of(obstack) == 88);
     #assert(align_of(obstack) == 8);
-}
-
-#assert(offset_of(obstack, "chunk_size") == 0);
-
-#if ARCHITECTURE == .X86 {
-    #assert(offset_of(obstack, "chunk") == 4);
-    #assert(offset_of(obstack, "object_base") == 8);
-    #assert(offset_of(obstack, "next_free") == 12);
-    #assert(offset_of(obstack, "chunk_limit") == 16);
-    #assert(offset_of(obstack, "temp") == 20);
-    #assert(offset_of(obstack, "alignment_mask") == 24);
-    #assert(offset_of(obstack, "chunkfun") == 28);
-    #assert(offset_of(obstack, "freefun") == 32);
-    #assert(offset_of(obstack, "extra_arg") == 36);
-    #assert(offset_of(obstack, "__bitfield") == 40);
-    #assert(size_of(flock) == 24);
-    #assert(align_of(flock) == 4);
-} else #if ARCHITECTURE == .ARM {
-    #assert(offset_of(obstack, "chunk") == 4);
-    #assert(offset_of(obstack, "object_base") == 8);
-    #assert(offset_of(obstack, "next_free") == 12);
-    #assert(offset_of(obstack, "chunk_limit") == 16);
-    #assert(offset_of(obstack, "temp") == 20);
-    #assert(offset_of(obstack, "alignment_mask") == 24);
-    #assert(offset_of(obstack, "chunkfun") == 28);
-    #assert(offset_of(obstack, "freefun") == 32);
-    #assert(offset_of(obstack, "extra_arg") == 36);
-    #assert(offset_of(obstack, "__bitfield") == 40);
-    #assert(size_of(flock) == 32);
-    #assert(align_of(flock) == 8);
-} else {
     #assert(offset_of(obstack, "chunk") == 8);
     #assert(offset_of(obstack, "object_base") == 16);
     #assert(offset_of(obstack, "next_free") == 24);
@@ -7148,40 +3413,92 @@ obstack_exit_failure: s32 #elsewhere libc;
     #assert(offset_of(obstack, "freefun") == 64);
     #assert(offset_of(obstack, "extra_arg") == 72);
     #assert(offset_of(obstack, "__bitfield") == 80);
-    #assert(size_of(flock) == 32);
-    #assert(align_of(flock) == 8);
+    #assert(offset_of(stat_t, "st_size") == 48);
+    #assert(offset_of(stat64_t, "st_size") == 48);
+    #assert(size_of(statvfs) == 112);
+    #assert(offset_of(statvfs, "f_frsize") == 8);
+    #assert(offset_of(statvfs, "f_blocks") == 16);
+    #assert(offset_of(statvfs, "f_bfree") == 24);
+    #assert(offset_of(statvfs, "f_bavail") == 32);
+    #assert(offset_of(statvfs, "f_files") == 40);
+    #assert(offset_of(statvfs, "f_ffree") == 48);
+    #assert(offset_of(statvfs, "f_favail") == 56);
+    #assert(offset_of(statvfs, "f_fsid") == 64);
+    #assert(offset_of(statvfs, "f_flag") == 72);
+    #assert(offset_of(statvfs, "f_namemax") == 80);
+    #assert(offset_of(statvfs, "__f_spare") == 88);
+    #assert(size_of(statvfs64) == 112);
+    #assert(offset_of(statvfs64, "f_frsize") == 8);
+    #assert(offset_of(statvfs64, "f_blocks") == 16);
+    #assert(offset_of(statvfs64, "f_bfree") == 24);
+    #assert(offset_of(statvfs64, "f_bavail") == 32);
+    #assert(offset_of(statvfs64, "f_files") == 40);
+    #assert(offset_of(statvfs64, "f_ffree") == 48);
+    #assert(offset_of(statvfs64, "f_favail") == 56);
+    #assert(offset_of(statvfs64, "f_fsid") == 64);
+    #assert(offset_of(statvfs64, "f_flag") == 72);
+    #assert(offset_of(statvfs64, "f_namemax") == 80);
+    #assert(offset_of(statvfs64, "__f_spare") == 88);
+    #assert(size_of(_obstack_chunk) == 24);
+    #assert(align_of(_obstack_chunk) == 8);
+    #assert(offset_of(_obstack_chunk, "prev") == 8);
+    #assert(offset_of(_obstack_chunk, "contents") == 16);
 }
 
-#assert(offset_of(flock, "l_type") == 0);
-#assert(offset_of(flock, "l_whence") == 2);
+#assert(offset_of(obstack, "chunk_size") == 0);
 
 #if ARCHITECTURE == .X86 {
+    #assert(size_of(flock) == 24);
+    #assert(align_of(flock) == 4);
     #assert(offset_of(flock, "l_start") == 4);
     #assert(offset_of(flock, "l_len") == 12);
     #assert(offset_of(flock, "l_pid") == 20);
     #assert(size_of(flock64) == 24);
     #assert(align_of(flock64) == 4);
+    #assert(offset_of(flock64, "l_start") == 4);
+    #assert(offset_of(flock64, "l_len") == 12);
+    #assert(offset_of(flock64, "l_pid") == 20);
+    #assert(align_of(stat_t) == 4);
+    #assert(align_of(stat64_t) == 4);
+    #assert(align_of(statx_timestamp) == 4);
+    #assert(align_of(statx_t) == 4);
+    #assert(size_of(dirent) == 276);
+    #assert(align_of(dirent) == 4);
+    #assert(size_of(dirent64) == 276);
+    #assert(align_of(dirent64) == 4);
+    #assert(align_of(statvfs) == 4);
+    #assert(align_of(statvfs64) == 4);
+    #assert(align_of(statfs) == 4);
+    #assert(align_of(statfs64) == 4);
 } else {
+    #assert(size_of(flock) == 32);
+    #assert(align_of(flock) == 8);
     #assert(offset_of(flock, "l_start") == 8);
     #assert(offset_of(flock, "l_len") == 16);
     #assert(offset_of(flock, "l_pid") == 24);
     #assert(size_of(flock64) == 32);
     #assert(align_of(flock64) == 8);
-}
-
-#assert(offset_of(flock64, "l_type") == 0);
-#assert(offset_of(flock64, "l_whence") == 2);
-
-#if ARCHITECTURE == .X86 {
-    #assert(offset_of(flock64, "l_start") == 4);
-    #assert(offset_of(flock64, "l_len") == 12);
-    #assert(offset_of(flock64, "l_pid") == 20);
-} else {
     #assert(offset_of(flock64, "l_start") == 8);
     #assert(offset_of(flock64, "l_len") == 16);
     #assert(offset_of(flock64, "l_pid") == 24);
+    #assert(align_of(stat_t) == 8);
+    #assert(align_of(stat64_t) == 8);
+    #assert(align_of(statx_timestamp) == 8);
+    #assert(align_of(statx_t) == 8);
+    #assert(size_of(dirent) == 280);
+    #assert(align_of(dirent) == 8);
+    #assert(size_of(dirent64) == 280);
+    #assert(align_of(dirent64) == 8);
+    #assert(align_of(statvfs) == 8);
+    #assert(align_of(statvfs64) == 8);
+    #assert(align_of(statfs) == 8);
+    #assert(align_of(statfs64) == 8);
 }
 
+#assert(offset_of(flock, "l_type") == 0);
+#assert(offset_of(flock, "l_whence") == 2);
+#assert(offset_of(flock64, "l_type") == 0);
+#assert(offset_of(flock64, "l_whence") == 2);
 #assert(size_of(f_owner_ex) == 8);
 #assert(align_of(f_owner_ex) == 4);
 #assert(offset_of(f_owner_ex, "type") == 0);
@@ -7194,68 +3511,80 @@ obstack_exit_failure: s32 #elsewhere libc;
 
 #if CPU == .ARM64 {
     #assert(size_of(stat_t) == 128);
-    #assert(align_of(stat_t) == 8);
+    #assert(size_of(stat64_t) == 128);
 } else #if ARCHITECTURE == .X86 {
     #assert(size_of(stat_t) == 108);
-    #assert(align_of(stat_t) == 4);
+    #assert(size_of(stat64_t) == 108);
 } else #if ARCHITECTURE == .ARM {
     #assert(size_of(stat_t) == 112);
-    #assert(align_of(stat_t) == 8);
+    #assert(size_of(stat64_t) == 112);
 } else {
     #assert(size_of(stat_t) == 144);
-    #assert(align_of(stat_t) == 8);
+    #assert(size_of(stat64_t) == 144);
 }
 
 #assert(offset_of(stat_t, "st_dev") == 0);
 #assert(offset_of(stat_t, "st_ino") == 8);
 
-#if CPU == .X64 {
+#if CPU == .ARM64 || ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
+    #assert(offset_of(stat_t, "st_nlink") == 20);
+    #assert(offset_of(stat_t, "st_mode") == 16);
+    #assert(offset_of(stat_t, "st_uid") == 24);
+    #assert(offset_of(stat_t, "st_gid") == 28);
+    #assert(offset_of(stat_t, "st_rdev") == 32);
+    #assert(offset_of(stat64_t, "st_nlink") == 20);
+    #assert(offset_of(stat64_t, "st_mode") == 16);
+    #assert(offset_of(stat64_t, "st_uid") == 24);
+    #assert(offset_of(stat64_t, "st_gid") == 28);
+    #assert(offset_of(stat64_t, "st_rdev") == 32);
+} else {
     #assert(offset_of(stat_t, "st_nlink") == 16);
     #assert(offset_of(stat_t, "st_mode") == 24);
     #assert(offset_of(stat_t, "st_uid") == 28);
     #assert(offset_of(stat_t, "st_gid") == 32);
-    #assert(offset_of(stat_t, "__pad0") == 36);
     #assert(offset_of(stat_t, "st_rdev") == 40);
-    #assert(offset_of(stat_t, "st_size") == 48);
-    #assert(offset_of(stat_t, "st_blksize") == 56);
-    #assert(offset_of(stat_t, "st_blocks") == 64);
-    #assert(offset_of(stat_t, "st_atim") == 72);
-    #assert(offset_of(stat_t, "st_mtim") == 88);
-    #assert(offset_of(stat_t, "st_ctim") == 104);
-    #assert(offset_of(stat_t, "__glibc_reserved") == 120);
-    #assert(offset_of(stat_t, "st_atime") == 72);
-    #assert(offset_of(stat_t, "st_mtime") == 88);
-    #assert(offset_of(stat_t, "st_ctime") == 104);
-    #assert(size_of(stat64_t) == 144);
-    #assert(align_of(stat64_t) == 8);
-} else #if CPU == .ARM64 {
-    #assert(offset_of(stat_t, "st_mode") == 16);
-    #assert(offset_of(stat_t, "st_nlink") == 20);
-    #assert(offset_of(stat_t, "st_uid") == 24);
-    #assert(offset_of(stat_t, "st_gid") == 28);
-    #assert(offset_of(stat_t, "st_rdev") == 32);
+    #assert(offset_of(stat64_t, "st_nlink") == 16);
+    #assert(offset_of(stat64_t, "st_mode") == 24);
+    #assert(offset_of(stat64_t, "st_uid") == 28);
+    #assert(offset_of(stat64_t, "st_gid") == 32);
+    #assert(offset_of(stat64_t, "st_rdev") == 40);
+}
+
+#if ARCHITECTURE == .S390X {
+    #assert(offset_of(stat_t, "__glibc_reserved0") == 36);
+    #assert(offset_of(stat64_t, "__glibc_reserved0") == 36);
+}
+
+#if CPU == .X64 {
+    #assert(offset_of(stat_t, "__pad0") == 36);
+    #assert(offset_of(stat64_t, "__pad0") == 36);
+}
+
+#if CPU == .ARM64 {
     #assert(offset_of(stat_t, "__pad1") == 40);
-    #assert(offset_of(stat_t, "st_size") == 48);
-    #assert(offset_of(stat_t, "st_blksize") == 56);
-    #assert(offset_of(stat_t, "__pad2") == 60);
-    #assert(offset_of(stat_t, "st_blocks") == 64);
-    #assert(offset_of(stat_t, "st_atim") == 72);
-    #assert(offset_of(stat_t, "st_mtim") == 88);
-    #assert(offset_of(stat_t, "st_ctim") == 104);
-    #assert(offset_of(stat_t, "__glibc_reserved") == 120);
-    #assert(offset_of(stat_t, "st_atime") == 72);
-    #assert(offset_of(stat_t, "st_mtime") == 88);
-    #assert(offset_of(stat_t, "st_ctime") == 104);
-    #assert(size_of(stat64_t) == 128);
-    #assert(align_of(stat64_t) == 8);
-} else #if ARCHITECTURE == .X86 {
-    #assert(offset_of(stat_t, "st_mode") == 16);
-    #assert(offset_of(stat_t, "st_nlink") == 20);
-    #assert(offset_of(stat_t, "st_uid") == 24);
-    #assert(offset_of(stat_t, "st_gid") == 28);
-    #assert(offset_of(stat_t, "st_rdev") == 32);
-    #assert(offset_of(stat_t, "st_size") == 40);
+    #assert(offset_of(stat64_t, "__pad1") == 40);
+}
+
+#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
     #assert(offset_of(stat_t, "st_blksize") == 48);
+    #assert(offset_of(stat64_t, "st_blksize") == 48);
+} else #if ARCHITECTURE == .S390X {
+    #assert(offset_of(stat_t, "st_blksize") == 104);
+    #assert(offset_of(stat64_t, "st_blksize") == 104);
+} else {
+    #assert(offset_of(stat_t, "st_blksize") == 56);
+    #assert(offset_of(stat64_t, "st_blksize") == 56);
+}
+
+#if CPU == .ARM64 {
+    #assert(offset_of(stat_t, "__pad2") == 60);
+    #assert(offset_of(stat64_t, "__pad2") == 60);
+} else #if ARCHITECTURE == .POWERPC64 {
+    #assert(offset_of(stat_t, "__pad2") == 36);
+    #assert(offset_of(stat64_t, "__pad2") == 36);
+}
+
+#if ARCHITECTURE == .X86 {
     #assert(offset_of(stat_t, "st_blocks") == 52);
     #assert(offset_of(stat_t, "st_atim") == 60);
     #assert(offset_of(stat_t, "st_mtim") == 76);
@@ -7263,113 +3592,6 @@ obstack_exit_failure: s32 #elsewhere libc;
     #assert(offset_of(stat_t, "st_atime") == 60);
     #assert(offset_of(stat_t, "st_mtime") == 76);
     #assert(offset_of(stat_t, "st_ctime") == 92);
-    #assert(size_of(stat64_t) == 108);
-    #assert(align_of(stat64_t) == 4);
-} else #if ARCHITECTURE == .ARM {
-    #assert(offset_of(stat_t, "st_mode") == 16);
-    #assert(offset_of(stat_t, "st_nlink") == 20);
-    #assert(offset_of(stat_t, "st_uid") == 24);
-    #assert(offset_of(stat_t, "st_gid") == 28);
-    #assert(offset_of(stat_t, "st_rdev") == 32);
-    #assert(offset_of(stat_t, "st_size") == 40);
-    #assert(offset_of(stat_t, "st_blksize") == 48);
-    #assert(offset_of(stat_t, "st_blocks") == 56);
-    #assert(offset_of(stat_t, "st_atim") == 64);
-    #assert(offset_of(stat_t, "st_mtim") == 80);
-    #assert(offset_of(stat_t, "st_ctim") == 96);
-    #assert(offset_of(stat_t, "st_atime") == 64);
-    #assert(offset_of(stat_t, "st_mtime") == 80);
-    #assert(offset_of(stat_t, "st_ctime") == 96);
-    #assert(size_of(stat64_t) == 112);
-    #assert(align_of(stat64_t) == 8);
-} else #if ARCHITECTURE == .POWERPC64 {
-    #assert(offset_of(stat_t, "st_nlink") == 16);
-    #assert(offset_of(stat_t, "st_mode") == 24);
-    #assert(offset_of(stat_t, "st_uid") == 28);
-    #assert(offset_of(stat_t, "st_gid") == 32);
-    #assert(offset_of(stat_t, "__pad2") == 36);
-    #assert(offset_of(stat_t, "st_rdev") == 40);
-    #assert(offset_of(stat_t, "st_size") == 48);
-    #assert(offset_of(stat_t, "st_blksize") == 56);
-    #assert(offset_of(stat_t, "st_blocks") == 64);
-    #assert(offset_of(stat_t, "st_atim") == 72);
-    #assert(offset_of(stat_t, "st_mtim") == 88);
-    #assert(offset_of(stat_t, "st_ctim") == 104);
-    #assert(offset_of(stat_t, "__glibc_reserved4") == 120);
-    #assert(offset_of(stat_t, "__glibc_reserved5") == 128);
-    #assert(offset_of(stat_t, "__glibc_reserved6") == 136);
-    #assert(offset_of(stat_t, "st_atime") == 72);
-    #assert(offset_of(stat_t, "st_mtime") == 88);
-    #assert(offset_of(stat_t, "st_ctime") == 104);
-    #assert(size_of(stat64_t) == 144);
-    #assert(align_of(stat64_t) == 8);
-} else {
-    #assert(offset_of(stat_t, "st_nlink") == 16);
-    #assert(offset_of(stat_t, "st_mode") == 24);
-    #assert(offset_of(stat_t, "st_uid") == 28);
-    #assert(offset_of(stat_t, "st_gid") == 32);
-    #assert(offset_of(stat_t, "__glibc_reserved0") == 36);
-    #assert(offset_of(stat_t, "st_rdev") == 40);
-    #assert(offset_of(stat_t, "st_size") == 48);
-    #assert(offset_of(stat_t, "st_atim") == 56);
-    #assert(offset_of(stat_t, "st_mtim") == 72);
-    #assert(offset_of(stat_t, "st_ctim") == 88);
-    #assert(offset_of(stat_t, "st_blksize") == 104);
-    #assert(offset_of(stat_t, "st_blocks") == 112);
-    #assert(offset_of(stat_t, "__glibc_reserved") == 120);
-    #assert(offset_of(stat_t, "st_atime") == 56);
-    #assert(offset_of(stat_t, "st_mtime") == 72);
-    #assert(offset_of(stat_t, "st_ctime") == 88);
-    #assert(size_of(stat64_t) == 144);
-    #assert(align_of(stat64_t) == 8);
-}
-
-#assert(offset_of(stat64_t, "st_dev") == 0);
-#assert(offset_of(stat64_t, "st_ino") == 8);
-
-#if CPU == .X64 {
-    #assert(offset_of(stat64_t, "st_nlink") == 16);
-    #assert(offset_of(stat64_t, "st_mode") == 24);
-    #assert(offset_of(stat64_t, "st_uid") == 28);
-    #assert(offset_of(stat64_t, "st_gid") == 32);
-    #assert(offset_of(stat64_t, "__pad0") == 36);
-    #assert(offset_of(stat64_t, "st_rdev") == 40);
-    #assert(offset_of(stat64_t, "st_size") == 48);
-    #assert(offset_of(stat64_t, "st_blksize") == 56);
-    #assert(offset_of(stat64_t, "st_blocks") == 64);
-    #assert(offset_of(stat64_t, "st_atim") == 72);
-    #assert(offset_of(stat64_t, "st_mtim") == 88);
-    #assert(offset_of(stat64_t, "st_ctim") == 104);
-    #assert(offset_of(stat64_t, "__glibc_reserved") == 120);
-    #assert(offset_of(stat64_t, "st_atime") == 72);
-    #assert(offset_of(stat64_t, "st_mtime") == 88);
-    #assert(offset_of(stat64_t, "st_ctime") == 104);
-} else #if CPU == .ARM64 {
-    #assert(offset_of(stat64_t, "st_mode") == 16);
-    #assert(offset_of(stat64_t, "st_nlink") == 20);
-    #assert(offset_of(stat64_t, "st_uid") == 24);
-    #assert(offset_of(stat64_t, "st_gid") == 28);
-    #assert(offset_of(stat64_t, "st_rdev") == 32);
-    #assert(offset_of(stat64_t, "__pad1") == 40);
-    #assert(offset_of(stat64_t, "st_size") == 48);
-    #assert(offset_of(stat64_t, "st_blksize") == 56);
-    #assert(offset_of(stat64_t, "__pad2") == 60);
-    #assert(offset_of(stat64_t, "st_blocks") == 64);
-    #assert(offset_of(stat64_t, "st_atim") == 72);
-    #assert(offset_of(stat64_t, "st_mtim") == 88);
-    #assert(offset_of(stat64_t, "st_ctim") == 104);
-    #assert(offset_of(stat64_t, "__glibc_reserved") == 120);
-    #assert(offset_of(stat64_t, "st_atime") == 72);
-    #assert(offset_of(stat64_t, "st_mtime") == 88);
-    #assert(offset_of(stat64_t, "st_ctime") == 104);
-} else #if ARCHITECTURE == .X86 {
-    #assert(offset_of(stat64_t, "st_mode") == 16);
-    #assert(offset_of(stat64_t, "st_nlink") == 20);
-    #assert(offset_of(stat64_t, "st_uid") == 24);
-    #assert(offset_of(stat64_t, "st_gid") == 28);
-    #assert(offset_of(stat64_t, "st_rdev") == 32);
-    #assert(offset_of(stat64_t, "st_size") == 40);
-    #assert(offset_of(stat64_t, "st_blksize") == 48);
     #assert(offset_of(stat64_t, "st_blocks") == 52);
     #assert(offset_of(stat64_t, "st_atim") == 60);
     #assert(offset_of(stat64_t, "st_mtim") == 76);
@@ -7378,13 +3600,13 @@ obstack_exit_failure: s32 #elsewhere libc;
     #assert(offset_of(stat64_t, "st_mtime") == 76);
     #assert(offset_of(stat64_t, "st_ctime") == 92);
 } else #if ARCHITECTURE == .ARM {
-    #assert(offset_of(stat64_t, "st_mode") == 16);
-    #assert(offset_of(stat64_t, "st_nlink") == 20);
-    #assert(offset_of(stat64_t, "st_uid") == 24);
-    #assert(offset_of(stat64_t, "st_gid") == 28);
-    #assert(offset_of(stat64_t, "st_rdev") == 32);
-    #assert(offset_of(stat64_t, "st_size") == 40);
-    #assert(offset_of(stat64_t, "st_blksize") == 48);
+    #assert(offset_of(stat_t, "st_blocks") == 56);
+    #assert(offset_of(stat_t, "st_atim") == 64);
+    #assert(offset_of(stat_t, "st_mtim") == 80);
+    #assert(offset_of(stat_t, "st_ctim") == 96);
+    #assert(offset_of(stat_t, "st_atime") == 64);
+    #assert(offset_of(stat_t, "st_mtime") == 80);
+    #assert(offset_of(stat_t, "st_ctime") == 96);
     #assert(offset_of(stat64_t, "st_blocks") == 56);
     #assert(offset_of(stat64_t, "st_atim") == 64);
     #assert(offset_of(stat64_t, "st_mtim") == 80);
@@ -7392,63 +3614,59 @@ obstack_exit_failure: s32 #elsewhere libc;
     #assert(offset_of(stat64_t, "st_atime") == 64);
     #assert(offset_of(stat64_t, "st_mtime") == 80);
     #assert(offset_of(stat64_t, "st_ctime") == 96);
-} else #if ARCHITECTURE == .POWERPC64 {
-    #assert(offset_of(stat64_t, "st_nlink") == 16);
-    #assert(offset_of(stat64_t, "st_mode") == 24);
-    #assert(offset_of(stat64_t, "st_uid") == 28);
-    #assert(offset_of(stat64_t, "st_gid") == 32);
-    #assert(offset_of(stat64_t, "__pad2") == 36);
-    #assert(offset_of(stat64_t, "st_rdev") == 40);
-    #assert(offset_of(stat64_t, "st_size") == 48);
-    #assert(offset_of(stat64_t, "st_blksize") == 56);
+} else #if ARCHITECTURE == .S390X {
+    #assert(offset_of(stat_t, "st_blocks") == 112);
+    #assert(offset_of(stat_t, "st_atim") == 56);
+    #assert(offset_of(stat_t, "st_mtim") == 72);
+    #assert(offset_of(stat_t, "st_ctim") == 88);
+    #assert(offset_of(stat_t, "st_atime") == 56);
+    #assert(offset_of(stat_t, "st_mtime") == 72);
+    #assert(offset_of(stat_t, "st_ctime") == 88);
+    #assert(offset_of(stat64_t, "st_blocks") == 112);
+    #assert(offset_of(stat64_t, "st_atim") == 56);
+    #assert(offset_of(stat64_t, "st_mtim") == 72);
+    #assert(offset_of(stat64_t, "st_ctim") == 88);
+    #assert(offset_of(stat64_t, "st_atime") == 56);
+    #assert(offset_of(stat64_t, "st_mtime") == 72);
+    #assert(offset_of(stat64_t, "st_ctime") == 88);
+} else {
+    #assert(offset_of(stat_t, "st_blocks") == 64);
+    #assert(offset_of(stat_t, "st_atim") == 72);
+    #assert(offset_of(stat_t, "st_mtim") == 88);
+    #assert(offset_of(stat_t, "st_ctim") == 104);
+    #assert(offset_of(stat_t, "st_atime") == 72);
+    #assert(offset_of(stat_t, "st_mtime") == 88);
+    #assert(offset_of(stat_t, "st_ctime") == 104);
     #assert(offset_of(stat64_t, "st_blocks") == 64);
     #assert(offset_of(stat64_t, "st_atim") == 72);
     #assert(offset_of(stat64_t, "st_mtim") == 88);
     #assert(offset_of(stat64_t, "st_ctim") == 104);
-    #assert(offset_of(stat64_t, "__glibc_reserved4") == 120);
-    #assert(offset_of(stat64_t, "__glibc_reserved5") == 128);
-    #assert(offset_of(stat64_t, "__glibc_reserved6") == 136);
     #assert(offset_of(stat64_t, "st_atime") == 72);
     #assert(offset_of(stat64_t, "st_mtime") == 88);
     #assert(offset_of(stat64_t, "st_ctime") == 104);
-} else {
-    #assert(offset_of(stat64_t, "st_nlink") == 16);
-    #assert(offset_of(stat64_t, "st_mode") == 24);
-    #assert(offset_of(stat64_t, "st_uid") == 28);
-    #assert(offset_of(stat64_t, "st_gid") == 32);
-    #assert(offset_of(stat64_t, "__glibc_reserved0") == 36);
-    #assert(offset_of(stat64_t, "st_rdev") == 40);
-    #assert(offset_of(stat64_t, "st_size") == 48);
-    #assert(offset_of(stat64_t, "st_atim") == 56);
-    #assert(offset_of(stat64_t, "st_mtim") == 72);
-    #assert(offset_of(stat64_t, "st_ctim") == 88);
-    #assert(offset_of(stat64_t, "st_blksize") == 104);
-    #assert(offset_of(stat64_t, "st_blocks") == 112);
+}
+
+#if ARCHITECTURE == .POWERPC64 {
+    #assert(offset_of(stat_t, "__glibc_reserved4") == 120);
+    #assert(offset_of(stat_t, "__glibc_reserved5") == 128);
+    #assert(offset_of(stat_t, "__glibc_reserved6") == 136);
+    #assert(offset_of(stat64_t, "__glibc_reserved4") == 120);
+    #assert(offset_of(stat64_t, "__glibc_reserved5") == 128);
+    #assert(offset_of(stat64_t, "__glibc_reserved6") == 136);
+}
+
+#if !(ARCHITECTURE == .X86 || ARCHITECTURE == .ARM || ARCHITECTURE == .POWERPC64) {
+    #assert(offset_of(stat_t, "__glibc_reserved") == 120);
     #assert(offset_of(stat64_t, "__glibc_reserved") == 120);
-    #assert(offset_of(stat64_t, "st_atime") == 56);
-    #assert(offset_of(stat64_t, "st_mtime") == 72);
-    #assert(offset_of(stat64_t, "st_ctime") == 88);
 }
 
+#assert(offset_of(stat64_t, "st_dev") == 0);
+#assert(offset_of(stat64_t, "st_ino") == 8);
 #assert(size_of(statx_timestamp) == 16);
-
-#if ARCHITECTURE == .X86 {
-    #assert(align_of(statx_timestamp) == 4);
-} else {
-    #assert(align_of(statx_timestamp) == 8);
-}
-
 #assert(offset_of(statx_timestamp, "tv_sec") == 0);
 #assert(offset_of(statx_timestamp, "tv_nsec") == 8);
 #assert(offset_of(statx_timestamp, "__reserved") == 12);
 #assert(size_of(statx_t) == 256);
-
-#if ARCHITECTURE == .X86 {
-    #assert(align_of(statx_t) == 4);
-} else {
-    #assert(align_of(statx_t) == 8);
-}
-
 #assert(offset_of(statx_t, "stx_mask") == 0);
 #assert(offset_of(statx_t, "stx_blksize") == 4);
 #assert(offset_of(statx_t, "stx_attributes") == 8);
@@ -7473,187 +3691,33 @@ obstack_exit_failure: s32 #elsewhere libc;
 #assert(offset_of(statx_t, "stx_dio_mem_align") == 152);
 #assert(offset_of(statx_t, "stx_dio_offset_align") == 156);
 #assert(offset_of(statx_t, "__spare3") == 160);
-
-#if ARCHITECTURE == .X86 {
-    #assert(size_of(dirent) == 276);
-    #assert(align_of(dirent) == 4);
-} else {
-    #assert(size_of(dirent) == 280);
-    #assert(align_of(dirent) == 8);
-}
-
 #assert(offset_of(dirent, "d_ino") == 0);
 #assert(offset_of(dirent, "d_off") == 8);
 #assert(offset_of(dirent, "d_reclen") == 16);
 #assert(offset_of(dirent, "d_type") == 18);
 #assert(offset_of(dirent, "d_name") == 19);
-
-#if ARCHITECTURE == .X86 {
-    #assert(size_of(dirent64) == 276);
-    #assert(align_of(dirent64) == 4);
-} else {
-    #assert(size_of(dirent64) == 280);
-    #assert(align_of(dirent64) == 8);
-}
-
 #assert(offset_of(dirent64, "d_ino") == 0);
 #assert(offset_of(dirent64, "d_off") == 8);
 #assert(offset_of(dirent64, "d_reclen") == 16);
 #assert(offset_of(dirent64, "d_type") == 18);
 #assert(offset_of(dirent64, "d_name") == 19);
-
-#if ARCHITECTURE == .X86 {
-    #assert(size_of(statvfs) == 96);
-    #assert(align_of(statvfs) == 4);
-} else #if ARCHITECTURE == .ARM {
-    #assert(size_of(statvfs) == 96);
-    #assert(align_of(statvfs) == 8);
-} else {
-    #assert(size_of(statvfs) == 112);
-    #assert(align_of(statvfs) == 8);
-}
-
 #assert(offset_of(statvfs, "f_bsize") == 0);
-
-#if ARCHITECTURE == .X86 {
-    #assert(offset_of(statvfs, "f_frsize") == 4);
-    #assert(offset_of(statvfs, "f_blocks") == 8);
-    #assert(offset_of(statvfs, "f_bfree") == 16);
-    #assert(offset_of(statvfs, "f_bavail") == 24);
-    #assert(offset_of(statvfs, "f_files") == 32);
-    #assert(offset_of(statvfs, "f_ffree") == 40);
-    #assert(offset_of(statvfs, "f_favail") == 48);
-    #assert(offset_of(statvfs, "f_fsid") == 56);
-    #assert(offset_of(statvfs, "__f_unused") == 60);
-    #assert(offset_of(statvfs, "f_flag") == 64);
-    #assert(offset_of(statvfs, "f_namemax") == 68);
-    #assert(offset_of(statvfs, "__f_spare") == 72);
-    #assert(size_of(statvfs64) == 96);
-    #assert(align_of(statvfs64) == 4);
-} else #if ARCHITECTURE == .ARM {
-    #assert(offset_of(statvfs, "f_frsize") == 4);
-    #assert(offset_of(statvfs, "f_blocks") == 8);
-    #assert(offset_of(statvfs, "f_bfree") == 16);
-    #assert(offset_of(statvfs, "f_bavail") == 24);
-    #assert(offset_of(statvfs, "f_files") == 32);
-    #assert(offset_of(statvfs, "f_ffree") == 40);
-    #assert(offset_of(statvfs, "f_favail") == 48);
-    #assert(offset_of(statvfs, "f_fsid") == 56);
-    #assert(offset_of(statvfs, "__f_unused") == 60);
-    #assert(offset_of(statvfs, "f_flag") == 64);
-    #assert(offset_of(statvfs, "f_namemax") == 68);
-    #assert(offset_of(statvfs, "__f_spare") == 72);
-    #assert(size_of(statvfs64) == 96);
-    #assert(align_of(statvfs64) == 8);
-} else {
-    #assert(offset_of(statvfs, "f_frsize") == 8);
-    #assert(offset_of(statvfs, "f_blocks") == 16);
-    #assert(offset_of(statvfs, "f_bfree") == 24);
-    #assert(offset_of(statvfs, "f_bavail") == 32);
-    #assert(offset_of(statvfs, "f_files") == 40);
-    #assert(offset_of(statvfs, "f_ffree") == 48);
-    #assert(offset_of(statvfs, "f_favail") == 56);
-    #assert(offset_of(statvfs, "f_fsid") == 64);
-    #assert(offset_of(statvfs, "f_flag") == 72);
-    #assert(offset_of(statvfs, "f_namemax") == 80);
-    #assert(offset_of(statvfs, "__f_spare") == 88);
-    #assert(size_of(statvfs64) == 112);
-    #assert(align_of(statvfs64) == 8);
-}
-
 #assert(offset_of(statvfs64, "f_bsize") == 0);
 
 #if ARCHITECTURE == .X86 {
-    #assert(offset_of(statvfs64, "f_frsize") == 4);
-    #assert(offset_of(statvfs64, "f_blocks") == 8);
-    #assert(offset_of(statvfs64, "f_bfree") == 16);
-    #assert(offset_of(statvfs64, "f_bavail") == 24);
-    #assert(offset_of(statvfs64, "f_files") == 32);
-    #assert(offset_of(statvfs64, "f_ffree") == 40);
-    #assert(offset_of(statvfs64, "f_favail") == 48);
-    #assert(offset_of(statvfs64, "f_fsid") == 56);
-    #assert(offset_of(statvfs64, "__f_unused") == 60);
-    #assert(offset_of(statvfs64, "f_flag") == 64);
-    #assert(offset_of(statvfs64, "f_namemax") == 68);
-    #assert(offset_of(statvfs64, "__f_spare") == 72);
     #assert(size_of(statfs) == 84);
-    #assert(align_of(statfs) == 4);
-} else #if ARCHITECTURE == .ARM {
-    #assert(offset_of(statvfs64, "f_frsize") == 4);
-    #assert(offset_of(statvfs64, "f_blocks") == 8);
-    #assert(offset_of(statvfs64, "f_bfree") == 16);
-    #assert(offset_of(statvfs64, "f_bavail") == 24);
-    #assert(offset_of(statvfs64, "f_files") == 32);
-    #assert(offset_of(statvfs64, "f_ffree") == 40);
-    #assert(offset_of(statvfs64, "f_favail") == 48);
-    #assert(offset_of(statvfs64, "f_fsid") == 56);
-    #assert(offset_of(statvfs64, "__f_unused") == 60);
-    #assert(offset_of(statvfs64, "f_flag") == 64);
-    #assert(offset_of(statvfs64, "f_namemax") == 68);
-    #assert(offset_of(statvfs64, "__f_spare") == 72);
+    #assert(size_of(statfs64) == 84);
+} else #if ARCHITECTURE == .ARM || ARCHITECTURE == .S390X {
     #assert(size_of(statfs) == 88);
-    #assert(align_of(statfs) == 8);
-} else #if ARCHITECTURE == .S390X {
-    #assert(offset_of(statvfs64, "f_frsize") == 8);
-    #assert(offset_of(statvfs64, "f_blocks") == 16);
-    #assert(offset_of(statvfs64, "f_bfree") == 24);
-    #assert(offset_of(statvfs64, "f_bavail") == 32);
-    #assert(offset_of(statvfs64, "f_files") == 40);
-    #assert(offset_of(statvfs64, "f_ffree") == 48);
-    #assert(offset_of(statvfs64, "f_favail") == 56);
-    #assert(offset_of(statvfs64, "f_fsid") == 64);
-    #assert(offset_of(statvfs64, "f_flag") == 72);
-    #assert(offset_of(statvfs64, "f_namemax") == 80);
-    #assert(offset_of(statvfs64, "__f_spare") == 88);
-    #assert(size_of(statfs) == 88);
-    #assert(align_of(statfs) == 8);
+    #assert(size_of(statfs64) == 88);
 } else {
-    #assert(offset_of(statvfs64, "f_frsize") == 8);
-    #assert(offset_of(statvfs64, "f_blocks") == 16);
-    #assert(offset_of(statvfs64, "f_bfree") == 24);
-    #assert(offset_of(statvfs64, "f_bavail") == 32);
-    #assert(offset_of(statvfs64, "f_files") == 40);
-    #assert(offset_of(statvfs64, "f_ffree") == 48);
-    #assert(offset_of(statvfs64, "f_favail") == 56);
-    #assert(offset_of(statvfs64, "f_fsid") == 64);
-    #assert(offset_of(statvfs64, "f_flag") == 72);
-    #assert(offset_of(statvfs64, "f_namemax") == 80);
-    #assert(offset_of(statvfs64, "__f_spare") == 88);
     #assert(size_of(statfs) == 120);
-    #assert(align_of(statfs) == 8);
+    #assert(size_of(statfs64) == 120);
 }
 
 #assert(offset_of(statfs, "f_type") == 0);
 
-#if ARCHITECTURE == .X86 {
-    #assert(offset_of(statfs, "f_bsize") == 4);
-    #assert(offset_of(statfs, "f_blocks") == 8);
-    #assert(offset_of(statfs, "f_bfree") == 16);
-    #assert(offset_of(statfs, "f_bavail") == 24);
-    #assert(offset_of(statfs, "f_files") == 32);
-    #assert(offset_of(statfs, "f_ffree") == 40);
-    #assert(offset_of(statfs, "f_fsid") == 48);
-    #assert(offset_of(statfs, "f_namelen") == 56);
-    #assert(offset_of(statfs, "f_frsize") == 60);
-    #assert(offset_of(statfs, "f_flags") == 64);
-    #assert(offset_of(statfs, "f_spare") == 68);
-    #assert(size_of(statfs64) == 84);
-    #assert(align_of(statfs64) == 4);
-} else #if ARCHITECTURE == .ARM || ARCHITECTURE == .S390X {
-    #assert(offset_of(statfs, "f_bsize") == 4);
-    #assert(offset_of(statfs, "f_blocks") == 8);
-    #assert(offset_of(statfs, "f_bfree") == 16);
-    #assert(offset_of(statfs, "f_bavail") == 24);
-    #assert(offset_of(statfs, "f_files") == 32);
-    #assert(offset_of(statfs, "f_ffree") == 40);
-    #assert(offset_of(statfs, "f_fsid") == 48);
-    #assert(offset_of(statfs, "f_namelen") == 56);
-    #assert(offset_of(statfs, "f_frsize") == 60);
-    #assert(offset_of(statfs, "f_flags") == 64);
-    #assert(offset_of(statfs, "f_spare") == 68);
-    #assert(size_of(statfs64) == 88);
-    #assert(align_of(statfs64) == 8);
-} else {
+#if CPU == .X64 || CPU == .ARM64 || ARCHITECTURE == .POWERPC64 {
     #assert(offset_of(statfs, "f_bsize") == 8);
     #assert(offset_of(statfs, "f_blocks") == 16);
     #assert(offset_of(statfs, "f_bfree") == 24);
@@ -7665,41 +3729,6 @@ obstack_exit_failure: s32 #elsewhere libc;
     #assert(offset_of(statfs, "f_frsize") == 72);
     #assert(offset_of(statfs, "f_flags") == 80);
     #assert(offset_of(statfs, "f_spare") == 88);
-    #assert(size_of(statfs64) == 120);
-    #assert(align_of(statfs64) == 8);
-}
-
-#assert(offset_of(statfs64, "f_type") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(statfs64, "f_bsize") == 4);
-    #assert(offset_of(statfs64, "f_blocks") == 8);
-    #assert(offset_of(statfs64, "f_bfree") == 16);
-    #assert(offset_of(statfs64, "f_bavail") == 24);
-    #assert(offset_of(statfs64, "f_files") == 32);
-    #assert(offset_of(statfs64, "f_ffree") == 40);
-    #assert(offset_of(statfs64, "f_fsid") == 48);
-    #assert(offset_of(statfs64, "f_namelen") == 56);
-    #assert(offset_of(statfs64, "f_frsize") == 60);
-    #assert(offset_of(statfs64, "f_flags") == 64);
-    #assert(offset_of(statfs64, "f_spare") == 68);
-    #assert(size_of(_obstack_chunk) == 12);
-    #assert(align_of(_obstack_chunk) == 4);
-} else #if ARCHITECTURE == .S390X {
-    #assert(offset_of(statfs64, "f_bsize") == 4);
-    #assert(offset_of(statfs64, "f_blocks") == 8);
-    #assert(offset_of(statfs64, "f_bfree") == 16);
-    #assert(offset_of(statfs64, "f_bavail") == 24);
-    #assert(offset_of(statfs64, "f_files") == 32);
-    #assert(offset_of(statfs64, "f_ffree") == 40);
-    #assert(offset_of(statfs64, "f_fsid") == 48);
-    #assert(offset_of(statfs64, "f_namelen") == 56);
-    #assert(offset_of(statfs64, "f_frsize") == 60);
-    #assert(offset_of(statfs64, "f_flags") == 64);
-    #assert(offset_of(statfs64, "f_spare") == 68);
-    #assert(size_of(_obstack_chunk) == 24);
-    #assert(align_of(_obstack_chunk) == 8);
-} else {
     #assert(offset_of(statfs64, "f_bsize") == 8);
     #assert(offset_of(statfs64, "f_blocks") == 16);
     #assert(offset_of(statfs64, "f_bfree") == 24);
@@ -7711,16 +3740,30 @@ obstack_exit_failure: s32 #elsewhere libc;
     #assert(offset_of(statfs64, "f_frsize") == 72);
     #assert(offset_of(statfs64, "f_flags") == 80);
     #assert(offset_of(statfs64, "f_spare") == 88);
-    #assert(size_of(_obstack_chunk) == 24);
-    #assert(align_of(_obstack_chunk) == 8);
-}
-
-#assert(offset_of(_obstack_chunk, "limit") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    #assert(offset_of(_obstack_chunk, "prev") == 4);
-    #assert(offset_of(_obstack_chunk, "contents") == 8);
 } else {
-    #assert(offset_of(_obstack_chunk, "prev") == 8);
-    #assert(offset_of(_obstack_chunk, "contents") == 16);
+    #assert(offset_of(statfs, "f_bsize") == 4);
+    #assert(offset_of(statfs, "f_blocks") == 8);
+    #assert(offset_of(statfs, "f_bfree") == 16);
+    #assert(offset_of(statfs, "f_bavail") == 24);
+    #assert(offset_of(statfs, "f_files") == 32);
+    #assert(offset_of(statfs, "f_ffree") == 40);
+    #assert(offset_of(statfs, "f_fsid") == 48);
+    #assert(offset_of(statfs, "f_namelen") == 56);
+    #assert(offset_of(statfs, "f_frsize") == 60);
+    #assert(offset_of(statfs, "f_flags") == 64);
+    #assert(offset_of(statfs, "f_spare") == 68);
+    #assert(offset_of(statfs64, "f_bsize") == 4);
+    #assert(offset_of(statfs64, "f_blocks") == 8);
+    #assert(offset_of(statfs64, "f_bfree") == 16);
+    #assert(offset_of(statfs64, "f_bavail") == 24);
+    #assert(offset_of(statfs64, "f_files") == 32);
+    #assert(offset_of(statfs64, "f_ffree") == 40);
+    #assert(offset_of(statfs64, "f_fsid") == 48);
+    #assert(offset_of(statfs64, "f_namelen") == 56);
+    #assert(offset_of(statfs64, "f_frsize") == 60);
+    #assert(offset_of(statfs64, "f_flags") == 64);
+    #assert(offset_of(statfs64, "f_spare") == 68);
 }
+
+#assert(offset_of(statfs64, "f_type") == 0);
+#assert(offset_of(_obstack_chunk, "limit") == 0);

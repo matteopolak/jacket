@@ -692,6 +692,20 @@ RB_POWER_OFF :: LINUX_REBOOT_CMD_POWER_OFF;
     CX86_ARR_BASE :: 0xc4;
     CX86_RCR_BASE :: 0xdc;
     CR0_STATE :: X86_CR0_PE | X86_CR0_MP | X86_CR0_ET | X86_CR0_NE | X86_CR0_WP | X86_CR0_AM | X86_CR0_PG;
+    AT_VECTOR_SIZE_ARCH :: 3;
+    HWCAP2_RING3MWAIT :: 1;
+    HWCAP2_FSGSBASE :: 2;
+
+    semid64_ds :: struct {
+        sem_perm: ipc64_perm #align 8;
+        sem_otime: s64;
+        __unused1: u64;
+        sem_ctime: s64;
+        __unused2: u64;
+        sem_nsems: u64;
+        __unused3: u64;
+        __unused4: u64;
+    }
 } else {
     HWCAP_FP :: 1 << 0x0;
     HWCAP_ASIMD :: 1 << 1;
@@ -773,6 +787,43 @@ RB_POWER_OFF :: LINUX_REBOOT_CMD_POWER_OFF;
     HWCAP2_SVE_B16B16 :: 1 << 45;
     HWCAP2_LRCPC3 :: 1 << 46;
     HWCAP2_LSE128 :: 1 << 47;
+    AT_VECTOR_SIZE_ARCH :: 2;
+    // If this bit is set in the first argument to an ifunc resolver, the second argument is a pointer
+    // to a data structure of type [__ifunc_arg_t].
+    //
+    // This bit is always set on Android starting with API level 30. This bit is meaningless before API
+    // level 30 because ifunc resolvers are not passed any arguments. This bit has no real use on
+    // Android, but is included for glibc source compatibility; glibc used this bit to distinguish the
+    // case where the ifunc resolver received a single argument, which was an evolutionary stage Android
+    // never went through.
+    _IFUNC_ARG_HWCAP :: 1 << 62;
+
+    semid64_ds :: struct {
+        sem_perm: ipc64_perm #align 8;
+        sem_otime: s64;
+        sem_ctime: s64;
+        sem_nsems: u64;
+        __unused3: u64;
+        __unused4: u64;
+    }
+
+    // Provides information about hardware capabilities to arm64 ifunc resolvers.
+    //
+    // Prior to API level 30, arm64 ifunc resolvers are passed no arguments.
+    //
+    // Starting with API level 30, arm64 ifunc resolvers are passed two arguments. The first is a
+    // `uint64_t` whose value is equal to getauxval([AT_HWCAP]) | [_IFUNC_ARG_HWCAP]. The second is a
+    // pointer to a data structure of this type.
+    //
+    // Code that wishes to be compatible with API levels before 30 must call [getauxval] itself.
+    __ifunc_arg_t :: struct {
+        // Set to sizeof([__ifunc_arg_t]).
+        _size: u64 #align 8;
+        // Set to getauxval([AT_HWCAP]).
+        _hwcap: u64;
+        // Set to getauxval([AT_HWCAP2]).
+        _hwcap2: u64;
+    }
 }
 
 // Corresponds to the Android ERROR log priority.
@@ -998,14 +1049,6 @@ C_ISSOCK :: 0xc000;
 // cpio file magic.
 MAGIC :: "070707";
 AT_SYSINFO_EHDR :: 33;
-
-#if CPU == .X64 {
-    AT_VECTOR_SIZE_ARCH :: 3;
-} else {
-    AT_MINSIGSTKSZ :: 51;
-    AT_VECTOR_SIZE_ARCH :: 2;
-}
-
 AT_NULL :: 0x0;
 AT_IGNORE :: 1;
 AT_EXECFD :: 2;
@@ -1031,13 +1074,7 @@ AT_HWCAP2 :: 26;
 AT_RSEQ_FEATURE_SIZE :: 27;
 AT_RSEQ_ALIGN :: 28;
 AT_EXECFN :: 31;
-
-#if CPU == .X64 {
-    AT_MINSIGSTKSZ :: 51;
-    HWCAP2_RING3MWAIT :: 1;
-    HWCAP2_FSGSBASE :: 2;
-}
-
+AT_MINSIGSTKSZ :: 51;
 // Historical SuperH cruft. Irrelevant on Android.
 AT_FPUCW :: 18;
 // Historical PowerPC cruft. Irrelevant on Android.
@@ -2736,19 +2773,6 @@ PROP_VALUE_MAX :: 92;
 // **Deprecated:** there's no limit on the length of a property name since API level 26, though the
 // limit on property values ([PROP_VALUE_MAX]) remains.
 PROP_NAME_MAX :: 32;
-
-#if !(CPU == .X64) {
-    // If this bit is set in the first argument to an ifunc resolver, the second argument is a pointer
-    // to a data structure of type [__ifunc_arg_t].
-    //
-    // This bit is always set on Android starting with API level 30. This bit is meaningless before API
-    // level 30 because ifunc resolvers are not passed any arguments. This bit has no real use on
-    // Android, but is included for glibc source compatibility; glibc used this bit to distinguish the
-    // case where the ifunc resolver received a single argument, which was an evolutionary stage Android
-    // never went through.
-    _IFUNC_ARG_HWCAP :: 1 << 62;
-}
-
 // `__fsetlocking()` constant to query locking type.
 FSETLOCKING_QUERY :: 0x0;
 // `__fsetlocking()` constant to set locking to be maintained by stdio.
@@ -3130,28 +3154,6 @@ __kernel_legacy_semid_ds :: struct {
     sem_pending_last: **sem_queue;
     undo: *sem_undo;
     sem_nsems: u16;
-}
-
-#if CPU == .X64 {
-    semid64_ds :: struct {
-        sem_perm: ipc64_perm #align 8;
-        sem_otime: s64;
-        __unused1: u64;
-        sem_ctime: s64;
-        __unused2: u64;
-        sem_nsems: u64;
-        __unused3: u64;
-        __unused4: u64;
-    }
-} else {
-    semid64_ds :: struct {
-        sem_perm: ipc64_perm #align 8;
-        sem_otime: s64;
-        sem_ctime: s64;
-        sem_nsems: u64;
-        __unused3: u64;
-        __unused4: u64;
-    }
 }
 
 sembuf :: struct {
@@ -4078,26 +4080,6 @@ __system_property_read :: (__pi: *prop_info, __name: *u8, __value: *u8) -> s32 #
 // Deprecated. Use [__system_property_foreach] instead.
 __system_property_find_nth :: (__n: u32) -> *prop_info #c_call #foreign libc;
 
-#if !(CPU == .X64) {
-    // Provides information about hardware capabilities to arm64 ifunc resolvers.
-    //
-    // Prior to API level 30, arm64 ifunc resolvers are passed no arguments.
-    //
-    // Starting with API level 30, arm64 ifunc resolvers are passed two arguments. The first is a
-    // `uint64_t` whose value is equal to getauxval([AT_HWCAP]) | [_IFUNC_ARG_HWCAP]. The second is a
-    // pointer to a data structure of this type.
-    //
-    // Code that wishes to be compatible with API levels before 30 must call [getauxval] itself.
-    __ifunc_arg_t :: struct {
-        // Set to sizeof([__ifunc_arg_t]).
-        _size: u64 #align 8;
-        // Set to getauxval([AT_HWCAP]).
-        _hwcap: u64;
-        // Set to getauxval([AT_HWCAP2]).
-        _hwcap2: u64;
-    }
-}
-
 // Information passed by [dl_iterate_phdr] to the callback.
 dl_phdr_info :: struct {
     // The address of the shared object.
@@ -4421,15 +4403,6 @@ msg :: struct {} // Native incomplete type; pointers only.
 
 #if CPU == .X64 {
     #assert(size_of(semid64_ds) == 104);
-} else {
-    #assert(size_of(semid64_ds) == 88);
-}
-
-#assert(align_of(semid64_ds) == 8);
-#assert(offset_of(semid64_ds, "sem_perm") == 0);
-#assert(offset_of(semid64_ds, "sem_otime") == 48);
-
-#if CPU == .X64 {
     #assert(offset_of(semid64_ds, "__unused1") == 56);
     #assert(offset_of(semid64_ds, "sem_ctime") == 64);
     #assert(offset_of(semid64_ds, "__unused2") == 72);
@@ -4437,12 +4410,21 @@ msg :: struct {} // Native incomplete type; pointers only.
     #assert(offset_of(semid64_ds, "__unused3") == 88);
     #assert(offset_of(semid64_ds, "__unused4") == 96);
 } else {
+    #assert(size_of(semid64_ds) == 88);
     #assert(offset_of(semid64_ds, "sem_ctime") == 56);
     #assert(offset_of(semid64_ds, "sem_nsems") == 64);
     #assert(offset_of(semid64_ds, "__unused3") == 72);
     #assert(offset_of(semid64_ds, "__unused4") == 80);
+    #assert(size_of(__ifunc_arg_t) == 24);
+    #assert(align_of(__ifunc_arg_t) == 8);
+    #assert(offset_of(__ifunc_arg_t, "_size") == 0);
+    #assert(offset_of(__ifunc_arg_t, "_hwcap") == 8);
+    #assert(offset_of(__ifunc_arg_t, "_hwcap2") == 16);
 }
 
+#assert(align_of(semid64_ds) == 8);
+#assert(offset_of(semid64_ds, "sem_perm") == 0);
+#assert(offset_of(semid64_ds, "sem_otime") == 48);
 #assert(size_of(sembuf) == 6);
 #assert(align_of(sembuf) == 2);
 #assert(offset_of(sembuf, "sem_num") == 0);
@@ -4917,15 +4899,6 @@ msg :: struct {} // Native incomplete type; pointers only.
 #assert(align_of(__bionic_thrd_data) == 8);
 #assert(offset_of(__bionic_thrd_data, "__func") == 0);
 #assert(offset_of(__bionic_thrd_data, "__arg") == 8);
-
-#if !(CPU == .X64) {
-    #assert(size_of(__ifunc_arg_t) == 24);
-    #assert(align_of(__ifunc_arg_t) == 8);
-    #assert(offset_of(__ifunc_arg_t, "_size") == 0);
-    #assert(offset_of(__ifunc_arg_t, "_hwcap") == 8);
-    #assert(offset_of(__ifunc_arg_t, "_hwcap2") == 16);
-}
-
 #assert(size_of(dl_phdr_info) == 64);
 #assert(align_of(dl_phdr_info) == 8);
 #assert(offset_of(dl_phdr_info, "dlpi_addr") == 0);

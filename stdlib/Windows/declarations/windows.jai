@@ -421,8 +421,428 @@ ARM_CACHE_ALIGNMENT_SIZE :: 128;
 
 #if CPU == .X64 {
     SYSTEM_CACHE_ALIGNMENT_SIZE :: X86_CACHE_ALIGNMENT_SIZE;
+    PF_TEMPORAL_LEVEL_1 :: 3;
+    PF_TEMPORAL_LEVEL_2 :: 2;
+    PF_TEMPORAL_LEVEL_3 :: 1;
+    PF_NON_TEMPORAL_LEVEL_ALL :: 0;
+    CONTEXT_AMD64 :: 0x100000;
+    CONTEXT_CONTROL :: 1048577;
+    CONTEXT_INTEGER :: 1048578;
+    CONTEXT_SEGMENTS :: 1048580;
+    CONTEXT_FLOATING_POINT :: 1048584;
+    CONTEXT_DEBUG_REGISTERS :: 1048592;
+    CONTEXT_FULL :: CONTEXT_CONTROL | CONTEXT_INTEGER | CONTEXT_FLOATING_POINT;
+    CONTEXT_ALL :: CONTEXT_CONTROL | CONTEXT_INTEGER | CONTEXT_SEGMENTS | CONTEXT_FLOATING_POINT | CONTEXT_DEBUG_REGISTERS;
+    CONTEXT_XSTATE :: 1048640;
+    CONTEXT_KERNEL_CET :: 1048704;
+    CONTEXT_EXCEPTION_ACTIVE :: 0x8000000;
+    CONTEXT_UNWOUND_TO_CALL :: 0x20000000;
+    INITIAL_MXCSR :: 0x1f80;
+    INITIAL_FPCSR :: 0x027f;
+    LEGACY_SAVE_AREA_LENGTH :: 512;
+    RUNTIME_FUNCTION_INDIRECT :: 0x1;
+    UNW_FLAG_CHAININFO :: 0x4;
+    UNWIND_HISTORY_TABLE_NONE :: 0x0;
+    UNWIND_HISTORY_TABLE_GLOBAL :: 1;
+    UNWIND_HISTORY_TABLE_LOCAL :: 2;
+    XSTATE_MASK_ALLOWED :: XSTATE_MASK_LEGACY | XSTATE_MASK_AVX | XSTATE_MASK_MPX | XSTATE_MASK_AVX512 | XSTATE_MASK_IPT | XSTATE_MASK_PASID | XSTATE_MASK_CET_U | XSTATE_MASK_AMX_TILE_CONFIG | XSTATE_MASK_AMX_TILE_DATA | XSTATE_MASK_LWP;
+
+    _CONTEXT :: struct {
+        P1Home: DWORD64 #align 16;
+        P2Home: DWORD64;
+        P3Home: DWORD64;
+        P4Home: DWORD64;
+        P5Home: DWORD64;
+        P6Home: DWORD64;
+        ContextFlags: u32;
+        MxCsr: u32;
+        SegCs: u16;
+        SegDs: u16;
+        SegEs: u16;
+        SegFs: u16;
+        SegGs: u16;
+        SegSs: u16;
+        EFlags: u32;
+        Dr0: DWORD64;
+        Dr1: DWORD64;
+        Dr2: DWORD64;
+        Dr3: DWORD64;
+        Dr6: DWORD64;
+        Dr7: DWORD64;
+        Rax: DWORD64;
+        Rcx: DWORD64;
+        Rdx: DWORD64;
+        Rbx: DWORD64;
+        Rsp: DWORD64;
+        Rbp: DWORD64;
+        Rsi: DWORD64;
+        Rdi: DWORD64;
+        R8: DWORD64;
+        R9: DWORD64;
+        R10: DWORD64;
+        R11: DWORD64;
+        R12: DWORD64;
+        R13: DWORD64;
+        R14: DWORD64;
+        R15: DWORD64;
+        Rip: DWORD64;
+        using anonymous_0: union {
+            FltSave: XMM_SAVE_AREA32 #align 16;
+            FloatSave: XMM_SAVE_AREA32;
+            using anonymous_0_0: struct {
+                Header: [2] M128A #align 16;
+                Legacy: [8] M128A;
+                Xmm0: M128A;
+                Xmm1: M128A;
+                Xmm2: M128A;
+                Xmm3: M128A;
+                Xmm4: M128A;
+                Xmm5: M128A;
+                Xmm6: M128A;
+                Xmm7: M128A;
+                Xmm8: M128A;
+                Xmm9: M128A;
+                Xmm10: M128A;
+                Xmm11: M128A;
+                Xmm12: M128A;
+                Xmm13: M128A;
+                Xmm14: M128A;
+                Xmm15: M128A;
+            };
+        };
+        VectorRegister: [26] M128A;
+        VectorControl: DWORD64;
+        DebugControl: DWORD64;
+        LastBranchToRip: DWORD64;
+        LastBranchFromRip: DWORD64;
+        LastExceptionToRip: DWORD64;
+        LastExceptionFromRip: DWORD64;
+    }
+
+    _DISPATCHER_CONTEXT :: struct {
+        ControlPc: u64 #align 8;
+        ImageBase: u64;
+        FunctionEntry: PRUNTIME_FUNCTION;
+        EstablisherFrame: u64;
+        TargetIp: u64;
+        ContextRecord: PCONTEXT;
+        LanguageHandler: PEXCEPTION_ROUTINE;
+        HandlerData: PVOID;
+        HistoryTable: *_UNWIND_HISTORY_TABLE;
+        ScopeIndex: u32;
+        Fill0: u32;
+    }
+
+    POINTER_64_INT :: u64;
+    _rotl8 :: (Value: u8, Shift: u8) -> u8 #c_call #foreign kernel32;
+    _rotl16 :: (Value: u16, Shift: u8) -> u16 #c_call #foreign kernel32;
+    _rotr8 :: (Value: u8, Shift: u8) -> u8 #c_call #foreign kernel32;
+    _rotr16 :: (Value: u16, Shift: u8) -> u16 #c_call #foreign kernel32;
+    PEXCEPTION_ROUTINE :: #type (unknown0: *_EXCEPTION_RECORD, unknown1: PVOID, unknown2: *_CONTEXT, unknown3: PVOID) -> s32 #c_call;
+    PSCOPE_TABLE_AMD64 :: *_SCOPE_TABLE_AMD64;
+    __getcallerseflags :: () -> u32 #c_call #foreign kernel32;
+    __segmentlimit :: (Selector: u32) -> u32 #c_call #foreign kernel32;
+    __mulh :: (Multiplier: s64, Multiplicand: s64) -> s64 #c_call #foreign kernel32;
+    __umulh :: (Multiplier: u64, Multiplicand: u64) -> u64 #c_call #foreign kernel32;
+    __shiftleft128 :: (LowPart: DWORD64, HighPart: DWORD64, Shift: u8) -> DWORD64 #c_call #foreign kernel32;
+    __shiftright128 :: (LowPart: DWORD64, HighPart: DWORD64, Shift: u8) -> DWORD64 #c_call #foreign kernel32;
+    _mul128 :: (Multiplier: LONG64, Multiplicand: LONG64, HighProduct: *LONG64) -> LONG64 #c_call #foreign kernel32;
+    _umul128 :: (Multiplier: DWORD64, Multiplicand: DWORD64, HighProduct: *DWORD64) -> DWORD64 #c_call #foreign kernel32;
+    MultiplyExtract128 :: (Multiplier: LONG64, Multiplicand: LONG64, Shift: u8) -> LONG64 #c_call #foreign kernel32;
+    UnsignedMultiplyExtract128 :: (Multiplier: DWORD64, Multiplicand: DWORD64, Shift: u8) -> DWORD64 #c_call #foreign kernel32;
+
+    _XMM_SAVE_AREA32 :: struct {
+        ControlWord: u16 #align 16;
+        StatusWord: u16;
+        TagWord: u8;
+        Reserved1: u8;
+        ErrorOpcode: u16;
+        ErrorOffset: u32;
+        ErrorSelector: u16;
+        Reserved2: u16;
+        DataOffset: u32;
+        DataSelector: u16;
+        Reserved3: u16;
+        MxCsr: u32;
+        MxCsr_Mask: u32;
+        FloatRegisters: [8] M128A;
+        XmmRegisters: [16] M128A;
+        Reserved4: [96] u8;
+    }
+
+    XMM_SAVE_AREA32 :: _XMM_SAVE_AREA32;
+    PXMM_SAVE_AREA32 :: *_XMM_SAVE_AREA32;
+    CONTEXT :: _CONTEXT;
+    PCONTEXT :: *_CONTEXT;
+
+    _RUNTIME_FUNCTION :: struct {
+        BeginAddress: u32 #align 4;
+        EndAddress: u32;
+        UnwindData: u32;
+    }
+
+    RUNTIME_FUNCTION :: _RUNTIME_FUNCTION;
+    PRUNTIME_FUNCTION :: *_RUNTIME_FUNCTION;
+    PGET_RUNTIME_FUNCTION_CALLBACK :: #type (ControlPc: DWORD64, Context: PVOID) -> PRUNTIME_FUNCTION #c_call;
+    POUT_OF_PROCESS_FUNCTION_TABLE_CALLBACK :: #type (Process: HANDLE, TableAddress: PVOID, Entries: PDWORD, Functions: *PRUNTIME_FUNCTION) -> u32 #c_call;
+
+    PARM64_NT_NEON128 :: *_ARM64_NT_NEON128;
+
+    _ARM64_NT_CONTEXT :: struct {
+        ContextFlags: u32 #align 16;
+        Cpsr: u32;
+        using anonymous_0: union {
+            using anonymous_0_0: struct {
+                X0: DWORD64 #align 8;
+                X1: DWORD64;
+                X2: DWORD64;
+                X3: DWORD64;
+                X4: DWORD64;
+                X5: DWORD64;
+                X6: DWORD64;
+                X7: DWORD64;
+                X8: DWORD64;
+                X9: DWORD64;
+                X10: DWORD64;
+                X11: DWORD64;
+                X12: DWORD64;
+                X13: DWORD64;
+                X14: DWORD64;
+                X15: DWORD64;
+                X16: DWORD64;
+                X17: DWORD64;
+                X18: DWORD64;
+                X19: DWORD64;
+                X20: DWORD64;
+                X21: DWORD64;
+                X22: DWORD64;
+                X23: DWORD64;
+                X24: DWORD64;
+                X25: DWORD64;
+                X26: DWORD64;
+                X27: DWORD64;
+                X28: DWORD64;
+                Fp: DWORD64;
+                Lr: DWORD64;
+            };
+            X: [31] DWORD64;
+        };
+        Sp: DWORD64;
+        Pc: DWORD64;
+        V: [32] ARM64_NT_NEON128;
+        Fpcr: u32;
+        Fpsr: u32;
+        Bcr: [8] u32;
+        Bvr: [8] DWORD64;
+        Wcr: [2] u32;
+        Wvr: [2] DWORD64;
+    }
+
+    ARM64_NT_CONTEXT :: _ARM64_NT_CONTEXT;
+    PARM64_NT_CONTEXT :: *_ARM64_NT_CONTEXT;
+
+    PARM64_RUNTIME_FUNCTION :: *_IMAGE_ARM64_RUNTIME_FUNCTION_ENTRY;
+
+    PDISPATCHER_CONTEXT_ARM64 :: *_DISPATCHER_CONTEXT_ARM64;
+
+    PKNONVOLATILE_CONTEXT_POINTERS_ARM64 :: *_KNONVOLATILE_CONTEXT_POINTERS_ARM64;
+
+    DISPATCHER_CONTEXT :: _DISPATCHER_CONTEXT;
+    PDISPATCHER_CONTEXT :: *_DISPATCHER_CONTEXT;
+
+    _KNONVOLATILE_CONTEXT_POINTERS :: struct {
+        FloatingContext: [16] PM128A #align 8;
+        IntegerContext: [16] PULONG64;
+    }
+
+    KNONVOLATILE_CONTEXT_POINTERS :: _KNONVOLATILE_CONTEXT_POINTERS;
+    PKNONVOLATILE_CONTEXT_POINTERS :: *_KNONVOLATILE_CONTEXT_POINTERS;
+    IMAGE_RUNTIME_FUNCTION_ENTRY :: _IMAGE_RUNTIME_FUNCTION_ENTRY;
+    PIMAGE_RUNTIME_FUNCTION_ENTRY :: _PIMAGE_RUNTIME_FUNCTION_ENTRY;
+
+    RtlAddFunctionTable :: (FunctionTable: PRUNTIME_FUNCTION, EntryCount: u32, BaseAddress: DWORD64) -> BOOLEAN #c_call #foreign kernel32;
+    RtlInstallFunctionTableCallback :: (TableIdentifier: DWORD64, BaseAddress: DWORD64, Length: u32, Callback: PGET_RUNTIME_FUNCTION_CALLBACK, Context: PVOID = null, OutOfProcessCallbackDll: PCWSTR = null) -> BOOLEAN #c_call #foreign kernel32;
+    RtlLookupFunctionEntry :: (ControlPc: DWORD64, ImageBase: PDWORD64, HistoryTable: PUNWIND_HISTORY_TABLE = null) -> PRUNTIME_FUNCTION #c_call #foreign kernel32;
+    RtlVirtualUnwind :: (HandlerType: RTL_VIRTUAL_UNWIND_HANDLER_TYPE, ImageBase: DWORD64, ControlPc: DWORD64, FunctionEntry: PRUNTIME_FUNCTION, ContextRecord: PCONTEXT, HandlerData: *PVOID, EstablisherFrame: PDWORD64, ContextPointers: PKNONVOLATILE_CONTEXT_POINTERS = null) -> PEXCEPTION_ROUTINE #c_call #foreign kernel32;
+    RtlIsEcCode :: (CodePointer: DWORD64) -> BOOLEAN #c_call #foreign kernel32;
+
+    PRTL_UMS_SCHEDULER_ENTRY_POINT :: #type (unknown0: RTL_UMS_SCHEDULER_REASON, unknown1: u64, unknown2: PVOID) -> void #c_call;
+    GetFiberData :: () -> PVOID #c_call #foreign kernel32;
+
+    _InterlockedAnd :: (Destination: *s32, Value: s32) -> s32 #c_call #foreign kernel32;
+    _InterlockedOr :: (Destination: *s32, Value: s32) -> s32 #c_call #foreign kernel32;
+    _InterlockedXor :: (Destination: *s32, Value: s32) -> s32 #c_call #foreign kernel32;
+    _InterlockedAnd8 :: (Destination: *u8, Value: u8) -> u8 #c_call #foreign kernel32;
+    _InterlockedOr8 :: (Destination: *u8, Value: u8) -> u8 #c_call #foreign kernel32;
+    _InterlockedXor8 :: (Destination: *u8, Value: u8) -> u8 #c_call #foreign kernel32;
+    _InterlockedAnd16 :: (Destination: *s16, Value: s16) -> s16 #c_call #foreign kernel32;
+    _InterlockedOr16 :: (Destination: *s16, Value: s16) -> s16 #c_call #foreign kernel32;
+    _InterlockedXor16 :: (Destination: *s16, Value: s16) -> s16 #c_call #foreign kernel32;
+    GetEnabledXStateFeatures :: () -> DWORD64 #c_call #foreign kernel32;
+    GetXStateFeaturesMask :: (Context: PCONTEXT, FeatureMask: PDWORD64) -> WINBOOL #c_call #foreign kernel32;
+    LocateXStateFeature :: (Context: PCONTEXT, FeatureId: u32, Length: PDWORD = null) -> PVOID #c_call #foreign kernel32;
+    SetXStateFeaturesMask :: (Context: PCONTEXT, FeatureMask: DWORD64) -> WINBOOL #c_call #foreign kernel32;
+    GetThreadEnabledXStateFeatures :: () -> DWORD64 #c_call #foreign kernel32;
+    EnableProcessOptionalXStateFeatures :: (Features: DWORD64) -> WINBOOL #c_call #foreign kernel32;
+
+    _MINIDUMP_THREAD_CALLBACK :: struct #no_padding {
+        ThreadId: u32 #align 4;
+        ThreadHandle: HANDLE #align 4;
+        Context: CONTEXT #align 4;
+        SizeOfContext: u32;
+        StackBase: u64 #align 4;
+        StackEnd: u64 #align 4;
+    }
+
+    _MINIDUMP_THREAD_EX_CALLBACK :: struct #no_padding {
+        ThreadId: u32 #align 4;
+        ThreadHandle: HANDLE #align 4;
+        Context: CONTEXT #align 4;
+        SizeOfContext: u32;
+        StackBase: u64 #align 4;
+        StackEnd: u64 #align 4;
+        BackingStoreBase: u64 #align 4;
+        BackingStoreEnd: u64 #align 4;
+    }
 } else {
     SYSTEM_CACHE_ALIGNMENT_SIZE :: ARM_CACHE_ALIGNMENT_SIZE;
+    PF_TEMPORAL_LEVEL_1 :: 0x0;
+    PF_TEMPORAL_LEVEL_2 :: 1;
+    PF_TEMPORAL_LEVEL_3 :: 2;
+    PF_NON_TEMPORAL_LEVEL_ALL :: 3;
+    CONTEXT_CONTROL :: CONTEXT_ARM64_CONTROL;
+    CONTEXT_INTEGER :: CONTEXT_ARM64_INTEGER;
+    CONTEXT_FLOATING_POINT :: CONTEXT_ARM64_FLOATING_POINT;
+    CONTEXT_DEBUG_REGISTERS :: CONTEXT_ARM64_DEBUG_REGISTERS;
+    CONTEXT_FULL :: CONTEXT_ARM64_FULL;
+    CONTEXT_ALL :: CONTEXT_ARM64_ALL;
+    CONTEXT_EXCEPTION_ACTIVE :: 0x08000000;
+    CONTEXT_UNWOUND_TO_CALL :: CONTEXT_ARM64_UNWOUND_TO_CALL;
+
+    _CONTEXT :: struct {
+        ContextFlags: u32 #align 16;
+        Cpsr: u32;
+        using anonymous_0: union {
+            using anonymous_0_0: struct {
+                X0: DWORD64 #align 8;
+                X1: DWORD64;
+                X2: DWORD64;
+                X3: DWORD64;
+                X4: DWORD64;
+                X5: DWORD64;
+                X6: DWORD64;
+                X7: DWORD64;
+                X8: DWORD64;
+                X9: DWORD64;
+                X10: DWORD64;
+                X11: DWORD64;
+                X12: DWORD64;
+                X13: DWORD64;
+                X14: DWORD64;
+                X15: DWORD64;
+                X16: DWORD64;
+                X17: DWORD64;
+                X18: DWORD64;
+                X19: DWORD64;
+                X20: DWORD64;
+                X21: DWORD64;
+                X22: DWORD64;
+                X23: DWORD64;
+                X24: DWORD64;
+                X25: DWORD64;
+                X26: DWORD64;
+                X27: DWORD64;
+                X28: DWORD64;
+                Fp: DWORD64;
+                Lr: DWORD64;
+            };
+            X: [31] DWORD64;
+        };
+        Sp: DWORD64;
+        Pc: DWORD64;
+        V: [32] ARM64_NT_NEON128;
+        Fpcr: u32;
+        Fpsr: u32;
+        Bcr: [8] u32;
+        Bvr: [8] DWORD64;
+        Wcr: [2] u32;
+        Wvr: [2] DWORD64;
+    }
+
+    POINTER_64_INT :: u32;
+    PEXCEPTION_ROUTINE :: #type EXCEPTION_ROUTINE;
+    PSCOPE_TABLE_AMD64 :: *_SCOPE_TABLE_AMD64;
+
+    CONTEXT :: ARM64_NT_CONTEXT;
+    PCONTEXT :: *ARM64_NT_CONTEXT;
+
+    RUNTIME_FUNCTION :: _IMAGE_ARM64_RUNTIME_FUNCTION_ENTRY;
+    PRUNTIME_FUNCTION :: *_IMAGE_ARM64_RUNTIME_FUNCTION_ENTRY;
+    PGET_RUNTIME_FUNCTION_CALLBACK :: #type (ControlPc: DWORD64, Context: PVOID) -> PRUNTIME_FUNCTION #c_call;
+
+    PARM64_NT_NEON128 :: *_ARM64_NT_NEON128;
+    NEON128 :: ARM64_NT_NEON128;
+    PNEON128 :: *ARM64_NT_NEON128;
+    ARM64_NT_CONTEXT :: _CONTEXT;
+    PARM64_NT_CONTEXT :: *_CONTEXT;
+    PARM64_RUNTIME_FUNCTION :: *_IMAGE_ARM64_RUNTIME_FUNCTION_ENTRY;
+    PDISPATCHER_CONTEXT_ARM64 :: *_DISPATCHER_CONTEXT_ARM64;
+    PKNONVOLATILE_CONTEXT_POINTERS_ARM64 :: *_KNONVOLATILE_CONTEXT_POINTERS_ARM64;
+    DISPATCHER_CONTEXT :: DISPATCHER_CONTEXT_ARM64;
+    PDISPATCHER_CONTEXT :: *DISPATCHER_CONTEXT_ARM64;
+
+    KNONVOLATILE_CONTEXT_POINTERS :: KNONVOLATILE_CONTEXT_POINTERS_ARM64;
+    PKNONVOLATILE_CONTEXT_POINTERS :: *KNONVOLATILE_CONTEXT_POINTERS_ARM64;
+
+    IMAGE_RUNTIME_FUNCTION_ENTRY :: IMAGE_ARM64_RUNTIME_FUNCTION_ENTRY;
+    PIMAGE_RUNTIME_FUNCTION_ENTRY :: PIMAGE_ARM64_RUNTIME_FUNCTION_ENTRY;
+
+    RtlAddFunctionTable :: (FunctionTable: PRUNTIME_FUNCTION, EntryCount: u32, BaseAddress: u64) -> BOOLEAN #c_call #foreign kernel32;
+    RtlInstallFunctionTableCallback :: (TableIdentifier: u64, BaseAddress: u64, Length: u32, Callback: PGET_RUNTIME_FUNCTION_CALLBACK, Context: PVOID = null, OutOfProcessCallbackDll: PCWSTR = null) -> BOOLEAN #c_call #foreign kernel32;
+    RtlLookupFunctionEntry :: (ControlPc: u64, ImageBase: PULONG_PTR, HistoryTable: PUNWIND_HISTORY_TABLE = null) -> PRUNTIME_FUNCTION #c_call #foreign kernel32;
+    RtlVirtualUnwind :: (HandlerType: RTL_VIRTUAL_UNWIND_HANDLER_TYPE, ImageBase: u64, ControlPc: u64, FunctionEntry: PRUNTIME_FUNCTION, ContextRecord: PCONTEXT, HandlerData: *PVOID, EstablisherFrame: PULONG_PTR, ContextPointers: PKNONVOLATILE_CONTEXT_POINTERS = null) -> PEXCEPTION_ROUTINE #c_call #foreign kernel32;
+
+    PRTL_UMS_SCHEDULER_ENTRY_POINT :: #type RTL_UMS_SCHEDULER_ENTRY_POINT;
+    GetFiberData :: () -> PVOID #c_call #foreign kernel32;
+    __mingw_current_teb: *_TEB #elsewhere kernel32;
+
+    _InterlockedIncrement :: (Addend: *s32) -> s32 #c_call #foreign kernel32;
+    _InterlockedDecrement :: (Addend: *s32) -> s32 #c_call #foreign kernel32;
+    _InterlockedExchange :: (Target: *s32, Value: s32) -> s32 #c_call #foreign kernel32;
+    _InterlockedExchangeAdd :: (Addend: *s32, Value: s32) -> s32 #c_call #foreign kernel32;
+    _InterlockedCompareExchange :: (Destination: *s32, ExChange: s32, Comperand: s32) -> s32 #c_call #foreign kernel32;
+    _InterlockedCompareExchangePointer :: (Destination: *PVOID, Exchange: PVOID, Comperand: PVOID) -> *void #c_call #foreign kernel32;
+    _InterlockedExchangePointer :: (Target: *PVOID, Value: PVOID) -> *void #c_call #foreign kernel32;
+    _InterlockedAnd64 :: (Destination: *LONG64, Value: LONG64) -> s64 #c_call #foreign kernel32;
+    _InterlockedOr64 :: (Destination: *LONG64, Value: LONG64) -> s64 #c_call #foreign kernel32;
+    _InterlockedXor64 :: (Destination: *LONG64, Value: LONG64) -> s64 #c_call #foreign kernel32;
+    _InterlockedIncrement64 :: (Addend: *LONG64) -> s64 #c_call #foreign kernel32;
+    _InterlockedDecrement64 :: (Addend: *LONG64) -> s64 #c_call #foreign kernel32;
+    _InterlockedExchange64 :: (Target: *LONG64, Value: LONG64) -> s64 #c_call #foreign kernel32;
+    _InterlockedExchangeAdd64 :: (Addend: *LONG64, Value: LONG64) -> s64 #c_call #foreign kernel32;
+    _InterlockedCompareExchange64 :: (Destination: *LONG64, ExChange: LONG64, Comperand: LONG64) -> s64 #c_call #foreign kernel32;
+
+    _MINIDUMP_THREAD_CALLBACK :: struct #no_padding {
+        ThreadId: u32 #align 4;
+        ThreadHandle: HANDLE #align 4;
+        Pad: u32;
+        Context: CONTEXT #align 4;
+        SizeOfContext: u32;
+        StackBase: u64 #align 4;
+        StackEnd: u64 #align 4;
+    }
+
+    _MINIDUMP_THREAD_EX_CALLBACK :: struct #no_padding {
+        ThreadId: u32 #align 4;
+        ThreadHandle: HANDLE #align 4;
+        Pad: u32;
+        Context: CONTEXT #align 4;
+        SizeOfContext: u32;
+        StackBase: u64 #align 4;
+        StackEnd: u64 #align 4;
+        BackingStoreBase: u64 #align 4;
+        BackingStoreEnd: u64 #align 4;
+    }
 }
 
 PRAGMA_DEPRECATED_DDK :: 0x0;
@@ -1144,50 +1564,16 @@ STATUS_SXS_INVALID_DEACTIVATION :: cast(u32) (0xc0150010);
 MAXIMUM_WAIT_OBJECTS :: 64;
 MAXIMUM_SUSPEND_COUNT :: MAXCHAR;
 XSTATE_CONTEXT_FLAG_LOOKASIDE :: 0x1;
-
-#if CPU == .X64 {
-    PF_TEMPORAL_LEVEL_1 :: 3;
-    PF_TEMPORAL_LEVEL_2 :: 2;
-    PF_TEMPORAL_LEVEL_3 :: 1;
-    PF_NON_TEMPORAL_LEVEL_ALL :: 0;
-} else {
-    PF_TEMPORAL_LEVEL_1 :: 0x0;
-    PF_TEMPORAL_LEVEL_2 :: 1;
-    PF_TEMPORAL_LEVEL_3 :: 2;
-    PF_NON_TEMPORAL_LEVEL_ALL :: 3;
-}
-
 EXCEPTION_READ_FAULT :: 0x0;
 EXCEPTION_WRITE_FAULT :: 1;
 EXCEPTION_EXECUTE_FAULT :: 8;
-
-#if CPU == .X64 {
-    CONTEXT_AMD64 :: 0x100000;
-    CONTEXT_CONTROL :: 1048577;
-    CONTEXT_INTEGER :: 1048578;
-    CONTEXT_SEGMENTS :: 1048580;
-    CONTEXT_FLOATING_POINT :: 1048584;
-    CONTEXT_DEBUG_REGISTERS :: 1048592;
-    CONTEXT_FULL :: CONTEXT_CONTROL | CONTEXT_INTEGER | CONTEXT_FLOATING_POINT;
-    CONTEXT_ALL :: CONTEXT_CONTROL | CONTEXT_INTEGER | CONTEXT_SEGMENTS | CONTEXT_FLOATING_POINT | CONTEXT_DEBUG_REGISTERS;
-    CONTEXT_XSTATE :: 1048640;
-    CONTEXT_KERNEL_CET :: 1048704;
-    CONTEXT_EXCEPTION_ACTIVE :: 0x8000000;
-    CONTEXT_SERVICE_ACTIVE :: 0x10000000;
-    CONTEXT_EXCEPTION_REQUEST :: 0x40000000;
-    CONTEXT_EXCEPTION_REPORTING :: cast(u32) (0x80000000);
-    CONTEXT_UNWOUND_TO_CALL :: 0x20000000;
-    INITIAL_MXCSR :: 0x1f80;
-    INITIAL_FPCSR :: 0x027f;
-    LEGACY_SAVE_AREA_LENGTH :: 512;
-    RUNTIME_FUNCTION_INDIRECT :: 0x1;
-    OUT_OF_PROCESS_FUNCTION_TABLE_CALLBACK_EXPORT_NAME :: "OutOfProcessFunctionTableCallback";
-    UNW_FLAG_NHANDLER :: 0x0;
-    UNW_FLAG_EHANDLER :: 0x1;
-    UNW_FLAG_UHANDLER :: 0x2;
-    UNW_FLAG_CHAININFO :: 0x4;
-}
-
+CONTEXT_SERVICE_ACTIVE :: 0x10000000;
+CONTEXT_EXCEPTION_REQUEST :: 0x40000000;
+CONTEXT_EXCEPTION_REPORTING :: cast(u32) (0x80000000);
+OUT_OF_PROCESS_FUNCTION_TABLE_CALLBACK_EXPORT_NAME :: "OutOfProcessFunctionTableCallback";
+UNW_FLAG_NHANDLER :: 0x0;
+UNW_FLAG_EHANDLER :: 0x1;
+UNW_FLAG_UHANDLER :: 0x2;
 CONTEXT_ARM64 :: 0x400000;
 CONTEXT_ARM64_CONTROL :: CONTEXT_ARM64 | 0x00000001;
 CONTEXT_ARM64_INTEGER :: CONTEXT_ARM64 | 0x00000002;
@@ -1197,39 +1583,12 @@ CONTEXT_ARM64_X18 :: CONTEXT_ARM64 | 0x00000010;
 CONTEXT_ARM64_FULL :: CONTEXT_ARM64_CONTROL | CONTEXT_ARM64_INTEGER | CONTEXT_ARM64_FLOATING_POINT;
 CONTEXT_ARM64_ALL :: CONTEXT_ARM64_CONTROL | CONTEXT_ARM64_INTEGER | CONTEXT_ARM64_FLOATING_POINT | CONTEXT_ARM64_DEBUG_REGISTERS | CONTEXT_ARM64_X18;
 CONTEXT_ARM64_UNWOUND_TO_CALL :: 0x20000000;
-
-#if !(CPU == .X64) {
-    CONTEXT_CONTROL :: CONTEXT_ARM64_CONTROL;
-    CONTEXT_INTEGER :: CONTEXT_ARM64_INTEGER;
-    CONTEXT_FLOATING_POINT :: CONTEXT_ARM64_FLOATING_POINT;
-    CONTEXT_DEBUG_REGISTERS :: CONTEXT_ARM64_DEBUG_REGISTERS;
-    CONTEXT_FULL :: CONTEXT_ARM64_FULL;
-    CONTEXT_ALL :: CONTEXT_ARM64_ALL;
-    CONTEXT_UNWOUND_TO_CALL :: CONTEXT_ARM64_UNWOUND_TO_CALL;
-    CONTEXT_EXCEPTION_ACTIVE :: 0x08000000;
-    CONTEXT_SERVICE_ACTIVE :: 0x10000000;
-    CONTEXT_EXCEPTION_REQUEST :: 0x40000000;
-    CONTEXT_EXCEPTION_REPORTING :: cast(u32) (0x80000000);
-}
-
 ARM64_MAX_BREAKPOINTS :: 8;
 ARM64_MAX_WATCHPOINTS :: 2;
-
-#if !(CPU == .X64) {
-    UNW_FLAG_NHANDLER :: 0x0;
-    UNW_FLAG_EHANDLER :: 0x1;
-    UNW_FLAG_UHANDLER :: 0x2;
-}
-
 NONVOL_INT_NUMREG_ARM64 :: 11;
 NONVOL_FP_NUMREG_ARM64 :: 8;
 NONVOL_INT_SIZE_ARM64 :: 88;
 NONVOL_FP_SIZE_ARM64 :: 64;
-
-#if !(CPU == .X64) {
-    OUT_OF_PROCESS_FUNCTION_TABLE_CALLBACK_EXPORT_NAME :: "OutOfProcessFunctionTableCallback";
-}
-
 // http://www.nynaeve.net/?p=99
 EXCEPTION_NONCONTINUABLE :: 0x1;
 EXCEPTION_UNWINDING :: 0x2;
@@ -1240,13 +1599,6 @@ EXCEPTION_TARGET_UNWIND :: 0x20;
 EXCEPTION_COLLIDED_UNWIND :: 0x40;
 EXCEPTION_UNWIND :: 0x66;
 EXCEPTION_MAXIMUM_PARAMETERS :: 15;
-
-#if CPU == .X64 {
-    UNWIND_HISTORY_TABLE_NONE :: 0x0;
-    UNWIND_HISTORY_TABLE_GLOBAL :: 1;
-    UNWIND_HISTORY_TABLE_LOCAL :: 2;
-}
-
 DELETE :: 65536;
 READ_CONTROL :: 131072;
 WRITE_DAC :: 262144;
@@ -1976,11 +2328,6 @@ XSTATE_MASK_CET_S :: 4096;
 XSTATE_MASK_AMX_TILE_CONFIG :: 131072;
 XSTATE_MASK_AMX_TILE_DATA :: 262144;
 XSTATE_MASK_LWP :: 4611686018427387904;
-
-#if CPU == .X64 {
-    XSTATE_MASK_ALLOWED :: XSTATE_MASK_LEGACY | XSTATE_MASK_AVX | XSTATE_MASK_MPX | XSTATE_MASK_AVX512 | XSTATE_MASK_IPT | XSTATE_MASK_PASID | XSTATE_MASK_CET_U | XSTATE_MASK_AMX_TILE_CONFIG | XSTATE_MASK_AMX_TILE_DATA | XSTATE_MASK_LWP;
-}
-
 XSTATE_MASK_PERSISTENT :: 4611686018427387920;
 XSTATE_MASK_USER_VISIBLE_SUPERVISOR :: XSTATE_MASK_CET_U;
 XSTATE_MASK_LARGE_FEATURES :: XSTATE_MASK_AMX_TILE_DATA;
@@ -17957,144 +18304,6 @@ _EXCEPTION_RECORD :: struct {
     ExceptionInformation: [15] u64;
 }
 
-#if CPU == .X64 {
-    _CONTEXT :: struct {
-        P1Home: DWORD64 #align 16;
-        P2Home: DWORD64;
-        P3Home: DWORD64;
-        P4Home: DWORD64;
-        P5Home: DWORD64;
-        P6Home: DWORD64;
-        ContextFlags: u32;
-        MxCsr: u32;
-        SegCs: u16;
-        SegDs: u16;
-        SegEs: u16;
-        SegFs: u16;
-        SegGs: u16;
-        SegSs: u16;
-        EFlags: u32;
-        Dr0: DWORD64;
-        Dr1: DWORD64;
-        Dr2: DWORD64;
-        Dr3: DWORD64;
-        Dr6: DWORD64;
-        Dr7: DWORD64;
-        Rax: DWORD64;
-        Rcx: DWORD64;
-        Rdx: DWORD64;
-        Rbx: DWORD64;
-        Rsp: DWORD64;
-        Rbp: DWORD64;
-        Rsi: DWORD64;
-        Rdi: DWORD64;
-        R8: DWORD64;
-        R9: DWORD64;
-        R10: DWORD64;
-        R11: DWORD64;
-        R12: DWORD64;
-        R13: DWORD64;
-        R14: DWORD64;
-        R15: DWORD64;
-        Rip: DWORD64;
-        using anonymous_0: union {
-            FltSave: XMM_SAVE_AREA32 #align 16;
-            FloatSave: XMM_SAVE_AREA32;
-            using anonymous_0_0: struct {
-                Header: [2] M128A #align 16;
-                Legacy: [8] M128A;
-                Xmm0: M128A;
-                Xmm1: M128A;
-                Xmm2: M128A;
-                Xmm3: M128A;
-                Xmm4: M128A;
-                Xmm5: M128A;
-                Xmm6: M128A;
-                Xmm7: M128A;
-                Xmm8: M128A;
-                Xmm9: M128A;
-                Xmm10: M128A;
-                Xmm11: M128A;
-                Xmm12: M128A;
-                Xmm13: M128A;
-                Xmm14: M128A;
-                Xmm15: M128A;
-            };
-        };
-        VectorRegister: [26] M128A;
-        VectorControl: DWORD64;
-        DebugControl: DWORD64;
-        LastBranchToRip: DWORD64;
-        LastBranchFromRip: DWORD64;
-        LastExceptionToRip: DWORD64;
-        LastExceptionFromRip: DWORD64;
-    }
-
-    _DISPATCHER_CONTEXT :: struct {
-        ControlPc: u64 #align 8;
-        ImageBase: u64;
-        FunctionEntry: PRUNTIME_FUNCTION;
-        EstablisherFrame: u64;
-        TargetIp: u64;
-        ContextRecord: PCONTEXT;
-        LanguageHandler: PEXCEPTION_ROUTINE;
-        HandlerData: PVOID;
-        HistoryTable: *_UNWIND_HISTORY_TABLE;
-        ScopeIndex: u32;
-        Fill0: u32;
-    }
-} else {
-    _CONTEXT :: struct {
-        ContextFlags: u32 #align 16;
-        Cpsr: u32;
-        using anonymous_0: union {
-            using anonymous_0_0: struct {
-                X0: DWORD64 #align 8;
-                X1: DWORD64;
-                X2: DWORD64;
-                X3: DWORD64;
-                X4: DWORD64;
-                X5: DWORD64;
-                X6: DWORD64;
-                X7: DWORD64;
-                X8: DWORD64;
-                X9: DWORD64;
-                X10: DWORD64;
-                X11: DWORD64;
-                X12: DWORD64;
-                X13: DWORD64;
-                X14: DWORD64;
-                X15: DWORD64;
-                X16: DWORD64;
-                X17: DWORD64;
-                X18: DWORD64;
-                X19: DWORD64;
-                X20: DWORD64;
-                X21: DWORD64;
-                X22: DWORD64;
-                X23: DWORD64;
-                X24: DWORD64;
-                X25: DWORD64;
-                X26: DWORD64;
-                X27: DWORD64;
-                X28: DWORD64;
-                Fp: DWORD64;
-                Lr: DWORD64;
-            };
-            X: [31] DWORD64;
-        };
-        Sp: DWORD64;
-        Pc: DWORD64;
-        V: [32] ARM64_NT_NEON128;
-        Fpcr: u32;
-        Fpsr: u32;
-        Bcr: [8] u32;
-        Bvr: [8] DWORD64;
-        Wcr: [2] u32;
-        Wvr: [2] DWORD64;
-    }
-}
-
 PULONG :: *u32;
 PUSHORT :: *u16;
 PUCHAR :: *u8;
@@ -18115,13 +18324,6 @@ LPDWORD :: *u32;
 LPVOID :: *void;
 LPCVOID :: *void;
 PUINT :: *u32;
-
-#if CPU == .X64 {
-    POINTER_64_INT :: u64;
-} else {
-    POINTER_64_INT :: u32;
-}
-
 PINT8 :: *s8;
 PINT16 :: *s16;
 PINT32 :: *s32;
@@ -18341,14 +18543,6 @@ LUID :: _LUID;
 PLUID :: *_LUID;
 DWORDLONG :: u64;
 PDWORDLONG :: *DWORDLONG;
-
-#if CPU == .X64 {
-    _rotl8 :: (Value: u8, Shift: u8) -> u8 #c_call #foreign kernel32;
-    _rotl16 :: (Value: u16, Shift: u8) -> u16 #c_call #foreign kernel32;
-    _rotr8 :: (Value: u8, Shift: u8) -> u8 #c_call #foreign kernel32;
-    _rotr16 :: (Value: u16, Shift: u8) -> u16 #c_call #foreign kernel32;
-}
-
 _rotl :: (Value: u32, Shift: s32) -> u32 #c_call #foreign kernel32;
 _rotr :: (Value: u32, Shift: s32) -> u32 #c_call #foreign kernel32;
 _rotl64 :: (Value: u64, Shift: s32) -> u64 #c_call #foreign kernel32;
@@ -18407,13 +18601,6 @@ _OBJECTID :: struct {
 
 OBJECTID :: _OBJECTID;
 EXCEPTION_ROUTINE :: #type (ExceptionRecord: *_EXCEPTION_RECORD, EstablisherFrame: PVOID, ContextRecord: *_CONTEXT, DispatcherContext: PVOID) -> s32 #c_call;
-
-#if CPU == .X64 {
-    PEXCEPTION_ROUTINE :: #type (unknown0: *_EXCEPTION_RECORD, unknown1: PVOID, unknown2: *_CONTEXT, unknown3: PVOID) -> s32 #c_call;
-} else {
-    PEXCEPTION_ROUTINE :: #type EXCEPTION_ROUTINE;
-}
-
 KSPIN_LOCK :: u64;
 PKSPIN_LOCK :: *KSPIN_LOCK;
 
@@ -18526,57 +18713,6 @@ _SCOPE_TABLE_AMD64 :: struct {
 
 SCOPE_TABLE_AMD64 :: _SCOPE_TABLE_AMD64;
 
-#if CPU == .X64 {
-    PSCOPE_TABLE_AMD64 :: *_SCOPE_TABLE_AMD64;
-    __getcallerseflags :: () -> u32 #c_call #foreign kernel32;
-    __segmentlimit :: (Selector: u32) -> u32 #c_call #foreign kernel32;
-    __mulh :: (Multiplier: s64, Multiplicand: s64) -> s64 #c_call #foreign kernel32;
-    __umulh :: (Multiplier: u64, Multiplicand: u64) -> u64 #c_call #foreign kernel32;
-    __shiftleft128 :: (LowPart: DWORD64, HighPart: DWORD64, Shift: u8) -> DWORD64 #c_call #foreign kernel32;
-    __shiftright128 :: (LowPart: DWORD64, HighPart: DWORD64, Shift: u8) -> DWORD64 #c_call #foreign kernel32;
-    _mul128 :: (Multiplier: LONG64, Multiplicand: LONG64, HighProduct: *LONG64) -> LONG64 #c_call #foreign kernel32;
-    _umul128 :: (Multiplier: DWORD64, Multiplicand: DWORD64, HighProduct: *DWORD64) -> DWORD64 #c_call #foreign kernel32;
-    MultiplyExtract128 :: (Multiplier: LONG64, Multiplicand: LONG64, Shift: u8) -> LONG64 #c_call #foreign kernel32;
-    UnsignedMultiplyExtract128 :: (Multiplier: DWORD64, Multiplicand: DWORD64, Shift: u8) -> DWORD64 #c_call #foreign kernel32;
-
-    _XMM_SAVE_AREA32 :: struct {
-        ControlWord: u16 #align 16;
-        StatusWord: u16;
-        TagWord: u8;
-        Reserved1: u8;
-        ErrorOpcode: u16;
-        ErrorOffset: u32;
-        ErrorSelector: u16;
-        Reserved2: u16;
-        DataOffset: u32;
-        DataSelector: u16;
-        Reserved3: u16;
-        MxCsr: u32;
-        MxCsr_Mask: u32;
-        FloatRegisters: [8] M128A;
-        XmmRegisters: [16] M128A;
-        Reserved4: [96] u8;
-    }
-
-    XMM_SAVE_AREA32 :: _XMM_SAVE_AREA32;
-    PXMM_SAVE_AREA32 :: *_XMM_SAVE_AREA32;
-    CONTEXT :: _CONTEXT;
-    PCONTEXT :: *_CONTEXT;
-
-    _RUNTIME_FUNCTION :: struct {
-        BeginAddress: u32 #align 4;
-        EndAddress: u32;
-        UnwindData: u32;
-    }
-
-    RUNTIME_FUNCTION :: _RUNTIME_FUNCTION;
-    PRUNTIME_FUNCTION :: *_RUNTIME_FUNCTION;
-    PGET_RUNTIME_FUNCTION_CALLBACK :: #type (ControlPc: DWORD64, Context: PVOID) -> PRUNTIME_FUNCTION #c_call;
-    POUT_OF_PROCESS_FUNCTION_TABLE_CALLBACK :: #type (Process: HANDLE, TableAddress: PVOID, Entries: PDWORD, Functions: *PRUNTIME_FUNCTION) -> u32 #c_call;
-} else {
-    PSCOPE_TABLE_AMD64 :: *_SCOPE_TABLE_AMD64;
-}
-
 _ARM64_NT_NEON128 :: union {
     using anonymous_0: struct {
         Low: u64 #align 8;
@@ -18589,71 +18725,6 @@ _ARM64_NT_NEON128 :: union {
 }
 
 ARM64_NT_NEON128 :: _ARM64_NT_NEON128;
-
-#if CPU == .X64 {
-    PARM64_NT_NEON128 :: *_ARM64_NT_NEON128;
-
-    _ARM64_NT_CONTEXT :: struct {
-        ContextFlags: u32 #align 16;
-        Cpsr: u32;
-        using anonymous_0: union {
-            using anonymous_0_0: struct {
-                X0: DWORD64 #align 8;
-                X1: DWORD64;
-                X2: DWORD64;
-                X3: DWORD64;
-                X4: DWORD64;
-                X5: DWORD64;
-                X6: DWORD64;
-                X7: DWORD64;
-                X8: DWORD64;
-                X9: DWORD64;
-                X10: DWORD64;
-                X11: DWORD64;
-                X12: DWORD64;
-                X13: DWORD64;
-                X14: DWORD64;
-                X15: DWORD64;
-                X16: DWORD64;
-                X17: DWORD64;
-                X18: DWORD64;
-                X19: DWORD64;
-                X20: DWORD64;
-                X21: DWORD64;
-                X22: DWORD64;
-                X23: DWORD64;
-                X24: DWORD64;
-                X25: DWORD64;
-                X26: DWORD64;
-                X27: DWORD64;
-                X28: DWORD64;
-                Fp: DWORD64;
-                Lr: DWORD64;
-            };
-            X: [31] DWORD64;
-        };
-        Sp: DWORD64;
-        Pc: DWORD64;
-        V: [32] ARM64_NT_NEON128;
-        Fpcr: u32;
-        Fpsr: u32;
-        Bcr: [8] u32;
-        Bvr: [8] DWORD64;
-        Wcr: [2] u32;
-        Wvr: [2] DWORD64;
-    }
-
-    ARM64_NT_CONTEXT :: _ARM64_NT_CONTEXT;
-    PARM64_NT_CONTEXT :: *_ARM64_NT_CONTEXT;
-} else {
-    PARM64_NT_NEON128 :: *_ARM64_NT_NEON128;
-    NEON128 :: ARM64_NT_NEON128;
-    PNEON128 :: *ARM64_NT_NEON128;
-    ARM64_NT_CONTEXT :: _CONTEXT;
-    PARM64_NT_CONTEXT :: *_CONTEXT;
-    CONTEXT :: ARM64_NT_CONTEXT;
-    PCONTEXT :: *ARM64_NT_CONTEXT;
-}
 
 _ARM64EC_NT_CONTEXT :: struct {
     using anonymous_0: union {
@@ -18780,15 +18851,6 @@ _IMAGE_ARM64_RUNTIME_FUNCTION_ENTRY :: struct {
 
 ARM64_RUNTIME_FUNCTION :: _IMAGE_ARM64_RUNTIME_FUNCTION_ENTRY;
 
-#if CPU == .X64 {
-    PARM64_RUNTIME_FUNCTION :: *_IMAGE_ARM64_RUNTIME_FUNCTION_ENTRY;
-} else {
-    PARM64_RUNTIME_FUNCTION :: *_IMAGE_ARM64_RUNTIME_FUNCTION_ENTRY;
-    RUNTIME_FUNCTION :: _IMAGE_ARM64_RUNTIME_FUNCTION_ENTRY;
-    PRUNTIME_FUNCTION :: *_IMAGE_ARM64_RUNTIME_FUNCTION_ENTRY;
-    PGET_RUNTIME_FUNCTION_CALLBACK :: #type (ControlPc: DWORD64, Context: PVOID) -> PRUNTIME_FUNCTION #c_call;
-}
-
 _DISPATCHER_CONTEXT_NONVOLREG_ARM64 :: union {
     Buffer: [152] u8 #align 8;
     using anonymous_0: struct {
@@ -18816,14 +18878,6 @@ _DISPATCHER_CONTEXT_ARM64 :: struct {
 
 DISPATCHER_CONTEXT_ARM64 :: _DISPATCHER_CONTEXT_ARM64;
 
-#if CPU == .X64 {
-    PDISPATCHER_CONTEXT_ARM64 :: *_DISPATCHER_CONTEXT_ARM64;
-} else {
-    PDISPATCHER_CONTEXT_ARM64 :: *_DISPATCHER_CONTEXT_ARM64;
-    DISPATCHER_CONTEXT :: DISPATCHER_CONTEXT_ARM64;
-    PDISPATCHER_CONTEXT :: *DISPATCHER_CONTEXT_ARM64;
-}
-
 _KNONVOLATILE_CONTEXT_POINTERS_ARM64 :: struct {
     X19: PDWORD64 #align 8;
     X20: PDWORD64;
@@ -18848,14 +18902,6 @@ _KNONVOLATILE_CONTEXT_POINTERS_ARM64 :: struct {
 }
 
 KNONVOLATILE_CONTEXT_POINTERS_ARM64 :: _KNONVOLATILE_CONTEXT_POINTERS_ARM64;
-
-#if CPU == .X64 {
-    PKNONVOLATILE_CONTEXT_POINTERS_ARM64 :: *_KNONVOLATILE_CONTEXT_POINTERS_ARM64;
-} else {
-    PKNONVOLATILE_CONTEXT_POINTERS_ARM64 :: *_KNONVOLATILE_CONTEXT_POINTERS_ARM64;
-    KNONVOLATILE_CONTEXT_POINTERS :: KNONVOLATILE_CONTEXT_POINTERS_ARM64;
-    PKNONVOLATILE_CONTEXT_POINTERS :: *KNONVOLATILE_CONTEXT_POINTERS_ARM64;
-}
 
 _LDT_ENTRY :: struct {
     LimitLow: u16 #align 4;
@@ -18916,20 +18962,6 @@ EXCEPTION_RECORD64 :: _EXCEPTION_RECORD64;
 PEXCEPTION_RECORD64 :: *_EXCEPTION_RECORD64;
 EXCEPTION_POINTERS :: _EXCEPTION_POINTERS;
 PEXCEPTION_POINTERS :: *_EXCEPTION_POINTERS;
-
-#if CPU == .X64 {
-    DISPATCHER_CONTEXT :: _DISPATCHER_CONTEXT;
-    PDISPATCHER_CONTEXT :: *_DISPATCHER_CONTEXT;
-
-    _KNONVOLATILE_CONTEXT_POINTERS :: struct {
-        FloatingContext: [16] PM128A #align 8;
-        IntegerContext: [16] PULONG64;
-    }
-
-    KNONVOLATILE_CONTEXT_POINTERS :: _KNONVOLATILE_CONTEXT_POINTERS;
-    PKNONVOLATILE_CONTEXT_POINTERS :: *_KNONVOLATILE_CONTEXT_POINTERS;
-}
-
 PACCESS_TOKEN :: PVOID;
 PSECURITY_DESCRIPTOR :: PVOID;
 PSID :: PVOID;
@@ -23391,14 +23423,6 @@ _PIMAGE_RUNTIME_FUNCTION_ENTRY :: *_IMAGE_RUNTIME_FUNCTION_ENTRY;
 IMAGE_IA64_RUNTIME_FUNCTION_ENTRY :: _IMAGE_RUNTIME_FUNCTION_ENTRY;
 PIMAGE_IA64_RUNTIME_FUNCTION_ENTRY :: _PIMAGE_RUNTIME_FUNCTION_ENTRY;
 
-#if CPU == .X64 {
-    IMAGE_RUNTIME_FUNCTION_ENTRY :: _IMAGE_RUNTIME_FUNCTION_ENTRY;
-    PIMAGE_RUNTIME_FUNCTION_ENTRY :: _PIMAGE_RUNTIME_FUNCTION_ENTRY;
-} else {
-    IMAGE_RUNTIME_FUNCTION_ENTRY :: IMAGE_ARM64_RUNTIME_FUNCTION_ENTRY;
-    PIMAGE_RUNTIME_FUNCTION_ENTRY :: PIMAGE_ARM64_RUNTIME_FUNCTION_ENTRY;
-}
-
 _IMAGE_DEBUG_DIRECTORY :: struct {
     Characteristics: u32 #align 4;
     TimeDateStamp: u32;
@@ -23638,39 +23662,11 @@ RtlCompareMemory :: (Source1: *void, Source2: *void, Length: SIZE_T) -> SIZE_T #
 RtlAddGrowableFunctionTable :: (DynamicTable: *PVOID, FunctionTable: PRUNTIME_FUNCTION, EntryCount: u32, MaximumEntryCount: u32, RangeBase: u64, RangeEnd: u64) -> u32 #c_call #foreign ntdll;
 RtlGrowFunctionTable :: (DynamicTable: PVOID, NewEntryCount: u32) -> void #c_call #foreign ntdll;
 RtlDeleteGrowableFunctionTable :: (DynamicTable: PVOID) -> void #c_call #foreign ntdll;
-
-#if CPU == .X64 {
-    RtlAddFunctionTable :: (FunctionTable: PRUNTIME_FUNCTION, EntryCount: u32, BaseAddress: DWORD64) -> BOOLEAN #c_call #foreign kernel32;
-} else {
-    RtlAddFunctionTable :: (FunctionTable: PRUNTIME_FUNCTION, EntryCount: u32, BaseAddress: u64) -> BOOLEAN #c_call #foreign kernel32;
-}
-
 RtlDeleteFunctionTable :: (FunctionTable: PRUNTIME_FUNCTION) -> BOOLEAN #c_call #foreign kernel32;
-
-#if CPU == .X64 {
-    RtlInstallFunctionTableCallback :: (TableIdentifier: DWORD64, BaseAddress: DWORD64, Length: u32, Callback: PGET_RUNTIME_FUNCTION_CALLBACK, Context: PVOID = null, OutOfProcessCallbackDll: PCWSTR = null) -> BOOLEAN #c_call #foreign kernel32;
-} else {
-    RtlInstallFunctionTableCallback :: (TableIdentifier: u64, BaseAddress: u64, Length: u32, Callback: PGET_RUNTIME_FUNCTION_CALLBACK, Context: PVOID = null, OutOfProcessCallbackDll: PCWSTR = null) -> BOOLEAN #c_call #foreign kernel32;
-}
-
 RtlRestoreContext :: (ContextRecord: PCONTEXT, ExceptionRecord: *_EXCEPTION_RECORD = null) -> void #c_call #foreign kernel32;
 RtlUnwind :: (TargetFrame: PVOID = null, TargetIp: PVOID = null, ExceptionRecord: PEXCEPTION_RECORD = null, ReturnValue: PVOID) -> void #c_call #foreign kernel32;
 RtlPcToFileHeader :: (PcValue: PVOID, BaseOfImage: *PVOID) -> PVOID #c_call #foreign kernel32;
-
-#if CPU == .X64 {
-    RtlLookupFunctionEntry :: (ControlPc: DWORD64, ImageBase: PDWORD64, HistoryTable: PUNWIND_HISTORY_TABLE = null) -> PRUNTIME_FUNCTION #c_call #foreign kernel32;
-} else {
-    RtlLookupFunctionEntry :: (ControlPc: u64, ImageBase: PULONG_PTR, HistoryTable: PUNWIND_HISTORY_TABLE = null) -> PRUNTIME_FUNCTION #c_call #foreign kernel32;
-}
-
 RtlUnwindEx :: (TargetFrame: PVOID = null, TargetIp: PVOID = null, ExceptionRecord: PEXCEPTION_RECORD = null, ReturnValue: PVOID, ContextRecord: PCONTEXT, HistoryTable: PUNWIND_HISTORY_TABLE = null) -> void #c_call #foreign kernel32;
-
-#if CPU == .X64 {
-    RtlVirtualUnwind :: (HandlerType: RTL_VIRTUAL_UNWIND_HANDLER_TYPE, ImageBase: DWORD64, ControlPc: DWORD64, FunctionEntry: PRUNTIME_FUNCTION, ContextRecord: PCONTEXT, HandlerData: *PVOID, EstablisherFrame: PDWORD64, ContextPointers: PKNONVOLATILE_CONTEXT_POINTERS = null) -> PEXCEPTION_ROUTINE #c_call #foreign kernel32;
-    RtlIsEcCode :: (CodePointer: DWORD64) -> BOOLEAN #c_call #foreign kernel32;
-} else {
-    RtlVirtualUnwind :: (HandlerType: RTL_VIRTUAL_UNWIND_HANDLER_TYPE, ImageBase: u64, ControlPc: u64, FunctionEntry: PRUNTIME_FUNCTION, ContextRecord: PCONTEXT, HandlerData: *PVOID, EstablisherFrame: PULONG_PTR, ContextPointers: PKNONVOLATILE_CONTEXT_POINTERS = null) -> PEXCEPTION_ROUTINE #c_call #foreign kernel32;
-}
 
 _SLIST_ENTRY :: struct {
     Next: *_SLIST_ENTRY #align 16;
@@ -23867,13 +23863,6 @@ using _RTL_UMS_SCHEDULER_REASON :: enum u32 {
 RTL_UMS_SCHEDULER_REASON :: _RTL_UMS_SCHEDULER_REASON;
 PRTL_UMS_SCHEDULER_REASON :: *_RTL_UMS_SCHEDULER_REASON;
 RTL_UMS_SCHEDULER_ENTRY_POINT :: #type (Reason: RTL_UMS_SCHEDULER_REASON, ActivationPayload: u64, SchedulerParam: PVOID) -> void #c_call;
-
-#if CPU == .X64 {
-    PRTL_UMS_SCHEDULER_ENTRY_POINT :: #type (unknown0: RTL_UMS_SCHEDULER_REASON, unknown1: u64, unknown2: PVOID) -> void #c_call;
-} else {
-    PRTL_UMS_SCHEDULER_ENTRY_POINT :: #type RTL_UMS_SCHEDULER_ENTRY_POINT;
-}
-
 RtlCrc32 :: (Buffer: *void, Size: u64, InitialCrc: u32) -> u32 #c_call #foreign ntdll;
 RtlCrc64 :: (Buffer: *void, Size: u64, InitialCrc: u64) -> u64 #c_call #foreign ntdll;
 
@@ -24430,13 +24419,6 @@ TpDestroyCallbackEnviron :: (cbe: PTP_CALLBACK_ENVIRON) -> void #c_call #foreign
 _TEB :: struct {} // Native incomplete type; pointers only.
 NtCurrentTeb :: () -> *_TEB #c_call #foreign kernel32;
 GetCurrentFiber :: () -> PVOID #c_call #foreign kernel32;
-
-#if CPU == .X64 {
-    GetFiberData :: () -> PVOID #c_call #foreign kernel32;
-} else {
-    GetFiberData :: () -> PVOID #c_call #foreign kernel32;
-    __mingw_current_teb: *_TEB #elsewhere kernel32;
-}
 
 using _TRANSACTION_OUTCOME :: enum u32 {
     TransactionOutcomeUndetermined :: cast(u32) (1);
@@ -26545,35 +26527,6 @@ _OFSTRUCT :: struct {
 OFSTRUCT :: _OFSTRUCT;
 LPOFSTRUCT :: *_OFSTRUCT;
 POFSTRUCT :: *_OFSTRUCT;
-
-#if CPU == .X64 {
-    _InterlockedAnd :: (Destination: *s32, Value: s32) -> s32 #c_call #foreign kernel32;
-    _InterlockedOr :: (Destination: *s32, Value: s32) -> s32 #c_call #foreign kernel32;
-    _InterlockedXor :: (Destination: *s32, Value: s32) -> s32 #c_call #foreign kernel32;
-    _InterlockedAnd8 :: (Destination: *u8, Value: u8) -> u8 #c_call #foreign kernel32;
-    _InterlockedOr8 :: (Destination: *u8, Value: u8) -> u8 #c_call #foreign kernel32;
-    _InterlockedXor8 :: (Destination: *u8, Value: u8) -> u8 #c_call #foreign kernel32;
-    _InterlockedAnd16 :: (Destination: *s16, Value: s16) -> s16 #c_call #foreign kernel32;
-    _InterlockedOr16 :: (Destination: *s16, Value: s16) -> s16 #c_call #foreign kernel32;
-    _InterlockedXor16 :: (Destination: *s16, Value: s16) -> s16 #c_call #foreign kernel32;
-} else {
-    _InterlockedIncrement :: (Addend: *s32) -> s32 #c_call #foreign kernel32;
-    _InterlockedDecrement :: (Addend: *s32) -> s32 #c_call #foreign kernel32;
-    _InterlockedExchange :: (Target: *s32, Value: s32) -> s32 #c_call #foreign kernel32;
-    _InterlockedExchangeAdd :: (Addend: *s32, Value: s32) -> s32 #c_call #foreign kernel32;
-    _InterlockedCompareExchange :: (Destination: *s32, ExChange: s32, Comperand: s32) -> s32 #c_call #foreign kernel32;
-    _InterlockedCompareExchangePointer :: (Destination: *PVOID, Exchange: PVOID, Comperand: PVOID) -> *void #c_call #foreign kernel32;
-    _InterlockedExchangePointer :: (Target: *PVOID, Value: PVOID) -> *void #c_call #foreign kernel32;
-    _InterlockedAnd64 :: (Destination: *LONG64, Value: LONG64) -> s64 #c_call #foreign kernel32;
-    _InterlockedOr64 :: (Destination: *LONG64, Value: LONG64) -> s64 #c_call #foreign kernel32;
-    _InterlockedXor64 :: (Destination: *LONG64, Value: LONG64) -> s64 #c_call #foreign kernel32;
-    _InterlockedIncrement64 :: (Addend: *LONG64) -> s64 #c_call #foreign kernel32;
-    _InterlockedDecrement64 :: (Addend: *LONG64) -> s64 #c_call #foreign kernel32;
-    _InterlockedExchange64 :: (Target: *LONG64, Value: LONG64) -> s64 #c_call #foreign kernel32;
-    _InterlockedExchangeAdd64 :: (Addend: *LONG64, Value: LONG64) -> s64 #c_call #foreign kernel32;
-    _InterlockedCompareExchange64 :: (Destination: *LONG64, ExChange: LONG64, Comperand: LONG64) -> s64 #c_call #foreign kernel32;
-}
-
 LocalAlloc :: (uFlags: u32, uBytes: SIZE_T) -> HLOCAL #c_call #foreign kernel32;
 LocalFree :: (hMem: HLOCAL = null) -> HLOCAL #c_call #foreign kernel32; @MaybeFreesArgument
 WinMain :: (hInstance: HINSTANCE, hPrevInstance: HINSTANCE, lpCmdLine: LPSTR, nShowCmd: s32) -> s32 #c_call #foreign kernel32;
@@ -27818,16 +27771,6 @@ RemoveSecureMemoryCacheCallback :: (pfnCallBack: PSECURE_MEMORY_CACHE_CALLBACK) 
 CopyContext :: (Destination: PCONTEXT, ContextFlags: u32, Source: PCONTEXT) -> WINBOOL #c_call #foreign kernel32;
 InitializeContext :: (Buffer: PVOID = null, ContextFlags: u32, Context: *PCONTEXT, ContextLength: PDWORD) -> WINBOOL #c_call #foreign kernel32;
 InitializeContext2 :: (Buffer: PVOID = null, ContextFlags: u32, Context: *PCONTEXT, ContextLength: PDWORD, XStateCompactionMask: u64) -> WINBOOL #c_call #foreign kernel32;
-
-#if CPU == .X64 {
-    GetEnabledXStateFeatures :: () -> DWORD64 #c_call #foreign kernel32;
-    GetXStateFeaturesMask :: (Context: PCONTEXT, FeatureMask: PDWORD64) -> WINBOOL #c_call #foreign kernel32;
-    LocateXStateFeature :: (Context: PCONTEXT, FeatureId: u32, Length: PDWORD = null) -> PVOID #c_call #foreign kernel32;
-    SetXStateFeaturesMask :: (Context: PCONTEXT, FeatureMask: DWORD64) -> WINBOOL #c_call #foreign kernel32;
-    GetThreadEnabledXStateFeatures :: () -> DWORD64 #c_call #foreign kernel32;
-    EnableProcessOptionalXStateFeatures :: (Features: DWORD64) -> WINBOOL #c_call #foreign kernel32;
-}
-
 EnableThreadProfiling :: (ThreadHandle: HANDLE, Flags: u32, HardwareCounters: DWORD64, PerformanceDataHandle: *HANDLE) -> u32 #c_call #foreign kernel32;
 DisableThreadProfiling :: (PerformanceDataHandle: HANDLE) -> u32 #c_call #foreign kernel32;
 QueryThreadProfiling :: (ThreadHandle: HANDLE, Enabled: PBOOLEAN) -> u32 #c_call #foreign kernel32;
@@ -42274,54 +42217,8 @@ using _MINIDUMP_CALLBACK_TYPE :: enum u32 {
 
 MINIDUMP_CALLBACK_TYPE :: _MINIDUMP_CALLBACK_TYPE;
 
-#if CPU == .X64 {
-    _MINIDUMP_THREAD_CALLBACK :: struct #no_padding {
-        ThreadId: u32 #align 4;
-        ThreadHandle: HANDLE #align 4;
-        Context: CONTEXT #align 4;
-        SizeOfContext: u32;
-        StackBase: u64 #align 4;
-        StackEnd: u64 #align 4;
-    }
-} else {
-    _MINIDUMP_THREAD_CALLBACK :: struct #no_padding {
-        ThreadId: u32 #align 4;
-        ThreadHandle: HANDLE #align 4;
-        Pad: u32;
-        Context: CONTEXT #align 4;
-        SizeOfContext: u32;
-        StackBase: u64 #align 4;
-        StackEnd: u64 #align 4;
-    }
-}
-
 MINIDUMP_THREAD_CALLBACK :: _MINIDUMP_THREAD_CALLBACK;
 PMINIDUMP_THREAD_CALLBACK :: *_MINIDUMP_THREAD_CALLBACK;
-
-#if CPU == .X64 {
-    _MINIDUMP_THREAD_EX_CALLBACK :: struct #no_padding {
-        ThreadId: u32 #align 4;
-        ThreadHandle: HANDLE #align 4;
-        Context: CONTEXT #align 4;
-        SizeOfContext: u32;
-        StackBase: u64 #align 4;
-        StackEnd: u64 #align 4;
-        BackingStoreBase: u64 #align 4;
-        BackingStoreEnd: u64 #align 4;
-    }
-} else {
-    _MINIDUMP_THREAD_EX_CALLBACK :: struct #no_padding {
-        ThreadId: u32 #align 4;
-        ThreadHandle: HANDLE #align 4;
-        Pad: u32;
-        Context: CONTEXT #align 4;
-        SizeOfContext: u32;
-        StackBase: u64 #align 4;
-        StackEnd: u64 #align 4;
-        BackingStoreBase: u64 #align 4;
-        BackingStoreEnd: u64 #align 4;
-    }
-}
 
 MINIDUMP_THREAD_EX_CALLBACK :: _MINIDUMP_THREAD_EX_CALLBACK;
 PMINIDUMP_THREAD_EX_CALLBACK :: *_MINIDUMP_THREAD_EX_CALLBACK;
@@ -47442,13 +47339,6 @@ NET_ADDRESS_INFO_ :: struct {} // Native incomplete type; pointers only.
 
 #if CPU == .X64 {
     #assert(size_of(_CONTEXT) == 1232);
-} else {
-    #assert(size_of(_CONTEXT) == 912);
-}
-
-#assert(align_of(_CONTEXT) == 16);
-
-#if CPU == .X64 {
     #assert(offset_of(_CONTEXT, "P1Home") == 0);
     #assert(offset_of(_CONTEXT, "P2Home") == 8);
     #assert(offset_of(_CONTEXT, "P3Home") == 16);
@@ -47507,7 +47397,61 @@ NET_ADDRESS_INFO_ :: struct {} // Native incomplete type; pointers only.
     #assert(offset_of(_DISPATCHER_CONTEXT, "HistoryTable") == 64);
     #assert(offset_of(_DISPATCHER_CONTEXT, "ScopeIndex") == 72);
     #assert(offset_of(_DISPATCHER_CONTEXT, "Fill0") == 76);
+    #assert(size_of(_XMM_SAVE_AREA32) == 512);
+    #assert(align_of(_XMM_SAVE_AREA32) == 16);
+    #assert(offset_of(_XMM_SAVE_AREA32, "ControlWord") == 0);
+    #assert(offset_of(_XMM_SAVE_AREA32, "StatusWord") == 2);
+    #assert(offset_of(_XMM_SAVE_AREA32, "TagWord") == 4);
+    #assert(offset_of(_XMM_SAVE_AREA32, "Reserved1") == 5);
+    #assert(offset_of(_XMM_SAVE_AREA32, "ErrorOpcode") == 6);
+    #assert(offset_of(_XMM_SAVE_AREA32, "ErrorOffset") == 8);
+    #assert(offset_of(_XMM_SAVE_AREA32, "ErrorSelector") == 12);
+    #assert(offset_of(_XMM_SAVE_AREA32, "Reserved2") == 14);
+    #assert(offset_of(_XMM_SAVE_AREA32, "DataOffset") == 16);
+    #assert(offset_of(_XMM_SAVE_AREA32, "DataSelector") == 20);
+    #assert(offset_of(_XMM_SAVE_AREA32, "Reserved3") == 22);
+    #assert(offset_of(_XMM_SAVE_AREA32, "MxCsr") == 24);
+    #assert(offset_of(_XMM_SAVE_AREA32, "MxCsr_Mask") == 28);
+    #assert(offset_of(_XMM_SAVE_AREA32, "FloatRegisters") == 32);
+    #assert(offset_of(_XMM_SAVE_AREA32, "XmmRegisters") == 160);
+    #assert(offset_of(_XMM_SAVE_AREA32, "Reserved4") == 416);
+    #assert(size_of(_RUNTIME_FUNCTION) == 12);
+    #assert(align_of(_RUNTIME_FUNCTION) == 4);
+    #assert(offset_of(_RUNTIME_FUNCTION, "BeginAddress") == 0);
+    #assert(offset_of(_RUNTIME_FUNCTION, "EndAddress") == 4);
+    #assert(offset_of(_RUNTIME_FUNCTION, "UnwindData") == 8);
+    #assert(size_of(_ARM64_NT_CONTEXT) == 912);
+    #assert(align_of(_ARM64_NT_CONTEXT) == 16);
+    #assert(offset_of(_ARM64_NT_CONTEXT, "ContextFlags") == 0);
+    #assert(offset_of(_ARM64_NT_CONTEXT, "Cpsr") == 4);
+    #assert(offset_of(_ARM64_NT_CONTEXT, "Sp") == 256);
+    #assert(offset_of(_ARM64_NT_CONTEXT, "Pc") == 264);
+    #assert(offset_of(_ARM64_NT_CONTEXT, "V") == 272);
+    #assert(offset_of(_ARM64_NT_CONTEXT, "Fpcr") == 784);
+    #assert(offset_of(_ARM64_NT_CONTEXT, "Fpsr") == 788);
+    #assert(offset_of(_ARM64_NT_CONTEXT, "Bcr") == 792);
+    #assert(offset_of(_ARM64_NT_CONTEXT, "Bvr") == 824);
+    #assert(offset_of(_ARM64_NT_CONTEXT, "Wcr") == 888);
+    #assert(offset_of(_ARM64_NT_CONTEXT, "Wvr") == 896);
+    #assert(size_of(_KNONVOLATILE_CONTEXT_POINTERS) == 256);
+    #assert(align_of(_KNONVOLATILE_CONTEXT_POINTERS) == 8);
+    #assert(offset_of(_KNONVOLATILE_CONTEXT_POINTERS, "FloatingContext") == 0);
+    #assert(offset_of(_KNONVOLATILE_CONTEXT_POINTERS, "IntegerContext") == 128);
+    #assert(size_of(_MINIDUMP_THREAD_CALLBACK) == 1264);
+    #assert(offset_of(_MINIDUMP_THREAD_CALLBACK, "Context") == 12);
+    #assert(offset_of(_MINIDUMP_THREAD_CALLBACK, "SizeOfContext") == 1244);
+    #assert(offset_of(_MINIDUMP_THREAD_CALLBACK, "StackBase") == 1248);
+    #assert(offset_of(_MINIDUMP_THREAD_CALLBACK, "StackEnd") == 1256);
+    #assert(size_of(_MINIDUMP_THREAD_EX_CALLBACK) == 1280);
+    #assert(offset_of(_MINIDUMP_THREAD_EX_CALLBACK, "Context") == 12);
+    #assert(offset_of(_MINIDUMP_THREAD_EX_CALLBACK, "SizeOfContext") == 1244);
+    #assert(offset_of(_MINIDUMP_THREAD_EX_CALLBACK, "StackBase") == 1248);
+    #assert(offset_of(_MINIDUMP_THREAD_EX_CALLBACK, "StackEnd") == 1256);
+    #assert(offset_of(_MINIDUMP_THREAD_EX_CALLBACK, "BackingStoreBase") == 1264);
+    #assert(offset_of(_MINIDUMP_THREAD_EX_CALLBACK, "BackingStoreEnd") == 1272);
+    #assert(size_of(_MINIDUMP_CALLBACK_INPUT) == 1296);
 } else {
+    #assert(size_of(_CONTEXT) == 912);
     #assert(offset_of(_CONTEXT, "ContextFlags") == 0);
     #assert(offset_of(_CONTEXT, "Cpsr") == 4);
     #assert(offset_of(_CONTEXT, "Sp") == 256);
@@ -47519,8 +47463,24 @@ NET_ADDRESS_INFO_ :: struct {} // Native incomplete type; pointers only.
     #assert(offset_of(_CONTEXT, "Bvr") == 824);
     #assert(offset_of(_CONTEXT, "Wcr") == 888);
     #assert(offset_of(_CONTEXT, "Wvr") == 896);
+    #assert(size_of(_MINIDUMP_THREAD_CALLBACK) == 948);
+    #assert(offset_of(_MINIDUMP_THREAD_CALLBACK, "Pad") == 12);
+    #assert(offset_of(_MINIDUMP_THREAD_CALLBACK, "Context") == 16);
+    #assert(offset_of(_MINIDUMP_THREAD_CALLBACK, "SizeOfContext") == 928);
+    #assert(offset_of(_MINIDUMP_THREAD_CALLBACK, "StackBase") == 932);
+    #assert(offset_of(_MINIDUMP_THREAD_CALLBACK, "StackEnd") == 940);
+    #assert(size_of(_MINIDUMP_THREAD_EX_CALLBACK) == 964);
+    #assert(offset_of(_MINIDUMP_THREAD_EX_CALLBACK, "Pad") == 12);
+    #assert(offset_of(_MINIDUMP_THREAD_EX_CALLBACK, "Context") == 16);
+    #assert(offset_of(_MINIDUMP_THREAD_EX_CALLBACK, "SizeOfContext") == 928);
+    #assert(offset_of(_MINIDUMP_THREAD_EX_CALLBACK, "StackBase") == 932);
+    #assert(offset_of(_MINIDUMP_THREAD_EX_CALLBACK, "StackEnd") == 940);
+    #assert(offset_of(_MINIDUMP_THREAD_EX_CALLBACK, "BackingStoreBase") == 948);
+    #assert(offset_of(_MINIDUMP_THREAD_EX_CALLBACK, "BackingStoreEnd") == 956);
+    #assert(size_of(_MINIDUMP_CALLBACK_INPUT) == 980);
 }
 
+#assert(align_of(_CONTEXT) == 16);
 #assert(size_of(_GROUP_AFFINITY) == 16);
 #assert(align_of(_GROUP_AFFINITY) == 8);
 #assert(offset_of(_GROUP_AFFINITY, "Mask") == 0);
@@ -47635,56 +47595,12 @@ NET_ADDRESS_INFO_ :: struct {} // Native incomplete type; pointers only.
 #assert(align_of(_SCOPE_TABLE_AMD64) == 4);
 #assert(offset_of(_SCOPE_TABLE_AMD64, "Count") == 0);
 #assert(offset_of(_SCOPE_TABLE_AMD64, "ScopeRecord") == 4);
-
-#if CPU == .X64 {
-    #assert(size_of(_XMM_SAVE_AREA32) == 512);
-    #assert(align_of(_XMM_SAVE_AREA32) == 16);
-    #assert(offset_of(_XMM_SAVE_AREA32, "ControlWord") == 0);
-    #assert(offset_of(_XMM_SAVE_AREA32, "StatusWord") == 2);
-    #assert(offset_of(_XMM_SAVE_AREA32, "TagWord") == 4);
-    #assert(offset_of(_XMM_SAVE_AREA32, "Reserved1") == 5);
-    #assert(offset_of(_XMM_SAVE_AREA32, "ErrorOpcode") == 6);
-    #assert(offset_of(_XMM_SAVE_AREA32, "ErrorOffset") == 8);
-    #assert(offset_of(_XMM_SAVE_AREA32, "ErrorSelector") == 12);
-    #assert(offset_of(_XMM_SAVE_AREA32, "Reserved2") == 14);
-    #assert(offset_of(_XMM_SAVE_AREA32, "DataOffset") == 16);
-    #assert(offset_of(_XMM_SAVE_AREA32, "DataSelector") == 20);
-    #assert(offset_of(_XMM_SAVE_AREA32, "Reserved3") == 22);
-    #assert(offset_of(_XMM_SAVE_AREA32, "MxCsr") == 24);
-    #assert(offset_of(_XMM_SAVE_AREA32, "MxCsr_Mask") == 28);
-    #assert(offset_of(_XMM_SAVE_AREA32, "FloatRegisters") == 32);
-    #assert(offset_of(_XMM_SAVE_AREA32, "XmmRegisters") == 160);
-    #assert(offset_of(_XMM_SAVE_AREA32, "Reserved4") == 416);
-    #assert(size_of(_RUNTIME_FUNCTION) == 12);
-    #assert(align_of(_RUNTIME_FUNCTION) == 4);
-    #assert(offset_of(_RUNTIME_FUNCTION, "BeginAddress") == 0);
-    #assert(offset_of(_RUNTIME_FUNCTION, "EndAddress") == 4);
-    #assert(offset_of(_RUNTIME_FUNCTION, "UnwindData") == 8);
-}
-
 #assert(size_of(_ARM64_NT_NEON128) == 16);
 #assert(align_of(_ARM64_NT_NEON128) == 8);
 #assert(offset_of(_ARM64_NT_NEON128, "D") == 0);
 #assert(offset_of(_ARM64_NT_NEON128, "S") == 0);
 #assert(offset_of(_ARM64_NT_NEON128, "H") == 0);
 #assert(offset_of(_ARM64_NT_NEON128, "B") == 0);
-
-#if CPU == .X64 {
-    #assert(size_of(_ARM64_NT_CONTEXT) == 912);
-    #assert(align_of(_ARM64_NT_CONTEXT) == 16);
-    #assert(offset_of(_ARM64_NT_CONTEXT, "ContextFlags") == 0);
-    #assert(offset_of(_ARM64_NT_CONTEXT, "Cpsr") == 4);
-    #assert(offset_of(_ARM64_NT_CONTEXT, "Sp") == 256);
-    #assert(offset_of(_ARM64_NT_CONTEXT, "Pc") == 264);
-    #assert(offset_of(_ARM64_NT_CONTEXT, "V") == 272);
-    #assert(offset_of(_ARM64_NT_CONTEXT, "Fpcr") == 784);
-    #assert(offset_of(_ARM64_NT_CONTEXT, "Fpsr") == 788);
-    #assert(offset_of(_ARM64_NT_CONTEXT, "Bcr") == 792);
-    #assert(offset_of(_ARM64_NT_CONTEXT, "Bvr") == 824);
-    #assert(offset_of(_ARM64_NT_CONTEXT, "Wcr") == 888);
-    #assert(offset_of(_ARM64_NT_CONTEXT, "Wvr") == 896);
-}
-
 #assert(size_of(_ARM64EC_NT_CONTEXT) == 1232);
 #assert(align_of(_ARM64EC_NT_CONTEXT) == 16);
 #assert(size_of(_IMAGE_ARM64_RUNTIME_FUNCTION_ENTRY) == 8);
@@ -47751,14 +47667,6 @@ NET_ADDRESS_INFO_ :: struct {} // Native incomplete type; pointers only.
 #assert(offset_of(_EXCEPTION_RECORD64, "NumberParameters") == 24);
 #assert(offset_of(_EXCEPTION_RECORD64, "__unusedAlignment") == 28);
 #assert(offset_of(_EXCEPTION_RECORD64, "ExceptionInformation") == 32);
-
-#if CPU == .X64 {
-    #assert(size_of(_KNONVOLATILE_CONTEXT_POINTERS) == 256);
-    #assert(align_of(_KNONVOLATILE_CONTEXT_POINTERS) == 8);
-    #assert(offset_of(_KNONVOLATILE_CONTEXT_POINTERS, "FloatingContext") == 0);
-    #assert(offset_of(_KNONVOLATILE_CONTEXT_POINTERS, "IntegerContext") == 128);
-}
-
 #assert(size_of(_GENERIC_MAPPING) == 16);
 #assert(align_of(_GENERIC_MAPPING) == 4);
 #assert(offset_of(_GENERIC_MAPPING, "GenericRead") == 0);
@@ -57717,53 +57625,12 @@ NET_ADDRESS_INFO_ :: struct {} // Native incomplete type; pointers only.
 #assert(align_of(_MINIDUMP_USER_STREAM_INFORMATION) == 4);
 #assert(offset_of(_MINIDUMP_USER_STREAM_INFORMATION, "UserStreamCount") == 0);
 #assert(offset_of(_MINIDUMP_USER_STREAM_INFORMATION, "UserStreamArray") == 4);
-
-#if CPU == .X64 {
-    #assert(size_of(_MINIDUMP_THREAD_CALLBACK) == 1264);
-} else {
-    #assert(size_of(_MINIDUMP_THREAD_CALLBACK) == 948);
-}
-
 #assert(align_of(_MINIDUMP_THREAD_CALLBACK) == 4);
 #assert(offset_of(_MINIDUMP_THREAD_CALLBACK, "ThreadId") == 0);
 #assert(offset_of(_MINIDUMP_THREAD_CALLBACK, "ThreadHandle") == 4);
-
-#if CPU == .X64 {
-    #assert(offset_of(_MINIDUMP_THREAD_CALLBACK, "Context") == 12);
-    #assert(offset_of(_MINIDUMP_THREAD_CALLBACK, "SizeOfContext") == 1244);
-    #assert(offset_of(_MINIDUMP_THREAD_CALLBACK, "StackBase") == 1248);
-    #assert(offset_of(_MINIDUMP_THREAD_CALLBACK, "StackEnd") == 1256);
-    #assert(size_of(_MINIDUMP_THREAD_EX_CALLBACK) == 1280);
-} else {
-    #assert(offset_of(_MINIDUMP_THREAD_CALLBACK, "Pad") == 12);
-    #assert(offset_of(_MINIDUMP_THREAD_CALLBACK, "Context") == 16);
-    #assert(offset_of(_MINIDUMP_THREAD_CALLBACK, "SizeOfContext") == 928);
-    #assert(offset_of(_MINIDUMP_THREAD_CALLBACK, "StackBase") == 932);
-    #assert(offset_of(_MINIDUMP_THREAD_CALLBACK, "StackEnd") == 940);
-    #assert(size_of(_MINIDUMP_THREAD_EX_CALLBACK) == 964);
-}
-
 #assert(align_of(_MINIDUMP_THREAD_EX_CALLBACK) == 4);
 #assert(offset_of(_MINIDUMP_THREAD_EX_CALLBACK, "ThreadId") == 0);
 #assert(offset_of(_MINIDUMP_THREAD_EX_CALLBACK, "ThreadHandle") == 4);
-
-#if CPU == .X64 {
-    #assert(offset_of(_MINIDUMP_THREAD_EX_CALLBACK, "Context") == 12);
-    #assert(offset_of(_MINIDUMP_THREAD_EX_CALLBACK, "SizeOfContext") == 1244);
-    #assert(offset_of(_MINIDUMP_THREAD_EX_CALLBACK, "StackBase") == 1248);
-    #assert(offset_of(_MINIDUMP_THREAD_EX_CALLBACK, "StackEnd") == 1256);
-    #assert(offset_of(_MINIDUMP_THREAD_EX_CALLBACK, "BackingStoreBase") == 1264);
-    #assert(offset_of(_MINIDUMP_THREAD_EX_CALLBACK, "BackingStoreEnd") == 1272);
-} else {
-    #assert(offset_of(_MINIDUMP_THREAD_EX_CALLBACK, "Pad") == 12);
-    #assert(offset_of(_MINIDUMP_THREAD_EX_CALLBACK, "Context") == 16);
-    #assert(offset_of(_MINIDUMP_THREAD_EX_CALLBACK, "SizeOfContext") == 928);
-    #assert(offset_of(_MINIDUMP_THREAD_EX_CALLBACK, "StackBase") == 932);
-    #assert(offset_of(_MINIDUMP_THREAD_EX_CALLBACK, "StackEnd") == 940);
-    #assert(offset_of(_MINIDUMP_THREAD_EX_CALLBACK, "BackingStoreBase") == 948);
-    #assert(offset_of(_MINIDUMP_THREAD_EX_CALLBACK, "BackingStoreEnd") == 956);
-}
-
 #assert(size_of(_MINIDUMP_INCLUDE_THREAD_CALLBACK) == 4);
 #assert(align_of(_MINIDUMP_INCLUDE_THREAD_CALLBACK) == 4);
 #assert(offset_of(_MINIDUMP_INCLUDE_THREAD_CALLBACK, "ThreadId") == 0);
@@ -57782,13 +57649,6 @@ NET_ADDRESS_INFO_ :: struct {} // Native incomplete type; pointers only.
 #assert(size_of(_MINIDUMP_INCLUDE_MODULE_CALLBACK) == 8);
 #assert(align_of(_MINIDUMP_INCLUDE_MODULE_CALLBACK) == 4);
 #assert(offset_of(_MINIDUMP_INCLUDE_MODULE_CALLBACK, "BaseOfImage") == 0);
-
-#if CPU == .X64 {
-    #assert(size_of(_MINIDUMP_CALLBACK_INPUT) == 1296);
-} else {
-    #assert(size_of(_MINIDUMP_CALLBACK_INPUT) == 980);
-}
-
 #assert(align_of(_MINIDUMP_CALLBACK_INPUT) == 4);
 #assert(offset_of(_MINIDUMP_CALLBACK_INPUT, "ProcessId") == 0);
 #assert(offset_of(_MINIDUMP_CALLBACK_INPUT, "ProcessHandle") == 4);

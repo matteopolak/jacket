@@ -247,9 +247,7 @@ dlsym :: (unknown0: *void, unknown1: *u8) -> *void #c_call #foreign libc;
 dlopen_preflight :: (unknown0: *u8) -> bool #c_call #foreign libc;
 
 #scope_file
-#if !(CPU == .X64) {
-    #import "Basic";
-}
+#import "Basic";
 
 #assert(size_of(dl_info) == 32);
 #assert(align_of(dl_info) == 8);

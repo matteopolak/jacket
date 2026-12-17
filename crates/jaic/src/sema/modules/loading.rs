@@ -235,6 +235,10 @@ impl Compiler {
         Some(crate::parser::PlatformTarget {
             os: crate::target::os_member(self.options.os()),
             cpu: crate::target::cpu_member(self.options.cpu()),
+            architecture: crate::target::architecture_member(
+                self.options.cpu(),
+                self.options.layout().ptr_bytes() as u32,
+            ),
         })
     }
 

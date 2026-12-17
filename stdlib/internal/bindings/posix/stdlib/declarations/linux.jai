@@ -21,9 +21,189 @@ ____gwchar_t_defined :: 1;
 
 #if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
     __PRI64_PREFIX :: "ll";
+
+    ldiv_t :: struct {
+        quot: s32 #align 4; // Quotient.
+        rem: s32; // Remainder.
+    }
+
+    __ctype_get_mb_cur_max :: () -> u32 #c_call #foreign libc;
+    // Convert a string to a long integer.
+    atol :: (__nptr: *u8) -> s32 #c_call #foreign libc;
+    // Convert a string to a long integer.
+    strtol :: (__nptr: *u8, __endptr: **u8, __base: s32) -> s32 #c_call #foreign libc;
+    // Convert a string to an unsigned long integer.
+    strtoul :: (__nptr: *u8, __endptr: **u8, __base: s32) -> u32 #c_call #foreign libc;
+    strfromd :: (__dest: *u8, __size: u32, __format: *u8, __f: float64) -> s32 #c_call #foreign libc;
+    strfromf :: (__dest: *u8, __size: u32, __format: *u8, __f: float32) -> s32 #c_call #foreign libc;
+    strfromf32 :: (__dest: *u8, __size: u32, __format: *u8, __f: _Float32) -> s32 #c_call #foreign libc;
+    strfromf64 :: (__dest: *u8, __size: u32, __format: *u8, __f: _Float64) -> s32 #c_call #foreign libc;
+    strfromf32x :: (__dest: *u8, __size: u32, __format: *u8, __f: _Float32x) -> s32 #c_call #foreign libc;
+    strtol_l :: (__nptr: *u8, __endptr: **u8, __base: s32, __loc: locale_t) -> s32 #c_call #foreign libc;
+    strtoul_l :: (__nptr: *u8, __endptr: **u8, __base: s32, __loc: locale_t) -> u32 #c_call #foreign libc;
+    // Convert N to base 64 using the digits "./0-9A-Za-z", least-significant digit first. Returns a
+    // pointer to static storage overwritten by the next call.
+    l64a :: (__n: s32) -> *u8 #c_call #foreign libc;
+    // Read a number from a string S in base 64 as above.
+    a64l :: (__s: *u8) -> s32 #c_call #foreign libc;
+    // These are the functions that actually do things. The `random`, `srandom`, `initstate` and
+    // `setstate` functions are those from BSD Unices. The `rand` and `srand` functions are required by
+    // the ANSI standard. We provide both interfaces to the same random number generator. Return a
+    // random long integer between 0 and 2^31-1 inclusive.
+    random :: () -> s32 #c_call #foreign libc;
+    // Initialize the random number generator to use state buffer STATEBUF, of length STATELEN, and seed
+    // it with SEED. Optimal lengths are 8, 16, 32, 64, 128 and 256, the bigger the better; values less
+    // than 8 will cause an error and values greater than 256 will be rounded down.
+    initstate :: (__seed: u32, __statebuf: *u8, __statelen: u32) -> *u8 #c_call #foreign libc;
+
+    // Reentrant versions of the `random` family of functions. These functions all use the following
+    // data structure to contain state, rather than global state variables.
+    random_data :: struct {
+        fptr: *s32 #align 4; // Front pointer.
+        rptr: *s32; // Rear pointer.
+        state: *s32; // Array of state values.
+        rand_type: s32; // Type of random number generator.
+        rand_deg: s32; // Degree of random number generator.
+        rand_sep: s32; // Distance between front and rear.
+        end_ptr: *s32; // Pointer behind state table.
+    }
+
+    initstate_r :: (__seed: u32, __statebuf: *u8, __statelen: u32, __buf: *random_data) -> s32 #c_call #foreign libc;
+    // Return non-negative, long integer in [0,2^31).
+    lrand48 :: () -> s32 #c_call #foreign libc;
+    nrand48 :: (__xsubi: *[3] u16) -> s32 #c_call #foreign libc;
+    // Return signed, long integers in [-2^31,2^31).
+    mrand48 :: () -> s32 #c_call #foreign libc;
+    jrand48 :: (__xsubi: *[3] u16) -> s32 #c_call #foreign libc;
+    // Seed random number generator.
+    srand48 :: (__seedval: s32) -> void #c_call #foreign libc;
+    // Return non-negative, long integer in [0,2^31).
+    lrand48_r :: (__buffer: *drand48_data, __result: *s32) -> s32 #c_call #foreign libc;
+    nrand48_r :: (__xsubi: *[3] u16, __buffer: *drand48_data, __result: *s32) -> s32 #c_call #foreign libc;
+    // Return signed, long integers in [-2^31,2^31).
+    mrand48_r :: (__buffer: *drand48_data, __result: *s32) -> s32 #c_call #foreign libc;
+    jrand48_r :: (__xsubi: *[3] u16, __buffer: *drand48_data, __result: *s32) -> s32 #c_call #foreign libc;
+    // Seed random number generator.
+    srand48_r :: (__seedval: s32, __buffer: *drand48_data) -> s32 #c_call #foreign libc;
+    // Fill the buffer with random data.
+    arc4random_buf :: (__buf: *void, __size: u32) -> void #c_call #foreign libc;
+    // Allocate memory of SIZE bytes with an alignment of ALIGNMENT.
+    posix_memalign :: (__memptr: **void, __alignment: u32, __size: u32) -> s32 #c_call #foreign libc;
+    // ISO C variant of aligned allocation.
+    aligned_alloc :: (__alignment: u32, __size: u32) -> *void #c_call #foreign libc;
+    mkstemp :: (__template: *u8) -> s32 #c_call #foreign libc "mkstemp64";
+    mkstemps :: (__template: *u8, __suffixlen: s32) -> s32 #c_call #foreign libc "mkstemps64";
+    mkostemp :: (__template: *u8, __flags: s32) -> s32 #c_call #foreign libc "mkostemp64";
+    mkostemps :: (__template: *u8, __suffixlen: s32, __flags: s32) -> s32 #c_call #foreign libc "mkostemps64";
+    // Do a binary search for KEY in BASE, which consists of NMEMB elements of SIZE bytes each, using
+    // COMPAR to perform the comparisons.
+    bsearch :: (__key: *void, __base: *void, __nmemb: u32, __size: u32, __compar: __compar_fn_t) -> *void #c_call #foreign libc;
+    // Sort NMEMB elements of BASE, of SIZE bytes each, using COMPAR to perform the comparisons.
+    qsort :: (__base: *void, __nmemb: u32, __size: u32, __compar: __compar_fn_t) -> void #c_call #foreign libc;
+    qsort_r :: (__base: *void, __nmemb: u32, __size: u32, __compar: __compar_d_fn_t, __arg: *void) -> void #c_call #foreign libc;
+    labs :: (__x: s32) -> s32 #c_call #foreign libc;
+    ldiv :: (__numer: s32, __denom: s32) -> ldiv_t #c_call #foreign libc;
+    // Reentrant version of the functions above which provide their own buffers.
+    ecvt_r :: (__value: float64, __ndigit: s32, __decpt: *s32, __sign: *s32, __buf: *u8, __len: u32) -> s32 #c_call #foreign libc;
+    fcvt_r :: (__value: float64, __ndigit: s32, __decpt: *s32, __sign: *s32, __buf: *u8, __len: u32) -> s32 #c_call #foreign libc;
+    // Return the length of the multibyte character in S, which is no longer than N.
+    mblen :: (__s: *u8, __n: u32) -> s32 #c_call #foreign libc;
+    // Store at most BUFLEN characters of the pathname of the slave pseudo terminal associated with the
+    // master FD is open on in BUF. Return 0 on success, otherwise an error number.
+    ptsname_r :: (__fd: s32, __buf: *u8, __buflen: u32) -> s32 #c_call #foreign libc;
 } else {
     __PRI64_PREFIX :: "l";
     __PRIPTR_PREFIX :: "l";
+
+    ldiv_t :: struct {
+        quot: s64 #align 8; // Quotient.
+        rem: s64; // Remainder.
+    }
+
+    __ctype_get_mb_cur_max :: () -> u64 #c_call #foreign libc;
+    // Convert a string to a long integer.
+    atol :: (__nptr: *u8) -> s64 #c_call #foreign libc;
+    // Convert a string to a long integer.
+    strtol :: (__nptr: *u8, __endptr: **u8, __base: s32) -> s64 #c_call #foreign libc;
+    // Convert a string to an unsigned long integer.
+    strtoul :: (__nptr: *u8, __endptr: **u8, __base: s32) -> u64 #c_call #foreign libc;
+    strfromd :: (__dest: *u8, __size: u64, __format: *u8, __f: float64) -> s32 #c_call #foreign libc;
+    strfromf :: (__dest: *u8, __size: u64, __format: *u8, __f: float32) -> s32 #c_call #foreign libc;
+    strfromf32 :: (__dest: *u8, __size: u64, __format: *u8, __f: _Float32) -> s32 #c_call #foreign libc;
+    strfromf64 :: (__dest: *u8, __size: u64, __format: *u8, __f: _Float64) -> s32 #c_call #foreign libc;
+    strfromf32x :: (__dest: *u8, __size: u64, __format: *u8, __f: _Float32x) -> s32 #c_call #foreign libc;
+    strtol_l :: (__nptr: *u8, __endptr: **u8, __base: s32, __loc: locale_t) -> s64 #c_call #foreign libc;
+    strtoul_l :: (__nptr: *u8, __endptr: **u8, __base: s32, __loc: locale_t) -> u64 #c_call #foreign libc;
+    // Convert N to base 64 using the digits "./0-9A-Za-z", least-significant digit first. Returns a
+    // pointer to static storage overwritten by the next call.
+    l64a :: (__n: s64) -> *u8 #c_call #foreign libc;
+    // Read a number from a string S in base 64 as above.
+    a64l :: (__s: *u8) -> s64 #c_call #foreign libc;
+    // These are the functions that actually do things. The `random`, `srandom`, `initstate` and
+    // `setstate` functions are those from BSD Unices. The `rand` and `srand` functions are required by
+    // the ANSI standard. We provide both interfaces to the same random number generator. Return a
+    // random long integer between 0 and 2^31-1 inclusive.
+    random :: () -> s64 #c_call #foreign libc;
+    // Initialize the random number generator to use state buffer STATEBUF, of length STATELEN, and seed
+    // it with SEED. Optimal lengths are 8, 16, 32, 64, 128 and 256, the bigger the better; values less
+    // than 8 will cause an error and values greater than 256 will be rounded down.
+    initstate :: (__seed: u32, __statebuf: *u8, __statelen: u64) -> *u8 #c_call #foreign libc;
+
+    // Reentrant versions of the `random` family of functions. These functions all use the following
+    // data structure to contain state, rather than global state variables.
+    random_data :: struct {
+        fptr: *s32 #align 8; // Front pointer.
+        rptr: *s32; // Rear pointer.
+        state: *s32; // Array of state values.
+        rand_type: s32; // Type of random number generator.
+        rand_deg: s32; // Degree of random number generator.
+        rand_sep: s32; // Distance between front and rear.
+        end_ptr: *s32; // Pointer behind state table.
+    }
+
+    initstate_r :: (__seed: u32, __statebuf: *u8, __statelen: u64, __buf: *random_data) -> s32 #c_call #foreign libc;
+    // Return non-negative, long integer in [0,2^31).
+    lrand48 :: () -> s64 #c_call #foreign libc;
+    nrand48 :: (__xsubi: *[3] u16) -> s64 #c_call #foreign libc;
+    // Return signed, long integers in [-2^31,2^31).
+    mrand48 :: () -> s64 #c_call #foreign libc;
+    jrand48 :: (__xsubi: *[3] u16) -> s64 #c_call #foreign libc;
+    // Seed random number generator.
+    srand48 :: (__seedval: s64) -> void #c_call #foreign libc;
+    // Return non-negative, long integer in [0,2^31).
+    lrand48_r :: (__buffer: *drand48_data, __result: *s64) -> s32 #c_call #foreign libc;
+    nrand48_r :: (__xsubi: *[3] u16, __buffer: *drand48_data, __result: *s64) -> s32 #c_call #foreign libc;
+    // Return signed, long integers in [-2^31,2^31).
+    mrand48_r :: (__buffer: *drand48_data, __result: *s64) -> s32 #c_call #foreign libc;
+    jrand48_r :: (__xsubi: *[3] u16, __buffer: *drand48_data, __result: *s64) -> s32 #c_call #foreign libc;
+    // Seed random number generator.
+    srand48_r :: (__seedval: s64, __buffer: *drand48_data) -> s32 #c_call #foreign libc;
+    // Fill the buffer with random data.
+    arc4random_buf :: (__buf: *void, __size: u64) -> void #c_call #foreign libc;
+    // Allocate memory of SIZE bytes with an alignment of ALIGNMENT.
+    posix_memalign :: (__memptr: **void, __alignment: u64, __size: u64) -> s32 #c_call #foreign libc;
+    // ISO C variant of aligned allocation.
+    aligned_alloc :: (__alignment: u64, __size: u64) -> *void #c_call #foreign libc;
+    mkstemp :: (__template: *u8) -> s32 #c_call #foreign libc;
+    mkstemps :: (__template: *u8, __suffixlen: s32) -> s32 #c_call #foreign libc;
+    mkostemp :: (__template: *u8, __flags: s32) -> s32 #c_call #foreign libc;
+    mkostemps :: (__template: *u8, __suffixlen: s32, __flags: s32) -> s32 #c_call #foreign libc;
+    // Do a binary search for KEY in BASE, which consists of NMEMB elements of SIZE bytes each, using
+    // COMPAR to perform the comparisons.
+    bsearch :: (__key: *void, __base: *void, __nmemb: u64, __size: u64, __compar: __compar_fn_t) -> *void #c_call #foreign libc;
+    // Sort NMEMB elements of BASE, of SIZE bytes each, using COMPAR to perform the comparisons.
+    qsort :: (__base: *void, __nmemb: u64, __size: u64, __compar: __compar_fn_t) -> void #c_call #foreign libc;
+    qsort_r :: (__base: *void, __nmemb: u64, __size: u64, __compar: __compar_d_fn_t, __arg: *void) -> void #c_call #foreign libc;
+    labs :: (__x: s64) -> s64 #c_call #foreign libc;
+    ldiv :: (__numer: s64, __denom: s64) -> ldiv_t #c_call #foreign libc;
+    // Reentrant version of the functions above which provide their own buffers.
+    ecvt_r :: (__value: float64, __ndigit: s32, __decpt: *s32, __sign: *s32, __buf: *u8, __len: u64) -> s32 #c_call #foreign libc;
+    fcvt_r :: (__value: float64, __ndigit: s32, __decpt: *s32, __sign: *s32, __buf: *u8, __len: u64) -> s32 #c_call #foreign libc;
+    // Return the length of the multibyte character in S, which is no longer than N.
+    mblen :: (__s: *u8, __n: u64) -> s32 #c_call #foreign libc;
+    // Store at most BUFLEN characters of the pathname of the slave pseudo terminal associated with the
+    // master FD is open on in BUF. Return 0 on success, otherwise an error number.
+    ptsname_r :: (__fd: s32, __buf: *u8, __buflen: u64) -> s32 #c_call #foreign libc;
 }
 
 // Decimal notation.
@@ -121,248 +301,12 @@ div_t :: struct {
 }
 
 #if ARCHITECTURE == .X86 {
-    ldiv_t :: struct {
-        quot: s32 #align 4; // Quotient.
-        rem: s32; // Remainder.
-    }
-
     // Returned by `lldiv`.
     lldiv_t :: struct {
         quot: s64 #align 4; // Quotient.
         rem: s64; // Remainder.
     }
 
-    __ctype_get_mb_cur_max :: () -> u32 #c_call #foreign libc;
-} else #if ARCHITECTURE == .ARM {
-    ldiv_t :: struct {
-        quot: s32 #align 4; // Quotient.
-        rem: s32; // Remainder.
-    }
-
-    // Returned by `lldiv`.
-    lldiv_t :: struct {
-        quot: s64 #align 8; // Quotient.
-        rem: s64; // Remainder.
-    }
-
-    __ctype_get_mb_cur_max :: () -> u32 #c_call #foreign libc;
-} else {
-    ldiv_t :: struct {
-        quot: s64 #align 8; // Quotient.
-        rem: s64; // Remainder.
-    }
-
-    // Returned by `lldiv`.
-    lldiv_t :: struct {
-        quot: s64 #align 8; // Quotient.
-        rem: s64; // Remainder.
-    }
-
-    __ctype_get_mb_cur_max :: () -> u64 #c_call #foreign libc;
-}
-
-// Convert a string to a floating-point number.
-atof :: (__nptr: *u8) -> float64 #c_call #foreign libc;
-// Convert a string to an integer.
-atoi :: (__nptr: *u8) -> s32 #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // Convert a string to a long integer.
-    atol :: (__nptr: *u8) -> s32 #c_call #foreign libc;
-} else {
-    // Convert a string to a long integer.
-    atol :: (__nptr: *u8) -> s64 #c_call #foreign libc;
-}
-
-// Convert a string to a long long integer.
-atoll :: (__nptr: *u8) -> s64 #c_call #foreign libc;
-// Convert a string to a floating-point number.
-strtod :: (__nptr: *u8, __endptr: **u8) -> float64 #c_call #foreign libc;
-// Likewise for `float` and `long double` sizes of floating-point numbers.
-strtof :: (__nptr: *u8, __endptr: **u8) -> float32 #c_call #foreign libc;
-
-#if ARCHITECTURE == .ARM {
-    strtold :: (__nptr: *u8, __endptr: **u8) -> float64 #c_call #foreign libc;
-}
-
-strtof32 :: (__nptr: *u8, __endptr: **u8) -> _Float32 #c_call #foreign libc;
-strtof64 :: (__nptr: *u8, __endptr: **u8) -> _Float64 #c_call #foreign libc;
-strtof32x :: (__nptr: *u8, __endptr: **u8) -> _Float32x #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // Convert a string to a long integer.
-    strtol :: (__nptr: *u8, __endptr: **u8, __base: s32) -> s32 #c_call #foreign libc;
-    // Convert a string to an unsigned long integer.
-    strtoul :: (__nptr: *u8, __endptr: **u8, __base: s32) -> u32 #c_call #foreign libc;
-} else {
-    // Convert a string to a long integer.
-    strtol :: (__nptr: *u8, __endptr: **u8, __base: s32) -> s64 #c_call #foreign libc;
-    // Convert a string to an unsigned long integer.
-    strtoul :: (__nptr: *u8, __endptr: **u8, __base: s32) -> u64 #c_call #foreign libc;
-}
-
-// Convert a string to a quadword integer.
-strtoq :: (__nptr: *u8, __endptr: **u8, __base: s32) -> s64 #c_call #foreign libc;
-// Convert a string to an unsigned quadword integer.
-strtouq :: (__nptr: *u8, __endptr: **u8, __base: s32) -> u64 #c_call #foreign libc;
-// Convert a string to a quadword integer.
-strtoll :: (__nptr: *u8, __endptr: **u8, __base: s32) -> s64 #c_call #foreign libc;
-// Convert a string to an unsigned quadword integer.
-strtoull :: (__nptr: *u8, __endptr: **u8, __base: s32) -> u64 #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 {
-    strfromd :: (__dest: *u8, __size: u32, __format: *u8, __f: float64) -> s32 #c_call #foreign libc;
-    strfromf :: (__dest: *u8, __size: u32, __format: *u8, __f: float32) -> s32 #c_call #foreign libc;
-    strfromf32 :: (__dest: *u8, __size: u32, __format: *u8, __f: _Float32) -> s32 #c_call #foreign libc;
-    strfromf64 :: (__dest: *u8, __size: u32, __format: *u8, __f: _Float64) -> s32 #c_call #foreign libc;
-    strfromf32x :: (__dest: *u8, __size: u32, __format: *u8, __f: _Float32x) -> s32 #c_call #foreign libc;
-    strtol_l :: (__nptr: *u8, __endptr: **u8, __base: s32, __loc: locale_t) -> s32 #c_call #foreign libc;
-    strtoul_l :: (__nptr: *u8, __endptr: **u8, __base: s32, __loc: locale_t) -> u32 #c_call #foreign libc;
-} else #if ARCHITECTURE == .ARM {
-    strfromd :: (__dest: *u8, __size: u32, __format: *u8, __f: float64) -> s32 #c_call #foreign libc;
-    strfromf :: (__dest: *u8, __size: u32, __format: *u8, __f: float32) -> s32 #c_call #foreign libc;
-    strfroml :: (__dest: *u8, __size: u32, __format: *u8, __f: float64) -> s32 #c_call #foreign libc;
-    strfromf32 :: (__dest: *u8, __size: u32, __format: *u8, __f: _Float32) -> s32 #c_call #foreign libc;
-    strfromf64 :: (__dest: *u8, __size: u32, __format: *u8, __f: _Float64) -> s32 #c_call #foreign libc;
-    strfromf32x :: (__dest: *u8, __size: u32, __format: *u8, __f: _Float32x) -> s32 #c_call #foreign libc;
-    strtol_l :: (__nptr: *u8, __endptr: **u8, __base: s32, __loc: locale_t) -> s32 #c_call #foreign libc;
-    strtoul_l :: (__nptr: *u8, __endptr: **u8, __base: s32, __loc: locale_t) -> u32 #c_call #foreign libc;
-} else {
-    strfromd :: (__dest: *u8, __size: u64, __format: *u8, __f: float64) -> s32 #c_call #foreign libc;
-    strfromf :: (__dest: *u8, __size: u64, __format: *u8, __f: float32) -> s32 #c_call #foreign libc;
-    strfromf32 :: (__dest: *u8, __size: u64, __format: *u8, __f: _Float32) -> s32 #c_call #foreign libc;
-    strfromf64 :: (__dest: *u8, __size: u64, __format: *u8, __f: _Float64) -> s32 #c_call #foreign libc;
-    strfromf32x :: (__dest: *u8, __size: u64, __format: *u8, __f: _Float32x) -> s32 #c_call #foreign libc;
-    strtol_l :: (__nptr: *u8, __endptr: **u8, __base: s32, __loc: locale_t) -> s64 #c_call #foreign libc;
-    strtoul_l :: (__nptr: *u8, __endptr: **u8, __base: s32, __loc: locale_t) -> u64 #c_call #foreign libc;
-}
-
-strtoll_l :: (__nptr: *u8, __endptr: **u8, __base: s32, __loc: locale_t) -> s64 #c_call #foreign libc;
-strtoull_l :: (__nptr: *u8, __endptr: **u8, __base: s32, __loc: locale_t) -> u64 #c_call #foreign libc;
-strtod_l :: (__nptr: *u8, __endptr: **u8, __loc: locale_t) -> float64 #c_call #foreign libc;
-strtof_l :: (__nptr: *u8, __endptr: **u8, __loc: locale_t) -> float32 #c_call #foreign libc;
-
-#if ARCHITECTURE == .ARM {
-    strtold_l :: (__nptr: *u8, __endptr: **u8, __loc: locale_t) -> float64 #c_call #foreign libc;
-}
-
-strtof32_l :: (__nptr: *u8, __endptr: **u8, __loc: locale_t) -> _Float32 #c_call #foreign libc;
-strtof64_l :: (__nptr: *u8, __endptr: **u8, __loc: locale_t) -> _Float64 #c_call #foreign libc;
-strtof32x_l :: (__nptr: *u8, __endptr: **u8, __loc: locale_t) -> _Float32x #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // Convert N to base 64 using the digits "./0-9A-Za-z", least-significant digit first. Returns a
-    // pointer to static storage overwritten by the next call.
-    l64a :: (__n: s32) -> *u8 #c_call #foreign libc;
-    // Read a number from a string S in base 64 as above.
-    a64l :: (__s: *u8) -> s32 #c_call #foreign libc;
-    // These are the functions that actually do things. The `random`, `srandom`, `initstate` and
-    // `setstate` functions are those from BSD Unices. The `rand` and `srand` functions are required by
-    // the ANSI standard. We provide both interfaces to the same random number generator. Return a
-    // random long integer between 0 and 2^31-1 inclusive.
-    random :: () -> s32 #c_call #foreign libc;
-} else {
-    // Convert N to base 64 using the digits "./0-9A-Za-z", least-significant digit first. Returns a
-    // pointer to static storage overwritten by the next call.
-    l64a :: (__n: s64) -> *u8 #c_call #foreign libc;
-    // Read a number from a string S in base 64 as above.
-    a64l :: (__s: *u8) -> s64 #c_call #foreign libc;
-    // These are the functions that actually do things. The `random`, `srandom`, `initstate` and
-    // `setstate` functions are those from BSD Unices. The `rand` and `srand` functions are required by
-    // the ANSI standard. We provide both interfaces to the same random number generator. Return a
-    // random long integer between 0 and 2^31-1 inclusive.
-    random :: () -> s64 #c_call #foreign libc;
-}
-
-// Seed the random number generator with the given number.
-srandom :: (__seed: u32) -> void #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // Initialize the random number generator to use state buffer STATEBUF, of length STATELEN, and seed
-    // it with SEED. Optimal lengths are 8, 16, 32, 64, 128 and 256, the bigger the better; values less
-    // than 8 will cause an error and values greater than 256 will be rounded down.
-    initstate :: (__seed: u32, __statebuf: *u8, __statelen: u32) -> *u8 #c_call #foreign libc;
-} else {
-    // Initialize the random number generator to use state buffer STATEBUF, of length STATELEN, and seed
-    // it with SEED. Optimal lengths are 8, 16, 32, 64, 128 and 256, the bigger the better; values less
-    // than 8 will cause an error and values greater than 256 will be rounded down.
-    initstate :: (__seed: u32, __statebuf: *u8, __statelen: u64) -> *u8 #c_call #foreign libc;
-}
-
-// Switch the random number generator to state buffer STATEBUF, which should have been previously
-// initialized by `initstate`.
-setstate :: (__statebuf: *u8) -> *u8 #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // Reentrant versions of the `random` family of functions. These functions all use the following
-    // data structure to contain state, rather than global state variables.
-    random_data :: struct {
-        fptr: *s32 #align 4; // Front pointer.
-        rptr: *s32; // Rear pointer.
-        state: *s32; // Array of state values.
-        rand_type: s32; // Type of random number generator.
-        rand_deg: s32; // Degree of random number generator.
-        rand_sep: s32; // Distance between front and rear.
-        end_ptr: *s32; // Pointer behind state table.
-    }
-} else {
-    // Reentrant versions of the `random` family of functions. These functions all use the following
-    // data structure to contain state, rather than global state variables.
-    random_data :: struct {
-        fptr: *s32 #align 8; // Front pointer.
-        rptr: *s32; // Rear pointer.
-        state: *s32; // Array of state values.
-        rand_type: s32; // Type of random number generator.
-        rand_deg: s32; // Degree of random number generator.
-        rand_sep: s32; // Distance between front and rear.
-        end_ptr: *s32; // Pointer behind state table.
-    }
-}
-
-random_r :: (__buf: *random_data, __result: *s32) -> s32 #c_call #foreign libc;
-srandom_r :: (__seed: u32, __buf: *random_data) -> s32 #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    initstate_r :: (__seed: u32, __statebuf: *u8, __statelen: u32, __buf: *random_data) -> s32 #c_call #foreign libc;
-} else {
-    initstate_r :: (__seed: u32, __statebuf: *u8, __statelen: u64, __buf: *random_data) -> s32 #c_call #foreign libc;
-}
-
-setstate_r :: (__statebuf: *u8, __buf: *random_data) -> s32 #c_call #foreign libc;
-// Return a random integer between 0 and [RAND_MAX] inclusive.
-rand :: () -> s32 #c_call #foreign libc;
-// Seed the random number generator with the given number.
-srand :: (__seed: u32) -> void #c_call #foreign libc;
-// Reentrant interface according to POSIX.1.
-rand_r :: (__seed: *u32) -> s32 #c_call #foreign libc;
-// Return non-negative, double-precision floating-point value in [0.0,1.0).
-drand48 :: () -> float64 #c_call #foreign libc;
-erand48 :: (__xsubi: *[3] u16) -> float64 #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // Return non-negative, long integer in [0,2^31).
-    lrand48 :: () -> s32 #c_call #foreign libc;
-    nrand48 :: (__xsubi: *[3] u16) -> s32 #c_call #foreign libc;
-    // Return signed, long integers in [-2^31,2^31).
-    mrand48 :: () -> s32 #c_call #foreign libc;
-    jrand48 :: (__xsubi: *[3] u16) -> s32 #c_call #foreign libc;
-    // Seed random number generator.
-    srand48 :: (__seedval: s32) -> void #c_call #foreign libc;
-} else {
-    // Return non-negative, long integer in [0,2^31).
-    lrand48 :: () -> s64 #c_call #foreign libc;
-    nrand48 :: (__xsubi: *[3] u16) -> s64 #c_call #foreign libc;
-    // Return signed, long integers in [-2^31,2^31).
-    mrand48 :: () -> s64 #c_call #foreign libc;
-    jrand48 :: (__xsubi: *[3] u16) -> s64 #c_call #foreign libc;
-    // Seed random number generator.
-    srand48 :: (__seedval: s64) -> void #c_call #foreign libc;
-}
-
-seed48 :: (__seed16v: *[3] u16) -> *u16 #c_call #foreign libc;
-lcong48 :: (__param: *[7] u16) -> void #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 {
     // Data structure for communication with thread safe versions. This type is to be regarded as
     // opaque. It's only exported because users have to allocate objects of this type.
     drand48_data :: struct {
@@ -373,7 +317,18 @@ lcong48 :: (__param: *[7] u16) -> void #c_call #foreign libc;
         // Factor in congruential formula.
         __a: u64;
     }
+
+    imaxdiv_t :: struct {
+        quot: s64 #align 4;
+        rem: s64;
+    }
 } else {
+    // Returned by `lldiv`.
+    lldiv_t :: struct {
+        quot: s64 #align 8; // Quotient.
+        rem: s64; // Remainder.
+    }
+
     // Data structure for communication with thread safe versions. This type is to be regarded as
     // opaque. It's only exported because users have to allocate objects of this type.
     drand48_data :: struct {
@@ -384,60 +339,84 @@ lcong48 :: (__param: *[7] u16) -> void #c_call #foreign libc;
         // Factor in congruential formula.
         __a: u64;
     }
+
+    imaxdiv_t :: struct {
+        quot: s64 #align 8;
+        rem: s64;
+    }
 }
+
+// Convert a string to a floating-point number.
+atof :: (__nptr: *u8) -> float64 #c_call #foreign libc;
+// Convert a string to an integer.
+atoi :: (__nptr: *u8) -> s32 #c_call #foreign libc;
+// Convert a string to a long long integer.
+atoll :: (__nptr: *u8) -> s64 #c_call #foreign libc;
+// Convert a string to a floating-point number.
+strtod :: (__nptr: *u8, __endptr: **u8) -> float64 #c_call #foreign libc;
+// Likewise for `float` and `long double` sizes of floating-point numbers.
+strtof :: (__nptr: *u8, __endptr: **u8) -> float32 #c_call #foreign libc;
+
+#if ARCHITECTURE == .ARM {
+    strtold :: (__nptr: *u8, __endptr: **u8) -> float64 #c_call #foreign libc;
+    strfroml :: (__dest: *u8, __size: u32, __format: *u8, __f: float64) -> s32 #c_call #foreign libc;
+    strtold_l :: (__nptr: *u8, __endptr: **u8, __loc: locale_t) -> float64 #c_call #foreign libc;
+    // Long double versions of above functions.
+    qecvt :: (__value: float64, __ndigit: s32, __decpt: *s32, __sign: *s32) -> *u8 #c_call #foreign libc;
+    qfcvt :: (__value: float64, __ndigit: s32, __decpt: *s32, __sign: *s32) -> *u8 #c_call #foreign libc;
+    qgcvt :: (__value: float64, __ndigit: s32, __buf: *u8) -> *u8 #c_call #foreign libc;
+    qecvt_r :: (__value: float64, __ndigit: s32, __decpt: *s32, __sign: *s32, __buf: *u8, __len: u32) -> s32 #c_call #foreign libc;
+    qfcvt_r :: (__value: float64, __ndigit: s32, __decpt: *s32, __sign: *s32, __buf: *u8, __len: u32) -> s32 #c_call #foreign libc;
+}
+
+strtof32 :: (__nptr: *u8, __endptr: **u8) -> _Float32 #c_call #foreign libc;
+strtof64 :: (__nptr: *u8, __endptr: **u8) -> _Float64 #c_call #foreign libc;
+strtof32x :: (__nptr: *u8, __endptr: **u8) -> _Float32x #c_call #foreign libc;
+// Convert a string to a quadword integer.
+strtoq :: (__nptr: *u8, __endptr: **u8, __base: s32) -> s64 #c_call #foreign libc;
+// Convert a string to an unsigned quadword integer.
+strtouq :: (__nptr: *u8, __endptr: **u8, __base: s32) -> u64 #c_call #foreign libc;
+// Convert a string to a quadword integer.
+strtoll :: (__nptr: *u8, __endptr: **u8, __base: s32) -> s64 #c_call #foreign libc;
+// Convert a string to an unsigned quadword integer.
+strtoull :: (__nptr: *u8, __endptr: **u8, __base: s32) -> u64 #c_call #foreign libc;
+strtoll_l :: (__nptr: *u8, __endptr: **u8, __base: s32, __loc: locale_t) -> s64 #c_call #foreign libc;
+strtoull_l :: (__nptr: *u8, __endptr: **u8, __base: s32, __loc: locale_t) -> u64 #c_call #foreign libc;
+strtod_l :: (__nptr: *u8, __endptr: **u8, __loc: locale_t) -> float64 #c_call #foreign libc;
+strtof_l :: (__nptr: *u8, __endptr: **u8, __loc: locale_t) -> float32 #c_call #foreign libc;
+strtof32_l :: (__nptr: *u8, __endptr: **u8, __loc: locale_t) -> _Float32 #c_call #foreign libc;
+strtof64_l :: (__nptr: *u8, __endptr: **u8, __loc: locale_t) -> _Float64 #c_call #foreign libc;
+strtof32x_l :: (__nptr: *u8, __endptr: **u8, __loc: locale_t) -> _Float32x #c_call #foreign libc;
+// Seed the random number generator with the given number.
+srandom :: (__seed: u32) -> void #c_call #foreign libc;
+// Switch the random number generator to state buffer STATEBUF, which should have been previously
+// initialized by `initstate`.
+setstate :: (__statebuf: *u8) -> *u8 #c_call #foreign libc;
+
+random_r :: (__buf: *random_data, __result: *s32) -> s32 #c_call #foreign libc;
+srandom_r :: (__seed: u32, __buf: *random_data) -> s32 #c_call #foreign libc;
+setstate_r :: (__statebuf: *u8, __buf: *random_data) -> s32 #c_call #foreign libc;
+// Return a random integer between 0 and [RAND_MAX] inclusive.
+rand :: () -> s32 #c_call #foreign libc;
+// Seed the random number generator with the given number.
+srand :: (__seed: u32) -> void #c_call #foreign libc;
+// Reentrant interface according to POSIX.1.
+rand_r :: (__seed: *u32) -> s32 #c_call #foreign libc;
+// Return non-negative, double-precision floating-point value in [0.0,1.0).
+drand48 :: () -> float64 #c_call #foreign libc;
+erand48 :: (__xsubi: *[3] u16) -> float64 #c_call #foreign libc;
+seed48 :: (__seed16v: *[3] u16) -> *u16 #c_call #foreign libc;
+lcong48 :: (__param: *[7] u16) -> void #c_call #foreign libc;
 
 // Return non-negative, double-precision floating-point value in [0.0,1.0).
 drand48_r :: (__buffer: *drand48_data, __result: *float64) -> s32 #c_call #foreign libc;
 erand48_r :: (__xsubi: *[3] u16, __buffer: *drand48_data, __result: *float64) -> s32 #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // Return non-negative, long integer in [0,2^31).
-    lrand48_r :: (__buffer: *drand48_data, __result: *s32) -> s32 #c_call #foreign libc;
-    nrand48_r :: (__xsubi: *[3] u16, __buffer: *drand48_data, __result: *s32) -> s32 #c_call #foreign libc;
-    // Return signed, long integers in [-2^31,2^31).
-    mrand48_r :: (__buffer: *drand48_data, __result: *s32) -> s32 #c_call #foreign libc;
-    jrand48_r :: (__xsubi: *[3] u16, __buffer: *drand48_data, __result: *s32) -> s32 #c_call #foreign libc;
-    // Seed random number generator.
-    srand48_r :: (__seedval: s32, __buffer: *drand48_data) -> s32 #c_call #foreign libc;
-} else {
-    // Return non-negative, long integer in [0,2^31).
-    lrand48_r :: (__buffer: *drand48_data, __result: *s64) -> s32 #c_call #foreign libc;
-    nrand48_r :: (__xsubi: *[3] u16, __buffer: *drand48_data, __result: *s64) -> s32 #c_call #foreign libc;
-    // Return signed, long integers in [-2^31,2^31).
-    mrand48_r :: (__buffer: *drand48_data, __result: *s64) -> s32 #c_call #foreign libc;
-    jrand48_r :: (__xsubi: *[3] u16, __buffer: *drand48_data, __result: *s64) -> s32 #c_call #foreign libc;
-    // Seed random number generator.
-    srand48_r :: (__seedval: s64, __buffer: *drand48_data) -> s32 #c_call #foreign libc;
-}
-
 seed48_r :: (__seed16v: *[3] u16, __buffer: *drand48_data) -> s32 #c_call #foreign libc;
 lcong48_r :: (__param: *[7] u16, __buffer: *drand48_data) -> s32 #c_call #foreign libc;
 // Return a random integer between zero and 2**32-1 (inclusive).
 arc4random :: () -> u32 #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // Fill the buffer with random data.
-    arc4random_buf :: (__buf: *void, __size: u32) -> void #c_call #foreign libc;
-} else {
-    // Fill the buffer with random data.
-    arc4random_buf :: (__buf: *void, __size: u64) -> void #c_call #foreign libc;
-}
-
 // Return a random number between zero (inclusive) and the specified limit (exclusive).
 arc4random_uniform :: (__upper_bound: u32) -> u32 #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // Allocate memory of SIZE bytes with an alignment of ALIGNMENT.
-    posix_memalign :: (__memptr: **void, __alignment: u32, __size: u32) -> s32 #c_call #foreign libc;
-    // ISO C variant of aligned allocation.
-    aligned_alloc :: (__alignment: u32, __size: u32) -> *void #c_call #foreign libc;
-} else {
-    // Allocate memory of SIZE bytes with an alignment of ALIGNMENT.
-    posix_memalign :: (__memptr: **void, __alignment: u64, __size: u64) -> s32 #c_call #foreign libc;
-    // ISO C variant of aligned allocation.
-    aligned_alloc :: (__alignment: u64, __size: u64) -> *void #c_call #foreign libc;
-}
-
 // Register a function to be called when `exit` is called.
 atexit :: (__func: () -> void #c_call) -> s32 #c_call #foreign libc;
 at_quick_exit :: (__func: () -> void #c_call) -> s32 #c_call #foreign libc;
@@ -468,41 +447,13 @@ clearenv :: () -> s32 #c_call #foreign libc;
 // "XXXXXX"; they are replaced with a string that makes the file name unique. Always returns
 // TEMPLATE, it's either a temporary file name or a null string if it cannot get a unique file name.
 mktemp :: (__template: *u8) -> *u8 #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    mkstemp :: (__template: *u8) -> s32 #c_call #foreign libc "mkstemp64";
-} else {
-    mkstemp :: (__template: *u8) -> s32 #c_call #foreign libc;
-}
-
 mkstemp64 :: (__template: *u8) -> s32 #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    mkstemps :: (__template: *u8, __suffixlen: s32) -> s32 #c_call #foreign libc "mkstemps64";
-} else {
-    mkstemps :: (__template: *u8, __suffixlen: s32) -> s32 #c_call #foreign libc;
-}
-
 mkstemps64 :: (__template: *u8, __suffixlen: s32) -> s32 #c_call #foreign libc;
 // Create a unique temporary directory from TEMPLATE. The last six characters of TEMPLATE must be
 // "XXXXXX"; they are replaced with a string that makes the directory name unique. Returns TEMPLATE,
 // or a null pointer if it cannot get a unique name. The directory is created mode 700.
 mkdtemp :: (__template: *u8) -> *u8 #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    mkostemp :: (__template: *u8, __flags: s32) -> s32 #c_call #foreign libc "mkostemp64";
-} else {
-    mkostemp :: (__template: *u8, __flags: s32) -> s32 #c_call #foreign libc;
-}
-
 mkostemp64 :: (__template: *u8, __flags: s32) -> s32 #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    mkostemps :: (__template: *u8, __suffixlen: s32, __flags: s32) -> s32 #c_call #foreign libc "mkostemps64";
-} else {
-    mkostemps :: (__template: *u8, __suffixlen: s32, __flags: s32) -> s32 #c_call #foreign libc;
-}
-
 mkostemps64 :: (__template: *u8, __suffixlen: s32, __flags: s32) -> s32 #c_call #foreign libc;
 // Execute the given line as a shell command.
 //
@@ -517,36 +468,10 @@ realpath :: (__name: *u8, __resolved: *u8) -> *u8 #c_call #foreign libc;
 __compar_fn_t :: #type (unknown0: *void, unknown1: *void) -> s32 #c_call;
 comparison_fn_t :: __compar_fn_t;
 __compar_d_fn_t :: #type (unknown0: *void, unknown1: *void, unknown2: *void) -> s32 #c_call;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // Do a binary search for KEY in BASE, which consists of NMEMB elements of SIZE bytes each, using
-    // COMPAR to perform the comparisons.
-    bsearch :: (__key: *void, __base: *void, __nmemb: u32, __size: u32, __compar: __compar_fn_t) -> *void #c_call #foreign libc;
-    // Sort NMEMB elements of BASE, of SIZE bytes each, using COMPAR to perform the comparisons.
-    qsort :: (__base: *void, __nmemb: u32, __size: u32, __compar: __compar_fn_t) -> void #c_call #foreign libc;
-    qsort_r :: (__base: *void, __nmemb: u32, __size: u32, __compar: __compar_d_fn_t, __arg: *void) -> void #c_call #foreign libc;
-    labs :: (__x: s32) -> s32 #c_call #foreign libc;
-} else {
-    // Do a binary search for KEY in BASE, which consists of NMEMB elements of SIZE bytes each, using
-    // COMPAR to perform the comparisons.
-    bsearch :: (__key: *void, __base: *void, __nmemb: u64, __size: u64, __compar: __compar_fn_t) -> *void #c_call #foreign libc;
-    // Sort NMEMB elements of BASE, of SIZE bytes each, using COMPAR to perform the comparisons.
-    qsort :: (__base: *void, __nmemb: u64, __size: u64, __compar: __compar_fn_t) -> void #c_call #foreign libc;
-    qsort_r :: (__base: *void, __nmemb: u64, __size: u64, __compar: __compar_d_fn_t, __arg: *void) -> void #c_call #foreign libc;
-    labs :: (__x: s64) -> s64 #c_call #foreign libc;
-}
-
 llabs :: (__x: s64) -> s64 #c_call #foreign libc;
 // Return the `div_t`, `ldiv_t` or `lldiv_t` representation of the value of NUMER over DENOM. GCC
 // may have built-ins for these someday.
 div :: (__numer: s32, __denom: s32) -> div_t #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    ldiv :: (__numer: s32, __denom: s32) -> ldiv_t #c_call #foreign libc;
-} else {
-    ldiv :: (__numer: s64, __denom: s64) -> ldiv_t #c_call #foreign libc;
-}
-
 lldiv :: (__numer: s64, __denom: s64) -> lldiv_t #c_call #foreign libc;
 // Convert VALUE to a string with NDIGIT digits and return a pointer to this. Set *DECPT with the
 // position of the decimal character and *SIGN with the sign of the number.
@@ -559,67 +484,45 @@ fcvt :: (__value: float64, __ndigit: s32, __decpt: *s32, __sign: *s32) -> *u8 #c
 gcvt :: (__value: float64, __ndigit: s32, __buf: *u8) -> *u8 #c_call #foreign libc;
 
 #if CPU == .ARM64 {
-    // Reentrant version of the functions above which provide their own buffers.
-    ecvt_r :: (__value: float64, __ndigit: s32, __decpt: *s32, __sign: *s32, __buf: *u8, __len: u64) -> s32 #c_call #foreign libc;
-    fcvt_r :: (__value: float64, __ndigit: s32, __decpt: *s32, __sign: *s32, __buf: *u8, __len: u64) -> s32 #c_call #foreign libc;
-    // Return the length of the multibyte character in S, which is no longer than N.
-    mblen :: (__s: *u8, __n: u64) -> s32 #c_call #foreign libc;
     // Return the length of the given multibyte character, putting its `wchar_t` representation in *PWC.
     mbtowc :: (__pwc: *u32, __s: *u8, __n: u64) -> s32 #c_call #foreign libc;
-    // Put the multibyte character represented by WCHAR in S, returning its length.
-    wctomb :: (__s: *u8, __wchar: u32) -> s32 #c_call #foreign libc;
     // Convert a multibyte string to a wide char string.
     mbstowcs :: (__pwcs: *u32, __s: *u8, __n: u64) -> u64 #c_call #foreign libc;
     // Convert a wide char string to multibyte string.
     wcstombs :: (__s: *u8, __pwcs: *u32, __n: u64) -> u64 #c_call #foreign libc;
 } else #if ARCHITECTURE == .X86 {
-    // Reentrant version of the functions above which provide their own buffers.
-    ecvt_r :: (__value: float64, __ndigit: s32, __decpt: *s32, __sign: *s32, __buf: *u8, __len: u32) -> s32 #c_call #foreign libc;
-    fcvt_r :: (__value: float64, __ndigit: s32, __decpt: *s32, __sign: *s32, __buf: *u8, __len: u32) -> s32 #c_call #foreign libc;
-    // Return the length of the multibyte character in S, which is no longer than N.
-    mblen :: (__s: *u8, __n: u32) -> s32 #c_call #foreign libc;
     // Return the length of the given multibyte character, putting its `wchar_t` representation in *PWC.
     mbtowc :: (__pwc: *s32, __s: *u8, __n: u32) -> s32 #c_call #foreign libc;
-    // Put the multibyte character represented by WCHAR in S, returning its length.
-    wctomb :: (__s: *u8, __wchar: s32) -> s32 #c_call #foreign libc;
     // Convert a multibyte string to a wide char string.
     mbstowcs :: (__pwcs: *s32, __s: *u8, __n: u32) -> u32 #c_call #foreign libc;
     // Convert a wide char string to multibyte string.
     wcstombs :: (__s: *u8, __pwcs: *s32, __n: u32) -> u32 #c_call #foreign libc;
 } else #if ARCHITECTURE == .ARM {
-    // Long double versions of above functions.
-    qecvt :: (__value: float64, __ndigit: s32, __decpt: *s32, __sign: *s32) -> *u8 #c_call #foreign libc;
-    qfcvt :: (__value: float64, __ndigit: s32, __decpt: *s32, __sign: *s32) -> *u8 #c_call #foreign libc;
-    qgcvt :: (__value: float64, __ndigit: s32, __buf: *u8) -> *u8 #c_call #foreign libc;
-    // Reentrant version of the functions above which provide their own buffers.
-    ecvt_r :: (__value: float64, __ndigit: s32, __decpt: *s32, __sign: *s32, __buf: *u8, __len: u32) -> s32 #c_call #foreign libc;
-    fcvt_r :: (__value: float64, __ndigit: s32, __decpt: *s32, __sign: *s32, __buf: *u8, __len: u32) -> s32 #c_call #foreign libc;
-    qecvt_r :: (__value: float64, __ndigit: s32, __decpt: *s32, __sign: *s32, __buf: *u8, __len: u32) -> s32 #c_call #foreign libc;
-    qfcvt_r :: (__value: float64, __ndigit: s32, __decpt: *s32, __sign: *s32, __buf: *u8, __len: u32) -> s32 #c_call #foreign libc;
-    // Return the length of the multibyte character in S, which is no longer than N.
-    mblen :: (__s: *u8, __n: u32) -> s32 #c_call #foreign libc;
     // Return the length of the given multibyte character, putting its `wchar_t` representation in *PWC.
     mbtowc :: (__pwc: *u32, __s: *u8, __n: u32) -> s32 #c_call #foreign libc;
-    // Put the multibyte character represented by WCHAR in S, returning its length.
-    wctomb :: (__s: *u8, __wchar: u32) -> s32 #c_call #foreign libc;
     // Convert a multibyte string to a wide char string.
     mbstowcs :: (__pwcs: *u32, __s: *u8, __n: u32) -> u32 #c_call #foreign libc;
     // Convert a wide char string to multibyte string.
     wcstombs :: (__s: *u8, __pwcs: *u32, __n: u32) -> u32 #c_call #foreign libc;
 } else {
-    // Reentrant version of the functions above which provide their own buffers.
-    ecvt_r :: (__value: float64, __ndigit: s32, __decpt: *s32, __sign: *s32, __buf: *u8, __len: u64) -> s32 #c_call #foreign libc;
-    fcvt_r :: (__value: float64, __ndigit: s32, __decpt: *s32, __sign: *s32, __buf: *u8, __len: u64) -> s32 #c_call #foreign libc;
-    // Return the length of the multibyte character in S, which is no longer than N.
-    mblen :: (__s: *u8, __n: u64) -> s32 #c_call #foreign libc;
     // Return the length of the given multibyte character, putting its `wchar_t` representation in *PWC.
     mbtowc :: (__pwc: *s32, __s: *u8, __n: u64) -> s32 #c_call #foreign libc;
-    // Put the multibyte character represented by WCHAR in S, returning its length.
-    wctomb :: (__s: *u8, __wchar: s32) -> s32 #c_call #foreign libc;
     // Convert a multibyte string to a wide char string.
     mbstowcs :: (__pwcs: *s32, __s: *u8, __n: u64) -> u64 #c_call #foreign libc;
     // Convert a wide char string to multibyte string.
     wcstombs :: (__s: *u8, __pwcs: *s32, __n: u64) -> u64 #c_call #foreign libc;
+}
+
+#if CPU == .ARM64 || ARCHITECTURE == .ARM {
+    // Put the multibyte character represented by WCHAR in S, returning its length.
+    wctomb :: (__s: *u8, __wchar: u32) -> s32 #c_call #foreign libc;
+    wcstoimax :: (__nptr: *u32, __endptr: **u32, __base: s32) -> intmax_t #c_call #foreign libc;
+    wcstoumax :: (__nptr: *u32, __endptr: **u32, __base: s32) -> uintmax_t #c_call #foreign libc;
+} else {
+    // Put the multibyte character represented by WCHAR in S, returning its length.
+    wctomb :: (__s: *u8, __wchar: s32) -> s32 #c_call #foreign libc;
+    wcstoimax :: (__nptr: *s32, __endptr: **s32, __base: s32) -> intmax_t #c_call #foreign libc;
+    wcstoumax :: (__nptr: *s32, __endptr: **s32, __base: s32) -> uintmax_t #c_call #foreign libc;
 }
 
 // Determine whether the string value of RESPONSE matches the affirmation or negative response
@@ -640,17 +543,6 @@ unlockpt :: (__fd: s32) -> s32 #c_call #foreign libc;
 // Return the pathname of the pseudo terminal slave associated with the master FD is open on, or
 // NULL on errors. The returned storage is good until the next call to this function.
 ptsname :: (__fd: s32) -> *u8 #c_call #foreign libc;
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // Store at most BUFLEN characters of the pathname of the slave pseudo terminal associated with the
-    // master FD is open on in BUF. Return 0 on success, otherwise an error number.
-    ptsname_r :: (__fd: s32, __buf: *u8, __buflen: u32) -> s32 #c_call #foreign libc;
-} else {
-    // Store at most BUFLEN characters of the pathname of the slave pseudo terminal associated with the
-    // master FD is open on in BUF. Return 0 on success, otherwise an error number.
-    ptsname_r :: (__fd: s32, __buf: *u8, __buflen: u64) -> s32 #c_call #foreign libc;
-}
-
 // Open a master pseudo terminal and return its file descriptor.
 getpt :: () -> s32 #c_call #foreign libc;
 // Put the 1 minute, 5 minute and 15 minute load averages into the first NELEM elements of LOADAVG.
@@ -658,35 +550,13 @@ getpt :: () -> s32 #c_call #foreign libc;
 // occurred.
 getloadavg :: (__loadavg: *float64, __nelem: s32) -> s32 #c_call #foreign libc;
 
-#if ARCHITECTURE == .X86 {
-    imaxdiv_t :: struct {
-        quot: s64 #align 4;
-        rem: s64;
-    }
-} else {
-    imaxdiv_t :: struct {
-        quot: s64 #align 8;
-        rem: s64;
-    }
-}
-
 imaxabs :: (__n: intmax_t) -> intmax_t #c_call #foreign libc;
 imaxdiv :: (__numer: intmax_t, __denom: intmax_t) -> imaxdiv_t #c_call #foreign libc;
 strtoimax :: (__nptr: *u8, __endptr: **u8, __base: s32) -> intmax_t #c_call #foreign libc;
 strtoumax :: (__nptr: *u8, __endptr: **u8, __base: s32) -> uintmax_t #c_call #foreign libc;
 
-#if CPU == .ARM64 || ARCHITECTURE == .ARM {
-    wcstoimax :: (__nptr: *u32, __endptr: **u32, __base: s32) -> intmax_t #c_call #foreign libc;
-    wcstoumax :: (__nptr: *u32, __endptr: **u32, __base: s32) -> uintmax_t #c_call #foreign libc;
-} else {
-    wcstoimax :: (__nptr: *s32, __endptr: **s32, __base: s32) -> intmax_t #c_call #foreign libc;
-    wcstoumax :: (__nptr: *s32, __endptr: **s32, __base: s32) -> uintmax_t #c_call #foreign libc;
-}
-
 #scope_file
-#if CPU == .ARM64 {
-    #import "Basic";
-}
+#import "Basic";
 
 #assert(size_of(div_t) == 8);
 #assert(align_of(div_t) == 4);
@@ -696,41 +566,9 @@ strtoumax :: (__nptr: *u8, __endptr: **u8, __base: s32) -> uintmax_t #c_call #fo
 #if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
     #assert(size_of(ldiv_t) == 8);
     #assert(align_of(ldiv_t) == 4);
-} else {
-    #assert(size_of(ldiv_t) == 16);
-    #assert(align_of(ldiv_t) == 8);
-}
-
-#assert(offset_of(ldiv_t, "quot") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
     #assert(offset_of(ldiv_t, "rem") == 4);
-} else {
-    #assert(offset_of(ldiv_t, "rem") == 8);
-}
-
-#assert(size_of(lldiv_t) == 16);
-
-#if ARCHITECTURE == .X86 {
-    #assert(align_of(lldiv_t) == 4);
-} else {
-    #assert(align_of(lldiv_t) == 8);
-}
-
-#assert(offset_of(lldiv_t, "quot") == 0);
-#assert(offset_of(lldiv_t, "rem") == 8);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
     #assert(size_of(random_data) == 28);
     #assert(align_of(random_data) == 4);
-} else {
-    #assert(size_of(random_data) == 48);
-    #assert(align_of(random_data) == 8);
-}
-
-#assert(offset_of(random_data, "fptr") == 0);
-
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
     #assert(offset_of(random_data, "rptr") == 4);
     #assert(offset_of(random_data, "state") == 8);
     #assert(offset_of(random_data, "rand_type") == 12);
@@ -738,6 +576,11 @@ strtoumax :: (__nptr: *u8, __endptr: **u8, __base: s32) -> uintmax_t #c_call #fo
     #assert(offset_of(random_data, "rand_sep") == 20);
     #assert(offset_of(random_data, "end_ptr") == 24);
 } else {
+    #assert(size_of(ldiv_t) == 16);
+    #assert(align_of(ldiv_t) == 8);
+    #assert(offset_of(ldiv_t, "rem") == 8);
+    #assert(size_of(random_data) == 48);
+    #assert(align_of(random_data) == 8);
     #assert(offset_of(random_data, "rptr") == 8);
     #assert(offset_of(random_data, "state") == 16);
     #assert(offset_of(random_data, "rand_type") == 24);
@@ -746,26 +589,28 @@ strtoumax :: (__nptr: *u8, __endptr: **u8, __base: s32) -> uintmax_t #c_call #fo
     #assert(offset_of(random_data, "end_ptr") == 40);
 }
 
-#assert(size_of(drand48_data) == 24);
+#assert(offset_of(ldiv_t, "quot") == 0);
+#assert(size_of(lldiv_t) == 16);
 
 #if ARCHITECTURE == .X86 {
+    #assert(align_of(lldiv_t) == 4);
     #assert(align_of(drand48_data) == 4);
+    #assert(align_of(imaxdiv_t) == 4);
 } else {
+    #assert(align_of(lldiv_t) == 8);
     #assert(align_of(drand48_data) == 8);
+    #assert(align_of(imaxdiv_t) == 8);
 }
 
+#assert(offset_of(lldiv_t, "quot") == 0);
+#assert(offset_of(lldiv_t, "rem") == 8);
+#assert(offset_of(random_data, "fptr") == 0);
+#assert(size_of(drand48_data) == 24);
 #assert(offset_of(drand48_data, "__x") == 0);
 #assert(offset_of(drand48_data, "__old_x") == 6);
 #assert(offset_of(drand48_data, "__c") == 12);
 #assert(offset_of(drand48_data, "__init") == 14);
 #assert(offset_of(drand48_data, "__a") == 16);
 #assert(size_of(imaxdiv_t) == 16);
-
-#if ARCHITECTURE == .X86 {
-    #assert(align_of(imaxdiv_t) == 4);
-} else {
-    #assert(align_of(imaxdiv_t) == 8);
-}
-
 #assert(offset_of(imaxdiv_t, "quot") == 0);
 #assert(offset_of(imaxdiv_t, "rem") == 8);

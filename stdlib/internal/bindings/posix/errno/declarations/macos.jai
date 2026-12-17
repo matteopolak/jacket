@@ -130,6 +130,4 @@ errno_t :: s32;
 __error :: () -> *s32 #c_call #foreign libc;
 
 #scope_file
-#if !(CPU == .X64) {
-    #import "Basic";
-}
+#import "Basic";

@@ -193,6 +193,4 @@ uint_fast32_t :: u32;
 uint_fast64_t :: u64;
 
 #scope_file
-#if !(CPU == .X64) {
-    #import "Basic";
-}
+#import "Basic";

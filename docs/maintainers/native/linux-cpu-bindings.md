@@ -1,6 +1,6 @@
 # Per-CPU Linux POSIX bindings
 
-`stdlib/internal/bindings/posix/<part>/declarations/linux.jai` has the x86-64 and arm64 Linux ABI, and a block for each CPU that differs. Every other Linux CPU (`i686`, `s390x`, `powerpc64`, `armv7`) takes the declarations that differ from that ABI from `stdlib/internal/bindings/vendor/linux-posix-<arch>.json`, read from its own glibc headers with 64-bit `off_t` and `time_t`. Each differing declaration is under `#if OS == .LINUX && ARCHITECTURE == .X86` (the [`ARCHITECTURE`](../compiler/targets.md) constant), and the 64-bit declaration it replaces has `&& ARCHITECTURE != .X`, so a 32-bit target never sees a 64-bit layout.
+`stdlib/internal/bindings/posix/<part>/declarations/linux.jai` is generated from the glibc and kernel headers of the pinned Debian sysroot, read for each Linux CPU (`x64`, `arm64`, `x86`, `arm`, `powerpc64`, `s390x`) with 64-bit `off_t` and `time_t`. What the CPUs share is written once and each difference is under an `#if` on the [`ARCHITECTURE`](../compiler/targets.md) constant, so a 32-bit target never sees a 64-bit layout. See [one file for several readings](../tools/native-bindings.md#one-file-for-several-readings).
 
 ## Known gaps on non-x64 Linux targets
 

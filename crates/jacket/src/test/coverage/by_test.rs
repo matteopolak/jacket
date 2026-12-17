@@ -3,7 +3,7 @@
 //! beside the programs, so the debug info names it relative to the compile folder. Needs a built
 //! `jaic` in the same target directory (`cargo build -p jaic-cli`).
 use std::collections::BTreeMap;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::Command;
 
 use super::{Config, Coverage, Output};
@@ -50,24 +50,6 @@ main :: () {
     assert(gamma(3) == 2);
 }
 ";
-
-/// The `jaic` of this target directory. These tests cannot do without it, so a missing one fails
-/// them with the command that builds it.
-fn jaic() -> PathBuf {
-    let exe = std::env::current_exe().expect("the test binary");
-    let name = format!("jaic{}", std::env::consts::EXE_SUFFIX);
-
-    // The profile folder of the target directory, wherever cargo puts test binaries below it.
-    exe.ancestors()
-        .map(|folder| folder.join(&name))
-        .find(|jaic| jaic.is_file())
-        .unwrap_or_else(|| {
-            panic!(
-                "no `jaic` above {}: build it into the same target directory with `cargo build -p jaic-cli`",
-                exe.display()
-            )
-        })
-}
 
 fn coverage(jaic: &Path, project: &Path, native: bool) -> Coverage {
     Coverage::new(Config {
@@ -171,7 +153,7 @@ fn ran(coverage: &Coverage, project: &Path) -> BTreeMap<u32, Vec<String>> {
 }
 
 fn measure(interp: bool) {
-    let jaic = jaic();
+    let jaic = test_support::toolchain::built_jaic();
 
     if !interp && test_support::toolchain::require("llvm-dwarfdump").is_none() {
         return;

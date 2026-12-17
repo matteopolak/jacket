@@ -53,6 +53,7 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 
 | Script | What it does | Called by |
 | --- | --- | --- |
+| `debug_cost.py` | What `-debug_compile_time` costs, in instructions (never seconds). | - |
 | `gate.py` | Fail when the compiler allocates or executes noticeably more than the committed baseline says it should. | CI, tools |
 | `http_compare.py` | Compares HTTP servers under load: `benchmarks/compare/http`. | tools |
 | `library_compare.py` | Runs the library comparison benchmarks (`benchmarks/compare/<name>/benches`) with `jacket bench`. | tools |
@@ -139,10 +140,12 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | --- | --- | --- |
 | `archive/differential.py` | Round-trip Archive and Python in both directions, including ZIP64 streaming descriptors. | - |
 | `archive/fetch.py` | Unpack Go's BSD-licensed ZIP/TAR test fixtures from a pinned source archive into | - |
+| `color/generate.py` | Write the Color reference tables: seeded sRGB colors with their converted values. | - |
 | `csv/bench.py` | Compare the CSV benchmark input with Python csv: PYTHONPATH=tools python3 tools/conformance/csv/bench.py. | tools |
 | `csv/fetch.py` | Fetch pinned csv-spectrum fixtures and make the CSV benchmark input. | - |
 | `deflate/fetch.py` | Write the inflate conformance cases of Extensions/Deflate (zlib's inf() cases, Go's test streams, streams made with Python's zlib). | - |
 | `digest/fetch.py` | Fetch the published test vectors of Extensions/Digest (NIST SHA, reveng CRC catalogue, xxHash sanity values). | - |
+| `ease/generate.py` | Write the Ease reference tables: reference values for curves, bezier, steps, damp and springs. | - |
 | `float/fetch.py` | Fetch the parse-number-fxx-test-data float corpus and write shortest-printing vectors for Basic. | CI |
 | `gltf/fetch.py` | Fetch pinned Khronos glTF fixtures. Run with PYTHONPATH=tools; pass --samples for the 1.1 GB sample models. | CI |
 | `http/fetch.py` | Fetches llhttp's request and response fixtures (nodejs/llhttp, MIT, at the commit `tools/test-data.toml` pins) and | CI, tools |
@@ -286,8 +289,6 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | Script | What it does | Called by |
 | --- | --- | --- |
 | `check_generated.py` | Run every generator of checked-in files with --check: each must reproduce its output exactly. | CI, tools |
-| `gen_color_cases.py` | Generate stdlib/Extensions/Color/tests/generated.jai: seeded sRGB colors with their converted values. | tools |
-| `gen_ease_cases.py` | Generate stdlib/Extensions/Ease/tests/generated.jai: reference values for curves, bezier, steps, damp and springs. | tools |
 | `gen_io_uring.py` | Generate stdlib/Extensions/Io_Uring/bindings.jai from the kernel's UAPI header linux/io_uring.h. | tools |
 | `gen_regex_unicode.py` | Generate stdlib/Extensions/Regex/unicode_data.jai from the Unicode Character Database. | tools |
 | `gen_unicode_text.py` | Generate compact normalization, segmentation and terminal column width tables from the shared pinned UCD. | tools |

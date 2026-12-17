@@ -193,9 +193,7 @@ kqueue :: () -> s32 #c_call #foreign libc;
 kevent_ :: (kq: s32, changelist: *kevent, nchanges: s32, eventlist: *kevent, nevents: s32, timeout: *timespec) -> s32 #c_call #foreign libc "kevent";
 
 #scope_file
-#if !(CPU == .X64) {
-    #import "Basic";
-}
+#import "Basic";
 
 #assert(size_of(pollfd) == 8);
 #assert(align_of(pollfd) == 4);

@@ -139,8 +139,12 @@ strtod :: (unknown0: *u8, unknown1: **u8) -> float64 #c_call #foreign libc;
 strtof :: (unknown0: *u8, unknown1: **u8) -> float32 #c_call #foreign libc;
 strtol :: (__str: *u8, __endptr: **u8, __base: s32) -> s64 #c_call #foreign libc;
 
-#if !(CPU == .X64) {
+#if CPU == .X64 {
+    daemon :: (unknown0: s32, unknown1: s32) -> s32 #c_call #foreign libc "daemon$1050";
+} else {
     strtold :: (unknown0: *u8, unknown1: **u8) -> float64 #c_call #foreign libc;
+    daemon :: (unknown0: s32, unknown1: s32) -> s32 #c_call #foreign libc;
+    strtold_l :: (unknown0: *u8, unknown1: **u8, unknown2: locale_t) -> float64 #c_call #foreign libc;
 }
 
 strtoll :: (__str: *u8, __endptr: **u8, __base: s32) -> s64 #c_call #foreign libc;
@@ -194,13 +198,6 @@ cgetnum :: (unknown0: *u8, unknown1: *u8, unknown2: *s64) -> s32 #c_call #foreig
 cgetset :: (unknown0: *u8) -> s32 #c_call #foreign libc;
 cgetstr :: (unknown0: *u8, unknown1: *u8, unknown2: **u8) -> s32 #c_call #foreign libc;
 cgetustr :: (unknown0: *u8, unknown1: *u8, unknown2: **u8) -> s32 #c_call #foreign libc;
-
-#if CPU == .X64 {
-    daemon :: (unknown0: s32, unknown1: s32) -> s32 #c_call #foreign libc "daemon$1050";
-} else {
-    daemon :: (unknown0: s32, unknown1: s32) -> s32 #c_call #foreign libc;
-}
-
 devname :: (unknown0: dev_t, unknown1: mode_t) -> *u8 #c_call #foreign libc;
 devname_r :: (unknown0: dev_t, unknown1: mode_t, buf: *u8, len: s32) -> *u8 #c_call #foreign libc;
 getbsize :: (unknown0: *s32, unknown1: *s64) -> *u8 #c_call #foreign libc;
@@ -251,11 +248,6 @@ mbtowc_l :: (unknown0: *s32, unknown1: *u8, __n: u64, unknown3: locale_t) -> s32
 strtod_l :: (unknown0: *u8, unknown1: **u8, unknown2: locale_t) -> float64 #c_call #foreign libc;
 strtof_l :: (unknown0: *u8, unknown1: **u8, unknown2: locale_t) -> float32 #c_call #foreign libc;
 strtol_l :: (unknown0: *u8, unknown1: **u8, unknown2: s32, unknown3: locale_t) -> s64 #c_call #foreign libc;
-
-#if !(CPU == .X64) {
-    strtold_l :: (unknown0: *u8, unknown1: **u8, unknown2: locale_t) -> float64 #c_call #foreign libc;
-}
-
 strtoll_l :: (unknown0: *u8, unknown1: **u8, unknown2: s32, unknown3: locale_t) -> s64 #c_call #foreign libc;
 strtoq_l :: (unknown0: *u8, unknown1: **u8, unknown2: s32, unknown3: locale_t) -> s64 #c_call #foreign libc;
 strtoul_l :: (unknown0: *u8, unknown1: **u8, unknown2: s32, unknown3: locale_t) -> u64 #c_call #foreign libc;
@@ -265,9 +257,7 @@ wcstombs_l :: (__restric: *u8, unknown1: *s32, __n: u64, unknown3: locale_t) -> 
 wctomb_l :: (unknown0: *u8, unknown1: s32, unknown2: locale_t) -> s32 #c_call #foreign libc;
 
 #scope_file
-#if !(CPU == .X64) {
-    #import "Basic";
-}
+#import "Basic";
 
 #assert(size_of(div_t) == 8);
 #assert(align_of(div_t) == 4);

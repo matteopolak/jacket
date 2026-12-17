@@ -8,25 +8,6 @@ use serde_json::{Value, json};
 use test_support::TempDir;
 use test_support::toolchain;
 
-/// The built `jaifmt`: in the cargo target directory (a folder above this test, whatever the
-/// layout below it), else on `PATH`. Skips (or fails, where tools are
-/// required) when there is none.
-fn jaifmt() -> Option<PathBuf> {
-    let name = format!("jaifmt{}", std::env::consts::EXE_SUFFIX);
-    let above = std::env::current_exe().ok().into_iter().flat_map(|exe| {
-        exe.ancestors()
-            .skip(1)
-            .take(8)
-            .map(Path::to_path_buf)
-            .collect::<Vec<_>>()
-    });
-
-    above
-        .map(|dir| dir.join(&name))
-        .find(|candidate| candidate.is_file())
-        .or_else(|| toolchain::require("jaifmt"))
-}
-
 struct Editor {
     session: JsonSession,
     next: u64,
@@ -158,9 +139,7 @@ const MESSY: &str =
 
 #[test]
 fn a_document_is_formatted_with_edits_for_the_changed_lines_only() {
-    let Some(jaifmt) = jaifmt() else {
-        return;
-    };
+    let jaifmt = toolchain::built_jaifmt();
     let dir = TempDir::new("jailsp-format-all");
     let mut editor = Editor::open(&dir, Some(&jaifmt), MESSY);
     let replies = editor.format(&dir, None);
@@ -186,9 +165,7 @@ fn a_document_is_formatted_with_edits_for_the_changed_lines_only() {
 
 #[test]
 fn formatted_text_has_no_edits() {
-    let Some(jaifmt) = jaifmt() else {
-        return;
-    };
+    let jaifmt = toolchain::built_jaifmt();
     let dir = TempDir::new("jailsp-format-clean");
     let clean = "main :: () {\n    x := 1;\n}\n";
     let mut editor = Editor::open(&dir, Some(&jaifmt), clean);
@@ -199,9 +176,7 @@ fn formatted_text_has_no_edits() {
 
 #[test]
 fn a_range_in_the_middle_of_a_statement_formats_only_that_statement() {
-    let Some(jaifmt) = jaifmt() else {
-        return;
-    };
+    let jaifmt = toolchain::built_jaifmt();
     let dir = TempDir::new("jailsp-format-range");
     let mut editor = Editor::open(&dir, Some(&jaifmt), MESSY);
     // Inside `y   :=   2;` of `second`, in the middle of the statement.
@@ -331,9 +306,7 @@ const TYPED: &str =
 
 #[test]
 fn closing_a_block_formats_that_block_only() {
-    let Some(jaifmt) = jaifmt() else {
-        return;
-    };
+    let jaifmt = toolchain::built_jaifmt();
     let dir = TempDir::new("jailsp-ontype-brace");
     let mut editor = Editor::open(&dir, Some(&jaifmt), TYPED);
     // The cursor is after the `}` that closes `second`.
@@ -349,9 +322,7 @@ fn closing_a_block_formats_that_block_only() {
 
 #[test]
 fn ending_a_statement_formats_the_declaration_it_is_in() {
-    let Some(jaifmt) = jaifmt() else {
-        return;
-    };
+    let jaifmt = toolchain::built_jaifmt();
     let dir = TempDir::new("jailsp-ontype-semicolon");
     let mut editor = Editor::open(&dir, Some(&jaifmt), TYPED);
     // After the `;` of `y   :=   2;`.
@@ -366,9 +337,7 @@ fn ending_a_statement_formats_the_declaration_it_is_in() {
 
 #[test]
 fn typing_in_formatted_text_changes_nothing() {
-    let Some(jaifmt) = jaifmt() else {
-        return;
-    };
+    let jaifmt = toolchain::built_jaifmt();
     let dir = TempDir::new("jailsp-ontype-clean");
     let clean = "main :: () {\n    x := 1;\n}\n";
     let mut editor = Editor::open(&dir, Some(&jaifmt), clean);
@@ -382,9 +351,7 @@ fn typing_in_formatted_text_changes_nothing() {
 
 #[test]
 fn typing_in_a_file_that_does_not_parse_changes_nothing() {
-    let Some(jaifmt) = jaifmt() else {
-        return;
-    };
+    let jaifmt = toolchain::built_jaifmt();
     let dir = TempDir::new("jailsp-ontype-broken");
     let broken = "main :: () {\nx:=(1;\n}\n";
     let mut editor = Editor::open(&dir, Some(&jaifmt), broken);
@@ -398,9 +365,7 @@ fn typing_in_a_file_that_does_not_parse_changes_nothing() {
 
 #[test]
 fn other_characters_and_unmatched_braces_change_nothing() {
-    let Some(jaifmt) = jaifmt() else {
-        return;
-    };
+    let jaifmt = toolchain::built_jaifmt();
     let dir = TempDir::new("jailsp-ontype-other");
     let text = "}\nx:=1;\n";
     let mut editor = Editor::open(&dir, Some(&jaifmt), text);

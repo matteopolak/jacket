@@ -25,9 +25,7 @@ after :: (t: *Test) { expect(two() == 2); } @test
 
 #[test]
 fn a_failed_assert_is_reported_without_a_crash() {
-    if toolchain::jaic_beside(Path::new(env!("CARGO_BIN_EXE_jacket"))).is_none() {
-        return;
-    }
+    let _ = toolchain::paired_jaic(Path::new(env!("CARGO_BIN_EXE_jacket")));
 
     // The project's folder name is the module's.
     let root = TempDir::new("jacket-assert-output");

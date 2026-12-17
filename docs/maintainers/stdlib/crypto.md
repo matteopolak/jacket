@@ -1,6 +1,6 @@
 # Crypto helpers
 
-`stdlib/internal/crypto/random.jai` is the private source of operating-system random bytes for the Postgres client, WebSocket and UUID modules. Internal sources can only be imported from inside `stdlib/`, so public modules re-export what they need. Hashes, HMAC, HKDF and PBKDF2 are in [Digest](../../extensions/digest.md).
+`stdlib/internal/crypto/random.jai` is the private source of operating-system random bytes for the Postgres client, WebSocket and UUID modules. Internal sources can only be imported from inside `stdlib/`, so public modules re-export what they need; `random_bytes` in [System](../../extensions/system.md) is the public form. Hashes, HMAC, HKDF and PBKDF2 are in [Digest](../../extensions/digest.md).
 
 ## What it offers
 

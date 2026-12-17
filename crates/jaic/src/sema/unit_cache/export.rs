@@ -519,7 +519,11 @@ impl Compiler {
         // statement can start after a keyword that belongs to it (`using`).
         let mut previous_end = 0;
 
-        for stmt in &tree.stmts {
+        let mut flat = Vec::new();
+
+        splice_decided_ifs(&tree.stmts, 0, &mut flat);
+
+        for (stmt, nested) in flat {
             let after = std::mem::replace(&mut previous_end, stmt.span.end as usize);
             let kind = match &stmt.kind {
                 ast::StmtKind::Decl(decl) => {
@@ -602,7 +606,8 @@ impl Compiler {
                 // Read again, it must be the statement the file has. Starting at the statement
                 // spares the comments before it; a keyword that belongs to it (`using`) needs
                 // the range to start where the statement before ended.
-                let tight = crate::parser::parse_decl_range(file, &text, start..end, target);
+                let tight =
+                    crate::parser::parse_decl_range_in(file, &text, start..end, target, nested);
 
                 if !matches!(&tight, Ok(again) if crate::parser::shape_of_ranges(again) == want) {
                     start = after.min(start);
@@ -611,7 +616,7 @@ impl Compiler {
                 let read = if start == stmt.span.start as usize {
                     tight
                 } else {
-                    crate::parser::parse_decl_range(file, &text, start..end, target)
+                    crate::parser::parse_decl_range_in(file, &text, start..end, target, nested)
                 };
 
                 match read {
@@ -635,6 +640,7 @@ impl Compiler {
                     end: end as u32,
                 },
                 kind,
+                nested,
                 stub,
             });
         }
@@ -1039,4 +1045,48 @@ fn stub_reads_as(
     // Compared whole: a stub is made in the state of its own place, and its bodies stand where
     // they do but not in the state the file's parse read them in.
     crate::parser::same_shape(&crate::parser::stub_stmt(&source, shape), stmt)
+}
+
+/// `stmts` with each `#if` the parser decided from the platform (its condition is a constant)
+/// replaced by the statements of the branch it took (each with how many branches deep it is),
+/// so a unit never reads the other branch again. A branch that holds anything but declarations and `#assert`s stays an `#if`.
+fn splice_decided_ifs<'a>(
+    stmts: &'a [ast::Stmt],
+    nested: u16,
+    out: &mut Vec<(&'a ast::Stmt, u16)>,
+) {
+    for stmt in stmts {
+        match decided_branch(stmt) {
+            Some(branch) => splice_decided_ifs(branch, nested + 1, out),
+            None => out.push((stmt, nested)),
+        }
+    }
+}
+
+/// The branch `stmt` takes, when it is an `#if` on a constant whose branch holds only
+/// declarations and `#assert`s (and `#if`s like it). A branch with a `#load` is not one: a
+/// compile declares a plain `#if` after the rest of its file, so the file the branch loads is read
+/// (and numbered) after the files the later statements load, and a replay that loaded it where
+/// the `#if` stands would number the files differently. It stays an `#if`, which a replay
+/// expands as a compile does (`replay_loaded`).
+fn decided_branch(stmt: &ast::Stmt) -> Option<&[ast::Stmt]> {
+    let ast::StmtKind::StaticIf(boxed) = &stmt.kind else {
+        return None;
+    };
+    let ast::ExprKind::Bool(taken) = boxed.cond.kind else {
+        return None;
+    };
+    let branch = if taken {
+        &boxed.then_branch
+    } else {
+        &boxed.else_branch
+    };
+    let plain = branch.iter().all(|s| {
+        matches!(
+            s.kind,
+            ast::StmtKind::Decl(_) | ast::StmtKind::Empty | ast::StmtKind::Assert(..)
+        ) || decided_branch(s).is_some()
+    });
+
+    plain.then_some(branch.as_slice())
 }

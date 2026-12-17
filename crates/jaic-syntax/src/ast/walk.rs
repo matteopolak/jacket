@@ -119,16 +119,38 @@ pub fn walk_node<'a>(
     stack: &mut Vec<Node<'a>>,
     visit: &mut dyn FnMut(Node<'a>, &[Node<'a>]) -> bool,
 ) {
+    descend(node, stack, &mut Vec::new(), visit);
+}
+
+/// `walk_node` with one list that holds the children of every node being walked, the deepest
+/// last, instead of a list made for each node.
+fn descend<'a>(
+    node: Node<'a>,
+    stack: &mut Vec<Node<'a>>,
+    kids: &mut Vec<Node<'a>>,
+    visit: &mut dyn FnMut(Node<'a>, &[Node<'a>]) -> bool,
+) {
     if !visit(node, stack) {
         return;
     }
 
     stack.push(node);
 
-    for child in children(node) {
-        walk_node(child, stack, visit);
+    let from = kids.len();
+
+    push_children(node, kids);
+
+    let to = kids.len();
+
+    for at in from..to {
+        // Walking a child adds its own children after these, and removes them again.
+        let child = kids[at];
+
+        descend(child, stack, kids, visit);
+        kids.truncate(to);
     }
 
+    kids.truncate(from);
     stack.pop();
 }
 
@@ -184,12 +206,15 @@ fn edge_children(node: Node<'_>) -> (Option<Node<'_>>, Option<Node<'_>>) {
 pub fn children(node: Node<'_>) -> Vec<Node<'_>> {
     let mut out = Vec::new();
 
-    match node {
-        Node::Stmt(s) => stmt_children(s, &mut out),
-        Node::Expr(e) => expr_children(e, &mut out),
-    }
-
+    push_children(node, &mut out);
     out
+}
+
+fn push_children<'a>(node: Node<'a>, out: &mut Vec<Node<'a>>) {
+    match node {
+        Node::Stmt(s) => stmt_children(s, out),
+        Node::Expr(e) => expr_children(e, out),
+    }
 }
 
 fn stmts<'a>(list: &'a [Stmt], out: &mut Vec<Node<'a>>) {

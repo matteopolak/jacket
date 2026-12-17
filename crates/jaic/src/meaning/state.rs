@@ -13,6 +13,8 @@ pub struct State {
     pub(super) variants: RefCell<HashMap<PathBuf, Rc<Variants>>>,
     /// Resolved paths.
     pub(super) canon: crate::paths::CanonCache,
+    /// The resolved paths of the files the program loads, made when a rule first asks.
+    pub(super) loaded: std::cell::OnceCell<crate::fxhash::HashSet<PathBuf>>,
     /// The program's unreachable declarations, worked out once for the compile; `None` inside
     /// when it did not finish cleanly.
     /// The files `check` judged for stale suppressions, and the rules that ran on each.

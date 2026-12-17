@@ -267,6 +267,7 @@ fn dead_platform_branches_are_skipped_for_a_library_target() {
     let target = crate::parser::PlatformTarget {
         os: "MACOS",
         cpu: "ARM64",
+        architecture: "ARM64",
     };
     let src = r#"
 #if OS == .LINUX || (OS == .WINDOWS && CPU == .X64) {

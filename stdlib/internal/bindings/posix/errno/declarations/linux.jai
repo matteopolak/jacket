@@ -161,6 +161,4 @@ program_invocation_name: *u8 #elsewhere libc;
 program_invocation_short_name: *u8 #elsewhere libc;
 
 #scope_file
-#if CPU == .ARM64 {
-    #import "Basic";
-}
+#import "Basic";
