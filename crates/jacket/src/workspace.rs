@@ -6,8 +6,8 @@ use std::process::ExitCode;
 use jacket_config::{Disk, Loaded};
 
 /// The commands that run in a project and so take `-p/--package`.
-const PACKAGE_COMMANDS: [&str; 8] = [
-    "build", "check", "run", "lint", "fmt", "test", "bench", "doc",
+const PACKAGE_COMMANDS: [&str; 9] = [
+    "build", "check", "run", "watch", "lint", "fmt", "test", "bench", "doc",
 ];
 
 /// The value of a `-p`/`--package` argument written as one word (`--package=Foo`, `-pFoo`).

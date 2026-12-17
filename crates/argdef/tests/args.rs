@@ -36,6 +36,9 @@ struct Tuning {
     threads: Option<usize>,
     #[arg(name = "-dev_probe", hidden)]
     probe: bool,
+    /// listen for a debugger (`-debug`, `-debug=stdio`)
+    #[arg(name = "-debug", value = "mode", bare, hidden)]
+    debug: Option<String>,
 }
 
 /// a compiler
@@ -571,4 +574,18 @@ mod os_values {
         assert!(scan.tokens[0].opt.is_none());
         assert_eq!(scan.tokens[1].value.as_deref(), Some("x"));
     }
+}
+
+#[test]
+fn a_bare_option_takes_a_value_only_after_an_equals_sign() {
+    let none = parse(&["-debug", "a.jai"]).unwrap();
+
+    assert_eq!(none.tuning.debug.as_deref(), Some(""));
+    assert_eq!(none.files, ["a.jai"]);
+
+    let some = parse(&["-debug=stdio", "a.jai"]).unwrap();
+
+    assert_eq!(some.tuning.debug.as_deref(), Some("stdio"));
+    assert_eq!(some.files, ["a.jai"]);
+    assert!(parse(&["a.jai"]).unwrap().tuning.debug.is_none());
 }

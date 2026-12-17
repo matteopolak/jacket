@@ -35,6 +35,13 @@ impl Interp {
         })
     }
 
+    /// The slot of the thread holding the baton, once there is a scheduler.
+    pub(in crate::interp) fn native_current_slot(&self) -> Option<usize> {
+        self.shared
+            .as_ref()
+            .and_then(|shared| shared.lock().current)
+    }
+
     /// The scheduler, made on first use (a thread, a lock, or a thunk C may call).
     pub(in crate::interp) fn shared(&mut self) -> Arc<Shared> {
         if let Some(shared) = &self.shared {
@@ -525,6 +532,8 @@ impl Interp {
             return Ok(());
         }
 
+        self.debug_park_thread(me);
+
         let state = self.take_exec_state();
 
         s.interp = std::ptr::from_mut::<Interp>(self) as usize;
@@ -534,6 +543,7 @@ impl Interp {
         shared.cv.notify_all();
         drop(shared.acquire(s, me));
         self.put_exec_state(state);
+        self.debug_unpark_thread(me);
         Ok(())
     }
 
@@ -552,6 +562,9 @@ impl Interp {
     /// Give the baton up until `reason` no longer holds (whoever ends it wakes this thread).
     pub(super) fn block(&mut self, reason: Block) -> Res<()> {
         let shared = self.shared();
+        // A debugger lists this thread's stack while it waits.
+        let parked = self.debug_park_current();
+
         let state = self.take_exec_state();
         let deadlocked = {
             let mut s = shared.lock();
@@ -568,6 +581,10 @@ impl Interp {
         };
 
         self.put_exec_state(state);
+
+        if let Some(me) = parked {
+            self.debug_unpark_thread(me);
+        }
 
         if deadlocked {
             return self.trap("deadlock: every thread is blocked");

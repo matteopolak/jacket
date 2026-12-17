@@ -128,7 +128,7 @@ Send_Mode :: enum u8 {
 psql: State;
 
 errno_value :: () -> s64 {
-    return cast(s64) POSIX.__errno_location().*;
+    return cast(s64) POSIX.errno();
 }
 
 exit_code := EXIT_SUCCESS;

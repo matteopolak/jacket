@@ -951,10 +951,16 @@ impl Compiler {
 
         for i in named..self.src.sources.len() {
             crate::stats::FILE_PATH_COPIES.bump();
-            self.out
-                .program
-                .file_paths
-                .push(self.src.sources.get(FileId(i as u32)).path.to_string());
+
+            let source = self.src.sources.get(FileId(i as u32));
+
+            if source.is_virtual()
+                && let Some(hub) = crate::debugger::attached()
+            {
+                hub.add_source(source.path.to_string(), source.text.to_string());
+            }
+
+            self.out.program.file_paths.push(source.path.to_string());
         }
     }
 

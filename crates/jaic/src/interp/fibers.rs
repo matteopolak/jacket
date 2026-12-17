@@ -287,6 +287,17 @@ impl Interp {
     any(target_arch = "x86_64", target_arch = "aarch64")
 ))]
 impl Interp {
+    /// The saved stacks of the fibers that are not running.
+    pub(super) fn fiber_stacks(&self) -> Vec<(Vec<super::Call>, Option<super::debug::Loc>)> {
+        let mut keys: Vec<&u64> = self.fibers.keys().collect();
+
+        keys.sort();
+        keys.into_iter()
+            .filter_map(|key| self.fibers[key].exec.as_ref())
+            .map(|exec| (exec.calls.clone(), exec.loc))
+            .collect()
+    }
+
     /// The call depth reached the limit of what is committed (or `MAX_DEPTH`). In a fiber whose
     /// native stack is not all committed yet this commits more and goes on; otherwise it is a
     /// stack overflow.

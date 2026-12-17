@@ -24,6 +24,7 @@ mod toolchain;
 mod tools;
 mod update;
 mod upgrade;
+mod watch;
 mod workspace;
 
 use std::ffi::OsString;
@@ -167,7 +168,7 @@ fn tool_command(command: &str, args: &[OsString], cwd: &Path) -> ExitCode {
         return commands::fail(error);
     }
 
-    if matches!(command, "build" | "check" | "run")
+    if matches!(command, "build" | "check" | "run" | "watch")
         && let Some(loaded) = &loaded
         && let Err(error) = dep::require_checked_out(&loaded.config, loaded.dir())
     {
@@ -211,6 +212,7 @@ fn tool_command(command: &str, args: &[OsString], cwd: &Path) -> ExitCode {
         "build" => run_jaic(false, &args, &ctx),
         "check" if android::selected(&args) => run_jaic(true, &android::for_check(&args), &ctx),
         "check" => run_jaic(true, &args, &ctx),
+        "watch" => watch::run(&args, &ctx),
         _ => run_program(&args, &ctx),
     }
 }
@@ -224,6 +226,34 @@ fn run_tool(tool: &str, command: &str, args: &[OsString]) -> ExitCode {
 }
 
 fn run_jaic(check: bool, args: &[OsString], ctx: &compile::Context) -> ExitCode {
+    build_with(check, args, ctx, &mut |jaic, argv, env, replace| {
+        if replace {
+            return tools::exec_with_env(jaic.as_os_str(), argv, env);
+        }
+
+        match tools::status(jaic.as_os_str(), argv, env) {
+            Ok(code) => ExitCode::from(code),
+            Err(error) => {
+                crate::status::error(format_args!("could not start `jaic`: {error}"));
+                ExitCode::from(127)
+            }
+        }
+    })
+}
+
+/// Starts `jaic` for a build: `launch` gets the compiler, its command line, its environment and
+/// whether nothing of jacket's is left to do afterwards (so it may replace this process).
+pub(crate) type Launch<'a> =
+    dyn FnMut(&Path, &[OsString], &[(&'static str, OsString)], bool) -> ExitCode + 'a;
+
+/// What a build needs around `jaic` (the output folder, the toolchain's environment); `launch`
+/// starts the compiler itself.
+pub(crate) fn build_with(
+    check: bool,
+    args: &[OsString],
+    ctx: &compile::Context,
+    launch: &mut Launch,
+) -> ExitCode {
     let Some(jaic) = tools::require(
         tools::JAIC,
         if check {
@@ -254,19 +284,13 @@ fn run_jaic(check: bool, args: &[OsString], ctx: &compile::Context) -> ExitCode 
     }
 
     let Some(session) = session else {
-        return tools::exec_with_env(jaic.as_os_str(), &argv, &env);
+        return launch(&jaic, &argv, &env, true);
     };
     let build = match place_output(&session, &jaic, &expansion, ctx, &mut argv) {
         Ok(build) => build,
         Err(error) => return commands::fail(error),
     };
-    let code = match tools::status(jaic.as_os_str(), &argv, &env) {
-        Ok(code) => ExitCode::from(code),
-        Err(error) => {
-            crate::status::error(format_args!("could not start `jaic`: {error}"));
-            ExitCode::from(127)
-        }
-    };
+    let code = launch(&jaic, &argv, &env, false);
 
     drop(build);
     session.finish();

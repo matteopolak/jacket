@@ -205,9 +205,14 @@ impl Interp {
 
         loop {
             let flow = if watched {
-                self.run_ops::<true>(program, func, frame, stack_base, regs, at)?
+                self.run_ops::<true>(program, func, frame, stack_base, regs, at)
             } else {
-                self.run_ops::<false>(program, func, frame, stack_base, regs, at)?
+                self.run_ops::<false>(program, func, frame, stack_base, regs, at)
+            };
+            let flow = match flow {
+                Ok(flow) => flow,
+                Err(trap) if self.debugging() => return Err(self.debug_trap(program, trap)),
+                Err(trap) => return Err(trap),
             };
 
             match flow {
@@ -327,6 +332,15 @@ impl Interp {
             }
 
             match *op {
+                Op::Line {
+                    file,
+                    line,
+                    col,
+                } => {
+                    if let Err(trap) = self.debug_line(program, (file, line, col), stack_base) {
+                        return Err(self.located(trap, code, here));
+                    }
+                }
                 Op::Const {
                     dst,
                     value,

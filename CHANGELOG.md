@@ -48,6 +48,7 @@ Compile-time code catches heap overruns.
 
 #### Tools and editors
 
+- VS Code, `jaic -debug_compile_time` and `jacket watch --debug-meta` stop at breakpoints, conditions and logpoints in `#run` code and metaprograms.
 - A [Zed extension](docs/editors/zed-extension.md) highlights Jai with a Tree-sitter grammar and starts `jailsp`.
 - `Bindings_Generator` turns header comments into Markdown doc comments ([bindings comments](docs/tools/bindings-comments.md)).
 - The language server fades code that an unused-code lint marks.

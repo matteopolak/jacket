@@ -14,6 +14,7 @@ members = [
     "crates/tpde-sys",
     "crates/jaic-backend",
     "crates/jaic-cli",
+    "crates/jaic-debug",
     "crates/jaic-cli-args",
     "crates/argdef",
     "crates/argdef-derive",

@@ -167,6 +167,7 @@ impl Interp {
     fn compile_continuation(&mut self) -> CompileContinuation {
         let frames = std::mem::take(&mut self.captured);
 
+        self.debug_park();
         debug_assert!(!frames.is_empty(), "compiler entry thunks have bodies");
         CompileContinuation {
             frames,
@@ -185,6 +186,7 @@ impl Interp {
     ) -> CompileCall {
         // Compiler service thunks use the same owning stack above the parked
         // frames, and must unwind back to this boundary before resumption.
+        self.debug_unpark();
         self.restore_compile_boundary(&continuation);
         let outer = std::mem::replace(&mut self.defer_missing_bodies, true);
 

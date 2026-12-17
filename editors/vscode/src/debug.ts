@@ -7,6 +7,7 @@ import * as path from "node:path";
 import * as vscode from "vscode";
 import { setting } from "./settings";
 import { buildArguments, jacketBuildArguments, programPath, reportedProgram } from "./debugBuild";
+import { adapterCommand, followOn, type CompileTimeConfiguration } from "./compileTimeDebug";
 
 export const LLDB_EXTENSION = "vadimcn.vscode-lldb";
 
@@ -94,4 +95,63 @@ async function buildReporting(tool: string, args: string[], env: Record<string, 
   } finally {
     fs.rmSync(folder, { recursive: true, force: true });
   }
+}
+
+/** The debugger for compile-time code: starts `jaic` or `jacket build` as the debug adapter (see `compileTimeDebug.ts`). */
+export class CompileTimeDebugProvider implements vscode.DebugConfigurationProvider, vscode.DebugAdapterDescriptorFactory {
+  constructor(private readonly host: DebugHost) {}
+
+  resolveDebugConfiguration(_folder: vscode.WorkspaceFolder | undefined, config: vscode.DebugConfiguration): vscode.DebugConfiguration | undefined {
+    if (!vscode.workspace.isTrusted) {
+      void vscode.window.showWarningMessage("Jacket: trust this workspace to debug: the compiler runs its compile-time code.");
+      return undefined;
+    }
+    if (config.request === "attach") {
+      if (typeof config.port !== "number" || typeof config.token !== "string") {
+        void vscode.window.showWarningMessage('Jacket: attaching needs the "port" and "token" the compiler printed ("jaic: debugger listening on 127.0.0.1:PORT token=TOKEN").');
+        return undefined;
+      }
+      return config;
+    }
+    const file: string | undefined = config.file ?? vscode.window.activeTextEditor?.document.fileName;
+    if (!file || !file.endsWith(".jai")) {
+      void vscode.window.showWarningMessage('Jacket: name the file to debug: set "file" in the launch configuration, or open a .jai file.');
+      return undefined;
+    }
+    return { ...config, file };
+  }
+
+  createDebugAdapterDescriptor(session: vscode.DebugSession): vscode.DebugAdapterDescriptor | undefined {
+    const config = session.configuration as CompileTimeConfiguration;
+    if (session.configuration.request === "attach") {
+      return new vscode.DebugAdapterServer(session.configuration.port, session.configuration.host ?? "127.0.0.1");
+    }
+    const viaJacket = config.via === "project" || config.via === "script";
+    const tool = viaJacket ? this.host.jacket() : this.host.compiler();
+    if (!tool) return undefined;
+    const extra = setting<string[]>("run.arguments", [], session.workspaceFolder?.uri);
+    const command = adapterCommand(config, config.file ?? "", extra);
+    return new vscode.DebugAdapterExecutable(tool.path, command.args, { cwd: command.cwd, env: { ...process.env, ...tool.env } as Record<string, string> });
+  }
+}
+
+/** Starts the configuration a finished compile-time session names (`followWith`), for example CodeLLDB on the program just built. */
+export function followCompileTimeSessions(): vscode.Disposable {
+  const exits = new Map<string, number>();
+  const tracker = vscode.debug.registerDebugAdapterTrackerFactory("jai-compile-time", {
+    createDebugAdapterTracker(session) {
+      return {
+        onDidSendMessage(message: { type?: string; event?: string; body?: { exitCode?: number } }) {
+          if (message.type === "event" && message.event === "exited" && typeof message.body?.exitCode === "number") exits.set(session.id, message.body.exitCode);
+        },
+      };
+    },
+  });
+  const ended = vscode.debug.onDidTerminateDebugSession((session) => {
+    if (session.type !== "jai-compile-time") return;
+    const next = followOn(session.configuration as CompileTimeConfiguration, exits.get(session.id));
+    exits.delete(session.id);
+    if (next) void vscode.debug.startDebugging(session.workspaceFolder, next);
+  });
+  return vscode.Disposable.from(tracker, ended);
 }

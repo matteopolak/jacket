@@ -267,10 +267,32 @@ impl Interp {
                     .get(g.0 as usize)
                     .is_some_and(|g| g.read_only)
             },
-            (self.profile.is_none() || !profile::exact()) && self.lines.is_none(),
+            code::Form {
+                straighten: (self.profile.is_none() || !profile::exact()) && self.lines.is_none(),
+                debug: self.debugging(),
+            },
             &self.layout,
             self.addresses,
         );
+
+        if self.debugging() {
+            let mut lines: Vec<(u32, u32)> = code
+                .ops
+                .iter()
+                .filter_map(|op| match *op {
+                    code::Op::Line {
+                        file,
+                        line,
+                        ..
+                    } => Some((file, line)),
+                    _ => None,
+                })
+                .collect();
+
+            lines.dedup();
+            self.debug_built(program, &lines);
+        }
+
         let node_size = match &program.stack_trace {
             Some(layout) if func.trace.is_some() => layout.node.size.next_multiple_of(8),
             _ => 0,

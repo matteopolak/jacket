@@ -44,7 +44,7 @@ pub(super) fn call(cx: &Call, interp: &mut Interp) -> Result<Rets, Trap> {
         // Stepping another workspace's compilation is observable.
         interp.effects += 1;
         interp.unit_events.compiler_api("compiler_wait_for_message");
-        let Some(event) = engine::next_event(&cx.shared, interp, ws)? else {
+        let Some(event) = engine::next_event(&cx.shared, interp, cx.program, ws)? else {
             interp.public_api_state.finished.push(ws);
             continue;
         };

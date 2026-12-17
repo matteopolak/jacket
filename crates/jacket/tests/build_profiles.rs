@@ -218,3 +218,25 @@ fn the_real_compiler_builds_with_every_profile() {
         assert!(output.status.success(), "{args:?}: {output:?}");
     }
 }
+
+#[test]
+fn debug_meta_reaches_the_compiler_as_its_compile_time_debug_flag() {
+    let (root, bin) = project();
+
+    for (given, expected) in [
+        ("--debug-meta", "-debug_compile_time"),
+        ("--debug-meta=stdio", "-debug_compile_time=stdio"),
+        ("--debug-meta=5678", "-debug_compile_time=5678"),
+    ] {
+        let (output, seen) = jacket(&root, &bin, &["build", given, "m.jai"]);
+
+        assert!(output.status.success(), "{output:?}");
+        assert!(seen.contains(&expected.to_string()), "{given}: {seen:?}");
+        assert!(!seen.iter().any(|a| a.contains("debug-meta")), "{seen:?}");
+    }
+
+    // Arguments for the program, after `--`, are the program's and never reach the compiler.
+    let (_, seen) = jacket(&root, &bin, &["run", "m.jai", "--", "--debug-meta"]);
+
+    assert!(!seen.iter().any(|a| a.contains("debug")), "{seen:?}");
+}

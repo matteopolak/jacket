@@ -23,6 +23,9 @@ mod compiler_args;
 mod completions;
 #[path = "crash_output.rs"]
 mod crash_output;
+#[cfg(unix)]
+#[path = "debug_meta.rs"]
+mod debug_meta;
 #[path = "dep_dedupe.rs"]
 mod dep_dedupe;
 #[path = "dep_direct.rs"]

@@ -1,9 +1,11 @@
 import * as os from "node:os";
+import * as path from "node:path";
 import * as vscode from "vscode";
 import { affects, moveSettings, setting, updateSetting } from "./settings";
 import { type ClientCapabilities, DidOpenTextDocumentNotification, type FeatureState, LanguageClient, type LanguageClientOptions, type ServerOptions, State, type StaticFeature, TransportKind } from "vscode-languageclient/node";
 import { type JaicCommand, type Tools, compilerMissing, runFile, runJaic, runProgram } from "./commands";
-import { JaiDebugProvider } from "./debug";
+import { CompileTimeDebugProvider, type DebugHost, JaiDebugProvider, followCompileTimeSessions } from "./debug";
+import { compileTimeConfiguration } from "./compileTimeDebug";
 import { debugConfiguration, type ProgramArgument } from "./programLens";
 import { hasPendingOpens, orderPendingOpens } from "./openOrder";
 import { MissingConfiguredTool, type Settings, findCompiler, findFormatter, findJacket, findServer, nodeEnvironment } from "./discovery";
@@ -135,6 +137,14 @@ export async function activate(context: vscode.ExtensionContext): Promise<{ clie
   serverOutput = vscode.window.createOutputChannel("jacket Language Server", { log: true });
   toolchain = new ToolchainManager(context, log);
   const expansions = new ExpansionDocuments(() => client);
+  const debugHost: DebugHost = {
+    compiler: () => {
+      const found = locate(() => findCompiler(settings(), nodeEnvironment(), installed?.dir));
+      return found && { path: found.path, env: toolEnvironment() };
+    },
+    jacket: findJacketTool,
+  };
+  const compileTimeProvider = new CompileTimeDebugProvider(debugHost);
   const tests = new JacketTests({ log, jacket: findJacketTool });
   const programTools: Tools = {
     compiler: () => {
@@ -185,16 +195,28 @@ export async function activate(context: vscode.ExtensionContext): Promise<{ clie
       }),
     ),
     tests,
-    vscode.debug.registerDebugConfigurationProvider(
-      "jai",
-      new JaiDebugProvider({
-        compiler: () => {
-          const found = locate(() => findCompiler(settings(), nodeEnvironment(), installed?.dir));
-          return found && { path: found.path, env: toolEnvironment() };
-        },
-        jacket: findJacketTool,
-      }),
+    vscode.debug.registerDebugConfigurationProvider("jai", new JaiDebugProvider(debugHost)),
+    vscode.debug.registerDebugConfigurationProvider("jai-compile-time", compileTimeProvider),
+    vscode.debug.registerDebugAdapterDescriptorFactory("jai-compile-time", compileTimeProvider),
+    followCompileTimeSessions(),
+    vscode.commands.registerCommand("jai.debugCompileTime", (argument: ProgramArgument) =>
+      vscode.debug.startDebugging(vscode.workspace.getWorkspaceFolder(vscode.Uri.file(argument.file)), compileTimeConfiguration(argument)),
     ),
+    vscode.commands.registerCommand("jacket.debugCompileTime", () => {
+      const editor = vscode.window.activeTextEditor;
+      if (!editor || editor.document.languageId !== "jai") {
+        void vscode.window.showWarningMessage("Jacket: open the .jai file whose compile-time code to debug.");
+        return undefined;
+      }
+      const file = editor.document.fileName;
+      return vscode.debug.startDebugging(vscode.workspace.getWorkspaceFolder(editor.document.uri), {
+        type: "jai-compile-time",
+        request: "launch",
+        name: `Debug compile time of ${path.basename(file)}`,
+        file,
+        via: path.basename(file) === "build.jai" ? "script" : "file",
+      });
+    }),
     vscode.commands.registerCommand("jai.runProgram", (argument: ProgramArgument) => runProgram(argument, programTools)),
     vscode.commands.registerCommand("jai.debugProgram", (argument: ProgramArgument) =>
       vscode.debug.startDebugging(vscode.workspace.getWorkspaceFolder(vscode.Uri.file(argument.file)), debugConfiguration(argument)),

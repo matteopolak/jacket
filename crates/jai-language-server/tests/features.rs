@@ -1281,3 +1281,37 @@ fn inlay_hints_type_value_constants_between_the_colons() {
         );
     }
 }
+
+const AGGREGATES: &str = r#"Color :: enum { RED; GREEN; BLUE; }
+Flags :: enum_flags { READ; WRITE; EXEC; }
+Point :: struct { x: s64; y: s64; }
+Shape :: struct {
+    name: string;
+    origin: Point;
+    color: Color;
+    perms: Flags;
+    ratio: float64;
+}
+make :: () -> Shape {
+    return .{"box", .{1, 2}, .GREEN, .READ | .EXEC, 2.5};
+}
+SHAPE :: #run make();
+main :: () {}
+"#;
+
+/// The hover shows an aggregate the way the compile-time debugger's Variables view does: both
+/// use `jaic::interp::inspect`, and `locals_show_every_kind_of_value_with_its_type`
+/// (`jaic-cli`'s `debug_compile_time` tests) expects this very text.
+#[test]
+fn a_run_result_that_is_a_struct_reads_like_a_debugger_variable() {
+    let mut s = session();
+
+    s.open(uri(), 1, AGGREGATES.into()).unwrap();
+
+    let run = hover(&s, at_nth(AGGREGATES, "#run make", 0, 2));
+
+    assert_eq!(
+        run,
+        "#run = {name = \"box\", origin = {x = 1, y = 2}, color = GREEN, perms = READ | EXEC, ratio = 2.5}: Shape"
+    );
+}

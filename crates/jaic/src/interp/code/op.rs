@@ -333,6 +333,13 @@ pub(in crate::interp) enum Op {
         at: u32,
         n: u32,
     },
+    /// The start of a statement, in the debug form only (`Interp::debug_line`): where a
+    /// breakpoint or a step may stop. Reads and writes nothing else.
+    Line {
+        file: u32,
+        line: u32,
+        col: u32,
+    },
     /// The ending of IR block `block` that has no op of its own (a switch, or unreachable).
     Term {
         block: u32,

@@ -68,6 +68,14 @@ impl Compiler {
     }
 
     /// Run or resume a fully checked thunk without replaying an executed prefix.
+    /// A debugger stopped inside the code about to run needs the types of its variables, which
+    /// are otherwise described once the whole program is written. Describing is idempotent.
+    fn describe_types_for_debugger(&mut self) {
+        if crate::debugger::attached().is_some() {
+            self.collect_debug_types();
+        }
+    }
+
     pub(super) fn call_with_dependencies(
         &mut self,
         function: ir::FuncId,
@@ -83,6 +91,8 @@ impl Compiler {
         {
             facts.closed_calls += 1;
         }
+
+        self.describe_types_for_debugger();
 
         let mut call = self
             .ct
@@ -113,6 +123,8 @@ impl Compiler {
                     if callable && ready {
                         self.ct.interp.mark_callable_ready(function);
                     }
+
+                    self.describe_types_for_debugger();
 
                     call = self
                         .ct

@@ -97,6 +97,7 @@ struct Arg {
     hidden: bool,
     exit: bool,
     attached: bool,
+    bare: bool,
     skip: bool,
     os: bool,
 }
@@ -117,6 +118,7 @@ fn parse_arg(attr: &Attribute) -> syn::Result<Arg> {
             "hidden" => arg.hidden = true,
             "exit" => arg.exit = true,
             "attached" => arg.attached = true,
+            "bare" => arg.bare = true,
             "skip" => arg.skip = true,
             "os" => arg.os = true,
             "conflict" => arg.conflict = Some(meta.value()?.parse()?),
@@ -270,7 +272,7 @@ fn option(
         opt_str(arg.tag.as_ref()),
         opt_str(arg.until.as_ref()),
     );
-    let (hidden, exit, attached, os) = (arg.hidden, arg.exit, arg.attached, arg.os);
+    let (hidden, exit, attached, bare, os) = (arg.hidden, arg.exit, arg.attached, arg.bare, arg.os);
     let literal = quote!(::argdef::Opt {
         id: offset + #id,
         kind: ::argdef::Kind::#kind,
@@ -286,6 +288,7 @@ fn option(
         hidden: #hidden,
         exit: #exit,
         attached: #attached,
+        bare: #bare,
         os: #os,
         until: #until,
         prefix: #prefix,

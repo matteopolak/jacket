@@ -3,9 +3,11 @@ use super::text::{bounded, dedent};
 use super::{IdeExpansion, IdeExpansionKind, MAX_EXPANSIONS, MAX_VARIANTS};
 use crate::ast;
 use crate::ide::IdeFacts;
+use crate::interp::inspect;
+use crate::ir::{Global, RelocTarget};
 use crate::lexer::{QuoteMode, quote};
 use crate::sema::lower::Operand;
-use crate::sema::value::CodeId;
+use crate::sema::value::{Aggregate, CodeId};
 use crate::sema::{Compiler, Value};
 use crate::source::Span;
 
@@ -259,7 +261,9 @@ impl Compiler {
                 let text = literal.clone().unwrap_or_else(|| match value {
                     Value::Proc(p) => self.proc(*p).name.to_string(),
                     Value::Code(c) => format!("#code {}", self.ide_code_text(*c)),
-                    Value::Bytes(_) => format!("{}.{{…}}", self.ty.types.name(*ty)),
+                    Value::Bytes(aggregate) => self
+                        .ide_aggregate_text(*ty, aggregate)
+                        .unwrap_or_else(|| format!("{}.{{…}}", self.ty.types.name(*ty))),
                     other => other.render(&self.ty.types, true),
                 });
 
@@ -281,6 +285,34 @@ impl Compiler {
         };
 
         self.ide_note_expansion(span, IdeExpansionKind::Run, text, detail, output, literal);
+    }
+
+    /// An aggregate constant as the debugger shows a variable of its type: the same formatter
+    /// (`interp::inspect`), reading the constant's bytes and the data its pointers lead to.
+    fn ide_aggregate_text(
+        &mut self,
+        ty: crate::types::TypeId,
+        aggregate: &Aggregate,
+    ) -> Option<String> {
+        let mut types = crate::fxhash::HashMap::default();
+
+        self.describe_closure(vec![ty.0], &mut types);
+
+        let memory = ConstMemory::new(
+            aggregate,
+            &self.out.program.globals,
+            self.ty.types.data_layout(),
+        );
+        let tables = inspect::ProgramTypes {
+            debug_types: &types,
+            memory: &memory,
+        };
+        let place = inspect::Place {
+            addr: ConstMemory::BASE,
+            ty: u64::from(ty.0),
+        };
+
+        Some(inspect::summary(&tables, &memory, place))
     }
 
     /// A constant as Jai source, when it has a literal form.
@@ -322,5 +354,89 @@ impl Compiler {
             String::new(),
             None,
         );
+    }
+}
+
+/// The bytes of an aggregate constant at a made-up address, and after them the data of every
+/// global its pointers name (strings, arrays), so the formatter can follow them.
+struct ConstMemory {
+    regions: Vec<(u64, Vec<u8>)>,
+}
+
+impl ConstMemory {
+    /// Where the constant itself is.
+    const BASE: u64 = 1 << 20;
+    /// The most globals followed; a constant that points at more shows the rest as unreadable.
+    const MAX_GLOBALS: usize = 64;
+
+    fn new(aggregate: &Aggregate, globals: &[Global], layout: &crate::layout::DataLayout) -> Self {
+        let mut regions: Vec<(u64, Vec<u8>)> = vec![(Self::BASE, aggregate.bytes.clone())];
+        let mut placed: Vec<(usize, u64)> = Vec::new();
+        let mut at = 0;
+
+        while at < regions.len() {
+            let relocs = if at == 0 {
+                aggregate.relocs.clone()
+            } else {
+                globals[placed[at - 1].0].relocs.clone()
+            };
+
+            for reloc in relocs {
+                let value = match reloc.target {
+                    RelocTarget::Global(g) => {
+                        let id = g.0 as usize;
+                        let known = placed.iter().find(|(p, _)| *p == id).map(|(_, base)| *base);
+                        let base = match known {
+                            Some(base) => base,
+                            None if placed.len() < Self::MAX_GLOBALS && id < globals.len() => {
+                                let global = &globals[id];
+                                let mut bytes = global.init.clone();
+
+                                bytes.resize(global.size as usize, 0);
+
+                                let last = regions
+                                    .last()
+                                    .map_or(Self::BASE, |(b, d)| b + d.len() as u64);
+                                let base = (last + 4096) & !4095;
+
+                                regions.push((base, bytes));
+                                placed.push((id, base));
+                                base
+                            }
+                            None => continue,
+                        };
+
+                        base.wrapping_add_signed(reloc.addend)
+                    }
+                    // A procedure has no data to follow; any address says it is not null.
+                    _ => 1,
+                };
+                let offset = reloc.offset as usize;
+                let width = layout.pointer_size as usize;
+
+                if let Some(slot) = regions[at].1.get_mut(offset..offset + width) {
+                    layout.write_ptr(slot, value);
+                }
+            }
+
+            at += 1;
+        }
+
+        Self {
+            regions,
+        }
+    }
+}
+
+impl inspect::Memory for ConstMemory {
+    fn read(&self, addr: u64, len: usize) -> Option<Vec<u8>> {
+        let end = addr.checked_add(len as u64)?;
+
+        self.regions.iter().find_map(|(base, bytes)| {
+            let limit = base + bytes.len() as u64;
+
+            (addr >= *base && end <= limit)
+                .then(|| bytes[(addr - base) as usize..(end - base) as usize].to_vec())
+        })
     }
 }

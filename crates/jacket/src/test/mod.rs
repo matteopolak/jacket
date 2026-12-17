@@ -30,7 +30,7 @@ mod report;
 mod review;
 mod shared;
 pub(crate) mod stdlib;
-mod watch;
+pub(crate) mod watch;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};

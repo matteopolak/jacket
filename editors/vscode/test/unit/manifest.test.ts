@@ -67,7 +67,7 @@ describe("workspace trust", () => {
 
 describe("debugging", () => {
   it("contributes the jai debugger and breakpoints in Jai files", () => {
-    assert.deepEqual(manifest.contributes.debuggers.map((d: { type: string }) => d.type), ["jai"]);
+    assert.deepEqual(manifest.contributes.debuggers.map((d: { type: string }) => d.type), ["jai", "jai-compile-time"]);
     assert.deepEqual(manifest.contributes.breakpoints, [{ language: "jai" }]);
   });
 });

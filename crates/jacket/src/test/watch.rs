@@ -61,15 +61,15 @@ impl Watched {
 }
 
 /// `path` with links resolved, so the files a scan finds are the files tests are in.
-pub(super) fn canonical(path: &Path) -> PathBuf {
+pub(crate) fn canonical(path: &Path) -> PathBuf {
     jaic::canonicalize(path).unwrap_or_else(|_| path.to_path_buf())
 }
 
 /// What a scan knows of a file.
-type Stamps = BTreeMap<PathBuf, (SystemTime, u64)>;
+pub(crate) type Stamps = BTreeMap<PathBuf, (SystemTime, u64)>;
 
 /// The `.jai` files below `folders`.
-fn scan(folders: &BTreeSet<PathBuf>) -> Stamps {
+pub(crate) fn scan(folders: &BTreeSet<PathBuf>) -> Stamps {
     let mut stamps = Stamps::new();
     let mut pending: Vec<PathBuf> = folders.iter().cloned().collect();
 
@@ -111,7 +111,10 @@ fn changed(before: &Stamps, now: &Stamps) -> BTreeSet<PathBuf> {
 
 /// Waits until a file differs from `stamps`, then until the files stop changing; `stamps`
 /// becomes what was found, and the files that differ are returned.
-fn wait_for_change(folders: &BTreeSet<PathBuf>, stamps: &mut Stamps) -> BTreeSet<PathBuf> {
+pub(crate) fn wait_for_change(
+    folders: &BTreeSet<PathBuf>,
+    stamps: &mut Stamps,
+) -> BTreeSet<PathBuf> {
     let mut now = scan(folders);
 
     while now == *stamps {

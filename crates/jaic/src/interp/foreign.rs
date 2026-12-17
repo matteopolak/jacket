@@ -795,6 +795,9 @@ impl Interp {
 
         #[cfg(not(target_arch = "wasm32"))]
         self.hand_thunks_to_c(program, argv)?;
+
+        // While C runs this thread may be inside a wait; a debugger lists where it is.
+        let parked = self.debug_park_current();
         let mine = self.take_exec_state();
         let loc = mine.loc;
         // A crash in C names `symbol` and this thread's interpreted call stack.
@@ -808,6 +811,11 @@ impl Interp {
         #[cfg(not(target_arch = "wasm32"))]
         drop(crash_report);
         self.put_exec_state(mine);
+
+        if let Some(me) = parked {
+            self.debug_unpark_thread(me);
+        }
+
         result.map_err(|m| Trap::new(m).at(loc))
     }
 

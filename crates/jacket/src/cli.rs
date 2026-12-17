@@ -7,8 +7,8 @@ use std::ffi::OsString;
 use clap::{Parser, Subcommand};
 
 /// The commands whose arguments belong to a tool.
-pub(crate) const TOOL_COMMANDS: [&str; 10] = [
-    "build", "check", "run", "lint", "fmt", "lsp", "jaic", "jailint", "jailsp", "jaifmt",
+pub(crate) const TOOL_COMMANDS: [&str; 11] = [
+    "build", "check", "run", "watch", "lint", "fmt", "lsp", "jaic", "jailint", "jailsp", "jaifmt",
 ];
 
 const ABOUT: &str =
@@ -24,6 +24,11 @@ src/main.jai or module.jai), and `[experimental]` settings become jaic flags unl
 `--profile NAME` (`--release` for `--profile release`) picks a build profile, `debug` by default;
 its settings become jaic flags unless you pass flags that choose them. `--print-profile` prints
 the profile's settings instead of building. These three are jacket's and never reach jaic.
+`--debug-meta[=stdio|PORT]` starts a debugger session for the compile-time code (the build
+script, its metaprogram and every `#run`): jaic prints its address and waits for a client
+(docs/tools/debugging-compile-time-code.md). It reaches jaic as `-debug_compile_time`.
+`jacket watch` builds again whenever a `.jai` file changes; with `--debug-meta` it keeps one session
+across the builds.
 
 A command that is none of these runs `jacket-<command>` from PATH, as `cargo` does.
 
@@ -65,6 +70,10 @@ pub(crate) enum Command {
     /// Build, then run the program; arguments after `--` go to it (`-interp` runs it in jaic)
     #[command(disable_help_flag = true, trailing_var_arg = true)]
     Run(Passthrough),
+    /// Build, then build again whenever a `.jai` file changes (`--debug-meta` keeps one debugger
+    /// session across the builds)
+    #[command(disable_help_flag = true, trailing_var_arg = true)]
+    Watch(Passthrough),
     /// Lint with `jailint` (`--fix`, `-D warnings`, paths)
     #[command(disable_help_flag = true, trailing_var_arg = true)]
     Lint(Passthrough),

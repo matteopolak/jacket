@@ -16,6 +16,7 @@ path = "src/main.rs"
 argdef = { path = "../argdef" }
 jaic = { path = "../jaic" }
 jaic-cli-args = { path = "../jaic-cli-args" }
+jaic-debug = { path = "../jaic-debug" }
 jacket-config = { path = "../jacket-config" }
 jaic-llvm = { path = "../jaic-llvm", optional = true, default-features = false }
 jaic-cranelift = { path = "../jaic-cranelift", optional = true }

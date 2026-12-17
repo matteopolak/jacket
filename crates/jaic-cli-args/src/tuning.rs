@@ -45,6 +45,15 @@ pub struct Tuning {
     /// steps (loop iterations and calls) one compile-time run may execute before it fails (default 1000000000; 0: no limit)
     #[arg(name = "-run_budget", value = "steps", needs = "a number of steps", parse = read_run_budget)]
     pub run_budget: Option<u64>,
+    // `-debug_compile_time[=stdio|PORT]`: a debugger for the code the compile runs.
+    /// serve a debugger for compile-time code (#run, metaprograms) on 127.0.0.1, or as =stdio, or on =PORT, and wait for a Debug Adapter Protocol client (docs/tools/debugging-compile-time-code.md)
+    #[arg(
+        name = "-debug_compile_time",
+        value = "stdio|PORT",
+        bare,
+        section = "Diagnostics and output"
+    )]
+    pub debug_compile_time: Option<String>,
     // The `-dev_*` flags, for studying the compiler (unlisted in `-help`).
     /// print the records the module cache would write for the unit whose entry file is the input
     #[arg(name = "-dev_unit_records", hidden)]

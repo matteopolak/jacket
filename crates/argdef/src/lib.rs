@@ -37,7 +37,7 @@
 //! (a switch that stores `expr`), `conflict = "message"` (with `set` on an `Option` field: two
 //! different constants are refused), `skip` (a field that is not an option), `with = path` (`fn(&mut Struct, &str, &str) -> Result<(),
 //! Error>` stores a value itself), `os` (the value is kept as the OS gave it, for an `OsString` or `PathBuf` field: `FromOsArg`), `attached` (a short option may be glued to its value:
-//! `-Dwarnings`), `hidden` (accepted, not listed), `exit` (stop parsing there), `positional`
+//! `-Dwarnings`), `bare` (the value is optional and only inline: `-name` alone gives an empty one, `-name=x` gives `x`), `hidden` (accepted, not listed), `exit` (stop parsing there), `positional`
 //! (`Vec<String>`), `rest = "-"` with `until = "--"` (`Option<Vec<String>>`: everything after the
 //! marker), `group = "+"` (`Vec<impl Group>`: `+Name` and the arguments after it) and `flatten`
 //! (the fields of another [`Args`] struct). A field may carry several `#[arg]`s, each a spelling

@@ -11,6 +11,7 @@ use super::{
     DataSegment, Event, Interp, ProgramSource, ProvidedImport, ReportSeverity, SharedWorkspaces,
     Stage, TOP_LEVEL_WORKSPACE, Trap, Workspace, Workspaces, option_snapshot::Snapshot, step,
 };
+use crate::ir::Program;
 use crate::records::Item;
 use crate::sema::value::CodeId;
 
@@ -283,6 +284,7 @@ pub(super) fn import_folder(interp: &Interp, value: String) -> String {
 pub(super) fn next_event(
     shared: &SharedWorkspaces,
     interp: &mut Interp,
+    program: &Program,
     id: i64,
 ) -> Result<Option<Event>, Trap> {
     if id == shared.borrow().current_id() || id == TOP_LEVEL_WORKSPACE {
@@ -303,7 +305,13 @@ pub(super) fn next_event(
 
         drop(reg);
         let mut budget = interp.step_budget;
+
+        // A debugger shows this run's stack under the stack of whatever stops in the workspace.
+        interp.debug_nested_enter(program);
+
         let stepped = step(shared, id, &mut budget, true);
+
+        interp.debug_nested_leave();
 
         interp.step_budget = budget;
         stepped.map_err(trap)?;
