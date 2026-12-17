@@ -802,6 +802,10 @@ impl Compiler {
     /// error even in a struct the program never touches; demand-driven checking alone would
     /// miss it.
     /// Polymorphic structs are checked per instance, when one is made.
+    /// Only in the modules whose unreferenced declarations are checked at all
+    /// (`checks_unreferenced_in`): with the default dead-code elimination that is the program's
+    /// own, as for its procedures. The structs of an imported module are laid out when something
+    /// names them, which is also what lets a unit made from stored records skip the rest.
     fn check_declared_structs(&mut self) -> Result<()> {
         let mut index = 0;
 
@@ -814,7 +818,8 @@ impl Compiler {
             if !matches!(
                 self.scope(e.scope).kind,
                 ScopeKind::Module | ScopeKind::File | ScopeKind::Root
-            ) {
+            ) || !self.checks_unreferenced_in(self.scope(e.scope).module)
+            {
                 continue;
             }
 

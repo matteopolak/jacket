@@ -338,5 +338,7 @@ fn every_test_file_is_built() {
 mod table_memory;
 #[path = "unit_import.rs"]
 mod unit_import;
+#[path = "unit_memory.rs"]
+mod unit_memory;
 #[path = "unit_roundtrip.rs"]
 mod unit_roundtrip;

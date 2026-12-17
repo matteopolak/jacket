@@ -9,12 +9,13 @@
 //!    base (the folder of the nearest `jacket.toml`, else the workspace folder holding the file).
 //! 2. `import-path` of the nearest `jacket.toml`, relative to it, and for a test file of a
 //!    library (`tests/*.jai` beside a `module.jai`) the folder above the library.
-//! 3. The string literals a project entry file (`[project] entry`, an inferred entry, or the root
-//!    itself) writes in a statement that mentions `import_path`: `array_add(*import_path,
-//!    "modules");`, `options.import_path = .["a", "b"];`. Relative paths are taken from the
-//!    entry's folder and from the project base. Computed paths (a `%` format, a variable) are
-//!    not followed by this scan, but once the metaprogram has run (`semantic::BuildFacts`) its
-//!    recorded `import_path` replaces the scan for that entry, computed paths included.
+//! 3. What a project entry file (`[project] entry`, an inferred entry, or the root itself) adds
+//!    with a metaprogram. A workspace that may run it (trusted) takes the `import_path` the run
+//!    recorded (`semantic::BuildFacts`), computed paths included: nothing before it has run.
+//!    An untrusted one has only the text: the string literals the entry writes in a statement
+//!    that mentions `import_path` (`array_add(*import_path, "modules");`,
+//!    `options.import_path = .["a", "b"];`), relative to the entry's folder and the project
+//!    base; computed paths (a `%` format, a variable) are not followed.
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
@@ -149,33 +150,7 @@ impl Sources<'_> {
 
             deps.push(entry.clone());
 
-            // A metaprogram that ran: the folders its build options really had.
-            if let Some(facts) = index.builds.get(&self.key(&entry)) {
-                dirs.extend(
-                    facts
-                        .programs
-                        .iter()
-                        .flat_map(|p| p.import_dirs.iter().cloned()),
-                );
-                continue;
-            }
-
-            let here = entry.parent().unwrap_or(Path::new("/")).to_path_buf();
-
-            for path in &self.scan(index, &entry).import_paths {
-                let path = Path::new(&path);
-
-                if path.is_absolute() {
-                    dirs.push(project::normalize(path));
-                    continue;
-                }
-
-                dirs.push(project::normalize(&here.join(path)));
-
-                if let Some(base) = &base {
-                    dirs.push(project::normalize(&base.join(path)));
-                }
-            }
+            dirs.extend(self.metaprogram_dirs(index, &entry, base.as_deref()));
         }
 
         let mut seen = BTreeSet::new();
@@ -184,6 +159,50 @@ impl Sources<'_> {
         deps = deps.iter().map(|file| self.key(file)).collect();
         dirs.retain(|d| seen.insert(d.clone()) && self.is_dir(d));
         (dirs, deps)
+    }
+}
+
+impl Sources<'_> {
+    /// The module folders the build metaprogram `entry` adds. A workspace that may run it
+    /// takes the folders its build options really had, computed paths included, once it has
+    /// run (none before). One that may not has only the text: the string literals the entry
+    /// writes in a statement that mentions `import_path`, relative paths taken from the
+    /// entry's folder and from the project `base`.
+    fn metaprogram_dirs(
+        &self,
+        index: &mut Index,
+        entry: &Path,
+        base: Option<&Path>,
+    ) -> Vec<PathBuf> {
+        if self.trusted {
+            return index
+                .builds
+                .get(&self.key(entry))
+                .into_iter()
+                .flat_map(|facts| facts.programs.iter())
+                .flat_map(|program| program.import_dirs.iter().cloned())
+                .collect();
+        }
+
+        let here = entry.parent().unwrap_or(Path::new("/")).to_path_buf();
+        let mut dirs = Vec::new();
+
+        for path in &self.scan(index, entry).import_paths {
+            let path = Path::new(&path);
+
+            if path.is_absolute() {
+                dirs.push(project::normalize(path));
+                continue;
+            }
+
+            dirs.push(project::normalize(&here.join(path)));
+
+            if let Some(base) = base {
+                dirs.push(project::normalize(&base.join(path)));
+            }
+        }
+
+        dirs
     }
 }
 

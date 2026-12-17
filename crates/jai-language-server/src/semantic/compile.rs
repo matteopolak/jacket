@@ -233,6 +233,7 @@ pub(super) fn compile(
         jaic::project::add_import_dirs(&mut options.import_paths, dirs);
         // The target `jaic -check -os <os>` would use.
         jaic::target::select_os_cpu(&mut options, os, None);
+        options.unit_cache = Some(super::units::shared());
         // A library file the user has open is checked whole: its own bodies are what they ask
         // about.
         options.defer_library_bodies = defer_library_bodies

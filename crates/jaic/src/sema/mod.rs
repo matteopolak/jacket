@@ -329,6 +329,10 @@ pub struct Options {
     /// them instead of from source. Nothing checks that the stored unit is still the source's:
     /// it is for measuring, until the store validates what it keeps.
     pub unit_store: Option<PathBuf>,
+    /// Units of the standard library kept in memory by the process (see `unit_cache::UnitCache`):
+    /// a unit found there is declared from its records instead of from source. It is served only
+    /// while the file system names one state of the library (`FileSystem::stdlib_epoch`).
+    pub unit_cache: Option<Arc<unit_cache::UnitCache>>,
     /// Load `Runtime_Support` (entry point, context initialization) for programs.
     pub runtime_support: bool,
     /// Bytes of temporary storage the program gets.
@@ -528,6 +532,7 @@ impl Options {
             preload: None,
             preload_stdlib: None,
             unit_store: None,
+            unit_cache: None,
             runtime_support: true,
             temporary_storage_size: DEFAULT_TEMPORARY_STORAGE_SIZE,
             array_bounds_check: true,
@@ -738,6 +743,8 @@ pub struct Compiler {
     /// the count, the generation and the number of calls at the last check.
     #[cfg(debug_assertions)]
     namespace_check: std::cell::Cell<(usize, u64, u32)>,
+    /// What this compile used of `Options::unit_cache`.
+    pub unit_uses: unit_cache::UnitUses,
     /// Warnings, deferred failures and declaration dependencies.
     pub diag: Diagnostics,
     /// The editor analysis this compile records for, if any (`crate::ide`).
@@ -810,6 +817,7 @@ impl Compiler {
             ed: crate::ide::Editor::default(),
             #[cfg(debug_assertions)]
             namespace_check: std::cell::Cell::new((0, 0, 0)),
+            unit_uses: unit_cache::UnitUses::default(),
             ct: CompileTime::new(layout),
         };
 

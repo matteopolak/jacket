@@ -147,3 +147,14 @@ fn an_option_the_module_never_reads_is_not_in_its_set() {
         assert!(!line.contains(option), "{line}");
     }
 }
+
+#[test]
+fn the_report_ends_with_what_keeping_the_units_would_come_to() {
+    let lines = stats();
+    let last = lines.last().unwrap();
+
+    assert!(
+        last.starts_with("unit cache: ") && last.ends_with(" bytes"),
+        "{lines:#?}"
+    );
+}

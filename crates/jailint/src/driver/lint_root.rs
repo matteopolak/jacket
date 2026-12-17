@@ -347,6 +347,12 @@ pub(super) fn lint_root(root: &Program, index: usize, shared: &Shared) -> RootRe
     }
 }
 
+/// Whether `d` is a warning. The compiler also keeps the rejections it reads past in its list of
+/// warnings; those are errors, settle the compile's result, and have no level to look up.
+fn is_warning(d: &jaic::diagnostics::Diagnostic) -> bool {
+    d.severity == jaic::diagnostics::Severity::Warning
+}
+
 /// The compiler's warnings in `files`, at the levels the settings give them, as findings named
 /// by their code. Only the command line reports them: the language server already shows
 /// the compiler's diagnostics.
@@ -370,7 +376,10 @@ fn compiler_warnings(
     let mut silencer = jaic::suppress::Silencer::default();
 
     for warning in &*compiler.diag.warnings {
-        if !files.contains(&warning.span.file) || silencer.silences(compiler, warning) {
+        if !is_warning(warning)
+            || !files.contains(&warning.span.file)
+            || silencer.silences(compiler, warning)
+        {
             continue;
         }
 
@@ -551,5 +560,36 @@ fn stub_entry(
         own.map(|(id, _)| *id)
     } else {
         None
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use jaic::diagnostics::{Code, Diagnostic};
+    use jaic::source::Span;
+
+    use super::is_warning;
+
+    #[test]
+    fn a_rejected_form_the_checker_read_past_is_not_a_warning() {
+        let rejected = Diagnostic::new(Code::SpreadWithOtherArguments, Span::NONE, "rejected");
+        let warning = Diagnostic::new(Code::UnreachableStatements, Span::NONE, "warned");
+
+        assert!(!is_warning(&rejected));
+        assert!(is_warning(&warning));
+    }
+
+    /// Every warning the compiler can record, from its own list, has a level to look up.
+    #[test]
+    fn every_compiler_warning_has_a_level() {
+        let config = crate::config::Config::default();
+
+        for code in Code::ALL
+            .iter()
+            .copied()
+            .filter(|c| c.severity() == jaic::diagnostics::Severity::Warning && c.area() != "tools")
+        {
+            config.compiler_level(code, std::path::Path::new("main.jai"));
+        }
     }
 }

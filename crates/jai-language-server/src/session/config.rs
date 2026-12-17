@@ -77,7 +77,10 @@ impl Session {
     /// Messages for the user the server has found since the last call (a settings file that
     /// does not parse), each to be sent once.
     pub fn take_logs(&self) -> Vec<String> {
-        self.index.borrow_mut().take_logs()
+        let mut logs = self.index.borrow_mut().take_logs();
+
+        logs.extend(crate::semantic::take_unit_logs());
+        logs
     }
 
     /// Messages for the user (see `take_logs` for the log lines).
@@ -237,17 +240,19 @@ impl Session {
     /// metaprograms, computed `#insert`). Trusted by default. A change drops the compiles made
     /// under the other setting; the caller republishes diagnostics.
     pub fn set_trusted(&mut self, trusted: bool) {
-        if self.semantic.borrow().trusted() != trusted {
+        if self.workspace_trusted.get() != trusted {
             self.workspace_diagnostics.borrow_mut().clear();
             self.polymorph_index.borrow_mut().clear();
             self.call_graphs.borrow_mut().clear();
             self.semantic.borrow_mut().set_trusted(trusted);
+            self.workspace_trusted.set(trusted);
             // Without trust nothing runs, so discovery falls back to the static scan; what
             // earlier runs recorded goes with the cache.
             let mut index = self.index.borrow_mut();
 
             index.record_builds(std::collections::BTreeMap::new());
             index.probed.clear();
+            index.import_dirs.clear();
             self.synced_builds.set(0);
             self.touch();
         }
@@ -283,7 +288,7 @@ impl Session {
     /// Whether the workspace's compile-time code may run (see `set_trusted`); true by
     /// default.
     pub fn trusted(&self) -> bool {
-        self.semantic.borrow().trusted()
+        self.workspace_trusted.get()
     }
 
     pub(crate) fn semantic_revision(&self) -> u64 {

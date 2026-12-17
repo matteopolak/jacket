@@ -3,12 +3,14 @@
 pub mod codec;
 mod export;
 mod import;
+mod memory;
 pub(in crate::sema) use import::Replay;
 pub mod records;
 
 pub use export::{
-    ExportError, LoadedUnit, export_unit, export_unit_with, loaded_units, reexport_unit,
+    ExportError, LoadedUnit, UnitFill, export_unit, export_unit_with, loaded_units, reexport_unit,
 };
+pub use memory::{CacheStats, Lookup, UnitCache, UnitKey, UnitUses};
 
 /// The file of the unit whose path (as `UnitRef::path` writes it) is `unit` and whose parameters
 /// are `params`, in the store `dir`.

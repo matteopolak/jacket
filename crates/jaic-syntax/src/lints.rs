@@ -379,6 +379,7 @@ const TABLE: &[LintInfo] = &[
         Category::Restriction,
         "code that cannot work, or misbehaves, with no operating system or on a microcontroller",
     ),
+    LintInfo::warning("host-twin-unavailable", "a cross build could not make the host compiler that runs compile-time code, so that code runs on the target compiler"),
     LintInfo::jailint(
         "identical_branches",
         Category::Suspicious,

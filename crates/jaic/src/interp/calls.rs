@@ -44,6 +44,9 @@ pub(super) fn suspended<T>(result: &Res<T>) -> bool {
     matches!(result, Err(trap) if trap.suspends_frames())
 }
 
+/// What a call asked of the interpreter after it closed traps with.
+pub const CLOSED: &str = "compile-time code no longer runs: the compile is over";
+
 impl Interp {
     /// Run `func` for C, on whichever thread now holds the baton: on a value stack of its own,
     /// since a thread inside a native call keeps its frames.
@@ -81,7 +84,8 @@ impl Interp {
     /// Call a function with raw argument values.
     pub fn call(&mut self, program: &Program, func: FuncId, args: &[u64]) -> Res<Vec<u64>> {
         if self.closed {
-            return self.trap("compile-time code no longer runs: the compile is over");
+            self.refused_calls += 1;
+            return self.trap(CLOSED);
         }
 
         // Runtime startup loads linked requirements even when the program never

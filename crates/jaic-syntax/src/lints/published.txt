@@ -39,6 +39,7 @@ format-extra-argument
 format-missing-argument
 format_push_string
 freestanding
+host-twin-unavailable
 identical_branches
 identical_case_bodies
 identical_operands

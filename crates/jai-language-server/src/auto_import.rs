@@ -343,6 +343,9 @@ pub(crate) struct Open<'a> {
 pub(crate) struct Sources<'a> {
     /// Only transactional background scans may return partial results.
     stoppable: bool,
+    /// The workspace may run its metaprograms (`Session::trusted`): where they add module
+    /// folders is then what they recorded, not what their text appears to say.
+    pub(crate) trusted: bool,
     pub(crate) env: &'a Environment,
     pub(crate) open: HashMap<PathBuf, Open<'a>>,
     /// `canonical_key` of the paths asked about, each a few file system calls: the session's,
@@ -401,6 +404,7 @@ impl Session {
         Sources {
             open,
             scans: self.workspace_scanner.borrow().scans(),
+            trusted: self.trusted(),
             ..Sources::bare(env, keys, self.index_store.as_deref())
         }
     }
@@ -415,6 +419,7 @@ impl<'a> Sources<'a> {
     ) -> Self {
         Sources {
             stoppable: false,
+            trusted: false,
             env,
             open: HashMap::default(),
             keys,

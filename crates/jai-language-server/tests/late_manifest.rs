@@ -34,7 +34,12 @@ impl Client {
     /// Answers the server's own requests (refreshes) as an editor does.
     fn answer(&mut self, out: &[Value]) {
         for message in out {
-            if message["method"] == "window/showMessage" || message["method"] == "window/logMessage"
+            // What the server tells the user, and its warnings and errors: not the info lines it
+            // logs (how the unit cache did).
+            let info = message["params"]["type"] == 3;
+
+            if message["method"] == "window/showMessage"
+                || (message["method"] == "window/logMessage" && !info)
             {
                 self.notes.push(message["params"]["message"].to_string());
             }

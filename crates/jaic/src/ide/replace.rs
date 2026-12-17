@@ -336,7 +336,10 @@ impl Compiler {
 
     /// The file whose own text numbers the lines of the block at `span`, and the first and last
     /// of them: for a block already replaced, the lines the first replacement took.
-    fn block_lines(&self, span: crate::source::Span) -> (crate::source::FileId, u32, u32) {
+    pub(super) fn block_lines(
+        &self,
+        span: crate::source::Span,
+    ) -> (crate::source::FileId, u32, u32) {
         let source = self.src.sources.get(span.file);
 
         match source.segment_of() {
@@ -480,9 +483,61 @@ fn is_plain(stmts: &[ast::Stmt]) -> bool {
     plain
 }
 
+/// Whether `stmts` hold anything that runs compile-time code or loads more source (`#run`,
+/// `#insert`, `#code`, `#import`, `#load`, `#asm`, `#add_context`): what a finished compile cannot
+/// do again, however plain the rest is.
+pub(super) fn runs_code(stmts: &[ast::Stmt]) -> bool {
+    let mut found = false;
+    let mut inner: Vec<&[ast::Stmt]> = Vec::new();
+
+    ast::walk::walk(stmts, &mut |node, _| {
+        found |= match node {
+            Node::Expr(e) => {
+                // The walk does not enter these: what they hold is looked at below.
+                match &e.kind {
+                    E::Proc(lit) => inner.extend(lit.body().map(|b| b.stmts.as_slice())),
+                    E::Struct(lit) => {
+                        inner.push(&lit.body);
+                        inner.extend(lit.modify.as_ref().map(|b| b.stmts.as_slice()));
+                    }
+                    E::Enum(_) => found = true,
+                    _ => {}
+                }
+
+                matches!(
+                    e.kind,
+                    E::Run { .. } | E::Code(_) | E::Insert(_) | E::Asm(_)
+                )
+            }
+            Node::Stmt(s) => matches!(
+                &s.kind,
+                S::Run(_) | S::Insert(_) | S::Import(_) | S::Load { .. } | S::AddContext(_)
+            ),
+        };
+        !found
+    });
+
+    found || inner.into_iter().any(runs_code)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_declaration_that_runs_code_anywhere_in_it_is_found() {
+        let parse = |text: &str| {
+            let text: Arc<str> = text.into();
+            let range = 0..text.len();
+
+            crate::parser::parse_decl_range(crate::source::FileId(0), &text, range, None).unwrap()
+        };
+
+        assert!(runs_code(&[parse("f :: () { #insert \"x := 1;\"; }")]));
+        assert!(runs_code(&[parse("f :: () { if true { #run g(); } }")]));
+        assert!(runs_code(&[parse("K :: #run g();")]));
+        assert!(!runs_code(&[parse("f :: () { x := 1; }")]));
+    }
 
     #[test]
     fn a_body_that_declares_something_is_not_plain() {

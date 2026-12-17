@@ -17,6 +17,7 @@ pub(crate) use compile_calls::CompileCall;
 mod crash;
 mod errno;
 #[cfg(not(target_arch = "wasm32"))]
+pub use calls::CLOSED;
 pub use crash::CRASH_STATUS;
 mod addresses;
 mod arith;
@@ -349,6 +350,8 @@ pub struct Interp {
     fiber_trap: Option<Trap>,
     /// `release_code` ran: no code runs anymore.
     closed: bool,
+    /// Calls asked of the interpreter after it was closed, each of which trapped.
+    refused_calls: u64,
     /// The lines run, for `-interp -coverage`; `None` when it is off.
     lines: Option<Box<line_cover::Lines>>,
     /// Which notes the program reads, for the editor; `None` when nothing asked
@@ -584,6 +587,7 @@ impl Interp {
             ))]
             fiber_trap: None,
             closed: false,
+            refused_calls: 0,
             lines: line_cover::enabled().then(Default::default),
             note_watch: None,
         }
@@ -623,6 +627,12 @@ impl Interp {
     /// `release_code` ran: no code runs anymore.
     pub fn is_closed(&self) -> bool {
         self.closed
+    }
+
+    /// How many calls were asked of it after it closed (see `is_closed`): an editor check that
+    /// made one answers for a compile that would have run the code.
+    pub fn refused_calls(&self) -> u64 {
+        self.refused_calls
     }
 
     pub fn release_code(&mut self) {

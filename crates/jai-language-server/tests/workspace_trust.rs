@@ -225,3 +225,49 @@ fn command_line_flag_is_documented() {
 
     assert!(String::from_utf8_lossy(&out.stdout).contains("--untrusted"));
 }
+
+/// A metaprogram that adds a module folder by a literal and one by a computed name.
+const FOLDERS: &str = "#import \"Basic\";\n#import \"Compiler\";\n#run build();\nbuild :: () {\n    \
+    w := compiler_create_workspace(\"app\");\n    \
+    options := get_build_options(w);\n    options.output_type = .NO_OUTPUT;\n    \
+    array_add(*options.import_path, \"literal\");\n    \
+    array_add(*options.import_path, tprint(\"%1%2\", \"comp\", \"uted\"));\n    \
+    set_build_options(options, w);\n    add_build_file(\"main.jai\", w);\n}\n";
+
+fn import_errors(dir_name: &str, trusted: bool) -> Vec<String> {
+    let main = "#import \"Basic\";\n#import \"Literal\";\n#import \"Computed\";\n\
+        main :: () {\n    print(\"%\\n\", literal_value + computed_value);\n}\n";
+    let dir = project(
+        dir_name,
+        &[
+            ("first.jai", FOLDERS),
+            ("main.jai", main),
+            ("literal/Literal.jai", "literal_value :: 1;\n"),
+            ("computed/Computed.jai", "computed_value :: 2;\n"),
+        ],
+    );
+    let (mut s, uri, _) = open_file(&dir, "main.jai");
+
+    s.set_trusted(trusted);
+    s.diagnostics(&uri)
+        .unwrap()
+        .into_iter()
+        .filter(|d| d.severity == jai_language_server::DiagnosticSeverity::Error)
+        .map(|d| d.message)
+        .collect()
+}
+
+#[test]
+fn a_trusted_workspace_takes_the_module_folders_the_metaprogram_recorded() {
+    // The run recorded both folders, the computed one too.
+    assert_eq!(import_errors("folders-trusted", true), Vec::<String>::new());
+}
+
+#[test]
+fn an_untrusted_workspace_reads_the_module_folders_from_the_metaprogram_text() {
+    // Nothing ran: the literal folder is read from the text, the computed one is not.
+    let errors = import_errors("folders-untrusted", false);
+
+    assert!(errors.iter().any(|e| e.contains("Computed")), "{errors:?}");
+    assert!(!errors.iter().any(|e| e.contains("Literal")), "{errors:?}");
+}

@@ -442,7 +442,7 @@ impl<C: Choices> Rig<'_, C> {
                     cost.roots.push(record.root.clone());
                     cost.seconds += record.seconds;
                 }
-                CompileKind::Body => cost.bodies += 1,
+                CompileKind::Body | CompileKind::Declaration => cost.bodies += 1,
             }
         }
 

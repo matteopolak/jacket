@@ -12,6 +12,7 @@ mod overlay;
 mod parses;
 mod queries;
 mod shift;
+mod units;
 
 use std::cell::RefCell;
 use std::collections::BTreeMap;
@@ -37,6 +38,7 @@ pub(crate) use self::queries::CheckFinding;
 pub(crate) use self::queries::EvalCost;
 pub(crate) use self::queries::LimitKind;
 pub(crate) use self::shift::{Shift, common_ends};
+pub(crate) use self::units::take_logs as take_unit_logs;
 
 /// Where the language server finds modules: a file system for everything that is not an open
 /// document, and compiler options for a main file (import paths, Preload, target). A clone

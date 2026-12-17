@@ -23,6 +23,7 @@ use crate::diagnostics::Diagnostic;
 use crate::fxhash::{HashMap, HashSet};
 use crate::sema::Compiler;
 use crate::sema::scope::{EntityKind, UsingEntry};
+use crate::sema::value::ProcId;
 use crate::sema::{ProcTypeParams, procs::Signature};
 use crate::source::{FileId, Span};
 
@@ -632,6 +633,12 @@ impl Compiler {
 
         for &id in &ids.procs {
             let info = &mut self.pr.procs[id];
+            // A procedure an edit took out is left in the table, its text replaced.
+            let gone = self
+                .ed
+                .facts()
+                .is_some_and(|facts| facts.gone.contains(&ProcId(id as u32)));
+            let before = stale.replace(gone);
 
             if ours(info.lit.header.span) {
                 r.proc_lit(&info.lit);
@@ -644,6 +651,8 @@ impl Compiler {
             {
                 signature(Arc::make_mut(sig), &mut r, &ours);
             }
+
+            stale.set(before);
         }
 
         if let Some(facts) = self.ed.facts_mut() {

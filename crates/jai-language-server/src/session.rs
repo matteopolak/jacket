@@ -325,6 +325,9 @@ pub struct Session {
     /// answer while that compile is out of the cache (see `decorations`).
     kept_decorations: RefCell<decorations::KeptDecorations>,
     /// Each document's last whole semantic classification (see `Session::spliced_pieces`).
+    /// Whether the workspace may run its compile-time code, as `semantic::Cache` has it, kept
+    /// here so it can be read while the cache is borrowed.
+    workspace_trusted: Cell<bool>,
     token_history: RefCell<BTreeMap<DocumentUri, tokens::TokenHistory>>,
 }
 
@@ -404,6 +407,7 @@ impl Session {
             indexing: Indexing::Programs,
             published_lints: RefCell::default(),
             kept_decorations: RefCell::default(),
+            workspace_trusted: Cell::new(true),
             token_history: RefCell::default(),
         }
     }

@@ -70,6 +70,11 @@ impl Job {
         // made here, where nothing waits for it, once for the server and not at the first
         // publication of an error.
         compiled.compiler.ide_prepare_name_suggestions();
+        // The library's units this compile read from source are kept for the next one, made off
+        // this thread once the compile has answered.
+        let fill = compiled.compiler.unit_cache_fill();
+
+        super::units::note_and_fill(compiled.compiler.unit_uses, fill);
 
         compiled.calls = open_calls(&compiled, open.keys());
         compiled.parses = super::parses::parses(&open);

@@ -128,6 +128,21 @@ fn adding_an_unrelated_name_checks_no_body() {
     assert!(edited.errors.is_empty());
 }
 
+/// A procedure nothing calls is checked all the same, as a fresh check of the program does: its
+/// errors are the edit's.
+#[test]
+fn a_declaration_nothing_uses_is_checked_when_it_is_added() {
+    let mut program = Program::new(PROGRAM);
+    let edited = program.add("lonely :: () { x: s64 = \"text\"; }\n", "lonely :: ");
+
+    assert!(edited.bodies.is_empty(), "{:?}", edited.bodies);
+    assert!(
+        edited.errors.iter().any(|e| e.message.contains("s64")),
+        "{:?}",
+        edited.errors
+    );
+}
+
 /// A body that failed on a missing name is checked again when the name is declared.
 #[test]
 fn declaring_a_missing_name_mends_the_body_that_missed_it() {
@@ -204,4 +219,52 @@ fn an_edit_that_is_not_a_declaration_or_names_nothing_is_refused() {
     }]);
 
     assert_eq!(refused.err(), Some(DeclarationRefused::NoSuchDeclaration));
+}
+
+/// A declaration rewritten in the document is read from the new text, in place of the old, and
+/// can be rewritten again.
+#[test]
+fn a_declaration_rewritten_in_the_text_is_replaced_and_can_be_replaced_again() {
+    let mut program = Program::new(PROGRAM);
+    let h = program.proc_named("h");
+    let old = "f :: (a: s64) -> s64 { return a; }";
+    let first = PROGRAM.replace(old, "f :: (a: string) -> s64 { return 1; }");
+    let text: Arc<str> = first.as_str().into();
+    let at = first.find("f :: ").unwrap();
+    let end = at + first[at..].find('\n').unwrap();
+    let span = program.declaration_span("f :: ");
+    let edited = program
+        .compiler
+        .ide_replace_declaration(span, &text, at..end)
+        .unwrap();
+
+    assert!(edited.bodies.contains(&h), "{:?}", edited.bodies);
+    assert!(!edited.errors.is_empty(), "h calls f with a number");
+
+    // Rewritten back, in the segment the first rewrite made.
+    let segment = program
+        .compiler
+        .ide_declaration_containing(
+            program
+                .compiler
+                .src
+                .sources
+                .len()
+                .checked_sub(1)
+                .map(|n| FileId(n as u32))
+                .unwrap(),
+            at as u32 + 1,
+            at as u32 + 2,
+        )
+        .expect("the new declaration is found by its place in the text");
+    let text: Arc<str> = PROGRAM.into();
+    let at = PROGRAM.find("f :: ").unwrap();
+    let end = at + PROGRAM[at..].find('\n').unwrap();
+    let edited = program
+        .compiler
+        .ide_replace_declaration(segment, &text, at..end)
+        .unwrap();
+
+    assert!(edited.bodies.contains(&h), "{:?}", edited.bodies);
+    assert!(edited.errors.is_empty(), "{:?}", edited.errors);
 }

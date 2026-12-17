@@ -267,6 +267,19 @@ fn compile_and_run(mut cli: Cli) -> ExitCode {
                 println!("{line}");
             }
         }
+
+        // What keeping the units a process declared would come to.
+        let cache = std::sync::Arc::new(jaic::sema::unit_cache::UnitCache::default());
+
+        compiler.options.unit_cache = Some(cache.clone());
+        compiler.fill_unit_cache();
+
+        let stats = cache.stats();
+
+        println!(
+            "unit cache: {} units kept, {} rerun, {} bytes",
+            stats.built, stats.refused, stats.bytes
+        );
     }
 
     match cli.mode {
