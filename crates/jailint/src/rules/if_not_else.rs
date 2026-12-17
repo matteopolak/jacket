@@ -13,13 +13,14 @@
 //! enums and strings, and that has a plain `else` (an `else if` chain is left alone). The
 //! editor offers the swap when both branches are blocks, or both `ifx` values; `--fix` leaves
 //! it.
+use jaic::ast::walk::Node;
+use jaic::ast::{BinOp, Expr, ExprKind as E, Stmt, StmtKind as S, UnOp};
+use jaic::source::Span;
+
 use super::needless_bool::condition;
 use super::{finding, suggesting};
 use crate::syntax::Cx;
 use crate::{Edit, Finding};
-use jaic::ast::walk::Node;
-use jaic::ast::{BinOp, Expr, ExprKind as E, Stmt, StmtKind as S, UnOp};
-use jaic::source::Span;
 
 /// The rule's name, group and one-line summary, and its check.
 pub(crate) const INFO: super::RuleInfo = super::RuleInfo {

@@ -4,8 +4,8 @@
 //! normal return, so a caller that frees `n` has left `r.item` dangling. The body says it: no
 //! declaration note is needed.
 use super::{
-    Effect, Event, HashMap, HashSet, Kind, LifetimeArgument, Path, Procs, Resolver, Root,
-    returning_blocks, value,
+    BlockEffects, Effect, Event, HashMap, HashSet, Kind, LifetimeArgument, Path, Procs, Resolver,
+    Root, returning_blocks, value,
 };
 
 impl Resolver<'_> {
@@ -53,6 +53,8 @@ impl Resolver<'_> {
             .collect();
         let mut result = HashMap::default();
 
+        let located = BlockEffects::new(&effects);
+
         for effect in &candidates {
             let Kind::Retain(formal) = effect.kind else {
                 continue;
@@ -76,7 +78,7 @@ impl Resolver<'_> {
             if unknown.contains(&owner)
                 || events != written
                 || other_formals
-                || super::flow::guaranteed(body, &effects, effect).is_none()
+                || super::flow::guaranteed(body, &located, effect).is_none()
             {
                 continue;
             }

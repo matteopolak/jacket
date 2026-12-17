@@ -8,13 +8,11 @@ use std::sync::Arc;
 use jaic::sema::{Compiler, Options, ProgramSource, VirtualFs};
 use jaic::target::TargetCpu;
 
-/// A compiler with the runtime support module turned off, so tests see only their own source.
-#[must_use]
-pub fn bare_compiler() -> Compiler {
-    bare_compiler_for(None)
-}
+pub mod bootstrap;
 
-fn bare_compiler_for(cpu: Option<TargetCpu>) -> Compiler {
+/// The host's options, for `cpu` when given (on the host's OS), with the runtime support module
+/// off so tests see only their own source and, with [`bootstrap`], its prelude.
+pub(crate) fn host_options(cpu: Option<TargetCpu>) -> Options {
     let mut options = Options::host();
 
     if let Some(cpu) = cpu {
@@ -22,7 +20,17 @@ fn bare_compiler_for(cpu: Option<TargetCpu>) -> Compiler {
     }
 
     options.runtime_support = false;
-    Compiler::new(options, Arc::new(VirtualFs::default()))
+    options
+}
+
+/// A compiler with the runtime support module turned off, so tests see only their own source.
+#[must_use]
+pub fn bare_compiler() -> Compiler {
+    bare_compiler_for(None)
+}
+
+fn bare_compiler_for(cpu: Option<TargetCpu>) -> Compiler {
+    Compiler::new(host_options(cpu), Arc::new(VirtualFs::default()))
 }
 
 /// Compile `source` as one string program; the compiler is returned for inspection.

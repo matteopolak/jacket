@@ -1,9 +1,9 @@
-"""Prepare an authenticated opaque comparison checkout, without inspecting implementation.
+"""Unpack the pinned community TOML parser (sjorsdonkers/toml-jai) for the comparisons.
 
-    python3 prepare_community.py --archive /tmp/toml-jai.tar.gz --output /tmp/opaque-imports
+    python3 prepare_community.py --archive /tmp/toml-jai.tar.gz --output /tmp/toml-imports
 
-Only the pinned archive is accepted. Existing checkouts are never replaced. Compile and run
-the resulting module only through tools/bench Sandbox; do not view its implementation files.
+Only the pinned archive is accepted. Existing checkouts are never replaced. The library is
+third-party code: compile and run it only through the tools/bench Sandbox.
 """
 from __future__ import annotations
 import argparse
@@ -26,7 +26,7 @@ def main():
     data = fetch(args.archive, pin['archive_url'], pin['archive_sha256'])
     target = args.output.resolve() / 'toml-jai'
     if target.exists():
-        raise RuntimeError('opaque checkout already exists; use a fresh output directory')
+        raise RuntimeError('checkout already exists; use a fresh output directory')
     files = 0
     with tarfile.open(fileobj=io.BytesIO(data)) as archive:
         for entry in archive.getmembers():

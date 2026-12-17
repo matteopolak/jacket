@@ -22,16 +22,13 @@
 //! `,,` context change, since the memory may then be temporary. Fix it by keeping the value in
 //! a local and freeing it (`defer free(s);`), or by using a temporary-storage procedure such as
 //! `tprint`.
-use super::leaked_allocation::changes_allocator;
-use super::{
-    calls_noted,
-    effects,
-    finding,
-};
-use crate::Finding;
-use crate::syntax::Cx;
 use jaic::ast::walk::{Node, walk};
 use jaic::ast::{BinOp, Expr, ExprKind as E};
+
+use super::leaked_allocation::changes_allocator;
+use super::{calls_noted, effects, finding};
+use crate::Finding;
+use crate::syntax::Cx;
 
 /// The rule's name, group and one-line summary, and its check.
 pub(crate) const INFO: super::RuleInfo = super::RuleInfo {

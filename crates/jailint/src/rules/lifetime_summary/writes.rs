@@ -93,11 +93,12 @@ impl Resolver<'_> {
             ordered[at].extend(super::order::call_items(&new_writes, &frees, pairs));
         }
 
+        let located = super::flow::BlockEffects::new(&block_writes);
         let overwrites = writes
             .iter()
             .map(|(effect, _)| effect)
             .filter(|effect| effect.kind == Kind::Write && effect.exported())
-            .filter(|effect| super::flow::guaranteed(body, &block_writes, effect).is_some())
+            .filter(|effect| super::flow::guaranteed(body, &located, effect).is_some())
             .map(|effect| effect.target.clone())
             .collect();
         let retains = self.infer_retains(all, &writes, &unknown_write);

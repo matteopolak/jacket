@@ -672,6 +672,11 @@ const TABLE: &[LintInfo] = &[
         "a local opened by an `@Opens` call (`file_open`, `append(*builder, ..)`) that nothing closes",
     ),
     LintInfo::jailint(
+        "unconditional_recursion",
+        Category::Correctness,
+        "a procedure that calls itself on every path, so it never returns",
+    ),
+    LintInfo::jailint(
         "uninit_read",
         Category::Correctness,
         "a variable declared `= ---` read before anything is written to it",

@@ -31,7 +31,7 @@ HEX_BYTES = 512
 TEXT_CHARS = 2000
 MESSAGE_LINES = 25
 BACKTRACE_LINES = 30
-# The replay's address space, a little above libFuzzer's -rss_limit_mb=4096 in fuzz/run.sh.
+# The replay's address space, a little above libFuzzer's -rss_limit_mb=4096 in tools/fuzz/fuzz.py.
 ADDRESS_SPACE = 6 << 30
 HARNESS = "fuzz/harness/Cargo.toml"
 REPLAY_ENV = {
@@ -164,7 +164,7 @@ def limit_memory():
 
 
 def unit_timeout_of(target: str) -> int:
-    """The target's own timeout, from fuzz/targets.json (the one fuzz/run.sh uses)."""
+    """The target's own timeout, from fuzz/targets.json (the one tools/fuzz/fuzz.py uses)."""
     settings = json.loads((ROOT / "fuzz" / "targets.json").read_text())[target]
     return int(settings.get("timeout", 10))
 

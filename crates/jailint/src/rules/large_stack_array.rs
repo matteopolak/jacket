@@ -15,12 +15,13 @@
 //! limit, 64 KiB by default; an array of arrays or structs counts by its total size. Locals of
 //! polymorphic procedures and macros, and generated files, are skipped. No fix. Off by default
 //! (`allow`): programs that run on a large stack may be fine with it.
-use crate::Finding;
-use crate::syntax::Cx;
 use jaic::ast::walk::walk;
 use jaic::ast::{DeclKind, Ident, Stmt, StmtKind as S};
 use jaic::sema::scope::EntityKind;
 use jaic::types::{ArrayKind, TypeId, TypeKind};
+
+use crate::Finding;
+use crate::syntax::Cx;
 
 /// The rule's name, group and one-line summary, and its check.
 pub(crate) const INFO: super::RuleInfo = super::RuleInfo {

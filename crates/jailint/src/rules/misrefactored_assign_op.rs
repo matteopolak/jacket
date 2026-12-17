@@ -9,11 +9,12 @@
 //! spelled the same on both sides. For `+`, `*`, `&`, `|` and `^` on integers, `a op= b op a` is
 //! reported too, when `b` has no side effects. The editor offers `a op= b`; which of the two
 //! updates was meant is a guess, so `--fix` leaves it alone.
+use jaic::ast::walk::walk;
+use jaic::ast::{AssignOp, BinOp, ExprKind as E, StmtKind as S};
+
 use super::{op_text, pure, suggesting};
 use crate::syntax::Cx;
 use crate::{Edit, Finding};
-use jaic::ast::walk::walk;
-use jaic::ast::{AssignOp, BinOp, ExprKind as E, StmtKind as S};
 
 /// The rule's name, group and one-line summary, and its check.
 pub(crate) const INFO: super::RuleInfo = super::RuleInfo {

@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use jaic::sema::{Compiler, Options, ProgramSource, VirtualFs};
-use test_support::bootstrap;
+use test_support::compiler::bootstrap;
 
 fn compile(source: &str) -> Result<(), String> {
     let mut options = Options::host();

@@ -90,9 +90,12 @@ fn an_inlay_hint_swaps_to_the_type_of_the_text_as_it_is_now() {
             "textDocument": {"uri": uri, "version": 2}, "contentChanges": [{"text": after}]}}),
     );
 
-    // Not answered from the check of the old text, whose type is wrong now.
-    assert!(send(&mut json, &hints(3)).iter().all(|m| m["id"] != 3));
-    let second = labels(&answer(&mut json, &landed, 3));
+    // Not answered from the check of the old text, whose type is wrong now: from the kept compile
+    // with the declaration replaced in it, or from the compile that lands.
+    let early = send(&mut json, &hints(3))
+        .into_iter()
+        .find(|m| m["id"] == 3);
+    let second = labels(&early.unwrap_or_else(|| answer(&mut json, &landed, 3)));
 
     assert!(second.iter().any(|l| l.contains("bool")), "{second:?}");
     assert!(

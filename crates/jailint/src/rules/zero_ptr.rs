@@ -6,10 +6,11 @@
 //! Fires on `cast(*T) 0` (and `0x0`, `0b0`), with no cast modifier. `null` converts to every
 //! pointer type, so the editor offers it; `--fix` leaves it, since in `p := cast(*u8) 0;` the
 //! cast also gives `p` its type. Macros and generated files are left alone.
+use jaic::ast::{CastFlags, ExprKind as E, UnOp};
+
 use super::{suggesting, walk_code};
 use crate::syntax::Cx;
 use crate::{Edit, Finding};
-use jaic::ast::{CastFlags, ExprKind as E, UnOp};
 
 /// The rule's name, group and one-line summary, and its check.
 pub(crate) const INFO: super::RuleInfo = super::RuleInfo {

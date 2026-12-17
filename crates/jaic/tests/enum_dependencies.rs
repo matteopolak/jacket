@@ -2,7 +2,7 @@
 use std::sync::Arc;
 
 use jaic::sema::{Compiler, Options, ProgramSource, VirtualFs};
-use test_support::bootstrap;
+use test_support::compiler::bootstrap;
 
 fn compile(source: &str) -> (Compiler, jaic::sema::Result<()>) {
     let mut c = bootstrap::compiler_with(ENUM_RECORD, VirtualFs::default());

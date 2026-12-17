@@ -4,6 +4,7 @@ mod expressions;
 mod headers_and_types;
 mod recovery;
 mod statements;
+mod struct_eq;
 
 use std::sync::Arc;
 

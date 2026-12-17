@@ -125,24 +125,39 @@ def generate(jaic, full):
     return covered, seen
 
 
+def version_key(tag):
+    return tuple(int(n) for n in TAG.match(tag).groups())
+
+
+def problems(covered, here):
+    """What is wrong with a file that covers `covered` in a checkout whose tags are `here`, as messages, and notes.
+
+    A covered tag older than every tag of the checkout may be gone from it: releases are deleted after a while,
+    and the rows they added stay.
+    """
+    errors, notes = [], []
+    if not covered:
+        return [f"{OUTPUTS[0]} has no `# covers:` line"], notes
+    if not here:
+        return errors, notes
+    missing = [t for t in covered if t not in here and version_key(t) > version_key(here[0])]
+    if missing:
+        errors.append(f"{OUTPUTS[0]} covers tags this checkout does not have: {', '.join(missing)}")
+        return errors, notes
+    kept = [t for t in covered if t in here]
+    if kept != here[: len(kept)]:
+        errors.append(f"{OUTPUTS[0]} skips a tag that was released before {covered[-1]}")
+    elif len(here) > len(kept):
+        notes.append(f"note: {OUTPUTS[0]} does not cover {', '.join(here[len(kept):])} yet")
+    return errors, notes
+
+
 def check():
     covered, _ = read(TARGET)
-    if not covered:
-        print(f"{OUTPUTS[0]} has no `# covers:` line", file=sys.stderr)
-        return 1
-    here = tags()
-    if not here:
-        return 0
-    missing = [t for t in covered if t not in here]
-    if missing:
-        print(f"{OUTPUTS[0]} covers tags this checkout does not have: {', '.join(missing)}", file=sys.stderr)
-        return 1
-    if covered != here[: len(covered)]:
-        print(f"{OUTPUTS[0]} skips a tag that was released before {covered[-1]}", file=sys.stderr)
-        return 1
-    if len(here) > len(covered):
-        print(f"note: {OUTPUTS[0]} does not cover {', '.join(here[len(covered):])} yet", file=sys.stderr)
-    return 0
+    errors, notes = problems(covered, tags())
+    for line in (*errors, *notes):
+        print(line, file=sys.stderr)
+    return 1 if errors else 0
 
 
 def main():

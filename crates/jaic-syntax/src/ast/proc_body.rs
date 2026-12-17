@@ -17,9 +17,6 @@ impl std::fmt::Debug for ProcBody {
         match self {
             ProcBody::Absent => f.write_str("None"),
             ProcBody::Parsed(block) => f.debug_tuple("Some").field(block).finish(),
-            ProcBody::Deferred(deferred) if crate::parser::printing_ranges() => {
-                write!(f, "Deferred{:?}", deferred.parts())
-            }
             ProcBody::Deferred(deferred) => {
                 let parsed = deferred.parsed();
 
@@ -28,6 +25,42 @@ impl std::fmt::Debug for ProcBody {
                     None => f.debug_tuple("Some").field(&parsed.block).finish(),
                 }
             }
+        }
+    }
+}
+
+/// Two bodies are equal when they read the same, parsing a deferred one: both absent, the same
+/// block, or the same syntax error. Compared by [`crate::parser::same_ranges`] (`!read_deferred`), two deferred
+/// bodies are equal when they are in the same place and state, and nothing is parsed.
+impl structeq::StructEq<crate::parser::Compare> for ProcBody {
+    fn struct_eq(&self, other: &Self, cx: &crate::parser::Compare) -> bool {
+        fn error(body: &ProcBody) -> Option<&crate::diagnostics::Diagnostic> {
+            match body {
+                ProcBody::Deferred(deferred) => deferred.parsed().error.as_deref(),
+                _ => None,
+            }
+        }
+
+        fn block(body: &ProcBody) -> Option<&Block> {
+            match body {
+                ProcBody::Absent => None,
+                ProcBody::Parsed(block) => Some(block),
+                ProcBody::Deferred(deferred) => Some(&deferred.parsed().block),
+            }
+        }
+
+        if !cx.read_deferred {
+            match (self, other) {
+                (ProcBody::Deferred(a), ProcBody::Deferred(b)) => return a.parts() == b.parts(),
+                (ProcBody::Deferred(_), _) | (_, ProcBody::Deferred(_)) => return false,
+                _ => {}
+            }
+        }
+
+        match (error(self), error(other)) {
+            (None, None) => block(self).struct_eq(&block(other), cx),
+            (Some(a), Some(b)) => a.struct_eq(b, cx),
+            _ => false,
         }
     }
 }

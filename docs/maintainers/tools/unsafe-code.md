@@ -59,4 +59,4 @@ A few items outside those modules opt in one at a time, each with a reason:
 
 ## Adding unsafe code
 
-Put it in the module of its kind, behind a safe function, with a `// SAFETY:` comment on each block. Its unit tests run under Miri by default: `tools/ci/run_miri.py` runs every library test of the crates in its `CRATES` list, except those its `SKIP` table names, each with the reason Miri cannot run it. A new safe wrapper over unsafe code also gets a fuzz target ([testing](testing.md#fuzzing)). Foreign code stays a thin wrapper, with its logic in safe code that tests can reach.
+Put it in the module of its kind, behind a safe function, with a `// SAFETY:` comment on each block. Its unit tests run under Miri by default: `tools/ci/run_miri.py` runs every library test of the crates in its `CRATES` list, except those its `SKIP` table names, each with the reason Miri cannot run it. A new safe wrapper over unsafe code also gets a fuzz target ([fuzzing](fuzzing.md)). Foreign code stays a thin wrapper, with its logic in safe code that tests can reach.

@@ -1,0 +1,13 @@
+Content-Length: 81
+
+{"seq":1,"type":"request","command":"initialize","arguments":{"adapterID":"jai"}}Content-Length: 60
+
+{"seq":2,"type":"request","command":"launch","arguments":{}}Content-Length: 89
+
+{"seq":3,"type":"request","command":"setExceptionBreakpoints","arguments":{"filters":[]}}Content-Length: 71
+
+{"seq":4,"type":"request","command":"configurationDone","arguments":{}}Content-Length: 61
+
+{"seq":5,"type":"request","command":"threads","arguments":{}}Content-Length: 64
+
+{"seq":6,"type":"request","command":"disconnect","arguments":{}}

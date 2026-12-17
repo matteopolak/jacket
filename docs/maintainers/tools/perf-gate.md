@@ -7,7 +7,7 @@
 Fixed single-threaded compiles (`-serial_parse -threads 1`):
 
 - hello world, `-check` and native;
-- corpus-shaped `tools/benchgen.py` programs ([`tools/corpus-shape.json`](../../../tools/corpus-shape.json)): 2,000 lines (`-check` and native), 10,000 lines (`-check` and native), and 60,000 lines in one file and in eight (`-check`);
+- corpus-shaped `tools/bench/benchgen.py` programs ([`tools/bench/corpus-shape.json`](../../../tools/bench/corpus-shape.json)): 2,000 lines (`-check` and native), 10,000 lines (`-check` and native), and 60,000 lines in one file and in eight (`-check`);
 - `gen-2k/meta`, a metaprogram that reads every `Message_Typechecked` (guards the export of code trees to metaprograms);
 - the examples `game2d/game`, `editor`, `sitegen` and `kvdb` with `-check`, for what generated code lacks: modules, polymorphs and compile-time code. A change to these examples moves their numbers, so it updates the baseline too;
 - about 60 reviewed [upstream projects](upstream-corpus.md) with `-check`, one entry file each, from Jails and generated-code libraries down to small examples.
@@ -56,7 +56,7 @@ Locally, `PYTHONPATH=tools python3 tools/bench/gate.py --update --baseline /tmp/
 
 ## Scaling
 
-A fixed workload hides a quadratic term: at a few thousand lines it is noise, in a large project it is a minute. `tools/bench/scaling.py` runs each shape of `tools/scalegen.py` at four sizes (N, 2N, 4N, 8N) and a small floor size, counts the instructions each run executes, and fails when the cost grows faster than the size.
+A fixed workload hides a quadratic term: at a few thousand lines it is noise, in a large project it is a minute. `tools/bench/scaling.py` runs each shape of `tools/bench/scalegen.py` at four sizes (N, 2N, 4N, 8N) and a small floor size, counts the instructions each run executes, and fails when the cost grows faster than the size.
 
 ```
 PYTHONPATH=tools JAIC_STDLIB=$PWD/stdlib python3 tools/bench/scaling.py --jaic target/release/jaic
@@ -101,4 +101,4 @@ A program that uses an intrinsic Cranelift cannot compile is found before any fu
 
 The workflow builds the lazy pair releases ship (`jaic-cli` with `lazy-llvm` and `libjaic_backend`, [lazy backend](../compiler/lazy-backend.md)), so the numbers include opening the library; its LLVM links dynamically, the archives' statically. Switching from a default `jaic-cli` build makes the baseline stale: run the update workflow once.
 
-Needs a release `jaic`, valgrind (Linux only), `tools/benchgen.py`, the upstream projects (`gate.py --fetch`) and a sandbox (`bwrap` on Linux).
+Needs a release `jaic`, valgrind (Linux only), `tools/bench/benchgen.py`, the upstream projects (`gate.py --fetch`) and a sandbox (`bwrap` on Linux).

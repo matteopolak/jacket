@@ -90,6 +90,7 @@ These are downloaded from a pinned revision into `target/` or a cache, checked a
 | xxHash sanity vectors | `tools/conformance/digest/fetch.py` | Cyan4973/xxHash, `tests/sanity_test_vectors.h`, v0.8.3 | The repository's `LICENSE` (kept with the data) |
 | UUID and time text examples | `tools/conformance/uuid/fetch.py`, `tools/conformance/time/text_suite.py` | RFC 9562 and RFC 3339; json-schema-org/JSON-Schema-Test-Suite format tests | IETF Trust (RFCs); MIT |
 | WebSocket peer | `tools/conformance/websocket/fetch.py` | python-websockets | BSD 3-Clause |
+| Protobuf conformance runner | `tools/conformance/protobuf/run.py` | protocolbuffers/protobuf, abseil-cpp, jsoncpp (built in the sandbox) | BSD 3-Clause; Apache-2.0; MIT |
 | Protobuf schema sets | `tools/protobuf_schemas/fetch.py` | Real-world `.proto` files, one pin each | Per project |
 | Unicode test suites | `tools/conformance/unicode_text/fetch.py` | Unicode, Inc. | Unicode License v3 |
 | vte test source | `tools/conformance/vt/fetch.py` | alacritty/vte | MIT |

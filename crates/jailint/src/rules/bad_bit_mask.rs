@@ -8,11 +8,12 @@
 //! Fires on `==` and `!=` between a non-constant integer expression `x & c` or `x | c` (the
 //! other operand of the operator an integer literal) and a non-negative integer literal. The
 //! editor offers to write the answer.
+use jaic::ast::walk::walk;
+use jaic::ast::{BinOp, ExprKind as E};
+
 use super::{int_literal, replacing};
 use crate::Finding;
 use crate::syntax::Cx;
-use jaic::ast::walk::walk;
-use jaic::ast::{BinOp, ExprKind as E};
 
 /// The rule's name, group and one-line summary, and its check.
 pub(crate) const INFO: super::RuleInfo = super::RuleInfo {

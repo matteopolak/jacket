@@ -14,11 +14,12 @@
 //! Fires on every `xx` that is not directly an argument of a call. When the compiler resolved
 //! the cast, the message names both types and the editor offers `cast(T)` for plain `xx`; it is
 //! not applied by `--fix`. Off by default (`allow`): `xx` is idiomatic Jai.
+use jaic::ast::walk::{Node, walk};
+use jaic::ast::{CastFlags, Expr, ExprKind as E};
+
 use crate::syntax::Cx;
 use crate::syntax::Recorded;
 use crate::{Edit, Finding};
-use jaic::ast::walk::{Node, walk};
-use jaic::ast::{CastFlags, Expr, ExprKind as E};
 
 /// The rule's name, group and one-line summary, and its check.
 pub(crate) const INFO: super::RuleInfo = super::RuleInfo {

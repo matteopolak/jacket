@@ -331,7 +331,7 @@ impl Analysis {
     }
 
     /// Trade places with `others[at]`: its program answers, and the one that did waits there.
-    fn answer_from(&mut self, at: usize) {
+    pub(super) fn answer_from(&mut self, at: usize) {
         let other = &mut self.others[at];
 
         std::mem::swap(&mut self.compiler, &mut other.compiler);
@@ -341,6 +341,7 @@ impl Analysis {
         std::mem::swap(&mut self.lints, &mut other.lints);
         std::mem::swap(&mut self.summaries, &mut other.summaries);
         std::mem::swap(&mut self.enriched, &mut other.enriched);
+        std::mem::swap(&mut self.edits, &mut other.edits);
         self.found.borrow_mut().clear();
     }
 
@@ -753,7 +754,7 @@ impl Analysis {
 
     /// Bodies were replaced since the check (see `at`).
     pub(crate) fn is_edited(&self) -> bool {
-        self.edits.is_some()
+        self.edits.is_some() || self.others.iter().any(|p| p.edits.is_some())
     }
 
     /// Where this compile's spans of `file` are in its text now: through the bodies replaced
@@ -1038,7 +1039,7 @@ impl Analysis {
     /// Whether bodies were replaced in this compile since its last full check: what the
     /// compile-time code it would make reads is then missing (a finished compile runs none).
     pub(crate) fn has_replaced_bodies(&self) -> bool {
-        self.edits.is_some()
+        self.edits.is_some() || self.others.iter().any(|p| p.edits.is_some())
     }
 
     /// The procedures the scope at `offset` gives the bare name written there, by an ordinary

@@ -18,6 +18,9 @@ pub struct ProcState {
     /// Procedure records, indexed by `ProcId`. Under `JAIC_PROC_SCRAMBLE` some are placeholders:
     /// walk them with [`ProcState::ids`], [`ProcState::iter`] or [`ProcState::next_from`].
     pub procs: Vec<procs::ProcInfo>,
+    /// The function context of the last constant that folded without running, kept for the next
+    /// one (`Compiler::thunk_ctx_reusing`).
+    pub(in crate::sema) spare_thunk: Option<lower::FnCtx>,
     /// `JAIC_PROC_SCRAMBLE`: the seed that spaces procedure ids apart with placeholders.
     pub(in crate::sema) scramble: Option<u64>,
     /// Bodies of `Code` values, indexed by `CodeId`.

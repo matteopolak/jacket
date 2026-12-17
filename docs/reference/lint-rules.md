@@ -1,6 +1,6 @@
 # Lint rules
 
-The 112 rules `jailint` and `jaic` check, by category. [jailint](../tools/jailint.md) says how to run it, configure rules and silence a finding.
+The 113 rules `jailint` and `jaic` check, by category. [jailint](../tools/jailint.md) says how to run it, configure rules and silence a finding.
 
 A rule's category sets its default level. Name a category wherever a rule name works (`[lint.rules]`, `-W`, `// jailint: allow(...)`). The compiler's warnings are reported too and take levels and `// jailint: allow(...)` comments the same way, by code (`format-extra-argument`, `deprecated_use`), or all at once as `compiler`. A rule that an editor fades or strikes through says so on its page.
 
@@ -716,6 +716,63 @@ main :: () {
 
 Literals are read-only and equal literals share storage, so the write is a runtime error (interpreter) or a crash (native).
 
+### unconditional_recursion
+
+Finds a procedure that calls itself on every path, so it never returns.
+
+Category `correctness`, `deny` by default.
+
+```jai example
+#import "Basic";
+
+Pool :: struct {
+    slots: [..] int;
+}
+
+free :: (pool: *Pool) {
+    array_free(pool.slots);
+    free(pool);
+}
+
+main :: () {
+    pool := New(Pool);
+    free(pool);
+}
+```
+
+```diagnostic
+error[unconditional_recursion]: `free` calls itself on every path, so it never returns
+  --> example.jai:9:5
+   |
+ 9 |     free(pool);
+   |     ^^^^
+   |
+   = help: if a different procedure was meant, give the call an argument that selects it (`free(cast(*void) p)`); otherwise end the recursion with a condition
+   = note: `unconditional_recursion` is `deny` by default
+```
+
+```jai fixed
+#import "Basic";
+
+Pool :: struct {
+    slots: [..] int;
+}
+
+free :: (pool: *Pool) {
+    array_free(pool.slots);
+    free(cast(*void) pool);
+}
+
+main :: () {
+    pool := New(Pool);
+    free(pool);
+}
+```
+
+A named procedure whose body reaches a call to itself on every path, so it never returns. The usual cause is a rename: `free :: (pool: *Pool)` ending in `free(pool)` calls itself, where `free(cast(*void) pool)` calls the library's `free`. Which procedure a call reaches is decided by overload resolution, so a call that picks another overload is not recursion.
+
+Reported when the first statement that can matter calls the procedure in a place that always runs: nothing before it returns, and for an `if` both branches do. A call under `&&`, `||`, an `ifx` branch, a loop body or a `switch` case is not counted. Polymorphic procedures and macros are not checked.
+
 ### uninit_read
 
 Finds a variable declared `= ---` read before anything is written to it.
@@ -967,7 +1024,7 @@ main :: () {
 }
 ```
 
-Reports the condition behind a branch that never runs, such as `if count < 5` inside `if count > 10`, or an `else` after a test that always holds. It reads the compiler's reachability facts (`jaic::sema::reachability` and `jaic::ide::values`, the code the editor fades).
+Reports the condition behind a branch that never runs, such as `if count < 5` inside `if count > 10`, or an `else` after a test that always holds. It reads the compiler's reachability facts (`jaic::sema::reachability` and `jaic::ide::values`, the code the editor fades). A condition that depends on the compile target (`OS`, `CPU`, `ARCHITECTURE`, a size or alignment that differs between targets, or a constant made from them) is not reported, nor is the code it guards faded: another target takes the other branch.
 
 ### defer_in_loop
 

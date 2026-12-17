@@ -25,5 +25,27 @@ class DocSinceTests(unittest.TestCase):
         self.assertEqual(covered, sorted(covered, key=lambda t: tuple(map(int, t[1:].split(".")))))
 
 
+class CheckTests(unittest.TestCase):
+    def test_a_covered_tag_that_was_deleted_from_the_checkout_is_fine(self):
+        self.assertEqual(since.problems(["v0.1.0", "v0.2.0", "v0.3.0"], ["v0.2.0", "v0.3.0"]), ([], []))
+
+    def test_a_covered_tag_newer_than_the_oldest_here_must_exist(self):
+        errors, _ = since.problems(["v0.1.0", "v0.2.0", "v0.4.0"], ["v0.2.0", "v0.3.0"])
+        self.assertEqual(len(errors), 1)
+        self.assertIn("v0.4.0", errors[0])
+
+    def test_a_skipped_tag_is_an_error(self):
+        errors, _ = since.problems(["v0.2.0", "v0.4.0"], ["v0.2.0", "v0.3.0", "v0.4.0"])
+        self.assertEqual(len(errors), 1)
+        self.assertIn("skips", errors[0])
+
+    def test_tags_newer_than_the_file_are_only_a_note(self):
+        errors, notes = since.problems(["v0.2.0"], ["v0.2.0", "v0.3.0"])
+        self.assertEqual((errors, len(notes)), ([], 1))
+
+    def test_a_file_without_a_covers_line_is_an_error(self):
+        self.assertEqual(len(since.problems([], ["v0.2.0"])[0]), 1)
+
+
 if __name__ == "__main__":
     unittest.main()

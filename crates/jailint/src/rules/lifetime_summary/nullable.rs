@@ -7,7 +7,7 @@ use super::{Effect, Event, HashSet, Kind, Path, Procs, Resolver, Step};
 impl Resolver<'_> {
     pub(super) fn nullable_guarantee(
         &self,
-        effects: &[Vec<(Effect, Vec<super::Site>)>],
+        effects: &super::flow::BlockEffects<'_>,
         target: &Effect,
         all: &Procs,
     ) -> Option<Vec<super::Site>> {

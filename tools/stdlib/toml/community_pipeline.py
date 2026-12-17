@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Black-box community-library interoperability adapter, not a pure parser/writer result.
+"""Community-library interoperability adapter, not a pure parser/writer result.
 
 Decoder path: community parse+write -> Python tagged conversion. Encoder path: own semantic
 builder/writer -> community parse+write. The independent runner supplies expected values.

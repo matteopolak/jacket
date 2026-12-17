@@ -4,19 +4,17 @@
 Nothing here is committed: the corpora are regenerated (and grown by fuzzing, cached in CI)
 instead of storing megabytes in git. Minimize afterwards with `cargo fuzz cmin <target>`.
 
-    python3 fuzz/seed_corpus.py            # all targets
-    python3 fuzz/seed_corpus.py check lsp  # some targets
-    python3 fuzz/seed_corpus.py --matrix   # the target list (fuzz/targets.json) as workflow matrix JSON
+    python3 tools/fuzz/fuzz.py seed            # all targets
+    python3 tools/fuzz/fuzz.py seed check lsp  # some targets
 """
 import hashlib
 import itertools
 import json
 import random
-import sys
-from pathlib import Path
 
-FUZZ = Path(__file__).resolve().parent
-ROOT = FUZZ.parent
+from toolkit.repo import ROOT
+
+FUZZ = ROOT / "fuzz"
 
 # Programs: self-contained tests and examples (each has its own `main`; a tree may be a glob, as
 # `stdlib/**/tests` names every module's tests), and fuzz/seeds: small
@@ -266,28 +264,10 @@ def trim_corpus(directory, limit):
     print(f"{directory.name}: kept {limit} of {len(files)} corpus files")
 
 
-def main():
+def seed(targets):
+    """Build the starting corpus of each named target (all when none are named)."""
     manifest = load_targets()
-    args = sys.argv[1:]
-    if args == ["--matrix"]:
-        # The workflow's matrix: {"target": [...]}.
-        print(json.dumps({"target": list(manifest)}))
-        return
-    if args[:1] == ["--settings"]:
-        # `max_len timeout` of one target, for fuzz/run.sh.
-        entry = manifest.get(args[1])
-        if entry is None:
-            raise SystemExit(f"unknown target {args[1]}")
-        print(entry["max_len"], entry["timeout"])
-        return
-    if args[:1] == ["--trim"]:
-        # Keep a random `corpus_max` files of a slow target's corpus (see trim_corpus).
-        entry = manifest.get(args[1])
-        if entry is None:
-            raise SystemExit(f"unknown target {args[1]}")
-        trim_corpus(FUZZ / "corpus" / args[1], entry.get("corpus_max"))
-        return
-    for target in args or list(manifest):
+    for target in targets or list(manifest):
         if target not in manifest:
             raise SystemExit(f"unknown target {target}")
         if manifest[target]["seeds"] is None:
@@ -313,7 +293,3 @@ def main():
             (out / hashlib.sha1(data).hexdigest()).write_bytes(data)
             count += 1
         print(f"{target}: {count} seeds in {out.relative_to(ROOT)}")
-
-
-if __name__ == "__main__":
-    main()

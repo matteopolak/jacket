@@ -230,7 +230,7 @@ class CorpusProject:
 
 @dataclass(frozen=True)
 class Generated:
-    """A program from tools/benchgen.py; the text depends only on these numbers."""
+    """A program from tools/bench/benchgen.py; the text depends only on these numbers."""
     lines: int
     seed: int = 1
     files: int = 1

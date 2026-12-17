@@ -7,14 +7,15 @@
 //! `a > b`, in either argument order, when the outer and inner calls are to procedures
 //! inferred to select the smaller or larger value (the library's `min` and `max` have
 //! them, whatever they are called where they are used).
+use jaic::ast::walk::walk;
+use jaic::ast::{Expr, ExprKind as E};
+
 use super::{
     effects::{self, Effect},
     int_literal, suggesting,
 };
 use crate::syntax::Cx;
 use crate::{Edit, Finding};
-use jaic::ast::walk::walk;
-use jaic::ast::{Expr, ExprKind as E};
 
 /// The rule's name, group and one-line summary, and its check.
 pub(crate) const INFO: super::RuleInfo = super::RuleInfo {

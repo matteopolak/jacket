@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Current canonical public bridge/type/macro effects with private source identities."""
+"""Current canonical public bridge/type/macro effects with the SHA-256 of each source that produced them."""
 
 import json
 import os

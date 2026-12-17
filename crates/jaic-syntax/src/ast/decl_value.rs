@@ -37,9 +37,6 @@ impl std::fmt::Debug for DeclValue {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match &self.0 {
             Value::Parsed(value) => value.fmt(f),
-            Value::Deferred(deferred) if crate::parser::printing_ranges() => {
-                write!(f, "Deferred{:?}", deferred.parts())
-            }
             Value::Deferred(deferred) => {
                 let parsed = deferred.parsed();
 
@@ -48,6 +45,27 @@ impl std::fmt::Debug for DeclValue {
                     None => parsed.value.fmt(f),
                 }
             }
+        }
+    }
+}
+
+/// Two values are equal when they read the same, parsing a deferred one: the same expression,
+/// or the same syntax error. Compared by [`crate::parser::same_ranges`], two deferred values are
+/// equal when they are in the same place and state, and nothing is parsed.
+impl structeq::StructEq<crate::parser::Compare> for DeclValue {
+    fn struct_eq(&self, other: &Self, cx: &crate::parser::Compare) -> bool {
+        if !cx.read_deferred {
+            match (&self.0, &other.0) {
+                (Value::Deferred(a), Value::Deferred(b)) => return a.parts() == b.parts(),
+                (Value::Deferred(_), _) | (_, Value::Deferred(_)) => return false,
+                _ => {}
+            }
+        }
+
+        match (self.findings().error, other.findings().error) {
+            (None, None) => self.get().struct_eq(&other.get(), cx),
+            (Some(a), Some(b)) => a.struct_eq(b, cx),
+            _ => false,
         }
     }
 }

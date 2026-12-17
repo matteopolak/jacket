@@ -9,14 +9,15 @@
 //! in the loop's body. Quiet when a `break` or `return` comes after the assignment, or after the
 //! statement holding it, in the same block: the loop is over, so the variable is being given a
 //! result (`n = it; break;`, `if found n = it; break;`).
-use super::{finding, statement_lists};
-use crate::Finding;
-use crate::syntax::Cx;
 use jaic::ast::walk::walk;
 use jaic::ast::{Expr, ExprKind as E, ForOver, Stmt, StmtKind as S, UnOp};
 use jaic::sema::EntityId;
 use jaic::sema::scope::EntityKind;
 use jaic::source::Span;
+
+use super::{finding, statement_lists};
+use crate::Finding;
+use crate::syntax::Cx;
 
 /// The rule's name, group and one-line summary, and its check.
 pub(crate) const INFO: super::RuleInfo = super::RuleInfo {

@@ -6,12 +6,13 @@
 //! integer or a float (an unsigned `-1` is its own mistake, and a struct may define `operator *`
 //! to mean something else). The fix writes `-x`, with parentheses when `x` is not a name, call
 //! or other single term; it is machine-applicable unless a comment sits inside.
-use super::replacing;
-use crate::Finding;
-use crate::syntax::{Cx, is_atom};
 use jaic::ast::walk::walk;
 use jaic::ast::{BinOp, Expr, ExprKind as E, UnOp};
 use jaic::source::Span;
+
+use super::replacing;
+use crate::Finding;
+use crate::syntax::{Cx, is_atom};
 
 /// The rule's name, group and one-line summary, and its check.
 pub(crate) const INFO: super::RuleInfo = super::RuleInfo {

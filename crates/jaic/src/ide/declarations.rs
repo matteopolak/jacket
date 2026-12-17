@@ -13,7 +13,7 @@ use std::sync::Arc;
 
 use crate::ast;
 use crate::diagnostics::Diagnostic;
-use crate::fxhash::HashSet;
+use crate::fxhash::{HashMap, HashSet};
 use crate::ide::{Owner, Recorder};
 use crate::intern::Sym;
 use crate::sema::procs::BodyState;
@@ -33,6 +33,9 @@ pub struct DeclarationEdit {
     /// (`#scope_file`, `#scope_export` or `#scope_module` before it). When it replaces one, it
     /// takes the place of the old.
     pub added: Option<(Arc<ast::Stmt>, ast::ScopeKind)>,
+    /// The declaration that comes takes the place of the one the edit before it in the same
+    /// call took away, as the several declarations written where one stood do.
+    pub shares_place: bool,
 }
 
 /// Why an edit could not be made in place; the caller checks the whole program instead.
@@ -61,6 +64,8 @@ pub enum DeclarationRefused {
     /// what a check made from it (the instances, what `#modify` returned) is keyed by a type or
     /// a procedure that is new, and making that again asks compile-time code to run.
     Type,
+    /// A macro (`#expand`) is what goes: its expansions in other bodies hold spans of its text.
+    Macro,
 }
 
 impl DeclarationRefused {
@@ -83,6 +88,9 @@ pub struct DeclarationsEdited {
     /// Where each of those bodies is (its whole procedure), for a caller that keeps the errors of
     /// a compile to drop what lies in them: they were checked again and `errors` is what is left.
     pub spans: Vec<Span>,
+    /// The declarations made again because what they were made from changed (a type, a
+    /// procedure their signature or value read).
+    pub redeclared: usize,
 }
 
 impl Compiler {
@@ -90,7 +98,7 @@ impl Compiler {
     #[inline]
     pub(crate) fn ide_note_lookup(&mut self, scope: ScopeId, name: Sym) {
         if let Some(facts) = self.ed.facts_mut()
-            && matches!(facts.owner, Owner::Body(_))
+            && !matches!(facts.owner, Owner::Top | Owner::Audit)
         {
             let owner = facts.owner;
 
@@ -129,24 +137,63 @@ impl Compiler {
     /// adding or removing a declaration of `name` there can change the check of.
     #[must_use]
     pub fn ide_bodies_looking_up(&self, scope: ScopeId, name: Sym) -> Vec<ProcId> {
+        self.ide_bodies_looking_up_any(&[(scope, name)])
+    }
+
+    /// The owners that looked up one of `names` from a scope that reaches the name's scope,
+    /// found in one pass over the recorded lookups.
+    fn ide_owners_looking_up(
+        &self,
+        names: &[(ScopeId, Sym)],
+        reach: &mut HashMap<ScopeId, HashSet<ScopeId>>,
+    ) -> Vec<Owner> {
         let Some(facts) = self.ed.facts() else {
             return Vec::new();
         };
-        let mut bodies: Vec<ProcId> = Vec::new();
+        let mut wanted: HashMap<Sym, Vec<ScopeId>> = HashMap::default();
+
+        for &(scope, name) in names {
+            let scopes = wanted.entry(name).or_default();
+
+            if !scopes.contains(&scope) {
+                scopes.push(scope);
+            }
+        }
+
+        let mut found: Vec<Owner> = Vec::new();
 
         for &(from, looked) in facts.lookups.keys() {
-            if looked != name || !self.ide_reachable(from).contains(&scope) {
+            let Some(scopes) = wanted.get(&looked) else {
+                continue;
+            };
+            let reached = reach
+                .entry(from)
+                .or_insert_with(|| self.ide_reachable(from));
+
+            if !scopes.iter().any(|s| reached.contains(s)) {
                 continue;
             }
 
             for owner in facts.lookups.owners_of(&(from, looked)) {
-                if let Owner::Body(id) = owner
-                    && !bodies.contains(&id)
-                {
-                    bodies.push(id);
+                if !found.contains(&owner) {
+                    found.push(owner);
                 }
             }
         }
+
+        found
+    }
+
+    /// The bodies that looked up any of `names` (see `ide_bodies_looking_up`), in id order.
+    fn ide_bodies_looking_up_any(&self, names: &[(ScopeId, Sym)]) -> Vec<ProcId> {
+        let mut bodies: Vec<ProcId> = self
+            .ide_owners_looking_up(names, &mut HashMap::default())
+            .into_iter()
+            .filter_map(|o| match o {
+                Owner::Body(id) => Some(id),
+                _ => None,
+            })
+            .collect();
 
         bodies.sort_by_key(|id| id.0);
         bodies
@@ -200,14 +247,35 @@ impl Compiler {
         // the one the name now means before the audit.
         let procs_before = self.pr.procs.len();
 
-        for edit in edits {
+        let mut shared_order = None;
+        let mut redeclared = 0;
+        // What the edits take away, so that an entity that looked a name up is made again once.
+        let mut redone: HashSet<Span> = edits.iter().filter_map(|e| e.removed).collect();
+        let mut reach: HashMap<ScopeId, HashSet<ScopeId>> = HashMap::default();
+        let mut edits = edits.to_vec();
+        let mut at = 0;
+        let mut discovered = 0;
+
+        while at < edits.len() {
+            let edit = edits[at].clone();
+
+            at += 1;
+
             let [file_scope, module_scope] = self
                 .ide_declaring_scopes(edit.file)
                 .ok_or(DeclarationRefused::NotRecorded)?;
-            let mut order = None;
+            let mut order = edit.shares_place.then_some(shared_order).flatten();
 
             if let Some(span) = edit.removed {
                 for id in self.ide_declared_by(edit.file, span) {
+                    if self.ide_makes_a_macro(id) {
+                        return Err(if touched.is_empty() {
+                            DeclarationRefused::Macro
+                        } else {
+                            DeclarationRefused::NeedsCompileTime
+                        });
+                    }
+
                     let e = self.entity(id);
                     let (scope, name) = (e.scope, e.name);
 
@@ -218,6 +286,12 @@ impl Compiler {
                 }
 
                 self.ide_forget_procs_within(span);
+
+                if let Some(facts) = self.ed.facts_mut() {
+                    facts.forget_within(span);
+                }
+
+                shared_order = order;
             }
 
             if let Some((stmt, vis)) = &edit.added {
@@ -241,16 +315,58 @@ impl Compiler {
                     made.push(EntityId(i as u32));
                 }
             }
+
+            // What was resolved from a name that changed is made again: the declarations that
+            // read it (a type is what a signature or a field was made from), the signatures
+            // and the layouts, then what read those.
+            // Asked once for all the names a round touched, which is one scan of the lookups.
+            if at < edits.len() {
+                continue;
+            }
+
+            let fresh = touched[discovered..].to_vec();
+
+            discovered = touched.len();
+            let mut proc_of: Option<HashMap<ProcId, EntityId>> = None;
+            let mut struct_of: Option<HashMap<crate::types::StructId, EntityId>> = None;
+
+            for owner in self.ide_owners_looking_up(&fresh, &mut reach) {
+                let id = match owner {
+                    Owner::Entity(id) => Some(id),
+                    Owner::Signature(p) | Owner::Sketch(p) => {
+                        let p = self.proc(p).generic.unwrap_or(p);
+
+                        proc_of
+                            .get_or_insert_with(|| self.ide_procs_made())
+                            .get(&p)
+                            .copied()
+                    }
+                    Owner::Layout(s) => struct_of
+                        .get_or_insert_with(|| self.ide_structs_made())
+                        .get(&s)
+                        .copied(),
+                    Owner::PolyStruct(_) => return Err(DeclarationRefused::Type),
+                    _ => None,
+                };
+
+                if let Some(id) = id
+                    && let Some(redo) = self.ide_redo_edit(id, &mut redone)
+                {
+                    edits.push(redo);
+                    redeclared += 1;
+                }
+            }
         }
 
-        let mut out = DeclarationsEdited::default();
+        let mut out = DeclarationsEdited {
+            redeclared,
+            ..DeclarationsEdited::default()
+        };
         let mut seen = HashSet::default();
 
-        for (scope, name) in touched {
-            for body in self.ide_bodies_looking_up(scope, name) {
-                if seen.insert(body) && self.body_was_checked(body) {
-                    out.bodies.push(body);
-                }
+        for body in self.ide_bodies_looking_up_any(&touched) {
+            if seen.insert(body) && self.body_was_checked(body) {
+                out.bodies.push(body);
             }
         }
 
@@ -271,6 +387,20 @@ impl Compiler {
         // What the lints read of the library is lowered next (`lower_deferred_bodies`); doing it
         // here shows whether it asks compile-time code to run, which a finished compile cannot.
         self.lower_deferred_bodies();
+
+        // A polymorphic procedure no call instantiated is sketched, as it is in a whole check.
+        let made_polymorphs = (procs_before..self.pr.procs.len())
+            .any(|i| self.proc(ProcId(i as u32)).is_poly || self.proc(ProcId(i as u32)).is_macro);
+
+        if made_polymorphs
+            && self
+                .ed
+                .facts()
+                .is_some_and(|facts| facts.sketch_to.is_some())
+        {
+            self.ide_sketch_polymorphs_from(procs_before);
+        }
+
         out.spans = out
             .bodies
             .iter()
@@ -446,6 +576,146 @@ impl Compiler {
         found
     }
 
+    /// The top-level declarations of `file` that an edit of `start..end` takes in: the ones it
+    /// reaches (touching an edge counts), or, between declarations, the one before it (the first
+    /// one when none is before), which an edit that adds declarations there is made as the
+    /// replacement of. In the order of the text, with the span from the start of the first to
+    /// the end of the last. `None` when the file holds no declaration to take.
+    pub fn ide_declarations_touching(
+        &self,
+        file: FileId,
+        start: u32,
+        end: u32,
+    ) -> Option<(Vec<Span>, Span)> {
+        let scopes = self.ide_declaring_scopes(self.ide_origin_file(file))?;
+        let mut spans: Vec<Span> = Vec::new();
+
+        for scope in scopes {
+            for ids in self.scope_all_names(scope).values() {
+                for &id in ids {
+                    if let EntityKind::Decl {
+                        decl, ..
+                    } = &self.entity(id).kind
+                        && decl.span.file == file
+                        && !spans.contains(&decl.span)
+                    {
+                        spans.push(decl.span);
+                    }
+                }
+            }
+        }
+
+        spans.sort_by_key(|s| s.start);
+
+        let reached: Vec<Span> = spans
+            .iter()
+            .copied()
+            .filter(|s| s.start <= end && start <= s.end)
+            .collect();
+        let taken = if reached.is_empty() {
+            let before = spans.iter().rev().find(|s| s.end < start);
+
+            vec![*before.or_else(|| spans.iter().find(|s| end < s.start))?]
+        } else {
+            reached
+        };
+        let hull = Span {
+            file,
+            start: taken.first()?.start,
+            end: taken.last()?.end,
+        };
+
+        Some((taken, hull))
+    }
+
+    /// Whether entity `id` is a macro (`#expand`) or an alias of one.
+    fn ide_makes_a_macro(&self, id: EntityId) -> bool {
+        matches!(
+            &self.entity(id).state,
+            EntityState::Done(Resolved::Proc(p)) if self.proc(*p).is_macro
+        )
+    }
+
+    /// The entity whose declaration made each procedure (or polymorphic procedure).
+    fn ide_procs_made(&self) -> HashMap<ProcId, EntityId> {
+        (0..self.ns.entities.len() as u32)
+            .map(EntityId)
+            .filter_map(|id| match &self.entity(id).state {
+                EntityState::Done(Resolved::Proc(p)) => Some((*p, id)),
+                _ => None,
+            })
+            .collect()
+    }
+
+    /// The entity whose declaration made each struct.
+    fn ide_structs_made(&self) -> HashMap<crate::types::StructId, EntityId> {
+        (0..self.ns.entities.len() as u32)
+            .map(EntityId)
+            .filter_map(|id| match &self.entity(id).state {
+                EntityState::Done(Resolved::Const {
+                    value: Value::Type(t),
+                    ..
+                }) => match *self.ty.types.kind(*t) {
+                    TypeKind::Struct(s) => Some((s, id)),
+                    _ => None,
+                },
+                _ => None,
+            })
+            .collect()
+    }
+
+    /// The edit that makes entity `id` again from its own declaration, unless that was done, or
+    /// the declaration is not one a tree holds.
+    fn ide_redo_edit(&self, id: EntityId, redone: &mut HashSet<Span>) -> Option<DeclarationEdit> {
+        let e = self.entity(id);
+        let EntityKind::Decl {
+            decl, ..
+        } = &e.kind
+        else {
+            return None;
+        };
+        let span = decl.span;
+        let origin = self.ide_origin_file(span.file);
+
+        if redone.contains(&span) {
+            return None;
+        }
+
+        let stmt = self
+            .ed
+            .facts()?
+            .trees
+            .get(&origin)
+            .and_then(|tree| {
+                tree.file
+                    .stmts
+                    .iter()
+                    .find(|s| matches!(&s.kind, ast::StmtKind::Decl(d) if d.span == span))
+                    .cloned()
+            })
+            .unwrap_or_else(|| ast::Stmt {
+                kind: ast::StmtKind::Decl(decl.clone()),
+                span,
+                notes: ast::Notes::default(),
+            });
+        let vis = if e.exported {
+            ast::ScopeKind::Export
+        } else if e.file_private {
+            ast::ScopeKind::File
+        } else {
+            ast::ScopeKind::Module
+        };
+
+        redone.insert(span);
+
+        Some(DeclarationEdit {
+            file: origin,
+            removed: Some(span),
+            added: Some((Arc::new(stmt), vis)),
+            shares_place: false,
+        })
+    }
+
     /// The file a segment was cut from, or `file` when it is not a segment.
     fn ide_origin_file(&self, file: FileId) -> FileId {
         self.src
@@ -464,10 +734,34 @@ impl Compiler {
         text: &Arc<str>,
         range: std::ops::Range<usize>,
     ) -> Result<DeclarationsEdited, DeclarationRefused> {
-        let origin = self.ide_origin_file(removed.file);
-        let found = self.ide_declared_by(removed.file, removed);
-        let inside =
-            |s: Span| s.file == removed.file && removed.start <= s.start && s.end <= removed.end;
+        self.ide_replace_declarations(&[removed], removed, text, range)
+    }
+
+    /// Replaces the neighbouring declarations at `removed` (`block`: from the start of the first
+    /// to the end of the last) by the declarations written at `range` of `text`, none, one or
+    /// several, which the compile reads as one segment. The new ones take the place of the first
+    /// that goes. Nothing changes when the replacement is refused.
+    pub fn ide_replace_declarations(
+        &mut self,
+        removed: &[Span],
+        block: Span,
+        text: &Arc<str>,
+        range: std::ops::Range<usize>,
+    ) -> Result<DeclarationsEdited, DeclarationRefused> {
+        let origin = self.ide_origin_file(block.file);
+        let mut found = Vec::new();
+
+        for &span in removed {
+            let ids = self.ide_declared_by(span.file, span);
+
+            if ids.is_empty() {
+                return Err(DeclarationRefused::NoSuchDeclaration);
+            }
+
+            found.extend(ids);
+        }
+
+        let inside = |s: Span| s.file == block.file && block.start <= s.start && s.end <= block.end;
 
         // A declaration that is half written has syntax errors of its own, which the check of the
         // whole program reports.
@@ -475,15 +769,20 @@ impl Compiler {
             return Err(DeclarationRefused::NoSuchDeclaration);
         }
 
-        if self
-            .ed
-            .facts()
-            .is_some_and(|facts| facts.parse_errors.iter().any(|d| inside(d.span)))
-        {
+        if self.ed.facts().is_some_and(|facts| {
+            // A compile of text that did not parse checked less than a compile of text that
+            // does (what follows the error is read as the recovery left it), so it cannot be
+            // mended into one.
+            facts.parse_errors.iter().any(|d| inside(d.span))
+                || facts
+                    .trees
+                    .get(&origin)
+                    .is_some_and(|tree| !tree.diagnostics.is_empty())
+        }) {
             return Err(DeclarationRefused::Syntax);
         }
 
-        // The file's tree holds the old declaration until it is swapped for the new one.
+        // The file's tree holds the old declarations until they are swapped for the new ones.
         if let Some(tree) = self
             .ed
             .facts_mut()
@@ -493,31 +792,21 @@ impl Compiler {
             return Err(DeclarationRefused::SharedTree);
         }
 
-        let made_a_type_or_poly = found.iter().any(|&id| match &self.entity(id).state {
-            EntityState::Done(Resolved::Const {
-                value: Value::Type(_),
-                ..
-            }) => true,
-            EntityState::Done(Resolved::Proc(p)) => {
-                let p = self.proc(*p);
-
-                p.is_poly || p.is_macro || !p.instances.is_empty()
-            }
-            _ => false,
-        });
-
-        let written_as_a_type = |decl: &ast::Decl| {
-            matches!(
-                decl.value.get_parsed().map(|v| &v.kind),
-                Some(ast::ExprKind::Struct(_) | ast::ExprKind::Enum(_))
-            )
-        };
-        let was_a_type = found.iter().any(|&id| {
-            matches!(&self.entity(id).kind, EntityKind::Decl { decl, .. } if written_as_a_type(decl))
-        });
-
-        if made_a_type_or_poly || was_a_type || text[range.clone()].contains('$') {
-            return Err(DeclarationRefused::Type);
+        // A statement of the block that is not one of the declarations that go (an `#import`, an
+        // `#if`) has effects the edit would leave behind or lose: a check of the whole program.
+        if self
+            .ed
+            .facts()
+            .and_then(|facts| facts.trees.get(&origin))
+            .is_some_and(|tree| {
+                tree.file.stmts.iter().any(|stmt| {
+                    inside(stmt.span)
+                        && !matches!(stmt.kind, ast::StmtKind::Empty)
+                        && !matches!(&stmt.kind, ast::StmtKind::Decl(d) if removed.contains(&d.span))
+                })
+            })
+        {
+            return Err(DeclarationRefused::NotADeclaration);
         }
 
         let first = self.entity(found[0]);
@@ -528,8 +817,8 @@ impl Compiler {
         } else {
             ast::ScopeKind::Module
         };
-        let (file, first_line, last_line) = self.block_lines(removed);
-        let path = self.src.sources.get(removed.file).path.clone();
+        let (file, first_line, last_line) = self.block_lines(block);
+        let path = self.src.sources.get(block.file).path.clone();
         let source = crate::source::SourceFile::segment(
             path,
             text.clone(),
@@ -538,15 +827,40 @@ impl Compiler {
             range.start,
         );
         let segment = self.src.sources.add_file(source);
-        let stmt = crate::parser::parse_decl_range(segment, text, range.clone(), None)
+        let stmts = crate::parser::parse_stmts_range(segment, text, range.clone())
             .map_err(|_| DeclarationRefused::Syntax)?;
 
-        if matches!(&stmt.kind, ast::StmtKind::Decl(d) if written_as_a_type(d)) {
-            return Err(DeclarationRefused::Type);
+        // Nothing left of what was there: what only the deleted declarations reached stays
+        // checked in the kept compile, which a compile of the text would not have.
+        if stmts.is_empty()
+            || stmts
+                .iter()
+                .any(|stmt| !matches!(stmt.kind, ast::StmtKind::Decl(_)))
+        {
+            return Err(DeclarationRefused::NotADeclaration);
         }
 
-        if super::replace::runs_code(std::slice::from_ref(&stmt)) {
+        if super::replace::runs_code(&stmts) {
             return Err(DeclarationRefused::RunsCode);
+        }
+
+        // What a polymorphic struct made (its instances, keyed by the arguments) is not made
+        // again from the names it reads.
+        let polymorphic_struct = |decl: &ast::Decl| {
+            matches!(
+                decl.value.get_parsed().map(|v| &v.kind),
+                Some(ast::ExprKind::Struct(lit)) if !lit.params.is_empty()
+            )
+        };
+
+        if stmts
+            .iter()
+            .any(|stmt| matches!(&stmt.kind, ast::StmtKind::Decl(d) if polymorphic_struct(d)))
+            || found.iter().any(|&id| {
+                matches!(&self.entity(id).kind, EntityKind::Decl { decl, .. } if polymorphic_struct(decl))
+            })
+        {
+            return Err(DeclarationRefused::Type);
         }
 
         let lines = text[range].matches('\n').count() as u32 + 1;
@@ -560,26 +874,52 @@ impl Compiler {
 
         if let Some(facts) = self.ed.facts_mut() {
             facts.parse_errors.retain(|d| !inside(d.span));
-            facts.forget_within(removed);
+            facts.forget_within(block);
 
             if let Some(tree) = facts.trees.get_mut(&origin).and_then(Arc::get_mut) {
                 tree.diagnostics.retain(|d| !inside(d.span));
 
-                // The tree reads as a fresh parse of the text now would: the new declaration
-                // stands where the old one did.
-                for old in &mut tree.file.stmts {
-                    if matches!(&old.kind, ast::StmtKind::Decl(d) if d.span == removed) {
-                        old.clone_from(&stmt);
+                // The tree reads as a fresh parse of the text now would: the new declarations
+                // stand where the old ones did.
+                let old = std::mem::take(&mut tree.file.stmts);
+
+                for stmt in old {
+                    let gone = removed
+                        .iter()
+                        .position(|r| matches!(&stmt.kind, ast::StmtKind::Decl(d) if d.span == *r));
+
+                    match gone {
+                        Some(0) => tree.file.stmts.extend(stmts.iter().cloned()),
+                        Some(_) => {}
+                        None => tree.file.stmts.push(stmt),
                     }
                 }
             }
         }
 
-        self.ide_edit_declarations(&[DeclarationEdit {
-            file: origin,
-            removed: Some(removed),
-            added: Some((Arc::new(stmt), vis)),
-        }])
+        let mut news = stmts.into_iter().map(Arc::new);
+        let mut edits = Vec::new();
+
+        for (at, &span) in removed.iter().enumerate() {
+            edits.push(DeclarationEdit {
+                file: origin,
+                removed: Some(span),
+                added: news.next().map(|stmt| (stmt, vis)),
+                shares_place: false,
+            });
+
+            if at == 0 {
+                // The rest of the new ones, in the place the first old one had.
+                edits.extend(news.by_ref().map(|stmt| DeclarationEdit {
+                    file: origin,
+                    removed: None,
+                    added: Some((stmt, vis)),
+                    shares_place: true,
+                }));
+            }
+        }
+
+        self.ide_edit_declarations(&edits)
     }
 
     /// The entities of `file` declared by the declaration at `span`.
@@ -657,6 +997,9 @@ impl Compiler {
             }
 
             if let Some(p) = made {
+                // The summaries of the polymorphic procedures were kept as they stood; one that
+                // goes is made again from the live compile when they are asked for.
+                facts.polymorph_summaries = None;
                 facts.gone.insert(p);
                 facts.retract(Owner::Body(p));
                 facts.retract(Owner::Signature(p));

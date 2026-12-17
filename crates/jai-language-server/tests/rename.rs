@@ -25,6 +25,20 @@ fn rename(
 
 /// Program, text the cursor is placed at, the new name, how many places are edited.
 const EDIT_COUNTS: &[(&str, &str, &str, usize)] = &[
+    // A member named in the `only` or `except` list of an enum's `using` is renamed with its
+    // declaration, as the list names it.
+    (
+        "Scancode :: enum u32 {\n    A;\n    B;\n    C;\n}\n\nNarrow :: enum {\n    using,only(B, C) Scancode;\n    Z;\n}\n",
+        "C;",
+        "N",
+        2,
+    ),
+    (
+        "Scancode :: enum u32 {\n    A;\n    B;\n    C;\n}\n\nWide :: enum {\n    using,except(B, C) Scancode;\n    Z;\n}\n",
+        "B;",
+        "N",
+        2,
+    ),
     // A register an `#asm` block declares is renamed where the block reads it.
     (
         "main :: () {\n    array: [16] s32;\n    ap := array.data;\n    value: float = 127.53;\n    vp := *value;\n\n    #asm AVX512F {\n        cvtps2dq v1:, [vp]!;\n        movdqu [ap], v1;\n    }\n}\n",

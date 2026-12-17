@@ -9,10 +9,11 @@
 //! `TODO:` and `(FIXME)` count, `TODOS`, `todo` and `AUTODOC` do not. Reports each comment
 //! once, naming the first marker in it. Generated files are skipped. No fix: the comment is
 //! the author's note.
+use jaic::lexer::CommentKind;
+
 use super::finding;
 use crate::Finding;
 use crate::syntax::Cx;
-use jaic::lexer::CommentKind;
 
 /// The markers a comment can carry; `detached_doc_comment` leaves comments that start with one.
 pub(crate) const MARKERS: [&str; 4] = ["TODO", "FIXME", "XXX", "HACK"];

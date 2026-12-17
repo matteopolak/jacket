@@ -6,6 +6,8 @@
 //! identify (procedures, structs, enums, declarations) carry an `AstId`,
 //! unique across the whole compilation, so per-instance results can be kept in
 //! side tables (polymorphic procedures are checked once per instantiation).
+use structeq::StructEq;
+
 use crate::intern::Sym;
 use crate::source::Span;
 mod asm;
@@ -46,6 +48,14 @@ thread_local! {
     static AST_IDS: Cell<(u32, u32)> = const { Cell::new((0, 0)) };
 }
 
+/// Ids are numbered in the order nodes were made, so two trees of the same text differ in
+/// them: they always compare equal.
+impl<Cx: ?Sized> StructEq<Cx> for AstId {
+    fn struct_eq(&self, _: &Self, _: &Cx) -> bool {
+        true
+    }
+}
+
 impl AstId {
     /// An id no other node of the process has. Numbers follow thread timing, so nothing may
     /// depend on their order.
@@ -69,14 +79,16 @@ impl AstId {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, StructEq, PartialEq, Eq)]
+#[struct_eq(crate::parser::Compare)]
 /// A name as written, with where.
 pub struct Ident {
     pub name: Sym,
     pub span: Span,
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, StructEq, PartialEq)]
+#[struct_eq(crate::parser::Compare)]
 /// An `@note` annotation: its text without the `@`, and where it is.
 pub struct Note {
     pub text: Arc<str>,
@@ -98,7 +110,8 @@ impl Note {
 
 /// The `@note` annotations of a statement or declaration. Nearly always empty, so it is a single
 /// pointer (null when empty) rather than a `Vec`'s three words; it reads as a `[Note]` slice.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, StructEq, Default, PartialEq)]
+#[struct_eq(crate::parser::Compare)]
 // A `Box<[Note]>` would be two words; the `Box<Vec<_>>` is the thin pointer this type exists for.
 #[allow(clippy::box_collection)]
 pub struct Notes(Option<Box<Vec<Note>>>);
@@ -150,7 +163,8 @@ impl<'a> IntoIterator for &'a Notes {
 
 /// An integer literal's magnitude. Stored as two `u64` words so that `ExprKind` needs only 8-byte
 /// alignment (a `u128` field would align every `Expr` to 16 bytes).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, StructEq, PartialEq, Eq)]
+#[struct_eq(crate::parser::Compare)]
 pub struct Int128([u64; 2]);
 
 impl Int128 {
@@ -167,7 +181,8 @@ impl Int128 {
 
 // Expressions
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, StructEq)]
+#[struct_eq(crate::parser::Compare)]
 /// An expression, which may denote a type or a value; sema decides which.
 pub struct Expr {
     pub kind: ExprKind,
@@ -200,7 +215,8 @@ impl Expr {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, StructEq, PartialEq, Eq, Hash)]
+#[struct_eq(crate::parser::Compare)]
 pub enum BinOp {
     Add,
     Sub,
@@ -224,7 +240,8 @@ pub enum BinOp {
     Or,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, StructEq, PartialEq, Eq, Hash)]
+#[struct_eq(crate::parser::Compare)]
 pub enum UnOp {
     Neg,
     /// Unary plus (accepted and ignored).
@@ -237,7 +254,8 @@ pub enum UnOp {
     Deref,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, StructEq)]
+#[struct_eq(crate::parser::Compare)]
 /// An argument of a call or a field of a struct literal, with its modifiers.
 pub struct Arg {
     /// `name = value` named argument / struct literal field.
@@ -251,7 +269,8 @@ pub struct Arg {
     pub value: Expr,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, StructEq, Default, PartialEq, Eq)]
+#[struct_eq(crate::parser::Compare)]
 /// The options written after `cast`: `cast,no_check`, `cast,force`, and `cast,trunc` (any other
 /// option spelling is read as `trunc`).
 pub struct CastFlags {
@@ -260,14 +279,16 @@ pub struct CastFlags {
     pub force: bool,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, StructEq, PartialEq, Eq)]
+#[struct_eq(crate::parser::Compare)]
 pub enum CallHint {
     None,
     Inline,
     NoInline,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, StructEq)]
+#[struct_eq(crate::parser::Compare)]
 pub enum ArraySize {
     /// `[N] T` (N may be a `$N` polymorphic variable).
     Fixed(Box<Expr>),
@@ -277,7 +298,8 @@ pub enum ArraySize {
     Resizable,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, StructEq, PartialEq, Eq)]
+#[struct_eq(crate::parser::Compare)]
 pub enum TypeModifier {
     /// `#type T`
     Plain,
@@ -288,7 +310,8 @@ pub enum TypeModifier {
 }
 
 /// What a bake directive does with the call it is written on.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, StructEq, PartialEq, Eq, Hash)]
+#[struct_eq(crate::parser::Compare)]
 pub enum BakeKind {
     /// `#bake_arguments`: a procedure with some arguments fixed.
     Arguments,
@@ -299,7 +322,8 @@ pub enum BakeKind {
     DynamicSpecialize,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, StructEq)]
+#[struct_eq(crate::parser::Compare)]
 /// What an expression is. Types are expressions too, so type syntax (`*T`, `[] T`, `struct {}`,
 /// procedure headers) is here as well.
 pub enum ExprKind {
@@ -440,7 +464,8 @@ pub enum ExprKind {
 }
 
 /// The payload of `ExprKind::Insert`, boxed because it is rare and large.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, StructEq)]
+#[struct_eq(crate::parser::Compare)]
 pub struct InsertExpr {
     pub value: Expr,
     pub flags: Vec<Ident>,
@@ -450,7 +475,8 @@ pub struct InsertExpr {
 
 /// What the compiler makes of a directive the parser keeps as a generic node, decided once from
 /// its name when it is parsed.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, StructEq, PartialEq, Eq)]
+#[struct_eq(crate::parser::Compare)]
 pub enum DirectiveKind {
     /// `#Context`: the program's context type.
     Context,
@@ -490,7 +516,8 @@ impl DirectiveKind {
 }
 
 /// The payload of `ExprKind::UnknownDirective`, boxed because it is rare and large.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, StructEq)]
+#[struct_eq(crate::parser::Compare)]
 pub struct UnknownDirective {
     pub name: Ident,
     pub kind: DirectiveKind,
@@ -499,13 +526,15 @@ pub struct UnknownDirective {
     pub operand: Option<Expr>,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, StructEq)]
+#[struct_eq(crate::parser::Compare)]
 pub enum RunBody {
     Expr(Expr),
     Block(Block),
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, StructEq)]
+#[struct_eq(crate::parser::Compare)]
 pub enum CodeBody {
     Expr(Expr),
     /// An unbraced statement; unlike Block, it does not introduce a lexical scope.
@@ -515,7 +544,8 @@ pub enum CodeBody {
 
 // Procedures
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, StructEq)]
+#[struct_eq(crate::parser::Compare)]
 /// A procedure parameter, or a `#module_parameters` entry.
 pub struct Param {
     pub name: Option<Ident>,
@@ -539,7 +569,8 @@ pub struct Param {
     pub span: Span,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, StructEq)]
+#[struct_eq(crate::parser::Compare)]
 /// A return value of a procedure header, optionally named or defaulted.
 pub struct Return {
     pub name: Option<Ident>,
@@ -551,7 +582,8 @@ pub struct Return {
     pub span: Span,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, StructEq)]
+#[struct_eq(crate::parser::Compare)]
 pub enum ForeignName {
     /// `#foreign lib` — symbol is the declaration's name.
     Default,
@@ -560,14 +592,16 @@ pub enum ForeignName {
 }
 
 /// `#foreign lib "symbol"` / `#elsewhere lib "symbol"`; `library == None` for a bare `#foreign;`.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, StructEq)]
+#[struct_eq(crate::parser::Compare)]
 pub struct Foreign {
     pub library: Option<Ident>,
     pub name: ForeignName,
 }
 
 /// How a procedure literal was written when it is a desugared lambda.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, StructEq, Default, PartialEq, Eq)]
+#[struct_eq(crate::parser::Compare)]
 pub enum LambdaKind {
     /// An ordinary procedure.
     #[default]
@@ -578,7 +612,8 @@ pub enum LambdaKind {
     Block,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, StructEq)]
+#[struct_eq(crate::parser::Compare)]
 /// A procedure's signature and directives: what a procedure literal and a procedure type share.
 pub struct ProcHeader {
     pub id: AstId,
@@ -605,7 +640,8 @@ impl ProcHeader {
     }
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, StructEq)]
+#[struct_eq(crate::parser::Compare)]
 /// A procedure literal: its header and body.
 pub struct ProcLit {
     pub header: Arc<ProcHeader>,
@@ -614,20 +650,23 @@ pub struct ProcLit {
 
 // Aggregates
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, StructEq, PartialEq, Eq)]
+#[struct_eq(crate::parser::Compare)]
 pub enum StructKind {
     Struct,
     Union,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, StructEq)]
+#[struct_eq(crate::parser::Compare)]
 pub struct UnionTag {
     pub name: Ident,
     pub ty: Option<Box<Expr>>,
     pub value: Option<Box<Expr>>,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, StructEq)]
+#[struct_eq(crate::parser::Compare)]
 /// A `struct` or `union` definition.
 pub struct StructLit {
     pub id: AstId,
@@ -647,14 +686,16 @@ pub struct StructLit {
     pub span: Span,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, StructEq)]
+#[struct_eq(crate::parser::Compare)]
 pub struct EnumMember {
     pub name: Ident,
     pub value: Option<Expr>,
     pub notes: Vec<Note>,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, StructEq)]
+#[struct_eq(crate::parser::Compare)]
 pub enum EnumItem {
     Member(EnumMember),
     /// `#insert` inside an enum body generating members.
@@ -670,7 +711,8 @@ pub enum EnumItem {
     },
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, StructEq)]
+#[struct_eq(crate::parser::Compare)]
 /// An `enum` or `enum_flags` definition.
 pub struct EnumLit {
     pub id: AstId,
@@ -688,7 +730,8 @@ pub struct EnumLit {
 
 // Statements and declarations
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, StructEq)]
+#[struct_eq(crate::parser::Compare)]
 /// A braced list of statements, which opens a lexical scope.
 pub struct Block {
     pub stmts: Vec<Stmt>,
@@ -698,7 +741,8 @@ pub struct Block {
     pub checks_off: CheckBits,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, StructEq, PartialEq, Eq)]
+#[struct_eq(crate::parser::Compare)]
 pub enum DeclKind {
     /// `x: T = v` / `x := v` / `x: T`
     Var,
@@ -706,7 +750,8 @@ pub enum DeclKind {
     Const,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, StructEq)]
+#[struct_eq(crate::parser::Compare)]
 /// A declaration statement: one or more names with a type and/or a value (`a, b := 1, 2;`,
 /// `f :: () {}`). Fields that few declarations use are in [`DeclRare`].
 pub struct Decl {
@@ -728,7 +773,8 @@ pub struct Decl {
 }
 
 /// The rarely used parts of a `Decl`, boxed so an ordinary declaration does not carry them.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, StructEq, Default)]
+#[struct_eq(crate::parser::Compare)]
 pub struct DeclRare {
     /// Further values of `a, b := 1, 2;` (the first is in `value`).
     pub extra_values: Vec<Expr>,
@@ -850,7 +896,8 @@ impl Decl {
     }
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, StructEq)]
+#[struct_eq(crate::parser::Compare)]
 /// One `case` of a `switch` or `#if` switch.
 pub struct Case {
     /// Empty = default case (`case;`).
@@ -861,14 +908,16 @@ pub struct Case {
     pub span: Span,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, StructEq, PartialEq, Eq)]
+#[struct_eq(crate::parser::Compare)]
 pub enum AssignOp {
     Assign,
     /// A compound assignment: `x += y` is `Op(BinOp::Add)`.
     Op(BinOp),
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, StructEq)]
+#[struct_eq(crate::parser::Compare)]
 /// A `for` loop over a range or a collection, with its iteration modifiers.
 pub struct For {
     /// `for x, i: range` names (iterator and index).
@@ -905,13 +954,15 @@ impl For {
     }
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, StructEq)]
+#[struct_eq(crate::parser::Compare)]
 pub enum ForOver {
     Range(Expr, Expr),
     Collection(Expr),
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, StructEq, PartialEq, Eq)]
+#[struct_eq(crate::parser::Compare)]
 /// The visibility set by `#scope_file`, `#scope_export` or `#scope_module`.
 pub enum ScopeKind {
     File,
@@ -919,7 +970,8 @@ pub enum ScopeKind {
     Module,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, StructEq)]
+#[struct_eq(crate::parser::Compare)]
 pub enum ImportSource {
     /// `#import "Basic"`
     Module(Arc<str>),
@@ -931,7 +983,8 @@ pub enum ImportSource {
     String(Arc<str>),
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, StructEq)]
+#[struct_eq(crate::parser::Compare)]
 /// An `#import` in any of its forms, with its argument lists and the name it binds.
 pub struct Import {
     pub source: ImportSource,
@@ -962,7 +1015,8 @@ impl Import {
     }
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, StructEq)]
+#[struct_eq(crate::parser::Compare)]
 pub enum UsingFilter {
     None,
     Only(Vec<Ident>),
@@ -976,14 +1030,16 @@ pub enum UsingFilter {
     },
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, StructEq, PartialEq, Eq)]
+#[struct_eq(crate::parser::Compare)]
 pub enum UsingFilterKind {
     Only,
     Except,
     Map,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, StructEq)]
+#[struct_eq(crate::parser::Compare)]
 /// What a statement is.
 pub enum StmtKind {
     Decl(Arc<Decl>),
@@ -1068,7 +1124,8 @@ pub enum StmtKind {
 // for its biggest inline variant, and the tree of every compile stays alive in the language server.
 
 /// A `switch` (`if x == { ... }`) or a `#if x == { ... }`; `complete` is always false for the latter.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, StructEq)]
+#[struct_eq(crate::parser::Compare)]
 pub struct SwitchStmt {
     pub value: Expr,
     pub cases: Vec<Case>,
@@ -1077,7 +1134,8 @@ pub struct SwitchStmt {
     pub header: Span,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, StructEq)]
+#[struct_eq(crate::parser::Compare)]
 /// A `while` loop.
 pub struct WhileStmt {
     /// The loop's name for `break name`, written before the loop or as `name := cond`.
@@ -1090,13 +1148,15 @@ pub struct WhileStmt {
     pub body: Box<Stmt>,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, StructEq)]
+#[struct_eq(crate::parser::Compare)]
 pub struct UsingStmt {
     pub value: Expr,
     pub filter: UsingFilter,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, StructEq)]
+#[struct_eq(crate::parser::Compare)]
 pub struct PushContextStmt {
     pub backtick: bool,
     pub context: Expr,
@@ -1106,7 +1166,8 @@ pub struct PushContextStmt {
     pub bare: bool,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, StructEq)]
+#[struct_eq(crate::parser::Compare)]
 pub struct PushContextDeferStmt {
     pub context: Expr,
     /// `push_context,defer_pop;`: as `PushContextStmt::bare`.
@@ -1117,14 +1178,16 @@ pub struct PushContextDeferStmt {
     pub scope: Option<Expr>,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, StructEq)]
+#[struct_eq(crate::parser::Compare)]
 pub struct ScopeBindStmt {
     pub scope: Expr,
     pub names: Vec<Ident>,
 }
 
 /// The `#scope_*` directives that name a scope.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, StructEq)]
+#[struct_eq(crate::parser::Compare)]
 pub enum ScopeValue {
     /// `#scope_caller`: a macro parameter's default, the scope of the macro's call.
     Caller,
@@ -1138,7 +1201,8 @@ pub enum ScopeValue {
     Make(Box<Expr>),
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, StructEq)]
+#[struct_eq(crate::parser::Compare)]
 /// A statement-level `#if`, whose branches are lists of statements.
 pub struct StaticIfStmt {
     pub cond: Expr,
@@ -1150,7 +1214,8 @@ pub struct StaticIfStmt {
     pub else_arm: Option<Span>,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, StructEq)]
+#[struct_eq(crate::parser::Compare)]
 pub struct InsertStmt {
     pub value: Expr,
     pub flags: Vec<Ident>,
@@ -1158,7 +1223,8 @@ pub struct InsertStmt {
     pub replacements: Vec<Arg>,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, StructEq)]
+#[struct_eq(crate::parser::Compare)]
 pub struct AssertStmt {
     pub cond: Expr,
     pub message: Option<Expr>,
@@ -1166,7 +1232,8 @@ pub struct AssertStmt {
     pub args: Vec<Expr>,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, StructEq)]
+#[struct_eq(crate::parser::Compare)]
 pub struct ModuleParametersStmt {
     pub params: Vec<Param>,
     /// The second list: the parameters visible to importers' runtime.
@@ -1174,7 +1241,8 @@ pub struct ModuleParametersStmt {
     pub body: Option<Block>,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, StructEq)]
+#[struct_eq(crate::parser::Compare)]
 pub struct DirectiveStmt {
     pub name: Ident,
     pub kind: DirectiveKind,
@@ -1182,7 +1250,8 @@ pub struct DirectiveStmt {
     pub args: Vec<Expr>,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, StructEq)]
+#[struct_eq(crate::parser::Compare)]
 /// A statement, with the `@note`s written after it.
 pub struct Stmt {
     pub kind: StmtKind,

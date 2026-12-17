@@ -33,14 +33,11 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 
 | Script | What it does | Called by |
 | --- | --- | --- |
-| `benchgen.py` | Generate corpus-shaped Jai programs of a requested size for compile-speed benchmarks. | CI, tools |
 | `bump_version.py` | Set the compiler version everywhere it is written by hand: `just bump-version X.Y.Z`. | just, tools |
 | `fetch_upstreams.py` | Pin recent upstream Jai sources as inert compatibility input, never run them. | CI, just, tools |
-| `jaistats.py` | Measure the shape of real Jai code: procedure and struct sizes, control-flow mix, polymorphism, ... | tools |
 | `profile_report.py` | Summarize a `samply record --save-only --unstable-presymbolicate` profile in the terminal. | just |
 | `release.py` | The release command: every step the release workflow and a maintainer run, by name. | CI, tools |
 | `run_tests.py` | Run the unittest suites under tools/: one `unittest discover` per folder and pattern, in parallel. | CI, tools |
-| `scalegen.py` | Generate Jai programs of a requested size N in shapes that expose work growing faster than linearly. | CI, tools |
 
 ## `audit/`
 
@@ -53,14 +50,17 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 
 | Script | What it does | Called by |
 | --- | --- | --- |
+| `benchgen.py` | Generate corpus-shaped Jai programs of a requested size for compile-speed benchmarks. | CI, tools |
 | `debug_cost.py` | What `-debug_compile_time` costs, in instructions (never seconds). | - |
 | `gate.py` | Fail when the compiler allocates or executes noticeably more than the committed baseline says it should. | CI, tools |
 | `http_compare.py` | Compares HTTP servers under load: `benchmarks/compare/http`. | tools |
+| `jaistats.py` | Measure the shape of real Jai code: procedure and struct sizes, control-flow mix, polymorphism, ... | tools |
 | `library_compare.py` | Runs the library comparison benchmarks (`benchmarks/compare/<name>/benches`) with `jacket bench`. | tools |
 | `lsp_editor.py` | An editor session on a generated program, timed request by request. | CI, tools |
-| `lsp_workspace.py` | Writes the program `lsp_editor.py` works in to a folder and prints, as JSON, where an editor session would act. | - |
+| `lsp_workspace.py` | Writes the program `lsp_editor.py` works in to a folder and prints, as JSON, where an editor session would act. | tools |
 | `main.py` | One benchmark harness for the compiler, the language server, the linter and the formatter. | CI, tools |
 | `request_latency.py` | Edit-to-response benchmark for every registered LSP request. | just |
+| `scalegen.py` | Generate Jai programs of a requested size N in shapes that expose work growing faster than linearly. | CI, tools |
 | `scaling.py` | Fail when a compile or language-server shape costs more than linearly more as its input grows. | CI, tools |
 | `typing_latency.py` | Completion latency while typing: a three-letter prefix of an in-scope identifier, one `didChange` per | - |
 | `wiki.py` | Compiler benchmarks on the GitHub wiki: record a platform's result, render the page, publish both. | tools |
@@ -80,7 +80,7 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | --- | --- | --- |
 | `fetch_wgpu_native.py` | Download the pinned wgpu-native release into target/native-libs/<os>-<arch>/. | CI, tools |
 | `generator/comment_survey.py` | Counts the comment styles of the C headers the bindings are generated from. | - |
-| `generator/generate.py` | Generate stdlib binding modules from pinned C headers with Bindings_Generator. | tools |
+| `generator/generate.py` | Generate stdlib binding modules from pinned C headers with Bindings_Generator. | CI, tools |
 | `prepare_sdl_python_tests.py` | Prepare hash-pinned public C header inputs and explicit SDL test scratch. | CI, tools |
 | `run_sdl3.py` | Audit a packaged SDL3 runtime, then compile/run its Jai ABI and headless tests. | CI |
 | `run_webgpu_native.py` | Run native WebGPU primitive, window or UI image tests: | CI |
@@ -146,6 +146,7 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | `deflate/fetch.py` | Write the inflate conformance cases of Extensions/Deflate (zlib's inf() cases, Go's test streams, streams made with Python's zlib). | - |
 | `digest/fetch.py` | Fetch the published test vectors of Extensions/Digest (NIST SHA, reveng CRC catalogue, xxHash sanity values). | - |
 | `ease/generate.py` | Write the Ease reference tables: reference values for curves, bezier, steps, damp and springs. | - |
+| `fetch.py` | The one entry point for fetching the published test data (docs/maintainers/tools/test-data.md). | tools |
 | `float/fetch.py` | Fetch the parse-number-fxx-test-data float corpus and write shortest-printing vectors for Basic. | CI |
 | `gltf/fetch.py` | Fetch pinned Khronos glTF fixtures. Run with PYTHONPATH=tools; pass --samples for the 1.1 GB sample models. | CI |
 | `http/fetch.py` | Fetches llhttp's request and response fixtures (nodejs/llhttp, MIT, at the commit `tools/test-data.toml` pins) and | CI, tools |
@@ -159,7 +160,7 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | `pg/gen_saslprep.py` | Regenerates stdlib/Extensions/Postgres/saslprep_data.jai: the compatibility mappings of | - |
 | `pg/roundtrip.py` | Runs the binary round trip (stdlib/Extensions/Postgres/tests/conformance/roundtrip.jai). | CI |
 | `pg/run.py` | Runs PostgreSQL's regression suite through the Jai psql shim and through the real psql. | CI |
-| `protobuf/run.py` | Run Google's protobuf `conformance_test_runner` against `Extensions/Protobuf`. | CI |
+| `protobuf/run.py` | Run Google's protobuf `conformance_test_runner` against `Extensions/Protobuf`. | CI, tools |
 | `stdlib/geometry.py` | Write the expected values for the Extensions/Geometry tests, computed without the module. | - |
 | `stdlib/linear.py` | Write the expected values for the Extensions/Linear tests, computed without the module. | - |
 | `stdlib/noise.py` | Write the expected values for the Extensions/Noise tests, computed without the module. | - |
@@ -173,7 +174,7 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | `utf8/fetch.py` | Fetch Markus Kuhn's UTF-8 decoder stress test and write its cases with the expected decoding. | - |
 | `uuid/fetch.py` | Fetch RFC 9562 and write its UUID examples, with the UUID strings of the JSON Schema Test Suite. | - |
 | `vt/fetch.py` | Fetch the vte parser expectations used by Extensions/Vt/tests/conformance.jai. | - |
-| `websocket/autobahn.py` | Run the Autobahn WebSocket testsuite against `Extensions/WebSocket`, as server and as client (docs/extensions/websocket.md). | CI |
+| `websocket/autobahn.py` | Run the Autobahn WebSocket testsuite against `Extensions/WebSocket`, as server and as client (docs/extensions/websocket.md). | CI, tools |
 | `websocket/fetch.py` | Fetch the pure-Python WebSocket interop peer into the download cache. | - |
 | `websocket/interop.py` | Run the pinned Python peer against the Jai client and server and compare echo performance. | - |
 
@@ -243,7 +244,7 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | `check_developer_pointer_defaults.py` | Real pointer-default calls through the reviewed normalizer/signature printer. | tools |
 | `check_developer_procedure_results.py` | Generated functions that return procedures: parenthesized result, then real calls against C. | tools |
 | `check_developer_profiler_windows.py` | Verify canonical Windows clock SDK ABI/import links; never claim target execution. | tools |
-| `check_developer_public_bridge.py` | Current canonical public bridge/type/macro effects with private source identities. | - |
+| `check_developer_public_bridge.py` | Current canonical public bridge/type/macro effects with the SHA-256 of each source that produced them. | - |
 | `check_developer_refined_emission.py` | Reviewed cursor spelling and value/type contracts against shared production. | tools |
 | `check_developer_sdk_configuration.py` | Verify production helper/foreign links and discovery through a configured SDK. | tools |
 | `check_developer_string_macros.py` | SDK-evaluated byte-string macros through both actual generator pipelines. | tools |
@@ -277,9 +278,10 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 
 | Script | What it does | Called by |
 | --- | --- | --- |
-| `check_targets.py` | Checks tools/fuzz/targets.json: every skip and deny has a reason and names something that exists. | CI |
+| `check_targets.py` | Checks the fuzz manifests: fuzz/stdlib/targets.json (every skip and deny has a reason and names | CI |
 | `coverage_summary.py` | Summarize how much of the code one cargo-fuzz target's corpus reaches. | CI |
 | `crash_summary.py` | Write what a fuzz run found to the job summary, so nobody downloads the artifact to see it. | CI, tools |
+| `fuzz.py` | The one entry point for the repository's fuzzers (docs/maintainers/tools/fuzzing.md). | CI, tools |
 | `stdlib_fuzz.py` | Fuzzes the exported procedures of stdlib modules with arguments generated from their types. | CI, tools |
 | `sync_targets.py` | Generate the fuzz target listings from fuzz/targets.json, or check that they are current. | - |
 | `validate_crash_summary.py` | Validate crash reports with a synthetic Rust panic, isolated from compiler fuzz inputs. | CI |
@@ -313,8 +315,8 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 
 | Script | What it does | Called by |
 | --- | --- | --- |
-| `compare.py` | Language-server comparison over every file `jaic -check` accepts (docs/maintainers/tools/lsp-compare.md). | CI, tools |
-| `project_compare.py` | Whole-project language-server check against `jaic -check` (docs/maintainers/tools/lsp-compare.md#whole-projects). | CI |
+| `compare.py` | Language-server comparison over every file `jaic -check` accepts (docs/maintainers/tools/lsp-testing.md). | CI, tools |
+| `project_compare.py` | Whole-project language-server check against `jaic -check` (docs/maintainers/tools/lsp-testing.md#whole-projects). | CI |
 | `project_graph.py` | Audit the compiler's actual project inclusion graph in reproducible file-open orders. | CI |
 | `scale_sandbox.py` | Run the established upstream LSP scale case under the bench sandbox, without fallback. | - |
 
@@ -405,10 +407,10 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | `stdlib_runtime.py` | Run the compiler regressions through one catalogue. | CI, tools |
 | `stdlib_test_catalog.py` | Discovery and per-case metadata for the compiler regression tests the Python runner executes. | tools |
 | `toml/build_rust.py` | Build the independent release Rust TOML parser with a checked source/binary receipt. | CI |
-| `toml/community_pipeline.py` | Black-box community-library interoperability adapter, not a pure parser/writer result. | tools |
-| `toml/compare_conformance.py` | Run the same pinned cases against independent Rust/Python and a permitted Jai black box. | - |
+| `toml/community_pipeline.py` | Community-library interoperability adapter, not a pure parser/writer result. | tools |
+| `toml/compare_conformance.py` | Run the same pinned cases against independent Rust/Python and the community Jai parser. | - |
 | `toml/differential.py` | Reproducible authored-value and byte-mutation differential checks on the shared profile. | CI |
-| `toml/prepare_community.py` | Prepare an authenticated opaque comparison checkout, without inspecting implementation. | - |
+| `toml/prepare_community.py` | Unpack the pinned community TOML parser (sjorsdonkers/toml-jai) for the comparisons. | - |
 | `toml/python_decoder.py` | toml-test tagged decoder for the installed Python tomllib (no writer supplied). | tools |
 | `toml/run.py` | Build and check both TOML adapters against every pinned profile case, without exclusions. | CI, tools |
 | `toml/run_wasi.py` | Run the complete pinned decoder/encoder inventory under WASI, without exclusions. | CI |

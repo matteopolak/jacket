@@ -20,14 +20,15 @@
 //!
 //! Variables whose address is taken anywhere in the procedure, or that a `using` exposes, are
 //! skipped: a pointer made before the loop could write them.
-use super::{PlaceUse, any_stmt, callee_procs, finding, place_use};
-use crate::Finding;
-use crate::syntax::Cx;
 use jaic::ast::walk::{Node, walk, walk_node};
 use jaic::ast::{Expr, ExprKind as E, StmtKind as S, UnOp};
 use jaic::sema::EntityId;
 use jaic::sema::scope::EntityKind;
 use jaic::types::TypeKind;
+
+use super::{PlaceUse, any_stmt, callee_procs, finding, place_use};
+use crate::Finding;
+use crate::syntax::Cx;
 
 /// The rule's name, group and one-line summary, and its check.
 pub(crate) const INFO: super::RuleInfo = super::RuleInfo {

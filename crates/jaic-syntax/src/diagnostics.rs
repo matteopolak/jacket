@@ -120,6 +120,20 @@ pub struct Diagnostic {
     pub details: Option<Box<DiagnosticDetails>>,
 }
 
+/// Two diagnostics are equal when they report the same thing in the same place: code, severity,
+/// span, message, label, notes and help. The editor `data` and the suggestions are not compared.
+impl<Cx: ?Sized> structeq::StructEq<Cx> for Diagnostic {
+    fn struct_eq(&self, other: &Self, cx: &Cx) -> bool {
+        self.code == other.code
+            && self.severity == other.severity
+            && self.span.struct_eq(&other.span, cx)
+            && self.message == other.message
+            && self.label == other.label
+            && self.notes.struct_eq(&other.notes, cx)
+            && self.help == other.help
+    }
+}
+
 impl Diagnostic {
     /// A diagnostic of `code`, an error or a warning as the code says.
     pub fn new(code: Code, span: Span, message: impl Into<String>) -> Self {

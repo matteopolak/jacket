@@ -102,9 +102,15 @@ pub(crate) struct Cache {
     compiles: usize,
     /// What the compiles so far cost, interrupted ones included (`stats`).
     work: CompileWork,
-    /// Every compile that finished, and every body replaced in a kept one, since the session
-    /// began (`Session::compile_log`).
+    /// Every compile that finished, and every body replaced in a kept one, since recording
+    /// began (`Session::compile_log`). Each record names the files its compile read, the
+    /// library's included, so recording is off unless a checker asks for it
+    /// (`Session::record_compile_log`): a session that edits all day would hold every one.
     log: Vec<CompileRecord>,
+    /// Whether `log` is being kept.
+    record_log: bool,
+    /// Bodies and declarations replaced in kept compiles so far (`CompileWork`).
+    replaced: (usize, usize),
     /// Parsed files compiles share: most files are the same from one compile to the next.
     /// Every session on a thread shares one (`shared_parses`).
     parses: jaic::parser::SharedParseReuse,
@@ -194,6 +200,8 @@ impl Default for Cache {
             compiles: 0,
             work: CompileWork::default(),
             log: Vec::new(),
+            record_log: false,
+            replaced: (0, 0),
             parses: shared_parses(),
             untrusted: false,
             defer_library_bodies: true,
@@ -258,6 +266,8 @@ impl Cache {
 
         Self {
             log: std::mem::take(&mut self.log),
+            record_log: self.record_log,
+            replaced: self.replaced,
             stdlib: self.stdlib.clone(),
             untrusted: self.untrusted,
             defer_library_bodies: self.defer_library_bodies,
@@ -408,16 +418,8 @@ impl Cache {
         CompileWork {
             started: self.compiles,
             kept: self.entries.len(),
-            bodies: self
-                .log
-                .iter()
-                .filter(|record| record.kind == CompileKind::Body)
-                .count(),
-            declarations: self
-                .log
-                .iter()
-                .filter(|record| record.kind == CompileKind::Declaration)
-                .count(),
+            bodies: self.replaced.0,
+            declarations: self.replaced.1,
             ..self.work
         }
     }
@@ -437,6 +439,26 @@ impl Cache {
                 }
             })
             .collect()
+    }
+
+    /// Keeps (or stops keeping) a record of every compile and replacement from now on.
+    pub(crate) fn record_log(&mut self, on: bool) {
+        self.record_log = on;
+    }
+
+    /// Counts a body or declaration replaced in place, and records it when `record_log` is on.
+    pub(super) fn log_replacement(&mut self, record: impl FnOnce() -> CompileRecord) {
+        let record = record();
+
+        match record.kind {
+            CompileKind::Body => self.replaced.0 += 1,
+            CompileKind::Declaration => self.replaced.1 += 1,
+            CompileKind::Program => {}
+        }
+
+        if self.record_log {
+            self.log.push(record);
+        }
     }
 
     pub(crate) fn log(&self) -> &[CompileRecord] {
@@ -1108,24 +1130,26 @@ impl Cache {
             })
             .sum();
 
-        self.log.push(CompileRecord {
-            root: root.clone(),
-            kind: CompileKind::Program,
-            files: std::iter::once(&compiler)
-                .chain(others.iter().map(|p| &p.compiler))
-                .flat_map(|c| {
-                    (0..c.src.sources.len() as u32).filter_map(|f| {
-                        c.src
-                            .sources
-                            .get(FileId(f))
-                            .path
-                            .as_file()
-                            .map(Path::to_path_buf)
+        if self.record_log {
+            self.log.push(CompileRecord {
+                root: root.clone(),
+                kind: CompileKind::Program,
+                files: std::iter::once(&compiler)
+                    .chain(others.iter().map(|p| &p.compiler))
+                    .flat_map(|c| {
+                        (0..c.src.sources.len() as u32).filter_map(|f| {
+                            c.src
+                                .sources
+                                .get(FileId(f))
+                                .path
+                                .as_file()
+                                .map(Path::to_path_buf)
+                        })
                     })
-                })
-                .collect(),
-            seconds,
-        });
+                    .collect(),
+                seconds,
+            });
+        }
 
         let usable = errors.is_empty()
             || compiler

@@ -4,6 +4,7 @@
 #import "String";
 #import "File";
 Pg :: #import "Extensions/Postgres";
+Io :: #import "Extensions/Io";
 Base64 :: #import "Base64";
 
 // File modes matter only where the client checks them: not on Windows.
@@ -40,6 +41,7 @@ main :: () {
     test_json_options();
     test_error_size();
     test_free_overloads();
+    test_pool_free();
     print("ok\n");
 }
 
@@ -79,6 +81,18 @@ test_free_overloads :: () {
     assert(parse_error.kind == .NONE && parsed.host == "db");
     Pg.free(*parsed);
     assert(!parsed.owned);
+}
+
+// Closing a pool with no connections frees it: the maintainer fiber ends and releases the pool's
+// memory, which must reach the pool's own `free` once and not itself again.
+test_pool_free :: () {
+    Io.io_run(() {
+        pool, error := Pg.create_pool(Pg.Config.{});
+
+        assert(error.kind == .NONE);
+        assert(pool != null);
+        Pg.close(pool);
+    });
 }
 
 test_error_size :: () {

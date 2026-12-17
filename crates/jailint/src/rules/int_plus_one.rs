@@ -11,12 +11,13 @@
 //! Only integers are looked at (a float is not "one more" in the same way), and only the literal
 //! `1`. The editor offers the strict comparison. `--fix` leaves it, since at the end of the
 //! type's range `y + 1` wraps and the two forms differ.
-use super::{int_literal, op_text, suggesting};
-use crate::syntax::Cx;
-use crate::{Edit, Finding};
 use jaic::ast::walk::walk;
 use jaic::ast::{BinOp, Expr, ExprKind as E};
 use jaic::source::Span;
+
+use super::{int_literal, op_text, suggesting};
+use crate::syntax::Cx;
+use crate::{Edit, Finding};
 
 /// The rule's name, group and one-line summary, and its check.
 pub(crate) const INFO: super::RuleInfo = super::RuleInfo {

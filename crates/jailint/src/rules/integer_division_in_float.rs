@@ -13,11 +13,12 @@
 //! float (`cast(float32)`, `cast(float64)`, or `xx` to a float) or is an operand of arithmetic
 //! that produces a float. A variable divided by a literal power of two (`cast(float)(w / 2)`,
 //! centring on whole pixels) is taken as deliberate and not reported.
+use jaic::ast::walk::{Node, walk};
+use jaic::ast::{BinOp, Expr, ExprKind as E};
+
 use super::{int_literal, suggesting};
 use crate::syntax::Cx;
 use crate::{Edit, Finding};
-use jaic::ast::walk::{Node, walk};
-use jaic::ast::{BinOp, Expr, ExprKind as E};
 
 /// The rule's name, group and one-line summary, and its check.
 pub(crate) const INFO: super::RuleInfo = super::RuleInfo {

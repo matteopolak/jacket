@@ -16,11 +16,12 @@
 //! `push_context,defer_pop`, when it is a direct statement of an `#if` or `#else` arm. A
 //! push in a nested `{ }` block of the arm is scoped by the block and stays quiet, as does a
 //! push outside any `#if`.
+use jaic::ast::walk::walk;
+use jaic::ast::{ExprKind as E, Stmt, StmtKind as S};
+
 use super::effects::{self, Effect};
 use crate::Finding;
 use crate::syntax::Cx;
-use jaic::ast::walk::walk;
-use jaic::ast::{ExprKind as E, Stmt, StmtKind as S};
 
 /// The rule's name, group and one-line summary, and its check.
 pub(crate) const INFO: super::RuleInfo = super::RuleInfo {

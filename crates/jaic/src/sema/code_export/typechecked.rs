@@ -44,6 +44,16 @@ impl Compiler {
         self.meta.export.node_reads = Some(reads);
     }
 
+    /// Whether a metaprogram that built this compile read procedure bodies from its `TYPECHECKED`
+    /// messages: an edit inside a body can then change what the metaprogram did.
+    pub fn ide_bodies_read_by_metaprogram(&self) -> bool {
+        self.meta
+            .export
+            .node_reads
+            .as_ref()
+            .is_some_and(jaic_syntax::source::NodeReads::reads_bodies)
+    }
+
     fn export_typechecked_inner(&mut self, r: &mut Records, contents: Contents) -> Option<i64> {
         let full = contents != Contents::Nothing;
         let mut decls = Vec::new();

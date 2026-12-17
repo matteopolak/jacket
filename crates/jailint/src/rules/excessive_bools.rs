@@ -9,10 +9,11 @@
 //! split the procedure. A parameter counts when its type is written `bool` or it has no type
 //! and defaults to `true` or `false`. Limit 3 by default. `#c_call` and foreign procedures
 //! (whose signature is fixed by C) and generated files are skipped. No fix. Off by default.
+use jaic::ast::{ExprKind as E, Param};
+
 use super::proc_label;
 use crate::Finding;
 use crate::syntax::Cx;
-use jaic::ast::{ExprKind as E, Param};
 
 /// The rule's name, group and one-line summary, and its check.
 pub(crate) const INFO: super::RuleInfo = super::RuleInfo {

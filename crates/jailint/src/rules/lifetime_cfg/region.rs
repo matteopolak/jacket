@@ -3,9 +3,10 @@
 //! A candidate only changes state after it is seeded, and only matters up to the last block
 //! that observes one of its cells. Every other block carries the entry state unchanged, so a
 //! sweep over the whole CFG for each candidate costs quadratic time in the body's size.
+use std::cell::RefCell;
 use std::collections::VecDeque;
 
-use super::{Block, HashMap, HashSet};
+use super::Block;
 
 /// Predecessors, reachability from the entry and a topological order of the strongly
 /// connected components of one CFG, shared by every candidate checked against it.
@@ -14,6 +15,16 @@ pub(super) struct Graph {
     reached: Vec<bool>,
     /// Along every edge the order never decreases, and it is equal only inside one cycle.
     order: Vec<usize>,
+    /// Per-block tables a sweep borrows and leaves cleared, so that none allocates its own.
+    spare: RefCell<Spare>,
+}
+
+#[derive(Default)]
+struct Spare {
+    /// Whether each block is in the scope being swept.
+    member: Vec<bool>,
+    /// One more than the position of each block's state among those stored; zero for none.
+    slot: Vec<u32>,
 }
 
 impl Graph {
@@ -47,6 +58,7 @@ impl Graph {
             incoming,
             reached,
             order: components(blocks),
+            spare: RefCell::default(),
         }
     }
 
@@ -62,65 +74,78 @@ impl Graph {
         blocks: &[Block],
         seed: usize,
         observations: impl IntoIterator<Item = usize>,
-    ) -> Scope {
+    ) -> Scope<'_> {
         let last = observations
             .into_iter()
             .map(|b| self.order[b])
             .max()
             .unwrap_or(self.order[seed]);
-        let mut member = HashSet::default();
-        let mut queue = VecDeque::new();
+        let mut member = std::mem::take(&mut self.spare.borrow_mut().member);
+
+        member.resize(blocks.len(), false);
+        let mut found = Vec::new();
 
         if self.order[seed] <= last {
-            member.insert(seed);
-            queue.push_back(seed);
+            member[seed] = true;
+            found.push(seed);
         }
 
-        while let Some(i) = queue.pop_front() {
-            for &next in &blocks[i].next {
-                if self.order[next] <= last && member.insert(next) {
-                    queue.push_back(next);
+        let mut at = 0;
+
+        while at < found.len() {
+            for &next in &blocks[found[at]].next {
+                if self.order[next] <= last && !std::mem::replace(&mut member[next], true) {
+                    found.push(next);
                 }
             }
+
+            at += 1;
         }
 
-        let mut starts: Vec<_> = member
+        let mut starts: Vec<_> = found
             .iter()
             .copied()
             .filter(|&b| {
                 b == 0
                     || self.incoming[b]
                         .iter()
-                        .any(|&p| !member.contains(&p) && self.reached[p])
+                        .any(|&p| !member[p] && self.reached[p])
             })
             .collect();
 
         starts.sort_unstable();
         Scope {
-            member: Some(member),
+            graph: Some(self),
+            member,
+            found,
             starts,
         }
     }
 }
 
 /// Where a sweep begins and which blocks it may enter.
-pub(super) struct Scope {
-    /// `None` admits every block.
-    member: Option<HashSet<usize>>,
+pub(super) struct Scope<'g> {
+    /// The graph whose table `member` was borrowed from; `None` admits every block.
+    graph: Option<&'g Graph>,
+    member: Vec<bool>,
+    /// The blocks marked in `member`.
+    found: Vec<usize>,
     pub(super) starts: Vec<usize>,
 }
 
-impl Scope {
+impl Scope<'_> {
     /// Every block reachable from the entry.
     pub(super) fn whole() -> Self {
         Self {
-            member: None,
+            graph: None,
+            member: Vec::new(),
+            found: Vec::new(),
             starts: vec![0],
         }
     }
 
     pub(super) fn contains(&self, block: usize) -> bool {
-        self.member.as_ref().is_none_or(|m| m.contains(&block))
+        self.graph.is_none() || self.member[block]
     }
 
     /// The states before a sweep, holding `entry` at its starts, and the starts to visit.
@@ -130,13 +155,24 @@ impl Scope {
         entry: Vec<u8>,
     ) -> (States<'a>, VecDeque<usize>) {
         let mut states = States::new(graph, entry);
-        let entry = states.entry().to_vec();
 
         for &start in &self.starts {
-            states.join(start, &entry);
+            states.store_entry(start);
         }
 
         (states, self.starts.iter().copied().collect())
+    }
+}
+
+impl Drop for Scope<'_> {
+    fn drop(&mut self) {
+        if let Some(graph) = self.graph {
+            for &block in &self.found {
+                self.member[block] = false;
+            }
+
+            graph.spare.borrow_mut().member = std::mem::take(&mut self.member);
+        }
     }
 }
 
@@ -144,42 +180,79 @@ impl Scope {
 /// entry state, which is what every path that avoids the candidate leaves there.
 pub(super) struct States<'a> {
     graph: &'a Graph,
-    swept: HashMap<usize, Vec<u8>>,
+    /// Where each visited block's state is in `data`, in units of one state, plus one.
+    slot: Vec<u32>,
+    /// The visited blocks, in the order their states were first stored.
+    visited: Vec<usize>,
+    /// The states of the visited blocks, one after another.
+    data: Vec<u8>,
     entry: Vec<u8>,
 }
 
 impl<'a> States<'a> {
     pub(super) fn new(graph: &'a Graph, entry: Vec<u8>) -> Self {
+        let mut slot = std::mem::take(&mut graph.spare.borrow_mut().slot);
+
+        slot.resize(graph.reached.len(), 0);
         Self {
             graph,
-            swept: HashMap::default(),
+            slot,
+            visited: Vec::new(),
+            data: Vec::new(),
             entry,
         }
     }
 
-    pub(super) fn entry(&self) -> &[u8] {
-        &self.entry
+    fn at(&self, slot: u32) -> &[u8] {
+        let width = self.entry.len();
+        let start = (slot - 1) as usize * width;
+
+        &self.data[start..start + width]
     }
 
-    pub(super) fn get(&self, block: usize) -> Option<&Vec<u8>> {
-        self.swept
-            .get(&block)
-            .or_else(|| self.graph.reached(block).then_some(&self.entry))
+    /// The blocks with an edge into `block`.
+    pub(super) fn predecessors(&self, block: usize) -> &[usize] {
+        &self.graph.incoming[block]
     }
 
-    pub(super) fn visited(&self, block: usize) -> Option<&Vec<u8>> {
-        self.swept.get(&block)
+    pub(super) fn get(&self, block: usize) -> Option<&[u8]> {
+        self.visited(block)
+            .or_else(|| self.graph.reached(block).then_some(&self.entry[..]))
+    }
+
+    pub(super) fn visited(&self, block: usize) -> Option<&[u8]> {
+        match self.slot[block] {
+            0 => None,
+            slot => Some(self.at(slot)),
+        }
+    }
+
+    /// Stores the entry state at `block`, which holds no state yet.
+    fn store_entry(&mut self, block: usize) {
+        debug_assert_eq!(self.slot[block], 0);
+        self.visited.push(block);
+        self.slot[block] = self.visited.len() as u32;
+        self.data.extend_from_slice(&self.entry);
     }
 
     /// Joins `incoming` into the state at `block`; whether that changed it.
     pub(super) fn join(&mut self, block: usize, incoming: &[u8]) -> bool {
-        let Some(previous) = self.swept.get_mut(&block) else {
-            self.swept.insert(block, incoming.to_vec());
+        let width = self.entry.len();
+
+        debug_assert_eq!(incoming.len(), width);
+
+        if self.slot[block] == 0 {
+            self.visited.push(block);
+            self.slot[block] = self.visited.len() as u32;
+            self.data.extend_from_slice(incoming);
+
             return true;
-        };
+        }
+
+        let start = (self.slot[block] - 1) as usize * width;
         let mut changed = false;
 
-        for (old, &new) in previous.iter_mut().zip(incoming) {
+        for (old, &new) in self.data[start..start + width].iter_mut().zip(incoming) {
             let joined = *old | new;
 
             changed |= joined != *old;
@@ -191,10 +264,20 @@ impl<'a> States<'a> {
 
     /// The blocks a sweep visited, in order.
     pub(super) fn swept(&self) -> Vec<usize> {
-        let mut blocks: Vec<_> = self.swept.keys().copied().collect();
+        let mut blocks = self.visited.clone();
 
         blocks.sort_unstable();
         blocks
+    }
+}
+
+impl Drop for States<'_> {
+    fn drop(&mut self) {
+        for &block in &self.visited {
+            self.slot[block] = 0;
+        }
+
+        self.graph.spare.borrow_mut().slot = std::mem::take(&mut self.slot);
     }
 }
 

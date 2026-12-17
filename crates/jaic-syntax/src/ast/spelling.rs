@@ -1,9 +1,12 @@
 //! How a numeric literal was written.
+use structeq::StructEq;
+
 use super::{ExprKind, Int128};
 
 /// How a numeric literal was written, read once when it is parsed so no later check looks at
 /// the source text again.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, StructEq, PartialEq, Eq, Hash)]
+#[struct_eq(crate::parser::Compare)]
 pub enum Spelling {
     /// Plain digits, or digits with an exponent but no point: `255`, `1e9`.
     Decimal,

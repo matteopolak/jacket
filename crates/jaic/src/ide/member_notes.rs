@@ -819,6 +819,20 @@ impl Compiler {
         }
     }
 
+    /// A name in the `only` or `except` list of an enum body's `using` at `span` names the member
+    /// declared at `declared`: rename and references reach it.
+    pub(crate) fn ide_note_enum_filter_name(&mut self, span: Span, declared: Span) {
+        if !self.ed.is_live() {
+            return;
+        }
+
+        let wanted = self.ide_wants(span.file);
+
+        if wanted && let Some(ide) = self.ed.facts_mut() {
+            ide.member_uses.insert(ide.owner, (span, declared));
+        }
+    }
+
     /// `Poly(args)` with `Poly` at `span` gave the struct `t`.
     pub(super) fn ide_note_instance(&mut self, span: Span, t: TypeId) {
         if let Some(ide) = self.ed.facts_mut() {

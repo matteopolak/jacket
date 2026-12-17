@@ -14,8 +14,9 @@ import traceback
 
 from bench.sandbox import Sandbox, environment
 from toolkit.repo import ROOT as repo
+from toolkit.test_data import source
 
-PIN = "f2f2334fb937ec78b3dc629ccc163b06913deb40"
+PIN = source("grpc-negative-peer").commit
 CASES = (
     "goaway",
     "rst_after_header",

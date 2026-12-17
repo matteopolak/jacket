@@ -2,7 +2,7 @@
 use std::sync::Arc;
 
 use jaic::sema::{Compiler, Options, VirtualFs};
-use test_support::bootstrap;
+use test_support::compiler::bootstrap;
 
 const STORAGE: &str = r"
     Storage :: struct(Elem: Type, chunk: int, mode := false) { data: *Elem; }

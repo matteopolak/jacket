@@ -1,0 +1,12 @@
+---
+source: crates/jailint/tests/rules.rs
+---
+error[unconditional_recursion]: `free` calls itself on every path, so it never returns
+  --> tests/lint/unconditional_recursion/example.jai:9:5
+   |
+ 9 |     free(pool);
+   |     ^^^^
+   |
+   = help: if a different procedure was meant, give the call an argument that selects it (`free(cast(*void) p)`); otherwise end the recursion with a condition
+   = note: `unconditional_recursion` is `deny` by default
+   = note: see https://jacket.matteopolak.com/lint-rules/unconditional_recursion

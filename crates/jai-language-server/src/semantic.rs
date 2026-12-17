@@ -325,6 +325,8 @@ struct Program {
     lints: BTreeMap<FileId, Vec<jailint::Lint>>,
     summaries: jailint::ProgramSummaries,
     enriched: Option<Enriched>,
+    /// The bodies replaced in this program since its check (`Analysis::edits` of the one answering).
+    edits: Option<edited::Edits>,
 }
 
 impl From<compile::Checked> for Program {
@@ -344,6 +346,7 @@ impl From<compile::Checked> for Program {
             lints: BTreeMap::new(),
             summaries: jailint::ProgramSummaries::new(),
             enriched: None,
+            edits: None,
         }
     }
 }

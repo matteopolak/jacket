@@ -629,15 +629,7 @@ fn witnesses(
     cx: &Cx,
 ) -> Vec<(usize, Span)> {
     let index = |c: usize| relevant.get(&c).copied();
-    let mut incoming = vec![Vec::new(); model.blocks.len()];
-
-    for (i, b) in model.blocks.iter().enumerate() {
-        for &to in &b.next {
-            incoming[to].push(i);
-        }
-    }
-
-    let mut queue: VecDeque<_> = incoming[use_at].iter().copied().collect();
+    let mut queue: VecDeque<_> = states.predecessors(use_at).iter().copied().collect();
     let mut seen = HashSet::default();
     let mut result = Vec::new();
 
@@ -682,7 +674,7 @@ fn witnesses(
             continue;
         }
 
-        queue.extend(&incoming[i]);
+        queue.extend(states.predecessors(i));
     }
 
     result.sort_by_key(|(_, s)| (s.file.0, s.start, s.end));

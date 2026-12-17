@@ -12,10 +12,20 @@ fn allocations(source: &str, phase: &str) -> u64 {
 
 /// Blocks and bytes allocated in the phase `phase` when checking `source`.
 fn counts(source: &str, phase: &str) -> (u64, u64) {
+    counts_beside(source, &[], phase)
+}
+
+/// `counts` with the files `beside` written next to the program.
+fn counts_beside(source: &str, beside: &[(String, String)], phase: &str) -> (u64, u64) {
     let dir = TempDir::new("body-allocations");
     let file = dir.join("main.jai");
 
     std::fs::write(&file, source).unwrap();
+
+    for (name, text) in beside {
+        std::fs::write(dir.join(name), text).unwrap();
+    }
+
     let output = Command::new(env!("CARGO_BIN_EXE_jaic"))
         .arg(&file)
         .args([
@@ -60,14 +70,15 @@ fn the_empty_program_checks_within_budget() {
     let blocks = allocations("main :: () {}\n", "total");
 
     println!("total: {blocks} blocks");
-    // About 271 000 today, and 455 000 on Windows, whose standard library loads the Windows
-    // declarations. The standard library's `offset_of` calls are thousands, so a cost added to
+    // About 87 000 today, and 358 000 on Windows, whose standard library loads the Windows
+    // declarations: 35 000 of them in a file of 64 000 lines, which parsing and declaring cost
+    // 200 000 blocks. The standard library's `offset_of` calls are thousands, so a cost added to
     // each one (recording where its names are written for an editor) showed up in every compile
     // as 20 000 blocks.
     let budget = if cfg!(windows) {
-        470_000
+        370_000
     } else {
-        285_000
+        95_000
     };
 
     assert!(blocks < budget, "checking took {blocks} blocks");
@@ -161,4 +172,84 @@ fn a_rule_walking_a_body_allocates_nothing_for_each_node() {
 
     println!("{blocks} blocks over the empty program");
     assert!(blocks < 5_500, "{blocks} blocks over the empty program");
+}
+
+/// A field whose type is a name declared in the file is read without checking an expression: 400
+/// fields of an aliased type took 10.6 blocks each over the empty program, 6.2 now.
+#[test]
+fn a_field_of_a_declared_type_allocates_no_thunk() {
+    const FIELDS: u64 = 400;
+
+    let mut source = String::from("Id :: u32;\nS :: struct {\n");
+
+    for i in 0..FIELDS {
+        source.push_str(&format!("    f{i}: Id;\n"));
+    }
+
+    source.push_str("}\nmain :: () { s: S; }\n");
+
+    let empty = allocations("main :: () {}\n", "total");
+    let per_field = allocations(&source, "total").saturating_sub(empty) * 10 / FIELDS;
+
+    println!("{per_field} tenths of a block per field");
+    assert!(per_field < 85, "{per_field} tenths of a block per field");
+}
+
+/// A procedure with an unused parameter looks for a variant in the files beside the program that
+/// it does not load, and the files it does load are resolved once for the run: 30 files of 10
+/// such procedures, with a variant of each beside them, took 340 000 blocks, 302 000 now.
+#[test]
+fn procedures_with_a_variant_beside_the_program_share_one_list_of_loaded_files() {
+    const FILES: usize = 30;
+    const PER_FILE: usize = 10;
+
+    let mut main = String::from("#import \"Basic\";\n");
+    let mut calls = String::new();
+    let mut beside = Vec::new();
+    let mut variants = String::new();
+
+    for k in 0..FILES {
+        let mut part = String::new();
+
+        for i in 0..PER_FILE {
+            let procedure =
+                format!("f{k}_{i} :: (x: s64, y: s64) -> s64 {{ z := 1; return x; }}\n");
+
+            part.push_str(&procedure);
+            variants.push_str(&procedure);
+            calls.push_str(&format!("    f{k}_{i}(1, 2);\n"));
+        }
+
+        main.push_str(&format!("#load \"part{k}.jai\";\n"));
+        beside.push((format!("part{k}.jai"), part));
+    }
+
+    beside.push(("other.jai".to_string(), variants));
+    main.push_str(&format!("main :: () {{\n{calls}}}\n"));
+
+    let (blocks, _) = counts_beside(&main, &beside, "total");
+
+    println!("{blocks} blocks");
+    assert!(blocks < 320_000, "{blocks} blocks");
+}
+
+/// A pointer type is checked in a function context that the next constant or type reuses, so a
+/// struct of 400 pointer fields took 11 blocks for each field over the empty program, 9 now.
+#[test]
+fn a_field_of_a_pointer_type_reuses_the_function_context_of_the_last_constant() {
+    const FIELDS: u64 = 400;
+
+    let mut source = String::from("S :: struct {\n");
+
+    for i in 0..FIELDS {
+        source.push_str(&format!("    p{i}: *u8;\n"));
+    }
+
+    source.push_str("}\nmain :: () { s: S; }\n");
+
+    let empty = allocations("main :: () {}\n", "total");
+    let per_field = allocations(&source, "total").saturating_sub(empty) / FIELDS;
+
+    println!("{per_field} blocks per field");
+    assert!(per_field < 10, "{per_field} blocks per field");
 }

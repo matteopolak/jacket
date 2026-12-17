@@ -17,11 +17,12 @@
 //! switches (which usually differ by platform) are left alone. The editor offers the merge:
 //! the later case's values join the earlier one's list, and the later case goes. `--fix`
 //! leaves it.
+use jaic::ast::{Case, Stmt, StmtKind as S};
+use jaic::source::Span;
+
 use super::suggesting;
 use crate::syntax::Cx;
 use crate::{Edit, Finding};
-use jaic::ast::{Case, Stmt, StmtKind as S};
-use jaic::source::Span;
 
 /// The rule's name, group and one-line summary, and its check.
 pub(crate) const INFO: super::RuleInfo = super::RuleInfo {

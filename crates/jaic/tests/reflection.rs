@@ -2,7 +2,7 @@
 //!
 //! Ours: jaic's own representations, checks and compile pipeline
 use jaic::{sema::Compiler, target::TargetCpu};
-use test_support::bootstrap::{compile_app as compile, compile_app_for_cpu};
+use test_support::compiler::bootstrap::{compile_app as compile, compile_app_for_cpu};
 
 #[test]
 fn hidden_procedure_members_keep_the_marker_and_struct_alignment() {

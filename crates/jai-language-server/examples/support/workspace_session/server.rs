@@ -40,6 +40,7 @@ impl Server {
             JsonSession::new(Limits::default(), native_environment(stdlib.to_path_buf()));
 
         json.set_trusted(trusted);
+        json.record_compile_log(true);
 
         if workers {
             json.compile_on_workers(Arc::new(|| {}));

@@ -1,4 +1,4 @@
-"""How big a workload is, from the same lexer `tools/jaistats.py` uses on the corpus."""
+"""How big a workload is, from the same lexer `tools/bench/jaistats.py` uses on the corpus."""
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass

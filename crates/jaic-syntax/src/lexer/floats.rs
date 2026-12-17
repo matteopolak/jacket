@@ -11,7 +11,7 @@
 /// so `0.000000001` is one digit), or a normal binary exponent outside -126..=127, require
 /// `float64`, and a constant that does is converted to `float32` only by an explicit cast. This
 /// is independent of whether rounding to `float32` happens to preserve the value.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, structeq::StructEq)]
 pub struct FloatLiteralPrecision {
     pub defaults_to_float64: bool,
     pub requires_float64: bool,

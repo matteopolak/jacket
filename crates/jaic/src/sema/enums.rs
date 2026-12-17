@@ -264,6 +264,11 @@ impl Compiler {
             );
         }
 
+        // The names a written list gives (a computed one has no name of its own to point at).
+        let written: Vec<ast::Ident> = match filter {
+            ast::UsingFilter::Only(names) | ast::UsingFilter::Except(names) => names.clone(),
+            _ => Vec::new(),
+        };
         let filter = self.resolve_name_filter(scope, filter)?;
         let source = self.eval_type(scope, value)?;
         let TypeKind::Enum(source_id) = *self.ty.types.kind(source) else {
@@ -291,6 +296,12 @@ impl Compiler {
         };
 
         for (source_name, original) in members {
+            for listed in written.iter().filter(|n| n.name == source_name) {
+                let declared = self.entity(original).span;
+
+                self.ide_note_enum_filter_name(listed.span, declared);
+            }
+
             let Some(name) = super::using::filter_target(&filter, source_name) else {
                 continue;
             };

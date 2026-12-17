@@ -17,11 +17,12 @@
 //! name (a computed case value hides which members are covered, so those switches are left
 //! alone). A member counts as covered when a case lists another member with the same value.
 //! Off by default (`allow`): a switch that handles two members of ten is often deliberate. No fix.
-use crate::Finding;
-use crate::syntax::Cx;
 use jaic::ast::{ExprKind as E, StmtKind as S};
 use jaic::fxhash::HashSet;
 use jaic::types::TypeKind;
+
+use crate::Finding;
+use crate::syntax::Cx;
 
 /// The rule's name, group and one-line summary, and its check.
 pub(crate) const INFO: super::RuleInfo = super::RuleInfo {

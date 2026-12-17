@@ -31,7 +31,7 @@ class LspWorkload(Protocol):
 
 @dataclass(frozen=True)
 class GeneratedWorkspace:
-    """A tools/benchgen.py program split over `files` parts, written to a scratch directory (the program
+    """A tools/bench/benchgen.py program split over `files` parts, written to a scratch directory (the program
     depends only on these numbers). The part in the middle is the document; main.jai loads the parts."""
     name: str
     lines: int

@@ -2,7 +2,7 @@
 
 Where `jaic` spends time turning source into an executable, and the choices that keep it fast. `jaic -timings_raw` prints where the time went ([jaic CLI](../../tools/cli.md#timings)).
 
-This page quotes no seconds, because they follow the machine and its load. Costs are instructions executed (valgrind's cachegrind, single-threaded: `tools/bench/gate.py`) and allocations (`jaic-alloc:` lines of `-timings_raw`), which are the same on every run for the same binary and workload. `gen-60k` and `gen-300k` are `tools/benchgen.py` programs of 60,000 and 300,000 lines. To reproduce a figure, run the gate before and after a change ([performance gate](../tools/perf-gate.md)) and compare the counts.
+This page quotes no seconds, because they follow the machine and its load. Costs are instructions executed (valgrind's cachegrind, single-threaded: `tools/bench/gate.py`) and allocations (`jaic-alloc:` lines of `-timings_raw`), which are the same on every run for the same binary and workload. `gen-60k` and `gen-300k` are `tools/bench/benchgen.py` programs of 60,000 and 300,000 lines. To reproduce a figure, run the gate before and after a change ([performance gate](../tools/perf-gate.md)) and compare the counts.
 
 An `-O0` build is: front end (parse, sema, compile-time code), codegen (IR to LLVM to machine code, one thread per unit), then link. Optimized builds add the optimizer and split the program into modules first.
 
@@ -267,7 +267,7 @@ Build options are read through accessors on `Options` (`sema/options_access.rs`)
 
 ### Front-end changes measured
 
-`jaic -check -serial_parse` on `tools/benchgen.py --lines 60000 --seed 1` and `--lines 300000 --seed 1`, instructions retired (`/usr/bin/time -l`) and the blocks Rust code requested (`jaic-alloc: total` of `-timings_raw`), median of 3 runs on an Apple M-series Mac. Two runs of the same binary differ by up to 0.5% in instructions, so a step under that is read from the allocations or from timing the function itself.
+`jaic -check -serial_parse` on `tools/bench/benchgen.py --lines 60000 --seed 1` and `--lines 300000 --seed 1`, instructions retired (`/usr/bin/time -l`) and the blocks Rust code requested (`jaic-alloc: total` of `-timings_raw`), median of 3 runs on an Apple M-series Mac. Two runs of the same binary differ by up to 0.5% in instructions, so a step under that is read from the allocations or from timing the function itself.
 
 | Step | gen-60k instructions (M) | gen-300k instructions (M) | gen-60k / gen-300k blocks (k) |
 | --- | ---: | ---: | ---: |
@@ -354,7 +354,7 @@ Front-end allocation on the sema thread of the synthetic's `-check` (callgrind w
 
 ## Measuring and changing
 
-- Measure with `jaic x.jai -exe out -timings_raw` on an idle machine, five or more warm runs, alternating the old and new compiler and comparing medians. `PYTHONPATH=tools python3 tools/bench/main.py compile` runs corpus projects and `benchmarks/compile/` ([benchmarks](../tools/benchmarks.md)); `tools/benchgen.py --lines 600000 --files 120 --seed 1` makes a large generated program.
+- Measure with `jaic x.jai -exe out -timings_raw` on an idle machine, five or more warm runs, alternating the old and new compiler and comparing medians. `PYTHONPATH=tools python3 tools/bench/main.py compile` runs corpus projects and `benchmarks/compile/` ([benchmarks](../tools/benchmarks.md)); `tools/bench/benchgen.py --lines 600000 --files 120 --seed 1` makes a large generated program.
 - Profile sema on one thread with inlined frames: build with `CARGO_PROFILE_RELEASE_DEBUG=1`, record with `xcrun xctrace record --template 'Time Profiler' --launch -- jaic -check -serial_parse main.jai` and symbolicate with `atos -i` (`sample` misses part of a short run). Otherwise use samply.
 - To change what the parse crawl follows, edit `Shared::collect` in `parse_ahead.rs`, and keep it a guess that never changes what sema loads. `parse_ahead::tests::relocated_parse_equals_serial_parse` checks bit-exactness.
 - Compare ISel strategies with `llc -O0 -global-isel=0` on `-emit_ir` output.

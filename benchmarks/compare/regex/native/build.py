@@ -14,13 +14,16 @@ import platform
 import shutil
 import subprocess
 import sys
+import tomllib
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 
-CTRE_URL = 'https://github.com/hanickadot/compile-time-regular-expressions'
-CTRE_TAG = 'v3.9.0'
-CTRE_COMMIT = 'eb9577aae3515d14e6c5564f9aeb046d2e7c1124'
+# CTRE's tag and commit are pinned in tools/test-data.toml.
+_CTRE = tomllib.loads((HERE.parents[3] / 'tools' / 'test-data.toml').read_text(encoding='utf-8'))['ctre']
+CTRE_URL = f"https://github.com/{_CTRE['repo']}"
+CTRE_TAG = _CTRE['tag']
+CTRE_COMMIT = _CTRE['commit']
 
 SUFFIX = '.dylib' if platform.system() == 'Darwin' else '.so'
 

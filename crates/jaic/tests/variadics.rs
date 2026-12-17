@@ -6,7 +6,7 @@ use test_support::compiler::bare_compiler;
 #[path = "support/variadic_source.rs"]
 mod source;
 use source::SOURCE;
-use test_support::bootstrap;
+use test_support::compiler::bootstrap;
 
 #[test]
 fn baked_mixed_type_packs_preserve_relocations_and_deduplicate_instances() {

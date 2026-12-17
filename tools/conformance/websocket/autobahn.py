@@ -38,13 +38,16 @@ from toolkit.download import fetch, fetch_to
 from toolkit.hashing import sha256_bytes, sha256_file
 from toolkit.repo import stdlib_env
 from toolkit.sandboxed import run_sandboxed
+from toolkit.test_data import source
 
 HERE = Path(__file__).resolve().parent
 EXPECTED = HERE / "expected-results.json"
 
+# The image is pinned in tools/test-data.toml: its manifest URL and the manifest's SHA-256.
+IMAGE = source("autobahn-testsuite")
 REPOSITORY = "crossbario/autobahn-testsuite"
-VERSION = "25.10.1"
-MANIFEST = "sha256:519915fb568b04c9383f70a1c405ae3ff44ab9e35835b085239c258b6fac3074"
+VERSION = IMAGE.get("version")
+MANIFEST = "sha256:" + IMAGE.sha256
 REGISTRY = "https://registry-1.docker.io/v2"
 MANIFEST_TYPE = "application/vnd.docker.distribution.manifest.v2+json"
 

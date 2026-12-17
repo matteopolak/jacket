@@ -9,12 +9,13 @@
 //! `xs` is an array (fixed-size, view or resizable) of elements larger than one byte and
 //! `xs.data` is another argument of the same call. Arrays of `u8`, `s8` and `bool` are left
 //! alone, as is a count already scaled (`xs.count * size_of(s32)`).
-use super::{calls_noted, replacing};
-use crate::Finding;
-use crate::syntax::Cx;
 use jaic::ast::walk::walk;
 use jaic::ast::{Expr, ExprKind as E};
 use jaic::types::TypeKind;
+
+use super::{calls_noted, replacing};
+use crate::Finding;
+use crate::syntax::Cx;
 
 /// The rule's name, group and one-line summary, and its check.
 pub(crate) const INFO: super::RuleInfo = super::RuleInfo {

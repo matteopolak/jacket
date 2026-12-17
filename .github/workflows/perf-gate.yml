@@ -13,12 +13,12 @@ on:
       - 'rust-toolchain.toml'
       - 'tools/bench/gate*.py'
       - 'tools/bench/scaling.py'
-      - 'tools/scalegen.py'
+      - 'tools/bench/scalegen.py'
       - 'tools/bench/gate-baseline.json'
       - 'tools/bench/gate-corpus.json'
       - 'tools/bench/lsp_*.py'
-      - 'tools/benchgen.py'
-      - 'tools/corpus-shape.json'
+      - 'tools/bench/benchgen.py'
+      - 'tools/bench/corpus-shape.json'
       - 'corpus/upstreams.json'
       - '.github/workflows/perf-gate.yml'
   push:
@@ -31,12 +31,12 @@ on:
       - 'rust-toolchain.toml'
       - 'tools/bench/gate*.py'
       - 'tools/bench/scaling.py'
-      - 'tools/scalegen.py'
+      - 'tools/bench/scalegen.py'
       - 'tools/bench/gate-baseline.json'
       - 'tools/bench/gate-corpus.json'
       - 'tools/bench/lsp_*.py'
-      - 'tools/benchgen.py'
-      - 'tools/corpus-shape.json'
+      - 'tools/bench/benchgen.py'
+      - 'tools/bench/corpus-shape.json'
       - 'corpus/upstreams.json'
   workflow_dispatch:
     inputs:
@@ -104,7 +104,7 @@ jobs:
           name: gate-baseline
           path: tools/bench/gate-baseline.json
   scaling:
-    # Each shape of tools/scalegen.py at four sizes, instructions counted under valgrind; fails when the
+    # Each shape of tools/bench/scalegen.py at four sizes, instructions counted under valgrind; fails when the
     # cost grows faster than the size (tools/bench/scaling.py, docs/maintainers/tools/perf-gate.md#scaling).
     name: scaling (ubuntu-24.04)
     if: ${{ !inputs.update }}

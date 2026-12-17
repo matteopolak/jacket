@@ -1,6 +1,6 @@
 //! Seeded workspace sessions: a multi-program workspace is opened, edited, saved, reverted,
 //! extended and restarted, and the work the server does for each step is checked; see
-//! docs/maintainers/tools/lsp-fuzzing.md.
+//! docs/maintainers/tools/lsp-testing.md.
 //!
 //! ```text
 //! cargo run --release -p jai-language-server --example workspace_fuzz -- \

@@ -1,6 +1,8 @@
 # Stdlib fuzzing
 
-A type-driven fuzzer for stdlib procedures. Every module under `stdlib/` is fuzzed unless `tools/fuzz/targets.json` skips it, and every exported procedure of a fuzzed module unless the entry denies it. It reads a module's exported procedure signatures, generates arguments from the parameter types, calls each procedure many times with edge-biased values, and reports crashes, failed asserts, check failures, hangs and violated properties. It finds bugs in Jai code, not in `jaic` (for that, see the cargo-fuzz targets in [testing](testing.md)).
+A type-driven fuzzer for stdlib procedures. Every module under `stdlib/` is fuzzed unless `fuzz/stdlib/targets.json` skips it, and every exported procedure of a fuzzed module unless the entry denies it. It reads a module's exported procedure signatures, generates arguments from the parameter types, calls each procedure many times with edge-biased values, and reports crashes, failed asserts, check failures, hangs and violated properties. It finds bugs in Jai code, not in `jaic` (for that, see the cargo-fuzz targets in [testing](testing.md)).
+
+`python3 tools/fuzz/fuzz.py run <Module>` runs one module in engine mode; the driver below has the full options. See [fuzzing](fuzzing.md) for the layout.
 
 Two modes share the generators: a seeded mode under `jaic -interp` (deterministic, no native toolchain) and a coverage-guided mode (`--engine`) that builds the harness natively with `-sanitize address,fuzzer`.
 
@@ -18,11 +20,11 @@ Exit status is 1 when a finding is not listed as `known` for its module.
 
 ## How a fuzz run works
 
-- **Discovery.** `tools/fuzz/discover.jai` is a metaprogram that imports the module in a child workspace and reads the type of each declaration in its `module.jai`. Every constant of procedure type is a target. Polymorphic, foreign and compile-time-only procedures and overload sets are skipped.
+- **Discovery.** `fuzz/stdlib/discover.jai` is a metaprogram that imports the module in a child workspace and reads the type of each declaration in its `module.jai`. Every constant of procedure type is a target. Polymorphic, foreign and compile-time-only procedures and overload sets are skipped.
 - **Generation.** `stdlib/Extensions/Fuzz/values.jai` fills each argument from its `Type_Info`: integers and floats at their edges, strings (empty, ASCII, valid and malformed UTF-8, separators), enums (declared and undeclared values), views, arrays, structs, and pointers only for procedures in `pointers`. Resizable arrays, `Any`, `Type`, `Code` and procedure values are not generated; a procedure taking one is skipped.
 - **Randomness.** Seeded mode uses SplitMix64 from the case seed. Engine mode reads the choices from libFuzzer's input bytes, so its mutations map onto generator decisions.
 - **Calling.** The metaprogram emits a thunk per procedure and a case table; `run_cases` (`stdlib/Extensions/Fuzz/runner.jai`) calls them. If a signature can't be spelled (variadics, `$constant` parameters), the driver denies that procedure and rebuilds.
-- **Failure checks.** A runtime error, a signal, or a timeout (`--timeout`, 60 s) is a crash. Property hooks in `tools/fuzz/properties/<Module>.jai` define `fuzz_*` procedures that assert a property such as `base64_decode(base64_encode(x)) == x`. They also cover calls generation can't make, like pointer-and-length pairs.
+- **Failure checks.** A runtime error, a signal, or a timeout (`--timeout`, 60 s) is a crash. Property hooks in `fuzz/stdlib/properties/<Module>.jai` define `fuzz_*` procedures that assert a property such as `base64_decode(base64_encode(x)) == x`. They also cover calls generation can't make, like pointer-and-length pairs.
 - **Reproducing.** The harness prints `CASE <proc> <seed> <max_len>` before each call. The driver restarts after a crash, minimizes by retrying the seed with smaller length bounds, and with `--write-regressions` stores `fuzz/regressions/stdlib/<proc>.<seed>.json`. `--replay` prints `fixed` or `STILL FAILS`. Commit the file with the fix.
 - **Engine mode.** Builds `engine-<Module>` with `jaic -O0 -sanitize address,fuzzer` ([sanitizers](../../targets/sanitizers.md)). Corpus is in `fuzz/corpus/stdlib/<Module>/` and crashes in `fuzz/artifacts/stdlib/<Module>/` (both gitignored). Replay a crash with `engine-<Module> --trace --only <case> <file>`. ASan reserves a lot of address space, so run one module at a time on a small machine.
 - **Postgres.** Its exports need a connection, so `properties/Postgres.jai` builds one whose reader serves the case's bytes as the server reply and whose writer keeps what the client sends. Hooks cover random, truncated and mutated replies, value decoding, round trips and COPY.
@@ -30,7 +32,7 @@ Exit status is 1 when a finding is not listed as `known` for its module.
 
 ## Opting out
 
-`tools/fuzz/targets.json` holds only exceptions and tweaks. A module with no entry is fuzzed with the defaults. An entry is named for a module (`Extensions/Json`) or a glob over module names (`internal/*`, which may only skip). An exact entry wins over a glob.
+`fuzz/stdlib/targets.json` holds only exceptions and tweaks. A module with no entry is fuzzed with the defaults. An entry is named for a module (`Extensions/Json`) or a glob over module names (`internal/*`, which may only skip). An exact entry wins over a glob.
 
 | Key | Meaning |
 | --- | --- |
@@ -38,7 +40,7 @@ Exit status is 1 when a finding is not listed as `known` for its module.
 | `deny` | procedure, with the reason it is not fuzzed |
 | `pointers`, `nullable` | procedures that may get pointers / null pointers |
 | `arity` | `{ "proc": N }` passes only the first N arguments |
-| `hooks` | property file, relative to `tools/fuzz/` |
+| `hooks` | property file, relative to `fuzz/stdlib/` |
 | `known` | expected precondition failures, reported as `known` |
 
 Skip a module that touches files, the network, processes, windows, threads or global state, that only wraps a native library, or that runs only inside a compile. Deny a procedure whose contract is an assertion on its arguments (a negative size, an index outside the text) or that has side effects, and say which. A procedure with a documented precondition belongs under `deny`; a property hook that draws valid arguments covers it. `check_targets.py` runs in CI and fails on an empty reason or a name that no module or declaration has.
@@ -61,7 +63,7 @@ A seeded finding is stored with `--write-regressions` as `fuzz/regressions/stdli
 
 ## Property hooks
 
-Modules that parse untrusted input have hooks in `tools/fuzz/properties/<Module>.jai`: Json, Csv, Http (HTTP/1, HPACK and HTTP/2 frames), WebSocket, Tls (certificate names and handshakes against damaged records), Archive (reading and extraction), Regex, Gltf, Protobuf, Protobuf Schema (generated schemas, with no files read), Grpc (framing and payload limits), Toml, Postgres, Image, Deflate, Adpcm and others. A hook checks that arbitrary bytes do not crash, that two readers (vector and scalar, whole and split input, block scanner and byte reader) agree, and that an encoder's output reads back, for the pointer-and-length entry points generation cannot reach.
+Modules that parse untrusted input have hooks in `fuzz/stdlib/properties/<Module>.jai`: Json, Csv, Http (HTTP/1, HPACK and HTTP/2 frames), WebSocket, Tls (certificate names and handshakes against damaged records), Archive (reading and extraction), Regex, Gltf, Protobuf, Protobuf Schema (generated schemas, with no files read), Grpc (framing and payload limits), Toml, Postgres, Image, Deflate, Adpcm and others. A hook checks that arbitrary bytes do not crash, that two readers (vector and scalar, whole and split input, block scanner and byte reader) agree, and that an encoder's output reads back, for the pointer-and-length entry points generation cannot reach.
 
 ## Adding modules and value kinds
 

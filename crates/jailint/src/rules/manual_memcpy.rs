@@ -14,12 +14,13 @@
 //! the loop's variable, `dst` and `src` different names or member paths, and the same element
 //! type. `memcpy` assumes the two do not overlap, which two different arrays do not, but a
 //! pointer or slice can alias: that is for the author to check, so there is no fix.
-use crate::Finding;
-use crate::syntax::{Cx, is_path, only_statement};
 use jaic::ast::walk::walk;
 use jaic::ast::{AssignOp, BinOp, Expr, ExprKind as E, For, ForOver, Stmt, StmtKind as S};
 use jaic::intern::Sym;
 use jaic::types::TypeKind;
+
+use crate::Finding;
+use crate::syntax::{Cx, is_path, only_statement};
 
 /// The rule's name, group and one-line summary, and its check.
 pub(crate) const INFO: super::RuleInfo = super::RuleInfo {

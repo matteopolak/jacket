@@ -9,5 +9,10 @@ pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
 };
 
 fn check(cx: &Cx, out: &mut Vec<Finding>) {
-    out.extend(super::lifetime_cfg::findings(cx).pointer_lifetime.iter().cloned());
+    out.extend(
+        super::lifetime_cfg::findings(cx)
+            .pointer_lifetime
+            .iter()
+            .cloned(),
+    );
 }

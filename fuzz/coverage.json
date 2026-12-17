@@ -1,0 +1,45 @@
+{
+  "sessions": {
+    "typing_session": {
+      "covers": "language server typing sessions (seeded; the libFuzzer target is lsp_typing)",
+      "command": [
+        "cargo", "run", "--release", "-p", "jai-language-server", "--example", "typing_fuzz", "--",
+        "--seeds", "0..20", "--scenarios", "6", "--diff-every", "7", "stdlib/Hash/tests/scalars.jai"
+      ]
+    },
+    "workspace_session": {
+      "covers": "language server workspace sessions (seeded; the libFuzzer target is lsp_workspace)",
+      "command": [
+        "cargo", "run", "--release", "-p", "jai-language-server", "--example", "workspace_fuzz", "--",
+        "--generated", "--seeds", "0..20", "--steps", "40", "--fresh-every", "10"
+      ]
+    }
+  },
+  "areas": {
+    "jaic": {"targets": ["lexer", "parser", "check", "interp", "generated", "metaprogram", "program_memory", "windows_imports"]},
+    "jaic-syntax": {"targets": ["lexer", "parser", "jaifmt"]},
+    "jaic-native": {"targets": ["codeview"]},
+    "jai-wasm": {"targets": ["jaifmt"]},
+    "jai-language-server": {"targets": ["lsp", "lsp_json", "lsp_edits", "lsp_workspace", "lsp_typing", "lsp_incremental", "typing_session", "workspace_session"]},
+    "jailint": {"targets": ["jailint_fix"]},
+    "jacket": {"targets": ["jacket_dep", "coverage", "deb", "doc_diagnostic"]},
+    "jacket-config": {"targets": ["jacket_config"]},
+    "stdlib": {"stdlib": "fuzz/stdlib/targets.json"},
+    "argdef": {"exempt": "reads the process's own command line, which the user controls; unit tests cover the parser"},
+    "argdef-derive": {"exempt": "a procedural macro that runs on the project's own source at build time"},
+    "structeq": {"exempt": "compares trees the program already holds; no input format"},
+    "structeq-derive": {"exempt": "a procedural macro that runs on the project's own source at build time"},
+    "jacket-output": {"exempt": "reads and writes the project's own output folder; no untrusted input format"},
+    "jaic-backend": {"exempt": "turns checked IR into machine code; its output is compared by the differential tests, not fuzzed"},
+    "jaic-llvm": {"exempt": "turns checked IR into machine code; its output is compared by the differential tests, not fuzzed"},
+    "jaic-cranelift": {"exempt": "turns checked IR into machine code; its output is compared by the differential tests, not fuzzed"},
+    "jaic-tpde": {"exempt": "turns checked IR into machine code; its output is compared by the differential tests, not fuzzed"},
+    "tpde-sys": {"exempt": "vendored C++ code generator behind jaic-tpde, reached only with checked IR"},
+    "jaic-dwarf": {"exempt": "writes debug information from checked IR; no input to parse"},
+    "jaic-cli": {"exempt": "argument handling and process driving; the parts that read input are in jaic"},
+    "jaic-cli-args": {"exempt": "option tables for the command line, with no untrusted input"},
+    "jaic-toolchain": {"exempt": "looks up tools on the host; needs the host's toolchain, not input bytes"},
+    "jaic-debug": {"targets": ["dap"]},
+    "test-support": {"exempt": "helpers for tests, not shipped"}
+  }
+}

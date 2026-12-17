@@ -474,43 +474,10 @@ def data_fixtures():
         build()
     meow_fixtures(False)
     # The inputs taken from pinned downloads: Unicode's test files, Go's ZIP/TAR fixtures and the published vectors of
-    # other modules' tests.
-    from conformance.unicode_text.fetch import write_suites
+    # other modules' tests (tools/conformance/fetch.py).
+    from conformance.fetch import fetch_all
 
-    write_suites()
-    from conformance.archive.fetch import fetch as archive_suites
-
-    archive_suites()
-    from conformance.gltf.fetch import fetch as gltf_suites
-
-    gltf_suites()
-    from conformance.csv.fetch import fetch as csv_suite
-
-    csv_suite()
-    from conformance.time.fetch import fetch as time_suites
-
-    time_suites()
-    from conformance.utf8.fetch import fetch as utf8_suite
-
-    utf8_suite()
-    from conformance.float.fetch import fetch as float_suite
-
-    float_suite()
-    from conformance.deflate.fetch import fetch as deflate_suite
-
-    deflate_suite()
-    from conformance.digest.fetch import fetch as digest_suite
-
-    digest_suite()
-    from conformance.uuid.fetch import fetch as uuid_suite
-
-    uuid_suite()
-    from conformance.time.text_suite import fetch as time_text_suite
-
-    time_text_suite()
-    from conformance.json.fetch import fetch as json_suite
-
-    json_suite()
+    fetch_all()
 
 
 def bench_data(suites=()):

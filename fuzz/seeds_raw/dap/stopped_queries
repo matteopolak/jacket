@@ -1,0 +1,21 @@
+Content-Length: 64
+
+{"seq":1,"type":"request","command":"initialize","arguments":{}}Content-Length: 76
+
+{"seq":2,"type":"request","command":"stackTrace","arguments":{"threadId":1}}Content-Length: 71
+
+{"seq":3,"type":"request","command":"scopes","arguments":{"frameId":0}}Content-Length: 85
+
+{"seq":4,"type":"request","command":"variables","arguments":{"variablesReference":1}}Content-Length: 94
+
+{"seq":5,"type":"request","command":"evaluate","arguments":{"expression":"a + b","frameId":0}}Content-Length: 74
+
+{"seq":6,"type":"request","command":"continue","arguments":{"threadId":1}}Content-Length: 70
+
+{"seq":7,"type":"request","command":"next","arguments":{"threadId":1}}Content-Length: 72
+
+{"seq":8,"type":"request","command":"stepIn","arguments":{"threadId":1}}Content-Length: 73
+
+{"seq":9,"type":"request","command":"stepOut","arguments":{"threadId":1}}Content-Length: 72
+
+{"seq":10,"type":"request","command":"pause","arguments":{"threadId":1}}

@@ -84,6 +84,7 @@ impl Program {
                 file: self.file,
                 removed: None,
                 added: Some((stmt, ast::ScopeKind::Export)),
+                shares_place: false,
             }])
             .unwrap()
     }
@@ -167,6 +168,7 @@ fn removing_a_declaration_checks_its_dependents() {
             file: program.file,
             removed: Some(removed),
             added: None,
+            shares_place: false,
         }])
         .unwrap();
 
@@ -188,6 +190,7 @@ fn replacing_a_declaration_checks_its_dependents_against_the_new_one() {
             file: program.file,
             removed: Some(removed),
             added: Some((stmt, ast::ScopeKind::Export)),
+            shares_place: false,
         }])
         .unwrap();
 
@@ -204,6 +207,7 @@ fn an_edit_that_is_not_a_declaration_or_names_nothing_is_refused() {
         file: program.file,
         removed: None,
         added: Some((stmt, ast::ScopeKind::Export)),
+        shares_place: false,
     }]);
 
     assert_eq!(refused.err(), Some(DeclarationRefused::NotADeclaration));
@@ -217,6 +221,7 @@ fn an_edit_that_is_not_a_declaration_or_names_nothing_is_refused() {
         file: program.file,
         removed: Some(elsewhere),
         added: None,
+        shares_place: false,
     }]);
 
     assert_eq!(refused.err(), Some(DeclarationRefused::NoSuchDeclaration));
@@ -268,4 +273,100 @@ fn a_declaration_rewritten_in_the_text_is_replaced_and_can_be_replaced_again() {
 
     assert!(edited.bodies.contains(&h), "{:?}", edited.bodies);
     assert!(edited.errors.is_empty(), "{:?}", edited.errors);
+}
+
+impl Program {
+    /// Rewrites the declaration that begins with `start` (one line) as `new`, reading the
+    /// whole text `text` as the document, as the editor does.
+    fn rewrite(
+        &mut self,
+        text: &str,
+        start: &str,
+    ) -> Result<DeclarationsEdited, DeclarationRefused> {
+        let span = self.declaration_span(start);
+        let at = text.find(start).unwrap();
+        let end = at + text[at..].find('\n').unwrap();
+        let text: Arc<str> = text.into();
+
+        self.compiler.ide_replace_declaration(span, &text, at..end)
+    }
+}
+
+const TYPES: &str = "\
+Point :: struct { x: s64; y: s64; }
+length :: (p: Point) -> s64 { return p.x + p.y; }
+main :: () { p: Point; p.x = 1; length(p); }
+";
+
+/// A struct that gains a member is made again, and what was made from it with it: the procedure
+/// that takes it and the body that uses both.
+#[test]
+fn a_struct_that_gains_a_member_is_replaced_with_what_was_made_from_it() {
+    let mut program = Program::new(TYPES);
+    let text = TYPES.replace("y: s64; }", "y: s64; z: s64; }");
+    let edited = program.rewrite(&text, "Point :: ").unwrap();
+
+    assert!(edited.errors.is_empty(), "{:?}", edited.errors);
+    assert!(!edited.bodies.is_empty(), "the bodies that used the struct");
+
+    // A member the procedure reads is gone: its body is checked against the new struct.
+    let text = TYPES.replace("y: s64; }", "z: s64; }");
+    let mut program = Program::new(TYPES);
+    let edited = program.rewrite(&text, "Point :: ").unwrap();
+
+    assert!(
+        edited.errors.iter().any(|e| e.message.contains('y')),
+        "{:?}",
+        edited.errors
+    );
+}
+
+const ENUMS: &str = "\
+Color :: enum { RED; GREEN; }
+code :: (c: Color) -> s64 { if c == .RED return 1; return 2; }
+main :: () { code(.GREEN); }
+";
+
+#[test]
+fn an_enum_that_loses_a_member_checks_what_used_it() {
+    let mut program = Program::new(ENUMS);
+    let text = ENUMS.replace("RED; GREEN;", "RED; GREEN; BLUE;");
+    let edited = program.rewrite(&text, "Color :: ").unwrap();
+
+    assert!(edited.errors.is_empty(), "{:?}", edited.errors);
+
+    let mut program = Program::new(ENUMS);
+    let text = ENUMS.replace("RED; GREEN;", "GREEN;");
+    let edited = program.rewrite(&text, "Color :: ").unwrap();
+
+    assert!(
+        edited.errors.iter().any(|e| e.message.contains("RED")),
+        "{:?}",
+        edited.errors
+    );
+}
+
+const POLY: &str = "\
+twice :: (x: $T) -> T { return x + x; }
+main :: () { a := twice(2); b := twice(1.5); }
+";
+
+#[test]
+fn a_polymorphic_procedure_that_changes_makes_its_instances_again() {
+    let mut program = Program::new(POLY);
+    let main = program.proc_named("main");
+    let text = POLY.replace("x + x", "x * x");
+    let edited = program.rewrite(&text, "twice :: ").unwrap();
+
+    assert!(edited.errors.is_empty(), "{:?}", edited.errors);
+    assert!(edited.bodies.contains(&main), "{:?}", edited.bodies);
+
+    // The instances are checked against the new body: a string cannot be multiplied.
+    let mut program = Program::new(
+        "twice :: (x: $T) -> T { return x + x; }\nmain :: () { a := twice(\"s\"); }\n",
+    );
+    let text = "twice :: (x: $T) -> T { return x * x; }\nmain :: () { a := twice(\"s\"); }\n";
+    let edited = program.rewrite(text, "twice :: ").unwrap();
+
+    assert!(!edited.errors.is_empty(), "{:?}", edited.errors);
 }

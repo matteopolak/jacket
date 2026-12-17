@@ -1,21 +1,8 @@
 //! A call among many procedures of one name is matched against the few that can take its
 //! arguments, not against every one.
-use std::{
-    fs,
-    process::Command,
-    sync::atomic::{AtomicUsize, Ordering},
-};
+use std::{fs, process::Command};
 
-/// A folder name no other run of this process uses, since tests run in parallel.
-fn unique_dir(stem: &str) -> std::path::PathBuf {
-    static NEXT: AtomicUsize = AtomicUsize::new(0);
-
-    std::env::temp_dir().join(format!(
-        "{stem}-{}-{}",
-        std::process::id(),
-        NEXT.fetch_add(1, Ordering::Relaxed)
-    ))
-}
+use test_support::TempDir;
 
 /// Overload candidates matched while checking a program of `n` procedures named `area`, each
 /// taking its own struct, and one call to each. `extra` adds procedures of the same name that
@@ -47,9 +34,8 @@ fn candidates_after(n: usize, extra: &str, lead_param: &str, lead_arg: &str) -> 
 
 /// The `jaic-stat: <name>` count of `-check` on a program written as `text`.
 fn stat_of(text: &str, name: &str) -> u64 {
-    let dir = unique_dir("overload-resolution");
+    let dir = TempDir::new("overload-resolution");
 
-    fs::create_dir_all(&dir).unwrap();
     fs::write(dir.join("main.jai"), text).unwrap();
 
     let output = Command::new(env!("CARGO_BIN_EXE_jaic"))
@@ -63,7 +49,6 @@ fn stat_of(text: &str, name: &str) -> u64 {
         .unwrap();
     let stderr = String::from_utf8_lossy(&output.stderr);
 
-    fs::remove_dir_all(&dir).ok();
     assert!(output.status.success(), "{stderr}");
     stderr
         .lines()
@@ -157,9 +142,8 @@ fn an_overload_with_an_interpolation_note_is_still_found_among_many() {
 
 /// `jaic -check` of `main.jai` and `part.jai` (which `main.jai` loads) written beside each other.
 fn check_two_files(main: &str, part: &str) -> (bool, String) {
-    let dir = unique_dir("overload-two-files");
+    let dir = TempDir::new("overload-two-files");
 
-    fs::create_dir_all(&dir).unwrap();
     fs::write(dir.join("main.jai"), main).unwrap();
     fs::write(dir.join("part.jai"), part).unwrap();
 
@@ -173,7 +157,6 @@ fn check_two_files(main: &str, part: &str) -> (bool, String) {
         .output()
         .unwrap();
 
-    fs::remove_dir_all(&dir).ok();
     (
         output.status.success(),
         String::from_utf8_lossy(&output.stderr).into_owned(),

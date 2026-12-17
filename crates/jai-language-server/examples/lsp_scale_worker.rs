@@ -37,6 +37,8 @@ fn run() {
     );
     let uri = DocumentUri::from_path(&root.canonicalize().unwrap()).unwrap();
 
+    s.record_compile_log(true);
+
     s.open(uri.clone(), 1, text).unwrap();
     let diagnostics = s.diagnostics(&uri).unwrap();
 

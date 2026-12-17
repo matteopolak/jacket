@@ -2,12 +2,14 @@
 use jaic::ide::lifetimes::LifetimeControls;
 use jaic::ir::{BinOp, CmpOp, Inst, Val};
 
-use super::HashMap;
+use super::{HashMap, HashSet};
 
 pub(super) struct Controls<'a> {
     code: &'a LifetimeControls,
     slots: HashMap<Val, usize>,
     values: HashMap<Val, usize>,
+    /// The values some comparison of the slice computes.
+    compared: HashSet<Val>,
 }
 
 impl<'a> Controls<'a> {
@@ -28,6 +30,17 @@ impl<'a> Controls<'a> {
                 .enumerate()
                 .map(|(i, v)| (v, i + code.slots.len()))
                 .collect(),
+            compared: code
+                .blocks
+                .iter()
+                .flatten()
+                .filter_map(|i| match i {
+                    Inst::Cmp {
+                        dst, ..
+                    } => Some(*dst),
+                    _ => None,
+                })
+                .collect(),
         }
     }
 
@@ -46,11 +59,7 @@ impl<'a> Controls<'a> {
     }
 
     pub(super) fn numeric_condition(&self, v: Val) -> bool {
-        self.code
-            .blocks
-            .iter()
-            .flatten()
-            .any(|i| matches!(i, Inst::Cmp { dst, .. } if *dst == v))
+        self.compared.contains(&v)
     }
 
     pub(super) fn apply(&self, block: usize, state: &mut [Option<u64>]) {

@@ -344,6 +344,12 @@ fn slot(index: usize) -> &'static Slot {
     }
 }
 
+impl<Cx: ?Sized> structeq::StructEq<Cx> for Sym {
+    fn struct_eq(&self, other: &Self, _: &Cx) -> bool {
+        self == other
+    }
+}
+
 impl fmt::Debug for Sym {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "`{}`", self.as_str())

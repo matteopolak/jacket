@@ -1,6 +1,7 @@
 //! Return provenance, read effects and invalidation inference for one selected body.
 use super::{
-    Event, HashSet, Procs, Resolver, Span, Summary, chain, guaranteed, insert, returning_blocks,
+    BlockEffects, Event, HashSet, Procs, Resolver, Span, Summary, chain, guaranteed, insert,
+    returning_blocks,
 };
 
 impl Resolver<'_> {
@@ -143,13 +144,15 @@ impl Resolver<'_> {
             .map(|(effect, _)| effect.clone())
             .collect();
 
+        let located = BlockEffects::new(&effects);
+
         for effect in keys {
             if !effect.exported() {
                 continue;
             }
 
-            if let Some(witness) = guaranteed(body, &effects, &effect)
-                .or_else(|| self.nullable_guarantee(&effects, &effect, all))
+            if let Some(witness) = guaranteed(body, &located, &effect)
+                .or_else(|| self.nullable_guarantee(&located, &effect, all))
             {
                 insert(&mut next.guaranteed, effect, witness);
             }

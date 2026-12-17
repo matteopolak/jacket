@@ -10,12 +10,13 @@
 //! (`#asm`), so the reader has to trust the author. A comment on the same line or on the line
 //! just above is the place to say what makes it safe. Reports each directive without one.
 //! Generated files are skipped. No fix: the reason is the author's to write.
-use super::finding;
-use crate::Finding;
-use crate::syntax::Cx;
 use jaic::lexer::Tok;
 use jaic::lexicon::directive;
 use jaic::source::Span;
+
+use super::finding;
+use crate::Finding;
+use crate::syntax::Cx;
 
 /// The rule's name, group and one-line summary, and its check.
 pub(crate) const INFO: super::RuleInfo = super::RuleInfo {

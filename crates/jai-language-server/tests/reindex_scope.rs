@@ -118,7 +118,7 @@ fn an_edit_in_one_program_compiles_only_that_program_again() {
         &mut s,
         &a,
         2,
-        "#import \"Shared\";\nmain :: () { x : int = \"\"; }\n",
+        "#import \"Shared\";\nmain :: () { x : int = \"\"; }\nK :: #run 1;\n",
     );
     index(&s);
     assert!(s.diagnostics(&a).is_ok());

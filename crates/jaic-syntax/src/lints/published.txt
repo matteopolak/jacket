@@ -103,6 +103,7 @@ too_many_arguments
 unapplied-build-profile
 unchecked_directive
 unclosed_resource
+unconditional_recursion
 uninit_read
 union_read
 unknown_allow

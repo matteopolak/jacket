@@ -1,5 +1,5 @@
-// Black-box read/write adapter using only the public README calls of sjorsdonkers/toml-jai.
-// Compile and execute only through tools/bench Sandbox. Never inspect its implementation.
+// Read/write adapter using only the public README calls of sjorsdonkers/toml-jai.
+// Third-party code: compile and execute it only through the tools/bench Sandbox.
 #import "Basic";
 F :: #import "File";
 P :: #import "POSIX";

@@ -11,12 +11,13 @@
 //! Fires when a condition in an `if`/`else if` chain is the same side-effect-free expression
 //! (names, member paths, literals, operators; no calls), spelled the same, as an earlier one
 //! in the chain. A repeated `case` value in a `switch` is not checked: the compiler rejects it.
-use super::{finding, same_pure, statement_range, suggesting};
-use crate::syntax::Cx;
-use crate::{Edit, Finding};
 use jaic::ast::walk::{Node, walk};
 use jaic::ast::{Expr, StmtKind as S};
 use jaic::source::Span;
+
+use super::{finding, same_pure, statement_range, suggesting};
+use crate::syntax::Cx;
+use crate::{Edit, Finding};
 
 /// The rule's name, group and one-line summary, and its check.
 pub(crate) const INFO: super::RuleInfo = super::RuleInfo {

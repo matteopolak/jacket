@@ -114,7 +114,7 @@ class Runner:
 
         arity = '\n'.join(f'{k}={v}' for k, v in settings.get('arity', {}).items())
         hooks = settings.get('hooks')
-        hooks_path = str((ROOT / 'tools/fuzz' / hooks).resolve()) if hooks else ''
+        hooks_path = str((ROOT / 'fuzz/stdlib' / hooks).resolve()) if hooks else ''
         absent: set[str] = set()  # exports gated on the platform (`#if CPU == .X64 name :: ...`) that this host lacks
         wrapper = self.scratch / f'discover-{file_stem(module)}.jai'
 
@@ -127,7 +127,7 @@ class Runner:
                 f'NULLABLE :: #string END\n{lines("nullable")}\nEND;',
                 f'ARITY :: #string END\n{arity}\nEND;',
                 f'HOOKS :: "{hooks_path}";',
-                f'#load "{ROOT / "tools/fuzz/discover.jai"}";',
+                f'#load "{ROOT / "fuzz/stdlib/discover.jai"}";',
                 'main :: () {}',
                 '',
             ]))
@@ -194,8 +194,8 @@ def parse_config(text: str) -> dict:
 
 
 def load_config() -> dict:
-    """The per-module overrides of tools/fuzz/targets.json."""
-    return parse_config((ROOT / 'tools/fuzz/targets.json').read_text())
+    """The per-module overrides of fuzz/stdlib/targets.json."""
+    return parse_config((ROOT / 'fuzz/stdlib/targets.json').read_text())
 
 
 def discover_modules(stdlib: Path | None = None) -> list[str]:

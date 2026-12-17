@@ -11,7 +11,7 @@ The repository (compiler, language server, wasm build, `stdlib/` and `tools/`) i
 - **Reusable tools are MIT OR Apache-2.0.** These parts are licensed under MIT OR Apache-2.0, at your option, with the texts beside them:
   - the editor grammars and settings (`editors/lexicon.json`, `editors/vscode/syntaxes/`, the `*language-configuration.json` files, `editors/vscode/snippets/`; `editors/LICENSE.md`);
   - the Neovim plugin (`editors/nvim/LICENSE.md`);
-  - the `argdef` and `argdef-derive` crates;
+  - the `argdef`, `argdef-derive`, `structeq` and `structeq-derive` crates;
   - `tools/rust-spacing`.
 
   The rest of the VS Code extension stays AGPL. These parts must not depend on an AGPL crate or file, so that a copy of one stands alone. Every other crate declares the AGPL with `license.workspace = true`.
@@ -22,4 +22,4 @@ The repository (compiler, language server, wasm build, `stdlib/` and `tools/`) i
 
 Changing the license or the exception needs every copyright holder's agreement. If a new directory ships code into compiled programs, add it to `LICENSE-EXCEPTION`, `README.md` and this page.
 
-The license lives in `LICENSE`, `LICENSE-EXCEPTION`, `stdlib/LICENSE.md` (with `stdlib/LICENSE-MIT` and `stdlib/LICENSE-APACHE`), `editors/LICENSE.md`, `editors/nvim/LICENSE.md`, the `license` field of `crates/argdef`, `crates/argdef-derive` and `tools/rust-spacing`, and `[workspace.package]` of the root `Cargo.toml`. Third-party code added to `stdlib/` must bring its own license file, which the MIT and Apache-2.0 grant does not cover, and a row in [third-party.md](third-party.md).
+The license lives in `LICENSE`, `LICENSE-EXCEPTION`, `stdlib/LICENSE.md` (with `stdlib/LICENSE-MIT` and `stdlib/LICENSE-APACHE`), `editors/LICENSE.md`, `editors/nvim/LICENSE.md`, the `license` field of `crates/argdef`, `crates/argdef-derive`, `crates/structeq`, `crates/structeq-derive` and `tools/rust-spacing`, and `[workspace.package]` of the root `Cargo.toml`. Third-party code added to `stdlib/` must bring its own license file, which the MIT and Apache-2.0 grant does not cover, and a row in [third-party.md](third-party.md).

@@ -117,9 +117,16 @@ impl Session {
         self.semantic.borrow().work()
     }
 
-    /// Every program compiled, and every procedure body replaced in a kept compile, since the
-    /// session began, oldest first, with the files each read. A checker reads it to see what
-    /// an edit cost: an edit in one file leaves the programs without that file out of it.
+    /// Keeps the log `compile_log` returns from now on. It is off by default: each record names
+    /// every file its compile read, so a long session would hold them all.
+    pub fn record_compile_log(&mut self, on: bool) {
+        self.semantic.borrow_mut().record_log(on);
+    }
+
+    /// Every program compiled, and every procedure body replaced in a kept compile, since
+    /// `record_compile_log` was turned on, oldest first, with the files each read. A checker
+    /// reads it to see what an edit cost: an edit in one file leaves the programs without that
+    /// file out of it.
     pub fn compile_log(&self) -> Vec<crate::semantic::CompileRecord> {
         self.semantic.borrow().log().to_vec()
     }
@@ -353,8 +360,10 @@ impl Session {
     /// buffer is what they read, and a file whose text is the one every finished compile read
     /// (the hash its build recorded) is the same file.
     fn disk_change_is_invisible(&self, path: &Path) -> bool {
-        if self.open_file_uri(path).is_some() {
-            return true;
+        // The compiles read an open source file from its buffer, but a settings file from the
+        // text last saved: saving it changes what they read.
+        if let Some(uri) = self.open_file_uri(path) {
+            return !self.saved_configs.contains_key(&uri);
         }
 
         let env = &self.environment;

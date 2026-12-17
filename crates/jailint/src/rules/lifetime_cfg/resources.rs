@@ -964,9 +964,14 @@ fn solve(
     };
     let (mut states, mut queue) = scope.begin(graph, vec![UNKNOWN; born + 1 + tokens.len()]);
 
+    // The state of the block being visited, reused from one block to the next.
+    let mut state = Vec::new();
+    let mut copied = Vec::new();
+
     while let Some(i) = queue.pop_front() {
         out.sweep_blocks += 1;
-        let mut state = states.visited(i).unwrap().clone();
+        state.clear();
+        state.extend_from_slice(states.visited(i).unwrap());
 
         match &model.blocks[i].op {
             CfgOp::Borrow(target, ..)
@@ -1017,18 +1022,16 @@ fn solve(
             }
             CfgOp::Define(target) => addresses::define(&mut state, index(*target)),
             CfgOp::Copy(pairs) => {
-                let copied: Vec<_> = pairs
-                    .iter()
-                    .filter_map(|(t, s)| {
-                        Some((
-                            index(*t)?,
-                            index(*s).map_or(UNKNOWN, |s| state[s]),
-                            index(*s).map_or(UNKNOWN, |s| state[s + width]),
-                        ))
-                    })
-                    .collect();
+                copied.clear();
+                copied.extend(pairs.iter().filter_map(|(t, s)| {
+                    Some((
+                        index(*t)?,
+                        index(*s).map_or(UNKNOWN, |s| state[s]),
+                        index(*s).map_or(UNKNOWN, |s| state[s + width]),
+                    ))
+                }));
 
-                for (t, value, mark) in copied {
+                for &(t, value, mark) in &copied {
                     state[t] = value;
                     state[t + width] = mark;
                 }

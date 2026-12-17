@@ -13,6 +13,9 @@
 //! whose string is a call of one noted `@FormatsToString` (`tprint`, `sprint`). The editor offers
 //! the `print_to_builder` call; it is not applied by `--fix` because a formatting failure leaves
 //! the builder with the part that was written instead of nothing.
+use jaic::ast::ExprKind as E;
+use jaic::ast::walk::walk;
+
 use super::{
     calls_noted,
     effects::{self, Effect},
@@ -21,8 +24,6 @@ use super::{
 use crate::Edit;
 use crate::Finding;
 use crate::syntax::Cx;
-use jaic::ast::ExprKind as E;
-use jaic::ast::walk::walk;
 
 /// The rule's name, group and one-line summary, and its check.
 pub(crate) const INFO: super::RuleInfo = super::RuleInfo {

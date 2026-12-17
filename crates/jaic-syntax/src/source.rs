@@ -49,12 +49,27 @@ pub use suggestion::{Applicability, Edit, ImportSuggestion, Suggestion, Suggesti
 /// Names a file in a [`SourceMap`].
 pub struct FileId(pub u32);
 
+/// Which file a tree was read from does not make it a different tree: files always compare
+/// equal.
+impl<Cx: ?Sized> structeq::StructEq<Cx> for FileId {
+    fn struct_eq(&self, _: &Self, _: &Cx) -> bool {
+        true
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 /// A byte range `start..end` of one file.
 pub struct Span {
     pub file: FileId,
     pub start: u32,
     pub end: u32,
+}
+
+/// The same byte range, in whichever file.
+impl<Cx: ?Sized> structeq::StructEq<Cx> for Span {
+    fn struct_eq(&self, other: &Self, _: &Cx) -> bool {
+        self.start == other.start && self.end == other.end
+    }
 }
 
 impl Span {

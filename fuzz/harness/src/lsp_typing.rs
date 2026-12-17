@@ -15,14 +15,14 @@ use arbitrary::Unstructured;
 use jai_language_server::DocumentUri;
 
 #[path = "../../../crates/jai-language-server/examples/support/typing_session.rs"]
-#[allow(dead_code, clippy::pedantic)]
-mod typing_session;
+#[allow(dead_code, unused_imports, clippy::pedantic)]
+pub(crate) mod typing_session;
 
 use typing_session::{Choices, Config, Input};
 
 /// Choices read from the fuzzer's bytes. Past the end every choice is the first, and the session
 /// is told it is exhausted so it stops opening scenarios.
-struct Bytes<'a>(Unstructured<'a>);
+pub(crate) struct Bytes<'a>(pub(crate) Unstructured<'a>);
 
 impl Choices for Bytes<'_> {
     fn below(&mut self, n: usize) -> usize {

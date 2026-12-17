@@ -21,7 +21,6 @@ otherwise. Nothing it writes is committed.
 """
 
 import argparse
-import math
 import random
 from fractions import Fraction
 from pathlib import Path

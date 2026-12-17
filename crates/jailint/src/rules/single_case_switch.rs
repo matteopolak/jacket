@@ -13,11 +13,12 @@
 //! `#complete` switches (which check that every member of an enum is covered), cases that end in
 //! `#through`, cases listing several values and `#if` switches are left alone. The editor offers
 //! the `if`; it keeps the bodies' text, so `--fix` leaves the indentation to `jaifmt`.
+use jaic::ast::{Case, Stmt, StmtKind as S};
+use jaic::source::Span;
+
 use super::{statement_range, suggesting};
 use crate::syntax::Cx;
 use crate::{Edit, Finding};
-use jaic::ast::{Case, Stmt, StmtKind as S};
-use jaic::source::Span;
 
 /// The rule's name, group and one-line summary, and its check.
 pub(crate) const INFO: super::RuleInfo = super::RuleInfo {

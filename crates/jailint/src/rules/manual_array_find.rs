@@ -20,12 +20,13 @@
 //! or the index to variables outside the loop, followed by `break`. Loops over a pointer, in
 //! reverse, or with a custom iterator are left alone, as are searches that compare a member
 //! (`it.id == key`), which need a comparison function. No fix.
-use crate::Finding;
-use crate::syntax::{Cx, only_statement};
 use jaic::ast::walk::walk;
 use jaic::ast::{AssignOp, BinOp, Expr, ExprKind as E, For, ForOver, Stmt, StmtKind as S};
 use jaic::intern::Sym;
 use jaic::types::TypeKind;
+
+use crate::Finding;
+use crate::syntax::{Cx, only_statement};
 
 /// The rule's name, group and one-line summary, and its check.
 pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
