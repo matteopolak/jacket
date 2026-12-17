@@ -215,6 +215,265 @@ GFSDK_Aftermath_FeatureFlags_1 :: enum u32 {
     GFSDK_Aftermath_FeatureFlags_EnableShaderErrorReporting :: EnableShaderErrorReporting;
 }
 
+#if OS == .WINDOWS {
+    // //////////////////////////////////////////////////////////////////////
+    // GFSDK_Aftermath_ContextHandle ---------------------------------
+    //
+    // Used with Aftermath entry points to reference an API object.
+    //
+    // //////////////////////////////////////////////////////////////////////
+    GFSDK_Aftermath_ContextHandle__ :: struct {
+        ID: s32 #align 4;
+    }
+
+    // //////////////////////////////////////////////////////////////////////
+    // GFSDK_Aftermath_ContextHandle ---------------------------------
+    //
+    // Used with Aftermath entry points to reference an API object.
+    //
+    // //////////////////////////////////////////////////////////////////////
+    GFSDK_Aftermath_ContextHandle :: *GFSDK_Aftermath_ContextHandle__;
+
+    // //////////////////////////////////////////////////////////////////////
+    // GFSDK_Aftermath_ContextData ---------------------------------
+    //
+    // ```
+    //      DEPRECATED - this functionality will go away in a future release. Do not use!
+    // ```
+    //
+    // Used with, 'GFSDK_Aftermath_GetData'. Filled with information, about each requested context.
+    //
+    // //////////////////////////////////////////////////////////////////////
+    GFSDK_Aftermath_ContextData :: struct {
+        using anonymous_0: union {
+            markerData: *void #align 8;
+            ptr_align_markerData: u64;
+        };
+        markerSize: u32 #align 8;
+        status: GFSDK_Aftermath_Context_Status;
+    }
+
+    // //////////////////////////////////////////////////////////////////////
+    // GFSDK_Aftermath_ResourceDescriptor ---------------------------------
+    //
+    // ```
+    //      DEPRECATED - this functionality will go away in a future release. Do not use!
+    // ```
+    //
+    // Minimal description of a graphics resource.
+    //
+    // //////////////////////////////////////////////////////////////////////
+    GFSDK_Aftermath_ResourceDescriptor :: struct {
+        using anonymous_0: union {
+            pAppResource: *ID3D12Resource #align 8;
+            ptr_align_pAppResource: u64;
+        };
+        size: u64 #align 8;
+        width: u32;
+        height: u32;
+        depth: u32;
+        mipLevels: u32;
+        format: u32; // DXGI_FORMAT
+        using anonymous_1: union {
+            bIsBufferHeap: bool #align 4;
+            bool_align_bIsBufferHeap: u32;
+        };
+        using anonymous_2: union {
+            bIsStaticTextureHeap: bool #align 4;
+            bool_align_bIsStaticTextureHeap: u32;
+        };
+        using anonymous_3: union {
+            bIsRtvDsvTextureHeap: bool #align 4;
+            bool_align_bIsRtvDsvTextureHeap: u32;
+        };
+        using anonymous_4: union {
+            bPlacedResource: bool #align 4;
+            bool_align_bPlacedResource: u32;
+        };
+        using anonymous_5: union {
+            bWasDestroyed: bool #align 4;
+            bool_align_bWasDestroyed: u32;
+        };
+    }
+
+    // //////////////////////////////////////////////////////////////////////
+    // GFSDK_Aftermath_PageFaultInformation ---------------------------------
+    //
+    // ```
+    //      DEPRECATED - this functionality will go away in a future release. Do not use!
+    // ```
+    //
+    // Used with GFSDK_Aftermath_GetPageFaultInformation
+    //
+    // //////////////////////////////////////////////////////////////////////
+    GFSDK_Aftermath_PageFaultInformation :: struct {
+        faultingGpuVA: u64 #align 8;
+        resourceDesc: GFSDK_Aftermath_ResourceDescriptor;
+        using anonymous_0: union {
+            bHasPageFaultOccured: bool #align 4;
+            bool_align_bHasPageFaultOccured: u32;
+        };
+    }
+
+    GFSDK_Aftermath_DX11_Initialize :: (version: GFSDK_Aftermath_Version, flags: u32, pDx11Device: *ID3D11Device) -> GFSDK_Aftermath_Result #c_call #foreign nvidia_aftermath;
+    GFSDK_Aftermath_DX12_Initialize :: (version: GFSDK_Aftermath_Version, flags: u32, pDx12Device: *ID3D12Device) -> GFSDK_Aftermath_Result #c_call #foreign nvidia_aftermath;
+    GFSDK_Aftermath_DX11_CreateContextHandle :: (pDx11DeviceContext: *ID3D11DeviceContext, pOutContextHandle: *GFSDK_Aftermath_ContextHandle) -> GFSDK_Aftermath_Result #c_call #foreign nvidia_aftermath;
+    GFSDK_Aftermath_DX12_CreateContextHandle :: (pDx12Unknown: *IUnknown, pOutContextHandle: *GFSDK_Aftermath_ContextHandle) -> GFSDK_Aftermath_Result #c_call #foreign nvidia_aftermath;
+    // ////////////////////////////////////////////////////////////////////// GFSDK_Aftermath_API
+    // GFSDK_Aftermath_ReleaseContextHandle -------------------------------------
+    //
+    // contextHandle;
+    //      Context to release
+    //
+    // DESCRIPTION;
+    //      Cleans up any resources associated with an Aftermath context.
+    //
+    // //////////////////////////////////////////////////////////////////////
+    GFSDK_Aftermath_ReleaseContextHandle :: (contextHandle: GFSDK_Aftermath_ContextHandle) -> GFSDK_Aftermath_Result #c_call #foreign nvidia_aftermath;
+    // //////////////////////////////////////////////////////////////////////
+    // GFSDK_Aftermath_SetEventMarker -------------------------------------
+    //
+    // contextHandle;
+    //      Command list currently being populated, which must be in the recording state.
+    //
+    // markerData;
+    //      Pointer to data used for event marker.
+    //
+    // ```
+    //      NOTE: If 'markerDataSize' is also provided, an internal copy will be made of this
+    //      data. In that case there is no need to keep it around after this call - stack
+    //      allocation of the data is safe.
+    // ```
+    //
+    // markerDataSize;
+    //      Size of event marker data in bytes.
+    //
+    // ```
+    //      NOTE: Passing a 0 for this parameter is valid, and will instruct Aftermath to
+    //      only copy off the pointer supplied by 'markerData', rather than internally
+    //      making a copy. In this case, additional work is required to include the
+    //      marker data into Aftermath crash dumps. The application needs to keep track
+    //      of the 'markerData' pointer and resolve it to the actual marker data via the
+    //      'resolveMarkerCb' provided to 'GFSDK_Aftermath_EnableGpuCrashDumps' during
+    //      crash dump generation, or post-generation using
+    //      GFSDK_Aftermath_GpuCrashDumpEditor_ResolveEventMarkers.
+    //
+    //      NOTE: For such application-managed markers (including Vulkan checkpoints),
+    //      the marker pointer value is preserved for zero-sized payloads. For non-zero-sized
+    //      payloads, the data is fully preserved (when provided directly or resolved via callbacks),
+    //      but the stored pointer value may refer to an internal buffer. This consistent behavior
+    //      applies both when setting markers and during their resolution in crash dump generation
+    //      or post-generation via the editor.
+    //
+    //      NOTE: Aftermath will internally truncate marker data to a maximum size of
+    //      1024 bytes. Use 'markerDataSize = 0' and manually manage memory for markers if
+    //      the application requires larger ones.
+    // ```
+    //
+    // DESCRIPTION;
+    //      Drops an event into the command stream with a payload that can be linked back
+    //      to the data given here, 'markerData'. It's safe to call from multiple threads
+    //      simultaneously, normal D3D API threading restrictions apply.
+    //
+    // ```
+    //      NOTE: Using event markers should be considered carefully as they can cause
+    //      considerable CPU overhead when used in high frequency code paths.
+    // ```
+    //
+    // //////////////////////////////////////////////////////////////////////
+    GFSDK_Aftermath_SetEventMarker :: (contextHandle: GFSDK_Aftermath_ContextHandle, pMarkerData: *void, markerDataSize: u32) -> GFSDK_Aftermath_Result #c_call #foreign nvidia_aftermath;
+    // ////////////////////////////////////////////////////////////////////// GFSDK_Aftermath_GetData
+    // ------------------------------
+    //
+    // ```
+    //      DEPRECATED - this functionality will go away in a future release. Do not use!
+    // ```
+    //
+    // numContexts;
+    //      Number of contexts to fetch information for.
+    //
+    // pContextHandles;
+    //      Array of contexts containing Aftermath event markers.
+    //
+    // pOutContextData;
+    //      OUTPUT: context data for each context requested. Contains event last reached
+    //      on the GPU, and status of context if applicable (DX12-Only).
+    //
+    // ```
+    //      NOTE: must allocate enough space for 'numContexts' worth of structures.
+    //      Stack allocation is fine.
+    // ```
+    //
+    // DESCRIPTION;
+    //      Once a TDR/crash/hang has occurred (or whenever you like), call this API to
+    //      retrieve the events last processed by the GPU on the given contexts. The
+    //      context handles may refer to DX12 command lists, queues, or DX11 device
+    //      contexts.
+    //
+    // //////////////////////////////////////////////////////////////////////
+    GFSDK_Aftermath_GetData :: (numContexts: u32, pContextHandles: *GFSDK_Aftermath_ContextHandle, pOutContextData: *GFSDK_Aftermath_ContextData) -> GFSDK_Aftermath_Result #c_call #foreign nvidia_aftermath;
+    // //////////////////////////////////////////////////////////////////////
+    // GFSDK_Aftermath_GetContextError ------------------------------
+    //
+    // ```
+    //      DEPRECATED - this functionality will go away in a future release. Do not use!
+    // ```
+    //
+    // pContextData;
+    //      Context data for which to determine error status.
+    //
+    // DESCRIPTION;
+    //      Call this to determine the detailed failure reason for
+    //      GFSDK_Aftermath_ContextData with 'status == GFSDK_Aftermath_Context_Status_Invalid'.
+    //
+    // //////////////////////////////////////////////////////////////////////
+    GFSDK_Aftermath_GetContextError :: (pContextData: *GFSDK_Aftermath_ContextData) -> GFSDK_Aftermath_Result #c_call #foreign nvidia_aftermath;
+    // //////////////////////////////////////////////////////////////////////
+    // GFSDK_Aftermath_GetDeviceStatus ---------------------------------
+    //
+    // pOutStatus;
+    //      OUTPUT: Device status.
+    //
+    // / DESCRIPTION;
+    //      Return the status of a D3D device. See 'GFSDK_Aftermath_Device_Status'.
+    //
+    // //////////////////////////////////////////////////////////////////////
+    GFSDK_Aftermath_GetDeviceStatus :: (pOutStatus: *GFSDK_Aftermath_Device_Status) -> GFSDK_Aftermath_Result #c_call #foreign nvidia_aftermath;
+    // //////////////////////////////////////////////////////////////////////
+    // GFSDK_Aftermath_GetPageFaultInformation ---------------------------------
+    //
+    // ```
+    //      DEPRECATED - this functionality will go away in a future release. Do not use!
+    // ```
+    //
+    // pOutPageFaultInformation;
+    //      OUTPUT: Information about a page fault which may have occurred.
+    //
+    // / DESCRIPTION;
+    //      Return any information available about a recent page fault which may have
+    //      occurred, causing a device removed scenario. See
+    //      'GFSDK_Aftermath_PageFaultInformation'.
+    //
+    // ```
+    //      Requires WDDMv2 (Windows 10) or later
+    // ```
+    //
+    // //////////////////////////////////////////////////////////////////////
+    GFSDK_Aftermath_GetPageFaultInformation :: (pOutPageFaultInformation: *GFSDK_Aftermath_PageFaultInformation) -> GFSDK_Aftermath_Result #c_call #foreign nvidia_aftermath;
+    GFSDK_Aftermath_DX12_UpdateResourceInfo :: (pApiResource: *ID3D12Resource) -> GFSDK_Aftermath_Result #c_call #foreign nvidia_aftermath;
+    PFN_GFSDK_Aftermath_DX11_Initialize :: #type (version: GFSDK_Aftermath_Version, flags: u32, pDx11Device: *ID3D11Device) -> GFSDK_Aftermath_Result #c_call;
+    PFN_GFSDK_Aftermath_DX11_CreateContextHandle :: #type (pDx11DeviceContext: *ID3D11DeviceContext, pOutContextHandle: *GFSDK_Aftermath_ContextHandle) -> GFSDK_Aftermath_Result #c_call;
+    PFN_GFSDK_Aftermath_DX12_Initialize :: #type (version: GFSDK_Aftermath_Version, flags: u32, pDx12Device: *ID3D12Device) -> GFSDK_Aftermath_Result #c_call;
+    PFN_GFSDK_Aftermath_DX12_CreateContextHandle :: #type (pDx12Unknown: *IUnknown, pOutContextHandle: *GFSDK_Aftermath_ContextHandle) -> GFSDK_Aftermath_Result #c_call;
+    PFN_GFSDK_Aftermath_DX12_UpdateResourceInfo :: #type (pApiResource: *ID3D12Resource) -> GFSDK_Aftermath_Result #c_call;
+    PFN_GFSDK_Aftermath_ReleaseContextHandle :: #type (contextHandle: GFSDK_Aftermath_ContextHandle) -> GFSDK_Aftermath_Result #c_call;
+    PFN_GFSDK_Aftermath_SetEventMarker :: #type (contextHandle: GFSDK_Aftermath_ContextHandle, pMarkerData: *void, markerDataSize: u32) -> GFSDK_Aftermath_Result #c_call;
+    PFN_GFSDK_Aftermath_GetData :: #type (numContexts: u32, pContextHandles: *GFSDK_Aftermath_ContextHandle, pOutContextData: *GFSDK_Aftermath_ContextData) -> GFSDK_Aftermath_Result #c_call;
+    PFN_GFSDK_Aftermath_GetContextError :: #type (pContextData: *GFSDK_Aftermath_ContextData) -> GFSDK_Aftermath_Result #c_call;
+    PFN_GFSDK_Aftermath_GetDeviceStatus :: #type (pOutStatus: *GFSDK_Aftermath_Device_Status) -> GFSDK_Aftermath_Result #c_call;
+    PFN_GFSDK_Aftermath_GetPageFaultInformation :: #type (pOutPageFaultInformation: *GFSDK_Aftermath_PageFaultInformation) -> GFSDK_Aftermath_Result #c_call;
+}
+
 // //////////////////////////////////////////////////////////////////////
 // GFSDK_Aftermath_GpuCrashDumpWatchedApiFlags ---------------------------------
 //
@@ -1668,7 +1927,17 @@ GFSDK_Aftermath_GpuCrashDump_GetJSON :: (decoder: GFSDK_Aftermath_GpuCrashDump_D
 //
 // //////////////////////////////////////////////////////////////////////
 GFSDK_Aftermath_GetShaderDebugInfoIdentifier :: (apiVersion: GFSDK_Aftermath_Version, pShaderDebugInfo: *void, shaderDebugInfoSize: u32, pIdentifier: *GFSDK_Aftermath_ShaderDebugInfoIdentifier) -> GFSDK_Aftermath_Result #c_call #foreign nvidia_aftermath;
+
+#if OS == .WINDOWS {
+    GFSDK_Aftermath_GetShaderHash :: (apiVersion: GFSDK_Aftermath_Version, pShader: *D3D12_SHADER_BYTECODE, pShaderHash: *GFSDK_Aftermath_ShaderBinaryHash) -> GFSDK_Aftermath_Result #c_call #foreign nvidia_aftermath;
+}
+
 GFSDK_Aftermath_GetShaderHashSpirv :: (apiVersion: GFSDK_Aftermath_Version, pShader: *GFSDK_Aftermath_SpirvCode, pShaderHash: *GFSDK_Aftermath_ShaderBinaryHash) -> GFSDK_Aftermath_Result #c_call #foreign nvidia_aftermath;
+
+#if OS == .WINDOWS {
+    GFSDK_Aftermath_GetShaderDebugName :: (apiVersion: GFSDK_Aftermath_Version, pShader: *D3D12_SHADER_BYTECODE, pShaderDebugName: *GFSDK_Aftermath_ShaderDebugName) -> GFSDK_Aftermath_Result #c_call #foreign nvidia_aftermath;
+}
+
 GFSDK_Aftermath_GetShaderDebugNameSpirv :: (apiVersion: GFSDK_Aftermath_Version, pShader: *GFSDK_Aftermath_SpirvCode, pStrippedShader: *GFSDK_Aftermath_SpirvCode, pShaderDebugName: *GFSDK_Aftermath_ShaderDebugName) -> GFSDK_Aftermath_Result #c_call #foreign nvidia_aftermath;
 // //////////////////////////////////////////////////////////////////////
 // GFSDK_Aftermath_GetShaderHashForShaderInfo ---------------------------------
@@ -1711,6 +1980,12 @@ PFN_GFSDK_Aftermath_GpuCrashDump_GenerateJSON :: #type (decoder: GFSDK_Aftermath
 PFN_GFSDK_Aftermath_GpuCrashDump_GetJSON :: #type (decoder: GFSDK_Aftermath_GpuCrashDump_Decoder, jsonBufferSize: u32, pJson: *u8) -> GFSDK_Aftermath_Result #c_call;
 PFN_GFSDK_Aftermath_GetShaderDebugInfoIdentifier :: #type (apiVersion: GFSDK_Aftermath_Version, pShaderDebugInfo: *void, shaderDebugInfoSize: u32, pIdentifier: *GFSDK_Aftermath_ShaderDebugInfoIdentifier) -> GFSDK_Aftermath_Result #c_call;
 PFN_GFSDK_Aftermath_GetShaderHashForShaderInfo :: #type (decoder: GFSDK_Aftermath_GpuCrashDump_Decoder, pShaderInfo: *GFSDK_Aftermath_GpuCrashDump_ShaderInfo, pShaderHash: *GFSDK_Aftermath_ShaderBinaryHash) -> GFSDK_Aftermath_Result #c_call;
+
+#if OS == .WINDOWS {
+    PFN_GFSDK_Aftermath_GetShaderHash :: #type (apiVersion: GFSDK_Aftermath_Version, pShader: *D3D12_SHADER_BYTECODE, pShaderHash: *GFSDK_Aftermath_ShaderBinaryHash) -> GFSDK_Aftermath_Result #c_call;
+    PFN_GFSDK_Aftermath_GetShaderDebugName :: #type (apiVersion: GFSDK_Aftermath_Version, pShader: *D3D12_SHADER_BYTECODE, pShaderDebugName: *GFSDK_Aftermath_ShaderDebugName) -> GFSDK_Aftermath_Result #c_call;
+}
+
 PFN_GFSDK_Aftermath_GetShaderHashSpirv :: #type (apiVersion: GFSDK_Aftermath_Version, pShader: *GFSDK_Aftermath_SpirvCode, pShaderHash: *GFSDK_Aftermath_ShaderBinaryHash) -> GFSDK_Aftermath_Result #c_call;
 PFN_GFSDK_Aftermath_GetShaderDebugNameSpirv :: #type (apiVersion: GFSDK_Aftermath_Version, pShader: *GFSDK_Aftermath_SpirvCode, pStrippedShader: *GFSDK_Aftermath_SpirvCode, pShaderDebugName: *GFSDK_Aftermath_ShaderDebugName) -> GFSDK_Aftermath_Result #c_call;
 
@@ -1863,6 +2138,28 @@ PFN_GFSDK_Aftermath_GpuCrashDumpEditor_AddDescription :: #type (editor: GFSDK_Af
 PFN_GFSDK_Aftermath_GpuCrashDumpEditor_GetCrashDumpData :: #type (editor: GFSDK_Aftermath_GpuCrashDump_Editor, pBuffer: *void, bufferSize: u32, pCrashDumpSize: *u32) -> GFSDK_Aftermath_Result #c_call;
 
 #scope_file
+#if OS == .WINDOWS {
+    #assert(size_of(GFSDK_Aftermath_ContextHandle__) == 4);
+    #assert(align_of(GFSDK_Aftermath_ContextHandle__) == 4);
+    #assert(offset_of(GFSDK_Aftermath_ContextHandle__, "ID") == 0);
+    #assert(size_of(GFSDK_Aftermath_ContextData) == 16);
+    #assert(align_of(GFSDK_Aftermath_ContextData) == 8);
+    #assert(offset_of(GFSDK_Aftermath_ContextData, "markerSize") == 8);
+    #assert(offset_of(GFSDK_Aftermath_ContextData, "status") == 12);
+    #assert(size_of(GFSDK_Aftermath_ResourceDescriptor) == 56);
+    #assert(align_of(GFSDK_Aftermath_ResourceDescriptor) == 8);
+    #assert(offset_of(GFSDK_Aftermath_ResourceDescriptor, "size") == 8);
+    #assert(offset_of(GFSDK_Aftermath_ResourceDescriptor, "width") == 16);
+    #assert(offset_of(GFSDK_Aftermath_ResourceDescriptor, "height") == 20);
+    #assert(offset_of(GFSDK_Aftermath_ResourceDescriptor, "depth") == 24);
+    #assert(offset_of(GFSDK_Aftermath_ResourceDescriptor, "mipLevels") == 28);
+    #assert(offset_of(GFSDK_Aftermath_ResourceDescriptor, "format") == 32);
+    #assert(size_of(GFSDK_Aftermath_PageFaultInformation) == 72);
+    #assert(align_of(GFSDK_Aftermath_PageFaultInformation) == 8);
+    #assert(offset_of(GFSDK_Aftermath_PageFaultInformation, "faultingGpuVA") == 0);
+    #assert(offset_of(GFSDK_Aftermath_PageFaultInformation, "resourceDesc") == 8);
+}
+
 #assert(size_of(GFSDK_Aftermath_ShaderDebugInfoIdentifier) == 16);
 #assert(align_of(GFSDK_Aftermath_ShaderDebugInfoIdentifier) == 8);
 #assert(offset_of(GFSDK_Aftermath_ShaderDebugInfoIdentifier, "id") == 0);

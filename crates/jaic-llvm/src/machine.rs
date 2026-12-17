@@ -158,7 +158,7 @@ pub(super) fn target_machine(
     static TARGETS: std::sync::Once = std::sync::Once::new();
     TARGETS.call_once(|| {
         // Only the backends `BuildTarget::arch` accepts: initialising all of them would make
-        // the static link keep every LLVM backend (see docs/tools/llvm-setup.md). No
+        // the static link keep every LLVM backend (see docs/maintainers/tools/llvm-setup.md). No
         // disassembler: nothing reads machine code back. The asm parser is needed for inline asm.
         let config = InitializationConfig {
             disassembler: false,
@@ -184,7 +184,7 @@ pub(super) fn target_machine(
     let target = Target::from_triple(&triple).map_err(|e| {
         format!(
             "{e}: the LLVM this jaic was built with has no backend for '{build_target}'; \
-             build jaic against an LLVM that has it (docs/tools/llvm-setup.md#backends)"
+             build jaic against an LLVM that has it (docs/maintainers/tools/llvm-setup.md#backends)"
         )
     })?;
     let (cpu, features) = cpu_and_features(

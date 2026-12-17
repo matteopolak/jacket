@@ -9,9 +9,9 @@ static PARSES: std::sync::Mutex<Vec<(u64, usize, Option<usize>)>> =
     std::sync::Mutex::new(Vec::new());
 
 thread_local! {
-    /// The text asked about last and its answer: requests on one document ask about the same
-    /// text again and again, and comparing bytes is several times faster than hashing them.
-    static LAST_PARSE: std::cell::RefCell<(String, Option<usize>)> = const { std::cell::RefCell::new((String::new(), None)) };
+    /// The text asked about last (by its key) and its answer: requests on one document ask about
+    /// the same text again and again.
+    static LAST_PARSE: std::cell::Cell<((u64, usize), Option<usize>)> = const { std::cell::Cell::new(((0, 0), None)) };
 }
 
 /// Parse results remembered: one per open document and a few for the texts the repair of a
@@ -19,17 +19,16 @@ thread_local! {
 /// new compile of a large project parsed all its files again to see that they parse.
 pub(super) const PARSES_KEPT: usize = 1024;
 
+/// What a text is told from another by: its hash (`semantic::text_hash`, the one content hash
+/// of this crate) and its length.
 pub(crate) fn text_key(text: &str) -> (u64, usize) {
-    use std::hash::{Hash, Hasher};
-    let mut h = jaic::fxhash::FxHasher::default();
-
-    text.hash(&mut h);
-    (h.finish(), text.len())
+    (crate::semantic::text_hash(text.as_bytes()), text.len())
 }
 
-/// Remember that `text` parses (`None`) or fails at a byte offset, for `parse_error`.
-pub(crate) fn note_parse(text: &str, error: Option<usize>) {
-    let (hash, len) = text_key(text);
+/// Remember that the text with this `key` parses (`None`) or fails at a byte offset, for
+/// `parse_error`.
+pub(crate) fn note_parse(key: (u64, usize), error: Option<usize>) {
+    let (hash, len) = key;
     let mut p = PARSES
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
@@ -56,14 +55,18 @@ pub(super) fn parses(
 
 /// Where `text` fails to lex or parse (a byte offset), if it does.
 pub(crate) fn parse_error(text: &str) -> Option<usize> {
-    if let Some(found) = LAST_PARSE.with(|last| {
-        let last = last.borrow();
-        (last.0 == text).then_some(last.1)
-    }) {
+    parse_error_keyed(text, text_key(text))
+}
+
+/// [`parse_error`] of a text whose `key` is known (an open document's), so it is not hashed again.
+pub(crate) fn parse_error_keyed(text: &str, key: (u64, usize)) -> Option<usize> {
+    let (last, found) = LAST_PARSE.get();
+
+    if last == key {
         return found;
     }
 
-    let (hash, len) = text_key(text);
+    let (hash, len) = key;
     let known = PARSES
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner)
@@ -77,16 +80,10 @@ pub(crate) fn parse_error(text: &str) -> Option<usize> {
             .err()
             .map(|d| d.span.start as usize);
 
-        note_parse(text, error);
+        note_parse(key, error);
         error
     };
 
-    LAST_PARSE.with(|last| {
-        let mut last = last.borrow_mut();
-
-        last.0.clear();
-        last.0.push_str(text);
-        last.1 = error;
-    });
+    LAST_PARSE.set((key, error));
     error
 }

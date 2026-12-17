@@ -1,7 +1,7 @@
 name: mutants
 # Weekly and by hand: cargo-mutants on the type checker's calls, conversions and interval
 # analysis, the interpreter's arithmetic and the parser. A surviving mutant is code a test
-# does not constrain; the shard artifacts list them (docs/tools/mutation-testing.md). Informational.
+# does not constrain; the shard artifacts list them (docs/maintainers/tools/mutation-testing.md). Informational.
 on:
   schedule:
     - cron: '17 3 * * 6'
@@ -64,7 +64,7 @@ jobs:
           for glob in $SCOPE; do files+=(--file "$glob"); done
           # The fast subset: the unit tests plus the modules of jaic's `integration` binary that check
           # programs in-process (no linking of a native executable), as a nextest filter that also
-          # holds for jaic-syntax, which has no integration binary. docs/tools/mutation-testing.md
+          # holds for jaic-syntax, which has no integration binary. docs/maintainers/tools/mutation-testing.md
           # says how to pick them.
           modules='cast_shifts|cast_semantics|literals|call_diagnostics|default_type|nominal_comparisons|operator_filters|struct_arguments|variadics|poly_inference_errors|void_ifx|typed_nodes|pointer_subscript|raw_pointers|never_returns'
           tests=(-E "kind(lib) | (binary(integration) & test(/^($modules)::/))")

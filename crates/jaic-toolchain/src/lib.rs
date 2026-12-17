@@ -1,7 +1,7 @@
 //! Finding what a build needs from the machine: the linker, archiver, sysroot, builtins and
 //! runner for a target, and the one note that says how to get a missing piece.
 //!
-//! See `docs/native/toolchain-discovery.md`. Every lookup reads the machine through [`Host`], so
+//! See `docs/targets/toolchain-discovery.md`. Every lookup reads the machine through [`Host`], so
 //! tests describe a machine with [`testing::FakeHost`] instead of needing one.
 pub mod android;
 pub mod apple;

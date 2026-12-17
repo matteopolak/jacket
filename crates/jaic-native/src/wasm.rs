@@ -1,4 +1,4 @@
-//! Linking WebAssembly modules with `wasm-ld` (see `docs/native/wasm-target.md`).
+//! Linking WebAssembly modules with `wasm-ld` (see `docs/targets/wasm-target.md`).
 //!
 //! A module has 32-bit memory (`wasm32`) or Memory64 (`wasm64`), as the target says. A
 //! foreign procedure the program does not define becomes an import (`lower.rs` names its

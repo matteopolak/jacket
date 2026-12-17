@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fail when a compiler diagnostic code has no test that expects it (docs/tools/diagnostic-coverage.md).
+"""Fail when a compiler diagnostic code has no test that expects it (docs/maintainers/tools/diagnostic-coverage.md).
 
 Usage: tools/ci/check_diagnostics_covered.py [--update] [--list]
 

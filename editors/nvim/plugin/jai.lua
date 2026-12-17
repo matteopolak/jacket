@@ -1,5 +1,5 @@
 -- Loaded with the plugin: `:Jai` and `jailsp` itself (the filetype is in ftdetect/). All of it
--- works without a setup call; see docs/tools/neovim-plugin.md.
+-- works without a setup call; see docs/editors/neovim-plugin.md.
 if vim.g.loaded_jai_plugin or vim.fn.has('nvim-0.11') == 0 then
   return
 end

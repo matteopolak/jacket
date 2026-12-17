@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Pieces of the post-release smoke test (.github/workflows/release-smoke.yml, docs/tools/release-smoke.md).
+"""Pieces of the post-release smoke test (.github/workflows/release-smoke.yml, docs/maintainers/tools/release-smoke.md).
 
 Usage:
   release_smoke.py fetch   --tag vX.Y.Z --dest DIR     download this platform's archive, verify it, unpack it; prints the folder
@@ -187,7 +187,7 @@ def project(bin_dir: Path) -> None:
 
 
 def backend(bin_dir: Path) -> None:
-    """Code generation is a library beside `jaic` (docs/compiler/lazy-backend.md): only a build opens it.
+    """Code generation is a library beside `jaic` (docs/maintainers/compiler/lazy-backend.md): only a build opens it.
 
     `-timings_raw` prints a `load backend` phase when the library was opened. `-check` and `-interp` must
     not print one, and must still work with the library missing; an LLVM build must print one, and
@@ -265,7 +265,7 @@ def tpde_missing(stderr: str) -> bool:
 
 
 def tpde(bin_dir: Path, require: bool = False) -> None:
-    """The archive's `jaic` compiles and runs hello with `-backend tpde` (docs/native/tpde-backend.md).
+    """The archive's `jaic` compiles and runs hello with `-backend tpde` (docs/maintainers/native/tpde-backend.md).
 
     TPDE writes x86-64 Linux code, so other hosts skip. Releases made before TPDE shipped in the
     archives skip too, unless `require` (the release's own build must have it).

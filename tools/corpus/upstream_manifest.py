@@ -1,5 +1,5 @@
 """The upstream corpus manifest, `corpus/upstreams.json`: one entry per pinned repository with its
-revision, its sweep `cases` and its run/screenshot `smoke` checks (docs/tools/upstream-corpus.md).
+revision, its sweep `cases` and its run/screenshot `smoke` checks (docs/maintainers/tools/upstream-corpus.md).
 
     >>> manifest = {"projects": [{"repository": "o/r", "cases": [{"id": "a", "path": "o--r/x.jai", "mode": "run"}],
     ...                           "smoke": [{"id": "s", "steps": []}]}]}

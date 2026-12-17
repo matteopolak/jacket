@@ -75,7 +75,7 @@ scoop bucket add jacket https://github.com/matteopolak/scoop-bucket
 scoop install jacket/jacket
 ```
 
-`jacket upgrade` updates an installation, or `scoop update jacket` one from Scoop. Nix, prebuilt archives and CI setup are in [install channels](docs/tools/releases.md#install-channels).
+`jacket upgrade` updates an installation, or `scoop update jacket` one from Scoop. Nix, prebuilt archives and CI setup are in [install channels](docs/tools/install.md).
 
 Start a project and run it:
 

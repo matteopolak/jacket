@@ -24,8 +24,3 @@ The handmade signer calls OpenSSL 3's libcrypto through EVP. `crypto-provider.ja
 | Windows | `libcrypto-3-x64.dll` (`-arm64` on ARM) | `PATH` |
 
 When the library is missing, signing logs the library name and an install hint, then fails.
-
-## Tests
-
-- `stdlib/Android/Toolchain/tests/build-api.jai` builds a program that calls `android_generate_apk`, with no libcrypto present.
-- `stdlib/Android/Toolchain/tests/keystore-password.jai` runs shell-script stand-ins for `keytool`, `aapt2`, `zipalign` and `apksigner`. It checks that the password is in their environment and not their arguments. It runs under `jacket test`.

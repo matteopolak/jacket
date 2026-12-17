@@ -1,5 +1,5 @@
 //! `jacket debugger`: where this installation's debugger visualizers are, and the line that
-//! loads each one (docs/tools/debugger-visualizers.md).
+//! loads each one (docs/targets/debugger-visualizers.md).
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 

@@ -10,7 +10,7 @@ Here each shape of `tools/scalegen.py` (and the language-server scenarios of `ls
 executed are counted (valgrind's cachegrind, or `perf stat` with `--counter perf`), so the numbers do not move
 with the machine. The exponent is the least-squares slope of log(cost - floor cost) against log(size - floor
 size); a shape fails when it exceeds its limit (1.3 unless the shape says why not). Explained in
-docs/tools/perf-gate.md.
+docs/maintainers/tools/perf-gate.md.
 """
 
 from __future__ import annotations

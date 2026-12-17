@@ -1,6 +1,6 @@
 # Audio_Stream
 
-`Extensions/Audio_Stream` decodes audio files without loading them whole and supports seeking. It reads WAV (8, 16, 24 and 32-bit integer PCM, and IMA ADPCM; mono or stereo) and Ogg Vorbis into interleaved `s16` frames. It is `@experimental`. The [music player](../tools/dogfood.md) streams through it.
+`Extensions/Audio_Stream` decodes audio files without loading them whole and supports seeking. It reads WAV (8, 16, 24 and 32-bit integer PCM, and IMA ADPCM; mono or stereo) and Ogg Vorbis into interleaved `s16` frames. It is `@experimental`. The [music player](../maintainers/tools/dogfood.md) streams through it.
 
 ```jai
 Audio :: #import "Extensions/Audio_Stream";
@@ -32,20 +32,3 @@ Memory stays bounded whatever the file size. Vorbis uses `stb_vorbis`' file API.
 ## WebAssembly
 
 WebAssembly supports WAV PCM and IMA. `open` returns false for `.ogg` there, because the native Vorbis calls are excluded from the compiled module.
-
-## Changing it
-
-- A new codec needs a case in `open`, `read` and `seek`, plus fields on `Reader`. Keep per-reader memory bounded.
-- A `Reader` owns its file and buffers. Use it on one thread, do not copy it, and `close` it before reopening. `close` is safe after a failed open.
-- Accepting float WAV or more than two channels needs a conversion step in `read`.
-- Keep native codec calls inside target guards, so portable WAV programs need no decoder imports.
-- Depends on `File`, `Wav_File`, `Adpcm` and `stb_vorbis`.
-
-Tests use generated fixtures and need no audio device:
-
-```sh
-jacket test --path stdlib/Extensions/Audio_Stream
-jacket test --path stdlib/Extensions/Audio_Stream --interp --os wasm   # portable decoder tests
-```
-
-The Vorbis seek test runs on native targets. A WebAssembly test checks the rejection without a foreign call.

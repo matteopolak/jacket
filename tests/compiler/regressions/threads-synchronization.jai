@@ -4,7 +4,7 @@
 //
 // The browser and `jaic -interp -os wasm` run a started thread on top of the stack of whichever thread
 // blocks first, and a thread that blocks after that point is abandoned rather than resumed
-// (docs/compiler/interpreter.md). The checks that need a thread to sleep and be woken
+// (docs/maintainers/compiler/interpreter.md). The checks that need a thread to sleep and be woken
 // again later only run where threads really are concurrent.
 #import "Basic";
 #import "Thread";

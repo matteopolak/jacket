@@ -46,6 +46,7 @@ pub(crate) type Before<'a> = Option<(&'a str, &'a [Span])>;
 pub(crate) fn parse(
     uri: &DocumentUri,
     text: &str,
+    key: (u64, usize),
     before: Before<'_>,
     limits: Limits,
     ahead: bool,
@@ -77,7 +78,7 @@ pub(crate) fn parse(
                         let read = masked.as_deref().unwrap_or(text);
 
                         (
-                            crate::semantic::text_key(read),
+                            masked.as_deref().map_or(key, crate::semantic::text_key),
                             jaic::ide::EditParse::of(read),
                         )
                     })
@@ -98,8 +99,11 @@ pub(crate) fn parse(
                     .ok()
             })
             .flatten();
+        // What is analysed is the masked text when there is damage: it has a key of its own.
+        let built_key = masked.as_deref().map_or(key, crate::semantic::text_key);
         let analysis = Analysis::build(
             masked.as_deref().unwrap_or(text),
+            built_key,
             ide_syntax.as_ref().unwrap_or(&syntax),
             uri,
             limits,
@@ -118,7 +122,7 @@ pub(crate) fn parse(
     });
     let (sites, scan) = ahead.unzip();
 
-    analysis.key = crate::semantic::text_key(text);
+    analysis.key = key;
 
     Parse {
         syntax,
@@ -171,6 +175,8 @@ struct Job {
     version: i32,
     /// `None`: forget the document, which was closed.
     text: Option<Arc<str>>,
+    /// The key of `text` (`Document::key`).
+    key: (u64, usize),
     base: Base,
 }
 
@@ -251,21 +257,40 @@ impl Parses {
     }
 
     /// Parses `text`, just opened as `uri`.
-    pub(crate) fn opened(&self, uri: &DocumentUri, version: i32, text: Arc<str>) {
-        self.queue(uri, version, Some(text), Base::Opened);
+    pub(crate) fn opened(
+        &self,
+        uri: &DocumentUri,
+        version: i32,
+        text: Arc<str>,
+        key: (u64, usize),
+    ) {
+        self.queue(uri, version, Some(text), key, Base::Opened);
     }
 
     /// Parses `text`, `uri`'s after an edit.
-    pub(crate) fn edited(&self, uri: &DocumentUri, version: i32, text: Arc<str>) {
-        self.queue(uri, version, Some(text), Base::Last);
+    pub(crate) fn edited(
+        &self,
+        uri: &DocumentUri,
+        version: i32,
+        text: Arc<str>,
+        key: (u64, usize),
+    ) {
+        self.queue(uri, version, Some(text), key, Base::Last);
     }
 
     /// Forgets `uri`, closed: a parse of it still queued is not made.
     pub(crate) fn closed(&self, uri: &DocumentUri) {
-        self.queue(uri, 0, None, Base::Opened);
+        self.queue(uri, 0, None, (0, 0), Base::Opened);
     }
 
-    fn queue(&self, uri: &DocumentUri, version: i32, text: Option<Arc<str>>, base: Base) {
+    fn queue(
+        &self,
+        uri: &DocumentUri,
+        version: i32,
+        text: Option<Arc<str>>,
+        key: (u64, usize),
+        base: Base,
+    ) {
         let Some(shared) = &self.thread else {
             return;
         };
@@ -298,6 +323,7 @@ impl Parses {
             Job {
                 version,
                 text,
+                key,
                 base,
             },
         );
@@ -394,7 +420,7 @@ impl Shared {
             let made = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                 let before = before.as_ref().map(|(t, d)| (&**t, d.as_slice()));
 
-                parse(&uri, &text, before, self.limits, true)
+                parse(&uri, &text, job.key, before, self.limits, true)
             }))
             .ok();
 

@@ -23,14 +23,3 @@ The default font's bytes are the `default_font` given to `ui_init`, or `stdlib/i
 The pixel height is `0.6 * rect height`, rounded, so a 60-pixel button gets 36-pixel text and the text scales with the button. Each size is loaded once through `Draw_Procs.get_font_at_size` and kept until the next `ui_init`. The cache grows by one font per distinct rectangle height, so a UI that animates heights loads many sizes.
 
 With custom `Draw_Procs` and no `get_font_at_size`, there is no default font and `label` passes a null font to `prepare_text`.
-
-## What it relies on
-
-- `Draw_Procs.get_font_at_size`: Simp's by default.
-- Noto Sans, under the SIL Open Font License 1.1 (`stdlib/internal/fonts/OFL.txt`). It adds about 600 KB to a program that imports GetRect.
-
-## Changing it
-
-- **Size:** `DEFAULT_FONT_HEIGHT_FRACTION` in `stdlib/internal/numerics/ui_text.jai`.
-- **Font:** replace the file in `stdlib/internal/fonts/` together with its licence, and change the path in `read_bundled_font`.
-- **Tests:** `stdlib/GetRect/tests/default-font.jai`.

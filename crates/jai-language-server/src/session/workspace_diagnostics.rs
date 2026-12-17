@@ -290,7 +290,7 @@ impl Session {
             };
             // What the editor shows when the file is open, else what is on disk.
             let text = match self.document(&uri) {
-                Ok(doc) => doc.text.clone(),
+                Ok(doc) => doc.text.to_string(),
                 Err(_) => match env.fs.read(&path) {
                     Some(bytes) => String::from_utf8_lossy(&bytes).into_owned(),
                     None => continue,
@@ -522,7 +522,7 @@ impl Session {
     /// The text of `path` the editor shows: the open document's, else what was compiled.
     fn shown_text(&self, uri: &DocumentUri, compiled: &str) -> String {
         self.document(uri)
-            .map_or_else(|_| compiled.to_owned(), |doc| doc.text.clone())
+            .map_or_else(|_| compiled.to_owned(), |doc| doc.text.to_string())
     }
 
     /// The diagnostics of every workspace file the program `root` holds, none when it is not
@@ -834,10 +834,7 @@ impl Session {
         let env = self.environment.as_ref()?;
         let path = jaic::paths::file_identity(&*env.fs, Path::new(uri.path()));
         let state = self.workspace_diagnostics.borrow();
-        let current = self
-            .document(uri)
-            .ok()
-            .map(|doc| text_hash(doc.text.as_bytes()));
+        let current = self.document(uri).ok().map(|doc| doc.key.0);
         let mut found: Option<Vec<Diagnostic>> = None;
 
         for snapshot in state.roots.values().filter(|s| !s.stale) {
@@ -920,7 +917,7 @@ impl Session {
                 .filter_map(|(path, programs)| {
                     let uri = self.client_uri(path)?;
                     let (version, current) = match self.document(&uri) {
-                        Ok(doc) => (Some(doc.version), Some(text_hash(doc.text.as_bytes()))),
+                        Ok(doc) => (Some(doc.version), Some(doc.key.0)),
                         Err(_) => (None, None),
                     };
                     let mut items = Vec::new();

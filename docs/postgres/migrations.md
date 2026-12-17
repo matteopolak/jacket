@@ -30,12 +30,3 @@ A first line of `-- jacket: no-transaction` runs the file outside a transaction.
 ## Schema hash
 
 `schema_hash` chains SHA-256 over each migration's name and digest. Any rename, edit, add or remove changes it. The describe service and the `db/schema.jai` check key on it.
-
-## What it relies on
-
-`File_Utilities.file_list`, `Extensions/Digest`, and the client's `execute_script` and `query_dynamic`. Tests are in `tests/migrate.jai`, with fixtures in `tests/migrations*/`. Most need `JAI_PG_TEST_PORT`.
-
-## Changing it
-
-- New bookkeeping columns go in the `create table` inside `migration_status`. Existing databases already have the table, so add an `alter table ... add column if not exists` next to it.
-- `split_statements` only needs statement ends. The psql shim in `tests/conformance/scan.jai` has the full lexer.

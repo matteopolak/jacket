@@ -6,7 +6,6 @@
 /result
 /result-*
 /rustc-ice-*.txt
-/benchmarks/regex/target/
 /tools/corpus/regex_rust/target/
 
 # Files builds and tests write inside the source tree

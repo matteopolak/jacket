@@ -198,7 +198,7 @@ fn install_dir(exe: &Path) -> Result<&Path, String> {
         Ok(dir)
     } else {
         Err(format!(
-            "{} is not an installed toolchain (no jaic and stdlib beside jacket), so there is nothing to replace\nhelp: install a release with install.sh or install.ps1 (docs/tools/releases.md), then run `jacket upgrade`",
+            "{} is not an installed toolchain (no jaic and stdlib beside jacket), so there is nothing to replace\nhelp: install a release with install.sh or install.ps1 (docs/tools/install.md), then run `jacket upgrade`",
             dir.display()
         ))
     }

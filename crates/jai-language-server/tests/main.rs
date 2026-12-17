@@ -287,6 +287,8 @@ mod stdio_undo_clears_error;
 mod suggestion_actions;
 #[path = "test_lenses.rs"]
 mod test_lenses;
+#[path = "text_work.rs"]
+mod text_work;
 #[path = "trait_this_hang.rs"]
 mod trait_this_hang;
 #[path = "type_hierarchy.rs"]

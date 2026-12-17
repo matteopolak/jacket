@@ -90,7 +90,7 @@ impl Files for SessionFiles<'_> {
             }
 
             if let Some(doc) = self.0.documents.get(&uri) {
-                return Ok(doc.text.clone());
+                return Ok(doc.text.to_string());
             }
         }
 

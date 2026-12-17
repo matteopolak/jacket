@@ -1,4 +1,4 @@
-//! TPDE compiling jaic IR directly (`-backend tpde`, `docs/native/tpde-backend.md`).
+//! TPDE compiling jaic IR directly (`-backend tpde`, `docs/maintainers/native/tpde-backend.md`).
 //!
 //! [`emit_objects`] flattens an `ir::Program` into the arrays of [`tpde_sys::jai::Module`]: every
 //! semantic expansion happens here (implicit width changes, division and shift rules, null and

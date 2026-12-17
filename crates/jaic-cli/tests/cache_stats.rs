@@ -1,5 +1,5 @@
 //! `-cache_stats` says which imported modules a module cache could not serve, and why
-//! (docs/compiler/module-cache.md#detection).
+//! (docs/maintainers/compiler/module-cache.md#detection).
 use std::path::PathBuf;
 use std::process::Command;
 

@@ -18,12 +18,12 @@ Options go before or after the file. `jaic -help` lists every option, and the [c
 Every option is in the [reference](../reference/tools.md#compiling). These behaviours are not in the table:
 
 - `-check` and `-interp` can't be combined. With either one, build-only options (`-exe`, `-o`, `-sanitize`, ...) are accepted and ignored, so one command line can build, check or interpret.
-- `-deps` and `-deps_file` list the source files a compile read. CI uses `-deps` to pick jobs ([CI job selection](ci-job-selection.md)). `jacket test` records the lists its own compiles read with `-deps_file` ([jacket test](jacket-test.md#dependency-store)). `-deps_file` writes the file whole or not at all, so a failed compile writes none.
+- `-deps` and `-deps_file` list the source files a compile read. CI uses `-deps` to pick jobs ([CI job selection](../maintainers/tools/ci-job-selection.md)). `jacket test` records the lists its own compiles read with `-deps_file` ([jacket test](../maintainers/changing/tools/jacket-test.md#dependency-store)). `-deps_file` writes the file whole or not at all, so a failed compile writes none.
 - `-emit_references <file>` (with `-check`) lists the standard library declarations the program's own files use, from what the compile resolved: one JSON line per use with `module`, `name` (`Owner.member` for a field or enum value), `kind`, `declared` (`file` relative to the library, `line`) and `used` (`file`, `line`, `column`). An overloaded call names the overload it chose, and an operator (binary, unary or index) names the overload it ran. A direct call of a procedure also has `passed`, the parameters it gave an argument for; the rest took their defaults. Like `-deps_file`, the file is written whole or not at all. Example: `{"module":"Basic","name":"print","kind":"procedure","declared":{"file":"Basic/module.jai","line":120},"used":{"file":"/src/main.jai","line":4,"column":5}}`.
-- `-profile`, `-profile_ops` and `-coverage` (with `-interp`) count what the interpreter runs ([coverage](coverage.md)).
+- `-profile`, `-profile_ops` and `-coverage` (with `-interp`) count what the interpreter runs ([coverage](../maintainers/tools/coverage.md)).
 - `-dev_*` flags study the compiler itself and may change at any time.
 - A build flavor (`-od`, `-o`, `-very_debug`) overrides a build metaprogram's optimization level. Don't combine it with `-O0` to `-O3`.
-- Cranelift writes unoptimized builds and hands LLVM what it cannot build. `-backend llvm` uses LLVM for unoptimized builds too ([Cranelift backend](../native/cranelift-backend.md)). `-backend tpde` has TPDE compile jaic's IR to an unoptimized x86-64 Linux build and fails on anything it cannot write ([TPDE backend](../native/tpde-backend.md)).
+- Cranelift writes unoptimized builds and hands LLVM what it cannot build. `-backend llvm` uses LLVM for unoptimized builds too ([Cranelift backend](../maintainers/native/cranelift-backend.md)). `-backend tpde` has TPDE compile jaic's IR to an unoptimized x86-64 Linux build and fails on anything it cannot write ([TPDE backend](../maintainers/native/tpde-backend.md)).
 
 ### Where the executable goes
 
@@ -111,27 +111,8 @@ The rows do not overlap, so the shares add up to 100%:
 | 120 | `JAIC_MEMORY_LIMIT` reached |
 | 121 | native code crashed under the interpreter |
 
-With `-interp`, a program that runs to the end exits with its own status. See [diagnostics](../compiler/diagnostics.md#exit-status).
+With `-interp`, a program that runs to the end exits with its own status. See [diagnostics](diagnostics.md#exit-status).
 
 ## Environment variables and completions
 
-Environment variables are in the [reference](../reference/tools.md#environment-variables). Completion scripts are in its [shell completions](../reference/tools.md#shell-completions) section. See also [metaprogram plugins](../language/workspaces.md), [build options](../language/build-system.md) and the [diagnostics](../compiler/diagnostics.md) renderer.
-
-## Adding an option
-
-The colour rule is `color_with` in `crates/jaic-syntax/src/render.rs`, which `jacket toolchain add` uses too. The progress code is `crates/jaic/src/progress.rs`.
-
-Options are the fields of `Cli` (`crates/jaic-cli-args/src/cli.rs`, and `Tuning` in `tuning.rs`), declared with [`argdef`](argdef.md). The doc comment on a field is its `-help` line, so the struct drives parsing, "did you mean" suggestions, `-name=value` splitting, help and shell completions. To add one:
-
-1. Add a field with an attribute. The section it is listed under is the nearest `section = ...` above it.
-
-   ```rust
-   /// generate code as one module instead of several
-   #[arg(name = "-no_split")]
-   pub no_split: bool,
-   ```
-
-   A value option has a type that is not `bool` (`Option<PathBuf>`, `Vec<String>`) and says what it needs: `#[arg(name = "-exe", value = "name", needs = "an executable name")]`. A field without a doc comment is accepted but not listed. `hidden` does the same on purpose. `alias = "..."` adds spellings that are never suggested.
-2. Checks involving several options go in `Cli::finish`.
-
-Tests are in `crates/jaic-cli/tests/` (`cli.rs`, `diagnostics.rs`, `native.rs`).
+Environment variables are in the [reference](../reference/tools.md#environment-variables). Completion scripts are in its [shell completions](../reference/tools.md#shell-completions) section. See also [metaprogram plugins](../language/workspaces.md), [build options](../language/build-system.md) and the [diagnostics](diagnostics.md) renderer.

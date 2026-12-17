@@ -1,7 +1,7 @@
 //! `broken_doc_link`: a link in a declaration's doc comment that names nothing.
 //!
 //! Doc comments link to declarations with `[name]`, `` [`name`] ``, `[name()]`,
-//! `[Module.name]`, `[Type.field]` and `[text](name)` (see `docs/compiler/doc-comments.md`).
+//! `[Module.name]`, `[Type.field]` and `[text](name)` (see `docs/tools/doc-comments.md`).
 //! The editor makes those clickable; a link that names nothing, because the declaration was
 //! renamed or the name was misspelt, silently stops being one.
 //!

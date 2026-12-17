@@ -1,6 +1,6 @@
 # Embedded
 
-`Extensions/Embedded` is what a program with no operating system (`os_target = .NONE`) needs: a start-up runtime, memory maps and linker scripts, volatile access, the section and interrupt notes, CPU hints, flash image formats and boards. [Embedded and freestanding targets](../native/embedded.md) covers the target itself.
+`Extensions/Embedded` is what a program with no operating system (`os_target = .NONE`) needs: a start-up runtime, memory maps and linker scripts, volatile access, the section and interrupt notes, CPU hints, flash image formats and boards. [Embedded and freestanding targets](../targets/embedded.md) covers the target itself.
 
 > [!WARNING]
 > Experimental: this module's API may change in any release.
@@ -117,20 +117,5 @@ reset :: () #c_call #no_context { Board.start(main); }
 ## Requirements
 
 - `ld.lld`.
-- For builtins such as 64-bit division, compiler-rt for the target. See [embedded and freestanding targets](../native/embedded.md). `jacket toolchain add` builds it.
+- For builtins such as 64-bit division, compiler-rt for the target. See [embedded and freestanding targets](../targets/embedded.md). `jacket toolchain add` builds it.
 - The tests also need `clang`, `qemu-system-aarch64` and `qemu-system-arm`.
-
-## Changing it
-
-- **A new board.** Add `Boards/<Name>/module.jai` with:
-  - a `memory_map`,
-  - a `configure` for the host,
-  - a `get_plugin` that returns `Embedded.board_plugin("<import path>", configure)`,
-  - a `start` for the target that calls `Embedded.start_semihosted` (or your own startup),
-  - string constants `triple` (which `configure` uses) and `runner` (the emulator command, with `{exe}` and `{args}`).
-
-  Then add its module to `BOARD_SOURCES` in `crates/jacket/src/target.rs`. A board that uses another CPU needs that CPU's compiler support first.
-- **A Cortex-M board** needs only its memory map and triple. `cortex-m.jai` has the vector table (stack top, reset, and a fault handler that exits with status 1), the reset code that enables the FPU and calls `jai_start`, and the semihosting trap (`bkpt 0xab`). The core boots from address 0, so the memory map's `flash` region must be there.
-- **Semihosting** (`semihosting.jai`: console, exit, command line) is shared by the boards that use it. A board with a UART sets its own `set_console_hook`.
-- **A new CPU's hints** go under `#if CPU == ...` in `intrinsics.jai`.
-- **A new output format** needs a flag in `Output_Formats` and a branch in `write_binary`.

@@ -1,5 +1,5 @@
 name: fuzzing (weekly)
-# Weekly and by hand, beside the nightly runs in fuzz.yml (docs/tools/testing.md#fuzzing):
+# Weekly and by hand, beside the nightly runs in fuzz.yml (docs/maintainers/tools/testing.md#fuzzing):
 # - the targets that run Jai code, under AddressSanitizer, since the interpreter dereferences
 #   program addresses and calls native code;
 # - a coverage report of each target's corpus, so code no target reaches is visible.

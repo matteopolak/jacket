@@ -1,7 +1,7 @@
 name: release smoke
 # After a release is published (release.yml finishing for a tag push) and by hand for any version: install
 # the toolchain from every channel on every operating system it supports, then `jacket new`, `build`,
-# `run` and a language-server initialize + hover (tools/ci/release_smoke.py, docs/tools/release-smoke.md).
+# `run` and a language-server initialize + hover (tools/ci/release_smoke.py, docs/maintainers/tools/release-smoke.md).
 on:
   workflow_run:
     workflows: [release]

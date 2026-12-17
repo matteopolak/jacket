@@ -34,7 +34,7 @@
 Time per iteration; the ratio is to jacket, lower is faster. Apple M5, 16 GB, macOS 27.2; 2026-12-02; jacket f93816aee; `library_compare.py json --libraries jacket,borrow,jaison,contiguous`.
 <!-- /bench-results:json -->
 
-`benchmarks/compare/json` decodes and encodes the same text and types with each library: a 69 KB API page, 20,000 telemetry records, and a configuration nested 100 deep. `borrow` is Json with `borrow = true`. See [library comparisons](../tools/library-comparisons.md).
+`benchmarks/compare/json` decodes and encodes the same text and types with each library: a 69 KB API page, 20,000 telemetry records, and a configuration nested 100 deep. `borrow` is Json with `borrow = true`. See [library comparisons](../maintainers/tools/library-comparisons.md).
 
 ## Encoding and decoding
 
@@ -149,15 +149,3 @@ Vector scans (`Extensions/SIMD`) speed up escaping and string scanning. Texts of
 ## Credits
 
 The attribute names and encoding rules are modelled on [serde](https://serde.rs) and [serde_json](https://github.com/serde-rs/json) (MIT OR Apache-2.0). Number parsing is the Eisel-Lemire algorithm and shortest printing is Schubfach, with tables built by the recipes the papers and the fast_float project describe. `tests/suite.jai` runs the cases of [JSONTestSuite](https://github.com/nst/JSONTestSuite) (MIT), vendored with its license in `tests/fixtures/JSONTestSuite/`. See [Third-party material](../third-party.md) for every credit in the repository.
-
-## Changing it
-
-- **Runtime option.** Add the field to `Json_Options`, copy it onto `Json_Reader` in `reader_init`, and test `r.<field>` in the code `generate_decoder` emits.
-- **Wrapper type** (like `Json_Field` or `Variant`). Add an `is_*` helper, cases in `emit_encode`, `emit_decode` and `emit_free`, and the top-level checks in the generators. Variant code is in `variant.jai`.
-- **Attribute.** Parse it in `collect_leaves` (`generate.jai`), carry it on `Leaf`, and emit it in both generators. A new owning type needs `emit_free`, or failed decodes leak (`tests/leaks.jai`).
-- **Query field kinds** need a `Pair_Kind` and a case in `generate_pair_kinds`.
-- **Writer.** A reserved window is valid only until the next append; write at most what you reserved, then `builder_commit`. `tests/encode.jai` pins output text exactly.
-- **Vector paths** stay behind `simd_enabled()` and must match scalar results (`tests/differential.jai`). `pow5.jai` and `pow10.jai` are generated; their headers say how.
-- **Tree mode.** `Json_Writer` (`tree`, `root`, `frames`) and `Json_Reader` (`tree`, `cur`, `frames`) each have a tree mode in which the usual procedures build or read nodes, so `with=` handlers and variants work unchanged. Variants rewind through `Json_Mark`, which saves the tree position too. `frames` is an `Inline_Stack` holding 16 levels inline; it spills to the heap only for deeper documents, so a shallow encode or typical decode allocates nothing for it.
-- **JSONTestSuite fixtures** stay byte-exact. `tools/corpus/gen_json_corpus.py` regenerates `tests/fixtures/suite_cases.jai`.
-- **Benchmarks.** `json_benches` emits one procedure per input, type, scan mode and operation; extend that matrix for a new workload. Keep input generation, file reads and pre-decoding before the `for b` loop.

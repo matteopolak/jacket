@@ -1,5 +1,5 @@
 //! Where the LLVM install lives, for the tools that run LLVM's programs (`clang`, `wasm-ld`,
-//! `llvm-dwarfdump`). See `docs/tools/llvm-setup.md`.
+//! `llvm-dwarfdump`). See `docs/maintainers/tools/llvm-setup.md`.
 //!
 //! The install is looked for in this order: the `llvm-sys` variable ([`SYS_PREFIX_VAR`]),
 //! `LLVM_PREFIX` (which CI sets too), the prefix baked in when jaic was built, `llvm-config

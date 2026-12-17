@@ -34,11 +34,11 @@ The [main README](../../README.md#usage) lists the other ways to install.
 
 It doesn't format code (use `jaifmt`), and it can't report type errors inside a polymorphic procedure nobody calls yet.
 
-The [full feature list](../../docs/compiler/language-server.md#feature-list) names the LSP request behind each feature.
+The [full feature list](../../docs/editors/language-server.md#feature-list) names the LSP request behind each feature.
 
 ## Opening code you don't trust
 
-Compile-time code is real code: opening a project and type-checking it runs its `#run` blocks and build metaprograms. jailsp runs them in a sandbox with a time budget, but if you don't trust a folder, start the server with `--untrusted`. It then checks everything that doesn't depend on compile-time results and runs nothing. VS Code does this automatically for folders you haven't trusted. See [workspace trust](../../docs/tools/workspace-trust.md).
+Compile-time code is real code: opening a project and type-checking it runs its `#run` blocks and build metaprograms. jailsp runs them in a sandbox with a time budget, but if you don't trust a folder, start the server with `--untrusted`. It then checks everything that doesn't depend on compile-time results and runs nothing. VS Code does this automatically for folders you haven't trusted. See [workspace trust](../../docs/editors/workspace-trust.md).
 
 ## Configuration
 
@@ -58,7 +58,7 @@ The editor can send one setting: `completion.autoImport` (on by default) turns a
 
 [Jails](https://github.com/SogoCZE/Jails) is the established Jai language server, written in Jai. The two work differently. Jails parses your files itself, and gets its errors by running a separately installed Jai compiler on your build file. jailsp has the type checker built in, so it needs no other compiler, and it also offers hover, find references, rename, inlay hints, code actions and lints. Jails' own feature set is go to definition, completion, signature help and compiler errors.
 
-The [benchmarks page](../../docs/tools/benchmarks.md) explains how to time a server with `python3 tools/bench/main.py lsp`, including another server given with `--server NAME=COMMAND`.
+The [benchmarks page](../../docs/maintainers/tools/benchmarks.md) explains how to time a server with `python3 tools/bench/main.py lsp`, including another server given with `--server NAME=COMMAND`.
 
 ## Building from source
 
@@ -68,5 +68,5 @@ cargo build -p jai-language-server --release   # target/release/jailsp
 
 ## More
 
-- [Language server reference](../../docs/compiler/language-server.md): how analysis, caching and completion work, and their limits
-- [VS Code extension](../../docs/tools/vscode-extension.md) and [browser build](../../docs/browser/playground.md)
+- [Language server reference](../../docs/editors/language-server.md): how analysis, caching and completion work, and their limits
+- [VS Code extension](../../docs/editors/vscode-extension.md) and [browser build](../../docs/maintainers/browser-bundle.md)

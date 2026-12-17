@@ -1,0 +1,41 @@
+name: float corpus
+# The whole parse-number-fxx-test-data corpus (about 5 million lines) against string_to_float and
+# string_to_float64, which the regular test reads in part (tools/float_conformance, docs/stdlib/float-conversion.md).
+# Nightly and by hand.
+on:
+  schedule:
+    - cron: '17 4 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  PYTHONPATH: ${{ github.workspace }}/tools
+  JAIC_STDLIB: ${{ github.workspace }}/stdlib
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  corpus:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      CARGO_INCREMENTAL: '0'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      - name: Install the pinned toolchain
+        run: python3 tools/ci/install_pinned.py rust
+      - uses: ./.github/actions/setup-llvm
+      - name: Cache the corpus downloads
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/jaic/float-conformance
+          key: float-corpus-${{ hashFiles('tools/float_conformance/fetch.py') }}
+      - name: Fetch the whole corpus
+        run: python3 tools/float_conformance/fetch.py --full
+      - name: Build jaic and jacket
+        run: cargo build --locked -p jaic-cli -p jacket
+      - name: Parse and print every line
+        env:
+          JACKET_FLOAT_FULL: '1'
+        run: target/debug/jacket test --path stdlib/Basic float-conformance

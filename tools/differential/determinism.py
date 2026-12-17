@@ -6,7 +6,7 @@ Usage: tools/differential/determinism.py [--jaic PATH] [--jailsp PATH] [--repeat
 Sets: positive (tests/corpus/positive), negative (tests/corpus/negative), regressions
 (tests/compiler/regressions), semantics (tests/compiler/semantics) or file paths.
 
-What is compared (docs/tools/determinism.md):
+What is compared (docs/maintainers/tools/determinism.md):
 
 - `check`: `jaic -check` diagnostics (text and order), stdout and exit code across `-parse_threads 1`,
   `-serial_parse`, `-parse_threads 8`, `-threads 1` and the default, each run `--repeat` times, and once per

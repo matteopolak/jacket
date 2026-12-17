@@ -11,7 +11,7 @@ use super::crash_runtime;
 /// so if a program needs the library.
 pub(super) fn native_lib_dirs(stdlib: &Path) -> Vec<PathBuf> {
     let mut missing = Vec::new();
-    // The crash runtime is built into jaic itself (docs/native/crash-runtime-build.md). It comes
+    // The crash runtime is built into jaic itself (docs/maintainers/native/crash-runtime-build.md). It comes
     // first so an older copy left in a configured folder never shadows the one this stdlib needs;
     // the folder holds only those runtimes, so no other library is affected.
     let mut dirs: Vec<PathBuf> = match crash_runtime::dir() {

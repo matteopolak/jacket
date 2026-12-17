@@ -11,7 +11,7 @@ the self-checking programs in WINDOWS_PROGRAMS, the C struct fixture and, with `
 the reviewed contracts and independent regression catalogue (tools/stdlib/stdlib_test_catalog.py) to `dir/<id>.exe` and writes
 `dir/expected.json`. `run` executes them and compares exit code and stdout (for a case that
 expects a runtime error, a failing status and the error's message on stderr). See
-docs/native/windows.md.
+docs/targets/windows.md.
 """
 
 import argparse
@@ -48,7 +48,7 @@ WINDOWS_PROGRAMS = [
 WINDOWS_BUILD_HOST_CASES = frozenset({"spec/compile-time-execution"})
 
 
-# In a cross build plain `#run` executes on the host twin (docs/compiler/compile-time-host-execution.md).
+# In a cross build plain `#run` executes on the host twin (docs/maintainers/compiler/compile-time-host-execution.md).
 # These programs assert that `OS` names the target from compile-time code, name Windows-only
 # declarations there, or build child workspaces and plugin initialization whose compile-time
 # environment the twin does not reproduce. They remain required in the native Windows build jobs,

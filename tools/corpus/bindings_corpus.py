@@ -6,7 +6,7 @@ bindings with tools/corpus/bindings-corpus/generate.jai, ask clang for the layou
 generator names (names from `-ast-dump=json`, numbers from `sizeof`/`_Alignof`/`offsetof` compiled to
 LLVM IR), and compare them.
 The upstream headers are parsed only inside tools/corpus/upstream_sandbox.py. Exits 1 on any mismatch,
-generation error or manifest problem. Docs: docs/tools/bindings-corpus.md.
+generation error or manifest problem. Docs: docs/maintainers/tools/bindings-corpus.md.
 
 Usage: JAIC=<jaic> PYTHONPATH=tools python3 tools/corpus/bindings_corpus.py [--library ID]... [--triple T]...
 """

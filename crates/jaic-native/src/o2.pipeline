@@ -3,7 +3,7 @@
 # the line breaks are dropped when the list is read (`OptLevel::pipeline`).
 #
 # Left out, because they cost compile time and change nothing in the code of the benchmarks and
-# examples (docs/compiler/compile-speed.md):
+# examples (docs/maintainers/compiler/compile-speed.md):
 #   mldst-motion, loop-unroll-full (the later `loop-unroll<O2>` unrolls the same loops),
 #   loop-interchange, loop-distribute, loop-sink, mergeicmps, expand-memcmp, dfa-jump-threading,
 #   libcalls-shrinkwrap, openmp-opt, openmp-opt-cgscc, coro-early, coro-split, coro-elide,

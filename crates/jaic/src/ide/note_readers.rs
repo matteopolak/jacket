@@ -1,4 +1,4 @@
-//! Which compile-time code read which notes ([note readers](../../../../docs/compiler/note-readers.md)).
+//! Which compile-time code read which notes ([note readers](../../../../docs/maintainers/compiler/note-readers.md)).
 //!
 //! While `Compiler::ed` records, every compile-time run watches the text of the `Code_Note`s
 //! handed to it (`interp::note_watch`). After the run the reads become `NoteReader`s: the

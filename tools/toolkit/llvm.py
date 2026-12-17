@@ -1,4 +1,4 @@
-"""Where the LLVM install is, and which version it is (docs/tools/llvm-setup.md).
+"""Where the LLVM install is, and which version it is (docs/maintainers/tools/llvm-setup.md).
 
     version_env(version)    LLVM_VERSION, LLVM_MAJOR and LLVM_SYS_PREFIX_VAR for a full version string
     major()                 the LLVM major version
@@ -121,7 +121,7 @@ def require(name: str) -> str:
     found = tool(name)
     if found is None:
         raise SystemExit(
-            f"{name} is not installed. Install LLVM {major()} (docs/tools/llvm-setup.md) or set LLVM_PREFIX "
+            f"{name} is not installed. Install LLVM {major()} (docs/maintainers/tools/llvm-setup.md) or set LLVM_PREFIX "
             f"to an install that has bin/{name}."
         )
     return found

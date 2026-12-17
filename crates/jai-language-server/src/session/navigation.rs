@@ -106,7 +106,7 @@ impl Session {
                         (start, end)
                     };
                     let text: std::sync::Arc<str> = if moved {
-                        doc.text.as_str().into()
+                        doc.text.clone()
                     } else {
                         text
                     };
@@ -346,7 +346,7 @@ impl Session {
                 .get(&key)
                 .or_else(|| self.lint_configs.get(&key))
         {
-            return Some(doc.text.clone());
+            return Some(doc.text.to_string());
         }
 
         let bytes = self.environment.as_ref()?.fs.read(Path::new(uri.path()))?;

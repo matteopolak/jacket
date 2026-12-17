@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Visualizers for Jai types in Visual Studio, WinDbg and cdb (docs/tools/debugger-visualizers.md).
+  Visualizers for Jai types in Visual Studio, WinDbg and cdb (docs/targets/debugger-visualizers.md).
 
   The type names are the CodeView ones jaic writes (crates/jaic-native/src/codeview_names.rs): `[] T` is
   `jai::Array_View<T>`, `[..] T` is `jai::Resizable_Array<T>`, and a polymorph such as

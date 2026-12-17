@@ -13,7 +13,7 @@ impl Session {
     /// What an expansion produced, for a hover. Produced code comes last, in sections of
     /// its own (`expands to`, `prints`).
     fn describe(&self, uri: &DocumentUri, e: &IdeExpansion) -> HoverText {
-        let text = self.document(uri).map_or("", |d| d.text.as_str());
+        let text = self.document(uri).map_or("", |d| d.text.as_ref());
         let produced = |label: &str| -> Vec<Block> {
             let count = e.texts.len();
 

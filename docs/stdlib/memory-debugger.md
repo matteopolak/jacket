@@ -52,20 +52,3 @@ A report sorts its allocations once by ordinal and once by address, in separate 
 - Blocks can nest and overlap ranges. Each list also keeps the greatest end seen so far, and the search walks back only while an earlier item can still cover the address.
 
 The rest of the report is linear or N log N too. Summaries are matched by a hash of their trace, ownership chains are shortened as they are walked (`chain_root`), and the final order is a stable merge sort by weight. `this_allocation_is_not_a_leak` and its siblings find their record through the address index.
-
-## What it relies on
-
-Basic's context and allocator interface, `Hash_Table` for address indexes, stack-trace metadata, and `Protocol_For_Memory_Visualization` for viewer messages.
-
-## Changing it
-
-Bookkeeping is in `stdlib/Basic/memory-debugger.jai`. Notifications come from `allocator-call.jai` beside it. Keep heap identity separate from allocation size.
-
-Tests in `stdlib/Basic/tests/`:
-
-- `zero-size-pool-debugging.jai`: empty strings, resizing an empty range and report totals with a flat-pool allocator.
-- `flat-pool-debugging.jai` and `pool-debugging.jai`: reset, release and block tracking.
-
-```sh
-JAIC_STDLIB="$PWD/stdlib" jacket test --path stdlib/Basic --exact zero-size-pool-debugging --interp
-```

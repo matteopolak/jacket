@@ -395,7 +395,7 @@ __jaic_basic :: #import \"Basic\";
 ";
 
 /// The module that makes a wasm program a WASI command (`_start`, the C library subset the
-/// stdlib calls, an allocator); see `docs/native/wasm-target.md`.
+/// stdlib calls, an allocator); see `docs/targets/wasm-target.md`.
 pub const WASI_RUNTIME_IMPORT: &str =
     "#import \"Extensions/Wasi_Runtime\"; #import \"Wasi_Numeric_Runtime\";";
 

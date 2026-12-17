@@ -1,6 +1,6 @@
 //! Turning an interpreter `Trap` into a diagnostic: which check failed, the line of the
 //! program's own code that led there, and the call stack, with standard-library frames kept
-//! out of the way. See `docs/compiler/diagnostics.md`.
+//! out of the way. See `docs/maintainers/compiler/diagnostics.md`.
 use std::sync::Arc;
 
 use super::Compiler;

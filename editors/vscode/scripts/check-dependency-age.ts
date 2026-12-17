@@ -1,6 +1,6 @@
 // Two checks pnpm does not make for itself (the 14-day age of every locked package is pnpm's own
 // `minimumReleaseAge` in pnpm-workspace.yaml, which it enforces on `--frozen-lockfile` installs too;
-// verified against pnpm 12.6 and 12.7, see docs/tools/development.md#dependency-policy):
+// verified against pnpm 12.6 and 12.7, see docs/maintainers/tools/development.md#dependency-policy):
 //   - every package in pnpm-lock.yaml is a plain registry package with an integrity hash (a tarball
 //     URL, git commit or local directory is an error: it would bypass the age policy);
 //   - the pnpm release named by package.json's packageManager is at least 14 days old, as pnpm

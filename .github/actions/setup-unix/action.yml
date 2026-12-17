@@ -43,7 +43,7 @@ runs:
     - uses: ./.github/actions/apt-cache
       with:
         label: native${{ inputs.native-libs }}${{ inputs.apt-label }} ${{ inputs.apt-packages }}
-    # --lld: wasm-ld, which `jaic -os wasm` links with (docs/native/wasm-target.md).
+    # --lld: wasm-ld, which `jaic -os wasm` links with (docs/targets/wasm-target.md).
     - uses: ./.github/actions/setup-llvm
       with:
         lld: ${{ inputs.lld }}

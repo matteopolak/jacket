@@ -1,6 +1,6 @@
 //! `jacket build --target android`: builds the project for each Android CPU as a shared
 //! library and packs them, with the manifest, resources and assets, into a signed APK
-//! (`docs/tools/android.md`). With `--bundle` it also writes an Android App Bundle (`.aab`) for
+//! (`docs/targets/android.md`). With `--bundle` it also writes an Android App Bundle (`.aab`) for
 //! the stores, signed with the same debug key by `jarsigner`.
 //!
 //! The pieces are the Android SDK's `aapt2`, `zipalign` and `apksigner`, and the NDK's clang

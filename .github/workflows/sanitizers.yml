@@ -1,6 +1,6 @@
 name: sanitizers
 # Weekly and by hand: the compiler's own Rust tests under AddressSanitizer and ThreadSanitizer, and
-# Miri on the modules that do not need the operating system (docs/tools/sanitizers.md). A report is
+# Miri on the modules that do not need the operating system (docs/maintainers/tools/sanitizers.md). A report is
 # a bug in jaic.
 on:
   schedule:

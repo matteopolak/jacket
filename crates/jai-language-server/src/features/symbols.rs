@@ -268,7 +268,7 @@ impl Session {
         let (Ok(doc), Some(analysis)) = (self.document(uri), self.analysis_for(uri)) else {
             return classes;
         };
-        let text = doc.text.as_str();
+        let text = doc.text.as_ref();
         let known: HashSet<usize> = classes.iter().map(|(s, _)| s.start).collect();
         let tokens = &analysis.tokens;
         let from = tokens.partition_point(|t| t.span.end < within.start).max(1);
@@ -357,6 +357,7 @@ mod tests {
     fn ends_in_modifier(text: &str) -> bool {
         let analysis = crate::analysis::Analysis::build(
             text,
+            crate::semantic::text_key(text),
             &jaic::parser::Syntax::new(jaic::source::FileId(0), text),
             &crate::DocumentUri::from_path(std::path::Path::new("/a.jai")).unwrap(),
             crate::Limits::default(),

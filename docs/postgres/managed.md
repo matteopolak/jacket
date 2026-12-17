@@ -54,21 +54,3 @@ The data folder is `<cache>/cluster-<major>`.
 3. `start_managed` runs `initdb` (trust auth, UTF-8, C locale) and leaves a `.jacket-managed` marker. It rewrites `jacket.conf` on every start with the port, fast and unsafe settings (`fsync = off` and friends) and `Managed_Settings.extra_conf`.
 4. If `pg_ctl status` says a server already runs on the data folder, that server is reused. Otherwise it runs `pg_ctl start -w`.
 5. The server listens on a Unix socket only, or on `127.0.0.1` on Windows. The socket goes in a short `/tmp/jacket-pg-<hash>` folder if the path would be too long. `Managed_Server.config` connects as `postgres` without TLS.
-
-## What it relies on
-
-- `curl` and `tar` on `PATH`.
-- Network access to `github.com` on the first run.
-- `Process` and `File_Utilities`.
-- The binaries from [theseus-rs/postgresql-binaries](https://github.com/theseus-rs/postgresql-binaries).
-
-Tests are in `tests/managed.jai`. They are pure checks by default, and `JAI_PG_TEST_MANAGED=1` downloads and starts a real server.
-
-## Changing it
-
-- **Bump a release.** Take the new tag and get each asset's digest from its `.sha256`. Check it against `gh api repos/theseus-rs/postgresql-binaries/releases/tags/<tag> --jq '.assets[] | [.name,.digest]'`. Replace the rows in `MANAGED_ARCHIVES` and `MANAGED_VERSION`. For a new major, update the major check in `check_server`. Run `tests/managed.jai` with `JAI_PG_TEST_MANAGED=1`. Each major gets its own cluster folder.
-- **Add a platform.** Add it to `managed_triple_for`, and add a row per release in `MANAGED_ARCHIVES`.
-- **Server settings.** Edit `managed_conf`, or pass `extra_conf`.
-- A data folder with `PG_VERSION` but no marker is refused, because it is someone's cluster or an interrupted `initdb`. Delete it.
-- Starts take a lock folder `<data_dir>.lock`. On Windows a stuck lock gives up after 10 minutes and names the folder.
-- Windows unpacks with System32's `tar.exe`.

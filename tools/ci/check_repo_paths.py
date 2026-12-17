@@ -62,7 +62,6 @@ GENERATED = (
     "fuzz/artifacts/",
     "fuzz/coverage",
     "artifacts/",
-    "benchmarks/regex/target",
     "node_modules/",
     "tools/corpus/regex_rust/target",
     "editors/vscode/jacket-vscode.vsix",

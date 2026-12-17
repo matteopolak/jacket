@@ -8,7 +8,7 @@ pins as a dependency, then keeps those where Jai is the substance of the reposit
 files, or 20 or more `.jai` files, and fewer than 1500 files in all. It prints each candidate with its
 stars, push date and `.jai` count and never pins anything. When GitHub rate-limits the code search for
 more than 20 minutes in all, it stops there and marks the result partial (`--json`: `"partial": true`).
-Docs: docs/tools/upstream-corpus.md.
+Docs: docs/maintainers/tools/upstream-corpus.md.
 
 Usage: PYTHONPATH=tools python3 tools/corpus/discover_upstreams.py [--days 30 | --since YYYY-MM-DD] [--json]
 Needs the GitHub CLI (`gh`), signed in.

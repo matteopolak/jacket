@@ -21,11 +21,3 @@ The code is in `stdlib/Simp/dynamic-fonts.jai`.
 ## Font cache
 
 `get_font_at_size(path, name, ...)` reuses a font when the same file (`path` and `name` together) was loaded at the same size. The byte-slice overload matches on the memory.
-
-## What it relies on
-
-FreeType through `stdlib/internal/rendering/glyph-atlas.jai`.
-
-## Changing it
-
-Glyph choice is in `font_glyph` and layout is in `lay_out_prepared_glyphs`. A new effect needs a flag in `stdlib/Simp/types.jai` and a branch in `font_glyph`.

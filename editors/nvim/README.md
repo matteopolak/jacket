@@ -93,7 +93,7 @@ All optional. Either `require('jai').setup({ ... })` or a `vim.g.jai = { ... }` 
 | `compile_time.evaluation_budget` | `100000000` | Steps (loop iterations and calls) one top-level compile-time evaluation (`#run` and so on) may run before it is stopped; `0` for no limit |
 | `compile_time.check_time_limit` | `0` | Seconds a whole check may take before the results are partial; `0` for no limit |
 | `compile_time.cost_lens_steps` | `1000000` | Evaluations of at least this many steps get a cost code lens |
-| `trusted` | `true` | Set `false` for code you did not write: `jailsp` runs no `#run`, build metaprogram or computed `#insert`, and `:Jai run`, `build` and `check` are off (see [workspace trust](../../docs/tools/workspace-trust.md)) |
+| `trusted` | `true` | Set `false` for code you did not write: `jailsp` runs no `#run`, build metaprogram or computed `#insert`, and `:Jai run`, `build` and `check` are off (see [workspace trust](../../docs/editors/workspace-trust.md)) |
 | `format_on_save` | `false` | Format with `jaifmt` before writing |
 | `lsp.enable` | `true` | Call `vim.lsp.enable('jailsp')` when the plugin loads |
 | `diagnostics.underline_related` | `true` | Undercurl each place a diagnostic's note points to, such as the call that instantiated a procedure with an error, in the `JaiRelatedDiagnostic` highlight (green, `DiagnosticOk`'s colour, unless you set it) |
@@ -166,7 +166,7 @@ cd editors/nvim
 MINI_TEST_DIR=$(python3 ../../tools/dev/fetch_mini_test.py) JAILSP=/path/to/jailsp nvim --headless --clean -u tests/minimal_init.lua -c 'luafile tests/run.lua'
 ```
 
-Without `JAILSP` the end-to-end spec is skipped. From the repository root, `just nvim-test` builds `jailsp` and runs everything. More in [docs/tools/neovim-plugin.md](../../docs/tools/neovim-plugin.md).
+Without `JAILSP` the end-to-end spec is skipped. From the repository root, `just nvim-test` builds `jailsp` and runs everything. More in [docs/editors/neovim-plugin.md](../../docs/editors/neovim-plugin.md).
 
 ## Publishing the mirror (maintainers)
 

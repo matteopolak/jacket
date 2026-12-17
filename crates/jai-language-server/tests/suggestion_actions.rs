@@ -1,5 +1,5 @@
 //! Every suggestion of a compile error or warning becomes a quick fix, and the notes and help
-//! of the diagnostic reach the editor. See docs/compiler/language-server.md.
+//! of the diagnostic reach the editor. See docs/maintainers/compiler/language-server.md.
 use jai_language_server::{CodeAction, DiagnosticCode, DiagnosticSeverity, Range};
 use test_support::lsp::{at_nth, session, uri};
 

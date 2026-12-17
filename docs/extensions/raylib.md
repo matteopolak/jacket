@@ -45,8 +45,3 @@ PYTHONPATH=tools python3 tools/bindings/native/generate.py --module Raylib
 ```
 
 `--check` fails when the committed file is stale. The color constants are `#define RED CLITERAL(Color){ ... }` macros, which Bindings_Generator does not bind, so `tools/bindings/native/function_macros.py` writes them from the header. The structs have the same layout on every target, so one file serves all of them, and it carries size and offset `#assert`s.
-
-## Changing it
-
-- Upgrade raylib: change the `raylib` pin and hash in `tools/bindings/sources.json`, replace `LICENSE.txt` if it changed, regenerate, and update the version in `tests/headless.jai`.
-- Tests: `tests/headless.jai` links the library and calls procedures that need no window. `tests/window-check.jai` opens a window and draws; CI has no display, so it is only type-checked.

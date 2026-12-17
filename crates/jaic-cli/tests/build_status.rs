@@ -113,7 +113,7 @@ fn a_pipe_gets_no_status() {
 fn plain_lines_have_no_control_codes() {
     let dir = scratch("plain", HELLO);
     // Cranelift writes unoptimized builds except on arm64 Windows and MinGW
-    // ([Cranelift backend](docs/native/cranelift-backend.md)).
+    // ([Cranelift backend](docs/maintainers/native/cranelift-backend.md)).
     let backend = if cfg!(all(
         windows,
         any(target_arch = "aarch64", target_env = "gnu")

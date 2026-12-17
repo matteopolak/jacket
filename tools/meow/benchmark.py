@@ -7,7 +7,7 @@ From the repository root, with a built jaic and a fresh output directory:
     PYTHONPATH=tools python3 tools/meow/benchmark.py run --out /tmp/meow-benchmark --execution-label "native x64 Linux, software AES lowering"
 
 Prepare both binaries before timing. Run measurements on a quiet machine with no
-concurrent builds or other benchmarks; see docs/tools/benchmarks.md for general
+concurrent builds or other benchmarks; see docs/maintainers/tools/benchmarks.md for general
 benchmarking guidance. State the actual host and any emulation in the label.
 Default coverage: 16 boundary lengths, offsets 0/1/7/15, two seeds, five modes;
 5,000 iterations below 1 KiB, 2,000 at 1 KiB, and four at 1 MiB. `run --full` includes lengths 0-64 plus

@@ -1,5 +1,5 @@
 //! The help on conversion and cast errors, as the command line prints it: the plain layout has
-//! the advice, the rich layouts show the changed code under it. See docs/compiler/diagnostics.md.
+//! the advice, the rich layouts show the changed code under it. See docs/maintainers/compiler/diagnostics.md.
 use std::path::Path;
 use std::process::Command;
 

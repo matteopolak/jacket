@@ -1,4 +1,4 @@
-//! Native debug information (`docs/native/debug-info.md`): the DWARF `jaic` emits
+//! Native debug information (`docs/targets/debug-info.md`): the DWARF `jaic` emits
 //! is valid and describes the program, and a debugger can use it. Tests skip when
 //! `llvm-dwarfdump` or `lldb` is not installed.
 use std::path::{Path, PathBuf};
@@ -9,7 +9,7 @@ use test_support::{TempDir, toolchain};
 const JAIC: &str = env!("CARGO_BIN_EXE_jaic");
 
 /// A `jaic` command. `JACKET_TEST_CODEGEN_UNITS=N` (set by the CI sweep that divides every native
-/// build into parts, docs/native/llvm-backend.md) starts it with `-codegen_units N -backend llvm`,
+/// build into parts, docs/maintainers/native/llvm-backend.md) starts it with `-codegen_units N -backend llvm`,
 /// since only LLVM divides a build; a test that pins its own count or backend passes the flag
 /// again later, and the last one wins.
 fn jaic() -> Command {
@@ -610,7 +610,7 @@ fn lldb_session(dir: &str, backend: &str) {
 }
 
 /// `-backend tpde` writes line tables and procedures (no variables yet;
-/// docs/native/tpde-backend.md).
+/// docs/maintainers/native/tpde-backend.md).
 #[test]
 #[cfg(all(feature = "tpde", target_os = "linux", target_arch = "x86_64"))]
 fn tpde_dwarf_describes_procedures_and_lines() {

@@ -1,4 +1,4 @@
-// Generated shapes for C struct returns: see docs/native/c-abi.md.
+// Generated shapes for C struct returns: see docs/maintainers/native/c-abi.md.
 #include <string.h>
 
 typedef struct { signed char f0; } R_i8;

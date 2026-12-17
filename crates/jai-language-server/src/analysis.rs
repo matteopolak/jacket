@@ -172,8 +172,15 @@ pub(crate) fn editor_tokens(tokens: &[jaic::lexer::Token]) -> Vec<Token> {
 }
 
 impl Analysis {
-    /// `syntax` is `text`'s.
-    pub(crate) fn build(text: &str, syntax: &Syntax, uri: &DocumentUri, limits: Limits) -> Self {
+    /// `syntax` is `text`'s; `key` is the key of the document text it was made from, which is
+    /// `text` unless lexical damage was masked out of it.
+    pub(crate) fn build(
+        text: &str,
+        key: (u64, usize),
+        syntax: &Syntax,
+        uri: &DocumentUri,
+        limits: Limits,
+    ) -> Self {
         let index = LineIndex::new(text);
         let mut result = Self {
             tokens: vec![],
@@ -193,7 +200,7 @@ impl Analysis {
             syntax_fixes: vec![],
             links: vec![],
             complete: false,
-            key: crate::semantic::text_key(text),
+            key,
         };
         let tokens = &syntax.lexed.tokens;
         let lex_errors = &syntax.lexed.errors;
@@ -246,7 +253,7 @@ impl Analysis {
                 || !parsed.recovered_literal_at(index.byte(text, d.range.start) as u32)
         });
         crate::semantic::note_parse(
-            text,
+            key,
             lex_errors
                 .first()
                 .or(parsed.diagnostics.first())

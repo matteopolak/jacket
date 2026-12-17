@@ -6,7 +6,7 @@
 //! registry, the `LIB`/`PATH` values) is the `find-msvc-tools` crate's; this module asks it for
 //! `link.exe`, `lib.exe` and `LIB`. It lives here because the interpreter opens import libraries
 //! from `LIB`; the rest of linker discovery is `jaic-toolchain`'s (`msvc.rs`).
-//! See `docs/native/windows.md`.
+//! See `docs/targets/windows.md`.
 
 use std::ffi::OsString;
 use std::path::PathBuf;

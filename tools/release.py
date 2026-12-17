@@ -4,7 +4,7 @@
     python3 tools/release.py <step> [options] [--dry-run]
     python3 tools/release.py --list
 
-Steps, in release order (docs/tools/releases.md):
+Steps, in release order (docs/maintainers/tools/releases.md):
 
     meta         compute the release metadata and write it to $GITHUB_OUTPUT
     notes        print the CHANGELOG.md section of a version

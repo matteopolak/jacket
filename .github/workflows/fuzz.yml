@@ -1,5 +1,5 @@
 name: fuzzing
-# Nightly libFuzzer runs of every target (docs/tools/testing.md). The saved crash inputs are
+# Nightly libFuzzer runs of every target (docs/maintainers/tools/testing.md). The saved crash inputs are
 # replayed on every push and pull request by the `fuzz-regressions` job of ci.yml.
 on:
   schedule:

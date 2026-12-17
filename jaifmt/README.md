@@ -33,7 +33,7 @@ brew install matteopolak/tap/jacket
 
 The [main README](../README.md#usage) lists the other ways to install.
 
-**Editors:** the [VS Code extension](../docs/tools/vscode-extension.md) and [jacket.nvim](../editors/nvim/README.md) format with jaifmt. In any other editor, set `jaifmt --stdin` as the external formatter.
+**Editors:** the [VS Code extension](../docs/editors/vscode-extension.md) and [jacket.nvim](../editors/nvim/README.md) format with jaifmt. In any other editor, set `jaifmt --stdin` as the external formatter.
 
 ## Options
 
@@ -66,7 +66,7 @@ A few more options add blank lines in specific places (between `case`s, before a
 
 ## Building from source
 
-Building jaifmt needs `jaic` with LLVM; see the [LLVM setup](../docs/tools/llvm-setup.md):
+Building jaifmt needs `jaic` with LLVM; see the [LLVM setup](../docs/maintainers/tools/llvm-setup.md):
 
 ```sh
 jaic jaifmt/build.jai           # writes target/jaifmt

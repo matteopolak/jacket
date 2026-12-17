@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Compare the tool pins with the latest upstream stable release and list the ones behind.
 
-Checked pins (docs/tools/pin-updates.md):
+Checked pins (docs/maintainers/tools/pin-updates.md):
 
   rust    rust-toolchain.toml channel, against the stable channel manifest on static.rust-lang.org
   llvm    `llvm` in .github/pins.json, against the llvm/llvm-project releases

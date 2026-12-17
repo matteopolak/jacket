@@ -1,7 +1,7 @@
 name: windows probe
 # Reproduce a Windows report on a real runner: compile and run one Jai program with a release or with
 # a build of the dispatched ref, and print the output and exit code into the job summary
-# (docs/tools/windows-probe.md).
+# (docs/maintainers/tools/windows-probe.md).
 on:
   # A workflow can be dispatched only once it is on the default branch. To probe a change to this
   # workflow or to the compiler before that, push a `tmp/win-probe-*` branch: it builds the branch and runs

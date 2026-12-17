@@ -3,7 +3,7 @@
 //! Jai names such as `[] s64` or `Table(string, s64, null, null, 70, true)` do not parse as
 //! C++ names, so a natvis entry cannot name them. In `CodeView` they are written as templates
 //! (`jai::Array_View<s64>`, `Table<string,s64,null,null,70,true>`); `editors/debugger/jai.natvis`
-//! matches those (docs/tools/debugger-visualizers.md). The built-in types are in a `jai::`
+//! matches those (docs/targets/debugger-visualizers.md). The built-in types are in a `jai::`
 //! namespace, which no Jai name can be in, so they never clash with a struct of the program.
 
 /// `name`, a Jai type name, as the `CodeView` name natvis matches.

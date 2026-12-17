@@ -1,7 +1,7 @@
 //! The help on name-resolution errors: a name a namespaced import provides, members a module
 //! lacks, members a type lacks and named arguments no parameter matches. Each help is a
 //! suggestion (`jaic::source::Suggestion`), so the rich layouts show the changed code under it.
-//! See docs/compiler/diagnostics.md.
+//! See docs/maintainers/compiler/diagnostics.md.
 use std::path::Path;
 use std::process::Command;
 

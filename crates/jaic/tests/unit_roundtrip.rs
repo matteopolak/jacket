@@ -1,7 +1,7 @@
 //! Every standard-library module that exports writes the records again after it is imported:
 //! compile the unit, export it, declare it in a fresh `Compiler` from the records, and export
 //! that. Equal records mean importing lost nothing a user could see
-//! ([module cache](../../../docs/compiler/module-cache.md#step-a-writing-and-loading-a-unit)).
+//! ([module cache](../../../docs/maintainers/compiler/module-cache.md#step-a-writing-and-loading-a-unit)).
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 

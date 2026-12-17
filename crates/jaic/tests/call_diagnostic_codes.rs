@@ -1,6 +1,6 @@
 //! Messages for errors in operators, calls, intrinsics, conversions and procedure declarations:
 //! each test pins the whole rendering (headline, snippet, notes and help) of one diagnostic code.
-//! See docs/compiler/diagnostics.md.
+//! See docs/maintainers/compiler/diagnostics.md.
 use jaic::target::TargetCpu;
 use test_support::compiler::{compile_for_cpu, compile_source};
 

@@ -4,7 +4,7 @@
 //!
 //! The interpreter, code generation, linking and the tests all read the same [`Toolchain`] for a
 //! [`Target`], so a fact is written down once. Finding the programs and SDK directories on disk is
-//! a separate concern and lives in `discover`. See `docs/compiler/toolchain.md`.
+//! a separate concern and lives in `discover`. See `docs/maintainers/compiler/toolchain.md`.
 use crate::target::{Target, TargetAbi, TargetOs};
 
 pub mod discover;

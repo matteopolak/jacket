@@ -1,4 +1,4 @@
-# Developer commands. `just --list` shows them; docs/tools/development.md explains them.
+# Developer commands. `just --list` shows them; docs/maintainers/tools/development.md explains them.
 # The logic lives in tools/dev/dev.py and tools/dev/*.sh; CI runs these recipes too, so a local run and
 # CI cannot drift apart. Needs just >= 1.58 (recipe options).
 
@@ -133,7 +133,7 @@ docs wasm="false" serve="false" port="8000" jobs=default_jobs:
 run-example jobs=default_jobs name="" *args:
     @{{ py }} tools/dev/dev.py run-example -j {{ jobs }} {{ name }} {{ args }}
 
-# Summarize a `samply record --save-only --unstable-presymbolicate` profile (docs/tools/benchmarks.md#profiling): hot functions by self and inclusive samples.
+# Summarize a `samply record --save-only --unstable-presymbolicate` profile (docs/maintainers/tools/benchmarks.md#profiling): hot functions by self and inclusive samples.
 [group('test')]
 profile-report profile *args:
     {{ py }} tools/profile_report.py {{ profile }} {{ args }}
@@ -157,12 +157,12 @@ vscode script="lint":
 ui-editor-smoke *args:
     jaic examples/editor/smoke.jai -interp {{ args }}
 
-# Local smoke test of examples/game3d: the job system, meshoptimizer, the intro clip and offscreen WebGPU frames (needs a GPU adapter, no window). Not run by CI; docs/tools/dogfood.md.
+# Local smoke test of examples/game3d: the job system, meshoptimizer, the intro clip and offscreen WebGPU frames (needs a GPU adapter, no window). Not run by CI; docs/maintainers/tools/dogfood.md.
 [group('test')]
 dogfood-3d:
     sh examples/game3d/tools/smoke_game.sh
 
-# Local smoke tests of the dogfood apps in examples/game2d, examples/kvdb, examples/sitegen and examples/seek: the backend with a throwaway PostgreSQL, a load test over HTTP and HTTPS, and the game's scripted session. Not run by CI; docs/tools/dogfood.md.
+# Local smoke tests of the dogfood apps in examples/game2d, examples/kvdb, examples/sitegen and examples/seek: the backend with a throwaway PostgreSQL, a load test over HTTP and HTTPS, and the game's scripted session. Not run by CI; docs/maintainers/tools/dogfood.md.
 [group('test')]
 dogfood:
     WITH_GAME=1 sh examples/game2d/tools/smoke_server.sh

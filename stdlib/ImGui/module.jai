@@ -3,10 +3,7 @@
 // Create a context with `CreateContext`, call `NewFrame` each frame, build windows between `Begin` and
 // `End`, then call `Render` and draw the result of `GetDrawData`.
 
-#if OS == .WINDOWS {
-    #load "declarations/windows.jai";
-} else {
-    #load "declarations.jai";
-}
+// One file for every system, with each difference on Windows in an `#if OS == .WINDOWS` block.
+#load "declarations.jai";
 
 #load "formatted.jai";

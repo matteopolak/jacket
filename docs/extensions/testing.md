@@ -110,22 +110,8 @@ A failed `assert`, a crash or an `exit` ends the test's process. `jacket test` r
 
 The Discovery plugin (`Discovery/module.jai`, run as `+Extensions/Testing/Discovery`) collects `@test` and `@bench` procedures after type checking. It adds a table and an entry point, `__jacket_test_main`, that calls `run_tests`; the program's own `main` is not called.
 
-Run by hand, the program runs everything and prints a summary. `--list` names the cases and `--run NAME...` reports to `jacket test`. The protocol is in [jacket test](../tools/jacket-test.md#how-a-test-run-works).
+Run by hand, the program runs everything and prints a summary. `--list` names the cases and `--run NAME...` reports to `jacket test`. The protocol is in [jacket test](../maintainers/changing/tools/jacket-test.md#how-a-test-run-works).
 
 ## Requirements
 
 `Basic`, `Compiler`, `File`, `String`, and jaic's plugin support (`add_build_string`).
-
-## Changing it
-
-- Source files: `checks.jai`, `compare.jai`, `cases.jai`, `snapshots.jai`, `property.jai`, `shrink.jai`, `tracking.jai` and `runner.jai`.
-- New check: build it in `checks.jai` on `report_failure(loc, message)`. Add a `require_` form if it can fail. Add a test in `tests/checks.jai` with `@should_fail(word)` for its message.
-- Snapshot printing and location: `write_value` and `snapshot_path`. Changing either invalidates stored snapshots.
-- New generated value kind: `make_value` (and `unsupported`) in `property.jai`, then `smaller_values` in `shrink.jai`. Changing the number sequence for existing seeds needs a changelog line, since bug reports keep seeds.
-- Comparison and messages: `values_equal` and `describe_difference` in `compare.jai`.
-- Compile-time results are text: `run_compile_time` writes and `replay_compile_time` reads, so a new event kind needs a case in both. `registry_source` in `Discovery/module.jai` generates the `#run`.
-- Case naming and argument spreading: `case_names`, `label_source` and `call_source` in `cases.jai`. They run in `#insert`.
-- New note: `crates/jacket/src/test/options.rs` (except `@allow_leaks`, which Discovery also turns into a `Test_Flags` bit). New record kind: `record` in `runner.jai`, and `Demux` and `State` in `crates/jacket/src/test/exec.rs`.
-- Benchmarks (`@bench`) live in `bench.jai` and run under [jacket bench](../tools/jacket-bench.md). `black_box` is a compiler intrinsic ([intrinsics](../language/intrinsics.md)).
-- Extensions tests that count allocations (leak and ownership scenarios in Deflate, Image, Json and Variant) load `stdlib/Extensions/test-support/counting-allocator.jai`. It is test-only, not a module.
-- The module's own tests are in `stdlib/Extensions/Testing/tests`. Run `jacket test` there natively, with `--interp`, and for wasm.

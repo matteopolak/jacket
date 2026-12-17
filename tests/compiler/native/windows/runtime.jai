@@ -1,6 +1,6 @@
 // Self-checking program for native Windows builds (also runs on macOS and Linux): the
 // runtime start-up, Basic, String, Hash_Table, File, Thread and the C ABI for small structs.
-// Prints "ok" and exits 0 when every check holds. See docs/native/windows.md.
+// Prints "ok" and exits 0 when every check holds. See docs/targets/windows.md.
 #import "Basic";
 #import "Math";
 #import "String";

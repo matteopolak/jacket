@@ -28,8 +28,3 @@ rewind(*stack, scope);
 - `mark` records the cursor. `rewind(mark)` frees everything after it, released or not. Rewind in reverse order of marking.
 - `statistics` reports use (headers and padding included), the high-water mark and live blocks.
 - The allocator is not thread safe. Give each thread its own stack.
-
-## Changing it
-
-- Each block has a 24-byte header (`Header`) just before its payload: previous cursor, previous newest block, size. Keep `HEADER_SIZE` equal to the struct size, a multiple of 8.
-- To make out-of-order release an error, assert in `release` where it sets `RELEASED`.

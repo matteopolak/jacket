@@ -39,22 +39,6 @@ Curves hold no state, so a `Tween` can hold only a plain procedure. Bake the num
 
 `interpolate`, `tween`, `damp`, `Tween` and `Spring` take any `T` with `+`, `-` and `* float32`: `float32`, `float64`, the color types of [Color](color.md), and a vector type of your own whose operators are declared beside it. `Ease` does not need to import the module that declares the type.
 
-## Tests
-
-The tests are in `stdlib/Extensions/Ease/tests`. Run them with `jacket test --path stdlib/Extensions/Ease`.
-
-- `css-easing.jai`: the web-platform-tests `css/css-easing` cases for `steps()` with every jump term and for `cubic-bezier()`, both inside and outside 0 to 1, with the pages' reference bezier translated. The file's first lines name the sources.
-- `generated.jai`: every curve on a 21-point grid, bezier and steps tables, `damp` and spring values, from an independent implementation. Regenerate it with:
-
-```sh
-PYTHONPATH=tools python3 tools/generators/gen_ease_cases.py
-PYTHONPATH=tools python3 tools/generators/gen_ease_cases.py --check
-```
-
-The generator uses only the Python standard library and formats its output with the repository's `jaifmt`.
-- `properties.jai`: property tests (`@property`) for curve endpoints, monotone curves never going backwards, `in_out` curves being point symmetric, `out` curves mirroring `in` curves, bezier on the diagonal being linear, `steps` levels, and `damp`, springs, `remap` and `inverse_lerp` not depending on how time is split.
-- `tween.jai`: `Tween`, `Spring` and the interpolation procedures, including colors and a vector type declared in the test.
-
 ## Credits
 
 The standard curves are Robert Penner's easing equations (MIT License and 3-Clause BSD License, Copyright (c) 2001 Robert Penner); the license is `stdlib/Extensions/Ease/LICENSE-penner`. `cubic_bezier` and `steps` follow CSS Easing Functions. `tests/css-easing.jai` translates cases from web-platform-tests (BSD 3-Clause, `tests/LICENSE-web-platform-tests`). See [Third-party material](../third-party.md) for every credit in the repository.

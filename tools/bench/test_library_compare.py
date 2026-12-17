@@ -66,6 +66,19 @@ if __name__ == '__main__':
     unittest.main()
 
 
+class RelaxedUnicodeTests(unittest.TestCase):
+    def test_the_copy_is_the_stdlib_module_without_the_capacity_asserts(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            library_compare.relaxed_unicode(folder)
+            written = {path.name: path.read_text(encoding='utf-8') for path in (folder / 'Unicode').glob('*.jai')}
+        original = {path.name for path in (library_compare.ROOT / 'stdlib' / 'Unicode').glob('*.jai')}
+        self.assertEqual(set(written), original | {'utf8-limits.jai'})
+        self.assertNotIn('internal/codecs', ''.join(written.values()))
+        self.assertIn('character_utf32_to_utf8', ''.join(written.values()))
+        self.assertNotIn('preallocated_string.count >=', ''.join(written.values()))
+
+
 class UpdateDocsTests(unittest.TestCase):
     def test_a_failed_benchmark_leaves_the_docs_page_alone(self):
         document = {'results': [result('decode__jacket', 100)]}
@@ -75,3 +88,39 @@ class UpdateDocsTests(unittest.TestCase):
             with self.assertRaisesRegex(SystemExit, 'docs page was left'):
                 library_compare.main(['json', '--update-docs'])
         update.assert_not_called()
+
+
+class NativeLibrariesTests(unittest.TestCase):
+    def project(self, tmp: str, names: list[str]) -> Path:
+        project = Path(tmp)
+        (project / 'benches').mkdir()
+        for name in names:
+            (project / 'benches' / name).write_text('')
+        return project
+
+    def test_only_the_native_files_of_the_libraries_asked_for_stay(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            project = self.project(tmp, ['regex.jai', 'native-common.jai', 'native-re2.jai', 'native-rust_dfa.jai', 'native-ctre.jai'])
+            wanted = library_compare.native_engines(project, ['jacket', 're2', 'rust_dfa'])
+            kept = sorted(path.name for path in (project / 'benches').glob('*.jai'))
+        self.assertEqual(wanted, ['re2', 'rust_dfa'])
+        self.assertEqual(kept, ['native-common.jai', 'native-re2.jai', 'native-rust_dfa.jai', 'regex.jai'])
+
+    def test_no_native_library_leaves_the_shared_file_alone(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            project = self.project(tmp, ['regex.jai', 'native-common.jai', 'native-re2.jai'])
+            self.assertEqual(library_compare.native_engines(project, ['jacket']), [])
+            kept = sorted(path.name for path in (project / 'benches').glob('*.jai'))
+        self.assertEqual(kept, ['native-common.jai', 'regex.jai'])
+
+    def test_a_failed_shim_build_stops_the_run(self):
+        failed = mock.Mock(returncode=1)
+        with mock.patch.object(library_compare.subprocess, 'run', return_value=failed) as run, \
+                self.assertRaisesRegex(SystemExit, 'native shims for re2, rust did not build'):
+            library_compare.build_natives(Path('source'), ['rust', 'rust_dfa', 're2'], Path('out'))
+        self.assertIn('re2,rust', run.call_args.args[0])
+
+    def test_the_shims_are_linked_with_an_rpath(self):
+        with mock.patch.object(library_compare.subprocess, 'run', return_value=mock.Mock(returncode=0)):
+            flags = library_compare.build_natives(Path('source'), ['re2'], Path('out'))
+        self.assertEqual(flags, ['-link_arg', '-Lout', '-link_arg', '-Wl,-rpath,out'])

@@ -20,7 +20,7 @@ pub(crate) fn locate(tool: &str, command: &str) -> Result<PathBuf, String> {
 /// The error for `tool` missing when `command` needs it.
 pub(crate) fn not_installed(tool: &str, command: &str) -> String {
     format!(
-        "`{tool}` is not installed, and `{command}` needs it\nnote: jacket looks next to its own executable, then on PATH; install a release with install.sh or install.ps1 (docs/tools/releases.md), or put `{tool}` on PATH"
+        "`{tool}` is not installed, and `{command}` needs it\nnote: jacket looks next to its own executable, then on PATH; install a release with install.sh or install.ps1 (docs/tools/install.md), or put `{tool}` on PATH"
     )
 }
 
@@ -37,7 +37,7 @@ pub(crate) fn require(tool: &str, command: &str) -> Option<PathBuf> {
 
 fn missing(program: &OsStr, error: &std::io::Error) -> ExitCode {
     crate::status::error(format_args!(
-        "could not start `{}`: {}\nnote: jacket looks next to its own executable, then on PATH; install a release with install.sh or install.ps1 (docs/tools/releases.md), or put the tool on PATH",
+        "could not start `{}`: {}\nnote: jacket looks next to its own executable, then on PATH; install a release with install.sh or install.ps1 (docs/tools/install.md), or put the tool on PATH",
         program.to_string_lossy(),
         jaic::io_reason(error)
     ));

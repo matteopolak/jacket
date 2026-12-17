@@ -1,0 +1,161 @@
+# Language server
+
+`crates/jai-language-server` is one JSON-RPC server: the `jailsp` binary for native editors (stdio, `Content-Length` framing) and the same `JsonSession` inside `jai_wasm.wasm` for the browser playground.
+
+Two layers:
+
+- **Syntax** (always on): lexer and parser diagnostics, semantic tokens, symbols, folding, selection ranges, `#load`/`#import` links. Works while the text does not parse.
+- **Semantic** (when the session has an `Environment`): hover, completion, definition, references, rename, signature help, inlay hints, code actions, call hierarchy, code lenses, and [jailint](../../tools/jailint.md) lints. Open documents are compiled with `jaic` and the compiler's editor facts are queried.
+
+Formatting runs `jaifmt` as a subprocess (see below); the formatter is written in Jai, so it is not built in.
+
+## Sessions and compilation
+
+- `Session` holds versioned open documents. Each version is lexed and parsed once into declaration rows; positions are UTF-16, converted in `position::LineIndex::byte` only.
+- Half-typed text is compiled as it stands. The editor lexer and parser recover at line and grammar boundaries, so nothing is patched first.
+- `semantic.rs` compiles on demand and caches by source text. Open documents overlay the file system (`OverlayFs`). The root is the open document that `#load`s the file, else the project entry.
+- With `compiler.ed` recording, sema writes what each name refers to into `IdeFacts` ([IDE facts](ide-facts.md)). `ide_check_all` lowers every non-polymorphic body; `ide_sketch_polymorphs` checks uninstantiated polymorphs once with stand-in types so hover works inside them.
+- Compile-time code runs in `SandboxHost` under a block budget and a wall-clock limit ([limits](../../tools/compile-time-limits.md)), so a looping `#run` traps at its own site.
+- Code in an `#if OS == ...` branch the target skipped is checked by compiling for other targets in `OTHER_TARGETS` order.
+- Projects built by a metaprogram are run; each workspace compiler becomes a `Program`, and `Analysis::focus(path)` picks the one that compiled a file.
+- Config files apply on `didSave`, not while typing ([saved configuration](saved-configuration.md)). Generic lenses aggregate real instances ([polymorph reporting](polymorph-reporting.md)).
+
+### Cache and memory
+
+A big compile is hundreds of MiB, so `semantic::Cache` keeps two compiles plus a few alternates for other targets, preferring the newest that checked, so a half-typed edit does not evict the last good one.
+
+- Per-request work is cached on `Document` or looked up by position index; never rescan the file.
+- Each document version is lexed and parsed once, into a `jaic::parser::Syntax`: the tokens, comments and lexical errors (`Lexed`), the recovering parse (`IdeParse`) and whether the strict parser accepts the text. `Document::syntax()` is the text's and `Document::ide_syntax()` the masked `ide_text()`'s; an edit builds the new version's syntax to find its lexical damage, and the requests on that version share it. A feature that reads a document's tokens or tree takes them from there, not from `lex_ide` or `parse_file`.
+- Call hierarchy reads procedure sites from the compile's kept tree of an open file (`Compiler::ide_tree`).
+- Compiles share parse trees through `ParseReuse` (behind the thread-safe `SharedParseReuse`, which `jailint` also uses). Trees must never be mutated after parsing.
+- Typing in a file a program never loaded does not recompile it (`OverlayFs` records every path a compile reads).
+- Completion reuses a compile whose text matches up to the cursor expression.
+- Diagnostics are debounced in `jailsp`, and the check stops when input arrives (`jaic::interrupt`).
+- A request never compiles (`Session::defer_compiles`, on in `jailsp`). With no compile for the text it answers from the last one, offsets moved past the edit (`semantic::Shift`), or leaves out what needs one, and queues the text for `warm_pending`, which compiles while input is quiet. Completion marks such answers `is_incomplete`; the client is asked to fetch inlay hints and semantic tokens again once the compile exists. Rename, a diagnostics pull and a code action request that names `source.fixAll.jailint` in `only` are the exceptions: their answer is the exact result (the lightbulb, which names no kind, never compiles).
+- An edit inside one procedure body compiles nothing: the cache replaces that body in the kept compile, and the first request that needs document offsets moves the compile to the new text in place (`cache::settle`, `Compiler::ide_rebase_file`). Every request then answers from a compile of the text as it is. See [IDE facts: replacing one body](ide-facts.md#replacing-one-body).
+- Lints run after every compile, so a rule that reads other files must cache them.
+- `jailsp` returns large blocks to the OS and trims after each compile; that is the crate's only `unsafe`.
+
+### Requests without a compile
+
+Inlay hints, semantic identifier classes, format-string classifications and interpolation modes use `Session::checked` to retain the last checked facts during edits. It queues the background check and maps complete unchanged spans through `semantic::Shift`; spans crossing an edit are omitted. `Shift::between` finds each edited stretch: past the common prefix and suffix it diffs the lines (Myers, at most `MAX_LINE_EDITS` line edits, else one stretch), so the code between two separate edits keeps its facts. Span ends stay before text inserted at their boundary, while spans after the insertion move with their source. Hint source checks use the current text, and callee queries map current positions back to the checked text. A comment edit therefore does not replace the document with syntax-only colours and closing-brace hints.
+
+Handlers query the compile through `with_semantic` (exact text or nothing), `with_semantic_at` and `on_older_compile` (the last compile, for hover, definition, signature help and completion), so a new handler gets the rule by using them. `Session::background()` is the guard that lets a compile happen (diagnostics, `warm_pending`, rename). Tests: `tests/no_compile_in_requests.rs`; latency: `tools/bench/typing_latency.py` (`--immediate` types a key right after Enter).
+
+Outgoing call hierarchy also reads the last checked snapshot while an edit is pending. `hierarchy.rs` finds the caller in that snapshot, moves surviving call sites and same-file callee declarations to the current text, and omits calls whose text changed until they are checked again. It queues the fresh check without compiling in the request. Regression tests in `tests/hierarchy.rs` cover shifted declarations, removed calls and changed arguments.
+
+Diagnostics retain resolved call records for checked open documents separately from the compiler cache. Incoming and outgoing hierarchy therefore survive other documents' checks evicting a compiler. The records keep the caller's text, resolved declarations and callee content keys, without retaining compilers or library source. Closing a document drops its records; cache resets and changes to trust, check limits or workspace folders clear them. A changed external callee waits for a fresh check. The eviction regression checks larger unrelated files before asking for the original document's hierarchy, and asserts that neither request compiles.
+
+The retained records use the stored document identity, so filesystem-proven URI aliases share them. `uri_alias_tests.rs` checks incoming and outgoing requests through an alias without a new compile.
+
+A diagnostics pull whose check was stopped, failed or deferred is answered with `ServerCancelled` (-32802, `data.retriggerRequest: true`), never an empty report that would wipe the client's squiggles. A session with no environment reports its syntax diagnostics only. Pushed diagnostics leave such a document out until the next publication (`Session::publications`, `Session::run_semantic`, `Unchecked`).
+
+When the client advertises `workspace.didChangeWatchedFiles.dynamicRegistration`, `jailsp` registers watchers for `**/*.jai` and `**/jacket.toml` after `initialized`, so any client reports disk changes (created, changed, deleted files and settings). The VS Code client relies on this and has no watcher of its own.
+
+Refresh requests (`workspace/diagnostic/refresh`, `semanticTokens`, `inlayHint`, `codeLens`) are coalesced per method: while one is unanswered a further request is remembered and sent once when the client answers. A client that never answers a refresh therefore stops receiving that method's refreshes; there is no timeout.
+
+A cold file has no semantic snapshot to query. Integration tests that require its complete call tree first send `textDocument/diagnostic` for that document: the diagnostics pull checks its current text before returning. This also synchronizes an editor test after reverting an edit, without a delay or a retried navigation request.
+
+### Feature list
+
+- **Completion**: scope and members come from the compiler; names whose type fits the expected type rank first; auto-import adds the `#import`/`#load` edit; call snippets and postfix snippets (`.if`, `.not`, `.ref`) when the client supports snippets. After a `Scope` value in a macro (`outer.`, a `#scope_caller` parameter) it offers the names visible in the scope at the point it was taken (locals declared later in the block are left out, as the compiler leaves them out); a macro with several call sites offers the names every call site has, and lists names only some have last, with the number of call sites in the detail. Hover and definition on `scope.name` show the declaration at each call site (`IdeReceiver::Scope` holds the scope and the number of entities declared when the name was checked; `Compiler::ide_merged_members` counts each name once over the call sites, linear in the names).
+- **Outline** (document symbols): declarations nested under `#scope_*` sections and `#if`/`#else` blocks, with `#run`, `#insert`, `#placeholder` and `#load` listed in place; fields and members are children of their type. `analysis/outline.rs` collects the non-declaration sections, and `Session::document_symbols` nests them with the rows by the spans they cover.
+- **Scope directives**: hover, signature help, completion details and outline details put the scope a top-level declaration is under in front of its signature: `#scope_file`, `#scope_module` or `#scope_export` (the default of a file with no directive, in a module and in a program's own files). Nothing is shown for locals, parameters and members. A completion item in a list too long to carry its docs gets the directive from `completionItem/resolve`. `scope_directive.rs` holds the one helper every surface uses.
+- **Hints**: inferred types of variables and value constants (`NAME : float64 : 60.0`, accepting the hint writes the type), argument names (before a literal argument, `true`, `null` and strings included, of a parameter that shares its type with another one), `#run` values, closing-brace names (after the `}` of a procedure, struct or enum at least `inlayHints.closingBraceMinLines` lines long), loop value and index names and types.
+- **Lenses**: "Run test" and "Debug test" over `@test` procedures; "Run" and "Debug" over the top-level `main` of a file that is a program's entry (not a module's or a loaded file's). The command argument has `file`, `via` (`file`, `project` for a `jacket.toml` entry, `script` for a file a build metaprogram adds, known from the files its run recorded or, before it ran, from the literals of its `add_build_file` calls), `target` (the build script, else the file) and `projectRoot`; compile-time cost lenses.
+- **Definition, references, rename**: from recorded references. A name bound to another declaration (`half :: half_fast;`, `Point :: Vec;`) is its own name: a use of `half` goes to the `half ::` line, its references and rename cover `half` only, and the `half_fast` on that line reaches `half_fast`. Signature help, hover, inlay hints and call hierarchy still use the procedure behind the alias. Rename refuses declarations outside project files. Definition on a note lists the compile-time code that read it, in any program of the check ([note readers](note-readers.md)).
+- **Declaration and implementation**: declaration is the declaration that introduced the name as written (an alias, a named import), read from syntax; definition also stops at an alias, and goes on only from the target's own name. Implementation is every procedure with a body that shares the name in the open files the file reaches (the overloads); procedure types, `#foreign` declarations and non-procedures have none. Both read the syntax layer, so they never wait for a compile.
+- **Type hierarchy**: a struct's supertypes are the types its `using` and `#as using` members are declared with, its subtypes the structs in the open files that embed it (`type_hierarchy.rs`, from `Analysis::bases`). Names are matched, not resolved, and nothing waits for a compile.
+- **Formatting** (`textDocument/formatting`, `rangeFormatting`, `onTypeFormatting`): runs `jaifmt --stdin`, with `--range START:END` for a range (the LSP range is turned into byte offsets from UTF-16 columns), in the document's folder so the nearest `jacket.toml` applies. `jaifmt` is the `formatter.path` setting, else the one next to the server, else the one on `PATH`; a file the config's `ignore` list covers is left alone. The answer is one edit that spans the changed lines, or none. A missing `jaifmt`, a text it rejects, a non-zero exit or more than 5 s gives no edits and a `window/logMessage`, never an error. `FormattingOptions` are ignored: `[format]` in `jacket.toml` decides. Typing `}` or `;` formats the range that was just finished: the block the `}` closed, or the line of the `;`. `jaifmt` formats whole top-level statements, so inside a procedure the whole procedure is formatted. Nothing changes when the text is already formatted or does not parse. The server waits for `jaifmt` (about 5 ms for a 20 KB file).
+- **Linked editing**: a local variable, parameter or loop name is edited together with its uses. Only names the syntax layer binds to a single local and the check's references agree on; globals, members and types are not linked, nor is anything while the text has no compile.
+- **Unreachable code**: a faded `unreachable_statements` warning. How a rule is shown (faded, struck through or plain) is its `tag` in the lint registry (`jaic::lints`); the server reads it, and decides nothing by rule name.
+- **Expansions**: `jai.showExpansion` shows what an `#insert`, `#run` or macro produced.
+- **Semantic tokens**: the legend is append-only (`SemanticTokenKind`). `full`, `range` (the tokens that start in the range) and `full/delta` (one edit against the last answer sent for the document; the result ids are a counter, `JsonSession::token_results`).
+
+### Lints and quick fixes
+
+Lints run on documents that parse. The `[lint]` table of the nearest `jacket.toml` sets levels; a `jacket.toml` with a problem stops the compile and lint diagnostics of the files under it until it is fixed ([`jacket.toml` in the editor](../../editors/jacket-toml-in-the-editor.md)). Quick fixes carry the rule in `data.rule`; `source.fixAll.jailint` applies every machine-applicable fix. Compiler errors carry their notes, suggestions and `help` lines, with quick fixes for suggestions.
+
+### Diagnostics' notes
+
+A note with a place (a secondary label, or `note:` with a span) is related information of its diagnostic. A note without one, and each `help` line, is a line of the message. A note in another file shows the diagnostic in that file too, at the note.
+
+Each note placed in the diagnostic's own document is also published as a hint diagnostic at the note's span, so every client can mark it (`protocol::wire::diagnostics_wire`):
+
+- its message is the note, then the whole diagnostic as `error: ...` (or `warning: ...`);
+- its related information lists the diagnostic's place first, then the other notes;
+- it has the diagnostic's `code` and `source`, and `data: {"related": true}`.
+
+A note on the diagnostic's own span gets no hint. Code actions ignore these hints in their context. The VS Code extension and the Neovim plugin draw a green wavy underline under them.
+
+### Code actions with tab stops
+
+Code actions that leave the cursor on tab stops (*Add missing cases*, *Add missing fields*) send a `SnippetTextEdit` to a client that sets `workspace.workspaceEdit.snippetEditSupport` (VS Code does). Any other client gets the same edit as plain text, without body lines.
+
+### Project settings
+
+```toml
+[project]
+entry = ["first.jai", "src/main.jai"]   # what jaic is given
+import-path = ["vendor/modules"]        # extra module folders
+```
+
+Without `entry`, the server infers `build.jai`, `first.jai`, `main.jai` or `src/main.jai` in the project folder. In a workspace folder without a `jacket.toml`, a `build.jai`, `first.jai` or `main.jai` in any subfolder is the entry of its own program, unless another entry loads it. A subfolder under a `jacket.toml` belongs to that project, and folders such as `.git`, `target` and `node_modules` are not searched.
+
+## Changing the server
+
+- The checker never asks "am I in an editor"; it calls a policy method on the `Recorder` trait (`ide/recorder.rs`), which gives the build answer when not recording.
+- To record more facts, add an event to `Recorder` or an `ide_*` call guarded by `self.ed.is_live()`. Sema never reads `IdeFacts`.
+- Hover signatures: `hover::wrap_signatures` breaks a `Block::Code` header line wider than 80 columns into one parameter per line (trailing commas, then `)` and the results). It runs at render time, so every hover and overload line gets it; other code lines are untouched.
+- New hover content: a `hover::Block` kind. New block scope: call `ide_scope_span`. New expansion kind: add an `IdeExpansionKind` and handle it in `features.rs`.
+- New request: add it to `Request::METHODS` or `Notification::METHODS` and an arm in `JsonSession`.
+- Token legend: append a `SemanticTokenKind`, never reorder.
+- Which callees take a format string is their `@PrintLike` note, read by `Session::format_calls`. The `%` rules in `format.rs` must stay in step with the print code in `stdlib/Basic/format.jai`.
+- Tests: `crates/jai-language-server/tests/` and `crates/jai-wasm/src/language_server.rs`; `node tools/browser/check_scripting_wasm.ts <wasm>` runs them against the real module.
+
+## Settings and environment
+
+- `JAIC_STDLIB`, `JAIC_PRELUDE`: see [prelude selection](prelude-selection.md).
+- `jai` settings: `completion.autoImport` (true), `completion.callSnippets` (`addParentheses`, `fillArguments`, `none`), `inlayHints.closingBraceMinLines` (25, 0 off), `tests.codeLens` (true), `codeLens.run` (true), `formatter.path` (`jaifmt`; empty looks for it), `trusted` (true; false runs no compile-time code, see [workspace trust](../../editors/workspace-trust.md)), `indexing` (`programs` leaves out test programs, `all`, `open` checks only open and reloaded ones; unset, the first open of a project asks, with `programs` first, checks only open files until answered, and keeps the answer per project in the index store, and `jai/setIndexing` changes it). The initialization option `programStatus` (false) makes `jailsp` send `jai/programs` notifications, `{ checking, programs: [{ uri, unloaded }], indexing, memory?, memoryLimit?, progress? }`: `progress` is `{ finished, total, percentage }` while the workspace is indexed (the same counts as the work-done progress, only moving forward, and sent whether or not the client shows work-done progress), `memory` is the server's resident bytes and `memoryLimit` its cap, each left out when unknown, and a change of `memory` alone is sent at most every three seconds. Indexing is also reported as work-done progress titled `jacket`, only for a client that advertises `window.workDoneProgress`; a client that shows `progress` itself (the VS Code extension) leaves that capability out and gets none. The initialization option `handlesUpdates` (false) makes `jailsp` send `jai/updateAvailable` instead of showing a newer-release message itself ([update notice](../../tools/update-notice.md#in-editors)).
+- Cache constants in `semantic.rs` (`CACHED`, `ALTERNATES`, ...); `Limits` caps documents, sizes and messages.
+- Benchmark: `PYTHONPATH=tools python3 tools/bench/main.py lsp`.
+
+```sh
+cargo run -p jai-language-server --bin jailsp
+```
+
+## Protocol and crates
+
+`jaic`, `jailint`, `serde_json`. LSP 3.17 over JSON-RPC 2.0. The browser reaches it through `engine.lsp(message)` ([playground](../browser-bundle.md)).
+
+## Protected upstream scale gate
+
+The registered upstream scale test always launches `tools/lsp/scale_sandbox.py`. That owning bench adapter requires confinement and executes the private `lsp_scale_worker` example; input environment markers cannot select an unconfined child. Canonical source/stdlib arguments preserve document and config identity. The worker checks the work opening the project does, not how long it takes: exactly one compile, kept, plus the selected prelude check and the coverage checks. The count is the same on every machine and under any load; a regression that compiled the program again fails it. The worker prints how many files the compile read.
+
+Build the private worker before a focused run:
+
+```sh
+cargo build --locked -p jai-language-server --example lsp_scale_worker
+cargo nextest run -p jai-language-server --test scale
+```
+
+The work limits always apply. `JAILSP_ENFORCE_SCALE_BUDGET=1` requires the pinned corpus instead of skipping without it. Missing optional corpus may skip only in the registered parent; unavailable confinement fails. CI installs bubblewrap on Linux and builds the debug worker before the same scale suite. Change the wrapper and worker together, run `PYTHONPATH=tools python3 -m unittest tools/lsp/test_scale_sandbox.py`, and run the full protected case through the launcher. As with other bench compiler binaries, direct manual worker execution is unsupported; no cryptographic launch attestation is claimed.
+
+## Editor session work
+
+`tools/bench/lsp_editor.py` works in generated programs as an editor does: it opens a file, types in a procedure body and asks after each keystroke for what an editor asks (inlay hints, semantic tokens, folding, symbols, code actions, highlights, hover, definition), changes a local's type (adding or removing a lint) and a procedure's result type, writes an unknown name and then a half-written statement into a body and takes each out, saves, and uses hover, definition, references, highlights, rename, signature help, completion and workspace symbols. For each edit it times how long until what the editor shows is current: the inlay hints, the published lints and errors, and all of them together. It prints the server's memory idle, while typing and at its peak, and each action's median, 95th and 99th percentile and slowest answer, which are for a person to read: no limit is checked on a time, because it follows the machine and its load. What is checked is the work the server does, from the counters `jai/stats` reports (`compiles`, programs compiled, and `bodies`, procedure bodies replaced in a kept compile). It fails when any compile of the program starts while typing, since an edit inside one body rechecks only that body, when a navigation request (hover, definition, references, highlights, rename, signature help, workspace symbols) answers nothing or compiles a program or replaces a body, since a question changes no text, or when the server's peak memory passes `--base-mib` plus `--mib-per-kloc` for each thousand lines.
+
+CI runs it on the debug `jailsp` over 3,000 lines, 25,000 lines and 60,000 lines in 12 files. The performance gate's editor job runs it on the release `jailsp` over 25,000 lines in 6 files and 150,000 lines in 36, and writes the tables, times and work counts, to the job summary. The same checks apply in both. Run it by hand on any machine; the times in the tables are only comparable on one machine, and the counts on every machine:
+
+```sh
+cargo build --release -p jai-language-server --bin jailsp
+PYTHONPATH=tools JAIC_STDLIB=$PWD/stdlib python3 tools/bench/lsp_editor.py --server target/release/jailsp 25000x6 150000x36
+```
+
+CI's debug run:
+
+```sh
+cargo build -p jai-language-server --bin jailsp
+PYTHONPATH=tools JAIC_STDLIB=$PWD/stdlib python3 tools/bench/lsp_editor.py --server target/debug/jailsp \
+  --rounds 2 --base-mib 350 --mib-per-kloc 12 3000 25000 60000x12
+```

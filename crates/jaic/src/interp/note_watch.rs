@@ -1,4 +1,4 @@
-//! Which notes compile-time code reads, for the editor ([note readers](../../../../docs/compiler/note-readers.md)).
+//! Which notes compile-time code reads, for the editor ([note readers](../../../../docs/maintainers/compiler/note-readers.md)).
 //!
 //! The record builder hands a metaprogram each `Code_Note` with its text in bytes of its own.
 //! While a watch is on, the builder registers those bytes here, and the interpreter reports

@@ -1,6 +1,6 @@
 #!/bin/sh
 # Pre-commit hook: format and lint the staged files only. The checks live in tools/dev/dev.py
-# (`python3 tools/dev/dev.py precommit`); see docs/tools/development.md#pre-commit-hook.
+# (`python3 tools/dev/dev.py precommit`); see docs/maintainers/tools/development.md#pre-commit-hook.
 #
 # Enable with `just hooks`. Skip once with `git commit --no-verify`.
 #

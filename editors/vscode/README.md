@@ -71,8 +71,8 @@ The extension looks for `jailsp` in `jacket.server.path`, then on `PATH`, then n
 }
 ```
 
-See [the extension's documentation](https://github.com/matteopolak/jacket/blob/main/docs/tools/vscode-extension.md) for how it works and how to change it.
+See [the extension's documentation](https://github.com/matteopolak/jacket/blob/main/docs/editors/vscode-extension.md) for how it works and how to change it.
 
 Standard library files open read-only, so a stray save does not change every program. With `auto` they stay editable when an open folder contains the standard library (working on the stdlib itself); `always` and `never` decide regardless. Run "Toggle Active Editor Read-only in Session" to edit one file anyway.
 
-The prelude initializes built-in types and context before each program. `jacket.stdlib.prelude` overrides detection (`prelude/module.jai` by default); `~` expands to the home folder. Empty settings inherit `JAIC_PRELUDE`. See [prelude selection](../../docs/compiler/prelude-selection.md).
+The prelude initializes built-in types and context before each program. `jacket.stdlib.prelude` overrides detection (`prelude/module.jai` by default); `~` expands to the home folder. Empty settings inherit `JAIC_PRELUDE`. See [prelude selection](../../docs/maintainers/compiler/prelude-selection.md).

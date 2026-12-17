@@ -5692,7 +5692,7 @@ main :: () {
 }
 ```
 
-Off by default. A note counts as read when compile-time code of the check loaded, copied or compared equal its text ([note readers](../compiler/note-readers.md)). These notes are not reported:
+Off by default. A note counts as read when compile-time code of the check loaded, copied or compared equal its text ([note readers](../maintainers/compiler/note-readers.md)). These notes are not reported:
 
 - notes the compiler reads;
 - the [declaration notes](../tools/jailint.md#declaration-notes);

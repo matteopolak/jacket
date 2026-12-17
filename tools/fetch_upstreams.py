@@ -31,7 +31,7 @@ REPOSITORIES = (
     "roeyb1/sgpu",
     "bqwstt/cutengine",
     # Smoke-test set: the language:Jai repositories with 20+ stars pushed since 2026-05-05
-    # (docs/tools/upstream-corpus.md explains how to refresh it). abhiramasonny/jaithon
+    # (docs/maintainers/tools/upstream-corpus.md explains how to refresh it). abhiramasonny/jaithon
     # matched too but is its own language that happens to use the .jai extension.
     "danieltan1517/chess-jai",
     "gabrielmfern/forbear",
@@ -108,7 +108,7 @@ LIBRARIES = (
     "rluba/wait_group",
     "rluba/jai-date",
     # Libraries with their own test suites or self-checking examples: sweep cases check their
-    # results (docs/tools/upstream-corpus.md, "Recorded outputs").
+    # results (docs/maintainers/tools/upstream-corpus.md, "Recorded outputs").
     "sjorsdonkers/toml-jai",
     "OrangeLightning219/jai-format",
     "segcore/jai-protobuf",
@@ -122,7 +122,7 @@ LIBRARIES = (
 # high-risk findings before a repository is listed here, only text sources are taken (see
 # `is_forbidden_file`), vendored copies of base-library modules are left out
 # (`vendored_base_module`), and the cases of these repositories carry `"review": "pending"`
-# in corpus/upstreams.json (docs/tools/upstream-corpus.md, "Review gate").
+# in corpus/upstreams.json (docs/maintainers/tools/upstream-corpus.md, "Review gate").
 STAR_THRESHOLD = 5
 STAR_REPOSITORIES = (
     "valignatev/hitboxer",

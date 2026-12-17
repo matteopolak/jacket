@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Runs a Linux program built for i686, s390x, powerpc64 or armv7 under qemu-user in the cross
 # container: the `--runner` of `jacket test`, and a way to run one program by hand. See
-# docs/tools/linux-container.md.
+# docs/maintainers/tools/linux-container.md.
 #
 #   JAIC_CROSS_ARCH=s390x jacket test --runner "$PWD/tools/dev/qemu_run.sh" -- -target s390x-unknown-linux-gnu
 #   JAIC_CROSS_ARCH=armv7 tools/dev/qemu_run.sh ./prog arg...

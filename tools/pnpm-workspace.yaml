@@ -1,4 +1,4 @@
-# The 14-day rule of editors/vscode (docs/tools/development.md), applied when resolving too: pnpm
+# The 14-day rule of editors/vscode (docs/maintainers/tools/development.md), applied when resolving too: pnpm
 # does not pick a version published less than 20160 minutes ago.
 minimumReleaseAge: 20160
 # No install scripts run, as with --ignore-scripts in CI.

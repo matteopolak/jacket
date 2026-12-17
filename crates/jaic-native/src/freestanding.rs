@@ -1,4 +1,4 @@
-//! Linking freestanding programs (`*-none-elf`) with `ld.lld` (see `docs/native/embedded.md`).
+//! Linking freestanding programs (`*-none-elf`) with `ld.lld` (see `docs/targets/embedded.md`).
 //!
 //! There is no C driver, libc or startup file: the program defines its own entry point, and a
 //! linker script places its sections. `ld.lld` is the only linker used; if it is missing the

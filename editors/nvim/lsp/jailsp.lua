@@ -1,6 +1,6 @@
 -- The jailsp language server, for `vim.lsp.enable('jailsp')` (Neovim 0.11+). Needs no setup
 -- call; override anything with `vim.lsp.config('jailsp', { ... })`. How the binary is found:
--- docs/tools/neovim-plugin.md.
+-- docs/editors/neovim-plugin.md.
 local config = require('jai.config')
 
 ---@type vim.lsp.Config

@@ -44,7 +44,7 @@ Compile-time code catches heap overruns.
 
 #### Tools and editors
 
-- A [Zed extension](docs/tools/zed-extension.md) highlights Jai with a Tree-sitter grammar and starts `jailsp`.
+- A [Zed extension](docs/editors/zed-extension.md) highlights Jai with a Tree-sitter grammar and starts `jailsp`.
 - `Bindings_Generator` turns header comments into Markdown doc comments ([bindings comments](docs/tools/bindings-comments.md)).
 - The language server fades code that an unused-code lint marks.
 - `jaic` itself reports unused code, takes `-W`, `-A` and `-D` for every rule and reads `[lint]` from `jacket.toml`.
@@ -102,6 +102,7 @@ Large projects no longer slow down with their size.
 
 Json and Toml share one core, and the HTTP/2 and WebSocket servers follow their RFCs more closely.
 
+- `freetype` compiles on 32-bit Linux: its declarations are read for each Linux CPU, where `FT_MemoryRec_` and `ptrdiff_t` used the 64-bit sizes.
 - `free_toml` leaves a `skip_deserializing` field alone, as `free_json` does, where it freed a literal stored there.
 - A quoted empty name, `@toml(rename="")`, is a key, as it is in Json.
 - `@json(flatten)` on a `Variant` field is reported by name, where it produced code that did not compile.
@@ -207,13 +208,13 @@ A faster language server on worker threads, wider language and library coverage 
 ### Highlights
 
 - `jailsp` compiles on worker threads, so inlay hints update 14 ms after a keystroke in a 150,000-line project.
-- Linux x86-64 releases include the TPDE backend: a 60,000-line build takes 365 ms, 35% less than LLVM ([TPDE](docs/native/tpde-backend.md)).
+- Linux x86-64 releases include the TPDE backend: a 60,000-line build takes 365 ms, 35% less than LLVM ([TPDE](docs/maintainers/native/tpde-backend.md)).
 - Workspaces share settings and pins across member packages ([workspaces](docs/tools/dependencies.md#workspaces)).
 - New directives: `#dynamic_specialize` and `$loc := #caller_location` defaults.
 - `#deprecated`, `#place` and prefix `<<p` warn at each use and name the replacement.
 - The bindings generator binds function-like macros, printf-style functions and named integer values as enums.
 - `Extensions/Raylib` binds raylib 6.2 on macOS, Linux and Windows ([raylib](docs/extensions/raylib.md)).
-- Extensions APIs follow one convention: `free` releases memory, `close` shuts down live resources ([guidelines](docs/stdlib/api-guidelines.md)).
+- Extensions APIs follow one convention: `free` releases memory, `close` shuts down live resources ([guidelines](docs/maintainers/stdlib/api-guidelines.md)).
 - `jailsp` asks on a project's first open which programs to check in the background. (#99, @zhylmzr)
 - Hovers and `jacket doc` link citations to the cited code line or video time.
 - Windows installs through Scoop: `scoop bucket add jacket https://github.com/matteopolak/scoop-bucket`. (#100, @Sorrow-Scarlet)
@@ -222,7 +223,7 @@ A faster language server on worker threads, wider language and library coverage 
 
 #### Language and compiler
 
-- `-backend tpde` ships in Linux x86-64 releases: a 60,000-line build takes 365 ms, 35% less than LLVM ([TPDE](docs/native/tpde-backend.md)).
+- `-backend tpde` ships in Linux x86-64 releases: a 60,000-line build takes 365 ms, 35% less than LLVM ([TPDE](docs/maintainers/native/tpde-backend.md)).
 - Unoptimized builds with `s128`, `u128` or x86 `#asm` use Cranelift instead of falling back to LLVM.
 - `#dynamic_specialize` and `$loc := #caller_location` defaults are supported.
 - A procedure type's parameter can default to `#caller_location`; a call can omit a defaulted parameter after a variadic one.
@@ -288,7 +289,7 @@ A faster language server on worker threads, wider language and library coverage 
 
 #### Standard library
 
-Extensions APIs use `free` for memory, `close` for live resources, and errors that own nothing ([guidelines](docs/stdlib/api-guidelines.md)).
+Extensions APIs use `free` for memory, `close` for live resources, and errors that own nothing ([guidelines](docs/maintainers/stdlib/api-guidelines.md)).
 
 - `Postgres`: `free` replaces the `free_*` names, `close` shuts down pools, listeners and pipelines, `parse_config` replaces `parse_url`.
 - `Extensions/Json`: `free_json` is `free`, `json_get` is `get`, `Json_Maybe` is `Json_Field`.
@@ -407,7 +408,7 @@ The standard library and the new language reference cite public sources: 877 rep
 - Every standard library API and [language reference](docs/language) rule links the [public code or talk](docs/sources/README.md) it comes from.
 - Macros take the caller's scope with `#scope_caller` and name others with `#scope_current`, `#scope_make` and `#scope_bind`.
 - `return,invoker`, `defer,scope(s)` and `body_scope` replace backtick forms, which now warn; `jacket migrate` rewrites them.
-- Built with `--features tpde`, `-backend tpde` writes unoptimized Linux programs with codegen twice as fast ([TPDE](docs/native/tpde-backend.md)).
+- Built with `--features tpde`, `-backend tpde` writes unoptimized Linux programs with codegen twice as fast ([TPDE](docs/maintainers/native/tpde-backend.md)).
 - `Windows`, `POSIX`, `GL`, `Vulkan`, `SDL`, `X11`, Android and the other bindings are generated from pinned headers.
 - Compiles use less time and memory: standard library constants are parsed only when used.
 
@@ -1030,8 +1031,8 @@ Jacket builds for 16- and 32-bit, big-endian and bare-metal targets, and Sound_P
 
 ### Highlights
 
-- New targets: WebAssembly (`wasm32-wasi`), i686, ARMv7, s390x and PowerPC64 Linux; `ARCHITECTURE` tells them apart ([targets](docs/compiler/targets.md)).
-- Bare-metal AArch64, Cortex-M and AVR (Arduino Uno): `OS == .NONE`, volatile accesses, interrupt and section notes ([embedded](docs/native/embedded.md)).
+- New targets: WebAssembly (`wasm32-wasi`), i686, ARMv7, s390x and PowerPC64 Linux; `ARCHITECTURE` tells them apart ([targets](docs/maintainers/compiler/targets.md)).
+- Bare-metal AArch64, Cortex-M and AVR (Arduino Uno): `OS == .NONE`, volatile accesses, interrupt and section notes ([embedded](docs/targets/embedded.md)).
 - `jacket build|run|test --target NAME` builds and runs on a target, board or `[target.NAME]` table; `jacket targets` lists them.
 - New lint rules, off by default: `freestanding` and `narrow_pointers`.
 - A new guide: [other targets](docs/guides/other-targets.md), from WebAssembly to the Arduino Uno.
@@ -1969,8 +1970,8 @@ Faster default builds and compile-time string code, a much faster `jailsp` on la
 - **Faster compile-time string code.** `String_Builder` appends, integer printing and float formatting take far fewer steps, so string-heavy `#run` code runs about twice as fast.
 - **Stdlib and `#load`ed files analyse correctly.** A file inside a standard library tree is checked against that library, so its `internal/...` imports are allowed. A file that another module `#load`s is checked as part of that module.
 - **New lint: `excessive_nesting`.** `jailint` reports blocks nested deeper than `max_nesting` (also `--max-nesting`).
-- **Coverage builds.** `jaic -coverage` builds a program that records which code ran; `tools/coverage/report.py` turns that into line and function coverage. See [coverage](https://github.com/matteopolak/jacket/blob/main/docs/tools/coverage.md).
-- **Fuzzing builds.** `-sanitize fuzzer` (with `address`) instruments a program for libFuzzer and links its engine. See [sanitizers](https://github.com/matteopolak/jacket/blob/main/docs/native/sanitizers.md).
+- **Coverage builds.** `jaic -coverage` builds a program that records which code ran; `tools/coverage/report.py` turns that into line and function coverage. See [coverage](https://github.com/matteopolak/jacket/blob/main/docs/maintainers/tools/coverage.md).
+- **Fuzzing builds.** `-sanitize fuzzer` (with `address`) instruments a program for libFuzzer and links its engine. See [sanitizers](https://github.com/matteopolak/jacket/blob/main/docs/targets/sanitizers.md).
 
 ### Breaking changes
 
@@ -2013,7 +2014,7 @@ The project has a new name: **Jacket** ("Jai kit"). This release also lets edito
 ### Highlights
 
 - **New name, same tools.** The repository is now [matteopolak/jacket](https://github.com/matteopolak/jacket). `jaic`, `jailsp`, `jaifmt` and `jailint` keep their names, and so do the crates. (#3, @fenginsc)
-- **Workspace trust.** In an untrusted folder, `jailsp` checks your code without running any of its compile-time code (`#run`, `#insert`, build metaprograms). VS Code follows its own workspace trust setting; in Neovim, pass `trusted = false` to `setup()`. See [workspace trust](https://github.com/matteopolak/jacket/blob/main/docs/tools/workspace-trust.md).
+- **Workspace trust.** In an untrusted folder, `jailsp` checks your code without running any of its compile-time code (`#run`, `#insert`, build metaprograms). VS Code follows its own workspace trust setting; in Neovim, pass `trusted = false` to `setup()`. See [workspace trust](https://github.com/matteopolak/jacket/blob/main/docs/editors/workspace-trust.md).
 - **`jailint` is several times faster on large trees.** It lints each file once and compiles programs in parallel (`-j`). `--allow-incomplete` lets you lint a tree where some modules only build on another OS.
 - **Better switch completion.** The "add missing cases" action now works on every kind of `if x == { case ...; }`, and its error covers the switch's header instead of the whole block.
 - **Native console colours on Windows.** `Print_Color` sets console colours through the Windows API, so they also work in consoles that don't understand ANSI escapes.
@@ -2076,7 +2077,7 @@ Optimized builds of large programs, faster TLS and JSON encoding, and fixes in `
 
 ### Highlights
 
-- `-O2` build time now grows linearly with program size: a 250,000-line program builds in 17 s instead of 301 s on 4 cores. See [compile speed](https://github.com/matteopolak/jacket/blob/main/docs/compiler/compile-speed.md#fourth-pass--o2-time-grows-linearly).
+- `-O2` build time now grows linearly with program size: a 250,000-line program builds in 17 s instead of 301 s on 4 cores. See [compile speed](https://github.com/matteopolak/jacket/blob/main/docs/maintainers/compiler/compile-speed.md#fourth-pass--o2-time-grows-linearly).
 - Typed `to_json` is 1.2x to 1.5x faster, with byte-identical output.
 - TLS streams batch records into fewer system calls, about 10% more throughput per stream.
 - `Http/bench/server_bench.jai` reports p50 to p99.9 latency and can run at a fixed request rate.
@@ -2254,7 +2255,7 @@ Jai now has a Neovim plugin, and doc comments behave in every popup while you ty
 
 ### Highlights
 
-- **Neovim plugin**: [jai.nvim](https://github.com/matteopolak/jai.nvim) sets up `jailsp`, `jaifmt` formatting, `jailint` and syntax highlighting, and can download the toolchain for you (`:Jai install`). Install it with `vim.pack.add({ 'https://github.com/matteopolak/jai.nvim' })` or lazy.nvim. See [the Neovim plugin](https://github.com/matteopolak/jacket/blob/main/docs/tools/neovim-plugin.md).
+- **Neovim plugin**: [jai.nvim](https://github.com/matteopolak/jai.nvim) sets up `jailsp`, `jaifmt` formatting, `jailint` and syntax highlighting, and can download the toolchain for you (`:Jai install`). Install it with `vim.pack.add({ 'https://github.com/matteopolak/jai.nvim' })` or lazy.nvim. See [the Neovim plugin](https://github.com/matteopolak/jacket/blob/main/docs/editors/neovim-plugin.md).
 - Jai code in doc comment fences is highlighted by the language server, so every editor colours it.
 - Doc comment links reach the fields and parameters of polymorphic structs (`[Ring.items]`).
 - The playground tour shows off doc comments in its basics and polymorphism stops.
@@ -2270,7 +2271,7 @@ Doc comments are now real documentation: the editor renders them as Markdown and
 
 ### Highlights
 
-- Doc comments show as Markdown in hover, completion and signature help, with per-parameter docs. See [doc comments](https://github.com/matteopolak/jacket/blob/main/docs/compiler/doc-comments.md).
+- Doc comments show as Markdown in hover, completion and signature help, with per-parameter docs. See [doc comments](https://github.com/matteopolak/jacket/blob/main/docs/tools/doc-comments.md).
 - Links like `[print]`, `[Basic.print]` and `[Point.LIMIT]` in doc comments resolve: hover, go to definition and clickable links.
 - VS Code highlights Markdown in comments, and Jai inside fenced code blocks.
 - New `jailint` rules: `broken_doc_link` and `redundant_alias` (`a := f(); b := a;`).
@@ -2380,7 +2381,7 @@ Builds with optimizations on compile up to 2.7 times faster, and unoptimized bui
 
 ### Highlights
 
-- Faster builds: see the chart, and [compile speed](https://github.com/matteopolak/jacket/blob/main/docs/compiler/compile-speed.md) for how.
+- Faster builds: see the chart, and [compile speed](https://github.com/matteopolak/jacket/blob/main/docs/maintainers/compiler/compile-speed.md) for how.
 - `jailsp` completes inside range expressions such as `for i: 0..table.co`.
 - `jailint`'s `index_only_loop` also catches loops that fill elements from their index, and offers a fix.
 - `self_assignment` and `absurd_comparison` get editor quick fixes.
@@ -2419,7 +2420,7 @@ Unoptimized builds and compile-time code both run about twice as fast, and relea
 - C functions that take or return a `Vector2` by value now get the right values (every Dear ImGui function returning an `ImVec2`).
 - `-sanitize` reports on Intel Macs show `file.jai:line` again.
 
-See [compile speed](https://github.com/matteopolak/jacket/blob/main/docs/compiler/compile-speed.md) for what changed.
+See [compile speed](https://github.com/matteopolak/jacket/blob/main/docs/maintainers/compiler/compile-speed.md) for what changed.
 
 ## [0.5.0] - 2026-10-09
 
@@ -2434,8 +2435,8 @@ Programs get checked more thoroughly: `print` format strings, null pointers, not
 - New [`Extensions/Args`](https://github.com/matteopolak/jacket/blob/main/docs/extensions/args.md): declare a struct and get a command-line parser with help, suggestions and shell completions. `jaifmt` uses it.
 - Editor refactorings: extract into variable or procedure, inline variable, add missing cases or fields, convert `ifx`.
 - Call hierarchy, expand selection, pull diagnostics, and rename of struct fields and enum members. See [refactorings](https://github.com/matteopolak/jacket/blob/main/docs/compiler/language-server-refactorings.md).
-- A procedure that can end without returning a value warns. See [diagnostics](https://github.com/matteopolak/jacket/blob/main/docs/compiler/diagnostics.md#compile-warnings-compilerwarnings).
-- New `just` commands for building, formatting, linting and testing the repository. See [Justfile](https://github.com/matteopolak/jacket/blob/main/docs/tools/development.md).
+- A procedure that can end without returning a value warns. See [diagnostics](https://github.com/matteopolak/jacket/blob/main/docs/maintainers/compiler/diagnostics.md#compile-warnings-compilerwarnings).
+- New `just` commands for building, formatting, linting and testing the repository. See [Justfile](https://github.com/matteopolak/jacket/blob/main/docs/maintainers/tools/development.md).
 
 ### Breaking changes
 
@@ -2454,7 +2455,7 @@ Programs get checked more thoroughly: `print` format strings, null pointers, not
 - `jailsp` shows type errors for every declaration, not just the first.
 - Names from files you have not opened are visible to the language server.
 - `jailint` given a file that another program `#load`s now lints it as part of that program.
-- C structs now pass correctly in more cases, including packed structs and structs through `...`. See [C ABI](https://github.com/matteopolak/jacket/blob/main/docs/native/c-abi.md).
+- C structs now pass correctly in more cases, including packed structs and structs through `...`. See [C ABI](https://github.com/matteopolak/jacket/blob/main/docs/maintainers/native/c-abi.md).
 - New `File.file_read_line` and `File.read_stdin_line`; `exit(n)` works in the playground.
 - More `Compiler` module procedures work, and more directives reach metaprograms as their own node kinds. See [the Compiler module](https://github.com/matteopolak/jacket/blob/main/docs/metaprogramming/compiler-module.md).
 - More `#asm` instructions, and `offset_of` and `is_value_type` are implemented.
@@ -2467,7 +2468,7 @@ Numbers and `print` now behave as Jai programs expect, mistakes that used to com
 
 ### Highlights
 
-- Auto-import: type part of a name you haven't imported and accept it; the `#import` or `#load` is added. See [auto-import](https://github.com/matteopolak/jacket/blob/main/docs/compiler/language-server.md#auto-import-completion).
+- Auto-import: type part of a name you haven't imported and accept it; the `#import` or `#load` is added. See [auto-import](https://github.com/matteopolak/jacket/blob/main/docs/maintainers/compiler/language-server.md#auto-import-completion).
 - A new `jai.toml` names a project's build files and module folders when they can't be inferred.
 - Number constants must fit their type: `x: u32 = -1;` and `cast(u8) 300` are errors.
 - `print` handles negative numbers in other bases, rounding, `Inf`/`NaN` and unnamed enum values correctly.
@@ -2529,7 +2530,7 @@ WebGPU graphics on every platform and in the playground, threads in WebAssembly 
 - New `Extensions/WebGPU` module: one program draws in a window on macOS, Linux and Windows, and in the playground's new **Render** pane. See [WebGPU](https://github.com/matteopolak/jacket/blob/main/docs/extensions/webgpu.md).
 - Release archives ship the WebGPU library; nothing else to install.
 - New examples: a triangle, a ray marcher and a compute shader.
-- `jaic build -os wasm` programs can use threads. See [threads in WASI builds](https://github.com/matteopolak/jacket/blob/main/docs/native/wasm-target.md#green-threads).
+- `jaic build -os wasm` programs can use threads. See [threads in WASI builds](https://github.com/matteopolak/jacket/blob/main/docs/targets/wasm-target.md#green-threads).
 - The playground tour has four new stops, and VS Code highlights `#string WGSL`, `GLSL`, `SQL` and `JSON` bodies.
 - The extension is listed as **Jai Toolchain** on the VS Code Marketplace.
 

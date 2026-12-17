@@ -1,7 +1,7 @@
 // The x86-64 instruction compiler for the flat jaic IR (jai_tpde.h), on TPDE's framework and the
 // instruction encoders tpde-encodegen derives (encode_template_x64.hpp), which do
 // not depend on LLVM. Each instruction is one encoder call or a short sequence; the Rust side has
-// already spelled out jaic's semantics (docs/native/tpde-backend.md).
+// already spelled out jaic's semantics (docs/maintainers/native/tpde-backend.md).
 //
 // A runtime check is a compare and a jump to a stub after the function's body: the stub calls
 // the reporting procedure with the checked registers and traps, so the check splits no block.

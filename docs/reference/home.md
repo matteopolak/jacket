@@ -18,7 +18,7 @@ irm https://jacket.matteopolak.com/install.ps1 | iex
 
 Or with Scoop: `scoop bucket add jacket https://github.com/matteopolak/scoop-bucket`, then `scoop install jacket/jacket`.
 
-`jacket upgrade` updates it, or `scoop update jacket` an install from Scoop. Editors: the [VS Code extension](../tools/vscode-extension.md), [jacket.nvim](../../editors/nvim/README.md) for Neovim, or `jailsp` as a language server anywhere else.
+`jacket upgrade` updates it, or `scoop update jacket` an install from Scoop. Editors: the [VS Code extension](../editors/vscode-extension.md), [jacket.nvim](../../editors/nvim/README.md) for Neovim, or `jailsp` as a language server anywhere else.
 
 ## Hello, world
 

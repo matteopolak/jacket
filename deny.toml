@@ -1,4 +1,4 @@
-# cargo-deny policy for the workspace's Cargo.lock (docs/tools/development.md, "Dependency hygiene").
+# cargo-deny policy for the workspace's Cargo.lock (docs/maintainers/tools/development.md, "Dependency hygiene").
 # `cargo deny check` runs in CI (the `dependency-hygiene` job of ci.yml); the fuzz workspace and
 # the regex benchmark have lock files of their own and are not covered.
 

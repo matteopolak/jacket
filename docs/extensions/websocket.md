@@ -137,10 +137,3 @@ As the server and as the client, 514 of the 517 cases are plain OK. The other th
 ## Requirements
 
 `Basic`, `String`, `Base64`, the internal SHA-1, and `Extensions/Deflate`. Native code also uses Http, Io, Tls through Http, and the internal OS secure random helper.
-
-## Changing it
-
-- Framing, UTF-8 and limits live in `module.jai`. Extension and key parsing is in `handshake.jai`. HTTP integration, ownership and fiber I/O are in `connection.jai`.
-- Add malformed-wire regressions before changing state transitions.
-- Preserve pending bytes and the active TLS link when changing the Http handoff.
-- Keep history bounded in both directions, and test dependent messages across flush boundaries when modifying Deflate.

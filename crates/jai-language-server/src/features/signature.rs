@@ -3,7 +3,7 @@ use std::path::Path;
 
 use jaic::intern::Sym;
 
-use super::open_call;
+use super::{OpenCall, open_call};
 use crate::MarkupKind;
 use crate::semantic;
 use crate::session::Session;
@@ -34,12 +34,16 @@ impl Session {
             return Ok(Some(help));
         }
 
-        let Some((open, chain, active_arg, named)) = open_call(text, byte) else {
+        let Some(OpenCall {
+            open,
+            callee_start,
+            chain,
+            argument: active_arg,
+            named,
+        }) = open_call(text, &doc.ide_syntax().lexed.tokens, byte)
+        else {
             return Ok(None);
         };
-        // Each name is followed by a `.` or the `(`; add the 1 first, since a callee at the start of
-        // the document begins at byte 0.
-        let callee_start = open + 1 - chain.iter().map(|c| c.len() + 1).sum::<usize>();
         // A call the check recorded at this position: its overloads, the chosen one active.
         let names: Vec<Sym> = chain.iter().map(|n| Sym::intern(n)).collect();
         let lookup = |a: &mut semantic::Analysis, path: &Path, start: usize, open: usize| {

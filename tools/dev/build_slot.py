@@ -3,7 +3,7 @@
 
 `build_slot.py run -- <command>...` waits for a free slot, runs the command and releases the slot
 when it exits, including on Ctrl-C. `tools/dev/cargo-slot <cargo args>` is `run -- cargo <args>`.
-Python code takes a slot with `with slot():`. See docs/tools/development.md#build-slot.
+Python code takes a slot with `with slot():`. See docs/maintainers/tools/development.md#build-slot.
 
 A slot is an `flock` on one of `slot-0` .. `slot-<N-1>` under `<cache>/jacket/build-slots/`
 (`$XDG_CACHE_HOME`, else `~/.cache`). The kernel drops the lock when its holder dies, so a crashed

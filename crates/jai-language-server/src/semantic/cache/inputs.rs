@@ -67,14 +67,23 @@ impl TextHashes {
             return *hash;
         }
 
+        let hash = crate::semantic::text_hash(text);
+
+        self.note(text, hash);
+        hash
+    }
+
+    /// Records that `text` hashes to `hash` (`semantic::text_hash`), as an open document's
+    /// text does by its key from the moment it arrives.
+    pub(super) fn note(&mut self, text: &Arc<[u8]>, hash: u64) {
         if self.0.len() >= Self::LIMIT {
             self.0.clear();
         }
 
-        let hash = crate::semantic::text_hash(text);
-
-        self.0.insert(at, (Arc::clone(text), hash));
-        hash
+        self.0.insert(
+            Arc::as_ptr(text).cast::<u8>() as usize,
+            (Arc::clone(text), hash),
+        );
     }
 }
 

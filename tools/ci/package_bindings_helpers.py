@@ -7,7 +7,7 @@
   for `generate_bindings` (stdlib/internal/developer-tools/generator-platform.jai).
 - `libclang` (Linux and Windows, where it comes with its import library): from the same pinned LLVM release as the compiler, with the
   libraries it links beside it. macOS ships none: the Xcode toolchain every `generate_bindings` run
-  already needs for the SDK's headers holds one, and jaic searches it (docs/tools/releases.md,
+  already needs for the SDK's headers holds one, and jaic searches it (docs/maintainers/tools/releases.md,
   "Bindings_Generator"). Prints what was added and its size.
 """
 

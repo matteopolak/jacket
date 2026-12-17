@@ -1,4 +1,4 @@
-//! Line coverage for programs run by `-interp -coverage` (docs/tools/coverage.md), in the
+//! Line coverage for programs run by `-interp -coverage` (docs/maintainers/tools/coverage.md), in the
 //! format native `-coverage` programs write, so `jacket test --coverage` reads both.
 //!
 //! The interpreter notes each basic block it enters. A block's lines are those of the `Loc`

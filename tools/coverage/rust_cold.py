@@ -5,7 +5,7 @@ Usage: tools/coverage/rust_cold.py LCOV [--root crates/jaic/src] [--top 25] [--m
 
 Prints coverage per area (the directories one level under each `--root`, so `sema`, `interp`, `parser`, ...)
 and the files with the most uncovered lines. `--functions` lists the functions that never ran, largest source
-spans first, which is where a new test pays most (docs/tools/rust-coverage.md).
+spans first, which is where a new test pays most (docs/maintainers/tools/rust-coverage.md).
 """
 
 import argparse

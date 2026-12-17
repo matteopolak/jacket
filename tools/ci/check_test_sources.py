@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check that each test of Jai or Jacket behaviour says where its expectations come from (docs/tools/testing.md).
+"""Check that each test of Jai or Jacket behaviour says where its expectations come from (docs/maintainers/tools/testing.md).
 
 Usage: tools/ci/check_test_sources.py
 

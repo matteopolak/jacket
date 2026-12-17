@@ -1,6 +1,6 @@
 //! Notes and help on calls whose polymorphic parameters cannot be inferred: where `$T` is
 //! declared, which argument failed to bind it or bound it differently, and how to give the type
-//! by name. See docs/compiler/polymorph-reporting.md.
+//! by name. See docs/maintainers/compiler/polymorph-reporting.md.
 use jaic::diagnostics::{Code, Diagnostic};
 use jaic::source::Span;
 use test_support::compiler::compile_source;

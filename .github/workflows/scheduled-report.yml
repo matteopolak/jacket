@@ -1,5 +1,5 @@
 name: scheduled report
-# Rewrites the wiki's Scheduled checks page (tools/ci/scheduled_report.py, docs/tools/scheduled-checks.md):
+# Rewrites the wiki's Scheduled checks page (tools/ci/scheduled_report.py, docs/maintainers/tools/scheduled-checks.md):
 # the latest scheduled run of every timer workflow, the tool pins behind upstream and the corpus
 # repositories with new commits (tools/corpus/corpus_updates.py) and the new Jai repositories from the latest
 # successful `discover upstreams` run (its `discovered` artifact, so the report makes no search calls). It runs when one of

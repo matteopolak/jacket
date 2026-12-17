@@ -4,7 +4,7 @@ on:
     branches: [main]
   pull_request:
   # The full matrix (macOS Intel, packaging on macOS) runs nightly and by hand; see
-  # docs/tools/development.md.
+  # docs/maintainers/tools/development.md.
   schedule:
     - cron: '0 7 * * *'
   workflow_dispatch:
@@ -245,7 +245,7 @@ jobs:
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.jobs), 'dependency-hygiene')
     # Unused dependencies (cargo-machete) and duplicate versions, licenses, sources and
-    # advisories of the locked graph (cargo-deny, deny.toml); docs/tools/development.md.
+    # advisories of the locked graph (cargo-deny, deny.toml); docs/maintainers/tools/development.md.
     name: dependency hygiene
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -306,7 +306,7 @@ jobs:
           node tools/browser/check_jaifmt_wasm.ts engine target/ci-wasm/jai_wasm.wasm
           node --test tools/browser/test_*.ts tools/dev/test_chrome_startup.ts tools/dev/test_doc_samples.ts tools/dev/test_doc_sidebar.ts tools/dev/test_doc_search.ts tools/dev/test_doc_editor.ts
       - name: WebGPU host bridge (mock WebGPU; the engine suspends through JSPI)
-        # docs/extensions/webgpu.md#tests. Node 24 has JSPI behind a V8 flag, so the file runs
+        # docs/maintainers/changing/extensions/webgpu.md#tests. Node 24 has JSPI behind a V8 flag, so the file runs
         # directly (node:test in this process) rather than in a `--test` child without the flag.
         run: JAI_WASM_DIR=target/ci-wasm node --experimental-wasm-jspi tools/bindings/test_webgpu_host.ts
       - name: Run every stdlib test in the browser engine
@@ -355,7 +355,7 @@ jobs:
         # board tests need them.
         if: ${{ (startsWith(matrix.runner, 'ubuntu-24.04') && (contains(matrix.parts, ',rust,') || contains(matrix.parts, ',targets,'))) || startsWith(matrix.runner, 'macos') }}
         run: cargo run --locked -q -p jacket -- toolchain add aarch64-none-elf thumbv7em-none-eabihf thumbv8m.main-none-eabihf avr-none-elf
-      # The format and lint steps below run the Justfile's recipes (docs/tools/development.md).
+      # The format and lint steps below run the Justfile's recipes (docs/maintainers/tools/development.md).
       - uses: ./.github/actions/install-tool
         with: {tool: just}
       # node 24: Memory64 without a flag, for the wasm64 modules `jaic -os wasm` writes.
@@ -429,7 +429,7 @@ jobs:
           tools/ci/run_watched.sh 29 -- python3 tools/dev/dev.py test --suite cargo -j "$(getconf _NPROCESSORS_ONLN)" \
             --partition "slice:${{ matrix.shard }}" --expr "$EXPR"
       # The LLDB formatters (both legs) and GDB pretty-printers (Linux) against a real debugger, which
-      # must be present and able to run the program (docs/tools/debugger-visualizers.md).
+      # must be present and able to run the program (docs/targets/debugger-visualizers.md).
       - name: Debugger visualizers
         id: visualizers
         if: ${{ !cancelled() && steps.setup.outcome == 'success' && (matrix.runner == 'ubuntu-24.04' || matrix.runner == 'macos-15') && contains(matrix.parts, ',rust,') && startsWith(matrix.shard, '1/') }}
@@ -465,7 +465,7 @@ jobs:
         if: ${{ !cancelled() && steps.setup.outcome == 'success' && contains(matrix.parts, ',split,') }}
         # JACKET_TEST_CODEGEN_UNITS=4 (the tests start jaic with -codegen_units 4) divides each native build into four codegen units (call-graph parts
         # when optimized), so a code generation bug that only shows across parts fails here
-        # (docs/native/llvm-backend.md). Tests about a single module pin one unit themselves.
+        # (docs/maintainers/native/llvm-backend.md). Tests about a single module pin one unit themselves.
         run: JACKET_TEST_CODEGEN_UNITS=4 cargo nextest run --profile ci -p jaic-cli --locked --test native --test optimized_split --test debug_info --test embedded_data
       - name: Standard library tests on a board (QEMU)
         # `jacket test --target` builds the NONE-compatible tests for the board and runs each in
@@ -481,7 +481,7 @@ jobs:
         # Every stdlib module with -no_dce for linux, macos, windows and wasm, against
         # tests/compiler/stdlib-targets.txt. targets_part can share this work independently
         # of native Rust's shard. Objective-C selectors check their arguments and, on macOS,
-        # the runtime (docs/tools/testing.md), only in the first target share.
+        # the runtime (docs/maintainers/tools/testing.md), only in the first target share.
         env:
           JACKET_STDLIB_TARGETS_PART: ${{ matrix.targets_part || matrix.shard }}
         run: |
@@ -518,7 +518,7 @@ jobs:
         run: |
           cargo build --locked -p jacket -p jaic-cli
           python3 tools/run_tests.py
-      # Every other generator must reproduce its checked-in files (docs/tools/tools-layout.md).
+      # Every other generator must reproduce its checked-in files (docs/maintainers/tools/tools-layout.md).
       - name: Generated sources check
         id: generated-check
         if: ${{ !cancelled() && steps.setup.outcome == 'success' && contains(matrix.parts, ',jai,') && matrix.runner == 'ubuntu-24.04' }}
@@ -579,7 +579,7 @@ jobs:
         if: ${{ !cancelled() && steps.setup.outcome == 'success' && contains(matrix.parts, ',diff,') }}
         # The interpreter, -O0 and -O2 native builds and (on Linux x64) the browser engine and wasm
         # must print the same for the corpus and a fixed set of generated programs
-        # (docs/tools/testing.md has the full run).
+        # (docs/maintainers/tools/testing.md has the full run).
         run: |
           cargo build --locked -p jaic-cli
           backends=interp,native,native-O2
@@ -601,7 +601,7 @@ jobs:
         id: wasm-target
         if: ${{ !cancelled() && steps.setup.outcome == 'success' && contains(matrix.parts, ',diff,') && runner.os == 'Linux' && matrix.architecture == 'x86_64' }}
         # jaifmt compiled to wasm64 must format every golden case exactly like native jaifmt, and WASI
-        # modules must behave like the interpreter (docs/native/wasm-target.md).
+        # modules must behave like the interpreter (docs/targets/wasm-target.md).
         run: |
           cargo build --locked -p jaic-cli
           target/debug/jaic jaifmt/main.jai -O2 -exe target/jaifmt
@@ -622,7 +622,7 @@ jobs:
         if: ${{ !cancelled() && steps.setup.outcome == 'success' && contains(matrix.parts, ',cross,') }}
         # The stdlib roots that are fully green on i686 (4-byte pointers, 4-aligned 64-bit integers),
         # linked with gcc -m32 and run natively: an x86-64 kernel runs 32-bit programs
-        # (docs/compiler/targets.md). Add a root to tools/dev/i686-roots.txt when it passes.
+        # (docs/maintainers/compiler/targets.md). Add a root to tools/dev/i686-roots.txt when it passes.
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends gcc-multilib
@@ -635,7 +635,7 @@ jobs:
         id: i686-host
         if: ${{ !cancelled() && steps.setup.outcome == 'success' && contains(matrix.parts, ',cross,') }}
         # jaic-syntax and jaic built and tested as 32-bit programs (4-byte host pointers), which an
-        # x86-64 kernel runs; docs/compiler/targets.md. The i686-host profile leaves out the tests
+        # x86-64 kernel runs; docs/maintainers/compiler/targets.md. The i686-host profile leaves out the tests
         # of native C calls from the interpreter and of 64-bit targets' compile-time runs, which a
         # 32-bit compiler does not make (.config/nextest.toml says why).
         run: |
@@ -647,7 +647,7 @@ jobs:
         id: s390x-stdlib
         if: ${{ !cancelled() && steps.setup.outcome == 'success' && contains(matrix.parts, ',cross,') }}
         # Big-endian: the roots in tools/dev/s390x-roots.txt, cross-linked with gcc and run under
-        # qemu-user (docs/compiler/targets.md). Add a root there when it passes.
+        # qemu-user (docs/maintainers/compiler/targets.md). Add a root there when it passes.
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends qemu-user gcc-s390x-linux-gnu libc6-dev-s390x-cross
@@ -661,7 +661,7 @@ jobs:
         id: armv7-stdlib
         if: ${{ !cancelled() && steps.setup.outcome == 'success' && contains(matrix.parts, ',cross,') }}
         # Hard-float AAPCS: the roots in tools/dev/armv7-roots.txt, cross-linked with gcc and run
-        # under qemu-user (docs/compiler/targets.md). Add a root there when it passes.
+        # under qemu-user (docs/maintainers/compiler/targets.md). Add a root there when it passes.
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends qemu-user gcc-arm-linux-gnueabihf libc6-dev-armhf-cross
@@ -674,7 +674,7 @@ jobs:
         id: powerpc64-stdlib
         if: ${{ !cancelled() && steps.setup.outcome == 'success' && contains(matrix.parts, ',cross,') }}
         # Big-endian ELFv1: the roots in tools/dev/powerpc64-roots.txt, cross-linked with gcc and
-        # run under qemu-user (docs/compiler/targets.md). Add a root there when it passes.
+        # run under qemu-user (docs/maintainers/compiler/targets.md). Add a root there when it passes.
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends qemu-user gcc-powerpc64-linux-gnu libc6-dev-ppc64-cross
@@ -687,7 +687,7 @@ jobs:
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.jobs), 'vscode-extension')
     # editors/vscode: lint, unit and grammar tests, VS Code integration tests against a debug
-    # jailsp, and the .vsix (docs/tools/vscode-extension.md).
+    # jailsp, and the .vsix (docs/editors/vscode-extension.md).
     name: VS Code extension
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -748,7 +748,7 @@ jobs:
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.jobs), 'doc-site-assets')
     # The JS and CSS of the documentation site, crates/jacket/src/doc/site/assets: lint, types,
-    # formatting (docs/tools/doc-site-assets.md). Runs only when they or their tooling change.
+    # formatting (docs/maintainers/tools/doc-site-assets.md). Runs only when they or their tooling change.
     name: Documentation site assets
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -772,7 +772,7 @@ jobs:
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.jobs), 'tools-scripts')
     # The TypeScript scripts under tools/ (node runs them directly): lint, types, formatting
-    # (docs/tools/tools-scripts.md). Runs only when they or their tooling change.
+    # (docs/maintainers/tools/tools-scripts.md). Runs only when they or their tooling change.
     name: Tools scripts
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -796,7 +796,7 @@ jobs:
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.jobs), 'neovim-plugin')
     # editors/nvim: the headless tests, including an end-to-end run against a debug jailsp
-    # (docs/tools/neovim-plugin.md).
+    # (docs/editors/neovim-plugin.md).
     name: Neovim plugin
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -824,7 +824,7 @@ jobs:
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.jobs), 'emacs-package')
     # editors/emacs: the ERT tests, including an Eglot session against a debug jailsp
-    # (docs/tools/emacs.md). Ubuntu 24.04 packages Emacs 29.
+    # (docs/editors/emacs.md). Ubuntu 24.04 packages Emacs 29.
     name: Emacs package
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -938,7 +938,7 @@ jobs:
           if-no-files-found: error
   stdlib-build:
     # The compiler, `jacket` and the lint tools, built once per platform for the `stdlib-runtime` legs
-    # (docs/tools/ci-job-selection.md): each leg used to build them again, several minutes a leg.
+    # (docs/maintainers/tools/ci-job-selection.md): each leg used to build them again, several minutes a leg.
     needs: changes
     # Empty unless `stdlib-runtime` is selected (ci_changes.py).
     if: needs.changes.outputs.stdlib_platforms != '[]'
@@ -1084,7 +1084,7 @@ jobs:
         run: bash tools/ci/example_tests.sh
       - name: Replay the stored stdlib fuzz cases
         # Every case under fuzz/regressions/stdlib, interpreted, so a fixed bug stays fixed
-        # (docs/tools/stdlib-fuzzing.md; the nightly fuzzing is fuzz.yml).
+        # (docs/maintainers/tools/stdlib-fuzzing.md; the nightly fuzzing is fuzz.yml).
         if: ${{ always() && !cancelled() && matrix.shard == 'suites' && matrix.platform == 'linux-x64' }}
         run: PYTHONPATH=tools python3 tools/fuzz/stdlib_fuzz.py --replay --jaic target/release/jaic --no-sandbox
       - name: Keep the seconds each stdlib test took
@@ -1359,7 +1359,7 @@ jobs:
     # Open-source Jai projects built with their own entry points (first.jai, build.jai and the
     # arguments their READMEs document) and run: CLIs and libraries answer a real request or pass
     # their tests, games and editors open a window on a virtual display for a few seconds and must
-    # draw something (docs/tools/upstream-corpus.md). `windows-smoke` runs the same checks on
+    # draw something (docs/maintainers/tools/upstream-corpus.md). `windows-smoke` runs the same checks on
     # Windows.
     name: third-party projects (${{ matrix.platform }})
     strategy:
@@ -1430,7 +1430,7 @@ jobs:
     if: contains(fromJSON(needs.changes.outputs.jobs), 'sanitizers')
     # Native builds of the test programs under AddressSanitizer and the IR-level UBSan checks,
     # with the interpreter's expectations; any sanitizer report fails the case
-    # (docs/native/sanitizers.md).
+    # (docs/targets/sanitizers.md).
     name: native tests under ASan and UBSan (${{ matrix.runner }}, ${{ matrix.shard }}${{ matrix.mode && format(', {0}', matrix.mode) || '' }})
     strategy:
       fail-fast: false
@@ -1488,7 +1488,7 @@ jobs:
   tpde:
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.jobs), 'tpde')
-    # `-backend tpde` (docs/native/tpde-backend.md): the native tests that run the corpus, the
+    # `-backend tpde` (docs/maintainers/native/tpde-backend.md): the native tests that run the corpus, the
     # regressions, the C ABI fixtures, the fibers and `-backend tpde`'s refusals with it, and the
     # debug-information tests. TPDE is built from source by crates/tpde-sys (cmake, and the clang of
     # the pinned LLVM, which setup-unix installs) into jaic with the `tpde` feature. Runs when
@@ -1612,7 +1612,7 @@ jobs:
           xvfb-run -a python3 tools/portable/check_clipboard_linux_package.py --verification-receipt "$(tail -n 1 "$CARGO_TARGET_DIR/runtime.log")" --output "$CARGO_TARGET_DIR/package"
   nix:
     # Evaluates the flake, builds jaic and jaifmt through Nix (their install checks build and run
-    # programs natively) and runs the packaged compiler; see docs/tools/releases.md.
+    # programs natively) and runs the packaged compiler; see docs/maintainers/tools/releases.md.
     name: flake (${{ matrix.runner }})
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.jobs), 'nix')
@@ -1637,7 +1637,7 @@ jobs:
         run: bash tools/ci/nix_smoke.sh
   # Package channels against the latest published release: install.sh, install.ps1 and the
   # Homebrew formula rendered by tools/dev/render_packages.py, each installed for real and run. Nothing
-  # is published from here (release.yml publishes); see docs/tools/releases.md.
+  # is published from here (release.yml publishes); see docs/maintainers/tools/releases.md.
   shellcheck:
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.jobs), 'shellcheck')
@@ -1824,7 +1824,7 @@ jobs:
         if: steps.released.outputs.installable == 'true'
         run: bash tools/ci/check_formula.sh "$RUNNER_TEMP/packages/homebrew/jacket.rb" jaitest/local install
   # The Scoop manifest (packaging/scoop/jacket.json.tmpl) for the latest release, installed with a
-  # fresh Scoop and run outside the checkout (docs/tools/releases.md).
+  # fresh Scoop and run outside the checkout (docs/maintainers/tools/releases.md).
   scoop:
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.jobs), 'scoop')
@@ -1858,7 +1858,7 @@ jobs:
         run: tools/ci/check_scoop_manifest.ps1 -Manifest "$env:RUNNER_TEMP/packages/scoop/jacket.json"
   # Native Windows executables from `jaic` for x64 and arm64: built on Windows with the MSVC
   # toolchain, and cross-built from Linux with MinGW-w64 (llvm-mingw for arm64) then run on
-  # Windows (docs/native/windows.md). Runs on manual runs, on the Windows work branches, and on
+  # Windows (docs/targets/windows.md). Runs on manual runs, on the Windows work branches, and on
   # main when a path its coverage is about changes (tools/ci/ci_changes.py).
   windows-cross:
     name: cross-build ${{ matrix.cpu }} ${{ matrix.shard }}/3 (Linux, ${{ matrix.mingw }})
@@ -2066,7 +2066,7 @@ jobs:
           python -u tools/native/check_windows_d3dcompiler_provider.py --jaic $env:JAIC --stdlib stdlib --import-library "$importLibrary" --report "target/d3dcompiler-$env:CPU/provider.json"
           if ($LASTEXITCODE -ne 0) { throw 'D3DCompiler provider interpreter/native check failed' }
       - name: WebGPU without a window (wgpu-native on D3D12's WARP adapter)
-        # stdlib/Extensions/WebGPU/tests/driven/headless.jai interpreted and built; docs/extensions/webgpu.md#tests.
+        # stdlib/Extensions/WebGPU/tests/driven/headless.jai interpreted and built; docs/maintainers/changing/extensions/webgpu.md#tests.
         if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.part == 'graphics' }}
         run: python -u tools/bindings/run_webgpu_native.py --jaic "$JAIC" --platform windows-${{ matrix.cpu }} --require-adapter
       - name: UI image blend and stretch readback (WARP)
@@ -2096,7 +2096,7 @@ jobs:
       - name: Native backend tests
         if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.part == 'programs' }}
         run: cargo test --locked -p jaic-cli --no-default-features --features static-llvm --test native -- --test-threads 2
-      # The natvis visualizers under cdb, loaded by hand and from the PDB (docs/tools/debugger-visualizers.md).
+      # The natvis visualizers under cdb, loaded by hand and from the PDB (docs/targets/debugger-visualizers.md).
       # cdb comes with the runner's Windows SDK (Debugging Tools for Windows).
       - name: Debugger visualizers (cdb)
         if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.part == 'programs' }}
@@ -2136,7 +2136,7 @@ jobs:
     env:
       JAIC_STDLIB: ${{ github.workspace }}/stdlib
       # A release build: the interpreter runs the tests' programs, and a debug build of it is
-      # about six times slower on Windows (docs/tools/testing.md).
+      # about six times slower on Windows (docs/maintainers/tools/testing.md).
       JAIC: target/${{ matrix.triple }}/release/jaic.exe
       MESA_DIR: target/mesa-driver
       JAIC_TEST_FONT_PATH: C:\Windows\Fonts\arial.ttf
@@ -2241,7 +2241,7 @@ jobs:
         run: Get-PSDrive -PSProvider FileSystem | Where-Object Name -in 'C','D' | Format-Table Name, @{n='UsedGB';e={[math]::Round($_.Used/1GB,1)}}, @{n='FreeGB';e={[math]::Round($_.Free/1GB,1)}}
   windows-smoke:
     # The third-party projects of `upstream-smoke`, built and run on Windows with the interactive
-    # desktop and Mesa's software OpenGL (docs/tools/upstream-corpus.md).
+    # desktop and Mesa's software OpenGL (docs/maintainers/tools/upstream-corpus.md).
     name: third-party projects (Windows x64)
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.jobs), 'windows-smoke')

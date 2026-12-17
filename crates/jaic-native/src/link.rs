@@ -99,7 +99,7 @@ pub struct LinkRequest<'a> {
 
 /// Link object files into an executable (or shared library) for `target` (`None`: the
 /// host). macOS and Linux use the system `cc`; Windows uses a MinGW or MSVC toolchain,
-/// see [`Toolchain`] and `docs/native/windows.md`. With `debug_info`, MSVC targets also get
+/// see [`Toolchain`] and `docs/targets/windows.md`. With `debug_info`, MSVC targets also get
 /// a PDB next to the output (`foo.exe` -> `foo.pdb`).
 pub fn link(request: &LinkRequest) -> Result<(), String> {
     let LinkRequest {
@@ -266,7 +266,7 @@ pub fn link(request: &LinkRequest) -> Result<(), String> {
         cmd.args(pdb_args(output).iter().map(|a| format!("{prefix}{a}")));
 
         // The debugger visualizers go into the PDB, where Visual Studio, WinDbg and cdb load them
-        // (docs/tools/debugger-visualizers.md).
+        // (docs/targets/debugger-visualizers.md).
         let file = natvis_file();
 
         std::fs::write(&file, NATVIS)

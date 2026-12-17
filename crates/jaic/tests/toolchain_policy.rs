@@ -1,6 +1,6 @@
 //! The C runtime is described once, in `crates/jaic/src/toolchain/`. No other source file names
 //! one of its libraries, or a symbol it renames; they ask the
-//! `Toolchain` instead (see `docs/compiler/toolchain.md`).
+//! `Toolchain` instead (see `docs/maintainers/compiler/toolchain.md`).
 use std::path::{Path, PathBuf};
 
 /// Spellings that belong to the toolchain description only.

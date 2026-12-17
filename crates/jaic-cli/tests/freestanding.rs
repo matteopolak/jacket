@@ -1,6 +1,6 @@
 //! `-os none` (`Operating_System_Tag.NONE`): freestanding aarch64 programs linked by `ld.lld` and
 //! run on QEMU's `virt` machine, which reports the exit code through semihosting
-//! (docs/native/embedded.md). Tests that need QEMU or Clang are skipped, with a note, when the
+//! (docs/targets/embedded.md). Tests that need QEMU or Clang are skipped, with a note, when the
 //! tool is missing, except on CI (`CI` is set), where a missing tool fails.
 #![cfg(feature = "llvm")]
 

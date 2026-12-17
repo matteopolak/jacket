@@ -3,7 +3,7 @@
 //! reach, and which root file a source file is compiled from.
 //!
 //! The language server and the linter both build on this; neither walks
-//! `#load`s itself. See `docs/compiler/project.md`.
+//! `#load`s itself. See `docs/maintainers/compiler/project.md`.
 //!
 //! - [`project_base`]: the folder a project is based in (settings are in the `jacket-config` crate).
 //! - [`scan_directives`] / [`directive_links`]: `#load` and `#import` found from tokens.

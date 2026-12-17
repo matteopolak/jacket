@@ -27,24 +27,24 @@ mimalloc = { version = "=0.1.52", optional = true, default-features = false }
 # On macOS also replace the C `malloc` family, so LLVM's C++ allocations (about a fifth of a
 # build's user time through the system allocator) use mimalloc. Not on Linux: newer glibc frees
 # its own allocations through the exported `free` during startup, and the crate cannot override
-# on Windows (docs/compiler/compile-speed.md#allocator).
+# on Windows (docs/maintainers/compiler/compile-speed.md#allocator).
 [target.'cfg(target_os = "macos")'.dependencies]
 mimalloc = { version = "=0.1.52", optional = true, default-features = false, features = ["override"] }
 
 [features]
 default = ["dynamic-llvm", "mimalloc"]
 # Native output (`jaic`): Cranelift for unoptimized builds, LLVM for the rest
-# (docs/native/cranelift-backend.md); without it jaic only checks and interprets.
+# (docs/maintainers/native/cranelift-backend.md); without it jaic only checks and interprets.
 llvm = ["dep:jaic-native", "dep:jaic-cranelift"]
 # LLVM linked into the executable, as a shared library (development) or statically.
 dynamic-llvm = ["llvm", "dep:jaic-llvm", "jaic-llvm/dynamic"]
 static-llvm = ["llvm", "dep:jaic-llvm", "jaic-llvm/static", "mimalloc"]
 # LLVM in `libjaic_backend` beside the executable (crate `jaic-backend`), opened when a build
 # first writes native code, so every other command starts without loading it
-# (`docs/compiler/lazy-backend.md`). Release archives use this.
+# (`docs/maintainers/compiler/lazy-backend.md`). Release archives use this.
 lazy-llvm = ["llvm", "mimalloc"]
 # `-backend tpde`: TPDE compiles jaic IR to the machine code of unoptimized x86-64 Linux builds
-# (docs/native/tpde-backend.md). On other targets this builds nothing and `-backend tpde` fails.
+# (docs/maintainers/native/tpde-backend.md). On other targets this builds nothing and `-backend tpde` fails.
 # Building it for x86-64 Linux needs CMake, Python 3 and the Clang of an LLVM install.
 tpde = ["llvm", "dep:jaic-tpde"]
 # mimalloc under the memory-limit counter instead of the system allocator (on with either LLVM
