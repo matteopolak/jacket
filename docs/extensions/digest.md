@@ -34,6 +34,7 @@ MD5, SHA-1 and the SHA-2 family are written in Jai. They run on every target (wa
 | `to_hex`, `write_hex`, `from_hex` | hex text and back, strictly |
 | `hmac(A, key, data)` | a message authentication code (HMAC, RFC 2104) with MD5, SHA-1 or a SHA-2 algorithm |
 | `hkdf(A, ikm, salt, info, output)`, `hkdf_extract`, `hkdf_expand` | HKDF (RFC 5869): key material of up to 255 digests derived from a secret; `false` when `output` is longer |
+| `pbkdf2_hmac(A, password, salt, iterations, output)` | PBKDF2 (RFC 8018): a key of any length derived from a password; `false` for fewer than one iteration |
 | `equal` | whether two results, strings or byte slices are the same, in time that does not depend on where they differ |
 | `equal_bytes` | whether two results are the same bytes (stops at the first difference; not for secrets) |
 | `digest_size`, `block_size`, `is_cryptographic` | facts about an algorithm |
@@ -42,7 +43,7 @@ Results are `Sum(N)` values with `bytes: [N] u8` (`Md5_Sum`, `Sha256_Sum`, ...).
 
 ## Keys, codes and passwords
 
-The plain hashes are not message authentication codes: a digest of a key and data does not authenticate the data. Use `hmac`, and compare codes with `equal`, never `==` or `equal_bytes`. `hmac` and `hkdf` are written in Jai on the digests above, run on every target and need no library. No digest here is for storing passwords: a fast hash lets an attacker try billions of guesses a second, so use a slow, salted password hash from a library built for it.
+The plain hashes are not message authentication codes: a digest of a key and data does not authenticate the data. Use `hmac`, and compare codes with `equal`, never `==` or `equal_bytes`. `hmac` and `hkdf` are written in Jai on the digests above, run on every target and need no library. No digest here is for storing passwords: a fast hash lets an attacker try billions of guesses a second, so derive keys from passwords with `pbkdf2_hmac`, a random salt and many iterations, or with a password hash from a library built for it.
 
 ```jai
 #import "Extensions/Digest";
@@ -52,11 +53,18 @@ ok := equal(code, received_code);             // constant-time
 
 session: [32] u8;
 assert(hkdf(.SHA256, shared_secret, salt, "session keys", session));
+
+verifier: [32] u8;
+assert(pbkdf2_hmac(.SHA256, password, random_salt, 600000, verifier));
 ```
 
 ## Fast hashes for tables
 
 `fx_hash`, `xxh3`, `xxh64`, `fnv1a` and `meow` each take a key (an integer, enum, `bool`, pointer, `string` or `[] u8`) and return a `u64`, so they can be named where a hash is wanted (`hash = fx_hash`). `combine(a, b)` mixes two hashes for a key with several parts. `meow_lanes(bytes, seed)` gives the two published 64-bit lanes of Meow hash 0.5; the code follows Meow's zlib-licensed scalar algorithm (the license is `LICENSE-meow_hash` in the module).
+
+## Tests against published data
+
+`tests/sha-conformance.jai` checks SHA-1, SHA-224, SHA-256, SHA-384, SHA-512 and SHA-512/256 against NIST's byte-oriented CAVP vectors: every short and long message (whole and in two pieces) and the Monte Carlo test. `tests/checksum-conformance.jai` checks the check value of CRC-32/ISO-HDLC and CRC-32/ISCSI from the reveng CRC catalogue, both CRCs and Adler-32 over many inputs, and XXH32, XXH64 and XXH3 (seed 0) at every length and seed of xxHash's `sanity_test_vectors.h`. `tools/digest_conformance/fetch.py` pins the sources and checks each catalogue entry against a bit-by-bit CRC of its parameters; `jacket test` runs it when the data is missing.
 
 ## Moved
 

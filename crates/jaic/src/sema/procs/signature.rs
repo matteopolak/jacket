@@ -6,7 +6,6 @@ use crate::lang_items::PreludeType;
 use crate::sema::SourceState;
 use crate::sema::lower::Operand;
 use crate::sema::scope::{EntityKind, Resolved, ScopeKind};
-use crate::sema::speculative::FirstUse;
 use crate::sema::{
     Arc, Compiler, Diagnostic, EntityId, ProcId, Result, ScopeId, Span, Sym, TypeId, Value, ast,
     err, ir, value,
@@ -140,7 +139,7 @@ impl Compiler {
         }
 
         // Set while resolving, so the names it resolves cannot start the same decision again.
-        self.proc_memo_mut(id).poly_checked = true;
+        self.pr.procs[id.0 as usize].poly_checked = true;
         let header = self.proc(id).lit.header.clone();
         let scope = self.proc(id).scope;
 
@@ -151,12 +150,12 @@ impl Compiler {
 
             match self.mentions_poly_struct_resolved(scope, t) {
                 Ok(true) => {
-                    self.proc_memo_mut(id).is_poly = true;
+                    self.pr.procs[id.0 as usize].is_poly = true;
                     break;
                 }
                 Ok(false) => {}
                 Err(_) => {
-                    self.proc_memo_mut(id).poly_checked = false;
+                    self.pr.procs[id.0 as usize].poly_checked = false;
                     return Ok(());
                 }
             }
@@ -324,7 +323,7 @@ impl Compiler {
         }
 
         let frame = self.ed.enter(Owner::Signature(id));
-        let sig = self.first_use(FirstUse::Signature(id), |c| c.make_signature(id, span));
+        let sig = self.make_signature(id, span);
 
         self.ed.leave(frame);
         sig
@@ -332,7 +331,6 @@ impl Compiler {
 
     /// The part of `signature` that runs once: the procedure has no signature yet.
     fn make_signature(&mut self, id: ProcId, span: Span) -> Result<Arc<Signature>> {
-        crate::sema::body_probe::bump(crate::sema::body_probe::C::SigResolve);
         // A parameter naming a polymorphic struct bare (`f: *Table`) makes it polymorphic,
         // which must be known before its types are: `*Table` alone is a type too.
         self.refresh_implicit_poly(id)?;
@@ -352,7 +350,6 @@ impl Compiler {
         }
 
         if self.proc(id).sig_resolving {
-            crate::sema::body_probe::write(crate::sema::body_probe::W::EpochsInProgressMisses);
             self.epochs.in_progress_misses += 1;
 
             return Err(Box::new(
@@ -387,10 +384,10 @@ impl Compiler {
             }
         }
 
-        self.proc_memo_mut(id).sig_resolving = true;
+        self.pr.procs[id.0 as usize].sig_resolving = true;
         let result = self.build_signature(id);
 
-        self.proc_memo_mut(id).sig_resolving = false;
+        self.pr.procs[id.0 as usize].sig_resolving = false;
         let sig = Arc::new(result?);
 
         if self.proc(id).bindings.is_some() {
@@ -398,8 +395,7 @@ impl Compiler {
         }
 
         self.check_operator_declaration(id, &sig)?;
-        crate::sema::speculative::keep_signature_movable(&sig);
-        self.proc_memo_mut(id).sig = Some(sig.clone());
+        self.pr.procs[id.0 as usize].sig = Some(sig.clone());
         Ok(sig)
     }
 

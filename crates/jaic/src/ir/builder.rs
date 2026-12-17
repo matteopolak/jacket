@@ -762,7 +762,20 @@ impl Builder {
             }
         }
 
+        fit(&mut self.func.blocks);
         self.func
+    }
+}
+
+/// Reallocates `list` to the room it needs when it holds more than a quarter spare, as a list
+/// that grew by doubling does. A finished function lives to the end of the compile, so the spare
+/// room is held that long; within a quarter, the allocator rounds sizes up as much anyway.
+pub(crate) fn fit<T>(list: &mut Vec<T>) {
+    if list.capacity() - list.len() > list.len() / 4 {
+        let mut exact = Vec::with_capacity(list.len());
+
+        exact.append(list);
+        *list = exact;
     }
 }
 
@@ -782,6 +795,28 @@ mod tests {
                 c_abi: None,
             },
         )
+    }
+
+    #[test]
+    fn a_finished_function_holds_no_spare_blocks() {
+        let mut b = empty("blocks");
+
+        for _ in 0..40 {
+            let next = b.new_block();
+
+            b.jump(next);
+            b.switch_to(next);
+        }
+
+        b.ret(Vec::new());
+        let func = b.finish();
+
+        assert!(
+            func.blocks.capacity() <= func.blocks.len() + func.blocks.len() / 4,
+            "{} blocks in room for {}",
+            func.blocks.len(),
+            func.blocks.capacity()
+        );
     }
 
     #[test]

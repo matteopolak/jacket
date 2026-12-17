@@ -41,6 +41,19 @@ impl Interp {
         }
     }
 
+    /// Wait for the body of every procedure whose address the program has taken so far, as the
+    /// first call through it would.
+    pub(crate) fn require_procedure_values(&mut self, program: &Program) -> Res<()> {
+        for index in 0..self.proc_values.len() {
+            if self.proc_values[index] != 0 && program.funcs.get(index).is_some_and(Option::is_none)
+            {
+                self.require_callable(program, FuncId(index as u32))?;
+            }
+        }
+
+        Ok(())
+    }
+
     /// Before a managed thread starts or C gets a callback, the code on the stack must be ready,
     /// with what it reaches: a missing body cannot be waited for while another thread or C runs.
     pub(super) fn require_running_callables(&mut self, program: &Program) -> Res<()> {

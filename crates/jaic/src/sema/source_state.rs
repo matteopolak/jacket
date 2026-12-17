@@ -3,7 +3,6 @@ use std::cell::RefCell;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use super::body_probe::{Probed, W};
 use super::modules::{self};
 use super::{FileInfo, ModuleId};
 use crate::fxhash::{HashMap, HashSet};
@@ -23,7 +22,7 @@ pub struct SourceState {
     /// The file system sources are read through.
     pub fs: SharedFs,
     /// Real paths already worked out (see [`SourceState::canon`]).
-    pub(in crate::sema) canon_cache: Probed<CanonCache, { W::SrcCanonCache as usize }>,
+    pub(in crate::sema) canon_cache: CanonCache,
     /// The regular files in each canonical folder asked about (`None`: not listable), so the
     /// real path of a file in it is known without walking its path (see [`SourceState::canon`]).
     pub(in crate::sema) dir_files: RefCell<HashMap<PathBuf, Option<HashSet<std::ffi::OsString>>>>,
@@ -33,15 +32,14 @@ pub struct SourceState {
     /// once per name.
     pub(in crate::sema) metaprograms: RefCell<HashMap<PathBuf, Vec<(PathBuf, String)>>>,
     /// Worker threads lexing and parsing the files this compile will load (`parse_ahead`).
-    pub(in crate::sema) ahead: Probed<Option<ParseAhead>, { W::SrcAhead as usize }>,
-    pub sources: Probed<SourceMap, { W::SrcSources as usize }>,
+    pub(in crate::sema) ahead: Option<ParseAhead>,
+    pub sources: SourceMap,
     /// The loaded files with their module and scope.
-    pub files: Probed<Vec<FileInfo>, { W::SrcFiles as usize }>,
+    pub files: Vec<FileInfo>,
     /// Lexical provenance of scoped/generated sources, for relative source loads
     /// and the distribution boundary around library-owned internals.
-    pub(crate) origins: Probed<HashMap<FileId, FileId>, { W::SrcOrigins as usize }>,
-    pub(in crate::sema) file_by_path:
-        Probed<HashMap<(PathBuf, ModuleId), modules::FileLoadState>, { W::SrcFileByPath as usize }>,
+    pub(crate) origins: HashMap<FileId, FileId>,
+    pub(in crate::sema) file_by_path: HashMap<(PathBuf, ModuleId), modules::FileLoadState>,
     /// Whether each source file is the stdlib's, for trap reports (a `#run` can trap often).
     pub(in crate::sema) library_files: RefCell<HashMap<u32, bool>>,
     /// Where the string literals of each source file are, as byte ranges, with the text they were
@@ -55,22 +53,21 @@ pub struct SourceState {
     /// Sources added so far (labels of added strings).
     pub(crate) added: usize,
     /// Body `#import`s already added to their file scope (by statement span).
-    pub(in crate::sema) hoisted_imports: Probed<HashSet<Span>, { W::SrcHoistedImports as usize }>,
+    pub(in crate::sema) hoisted_imports: HashSet<Span>,
     /// Modules made from `provide_import` texts, by text.
-    pub provided_texts: Probed<HashMap<String, ModuleId>, { W::SrcProvidedTexts as usize }>,
+    pub provided_texts: HashMap<String, ModuleId>,
     /// How deeply each `#insert`ed string file is nested in other inserted strings (absent: a
     /// real file). Bounds code that inserts itself (`X :: "#insert X;"`).
-    pub(in crate::sema) insert_depth: Probed<HashMap<FileId, u32>, { W::SrcInsertDepth as usize }>,
+    pub(in crate::sema) insert_depth: HashMap<FileId, u32>,
     /// Where each `#insert`ed string file was inserted: the editor shows a declaration in
     /// generated text at the `#insert` that wrote it.
-    pub insert_sites: Probed<HashMap<FileId, Span>, { W::SrcInsertSites as usize }>,
+    pub insert_sites: HashMap<FileId, Span>,
     /// The files and strings the program was given, kept in a cross build so the host twin loads
     /// the same program (`sema::host_twin`). Empty otherwise.
     pub(in crate::sema) program_sources: Vec<super::ProgramSource>,
     /// In a host twin: sources its compile-time code added, with the scope a `Code` value named,
     /// waiting for the target compiler to load them too (`sema::host_twin`).
-    pub(in crate::sema) twin_outbox:
-        Probed<Vec<(super::ProgramSource, Option<super::ScopeId>)>, { W::SrcTwinOutbox as usize }>,
+    pub(in crate::sema) twin_outbox: Vec<(super::ProgramSource, Option<super::ScopeId>)>,
     /// Import sites and failed asserts, for tools that attribute a failure to the file that asked
     /// for the code (`sema::import_trace`).
     pub(in crate::sema) import_trace: super::ImportTrace,
@@ -84,24 +81,24 @@ impl SourceState {
     pub fn new(fs: SharedFs) -> Self {
         Self {
             fs,
-            canon_cache: CanonCache::new().into(),
+            canon_cache: CanonCache::new(),
             dir_files: RefCell::default(),
             metaprograms: RefCell::default(),
-            ahead: None.into(),
-            sources: Probed::default(),
-            files: Probed::default(),
-            origins: Probed::default(),
-            file_by_path: Probed::default(),
+            ahead: None,
+            sources: SourceMap::default(),
+            files: Vec::default(),
+            origins: HashMap::default(),
+            file_by_path: HashMap::default(),
             library_files: RefCell::default(),
             string_ranges: RefCell::default(),
             reported_files: RefCell::default(),
             added: 0,
-            hoisted_imports: Probed::default(),
-            provided_texts: Probed::default(),
-            insert_depth: Probed::default(),
-            insert_sites: Probed::default(),
+            hoisted_imports: HashSet::default(),
+            provided_texts: HashMap::default(),
+            insert_depth: HashMap::default(),
+            insert_sites: HashMap::default(),
             program_sources: Vec::default(),
-            twin_outbox: Probed::default(),
+            twin_outbox: Vec::default(),
             import_trace: super::ImportTrace::default(),
             export_entry: None,
         }

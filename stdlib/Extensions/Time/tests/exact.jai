@@ -54,9 +54,20 @@ exact_text :: () {
     copy, ce := Exact.parse(Exact.Timestamp, text);
 
     assert(ce.kind == .NONE && Exact.equal(t, copy));
-    _, leap := Exact.parse(Exact.Timestamp, "1990-12-31T23:59:60Z");
+    // A leap second is read as the second before it, and only the last second of a UTC day can be one.
+    leap_instant, leap := Exact.parse(Exact.Timestamp, "1990-12-31T23:59:60Z");
+    before, before_error := Exact.parse(Exact.Timestamp, "1990-12-31T23:59:59Z");
 
-    assert(leap.kind != .NONE);
+    assert(leap.kind == .NONE && before_error.kind == .NONE && Exact.equal(leap_instant, before));
+    _, same_leap := Exact.parse(Exact.Timestamp, "1990-12-31T15:59:60-08:00");
+
+    assert(same_leap.kind == .NONE);
+    _, stray_leap := Exact.parse(Exact.Timestamp, "1990-12-31T23:58:60Z");
+
+    assert(stray_leap.kind == .INVALID_VALUE);
+    _, civil_leap := Exact.parse(Exact.Time_Of_Day, "23:59:60");
+
+    assert(civil_leap.kind != .NONE);
     _, tail := Exact.parse(Exact.Timestamp, "2000-01-01T00:00:00Zjunk");
 
     assert(tail.kind == .SYNTAX && tail.offset == 20);

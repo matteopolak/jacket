@@ -48,6 +48,6 @@ PG_String :: #import "String";
 PG_File :: #import "File";
 PG_System :: #import "System";
 PG_Sort :: #import "Sort";
-Sha :: #import "internal/crypto/sha";
+Digest :: #import "Extensions/Digest";
 #load "project-collection.jai";
 #load "project-documents.jai";

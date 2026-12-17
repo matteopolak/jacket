@@ -78,8 +78,8 @@ engine_update :: (e: *Engine, data: [] u8) {
     e.total_bytes += cast(u64) data.count;
 
     if e.algorithm == {
-        case .CRC32; e.words32[0] = crc_update(e.words32[0], *CRC32_TABLE, data);
-        case .CRC32C; e.words32[0] = crc_update(e.words32[0], *CRC32C_TABLE, data);
+        case .CRC32; e.words32[0] = crc_update(e.words32[0], *CRC32_TABLES, data);
+        case .CRC32C; e.words32[0] = crc_update(e.words32[0], *CRC32C_TABLES, data);
         case .ADLER32; e.words32[0] = adler_update(e.words32[0], data);
         case .FNV1A_32; e.words32[0] = fnv_update32(e.words32[0], data);
         case .FNV1A_64; e.words64[0] = fnv_update64(e.words64[0], data);

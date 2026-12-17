@@ -24,15 +24,41 @@ use crate::{DocumentUri, MarkupKind, Range, SemanticTokenKind};
 /// `completionItem/resolve`, so a list of thousands of names costs no more than before.
 pub(crate) const EAGER_DOCS: usize = 24;
 
-/// `file:///path#L<line>` for the byte `start` of `text`.
-pub(crate) fn url(path: &str, text: &str, start: usize) -> Option<String> {
-    let start = text.floor_char_boundary(start.min(text.len()));
-    let line = jaic::source::LineIndex::new(text).line_of(start) + 1;
+/// The line numbers of the target files of a batch of links: each file's line starts are
+/// found once, however many links lead into it.
+#[derive(Default)]
+pub(crate) struct TargetLines {
+    files: Vec<(Arc<str>, jaic::source::LineIndex)>,
+    /// How many line indexes were built, for tests.
+    #[cfg(test)]
+    built: usize,
+}
 
-    Some(format!(
-        "{}#L{line}",
-        DocumentUri::from_path(Path::new(path)).ok()?.as_str()
-    ))
+impl TargetLines {
+    /// `file:///path#L<line>` for the byte `start` of `text`, the text of the file at `path`.
+    pub(crate) fn url(&mut self, path: &str, text: &Arc<str>, start: usize) -> Option<String> {
+        let at = self
+            .files
+            .iter()
+            .position(|(seen, _)| Arc::ptr_eq(seen, text))
+            .unwrap_or_else(|| {
+                #[cfg(test)]
+                {
+                    self.built += 1;
+                }
+
+                self.files
+                    .push((text.clone(), jaic::source::LineIndex::new(text)));
+                self.files.len() - 1
+            });
+        let start = text.floor_char_boundary(start.min(text.len()));
+        let line = self.files[at].1.line_of(start) + 1;
+
+        Some(format!(
+            "{}#L{line}",
+            DocumentUri::from_path(Path::new(path)).ok()?.as_str()
+        ))
+    }
 }
 
 /// How an editor should color the declaration a link leads to.
@@ -96,6 +122,8 @@ impl Session {
             return HashMap::default();
         };
         let resolve = |a: &mut semantic::Analysis, _: &Path| {
+            let mut lines = TargetLines::default();
+
             Some(
                 names
                     .iter()
@@ -104,7 +132,7 @@ impl Session {
                             .resolve_names(Path::new(path), scope_at, n)
                             .into_iter()
                             .next()?;
-                        Some((n.clone(), url(&p, &t, s)?))
+                        Some((n.clone(), lines.url(&p, &t, s)?))
                     })
                     .collect(),
             )
@@ -284,11 +312,13 @@ impl Session {
     /// `textDocument/documentLink` for doc comment links: the label, and the file with the
     /// declaration's line as a `#L` fragment.
     pub(crate) fn doc_comment_links(&self, uri: &DocumentUri) -> Vec<(Range, String)> {
+        let mut lines = TargetLines::default();
+
         self.resolved_sites(uri)
             .into_iter()
             .filter_map(|(site, (path, text, start, _))| {
                 let range = self.range_of(uri, Span::new(site.label.0, site.label.1))?;
-                Some((range, url(&path, &text, start)?))
+                Some((range, lines.url(&path, &text, start)?))
             })
             .collect()
     }
@@ -505,5 +535,27 @@ impl Session {
         let scope = crate::scope_directive::visibility_at(text, data.declaration?)?;
 
         Some(crate::scope_directive::prefixed(Some(scope), detail))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn links_into_one_file_index_its_lines_once() {
+        let target: Arc<str> = Arc::from("a :: 1;\nb :: 2;\nc :: 3;\n");
+        let other: Arc<str> = Arc::from("x :: 1;\n");
+        let mut lines = TargetLines::default();
+        let a = lines.url("/t/a.jai", &target, 0).unwrap();
+        let b = lines.url("/t/a.jai", &target, 8).unwrap();
+        let c = lines.url("/t/a.jai", &target, 16).unwrap();
+
+        assert!(a.ends_with("#L1") && b.ends_with("#L2") && c.ends_with("#L3"));
+        assert_eq!(lines.built, 1);
+
+        lines.url("/t/b.jai", &other, 0).unwrap();
+        lines.url("/t/a.jai", &target, 0).unwrap();
+        assert_eq!(lines.built, 2);
     }
 }

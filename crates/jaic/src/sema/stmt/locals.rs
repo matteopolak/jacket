@@ -17,15 +17,7 @@ impl Compiler {
     /// The first type stays, as a declaration lowered again (a macro body expanded twice) has the
     /// same one.
     fn note_local_decl_type(&mut self, key: (ast::AstId, usize), ty: TypeId) {
-        let note = move |c: &mut Compiler| {
-            c.pr.local_decl_types.entry(key).or_insert(ty);
-        };
-
-        if crate::sema::speculative::defer(move |c, _| note(c)) {
-            return;
-        }
-
-        note(self);
+        self.pr.local_decl_types.entry(key).or_insert(ty);
     }
 
     pub(super) fn check_local_decl(
@@ -286,7 +278,7 @@ impl Compiler {
             }
 
             if let Some(info) = callable {
-                self.set_callable_entity(e, info);
+                self.pr.callable_entities.insert(e, info);
             }
 
             self.debug_var(f, target, name.name, name.span, (ty, addr), 0);
@@ -296,7 +288,7 @@ impl Compiler {
                 let alias = self.add_entity(scope, name.name, name.span, kind, false);
 
                 if let Some(info) = self.pr.callable_entities.get(&e).cloned() {
-                    self.set_callable_entity(alias, info);
+                    self.pr.callable_entities.insert(alias, info);
                 }
             }
 
@@ -562,7 +554,6 @@ impl Compiler {
             return Ok(ops.into_iter().take(names).map(Some).collect());
         }
 
-        crate::sema::body_probe::write(crate::sema::body_probe::W::PrLastCallMust);
         self.pr.last_call_must = None;
         let first_op = self.check_expr(f, scope, first, declared)?;
 

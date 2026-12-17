@@ -1,5 +1,5 @@
 //! Expanding pending declarations and plain static ifs.
-use super::model::{EntityKind, EntityState, PendingState, ScopeId};
+use super::model::{EntityKind, PendingState, ScopeId};
 use crate::diagnostics::Code;
 use crate::sema::Epochs;
 use crate::sema::namespaces::Expanding;
@@ -145,9 +145,6 @@ impl Compiler {
                 {
                     let missed = self.scope(scope).pending[i].stalled_misses;
 
-                    crate::sema::body_probe::write(
-                        crate::sema::body_probe::W::EpochsPlaceholderMisses,
-                    );
                     self.epochs.placeholder_misses += missed;
 
                     return Ok(());
@@ -221,12 +218,8 @@ impl Compiler {
                     && !spent
                     && self.ct.executions == executions
                     && self.epochs.in_progress_misses != in_progress
-                    && e.message.starts_with("circular dependency while resolving")
-                    && self
-                        .ns
-                        .entities
-                        .iter()
-                        .any(|e| matches!(e.state, EntityState::Resolving))
+                    && e.code == Code::CircularDependency
+                    && self.epochs.resolving_depth > 0
                 {
                     let item = &mut self.scope_mut(scope).pending[i];
 
@@ -553,11 +546,8 @@ impl Compiler {
             let mut error = blocked.clone();
 
             error.message = format!(
-                "circular dependency while resolving `{name}`: it is declared under an `#if` whose condition needs {}",
-                blocked
-                    .message
-                    .strip_prefix("circular dependency while resolving ")
-                    .unwrap_or("a constant that is still being computed")
+                "circular dependency while resolving `{name}`: it is declared under an `#if` whose condition needs a constant that is still being computed ({})",
+                blocked.message
             );
             self.epochs.in_progress_misses += 1;
 

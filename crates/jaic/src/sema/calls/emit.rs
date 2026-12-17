@@ -141,7 +141,6 @@ impl Compiler {
             (result, _) => result,
         };
 
-        crate::sema::body_probe::write(crate::sema::body_probe::W::PrLastCallMust);
         self.pr.last_call_must = must.iter().any(|&m| m).then_some((span, name, must));
         result
     }
@@ -250,7 +249,7 @@ impl Compiler {
         }
 
         values.extend(c_vararg_values.iter().copied());
-        let target = self.proc_func_in_code(proc, span)?;
+        let target = self.proc_func(proc, span)?;
         let callee = match target {
             ProcTarget::Func(id) => ir::Callee::Func(id),
             ProcTarget::Foreign(id) if !sig.c_varargs => ir::Callee::Foreign(id),
@@ -520,12 +519,7 @@ impl Compiler {
                             let key = (span.file.0, line, col);
                             let first = first.expr.as_ref().map_or(first.span, ast::Expr::extent);
 
-                            // Only a trap report reads it, so a speculative body can leave it.
-                            if !crate::sema::speculative::defer(move |c, _| {
-                                c.pr.first_arguments.insert(key, first);
-                            }) {
-                                self.pr.first_arguments.insert(key, first);
-                            }
+                            self.pr.first_arguments.insert(key, first);
                         }
 
                         self.location_operand(f, span)?

@@ -1,6 +1,5 @@
 //! What a metaprogram's view of this compile needs: the workspace it builds, the records already
 //! handed to it, and the counts for its performance report.
-use crate::sema::body_probe::{Probed, W};
 use crate::sema::{code_export, perf};
 
 /// What a metaprogram's view of the compile needs.
@@ -11,9 +10,9 @@ pub struct MetaState {
     /// the target compiler and neither takes workspace sources nor settles top-level code.
     pub twin: bool,
     /// Syntax trees and types already handed to metaprograms as records.
-    pub export: Probed<code_export::ExportState, { W::MetaExport as usize }>,
+    pub export: code_export::ExportState,
     /// Counts for the workspace's `PERFORMANCE_REPORT` message (`perf.rs`).
-    pub perf: Probed<perf::PerfStats, { W::MetaPerf as usize }>,
+    pub perf: perf::PerfStats,
     /// Why each module would be rerun by a module cache (`cache_report`).
     pub cache: super::CacheLedger,
     /// The symbolic key of each source file, by `FileId` (`symbolic.rs`), made when first asked.
@@ -25,8 +24,8 @@ impl Default for MetaState {
         Self {
             workspace: crate::build::TOP_LEVEL_WORKSPACE,
             twin: false,
-            export: Probed::default(),
-            perf: Probed::default(),
+            export: super::code_export::ExportState::default(),
+            perf: super::perf::PerfStats::default(),
             cache: super::CacheLedger::default(),
             file_keys: Vec::new(),
         }

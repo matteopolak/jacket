@@ -212,7 +212,7 @@ deflate :: (data: [] u8, container := Deflate_Container.ZLIB, options := Deflate
 // assert(crc32(cast([] u8) "123456789") == 0xCBF43926);
 // ```
 crc32 :: (data: [] u8, crc: u32 = 0) -> u32 {
-    return crc32_update(data, crc);
+    return cast,trunc(u32) Digest.checksum(.CRC32, data, crc);
 }
 
 // Adler-32 (the checksum of zlib). To continue over more data, pass the previous result.
@@ -223,11 +223,11 @@ crc32 :: (data: [] u8, crc: u32 = 0) -> u32 {
 // assert(adler32(cast([] u8) "123456789") == 0x091E01DE);
 // ```
 adler32 :: (data: [] u8, adler: u32 = 1) -> u32 {
-    return adler32_update(data, adler);
+    return cast,trunc(u32) Digest.checksum(.ADLER32, data, adler);
 }
 
 #load "tables.jai";
-#load "checksum.jai";
+#load "endian.jai";
 #load "huffman.jai";
 #load "inflate.jai";
 #load "stream.jai";
@@ -236,6 +236,7 @@ adler32 :: (data: [] u8, adler: u32 = 1) -> u32 {
 #scope_module
 
 #import "Basic";
+Digest :: #import "Extensions/Digest";
 
 #scope_file
 

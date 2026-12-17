@@ -58,12 +58,6 @@ impl Compiler {
     }
 
     fn lower_body_uncached(&mut self, id: ProcId) -> Result<()> {
-        let probing = crate::sema::body_probe::enabled();
-
-        if probing {
-            crate::sema::body_probe::begin(self, id.0);
-        }
-
         let error_mark = self.ed.error_count();
         let executions = self.ct.executions;
 
@@ -79,7 +73,6 @@ impl Compiler {
         let allocated = outermost.is_some().then(crate::memory_limit::tally);
         let checking = crate::progress::enter(crate::progress::Phase::Checking);
 
-        crate::sema::body_probe::write(crate::sema::body_probe::W::PrLoweringDepth);
         self.pr.lowering_depth += 1;
         let frame = self.ed.enter(Owner::Body(id));
         let result = self.lower_body_inner(id);
@@ -104,7 +97,6 @@ impl Compiler {
             self.ed.forget_errors(error_mark);
         }
 
-        crate::sema::body_probe::write(crate::sema::body_probe::W::PrLoweringDepth);
         self.pr.lowering_depth -= 1;
 
         if result.is_err() {
@@ -138,15 +130,7 @@ impl Compiler {
             BodyState::Queued
         };
 
-        if probing {
-            crate::sema::body_probe::end(self);
-        }
-
         result
-    }
-
-    pub(in crate::sema) fn lower_body_inner_for_speculation(&mut self, id: ProcId) -> Result<()> {
-        self.lower_body_inner(id)
     }
 
     fn lower_body_inner(&mut self, id: ProcId) -> Result<()> {
@@ -185,9 +169,7 @@ impl Compiler {
         };
         let mut f = FnCtx::new(name, ir_sig, file);
 
-        if !crate::sema::speculative::active() {
-            self.lifetime_begin_body(&mut f, id);
-        }
+        self.lifetime_begin_body(&mut f, id);
 
         f.proc = Some(id);
         f.checks_off = header.flags.checks_off();
@@ -268,7 +250,7 @@ impl Compiler {
                 if let Some(name) = param.name {
                     let e = self.add_const(scope, name, param.span, Value::Int(0), TypeId::S64);
 
-                    self.set_discard_param(e);
+                    self.pr.discard_params.insert(e);
                 }
 
                 continue;
@@ -334,7 +316,7 @@ impl Compiler {
                 }
 
                 if let Some(info) = &param.callable {
-                    self.set_callable_entity(e, info.clone());
+                    self.pr.callable_entities.insert(e, info.clone());
                 }
 
                 if param.using {
@@ -471,12 +453,6 @@ impl Compiler {
         }
 
         if let Some(func_id) = func_id {
-            // A speculative body keeps its function until it is committed.
-            if crate::sema::speculative::active() {
-                crate::sema::speculative::deposit(func_id, func, storage_constants, span);
-                return Ok(());
-            }
-
             self.out
                 .runtime_storage_dependencies
                 .functions
@@ -684,17 +660,9 @@ impl Compiler {
             .collect();
         let existing = self.proc(id).instances.get(&key).copied();
 
-        crate::sema::body_probe::lookup(
-            crate::sema::body_probe::Lookup::Instances,
-            existing.is_some(),
-        );
 
         if let Some(inst) = existing {
-            if !crate::sema::speculative::defer(move |c, _| {
-                c.meta.perf.poly_request(id, true, span);
-            }) {
-                self.meta.perf.poly_request(id, true, span);
-            }
+            self.meta.perf.poly_request(id, true, span);
 
             return Ok(inst);
         }

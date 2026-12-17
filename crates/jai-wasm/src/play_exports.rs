@@ -1,8 +1,8 @@
-//! Scalar-only ABI for the jaic-backed playground run. Mirrors the other exports: the host
-//! pushes bytes per channel and reads the JSON result back byte by byte, so no raw pointers
-//! cross the boundary.
+//! ABI for the jaic-backed playground run. The host reserves room in a channel, writes the bytes
+//! straight into it, and reads the JSON result back from where the module says it is: each text
+//! crosses in one copy, not one call per byte.
 //!
-//! Channels for `jai_play_push`: 0 = file path, 1 = file contents, 2 = main file path,
+//! Channels for `jai_play_input`: 0 = file path, 1 = file contents, 2 = main file path,
 //! 3 = program arguments (each argument ends with a NUL byte; none pushed passes no `argv`),
 //! 4 = standard input (the whole of it, when fixed; otherwise the page supplies it as the program
 //! reads, see `host_bridge`); 5 = optional supplied library root relative to the workspace.
@@ -67,6 +67,42 @@ impl PlayState {
         self.error = message.as_bytes().to_vec();
         1
     }
+
+    fn channel(&mut self, channel: u32) -> Option<&mut Vec<u8>> {
+        Some(match channel {
+            0 => &mut self.path,
+            1 => &mut self.content,
+            2 => &mut self.main,
+            3 => &mut self.args,
+            4 => &mut self.stdin,
+            5 => &mut self.library_root,
+            _ => return None,
+        })
+    }
+
+    /// Room for `len` more bytes of `channel`, and where they go; 0 when refused.
+    fn reserve(&mut self, channel: u32, len: usize) -> usize {
+        self.total = self.total.saturating_add(len);
+
+        if self.total > INPUT_LIMIT {
+            self.fail("input byte limit exceeded");
+            return 0;
+        }
+
+        if channel == 4 {
+            // Even an empty input is the program's whole input: it is not asked for more.
+            self.fixed_stdin = true;
+        }
+
+        let Some(buffer) = self.channel(channel) else {
+            self.fail("unknown input channel");
+            return 0;
+        };
+        let at = buffer.len();
+
+        buffer.resize(at + len, 0);
+        buffer[at..].as_ptr() as usize
+    }
 }
 
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
@@ -81,34 +117,11 @@ pub extern "C" fn jai_play_reset() -> u32 {
     })
 }
 
+/// Appends `len` bytes to `channel` and returns where the host writes them (0 on failure, with
+/// the reason in the error text). The address holds until the next call into this module.
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
-pub extern "C" fn jai_play_push(channel: u32, byte: u32) -> u32 {
-    with(|s| {
-        let Ok(byte) = u8::try_from(byte) else {
-            return s.fail("input is not a byte");
-        };
-
-        s.total += 1;
-
-        if s.total > INPUT_LIMIT {
-            return s.fail("input byte limit exceeded");
-        }
-
-        match channel {
-            0 => s.path.push(byte),
-            1 => s.content.push(byte),
-            2 => s.main.push(byte),
-            3 => s.args.push(byte),
-            5 => s.library_root.push(byte),
-            4 => {
-                s.stdin.push(byte);
-                s.fixed_stdin = true;
-            }
-            _ => return s.fail("unknown input channel"),
-        }
-
-        0
-    })
+pub extern "C" fn jai_play_input(channel: u32, len: u32) -> usize {
+    with(|s| s.reserve(channel, len as usize))
 }
 
 /// Whether this build takes program arguments (channel 3 of `jai_play_push`) and standard input
@@ -218,10 +231,10 @@ pub extern "C" fn jai_play_output_len() -> u32 {
     with(|s| u32::try_from(s.output.len()).unwrap_or(u32::MAX))
 }
 
-/// Out-of-range indices return 256, outside the byte range.
+/// Where the JSON result (`jai_play_output_len` bytes) is, until the next call into this module.
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
-pub extern "C" fn jai_play_output_byte(index: u32) -> u32 {
-    with(|s| s.output.get(index as usize).copied().map_or(256, u32::from))
+pub extern "C" fn jai_play_output_ptr() -> usize {
+    with(|s| s.output.as_ptr() as usize)
 }
 
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
@@ -229,9 +242,10 @@ pub extern "C" fn jai_play_error_len() -> u32 {
     with(|s| u32::try_from(s.error.len()).unwrap_or(u32::MAX))
 }
 
+/// Where the error text (`jai_play_error_len` bytes) is, as for the output.
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
-pub extern "C" fn jai_play_error_byte(index: u32) -> u32 {
-    with(|s| s.error.get(index as usize).copied().map_or(256, u32::from))
+pub extern "C" fn jai_play_error_ptr() -> usize {
+    with(|s| s.error.as_ptr() as usize)
 }
 
 /// Length of the last recorded panic message (0 when none).
@@ -240,15 +254,10 @@ pub extern "C" fn jai_play_panic_len() -> u32 {
     PANIC.with(|p| u32::try_from(p.borrow().len()).unwrap_or(u32::MAX))
 }
 
+/// Where the panic message (`jai_play_panic_len` bytes) is, as for the output.
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
-pub extern "C" fn jai_play_panic_byte(index: u32) -> u32 {
-    PANIC.with(|p| {
-        p.borrow()
-            .as_bytes()
-            .get(index as usize)
-            .copied()
-            .map_or(256, u32::from)
-    })
+pub extern "C" fn jai_play_panic_ptr() -> usize {
+    PANIC.with(|p| p.borrow().as_ptr() as usize)
 }
 
 /// Zeroed, 16-byte aligned memory the page fills for the running program (mapped buffer
@@ -268,14 +277,31 @@ pub extern "C" fn jai_host_free(address: usize, _size: usize) {
 mod tests {
     use super::*;
 
+    /// What the host does: reserve room in a channel, then write the bytes where it is told.
+    fn push_bytes(channel: u32, bytes: &[u8]) {
+        let at = jai_play_input(channel, u32::try_from(bytes.len()).unwrap());
+
+        assert_ne!(at, 0);
+        with(|s| {
+            let buffer = s.channel(channel).unwrap();
+            let start = buffer.len() - bytes.len();
+
+            assert_eq!(buffer[start..].as_ptr() as usize, at);
+            buffer[start..].copy_from_slice(bytes);
+        });
+    }
+
     fn push(channel: u32, text: &str) {
-        for b in text.bytes() {
-            assert_eq!(jai_play_push(channel, u32::from(b)), 0);
-        }
+        push_bytes(channel, text.as_bytes());
+    }
+
+    fn result() -> String {
+        assert_eq!(jai_play_output_ptr(), with(|s| s.output.as_ptr() as usize));
+        with(|s| String::from_utf8(s.output.clone()).unwrap())
     }
 
     #[test]
-    fn scalar_abi_round_trip() {
+    fn buffer_abi_round_trip() {
         jai_play_reset();
         push(0, "main.jai");
         push(
@@ -285,13 +311,10 @@ mod tests {
         assert_eq!(jai_play_finish_file(), 0);
         push(2, "main.jai");
         assert_eq!(jai_play_run(), 0);
-        let bytes: Vec<u8> = (0..jai_play_output_len())
-            .map(|i| jai_play_output_byte(i) as u8)
-            .collect();
-        let json = String::from_utf8(bytes).unwrap();
+        let json = result();
 
+        assert_eq!(jai_play_output_len() as usize, json.len());
         assert!(json.contains("\"stdout\":\"Hello, 42!\\n\""), "{json}");
-        assert_eq!(jai_play_output_byte(u32::MAX), 256);
     }
 
     #[test]
@@ -318,10 +341,7 @@ mod tests {
         push(3, "main\0two words\0\0");
         push(4, "hi\n");
         assert_eq!(jai_play_run(), 0);
-        let bytes: Vec<u8> = (0..jai_play_output_len())
-            .map(|i| jai_play_output_byte(i) as u8)
-            .collect();
-        let json = String::from_utf8(bytes).unwrap();
+        let json = result();
 
         assert!(
             json.contains("\"stdout\":\"[main][two words][] 3:hi\\n\""),
@@ -358,7 +378,7 @@ mod tests {
             assert_eq!(s.files.len(), 1);
             s.output = b"old result".to_vec();
         });
-        assert_eq!(jai_play_push(99, 0), 1);
+        assert_eq!(jai_play_input(99, 0), 0);
         assert!(jai_play_error_len() > 0);
         jai_play_reset();
         with(|s| {
@@ -398,19 +418,22 @@ mod tests {
         push(5, "library");
         let used = "a.jai".len() * 2 + "arg\0".len() + "library".len();
 
-        for _ in used..INPUT_LIMIT {
-            assert_eq!(jai_play_push(4, 0), 0);
-        }
-
-        assert_eq!(jai_play_push(1, 0), 1);
+        assert_ne!(
+            jai_play_input(4, u32::try_from(INPUT_LIMIT - used).unwrap()),
+            0
+        );
+        assert_eq!(jai_play_input(1, 1), 0);
         with(|s| {
             assert_eq!(s.total, INPUT_LIMIT + 1);
             assert_eq!(s.stdin.len(), INPUT_LIMIT - used);
-            assert!(s.content.is_empty(), "over-limit byte must not be appended");
+            assert!(
+                s.content.is_empty(),
+                "an over-limit reservation must not be made"
+            );
             assert_eq!(s.error, b"input byte limit exceeded");
         });
         jai_play_reset();
-        assert_eq!(jai_play_push(1, 0), 0);
+        assert_ne!(jai_play_input(1, 1), 0);
         with(|s| assert_eq!(s.total, 1));
         jai_play_reset();
     }
@@ -420,7 +443,7 @@ mod tests {
         jai_play_reset();
         assert_eq!(jai_play_accepts_library_root(), 1);
         push(2, "main.jai");
-        assert_eq!(jai_play_push(5, 255), 0);
+        push_bytes(5, &[255]);
         assert_eq!(jai_play_run(), 1);
         with(|s| assert_eq!(s.error, b"library root must be UTF-8"));
         jai_play_reset();
@@ -428,18 +451,12 @@ mod tests {
     }
 
     #[test]
-    fn protocol_malformed_byte_channel_and_path_still_reject() {
+    fn protocol_unknown_channel_and_malformed_path_still_reject() {
         jai_play_reset();
-        assert_eq!(jai_play_push(0, 256), 1);
-        with(|s| {
-            assert_eq!(s.error, b"input is not a byte");
-            assert_eq!(s.path, [] as [u8; 0]);
-        });
-        jai_play_reset();
-        assert_eq!(jai_play_push(99, 0), 1);
+        assert_eq!(jai_play_input(99, 0), 0);
         with(|s| assert_eq!(s.error, b"unknown input channel"));
         jai_play_reset();
-        assert_eq!(jai_play_push(0, 255), 0);
+        push_bytes(0, &[255]);
         assert_eq!(jai_play_finish_file(), 1);
         with(|s| {
             assert_eq!(s.error, b"file paths must be UTF-8");
@@ -447,6 +464,13 @@ mod tests {
         });
         jai_play_reset();
         assert_eq!(jai_play_error_len(), 0);
-        assert_eq!(jai_play_error_byte(0), 256);
+    }
+
+    #[test]
+    fn an_empty_input_is_still_the_whole_input() {
+        jai_play_reset();
+        push(4, "");
+        with(|s| assert!(s.fixed_stdin));
+        jai_play_reset();
     }
 }

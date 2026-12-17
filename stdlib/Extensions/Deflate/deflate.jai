@@ -789,14 +789,14 @@ compress :: (data: [] u8, container: Deflate_Container, level: s32, sync := fals
     if sync e.out_used -= 4;
 
     if container == .ZLIB {
-        adler := adler32_update(data, 1);
+        adler := adler32(data);
 
         put_byte(*e, cast,trunc(u8) (adler >> 24));
         put_byte(*e, cast,trunc(u8) (adler >> 16));
         put_byte(*e, cast,trunc(u8) (adler >> 8));
         put_byte(*e, cast,trunc(u8) adler);
     } else if container == .GZIP {
-        crc := crc32_update(data, 0);
+        crc := crc32(data);
         size := cast(u32) (data.count & 0xFFFFFFFF);
 
         for 0..3 put_byte(*e, cast,trunc(u8) (crc >> cast(u32) (it * 8)));

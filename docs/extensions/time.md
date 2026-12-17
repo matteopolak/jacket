@@ -101,7 +101,9 @@ Public handles are checked against a registry before use, so an invalid public l
 
 `parse(Type, text)` reads ISO dates, clock readings, date-times, RFC 3339 timestamps, offsets, RFC 9557 zoned values and ISO duration spans.
 
-- Fractions have at most nine digits.
+- A fraction keeps nine digits; any digits after them are read and dropped.
+- A timestamp may have a leap second, `23:59:60` in UTC, written in any offset. It is read as the second before it (`23:59:59`), and a `:60` anywhere else is an error. There is no table of the leap seconds that happened, so one on any other day of the year is accepted. `Time_Of_Day` and the other types reject a second of 60.
+- Offsets are `+hh:mm` with `hh` up to 23, or `Z`.
 - Lowercase `t` and `z`, and a space as the date-time separator, are accepted.
 - `Zoned_Date_Time` input rejects a conflicting numeric offset and zone. It also accepts a bare zone annotation.
 
@@ -184,6 +186,8 @@ Generate the fixtures with:
 ```sh
 PYTHONPATH=tools python3 tools/portable/build_portable.py data
 ```
+
+`tests/text-conformance.jai` checks `parse` and `format` of dates, date-times and times against the lists of valid and invalid strings in the JSON Schema Test Suite and the examples of RFC 3339 section 5.8. `tools/time_conformance/text_suite.py` pins them and works out the instant and canonical text of each valid date-time from the calendar. The few cases that only a table of published leap seconds could decide are left out.
 
 `tools/time_conformance/fetch.py` pins a tzdata wheel, unpacks its TZif files and writes offsets, abbreviations and gap/fold vectors using Python `zoneinfo`. `JACKET_OUTPUT_DIR` relocates these fixtures along with other repository output.
 

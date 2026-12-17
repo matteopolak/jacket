@@ -1,4 +1,23 @@
 #scope_module
+
+// SHA-256 of `text`.
+sha256 :: (text: string) -> [32] u8 {
+    return Digest.digest(.SHA256, text).bytes;
+}
+
+// HMAC-SHA-256 of `message` under `key`.
+hmac_sha256 :: (key: string, message: string) -> [32] u8 {
+    return Digest.hmac(.SHA256, key, message).bytes;
+}
+
+// PBKDF2-HMAC-SHA-256 with a 32-byte result; all zeros when `iterations` is below 1.
+pbkdf2_sha256 :: (password: string, salt: string, iterations: s64) -> [32] u8 {
+    key: [32] u8;
+
+    Digest.pbkdf2_hmac(.SHA256, password, salt, iterations, key);
+
+    return key;
+}
 // SCRAM-SHA-256 and SCRAM-SHA-256-PLUS (RFC 5802, RFC 7677, RFC 5929 tls-server-end-point).
 
 // The client side of one SCRAM exchange: what it sent and the signature it expects back.
@@ -168,7 +187,7 @@ unlock_salted :: () {
 // - salt: the decoded salt from the server.
 // - iterations: the PBKDF2 iteration count from the server.
 salted_password :: (password: string, salt: string, iterations: s64) -> [32] u8 {
-    key := Sha.sha256(tprint("%:%:%:%", password.count, password, iterations, Base64.base64_encode(salt,, temp)));
+    key := sha256(tprint("%:%:%:%", password.count, password, iterations, Base64.base64_encode(salt,, temp)));
 
     lock_salted();
 
@@ -186,7 +205,7 @@ salted_password :: (password: string, salt: string, iterations: s64) -> [32] u8 
 
     unlock_salted();
 
-    salted := Hmac.pbkdf2_hmac_sha256(password, salt, iterations);
+    salted := pbkdf2_sha256(password, salt, iterations);
 
     lock_salted();
 
@@ -258,14 +277,14 @@ prepare_password :: (password: string) -> string {
 
         hash := Tls.peer_certificate_signature_hash(stream);
         if hash == "md5" || hash == "sha1" || hash == "sha256" {
-            digest := Sha.sha256(text);
-            return copy_string(string.{ digest.count, digest.data },, temp);
+            digest := Digest.digest(.SHA256, text);
+            return copy_string(string.{ digest.bytes.count, digest.bytes.data },, temp);
         } else if hash == "sha384" {
-            digest := Sha.sha384(text);
-            return copy_string(string.{ digest.count, digest.data },, temp);
+            digest := Digest.digest(.SHA384, text);
+            return copy_string(string.{ digest.bytes.count, digest.bytes.data },, temp);
         } else if hash == "sha512" {
-            digest := Sha.sha512(text);
-            return copy_string(string.{ digest.count, digest.data },, temp);
+            digest := Digest.digest(.SHA512, text);
+            return copy_string(string.{ digest.bytes.count, digest.bytes.data },, temp);
         }
 
         return "";
@@ -286,11 +305,11 @@ scram_secret :: (password: string, iterations := 4096) -> string {
 
     Random.random_bytes(salt);
 
-    salted := Hmac.pbkdf2_hmac_sha256(prepare_password(password), string.{ salt.count, salt.data }, iterations);
+    salted := pbkdf2_sha256(prepare_password(password), string.{ salt.count, salt.data }, iterations);
     salted_text := string.{ 32, salted.data };
-    client_key := Hmac.hmac_sha256(salted_text, "Client Key");
-    stored_key := Sha.sha256(string.{ 32, client_key.data });
-    server_key := Hmac.hmac_sha256(salted_text, "Server Key");
+    client_key := hmac_sha256(salted_text, "Client Key");
+    stored_key := sha256(string.{ 32, client_key.data });
+    server_key := hmac_sha256(salted_text, "Server Key");
 
     return tprint("SCRAM-SHA-256$%:%$%:%", iterations, Base64.base64_encode(string.{ salt.count, salt.data },, temp), Base64.base64_encode(string.{ 32, stored_key.data },, temp), Base64.base64_encode(string.{ 32, server_key.data },, temp));
 }
@@ -309,19 +328,19 @@ scram_secret :: (password: string, iterations := 4096) -> string {
 scram_client_proof :: (password: string, client_first_bare: string, binding: string, server_first: string, server_nonce: string, salt: string, iterations: s64) -> final: string, server_signature: [32] u8 {
     salted := salted_password(prepare_password(password), salt, iterations);
     salted_text := string.{ 32, salted.data };
-    client_key := Hmac.hmac_sha256(salted_text, "Client Key");
-    stored_key := Sha.sha256(string.{ 32, client_key.data });
+    client_key := hmac_sha256(salted_text, "Client Key");
+    stored_key := sha256(string.{ 32, client_key.data });
 
     encoded_binding := Base64.base64_encode(binding,, temp);
     without_proof := tprint("c=%,r=%", encoded_binding, server_nonce);
     auth_message := tprint("%,%,%", client_first_bare, server_first, without_proof);
-    client_signature := Hmac.hmac_sha256(string.{ 32, stored_key.data }, auth_message);
+    client_signature := hmac_sha256(string.{ 32, stored_key.data }, auth_message);
     proof: [32] u8;
 
     for 0..31 proof[it] = client_key[it] ^ client_signature[it];
 
-    server_key := Hmac.hmac_sha256(salted_text, "Server Key");
-    signature := Hmac.hmac_sha256(string.{ 32, server_key.data }, auth_message);
+    server_key := hmac_sha256(salted_text, "Server Key");
+    signature := hmac_sha256(string.{ 32, server_key.data }, auth_message);
     final := tprint("%,p=%", without_proof, Base64.base64_encode(string.{ 32, proof.data },, temp));
 
     return final, signature;

@@ -8,6 +8,10 @@ token that starts with a top-level repo folder (`tools/x.py`, `docs/tools/y.md`)
 placeholder or variable are skipped, as are paths under GENERATED or a project's target/ folder (build products, fetched corpora)
 and the ALLOW set (mentions of files that only exist in a user's checkout).
 
+Rust, Jai and `tests/**/*.txt` files are scanned whole for `docs/**/*.md` pages they cite (an error hint, a
+comment naming the page that explains the code), which must exist; DOC_FIXTURES lists the made-up pages the
+doc tools' own tests use.
+
 Two more checks keep the docs honest. A backticked `crate::path::Item` in docs/**/*.md (`jaic::progress::mode`,
 `jacket_config::env`) must resolve: the crate is a folder under crates/, each module a file or folder below its
 src/, and the first item after the modules a definition (or a `use`) in the last module's file. Anything after
@@ -69,6 +73,9 @@ ALLOW = {"tools/build.jai", "tests/driven"}
 MENTION = re.compile(
     r"(?<![\w./$-])((?:%s)/[^\s`'\"()|,;:]*)" % "|".join(re.escape(t) for t in TOP)
 )
+# Pages that the tests of the doc tools make up; they exist only inside those tests.
+DOC_FIXTURES = {"docs/a/b.md", "docs/reference/a.md", "docs/reference/b.md", "docs/home.md"}
+DOC_CITE = re.compile(r"(?<![\w./$*{}<-])(docs/[\w./-]*?\.md)(?![\w*{}<])")
 LINK = re.compile(r"\]\(([^)\s#]+)(?:#[^)]*)?\)")
 SKIP_CHARS = set("*<>{}$[]")
 
@@ -149,6 +156,27 @@ def check_text(name, text, root=ROOT, doc_dir=None):
             if not resolved.exists():
                 errors.append(f"{name}: dead link {target}")
     return errors
+
+
+def check_cited_docs(name, text, root=ROOT):
+    """Errors for the `docs/**/*.md` pages the code or test file `text` cites that do not exist."""
+    found = {m.group(1) for m in DOC_CITE.finditer(text)}
+    return [
+        f"{name}: cites missing doc {page}"
+        for page in sorted(found)
+        if page not in DOC_FIXTURES and not (root / page).exists()
+    ]
+
+
+def cites_docs(rel):
+    """Whether `rel` is a source or test file that is scanned for cited doc pages.
+
+    Generated bindings (`declarations*.jai`) repeat the comments of the library's own headers, which
+    name that library's docs.
+    """
+    if "/declarations" in rel:
+        return False
+    return rel.endswith((".rs", ".jai")) or (rel.startswith("tests/") and rel.endswith(".txt"))
 
 
 CRATE_SPAN = re.compile(r"`([a-z][a-z0-9_]*)((?:::[A-Za-z_]\w*)+)(::\{[^}`]*\})?")
@@ -292,6 +320,8 @@ def run():
             errors += check_symbols(rel, body, crates)
         elif rel.startswith(".github/") and rel.endswith((".yml", ".yaml")):
             errors += check_text(rel, path.read_text(errors="replace"))
+        elif cites_docs(rel):
+            errors += check_cited_docs(rel, path.read_text(errors="replace"))
         elif headed(rel):
             head = header(path.read_text(errors="replace"), slashes=rel.endswith(".ts"))
             errors += check_text(rel, head)

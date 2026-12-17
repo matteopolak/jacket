@@ -527,11 +527,7 @@ impl Compiler {
             match result {
                 // Resolving the parameter reached an import that forwards this very parameter as
                 // an argument: the import is being resolved, so check the contract again later.
-                Err(error)
-                    if error
-                        .message
-                        .starts_with("circular dependency while resolving") =>
-                {
+                Err(error) if error.code == Code::CircularDependency => {
                     contract.state = ParameterContractState::Waiting;
                 }
                 Ok(()) => contract.state = ParameterContractState::Checked,

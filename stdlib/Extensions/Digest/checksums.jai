@@ -3,12 +3,14 @@
 
 #scope_module
 
-CRC32_TABLE: [256] u32 : #run crc_table(0xEDB88320);
-CRC32C_TABLE: [256] u32 : #run crc_table(0x82F63B78);
+// Eight 256-entry tables per polynomial, built at compile time: table `k` advances a byte through `k` further zero bytes, so
+// eight input bytes are folded with eight lookups and no dependency between them but the xor.
+CRC32_TABLES: [2048] u32 : #run crc_tables(0xEDB88320);
+CRC32C_TABLES: [2048] u32 : #run crc_tables(0x82F63B78);
 
-// The table of a reflected CRC with the polynomial `reflected`.
-crc_table :: (reflected: u32) -> [256] u32 {
-    table: [256] u32;
+// The tables of a reflected CRC with the polynomial `reflected`.
+crc_tables :: (reflected: u32) -> [2048] u32 {
+    tables: [2048] u32;
 
     for n: 0..255 {
         value := cast(u32) n;
@@ -18,31 +20,76 @@ crc_table :: (reflected: u32) -> [256] u32 {
             else value >>= 1;
         }
 
-        table[n] = value;
+        tables[n] = value;
     }
 
-    return table;
+    for k: 1..7 {
+        for n: 0..255 {
+            previous := tables[(k - 1) * 256 + n];
+
+            tables[k * 256 + n] = (previous >> 8) ^ tables[previous & 255];
+        }
+    }
+
+    return tables;
 }
 
-crc_update :: (value: u32, table: *[256] u32, data: [] u8) -> u32 {
+// Continues the CRC `value` over `data`, eight bytes at a time. Every index is a byte plus a multiple of 256 below 2048, so
+// no bounds check is needed.
+crc_update :: (value: u32, tables: *[2048] u32, data: [] u8) -> u32 #no_abc {
     crc := ~value;
+    p := data.data;
+    count := data.count;
+    at := 0;
 
-    for data crc = table.*[(crc ^ it) & 0xFF] ^ (crc >> 8);
+    while at + 8 <= count {
+        a := load32(p + at) ^ crc;
+        b := load32(p + at + 4);
+
+        crc = tables.*[1792 + (a & 255)] ^ tables.*[1536 + ((a >> 8) & 255)] ^ tables.*[1280 + ((a >> 16) & 255)] ^ tables.*[1024 + (a >> 24)]
+            ^ tables.*[768 + (b & 255)] ^ tables.*[512 + ((b >> 8) & 255)] ^ tables.*[256 + ((b >> 16) & 255)] ^ tables.*[b >> 24];
+        at += 8;
+    }
+
+    while at < count {
+        crc = tables.*[(crc ^ p[at]) & 255] ^ (crc >> 8);
+        at += 1;
+    }
 
     return ~crc;
 }
 
-adler_update :: (value: u32, data: [] u8) -> u32 {
+// Continues the Adler-32 `value` over `data`. Sums stay below 2^32 for blocks of up to 5552 bytes, so the modulo runs once
+// per block, and 32 bytes at a time are summed without a serial chain: `high` gains 32 times `low` plus each byte weighted by
+// its distance from the end of the group.
+adler_update :: (value: u32, data: [] u8) -> u32 #no_abc {
     low := value & 0xFFFF;
     high := value >> 16;
+    p := data.data;
+    count := data.count;
     at := 0;
 
-    // 5552 bytes is the most that cannot overflow 32 bits before the modulo.
-    while at < data.count {
-        stop := min(at + 5552, data.count);
+    while at < count {
+        stop := min(at + 5552, count);
+
+        while at + 32 <= stop {
+            sum: u32;
+            weighted: u32;
+
+            for k: 0..31 {
+                byte: u32 = p[at + k];
+
+                sum += byte;
+                weighted += byte * cast(u32) (32 - k);
+            }
+
+            high += 32 * low + weighted;
+            low += sum;
+            at += 32;
+        }
 
         while at < stop {
-            low += data[at];
+            low += p[at];
             high += low;
             at += 1;
         }

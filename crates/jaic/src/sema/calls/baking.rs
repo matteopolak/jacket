@@ -311,7 +311,6 @@ impl Compiler {
         );
         let found = self.out.packs.get(&key).copied();
 
-        crate::sema::body_probe::lookup(crate::sema::body_probe::Lookup::Packs, found.is_some());
         let data = if let Some(g) = found {
             g
         } else {

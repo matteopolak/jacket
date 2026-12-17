@@ -50,6 +50,7 @@ JAILINT_SOURCES = ["crates/jailint", "crates/jaic", "crates/jaic-syntax", "crate
 # Repository checks that read only the working tree (tools/ci/check_<name>.py), in `repo-checks` order.
 REPO_CHECKS = {"style": "check_source_style", "paths": "check_repo_paths", "ci-sources": "check_ci_sources",
                "stdlib-docs": "check_stdlib_docs", "stdlib-sources": "check_stdlib_sources", "changelog": "check_changelog", "guide-files": "check_guide_files",
+               "test-sources": "check_test_sources",
                "format-free": "check_format_free"}
 # Checks that need `jaic` built (they build it when it is not): `repo-checks` runs them, the pre-commit hook does not.
 BUILT_REPO_CHECKS = {"stdlib-docs", "stdlib-sources"}
@@ -384,11 +385,6 @@ def cmd_lint(args) -> int:
         fix = ["--fix", "--allow-dirty", "--allow-staged"] if args.fix else []
         failed |= bool(run(["cargo", "clippy", "-j", args.jobs, "--workspace", "--all-targets",
                             "--locked", *fix, "--", "-D", "warnings"]))
-        # The dev-only features compile away by default, so lint them too or they rot.
-        if not args.fix:
-            failed |= bool(run(["cargo", "clippy", "-j", args.jobs, "-p", "jaic", "--all-targets",
-                                "--locked", "--features", "body-probe,speculative-bodies",
-                                "--", "-D", "warnings"]))
     return int(failed)
 
 

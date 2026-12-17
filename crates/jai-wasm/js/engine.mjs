@@ -92,35 +92,36 @@ export async function createEngine(wasmBytes, { host, assets } = {}) {
   const runAsync = jspi ? WebAssembly.promising(api.jai_play_run) : null;
   const encoder = new TextEncoder();
   const decoder = new TextDecoder();
-  const lspExports = ["reset", "begin", "push", "dispatch", "output_len", "output_byte", "diagnostic_len", "diagnostic_byte"];
+  const lspExports = ["reset", "input", "dispatch", "output_len", "output_ptr", "diagnostic_len", "diagnostic_ptr"];
   const supportsLsp = lspExports.every(name => typeof api[`jai_lsp_${name}`] === "function");
+  // A response is decoded where the module left it: one copy, not a call per byte.
   function readLanguage(kind, limit) {
     const length = api[`jai_lsp_${kind}_len`]();
     if (!Number.isInteger(length) || length < 0 || length > limit) throw new Error("Language response byte limit exceeded.");
-    const bytes = new Uint8Array(length);
-    for (let i = 0; i < length; i++) { const byte = api[`jai_lsp_${kind}_byte`](i); if (byte < 0 || byte > 255) throw new Error("Invalid language response byte."); bytes[i] = byte; }
-    return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+    if (length === 0) return "";
+    return new TextDecoder("utf-8", { fatal: true }).decode(view(Uint8Array, api[`jai_lsp_${kind}_ptr`](), length, "language response"));
   }
   function languageCheck(status) { if (status !== 0) throw new Error(readLanguage("diagnostic", 2 * 1024 * 1024) || "Language boundary rejected the request."); }
   if (supportsLsp) languageCheck(api.jai_lsp_reset());
-  if (!["reset", "push", "finish_file", "run", "output_len", "output_byte", "error_len", "error_byte"].every(name => typeof api[`jai_play_${name}`] === "function")) throw new Error("Compiler module is missing the playground bridge.");
+  if (!["reset", "input", "finish_file", "run", "output_len", "output_ptr", "error_len", "error_ptr"].every(name => typeof api[`jai_play_${name}`] === "function")) throw new Error("Compiler module is missing the playground bridge.");
   function playRead(kind) {
     const length = api[`jai_play_${kind}_len`]();
-    const bytes = new Uint8Array(length);
-    for (let i = 0; i < length; i++) bytes[i] = api[`jai_play_${kind}_byte`](i);
-    return decoder.decode(bytes);
+    return length === 0 ? "" : decoder.decode(view(Uint8Array, api[`jai_play_${kind}_ptr`](), length, "playground response"));
   }
   function playCheck(status) { if (status !== 0) throw new Error(playRead("error") || "Playground boundary rejected the request."); }
   function panicMessage() {
     try {
-      const length = api.jai_play_panic_len();
-      const bytes = new Uint8Array(Math.min(length, 4096));
-      for (let i = 0; i < bytes.length; i++) bytes[i] = api.jai_play_panic_byte(i);
-      return decoder.decode(bytes);
+      const length = Math.min(api.jai_play_panic_len(), 4096);
+      return length === 0 ? "" : decoder.decode(view(Uint8Array, api.jai_play_panic_ptr(), length, "panic message"));
     } catch { return ""; }
   }
   // `data` is text (sent as UTF-8) or bytes.
-  function playPush(channel, data) { for (const byte of typeof data === "string" ? encoder.encode(data) : data) playCheck(api.jai_play_push(channel, byte)); }
+  function playPush(channel, data) {
+    const bytes = typeof data === "string" ? encoder.encode(data) : data;
+    const at = api.jai_play_input(channel, bytes.length);
+    if (address(at) === 0) playCheck(1);
+    if (bytes.length !== 0) view(Uint8Array, at, bytes.length, "input buffer").set(bytes);
+  }
   function prepare(files, main, { budget, args, stdin, libraryRoot } = {}) {
       if (typeof main !== "string" || !files || typeof files !== "object") throw new TypeError("play needs a file map and a main path.");
       if (budget !== undefined && (!Number.isSafeInteger(budget) || budget <= 0)) throw new RangeError("budget must be a positive integer.");
@@ -141,7 +142,7 @@ export async function createEngine(wasmBytes, { host, assets } = {}) {
       }
       // `args`: the program's argv (name first). `stdin`: its whole input; leave it out and the
       // page's `jai_stdin_read` host function supplies input as the program reads (playAsync).
-      if (args !== undefined) for (const arg of args) { if (typeof arg !== "string" || arg.includes("\0")) throw new TypeError("Every argument must be text without NUL."); playPush(3, arg); playPush(3, "\0"); }
+      if (args !== undefined) for (const arg of args) { if (typeof arg !== "string" || arg.includes("\0")) throw new TypeError("Every argument must be text without NUL."); playPush(3, `${arg}\0`); }
       if (stdin !== undefined) playPush(4, String(stdin));
   }
   function crashed(error) {
@@ -173,7 +174,10 @@ export async function createEngine(wasmBytes, { host, assets } = {}) {
       const text = JSON.stringify(message);
       if (typeof text !== "string" || text.length > 1024 * 1024) throw new Error("Language message byte limit exceeded.");
       const bytes = encoder.encode(text); if (bytes.length > 1024 * 1024) throw new Error("Language message byte limit exceeded.");
-      languageCheck(api.jai_lsp_begin()); for (const byte of bytes) languageCheck(api.jai_lsp_push(byte)); languageCheck(api.jai_lsp_dispatch());
+      const at = api.jai_lsp_input(bytes.length);
+      if (address(at) === 0) languageCheck(1);
+      view(Uint8Array, at, bytes.length, "language input").set(bytes);
+      languageCheck(api.jai_lsp_dispatch());
       const result = JSON.parse(readLanguage("output", 2 * 1024 * 1024)); if (!Array.isArray(result)) throw new Error("Invalid language response envelope."); return result;
     } } : {})
   };

@@ -120,7 +120,7 @@ impl Compiler {
             }
         }
 
-        self.src.ahead = crate::parse_ahead::ParseAhead::start(&self.options, roots).into();
+        self.src.ahead = crate::parse_ahead::ParseAhead::start(&self.options, roots);
     }
 
     /// Compile a program whose main file is `path`.
@@ -342,8 +342,6 @@ impl Compiler {
             .finish_program_inner()
             .and_then(|()| self.fail_on_rejections());
 
-        super::body_probe::report();
-        super::speculative::report();
         self.diag.with_deferred_errors(result)
     }
 

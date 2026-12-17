@@ -468,11 +468,19 @@ RECENT_REPOSITORIES = (
     "ziedbha/jai-timelinefx",
     "DemonKingSwarn/pcg32",
     "gabrielmfern/Handmade-Hero",
+    "corruptmemory/jai-wayland-handmade",
+    "mattiebw/Tremble",
+    "mattiebw/jai-box3d",
+    "apilatosba/jai_to_spirv_compiler",
+    "aceinetx/jai-zig-cc",
+    "Mano-Liaoyan/jai",
 )
 # Repositories found by the searches above that are deliberately not pinned, with the reason.
 EXCLUDED_REPOSITORIES = {
     "abhiramasonny/jaithon": "its own language that happens to use the .jai extension",
     "matteopolak/jacket": "this project",
+    "MarkRebane/learn-jai-docs": "a documentation repository, not a project",
+    "Stuart-Mouse/Stuart-Mouse.github.io": "a website repository with one small incidental game",
     "tim-programmer/ojay": "a language implementation; its .jai files are its own test programs, not a Jai project",
     "AlDanial/cloc": "its one .jai file is a test input for a line counter",
     "Chowdhury-DSP/BYOD": "an audio plugin in C++ with a small incidental Jai effect",

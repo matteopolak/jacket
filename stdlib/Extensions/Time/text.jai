@@ -30,10 +30,19 @@ parse :: ($T: Type, text: string, options: Time_Options = .{}) -> T, Time_Error 
         if r.error.kind == .NONE && r.at != text.count text_fail(*r);
         return v, r.error;
     } else #if T == Timestamp {
+        r.leap_allowed = true;
         wall := read_wall(*r);
         o := read_offset(*r);
 
         if r.error.kind == .NONE && r.at != text.count text_fail(*r);
+
+        // A leap second, `:60`, is read as the second before it. It can only be the last second of a UTC day.
+        if r.error.kind == .NONE && r.leap {
+            second_of_day := cast(s64) wall.time.hour * 3600 + cast(s64) wall.time.minute * 60 + cast(s64) wall.time.second - cast(s64) o.seconds;
+
+            if ((second_of_day % 86400) + 86400) % 86400 != 86399 text_fail(*r, .INVALID_VALUE, "a leap second is the last second of a UTC day", r.at);
+        }
+
         if r.error.kind != .NONE return .{}, r.error;
 
         v, e := to_timestamp(time_zone_fixed(o), wall);
@@ -354,6 +363,10 @@ Text_Reader :: struct {
     text: string;
     at: s64;
     error: Time_Error;
+
+    // Whether a second of 60 is accepted, and whether one was read (and taken as 59).
+    leap_allowed: bool;
+    leap: bool;
 }
 
 text_fail :: (r: *Text_Reader, kind := Time_Error_Kind.SYNTAX, message: string = "invalid time text", at: s64 = -1) {
@@ -425,17 +438,29 @@ read_clock :: (r: *Text_Reader) -> Time_Of_Day {
     sec := read_number(r, 2);
     ns: s64;
 
+    if sec == 60 && r.leap_allowed {
+        r.leap = true;
+        sec = 59;
+    }
+
     if peek(r) == 46 {
         r.at += 1;
         count: s64;
-        while peek(r) >= 48 && peek(r) <= 57 && count < 9 {
-            ns = ns * 10 + peek(r) - 48;
+        used: s64;
+
+        // Digits past the ninth are below a nanosecond: they are read and dropped.
+        while peek(r) >= 48 && peek(r) <= 57 {
+            if used < 9 {
+                ns = ns * 10 + peek(r) - 48;
+                used += 1;
+            }
+
             r.at += 1;
             count += 1;
         }
 
         if count == 0 text_fail(r);
-        for count..8 ns *= 10;
+        for used..8 ns *= 10;
     }
 
     v, e := time_of_day(h, m, sec, ns);
@@ -520,7 +545,7 @@ read_offset :: (r: *Text_Reader) -> Offset {
         sec = read_number(r, 2);
     }
 
-    if m > 59 || sec > 59 text_fail(r, .INVALID_VALUE, "invalid offset component");
+    if h > 23 || m > 59 || sec > 59 text_fail(r, .INVALID_VALUE, "invalid offset component");
 
     v, e := offset((h * 3600 + m * 60 + sec) * (ifx c == 45 then -1 else 1));
     if e.kind != .NONE text_fail(r, e.kind, e.message);

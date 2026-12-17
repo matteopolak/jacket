@@ -41,7 +41,7 @@ impl Compiler {
 
         self.ns
             .scopes
-            .push_new(Scope::new(kind, parent, module, file, proc_depth));
+            .push(Scope::new(kind, parent, module, file, proc_depth));
         let id = ScopeId(self.ns.scopes.len() as u32 - 1);
 
         if matches!(kind, ScopeKind::Module | ScopeKind::File) {
@@ -126,7 +126,6 @@ impl Compiler {
             self.scope(scope).kind,
             ScopeKind::Proc | ScopeKind::Block | ScopeKind::Macro
         ) {
-            crate::sema::body_probe::write(crate::sema::body_probe::W::EpochsNamespaceGeneration);
             self.epochs.namespace_generation += 1;
 
             if matches!(
@@ -160,12 +159,8 @@ impl Compiler {
         &self.ns.scopes[id.0 as usize]
     }
 
-    /// Returns the scope `id` for change, counting the write for `-dev_body_probe`.
+    /// Returns the scope `id` for change.
     pub fn scope_mut(&mut self, id: ScopeId) -> &mut Scope {
-        if crate::sema::body_probe::COUNTING && crate::sema::body_probe::enabled() {
-            crate::sema::body_probe::scope_written(self.ns.scopes[id.0 as usize].kind);
-        }
-
         &mut self.ns.scopes[id.0 as usize]
     }
 
@@ -267,7 +262,7 @@ impl Compiler {
         .flatten();
         let id = EntityId(self.ns.entities.len() as u32);
 
-        self.ns.entities.push_new(Entity {
+        self.ns.entities.push(Entity {
             name,
             span,
             scope,

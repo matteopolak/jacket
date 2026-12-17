@@ -48,7 +48,7 @@ struct Setup {
 /// others are skipped once it has run, [`prepare_with`]), but each is checked for the files its
 /// tests read. A test of a new generated directory needs an entry here; the test
 /// `every_generated_directory_the_stdlib_tests_read_has_a_setup` finds a missing one.
-const SETUPS: [Setup; 17] = [
+const SETUPS: [Setup; 18] = [
     Setup {
         what: "the fixture data",
         script: "tools/portable/build_portable.py",
@@ -77,6 +77,30 @@ const SETUPS: [Setup; 17] = [
         below: None,
         under: Under::Output,
         outputs: &["time-conformance/vectors.bin", "time-conformance/zoneinfo"],
+        before_build: false,
+    },
+    Setup {
+        what: "the published test vectors",
+        script: "tools/portable/build_portable.py",
+        args: &["data"],
+        mentions: &[
+            "utf8-conformance/",
+            "float-conformance/",
+            "deflate-conformance/",
+            "digest-conformance/",
+            "uuid-conformance/",
+            "time-text-conformance/",
+        ],
+        below: None,
+        under: Under::Output,
+        outputs: &[
+            "utf8-conformance/cases.txt",
+            "float-conformance/shortest.txt",
+            "deflate-conformance/cases.txt",
+            "digest-conformance/xxhash.txt",
+            "uuid-conformance/format-cases.txt",
+            "time-text-conformance/cases.txt",
+        ],
         before_build: false,
     },
     Setup {

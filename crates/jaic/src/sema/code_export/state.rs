@@ -302,10 +302,6 @@ impl crate::sema::Compiler {
             return;
         };
 
-        if crate::sema::speculative::log_expression(owner, span, ty, refine) {
-            return;
-        }
-
         let types = self.meta.export.expression_types_mut(owner);
 
         if refine {
@@ -346,7 +342,7 @@ impl Compiler {
 
         self.src
             .sources
-            .note_node_read(&format!("{record}.{field}"));
+            .note_node_read(record.as_str(), field.as_str());
     }
 
     /// Checked code asks for the type information of `ty` (`type_info`, boxing into `Any`): it
@@ -359,7 +355,7 @@ impl Compiler {
         };
 
         if let Some(record) = self.code_record_name(s) {
-            self.src.sources.note_node_read(&format!("{record}.*"));
+            self.src.sources.note_node_read(record.as_str(), "*");
         }
     }
 }

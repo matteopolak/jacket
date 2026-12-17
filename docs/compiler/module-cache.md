@@ -9,7 +9,7 @@ The rule that shapes everything: **caching only has to work for the common case.
 ## What exists today
 
 - A module instance is keyed by `(canonical entry path, parameters as written)` in `Namespaces::module_cache` (`sema/namespaces.rs`, `load_module_request` in `sema/modules/loading.rs`). Its files come from `load_file` and `declare_loaded`; `#load` adds files to the same module, `#import` makes another instance.
-- State is dense and process-wide: `FileId`, `ScopeId`, `EntityId`, `ModuleId`, `ProcId`, `TypeId`, `CodeId`, `ir::FuncId`, `GlobalId`. They are embedded in `Value`, in IR (`ir::Program`, `RelocTarget`), in spans, and in `StructInfo`. Procedure ids follow lowering order, and symbol names are built from them ([parallel type checking](parallel-sema.md)).
+- State is dense and process-wide: `FileId`, `ScopeId`, `EntityId`, `ModuleId`, `ProcId`, `TypeId`, `CodeId`, `ir::FuncId`, `GlobalId`. They are embedded in `Value`, in IR (`ir::Program`, `RelocTarget`), in spans, and in `StructInfo`. Procedure ids follow lowering order, and symbol names are built from them.
 - Checking is demand-driven: only bodies something reaches are lowered, and polymorphic instances are made at call sites (`ProcInfo::instances`, keyed by `InstanceKeyValue`s) and live in the one `Compiler`.
 - `SharedParseReuse` (`jaic-syntax/src/parser/ide.rs`) shares parse trees between compiles, keyed by `(path, FileId, platform)`. It saves parsing, not declaring.
 - `FileSystem::stamp` (size and mtime, or a content hash for virtual files) already decides when `StdlibIndex` is stale (`sema/stdlib_index.rs`).
@@ -122,7 +122,7 @@ Detection is from what jaic observed while compiling the unit, not from annotati
 | `cycle` | the unit takes part in an `#import` cycle |
 | `host-twin` | a cross build's plain `#run` reached an operation that keeps it on the target compiler ([host execution](compile-time-host-execution.md)) |
 
-The checks sit at chokepoints that exist: the `Host` trait of the interpreter, the operation dispatcher, `code_export`, the writes already counted by `Probed` tables (`body_probe.rs`, which knows which table a write goes to and the current owner), and `module_failures`. A new kind of effect that bypasses them is caught by the differential test below.
+The checks sit at chokepoints that exist: the `Host` trait of the interpreter, the operation dispatcher, `code_export` and `module_failures`. A new kind of effect that bypasses them is caught by the differential test below.
 
 ### What stays cacheable, and how common each case is
 

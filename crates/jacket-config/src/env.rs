@@ -334,11 +334,6 @@ vars! {
         default: "unset",
         summary: "The case a shared test program runs: `jacket test` builds a root's doc examples and golden programs as one program and sets it for each run.",
     }
-    SPECULATIVE_BODIES {
-        name: "JAIC_SPECULATIVE_BODIES", group: Testing, readers: [Jaic, Tests],
-        default: "unset",
-        summary: "When set, checks queued bodies speculatively first, like `-dev_speculative_bodies` (only in a `jaic` built with the `speculative-bodies` feature).",
-    }
     TEST_TMPDIR {
         name: "JAIC_TEST_TMPDIR", group: Testing, readers: [Tests],
         default: "the system temporary directory",

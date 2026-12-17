@@ -130,9 +130,9 @@ pub fn enabled() -> bool {
 }
 
 fn slot(ptr: usize) -> (usize, u64) {
-    let h = (ptr >> 4).wrapping_mul(0x9E37_79B9_7F4A_7C15) >> 20;
+    let h = ((ptr as u64) >> 4).wrapping_mul(0x9E37_79B9_7F4A_7C15) >> 20;
 
-    ((h / 64) % FILTER_WORDS, 1 << (h % 64))
+    (((h / 64) as usize) % FILTER_WORDS, 1 << (h % 64))
 }
 
 #[inline(never)]

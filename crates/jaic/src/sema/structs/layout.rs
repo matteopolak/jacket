@@ -118,7 +118,6 @@ impl Compiler {
         match layout {
             LayoutState::Done => return Ok(()),
             LayoutState::InProgress => {
-                crate::sema::body_probe::write(crate::sema::body_probe::W::EpochsInProgressMisses);
                 self.epochs.in_progress_misses += 1;
                 let name = self.ty.types.struct_info(s).name;
 
@@ -137,7 +136,6 @@ impl Compiler {
             }
         }
 
-        crate::sema::body_probe::bump(crate::sema::body_probe::C::Layout);
         self.ty.types.struct_info_mut(s).layout = LayoutState::InProgress;
         let frame = self.ed.enter(Owner::Layout(s));
 

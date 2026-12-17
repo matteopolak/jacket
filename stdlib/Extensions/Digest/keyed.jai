@@ -106,6 +106,110 @@ hkdf :: ($A: Algorithm, ikm: $I, salt: $S, info: $C, output: [] u8) -> bool {
     return done;
 }
 
+// Derives `output.count` bytes of key from a `password` and a `salt` by repeating HMAC `iterations` times (PBKDF2, RFC 8018),
+// for storing password verifiers and for protocols that ask for it, such as SCRAM. Use a random salt of 16 bytes or more per
+// password, and as many iterations as the target hardware can bear (the SCRAM default is 4096; new designs ask for far
+// more). Returns `false`, and writes nothing, when `iterations` is below 1 or `output` is longer than 2^32 - 1 digests of
+// `A`.
+//
+// ```jai
+// #import "Extensions/Digest";
+// key: [20] u8;
+// assert(pbkdf2_hmac(.SHA1, "password", "salt", 2, key));
+// assert(key[0] == 0xEA && key[19] == 0x57);
+// ```
+pbkdf2_hmac :: ($A: Algorithm, password: $P, salt: $S, iterations: int, output: [] u8) -> bool {
+    #assert keyed_algorithm(A) "Digest: pbkdf2_hmac is for MD5, SHA1 and the SHA-2 algorithms";
+
+    size :: #run digest_size(A);
+    block :: #run block_size(A);
+
+    if iterations < 1 return false;
+    if cast(u64) output.count > cast(u64) 0xFFFFFFFF * cast(u64) size return false;
+
+    key := view_of(password);
+    salt_bytes := view_of(salt);
+    pad: [block] u8;
+
+    if key.count > block {
+        hashed := digest(A, key);
+
+        memcpy(pad.data, hashed.bytes.data, hashed.bytes.count);
+        wipe(hashed.bytes.data, hashed.bytes.count);
+    } else if key.count > 0 {
+        memcpy(pad.data, key.data, key.count);
+    }
+
+    // The padded key is absorbed once; every round continues from copies of these two states.
+    inner := begin(A);
+    outer := begin(A);
+    mixed: [block] u8;
+
+    for 0..block - 1 mixed[it] = pad[it] ^ 0x36;
+
+    update(*inner, ([] u8).{ block, mixed.data });
+
+    for 0..block - 1 mixed[it] = pad[it] ^ 0x5c;
+
+    update(*outer, ([] u8).{ block, mixed.data });
+
+    wipe(pad.data, block);
+    wipe(mixed.data, block);
+
+    index: u32 = 1;
+    written := 0;
+
+    while written < output.count {
+        counter: [4] u8;
+
+        for 0..3 counter[it] = cast,trunc(u8) (index >> ((3 - it) * 8));
+
+        first := copy(inner);
+
+        update(*first, salt_bytes);
+        update(*first, ([] u8).{ 4, counter.data });
+
+        first_sum := finish(*first);
+        step := copy(outer);
+
+        update(*step, ([] u8).{ size, first_sum.bytes.data });
+
+        previous := finish(*step);
+        total := previous;
+
+        for 2..iterations {
+            first = copy(inner);
+            update(*first, ([] u8).{ size, previous.bytes.data });
+
+            first_sum = finish(*first);
+            step = copy(outer);
+            update(*step, ([] u8).{ size, first_sum.bytes.data });
+
+            previous = finish(*step);
+
+            for 0..size - 1 total.bytes[it] ^= previous.bytes[it];
+        }
+
+        count := output.count - written;
+
+        if count > size count = size;
+
+        memcpy(output.data + written, total.bytes.data, count);
+
+        wipe(first_sum.bytes.data, size);
+        wipe(previous.bytes.data, size);
+        wipe(total.bytes.data, size);
+
+        written += count;
+        index += 1;
+    }
+
+    wipe(*inner, size_of(type_of(inner)));
+    wipe(*outer, size_of(type_of(outer)));
+
+    return true;
+}
+
 // Whether two results are the same bytes, in time that does not depend on where they differ. Use it for message
 // authentication codes, tokens and any other secret; `equal_bytes` stops at the first difference.
 //

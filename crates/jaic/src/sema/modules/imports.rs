@@ -48,7 +48,6 @@ impl Compiler {
                 self.scope_mut(scope).imports[index].module = Some(module);
             }
 
-            crate::sema::body_probe::write(crate::sema::body_probe::W::EpochsMappingImports);
             self.epochs.mapping_imports += u32::from(mapping);
             let filter = self.resolve_module_filter(
                 entry.from_scope,
@@ -57,7 +56,6 @@ impl Compiler {
                 entry.import.span,
             );
 
-            crate::sema::body_probe::write(crate::sema::body_probe::W::EpochsMappingImports);
             self.epochs.mapping_imports -= u32::from(mapping);
             let filter = filter?;
 
@@ -85,7 +83,6 @@ impl Compiler {
         self.scope_mut(scope).imports[index].module = Some(module);
 
         if mapping {
-            crate::sema::body_probe::write(crate::sema::body_probe::W::EpochsNamespaceGeneration);
             self.epochs.namespace_generation += 1;
             self.epochs.declaration_generation += 1;
         }

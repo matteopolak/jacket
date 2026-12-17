@@ -46,7 +46,7 @@ Choices in the front end:
   | `examples/game2d/game` | 1,711.9 M | 1,653.8 M |
 
 - **Compile-time code checks each block only while a second interpreted thread runs.** A mutex or a thunk handed to C used to turn on a budget and baton check at every block for the rest of the build. Now only creating an interpreted thread does. A C thread that calls a thunk raises `Interp::baton_wanted` while it waits, and the running thread offers the baton at its next back-edge or call. On `focus-editor/focus` a build runs 3.6% fewer instructions (23.19 G to 22.35 G with `-threads 1 -serial_parse`).
-- **TYPECHECKED messages hold only what checked code reads.** Sema notes each member of a code record (`Code_Declaration.type_inst`, `Code_Struct.block`, `Message_Typechecked.all`) that code checked for another workspace reads or takes the address of, through `using` and polymorphic procedures too, and a record's every member when that code asks for its `type_info` or boxes it into `Any` (`Compiler::note_member_read`, `note_type_reflected`). A message leaves out the members, lists and procedure bodies nothing reads, and the nodes only they hold are never built. Reads are noted in the map of the code that made them (`SourceMap::node_reads_outside`), so a workspace's own code does not count for its messages. A read noted after a message went out does not change that message; procedure bodies are the exception, as they follow in a later message. On `focus-editor/focus` a build runs 15.7% fewer instructions than before the series (23.19 G to 19.54 G with `-threads 1 -serial_parse`; this step 20.47 G to 19.54 G), 12% fewer allocations and peaks 24% lower in memory.
+- **TYPECHECKED messages hold only what checked code reads.** Sema notes each member of a code record (`Code_Declaration.type_inst`, `Code_Struct.block`, `Message_Typechecked.all`) that code checked for another workspace reads or takes the address of, through `using` and polymorphic procedures too, and a record's every member when that code asks for its `type_info` or boxes it into `Any` (`Compiler::note_member_read`, `note_type_reflected`). A message leaves out the members, lists and procedure bodies nothing reads, and the nodes only they hold are never built. Reads are noted in the map of the code that made them (`SourceMap::node_reads_outside`), so a workspace's own code does not count for its messages. The code that reads messages is checked before the first one is made: `compiler_wait_for_message` first waits for the body of every procedure whose address the program has taken (`plugin.message = message`), as the first call through it would. A read noted after a message went out does not change that message; procedure bodies are the exception, as they follow in a later message. On `focus-editor/focus` a build runs 15.7% fewer instructions than before the series (23.19 G to 19.54 G with `-threads 1 -serial_parse`; this step 20.47 G to 19.54 G), 12% fewer allocations and peaks 24% lower in memory.
 - **Missing module names are remembered** per `namespace_generation`, so repeated misses don't re-walk re-exports.
 - **A block knows it was terminated** (`Block::terminated`), so `ir::Builder::push` reads a flag of the block it is writing instead of probing a set, and a block's first instruction reserves room for eight (`FIRST_BLOCK_INSTS`) instead of growing from four.
 - **Escape analysis reads a function once** unless a fact arrived after an instruction asked for it (`ir/escapes.rs`): a use laid out before its definition, or a load before the store it follows.
@@ -207,16 +207,17 @@ A debug build of a 96 thousand line program (216 files) with the standard librar
 What changed:
 
 - ELF and COFF objects are written to the file as the writer lays them out, not built as a second copy in memory first (Mach-O is patched after layout and still is), and the encoded debug sections move into the object instead of being copied.
+- Read-only constants (string literals, mostly) share one data object in Cranelift objects, not a symbol each; two compile units of debug information are encoded at a time; a record and a function's block list give back the room they reserved and never used.
 - The allocator hands a freed page back after 10 ms, not after a second, so the pages of data the front end freed no longer stay resident through code generation (`allocator.rs`).
 
 Peak resident memory of that build before and after, in MiB:
 
 | Threads | Before | After |
 | --- | --- | --- |
-| 1 | 654 | 577 |
-| default (8) | 757 | 654 |
+| 1 | 654 | 562 |
+| default (8) | 757 | 612 |
 
-With more threads, the compile units of debug information are encoded at the same time, and each holds its part of the tree until it is done: about 50 MB more than one thread holds.
+With more threads, debug information is encoded in two compile units at a time, since each holds its part of the tree until it is done; all eight at once held about 50 MB more.
 
 What stays, largest first: records live until the compile ends, because the struct a build program built from a record is found again by the record's id and a record can still be changed; entities and scopes live in vectors that double as they grow, so a table is copied whole while it grows and up to half of its last allocation is unused; the object writer holds every section, symbol and relocation until it has laid the file out; the stack trace pass adds about a dozen blocks to every procedure.
 

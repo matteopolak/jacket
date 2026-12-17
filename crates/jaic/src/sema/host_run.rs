@@ -33,7 +33,7 @@ impl Compiler {
         let layout = options.layout();
         let mut host = Compiler::new(options.clone(), self.src.fs.clone());
 
-        host.src.sources = self.src.sources.clone().into();
+        host.src.sources = self.src.sources.clone();
         let source_count = self.src.sources.len();
 
         // The host compiler only links to its registry; this evaluation owns it.
@@ -41,7 +41,7 @@ impl Compiler {
             let (shared, provider) =
                 crate::build::isolated_host_environment(&parent, options, self.src.fs.clone());
 
-            host.ct.interp = crate::interp::Interp::new(provider, layout).into();
+            host.ct.interp = crate::interp::Interp::new(provider, layout);
             host.ct.interp.link_workspaces(&shared);
             Some(shared)
         } else {
@@ -53,7 +53,7 @@ impl Compiler {
                 ))
             })?;
 
-            host.ct.interp = crate::interp::Interp::new(provider, layout).into();
+            host.ct.interp = crate::interp::Interp::new(provider, layout);
             None
         };
 

@@ -1,11 +1,10 @@
 //! Matching arguments against a candidate and baking automatic variants.
 use std::sync::Arc;
 
-use super::poly_hints::CANNOT_INFER;
 use super::slots::{assign_slots, header_poly_names, pattern_specificity};
 use super::{AutoBake, CallArg, Candidate, Slot, const_marker};
 use crate::ast::ExprKind as E;
-use crate::diagnostics::Code;
+use crate::diagnostics::{ArgumentFault, Code, Data};
 use crate::sema::convert;
 use crate::sema::lower::Operand;
 use crate::sema::{Compiler, Diagnostic, ProcId, Result, Span, TypeId, Value, ast, err, ir};
@@ -140,7 +139,12 @@ impl Compiler {
             let bindings = self.infer_bindings(proc, &header, &slots, args, span)?;
 
             proc_id = self.instantiate(proc, bindings, span)?;
-            self.note_call_instance(span, proc_id);
+            let made = self.meta.export.call_instances.entry(span).or_default();
+
+            if !made.contains(&proc_id) {
+                made.push(proc_id);
+            }
+
             // Only inferring a type costs; fixing a constant (`$text: string`) infers nothing.
             let inferred = u32::from(!poly_vars.is_empty());
 
@@ -254,9 +258,12 @@ impl Compiler {
         let arg = &args[arg_at];
 
         self.arg_cost(arg, ty, macro_call).map_err(|d| {
-            if d.message.starts_with(CANNOT_INFER) {
+            if matches!(
+                d.data,
+                Data::Argument(ArgumentFault::CannotInfer | ArgumentFault::CannotInferBecause)
+            ) {
                 Box::new(self.with_literal_param_notes(*d, param, arg, ty))
-            } else if d.message.contains("does not match parameter type") {
+            } else if d.data == Data::Argument(ArgumentFault::TypeMismatch) {
                 Box::new(self.with_length_notes(*d, header, slots, args, param, arg))
             } else {
                 d

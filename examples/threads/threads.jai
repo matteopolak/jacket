@@ -1,5 +1,5 @@
-// The browser/WASI build uses the private compiler runtime provider.
-// Other targets retain the original native Thread consumer.
+// The browser/WASI build runs threads on the cooperative scheduler in cooperative.jai.
+// Other targets use the native Thread module.
 #if OS == .WASM {
     #load "cooperative.jai";
 } else {

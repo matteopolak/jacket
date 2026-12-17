@@ -26,7 +26,7 @@ impl Compiler {
 
         for operand in [a, b] {
             if matches!(operand.kind, ast::ExprKind::Ifx { .. }) {
-                self.set_ifx_operand(operand.span);
+                self.pr.ifx_operands.insert(operand.span);
             }
         }
 

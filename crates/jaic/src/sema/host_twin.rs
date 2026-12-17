@@ -194,7 +194,7 @@ impl Compiler {
         twin.meta.twin = true;
         twin.meta.workspace = self.meta.workspace;
         // One file table, so a span of either compiler names the same file in both.
-        twin.src.sources = self.src.sources.share().into();
+        twin.src.sources = self.src.sources.share();
         let workspaces = self.ct.interp.workspaces();
         let provider = match &workspaces {
             Some(shared) => crate::build::host_provider(shared, os),
@@ -208,7 +208,7 @@ impl Compiler {
             })?,
         };
 
-        twin.ct.interp = crate::interp::Interp::new(provider, layout).into();
+        twin.ct.interp = crate::interp::Interp::new(provider, layout);
         twin.ct.interp.in_host_twin = true;
 
         if let Some(shared) = workspaces {

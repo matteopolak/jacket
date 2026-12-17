@@ -75,9 +75,11 @@ pub fn describe<S: Copy + Send + Sync>(
 ) -> R<Encoded<S>> {
     let name = CompileUnitName::of(program);
     let parts = split_by_weight(funcs, program.debug_globals.len() * GLOBAL_WEIGHT);
+    let gate = Gate::new(MAX_ENCODING);
     let built = jaic::pool::units(
         parts.len(),
         |unit| {
+            let _turn = gate.enter();
             let mut writer = Writer::new(program, &name, producer);
 
             for (place, f) in parts[unit] {
@@ -98,6 +100,53 @@ pub fn describe<S: Copy + Send + Sync>(
     );
 
     Ok(Encoded::concat(built.into_iter().collect::<R<Vec<_>>>()?))
+}
+
+/// Units built at the same moment. Each holds its share of the debug tree until it is encoded, so
+/// all of them at once hold the whole tree; two keep the pool busy and make the rest wait.
+const MAX_ENCODING: usize = 2;
+
+/// Lets a few callers in at a time.
+struct Gate {
+    open: std::sync::Mutex<usize>,
+    freed: std::sync::Condvar,
+}
+
+/// Held while a unit is built; gives its place back when dropped.
+struct Turn<'a>(&'a Gate);
+
+impl Gate {
+    fn new(places: usize) -> Self {
+        Gate {
+            open: std::sync::Mutex::new(places),
+            freed: std::sync::Condvar::new(),
+        }
+    }
+
+    fn enter(&self) -> Turn<'_> {
+        let lock = self
+            .open
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let mut open = self
+            .freed
+            .wait_while(lock, |open| *open == 0)
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+
+        *open -= 1;
+        Turn(self)
+    }
+}
+
+impl Drop for Turn<'_> {
+    fn drop(&mut self) {
+        *self
+            .0
+            .open
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) += 1;
+        self.0.freed.notify_one();
+    }
 }
 
 /// The DWARF register that holds the frame pointer.
@@ -952,6 +1001,31 @@ mod tests {
     use gimli::SectionId::{DebugInfo, DebugStr};
 
     use super::*;
+
+    /// With eight units due and two places, never more than two are built at once.
+    #[test]
+    fn units_are_built_two_at_a_time() {
+        use std::sync::atomic::{AtomicUsize, Ordering::SeqCst};
+
+        let (inside, most) = (AtomicUsize::new(0), AtomicUsize::new(0));
+        let gate = Gate::new(MAX_ENCODING);
+
+        std::thread::scope(|scope| {
+            for _ in 0..8 {
+                scope.spawn(|| {
+                    let _turn = gate.enter();
+                    let now = inside.fetch_add(1, SeqCst) + 1;
+
+                    most.fetch_max(now, SeqCst);
+                    std::thread::sleep(std::time::Duration::from_millis(5));
+                    inside.fetch_sub(1, SeqCst);
+                });
+            }
+        });
+
+        assert_eq!(inside.load(SeqCst), 0);
+        assert!((1..=MAX_ENCODING).contains(&most.load(SeqCst)));
+    }
 
     fn reloc(offset: usize, target: RelocationTarget, addend: i64) -> Relocation {
         Relocation {

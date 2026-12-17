@@ -13,9 +13,9 @@ ws_accept_key :: (key: string) -> string {
     if key.count memcpy(input.data, key.data, key.count);
 
     memcpy(input.data + key.count, WS_GUID.data, WS_GUID.count);
-    digest := Sha.sha1(input);
+    digest := Digest.digest(.SHA1, input);
 
-    return Base64.base64_encode(string.{ digest.count, digest.data });
+    return Base64.base64_encode(string.{ digest.bytes.count, digest.bytes.data });
 }
 
 // Parses a `Sec-WebSocket-Extensions` header into permessage-deflate settings; `enabled` stays
@@ -115,7 +115,7 @@ ws_negotiate :: (value: string, role := Ws_Role.SERVER) -> Ws_Deflate, Ws_Error 
 #scope_module
 #import "String";
 Base64 :: #import "Base64";
-Sha :: #import,file "../../internal/crypto/sha.jai";
+Digest :: #import "Extensions/Digest";
 
 WS_GUID :: "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
 

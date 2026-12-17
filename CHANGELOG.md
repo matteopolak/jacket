@@ -27,7 +27,7 @@ UI signals, and one module each for files, digests, text and the system.
 - `multiply_64bits_with_overflow` is one widening multiply instead of four 32-bit ones.
 - `Extensions/SIMD` has the arm64 and x86-64 SHA-1, SHA-256 and SHA-512 instructions as procedures, and `cpu_features` reports them.
 - `Extensions/File` has atomic writes, streams, sorted listings, glob, copy, move, links, locks, disk space, temp files and mapping.
-- `Extensions/Digest` has MD5, SHA-1, SHA-2, CRCs, FNV-1a, xxHash, XXH3, Meow, `hmac`, `hkdf` and a constant-time `equal`.
+- `Extensions/Digest` has MD5, SHA-1, SHA-2, CRCs, FNV-1a, xxHash, XXH3, Meow, `hmac`, `hkdf`, `pbkdf2_hmac` and a constant-time `equal`.
 - `Extensions/System` has environment variables, `run` with captured output and exit status, and host and user name.
 - `Extensions/Text` has strict UTF-8, vectorized search, trim, split, join, replace, case and whole-number parsing.
 
@@ -104,6 +104,10 @@ The Json and Toml generators share one core, which removed three differences bet
 - `free_toml` leaves a `skip_deserializing` field alone, as `free_json` does, where it freed a literal stored there.
 - A quoted empty name, `@toml(rename="")`, is a key, as it is in Json.
 - `@json(flatten)` on a `Variant` field is reported by name, where it produced code that did not compile.
+- `Extensions/Deflate` reports a gzip header with a wrong byte as invalid, not as a stream cut short.
+- `Extensions/Time` reads a leap second (`23:59:60Z`) in a timestamp as the second before it.
+- `Extensions/Time` drops fraction digits past the ninth, and rejects a UTC offset of 24 hours or more.
+- `Extensions/Time` follows jiff 1.0: `Zoned` is now `Zoned_Date_Time`, and `to_zoned` and `zoned` are `to_zoned_date_time` and `zoned_date_time`.
 
 #### Tools and editors
 

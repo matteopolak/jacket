@@ -47,7 +47,7 @@ Algorithms and file formats that are published openly (RFCs, papers, the Unicode
 | Hash_Map | `stdlib/Extensions/Hash_Map/` | Abseil SwissTable; hashbrown | Apache-2.0; MIT OR Apache-2.0 | Sixteen-slot probing |
 | Tlsf | `stdlib/Extensions/Tlsf/` | Masmano, Ripoll, Crespo and Real, 2004 | A published algorithm | The two-level segregated fit design |
 | Number text | `stdlib/Extensions/Json/number.jai`, `pow5.jai`, `pow10.jai`, `stdlib/Basic/` | Lemire (Eisel-Lemire, fast_float); Giulietti (Schubfach) | Published algorithms; tables built by their recipes | Float parsing and shortest printing |
-| Random and hashes | `stdlib/internal/random/`, `stdlib/md5/md5.jai`, `stdlib/internal/crypto/` | PCG (O'Neill); RFC 1321; FIPS 180 | Published algorithms | Standard algorithms and constants |
+| Random and hashes | `stdlib/internal/random/`, `stdlib/md5/md5.jai`, `stdlib/internal/crypto/`, `stdlib/Extensions/Digest/` | PCG (O'Neill); RFC 1321; FIPS 180 | Published algorithms | Standard algorithms and constants |
 | Protocol tables | `stdlib/Extensions/Http/hpack_huffman.jai`, `stdlib/Extensions/Deflate/tables.jai` | RFC 7541 appendix B; RFC 1951 | IETF standards | Code and block tables |
 
 ## Game libraries
@@ -80,6 +80,13 @@ These are downloaded from a pinned revision into `target/` or a cache, checked a
 | csv-spectrum | `tools/csv_conformance/fetch.py` | maxogden/csv-spectrum | BSD 2-Clause (declared in its `package.json`) |
 | glTF sample models and validator | `tools/gltf_conformance/fetch.py` | KhronosGroup | Per asset; checked per model |
 | TZif data | `tools/time_conformance/fetch.py` | The tzdata wheel (IANA time zone data) | Wheel Apache-2.0; the zone data is public domain |
+| UTF-8 stress test | `tools/utf8_conformance/fetch.py` | Markus Kuhn, `UTF-8-test.txt` | CC BY 4.0 (stated in the file) |
+| Float parsing corpus | `tools/float_conformance/fetch.py` | nigeltao/parse-number-fxx-test-data | Apache-2.0; the files list the projects they were extracted from |
+| Inflate cases | `tools/deflate_conformance/fetch.py` | madler/zlib, `test/infcover.c`, v1.3.1; golang/go compress/flate test data | zlib license; BSD 3-Clause |
+| SHA test vectors | `tools/digest_conformance/fetch.py` | NIST CAVP `shabytetestvectors.zip` | Work of the US government |
+| CRC catalogue | `tools/digest_conformance/fetch.py` | reveng CRC catalogue (parameters and check values only) | The page states no license |
+| xxHash sanity vectors | `tools/digest_conformance/fetch.py` | Cyan4973/xxHash, `tests/sanity_test_vectors.h`, v0.8.3 | The repository's `LICENSE` (kept with the data) |
+| UUID and time text examples | `tools/uuid_conformance/fetch.py`, `tools/time_conformance/text_suite.py` | RFC 9562 and RFC 3339; json-schema-org/JSON-Schema-Test-Suite format tests | IETF Trust (RFCs); MIT |
 | WebSocket peer | `tools/websocket_conformance/fetch.py` | python-websockets | BSD 3-Clause |
 | Protobuf schema sets | `tools/protobuf_schemas/fetch.py` | Real-world `.proto` files, one pin each | Per project |
 | Unicode test suites | `tools/unicode_text_conformance/fetch.py` | Unicode, Inc. | Unicode License v3 |
