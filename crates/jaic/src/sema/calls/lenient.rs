@@ -1,9 +1,8 @@
 //! Rejections of constructs the checker can read past, and the help for operators nothing
 //! reaches.
 //!
-//! Every leniency is reported through `leniency_warning`: one diagnostic code
-//! per leniency (`Code::LENIENCIES`), one shared note, and silence for code that is not the user's (an imported
-//! module, bundled or not).
+//! Each leniency has its own diagnostic code and is recorded with `Compiler::reject`: the compile
+//! carries on, so one run reports every such construct, and `finish_program` fails with the first.
 
 use super::operators::binop_text;
 use super::{

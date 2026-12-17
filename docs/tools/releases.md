@@ -26,7 +26,7 @@
 
 ### Nix
 
-`flake.nix` packages `jaic` (with `jailsp` and `jailint`, `nix/jaic.nix`) and `jaifmt` (`nix/jaifmt.nix`), with `apps`, an overlay and a dev shell.
+`flake.nix` packages `jaic` (with `jacket`, `jailsp`, `jailint` and the debugger visualizers, `nix/jaic.nix`) and `jaifmt` (`nix/jaifmt.nix`), with `apps`, an overlay and a dev shell.
 
 ```sh
 nix run github:matteopolak/jacket -- hello.jai -interp
@@ -35,6 +35,7 @@ nix develop     # then cargo build -p jaic-cli --locked
 
 - The layout matches the archives: real binaries in `libexec/jaic/` beside `stdlib/`, with `makeWrapper` scripts in `bin/`. Rust comes from `rust-toolchain.toml` via `rust-overlay`; LLVM is nixpkgs' `llvmPackages_23`.
 - **Updating:** `nix flake update` (the `nix` job fails if `flake.lock` is stale); a new LLVM major changes `llvmPackages_NN` and the prefix name in both nix files; anything `jaic` reads at run time must be in the `fileset` in `nix/jaic.nix` and copied in `postInstall`.
+- The package has no `native-libs/`: those libraries are built from pinned sources that need network access, which the Nix build does not have. Libraries a program links come from the store or the system.
 - Programs built by the Nix `jaic` use the store's glibc, so they aren't portable to non-Nix systems.
 - On macOS the wrapper sets `JAIC_LINKER` to the store's `cc`: jaic would otherwise run the selected Xcode's `ld`, and the build sandbox has an SDK but no Xcode.
 

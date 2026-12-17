@@ -141,4 +141,4 @@ pub(super) fn index(site: &Site) -> String {
 
 #[cfg(test)]
 #[path = "search_tests.rs"]
-mod legacy_tests;
+mod tests;

@@ -1,8 +1,8 @@
 //! Rejections of forms the checker can read past, found while
 //! checking rather than while parsing (the parser's are in `lenient.rs`).
 //!
-//! Each builds its warning through `leniency_warning`, so it is silent outside the program's own
-//! files; the callers sit where jaic takes the lenient path.
+//! Each records its diagnostic with `Compiler::reject`; the callers sit where jaic takes the
+//! lenient path.
 
 use super::{Compiler, Diagnostic, Span, Sym, TypeId};
 use crate::diagnostics::Code;

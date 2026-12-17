@@ -17,38 +17,56 @@ pub struct Manifest {
     pub dependencies: BTreeMap<String, Dependency>,
 }
 
-/// The tables of `text` that a dependency may set. `None` when the text is not TOML.
-pub fn read_text(text: &str) -> Option<Manifest> {
-    let table: toml::Table = text.parse().ok()?;
-    let package: Package = table
-        .get("package")
-        .and_then(|v| v.clone().try_into().ok())
-        .unwrap_or_default();
-    let dependencies: BTreeMap<String, Dependency> = table
-        .get("dependencies")
-        .and_then(|v| v.clone().try_into().ok())
-        .unwrap_or_default();
+/// The tables of `text` that a dependency may set. An error says what is invalid: the text is not
+/// TOML, or `[package]` or `[dependencies]` does not read (with the key it stopped at).
+pub fn read_text(text: &str) -> Result<Manifest, String> {
+    let table: toml::Table = text.parse().map_err(|e: toml::de::Error| e.to_string())?;
+    let package: Package = match table.get("package") {
+        Some(value) => value
+            .clone()
+            .try_into()
+            .map_err(|e: toml::de::Error| format!("`[package]` is invalid: {e}"))?,
+        None => Package::default(),
+    };
+    let dependencies: BTreeMap<String, Dependency> = match table.get("dependencies") {
+        Some(value) => value
+            .clone()
+            .try_into()
+            .map_err(|e: toml::de::Error| format!("`[dependencies]` is invalid: {e}"))?,
+        None => BTreeMap::new(),
+    };
 
-    Some(Manifest {
+    Ok(Manifest {
         package,
         dependencies,
     })
 }
 
-/// The manifest of the checkout at `dir`; `None` without a `jacket.toml` or when it is invalid.
-pub fn read(dir: &Path) -> Option<Manifest> {
-    read_text(&std::fs::read_to_string(dir.join(FILE_NAME)).ok()?)
+/// The manifest of the checkout at `dir`; `None` without a `jacket.toml`. A file that cannot be
+/// read or is invalid is an error naming it.
+pub fn read(dir: &Path) -> Result<Option<Manifest>, String> {
+    let path = dir.join(FILE_NAME);
+    let text = match std::fs::read_to_string(&path) {
+        Ok(text) => text,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(e) => return Err(format!("{}: {e}", path.display())),
+    };
+
+    read_text(&text)
+        .map(Some)
+        .map_err(|why| format!("{}: {why}", path.display()))
 }
 
 /// The manifest of a workspace member's folder, with its workspace's shared tables applied
 /// (a member's `version` or `jacket-version` may come from `[workspace.package]`).
-pub fn read_member(dir: &Path) -> Option<Manifest> {
+pub fn read_member(dir: &Path) -> Result<Manifest, String> {
     let location = jacket_config::Location {
         dir: dir.to_path_buf(),
     };
-    let loaded = jacket_config::load_at(&jacket_config::Disk, location).ok()?;
+    let loaded = jacket_config::load_at(&jacket_config::Disk, location)
+        .map_err(|e| format!("{}: {e}", dir.join(FILE_NAME).display()))?;
 
-    Some(Manifest {
+    Ok(Manifest {
         package: loaded.config.package,
         dependencies: loaded.config.dependencies,
     })
@@ -56,22 +74,31 @@ pub fn read_member(dir: &Path) -> Option<Manifest> {
 
 /// Whether a workspace member is offered as a dependency: a member marked `publish = false` is
 /// internal to its repository.
-fn published(member: &jacket_config::workspace::Member) -> bool {
-    read_member(&member.dir).is_none_or(|m| m.package.publish != Some(false))
+fn published(member: &jacket_config::workspace::Member) -> Result<bool, String> {
+    Ok(read_member(&member.dir)?.package.publish != Some(false))
 }
 
 /// The package names of the workspace at `checkout` that can be depended on; empty when it is
-/// not a workspace.
-pub fn member_names(checkout: &Path) -> Vec<String> {
-    jacket_config::workspace::members(&jacket_config::Disk, checkout)
-        .map(|found| {
-            found
-                .into_iter()
-                .filter(published)
-                .map(|m| m.name)
-                .collect()
-        })
-        .unwrap_or_default()
+/// not a workspace. A member whose `jacket.toml` is invalid is an error.
+pub fn member_names(checkout: &Path) -> Result<Vec<String>, String> {
+    let Ok(found) = jacket_config::workspace::members(&jacket_config::Disk, checkout) else {
+        return Ok(Vec::new());
+    };
+
+    published_names(found)
+}
+
+/// The names of the members that are offered as dependencies.
+fn published_names(members: Vec<jacket_config::workspace::Member>) -> Result<Vec<String>, String> {
+    let mut names = Vec::new();
+
+    for member in members {
+        if published(&member)? {
+            names.push(member.name);
+        }
+    }
+
+    Ok(names)
 }
 
 /// Where the module `name` of a repository is, relative to `checkout`. A repository that
@@ -85,7 +112,7 @@ pub fn find_member(checkout: &Path, name: &str) -> Result<String, String> {
         jacket_config::workspace::members(&jacket_config::Disk, checkout).unwrap_or_default();
 
     if let Some(member) = members.iter().find(|m| m.name == name) {
-        if !published(member) {
+        if !published(member)? {
             return Err(format!(
                 "{name} is internal to the repository (`publish = false`), so it is not offered as a dependency"
             ));
@@ -108,7 +135,7 @@ pub fn find_member(checkout: &Path, name: &str) -> Result<String, String> {
 
         let mut path = folder.join("/");
 
-        if let Some(module) = read_member(&member.dir).and_then(|m| m.package.module) {
+        if let Some(module) = read_member(&member.dir)?.package.module {
             let module = module.trim_matches('/');
 
             if !module.is_empty() {
@@ -134,11 +161,7 @@ pub fn find_member(checkout: &Path, name: &str) -> Result<String, String> {
         }
     }
 
-    let mut found: Vec<String> = members
-        .into_iter()
-        .filter(published)
-        .map(|m| m.name)
-        .collect();
+    let mut found = published_names(members)?;
 
     found.extend(roots.iter().flat_map(|root| modules_under(checkout, root)));
     found.sort();
@@ -327,8 +350,29 @@ mod tests {
             manifest.dependencies["utf8"].version.as_deref(),
             Some("^0.4")
         );
-        assert!(read_text("[package\n").is_none());
+        assert!(read_text("[package\n").is_err());
         assert_eq!(read_text("").unwrap(), Manifest::default());
+    }
+
+    #[test]
+    fn an_invalid_manifest_is_an_error_that_names_the_file_and_the_key() {
+        let error = read_text("[package]\njacket-version = 5\n").unwrap_err();
+
+        assert!(
+            error.contains("[package]") && error.contains("jacket-version"),
+            "{error}"
+        );
+        let error = read_text("[dependencies]\nutf8 = 3\n").unwrap_err();
+
+        assert!(error.contains("[dependencies]"), "{error}");
+
+        let dir = test_support::TempDir::new("dep-package-invalid");
+
+        assert_eq!(read(&dir).unwrap(), None);
+        dir.write("jacket.toml", "[package\n");
+        let error = read(&dir).unwrap_err();
+
+        assert!(error.contains("jacket.toml"), "{error}");
     }
 
     #[test]

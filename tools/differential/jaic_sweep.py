@@ -409,7 +409,7 @@ def ingest_coverage(exe, source):
     if not runs:
         return
     name = re.sub(r"[^A-Za-z0-9_.-]", "_", f"{source.parent.name}_{source.stem}")
-    subprocess.run(
+    done = subprocess.run(
         [
             sys.executable,
             str(ROOT / "tools/coverage/report.py"),
@@ -420,8 +420,11 @@ def ingest_coverage(exe, source):
             str(COVERAGE_DIR / f"{name}.json"),
             *runs,
         ],
-        check=False,
+        capture_output=True,
+        text=True,
     )
+    if done.returncode != 0:
+        sys.exit(f"coverage ingest of {source} failed (exit {done.returncode}):\n{done.stdout}{done.stderr}")
 
 
 # `run_native`'s status for a program whose build writes no executable.

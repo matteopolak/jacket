@@ -1,4 +1,4 @@
-# jaic (with its code generation library), jailsp and jailint, built with the LLVM 23 backend and
+# jaic (with its code generation library), jacket, jailsp and jailint, built with the LLVM 23 backend and
 # installed next to `stdlib/` the way the release archives lay them out (see docs/tools/releases.md).
 {
   lib,
@@ -51,8 +51,9 @@ rustPlatform.buildRustPackage {
       ../examples
       # A workspace member: cargo reads its manifest even though no build here uses it.
       ../tools/rust-spacing
-      # jaic-native embeds the natvis file in every PDB it links.
-      ../editors/debugger/jai.natvis
+      # jaic-native embeds the natvis file in every PDB it links; the archives also ship the
+      # debugger visualizers, which `jacket debugger` points at.
+      ../editors/debugger
       # jaic-syntax embeds the source catalogues that `Sources:` lines link to.
       ../docs/sources/code.md
       ../docs/sources/videos.md
@@ -73,6 +74,8 @@ rustPlatform.buildRustPackage {
     "jaic-cli"
     "-p"
     "jaic-backend"
+    "-p"
+    "jacket"
     "-p"
     "jai-language-server"
     "-p"
@@ -111,16 +114,20 @@ rustPlatform.buildRustPackage {
   postInstall = ''
     dir=$out/libexec/jaic
     mkdir -p $dir
-    mv $out/bin/jaic $out/bin/jailsp $out/bin/jailint $dir/
+    mv $out/bin/jaic $out/bin/jacket $out/bin/jailsp $out/bin/jailint $dir/
     # jaic opens the code generation library from beside its executable.
     mv $out/lib/libjaic_backend* $dir/
     cp -R stdlib $dir/
     # The stdlib's own tests and fixtures (stdlib/**/tests) are not part of a module.
     find $dir/stdlib -type d -name tests -prune -exec rm -rf {} +
+    # `jacket debugger` prints the paths of the visualizers beside the real executable.
+    cp -R editors/debugger $dir/debugger
+    rm -rf $dir/debugger/__pycache__
     makeWrapper $dir/jaic $out/bin/jaic \
       --set-default JAI_LIBCLANG ${libclang} \
       ${lib.optionalString stdenv.hostPlatform.isDarwin "--set-default JAIC_LINKER ${stdenv.cc}/bin/cc"} \
       --suffix PATH : ${toolPath}
+    makeWrapper $dir/jacket $out/bin/jacket
     makeWrapper $dir/jailsp $out/bin/jailsp
     makeWrapper $dir/jailint $out/bin/jailint
   '';
@@ -139,6 +146,8 @@ rustPlatform.buildRustPackage {
     test "$status" = 42
     $out/bin/jaic hello.jai -interp | grep -qx 'hello from nix'
     $out/bin/jailint -D warnings hello.jai
+    $out/bin/jacket version | grep -q jacket
+    test -f $out/libexec/jaic/debugger/jai.natvis
     $out/bin/jaic hello.jai -exe hello
     ./hello | grep -qx 'hello from nix'
     $out/bin/jaic record.jai -exe record

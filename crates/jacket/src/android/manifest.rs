@@ -1,5 +1,7 @@
 //! The `AndroidManifest.xml` of an app that is one native activity.
 
+use crate::markup::escape;
+
 /// The text of the manifest for `package`, whose native activity loads `lib<library>.so`.
 /// `exported` is written when the platform the manifest is built against knows the attribute
 /// (API 31, which also requires it).
@@ -31,13 +33,6 @@ pub(crate) fn generate(package: &str, label: &str, library: &str, exported: bool
 </manifest>
 "#
     )
-}
-
-fn escape(text: &str) -> String {
-    text.replace('&', "&amp;")
-        .replace('<', "&lt;")
-        .replace('>', "&gt;")
-        .replace('"', "&quot;")
 }
 
 /// An application id (`dev.jacket.hello_world`) and a library name (`hello_world`) for a project
@@ -74,6 +69,13 @@ mod tests {
         assert!(text.contains("Hi &amp; &lt;bye&gt;"));
         assert!(!text.contains("exported"));
         assert!(generate("p", "l", "x", true).contains(r#"android:exported="true""#));
+    }
+
+    #[test]
+    fn a_label_with_a_control_character_stays_well_formed_xml() {
+        let text = generate("dev.jacket.hi", "Hi\u{7}", "hi", false);
+
+        assert!(text.contains(r#"android:label="Hi?""#), "{text}");
     }
 
     #[test]

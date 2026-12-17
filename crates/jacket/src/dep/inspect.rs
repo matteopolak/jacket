@@ -48,15 +48,18 @@ pub(super) fn inspect(
     let manifest = match &member_module {
         Some(module) => {
             jacket_config::workspace::member_of(&jacket_config::Disk, &checkout, module)
-                .and_then(|dir| package::read_member(&dir))
+                .map(|dir| package::read_member(&dir))
+                .transpose()
         }
         None => package::read(&checkout),
     }
+    .map_err(|why| DepError::new(format!("{name}: {why}")))?
     .unwrap_or_default();
     let asked_module = member_module.as_deref().or(asked_module);
 
     if member.is_none() && asked_module.is_none() && manifest.package.module.is_none() {
-        let members = package::member_names(&checkout);
+        let members = package::member_names(&checkout)
+            .map_err(|why| DepError::new(format!("{name}: {why}")))?;
 
         if !members.is_empty() && !checkout.join("module.jai").is_file() {
             return Err(DepError::new(format!(
@@ -157,7 +160,7 @@ pub(super) fn requirements(
         }
 
         let dir = path.under(&project.dir);
-        let Some(manifest) = package::read(&dir) else {
+        let Some(manifest) = package::read(&dir).map_err(DepError::new)? else {
             continue;
         };
         let nested = ctx.git.submodules(&dir)?;

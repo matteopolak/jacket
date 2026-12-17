@@ -153,13 +153,23 @@ impl Compiler {
         self.src.program_sources.push(source.clone());
 
         if let Some(twin) = self.ct.twin.compiler.as_mut()
-            && twin
-                .add_source(source)
-                .and_then(|()| twin.expand_all())
-                .is_err()
+            && let Err(reason) = twin.add_source(source).and_then(|()| twin.expand_all())
         {
             self.ct.twin.unavailable = true;
+            self.warn_twin_unavailable(Span::NONE, &reason);
         }
+    }
+
+    /// Say that compile-time code now runs on the target compiler, and why.
+    fn warn_twin_unavailable(&mut self, span: Span, reason: &Diagnostic) {
+        self.warn(Diagnostic::new(
+            Code::HostTwinUnavailable,
+            span,
+            format!(
+                "compile-time code runs on the target compiler: the host compiler could not be made: {}",
+                reason.message
+            ),
+        ));
     }
 
     fn host_twin_wanted(&self, flags: &[ast::Ident]) -> bool {
@@ -281,11 +291,8 @@ impl Compiler {
                     return Err(reason);
                 }
                 Err((reason, false)) => {
-                    if jacket_config::env::HOST_TWIN_DEBUG.os().is_some() {
-                        eprintln!("jaic: no host twin: {}", self.render(&reason));
-                    }
-
                     self.ct.twin.unavailable = true;
+                    self.warn_twin_unavailable(span, &reason);
 
                     return Ok(None);
                 }

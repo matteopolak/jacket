@@ -179,7 +179,6 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | `fetch_mini_test.py` | Fetch mini.test, the Neovim plugin tests' runner, at the commit pinned in .github/pins.json. | tools |
 | `json_bench_data.py` | Fetch the real-world inputs for `jacket bench --path stdlib/Extensions/Json`. | - |
 | `lsp_partial_edits.py` | Run source-built IDE correctness checks in timeout-isolated per-file processes. | - |
-| `move_internal_module.py` | Move a single-file module of `stdlib/internal` into the one module that imports it. | - |
 | `pre_push_clippy.py` | Clippy for the crates a push changes, and the stdlib tests its stdlib changes can affect. | hook, tools |
 | `render_packages.py` | Render the Homebrew formula and the Scoop manifest for a release from packaging/. | CI, tools |
 
@@ -274,7 +273,7 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | `gen_ease_cases.py` | Generate stdlib/Extensions/Ease/tests/generated.jai: reference values for curves, bezier, steps, damp and springs. | tools |
 | `gen_io_uring.py` | Generate stdlib/Extensions/Io_Uring/bindings.jai from the kernel's UAPI header linux/io_uring.h. | tools |
 | `gen_regex_unicode.py` | Generate stdlib/Extensions/Regex/unicode_data.jai from the Unicode Character Database. | tools |
-| `gen_unicode_text.py` | Generate compact normalization and segmentation tables from the shared pinned UCD. | tools |
+| `gen_unicode_text.py` | Generate compact normalization, segmentation and terminal column width tables from the shared pinned UCD. | tools |
 | `generate_doc_since.py` | Record the release each documented standard-library item first appeared in, for `jacket doc`. | tools |
 | `generate_float_powers.py` | Emit the 128-bit significands of the powers of five used by decimal to binary float parsing. | tools |
 | `generate_jai_lexer_contract.py` | Emit the Jai_Lexer module's token types and its keyword and punctuation tables from the compiler's lexer. | tools |
@@ -315,7 +314,6 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | `build_ci_native_bindings.py` | Real pinned C provider closure for CI; no Jai implementation or staging overlay. | tools |
 | `build_native_libs.py` | Build the third-party C libraries the stdlib binds (stb_image, ...) from pinned sources. | CI, tools |
 | `build_slang.py` | Build Slang from source and install it where the sgpu corpus project expects it. | - |
-| `build_vk_engine_libs.py` | Build the native C++ libraries of the Vk-Engine corpus project (macOS / Linux). | - |
 | `build_windows_binding_providers.py` | Build real ABI8 fixture archives for a selected Windows SDK, never the host. | tools |
 | `build_windows_resource_fixture.py` | Build and inspect real resource-only Windows PE fixtures; never execute them. | CI |
 | `check_windows_d3dcompiler_provider.py` | Inspect real SDK import/runtime identities and require both Jai execution modes. | CI |
@@ -421,14 +419,12 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | `toml/community_pipeline.py` | Black-box community-library interoperability adapter, not a pure parser/writer result. | tools |
 | `toml/compare_conformance.py` | Run the same pinned cases against independent Rust/Python and a permitted Jai black box. | - |
 | `toml/differential.py` | Reproducible authored-value and byte-mutation differential checks on the shared profile. | CI |
-| `toml/features.py` | Observe precision, profile and limit boundaries without conflating differences with failures. | - |
 | `toml/prepare_community.py` | Prepare an authenticated opaque comparison checkout, without inspecting implementation. | - |
 | `toml/python_decoder.py` | toml-test tagged decoder for the installed Python tomllib (no writer supplied). | tools |
 | `toml/run.py` | Build and check both TOML adapters against every pinned profile case, without exclusions. | CI, tools |
 | `toml/run_wasi.py` | Run the complete pinned decoder/encoder inventory under WASI, without exclusions. | CI |
 | `toml/settings.py` | Compare the real Jai formatter consumer with the independent existing Rust schema. | CI |
 | `toml/workloads.py` | Independently authored, deterministic TOML workloads; no runtime dependency or private input. | - |
-| `unreachable_internal.py` | List the declarations in `stdlib/internal` that no public module reaches. | - |
 
 ## `stdlib_conformance/`
 
@@ -437,9 +433,9 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | `geometry.py` | Write the expected values for the Extensions/Geometry tests, computed without the module. | - |
 | `linear.py` | Write the expected values for the Extensions/Linear tests, computed without the module. | - |
 | `noise.py` | Write the expected values for the Extensions/Noise tests, computed without the module. | - |
-| `spatial.py` | Write the expected values for the Extensions/Spatial tests, computed without the module. | - |
-| `tls.py` | Write the expected host name matching answers for the Extensions/Tls tests, computed without the module. | - |
 | `simd.py` | Write the expected values for the Extensions/SIMD tests, computed without the module. | - |
+| `spatial.py` | Write the expected values for the Extensions/Spatial tests, computed without the module. | - |
+| `tls.py` | Write the expected values for the Extensions/Tls host name tests, computed without the module. | - |
 | `word_boundary.py` | Write the expected values for the Basic S128 comparison test, computed without the module. | - |
 
 ## `time_conformance/`
@@ -453,7 +449,7 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 
 | Script | What it does | Called by |
 | --- | --- | --- |
-| `fetch.py` | Extract the four Unicode_Text conformance suites from the Regex generator's pinned UCD into | - |
+| `fetch.py` | Extract the four Unicode_Text conformance suites, and the property files its column width test reads, from the Regex generator's pinned UCD into | - |
 
 ## `utf8_conformance/`
 

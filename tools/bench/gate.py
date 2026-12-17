@@ -239,6 +239,15 @@ def table(rows) -> str:
     return "\n".join(out)
 
 
+def wants_instructions(skip: bool) -> bool:
+    """Whether to count instructions; exits with an install hint when valgrind is missing and `skip` is false."""
+    if skip:
+        return False
+    if shutil.which("valgrind") is None:
+        sys.exit("gate: valgrind is not installed (apt install valgrind); pass --no-instructions to compare allocations only")
+    return True
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     add_jaic_argument(parser, profile="release")
@@ -251,9 +260,9 @@ def main() -> int:
     if args.fetch:
         fetch = [sys.executable, str(ROOT / "tools/fetch_upstreams.py"), "--only", *corpus_repositories(corpus_entries())]
         return subprocess.run(fetch, env={**os.environ, "PYTHONPATH": str(ROOT / "tools")}).returncode
-    instructions = not args.no_instructions and shutil.which("valgrind") is not None
+    instructions = wants_instructions(args.no_instructions)
     if not instructions:
-        print("instruction counts skipped (--no-instructions or no valgrind)", file=sys.stderr)
+        print("instruction counts skipped (--no-instructions)", file=sys.stderr)
     key = platform_key()
     with tempfile.TemporaryDirectory(prefix="perf-gate-") as scratch:
         scratch = Path(scratch).resolve()

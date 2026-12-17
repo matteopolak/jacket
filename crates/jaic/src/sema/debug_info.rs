@@ -211,7 +211,9 @@ impl Compiler {
         }
 
         if key == ir::DEBUG_CHAR_PTR {
-            return simple("", 8, DebugTypeKind::Pointer(ir::DEBUG_CHAR));
+            let pointer = u64::from(self.ty.types.data_layout().pointer_size);
+
+            return simple("", pointer, DebugTypeKind::Pointer(ir::DEBUG_CHAR));
         }
 
         let ty = TypeId(key);

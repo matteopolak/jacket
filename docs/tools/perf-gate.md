@@ -42,7 +42,7 @@ Per compile:
 | `alloc_bytes` | same line | +3% |
 | `instructions` | `valgrind --tool=cachegrind` "I refs" of the `jaic` process | +4% |
 
-Allocation counts are exact from run to run; instructions vary a hair. A metric more than 5% below baseline prints a note to update it, so improvements are locked in. The baseline, `tools/bench/gate-baseline.json`, has one entry per platform (`linux-x86_64`). A platform without an entry measures but passes; without valgrind only allocations are compared.
+Allocation counts are exact from run to run; instructions vary a hair. A metric more than 5% below baseline prints a note to update it, so improvements are locked in. The baseline, `tools/bench/gate-baseline.json`, has one entry per platform (`linux-x86_64`). A platform without an entry measures but passes; without valgrind the gate stops with an install hint, and `--no-instructions` compares only allocations.
 
 ## Updating the baseline
 

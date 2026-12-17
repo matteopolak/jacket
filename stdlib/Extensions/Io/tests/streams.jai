@@ -581,6 +581,7 @@ test_all :: () {
 
 main :: () {
     Io.io_run(test_all);
+    remove_scratch();
 
     print("ok (backend %)\n", last_backend);
 }

@@ -28,6 +28,8 @@ pub enum Reader {
     Tests,
     /// The fuzz harness.
     Fuzz,
+    /// The installers, `install.sh` and `install.ps1`.
+    Installer,
 }
 
 impl Reader {
@@ -40,6 +42,7 @@ impl Reader {
             Reader::Jailsp => "jailsp",
             Reader::Tests => "tests",
             Reader::Fuzz => "fuzzing",
+            Reader::Installer => "installers",
         }
     }
 }
@@ -139,6 +142,26 @@ macro_rules! vars {
 }
 
 vars! {
+    INSTALL_VERSION {
+        name: "JAI_VERSION", group: Settings, readers: [Installer],
+        default: "unset: the latest release",
+        summary: "The release `install.sh` and `install.ps1` install, as `0.46.0` or `v0.46.0`.",
+    }
+    INSTALL_DIR {
+        name: "JAI_INSTALL_DIR", group: Settings, readers: [Installer],
+        default: "`~/.local/share/jai` (`install.sh`), `%LOCALAPPDATA%\\Programs\\jai` (`install.ps1`)",
+        summary: "Where the installers unpack each version.",
+    }
+    INSTALL_BIN_DIR {
+        name: "JAI_BIN_DIR", group: Settings, readers: [Installer],
+        default: "`~/.local/bin`",
+        summary: "The folder `install.sh` puts its symlinks to the tools in.",
+    }
+    INSTALL_BASE_URL {
+        name: "JAI_BASE_URL", group: Settings, readers: [Installer],
+        default: "the repository's GitHub releases",
+        summary: "Where the installers fetch `v<version>/SHA256SUMS` and the archive from, for a mirror or a `file://` folder; it needs `JAI_VERSION`.",
+    }
     LIFETIME_MEMORY {
         name: "JAILINT_LIFETIME_MEMORY", group: Settings, readers: [Jailint, Tests],
         default: "No destructive retained-fact profiling.",
@@ -243,11 +266,6 @@ vars! {
         name: "JAIC_NO_HOST_TWIN", group: Settings, readers: [Jaic],
         default: "unset: compile-time code that needs the host's types gets a host twin",
         summary: "Any value but `0` turns the host twin off, which makes compile-time code with foreign calls fail the way it would without one.",
-    }
-    HOST_TWIN_DEBUG {
-        name: "JAIC_HOST_TWIN_DEBUG", group: Settings, readers: [Jaic],
-        default: "unset",
-        summary: "When set, the host twin prints what it generates.",
     }
     SYM_SCRAMBLE {
         name: "JAIC_SYM_SCRAMBLE", group: Settings, readers: [Jaic],
@@ -797,6 +815,31 @@ mod tests {
 
     /// A misspelt name in a `Command::env`, a comparison or a message would do nothing; this
     /// finds it.
+    #[test]
+    fn every_variable_the_installers_read_is_declared() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+
+        for script in ["install.sh", "install.ps1"] {
+            let text = std::fs::read_to_string(root.join(script)).unwrap();
+            let mut names = BTreeSet::new();
+
+            for word in text.split(|c: char| !(c.is_ascii_uppercase() || c == '_')) {
+                if word.starts_with("JAI_") && word.len() > 4 {
+                    names.insert(word);
+                }
+            }
+
+            assert!(!names.is_empty(), "{script} reads no `JAI_*` variable");
+
+            for name in names {
+                assert!(
+                    find(name).is_some(),
+                    "{script} reads `{name}`, which env.rs does not declare"
+                );
+            }
+        }
+    }
+
     #[test]
     fn every_name_in_the_sources_is_declared() {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");

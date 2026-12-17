@@ -55,8 +55,7 @@ impl WorkspaceScanner {
                 // What waits for the scans waits for this set, so a scan that panics still sets
                 // it: with nothing, each file is scanned where it is asked for. The environment
                 // is only read.
-                let scanned = std::panic::AssertUnwindSafe(|| scan(&env, &folders));
-                let scans = std::panic::catch_unwind(scanned).unwrap_or_default();
+                let scans = scan_or_nothing(|| scan(&env, &folders));
 
                 let _ = made.set(scans);
 
@@ -109,6 +108,23 @@ fn scan(env: &Environment, folders: &[PathBuf]) -> Scans {
     index.files
 }
 
+/// What `scan_files` finds, or nothing when it panics; the panic's message goes to standard
+/// error, where the editor's log for the server shows it.
+fn scan_or_nothing<T: Default>(scan_files: impl FnOnce() -> T) -> T {
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(scan_files)).unwrap_or_else(|payload| {
+        let what = payload
+            .downcast_ref::<&str>()
+            .map(std::string::ToString::to_string)
+            .or_else(|| payload.downcast_ref::<String>().cloned())
+            .unwrap_or_else(|| "unknown panic".into());
+
+        eprintln!(
+            "jailsp: the workspace scan panicked: {what}; files are scanned when they are asked for"
+        );
+        T::default()
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use std::path::Path;
@@ -119,6 +135,14 @@ mod tests {
 
     use super::*;
     use crate::{Environment, Limits, Session};
+
+    #[test]
+    fn a_scan_that_panics_gives_nothing() {
+        let scans: Vec<u8> = scan_or_nothing(|| panic!("scanner broke"));
+
+        assert!(scans.is_empty());
+        assert_eq!(scan_or_nothing(|| vec![1u8]), vec![1]);
+    }
 
     fn names(scan: &FileScan) -> Vec<&str> {
         scan.exports().map(|d| d.name.as_str()).collect()

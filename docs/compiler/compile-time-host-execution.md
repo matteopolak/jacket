@@ -52,7 +52,7 @@ target Compiler                          host twin Compiler (host OS/CPU)
 
 ## Flags and environment
 
-No flags. `IS_CROSS_COMPILING` is true exactly when the twin can be used (false inside it). `JAIC_NO_HOST_TWIN=1` turns it off; `JAIC_HOST_TWIN_DEBUG=1` prints why a twin could not be made or a run stayed on the target.
+No flags. `IS_CROSS_COMPILING` is true exactly when the twin can be used (false inside it). `JAIC_NO_HOST_TWIN=1` turns it off. When a twin cannot be made, jaic warns (`host-twin-unavailable`) with the reason and runs compile-time code on the target compiler.
 
 ## Cost
 
