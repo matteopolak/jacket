@@ -204,12 +204,14 @@ stream_position :: (s: *Inflater) -> s64 {
 
 // Parses the gzip header; returns the offset of the DEFLATE data, or -1 with `error` set.
 parse_gzip_header :: (data: [] u8) -> s64, string {
-    if data.count < 18 return -1, TRUNCATED;
-    if data[0] != 0x1F || data[1] != 0x8B return -1, "bad gzip magic";
-    if data[2] != 8 return -1, UNSUPPORTED_GZIP_METHOD;
+    // A byte that is already wrong is reported as such, however much of the header is missing.
+    if data.count > 0 && data[0] != 0x1F return -1, "bad gzip magic";
+    if data.count > 1 && data[1] != 0x8B return -1, "bad gzip magic";
+    if data.count > 2 && data[2] != 8 return -1, UNSUPPORTED_GZIP_METHOD;
+    if data.count > 3 && data[3] & 0xE0 return -1, "bad gzip flags";
+    if data.count < 10 return -1, TRUNCATED;
 
     flags := data[3];
-    if flags & 0xE0 return -1, "bad gzip flags";
 
     at: s64 = 10;
 
@@ -238,7 +240,7 @@ parse_gzip_header :: (data: [] u8) -> s64, string {
         header.data = data.data;
         header.count = at;
 
-        if le16(data.data + at) != (crc32_update(header, 0) & 0xFFFF) return -1, "bad gzip header checksum";
+        if le16(data.data + at) != (crc32(header) & 0xFFFF) return -1, "bad gzip header checksum";
 
         at += 2;
     }
@@ -281,11 +283,11 @@ inflate_container :: (s: *Inflater, input: [] u8, container: Deflate_Container) 
     if container == .ZLIB {
         if end + 4 > input.count return TRUNCATED;
 
-        if be32(input.data + end) != adler32_update(result, 1) return ADLER_MISMATCH;
+        if be32(input.data + end) != adler32(result) return ADLER_MISMATCH;
     } else if container == .GZIP {
         if end + 8 > input.count return TRUNCATED;
 
-        if le32(input.data + end) != crc32_update(result, 0) return CRC_MISMATCH;
+        if le32(input.data + end) != crc32(result) return CRC_MISMATCH;
         if le32(input.data + end + 4) != cast(u32) (s.o & 0xFFFFFFFF) return SIZE_MISMATCH;
     }
 

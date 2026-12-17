@@ -63,8 +63,7 @@ fn compiler(cross_os: bool, cross_cpu: bool) -> (Compiler, Shared<usize>) {
             value: Box::new(37),
         }),
         jaic::layout::DataLayout::host(),
-    )
-    .into();
+    );
     (compiler, calls)
 }
 

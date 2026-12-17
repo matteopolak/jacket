@@ -4,7 +4,7 @@
 //
 // The browser and `jaic -interp -os wasm` run a started thread on top of the stack of whichever thread
 // blocks first, and a thread that blocks after that point is abandoned rather than resumed
-// (docs/compiler/interpreter-threads.md). The checks that need a thread to sleep and be woken
+// (docs/compiler/interpreter.md). The checks that need a thread to sleep and be woken
 // again later only run where threads really are concurrent.
 #import "Basic";
 #import "Thread";
@@ -287,14 +287,16 @@ main :: () {
 
     // A thread starts with the context of thread_init, but its own thread index and temporary storage.
     {
-        observed: Observed;
+        observed := New(Observed);
+
+        defer free(observed);
         thread: Thread;
-        thread.data = *observed;
+        thread.data = observed;
         scoped := context;
 
         push_context,defer_pop scoped;
         context.logger = capture_logger;
-        context.logger_data = *observed;
+        context.logger_data = observed;
         context.allocator = .{ counting_allocator, null };
         assert(thread_init(*thread, look_at_context));
         thread_start(*thread);
@@ -318,14 +320,16 @@ main :: () {
         assert(storage.data != null);
         storage.size = 4096;
         defer free(storage.data);
-        observed: Observed;
+        observed := New(Observed);
+
+        defer free(observed);
         thread: Thread;
-        thread.data = *observed;
+        thread.data = observed;
         scoped := context;
 
         push_context,defer_pop scoped;
         context.logger = capture_logger;
-        context.logger_data = *observed;
+        context.logger_data = observed;
         assert(thread_init(*thread, look_at_context, 0, *storage));
         assert(thread.starting_temporary_storage.data == storage.data);
         assert(thread.starting_temporary_storage.size == storage.size);

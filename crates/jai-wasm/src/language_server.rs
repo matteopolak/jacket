@@ -1,4 +1,5 @@
-//! Bounded byte channels for the shared language server; no pointers or IO.
+//! Bounded byte buffers for the shared language server: a request is written into one
+//! reserved buffer and the response read from another, each in one copy.
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -37,17 +38,20 @@ impl Bridge {
         1
     }
 
-    fn push(&mut self, byte: u32) -> u32 {
-        let Ok(byte) = u8::try_from(byte) else {
-            return self.fail("language input is not a byte");
-        };
+    /// Makes room for a request of `len` bytes and says where the host writes it (0: over the
+    /// limit). A new request drops the last answer.
+    fn reserve(&mut self, len: usize) -> usize {
+        self.output.clear();
+        self.diagnostic.clear();
+        self.input.clear();
 
-        if self.input.len() >= INPUT_LIMIT {
-            return self.fail("language message byte limit exceeded");
+        if len > INPUT_LIMIT {
+            self.fail("language message byte limit exceeded");
+            return 0;
         }
 
-        self.input.push(byte);
-        0
+        self.input.resize(len, 0);
+        self.input.as_ptr() as usize
     }
 
     fn dispatch(&mut self) -> u32 {
@@ -119,19 +123,12 @@ pub extern "C" fn jai_lsp_reset() -> u32 {
     })
 }
 
+/// Reserves `len` bytes for the next request and returns their address (0 when `len` is over
+/// the limit, with the reason in the diagnostic). The host writes the UTF-8 request there, then
+/// calls `jai_lsp_dispatch`; the address holds until the next call into this module.
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
-pub extern "C" fn jai_lsp_begin() -> u32 {
-    with(1, |bridge| {
-        bridge.input.clear();
-        bridge.output.clear();
-        bridge.diagnostic.clear();
-        0
-    })
-}
-
-#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
-pub extern "C" fn jai_lsp_push(byte: u32) -> u32 {
-    with(1, |bridge| bridge.push(byte))
+pub extern "C" fn jai_lsp_input(len: u32) -> usize {
+    with(0, |bridge| bridge.reserve(len as usize))
 }
 
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
@@ -144,15 +141,10 @@ pub extern "C" fn jai_lsp_output_len() -> u32 {
     with(0, |bridge| bridge.output.len() as u32)
 }
 
+/// Where the response (`jai_lsp_output_len` bytes) is, until the next call into this module.
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
-pub extern "C" fn jai_lsp_output_byte(index: u32) -> u32 {
-    with(256, |bridge| {
-        bridge
-            .output
-            .get(index as usize)
-            .copied()
-            .map_or(256, u32::from)
-    })
+pub extern "C" fn jai_lsp_output_ptr() -> usize {
+    with(0, |bridge| bridge.output.as_ptr() as usize)
 }
 
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
@@ -160,15 +152,10 @@ pub extern "C" fn jai_lsp_diagnostic_len() -> u32 {
     with(0, |bridge| bridge.diagnostic.len() as u32)
 }
 
+/// Where the reason of the last failure (`jai_lsp_diagnostic_len` bytes) is, as for the output.
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
-pub extern "C" fn jai_lsp_diagnostic_byte(index: u32) -> u32 {
-    with(256, |bridge| {
-        bridge
-            .diagnostic
-            .get(index as usize)
-            .copied()
-            .map_or(256, u32::from)
-    })
+pub extern "C" fn jai_lsp_diagnostic_ptr() -> usize {
+    with(0, |bridge| bridge.diagnostic.as_ptr() as usize)
 }
 
 #[cfg(test)]
@@ -181,21 +168,21 @@ mod tests {
         let request =
             r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"capabilities":{}}}"#;
 
-        for byte in request.bytes() {
-            assert_eq!(bridge.push(u32::from(byte)), 0);
-        }
-
+        put(&mut bridge, request.as_bytes());
         assert_eq!(bridge.dispatch(), 0);
         let output = std::str::from_utf8(&bridge.output).unwrap();
 
         assert!(output.contains("capabilities"));
         assert!(output.contains("\"id\":1"));
-        assert_eq!(bridge.push(256), 1);
-        assert_eq!(bridge.input, [] as [u8; 0]);
-        bridge.input = vec![b' '; INPUT_LIMIT];
-        assert_eq!(bridge.push(u32::from(b' ')), 1);
-        assert_eq!(bridge.input, [] as [u8; 0]);
-        bridge.input = vec![0xff];
+        assert_eq!(bridge.reserve(INPUT_LIMIT + 1), 0);
+        assert!(bridge.input.is_empty());
+        assert!(
+            std::str::from_utf8(&bridge.diagnostic)
+                .unwrap()
+                .contains("limit")
+        );
+        assert_ne!(bridge.reserve(INPUT_LIMIT), 0);
+        put(&mut bridge, &[0xff]);
         assert_eq!(bridge.dispatch(), 1);
         assert!(
             std::str::from_utf8(&bridge.diagnostic)
@@ -204,11 +191,33 @@ mod tests {
         );
     }
 
-    fn send(bridge: &mut Bridge, message: &str) -> String {
-        for byte in message.bytes() {
-            assert_eq!(bridge.push(u32::from(byte)), 0);
-        }
+    /// What the host does: reserve the request's bytes and write them where it is told.
+    fn put(bridge: &mut Bridge, message: &[u8]) {
+        let at = bridge.reserve(message.len());
 
+        assert_ne!(at, 0);
+        assert_eq!(at, bridge.input.as_ptr() as usize);
+        bridge.input.copy_from_slice(message);
+    }
+
+    #[test]
+    fn a_request_crosses_in_one_reservation_and_the_response_is_read_in_place() {
+        let mut bridge = Bridge::default();
+        let request =
+            r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"capabilities":{}}}"#;
+
+        put(&mut bridge, request.as_bytes());
+        assert_eq!(bridge.input.len(), request.len());
+        assert_eq!(bridge.dispatch(), 0);
+        assert!(!bridge.output.is_empty());
+        // The next request drops the answer.
+        let _ = bridge.reserve(1);
+
+        assert!(bridge.output.is_empty());
+    }
+
+    fn send(bridge: &mut Bridge, message: &str) -> String {
+        put(bridge, message.as_bytes());
         assert_eq!(bridge.dispatch(), 0);
         String::from_utf8(bridge.output.clone()).unwrap()
     }

@@ -342,7 +342,12 @@ pub(crate) struct Symbols {
     /// The signature lowering of each foreign function (`None` for data, intrinsics and
     /// C-variadic functions, whose call sites lower their own).
     pub(crate) foreign_sigs: Vec<Option<Lowered>>,
+    /// The data object of each global: its own, or the shared one of the constants.
     pub(crate) globals: Vec<DataId>,
+    /// Where each global that lives in the shared read-only object sits in it.
+    pub(crate) offsets: Vec<Option<u32>>,
+    /// The bytes of the shared object, kept to the point it is defined.
+    merged: std::sync::Mutex<Vec<u8>>,
     pub(crate) helpers: HashMap<Helper, FuncId>,
     /// The path of each source file code is located in, as failed checks print it: a C string.
     pub(crate) check_files: Vec<Option<DataId>>,
@@ -514,8 +519,44 @@ impl Symbols {
         }
 
         let mut globals = Vec::with_capacity(program.globals.len());
+        let mut offsets = vec![None; program.globals.len()];
+        let mut merged = Vec::new();
+        let described: jaic::fxhash::HashSet<usize> = program
+            .debug_globals
+            .iter()
+            .map(|g| g.global.0 as usize)
+            .collect();
+        let shared = if program
+            .globals
+            .iter()
+            .enumerate()
+            .any(|(i, g)| mergeable(g) && !described.contains(&i))
+        {
+            Some(
+                module
+                    .declare_data("jaic.constants", Linkage::Local, false, false)
+                    .map_err(err)?,
+            )
+        } else {
+            None
+        };
 
         for (i, g) in program.globals.iter().enumerate() {
+            if let Some(shared) = shared
+                && mergeable(g)
+                && !described.contains(&i)
+            {
+                merged.resize(merged.len().next_multiple_of(g.align.max(1) as usize), 0);
+                offsets[i] = u32::try_from(merged.len()).ok();
+
+                if offsets[i].is_some() {
+                    merged.extend_from_slice(&g.init);
+                    globals.push(shared);
+
+                    continue;
+                }
+            }
+
             let (name, linkage) = match &g.export {
                 Some(name) => (name.clone(), Linkage::Export),
                 // A variable in a named section is the linker script's to place or drop: it
@@ -564,6 +605,8 @@ impl Symbols {
             foreigns,
             foreign_sigs,
             globals,
+            offsets,
+            merged: std::sync::Mutex::new(merged),
             helpers,
             check_files,
             local_funcs,
@@ -583,7 +626,33 @@ impl Symbols {
         program: &Program,
         macho: bool,
     ) -> R<()> {
+        if let Some(&shared) = self
+            .offsets
+            .iter()
+            .position(Option::is_some)
+            .and_then(|first| self.globals.get(first))
+        {
+            let mut d = DataDescription::new();
+
+            let bytes = std::mem::take(
+                &mut *self
+                    .merged
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner),
+            );
+
+            d.define(bytes.into_boxed_slice());
+            d.set_align(MERGED_ALIGN);
+            module
+                .define_data(shared, &d)
+                .map_err(|e| format!("the constants: {e}"))?;
+        }
+
         for (i, g) in program.globals.iter().enumerate() {
+            if self.offsets[i].is_some() {
+                continue;
+            }
+
             let mut d = DataDescription::new();
             let size = g.size.max(g.init.len() as u64).max(1) as usize;
 
@@ -611,14 +680,18 @@ impl Symbols {
                     d.write_function_addr(offset, f);
                     Ok(())
                 };
-                let data = |d: &mut DataDescription, id: DataId| {
+                let data = |d: &mut DataDescription, id: DataId, base: i64| {
                     let gv = d.import_global_value(ModuleRelocTarget::user(1, id.as_u32()));
 
-                    d.write_data_addr(offset, gv, reloc.addend);
+                    d.write_data_addr(offset, gv, reloc.addend + base);
                 };
 
                 match reloc.target {
-                    RelocTarget::Global(id) => data(&mut d, self.globals[id.0 as usize]),
+                    RelocTarget::Global(id) => data(
+                        &mut d,
+                        self.globals[id.0 as usize],
+                        i64::from(self.offsets[id.0 as usize].unwrap_or(0)),
+                    ),
                     RelocTarget::Func(id) => match self.funcs[id.0 as usize] {
                         Some(f) => func(&mut d, f)?,
                         None => {
@@ -631,7 +704,7 @@ impl Symbols {
                     },
                     RelocTarget::Foreign(id) => match &self.foreigns[id.0 as usize] {
                         ForeignSym::Func(f) => func(&mut d, *f)?,
-                        ForeignSym::Data(id) => data(&mut d, *id),
+                        ForeignSym::Data(id) => data(&mut d, *id, 0),
                         ForeignSym::DllData(_) => {
                             return Err(unsupported(format!(
                                 "the address of the DLL variable `{}` in a global",
@@ -686,6 +759,22 @@ impl Symbols {
 
         Ok(())
     }
+}
+
+/// The alignment of the object that holds the constants.
+const MERGED_ALIGN: u64 = 16;
+
+/// Whether `g` is a constant nothing names: bytes read only, with no pointers in them, no export
+/// and no section. Such globals (string literals, mostly) share one data object, so a program
+/// with a hundred thousand of them does not carry a symbol for each.
+fn mergeable(g: &jaic::ir::Global) -> bool {
+    g.read_only
+        && g.relocs.is_empty()
+        && g.export.is_none()
+        && g.section.is_none()
+        && g.align <= MERGED_ALIGN
+        && !g.init.is_empty()
+        && g.size == g.init.len() as u64
 }
 
 /// The helpers some function's lowering calls, so that only those are declared: an undefined

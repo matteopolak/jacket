@@ -42,6 +42,24 @@ pub enum Data {
     /// `Module.name` with no such export: the index of the sema module, for the help worked out
     /// when the error is rendered (the modules that declare the name).
     Module(u32),
+    /// A call-mismatch about one argument: which way it failed, so overload ranking and the notes
+    /// added for it do not read the message.
+    Argument(ArgumentFault),
+}
+
+/// How an argument failed to fit its parameter. See [`Data::Argument`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ArgumentFault {
+    /// The argument's type does not convert to the parameter's type.
+    TypeMismatch,
+    /// An argument with no type of its own (`.{...}`, `.[...]`, `.NAME`) that the parameter's type
+    /// cannot take, with no reason beyond that.
+    CannotInfer,
+    /// As [`ArgumentFault::CannotInfer`], and the message goes on to say why.
+    CannotInferBecause,
+    /// An array argument whose kind (fixed, resizable or view) the parameter's array pattern does
+    /// not take.
+    ArrayKind,
 }
 
 /// Optional diagnostic details share one allocation to keep parser errors small.

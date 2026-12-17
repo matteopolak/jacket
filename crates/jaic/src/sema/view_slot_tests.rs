@@ -27,7 +27,7 @@ fn a_string_literal_and_an_empty_variadic_get_a_slot_of_the_targets_view_size() 
         panic!("{}", error.render(&compiler.src.sources));
     }
 
-    let program = &*compiler.out.program;
+    let program = &compiler.out.program;
     let caller = program
         .funcs
         .iter()

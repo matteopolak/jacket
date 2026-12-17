@@ -22,6 +22,7 @@ mod sink;
 mod string_compare;
 
 pub use self::analysis::{inst_vals, term_uses};
+pub(crate) use self::builder::fit;
 pub use self::builder::{Builder, Mark, Vals};
 pub use self::checks::{
     CAST_OF_SHIFT, CheckReason, NULL_COPY, NULL_FILL, NULL_READ, NULL_WRITE, cast_check_code,

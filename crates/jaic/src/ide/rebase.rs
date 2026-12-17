@@ -936,7 +936,7 @@ fn type_syntax(
         }
     }
 
-    let types = &mut *ty.types;
+    let types = &mut ty.types;
 
     for &id in &ids.structs {
         let info = &mut types.structs[id];

@@ -36,7 +36,7 @@ const result = engine.play({ "main.jai": "main :: () { print(\"hi\\n\"); }" }, "
 5. **Page host functions** (`host_bridge.rs`). A `#foreign` procedure that the sandbox does not implement is offered to `host.functions[name]` through the `jai_host.call` import. `engine.mjs` provides `getentropy` itself. A promise result suspends the module through JSPI (`playAsync`).
 6. **Standard input.** The sandbox never waits. The browser host (`PlayHost`) flushes output and calls the page function `jai_stdin_read(buffer, capacity)`, a promise that settles with the byte count (0 is Ctrl+D). Without that function or JSPI, input is closed.
 
-`play_exports.rs` is a pointer-free scalar ABI (`jai_play_reset`, `jai_play_push`, `jai_play_run`, ...) that `engine.mjs` wraps. Files are strings or `Uint8Array`s.
+`play_exports.rs` is the ABI (`jai_play_reset`, `jai_play_input`, `jai_play_run`, ...) that `engine.mjs` wraps. A text crosses in one copy: the host reserves room with `jai_play_input` and writes into it, and reads results from the address `jai_play_output_ptr` gives. Files are strings or `Uint8Array`s.
 
 ## What a program can do in the sandbox
 

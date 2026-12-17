@@ -688,11 +688,11 @@
     },
     {
       "repository": "gabrielmfern/forbear",
-      "revision": "2bc31e9888aa7c3a864488d0d6ace125c0082719",
-      "latest_jai_change": "2026-12-11T13:01:11-03:00",
-      "source_of_truth": "https://github.com/gabrielmfern/forbear/tree/2bc31e9888aa7c3a864488d0d6ace125c0082719",
+      "revision": "3edd0684750365a79a2b72ace7d11ad23bf71e42",
+      "latest_jai_change": "2026-12-16T08:34:16-03:00",
+      "source_of_truth": "https://github.com/gabrielmfern/forbear/tree/3edd0684750365a79a2b72ace7d11ad23bf71e42",
       "selection": "recent-source",
-      "file_count": 579,
+      "file_count": 586,
       "cases": [
         {"id": "forbear-tests", "path": "gabrielmfern--forbear/tests.jai", "mode": "check", "setup": [["sh", "-c", "test -f vendor/kb_text_shape.a || { d=$(mktemp -d) && root=$(pwd) && (cd \"$d\" && clang -Og -g -c -fPIC  \"$root\"/vendor/kb_text_shape.c) && ar -rc vendor/kb_text_shape.a \"$d\"/*.o; }"], ["sh", "-c", "test -f vendor/freetype.a || { d=$(mktemp -d) && root=$(pwd) && (cd \"$d\" && clang -Og -g -c -fPIC -DFT2_BUILD_LIBRARY -I\"$root\"/vendor/freetype/include \"$root\"/vendor/freetype/src/base/ftsystem.c \"$root\"/vendor/freetype/src/base/ftinit.c \"$root\"/vendor/freetype/src/base/ftdebug.c \"$root\"/vendor/freetype/src/base/ftbase.c \"$root\"/vendor/freetype/src/base/ftbbox.c \"$root\"/vendor/freetype/src/base/ftglyph.c \"$root\"/vendor/freetype/src/base/ftbitmap.c \"$root\"/vendor/freetype/src/base/ftmm.c \"$root\"/vendor/freetype/src/autofit/autofit.c \"$root\"/vendor/freetype/src/truetype/truetype.c \"$root\"/vendor/freetype/src/type1/type1.c \"$root\"/vendor/freetype/src/cff/cff.c \"$root\"/vendor/freetype/src/cid/type1cid.c \"$root\"/vendor/freetype/src/pfr/pfr.c \"$root\"/vendor/freetype/src/type42/type42.c \"$root\"/vendor/freetype/src/winfonts/winfnt.c \"$root\"/vendor/freetype/src/pcf/pcf.c \"$root\"/vendor/freetype/src/bdf/bdf.c \"$root\"/vendor/freetype/src/psaux/psaux.c \"$root\"/vendor/freetype/src/psnames/psnames.c \"$root\"/vendor/freetype/src/pshinter/pshinter.c \"$root\"/vendor/freetype/src/sfnt/sfnt.c \"$root\"/vendor/freetype/src/smooth/smooth.c \"$root\"/vendor/freetype/src/raster/raster.c \"$root\"/vendor/freetype/src/sdf/sdf.c \"$root\"/vendor/freetype/src/svg/svg.c \"$root\"/vendor/freetype/src/gzip/ftgzip.c \"$root\"/vendor/freetype/src/lzw/ftlzw.c) && ar -rc vendor/freetype.a \"$d\"/*.o; }"]], "why_check": "test program that needs the native libraries the setup steps build and a window"},
         {"id": "forbear-playground", "path": "gabrielmfern--forbear/playground.jai", "mode": "check", "setup": [["sh", "-c", "test -f vendor/kb_text_shape.a || { d=$(mktemp -d) && root=$(pwd) && (cd \"$d\" && clang -Og -g -c -fPIC  \"$root\"/vendor/kb_text_shape.c) && ar -rc vendor/kb_text_shape.a \"$d\"/*.o; }"], ["sh", "-c", "test -f vendor/freetype.a || { d=$(mktemp -d) && root=$(pwd) && (cd \"$d\" && clang -Og -g -c -fPIC -DFT2_BUILD_LIBRARY -I\"$root\"/vendor/freetype/include \"$root\"/vendor/freetype/src/base/ftsystem.c \"$root\"/vendor/freetype/src/base/ftinit.c \"$root\"/vendor/freetype/src/base/ftdebug.c \"$root\"/vendor/freetype/src/base/ftbase.c \"$root\"/vendor/freetype/src/base/ftbbox.c \"$root\"/vendor/freetype/src/base/ftglyph.c \"$root\"/vendor/freetype/src/base/ftbitmap.c \"$root\"/vendor/freetype/src/base/ftmm.c \"$root\"/vendor/freetype/src/autofit/autofit.c \"$root\"/vendor/freetype/src/truetype/truetype.c \"$root\"/vendor/freetype/src/type1/type1.c \"$root\"/vendor/freetype/src/cff/cff.c \"$root\"/vendor/freetype/src/cid/type1cid.c \"$root\"/vendor/freetype/src/pfr/pfr.c \"$root\"/vendor/freetype/src/type42/type42.c \"$root\"/vendor/freetype/src/winfonts/winfnt.c \"$root\"/vendor/freetype/src/pcf/pcf.c \"$root\"/vendor/freetype/src/bdf/bdf.c \"$root\"/vendor/freetype/src/psaux/psaux.c \"$root\"/vendor/freetype/src/psnames/psnames.c \"$root\"/vendor/freetype/src/pshinter/pshinter.c \"$root\"/vendor/freetype/src/sfnt/sfnt.c \"$root\"/vendor/freetype/src/smooth/smooth.c \"$root\"/vendor/freetype/src/raster/raster.c \"$root\"/vendor/freetype/src/sdf/sdf.c \"$root\"/vendor/freetype/src/svg/svg.c \"$root\"/vendor/freetype/src/gzip/ftgzip.c \"$root\"/vendor/freetype/src/lzw/ftlzw.c) && ar -rc vendor/freetype.a \"$d\"/*.o; }"]], "why_check": "test program that needs the native libraries the setup steps build and a window"}
@@ -1521,9 +1521,9 @@
     },
     {
       "repository": "Stuart-Mouse/jai-utils",
-      "revision": "db30bd1bf1b58f47f3f8fe70a6641c0f3fb141d2",
-      "latest_jai_change": "2026-12-08T20:44:18-06:00",
-      "source_of_truth": "https://github.com/Stuart-Mouse/jai-utils/tree/db30bd1bf1b58f47f3f8fe70a6641c0f3fb141d2",
+      "revision": "66b70d13970bb77d9b41a864fc36c02277d072c4",
+      "latest_jai_change": "2026-12-15T23:11:41-06:00",
+      "source_of_truth": "https://github.com/Stuart-Mouse/jai-utils/tree/66b70d13970bb77d9b41a864fc36c02277d072c4",
       "selection": "recent-source",
       "file_count": 14,
       "cases": [
@@ -2258,11 +2258,11 @@
     },
     {
       "repository": "mimhufford/AdventOfCode",
-      "revision": "51d8592991d54586e271220aeccaeaf849d731dc",
-      "latest_jai_change": "2026-12-14T15:08:46Z",
-      "source_of_truth": "https://github.com/mimhufford/AdventOfCode/tree/51d8592991d54586e271220aeccaeaf849d731dc",
+      "revision": "1b2b45b004b95d1e3b97e7d70782e6cacc8f29a5",
+      "latest_jai_change": "2026-12-16T20:13:28Z",
+      "source_of_truth": "https://github.com/mimhufford/AdventOfCode/tree/1b2b45b004b95d1e3b97e7d70782e6cacc8f29a5",
       "selection": "recent-source",
-      "file_count": 561,
+      "file_count": 563,
       "cases": [
         {"id": "star-advent-of-code-2015-2015", "path": "mimhufford--AdventOfCode/2015/2015.jai", "mode": "check", "why_check": "run attempt fails: timeout"},
         {"id": "star-advent-of-code-2016-2016", "path": "mimhufford--AdventOfCode/2016/2016.jai", "mode": "check", "why_check": "run attempt fails: timeout"},
@@ -2787,9 +2787,9 @@
     },
     {
       "repository": "yanchith/editor",
-      "revision": "adfaa1d41e6ff1b12125bbe9b947fa639c34bb14",
-      "latest_jai_change": "2026-12-15T14:34:22+01:00",
-      "source_of_truth": "https://github.com/yanchith/editor/tree/adfaa1d41e6ff1b12125bbe9b947fa639c34bb14",
+      "revision": "49634d73f3932bf9b5161eade58d4a9b65f9aa1f",
+      "latest_jai_change": "2026-12-16T13:20:05+01:00",
+      "source_of_truth": "https://github.com/yanchith/editor/tree/49634d73f3932bf9b5161eade58d4a9b65f9aa1f",
       "selection": "recent-source",
       "file_count": 94,
       "cases": [
@@ -3770,11 +3770,11 @@
     },
     {
       "repository": "creikey/fastcord",
-      "revision": "e8dc321c0c0df0c4d654712388ff2eb062edaed2",
-      "latest_jai_change": "2026-12-16T00:01:31+04:00",
-      "source_of_truth": "https://github.com/creikey/fastcord/tree/e8dc321c0c0df0c4d654712388ff2eb062edaed2",
+      "revision": "b595afec57feefe5149bcd4d6e06da08cecb6ef0",
+      "latest_jai_change": "2026-12-17T02:21:00+04:00",
+      "source_of_truth": "https://github.com/creikey/fastcord/tree/b595afec57feefe5149bcd4d6e06da08cecb6ef0",
       "selection": "recent-source",
-      "file_count": 4638,
+      "file_count": 4749,
       "cases": [
         {"id": "recent-fastcord-build", "disabled": "upstream-broken: build.jai downloads a cross compiler from github.com with `curl`, so it cannot run offline", "path": "creikey--fastcord/build.jai", "mode": "check", "review": "pending"}
       ]
@@ -3861,11 +3861,11 @@
     },
     {
       "repository": "4iwen/raytracing",
-      "revision": "5084249096792080b167149b651c6b1586f995ce",
-      "latest_jai_change": "2026-12-14T15:56:21+01:00",
-      "source_of_truth": "https://github.com/4iwen/raytracing/tree/5084249096792080b167149b651c6b1586f995ce",
+      "revision": "5ae086a16f7f0b0a69f5e347cac0e9982c1d0e07",
+      "latest_jai_change": "2026-12-16T22:12:40+01:00",
+      "source_of_truth": "https://github.com/4iwen/raytracing/tree/5ae086a16f7f0b0a69f5e347cac0e9982c1d0e07",
       "selection": "recent-source",
-      "file_count": 29,
+      "file_count": 32,
       "cases": [
         {"id": "recent-raytracing-main", "path": "4iwen--raytracing/src/main.jai", "mode": "check", "review": "pending"}
       ]
@@ -4233,9 +4233,9 @@
     },
     {
       "repository": "DavidColson/UI",
-      "revision": "6ad0acc74992f6d68637a3deeeaf961ede378e83",
-      "latest_jai_change": "2026-11-12T20:47:30Z",
-      "source_of_truth": "https://github.com/DavidColson/UI/tree/6ad0acc74992f6d68637a3deeeaf961ede378e83",
+      "revision": "b3cb0dd047e0161b2946b6b8e869d1503086dd0d",
+      "latest_jai_change": "2026-12-16T18:12:47Z",
+      "source_of_truth": "https://github.com/DavidColson/UI/tree/b3cb0dd047e0161b2946b6b8e869d1503086dd0d",
       "selection": "recent-source",
       "file_count": 5,
       "cases": [
@@ -5560,11 +5560,11 @@
     },
     {
       "repository": "TraceMyers/Ack",
-      "revision": "d3397b8902c1397aa8a0341683e09fdaf3c5fc61",
-      "latest_jai_change": "2026-12-15T08:25:13-05:00",
-      "source_of_truth": "https://github.com/TraceMyers/Ack/tree/d3397b8902c1397aa8a0341683e09fdaf3c5fc61",
+      "revision": "5f73e091966e30f2e1b9ef590857b63dc0c89ebd",
+      "latest_jai_change": "2026-12-16T18:48:12-05:00",
+      "source_of_truth": "https://github.com/TraceMyers/Ack/tree/5f73e091966e30f2e1b9ef590857b63dc0c89ebd",
       "selection": "recent-source",
-      "file_count": 186
+      "file_count": 191
     },
     {
       "repository": "TraceMyers/Big-Mango",
@@ -8495,9 +8495,9 @@
     },
     {
       "repository": "Stuart-Mouse/jai-code-format",
-      "revision": "3c4f05b6a77d6d8d60fdffad8e41f0b56fca2755",
-      "latest_jai_change": "2026-12-07T23:52:45-06:00",
-      "source_of_truth": "https://github.com/Stuart-Mouse/jai-code-format/tree/3c4f05b6a77d6d8d60fdffad8e41f0b56fca2755",
+      "revision": "a88408dfdd09194d804d8dc53af279499aa59521",
+      "latest_jai_change": "2026-12-15T16:08:44-06:00",
+      "source_of_truth": "https://github.com/Stuart-Mouse/jai-code-format/tree/a88408dfdd09194d804d8dc53af279499aa59521",
       "selection": "recent-source",
       "file_count": 8,
       "cases": [
@@ -9382,6 +9382,73 @@
       "cases": [
         {"id": "recent-qai-main", "path": "Thoq-jar--qai/src/main.jai", "mode": "check", "review": "pending", "args": ["-I", "../modules"]},
         {"id": "recent-qai-build", "disabled": "needs-native-lib: first.jai copies libSDL2 and the ImGui library out of `<compiler base path>/modules/<name>/<os>/`, which holds no such files here.", "path": "Thoq-jar--qai/first.jai", "mode": "check", "review": "pending", "why_check": "build program: its job is to drive a compile, not to print a result"}
+      ]
+    },
+    {
+      "repository": "corruptmemory/jai-wayland-handmade",
+      "revision": "4593e699b47c8d05f39c5d6fb57a78c112c25489",
+      "latest_jai_change": "2026-12-16T11:08:22-05:00",
+      "source_of_truth": "https://github.com/corruptmemory/jai-wayland-handmade/tree/4593e699b47c8d05f39c5d6fb57a78c112c25489",
+      "selection": "recent-source",
+      "file_count": 353,
+      "cases": [
+        {"id": "wayland-handmade-build", "path": "corruptmemory--jai-wayland-handmade/first.jai", "mode": "check", "review": "pending", "why_check": "build program: its job is to drive a compile, not to print a result"}
+      ]
+    },
+    {
+      "repository": "mattiebw/Tremble",
+      "revision": "40d229ad9c2706a11f17eeca4a2628f4306c7e2c",
+      "latest_jai_change": "2026-12-09T00:21:10Z",
+      "source_of_truth": "https://github.com/mattiebw/Tremble/tree/40d229ad9c2706a11f17eeca4a2628f4306c7e2c",
+      "selection": "recent-source",
+      "file_count": 100,
+      "cases": [
+        {"id": "tremble-build", "path": "mattiebw--Tremble/Tremble.jai", "mode": "check", "review": "pending", "why_check": "build program: its job is to drive a compile, not to print a result"}
+      ]
+    },
+    {
+      "repository": "mattiebw/jai-box3d",
+      "revision": "cdd30893ac2188ace4652d49130013ec2c5ed343",
+      "latest_jai_change": "2026-11-28T17:04:21Z",
+      "source_of_truth": "https://github.com/mattiebw/jai-box3d/tree/cdd30893ac2188ace4652d49130013ec2c5ed343",
+      "selection": "recent-source",
+      "file_count": 16,
+      "cases": [
+        {"id": "box3d-test", "path": "mattiebw--jai-box3d/test.jai", "mode": "check", "review": "pending", "why_check": "build program: its job is to drive a compile, not to print a result"}
+      ]
+    },
+    {
+      "repository": "apilatosba/jai_to_spirv_compiler",
+      "revision": "5820500fd306d5cb4348611f3f8cfbbb371d5bfb",
+      "latest_jai_change": "2026-10-04T20:42:08+03:00",
+      "source_of_truth": "https://github.com/apilatosba/jai_to_spirv_compiler/tree/5820500fd306d5cb4348611f3f8cfbbb371d5bfb",
+      "selection": "recent-source",
+      "file_count": 15,
+      "cases": [
+        {"id": "spirv-compiler-main", "path": "apilatosba--jai_to_spirv_compiler/ApilaSpirv.jai", "mode": "check", "review": "pending", "why_check": "build program: its job is to drive a compile, not to print a result"}
+      ]
+    },
+    {
+      "repository": "aceinetx/jai-zig-cc",
+      "revision": "8f28f59f4a856cd5da0505824a2a8f4b813ffdfc",
+      "latest_jai_change": "2026-11-27T16:34:33+03:00",
+      "source_of_truth": "https://github.com/aceinetx/jai-zig-cc/tree/8f28f59f4a856cd5da0505824a2a8f4b813ffdfc",
+      "selection": "recent-source",
+      "file_count": 7,
+      "cases": [
+        {"id": "jai-zig-cc-first", "path": "aceinetx--jai-zig-cc/first.jai", "mode": "check", "review": "pending", "why_check": "build program: its job is to drive a compile, not to print a result"}
+      ]
+    },
+    {
+      "repository": "Mano-Liaoyan/jai",
+      "revision": "26c994e4e6300270463fc6dc6d03b77f83c59ab4",
+      "latest_jai_change": "2026-12-08T17:35:03+01:00",
+      "source_of_truth": "https://github.com/Mano-Liaoyan/jai/tree/26c994e4e6300270463fc6dc6d03b77f83c59ab4",
+      "selection": "recent-source",
+      "file_count": 106,
+      "cases": [
+        {"id": "mano-heartview-build", "path": "Mano-Liaoyan--jai/projects/heartview/build.jai", "mode": "check", "review": "pending", "why_check": "build program: its job is to drive a compile, not to print a result"},
+        {"id": "mano-demo-build", "path": "Mano-Liaoyan--jai/projects/demo/build.jai", "mode": "check", "review": "pending", "why_check": "build program: its job is to drive a compile, not to print a result"}
       ]
     }
   ]

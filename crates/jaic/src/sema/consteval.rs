@@ -43,9 +43,7 @@ impl Compiler {
         let module = self.scope(scope).module;
         let s = self.new_scope(scope::ScopeKind::Proc, Some(scope), module, None);
 
-        if !self.note_thunk_scope(scope, s) {
-            self.ns.thunk_scopes.insert(scope, s);
-        }
+        self.ns.thunk_scopes.insert(scope, s);
 
         s
     }
@@ -206,7 +204,6 @@ impl Compiler {
         let steps_at_start = self.ct.interp.begin_evaluation();
         let clock = self.meta.perf.start_run();
 
-        crate::sema::body_probe::write(crate::sema::body_probe::W::CtExecutions);
         self.ct.executions += 1;
         let mut result = self.call_with_dependencies(id, &[ctx], &mut deferred);
 

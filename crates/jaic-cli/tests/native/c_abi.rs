@@ -282,7 +282,7 @@ fn c_call_procedures_stored_in_memory() {
 /// A `#c_call` procedure that a thread C started calls may block on Jai threads under `jaic -interp`
 /// (a mutex, a condition variable, a join, a sleep), callbacks nest in C calls on every kind of
 /// thread, and a Jai thread keeps running while another one waits in a long C call; the output
-/// matches the native build (docs/compiler/interpreter-threads.md). Deadlocks among Jai threads,
+/// matches the native build (docs/compiler/interpreter.md). Deadlocks among Jai threads,
 /// and between a C thread's callback and a Jai thread, are reported. Skipped when no C compiler
 /// is installed.
 #[test]

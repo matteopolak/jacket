@@ -97,7 +97,7 @@ options.shorten_filenames_in_error_messages = true;
 `get_build_options().import_path` lists the folders `#import` searches, in order: the `modules` folder next to the main file, the project's `import-path` folders, the `-import_dir` folders, then the standard library. Through `Build_Options.import_path`, a build controls the modules that can be imported, and local module paths placed at the front take precedence over built-in modules. A build script can also register module directories for the compiler to use. The `-import_dir` option takes a directory name, and that directory is added to the folders searched by `#import`. [@valigo-2026-06-16-power-simplicity-jai, 0:10:42] [@jblow-stream-2021-11-01-delivering-value-people-also-tea, 5:50:08] [@jblow-stream-2021-04-17-do-things-document-ship, 1:40:10] [@reddit-2023-09-05-jai-really-not-going-have-package-jz70ynq]
 
 ```jai
-jai.exe server/sokoban.jai-llvm-release -import_dir Local_Modules
+jaic server/sokoban.jai -import_dir Local_Modules
 ```
 
 ## Debug and release builds
@@ -114,7 +114,7 @@ Passing `official_build` on the command line changes `force_crash_emails`. Using
 
 ## Command-line options
 
-The options below follow the original compiler. jaic accepts `-verbose`, `-add`, `-output_path` and `-import_dir`, but rejects `-debug`, `-debug4`, `-perf`, `-plug`, `-seed` and `-llvm` as unknown options; `jaic -help` lists what it takes.
+jaic accepts `-verbose`, `-add`, `-output_path` and `-import_dir`, but rejects `-debug`, `-debug4`, `-perf`, `-plug`, `-seed` and `-llvm` as unknown options; `jaic -help` lists what it takes.
 
 A Jai command can contain zero or more options, and options can also come after the source file. The compiler provides a small set of command-line options. The `verbose` option gives extra detail on metaprogramming. [@writing-my-first-2026-11-18-learning-jai-programming-episode-1, 1:08:05] [@writing-my-first-2026-11-18-learning-jai-programming-episode-1, 1:08:38] [@jblow-clips-2026-11-25-jonathan-blow-why-c-javascript-get, 0:13:34] [@compiler-options-memory-2026-11-19-learning-jai-programming-episode-2, 1:00:20]
 

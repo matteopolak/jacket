@@ -517,7 +517,6 @@ impl Compiler {
                 self.check_if(f, scope, cond, &then_branch, else_branch.as_ref())
             }
             S::Expr(e) => {
-                crate::sema::body_probe::write(crate::sema::body_probe::W::PrLastCallMust);
                 self.pr.last_call_must = None;
                 self.check_expr(f, scope, e, None)?;
 

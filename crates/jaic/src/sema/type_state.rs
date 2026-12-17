@@ -3,7 +3,6 @@
 
 use std::sync::Arc;
 
-use super::body_probe::{Probed, W};
 use super::{EntityId, ScopeId, structs, value};
 use crate::ast;
 use crate::fxhash::{HashMap, HashSet};
@@ -14,30 +13,20 @@ use crate::types::{StructId, TypeId, Types};
 /// Types and what the compile keeps per type.
 pub struct TypeState {
     /// The type table.
-    pub types: Probed<Types, { W::TyTypes as usize }>,
+    pub types: Types,
     /// Source and lexical context of nominal enums and distinct types.
-    pub nominal_origins: Probed<
-        HashMap<TypeId, (crate::source::Span, super::ScopeId)>,
-        { W::TyNominalOrigins as usize },
-    >,
+    pub nominal_origins: HashMap<TypeId, (crate::source::Span, super::ScopeId)>,
     /// Polymorphic struct declarations, indexed by `PolyStructId`.
-    pub poly_structs: Probed<Vec<structs::PolyStruct>, { W::TyPolyStructs as usize }>,
+    pub poly_structs: Vec<structs::PolyStruct>,
     /// Struct declaration AST per struct (for layout).
-    pub struct_asts: Probed<HashMap<StructId, structs::StructSource>, { W::TyStructAsts as usize }>,
+    pub struct_asts: HashMap<StructId, structs::StructSource>,
     /// Field type queries do not require storage layout or declaration reordering.
-    pub field_types: Probed<HashMap<ScopeId, HashMap<Sym, TypeId>>, { W::TyFieldTypes as usize }>,
-    pub(in crate::sema) field_declarations:
-        Probed<HashMap<ScopeId, HashMap<Sym, Arc<ast::Decl>>>, { W::TyFieldDeclarations as usize }>,
-    pub(in crate::sema) field_type_pending:
-        Probed<HashSet<(ScopeId, ast::AstId)>, { W::TyFieldTypePending as usize }>,
-    pub(in crate::sema) field_filter_cache: Probed<
-        HashMap<(ScopeId, ast::AstId), ast::UsingFilter>,
-        { W::TyFieldFilterCache as usize },
-    >,
-    pub(in crate::sema) field_filter_pending:
-        Probed<HashSet<(ScopeId, ast::AstId)>, { W::TyFieldFilterPending as usize }>,
-    pub(in crate::sema) field_using_order:
-        Probed<HashMap<ScopeId, Vec<structs::FieldUsing>>, { W::TyFieldUsingOrder as usize }>,
+    pub field_types: HashMap<ScopeId, HashMap<Sym, TypeId>>,
+    pub(in crate::sema) field_declarations: HashMap<ScopeId, HashMap<Sym, Arc<ast::Decl>>>,
+    pub(in crate::sema) field_type_pending: HashSet<(ScopeId, ast::AstId)>,
+    pub(in crate::sema) field_filter_cache: HashMap<(ScopeId, ast::AstId), ast::UsingFilter>,
+    pub(in crate::sema) field_filter_pending: HashSet<(ScopeId, ast::AstId)>,
+    pub(in crate::sema) field_using_order: HashMap<ScopeId, Vec<structs::FieldUsing>>,
     /// Structs whose layout failed, with the epoch of the failure (`layout_failure_epoch`): asked
     /// again before anything changed, the layout fails the same way without evaluating its
     /// members (and everything their lookups lay out) once more.
@@ -50,131 +39,115 @@ pub struct TypeState {
     /// complete (`run_deferred_struct_modifies`).
     pub(in crate::sema) deferred_modifies: Vec<super::structs::DeferredModify>,
     /// `Type_Info` globals per type.
-    pub infos: Probed<HashMap<TypeId, ir::GlobalId>, { W::TyInfos as usize }>,
+    pub infos: HashMap<TypeId, ir::GlobalId>,
     /// `Type_Info` globals whose descriptor could not be built yet (`type_info_global`).
-    pub(in crate::sema) failed_infos:
-        Probed<HashMap<TypeId, ir::GlobalId>, { W::TyFailedInfos as usize }>,
+    pub(in crate::sema) failed_infos: HashMap<TypeId, ir::GlobalId>,
     /// While `defer_infos` is set, a descriptor that cannot be built yet keeps its global and
     /// is queued in `deferred_infos`. `strict_sizes` makes a descriptor fail rather than
     /// record an unknown size.
     pub(in crate::sema) defer_infos: bool,
     pub(in crate::sema) strict_sizes: bool,
-    pub(in crate::sema) deferred_infos: Probed<Vec<TypeId>, { W::TyDeferredInfos as usize }>,
+    pub(in crate::sema) deferred_infos: Vec<TypeId>,
     /// The types in `types: ..Type` of each instance of a polymorphic struct.
-    pub(in crate::sema) variadic_cases:
-        Probed<HashMap<TypeId, Vec<TypeId>>, { W::TyVariadicCases as usize }>,
-    pub(in crate::sema) cases_building: Probed<Vec<TypeId>, { W::TyCasesBuilding as usize }>,
+    pub(in crate::sema) variadic_cases: HashMap<TypeId, Vec<TypeId>>,
+    pub(in crate::sema) cases_building: Vec<TypeId>,
     /// Descriptors being built right now: they are empty until the build ends.
-    pub(in crate::sema) building_infos:
-        Probed<Vec<(TypeId, ir::GlobalId)>, { W::TyBuildingInfos as usize }>,
+    pub(in crate::sema) building_infos: Vec<(TypeId, ir::GlobalId)>,
     /// The struct whose descriptor is being built without its constants, so that code its
     /// constants run reads its fields (`type_info_global`).
     pub(in crate::sema) fields_only_info: Option<TypeId>,
     /// Descriptors only a compile-time `get_type_table()` made (kept out of the runtime table
     /// until real code asks for them), the table's state when it was last built, and the
     /// public type-table primitives once the program references them.
-    pub(in crate::sema) snapshot_infos: Probed<HashSet<TypeId>, { W::TySnapshotInfos as usize }>,
+    pub(in crate::sema) snapshot_infos: HashSet<TypeId>,
     pub(in crate::sema) in_snapshot: bool,
     pub(in crate::sema) snapshot_key: (usize, usize, usize),
-    pub(in crate::sema) table_funcs: Probed<HashSet<ir::FuncId>, { W::TyTableFuncs as usize }>,
+    pub(in crate::sema) table_funcs: HashSet<ir::FuncId>,
     /// `compiler_set_type_info_flags` bits per struct (`Type_Info_Flags`).
-    pub info_flags: Probed<HashMap<TypeId, u32>, { W::TyInfoFlags as usize }>,
+    pub info_flags: HashMap<TypeId, u32>,
     /// Types of anonymous declarations, by the declaration and the scope it is in.
-    pub anonymous: Probed<HashMap<(ast::AstId, ScopeId), TypeId>, { W::TyAnonymous as usize }>,
+    pub anonymous: HashMap<(ast::AstId, ScopeId), TypeId>,
     /// The shapes `#type (value: *$T)` aliases name: patterns that match types, not values.
-    pub(in crate::sema) poly_aliases: Probed<HashSet<TypeId>, { W::TyPolyAliases as usize }>,
+    pub(in crate::sema) poly_aliases: HashSet<TypeId>,
     /// Set while matching an array or slice element pattern, where `$T/Struct` does not
     /// require the argument to derive from the struct.
     pub(in crate::sema) in_element_pattern: bool,
-    pub(in crate::sema) enum_member_scopes:
-        Probed<HashMap<TypeId, ScopeId>, { W::TyEnumMemberScopes as usize }>,
+    pub(in crate::sema) enum_member_scopes: HashMap<TypeId, ScopeId>,
     /// Where an enum writes its backing type (`enum u8 { ... }`), for the fix that widens it.
-    pub(in crate::sema) enum_base_spans:
-        Probed<HashMap<TypeId, crate::source::Span>, { W::TyEnumBaseSpans as usize }>,
+    pub(in crate::sema) enum_base_spans: HashMap<TypeId, crate::source::Span>,
     /// Names an enum reaches through `using Other;` in its body, with their values. They are
     /// not members of the enum.
-    pub(crate) enum_borrowed:
-        Probed<HashMap<TypeId, Vec<(Sym, EntityId)>>, { W::TyEnumBorrowed as usize }>,
+    pub(crate) enum_borrowed: HashMap<TypeId, Vec<(Sym, EntityId)>>,
     /// The entity of each declared member of an enum, in declaration order. A name another
     /// enum borrows with `using` refers to one of these.
-    pub(crate) enum_member_entities: Probed<
-        HashMap<crate::types::EnumId, Vec<(Sym, EntityId)>>,
-        { W::TyEnumMemberEntities as usize },
-    >,
+    pub(crate) enum_member_entities: HashMap<crate::types::EnumId, Vec<(Sym, EntityId)>>,
     /// `using,only(...) field.path;` aliases declared in struct bodies.
-    pub member_aliases:
-        Probed<HashMap<StructId, Vec<structs::MemberAlias>>, { W::TyMemberAliases as usize }>,
+    pub member_aliases: HashMap<StructId, Vec<structs::MemberAlias>>,
     /// `using,only(..)`/`using,except(..)` on struct members: field index and filter.
-    pub(in crate::sema) using_filters:
-        Probed<HashMap<StructId, structs::UsingFilters>, { W::TyUsingFilters as usize }>,
+    pub(in crate::sema) using_filters: HashMap<StructId, structs::UsingFilters>,
     /// Each struct's members, collected once, before its storage is laid out.
-    pub(in crate::sema) struct_members:
-        Probed<HashMap<StructId, Arc<structs::StructMembers>>, { W::TyStructMembers as usize }>,
+    pub(in crate::sema) struct_members: HashMap<StructId, Arc<structs::StructMembers>>,
     /// Field items of structs whose members are collected but whose storage is not laid out.
-    pub(in crate::sema) collected_fields:
-        Probed<HashMap<StructId, structs::CollectedFields>, { W::TyCollectedFields as usize }>,
+    pub(in crate::sema) collected_fields: HashMap<StructId, structs::CollectedFields>,
     /// Structs whose members are being collected for a member query, outside a layout.
-    pub(in crate::sema) members_collecting:
-        Probed<HashSet<StructId>, { W::TyMembersCollecting as usize }>,
+    pub(in crate::sema) members_collecting: HashSet<StructId>,
     /// Constant image of each type's default value; `None` means all zero.
-    pub default_images:
-        Probed<HashMap<TypeId, Option<Arc<value::Aggregate>>>, { W::TyDefaultImages as usize }>,
+    pub default_images: HashMap<TypeId, Option<Arc<value::Aggregate>>>,
     /// Globals that hold default images of types whose default is not all zero, by type.
-    pub default_globals: Probed<HashMap<TypeId, ir::GlobalId>, { W::TyDefaultGlobals as usize }>,
+    pub default_globals: HashMap<TypeId, ir::GlobalId>,
     /// The function that initializes a value of each type, by type.
-    pub initializers: Probed<HashMap<TypeId, ir::FuncId>, { W::TyInitializers as usize }>,
+    pub initializers: HashMap<TypeId, ir::FuncId>,
     /// The stand-in `Type_Info_Struct` of each polymorphic struct, by its literal.
-    pub generic_struct_infos:
-        Probed<HashMap<ast::AstId, ir::GlobalId>, { W::TyGenericStructInfos as usize }>,
+    pub generic_struct_infos: HashMap<ast::AstId, ir::GlobalId>,
 }
 
 impl TypeState {
     /// Empty state for a program laid out for `layout`.
     pub fn new(layout: crate::layout::DataLayout) -> Self {
         Self {
-            types: Probed::new(Types::new(layout)),
-            nominal_origins: Probed::default(),
-            poly_structs: Probed::default(),
-            struct_asts: Probed::default(),
-            field_types: Probed::default(),
-            field_declarations: Probed::default(),
-            field_type_pending: Probed::default(),
-            field_filter_cache: Probed::default(),
-            field_filter_pending: Probed::default(),
-            field_using_order: Probed::default(),
+            types: Types::new(layout),
+            nominal_origins: HashMap::default(),
+            poly_structs: Vec::default(),
+            struct_asts: HashMap::default(),
+            field_types: HashMap::default(),
+            field_declarations: HashMap::default(),
+            field_type_pending: HashSet::default(),
+            field_filter_cache: HashMap::default(),
+            field_filter_pending: HashSet::default(),
+            field_using_order: HashMap::default(),
             layout_failures: HashMap::default(),
             context_type: None,
             deferred_modifies: Vec::new(),
-            infos: Probed::default(),
-            failed_infos: Probed::default(),
+            infos: HashMap::default(),
+            failed_infos: HashMap::default(),
             defer_infos: false,
             strict_sizes: false,
-            deferred_infos: Probed::default(),
-            variadic_cases: Probed::default(),
-            cases_building: Probed::default(),
-            building_infos: Probed::default(),
+            deferred_infos: Vec::default(),
+            variadic_cases: HashMap::default(),
+            cases_building: Vec::default(),
+            building_infos: Vec::default(),
             fields_only_info: None,
-            snapshot_infos: Probed::default(),
+            snapshot_infos: HashSet::default(),
             in_snapshot: false,
             snapshot_key: (usize::MAX, 0, 0),
-            table_funcs: Probed::default(),
-            info_flags: Probed::default(),
-            anonymous: Probed::default(),
-            poly_aliases: Probed::default(),
+            table_funcs: HashSet::default(),
+            info_flags: HashMap::default(),
+            anonymous: HashMap::default(),
+            poly_aliases: HashSet::default(),
             in_element_pattern: false,
-            enum_member_scopes: Probed::default(),
-            enum_base_spans: Probed::default(),
-            enum_borrowed: Probed::default(),
-            enum_member_entities: Probed::default(),
-            member_aliases: Probed::default(),
-            using_filters: Probed::default(),
-            struct_members: Probed::default(),
-            collected_fields: Probed::default(),
-            members_collecting: Probed::default(),
-            default_images: Probed::default(),
-            default_globals: Probed::default(),
-            initializers: Probed::default(),
-            generic_struct_infos: Probed::default(),
+            enum_member_scopes: HashMap::default(),
+            enum_base_spans: HashMap::default(),
+            enum_borrowed: HashMap::default(),
+            enum_member_entities: HashMap::default(),
+            member_aliases: HashMap::default(),
+            using_filters: HashMap::default(),
+            struct_members: HashMap::default(),
+            collected_fields: HashMap::default(),
+            members_collecting: HashSet::default(),
+            default_images: HashMap::default(),
+            default_globals: HashMap::default(),
+            initializers: HashMap::default(),
+            generic_struct_infos: HashMap::default(),
         }
     }
 }

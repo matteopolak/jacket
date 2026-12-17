@@ -402,6 +402,22 @@ impl Record {
         }
     }
 
+    /// Gives back the room reserved for fields that were never set. A record is kept for the
+    /// whole compile, so what it reserved but left empty is held that long too.
+    fn fit(&mut self) {
+        // Within a quarter of the room is not worth a copy: the allocator rounds sizes up anyway.
+        if self.slots.capacity() - self.slots.len() > self.slots.len() / 4 {
+            self.slots = self.slots.clone();
+        }
+
+        if self.extra.capacity() > self.extra.len() {
+            let mut exact = Vec::with_capacity(self.extra.len());
+
+            exact.append(&mut self.extra);
+            self.extra = exact;
+        }
+    }
+
     fn push(&mut self, name: Name, kind: i64, value: i64) {
         self.slots.push(Slot {
             name,
@@ -547,7 +563,8 @@ impl Records {
     }
 
     /// Adds `record` and returns its new id.
-    pub fn add(&mut self, record: Record) -> i64 {
+    pub fn add(&mut self, mut record: Record) -> i64 {
+        record.fit();
         let id = self.last.load(Relaxed) + 1;
 
         self.last.store(id, Relaxed);
@@ -559,6 +576,11 @@ impl Records {
         let at = id - 1 - self.first;
 
         if self.list.len() <= at {
+            // A quarter more at a time, where doubling leaves up to half the table unused for
+            // the rest of the compile.
+            let wanted = at + 1 - self.list.len();
+
+            self.list.reserve_exact(wanted.max(self.list.len() / 4));
             self.list.resize_with(at + 1, || None);
         }
 
@@ -641,6 +663,35 @@ mod tests {
 
     /// A metaprogram reading the typed tree of a large program makes a record for each node, 140
     /// thousand for a 96 thousand line project, each with about ten fields.
+    #[test]
+    fn a_record_added_holds_no_room_for_fields_it_never_got() {
+        let mut registry = Records::default();
+        let mut record = Record::with_capacity(RecordTag::CodeIf, 12);
+
+        record.int("kind", 1).int("serial", 2).str("name", b"x");
+        registry.add(record);
+
+        let kept = registry.get(1).unwrap();
+
+        assert_eq!((kept.slots.capacity(), kept.extra.capacity()), (3, 1));
+    }
+
+    #[test]
+    fn the_table_of_records_has_a_quarter_spare_at_most() {
+        let mut registry = Records::default();
+
+        for _ in 0..100_000 {
+            registry.add(Record::new(RecordTag::CodeIf));
+        }
+
+        assert!(
+            registry.list.capacity() <= registry.list.len() + registry.list.len() / 4 + 1,
+            "{} records in room for {}",
+            registry.list.len(),
+            registry.list.capacity()
+        );
+    }
+
     #[test]
     fn a_record_and_its_fields_stay_small() {
         assert!(

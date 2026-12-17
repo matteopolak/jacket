@@ -7,7 +7,7 @@ use super::{
     TypeId, TypeKind, Value, ast, err, header_poly_names, is_deferred, is_poly_var_arg, poly_names,
     procs,
 };
-use crate::diagnostics::Code;
+use crate::diagnostics::{ArgumentFault, Code, Data};
 use crate::sema::lower::Origin;
 use crate::types::Types;
 
@@ -322,14 +322,17 @@ impl Compiler {
             }
         }
 
-        err(
-            Code::CallMismatch,
-            span,
-            format!(
-                "procedure does not match parameter type {}",
-                self.ty.types.name(want)
-            ),
-        )
+        Err(Box::new(
+            Diagnostic::new(
+                Code::CallMismatch,
+                span,
+                format!(
+                    "procedure does not match parameter type {}",
+                    self.ty.types.name(want)
+                ),
+            )
+            .with_data(Data::Argument(ArgumentFault::TypeMismatch)),
+        ))
     }
 
     /// A bare polymorphic struct parameter named `Table` is its own instance, even when an
@@ -911,11 +914,14 @@ impl Compiler {
                         }
                     }
                     _ => {
-                        return err(
-                            Code::CallMismatch,
-                            span,
-                            format!("{ARRAY_KIND_MISMATCH}{}", self.ty.types.name(ty)),
-                        );
+                        return Err(Box::new(
+                            Diagnostic::new(
+                                Code::CallMismatch,
+                                span,
+                                format!("{ARRAY_KIND_MISMATCH}{}", self.ty.types.name(ty)),
+                            )
+                            .with_data(Data::Argument(ArgumentFault::ArrayKind)),
+                        ));
                     }
                 }
 

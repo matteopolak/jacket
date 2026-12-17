@@ -135,7 +135,7 @@ byte_of_character :: (text: string, character: s64) -> s64 {
 //
 // - rewritten_sql: the statement with `$n` in place of `%`.
 statement_id :: (rewritten_sql: string) -> u64 {
-    digest := Sha.sha256(rewritten_sql);
+    digest := sha256(rewritten_sql);
     id: u64;
 
     for 0..7 id = (id << 8) | digest[it];
@@ -147,9 +147,11 @@ statement_id :: (rewritten_sql: string) -> u64 {
 //
 // - text: the bytes to hash.
 statement_digest_hex :: (text: string) -> string {
-    digest := Sha.sha256(text);
+    out := alloc_string(64);
 
-    return scan_hex_text(digest.data, digest.count);
+    Digest.write_hex(Digest.digest(.SHA256, text), .{ 64, out.data });
+
+    return out;
 }
 
 // The 16 lower-case hex digits of a statement id.

@@ -2,7 +2,6 @@
 //! the output compile-time code printed.
 use std::sync::Arc;
 
-use super::body_probe::{Probed, W};
 use crate::fxhash::HashMap;
 use crate::ir;
 use crate::sema::{PackKey, driver, runtime_config};
@@ -16,23 +15,21 @@ pub(super) type ConstAddrKey = (TypeId, Vec<u8>, Vec<ir::Reloc>);
 /// What the compile produces.
 pub struct Output {
     /// The IR program being built.
-    pub program: Probed<ir::Program, { W::OutProgram as usize }>,
-    pub(in crate::sema) registered_data_segments:
-        Probed<HashMap<ir::GlobalId, u16>, { W::OutRegisteredDataSegments as usize }>,
+    pub program: ir::Program,
+    pub(in crate::sema) registered_data_segments: HashMap<ir::GlobalId, u16>,
     /// `__runtime_info`, when the program references it.
     pub(in crate::sema) runtime_info: Option<ir::GlobalId>,
     pub(in crate::sema) runtime_storage_global: Option<ir::GlobalId>,
     pub(in crate::sema) runtime_storage_dependencies: runtime_config::RuntimeStorageDependencies,
     /// String literal globals, deduplicated.
-    pub strings: Probed<HashMap<Arc<[u8]>, ir::GlobalId>, { W::OutStrings as usize }>,
+    pub strings: HashMap<Arc<[u8]>, ir::GlobalId>,
     /// Static storage for aggregate constants whose address was taken, one per distinct image.
-    pub const_addr_globals:
-        Probed<HashMap<ConstAddrKey, ir::GlobalId>, { W::OutConstAddrGlobals as usize }>,
+    pub const_addr_globals: HashMap<ConstAddrKey, ir::GlobalId>,
     /// The data of constant views made from baked variadic arguments, deduplicated by
     /// contents so that equal argument lists share one global (and one instance).
-    pub packs: Probed<HashMap<PackKey, ir::GlobalId>, { W::OutPacks as usize }>,
+    pub packs: HashMap<PackKey, ir::GlobalId>,
     /// What compile-time code printed.
-    pub output: Probed<Vec<u8>, { W::OutOutput as usize }>,
+    pub output: Vec<u8>,
     /// Spin lock word shared by `lock_cmpxchg8b`/`lock_cmpxchg16b` in `#asm` blocks.
     pub asm_pair_lock: Option<ir::GlobalId>,
     /// The AES S-boxes used by `aesenc` & co. in `#asm` blocks.
@@ -43,7 +40,7 @@ pub struct Output {
         HashMap<ir::GlobalId, (crate::intern::Sym, crate::source::Span)>,
     /// `#no_reset` globals with their types: compiled output starts from the values that
     /// compile-time code left in them (`prepare_compiled_output`).
-    pub no_reset_globals: Probed<Vec<(ir::GlobalId, TypeId)>, { W::OutNoResetGlobals as usize }>,
+    pub no_reset_globals: Vec<(ir::GlobalId, TypeId)>,
     /// How much code existed when `finish_program` began checking what the program does not
     /// reach: compiled output drops what was made after it and is still unreferenced.
     pub(in crate::sema) unreferenced_from: Option<driver::ProgramMark>,
@@ -57,10 +54,6 @@ impl Output {
         align: u64,
         agg: &super::value::Aggregate,
     ) -> ir::GlobalId {
-        if let Some(g) = crate::sema::speculative::local_const(size, align, agg) {
-            return g;
-        }
-
         let name = "const".to_string();
 
         self.program.add_global(ir::Global {
@@ -105,14 +98,8 @@ impl Output {
     pub fn string_global(&mut self, bytes: &Arc<[u8]>) -> ir::GlobalId {
         let found = self.strings.get(bytes).copied();
 
-        super::body_probe::lookup(super::body_probe::Lookup::Strings, found.is_some());
 
         if let Some(g) = found {
-            return g;
-        }
-
-        // A speculative body asks for the global when it is committed.
-        if let Some(g) = crate::sema::speculative::local_string(bytes) {
             return g;
         }
 

@@ -7,7 +7,7 @@ use jacket_config::env::{ANDROID_HOME, ANDROID_SDK_ROOT};
 const INSTALL_HINT: &str = "install the Android SDK command-line tools \
 (https://developer.android.com/studio#command-line-tools-only), then run \
 `sdkmanager \"build-tools;35.0.0\" \"platforms;android-35\"` and set ANDROID_HOME to the SDK folder \
-(docs/native/android.md)";
+(docs/tools/android.md)";
 
 /// The tools and platform an APK is built with.
 #[derive(Debug, PartialEq, Eq)]

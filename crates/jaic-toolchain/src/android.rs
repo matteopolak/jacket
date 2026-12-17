@@ -13,7 +13,7 @@ use crate::lookup::Lookup;
 /// The pages that say how to get an NDK, as the note of a missing one.
 const INSTALL_HINT: &str = "install the Android NDK (r26 or newer) with Android Studio's SDK \
 Manager, `sdkmanager \"ndk;27.2.12479018\"` or https://developer.android.com/ndk/downloads, \
-then set ANDROID_NDK_HOME to its folder (docs/native/android.md)";
+then set ANDROID_NDK_HOME to its folder (docs/tools/android.md)";
 
 /// The folder name the NDK gives the LLVM it ships for a machine running `os`. The NDK has one
 /// build per OS: the Intel macOS one also runs on Arm Macs.

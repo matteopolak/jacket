@@ -632,9 +632,9 @@ fn reads_of_code_records_belong_to_the_map_that_read_them() {
 
     host.share_typechecked_use(usage.clone());
     workspace.share_typechecked_use(usage);
-    host.note_node_read("Code_Declaration.name");
-    workspace.note_node_read("Code_Declaration.expression");
-    workspace.note_node_read("Code_Struct.*");
+    host.note_node_read("Code_Declaration", "name");
+    workspace.note_node_read("Code_Declaration", "expression");
+    workspace.note_node_read("Code_Struct", "*");
 
     let seen = workspace.node_reads_outside();
 

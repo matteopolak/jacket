@@ -235,7 +235,6 @@ impl Scope {
     }
 
     /// Every name bound in this scope, to be changed.
-    /// (Also used to renumber the scopes of a speculative body, which are not in a `Compiler`.)
     pub(in crate::sema) fn names_all_mut(
         &mut self,
     ) -> &mut HashMap<Sym, crate::few::Few<EntityId>> {

@@ -110,7 +110,7 @@ Without `entry`, the server infers `build.jai`, `first.jai`, `main.jai` or `src/
 - New hover content: a `hover::Block` kind. New block scope: call `ide_scope_span`. New expansion kind: add an `IdeExpansionKind` and handle it in `features.rs`.
 - New request: add it to `Request::METHODS` or `Notification::METHODS` and an arm in `JsonSession`.
 - Token legend: append a `SemanticTokenKind`, never reorder.
-- Print-family names (`format::PRINT_FAMILY`) must stay in step with `stdlib/Basic/Print.jai`.
+- Which callees take a format string is their `@PrintLike` note, read by `Session::format_calls`. The `%` rules in `format.rs` must stay in step with the print code in `stdlib/Basic/format.jai`.
 - Tests: `crates/jai-language-server/tests/` and `crates/jai-wasm/src/language_server.rs`; `node tools/browser/check_scripting_wasm.ts <wasm>` runs them against the real module.
 
 ## Settings and environment

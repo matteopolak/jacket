@@ -306,12 +306,7 @@ parse_migration_name :: (base: string) -> version: s64, ok: bool {
 }
 
 sha256_hex :: (text: string) -> string {
-    digest := Sha.sha256(text);
-    builder: String_Builder;
-    builder.allocator = temp;
-    for digest print_to_builder(*builder, "%", formatInt(it, base = 16, minimum_digits = 2));
-
-    return builder_to_string(*builder,, temp);
+    return Digest.to_hex(Digest.digest(.SHA256, text));
 }
 
 find_version :: (migrations: [] Migration, version: s64) -> s64 {

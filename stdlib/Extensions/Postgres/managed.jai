@@ -634,12 +634,7 @@ managed_remove_tree :: (path: string) {
 }
 
 managed_sha256_hex :: (data: string) -> string {
-    digest := Sha.sha256(data);
-    builder: String_Builder;
-    builder.allocator = temp;
-    for digest print_to_builder(*builder, "%", formatInt(it, base = 16, minimum_digits = 2));
-
-    return builder_to_string(*builder,, temp);
+    return Digest.to_hex(Digest.digest(.SHA256, data));
 }
 
 // A short folder for the socket when the data folder's own path would not fit in a socket address.

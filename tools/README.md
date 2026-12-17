@@ -160,6 +160,12 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | `bench.py` | Compare the CSV benchmark input with Python csv: PYTHONPATH=tools python3 tools/csv_conformance/bench.py. | tools |
 | `fetch.py` | Fetch pinned csv-spectrum fixtures and make the CSV benchmark input. | - |
 
+## `deflate_conformance/`
+
+| Script | What it does | Called by |
+| --- | --- | --- |
+| `fetch.py` | Write the inflate conformance cases of Extensions/Deflate (zlib's inf() cases, Go's test streams, streams made with Python's zlib). | - |
+
 ## `dev/`
 
 | Script | What it does | Called by |
@@ -229,12 +235,24 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | `jaic_sweep.py` | Run jaic over test programs and summarize results. | CI, tools |
 | `jaigen.py` | Random program generator for differential testing (csmith-style). | CI, tools |
 
+## `digest_conformance/`
+
+| Script | What it does | Called by |
+| --- | --- | --- |
+| `fetch.py` | Fetch the published test vectors of Extensions/Digest (NIST SHA, reveng CRC catalogue, xxHash sanity values). | - |
+
 ## `embedded/`
 
 | Script | What it does | Called by |
 | --- | --- | --- |
 | `pin_compiler_rt.py` | Pins the compiler-rt release and the source files of its builtins for each freestanding CPU. | - |
 | `pin_sysroots.py` | Pins the Debian packages `jacket toolchain add` unpacks into a Linux sysroot. | - |
+
+## `float_conformance/`
+
+| Script | What it does | Called by |
+| --- | --- | --- |
+| `fetch.py` | Fetch the parse-number-fxx-test-data float corpus and write shortest-printing vectors for Basic. | - |
 
 ## `fuzz/`
 
@@ -429,12 +447,25 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | Script | What it does | Called by |
 | --- | --- | --- |
 | `fetch.py` | Pinned TZif fixtures and zoneinfo vectors; run through build_portable.py data. | - |
+| `text_suite.py` | Write the RFC 3339 date and time text cases of Extensions/Time. | - |
 
 ## `unicode_text_conformance/`
 
 | Script | What it does | Called by |
 | --- | --- | --- |
 | `fetch.py` | Extract the four Unicode_Text conformance suites from the Regex generator's pinned UCD into | - |
+
+## `utf8_conformance/`
+
+| Script | What it does | Called by |
+| --- | --- | --- |
+| `fetch.py` | Fetch Markus Kuhn's UTF-8 decoder stress test and write its cases with the expected decoding. | - |
+
+## `uuid_conformance/`
+
+| Script | What it does | Called by |
+| --- | --- | --- |
+| `fetch.py` | Fetch RFC 9562 and write its UUID examples, with the UUID strings of the JSON Schema Test Suite. | - |
 
 ## `vt_conformance/`
 

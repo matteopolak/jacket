@@ -4,7 +4,6 @@ use crate::diagnostics::Code;
 use crate::ide::Recorder;
 use crate::ir::Ty;
 use crate::sema::lower::FnCtx;
-use crate::sema::speculative::FirstUse;
 use crate::sema::value::Aggregate;
 use crate::sema::{
     Compiler, Diagnostic, FileId, ProcId, Result, ScopeId, Span, ast, err, ir, scope,
@@ -16,28 +15,12 @@ impl Compiler {
         self.ide_note_proc_use(id);
 
         if let Some(t) = self.proc(id).target {
-            crate::sema::speculative::refuse_provisional(t, &self.out.program);
             self.queue_probed_body(id);
 
             return Ok(t);
         }
 
-        self.first_use(FirstUse::Target(id), |c| {
-            c.make_proc_target(id, span, false)
-        })
-    }
-
-    /// `proc_func` for a call or a procedure's address, whose IR only names the function by id: a
-    /// speculative body may be handed a provisional one.
-    pub fn proc_func_in_code(&mut self, id: ProcId, span: Span) -> Result<ProcTarget> {
-        self.ide_note_proc_use(id);
-
-        if let Some(t) = self.proc(id).target {
-            self.queue_probed_body(id);
-            return Ok(t);
-        }
-
-        self.first_use(FirstUse::Target(id), |c| c.make_proc_target(id, span, true))
+        self.make_proc_target(id, span)
     }
 
     /// Queues the body of a procedure a contextual type probe gave a target but no body to
@@ -75,13 +58,12 @@ impl Compiler {
             self.pr.deferred_bodies += 1;
         } else {
             self.pr.procs[id.0 as usize].body_state = BodyState::Queued;
-            crate::sema::body_probe::enqueued(id.0);
             self.pr.body_queue.push(id);
         }
     }
 
     /// The part of `proc_func` that runs once: the procedure has no target yet.
-    fn make_proc_target(&mut self, id: ProcId, span: Span, in_code: bool) -> Result<ProcTarget> {
+    fn make_proc_target(&mut self, id: ProcId, span: Span) -> Result<ProcTarget> {
         if self.proc(id).is_macro {
             return Err(Box::new(
                 Diagnostic::new(
@@ -141,10 +123,6 @@ impl Compiler {
                 is_data: false,
             };
 
-            if in_code && let Some(target) = self.provisional_foreign(id, foreign.clone()) {
-                return Ok(target);
-            }
-
             ProcTarget::Foreign(self.out.program.add_foreign(foreign))
         } else if let Some(llvm) = llvm_intrinsic(&header).filter(|_| !self.proc(id).lit.has_body())
         {
@@ -157,10 +135,6 @@ impl Compiler {
                 is_data: false,
             };
 
-            if in_code && let Some(target) = self.provisional_foreign(id, foreign.clone()) {
-                return Ok(target);
-            }
-
             ProcTarget::Foreign(self.out.program.add_foreign(foreign))
         } else if !self.proc(id).lit.has_body() {
             if header.flags.intrinsic() || header.flags.compiler() {
@@ -169,7 +143,6 @@ impl Compiler {
                 let func = self.out.program.reserve_func(name.to_string(), key);
 
                 self.pr.procs[id.0 as usize].body_state = BodyState::Queued;
-                crate::sema::body_probe::enqueued(id.0);
                 self.pr.body_queue.push(id);
                 ProcTarget::Func(func)
             } else {
@@ -181,18 +154,10 @@ impl Compiler {
                     is_data: false,
                 };
 
-                if in_code && let Some(target) = self.provisional_foreign(id, foreign.clone()) {
-                    return Ok(target);
-                }
-
                 ProcTarget::Foreign(self.out.program.add_foreign(foreign))
             }
         } else {
             let display = self.proc_display_name(id);
-
-            if in_code && let Some(target) = self.provisional_target(id, display.clone(), &ir_sig) {
-                return Ok(target);
-            }
 
             let key = self.proc_key(id);
             let func = self.out.program.reserve_func_with_sig(display, ir_sig, key);
@@ -204,7 +169,6 @@ impl Compiler {
                 self.pr.deferred_bodies += 1;
             } else {
                 self.pr.procs[id.0 as usize].body_state = BodyState::Queued;
-                crate::sema::body_probe::enqueued(id.0);
                 self.pr.body_queue.push(id);
             }
 
@@ -502,7 +466,7 @@ impl Compiler {
     }
 }
 
-pub(in crate::sema) fn lit_is_entry_point(header: &ast::ProcHeader) -> bool {
+fn lit_is_entry_point(header: &ast::ProcHeader) -> bool {
     header
         .flags
         .other

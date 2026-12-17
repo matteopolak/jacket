@@ -17,12 +17,7 @@ mod bake;
 pub(in crate::sema) mod binary;
 #[cfg(test)]
 mod body_failure_tests;
-pub mod body_probe;
 pub mod chunked;
-pub mod speculative;
-#[cfg(all(test, feature = "speculative-bodies"))]
-mod speculative_tests;
-mod sync_world;
 #[cfg(test)]
 mod view_slot_tests;
 
@@ -52,7 +47,6 @@ pub const COMPILER_NOTES: [&str; 7] = [
     crate::interpolate::NOTE,
 ];
 
-use body_probe::{Probed, W};
 mod cache_report;
 mod callable;
 pub(crate) mod calls;
@@ -752,7 +746,7 @@ pub struct Compiler {
     /// Warnings, deferred failures and declaration dependencies.
     pub diag: Diagnostics,
     /// The editor analysis this compile records for, if any (`crate::ide`).
-    pub ed: Probed<crate::ide::Editor, { W::Ed as usize }>,
+    pub ed: crate::ide::Editor,
 }
 
 /// Names and default values of a procedure type's parameters (defaults evaluate in `scope`).
@@ -787,7 +781,7 @@ impl Compiler {
     /// code that reaches for the `Compiler` module traps.
     pub fn release_build_state(&mut self) {
         self.ct.interp.unlink_workspaces();
-        self.meta.export = Probed::default();
+        self.meta.export = code_export::ExportState::default();
     }
 
     /// Close the interpreter for good and drop what only running or emitting the program
@@ -805,8 +799,6 @@ impl Compiler {
 
     /// Creates a compiler that reads sources through `fs`, with the root scope and the built-in declarations set up. The interpreter's step budget is `options.eval_step_limit()`.
     pub fn new(options: Options, fs: SharedFs) -> Self {
-        body_probe::init();
-        speculative::init();
         let cross_target = options.is_cross_build();
         let layout = options.layout();
         let mut c = Compiler {
@@ -820,7 +812,7 @@ impl Compiler {
             epochs: Epochs::default(),
             diag: Diagnostics::default(),
             options,
-            ed: Probed::default(),
+            ed: crate::ide::Editor::default(),
             #[cfg(debug_assertions)]
             namespace_check: std::cell::Cell::new((0, 0, 0)),
             ct: CompileTime::new(layout),

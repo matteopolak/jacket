@@ -12,7 +12,6 @@ use crate::ide::{Owner, Recorder};
 use crate::lexer::has_big_float32_exponent;
 use crate::sema::SECTION_NOTE;
 use crate::sema::TypeState;
-use crate::sema::speculative::FirstUse;
 use crate::types::{DistinctInfo, TypeKind};
 
 pub struct LibraryInfo {
@@ -69,7 +68,6 @@ impl Compiler {
         match &self.entity(id).state {
             EntityState::Done(r) => return Ok(r.clone()),
             EntityState::Resolving => {
-                crate::sema::body_probe::write(crate::sema::body_probe::W::EpochsInProgressMisses);
                 self.epochs.in_progress_misses += 1;
                 let e = self.entity(id);
 
@@ -83,28 +81,23 @@ impl Compiler {
             EntityState::Unresolved => {}
         }
 
-        super::body_probe::bump(super::body_probe::C::EntResolve);
-        let globals_before = super::speculative::local_globals_len();
-
-        self.set_entity_state(id, EntityState::Resolving, globals_before);
+        self.entity_mut(id).state = EntityState::Resolving;
         let traps = self.ct.traps;
 
-        crate::sema::body_probe::write(crate::sema::body_probe::W::EpochsResolvingDepth);
         self.epochs.resolving_depth += 1;
         let frame = self.ed.enter(Owner::Entity(id));
-        let result = self.first_use(FirstUse::Entity(id), |c| c.resolve_entity_inner(id));
+        let result = self.resolve_entity_inner(id);
 
         self.ed.leave(frame);
 
-        crate::sema::body_probe::write(crate::sema::body_probe::W::EpochsResolvingDepth);
         self.epochs.resolving_depth -= 1;
 
         match &result {
-            Ok(r) => self.set_entity_state(id, EntityState::Done(r.clone()), globals_before),
+            Ok(r) => self.entity_mut(id).state = EntityState::Done(r.clone()),
             Err(e) if self.ct.traps != traps => {
                 self.entity_mut(id).state = EntityState::Failed(e.clone());
             }
-            Err(_) => self.set_entity_state(id, EntityState::Unresolved, globals_before),
+            Err(_) => self.entity_mut(id).state = EntityState::Unresolved,
         }
 
         result
@@ -154,7 +147,6 @@ impl Compiler {
             EntityKind::Placeholder => {
                 // Top-level items that needed it wait for the metaprogram to define it.
                 self.diag.dependencies.read_placeholder(id);
-                crate::sema::body_probe::write(crate::sema::body_probe::W::EpochsPlaceholderMisses);
                 self.epochs.placeholder_misses += 1;
                 crate::sema::err_help(
                     Code::PlaceholderNeverDefined,

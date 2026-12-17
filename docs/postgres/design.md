@@ -42,7 +42,7 @@ A describe says nothing about nulls, so the macro works them out:
 
 ## What it relies on
 
-[Io](../extensions/io-engine.md), [Tls](../extensions/tls.md), [Json](../extensions/json.md), SHA-256, HMAC and PBKDF2 from `internal/crypto`, and the compile-time `Service` worker for the editor.
+[Io](../extensions/io-engine.md), [Tls](../extensions/tls.md), [Json](../extensions/json.md), SHA-256, HMAC and PBKDF2 from [Digest](../extensions/digest.md), and the compile-time `Service` worker for the editor.
 
 ## Changing it
 

@@ -25,6 +25,10 @@ pub(super) fn call(cx: &Call, interp: &mut Interp) -> Result<Rets, Trap> {
         return Ok(Rets::default());
     }
 
+    // A procedure value the program took (`plugin.message = message`) is the code that reads
+    // the messages: it is checked before the first one is made, so what it reads is known then.
+    interp.require_procedure_values(cx.program)?;
+
     let count = interp.public_api_state.intercepted.len();
 
     for _ in 0..count {

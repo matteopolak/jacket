@@ -121,12 +121,8 @@ impl Compiler {
                 progress: false,
             };
 
-            if crate::sema::speculative::enabled() {
-                self.drain_speculatively(&mut pass);
-            } else {
-                while let Some(id) = crate::sema::body_probe::next_body(&mut self.pr.body_queue) {
-                    self.drain_one(id, &mut pass);
-                }
+            while let Some(id) = self.pr.body_queue.pop() {
+                self.drain_one(id, &mut pass);
             }
 
             let DrainPass {

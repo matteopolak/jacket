@@ -27,7 +27,6 @@ pub use self::constants::message_kind;
 use self::constants::node;
 pub use self::procs::export_code;
 pub(in crate::sema) use self::state::Expression;
-pub(in crate::sema) use self::state::ExpressionOwner;
 pub use self::state::{ExportState, FileEvent, Modification};
 pub use self::typechecked::Contents;
 use super::{Compiler, ProcId, ScopeId, Span, Sym, TypeId, ast};

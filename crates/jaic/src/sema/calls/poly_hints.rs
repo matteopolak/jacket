@@ -10,11 +10,11 @@ pub(super) type Binders = Vec<(Sym, Span, TypeId)>;
 /// How `bind_pattern` begins the message of two arguments that bound one variable differently.
 pub(super) const CONFLICT: &str = "conflicting types for `$";
 
-/// How `arg_cost` begins the message of an argument with no type of its own (`.{...}`,
+/// How `arg_cost` words the message of an argument with no type of its own (`.{...}`,
 /// `.[...]`, `.NAME`) that its parameter's type cannot take.
 pub(super) const CANNOT_INFER: &str = "argument cannot be inferred as parameter type";
 
-/// How `match_pattern` begins the message of an array argument whose kind (fixed, resizable or
+/// How `match_pattern` words the message of an array argument whose kind (fixed, resizable or
 /// view) the parameter's array pattern does not take.
 pub(super) const ARRAY_KIND_MISMATCH: &str = "array kind mismatch with ";
 

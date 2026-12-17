@@ -2,7 +2,7 @@
 use super::poly_hints::CANNOT_INFER;
 use super::{CallArg, arithmetic_literal, inferred_flags, is_deferred};
 use crate::ast::ExprKind as E;
-use crate::diagnostics::Code;
+use crate::diagnostics::{ArgumentFault, Code, Data};
 use crate::sema::convert;
 use crate::sema::lower::Operand;
 use crate::sema::structs::LitMisfit;
@@ -336,7 +336,8 @@ impl Compiler {
                     self.ty.types.name(from),
                     self.ty.types.name(param)
                 ),
-            );
+            )
+            .with_data(Data::Argument(ArgumentFault::TypeMismatch));
             let d = self.with_declaration_notes(d, (from, "argument"), (param, "parameter"));
 
             Box::new(self.with_conversion_hint(d, from, param, arg.site()))
@@ -618,13 +619,21 @@ impl Compiler {
 
         if !fits {
             let mut message = format!("{CANNOT_INFER} {}", self.ty.types.name(param));
+            let fault = if misfit.is_some() {
+                ArgumentFault::CannotInferBecause
+            } else {
+                ArgumentFault::CannotInfer
+            };
 
             if let Some(misfit) = misfit {
                 message.push_str(": ");
                 message.push_str(&self.misfit_reason(param, &misfit, arg.span)?);
             }
 
-            return err(Code::CallMismatch, arg.span, message);
+            return Err(Box::new(
+                Diagnostic::new(Code::CallMismatch, arg.span, message)
+                    .with_data(Data::Argument(fault)),
+            ));
         }
 
         // A bare `xx` names no type, so a scalar parameter is the likelier target than an
@@ -690,14 +699,17 @@ impl Compiler {
                         }
                     }
 
-                    return err(
-                        Code::CallMismatch,
-                        arg.span,
-                        format!(
-                            "procedure does not match parameter type {}",
-                            self.ty.types.name(param)
-                        ),
-                    );
+                    return Err(Box::new(
+                        Diagnostic::new(
+                            Code::CallMismatch,
+                            arg.span,
+                            format!(
+                                "procedure does not match parameter type {}",
+                                self.ty.types.name(param)
+                            ),
+                        )
+                        .with_data(Data::Argument(ArgumentFault::TypeMismatch)),
+                    ));
                 }
 
                 if param == TypeId::VOID_PTR || param == TypeId::ANY {

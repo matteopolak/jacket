@@ -344,3 +344,23 @@ fn a_literal_member_value_takes_the_member_type() {
 
     assert!(result.is_ok(), "{result:?}");
 }
+
+#[test]
+fn argument_failures_carry_their_kind_for_ranking() {
+    use jaic::diagnostics::{ArgumentFault, Data};
+
+    let (_, plain) = failure("f :: (a: int) {}\nmain :: () { f(\"x\"); }");
+
+    assert_eq!(plain.data, Data::Argument(ArgumentFault::TypeMismatch));
+
+    let (_, inferred) = failure("f :: (a: int) {}\nmain :: () { f(.[1, 2]); }");
+
+    assert!(
+        matches!(
+            inferred.data,
+            Data::Argument(ArgumentFault::CannotInfer | ArgumentFault::CannotInferBecause)
+        ),
+        "{:?}",
+        inferred.data
+    );
+}

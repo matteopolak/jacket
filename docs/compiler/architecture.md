@@ -40,9 +40,11 @@ lexer -> parser (ast) -> sema (demand-driven checking + lowering) -> ir -> inter
 
 ### Threading
 
-Sema is single-threaded. Parsing runs ahead on worker threads ([compile speed](compile-speed.md#parallel-lex-and-parse)), codegen runs one thread per unit, and `#run` code can start its own threads. The one `rayon` pool (`pool.rs`, sized by `-threads`) is shared by body scans, codegen units and `jailint`. Checking bodies on several threads was designed and shelved ([parallel type checking](parallel-sema.md)).
+Sema is single-threaded. Parsing runs ahead on worker threads ([compile speed](compile-speed.md#parallel-lex-and-parse)), codegen runs one thread per unit, and `#run` code can start its own threads. The one `rayon` pool (`pool.rs`, sized by `-threads`) is shared by body scans, codegen units and `jailint`. Checking bodies on several threads was designed and measured and is not adopted: the expected gain was 1.1x to 1.3x on type checking, under 10% of a debug build, and the module cache is the lever for compile time instead.
 
 The symbol interner and `AstId` counter are process-wide, so their numbers follow thread timing. Nothing visible may depend on them (sort by spelling; `tools/differential/determinism.py --scramble` checks it). Workers parse with a placeholder file id and `ast::relocate` rewrites spans when sema claims the tree, so any new `Span` or `Ident` field in the AST must also be visited in `ast/relocate.rs`.
+
+`JAIC_SYM_SCRAMBLE` and `JAIC_ID_SCRAMBLE` (symbol and AST ids), `JAIC_TYPE_SCRAMBLE` (type ids) and `JAIC_PROC_SCRAMBLE` (procedure ids) shuffle those numbers to find places where id order leaks into output.
 
 ### Native and browser
 

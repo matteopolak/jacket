@@ -14,7 +14,7 @@ fn compile(source: &str) -> Vec<Diagnostic> {
         panic!("{}\n{source}", e.render(&compiler.src.sources));
     }
 
-    compiler.diag.warnings.to_vec()
+    compiler.diag.warnings.clone()
 }
 
 fn warning_of(source: &str, message: &str) -> Diagnostic {

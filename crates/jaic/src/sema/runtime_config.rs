@@ -47,10 +47,6 @@ impl Compiler {
             return;
         }
 
-        if self.speculative_storage_entity(id, values) {
-            return;
-        }
-
         let known = self
             .out
             .runtime_storage_dependencies
@@ -72,10 +68,6 @@ impl Compiler {
                 self.out.note_runtime_storage_dependencies(&known);
             }
 
-            return;
-        }
-
-        if self.speculative_storage_layout(id, values) {
             return;
         }
 

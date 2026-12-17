@@ -1,9 +1,8 @@
 //! Why a call that no overload takes missed each candidate, and which few misses are worth
 //! noting: one shared ranking for procedure calls, operators and `for_expansion`.
-use super::poly_hints::{ARRAY_KIND_MISMATCH, CANNOT_INFER};
 use super::slots::{assign_slots, header_poly_names};
 use super::{CallArg, Slot};
-use crate::diagnostics::Code;
+use crate::diagnostics::{ArgumentFault, Code, Data};
 use crate::sema::{Compiler, Diagnostic, ModuleId, ProcId, Span, TypeId};
 use crate::types::TypeKind;
 
@@ -281,12 +280,8 @@ fn own_reason(error: &Diagnostic) -> Option<NearMiss> {
         });
     }
 
-    let literal = error
-        .message
-        .strip_prefix(CANNOT_INFER)
-        .is_some_and(|reason| reason.contains(": "));
-    let array_kind =
-        error.code == Code::CallMismatch && error.message.starts_with(ARRAY_KIND_MISMATCH);
+    let literal = error.data == Data::Argument(ArgumentFault::CannotInferBecause);
+    let array_kind = error.data == Data::Argument(ArgumentFault::ArrayKind);
 
     (literal || array_kind || error.code == Code::ModifyRejectedArguments).then(|| NearMiss {
         rank: 3,

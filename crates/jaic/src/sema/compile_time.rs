@@ -1,6 +1,5 @@
 //! What compile-time code has done in this compile: the interpreter it runs in, the top-level
 //! `#run`s and `#assert`s and how many have run, and the values frozen out of it.
-use super::body_probe::{Probed, W};
 use crate::ast;
 use crate::fxhash::HashMap;
 use crate::interp::Interp;
@@ -17,7 +16,7 @@ pub(super) type TopLevelAssert = (std::sync::Arc<ast::AssertStmt>, ScopeId);
 /// What compile-time code has done in this compile.
 pub struct CompileTime {
     /// The interpreter compile-time code runs in.
-    pub interp: Probed<Interp, { W::CtInterp as usize }>,
+    pub interp: Interp,
     /// Interpreter address of the compile-time `#Context`.
     pub context: Option<u64>,
     /// The global behind `context`, which has room for `#add_context`s met after it was made.
@@ -33,17 +32,17 @@ pub struct CompileTime {
     /// Compile-time runs that ended in a trap so far.
     pub traps: u64,
     /// Top-level `#run` expressions and the scope each is evaluated in.
-    pub top_level_runs: Probed<Vec<(ast::Expr, ScopeId)>, { W::CtTopLevelRuns as usize }>,
+    pub top_level_runs: Vec<(ast::Expr, ScopeId)>,
     /// Top-level `#assert`s.
-    pub asserts: Probed<Vec<TopLevelAssert>, { W::CtAsserts as usize }>,
+    pub asserts: Vec<TopLevelAssert>,
     /// How many of `top_level_runs`/`asserts` already executed.
     pub(crate) runs_done: usize,
     pub(crate) asserts_done: usize,
     /// Interpreter blocks already copied into globals while freezing one compile-time value,
     /// by `(address, bytes)`: pointer cycles (`n.next = n`) refer back instead of recursing.
-    pub(crate) frozen: Probed<HashMap<(u64, u64), ir::GlobalId>, { W::CtFrozen as usize }>,
+    pub(crate) frozen: HashMap<(u64, u64), ir::GlobalId>,
     /// The compiler plain `#run` executes in when this one cross-compiles (`sema::host_twin`).
-    pub(crate) twin: Probed<super::host_twin::TwinSlot, { W::CtTwin as usize }>,
+    pub(crate) twin: super::host_twin::TwinSlot,
     /// Expressions left to check until the check's time limit is asked again
     /// (`Compiler::check_expr`).
     pub(crate) expr_polls: u8,
@@ -55,19 +54,19 @@ impl CompileTime {
     /// No compile-time code has run yet; the interpreter's memory is laid out as `layout`.
     pub fn new(layout: crate::layout::DataLayout) -> Self {
         Self {
-            interp: Probed::new(Interp::native(layout)),
+            interp: (Interp::native(layout)),
             context: None,
             context_global: None,
             context_building: false,
             temporary_buffer: None,
             executions: 0,
             traps: 0,
-            top_level_runs: Probed::default(),
-            asserts: Probed::default(),
+            top_level_runs: Vec::default(),
+            asserts: Vec::default(),
             runs_done: 0,
             asserts_done: 0,
-            frozen: Probed::default(),
-            twin: Probed::default(),
+            frozen: HashMap::default(),
+            twin: super::host_twin::TwinSlot::default(),
             expr_polls: 0,
             specializations: Vec::new(),
         }

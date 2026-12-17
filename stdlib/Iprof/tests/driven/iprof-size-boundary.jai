@@ -4,7 +4,7 @@ Env_Output :: #import "Extensions/System";
 I :: #import "Iprof"(USE_GRAPHICS = false);
 
 #run {
-    control := compiler_create_workspace("Original compiler expression count");
+    control := compiler_create_workspace("Expression count");
     options := get_build_options(control);
     options.output_type = .NO_OUTPUT;
     set_build_options(options, control);

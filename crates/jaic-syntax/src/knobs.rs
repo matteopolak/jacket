@@ -38,12 +38,6 @@ pub struct Knobs {
     /// `-coverage`: record the lines the interpreter runs (`interp/line_cover.rs`), naming the
     /// file they are written to after this program (the main file's name without `.jai`).
     pub coverage: Option<String>,
-    /// `-dev_body_probe`: print which shared tables each body mutates (`sema/body_probe.rs`).
-    pub body_probe: bool,
-    /// `-dev_body_fifo`: lower queued bodies first-in-first-out.
-    pub body_fifo: bool,
-    /// `-dev_speculative_bodies`: check queued bodies speculatively first (`sema/speculative.rs`).
-    pub speculative_bodies: bool,
     /// `-dev_no_sink`: leave local setup where it is written (`ir/sink.rs`); `-dev_no_flow`: turn off an interpreter pass (`interp/code.rs`).
     pub no_sink: bool,
     pub no_flow: bool,

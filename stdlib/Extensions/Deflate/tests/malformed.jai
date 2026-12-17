@@ -58,6 +58,10 @@ with_header :: (header: [] u8, label: string, wanted: string) {
 headers :: () {
     expect_failure(.[], .ZLIB, "empty zlib", "unexpected end of data");
     expect_failure(.[], .GZIP, "empty gzip", "unexpected end of data");
+    expect_failure(hex("1f 8b"), .GZIP, "gzip magic only", "unexpected end of data");
+    expect_failure(hex("1f 8b 00"), .GZIP, "gzip method 0 in a cut header", "unsupported gzip compression method");
+    expect_failure(hex("1f 8b 08 80"), .GZIP, "reserved gzip flag in a cut header", "bad gzip flags");
+    expect_failure(hex("78 9c"), .GZIP, "zlib stream read as gzip", "bad gzip magic");
     expect_failure(.[], .RAW, "empty raw", "unexpected end of data");
     expect_failure(.[0x78], .ZLIB, "one byte of zlib", "unexpected end of data");
 

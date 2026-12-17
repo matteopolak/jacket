@@ -16,6 +16,9 @@ use crate::layout::DataLayout;
 const HASH_SEED: u64 = 0xcbf2_9ce4_8422_2325;
 const HASH_PRIME: u64 = 0x0100_0000_01b3;
 
+/// The most blocks `instrument_func` adds to a procedure.
+const ADDED_BLOCKS: usize = 12;
+
 /// Instrument every function that has `trace` info; the info is then cleared, so running the
 /// result in the interpreter does not push a second node.
 pub fn instrument(program: &mut Program, layout: &TraceLayout, data: &DataLayout) {
@@ -38,7 +41,25 @@ pub fn instrument(program: &mut Program, layout: &TraceLayout, data: &DataLayout
         let func = program.funcs[i].as_mut().unwrap();
 
         func.trace = None;
+        // The pass adds a fixed handful of blocks: one growth to fit them, not a doubling of the
+        // whole list, which would leave room for as many again in every procedure.
+        func.blocks.reserve_exact(ADDED_BLOCKS);
+        let before = func.blocks.len();
+
         instrument_func(func, key, &info, info_global, layout);
+
+        let added = before.min(func.blocks.len());
+
+        for block in &mut func.blocks[added..] {
+            block.insts.shrink_to_fit();
+        }
+
+        if let Some(entry) = func.blocks.first_mut() {
+            entry.insts.shrink_to_fit();
+        }
+
+        // The builder fitted the list; the pass added blocks to it.
+        crate::ir::fit(&mut func.blocks);
     }
 }
 
@@ -918,5 +939,87 @@ fn retarget(term: &mut Term, from: BlockId, to: BlockId) {
             fix(default);
         }
         Term::Ret(_) | Term::Unreachable => {}
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::ir::{Builder, Conv, Sig};
+
+    /// A procedure with many blocks calls through a pointer, so it gets a node. It leaves the
+    /// pass with the room for its blocks it needs, not the doubled list the builder made.
+    #[test]
+    fn an_instrumented_procedure_keeps_no_spare_blocks() {
+        let sig = Sig {
+            params: vec![Ty::Ptr, Ty::I64],
+            returns: Vec::new(),
+            conv: Conv::Jai,
+            c_varargs: false,
+            c_fixed: 0,
+            c_abi: None,
+        };
+        let mut b = Builder::new("many".into(), sig.clone());
+        let x = Val(1);
+
+        for _ in 0..40 {
+            let (then, rest) = (b.new_block(), b.new_block());
+
+            b.branch(x, then, rest);
+            b.switch_to(then);
+            b.call(
+                Callee::Indirect(Val(0), Box::new(sig.clone())),
+                vec![Val(0), x],
+                &[],
+            );
+            b.jump(rest);
+            b.switch_to(rest);
+        }
+
+        b.ret(Vec::new());
+        let mut func = b.finish();
+
+        func.trace = Some(TraceInfo {
+            name: "many".into(),
+            file: 0,
+            line: 1,
+            col: 1,
+        });
+        let before = func.blocks.len();
+        let mut program = Program::default();
+        let id = program.reserve_func("many".into(), 1);
+
+        program.funcs[id.0 as usize] = Some(func);
+        let layout = TraceLayout {
+            context: 0,
+            node: crate::ir::TraceNodeLayout {
+                size: 40,
+                next: 0,
+                info: 8,
+                hash: 16,
+                call_depth: 24,
+                line_number: 28,
+            },
+            info: TraceInfoLayout {
+                size: 64,
+                name: 0,
+                path: 16,
+                line: 32,
+                column: 40,
+                procedure_address: 48,
+            },
+        };
+
+        instrument(&mut program, &layout, &DataLayout::lp64_little());
+
+        let func = program.funcs[id.0 as usize].as_ref().unwrap();
+
+        assert!(func.blocks.len() > before, "the pass added no blocks");
+        assert!(
+            func.blocks.capacity() <= func.blocks.len() + func.blocks.len() / 4,
+            "{} blocks in room for {}",
+            func.blocks.len(),
+            func.blocks.capacity()
+        );
     }
 }

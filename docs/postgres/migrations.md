@@ -33,7 +33,7 @@ A first line of `-- jacket: no-transaction` runs the file outside a transaction.
 
 ## What it relies on
 
-`File_Utilities.file_list`, `internal/crypto/sha`, and the client's `execute_script` and `query_dynamic`. Tests are in `tests/migrate.jai`, with fixtures in `tests/migrations*/`. Most need `JAI_PG_TEST_PORT`.
+`File_Utilities.file_list`, `Extensions/Digest`, and the client's `execute_script` and `query_dynamic`. Tests are in `tests/migrate.jai`, with fixtures in `tests/migrations*/`. Most need `JAI_PG_TEST_PORT`.
 
 ## Changing it
 

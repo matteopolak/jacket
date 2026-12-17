@@ -111,6 +111,27 @@ class Index(unittest.TestCase):
             )
 
 
+class CitedDocs(unittest.TestCase):
+    def setUp(self):
+        scratch = tempfile.TemporaryDirectory()
+        self.addCleanup(scratch.cleanup)
+        self.root = Path(scratch.name)
+        (self.root / "docs").mkdir()
+        (self.root / "docs/a.md").write_text("")
+
+    def test_a_doc_page_cited_from_code_must_exist(self):
+        text = "// see docs/a.md and docs/gone.md#top, `docs/{x}.md`, docs/*.md\n"
+        self.assertEqual(
+            paths.check_cited_docs("src/x.rs", text, root=self.root),
+            ["src/x.rs: cites missing doc docs/gone.md"],
+        )
+
+    def test_pages_the_doc_tools_test_with_are_not_checked(self):
+        self.assertEqual(
+            paths.check_cited_docs("src/x.rs", "docs/reference/a.md", root=self.root), []
+        )
+
+
 class Repository(unittest.TestCase):
     def test_docs_and_tool_headers_name_existing_paths(self):
         self.assertEqual(paths.run(), [])

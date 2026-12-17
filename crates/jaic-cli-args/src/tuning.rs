@@ -58,12 +58,6 @@ pub struct Tuning {
     /// with `-dev_unit_store`, write the records of every unit the input program loads
     #[arg(name = "-dev_unit_store_loaded", hidden)]
     pub unit_store_loaded: bool,
-    #[arg(name = "-dev_body_probe", hidden)]
-    pub body_probe: bool,
-    #[arg(name = "-dev_body_fifo", hidden)]
-    pub body_fifo: bool,
-    #[arg(name = "-dev_speculative_bodies", hidden)]
-    pub speculative_bodies: bool,
     #[arg(name = "-dev_no_sink", hidden)]
     pub no_sink: bool,
     #[arg(name = "-dev_no_flow", hidden)]
@@ -107,9 +101,6 @@ pub fn knobs(cli: &Cli) -> jaic::knobs::Knobs {
                 .file_stem()
                 .map_or_else(|| "interp".into(), |s| s.to_string_lossy().into_owned())
         }),
-        body_probe: t.body_probe,
-        body_fifo: t.body_fifo,
-        speculative_bodies: t.speculative_bodies,
         no_sink: t.no_sink,
         no_flow: t.no_flow,
         dump_ops: t.dump_ops.clone(),

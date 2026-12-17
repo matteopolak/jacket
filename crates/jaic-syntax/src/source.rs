@@ -487,7 +487,7 @@ struct FileTable {
     /// The code-record members (`Code_Declaration.type_inst`, or `Code_Declaration.*` for all of a
     /// type's) that compile-time code checked against these files reads
     /// (`SourceMap::note_node_read`).
-    node_reads: Lock<crate::fxhash::HashSet<Box<str>>>,
+    node_reads: Lock<ReadMap>,
     /// The `TYPECHECKED_*` bits these files set. Kept per table: a workspace's own sources
     /// cannot receive its messages, so the build-wide bits are too coarse for its export.
     bits: AtomicU8,
@@ -736,13 +736,20 @@ impl SourceMap {
             .fold(0, |bits, table| bits | table.bits.load(Relaxed))
     }
 
-    /// Record that checked compile-time code reads `Struct.field` of a code record (`Struct.*`:
+    /// Record that checked compile-time code reads member `field` of a code record (`*`:
     /// any member, as reflection may). Reads are kept per map: the map of the code that read.
-    pub fn note_node_read(&self, key: &str) {
+    pub fn note_node_read(&self, record: &str, field: &str) {
         let mut reads = self.table.node_reads.borrow_mut();
 
-        if !reads.contains(key) {
-            reads.insert(key.into());
+        match reads.get_mut(record) {
+            Some(fields) => {
+                if !fields.contains(field) {
+                    fields.insert(field.into());
+                }
+            }
+            None => {
+                reads.insert(record.into(), std::iter::once(field.into()).collect());
+            }
         }
     }
 
@@ -755,11 +762,15 @@ impl SourceMap {
     /// this map's workspace goes to (see `typechecked_use_outside`).
     pub fn node_reads_outside(&self) -> NodeReads {
         self.typechecked_use.register(&self.table);
-        let mut all = crate::fxhash::HashSet::default();
+        let mut all = ReadMap::default();
 
         for table in self.typechecked_use.tables.borrow().iter() {
             if !Arc::ptr_eq(table, &self.table) {
-                all.extend(table.node_reads.borrow().iter().cloned());
+                for (record, fields) in table.node_reads.borrow().iter() {
+                    all.entry(record.clone())
+                        .or_default()
+                        .extend(fields.iter().cloned());
+                }
             }
         }
 
@@ -941,27 +952,37 @@ impl SourceMap {
 mod tests;
 
 
+/// The members read of each code record, by record name (`*`: every member).
+type ReadMap = crate::fxhash::HashMap<Box<str>, crate::fxhash::HashSet<Box<str>>>;
+
 /// The members of code records that checked compile-time code reads (`SourceMap::node_reads_outside`).
 #[derive(Clone, Debug, Default)]
-pub struct NodeReads(crate::fxhash::HashSet<Box<str>>);
+pub struct NodeReads(ReadMap);
 
 impl NodeReads {
     /// The reads named by `keys` (`Code_Declaration.name`, `Code_Struct.*`).
     pub fn of(keys: &[&str]) -> Self {
-        Self(keys.iter().map(|&key| key.into()).collect())
+        let mut reads = ReadMap::default();
+
+        for key in keys {
+            if let Some((record, field)) = key.split_once('.') {
+                reads.entry(record.into()).or_default().insert(field.into());
+            }
+        }
+
+        Self(reads)
     }
 
-    /// Whether `Struct.field` can be read: named by some access, or its type reflected.
+    /// Whether `field` of `record` can be read: named by some access, or its type reflected.
     pub fn wants(&self, record: &str, field: &str) -> bool {
-        self.0.contains(format!("{record}.{field}").as_str())
-            || self.0.contains(format!("{record}.*").as_str())
+        self.0
+            .get(record)
+            .is_some_and(|fields| fields.contains(field) || fields.contains("*"))
     }
 
     /// Whether any member of `record` is read.
     pub fn touches(&self, record: &str) -> bool {
-        let prefix = format!("{record}.");
-
-        self.0.iter().any(|key| key.starts_with(&prefix))
+        self.0.contains_key(record)
     }
 
     /// Whether the body of a procedure in a TYPECHECKED message can be read: through the message's

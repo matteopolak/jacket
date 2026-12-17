@@ -84,8 +84,6 @@ Json_Module :: #import "Extensions/Json";
     Tls :: #import "Extensions/Tls";
 }
 
-Sha :: #import "internal/crypto/sha";
-Hmac :: #import "internal/crypto/hmac";
 Random :: #import "internal/crypto/random";
 Digest :: #import "Extensions/Digest";
 

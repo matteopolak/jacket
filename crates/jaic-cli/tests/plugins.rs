@@ -183,3 +183,35 @@ fn test_discovery_names_the_example_of_a_bad_bench_note() {
         "{stderr}"
     );
 }
+
+/// The plugin's message handler is reached through a procedure value, so it is checked only when
+/// first called; the first TYPECHECKED message must still list the test it reads.
+#[test]
+fn test_discovery_lists_the_tests_of_the_first_typechecked_message() {
+    let dir = TempDir::new("cli-plugins-discovery");
+    let source = dir.join("tests.jai");
+
+    std::fs::write(
+        &source,
+        "#import \"Basic\";\n#import \"Extensions/Testing\";\nadds :: () { expect(1 + 1 == 2); } @test\n",
+    )
+    .unwrap();
+    let exe = dir.join("tests");
+    let build = Command::new(env!("CARGO_BIN_EXE_jaic"))
+        .arg(&source)
+        .arg("-exe")
+        .arg(&exe)
+        .arg("+Extensions/Testing/Discovery")
+        .output()
+        .unwrap();
+
+    assert!(
+        build.status.success(),
+        "{}",
+        String::from_utf8_lossy(&build.stderr)
+    );
+    let run = Command::new(&exe).output().unwrap();
+    let stdout = String::from_utf8_lossy(&run.stdout);
+
+    assert!(stdout.contains("1 passed, 0 failed"), "{stdout}");
+}

@@ -5,7 +5,6 @@ use std::collections::BTreeSet;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use super::body_probe::{Probed, W};
 use super::{ConstArg, EntityId, Module, ModuleId, ProcId, ScopeId, Value, decls, scope};
 use crate::ast;
 use crate::diagnostics::Diagnostic;
@@ -36,17 +35,15 @@ impl Expanding {
 /// Modules, scopes and entities: what names resolve against, and the work of filling them.
 pub struct Namespaces {
     /// Module instances, indexed by `ModuleId`.
-    pub modules: Probed<Vec<Module>, { W::NsModules as usize }>,
-    pub(in crate::sema) module_cache:
-        Probed<HashMap<(PathBuf, Vec<ConstArg>), ModuleId>, { W::NsModuleCache as usize }>,
-    pub(in crate::sema) module_failures:
-        Probed<HashMap<ModuleId, Box<Diagnostic>>, { W::NsModuleFailures as usize }>,
+    pub modules: Vec<Module>,
+    pub(in crate::sema) module_cache: HashMap<(PathBuf, Vec<ConstArg>), ModuleId>,
+    pub(in crate::sema) module_failures: HashMap<ModuleId, Box<Diagnostic>>,
     /// Scopes, indexed by `ScopeId`.
-    pub scopes: Probed<super::chunked::Chunked<scope::Scope>, { W::NsScopes as usize }>,
+    pub scopes: super::chunked::Chunked<scope::Scope>,
     /// Entities, indexed by `EntityId`.
-    pub entities: Probed<super::chunked::Chunked<scope::Entity>, { W::NsEntities as usize }>,
+    pub entities: super::chunked::Chunked<scope::Entity>,
     /// Libraries declared with `#library` and `#system_library`, indexed by `LibraryId`.
-    pub libraries: Probed<Vec<decls::LibraryInfo>, { W::NsLibraries as usize }>,
+    pub libraries: Vec<decls::LibraryInfo>,
     /// The outermost scope, which every other scope ends in.
     pub root_scope: ScopeId,
     /// The `Preload` module, once it is loaded.
@@ -60,34 +57,32 @@ pub struct Namespaces {
     /// The module named `main`, which holds the program's own sources.
     pub main_module: Option<ModuleId>,
     /// `#add_context` declarations with their declaring scope, in load order.
-    pub add_contexts: Probed<Vec<(Arc<ast::Decl>, ScopeId)>, { W::NsAddContexts as usize }>,
+    pub add_contexts: Vec<(Arc<ast::Decl>, ScopeId)>,
     /// `#poke_name Module name;` directives: (module expression, name, declaring file scope).
-    pub pokes: Probed<Vec<(ast::Expr, Sym, ScopeId)>, { W::NsPokes as usize }>,
+    pub pokes: Vec<(ast::Expr, Sym, ScopeId)>,
     /// Scopes holding the bindings that a polymorphic parameter's default is evaluated in.
-    pub(in crate::sema) default_scopes:
-        Probed<HashMap<(ScopeId, Vec<Value>), ScopeId>, { W::NsDefaultScopes as usize }>,
+    pub(in crate::sema) default_scopes: HashMap<(ScopeId, Vec<Value>), ScopeId>,
     /// Whether any `#placeholder` was declared: if none was, no set of names holds one.
     pub placeholders_declared: bool,
     /// Overload sets already checked for identical parameter lists.
-    pub overload_sets_checked:
-        Probed<HashSet<Vec<EntityId>>, { W::NsOverloadSetsChecked as usize }>,
+    pub overload_sets_checked: HashSet<Vec<EntityId>>,
     /// Imports that found no module: (importing module, wanted module). Metaprograms that
     /// intercept the workspace get a `FAILED_IMPORT` message for each.
-    pub failed_imports: Probed<Vec<(String, String)>, { W::NsFailedImports as usize }>,
+    pub failed_imports: Vec<(String, String)>,
     /// Modules whose re-exports a `module_declarations` call is searching.
-    pub reexport_visiting: Probed<Vec<ModuleId>, { W::NsReexportVisiting as usize }>,
+    pub reexport_visiting: Vec<ModuleId>,
     /// The procedure-level scope made over each scope for compile-time code, so that it cannot see runtime locals, by the scope it was made over.
-    pub thunk_scopes: Probed<HashMap<ScopeId, ScopeId>, { W::NsThunkScopes as usize }>,
+    pub thunk_scopes: HashMap<ScopeId, ScopeId>,
     /// Declarations the driver resolves even when unreferenced: `#program_export`
     /// procedures and `link_always` libraries.
-    pub export_entities: Probed<Vec<EntityId>, { W::NsExportEntities as usize }>,
+    pub export_entities: Vec<EntityId>,
     /// Scopes with top-level items put back to waiting because they failed while
     /// procedure bodies were mid-lowering (retried by `expand_all`).
-    pub deferred_pending: Probed<Vec<ScopeId>, { W::NsDeferredPending as usize }>,
+    pub deferred_pending: Vec<ScopeId>,
     /// Module and file scopes that may still have top-level items to expand or imports to load.
     /// `expand_all` visits only these (in scope order) and drops the ones it finishes, so each
     /// round a metaprogram drives costs what is new rather than everything declared so far.
-    pub unsettled: Probed<BTreeSet<ScopeId>, { W::NsUnsettled as usize }>,
+    pub unsettled: BTreeSet<ScopeId>,
     /// Entities below this index have had their named imports (`X :: #import`) resolved.
     pub named_imports_done: usize,
     /// The conditional item being expanded: what it declares takes its place in the source.
@@ -104,29 +99,29 @@ pub struct Namespaces {
 impl Default for Namespaces {
     fn default() -> Self {
         Self {
-            modules: Probed::default(),
-            module_cache: Probed::default(),
-            module_failures: Probed::default(),
-            scopes: Probed::default(),
-            entities: Probed::default(),
-            libraries: Probed::default(),
+            modules: Vec::default(),
+            module_cache: HashMap::default(),
+            module_failures: HashMap::default(),
+            scopes: super::chunked::Chunked::default(),
+            entities: super::chunked::Chunked::default(),
+            libraries: Vec::default(),
             root_scope: ScopeId(0),
             preload: None,
             runtime_support: None,
             check_handler_resolved: false,
             check_handler: None,
             main_module: None,
-            add_contexts: Probed::default(),
-            pokes: Probed::default(),
-            default_scopes: Probed::default(),
+            add_contexts: Vec::default(),
+            pokes: Vec::default(),
+            default_scopes: HashMap::default(),
             placeholders_declared: false,
-            overload_sets_checked: Probed::default(),
-            failed_imports: Probed::default(),
-            reexport_visiting: Probed::default(),
-            thunk_scopes: Probed::default(),
-            export_entities: Probed::default(),
-            deferred_pending: Probed::default(),
-            unsettled: Probed::default(),
+            overload_sets_checked: HashSet::default(),
+            failed_imports: Vec::default(),
+            reexport_visiting: Vec::default(),
+            thunk_scopes: HashMap::default(),
+            export_entities: Vec::default(),
+            deferred_pending: Vec::default(),
+            unsettled: BTreeSet::default(),
             named_imports_done: 0,
             expanding: None,
             program_param_settings: Vec::default(),

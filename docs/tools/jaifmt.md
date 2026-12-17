@@ -135,7 +135,7 @@ The command-line front end is `jaifmt/main.jai`. `format_batch` (`jaifmt/batch.j
 
 Doc examples: `format_doc_examples_in` formats each block as a separate text (a file if the block declares `main`, else a procedure body that is unwrapped again). It checks tokens with `check_equivalent` and the whole file with `same_code_tokens`. `parse_config` checks each `[doc.format]` key like a `[format]` one and records it in `Format_Config.doc_format` (`key`, `value` as written). `doc_example_config` applies them in file order to a copy of the config. The file parser, `--set`, the browser formatter and the language server all go through `parse_config` and `format_apply_setting`. The safety check is `check_equivalent`, and the nesting limit is `nesting_limit_offset` and `MAX_NESTING` (`separate_statements` recurses once per block).
 
-- **Spacing:** add to `spacing_rule` above the rules it overrides, plus a line in `tests/cases/spacing.in.jai`.
+- **Spacing:** add to `spacing_rule` above the rules it overrides, plus a line in `stdlib/Extensions/Jai_Format/tests/fixtures/spacing.in.jai`.
 - **A blank-line option:** change `statement_wants_blank`, add a field in `Format_Config`, an `apply_key` arm and a `FORMAT_KEYS` entry, the matching entry in `FORMAT_SETTINGS` and `Format` in `crates/jacket-config/src/schema.rs` (the sync test `jai_format_sync.rs` fails until they agree), and a `stmt-*` golden case.
 - **Line structure:** `plan_lines`. Any break it adds or removes must be accepted by `break_change_allowed`, which may accept only breaks the parser ignores.
 - **Indentation:** `line_indent`, `track`, `starts_statement`.

@@ -980,7 +980,7 @@ impl Compiler {
                 Ok(f.b.global_addr(global))
             }
             Value::Proc(p) => {
-                let func = self.proc_func_in_code(*p, span)?;
+                let func = self.proc_func(*p, span)?;
                 let value = match func {
                     procs::ProcTarget::Func(id) => f.b.func_addr(id),
                     procs::ProcTarget::Foreign(id) => f.b.foreign_addr(id),
@@ -1100,10 +1100,6 @@ impl Compiler {
         let key = (ty, agg.bytes.clone(), agg.relocs.clone());
         let found = self.out.const_addr_globals.get(&key).copied();
 
-        crate::sema::body_probe::lookup(
-            crate::sema::body_probe::Lookup::ConstAddr,
-            found.is_some(),
-        );
         let global = if let Some(g) = found {
             g
         } else {

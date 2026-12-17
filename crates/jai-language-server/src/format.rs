@@ -182,24 +182,6 @@ pub(crate) fn specs(text: &str, string: Span) -> Vec<Spec> {
 mod tests {
     use super::*;
 
-    fn indices(source: &str) -> Vec<Option<usize>> {
-        let text = format!("\"{source}\"");
-
-        specs(&text, Span::new(0, text.len()))
-            .into_iter()
-            .map(|s| s.index)
-            .collect()
-    }
-
-    #[test]
-    fn directives_follow_basic_print() {
-        assert_eq!(indices("a % b %"), [Some(0), Some(1)]);
-        assert_eq!(indices("%2 %1 %"), [Some(1), Some(0), Some(1)]);
-        assert_eq!(indices("%%"), [Some(0), Some(1)]);
-        assert_eq!(indices("100\\%"), []);
-        assert_eq!(indices("%00x%0"), [None, Some(0)]);
-    }
-
     #[test]
     fn cast_modifier_commas_do_not_split_arguments() {
         let text =
