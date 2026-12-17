@@ -1,5 +1,5 @@
 // Conformance tests for Extensions/Noise against values computed in Python by
-// tools/stdlib_conformance/noise.py, which `jacket test` runs into the output directory:
+// tools/conformance/stdlib/noise.py, which `jacket test` runs into the output directory:
 //
 // - gradient noise with seed 0 against Ken Perlin's improved noise as his paper "Improving Noise"
 //   (SIGGRAPH 2002) describes it, implemented in Python from that description (fade curve, 12 edge

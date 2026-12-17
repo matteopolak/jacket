@@ -759,6 +759,17 @@ impl Compiler {
             );
         }
 
+        let autocast = matches!(
+            rhs,
+            [ast::Expr {
+                kind: E::Cast {
+                    ty: None,
+                    ..
+                },
+                ..
+            }]
+        );
+
         // Multiple assignment: evaluate every value first.
         let values = if rhs.len() == 1 {
             match self.multi_assign_one_source(f, scope, lhs, &rhs[0])? {
@@ -788,15 +799,16 @@ impl Compiler {
             else {
                 return Err(self.not_assignable(scope, l, &place));
             };
-            let op = self.convert(
-                f,
-                Operand::Value {
-                    ty: vty,
-                    val: v,
-                },
-                ty,
-                at,
-            )?;
+            let value = Operand::Value {
+                ty: vty,
+                val: v,
+            };
+            // `a, b = xx call();`: each value is cast to its target.
+            let op = if autocast {
+                self.explicit_cast(f, value, ty, ast::CastFlags::default(), l.span)?
+            } else {
+                self.convert(f, value, ty, at)?
+            };
             let (_, v) = self.rvalue(f, op, l.span)?;
 
             self.store_value(f, ty, addr, v, l.span)?;

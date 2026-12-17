@@ -903,13 +903,6 @@ impl Fx<'_, '_> {
 
                 self.set(*dst, v, Ty::I64);
             }
-            Inst::StackAlloc {
-                ..
-            } => {
-                return Err(unsupported(
-                    "runtime-sized stack allocations (variadic arguments mixing spread arrays and values) yet",
-                ));
-            }
             Inst::GlobalAddr {
                 dst,
                 global,

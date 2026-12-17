@@ -24,8 +24,6 @@ raw_enum! {
         NullPointer = 7,
         /// A misaligned atomic address (a: the address, b: the alignment it needs).
         AtomicAlignment = 8,
-        /// A variadic segment larger than the pack's remaining room (a: the count, b: the room).
-        VariadicSize = 9,
     }
 }
 
@@ -124,9 +122,6 @@ pub fn check_message(reason: impl Into<Option<CheckReason>>, a: u64, b: u64) -> 
         }
         CheckReason::AtomicAlignment => {
             format!("atomic address {a:#x} must be aligned to {b} bytes")
-        }
-        CheckReason::VariadicSize => {
-            format!("variadic segment count {a} exceeds the remaining pack capacity {b}")
         }
     }
 }

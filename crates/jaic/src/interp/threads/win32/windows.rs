@@ -358,7 +358,7 @@ impl Interp {
 
     /// Whether `handle` is another handle to one of the scheduler's running threads.
     fn is_unmanaged_thread_alias(&self, handle: u64) -> bool {
-        let Some(shared) = &self.shared else {
+        let Some(shared) = &self.native.shared else {
             return false;
         };
         let scheduler = shared.lock();

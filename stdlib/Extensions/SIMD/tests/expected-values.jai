@@ -1,4 +1,4 @@
-// Every lane type against values computed in Python by tools/stdlib_conformance/simd.py, which
+// Every lane type against values computed in Python by tools/conformance/stdlib/simd.py, which
 // `jacket test` runs into the output directory. The values are bit patterns: integer arithmetic
 // reduced to the lane width, IEEE 754 binary32 and binary64 for floats (a NaN result only has to be
 // a NaN), saturation as in Intel's PADDSB, PADDUSB, PSUBSB and PSUBUSB, and the Arm TBL and

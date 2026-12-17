@@ -48,9 +48,9 @@ class SdlPythonSetup(unittest.TestCase):
         with patch.dict(os.environ, {"SDL_PYTHON_TEST_ROOT": str(root)}, clear=True):
             self.assertEqual(
                 support.source_path(
-                    "SDL_SDK_TEST_HELPER", "tools/native_bindings/sdl_sdk_headers.py"
+                    "SDL_SDK_TEST_HELPER", "tools/binding_providers/sdl_sdk_headers.py"
                 ),
-                root / "tools/native_bindings/sdl_sdk_headers.py",
+                root / "tools/binding_providers/sdl_sdk_headers.py",
             )
 
     def test_explicit_missing_helper_override_is_not_silently_replaced(self):
@@ -62,7 +62,7 @@ class SdlPythonSetup(unittest.TestCase):
                 with self.assertRaises(FileNotFoundError):
                     support.source_path(
                         "SDL_SDK_TEST_HELPER",
-                        "tools/native_bindings/sdl_sdk_headers.py",
+                        "tools/binding_providers/sdl_sdk_headers.py",
                     )
 
     def test_offline_missing_and_corrupt_cache_fail_without_download(self):

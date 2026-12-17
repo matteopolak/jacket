@@ -7,7 +7,7 @@ Text and layout logic, bounded name hashing and the atomic v7 state live in `mod
 - Keep version and variant rewriting in one place.
 - When changing monotonicity, preserve the atomic timestamp and counter pair.
 - Extend `tests/uuid.jai`, which embeds the Appendix A and B vectors and checks rejection offsets, allocation balance, JSON and map integration.
-- `tests/conformance.jai` reads the examples of RFC 9562 (every version of its appendices, the namespace IDs, and the integer form) and the `uuid` strings of the JSON Schema Test Suite from the RFC and suite files `tools/uuid_conformance/fetch.py` pins. `jacket test` runs it when the data is missing.
+- `tests/conformance.jai` reads the examples of RFC 9562 (every version of its appendices, the namespace IDs, and the integer form) and the `uuid` strings of the JSON Schema Test Suite from the RFC and suite files `tools/conformance/uuid/fetch.py` pins. `jacket test` runs it when the data is missing.
 
 ```sh
 jacket test --path stdlib/Extensions/Uuid

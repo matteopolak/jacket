@@ -2,9 +2,9 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+use jaic::c_runtime::{Driver, Linker, Toolchain};
 use jaic::ir::Library;
 use jaic::target::Target as BuildTarget;
-use jaic::toolchain::{Driver, Linker, Toolchain};
 use jaic_toolchain::Overrides;
 use jaic_toolchain::linker::{find_linker, find_sanitizer_driver};
 

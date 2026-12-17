@@ -567,7 +567,6 @@ fn uncompilable(program: &Program, arch: jaic::abi::Arch, inst: &jaic::ir::Inst)
             _ => return None,
         },
         Inst::Intrinsic(call) => match call.op {
-            Intrinsic::StringCompare(..) => format!("the `#asm` SIMD operation {:?}", call.op),
             Intrinsic::CpuId
             | Intrinsic::X86Xgetbv
             | Intrinsic::X86Timestamp {
@@ -592,7 +591,7 @@ fn uncompilable(program: &Program, arch: jaic::abi::Arch, inst: &jaic::ir::Inst)
 
 /// What this backend lowers itself, where the toolchain has the 128-bit integer routines
 /// (`jaic::ir::first_gap` names the rest, which LLVM compiles): 128-bit integers natively, and no
-/// `float16`, `float128`, `long double` or runtime-sized stack allocations.
+/// `float16`, `float128` or `long double`.
 pub const CAPABILITIES: jaic::ir::Capabilities = jaic::ir::Capabilities {
     int128: true,
     int128_routines: true,
@@ -603,7 +602,8 @@ pub const CAPABILITIES: jaic::ir::Capabilities = jaic::ir::Capabilities {
     // vector registers: LLVM compiles these (`jaic::abi::SigPlan::gap`).
     x87_aggregates: false,
     quad_aggregates: false,
-    dynamic_alloca: false,
+    // LLVM lowers them; Cranelift has no `pcmpistri`.
+    string_compare: false,
 };
 
 /// [`CAPABILITIES`] for `arch`: Windows toolchains have no 128-bit integer routines.
@@ -1020,20 +1020,6 @@ Source_Code_Location :: struct { fully_pathed_filename: string; line_number: s64
             }) => Some(what),
             Err(e) => panic!("{e}"),
         }
-    }
-
-    /// What lowering would reject is found by the scan, before any function is compiled, so
-    /// LLVM takes the build without the Cranelift work being wasted. A spread next to other
-    /// variadic arguments is the one source of a runtime-sized stack allocation, and only a
-    /// module may write it.
-    #[test]
-    fn runtime_sized_stack_allocations_are_found_before_lowering() {
-        let what = found(
-            "f :: (xs: ..s64) {}
-            go :: () { a := s64.[1, 2]; f(0, ..a); }",
-        );
-
-        assert!(what.is_some_and(|w| w.contains("runtime-sized stack allocations")));
     }
 
     #[test]

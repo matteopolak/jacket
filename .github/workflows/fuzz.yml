@@ -135,7 +135,7 @@ jobs:
       - uses: ./.github/actions/native-libs-cache
       # Tls and Postgres link native libraries.
       - name: Build the native libraries
-        run: bash tools/native/ci_native_deps.sh full
+        run: bash tools/native_libs/ci_native_deps.sh full
       - name: Build jaic
         run: cargo build --locked -p jaic-cli
       - name: Restore the corpus

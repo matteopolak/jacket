@@ -10,7 +10,7 @@ the small native helper libraries built from our own C sources. One subcommand p
     build_portable.py watcher [--output-dir D]               # macOS FSEvents backend
 
 None of them fetches sources or runs a supplied compiler binary; `data` also writes Unicode's and Go's
-conformance files from pinned downloads (tools/unicode_text_conformance, tools/archive_conformance). `runtime` and `watcher` are not steps of
+conformance files from pinned downloads (tools/conformance/unicode_text, tools/conformance/archive). `runtime` and `watcher` are not steps of
 the normal build: `crates/jaic-cli/build.rs` embeds the same backends in jaic (docs/maintainers/native/crash-runtime-build.md);
 these are the same recipes for tools that need the libraries (and a hash receipt) as files.
 """
@@ -33,7 +33,7 @@ from toolkit.hashing import sha256_bytes, sha256_file
 from toolkit.platforms import DESKTOP_POSIX
 from toolkit.repo import ROOT, cargo_target_dir
 from repo_output import output_dir
-from native.build_native_libs import source_dir
+from native_libs.build_native_libs import source_dir
 
 ARCHIVE_OUT = output_dir("portable-tests", "archive-fixtures")
 
@@ -475,40 +475,40 @@ def data_fixtures():
     meow_fixtures(False)
     # The inputs taken from pinned downloads: Unicode's test files, Go's ZIP/TAR fixtures and the published vectors of
     # other modules' tests.
-    from unicode_text_conformance.fetch import write_suites
+    from conformance.unicode_text.fetch import write_suites
 
     write_suites()
-    from archive_conformance.fetch import fetch as archive_suites
+    from conformance.archive.fetch import fetch as archive_suites
 
     archive_suites()
-    from gltf_conformance.fetch import fetch as gltf_suites
+    from conformance.gltf.fetch import fetch as gltf_suites
 
     gltf_suites()
-    from csv_conformance.fetch import fetch as csv_suite
+    from conformance.csv.fetch import fetch as csv_suite
 
     csv_suite()
-    from time_conformance.fetch import fetch as time_suites
+    from conformance.time.fetch import fetch as time_suites
 
     time_suites()
-    from utf8_conformance.fetch import fetch as utf8_suite
+    from conformance.utf8.fetch import fetch as utf8_suite
 
     utf8_suite()
-    from float_conformance.fetch import fetch as float_suite
+    from conformance.float.fetch import fetch as float_suite
 
     float_suite()
-    from deflate_conformance.fetch import fetch as deflate_suite
+    from conformance.deflate.fetch import fetch as deflate_suite
 
     deflate_suite()
-    from digest_conformance.fetch import fetch as digest_suite
+    from conformance.digest.fetch import fetch as digest_suite
 
     digest_suite()
-    from uuid_conformance.fetch import fetch as uuid_suite
+    from conformance.uuid.fetch import fetch as uuid_suite
 
     uuid_suite()
-    from time_conformance.text_suite import fetch as time_text_suite
+    from conformance.time.text_suite import fetch as time_text_suite
 
     time_text_suite()
-    from json_conformance.fetch import fetch as json_suite
+    from conformance.json.fetch import fetch as json_suite
 
     json_suite()
 
@@ -519,8 +519,8 @@ def bench_data(suites=()):
 
     Example: `PYTHONPATH=tools python3 tools/portable/build_portable.py bench csv`.
     """
-    from archive_conformance.differential import bench_fixtures
-    from csv_conformance.fetch import bench_input
+    from conformance.archive.differential import bench_fixtures
+    from conformance.csv.fetch import bench_input
     from dev.json_bench_data import fetch_data
 
     steps = {"archive": bench_fixtures, "json": fetch_data, "csv": bench_input}

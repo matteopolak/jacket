@@ -7,6 +7,11 @@ license.workspace = true
 repository.workspace = true
 description = "Finding the host's linkers, sysroots, builtins and runners, and the notes that say how to get a missing one."
 
+[features]
+default = []
+# `testing::FakeHost`, a machine described by a table, for other crates' tests of the lookups.
+testing = []
+
 [dependencies]
 jaic = { path = "../jaic" }
 jacket-config = { path = "../jacket-config" }

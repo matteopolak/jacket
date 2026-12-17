@@ -4,11 +4,11 @@
 
 ## Counting
 
-`tools/bindings/native/comment_survey.py` reads the headers that `tools/bindings/sources.py fetch` puts in `.work/bindings`, plus the x64 Debian sysroot for POSIX and Linux, and counts the comments of each library and the styles in them.
+`tools/bindings/generator/comment_survey.py` reads the headers that `tools/bindings/sources.py fetch` puts in `.work/bindings`, plus the x64 Debian sysroot for POSIX and Linux, and counts the comments of each library and the styles in them.
 
 ```sh
 PYTHONPATH=tools python3 tools/bindings/sources.py fetch
-PYTHONPATH=tools python3 tools/bindings/native/comment_survey.py SDL3 Vulkan
+PYTHONPATH=tools python3 tools/bindings/generator/comment_survey.py SDL3 Vulkan
 ```
 
 It counts every comment of every header of the library, not only those above a bound declaration, so license blocks and file banners weigh more than they do in the output. A count is the number of comments with the feature, so one comment with three `\param` lines counts once.

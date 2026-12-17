@@ -61,7 +61,7 @@ Algorithms and file formats that are published openly (RFCs, papers, the Unicode
 | Ease | `stdlib/Extensions/Ease/` (`LICENSE-penner`) | Robert Penner's easing equations | MIT and 3-Clause BSD | The standard curves |
 | Ease tests | `stdlib/Extensions/Ease/tests/` (`LICENSE-web-platform-tests`) | web-platform-tests `css/css-easing` | BSD 3-Clause | Translated cases and reference bezier |
 | Noise | `stdlib/Extensions/Noise/` (`LICENSE-opensimplex2`) | KdotJPG/OpenSimplex2, commit 4cd120d3 | CC0 | Simplex noise and its gradient tables |
-| Perlin noise | `stdlib/Extensions/Noise/gradient.jai`, `tools/stdlib_conformance/noise.py` | Ken Perlin, `ImprovedNoise.java` (2002) | Published with a copyright line and no license | Seed 0 uses the 256-number permutation listed there; the expected-value generator is written from the SIGGRAPH 2002 paper, not ported |
+| Perlin noise | `stdlib/Extensions/Noise/gradient.jai`, `tools/conformance/stdlib/noise.py` | Ken Perlin, `ImprovedNoise.java` (2002) | Published with a copyright line and no license | Seed 0 uses the 256-number permutation listed there; the expected-value generator is written from the SIGGRAPH 2002 paper, not ported |
 | Geometry | `stdlib/Extensions/Geometry/` | Ericson, *Real-Time Collision Detection*; Moller-Trumbore; Arvo | Published algorithms | Closest point on a triangle, segment-triangle test, transformed boxes |
 | Geometry tests | `stdlib/Extensions/Geometry/tests/threejs.jai` (`three.js-LICENSE`) | mrdoob/three.js `test/unit/src/math`, commit 8c808ac8 | MIT | Translated tests |
 | Spatial | `stdlib/Extensions/Spatial/bvh.jai` (`LICENSE-box2d`) | Box2D dynamic tree, erincatto/box2d, commit 178495ba | MIT | Insertion cost, sibling choice and rotations follow its design |
@@ -78,21 +78,21 @@ These are downloaded from a pinned revision into `target/` or a cache, checked a
 
 | What | Fetched by | Upstream | License |
 | --- | --- | --- | --- |
-| ZIP and TAR fixtures | `tools/archive_conformance/fetch.py` | golang/go, go1.23.0 | BSD 3-Clause |
-| csv-spectrum | `tools/csv_conformance/fetch.py` | maxogden/csv-spectrum | BSD 2-Clause (declared in its `package.json`) |
-| glTF sample models and validator | `tools/gltf_conformance/fetch.py` | KhronosGroup | Per asset; checked per model |
-| TZif data | `tools/time_conformance/fetch.py` | The tzdata wheel (IANA time zone data) | Wheel Apache-2.0; the zone data is public domain |
-| UTF-8 stress test | `tools/utf8_conformance/fetch.py` | Markus Kuhn, `UTF-8-test.txt` | CC BY 4.0 (stated in the file) |
-| Float parsing corpus | `tools/float_conformance/fetch.py` | nigeltao/parse-number-fxx-test-data | Apache-2.0; the files list the projects they were extracted from |
-| Inflate cases | `tools/deflate_conformance/fetch.py` | madler/zlib, `test/infcover.c`, v1.3.1; golang/go compress/flate test data | zlib license; BSD 3-Clause |
-| SHA test vectors | `tools/digest_conformance/fetch.py` | NIST CAVP `shabytetestvectors.zip` | Work of the US government |
-| CRC catalogue | `tools/digest_conformance/fetch.py` | reveng CRC catalogue (parameters and check values only) | The page states no license |
-| xxHash sanity vectors | `tools/digest_conformance/fetch.py` | Cyan4973/xxHash, `tests/sanity_test_vectors.h`, v0.8.3 | The repository's `LICENSE` (kept with the data) |
-| UUID and time text examples | `tools/uuid_conformance/fetch.py`, `tools/time_conformance/text_suite.py` | RFC 9562 and RFC 3339; json-schema-org/JSON-Schema-Test-Suite format tests | IETF Trust (RFCs); MIT |
-| WebSocket peer | `tools/websocket_conformance/fetch.py` | python-websockets | BSD 3-Clause |
+| ZIP and TAR fixtures | `tools/conformance/archive/fetch.py` | golang/go, go1.23.0 | BSD 3-Clause |
+| csv-spectrum | `tools/conformance/csv/fetch.py` | maxogden/csv-spectrum | BSD 2-Clause (declared in its `package.json`) |
+| glTF sample models and validator | `tools/conformance/gltf/fetch.py` | KhronosGroup | Per asset; checked per model |
+| TZif data | `tools/conformance/time/fetch.py` | The tzdata wheel (IANA time zone data) | Wheel Apache-2.0; the zone data is public domain |
+| UTF-8 stress test | `tools/conformance/utf8/fetch.py` | Markus Kuhn, `UTF-8-test.txt` | CC BY 4.0 (stated in the file) |
+| Float parsing corpus | `tools/conformance/float/fetch.py` | nigeltao/parse-number-fxx-test-data | Apache-2.0; the files list the projects they were extracted from |
+| Inflate cases | `tools/conformance/deflate/fetch.py` | madler/zlib, `test/infcover.c`, v1.3.1; golang/go compress/flate test data | zlib license; BSD 3-Clause |
+| SHA test vectors | `tools/conformance/digest/fetch.py` | NIST CAVP `shabytetestvectors.zip` | Work of the US government |
+| CRC catalogue | `tools/conformance/digest/fetch.py` | reveng CRC catalogue (parameters and check values only) | The page states no license |
+| xxHash sanity vectors | `tools/conformance/digest/fetch.py` | Cyan4973/xxHash, `tests/sanity_test_vectors.h`, v0.8.3 | The repository's `LICENSE` (kept with the data) |
+| UUID and time text examples | `tools/conformance/uuid/fetch.py`, `tools/conformance/time/text_suite.py` | RFC 9562 and RFC 3339; json-schema-org/JSON-Schema-Test-Suite format tests | IETF Trust (RFCs); MIT |
+| WebSocket peer | `tools/conformance/websocket/fetch.py` | python-websockets | BSD 3-Clause |
 | Protobuf schema sets | `tools/protobuf_schemas/fetch.py` | Real-world `.proto` files, one pin each | Per project |
-| Unicode test suites | `tools/unicode_text_conformance/fetch.py` | Unicode, Inc. | Unicode License v3 |
-| vte test source | `tools/vt_conformance/fetch.py` | alacritty/vte | MIT |
+| Unicode test suites | `tools/conformance/unicode_text/fetch.py` | Unicode, Inc. | Unicode License v3 |
+| vte test source | `tools/conformance/vt/fetch.py` | alacritty/vte | MIT |
 | gRPC and HTTP/2 test peers and HPACK stories | `tools/grpc/conformance/` | grpc, grpc-go, http2jp/hpack-test-case | Apache-2.0; MIT |
 | PNG, BMP and JPEG test suites | `tools/portable/image_conformance/` | PngSuite, bmpsuite, libjpeg-turbo and others listed in `manifest.json` | Per suite; fetched with its license file |
 | Third-party programs | `corpus/upstream`, `tools/fetch_upstreams.py` | Many | Per project; compiled only in the sandbox |

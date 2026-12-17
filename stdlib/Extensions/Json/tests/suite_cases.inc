@@ -1,5 +1,5 @@
 // The JSONTestSuite cases the suite and differential tests read: the `json-conformance` folder of the output directory,
-// made by tools/json_conformance/fetch.py (nst/JSONTestSuite, MIT; the licence is kept beside `cases.txt`). Each line
+// made by tools/conformance/json/fetch.py (nst/JSONTestSuite, MIT; the licence is kept beside `cases.txt`). Each line
 // is a name and the case's bytes in hex.
 
 #import "File";

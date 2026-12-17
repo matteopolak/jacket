@@ -1,7 +1,7 @@
 //! Reading debug info: which lines a block of a `jaic -coverage` program holds. See `mod.rs`.
 use std::path::{Path, PathBuf};
 
-pub(super) use jacket_dep::coverage::lines::{
+pub(super) use jacket_dep::coverage_run::lines::{
     Row, Sites, block_lines, block_sites, parse_line_table,
 };
 

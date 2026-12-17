@@ -14,7 +14,7 @@ webgpu.yml --tools/bindings/webgpu_gen.py--> stdlib/Extensions/WebGPU/generated_
 ```
 
 ```sh
-PYTHONPATH=tools python3 tools/bindings/native/generate.py --module WebGPU
+PYTHONPATH=tools python3 tools/bindings/generator/generate.py --module WebGPU
 PYTHONPATH=tools python3 tools/bindings/webgpu_gen.py [--yml webgpu.yml]
 PYTHONPATH=tools python3 tools/bindings/fetch_wgpu_native.py [--platform windows-arm64] [--out DIR] [--force]
 ```

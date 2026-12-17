@@ -137,7 +137,7 @@ Stdlib tests run under [`jacket test`](../../tools/jacket-test.md) (every folder
 `tools/stdlib/stdlib_runtime.py` runs the compiler regressions in `tests/compiler/regressions/` in modes `interp`, `native`, `wasm-interp`, `wasm-native` and `check`. Each top-level `*.jai` is a case that must build and exit 0. Directive lines at the end of a file, `// test.KEY: JSON`, refine its case (expected output, platform, unsupported modes; the keys are listed in `tools/stdlib/stdlib_test_catalog.py`). A file in a sub-directory is a case only when it has directives, named by its path (`negative/private-name`). They sit at the end so the program's line numbers stay put; `interpreter_only: true` marks a metaprogram that works at compile time. The `check` mode runs `-check -no_dce`, checking code nothing calls; `uses_dead_code_elimination: true` drops `-no_dce` for a case that leaves uncalled code broken on purpose. The checked-operand metadata regression is also covered by `crates/jaic-cli/tests/code_roundtrips.rs`, which compiles and runs it at native O0/O2.
 
 ```sh
-PYTHONPATH=tools python3 tools/native/build_native_libs.py
+PYTHONPATH=tools python3 tools/native_libs/build_native_libs.py
 PYTHONPATH=tools python3 tools/stdlib/stdlib_runtime.py --jaic target/release/jaic --modes interp,native
 PYTHONPATH=tools python3 tools/stdlib/check_stdlib_suites.py --jaic target/release/jaic --stdlib stdlib
 ```

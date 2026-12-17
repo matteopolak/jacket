@@ -744,14 +744,14 @@ def main():
         "linux",
         "win32",
     ):
-        from native import build_native_libs
+        from native_libs import build_native_libs
 
         plat = args.platform if WINDOWS else None
         if build_native_libs.missing(plat):
             subprocess.run(
                 [
                     sys.executable,
-                    str(ROOT / "tools/native/build_native_libs.py"),
+                    str(ROOT / "tools/native_libs/build_native_libs.py"),
                     *(["--platform", plat] if plat else []),
                 ],
                 check=True,
@@ -759,7 +759,7 @@ def main():
         os.environ["JAIC_NATIVE_LIBS"] = str(build_native_libs.output_dir(plat))
     shots = Path(args.screenshots)
     shots.mkdir(parents=True, exist_ok=True)
-    from native.upstream_native import prepare_native_dependencies
+    from native_libs.upstream_native import prepare_native_dependencies
 
     native_paths = [
         Path(path).resolve(strict=True)

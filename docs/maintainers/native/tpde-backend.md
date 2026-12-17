@@ -23,7 +23,7 @@ From source, build `jaic-cli` with `--features tpde`. On x86-64 Linux it builds 
 - Without the feature, `-backend tpde` fails with `this jaic was built without TPDE`.
 - Release archives get it from `build_pgo.py --tpde` ([releases](../tools/releases.md#how-a-release-is-built)).
 
-`tpde-sys/vendor/` holds the parts of TPDE and its submodules (fadec, disarm, spdlog) that the build uses, at the commits in `vendor/SOURCE.txt`, and `tools/native/vendor_tpde.py` refreshes it and applies `tpde-sys/patches/`. Of TPDE's LLVM front end only the C template for the encoders is kept.
+`tpde-sys/vendor/` holds the parts of TPDE and its submodules (fadec, disarm, spdlog) that the build uses, at the commits in `vendor/SOURCE.txt`, and `tools/native_libs/vendor_tpde.py` refreshes it and applies `tpde-sys/patches/`. Of TPDE's LLVM front end only the C template for the encoders is kept.
 
 ## How objects are written
 
@@ -42,7 +42,6 @@ A build that needs any of these fails, naming the construct and the procedure, b
 - targets other than x86-64 Linux, and a jaic not built for x86-64 Linux
 - optimized builds (`-o`, `-od`, `-O1` and above), sanitizers, coverage, `-cpu` and target features, `machine_code_optimization_setting`, `-dev_o0_passes`, and writing LLVM IR or bitcode (`-emit_ir`, `output_llvm_ir`, `output_bitcode`): there is none
 - module assembly (`@Module_Asm`) and placing a procedure or global in a section (`@Section`)
-- runtime-sized stack allocations, which a variadic call that mixes spread arrays and values makes
 - the `#asm` string compares (`pcmpistri` and its kin), which Cranelift lacks too
 - variables, lexical blocks and types in debug information
 

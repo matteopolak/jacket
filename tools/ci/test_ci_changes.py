@@ -49,8 +49,8 @@ class RealWorkflow(unittest.TestCase):
             "tools/grpc/peer.py",
             "tools/grpc/requirements.txt",
             "tools/bindings/sources.json",
-            "tools/native/mbedtls/jai_mbedtls_config.h",
-            "tools/native/mbedtls/jai_mbedtls.c",
+            "tools/native_libs/mbedtls/jai_mbedtls_config.h",
+            "tools/native_libs/mbedtls/jai_mbedtls.c",
         ]:
             with self.subTest(path=path):
                 self.assertTrue(selects("grpc", path))
@@ -132,7 +132,7 @@ class RealWorkflow(unittest.TestCase):
             "crates/jaic-llvm/src/lower/symbols.rs",
             "crates/jaic-native/src/link.rs",
             "crates/jaic/src/abi.rs",
-            "crates/jaic/src/toolchain/discover.rs",
+            "crates/jaic/src/c_runtime/discover.rs",
             "crates/jaic/src/ir/lower.rs",
             "crates/jacket/src/main.rs",
             "crates/jaic-cli-args/src/options.rs",
@@ -465,7 +465,7 @@ class Matching(unittest.TestCase):
             )
         )
         self.assertFalse(
-            ci_changes.matches(["tools/sdl3*.py"], ["tools/native/sdl3/x.py"])
+            ci_changes.matches(["tools/sdl3*.py"], ["tools/native_libs/sdl3/x.py"])
         )
         self.assertTrue(ci_changes.matches(["nix/**"], [".github/workflows/ci.yml"]))
         self.assertFalse(ci_changes.matches(["nix/**"], ["stdlib/Basic/module.jai"]))

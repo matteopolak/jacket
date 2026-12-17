@@ -9,7 +9,7 @@ import argparse
 import os
 import subprocess
 
-from native_bindings.build_dependencies import prepare_source
+from binding_providers.build_dependencies import prepare_source
 from toolkit.repo import ROOT
 from toolkit.upstream import Manifest
 

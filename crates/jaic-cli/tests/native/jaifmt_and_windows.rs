@@ -447,7 +447,7 @@ fn jaifmt_is_idempotent_on_the_repository() {
 /// The Windows runtime test program: natively wherever the tests run, and cross-built with
 /// `-os windows` (x64, and `-cpu arm64`) when a MinGW-w64 toolchain for that CPU is installed
 /// (the result is checked to be a PE executable for it; CI runs them on Windows, see
-/// `tools/native/windows_cross.py`).
+/// `tools/native_libs/windows_cross.py`).
 #[allow(
     clippy::disallowed_methods,
     reason = "reads fields of a PE file, which is little-endian"
@@ -499,7 +499,7 @@ fn windows_runtime_program() {
 
         if !windows_crash_runtime_exists() {
             eprintln!(
-                "skipping {cpu}: the Windows crash runtime (platform_io_windows_crash) is not built here; `tools/native/windows_cross.py` builds it"
+                "skipping {cpu}: the Windows crash runtime (platform_io_windows_crash) is not built here; `tools/native_libs/windows_cross.py` builds it"
             );
             continue;
         }

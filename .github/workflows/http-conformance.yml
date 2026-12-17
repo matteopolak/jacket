@@ -14,9 +14,9 @@ on:
       - tools/stdlib/h2spec_expected_failures.txt
       - tools/stdlib/h2spec/**
       - tools/toolkit/sandboxed.py
-      - tools/native/http_native.py
-      - tools/http_conformance/fetch.py
-      - tools/http_conformance/deviations.json
+      - tools/native_libs/http_native.py
+      - tools/conformance/http/fetch.py
+      - tools/conformance/http/deviations.json
       - .github/workflows/http-conformance.yml
   pull_request:
     paths:
@@ -26,9 +26,9 @@ on:
       - tools/stdlib/h2spec_expected_failures.txt
       - tools/stdlib/h2spec/**
       - tools/toolkit/sandboxed.py
-      - tools/native/http_native.py
-      - tools/http_conformance/fetch.py
-      - tools/http_conformance/deviations.json
+      - tools/native_libs/http_native.py
+      - tools/conformance/http/fetch.py
+      - tools/conformance/http/deviations.json
       - .github/workflows/http-conformance.yml
   workflow_dispatch:
 permissions:
@@ -69,7 +69,7 @@ jobs:
       - name: Check HTTP native dependency setup
         run: python3 tools/run_tests.py -p test_http_native.py
       - name: Build pinned HTTP TLS SDK (static and shared)
-        run: python3 tools/native/http_native.py --out "$JAIC_NATIVE_LIBS"
+        run: python3 tools/native_libs/http_native.py --out "$JAIC_NATIVE_LIBS"
       - name: Build jaic and jacket
         run: cargo build --locked -p jaic-cli -p jacket
       - name: Corpus, llhttp fixtures, smuggling and chunking tests
@@ -113,7 +113,7 @@ jobs:
           bash tools/ci/apt_install.sh bubblewrap
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - name: Build pinned HTTP TLS SDK (static and shared)
-        run: python3 tools/native/http_native.py --out "$JAIC_NATIVE_LIBS"
+        run: python3 tools/native_libs/http_native.py --out "$JAIC_NATIVE_LIBS"
       - name: Build jaic
         run: cargo build --locked -p jaic-cli
       - name: h2spec against the HTTP/2 server

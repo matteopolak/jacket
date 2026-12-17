@@ -68,7 +68,7 @@ Every lookup of a tool or SDK reads the machine through `jaic_toolchain::Host`, 
 | --- | --- | --- |
 | Programs on `PATH` and in install folders | `jaic-toolchain/src/lookup.rs` | `which`, `every_on_path`, `tool`, `llvm_tool` |
 | LLVM installs | `jacket-config/src/llvm.rs` | `llvm-config`, `LLVM_PREFIX`, the baked prefix |
-| Visual Studio, Windows SDK, `LIB` | `jaic/src/toolchain/discover.rs` | the `find-msvc-tools` crate (`vswhere`, the setup COM API, the registry) |
+| Visual Studio, Windows SDK, `LIB` | `jaic/src/c_runtime/discover.rs` | the `find-msvc-tools` crate (`vswhere`, the setup COM API, the registry) |
 | Clang outside `PATH`; Microsoft's `link.exe` versus coreutils `link` | `jaic-toolchain/src/msvc.rs` | `Program Files`, then Visual Studio's Clang for the host CPU; the `link /?` banner |
 | Xcode: `ld`, SDK, `libclang_rt.osx.a`, `libclang.dylib` | `jaic-toolchain/src/apple.rs` | the folder `xcode-select` selects (`DEVELOPER_DIR`, `/var/db/xcode_select_link`, `/Applications/Xcode.app`, the Command Line Tools), read as one layout |
 | Built third-party libraries | `jaic-toolchain/src/native_libs.rs` | `JAIC_NATIVE_LIBS`, else `native-libs/<os>-<cpu>` under `JACKET_OUTPUT_DIR`, beside the stdlib, under `target/`, or in the main checkout of a git worktree |

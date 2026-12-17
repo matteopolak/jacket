@@ -362,92 +362,6 @@ impl Compiler {
         }
     }
 
-    /// Join scalar and spread segments in their original argument order. The
-    /// resulting storage belongs to the caller's frame, just as a fixed pack.
-    fn mixed_variadic_value(
-        &mut self,
-        f: &mut FnCtx,
-        param_ty: TypeId,
-        args: &[CallArg],
-        list: &[usize],
-        span: Span,
-    ) -> Result<ir::Val> {
-        let elem = self.ty.jai_variadic_element(param_ty, span)?;
-        let size = self.size_of(elem, span)?;
-        let align = self.align_of(elem, span)?;
-        let limit = f.b.iconst(Ty::I64, crate::types::MAX_SIZE / size.max(1));
-        let one = f.b.iconst(Ty::I64, 1);
-        let mut count = f.b.iconst(Ty::I64, 0);
-        let mut segments = Vec::new();
-
-        for &a in list {
-            let target = if args[a].spread {
-                param_ty
-            } else {
-                elem
-            };
-            let op = self.arg_operand(f, &args[a], Some(target))?;
-            let op = self.convert(f, op, target, args[a].site())?;
-            let (_, value) = self.rvalue(f, op, args[a].span)?;
-            let (n, source) = if args[a].spread {
-                let n = f.b.load(Ty::I64, value);
-                let field = self.view_data_at(f, value);
-
-                (n, f.b.load(Ty::Ptr, field))
-            } else {
-                (one, value)
-            };
-            let remaining = f.b.bin(ir::BinOp::Sub, Ty::I64, limit, count);
-            let bad = f.b.cmp(ir::CmpOp::UGt, Ty::I64, n, remaining);
-            let fail = f.b.new_block();
-            let ready = f.b.new_block();
-
-            f.b.branch(bad, fail, ready);
-            f.b.switch_to(fail);
-            self.emit_stopping_check(f, ir::CheckReason::VariadicSize, n, remaining, span)?;
-            f.b.switch_to(ready);
-            count = f.b.bin(ir::BinOp::Add, Ty::I64, count, n);
-            segments.push((args[a].spread, n, source));
-        }
-
-        let width = f.b.iconst(Ty::I64, size);
-        let bytes = f.b.bin(ir::BinOp::Mul, Ty::I64, count, width);
-        let base = f.b.new_val(Ty::Ptr);
-
-        f.b.push(ir::Inst::StackAlloc {
-            dst: base,
-            size: bytes,
-            align,
-        });
-        let mut cursor = base;
-
-        for (spread, n, source) in segments {
-            let bytes = f.b.bin(ir::BinOp::Mul, Ty::I64, n, width);
-
-            if spread {
-                f.b.intrinsic(ir::Intrinsic::Memcpy, vec![cursor, source, bytes], &[]);
-            } else {
-                if !f.type_only
-                    && let Some(record) = &mut f.lifetimes
-                {
-                    record.stack_subplaces.push(cursor);
-                }
-
-                self.store_value(f, elem, cursor, source, span)?;
-            }
-
-            cursor = f.b.ptr_add(cursor, bytes);
-        }
-
-        let view = self.view_slot(f);
-
-        f.b.store(Ty::I64, view, count);
-        let data = self.view_data_at(f, view);
-
-        f.b.store(Ty::Ptr, data, base);
-        Ok(view)
-    }
-
     pub(super) fn param_value(
         &mut self,
         f: &mut FnCtx,
@@ -586,8 +500,7 @@ impl Compiler {
         span: Span,
     ) -> Result<ir::Val> {
         if let Some(&a) = list.iter().find(|&&a| args[a].spread) {
-            self.reject_spread_with_other_arguments(args[a].span);
-            return self.mixed_variadic_value(f, param_ty, args, list, span);
+            return Err(Box::new(self.spread_with_other_arguments(args[a].span)));
         }
 
         let elem = self.ty.jai_variadic_element(param_ty, span)?;

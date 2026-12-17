@@ -17,7 +17,7 @@ import subprocess
 from pathlib import Path
 
 from developer_checks import build_generator_platform
-from native.build_native_libs import static_name
+from native_libs.build_native_libs import static_name
 from toolkit.repo import ROOT
 
 

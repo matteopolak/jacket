@@ -1,8 +1,8 @@
-// Software numbers: IEEE binary128 (`float128`), binary16 (`float16`) and `s128`/`u128`
-// operations for targets whose toolchain has no routines for them, and the exact rounding
-// Wasi_Runtime's `fma` shares. Runtime_Support hands the `float128_*`, `float16_*`, `int128_*`,
-// `s128_*` and `u128_*` procedures to the compiler, which calls them in place of the native
-// operation.
+// Software numbers: IEEE binary128 (`float128`), binary16 (`float16`), the x87's 80-bit
+// `long double` and `s128`/`u128` operations for targets whose toolchain has no routines for
+// them, and the exact rounding Wasi_Runtime's `fma` shares. Runtime_Support hands the
+// `float128_*`, `float16_*`, `long_double_*`, `int128_*`, `s128_*` and `u128_*` procedures to
+// the compiler, which calls them in place of the native operation.
 //
 // Nothing here uses `float128`, `float16`, `s128` or `u128` arithmetic: the wide values are pairs
 // of `u64`s, low word first, and a half is its `u16` bits, so no operation calls back into this
@@ -401,13 +401,15 @@ quiet :: (low: u64, high: u64) -> Quad #no_context {
 }
 
 // Rounds the exact value (high:low) * 2^exponent, which needs at most 128 bits, to binary128.
-quad_from_exact :: (negative: bool, high: u64, low: u64, exponent: s64) -> Quad #no_context {
+quad_from_exact :: (negative: bool, high: u64, low: u64, exponent: s64, format := QUAD_FORMAT) -> Quad #no_context {
     value: Wide;
     add_shifted(*value, high, low, 0);
-    return quad_from(round_wide(*value, exponent, negative, QUAD_FORMAT));
+    return quad_from(round_wide(*value, exponent, negative, format));
 }
 
-quad_add :: (a_low: u64, a_high: u64, b_low: u64, b_high: u64) -> Quad #no_context {
+// The sum, product and quotient round once, at `format`: binary128's, or the narrower x87's (the
+// result is then a binary128 that holds a value of that format).
+quad_add :: (a_low: u64, a_high: u64, b_low: u64, b_high: u64, format := QUAD_FORMAT) -> Quad #no_context {
     a := quad_parts(a_low, a_high);
     b := quad_parts(b_low, b_high);
 
@@ -454,10 +456,10 @@ quad_add :: (a_low: u64, a_high: u64, b_low: u64, b_high: u64) -> Quad #no_conte
     negative, zero := combine(*left, a.negative, *right, b.negative);
     if zero return .{ low = 0, high = 0 };
 
-    return quad_from(round_wide(*left, base, negative, QUAD_FORMAT));
+    return quad_from(round_wide(*left, base, negative, format));
 }
 
-quad_multiply :: (a_low: u64, a_high: u64, b_low: u64, b_high: u64) -> Quad #no_context {
+quad_multiply :: (a_low: u64, a_high: u64, b_low: u64, b_high: u64, format := QUAD_FORMAT) -> Quad #no_context {
     a := quad_parts(a_low, a_high);
     b := quad_parts(b_low, b_high);
 
@@ -486,10 +488,10 @@ quad_multiply :: (a_low: u64, a_high: u64, b_low: u64, b_high: u64) -> Quad #no_
     high, low = multiply_wide(a.high, b.high);
     add_shifted(*product, high, low, 128);
 
-    return quad_from(round_wide(*product, a.exponent + b.exponent, negative, QUAD_FORMAT));
+    return quad_from(round_wide(*product, a.exponent + b.exponent, negative, format));
 }
 
-quad_divide :: (a_low: u64, a_high: u64, b_low: u64, b_high: u64) -> Quad #no_context #no_aoc {
+quad_divide :: (a_low: u64, a_high: u64, b_low: u64, b_high: u64, format := QUAD_FORMAT) -> Quad #no_context #no_aoc {
     a := quad_parts(a_low, a_high);
     b := quad_parts(b_low, b_high);
 
@@ -543,7 +545,7 @@ quad_divide :: (a_low: u64, a_high: u64, b_low: u64, b_high: u64) -> Quad #no_co
 
     exponent := (a.exponent - a_shift) - (b.exponent - b_shift) - 116;
 
-    return quad_from_exact(negative, quotient_high, quotient_low, exponent);
+    return quad_from_exact(negative, quotient_high, quotient_low, exponent, format);
 }
 
 // -1, 0 or 1 as a < b, a == b, a > b; 2 when either is NaN.
@@ -1107,4 +1109,161 @@ long_double_to_float16 :: (dst: *u16, a: *Long_Double_Bits) #c_call {
     fraction := a.significand & ~SIGN_BIT;
     high := ((cast(u64) a.sign_exponent) << 48) | (fraction >> 15);
     dst.* = half_from_float64(narrow(fraction << 49, high, FLOAT16_FORMAT));
+}
+
+// The x87's format: 64 significand bits, binary128's exponent range.
+X87_FORMAT :: Fused_Format.{ 64, -16445, 16383 };
+
+// What the x87 gives for an invalid operation: the negative quiet NaN with the empty payload.
+X87_DEFAULT_NAN :: Quad.{ low = 0, high = 0xffff_8000_0000_0000 };
+
+// An x87 value as the binary128 that holds it exactly.
+x87_widen :: (a: *Long_Double_Bits) -> Quad #no_context {
+    fraction := a.significand & ~SIGN_BIT;
+    return .{ low = fraction << 49, high = ((cast(u64) a.sign_exponent) << 48) | (fraction >> 15) };
+}
+
+// A binary128 holding a value of the x87's format, as the x87 writes it: the leading bit of the
+// significand is written out unless the value is zero or subnormal.
+x87_store :: (dst: *Long_Double_Bits, value: Quad) #no_context {
+    biased := (value.high >> 48) & 0x7fff;
+    fraction := ((value.high & QUAD_FRACTION_HIGH) << 15) | (value.low >> 49);
+
+    dst.significand = fraction | ifx biased != 0 then SIGN_BIT else 0;
+    dst.sign_exponent = cast(u16) (value.high >> 48);
+}
+
+is_nan :: (value: Quad) -> bool #no_context {
+    return quad_parts(value.low, value.high).kind == .NAN;
+}
+
+// With two NaN operands the x87 gives the one with the larger significand, quieted; for equal
+// significands, the positive one.
+x87_nan_operands :: (a: Quad, b: Quad) -> Quad, Quad #no_context {
+    if !is_nan(a) || !is_nan(b) return a, b;
+
+    a_fraction := a.high & QUAD_FRACTION_HIGH;
+    b_fraction := b.high & QUAD_FRACTION_HIGH;
+    if b_fraction > a_fraction || (b_fraction == a_fraction && b.low > a.low) return b, b;
+
+    // The same significand: the positive one.
+    if b_fraction == a_fraction && b.low == a.low && (a.high & SIGN_BIT) != 0 return b, b;
+
+    return a, a;
+}
+
+// `operation`: 0 adds, 1 multiplies, 2 divides.
+x87_arithmetic :: (dst: *Long_Double_Bits, a: *Long_Double_Bits, b: *Long_Double_Bits, operation: s64, negate_b: bool) #no_context {
+    left, right := x87_nan_operands(x87_widen(a), x87_widen(b));
+    inputs_nan := is_nan(left) || is_nan(right);
+
+    if negate_b && !is_nan(right) right.high ^= SIGN_BIT;
+
+    result: Quad;
+
+    if operation == {
+        case 0; result = quad_add(left.low, left.high, right.low, right.high, X87_FORMAT);
+        case 1; result = quad_multiply(left.low, left.high, right.low, right.high, X87_FORMAT);
+        case; result = quad_divide(left.low, left.high, right.low, right.high, X87_FORMAT);
+    }
+
+    if !inputs_nan && is_nan(result) result = X87_DEFAULT_NAN;
+
+    x87_store(dst, result);
+}
+
+long_double_add :: (dst: *Long_Double_Bits, a: *Long_Double_Bits, b: *Long_Double_Bits) #c_call {
+    x87_arithmetic(dst, a, b, 0, false);
+}
+
+long_double_subtract :: (dst: *Long_Double_Bits, a: *Long_Double_Bits, b: *Long_Double_Bits) #c_call {
+    x87_arithmetic(dst, a, b, 0, true);
+}
+
+long_double_multiply :: (dst: *Long_Double_Bits, a: *Long_Double_Bits, b: *Long_Double_Bits) #c_call {
+    x87_arithmetic(dst, a, b, 1, false);
+}
+
+long_double_divide :: (dst: *Long_Double_Bits, a: *Long_Double_Bits, b: *Long_Double_Bits) #c_call {
+    x87_arithmetic(dst, a, b, 2, false);
+}
+
+long_double_negate :: (dst: *Long_Double_Bits, a: *Long_Double_Bits) #c_call {
+    dst.* = .{ significand = a.significand, sign_exponent = a.sign_exponent ^ 0x8000 };
+}
+
+// -1, 0 or 1 as a < b, a == b, a > b; 2 when either is NaN.
+long_double_compare :: (a: *Long_Double_Bits, b: *Long_Double_Bits) -> s32 #c_call {
+    left := x87_widen(a);
+    right := x87_widen(b);
+
+    return quad_compare(left.low, left.high, right.low, right.high);
+}
+
+// Loading a float quiets a signalling NaN.
+x87_from_float64 :: (dst: *Long_Double_Bits, x: float64) #no_context {
+    value := extend(x);
+    if is_nan(value) value = quiet(value.low, value.high);
+
+    x87_store(dst, value);
+}
+
+long_double_from_float64 :: (dst: *Long_Double_Bits, x: float64) #c_call {
+    x87_from_float64(dst, x);
+}
+
+long_double_from_float32 :: (dst: *Long_Double_Bits, x: float32) #c_call {
+    x87_from_float64(dst, x);
+}
+
+long_double_from_s64 :: (dst: *Long_Double_Bits, x: s64) #c_call #no_aoc {
+    magnitude := ifx x < 0 then 0 - cast,no_check(u64) x else cast(u64) x;
+    x87_store(dst, quad_from_exact(x < 0, 0, magnitude, 0, X87_FORMAT));
+}
+
+long_double_from_u64 :: (dst: *Long_Double_Bits, x: u64) #c_call {
+    x87_store(dst, quad_from_exact(false, 0, x, 0, X87_FORMAT));
+}
+
+long_double_from_s128 :: (dst: *Long_Double_Bits, a: *Words) #c_call {
+    negative, high, low := magnitude(a, true);
+    x87_store(dst, quad_from_exact(negative, high, low, 0, X87_FORMAT));
+}
+
+long_double_from_u128 :: (dst: *Long_Double_Bits, a: *Words) #c_call {
+    x87_store(dst, quad_from_exact(false, a.high, a.low, 0, X87_FORMAT));
+}
+
+long_double_to_float64 :: (a: *Long_Double_Bits) -> float64 #c_call {
+    value := x87_widen(a);
+    return narrow(value.low, value.high, FLOAT64_FORMAT);
+}
+
+long_double_to_float32 :: (a: *Long_Double_Bits) -> float32 #c_call {
+    value := x87_widen(a);
+    return cast(float32) narrow(value.low, value.high, FLOAT32_FORMAT);
+}
+
+long_double_to_s64 :: (a: *Long_Double_Bits) -> s64 #c_call #no_aoc {
+    value := x87_widen(a);
+    negative, magnitude := quad_to_integer(value.low, value.high, S64_MIN, cast(u64) S64_MAX);
+    if negative return cast,no_check(s64) (0 - magnitude);
+    return cast,no_check(s64) magnitude;
+}
+
+long_double_to_u64 :: (a: *Long_Double_Bits) -> u64 #c_call {
+    value := x87_widen(a);
+    negative, magnitude := quad_to_integer(value.low, value.high, 0, 0xffff_ffff_ffff_ffff);
+    if negative return 0;
+    return magnitude;
+}
+
+long_double_to_s128 :: (dst: *Words, a: *Long_Double_Bits) #c_call {
+    value := x87_widen(a);
+    dst.* = quad_to_words(value.low, value.high, true);
+}
+
+long_double_to_u128 :: (dst: *Words, a: *Long_Double_Bits) #c_call {
+    value := x87_widen(a);
+    dst.* = quad_to_words(value.low, value.high, false);
 }

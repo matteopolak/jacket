@@ -37,6 +37,7 @@ mod sketch;
 mod span_index;
 pub use self::span_index::Found;
 mod values;
+#[cfg(feature = "testing")]
 pub mod verify;
 
 pub use self::editor::Editor;

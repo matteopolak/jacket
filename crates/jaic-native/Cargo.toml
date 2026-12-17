@@ -22,5 +22,8 @@ libmimalloc-sys = { version = "=0.1.49", optional = true, default-features = fal
 # Settings for the mimalloc that `jaic-cli` installs as its global allocator.
 mimalloc = ["dep:libmimalloc-sys"]
 
+[dev-dependencies]
+jaic-toolchain = { path = "../jaic-toolchain", features = ["testing"] }
+
 [lints]
 workspace = true

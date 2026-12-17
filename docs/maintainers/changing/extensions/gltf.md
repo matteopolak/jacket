@@ -15,14 +15,14 @@ Fetch the pinned Khronos sample archive and core validator fixtures through the 
 
 ```sh
 PYTHONPATH=tools python3 tools/portable/build_portable.py data
-PYTHONPATH=tools python3 tools/gltf_conformance/fetch.py --samples
+PYTHONPATH=tools python3 tools/conformance/gltf/fetch.py --samples
 jacket test --path stdlib/Extensions/Gltf --needs gltf_samples
 jacket test --path stdlib/Extensions/Gltf --interp
 jailint -D warnings stdlib/Extensions/Gltf/*.jai
 jaifmt stdlib/Extensions/Gltf
 ```
 
-- `tools/gltf_conformance/fetch.py` uses SHA-256-pinned archives and a gitignored download cache. Generated fixtures go under `target/gltf-conformance`, or `JACKET_OUTPUT_DIR/gltf-conformance`. Missing fixtures fail with the command that fetches them.
+- `tools/conformance/gltf/fetch.py` uses SHA-256-pinned archives and a gitignored download cache. Generated fixtures go under `target/gltf-conformance`, or `JACKET_OUTPUT_DIR/gltf-conformance`. Missing fixtures fail with the command that fetches them.
 - The portable data command fetches only the validator fixtures. The sample models are a 1.1 GB download, fetched with `--samples` and tested only under `--needs gltf_samples`. CI does both in one Linux leg (`gltf_samples` in `tools/ci/ci_changes.py`).
 - The sample test checks both `glTF` and `glTF-Binary` variants. It skips three: both `SheenWoodLeatherSofa` variants (WebP image sources) and `MeshoptCubeTest/glTF` (quantized attributes). Their extensions are not interpreted. There are no expected core failures.
 - The same test decodes every typed material extension the samples use and fails if one does not decode.

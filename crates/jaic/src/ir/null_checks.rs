@@ -242,9 +242,6 @@ impl NullChecks {
                     Inst::SlotAddr {
                         dst, ..
                     }
-                    | Inst::StackAlloc {
-                        dst, ..
-                    }
                     | Inst::GlobalAddr {
                         dst, ..
                     }

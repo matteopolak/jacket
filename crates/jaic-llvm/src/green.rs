@@ -337,9 +337,6 @@ fn defs(inst: &Inst) -> Vec<Val> {
         }
         | Inst::PtrAdd {
             dst, ..
-        }
-        | Inst::StackAlloc {
-            dst, ..
         } => vec![*dst],
         Inst::Call(call) => call.results.clone(),
         Inst::Intrinsic(call) => call.results.clone(),
@@ -360,9 +357,6 @@ fn defs(inst: &Inst) -> Vec<Val> {
 
 fn uses_mut(inst: &mut Inst, f: &mut impl FnMut(&mut Val)) {
     match inst {
-        Inst::StackAlloc {
-            size, ..
-        } => f(size),
         Inst::Bin {
             a,
             b,
@@ -647,8 +641,8 @@ struct Layout {
 
 fn frame_layout(slots: &[jaic::ir::Slot], spilled: &[bool]) -> Layout {
     let mut align = 16u64;
-    // Resume point and the persistent top after dynamic frame allocations.
-    let mut size = 16u64;
+    // The resume point.
+    let mut size = 8u64;
     let slot_offsets: Vec<u64> = slots
         .iter()
         .map(|slot| {
@@ -688,11 +682,10 @@ struct Frame {
     old_top: Val,
     /// The frame itself: its resume point is the first word.
     base: Val,
-    dynamic_top_addr: Val,
-    limit_int: Val,
+    /// The thread's frame stack top once this frame is claimed.
+    new_top: Val,
     /// The address of each spilled value's frame word.
     spill_addr: Vec<Option<Val>>,
-    exhausted: usize,
     dispatch: usize,
     lost: usize,
 }
@@ -763,7 +756,6 @@ fn emit_prologue(
         to: Ty::Ptr,
         src: frame_int,
     });
-    let dynamic_top_addr = body.at(&mut entry, frame, 8);
     let new_top = body.at(&mut entry, frame, size);
     let new_top_int = body.int_of(&mut entry, new_top);
     let limit_addr = body.at(&mut entry, control, rt.fields.offsets[2]);
@@ -859,11 +851,7 @@ fn emit_prologue(
             else_block: BlockId(store_params as u32),
         },
     );
-    let mut insts = vec![Inst::Store {
-        ty: Ty::Ptr,
-        addr: dynamic_top_addr,
-        value: new_top,
-    }];
+    let mut insts = Vec::new();
 
     for p in 0..params {
         if let Some(addr) = spill_addr[p] {
@@ -881,10 +869,8 @@ fn emit_prologue(
         top_addr,
         old_top,
         base: frame,
-        dynamic_top_addr,
-        limit_int,
+        new_top,
         spill_addr,
-        exhausted,
         dispatch,
         lost,
     }
@@ -911,122 +897,6 @@ fn emit_unwind_exit(body: &mut Body, fr: &Frame, returns: &[Ty], point: u64) -> 
     leave
 }
 
-/// Allocates `size` bytes aligned to `align` from the thread's frame stack into `dst` (the
-/// continuation cannot keep native alloca storage), saving the new top for the rewind walk.
-/// Returns whether the stack is exhausted, and the new top.
-fn emit_frame_alloc(
-    body: &mut Body,
-    fr: &Frame,
-    insts: &mut Vec<Inst>,
-    dst: Val,
-    (size, align): (Val, u64),
-) -> (Val, Val) {
-    let Frame {
-        top_addr,
-        limit_int,
-        ..
-    } = *fr;
-    let top = body.val(Ty::Ptr);
-
-    insts.push(Inst::Load {
-        dst: top,
-        ty: Ty::Ptr,
-        addr: top_addr,
-    });
-    let top_int = body.int_of(insts, top);
-    let padding = body.konst(insts, Ty::I64, align - 1);
-    let rounded = body.val(Ty::I64);
-
-    insts.push(Inst::Bin {
-        dst: rounded,
-        op: jaic::ir::BinOp::Add,
-        ty: Ty::I64,
-        a: top_int,
-        b: padding,
-    });
-    let mask = body.konst(insts, Ty::I64, !(align - 1));
-    let start = body.val(Ty::I64);
-
-    insts.push(Inst::Bin {
-        dst: start,
-        op: jaic::ir::BinOp::And,
-        ty: Ty::I64,
-        a: rounded,
-        b: mask,
-    });
-    insts.push(Inst::Conv {
-        dst,
-        op: ConvOp::Bitcast,
-        from: Ty::I64,
-        to: Ty::Ptr,
-        src: start,
-    });
-    let end = body.val(Ty::Ptr);
-
-    insts.push(Inst::PtrAdd {
-        dst: end,
-        base: dst,
-        offset: size,
-        inbounds: false,
-    });
-    let remaining = body.val(Ty::I64);
-
-    insts.push(Inst::Bin {
-        dst: remaining,
-        op: jaic::ir::BinOp::Sub,
-        ty: Ty::I64,
-        a: limit_int,
-        b: start,
-    });
-    let over = body.val(Ty::I8);
-
-    insts.push(Inst::Cmp {
-        dst: over,
-        op: CmpOp::UGt,
-        ty: Ty::I64,
-        a: size,
-        b: remaining,
-    });
-    let past = body.val(Ty::I8);
-
-    insts.push(Inst::Cmp {
-        dst: past,
-        op: CmpOp::UGt,
-        ty: Ty::I64,
-        a: start,
-        b: limit_int,
-    });
-    let wrap = body.val(Ty::I8);
-
-    insts.push(Inst::Cmp {
-        dst: wrap,
-        op: CmpOp::ULt,
-        ty: Ty::I64,
-        a: rounded,
-        b: top_int,
-    });
-    let bad = body.val(Ty::I8);
-
-    insts.push(Inst::Bin {
-        dst: bad,
-        op: jaic::ir::BinOp::Or,
-        ty: Ty::I8,
-        a: over,
-        b: past,
-    });
-    let invalid = body.val(Ty::I8);
-
-    insts.push(Inst::Bin {
-        dst: invalid,
-        op: jaic::ir::BinOp::Or,
-        ty: Ty::I8,
-        a: bad,
-        b: wrap,
-    });
-    (invalid, end)
-}
-
-/// The original blocks, split after each call that may block. Returns the resume points.
 fn rewrite_blocks(
     body: &mut Body,
     fr: &Frame,
@@ -1039,8 +909,6 @@ fn rewrite_blocks(
         control,
         top_addr,
         old_top,
-        dynamic_top_addr,
-        exhausted,
         ref spill_addr,
         ..
     } = *fr;
@@ -1167,39 +1035,7 @@ fn rewrite_blocks(
             });
             let results = defs(&inst);
 
-            if let Inst::StackAlloc {
-                dst,
-                size,
-                align,
-            } = inst
-            {
-                // Continuations cannot retain native alloca storage. Allocate from
-                // the thread frame stack and save its top for the rewind walk.
-                let (invalid, end) = emit_frame_alloc(body, fr, &mut insts, dst, (size, align));
-                let ready = body.block();
-
-                body.blocks[at] = Block::new(
-                    std::mem::take(&mut insts),
-                    Term::Branch {
-                        cond: invalid,
-                        then_block: BlockId(exhausted as u32),
-                        else_block: BlockId(ready as u32),
-                    },
-                );
-                at = ready;
-                insts.push(Inst::Store {
-                    ty: Ty::Ptr,
-                    addr: top_addr,
-                    value: end,
-                });
-                insts.push(Inst::Store {
-                    ty: Ty::Ptr,
-                    addr: dynamic_top_addr,
-                    value: end,
-                });
-            } else {
-                insts.push(inst);
-            }
+            insts.push(inst);
 
             for r in results {
                 store(r, body, &mut insts);
@@ -1260,19 +1096,13 @@ fn rewrite(func: &mut Func, may_block: &dyn Fn(&Callee) -> bool, rt: &Runtime) {
     );
 
     let index = body.val(Ty::I64);
-    let saved_top = body.val(Ty::Ptr);
 
     body.blocks[fr.dispatch] = Block::new(
         vec![
-            Inst::Load {
-                dst: saved_top,
-                ty: Ty::Ptr,
-                addr: fr.dynamic_top_addr,
-            },
             Inst::Store {
                 ty: Ty::Ptr,
                 addr: fr.top_addr,
-                value: saved_top,
+                value: fr.new_top,
             },
             Inst::Load {
                 dst: index,

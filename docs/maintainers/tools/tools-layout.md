@@ -13,7 +13,7 @@ There is no single front-door script: [CI job selection](ci-job-selection.md) re
 | Folder | What lives there |
 |---|---|
 | `bench/` | Compile, lsp, lint and fmt benchmark harness ([benchmarks](benchmarks.md)) |
-| `bindings/` | SDL3 and WebGPU native builds and tests, the WebGPU generator; `native/` writes the C library bindings (SDL3's too) ([C library bindings](native-bindings.md)) |
+| `bindings/` | SDL3 and WebGPU native builds and tests, the WebGPU generator; `generator/` writes the C library bindings (SDL3's too) ([C library bindings](native-bindings.md)) |
 | `browser/` | Wasm engine build, playground policy, browser release packaging |
 | `ci/` | Change detection (`ci_changes.py`), source and dependency-age checks, runner install scripts |
 | `corpus/` | Upstream smoke runs, conformance corpus generators |
@@ -23,8 +23,8 @@ There is no single front-door script: [CI job selection](ci-job-selection.md) re
 | `fuzz/` | The stdlib fuzzer ([stdlib fuzzing](stdlib-fuzzing.md)) |
 | `generators/` | Generators of checked-in files |
 | `lsp/` | Language-server comparison with the compiler ([LSP comparison](lsp-compare.md)) |
-| `native/` | Native dependency stages: `build_native_libs.py`, `ci_native_deps.sh` |
-| `native_bindings/` | Native dependency builds for the binding tests (`build_dependencies.py`), and rpmalloc profiles |
+| `native_libs/` | Builds of the third-party C libraries the stdlib binds, and CI native stages: `build_native_libs.py`, `ci_native_deps.sh` |
+| `binding_providers/` | Pinned native providers built for the binding tests (`build_dependencies.py`), and rpmalloc profiles |
 | `numerics/` | The generator of the `stdlib/Math` numeric test program |
 | `portable/` | Portable stdlib fixtures and checks |
 | `stdlib/` | The stdlib test engine, suite runners, conformance runners |
@@ -53,7 +53,7 @@ Add a helper to `toolkit/` when a third script needs it, with a test in `toolkit
 
 ## Generated files
 
-Every generator of a checked-in file takes `--check` (exit 1 if the file differs). Edit a generator, rerun it without `--check`, commit both. `PYTHONPATH=tools python3 tools/generators/check_generated.py` runs them all (`--offline` skips the ones that download input). The C library bindings generator (`tools/bindings/native/generate.py`) is not one of them: it needs a release `jaic`, libclang and MinGW-w64, so it is run by hand ([C library bindings](native-bindings.md)). It discovers generators by module-level literals:
+Every generator of a checked-in file takes `--check` (exit 1 if the file differs). Edit a generator, rerun it without `--check`, commit both. `PYTHONPATH=tools python3 tools/generators/check_generated.py` runs them all (`--offline` skips the ones that download input). The C library bindings generator (`tools/bindings/generator/generate.py`) is not one of them: it needs a release `jaic`, libclang and MinGW-w64, so it is run by hand ([C library bindings](native-bindings.md)). It discovers generators by module-level literals:
 
 ```python
 OUTPUTS = ["stdlib/Basic/powers-of-five.jai"]   # required: repo-relative files it writes

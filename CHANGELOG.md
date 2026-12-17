@@ -110,6 +110,7 @@ Large projects no longer slow down with their size.
 
 Json and Toml share one core, and the HTTP/2 and WebSocket servers follow their RFCs more closely.
 
+- On Windows, `File` appends at the end after a seek, and `disk_space`, `sync` and opening a folder behave.
 - `File` keeps `\\?\` and UNC roots on Windows in `normalize`, `components`, `join` and `is_absolute`, so `\\?\C:\dir` opens.
 - `freetype`, `Vulkan`, `ImGui` and `nvidia_aftermath` compile on 32-bit Linux: their declarations are read for each Linux CPU.
 - `free_toml` leaves a `skip_deserializing` field alone, as `free_json` does, where it freed a literal stored there.
@@ -862,7 +863,7 @@ Fixes in `Simp`, `GetRect`, `Http`, `Tls`, `Postgres`, `Toml` and other modules.
 Fixes in `jacket dep`, `test`, `doc`, `bench`, `migrate` and `upgrade`.
 
 - `jacket dep add` and `update` note a newer version skipped by `min-release-age`, with its age.
-- The pre-push check fails when the generated native bindings differ from `tools/native_bindings/generate.py` output.
+- The pre-push check fails when the generated native bindings differ from `tools/binding_providers/generate.py` output.
 - `jacket doc` resolves doc links from the files a module loads, as `jailint` and the editor do.
 - `jacket bench` colours its report like `jacket test`: bold names, a highlighted estimate, green, red or dim `change:`. `NO_COLOR` applies.
 - `jacket toolchain add` and `jaic`'s progress lines, `JAIC_PROGRESS=plain` included, follow the diagnostics' colour rule, so `FORCE_COLOR` colours them.

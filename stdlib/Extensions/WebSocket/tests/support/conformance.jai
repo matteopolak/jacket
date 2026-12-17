@@ -9,7 +9,7 @@ main :: () {
     args := get_command_line_arguments();
 
     assert(args.count == 4, "expected Python executable, echo fixture executable and output directory");
-    result, output, errors, timed_out := run_command(args[1], "tools/websocket_conformance/interop.py", "--binary", args[2], "--output", args[3], capture_and_return_output = true, timeout_ms = 120000);
+    result, output, errors, timed_out := run_command(args[1], "tools/conformance/websocket/interop.py", "--binary", args[2], "--output", args[3], capture_and_return_output = true, timeout_ms = 120000);
 
     defer free(output);
     defer free(errors);

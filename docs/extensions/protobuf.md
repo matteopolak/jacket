@@ -292,13 +292,13 @@ See the [independent peer procedure](../maintainers/tools/grpc-interop.md) for t
 
 ## Conformance and speed
 
-`tools/protobuf_conformance/run.py` runs Google's `conformance_test_runner` (protobuf 37.0) against this module, on Linux:
+`tools/conformance/protobuf/run.py` runs Google's `conformance_test_runner` (protobuf 37.0) against this module, on Linux:
 
 ```sh
-PYTHONPATH=tools python3 tools/protobuf_conformance/run.py
+PYTHONPATH=tools python3 tools/conformance/protobuf/run.py
 ```
 
-It downloads the release with the abseil and jsoncpp it needs (all SHA-256 checked), builds the runner with CMake and runs it, all inside the `tools/bench` sandbox (`bwrap`): no network, no home directory, no repository. `tools/protobuf_conformance/testee.jai` is the program the runner drives over stdin and stdout. It generates the test messages from the release's own `.proto` files, and runs with `--maximum_edition 2024 --enforce_recommended`.
+It downloads the release with the abseil and jsoncpp it needs (all SHA-256 checked), builds the runner with CMake and runs it, all inside the `tools/bench` sandbox (`bwrap`): no network, no home directory, no repository. `tools/conformance/protobuf/testee.jai` is the program the runner drives over stdin and stdout. It generates the test messages from the release's own `.proto` files, and runs with `--maximum_edition 2024 --enforce_recommended`.
 
 Every binary test (proto2, proto3 and editions) and every JSON test in both directions passes (5,786 passed), and `failure_list.txt` is empty. The testee answers the text format tests too, and reports what it does not support as skipped: the 4 tests on the unstable edition, which is newer than 2024, and the JSPB format. The `protobuf conformance` workflow runs it nightly.
 

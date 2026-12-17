@@ -16,6 +16,7 @@ pub mod abi;
 pub mod alloc_profile;
 pub mod build;
 pub mod builtin_keys;
+pub mod c_runtime;
 pub mod debugger;
 pub mod doc_inserts;
 pub mod few;
@@ -50,7 +51,6 @@ pub mod suppress;
 pub mod target;
 pub mod test_expectations;
 pub mod test_notes;
-pub mod toolchain;
 pub mod types;
 pub mod wide_float;
 

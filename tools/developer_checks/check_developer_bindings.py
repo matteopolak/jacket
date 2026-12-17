@@ -1,19 +1,14 @@
 #!/usr/bin/env python3
 """Build and validate the private, staged libclang C binding pipeline."""
 import json
-import subprocess
 from developer_checks import build_developer_bindings
 from developer_checks.driven_sources import driven
-from developer_checks.dev_common import ENV, JAIFMT, ROOT, sha256_file, cargo_binary, output_dir, TRIPLES
+from developer_checks.dev_common import JAIFMT, ROOT, run_checked, sha256_file, cargo_binary, output_dir, TRIPLES
 
 
 def run(command, expected="", returncode=0, diagnostic=None):
-    result = subprocess.run([str(x) for x in command], cwd=ROOT, env=ENV,
-                            text=True, capture_output=True, timeout=60)
-    if result.returncode != returncode or (expected is not None and result.stdout != expected):
-        raise RuntimeError(f"{command}: exit {result.returncode}\n{result.stdout}\n{result.stderr}")
-    if diagnostic is None and result.stderr:
-        raise RuntimeError(result.stderr)
+    result = run_checked(command, label="Bindings", expected=expected, code=returncode,
+                         stderr="" if diagnostic is None else None, timeout=60)
     if diagnostic is not None and diagnostic not in result.stderr:
         raise RuntimeError(f"Missing diagnostic {diagnostic}: {result.stderr}")
     return result.stdout

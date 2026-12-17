@@ -2,7 +2,7 @@
 
 `header_notices` collects the licence comment each public header starts with; the bindings translate those headers.
 `native_notices` collects the copyright and licence comments of the library's own sources, which the packaged library
-carries. `tools/bindings/native/generate.py` writes `NOTICES.txt` and `THIRD-PARTY-NOTICES.txt` from them, and
+carries. `tools/bindings/generator/generate.py` writes `NOTICES.txt` and `THIRD-PARTY-NOTICES.txt` from them, and
 `sdl3_native.py` writes the second into the package. Docs: docs/extensions/sdl3.md.
 """
 

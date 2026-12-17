@@ -168,6 +168,11 @@ flush :: (stream: *Stream) -> Fs_Failure {
 sync :: (stream: *Stream) -> Fs_Failure {
     if !stream.handle return .{ .INVALID, 0, "" };
 
+    // Windows flushes only a handle that can write; a stream opened to read has nothing of its own to flush.
+    #if OS == .WINDOWS {
+        if !stream.writable return .{};
+    }
+
     return sys_sync(stream.handle);
 }
 

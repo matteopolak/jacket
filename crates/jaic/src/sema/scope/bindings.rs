@@ -135,7 +135,7 @@ impl Compiler {
             self.epochs.namespace_generation += 1;
 
             if self.pr.waiting_depth > 0 {
-                self.pr.declared_log.push(name);
+                self.pr.declared_log.push((name, scope));
             }
 
             if matches!(

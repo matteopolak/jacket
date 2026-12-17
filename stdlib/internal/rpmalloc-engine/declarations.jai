@@ -1,5 +1,5 @@
 // The C declarations of rpmalloc.h are generated into `internal/bindings/rpmalloc-sdk` by
-// tools/bindings/native/generate.py (docs/maintainers/tools/native-bindings.md). This file holds the public records and
+// tools/bindings/generator/generate.py (docs/maintainers/tools/native-bindings.md). This file holds the public records and
 // aliases over them: Jai-typed in the default build, the C types with `USE_RAW`.
 
 #scope_file

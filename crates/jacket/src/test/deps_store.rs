@@ -30,7 +30,7 @@ pub(crate) enum Program<'a> {
 #[derive(Debug)]
 pub(crate) struct Store {
     dir: PathBuf,
-    /// The compiler's identity: its bytes, hashed.
+    /// The compiler's identity: its build id ([`crate::identity::of`]).
     compiler: String,
 }
 
@@ -128,8 +128,9 @@ impl Store {
     /// cannot be read has no identity to name entries by.
     pub(crate) fn at(dir: PathBuf, jaic: &Path) -> Result<Self, String> {
         // A compiler that changes may read other files, and a rebuild that changes nothing
-        // keeps its entries (a cached folder stays useful in CI).
-        let compiler = checksum::sha256_file(jaic).map_err(|error| {
+        // keeps its entries (a cached folder stays useful in CI). Its build id names it, so the
+        // whole binary is not hashed on every run.
+        let compiler = crate::identity::of(jaic).map_err(|error| {
             format!(
                 "cannot read the compiler `{}` to name its recorded test inputs: {error}",
                 jaic.display()
@@ -351,7 +352,7 @@ mod tests {
             store.entry(file, Path::new("/stdlib"), &[], &[], false),
             "standard library"
         );
-        std::fs::write(dir.join("jaic"), "compiler two").unwrap();
+        std::fs::write(dir.join("jaic"), "compiler number two").unwrap();
         let changed = Store::at(dir.join("store"), &dir.join("jaic")).unwrap();
 
         assert_ne!(

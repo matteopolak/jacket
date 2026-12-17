@@ -10,13 +10,13 @@ Published test suites and large generated case files are not committed. Each is 
 PYTHONPATH=tools python3 tools/portable/build_portable.py data
 ```
 
-One suite alone: `PYTHONPATH=tools python3 tools/json_conformance/fetch.py` (each `tools/*_conformance/fetch.py` runs on its own). A test whose data is missing fails with that command; it never passes without its data. Without a network, the run stops with the download that failed. Once a download is in the cache, no network is needed.
+One suite alone: `PYTHONPATH=tools python3 tools/conformance/json/fetch.py` (each `tools/*_conformance/fetch.py` runs on its own). A test whose data is missing fails with that command; it never passes without its data. Without a network, the run stops with the download that failed. Once a download is in the cache, no network is needed.
 
 Downloads are kept in `$XDG_CACHE_HOME/jaic/` (`~/.cache/jaic/` by default), the same cache as the other pinned downloads. Delete a file there to download it again.
 
 ## Generated cases
 
-Cases a script makes from a format's description (`tools/image_conformance/generate.py` for the PNG, GIF and ICO cases of Image) are written to the same folder when a test that reads them is selected, and the test inserts them at compile time (`#insert #run read_entire_file(output_path(...))`). They are not committed.
+Cases a script makes from a format's description (`tools/conformance/image/generate.py` for the PNG, GIF and ICO cases of Image) are written to the same folder when a test that reads them is selected, and the test inserts them at compile time (`#insert #run read_entire_file(output_path(...))`). They are not committed.
 
 ## Pins
 

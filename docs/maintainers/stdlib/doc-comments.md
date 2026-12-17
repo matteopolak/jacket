@@ -54,7 +54,7 @@ find_from :: (haystack: string, needle: string, start := 0) -> int { ... }
 
 Edit the generator's inputs, not its output. The next run drops comments written in the output.
 
-- C library bindings (`tools/bindings/native/generate.py`): the comments come from the C headers. Document a module in its `module.jai`.
+- C library bindings (`tools/bindings/generator/generate.py`): the comments come from the C headers. Document a module in its `module.jai`.
 - WebGPU: its comments come from `webgpu.h`. Io_Uring: its generator (`tools/generators/gen_io_uring.py`) holds the comments.
 
 ## Deprecating an API

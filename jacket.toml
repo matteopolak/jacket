@@ -235,6 +235,194 @@ ignore = ["tests/corpus/**", "stdlib/Extensions/Jai_Format/tests/fixtures/**", "
 # (see docs/tools/jacket-test.md). Run inside one, it runs only that one.
 paths = ["stdlib/**"]
 
+# Files that tests read and a fresh checkout lacks (docs/tools/jacket-test.md#test-setup). One
+# run of `build_portable.py data` makes every fixture below that names it, but each entry is
+# checked for the files its tests read. A test of a new generated directory needs an entry here;
+# the test `every_generated_directory_the_stdlib_tests_read_has_a_setup` finds a missing one.
+
+[[test.setup]]
+name = "the fixture data"
+run = "tools/portable/build_portable.py"
+args = ["data"]
+mentions = ["portable-tests/zip/", "portable-tests/archive-fixtures/"]
+outputs = ["portable-tests/zip", "portable-tests/archive-fixtures"]
+env = { PYTHONPATH = "{project}/tools" }
+
+[[test.setup]]
+name = "the machine fixture data"
+run = "tools/portable/build_portable.py"
+args = ["data"]
+mentions = ["portable-machine/"]
+outputs = ["portable-machine/cpuid.bin"]
+env = { PYTHONPATH = "{project}/tools" }
+
+[[test.setup]]
+name = "the time zone data"
+run = "tools/portable/build_portable.py"
+args = ["data"]
+mentions = ["time-conformance/"]
+outputs = ["time-conformance/vectors.bin", "time-conformance/zoneinfo"]
+env = { PYTHONPATH = "{project}/tools" }
+
+[[test.setup]]
+name = "the published test vectors"
+run = "tools/portable/build_portable.py"
+args = ["data"]
+mentions = [
+    "utf8-conformance/",
+    "float-conformance/",
+    "deflate-conformance/",
+    "digest-conformance/",
+    "uuid-conformance/",
+    "time-text-conformance/",
+    "json-conformance/",
+]
+outputs = [
+    "utf8-conformance/cases.txt",
+    "float-conformance/shortest.txt",
+    "deflate-conformance/cases.txt",
+    "digest-conformance/xxhash.txt",
+    "uuid-conformance/format-cases.txt",
+    "time-text-conformance/cases.txt",
+    "json-conformance/cases.txt",
+]
+env = { PYTHONPATH = "{project}/tools" }
+
+[[test.setup]]
+name = "the llhttp conformance cases"
+run = "tools/conformance/http/fetch.py"
+mentions = ["llhttp-conformance/"]
+outputs = ["llhttp-conformance/cases.jai"]
+before-build = true
+env = { PYTHONPATH = "{project}/tools" }
+
+[[test.setup]]
+name = "the generated Image cases"
+run = "tools/conformance/image/generate.py"
+mentions = ["image-conformance/"]
+outputs = ["image-conformance/png_cases.jai"]
+before-build = true
+env = { PYTHONPATH = "{project}/tools" }
+
+[[test.setup]]
+name = "the CSV conformance data"
+run = "tools/portable/build_portable.py"
+args = ["data"]
+mentions = ["csv-conformance/"]
+outputs = ["csv-conformance/csvs", "csv-conformance/json"]
+env = { PYTHONPATH = "{project}/tools" }
+
+[[test.setup]]
+name = "the Pack conformance data"
+run = "tools/conformance/pack/generate.py"
+mentions = ["pack-conformance/"]
+outputs = ["pack-conformance/expected.jai"]
+before-build = true
+env = { PYTHONPATH = "{project}/tools" }
+
+[[test.setup]]
+name = "the Linear conformance data"
+run = "tools/conformance/stdlib/linear.py"
+mentions = ["linear-conformance/"]
+outputs = ["linear-conformance/expected.jai"]
+before-build = true
+env = { PYTHONPATH = "{project}/tools" }
+
+[[test.setup]]
+name = "the Geometry conformance data"
+run = "tools/conformance/stdlib/geometry.py"
+mentions = ["geometry-conformance/"]
+outputs = ["geometry-conformance/expected.jai"]
+before-build = true
+env = { PYTHONPATH = "{project}/tools" }
+
+[[test.setup]]
+name = "the Tls host name conformance data"
+run = "tools/conformance/stdlib/tls.py"
+mentions = ["tls-conformance/"]
+outputs = ["tls-conformance/expected.jai"]
+before-build = true
+env = { PYTHONPATH = "{project}/tools" }
+
+[[test.setup]]
+name = "the Spatial conformance data"
+run = "tools/conformance/stdlib/spatial.py"
+mentions = ["spatial-conformance/"]
+outputs = ["spatial-conformance/expected.jai"]
+before-build = true
+env = { PYTHONPATH = "{project}/tools" }
+
+[[test.setup]]
+name = "the Noise conformance data"
+run = "tools/conformance/stdlib/noise.py"
+mentions = ["noise-conformance/"]
+outputs = ["noise-conformance/expected.jai"]
+before-build = true
+env = { PYTHONPATH = "{project}/tools" }
+
+[[test.setup]]
+name = "the SIMD conformance data"
+run = "tools/conformance/stdlib/simd.py"
+mentions = ["simd-conformance/"]
+outputs = ["simd-conformance/expected.jai"]
+before-build = true
+env = { PYTHONPATH = "{project}/tools" }
+
+[[test.setup]]
+name = "the Basic word boundary comparison cases"
+run = "tools/conformance/stdlib/word_boundary.py"
+mentions = ["word-boundary-conformance/"]
+outputs = ["word-boundary-conformance/expected.jai"]
+before-build = true
+env = { PYTHONPATH = "{project}/tools" }
+
+[[test.setup]]
+name = "the Math numeric test program"
+run = "tools/numerics/expected.py"
+mentions = ["math-conformance/"]
+outputs = ["math-conformance/numeric.jai"]
+before-build = true
+env = { PYTHONPATH = "{project}/tools" }
+
+[[test.setup]]
+name = "the Unicode text conformance data"
+run = "tools/portable/build_portable.py"
+args = ["data"]
+mentions = ["unicode-text-conformance/"]
+outputs = [
+    "unicode-text-conformance/NormalizationTest.txt",
+    "unicode-text-conformance/GraphemeBreakTest.txt",
+    "unicode-text-conformance/WordBreakTest.txt",
+    "unicode-text-conformance/SentenceBreakTest.txt",
+]
+env = { PYTHONPATH = "{project}/tools" }
+
+[[test.setup]]
+name = "the archive conformance data"
+run = "tools/portable/build_portable.py"
+args = ["data"]
+mentions = ["archive-conformance"]
+outputs = ["archive-conformance/zip", "archive-conformance/tar"]
+env = { PYTHONPATH = "{project}/tools" }
+
+# The sample models are a separate 1.1 GB download that only the tests tagged for them read.
+# `data` fetches the validator's data, and writes `.complete` last.
+[[test.setup]]
+name = "the glTF validator data"
+run = "tools/portable/build_portable.py"
+args = ["data"]
+mentions = ["gltf-conformance/validator"]
+outputs = ["gltf-conformance/validator/.complete"]
+env = { PYTHONPATH = "{project}/tools" }
+
+[[test.setup]]
+name = "the Debug native helper"
+run = "tools/developer_checks/build_developer_debug.py"
+below = "Debug"
+outputs = ["stdlib/Debug/debug-native/libdeveloper_tools_debug.*"]
+root = "project"
+env = { PYTHONPATH = "{project}/tools" }
+
 # `jacket doc` with no path documents this. Patterns match module folders, as elsewhere here.
 [doc]
 url = "https://jacket.matteopolak.com"

@@ -7,7 +7,7 @@ use std::sync::Mutex;
 use windows_sys::Win32::Foundation::{GetLastError, SetLastError};
 use windows_sys::Win32::System::LibraryLoader::{GetProcAddress, LoadLibraryW};
 
-use crate::toolchain::{RuntimeDlls, Toolchain};
+use crate::c_runtime::{RuntimeDlls, Toolchain};
 
 // The Microsoft x64 convention; Windows on arm64 calls through the AAPCS64 path in `native.rs`.
 #[cfg(target_arch = "x86_64")]
@@ -121,14 +121,14 @@ pub(super) fn open(name: &str, system: bool, base_dir: &str) -> Result<Library, 
 
     let (arch, machine) = match crate::sema::Options::host().cpu {
         crate::target::TargetCpu::Arm64 => (
-            crate::toolchain::discover::arch_dir(crate::target::TargetCpu::Arm64),
+            crate::c_runtime::discover::arch_dir(crate::target::TargetCpu::Arm64),
             0xaa64,
         ),
-        cpu => (crate::toolchain::discover::arch_dir(cpu), 0x8664),
+        cpu => (crate::c_runtime::discover::arch_dir(cpu), 0x8664),
     };
     let mut dirs = super::library_dirs();
 
-    for dir in crate::toolchain::discover::library_dirs(arch) {
+    for dir in crate::c_runtime::discover::library_dirs(arch) {
         if !dirs.contains(&dir) {
             dirs.push(dir);
         }

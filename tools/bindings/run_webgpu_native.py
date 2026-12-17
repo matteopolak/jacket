@@ -25,10 +25,11 @@ import subprocess
 import sys
 from pathlib import Path
 
-from native.build_native_libs import output_dir
+from native_libs.build_native_libs import output_dir
 import repo_output
 from repo_output import host_platform
 from fetch_wgpu_native import fetch
+from toolkit.process import run as toolkit_run
 from toolkit.repo import ROOT
 
 TESTS = {
@@ -43,7 +44,7 @@ TIMEOUT = 600
 
 def run(command: list[str]) -> int:
     try:
-        return subprocess.run(command, cwd=ROOT, timeout=TIMEOUT).returncode
+        return toolkit_run(command, cwd=ROOT, timeout=TIMEOUT, check=False, echo=False).returncode
     except subprocess.TimeoutExpired:
         print(f"timed out after {TIMEOUT} s", flush=True)
         return 124

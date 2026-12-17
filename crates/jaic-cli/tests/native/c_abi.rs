@@ -512,7 +512,7 @@ fn crash_in_native_code_is_reported_on_windows() {
             .unwrap()
     };
     // A library name the interpreter resolves to the C runtime DLL.
-    let runtime = jaic::toolchain::Toolchain::interpreter().runtime_names[0].name;
+    let runtime = jaic::c_runtime::Toolchain::interpreter().runtime_names[0].name;
     let output = run(
         "crash.jai",
         &format!(
@@ -1181,7 +1181,7 @@ fn msvc_c_runtime_variables_are_dllimport() {
     let msvc = jaic::target::Target::parse("x86_64-pc-windows-msvc")
         .unwrap()
         .toolchain();
-    let jaic::toolchain::DataImport::DllImport {
+    let jaic::c_runtime::DataImport::DllImport {
         only,
     } = msvc.runtime_data
     else {

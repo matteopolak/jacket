@@ -20,6 +20,7 @@ class Mentions(unittest.TestCase):
 
     def test_existing_path_passes_and_missing_path_fails(self):
         self.assertEqual(self.check("see `tools/real.py`."), [])
+        self.assertEqual(self.check("see `tools/Real.py`."), ["x: missing path tools/Real.py"])
         self.assertEqual(
             self.check("see tools/gone.py#anchor"), ["x: missing path tools/gone.py"]
         )
@@ -124,6 +125,27 @@ class CitedDocs(unittest.TestCase):
         self.assertEqual(
             paths.check_cited_docs("src/x.rs", text, root=self.root),
             ["src/x.rs: cites missing doc docs/gone.md"],
+        )
+
+    def test_a_path_must_match_the_case_of_the_file(self):
+        (self.root / "docs/README.md").write_text("")
+        self.assertEqual(
+            paths.check_cited_docs("src/x.rs", "docs/README.md", root=self.root), []
+        )
+        self.assertEqual(
+            paths.check_cited_docs("src/x.rs", "docs/readme.md", root=self.root),
+            ["src/x.rs: cites missing doc docs/readme.md"],
+        )
+        self.assertEqual(
+            paths.check_text("x", "tools/Real.py", root=self.root),
+            ["x: missing path tools/Real.py"],
+        )
+
+    def test_a_line_marked_as_a_fixture_cites_no_page(self):
+        text = '("docs/gone.md", ""), // repo-paths: fixture\n// docs/missing.md\n'
+        self.assertEqual(
+            paths.check_cited_docs("src/x.rs", text, root=self.root),
+            ["src/x.rs: cites missing doc docs/missing.md"],
         )
 
     def test_pages_the_doc_tools_test_with_are_not_checked(self):

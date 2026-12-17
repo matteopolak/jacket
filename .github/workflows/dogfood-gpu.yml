@@ -44,7 +44,7 @@ jobs:
           flags=()
           if [[ "$RUNNER_OS" == Windows ]]; then flags=(--no-default-features --features static-llvm); fi
           cargo build --locked -j 3 -p jaic-cli "${flags[@]}"
-          python3 tools/native/build_native_libs.py --missing
+          python3 tools/native_libs/build_native_libs.py --missing
           {
             if [[ "$RUNNER_OS" == Windows ]]; then
               echo "JAIC=$PWD/target/x86_64-pc-windows-msvc/debug/jaic.exe"
@@ -52,7 +52,7 @@ jobs:
               echo "JAIC=$PWD/target/debug/jaic"
             fi
             echo "JAIC_STDLIB=$PWD/stdlib"
-            echo "JAIC_NATIVE_LIBS=$(python3 -c 'from native.build_native_libs import output_dir; print(output_dir())')"
+            echo "JAIC_NATIVE_LIBS=$(python3 -c 'from native_libs.build_native_libs import output_dir; print(output_dir())')"
             # Keep the frame after the smoke script's temporary directory is removed.
             echo "FRAME=$RUNNER_TEMP/${{ matrix.app }}.png"
             echo "TMPDIR=$RUNNER_TEMP"

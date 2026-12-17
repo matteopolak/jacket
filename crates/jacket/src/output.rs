@@ -88,7 +88,7 @@ pub(crate) fn platform(target: Option<&crate::target::Target>, args: &[OsString]
     }
 }
 
-/// The key of a build's intermediates: a hash of the compiler (its path, size and time), the
+/// The key of a build's intermediates: a hash of the compiler (its path and build), the
 /// platform, the profile and the command line. Another configuration gets its own entry, so
 /// switching back and forth replaces nothing.
 #[allow(
@@ -104,15 +104,7 @@ pub(crate) fn build_key(jaic: &Path, platform: &str, profile: &str, argv: &[OsSt
 
     part(jaic.as_os_str().as_encoded_bytes());
 
-    if let Ok(meta) = std::fs::metadata(jaic) {
-        part(&meta.len().to_le_bytes());
-
-        if let Ok(modified) = meta.modified()
-            && let Ok(since) = modified.duration_since(std::time::UNIX_EPOCH)
-        {
-            part(&since.as_nanos().to_le_bytes());
-        }
-    }
+    part(crate::identity::of(jaic).unwrap_or_default().as_bytes());
 
     part(platform.as_bytes());
     part(profile.as_bytes());

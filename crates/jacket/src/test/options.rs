@@ -27,6 +27,9 @@ pub(crate) struct TestOptions {
     pub allow_leaks: bool,
     /// A doc test marked `ignore`.
     pub ignore: bool,
+    /// Why the test cannot run here: a setup it needs failed under
+    /// `--allow-missing-prerequisites`.
+    pub unavailable: Option<String>,
     /// Golden tests: the program's command-line arguments. `$TEMP` is a fresh folder.
     pub args: Vec<String>,
     /// Environment variables the test skips without, when its `args` use them (`${NAME}`); any
@@ -180,6 +183,10 @@ impl TestOptions {
     pub(crate) fn skip_reason(&self, target: &Target, have: &[String]) -> Option<String> {
         if self.ignore {
             return Some("ignored (`jai,ignore`)".into());
+        }
+
+        if let Some(reason) = &self.unavailable {
+            return Some(reason.clone());
         }
 
         if let Some(reason) = self.target.skip_reason(target) {

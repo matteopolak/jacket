@@ -381,7 +381,7 @@ def check_relocated_consumers(out, info, plat, cmake_args, jobs):
         [
             "cmake",
             "-S",
-            str(ROOT / "tools/native/sdl3/consumer"),
+            str(ROOT / "tools/native_libs/sdl3/consumer"),
             "-B",
             str(builddir),
             f"-DJAI_SDL3_PREFIX={relocated}",
@@ -490,7 +490,7 @@ def build(out, plat, cache=None, offline=False, jobs=2):
         [
             "cmake",
             "-S",
-            str(ROOT / "tools/native/sdl3"),
+            str(ROOT / "tools/native_libs/sdl3"),
             "-B",
             str(builddir),
             f"-DSDL_SOURCE={src}",
@@ -565,7 +565,7 @@ def build(out, plat, cache=None, offline=False, jobs=2):
         names = ["libSDL3.a"] + [f.name for f in out.glob(f"libSDL3*.{ext}*")]
     lic = out / "licenses/sdl3"
     lic.mkdir(parents=True, exist_ok=True)
-    from native.build_native_libs import copy_licenses
+    from native_libs.build_native_libs import copy_licenses
     from bindings.sdl3_notices import native_notices
 
     copy_licenses("sdl3", source, src, out)

@@ -8,6 +8,12 @@ repository.workspace = true
 description = "Jai compiler core: lexer, parser, demand-driven semantic analysis, IR and interpreter."
 autotests = false
 
+[features]
+default = []
+# `ide::verify`: digests for checking that a reused or patched compile answers as a fresh one does.
+# Tests and the language server's test builds turn it on; a shipped build leaves it out.
+testing = []
+
 [dependencies]
 rayon.workspace = true
 find-msvc-tools.workspace = true
@@ -35,6 +41,7 @@ windows-sys = { workspace = true, features = [
 ] }
 
 [dev-dependencies]
+jaic = { path = ".", features = ["testing"] }
 test-support = { path = "../test-support", features = ["compiler"] }
 
 [lints]

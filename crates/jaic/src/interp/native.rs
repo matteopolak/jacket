@@ -47,7 +47,7 @@ pub(super) struct Library {
 }
 
 /// Directories searched for libraries by name before the system's, set once by the driver
-/// (the third-party libraries `tools/native/build_native_libs.py` builds; see docs/maintainers/tools/native-libs.md).
+/// (the third-party libraries `tools/native_libs/build_native_libs.py` builds; see docs/maintainers/tools/native-libs.md).
 static LIBRARY_DIRS: std::sync::OnceLock<Vec<std::path::PathBuf>> = std::sync::OnceLock::new();
 
 /// Records the driver's library folders.
@@ -1271,31 +1271,36 @@ fn mask_int(t: Ty, r: u64) -> u64 {
     }
 }
 
+/// Where no native code can be called: the same entry points, each saying so.
 #[cfg(not(any(target_arch = "x86_64", target_arch = "aarch64")))]
-pub(super) fn call(_addr: u64, _args: &[u64], _sig: &Sig) -> Result<Rets, String> {
-    Err("native foreign calls are not available on this platform".into())
-}
+mod unsupported {
+    use super::{Rets, Sig};
 
-/// Nothing to precompute where native calls are unavailable.
-#[cfg(not(any(target_arch = "x86_64", target_arch = "aarch64")))]
-pub(super) struct Plan;
+    pub(in crate::interp) fn call(_addr: u64, _args: &[u64], _sig: &Sig) -> Result<Rets, String> {
+        Err("native foreign calls are not available on this platform".into())
+    }
 
-#[cfg(not(any(target_arch = "x86_64", target_arch = "aarch64")))]
-impl Plan {
-    pub(super) fn new(_sig: &Sig) -> Plan {
-        Plan
+    /// Nothing to precompute where native calls are unavailable.
+    pub(in crate::interp) struct Plan;
+
+    impl Plan {
+        pub(in crate::interp) fn new(_sig: &Sig) -> Plan {
+            Plan
+        }
+    }
+
+    pub(in crate::interp) fn call_planned(
+        addr: u64,
+        args: &[u64],
+        sig: &Sig,
+        _plan: &Plan,
+    ) -> Result<Rets, String> {
+        call(addr, args, sig)
     }
 }
 
 #[cfg(not(any(target_arch = "x86_64", target_arch = "aarch64")))]
-pub(super) fn call_planned(
-    addr: u64,
-    args: &[u64],
-    sig: &Sig,
-    _plan: &Plan,
-) -> Result<Rets, String> {
-    call(addr, args, sig)
-}
+pub(super) use unsupported::{Plan, call, call_planned};
 
 #[cfg(all(test, target_os = "linux"))]
 mod library_name_tests {

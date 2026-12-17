@@ -300,6 +300,25 @@ const jacket = {
       markdownDescription: "Run-wide settings for `jacket test`; a test's own options are notes on it.",
       properties: {
         paths: paths("Test roots, relative to this file: folders with a `tests/` directory. Inside one of them, `jacket test` runs only that one. Default: this folder."),
+        setup: {
+          type: "array",
+          markdownDescription: "Programs that make files tests read, run before the tests that need them when the files are missing.",
+          items: {
+            type: "object",
+            additionalProperties: false,
+            properties: {
+              name: { type: "string", markdownDescription: "What the program makes, for messages." },
+              run: { type: "string", markdownDescription: "The program, relative to this file. A `.py` file runs under `python3`." },
+              args: { type: "array", items: { type: "string" }, markdownDescription: "Arguments for the program." },
+              mentions: { type: "array", items: { type: "string" }, markdownDescription: "A test needs this when its code contains one of these texts." },
+              below: { type: "string", markdownDescription: "A test needs this when its file is below this standard library folder." },
+              outputs: { type: "array", items: { type: "string" }, markdownDescription: "Files the program makes, relative to `root`; a trailing `*` matches any file name with that start." },
+              root: { enum: ["output", "project"], default: "output", markdownDescription: "Where `outputs` are: the output folder, or the folder with this file." },
+              "before-build": { type: "boolean", default: false, markdownDescription: "Run before the test programs are built, because they read the outputs while compiling." },
+              env: { type: "object", additionalProperties: { type: "string" }, markdownDescription: "Environment variables for the program; `{project}` is the folder with this file." },
+            },
+          },
+        },
         ...testRunKeys.properties,
         profile: {
           type: "object",

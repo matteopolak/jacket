@@ -1,4 +1,4 @@
-// Markus Kuhn's UTF-8 decoder stress test (the `utf8-conformance` folder of the output directory, made by tools/utf8_conformance/fetch.py). Each
+// Markus Kuhn's UTF-8 decoder stress test (the `utf8-conformance` folder of the output directory, made by tools/conformance/utf8/fetch.py). Each
 // sequence of the file is checked three ways against the values Python's UTF-8 decoder gives:
 //
 // - `is_valid` says whether the bytes are strictly valid UTF-8.

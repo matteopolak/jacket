@@ -3,7 +3,7 @@
 // this client and compares the client's message trace with the .trace file libpq wrote for each.
 //
 // Runs against a live server and skips without PG_PIPELINE_TRACES, the traces directory of the
-// fetched sources (tools/pg_conformance/run.py sets it). The server comes from PGHOST (a host, or
+// fetched sources (tools/conformance/pg/run.py sets it). The server comes from PGHOST (a host, or
 // a Unix socket directory), PGPORT and PGUSER.
 #import "Basic";
 #import "String";

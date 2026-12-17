@@ -1040,7 +1040,7 @@
     set_current :: (heap: *void) #foreign sdk "binding_rpmalloc_raw_nostats_no_global_cache_no_thread_cache_facade_set_current";
     contains :: (heap: *void, memory: *void, span: *void) -> s32 #foreign sdk "binding_rpmalloc_raw_nostats_no_global_cache_no_thread_cache_facade_contains";
 } else {
-    #assert false, "these rpmalloc options select a native profile that is not built; see tools/native_bindings/ci-rpmalloc-profiles.json";
+    #assert false, "these rpmalloc options select a native profile that is not built; see tools/binding_providers/ci-rpmalloc-profiles.json";
 }
 
 #scope_file
@@ -1098,5 +1098,5 @@ Rpmalloc_Sdk :: #import "internal/bindings/rpmalloc-sdk"(STATISTICS = STATISTICS
 } else #if RAW && PUBLIC_HEAPS && !STATISTICS && !GLOBAL_CACHE && !THREAD_CACHE && ASSERTS && VALIDATE_ARGS && !ADAPTIVE {
     sdk :: #library,system "binding_rpmalloc_sdk_raw_nostats_no_global_cache_no_thread_cache";
 } else {
-    #assert false, "these rpmalloc options select a native profile that is not built; see tools/native_bindings/ci-rpmalloc-profiles.json";
+    #assert false, "these rpmalloc options select a native profile that is not built; see tools/binding_providers/ci-rpmalloc-profiles.json";
 }

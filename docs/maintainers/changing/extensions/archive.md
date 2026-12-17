@@ -14,9 +14,9 @@ Fetch the Go fixtures into `target/archive-conformance/` (`tools/portable/build_
 
 ```sh
 export PYTHONPATH=tools
-python3 tools/archive_conformance/fetch.py
+python3 tools/conformance/archive/fetch.py
 jacket test --path stdlib/Extensions/Archive
-python3 tools/archive_conformance/differential.py          # add --bench for the Python comparison
+python3 tools/conformance/archive/differential.py          # add --bench for the Python comparison
 ```
 
 The pinned download contains [Go's ZIP/TAR fixture directories](https://github.com/golang/go/tree/go1.23.0/src/archive), covered by Go's BSD license. Only fixture files are unpacked, into `target/`.

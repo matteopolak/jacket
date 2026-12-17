@@ -1,5 +1,5 @@
 // Compares the grid and the tree with answers computed in Python, in exact fractions, by
-// tools/stdlib_conformance/spatial.py (which `jacket test` runs into the output directory): area,
+// tools/conformance/stdlib/spatial.py (which `jacket test` runs into the output directory): area,
 // ball, segment and triangle queries, nearest hits along rays by the slab method (Kay and Kajiya,
 // "Ray tracing complex scenes", 1986) with the ties and the distance limits, view frustums, and the
 // answers after every step of random insert, delete and move sequences. The scenes are in 2D and 3D

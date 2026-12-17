@@ -640,13 +640,12 @@ fn several_values_in_a_code_argument_are_rejected() {
 }
 
 #[test]
-fn a_spread_next_to_other_varargs_is_rejected() {
-    let text = rejected_in_the_program_and_in_a_module(
-        Code::SpreadWithOtherArguments,
+fn a_spread_next_to_other_varargs_is_an_error_in_the_program_and_in_a_module() {
+    let text = the_error(
         "f :: (xs: ..s64) {}
         main :: () { a := s64.[1, 2]; f(0, ..a); }",
-        "f :: (xs: ..s64) {}
-        go :: () { a := s64.[1, 2]; f(0, ..a); }",
+        &[],
+        Code::SpreadWithOtherArguments,
     );
 
     assert!(
@@ -657,14 +656,22 @@ fn a_spread_next_to_other_varargs_is_rejected() {
         text.contains("collect all the values into one array"),
         "{text}"
     );
-    let found = rejections(
+    the_error(
+        "#import \"User\"; main :: () { go(); }",
+        &[(
+            "User",
+            "f :: (xs: ..s64) {}
+        go :: () { a := s64.[1, 2]; f(0, ..a); }",
+        )],
+        Code::SpreadWithOtherArguments,
+    );
+    let (result, _) = compile(
         "f :: (xs: ..s64) {}
         main :: () { a := s64.[1, 2]; f(..a); f(0, 1); }",
         &[],
-        Code::SpreadWithOtherArguments,
     );
 
-    assert!(found.is_empty(), "{found:?}");
+    result.expect("a spread by itself and plain values are accepted");
 }
 
 #[test]

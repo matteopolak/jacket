@@ -143,6 +143,34 @@ impl FilterExpr {
     pub(super) fn matches(&self, subject: &Subject) -> bool {
         eval(&self.node, subject)
     }
+
+    /// Whether some test of the file `files` names, in the root `modules` names, could match:
+    /// what is known before the file is built is its path and its root. A test name or kind
+    /// might match, so those leave the answer open.
+    pub(super) fn could_select(&self, modules: [&str; 2], files: &[String]) -> bool {
+        fn known(node: &Node, modules: [&str; 2], files: &[String]) -> Option<bool> {
+            match node {
+                Node::All => Some(true),
+                Node::None => Some(false),
+                Node::Test(_) | Node::Kind(_) => None,
+                Node::Module(text) => Some(modules.iter().any(|module| text.is_match(module))),
+                Node::File(pattern) => Some(files.iter().any(|file| pattern.is_match(file))),
+                Node::Not(inner) => known(inner, modules, files).map(|value| !value),
+                Node::And(a, b) => match (known(a, modules, files), known(b, modules, files)) {
+                    (Some(false), _) | (_, Some(false)) => Some(false),
+                    (Some(true), Some(true)) => Some(true),
+                    _ => None,
+                },
+                Node::Or(a, b) => match (known(a, modules, files), known(b, modules, files)) {
+                    (Some(true), _) | (_, Some(true)) => Some(true),
+                    (Some(false), Some(false)) => Some(false),
+                    _ => None,
+                },
+            }
+        }
+
+        known(&self.node, modules, files) != Some(false)
+    }
 }
 
 fn eval(node: &Node, subject: &Subject) -> bool {
@@ -449,6 +477,33 @@ mod tests {
             "t.jai",
             &["unit", "property"]
         ));
+    }
+
+    #[test]
+    fn a_file_is_ruled_out_before_it_is_built_only_when_its_path_or_root_decide() {
+        let could = |expr: &str, file: &str| {
+            FilterExpr::parse(expr)
+                .unwrap()
+                .could_select(["Sort", "Sort"], &[file.to_string()])
+        };
+
+        assert!(could("file(tests/sort.jai)", "tests/sort.jai"));
+        assert!(!could("file(tests/sort.jai)", "tests/other.jai"));
+        assert!(!could("module(Json)", "tests/sort.jai"));
+        assert!(could("module(Sort)", "tests/sort.jai"));
+        // A test name or kind is known only after the build.
+        assert!(could("test(sorts)", "tests/other.jai"));
+        assert!(could("kind(unit)", "tests/other.jai"));
+        assert!(!could(
+            "file(tests/sort.jai) and test(sorts)",
+            "tests/other.jai"
+        ));
+        assert!(could(
+            "file(tests/sort.jai) or test(sorts)",
+            "tests/other.jai"
+        ));
+        assert!(!could("not file(tests/sort.jai)", "tests/sort.jai"));
+        assert!(could("not test(sorts)", "tests/sort.jai"));
     }
 
     #[test]

@@ -187,9 +187,9 @@ Generate the fixtures with:
 PYTHONPATH=tools python3 tools/portable/build_portable.py data
 ```
 
-`tests/text-conformance.jai` checks `parse` and `format` of dates, date-times and times against the lists of valid and invalid strings in the JSON Schema Test Suite and the examples of RFC 3339 section 5.8. `tools/time_conformance/text_suite.py` pins them and works out the instant and canonical text of each valid date-time from the calendar. The few cases that only a table of published leap seconds could decide are left out.
+`tests/text-conformance.jai` checks `parse` and `format` of dates, date-times and times against the lists of valid and invalid strings in the JSON Schema Test Suite and the examples of RFC 3339 section 5.8. `tools/conformance/time/text_suite.py` pins them and works out the instant and canonical text of each valid date-time from the calendar. The few cases that only a table of published leap seconds could decide are left out.
 
-`tools/time_conformance/fetch.py` pins a tzdata wheel, unpacks its TZif files and writes offsets, abbreviations and gap/fold vectors using Python `zoneinfo`. `JACKET_OUTPUT_DIR` relocates these fixtures along with other repository output.
+`tools/conformance/time/fetch.py` pins a tzdata wheel, unpacks its TZif files and writes offsets, abbreviations and gap/fold vectors using Python `zoneinfo`. `JACKET_OUTPUT_DIR` relocates these fixtures along with other repository output.
 
 Benchmarks are in `benches/bench.jai`. They measure civil add and until, zone conversion, RFC 3339 text, cached lookup, and offset lookup with table and POSIX rules. Python's `datetime` uses microseconds, so its parse and format comparison does less precision work.
 

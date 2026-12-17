@@ -3,7 +3,7 @@
 
     python3 tools/bindings/webgpu_gen.py [--yml PATH]
 
-`webgpu.h` has the C declarations, which `tools/bindings/native/generate.py --module WebGPU` writes with
+`webgpu.h` has the C declarations, which `tools/bindings/generator/generate.py --module WebGPU` writes with
 Bindings_Generator (`stdlib/Extensions/WebGPU/generated.jai`). The header does not say which callback a request
 delivers to, how a struct member is read from JavaScript (an enum's strings, an object handle, a sentinel that means
 "undefined"), or the order of a function's arguments by kind. webgpu.yml does, so this reads the pinned file

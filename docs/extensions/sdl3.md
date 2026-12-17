@@ -15,7 +15,7 @@
 Build the native library for a platform with:
 
 ```sh
-PYTHONPATH=tools python3 tools/native/build_native_libs.py SDL3 --platform <platform>
+PYTHONPATH=tools python3 tools/native_libs/build_native_libs.py SDL3 --platform <platform>
 ```
 
 `jaic` finds the static archive through `JAIC_NATIVE_LIBS` or `target/native-libs/<platform>`. `link-<os>.jai` names the OS libraries. `jaic -interp` loads the shared library by absolute path. The build uses CMake (`tools/bindings/sdl3_native.py`); Windows needs the Visual Studio C tools. Set `CMAKE_GENERATOR*` to choose a toolchain.
@@ -25,7 +25,7 @@ PYTHONPATH=tools python3 tools/native/build_native_libs.py SDL3 --platform <plat
 `Bindings_Generator` writes `declarations.jai` from the pinned headers, like every other C library binding ([C library bindings](../maintainers/tools/native-bindings.md)); the module has no declaration of its own. `SDL.h`, `SDL_main.h` and `SDL_vulkan.h` are read once for each OS, with the macOS SDK on a Mac, the Debian sysroot for Linux and the MinGW-w64 headers for Windows, and the three readings are written as one file: what they share once, and `#if OS == .X` blocks where they differ (`wchar_t` is 16 bits on Windows, `SDL_PLATFORM_*`, the Linux thread priority calls). x64 and arm64 read alike, so a file serves both; the layout checks below prove it on all six platforms.
 
 - `declarations.jai` also holds a `#assert` for the size and alignment of every record and the offset of each member. The Jai compiler checks them whenever a program imports the module.
-- `tools/native/sdl3/inline.c` holds the `JAI_SDL3_` wrapper of each function the headers define `static inline` (`SDL_PointInRect`), which `Bindings_Generator` writes for `static_wrapper_prefix` and binds to. `tools/native/sdl3/macros.c` holds the wrappers of the function-like macros (`SDL_BUTTON_MASK`, `SDL_CreateThread`) and is the one file written by hand: the generator reads it as a header for their types. SDL's library is built with both.
+- `tools/native_libs/sdl3/inline.c` holds the `JAI_SDL3_` wrapper of each function the headers define `static inline` (`SDL_PointInRect`), which `Bindings_Generator` writes for `static_wrapper_prefix` and binds to. `tools/native_libs/sdl3/macros.c` holds the wrappers of the function-like macros (`SDL_BUTTON_MASK`, `SDL_CreateThread`) and is the one file written by hand: the generator reads it as a header for their types. SDL's library is built with both.
 - Not bound: a function with a `va_list` parameter, `SDL_main`, and the printf format macros (`SDL_PRIs32`, `SDL_PRILLd`), which write their value through the system's `<inttypes.h>` or a macro and a string.
 
 ## Checking the layouts

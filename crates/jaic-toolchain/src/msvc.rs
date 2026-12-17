@@ -2,12 +2,12 @@
 //! outside `PATH`, and telling Microsoft's `link.exe` from the coreutils `link` that Git for
 //! Windows and MSYS2 put on `PATH` (`link FILE1 FILE2`, which stops with `extra operand`).
 //!
-//! Visual Studio, Windows SDK and `LIB` discovery stays in `jaic::toolchain::discover`, on the
+//! Visual Studio, Windows SDK and `LIB` discovery stays in `jaic::c_runtime::discover`, on the
 //! `find-msvc-tools` crate, because the interpreter opens import libraries from `LIB` too and
 //! this crate depends on `jaic` (see `docs/maintainers/compiler/architecture.md`).
 use std::path::{Path, PathBuf};
 
-use jaic::toolchain::discover;
+use jaic::c_runtime::discover;
 
 use crate::host::Host;
 use crate::linker::host_target;

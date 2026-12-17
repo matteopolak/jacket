@@ -63,8 +63,8 @@ jobs:
       - uses: ./.github/actions/native-libs-cache
       - name: Build the native helper libraries
         run: |
-          bash tools/native/ci_native_deps.sh clipboard
-          bash tools/native/ci_native_deps.sh developer
+          bash tools/native_libs/ci_native_deps.sh clipboard
+          bash tools/native_libs/ci_native_deps.sh developer
       # The language server's formatting tests run the built jaifmt (target/jaifmt), as dev.py builds it.
       - name: Build jaifmt
         run: |

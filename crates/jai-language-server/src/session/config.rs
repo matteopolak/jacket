@@ -5,7 +5,6 @@ use std::rc::Rc;
 use jaic::ide::lint_compile::CheckLimits;
 
 use super::Session;
-use crate::semantic;
 use crate::{DocumentUri, Error, Limits, VirtualSources};
 
 impl Session {
@@ -143,10 +142,11 @@ impl Session {
 
     /// Coverage for the current open buffer and its real analysis context. A lack
     /// of file-local diagnostics is not proof that the compiler reached the file.
+    #[cfg(feature = "testing")]
     pub fn semantic_coverage(
         &self,
         uri: &DocumentUri,
-    ) -> Result<Option<semantic::SemanticCoverage>, Error> {
+    ) -> Result<Option<crate::semantic::SemanticCoverage>, Error> {
         let doc = self.document(uri)?;
         let probe = &doc.text;
         let base = self.with_semantic(uri, probe, |analysis, path| Some(analysis.coverage(path)));

@@ -29,8 +29,8 @@ mod procedures;
 mod report;
 
 use baseline::Baseline;
-pub(super) use jacket_dep::coverage::{Block, Files};
-use jacket_dep::coverage::{Blocks, Rows, Run, Section, parse_run};
+pub(super) use jacket_dep::coverage_run::{Block, Files};
+use jacket_dep::coverage_run::{Blocks, Rows, Run, Section, parse_run};
 use report::{Data, Group, lcov, rows, table};
 
 use crate::cli::{CoverageBy, CoverageFormat};

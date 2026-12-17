@@ -30,6 +30,7 @@ from toolkit.download import fetch as http_fetch
 from toolkit.hashing import sha256_file
 from toolkit.host import exe_name
 from toolkit.lsp import Lsp
+from toolkit.process import run as toolkit_run
 
 TOOLS = ("jaic", "jailsp", "jailint", "jaifmt", "jacket")
 OPEN_VSX = "https://open-vsx.org/api/matteopolak/jacket"
@@ -124,10 +125,7 @@ def fetch(tag: str, dest: Path) -> Path:
 
 
 def run(command, **kwargs) -> subprocess.CompletedProcess:
-    print("+", " ".join(str(c) for c in command), flush=True)
-    return subprocess.run(
-        [str(c) for c in command], text=True, capture_output=True, **kwargs
-    )
+    return toolkit_run(command, capture=True, check=False, **kwargs)
 
 
 def need(result: subprocess.CompletedProcess, what: str) -> str:

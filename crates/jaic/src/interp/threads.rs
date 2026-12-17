@@ -237,7 +237,7 @@ worker :: (argument:*void)->u32 #c_call {{ Sleep(0xffff_ffff); return 17; }}
         compiler
             .compile_sources(&[ProgramSource::String(source)])
             .unwrap();
-        let shared = compiler.ct.interp.shared.as_ref().unwrap().clone();
+        let shared = compiler.ct.interp.native.shared.as_ref().unwrap().clone();
 
         assert!(
             Arc::strong_count(&shared) > 1,
@@ -334,7 +334,7 @@ worker :: (argument:*void)->u32 #c_call {{ {call} return 17; }}
         compiler
             .compile_sources(&[ProgramSource::String(source)])
             .unwrap();
-        let shared = compiler.ct.interp.shared.as_ref().unwrap().clone();
+        let shared = compiler.ct.interp.native.shared.as_ref().unwrap().clone();
 
         drop(compiler);
         assert_eq!(
@@ -385,7 +385,7 @@ worker :: (argument: *void) -> *void #c_call {{ return null; }}
         );
 
         assert!(
-            compiler.ct.interp.shared.is_some(),
+            compiler.ct.interp.native.shared.is_some(),
             "the lock made the scheduler"
         );
         assert!(!compiler.ct.interp.multi);

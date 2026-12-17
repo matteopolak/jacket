@@ -50,7 +50,7 @@ class RunnerContracts(unittest.TestCase):
             result = subprocess.run(
                 [
                     sys.executable,
-                    str(ROOT / "tools/native/build_ci_native_bindings.py"),
+                    str(ROOT / "tools/native_libs/build_ci_native_bindings.py"),
                     "--output",
                     directory,
                 ],
@@ -63,7 +63,7 @@ class RunnerContracts(unittest.TestCase):
             self.assertEqual(marker.read_text(), "prior result")
 
     def test_ci_builds_only_the_verified_profile_cohort_with_real_callbacks(self):
-        from native import build_ci_native_bindings
+        from native_libs import build_ci_native_bindings
 
         libraries, profiles, abi = build_ci_native_bindings.selected_libraries()
         self.assertEqual(abi, 8)

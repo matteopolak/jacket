@@ -5,6 +5,7 @@ mod cache;
 mod closed_syntax;
 mod compile;
 mod diff;
+#[cfg(feature = "testing")]
 mod digest;
 mod doc_map;
 mod edited;
@@ -87,6 +88,7 @@ pub struct SemanticPath {
 }
 
 impl SemanticPath {
+    #[cfg(feature = "testing")]
     fn observed(path: PathBuf) -> Self {
         use std::hash::{Hash, Hasher};
         let mut hash = jaic::fxhash::FxHasher::default();

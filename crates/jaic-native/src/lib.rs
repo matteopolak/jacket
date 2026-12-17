@@ -76,9 +76,9 @@ pub fn used_libraries(program: &Program) -> Vec<Library> {
 mod tests {
     use std::process::Command;
 
+    use jaic::c_runtime::Linker;
     use jaic::target::Target as BuildTarget;
     use jaic::target::TargetCpu;
-    use jaic::toolchain::Linker;
 
     use super::*;
     use crate::link::{LinkArg, order_link_groups, toolchain_for, uses_compiler_helpers};

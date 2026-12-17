@@ -472,6 +472,7 @@ mod tokens;
 #[cfg(test)]
 #[path = "uri_alias_tests.rs"]
 mod uri_alias_tests;
+#[cfg(feature = "testing")]
 mod verify;
 mod workspace_diagnostics;
 pub(crate) use workspace_diagnostics::WorkspaceReport;

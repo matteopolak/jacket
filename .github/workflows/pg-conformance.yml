@@ -16,14 +16,14 @@ on:
       - stdlib/Extensions/Postgres/**
       - stdlib/Extensions/Io/**
       - stdlib/Extensions/Tls/**
-      - tools/pg_conformance/**
+      - tools/conformance/pg/**
       - .github/workflows/pg-conformance.yml
   pull_request:
     paths:
       - stdlib/Extensions/Postgres/**
       - stdlib/Extensions/Io/**
       - stdlib/Extensions/Tls/**
-      - tools/pg_conformance/**
+      - tools/conformance/pg/**
       - .github/workflows/pg-conformance.yml
   workflow_dispatch:
 permissions:
@@ -100,7 +100,7 @@ jobs:
           sudo rm -rf "$JAI_APT_ARCHIVES/partial"
           sudo chown -R "$(id -u):$(id -g)" "$JAI_APT_ARCHIVES"
       - name: Build the TLS SDK
-        run: python3 tools/native/http_native.py --out "$JAIC_NATIVE_LIBS"
+        run: python3 tools/native_libs/http_native.py --out "$JAIC_NATIVE_LIBS"
       - name: Build jaic
         run: cargo build --locked -p jaic-cli
       - name: Client tests against a throwaway cluster
@@ -116,13 +116,13 @@ jobs:
           JACKET_DATABASE_URL=postgres://postgres@127.0.0.1:54329/jai_typed_test cargo test --locked -p jai-language-server --test postgres_typed_queries -- --nocapture
           "$PG_BIN/pg_ctl" -D "$RUNNER_TEMP/pg" stop
       - name: Regression suite through psql and the shim
-        run: python3 -u tools/pg_conformance/run.py --jaic target/debug/jaic --pg-config "$PG_BIN/pg_config"
+        run: python3 -u tools/conformance/pg/run.py --jaic target/debug/jaic --pg-config "$PG_BIN/pg_config"
       - name: Pipeline message traces against libpq_pipeline's
-        run: python3 -u tools/pg_conformance/run.py --jaic target/debug/jaic --pg-config "$PG_BIN/pg_config" --pipeline-traces
+        run: python3 -u tools/conformance/pg/run.py --jaic target/debug/jaic --pg-config "$PG_BIN/pg_config" --pipeline-traces
       - name: TAP suites through psql and the shims
-        run: python3 -u tools/pg_conformance/run.py --jaic target/debug/jaic --pg-config "$PG_BIN/pg_config" --tap
+        run: python3 -u tools/conformance/pg/run.py --jaic target/debug/jaic --pg-config "$PG_BIN/pg_config" --tap
       - name: Binary round trip over the regression tables
-        run: python3 -u tools/pg_conformance/roundtrip.py --jaic target/debug/jaic --pg-config "$PG_BIN/pg_config"
+        run: python3 -u tools/conformance/pg/roundtrip.py --jaic target/debug/jaic --pg-config "$PG_BIN/pg_config"
       - name: Keep the diffs
         if: ${{ failure() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -168,7 +168,7 @@ jobs:
           cpu: x64
           triple: x86_64-pc-windows-msvc
       - name: Build the TLS SDK
-        run: python tools/native/http_native.py --out "$JAIC_NATIVE_LIBS"
+        run: python tools/native_libs/http_native.py --out "$JAIC_NATIVE_LIBS"
       - name: Build jaic
         run: |
           if [ "$RUNNER_OS" = Windows ]; then

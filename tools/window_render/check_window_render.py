@@ -19,7 +19,7 @@ from toolkit.cli import add_jaic_argument
 
 def clipboard_guard(env):
     """The macOS program that runs a clipboard test and then restores the user's clipboard
-    (`JAIC_CLIPBOARD_GUARD`, built by tools/native/ci_native_deps.sh); empty elsewhere."""
+    (`JAIC_CLIPBOARD_GUARD`, built by tools/native_libs/ci_native_deps.sh); empty elsewhere."""
     if sys.platform != "darwin":
         return []
     guard = env.get("JAIC_CLIPBOARD_GUARD")

@@ -295,7 +295,7 @@ def use_native_libs():
     }.get(sys.platform, "libdeveloper_tools_debug.so")
     if not helper.exists():
         subprocess.run([sys.executable, str(ROOT / "tools/developer_checks/build_developer_debug.py")], check=True)
-    # The source-built SDK providers (tools/native/build_ci_native_bindings.py): the stdlib's rpmalloc
+    # The source-built SDK providers (tools/native_libs/build_ci_native_bindings.py): the stdlib's rpmalloc
     # allocator and the other bound SDKs load them when they exist.
     providers = shared_output_dir("production-bindings", "native")
     if providers.is_dir():
@@ -536,6 +536,17 @@ def copy_before_setup(c):
     return bool(c.get("setup"))
 
 
+def in_scratch_copy(case, c):
+    """`case` with its entry point in the scratch copy of the project, once the case has one. The case list is made before
+    the copies, so its paths still name the pinned corpus."""
+    root = WORKDIRS.get(case[0])
+
+    if c is None or root is None:
+        return case
+
+    return (case[0], root / c["path"], *case[2:])
+
+
 def release_case(cid, box):
     """Deletes what case `cid` wrote: its scratch copy of the project and the sandbox folder `box` of its commands."""
     root = WORKDIRS.pop(cid, None)
@@ -766,6 +777,7 @@ def main():
         ):
             WORKDIRS[cid] = make_workdir(c, a.native)
 
+        case = in_scratch_copy(case, c)
         _case.box = case_box(cid)
         _case.cid = cid
         try:

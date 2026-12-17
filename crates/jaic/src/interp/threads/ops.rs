@@ -18,18 +18,21 @@ use crate::interp::threads_inline::ThreadFn;
 use crate::interp::word_or_zero;
 use crate::interp::{ExecState, Interp, Program, Res, Trap, Ty, ir};
 
-impl Interp {
-    pub(in crate::interp) fn compiler_native_threads_idle(&self) -> bool {
+impl crate::interp::platform::NativeState {
+    /// No thread but the first is alive.
+    pub(in crate::interp) fn threads_idle(&self) -> bool {
         self.shared
             .as_ref()
             .is_none_or(|shared| shared.lock().only_first_live())
     }
+}
 
+impl Interp {
     /// Whether the running thread may use the interpreter (and the compiler behind it): no
     /// scheduler exists, or a thread holds the baton outside a native call, which is the
     /// running one since interpreted code got here.
     pub(crate) fn holds_baton(&self) -> bool {
-        self.shared.as_ref().is_none_or(|shared| {
+        self.native.shared.as_ref().is_none_or(|shared| {
             let s = shared.lock();
             s.current.is_some() && !s.in_native
         })
@@ -37,14 +40,15 @@ impl Interp {
 
     /// The slot of the thread holding the baton, once there is a scheduler.
     pub(in crate::interp) fn native_current_slot(&self) -> Option<usize> {
-        self.shared
+        self.native
+            .shared
             .as_ref()
             .and_then(|shared| shared.lock().current)
     }
 
     /// The scheduler, made on first use (a thread, a lock, or a thunk C may call).
     pub(in crate::interp) fn shared(&mut self) -> Arc<Shared> {
-        if let Some(shared) = &self.shared {
+        if let Some(shared) = &self.native.shared {
             return shared.clone();
         }
 
@@ -54,7 +58,7 @@ impl Interp {
         );
 
         self.baton_wanted = shared.wanted.clone();
-        self.shared = Some(shared.clone());
+        self.native.shared = Some(shared.clone());
         shared
     }
 
@@ -274,7 +278,7 @@ impl Interp {
         self.require_callable(program, func)?;
         self.require_running_callables(program)?;
         // The scheduler runs this thunk, not C: it gives no thread of C's a way back in.
-        self.unseen_thunks.retain(|&t| t != start);
+        self.native.unseen_thunks.retain(|&t| t != start);
         // In the program's window when it has one, so addresses of the thread's locals fit its
         // pointers.
         let stack = self.new_stack(self.stack_bytes(THREAD_STACK) / 8)?;
@@ -550,9 +554,9 @@ impl Interp {
     /// Called between basic blocks while several threads may exist: after enough of them,
     /// offer the baton to the other threads so that busy-waiting on an atomic makes progress.
     pub(in crate::interp) fn preempt(&mut self) -> Res<()> {
-        self.ticks += 1;
+        self.native.ticks += 1;
 
-        if self.ticks.is_multiple_of(PREEMPT_TICKS) {
+        if self.native.ticks.is_multiple_of(PREEMPT_TICKS) {
             self.yield_now()?;
         }
 

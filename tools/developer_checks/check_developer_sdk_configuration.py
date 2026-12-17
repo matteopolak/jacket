@@ -7,12 +7,11 @@ import re
 import shutil
 from developer_checks import build_developer_bindings
 from toolkit import llvm
-from developer_checks.dev_common import JAIFMT, ROOT, run_checked, sha256_file, cargo_binary, output_dir
+from developer_checks.dev_common import JAIFMT, ROOT, labeled_runner, sha256_file, cargo_binary, output_dir
 from developer_checks.build_developer_bindings import llvm_prefix
 
 
-def run(command, output=None):
-    return run_checked(command, label="Configured SDK check", expected=output, timeout=60).stdout
+run = labeled_runner("Configured SDK check", expected=None, stdout=True, timeout=60)
 
 
 def link(path, target):
@@ -100,27 +99,27 @@ def main():
              ROOT / "stdlib/Bindings_Generator/tests/driven/bindings-configured-sdk.c", "-o", output_dir(f"libdeveloper_tools_configured.{extension}")])
         jaic = cargo_binary("jaic")
         # The libclang the generator loads is the configured SDK's, whose major and minor version the pins name.
-        run([jaic, ROOT / "stdlib/Bindings_Generator/tests/driven/bindings-configured-sdk-version.jai", "-interp", "--", llvm.major_minor()], output="ok\n")
+        run([jaic, ROOT / "stdlib/Bindings_Generator/tests/driven/bindings-configured-sdk-version.jai", "-interp", "--", llvm.major_minor()], expected="ok\n")
         for mode in ["interp", "o0", "o2"]:
             if marker.exists():
                 marker.unlink()
             emitter = output_dir(f"developer-tools-configured-emitter-{mode}")
             fixture = ROOT / "stdlib/Bindings_Generator/tests/driven/bindings-configured-sdk.jai"
             if mode == "interp":
-                run([jaic, fixture, "-interp"], output="ok\n")
+                run([jaic, fixture, "-interp"], expected="ok\n")
             else:
                 run([jaic, fixture, f"-O{mode[1:]}", "-exe", emitter])
-                run([emitter], output="ok\n")
+                run([emitter], expected="ok\n")
                 evidence["consumers"].append({"mode": mode, "libclang": dependencies(emitter, sdk_library)})
             if not marker.is_file():
                 raise RuntimeError("Production include discovery did not invoke the configured SDK compiler")
             roundtrip = ROOT / "stdlib/Bindings_Generator/tests/driven/bindings-configured-sdk-roundtrip.jai"
             consumer = output_dir(f"developer-tools-configured-roundtrip-{mode}")
             if mode == "interp":
-                run([jaic, roundtrip, "-interp", "-I", output_dir()], output="ok\n")
+                run([jaic, roundtrip, "-interp", "-I", output_dir()], expected="ok\n")
             else:
                 run([jaic, roundtrip, f"-O{mode[1:]}", "-I", output_dir(), "-exe", consumer])
-                run([consumer], output="ok\n")
+                run([consumer], expected="ok\n")
         generated = output_dir("developer-tools-configured-generated.jai")
         run([JAIFMT, "--config", ROOT / "jacket.toml", generated])
         run([JAIFMT, "--config", ROOT / "jacket.toml", "--check", generated])

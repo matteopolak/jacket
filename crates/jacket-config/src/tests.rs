@@ -272,7 +272,9 @@ fn known_keys_match_the_structs() {
             "test",
             "paths = [\"a\"]\njobs = 2\ntimeout = 5\nslow = 1\nretries = 1\nfail-fast = true\n\
              flaky-fails = true\nrunner = \"node\"\nneeds = [\"network\"]\n\
-             [test.profile.ci]\njobs = 1\n",
+             [test.profile.ci]\njobs = 1\n\
+             [[test.setup]]\nname = \"n\"\nrun = \"r.py\"\nargs = [\"a\"]\nmentions = [\"m\"]\nbelow = \"b\"\n\
+             outputs = [\"o\"]\nroot = \"project\"\nbefore-build = true\nenv = { A = \"b\" }\n",
         ),
         (
             "doc",

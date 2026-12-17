@@ -253,6 +253,8 @@ A test missing from the times file weighs the median of those listed. The split 
 
 Operators, tightest first: `not` / `!`, `and` / `&`, `or` / `|`. Parentheses group.
 
+A `file` or `module` predicate that rules out a test file also keeps it unbuilt, and its [setups](#test-setup) unrun. `test` and `kind` are only known once the file is built, so they narrow nothing before that.
+
 `--seed N` sets the property-test seed. Otherwise one number is drawn per run, and each test mixes in its name.
 
 ### Which standard library
@@ -269,18 +271,15 @@ Native libraries are searched in `<stdlib>/../target/native-libs/<os>-<cpu>`, th
 
 ### Prepared inputs
 
-Missing inputs that can be built are prepared once before the run:
+A project can name files that its tests read and that a fresh checkout lacks, and the program that makes them: a `[[test.setup]]` table in `jacket.toml` ([below](#test-setup)). Before the run, `jacket test` finds the setups that the selected tests need and whose outputs are missing, and runs each program once. This repository's own `jacket.toml` has 20: the fixture data, the conformance data (Time, Csv, Json, Unicode_Text, Archive, Gltf validator, see [test data](../maintainers/tools/test-data.md)), the llhttp and Image cases, the expected values of the Pack, Linear, Geometry, Noise, Spatial, Tls host name, SIMD and Basic word boundary tests, the program of the Math numeric test, and the Debug helper.
 
-- the fixture data and the machine fixture;
-- the conformance data the Time, Csv, Json, Unicode_Text, Archive and Gltf (validator) tests read ([test data](../maintainers/tools/test-data.md));
-- the expected values of the Pack, Linear, Geometry, Noise, Spatial, Tls host name, SIMD and Basic word boundary tests and the program of the Math numeric test, which the tests read as they compile, so they are made before the programs are built (`tools/pack_conformance/generate.py`, `tools/stdlib_conformance/`, `tools/numerics/expected.py`);
-- the Debug helper.
+A test needs a setup when its code (comments ignored) contains one of the setup's `mentions`, or its file is below the setup's `below` folder. Inputs are looked for in `JACKET_OUTPUT_DIR` when set, else in `target/`. The Gltf sample models are not part of `data`. Fetch them with `tools/conformance/gltf/fetch.py --samples`.
 
-All but those values and the helper come from one `build_portable.py data` run, which downloads pinned archives. A test needs a setup when its code (comments ignored) names the setup's fixture directory. Inputs are looked for in `JACKET_OUTPUT_DIR` when set, else in `target/`. The Gltf sample models are not part of `data`. Fetch them with `tools/gltf_conformance/fetch.py --samples`.
+A source file that cannot be read stops the run with its path and the reason: guessing that it needs nothing would only fail later, less clearly.
 
-If `python3` is missing or a build script fails, the run stops with the command to run by hand. A failure list ending in `missing build outputs` names the rest with the command that builds each. `tools/native/ci_native_deps.sh full` builds them all the way CI does.
+If `python3` is missing or a program fails, the run stops with the command to run by hand. A failure list ending in `missing build outputs` names the rest with the command that builds each. `tools/native_libs/ci_native_deps.sh full` builds them all the way CI does.
 
-On macOS and Linux the run also builds the small C probe libraries some stdlib test drivers link, with `cc` and `ar`. These are `thread_sdk_identity`, and on macOS `unmapping_protection` and `window_gl_probe`. They go into `jacket-test-probes/` of the output directory. A probe that does not build stops the run with the failing command. `--allow-missing-prerequisites` turns a missing probe or prepared input into a skip, each with the command that builds it.
+On macOS and Linux the run also builds the small C probe libraries some stdlib test drivers link, with `cc` and `ar`. These are `thread_sdk_identity`, and on macOS `unmapping_protection` and `window_gl_probe`. They go into `jacket-test-probes/` of the output directory. A probe that does not build stops the run with the failing command. `--allow-missing-prerequisites` turns a missing probe or prepared input into a skip, each with the command that builds it. It does the same for a [setup](#test-setup) whose program fails, such as a download that is refused: the tests that need it are skipped with the reason. Without the flag, the run stops and names the command to run by hand.
 
 ### Coverage
 
@@ -365,6 +364,23 @@ fail-fast = true
 ```
 
 Flags win over the profile, and the profile wins over `[test]`.
+
+### Test setup
+
+```toml
+[[test.setup]]
+name = "the Pack conformance data"        # for messages
+run = "tools/conformance/pack/generate.py"  # relative to jacket.toml; .py runs under python3
+args = []
+mentions = ["pack-conformance/"]          # a test needs this when its code contains one of these
+below = "Debug"                           # or when its file is below this stdlib folder
+outputs = ["pack-conformance/expected.jai"]  # `*` at the end: any file name with that start
+root = "output"                           # or "project": outputs are below the folder with jacket.toml
+before-build = true                       # tests read the outputs while they compile
+env = { PYTHONPATH = "{project}/tools" }  # {project} is the folder with jacket.toml
+```
+
+Setups are for the project, so they are not part of a `[test.profile.*]`. With `root = "output"`, an output older than `run` counts as missing, so a script that changed runs again. Entries that use the same `run` and `args` run once.
 
 `--profile NAME` also picks the [build profile](build-profiles.md) the tests are compiled with: `debug` by default, `release` with `--release`. A name that has only a `[test.profile.NAME]` builds as `debug`.
 

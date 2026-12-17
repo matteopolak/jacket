@@ -123,7 +123,7 @@ class Committed(unittest.TestCase):
                         self.assertTrue(self.manifest.pin(source).get("license"))
 
     def test_the_old_manifests_are_gone(self):
-        for old in ("tools/native/native-libs.json", "tools/native_bindings/dependencies.json",
+        for old in ("tools/native_libs/native-libs.json", "tools/binding_providers/dependencies.json",
                     "tools/bindings/webgpu.json"):
             with self.subTest(file=old):
                 self.assertFalse((upstream.ROOT / old).exists())

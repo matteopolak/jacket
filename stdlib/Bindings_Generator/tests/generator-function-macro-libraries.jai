@@ -1,5 +1,5 @@
 // test: only(.LINUX,.MACOS)
-// The function-like macros of freetype, SDL and X11 that `tools/bindings/native/generate.jai` binds, with the types it
+// The function-like macros of freetype, SDL and X11 that `tools/bindings/generator/generate.jai` binds, with the types it
 // gives where the body gives none: the bodies and types match the procedures the modules have always had.
 #import "Basic";
 #import "String";

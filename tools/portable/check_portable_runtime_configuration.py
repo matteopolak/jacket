@@ -7,7 +7,7 @@ Uses the explicitly selected production library without source substitution.
 from pathlib import Path
 import argparse
 import os
-import subprocess
+from toolkit.process import run_expect
 from toolkit.repo import ROOT
 from repo_output import output_dir
 from toolkit.cli import add_jaic_argument
@@ -22,11 +22,8 @@ OUTPUT = output_dir("portable-runtime-configuration")
 
 
 def run(arguments, expected=None):
-    result = subprocess.run(arguments, cwd=ROOT,
-                            env=dict(os.environ, JAIC_STDLIB=str(LIBRARY)),
-                            capture_output=True, text=True, timeout=120)
-    if result.returncode or result.stderr or (expected is not None and result.stdout != expected):
-        raise RuntimeError(f"{arguments!r}\nexit={result.returncode}\n{result.stdout}{result.stderr}")
+    return run_expect(arguments, label="Runtime configuration", expected=expected,
+                      env=dict(os.environ, JAIC_STDLIB=str(LIBRARY)), timeout=120)
 
 
 def main():

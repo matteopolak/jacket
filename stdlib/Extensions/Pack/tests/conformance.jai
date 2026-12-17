@@ -1,5 +1,5 @@
 // Conformance tests for Extensions/Pack against values computed in Python by
-// tools/pack_conformance/generate.py, which `jacket test` runs into the output directory:
+// tools/conformance/pack/generate.py, which `jacket test` runs into the output directory:
 //
 // - all 65,536 half bit patterns decoded, and float32 values encoded to half (including every kind
 //   of tie), checked against the IEEE binary16 codec of Python's `struct`;

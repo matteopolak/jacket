@@ -1,10 +1,9 @@
 //! Calls out to foreign symbols and native code, and the thunks that let C call back in.
+use platform::{CallGuard, before_abort, win32_handles};
 #[cfg(unix)]
 use reach::other_posix_library;
 use reach::{Reach, reach};
 
-#[cfg(not(target_arch = "wasm32"))]
-use super::crash;
 #[cfg(unix)]
 use super::posix;
 use super::rets::Rets;
@@ -12,6 +11,7 @@ use super::trap::{Trap, TrapKind};
 use super::{Interp, Res, native, probe, proc_addr, sandbox};
 use crate::ir::{self, ForeignId, FuncId, Program};
 
+mod platform;
 mod reach;
 
 /// C functions whose calls leave nothing observable outside the interpreter's memory, so a
@@ -148,14 +148,6 @@ fn ends_process(symbol: &str) -> bool {
 /// What the test runner of a `-coverage` build calls where a test starts (`Extensions/Testing`);
 /// native programs get it from `runtime/coverage.c`.
 const COVERAGE_MARK: &str = "jaic_coverage_mark";
-
-#[cfg(not(target_arch = "wasm32"))]
-use super::threads::win32_handles;
-
-#[cfg(target_arch = "wasm32")]
-fn win32_handles(_symbol: &str) -> bool {
-    false
-}
 
 impl Interp {
     /// Open the libraries the program links always. Libraries are only ever added, so once
@@ -441,9 +433,8 @@ impl Interp {
                 super::line_cover::write();
             }
 
-            #[cfg(not(target_arch = "wasm32"))]
             if symbol == "abort" {
-                crash::skip_core_dump();
+                before_abort();
             }
         }
 
@@ -793,7 +784,6 @@ impl Interp {
             args
         };
 
-        #[cfg(not(target_arch = "wasm32"))]
         self.hand_thunks_to_c(program, argv)?;
 
         // While C runs this thread may be inside a wait; a debugger lists where it is.
@@ -801,14 +791,9 @@ impl Interp {
         let mine = self.take_exec_state();
         let loc = mine.loc;
         // A crash in C names `symbol` and this thread's interpreted call stack.
-        #[cfg(not(target_arch = "wasm32"))]
-        let crash_report =
-            symbol.map(|symbol| crash::ForeignCall::enter(symbol, &mine, program, self.addresses));
-        #[cfg(target_arch = "wasm32")]
-        let _ = symbol;
+        let crash_report = CallGuard::enter(symbol, &mine, program, self.addresses);
         let result = self.call_unlocked(addr, argv, sig, scheduling, plan);
 
-        #[cfg(not(target_arch = "wasm32"))]
         drop(crash_report);
         self.put_exec_state(mine);
 
@@ -817,62 +802,6 @@ impl Interp {
         }
 
         result.map_err(|m| Trap::new(m).at(loc))
-    }
-
-    /// `native::call`, during which other threads may take the baton (unless scheduling is `Exclusive`) and C may call interpreted procedures back, on this thread or on others.
-    #[cfg(not(target_arch = "wasm32"))]
-    fn call_unlocked(
-        &mut self,
-        addr: u64,
-        argv: &[u64],
-        sig: &ir::Sig,
-        scheduling: NativeScheduling,
-        plan: Option<&native::Plan>,
-    ) -> Result<Rets, String> {
-        // The program reads the error its last native call left, whatever the interpreter did
-        // in between: on Windows its first `GetLastError` is looked up lazily, which resets it.
-        let call = || {
-            super::last_error::program::restore();
-            let result = match plan {
-                Some(plan) => native::call_planned(addr, argv, sig, plan),
-                None => native::call(addr, argv, sig),
-            };
-
-            super::last_error::program::save();
-            result
-        };
-        let Some(shared) = self
-            .shared
-            .clone()
-            .filter(|_| scheduling != NativeScheduling::Exclusive)
-        else {
-            let result = call();
-
-            super::last_error::program::restore();
-
-            return result;
-        };
-        let me = shared.enter_native(
-            std::ptr::from_mut::<Interp>(self) as usize,
-            scheduling == NativeScheduling::Blocking,
-        );
-        let result = native::calling_out((shared.key(), me), call);
-
-        shared.leave_native(me);
-        super::last_error::program::restore();
-        result
-    }
-
-    #[cfg(target_arch = "wasm32")]
-    fn call_unlocked(
-        &mut self,
-        addr: u64,
-        argv: &[u64],
-        sig: &ir::Sig,
-        _scheduling: NativeScheduling,
-        _plan: Option<&native::Plan>,
-    ) -> Result<Rets, String> {
-        native::call(addr, argv, sig)
     }
 
     /// The value of procedure `id` in interpreted code (`FuncAddr`, relocations). A `#c_call`
@@ -914,71 +843,6 @@ impl Interp {
 
         self.proc_values[i] = value;
         value
-    }
-
-    /// A C-callable thunk for `#c_call` procedure `id`.
-    #[cfg(not(target_arch = "wasm32"))]
-    fn thunk(&mut self, program: &Program, id: FuncId, sig: &ir::Sig) -> Result<u64, String> {
-        let gate: std::sync::Arc<dyn native::Gate> = self.shared();
-        let addr = native::callback_addr(
-            &gate,
-            std::ptr::from_ref::<Program>(program) as u64,
-            id,
-            sig,
-        )?;
-
-        if self.thunk_funcs.insert(addr, id).is_none() {
-            self.unseen_thunks.push(addr);
-            self.thunk_list.push(id);
-        }
-
-        Ok(addr)
-    }
-
-    /// A foreign call is about to run: C can reach every thunk made so far (as an argument, or
-    /// through memory the program shares with it), so from now on a thread C started may call
-    /// back, and the scheduler must not take all-threads-blocked for a deadlock at once.
-    #[cfg(not(target_arch = "wasm32"))]
-    fn hand_thunks_to_c(&mut self, program: &Program, arguments: &[u64]) -> Res<()> {
-        // A retained procedure value is not itself an exposure to C. Require
-        // readiness for callbacks actually passed at this native boundary.
-        let mut passes_callback = false;
-
-        for &address in arguments {
-            if let Some(function) = self.func_of(address) {
-                self.require_callable(program, function)?;
-                passes_callback = true;
-            }
-        }
-
-        // A callback can also call what the code calling C set up for it, such as a logger in the
-        // context it pushes: the code on the stack has to be ready, with every procedure it takes.
-        if passes_callback {
-            self.require_running_callables(program)?;
-        }
-
-        // Exposure bookkeeping can be cleared after a C call, but unresolved
-        // readiness must survive until source addition permits another probe.
-        // Only a compile-time run that defers missing bodies inspects anything.
-        if self.compile_time && self.defer_missing_bodies {
-            for i in 0..self.thunk_list.len() {
-                let function = self.thunk_list[i];
-
-                self.inspect_callable(program, function)?;
-            }
-        }
-
-        if !self.unseen_thunks.is_empty() {
-            self.unseen_thunks.clear();
-            self.shared().callbacks_possible();
-        }
-
-        Ok(())
-    }
-
-    #[cfg(target_arch = "wasm32")]
-    fn thunk(&mut self, _program: &Program, _id: FuncId, _sig: &ir::Sig) -> Result<u64, String> {
-        Err("C cannot call interpreted procedures here".into())
     }
 
     /// The interpreted procedure a procedure value names: a tagged id, or a thunk this

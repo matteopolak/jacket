@@ -42,13 +42,6 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | `run_tests.py` | Run the unittest suites under tools/: one `unittest discover` per folder and pattern, in parallel. | CI, tools |
 | `scalegen.py` | Generate Jai programs of a requested size N in shapes that expose work growing faster than linearly. | CI, tools |
 
-## `archive_conformance/`
-
-| Script | What it does | Called by |
-| --- | --- | --- |
-| `differential.py` | Round-trip Archive and Python in both directions, including ZIP64 streaming descriptors. | - |
-| `fetch.py` | Unpack Go's BSD-licensed ZIP/TAR test fixtures from a pinned source archive into | - |
-
 ## `audit/`
 
 | Script | What it does | Called by |
@@ -71,13 +64,22 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | `typing_latency.py` | Completion latency while typing: a three-letter prefix of an in-scope identifier, one `didChange` per | - |
 | `wiki.py` | Compiler benchmarks on the GitHub wiki: record a platform's result, render the page, publish both. | tools |
 
+## `binding_providers/`
+
+| Script | What it does | Called by |
+| --- | --- | --- |
+| `build_dependencies.py` | Fetch hash-pinned official native C sources and build real host libraries. | tools |
+| `build_rpmalloc.py` | Compile all real allocator domains from prepared pinned SDK/owned adapters. | tools |
+| `configure_rpmalloc.py` | Select the reviewed raw heap source profile in an OWNED/staged stdlib tree. | - |
+| `prepare_rpmalloc.py` | Build-only, hash-checked fixes to official pinned C sources. Never edit vendor. | tools |
+
 ## `bindings/`
 
 | Script | What it does | Called by |
 | --- | --- | --- |
 | `fetch_wgpu_native.py` | Download the pinned wgpu-native release into target/native-libs/<os>-<arch>/. | CI, tools |
-| `native/comment_survey.py` | Counts the comment styles of the C headers the bindings are generated from. | - |
-| `native/generate.py` | Generate stdlib binding modules from pinned C headers with Bindings_Generator. | tools |
+| `generator/comment_survey.py` | Counts the comment styles of the C headers the bindings are generated from. | - |
+| `generator/generate.py` | Generate stdlib binding modules from pinned C headers with Bindings_Generator. | tools |
 | `prepare_sdl_python_tests.py` | Prepare hash-pinned public C header inputs and explicit SDL test scratch. | CI, tools |
 | `run_sdl3.py` | Audit a packaged SDL3 runtime, then compile/run its Jai ABI and headless tests. | CI |
 | `run_webgpu_native.py` | Run native WebGPU primitive, window or UI image tests: | CI |
@@ -114,6 +116,7 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | `check_source_style.py` | Fail when a tracked Rust file is too long or a Rust or Python file carries a banner comment. | tools |
 | `check_stdlib_docs.py` | Fail when a public standard-library declaration has no doc comment (docs/maintainers/tools/stdlib-doc-gaps.md). | tools |
 | `check_stdlib_sources.py` | Check the `Sources:` lines of the standard library's doc comments (docs/sources/README.md). | tools |
+| `check_test_data.py` | Compare the sources in `tools/test-data.toml` with their upstream and list the ones behind; `--update` moves them. | tools |
 | `check_test_sources.py` | Check that each test of Jai or Jacket behaviour says where its expectations come from (docs/maintainers/tools/testing.md). | tools |
 | `check_unused_exports.py` | Fail when a `pub` item of a workspace library crate is referenced nowhere in the workspace. | CI |
 | `ci_changes.py` | Decide which path-gated CI jobs run, and write `<area>=true\|false` lines to $GITHUB_OUTPUT. | CI, tools |
@@ -129,6 +132,47 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | `select_tests.py` | List the stdlib tests a change can affect, for the `jacket test` CI steps. | tools |
 | `third_party_page.py` | Write docs/third-party.md for a release archive, with its relative links made absolute. | tools |
 | `toolchain_manifest.py` | Write `toolchain-manifest.json`: which toolchain release the editors download, and each archive's SHA-256. | CI |
+
+## `conformance/`
+
+| Script | What it does | Called by |
+| --- | --- | --- |
+| `archive/differential.py` | Round-trip Archive and Python in both directions, including ZIP64 streaming descriptors. | - |
+| `archive/fetch.py` | Unpack Go's BSD-licensed ZIP/TAR test fixtures from a pinned source archive into | - |
+| `csv/bench.py` | Compare the CSV benchmark input with Python csv: PYTHONPATH=tools python3 tools/conformance/csv/bench.py. | tools |
+| `csv/fetch.py` | Fetch pinned csv-spectrum fixtures and make the CSV benchmark input. | - |
+| `deflate/fetch.py` | Write the inflate conformance cases of Extensions/Deflate (zlib's inf() cases, Go's test streams, streams made with Python's zlib). | - |
+| `digest/fetch.py` | Fetch the published test vectors of Extensions/Digest (NIST SHA, reveng CRC catalogue, xxHash sanity values). | - |
+| `float/fetch.py` | Fetch the parse-number-fxx-test-data float corpus and write shortest-printing vectors for Basic. | CI |
+| `gltf/fetch.py` | Fetch pinned Khronos glTF fixtures. Run with PYTHONPATH=tools; pass --samples for the 1.1 GB sample models. | CI |
+| `http/fetch.py` | Fetches llhttp's request and response fixtures (nodejs/llhttp, MIT, at the commit `tools/test-data.toml` pins) and | CI, tools |
+| `image/generate.py` | Write the Image tests' generated PNG, GIF and ICO cases to `target/image-conformance/`. | tools |
+| `image/gif_cases.py` | Writes `target/image-conformance/gif_cases.jai`, which the Image tests insert while they compile: small GIF files covering palette sizes, LZW code-size growth and table | tools |
+| `image/ico_cases.py` | Writes `target/image-conformance/ico_cases.jai`, which the Image tests insert while they compile: small ICO files covering palette (1, 4 and 8 bit) and BI_BITFIELDS | tools |
+| `image/png_cases.py` | Writes `target/image-conformance/png_cases.jai`, which the Image tests insert while they compile: small PNG files covering every colour type, bit depth, filter, interlace | tools |
+| `json/fetch.py` | Fetch the JSONTestSuite parsing cases and write them for the Json tests. | - |
+| `pack/generate.py` | Write the expected values for the Extensions/Pack tests, computed without the module. | - |
+| `pg/fetch.py` | Fetches PostgreSQL's test suites at pinned versions for the Postgres conformance runs. | - |
+| `pg/gen_saslprep.py` | Regenerates stdlib/Extensions/Postgres/saslprep_data.jai: the compatibility mappings of | - |
+| `pg/roundtrip.py` | Runs the binary round trip (stdlib/Extensions/Postgres/tests/conformance/roundtrip.jai). | CI |
+| `pg/run.py` | Runs PostgreSQL's regression suite through the Jai psql shim and through the real psql. | CI |
+| `protobuf/run.py` | Run Google's protobuf `conformance_test_runner` against `Extensions/Protobuf`. | CI |
+| `stdlib/geometry.py` | Write the expected values for the Extensions/Geometry tests, computed without the module. | - |
+| `stdlib/linear.py` | Write the expected values for the Extensions/Linear tests, computed without the module. | - |
+| `stdlib/noise.py` | Write the expected values for the Extensions/Noise tests, computed without the module. | - |
+| `stdlib/simd.py` | Write the expected values for the Extensions/SIMD tests, computed without the module. | - |
+| `stdlib/spatial.py` | Write the expected values for the Extensions/Spatial tests, computed without the module. | - |
+| `stdlib/tls.py` | Write the expected values for the Extensions/Tls host name tests, computed without the module. | - |
+| `stdlib/word_boundary.py` | Write the expected values for the Basic S128 comparison test, computed without the module. | - |
+| `time/fetch.py` | Pinned TZif fixtures and zoneinfo vectors; run through build_portable.py data. | - |
+| `time/text_suite.py` | Write the RFC 3339 date and time text cases of Extensions/Time. | - |
+| `unicode_text/fetch.py` | Extract the four Unicode_Text conformance suites, and the property files its column width test reads, from the Regex generator's pinned UCD into | - |
+| `utf8/fetch.py` | Fetch Markus Kuhn's UTF-8 decoder stress test and write its cases with the expected decoding. | - |
+| `uuid/fetch.py` | Fetch RFC 9562 and write its UUID examples, with the UUID strings of the JSON Schema Test Suite. | - |
+| `vt/fetch.py` | Fetch the vte parser expectations used by Extensions/Vt/tests/conformance.jai. | - |
+| `websocket/autobahn.py` | Run the Autobahn WebSocket testsuite against `Extensions/WebSocket`, as server and as client (docs/extensions/websocket.md). | CI |
+| `websocket/fetch.py` | Fetch the pure-Python WebSocket interop peer into the download cache. | - |
+| `websocket/interop.py` | Run the pinned Python peer against the Jai client and server and compare echo performance. | - |
 
 ## `corpus/`
 
@@ -150,19 +194,6 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | --- | --- | --- |
 | `report.py` | Line and function coverage for `jaic -coverage` programs (docs/maintainers/tools/coverage.md). | tools |
 | `rust_cold.py` | Summarize a Rust lcov file (`cargo llvm-cov report --lcov`) as the coldest code, for choosing what to test next. | CI |
-
-## `csv_conformance/`
-
-| Script | What it does | Called by |
-| --- | --- | --- |
-| `bench.py` | Compare the CSV benchmark input with Python csv: PYTHONPATH=tools python3 tools/csv_conformance/bench.py. | tools |
-| `fetch.py` | Fetch pinned csv-spectrum fixtures and make the CSV benchmark input. | - |
-
-## `deflate_conformance/`
-
-| Script | What it does | Called by |
-| --- | --- | --- |
-| `fetch.py` | Write the inflate conformance cases of Extensions/Deflate (zlib's inf() cases, Go's test streams, streams made with Python's zlib). | - |
 
 ## `dev/`
 
@@ -232,24 +263,12 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | `jaic_sweep.py` | Run jaic over test programs and summarize results. | CI, tools |
 | `jaigen.py` | Random program generator for differential testing (csmith-style). | CI, tools |
 
-## `digest_conformance/`
-
-| Script | What it does | Called by |
-| --- | --- | --- |
-| `fetch.py` | Fetch the published test vectors of Extensions/Digest (NIST SHA, reveng CRC catalogue, xxHash sanity values). | - |
-
 ## `embedded/`
 
 | Script | What it does | Called by |
 | --- | --- | --- |
 | `pin_compiler_rt.py` | Pins the compiler-rt release and the source files of its builtins for each freestanding CPU. | - |
 | `pin_sysroots.py` | Pins the Debian packages `jacket toolchain add` unpacks into a Linux sysroot. | - |
-
-## `float_conformance/`
-
-| Script | What it does | Called by |
-| --- | --- | --- |
-| `fetch.py` | Fetch the parse-number-fxx-test-data float corpus and write shortest-printing vectors for Basic. | - |
 
 ## `fuzz/`
 
@@ -273,19 +292,13 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | `gen_regex_unicode.py` | Generate stdlib/Extensions/Regex/unicode_data.jai from the Unicode Character Database. | tools |
 | `gen_unicode_text.py` | Generate compact normalization, segmentation and terminal column width tables from the shared pinned UCD. | tools |
 | `generate_doc_since.py` | Record the release each documented standard-library item first appeared in, for `jacket doc`. | tools |
-| `generate_float_powers.py` | Emit the 128-bit significands of the powers of five used by decimal to binary float parsing. | tools |
+| `generate_float_powers.py` | Emit the 128-bit significands of the powers of five used by float parsing. | tools |
 | `generate_jai_lexer_contract.py` | Emit the Jai_Lexer module's token types and its keyword and punctuation tables from the compiler's lexer. | tools |
 | `generate_reference_docs.py` | Write the reference pages under docs/reference/ from the tools' own definitions. | tools |
 | `generate_tools_index.py` | Write tools/README.md: every entry-point script under tools/ with its purpose and who runs it. | tools |
 | `generate_version_files.py` | Write the checked-in copies of the compiler version from the root Cargo.toml. | tools |
 | `window_render_feature_font.py` | Generate an original, deterministic TrueType/GSUB native test asset. | tools |
 | `window_render_gl_formats.py` | Emit private GL texel descriptions from our reviewed-format/native-SDK mapping ledger. | tools |
-
-## `gltf_conformance/`
-
-| Script | What it does | Called by |
-| --- | --- | --- |
-| `fetch.py` | Fetch pinned Khronos glTF fixtures. Run with PYTHONPATH=tools; pass --samples for the 1.1 GB sample models. | CI |
 
 ## `grpc/`
 
@@ -304,7 +317,7 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | `project_graph.py` | Audit the compiler's actual project inclusion graph in reproducible file-open orders. | CI |
 | `scale_sandbox.py` | Run the established upstream LSP scale case under the bench sandbox, without fallback. | - |
 
-## `native/`
+## `native_libs/`
 
 | Script | What it does | Called by |
 | --- | --- | --- |
@@ -320,30 +333,6 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | `package_native_libs.py` | Put the native libraries a release archive needs into it, as sources.json and the stdlib's `@native` notes declare. | CI, tools |
 | `vendor_tpde.py` | Copy the pinned TPDE sources into `crates/tpde-sys/vendor/` (docs/maintainers/native/tpde-backend.md). | tools |
 | `windows_cross.py` | Cross-build Windows test programs with `jaic -os windows`, and run them on Windows. | CI, tools |
-
-## `native_bindings/`
-
-| Script | What it does | Called by |
-| --- | --- | --- |
-| `build_dependencies.py` | Fetch hash-pinned official native C sources and build real host libraries. | tools |
-| `build_rpmalloc.py` | Compile all real allocator domains from prepared pinned SDK/owned adapters. | tools |
-| `configure_rpmalloc.py` | Select the reviewed raw heap source profile in an OWNED/staged stdlib tree. | - |
-| `prepare_rpmalloc.py` | Build-only, hash-checked fixes to official pinned C sources. Never edit vendor. | tools |
-
-## `pack_conformance/`
-
-| Script | What it does | Called by |
-| --- | --- | --- |
-| `generate.py` | Write the expected values for the Extensions/Pack tests, computed without the module. | - |
-
-## `pg_conformance/`
-
-| Script | What it does | Called by |
-| --- | --- | --- |
-| `fetch.py` | Fetches PostgreSQL's test suites at pinned versions for the Postgres conformance runs. | - |
-| `gen_saslprep.py` | Regenerates stdlib/Extensions/Postgres/saslprep_data.jai: the compatibility mappings of | - |
-| `roundtrip.py` | Runs the binary round trip (stdlib/Extensions/Postgres/tests/conformance/roundtrip.jai). | CI |
-| `run.py` | Runs PostgreSQL's regression suite through the Jai psql shim and through the real psql. | CI |
 
 ## `portable/`
 
@@ -368,12 +357,6 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | `image_conformance/jpeg/run.py` | Full pinned JPEG differential gate. Fetch first; run only against a reviewed candidate. | CI, tools |
 | `image_conformance/run.py` | Run complete pinned PNG/BMP/PNM/QOI/ICO corpora and independent encoder checks. | CI |
 | `portable_data_context_lint.py` | Strict public-context lint of the unchanged portable-data source inventory. | tools |
-
-## `protobuf_conformance/`
-
-| Script | What it does | Called by |
-| --- | --- | --- |
-| `run.py` | Run Google's protobuf `conformance_test_runner` against `Extensions/Protobuf`. | CI |
 
 ## `protobuf_schemas/`
 
@@ -430,57 +413,6 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | `toml/run_wasi.py` | Run the complete pinned decoder/encoder inventory under WASI, without exclusions. | CI |
 | `toml/settings.py` | Compare the real Jai formatter consumer with the independent existing Rust schema. | CI |
 | `toml/workloads.py` | Independently authored, deterministic TOML workloads; no runtime dependency or private input. | - |
-
-## `stdlib_conformance/`
-
-| Script | What it does | Called by |
-| --- | --- | --- |
-| `geometry.py` | Write the expected values for the Extensions/Geometry tests, computed without the module. | - |
-| `linear.py` | Write the expected values for the Extensions/Linear tests, computed without the module. | - |
-| `noise.py` | Write the expected values for the Extensions/Noise tests, computed without the module. | - |
-| `simd.py` | Write the expected values for the Extensions/SIMD tests, computed without the module. | - |
-| `spatial.py` | Write the expected values for the Extensions/Spatial tests, computed without the module. | - |
-| `tls.py` | Write the expected values for the Extensions/Tls host name tests, computed without the module. | - |
-| `word_boundary.py` | Write the expected values for the Basic S128 comparison test, computed without the module. | - |
-
-## `time_conformance/`
-
-| Script | What it does | Called by |
-| --- | --- | --- |
-| `fetch.py` | Pinned TZif fixtures and zoneinfo vectors; run through build_portable.py data. | - |
-| `text_suite.py` | Write the RFC 3339 date and time text cases of Extensions/Time. | - |
-
-## `unicode_text_conformance/`
-
-| Script | What it does | Called by |
-| --- | --- | --- |
-| `fetch.py` | Extract the four Unicode_Text conformance suites, and the property files its column width test reads, from the Regex generator's pinned UCD into | - |
-
-## `utf8_conformance/`
-
-| Script | What it does | Called by |
-| --- | --- | --- |
-| `fetch.py` | Fetch Markus Kuhn's UTF-8 decoder stress test and write its cases with the expected decoding. | - |
-
-## `uuid_conformance/`
-
-| Script | What it does | Called by |
-| --- | --- | --- |
-| `fetch.py` | Fetch RFC 9562 and write its UUID examples, with the UUID strings of the JSON Schema Test Suite. | - |
-
-## `vt_conformance/`
-
-| Script | What it does | Called by |
-| --- | --- | --- |
-| `fetch.py` | Fetch the vte parser expectations used by Extensions/Vt/tests/conformance.jai. | - |
-
-## `websocket_conformance/`
-
-| Script | What it does | Called by |
-| --- | --- | --- |
-| `autobahn.py` | Run the Autobahn WebSocket testsuite against `Extensions/WebSocket`, as server and as client (docs/extensions/websocket.md). | CI |
-| `fetch.py` | Fetch the pinned pure-Python WebSocket interop peer into the download cache. | tools |
-| `interop.py` | Run the pinned Python peer against the Jai client and server and compare echo performance. | - |
 
 ## `wiki/`
 

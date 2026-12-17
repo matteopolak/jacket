@@ -111,13 +111,6 @@ impl Cx<'_, '_> {
 
                 self.set(*dst, v);
             }
-            Inst::StackAlloc {
-                ..
-            } => {
-                return Err(self.unsupported(
-                    "runtime-sized stack allocations (variadic arguments mixing spread arrays and values)",
-                ));
-            }
             Inst::GlobalAddr {
                 dst,
                 global,

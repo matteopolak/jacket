@@ -7,15 +7,13 @@ import re
 import subprocess
 from developer_checks import build_generator_platform
 from developer_checks.build_developer_bindings import llvm_prefix
-from developer_checks.dev_common import JAIFMT, ROOT, run_checked, sha256_bytes, sha256_file, stdlib_env, cargo_binary, output_dir, TRIPLES
+from developer_checks.dev_common import JAIFMT, ROOT, labeled_runner, sha256_bytes, sha256_file, stdlib_env, cargo_binary, output_dir, TRIPLES
 
 ENV = stdlib_env(TMPDIR=str(output_dir()))
 PREFIX = llvm_prefix()
 
 
-def run(command, expected=None, env=None, stderr=""):
-    return run_checked(command, label="Generator platform", expected=expected, env=env or ENV, timeout=60,
-                       stderr=stderr).stdout
+run = labeled_runner("Generator platform", expected=None, stdout=True, timeout=60)
 
 
 # The host's CPU as the fixtures name it: `generator-platform-reviewed` asks for WASM on it.

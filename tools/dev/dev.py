@@ -224,7 +224,7 @@ def missing_dependencies(native: bool) -> list[str]:
     if absent:
         problems.append(f"{' and '.join(absent)} not found: the native libraries need a C and C++ compiler "
                         "(macOS: `xcode-select --install`; Debian/Ubuntu: `apt install build-essential`)")
-    from native import build_native_libs
+    from native_libs import build_native_libs
     if "SDL3" in build_native_libs.missing() and not shutil.which("cmake"):
         problems.append("`cmake` not found: SDL3 builds with CMake (`brew install cmake`, `apt install cmake`), "
                         "or skip the native libraries with `just build --native=false`")
@@ -241,7 +241,7 @@ def build_native() -> int:
     """What a release archive carries beside stdlib/ and a checkout builds itself: the
     third-party libraries under target/native-libs (only the missing ones) and the
     Bindings_Generator helpers in stdlib/internal/developer-tools (only when stale)."""
-    if run([sys.executable, str(ROOT / "tools" / "native" / "build_native_libs.py"), "--missing"]):
+    if run([sys.executable, str(ROOT / "tools" / "native_libs" / "build_native_libs.py"), "--missing"]):
         return 1
     checks = ROOT / "tools" / "developer_checks"
     platform_lib = DEVELOPER_TOOLS / f"libgenerator_platform.{HELPER_SUFFIX}"
@@ -587,8 +587,8 @@ def cmd_test(args) -> int:
         ensure_jaifmt(args.jobs)
         # The native tests link the pinned third-party libraries; jaic finds them in the default output
         # directory, so build whatever is missing there first (a no-op once they exist, and in CI after
-        # tools/native/ci_native_deps.sh).
-        if run([sys.executable, str(ROOT / "tools" / "native" / "build_native_libs.py"), "--missing"]):
+        # tools/native_libs/ci_native_deps.sh).
+        if run([sys.executable, str(ROOT / "tools" / "native_libs" / "build_native_libs.py"), "--missing"]):
             print("could not build the native libraries the native tests link", file=sys.stderr)
             return 1
         # The `ci` profile (.config/nextest.toml) leaves out the tests that need the separately supplied
@@ -1002,8 +1002,7 @@ def check_editor(hook: Hook) -> None:
 
 def cmd_precommit(args) -> int:
     """Format and lint the staged files only (the git pre-commit hook; docs/maintainers/tools/development.md#pre-commit-hook)."""
-    listed = run_captured(["git", "-c", "core.quotepath=off", "diff", "--cached", "--name-only", "--diff-filter=ACMR"])
-    everything = tracked([f for f in listed[1].split("\n") if f]) if listed[0] == 0 else []
+    everything = tracked(staged("all-files"))
     if not everything:
         return 0
     return precommit_checks(everything)

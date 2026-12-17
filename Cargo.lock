@@ -602,6 +602,7 @@ dependencies = [
  "jaic-debug",
  "jaic-toolchain",
  "jailint",
+ "object",
  "pulldown-cmark",
  "regex-lite",
  "semver",
@@ -637,6 +638,7 @@ version = "0.46.1"
 dependencies = [
  "jacket",
  "jacket-config",
+ "jai-language-server",
  "jaic",
  "jailint",
  "libmimalloc-sys",
@@ -665,6 +667,7 @@ version = "0.46.1"
 dependencies = [
  "find-msvc-tools",
  "jacket-config",
+ "jaic",
  "jaic-syntax",
  "rayon",
  "rustix",
