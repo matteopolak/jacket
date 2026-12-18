@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{title}}</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #111318; color: #c9ced8; font: 14px system-ui, sans-serif; }
+  canvas { display: block; width: 100vw; height: calc(100vh - 28px); outline: none; }
+  #status { height: 28px; line-height: 28px; padding: 0 10px; white-space: nowrap; overflow: hidden; }
+</style>
+</head>
+<body data-wasm="{{wasm}}">
+<canvas id="screen" width="1280" height="720" tabindex="0"></canvas>
+<div id="status">Loading...</div>
+<script type="module" src="loader.mjs"></script>
+</body>
+</html>

@@ -291,6 +291,40 @@ pub(in crate::interp) enum Op {
         index: u32,
         count: u32,
     },
+    // Two ops run in one dispatch (`fuse`): the op's own work, then that of the op after it,
+    // which stays in place for jumps that land on it. Named after the pair.
+    BoundsThenAddScaled {
+        index: u32,
+        count: u32,
+    },
+    LoadFrame64ThenAddScaled {
+        dst: u32,
+        off: u32,
+    },
+    Load64ThenLoad64 {
+        dst: u32,
+        base: u32,
+        off: i32,
+    },
+    AddScaledThenLoad8 {
+        dst: u32,
+        a: u32,
+        b: u32,
+        scale: u16,
+    },
+    BoundsThenLoadFrame64 {
+        index: u32,
+        count: u32,
+    },
+    LoadFrame64ThenBounds {
+        dst: u32,
+        off: u32,
+    },
+    AddImmThenAddImm {
+        dst: u32,
+        a: u32,
+        imm: i32,
+    },
     /// Run IR instruction `inst` of block `block` (other calls and intrinsics, oversized
     /// operands).
     Ir {
@@ -392,6 +426,25 @@ pub(in crate::interp) struct Code {
 }
 
 impl Code {
+    /// The op at index `pc`, which the dispatch loop never takes past the end: `build` ends every
+    /// block with an op that leaves it (a jump, a return...), so running on from one op to the
+    /// next stays inside `ops`, and every jump target is an op index.
+    #[inline(always)]
+    #[allow(
+        unsafe_code,
+        reason = "the dispatch loop's per-op bounds check, which `build` makes redundant"
+    )]
+    pub(in crate::interp) fn op(&self, pc: usize) -> &Op {
+        debug_assert!(
+            pc < self.ops.len(),
+            "pc {pc} is past the {} ops",
+            self.ops.len()
+        );
+
+        // SAFETY: see above.
+        unsafe { self.ops.get_unchecked(pc) }
+    }
+
     /// The location in effect at `op`: the last one set at or before it, if any.
     pub(in crate::interp) fn loc_at(&self, op: usize) -> Option<(u32, u32, u32)> {
         let n = self.loc_marks.partition_point(|&(at, _)| at as usize <= op);

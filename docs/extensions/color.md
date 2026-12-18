@@ -17,6 +17,8 @@ clear := to_encoded_floats(SKY);          // Vec4 of bytes / 255, for a clear co
 
 Each color space is its own struct, so passing the wrong one is a compile error.
 
+`Color` is the default color type: another name for `Linear_Rgba`, so straight alpha and linear floats, ready for maths and GPUs. Use it for fields and parameters; decode hex codes and bytes into it with `to_linear`, and encode it with `to_srgba8` to store it.
+
 | Type | Channels | Use |
 | --- | --- | --- |
 | `Srgb8`, `Srgba8` | `u8`, straight alpha in `a` | Image files, hex codes, color pickers: storage and input. |
@@ -49,6 +51,7 @@ The conversions to and from `Vec3` and `Vec4` use [Linear](linear.md). Color kee
 
 - **`to_encoded_floats(c)`** gives each byte divided by 255 as a `Vec4` (`Vec3` for `Srgb8`). The values are still sRGB-encoded, not light intensity. Use them for a clear color on a surface that is not sRGB, for `Simp`, and for a color picker. Do not blend them.
 - **`to_linear_floats(c)`** gives the decoded light intensity, with alpha divided by 255. Use it for lighting math and for a `*_SRGB` target, which encodes the value again when it writes.
+- For a `Color` (`Linear_Rgba`), `to_encoded_floats` encodes the channels and `to_linear_floats` copies them. Neither rounds to bytes, and alpha is unchanged.
 - **`from_encoded_floats(v)`** is the inverse of `to_encoded_floats`: it rounds to the nearest byte and clips.
 
 ## Mixing and compositing
@@ -59,7 +62,7 @@ The conversions to and from `Vec3` and `Vec4` use [Linear](linear.md). Color kee
 - **`premultiply`, `unpremultiply`** convert straight and premultiplied alpha. Zero alpha unpremultiplies to transparent black.
 - **`over(source, backdrop)`** is Porter-Duff over for `Linear_Rgba`, `Premultiplied_Rgba`, `Srgba8` (composited in linear light) and `Linear_Rgba` over an opaque `Linear_Rgb`.
 - **`luminance`** is the WCAG relative luminance; **`contrast_ratio`** is the WCAG 2 ratio from 1 to 21.
-- **Operators.** The linear, premultiplied and Oklab types have `+`, `-` and `* float32`, so [Ease](ease.md) can animate them. `Srgb8` and `Srgba8` have `==`.
+- **Operators.** The linear, premultiplied and Oklab types have `+`, `-` and `* float32`, so [Ease](ease.md) can animate them. `Srgb8`, `Srgba8` and `Linear_Rgba` have `==`.
 
 ## Credits
 

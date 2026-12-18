@@ -50,6 +50,7 @@ The tree's insertion, sibling choice and rotations follow the dynamic tree of Bo
 - `insert`, `delete` and `move` change the tree at once, each in about `log n` steps, and return false when the handle is already present (insert) or missing (the others). Insertion hangs the item beside the node it enlarges least and rotates subtrees to keep the tree balanced, as in Box2D's dynamic tree (MIT).
 - `cost(*bvh)` is the total surface area of the inner boxes. After many edits it grows above a fresh tree's cost over the same items; `rebuild` builds again over the current boxes and restores query speed. When most items move every frame, `rebuild` per frame or a `Grid` is cheaper than moving them one by one.
 - `contains` and `free` as for the grid. `bvh.items.count` is the number of items.
+- `visit_boxes(*bvh, callback, data)` calls `callback(box, leaf, data)` for every box in the tree, the root first and each parent before its children, to draw the tree.
 
 ## Queries
 

@@ -20,7 +20,7 @@ Paint_Proc :: #type (ui: *UI_State, node: *Node);
 
 // A procedure that gives a LEAF's natural size. It runs with tracking on: a signal it reads makes
 // the leaf measure again when the signal changes.
-Measure_Proc :: #type (ui: *UI_State, node: *Node) -> Vector2;
+Measure_Proc :: #type (ui: *UI_State, node: *Node) -> Vec2;
 
 // A procedure and the data it is called with. Make one with `handler`.
 Handler :: struct {
@@ -29,7 +29,8 @@ Handler :: struct {
 }
 
 // A handler for the input events routed to a node: keys, text, composition and commands while the
-// node is focused, and mouse events while it is pressed or, for scrolls, under the pointer.
+// node is focused, and mouse events while it is pressed. Wheel scrolls under the pointer reach it
+// only when the node sets `takes_wheel`; otherwise they scroll the nearest scroll area around it.
 Input_Handler :: struct {
     proc: (data: *void, ui: *UI_State, node: *Node, event: Input_Event);
     data: *void;
@@ -79,6 +80,10 @@ Interaction :: struct {
     hovered: bool;
     pressed: bool; // the primary button is down on it
     focused: bool;
+    focus_visible: bool; // focused, and by the keyboard: widgets draw a focus ring
+    hover_t: float; // 0 to 1: `hovered` eased over `transition_seconds`, for widgets that fade
+    press_t: float;
+    focus_t: float;
 }
 
 // One widget in the tree. App code gets one from each widget procedure and passes it to the
@@ -97,27 +102,34 @@ Node :: struct {
     style: Node_Style;
     text: string; // owned: set with `set_text`
     text_style: Text_Style;
+    no_elide: bool; // a TEXT node draws all of its text, even past its cell, instead of ending in "…"
+    tooltip: string; // owned: set with `tooltip`; shown after the pointer rests on the node
     label: string; // owned: names the widget to tests and a later accessibility export
     value: string; // owned: the widget's current value, for the same
     focusable: bool;
+    animated: bool; // its hover, press and focus ease in and out; see `UI_State.transition_seconds`
+    animating: bool; // queued in `UI_State.animating`
     pointer: bool; // takes mouse input (hover, press)
+    wants_hover: bool; // its `on_input` also sees pointer moves while no button is held
+    all_buttons: bool; // its `on_input` also sees the right and middle buttons
     scrolls: bool; // a scroll container
     list: *Virtual; // set on a `virtual_list`: the rows it builds and where they go
     cursor: Cursor_Kind;
     paint: Paint_Proc;
     measure: Measure_Proc;
     paint_data: *void; // lives as long as the node: `scoped_new` makes it
-    paint_size: Vector2; // natural size of a LEAF without a `measure`
+    paint_size: Vec2; // natural size of a LEAF without a `measure`
     on_click: Handler;
     on_double_click: Handler;
     on_input: Input_Handler;
+    takes_wheel: bool; // `on_input` gets wheel scrolls itself (a canvas that zooms, a text box that scrolls)
     interaction: Signal(Interaction);
 
     // Computed by layout.
-    natural: Vector2;
+    natural: Vec2;
     rect: UI_Rect;
     clip: UI_Rect; // the visible part, after the clips of ancestors
-    content: Vector2; // size of a scroll container's content
+    content: Vec2; // size of a scroll container's content
     scroll_x: float;
     scroll_y: float;
     split_min: float; // a split's limits on its first pane; see `first_pane_size`
@@ -137,6 +149,11 @@ Node :: struct {
     queued_arrange_in: *Node;
     paint_dirty: bool;
     warned_zero_size: bool;
+
+    drag_source: *Drag_Source; // set by `drag_source`
+    drop_target: *Drop_Target; // set by `drop_target`
+    placement: Popup_Placement; // a child of the overlay layer is placed by this instead of by layout
+    anchor: UI_Rect; // what `placement` is relative to
 
     cmds: [..] Draw_Cmd; // this node's own drawing, in absolute points
     cmd_start: int; // where those commands sit in the frame's display list
@@ -170,6 +187,7 @@ Frame_Stats :: struct {
 // ```
 UI_State :: struct {
     native_window: Window_Type; // valid only during run_app; zero for headless UIs
+    vsync := true; // the windows wait for the display before showing a frame; see `set_vsync`
     ime_active: bool;
     ime_rect: UI_Rect; // focused editable caret in logical window points
     text: Text_System;
@@ -178,9 +196,18 @@ UI_State :: struct {
     theme_cell: Signal(Theme);
     initialized: bool;
     root: *Node;
+    overlay_root: *Node; // the layer drawn above `root` and hit first: popups, menus, tooltips
+    overlays: [..] *Overlay; // the open ones, the newest last
+    next_overlay: u64;
+    transition_seconds: float = 0.12; // how long hover, press and focus take to ease; 0 makes them instant
+    anim_time: float64; // `now` at the last step of the animations
+    animating: [..] *Node; // nodes whose `hover_t`, `press_t` or `focus_t` have not reached their target
+    keyboard_mode: bool; // the last input was a key: focused widgets show their ring
+    tooltip: Tooltip_State;
+    drag: Drag_State;
     stack: [..] *Node; // the containers being built, innermost last
     next_id: u64;
-    size: Vector2; // logical window size
+    size: Vec2; // logical window size
     input: Input_State;
     draw: Draw_List; // the display list of the last frame that drew
     sink: *[..] Draw_Cmd; // where `draw_rect` and the others record
@@ -191,6 +218,8 @@ UI_State :: struct {
     hover: *Node;
     pressed: *Node;
     focus: *Node;
+    other_pressed: *Node; // the node a right or middle button went down on, until it comes up
+    other_button: Mouse_Button;
     pressed_button: Mouse_Button;
     click_count: int;
     last_click_time: float64;
@@ -202,15 +231,26 @@ UI_State :: struct {
     layout_pending: bool;
     paint_pending: bool;
     draw_stale: bool; // nodes came, went or moved in the tree, or the window changed: the display list must be put together again
-    draw_size: Vector2; // the window size the display list was made for
+    draw_size: Vec2; // the window size the display list was made for
     dirty_paint: [..] *Node;
     timers: [..] *Timer;
     virtuals: [..] *Node; // the `virtual_list`s, which build their rows during layout
+    gpu_views: [..] *Node; // the `gpu_view` panes, which are told their size after layout
     quit: bool;
     hooks: UI_Hooks;
     on_key: Key_Handler; // sees key, text and command events first; see `Key_Handler`
     outers: [PUSH_DEPTH] *UI_State; // what was current at each `push_ui`, innermost last
     pushed: int;
+
+    // Windows. A UI is one window; `open_window` makes more, each its own `UI_State` with its own
+    // tree, size, scale, input and display list, sharing this one's reactive graph, theme and GPU.
+    window: *UI_Window; // this UI's own window (null until windows are first asked about)
+    owner: *UI_State; // the UI that opened this window; null for the first one
+    windows: [..] *UI_Window; // every window, the first one included; kept by the first UI only
+    next_window: s64;
+    gpu: *Gpu; // shared by the windows' renderers while `run_app` runs
+    live: bool; // `run_app` is running, so new windows are OS windows
+    system_fonts: bool; // new windows load the platform's fonts instead of synthetic ones
 }
 
 // Platform services the library needs but does not own, set by `run_app`. Tests leave them null.
@@ -227,6 +267,7 @@ UI_Hooks :: struct {
     clipboard_get: () -> string;
     clipboard_set: (text: string);
     set_cursor: (kind: Cursor_Kind);
+    create_window: (width: int, height: int, title: string, x: int, y: int) -> Window_Type; // makes the OS window for `open_window`
 }
 
 // The mouse cursor shapes widgets ask for.
@@ -262,13 +303,23 @@ current_ui :: () -> *UI_State {
 // free(*ui);
 // ```
 free :: (ui: *UI_State) {
-    if ui.initialized {
+    // The other windows first: their nodes live in this UI's reactive graph.
+    if !ui.owner {
+        while ui.windows.count > 1 release_window(ui, ui.windows[ui.windows.count - 1]);
+        if ui.windows.count release_window_record(ui.windows[0]);
+        array_free(ui.windows);
+    }
+
+    if ui.initialized && !ui.owner {
         push_ui(ui);
         dispose_cell(*ui.theme_cell);
         free(*ui.reactive);
         pop_ui();
     }
 
+    free_drag(ui);
+    free_overlays(ui);
+    array_free(ui.animating);
     array_free(ui.timers);
     array_free(ui.virtuals);
     array_free(ui.stack);
@@ -277,6 +328,7 @@ free :: (ui: *UI_State) {
     free(*ui.text);
     free(*ui.draw);
     free_input(*ui.input);
+    array_free(ui.gpu_views);
     outers := ui.outers;
     pushed := ui.pushed;
 
@@ -322,16 +374,20 @@ push_ui :: (ui: *UI_State) {
     ui.outers[ui.pushed] = context.ui;
     ui.pushed += 1;
     context.ui = ui;
-    push_reactive(*ui.reactive);
+    push_reactive(reactive_of(ui));
 
     if !ui.initialized {
         ui.initialized = true;
-        embed_signal(*ui.theme_cell, *ui.reactive, ui.theme_value);
+        if !ui.owner embed_signal(*ui.theme_cell, *ui.reactive, ui.theme_value);
 
         root := create_node(ui, .CONTAINER, .GROUP, .{});
         root.axis = .STACK;
         ui.root = root;
         array_add(*ui.stack, root);
+
+        overlay_root := create_node(ui, .CONTAINER, .GROUP, .{});
+        overlay_root.axis = .STACK;
+        ui.overlay_root = overlay_root;
     }
 }
 
@@ -370,6 +426,11 @@ mount :: (ui: *UI_State, app: *$T, build: (app: *T)) {
     push_ui(ui);
     defer pop_ui();
 
+    // A window opened by `open_window` owns what its widgets make, so that closing it frees them.
+    if ui.window && ui.window.scope push_scope(ui.window.scope);
+
+    defer if ui.window && ui.window.scope pop_scope();
+
     build(app);
 }
 
@@ -394,16 +455,24 @@ frame :: (ui: *UI_State) -> bool {
 
     process_input(ui);
     run_timers(ui);
-    flush(*ui.reactive);
+    update_tooltip(ui);
+    update_animations(ui);
+    update_overlays(ui);
+    flush(reactive_of(ui));
+    update_overlays(ui);
 
     // The glyph atlas started over, so every recorded glyph points at the wrong place.
-    if reset_atlas_if_full(*ui.text) invalidate_all_paint(ui.root);
+    if reset_atlas_if_full(*ui.text) {
+        invalidate_all_paint(ui.root);
+        if ui.overlay_root invalidate_all_paint(ui.overlay_root);
+    }
 
     layout_tree(ui);
+    report_gpu_view_sizes(ui);
     drew := paint_tree(ui);
 
     finish_input(ui);
-    ui.stats.computations = ui.reactive.computations;
+    ui.stats.computations = reactive_of(ui).computations;
 
     return drew;
 }
@@ -422,8 +491,8 @@ frame :: (ui: *UI_State) -> bool {
 // assert(!needs_frame(*ui));
 // ```
 needs_frame :: (ui: *UI_State) -> bool {
-    if ui.input.events.count > 0 || ui.layout_pending || ui.paint_pending || ui.text.atlas.full return true;
-    if ui.initialized && pending(*ui.reactive) return true;
+    if ui.animating.count > 0 || ui.input.events.count > 0 || ui.layout_pending || ui.paint_pending || ui.text.atlas.full return true;
+    if ui.initialized && pending(reactive_of(ui)) return true;
 
     wake := next_wake(ui);
     return wake > 0 && ui.now >= wake;
@@ -437,13 +506,16 @@ next_wake :: (ui: *UI_State) -> float64 {
         if wake == 0 || it.due < wake wake = it.due;
     }
 
+    due := tooltip_due(ui);
+    if due > 0 && (wake == 0 || due < wake) wake = due;
+
     return wake;
 }
 
 // Zero the counters in `ui.stats`.
 reset_stats :: (ui: *UI_State) {
     ui.stats = .{};
-    ui.reactive.computations = 0;
+    reactive_of(ui).computations = 0;
 }
 
 // Run `handler` once the UI's clock has passed `seconds` from now. The timer is cancelled when the
@@ -614,6 +686,9 @@ set_style :: (node: *Node, style: Node_Style) {
 
     node.style = style;
 
+    // jailint: allow(float_equality): any change of opacity redraws what is below
+    if old.opacity != style.opacity node.ui.draw_stale = true;
+
     if layout_changed(old, style) {
         invalidate_measure(node);
         mark_arrange(node);
@@ -680,10 +755,22 @@ Timer :: struct {
 
 #scope_module
 
-create_node :: (ui: *UI_State, kind: Node_Kind, role: Node_Role, style: Node_Style) -> *Node {
-    node := pool_new(*ui.reactive.pool, Node);
+// The reactive graph `ui` lives in: its own, or the first window's when it was opened by `open_window`.
+reactive_of :: (ui: *UI_State) -> *Reactive {
+    if ui.owner return reactive_of(ui.owner);
+    return *ui.reactive;
+}
 
-    allocator := pool_allocator(*ui.reactive.pool);
+// The UI that opened the windows `ui` is one of (`ui` itself for the first window).
+root_ui :: (ui: *UI_State) -> *UI_State {
+    while ui.owner ui = ui.owner;
+    return ui;
+}
+
+create_node :: (ui: *UI_State, kind: Node_Kind, role: Node_Role, style: Node_Style) -> *Node {
+    node := pool_new(*reactive_of(ui).pool, Node);
+
+    allocator := pool_allocator(*reactive_of(ui).pool);
 
     node.children.allocator = allocator;
     node.layout_children.allocator = allocator;
@@ -701,7 +788,7 @@ create_node :: (ui: *UI_State, kind: Node_Kind, role: Node_Role, style: Node_Sty
     node.measure_dirty = true;
     node.layout_children_stale = true;
 
-    embed_signal(*node.interaction, *ui.reactive, .{});
+    embed_signal(*node.interaction, reactive_of(ui), .{});
 
     ui.stats.nodes_created += 1;
     invalidate_measure(node);
@@ -729,7 +816,12 @@ destroy_node :: (node: *Node) {
 
     if ui.hover == node ui.hover = null;
     if ui.pressed == node ui.pressed = null;
+    if ui.other_pressed == node ui.other_pressed = null;
     if ui.focus == node ui.focus = null;
+    if ui.tooltip.node == node ui.tooltip.node = null;
+
+    drag_forget(ui, node);
+    if node.animating remove_value(*ui.animating, node);
 
     if node.paint_dirty remove_value(*ui.dirty_paint, node);
 
@@ -741,6 +833,7 @@ destroy_node :: (node: *Node) {
     dispose_cell(*node.interaction);
 
     pool_free(node.text.data);
+    pool_free(node.tooltip.data);
     pool_free(node.label.data);
     pool_free(node.value.data);
     array_free(node.children);
@@ -749,6 +842,8 @@ destroy_node :: (node: *Node) {
 
     ui.stats.nodes_destroyed += 1;
     ui.draw_stale = true;
+
+    if ui.overlay_root == node ui.overlay_root = null;
 
     if ui.root == node {
         ui.root = null;
@@ -781,7 +876,7 @@ replace_string :: (node: *Node, target: *string, text: string) {
         return;
     }
 
-    data := cast(*u8) pool_take(*node.ui.reactive.pool, text.count);
+    data := cast(*u8) pool_take(*reactive_of(node.ui).pool, text.count);
 
     memcpy(data, text.data, text.count);
     target.* = .{ text.count, data };
@@ -908,6 +1003,8 @@ set_focus :: (ui: *UI_State, node: *Node) {
     if old {
         interaction := peek(*old.interaction);
         interaction.focused = false;
+        interaction.focus_visible = false;
+        retarget(ui, old, *interaction);
         set(*old.interaction, interaction);
 
         if old.on_input.proc old.on_input.proc(old.on_input.data, ui, old, .{ kind = .FOCUS_LOST });
@@ -916,6 +1013,8 @@ set_focus :: (ui: *UI_State, node: *Node) {
     if node {
         interaction := peek(*node.interaction);
         interaction.focused = true;
+        interaction.focus_visible = ui.keyboard_mode;
+        retarget(ui, node, *interaction);
         set(*node.interaction, interaction);
     }
 }
@@ -930,16 +1029,19 @@ set_hover :: (ui: *UI_State, node: *Node) {
     if old {
         interaction := peek(*old.interaction);
         interaction.hovered = false;
+        retarget(ui, old, *interaction);
         set(*old.interaction, interaction);
     }
 
     if node {
         interaction := peek(*node.interaction);
         interaction.hovered = true;
+        retarget(ui, node, *interaction);
         set(*node.interaction, interaction);
     }
 
     ui.input.cursor = ifx node then node.cursor else Cursor_Kind.ARROW;
+    tooltip_hover(ui, node);
 }
 
 set_pressed :: (ui: *UI_State, node: *Node) {
@@ -952,12 +1054,14 @@ set_pressed :: (ui: *UI_State, node: *Node) {
     if old {
         interaction := peek(*old.interaction);
         interaction.pressed = false;
+        retarget(ui, old, *interaction);
         set(*old.interaction, interaction);
     }
 
     if node {
         interaction := peek(*node.interaction);
         interaction.pressed = true;
+        retarget(ui, node, *interaction);
         set(*node.interaction, interaction);
     }
 }

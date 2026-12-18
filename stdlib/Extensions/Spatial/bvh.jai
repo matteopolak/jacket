@@ -484,6 +484,51 @@ raycast_boxes :: (bvh: *$B/Bvh, ray: Ray(B.N, B.T), max_distance: B.T = Math.FLO
     return search_ray(bvh, ray, null, null, max_distance);
 }
 
+// ---- Inspecting ----
+
+// Calls `callback` with the box of every node of the tree, to draw it or measure it: each item's
+// own box as a leaf (`leaf` true), and the box around each group of nodes below it. A parent comes
+// before its children, and the root first. The order is otherwise not specified.
+//
+// ```jai
+// #import "Extensions/Geometry";
+// #import "Extensions/Linear";
+// bvh: Bvh(2, float32, int);
+// build(*bvh, Bvh_Item(2, float32, int).[
+//     .{ 1, Aabb2.{ min = Vec2.ZERO, max = Vec2.ONE } },
+//     .{ 2, Aabb2.{ min = Vec2.{ 4, 0 }, max = Vec2.{ 5, 1 } } },
+// ]);
+// defer free(*bvh);
+// count :: (box: Aabb2, leaf: bool, data: *void) {
+//     (cast(*[2] int) data).*[cast(int) leaf] += 1;
+// }
+// counts: [2] int;
+// visit_boxes(*bvh, count, *counts);
+// assert(counts[0] == 1 && counts[1] == 2);
+// ```
+visit_boxes :: (bvh: *$B/Bvh, callback: (box: Aabb(B.N, B.T), leaf: bool, data: *void), data: *void = null) {
+    if bvh.root < 0 return;
+
+    stack: [MAX_DEPTH + 2] s32;
+
+    stack[0] = bvh.root;
+    top := 1;
+
+    while top > 0 {
+        top -= 1;
+        node := bvh.nodes[stack[top]];
+        leaf := node.left < 0;
+
+        callback(node.box, leaf, data);
+
+        if !leaf {
+            stack[top] = node.right;
+            stack[top + 1] = node.left;
+            top += 2;
+        }
+    }
+}
+
 #scope_module
 
 // The tree is at most this deep, which sizes the stacks of the queries.

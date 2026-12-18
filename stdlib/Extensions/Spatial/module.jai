@@ -22,6 +22,7 @@
 // - [query_frustum] on a [Bvh] adds the items whose boxes may be in a camera's view.
 // - [raycast] on a [Bvh] gives the nearest item along a ray, using your exact test; [raycast_boxes]
 //   uses the boxes alone.
+// - [visit_boxes] on a [Bvh] walks the boxes of the tree itself, to draw it.
 //
 // `results` is an array you own: queries only append to it, so clear it with `results.count = 0`
 // between calls to reuse its memory. Results come in no particular order, each once.

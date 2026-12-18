@@ -35,6 +35,7 @@ create_process :: (process: *Process, args: ..string, working_directory := "", c
 
     defer cleanup_handles(*handles);
     if !new_pipe(*handles.input) return false;
+
     if capture_and_return_output && (!new_pipe(*handles.output) || !new_pipe(*handles.error)) return false;
 
     argv: [..] *u8;
@@ -44,38 +45,7 @@ create_process :: (process: *Process, args: ..string, working_directory := "", c
         array_free(argv);
     }
 
-    #if OS == .ANDROID {
-        // Android's C library cannot change the directory of a spawned child, so a shell does it first.
-        if working_directory.count > 0 {
-            array_add(*argv, to_c_string("/system/bin/sh"));
-            array_add(*argv, to_c_string("-c"));
-            array_add(*argv, to_c_string("cd \"$0\" && exec \"$@\""));
-            array_add(*argv, to_c_string(working_directory));
-        }
-    }
-
     for arg: args array_add(*argv, to_c_string(arg));
-
-    if kill_process_if_parent_exits && !#compile_time {
-        // The program starts through a shell that leaves a watcher behind (`PARENT_WATCH`), so the child ends even when this
-        // program is killed without running its exit handlers.
-        if !program_exists(args[0], working_directory) {
-            Posix_Api_Set_Errno.set_errno(Posix_Api_Errno.ENOENT);
-            return false;
-        }
-
-        watched: [..] *u8;
-
-        array_add(*watched, to_c_string(WATCH_SHELL));
-        array_add(*watched, to_c_string("-c"));
-        array_add(*watched, to_c_string(PARENT_WATCH));
-        array_add(*watched, to_c_string("sh"));
-        array_add(*watched, to_c_string(tprint("%", Posix_Api_Files.getpid())));
-        for arg: argv array_add(*watched, arg);
-
-        array_free(argv);
-        argv = watched;
-    }
 
     array_add(*argv, cast(*u8) null);
     directory := to_c_string(working_directory);
@@ -109,6 +79,7 @@ create_process :: (process: *Process, args: ..string, working_directory := "", c
     state.pid = pid;
     state.allocator = context.allocator;
     state.kill_at_exit = kill_process_if_parent_exits;
+    state.watched = kill_process_if_parent_exits && !#compile_time && register_watch(pid);
     process.pid = pid;
     process.input.handle = handles.input[1];
     handles.input[1] = -1;
@@ -273,6 +244,16 @@ wait_child :: (pid: Posix_Api_Types.pid_t, status: *s32, flags: s32) -> Posix_Ap
     return -1;
 }
 
+// Tells the watcher of a program that has been collected that it need not kill it any more.
+release_lifeline :: (state: *Process_State) {
+    if !state.watched return;
+
+    state.watched = false;
+    text := tprint("- %\n", state.pid);
+
+    protected_write(watcher_pipe, text.data, text.count);
+}
+
 #scope_file
 Launch_Handles :: struct {
     input: [2] s32 = .[-1, -1];
@@ -339,57 +320,96 @@ make_nonblocking :: (fd: s32) -> bool {
 #if OS == .ANDROID WATCH_SHELL :: "/system/bin/sh";
 else WATCH_SHELL :: "/bin/sh";
 
-// Run by the shell as `sh -c`, with the watched process id as `$1` and the program after it. A background subshell polls: it kills
-// the program (which takes over the shell's process id by `exec`) once `$1` is gone, and ends when the program does. It holds
-// none of the program's streams.
-PARENT_WATCH :: "parent=$1; shift; me=$$; (while kill -0 $me 2>/dev/null; do kill -0 $parent 2>/dev/null || { kill -9 $me; break; }; sleep 0.2; done) </dev/null >/dev/null 2>&1 & exec \"$@\"";
+// The descriptor the watcher reads, in the watcher.
+WATCHER_INPUT :: 3;
 
-// Whether `name` is a program `posix_spawnp` would find: a path that can be run, or a file of `PATH` that can. A relative path
-// starts in `directory` when there is one.
-program_exists :: (name: string, directory: string) -> bool {
-    if name.count == 0 return false;
+// Run by the watcher's shell, which has the read end of a pipe as descriptor 3. This program writes `+pid` to the pipe for every
+// child it starts that must not outlive it, and `-pid` once it has collected the child's result. The shell keeps the ids that are
+// registered. When the pipe closes with the program dead, it kills them all.
+PARENT_WATCH :: "list=\" \"; while read op pid; do case $op in +) list=\"$list$pid \";; -) new=\" \"; for p in $list; do [ \"$p\" = \"$pid\" ] || new=\"$new$p \"; done; list=$new;; esac; done <&3; kill -9 $list 2>/dev/null";
 
-    if name[0] == #char "/" return can_run(name);
+// The write end of the pipe to the watcher, `-1` until the first child that needs one. Guarded by the registry lock.
+watcher_pipe: s32 = -1;
+watcher_failed: bool;
 
-    for name {
-        if it == #char "/" {
-            if directory.count > 0 return can_run(tprint("%/%", directory, name));
-            return can_run(name);
-        }
+// Notes `pid` with the watcher, starting it when it is the first, and returns whether it is noted.
+register_watch :: (pid: Posix_Api_Types.pid_t) -> bool {
+    #if OS == .ANDROID {
+        // Without `posix_spawn` there is no watcher: the child is only killed when this program ends through `exit`.
+        return false;
+    } else {
+        registry_acquire();
+        started := start_watcher();
+        registry_release();
+
+        if !started return false;
     }
 
-    path := Posix_Api_Stdlib.getenv("PATH");
-    if !path return false;
+    text := tprint("+ %\n", pid);
+    sent, count := protected_write(watcher_pipe, text.data, text.count);
 
-    rest := to_string(path);
-
-    while true {
-        end := rest.count;
-
-        for rest {
-            if it == #char ":" {
-                end = it_index;
-                break;
-            }
-        }
-
-        folder := string.{ end, rest.data };
-        if folder.count == 0 folder = ".";
-        if can_run(tprint("%/%", folder, name)) return true;
-        if end >= rest.count break;
-
-        rest = string.{ rest.count - end - 1, rest.data + end + 1 };
-    }
-
-    return false;
+    return sent && count == text.count;
 }
 
-can_run :: (path: string) -> bool {
-    text := to_c_string(path);
+#if OS != .ANDROID {
+    // Starts the shell that watches for this program's death, with the pipe it listens on and nothing else of this program's.
+    start_watcher :: () -> bool {
+        if watcher_pipe >= 0 return true;
+        if watcher_failed return false;
 
-    defer free(text);
+        pair: [2] s32 = .[-1, -1];
+        actions: Posix_Api_Process.posix_spawn_file_actions_t;
+        actions_ready := false;
+        code: s32 = 1;
+        pid: Posix_Api_Types.pid_t;
 
-    return Posix_Api_Files.access(text, Posix_Api_Files.X_OK) == 0;
+        if new_pipe(*pair) {
+            // Where the read end already is descriptor 3, duplicating it onto itself would leave it closing on `exec`.
+            moved := Posix_Api_Files.fcntl(pair[0], Posix_Api_Files.F_DUPFD_CLOEXEC, 10);
+
+            if moved >= 0 {
+                Posix_Api_Files.close(pair[0]);
+                pair[0] = moved;
+            }
+
+            code = Posix_Api_Process.posix_spawn_file_actions_init(*actions);
+            actions_ready = code == 0;
+        }
+
+        nothing := to_c_string("/dev/null");
+        shell := to_c_string(WATCH_SHELL);
+        flag := to_c_string("-c");
+        script := to_c_string(PARENT_WATCH);
+        argv: [4] *u8 = .[shell, flag, script, null];
+
+        if code == 0 code = Posix_Api_Process.posix_spawn_file_actions_addopen(*actions, 0, nothing, Posix_Api_Files.O_RDWR, 0);
+        if code == 0 code = Posix_Api_Process.posix_spawn_file_actions_addopen(*actions, 1, nothing, Posix_Api_Files.O_RDWR, 0);
+        if code == 0 code = Posix_Api_Process.posix_spawn_file_actions_addopen(*actions, 2, nothing, Posix_Api_Files.O_RDWR, 0);
+        if code == 0 code = Posix_Api_Process.posix_spawn_file_actions_adddup2(*actions, pair[0], WATCHER_INPUT);
+        if code == 0 code = Posix_Api_Process.posix_spawn(*pid, shell, *actions, null, argv.data, current_environment());
+
+        if actions_ready Posix_Api_Process.posix_spawn_file_actions_destroy(*actions);
+
+        free(nothing);
+        free(shell);
+        free(flag);
+        free(script);
+        // Not close_fd: the registry lock is held.
+        if pair[0] >= 0 Posix_Api_Files.close(pair[0]);
+
+        if code != 0 {
+            if pair[1] >= 0 Posix_Api_Files.close(pair[1]);
+
+            watcher_failed = true;
+            context.logger("process watcher could not be started\n", context.logger_data, Log_Info.{ common_flags = .ERROR });
+
+            return false;
+        }
+
+        watcher_pipe = pair[1];
+
+        return true;
+    }
 }
 
 // The environment the child starts with: this program's own.
@@ -398,31 +418,98 @@ current_environment :: () -> **u8 {
     else return Posix_Api_Files.environ;
 }
 
-// Starts the program with the pipes as its standard streams, in `directory` when asked, and returns its id and `0`, or `0` and
-// the error number. Nothing here runs in a copy of this program: the system starts the new program itself.
-spawn_child :: (handles: Launch_Handles, argv: **u8, directory: *u8, change_directory: bool) -> Posix_Api_Types.pid_t, s32 {
-    actions: Posix_Api_Process.posix_spawn_file_actions_t;
-    code := Posix_Api_Process.posix_spawn_file_actions_init(*actions);
+#if OS == .ANDROID {
+    // The NDK's headers for the lowest API level the library supports have no `posix_spawn`, so on Android the program is started by
+    // a copy of this one that sets up its descriptors and replaces itself. The copy reports a failure to start through a pipe that
+    // closes on `exec`, so `exec` working is the pipe closing with nothing in it.
+    spawn_child :: (handles: Launch_Handles, argv: **u8, directory: *u8, change_directory: bool) -> Posix_Api_Types.pid_t, s32 {
+        report: [2] s32 = .[-1, -1];
 
-    if code != 0 return 0, code;
+        if !new_pipe(*report) return 0, cast(s32) Posix_Api_Errno.errno();
 
-    defer Posix_Api_Process.posix_spawn_file_actions_destroy(*actions);
+        pid := Posix_Api_Files.fork();
 
-    code = Posix_Api_Process.posix_spawn_file_actions_adddup2(*actions, handles.input[0], 0);
-    if code == 0 && handles.output[1] >= 0 code = Posix_Api_Process.posix_spawn_file_actions_adddup2(*actions, handles.output[1], 1);
-    if code == 0 && handles.error[1] >= 0 code = Posix_Api_Process.posix_spawn_file_actions_adddup2(*actions, handles.error[1], 2);
+        if pid < 0 {
+            code := cast(s32) Posix_Api_Errno.errno();
 
-    #if OS != .ANDROID {
-        if code == 0 && change_directory code = Posix_Api_Process.posix_spawn_file_actions_addchdir_np(*actions, directory);
+            Posix_Api_Files.close(report[0]);
+            Posix_Api_Files.close(report[1]);
+
+            return 0, code;
+        }
+
+        if pid == 0 {
+            child_start(handles, report[1], argv, directory, change_directory);
+            Posix_Api_Files._exit(127);
+        }
+
+        Posix_Api_Files.close(report[1]);
+        code: s32;
+        count: s64;
+
+        while count < 4 {
+            got := Posix_Api_Files.read(report[0], cast(*u8) *code + count, cast(Posix_Api_Types.size_t) (4 - count));
+
+            if got < 0 && Posix_Api_Errno.errno() == Posix_Api_Errno.EINTR continue;
+            if got <= 0 break;
+
+            count += got;
+        }
+
+        Posix_Api_Files.close(report[0]);
+
+        if count == 0 return pid, 0;
+
+        status: s32;
+
+        wait_child(pid, *status, 0);
+
+        if count < 4 || code == 0 code = cast(s32) Posix_Api_Errno.EIO;
+
+        return 0, code;
     }
 
-    if code != 0 return 0, code;
+    // In the copy: the descriptors the program is given, its directory, and the program. Returns only when starting it failed, having
+    // told the parent why.
+    child_start :: (handles: Launch_Handles, report: s32, argv: **u8, directory: *u8, change_directory: bool) #no_context {
+        ok := Posix_Api_Files.dup2(handles.input[0], 0) >= 0;
 
-    pid: Posix_Api_Types.pid_t;
+        if ok && handles.output[1] >= 0 ok = Posix_Api_Files.dup2(handles.output[1], 1) >= 0;
+        if ok && handles.error[1] >= 0 ok = Posix_Api_Files.dup2(handles.error[1], 2) >= 0;
+        if ok && change_directory ok = Posix_Api_Files.chdir(directory) == 0;
+        if ok Posix_Api_Files.execvp(argv[0], argv);
 
-    code = Posix_Api_Process.posix_spawnp(*pid, argv[0], *actions, null, argv, current_environment());
+        code := cast(s32) Posix_Api_Errno.errno();
 
-    return pid, code;
+        Posix_Api_Files.write(report, *code, 4);
+    }
+
+} else {
+    // Starts the program with the pipes as its standard streams, in `directory` when asked, and returns its id and `0`, or `0` and
+    // the error number. Nothing here runs in a copy of this program: the system starts the new program itself.
+    spawn_child :: (handles: Launch_Handles, argv: **u8, directory: *u8, change_directory: bool) -> Posix_Api_Types.pid_t, s32 {
+        actions: Posix_Api_Process.posix_spawn_file_actions_t;
+        code := Posix_Api_Process.posix_spawn_file_actions_init(*actions);
+
+        if code != 0 return 0, code;
+
+        defer Posix_Api_Process.posix_spawn_file_actions_destroy(*actions);
+
+        code = Posix_Api_Process.posix_spawn_file_actions_adddup2(*actions, handles.input[0], 0);
+        if code == 0 && handles.output[1] >= 0 code = Posix_Api_Process.posix_spawn_file_actions_adddup2(*actions, handles.output[1], 1);
+        if code == 0 && handles.error[1] >= 0 code = Posix_Api_Process.posix_spawn_file_actions_adddup2(*actions, handles.error[1], 2);
+
+        if code == 0 && change_directory code = Posix_Api_Process.posix_spawn_file_actions_addchdir_np(*actions, directory);
+
+        if code != 0 return 0, code;
+
+        pid: Posix_Api_Types.pid_t;
+
+        code = Posix_Api_Process.posix_spawnp(*pid, argv[0], *actions, null, argv, current_environment());
+
+        return pid, code;
+    }
+
 }
 
 #if OS == .MACOS {

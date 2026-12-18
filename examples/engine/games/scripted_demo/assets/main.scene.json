@@ -1,0 +1,279 @@
+{
+  "format": "jacket-scene",
+  "version": 1,
+  "entities": [
+    {
+      "id": 0,
+      "components": {
+        "Audio_Listener": {
+          "gain": 1.0
+        },
+        "Camera": {
+          "projection": "PERSPECTIVE",
+          "fov": 60.0,
+          "near": 0.1,
+          "ortho_size": 10.0,
+          "priority": 0,
+          "clear_color": "#454b55ff",
+          "exposure": 1.0
+        },
+        "Follow_Camera": {
+          "distance": 7.0,
+          "height": 4.0,
+          "sharpness": 4.0
+        },
+        "Name": {
+          "text": "Camera"
+        },
+        "Transform": {
+          "position": [
+            0.0,
+            4.0,
+            7.0
+          ],
+          "rotation": [
+            -0.2566679,
+            -0.0,
+            -0.0,
+            0.9664997
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        }
+      }
+    },
+    {
+      "id": 1,
+      "components": {
+        "Light": {
+          "kind": "DIRECTIONAL",
+          "color": "#fffaf3ff",
+          "intensity": 3.0,
+          "range": 10.0,
+          "inner_angle": 20.0,
+          "outer_angle": 30.0,
+          "cast_shadows": true
+        },
+        "Name": {
+          "text": "Sun"
+        },
+        "Transform": {
+          "position": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "rotation": [
+            -0.4702282,
+            0.38042262,
+            0.23511411,
+            0.7608452
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        }
+      }
+    },
+    {
+      "id": 2,
+      "components": {
+        "Look": {
+          "shape": "PLANE",
+          "color": "#a0ada0ff",
+          "roughness": 0.9
+        },
+        "Name": {
+          "text": "Floor"
+        },
+        "Transform": {
+          "position": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            2.0,
+            1.0,
+            2.0
+          ]
+        }
+      }
+    },
+    {
+      "id": 3,
+      "components": {
+        "Health": {
+          "hp": 100.0,
+          "max_hp": 100.0,
+          "drain": 4.0,
+          "respawn": [
+            0.0,
+            0.5,
+            0.0
+          ]
+        },
+        "Look": {
+          "shape": "CAPSULE",
+          "color": "#89b3f3ff",
+          "roughness": 0.5
+        },
+        "Name": {
+          "text": "Player"
+        },
+        "Player": {
+          "speed": 4.0,
+          "jump_speed": 6.0,
+          "gravity": 15.0,
+          "ground": 0.5,
+          "score": 0,
+          "fall": 0.0
+        },
+        "Transform": {
+          "position": [
+            0.0,
+            0.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        }
+      }
+    },
+    {
+      "id": 4,
+      "components": {
+        "Look": {
+          "shape": "TORUS",
+          "color": "#f9e17cff",
+          "roughness": 0.3
+        },
+        "Name": {
+          "text": "Pickup"
+        },
+        "Pickup": {
+          "spin": 2.0,
+          "bob": 0.15,
+          "heal": 25.0,
+          "radius": 0.9,
+          "ring": 4.0,
+          "height": 0.0,
+          "age": 0.0,
+          "spot": 0
+        },
+        "Transform": {
+          "position": [
+            3.0,
+            0.6,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.4,
+            0.4,
+            0.4
+          ]
+        }
+      }
+    },
+    {
+      "id": 5,
+      "components": {
+        "Look": {
+          "shape": "TORUS",
+          "color": "#f9e17cff",
+          "roughness": 0.3
+        },
+        "Name": {
+          "text": "Pickup 2"
+        },
+        "Pickup": {
+          "spin": 2.0,
+          "bob": 0.15,
+          "heal": 25.0,
+          "radius": 0.9,
+          "ring": 4.0,
+          "height": 0.0,
+          "age": 0.0,
+          "spot": 3
+        },
+        "Transform": {
+          "position": [
+            -2.5,
+            0.6,
+            -2.5
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.4,
+            0.4,
+            0.4
+          ]
+        }
+      }
+    },
+    {
+      "id": 6,
+      "components": {
+        "Hud": {},
+        "Name": {
+          "text": "HUD"
+        },
+        "Text_Label": {
+          "text": "Health",
+          "size": 18.0,
+          "color": "#ffffffff",
+          "screen_space": true
+        },
+        "Transform": {
+          "position": [
+            16.0,
+            16.0,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        }
+      }
+    }
+  ]
+}

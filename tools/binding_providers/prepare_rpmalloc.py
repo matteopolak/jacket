@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 import subprocess
 from toolkit.hashing import sha256_bytes
+from toolkit.host import require_tool
 from toolkit.repo import ROOT
 from toolkit.upstream import Manifest
 
@@ -54,6 +55,12 @@ def patch_provenance():
     return result
 
 
+def patch_command():
+    """The `patch` that applies the reviewed fixes; exits with an install hint when it is not on PATH."""
+    return [require_tool("patch", "install GNU patch (Git for Windows ships it in usr/bin)"),
+            "--batch", "--forward", "--fuzz=0", "-p1"]
+
+
 def prepare(source, destination, stop_before=None):
     pin = Manifest().pin("rpmalloc")
     destination.mkdir(parents=True, exist_ok=True)
@@ -77,7 +84,7 @@ def prepare(source, destination, stop_before=None):
         if sha256_bytes(data) != patch["sha256"]:
             raise ValueError("rpmalloc patch changed during preparation")
         subprocess.run(
-            ["patch", "--batch", "--forward", "--fuzz=0", "-p1"],
+            patch_command(),
             input=data,
             cwd=destination,
             check=True,

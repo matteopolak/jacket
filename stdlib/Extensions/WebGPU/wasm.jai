@@ -91,3 +91,30 @@ jai_canvas_size :: (width: *u32, height: *u32) #foreign;
 // The interpreter's thread scheduler (not the page): let the other threads that can run now run
 // first; returns whether any other thread may still run, so the caller should wait in slices.
 jai_sched_yield_for_wait :: () -> u32 #foreign;
+
+// Memory for the page. A program compiled to WebAssembly exports these two so the page can hand it
+// strings, mapped buffer ranges and callback messages (the interpreter answers the same calls itself).
+// The block is zeroed and 16-byte aligned.
+#program_export "jai_host_alloc"
+host_alloc :: (size: u64) -> *void #c_call {
+    new_context: #Context;
+
+    push_context new_context {
+        block := alloc(cast(s64) max(size, 1));
+
+        if block memset(block, 0, cast(s64) max(size, 1));
+
+        return block;
+    }
+}
+
+// Releases a block `jai_host_alloc` returned. It takes the address as 64 bits, so the page calls it the same way
+// whatever the program's pointer size.
+#program_export "jai_host_free"
+host_free :: (block: u64) #c_call {
+    new_context: #Context;
+
+    push_context new_context {
+        free(cast(*void) block);
+    }
+}

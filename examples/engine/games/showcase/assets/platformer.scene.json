@@ -1,0 +1,7415 @@
+{
+  "format": "jacket-scene",
+  "version": 1,
+  "entities": [
+    {
+      "id": 0,
+      "components": {
+        "Name": {
+          "text": "Camera"
+        },
+        "Transform": {
+          "position": [
+            0.0,
+            3.0,
+            12.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Camera": {
+          "projection": "ORTHOGRAPHIC",
+          "ortho_size": 6.5,
+          "clear_color": "#b3daf9ff",
+          "exposure": 1.0
+        },
+        "Audio_Listener": {
+          "gain": 1.0
+        },
+        "Follow_2D": {
+          "target": "Hero",
+          "sharpness": 3.5,
+          "lift": 1.5
+        }
+      }
+    },
+    {
+      "id": 1,
+      "components": {
+        "Name": {
+          "text": "Ground"
+        },
+        "Transform": {
+          "position": [
+            4.5,
+            0.0,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Rigid_Body_2D": {
+          "kind": "STATIC",
+          "friction": 0.8
+        },
+        "Collider_2D": {
+          "size": [
+            62,
+            2
+          ]
+        }
+      }
+    },
+    {
+      "id": 2,
+      "components": {
+        "Name": {
+          "text": "Ground tile 0.0"
+        },
+        "Transform": {
+          "position": [
+            -30.5,
+            0.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 1
+        },
+        "Tile": {
+          "kind": "GRASS"
+        },
+        "Sprite": {
+          "size": [
+            1,
+            1
+          ],
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 3,
+      "components": {
+        "Name": {
+          "text": "Ground tile 0.1"
+        },
+        "Transform": {
+          "position": [
+            -30.5,
+            -0.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 1
+        },
+        "Tile": {
+          "kind": "DIRT"
+        },
+        "Sprite": {
+          "size": [
+            1,
+            1
+          ],
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 4,
+      "components": {
+        "Name": {
+          "text": "Ground tile 1.0"
+        },
+        "Transform": {
+          "position": [
+            -29.5,
+            0.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 1
+        },
+        "Tile": {
+          "kind": "GRASS"
+        },
+        "Sprite": {
+          "size": [
+            1,
+            1
+          ],
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 5,
+      "components": {
+        "Name": {
+          "text": "Ground tile 1.1"
+        },
+        "Transform": {
+          "position": [
+            -29.5,
+            -0.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 1
+        },
+        "Tile": {
+          "kind": "DIRT"
+        },
+        "Sprite": {
+          "size": [
+            1,
+            1
+          ],
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 6,
+      "components": {
+        "Name": {
+          "text": "Ground tile 2.0"
+        },
+        "Transform": {
+          "position": [
+            -28.5,
+            0.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 1
+        },
+        "Tile": {
+          "kind": "GRASS"
+        },
+        "Sprite": {
+          "size": [
+            1,
+            1
+          ],
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 7,
+      "components": {
+        "Name": {
+          "text": "Ground tile 2.1"
+        },
+        "Transform": {
+          "position": [
+            -28.5,
+            -0.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 1
+        },
+        "Tile": {
+          "kind": "DIRT"
+        },
+        "Sprite": {
+          "size": [
+            1,
+            1
+          ],
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 8,
+      "components": {
+        "Name": {
+          "text": "Ground tile 3.0"
+        },
+        "Transform": {
+          "position": [
+            -27.5,
+            0.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 1
+        },
+        "Tile": {
+          "kind": "GRASS"
+        },
+        "Sprite": {
+          "size": [
+            1,
+            1
+          ],
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 9,
+      "components": {
+        "Name": {
+          "text": "Ground tile 3.1"
+        },
+        "Transform": {
+          "position": [
+            -27.5,
+            -0.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 1
+        },
+        "Tile": {
+          "kind": "DIRT"
+        },
+        "Sprite": {
+          "size": [
+            1,
+            1
+          ],
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 10,
+      "components": {
+        "Name": {
+          "text": "Ground tile 4.0"
+        },
+        "Transform": {
+          "position": [
+            -26.5,
+            0.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 1
+        },
+        "Tile": {
+          "kind": "GRASS"
+        },
+        "Sprite": {
+          "size": [
+            1,
+            1
+          ],
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 11,
+      "components": {
+        "Name": {
+          "text": "Ground tile 4.1"
+        },
+        "Transform": {
+          "position": [
+            -26.5,
+            -0.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 1
+        },
+        "Tile": {
+          "kind": "DIRT"
+        },
+        "Sprite": {
+          "size": [
+            1,
+            1
+          ],
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 12,
+      "components": {
+        "Name": {
+          "text": "Ground tile 5.0"
+        },
+        "Transform": {
+          "position": [
+            -25.5,
+            0.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 1
+        },
+        "Tile": {
+          "kind": "GRASS"
+        },
+        "Sprite": {
+          "size": [
+            1,
+            1
+          ],
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 13,
+      "components": {
+        "Name": {
+          "text": "Ground tile 5.1"
+        },
+        "Transform": {
+          "position": [
+            -25.5,
+            -0.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 1
+        },
+        "Tile": {
+          "kind": "DIRT"
+        },
+        "Sprite": {
+          "size": [
+            1,
+            1
+          ],
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 14,
+      "components": {
+        "Name": {
+          "text": "Ground tile 6.0"
+        },
+        "Transform": {
+          "position": [
+            -24.5,
+            0.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 1
+        },
+        "Tile": {
+          "kind": "GRASS"
+        },
+        "Sprite": {
+          "size": [
+            1,
+            1
+          ],
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 15,
+      "components": {
+        "Name": {
+          "text": "Ground tile 6.1"
+        },
+        "Transform": {
+          "position": [
+            -24.5,
+            -0.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 1
+        },
+        "Tile": {
+          "kind": "DIRT"
+        },
+        "Sprite": {
+          "size": [
+            1,
+            1
+          ],
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 16,
+      "components": {
+        "Name": {
+          "text": "Ground tile 7.0"
+        },
+        "Transform": {
+          "position": [
+            -23.5,
+            0.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 1
+        },
+        "Tile": {
+          "kind": "GRASS"
+        },
+        "Sprite": {
+          "size": [
+            1,
+            1
+          ],
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 17,
+      "components": {
+        "Name": {
+          "text": "Ground tile 7.1"
+        },
+        "Transform": {
+          "position": [
+            -23.5,
+            -0.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 1
+        },
+        "Tile": {
+          "kind": "DIRT"
+        },
+        "Sprite": {
+          "size": [
+            1,
+            1
+          ],
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 18,
+      "components": {
+        "Name": {
+          "text": "Ground tile 8.0"
+        },
+        "Transform": {
+          "position": [
+            -22.5,
+            0.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 1
+        },
+        "Tile": {
+          "kind": "GRASS"
+        },
+        "Sprite": {
+          "size": [
+            1,
+            1
+          ],
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 19,
+      "components": {
+        "Name": {
+          "text": "Ground tile 8.1"
+        },
+        "Transform": {
+          "position": [
+            -22.5,
+            -0.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 1
+        },
+        "Tile": {
+          "kind": "DIRT"
+        },
+        "Sprite": {
+          "size": [
+            1,
+            1
+          ],
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 20,
+      "components": {
+        "Name": {
+          "text": "Ground tile 9.0"
+        },
+        "Transform": {
+          "position": [
+            -21.5,
+            0.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 1
+        },
+        "Tile": {
+          "kind": "GRASS"
+        },
+        "Sprite": {
+          "size": [
+            1,
+            1
+          ],
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 21,
+      "components": {
+        "Name": {
+          "text": "Ground tile 9.1"
+        },
+        "Transform": {
+          "position": [
+            -21.5,
+            -0.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 1
+        },
+        "Tile": {
+          "kind": "DIRT"
+        },
+        "Sprite": {
+          "size": [
+            1,
+            1
+          ],
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 22,
+      "components": {
+        "Name": {
+          "text": "Ground tile 10.0"
+        },
+        "Transform": {
+          "position": [
+            -20.5,
+            0.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 1
+        },
+        "Tile": {
+          "kind": "GRASS"
+        },
+        "Sprite": {
+          "size": [
+            1,
+            1
+          ],
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 23,
+      "components": {
+        "Name": {
+          "text": "Ground tile 10.1"
+        },
+        "Transform": {
+          "position": [
+            -20.5,
+            -0.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 1
+        },
+        "Tile": {
+          "kind": "DIRT"
+        },
+        "Sprite": {
+          "size": [
+            1,
+            1
+          ],
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 24,
+      "components": {
+        "Name": {
+          "text": "Ground tile 11.0"
+        },
+        "Transform": {
+          "position": [
+            -19.5,
+            0.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 1
+        },
+        "Tile": {
+          "kind": "GRASS"
+        },
+        "Sprite": {
+          "size": [
+            1,
+            1
+          ],
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 25,
+      "components": {
+        "Name": {
+          "text": "Ground tile 11.1"
+        },
+        "Transform": {
+          "position": [
+            -19.5,
+            -0.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 1
+        },
+        "Tile": {
+          "kind": "DIRT"
+        },
+        "Sprite": {
+          "size": [
+            1,
+            1
+          ],
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 26,
+      "components": {
+        "Name": {
+          "text": "Ground tile 12.0"
+        },
+        "Transform": {
+          "position": [
+            -18.5,
+            0.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 1
+        },
+        "Tile": {
+          "kind": "GRASS"
+        },
+        "Sprite": {
+          "size": [
+            1,
+            1
+          ],
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 27,
+      "components": {
+        "Name": {
+          "text": "Ground tile 12.1"
+        },
+        "Transform": {
+          "position": [
+            -18.5,
+            -0.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 1
+        },
+        "Tile": {
+          "kind": "DIRT"
+        },
+        "Sprite": {
+          "size": [
+            1,
+            1
+          ],
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 28,
+      "components": {
+        "Name": {
+          "text": "Ground tile 13.0"
+        },
+        "Transform": {
+          "position": [
+            -17.5,
+            0.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 1
+        },
+        "Tile": {
+          "kind": "GRASS"
+        },
+        "Sprite": {
+          "size": [
+            1,
+            1
+          ],
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 29,
+      "components": {
+        "Name": {
+          "text": "Ground tile 13.1"
+        },
+        "Transform": {
+          "position": [
+            -17.5,
+            -0.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 1
+        },
+        "Tile": {
+          "kind": "DIRT"
+        },
+        "Sprite": {
+          "size": [
+            1,
+            1
+          ],
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 30,
+      "components": {
+        "Name": {
+          "text": "Ground tile 14.0"
+        },
+        "Transform": {
+          "position": [
+            -16.5,
+            0.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 1
+        },
+        "Tile": {
+          "kind": "GRASS"
+        },
+        "Sprite": {
+          "size": [
+            1,
+            1
+          ],
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 31,
+      "components": {
+        "Name": {
+          "text": "Ground tile 14.1"
+        },
+        "Transform": {
+          "position": [
+            -16.5,
+            -0.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 1
+        },
+        "Tile": {
+          "kind": "DIRT"
+        },
+        "Sprite": {
+          "size": [
+            1,
+            1
+          ],
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 32,
+      "components": {
+        "Name": {
+          "text": "Ground tile 15.0"
+        },
+        "Transform": {
+          "position": [
+            -15.5,
+            0.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 1
+        },
+        "Tile": {
+          "kind": "GRASS"
+        },
+        "Sprite": {
+          "size": [
+            1,
+            1
+          ],
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 33,
+      "components": {
+        "Name": {
+          "text": "Ground tile 15.1"
+        },
+        "Transform": {
+          "position": [
+            -15.5,
+            -0.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 1
+        },
+        "Tile": {
+          "kind": "DIRT"
+        },
+        "Sprite": {
+          "size": [
+            1,
+            1
+          ],
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 34,
+      "components": {
+        "Name": {
+          "text": "Ground tile 16.0"
+        },
+        "Transform": {
+          "position": [
+            -14.5,
+            0.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 1
+        },
+        "Tile": {
+          "kind": "GRASS"
+        },
+        "Sprite": {
+          "size": [
+            1,
+            1
+          ],
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 35,
+      "components": {
+        "Name": {
+          "text": "Ground tile 16.1"
+        },
+        "Transform": {
+          "position": [
+            -14.5,
+            -0.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 1
+        },
+        "Tile": {
+          "kind": "DIRT"
+        },
+        "Sprite": {
+          "size": [
+            1,
+            1
+          ],
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 36,
+      "components": {
+        "Name": {
+          "text": "Ground tile 17.0"
+        },
+        "Transform": {
+          "position": [
+            -13.5,
+            0.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 1
+        },
+        "Tile": {
+          "kind": "GRASS"
+        },
+        "Sprite": {
+          "size": [
+            1,
+            1
+          ],
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 37,
+      "components": {
+        "Name": {
+          "text": "Ground tile 17.1"
+        },
+        "Transform": {
+          "position": [
+            -13.5,
+            -0.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 1
+        },
+        "Tile": {
+          "kind": "DIRT"
+        },
+        "Sprite": {
+          "size": [
+            1,
+            1
+          ],
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 38,
+      "components": {
+        "Name": {
+          "text": "Ground tile 18.0"
+        },
+        "Transform": {
+          "position": [
+            -12.5,
+            0.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 1
+        },
+        "Tile": {
+          "kind": "GRASS"
+        },
+        "Sprite": {
+          "size": [
+            1,
+            1
+          ],
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 39,
+      "components": {
+        "Name": {
+          "text": "Ground tile 18.1"
+        },
+        "Transform": {
+          "position": [
+            -12.5,
+            -0.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 1
+        },
+        "Tile": {
+          "kind": "DIRT"
+        },
+        "Sprite": {
+          "size": [
+            1,
+            1
+          ],
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 40,
+      "components": {
+        "Name": {
+          "text": "Ground tile 19.0"
+        },
+        "Transform": {
+          "position": [
+            -11.5,
+            0.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 1
+        },
+        "Tile": {
+          "kind": "GRASS"
+        },
+        "Sprite": {
+          "size": [
+            1,
+            1
+          ],
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 41,
+      "components": {
+        "Name": {
+          "text": "Ground tile 19.1"
+        },
+        "Transform": {
+          "position": [
+            -11.5,
+            -0.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 1
+        },
+        "Tile": {
+          "kind": "DIRT"
+        },
+        "Sprite": {
+          "size": [
+            1,
+            1
+          ],
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 42,
+      "components": {
+        "Name": {
+          "text": "Ground tile 20.0"
+        },
+        "Transform": {
+          "position": [
+            -10.5,
+            0.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 1
+        },
+        "Tile": {
+          "kind": "GRASS"
+        },
+        "Sprite": {
+          "size": [
+            1,
+            1
+          ],
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 43,
+      "components": {
+        "Name": {
+          "text": "Ground tile 20.1"
+        },
+        "Transform": {
+          "position": [
+            -10.5,
+            -0.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 1
+        },
+        "Tile": {
+          "kind": "DIRT"
+        },
+        "Sprite": {
+          "size": [
+            1,
+            1
+          ],
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 44,
+      "components": {
+        "Name": {
+          "text": "Ground tile 21.0"
+        },
+        "Transform": {
+          "position": [
+            -9.5,
+            0.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 1
+        },
+        "Tile": {
+          "kind": "GRASS"
+        },
+        "Sprite": {
+          "size": [
+            1,
+            1
+          ],
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 45,
+      "components": {
+        "Name": {
+          "text": "Ground tile 21.1"
+        },
+        "Transform": {
+          "position": [
+            -9.5,
+            -0.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 1
+        },
+        "Tile": {
+          "kind": "DIRT"
+        },
+        "Sprite": {
+          "size": [
+            1,
+            1
+          ],
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 46,
+      "components": {
+        "Name": {
+          "text": "Ground tile 22.0"
+        },
+        "Transform": {
+          "position": [
+            -8.5,
+            0.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 1
+        },
+        "Tile": {
+          "kind": "GRASS"
+        },
+        "Sprite": {
+          "size": [
+            1,
+            1
+          ],
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 47,
+      "components": {
+        "Name": {
+          "text": "Ground tile 22.1"
+        },
+        "Transform": {
+          "position": [
+            -8.5,
+            -0.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 1
+        },
+        "Tile": {
+          "kind": "DIRT"
+        },
+        "Sprite": {
+          "size": [
+            1,
+            1
+          ],
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 48,
+      "components": {
+        "Name": {
+          "text": "Ground tile 23.0"
+        },
+        "Transform": {
+          "position": [
+            -7.5,
+            0.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 1
+        },
+        "Tile": {
+          "kind": "GRASS"
+        },
+        "Sprite": {
+          "size": [
+            1,
+            1
+          ],
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 49,
+      "components": {
+        "Name": {
+          "text": "Ground tile 23.1"
+        },
+        "Transform": {
+          "position": [
+            -7.5,
+            -0.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 1
+        },
+        "Tile": {
+          "kind": "DIRT"
+        },
+        "Sprite": {
+          "size": [
+            1,
+            1
+          ],
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 50,
+      "components": {
+        "Name": {
+          "text": "Ground tile 24.0"
+        },
+        "Transform": {
+          "position": [
+            -6.5,
+            0.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 1
+        },
+        "Tile": {
+          "kind": "GRASS"
+        },
+        "Sprite": {
+          "size": [
+            1,
+            1
+          ],
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 51,
+      "components": {
+        "Name": {
+          "text": "Ground tile 24.1"
+        },
+        "Transform": {
+          "position": [
+            -6.5,
+            -0.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 1
+        },
+        "Tile": {
+          "kind": "DIRT"
+        },
+        "Sprite": {
+          "size": [
+            1,
+            1
+          ],
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 52,
+      "components": {
+        "Name": {
+          "text": "Ground tile 25.0"
+        },
+        "Transform": {
+          "position": [
+            -5.5,
+            0.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 1
+        },
+        "Tile": {
+          "kind": "GRASS"
+        },
+        "Sprite": {
+          "size": [
+            1,
+            1
+          ],
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 53,
+      "components": {
+        "Name": {
+          "text": "Ground tile 25.1"
+        },
+        "Transform": {
+          "position": [
+            -5.5,
+            -0.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 1
+        },
+        "Tile": {
+          "kind": "DIRT"
+        },
+        "Sprite": {
+          "size": [
+            1,
+            1
+          ],
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 54,
+      "components": {
+        "Name": {
+          "text": "Ground tile 26.0"
+        },
+        "Transform": {
+          "position": [
+            -4.5,
+            0.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 1
+        },
+        "Tile": {
+          "kind": "GRASS"
+        },
+        "Sprite": {
+          "size": [
+            1,
+            1
+          ],
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 55,
+      "components": {
+        "Name": {
+          "text": "Ground tile 26.1"
+        },
+        "Transform": {
+          "position": [
+            -4.5,
+            -0.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 1
+        },
+        "Tile": {
+          "kind": "DIRT"
+        },
+        "Sprite": {
+          "size": [
+            1,
+            1
+          ],
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 56,
+      "components": {
+        "Name": {
+          "text": "Ground tile 27.0"
+        },
+        "Transform": {
+          "position": [
+            -3.5,
+            0.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 1
+        },
+        "Tile": {
+          "kind": "GRASS"
+        },
+        "Sprite": {
+          "size": [
+            1,
+            1
+          ],
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 57,
+      "components": {
+        "Name": {
+          "text": "Ground tile 27.1"
+        },
+        "Transform": {
+          "position": [
+            -3.5,
+            -0.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 1
+        },
+        "Tile": {
+          "kind": "DIRT"
+        },
+        "Sprite": {
+          "size": [
+            1,
+            1
+          ],
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 58,
+      "components": {
+        "Name": {
+          "text": "Ground tile 28.0"
+        },
+        "Transform": {
+          "position": [
+            -2.5,
+            0.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 1
+        },
+        "Tile": {
+          "kind": "GRASS"
+        },
+        "Sprite": {
+          "size": [
+            1,
+            1
+          ],
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 59,
+      "components": {
+        "Name": {
+          "text": "Ground tile 28.1"
+        },
+        "Transform": {
+          "position": [
+            -2.5,
+            -0.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 1
+        },
+        "Tile": {
+          "kind": "DIRT"
+        },
+        "Sprite": {
+          "size": [
+            1,
+            1
+          ],
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 60,
+      "components": {
+        "Name": {
+          "text": "Ground tile 29.0"
+        },
+        "Transform": {
+          "position": [
+            -1.5,
+            0.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 1
+        },
+        "Tile": {
+          "kind": "GRASS"
+        },
+        "Sprite": {
+          "size": [
+            1,
+            1
+          ],
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 61,
+      "components": {
+        "Name": {
+          "text": "Ground tile 29.1"
+        },
+        "Transform": {
+          "position": [
+            -1.5,
+            -0.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 1
+        },
+        "Tile": {
+          "kind": "DIRT"
+        },
+        "Sprite": {
+          "size": [
+            1,
+            1
+          ],
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 62,
+      "components": {
+        "Name": {
+          "text": "Ground tile 30.0"
+        },
+        "Transform": {
+          "position": [
+            -0.5,
+            0.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 1
+        },
+        "Tile": {
+          "kind": "GRASS"
+        },
+        "Sprite": {
+          "size": [
+            1,
+            1
+          ],
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 63,
+      "components": {
+        "Name": {
+          "text": "Ground tile 30.1"
+        },
+        "Transform": {
+          "position": [
+            -0.5,
+            -0.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 1
+        },
+        "Tile": {
+          "kind": "DIRT"
+        },
+        "Sprite": {
+          "size": [
+            1,
+            1
+          ],
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 64,
+      "components": {
+        "Name": {
+          "text": "Ground tile 31.0"
+        },
+        "Transform": {
+          "position": [
+            0.5,
+            0.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 1
+        },
+        "Tile": {
+          "kind": "GRASS"
+        },
+        "Sprite": {
+          "size": [
+            1,
+            1
+          ],
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 65,
+      "components": {
+        "Name": {
+          "text": "Ground tile 31.1"
+        },
+        "Transform": {
+          "position": [
+            0.5,
+            -0.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 1
+        },
+        "Tile": {
+          "kind": "DIRT"
+        },
+        "Sprite": {
+          "size": [
+            1,
+            1
+          ],
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 66,
+      "components": {
+        "Name": {
+          "text": "Ground tile 32.0"
+        },
+        "Transform": {
+          "position": [
+            1.5,
+            0.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 1
+        },
+        "Tile": {
+          "kind": "GRASS"
+        },
+        "Sprite": {
+          "size": [
+            1,
+            1
+          ],
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 67,
+      "components": {
+        "Name": {
+          "text": "Ground tile 32.1"
+        },
+        "Transform": {
+          "position": [
+            1.5,
+            -0.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 1
+        },
+        "Tile": {
+          "kind": "DIRT"
+        },
+        "Sprite": {
+          "size": [
+            1,
+            1
+          ],
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 68,
+      "components": {
+        "Name": {
+          "text": "Ground tile 33.0"
+        },
+        "Transform": {
+          "position": [
+            2.5,
+            0.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 1
+        },
+        "Tile": {
+          "kind": "GRASS"
+        },
+        "Sprite": {
+          "size": [
+            1,
+            1
+          ],
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 69,
+      "components": {
+        "Name": {
+          "text": "Ground tile 33.1"
+        },
+        "Transform": {
+          "position": [
+            2.5,
+            -0.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 1
+        },
+        "Tile": {
+          "kind": "DIRT"
+        },
+        "Sprite": {
+          "size": [
+            1,
+            1
+          ],
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 70,
+      "components": {
+        "Name": {
+          "text": "Ground tile 34.0"
+        },
+        "Transform": {
+          "position": [
+            3.5,
+            0.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 1
+        },
+        "Tile": {
+          "kind": "GRASS"
+        },
+        "Sprite": {
+          "size": [
+            1,
+            1
+          ],
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 71,
+      "components": {
+        "Name": {
+          "text": "Ground tile 34.1"
+        },
+        "Transform": {
+          "position": [
+            3.5,
+            -0.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 1
+        },
+        "Tile": {
+          "kind": "DIRT"
+        },
+        "Sprite": {
+          "size": [
+            1,
+            1
+          ],
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 72,
+      "components": {
+        "Name": {
+          "text": "Ground tile 35.0"
+        },
+        "Transform": {
+          "position": [
+            4.5,
+            0.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 1
+        },
+        "Tile": {
+          "kind": "GRASS"
+        },
+        "Sprite": {
+          "size": [
+            1,
+            1
+          ],
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 73,
+      "components": {
+        "Name": {
+          "text": "Ground tile 35.1"
+        },
+        "Transform": {
+          "position": [
+            4.5,
+            -0.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 1
+        },
+        "Tile": {
+          "kind": "DIRT"
+        },
+        "Sprite": {
+          "size": [
+            1,
+            1
+          ],
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 74,
+      "components": {
+        "Name": {
+          "text": "Ground tile 36.0"
+        },
+        "Transform": {
+          "position": [
+            5.5,
+            0.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 1
+        },
+        "Tile": {
+          "kind": "GRASS"
+        },
+        "Sprite": {
+          "size": [
+            1,
+            1
+          ],
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 75,
+      "components": {
+        "Name": {
+          "text": "Ground tile 36.1"
+        },
+        "Transform": {
+          "position": [
+            5.5,
+            -0.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 1
+        },
+        "Tile": {
+          "kind": "DIRT"
+        },
+        "Sprite": {
+          "size": [
+            1,
+            1
+          ],
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 76,
+      "components": {
+        "Name": {
+          "text": "Ground tile 37.0"
+        },
+        "Transform": {
+          "position": [
+            6.5,
+            0.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 1
+        },
+        "Tile": {
+          "kind": "GRASS"
+        },
+        "Sprite": {
+          "size": [
+            1,
+            1
+          ],
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 77,
+      "components": {
+        "Name": {
+          "text": "Ground tile 37.1"
+        },
+        "Transform": {
+          "position": [
+            6.5,
+            -0.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 1
+        },
+        "Tile": {
+          "kind": "DIRT"
+        },
+        "Sprite": {
+          "size": [
+            1,
+            1
+          ],
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 78,
+      "components": {
+        "Name": {
+          "text": "Ground tile 38.0"
+        },
+        "Transform": {
+          "position": [
+            7.5,
+            0.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 1
+        },
+        "Tile": {
+          "kind": "GRASS"
+        },
+        "Sprite": {
+          "size": [
+            1,
+            1
+          ],
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 79,
+      "components": {
+        "Name": {
+          "text": "Ground tile 38.1"
+        },
+        "Transform": {
+          "position": [
+            7.5,
+            -0.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 1
+        },
+        "Tile": {
+          "kind": "DIRT"
+        },
+        "Sprite": {
+          "size": [
+            1,
+            1
+          ],
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 80,
+      "components": {
+        "Name": {
+          "text": "Ground tile 39.0"
+        },
+        "Transform": {
+          "position": [
+            8.5,
+            0.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 1
+        },
+        "Tile": {
+          "kind": "GRASS"
+        },
+        "Sprite": {
+          "size": [
+            1,
+            1
+          ],
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 81,
+      "components": {
+        "Name": {
+          "text": "Ground tile 39.1"
+        },
+        "Transform": {
+          "position": [
+            8.5,
+            -0.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 1
+        },
+        "Tile": {
+          "kind": "DIRT"
+        },
+        "Sprite": {
+          "size": [
+            1,
+            1
+          ],
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 82,
+      "components": {
+        "Name": {
+          "text": "Ground tile 40.0"
+        },
+        "Transform": {
+          "position": [
+            9.5,
+            0.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 1
+        },
+        "Tile": {
+          "kind": "GRASS"
+        },
+        "Sprite": {
+          "size": [
+            1,
+            1
+          ],
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 83,
+      "components": {
+        "Name": {
+          "text": "Ground tile 40.1"
+        },
+        "Transform": {
+          "position": [
+            9.5,
+            -0.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 1
+        },
+        "Tile": {
+          "kind": "DIRT"
+        },
+        "Sprite": {
+          "size": [
+            1,
+            1
+          ],
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 84,
+      "components": {
+        "Name": {
+          "text": "Ground tile 41.0"
+        },
+        "Transform": {
+          "position": [
+            10.5,
+            0.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 1
+        },
+        "Tile": {
+          "kind": "GRASS"
+        },
+        "Sprite": {
+          "size": [
+            1,
+            1
+          ],
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 85,
+      "components": {
+        "Name": {
+          "text": "Ground tile 41.1"
+        },
+        "Transform": {
+          "position": [
+            10.5,
+            -0.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 1
+        },
+        "Tile": {
+          "kind": "DIRT"
+        },
+        "Sprite": {
+          "size": [
+            1,
+            1
+          ],
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 86,
+      "components": {
+        "Name": {
+          "text": "Ground tile 42.0"
+        },
+        "Transform": {
+          "position": [
+            11.5,
+            0.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 1
+        },
+        "Tile": {
+          "kind": "GRASS"
+        },
+        "Sprite": {
+          "size": [
+            1,
+            1
+          ],
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 87,
+      "components": {
+        "Name": {
+          "text": "Ground tile 42.1"
+        },
+        "Transform": {
+          "position": [
+            11.5,
+            -0.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 1
+        },
+        "Tile": {
+          "kind": "DIRT"
+        },
+        "Sprite": {
+          "size": [
+            1,
+            1
+          ],
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 88,
+      "components": {
+        "Name": {
+          "text": "Ground tile 43.0"
+        },
+        "Transform": {
+          "position": [
+            12.5,
+            0.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 1
+        },
+        "Tile": {
+          "kind": "GRASS"
+        },
+        "Sprite": {
+          "size": [
+            1,
+            1
+          ],
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 89,
+      "components": {
+        "Name": {
+          "text": "Ground tile 43.1"
+        },
+        "Transform": {
+          "position": [
+            12.5,
+            -0.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 1
+        },
+        "Tile": {
+          "kind": "DIRT"
+        },
+        "Sprite": {
+          "size": [
+            1,
+            1
+          ],
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 90,
+      "components": {
+        "Name": {
+          "text": "Ground tile 44.0"
+        },
+        "Transform": {
+          "position": [
+            13.5,
+            0.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 1
+        },
+        "Tile": {
+          "kind": "GRASS"
+        },
+        "Sprite": {
+          "size": [
+            1,
+            1
+          ],
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 91,
+      "components": {
+        "Name": {
+          "text": "Ground tile 44.1"
+        },
+        "Transform": {
+          "position": [
+            13.5,
+            -0.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 1
+        },
+        "Tile": {
+          "kind": "DIRT"
+        },
+        "Sprite": {
+          "size": [
+            1,
+            1
+          ],
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 92,
+      "components": {
+        "Name": {
+          "text": "Ground tile 45.0"
+        },
+        "Transform": {
+          "position": [
+            14.5,
+            0.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 1
+        },
+        "Tile": {
+          "kind": "GRASS"
+        },
+        "Sprite": {
+          "size": [
+            1,
+            1
+          ],
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 93,
+      "components": {
+        "Name": {
+          "text": "Ground tile 45.1"
+        },
+        "Transform": {
+          "position": [
+            14.5,
+            -0.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 1
+        },
+        "Tile": {
+          "kind": "DIRT"
+        },
+        "Sprite": {
+          "size": [
+            1,
+            1
+          ],
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 94,
+      "components": {
+        "Name": {
+          "text": "Ground tile 46.0"
+        },
+        "Transform": {
+          "position": [
+            15.5,
+            0.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 1
+        },
+        "Tile": {
+          "kind": "GRASS"
+        },
+        "Sprite": {
+          "size": [
+            1,
+            1
+          ],
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 95,
+      "components": {
+        "Name": {
+          "text": "Ground tile 46.1"
+        },
+        "Transform": {
+          "position": [
+            15.5,
+            -0.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 1
+        },
+        "Tile": {
+          "kind": "DIRT"
+        },
+        "Sprite": {
+          "size": [
+            1,
+            1
+          ],
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 96,
+      "components": {
+        "Name": {
+          "text": "Ground tile 47.0"
+        },
+        "Transform": {
+          "position": [
+            16.5,
+            0.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 1
+        },
+        "Tile": {
+          "kind": "GRASS"
+        },
+        "Sprite": {
+          "size": [
+            1,
+            1
+          ],
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 97,
+      "components": {
+        "Name": {
+          "text": "Ground tile 47.1"
+        },
+        "Transform": {
+          "position": [
+            16.5,
+            -0.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 1
+        },
+        "Tile": {
+          "kind": "DIRT"
+        },
+        "Sprite": {
+          "size": [
+            1,
+            1
+          ],
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 98,
+      "components": {
+        "Name": {
+          "text": "Ground tile 48.0"
+        },
+        "Transform": {
+          "position": [
+            17.5,
+            0.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 1
+        },
+        "Tile": {
+          "kind": "GRASS"
+        },
+        "Sprite": {
+          "size": [
+            1,
+            1
+          ],
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 99,
+      "components": {
+        "Name": {
+          "text": "Ground tile 48.1"
+        },
+        "Transform": {
+          "position": [
+            17.5,
+            -0.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 1
+        },
+        "Tile": {
+          "kind": "DIRT"
+        },
+        "Sprite": {
+          "size": [
+            1,
+            1
+          ],
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 100,
+      "components": {
+        "Name": {
+          "text": "Ground tile 49.0"
+        },
+        "Transform": {
+          "position": [
+            18.5,
+            0.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 1
+        },
+        "Tile": {
+          "kind": "GRASS"
+        },
+        "Sprite": {
+          "size": [
+            1,
+            1
+          ],
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 101,
+      "components": {
+        "Name": {
+          "text": "Ground tile 49.1"
+        },
+        "Transform": {
+          "position": [
+            18.5,
+            -0.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 1
+        },
+        "Tile": {
+          "kind": "DIRT"
+        },
+        "Sprite": {
+          "size": [
+            1,
+            1
+          ],
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 102,
+      "components": {
+        "Name": {
+          "text": "Ground tile 50.0"
+        },
+        "Transform": {
+          "position": [
+            19.5,
+            0.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 1
+        },
+        "Tile": {
+          "kind": "GRASS"
+        },
+        "Sprite": {
+          "size": [
+            1,
+            1
+          ],
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 103,
+      "components": {
+        "Name": {
+          "text": "Ground tile 50.1"
+        },
+        "Transform": {
+          "position": [
+            19.5,
+            -0.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 1
+        },
+        "Tile": {
+          "kind": "DIRT"
+        },
+        "Sprite": {
+          "size": [
+            1,
+            1
+          ],
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 104,
+      "components": {
+        "Name": {
+          "text": "Ground tile 51.0"
+        },
+        "Transform": {
+          "position": [
+            20.5,
+            0.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 1
+        },
+        "Tile": {
+          "kind": "GRASS"
+        },
+        "Sprite": {
+          "size": [
+            1,
+            1
+          ],
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 105,
+      "components": {
+        "Name": {
+          "text": "Ground tile 51.1"
+        },
+        "Transform": {
+          "position": [
+            20.5,
+            -0.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 1
+        },
+        "Tile": {
+          "kind": "DIRT"
+        },
+        "Sprite": {
+          "size": [
+            1,
+            1
+          ],
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 106,
+      "components": {
+        "Name": {
+          "text": "Ground tile 52.0"
+        },
+        "Transform": {
+          "position": [
+            21.5,
+            0.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 1
+        },
+        "Tile": {
+          "kind": "GRASS"
+        },
+        "Sprite": {
+          "size": [
+            1,
+            1
+          ],
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 107,
+      "components": {
+        "Name": {
+          "text": "Ground tile 52.1"
+        },
+        "Transform": {
+          "position": [
+            21.5,
+            -0.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 1
+        },
+        "Tile": {
+          "kind": "DIRT"
+        },
+        "Sprite": {
+          "size": [
+            1,
+            1
+          ],
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 108,
+      "components": {
+        "Name": {
+          "text": "Ground tile 53.0"
+        },
+        "Transform": {
+          "position": [
+            22.5,
+            0.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 1
+        },
+        "Tile": {
+          "kind": "GRASS"
+        },
+        "Sprite": {
+          "size": [
+            1,
+            1
+          ],
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 109,
+      "components": {
+        "Name": {
+          "text": "Ground tile 53.1"
+        },
+        "Transform": {
+          "position": [
+            22.5,
+            -0.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 1
+        },
+        "Tile": {
+          "kind": "DIRT"
+        },
+        "Sprite": {
+          "size": [
+            1,
+            1
+          ],
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 110,
+      "components": {
+        "Name": {
+          "text": "Ground tile 54.0"
+        },
+        "Transform": {
+          "position": [
+            23.5,
+            0.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 1
+        },
+        "Tile": {
+          "kind": "GRASS"
+        },
+        "Sprite": {
+          "size": [
+            1,
+            1
+          ],
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 111,
+      "components": {
+        "Name": {
+          "text": "Ground tile 54.1"
+        },
+        "Transform": {
+          "position": [
+            23.5,
+            -0.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 1
+        },
+        "Tile": {
+          "kind": "DIRT"
+        },
+        "Sprite": {
+          "size": [
+            1,
+            1
+          ],
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 112,
+      "components": {
+        "Name": {
+          "text": "Ground tile 55.0"
+        },
+        "Transform": {
+          "position": [
+            24.5,
+            0.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 1
+        },
+        "Tile": {
+          "kind": "GRASS"
+        },
+        "Sprite": {
+          "size": [
+            1,
+            1
+          ],
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 113,
+      "components": {
+        "Name": {
+          "text": "Ground tile 55.1"
+        },
+        "Transform": {
+          "position": [
+            24.5,
+            -0.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 1
+        },
+        "Tile": {
+          "kind": "DIRT"
+        },
+        "Sprite": {
+          "size": [
+            1,
+            1
+          ],
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 114,
+      "components": {
+        "Name": {
+          "text": "Ground tile 56.0"
+        },
+        "Transform": {
+          "position": [
+            25.5,
+            0.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 1
+        },
+        "Tile": {
+          "kind": "GRASS"
+        },
+        "Sprite": {
+          "size": [
+            1,
+            1
+          ],
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 115,
+      "components": {
+        "Name": {
+          "text": "Ground tile 56.1"
+        },
+        "Transform": {
+          "position": [
+            25.5,
+            -0.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 1
+        },
+        "Tile": {
+          "kind": "DIRT"
+        },
+        "Sprite": {
+          "size": [
+            1,
+            1
+          ],
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 116,
+      "components": {
+        "Name": {
+          "text": "Ground tile 57.0"
+        },
+        "Transform": {
+          "position": [
+            26.5,
+            0.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 1
+        },
+        "Tile": {
+          "kind": "GRASS"
+        },
+        "Sprite": {
+          "size": [
+            1,
+            1
+          ],
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 117,
+      "components": {
+        "Name": {
+          "text": "Ground tile 57.1"
+        },
+        "Transform": {
+          "position": [
+            26.5,
+            -0.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 1
+        },
+        "Tile": {
+          "kind": "DIRT"
+        },
+        "Sprite": {
+          "size": [
+            1,
+            1
+          ],
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 118,
+      "components": {
+        "Name": {
+          "text": "Ground tile 58.0"
+        },
+        "Transform": {
+          "position": [
+            27.5,
+            0.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 1
+        },
+        "Tile": {
+          "kind": "GRASS"
+        },
+        "Sprite": {
+          "size": [
+            1,
+            1
+          ],
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 119,
+      "components": {
+        "Name": {
+          "text": "Ground tile 58.1"
+        },
+        "Transform": {
+          "position": [
+            27.5,
+            -0.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 1
+        },
+        "Tile": {
+          "kind": "DIRT"
+        },
+        "Sprite": {
+          "size": [
+            1,
+            1
+          ],
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 120,
+      "components": {
+        "Name": {
+          "text": "Ground tile 59.0"
+        },
+        "Transform": {
+          "position": [
+            28.5,
+            0.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 1
+        },
+        "Tile": {
+          "kind": "GRASS"
+        },
+        "Sprite": {
+          "size": [
+            1,
+            1
+          ],
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 121,
+      "components": {
+        "Name": {
+          "text": "Ground tile 59.1"
+        },
+        "Transform": {
+          "position": [
+            28.5,
+            -0.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 1
+        },
+        "Tile": {
+          "kind": "DIRT"
+        },
+        "Sprite": {
+          "size": [
+            1,
+            1
+          ],
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 122,
+      "components": {
+        "Name": {
+          "text": "Ground tile 60.0"
+        },
+        "Transform": {
+          "position": [
+            29.5,
+            0.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 1
+        },
+        "Tile": {
+          "kind": "GRASS"
+        },
+        "Sprite": {
+          "size": [
+            1,
+            1
+          ],
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 123,
+      "components": {
+        "Name": {
+          "text": "Ground tile 60.1"
+        },
+        "Transform": {
+          "position": [
+            29.5,
+            -0.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 1
+        },
+        "Tile": {
+          "kind": "DIRT"
+        },
+        "Sprite": {
+          "size": [
+            1,
+            1
+          ],
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 124,
+      "components": {
+        "Name": {
+          "text": "Ground tile 61.0"
+        },
+        "Transform": {
+          "position": [
+            30.5,
+            0.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 1
+        },
+        "Tile": {
+          "kind": "GRASS"
+        },
+        "Sprite": {
+          "size": [
+            1,
+            1
+          ],
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 125,
+      "components": {
+        "Name": {
+          "text": "Ground tile 61.1"
+        },
+        "Transform": {
+          "position": [
+            30.5,
+            -0.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 1
+        },
+        "Tile": {
+          "kind": "DIRT"
+        },
+        "Sprite": {
+          "size": [
+            1,
+            1
+          ],
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 126,
+      "components": {
+        "Name": {
+          "text": "Ledge"
+        },
+        "Transform": {
+          "position": [
+            5.0,
+            3.0,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Rigid_Body_2D": {
+          "kind": "STATIC",
+          "friction": 0.8
+        },
+        "Collider_2D": {
+          "size": [
+            3,
+            1
+          ]
+        }
+      }
+    },
+    {
+      "id": 127,
+      "components": {
+        "Name": {
+          "text": "Ledge tile 0.0"
+        },
+        "Transform": {
+          "position": [
+            -1.0,
+            0.0,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 126
+        },
+        "Tile": {
+          "kind": "BRICK"
+        },
+        "Sprite": {
+          "size": [
+            1,
+            1
+          ],
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 128,
+      "components": {
+        "Name": {
+          "text": "Ledge tile 1.0"
+        },
+        "Transform": {
+          "position": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 126
+        },
+        "Tile": {
+          "kind": "BRICK"
+        },
+        "Sprite": {
+          "size": [
+            1,
+            1
+          ],
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 129,
+      "components": {
+        "Name": {
+          "text": "Ledge tile 2.0"
+        },
+        "Transform": {
+          "position": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 126
+        },
+        "Tile": {
+          "kind": "BRICK"
+        },
+        "Sprite": {
+          "size": [
+            1,
+            1
+          ],
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 130,
+      "components": {
+        "Name": {
+          "text": "High ledge"
+        },
+        "Transform": {
+          "position": [
+            9.5,
+            5.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Rigid_Body_2D": {
+          "kind": "STATIC",
+          "friction": 0.8
+        },
+        "Collider_2D": {
+          "size": [
+            2,
+            1
+          ]
+        }
+      }
+    },
+    {
+      "id": 131,
+      "components": {
+        "Name": {
+          "text": "High ledge tile 0.0"
+        },
+        "Transform": {
+          "position": [
+            -0.5,
+            0.0,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 130
+        },
+        "Tile": {
+          "kind": "BRICK"
+        },
+        "Sprite": {
+          "size": [
+            1,
+            1
+          ],
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 132,
+      "components": {
+        "Name": {
+          "text": "High ledge tile 1.0"
+        },
+        "Transform": {
+          "position": [
+            0.5,
+            0.0,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 130
+        },
+        "Tile": {
+          "kind": "BRICK"
+        },
+        "Sprite": {
+          "size": [
+            1,
+            1
+          ],
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 133,
+      "components": {
+        "Name": {
+          "text": "Far ledge"
+        },
+        "Transform": {
+          "position": [
+            20.5,
+            3.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Rigid_Body_2D": {
+          "kind": "STATIC",
+          "friction": 0.8
+        },
+        "Collider_2D": {
+          "size": [
+            4,
+            1
+          ]
+        }
+      }
+    },
+    {
+      "id": 134,
+      "components": {
+        "Name": {
+          "text": "Far ledge tile 0.0"
+        },
+        "Transform": {
+          "position": [
+            -1.5,
+            0.0,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 133
+        },
+        "Tile": {
+          "kind": "BRICK"
+        },
+        "Sprite": {
+          "size": [
+            1,
+            1
+          ],
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 135,
+      "components": {
+        "Name": {
+          "text": "Far ledge tile 1.0"
+        },
+        "Transform": {
+          "position": [
+            -0.5,
+            0.0,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 133
+        },
+        "Tile": {
+          "kind": "BRICK"
+        },
+        "Sprite": {
+          "size": [
+            1,
+            1
+          ],
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 136,
+      "components": {
+        "Name": {
+          "text": "Far ledge tile 2.0"
+        },
+        "Transform": {
+          "position": [
+            0.5,
+            0.0,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 133
+        },
+        "Tile": {
+          "kind": "BRICK"
+        },
+        "Sprite": {
+          "size": [
+            1,
+            1
+          ],
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 137,
+      "components": {
+        "Name": {
+          "text": "Far ledge tile 3.0"
+        },
+        "Transform": {
+          "position": [
+            1.5,
+            0.0,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 133
+        },
+        "Tile": {
+          "kind": "BRICK"
+        },
+        "Sprite": {
+          "size": [
+            1,
+            1
+          ],
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 138,
+      "components": {
+        "Name": {
+          "text": "Wall"
+        },
+        "Transform": {
+          "position": [
+            -26.0,
+            3.0,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Rigid_Body_2D": {
+          "kind": "STATIC",
+          "friction": 0.8
+        },
+        "Collider_2D": {
+          "size": [
+            1,
+            4
+          ]
+        }
+      }
+    },
+    {
+      "id": 139,
+      "components": {
+        "Name": {
+          "text": "Wall tile 0.0"
+        },
+        "Transform": {
+          "position": [
+            0.0,
+            1.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 138
+        },
+        "Tile": {
+          "kind": "BRICK"
+        },
+        "Sprite": {
+          "size": [
+            1,
+            1
+          ],
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 140,
+      "components": {
+        "Name": {
+          "text": "Wall tile 0.1"
+        },
+        "Transform": {
+          "position": [
+            0.0,
+            0.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 138
+        },
+        "Tile": {
+          "kind": "BRICK"
+        },
+        "Sprite": {
+          "size": [
+            1,
+            1
+          ],
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 141,
+      "components": {
+        "Name": {
+          "text": "Wall tile 0.2"
+        },
+        "Transform": {
+          "position": [
+            0.0,
+            -0.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 138
+        },
+        "Tile": {
+          "kind": "BRICK"
+        },
+        "Sprite": {
+          "size": [
+            1,
+            1
+          ],
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 142,
+      "components": {
+        "Name": {
+          "text": "Wall tile 0.3"
+        },
+        "Transform": {
+          "position": [
+            0.0,
+            -1.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 138
+        },
+        "Tile": {
+          "kind": "BRICK"
+        },
+        "Sprite": {
+          "size": [
+            1,
+            1
+          ],
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 143,
+      "components": {
+        "Name": {
+          "text": "Moving platform"
+        },
+        "Transform": {
+          "position": [
+            13.0,
+            2.0,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Rigid_Body_2D": {
+          "kind": "KINEMATIC",
+          "friction": 1.0
+        },
+        "Collider_2D": {
+          "size": [
+            3,
+            0.5
+          ]
+        },
+        "Mover": {
+          "axis": [
+            0,
+            1,
+            0
+          ],
+          "distance": 1.8,
+          "seconds": 5
+        }
+      }
+    },
+    {
+      "id": 144,
+      "components": {
+        "Name": {
+          "text": "Moving tile 0"
+        },
+        "Transform": {
+          "position": [
+            -1.0,
+            0.0,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 143
+        },
+        "Tile": {
+          "kind": "BRICK"
+        },
+        "Sprite": {
+          "size": [
+            1,
+            0.5
+          ],
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 145,
+      "components": {
+        "Name": {
+          "text": "Moving tile 1"
+        },
+        "Transform": {
+          "position": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 143
+        },
+        "Tile": {
+          "kind": "BRICK"
+        },
+        "Sprite": {
+          "size": [
+            1,
+            0.5
+          ],
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 146,
+      "components": {
+        "Name": {
+          "text": "Moving tile 2"
+        },
+        "Transform": {
+          "position": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 143
+        },
+        "Tile": {
+          "kind": "BRICK"
+        },
+        "Sprite": {
+          "size": [
+            1,
+            0.5
+          ],
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 147,
+      "components": {
+        "Name": {
+          "text": "Crate 0"
+        },
+        "Transform": {
+          "position": [
+            22.0,
+            1.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Rigid_Body_2D": {
+          "density": 1,
+          "friction": 0.6
+        },
+        "Collider_2D": {
+          "size": [
+            0.9,
+            0.9
+          ]
+        },
+        "Tile": {
+          "kind": "CRATE"
+        },
+        "Sprite": {
+          "size": [
+            0.9,
+            0.9
+          ],
+          "layer": 1
+        }
+      }
+    },
+    {
+      "id": 148,
+      "components": {
+        "Name": {
+          "text": "Crate 1"
+        },
+        "Transform": {
+          "position": [
+            22.0,
+            2.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Rigid_Body_2D": {
+          "density": 1,
+          "friction": 0.6
+        },
+        "Collider_2D": {
+          "size": [
+            0.9,
+            0.9
+          ]
+        },
+        "Tile": {
+          "kind": "CRATE"
+        },
+        "Sprite": {
+          "size": [
+            0.9,
+            0.9
+          ],
+          "layer": 1
+        }
+      }
+    },
+    {
+      "id": 149,
+      "components": {
+        "Name": {
+          "text": "Crate 2"
+        },
+        "Transform": {
+          "position": [
+            22.8,
+            1.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Rigid_Body_2D": {
+          "density": 1,
+          "friction": 0.6
+        },
+        "Collider_2D": {
+          "size": [
+            0.9,
+            0.9
+          ]
+        },
+        "Tile": {
+          "kind": "CRATE"
+        },
+        "Sprite": {
+          "size": [
+            0.9,
+            0.9
+          ],
+          "layer": 1
+        }
+      }
+    },
+    {
+      "id": 150,
+      "components": {
+        "Name": {
+          "text": "Ball 0"
+        },
+        "Transform": {
+          "position": [
+            7.0,
+            8.0,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Rigid_Body_2D": {
+          "restitution": 0.7
+        },
+        "Collider_2D": {
+          "shape": "CIRCLE",
+          "radius": 0.4
+        },
+        "Tile": {
+          "kind": "BALL"
+        },
+        "Sprite": {
+          "size": [
+            0.8,
+            0.8
+          ],
+          "layer": 1
+        }
+      }
+    },
+    {
+      "id": 151,
+      "components": {
+        "Name": {
+          "text": "Ball 1"
+        },
+        "Transform": {
+          "position": [
+            7.3,
+            9.2,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Rigid_Body_2D": {
+          "restitution": 0.7
+        },
+        "Collider_2D": {
+          "shape": "CIRCLE",
+          "radius": 0.4
+        },
+        "Tile": {
+          "kind": "BALL"
+        },
+        "Sprite": {
+          "size": [
+            0.8,
+            0.8
+          ],
+          "layer": 1
+        }
+      }
+    },
+    {
+      "id": 152,
+      "components": {
+        "Name": {
+          "text": "Ball 2"
+        },
+        "Transform": {
+          "position": [
+            7.6,
+            10.4,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Rigid_Body_2D": {
+          "restitution": 0.7
+        },
+        "Collider_2D": {
+          "shape": "CIRCLE",
+          "radius": 0.4
+        },
+        "Tile": {
+          "kind": "BALL"
+        },
+        "Sprite": {
+          "size": [
+            0.8,
+            0.8
+          ],
+          "layer": 1
+        }
+      }
+    },
+    {
+      "id": 153,
+      "components": {
+        "Name": {
+          "text": "Ball 3"
+        },
+        "Transform": {
+          "position": [
+            7.9,
+            11.6,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Rigid_Body_2D": {
+          "restitution": 0.7
+        },
+        "Collider_2D": {
+          "shape": "CIRCLE",
+          "radius": 0.4
+        },
+        "Tile": {
+          "kind": "BALL"
+        },
+        "Sprite": {
+          "size": [
+            0.8,
+            0.8
+          ],
+          "layer": 1
+        }
+      }
+    },
+    {
+      "id": 154,
+      "components": {
+        "Name": {
+          "text": "Coin 0"
+        },
+        "Transform": {
+          "position": [
+            2.0,
+            1.7,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Rigid_Body_2D": {
+          "kind": "STATIC",
+          "sensor": true
+        },
+        "Collider_2D": {
+          "shape": "CIRCLE",
+          "radius": 0.35
+        }
+      }
+    },
+    {
+      "id": 155,
+      "components": {
+        "Name": {
+          "text": "Coin picture 0"
+        },
+        "Transform": {
+          "position": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 154
+        },
+        "Tile": {
+          "kind": "COIN"
+        },
+        "Sprite": {
+          "size": [
+            0.7,
+            0.7
+          ],
+          "layer": 2
+        },
+        "Coin": {
+          "spin": 3
+        }
+      }
+    },
+    {
+      "id": 156,
+      "components": {
+        "Name": {
+          "text": "Coin 1"
+        },
+        "Transform": {
+          "position": [
+            2.7,
+            2.3,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Rigid_Body_2D": {
+          "kind": "STATIC",
+          "sensor": true
+        },
+        "Collider_2D": {
+          "shape": "CIRCLE",
+          "radius": 0.35
+        }
+      }
+    },
+    {
+      "id": 157,
+      "components": {
+        "Name": {
+          "text": "Coin picture 1"
+        },
+        "Transform": {
+          "position": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 156
+        },
+        "Tile": {
+          "kind": "COIN"
+        },
+        "Sprite": {
+          "size": [
+            0.7,
+            0.7
+          ],
+          "layer": 2
+        },
+        "Coin": {
+          "spin": 3
+        }
+      }
+    },
+    {
+      "id": 158,
+      "components": {
+        "Name": {
+          "text": "Coin 2"
+        },
+        "Transform": {
+          "position": [
+            3.4,
+            2.9,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Rigid_Body_2D": {
+          "kind": "STATIC",
+          "sensor": true
+        },
+        "Collider_2D": {
+          "shape": "CIRCLE",
+          "radius": 0.35
+        }
+      }
+    },
+    {
+      "id": 159,
+      "components": {
+        "Name": {
+          "text": "Coin picture 2"
+        },
+        "Transform": {
+          "position": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 158
+        },
+        "Tile": {
+          "kind": "COIN"
+        },
+        "Sprite": {
+          "size": [
+            0.7,
+            0.7
+          ],
+          "layer": 2
+        },
+        "Coin": {
+          "spin": 3
+        }
+      }
+    },
+    {
+      "id": 160,
+      "components": {
+        "Name": {
+          "text": "Coin 3"
+        },
+        "Transform": {
+          "position": [
+            4.5,
+            4.1,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Rigid_Body_2D": {
+          "kind": "STATIC",
+          "sensor": true
+        },
+        "Collider_2D": {
+          "shape": "CIRCLE",
+          "radius": 0.35
+        }
+      }
+    },
+    {
+      "id": 161,
+      "components": {
+        "Name": {
+          "text": "Coin picture 3"
+        },
+        "Transform": {
+          "position": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 160
+        },
+        "Tile": {
+          "kind": "COIN"
+        },
+        "Sprite": {
+          "size": [
+            0.7,
+            0.7
+          ],
+          "layer": 2
+        },
+        "Coin": {
+          "spin": 3
+        }
+      }
+    },
+    {
+      "id": 162,
+      "components": {
+        "Name": {
+          "text": "Coin 4"
+        },
+        "Transform": {
+          "position": [
+            5.5,
+            4.1,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Rigid_Body_2D": {
+          "kind": "STATIC",
+          "sensor": true
+        },
+        "Collider_2D": {
+          "shape": "CIRCLE",
+          "radius": 0.35
+        }
+      }
+    },
+    {
+      "id": 163,
+      "components": {
+        "Name": {
+          "text": "Coin picture 4"
+        },
+        "Transform": {
+          "position": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 162
+        },
+        "Tile": {
+          "kind": "COIN"
+        },
+        "Sprite": {
+          "size": [
+            0.7,
+            0.7
+          ],
+          "layer": 2
+        },
+        "Coin": {
+          "spin": 3
+        }
+      }
+    },
+    {
+      "id": 164,
+      "components": {
+        "Name": {
+          "text": "Coin 5"
+        },
+        "Transform": {
+          "position": [
+            6.5,
+            4.1,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Rigid_Body_2D": {
+          "kind": "STATIC",
+          "sensor": true
+        },
+        "Collider_2D": {
+          "shape": "CIRCLE",
+          "radius": 0.35
+        }
+      }
+    },
+    {
+      "id": 165,
+      "components": {
+        "Name": {
+          "text": "Coin picture 5"
+        },
+        "Transform": {
+          "position": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 164
+        },
+        "Tile": {
+          "kind": "COIN"
+        },
+        "Sprite": {
+          "size": [
+            0.7,
+            0.7
+          ],
+          "layer": 2
+        },
+        "Coin": {
+          "spin": 3
+        }
+      }
+    },
+    {
+      "id": 166,
+      "components": {
+        "Name": {
+          "text": "Coin 6"
+        },
+        "Transform": {
+          "position": [
+            9.2,
+            6.7,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Rigid_Body_2D": {
+          "kind": "STATIC",
+          "sensor": true
+        },
+        "Collider_2D": {
+          "shape": "CIRCLE",
+          "radius": 0.35
+        }
+      }
+    },
+    {
+      "id": 167,
+      "components": {
+        "Name": {
+          "text": "Coin picture 6"
+        },
+        "Transform": {
+          "position": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 166
+        },
+        "Tile": {
+          "kind": "COIN"
+        },
+        "Sprite": {
+          "size": [
+            0.7,
+            0.7
+          ],
+          "layer": 2
+        },
+        "Coin": {
+          "spin": 3
+        }
+      }
+    },
+    {
+      "id": 168,
+      "components": {
+        "Name": {
+          "text": "Coin 7"
+        },
+        "Transform": {
+          "position": [
+            10.1,
+            6.7,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Rigid_Body_2D": {
+          "kind": "STATIC",
+          "sensor": true
+        },
+        "Collider_2D": {
+          "shape": "CIRCLE",
+          "radius": 0.35
+        }
+      }
+    },
+    {
+      "id": 169,
+      "components": {
+        "Name": {
+          "text": "Coin picture 7"
+        },
+        "Transform": {
+          "position": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 168
+        },
+        "Tile": {
+          "kind": "COIN"
+        },
+        "Sprite": {
+          "size": [
+            0.7,
+            0.7
+          ],
+          "layer": 2
+        },
+        "Coin": {
+          "spin": 3
+        }
+      }
+    },
+    {
+      "id": 170,
+      "components": {
+        "Name": {
+          "text": "Coin 8"
+        },
+        "Transform": {
+          "position": [
+            19.5,
+            5.1,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Rigid_Body_2D": {
+          "kind": "STATIC",
+          "sensor": true
+        },
+        "Collider_2D": {
+          "shape": "CIRCLE",
+          "radius": 0.35
+        }
+      }
+    },
+    {
+      "id": 171,
+      "components": {
+        "Name": {
+          "text": "Coin picture 8"
+        },
+        "Transform": {
+          "position": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 170
+        },
+        "Tile": {
+          "kind": "COIN"
+        },
+        "Sprite": {
+          "size": [
+            0.7,
+            0.7
+          ],
+          "layer": 2
+        },
+        "Coin": {
+          "spin": 3
+        }
+      }
+    },
+    {
+      "id": 172,
+      "components": {
+        "Name": {
+          "text": "Coin 9"
+        },
+        "Transform": {
+          "position": [
+            20.5,
+            5.1,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Rigid_Body_2D": {
+          "kind": "STATIC",
+          "sensor": true
+        },
+        "Collider_2D": {
+          "shape": "CIRCLE",
+          "radius": 0.35
+        }
+      }
+    },
+    {
+      "id": 173,
+      "components": {
+        "Name": {
+          "text": "Coin picture 9"
+        },
+        "Transform": {
+          "position": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 172
+        },
+        "Tile": {
+          "kind": "COIN"
+        },
+        "Sprite": {
+          "size": [
+            0.7,
+            0.7
+          ],
+          "layer": 2
+        },
+        "Coin": {
+          "spin": 3
+        }
+      }
+    },
+    {
+      "id": 174,
+      "components": {
+        "Name": {
+          "text": "Coin 10"
+        },
+        "Transform": {
+          "position": [
+            21.5,
+            5.1,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Rigid_Body_2D": {
+          "kind": "STATIC",
+          "sensor": true
+        },
+        "Collider_2D": {
+          "shape": "CIRCLE",
+          "radius": 0.35
+        }
+      }
+    },
+    {
+      "id": 175,
+      "components": {
+        "Name": {
+          "text": "Coin picture 10"
+        },
+        "Transform": {
+          "position": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 174
+        },
+        "Tile": {
+          "kind": "COIN"
+        },
+        "Sprite": {
+          "size": [
+            0.7,
+            0.7
+          ],
+          "layer": 2
+        },
+        "Coin": {
+          "spin": 3
+        }
+      }
+    },
+    {
+      "id": 176,
+      "components": {
+        "Name": {
+          "text": "Coin 11"
+        },
+        "Transform": {
+          "position": [
+            -4.0,
+            1.4,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Rigid_Body_2D": {
+          "kind": "STATIC",
+          "sensor": true
+        },
+        "Collider_2D": {
+          "shape": "CIRCLE",
+          "radius": 0.35
+        }
+      }
+    },
+    {
+      "id": 177,
+      "components": {
+        "Name": {
+          "text": "Coin picture 11"
+        },
+        "Transform": {
+          "position": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 176
+        },
+        "Tile": {
+          "kind": "COIN"
+        },
+        "Sprite": {
+          "size": [
+            0.7,
+            0.7
+          ],
+          "layer": 2
+        },
+        "Coin": {
+          "spin": 3
+        }
+      }
+    },
+    {
+      "id": 178,
+      "components": {
+        "Name": {
+          "text": "Coin 12"
+        },
+        "Transform": {
+          "position": [
+            -2.8,
+            1.4,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Rigid_Body_2D": {
+          "kind": "STATIC",
+          "sensor": true
+        },
+        "Collider_2D": {
+          "shape": "CIRCLE",
+          "radius": 0.35
+        }
+      }
+    },
+    {
+      "id": 179,
+      "components": {
+        "Name": {
+          "text": "Coin picture 12"
+        },
+        "Transform": {
+          "position": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 178
+        },
+        "Tile": {
+          "kind": "COIN"
+        },
+        "Sprite": {
+          "size": [
+            0.7,
+            0.7
+          ],
+          "layer": 2
+        },
+        "Coin": {
+          "spin": 3
+        }
+      }
+    },
+    {
+      "id": 180,
+      "components": {
+        "Name": {
+          "text": "Coin 13"
+        },
+        "Transform": {
+          "position": [
+            -1.6,
+            1.4,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Rigid_Body_2D": {
+          "kind": "STATIC",
+          "sensor": true
+        },
+        "Collider_2D": {
+          "shape": "CIRCLE",
+          "radius": 0.35
+        }
+      }
+    },
+    {
+      "id": 181,
+      "components": {
+        "Name": {
+          "text": "Coin picture 13"
+        },
+        "Transform": {
+          "position": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 180
+        },
+        "Tile": {
+          "kind": "COIN"
+        },
+        "Sprite": {
+          "size": [
+            0.7,
+            0.7
+          ],
+          "layer": 2
+        },
+        "Coin": {
+          "spin": 3
+        }
+      }
+    },
+    {
+      "id": 182,
+      "components": {
+        "Name": {
+          "text": "Coin 14"
+        },
+        "Transform": {
+          "position": [
+            -0.4,
+            1.4,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Rigid_Body_2D": {
+          "kind": "STATIC",
+          "sensor": true
+        },
+        "Collider_2D": {
+          "shape": "CIRCLE",
+          "radius": 0.35
+        }
+      }
+    },
+    {
+      "id": 183,
+      "components": {
+        "Name": {
+          "text": "Coin picture 14"
+        },
+        "Transform": {
+          "position": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Parent": {
+          "entity": 182
+        },
+        "Tile": {
+          "kind": "COIN"
+        },
+        "Sprite": {
+          "size": [
+            0.7,
+            0.7
+          ],
+          "layer": 2
+        },
+        "Coin": {
+          "spin": 3
+        }
+      }
+    },
+    {
+      "id": 184,
+      "components": {
+        "Name": {
+          "text": "Hero"
+        },
+        "Transform": {
+          "position": [
+            -6.0,
+            1.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Rigid_Body_2D": {
+          "fixed_rotation": true,
+          "friction": 0.0
+        },
+        "Collider_2D": {
+          "size": [
+            0.6,
+            0.9
+          ]
+        },
+        "Hero_2D": {},
+        "Tile": {
+          "kind": "HERO"
+        },
+        "Sprite": {
+          "size": [
+            0.9,
+            1.0
+          ],
+          "layer": 3
+        }
+      }
+    },
+    {
+      "id": 185,
+      "components": {
+        "Name": {
+          "text": "Score"
+        },
+        "Transform": {
+          "position": [
+            14.0,
+            14.0,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Text_Label": {
+          "text": "Coins 0",
+          "size": 22,
+          "color": "#fff395ff",
+          "screen_space": true
+        }
+      }
+    },
+    {
+      "id": 186,
+      "components": {
+        "Name": {
+          "text": "HUD 1"
+        },
+        "Transform": {
+          "position": [
+            14.0,
+            44.0,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Text_Label": {
+          "text": "Platformer: the 2D physics world with sprites painted in code. A and D run,",
+          "size": 15,
+          "color": "#ffffffff",
+          "screen_space": true
+        }
+      }
+    },
+    {
+      "id": 187,
+      "components": {
+        "Name": {
+          "text": "HUD 2"
+        },
+        "Transform": {
+          "position": [
+            14.0,
+            66.0,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Text_Label": {
+          "text": "Space jumps (the hero asks a raycast whether there is ground underfoot), coins",
+          "size": 15,
+          "color": "#ffffffff",
+          "screen_space": true
+        }
+      }
+    },
+    {
+      "id": 188,
+      "components": {
+        "Name": {
+          "text": "HUD 3"
+        },
+        "Transform": {
+          "position": [
+            14.0,
+            88.0,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Text_Label": {
+          "text": "are sensors, the platform is kinematic. F2 draws the 2D wireframes.",
+          "size": 15,
+          "color": "#ffffffff",
+          "screen_space": true
+        }
+      }
+    },
+    {
+      "id": 189,
+      "components": {
+        "Name": {
+          "text": "HUD 4"
+        },
+        "Transform": {
+          "position": [
+            14.0,
+            110.0,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Text_Label": {
+          "text": "1 Gallery   2 Terrain   3 Physics   4 Town   5 Platformer   6 Network lab",
+          "size": 15,
+          "color": "#ffffffff",
+          "screen_space": true
+        }
+      }
+    },
+    {
+      "id": 190,
+      "components": {
+        "Name": {
+          "text": "Showcase hub"
+        },
+        "Transform": {
+          "position": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Hub": {}
+      }
+    }
+  ]
+}

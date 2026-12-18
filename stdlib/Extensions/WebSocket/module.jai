@@ -482,7 +482,9 @@ check_close :: (data: [] u8, offset: s64) -> Ws_Error {
 
 #load "handshake.jai";
 
-#if OS != .WASM {
+#if OS == .WASM {
+    #load "wasm.jai";
+} else {
     #load "connection.jai";
 }
 

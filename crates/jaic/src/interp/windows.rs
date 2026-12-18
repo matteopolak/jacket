@@ -309,6 +309,29 @@ impl WindowsCalls {
                 write_u64(arg(0), ns / 100 + 116_444_736_000_000_000);
                 0
             }
+            // The sandbox's local time is UTC, so the conversions to and from it copy the record.
+            WinFn::FileTimeToSystemTime => {
+                let ticks = super::sandbox::guest::read_u64(arg(0));
+
+                write_system_time(arg(1), ticks);
+                1
+            }
+            WinFn::SystemTimeToFileTime => match read_system_time(arg(0)) {
+                Some(ticks) => {
+                    write_u64(arg(1), ticks);
+                    1
+                }
+                None => self.fail(ERROR_INVALID_PARAMETER),
+            },
+            WinFn::SystemTimeToTzSpecificLocalTimeEx | WinFn::TzSpecificLocalTimeToSystemTimeEx => {
+                match read_system_time(arg(1)) {
+                    Some(ticks) => {
+                        write_system_time(arg(2), ticks);
+                        1
+                    }
+                    None => self.fail(ERROR_INVALID_PARAMETER),
+                }
+            }
             WinFn::QueryPerformanceCounter => {
                 write_u64(arg(0), backend.monotonic_ns() / 100);
                 1
@@ -780,4 +803,74 @@ impl WindowsCalls {
 
         Some(result.unwrap_or_else(|error| self.fail(error)))
     }
+}
+
+/// The days from 1601-01-01 to 1970-01-01.
+const DAYS_TO_UNIX_EPOCH: i64 = 134_774;
+
+/// The `SYSTEMTIME` at `at` for `ticks` of 100 ns since 1601.
+fn write_system_time(at: u64, ticks: u64) {
+    let seconds = ticks / 10_000_000;
+    let (days, second) = (
+        (seconds / 86_400) as i64 - DAYS_TO_UNIX_EPOCH,
+        seconds % 86_400,
+    );
+    // Civil date from days since 1970 (Howard Hinnant's algorithm).
+    let z = days + 719_468;
+    let era = z.div_euclid(146_097);
+    let day_of_era = z.rem_euclid(146_097);
+    let year_of_era =
+        (day_of_era - day_of_era / 1_460 + day_of_era / 36_524 - day_of_era / 146_096) / 365;
+    let day_of_year = day_of_era - (365 * year_of_era + year_of_era / 4 - year_of_era / 100);
+    let shifted = (5 * day_of_year + 2) / 153;
+    let day = day_of_year - (153 * shifted + 2) / 5 + 1;
+    let month = if shifted < 10 {
+        shifted + 3
+    } else {
+        shifted - 9
+    };
+    let year = year_of_era + era * 400 + i64::from(month <= 2);
+    let weekday = (days + 4).rem_euclid(7);
+    let fields = [
+        year as u16,
+        month as u16,
+        weekday as u16,
+        day as u16,
+        (second / 3_600) as u16,
+        (second % 3_600 / 60) as u16,
+        (second % 60) as u16,
+        (ticks / 10_000 % 1_000) as u16,
+    ];
+
+    for (i, field) in fields.iter().enumerate() {
+        super::sandbox::guest::write_bytes(at + 2 * i as u64, &field.to_le_bytes());
+    }
+}
+
+/// The ticks of 100 ns since 1601 of the `SYSTEMTIME` at `at`, if it names a day.
+fn read_system_time(at: u64) -> Option<u64> {
+    let bytes = read_bytes(at, 16);
+    let field = |i: usize| i64::from(u16::from_le_bytes([bytes[2 * i], bytes[2 * i + 1]]));
+    let (year, month, day) = (field(0), field(1), field(3));
+
+    if !(1..=12).contains(&month) || !(1..=31).contains(&day) || year < 1601 {
+        return None;
+    }
+
+    let y = year - i64::from(month <= 2);
+    let era = y.div_euclid(400);
+    let year_of_era = y.rem_euclid(400);
+    let shifted = if month > 2 {
+        month - 3
+    } else {
+        month + 9
+    };
+    let day_of_year = (153 * shifted + 2) / 5 + day - 1;
+    let day_of_era = year_of_era * 365 + year_of_era / 4 - year_of_era / 100 + day_of_year;
+    let days = era * 146_097 + day_of_era - 719_468 + DAYS_TO_UNIX_EPOCH;
+    let seconds = days * 86_400 + field(4) * 3_600 + field(5) * 60 + field(6);
+
+    u64::try_from(seconds * 1_000 + field(7))
+        .ok()
+        .map(|ms| ms * 10_000)
 }

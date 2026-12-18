@@ -126,6 +126,7 @@ get_process_result :: (process: *Process, timeout_ms := -1) -> success: bool, Pr
         if waited < 0 {
             state.failed = true;
             state.ready = true;
+            release_lifeline(state);
             return false, Process_Result.{};
         }
 
@@ -145,6 +146,7 @@ get_process_result :: (process: *Process, timeout_ms := -1) -> success: bool, Pr
     }
 
     state.ready = true;
+    release_lifeline(state);
 
     if Posix_Api_Process.WIFEXITED(status) state.result = .{ type = .EXITED, exit_code = Posix_Api_Process.WEXITSTATUS(status) };
     else if Posix_Api_Process.WIFSIGNALED(status) state.result = .{ type = .SIGNALED, signal = Posix_Api_Process.WTERMSIG(status) };

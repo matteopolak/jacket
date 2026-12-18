@@ -10,6 +10,7 @@ The jaic Jai compiler and interpreter, built for `wasm32-unknown-unknown`. The s
 | `jai_wasm.wasm` | Compiler, interpreter and language server. It takes no host imports. |
 | `engine.mjs` | Optional JavaScript glue: `createEngine(bytes)` returns `{ play(files, main, { budget }), lsp(message) }`. |
 | `jaifmt-playground.jai` | Formatter driver. Run it with `play` to format `/workspace/main.jai`. |
+| `aot_host.mjs`, `wasi_host.mjs`, `wasm_imports.mjs` | Not in the playground bundle: they run a game compiled ahead of time (`jacket build --target web`) on a page, with the same host files (see [the WebAssembly target](../../../docs/targets/wasm-target.md#web-builds)). `instantiateProgram(bytes, { host, assets })` adapts the host functions to the module's imports and `run()` starts it. |
 | `build-metadata.json` | Compiler commit, Rust toolchain and the module's SHA-256. |
 
 ```js

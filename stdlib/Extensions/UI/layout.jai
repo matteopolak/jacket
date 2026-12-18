@@ -27,6 +27,11 @@ layout_tree :: (ui: *UI_State) {
 
         measure(ui, root);
         arrange(ui, root, window, window);
+
+        if ui.overlay_root {
+            measure(ui, ui.overlay_root);
+            arrange(ui, ui.overlay_root, window, window);
+        }
     }
 
     ui.layout_pending = !settled;
@@ -94,9 +99,9 @@ measure :: (ui: *UI_State, node: *Node) -> bool {
     return changed;
 }
 
-natural_size :: (ui: *UI_State, node: *Node) -> Vector2 {
+natural_size :: (ui: *UI_State, node: *Node) -> Vec2 {
     style := node.style;
-    size := Vector2.{ 0, 0 };
+    size := Vec2.{ 0, 0 };
 
     if node.kind == .TEXT {
         metrics := font_metrics(*ui.text, node.text_style.font, node.text_style.size);
@@ -163,12 +168,12 @@ natural_size :: (ui: *UI_State, node: *Node) -> Vector2 {
     return size;
 }
 
-main_size :: (axis: Layout_Axis, v: Vector2) -> float {
+main_size :: (axis: Layout_Axis, v: Vec2) -> float {
     if axis == .HORIZONTAL return v.x;
     return v.y;
 }
 
-cross_size :: (axis: Layout_Axis, v: Vector2) -> float {
+cross_size :: (axis: Layout_Axis, v: Vec2) -> float {
     if axis == .HORIZONTAL return v.y;
     return v.x;
 }
@@ -245,7 +250,8 @@ arrange_children :: (ui: *UI_State, node: *Node) {
     if node.axis == .STACK {
         for child: children {
             rect := inner;
-            if style.align != .STRETCH rect = aligned_in(inner, child.natural, style.align, style.align);
+            if child.placement != .NONE rect = placed_rect(ui, child);
+            else if style.align != .STRETCH rect = aligned_in(inner, child.natural, style.align, style.align);
             arrange(ui, child, rect, child_clip);
         }
 
@@ -356,12 +362,12 @@ arrange_virtual :: (ui: *UI_State, node: *Node, space: UI_Rect, clip: UI_Rect) {
 main_of :: (node: *Node, child: *Node, index: int, extent: float) -> float {
     size := main_size(node.axis, child.natural);
 
-    if node.role == .SPLIT && index == 0 return first_pane_size(size, node.split_min, node.split_max, extent);
+    if node.role == .SPLIT && index == 0 return first_pane_size(size, node.split_min, node.split_max, extent, root_ui(node.ui).theme_value.divider_size);
 
     return size;
 }
 
-aligned_in :: (outer: UI_Rect, size: Vector2, horizontal: Layout_Align, vertical: Layout_Align) -> UI_Rect {
+aligned_in :: (outer: UI_Rect, size: Vec2, horizontal: Layout_Align, vertical: Layout_Align) -> UI_Rect {
     rect := UI_Rect.{ outer.x, outer.y, size.x, size.y };
 
     if horizontal == .CENTER rect.x += (outer.w - size.x) / 2;

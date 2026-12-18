@@ -25,6 +25,8 @@ main :: () {
     assert(contains(text, "count: s32 = cast(s32) (7);"), "a member takes the value of the initializer");
     assert(contains(text, "name: Inner = .{null, 99}"), "a record member takes its own record's values");
     assert(contains(text, "mode: Mode = ") && contains(text, "Fast"), "an enum member takes the enumerator");
+    assert(contains(text, "tiny: Tiny = .{null, cast(u8) (5)}"), "an unsigned value in a record is written as its member's type");
+    assert(contains(text, "holder: Holder = .{Tiny.{null, cast(u8) (5)}}"), "so is one in a record nested in the default");
     assert(!contains(text, "scale: float64 ="), "a zero is no default");
     assert(!contains(text, "user: *void ="), "NULL is no default");
     assert(!contains(text, "a: s32 ="), "a record without a macro has no defaults");

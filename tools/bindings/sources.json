@@ -926,7 +926,7 @@
           "CoreGraphics"
         ],
         "linux": ["-lasound"],
-        "windows": ["-lwinmm", "-luser32"]
+        "windows": ["-lole32", "-lwinmm", "-luser32"]
       }
     },
     "portable_clipboard": {

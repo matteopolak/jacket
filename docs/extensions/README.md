@@ -13,7 +13,7 @@
 | `Time` | Civil time, exact instants, TZif zones and calendar-aware spans | [time](time.md) |
 | `Archive` | bounded ZIP/ZIP64 and TAR codecs, CRC checks and safe extraction | [archive](archive.md) |
 | `Build_Profile` | the build profile a build was started with, and `apply_build_profile` for a workspace a metaprogram creates | [build-profile](build-profile.md) |
-| `System` | environment variables, running programs with captured output and exit status, host and user name | [system](system.md) |
+| `System` | environment variables, running programs with captured output and exit status, shared libraries, host and user name | [system](system.md) |
 | `Testing` | `@test` procedures, checks, subtests and a leak-checking allocator, run by `jacket test` | [testing](testing.md) |
 | `Fuzz` | deterministic argument generators and procedure fuzz runners | [fuzz](fuzz.md) |
 | `Args` | typed, compile-time-generated command-line parser (clap-like); `jaifmt` uses it | [args](args.md) |
@@ -34,6 +34,7 @@
 | `Assets` | `load_asset`: a program's files from disk natively, over `fetch` in the playground | [assets](assets.md) |
 | `Grpc` | TLS HTTP/2 RPC client/server, all four modes and typed generated services | [gRPC](grpc.md), [independent interop](../maintainers/tools/grpc-interop.md) |
 | `WebSocket` | RFC 6455 messages, permessage-deflate and fiber client/server upgrades | [websocket](websocket.md) |
+| `Udp` | non-blocking IPv4 UDP datagram sockets for games and discovery | [udp](udp.md) |
 | `Http` | sans-IO HTTP/1.x codec, plus a fiber server and client | [codec](http-codec.md), [server](http-server.md), [client](http-client.md), [HTTP/2](http2.md) |
 | `SIMD` | portable fixed-width vectors | [simd](simd.md) |
 | `Color` | typed sRGB, linear, Oklab, Oklch, HSV and HSL colors, hex codes, perceptual mixing and alpha compositing | [color](color.md) |

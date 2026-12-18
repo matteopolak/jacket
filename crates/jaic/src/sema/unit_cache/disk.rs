@@ -96,16 +96,19 @@ pub struct DiskStore {
 
 /// Names the build of the compiler that is running by what is in its file, so a rebuilt compiler
 /// does not read what another build kept. Made once per process. The file is read once: the
-/// stamp is kept in `root` beside the file's path, size and time, and a compiler whose file has
+/// stamp is kept in `memo`, a folder of the user's that every project shares, beside the file's path, size and time, and a compiler whose file has
 /// all three as before is not read again. A compiler whose file cannot be read gets a name no
 /// other run has: it keeps nothing anyone reads.
-pub fn build_stamp(root: &Path) -> u64 {
+pub fn build_stamp(memo: Option<&Path>) -> u64 {
     static STAMP: std::sync::OnceLock<u64> = std::sync::OnceLock::new();
 
     *STAMP.get_or_init(|| {
         std::env::current_exe()
             .ok()
-            .and_then(|exe| remembered_stamp(root, &exe))
+            .and_then(|exe| match memo {
+                Some(folder) => remembered_stamp(folder, &exe),
+                None => content_stamp(&exe),
+            })
             .unwrap_or_else(|| {
                 let mut hasher = std::hash::DefaultHasher::new();
 
@@ -166,12 +169,14 @@ pub fn remembered_stamp(root: &Path, exe: &Path) -> Option<u64> {
 
 /// A hash of the bytes of the file at `path` and the version of the compiler.
 pub fn content_stamp(path: &Path) -> Option<u64> {
+    use std::hash::BuildHasher;
     use std::io::Read;
 
     let mut file = std::fs::File::open(path).ok()?;
     let mut hasher = crate::fxhash::FxHasher::default();
     let mut chunk = vec![0_u8; 1 << 20];
     let mut length = 0_u64;
+    let bulk = foldhash::fast::FixedState::with_seed(0x9e37_79b9_7f4a_7c15);
 
     env!("CARGO_PKG_VERSION").hash(&mut hasher);
 
@@ -183,7 +188,7 @@ pub fn content_stamp(path: &Path) -> Option<u64> {
         }
 
         length += n as u64;
-        hasher.write(&chunk[..n]);
+        hasher.write_u64(bulk.hash_one(&chunk[..n]));
     }
 
     length.hash(&mut hasher);
@@ -191,10 +196,9 @@ pub fn content_stamp(path: &Path) -> Option<u64> {
 }
 
 fn key_hash(key: &str) -> u64 {
-    let mut hasher = std::hash::DefaultHasher::new();
+    use std::hash::BuildHasher;
 
-    key.hash(&mut hasher);
-    hasher.finish()
+    foldhash::fast::FixedState::with_seed(0x2545_f491_4f6c_dd1d).hash_one(key)
 }
 
 impl DiskStore {

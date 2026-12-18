@@ -274,6 +274,17 @@ def windows_toolchain(plat, env=None):
     return select_windows_toolchain(instances, generators, plat, env)
 
 
+def prepare_build_tree(builddir, source):
+    """CMake refuses a tree configured for another source folder, as after the folder moves."""
+    cache = builddir / "CMakeCache.txt"
+    if not cache.exists():
+        return
+    home = re.search(r"^CMAKE_HOME_DIRECTORY:INTERNAL=(.*)$", cache.read_text(), re.MULTILINE)
+    if home and Path(home[1]).resolve() != Path(source).resolve():
+        print(f"SDL3: clearing CMake tree {builddir} configured for {home[1]}")
+        shutil.rmtree(builddir)
+
+
 def prepare_windows_build_tree(builddir, args):
     """CMake forbids changing generator/instance/platform/toolset in an existing tree."""
     cache = builddir / "CMakeCache.txt"
@@ -475,6 +486,7 @@ def build(out, plat, cache=None, offline=False, jobs=2):
         for option in options
         if option.startswith(("-DCMAKE_OSX_", "-DCMAKE_MSVC_RUNTIME_LIBRARY="))
     ]
+    prepare_build_tree(builddir, ROOT / "tools/native_libs/sdl3")
     if plat.startswith("windows"):
         toolchain = windows_toolchain(plat)
         print("SDL3 Windows toolchain: " + json.dumps(toolchain), flush=True)

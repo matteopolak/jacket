@@ -47,7 +47,9 @@ export const BUNDLE_FILES = [
   'README.md',
   'THIRD_PARTY.md',
   'THIRD_PARTY_RUST.txt',
+  'audio_host.mjs',
   'build-metadata.json',
+  'canvas_input.mjs',
   'engine.mjs',
   'examples.json',
   'jai_wasm.wasm',
@@ -55,6 +57,7 @@ export const BUNDLE_FILES = [
   'jaifmt.wasm',
   'webgpu_bindings.generated.mjs',
   'webgpu_host.mjs',
+  'websocket_host.mjs',
 ];
 /** Version of examples.json, the index of the example workspaces (tools/browser/build_scripting_wasm.py). */
 export const EXAMPLES_SCHEMA_VERSION = 2;
@@ -182,6 +185,21 @@ export async function inspectAssets(directory: string): Promise<BuildMetadata> {
     imports(await readFile(path.join(directory, 'webgpu_bindings.generated.mjs'), 'utf8')),
     [],
     'webgpu_bindings.generated.mjs must be self-contained',
+  );
+  assert.deepEqual(
+    imports(await readFile(path.join(directory, 'canvas_input.mjs'), 'utf8')),
+    [],
+    'canvas_input.mjs must be self-contained',
+  );
+  assert.deepEqual(
+    imports(await readFile(path.join(directory, 'audio_host.mjs'), 'utf8')),
+    [],
+    'audio_host.mjs must be self-contained',
+  );
+  assert.deepEqual(
+    imports(await readFile(path.join(directory, 'websocket_host.mjs'), 'utf8')),
+    [],
+    'websocket_host.mjs must be self-contained',
   );
   return metadata;
 }

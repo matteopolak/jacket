@@ -638,7 +638,7 @@
         "jacket.compileTime.runInEditor": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "Let compile-time code (`#run`, build metaprograms) in a trusted workspace read the real environment, use compile-time services and start programs (on macOS and Linux, for at most five seconds each). Off, a `#run` that reads an environment variable or starts a program shows `(needs the build)` instead of a made-up value. An untrusted workspace never runs compile-time code."
+          "markdownDescription": "Let compile-time code (`#run`, build metaprograms) in a trusted workspace read the real environment, use compile-time services and start programs (for at most five seconds each). Off, a `#run` that reads an environment variable or starts a program shows `(needs the build)` instead of a made-up value. An untrusted workspace never runs compile-time code."
         },
         "jacket.compileTime.costLensSteps": {
           "type": "integer",

@@ -1,0 +1,412 @@
+// The editor's UI driven without a window: the panes built into a headless UI, the theme, the dock
+// layout, detached panes, and clicks and keys reaching the models.
+
+#import "Basic";
+#import "Extensions/Linear";
+#import "String";
+#import "Input";
+#import "File";
+#import "Extensions/Testing";
+#import "Extensions/UI";
+#import,dir "../modules/Engine_Math";
+#import,dir "../modules/Engine";
+#import,dir "../editor";
+
+// A game, a headless UI and an editor with the demo scene, torn down in reverse by `editor_ui_stop`.
+Editor_Rig :: struct {
+    game: *Game;
+    ui: UI_State;
+    ed: *Editor;
+}
+
+editor_ui_start :: (rig: *Editor_Rig, scene := true) {
+    rig.game = create_game(.{ window = false, threads = 0 });
+    rig.ui = headless(.{ width = 1400, height = 900 });
+    rig.ed = create_editor(rig.game, *rig.ui, null, .{
+        layout_path = "/tmp/jacket_editor_test_layout.json",
+        preferences_path = "/tmp/jacket_editor_test_preferences.json",
+        theme_dir = "/tmp",
+        demo_scene = scene,
+    });
+    frame_all(*rig.ui);
+}
+
+editor_ui_stop :: (rig: *Editor_Rig) {
+    close_editor(rig.ed);
+    free(*rig.ui);
+    destroy_game(rig.game);
+}
+
+editor_ui_shows :: (rig: *Editor_Rig, text: string) -> bool {
+    return find_label(*rig.ui, text) != null;
+}
+
+editor_ui_builds_every_pane :: (t: *Test) {
+    rig: Editor_Rig;
+
+    editor_ui_start(*rig);
+    defer editor_ui_stop(*rig);
+
+    // The default layout shows one tab of each group; select each pane in turn and make sure it builds.
+    for pane: EDITOR_PANES {
+        dock_select(rig.ed.dock, pane.id);
+        frame_all(*rig.ui);
+        expect(dock_is_open(rig.ed.dock, pane.id));
+    }
+
+    // The hierarchy lists the demo scene.
+    dock_select(rig.ed.dock, "hierarchy");
+    frame_all(*rig.ui);
+    expect(editor_ui_shows(*rig, "Hierarchy"));
+    expect(hierarchy_rows(rig.ed, "").count >= 8); // painted on a canvas, so read from the model
+} @test
+
+editor_ui_selecting_shows_the_inspector :: (t: *Test) {
+    rig: Editor_Rig;
+
+    editor_ui_start(*rig);
+    defer editor_ui_stop(*rig);
+
+    crate := find_entity(*rig.game.world, "Crate");
+
+    expect(is_valid(crate));
+    select_only(rig.ed, crate);
+    editor_frame(rig.ed, 1.0 / 60);
+    frame_all(*rig.ui);
+
+    expect(editor_ui_shows(*rig, "Transform"));
+    expect(editor_ui_shows(*rig, "Mesh_Renderer") || editor_ui_shows(*rig, "Mesh Renderer"));
+
+    // Editing through the model repaints the inspector's widgets without a rebuild.
+    transform := component_target(crate, component_id(Transform));
+    fields := struct_fields(type_info(Transform),, temp);
+
+    set_field_vector(rig.ed, transform, find_field(fields, "position").*, .{ 4, 5, 6, 0 });
+    editor_frame(rig.ed, 1.0 / 60);
+    frame_all(*rig.ui);
+    expect(get(*rig.game.world, crate, Transform).position == Vec3.{ 4, 5, 6 });
+
+    // Selecting nothing empties it.
+    clear_selection(rig.ed);
+    editor_frame(rig.ed, 1.0 / 60);
+    frame_all(*rig.ui);
+    expect(!editor_ui_shows(*rig, "Mesh_Renderer") && !editor_ui_shows(*rig, "Mesh Renderer"));
+} @test
+
+editor_ui_clicking_the_hierarchy_selects :: (t: *Test) {
+    rig: Editor_Rig;
+
+    editor_ui_start(*rig);
+    defer editor_ui_stop(*rig);
+
+    dock_select(rig.ed.dock, "hierarchy");
+    frame_all(*rig.ui);
+
+    rows := hierarchy_rows(rig.ed, "");
+
+    expect(rows.count > 2);
+
+    hierarchy_click(rig.ed, rows[0].entity, .{});
+    expect(is_selected(rig.ed, rows[0].entity));
+    hierarchy_click(rig.ed, rows[2].entity, .{ shift = true });
+    expect(is_selected(rig.ed, rows[0].entity) && is_selected(rig.ed, rows[2].entity));
+    hierarchy_click(rig.ed, rows[2].entity, .{ ctrl = true });
+    expect(!is_selected(rig.ed, rows[2].entity));
+    hierarchy_click(rig.ed, rows[1].entity, .{});
+    expect_equal(rig.ed.selection.count, 1);
+
+    // Dropping on a row reparents; on empty space unparents.
+    select_only(rig.ed, rows[0].entity);
+    expect_equal(hierarchy_drop(rig.ed, rows[1].entity), 1);
+    expect_equal(parent_of(*rig.game.world, rows[0].entity), rows[1].entity);
+    expect_equal(hierarchy_drop(rig.ed, NO_ENTITY), 1);
+    expect_equal(parent_of(*rig.game.world, rows[0].entity), NO_ENTITY);
+} @test
+
+editor_ui_toolbar_play_and_stop :: (t: *Test) {
+    rig: Editor_Rig;
+
+    editor_ui_start(*rig);
+    defer editor_ui_stop(*rig);
+
+    before := scene_to_string(*rig.game.world, *rig.game.assets);
+
+    defer Basic.free(before.data);
+
+    click(*rig.ui, find_label(*rig.ui, "Play"));
+    frame_all(*rig.ui);
+    expect(is_playing(rig.ed));
+    for 1..20 editor_frame(rig.ed, 1.0 / 60);
+
+    frame_all(*rig.ui);
+
+    click(*rig.ui, find_label(*rig.ui, "Stop"));
+    frame_all(*rig.ui);
+    expect(!is_playing(rig.ed));
+
+    after := scene_to_string(*rig.game.world, *rig.game.assets);
+
+    defer Basic.free(after.data);
+    expect_equal(after, before);
+} @test
+
+editor_ui_theme_round_trips_and_applies :: (t: *Test) {
+    rig: Editor_Rig;
+
+    editor_ui_start(*rig);
+    defer editor_ui_stop(*rig);
+
+    path := "/tmp/jacket_editor_test_theme.json";
+    original := theme_to_json(rig.ed.theme);
+
+    defer Basic.free(original.data);
+
+    // An edit through the pane's model reaches the UI at once, and is one undo step.
+    edited := rig.ed.theme;
+    edited.accent = .{ 1, 0, 0, 1 };
+    edited.radius = 9;
+    expect(set_theme_value(rig.ed, edited, "Edit theme"));
+    frame_all(*rig.ui);
+    expect(rig.ui.theme_value.accent == Color.{ 1, 0, 0, 1 });
+    expect_equal(rig.ui.theme_value.radius, 9.0);
+
+    // Save, change again, load: the file brings the edit back.
+    expect(theme_save(rig.ed, path));
+    theme_preset(rig.ed, .LIGHT);
+    expect(rig.ui.theme_value.accent != Color.{ 1, 0, 0, 1 });
+    expect_equal(theme_load(rig.ed, path), "");
+    expect(rig.ui.theme_value.accent == Color.{ 1, 0, 0, 1 });
+
+    saved := theme_to_json(rig.ed.theme);
+
+    defer Basic.free(saved.data);
+    file, ok := read_entire_file(path);
+
+    defer Basic.free(file.data);
+    expect(ok);
+    expect_equal(file, saved);
+
+    // Undo walks back to the starting theme.
+    while can_undo(rig.ed) undo(rig.ed);
+
+    back := theme_to_json(rig.ed.theme);
+
+    defer Basic.free(back.data);
+    expect_equal(back, original);
+    expect(rig.ui.theme_value.accent == rig.ed.theme.accent);
+
+    // A bad file is an error, not a crash.
+    expect(theme_load(rig.ed, "/tmp/jacket_editor_test_no_such_theme.json") != "");
+} @test
+
+editor_ui_dock_layout_round_trips :: (t: *Test) {
+    rig: Editor_Rig;
+
+    editor_ui_start(*rig);
+    defer editor_ui_stop(*rig);
+
+    dock_move(rig.ed.dock, "console", "viewport", .LEFT);
+    frame_all(*rig.ui);
+    expect(editor_save_layout(rig.ed));
+    saved := dock_save(rig.ed.dock, true);
+
+    defer Basic.free(saved.data);
+
+    expect_equal(editor_reset_layout(rig.ed), "");
+    frame_all(*rig.ui);
+    reset := dock_save(rig.ed.dock, true);
+
+    defer Basic.free(reset.data);
+    expect(reset != saved);
+
+    expect_equal(editor_load_layout(rig.ed), "");
+    frame_all(*rig.ui);
+    loaded := dock_save(rig.ed.dock, true);
+
+    defer Basic.free(loaded.data);
+    expect_equal(loaded, saved);
+
+    // A second editor starts from the saved layout.
+    rig2: Editor_Rig;
+
+    editor_ui_start(*rig2);
+    defer editor_ui_stop(*rig2);
+    again := dock_save(rig2.ed.dock, true);
+
+    defer Basic.free(again.data);
+    expect_equal(again, saved);
+
+    editor_reset_layout(rig.ed);
+    editor_save_layout(rig.ed); // leave the default behind
+} @test
+
+editor_ui_panes_detach_and_redock :: (t: *Test) {
+    rig: Editor_Rig;
+
+    editor_ui_start(*rig);
+    defer editor_ui_stop(*rig);
+    editor_reset_layout(rig.ed);
+    frame_all(*rig.ui);
+
+    expect_equal(window_count(*rig.ui), 1);
+    window := editor_detach_pane(rig.ed, "profiler", 600, 80);
+
+    frame_all(*rig.ui);
+    expect_equal(window_count(*rig.ui), 2);
+    expect(dock_window(rig.ed.dock, "profiler") == window);
+
+    // The pane keeps working in its window.
+    for 1..5 editor_frame(rig.ed, 1.0 / 60);
+
+    frame_all(*rig.ui);
+
+    editor_attach_pane(rig.ed, "profiler");
+    frame_all(*rig.ui);
+    expect_equal(window_count(*rig.ui), 1);
+    expect(dock_window(rig.ed.dock, "profiler") == MAIN_WINDOW);
+} @test
+
+editor_ui_shortcuts :: (t: *Test) {
+    rig: Editor_Rig;
+
+    editor_ui_start(*rig);
+    defer editor_ui_stop(*rig);
+
+    box := create_entity(rig.ed, .BOX);
+    // The primary modifier: Cmd on macOS, Ctrl elsewhere.
+    primary: Modifiers;
+
+    #if OS == .MACOS primary.super = true;
+    else primary.ctrl = true;
+
+    expect(editor_shortcut(rig.ed, cast(Key_Code) #char "Z", primary));
+    expect(!alive(*rig.game.world, box));
+    expect(editor_shortcut(rig.ed, cast(Key_Code) #char "Y", primary));
+    expect(alive(*rig.game.world, find_entity(*rig.game.world, "Box")));
+
+    expect(editor_shortcut(rig.ed, cast(Key_Code) #char "E", .{}));
+    expect(rig.ed.gizmo.mode == .ROTATE);
+    expect(editor_shortcut(rig.ed, cast(Key_Code) #char "R", .{}));
+    expect(rig.ed.gizmo.mode == .SCALE);
+    expect(editor_shortcut(rig.ed, cast(Key_Code) #char "W", .{}));
+    expect(rig.ed.gizmo.mode == .TRANSLATE);
+
+    // The tool keys work whichever pane has the focus, but not while typing.
+    click(*rig.ui, find_label(*rig.ui, "Floor"));
+    send_key(*rig.ui, cast(Key_Code) #char "E");
+    frame(*rig.ui);
+    expect(rig.ed.gizmo.mode == .ROTATE);
+    focus_node(*rig.ui, find_label(*rig.ui, "Search"));
+    send_key(*rig.ui, cast(Key_Code) #char "R");
+    frame(*rig.ui);
+    expect(rig.ed.gizmo.mode == .ROTATE);
+
+    select_only(rig.ed, find_entity(*rig.game.world, "Floor"));
+    count := entity_count(*rig.game.world);
+
+    expect(editor_shortcut(rig.ed, Key_Code.DELETE, .{}));
+    expect_equal(entity_count(*rig.game.world), count - 1);
+} @test
+
+editor_ui_net_adapter_reports_state :: (t: *Test) {
+    rig: Editor_Rig;
+
+    editor_ui_start(*rig, false);
+    defer editor_ui_stop(*rig);
+
+    // Joining nothing fails with a message and leaves the editor usable.
+    expect(editor_net_status(rig.ed) != "");
+    editor_net_stop(rig.ed);
+} @test
+
+editor_ui_timer_drives_frames :: (t: *Test) {
+    // What `run_app` does: the caller mounts `editor_build`, and the UI's timers run the frames.
+    game := create_game(.{ window = false, threads = 0 });
+
+    defer destroy_game(game);
+    ui := headless(.{ width = 1200, height = 800 });
+
+    defer free(*ui);
+
+    ed := create_editor(game, *ui, null, .{
+        layout_path = "/tmp/jacket_editor_test_layout2.json", preferences_path = "/tmp/jacket_editor_test_preferences2.json", demo_scene = false, external_mount = true, drive_frames = true,
+    });
+
+    defer close_editor(ed);
+
+    mount(*ui, ed, editor_build);
+    frame_all(*ui);
+    expect(find_label(*ui, "Hierarchy") != null);
+
+    start := ed.frames;
+
+    for 1..10 {
+        ui.now += 1.0 / 60;
+        frame_all(*ui);
+    }
+
+    expect(ed.frames >= start + 8);
+    expect(ed.last_frame_dt > 0 && ed.last_frame_dt < 0.1);
+} @test
+
+editor_frames_follow_the_preferences :: (t: *Test) {
+    prefs: Editor_Preferences;
+
+    // The display paces a focused editor; behind other apps it slows down.
+    expect_equal(frame_interval(prefs, true), 1.0 / 240);
+    expect_equal(frame_interval(prefs, false), 1.0 / 10);
+
+    prefs.frame_rate_limit = 30;
+    expect_equal(frame_interval(prefs, true), 1.0 / 30);
+    prefs.background_frame_rate = 60;
+    expect_equal(frame_interval(prefs, false), 1.0 / 30);
+
+    // Without vsync or a limit it draws as fast as it can.
+    prefs = .{ vsync = false };
+    expect_equal(frame_interval(prefs, true), 0.0);
+} @test
+
+editor_preferences_are_saved_when_edited :: (t: *Test) {
+    rig: Editor_Rig;
+
+    editor_ui_start(*rig);
+    defer editor_ui_stop(*rig);
+    ed := rig.ed;
+
+    dock_select(ed.dock, "preferences");
+    chrome_settle(*rig);
+    expect(find_label(*rig.ui, "Performance") != null);
+
+    ed.preferences.frame_rate_limit = 72;
+    ed.on_raw_change.proc(ed.on_raw_change.data, cast(*u8) *ed.preferences);
+
+    ed.preferences = .{};
+    editor_load_preferences(ed);
+    expect_equal(ed.preferences.frame_rate_limit, 72);
+
+    ed.preferences = .{};
+    editor_save_preferences(ed);
+} @test
+
+editor_idle_frames_do_no_ui_work :: (t: *Test) {
+    rig: Editor_Rig;
+
+    editor_ui_start(*rig);
+    defer editor_ui_stop(*rig);
+    ui := *rig.ui;
+
+    select_only(rig.ed, find_entity(*rig.game.world, "Floor"));
+    for 1..3 chrome_settle(*rig);
+
+    // Nothing changed: nothing paints, so nothing needs presenting.
+    reset_stats(ui);
+    chrome_settle(*rig);
+    expect_equal(ui.stats.nodes_painted, 0);
+    expect_equal(ui.stats.commands_written, 0);
+
+    // Turning the grid off repaints the viewport's tool buttons, not the rest.
+    rig.ed.show_grid = !rig.ed.show_grid;
+    reset_stats(ui);
+    chrome_settle(*rig);
+    expect(ui.stats.nodes_painted > 0 && ui.stats.nodes_painted <= 12);
+} @test

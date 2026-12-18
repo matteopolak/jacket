@@ -1,7 +1,7 @@
 ---
 source: crates/jaic/tests/diagnostic_messages_syntax.rs
 ---
-<added string 1>:1:19: error[lex-hex-float-bit]: a hex float bit pattern requires 4, 8 or 16 hex digits
+<added string 1>:1:19: error[lex-hex-float-bit]: a hex float bit pattern requires 4, 8, 16 or 32 hex digits
     main :: () { x := 0h1; }
                       ^^^
 help: write the bits of the float after `0h`, such as `0h3F800000` for a 32-bit `1.0`

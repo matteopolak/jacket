@@ -92,7 +92,7 @@ By default jaic builds a native executable. Options may come before or after the
 | `-threads <n>` | threads in the pool that code generation and other parallel work share (default: one per core) |
 | `-parse_threads <n>` | threads that parse files ahead of the checker (0 parses serially) |
 | `-serial_parse` | parse every file on the checking thread |
-| `-cache <dir>` | keep what the compiler learns about the library in this folder between runs, so the next compile of a program that uses it starts from it (removed with `jacket clean`) |
+| `-cache <dir>` | keep what the compiler learns about the library, and the machine code of each function an unoptimized Cranelift build made, in this folder between runs, so the next compile of a program starts from it and compiles only the functions that changed (removed with `jacket clean`) |
 
 ##### Plugins
 
@@ -711,6 +711,7 @@ Path lists use the platform separator (`:` on Linux and macOS, `;` on Windows). 
 | `JACKET_TEST_REQUIRE_TOOLS` | When set, a Rust test whose external tool (a linker, `llvm-pdbutil`, a cross compiler) is missing fails instead of skipping. CI sets it. | unset: a test whose tool is missing skips | tests |
 | `JAIC_ABI_CLANG` | The `clang` the C ABI tests compare against. | `clang` | tests |
 | `JAIC_ABI_CROSS` | Cross targets the C ABI tests also compile for, as a comma list of specs. | unset | tests |
+| `JAIC_COMPILE_TIME_ENVIRONMENT_TEST` | A variable the compile-time environment test sets, to check that compile-time code of a 32-bit or big-endian target reads it. | unset | tests |
 | `JAIC_CORPUS_ROOT` | The checkout whose `corpus/upstream` and `stdlib` the corpus sweep parses. | the repository | tests |
 | `JAIC_CORPUS_STAGE` | How far the corpus sweep takes each file. | `parse` | tests |
 | `JAIC_DIGEST_DIR` | The folder `ide_facts_golden::sweep` writes the editor-fact digests of the examples and compiler regressions to, to compare two builds. | unset: the sweep test refuses to run | tests |

@@ -49,6 +49,18 @@ while running {
 
 Only `update_events` sees these changes. The plain `Input` pump drops them.
 
+## Monitors and window rectangles
+
+`get_monitors()` lists the monitors, the primary first: position, size, work area (without panels and the menu bar) and scale. Release the array with `array_free`. `monitor_at(monitors, x, y)` finds the one holding a point.
+
+`get_window_rect(window)` and `set_window_rect(window, x, y, w, h)` read and move the content area of a window, in the window system's units.
+
+- Linux: XRandR (loaded at run time, so it is optional) and `_NET_WORKAREA`; without XRandR the root window is one monitor. X11 has one scale per screen.
+- Windows: `EnumDisplayMonitors` with per-monitor DPI.
+- macOS: `NSScreen`, with the y axis flipped to put the origin at the top left.
+
+A window that moves to a monitor with another scale gets a `Scale_Event`, as in [Scale changes](#scale-changes). The [UI](ui.md) windows use this.
+
 ## Closing a window
 
 `close_window(window)` closes a window made by `Window_Creation` on macOS, Windows and Linux. It detaches composition, ends the scale watch, drops queued events for the window and then destroys it, so programs that listen to the window lifecycle hear about it as on any other close. Call `destroy_native_menu` first, on the window thread. Closing twice is harmless on Linux; on Windows and macOS the window must not be used afterwards.

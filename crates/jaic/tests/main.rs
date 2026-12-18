@@ -96,6 +96,8 @@ mod frozen_determinism;
 mod generic_pointers;
 #[path = "getrect_clipboard_dependency.rs"]
 mod getrect_clipboard_dependency;
+#[path = "hex_float_literals.rs"]
+mod hex_float_literals;
 #[path = "host_long_double.rs"]
 mod host_long_double;
 #[path = "host_runs.rs"]
@@ -146,6 +148,8 @@ mod interception;
 mod interfaces;
 #[path = "interp_division.rs"]
 mod interp_division;
+#[path = "interp_fused_ops.rs"]
+mod interp_fused_ops;
 #[path = "interp_inline.rs"]
 mod interp_inline;
 #[path = "interp_stack_trace.rs"]
@@ -356,6 +360,8 @@ fn every_test_file_is_built() {
 
 #[path = "ir_codec.rs"]
 mod ir_codec;
+#[path = "negated_literals.rs"]
+mod negated_literals;
 #[path = "table_memory.rs"]
 mod table_memory;
 #[path = "unit_bodies.rs"]

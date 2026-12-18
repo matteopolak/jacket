@@ -1,6 +1,6 @@
 //! Advancing a workspace one step at a time and resuming failed loads.
 use super::output::{Written, finish_custom_link, write_now, write_output};
-use super::registry::{WASI_RUNTIME_IMPORT, new_compiler, phase, record_event, wants_wasi_runtime};
+use super::registry::{new_compiler, phase, record_event, wasi_runtime_import};
 use super::settings::ReportSeverity;
 use super::state::{
     EVENT_COMPLETE, EVENT_DEBUG_DUMP, EVENT_ERROR, EVENT_FAILED_IMPORT, EVENT_FILE, EVENT_IMPORT,
@@ -208,8 +208,8 @@ fn advance(
         let reg = shared.borrow();
         let settings = &reg.list[id as usize].settings;
 
-        if wants_wasi_runtime(settings.llvm_target) {
-            pending.push(ProgramSource::Generated(WASI_RUNTIME_IMPORT.into()));
+        if let Some(import) = wasi_runtime_import(settings.llvm_target) {
+            pending.push(ProgramSource::Generated(import.into()));
         }
     }
 

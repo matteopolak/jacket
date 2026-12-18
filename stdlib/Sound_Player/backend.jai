@@ -171,6 +171,7 @@ native :: #library "jai_audio_output";
 }
 
 #if OS == .WINDOWS {
+    link_ole32 :: #library,system,link_always "ole32"; @native(external)
     link_winmm :: #library,system,link_always "winmm"; @native(external)
     link_user32 :: #library,system,link_always "user32"; @native(external)
 }

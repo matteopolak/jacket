@@ -29,7 +29,7 @@ their path, so the import says the code is jaic-only:
 | `#import "Extensions/Spatial";` | Uniform grid and bounding volume tree for area, radius, ray and frustum queries ([docs](../../docs/extensions/spatial.md)) |
 | `#import "Extensions/Noise";` | Seeded gradient, simplex, value and cellular noise, fractal layers, domain warping, tileable forms and integer hashing ([docs](../../docs/extensions/noise.md)) |
 | `#import "Extensions/Pack";` | Half floats, normalized integers, packed color words, octahedral vectors, quaternions in 32 bits and a bit packer ([docs](../../docs/extensions/pack.md)) |
-| `#import "Extensions/System";` | Environment variables, `run` for programs with captured output and exit status, host and user name ([docs](../../docs/extensions/system.md)) |
+| `#import "Extensions/System";` | Environment variables, `run` for programs with captured output and exit status, shared libraries, host and user name ([docs](../../docs/extensions/system.md)) |
 | `#import "Extensions/Text";` | Strict UTF-8, vectorized search, trim, split, join, replace, ASCII case and whole-number parsing ([docs](../../docs/extensions/text.md)) |
 | `#import "Extensions/Allocators";` | Per-frame arenas, a stack allocator, a constant-time general allocator and mimalloc as a `context.allocator` ([docs](../../docs/extensions/allocators.md)) |
 | `#import "Extensions/Android_App";` | The window, assets and system log of an Android native activity, on top of `Android` ([docs](../../docs/extensions/android-app.md)) |

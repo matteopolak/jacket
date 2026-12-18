@@ -380,6 +380,8 @@ export function createWebGPUHost({ canvas, gpu = globalThis.navigator?.gpu, outp
   // --- Canvas and input -------------------------------------------------------------------------
   const events = [];
   let size = { width: canvas?.width ?? 0, height: canvas?.height ?? 0 };
+  // The last pointer position the page sent, for `jai_canvas_pointer`.
+  let pointer = null;
   function pollEvent(p) {
     const e = events.shift();
     if (!e) return 0;
@@ -591,6 +593,12 @@ export function createWebGPUHost({ canvas, gpu = globalThis.navigator?.gpu, outp
       dv().setUint32(addr(h, 4), size.height, true);
     },
     jai_canvas_poll_event: ([p]) => pollEvent(addr(p)),
+    jai_canvas_pointer: ([x, y]) => {
+      if (!pointer) return 0;
+      dv().setInt32(addr(x, 4), pointer.x, true);
+      dv().setInt32(addr(y, 4), pointer.y, true);
+      return 1;
+    },
   };
   function mapRange([buffer, offset, size]) {
     const b = get(buffer);
@@ -645,11 +653,23 @@ export function createWebGPUHost({ canvas, gpu = globalThis.navigator?.gpu, outp
   for (const name of [...Object.keys(FUNCTIONS), ...Object.keys(OVERRIDES)]) {
     functions[name] = (slots, mem) => { memory = mem; return call(name, slots); };
   }
+  // For a program compiled ahead of time (aot_host.mjs): the functions that wait for the page, and the
+  // ones that return a WGPUFuture, which the interpreter has them write through a last argument.
+  const futureFunctions = [
+    ...Object.entries(FUNCTIONS).filter(([, f]) => f.callback).map(([name]) => name),
+    "wgpuAdapterRequestDevice", "wgpuDevicePopErrorScope", "wgpuShaderModuleGetCompilationInfo", "wgpuDeviceGetLostFuture",
+  ];
   return {
     functions,
+    suspending: ["jai_webgpu_wait"],
+    futures: [...new Set(futureFunctions)],
     output,
     // `event`: { type, key, pressed, modifiers, x, y, utf32, repeat } (stdlib/Input/wasm.jai).
-    input(event) { events.push(event); },
+    input(event) {
+      // A pointer move and a button carry the pointer's position.
+      if (event.type === 6 || (event.type === 1 && event.x !== undefined)) pointer = { x: event.x ?? 0, y: event.y ?? 0 };
+      events.push(event);
+    },
     resize(width, height) {
       size = { width, height };
       events.push({ type: 5, x: width, y: height });

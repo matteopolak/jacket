@@ -1,6 +1,6 @@
 #if OS != .WASM {
     #import "Basic";
-    #import "Math";
+    #import "Extensions/Linear";
     #import "Extensions/UI";
     #import "Extensions/Testing";
 

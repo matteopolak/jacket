@@ -89,9 +89,15 @@ Text_Range :: struct {
 
 NO_TEXT_LOCATION :: 0x7fffffffffffffff;
 
+// The windows whose content view carries the text-input class. A window outside it has nothing to restore, and
+// is never sent a message, so a handle that is not a live window is safe to detach.
+text_windows: [..] *void;
+
 install_text_view :: (window: *void) {
     view := result_message(window, "contentView", *void);
     if get_association(view, *original_class_key) return;
+
+    array_add(*text_windows, window);
 
     probe := create_text_input_view(object_get_class(view));
 

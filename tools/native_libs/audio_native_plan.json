@@ -33,7 +33,7 @@
       "os": "linux",
       "cpu": "x64",
       "arch": "x86_64",
-      "sdk": "Linux libc and ALSA development SDK",
+      "sdk": "Linux libc, ALSA and PulseAudio development SDK",
       "libraries": [
         "asound"
       ]
@@ -42,7 +42,7 @@
       "os": "linux",
       "cpu": "arm64",
       "arch": "aarch64",
-      "sdk": "Linux libc and ALSA development SDK",
+      "sdk": "Linux libc, ALSA and PulseAudio development SDK",
       "libraries": [
         "asound"
       ]
@@ -53,6 +53,7 @@
       "arch": "x86_64",
       "sdk": "Windows SDK and clang/LLVM or MinGW-w64",
       "libraries": [
+        "ole32",
         "winmm",
         "user32"
       ]
@@ -63,6 +64,7 @@
       "arch": "aarch64",
       "sdk": "Windows ARM64 SDK and clang/LLVM",
       "libraries": [
+        "ole32",
         "winmm",
         "user32"
       ]

@@ -150,7 +150,9 @@ json_float :: (value: float64) -> Json_Value {
 json_string :: (value: string) -> Json_Value {
     result: Json_Value;
     result.kind = .STRING;
-    result.text = copy_string(value);
+
+    // An empty string owns nothing: `free_json` frees only non-empty text, so copying "" would leak.
+    if value.count result.text = copy_string(value);
 
     return result;
 }
@@ -221,7 +223,8 @@ set :: (object: *Json_Value, key: string, value: Json_Value) {
     }
 
     member: Json_Member;
-    member.key = copy_string(key);
+    if key.count member.key = copy_string(key); // an empty key owns nothing, as in `free_json`
+
     member.value = value;
     array_add(*object.members, member);
 }

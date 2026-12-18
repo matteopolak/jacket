@@ -45,7 +45,7 @@
 );
 
 #import "Basic";
-#import "Math";
+#import "Extensions/Linear";
 #import "Hash_Table";
 #import "Flat_Pool";
 #import "File";
@@ -56,10 +56,13 @@
 Utf8 :: #import "Extensions/Text";
 #import "Extensions/WebGPU";
 #import "Window_Type";
+WT :: #import "Window_Type";
 #import "Window_Creation";
 #import "Extensions/Desktop";
 #import "Clipboard";
 #import "Extensions/Image";
+#import "Extensions/Color";
+Json :: #import "Extensions/Json";
 
 #assert OS != .WASM "Extensions/UI needs a native window and GPU, and has no WebAssembly backend yet";
 
@@ -70,12 +73,26 @@ Utf8 :: #import "Extensions/Text";
 #load "text.jai";
 #load "input.jai";
 #load "tree.jai";
+#load "animate.jai";
+#load "overlay.jai";
+#load "tooltip.jai";
+#load "menu.jai";
+#load "drag.jai";
 #load "layout.jai";
 #load "draw.jai";
+#load "icons.jai";
+#load "shapes.jai";
 #load "dynamic.jai";
+#load "scroll.jai";
 #load "virtual.jai";
 #load "widgets.jai";
+#load "slider.jai";
+#load "gpu_view.jai";
+#load "dock.jai";
 #load "text_edit.jai";
+#load "color_picker.jai";
 #load "headless.jai";
+#load "gpu.jai";
+#load "windows.jai";
 #load "render.jai";
 #load "app.jai";

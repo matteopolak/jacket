@@ -91,6 +91,8 @@ Process_State :: struct {
     pid: Posix_Api_Types.pid_t;
     allocator: Allocator;
     kill_at_exit: bool;
+    // Whether the program's watcher has the child noted, to kill it if this program dies first.
+    watched: bool;
     ready: bool;
     failed: bool;
     result: Process_Result;

@@ -374,9 +374,9 @@ Polymorph instances are not in the unit's `bodies` block. They are sidecar files
 
 Cranelift and TPDE at `-O0` generate each function independently, given the symbol and signature of its callees. So the cache can hold a function's object code keyed by `hash(Func, backend id, target, debug and check options)`, with relocations to callees by stable symbol name, and the unit's functions and instances are emitted from those pieces. Data (constants, type info) is emitted per unit with deduplicating sections. Optimized builds are cached per codegen unit in step (f), below. Per-unit machine code must be measured against the extra link time of many objects; if it costs more than it saves, functions are packed into one object per build in a stable order.
 
-### Function cache (design)
+### Function cache
 
-Codegen is 50% to 65% of a native build and nothing of it is reused; this section is how a warm build skips it for the functions that did not change. Cranelift at `-O0` first; the interface is backend-neutral so the direct backend can use it.
+Codegen is 50% to 65% of a native build; this section is how a warm build skips it for the functions that did not change. It is built for Cranelift at `-O0` (`jaic-cranelift/src/record.rs`) and runs with `-cache`. Cranelift at `-O0` first; the interface is backend-neutral so the direct backend can use it.
 
 **Unit of reuse: one function.** Not a codegen unit: `partition::flat` balances the program by weight, so an edit moves functions between units. A function's machine code does not depend on which unit it is in.
 
@@ -399,6 +399,18 @@ A record that cannot be written (an unwind form this build does not store) is no
 - *Unwind information cannot be read.* `cranelift_codegen::isa::unwind::systemv::UnwindInfo` has private fields and no accessor; the only way out of it is `enable-serde` (which adds `serde` and a format), or keeping what produced it. Until one of those is taken, a function on a target that writes `.eh_frame` is not stored, which is every Linux debug build. macOS writes no unwind tables, so the first measurements are there.
 - *Line rows name files by number.* `jaic_dwarf::SrcLoc::file` indexes this program's file table; the record keeps the path and is mapped back when it is put in the object. `FuncDebug::index` is this compile's function number, set when the record is read.
 - *Symbols are numbered by the module.* `ModuleReloc` names a callee by the `FuncId` or `DataId` this compile declared; the record keeps the symbol's name (`Program::func_names`, a global's name) and is resolved to this compile's ids when read.
+
+**As built.** A function's key hashes its IR with the numbers of functions, globals, foreign symbols and files replaced by what they stand for (`Func::hash_with_refs`). A function is named by its name, signature and order of creation, not by `Program::func_keys`, which holds the position of its declaration. A constant is reached by a relocation against the shared object with the offset in the addend, made when the function is placed (`Symbols::place_global`); position independent code reaches a symbol through a GOT entry that cannot carry an offset, so every function that takes no imported symbol's address is compiled for a second target without a GOT (`isa::near_isa`). The record is stored as `Kind::Code` entries; a segment file ends with an index so a store is opened by reading its indexes, and only the small segments are merged. A line number is part of a function's code, so an edit that adds or removes a line makes the later functions of its file miss.
+
+**Measured** (instructions, `-threads 1`, macOS arm64, a fresh cache folder for the cold build, a build with no cache for none):
+
+| program | none | cold | warm | warm after a one-line edit |
+| --- | --- | --- | --- | --- |
+| `examples/editor` | 5,521 M | 6,012 M | 3,271 M | the same, one function compiled again |
+| `sjorsdonkers--toml-jai/examples/custom_handlers` | 1,510 M | 1,617 M | 855 M | 860 to 900 M |
+| `segcore--jai-protobuf/tools/protoc-jai` | 1,334 M | 1,426 M | 986 M | 990 to 1,024 M |
+
+A cold build costs 6.7% to 8.9% more, of which about 2% is the stored functions and the rest is the library units and bodies the front end records; `-cache` is therefore not on by default in `jacket`. Before it can be: the front end's recording per body (`capture_body` copies each function, and the key of the body), and the unit export of the fill step.
 
 **What it does not cover.** LLVM at `-O2` and `-o` is not cached: its units are chosen by whole-program size and inlined across, so a stored function is not valid after an edit elsewhere. A function the backend refused (`Unsupported`) goes to LLVM as before. Windows unwind information is not stored until it can be checked on that target.
 

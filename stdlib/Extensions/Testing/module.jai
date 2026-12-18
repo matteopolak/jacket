@@ -216,7 +216,6 @@ run :: (t: *Test, name: string, body: (t: *Test, data: *$T), data: *T) -> bool {
 #load "tracking.jai";
 #load "tally.jai";
 #load "runner.jai";
-#load "instructions.jai";
 #load "bench.jai";
 
 #scope_module
@@ -228,6 +227,7 @@ Cleanup :: struct {
 
 #import "Basic";
 #if OS != .NONE #import "File";
+Instructions :: #import "Extensions/System";
 
 // How the test program ends and reads its command line: a board has no `exit` or process
 // arguments of its own (`Extensions/Embedded`).

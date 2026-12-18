@@ -8,6 +8,8 @@ use test_support::{TempDir, toolchain};
 
 use super::{JAIC, corpus_cases, matches, repo_root};
 
+mod web;
+
 /// `node` with the flags our modules need (see [`toolchain::node`]); `None`, after a note, when
 /// node is missing.
 fn node() -> Option<Command> {

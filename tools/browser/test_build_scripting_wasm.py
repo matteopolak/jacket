@@ -39,6 +39,9 @@ class ScriptingWasmBuildTests(unittest.TestCase):
             (glue / "webgpu_bindings.generated.mjs").write_text(
                 "// own bindings fixture\n"
             )
+            (glue / "canvas_input.mjs").write_text("// own canvas input fixture\n")
+            (glue / "audio_host.mjs").write_text("// own audio host fixture\n")
+            (glue / "websocket_host.mjs").write_text("// own WebSocket host fixture\n")
             (glue / "README.md").write_text("own bundle readme fixture\n")
             (glue / "unrelated.mjs").write_text("not part of the bundle\n")
             driver = root / "jaifmt/playground.jai"
@@ -116,7 +119,9 @@ class ScriptingWasmBuildTests(unittest.TestCase):
                 sorted(path.name for path in output.iterdir()),
                 [
                     "README.md",
+                    "audio_host.mjs",
                     "build-metadata.json",
+                    "canvas_input.mjs",
                     "engine.mjs",
                     "examples.json",
                     "jai_wasm.wasm",
@@ -124,6 +129,7 @@ class ScriptingWasmBuildTests(unittest.TestCase):
                     "walk",
                     "webgpu_bindings.generated.mjs",
                     "webgpu_host.mjs",
+                    "websocket_host.mjs",
                 ],
             )
             self.assertEqual(

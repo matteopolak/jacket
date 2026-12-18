@@ -97,6 +97,8 @@ mod target_catalogue;
 mod tests_beside_code;
 #[path = "version_closed_pipe.rs"]
 mod version_closed_pipe;
+#[path = "web_build.rs"]
+mod web_build;
 #[path = "workspace_cli.rs"]
 mod workspace_cli;
 

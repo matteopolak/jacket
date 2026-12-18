@@ -21,7 +21,7 @@
 // | Type | Channels | What it is for |
 // | --- | --- | --- |
 // | [Srgb8], [Srgba8] | `u8` each | What image files, hex codes and color pickers hold. Storage and input. |
-// | [Linear_Rgb], [Linear_Rgba] | `float32`, 0..1 | Light intensity. All blending and lighting math. |
+// | [Linear_Rgb], [Linear_Rgba] = [Color] | `float32`, 0..1 | Light intensity. All blending and lighting math. [Color] is the default. |
 // | [Premultiplied_Rgba] | `float32`, linear | Linear color already multiplied by its alpha. Compositing and GPU blending. |
 // | [Oklab], [Oklch] | `float32` | Perceptual space: equal steps look equal. Gradients, palettes, lighten and darken. |
 // | [Hsv], [Hsl] | `float32`, hue in degrees | Color pickers and hand-tuned variations. |
@@ -169,6 +169,17 @@ Linear_Rgba :: struct {
     b: float32;
     a: float32;
 }
+
+// The default color type: straight alpha, linear float, ready for maths and GPUs. It is
+// [Linear_Rgba] by another name, so the two are one type. Decode bytes, hex codes and picker
+// values into it with [to_linear]; encode it with [to_srgba8] to store it.
+//
+// ```jai
+// tint: Color = to_linear(hex("#ff8800"));
+// assert(tint == Linear_Rgba.{ 1, srgb_decode_u8(0x88), 0, 1 });
+// assert(to_hex(to_srgba8(tint)) == "#ff8800ff");
+// ```
+Color :: Linear_Rgba;
 
 // [Linear_Rgba] whose `r`, `g` and `b` are already multiplied by `a`. Make one with [premultiply].
 //
@@ -877,6 +888,28 @@ to_linear_floats :: (c: Srgb8) -> Lin.Vec3 {
     return .{ l.r, l.g, l.b };
 }
 
+// The channels of `c` sRGB-encoded, as floats: what a target that is not `*_SRGB` expects. Alpha
+// is unchanged. Nothing is rounded to bytes or clipped, so values blended or filtered afterwards
+// lose no precision.
+//
+// ```jai
+// v := to_encoded_floats(Linear_Rgba.{ 1, 0.5, 0, 0.25 });
+// assert(v.x == 1 && v.y > 0.73 && v.y < 0.74 && v.z == 0 && v.w == 0.25);
+// ```
+to_encoded_floats :: (c: Linear_Rgba) -> Lin.Vec4 {
+    return .{ srgb_encode(c.r), srgb_encode(c.g), srgb_encode(c.b), c.a };
+}
+
+// The channels of `c` as floats, unchanged: what a `*_SRGB` target expects, since it encodes on write.
+//
+// ```jai
+// v := to_linear_floats(Linear_Rgba.{ 1, 0.5, 0, 0.25 });
+// assert(v.x == 1 && v.y == 0.5 && v.w == 0.25);
+// ```
+to_linear_floats :: (c: Linear_Rgba) -> Lin.Vec4 {
+    return .{ c.r, c.g, c.b, c.a };
+}
+
 // The bytes for sRGB-encoded floats in 0 to 1, the inverse of [to_encoded_floats]. Each channel is
 // rounded to the nearest byte and clipped, and NaN gives 0.
 //
@@ -1282,6 +1315,11 @@ operator == :: (a: Srgb8, b: Srgb8) -> bool {
 
 // Compares all four bytes.
 operator == :: (a: Srgba8, b: Srgba8) -> bool {
+    return a.r == b.r && a.g == b.g && a.b == b.b && a.a == b.a;
+}
+
+// Compares all four channels exactly.
+operator == :: (a: Linear_Rgba, b: Linear_Rgba) -> bool {
     return a.r == b.r && a.g == b.g && a.b == b.b && a.a == b.a;
 }
 

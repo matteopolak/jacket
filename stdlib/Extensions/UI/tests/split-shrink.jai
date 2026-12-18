@@ -35,7 +35,7 @@
         first := find(*ui, .{ text = "left" }).parent;
         second := find(*ui, .{ text = "right" }).parent;
 
-        expect_near(first.rect.w, 115.0, 0.01); // 200 less the divider and the smallest second pane
+        expect_near(first.rect.w, 200.0 - default_theme().divider_size - 80, 0.01); // 200 less the divider and the smallest second pane
         expect_near(second.rect.w, 80.0, 0.01);
         expect_near(peek(panes.position), 300.0, 0.01); // what the user chose is kept
 

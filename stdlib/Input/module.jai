@@ -37,6 +37,10 @@ WHEEL_DELTA :: 120;
     #load "windows-events.jai";
 }
 
+#if OS == .WASM {
+    #load "wasm-events.jai";
+}
+
 // The events collected since the last `update_window_events`.
 // Sources: [@konnortimmons1297/code_searcher, code_search.jai:572], [@irvingwash/pcompa, main.jai:224], [@arjenwitteveen/jai-midi, examples/keys.jai:98]
 events_this_frame: [..] Event;

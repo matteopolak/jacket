@@ -93,11 +93,11 @@
         label_node := find_role(*ui, .TEXT, 0);
         button_node := find_label(*ui, "Click me");
 
-        // 14 point text: 14 * 1.25 = 17.5 high, "Clicked 0 times" is 15 characters of 8.4 points.
+        // 13 point text: 13 * 1.25 = 16.25 high, "Clicked 0 times" is 15 characters of 7.8 points.
         expect_equal(label_node.rect.x, 16.0);
         expect_equal(label_node.rect.y, 16.0);
-        expect_near(label_node.rect.h, 17.5, 0.01);
-        expect_near(button_node.rect.y, 16.0 + 17.5 + 8.0, 0.01);
+        expect_near(label_node.rect.h, 16.25, 0.01);
+        expect_near(button_node.rect.y, 16.0 + 16.25 + 8.0, 0.01);
         expect_near(label_node.rect.w, 168.0, 0.01);
     } @test
 
@@ -123,10 +123,10 @@
         text := find_role(*ui, .TEXT, 0);
         last := find_role(*ui, .GROUP, 3);
 
-        // 300 - 5 chars * 8.4 - 2 gaps of 10 = 238 shared 1 to 3.
-        expect_near(first.rect.w, 59.5, 0.01);
-        expect_near(last.rect.w, 178.5, 0.01);
-        expect_near(text.rect.x, 69.5, 0.01);
+        // 300 - 5 chars * 7.8 - 2 gaps of 10 = 241 shared 1 to 3.
+        expect_near(first.rect.w, 60.25, 0.01);
+        expect_near(last.rect.w, 180.75, 0.01);
+        expect_near(text.rect.x, 70.25, 0.01);
     } @test
 
     scroll_containers_clip_and_scroll :: () {
@@ -148,7 +148,7 @@
         viewport := find_role(*ui, .SCROLL, 0);
 
         expect_near(viewport.rect.h, 100.0, 0.01);
-        expect_near(viewport.content.y, 20 * 17.5, 0.01);
+        expect_near(viewport.content.y, 20 * 16.25, 0.01);
         expect_equal(find(*ui, .{ text = "row 0" }).rect.y, 0.0);
 
         send_mouse_move(*ui, 50, 50);
@@ -160,7 +160,72 @@
         // Scrolling stops at the end of the content.
         send_scroll(*ui, 0, 100000);
         frame(*ui);
-        expect_near(find(*ui, .{ text = "row 19" }).rect.y + 17.5, 100.0, 0.01);
+        expect_near(find(*ui, .{ text = "row 19" }).rect.y + 16.25, 100.0, 0.01);
+    } @test
+
+    the_wheel_passes_over_rows_with_their_own_input :: () {
+        ui := headless(.{ width = 200, height = 100 });
+
+        defer free(*ui);
+
+        build :: (wheels: *int) {
+            for scroll(.{ grow = 1 }) {
+                for 0..19 {
+                    row := widget(.LEAF, .BUTTON, .{ height = 20 });
+                    row.on_input = .{ (data: *void, ui: *UI_State, node: *Node, event: Input_Event) {
+                        count := cast(*int) data;
+                        if event.kind == .SCROLL count.* += 1;
+                    }, wheels };
+                }
+            }
+        }
+
+        wheels := 0;
+
+        mount(*ui, *wheels, build);
+        frame(*ui);
+
+        // The rows handle clicks and keys, not the wheel: it scrolls the list under them.
+        send_mouse_move(*ui, 50, 50);
+        send_scroll(*ui, 0, 30);
+        frame(*ui);
+        expect_equal(find_role(*ui, .SCROLL, 0).scroll_y, 30.0);
+        expect_equal(wheels, 0);
+    } @test
+
+    an_inner_list_at_its_end_scrolls_the_page :: () {
+        ui := headless(.{ width = 200, height = 100 });
+
+        defer free(*ui);
+
+        build :: (app: *int) {
+            for scroll(.{ grow = 1 }) {
+                for scroll(.{ height = 60 }) {
+                    for i: 0..9 label(tprint("inner %", i));
+                }
+
+                for i: 0..19 label(tprint("outer %", i));
+            }
+        }
+
+        dummy := 0;
+
+        mount(*ui, *dummy, build);
+        frame(*ui);
+
+        page := find_role(*ui, .SCROLL, 0);
+        list := find_role(*ui, .SCROLL, 1);
+
+        send_mouse_move(*ui, 50, 30);
+        send_scroll(*ui, 0, 1000);
+        frame(*ui);
+        expect(list.scroll_y > 0);
+        expect_equal(page.scroll_y, 0.0);
+
+        // The list has nowhere left to go, so the next notch moves the page.
+        send_scroll(*ui, 0, 20);
+        frame(*ui);
+        expect_equal(page.scroll_y, 20.0);
     } @test
 
     layout_dump_lists_the_tree :: (t: *Test) {
@@ -199,11 +264,13 @@
         frame(*ui);
 
         expect_near(find(*ui, .{ text = "left" }).rect.w, 100.0, 0.01);
-        expect_near(find(*ui, .{ text = "right" }).rect.x, 105.0, 0.01);
+        bar := default_theme().divider_size;
+
+        expect_near(find(*ui, .{ text = "right" }).rect.x, 100.0 + bar, 0.01);
 
         set(panes.position, 150.0);
         frame(*ui);
-        expect_near(find(*ui, .{ text = "right" }).rect.x, 155.0, 0.01);
+        expect_near(find(*ui, .{ text = "right" }).rect.x, 150.0 + bar, 0.01);
     } @test
 
     dragging_the_divider_moves_it :: () {
@@ -231,9 +298,12 @@
 
         divider := find_role(*ui, .SEPARATOR);
 
-        send_mouse_move(*ui, divider.rect.x + 2, 50);
+        // The pointer keeps its place on the bar: the middle of the bar lands at the pointer.
+        half := floor(default_theme().divider_size / 2);
+
+        send_mouse_move(*ui, divider.rect.x + half, 50);
         send_mouse_down(*ui);
-        send_mouse_move(*ui, 202, 50);
+        send_mouse_move(*ui, 200 + half, 50);
         send_mouse_up(*ui);
         frame(*ui);
 

@@ -28,6 +28,9 @@ pub(super) fn call(cx: &Call, interp: &mut Interp) -> Result<Rets, Trap> {
     // A procedure value the program took (`plugin.message = message`) is the code that reads
     // the messages: it is checked before the first one is made, so what it reads is known then.
     interp.require_procedure_values(cx.program)?;
+    // So is the code that waits, with everything it calls: a helper that reads the message only
+    // once it is handed one must be checked before the message leaves out what nothing reads.
+    interp.require_running_callables(cx.program)?;
 
     let count = interp.public_api_state.intercepted.len();
 

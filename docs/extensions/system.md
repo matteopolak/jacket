@@ -30,6 +30,17 @@ defer free_run(*result);
 
 For a program you want to feed input or read while it runs, use `create_process` from the public `Process` module.
 
+## Becoming another program
+
+`replace_process(..args)` runs a program in place of this one: same process id, environment, working directory and
+standard streams, so a terminal waiting for this program waits for the new one. The engine's editor uses it to restart
+into an executable it has just rebuilt. It returns false only when the program could not be started (and always on
+Windows), and this program then goes on. Files opened without close-on-exec stay open in the new program.
+
+```jai,no_run
+if !replace_process("./editor", "--restore", "state.json") print("could not restart\n");
+```
+
 ## Random bytes
 
 ```jai,skip_on(wasm)
@@ -44,7 +55,38 @@ assert(random_bytes(key));
 `host_name()` and `user_name()` give the machine and the user, in temporary storage; `""` when the system will not say. `process_id()` is the number the system gave the running program.
 For the processor count use `Extensions/Io`'s `processor_count`.
 
-`run`, `host_name`, `user_name` and `process_id` do not exist on wasm. The environment functions do.
+`run`, `replace_process`, `host_name`, `user_name` and `process_id` do not exist on wasm or with no operating system. The environment functions do.
+
+## Shared libraries
+
+`open_library(path)` loads a shared library and returns a `Shared_Library` with a `Library_Error`; `find_symbol(library, name)` gives the address of a procedure or variable in it; `close_library(*library)` unloads it. Linux and macOS use `dlopen`, Windows `LoadLibraryW`. Not on wasm.
+
+```jai,skip_on(wasm)
+library, error := open_library("no/such/library.so");
+assert(error.kind == .NOT_FOUND);
+```
+
+The error's `message` is the system's own text (`dlerror`, `FormatMessage`) and is in temporary storage. A closed or zero-value `Shared_Library` is safe to close and finds no symbols. Each library has its own globals, so a library built from the same modules as the program has its own copy of their state: share data by passing pointers through the procedures you look up. A path that is already open gives the open library again, so a program that reloads a library should write each build to a new file name. Closing a library invalidates every address looked up from it.
+
+## Counting instructions
+
+`Instruction_Counter` counts the user-space instructions the thread that opened it retires: a measure of work that does
+not depend on the clock or on how busy the machine is.
+
+```jai,skip_on(wasm)
+counter: Instruction_Counter;
+if open_instruction_counter(*counter) {
+    defer close(*counter);
+    resume_counting(*counter);
+    // ... the work ...
+    pause_counting(*counter);
+    print("% instructions\n", instructions_counted(*counter));
+}
+```
+
+It opens paused. It needs Linux on x86-64 or ARM64 with a hardware counter (`perf_event_open`); elsewhere, in a virtual
+machine without a virtual PMU, or when the kernel forbids it, `open_instruction_counter` returns false and `error` says
+why and what to try. `Extensions/Testing` uses it for `count_instructions` in benchmarks.
 
 ## Replaces
 

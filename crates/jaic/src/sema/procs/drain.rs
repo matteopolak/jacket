@@ -505,8 +505,9 @@ impl Compiler {
         let base = self.source_epoch();
         // Generated declarations/using entries can become visible without loading
         // a file or completing another run. IDE failure reuse must observe that
-        // progress too. Body-local scopes are recreated by each lowering attempt;
-        // their bindings cannot repair another procedure and are not progress.
+        // progress too. Body-local scopes are recreated by each lowering attempt, and the
+        // parameter scope of a struct instance by each use of it; their bindings cannot repair
+        // another procedure and are not progress.
         let namespaces = if self.ed.counts_scope_changes() {
             #[cfg(debug_assertions)]
             self.check_namespace_generation();
@@ -537,10 +538,11 @@ impl Compiler {
             .scopes
             .iter()
             .enumerate()
+            // The scopes `namespace_changed` does not count (see there).
             .filter(|(_, scope)| {
                 !matches!(
                     scope.kind,
-                    ScopeKind::Proc | ScopeKind::Block | ScopeKind::Macro
+                    ScopeKind::Proc | ScopeKind::Block | ScopeKind::Macro | ScopeKind::StructParams
                 )
             })
             .map(|(index, scope)| {

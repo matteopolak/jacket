@@ -136,6 +136,14 @@ fn host_entropy(len: usize) -> Option<Vec<u8>> {
     Some(bytes)
 }
 
+#[cfg(not(windows))]
+impl SandboxHost {
+    /// Starting programs from Win32 calls is only offered on a Windows host.
+    pub(super) fn win_process_call(&mut self, _: super::symbols::WinFn, _: &[u64]) -> Option<u64> {
+        None
+    }
+}
+
 #[cfg(not(unix))]
 impl SandboxHost {
     /// Starting programs is only offered on Unix.

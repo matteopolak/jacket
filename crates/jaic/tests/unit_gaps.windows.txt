@@ -4,6 +4,7 @@ Extensions/Android_App (importing it): does not compile alone: #assert failed: E
 Extensions/Geometry/module.jai: the polymorphic struct of `Mat(2, float32, false)`
 Extensions/Io_Uring (importing it): does not compile alone: #assert failed: Extensions/Io_Uring is Linux only: io_uring is a Linux kernel interface
 Extensions/Time/module.jai: the polymorphic struct of `Inline_Stack(Build_Frame, 16)`
+Extensions/UI/module.jai: cannot be written: a constant pointing at the global `frozen`
 Extensions/Web/module.jai: the polymorphic struct of `Map(string, [] string, null, null)`
 Keymap/module.jai: the polymorphic struct of `Bucket_Array(Keymap, 8, true)`
 Linux (importing it): does not compile alone: #assert failed: Linux requires its documented native platform

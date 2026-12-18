@@ -18,6 +18,7 @@ const result = engine.play({ "main.jai": "main :: () { print(\"hi\\n\"); }" }, "
 | --- | --- |
 | `jai_wasm.wasm` | Compiler, interpreter and `jai_lsp_*` language server. Its only imports are the optional `jai_host` page functions |
 | `webgpu_host.mjs`, `webgpu_bindings.generated.mjs` | Page host functions for [WebGPU](../extensions/webgpu.md) and canvas input |
+| `websocket_host.mjs` | `createWebSocketHost()` returns host functions for the [WebSocket](../extensions/websocket.md#in-the-browser) client |
 | `engine.mjs` | `createEngine(bytes)` returns `play` and `lsp` |
 | `jaifmt-playground.jai`, `jaifmt.wasm` | The formatter ([jaifmt](../tools/jaifmt.md#browser)). The wasm64 build is much faster and needs Memory64 |
 | `build-metadata.json` | commit, toolchain, Wasm SHA-256 |

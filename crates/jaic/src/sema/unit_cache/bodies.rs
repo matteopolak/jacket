@@ -913,7 +913,7 @@ impl Compiler {
         let mut used: Vec<ir::GlobalId> = Vec::new();
         let mut seen: Vec<FileId> = Vec::new();
 
-        func.clone().visit_refs(|r| {
+        func.visit_refs(|r| {
             if let ir::Ref::File(f) = r
                 && !seen.iter().any(|x| x.0 == *f)
             {
@@ -929,7 +929,7 @@ impl Compiler {
             files.push(self.file_ref(*file)?);
         }
 
-        if !func.clone().visit_refs(|r| {
+        if !func.visit_refs(|r| {
             if let ir::Ref::Global(g) = r
                 && !used.contains(g)
             {
@@ -1121,9 +1121,18 @@ impl Compiler {
     pub(in crate::sema) fn body_key(&mut self, id: ProcId) -> Option<String> {
         let r = self.body_proc_ref(id)?;
 
+        // What an instance was made with, as a hash of its encoding: the key of the many bodies that
+        // are not instances has nothing there.
+        let args = r.args.as_ref().map_or(String::new(), |args| {
+            let mut print = crate::fingerprint::Fingerprint::new("instance arguments");
+
+            std::hash::Hasher::write(&mut print, &jaic_codec::to_bytes(args));
+            format!("{:032x}", print.finish128())
+        });
+
         Some(format!(
-            "{}\0{}\0{}\0{}\0{:?}",
-            r.at.unit, r.at.file, r.at.name, r.at.ordinal, r.args
+            "{}\0{}\0{}\0{}\0{args}",
+            r.at.unit, r.at.file, r.at.name, r.at.ordinal
         ))
     }
 }

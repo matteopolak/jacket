@@ -33,6 +33,8 @@ pub(super) mod symbols;
 mod tests;
 mod time;
 mod virtual_memory;
+#[cfg(windows)]
+mod win_children;
 mod windows;
 
 use std::sync::Arc;
@@ -476,6 +478,8 @@ pub struct SandboxHost {
     pub run_processes: bool,
     #[cfg(unix)]
     children: children::Children,
+    #[cfg(windows)]
+    win: win_children::WinChildren,
     /// What compile-time code asked that this host fakes or refuses (see `Effects`).
     effects: super::host::Effects,
     /// `getenv` results by (name, value); they stay valid for the whole run, like libc's.
@@ -557,6 +561,8 @@ impl SandboxHost {
     pub fn release_memory(&mut self) {
         #[cfg(unix)]
         self.children.kill_all();
+        #[cfg(windows)]
+        self.win.kill_all();
         self.allocations = HashMap::default();
         self.windows = super::windows::WindowsCalls::default();
     }
@@ -1080,7 +1086,9 @@ impl Host for SandboxHost {
     fn last_command(&self) -> Option<String> {
         #[cfg(unix)]
         return self.last_command().map(str::to_owned);
-        #[cfg(not(unix))]
+        #[cfg(windows)]
+        return self.win_last_command();
+        #[cfg(not(any(unix, windows)))]
         None
     }
 

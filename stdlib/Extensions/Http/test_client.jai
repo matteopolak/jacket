@@ -156,6 +156,9 @@ free :: (client: *Client) {
 
     if made_by_test_client free(client.transport.data);
 
+    // The registry must not keep its buffer alive once the last test client is gone.
+    if made_by_test_client && test_clients.count == 0 array_reset(*test_clients);
+
     for client.headers {
         free(it.name.data);
         free(it.value.data);

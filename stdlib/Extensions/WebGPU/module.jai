@@ -404,6 +404,36 @@ webgpu_surface_format :: (surface: WGPUSurface, adapter: WGPUAdapter, srgb := fa
     return caps.formats[0];
 }
 
+// How to present to `surface`: `.Fifo` waits for the display (vsync, which every surface has); without
+// `vsync` it is `.Mailbox`, which shows the newest frame at the next refresh without tearing, or
+// `.Immediate` where that is missing, and `.Fifo` when the surface offers neither.
+//
+// ```jai,no_run
+// surface: WGPUSurface;
+// adapter: WGPUAdapter;
+// mode := webgpu_present_mode(surface, adapter, vsync = false);
+// ```
+webgpu_present_mode :: (surface: WGPUSurface, adapter: WGPUAdapter, vsync: bool) -> WGPUPresentMode {
+    if vsync || !surface || !adapter return .Fifo;
+
+    caps: WGPUSurfaceCapabilities;
+    if wgpuSurfaceGetCapabilities(surface, adapter, *caps) != .Success return .Fifo;
+
+    defer wgpuSurfaceCapabilitiesFreeMembers(caps);
+
+    mailbox, immediate := false;
+
+    for 0..cast(s64) caps.presentModeCount - 1 {
+        if caps.presentModes[it] == .Mailbox mailbox = true;
+        if caps.presentModes[it] == .Immediate immediate = true;
+    }
+
+    if mailbox return .Mailbox;
+    if immediate return .Immediate;
+
+    return .Fifo;
+}
+
 // Whether the GPU sRGB-encodes writes to `format`.
 //
 // ```jai

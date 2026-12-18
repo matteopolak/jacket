@@ -1,6 +1,6 @@
 // Production image upload, composition and packed readback; exit 77 only for adapter absence.
 #import "Basic";
-#import "Math";
+#import "Extensions/Linear";
 #import "Window_Type";
 #import "Extensions/UI";
 #import "Extensions/WebGPU";
@@ -86,7 +86,7 @@ main :: () {
     defer close(renderer);
     info: WGPUAdapterInfo;
 
-    wgpuAdapterGetInfo(renderer.adapter, *info);
+    wgpuAdapterGetInfo(renderer.gpu.adapter, *info);
     print("UI renderer adapter: % (%, %)\n", to_string(info.device), info.backendType, info.adapterType);
     wgpuAdapterInfoFreeMembers(info);
     source := Image.make_image(2, 2, .RGBA8);

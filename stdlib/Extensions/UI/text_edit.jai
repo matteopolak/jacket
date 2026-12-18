@@ -1137,6 +1137,7 @@ edit_widget :: (edit: *Text_Edit, options: Editor_Options, role: Node_Role) -> *
 
     node.paint_data = data;
     node.on_input = .{ editor_input, data };
+    node.takes_wheel = !data.field;
 
     bind(node, data, editor_look);
     bind(node, data, editor_value);
@@ -1152,24 +1153,24 @@ editor_look :: (data: *Editor_Data, node: *Node) {
     style := editor_text_style(ui, data.options);
     metrics := font_metrics(*ui.text, style.font, style.size);
 
+    // A field has the shared input look, with its ring while it is being edited.
     layout: Node_Style;
+
+    if data.field {
+        node.animated = true;
+        layout = input_appearance(node, editing = true);
+        layout.padding_x = t.padding;
+        layout.padding_y = t.field_padding;
+        layout.height = metrics.line_height + 2 * t.field_padding;
+        layout.min_width = FIELD_MIN_WIDTH;
+    } else {
+        layout.background = t.background;
+    }
+
     layout.grow = data.options.grow;
     if layout.grow < 0 layout.grow = ifx data.field then 0.0 else 1.0;
 
     layout.clip = true;
-
-    if data.field {
-        layout.padding_x = t.padding;
-        layout.padding_y = FIELD_PADDING_Y;
-        layout.height = metrics.line_height + 2 * FIELD_PADDING_Y;
-        layout.min_width = FIELD_MIN_WIDTH;
-        layout.radius = t.radius;
-        layout.background = t.surface_raised;
-        layout.border = 1;
-        layout.border_color = t.outline;
-    } else {
-        layout.background = t.background;
-    }
 
     set_style(node, layout);
 }
@@ -1198,7 +1199,7 @@ editor_inner :: (ui: *UI_State, data: *Editor_Data, node: *Node) -> inner: UI_Re
     inner := node.rect;
 
     if data.field {
-        inner = .{ inner.x + t.padding, inner.y + FIELD_PADDING_Y, max(inner.w - 2 * t.padding, 0), max(inner.h - 2 * FIELD_PADDING_Y, 0) };
+        inner = .{ inner.x + t.padding, inner.y + t.field_padding, max(inner.w - 2 * t.padding, 0), max(inner.h - 2 * t.field_padding, 0) };
     }
 
     return inner, editor_gutter(ui, data.edit, data.options, style);
@@ -1328,7 +1329,7 @@ editor_paint :: (ui: *UI_State, node: *Node) {
     rect := node.rect;
     inner := rect;
 
-    if paint.field inner = .{ rect.x + t.padding, rect.y + FIELD_PADDING_Y, max(rect.w - 2 * t.padding, 0), max(rect.h - 2 * FIELD_PADDING_Y, 0) };
+    if paint.field inner = .{ rect.x + t.padding, rect.y + t.field_padding, max(rect.w - 2 * t.padding, 0), max(rect.h - 2 * t.field_padding, 0) };
 
     gutter := editor_gutter(ui, edit, options, style);
 
@@ -1491,7 +1492,7 @@ editor_paint :: (ui: *UI_State, node: *Node) {
     }
 
     if focused && paint.field {
-        draw_rect(ui, rect, .{}, t.radius, 1.5, t.accent);
+        draw_rect(ui, rect, .{}, t.radius, t.border_width * 1.5, t.accent);
     }
 }
 
@@ -1508,7 +1509,7 @@ without_breaks :: (text: string) -> string {
 }
 
 // Layout constants of the editing widgets, in points and seconds.
-FIELD_PADDING_Y :: 5;
+
 FIELD_MIN_WIDTH :: 120;
 GUTTER_PADDING :: 20;
 SCROLL_MARGIN :: 20;

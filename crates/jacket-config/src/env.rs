@@ -417,6 +417,11 @@ vars! {
         default: "the repository",
         summary: "The checkout whose `corpus/upstream` and `stdlib` the corpus sweep parses.",
     }
+    COMPILE_TIME_ENVIRONMENT_TEST {
+        name: "JAIC_COMPILE_TIME_ENVIRONMENT_TEST", group: Testing, readers: [Tests],
+        default: "unset",
+        summary: "A variable the compile-time environment test sets, to check that compile-time code of a 32-bit or big-endian target reads it.",
+    }
     CORPUS_STAGE {
         name: "JAIC_CORPUS_STAGE", group: Testing, readers: [Tests],
         default: "`parse`",

@@ -2,7 +2,7 @@
 #import "Basic";
 #import "String";
 #import "File";
-#import "Math";
+#import "Extensions/Linear";
 Images :: #import "Extensions/Image";
 #import "Extensions/UI";
 Args :: #import "Extensions/Args";

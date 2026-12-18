@@ -68,7 +68,7 @@ start_timer :: (b: *Bench) {
         b.counter.allocations = 0;
         b.counter.bytes = 0;
         b.counter.active = true;
-        if b.counter.instructions.fd >= 0 resume_instruction_counter(*b.counter.instructions);
+        if b.counter.instructions.fd >= 0 Instructions.resume_counting(*b.counter.instructions);
     }
 
     #if OS != .NONE b.started = current_time_monotonic();
@@ -83,7 +83,7 @@ stop_timer :: (b: *Bench) {
 
     if b.counter {
         b.counter.active = false;
-        pause_instruction_counter(*b.counter.instructions);
+        Instructions.pause_counting(*b.counter.instructions);
     }
 }
 
@@ -130,7 +130,7 @@ pause_timer :: (b: *Bench) {
 
     if b.counter {
         b.counter.active = false;
-        pause_instruction_counter(*b.counter.instructions);
+        Instructions.pause_counting(*b.counter.instructions);
     }
 }
 
@@ -143,7 +143,7 @@ resume_timer :: (b: *Bench) {
 
     if b.counter {
         b.counter.active = true;
-        resume_instruction_counter(*b.counter.instructions);
+        Instructions.resume_counting(*b.counter.instructions);
     }
 }
 
@@ -195,7 +195,7 @@ Counter :: struct {
     active: bool;
 
     // Set for the batch that counts instructions; `fd` is -1 for the one that counts allocations.
-    instructions: Instruction_Counter;
+    instructions: Instructions.Instruction_Counter;
 }
 
 nanoseconds_since :: (start: Apollo_Time) -> s64 {
@@ -302,7 +302,7 @@ SHORTEST_NS :: 0.001;
         counter := count_allocations(*b, bench_case, step);
 
         // Counting instructions takes a batch of its own: the counting allocator would add its own.
-        instructions := Instruction_Counter.{};
+        instructions := Instructions.Instruction_Counter.{};
         counted: s64;
 
         if b.wants_instructions {
@@ -319,7 +319,7 @@ SHORTEST_NS :: 0.001;
         if !b.wants_instructions {
             // Not asked for: the record has no field.
         } else if instructions.error.count {
-            print_to_builder(*json, ",\"instructions_per_iteration\":null,\"instructions_error\":\"%\"", instructions.error);
+            print_to_builder(*json, ",\"instructions_per_iteration\":null,\"instructions_error\":\"% (errno %)\"", instructions.error, instructions.errno);
         } else {
             print_to_builder(*json, ",\"instructions_per_iteration\":%", per_unit(counted, step));
         }
@@ -495,11 +495,10 @@ SHORTEST_NS :: 0.001;
 
     // Runs the body for `iterations` and counts the instructions its loop retires. `counter.error`
     // says why not when this machine cannot.
-    count_instruction_batch :: (b: *Bench, bench_case: *Bench_Case, iterations: s64, instructions: *Instruction_Counter) -> s64 {
-        open_instruction_counter(instructions);
-        defer close_instruction_counter(instructions);
+    count_instruction_batch :: (b: *Bench, bench_case: *Bench_Case, iterations: s64, instructions: *Instructions.Instruction_Counter) -> s64 {
+        if !Instructions.open_instruction_counter(instructions) return 0;
 
-        if instructions.error.count return 0;
+        defer Instructions.close(instructions);
 
         reset_temporary_storage();
 
@@ -515,7 +514,7 @@ SHORTEST_NS :: 0.001;
 
         b.counter = null;
 
-        return read_instruction_counter(instructions);
+        return Instructions.instructions_counted(instructions);
     }
 
     counting_proc :: (mode: Allocator_Mode, size: s64, old_size: s64, old_memory: *void, allocator_data: *void) -> *void {

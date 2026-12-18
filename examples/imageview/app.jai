@@ -262,6 +262,7 @@ build :: (app: *Viewer) {
         node.paint_data = app;
         node.on_click = handler(app, canvas_click);
         node.on_input = .{ canvas_input, app };
+        node.takes_wheel = true;
         app.canvas = node;
     }
 

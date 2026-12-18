@@ -15,16 +15,17 @@ UI_Rect :: struct {
     h: float;
 }
 
-// A colour with straight (not premultiplied) alpha, each channel 0 to 1.
+// The library's colour: `Color` from `Extensions/Color`, linear light with straight (not
+// premultiplied) alpha. The renderer encodes it for the window. Make one from sRGB bytes with
+// `rgb`, or from a hex code with `to_linear(hex(0xRRGGBBAA))` after `#import "Extensions/Color"`.
 //
 // ```jai
-// #import "Math";
 // red: Color = .{ 1, 0, 0, 1 };
 // assert(red == rgb(255, 0, 0));
 // ```
-Color :: Vector4;
+Color :: Linear_Rgba;
 
-// A colour from 0 to 255 channels.
+// A colour from sRGB bytes, as image files, hex codes and colour pickers give them.
 //
 // - r: red, 0 to 255.
 // - g: green, 0 to 255.
@@ -33,27 +34,12 @@ Color :: Vector4;
 //
 // ```jai
 // c := rgb(255, 128, 0);
-// assert(c.x == 1 && c.w == 1);
+// assert(c.r == 1 && c.g < 0.22 && c.a == 1); // the byte 128 is about a fifth of the light
 // faded := rgb(255, 128, 0, 0);
-// assert(faded.w == 0);
+// assert(faded.a == 0);
 // ```
 rgb :: (r: int, g: int, b: int, a: int = 255) -> Color {
-    return .{ r / 255.0, g / 255.0, b / 255.0, a / 255.0 };
-}
-
-// A colour from a `0xRRGGBB` number.
-//
-// - value: the colour as `0xRRGGBB`.
-// - alpha: alpha, 0 to 1.
-//
-// ```jai
-// white := hex(0xFFFFFF);
-// assert(white.x == 1 && white.y == 1 && white.z == 1);
-// glass := hex(0x3B82F6, 0.5);
-// assert(glass.w == 0.5);
-// ```
-hex :: (value: u32, alpha: float = 1) -> Color {
-    return .{ ((value >> 16) & 0xFF) / 255.0, ((value >> 8) & 0xFF) / 255.0, (value & 0xFF) / 255.0, alpha };
+    return to_linear(Srgba8.{ cast(u8) clamp(r, 0, 255), cast(u8) clamp(g, 0, 255), cast(u8) clamp(b, 0, 255), cast(u8) clamp(a, 0, 255) });
 }
 
 // `color` with its alpha replaced.
@@ -63,10 +49,10 @@ hex :: (value: u32, alpha: float = 1) -> Color {
 //
 // ```jai
 // solid := rgb(10, 20, 30);
-// assert(with_alpha(solid, 0.25).w == 0.25);
+// assert(with_alpha(solid, 0.25).a == 0.25);
 // ```
 with_alpha :: (color: Color, alpha: float) -> Color {
-    return .{ color.x, color.y, color.z, alpha };
+    return .{ color.r, color.g, color.b, alpha };
 }
 
 // Whether the point lies inside `rect`.
@@ -179,6 +165,14 @@ Node_Role :: enum u8 {
     LIST_ITEM;
     TREE_ITEM;
     SEPARATOR;
+    POPUP; // a popup, menu or tooltip container in the overlay layer
+    MENU;
+    MENU_ITEM;
+    MENU_BAR;
+    COMBO_BOX;
+    SLIDER;
+    TOOLTIP;
+    ICON;
     CUSTOM;
 }
 
@@ -206,6 +200,28 @@ Node_Style :: struct {
     border: float; // border width
     radius: float; // corner radius
     clip: bool; // clip children to the rectangle
+    gradient: Color; // alpha 0: none. The fill runs from `background` to this colour
+    gradient_angle: float; // radians; 0 runs from the top edge to the bottom edge
+    shadow: Shadow; // a soft shadow behind the rectangle
+    highlight: Color; // alpha 0: none. A one point line along the inside of the top edge
+    outline: Color; // alpha 0: none. A ring drawn outside the rectangle, for focus
+    outline_width: float;
+    outline_offset: float; // the gap between the rectangle and the ring
+    opacity: float; // 0 is opaque (1); the node and everything below it are drawn this strong
+}
+
+// A soft shadow behind a node. See `draw_shadow`.
+//
+// ```jai
+// style := Node_Style.{ radius = 8, shadow = .{ color = rgb(0, 0, 0, 100), blur = 16, offset_y = 6 } };
+// assert(style.shadow.blur == 16);
+// ```
+Shadow :: struct {
+    color: Color; // alpha 0: none
+    blur: float;
+    offset_x: float;
+    offset_y: float;
+    spread: float;
 }
 
 #scope_module

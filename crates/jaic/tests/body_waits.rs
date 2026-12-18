@@ -3,7 +3,10 @@
 //! Ours: when jaic retries a body that failed to lower.
 use std::sync::Arc;
 
+use jaic::ide::{IdeFacts, IdeRoot};
+use jaic::interp::{SandboxHost, SharedHost};
 use jaic::sema::{Compiler, NativeFs, Options, ProgramSource};
+use jaic::shared::Shared;
 
 /// How many times bodies were lowered for `source`, and the first error it gave.
 fn attempts(source: &str) -> (u64, Option<String>) {
@@ -141,6 +144,66 @@ fn a_retried_body_leaves_one_copy_of_its_nested_procedures() {
     }
 }
 
+/// How many times bodies were lowered when `source` is checked as an editor does, every body
+/// included, and whether the check stopped. It is told to stop after `polls` questions, so a
+/// check that never settles ends instead of running on.
+fn ide_attempts(source: &str, polls: u64) -> (u64, bool) {
+    let stdlib = test_support::repo::stdlib();
+    let mut options = Options::host();
+
+    options.import_paths = vec![stdlib.clone()];
+    options.set_stdlib(&NativeFs, &stdlib);
+    let mut c = Compiler::new(options, Arc::new(NativeFs));
+    let host = Shared::new(SandboxHost::default());
+
+    host.borrow_mut().stop_after_polls(polls);
+    c.ct.interp.set_host(Box::new(SharedHost(host.clone())));
+    c.ed.record(IdeFacts::new(vec![IdeRoot::Virtual]));
+    let _ = c.begin_sources(&[ProgramSource::String(source.to_owned())]);
+    let _ = c.finish_program();
+    let stopped = c
+        .ide_check_all()
+        .iter()
+        .any(|e| e.message.contains("checking stopped"));
+
+    (c.pr.body_attempts, stopped)
+}
+
+#[test]
+fn failed_bodies_that_name_a_struct_instance_do_not_wake_each_other() {
+    // Each body names an instance of `Box` and, when `failing`, fails for want of a name nothing
+    // declares. Naming the instance binds its parameters in a scope of their own, made for that
+    // one use: no other body can be waiting for that, so no body is tried again for it (which
+    // went on without end, each body waking the others).
+    let program = |count: usize, failing: bool| {
+        let value = if failing {
+            "missing_name"
+        } else {
+            "1"
+        };
+        let mut text = String::from("Box :: struct (T: Type, N: int) { items: [N] T; }\n");
+
+        for i in 0..count {
+            text += &format!("user_{i} :: () {{ b: Box(int, {i}); x := {value}; }}\n");
+        }
+
+        text + "main :: () {}\n"
+    };
+    // Ten times the questions the check asks, so only a check that does not settle stops.
+    let polls = 200_000;
+
+    for count in [2, 8] {
+        let (fixed, _) = ide_attempts(&program(count, false), polls);
+        let (failing, stopped) = ide_attempts(&program(count, true), polls);
+
+        assert!(
+            failing <= fixed + count as u64,
+            "{count} failing bodies: {failing} attempts against {fixed}"
+        );
+        assert!(!stopped, "{count} failing bodies: the check stopped");
+    }
+}
+
 /// How many instances `generic_size` has once `source` is compiled.
 fn generic_instances(source: &str) -> usize {
     let stdlib = test_support::repo::stdlib();
@@ -148,7 +211,6 @@ fn generic_instances(source: &str) -> usize {
 
     options.import_paths = vec![stdlib.clone()];
     options.set_stdlib(&NativeFs, &stdlib);
-
     let mut compiler = Compiler::new(options, Arc::new(NativeFs));
 
     compiler

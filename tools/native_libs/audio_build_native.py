@@ -46,12 +46,14 @@ def sdk_runtime_receipt(result, target, require_device, environment):
     reasons = []
     if result.returncode:
         reasons.append("nonzero_exit")
-    if result.stderr:
-        reasons.append("stderr_nonempty")
     if known != len(lines):
         reasons.append("unexpected_stdout")
     completed = lines.count(complete) == 1 and acquired == 2 and not unavailable
     absent = len(unavailable) == 1 and acquired < 2 and complete not in lines
+    # A host with no device makes the SDK (ALSA, for one) explain on stderr why it has none; that is
+    # the reported result, not a fault. Anything else on stderr is.
+    if result.stderr and not (absent and not result.returncode):
+        reasons.append("stderr_nonempty")
     if not (completed or absent) or len(unsupported) > acquired:
         reasons.append("incomplete_sdk_protocol")
     if require_device and not completed:

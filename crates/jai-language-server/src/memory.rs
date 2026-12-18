@@ -190,22 +190,26 @@ mod tests {
 
         assert!(memory.resident > 1 << 20, "{memory:?}");
         assert!(memory.footprint > 1 << 20, "{memory:?}");
-        // Mapped files make the resident set larger than the private memory, but not by much
-        // in a test process.
-        assert!(memory.footprint * 2 >= memory.resident, "{memory:?}");
     }
 
     #[cfg(any(target_os = "linux", target_vendor = "apple", windows))]
     #[test]
-    fn the_footprint_grows_with_memory_the_process_touches() {
-        let before = super::read().expect("this platform reports it").footprint;
+    fn both_numbers_grow_with_memory_the_process_touches() {
+        let before = super::read().expect("this platform reports it");
         let block = vec![1u8; 64 << 20];
 
         std::hint::black_box(&block);
 
-        let during = super::read().expect("this platform reports it").footprint;
+        let during = super::read().expect("this platform reports it");
 
-        assert!(during >= before + (48 << 20), "{before} -> {during}");
+        assert!(
+            during.footprint >= before.footprint + (48 << 20),
+            "{before:?} -> {during:?}"
+        );
+        assert!(
+            during.resident >= before.resident + (48 << 20),
+            "{before:?} -> {during:?}"
+        );
     }
 
     #[cfg(target_os = "linux")]

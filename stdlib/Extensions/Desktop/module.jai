@@ -135,17 +135,22 @@ poll_native_menu :: (menu: *Native_Menu) -> u16 {
     return action;
 }
 
+#load "monitors.jai";
+
 #if OS == .MACOS {
     #load "cocoa.jai";
     #load "cocoa-text.jai";
     #load "cocoa-events.jai";
     #load "cocoa-scale.jai";
+    #load "cocoa-monitors.jai";
 } else #if OS == .WINDOWS {
     #load "windows.jai";
     #load "windows-text.jai";
     #load "windows-events.jai";
+    #load "windows-monitors.jai";
 } else {
     #load "x11-events.jai";
+    #load "x11-monitors.jai";
     #load "x11-text.jai";
 
     // Linux has no native menu backend; returns null.

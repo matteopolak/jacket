@@ -5,6 +5,7 @@
 #import "Extensions/Testing";
 #import "Extensions/Linear";
 #import "Extensions/Geometry";
+Properties_Geometry :: #import "Extensions/Geometry";
 #import "Math";
 #import,dir "generators";
 
@@ -80,7 +81,7 @@ a_ray_hits_a_capsule_when_it_comes_within_the_radius_of_the_segment :: (ray: Ray
 a_ray_hits_a_triangle_where_its_plane_and_barycentrics_say :: (ray: Ray3, t: Triangle3) {
     hit, ok := raycast(ray, t);
 
-    p := plane_through(Plane3, t.a, t.b, t.c);
+    p := plane_through(Properties_Geometry.Plane3, t.a, t.b, t.c);
 
     assume(length(p.normal) > 0.5);
 
@@ -238,7 +239,7 @@ a_2d_triangle_overlaps_a_box_when_a_corner_is_inside_or_edges_cross :: (t: Trian
 } @test @property(500) @generate(any_triangle2) @generate(any_aabb2)
 
 a_plane_overlaps_a_shape_when_its_corners_lie_on_both_sides :: (box: Obb3, point: Vec3, direction: Vec3) {
-    p := from_point_normal(Plane3, point, direction);
+    p := from_point_normal(Properties_Geometry.Plane3, point, direction);
     corners := obb_corners(box);
     low := big_float;
     high := -big_float;
@@ -299,7 +300,7 @@ triangle_barycentrics_rebuild_the_point :: (t: Triangle3, p: Vec3) {
 
     assume(ok && area(t) > 0.5);
     expect(approx_equal(w.x + w.y + w.z, 1, 1.0e-4), "weights sum to one");
-    flat := closest_point(Plane3.{ normal = normal(t), offset = dot(normal(t), t.a) }, p);
+    flat := closest_point(Properties_Geometry.Plane3.{ normal = normal(t), offset = dot(normal(t), t.a) }, p);
 
     expect(approx_equal(from_barycentric(t, w), flat, 1.0e-2), tprint("% rebuilt as % not %", p, from_barycentric(t, w), flat));
 } @test @property(300) @generate(any_triangle3) @generate(any_vec3)

@@ -31,6 +31,17 @@ class HookJailintTests(unittest.TestCase):
     def test_uses_the_build_from_this_checkout(self):
         self.assertEqual(self.pick(builds=True), ("ours", False))
 
+    def test_builds_the_optimized_jailint(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            hook = dev.Hook(Path(tmp))
+            with patch.object(dev, "run_captured", return_value=(0, "")) as ran, \
+                    patch.object(dev, "cargo_target_dir_is_own", return_value=True), \
+                    patch("shutil.which", side_effect=lambda name: "/opt/bin/" + name):
+                found = dev.hook_jailint(hook)
+        built = [call.args[0] for call in ran.call_args_list if call.args and call.args[0][:2] == ["cargo", "build"]]
+        self.assertEqual(built, [["cargo", "build", "--quiet", "--release", "-p", "jailint"]])
+        self.assertEqual(found, str(dev.cargo_binary("jailint", "release")))
+
     def test_a_failed_build_fails_the_hook_instead_of_using_another_jailint(self):
         self.assertEqual(self.pick(builds=False, fresh=False), (None, True))
 

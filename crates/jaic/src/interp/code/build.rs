@@ -226,6 +226,8 @@ pub(in crate::interp) struct Form {
     pub straighten: bool,
     /// Keep a marker at each statement for a debugger (`Op::Line`).
     pub debug: bool,
+    /// Make one op of the pairs that commonly follow each other (`fuse`).
+    pub fuse: bool,
 }
 
 pub(in crate::interp) fn build(
@@ -491,6 +493,8 @@ pub(in crate::interp) fn build(
         block_at[block.start as usize] = i as u32 + 1;
     }
 
+    fuse(&mut ops, &block_at, form.fuse);
+
     if switches()
         .dump_ops
         .as_ref()
@@ -523,6 +527,123 @@ pub(in crate::interp) fn build(
     }
 
     code
+}
+
+/// Turns the first op of each pair that commonly runs together into one that does both, so one
+/// dispatch serves two ops. The second op stays where it is, for a jump to it; a pair is left
+/// alone when the second op starts a block, which a loop that watches blocks must see entered.
+fn fuse(ops: &mut [Op], block_at: &[u32], wanted: bool) {
+    if !wanted {
+        return;
+    }
+
+    // The second op of a pair runs as it is, so it does not start a pair.
+    let mut second = false;
+
+    for i in 0..ops.len().saturating_sub(1) {
+        if std::mem::take(&mut second) || block_at[i + 1] != 0 {
+            continue;
+        }
+
+        let fused = match (ops[i], ops[i + 1]) {
+            (
+                Op::BoundsCheck {
+                    index,
+                    count,
+                },
+                Op::AddScaled {
+                    ..
+                },
+            ) => Op::BoundsThenAddScaled {
+                index,
+                count,
+            },
+            (
+                Op::LoadFrame64 {
+                    dst,
+                    off,
+                },
+                Op::AddScaled {
+                    ..
+                },
+            ) => Op::LoadFrame64ThenAddScaled {
+                dst,
+                off,
+            },
+            (
+                Op::Load64 {
+                    dst,
+                    base,
+                    off,
+                },
+                Op::Load64 {
+                    ..
+                },
+            ) => Op::Load64ThenLoad64 {
+                dst,
+                base,
+                off,
+            },
+            (
+                Op::AddScaled {
+                    dst,
+                    a,
+                    b,
+                    scale,
+                },
+                Op::Load8 {
+                    ..
+                },
+            ) => Op::AddScaledThenLoad8 {
+                dst,
+                a,
+                b,
+                scale,
+            },
+            (
+                Op::BoundsCheck {
+                    index,
+                    count,
+                },
+                Op::LoadFrame64 {
+                    ..
+                },
+            ) => Op::BoundsThenLoadFrame64 {
+                index,
+                count,
+            },
+            (
+                Op::LoadFrame64 {
+                    dst,
+                    off,
+                },
+                Op::BoundsCheck {
+                    ..
+                },
+            ) => Op::LoadFrame64ThenBounds {
+                dst,
+                off,
+            },
+            (
+                Op::AddImm {
+                    dst,
+                    a,
+                    imm,
+                },
+                Op::AddImm {
+                    ..
+                },
+            ) => Op::AddImmThenAddImm {
+                dst,
+                a,
+                imm,
+            },
+            (op, _) => op,
+        };
+
+        second = std::mem::discriminant(&fused) != std::mem::discriminant(&ops[i]);
+        ops[i] = fused;
+    }
 }
 
 /// The op for the loads and stores of the widths most code uses (bytes, 32 and 64 bits) that

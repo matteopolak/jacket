@@ -3,13 +3,13 @@
 // multi-line string that spans lines is coloured only on the line it starts), which is what a
 // small editor needs; the language server would give exact tokens.
 
-COMMENT_COLOR :: 0x6A9955;
-STRING_COLOR :: 0xCE9178;
-NUMBER_COLOR :: 0xB5CEA8;
-KEYWORD_COLOR :: 0xC586C0;
-DIRECTIVE_COLOR :: 0x9CDCFE;
-TYPE_COLOR :: 0x4EC9B0;
-DECLARATION_COLOR :: 0xDCDCAA;
+COMMENT_COLOR :: hex(0x6A9955FF);
+STRING_COLOR :: hex(0xCE9178FF);
+NUMBER_COLOR :: hex(0xB5CEA8FF);
+KEYWORD_COLOR :: hex(0xC586C0FF);
+DIRECTIVE_COLOR :: hex(0x9CDCFEFF);
+TYPE_COLOR :: hex(0x4EC9B0FF);
+DECLARATION_COLOR :: hex(0xDCDCAAFF);
 
 KEYWORDS :: string.["if", "else", "then", "for", "while", "return", "break", "continue", "case", "defer", "using", "cast", "xx", "struct", "enum", "enum_flags", "union", "inline", "remove", "push_context", "true", "false", "null", "it", "it_index", "context", "ifx", "size_of", "type_of", "initializer_of", "#run", "#insert"];
 TYPE_NAMES :: string.["int", "float", "float32", "float64", "bool", "string", "void", "u8", "u16", "u32", "u64", "s8", "s16", "s32", "s64", "Type", "Any", "Code"];
@@ -22,7 +22,7 @@ highlight_jai :: (line: string, spans: *[..] Highlight_Span) {
         c := line.data[i];
 
         if c == #char "/" && i + 1 < line.count && line.data[i + 1] == #char "/" {
-            array_add(spans, .{ i, line.count, hex(COMMENT_COLOR) });
+            array_add(spans, .{ i, line.count, to_linear(COMMENT_COLOR) });
             return;
         }
 
@@ -35,7 +35,7 @@ highlight_jai :: (line: string, spans: *[..] Highlight_Span) {
             }
 
             end = min(end + 1, line.count);
-            array_add(spans, .{ i, end, hex(STRING_COLOR) });
+            array_add(spans, .{ i, end, to_linear(STRING_COLOR) });
             i = end;
             continue;
         }
@@ -44,7 +44,7 @@ highlight_jai :: (line: string, spans: *[..] Highlight_Span) {
             end := i + 1;
             while end < line.count && (is_word(line.data[end]) || line.data[end] == #char ".") end += 1;
 
-            array_add(spans, .{ i, end, hex(NUMBER_COLOR) });
+            array_add(spans, .{ i, end, to_linear(NUMBER_COLOR) });
             i = end;
             continue;
         }
@@ -56,7 +56,7 @@ highlight_jai :: (line: string, spans: *[..] Highlight_Span) {
             word := string.{ end - i, line.data + i };
             color := word_color(word, line, end);
 
-            if color.w > 0 array_add(spans, .{ i, end, color });
+            if color.a > 0 array_add(spans, .{ i, end, color });
 
             i = end;
             continue;
@@ -77,17 +77,17 @@ is_word :: (c: u8) -> bool {
 }
 
 word_color :: (word: string, line: string, end: int) -> Color {
-    for KEYWORDS if it == word return hex(KEYWORD_COLOR);
-    for TYPE_NAMES if it == word return hex(TYPE_COLOR);
+    for KEYWORDS if it == word return to_linear(KEYWORD_COLOR);
+    for TYPE_NAMES if it == word return to_linear(TYPE_COLOR);
 
-    if word.data[0] == #char "#" return hex(DIRECTIVE_COLOR);
+    if word.data[0] == #char "#" return to_linear(DIRECTIVE_COLOR);
 
     // `name :: ...` and `name := ...` declare something.
     rest := end;
     while rest < line.count && line.data[rest] == #char " " rest += 1;
 
     if rest + 1 < line.count && line.data[rest] == #char ":" && (line.data[rest + 1] == #char ":" || line.data[rest + 1] == #char "=") {
-        return hex(DECLARATION_COLOR);
+        return to_linear(DECLARATION_COLOR);
     }
 
     return .{};

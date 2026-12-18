@@ -166,6 +166,9 @@ pub enum TargetAbi {
     Apple,
     /// A WebAssembly System Interface command.
     Wasi,
+    /// A WebAssembly program a web page runs (`wasm64-unknown-web`): a WASI command, except that the
+    /// page answers the host procedures a WASI command stubs (`Wasi_Runtime`'s `PAGE` parameter).
+    Web,
     /// A Cortex-M core with no operating system (`thumbv7em-none-eabihf`): Thumb-2 code, the
     /// hard-float AAPCS, the core named by the triple.
     CortexM(CortexM),
@@ -439,10 +442,11 @@ impl Target {
         }
 
         let (os, abi) = if cpu == TargetCpu::Wasm {
-            // `wasm64-unknown-wasi`, `wasm32-wasi`, `wasm32-unknown-unknown`.
+            // `wasm64-unknown-wasi`, `wasm32-wasi`, `wasm32-unknown-unknown`, `wasm64-unknown-web`.
             let system = parts.get(2).or(parts.get(1)).copied();
             let abi = match system {
                 Some("wasi" | "wasip1" | "wasip2") => TargetAbi::Wasi,
+                Some("web") => TargetAbi::Web,
                 Some("unknown") => TargetAbi::Unknown,
                 _ => return Err(format!("unsupported WebAssembly target `{triple}`")),
             };
@@ -765,10 +769,10 @@ impl std::fmt::Display for Target {
 
 impl Target {
     fn wasm_system(self) -> &'static str {
-        if self.abi == TargetAbi::Wasi {
-            "unknown-wasi"
-        } else {
-            "unknown-unknown"
+        match self.abi {
+            TargetAbi::Wasi => "unknown-wasi",
+            TargetAbi::Web => "unknown-web",
+            _ => "unknown-unknown",
         }
     }
 }
@@ -1207,6 +1211,13 @@ mod tests {
                 TargetCpu::Wasm,
                 TargetAbi::Wasi,
                 "wasm64-unknown-wasi",
+            ),
+            (
+                "wasm32-web",
+                TargetOs::Wasm,
+                TargetCpu::Wasm,
+                TargetAbi::Web,
+                "wasm32-unknown-web",
             ),
         ] {
             let target = Target::parse(triple).unwrap();

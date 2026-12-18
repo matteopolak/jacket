@@ -312,6 +312,18 @@ class WindowsDiscovery(unittest.TestCase):
             self.assertFalse(build.exists())
             self.assertEqual(sentinel.read_text(), "keep")
 
+    def test_a_tree_configured_for_a_moved_source_is_cleared(self):
+        with temporary_directory() as d:
+            root = Path(d)
+            build = root / "build"
+            build.mkdir()
+            cache = build / "CMakeCache.txt"
+            cache.write_text(f"CMAKE_HOME_DIRECTORY:INTERNAL={root / 'old'}\n")
+            sdl.prepare_build_tree(build, root / "old")
+            self.assertTrue(cache.exists())
+            sdl.prepare_build_tree(build, root / "new")
+            self.assertFalse(build.exists())
+
     def test_packaging_preserves_static_import_and_runtime_identity(self):
         with temporary_directory() as d:
             root = Path(d)

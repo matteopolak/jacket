@@ -826,16 +826,16 @@ def hook_jaifmt(hook: Hook) -> str | None:
 
 
 def hook_jailint(hook: Hook) -> str | None:
-    """The debug jailint cargo builds from this checkout, else (without a build) an existing one newer than its
-    sources, else None. Never another jailint: an older one rejects rules this checkout's `jacket.toml` names.
+    """The optimized jailint cargo builds from this checkout (the one `dev.py build` makes; a debug build lints
+    about ten times slower), else (without a build) an existing one newer than its sources, else None. Never another jailint: an older one rejects rules this checkout's `jacket.toml` names.
     Cargo links this checkout's build into the target directory even when nothing changed, so a shared
     directory never keeps another checkout's binary under the name."""
     if not hook.no_build and hook.need_cargo("build jailint"):
         hook.say("building jailint")
-        status, output = hook.build(["cargo", "build", "--quiet", "-p", "jailint"])
+        status, output = hook.build(["cargo", "build", "--quiet", "--release", "-p", "jailint"])
         if status == 0:
-            return str(cargo_binary("jailint", "debug"))
-        hook.fail("cargo build -p jailint", output)
+            return str(cargo_binary("jailint", "release"))
+        hook.fail("cargo build --release -p jailint", output)
         return None
     binaries = [p for p in (cargo_binary("jailint", "release"), cargo_binary("jailint", "debug")) if p.is_file()]
     fresh = [p for p in binaries if not stale(p, *JAILINT_SOURCES)]
@@ -908,7 +908,7 @@ def check_jai(hook: Hook, jai: list[str]) -> None:
         jailint = hook_jailint(hook)
         if jailint is None:
             if not hook.failed:
-                hook_warn("no jailint built from this checkout's sources (cargo build -p jailint, see "
+                hook_warn("no jailint built from this checkout's sources (cargo build --release -p jailint, see "
                           "docs/maintainers/tools/development.md#pre-commit-hook); skipping the Jai lint check")
             return
         # Linting needs the whole program around a file, so it reads the working tree.

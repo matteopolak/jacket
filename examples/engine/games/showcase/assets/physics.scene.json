@@ -1,0 +1,3693 @@
+{
+  "format": "jacket-scene",
+  "version": 1,
+  "entities": [
+    {
+      "id": 0,
+      "components": {
+        "Name": {
+          "text": "Camera"
+        },
+        "Transform": {
+          "position": [
+            0.0,
+            9.0,
+            20.0
+          ],
+          "rotation": [
+            -0.17067,
+            0.0,
+            0.0,
+            0.98533
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Camera": {
+          "fov": 58
+        },
+        "Audio_Listener": {
+          "gain": 1.0
+        }
+      }
+    },
+    {
+      "id": 1,
+      "components": {
+        "Name": {
+          "text": "Sun"
+        },
+        "Transform": {
+          "position": [
+            0.0,
+            10.0,
+            0.0
+          ],
+          "rotation": [
+            -0.45292,
+            0.29039,
+            0.15888,
+            0.82783
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Light": {
+          "kind": "DIRECTIONAL",
+          "color": "#fffaf3ff",
+          "intensity": 3.0,
+          "cast_shadows": true
+        }
+      }
+    },
+    {
+      "id": 2,
+      "components": {
+        "Name": {
+          "text": "Floor"
+        },
+        "Transform": {
+          "position": [
+            0.0,
+            -0.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            60.0,
+            1.0,
+            60.0
+          ]
+        },
+        "Look": {
+          "shape": "BOX",
+          "color": "#9599a2ff",
+          "roughness": 0.85
+        },
+        "Rigid_Body": {
+          "kind": "STATIC",
+          "friction": 0.8
+        },
+        "Collider": {}
+      }
+    },
+    {
+      "id": 3,
+      "components": {
+        "Name": {
+          "text": "Crate 0.0"
+        },
+        "Transform": {
+          "position": [
+            -11.1,
+            0.26,
+            -3.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            0.5,
+            1.0
+          ]
+        },
+        "Look": {
+          "shape": "BOX",
+          "color": "#f3b37cff",
+          "roughness": 0.6
+        },
+        "Rigid_Body": {
+          "mass": 1,
+          "friction": 0.7,
+          "restitution": 0.05
+        },
+        "Collider": {}
+      }
+    },
+    {
+      "id": 4,
+      "components": {
+        "Name": {
+          "text": "Crate 0.1"
+        },
+        "Transform": {
+          "position": [
+            -10.05,
+            0.26,
+            -3.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            0.5,
+            1.0
+          ]
+        },
+        "Look": {
+          "shape": "BOX",
+          "color": "#f3b37cff",
+          "roughness": 0.6
+        },
+        "Rigid_Body": {
+          "mass": 1,
+          "friction": 0.7,
+          "restitution": 0.05
+        },
+        "Collider": {}
+      }
+    },
+    {
+      "id": 5,
+      "components": {
+        "Name": {
+          "text": "Crate 0.2"
+        },
+        "Transform": {
+          "position": [
+            -9.0,
+            0.26,
+            -3.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            0.5,
+            1.0
+          ]
+        },
+        "Look": {
+          "shape": "BOX",
+          "color": "#f3b37cff",
+          "roughness": 0.6
+        },
+        "Rigid_Body": {
+          "mass": 1,
+          "friction": 0.7,
+          "restitution": 0.05
+        },
+        "Collider": {}
+      }
+    },
+    {
+      "id": 6,
+      "components": {
+        "Name": {
+          "text": "Crate 0.3"
+        },
+        "Transform": {
+          "position": [
+            -7.95,
+            0.26,
+            -3.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            0.5,
+            1.0
+          ]
+        },
+        "Look": {
+          "shape": "BOX",
+          "color": "#f3b37cff",
+          "roughness": 0.6
+        },
+        "Rigid_Body": {
+          "mass": 1,
+          "friction": 0.7,
+          "restitution": 0.05
+        },
+        "Collider": {}
+      }
+    },
+    {
+      "id": 7,
+      "components": {
+        "Name": {
+          "text": "Crate 0.4"
+        },
+        "Transform": {
+          "position": [
+            -6.9,
+            0.26,
+            -3.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            0.5,
+            1.0
+          ]
+        },
+        "Look": {
+          "shape": "BOX",
+          "color": "#f3b37cff",
+          "roughness": 0.6
+        },
+        "Rigid_Body": {
+          "mass": 1,
+          "friction": 0.7,
+          "restitution": 0.05
+        },
+        "Collider": {}
+      }
+    },
+    {
+      "id": 8,
+      "components": {
+        "Name": {
+          "text": "Crate 1.0"
+        },
+        "Transform": {
+          "position": [
+            -10.575,
+            0.78,
+            -3.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            0.5,
+            1.0
+          ]
+        },
+        "Look": {
+          "shape": "BOX",
+          "color": "#e4bca0ff",
+          "roughness": 0.6
+        },
+        "Rigid_Body": {
+          "mass": 1,
+          "friction": 0.7,
+          "restitution": 0.05
+        },
+        "Collider": {}
+      }
+    },
+    {
+      "id": 9,
+      "components": {
+        "Name": {
+          "text": "Crate 1.1"
+        },
+        "Transform": {
+          "position": [
+            -9.525,
+            0.78,
+            -3.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            0.5,
+            1.0
+          ]
+        },
+        "Look": {
+          "shape": "BOX",
+          "color": "#e4bca0ff",
+          "roughness": 0.6
+        },
+        "Rigid_Body": {
+          "mass": 1,
+          "friction": 0.7,
+          "restitution": 0.05
+        },
+        "Collider": {}
+      }
+    },
+    {
+      "id": 10,
+      "components": {
+        "Name": {
+          "text": "Crate 1.2"
+        },
+        "Transform": {
+          "position": [
+            -8.475,
+            0.78,
+            -3.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            0.5,
+            1.0
+          ]
+        },
+        "Look": {
+          "shape": "BOX",
+          "color": "#e4bca0ff",
+          "roughness": 0.6
+        },
+        "Rigid_Body": {
+          "mass": 1,
+          "friction": 0.7,
+          "restitution": 0.05
+        },
+        "Collider": {}
+      }
+    },
+    {
+      "id": 11,
+      "components": {
+        "Name": {
+          "text": "Crate 1.3"
+        },
+        "Transform": {
+          "position": [
+            -7.425,
+            0.78,
+            -3.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            0.5,
+            1.0
+          ]
+        },
+        "Look": {
+          "shape": "BOX",
+          "color": "#e4bca0ff",
+          "roughness": 0.6
+        },
+        "Rigid_Body": {
+          "mass": 1,
+          "friction": 0.7,
+          "restitution": 0.05
+        },
+        "Collider": {}
+      }
+    },
+    {
+      "id": 12,
+      "components": {
+        "Name": {
+          "text": "Crate 2.0"
+        },
+        "Transform": {
+          "position": [
+            -10.05,
+            1.3,
+            -3.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            0.5,
+            1.0
+          ]
+        },
+        "Look": {
+          "shape": "BOX",
+          "color": "#d3c4bcff",
+          "roughness": 0.6
+        },
+        "Rigid_Body": {
+          "mass": 1,
+          "friction": 0.7,
+          "restitution": 0.05
+        },
+        "Collider": {}
+      }
+    },
+    {
+      "id": 13,
+      "components": {
+        "Name": {
+          "text": "Crate 2.1"
+        },
+        "Transform": {
+          "position": [
+            -9.0,
+            1.3,
+            -3.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            0.5,
+            1.0
+          ]
+        },
+        "Look": {
+          "shape": "BOX",
+          "color": "#d3c4bcff",
+          "roughness": 0.6
+        },
+        "Rigid_Body": {
+          "mass": 1,
+          "friction": 0.7,
+          "restitution": 0.05
+        },
+        "Collider": {}
+      }
+    },
+    {
+      "id": 14,
+      "components": {
+        "Name": {
+          "text": "Crate 2.2"
+        },
+        "Transform": {
+          "position": [
+            -7.95,
+            1.3,
+            -3.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            0.5,
+            1.0
+          ]
+        },
+        "Look": {
+          "shape": "BOX",
+          "color": "#d3c4bcff",
+          "roughness": 0.6
+        },
+        "Rigid_Body": {
+          "mass": 1,
+          "friction": 0.7,
+          "restitution": 0.05
+        },
+        "Collider": {}
+      }
+    },
+    {
+      "id": 15,
+      "components": {
+        "Name": {
+          "text": "Crate 3.0"
+        },
+        "Transform": {
+          "position": [
+            -9.525,
+            1.82,
+            -3.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            0.5,
+            1.0
+          ]
+        },
+        "Look": {
+          "shape": "BOX",
+          "color": "#c0cbd3ff",
+          "roughness": 0.6
+        },
+        "Rigid_Body": {
+          "mass": 1,
+          "friction": 0.7,
+          "restitution": 0.05
+        },
+        "Collider": {}
+      }
+    },
+    {
+      "id": 16,
+      "components": {
+        "Name": {
+          "text": "Crate 3.1"
+        },
+        "Transform": {
+          "position": [
+            -8.475,
+            1.82,
+            -3.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            0.5,
+            1.0
+          ]
+        },
+        "Look": {
+          "shape": "BOX",
+          "color": "#c0cbd3ff",
+          "roughness": 0.6
+        },
+        "Rigid_Body": {
+          "mass": 1,
+          "friction": 0.7,
+          "restitution": 0.05
+        },
+        "Collider": {}
+      }
+    },
+    {
+      "id": 17,
+      "components": {
+        "Name": {
+          "text": "Crate 4.0"
+        },
+        "Transform": {
+          "position": [
+            -9.0,
+            2.34,
+            -3.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            0.5,
+            1.0
+          ]
+        },
+        "Look": {
+          "shape": "BOX",
+          "color": "#aad3e7ff",
+          "roughness": 0.6
+        },
+        "Rigid_Body": {
+          "mass": 1,
+          "friction": 0.7,
+          "restitution": 0.05
+        },
+        "Collider": {}
+      }
+    },
+    {
+      "id": 18,
+      "components": {
+        "Name": {
+          "text": "Domino 0"
+        },
+        "Transform": {
+          "position": [
+            -3.5,
+            0.7,
+            4.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.15,
+            1.4,
+            0.7
+          ]
+        },
+        "Look": {
+          "shape": "BOX",
+          "color": "#f6f6f1ff",
+          "roughness": 0.4
+        },
+        "Rigid_Body": {
+          "mass": 0.6,
+          "friction": 0.5
+        },
+        "Collider": {}
+      }
+    },
+    {
+      "id": 19,
+      "components": {
+        "Name": {
+          "text": "Domino 1"
+        },
+        "Transform": {
+          "position": [
+            -2.88,
+            0.7,
+            4.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.15,
+            1.4,
+            0.7
+          ]
+        },
+        "Look": {
+          "shape": "BOX",
+          "color": "#f6f6f1ff",
+          "roughness": 0.4
+        },
+        "Rigid_Body": {
+          "mass": 0.6,
+          "friction": 0.5
+        },
+        "Collider": {}
+      }
+    },
+    {
+      "id": 20,
+      "components": {
+        "Name": {
+          "text": "Domino 2"
+        },
+        "Transform": {
+          "position": [
+            -2.26,
+            0.7,
+            4.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.15,
+            1.4,
+            0.7
+          ]
+        },
+        "Look": {
+          "shape": "BOX",
+          "color": "#f6f6f1ff",
+          "roughness": 0.4
+        },
+        "Rigid_Body": {
+          "mass": 0.6,
+          "friction": 0.5
+        },
+        "Collider": {}
+      }
+    },
+    {
+      "id": 21,
+      "components": {
+        "Name": {
+          "text": "Domino 3"
+        },
+        "Transform": {
+          "position": [
+            -1.64,
+            0.7,
+            4.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.15,
+            1.4,
+            0.7
+          ]
+        },
+        "Look": {
+          "shape": "BOX",
+          "color": "#f6f6f1ff",
+          "roughness": 0.4
+        },
+        "Rigid_Body": {
+          "mass": 0.6,
+          "friction": 0.5
+        },
+        "Collider": {}
+      }
+    },
+    {
+      "id": 22,
+      "components": {
+        "Name": {
+          "text": "Domino 4"
+        },
+        "Transform": {
+          "position": [
+            -1.02,
+            0.7,
+            4.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.15,
+            1.4,
+            0.7
+          ]
+        },
+        "Look": {
+          "shape": "BOX",
+          "color": "#f6f6f1ff",
+          "roughness": 0.4
+        },
+        "Rigid_Body": {
+          "mass": 0.6,
+          "friction": 0.5
+        },
+        "Collider": {}
+      }
+    },
+    {
+      "id": 23,
+      "components": {
+        "Name": {
+          "text": "Domino 5"
+        },
+        "Transform": {
+          "position": [
+            -0.4,
+            0.7,
+            4.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.15,
+            1.4,
+            0.7
+          ]
+        },
+        "Look": {
+          "shape": "BOX",
+          "color": "#f6f6f1ff",
+          "roughness": 0.4
+        },
+        "Rigid_Body": {
+          "mass": 0.6,
+          "friction": 0.5
+        },
+        "Collider": {}
+      }
+    },
+    {
+      "id": 24,
+      "components": {
+        "Name": {
+          "text": "Domino 6"
+        },
+        "Transform": {
+          "position": [
+            0.22,
+            0.7,
+            4.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.15,
+            1.4,
+            0.7
+          ]
+        },
+        "Look": {
+          "shape": "BOX",
+          "color": "#f6f6f1ff",
+          "roughness": 0.4
+        },
+        "Rigid_Body": {
+          "mass": 0.6,
+          "friction": 0.5
+        },
+        "Collider": {}
+      }
+    },
+    {
+      "id": 25,
+      "components": {
+        "Name": {
+          "text": "Domino 7"
+        },
+        "Transform": {
+          "position": [
+            0.84,
+            0.7,
+            4.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.15,
+            1.4,
+            0.7
+          ]
+        },
+        "Look": {
+          "shape": "BOX",
+          "color": "#f6f6f1ff",
+          "roughness": 0.4
+        },
+        "Rigid_Body": {
+          "mass": 0.6,
+          "friction": 0.5
+        },
+        "Collider": {}
+      }
+    },
+    {
+      "id": 26,
+      "components": {
+        "Name": {
+          "text": "Domino 8"
+        },
+        "Transform": {
+          "position": [
+            1.46,
+            0.7,
+            4.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.15,
+            1.4,
+            0.7
+          ]
+        },
+        "Look": {
+          "shape": "BOX",
+          "color": "#f6f6f1ff",
+          "roughness": 0.4
+        },
+        "Rigid_Body": {
+          "mass": 0.6,
+          "friction": 0.5
+        },
+        "Collider": {}
+      }
+    },
+    {
+      "id": 27,
+      "components": {
+        "Name": {
+          "text": "Domino 9"
+        },
+        "Transform": {
+          "position": [
+            2.08,
+            0.7,
+            4.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.15,
+            1.4,
+            0.7
+          ]
+        },
+        "Look": {
+          "shape": "BOX",
+          "color": "#f6f6f1ff",
+          "roughness": 0.4
+        },
+        "Rigid_Body": {
+          "mass": 0.6,
+          "friction": 0.5
+        },
+        "Collider": {}
+      }
+    },
+    {
+      "id": 28,
+      "components": {
+        "Name": {
+          "text": "Ramp"
+        },
+        "Transform": {
+          "position": [
+            -6.3,
+            1.0,
+            4.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            -0.21644,
+            0.9763
+          ],
+          "scale": [
+            4.0,
+            0.25,
+            1.6
+          ]
+        },
+        "Look": {
+          "shape": "BOX",
+          "color": "#bcbcc4ff",
+          "roughness": 0.6
+        },
+        "Rigid_Body": {
+          "kind": "STATIC"
+        },
+        "Collider": {}
+      }
+    },
+    {
+      "id": 29,
+      "components": {
+        "Name": {
+          "text": "Rolling ball"
+        },
+        "Transform": {
+          "position": [
+            -7.1,
+            2.3,
+            4.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.7,
+            0.7,
+            0.7
+          ]
+        },
+        "Look": {
+          "shape": "SPHERE",
+          "color": "#f99589ff",
+          "roughness": 0.25,
+          "metallic": 0.1
+        },
+        "Rigid_Body": {
+          "mass": 1.5,
+          "restitution": 0.2
+        },
+        "Collider": {
+          "shape": "SPHERE"
+        }
+      }
+    },
+    {
+      "id": 30,
+      "components": {
+        "Name": {
+          "text": "Rope anchor"
+        },
+        "Transform": {
+          "position": [
+            6.5,
+            6.5,
+            -3.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.4,
+            0.4,
+            0.4
+          ]
+        },
+        "Look": {
+          "shape": "BOX",
+          "color": "#7c7c81ff",
+          "roughness": 0.5,
+          "metallic": 0.8
+        },
+        "Rigid_Body": {
+          "kind": "STATIC"
+        },
+        "Collider": {}
+      }
+    },
+    {
+      "id": 31,
+      "components": {
+        "Name": {
+          "text": "Gantry post A"
+        },
+        "Transform": {
+          "position": [
+            5.0,
+            3.25,
+            -3.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.3,
+            6.5,
+            0.3
+          ]
+        },
+        "Look": {
+          "shape": "BOX",
+          "color": "#898990ff",
+          "roughness": 0.5,
+          "metallic": 0.8
+        }
+      }
+    },
+    {
+      "id": 32,
+      "components": {
+        "Name": {
+          "text": "Gantry post B"
+        },
+        "Transform": {
+          "position": [
+            8.0,
+            3.25,
+            -3.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.3,
+            6.5,
+            0.3
+          ]
+        },
+        "Look": {
+          "shape": "BOX",
+          "color": "#898990ff",
+          "roughness": 0.5,
+          "metallic": 0.8
+        }
+      }
+    },
+    {
+      "id": 33,
+      "components": {
+        "Name": {
+          "text": "Gantry beam"
+        },
+        "Transform": {
+          "position": [
+            6.5,
+            6.65,
+            -3.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            3.4,
+            0.3,
+            0.3
+          ]
+        },
+        "Look": {
+          "shape": "BOX",
+          "color": "#898990ff",
+          "roughness": 0.5,
+          "metallic": 0.8
+        }
+      }
+    },
+    {
+      "id": 34,
+      "components": {
+        "Name": {
+          "text": "Wrecking ball"
+        },
+        "Transform": {
+          "position": [
+            2.5,
+            3.7,
+            -3.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.6,
+            1.6,
+            1.6
+          ]
+        },
+        "Look": {
+          "shape": "SPHERE",
+          "color": "#c4c7cbff",
+          "roughness": 0.35,
+          "metallic": 1.0
+        },
+        "Rigid_Body": {
+          "mass": 25,
+          "restitution": 0.1,
+          "linear_damping": 0.0
+        },
+        "Collider": {
+          "shape": "SPHERE"
+        },
+        "Joint_To": {
+          "other": 30,
+          "kind": "ROPE",
+          "anchor": [
+            0,
+            0,
+            0
+          ]
+        }
+      }
+    },
+    {
+      "id": 35,
+      "components": {
+        "Name": {
+          "text": "Wall 0.0"
+        },
+        "Transform": {
+          "position": [
+            11.0,
+            0.26,
+            -3.9
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.8,
+            0.5,
+            0.85
+          ]
+        },
+        "Look": {
+          "shape": "BOX",
+          "color": "#eddaa0ff",
+          "roughness": 0.7
+        },
+        "Rigid_Body": {
+          "mass": 0.8
+        },
+        "Collider": {}
+      }
+    },
+    {
+      "id": 36,
+      "components": {
+        "Name": {
+          "text": "Wall 0.1"
+        },
+        "Transform": {
+          "position": [
+            11.0,
+            0.26,
+            -3.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.8,
+            0.5,
+            0.85
+          ]
+        },
+        "Look": {
+          "shape": "BOX",
+          "color": "#eddaa0ff",
+          "roughness": 0.7
+        },
+        "Rigid_Body": {
+          "mass": 0.8
+        },
+        "Collider": {}
+      }
+    },
+    {
+      "id": 37,
+      "components": {
+        "Name": {
+          "text": "Wall 0.2"
+        },
+        "Transform": {
+          "position": [
+            11.0,
+            0.26,
+            -2.1
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.8,
+            0.5,
+            0.85
+          ]
+        },
+        "Look": {
+          "shape": "BOX",
+          "color": "#eddaa0ff",
+          "roughness": 0.7
+        },
+        "Rigid_Body": {
+          "mass": 0.8
+        },
+        "Collider": {}
+      }
+    },
+    {
+      "id": 38,
+      "components": {
+        "Name": {
+          "text": "Wall 1.0"
+        },
+        "Transform": {
+          "position": [
+            11.0,
+            0.78,
+            -3.9
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.8,
+            0.5,
+            0.85
+          ]
+        },
+        "Look": {
+          "shape": "BOX",
+          "color": "#eddaa0ff",
+          "roughness": 0.7
+        },
+        "Rigid_Body": {
+          "mass": 0.8
+        },
+        "Collider": {}
+      }
+    },
+    {
+      "id": 39,
+      "components": {
+        "Name": {
+          "text": "Wall 1.1"
+        },
+        "Transform": {
+          "position": [
+            11.0,
+            0.78,
+            -3.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.8,
+            0.5,
+            0.85
+          ]
+        },
+        "Look": {
+          "shape": "BOX",
+          "color": "#eddaa0ff",
+          "roughness": 0.7
+        },
+        "Rigid_Body": {
+          "mass": 0.8
+        },
+        "Collider": {}
+      }
+    },
+    {
+      "id": 40,
+      "components": {
+        "Name": {
+          "text": "Wall 1.2"
+        },
+        "Transform": {
+          "position": [
+            11.0,
+            0.78,
+            -2.1
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.8,
+            0.5,
+            0.85
+          ]
+        },
+        "Look": {
+          "shape": "BOX",
+          "color": "#eddaa0ff",
+          "roughness": 0.7
+        },
+        "Rigid_Body": {
+          "mass": 0.8
+        },
+        "Collider": {}
+      }
+    },
+    {
+      "id": 41,
+      "components": {
+        "Name": {
+          "text": "Wall 2.0"
+        },
+        "Transform": {
+          "position": [
+            11.0,
+            1.3,
+            -3.9
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.8,
+            0.5,
+            0.85
+          ]
+        },
+        "Look": {
+          "shape": "BOX",
+          "color": "#eddaa0ff",
+          "roughness": 0.7
+        },
+        "Rigid_Body": {
+          "mass": 0.8
+        },
+        "Collider": {}
+      }
+    },
+    {
+      "id": 42,
+      "components": {
+        "Name": {
+          "text": "Wall 2.1"
+        },
+        "Transform": {
+          "position": [
+            11.0,
+            1.3,
+            -3.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.8,
+            0.5,
+            0.85
+          ]
+        },
+        "Look": {
+          "shape": "BOX",
+          "color": "#eddaa0ff",
+          "roughness": 0.7
+        },
+        "Rigid_Body": {
+          "mass": 0.8
+        },
+        "Collider": {}
+      }
+    },
+    {
+      "id": 43,
+      "components": {
+        "Name": {
+          "text": "Wall 2.2"
+        },
+        "Transform": {
+          "position": [
+            11.0,
+            1.3,
+            -2.1
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.8,
+            0.5,
+            0.85
+          ]
+        },
+        "Look": {
+          "shape": "BOX",
+          "color": "#eddaa0ff",
+          "roughness": 0.7
+        },
+        "Rigid_Body": {
+          "mass": 0.8
+        },
+        "Collider": {}
+      }
+    },
+    {
+      "id": 44,
+      "components": {
+        "Name": {
+          "text": "Wall 3.0"
+        },
+        "Transform": {
+          "position": [
+            11.0,
+            1.82,
+            -3.9
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.8,
+            0.5,
+            0.85
+          ]
+        },
+        "Look": {
+          "shape": "BOX",
+          "color": "#eddaa0ff",
+          "roughness": 0.7
+        },
+        "Rigid_Body": {
+          "mass": 0.8
+        },
+        "Collider": {}
+      }
+    },
+    {
+      "id": 45,
+      "components": {
+        "Name": {
+          "text": "Wall 3.1"
+        },
+        "Transform": {
+          "position": [
+            11.0,
+            1.82,
+            -3.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.8,
+            0.5,
+            0.85
+          ]
+        },
+        "Look": {
+          "shape": "BOX",
+          "color": "#eddaa0ff",
+          "roughness": 0.7
+        },
+        "Rigid_Body": {
+          "mass": 0.8
+        },
+        "Collider": {}
+      }
+    },
+    {
+      "id": 46,
+      "components": {
+        "Name": {
+          "text": "Wall 3.2"
+        },
+        "Transform": {
+          "position": [
+            11.0,
+            1.82,
+            -2.1
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.8,
+            0.5,
+            0.85
+          ]
+        },
+        "Look": {
+          "shape": "BOX",
+          "color": "#eddaa0ff",
+          "roughness": 0.7
+        },
+        "Rigid_Body": {
+          "mass": 0.8
+        },
+        "Collider": {}
+      }
+    },
+    {
+      "id": 47,
+      "components": {
+        "Name": {
+          "text": "Wall 4.0"
+        },
+        "Transform": {
+          "position": [
+            11.0,
+            2.34,
+            -3.9
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.8,
+            0.5,
+            0.85
+          ]
+        },
+        "Look": {
+          "shape": "BOX",
+          "color": "#eddaa0ff",
+          "roughness": 0.7
+        },
+        "Rigid_Body": {
+          "mass": 0.8
+        },
+        "Collider": {}
+      }
+    },
+    {
+      "id": 48,
+      "components": {
+        "Name": {
+          "text": "Wall 4.1"
+        },
+        "Transform": {
+          "position": [
+            11.0,
+            2.34,
+            -3.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.8,
+            0.5,
+            0.85
+          ]
+        },
+        "Look": {
+          "shape": "BOX",
+          "color": "#eddaa0ff",
+          "roughness": 0.7
+        },
+        "Rigid_Body": {
+          "mass": 0.8
+        },
+        "Collider": {}
+      }
+    },
+    {
+      "id": 49,
+      "components": {
+        "Name": {
+          "text": "Wall 4.2"
+        },
+        "Transform": {
+          "position": [
+            11.0,
+            2.34,
+            -2.1
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.8,
+            0.5,
+            0.85
+          ]
+        },
+        "Look": {
+          "shape": "BOX",
+          "color": "#eddaa0ff",
+          "roughness": 0.7
+        },
+        "Rigid_Body": {
+          "mass": 0.8
+        },
+        "Collider": {}
+      }
+    },
+    {
+      "id": 50,
+      "components": {
+        "Name": {
+          "text": "Chain post A"
+        },
+        "Transform": {
+          "position": [
+            -4.8,
+            2.6,
+            8.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.3,
+            5.2,
+            0.3
+          ]
+        },
+        "Look": {
+          "shape": "BOX",
+          "color": "#898990ff",
+          "roughness": 0.5,
+          "metallic": 0.8
+        },
+        "Rigid_Body": {
+          "kind": "STATIC"
+        },
+        "Collider": {}
+      }
+    },
+    {
+      "id": 51,
+      "components": {
+        "Name": {
+          "text": "Chain post B"
+        },
+        "Transform": {
+          "position": [
+            4.8,
+            2.6,
+            8.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.3,
+            5.2,
+            0.3
+          ]
+        },
+        "Look": {
+          "shape": "BOX",
+          "color": "#898990ff",
+          "roughness": 0.5,
+          "metallic": 0.8
+        },
+        "Rigid_Body": {
+          "kind": "STATIC"
+        },
+        "Collider": {}
+      }
+    },
+    {
+      "id": 52,
+      "components": {
+        "Name": {
+          "text": "Chain beam"
+        },
+        "Transform": {
+          "position": [
+            0.0,
+            5.2,
+            8.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            9.9,
+            0.3,
+            0.3
+          ]
+        },
+        "Look": {
+          "shape": "BOX",
+          "color": "#898990ff",
+          "roughness": 0.5,
+          "metallic": 0.8
+        },
+        "Rigid_Body": {
+          "kind": "STATIC"
+        },
+        "Collider": {}
+      }
+    },
+    {
+      "id": 53,
+      "components": {
+        "Name": {
+          "text": "Link 0.0"
+        },
+        "Transform": {
+          "position": [
+            -3.0,
+            4.8,
+            8.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.14,
+            0.5,
+            0.14
+          ]
+        },
+        "Look": {
+          "shape": "BOX",
+          "color": "#dadae1ff",
+          "roughness": 0.35,
+          "metallic": 1.0
+        },
+        "Rigid_Body": {
+          "mass": 0.3,
+          "linear_damping": 0.1,
+          "angular_damping": 0.3
+        },
+        "Collider": {},
+        "Joint_To": {
+          "other": 52,
+          "kind": "BALL",
+          "anchor": [
+            0,
+            0.5,
+            0
+          ]
+        }
+      }
+    },
+    {
+      "id": 54,
+      "components": {
+        "Name": {
+          "text": "Link 0.1"
+        },
+        "Transform": {
+          "position": [
+            -3.0,
+            4.3,
+            8.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.14,
+            0.5,
+            0.14
+          ]
+        },
+        "Look": {
+          "shape": "BOX",
+          "color": "#dadae1ff",
+          "roughness": 0.35,
+          "metallic": 1.0
+        },
+        "Rigid_Body": {
+          "mass": 0.3,
+          "linear_damping": 0.1,
+          "angular_damping": 0.3
+        },
+        "Collider": {},
+        "Joint_To": {
+          "other": 53,
+          "kind": "BALL",
+          "anchor": [
+            0,
+            0.5,
+            0
+          ]
+        }
+      }
+    },
+    {
+      "id": 55,
+      "components": {
+        "Name": {
+          "text": "Link 0.2"
+        },
+        "Transform": {
+          "position": [
+            -3.0,
+            3.8,
+            8.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.14,
+            0.5,
+            0.14
+          ]
+        },
+        "Look": {
+          "shape": "BOX",
+          "color": "#dadae1ff",
+          "roughness": 0.35,
+          "metallic": 1.0
+        },
+        "Rigid_Body": {
+          "mass": 0.3,
+          "linear_damping": 0.1,
+          "angular_damping": 0.3
+        },
+        "Collider": {},
+        "Joint_To": {
+          "other": 54,
+          "kind": "BALL",
+          "anchor": [
+            0,
+            0.5,
+            0
+          ]
+        }
+      }
+    },
+    {
+      "id": 56,
+      "components": {
+        "Name": {
+          "text": "Link 0.3"
+        },
+        "Transform": {
+          "position": [
+            -3.0,
+            3.3,
+            8.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.14,
+            0.5,
+            0.14
+          ]
+        },
+        "Look": {
+          "shape": "BOX",
+          "color": "#dadae1ff",
+          "roughness": 0.35,
+          "metallic": 1.0
+        },
+        "Rigid_Body": {
+          "mass": 0.3,
+          "linear_damping": 0.1,
+          "angular_damping": 0.3
+        },
+        "Collider": {},
+        "Joint_To": {
+          "other": 55,
+          "kind": "BALL",
+          "anchor": [
+            0,
+            0.5,
+            0
+          ]
+        }
+      }
+    },
+    {
+      "id": 57,
+      "components": {
+        "Name": {
+          "text": "Link 0.4"
+        },
+        "Transform": {
+          "position": [
+            -3.0,
+            2.8,
+            8.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.14,
+            0.5,
+            0.14
+          ]
+        },
+        "Look": {
+          "shape": "BOX",
+          "color": "#dadae1ff",
+          "roughness": 0.35,
+          "metallic": 1.0
+        },
+        "Rigid_Body": {
+          "mass": 0.3,
+          "linear_damping": 0.1,
+          "angular_damping": 0.3
+        },
+        "Collider": {},
+        "Joint_To": {
+          "other": 56,
+          "kind": "BALL",
+          "anchor": [
+            0,
+            0.5,
+            0
+          ]
+        }
+      }
+    },
+    {
+      "id": 58,
+      "components": {
+        "Name": {
+          "text": "Link 0.5"
+        },
+        "Transform": {
+          "position": [
+            -3.0,
+            2.3,
+            8.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.14,
+            0.5,
+            0.14
+          ]
+        },
+        "Look": {
+          "shape": "BOX",
+          "color": "#dadae1ff",
+          "roughness": 0.35,
+          "metallic": 1.0
+        },
+        "Rigid_Body": {
+          "mass": 0.3,
+          "linear_damping": 0.1,
+          "angular_damping": 0.3
+        },
+        "Collider": {},
+        "Joint_To": {
+          "other": 57,
+          "kind": "BALL",
+          "anchor": [
+            0,
+            0.5,
+            0
+          ]
+        }
+      }
+    },
+    {
+      "id": 59,
+      "components": {
+        "Name": {
+          "text": "Weight 0"
+        },
+        "Transform": {
+          "position": [
+            -3.0,
+            1.65,
+            8.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.8,
+            0.8,
+            0.8
+          ]
+        },
+        "Look": {
+          "shape": "SPHERE",
+          "color": "#f39595ff",
+          "roughness": 0.3,
+          "metallic": 0.2
+        },
+        "Rigid_Body": {
+          "mass": 1.2
+        },
+        "Collider": {
+          "shape": "SPHERE"
+        },
+        "Joint_To": {
+          "other": 58,
+          "kind": "BALL",
+          "anchor": [
+            0,
+            0.5,
+            0
+          ]
+        }
+      }
+    },
+    {
+      "id": 60,
+      "components": {
+        "Name": {
+          "text": "Link 1.0"
+        },
+        "Transform": {
+          "position": [
+            0.0,
+            4.8,
+            8.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.14,
+            0.5,
+            0.14
+          ]
+        },
+        "Look": {
+          "shape": "BOX",
+          "color": "#dadae1ff",
+          "roughness": 0.35,
+          "metallic": 1.0
+        },
+        "Rigid_Body": {
+          "mass": 0.3,
+          "linear_damping": 0.1,
+          "angular_damping": 0.3
+        },
+        "Collider": {},
+        "Joint_To": {
+          "other": 52,
+          "kind": "BALL",
+          "anchor": [
+            0,
+            0.5,
+            0
+          ]
+        }
+      }
+    },
+    {
+      "id": 61,
+      "components": {
+        "Name": {
+          "text": "Link 1.1"
+        },
+        "Transform": {
+          "position": [
+            0.0,
+            4.3,
+            8.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.14,
+            0.5,
+            0.14
+          ]
+        },
+        "Look": {
+          "shape": "BOX",
+          "color": "#dadae1ff",
+          "roughness": 0.35,
+          "metallic": 1.0
+        },
+        "Rigid_Body": {
+          "mass": 0.3,
+          "linear_damping": 0.1,
+          "angular_damping": 0.3
+        },
+        "Collider": {},
+        "Joint_To": {
+          "other": 60,
+          "kind": "BALL",
+          "anchor": [
+            0,
+            0.5,
+            0
+          ]
+        }
+      }
+    },
+    {
+      "id": 62,
+      "components": {
+        "Name": {
+          "text": "Link 1.2"
+        },
+        "Transform": {
+          "position": [
+            0.0,
+            3.8,
+            8.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.14,
+            0.5,
+            0.14
+          ]
+        },
+        "Look": {
+          "shape": "BOX",
+          "color": "#dadae1ff",
+          "roughness": 0.35,
+          "metallic": 1.0
+        },
+        "Rigid_Body": {
+          "mass": 0.3,
+          "linear_damping": 0.1,
+          "angular_damping": 0.3
+        },
+        "Collider": {},
+        "Joint_To": {
+          "other": 61,
+          "kind": "BALL",
+          "anchor": [
+            0,
+            0.5,
+            0
+          ]
+        }
+      }
+    },
+    {
+      "id": 63,
+      "components": {
+        "Name": {
+          "text": "Link 1.3"
+        },
+        "Transform": {
+          "position": [
+            0.0,
+            3.3,
+            8.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.14,
+            0.5,
+            0.14
+          ]
+        },
+        "Look": {
+          "shape": "BOX",
+          "color": "#dadae1ff",
+          "roughness": 0.35,
+          "metallic": 1.0
+        },
+        "Rigid_Body": {
+          "mass": 0.3,
+          "linear_damping": 0.1,
+          "angular_damping": 0.3
+        },
+        "Collider": {},
+        "Joint_To": {
+          "other": 62,
+          "kind": "BALL",
+          "anchor": [
+            0,
+            0.5,
+            0
+          ]
+        }
+      }
+    },
+    {
+      "id": 64,
+      "components": {
+        "Name": {
+          "text": "Link 1.4"
+        },
+        "Transform": {
+          "position": [
+            0.0,
+            2.8,
+            8.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.14,
+            0.5,
+            0.14
+          ]
+        },
+        "Look": {
+          "shape": "BOX",
+          "color": "#dadae1ff",
+          "roughness": 0.35,
+          "metallic": 1.0
+        },
+        "Rigid_Body": {
+          "mass": 0.3,
+          "linear_damping": 0.1,
+          "angular_damping": 0.3
+        },
+        "Collider": {},
+        "Joint_To": {
+          "other": 63,
+          "kind": "BALL",
+          "anchor": [
+            0,
+            0.5,
+            0
+          ]
+        }
+      }
+    },
+    {
+      "id": 65,
+      "components": {
+        "Name": {
+          "text": "Link 1.5"
+        },
+        "Transform": {
+          "position": [
+            0.0,
+            2.3,
+            8.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.14,
+            0.5,
+            0.14
+          ]
+        },
+        "Look": {
+          "shape": "BOX",
+          "color": "#dadae1ff",
+          "roughness": 0.35,
+          "metallic": 1.0
+        },
+        "Rigid_Body": {
+          "mass": 0.3,
+          "linear_damping": 0.1,
+          "angular_damping": 0.3
+        },
+        "Collider": {},
+        "Joint_To": {
+          "other": 64,
+          "kind": "BALL",
+          "anchor": [
+            0,
+            0.5,
+            0
+          ]
+        }
+      }
+    },
+    {
+      "id": 66,
+      "components": {
+        "Name": {
+          "text": "Weight 1"
+        },
+        "Transform": {
+          "position": [
+            0.0,
+            1.65,
+            8.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.8,
+            0.8,
+            0.8
+          ]
+        },
+        "Look": {
+          "shape": "SPHERE",
+          "color": "#95e7aaff",
+          "roughness": 0.3,
+          "metallic": 0.2
+        },
+        "Rigid_Body": {
+          "mass": 1.2
+        },
+        "Collider": {
+          "shape": "SPHERE"
+        },
+        "Joint_To": {
+          "other": 65,
+          "kind": "BALL",
+          "anchor": [
+            0,
+            0.5,
+            0
+          ]
+        }
+      }
+    },
+    {
+      "id": 67,
+      "components": {
+        "Name": {
+          "text": "Link 2.0"
+        },
+        "Transform": {
+          "position": [
+            3.0,
+            4.8,
+            8.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.14,
+            0.5,
+            0.14
+          ]
+        },
+        "Look": {
+          "shape": "BOX",
+          "color": "#dadae1ff",
+          "roughness": 0.35,
+          "metallic": 1.0
+        },
+        "Rigid_Body": {
+          "mass": 0.3,
+          "linear_damping": 0.1,
+          "angular_damping": 0.3
+        },
+        "Collider": {},
+        "Joint_To": {
+          "other": 52,
+          "kind": "BALL",
+          "anchor": [
+            0,
+            0.5,
+            0
+          ]
+        }
+      }
+    },
+    {
+      "id": 68,
+      "components": {
+        "Name": {
+          "text": "Link 2.1"
+        },
+        "Transform": {
+          "position": [
+            3.0,
+            4.3,
+            8.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.14,
+            0.5,
+            0.14
+          ]
+        },
+        "Look": {
+          "shape": "BOX",
+          "color": "#dadae1ff",
+          "roughness": 0.35,
+          "metallic": 1.0
+        },
+        "Rigid_Body": {
+          "mass": 0.3,
+          "linear_damping": 0.1,
+          "angular_damping": 0.3
+        },
+        "Collider": {},
+        "Joint_To": {
+          "other": 67,
+          "kind": "BALL",
+          "anchor": [
+            0,
+            0.5,
+            0
+          ]
+        }
+      }
+    },
+    {
+      "id": 69,
+      "components": {
+        "Name": {
+          "text": "Link 2.2"
+        },
+        "Transform": {
+          "position": [
+            3.0,
+            3.8,
+            8.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.14,
+            0.5,
+            0.14
+          ]
+        },
+        "Look": {
+          "shape": "BOX",
+          "color": "#dadae1ff",
+          "roughness": 0.35,
+          "metallic": 1.0
+        },
+        "Rigid_Body": {
+          "mass": 0.3,
+          "linear_damping": 0.1,
+          "angular_damping": 0.3
+        },
+        "Collider": {},
+        "Joint_To": {
+          "other": 68,
+          "kind": "BALL",
+          "anchor": [
+            0,
+            0.5,
+            0
+          ]
+        }
+      }
+    },
+    {
+      "id": 70,
+      "components": {
+        "Name": {
+          "text": "Link 2.3"
+        },
+        "Transform": {
+          "position": [
+            3.0,
+            3.3,
+            8.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.14,
+            0.5,
+            0.14
+          ]
+        },
+        "Look": {
+          "shape": "BOX",
+          "color": "#dadae1ff",
+          "roughness": 0.35,
+          "metallic": 1.0
+        },
+        "Rigid_Body": {
+          "mass": 0.3,
+          "linear_damping": 0.1,
+          "angular_damping": 0.3
+        },
+        "Collider": {},
+        "Joint_To": {
+          "other": 69,
+          "kind": "BALL",
+          "anchor": [
+            0,
+            0.5,
+            0
+          ]
+        }
+      }
+    },
+    {
+      "id": 71,
+      "components": {
+        "Name": {
+          "text": "Link 2.4"
+        },
+        "Transform": {
+          "position": [
+            3.0,
+            2.8,
+            8.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.14,
+            0.5,
+            0.14
+          ]
+        },
+        "Look": {
+          "shape": "BOX",
+          "color": "#dadae1ff",
+          "roughness": 0.35,
+          "metallic": 1.0
+        },
+        "Rigid_Body": {
+          "mass": 0.3,
+          "linear_damping": 0.1,
+          "angular_damping": 0.3
+        },
+        "Collider": {},
+        "Joint_To": {
+          "other": 70,
+          "kind": "BALL",
+          "anchor": [
+            0,
+            0.5,
+            0
+          ]
+        }
+      }
+    },
+    {
+      "id": 72,
+      "components": {
+        "Name": {
+          "text": "Link 2.5"
+        },
+        "Transform": {
+          "position": [
+            3.0,
+            2.3,
+            8.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.14,
+            0.5,
+            0.14
+          ]
+        },
+        "Look": {
+          "shape": "BOX",
+          "color": "#dadae1ff",
+          "roughness": 0.35,
+          "metallic": 1.0
+        },
+        "Rigid_Body": {
+          "mass": 0.3,
+          "linear_damping": 0.1,
+          "angular_damping": 0.3
+        },
+        "Collider": {},
+        "Joint_To": {
+          "other": 71,
+          "kind": "BALL",
+          "anchor": [
+            0,
+            0.5,
+            0
+          ]
+        }
+      }
+    },
+    {
+      "id": 73,
+      "components": {
+        "Name": {
+          "text": "Weight 2"
+        },
+        "Transform": {
+          "position": [
+            3.0,
+            1.65,
+            8.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.8,
+            0.8,
+            0.8
+          ]
+        },
+        "Look": {
+          "shape": "SPHERE",
+          "color": "#95bcf9ff",
+          "roughness": 0.3,
+          "metallic": 0.2
+        },
+        "Rigid_Body": {
+          "mass": 1.2
+        },
+        "Collider": {
+          "shape": "SPHERE"
+        },
+        "Joint_To": {
+          "other": 72,
+          "kind": "BALL",
+          "anchor": [
+            0,
+            0.5,
+            0
+          ]
+        }
+      }
+    },
+    {
+      "id": 74,
+      "components": {
+        "Name": {
+          "text": "Door post"
+        },
+        "Transform": {
+          "position": [
+            6.2,
+            1.0,
+            3.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.2,
+            2.0,
+            0.2
+          ]
+        },
+        "Look": {
+          "shape": "BOX",
+          "color": "#957c6cff",
+          "roughness": 0.7
+        },
+        "Rigid_Body": {
+          "kind": "STATIC"
+        },
+        "Collider": {}
+      }
+    },
+    {
+      "id": 75,
+      "components": {
+        "Name": {
+          "text": "Swing door"
+        },
+        "Transform": {
+          "position": [
+            6.9,
+            1.0,
+            3.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.4,
+            1.9,
+            0.12
+          ]
+        },
+        "Look": {
+          "shape": "BOX",
+          "color": "#cbaa7cff",
+          "roughness": 0.7
+        },
+        "Rigid_Body": {
+          "mass": 2,
+          "angular_damping": 0.8
+        },
+        "Collider": {},
+        "Joint_To": {
+          "other": 74,
+          "kind": "HINGE",
+          "axis": [
+            0,
+            1,
+            0
+          ],
+          "anchor": [
+            -0.5,
+            0,
+            0
+          ],
+          "limit": 100
+        }
+      }
+    },
+    {
+      "id": 76,
+      "components": {
+        "Name": {
+          "text": "Lift"
+        },
+        "Transform": {
+          "position": [
+            -12.0,
+            1.7,
+            5.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            2.6,
+            0.3,
+            2.6
+          ]
+        },
+        "Look": {
+          "shape": "BOX",
+          "color": "#7cc4e7ff",
+          "roughness": 0.4,
+          "metallic": 0.3,
+          "glow": 0.6
+        },
+        "Rigid_Body": {
+          "kind": "KINEMATIC",
+          "friction": 1.0
+        },
+        "Collider": {},
+        "Mover": {
+          "axis": [
+            0,
+            1,
+            0
+          ],
+          "distance": 1.5,
+          "seconds": 6
+        }
+      }
+    },
+    {
+      "id": 77,
+      "components": {
+        "Name": {
+          "text": "Lift crate"
+        },
+        "Transform": {
+          "position": [
+            -12.0,
+            2.3,
+            5.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.8,
+            0.8,
+            0.8
+          ]
+        },
+        "Look": {
+          "shape": "BOX",
+          "color": "#f3cb6cff",
+          "roughness": 0.5
+        },
+        "Rigid_Body": {
+          "mass": 0.8,
+          "friction": 1.0
+        },
+        "Collider": {}
+      }
+    },
+    {
+      "id": 78,
+      "components": {
+        "Name": {
+          "text": "Step 0"
+        },
+        "Transform": {
+          "position": [
+            4.0,
+            1.25,
+            9.5
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.2,
+            2.5,
+            2.4
+          ]
+        },
+        "Look": {
+          "shape": "BOX",
+          "color": "#7ce7aaff",
+          "roughness": 0.35
+        },
+        "Rigid_Body": {
+          "kind": "STATIC",
+          "restitution": 0.6
+        },
+        "Collider": {},
+        "Chime": {
+          "note": 523.25
+        }
+      }
+    },
+    {
+      "id": 79,
+      "components": {
+        "Name": {
+          "text": "Step 1"
+        },
+        "Transform": {
+          "position": [
+            5.3,
+            1.0,
+            9.5
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.2,
+            2.0,
+            2.4
+          ]
+        },
+        "Look": {
+          "shape": "BOX",
+          "color": "#a0dabcff",
+          "roughness": 0.35
+        },
+        "Rigid_Body": {
+          "kind": "STATIC",
+          "restitution": 0.6
+        },
+        "Collider": {},
+        "Chime": {
+          "note": 587.33
+        }
+      }
+    },
+    {
+      "id": 80,
+      "components": {
+        "Name": {
+          "text": "Step 2"
+        },
+        "Transform": {
+          "position": [
+            6.6,
+            0.75,
+            9.5
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.2,
+            1.5,
+            2.4
+          ]
+        },
+        "Look": {
+          "shape": "BOX",
+          "color": "#bccbcbff",
+          "roughness": 0.35
+        },
+        "Rigid_Body": {
+          "kind": "STATIC",
+          "restitution": 0.6
+        },
+        "Collider": {},
+        "Chime": {
+          "note": 659.25
+        }
+      }
+    },
+    {
+      "id": 81,
+      "components": {
+        "Name": {
+          "text": "Step 3"
+        },
+        "Transform": {
+          "position": [
+            7.9,
+            0.5,
+            9.5
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.2,
+            1.0,
+            2.4
+          ]
+        },
+        "Look": {
+          "shape": "BOX",
+          "color": "#d3bcdaff",
+          "roughness": 0.35
+        },
+        "Rigid_Body": {
+          "kind": "STATIC",
+          "restitution": 0.6
+        },
+        "Collider": {},
+        "Chime": {
+          "note": 783.99
+        }
+      }
+    },
+    {
+      "id": 82,
+      "components": {
+        "Name": {
+          "text": "Step 4"
+        },
+        "Transform": {
+          "position": [
+            9.2,
+            0.25,
+            9.5
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.2,
+            0.5,
+            2.4
+          ]
+        },
+        "Look": {
+          "shape": "BOX",
+          "color": "#e7aae7ff",
+          "roughness": 0.35
+        },
+        "Rigid_Body": {
+          "kind": "STATIC",
+          "restitution": 0.6
+        },
+        "Collider": {},
+        "Chime": {
+          "note": 880.0
+        }
+      }
+    },
+    {
+      "id": 83,
+      "components": {
+        "Name": {
+          "text": "Ball dropper"
+        },
+        "Transform": {
+          "position": [
+            3.6,
+            3.8,
+            9.5
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Launcher": {
+          "target": [
+            4.6,
+            3.5,
+            9.5
+          ],
+          "speed": 2.5,
+          "interval": 3.5,
+          "radius": 0.28,
+          "colour": "#f9ed95ff"
+        }
+      }
+    },
+    {
+      "id": 84,
+      "components": {
+        "Name": {
+          "text": "Cannon"
+        },
+        "Transform": {
+          "position": [
+            0.0,
+            1.3,
+            12.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Launcher": {
+          "target": [
+            -9,
+            1.5,
+            -3
+          ],
+          "speed": 24,
+          "interval": 4,
+          "radius": 0.35
+        }
+      }
+    },
+    {
+      "id": 85,
+      "components": {
+        "Name": {
+          "text": "Laser"
+        },
+        "Transform": {
+          "position": [
+            -14.0,
+            0.9,
+            -8.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Laser": {
+          "range": 28,
+          "speed": 25
+        }
+      }
+    },
+    {
+      "id": 86,
+      "components": {
+        "Name": {
+          "text": "Goal"
+        },
+        "Transform": {
+          "position": [
+            12.5,
+            0.7,
+            7.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            2.4,
+            1.4,
+            2.4
+          ]
+        },
+        "Rigid_Body": {
+          "kind": "STATIC",
+          "sensor": true
+        },
+        "Collider": {},
+        "Goal_Zone": {
+          "title": "Goal"
+        },
+        "Text_Label": {
+          "text": "Goal 0",
+          "size": 18,
+          "color": "#fff395ff",
+          "screen_space": false
+        }
+      }
+    },
+    {
+      "id": 87,
+      "components": {
+        "Name": {
+          "text": "Goal marker"
+        },
+        "Transform": {
+          "position": [
+            12.5,
+            0.05,
+            7.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            2.6,
+            0.1,
+            2.6
+          ]
+        },
+        "Look": {
+          "shape": "BOX",
+          "color": "#ffed7cff",
+          "roughness": 0.4,
+          "glow": 2
+        }
+      }
+    },
+    {
+      "id": 88,
+      "components": {
+        "Name": {
+          "text": "Walker"
+        },
+        "Transform": {
+          "position": [
+            2.0,
+            1.0,
+            1.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Character_Controller": {
+          "radius": 0.4,
+          "height": 1.8
+        },
+        "Walker": {
+          "speed": 4.5
+        },
+        "Look": {
+          "shape": "CAPSULE",
+          "color": "#f9f97cff",
+          "roughness": 0.5,
+          "glow": 0.6
+        }
+      }
+    },
+    {
+      "id": 89,
+      "components": {
+        "Name": {
+          "text": "HUD 1"
+        },
+        "Transform": {
+          "position": [
+            14.0,
+            14.0,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Text_Label": {
+          "text": "Physics: stacks, dominoes, a rope and a wrecking ball, hanging chains, a swing",
+          "size": 15,
+          "color": "#ffffffff",
+          "screen_space": true
+        }
+      }
+    },
+    {
+      "id": 90,
+      "components": {
+        "Name": {
+          "text": "HUD 2"
+        },
+        "Transform": {
+          "position": [
+            14.0,
+            36.0,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Text_Label": {
+          "text": "door, a kinematic lift, a sensor, a character controller, raycasts (the red",
+          "size": 15,
+          "color": "#ffffffff",
+          "screen_space": true
+        }
+      }
+    },
+    {
+      "id": 91,
+      "components": {
+        "Name": {
+          "text": "HUD 3"
+        },
+        "Transform": {
+          "position": [
+            14.0,
+            58.0,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Text_Label": {
+          "text": "laser and the cannon's aim line) and collision events that ring the xylophone.",
+          "size": 15,
+          "color": "#ffffffff",
+          "screen_space": true
+        }
+      }
+    },
+    {
+      "id": 92,
+      "components": {
+        "Name": {
+          "text": "HUD 4"
+        },
+        "Transform": {
+          "position": [
+            14.0,
+            80.0,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Text_Label": {
+          "text": "WASD walks the yellow capsule, Space fires the cannon, F1 draws the",
+          "size": 15,
+          "color": "#ffffffff",
+          "screen_space": true
+        }
+      }
+    },
+    {
+      "id": 93,
+      "components": {
+        "Name": {
+          "text": "HUD 5"
+        },
+        "Transform": {
+          "position": [
+            14.0,
+            102.0,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Text_Label": {
+          "text": "wireframes.",
+          "size": 15,
+          "color": "#ffffffff",
+          "screen_space": true
+        }
+      }
+    },
+    {
+      "id": 94,
+      "components": {
+        "Name": {
+          "text": "HUD 6"
+        },
+        "Transform": {
+          "position": [
+            14.0,
+            124.0,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Text_Label": {
+          "text": "1 Gallery   2 Terrain   3 Physics   4 Town   5 Platformer   6 Network lab",
+          "size": 15,
+          "color": "#ffffffff",
+          "screen_space": true
+        }
+      }
+    },
+    {
+      "id": 95,
+      "components": {
+        "Name": {
+          "text": "Showcase hub"
+        },
+        "Transform": {
+          "position": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Hub": {}
+      }
+    }
+  ]
+}

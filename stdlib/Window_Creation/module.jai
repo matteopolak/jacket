@@ -1,4 +1,5 @@
-// Opens native windows (Cocoa, Win32 or X11) with an OpenGL surface.
+// Opens native windows (Cocoa, Win32 or X11) with an OpenGL surface. In a browser only
+// `get_mouse_pointer_position` exists, and it reads the page's canvas.
 //
 // `create_window` makes one; `get_dimensions`, `get_mouse_pointer_position` and `toggle_fullscreen`
 // query and change it. Read input with the `Input` module.
@@ -15,7 +16,7 @@
 // }
 // ```
 
-// test: skip_on(.WASM, .ANDROID, reason = "Window_Creation has no wasm target, nor an Android one")
+// test: skip_on(.WASM, .ANDROID, reason = "Window_Creation makes no windows on wasm, nor on Android")
 
 #module_parameters(
     // The sample count of new windows.
@@ -77,6 +78,11 @@ Window_Type :: WT.Window_Type;
     }
 
     #load "cocoa-queries.jai";
+} else #if OS == .WASM {
+    // The position and size to restore after leaving full screen; `toggle_fullscreen` fills it in.
+    Saved_Window_Info :: struct {}
+
+    #load "wasm-queries.jai";
 } else #if OS == .ANDROID {
     // The position and size to restore after leaving full screen; `toggle_fullscreen` fills it in.
     // Sources: [@qiekn/enigmash, src/main.jai:11], [@jdiaz97/bombjai, src/core/types.jai:235], [@thepauljones/number-bowl, main.jai:82]

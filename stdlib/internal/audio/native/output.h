@@ -19,6 +19,8 @@ JAI_AUDIO_API int64_t audio_output_buffered(AudioOutput *output);
 JAI_AUDIO_API int audio_output_free_slots(AudioOutput *output);
 JAI_AUDIO_API int audio_output_submit(AudioOutput *output, const void *bytes, int count);
 JAI_AUDIO_API int audio_output_play(AudioOutput *output);
+/* Drops everything submitted and not yet played; the stream keeps its paused or playing state. */
+JAI_AUDIO_API int audio_output_clear(AudioOutput *output);
 JAI_AUDIO_API double audio_output_clock(void);
 JAI_AUDIO_API int audio_output_device(int index, char *name, int capacity);
 JAI_AUDIO_API int audio_output_preferred_channels(void);

@@ -407,9 +407,9 @@ clamped_scroll :: (v: *Virtual) -> float {
 // Record the heights of the rows that were measured, for the extent and the offsets. A row that
 // ends above the view and changes height moves the view with it, so the rows in view stay put.
 // Returns the content size.
-virtual_content :: (node: *Node) -> Vector2 {
+virtual_content :: (node: *Node) -> Vec2 {
     v := node.list;
-    size := Vector2.{ 0, 0 };
+    size := Vec2.{ 0, 0 };
 
     if !fixed_height(v) {
         for v.rows {

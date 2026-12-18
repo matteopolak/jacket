@@ -20,6 +20,7 @@ from bench.results import ROOT
 CORPUS = upstream_root()
 COMPILE_PROGRAMS = ROOT / 'benchmarks' / 'compile'
 MICRO_PROGRAMS = ROOT / 'benchmarks'
+ENGINE = ROOT / 'examples' / 'engine'
 RUNTIME_PROGRAMS = ROOT / 'benchmarks' / 'runtime'
 # Entry files that make an upstream library do real work; each is copied into its project.
 PROJECT_DRIVERS = ROOT / 'benchmarks' / 'runtime-projects'
@@ -63,6 +64,16 @@ class Source(Protocol):
 
     def environment(self, env: dict[str, str]) -> dict[str, str]:
         """`env` with what the compilers need to build this source."""
+
+
+def with_native_libs(env: dict[str, str]) -> dict[str, str]:
+    """`env` with the built native libraries where the compilers look: `JAIC_NATIVE_LIBS` for jaic, and on
+    Windows `PATH`, which is where a compiler loads a DLL from at compile time."""
+    libs = str(native_libs_dir())
+    env = {**env, 'JAIC_NATIVE_LIBS': libs}
+    if sys.platform == 'win32':
+        env['PATH'] = os.pathsep.join([libs, env['PATH']]) if env.get('PATH') else libs
+    return env
 
 
 def is_link(path: Path) -> bool:
@@ -117,20 +128,28 @@ def copy_in(directory: Path, scratch: Path, root: Path | None = None) -> Path:
 
 @dataclass(frozen=True)
 class RepoDirectory:
-    """A directory of this repository (benchmarks/compile)."""
+    """A directory of this repository: one of many unrelated programs (benchmarks/compile), or with
+    `whole_project` one project whose every file counts (examples/engine)."""
     directory: Path
+    whole_project: bool = False
+    # The project links the libraries tools/native/build_native_libs.py builds (WebGPU, windows).
+    native_libs: bool = False
 
     def materialize(self, scratch: Path) -> Path:
         return copy_in(self.directory, scratch)
 
     def available(self) -> str:
-        return '' if self.directory.is_dir() else f'{self.directory} is missing'
+        if not self.directory.is_dir():
+            return f'{self.directory} is missing'
+        if self.native_libs and not native_libs_dir().is_dir():
+            return f'{native_libs_dir()} is missing; run {BUILD_NATIVE_LIBS}'
+        return ''
 
     def environment(self, env: dict[str, str]) -> dict[str, str]:
-        return env
+        return with_native_libs(env) if self.native_libs else env
 
     def measured(self, directory: Path, entry: str) -> Path:
-        return directory / entry  # the directory holds many unrelated programs
+        return directory if self.whole_project else directory / entry
 
 
 @dataclass(frozen=True)
@@ -186,13 +205,7 @@ class CorpusProject:
     def environment(self, env: dict[str, str]) -> dict[str, str]:
         """`env` with the built native libraries where the compilers look: `JAIC_NATIVE_LIBS` for jaic, and on
         Windows `PATH`, which is where a compiler loads a DLL from at compile time."""
-        if not self.native_libs:
-            return env
-        libs = str(native_libs_dir())
-        env = {**env, 'JAIC_NATIVE_LIBS': libs}
-        if sys.platform == 'win32':
-            env['PATH'] = os.pathsep.join([libs, env['PATH']]) if env.get('PATH') else libs
-        return env
+        return with_native_libs(env) if self.native_libs else env
 
     def setup_cases(self) -> list[dict]:
         if not self.setup_ids:
@@ -345,6 +358,15 @@ def corpus_programs() -> list[Workload]:
     ]
 
 
+def engine_programs() -> list[Workload]:
+    """examples/engine, this repository's game engine and editor: a large jaic-only program (it uses
+    `Extensions`), built with its WebGPU and window libraries."""
+    engine = RepoDirectory(ENGINE, whole_project=True, native_libs=True)
+    return [Workload(name, Category.REAL_PROJECT, engine, single(entry, *CHECK_BUILD))
+            for name, entry in (('engine-game', 'games/hello/main.jai'), ('engine-editor', 'editor/main.jai'),
+                                ('engine-server', 'games/arena/server.jai'))]
+
+
 def own_output(entry: str, *metaprogram_args: str) -> Plan:
     """A build driven by the project's metaprogram, which decides where the executable goes."""
     return Plan(entry, metaprogram_args, redirect_output=False)
@@ -381,4 +403,5 @@ def all_workloads() -> list[Workload]:
         *runtime_programs(),
         *project_drivers(),
         *corpus_programs(),
+        *engine_programs(),
     ]
