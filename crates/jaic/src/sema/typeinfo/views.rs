@@ -119,8 +119,9 @@ impl Compiler {
         Ok(())
     }
 
-    /// Write the `notes` view field of `desc` from `notes`. An editor compile gives each note
-    /// its own bytes with its place, so the note watch sees which compile-time code reads it
+    /// Write the `notes` view field of `desc` from `notes`. An editor compile, or one whose rules
+    /// report the notes nothing read, gives each note its own bytes with its place, so the note
+    /// watch sees which compile-time code reads it
     /// ([note readers](../../../../../docs/maintainers/compiler/note-readers.md)).
     pub(super) fn set_notes_view(
         &mut self,
@@ -129,7 +130,7 @@ impl Compiler {
         notes: &[crate::ast::Note],
         span: Span,
     ) -> Result<()> {
-        let data = if self.ed.is_live() {
+        let data = if self.ed.is_live() || self.has_note_marks() {
             self.note_view(notes)
         } else {
             let texts: Vec<Arc<[u8]>> =

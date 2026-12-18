@@ -171,7 +171,7 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | `time/fetch.py` | Pinned TZif fixtures and zoneinfo vectors; run through build_portable.py data. | - |
 | `time/text_suite.py` | Write the RFC 3339 date and time text cases of Extensions/Time. | - |
 | `unicode_text/fetch.py` | Extract the four Unicode_Text conformance suites, and the property files its column width test reads, from the Regex generator's pinned UCD into | - |
-| `utf8/fetch.py` | Fetch Markus Kuhn's UTF-8 decoder stress test and write its cases with the expected decoding. | - |
+| `utf8/fetch.py` | Write the cases of Markus Kuhn's UTF-8 decoder stress test with the expected decoding. | - |
 | `uuid/fetch.py` | Fetch RFC 9562 and write its UUID examples, with the UUID strings of the JSON Schema Test Suite. | - |
 | `vt/fetch.py` | Fetch the vte parser expectations used by Extensions/Vt/tests/conformance.jai. | - |
 | `websocket/autobahn.py` | Run the Autobahn WebSocket testsuite against `Extensions/WebSocket`, as server and as client (docs/extensions/websocket.md). | CI, tools |

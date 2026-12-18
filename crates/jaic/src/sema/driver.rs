@@ -12,7 +12,6 @@ use crate::diagnostics::Code;
 use crate::ide::Recorder;
 use crate::lang_items;
 use crate::sema::Diagnostics;
-use crate::sema::Output;
 use crate::target::TargetOs;
 use crate::types::TypeKind;
 
@@ -38,9 +37,9 @@ pub enum ProgramSource {
 /// How many functions, globals and foreign symbols the program had at one point.
 #[derive(Clone, Copy, Debug)]
 pub(super) struct ProgramMark {
-    funcs: usize,
-    globals: usize,
-    foreigns: usize,
+    pub(super) funcs: usize,
+    pub(super) globals: usize,
+    pub(super) foreigns: usize,
 }
 
 /// The program a tool checks a module in: nothing but an empty entry point.
@@ -1063,7 +1062,15 @@ impl Compiler {
     pub fn prepare_compiled_output_for(&mut self, caps: &ir::Capabilities) -> Result<()> {
         self.finalize_runtime_configuration()?;
         self.bake_no_reset_globals();
-        self.out.drop_unreferenced_code();
+        let reachable = self.out.reachable_code();
+
+        // The types the kept code names are described while the code that runs their `#modify`
+        // still exists: laying one out may call procedures only compile-time code reaches.
+        if self.options.debug_info() {
+            self.collect_debug_types_of(reachable.as_ref().map(|r| r.funcs.as_slice()));
+        }
+
+        self.out.drop_unreferenced_code(reachable);
         // What is left is what uses the globals that are alike: name them by it, not by the
         // code that was lowered and dropped.
         self.out.program.settle_global_keys();
@@ -1261,125 +1268,5 @@ impl Diagnostics {
 
             e
         })
-    }
-}
-
-impl Output {
-    /// Before writing output: the program is what its entry points reach. An exported function
-    /// (`main` is one) or global, and the check reporter, start the walk; a function nothing from
-    /// there calls or takes the address of (compile-time code, a procedure only a `#run` uses) is
-    /// dropped, a global nothing reaches is emptied (no bytes, no pointers), and a foreign symbol only dropped code used no longer pulls in its library.
-    /// Compile-time code may have written a global since (`#no_reset`), so a global's relocations
-    /// are followed as they stand. Assembly for the whole module can name any symbol, so a program
-    /// with some keeps everything lowered before `check_unreferenced`.
-    fn drop_unreferenced_code(&mut self) {
-        let Some(mark) = self.unreferenced_from.take() else {
-            return;
-        };
-        let program = &mut self.program;
-        let keep_older = !program.module_asm.is_empty();
-        let mut funcs: Vec<bool> = (0..program.funcs.len())
-            .map(|i| keep_older && i < mark.funcs)
-            .collect();
-        let mut globals: Vec<bool> = (0..program.globals.len())
-            .map(|i| keep_older && i < mark.globals)
-            .collect();
-        let mut foreigns: Vec<bool> = (0..program.foreigns.len())
-            .map(|i| i < mark.foreigns)
-            .collect();
-
-        for (i, f) in program.funcs.iter().enumerate() {
-            if f.as_ref()
-                .is_some_and(|f| matches!(f.linkage, ir::Linkage::Export(_)))
-            {
-                funcs[i] = true;
-            }
-        }
-
-        for (i, g) in program.globals.iter().enumerate() {
-            globals[i] |= g.export.is_some() || g.section.is_some();
-        }
-
-        // Native code calls the check reporter from its failure paths, not through an `Inst`.
-        if let Some(handler) = program.check_failed {
-            funcs[handler.0 as usize] = true;
-        }
-
-        let mut func_work: Vec<usize> = (0..funcs.len()).filter(|&i| funcs[i]).collect();
-        let mut global_work: Vec<usize> = (0..globals.len()).filter(|&i| globals[i]).collect();
-        let mark_live = |live: &mut Vec<bool>, work: &mut Vec<usize>, i: usize| {
-            if !live[i] {
-                live[i] = true;
-                work.push(i);
-            }
-        };
-
-        while !func_work.is_empty() || !global_work.is_empty() {
-            while let Some(g) = global_work.pop() {
-                for r in &program.globals[g].relocs {
-                    match r.target {
-                        ir::RelocTarget::Func(f) => {
-                            mark_live(&mut funcs, &mut func_work, f.0 as usize);
-                        }
-                        ir::RelocTarget::Global(h) => {
-                            mark_live(&mut globals, &mut global_work, h.0 as usize);
-                        }
-                        ir::RelocTarget::Foreign(x) => foreigns[x.0 as usize] = true,
-                    }
-                }
-            }
-
-            while let Some(f) = func_work.pop() {
-                let Some(func) = &program.funcs[f] else {
-                    continue;
-                };
-
-                for inst in func.blocks.iter().flat_map(|b| &b.insts) {
-                    match inst {
-                        ir::Inst::Call(call) => match call.callee {
-                            ir::Callee::Func(g) => {
-                                mark_live(&mut funcs, &mut func_work, g.0 as usize);
-                            }
-                            ir::Callee::Foreign(x) => foreigns[x.0 as usize] = true,
-                            ir::Callee::Indirect(..) => {}
-                        },
-                        ir::Inst::FuncAddr {
-                            func, ..
-                        } => mark_live(&mut funcs, &mut func_work, func.0 as usize),
-                        ir::Inst::GlobalAddr {
-                            global, ..
-                        } => mark_live(&mut globals, &mut global_work, global.0 as usize),
-                        ir::Inst::ForeignAddr {
-                            foreign, ..
-                        } => foreigns[foreign.0 as usize] = true,
-                        _ => {}
-                    }
-                }
-            }
-        }
-
-        for (f, live) in program.funcs.iter_mut().zip(funcs) {
-            if !live {
-                *f = None;
-            }
-        }
-
-        program.release_dead_global_keys(&globals);
-
-        for (g, live) in program.globals.iter_mut().zip(&globals) {
-            if !live {
-                g.init = Vec::new();
-                g.relocs = Vec::new();
-                g.size = 0;
-            }
-        }
-
-        program.name_emptied_globals(&globals);
-
-        for (x, live) in program.foreigns.iter_mut().zip(foreigns) {
-            if !live {
-                x.library = None;
-            }
-        }
     }
 }

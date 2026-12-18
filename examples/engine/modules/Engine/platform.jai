@@ -40,6 +40,24 @@ set_vsync :: (game: *Game, on: bool) {
     if platform && platform.configured resize(game, platform, platform.width, platform.height);
 }
 
+// Plays a game's sound through the system's default output device, window or not (a game with a window
+// does so already). Returns false, with the game left silent and a warning logged, when there is no
+// device. Replaces a sink from `attach_audio_sink`.
+//
+//     if !attach_audio_device(game) log("playing silently");
+attach_audio_device :: (game: *Game) -> bool {
+    install_audio_driver();
+
+    system := cast(*Audio_System) find_service(game, "audio");
+    if !system system = enable_audio(game);
+    if system.device return true;
+
+    close_output(system);
+    open_audio_device(system);
+
+    return system.device != null;
+}
+
 #scope_module
 
 IN :: #import "Input";

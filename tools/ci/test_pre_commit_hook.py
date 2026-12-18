@@ -140,21 +140,21 @@ class PreCommitHookTests(unittest.TestCase):
     def test_jailint_comes_from_a_cargo_build_of_this_checkout(self):
         # A binary already in the target directory (a deleted worktree's, newer than every source
         # here) passes everything; the one cargo links for this checkout rejects BAD.
-        self.tool("target/debug/jailint")
-        (self.repo / "target/debug/jailint").write_text("#!/bin/sh\nexit 0\n")
+        self.tool("target/release/jailint")
+        (self.repo / "target/release/jailint").write_text("#!/bin/sh\nexit 0\n")
         fake = Path(self.tmp.name) / "bin"
         fake.mkdir(exist_ok=True)
         cargo = fake / "cargo"
         cargo.write_text(
             "#!/bin/sh\n"
             'case "$*" in *"-p jailint"*)\n'
-            f"  cat > {self.repo}/target/debug/jailint <<'EOF'\n{FAKE_TOOL}EOF\n"
-            f"  chmod +x {self.repo}/target/debug/jailint ;;\n"
+            f"  cat > {self.repo}/target/release/jailint <<'EOF'\n{FAKE_TOOL}EOF\n"
+            f"  chmod +x {self.repo}/target/release/jailint ;;\n"
             "esac\n"
             "exit 0\n"
         )
         cargo.chmod(0o755)
-        (self.repo / "target/debug/jailint").write_text("#!/bin/sh\nexit 0\n")
+        (self.repo / "target/release/jailint").write_text("#!/bin/sh\nexit 0\n")
         self.env["PATH"] = os.pathsep.join([str(fake), self.env["PATH"]])
         self.env.pop("JAI_HOOK_NO_BUILD")
         self.env["JAI_HOOK_SKIP"] = "rustfmt jaifmt"
@@ -287,13 +287,15 @@ class PreCommitHookTests(unittest.TestCase):
         result = self.commit()
         self.assertEqual(result.returncode, 0, result.stderr)
 
-    def test_missing_tools_warn_and_do_not_block(self):
+    def test_missing_tools_fail_with_how_to_get_them(self):
+        # A check never passes by not running: with nothing built and no build allowed, the commit fails.
         self.write("a.jai", "BAD\n")
         sh(["git", "add", "a.jai"], self.repo)
         result = self.commit()
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("no jaifmt built", result.stderr)
-        self.assertIn("no jailint built from this checkout", result.stderr)
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn("no jaifmt: build one from this checkout with `python3 tools/dev/dev.py ensure-jaifmt`",
+                      result.stderr)
+        self.assertIn("no jailint: build one from this checkout", result.stderr)
 
     def without_cargo(self):
         """Only the commands the hook needs on PATH, so no cargo or rustfmt."""
@@ -384,12 +386,12 @@ class PreCommitHookTests(unittest.TestCase):
         self.assertIn("rust-spacing: needs blank lines", result.stderr)
         self.assertIn("cargo run -p rust-spacing", result.stderr)
 
-    def test_a_missing_rust_spacing_binary_is_reported_without_a_build(self):
+    def test_a_missing_rust_spacing_binary_fails_without_a_build(self):
         self.write("crates/x/src/lib.rs", "fn a() {}\n")
         sh(["git", "add", "crates"], self.repo)
         result = self.commit()
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("no rust-spacing built", result.stderr)
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn("no rust-spacing: build one from this checkout with `cargo build -p rust-spacing`", result.stderr)
 
     def test_rustfmt_checks_staged_rust(self):
         if shutil.which("rustfmt") is None:
@@ -478,7 +480,7 @@ class PreCommitHookTests(unittest.TestCase):
         result = sh(["git", "commit", "-q", "-m", "x"], self.repo, env, check=False)
         self.assertEqual(result.returncode, 0, result.stderr)
 
-    def test_missing_shellcheck_warns_and_does_not_block(self):
+    def test_missing_shellcheck_fails_with_how_to_get_it(self):
         # A PATH without the directory of any real shellcheck, keeping git and the shell tools.
         dirs = [
             p
@@ -491,8 +493,8 @@ class PreCommitHookTests(unittest.TestCase):
         self.write("run.sh", "#!/bin/sh\nBAD\n")
         sh(["git", "add", "run.sh"], self.repo)
         result = self.commit()
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("shellcheck not found", result.stderr)
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn("install shellcheck", result.stderr)
 
     def test_stale_lock_file_fails(self):
         if shutil.which("cargo") is None:

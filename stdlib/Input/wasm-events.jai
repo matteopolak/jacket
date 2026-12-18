@@ -7,15 +7,8 @@
 // repeat. The kinds are the `CANVAS_` constants below; `key` is a `Key_Code`, so the page maps DOM
 // keys to it; modifiers are bits: 1 shift, 2 ctrl, 4 alt, 8 meta.
 
-// Canvas event kinds.
-CANVAS_KEY :: 1; // a key or mouse button (`key` is MOUSE_BUTTON_* for buttons) went down or up
-CANVAS_TEXT :: 2; // a character was typed: `utf32`
-CANVAS_FOCUS :: 3; // the canvas gained (`pressed` 1) or lost (0) the keyboard focus
-CANVAS_WHEEL :: 4; // the wheel turned: `y` in `WHEEL_DELTA` units, positive away from the user
-CANVAS_QUIT :: 5; // the page is going away
-CANVAS_POINTER :: 6; // the pointer moved to `x`, `y` (canvas pixels from the top left)
-
 // Collects the canvas's events into `events_this_frame` and the button states. Call once per frame.
+// Sources: [@konnortimmons1297/code_searcher, code_search.jai:558], [@irvingwash/pcompa, main.jai:210], [@arjenwitteveen/jai-midi, examples/keys.jai:86]
 update_window_events :: () {
     input_per_frame_event_and_flag_update();
     if !canvas_input_available() return;
@@ -23,6 +16,16 @@ update_window_events :: () {
     native: Canvas_Event;
     while jai_canvas_poll_event(*native) != 0 handle_canvas_event(native);
 }
+
+#scope_module
+
+// Canvas event kinds.
+CANVAS_KEY :: 1; // a key or mouse button (`key` is MOUSE_BUTTON_* for buttons) went down or up
+CANVAS_TEXT :: 2; // a character was typed: `utf32`
+CANVAS_FOCUS :: 3; // the canvas gained (`pressed` 1) or lost (0) the keyboard focus
+CANVAS_WHEEL :: 4; // the wheel turned: `y` in `WHEEL_DELTA` units, positive away from the user
+CANVAS_QUIT :: 5; // the page is going away
+CANVAS_POINTER :: 6; // the pointer moved to `x`, `y` (canvas pixels from the top left)
 
 // One event as the host writes it.
 Canvas_Event :: struct {
@@ -37,8 +40,6 @@ Canvas_Event :: struct {
 }
 
 #assert size_of(Canvas_Event) == 32;
-
-#scope_module
 
 canvas_pointer_x: int;
 canvas_pointer_y: int;

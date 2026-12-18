@@ -268,6 +268,8 @@ UI_Hooks :: struct {
     clipboard_set: (text: string);
     set_cursor: (kind: Cursor_Kind);
     create_window: (width: int, height: int, title: string, x: int, y: int) -> Window_Type; // makes the OS window for `open_window`
+    close_renderer: (renderer: *Renderer); // releases a window's renderer; reached through the hook so a program with no GPU never links the renderer
+    set_renderer_vsync: (renderer: *Renderer, on: bool);
 }
 
 // The mouse cursor shapes widgets ask for.

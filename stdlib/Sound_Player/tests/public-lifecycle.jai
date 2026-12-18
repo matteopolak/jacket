@@ -1,4 +1,3 @@
-// test: only(.LINUX,.MACOS)
 // Starting and stopping the player through its public calls, and one producer turn refilling the output.
 #import "Basic";
 #import "Sound_Player";

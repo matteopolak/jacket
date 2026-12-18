@@ -1,6 +1,6 @@
 // Collects this frame's sprites, text and debug lines into the buffers the sprite and line passes
 // draw. Sprites in the world are drawn with the scene (depth-tested); screen-space sprites and all
-// text are drawn over the finished image.
+// text are drawn over the finished image. Screen-space positions count from the view's `ui_origin`.
 
 gather_overlay :: (r: *Renderer, game: *Game) {
     profile_zone("gather overlay");
@@ -71,6 +71,7 @@ gather_overlay :: (r: *Renderer, game: *Game) {
             }
 
             origin := t.position - ax * s.pivot.x - ay * s.pivot.y;
+            if s.screen_space origin += .{ r.frame_ui_origin.x, r.frame_ui_origin.y, 0 };
 
             g.origin = .{ origin.x, origin.y, origin.z, 0 };
             g.axis_x = .{ ax.x, ax.y, ax.z, 0 };
@@ -120,7 +121,7 @@ gather_overlay :: (r: *Renderer, game: *Game) {
             pixel: Vec2;
 
             if label.screen_space {
-                pixel = truncate(p);
+                pixel = truncate(p) + r.frame_ui_origin;
             } else {
                 visible: bool;
                 pixel, visible = project_to_screen(vp, p, width, height);

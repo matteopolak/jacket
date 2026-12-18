@@ -429,6 +429,19 @@ fn files_named_like_the_main_file_keep_their_own_line_table_entry() {
 #[cfg(not(windows))]
 #[test]
 fn dwarf_of_a_build_that_takes_kept_bodies_is_the_dwarf_of_the_build_that_kept_them() {
+    kept_bodies_write_the_same_dwarf(&[]);
+}
+
+/// The same when the build is divided into codegen units: which unit holds a function does not
+/// depend on what only a build that ran `#modify` blocks still holds.
+#[cfg(not(windows))]
+#[test]
+fn dwarf_of_a_divided_build_that_takes_kept_bodies_is_the_dwarf_of_the_build_that_kept_them() {
+    kept_bodies_write_the_same_dwarf(&["-codegen_units", "4", "-backend", "llvm"]);
+}
+
+#[cfg(not(windows))]
+fn kept_bodies_write_the_same_dwarf(extra: &[&str]) {
     let Some(tool) = dwarfdump() else {
         eprintln!("skipped: llvm-dwarfdump not found");
         return;
@@ -437,7 +450,10 @@ fn dwarf_of_a_build_that_takes_kept_bodies_is_the_dwarf_of_the_build_that_kept_t
     let cache = dir.join("cache");
     let cache = cache.to_str().unwrap();
     let dump = || {
-        let exe = build_in(&dir, "prog", &["-cache", cache, "-verbose"], None, true);
+        let mut args = vec!["-cache", cache, "-verbose"];
+
+        args.extend_from_slice(extra);
+        let exe = build_in(&dir, "prog", &args, None, true);
         let (_, info) = run_dwarfdump(&tool, &["--debug-info", "--debug-line"], &debug_file(&exe));
 
         // The build's own id is not part of what it describes, and neither is where the data of

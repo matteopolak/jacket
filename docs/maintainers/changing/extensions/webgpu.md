@@ -37,6 +37,7 @@ They run in the `stdlib-runtime`, `windows-native` and `scripting-wasm` jobs of 
 - Browser bundle packaging: `tools/browser/check_browser_release.ts`.
 - Bridge memory: `cargo test -p jai-wasm`.
 - UI image composition: `PYTHONPATH=tools python3 tools/bindings/run_webgpu_native.py --jaic target/debug/jaic --test ui-images --require-adapter`. The UI-owned `stdlib/Extensions/UI/tests/driven/images.jai` exercises production image uploads and RGBA readback without a window.
+- UI drawn offscreen: `PYTHONPATH=tools python3 tools/bindings/run_webgpu_native.py --jaic target/debug/jaic --test ui-gpu --require-adapter`. `stdlib/Extensions/UI/tests/driven/gpu.jai` draws the texture pane, shapes, gradients and shadows offscreen and checks bind-group caching, image uploads and one GPU shared by two renderers. A test that calls the renderer belongs in `driven/`, because the module tests link no wgpu-native.
   - The runner tries the software fallback only after exit 77 (no adapter); an assertion, device failure or timeout fails immediately.
   - Linux and Windows CI require an adapter. macOS may explicitly skip when neither adapter selection succeeds.
   - Software adapter pixel assertions validate the rendering pipeline; hardware Metal and window presentation are separate checks.

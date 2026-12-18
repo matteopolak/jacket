@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Run native WebGPU primitive, window or UI image tests:
 headless/window live in stdlib/Extensions/WebGPU/tests/driven; --test ui-images runs
-stdlib/Extensions/UI/tests/driven/images.jai through the production UI renderer.
+stdlib/Extensions/UI/tests/driven/images.jai through the production UI renderer, and --test ui-gpu runs
+stdlib/Extensions/UI/tests/driven/gpu.jai (the texture pane, shapes and shared GPU drawn offscreen).
 interpreted (`jaic -interp`, which loads the shared wgpu-native) and built (`jaic`, which links
 the static one), on this host's GPU or a software adapter (Mesa's lavapipe on Linux, WARP on
 Windows).
@@ -37,6 +38,7 @@ TESTS = {
     for name in ("headless", "window")
 }
 TESTS["ui-images"] = ROOT / "stdlib/Extensions/UI/tests/driven/images.jai"
+TESTS["ui-gpu"] = ROOT / "stdlib/Extensions/UI/tests/driven/gpu.jai"
 NO_ADAPTER = 77
 # A run that hangs (a present that never returns) fails instead of using up the job.
 TIMEOUT = 600

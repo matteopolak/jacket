@@ -38,7 +38,7 @@ A handle is any value `Extensions/Hash_Map` can key: an integer, an index, a poi
 
 ## Grid
 
-- `init(*grid, cell_size, allocator)` and `free`. `clear` empties it and keeps its memory.
+- `init(*grid, cell_size, allocator)` and `free`. `clear` empties it and keeps its memory, cell lists included: refilling a cleared grid with no more items, in no more cells, than before allocates nothing.
 - `insert`, `delete` and `move` return false when the handle is already present (insert) or missing (the others).
 - `contains` and `box_of` look an item up by handle. `grid.count` is the number of items.
 
@@ -51,6 +51,7 @@ The tree's insertion, sibling choice and rotations follow the dynamic tree of Bo
 - `cost(*bvh)` is the total surface area of the inner boxes. After many edits it grows above a fresh tree's cost over the same items; `rebuild` builds again over the current boxes and restores query speed. When most items move every frame, `rebuild` per frame or a `Grid` is cheaper than moving them one by one.
 - `contains` and `free` as for the grid. `bvh.items.count` is the number of items.
 - `visit_boxes(*bvh, callback, data)` calls `callback(box, leaf, data)` for every box in the tree, the root first and each parent before its children, to draw the tree.
+- `export_gpu(*bvh, *nodes, *indices, leaf_size)` replaces `nodes` (an array of `Bvh_Gpu_Node`, 32 bytes each, std430-friendly: box, then `first` and `count`) and `indices` (`u32` positions in `bvh.items`) with the tree as flat arrays for a GPU buffer, root first. A node with `count` 0 is inner, with children `first` and `first + 1`; otherwise it is a leaf of `count` entries of `indices` from `first`. `leaf_size` is the most items in a leaf, 1 by default (the tree as it is); larger values merge small subtrees into one leaf. The boxes are `float32`, and the z of a 2D tree is 0.
 
 ## Queries
 

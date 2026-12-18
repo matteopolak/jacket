@@ -1,4 +1,3 @@
-// test: only(.LINUX,.MACOS)
 // Panning and repeat flags through the public calls: a stream's per-channel gains after `post_entity_update`.
 #import "Basic";
 #import "Math";

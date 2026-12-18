@@ -1,4 +1,3 @@
-// test: only(.LINUX,.MACOS)
 // The device path against SDL's `dummy` audio driver, which accepts frames like a device and plays
 // them in real time without hardware. It checks that pause and seek reach the stream and that the
 // position follows what the stream has played; waits are bounded loops, not measurements.

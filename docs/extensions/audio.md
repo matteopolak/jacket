@@ -88,7 +88,7 @@ if Audio.open(*r, "song.ogg") {
 
 ## Testing
 
-The buffer logic is tested with a fake sink. The native device test runs on Linux against ALSA's `null` device, and the SDL3 one against SDL's `dummy` driver. Both check the position, pause and seek behaviour, not sound from real hardware. `tools/native_libs/audio_build_native.py --test-runtime` runs the native output's own checks on a host with a sound server. The reader tests use generated fixtures and need no audio device:
+The buffer logic is tested with a fake sink. The native device test runs on Linux against ALSA's `null` device, the system test on macOS and Windows against the default output (a host with none passes), and the SDL3 ones, on every desktop OS, against SDL's `dummy` driver and against a missing driver. They check the position, pause and seek behaviour, not sound from real hardware. `tools/native_libs/audio_build_native.py --test-runtime` runs the native output's own checks on a host with a sound server. The reader tests use generated fixtures and need no audio device:
 
 ```sh
 jacket test --path stdlib/Extensions/Audio

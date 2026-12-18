@@ -35,9 +35,15 @@ async function fixture() {
     path.join(directory, 'webgpu_bindings.generated.mjs'),
     'export const STRUCTS = {};\n',
   );
-  await writeFile(path.join(directory, 'canvas_input.mjs'), 'export function attachCanvasInput() {}\n');
+  await writeFile(
+    path.join(directory, 'canvas_input.mjs'),
+    'export function attachCanvasInput() {}\n',
+  );
   await writeFile(path.join(directory, 'audio_host.mjs'), 'export function createAudioHost() {}\n');
-  await writeFile(path.join(directory, 'websocket_host.mjs'), 'export function createWebSocketHost() {}\n');
+  await writeFile(
+    path.join(directory, 'websocket_host.mjs'),
+    'export function createWebSocketHost() {}\n',
+  );
   await writeFile(path.join(directory, 'jaifmt.wasm'), formatter);
   await mkdir(path.join(directory, 'walk', 'nested'), { recursive: true });
   await writeFile(path.join(directory, 'walk', 'main.jai'), '#load "nested/part.jai";\n');

@@ -4,6 +4,9 @@
 /tools/native_libs/sdl3/inline.c text eol=lf
 /tools/native_libs/sdl3/macros.c text eol=lf
 
+# Kuhn's UTF-8 stress test is checked against its SHA-256, so git must not touch its bytes.
+/stdlib/Extensions/Text/tests/fixtures/utf8/* -text
+
 # jaifmt goldens compare exact bytes (including intentionally mixed newlines).
 /stdlib/Extensions/Jai_Format/tests/fixtures/* -text
 /stdlib/Extensions/Jai_Format/tests/range-fixtures/* -text

@@ -356,3 +356,148 @@ fn a_body_of_a_file_with_an_insert_is_checked_again() {
 
     assert_eq!(first.0, second.0);
 }
+
+/// The notes a metaprogram reads count as read when the body that ran the metaprogram is not
+/// taken from the cache: a warm check says what a cold one says of `@Exported`.
+#[test]
+fn a_warm_check_still_counts_a_note_a_metaprogram_in_a_body_read() {
+    let dir = test_support::TempDir::new("body-cache-notes");
+    let cache = dir.join("cache");
+    let check = || {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_jaic"));
+
+        command
+            .arg(dir.join("program.jai"))
+            .args(["-check", "-W", "unused_note", "-cache"])
+            .arg(&cache)
+            .arg("-verbose");
+
+        let output = command.output().unwrap();
+        let text = String::from_utf8_lossy(&output.stderr).into_owned();
+
+        assert!(output.status.success(), "{text}");
+        assert!(!text.contains("unused_note"), "{text}");
+    };
+
+    std::fs::write(
+        dir.join("program.jai"),
+        "#import \"Basic\";\n#import \"Compiler\";\n\
+         reads_notes :: () {\n\
+             #run {\n\
+                 if get_current_workspace() != 2 return;\n\
+                 w := compiler_create_workspace(\"notes\");\n\
+                 options := get_build_options(w);\n\
+                 options.output_type = .NO_OUTPUT;\n\
+                 set_build_options(options, w);\n\
+                 compiler_begin_intercept(w);\n\
+                 add_build_file(#file, w);\n\
+                 while true {\n\
+                     message := compiler_wait_for_message();\n\
+                     if message.kind == .TYPECHECKED {\n\
+                         for item: (cast(*Message_Typechecked) message).procedure_headers {\n\
+                             for note: item.expression.notes {\n\
+                                 if note.text == \"Exported\" print(\"exported %\\n\", item.expression.name);\n\
+                             }\n\
+                         }\n\
+                     }\n\
+                     if message.kind == .COMPLETE break;\n\
+                 }\n\
+                 compiler_end_intercept(w);\n\
+             }\n\
+         }\n\
+         exported :: () -> int { return 42; } @Exported\n\
+         main :: () { reads_notes(); print(\"%\\n\", exported()); }\n",
+    )
+    .unwrap();
+
+    // Cold, then warm: neither reports `@Exported` as unread.
+    check();
+    check();
+}
+
+/// What `jaic -check -W unused_note` reports of the notes in `program`, checked with no cache,
+/// with a cache that is empty and with the one that check filled; the three agree. Also
+/// returns how many bodies the last took and how many the first with the cache checked.
+fn unread_notes(program: &str) -> (Vec<String>, u32, u32) {
+    let dir = test_support::TempDir::new("body-cache-type-notes");
+    let cache = dir.join("cache");
+    let check = |cache: Option<&Path>| {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_jaic"));
+
+        command
+            .arg(dir.join("program.jai"))
+            .args(["-check", "-W", "unused_note", "-verbose"]);
+
+        if let Some(cache) = cache {
+            command.arg("-cache").arg(cache);
+        }
+
+        let output = command.output().unwrap();
+        let text = String::from_utf8_lossy(&output.stderr).into_owned();
+
+        assert!(output.status.success(), "{text}");
+
+        let mut notes: Vec<String> = text
+            .lines()
+            .filter(|l| l.contains("unused_note"))
+            .map(str::to_string)
+            .collect();
+
+        notes.sort();
+
+        let count = |name: &str| -> u32 {
+            text.find(name).map_or(0, |from| {
+                text[from + name.len()..]
+                    .trim_start_matches([':', ' '])
+                    .chars()
+                    .take_while(char::is_ascii_digit)
+                    .collect::<String>()
+                    .parse()
+                    .unwrap_or(0)
+            })
+        };
+
+        (notes, count("body_hit"), count("body_miss"))
+    };
+
+    std::fs::write(dir.join("program.jai"), program).unwrap();
+
+    let (plain, ..) = check(None);
+    let (cold, _, checked) = check(Some(&cache));
+    let (warm, hits, _) = check(Some(&cache));
+
+    assert_eq!(cold, plain, "the first check with a cache");
+    assert_eq!(warm, plain, "the check that takes bodies");
+
+    (plain, hits, checked)
+}
+
+#[test]
+fn a_note_compile_time_code_reads_through_type_info_is_read_and_one_it_does_not_is_not() {
+    let (unread, hits, _) = unread_notes(
+        "#import \"Basic\";\n\
+         Thing :: struct {\n    a: s64; @Tag\n    b: s64; @Other\n}\n\
+         KNOWN :: #run type_info(Thing).members[0].notes[0] == \"Tag\";\n\
+         main :: () { print(\"%\\n\", KNOWN); }\n",
+    );
+
+    assert!(unread.iter().any(|l| l.contains("`@Other`")), "{unread:?}");
+    assert!(!unread.iter().any(|l| l.contains("`@Tag`")), "{unread:?}");
+    assert!(hits > 100, "{hits} bodies taken");
+}
+
+#[test]
+fn a_body_that_reads_a_note_through_type_info_is_checked_again() {
+    let (unread, hits, checked) = unread_notes(
+        "#import \"Basic\";\n\
+         Thing :: struct {\n    a: s64; @Tag\n    b: s64; @Other\n}\n\
+         first :: () -> *Type_Info { return type_info(Thing); }\n\
+         tagged :: () -> bool { return #run type_info(Thing).members[0].notes[0] == \"Tag\"; }\n\
+         main :: () { print(\"%\\n\", first() != null); print(\"%\\n\", tagged()); }\n",
+    );
+
+    assert!(unread.iter().any(|l| l.contains("`@Other`")), "{unread:?}");
+    assert!(!unread.iter().any(|l| l.contains("`@Tag`")), "{unread:?}");
+    assert!(hits > 100, "{hits} bodies taken");
+    assert!(checked > hits, "{checked} bodies checked, {hits} taken");
+}

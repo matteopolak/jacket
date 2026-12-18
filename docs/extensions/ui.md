@@ -103,6 +103,8 @@ PYTHONPATH=tools python3 tools/bindings/run_webgpu_native.py --jaic target/debug
 
 This runs the real upload, shader, blending and readback in interpreted and compiled modes. It needs the native FreeType and wgpu-native libraries. Only a missing adapter exits 77; device and setup failures fail the test.
 
+`--test ui-gpu` runs `tests/driven/gpu.jai` the same way: the texture pane, shapes, gradients and shadows drawn offscreen, bind-group caching and one GPU shared by two renderers. The module tests in `tests/` call no renderer, so they link without wgpu-native; a test that draws on a GPU goes in `tests/driven/`.
+
 Extend `tests/driven/images.jai` when changing rendering semantics, and keep borrowed-buffer and argument checks in `tests/images.jai`. The `images-ui-intel` CI job runs these checks on macOS x64 ([CI job selection](../maintainers/tools/ci-job-selection.md)).
 
 ## GPU panes

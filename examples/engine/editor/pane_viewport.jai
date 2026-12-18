@@ -38,6 +38,20 @@ viewport_resized :: (ed: *Editor, width: int, height: int) {
     ed.viewport.height = max(height, 1);
 }
 
+// Where the game's screen-space sprites and text start in the viewport, in pixels of its texture:
+// just below the toolbar, as far under it as the toolbar is from the top, as of the last layout.
+// The corner while the toolbar has not been laid out.
+viewport_ui_origin :: (ed: *Editor) -> Vec2 {
+    if !ed.viewport_node || !ed.viewport_toolbar return .{};
+
+    view := ed.viewport_node.rect;
+    bar := ed.viewport_toolbar.rect;
+
+    if bar.h <= 0 return .{};
+
+    return .{ 0, (bar.y + bar.h - view.y + (bar.y - view.y)) * viewport_scale(ed) };
+}
+
 // Moves the camera for the frame: a glide in progress, or flying with the keys held. WASD moves,
 // Q and E go down and up, shift is fast.
 viewport_update :: (ed: *Editor, dt: float) {
@@ -84,7 +98,9 @@ render_viewport :: (ed: *Editor) {
     ed.renderer.settings = ed.render_settings;
     drawn := ed.renderer.stats.frames;
 
-    render_view(ed.renderer, ed.game, ed.viewport_target, camera_render_view(ed.camera));
+    view := camera_render_view(ed.camera);
+    view.ui_origin = viewport_ui_origin(ed);
+    render_view(ed.renderer, ed.game, ed.viewport_target, view);
 
     // A reused frame left the texture as it was: the window has nothing new to show.
     if ed.viewport_node && ed.renderer.stats.frames != drawn refresh_gpu_view(ed.viewport_node);
@@ -768,7 +784,11 @@ tool_group :: () -> Widget_Container {
 // The bar of tools and toggles at the top of the viewport.
 build_viewport_toolbars :: (ed: *Editor) {
     for column(.{ grow = 1, padding = 8 }) {
-        for row(.{ gap = 8, align = .CENTER }) {
+        bar := row(.{ gap = 8, align = .CENTER });
+
+        ed.viewport_toolbar = bar.node;
+
+        for bar {
             for tool_group() {
                 tool_button(ed, .SELECT, "Select (Q)", (ed: *Editor) -> bool {
                     return !ed.gizmo.visible && !ed.plugins.active_tool;

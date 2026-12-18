@@ -345,6 +345,13 @@ impl Interp {
     /// Push a frame for `func` on the stack: its slots, trace node and registers.
     #[inline(always)]
     fn enter(&mut self, program: &Program, func: &ir::Func, frame: &Frame) -> Res<Entered> {
+        #[cfg(all(
+            debug_assertions,
+            any(unix, windows),
+            any(target_arch = "x86_64", target_arch = "aarch64")
+        ))]
+        super::native_frame::note(self.depth);
+
         if self.depth + self.depth_deficit >= MAX_DEPTH {
             self.depth_exhausted()?;
         }

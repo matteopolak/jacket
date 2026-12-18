@@ -173,7 +173,8 @@ let inlined = source.split('\n')[4];
 for (const e of (inline?.edit.changes[uri] ?? []).toSorted(
   (a, b) => b.range.start.character - a.range.start.character,
 )) {
-  inlined = inlined.slice(0, e.range.start.character) + e.newText + inlined.slice(e.range.end.character);
+  inlined =
+    inlined.slice(0, e.range.start.character) + e.newText + inlined.slice(e.range.end.character);
 }
 assert.equal(inlined, '    twice := count * 2;', JSON.stringify(actions));
 const hover = request<{ contents: { kind: string; value: string } }>('textDocument/hover', {

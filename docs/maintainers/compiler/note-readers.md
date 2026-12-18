@@ -1,13 +1,13 @@
 # Note readers
 
-Editor compiles record which compile-time code read each note (`@Traced`, `foo :: () @PrintLike`). `jailsp` answers go to definition on a note with those places. `jailint`'s `unused_note` rule reports notes nothing read.
+Editor compiles, and `jaic` compiles that run the `unused_note` rule, record which compile-time code read each note (`@Traced`, `foo :: () @PrintLike`). `jailsp` answers go to definition on a note with those places. `jailint`'s `unused_note` rule reports notes nothing read.
 
 ## Recording and reporting reads
 
 1. **Watch.** While `Compiler::ed` records, `call_thunk` turns on the interpreter's note watch (`interp/note_watch.rs`). It stays `None` in a batch compile.
 2. **Register.** Each note's text bytes are registered with the note's place: its file as `program_path` spells it, and the line and byte column where it starts and ends. Every note's text has its own allocation, so each byte range belongs to one note. Two paths hand out notes:
    - the record builder (`record_build.rs`) registers a `Code_Note`'s text when it gives a metaprogram the record;
-   - type info (`Type_Info_Struct.notes`, and `Type_Info_Struct_Member.notes` of fields and constants): in editor compiles `set_notes_view` puts each note's text in a global of its own (`Out::note_global`, listed in `Program::note_globals`), and `Interp::global_addr` registers it when it makes the global.
+   - type info (`Type_Info_Struct.notes`, and `Type_Info_Struct_Member.notes` of fields and constants): in editor compiles and in compiles whose rules report unread notes (`has_note_marks`) `set_notes_view` puts each note's text in a global of its own (`Out::note_global`, listed in `Program::note_globals`), and `Interp::global_addr` registers it when it makes the global.
 3. **Read.** An access that touches registered bytes is a read:
    - a load in the dispatch loop that watches blocks (`run_ops::<true>`; a watch switches the run to it), or in the IR fallback;
    - a copy (`Copy`, `MemCopy`, the `memcpy` intrinsic);
@@ -36,7 +36,7 @@ Not seen:
 
 ## Changing note readers
 
-- New ways for compile-time code to reach notes must give each note its own bytes and register them with a `NotePlace` while `Interp::note_watch` is on. Batch compiles keep sharing equal note strings in type info; only editor compiles pay for one global per note.
+- New ways for compile-time code to reach notes must give each note its own bytes and register them with a `NotePlace` while `Interp::note_watch` is on. Other batch compiles keep sharing equal note strings in type info; only a compile that watches notes pays for one global per note.
 - A new memory-reading op in `interp/code` needs a `watch!` in `run_ops`, or the reads it does go unseen.
 - The lint skips the compiler's own notes (`jaic::sema::COMPILER_NOTES`), jailint's [declaration notes](../../tools/jailint.md#declaration-notes) (`jailint::LINT_NOTES`, kept equal to the documented tables by a test) and the notes other tools read (`jailint::TOOL_NOTES`: `jacket test`'s and `@native`). Add a note to the first when the compiler starts reading it, to the tables when a rule does, and to `TOOL_NOTES` when `jacket test` (`test/options.rs`) or another tool does; a jacket test checks the runner knows every name in it.
 

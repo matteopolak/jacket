@@ -1,0 +1,8 @@
+UTF-8-test.txt is "UTF-8 decoder capability and stress test" by Markus Kuhn
+<http://www.cl.cam.ac.uk/~mgk25/>, dated 2015-08-28, copied unchanged from
+https://www.cl.cam.ac.uk/~mgk25/ucs/examples/UTF-8-test.txt
+
+License: Creative Commons Attribution 4.0 International (CC BY 4.0), as the
+file's own header states. The license text is in LICENSE-UTF-8-test.
+
+SHA-256: b51cfe9a8d2689c90b10a13a3624092d546e0837c6ff835b6e5d713c5749c8c6

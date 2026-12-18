@@ -52,6 +52,7 @@ pub struct StoredMarks {
     /// What the compile kept: names and imports, calls to `@UseResult` procedures.
     pub uses: bool,
     pub results: bool,
+    pub notes: bool,
     pub files: Vec<FileRef>,
     pub locals: Vec<MarkLocal>,
     pub names: Vec<(MarkSpan, Vec<MarkEntity>)>,
@@ -95,7 +96,9 @@ impl Compiler {
         match (self.marks_kept(), stored) {
             (None, _) => true,
             (Some(_), None) => false,
-            (Some((uses, results, _)), Some(m)) => (m.uses || !uses) && (m.results || !results),
+            (Some((uses, results, notes)), Some(m)) => {
+                (m.uses || !uses) && (m.results || !results) && (m.notes || !notes)
+            }
         }
     }
 
@@ -154,7 +157,8 @@ impl Compiler {
     pub(in crate::sema) fn capture_marks(&mut self, log: MarkLog) -> Option<StoredMarks> {
         let (uses, results, notes) = self.marks_kept()?;
 
-        // A note read by compile-time code while the body was lowered would not be read again.
+        // A note read by compile-time code while the body was lowered would not be read by a
+        // replay of the body.
         if notes && self.marks_note_count() != log.notes_before {
             return None;
         }
@@ -250,6 +254,7 @@ impl Compiler {
         Some(StoredMarks {
             uses,
             results,
+            notes,
             files: refs,
             locals,
             names,

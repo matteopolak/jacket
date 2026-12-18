@@ -88,8 +88,10 @@ impl Compiler {
     /// Whether a run may be answered from memory here: where running it would be refused or
     /// stopped, it is not answered.
     fn runs_may_be_answered(&mut self, span: Span) -> bool {
-        // An editor compile records what each run read and looked up.
+        // An editor compile records what each run read and looked up, and so does one that
+        // watches the notes the runs read.
         !(self.ed.is_live()
+            || self.has_note_marks()
             || self.ed.type_probe
             || self.ed.refuse_untrusted(span)
             || self.ct.interp.host.stop_requested())

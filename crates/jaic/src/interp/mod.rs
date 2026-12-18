@@ -40,6 +40,12 @@ mod host_pages;
 mod inline;
 pub mod inspect;
 mod intrinsics;
+#[cfg(all(
+    debug_assertions,
+    any(unix, windows),
+    any(target_arch = "x86_64", target_arch = "aarch64")
+))]
+pub mod native_frame;
 use intrinsics::wide_int_is_fast;
 mod ir_fallback;
 mod last_error;
