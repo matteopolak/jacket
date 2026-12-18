@@ -424,7 +424,7 @@ fn main() -> ExitCode {
     // Colour and layout first, so even command-line mistakes use them.
     let color = color_choice(&args);
 
-    jaic::render::set_style(jaic::render::detect(color));
+    jaic::render::init(color);
 
     if let Err(message) = jaic::memory_limit::arm_from_env() {
         eprint!(

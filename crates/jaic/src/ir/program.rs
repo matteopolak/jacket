@@ -14,7 +14,7 @@ pub enum Storage {
 
 /// A relocation inside a global's initial bytes: a pointer slot (the target's pointer width) at
 /// `offset` that must hold the address of `target` plus `addend`.
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash, jaic_codec::Codec)]
 pub struct Reloc {
     pub offset: u64,
     pub target: RelocTarget,
@@ -22,7 +22,7 @@ pub struct Reloc {
 }
 
 /// What a relocation points at.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, jaic_codec::Codec)]
 pub enum RelocTarget {
     Global(GlobalId),
     Func(FuncId),
@@ -30,7 +30,7 @@ pub enum RelocTarget {
 }
 
 /// A global variable's storage and initial contents.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, jaic_codec::Codec)]
 pub struct Global {
     pub name: String,
     pub size: u64,

@@ -10,16 +10,16 @@ text{font:14px ui-monospace,SFMono-Regular,Menlo,Consolas,'DejaVu Sans Mono',mon
 </style>
 <rect width="704" height="286" rx="6"/>
 <text y="28" xml:space="preserve"><tspan x="16" class="dim">$ </tspan><tspan x="32.8">jacket run</tspan></text>
-<text y="48" xml:space="preserve"><tspan x="16" class="b">&gt; hello</tspan><tspan x="74.80000000000001">  </tspan><tspan x="91.60000000000001" class="dim">aarch64-apple-darwin . jaic 0.45.0</tspan></text>
-<text y="68" xml:space="preserve"><tspan x="16">  </tspan><tspan x="32.8" class="dim">toolchain         </tspan><tspan x="184"> custom stdlib, development build</tspan></text>
-<text y="88" xml:space="preserve"><tspan x="16">  </tspan><tspan x="32.8" class="dim">build script      </tspan><tspan x="184">   194 ms  </tspan><tspan x="276.40000000000003" class="dim"> 41%</tspan></text>
-<text y="108" xml:space="preserve"><tspan x="16">  </tspan><tspan x="32.8" class="dim">front end         </tspan><tspan x="184">   199 ms  </tspan><tspan x="276.40000000000003" class="dim"> 42%</tspan></text>
-<text y="128" xml:space="preserve"><tspan x="16">  </tspan><tspan x="32.8" class="dim">compile-time code </tspan><tspan x="184">   5.0 ms  </tspan><tspan x="276.40000000000003" class="dim">  1%</tspan></text>
-<text y="148" xml:space="preserve"><tspan x="16">  </tspan><tspan x="32.8" class="dim">compile-time code </tspan><tspan x="184">   0.8 ms  </tspan><tspan x="276.40000000000003" class="dim"> &lt;1%</tspan></text>
-<text y="168" xml:space="preserve"><tspan x="16">  </tspan><tspan x="32.8" class="dim">codegen           </tspan><tspan x="184">    32 ms  </tspan><tspan x="276.40000000000003" class="dim">  7%</tspan><tspan x="310">  cranelift 0.134.4 </tspan><tspan x="478" class="dim">.</tspan><tspan x="486.40000000000003"> 10 threads</tspan></text>
-<text y="188" xml:space="preserve"><tspan x="16">  </tspan><tspan x="32.8" class="dim">link              </tspan><tspan x="184">    38 ms  </tspan><tspan x="276.40000000000003" class="dim">  8%</tspan><tspan x="310">  /usr/bin/cc 21.0.0</tspan></text>
+<text y="48" xml:space="preserve"><tspan x="16" class="b">❯ hello</tspan><tspan x="74.80000000000001">  </tspan><tspan x="91.60000000000001" class="dim">aarch64-apple-darwin · jaic 0.46.1</tspan></text>
+<text y="68" xml:space="preserve"><tspan x="16">  </tspan><tspan x="32.8" class="dim">toolchain         </tspan><tspan x="184"> custom stdlib</tspan></text>
+<text y="88" xml:space="preserve"><tspan x="16">  </tspan><tspan x="32.8" class="dim">build script      </tspan><tspan x="184">    23 ms  </tspan><tspan x="276.40000000000003" class="dim"> 15%</tspan></text>
+<text y="108" xml:space="preserve"><tspan x="16">  </tspan><tspan x="32.8" class="dim">parse             </tspan><tspan x="184">   1.6 ms  </tspan><tspan x="276.40000000000003" class="dim">  1%</tspan></text>
+<text y="128" xml:space="preserve"><tspan x="16">  </tspan><tspan x="32.8" class="dim">check             </tspan><tspan x="184">    72 ms  </tspan><tspan x="276.40000000000003" class="dim"> 47%</tspan></text>
+<text y="148" xml:space="preserve"><tspan x="16">  </tspan><tspan x="32.8" class="dim">compile-time code </tspan><tspan x="184">   1.3 ms  </tspan><tspan x="276.40000000000003" class="dim">  1%</tspan></text>
+<text y="168" xml:space="preserve"><tspan x="16">  </tspan><tspan x="32.8" class="dim">codegen           </tspan><tspan x="184">    10 ms  </tspan><tspan x="276.40000000000003" class="dim">  7%</tspan><tspan x="310">  cranelift 0.134.4 </tspan><tspan x="478" class="dim">·</tspan><tspan x="486.40000000000003"> 10 threads</tspan></text>
+<text y="188" xml:space="preserve"><tspan x="16">  </tspan><tspan x="32.8" class="dim">link              </tspan><tspan x="184">    46 ms  </tspan><tspan x="276.40000000000003" class="dim"> 30%</tspan><tspan x="310">  /usr/bin/cc 21.0.0</tspan></text>
 <text y="208" xml:space="preserve"><tspan x="16">  </tspan><tspan x="32.8" class="dim">output            </tspan><tspan x="184"> target/out/host/debug/hello</tspan></text>
-<text y="228" xml:space="preserve"><tspan x="16" class="green">+</tspan><tspan x="24.4"> built </tspan><tspan x="83.2" class="b">debug</tspan><tspan x="125.2"> </tspan><tspan x="133.60000000000002" class="dim">[unoptimized]</tspan><tspan x="242.8"> in </tspan><tspan x="276.40000000000003" class="b">0.47 s</tspan></text>
+<text y="228" xml:space="preserve"><tspan x="16" class="green">✓</tspan><tspan x="24.4"> built </tspan><tspan x="83.2" class="b">debug</tspan><tspan x="125.2"> </tspan><tspan x="133.60000000000002" class="dim">[unoptimized]</tspan><tspan x="242.8"> in </tspan><tspan x="276.40000000000003" class="b">0.10 s</tspan></text>
 <text y="248" xml:space="preserve"><tspan x="16">  </tspan><tspan x="32.8" class="dim">running   </tspan><tspan x="116.80000000000001"> target/out/host/debug/hello</tspan></text>
 <text y="268" xml:space="preserve"><tspan x="16">Hello from hello!</tspan></text>
 </svg>

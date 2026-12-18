@@ -32,7 +32,7 @@ jaic main.jai -debug_compile_time=stdio     # speak the protocol on standard inp
 
 - **Metaprograms and workspaces.** A breakpoint in a `#run` block, in a message loop or in a handler stops there. When a workspace's own `#run` stops, the stack ends with a dimmed `[compiler]` frame and then the metaprogram that was waiting. Stepping over `compiler_wait_for_message` runs the compiler until the next message.
 - **Generated code.** Text from `#insert` or `add_build_string` opens in the editor as a read-only source, and you can stop and step in it like any file.
-- Not with `-dev_unit_store`; a stored unit would not run its `#run` code.
+- With `-cache`, a debugging session does not read or write the cache: every unit, body and `#run` is made as a compile with no cache makes it, so a breakpoint in library code stops as it would otherwise.
 
 - **Threads.** The Threads list shows every thread of the compile-time program and where it is, such as `thread 2 (lock)` for a thread waiting for a mutex. Stopping is for all of them. Variables are for the thread that stopped. Pause waits for the next statement and says so if the program is in a native call.
 
@@ -41,6 +41,7 @@ jaic main.jai -debug_compile_time=stdio     # speak the protocol on standard inp
 The extension has a second debug type, `jai-compile-time`. It needs no other extension: it starts `jaic` or `jacket` as the debug adapter, so gutter breakpoints, the Run and Debug view, the call stack, Variables, Watch, hover and the debug console work as for any program. The compile's own output appears in the debug console.
 
 - **F5 on a build script.** *Add Configuration* offers *Debug the build script*, which runs `jacket build build.jai --debug-meta=stdio`. *Debug compile time of current file* runs `jaic FILE -debug_compile_time=stdio`. *Jacket: Debug Compile-Time Code* does the same for the open file without a launch.json.
+- **No launch.json.** *Debug Compile-Time Code* is also in the dropdown of the editor's Run button, next to *Run File* and *Debug File*. *Debug: Start Debugging* with *Jai (compile time)* uses the open file too. A file named `build.jai` is debugged as a build script, and a file next to a `build.jai` through `jacket build`. If `jaic` or `jacket` is missing, the message names the setting to set (`jacket.compiler.path` or `jacket.jacket.path`).
 - **Attach.** `{ "type": "jai-compile-time", "request": "attach", "port": 5678, "token": "..." }` connects to a compiler that printed its listening line, for example one in a terminal started with `jacket build --debug-meta`.
 - **Then the program.** Give the configuration `"followWith": "Name of a jai configuration"` and, when the compile ends without an error, the extension starts that configuration (CodeLLDB on the built program). A compound launch also works if you want both at once.
 - It needs a trusted workspace, since the compiler runs the code.

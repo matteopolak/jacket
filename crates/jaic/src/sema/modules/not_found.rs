@@ -271,7 +271,18 @@ impl SourceState {
             .collect();
 
         if let Some(near) = crate::suggest::similar_entry(&name, files.iter().map(String::as_str)) {
-            d = d.with_help(format!("a file with a similar name exists: `{near}`"));
+            let title = format!("a file with a similar name exists: `{near}`");
+            // Only the file's name changes: the folders written before it stay.
+            let written = snippet.rfind(name.as_str());
+
+            d = match written {
+                Some(at) => {
+                    let start = span.start as usize + at;
+
+                    d.with_replacement(title, Span::new(span.file, start, start + name.len()), near)
+                }
+                None => d.with_help(title),
+            };
         }
 
         d.with_note(Span::NONE, format!("looked for {}", path.display()))

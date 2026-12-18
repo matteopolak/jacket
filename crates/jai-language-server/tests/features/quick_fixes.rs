@@ -51,7 +51,7 @@ fn fix_all_merges_every_safe_fix() {
         .map(|e| e["newText"].as_str().unwrap())
         .collect();
 
-    assert_eq!(texts, ["a", "!b"]);
+    assert_eq!(texts, ["", "!b"]);
     assert_eq!(all[0]["diagnostics"].as_array().unwrap().len(), 2);
     // `only: quickfix` leaves the source action out, and no lint touches the range.
     let quick = code_actions(

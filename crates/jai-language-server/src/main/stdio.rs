@@ -58,6 +58,24 @@ enum Event {
     Worked,
 }
 
+/// The next event, waiting at most `tick` when there is one: `None` when that ran out with
+/// nothing arrived.
+fn wait_for(
+    input: &std::sync::mpsc::Receiver<Event>,
+    tick: Option<std::time::Duration>,
+) -> Option<Event> {
+    let end = || Event::Input(Ok(Input::end()));
+
+    match tick {
+        None => Some(input.recv().unwrap_or_else(|_| end())),
+        Some(tick) => match input.recv_timeout(tick) {
+            Ok(event) => Some(event),
+            Err(std::sync::mpsc::RecvTimeoutError::Timeout) => None,
+            Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => Some(end()),
+        },
+    }
+}
+
 /// Reads stdin on its own thread and sends what it decodes as `Event::Input`. Decoding here
 /// means only complete interactive messages interrupt checks: background diagnostic polls and
 /// replies must not keep restarting idle analysis.
@@ -354,7 +372,13 @@ fn serve(untrusted: bool, stdlib: std::path::PathBuf) -> Result<u8, Box<dyn std:
                 Ok(received) => received,
             }
         } else {
-            input.recv().unwrap_or(Event::Input(Ok(Input::end())))
+            // Compiles run on workers and nothing wakes this thread until one lands: with
+            // progress to show, wake as often as a report may be sent.
+            let Some(received) = wait_for(&input, session.progress_wait(working)) else {
+                continue;
+            };
+
+            received
         };
 
         blocked = false;

@@ -7,5 +7,8 @@ warning[unused_note]: no compile-time code read the note `@Exported`
  6 | } @Exported
    |   ^^^^^^^^^
    |
-   = help: remove it, or make the metaprogram that reads it part of the check
+help: remove it, or make the metaprogram that reads it part of the check
+   |
+ 6 ~ }
+   |
    = note: see https://jacket.matteopolak.com/lint-rules/unused_note

@@ -36,12 +36,14 @@
 //! API and are never reported, and the rule stays quiet when the program did not compile
 //! without errors, because code that was not checked records no uses.
 //!
-//! No fix: deleting is the author's call.
+//! The editor offers to delete the declaration with the comments above it; `--fix` leaves it,
+//! since what is reachable depends on the roots it was given.
 use crate::ast::ExprKind as E;
 use crate::ast::StmtKind as S;
 use crate::ast::walk::Node;
 use crate::fxhash::{HashMap, HashSet};
 use crate::lexer::Tok;
+use crate::lints::{Edit, Fix};
 use crate::meaning::{Finding, Site, State};
 use crate::sema::Compiler;
 use crate::source::{FileId, Span};
@@ -67,6 +69,24 @@ pub fn check(site: &Site, state: &State, out: &mut Vec<Finding>) {
     };
 
     for dead in reach.dead.iter().filter(|d| d.file == site.file) {
+        // The declaration's statement: the one whose name is this.
+        let fix = site.stmts.iter().find_map(|stmt| match &stmt.kind {
+            S::Decl(decl) if decl.names.iter().any(|n| n.span == dead.name) => {
+                let (start, end) = site.declaration_removal(stmt.span);
+
+                Some(Fix {
+                    title: format!("delete the unreachable `{}`", dead.text),
+                    edits: vec![Edit {
+                        start,
+                        end,
+                        text: String::new(),
+                    }],
+                    machine_applicable: false,
+                })
+            }
+            _ => None,
+        });
+
         out.push(Finding {
             start: dead.name.start as usize,
             end: dead.name.end as usize,
@@ -76,7 +96,8 @@ pub fn check(site: &Site, state: &State, out: &mut Vec<Finding>) {
             ),
             label: None,
             help: Some("delete it, or use it from code that runs".into()),
-            fix: None,
+            alternatives: Vec::new(),
+            fix,
         });
     }
 }

@@ -200,6 +200,7 @@ pub fn check(
                         notes: Vec::new(),
                         secondary: Vec::new(),
                         fix: f.fix,
+                        alternatives: f.alternatives,
                     },
                 ));
             }
@@ -269,7 +270,8 @@ pub fn judge_suppressions(
                     help: Some("nothing it covers is reported any more; remove it".into()),
                     notes: Vec::new(),
                     secondary: Vec::new(),
-                    fix: None,
+                    fix: stale.fix(),
+                    alternatives: Vec::new(),
                 },
             ));
         }

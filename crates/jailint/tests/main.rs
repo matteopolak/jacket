@@ -16,6 +16,8 @@ mod generator_context_roots;
 mod library_roots;
 #[path = "lifetime_scaling.rs"]
 mod lifetime_scaling;
+#[path = "meaning_fixes.rs"]
+mod meaning_fixes;
 #[path = "nested_config.rs"]
 mod nested_config;
 #[path = "overloads.rs"]

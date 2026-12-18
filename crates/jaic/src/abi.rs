@@ -392,6 +392,18 @@ fn classify_registers(arch: Arch, layout: &AggLayout, data: &DataLayout) -> Opti
         });
     }
 
+    // A binary128 member (Android's `long double`, `__float128`) is classed SSE and SSEUP
+    // (psABI 3.2.3): alone (a scalar, or a struct holding just one) it travels in one `xmm`
+    // register; with anything else the aggregate is over 16 bytes, so MEMORY.
+    if arch == Arch::X86_64 && layout.fields.iter().any(|&(_, t)| t == Ty::F128) {
+        return (layout.size == 16 && layout.fields == [(0, Ty::F128)]).then(|| {
+            vec![Piece {
+                offset: 0,
+                ty: PieceTy::F128,
+            }]
+        });
+    }
+
     match arch {
         Arch::Aarch64 | Arch::Win64Arm => {
             // Homogeneous floating-point aggregates (up to four members) use vector registers.
@@ -1143,6 +1155,22 @@ mod tests {
         assert!(
             matches!(classify_arg(Arch::Aarch64, &quad(1), &LP64), Passing::Registers(p) if p.len() == 1)
         );
+        // x86-64 (Android's `long double`): SSE and SSEUP, one `xmm` register; Clang passes and
+        // returns it in `xmm0` for `x86_64-linux-android`.
+        let one = [Piece {
+            offset: 0,
+            ty: PieceTy::F128,
+        }];
+
+        assert_eq!(
+            classify_ret(Arch::X86_64, &quad(1), &LP64).as_deref(),
+            Some(&one[..])
+        );
+        assert_eq!(
+            classify_arg(Arch::X86_64, &quad(1), &LP64),
+            Passing::Registers(one.to_vec())
+        );
+        assert!(classify_ret(Arch::X86_64, &quad(2), &LP64).is_none());
         let mixed = AggLayout {
             size: 32,
             align: 16,

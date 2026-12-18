@@ -7,7 +7,11 @@ warning[unreachable_declaration]: `LIMIT` is not used by anything reachable from
  3 | LIMIT :: 64;
    | ^^^^^
    |
-   = help: delete it, or use it from code that runs
+help: delete it, or use it from code that runs
+   |
+ 3 - LIMIT :: 64;
+ 4 - 
+   |
    = note: see https://jacket.matteopolak.com/lint-rules/unreachable_declaration
 
 warning[unreachable_declaration]: `Counter` is not used by anything reachable from the program's roots
@@ -16,7 +20,13 @@ warning[unreachable_declaration]: `Counter` is not used by anything reachable fr
  5 | Counter :: struct {
    | ^^^^^^^
    |
-   = help: delete it, or use it from code that runs
+help: delete it, or use it from code that runs
+   |
+ 5 - Counter :: struct {
+ 6 -     value: int;
+ 7 - }
+ 8 - 
+   |
    = note: see https://jacket.matteopolak.com/lint-rules/unreachable_declaration
 
 warning[unreachable_declaration]: `Mode` is not used by anything reachable from the program's roots
@@ -25,7 +35,14 @@ warning[unreachable_declaration]: `Mode` is not used by anything reachable from 
  9 | Mode :: enum {
    | ^^^^
    |
-   = help: delete it, or use it from code that runs
+help: delete it, or use it from code that runs
+   |
+ 9 - Mode :: enum {
+10 -     SLOW;
+11 -     FAST;
+12 - }
+13 - 
+   |
    = note: see https://jacket.matteopolak.com/lint-rules/unreachable_declaration
 
 warning[unreachable_declaration]: `orphan_count` is not used by anything reachable from the program's roots
@@ -34,7 +51,11 @@ warning[unreachable_declaration]: `orphan_count` is not used by anything reachab
 14 | orphan_count: int;
    | ^^^^^^^^^^^^
    |
-   = help: delete it, or use it from code that runs
+help: delete it, or use it from code that runs
+   |
+14 - orphan_count: int;
+15 - 
+   |
    = note: see https://jacket.matteopolak.com/lint-rules/unreachable_declaration
 
 warning[unreachable_declaration]: `describe` is not used by anything reachable from the program's roots
@@ -43,7 +64,14 @@ warning[unreachable_declaration]: `describe` is not used by anything reachable f
 17 | describe :: (n: int) -> string {
    | ^^^^^^^^
    |
-   = help: delete it, or use it from code that runs
+help: delete it, or use it from code that runs
+   |
+16 - // Only `report` calls it, and nothing calls `report`.
+17 - describe :: (n: int) -> string {
+18 -     return "number";
+19 - }
+20 - 
+   |
    = note: see https://jacket.matteopolak.com/lint-rules/unreachable_declaration
 
 warning[unreachable_declaration]: `report` is not used by anything reachable from the program's roots
@@ -52,7 +80,13 @@ warning[unreachable_declaration]: `report` is not used by anything reachable fro
 21 | report :: (n: int) {
    | ^^^^^^
    |
-   = help: delete it, or use it from code that runs
+help: delete it, or use it from code that runs
+   |
+21 - report :: (n: int) {
+22 -     print("%\n", describe(n));
+23 - }
+24 - 
+   |
    = note: see https://jacket.matteopolak.com/lint-rules/unreachable_declaration
 
 warning[unreachable_declaration]: `ping` is not used by anything reachable from the program's roots
@@ -61,7 +95,13 @@ warning[unreachable_declaration]: `ping` is not used by anything reachable from 
 25 | ping :: (n: int) {
    | ^^^^
    |
-   = help: delete it, or use it from code that runs
+help: delete it, or use it from code that runs
+   |
+25 - ping :: (n: int) {
+26 -     if n > 0 pong(n - 1);
+27 - }
+28 - 
+   |
    = note: see https://jacket.matteopolak.com/lint-rules/unreachable_declaration
 
 warning[unreachable_declaration]: `pong` is not used by anything reachable from the program's roots
@@ -70,5 +110,11 @@ warning[unreachable_declaration]: `pong` is not used by anything reachable from 
 29 | pong :: (n: int) {
    | ^^^^
    |
-   = help: delete it, or use it from code that runs
+help: delete it, or use it from code that runs
+   |
+29 - pong :: (n: int) {
+30 -     if n > 0 ping(n - 1);
+31 - }
+32 - 
+   |
    = note: see https://jacket.matteopolak.com/lint-rules/unreachable_declaration

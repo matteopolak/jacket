@@ -7,7 +7,10 @@ warning[unused_note]: no compile-time code read the note `@glsl`
  5 |     position: [3] float; @glsl
    |                          ^^^^^
    |
-   = help: remove it, or make the metaprogram that reads it part of the check
+help: remove it, or make the metaprogram that reads it part of the check
+   |
+ 5 ~     position: [3] float;
+   |
    = note: see https://jacket.matteopolak.com/lint-rules/unused_note
 
 warning[unused_note]: no compile-time code read the note `@Exported`
@@ -16,7 +19,10 @@ warning[unused_note]: no compile-time code read the note `@Exported`
 10 | } @Exported
    |   ^^^^^^^^^
    |
-   = help: remove it, or make the metaprogram that reads it part of the check
+help: remove it, or make the metaprogram that reads it part of the check
+   |
+10 ~ }
+   |
    = note: see https://jacket.matteopolak.com/lint-rules/unused_note
 
 warning[unused_note]: no compile-time code read the note `@Tunable`
@@ -25,5 +31,8 @@ warning[unused_note]: no compile-time code read the note `@Tunable`
 12 | LIMIT :: 10; @Tunable
    |              ^^^^^^^^
    |
-   = help: remove it, or make the metaprogram that reads it part of the check
+help: remove it, or make the metaprogram that reads it part of the check
+   |
+12 ~ LIMIT :: 10;
+   |
    = note: see https://jacket.matteopolak.com/lint-rules/unused_note

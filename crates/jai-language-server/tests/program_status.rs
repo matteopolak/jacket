@@ -144,7 +144,7 @@ fn reports_the_stdlib_folder_so_the_editor_can_protect_it() {
 
 #[cfg(any(target_os = "linux", target_vendor = "apple", windows))]
 #[test]
-fn reports_the_resident_memory_without_resending_for_it_alone() {
+fn reports_the_footprint_and_resident_memory_without_resending_for_them_alone() {
     let dir = project("memory", FILES);
     let mut json = start(dir.path());
     let out = settle(&mut json);
@@ -154,6 +154,12 @@ fn reports_the_resident_memory_without_resending_for_it_alone() {
         shown
             .iter()
             .all(|s| s["memory"].as_u64().unwrap() > 1 << 20),
+        "{shown:?}"
+    );
+    assert!(
+        shown
+            .iter()
+            .all(|s| s["memoryResident"].as_u64().unwrap() > 1 << 20),
         "{shown:?}"
     );
     // The memory moved since, but nothing else did.
@@ -389,12 +395,13 @@ fn reports_the_indexing_progress_and_drops_it_when_indexing_ends() {
         progress
             .iter()
             .all(|p| p["total"].as_u64() >= p["finished"].as_u64()
-                && p["percentage"].as_u64() <= Some(100)),
+                && p["percentage"].as_u64().unwrap_or(0) <= 100
+                && p["message"].is_string()),
         "{progress:?}"
     );
     let percentages: Vec<u64> = progress
         .iter()
-        .map(|p| p["percentage"].as_u64().unwrap())
+        .filter_map(|p| p["percentage"].as_u64())
         .collect();
 
     assert!(

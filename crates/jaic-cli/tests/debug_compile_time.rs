@@ -1022,3 +1022,39 @@ fn a_condition_that_cannot_be_read_stops_and_says_why() {
 mod metaprograms;
 #[path = "debug_compile_time/threads.rs"]
 mod threads;
+
+/// A breakpoint in a `#run` of a compile that has a cache which an earlier compile filled: a
+/// debugging session makes everything as a compile with no cache does, so it stops.
+#[test]
+fn a_breakpoint_stops_in_a_compile_that_has_a_cache() {
+    let dir = test_support::TempDir::new("debug-compile-time-cache");
+    let cache = dir.join("cache");
+    let cache = cache.to_str().unwrap();
+
+    // The compile that fills the cache, and one that is answered from it.
+    for _ in 0..2 {
+        let status = Command::new(env!("CARGO_BIN_EXE_jaic"))
+            .arg(fixture("stops.jai"))
+            .args(["-check", "-cache", cache])
+            .stderr(Stdio::null())
+            .status()
+            .unwrap();
+
+        assert!(status.success());
+    }
+
+    let (child, mut client) = stdio_with("stops.jai", &["-cache", cache]);
+
+    client.ok("initialize", json!({"adapterID": "jai"}));
+    client.ok("launch", json!({}));
+    break_at(&mut client, "stops.jai", json!([{"line": 4}]));
+    client.ok("configurationDone", json!({}));
+
+    let stopped = client.event("stopped");
+
+    assert_eq!(stopped["body"]["reason"], "breakpoint");
+    assert_eq!(top_frame(&mut client), ("square".to_string(), 4));
+    break_at(&mut client, "stops.jai", json!([]));
+    client.ok("continue", json!({"threadId": 1}));
+    finish(child, client);
+}

@@ -426,6 +426,7 @@ c: #include <mmsystem.h>
 jai: #import "Windows";
 jai: #import "Socket";
 jai: Crash :: #import "Runtime_Support_Crash_Handler";
+jai: Win32 :: #import "Windows";
 
 struct LARGE_INTEGER : LowPart HighPart QuadPart
 struct ULARGE_INTEGER : LowPart HighPart QuadPart
@@ -449,7 +450,7 @@ struct JOBOBJECT_EXTENDED_LIMIT_INFORMATION : BasicLimitInformation IoInfo Proce
 struct WIN32_FIND_DATAW : dwFileAttributes ftCreationTime ftLastAccessTime ftLastWriteTime nFileSizeHigh nFileSizeLow cFileName cAlternateFileName
 struct FILE_STANDARD_INFO : AllocationSize EndOfFile NumberOfLinks DeletePending Directory
 struct CONSOLE_SCREEN_BUFFER_INFO : dwSize dwCursorPosition wAttributes srWindow dwMaximumWindowSize
-struct MSG : hwnd message wParam lParam time pt
+struct Win32.MSG = MSG : hwnd message wParam lParam time pt
 struct WNDCLASSEXW : cbSize style lpfnWndProc cbClsExtra cbWndExtra hInstance hIcon hCursor hbrBackground lpszMenuName lpszClassName hIconSm
 struct MONITORINFO : cbSize rcMonitor rcWork dwFlags
 struct PIXELFORMATDESCRIPTOR : nSize nVersion dwFlags iPixelType cColorBits dwVisibleMask dwDamageMask

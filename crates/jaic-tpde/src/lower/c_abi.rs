@@ -70,7 +70,7 @@ pub(super) struct Arrival {
 
 /// How `sig` crosses a call, when it passes or returns a C aggregate by value.
 pub(super) fn plan(sig: &Sig) -> R<Option<Plan>> {
-    if sig.conv != Conv::C || sig.c_abi.is_none() {
+    if sig.conv != Conv::C || !sig.has_c_aggregates() {
         return Ok(None);
     }
 

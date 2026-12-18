@@ -2,6 +2,7 @@
 //! ([module cache](../../../../../docs/maintainers/compiler/module-cache.md)).
 mod bodies;
 pub mod codec;
+pub mod disk;
 mod export;
 mod import;
 mod memory;

@@ -86,6 +86,10 @@ pub const FIELDS: &[(&str, Kind)] = &[
         Kind::Ignored("where stored units are read from; a stored unit stands for its source"),
     ),
     (
+        "library_state",
+        Kind::Ignored("names the state of the library the cache is read for, which keys it"),
+    ),
+    (
         "unit_store",
         Kind::Ignored("where stored units are read from; a stored unit stands for its source"),
     ),
@@ -126,6 +130,7 @@ pub fn classified(options: &Options) -> &'static [(&'static str, Kind)] {
         keep_expression_types: _,
         unit_store: _,
         unit_cache: _,
+        library_state: _,
     } = options;
 
     FIELDS

@@ -307,6 +307,12 @@ pub struct Session {
     linted_inline: RefCell<Vec<std::path::PathBuf>>,
     entries: RefCell<indexing::EntryMemo>,
     index_counts: std::cell::Cell<indexing::IndexCounts>,
+    /// How many bodies each program's last check made, read from the index store when first
+    /// asked for (`indexing::body_counts`).
+    body_counts: RefCell<Option<std::collections::BTreeMap<std::path::PathBuf, u32>>>,
+    /// The program being indexed, with how many bodies had been checked when it was first tried:
+    /// its compile can come back from a worker over several steps.
+    body_mark: RefCell<Option<(std::path::PathBuf, u32)>>,
     /// `indexing_pending`'s last answer, which stands while a document is parsed.
     indexing_was: Cell<bool>,
     /// The last indexing step left its program for the lints a worker is making.
@@ -400,6 +406,8 @@ impl Session {
             linted_inline: RefCell::default(),
             entries: RefCell::default(),
             index_counts: std::cell::Cell::default(),
+            body_counts: RefCell::default(),
+            body_mark: RefCell::default(),
             indexing_was: Cell::new(false),
             indexing_held: Cell::new(false),
             workspace_diagnostics: RefCell::default(),

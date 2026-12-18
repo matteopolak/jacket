@@ -18,7 +18,7 @@ use crate::sema::{Compiler, ModuleId, ProcId, ScopeId, Span, TypeId, Value};
 use crate::sema::{FileId, SourcePath};
 
 /// A declaration named by where it is made, not by a number of one compile.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, jaic_codec::Codec)]
 pub struct NameRef {
     /// The unit that declares it (`Compiler::unit_cache_key`).
     pub unit: String,
@@ -30,7 +30,7 @@ pub struct NameRef {
 }
 
 /// A type named without the numbers of one compile.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, jaic_codec::Codec)]
 pub enum SymType {
     /// A type with no name of its own: `s64`, `string`, `bool`.
     Kind(crate::types::TypeKind),
@@ -44,7 +44,7 @@ pub enum SymType {
 }
 
 /// A value a polymorphic procedure was instantiated with.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, jaic_codec::Codec)]
 pub enum SymArg {
     Type(SymType),
     Int(i128),
@@ -53,7 +53,7 @@ pub enum SymArg {
 }
 
 /// One binding of an instance: the name, its value and its type.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, jaic_codec::Codec)]
 pub struct InstArg {
     pub name: String,
     pub value: SymArg,
@@ -61,7 +61,7 @@ pub struct InstArg {
 }
 
 /// A file a function names, by where it is and not by its number in one compile.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, jaic_codec::Codec)]
 pub enum FileRef {
     /// A file of a unit: the unit (`Compiler::unit_cache_key`) and which of its files.
     Unit {
@@ -78,7 +78,7 @@ pub enum FileRef {
 }
 
 /// A procedure named by where it is declared.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, jaic_codec::Codec)]
 pub struct ProcRef {
     /// The procedure, or for an instance the polymorphic procedure it is made from.
     pub at: NameRef,
@@ -89,7 +89,7 @@ pub struct ProcRef {
 }
 
 /// A global a body names.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, jaic_codec::Codec)]
 pub enum GlobalRef {
     /// A string literal, by its bytes.
     Str(Arc<[u8]>),
@@ -107,7 +107,7 @@ pub enum GlobalRef {
 }
 
 /// A lowered body and what lowering it did.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, jaic_codec::Codec)]
 pub struct StoredBody {
     /// The files the function names, for its source locations.
     pub files: Vec<FileRef>,
@@ -790,6 +790,28 @@ impl Compiler {
         Some(self.unit_cache_key(&self.unit_path(&path), &key).into())
     }
 
+    /// The files of the library this compile loaded, which what it keeps was made from.
+    pub fn library_files(&mut self) -> Vec<std::path::PathBuf> {
+        let listed: Vec<std::path::PathBuf> = self
+            .src
+            .files
+            .iter()
+            .filter_map(|i| i.path.as_file().map(std::path::Path::to_path_buf))
+            .collect();
+
+        let mut files = Vec::new();
+
+        for path in listed {
+            let canonical = self.src.canon(&path);
+
+            if self.library_platform(&canonical).is_some() {
+                files.push(canonical);
+            }
+        }
+
+        files
+    }
+
     /// What the program's own files make, as far as they are loaded and while nothing may add
     /// more code: a hash of the path and text of each of them. A file that arrives later makes
     /// another key. `None` for a program a metaprogram or an editor shapes.
@@ -846,11 +868,22 @@ impl Compiler {
         key
     }
 
+    /// A print of the `Context` layout: every member's name, offset and alignment, and the size.
+    /// A body kept under it reads and writes members at the offsets it was compiled with.
     pub(in crate::sema) fn context_print(&mut self) -> Option<u64> {
         let ty = self.context_type(Span::NONE).ok()?;
         let size = self.size_of(ty, Span::NONE).ok()?;
+        let s = self.ty.types.as_struct(ty)?;
+        let mut h = crate::fxhash::FxHasher::default();
 
-        Some(size ^ ((self.ns.add_contexts.len() as u64) << 48))
+        std::hash::Hash::hash(&size, &mut h);
+
+        for field in self.ty.types.struct_info(s).fields.iter() {
+            std::hash::Hash::hash(&field.name.map(jaic_syntax::intern::Sym::as_str), &mut h);
+            std::hash::Hash::hash(&(field.offset, field.align), &mut h);
+        }
+
+        Some(std::hash::Hasher::finish(&h))
     }
 
     fn capture_body(&mut self, id: ProcId, log: &EffectLog) -> Option<StoredBody> {

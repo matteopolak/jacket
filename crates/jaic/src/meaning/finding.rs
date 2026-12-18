@@ -9,4 +9,6 @@ pub struct Finding {
     pub label: Option<String>,
     pub help: Option<String>,
     pub fix: Option<Fix>,
+    /// Changes an editor offers beside `fix` (see `Lint::alternatives`).
+    pub alternatives: Vec<Fix>,
 }

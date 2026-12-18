@@ -38,9 +38,9 @@ pub use self::func::{
     FuncDebug, FuncOrigin, InlineHint, Linkage, Slot, TraceInfo,
 };
 pub use self::insts::{
-    AggLayout, ArmSha, AtomicOp, CAbi, CallInst, Callee, FloatBits, Inst, Intrinsic, IntrinsicInst,
-    ORDER_ACQ_REL, ORDER_ACQUIRE, ORDER_RELAXED, ORDER_RELEASE, ORDER_SEQ_CST, Sig, Term,
-    WideIntOp, WideOp, X86Fence, X86Prefetch, X86Sha,
+    AggLayout, ArmSha, AtomicOp, CAbi, CallInst, Callee, Extend, FloatBits, Inst, Intrinsic,
+    IntrinsicInst, ORDER_ACQ_REL, ORDER_ACQUIRE, ORDER_RELAXED, ORDER_RELEASE, ORDER_SEQ_CST, Sig,
+    Term, WideIntOp, WideOp, X86Fence, X86Prefetch, X86Sha,
 };
 pub use self::legalize::{
     Capabilities, Gap, first_gap, legalize_func, soft_routine, soft_routines_wanted, wide_int_gap,

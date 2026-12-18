@@ -62,4 +62,7 @@ pub struct Lint {
     /// Other places that explain the finding.
     pub secondary: Vec<SecondaryLabel>,
     pub fix: Option<Fix>,
+    /// Other changes an editor offers beside `fix`: a choice the author makes. `--fix` applies
+    /// none of them, whatever their `machine_applicable` says.
+    pub alternatives: Vec<Fix>,
 }

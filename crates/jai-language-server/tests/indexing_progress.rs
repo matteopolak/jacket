@@ -117,10 +117,12 @@ fn progress_counts_entries_and_never_goes_back() {
 
     assert!(
         texts.iter().any(|m| {
-            m.split_once('/')
+            m.rsplit_once("(program ")
+                .and_then(|(_, rest)| rest.strip_suffix(')'))
+                .and_then(|counts| counts.split_once('/'))
                 .is_some_and(|(a, b)| a.parse::<u32>().is_ok() && b.parse::<u32>().is_ok())
         }),
-        "messages read `done/total`: {texts:?}"
+        "messages end with the program, `(program 2/3)`: {texts:?}"
     );
 }
 

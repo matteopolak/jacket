@@ -334,6 +334,9 @@ pub struct Options {
     /// a unit found there is declared from its records instead of from source. It is served only
     /// while the file system names one state of the library (`FileSystem::stdlib_epoch`).
     pub unit_cache: Option<Arc<unit_cache::UnitCache>>,
+    /// The state of the library the unit cache's entries are made in and read for, when the file
+    /// system does not name one (`unit_cache::disk::library_state` makes it from the files).
+    pub library_state: Option<u64>,
     /// Load `Runtime_Support` (entry point, context initialization) for programs.
     pub runtime_support: bool,
     /// Bytes of temporary storage the program gets.
@@ -537,6 +540,7 @@ impl Options {
             preload_stdlib: None,
             unit_store: None,
             unit_cache: None,
+            library_state: None,
             runtime_support: true,
             temporary_storage_size: DEFAULT_TEMPORARY_STORAGE_SIZE,
             array_bounds_check: true,

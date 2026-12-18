@@ -7,7 +7,11 @@ warning[unused_private_declaration]: `LIMIT` is private to this file and nothing
  9 | LIMIT :: 64;
    | ^^^^^
    |
-   = help: delete it, or put it under `#scope_export` if another file should use it
+help: delete it, or put it under `#scope_export` if another file should use it
+   |
+ 9 - LIMIT :: 64;
+10 - 
+   |
    = note: `unused_private_declaration` is `warn` by default
    = note: see https://jacket.matteopolak.com/lint-rules/unused_private_declaration
 
@@ -17,7 +21,13 @@ warning[unused_private_declaration]: `Counter` is private to this file and nothi
 11 | Counter :: struct {
    | ^^^^^^^
    |
-   = help: delete it, or put it under `#scope_export` if another file should use it
+help: delete it, or put it under `#scope_export` if another file should use it
+   |
+11 - Counter :: struct {
+12 -     value: int;
+13 - }
+14 - 
+   |
    = note: `unused_private_declaration` is `warn` by default
    = note: see https://jacket.matteopolak.com/lint-rules/unused_private_declaration
 
@@ -27,7 +37,11 @@ warning[unused_private_declaration]: `orphan_count` is private to this file and 
 15 | orphan_count: int;
    | ^^^^^^^^^^^^
    |
-   = help: delete it, or put it under `#scope_export` if another file should use it
+help: delete it, or put it under `#scope_export` if another file should use it
+   |
+15 - orphan_count: int;
+16 - 
+   |
    = note: `unused_private_declaration` is `warn` by default
    = note: see https://jacket.matteopolak.com/lint-rules/unused_private_declaration
 
@@ -37,7 +51,13 @@ warning[unused_private_declaration]: `clamp_index` is private to this file and n
 21 | clamp_index :: (i: int, count: int) -> int {
    | ^^^^^^^^^^^
    |
-   = help: delete it, or put it under `#scope_export` if another file should use it
+help: delete it, or put it under `#scope_export` if another file should use it
+   |
+21 - clamp_index :: (i: int, count: int) -> int {
+22 -     return max(0, min(i, count - 1));
+23 - }
+24 - 
+   |
    = note: `unused_private_declaration` is `warn` by default
    = note: see https://jacket.matteopolak.com/lint-rules/unused_private_declaration
 
@@ -47,7 +67,14 @@ warning[unused_private_declaration]: `spin` is private to this file and nothing 
 25 | spin :: (n: int) -> int {
    | ^^^^
    |
-   = help: delete it, or put it under `#scope_export` if another file should use it
+help: delete it, or put it under `#scope_export` if another file should use it
+   |
+25 - spin :: (n: int) -> int {
+26 -     if n <= 0 return 0;
+27 -     return spin(n - 1);
+28 - }
+29 - 
+   |
    = note: `unused_private_declaration` is `warn` by default
    = note: see https://jacket.matteopolak.com/lint-rules/unused_private_declaration
 
@@ -57,6 +84,13 @@ warning[unused_private_declaration]: `Mode` is private to this file and nothing 
 30 | Mode :: enum {
    | ^^^^
    |
-   = help: delete it, or put it under `#scope_export` if another file should use it
+help: delete it, or put it under `#scope_export` if another file should use it
+   |
+30 - Mode :: enum {
+31 -     SLOW;
+32 -     FAST;
+33 - }
+34 - 
+   |
    = note: `unused_private_declaration` is `warn` by default
    = note: see https://jacket.matteopolak.com/lint-rules/unused_private_declaration

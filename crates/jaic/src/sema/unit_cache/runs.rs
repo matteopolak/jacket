@@ -17,7 +17,7 @@ use crate::sema::lower::FnCtx;
 use crate::sema::{Compiler, TypeId, Value};
 
 /// A value a run gave, as far as one can be kept: the number, truth or text of a constant.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, jaic_codec::Codec)]
 pub enum StoredValue {
     Int(i128),
     Bool(bool),
@@ -91,7 +91,7 @@ impl Compiler {
         let Some(cache) = self.options.unit_cache.clone() else {
             return RunSlot::None;
         };
-        let Some(epoch) = self.src.fs.stdlib_epoch() else {
+        let Some(epoch) = self.library_epoch() else {
             return RunSlot::None;
         };
 
@@ -422,7 +422,7 @@ fn global_fingerprint(program: &ir::Program, n: usize) -> Option<u128> {
 }
 
 /// What a `#modify` block gave: the final values of its variables, or why it rejected them.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, jaic_codec::Codec)]
 pub enum StoredModify {
     Accepted(Vec<InstArg>),
     /// The text after `#modify rejected the arguments to <what>`.
@@ -456,7 +456,7 @@ impl Compiler {
         let Some(cache) = self.options.unit_cache.clone() else {
             return ModifySlot::None;
         };
-        let Some(epoch) = self.src.fs.stdlib_epoch() else {
+        let Some(epoch) = self.library_epoch() else {
             return ModifySlot::None;
         };
         // Only a block of the library: one of the program is not tied to a library state.

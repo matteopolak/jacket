@@ -53,7 +53,7 @@ jaic build.jai +Check - release -- arg1 arg2
 `jaic` prints a header, a row for each phase as it finishes, and a verdict:
 
 ```text
-❯ hello  aarch64-apple-darwin · jaic 0.45.0
+❯ hello  aarch64-apple-darwin · jaic 0.46.1
   front end            330 ms   43%
   compile-time code    9.9 ms    1%
   codegen               53 ms    7%  cranelift 0.134.4 · 8 threads

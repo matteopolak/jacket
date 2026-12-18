@@ -261,6 +261,9 @@ impl Drop for Session {
     }
 }
 
+/// The folder of `cache/` that holds what the compiler keeps about the library between builds.
+pub(crate) const MODULE_CACHE: &str = "units";
+
 /// A build's claimed entries, held until the build ends.
 pub(crate) struct Build<'a> {
     pub out: Claim<'a>,
@@ -277,6 +280,13 @@ impl Build<'_> {
         if intermediate {
             flags.push("-intermediate_path".into());
             flags.push(self.cache.dir().as_os_str().to_owned());
+
+            // What the compiler keeps about the library between builds sits beside the builds'
+            // entries (`cache/units`), whichever build asks.
+            if let Some(cache) = self.cache.dir().ancestors().nth(2) {
+                flags.push("-cache".into());
+                flags.push(cache.join(MODULE_CACHE).into_os_string());
+            }
         }
 
         flags

@@ -69,7 +69,7 @@ impl Compiler {
         }
 
         let cache = self.options.unit_cache.clone()?;
-        let epoch = self.src.fs.stdlib_epoch()?;
+        let epoch = self.library_epoch()?;
 
         self.library_platform(entry)?;
 

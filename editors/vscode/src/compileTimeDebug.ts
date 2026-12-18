@@ -70,3 +70,36 @@ export function compileTimeConfiguration(program: { file: string; via: Via; targ
     projectRoot: program.projectRoot,
   };
 }
+
+/** How a file is started: `jaic` on it, `jacket build` on a build script, or `jacket build` in the folder of the project whose build script sits beside it. */
+export function launchMode(file: string, exists: (candidate: string) => boolean): { via: Via; target: string; projectRoot: string } {
+  const folder = path.dirname(file);
+  if (path.basename(file) === "build.jai") return { via: "script", target: file, projectRoot: folder };
+  if (exists(path.join(folder, "build.jai"))) return { via: "project", target: file, projectRoot: folder };
+  return { via: "file", target: file, projectRoot: folder };
+}
+
+/**
+ * What VS Code hands a provider when there is no launch.json: an empty configuration. It is
+ * completed from the open file (type, request, name, file and how to start it); a configuration
+ * that names its type is the user's own and only gets the missing request, name and file.
+ */
+export function completeConfiguration(
+  config: { type?: string; [key: string]: unknown },
+  type: "jai" | "jai-compile-time",
+  file: string | undefined,
+  exists: (candidate: string) => boolean,
+): { type: string; request: string; name: string; [key: string]: unknown } {
+  const what = type === "jai" ? "Debug" : "Debug compile time of";
+  const empty = config.type === undefined;
+  const target = typeof config.file === "string" ? config.file : file;
+  const mode = empty && target ? launchMode(target, exists) : {};
+  return {
+    type,
+    request: "launch",
+    name: target ? `${what} ${path.basename(target)}` : what,
+    ...(target ? { file: target } : {}),
+    ...mode,
+    ...config,
+  };
+}

@@ -24,7 +24,7 @@ fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let color = jaic::render::ColorChoice::from_args(&args, jaic_cli_args::shared::COLOR_NAMES);
 
-    jaic::render::set_style(jaic::render::detect(color));
+    jaic::render::init(color);
 
     match run() {
         Ok(code) => code,

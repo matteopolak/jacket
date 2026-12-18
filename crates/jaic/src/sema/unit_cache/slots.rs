@@ -19,6 +19,20 @@ pub(in crate::sema) enum BodySlot {
 }
 
 impl Compiler {
+    /// The state of the library the unit cache is read and written for: what the options name, or
+    /// else the file system's.
+    pub(in crate::sema) fn library_epoch(&self) -> Option<u64> {
+        // A debugger stops in code that runs, and a stored answer does not run it: with one
+        // attached every unit, body, run and `#modify` is made as a compile with no cache makes it.
+        if crate::debugger::attached().is_some() {
+            return None;
+        }
+
+        self.options
+            .library_state
+            .or_else(|| self.src.fs.stdlib_epoch())
+    }
+
     /// What the cache holds for `id`.
     pub(in crate::sema) fn body_slot(&mut self, id: ProcId) -> BodySlot {
         // An editor compile records what each body looked up, imported and borrowed, which a
@@ -30,7 +44,7 @@ impl Compiler {
         let Some(cache) = self.options.unit_cache.clone() else {
             return BodySlot::None;
         };
-        let Some(epoch) = self.src.fs.stdlib_epoch() else {
+        let Some(epoch) = self.library_epoch() else {
             return BodySlot::None;
         };
         let Some(key) = self.body_key(id) else {

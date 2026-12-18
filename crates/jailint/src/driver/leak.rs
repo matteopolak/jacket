@@ -276,6 +276,7 @@ fn leak_lint(
             ),
             notes,
             fix: None,
+            alternatives: Vec::new(),
         },
         Leak::Own {
             assert,
@@ -294,6 +295,7 @@ fn leak_lint(
             ),
             notes: Vec::new(),
             fix: None,
+            alternatives: Vec::new(),
         },
     }
 }

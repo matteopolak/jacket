@@ -179,6 +179,20 @@ pub fn set_display_stdlib(root: &std::path::Path) {
     let _ = DISPLAY_STDLIB.set(roots);
 }
 
+/// The module search folders in use (`-import_dir`, a project's dependency folders), so
+/// messages can name their files from the folder.
+static DISPLAY_MODULES: std::sync::OnceLock<Vec<std::path::PathBuf>> = std::sync::OnceLock::new();
+
+/// Set the module search folders messages abbreviate to `<folder name>` (once per process).
+/// The standard library is set apart by [`set_display_stdlib`].
+///
+/// ```
+/// jaic_syntax::set_display_modules(&["/p/vendor".into()]);
+/// ```
+pub fn set_display_modules(folders: &[std::path::PathBuf]) {
+    let _ = DISPLAY_MODULES.set(folders.to_vec());
+}
+
 /// `path` as `<stdlib>/Basic/arrays.jai` when it is inside the root given to
 /// [`set_display_stdlib`].
 pub fn display_stdlib_path(path: &std::path::Path) -> Option<String> {
@@ -208,9 +222,10 @@ pub fn set_short_file_names(on: bool) {
     SHORT_FILE_NAMES.store(on, std::sync::atomic::Ordering::Relaxed);
 }
 
-/// `path` as the user would type it: relative to the display base when inside it or up to two
-/// directories above it; else `<stdlib>/...` for a file of the standard library; else as it
-/// is. A file under the display base shows relative even when the library is there too.
+/// `path` as the user would type it: relative to the display base when inside it; else
+/// `<stdlib>/...` for a file of the standard library and `<folder>/...` for a file of another
+/// module search folder, however far from the base; else relative when up to two directories
+/// above the base; else as it is.
 pub fn display_path(path: &std::path::Path) -> String {
     if SHORT_FILE_NAMES.load(std::sync::atomic::Ordering::Relaxed)
         && let Some(name) = path.file_name()
@@ -221,6 +236,7 @@ pub fn display_path(path: &std::path::Path) -> String {
     display_path_in(
         DISPLAY_BASE.get().map(std::path::PathBuf::as_path),
         DISPLAY_STDLIB.get().map_or(&[], Vec::as_slice),
+        DISPLAY_MODULES.get().map_or(&[], Vec::as_slice),
         path,
     )
 }
@@ -228,11 +244,34 @@ pub fn display_path(path: &std::path::Path) -> String {
 fn display_path_in(
     base: Option<&std::path::Path>,
     stdlib: &[std::path::PathBuf],
+    modules: &[std::path::PathBuf],
     path: &std::path::Path,
 ) -> String {
-    base.and_then(|base| relative_from(base, path))
+    // A file in the project reads relative to it; a file of a library, which usually lies
+    // nowhere near the project, reads relative to its module root, whatever its distance.
+    base.and_then(|base| relative_from(base, path, 0))
         .or_else(|| stdlib_display_in(stdlib, path))
+        .or_else(|| module_display_in(modules, path))
+        .or_else(|| base.and_then(|base| relative_from(base, path, 2)))
         .unwrap_or_else(|| path.display().to_string())
+}
+
+/// `path` as `<vendor>/Json/module.jai` when it is inside the module search folder
+/// `/p/vendor`: the folder's own name stands for it.
+fn module_display_in(roots: &[std::path::PathBuf], path: &std::path::Path) -> Option<String> {
+    roots.iter().find_map(|root| {
+        let rest = path.strip_prefix(root).ok()?;
+        let name = root.file_name()?.to_string_lossy();
+
+        (!rest.as_os_str().is_empty()).then(|| {
+            let parts: Vec<_> = rest
+                .components()
+                .map(|c| c.as_os_str().to_string_lossy())
+                .collect();
+
+            format!("<{name}>/{}", parts.join("/"))
+        })
+    })
 }
 
 /// `path` as shown from `base`: relative when inside it or up to two directories above it
@@ -252,17 +291,17 @@ fn display_path_in(
 /// );
 /// ```
 pub fn display_path_from(base: &std::path::Path, path: &std::path::Path) -> String {
-    relative_from(base, path).unwrap_or_else(|| path.display().to_string())
+    relative_from(base, path, 2).unwrap_or_else(|| path.display().to_string())
 }
 
-fn relative_from(base: &std::path::Path, path: &std::path::Path) -> Option<String> {
+fn relative_from(base: &std::path::Path, path: &std::path::Path, max_up: usize) -> Option<String> {
     if path == base {
         return Some(".".to_string());
     }
 
     for (up, dir) in base
         .ancestors()
-        .take(3)
+        .take(max_up + 1)
         .take_while(|dir| dir.parent().is_some())
         .enumerate()
     {
@@ -359,33 +398,75 @@ mod tests {
         let work = Path::new("/work/app");
 
         assert_eq!(
-            display_path_in(Some(work), &stdlib, file),
+            display_path_in(Some(work), &stdlib, &[], file),
             "<stdlib>/Basic/arrays.jai"
         );
         assert_eq!(
-            display_path_in(None, &stdlib, file),
+            display_path_in(None, &stdlib, &[], file),
             "<stdlib>/Basic/arrays.jai"
         );
         // The root itself and unrelated or sibling-named paths are not library files.
         assert_eq!(
-            display_path_in(None, &stdlib, Path::new("/opt/jacket/stdlib")),
+            display_path_in(None, &stdlib, &[], Path::new("/opt/jacket/stdlib")),
             "/opt/jacket/stdlib"
         );
         assert_eq!(
-            display_path_in(None, &stdlib, Path::new("/opt/jacket/stdlib2/a.jai")),
+            display_path_in(None, &stdlib, &[], Path::new("/opt/jacket/stdlib2/a.jai")),
             "/opt/jacket/stdlib2/a.jai"
         );
         // A file under the display base is relative even when the library is there too.
         let inside = Path::new("/opt/jacket/stdlib/a.jai");
 
         assert_eq!(
-            display_path_in(Some(Path::new("/opt/jacket")), &stdlib, inside),
+            display_path_in(Some(Path::new("/opt/jacket")), &stdlib, &[], inside),
             "stdlib/a.jai"
         );
         // Without a library set, paths are unchanged.
         assert_eq!(
-            display_path_in(Some(work), &[], file),
+            display_path_in(Some(work), &[], &[], file),
             file.display().to_string()
+        );
+    }
+
+    #[test]
+    fn library_files_show_from_their_root_even_when_the_base_is_near() {
+        use std::path::PathBuf;
+
+        use super::display_path_in;
+
+        let stdlib = [PathBuf::from("/work/jacket/stdlib")];
+        let modules = [PathBuf::from("/work/vendor")];
+        let base = Some(Path::new("/work/work/app"));
+        let show = |path: &str| display_path_in(base, &stdlib, &modules, Path::new(path));
+
+        // The library is two levels above the project: still named from its root.
+        assert_eq!(
+            display_path_in(
+                Some(Path::new("/work/jacket/work")),
+                &stdlib,
+                &[],
+                Path::new("/work/jacket/stdlib/Basic/apollo.jai")
+            ),
+            "<stdlib>/Basic/apollo.jai"
+        );
+        assert_eq!(
+            show("/work/vendor/Json/module.jai"),
+            "<vendor>/Json/module.jai"
+        );
+        // The project keeps its relative form, siblings up to two levels away too.
+        assert_eq!(show("/work/work/app/src/a.jai"), "src/a.jai");
+        assert_eq!(show("/work/work/other/a.jai"), "../other/a.jai");
+        // Anything else is absolute.
+        assert_eq!(show("/opt/else/a.jai"), "/opt/else/a.jai");
+        // A module folder inside the project reads as the project's own file.
+        assert_eq!(
+            display_path_in(
+                base,
+                &stdlib,
+                &[PathBuf::from("/work/work/app/modules")],
+                Path::new("/work/work/app/modules/Json/module.jai")
+            ),
+            "modules/Json/module.jai"
         );
     }
 

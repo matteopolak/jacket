@@ -143,7 +143,7 @@ The project's `jacket.toml` sets `build.jai` as its entry, so `jacket run` build
 
 ```console cwd=../examples/metaprograms/calc
 $ jacket run
-> calc  aarch64-apple-darwin . jaic 0.45.0
+> calc  aarch64-apple-darwin . jaic 0.46.1
   toolchain          custom stdlib, development build
   build script         727 ms   90%
   compile-time code    4.6 ms    1%
@@ -190,7 +190,7 @@ double :: (args: [] int) -> int {
 
 ```console cwd=../examples/metaprograms/misnamed/calc
 $ jacket run
-> calc  aarch64-apple-darwin . jaic 0.45.0
+> calc  aarch64-apple-darwin . jaic 0.46.1
   toolchain          custom stdlib, development build
   build script         285 ms  100%
   compile-time code    0.9 ms   <1%

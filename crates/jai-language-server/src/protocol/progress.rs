@@ -1,6 +1,7 @@
 //! Standard work-done progress for native indexing, created before any work begins.
 use std::time::{Duration, Instant};
 
+use jaic::progress::{Observation, Phase, grouped};
 use serde_json::{Value, json};
 
 use super::{JsonSession, ProtocolError};
@@ -20,15 +21,141 @@ pub(super) struct IndexProgress {
     ready: bool,
     active: bool,
     message: String,
+    /// The highest percentage shown; `0` until the work can be measured.
     percentage: u32,
+    /// The percentage the last report carried, `None` when it carried none.
+    shown: Option<u32>,
     finished: usize,
     total: usize,
+    /// What the compiler had counted when the last program was finished: the current program is
+    /// measured from there.
+    base: Base,
+    /// When a report was last sent, for `REPORT_INTERVAL`.
+    sent: Option<Instant>,
 }
 
-/// `value` with a percentage once some work is counted; before that the bar is left
-/// indeterminate rather than parked at 0%.
-fn with_percentage(mut value: Value, total: usize, percentage: u32) -> Value {
-    if total > 0 {
+/// How often a report may follow another: ten a second.
+const REPORT_INTERVAL: Duration = Duration::from_millis(100);
+
+
+/// The compiler's counters at a point of the run.
+#[derive(Clone, Copy, Default)]
+struct Base {
+    files: u32,
+    procedures: u32,
+    queued: u32,
+}
+
+impl Base {
+    fn of(seen: &Observation) -> Self {
+        Self {
+            files: seen.files,
+            procedures: seen.procedures,
+            queued: seen.procedures_queued,
+        }
+    }
+}
+
+/// What a progress report says: how far along the work is, when that can be told, and what the
+/// compiler is doing.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) struct Report {
+    /// Left out when the work cannot be measured (compile-time code is running), rather than
+    /// parked at the last number or at 0%.
+    pub percentage: Option<u32>,
+    pub message: String,
+}
+
+/// The share of a program's check that reading its files is: the rest is checking bodies.
+const PARSE_SHARE: f64 = 0.2;
+
+/// The share of the whole run that compiling the programs is: the rest is their lints and
+/// diagnostics, which come after.
+const COMPILE_SHARE: f64 = 0.8;
+
+/// How far through the program being compiled the compiler is, from `0.0` to just short of
+/// `1.0`: files read out of the files its loads reach, and bodies checked out of the bodies
+/// queued so far, weighted by how long each takes. `None` when nothing is known yet, or during
+/// compile-time code, whose length nothing says.
+fn inside_program(seen: &Observation, base: Base) -> Option<f64> {
+    if seen.phase == Phase::Running {
+        return None;
+    }
+
+    let files = seen.files.saturating_sub(base.files);
+    let checked = seen.procedures.saturating_sub(base.procedures);
+    let queued = seen.procedures_queued.saturating_sub(base.queued);
+
+    if files == 0 && queued == 0 {
+        return None;
+    }
+
+    let read = if seen.files_expected > 0 {
+        f64::from(files) / f64::from(seen.files_expected.max(files))
+    } else {
+        f64::from(u8::from(queued > 0))
+    };
+
+    // With no earlier check of the program to say how many bodies it has, those found so far
+    // are all there is, and checking them as they are found says nothing about what is left:
+    // the bar waits for the count rather than sitting near the end.
+    if seen.procedures_expected == 0 {
+        return (read < 1.0).then_some(PARSE_SHARE * read);
+    }
+
+    let checking = f64::from(checked.min(queued.max(seen.procedures_expected)))
+        / f64::from(queued.max(seen.procedures_expected));
+
+    Some((PARSE_SHARE * read + (1.0 - PARSE_SHARE) * checking).min(0.99))
+}
+
+/// What the compiler is doing, as a person reads it: `parsing 212/480 files`,
+/// `checking 3,410/9,800 procedures`, `running #run build (first.jai:18)`, led by the
+/// workspace a build program is stepping.
+fn describe(seen: &Observation, diagnostics: bool) -> String {
+    let step = match seen.phase {
+        Phase::Parsing => Some(if seen.files_expected > 0 {
+            format!(
+                "parsing {}/{} files",
+                grouped(seen.files),
+                grouped(seen.files_expected.max(seen.files))
+            )
+        } else {
+            format!("parsing {} files", grouped(seen.files))
+        }),
+        Phase::Checking => Some(format!(
+            "checking {}/{} procedures",
+            grouped(seen.procedures),
+            grouped(seen.procedures_queued.max(seen.procedures))
+        )),
+        _ => seen.run.as_ref().map(|run| format!("running {run}")),
+    };
+
+    match (&seen.workspace, step) {
+        (Some(workspace), Some(step)) => format!(
+            "compiling workspace {} ({}, from build): {step}",
+            workspace.number, workspace.name
+        ),
+        (Some(workspace), None) => format!(
+            "compiling workspace {} ({}, from build)",
+            workspace.number, workspace.name
+        ),
+        (None, Some(step)) => step,
+        (None, None) => seen
+            .activity
+            .unwrap_or(if diagnostics {
+                "collecting diagnostics"
+            } else {
+                "indexing"
+            })
+            .into(),
+    }
+}
+
+/// `value` with a percentage when the work can be measured; otherwise the bar is left
+/// indeterminate rather than parked at a number.
+fn with_percentage(mut value: Value, percentage: Option<u32>) -> Value {
+    if let Some(percentage) = percentage {
         value["percentage"] = json!(percentage);
     }
 
@@ -48,8 +175,11 @@ impl Default for IndexProgress {
             active: false,
             message: String::new(),
             percentage: 0,
+            shown: None,
             finished: 0,
             total: 0,
+            base: Base::default(),
+            sent: None,
         }
     }
 }
@@ -61,47 +191,110 @@ impl IndexProgress {
 
     /// Whether the work has run past the delay. Idle (`working` false) forgets when it began, so
     /// the next piece of work starts the clock again.
-    pub(super) fn due(&mut self, working: bool) -> bool {
+    pub(super) fn due(&mut self, working: bool, cold: bool) -> bool {
         if !working {
             self.since = None;
 
             return false;
         }
 
-        self.since.get_or_insert_with(Instant::now).elapsed() >= self.delay
+        // The first index of a workspace has no history to be quick by: it is shown sooner.
+        let delay = if cold {
+            self.delay / 10
+        } else {
+            self.delay
+        };
+
+        self.since.get_or_insert_with(Instant::now).elapsed() >= delay
     }
 
-    /// The `jai/programs` progress during indexing: `{ finished, total, percentage }`, left out
-    /// until the first entry is counted. All three only move forward within one run.
-    pub(super) fn status(&mut self, finished: usize, total: usize) -> Option<Value> {
-        let (percentage, _) = self.advance(finished, total);
+    /// The `jai/programs` progress during indexing: `{ finished, total, percentage?, message }`,
+    /// left out until the first entry is counted. `finished`, `total` and `percentage` only move
+    /// forward within one run; `percentage` is left out when compile-time code runs.
+    pub(super) fn status(&mut self, counts: (usize, usize), diagnostics: bool) -> Option<Value> {
+        let report = self.advance(counts, diagnostics, &jaic::progress::snapshot());
+        let mut value =
+            json!({"finished": self.finished, "total": self.total, "message": report.message});
 
-        (self.total > 0).then(
-            || json!({"finished": self.finished, "total": self.total, "percentage": percentage}),
-        )
+        if let Some(percentage) = report.percentage {
+            value["percentage"] = json!(percentage);
+        }
+
+        (self.total > 0).then_some(value)
     }
 
-    /// The `(percentage, message)` for a combined `(finished, total)` count. Both only move
-    /// forward within one begin/end, even when a build metaprogram grows the total.
-    fn advance(&mut self, finished: usize, total: usize) -> (u32, String) {
+    /// The report for the entries `(finished, total)` and what the compiler is doing. The
+    /// percentage and the finished count only move forward within one begin/end, even when a
+    /// build metaprogram grows the total.
+    fn advance(
+        &mut self,
+        (finished, total): (usize, usize),
+        diagnostics: bool,
+        seen: &Observation,
+    ) -> Report {
+        let message = describe(seen, diagnostics);
+
         if total == 0 {
-            return (self.percentage, "indexing".into());
+            return Report {
+                percentage: None,
+                message,
+            };
+        }
+
+        if diagnostics {
+            // The programs are compiled; their lints and diagnostics are the last of the run.
+            let done = finished.min(total) as f64 / total as f64;
+            let measured = ((COMPILE_SHARE + (1.0 - COMPILE_SHARE) * done) * 100.0) as u32;
+
+            self.percentage = self.percentage.max(measured.min(100));
+
+            return Report {
+                percentage: Some(self.percentage),
+                message: format!("{message} (program {}/{total})", (finished + 1).min(total)),
+            };
+        }
+
+        if finished > self.finished {
+            self.base = Base::of(seen);
         }
 
         self.finished = self.finished.max(finished);
         let total = total.max(self.finished);
 
         self.total = total;
-        let percentage = u32::try_from(self.finished * 100 / total).unwrap_or(100);
 
-        self.percentage = self.percentage.max(percentage);
-        (self.percentage, format!("{}/{total}", self.finished))
+        let message = if total > 1 {
+            format!(
+                "{message} (program {}/{total})",
+                (self.finished + 1).min(total)
+            )
+        } else {
+            message
+        };
+        let fraction = match inside_program(seen, self.base) {
+            Some(inside) => Some(COMPILE_SHARE * (self.finished as f64 + inside) / total as f64),
+            None if self.finished > 0 => Some(COMPILE_SHARE * self.finished as f64 / total as f64),
+            None => None,
+        };
+        let measured = fraction.map(|f| ((f * 100.0) as u32).min(100));
+
+        if let Some(measured) = measured {
+            self.percentage = self.percentage.max(measured);
+        }
+
+        Report {
+            // Nothing measured yet is no number, not 0%.
+            percentage: (measured.is_some() && self.percentage > 0).then_some(self.percentage),
+            message,
+        }
     }
 
     pub(super) fn restart(&mut self) {
         self.percentage = 0;
+        self.shown = None;
         self.finished = 0;
         self.total = 0;
+        self.base = Base::default();
     }
 }
 
@@ -123,15 +316,21 @@ impl JsonSession {
             return Ok((false, Vec::new()));
         }
 
-        let due = self.index_progress.due(working);
+        let due = self
+            .index_progress
+            .due(working, working && self.session.index_is_cold());
 
         if !working && !self.index_progress.active {
             return Ok((false, Vec::new()));
         }
 
         let (finished, total) = self.session.indexing_counts();
+        let diagnostics = self.session.indexing_diagnostics();
         let state = &mut self.index_progress;
-        let (percentage, message) = state.advance(finished, total);
+        let Report {
+            percentage,
+            message,
+        } = state.advance((finished, total), diagnostics, &jaic::progress::snapshot());
         let token = format!("jai-index-{}", state.sequence);
         let messages = if !working {
             if !state.active {
@@ -150,18 +349,27 @@ impl JsonSession {
             return Ok((true, Vec::new()));
         } else if state.ready {
             if state.active {
-                if state.message == message {
+                if state.message == message && state.shown == percentage {
+                    return Ok((false, Vec::new()));
+                }
+
+                // At most ten a second: the next tick sends what is newest.
+                if state.sent.is_some_and(|at| at.elapsed() < REPORT_INTERVAL) {
                     return Ok((false, Vec::new()));
                 }
 
                 state.message.clone_from(&message);
+                state.shown = percentage;
+                state.sent = Some(Instant::now());
                 vec![json!({"jsonrpc":"2.0","method":"$/progress","params":{
-                    "token":token,"value":with_percentage(json!({"kind":"report","message":message}), state.total, percentage)}})]
+                    "token":token,"value":with_percentage(json!({"kind":"report","message":message}), percentage)}})]
             } else {
                 state.active = true;
                 state.message.clone_from(&message);
+                state.shown = percentage;
+                state.sent = Some(Instant::now());
                 vec![json!({"jsonrpc":"2.0","method":"$/progress","params":{
-                    "token":token,"value":with_percentage(json!({"kind":"begin","title":"jacket","message":message,"cancellable":false}), state.total, percentage)}})]
+                    "token":token,"value":with_percentage(json!({"kind":"begin","title":"jacket","message":message,"cancellable":false}), percentage)}})]
             }
         } else {
             state.sequence += 1;
@@ -175,6 +383,16 @@ impl JsonSession {
         };
 
         Ok((state.waiting.is_some(), self.encode_unprompted(messages)?))
+    }
+
+    /// How long a transport that waits for compiles on other threads may sleep when `working`:
+    /// as long as a report may be sent, when a client is shown the indexing as it goes
+    /// (work-done progress, or `jai/programs` with its `progress`); `None` otherwise.
+    pub fn progress_wait(&self, working: bool) -> Option<Duration> {
+        let shown = (self.index_progress.supported && self.index_progress.initialized)
+            || self.program_status.is_some();
+
+        (working && shown).then_some(REPORT_INTERVAL)
     }
 
     pub(super) fn progress_reply(&mut self, input: &str) {
@@ -204,20 +422,175 @@ impl JsonSession {
 
 #[cfg(test)]
 mod tests {
-    use super::IndexProgress;
+    use jaic::progress::{Observation, Phase};
+
+    use super::{IndexProgress, describe};
+
+    fn checking(files: u32, procedures: u32, queued: u32) -> Observation {
+        Observation {
+            phase: Phase::Checking,
+            parsing: false,
+            checking: true,
+            running: false,
+            files,
+            files_expected: 10,
+            procedures,
+            procedures_queued: queued,
+            procedures_expected: 0,
+            run: None,
+            activity: None,
+            workspace: None,
+            workspaces: 0,
+        }
+    }
+
+    fn running(run: &str) -> Observation {
+        Observation {
+            phase: Phase::Running,
+            checking: false,
+            running: true,
+            run: Some(run.into()),
+            ..checking(0, 0, 0)
+        }
+    }
+
+    fn percentage(
+        progress: &mut IndexProgress,
+        counts: (usize, usize),
+        seen: &Observation,
+    ) -> Option<u32> {
+        progress.advance(counts, false, seen).percentage
+    }
 
     #[test]
     fn a_growing_total_does_not_move_the_bar_back() {
         let mut progress = IndexProgress::default();
+        let none = running("#run x (a.jai:1)");
 
-        assert_eq!(progress.advance(0, 0), (0, "indexing".into()));
-        assert_eq!(progress.advance(2, 4), (50, "2/4".into()));
+        assert_eq!(percentage(&mut progress, (0, 0), &none), None);
+        // Compiling the programs is four fifths of the run.
+        assert_eq!(percentage(&mut progress, (2, 4), &none), Some(40));
         // A build metaprogram added entries: the bar holds, the counter keeps its meaning.
-        assert_eq!(progress.advance(3, 12), (50, "3/12".into()));
+        assert_eq!(percentage(&mut progress, (3, 12), &none), Some(40));
         // A restarted phase reports fewer finished entries than before.
-        assert_eq!(progress.advance(1, 12), (50, "3/12".into()));
-        assert_eq!(progress.advance(12, 12), (100, "12/12".into()));
+        assert_eq!(percentage(&mut progress, (1, 12), &none), Some(40));
+        assert_eq!(percentage(&mut progress, (12, 12), &none), Some(80));
         progress.restart();
-        assert_eq!(progress.advance(1, 5), (20, "1/5".into()));
+        assert_eq!(percentage(&mut progress, (1, 5), &none), Some(16));
+    }
+
+    #[test]
+    fn a_program_ruled_out_moves_the_bar_forward() {
+        let mut progress = IndexProgress::default();
+        let none = running("#run x (a.jai:1)");
+
+        assert_eq!(percentage(&mut progress, (1, 2), &none), Some(40));
+        // The other candidate turned out to be part of the first program.
+        assert_eq!(percentage(&mut progress, (1, 1), &none), Some(80));
+    }
+
+    #[test]
+    fn a_program_is_measured_by_files_and_bodies() {
+        let mut progress = IndexProgress::default();
+        let expecting = |files, checked, queued| Observation {
+            procedures_expected: 100,
+            ..checking(files, checked, queued)
+        };
+
+        // Nothing counted yet: no number rather than 0%.
+        assert_eq!(percentage(&mut progress, (0, 1), &expecting(0, 0, 0)), None);
+        // All ten files read, none of 100 bodies checked: the files are a fifth of a program.
+        assert_eq!(
+            percentage(&mut progress, (0, 1), &expecting(10, 0, 100)),
+            Some(16)
+        );
+        assert_eq!(
+            percentage(&mut progress, (0, 1), &expecting(10, 50, 100)),
+            Some(48)
+        );
+        // More bodies are found than were expected: the share drops, the bar does not.
+        assert_eq!(
+            percentage(&mut progress, (0, 1), &expecting(10, 50, 200)),
+            Some(48)
+        );
+    }
+
+    #[test]
+    fn a_first_check_shows_no_number_once_its_files_are_read() {
+        let mut progress = IndexProgress::default();
+        let reading = Observation {
+            files_expected: 100,
+            ..checking(50, 3, 3)
+        };
+
+        // Files still being read are measured; the bodies, with no count to compare them with,
+        // are not.
+        assert_eq!(percentage(&mut progress, (0, 1), &reading), Some(8));
+        assert_eq!(
+            percentage(&mut progress, (0, 1), &checking(100, 300, 400)),
+            None
+        );
+    }
+
+    #[test]
+    fn the_bodies_an_earlier_check_made_say_how_many_to_expect() {
+        let mut progress = IndexProgress::default();
+        let mut seen = checking(10, 0, 10);
+
+        seen.procedures_expected = 1000;
+        // Ten bodies are queued so far, but a thousand are expected: ten checked is not the end.
+        seen.procedures = 10;
+        assert_eq!(percentage(&mut progress, (0, 1), &seen), Some(16));
+        seen.procedures = 500;
+        seen.procedures_queued = 800;
+        assert_eq!(percentage(&mut progress, (0, 1), &seen), Some(48));
+    }
+
+    #[test]
+    fn lints_and_diagnostics_are_the_last_fifth() {
+        let mut progress = IndexProgress::default();
+        let mut seen = checking(0, 0, 0);
+
+        seen.phase = Phase::Starting;
+        seen.checking = false;
+        seen.activity = Some("checking lints");
+        let report = progress.advance((0, 2), true, &seen);
+
+        assert_eq!(report.percentage, Some(80));
+        assert_eq!(report.message, "checking lints (program 1/2)");
+        assert_eq!(progress.advance((1, 2), true, &seen).percentage, Some(90));
+        assert_eq!(progress.advance((2, 2), true, &seen).percentage, Some(100));
+    }
+
+    #[test]
+    fn compile_time_code_leaves_the_number_out_and_names_the_run() {
+        let mut progress = IndexProgress::default();
+
+        progress.advance((0, 1), false, &checking(10, 50, 100));
+        let report = progress.advance((0, 1), false, &running("#run build() (first.jai:18)"));
+
+        assert_eq!(report.percentage, None);
+        assert_eq!(report.message, "running #run build() (first.jai:18)");
+    }
+
+    #[test]
+    fn messages_say_what_is_happening() {
+        assert_eq!(
+            describe(&checking(10, 3410, 9800), false),
+            "checking 3,410/9,800 procedures"
+        );
+
+        let workspace = Observation {
+            workspace: Some(jaic::progress::Stepping {
+                number: 2,
+                name: "focus".into(),
+            }),
+            ..checking(10, 1, 2)
+        };
+
+        assert_eq!(
+            describe(&workspace, false),
+            "compiling workspace 2 (focus, from build): checking 1/2 procedures"
+        );
     }
 }

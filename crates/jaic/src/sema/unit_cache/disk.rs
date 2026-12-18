@@ -1,0 +1,528 @@
+//! What the cache keeps between runs: files of entries under a folder, one folder per compiler
+//! build, target and state of the library.
+//!
+//! A segment starts with the files its entries were made from and what each was then (its size and
+//! when it changed): a run that reads a segment checks them, and a segment of which one has
+//! changed is not used and is removed, so what is kept is never read for a library it was not
+//! made from. Nothing is walked that the run did not load.
+//!
+//! A run that made new entries writes them as one **segment** file, to a temporary name and then
+//! renamed into place, so a reader never sees half a file and two compiles at once only add
+//! files. A run that starts reads the segments of its folder, oldest first, so a newer entry
+//! for a key wins. When there are many segments they are merged into one, and when the folder
+//! holds more than its bound the oldest segments are removed. A file that cannot be read or does
+//! not start as a segment does is skipped, as one a concurrent merge removed.
+//!
+//! ```text
+//! <root>/<build>-<target>/<library state>/seg-<time>-<pid>-<n>.jcs
+//! segment = "JCSEG\2" files:u32 (path_len:u32 path stamp:u64)* entry*
+//! entry   = kind:u8 present:u8 key_len:u32 key payload_len:u32 payload
+//! ```
+use std::hash::{Hash, Hasher};
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
+
+use crate::fxhash::HashMap;
+
+const MAGIC: &[u8] = b"JCSEG\x02";
+const SEGMENT_EXTENSION: &str = "jcs";
+/// More segments than this are merged into one.
+const MERGE_AT: usize = 12;
+/// How many library states of one build keep their folders.
+const STATES_KEPT: usize = 3;
+/// How many builds of the compiler keep their folders.
+const BUILDS_KEPT: usize = 2;
+
+/// What an entry holds.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum Kind {
+    Unit = 0,
+    Body = 1,
+    Run = 2,
+    Modify = 3,
+}
+
+impl Kind {
+    fn of(byte: u8) -> Option<Kind> {
+        Some(match byte {
+            0 => Kind::Unit,
+            1 => Kind::Body,
+            2 => Kind::Run,
+            3 => Kind::Modify,
+            _ => return None,
+        })
+    }
+}
+
+/// An entry to write: its kind and key, and its bytes (`None` notes that nothing can be kept).
+pub struct Written<'a> {
+    pub kind: Kind,
+    pub key: &'a str,
+    pub payload: Option<&'a [u8]>,
+}
+
+/// Where an entry is: in which segment, and the range of its payload (`None`: not keepable).
+struct At {
+    segment: usize,
+    key: (usize, usize),
+    payload: Option<(usize, usize)>,
+}
+
+/// The entries of one folder, read when it was opened.
+pub struct DiskStore {
+    dir: PathBuf,
+    limit: u64,
+    segments: Vec<(PathBuf, Vec<u8>)>,
+    index: HashMap<(Kind, u64), Vec<At>>,
+}
+
+/// Names the build of the compiler that is running by what is in its file, so a rebuilt compiler
+/// does not read what another build kept, whatever size and time the new file has. Made once per
+/// process. A compiler whose file cannot be read gets a name no other run has: it keeps nothing
+/// anyone reads.
+pub fn build_stamp() -> u64 {
+    static STAMP: std::sync::OnceLock<u64> = std::sync::OnceLock::new();
+
+    *STAMP.get_or_init(|| {
+        std::env::current_exe()
+            .ok()
+            .and_then(|exe| content_stamp(&exe))
+            .unwrap_or_else(|| {
+                let mut hasher = std::hash::DefaultHasher::new();
+
+                std::process::id().hash(&mut hasher);
+                std::time::SystemTime::now().hash(&mut hasher);
+                hasher.finish()
+            })
+    })
+}
+
+/// A hash of the bytes of the file at `path` and the version of the compiler.
+pub fn content_stamp(path: &Path) -> Option<u64> {
+    use std::io::Read;
+
+    let mut file = std::fs::File::open(path).ok()?;
+    let mut hasher = crate::fxhash::FxHasher::default();
+    let mut chunk = vec![0_u8; 1 << 20];
+    let mut length = 0_u64;
+
+    env!("CARGO_PKG_VERSION").hash(&mut hasher);
+
+    loop {
+        let n = file.read(&mut chunk).ok()?;
+
+        if n == 0 {
+            break;
+        }
+
+        length += n as u64;
+        hasher.write(&chunk[..n]);
+    }
+
+    length.hash(&mut hasher);
+    Some(hasher.finish())
+}
+
+fn key_hash(key: &str) -> u64 {
+    let mut hasher = std::hash::DefaultHasher::new();
+
+    key.hash(&mut hasher);
+    hasher.finish()
+}
+
+impl DiskStore {
+    /// The store for compiler build `build`, target `target` and library state `state` under
+    /// `root`, holding at most about `limit` bytes. Folders of other states and builds beyond the
+    /// newest few are removed. `None` when the folder cannot be made.
+    pub fn open(
+        root: &Path,
+        build: u64,
+        target: &str,
+        state: u64,
+        limit: u64,
+    ) -> Option<DiskStore> {
+        let build_dir = root.join(format!("{build:016x}-{target}"));
+        let dir = build_dir.join(format!("{state:016x}"));
+
+        std::fs::create_dir_all(&dir).ok()?;
+        prune(root, &build_dir, &dir);
+
+        let mut store = DiskStore {
+            dir,
+            limit,
+            segments: Vec::new(),
+            index: HashMap::default(),
+        };
+
+        store.read_segments();
+        Some(store)
+    }
+
+    fn segment_paths(&self) -> Vec<PathBuf> {
+        let mut paths: Vec<PathBuf> = std::fs::read_dir(&self.dir)
+            .into_iter()
+            .flatten()
+            .flatten()
+            .map(|e| e.path())
+            .filter(|p| p.extension().is_some_and(|x| x == SEGMENT_EXTENSION))
+            .collect();
+
+        paths.sort();
+        paths
+    }
+
+    fn read_segments(&mut self) {
+        for path in self.segment_paths() {
+            if let Ok(bytes) = std::fs::read(&path) {
+                self.add_segment(path, bytes);
+            }
+        }
+    }
+
+    /// Indexes the entries of a segment; a segment that is not one, or ends early, adds what was
+    /// whole before that.
+    fn add_segment(&mut self, path: PathBuf, bytes: Vec<u8>) {
+        let Some((files, mut at)) = read_manifest(&bytes) else {
+            return;
+        };
+
+        // A library file that is not what the segment was made from: nothing in it can be used.
+        if files
+            .iter()
+            .any(|(file, stamp)| file_stamp(Path::new(file)) != Some(*stamp))
+        {
+            let _ = std::fs::remove_file(&path);
+
+            return;
+        }
+
+        let number = self.segments.len();
+
+        while let Some(entry) = read_entry(&bytes, at) {
+            let key = &bytes[entry.key.0..entry.key.1];
+            let Ok(key) = std::str::from_utf8(key) else {
+                break;
+            };
+
+            at = entry.end;
+            self.index
+                .entry((entry.kind, key_hash(key)))
+                .or_default()
+                .push(At {
+                    segment: number,
+                    key: entry.key,
+                    payload: entry.payload,
+                });
+        }
+
+        self.segments.push((path, bytes));
+    }
+
+    /// What was kept for `key`: `None` when nothing was, `Some(None)` when it cannot be kept.
+    pub fn get(&self, kind: Kind, key: &str) -> Option<Option<&[u8]>> {
+        let found = self.index.get(&(kind, key_hash(key)))?;
+
+        // The newest entry with this very key (two keys may share a hash).
+        found.iter().rev().find_map(|at| {
+            let bytes = &self.segments[at.segment].1;
+
+            (&bytes[at.key.0..at.key.1] == key.as_bytes())
+                .then(|| at.payload.map(|(from, to)| &bytes[from..to]))
+        })
+    }
+
+    /// The entries held, as (kind, key) pairs.
+    pub fn len(&self) -> usize {
+        self.index.values().map(Vec::len).sum()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.index.is_empty()
+    }
+
+    /// Writes `entries` as a segment, merges segments when there are many and removes the oldest
+    /// when the folder is over its bound. Errors are the caller's to ignore: a cache that cannot
+    /// be written is a cache that is not there.
+    pub fn write(&self, entries: &[Written<'_>], manifest: &[PathBuf]) -> std::io::Result<()> {
+        static COUNTER: AtomicU64 = AtomicU64::new(0);
+
+        if entries.is_empty() {
+            return Ok(());
+        }
+
+        let mut bytes = MAGIC.to_vec();
+
+        push_manifest(
+            &mut bytes,
+            &manifest
+                .iter()
+                .filter_map(|f| Some((f.to_string_lossy().into_owned(), file_stamp(f)?)))
+                .collect::<Vec<_>>(),
+        );
+
+        for entry in entries {
+            push_entry(&mut bytes, entry);
+        }
+
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| d.as_nanos());
+        let unique = format!(
+            "{nanos:032x}-{:08x}-{:04x}",
+            std::process::id(),
+            COUNTER.fetch_add(1, Ordering::Relaxed)
+        );
+        let temporary = self.dir.join(format!(".tmp-{unique}"));
+        let finished = self.dir.join(format!("seg-{unique}.{SEGMENT_EXTENSION}"));
+
+        std::fs::write(&temporary, &bytes)?;
+        std::fs::rename(&temporary, &finished)?;
+        self.tidy(&finished);
+        Ok(())
+    }
+
+    /// Merges the segments of the folder when there are many, and removes the oldest while the
+    /// folder is over its bound; `keep` stays.
+    fn tidy(&self, keep: &Path) {
+        let paths = self.segment_paths();
+        let mut paths = if paths.len() > MERGE_AT {
+            self.merge(&paths, keep).unwrap_or(paths)
+        } else {
+            paths
+        };
+        let mut sizes: Vec<u64> = paths
+            .iter()
+            .map(|p| std::fs::metadata(p).map_or(0, |m| m.len()))
+            .collect();
+        let mut total: u64 = sizes.iter().sum();
+
+        while total > self.limit && paths.len() > 1 {
+            let oldest = paths.remove(0);
+            let size = sizes.remove(0);
+
+            if oldest == keep {
+                paths.insert(0, oldest);
+                sizes.insert(0, size);
+
+                break;
+            }
+
+            if std::fs::remove_file(&oldest).is_ok() {
+                total -= size;
+            }
+        }
+    }
+
+    /// The newest entry of every key of `paths` as one segment, which replaces them; the paths
+    /// that remain.
+    fn merge(&self, paths: &[PathBuf], keep: &Path) -> Option<Vec<PathBuf>> {
+        let mut all = DiskStore {
+            dir: self.dir.clone(),
+            limit: self.limit,
+            segments: Vec::new(),
+            index: HashMap::default(),
+        };
+
+        for path in paths {
+            if let Ok(bytes) = std::fs::read(path) {
+                all.add_segment(path.clone(), bytes);
+            }
+        }
+
+        let mut merged = MAGIC.to_vec();
+        let mut files: Vec<(String, u64)> = Vec::new();
+
+        for (_, bytes) in &all.segments {
+            for file in read_manifest(bytes).map(|(f, _)| f).unwrap_or_default() {
+                if !files.iter().any(|(path, _)| *path == file.0) {
+                    files.push(file);
+                }
+            }
+        }
+
+        push_manifest(&mut merged, &files);
+
+        for ((kind, _), found) in &all.index {
+            // The newest entry of each distinct key under this hash.
+            let mut seen: Vec<&[u8]> = Vec::new();
+
+            for at in found.iter().rev() {
+                let key = &all.segments[at.segment].1[at.key.0..at.key.1];
+
+                if seen.contains(&key) {
+                    continue;
+                }
+
+                seen.push(key);
+
+                let payload = at
+                    .payload
+                    .map(|(from, to)| &all.segments[at.segment].1[from..to]);
+
+                push_entry(
+                    &mut merged,
+                    &Written {
+                        kind: *kind,
+                        key: std::str::from_utf8(key).ok()?,
+                        payload,
+                    },
+                );
+            }
+        }
+
+        let unique = format!(
+            "{:032x}-{:08x}-merged",
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map_or(0, |d| d.as_nanos()),
+            std::process::id()
+        );
+        let temporary = self.dir.join(format!(".tmp-{unique}"));
+        // Sorts before the segments written after it and after the ones it replaces.
+        let finished = self.dir.join(format!("seg-{unique}.{SEGMENT_EXTENSION}"));
+
+        std::fs::write(&temporary, &merged).ok()?;
+        std::fs::rename(&temporary, &finished).ok()?;
+
+        let mut left = vec![finished];
+
+        for path in paths {
+            if path == keep || std::fs::remove_file(path).is_err() {
+                left.push(path.clone());
+            }
+        }
+
+        left.sort();
+        Some(left)
+    }
+}
+
+fn push_entry(out: &mut Vec<u8>, entry: &Written<'_>) {
+    out.push(entry.kind as u8);
+    out.push(u8::from(entry.payload.is_some()));
+    out.extend_from_slice(&jaic_codec::to_bytes(&(entry.key.len() as u32)));
+    out.extend_from_slice(entry.key.as_bytes());
+
+    let payload = entry.payload.unwrap_or(&[]);
+
+    out.extend_from_slice(&jaic_codec::to_bytes(&(payload.len() as u32)));
+    out.extend_from_slice(payload);
+}
+
+fn read_u32(bytes: &[u8], at: usize) -> Option<usize> {
+    jaic_codec::from_bytes::<u32>(bytes.get(at..at + 4)?).map(|n| n as usize)
+}
+
+struct Read {
+    kind: Kind,
+    key: (usize, usize),
+    payload: Option<(usize, usize)>,
+    end: usize,
+}
+
+fn read_entry(bytes: &[u8], at: usize) -> Option<Read> {
+    let kind = Kind::of(*bytes.get(at)?)?;
+    let present = *bytes.get(at + 1)? == 1;
+    let key_len = read_u32(bytes, at + 2)?;
+    let key_from = at + 6;
+    let key_to = key_from.checked_add(key_len)?;
+    let payload_len = read_u32(bytes, key_to)?;
+    let payload_from = key_to + 4;
+    let payload_to = payload_from.checked_add(payload_len)?;
+
+    (payload_to <= bytes.len()).then_some(Read {
+        kind,
+        key: (key_from, key_to),
+        payload: present.then_some((payload_from, payload_to)),
+        end: payload_to,
+    })
+}
+
+/// Removes the folders of builds and library states that are no longer in use: all but the
+/// newest few of the builds under `root`, and of the states under `build_dir`.
+fn prune(root: &Path, build_dir: &Path, current: &Path) {
+    keep_newest(root, BUILDS_KEPT, build_dir);
+    keep_newest(build_dir, STATES_KEPT, current);
+}
+
+fn keep_newest(parent: &Path, kept: usize, current: &Path) {
+    let mut folders: Vec<(std::time::SystemTime, PathBuf)> = std::fs::read_dir(parent)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter(|e| e.path().is_dir())
+        .filter_map(|e| Some((e.metadata().ok()?.modified().ok()?, e.path())))
+        .collect();
+
+    folders.sort_by(|a, b| b.cmp(a));
+
+    for (_, path) in folders.into_iter().skip(kept) {
+        if path != current {
+            let _ = std::fs::remove_dir_all(path);
+        }
+    }
+}
+
+/// Names the library under `root` (not its contents, which each segment checks).
+pub fn library_key(root: &Path) -> u64 {
+    let mut hasher = std::hash::DefaultHasher::new();
+
+    root.hash(&mut hasher);
+    hasher.finish()
+}
+
+/// What a file is now: its size and when it changed.
+pub fn file_stamp(path: &Path) -> Option<u64> {
+    let meta = std::fs::metadata(path).ok()?;
+    let mut hasher = std::hash::DefaultHasher::new();
+
+    meta.len().hash(&mut hasher);
+    meta.modified().ok()?.hash(&mut hasher);
+    Some(hasher.finish())
+}
+
+fn push_manifest(out: &mut Vec<u8>, files: &[(String, u64)]) {
+    out.extend_from_slice(&jaic_codec::to_bytes(&(files.len() as u32)));
+
+    for (path, stamp) in files {
+        out.extend_from_slice(&jaic_codec::to_bytes(&(path.len() as u32)));
+        out.extend_from_slice(path.as_bytes());
+        out.extend_from_slice(&jaic_codec::to_bytes(stamp));
+    }
+}
+
+/// The files at the start of a segment, and where its entries begin.
+fn read_manifest(bytes: &[u8]) -> Option<(Vec<(String, u64)>, usize)> {
+    if !bytes.starts_with(MAGIC) {
+        return None;
+    }
+
+    let mut at = MAGIC.len();
+    let count = read_u32(bytes, at)?;
+
+    at += 4;
+
+    let mut files = Vec::new();
+
+    for _ in 0..count {
+        let len = read_u32(bytes, at)?;
+        let path = std::str::from_utf8(bytes.get(at + 4..at + 4 + len)?).ok()?;
+
+        at += 4 + len;
+        files.push((
+            path.to_owned(),
+            jaic_codec::from_bytes::<u64>(bytes.get(at..at + 8)?)?,
+        ));
+        at += 8;
+    }
+
+    Some((files, at))
+}
+
+/// Removes everything kept under `root`.
+pub fn clear(root: &Path) -> std::io::Result<()> {
+    match std::fs::remove_dir_all(root) {
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e),
+        _ => Ok(()),
+    }
+}

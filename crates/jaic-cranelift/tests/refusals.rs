@@ -99,6 +99,8 @@ fn a_call_signature_the_abi_cannot_lower_is_refused_before_lowering() {
                 }),
                 ret_indirect: false,
                 ret_after_this: true,
+                extend: Vec::new(),
+                ret_extend: None,
             })),
         };
 

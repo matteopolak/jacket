@@ -13,6 +13,7 @@ impl Compiler {
     /// Puts the body of `id` in the queue of bodies to check. The one place lowering queues a
     /// body it needs, so what a body made can be told from what it did not.
     pub(in crate::sema) fn queue_body(&mut self, id: ProcId) {
+        crate::progress::procedure_queued();
         self.pr.body_queue.push(id);
     }
 

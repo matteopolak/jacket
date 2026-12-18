@@ -52,6 +52,7 @@ impl WorkspaceScanner {
             .stack_size(1 << 30)
             .spawn(move || {
                 jaic::priority::lower();
+                let _named = jaic::progress::work("scanning the workspace");
                 // What waits for the scans waits for this set, so a scan that panics still sets
                 // it: with nothing, each file is scanned where it is asked for. The environment
                 // is only read.

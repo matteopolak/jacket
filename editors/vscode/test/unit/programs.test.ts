@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { indexingButtons, type ProgramStatus, type ServerState, formatMemory, menu, statusBar } from "../../src/programs";
+import { indexingButtons, type ProgramStatus, type ServerState, formatMemory, memoryDetail, memoryText, menu, statusBar } from "../../src/programs";
 
 const running = (status: ProgramStatus): ServerState => ({ kind: "running", status });
 const relative = (uri: string) => uri.replace("file:///w/", "");
@@ -33,6 +33,14 @@ describe("status item", () => {
     assert.equal(shown.text, "$(sync~spin) jacket • indexing 42% • 100 MiB");
     assert.equal(shown.detail, "2 programs, 1 unloaded • indexing 42% (5/12) • 100 MiB");
   });
+
+  it("names what the compiler is doing, and shows no number when there is none", () => {
+    const indexing = { ...status, checking: true, progress: { finished: 0, total: 2, message: "running #run build() (first.jai:18)" } };
+    const shown = statusBar(running(indexing));
+
+    assert.equal(shown.text, "$(sync~spin) jacket • indexing");
+    assert.equal(shown.detail, "2 programs, 1 unloaded • indexing: running #run build() (first.jai:18)");
+  });
 });
 
 describe("memory", () => {
@@ -41,6 +49,34 @@ describe("memory", () => {
     assert.equal(formatMemory(1023.4 * 2 ** 20), "1023 MiB");
     assert.equal(formatMemory(1.5 * 2 ** 30), "1.5 GiB");
     assert.equal(formatMemory(4 * 2 ** 30), "4.0 GiB");
+  });
+
+  it("shows what is in RAM in brackets when it differs from what is held by more than about 10%", () => {
+    const held = { ...status, memory: 858 * 2 ** 20, memoryResident: 15 * 2 ** 20 };
+
+    assert.equal(statusBar(running(held)).text, "$(check) jacket • 858 MiB (15 MiB active)");
+    assert.equal(
+      statusBar(running(held)).detail,
+      "2 programs, 1 unloaded • up to date • 858 MiB held, 15 MiB in RAM now; the rest is compressed or swapped by the OS",
+    );
+    assert.equal(memoryText({ ...held, memoryResident: 700 * 2 ** 20 }), "858 MiB (700 MiB active)");
+    assert.equal(memoryText({ ...held, memoryResident: 780 * 2 ** 20 }), "858 MiB");
+  });
+
+  it("leaves the bracket out when the two are within about 10%", () => {
+    const close = { ...status, memory: 200 * 2 ** 20, memoryResident: 185 * 2 ** 20 };
+
+    assert.equal(memoryText(close), "200 MiB");
+    assert.equal(statusBar(running(close)).detail, "2 programs, 1 unloaded • up to date • 200 MiB");
+    assert.equal(memoryText({ ...close, memoryResident: 210 * 2 ** 20 }), "200 MiB");
+    assert.equal(memoryText({ ...status, memory: 200 * 2 ** 20 }), "200 MiB", "an older jailsp sends no resident bytes");
+    assert.equal(memoryText(status), undefined);
+  });
+
+  it("puts the limit after the held bytes", () => {
+    const held = { ...status, memory: 858 * 2 ** 20, memoryResident: 15 * 2 ** 20, memoryLimit: 2 ** 32 };
+
+    assert.equal(memoryDetail(held), "858 MiB of 4.0 GiB held, 15 MiB in RAM now; the rest is compressed or swapped by the OS");
   });
 
   it("follows the text after a bullet, and the limit is in the detail only", () => {

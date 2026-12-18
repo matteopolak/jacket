@@ -210,6 +210,29 @@ impl Compiler {
         Ok(results)
     }
 
+    /// How the compile-time code at `span` is named to someone watching the build: the start
+    /// of its expression and where it is, `#run build() (first.jai:18)`.
+    fn run_label(&self, span: Span) -> String {
+        let file = self.src.sources.get(span.file);
+        let (line, _) = file.line_col(span.start);
+        let text = file
+            .text
+            .get(span.start as usize..(span.end as usize).min(file.text.len()))
+            .unwrap_or_default();
+        let head = text.split(['{', '\n']).next().unwrap_or_default().trim();
+        let head: String = head.chars().take(40).collect();
+        let name = file.path.to_path().file_name().map_or_else(
+            || "<generated>".into(),
+            |n| n.to_string_lossy().into_owned(),
+        );
+
+        if head.starts_with("#run") {
+            format!("{head} ({name}:{line})")
+        } else {
+            format!("#run {head} ({name}:{line})")
+        }
+    }
+
     /// Finish the compile-time function `f` and run it; returns its scalar results.
     pub fn call_thunk(&mut self, f: FnCtx, span: Span) -> Result<Vec<u64>> {
         if self.ed.type_probe {
@@ -234,6 +257,7 @@ impl Compiler {
             return Err(Box::new(super::trap_report::stopped(span)));
         }
 
+        let _observed = crate::progress::run_started(|| self.run_label(span));
         let mut func = f.b.finish();
 
         if let Some(debug) = func.debug.as_mut() {
@@ -534,7 +558,7 @@ impl Compiler {
             .unwrap_or_default();
         let g = self.out.program.add_global(ir::Global {
             name: "compile_time_context".into(),
-            size: size.max(super::compile_time::CONTEXT_CAPACITY),
+            size,
             align,
             init,
             relocs,
@@ -645,7 +669,6 @@ impl Compiler {
             .map_err(|t| Box::new(Diagnostic::new(Code::RuntimeTrap, span, t.into_message())))?;
 
         self.ct.context = Some(addr);
-        self.ct.context_global = Some(g);
         Ok(addr)
     }
 

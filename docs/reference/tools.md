@@ -92,6 +92,7 @@ By default jaic builds a native executable. Options may come before or after the
 | `-threads <n>` | threads in the pool that code generation and other parallel work share (default: one per core) |
 | `-parse_threads <n>` | threads that parse files ahead of the checker (0 parses serially) |
 | `-serial_parse` | parse every file on the checking thread |
+| `-cache <dir>` | keep what the compiler learns about the library in this folder between runs, so the next compile of a program that uses it starts from it (removed with `jacket clean`) |
 
 ##### Plugins
 

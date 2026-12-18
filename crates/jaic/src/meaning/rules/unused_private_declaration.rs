@@ -29,9 +29,14 @@
 //!   compiler reserves for what it looks up itself (the runtime support hooks); and `_` names;
 //! - `using` declarations, declarations that bind several names, and generated files.
 //!
-//! No fix: deleting is the author's call, and a variable's initializer may have effects.
-use crate::ast::{DeclKind, ExprKind as E, ScopeKind, StmtKind as S};
+//! The fix deletes the declaration with the comments written above it, and is applied by
+//! `--fix` unless a variable's initializer may have effects. The editor also offers to export
+//! it: `#scope_export` goes before the declaration and `#scope_file` back after it, so no other
+//! declaration changes scope.
+use crate::ast::{Decl, DeclKind, ExprKind as E, ScopeKind, Stmt, StmtKind as S};
+use crate::lints::{Edit, Fix};
 use crate::meaning::{Finding, Site, State};
+use crate::source::Span;
 
 /// Names the compiler, the build system or `for` look up without the program writing them.
 const READ_BY_NAME: &[&str] = &["main", "build", "get_plugin", "for_expansion", "_"];
@@ -43,7 +48,7 @@ pub fn check(cx: &Site, _state: &State, out: &mut Vec<Finding>) {
 
     let mut scope = ScopeKind::Export;
 
-    for stmt in cx.stmts {
+    for (i, stmt) in cx.stmts.iter().enumerate() {
         let decl = match &stmt.kind {
             S::Scope(kind) => {
                 scope = *kind;
@@ -69,20 +74,101 @@ pub fn check(cx: &Site, _state: &State, out: &mut Vec<Finding>) {
             continue;
         }
 
+        let (start, end) = cx.declaration_removal(stmt.span);
+        let text = name.name.as_str();
+
         out.push(Finding {
             start: name.span.start as usize,
             end: name.span.end as usize,
-            message: format!(
-                "`{}` is private to this file and nothing in the file uses it",
-                name.name.as_str()
-            ),
+            message: format!("`{text}` is private to this file and nothing in the file uses it"),
             label: None,
             help: Some(
                 "delete it, or put it under `#scope_export` if another file should use it".into(),
             ),
-            fix: None,
+            alternatives: vec![export(cx, i, text)],
+            fix: Some(Fix {
+                title: format!("delete the unused `{text}`"),
+                edits: vec![Edit {
+                    start,
+                    end,
+                    text: String::new(),
+                }],
+                machine_applicable: !has_effects(decl),
+            }),
         });
     }
+}
+
+/// The edits that export the declaration `cx.stmts[i]` and nothing after it: `#scope_export`
+/// before it (in place of the `#scope_file` right above it, when there is one) and
+/// `#scope_file` after it, unless the file ends there or another directive follows.
+fn export(cx: &Site, i: usize, name: &str) -> Fix {
+    let stmt = &cx.stmts[i];
+    let (line, _) = cx.line_start(stmt.span.start as usize);
+    let (_, after) = cx.statement_removal(stmt.span);
+    let mut edits = Vec::new();
+
+    match i.checked_sub(1).map(|p| &cx.stmts[p]) {
+        Some(Stmt {
+            kind: S::Scope(ScopeKind::File),
+            span,
+            ..
+        }) => edits.push(replace(*span, "#scope_export")),
+        _ => edits.push(insert(cx.comments_above(line), "#scope_export\n\n")),
+    }
+
+    let ends_file = cx.text[after..].trim().is_empty();
+    let directive_follows = cx
+        .stmts
+        .get(i + 1)
+        .is_some_and(|next| matches!(next.kind, S::Scope(_)));
+
+    if !ends_file && !directive_follows {
+        // Where the declaration's line ends; a blank line is kept between the two.
+        let blank_follows = cx.text[after..]
+            .lines()
+            .next()
+            .is_some_and(|rest| rest.trim().is_empty());
+        let text = if blank_follows {
+            "\n#scope_file\n"
+        } else {
+            "\n#scope_file\n\n"
+        };
+
+        edits.push(insert(after, text));
+    }
+
+    Fix {
+        title: format!("export `{name}` with `#scope_export`"),
+        edits,
+        machine_applicable: false,
+    }
+}
+
+fn replace(span: Span, text: &str) -> Edit {
+    Edit {
+        start: span.start as usize,
+        end: span.end as usize,
+        text: text.into(),
+    }
+}
+
+fn insert(at: usize, text: &str) -> Edit {
+    Edit {
+        start: at,
+        end: at,
+        text: text.into(),
+    }
+}
+
+/// Deleting the declaration drops an initializer that does something: a variable set from a
+/// call, say. A procedure, a type or a constant is only a definition.
+fn has_effects(decl: &Decl) -> bool {
+    decl.kind == DeclKind::Var
+        && decl
+            .value
+            .get()
+            .is_some_and(|v| !super::unused_variable::pure(v))
 }
 
 /// A declaration something outside the program text reads by name or signature, so no use of it

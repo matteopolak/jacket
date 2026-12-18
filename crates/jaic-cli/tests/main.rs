@@ -20,6 +20,8 @@ mod build_profile;
 mod build_status;
 #[path = "build_strings.rs"]
 mod build_strings;
+#[path = "c_call_extension.rs"]
+mod c_call_extension;
 #[path = "cache_stats.rs"]
 mod cache_stats;
 #[path = "callable_provenance.rs"]
@@ -50,6 +52,8 @@ mod diagnostic_codes;
 mod diagnostic_conversion_hints;
 #[path = "diagnostic_name_hints.rs"]
 mod diagnostic_name_hints;
+#[path = "diagnostic_paths.rs"]
+mod diagnostic_paths;
 #[path = "diagnostic_suggestions.rs"]
 mod diagnostic_suggestions;
 #[path = "diagnostics.rs"]

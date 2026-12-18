@@ -323,13 +323,20 @@ impl Session {
                     moved(label)?;
                 }
 
-                l.fix = l.fix.take().and_then(|mut fix| {
+                let moved_fix = |mut fix: jailint::Fix| {
                     for edit in &mut fix.edits {
                         (edit.start, edit.end) = shift.range_to_doc(edit.start, edit.end)?;
                     }
 
                     Some(fix)
-                });
+                };
+
+                l.fix = l.fix.take().and_then(moved_fix);
+                // An alternative an edit touched since is left out, like a fix.
+                l.alternatives = std::mem::take(&mut l.alternatives)
+                    .into_iter()
+                    .filter_map(moved_fix)
+                    .collect();
                 Some(l)
             })
             .collect()
@@ -373,9 +380,10 @@ impl Session {
 
         if context.wants("quickfix") {
             for l in &lints {
-                let Some(fix) = &l.fix else {
+                if l.fix.is_none() && l.alternatives.is_empty() {
                     continue;
-                };
+                }
+
                 let Some(diagnostic) = self.lint_diagnostic(uri, l) else {
                     continue;
                 };
@@ -388,19 +396,21 @@ impl Session {
                     continue;
                 }
 
-                let Some(edits) = self.edits(uri, fix) else {
-                    continue;
-                };
+                for fix in l.fix.iter().chain(&l.alternatives) {
+                    let Some(edits) = self.edits(uri, fix) else {
+                        continue;
+                    };
 
-                actions.push(CodeAction {
-                    title: sentence(&fix.title),
-                    kind: Some("quickfix"),
-                    edit: Some((uri.as_str().into(), edits)),
-                    diagnostics: vec![diagnostic],
-                    is_preferred: fix.machine_applicable,
-                    rule: Some(l.rule),
-                    ..CodeAction::default()
-                });
+                    actions.push(CodeAction {
+                        title: sentence(&fix.title),
+                        kind: Some("quickfix"),
+                        edit: Some((uri.as_str().into(), edits)),
+                        diagnostics: vec![diagnostic.clone()],
+                        is_preferred: fix.machine_applicable,
+                        rule: Some(l.rule),
+                        ..CodeAction::default()
+                    });
+                }
             }
         }
 

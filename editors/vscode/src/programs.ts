@@ -32,20 +32,45 @@ export interface ProgramStatus {
   checking: boolean;
   programs: Program[];
   indexing?: Indexing;
-  /** The server's resident bytes; missing from an older jailsp or where the system does not say. */
+  /** The bytes the server holds, in RAM, compressed or swapped; missing from an older jailsp or where the system does not say. */
   memory?: number;
+  /** The part of `memory` in RAM now; missing from an older jailsp (which sent its resident bytes as `memory`). */
+  memoryResident?: number;
   /** The most bytes the server may use, when it has a limit. */
   memoryLimit?: number;
   /** The standard library folder the server reads, as a URI; missing from an older jailsp. */
   stdlib?: string;
-  /** How far indexing is; missing from an older jailsp and when nothing is being indexed. */
-  progress?: { finished: number; total: number; percentage: number };
+  /**
+   * How far indexing is; missing from an older jailsp and when nothing is being indexed. `percentage`
+   * is missing when it cannot be measured (compile-time code is running), and `message` says what the
+   * compiler is doing; an older jailsp always sends the percentage and no message.
+   */
+  progress?: { finished: number; total: number; percentage?: number; message?: string };
 }
 
 /** Bytes as `212 MiB`, or `1.5 GiB` from 1 GiB up. */
 export function formatMemory(bytes: number): string {
   const mib = bytes / 2 ** 20;
   return mib >= 1024 ? `${(mib / 1024).toFixed(1)} GiB` : `${Math.round(mib)} MiB`;
+}
+
+/** Whether the memory in RAM differs enough from what is held (more than about 10%) to show both. */
+function showsResident(memory: number, resident: number | undefined): resident is number {
+  return resident !== undefined && Math.abs(memory - resident) > memory * 0.1;
+}
+
+/** The memory as the status text shows it: `858 MiB (15 MiB active)`, or `858 MiB` when the two are within about 10%. */
+export function memoryText({ memory, memoryResident }: ProgramStatus): string | undefined {
+  if (memory === undefined) return undefined;
+  return showsResident(memory, memoryResident) ? `${formatMemory(memory)} (${formatMemory(memoryResident)} active)` : formatMemory(memory);
+}
+
+/** The memory as the tooltip says it, with the limit when there is one and what the two numbers mean when both show. */
+export function memoryDetail({ memory, memoryResident, memoryLimit }: ProgramStatus): string | undefined {
+  if (memory === undefined) return undefined;
+  const limit = memoryLimit ? ` of ${formatMemory(memoryLimit)}` : "";
+  if (!showsResident(memory, memoryResident)) return `${formatMemory(memory)}${limit}`;
+  return `${formatMemory(memory)}${limit} held, ${formatMemory(memoryResident)} in RAM now; the rest is compressed or swapped by the OS`;
 }
 
 /** The language server as the status bar shows it. */
@@ -83,16 +108,24 @@ export function statusBar(state: ServerState): { text: string; detail: string } 
     case "stopped":
       return { text: "$(circle-slash) jacket", detail: "the language server is not running" };
     case "running": {
-      const { checking, programs, memory, memoryLimit, progress } = state.status;
+      const { checking, programs, progress } = state.status;
+      const memory = memoryText(state.status);
+      const memoryTip = memoryDetail(state.status);
       const unloaded = programs.filter((p) => p.unloaded).length;
       const parts = [programs.length === 0 ? "no programs" : `${programs.length} ${programs.length === 1 ? "program" : "programs"}${unloaded > 0 ? `, ${unloaded} unloaded` : ""}`];
-      parts.push(progress ? `indexing ${progress.percentage}% (${progress.finished}/${progress.total})` : checking ? "checking" : "up to date");
-      if (memory !== undefined) parts.push(`${formatMemory(memory)}${memoryLimit ? ` of ${formatMemory(memoryLimit)}` : ""}`);
+      parts.push(progress ? indexingDetail(progress) : checking ? "checking" : "up to date");
+      if (memoryTip !== undefined) parts.push(memoryTip);
       const busy = checking || progress !== undefined;
-      const text = [`${busy ? "$(sync~spin) " : "$(check) "}jacket`, ...(progress ? [`indexing ${progress.percentage}%`] : []), ...(memory !== undefined ? [formatMemory(memory)] : [])].join(" • ");
+      const text = [`${busy ? "$(sync~spin) " : "$(check) "}jacket`, ...(progress ? [progress.percentage === undefined ? "indexing" : `indexing ${progress.percentage}%`] : []), ...(memory !== undefined ? [memory] : [])].join(" • ");
       return { text, detail: parts.join(" • ") };
     }
   }
+}
+
+/** What the tooltip says of indexing: the number when there is one, then what the compiler is doing. */
+function indexingDetail(progress: NonNullable<ProgramStatus["progress"]>): string {
+  const count = progress.percentage === undefined ? "indexing" : `indexing ${progress.percentage}% (${progress.finished}/${progress.total})`;
+  return progress.message ? `${count}: ${progress.message}` : count;
 }
 
 /** The menu the status bar item opens: the programs, then what applies to all of them. */

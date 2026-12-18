@@ -36,7 +36,7 @@ The recipes share one shape. The build program turns its own output off, takes t
 
 ```console cwd=../examples/build-recipes/output
 $ jacket run
-> output  aarch64-apple-darwin . jaic 0.45.0
+> output  aarch64-apple-darwin . jaic 0.46.1
   toolchain          custom stdlib, development build
   build script         1.91 s   94%
   compile-time code     28 ms    1%
@@ -283,7 +283,7 @@ The build program makes the workspace itself, so it can add the string before th
 
 ```console cwd=../examples/build-recipes/generated
 $ jacket run
-> generated  aarch64-apple-darwin . jaic 0.45.0
+> generated  aarch64-apple-darwin . jaic 0.46.1
   toolchain          custom stdlib, development build
   build script         2.13 s   95%
   compile-time code    7.6 ms   <1%
@@ -330,7 +330,7 @@ Words after a lone `-` go to the build program, which reads them from `compile_t
 
 ```console cwd=../examples/build-recipes/arguments
 $ jacket run - goodbye
-> arguments  aarch64-apple-darwin . jaic 0.45.0
+> arguments  aarch64-apple-darwin . jaic 0.46.1
   toolchain          custom stdlib, development build
   build script         1.88 s   95%
   compile-time code     11 ms    1%
@@ -372,7 +372,7 @@ Arguments after `--` go to the program instead.
 
 ```console cwd=../examples/build-recipes/cross cache
 $ jacket build
-> cross  aarch64-apple-darwin . jaic 0.45.0
+> cross  aarch64-apple-darwin . jaic 0.46.1
   toolchain          custom stdlib, development build
   sysroot            ~/Library/Caches/jacket/toolchains/aarch64-unknown-linux-gnu/sysroot (jacket toolchain)
   build script         1.18 s   72%
@@ -412,7 +412,7 @@ Call `build_program` once for each program. The options are a value, so change t
 
 ```console cwd=../examples/build-recipes/several
 $ jacket build
-> several  aarch64-apple-darwin . jaic 0.45.0
+> several  aarch64-apple-darwin . jaic 0.46.1
   toolchain          custom stdlib, development build
   build script         3.39 s   95%
   compile-time code    9.5 ms   <1%
@@ -460,7 +460,7 @@ A build program can run `jacket test` and stop the build when it fails. `compile
 
 ```console cwd=../examples/build-recipes/tests
 $ jacket build
-> tests  aarch64-apple-darwin . jaic 0.45.0
+> tests  aarch64-apple-darwin . jaic 0.46.1
   toolchain          custom stdlib, development build
   build script         9.78 s   99%
   compile-time code    9.6 ms   <1%

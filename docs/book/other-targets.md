@@ -42,7 +42,7 @@ runner = "wasmtime {exe}"
 
 ```console cwd=../examples/targets/wasm/hello cache
 $ jacket run hello.jai --target wasi
-> hello  wasm32-unknown-wasi . jaic 0.45.0
+> hello  wasm32-unknown-wasi . jaic 0.46.1
   toolchain          custom stdlib, development build
   front end            126 ms   39%
   compile-time code    1.2 ms   <1%
@@ -80,7 +80,7 @@ Then build, and run the program on a Raspberry Pi or under QEMU (`qemu-arm -L /u
 
 ```console cwd=../examples/targets/linux/hello cache
 $ jacket build hello.jai --target armv7-unknown-linux-gnueabihf
-> hello  armv7-unknown-linux-gnueabihf . jaic 0.45.0
+> hello  armv7-unknown-linux-gnueabihf . jaic 0.46.1
   toolchain          custom stdlib, development build
   sysroot            ~/Library/Caches/jacket/toolchains/armv7-unknown-linux-gnueabihf/sysroot (jacket toolchain)
   front end            167 ms   44%
@@ -127,7 +127,7 @@ reset :: () #c_call #no_context { Board.start(main); }
 
 ```console cwd=../examples/targets/board/blink cache
 $ jacket run hello.jai --target Mps2_An386
-> blink  aarch64-apple-darwin . jaic 0.45.0
+> blink  aarch64-apple-darwin . jaic 0.46.1
   toolchain          custom stdlib, development build
   builtins           compiler-rt 21.1.8 (cached)
   script             target/out/Mps2_An386/debug/hello.ld
@@ -203,7 +203,7 @@ Cross and bare-metal builds print where each tool came from. Here the [bare-meta
 
 ```console cwd=../examples/targets/board/blink cache
 $ jacket build hello.jai --target Mps2_An386
-> blink  aarch64-apple-darwin . jaic 0.45.0
+> blink  aarch64-apple-darwin . jaic 0.46.1
   toolchain          custom stdlib, development build
   builtins           compiler-rt 21.1.8 (cached)
   script             target/out/Mps2_An386/debug/hello.ld
@@ -246,7 +246,7 @@ Two things have no package on most systems: a Linux C library for another CPU (o
 
 ```console cwd=../examples/targets/linux/hello cache
 $ jacket build hello.jai --target aarch64-unknown-linux-gnu
-> hello  aarch64-unknown-linux-gnu . jaic 0.45.0
+> hello  aarch64-unknown-linux-gnu . jaic 0.46.1
   toolchain          custom stdlib, development build
   sysroot            ~/Library/Caches/jacket/toolchains/aarch64-unknown-linux-gnu/sysroot (jacket toolchain)
   front end            338 ms   63%

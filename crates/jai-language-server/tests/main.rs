@@ -229,6 +229,12 @@ mod protocol;
 mod protocol_robustness;
 #[path = "qualified_values.rs"]
 mod qualified_values;
+#[path = "quick_fix_after_undo.rs"]
+mod quick_fix_after_undo;
+#[path = "quick_fix_edit_ranges.rs"]
+mod quick_fix_edit_ranges;
+#[path = "quick_fixes.rs"]
+mod quick_fixes;
 #[path = "quoted_code_probes.rs"]
 mod quoted_code_probes;
 #[path = "range_length.rs"]
@@ -287,6 +293,8 @@ mod stdio_code_lenses;
 mod stdio_completion_fields;
 #[path = "stdio_indexing_idle.rs"]
 mod stdio_indexing_idle;
+#[path = "stdio_indexing_progress.rs"]
+mod stdio_indexing_progress;
 #[path = "stdio_pull_after_edit.rs"]
 mod stdio_pull_after_edit;
 #[path = "stdio_undo_clears_error.rs"]

@@ -158,13 +158,35 @@ impl Compiler {
     ) {
         for found in lenient {
             let text = self.src.sources.snippet(found.span).to_string();
+            // What the fix replaces: the construct, or more when its edit takes more.
+            let mut at = found.span;
+            let after = self
+                .src
+                .sources
+                .try_get(found.span.file)
+                .and_then(|f| f.text.get(found.span.end as usize..))
+                .unwrap_or("");
             let (message, label, help, fix) = match found.kind {
-                Code::PlaceDirective => (
-                    "`#place` is a deprecated directive".to_string(),
-                    "overlays the member after it on the one it names",
-                    Some("write `#overlay(member)` before the member that shares the space".to_string()),
-                    None,
-                ),
+                Code::PlaceDirective => {
+                    // `#place name;` is `#overlay(name)`; any other target is the author's.
+                    let target = place_target(after);
+                    let fix = target.map(|(taken, name)| {
+                        at.end += taken as u32;
+
+                        (format!("#overlay({name})"), Applicability::MachineApplicable)
+                    });
+
+                    (
+                        "`#place` is a deprecated directive".to_string(),
+                        "overlays the member after it on the one it names",
+                        Some(match target {
+                            Some((_, name)) => format!("write `#overlay({name})`"),
+                            None => "write `#overlay(member)` before the member that shares the space"
+                                .to_string(),
+                        }),
+                        fix,
+                    )
+                }
                 Code::ForeignLibrary => {
                     let portable = if text.contains("system") {
                         "#system_library"
@@ -224,12 +246,20 @@ impl Compiler {
                     Some("remove it: there is no supported spelling".to_string()),
                     Some((String::new(), Applicability::MaybeIncorrect)),
                 ),
-                Code::PushContextStatement => (
-                    "`push_context` takes a block".to_string(),
-                    "this statement runs in the pushed context",
-                    Some("put the statement in braces: `push_context c { statement; }`".to_string()),
-                    None,
-                ),
+                Code::PushContextStatement => {
+                    // The statement's `;` goes inside the braces with it.
+                    let semicolon = after.starts_with(';');
+                    let braced = format!("{{ {text}{} }}", if semicolon { ";" } else { "" });
+
+                    at.end += u32::from(semicolon);
+
+                    (
+                        "`push_context` takes a block".to_string(),
+                        "this statement runs in the pushed context",
+                        Some("put the statement in braces: `push_context c { statement; }`".to_string()),
+                        Some((braced, Applicability::MachineApplicable)),
+                    )
+                }
                 Code::MultiValueInCodeArgument => (
                     "a comma ends a `#code` block that is a call argument".to_string(),
                     "this list of values is split at the comma",
@@ -280,13 +310,12 @@ impl Compiler {
             d = d.with_label(label);
 
             if let Some(help) = help {
-                d =
-                    match fix {
-                        Some((replacement, applicability)) => d.with_suggestion(
-                            Suggestion::replace(help, found.span, replacement, applicability),
-                        ),
-                        None => d.with_help(help),
-                    };
+                d = match fix {
+                    Some((replacement, applicability)) => {
+                        d.with_suggestion(Suggestion::replace(help, at, replacement, applicability))
+                    }
+                    None => d.with_help(help),
+                };
             }
 
             // `#target_features` is an extension the standard library's own dispatch relies on:
@@ -568,4 +597,23 @@ fn deprecated_backtick(text: &str) -> (String, String, Option<(String, Applicabi
             None,
         )
     }
+}
+
+/// The name `#place` takes in `rest`, the text after the directive (` a;`), and how many bytes
+/// that takes up to and including the `;`.
+fn place_target(rest: &str) -> Option<(usize, &str)> {
+    let trimmed = rest.trim_start_matches([' ', '\t']);
+    let name_len = trimmed
+        .find(|c: char| !(c.is_alphanumeric() || c == '_'))
+        .unwrap_or(trimmed.len());
+
+    if name_len == 0 || trimmed.starts_with(|c: char| c.is_ascii_digit()) {
+        return None;
+    }
+
+    let after_name = trimmed[name_len..].trim_start_matches([' ', '\t']);
+
+    after_name
+        .starts_with(';')
+        .then(|| (rest.len() - after_name.len() + 1, &trimmed[..name_len]))
 }

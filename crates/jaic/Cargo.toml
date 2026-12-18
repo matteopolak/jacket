@@ -52,6 +52,11 @@ workspace = true
 name = "integration"
 path = "tests/main.rs"
 
+# Its own binary: the observer it reads is the process's, and no other compile may run beside it.
+[[test]]
+name = "progress_observer"
+path = "tests/progress_observer.rs"
+
 [[test]]
 name = "allocation_sizes"
 path = "tests/allocation_sizes.rs"

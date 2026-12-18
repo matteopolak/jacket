@@ -53,9 +53,11 @@ Compile-time code catches heap overruns.
 #### Tools and editors
 
 - VS Code, `jaic -debug_compile_time` and `jacket watch --debug-meta` stop at breakpoints, conditions and logpoints in `#run` code and metaprograms.
+- The VS Code Run button has *Debug File* and *Debug Compile-Time Code* next to *Run File*.
 - A [Zed extension](docs/editors/zed-extension.md) highlights Jai with a Tree-sitter grammar and starts `jailsp`.
 - `Bindings_Generator` turns header comments into Markdown doc comments ([bindings comments](docs/tools/bindings-comments.md)).
 - The language server fades code that an unused-code lint marks.
+- More quick fixes: unused private declarations, notes and suppressions, `and` for `&&`, `x++`, `=` in a condition and `push_context`.
 - `unconditional_recursion` denies a procedure that calls itself on every path, such as `free(pool)` inside `free`.
 - `jaic` itself reports unused code, takes `-W`, `-A` and `-D` for every rule and reads `[lint]` from `jacket.toml`.
 
@@ -72,6 +74,7 @@ Top-level directives see what a build program adds, and large builds use less me
 - A name nothing declares is a member of the enum the context wants: `c: Cursor = ARROW;`, `f(IBEAM)`.
 - Overload errors list how many overloads were tried and the closest candidates, with why each missed.
 - A constant index outside a fixed-size array is a compile error.
+- Diagnostics name library and `-import_dir` files from their folder, not a path out of the project, and link them.
 
 #### Standard library
 
@@ -101,9 +104,14 @@ Format values have one release procedure, so `free` can no longer pick the wrong
 
 Large projects no longer slow down with their size.
 
+- An x86-64 Android `long double` travels in one `xmm` register, as Clang passes it, not two integer registers.
 - A call into an overload set is matched only against the overloads that can take its arguments.
 - The language server finishes indexing projects whose build program adds code, such as the Focus editor.
+- The language server's indexing progress names what it is doing and moves with the work, not stuck at 0%.
 - A cross-target build compiles its host-side compile-time code once, not once per `#run`.
+- A file saved twice within one clock tick is seen as changed, so builds and caches no longer reuse old contents.
+- Compile-time code of an s390x, powerpc64 or i686 build reads the environment variables.
+- C calls on s390x and powerpc64 widen narrow integers, as that ABI requires.
 - Nested macro expansions no longer rescan every finished item of a scope.
 - Checks skip library procedure bodies without lexing them, and a token takes 24 bytes.
 - On Linux, jaic commits memory as it uses it, so checks need much less memory.
@@ -111,6 +119,7 @@ Large projects no longer slow down with their size.
 - A dynamic library workspace writes `name.so` (`name.dylib` on macOS), and a later workspace links it by its `#library` name.
 - `free_json` frees the block of a `*Json_Value` or `[] Json_Value` field. (#107, @ctzcs)
 - `Message_Phase.executable_name` ends in `.exe` on Windows, and `+Autorun` runs that file, not a stale extensionless one. (#106, @AregevDev)
+- `Context` is laid out by member name, so programs and libraries adding the same `#add_context` members agree on offsets.
 
 #### Standard library
 
@@ -133,8 +142,11 @@ Json and Toml share one core, and the HTTP/2 and WebSocket servers follow their 
 
 The language server no longer hangs or reports errors the compiler does not.
 
+- VS Code debugging starts with no launch.json, accepts `${file}`, and names the missing `jaic`.
 - The language server no longer reports errors for code a build program had not finished generating. (#105, @ctzcs)
+- The VS Code status bar shows the memory the server holds and what is in RAM.
 - The editor no longer fades code that is unreachable only on some targets, such as `if OS == .WINDOWS`.
+- A quick fix or refactoring edits only the text that changes, so undoing it keeps the cursor in place.
 - An `#if` arm that the target or build rules out (`#if OS == .WINDOWS`) is dimmed without a warning.
 - The language server no longer reports errors for bodies checked before a build program added the names they use.
 - A missing-operator error lists three overloads and one help line instead of every `operator` in scope.

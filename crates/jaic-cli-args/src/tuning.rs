@@ -54,6 +54,14 @@ pub struct Tuning {
         section = "Diagnostics and output"
     )]
     pub debug_compile_time: Option<String>,
+    /// keep what the compiler learns about the library in this folder between runs, so the next compile of a program that uses it starts from it (removed with `jacket clean`)
+    #[arg(
+        name = "-cache",
+        value = "dir",
+        needs = "a directory",
+        section = "Compile speed"
+    )]
+    pub cache: Option<std::path::PathBuf>,
     // The `-dev_*` flags, for studying the compiler (unlisted in `-help`).
     /// print the records the module cache would write for the unit whose entry file is the input
     #[arg(name = "-dev_unit_records", hidden)]

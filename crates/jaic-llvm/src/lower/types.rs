@@ -159,6 +159,15 @@ impl<'ctx> Backend<'ctx, '_> {
             attrs.push((RET_INDEX, ParamAttr::ZeroExt));
         }
 
+        // A target whose C ABI has the callee widen a narrow result: the caller reads the
+        // whole register.
+        if sig.conv == Conv::C
+            && matches!(&ret, RetPlan::Scalars(tys) if matches!(tys.as_slice(), [Ty::I8 | Ty::I16 | Ty::I32]))
+            && let Some(extend) = sig.c_abi.as_deref().and_then(|c| c.ret_extend)
+        {
+            attrs.push((RET_INDEX, extension_attr(extend)));
+        }
+
         let mut params = Vec::new();
         // Variadic arguments are not part of the LLVM function type.
         let mut fixed = None;
@@ -190,6 +199,15 @@ impl<'ctx> Backend<'ctx, '_> {
             match planned {
                 abi::ParamPlan::Dropped => params.push(ParamPlan::Dropped),
                 abi::ParamPlan::Scalar(ty) => {
+                    let extend = sig
+                        .c_abi
+                        .as_deref()
+                        .and_then(|c| c.extend.get(i).copied().flatten());
+
+                    if let Some(extend) = extend.filter(|_| sig.conv == Conv::C) {
+                        attrs.push((llvm_params.len() as u32, extension_attr(extend)));
+                    }
+
                     llvm_params.push(self.ll(ty).into());
                     params.push(ParamPlan::Scalar(ty));
                 }
@@ -276,13 +294,20 @@ impl<'ctx> Backend<'ctx, '_> {
     ) {
         for &(index, attr) in &lowered.attrs {
             let (name, size, align) = match attr {
-                ParamAttr::ZeroExt => {
-                    let kind = Attribute::get_named_enum_kind_id("zeroext");
+                ParamAttr::ZeroExt | ParamAttr::SignExt => {
+                    let name = if matches!(attr, ParamAttr::ZeroExt) {
+                        "zeroext"
+                    } else {
+                        "signext"
+                    };
+                    let kind = Attribute::get_named_enum_kind_id(name);
+                    let loc = if index == RET_INDEX {
+                        AttributeLoc::Return
+                    } else {
+                        AttributeLoc::Param(index)
+                    };
 
-                    add(
-                        AttributeLoc::Return,
-                        self.ctx.create_enum_attribute(kind, 0),
-                    );
+                    add(loc, self.ctx.create_enum_attribute(kind, 0));
 
                     continue;
                 }
@@ -316,5 +341,13 @@ impl<'ctx> Backend<'ctx, '_> {
                 );
             }
         }
+    }
+}
+
+/// The attribute that makes the backend widen a value of `extend`'s kind to a whole register.
+fn extension_attr(extend: jaic::ir::Extend) -> ParamAttr {
+    match extend {
+        jaic::ir::Extend::Sign => ParamAttr::SignExt,
+        jaic::ir::Extend::Zero => ParamAttr::ZeroExt,
     }
 }

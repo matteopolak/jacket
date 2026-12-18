@@ -797,7 +797,7 @@ impl Parser<'_> {
                 Ok(mk(ExprKind::Uninit, span))
             }
             P::Dollar | P::DollarDollar => self.parse_poly_var(),
-            _ => Err(self.expected("expression", "")),
+            _ => Err(self.missing_operand()),
         }
     }
 

@@ -641,3 +641,39 @@ fn a_body_written_in_inserted_text_is_kept_by_the_text() {
     assert!(cold.body_built >= 2, "{cold:?}");
     assert!(warm.body_hit >= 2, "{warm:?}");
 }
+
+#[test]
+fn a_second_process_reads_what_the_first_one_kept() {
+    use jaic::sema::unit_cache::disk::DiskStore;
+
+    let dir = test_support::TempDir::new("unit-bodies-disk");
+    let entry = dir.join("program.jai");
+    let root = dir.join("cache");
+    let stdlib = test_support::repo::root().join("stdlib");
+    let open = || {
+        let cache = Arc::new(UnitCache::default());
+
+        cache.attach_disk(DiskStore::open(&root, 1, "test", 1, 1 << 28).unwrap(), 1);
+        cache
+    };
+
+    std::fs::write(&entry, HELLO).unwrap();
+
+    let first = open();
+    let (cold, cold_uses, _) = compile_facts(Some(&first), &entry, &stdlib, 1, false);
+
+    first.flush_disk(&[]);
+    assert_eq!(cold_uses.hit, 0);
+
+    // A cache with nothing in memory, as another process has.
+    let second = open();
+    let (warm, uses, _) = compile_facts(Some(&second), &entry, &stdlib, 1, false);
+
+    assert!(uses.hit > 0 && uses.miss == 0, "{uses:?}");
+    assert!(uses.body_hit > 0, "{uses:?}");
+    assert_eq!(cold.len(), warm.len());
+
+    for (a, b) in cold.iter().zip(&warm) {
+        assert_eq!(a, b, "function {:x} differs", a.0);
+    }
+}

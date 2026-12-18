@@ -979,9 +979,96 @@ impl<'a> Parser<'a> {
             Applicability::MaybeIncorrect
         };
 
+        // `a and b`: the word that cannot continue the statement, or the one before the token
+        // that cannot, is the operator of another language.
+        let operator = [self.pos.checked_sub(1), Some(self.pos)]
+            .into_iter()
+            .flatten()
+            .rev()
+            .map(|i| &self.toks[i])
+            .find_map(|t| {
+                let word = self.src.get(t.span.start as usize..t.span.end as usize)?;
+
+                match (&t.tok, word) {
+                    (Tok::Ident(_), "and") => Some((t.span, word, "&&")),
+                    (Tok::Ident(_), "or") => Some((t.span, word, "||")),
+                    _ => None,
+                }
+            });
+
+        if let Some((at, word, op)) = operator {
+            return error.with_suggestion(
+                Suggestion::replace(
+                    format!("write `{op}` instead of `{word}`"),
+                    at,
+                    op,
+                    Applicability::MaybeIncorrect,
+                )
+                .with_action(format!("Replace `{word}` with `{op}`")),
+            );
+        }
+
         error.with_suggestion(
             self.insert_after_previous("end the statement here with `;`", ";", applicability)
                 .with_action("Insert `;`"),
+        )
+    }
+
+    /// A condition followed by `=`: the author meant to compare with `==`.
+    fn comparison_expected(&self) -> Diagnostic {
+        self.error(
+            Code::ParseExpectedToken,
+            "expected `==` to compare in the condition, found `=`",
+        )
+        .with_suggestion(
+            Suggestion::replace(
+                "compare with `==`",
+                self.span(),
+                "==",
+                Applicability::MaybeIncorrect,
+            )
+            .with_action("Replace `=` with `==`"),
+        )
+    }
+
+    /// "expected expression" at a `;` or `)` that follows `++` or `--`, which Jai has no
+    /// spelling for: the suggestion writes the compound assignment (`x += 1`).
+    fn missing_operand(&self) -> Diagnostic {
+        let error = self.expected("expression", "");
+        let Some(before) = self.pos.checked_sub(3) else {
+            return error;
+        };
+        let [operand, first, second] = [
+            &self.toks[before],
+            &self.toks[before + 1],
+            &self.toks[before + 2],
+        ];
+        let (op, assign) = match (first.tok, second.tok) {
+            (Tok::Punct(P::Plus), Tok::Punct(P::Plus)) => ("++", " += 1"),
+            (Tok::Punct(P::Minus), Tok::Punct(P::Minus)) => ("--", " -= 1"),
+            _ => return error,
+        };
+        let adjacent = first.span.end == second.span.start && operand.span.end == first.span.start;
+        let operand_ends = matches!(operand.tok, Tok::Ident(_) | Tok::Punct(P::RBracket));
+
+        if !adjacent || !operand_ends || !matches!(self.tok(), Tok::Punct(P::Semi)) {
+            return error;
+        }
+
+        let at = Span {
+            start: first.span.start,
+            end: second.span.end,
+            ..first.span
+        };
+
+        error.with_suggestion(
+            Suggestion::replace(
+                format!("write `{}` instead of `{op}`", assign.trim()),
+                at,
+                assign,
+                Applicability::MaybeIncorrect,
+            )
+            .with_action(format!("Replace `{op}` with `{}`", assign.trim())),
         )
     }
 

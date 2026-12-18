@@ -382,6 +382,11 @@ pub struct Sig {
 }
 
 impl Sig {
+    /// Whether the C ABI passes or returns an aggregate by value.
+    pub fn has_c_aggregates(&self) -> bool {
+        self.c_abi.as_deref().is_some_and(CAbi::has_aggregates)
+    }
+
     /// The index of the out-pointer of a memory-class result: the last declared parameter, so
     /// before any variadic argument a call site appended.
     pub fn out_index(&self) -> usize {
@@ -409,6 +414,27 @@ pub struct CAbi {
     /// The hidden result pointer comes right after the first argument, the object of a
     /// Microsoft C++ member function, instead of before every argument.
     pub ret_after_this: bool,
+    /// How the caller extends each IR parameter to the register's width, on targets whose C ABI
+    /// has the caller do it (s390x, 64-bit PowerPC). Empty, or `None` for a parameter that
+    /// needs none.
+    pub extend: Vec<Option<Extend>>,
+    /// How the callee extends a narrow integer result.
+    pub ret_extend: Option<Extend>,
+}
+
+/// How a narrow integer is widened to fill a register: by its sign for a signed type, with
+/// zeros for an unsigned one.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, jaic_codec::Codec)]
+pub enum Extend {
+    Sign,
+    Zero,
+}
+
+impl CAbi {
+    /// Whether any parameter or the result is an aggregate the C ABI passes by value.
+    pub fn has_aggregates(&self) -> bool {
+        self.ret.is_some() || self.params.iter().any(Option::is_some)
+    }
 }
 
 /// The size, alignment and scalar fields of an aggregate.

@@ -13,9 +13,9 @@ const MEMORY_INTERVAL: Duration = Duration::from_secs(3);
 impl JsonSession {
     /// A `jai/programs` notification when what it says changed since the last, for a client
     /// that asked for them: `{ checking, programs: [{ uri, unloaded }], indexing, memory,
-    /// memoryLimit, stdlib }`; `stdlib` is the folder the server reads the standard library from, as a URI, left out when it is not a folder; `memory` is the server's resident bytes and `memoryLimit` its cap, each
+    /// memoryResident, memoryLimit, stdlib }`; `stdlib` is the folder the server reads the standard library from, as a URI, left out when it is not a folder; `memory` is the memory the server holds (its footprint: resident, compressed or swapped) and `memoryResident` what of it is in RAM now; `memoryLimit` is the cap `memory` counts against, each
     /// left out when unknown; `progress` is `{ finished, total, percentage }` of the indexing
-    /// under way, left out otherwise. A change of `memory` alone is sent at most every three seconds. `checking` stays true until no background work is queued or running, the lints of closed files included, and `progress` counts programs through them.
+    /// under way, left out otherwise. A change of `memory` or `memoryResident` alone is sent at most every three seconds. `checking` stays true until no background work is queued or running, the lints of closed files included, and `progress` counts programs through them.
     /// While the programs are being worked out the last list stands.
     pub fn program_status(&mut self) -> Result<Vec<String>, ProtocolError> {
         let Some(last) = &self.program_status else {
@@ -56,12 +56,15 @@ impl JsonSession {
 
         let working = self.session.indexing_pending() || linting;
         // Short work shows no percentage: the item waits until it has run for a while.
-        let due = self.status_progress.due(working);
+        let due = self
+            .status_progress
+            .due(working, working && self.session.index_is_cold());
 
         if self.session.indexing_pending() {
-            let (finished, total) = self.session.indexing_counts();
+            let counts = self.session.indexing_counts();
+            let diagnostics = self.session.indexing_diagnostics();
 
-            if let Some(progress) = self.status_progress.status(finished, total)
+            if let Some(progress) = self.status_progress.status(counts, diagnostics)
                 && due
             {
                 now["progress"] = progress;
@@ -73,7 +76,7 @@ impl JsonSession {
                 self.linting_progress = true;
             }
 
-            if let Some(progress) = self.status_progress.status(linted, programs_total)
+            if let Some(progress) = self.status_progress.status((linted, programs_total), true)
                 && due
             {
                 now["progress"] = progress;
@@ -100,18 +103,24 @@ impl JsonSession {
 
         if let Some(last) = last_other.as_object_mut() {
             last.remove("memory");
+            last.remove("memoryResident");
             last.remove("memoryLimit");
         }
 
         let memory_due = self
             .program_status_at
             .is_none_or(|at| at.elapsed() >= MEMORY_INTERVAL);
-        let memory = crate::resident::resident_bytes();
+        let memory = crate::memory::read();
 
         if let Some(memory) = memory.filter(|_| memory_due || last_other != now) {
-            now["memory"] = json!(memory);
-        } else if let Some(memory) = last.get("memory") {
-            now["memory"] = memory.clone();
+            now["memory"] = json!(memory.footprint);
+            now["memoryResident"] = json!(memory.resident);
+        } else {
+            for key in ["memory", "memoryResident"] {
+                if let Some(old) = last.get(key) {
+                    now[key] = old.clone();
+                }
+            }
         }
 
         if let Some(limit) = jaic::memory_limit::limit() {

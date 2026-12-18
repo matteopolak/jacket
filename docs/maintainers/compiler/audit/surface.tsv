@@ -860,7 +860,7 @@ compiler_report / message_loop semantics (wait_for_message)	compiler-api	crates/
 [struct-overlay-needs-field]	diagnostic	crates/jaic/src/sema/structs/fields.rs:97	n/a	0		0		0		0		Error; area=checker
 [struct-unexpected-expression-body]	diagnostic	crates/jaic/src/sema/structs/fields.rs:132	n/a	0		0		0		0		Error; area=checker
 [struct-cycle-field-types]	diagnostic	crates/jaic/src/sema/structs/fields.rs:201	n/a	0		0		0		0		Error; area=checker
-[struct-context-gotten-bigger]	diagnostic	crates/jaic/src/sema/structs/fields.rs:409	n/a	0		0		0		0		Error; area=checker
+[struct-context-member-late]	diagnostic	crates/jaic/src/sema/modules/declare.rs:680	n/a	0		0		0		0		Error; area=checker
 [struct-cycle-field-layout]	diagnostic	crates/jaic/src/sema/structs/layout.rs:38	n/a	0		0		0		0		Error; area=checker
 [struct-too-large-limit]	diagnostic	crates/jaic/src/sema/structs/layout.rs:57	n/a	0		0		0		0		Error; area=checker
 [struct-contains-itself-use]	diagnostic	crates/jaic/src/sema/structs/layout.rs:124	n/a	0		0		0		0		Error; area=checker

@@ -275,7 +275,7 @@ pub(super) fn normal(text: &str) -> String {
         .map(|l| {
             let l = HEADER.replace(l.trim_end(), "${1}  [machine]");
 
-            TIME.replace_all(&l, "[time]").into_owned()
+            current(&TIME.replace_all(&l, "[time]"))
         })
         .collect();
 
@@ -420,6 +420,19 @@ fn run_command(
     let mut child = {
         let mut cmd = std::process::Command::new(program);
 
+        // What a reader's terminal would not have, or would set differently. A block's own
+        // settings (`env`) come after, so they win.
+        for var in [
+            &jacket_config::env::CI,
+            &jacket_config::env::NO_COLOR,
+            &jacket_config::env::DIAGNOSTICS,
+            &jacket_config::env::COLUMNS,
+            &jacket_config::env::GITHUB_TOKEN,
+            &jacket_config::env::GITLAB_TOKEN,
+        ] {
+            cmd.env_remove(var.name);
+        }
+
         cmd.args(args)
             .current_dir(cwd)
             .stdin(std::process::Stdio::null())
@@ -435,18 +448,6 @@ fn run_command(
             // The status lines a terminal shows, without the line redrawn in place.
             .env(jacket_config::env::PROGRESS.name, "plain")
             .envs(env.iter().map(|(k, v)| (k, v)));
-
-        // What a reader's terminal would not have, or would set differently.
-        for var in [
-            &jacket_config::env::CI,
-            &jacket_config::env::NO_COLOR,
-            &jacket_config::env::DIAGNOSTICS,
-            &jacket_config::env::COLUMNS,
-            &jacket_config::env::GITHUB_TOKEN,
-            &jacket_config::env::GITLAB_TOKEN,
-        ] {
-            cmd.env_remove(var.name);
-        }
 
         cmd.spawn()
             .map_err(|e| format!("cannot run `{command}`: {e}"))?
@@ -534,9 +535,19 @@ fn run_commands(
     env: &[(String, String)],
 ) -> Result<Vec<Run>, String> {
     let mut out = Vec::new();
+    let mut env = env.to_vec();
+
+    // A block that becomes an image shows what a UTF-8 terminal prints: the pipe the output is
+    // read from is not a terminal, so the layout is chosen outright.
+    if block.svg.is_some() {
+        env.push((
+            jacket_config::env::DIAGNOSTICS.name.into(),
+            "unicode".into(),
+        ));
+    }
 
     for run in &block.runs {
-        let output = run_command(&run.command, dir, tools, env)?;
+        let output = run_command(&run.command, dir, tools, &env)?;
 
         out.push(Run {
             command: run.command.clone(),
@@ -565,15 +576,36 @@ fn read_capture(path: &Path) -> Result<Option<Capture>, String> {
     }
 }
 
+/// A captured block with the version of the tools running now.
+fn shown_now(shot: &[Run]) -> Vec<Run> {
+    shot.iter()
+        .map(|run| Run {
+            command: run.command.clone(),
+            output: current(&run.output),
+        })
+        .collect()
+}
+
 /// Whether `shot`, a captured block, is what `block` shows: the same commands, and the same
-/// text once the colours are gone.
+/// text once the colours are gone, whichever version each shows.
 fn matches(block: &Block, shot: &[Run]) -> bool {
     block.runs.len() == shot.len()
-        && block
-            .runs
-            .iter()
-            .zip(shot)
-            .all(|(b, s)| b.command == s.command && b.output == strip(&s.output))
+        && block.runs.iter().zip(shot).all(|(b, s)| {
+            b.command == s.command && current(&b.output) == current(&strip(&s.output))
+        })
+}
+
+static VERSION: std::sync::LazyLock<regex_lite::Regex> = std::sync::LazyLock::new(|| {
+    regex_lite::Regex::new(r"\bjaic [0-9]+\.[0-9]+\.[0-9]+\b").expect("valid pattern")
+});
+
+/// `text` with every `jaic X.Y.Z` showing the version of the tools running now. A capture and a
+/// guide keep the version they were made with; the pages, the images and `--accept` show this
+/// one, so nothing needs running again when the version changes.
+pub(super) fn current(text: &str) -> String {
+    VERSION
+        .replace_all(text, concat!("jaic ", env!("CARGO_PKG_VERSION")))
+        .into_owned()
 }
 
 /// The coloured pieces of an output, each with its pen and its text as `normal` compares it, so
@@ -617,6 +649,52 @@ pub(super) fn check(
     let md = std::fs::read_to_string(path)
         .map_err(|e| format!("cannot read {}: {e}", path.display()))?;
     let blocks = blocks(&md).map_err(|e| format!("{shown}: {e}"))?;
+
+    // The versions the guide shows are the running one's; `--accept` updates them without
+    // running anything.
+    let outdated: Vec<&Block> = blocks
+        .iter()
+        .filter(|block| {
+            block
+                .runs
+                .iter()
+                .any(|run| current(&run.output) != run.output)
+        })
+        .collect();
+    let mut version_problems = Vec::new();
+    let (md, blocks) = if outdated.is_empty() {
+        (md, blocks)
+    } else if accept {
+        let mut text = md.clone();
+
+        for block in outdated.iter().rev() {
+            let runs: Vec<Run> = block
+                .runs
+                .iter()
+                .map(|run| Run {
+                    command: run.command.clone(),
+                    output: current(&run.output),
+                })
+                .collect();
+
+            text.replace_range(block.body.clone(), &body(&runs));
+        }
+
+        std::fs::write(path, &text).map_err(|e| format!("cannot write {}: {e}", path.display()))?;
+        let blocks = self::blocks(&text).map_err(|e| format!("{shown}: {e}"))?;
+
+        (text, blocks)
+    } else {
+        for block in &outdated {
+            version_problems.push(format!(
+                "{shown}:{}: it shows a jaic version other than {}; `jacket doc --accept` updates it",
+                block.line,
+                env!("CARGO_PKG_VERSION")
+            ));
+        }
+
+        (md, blocks)
+    };
     let capture_file = capture_path(path);
     let stored = read_capture(&capture_file)?;
     let capture_shown = format!("{}", capture_file.display());
@@ -639,7 +717,7 @@ pub(super) fn check(
 
     let stored = stored.unwrap_or_default();
     let here = path.parent().unwrap_or(Path::new("."));
-    let mut problems = Vec::new();
+    let mut problems = version_problems;
     let mut fresh = Capture::default();
     let mut rewrites: Vec<(Range<usize>, String)> = Vec::new();
 
@@ -649,7 +727,7 @@ pub(super) fn check(
         if block.cache
             && let Some(old) = old
         {
-            fresh.blocks.push(old.clone());
+            fresh.blocks.push(shown_now(old));
             continue;
         }
 
@@ -670,7 +748,7 @@ pub(super) fn check(
                 .zip(&got)
                 .all(|(old, got)| colours(&old.output) == colours(&got.output))
         {
-            fresh.blocks.push(old.clone());
+            fresh.blocks.push(shown_now(old));
             continue;
         }
 
@@ -691,7 +769,7 @@ pub(super) fn check(
 
         if same {
             problems.push(format!(
-                "{shown}:{}: the colours in {capture_shown} are missing or out of date; `jacket doc --accept` writes them",
+                "{shown}:{}: the colours in {capture_shown} (or the version they show) are missing or out of date; `jacket doc --accept` writes them",
                 block.line
             ));
             continue;
@@ -797,7 +875,7 @@ fn html(runs: &[Run]) -> String {
 
         if !run.output.is_empty() {
             out.push('\n');
-            out.push_str(&ansi_html(&run.output));
+            out.push_str(&ansi_html(&current(&run.output)));
         }
     }
 

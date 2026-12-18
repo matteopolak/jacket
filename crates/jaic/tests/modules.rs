@@ -1075,3 +1075,117 @@ fn a_module_argument_that_reads_type_info_waits_for_a_struct_being_resolved() {
 
     succeeds(&mut c);
 }
+
+/// Name and offset of every member of the program's `#Context`, in layout order.
+fn context_layout(c: &Compiler) -> Vec<(String, u64)> {
+    let ty = c.ty.context_type.expect("the Context was made");
+    let types = &c.ty.types;
+    let info = types.struct_info(types.as_struct(ty).unwrap());
+
+    info.fields
+        .iter()
+        .map(|f| (f.name.map(|n| n.to_string()).unwrap_or_default(), f.offset))
+        .collect()
+}
+
+fn layout_of(files: &[(&str, &str)]) -> Vec<(String, u64)> {
+    let mut c = compiler(files, false);
+
+    succeeds(&mut c);
+    context_layout(&c)
+}
+
+const CONTEXT_MODULES: [(&str, &str); 3] = [
+    (
+        "/lib/Alpha/module.jai",
+        "#add_context zeta: u8; #add_context mid: u64;",
+    ),
+    ("/lib/Beta/module.jai", "#add_context beta_flag: u16;"),
+    ("/lib/Gamma/module.jai", "#add_context alpha_count: u32;"),
+];
+
+fn with_main(main: &str) -> Vec<(&str, &str)> {
+    let mut files = CONTEXT_MODULES.to_vec();
+
+    files.push(("/app/main.jai", main));
+    files
+}
+
+#[test]
+fn context_layout_does_not_depend_on_import_order() {
+    let forward = layout_of(&with_main(
+        "A :: #import \"Alpha\"; B :: #import \"Beta\"; G :: #import \"Gamma\"; #assert size_of(#Context)>0; main :: () {}",
+    ));
+    let reversed = layout_of(&with_main(
+        "G :: #import \"Gamma\"; B :: #import \"Beta\"; A :: #import \"Alpha\"; #assert size_of(#Context)>0; main :: () {}",
+    ));
+    let unnamed = layout_of(&with_main(
+        "#import \"Beta\"; #import \"Alpha\"; #import \"Gamma\"; #assert size_of(#Context)>0; main :: () {}",
+    ));
+
+    for name in ["zeta", "mid", "beta_flag", "alpha_count"] {
+        assert!(
+            forward.iter().any(|(n, _)| n == name),
+            "{name} in {forward:?}"
+        );
+    }
+
+    assert_eq!(forward, reversed);
+    assert_eq!(forward, unnamed);
+}
+
+#[test]
+fn context_layout_does_not_depend_on_the_root_program() {
+    // A program and a library built from the same modules differ in what the root imports first.
+    let program = layout_of(&with_main(
+        "A :: #import \"Alpha\"; B :: #import \"Beta\"; G :: #import \"Gamma\"; #assert size_of(#Context)>0; main :: () {}",
+    ));
+    let library = layout_of(
+        &with_main("#load \"/app/lib.jai\"; #assert size_of(#Context)>0; main :: () {}")
+            .into_iter()
+            .chain([(
+                "/app/lib.jai",
+                "G :: #import \"Gamma\"; B :: #import \"Beta\"; A :: #import \"Alpha\";",
+            )])
+            .collect::<Vec<_>>(),
+    );
+
+    assert_eq!(program, library);
+}
+
+#[test]
+fn context_layout_does_not_depend_on_when_a_module_loads() {
+    let early = layout_of(&with_main(
+        "A :: #import \"Alpha\"; B :: #import \"Beta\"; G :: #import \"Gamma\"; #assert size_of(#Context)>0; main :: () {}",
+    ));
+    // The first two modules are named in an `#insert`ed string and the third in a loaded file,
+    // all after an `#assert` asked for the Context.
+    let late = layout_of(&with_main(
+        "#assert size_of(#Context)>0; #insert \"A :: #import \\\"Alpha\\\"; B :: #import \\\"Beta\\\";\"; #load \"/app/more.jai\"; main :: () {}",
+    ).into_iter().chain([("/app/more.jai", "G :: #import \"Gamma\";")]).collect::<Vec<_>>());
+
+    assert_eq!(early, late);
+}
+
+#[test]
+fn a_context_member_declared_after_the_layout_was_used_is_an_error() {
+    let mut c = compiler(
+        &with_main("B :: #import \"Beta\"; #assert size_of(#Context)>0; main :: () {}"),
+        false,
+    );
+
+    succeeds(&mut c);
+    let error = c
+        .add_source(&jaic::sema::ProgramSource::String(
+            "#add_context late: bool;".into(),
+        ))
+        .expect_err("the Context layout is final");
+
+    assert!(
+        error
+            .render(&c.src.sources)
+            .contains("struct-context-member-late"),
+        "{}",
+        error.render(&c.src.sources)
+    );
+}

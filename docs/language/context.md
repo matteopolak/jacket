@@ -40,6 +40,8 @@ Declarations from `#add_context` are processed before any function is compiled. 
 
 The main program and every module it uses may add members to the context. The compiler adds the base context as its first `add context` operation. [@jblow-stream-2020-07-23-compiler-lets-documenting-2, 0:46:10] [@valigo-2025-10-19-test-runner-from-scratch-advanced, 2:43:50]
 
+The members `#add_context` adds follow the base ones in alphabetical order of their names, so the layout of `Context` depends only on which members exist, not on the order modules are imported or loaded. A host program and a dynamic library built in a separate compile that add the same members agree on every offset, and can pass `context` across the boundary. A member declared after the context was first used is an error.
+
 ## Initialization
 
 Code that the compiler runs when the program begins sets the context up. Setup of a context happens before the context is first used, and teardown happens after that use ends. Temporary storage for a new context is set up before `push_context` is called. [@jblow-stream-2019-01-29-compiler-work, 3:56:26] [@tsoding-daily-2021-02-19-simulating-computer-cellular-automata-day-4, 0:25:50] [@the-audio-programmer-2023-04-17-chowdsp-coding-livestream-9-jai-real, 2:01:13]

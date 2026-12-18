@@ -658,13 +658,15 @@ jobs:
         # qemu-user (docs/maintainers/compiler/targets.md). Add a root there when it passes.
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends qemu-user gcc-s390x-linux-gnu libc6-dev-s390x-cross
+          sudo apt-get install -y --no-install-recommends qemu-user gcc-s390x-linux-gnu libc6-dev-s390x-cross xvfb xauth
+          # Extensions/Desktop links the target's Xlib and GLX, and its tests talk to an X server on the runner.
+          bash tools/ci/apt_install_foreign.sh libx11-dev:s390x libglx-dev:s390x libgl-dev:s390x libxfixes-dev:s390x
           cargo build --locked -p jaic-cli -p jacket
           PYTHONPATH=tools python3 tools/native_libs/build_native_libs.py mbedtls --platform linux-s390x
           cd stdlib
-          grep -v '^#' ../tools/dev/s390x-roots.txt | while read -r root; do
+          xvfb-run -a bash -c 'grep -v "^#" ../tools/dev/s390x-roots.txt | while read -r root; do
             (cd "$root" && "$GITHUB_WORKSPACE/target/debug/jacket" test --runner "qemu-s390x -L /usr/s390x-linux-gnu" -- -target s390x-unknown-linux-gnu) || exit 1
-          done
+          done'
       - name: Linux armv7 stdlib
         id: armv7-stdlib
         if: ${{ !cancelled() && steps.setup.outcome == 'success' && contains(matrix.parts, ',cross,') }}
