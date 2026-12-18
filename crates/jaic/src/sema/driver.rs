@@ -958,14 +958,21 @@ impl Compiler {
             crate::stats::FILE_PATH_COPIES.bump();
 
             let source = self.src.sources.get(FileId(i as u32));
+            let mut name = source.path.to_string();
 
+            // A debugger names generated text by its address, so a breakpoint in it survives
+            // a rebuild that makes the same text.
             if source.is_virtual()
                 && let Some(hub) = crate::debugger::attached()
             {
-                hub.add_source(source.path.to_string(), source.text.to_string());
+                if let Some(address) = self.src.insert_addresses.get(&FileId(i as u32)) {
+                    name.clone_from(address);
+                }
+
+                hub.add_source(name.clone(), source.text.to_string());
             }
 
-            self.out.program.file_paths.push(source.path.to_string());
+            self.out.program.file_paths.push(name);
         }
     }
 

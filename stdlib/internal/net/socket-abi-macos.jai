@@ -4,7 +4,7 @@
 Posix_Api_Sockets :: #import "internal/bindings/posix/sockets";
 Posix_Api_Types :: #import "internal/bindings/posix/types";
 
-libc :: #system_library "libc"; @native(external)
+libc :: #library,system "c"; @native(external)
 #scope_export
 
 __msfilterreq :: Posix_Api_Sockets.__msfilterreq;

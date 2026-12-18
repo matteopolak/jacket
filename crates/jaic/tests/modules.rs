@@ -953,6 +953,32 @@ fn context_additions_from_separate_modules_share_one_field_namespace() {
 }
 
 #[test]
+fn two_imports_declaring_one_foreign_variable_name_it_once() {
+    let declare = "libc :: #system_library \"libc\"; shared_symbol: s32 #elsewhere libc;";
+    let files = [
+        ("/lib/Foo/module.jai", declare),
+        ("/lib/Bar/module.jai", declare),
+        (
+            "/app/main.jai",
+            "#import \"Foo\"; #import \"Bar\"; main :: () { address := *shared_symbol; }",
+        ),
+    ];
+
+    succeeds(&mut compiler(&files, false));
+
+    let other = [
+        ("/lib/Foo/module.jai", declare),
+        (
+            "/lib/Bar/module.jai",
+            "libc :: #system_library \"libc\"; shared_symbol: s64 #elsewhere libc;",
+        ),
+        ("/app/main.jai", files[2].1),
+    ];
+
+    rejects(&mut compiler(&other, false), "`shared_symbol` is ambiguous");
+}
+
+#[test]
 fn import_arguments_may_depend_on_a_run_that_needs_the_context() {
     let (compiler, result) = test_support::compiler::compile_with_stdlib(
         "#import \"Basic\"()(ENABLE_ASSERT = !RELEASE);\n\
@@ -1165,6 +1191,36 @@ fn context_layout_does_not_depend_on_when_a_module_loads() {
     ).into_iter().chain([("/app/more.jai", "G :: #import \"Gamma\";")]).collect::<Vec<_>>());
 
     assert_eq!(early, late);
+}
+
+#[test]
+fn context_members_named_underscore_keep_their_place_whatever_the_load_order() {
+    let layout = |loads: &str| {
+        layout_of(&[
+            ("/lib/Alpha/module.jai", loads),
+            ("/lib/Alpha/a.jai", "#add_context _: u8;"),
+            ("/lib/Alpha/b.jai", "#add_context _: u64;"),
+            ("/lib/Beta/module.jai", "#add_context _: u16;"),
+            (
+                "/app/main.jai",
+                "#import \"Alpha\"; #import \"Beta\"; #assert size_of(#Context)>0; main :: () {}",
+            ),
+        ])
+    };
+    let reversed_imports = layout_of(&[
+        ("/lib/Alpha/module.jai", "#load \"a.jai\"; #load \"b.jai\";"),
+        ("/lib/Alpha/a.jai", "#add_context _: u8;"),
+        ("/lib/Alpha/b.jai", "#add_context _: u64;"),
+        ("/lib/Beta/module.jai", "#add_context _: u16;"),
+        (
+            "/app/main.jai",
+            "#import \"Beta\"; #import \"Alpha\"; #assert size_of(#Context)>0; main :: () {}",
+        ),
+    ]);
+    let forward = layout("#load \"a.jai\"; #load \"b.jai\";");
+
+    assert_eq!(forward, layout("#load \"b.jai\"; #load \"a.jai\";"));
+    assert_eq!(forward, reversed_imports);
 }
 
 #[test]

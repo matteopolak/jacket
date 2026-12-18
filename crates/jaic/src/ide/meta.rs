@@ -68,6 +68,48 @@ pub struct IdeExpansion {
     pub output: String,
     /// `#run`: the value as source text, when it is a scalar, string or type (safe to inline).
     pub literal: Option<String>,
+    /// `#run`: what the code asked of its host that the editor cannot answer for real.
+    pub effects: IdeEffects,
+}
+
+/// What a `#run` asked of its host: the clock, which is read for real and so a snapshot, and
+/// what a sandbox answers with a stand-in. A `#run` that started a process or read an
+/// environment variable the sandbox hides did not compute a value the build would.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct IdeEffects {
+    /// Seconds since 1970 when the code read the clock (the last time it was evaluated).
+    pub clock_at: Option<u64>,
+    /// It tried to start a process, which the sandbox refused.
+    pub process: bool,
+    /// It read an environment variable the sandbox hides.
+    pub environment: bool,
+}
+
+impl IdeEffects {
+    /// What the host was asked between the readings `before` and `after`.
+    pub fn between(before: crate::interp::Effects, after: crate::interp::Effects) -> Self {
+        Self {
+            clock_at: (after.clock != before.clock).then(|| {
+                std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .map_or(0, |d| d.as_secs())
+            }),
+            process: after.process != before.process,
+            environment: after.environment != before.environment,
+        }
+    }
+
+    /// The value would differ in the build: a stand-in answered for something the sandbox
+    /// cannot do.
+    pub fn stand_in(self) -> bool {
+        self.process || self.environment
+    }
+
+    fn merge(&mut self, other: Self) {
+        self.clock_at = other.clock_at.or(self.clock_at);
+        self.process |= other.process;
+        self.environment |= other.environment;
+    }
 }
 
 /// A string literal passed to a parameter of a procedure noted `@Interpolates`: its `%` holes

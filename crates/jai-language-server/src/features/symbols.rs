@@ -179,6 +179,7 @@ impl Session {
         lenses.extend(self.test_code_lenses(uri)?);
         lenses.extend(self.run_code_lenses(uri)?);
         lenses.extend(self.cost_code_lenses(uri)?);
+        lenses.extend(self.insert_lenses(uri)?);
         lenses.sort_by_key(|lens| lens.range.start);
         Ok(lenses)
     }

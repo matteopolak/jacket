@@ -23,7 +23,8 @@
 //! - files that contain an `#insert` or a `#placeholder`;
 //! - declarations with notes, `#c_call`, `#foreign`, `#program_export`, `#compiler`,
 //!   `#expand` (a macro may be named by a `for_expansion` convention) or operator forms, which
-//!   something outside the file reads by name or signature;
+//!   something outside the file reads by name or signature (a `@test` or `@bench` procedure has a
+//!   note, so it is never reported, and what only it calls is used);
 //! - `main`, the entry point, `build` and `get_plugin`, which the compiler and build system
 //!   call; `for_expansion`, which `for` finds by name; names starting with `__`, which the
 //!   compiler reserves for what it looks up itself (the runtime support hooks); and `_` names;

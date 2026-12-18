@@ -29,7 +29,9 @@ impl Compiler {
     /// body in the output, so without its own marker it would report the body's last statement
     /// and a breakpoint on that statement would stop on the step instead of before the statement.
     fn mark_loop_step(&mut self, f: &mut FnCtx, scope: ScopeId, span: Span) {
-        if (span.file == f.file || self.debugs_virtual(span.file)) && !f.b.is_terminated() {
+        if (span.file == f.file || self.debugs_virtual(span.file) || self.debugs_macro_body(f))
+            && !f.b.is_terminated()
+        {
             let (line, col) = self.src.sources.get(span.file).line_col(span.start);
             let debug_scope = self.debug_scope(f, scope, line, col);
 

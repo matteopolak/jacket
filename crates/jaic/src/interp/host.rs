@@ -165,6 +165,11 @@ pub trait Host: Send {
         false
     }
 
+    /// What compile-time code asked of this host that a sandbox fakes or refuses, so far.
+    fn effects(&self) -> Effects {
+        Effects::default()
+    }
+
     /// The directory relative paths start from, when the host keeps its own (`chdir` in a
     /// sandbox); `None` is the process's.
     fn working_directory(&self) -> Option<String> {
@@ -176,6 +181,18 @@ pub trait Host: Send {
     fn service(&mut self, _service: &str, _request: &[u8]) -> crate::service::ServiceReply {
         crate::service::ServiceReply::unavailable("compile-time services are not available here")
     }
+}
+
+/// How often compile-time code asked its host for something a sandbox answers with a stand-in
+/// or cannot do. Counts only grow, so what one run asked is the difference of two readings.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Effects {
+    /// Reads of the clock.
+    pub clock: u64,
+    /// Attempts to start a process (or make the pipes for one).
+    pub process: u64,
+    /// Reads of the environment the sandbox answered as unset.
+    pub environment: u64,
 }
 
 /// Writes to the process's stdout/stderr and links natively.

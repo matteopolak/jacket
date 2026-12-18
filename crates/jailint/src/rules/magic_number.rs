@@ -28,8 +28,8 @@
 //! `#char "a"` or `#char "\\"`. In `<`, `<=`, `>` and `>=` only digits, `a z A Z f F`, space and
 //! `~` are rewritten: the usual ends of a character range.
 //!
-//! Files in a `tests` or `test` folder are skipped unless `magic-number-in-tests` is set: test
-//! data is full of expected values. Generated files are skipped. Off by default.
+//! The body of a `@test` or `@bench` procedure is skipped unless `magic-number-in-tests` is set:
+//! test data is full of expected values. Generated files are skipped. Off by default.
 use jaic::ast::walk::{Node, walk};
 use jaic::ast::{AssignOp, BinOp, ExprKind as E, StmtKind as S, UnOp};
 use jaic::ast::{DeclKind, Expr, ForOver, Spelling, Stmt};
@@ -51,11 +51,21 @@ pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
 };
 
 pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
-    if cx.generated() || (!cx.magic_numbers.in_tests && in_tests(cx)) {
+    if cx.generated() {
         return;
     }
 
+    let tests = test_spans(cx);
+
     for p in cx.checked_procs() {
+        if !cx.magic_numbers.in_tests
+            && tests
+                .iter()
+                .any(|t| t.start <= p.header.span.start && p.header.span.end <= t.end)
+        {
+            continue;
+        }
+
         let text_bytes = text_bytes(cx, &p.body.stmts);
 
         walk(&p.body.stmts, &mut |n, ancestors| {
@@ -352,12 +362,25 @@ fn char_literal(value: f64) -> Option<String> {
     Some(format!("{} \"{text}\"", jaic::lexicon::spelled::CHAR))
 }
 
-/// The file sits in a `tests` or `test` folder.
-fn in_tests(cx: &Cx) -> bool {
-    let path = cx.compiler.src.sources.get(cx.file).path.to_string();
+/// The spans of the procedures with a `@test` or `@bench` note, headers and bodies.
+fn test_spans(cx: &Cx) -> Vec<jaic::source::Span> {
+    cx.procs
+        .iter()
+        .filter(|p| {
+            let notes = p
+                .header
+                .notes
+                .iter()
+                .chain(p.decl.iter().flat_map(|d| &d.notes));
 
-    path.split(['/', '\\'])
-        .rev()
-        .skip(1)
-        .any(|part| part == "tests" || part == "test")
+            notes
+                .map(|n| n.text.trim())
+                .any(|t| t == "test" || t == "bench")
+        })
+        .map(|p| jaic::source::Span {
+            start: p.header.span.start,
+            end: p.body.span.end,
+            file: p.header.span.file,
+        })
+        .collect()
 }

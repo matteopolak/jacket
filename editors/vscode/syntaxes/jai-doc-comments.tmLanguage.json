@@ -132,7 +132,7 @@
       "end": "$"
     },
     "block-heading": {
-      "match": "^(\\s*\\*?[ ]?)((#{1,6})[ ].*)$",
+      "match": "^((?>\\s*(?:\\*[ ]+)?))((#{1,6})[ ].*)$",
       "captures": {
         "2": {
           "name": "markup.heading.jai"
@@ -143,7 +143,7 @@
       }
     },
     "block-bullet": {
-      "match": "^(\\s*\\*?[ ]?)([-*+]|\\d+[.)])(?=[ ])",
+      "match": "^((?>\\s*(?:\\*[ ]+)?))([-*+]|\\d+[.)])(?=[ ])",
       "captures": {
         "2": {
           "name": "punctuation.definition.list.begin.markdown.jai markup.list.unnumbered.jai"

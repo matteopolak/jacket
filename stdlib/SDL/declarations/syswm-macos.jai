@@ -23,7 +23,7 @@ SDL_SysWMinfo :: struct {
     subsystem: SDL_SYSWM_TYPE;
     info: union {
         cocoa: struct {
-            window: *NSWindow #align 8; // < The Cocoa window
+            window: *NSWindow #align 8; // The Cocoa window
         } #align 8;
         // Make sure this union is always 64 bytes (8 64-bit pointers). Be careful not to overflow this if
         // you add a new target!

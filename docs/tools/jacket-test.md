@@ -23,7 +23,7 @@ jacket test --list --list-target --interp -- -os=wasm
 
 ## Where tests are
 
-A test root is a folder with a `tests/` directory.
+A test root is a folder with a `tests/` directory or a `module.jai`.
 
 | File | Kind |
 | --- | --- |
@@ -33,7 +33,19 @@ A test root is a folder with a `tests/` directory.
 | every other `tests/*.jai` | unit test file: all are `#load`ed into one program whose `@test` procedures are the tests |
 | a ```` ```jai ```` block in a doc comment of a library (a root with `module.jai`) | doc test |
 
+| any other `.jai` file in the root with a `@test` or `@bench` procedure | tests beside the code, see below |
+
 Other files below `tests/` are for what the tests `#load` or `#import`.
+
+### Tests beside the code
+
+A `@test` or `@bench` procedure can sit in any `.jai` file of the project, next to the code it tests. Discovery goes by the note, not by the folder: every `.jai` file under the root whose code (not a comment or string) has the note is a test file.
+
+- A file inside a library (the nearest folder above it with a `module.jai`) runs in that module: the test program imports the library by name, so the tests see what the library's own files see. The procedure must not be under `#scope_file`.
+- Any other file is `#load`ed into the unit program like the files of `tests/`, and has to `#import` what it uses.
+- Tests are never compiled into the program `jacket build` writes.
+
+The search leaves out hidden folders, the files git ignores, the paths `[format] ignore` and `[lint] exclude` name, folders with their own `jacket.toml`, and the `tests/` and `benches/` folders of the root, which have their own rules. Filters, `--path`, `--check-only`, `--list` and `--partition` apply to these tests as to the others. Files without a `@test` or `@bench` text are not read further.
 
 All unit test files are one program, so two of them cannot `#load` the same helper file (`module-already-loaded`). Put shared helpers in a folder with a `module.jai` and `#import,dir` it from each.
 

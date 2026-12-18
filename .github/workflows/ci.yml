@@ -313,6 +313,36 @@ jobs:
         # Some tests are skipped because they need what the browser lacks (native libraries, windows); a test that only
         # partly does skips that part itself under `OS == .WASM`. The browser release runs the same check.
         run: node tools/browser/check_playground_stdlib.ts target/ci-wasm
+  bindings-macos:
+    # Some declarations are read from the macOS SDK as well as the Linux and Windows headers, so only a Mac can check
+    # every module (docs/maintainers/tools/native-bindings.md). It runs beside `test`, only when the generator or a
+    # generated file changes, and on nightly and manual runs.
+    name: Generated bindings are current (macos-arm64)
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.jobs), 'bindings-macos')
+    runs-on: macos-15
+    timeout-minutes: 45
+    env:
+      JAIC_STDLIB: ${{ github.workspace }}/stdlib
+      CARGO_INCREMENTAL: '0'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      - run: echo "XDG_CACHE_HOME=$RUNNER_TEMP/cache" >> "$GITHUB_ENV"
+      - uses: ./.github/actions/setup-unix
+        with:
+          leg: ${{ strategy.job-index }}
+          lld: 'true'
+          font: 'false'
+      - uses: ./.github/actions/native-libs-cache
+      - name: Build the native helper libraries
+        run: bash tools/native_libs/ci_native_deps.sh developer
+      - name: Generated bindings are current
+        run: |
+          cargo build --locked -p jaic-cli
+          python3 tools/dev/dev.py ensure-jaifmt
+          (cd tools && PYTHONPATH=. python3 developer_checks/build_developer_bindings.py && PYTHONPATH=. python3 developer_checks/build_generator_platform.py)
+          PYTHONPATH=tools python3 tools/bindings/generator/generate.py --check --jaic target/debug/jaic --formatter target/jaifmt
   test:
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.jobs), 'test')
@@ -412,14 +442,6 @@ jobs:
       - name: macOS sandbox tests
         if: ${{ !cancelled() && matrix.runner == 'macos-15' && contains(matrix.parts, ',rust,') && startsWith(matrix.shard, '1/') }}
         run: python3 tools/run_tests.py -p test_sandbox.py -p test_upstream_sandbox.py
-      # `Extensions/SDL3/declarations.jai` is read from the macOS SDK as well as the Linux and Windows headers, so only
-      # a Mac can check it (docs/maintainers/tools/native-bindings.md).
-      - name: SDL3 declarations are current
-        if: ${{ !cancelled() && steps.setup.outcome == 'success' && matrix.runner == 'macos-15' && contains(matrix.parts, ',rust,') && startsWith(matrix.shard, '1/') }}
-        run: |
-          python3 tools/dev/dev.py ensure-jaifmt
-          (cd tools && PYTHONPATH=. python3 developer_checks/build_developer_bindings.py && PYTHONPATH=. python3 developer_checks/build_generator_platform.py)
-          PYTHONPATH=tools python3 tools/bindings/generator/generate.py --module SDL3 --check --jaic target/debug/jaic --formatter target/jaifmt
       - name: Rust and native execution tests
         id: correctness
         if: ${{ !cancelled() && steps.setup.outcome == 'success' && contains(matrix.parts, ',rust,') }}

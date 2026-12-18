@@ -17,6 +17,31 @@
 // A test runs with a context allocator that fails it on a leak or a bad free, and with temporary
 // storage reset first.
 
+// True when `jacket test` or `jacket bench` compiles the program, false in every other build. Use it
+// to add checks or helpers that only tests need: `#if TESTING { ... }` is not compiled in a normal
+// build, and the editor shows the arm as inactive, not as dead code.
+//
+// ```jai,no_run
+// #import "Basic";
+// #import "Extensions/Testing";
+//
+// #if TESTING {
+//     assert_invariants :: (items: [] int) {
+//         for items assert(it >= 0);
+//     }
+// }
+//
+// push :: (items: *[..] int, value: int) {
+//     array_add(items, value);
+//     #if TESTING assert_invariants(items.*);
+// }
+// ```
+//
+// `jacket test` sets it where it imports this module, through the module's program parameters
+// (`#import "Extensions/Testing"()(TESTING = true)`), so a program that sets it itself gets the
+// same.
+#module_parameters()(TESTING := false);
+
 // The test that is running. `name` is `parent/child` inside a subtest.
 Test :: struct {
     name: string;

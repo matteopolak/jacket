@@ -329,6 +329,21 @@ impl Compiler {
         expected: Option<TypeId>,
         span: Span,
     ) -> Result<Operand> {
+        // The literal 2^127 only exists to be negated: `-170141183460469231731687303715884105728`
+        // is the `s128` minimum, an untyped constant as `-9223372036854775808` is.
+        if op == UnOp::Neg
+            && a.parens.is_none()
+            && let E::Int(v, spelling) = &a.kind
+            && v.get() == 1 << 127
+        {
+            return Ok(Operand::Const {
+                ty: TypeId::S64,
+                value: Value::Int(i128::MIN),
+                untyped: true,
+                origin: Origin::Literal(*spelling),
+            });
+        }
+
         let inner = self.check_expr(
             f,
             scope,

@@ -23,10 +23,10 @@ Start it with `jacket lsp` or by running `jailsp`; it talks to the editor over s
   - a cast, or a value that does not fit its type.
 
   Lint rules with a fix include the unused ones: *Delete* or *Export* an unused private declaration, remove an unused variable, parameter, import, note or suppression. A fix that changes what the program means is offered but never preferred.
-- **Code lenses.** *Run test* and *Debug test* above `@test` procedures, and *Run* and *Debug* above a program's `main`.
+- **Code lenses.** *Run test* and *Debug test* above `@test` procedures in any file, beside the code they test or in `tests/`, and *Run* and *Debug* above a program's `main`.
 - **Formatting.** Whole file, a range, or as you type, through [`jaifmt`](../tools/jaifmt.md) with the project's `[format]` settings.
 - **Linked editing.** Edits a local variable, parameter or loop name together with its uses.
-- **Expansions.** The `jai.showExpansion` command shows what an `#insert`, `#run` or macro produced.
+- **Expansions.** The `jai.showExpansion` command shows what an `#insert`, `#run` or macro produced. A lens above each `#insert` offers `jai.showExpansion` (*Show generated code*) and `jai.showExpansionBeside`, or says the compile has not made the text yet. The text of an `#insert` is the document as generated, at the address the compile-time debugger names it by.
 - **`jacket.toml`.** Completion, hover and checks for the project file ([details](jacket-toml-in-the-editor.md)).
 
 Code in an `#if OS == ...` branch that the current target skips is checked by compiling for the other targets.
@@ -51,9 +51,23 @@ The server reads these settings. Each editor page shows where to set them.
 | `codeLens.run` | `true` | Run and debug lenses over `main`. |
 | `formatter.path` | empty | The `jaifmt` to use. Empty looks next to the server, then on `PATH`. |
 | `trusted` | `true` | `false` runs no compile-time code ([workspace trust](workspace-trust.md)). |
+| `compileTime.runInEditor` | `true` | In a trusted workspace, run compile-time code with the real environment and compile-time services. `false` runs it in a sandbox ([what compile-time code can do](#compile-time-code-in-the-editor)). |
 | `indexing` | asks | `programs` checks the project except its test programs, `all` checks every file and `open` checks only open files. Unset, the editor asks the first time you open a project and remembers the answer. |
 
 Environment variables are in the [reference](../tools/environment.md).
+
+## Compile-time code in the editor
+
+In a trusted workspace the server runs your `#run` code to show its value as an inlay hint after the `#run`, and to check the code that depends on it.
+
+- **Clock.** Reading the time gives the real time (UTC). A `#run` that reads the clock keeps the value from its last evaluation. It runs again only when its body or something it reads changes, not as time passes. Its hover says when it was evaluated, and the build uses its own time.
+- **Processes.** The editor does not start processes (`run_command`, `create_process`). A `#run` that tries shows `= (needs the build: starts a process)` and no value, even when the code has a fallback for a failed process, because the fallback is not what the build computes. The hover explains it.
+- **Environment.** With `compileTime.runInEditor` on, `getenv` reads the real environment. Off, the sandbox hides it, and a `#run` that reads a variable shows `(needs the build: reads the environment)`. "Replace #run with its value" is not offered for a value that needed the build or read the clock.
+- **Files.** Reads see your open buffers and the files on disk. Writes stay in memory and never reach the disk, and the editor produces no executables or objects.
+- **Network.** Not available; the code fails at its place.
+- **Edits.** Changing a `#run` block, or a procedure it calls, runs it again, as a fresh check would.
+
+An untrusted workspace runs none of this ([workspace trust](workspace-trust.md)).
 
 ## Indexing progress
 

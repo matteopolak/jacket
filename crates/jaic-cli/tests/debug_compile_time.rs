@@ -561,6 +561,24 @@ fn stepping_goes_over_calls_into_them_and_through_a_defer() {
 }
 
 #[test]
+fn stepping_over_a_library_call_stops_on_the_next_line() {
+    // The library procedures are built when the run first calls them, which parks the run for
+    // the compiler: the step must outlive that.
+    let seen = walk("step_library.jai", 5, &["next", "next", "next", "next"]);
+
+    assert_eq!(
+        seen,
+        [
+            at("anonymous_procedure", 5),
+            at("anonymous_procedure", 6),
+            at("anonymous_procedure", 7),
+            at("anonymous_procedure", 8),
+            at("anonymous_procedure", 9),
+        ]
+    );
+}
+
+#[test]
 fn stepping_out_of_the_last_frame_ends_the_step_instead_of_wandering() {
     let seen = walk("steps.jai", 18, &["next", "next"]);
 
@@ -1018,6 +1036,8 @@ fn a_condition_that_cannot_be_read_stops_and_says_why() {
     );
 }
 
+#[path = "debug_compile_time/libraries.rs"]
+mod libraries;
 #[path = "debug_compile_time/metaprograms.rs"]
 mod metaprograms;
 #[path = "debug_compile_time/threads.rs"]

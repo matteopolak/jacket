@@ -55,6 +55,13 @@ w := 4;
  * ```
  * - item
 // ^ punctuation.definition.list.begin.markdown.jai
+   * Text after the leading star
+// ^ - punctuation.definition.list.begin.markdown.jai
+   * * starred item
+// ^ - punctuation.definition.list.begin.markdown.jai
+//   ^ punctuation.definition.list.begin.markdown.jai
+ * # Heading
+// ^^^^^^^^^ markup.heading.jai
  */
 v := 5;
 

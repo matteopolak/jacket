@@ -14,6 +14,7 @@
 #[allow(dead_code, reason = "only `archive` and what it returns are fuzzed")]
 #[path = "../../../crates/jaic/src/interp/native/windows_imports.rs"]
 mod coff_imports;
+mod codec;
 mod codeview;
 mod coverage;
 mod dap;
@@ -32,6 +33,7 @@ mod metaprogram;
 mod program_memory;
 mod windows_imports;
 
+pub use codec::codec;
 pub use codeview::codeview;
 pub use coverage::coverage;
 pub use dap::dap;

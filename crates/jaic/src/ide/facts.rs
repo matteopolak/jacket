@@ -234,6 +234,12 @@ pub struct IdeFacts {
     /// (`Compiler::release_lowered_code`), by whatever was being checked: a body, or a
     /// declaration or struct instance it reached for the first time.
     pub(crate) closed_calls: u64,
+    /// The compiled functions that compile-time code could have executed: what each run's entry
+    /// reaches by calls and by the procedure values its data holds.
+    pub(crate) ran_funcs: HashSet<crate::ir::FuncId>,
+    /// The procedures of `ran_funcs`. Compile-time code ran their bodies once; an edited body
+    /// would need running again, which a finished compile no longer does.
+    pub(crate) ran_procs: HashSet<ProcId>,
     /// The unit of checking that is running, which owns the facts recorded now.
     pub(crate) owner: Owner,
     /// Type of each checked expression of the recorded files, by span, as each owner checked

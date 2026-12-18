@@ -23,9 +23,23 @@ main :: () {
     Input.update_window_events();
     key := cast(Input.Key_Code) #char "A";
 
+    // The window becomes key when the application has finished activating, which the run loop does after the call
+    // that asked for it. The event can come with any of the next updates, so this waits for it, with a bound.
     native_message(first, "makeKeyWindow");
-    Input.update_window_events();
-    assert(has_window_event(first, .GAINED_FOCUS));
+    gained := false;
+
+    for 1..600 {
+        Input.update_window_events();
+
+        if has_window_event(first, .GAINED_FOCUS) {
+            gained = true;
+            break;
+        }
+
+        sleep_milliseconds(5);
+    }
+
+    assert(gained);
     assert(Input.input_application_has_focus);
     native_key(first, true);
     Input.update_window_events();

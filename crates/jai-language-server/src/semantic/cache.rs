@@ -117,6 +117,10 @@ pub(crate) struct Cache {
     /// Workspace trust is withheld: compiles run no compile-time code (see
     /// `IdeFacts::untrusted`). Survives `reset`; change it with `set_trusted`.
     untrusted: bool,
+    /// Trusted compile-time code runs with real effects (the real environment and the
+    /// compile-time services); otherwise in the sandbox, which answers what it cannot do with
+    /// stand-ins the hints flag. Survives `reset`; change it with `set_run_in_editor`.
+    run_in_editor: bool,
     /// Leave unobservable library bodies unchecked (see `compile::Mode`); change it with
     /// `set_defer_library_bodies`.
     defer_library_bodies: bool,
@@ -204,6 +208,7 @@ impl Default for Cache {
             replaced: (0, 0),
             parses: shared_parses(),
             untrusted: false,
+            run_in_editor: true,
             defer_library_bodies: true,
             limits: CheckLimits::default(),
             recorded: BTreeMap::new(),
@@ -270,6 +275,7 @@ impl Cache {
             replaced: self.replaced,
             stdlib: self.stdlib.clone(),
             untrusted: self.untrusted,
+            run_in_editor: self.run_in_editor,
             defer_library_bodies: self.defer_library_bodies,
             limits: self.limits,
             workers,
@@ -370,6 +376,15 @@ impl Cache {
             untrusted: !trusted,
             ..self.emptied()
         };
+    }
+
+    /// Whether trusted compile-time code runs with real effects. A change drops every compile
+    /// kept: its values were those of the other setting.
+    pub(crate) fn set_run_in_editor(&mut self, on: bool) {
+        if self.run_in_editor != on {
+            self.forget_compiles();
+            self.run_in_editor = on;
+        }
     }
 
     /// The limits compiles run under. A change drops every compile kept: its errors and its
@@ -1036,6 +1051,7 @@ impl Cache {
             stdlib: Arc::clone(&self.stdlib),
             mode: Mode {
                 untrusted: self.untrusted,
+                run_in_editor: self.run_in_editor,
                 defer_library_bodies: self.defer_library_bodies,
                 limits: self.limits,
             },

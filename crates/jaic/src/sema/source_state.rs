@@ -68,6 +68,9 @@ pub struct SourceState {
     /// Where each `#insert`ed string file was inserted: the editor shows a declaration in
     /// generated text at the `#insert` that wrote it.
     pub insert_sites: HashMap<FileId, Span>,
+    /// The address a debugger names each `#insert`ed string file by (`generated`), kept only
+    /// while one is attached.
+    pub(in crate::sema) insert_addresses: HashMap<FileId, String>,
     /// The files and strings the program was given, kept in a cross build so the host twin loads
     /// the same program (`sema::host_twin`). Empty otherwise.
     pub(in crate::sema) program_sources: Vec<super::ProgramSource>,
@@ -129,6 +132,7 @@ impl SourceState {
             provided_texts: HashMap::default(),
             insert_depth: HashMap::default(),
             insert_sites: HashMap::default(),
+            insert_addresses: HashMap::default(),
             program_sources: Vec::default(),
             twin_outbox: Vec::default(),
             import_trace: super::ImportTrace::default(),

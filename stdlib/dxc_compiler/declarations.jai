@@ -360,10 +360,19 @@ IDxcCompilerArgs :: struct {
     // This can be passed directly to the argCount parameter of the `Compile()` method.
     virtual_GetCount :: (this: *IDxcCompilerArgs) -> u32 #cpp_method #foreign dxcompiler "_ZN16IDxcCompilerArgs8GetCountEv";
     // Add additional arguments to this list of compiler arguments.
+    //
+    // - pArguments: Array of pointers to arguments to add.
+    // - argCount: Number of arguments to add.
     virtual_AddArguments :: (this: *IDxcCompilerArgs, pArguments: *LPCWSTR, argCount: u32) -> HRESULT #cpp_method #foreign dxcompiler "_ZN16IDxcCompilerArgs12AddArgumentsEPPKwj";
     // Add additional UTF-8 encoded arguments to this list of compiler arguments.
+    //
+    // - pArguments: Array of pointers to UTF-8 arguments to add.
+    // - argCount: Number of arguments to add.
     virtual_AddArgumentsUTF8 :: (this: *IDxcCompilerArgs, pArguments: *LPCSTR, argCount: u32) -> HRESULT #cpp_method #foreign dxcompiler "_ZN16IDxcCompilerArgs16AddArgumentsUTF8EPPKcj";
     // Add additional defines to this list of compiler arguments.
+    //
+    // - pDefines: Array of defines.
+    // - defineCount: Number of defines.
     virtual_AddDefines :: (this: *IDxcCompilerArgs, pDefines: *DxcDefine, defineCount: u32) -> HRESULT #cpp_method #foreign dxcompiler "_ZN16IDxcCompilerArgs10AddDefinesEPK9DxcDefinej";
 }
 
@@ -692,8 +701,19 @@ IDxcLinker :: struct {
     // But these bindings can be useful if you need to call the parent implementation in a sub-struct’s overwritten method
     // or need to create a vtable yourself.
     // Register a library with name to reference it later.
+    //
+    // - pLibName: Name of the library.
+    // - pLib: Library blob.
     virtual_RegisterLibrary :: (this: *IDxcLinker, pLibName: LPCWSTR, pLib: *IDxcBlob) -> HRESULT #cpp_method #foreign dxcompiler "_ZN10IDxcLinker15RegisterLibraryEPKwP8IDxcBlob";
     // Links the shader and produces a shader blob that the Direct3D runtime can use.
+    //
+    // - pEntryName: Entry point name.
+    // - pTargetProfile: shader profile to link.
+    // - pLibNames: Array of library names to link.
+    // - libCount: Number of libraries to link.
+    // - pArguments: Array of pointers to arguments.
+    // - argCount: Number of arguments.
+    // - ppResult: Linker output status, buffer, and errors.
     virtual_Link :: (this: *IDxcLinker, pEntryName: LPCWSTR, pTargetProfile: LPCWSTR, pLibNames: *LPCWSTR, libCount: u32, pArguments: *LPCWSTR, argCount: u32, ppResult: **IDxcOperationResult) -> HRESULT #cpp_method #foreign dxcompiler "_ZN10IDxcLinker4LinkEPKwS1_PKS1_jS3_jPP19IDxcOperationResult";
 }
 
@@ -860,6 +880,15 @@ IDxcUtils :: struct {
     // Use this with interfaces such as ID3D12ShaderReflection.
     virtual_CreateReflection :: (this: *IDxcUtils, pData: *DxcBuffer, iid: *IID, ppvReflection: **void) -> HRESULT #cpp_method #foreign dxcompiler "_ZN9IDxcUtils16CreateReflectionEPK9DxcBufferRK5_GUIDPPv";
     // Build arguments that can be passed to the Compile method.
+    //
+    // - pSourceName: Optional file name for pSource. Used in errors and include handlers.
+    // - pEntryPoint: Entry point name (-E).
+    // - pTargetProfile: Shader profile to compile (-T).
+    // - pArguments: Array of pointers to arguments.
+    // - argCount: Number of arguments.
+    // - pDefines: Array of defines.
+    // - defineCount: Number of defines.
+    // - ppArgs: Arguments you can use with `Compile()` method.
     virtual_BuildArguments :: (this: *IDxcUtils, pSourceName: LPCWSTR, pEntryPoint: LPCWSTR, pTargetProfile: LPCWSTR, pArguments: *LPCWSTR, argCount: u32, pDefines: *DxcDefine, defineCount: u32, ppArgs: **IDxcCompilerArgs) -> HRESULT #cpp_method #foreign dxcompiler "_ZN9IDxcUtils14BuildArgumentsEPKwS1_S1_PS1_jPK9DxcDefinejPP16IDxcCompilerArgs";
     // Retrieve the hash and contents of a shader PDB.
     //
@@ -1164,8 +1193,18 @@ IDxcCompiler3 :: struct {
     // - Compile a library to a library target (-T `lib_*`)
     // - Compile a root signature (-T `rootsig_*`),
     // - Preprocess HLSL source (-P).
+    // - pSource: Source text to compile.
+    // - pArguments: Array of pointers to arguments.
+    // - argCount: Number of arguments.
+    // - pIncludeHandler: user-provided interface to handle include directives (optional).
+    // - riid: Interface ID for the result.
+    // - ppResult: [IDxcResult]: status, buffer, and errors.
     virtual_Compile :: (this: *IDxcCompiler3, pSource: *DxcBuffer, pArguments: *LPCWSTR, argCount: u32, pIncludeHandler: *IDxcIncludeHandler, riid: *IID, ppResult: *LPVOID) -> HRESULT #cpp_method #foreign dxcompiler "_ZN13IDxcCompiler37CompileEPK9DxcBufferPPKwjP18IDxcIncludeHandlerRK5_GUIDPPv";
     // Disassemble a program.
+    //
+    // - pObject: Program to disassemble: dxil container or bitcode.
+    // - riid: Interface ID for the result.
+    // - ppResult: [IDxcResult]: status, disassembly text, and errors.
     virtual_Disassemble :: (this: *IDxcCompiler3, pObject: *DxcBuffer, riid: *IID, ppResult: *LPVOID) -> HRESULT #cpp_method #foreign dxcompiler "_ZN13IDxcCompiler311DisassembleEPK9DxcBufferRK5_GUIDPPv";
 }
 
@@ -1217,6 +1256,10 @@ IDxcValidator :: struct {
     // But these bindings can be useful if you need to call the parent implementation in a sub-struct’s overwritten method
     // or need to create a vtable yourself.
     // Validate a shader.
+    //
+    // - pShader: Shader to validate.
+    // - Flags: Validation flags.
+    // - ppResult: Validation output status, buffer, and errors.
     virtual_Validate :: (this: *IDxcValidator, pShader: *IDxcBlob, Flags: u32, ppResult: **IDxcOperationResult) -> HRESULT #cpp_method #foreign dxcompiler "_ZN13IDxcValidator8ValidateEP8IDxcBlobjPP19IDxcOperationResult";
 }
 
@@ -1257,6 +1300,11 @@ IDxcValidator2 :: struct {
     // But these bindings can be useful if you need to call the parent implementation in a sub-struct’s overwritten method
     // or need to create a vtable yourself.
     // Validate a shader with optional debug bitcode.
+    //
+    // - pShader: Shader to validate.
+    // - Flags: Validation flags.
+    // - pOptDebugBitcode: Optional debug module bitcode to provide line numbers.
+    // - ppResult: Validation output status, buffer, and errors.
     virtual_ValidateWithDebug :: (this: *IDxcValidator2, pShader: *IDxcBlob, Flags: u32, pOptDebugBitcode: *DxcBuffer, ppResult: **IDxcOperationResult) -> HRESULT #cpp_method #foreign dxcompiler "_ZN14IDxcValidator217ValidateWithDebugEP8IDxcBlobjP9DxcBufferPP19IDxcOperationResult";
 }
 
@@ -1369,6 +1417,9 @@ IDxcAssembler :: struct {
     // But these bindings can be useful if you need to call the parent implementation in a sub-struct’s overwritten method
     // or need to create a vtable yourself.
     // Assemble DXIL in LL or LLVM bitcode to DXIL container.
+    //
+    // - pShader: Shader to assemble.
+    // - ppResult: Assembly output status, buffer, and errors.
     virtual_AssembleToContainer :: (this: *IDxcAssembler, pShader: *IDxcBlob, ppResult: **IDxcOperationResult) -> HRESULT #cpp_method #foreign dxcompiler "_ZN13IDxcAssembler19AssembleToContainerEP8IDxcBlobPP19IDxcOperationResult";
 }
 
@@ -1689,6 +1740,8 @@ IDxcVersionInfo2 :: struct {
     // Normally you should call them via the vtable.
     // But these bindings can be useful if you need to call the parent implementation in a sub-struct’s overwritten method
     // or need to create a vtable yourself.
+    // - pCommitCount: The total number commits.
+    // - pCommitHash: The SHA of the latest commit. Must be `CoTaskMemFree()`'d.
     virtual_GetCommitInfo :: (this: *IDxcVersionInfo2, pCommitCount: *u32, pCommitHash: **u8) -> HRESULT #cpp_method #foreign dxcompiler "_ZN16IDxcVersionInfo213GetCommitInfoEPjPPc";
 }
 
@@ -1729,6 +1782,7 @@ IDxcVersionInfo3 :: struct {
     // Normally you should call them via the vtable.
     // But these bindings can be useful if you need to call the parent implementation in a sub-struct’s overwritten method
     // or need to create a vtable yourself.
+    // - pVersionString: Custom version string for compiler. Must be `CoTaskMemFree()`'d.
     virtual_GetCustomVersionString :: (this: *IDxcVersionInfo3, pVersionString: **u8) -> HRESULT #cpp_method #foreign dxcompiler "_ZN16IDxcVersionInfo322GetCustomVersionStringEPPc";
 }
 

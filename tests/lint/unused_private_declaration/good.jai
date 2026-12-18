@@ -31,6 +31,17 @@ Tagged :: struct {
 
 on_exit :: () #c_call {}
 
+// A test and a benchmark are entry points; what only they call is used.
+helper_for_tests :: () {}
+helper_for_benchmarks :: () {}
+
+private_check :: () {
+    helper_for_tests();
+} @test
+private_speed :: () {
+    helper_for_benchmarks();
+} @bench
+
 #scope_export
 
 visible :: () {}

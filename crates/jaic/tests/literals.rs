@@ -135,8 +135,15 @@ fn scalar_float_intrinsics_reject_inconsistent_signatures() {
 }
 
 #[test]
-fn hex_float_spellings_require_four_eight_or_sixteen_digits() {
-    for literal in ["0h0", "0h123", "0h12345", "0h123456789", "0h123456789abcde"] {
+fn hex_float_spellings_require_four_eight_sixteen_or_thirty_two_digits() {
+    for literal in [
+        "0h0",
+        "0h123",
+        "0h12345",
+        "0h123456789",
+        "0h123456789abcde",
+        "0h123456789abcdef0123456789abcde",
+    ] {
         let mut c = bare_compiler();
         let result = c.compile_sources(&[ProgramSource::String(format!("value :: {literal};"))]);
 
@@ -147,7 +154,7 @@ fn hex_float_spellings_require_four_eight_or_sixteen_digits() {
     }
 
     check(
-        "#assert(type_of(0h3c00) == float32); #assert(type_of(0h3f800000) == float32); #assert(type_of(0h3ff0000000000000) == float64);",
+        "#assert(type_of(0h3c00) == float16); #assert(type_of(0h3f800000000000000000000000000000) == float128); #assert(type_of(0h3f800000) == float32); #assert(type_of(0h3ff0000000000000) == float64);",
     );
 }
 

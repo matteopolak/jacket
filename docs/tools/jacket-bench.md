@@ -1,6 +1,6 @@
 # `jacket bench`
 
-`jacket bench` runs the procedures that have a `@bench` note. It builds them optimized, measures each in its own process, and reports in the manner of criterion: time per iteration with a bootstrap confidence interval, the change against a saved baseline with a p-value and a verdict, and outliers. Discovery, `-E` filters, notes such as `@only`, and `--format` are those of [`jacket test`](jacket-test.md).
+`jacket bench` runs the procedures that have a `@bench` note. It builds them optimized, measures each in its own process, and reports in the manner of criterion: time per iteration with a bootstrap confidence interval, the change against a saved baseline with a p-value and a verdict, and outliers. Discovery (a `@bench` procedure in `benches/`, `tests/`, or any other `.jai` file of the project, including a library's own files; see [tests beside the code](jacket-test.md#tests-beside-the-code)), `-E` filters, notes such as `@only`, and `--format` are those of [`jacket test`](jacket-test.md).
 
 How to write and read benchmarks is in the [benchmarking chapter](../book/benchmarking.md); this page covers how the runner works.
 

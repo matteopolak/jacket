@@ -271,10 +271,24 @@ pub(super) fn prepare(
     }
 
     let mut roots: Vec<discover::Root> = Vec::new();
+    let ignore = loaded.as_ref().map_or_else(Vec::new, |l| {
+        jacket_config::test_roots::ignore_patterns(&l.config)
+    });
     let import_dirs = jaic_cli_args::arguments::import_dirs(&toolchain.flags);
 
     for dir in discover::roots(&args.path, test_paths, project_dir, cwd) {
-        match discover::Root::read(dir, &stdlib, &jaic, &import_dirs, &mut doc_files, !bench) {
+        match discover::Root::read(
+            dir,
+            &stdlib,
+            &jaic,
+            &import_dirs,
+            &mut doc_files,
+            !bench,
+            &discover::Scan {
+                project: project_dir,
+                ignore: &ignore,
+            },
+        ) {
             Ok(mut root) => {
                 root.drop_excluded(target, &settings.needs);
 
@@ -306,7 +320,15 @@ pub(super) fn prepare(
     let _ = std::fs::remove_dir_all(&work);
     let root_flags: Vec<_> = roots
         .iter()
-        .map(|r| build::root_flags(&r.dir, r.library, &toolchain.stdlib))
+        .map(|r| {
+            let mut flags = build::root_flags(&r.dir, r.library, &toolchain.stdlib);
+
+            for dir in r.modules.iter().filter_map(|m| m.import_dir.as_ref()) {
+                flags.extend(["-import_dir".into(), build::path_text(dir)]);
+            }
+
+            flags
+        })
         .collect();
 
     if args.watch {
@@ -384,17 +406,34 @@ pub(super) fn choose(
 
             unit.retain(|file| super::expr_could_select(expr, file, root, cwd));
             root.unit = unit;
+
+            let mut modules = std::mem::take(&mut root.modules);
+
+            for module in &mut modules {
+                module
+                    .files
+                    .retain(|file| super::expr_could_select(expr, file, root, cwd));
+            }
+
+            modules.retain(|module| !module.files.is_empty());
+            root.modules = modules;
         }
     }
 
     let programs: Vec<_> = roots
         .iter()
         .flat_map(|root| {
-            root.unit.iter().chain(&root.golden).filter(move |file| {
-                filter_expr
-                    .as_ref()
-                    .is_none_or(|expr| super::expr_could_select(expr, file, root, cwd))
-            })
+            let beside = root.modules.iter().flat_map(|m| &m.files);
+
+            root.unit
+                .iter()
+                .chain(beside)
+                .chain(&root.golden)
+                .filter(move |file| {
+                    filter_expr
+                        .as_ref()
+                        .is_none_or(|expr| super::expr_could_select(expr, file, root, cwd))
+                })
         })
         .cloned()
         .collect();

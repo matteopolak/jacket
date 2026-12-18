@@ -50,6 +50,9 @@ pub(super) struct Block {
     /// The folder of offline repositories the commands run against (see [`world`]), from the
     /// guide's folder.
     pub world: Option<String>,
+    /// Whether the commands run as on a UTF-8 terminal, so output shows Unicode glyphs. An image
+    /// always does.
+    pub unicode: bool,
     /// The name of the image the capture is also written as, beside the guide (`name.svg`).
     pub svg: Option<String>,
     /// The text between the fences, in the markdown.
@@ -93,6 +96,7 @@ pub(super) fn blocks(md: &str) -> Result<Vec<Block>, String> {
                 let mut cache = false;
                 let mut world = None;
                 let mut svg = None;
+                let mut unicode = false;
 
                 for word in words {
                     match word.split_once('=') {
@@ -100,9 +104,10 @@ pub(super) fn blocks(md: &str) -> Result<Vec<Block>, String> {
                         Some(("world", dir)) => world = Some(dir.to_owned()),
                         Some(("svg", name)) => svg = Some(name.to_owned()),
                         None if word == "cache" => cache = true,
+                        None if word == "unicode" => unicode = true,
                         _ => {
                             return Err(format!(
-                                "line {line}: unknown console setting `{word}`; the settings are `cwd=FOLDER`, `world=FOLDER`, `svg=NAME` and `cache`"
+                                "line {line}: unknown console setting `{word}`; the settings are `cwd=FOLDER`, `world=FOLDER`, `svg=NAME`, `unicode` and `cache`"
                             ));
                         }
                     }
@@ -113,6 +118,7 @@ pub(super) fn blocks(md: &str) -> Result<Vec<Block>, String> {
                     cwd,
                     cache,
                     world,
+                    unicode: unicode || svg.is_some(),
                     svg,
                     body: 0..0,
                     runs: Vec::new(),
@@ -537,9 +543,9 @@ fn run_commands(
     let mut out = Vec::new();
     let mut env = env.to_vec();
 
-    // A block that becomes an image shows what a UTF-8 terminal prints: the pipe the output is
+    // A block that becomes an image, or says `unicode`, shows what a UTF-8 terminal prints: the pipe the output is
     // read from is not a terminal, so the layout is chosen outright.
-    if block.svg.is_some() {
+    if block.unicode {
         env.push((
             jacket_config::env::DIAGNOSTICS.name.into(),
             "unicode".into(),

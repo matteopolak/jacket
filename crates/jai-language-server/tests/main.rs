@@ -259,6 +259,8 @@ mod rename;
 mod replay;
 #[path = "resilience.rs"]
 mod resilience;
+#[path = "run_hints.rs"]
+mod run_hints;
 #[path = "run_lenses.rs"]
 mod run_lenses;
 #[path = "sandbox_unavailable.rs"]
@@ -303,6 +305,8 @@ mod stdio_undo_clears_error;
 mod suggestion_actions;
 #[path = "test_lenses.rs"]
 mod test_lenses;
+#[path = "tests_count_as_used.rs"]
+mod tests_count_as_used;
 #[path = "text_work.rs"]
 mod text_work;
 #[path = "token_splice.rs"]

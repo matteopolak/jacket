@@ -23,9 +23,9 @@ SDL_SysWMinfo :: struct {
     subsystem: SDL_SYSWM_TYPE;
     info: union {
         win: struct {
-            window: HWND #align 8; // < The window handle
-            hdc: HDC; // < The window device context
-            hinstance: HINSTANCE; // < The instance handle
+            window: HWND #align 8; // The window handle
+            hdc: HDC; // The window device context
+            hinstance: HINSTANCE; // The instance handle
         } #align 8;
         // Make sure this union is always 64 bytes (8 64-bit pointers). Be careful not to overflow this if
         // you add a new target!
@@ -89,10 +89,10 @@ SDL_SysWMmsg :: struct {
     subsystem: SDL_SYSWM_TYPE;
     msg: union {
         win: struct {
-            hwnd: HWND #align 8; // < The window for the message
-            msg: u32; // < The type of message
-            wParam: WPARAM; // < WORD message parameter
-            lParam: LPARAM; // < LONG message parameter
+            hwnd: HWND #align 8; // The window for the message
+            msg: u32; // The type of message
+            wParam: WPARAM; // WORD message parameter
+            lParam: LPARAM; // LONG message parameter
         } #align 8;
         // Can't have an empty union
         dummy: s32;

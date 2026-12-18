@@ -93,6 +93,8 @@ mod prerequisites;
 mod run_installed;
 #[path = "target_catalogue.rs"]
 mod target_catalogue;
+#[path = "tests_beside_code.rs"]
+mod tests_beside_code;
 #[path = "version_closed_pipe.rs"]
 mod version_closed_pipe;
 #[path = "workspace_cli.rs"]

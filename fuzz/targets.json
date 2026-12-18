@@ -121,6 +121,12 @@
     "seeds": "raw",
     "seed_limit": 4096
   },
+  "codec": {
+    "max_len": 4096,
+    "timeout": 5,
+    "seeds": "raw",
+    "seed_limit": 4096
+  },
   "codeview": {
     "max_len": 1024,
     "timeout": 5,

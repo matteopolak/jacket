@@ -395,3 +395,40 @@ fn a_library_helper_is_reported_unless_public_code_or_a_spelling_outside_the_com
         ]
     );
 }
+
+#[test]
+fn a_test_or_benchmark_is_an_entry_point_and_what_only_it_calls_is_used() {
+    let root = project(
+        "test-entry",
+        &[(
+            "main.jai",
+            "only_tests :: () {}\nonly_bench :: () {}\nunused :: () {}\ncheck :: () { only_tests(); } @test\n#scope_file\nprivate_check :: () { only_tests(); } @test\nspeed :: () { only_bench(); } @bench\n#scope_export\nmain :: () {}\n",
+        )],
+    );
+
+    assert_eq!(dead(&root), ["main.jai:unused"]);
+}
+
+#[test]
+fn a_private_module_helper_that_only_a_test_beside_it_calls_is_used() {
+    let root = project(
+        "test-in-module",
+        &[("main.jai", "#import \"Lib\";\nmain :: () { api(); }\n")],
+    );
+
+    std::fs::create_dir_all(root.join("stdlib/Lib")).unwrap();
+    std::fs::create_dir_all(root.join("stdlib/internal/lib")).unwrap();
+    std::fs::write(root.join("stdlib/internal/lib/module.jai"), "").unwrap();
+    std::fs::write(
+        root.join("stdlib/Lib/module.jai"),
+        "#load \"../internal/fragment.jai\";\napi :: () {}\n",
+    )
+    .unwrap();
+    std::fs::write(
+        root.join("stdlib/internal/fragment.jai"),
+        "#scope_module\nmodule_only :: () {}\nunused_too :: () {}\ncheck :: () { module_only(); } @test\n",
+    )
+    .unwrap();
+
+    assert_eq!(dead_in_library(&root), ["fragment.jai:unused_too"]);
+}

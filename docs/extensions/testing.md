@@ -106,6 +106,28 @@ To find the line, the allocator walks the stack to the first frame outside the s
 
 A failed `assert`, a crash or an `exit` ends the test's process. `jacket test` reports from what the process wrote and starts a fresh process for the remaining tests.
 
+### Code for tests only
+
+`TESTING` is true when `jacket test` or `jacket bench` compiles the program and false in every other build. `#if TESTING { ... }` adds checks or helpers that only tests need, and a normal build does not compile them. The editor shows an untaken `#if TESTING` arm as inactive, not as dead code.
+
+```jai,no_run
+#import "Basic";
+#import "Extensions/Testing";
+
+#if TESTING {
+    assert_invariants :: (items: [] int) {
+        for items assert(it >= 0);
+    }
+}
+
+push :: (items: *[..] int, value: int) {
+    array_add(items, value);
+    #if TESTING assert_invariants(items.*);
+}
+```
+
+`jacket test` sets it as a program parameter of this module (`#import "Extensions/Testing"()(TESTING = true)`), so a program can set it the same way.
+
 ### The test program
 
 The Discovery plugin (`Discovery/module.jai`, run as `+Extensions/Testing/Discovery`) collects `@test` and `@bench` procedures after type checking. It adds a table and an entry point, `__jacket_test_main`, that calls `run_tests`; the program's own `main` is not called.

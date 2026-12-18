@@ -87,7 +87,7 @@ use self::calls::{FrameExit, suspended};
 use self::frames::{ExecState, Frame, ValueStack};
 use self::globals::GlobalMem;
 pub(crate) use self::globals::ZeroedBlock;
-pub use self::host::{Hook, Host, LocationLayout, NativeHost, PendingDataGlobal};
+pub use self::host::{Effects, Hook, Host, LocationLayout, NativeHost, PendingDataGlobal};
 pub use self::rets::Rets;
 pub use self::trap::{Trap, TrapDetails, TrapFrame, TrapKind};
 pub use self::window::Window;

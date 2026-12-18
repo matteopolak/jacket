@@ -23,6 +23,7 @@ fn main() {
         "jailint_fix" => jai_fuzz_harness::jailint_fix,
         "jacket_config" => jai_fuzz_harness::jacket_config,
         "jacket_dep" => jai_fuzz_harness::jacket_dep,
+        "codec" => jai_fuzz_harness::codec,
         "windows_imports" => jai_fuzz_harness::windows_imports,
         "doc_diagnostic" => jai_fuzz_harness::doc_diagnostic,
         "coverage" => jai_fuzz_harness::coverage,

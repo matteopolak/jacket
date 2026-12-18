@@ -359,12 +359,13 @@ mod tests {
             ("0h3f800000", false),
             ("0h3f80_0000", false),
             ("0h3ff0000000000000", true),
+            ("0h3ff00000000000000000000000000000", true),
             ("0H3FF0_0000_0000_0000", true),
         ] {
             let precision = float_literal_precision(text, 1.0);
 
             assert_eq!(precision.defaults_to_float64, float64, "{text}");
-            assert!(!precision.requires_float64, "{text}");
+            assert_eq!(precision.requires_float64, float64, "{text}");
         }
     }
 

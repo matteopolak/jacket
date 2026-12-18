@@ -277,6 +277,33 @@ fn a_condition_made_of_literals_warns_and_one_made_from_the_target_dims() {
 }
 
 #[test]
+fn an_arm_chosen_by_the_testing_constant_is_dimmed() {
+    // `TESTING` of `Extensions/Testing` is a program parameter that `jacket test` sets.
+    let module = "#module_parameters()(TESTING := false);\nhelper :: () {}\n";
+    let main = "#import \"Tools\";\nmain :: () {\n    #if TESTING { only_in_tests := 1; }\n    helper();\n}\n";
+    let mut s = test_support::lsp::virtual_session(
+        &[
+            ("/testing/modules/Tools/module.jai", module),
+            ("/testing/main.jai", main),
+            ("/testing/prelude/module.jai", ""),
+        ],
+        &["/testing/modules"],
+        Some("/testing/prelude/module.jai"),
+    );
+    let main_uri = test_support::lsp::file_uri("/testing/main.jai");
+
+    s.open(main_uri.clone(), 1, main.into()).unwrap();
+    assert_eq!(
+        ranges_of(&s, &main_uri, main, Kind::Dead),
+        Vec::<String>::new()
+    );
+    assert_eq!(
+        ranges_of(&s, &main_uri, main, Kind::Inactive),
+        ["#if TESTING { only_in_tests := 1; }"]
+    );
+}
+
+#[test]
 fn an_arm_chosen_by_a_module_parameter_is_dimmed() {
     let module = "#module_parameters (DEBUG: bool = false);\nlog :: () {\n    #if DEBUG { verbose := 1; }\n}\n";
     let main = "Tools :: #import \"Tools\";\nmain :: () { Tools.log(); }\n";

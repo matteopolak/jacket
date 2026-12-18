@@ -334,6 +334,8 @@ pub struct Session {
     /// Whether the workspace may run its compile-time code, as `semantic::Cache` has it, kept
     /// here so it can be read while the cache is borrowed.
     workspace_trusted: Cell<bool>,
+    /// See `set_run_in_editor`.
+    run_in_editor: Cell<bool>,
     token_history: RefCell<BTreeMap<DocumentUri, tokens::TokenHistory>>,
 }
 
@@ -417,6 +419,7 @@ impl Session {
             published_lints: RefCell::default(),
             kept_decorations: RefCell::default(),
             workspace_trusted: Cell::new(true),
+            run_in_editor: Cell::new(true),
             token_history: RefCell::default(),
         };
 

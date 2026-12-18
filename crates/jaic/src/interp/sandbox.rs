@@ -465,6 +465,12 @@ pub struct SandboxHost {
     /// `getenv` reads the process's real environment (the language server in a trusted
     /// workspace); otherwise every variable is unset.
     pub real_environment: bool,
+    /// `clock_gettime`, `gettimeofday` and `time` read the operating system's clocks instead of
+    /// the fixed virtual clock (the language server). Sleeping still only moves the virtual
+    /// clock, which is added to what is read.
+    pub real_clock: bool,
+    /// What compile-time code asked that this host fakes or refuses (see `Effects`).
+    effects: super::host::Effects,
     /// `getenv` results by (name, value); they stay valid for the whole run, like libc's.
     environment_texts: HashMap<(String, String), u64>,
     /// When the wall-clock limit started and how long it is (`stop_after`).
@@ -1052,6 +1058,10 @@ impl Host for SandboxHost {
         (!self.cwd.is_empty()).then(|| host_path(&self.cwd).to_string_lossy().into_owned())
     }
 
+    fn effects(&self) -> super::host::Effects {
+        self.effects
+    }
+
     fn service(&mut self, service: &str, request: &[u8]) -> crate::service::ServiceReply {
         let Some(services) = &self.services else {
             return crate::service::ServiceReply::unavailable(
@@ -1112,6 +1122,10 @@ impl Host for SharedHost {
 
     fn working_directory(&self) -> Option<String> {
         self.0.borrow().working_directory()
+    }
+
+    fn effects(&self) -> super::host::Effects {
+        self.0.borrow().effects
     }
 
     fn stop_requested(&self) -> bool {

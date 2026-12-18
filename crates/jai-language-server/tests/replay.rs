@@ -763,7 +763,7 @@ fn body_edits_replace_the_body_in_the_kept_compile() {
             "the dead code is reported"
         );
 
-        let earlier = dead.replace("return a + b;", "sum := a;\n    sum += b;\n    return sum;");
+        let earlier = dead.replace("    r.y *= k;", "    r.y *= k;\n    r.y += 0;");
 
         r.set("main.jai", &earlier);
         assert_eq!(r.check_round("body in front"), 0, "body in front compiled");

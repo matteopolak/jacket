@@ -376,6 +376,7 @@ dependencies = [
  "jai-language-server",
  "jai-wasm",
  "jaic",
+ "jaic-codec",
  "jaic-debug",
  "jaic-native",
  "toml",

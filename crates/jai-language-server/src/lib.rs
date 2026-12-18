@@ -181,13 +181,15 @@ impl std::error::Error for Error {
 }
 
 /// `macro` marks a procedure declared `#expand`; `documentation` marks code in a comment's Jai
-/// code block; `deprecated` marks a use of something marked `#deprecated`.
+/// code block; `deprecated` marks a use of something marked `#deprecated`; `test` marks a `@test`
+/// or `@bench` note.
 pub const TOKEN_MODIFIERS: &[&str] = &[
     "declaration",
     "readonly",
     "macro",
     "documentation",
     "deprecated",
+    "test",
 ];
 
 /// Hand the pages a compile freed back to the system: `large_alloc` on Unix, mimalloc on Windows.

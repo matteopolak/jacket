@@ -15,48 +15,93 @@ libmediandk :: #library,system "mediandk"; @native(external)
 
 #scope_export
 
+// Magic version number for an Android OS build which has not yet turned into an official release,
+// for comparison against `__ANDROID_API__`. See
+// https://android.googlesource.com/platform/bionic/+/main/docs/defines.md.
 __ANDROID_API_FUTURE__ :: 10000;
+// Names the Gingerbread API level (9), for comparison against `__ANDROID_API__`.
 __ANDROID_API_G__ :: 9;
+// Names the Ice-Cream Sandwich API level (14), for comparison against `__ANDROID_API__`.
 __ANDROID_API_I__ :: 14;
+// Names the Jellybean API level (16), for comparison against `__ANDROID_API__`.
 __ANDROID_API_J__ :: 16;
+// Names the Jellybean MR1 API level (17), for comparison against `__ANDROID_API__`.
 __ANDROID_API_J_MR1__ :: 17;
+// Names the Jellybean MR2 API level (18), for comparison against `__ANDROID_API__`.
 __ANDROID_API_J_MR2__ :: 18;
+// Names the KitKat API level (19), for comparison against `__ANDROID_API__`.
 __ANDROID_API_K__ :: 19;
+// Names the Lollipop API level (21), for comparison against `__ANDROID_API__`.
 __ANDROID_API_L__ :: 21;
+// Names the Lollipop MR1 API level (22), for comparison against `__ANDROID_API__`.
 __ANDROID_API_L_MR1__ :: 22;
+// Names the Marshmallow API level (23), for comparison against `__ANDROID_API__`.
 __ANDROID_API_M__ :: 23;
+// Names the Nougat API level (24), for comparison against `__ANDROID_API__`.
 __ANDROID_API_N__ :: 24;
+// Names the Nougat MR1 API level (25), for comparison against `__ANDROID_API__`.
 __ANDROID_API_N_MR1__ :: 25;
+// Names the Oreo API level (26), for comparison against `__ANDROID_API__`.
 __ANDROID_API_O__ :: 26;
+// Names the Oreo MR1 API level (27), for comparison against `__ANDROID_API__`.
 __ANDROID_API_O_MR1__ :: 27;
+// Names the Pie API level (28), for comparison against `__ANDROID_API__`.
 __ANDROID_API_P__ :: 28;
+// Names the Android 10 (aka "Q" or "Quince Tart") API level (29), for comparison against
+// `__ANDROID_API__`.
 __ANDROID_API_Q__ :: 29;
+// Names the Android 11 (aka "R" or "Red Velvet Cake") API level (30), for comparison against
+// `__ANDROID_API__`.
 __ANDROID_API_R__ :: 30;
+// Names the Android 12 (aka "S" or "Snowcone") API level (31), for comparison against
+// `__ANDROID_API__`.
 __ANDROID_API_S__ :: 31;
+// Names the Android 13 (aka "T" or "Tiramisu") API level (33), for comparison against
+// `__ANDROID_API__`.
 __ANDROID_API_T__ :: 33;
+// Names the Android 14 (aka "U" or "UpsideDownCake") API level (34), for comparison against
+// `__ANDROID_API__`.
 __ANDROID_API_U__ :: 34;
+// Names the Android 15 (aka "V" or "VanillaIceCream") API level (35), for comparison against
+// `__ANDROID_API__`.
 __ANDROID_API_V__ :: 35;
+// Set to 1 if this is an NDK, unset otherwise. See
+// https://android.googlesource.com/platform/bionic/+/master/docs/defines.md.
 __ANDROID_NDK__ :: 1;
+// Major version of this NDK.
+//
+// For example: 16 for r16.
 __NDK_MAJOR__ :: 27;
+// Minor version of this NDK.
+//
+// For example: 0 for r16 and 1 for r16b.
 __NDK_MINOR__ :: 2;
+// Set to 0 if this is a release build, or 1 for beta 1, 2 for beta 2, and so on.
 __NDK_BETA__ :: 0x0;
+// Build number for this NDK.
+//
+// For a local development build of the NDK, this is 0.
 __NDK_BUILD__ :: 12479018;
+// Set to 1 if this is a canary build, 0 if not.
 __NDK_CANARY__ :: 0x0;
+// Manifest constants.
 JNI_FALSE :: 0x0;
 JNI_TRUE :: 1;
 JNI_VERSION_1_1 :: 0x00010001;
 JNI_VERSION_1_2 :: 0x00010002;
 JNI_VERSION_1_4 :: 0x00010004;
 JNI_VERSION_1_6 :: 0x00010006;
-JNI_OK :: 0x0;
-JNI_ERR :: -1;
-JNI_EDETACHED :: -2;
-JNI_EVERSION :: -3;
-JNI_ENOMEM :: -4;
-JNI_EEXIST :: -5;
-JNI_EINVAL :: -6;
-JNI_COMMIT :: 1;
-JNI_ABORT :: 2;
+JNI_OK :: 0x0; // no error
+JNI_ERR :: -1; // generic error
+JNI_EDETACHED :: -2; // thread detached from the VM
+JNI_EVERSION :: -3; // JNI version error
+JNI_ENOMEM :: -4; // Out of memory
+JNI_EEXIST :: -5; // VM already created
+JNI_EINVAL :: -6; // Invalid argument
+JNI_COMMIT :: 1; // copy content, do not free buffer
+JNI_ABORT :: 2; // free buffer w/o copying back
+// Bit shift for the action bits holding the pointer index as defined by
+// #AMOTION_EVENT_ACTION_POINTER_INDEX_MASK.
 AMOTION_EVENT_ACTION_POINTER_INDEX_SHIFT :: 8;
 // Backward compatibility: this macro used to be misspelled.
 ANDROID_BITMAP_RESUT_SUCCESS :: 0;
@@ -2806,7 +2851,7 @@ AChoreographerFrameCallbackData_getPreferredFrameTimelineIndex :: (data: *AChore
 // Gets the token used by the platform to identify the frame timeline at the given `index`. q
 // Available since API level 33.
 //
-// - index: index of a frame timeline, in \f( [0, FrameTimelinesLength) \f). See
+// - index: index of a frame timeline, in `[0, FrameTimelinesLength)`. See
 //   [AChoreographerFrameCallbackData_getFrameTimelinesLength]
 AChoreographerFrameCallbackData_getFrameTimelineVsyncId :: (data: *AChoreographerFrameCallbackData, index: u64) -> AVsyncId #c_call #foreign libandroid;
 // Gets the time in nanoseconds at which the frame described at the given `index` is expected to be
@@ -2814,7 +2859,7 @@ AChoreographerFrameCallbackData_getFrameTimelineVsyncId :: (data: *AChoreographe
 //
 // Available since API level 33.
 //
-// - index: index of a frame timeline, in \f( [0, FrameTimelinesLength) \f). See
+// - index: index of a frame timeline, in `[0, FrameTimelinesLength)`. See
 //   [AChoreographerFrameCallbackData_getFrameTimelinesLength]
 AChoreographerFrameCallbackData_getFrameTimelineExpectedPresentationTimeNanos :: (data: *AChoreographerFrameCallbackData, index: u64) -> s64 #c_call #foreign libandroid;
 // Gets the time in nanoseconds at which the frame described at the given `index` needs to be ready
@@ -2822,7 +2867,7 @@ AChoreographerFrameCallbackData_getFrameTimelineExpectedPresentationTimeNanos ::
 //
 // Available since API level 33.
 //
-// - index: index of a frame timeline, in \f( [0, FrameTimelinesLength) \f). See
+// - index: index of a frame timeline, in `[0, FrameTimelinesLength)`. See
 //   [AChoreographerFrameCallbackData_getFrameTimelinesLength]
 AChoreographerFrameCallbackData_getFrameTimelineDeadlineNanos :: (data: *AChoreographerFrameCallbackData, index: u64) -> s64 #c_call #foreign libandroid;
 
@@ -3595,7 +3640,7 @@ ASensorList :: *ASensorRef;
 // Get a reference to the sensor manager. [ASensorManager] is a singleton per package as different
 // packages may have access to different sensors.
 //
-// Deprecated: Use `ASensorManager_getInstanceForPackage(const char*)` instead.
+// **Deprecated:** Use `ASensorManager_getInstanceForPackage(const char*)` instead.
 //
 // Example:
 //

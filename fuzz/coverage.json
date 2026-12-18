@@ -19,6 +19,8 @@
     "jaic": {"targets": ["lexer", "parser", "check", "interp", "generated", "metaprogram", "program_memory", "windows_imports"]},
     "jaic-syntax": {"targets": ["lexer", "parser", "jaifmt"]},
     "jaic-native": {"targets": ["codeview"]},
+    "jaic-codec": {"targets": ["codec"]},
+    "jaic-codec-derive": {"exempt": "a procedural macro that runs on the project's own source at build time; the forms it writes are fuzzed through jaic-codec"},
     "jai-wasm": {"targets": ["jaifmt"]},
     "jai-language-server": {"targets": ["lsp", "lsp_json", "lsp_edits", "lsp_workspace", "lsp_typing", "lsp_incremental", "typing_session", "workspace_session"]},
     "jailint": {"targets": ["jailint_fix"]},

@@ -21,8 +21,8 @@ SDL_SysWMinfo :: struct {
     subsystem: SDL_SYSWM_TYPE;
     info: union {
         x11: struct {
-            display: *Display #align 8; // < The X11 display
-            window: Window; // < The X11 window
+            display: *Display #align 8; // The X11 display
+            window: Window; // The X11 window
         } #align 8;
         // Make sure this union is always 64 bytes (8 64-bit pointers). Be careful not to overflow this if
         // you add a new target!

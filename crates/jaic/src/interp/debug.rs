@@ -67,6 +67,8 @@ pub(super) struct DebugState {
     pub(super) parked: Vec<Parked>,
     /// The thread that asked for the step under way.
     step_thread: i64,
+    /// Steps of parked runs, held as the compiler runs other code for them (`begin_run`).
+    held_steps: Vec<(Step, i64)>,
     /// Threads that gave up the baton, by slot: where each stood (native scheduler).
     pub(super) parked_threads: std::collections::BTreeMap<usize, (Vec<Call>, Option<Loc>)>,
     handles: Vec<Handle>,
@@ -86,6 +88,7 @@ impl DebugState {
                 table: HashMap::default(),
                 step: Step::Run,
                 step_thread: 0,
+                held_steps: Vec::new(),
                 trap_reported: false,
                 run: 0,
                 bases: Vec::new(),
@@ -99,9 +102,30 @@ impl DebugState {
 
     /// A new outermost call starts: a step that was under way in an earlier one is over, since
     /// stepping out of a `#run` has no caller worth showing.
-    pub(super) fn begin_run(&mut self) {
+    ///
+    /// When a parked run is waiting for the compiler, the call is the compiler's own work for
+    /// that run (it runs a `#run` the missing procedure needs), not a new run: the parked run's
+    /// step is held until `end_run`, and the work stops only at breakpoints. Returns whether a
+    /// step was held.
+    pub(super) fn begin_run(&mut self) -> bool {
         self.run += 1;
+
+        let held = !self.parked.is_empty();
+
+        if held {
+            self.held_steps.push((self.step, self.step_thread));
+        }
+
         self.step = Step::Run;
+        held
+    }
+
+    /// The call `begin_run` started ended.
+    pub(super) fn end_run(&mut self, held: bool) {
+        if held && let Some((step, thread)) = self.held_steps.pop() {
+            self.step = step;
+            self.step_thread = thread;
+        }
     }
 
     /// The base address of frame `i`, when it is known.

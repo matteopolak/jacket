@@ -102,6 +102,8 @@ Float constants are written without an `F` suffix. Integer and floating-point ty
 
 A variable, parameter or member declared from an untyped float constant (`x := 1.0;`) is a `float32`. A constant declaration (`X :: 1.0;`) stays untyped and keeps `float64` precision, and a declared type wins. See [untyped float constants](../extensions/float-locals.md).
 
+A `0h` bit pattern is not an untyped constant: its digit count gives its type and its bits are kept exactly. 4 digits are a `float16`, 8 a `float32`, 16 a `float64` and 32 a `float128`, so `x := 0h3FF0_0000_0000_0000;` is a `float64`. Other digit counts are an error.
+
 ```jai
 x := 1.0;           // float32
 X :: 0.1;           // untyped: cast(float64) X == 0.1

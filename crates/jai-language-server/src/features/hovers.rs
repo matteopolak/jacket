@@ -1,13 +1,68 @@
 //! Hovers over expansions, links, directives, casts and contextual using filters.
 use std::path::Path;
 
-use jaic::ide::meta::{IdeExpansion, IdeExpansionKind};
+use jaic::ide::meta::{IdeEffects, IdeExpansion, IdeExpansionKind};
 
 use super::directive_at;
 use crate::DocumentUri;
 use crate::analysis::TokenKind;
 use crate::hover::{Block, HoverText, Inline};
 use crate::session::Session;
+
+/// What the `@test` and `@bench` notes do, for a hover over one (`note` is its spelling).
+fn test_note_hover(note: &str) -> Option<HoverText> {
+    let (about, how) = match note {
+        "@test" => (
+            "Run by `jacket test`",
+            "filter with `jacket test <name>`, or run just this one with `jacket test --exact <name>`",
+        ),
+        "@bench" => ("Run by `jacket bench`", "filter with `jacket bench <name>`"),
+        _ => return None,
+    };
+
+    Some(HoverText::new(vec![
+        Block::Code(note.into()),
+        Block::Para(vec![Inline::Text(format!(
+            "{about}; {how}. It is found by this note in any `.jai` file of the project, not by the folder it is in."
+        ))]),
+    ]))
+}
+
+/// What a `#run` asked for that the editor did not do: the editor's answer is not the build's.
+/// `None` when the value is the code's own.
+pub(crate) fn needs_build(effects: IdeEffects) -> Option<String> {
+    let mut asked = Vec::new();
+
+    if effects.process {
+        asked.push("starts a process");
+    }
+
+    if effects.environment {
+        asked.push("reads the environment");
+    }
+
+    (!asked.is_empty()).then(|| asked.join(" and "))
+}
+
+/// The sentence a hover adds to a `#run` that read the clock: the value is a snapshot.
+pub(crate) fn clock_note(effects: IdeEffects) -> Option<String> {
+    let at = effects.clock_at?;
+    let day = at % 86_400;
+
+    Some(format!(
+        "Read the clock when last evaluated, at {:02}:{:02}:{:02} UTC (the build will use its own time).",
+        day / 3600,
+        day % 3600 / 60,
+        day % 60
+    ))
+}
+
+/// The sentence a hover adds to a `#run` the editor could not compute.
+pub(crate) fn needs_build_note(why: &str) -> String {
+    format!(
+        "This code {why}, which the editor did not do, so it shows no value: the build runs it for real."
+    )
+}
 
 impl Session {
     /// What an expansion produced, for a hover. Produced code comes last, in sections of
@@ -56,7 +111,15 @@ impl Session {
                 HoverText::new(blocks)
             }
             IdeExpansionKind::Run => {
-                let mut blocks = if e.texts.iter().all(String::is_empty) {
+                let mut blocks = if let Some(why) = needs_build(e.effects) {
+                    vec![
+                        Block::Para(vec![
+                            Inline::Code(jaic::lexicon::spelled::RUN.into()),
+                            Inline::Text(format!(" needs the build ({why})")),
+                        ]),
+                        Block::Note(vec![Inline::Text(needs_build_note(&why))]),
+                    ]
+                } else if e.texts.iter().all(String::is_empty) {
                     directive_said(jaic::lexicon::directive::RUN, " returns nothing").blocks
                 } else if e.texts.len() > 1 {
                     vec![
@@ -71,6 +134,10 @@ impl Session {
                 } else {
                     vec![Block::Code(format!("#run = {}: {}", e.texts[0], e.detail))]
                 };
+
+                if let Some(note) = clock_note(e.effects) {
+                    blocks.push(Block::Note(vec![Inline::Text(note)]));
+                }
 
                 if !e.output.is_empty() {
                     blocks.push(Block::Section("prints".into()));
@@ -147,6 +214,11 @@ impl Session {
         let doc = self.document(uri).ok()?;
         let (_, token) = crate::session::tokens_at(&analysis.tokens, byte)
             .find(|(_, t)| t.kind == TokenKind::Directive)?;
+
+        if let Some(text) = test_note_hover(token.spelling(&doc.text)) {
+            return Some((token.span.start, token.span.end, text));
+        }
+
         let word = directive_at(&doc.text, token.span.start)?;
         let expansion = matches!(
             word,

@@ -3,7 +3,7 @@
 // the tests and an entry point, `__jacket_test_main`, that runs them (Testing's `run_tests`).
 // The program's own `main`, if it has one, stays as it is and does not run.
 //
-// Its one option, `list`, is for a program that is only listed (`jacket test --list`): the
+// Its option `list` is for a program that is only listed (`jacket test --list`): the
 // `@compile_time` tests are named but not run, since nothing will replay what they report.
 // It prints what it found on standard output as records, the framing the
 // test program's own records use (`\x02`, the kind, each field after `\x1f`, then `\x03`):
@@ -14,8 +14,10 @@
 //     discovered  last: everything above is out
 // Printing works for a target whose compile-time code cannot write files (`-os wasm`).
 //
-// Only procedures of the main program are collected, and only those at file level outside
-// `#scope_file`, since the table is added at the top level and has to name them.
+// Procedures of the main program are collected, and those of the modules named with `module=NAME`
+// (a library whose files hold tests next to its code). Only those at file level outside
+// `#scope_file` count, since the table is added at the top level and has to name them; the program
+// imports each named module, so the table reaches them.
 
 // Returns the plugin; the compiler calls it when the module is named with `+` on the command line.
 get_plugin :: () -> *Metaprogram_Plugin {
@@ -40,6 +42,7 @@ Discovery :: struct {
     found: [..] Found;
     added: bool;
     list: bool; // the `list` option
+    modules: [..] string; // the `module=NAME` options
 }
 
 Found :: struct {
@@ -60,6 +63,8 @@ init :: (plugin: *Metaprogram_Plugin, options: [] string) -> bool {
     for options {
         if it == "list" {
             (cast(*Discovery) plugin).list = true;
+        } else if begins_with(it, "module=") {
+            array_add(*(cast(*Discovery) plugin).modules, copy_string(string.{ it.count - 7, it.data + 7 }));
         } else {
             print("Testing/Discovery: unknown option '%'\n", it);
 
@@ -71,7 +76,7 @@ init :: (plugin: *Metaprogram_Plugin, options: [] string) -> bool {
 }
 
 log_help :: (plugin: *Metaprogram_Plugin) {
-    print("Testing/Discovery: takes the option `list` (name the compile-time tests without running them); it prints the tests it found and the code it adds, for jacket test.\n");
+    print("Testing/Discovery: takes the options `list` (name the compile-time tests without running them) and `module=NAME` (also collect the tests of that module); it prints the tests it found and the code it adds, for jacket test.\n");
 }
 
 // Names the entry point before any source is added: another plugin may add some in its `add_source`, and a
@@ -169,6 +174,12 @@ bench_note_problem :: (notes: [] *Code_Note) -> string {
     return "";
 }
 
+is_listed :: (discovery: *Discovery, name: string) -> bool {
+    for discovery.modules if it == name return true;
+
+    return false;
+}
+
 collect :: (discovery: *Discovery, typechecked: *Message_Typechecked) {
     for typechecked.declarations {
         declaration := it.expression;
@@ -180,7 +191,8 @@ collect :: (discovery: *Discovery, typechecked: *Message_Typechecked) {
         if !kind continue;
 
         load := declaration.enclosing_load;
-        if !load || !load.enclosing_import || load.enclosing_import.module_type != .MAIN_PROGRAM continue;
+        if !load || !load.enclosing_import continue;
+        if load.enclosing_import.module_type != .MAIN_PROGRAM && !is_listed(discovery, load.enclosing_import.module_name) continue;
 
         file := load.fully_pathed_filename;
         line := cast(s64) declaration.l0;

@@ -55,8 +55,12 @@ MOJOSHADER_SRC_PROFILE_HLSL_PS_1_4 :: "hlsl_ps_1_4";
 MOJOSHADER_SRC_PROFILE_HLSL_PS_2_0 :: "hlsl_ps_2_0";
 MOJOSHADER_SRC_PROFILE_HLSL_PS_3_0 :: "hlsl_ps_3_0";
 MOJOSHADER_AST_DATATYPE_CONST :: 1 << 31;
-// For determining the version of MojoShader you are using: const int `compiled_against` =
-// [MOJOSHADER_VERSION]; const int `linked_against` = `MOJOSHADER_version()`;
+// For determining the version of MojoShader you are using:
+//
+// ```c
+// const int compiled_against = MOJOSHADER_VERSION;
+// const int linked_against = MOJOSHADER_version();
+// ```
 //
 // The version is a single integer that increments, not a major/minor value.
 //
@@ -64,9 +68,12 @@ MOJOSHADER_AST_DATATYPE_CONST :: 1 << 31;
 // this number meant something, but even there it wasn't reliable. With git, this number no longer
 // exists at all.
 MOJOSHADER_version :: () -> s32 #c_call #foreign libmojoshader;
-// For determining the revision control changeset of MojoShader you are using: const char
-// *`compiled_against` = [MOJOSHADER_CHANGESET]; const char *`linked_against` =
-// `MOJOSHADER_changeset()`;
+// For determining the revision control changeset of MojoShader you are using:
+//
+// ```c
+// const char *compiled_against = MOJOSHADER_CHANGESET;
+// const char *linked_against = MOJOSHADER_changeset();
+// ```
 //
 // The version is an arbitrary, null-terminated ASCII string. It is probably a hash that represents
 // a revision control changeset, and can't be compared to any other string to determine chronology.

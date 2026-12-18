@@ -20,6 +20,7 @@ use std::process::Command;
 use std::sync::{Arc, Mutex};
 
 use super::deps_store::{Program, Store};
+use super::discover::Module;
 use super::exec::{self, Demux, Invocation, OutputOneStart, Piece, Started};
 use super::listing_cache;
 
@@ -273,6 +274,7 @@ pub(crate) enum Listing {
 /// waiting process is a compiler held in memory, so the caller bounds how many there are.
 pub(super) fn unit(
     files: &[PathBuf],
+    modules: &[Module],
     root_flags: &[String],
     work: &Path,
     toolchain: &Toolchain,
@@ -280,18 +282,26 @@ pub(super) fn unit(
     warm: bool,
 ) -> Result<Built, String> {
     std::fs::create_dir_all(work).map_err(|e| format!("cannot create {}: {e}", work.display()))?;
-    let mut loads = String::from("// Written by `jacket test`: every unit test file of a root.\n");
-
-    for file in files {
-        loads.push_str(&format!("#load {};\n", literal(file)));
-    }
-
+    let loads = root_text(files, modules);
     let root = work.join("tests.jai");
 
     write(&root, &loads)?;
 
+    let options = module_options(modules);
+
     if listing.is_some() || toolchain.interp {
-        return interpreted(&loads, &root, work, root_flags, toolchain, listing, warm);
+        return interpreted(
+            &Interpreted {
+                loads: &loads,
+                root: &root,
+                work,
+                root_flags,
+                options: &options,
+            },
+            toolchain,
+            listing,
+            warm,
+        );
     }
 
     let wasm = targets_wasm(toolchain);
@@ -321,7 +331,7 @@ pub(super) fn unit(
         command.arg("-coverage");
     }
 
-    command.args(&plugins).arg(PLUGIN);
+    command.args(&plugins).arg(PLUGIN).args(&options);
     let found = records(&run_jaic(&mut command, toolchain)?);
     let program = crate::compile::reported_executable(&report)?;
 
@@ -341,17 +351,13 @@ pub(super) fn unit(
 /// including the procedures nothing calls, without building or running anything.
 pub(super) fn check_unit(
     files: &[PathBuf],
+    modules: &[Module],
     root_flags: &[String],
     work: &Path,
     toolchain: &Toolchain,
 ) -> Result<(), String> {
     std::fs::create_dir_all(work).map_err(|e| format!("cannot create {}: {e}", work.display()))?;
-    let mut loads = String::from("// Written by `jacket test`: every unit test file of a root.\n");
-
-    for file in files {
-        loads.push_str(&format!("#load {};\n", literal(file)));
-    }
-
+    let loads = root_text(files, modules);
     let root = work.join("tests.jai");
 
     write(&root, &loads)?;
@@ -371,14 +377,18 @@ pub(super) fn check_unit(
 /// needs the tests to plan the run: the process that will run the first tests is started now and
 /// prints them as soon as the plugin has found them.
 fn interpreted(
-    loads: &str,
-    root: &Path,
-    work: &Path,
-    root_flags: &[String],
+    input: &Interpreted<'_>,
     toolchain: &Toolchain,
     listing: Option<Listing>,
     warm: bool,
 ) -> Result<Built, String> {
+    let Interpreted {
+        loads,
+        root,
+        work,
+        root_flags,
+        options,
+    } = *input;
     let list = listing.is_some();
     // A listing does not depend on the target or the part of a split, so what an earlier run
     // found is used while no file it read has changed. A run that measures coverage needs the
@@ -413,6 +423,7 @@ fn interpreted(
     args.extend(root_flags.iter().cloned());
     args.extend(toolchain.deps_args(Program::Text(loads), root_flags, true)?);
     args.push(PLUGIN.into());
+    args.extend(options.iter().cloned());
 
     if list {
         // Nothing runs afterwards, so the plugin leaves the `@compile_time` tests unrun too.
@@ -484,6 +495,42 @@ fn interpreted(
     }
 
     Ok(result)
+}
+
+/// What `interpreted` compiles and with which plugin options.
+struct Interpreted<'a> {
+    loads: &'a str,
+    root: &'a Path,
+    work: &'a Path,
+    root_flags: &'a [String],
+    options: &'a [String],
+}
+
+/// The root file of a unit test program: it loads every file and imports each library whose own
+/// files hold tests (the plugin collects their tests).
+fn root_text(files: &[PathBuf], modules: &[Module]) -> String {
+    let mut text = String::from("// Written by `jacket test`: every unit test file of a root.\n");
+
+    // The first import of the module sets it for the whole program (`TESTING`).
+    text.push_str("#import \"Extensions/Testing\"()(TESTING = true);\n");
+
+    for file in files {
+        text.push_str(&format!("#load {};\n", literal(file)));
+    }
+
+    for module in modules {
+        text.push_str(&format!("#import {};\n", literal(Path::new(&module.name))));
+    }
+
+    text
+}
+
+/// The Discovery options that name the libraries with tests of their own.
+fn module_options(modules: &[Module]) -> Vec<String> {
+    modules
+        .iter()
+        .map(|module| format!("module={}", module.name))
+        .collect()
 }
 
 /// `flags` without the plugins (`+Name` and the options after it, up to the next flag), and the
@@ -1039,6 +1086,7 @@ mod tests {
         let built = |name: &str, warm: bool| {
             unit(
                 &[PathBuf::from("/t/a.jai")],
+                &[],
                 &[],
                 &dir.join(name),
                 &toolchain,

@@ -170,6 +170,39 @@ HALF_TIE: float16 : cast(float16) cast(float32) 1.00048828125;
 #assert(half_bits(HALF_TIE) == 0x3c00); // halfway: ties to even
 #assert(cast(float32) HALF_TIE == 1);
 
+// `0h` bit patterns: the digit count gives the type (4 float16, 8 float32, 16 float64, 32
+// float128) and the bits are kept exactly, including denormals and NaN payloads.
+bits32 :: (x: float32) -> u32 #no_context {
+    return (cast(*u32) *x).*;
+}
+
+bits64 :: (x: float64) -> u64 #no_context {
+    return (cast(*u64) *x).*;
+}
+
+HEX_HALF :: 0h3C00;
+HEX_HALF_DENORMAL :: 0h0001;
+HEX_HALF_NAN :: 0h7D55; // signaling: the payload survives folding
+HEX_SINGLE_DENORMAL :: 0h0000_0001;
+HEX_DOUBLE_DENORMAL :: 0h8000_0000_0000_0001;
+HEX_DOUBLE_NAN :: 0h7FF8_0000_DEAD_BEEF;
+HEX_QUAD :: 0h3FFF_0000_0000_0000_0000_0000_0000_0000;
+HEX_QUAD_DENORMAL :: 0h0000_0000_0000_0000_0000_0000_0000_0001;
+HEX_QUAD_NAN :: 0h7FFF_8000_0000_0000_0000_0000_0000_0DAD;
+#assert(type_of(HEX_HALF) == float16);
+#assert(type_of(HEX_SINGLE_DENORMAL) == float32);
+#assert(type_of(HEX_DOUBLE_DENORMAL) == float64);
+#assert(type_of(HEX_QUAD) == float128);
+#assert(half_bits(HEX_HALF) == 0x3c00);
+#assert(half_bits(HEX_HALF_DENORMAL) == 1);
+#assert(half_bits(HEX_HALF_NAN) == 0x7d55);
+#assert(bits32(HEX_SINGLE_DENORMAL) == 1);
+#assert(bits64(HEX_DOUBLE_DENORMAL) == 0x8000_0000_0000_0001);
+#assert(bits64(HEX_DOUBLE_NAN) == 0x7ff8_0000_dead_beef);
+#assert(quad_bits_high(HEX_QUAD) == 0x3fff_0000_0000_0000 && quad_bits_low(HEX_QUAD) == 0);
+#assert(quad_bits_high(HEX_QUAD_DENORMAL) == 0 && quad_bits_low(HEX_QUAD_DENORMAL) == 1);
+#assert(quad_bits_high(HEX_QUAD_NAN) == 0x7fff_8000_0000_0000 && quad_bits_low(HEX_QUAD_NAN) == 0xdad);
+
 // The compiled calls against the folded constants: 0, or the number of the first that differs.
 check :: () -> s32 #c_call {
     if add_s128(0x7fff_ffff_ffff_ffff, 1) != FOLD_ADD return 1;
@@ -223,6 +256,25 @@ check :: () -> s32 #c_call {
     if !half_less(half_from_float32(-0.5), half_from_float32(0.25)) return 29;
     if half_to_quad(half_from_float32(0.5)) != 0.5 return 30;
     if half_bits(half_from_float32(0h33000000)) != 0 return 31; // 2^-25 ties to zero
+
+    // `0h` literals keep their width's type and exact bits, also when a variable takes the type.
+    inferred_double := 0h8000_0000_0000_0001;
+    if bits64(inferred_double) != 0x8000_0000_0000_0001 return 32;
+
+    inferred_single := 0h3F80_0000;
+    if bits32(inferred_single) != 0x3f80_0000 return 33;
+    if half_bits(HEX_HALF) != 0x3c00 || half_bits(HEX_HALF_DENORMAL) != 1 return 34;
+    if bits32(HEX_SINGLE_DENORMAL) != 1 return 35;
+    if bits64(HEX_DOUBLE_DENORMAL) != 0x8000_0000_0000_0001 || bits64(HEX_DOUBLE_NAN) != 0x7ff8_0000_dead_beef return 36;
+    if quad_bits_high(HEX_QUAD) != 0x3fff_0000_0000_0000 || quad_bits_low(HEX_QUAD) != 0 return 37;
+    if quad_bits_high(HEX_QUAD_DENORMAL) != 0 || quad_bits_low(HEX_QUAD_DENORMAL) != 1 return 38;
+    if quad_bits_high(HEX_QUAD_NAN) != 0x7fff_8000_0000_0000 || quad_bits_low(HEX_QUAD_NAN) != 0xdad return 39;
+
+    inferred_quad := 0h3FFF_0000_0000_0000_0000_0000_0000_0001;
+    if quad_bits_low(inferred_quad) != 1 return 40;
+
+    inferred_half := 0h3C01;
+    if half_bits(inferred_half) != 0x3c01 return 41;
 
     return 0;
 }

@@ -189,6 +189,9 @@
           ],
           "decorator": [
             "storage.modifier.note.jai"
+          ],
+          "decorator.test": [
+            "storage.modifier.note.test.jai"
           ]
         }
       }
@@ -631,6 +634,11 @@
           "default": 0,
           "scope": "machine",
           "markdownDescription": "Seconds a whole check of a program may spend running compile-time code before it stops with partial results and one notice. `0` for no limit (the default). Only your user settings count: a workspace cannot raise it."
+        },
+        "jacket.compileTime.runInEditor": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Let compile-time code (`#run`, build metaprograms) in a trusted workspace read the real environment and use compile-time services. Off, a `#run` that reads an environment variable shows `(needs the build)` instead of a made-up value. A `#run` that starts a process always shows it, since the editor starts none. An untrusted workspace never runs compile-time code."
         },
         "jacket.compileTime.costLensSteps": {
           "type": "integer",

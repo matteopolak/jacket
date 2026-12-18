@@ -1,4 +1,6 @@
 //! Metaprogramming, format-string and navigation features against the repository's stdlib.
+#[path = "features/generated_lenses.rs"]
+mod generated_lenses;
 #[path = "features/hover_and_completion.rs"]
 mod hover_and_completion;
 #[path = "features/quick_fixes.rs"]
@@ -559,11 +561,19 @@ fn code_actions_show_and_inline_expansions() {
             .uri
             .starts_with("jai-expansion:///lsp-test/main.jai?")
     );
+    // The document is the generated text itself, so its lines are the ones a debugger stops at,
+    // and its address is the one the debugger names the text by.
+    assert_eq!(expansion.text, "inserted := 40 + 2;");
     assert_eq!(
-        expansion.text,
-        "// Expansion of the #insert at main.jai:15:5\ninserted := 40 + 2;\n"
+        expansion.uri,
+        jaic::generated::uri("/lsp-test/main.jai", 14, 4, "inserted := 40 + 2;")
     );
     assert_eq!(s.expansion_source(&expansion.uri), Some(expansion.text));
+    // An address for other text names nothing this compile made.
+    assert_eq!(
+        s.expansion_source(&jaic::generated::uri("/lsp-test/main.jai", 14, 4, "other;")),
+        None
+    );
     let cursor = at_nth(PROGRAM, "#run compute", 0, 1);
     let actions = s
         .code_actions(
@@ -769,7 +779,7 @@ fn outline_folding_lenses_and_workspace_symbols() {
         .code_lenses(&uri())
         .unwrap()
         .into_iter()
-        .filter(|lens| !lens.command.command.ends_with("Program"))
+        .filter(|lens| lens.command.command == "jai.showPolymorphs")
         .collect();
 
     assert_eq!(lenses.len(), 1, "{lenses:?}");

@@ -201,7 +201,9 @@ fn unit_program(work: &Path, i: usize, root: &discover::Root, bench: bool) -> Op
     } else {
         &root.unit
     };
-    (!units.is_empty()).then(|| work.join(format!("build-{i}")).join("tests.jai"))
+    let modules = root.modules.iter().any(|m| m.bench || !bench);
+
+    (!units.is_empty() || modules).then(|| work.join(format!("build-{i}")).join("tests.jai"))
 }
 
 /// Whether a changed `path` of `root` is one no dependency list can speak for: a file of the

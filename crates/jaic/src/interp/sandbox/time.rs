@@ -4,7 +4,37 @@ use super::guest::{layout, read_uint, write_uint, write_word};
 use super::{LibcFn, SandboxHost, fill, read_i64, read_u64, write_i32, write_u64};
 use crate::layout::Member;
 
+/// The origin of the steady clock a host with a real clock reads (so it starts above zero).
+fn steady_origin() -> std::time::Instant {
+    static ORIGIN: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
+
+    *ORIGIN.get_or_init(std::time::Instant::now)
+}
+
 impl SandboxHost {
+    /// One reading of the clock, in nanoseconds: the operating system's when `real_clock` is
+    /// set (the wall clock since 1970, or a steady one for `steady`), else a fixed epoch plus the
+    /// virtual clock, which advances a microsecond per reading so runs are deterministic.
+    /// Time slept is added to either.
+    fn clock_reading(&mut self, steady: bool) -> u64 {
+        self.effects.clock += 1;
+
+        if self.real_clock {
+            let base = if steady {
+                1_000_000_000 + steady_origin().elapsed().as_nanos() as u64
+            } else {
+                std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .map_or(0, |d| d.as_nanos() as u64)
+            };
+
+            return base.saturating_add(self.clock_ns);
+        }
+
+        self.clock_ns += 1_000;
+        self.clock_ns + 1_700_000_000u64 * 1_000_000_000
+    }
+
     /// The virtual clock: sleeping, reading the time, and splitting it into a `struct tm`.
     pub(super) fn time_call(&mut self, fun: LibcFn, arg: impl Fn(usize) -> u64) -> Option<u64> {
         Some(match fun {
@@ -34,9 +64,13 @@ impl SandboxHost {
                 0
             }
             LibcFn::ClockGettime | LibcFn::ClockGettime64 => {
-                // A fixed epoch plus the virtual clock keeps runs deterministic.
-                self.clock_ns += 1_000;
-                let ns = self.clock_ns + 1_700_000_000u64 * 1_000_000_000;
+                // Linux counts clocks 1 (monotonic), 4 (raw) and 7 (boot time) as the steady
+                // ones; macOS 6 (monotonic) and 4 (raw).
+                let steady = matches!(
+                    (self.darwin_files, arg(0) as i32),
+                    (true, 4 | 6) | (false, 1 | 4 | 7)
+                );
+                let ns = self.clock_reading(steady);
                 let out = arg(1);
 
                 if out == 0 {
@@ -50,8 +84,7 @@ impl SandboxHost {
             LibcFn::Gettimeofday | LibcFn::Gettimeofday64 => {
                 // struct timeval { time_t tv_sec; suseconds_t tv_usec }: both 64 bits on every
                 // target the sandbox serves (32-bit Linux links the 64-bit time entry points).
-                self.clock_ns += 1_000;
-                let ns = self.clock_ns + 1_700_000_000u64 * 1_000_000_000;
+                let ns = self.clock_reading(false);
 
                 if arg(0) != 0 {
                     write_u64(arg(0), ns / 1_000_000_000);
@@ -61,8 +94,7 @@ impl SandboxHost {
                 0
             }
             LibcFn::Time | LibcFn::Time64 => {
-                self.clock_ns += 1_000;
-                let secs = 1_700_000_000u64 + self.clock_ns / 1_000_000_000;
+                let secs = self.clock_reading(false) / 1_000_000_000;
 
                 if arg(0) != 0 {
                     write_u64(arg(0), secs);

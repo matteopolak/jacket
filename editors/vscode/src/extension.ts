@@ -9,7 +9,7 @@ import { compileTimeConfiguration, completeConfiguration } from "./compileTimeDe
 import { debugConfiguration, type ProgramArgument } from "./programLens";
 import { hasPendingOpens, orderPendingOpens } from "./openOrder";
 import { MissingConfiguredTool, type Settings, findCompiler, findFormatter, findJacket, findServer, nodeEnvironment } from "./discovery";
-import { EXPANSION_SCHEME, ExpansionDocuments } from "./expansion";
+import { EXPANSION_SCHEME, ExpansionDocuments, followGeneratedStops } from "./expansion";
 import { GENERATED_SCHEME, GeneratedDocuments } from "./generated";
 import { LimitPopups, type LimitNotice } from "./limitPopups";
 import { limitSettings, vscodeLimitUi } from "./limitUi";
@@ -174,6 +174,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<{ clie
     underlineRelatedNotes(),
     dimDocumentationCode(),
     vscode.workspace.registerTextDocumentContentProvider(EXPANSION_SCHEME, expansions),
+    followGeneratedStops(),
     vscode.workspace.registerTextDocumentContentProvider(GENERATED_SCHEME, new GeneratedDocuments(() => client)),
     vscode.workspace.onDidOpenTextDocument((document) => void GeneratedDocuments.onOpen(document)),
     vscode.commands.registerCommand("jacket.restartServer", () => restart(expansions)),

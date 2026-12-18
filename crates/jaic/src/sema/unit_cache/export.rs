@@ -1042,7 +1042,7 @@ impl Writer {
 }
 
 /// `path` as written from the folder `dir`, with `..` for each folder it has to leave.
-fn relative_to(dir: &Path, path: &Path) -> String {
+pub(in crate::sema) fn relative_to(dir: &Path, path: &Path) -> String {
     let (from, to): (Vec<_>, Vec<_>) = (dir.components().collect(), path.components().collect());
     let common = from.iter().zip(&to).take_while(|(a, b)| a == b).count();
     let mut parts: Vec<String> = vec!["..".into(); from.len() - common];

@@ -97,7 +97,14 @@ fn frame_json(hub: &Hub, frame: &FrameInfo) -> Value {
         "column": frame.column.max(1),
     });
 
-    if let Some(reference) = hub.source_reference(&frame.path) {
+    if jaic::generated::parse(&frame.path).is_some() {
+        // Generated text is named by its address, which is also the editor's document for it.
+        json["source"] = json!({
+            "name": jaic::generated::title(&frame.path),
+            "path": frame.path,
+            "presentationHint": "normal",
+        });
+    } else if let Some(reference) = hub.source_reference(&frame.path) {
         // Text the compiler made has no file: the client asks for it with `source`.
         json["source"] = json!({
             "name": frame.path,
@@ -123,15 +130,20 @@ fn frame_json(hub: &Hub, frame: &FrameInfo) -> Value {
 impl Server {
     /// Replace the breakpoints of one file; every one starts unverified until its code is built.
     fn set_breakpoints(&self, args: &Value) -> Value {
-        let path = args["source"]["path"].as_str().unwrap_or_default();
+        let path = jaic::generated::decode(args["source"]["path"].as_str().unwrap_or_default());
+        let path = path.as_str();
         // The compiler names files by their canonical path, and text with no file by its label.
         let path = match args["source"]["sourceReference"]
             .as_i64()
             .and_then(|r| self.hub.source_text(r))
         {
             Some((label, _)) => label,
-            None => std::fs::canonicalize(path)
-                .map_or_else(|_| path.to_string(), |p| p.to_string_lossy().into_owned()),
+            None => match jaic::generated::parse(path) {
+                // Generated text keeps its address, with the file named as the compiler does.
+                Some(site) => jaic::generated::with_file(path, &canonical_name(site.file))
+                    .unwrap_or_else(|| path.to_string()),
+                None => canonical_name(path),
+            },
         };
         let wanted = args["breakpoints"].as_array().cloned().unwrap_or_default();
         let mut list = Vec::new();
@@ -289,11 +301,13 @@ impl Server {
             .as_i64()
             .or_else(|| args["source"]["sourceReference"].as_i64())
             .unwrap_or(0);
+        let by_path = args["source"]["path"]
+            .as_str()
+            .and_then(|path| self.hub.source_by_label(&jaic::generated::decode(path)));
+        let text = by_path.or_else(|| self.hub.source_text(reference).map(|(_, text)| text));
 
-        self.hub
-            .source_text(reference)
-            .map(|(_, text)| json!({"content": text, "mimeType": "text/x-jai"}))
-            .ok_or_else(|| "no such source".to_string())
+        text.map(|text| json!({"content": text, "mimeType": "text/x-jai"}))
+            .ok_or_else(|| "the compile has not produced this text".to_string())
     }
 
     fn stack_trace(&self, args: &Value) -> Result<Value, String> {
@@ -471,6 +485,24 @@ fn pump<W: Write>(events: &std::sync::mpsc::Receiver<Event>, out: &Out<W>, hub: 
                     "breakpoint": {"id": id, "verified": true, "line": line, "source": {"path": path}},
                 }),
             ),
+            Event::BreakpointStale {
+                id,
+                line,
+                path,
+                message,
+            } => out.event(
+                "breakpoint",
+                json!({
+                    "reason": "changed",
+                    "breakpoint": {
+                        "id": id,
+                        "verified": false,
+                        "line": line,
+                        "message": message,
+                        "source": {"path": path},
+                    },
+                }),
+            ),
             Event::Terminated {
                 exit_code,
             } => {
@@ -481,5 +513,74 @@ fn pump<W: Write>(events: &std::sync::mpsc::Receiver<Event>, out: &Out<W>, hub: 
                 return;
             }
         }
+    }
+}
+
+/// A client's file path as the compiler names the file: canonical, with no Windows verbatim
+/// prefix. A path that does not exist is kept as written.
+///
+/// A breakpoint's file and a loaded file compare equal only when both come from
+/// `jaic::canonicalize`; `std::fs::canonicalize` spells Windows paths with `\\?\`.
+fn canonical_name(path: &str) -> String {
+    jaic::canonicalize(path).map_or_else(|_| path.to_string(), |p| p.to_string_lossy().into_owned())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::canonical_name;
+
+    fn scratch(name: &str) -> std::path::PathBuf {
+        let dir = std::env::temp_dir().join(format!("jaic-debug-{name}-{}", std::process::id()));
+
+        std::fs::create_dir_all(&dir).unwrap();
+        jaic::canonicalize(&dir).unwrap()
+    }
+
+    #[test]
+    fn a_path_is_named_as_the_compiler_names_the_file() {
+        let dir = scratch("names");
+        let file = dir.join("a.jai");
+
+        std::fs::write(&file, "").unwrap();
+
+        let spelled = dir.join(".").join("a.jai");
+        let expected = jaic::canonicalize(&file)
+            .unwrap()
+            .to_string_lossy()
+            .into_owned();
+
+        assert_eq!(canonical_name(spelled.to_str().unwrap()), expected);
+        assert_eq!(canonical_name("/no/such/file.jai"), "/no/such/file.jai");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_link_is_named_by_the_file_it_points_to() {
+        let dir = scratch("link");
+        let file = dir.join("a.jai");
+        let link = dir.join("link.jai");
+
+        std::fs::write(&file, "").unwrap();
+        std::os::unix::fs::symlink(&file, &link).unwrap();
+
+        assert_eq!(
+            canonical_name(link.to_str().unwrap()),
+            jaic::canonicalize(&file).unwrap().to_string_lossy()
+        );
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_verbatim_spelling_is_named_without_the_prefix() {
+        let dir = scratch("verbatim");
+        let file = dir.join("a.jai");
+
+        std::fs::write(&file, "").unwrap();
+
+        let plain = canonical_name(file.to_str().unwrap());
+        let verbatim = format!(r"\\?\{plain}");
+
+        assert!(!plain.starts_with(r"\\?\"));
+        assert_eq!(canonical_name(&verbatim), plain);
     }
 }

@@ -22,6 +22,7 @@ pub mod doc_inserts;
 pub mod few;
 pub mod fiber;
 pub mod format_string;
+pub mod generated;
 pub mod ide;
 pub mod int128;
 pub mod int_arith;
