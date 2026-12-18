@@ -21,7 +21,7 @@ main :: () {
 
 ## Run it
 
-The native libraries (wgpu-native and the window system) come from `tools/native_libs/build_native_libs.py`.
+The window-system libraries come from `tools/native_libs/build_native_libs.py` and wgpu-native from `tools/bindings/fetch_wgpu_native.py`.
 `JAIC_NATIVE_LIBS` must point at them.
 
 | What | How |

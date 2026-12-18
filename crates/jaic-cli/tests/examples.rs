@@ -80,7 +80,8 @@ const PROGRAMS: &[(&str, &[&str], &str)] = &[
 ];
 
 /// Build files that need arguments after `-`, with the OSes each is checked for: the editor built
-/// with a project's scripts and plugins, and the hot-reload libraries of a project's two folders.
+/// with a project's scripts and plugins, the hot-reload libraries of a project's two folders, and the
+/// editor's screenshot tool.
 const BUILDS: &[(&str, &[&str], &[&str], &str)] = &[
     (
         "engine/editor/build.jai",
@@ -97,6 +98,12 @@ const BUILDS: &[(&str, &[&str], &[&str], &str)] = &[
     (
         "engine/editor/hot_build.jai",
         &["../games/showcase", "editor", "plugins.lib"],
+        NATIVE,
+        NO_WINDOW,
+    ),
+    (
+        "engine/editor/tools/build_screenshot.jai",
+        &["../../games/showcase"],
         NATIVE,
         NO_WINDOW,
     ),

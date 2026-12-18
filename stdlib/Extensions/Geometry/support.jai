@@ -6,6 +6,19 @@
 #import "Extensions/Linear";
 Math :: #import "Math";
 
+// The members of the struct type `T`, and none for any other type: an untyped literal such as
+// `.{ 1, 2, 3 }` arrives as `void`, whose type info is too small to hold a member list.
+struct_members :: (T: Type) -> [] Type_Info_Struct_Member {
+    info := cast(*Type_Info) T;
+
+    if info.type != .STRUCT {
+        empty: [] Type_Info_Struct_Member;
+        return empty;
+    }
+
+    return (cast(*Type_Info_Struct) info).members;
+}
+
 shape_parameters_valid :: (kind: string, N: int, T: Type) -> bool, string {
     if N != 2 && N != 3 return false, tprint("Geometry: a % is 2- or 3-dimensional, not %", kind, N);
     if (cast(*Type_Info) T).type != .FLOAT return false, tprint("Geometry: % elements are float32 or float64, not %", kind, T);
@@ -89,7 +102,7 @@ shape_kind :: (S: Type) -> Shape_Kind {
 lane_count :: (V: Type) -> int {
     count := 0;
 
-    for (cast(*Type_Info_Struct) V).members {
+    for struct_members(V) {
         if it.name == "x" || it.name == "y" || it.name == "z" || it.name == "w" count += 1;
     }
 
@@ -98,7 +111,7 @@ lane_count :: (V: Type) -> int {
 
 // The element type of a vector type.
 element_of :: (V: Type) -> Type {
-    for (cast(*Type_Info_Struct) V).members {
+    for struct_members(V) {
         if it.name == "x" return cast(Type) it.type;
     }
 
@@ -108,12 +121,12 @@ element_of :: (V: Type) -> Type {
 // The vector type a shape is built from: its `center`, `a`, `min`, `origin` or `normal`.
 shape_vector :: (S: Type) -> Type {
     if shape_kind(S) == .FRUSTUM {
-        for (cast(*Type_Info_Struct) S).members {
+        for struct_members(S) {
             if it.name == "planes" return shape_vector(cast(Type) (cast(*Type_Info_Array) it.type).element_type);
         }
     }
 
-    for (cast(*Type_Info_Struct) S).members {
+    for struct_members(S) {
         if it.name == "center" || it.name == "a" || it.name == "min" || it.name == "origin" || it.name == "normal" {
             return cast(Type) it.type;
         }

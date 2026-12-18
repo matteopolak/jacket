@@ -90,6 +90,32 @@ editor_ui_viewport_origin_clears_the_toolbar :: (t: *Test) {
     }
 } @test
 
+// The game's screen-space text wraps before the orientation widget, keeping the gap the widget keeps
+// from the viewport's edge, at any scale, and uses the whole width until the toolbar is laid out.
+editor_ui_viewport_text_stops_before_the_orientation_widget :: (t: *Test) {
+    for scale: float.[1, 2] {
+        rig: Editor_Rig;
+
+        editor_ui_start(*rig, scale = scale);
+        defer editor_ui_stop(*rig);
+
+        dock_select(rig.ed.dock, "viewport");
+        frame_all(*rig.ui);
+
+        center, radius := view_widget_frame(rig.ed);
+        origin := viewport_ui_origin(rig.ed);
+        width := viewport_ui_width(rig.ed);
+        widget_left := center.x - radius;
+
+        expect(width > 0);
+        expect(abs(origin.x + width - (widget_left - 10 * scale)) < 0.001, tprint("the text ends at %, the widget starts at %", origin.x + width, widget_left));
+        expect(abs(rig.ed.viewport.width - (center.x + radius) - 10 * scale) < 0.001);
+
+        rig.ed.viewport_toolbar = null;
+        expect(viewport_ui_width(rig.ed) == 0);
+    }
+} @test
+
 editor_ui_selecting_shows_the_inspector :: (t: *Test) {
     rig: Editor_Rig;
 

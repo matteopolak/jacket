@@ -65,6 +65,14 @@ gallery :: () {
     play(game, 120);
 
     check("every Look has a mesh to draw", count_of(game, Mesh_Renderer) >= looks);
+
+    // A Look's material is named for its colour and finish, not for the numbers it was made from.
+    gold := get(*game.world, find_named(game, "Gold 2"), Mesh_Renderer);
+    other_gold := get(*game.world, find_named(game, "Gold 3"), Mesh_Renderer);
+    gold_name := name_of(*game.assets.materials, gold.material);
+
+    check(tprint("Gold 2's material is named \"Look #ffe39e rough 0.5 metal\" (%)", gold_name), gold_name == "Look #ffe39e rough 0.5 metal");
+    check("Gold 2 and Gold 3 have materials of their own", gold.material != other_gold.material);
     check("the fire emitter exists", count_of(game, Particle_Emitter) == 3);
     check("the fire makes particles", particle_stats(game).spawned > 0);
     check("the pulse light is animated", count_of(game, Property_Animator) == 1);

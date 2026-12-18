@@ -11,7 +11,7 @@
 // The root file is the program (a game's `main.jai`, or the editor's `scripted_main.jai`); it
 // calls `register_scripts(game)` once the game exists. Every `.jai` file under
 // `<project>/scripts/` is added to the program, so scripts see what the root imports (the
-// Engine, Engine_Math, Linear, Color, Basic, Math) without importing anything themselves. With
+// Engine, Engine_Math, Linear, Color, Basic) without importing anything themselves. With
 // `editor_plugins` the files under `<project>/editor/` are added too, and a `register_editor_plugins`
 // is written from their notes (see plugins.jai).
 //
@@ -89,7 +89,15 @@ build_program :: (root: string, project_dir: string, folder: string, output_name
         build.output_executable_name = output;
     }
 
-    if library build.output_type = .DYNAMIC_LIBRARY;
+    if library {
+        build.output_type = .DYNAMIC_LIBRARY;
+    } else {
+        // The folders the command line named (`-output_path`, `-intermediate_path`, as `jacket build --target web`
+        // gives them) are where this program goes, whatever folder `output` has.
+        asked := get_build_options();
+        if asked.output_path.count build.output_path = asked.output_path;
+        if asked.intermediate_path.count build.intermediate_path = asked.intermediate_path;
+    }
 
     set_build_options(build, workspace);
 

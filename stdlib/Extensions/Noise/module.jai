@@ -152,12 +152,24 @@ make_noise :: (seed: u32 = 0) -> Noise {
 
 #scope_module
 
+// The members of the struct type `T`, and none for any other type: an untyped literal such as
+// `.{ 1, 2, 3 }` arrives as `void`, whose type info is too small to hold a member list.
+struct_members :: (T: Type) -> [] Type_Info_Struct_Member {
+    info := cast(*Type_Info) T;
+
+    if info.type != .STRUCT {
+        empty: [] Type_Info_Struct_Member;
+        return empty;
+    }
+
+    return (cast(*Type_Info_Struct) info).members;
+}
+
 vector_is_float32 :: (V: Type, lowest: int, highest: int) -> bool, string {
-    info := cast(*Type_Info_Struct) V;
     lanes := 0;
     is_float := false;
 
-    for info.members {
+    for struct_members(V) {
         if it.name == "x" is_float = (cast(*Type_Info) it.type).type == .FLOAT && (cast(*Type_Info) it.type).runtime_size == 4;
         if it.name == "x" || it.name == "y" || it.name == "z" || it.name == "w" lanes += 1;
     }

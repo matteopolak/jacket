@@ -1069,11 +1069,15 @@ impl Compiler {
             .unit_cache
             .as_ref()
             .is_some_and(|cache| cache.holds_bodies_as_bytes());
+
+        if !by_bytes {
+            self.count_use(|u| u.body_copies += 1);
+        }
+
         let slot = self.out.program.funcs.get_mut(func_id.0 as usize)?;
         let mut func = if by_bytes {
             slot.take()?
         } else {
-            crate::stats::CACHE_BODY_COPIES.bump();
             slot.clone()?
         };
         // The debug information is kept beside the function, which its own encoding leaves out.

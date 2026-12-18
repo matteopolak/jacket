@@ -1282,7 +1282,7 @@ is_vector_type :: (V: Type) -> bool, string {
 lane_count :: (V: Type) -> int {
     count := 0;
 
-    for (cast(*Type_Info_Struct) V).members {
+    for struct_members(V) {
         if it.name == "x" || it.name == "y" || it.name == "z" || it.name == "w" count += 1;
     }
 

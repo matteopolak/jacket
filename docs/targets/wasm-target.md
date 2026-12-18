@@ -43,6 +43,8 @@ jacket build --target web main.jai          # target/out/web/debug/: <name>.wasm
 python3 -m http.server -d target/out/web/debug
 ```
 
+A build file (`build.jai`) that makes one program works too: `jacket build --target web build.jai`. The target applies to every workspace the file creates (`get_build_options(w)` reports the triple), and the site gets the one `.wasm` the build wrote to the output folder, named by the file. The file must write its program to the folder on the command line (`-output_path`, which `get_build_options()` reports); a build that writes none or several has no page. The engine's `Script_Build` does this.
+
 The module is 32-bit (`wasm32-unknown-web`), which every browser with WebGPU and JSPI runs, Safari included. `jacket build --target web64` builds a Memory64 module (`wasm64-unknown-web`) for browsers that have it (Chrome 137 or later). The page reads the program's pointer width from its memory, and the WebGPU host reads struct layouts for that width ([WebGPU](../extensions/webgpu.md#pointer-width)). A program that must build for both casts sizes and counts of the C API to `Webgpu_Size`, not `u64`. The program waits for the page without blocking it: the next frame, a fetch and a sleep suspend it. The `assets/` folder of the project (else beside the program) is copied to the site, and `Extensions/Assets` fetches from it. The page keeps `window.jacket` (`state`, `exitCode`, `output`) for tests. The engine's games build this way; see [the engine docs](../engine.md#in-the-browser).
 
 ## Requirements

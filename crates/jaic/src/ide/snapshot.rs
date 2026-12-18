@@ -19,7 +19,7 @@ use crate::source::{FileId, Span};
 
 /// A top-level declaration of one file: the name it declares, the names its tokens mention, and
 /// a print of the tokens.
-struct Item {
+pub(crate) struct Item {
     name: Option<String>,
     mentions: Vec<String>,
     print: u64,
@@ -92,26 +92,66 @@ fn items(tokens: &[String]) -> Vec<Item> {
     items
 }
 
+/// The top-level declarations of each file, found once: a program with many `#run`s would
+/// otherwise lex every file again for each of them.
+#[derive(Default)]
+pub(crate) struct RunItems {
+    files: crate::fxhash::HashMap<FileId, Option<Arc<Vec<Item>>>>,
+    /// How many files have been lexed.
+    lexed: usize,
+}
+
+impl RunItems {
+    /// The declarations of the file `file` whose text is `text`, `None` where it does not lex.
+    fn of(&mut self, file: FileId, text: &str) -> Option<Arc<Vec<Item>>> {
+        let lexed = &mut self.lexed;
+
+        self.files
+            .entry(file)
+            .or_insert_with(|| {
+                *lexed += 1;
+                token_texts(text).map(|tokens| Arc::new(items(&tokens)))
+            })
+            .clone()
+    }
+}
+
 impl Compiler {
-    /// The key of the run at `span`, and the print of what it could have read.
-    fn ide_run_print(&self, span: Span) -> Option<(String, u64)> {
-        let sources = &self.src.sources;
-        let file = sources.get(span.file);
+    /// The key of the run at `span`, and the tokens of the run.
+    fn ide_run_key(&self, span: Span) -> Option<(String, Vec<String>)> {
+        let file = self.src.sources.get(span.file);
         let text = file.text.get(span.start as usize..span.end as usize)?;
         let run = token_texts(text)?;
-        let library = self.options.stdlib_root();
-        let mut declarations: Vec<Item> = Vec::new();
+        let key = format!(
+            "{}\0{}\0{}",
+            file.path.to_path().display(),
+            print_of(&run),
+            self.ct.interp.host.spawns_processes()
+        );
 
-        for index in 0..sources.len() {
-            let source = sources.get(FileId(index as u32));
-            let own = source.path.to_path();
+        Some((key, run))
+    }
 
-            if library.is_some_and(|root| own.starts_with(root)) {
+    /// The print of what the run whose tokens are `run` could have read.
+    fn ide_run_print(&mut self, run: &[String]) -> Option<u64> {
+        let library = self.options.stdlib_root().map(std::path::Path::to_path_buf);
+        let mut declarations: Vec<Arc<Vec<Item>>> = Vec::new();
+
+        for index in 0..self.src.sources.len() {
+            let id = FileId(index as u32);
+            let source = self.src.sources.get(id);
+
+            if library
+                .as_deref()
+                .is_some_and(|root| source.path.to_path().starts_with(root))
+            {
                 continue;
             }
 
-            declarations.extend(items(&token_texts(&source.text)?));
+            declarations.push(self.ed.run_items.of(id, &source.text)?);
         }
+
+        let declarations: Vec<&Item> = declarations.iter().flat_map(|file| file.iter()).collect();
 
         let mut known: crate::fxhash::HashSet<&str> = run
             .iter()
@@ -144,7 +184,7 @@ impl Compiler {
 
         let mut hasher = std::hash::DefaultHasher::new();
 
-        print_of(&run).hash(&mut hasher);
+        print_of(run).hash(&mut hasher);
 
         for (item, taken) in declarations.iter().zip(&taken) {
             if *taken {
@@ -152,14 +192,7 @@ impl Compiler {
             }
         }
 
-        let key = format!(
-            "{}\0{}\0{}",
-            file.path.to_path().display(),
-            print_of(&run),
-            self.ct.interp.host.spawns_processes()
-        );
-
-        Some((key, hasher.finish()))
+        Some(hasher.finish())
     }
 
     /// What the run at `span`, which gives `count` values, answered when an earlier check ran
@@ -178,8 +211,9 @@ impl Compiler {
         }
 
         let cache = self.options.unit_cache.clone()?;
-        let (key, print) = self.ide_run_print(span)?;
+        let (key, run) = self.ide_run_key(span)?;
         let kept = cache.snapshot(&key)?;
+        let print = self.ide_run_print(&run)?;
 
         if kept.depends != print || kept.values.len() != count {
             return None;
@@ -227,7 +261,10 @@ impl Compiler {
         else {
             return;
         };
-        let Some((key, depends)) = self.ide_run_print(span) else {
+        let Some((key, run)) = self.ide_run_key(span) else {
+            return;
+        };
+        let Some(depends) = self.ide_run_print(&run) else {
             return;
         };
         let effects = IdeEffects::between(before, after, self.ct.interp.host.last_command());
@@ -241,5 +278,25 @@ impl Compiler {
                 clock_at: effects.clock_at,
             },
         );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Every `#run` of a program asks for the declarations of every file: each file is lexed once.
+    #[test]
+    fn a_file_is_lexed_once_however_many_runs_ask() {
+        let mut found = RunItems::default();
+
+        for _ in 0..50 {
+            let first = found.of(FileId(0), "a :: 1;\nb :: a + 1;\n").unwrap();
+
+            assert_eq!(first.len(), 2);
+            assert!(found.of(FileId(1), "c :: 3;\n").is_some());
+        }
+
+        assert_eq!(found.lexed, 2);
     }
 }

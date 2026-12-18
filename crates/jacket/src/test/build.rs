@@ -572,7 +572,10 @@ fn run_jaic(command: &mut Command, toolchain: &Toolchain) -> Result<Vec<u8>, Str
     if output.status.success() {
         Ok(output.stdout)
     } else {
-        Err(failure_output(&output))
+        Err(super::jobs::with_ending(
+            failure_output(&output),
+            &super::exec::ending_of(output.status),
+        ))
     }
 }
 
@@ -852,6 +855,32 @@ mod tests {
         let shown = failure_text(b"error: type mismatch\n", stdout);
 
         assert_eq!(shown, "error: type mismatch\nprinted\n");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_compile_that_crashes_says_how_the_compiler_ended() {
+        let toolchain = Toolchain {
+            jaic: PathBuf::from("jaic"),
+            stdlib: PathBuf::from("/stdlib"),
+            flags: Vec::new(),
+            interp: false,
+            runner: Vec::new(),
+            os: "linux".into(),
+            coverage: false,
+            coverage_dir: None,
+            check_only: false,
+            deps: super::super::deps_store::Store::scratch(),
+            environment_flags: 0,
+        };
+        let mut command = Command::new("/bin/sh");
+
+        command.args(["-c", "kill -SEGV $$"]);
+
+        assert_eq!(
+            run_jaic(&mut command, &toolchain),
+            Err("error: the process was killed by signal 11 (SIGSEGV)\n".to_string())
+        );
     }
 
     #[test]

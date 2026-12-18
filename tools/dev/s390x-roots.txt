@@ -1,5 +1,8 @@
 # Stdlib roots whose tests all pass on s390x Linux under qemu-user; CI runs them.
 # Extensions/Desktop's X11 tests run against Xvfb on the runner, linked with the s390x Xlib the cross job installs.
+# Process runs without the tests that need a missing program reported (qemu-user runs a vfork-style clone as a fork, so
+# posix_spawn cannot report a failed exec) or the test's own binary started, which the host cannot do for a guest binary.
+# They run on every other target.
 Adpcm
 Atomics
 Bit_Operations
@@ -47,7 +50,7 @@ POSIX
 Pool
 Print_Color
 Print_Vars
-Process
+Process	not test(/^(basics|directory|os-run-command|crashed-parent|crashed-parent-many|doc: Process\.run_command#1)$/)
 RadixSort
 Random
 Reflection

@@ -159,10 +159,16 @@ Plugin_Hook_Entry :: struct {
     library: s32;
 }
 
-// A loaded library's claim on the editor: when the game drops the library, its entries go.
+// A loaded library's claim on the editor: when the game drops the library, its entries go. The entries the library
+// replaced are shelved here as they were (a registration with the id of an entry that is already there changes it in
+// place), so that a load that fails puts them back.
 Plugin_Link :: struct {
     ed: *Editor; // null once the editor is closed
     generation: s32;
+    commands: [..] *Plugin_Command; // shelved: owned entries, not in the editor's lists
+    panes: [..] *Plugin_Pane;
+    tools: [..] *Plugin_Tool;
+    inspectors: [..] *Plugin_Inspector;
 }
 
 // A line the tool canvas collected, in viewport pixels.
@@ -203,9 +209,11 @@ Editor_Plugins :: struct {
 // Registers a command. A command with the same id replaces the old one; a shortcut the editor or another command uses
 // is refused with a warning in the console (the command stays in the menu).
 register_command :: (ed: *Editor, spec: Command_Spec) {
-    attach_generation(ed);
+    link := attach_generation(ed);
 
     command := find_command(ed, spec.id);
+
+    if command && link && command.library != link.generation shelve_command(link, command);
 
     if !command {
         command = New(Plugin_Command);
@@ -244,10 +252,12 @@ register_command :: (ed: *Editor, spec: Command_Spec) {
 // Registers a pane and adds it to the dock (or, for a pane that is already there, keeps its place). The pane's state
 // is made from `spec.type`; across a reload the fields that kept their name and type keep their values.
 register_pane :: (ed: *Editor, spec: Pane_Spec) {
-    attach_generation(ed);
+    link := attach_generation(ed);
 
     pane := find_pane(ed, spec.id);
     fresh := !pane;
+
+    if pane && link && pane.library != link.generation shelve_pane(link, pane);
 
     if fresh {
         pane = New(Plugin_Pane);
@@ -276,9 +286,11 @@ register_pane :: (ed: *Editor, spec: Pane_Spec) {
 
 // Registers a viewport tool. Its state is made like a pane's.
 register_tool :: (ed: *Editor, spec: Tool_Spec) {
-    attach_generation(ed);
+    link := attach_generation(ed);
 
     tool := find_tool(ed, spec.id);
+
+    if tool && link && tool.library != link.generation shelve_tool(link, tool);
 
     if !tool {
         tool = New(Plugin_Tool);
@@ -307,12 +319,14 @@ register_tool :: (ed: *Editor, spec: Tool_Spec) {
 
 // Registers the inspector card body of a component type. A type has one: a second registration replaces it.
 register_inspector :: (ed: *Editor, spec: Inspector_Spec) {
-    attach_generation(ed);
+    link := attach_generation(ed);
 
     info := component_info_of(spec.type);
     inspector: *Plugin_Inspector;
 
     for ed.plugins.inspectors if it.component == info.id inspector = it;
+
+    if inspector && link && inspector.library != link.generation shelve_inspector(link, inspector);
 
     if !inspector {
         inspector = New(Plugin_Inspector);
@@ -754,12 +768,13 @@ end_tool_stroke :: (ed: *Editor) {
 
 #scope_file
 
-// The first registration of a library tells the game to let the editor know when the library goes.
-attach_generation :: (ed: *Editor) {
+// The first registration of a library tells the game to let the editor know when the library goes, or when its load is
+// refused. Returns the library's link, or null for a registration made by the program itself.
+attach_generation :: (ed: *Editor) -> *Plugin_Link {
     generation := hot_generation;
-    if !generation return;
+    if !generation return null;
 
-    for ed.plugins.links if it.generation == generation return;
+    for ed.plugins.links if it.generation == generation return it;
 
     link := New(Plugin_Link);
     link.ed = ed;
@@ -767,19 +782,152 @@ attach_generation :: (ed: *Editor) {
     array_add(*ed.plugins.links, link);
 
     add_service(ed.game, "editor plugins", link, (game: *Game, data: *void) {
-        link := cast(*Plugin_Link) data;
+        release_link(cast(*Plugin_Link) data, false);
+    }, (game: *Game, data: *void) {
+        release_link(cast(*Plugin_Link) data, true);
+    });
 
-        if link.ed {
-            drop_generation_entries(link.ed, link.generation);
+    return link;
+}
 
-            for link.ed.plugins.links if it == link {
-                array_unordered_remove_by_index(*link.ed.plugins.links, it_index);
-                break;
-            }
+// The library of a link goes. A refused load (`refused`) first puts back what it replaced; the entries it added go
+// either way, and what was shelved is freed.
+release_link :: (link: *Plugin_Link, refused: bool) {
+    ed := link.ed;
+
+    if ed {
+        if refused restore_shelved(link);
+
+        drop_generation_entries(ed, link.generation);
+
+        for ed.plugins.links if it == link {
+            array_unordered_remove_by_index(*ed.plugins.links, it_index);
+            break;
+        }
+    }
+
+    for link.commands free_command(it);
+    for link.panes free_pane(it);
+    for link.tools free_tool(it);
+    for link.inspectors free_inspector(it);
+
+    array_free(link.commands);
+    array_free(link.panes);
+    array_free(link.tools);
+    array_free(link.inspectors);
+
+    Basic.free(link);
+}
+
+// Puts every entry the library replaced back where it was. An entry the library has since taken out stays gone.
+restore_shelved :: (link: *Plugin_Link) {
+    ed := link.ed;
+
+    for saved: link.commands {
+        command := find_command(ed, saved.id);
+
+        if !command || command.library != link.generation {
+            free_command(saved);
+            continue;
         }
 
-        Basic.free(link);
-    });
+        free_command_fields(command);
+        command.* = saved.*;
+        Basic.free(saved);
+    }
+
+    for saved: link.panes {
+        pane := find_pane(ed, saved.id);
+
+        if !pane || pane.library != link.generation {
+            free_pane(saved);
+            continue;
+        }
+
+        free_state(*pane.state);
+        free_pane_fields(pane);
+        pane.* = saved.*;
+        Basic.free(saved);
+    }
+
+    for saved: link.tools {
+        tool := find_tool(ed, saved.id);
+
+        if !tool || tool.library != link.generation {
+            free_tool(saved);
+            continue;
+        }
+
+        free_state(*tool.state);
+        free_tool_fields(tool);
+        tool.* = saved.*;
+        Basic.free(saved);
+    }
+
+    for saved: link.inspectors {
+        inspector := find_inspector(ed, saved.component);
+
+        if !inspector || inspector.library != link.generation {
+            free_inspector(saved);
+            continue;
+        }
+
+        free_inspector_fields(inspector);
+        inspector.* = saved.*;
+        Basic.free(saved);
+    }
+
+    array_reset(*link.commands);
+    array_reset(*link.panes);
+    array_reset(*link.tools);
+    array_reset(*link.inspectors);
+}
+
+// Moves what a command was into the link's shelf; the command keeps its id and gets empty fields for the library to fill.
+shelve_command :: (link: *Plugin_Link, command: *Plugin_Command) {
+    saved := New(Plugin_Command);
+    saved.* = command.*;
+
+    command.id = copy_string(saved.id);
+    command.label = "";
+    command.shortcut_text = "";
+    command.file = "";
+
+    array_add(*link.commands, saved);
+}
+
+// Like `shelve_command`; the pane keeps a copy of its state so the new library's state is made from it.
+shelve_pane :: (link: *Plugin_Link, pane: *Plugin_Pane) {
+    saved := New(Plugin_Pane);
+    saved.* = pane.*;
+
+    pane.id = copy_string(saved.id);
+    pane.title = "";
+    pane.file = "";
+    pane.state = copy_state(saved.state);
+
+    array_add(*link.panes, saved);
+}
+
+shelve_tool :: (link: *Plugin_Link, tool: *Plugin_Tool) {
+    saved := New(Plugin_Tool);
+    saved.* = tool.*;
+
+    tool.id = copy_string(saved.id);
+    tool.label = "";
+    tool.file = "";
+    tool.state = copy_state(saved.state);
+
+    array_add(*link.tools, saved);
+}
+
+shelve_inspector :: (link: *Plugin_Link, inspector: *Plugin_Inspector) {
+    saved := New(Plugin_Inspector);
+    saved.* = inspector.*;
+
+    inspector.file = "";
+
+    array_add(*link.inspectors, saved);
 }
 
 // Removes what the library of a generation registered and the next one did not register again.
@@ -792,11 +940,7 @@ drop_generation_entries :: (ed: *Editor, generation: s32) {
         command := plugins.commands[i];
 
         if command.library == generation {
-            Basic.free(command.id.data);
-            Basic.free(command.label.data);
-            Basic.free(command.shortcut_text.data);
-            Basic.free(command.file.data);
-            Basic.free(command);
+            free_command(command);
             array_ordered_remove_by_index(*plugins.commands, i);
         }
 
@@ -839,8 +983,7 @@ drop_generation_entries :: (ed: *Editor, generation: s32) {
         inspector := plugins.inspectors[i];
 
         if inspector.library == generation {
-            Basic.free(inspector.file.data);
-            Basic.free(inspector);
+            free_inspector(inspector);
             array_ordered_remove_by_index(*plugins.inspectors, i);
         }
 
@@ -905,20 +1048,50 @@ set_active_tool :: (ed: *Editor, tool: *Plugin_Tool) {
     bump_structure(ed);
 }
 
+free_command :: (command: *Plugin_Command) {
+    free_command_fields(command);
+    Basic.free(command);
+}
+
+// Frees the strings a command owns.
+free_command_fields :: (command: *Plugin_Command) {
+    Basic.free(command.id.data);
+    Basic.free(command.label.data);
+    Basic.free(command.shortcut_text.data);
+    Basic.free(command.file.data);
+}
+
+free_inspector :: (inspector: *Plugin_Inspector) {
+    free_inspector_fields(inspector);
+    Basic.free(inspector);
+}
+
+free_inspector_fields :: (inspector: *Plugin_Inspector) {
+    Basic.free(inspector.file.data);
+}
+
 free_pane :: (pane: *Plugin_Pane) {
     free_state(*pane.state);
+    free_pane_fields(pane);
+    Basic.free(pane);
+}
+
+free_pane_fields :: (pane: *Plugin_Pane) {
     Basic.free(pane.id.data);
     Basic.free(pane.title.data);
     Basic.free(pane.file.data);
-    Basic.free(pane);
 }
 
 free_tool :: (tool: *Plugin_Tool) {
     free_state(*tool.state);
+    free_tool_fields(tool);
+    Basic.free(tool);
+}
+
+free_tool_fields :: (tool: *Plugin_Tool) {
     Basic.free(tool.id.data);
     Basic.free(tool.label.data);
     Basic.free(tool.file.data);
-    Basic.free(tool);
 }
 
 free_state :: (state: *Plugin_State) {
@@ -926,6 +1099,21 @@ free_state :: (state: *Plugin_State) {
     for state.members Basic.free(it.name.data);
     array_free(state.members);
     state.* = .{};
+}
+
+// A copy of a state that owns its own bytes and names.
+copy_state :: (state: Plugin_State) -> Plugin_State {
+    copy := state;
+
+    copy.data = alloc(max(state.size, 1));
+    memcpy(copy.data, state.data, state.size);
+
+    members: [..] Plugin_Member;
+
+    copy.members = members;
+    for state.members array_add(*copy.members, .{ copy_string(it.name), it.offset, it.size, it.shape });
+
+    return copy;
 }
 
 // Makes the state of a struct type: new bytes with the struct's defaults, then, when there were old ones, the fields

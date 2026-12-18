@@ -55,10 +55,10 @@ Gamepad android-x64: SDL/module.jai: #assert failed: SDL requires its documented
 Gamepad wasm: SDL/module.jai: #assert failed: SDL requires its documented native platform
 GetRect android-arm64: GL/module.jai: #assert failed: GL requires its documented native platform
 GetRect android-x64: GL/module.jai: #assert failed: GL requires its documented native platform
-GetRect wasm: Window_Creation/module.jai: #assert failed: Window_Creation has no declarations for this target
+GetRect wasm: GL/module.jai: #assert failed: GL requires its documented native platform
 GetRect_LeftHanded android-arm64: GL/module.jai: #assert failed: GL requires its documented native platform
 GetRect_LeftHanded android-x64: GL/module.jai: #assert failed: GL requires its documented native platform
-GetRect_LeftHanded wasm: Window_Creation/module.jai: #assert failed: Window_Creation has no declarations for this target
+GetRect_LeftHanded wasm: GL/module.jai: #assert failed: GL requires its documented native platform
 Keymap android-arm64: SDL/module.jai: #assert failed: SDL requires its documented native platform
 Keymap android-x64: SDL/module.jai: #assert failed: SDL requires its documented native platform
 Keymap wasm: SDL/module.jai: #assert failed: SDL requires its documented native platform
@@ -116,7 +116,6 @@ Unmapping_Allocator wasm: Unmapping_Allocator/module.jai: #assert failed: `OS ==
 Vulkan android-arm64: Vulkan/module.jai: #assert failed: Vulkan requires its documented native platform
 Vulkan android-x64: Vulkan/module.jai: #assert failed: Vulkan requires its documented native platform
 Vulkan wasm: Vulkan/module.jai: #assert failed: Vulkan requires its documented native platform
-Window_Creation wasm: Window_Creation/module.jai: #assert failed: Window_Creation has no declarations for this target
 Windows android-arm64: Windows/module.jai: #assert failed: Windows requires its documented native platform
 Windows android-x64: Windows/module.jai: #assert failed: Windows requires its documented native platform
 Windows linux-arm64: Windows/module.jai: #assert failed: Windows requires its documented native platform

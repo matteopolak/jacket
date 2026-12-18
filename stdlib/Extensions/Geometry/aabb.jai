@@ -421,13 +421,13 @@ placement_size :: (M: Type) -> int {
     source := (cast(*Type_Info_Struct) info).polymorph_source_struct;
 
     if source == type_info(Affine) {
-        for (cast(*Type_Info_Struct) M).members {
+        for struct_members(M) {
             if it.name == "origin" return lane_count(cast(Type) it.type);
         }
     }
 
     if source == type_info(Mat) {
-        for (cast(*Type_Info_Struct) M).members {
+        for struct_members(M) {
             if it.name == "cols" return (cast(*Type_Info_Array) it.type).array_count - 1;
         }
     }
@@ -436,7 +436,7 @@ placement_size :: (M: Type) -> int {
 }
 
 placement_element :: (M: Type) -> Type {
-    for (cast(*Type_Info_Struct) M).members {
+    for struct_members(M) {
         if it.name == "cols" return element_of(cast(Type) (cast(*Type_Info_Array) it.type).element_type);
         if it.name == "origin" return element_of(cast(Type) it.type);
     }

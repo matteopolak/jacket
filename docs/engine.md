@@ -5,6 +5,8 @@ it is a benchmark for compile speed, memory and the language server (`tools/benc
 and `engine-server` workloads). This page covers how it is built and how to run it. The
 [README](../examples/engine/README.md) has the short version.
 
+![The editor with the showcase project open](../examples/engine/games/showcase/screenshots/editor.png)
+
 ## Modules
 
 | Module | What it does |
@@ -66,7 +68,10 @@ The renderer is GPU-driven and goes through WebGPU:
 - **Lighting:** a depth prepass, then clustered forward+ lighting (depth test Equal) with cascaded shadow maps and PBR
   materials. Skinning is on the GPU.
 - **Global illumination:** DDGI probes traced in compute against a BVH, plus SSAO and SSR. Each has quality settings.
-- **Post:** FXAA, ACES tone mapping and an overlay for sprites, text and debug lines.
+- **Post:** FXAA, ACES tone mapping and an overlay for sprites, text and debug lines. Screen-space sprites and text
+  count from the view's `ui_origin`; the editor sets it below the viewport's toolbar. Screen-space text wraps between
+  words inside the view's `ui_width`, as far from the right side as the label is from the left; the editor stops it
+  before the orientation widget.
 - **Frame graph:** passes declare what they read and write. The graph orders them, drops passes nobody needs, and lets
   transient textures with separate lifetimes share memory.
 - **Timing:** where the device has timestamp queries, each pass is timed on the GPU for the profiler.
@@ -261,7 +266,8 @@ remember :: (ed: *Ed.Editor, path: string) { log("opened %", path); } @On_Scene_
   `--hot-reload` (see Hot reload) editing a file builds `editor/` into a library and swaps it in with no restart. A
   command, pane, tool, inspector or hook the new library no longer declares goes away. A pane keeps its place in the
   dock and its fields that kept their name and type; the active tool stays active if it is still there. A build that
-  fails leaves the running plugins alone and shows the error in the Scripts pane.
+  fails leaves the running plugins alone and shows the error in the Scripts pane. A library that builds but is refused
+  while it loads puts back the commands, panes, tools and inspectors it replaced and takes away what it added.
 - **One copy of the editor per library.** A library carries its own copy of the editor and of `Extensions/UI`, so the
   editor builds the plugin's widgets away for one frame before it replaces the library, and every plugin procedure runs
   in a context of the library's own layout. A library built from other editor sources than the running editor is refused.
@@ -297,7 +303,7 @@ update :: (spinner: *Spinner, entity: Entity, game: *Game, dt: float) {
   them like any other.
 - **When they run.** `start` runs once per entity before its first `update` of a play session. `update` runs every
   frame while the game plays or steps. A struct noted `@Edit_Mode` also gets `update` in the editor's scene view.
-  Scripts see what the program's main file imports (Basic, Math, Linear, Color, Engine_Math, Engine) and can import
+  Scripts see what the program's main file imports (Basic, Linear, Color, Engine_Math, Engine) and can import
   more, as `follow_camera.jai` imports `Extensions/Ease` for `damp`.
 - **Building.** `modules/Script_Build` compiles a program with a project's scripts. It finds the script structs and
   procedures while the program compiles and writes `register_scripts(game)`, which the program calls once its game
@@ -341,7 +347,9 @@ cd examples/engine/editor && jaic main.jai -exe editor && ./editor --project ../
 - **One program, two copies of the engine.** A library carries its own copy of the engine, so it has its own globals and
   type table. It shares the game through a `Hot_Link`: the program's allocator and temporary storage, the `Game`, the log
   and the component registry. A component has the same id on both sides because the library asks the program for it by
-  name. Build the library with the same imports as the program, including any module that adds to the context.
+  name. Both sides must add the same `#add_context` members, so `#Context` has one layout: the editor builds its scripts
+  with `editor/script_root.jai`, which loads the editor's modules, and a library whose `#Context` (or engine types)
+  differ from the program's is refused.
 - **Layout changes.** A component whose fields changed is migrated in place, table by table, by field name: a field
   with the same name and type keeps its value, a new field takes its default, a removed field is dropped. A component the
   new library no longer declares is removed from every entity. If a field kept its name but changed its type, its data
@@ -368,6 +376,9 @@ Build the native libraries once (`PYTHONPATH=tools python3 tools/native_libs/bui
 cd examples/engine && jacket test
 ```
 
+The test that plays a game through the system's audio output needs an output device, so it runs only with
+`jacket test --needs audio_device`.
+
 ```bash
 cd examples/engine/games/hello && jaic main.jai -exe hello && ./hello
 ```
@@ -381,6 +392,11 @@ cd examples/engine/editor && jaic build.jai - ../games/scripted_demo editor && .
 ```
 
 The tests never open a window: rendering tests draw into textures and read pixels back.
+
+The pictures on this page and in the showcase's README are drawn offscreen, with a GPU adapter (lavapipe will do)
+and no window. `examples/engine/games/showcase/tools/build_screenshots.jai` builds the program that draws each scene,
+and `examples/engine/editor/tools/build_screenshot.jai` the one that draws the editor with a project open. The
+showcase's README has the commands.
 
 ### Multiplayer
 
@@ -404,6 +420,10 @@ cd examples/engine/games/web_demo
 jacket build --target web main.jai
 python3 -m http.server -d ../../../target/out/web/debug 8000
 ```
+
+A game built with its scripts builds from its build file the same way: `jacket build --target web build.jai` in
+`games/showcase` or `games/scripted_demo`. The build file's program gets the web target, and `Script_Build` writes it to
+the folder the command gave (`-output_path`, `-intermediate_path`).
 
 Then open `http://localhost:8000`. The platform layer is the same code the desktop uses (`platform.jai`); only the
 calls under it differ, and the page answers them:

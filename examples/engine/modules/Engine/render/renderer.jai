@@ -85,6 +85,9 @@ Render_View :: struct {
     // Where screen-space sprites and text start, in pixels of the target: the top-left of the part of
     // it that is not covered. Their positions count from here. Zero is the target's corner.
     ui_origin: Vec2;
+    // How wide that part is, in pixels of the target; screen-space text wraps inside it.
+    // Zero reaches the target's right edge.
+    ui_width: float;
 }
 
 // Numbers about the last frame, for the profiler and tests.
@@ -251,6 +254,7 @@ Renderer :: struct {
     frame_last_position: Vec3;
     frame_view_proj: Mat4;
     frame_ui_origin: Vec2; // the view's `ui_origin`, in the render's pixels
+    frame_ui_right: float; // where screen-space text wraps, in the render's pixels
     sun_found: bool;
     sun_casts_shadows: bool;
     sun_direction: Vec3; // towards the sun
@@ -637,7 +641,10 @@ prepare_frame :: (r: *Renderer, view: Render_View, width: s32, height: s32, targ
     vp := proj * v;
 
     r.frame_view_proj = vp;
-    r.frame_ui_origin = view.ui_origin * (cast(float) width / target.width);
+    to_render := cast(float) width / target.width;
+
+    r.frame_ui_origin = view.ui_origin * to_render;
+    r.frame_ui_right = ifx view.ui_width > 0 then (view.ui_origin.x + view.ui_width) * to_render else cast(float) width;
     inv_vp := inverse(vp);
     inv_p := inverse(proj);
 

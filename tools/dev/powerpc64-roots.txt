@@ -1,6 +1,9 @@
 # Stdlib roots whose tests all pass on powerpc64 Linux under qemu-user; CI runs them.
 # Extensions/Desktop is left out: Ubuntu has no big-endian powerpc64 packages (its ppc64el port is little-endian),
 # and the Debian Ports Xlib and Mesa build links and loads under qemu-ppc64 but glXChooseFBConfig returns null.
+# Process runs without the tests that need a missing program reported (qemu-user runs a vfork-style clone as a fork, so
+# posix_spawn cannot report a failed exec) or the test's own binary started, which the host cannot do for a guest binary.
+# They run on every other target.
 Adpcm
 Atomics
 Base64
@@ -63,7 +66,7 @@ POSIX
 Pool
 Print_Color
 Print_Vars
-Process
+Process	not test(/^(basics|directory|os-run-command|crashed-parent|crashed-parent-many|doc: Process\.run_command#1)$/)
 Program_Print
 RadixSort
 Random

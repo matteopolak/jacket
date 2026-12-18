@@ -7260,7 +7260,7 @@
       "id": 186,
       "components": {
         "Name": {
-          "text": "HUD 1"
+          "text": "Help"
         },
         "Transform": {
           "position": [
@@ -7281,103 +7281,7 @@
           ]
         },
         "Text_Label": {
-          "text": "Platformer: the 2D physics world with sprites painted in code. A and D run,",
-          "size": 15,
-          "color": "#ffffffff",
-          "screen_space": true
-        }
-      }
-    },
-    {
-      "id": 187,
-      "components": {
-        "Name": {
-          "text": "HUD 2"
-        },
-        "Transform": {
-          "position": [
-            14.0,
-            66.0,
-            0.0
-          ],
-          "rotation": [
-            0.0,
-            0.0,
-            0.0,
-            1.0
-          ],
-          "scale": [
-            1.0,
-            1.0,
-            1.0
-          ]
-        },
-        "Text_Label": {
-          "text": "Space jumps (the hero asks a raycast whether there is ground underfoot), coins",
-          "size": 15,
-          "color": "#ffffffff",
-          "screen_space": true
-        }
-      }
-    },
-    {
-      "id": 188,
-      "components": {
-        "Name": {
-          "text": "HUD 3"
-        },
-        "Transform": {
-          "position": [
-            14.0,
-            88.0,
-            0.0
-          ],
-          "rotation": [
-            0.0,
-            0.0,
-            0.0,
-            1.0
-          ],
-          "scale": [
-            1.0,
-            1.0,
-            1.0
-          ]
-        },
-        "Text_Label": {
-          "text": "are sensors, the platform is kinematic. F2 draws the 2D wireframes.",
-          "size": 15,
-          "color": "#ffffffff",
-          "screen_space": true
-        }
-      }
-    },
-    {
-      "id": 189,
-      "components": {
-        "Name": {
-          "text": "HUD 4"
-        },
-        "Transform": {
-          "position": [
-            14.0,
-            110.0,
-            0.0
-          ],
-          "rotation": [
-            0.0,
-            0.0,
-            0.0,
-            1.0
-          ],
-          "scale": [
-            1.0,
-            1.0,
-            1.0
-          ]
-        },
-        "Text_Label": {
-          "text": "1 Gallery   2 Terrain   3 Physics   4 Town   5 Platformer   6 Network lab",
+          "text": "Platformer: the 2D physics world with sprites painted in code. A and D run, Space jumps (the hero asks a raycast whether there is ground underfoot), coins are sensors, the platform is kinematic. F2 draws the 2D wireframes.\n1 Gallery   2 Terrain   3 Physics   4 Town   5 Platformer   6 Network lab",
           "size": 15,
           "color": "#ffffffff",
           "screen_space": true

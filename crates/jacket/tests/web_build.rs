@@ -103,6 +103,61 @@ fn build_writes_the_module_the_page_and_the_assets() {
     assert!(!out.join("assets/data.txt").exists() && out.join("assets/more.txt").is_file());
 }
 
+#[test]
+fn a_build_file_that_makes_one_program_builds_for_the_web() {
+    if !toolchain::buildable("wasm32-unknown-web") {
+        return;
+    }
+
+    let root = project("web-build-file");
+
+    // The build file names its program `game` and writes it where the command line says.
+    std::fs::write(
+        root.join("build.jai"),
+        r#"#import "Basic";
+#import "Compiler";
+#run {
+    set_build_options_dc(.{ do_output = false });
+    asked := get_build_options();
+    w := compiler_create_workspace("game");
+    options := get_build_options(w);
+    options.output_path = asked.output_path;
+    options.intermediate_path = asked.intermediate_path;
+    options.output_executable_name = "game";
+    set_build_options(options, w);
+    add_build_file("main.jai", w);
+}
+"#,
+    )
+    .unwrap();
+
+    let (ok, text) = jacket(&root, &["build", "--target", "web", "build.jai"]);
+
+    assert!(ok, "{text}");
+
+    let out = root.join("target/out/web/debug");
+    let module = std::fs::read(out.join("game.wasm")).unwrap();
+
+    assert_eq!(&module[..4], b"\0asm");
+    assert!(!out.join("build.wasm").exists() && !root.join("game.wasm").exists());
+
+    let page = std::fs::read_to_string(out.join("index.html")).unwrap();
+
+    assert!(page.contains("data-wasm=\"game.wasm\"") && page.contains("<title>game</title>"));
+    assert!(out.join("loader.mjs").is_file() && out.join("assets/data.txt").is_file());
+
+    // A build file that writes no module has nothing to package.
+    std::fs::write(
+        root.join("build.jai"),
+        "#import \"Compiler\";\n#run set_build_options_dc(.{ do_output = false });\n",
+    )
+    .unwrap();
+
+    let (ok, text) = jacket(&root, &["build", "--target", "web", "build.jai"]);
+
+    assert!(!ok && text.contains("wrote no `.wasm` module"), "{text}");
+}
+
 /// Whether the module's memory is a Memory64 one: bit 2 of the flags of the first memory in the memory
 /// section (id 5).
 fn memory64(wasm: &[u8]) -> bool {

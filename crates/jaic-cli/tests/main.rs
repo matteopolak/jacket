@@ -38,6 +38,8 @@ mod compile_time_services;
 mod compiler_catalogue;
 #[path = "compiler_primitives.rs"]
 mod compiler_primitives;
+#[path = "cross_roots.rs"]
+mod cross_roots;
 #[path = "cross_run_scaling.rs"]
 mod cross_run_scaling;
 #[path = "debug_compile_time.rs"]

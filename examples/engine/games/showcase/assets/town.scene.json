@@ -3222,7 +3222,7 @@
       "id": 91,
       "components": {
         "Name": {
-          "text": "HUD 1"
+          "text": "Help"
         },
         "Transform": {
           "position": [
@@ -3243,135 +3243,7 @@
           ]
         },
         "Text_Label": {
-          "text": "Town: a navigation mesh baked from the colliders (roads are cheap, the pond is",
-          "size": 15,
-          "color": "#ffffffff",
-          "screen_space": true
-        }
-      }
-    },
-    {
-      "id": 92,
-      "components": {
-        "Name": {
-          "text": "HUD 2"
-        },
-        "Transform": {
-          "position": [
-            14.0,
-            36.0,
-            0.0
-          ],
-          "rotation": [
-            0.0,
-            0.0,
-            0.0,
-            1.0
-          ],
-          "scale": [
-            1.0,
-            1.0,
-            1.0
-          ]
-        },
-        "Text_Label": {
-          "text": "costly, houses are solid), a crowd of twenty agents that avoid each other and",
-          "size": 15,
-          "color": "#ffffffff",
-          "screen_space": true
-        }
-      }
-    },
-    {
-      "id": 93,
-      "components": {
-        "Name": {
-          "text": "HUD 3"
-        },
-        "Transform": {
-          "position": [
-            14.0,
-            58.0,
-            0.0
-          ],
-          "rotation": [
-            0.0,
-            0.0,
-            0.0,
-            1.0
-          ],
-          "scale": [
-            1.0,
-            1.0,
-            1.0
-          ]
-        },
-        "Text_Label": {
-          "text": "a carving cart. Click the ground to send everyone there; N shows the mesh and",
-          "size": 15,
-          "color": "#ffffffff",
-          "screen_space": true
-        }
-      }
-    },
-    {
-      "id": 94,
-      "components": {
-        "Name": {
-          "text": "HUD 4"
-        },
-        "Transform": {
-          "position": [
-            14.0,
-            80.0,
-            0.0
-          ],
-          "rotation": [
-            0.0,
-            0.0,
-            0.0,
-            1.0
-          ],
-          "scale": [
-            1.0,
-            1.0,
-            1.0
-          ]
-        },
-        "Text_Label": {
-          "text": "paths.",
-          "size": 15,
-          "color": "#ffffffff",
-          "screen_space": true
-        }
-      }
-    },
-    {
-      "id": 95,
-      "components": {
-        "Name": {
-          "text": "HUD 5"
-        },
-        "Transform": {
-          "position": [
-            14.0,
-            102.0,
-            0.0
-          ],
-          "rotation": [
-            0.0,
-            0.0,
-            0.0,
-            1.0
-          ],
-          "scale": [
-            1.0,
-            1.0,
-            1.0
-          ]
-        },
-        "Text_Label": {
-          "text": "1 Gallery   2 Terrain   3 Physics   4 Town   5 Platformer   6 Network lab",
+          "text": "Town: a navigation mesh baked from the colliders (roads are cheap, the pond is costly, houses are solid), a crowd of twenty agents that avoid each other and a carving cart. Click the ground to send everyone there; N shows the mesh and paths.\n1 Gallery   2 Terrain   3 Physics   4 Town   5 Platformer   6 Network lab",
           "size": 15,
           "color": "#ffffffff",
           "screen_space": true

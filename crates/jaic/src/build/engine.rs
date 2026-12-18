@@ -33,6 +33,10 @@ impl Workspaces {
             workspace.settings = settings;
         }
 
+        if workspace.settings.llvm_target.is_none() {
+            workspace.settings.llvm_target = self.created_target;
+        }
+
         self.list.push(workspace);
         self.list.len() as i64 - 1
     }

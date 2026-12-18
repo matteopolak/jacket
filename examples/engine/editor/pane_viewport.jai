@@ -52,6 +52,16 @@ viewport_ui_origin :: (ed: *Editor) -> Vec2 {
     return .{ 0, (bar.y + bar.h - view.y + (bar.y - view.y)) * viewport_scale(ed) };
 }
 
+// How wide the game's screen-space part of the viewport is, from `viewport_ui_origin`, in pixels of
+// its texture: up to the orientation widget, with the same gap the widget keeps from the edge. Zero
+// (the whole width) while the toolbar has not been laid out.
+viewport_ui_width :: (ed: *Editor) -> float {
+    if !ed.viewport_node || !ed.viewport_toolbar || ed.viewport_toolbar.rect.h <= 0 return 0;
+
+    center, radius := view_widget_frame(ed);
+    return max(center.x - radius - 10 * viewport_scale(ed) - viewport_ui_origin(ed).x, 1);
+}
+
 // Moves the camera for the frame: a glide in progress, or flying with the keys held. WASD moves,
 // Q and E go down and up, shift is fast.
 viewport_update :: (ed: *Editor, dt: float) {
@@ -100,6 +110,7 @@ render_viewport :: (ed: *Editor) {
 
     view := camera_render_view(ed.camera);
     view.ui_origin = viewport_ui_origin(ed);
+    view.ui_width = viewport_ui_width(ed);
     render_view(ed.renderer, ed.game, ed.viewport_target, view);
 
     // A reused frame left the texture as it was: the window has nothing new to show.

@@ -10,6 +10,7 @@ here: rust-toolchain.toml is its source, and tools/ci/install_pinned.py rust rea
     python3 tools/ci/pins.py sync
     python3 tools/ci/pins.py get KEY            # one pin
     python3 tools/ci/pins.py llvm-env           # NAME=value lines for $GITHUB_ENV or `eval`
+    python3 tools/ci/pins.py xcode-env          # DEVELOPER_DIR=... of the pinned Xcode, for $GITHUB_ENV
 
 The LLVM version is spelled out nowhere else: `llvm_env` derives the major version, the llvm-sys
 prefix variable (LLVM_SYS_<major><minor>_PREFIX) and the release archive names from the one pin, and
@@ -23,6 +24,7 @@ import sys
 from pathlib import Path
 
 
+from toolkit import xcode
 from toolkit.llvm import version_env
 from toolkit.repo import ROOT
 
@@ -58,6 +60,7 @@ RULES = {
 READ_BY = {
     "python_grpc": "tools/grpc/interop.py",
     "llvm": "tools/ci/install_pinned.py",
+    "xcode": "tools/toolkit/xcode.py",
     "just": "tools/ci/install_pinned.py",
     "just_sha256_linux_x64": "tools/ci/install_pinned.py",
     "just_sha256_linux_arm64": "tools/ci/install_pinned.py",
@@ -189,6 +192,9 @@ def main():
     if len(sys.argv) == 2 and sys.argv[1] == "llvm-env":
         for name, value in llvm_env(load()).items():
             sys.stdout.write(f"{name}={value}\n")
+        return 0
+    if len(sys.argv) == 2 and sys.argv[1] == "xcode-env":
+        sys.stdout.write(f"DEVELOPER_DIR={xcode.developer_dir(load()['xcode'])}\n")
         return 0
     if len(sys.argv) != 2 or sys.argv[1] not in ("check", "sync"):
         print(__doc__, file=sys.stderr)

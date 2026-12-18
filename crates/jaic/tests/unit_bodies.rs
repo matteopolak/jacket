@@ -699,14 +699,15 @@ fn bodies_kept_for_the_files_copy_nothing_and_leave_the_code_as_a_compile_with_n
     let (kept, uses, _) = compile_facts(Some(&cache), &entry, &stdlib, 1, false);
 
     assert!(uses.body_built > 10, "{uses:?}");
-    assert_eq!(jaic::stats::CACHE_BODY_COPIES.get(), 0);
+    assert_eq!(uses.body_copies, 0, "{uses:?}");
     assert_eq!(plain, kept);
 
     // A cache with no files holds the body itself, so it copies the function.
     let memory = Arc::new(UnitCache::default());
 
-    compile_facts(Some(&memory), &entry, &stdlib, 1, false);
-    assert!(jaic::stats::CACHE_BODY_COPIES.get() > 10);
+    let (_, uses, _) = compile_facts(Some(&memory), &entry, &stdlib, 1, false);
+
+    assert!(uses.body_copies > 10, "{uses:?}");
 }
 
 #[test]
@@ -716,9 +717,8 @@ fn bodies_taken_from_the_store_find_each_unit_they_name_once() {
 
     compile(&cache, &dir, HELLO);
 
-    let before = jaic::stats::CACHE_UNIT_SCANS.get();
     let (_, uses) = compile_with(&cache, &dir, HELLO, false);
-    let scans = jaic::stats::CACHE_UNIT_SCANS.get() - before;
+    let scans = uses.unit_scans;
 
     assert!(uses.body_hit > 100, "{uses:?}");
     // Each unit is searched for once, however many bodies name it.

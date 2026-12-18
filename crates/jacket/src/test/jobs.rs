@@ -410,15 +410,48 @@ fn keep_folder(plan: &Plan, status: Status, folder: &Path) -> bool {
     used && (plan.settings.keep_temp || status.fails(plan.settings.flaky_fails))
 }
 
+/// `printed`, what a failed process wrote, then how it ended when that tells more: always for a
+/// crash, and for any other exit only when it wrote nothing.
+pub(super) fn with_ending(printed: String, ending: &Ending) -> String {
+    if !ending.crashed() && !printed.trim().is_empty() {
+        return printed;
+    }
+
+    let mut text = printed;
+
+    if !text.is_empty() && !text.ends_with('\n') {
+        text.push('\n');
+    }
+
+    text.push_str(&format!("error: the process {}\n", ending_text(ending)));
+    text
+}
+
 pub(super) fn ending_text(ending: &Ending) -> String {
     match ending {
         Ending::Exited(code) if ending.crashed() => {
-            format!("crashed with exception {:#010X}", *code as u32)
+            format!(
+                "crashed with exception {:#010X}{}",
+                *code as u32,
+                exception_name(*code)
+            )
         }
         Ending::Exited(code) => format!("exited with status {code}"),
         Ending::Signal(signal) => format!("was killed by signal {signal}{}", signal_name(*signal)),
         Ending::TimedOut => "timed out".into(),
         Ending::NotStarted(why) => why.clone(),
+    }
+}
+
+/// What a Windows exception status stands for, with a leading space; empty when it has no name here.
+fn exception_name(code: i32) -> &'static str {
+    match code as u32 {
+        0xC000_0005 => " (access violation)",
+        0xC000_001D => " (illegal instruction)",
+        0xC000_00FD => " (stack overflow)",
+        0xC000_0374 => " (heap corruption)",
+        0xC000_0409 => " (fast fail)",
+        _ => "",
     }
 }
 
@@ -681,6 +714,38 @@ mod tests {
             end: end.map(String::from),
             ..exec::Raw::default()
         }
+    }
+
+    #[test]
+    fn a_failure_ends_with_how_the_process_ended_when_that_is_news() {
+        let line = |ending: &Ending, printed: &str| with_ending(printed.into(), ending);
+
+        // A crash is always said, after what was printed.
+        assert_eq!(
+            line(&Ending::Signal(11), "partial"),
+            "partial\nerror: the process was killed by signal 11 (SIGSEGV)\n"
+        );
+        #[cfg(windows)]
+        assert_eq!(
+            line(&Ending::Exited(0xC000_0005_u32 as i32), ""),
+            "error: the process crashed with exception 0xC0000005 (access violation)\n"
+        );
+        // An ordinary exit is said only when nothing else explains the failure.
+        assert_eq!(line(&Ending::Exited(1), "error: x\n"), "error: x\n");
+        assert_eq!(
+            line(&Ending::Exited(1), ""),
+            "error: the process exited with status 1\n"
+        );
+    }
+
+    #[test]
+    fn exception_codes_are_named() {
+        let code = |code: u32| exception_name(code as i32);
+
+        assert_eq!(code(0xC000_0005), " (access violation)");
+        assert_eq!(code(0xC000_00FD), " (stack overflow)");
+        assert_eq!(code(0xC000_0409), " (fast fail)");
+        assert_eq!(code(0xC123_4567), "");
     }
 
     #[test]

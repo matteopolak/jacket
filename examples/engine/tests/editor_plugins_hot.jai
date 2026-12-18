@@ -214,7 +214,7 @@ editor_plugins_load_from_a_library_and_every_kind_works :: (t: *Test) {
     dock_select(ed.dock, "inspector");
     frame_all(*rig.ui);
     expect(find_label(*rig.ui, "lamp card v1") != null);
-} @test
+} @test @native_only
 
 editor_plugins_reload_swaps_code_keeps_panes_in_place_and_drops_what_is_gone :: (t: *Test) {
     rig: Plugin_Hot_Rig;
@@ -302,7 +302,7 @@ editor_plugins_reload_swaps_code_keeps_panes_in_place_and_drops_what_is_gone :: 
     expect_equal(ed.plugins.inspectors.count, 0);
     expect_equal(ed.plugins.hooks.count, 0);
     expect(!dock_is_open(ed.dock, "stats_pane"));
-} @test
+} @test @native_only
 
 editor_plugins_a_failed_build_keeps_the_running_plugins :: (t: *Test) {
     rig: Plugin_Hot_Rig;
@@ -328,6 +328,130 @@ editor_plugins_a_failed_build_keeps_the_running_plugins :: (t: *Test) {
     expect_equal(ed.plugins.commands.count, 2);
     expect(run_command(ed, "make_one"));
     expect(is_valid(find_entity(*rig.game.world, "from v1")));
+} @test @native_only
+
+// A library that builds and registers, then disagrees with the program about a component: its attach fails.
+PLUGIN_CONFLICT :: #string END
+Extra_Pane :: struct @Pane("Extra") {
+    seen: s32;
+}
+
+draw :: (pane: *Extra_Pane, ed: *Ed.Editor) {
+    UI.label("pane extra");
+}
+
+make_one :: (ed: *Ed.Editor) {
+    Ed.spawn_entity(ed, .BOX);
+} @Command("Make one, replaced") @Shortcut("Ctrl+Alt+J")
+
+extra_command :: (ed: *Ed.Editor) {
+} @Command
+
+Light :: struct {
+    gap: s32;
+}
+
+odd_card :: (light: Light, ed: *Ed.Editor, entity: Entity) -> bool {
+    return false;
+} @Inspector
+
+odd_hook :: (ed: *Ed.Editor) {
+    log("selection hook conflict");
+} @On_Selection_Changed
+END
+
+// What the editor holds of its plugins, to compare before and after a load.
+Plugin_Snapshot :: struct {
+    commands: [..] string;
+    labels: [..] string;
+    panes: [..] string;
+    tools: [..] string;
+    inspectors: s64;
+    hooks: s64;
+}
+
+plugin_snapshot :: (ed: *Editor) -> Plugin_Snapshot {
+    snapshot: Plugin_Snapshot;
+
+    for ed.plugins.commands {
+        array_add(*snapshot.commands, it.id);
+        array_add(*snapshot.labels, it.label);
+    }
+
+    for ed.plugins.panes array_add(*snapshot.panes, it.id);
+    for ed.plugins.tools array_add(*snapshot.tools, it.id);
+
+    snapshot.inspectors = ed.plugins.inspectors.count;
+    snapshot.hooks = ed.plugins.hooks.count;
+
+    return snapshot;
+}
+
+free_snapshot :: (snapshot: *Plugin_Snapshot) {
+    array_free(snapshot.commands);
+    array_free(snapshot.labels);
+    array_free(snapshot.panes);
+    array_free(snapshot.tools);
+}
+
+expect_same_plugins :: (a: Plugin_Snapshot, b: Plugin_Snapshot) {
+    expect_equal(a.commands.count, b.commands.count);
+    expect_equal(a.panes.count, b.panes.count);
+    expect_equal(a.tools.count, b.tools.count);
+    expect_equal(a.inspectors, b.inspectors);
+    expect_equal(a.hooks, b.hooks);
+
+    for a.commands expect_equal(it, b.commands[it_index]);
+    for a.labels expect_equal(it, b.labels[it_index]);
+    for a.panes expect_equal(it, b.panes[it_index]);
+    for a.tools expect_equal(it, b.tools[it_index]);
+}
+
+editor_plugins_a_failed_attach_leaves_the_editor_as_it_was :: (t: *Test) {
+    rig: Plugin_Hot_Rig;
+
+    plugin_hot_start(*rig, PLUGIN_V1);
+    defer plugin_hot_stop(*rig);
+
+    ed := rig.ed;
+
+    plugin_hot_enable(*rig);
+
+    before := plugin_snapshot(ed);
+
+    defer free_snapshot(*before);
+
+    // The library builds and registers a command, a pane and a hook; then its component of the program's name is refused.
+    write_plugin_source(*rig, PLUGIN_CONFLICT);
+    plugin_hot_settle(*rig);
+
+    expect_equal(ed.scripts.hot.status, Hot_Reload_Status.FAILED);
+    expect(contains(ed.scripts.hot.message, "Light"));
+
+    // Nothing of the failed library is left and what it replaced is back: the old plugins still run.
+    after := plugin_snapshot(ed);
+
+    defer free_snapshot(*after);
+
+    expect_same_plugins(before, after);
+    expect(find_command(ed, "extra_command") == null);
+    expect(find_pane(ed, "extra_pane") == null);
+    expect_equal(find_command(ed, "make_one").label, "Make one");
+    expect(find_command(ed, "make_one").has_shortcut);
+
+    expect(run_command(ed, "make_one"));
+    expect(is_valid(find_entity(*rig.game.world, "from v1")));
+    expect(undo(ed));
+
+    dock_select(ed.dock, "stats_pane");
+    frame_all(*rig.ui);
+    expect(find_label(*rig.ui, "pane v1") != null);
+
+    lamp := spawn_with(*rig.game.world, Name.{ intern("lamp") }, Transform.{}, Light.{});
+
+    select_only(ed, lamp);
+    expect(plugin_log_has("selection hook v1"));
+    expect(!plugin_log_has("selection hook conflict"));
 } @test
 
 // --- The showcase's plugins ---
@@ -468,4 +592,4 @@ editor_plugins_the_showcase_plugins_work :: (t: *Test) {
     expect(get(*game.world, lamp, Light).color.b < 0.6);
     expect(undo(ed));
     expect(get(*game.world, lamp, Light).color.b > 0.8);
-} @test
+} @test @native_only
