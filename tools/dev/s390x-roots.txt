@@ -1,5 +1,5 @@
 # Stdlib roots whose tests all pass on s390x Linux under qemu-user; CI runs them.
-# Extensions/Desktop is left out: its X11 tests link libX11, which the cross sysroot lacks.
+# Extensions/Desktop's X11 tests run against Xvfb on the runner, linked with the s390x Xlib the cross job installs.
 Adpcm
 Atomics
 Bit_Operations
@@ -13,6 +13,7 @@ Curl
 Debug_Info
 Deep_Copy
 Extensions/Assets
+Extensions/Desktop
 Extensions/Fuzz
 Extensions/Http
 Extensions/Json

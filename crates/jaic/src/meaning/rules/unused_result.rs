@@ -89,6 +89,7 @@ fn finding(span: Span, message: String, help: String, edits: Vec<Edit>) -> Findi
         end: span.end as usize,
         message,
         label: None,
+        alternatives: Vec::new(),
         fix: (!edits.is_empty()).then(|| Fix {
             title: "assign the result back to the argument".into(),
             edits,

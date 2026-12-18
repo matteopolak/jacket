@@ -456,6 +456,7 @@ fn compiler_warnings(
             notes,
             secondary,
             fix,
+            alternatives: Vec::new(),
         });
     }
 

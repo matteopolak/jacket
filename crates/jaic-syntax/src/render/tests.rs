@@ -612,3 +612,68 @@ fn colour_continues_a_block_comment_from_an_earlier_line() {
     );
     assert!(!text.contains("\x1b[35mwhile"), "{text}");
 }
+
+/// With links on, each file name in a terminal layout is an OSC 8 link to the absolute file;
+/// with them off, or in the MSVC layout, there are no escape codes in the name.
+#[test]
+fn file_names_link_to_the_file_only_when_links_are_on() {
+    let link = |text: &str| hyperlink(&file_url(Path::new("u.jai")), text);
+
+    for style in [ASCII_STYLE, UNICODE_STYLE] {
+        let plain = with_hyperlinks(false, || unknown_name().render_with(style));
+        let linked = with_hyperlinks(true, || unknown_name().render_with(style));
+
+        assert!(!plain.contains('\x1b'), "{plain}");
+        assert!(
+            linked.contains(&format!("{}:3:18", link("u.jai"))),
+            "{linked}"
+        );
+        assert_eq!(linked.replace(&link("u.jai"), "u.jai"), plain);
+    }
+
+    let msvc = Style {
+        layout: Layout::Msvc,
+        color: false,
+    };
+
+    assert!(!with_hyperlinks(true, || unknown_name().render_with(msvc)).contains('\x1b'));
+}
+
+#[test]
+fn compact_names_link_too() {
+    let text = with_hyperlinks(true, || unknown_name().render_with(Style::PLAIN));
+
+    assert!(
+        text.starts_with(&hyperlink(&file_url(Path::new("u.jai")), "u.jai")),
+        "{text}"
+    );
+}
+
+/// Links need a terminal that shows colour; `NO_COLOR` or a pipe keep the text plain.
+#[test]
+fn links_follow_the_terminal_and_colour() {
+    let none = |_: &str| None;
+    let style = |color| Style {
+        layout: Layout::Unicode,
+        color,
+    };
+
+    assert!(hyperlinks_with(style(true), true, none));
+    assert!(!hyperlinks_with(style(false), true, none));
+    assert!(!hyperlinks_with(style(true), false, none));
+    assert!(!hyperlinks_with(Style::PLAIN, true, none));
+    assert!(!hyperlinks_with(style(true), true, |k| (k == "TERM").then(|| "linux".into())));
+
+    let no_color = |k: &str| (k == "NO_COLOR").then(|| "1".to_string());
+    let detected = detect_with(ColorChoice::Auto, true, no_color);
+
+    assert!(!hyperlinks_with(detected, true, no_color));
+}
+
+#[test]
+fn file_urls_are_absolute_and_escaped() {
+    let url = file_url(Path::new("/work/my app/\u{e9}.jai"));
+
+    assert!(url.starts_with("file:///"), "{url}");
+    assert!(url.ends_with("/my%20app/%C3%A9.jai"), "{url}");
+}

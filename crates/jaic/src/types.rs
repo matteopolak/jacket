@@ -13,7 +13,7 @@ use crate::source::Span;
 pub struct TypeId(pub u32);
 
 /// How an array's length is held.
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, jaic_codec::Codec)]
 pub enum ArrayKind {
     /// Element count.
     Fixed(u64),
@@ -92,6 +92,79 @@ pub enum TypeKind {
         id: crate::sema::value::PolyStructId,
         name: Sym,
     },
+}
+
+/// The kinds that name themselves: what a stored reference to a type holds when the type is not
+/// a pointer, an array or one declared by name. The others are not written and are not read.
+impl jaic_codec::Encode for TypeKind {
+    fn encode(&self, out: &mut Vec<u8>) {
+        match self {
+            TypeKind::Void => out.push(0),
+            TypeKind::Bool => out.push(1),
+            TypeKind::Int {
+                bits,
+                signed,
+            } => {
+                out.push(2);
+                bits.encode(out);
+                signed.encode(out);
+            }
+            TypeKind::Float {
+                bits,
+            } => {
+                out.push(3);
+                bits.encode(out);
+            }
+            TypeKind::WideFloat(w) => {
+                out.push(4);
+                w.encode(out);
+            }
+            TypeKind::WideInt {
+                signed,
+            } => {
+                out.push(5);
+                signed.encode(out);
+            }
+            TypeKind::String => out.push(6),
+            TypeKind::Type => out.push(7),
+            TypeKind::Any => out.push(8),
+            TypeKind::Code => out.push(9),
+            TypeKind::Scope => out.push(10),
+            TypeKind::Null => out.push(11),
+            TypeKind::CompileTimeOnly => out.push(12),
+            TypeKind::PolyParam => out.push(13),
+            _ => out.push(255),
+        }
+    }
+}
+
+impl jaic_codec::Decode for TypeKind {
+    fn decode(input: &mut jaic_codec::Reader<'_>) -> Option<Self> {
+        Some(match u8::decode(input)? {
+            0 => TypeKind::Void,
+            1 => TypeKind::Bool,
+            2 => TypeKind::Int {
+                bits: u8::decode(input)?,
+                signed: bool::decode(input)?,
+            },
+            3 => TypeKind::Float {
+                bits: u8::decode(input)?,
+            },
+            4 => TypeKind::WideFloat(jaic_codec::Decode::decode(input)?),
+            5 => TypeKind::WideInt {
+                signed: bool::decode(input)?,
+            },
+            6 => TypeKind::String,
+            7 => TypeKind::Type,
+            8 => TypeKind::Any,
+            9 => TypeKind::Code,
+            10 => TypeKind::Scope,
+            11 => TypeKind::Null,
+            12 => TypeKind::CompileTimeOnly,
+            13 => TypeKind::PolyParam,
+            _ => return None,
+        })
+    }
 }
 
 /// Index into `Types::structs`.

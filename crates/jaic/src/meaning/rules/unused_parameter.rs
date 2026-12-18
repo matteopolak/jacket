@@ -102,6 +102,7 @@ pub fn check(cx: &Site, state: &State, out: &mut Vec<Finding>) {
                 help: Some(
                     "start its name with `_` if the signature must stay, or remove it".into(),
                 ),
+                alternatives: Vec::new(),
                 fix: Some(Fix {
                     title: format!("rename `{0}` to `_{0}`", name.name),
                     edits: vec![Edit {

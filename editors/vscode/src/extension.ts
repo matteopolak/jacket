@@ -1,11 +1,11 @@
+import * as fs from "node:fs";
 import * as os from "node:os";
-import * as path from "node:path";
 import * as vscode from "vscode";
 import { affects, moveSettings, setting, updateSetting } from "./settings";
 import { type ClientCapabilities, DidOpenTextDocumentNotification, type FeatureState, LanguageClient, type LanguageClientOptions, type ServerOptions, State, type StaticFeature, TransportKind } from "vscode-languageclient/node";
 import { type JaicCommand, type Tools, compilerMissing, runFile, runJaic, runProgram } from "./commands";
 import { CompileTimeDebugProvider, type DebugHost, JaiDebugProvider, followCompileTimeSessions } from "./debug";
-import { compileTimeConfiguration } from "./compileTimeDebug";
+import { compileTimeConfiguration, completeConfiguration } from "./compileTimeDebug";
 import { debugConfiguration, type ProgramArgument } from "./programLens";
 import { hasPendingOpens, orderPendingOpens } from "./openOrder";
 import { MissingConfiguredTool, type Settings, findCompiler, findFormatter, findJacket, findServer, nodeEnvironment } from "./discovery";
@@ -131,6 +131,17 @@ function protectStdlib(editor: vscode.TextEditor | undefined): void {
   void vscode.commands.executeCommand("workbench.action.files.setActiveEditorReadonlyInSession");
 }
 
+/** Starts the "jai" (the built program) or "jai-compile-time" debugger on the open .jai file, with no launch.json. */
+function debugOpenFile(type: "jai" | "jai-compile-time"): Thenable<boolean> | undefined {
+  const editor = vscode.window.activeTextEditor;
+  if (!editor || editor.document.languageId !== "jai") {
+    void vscode.window.showWarningMessage(`Jacket: open the .jai file whose ${type === "jai" ? "program" : "compile-time code"} to debug.`);
+    return undefined;
+  }
+  const configuration = completeConfiguration({}, type, editor.document.fileName, fs.existsSync);
+  return vscode.debug.startDebugging(vscode.workspace.getWorkspaceFolder(editor.document.uri), configuration);
+}
+
 export async function activate(context: vscode.ExtensionContext): Promise<{ client: () => LanguageClient | undefined }> {
   extensionContext = context;
   log = vscode.window.createOutputChannel("jacket", { log: true });
@@ -140,6 +151,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<{ clie
   const debugHost: DebugHost = {
     compiler: () => {
       const found = locate(() => findCompiler(settings(), nodeEnvironment(), installed?.dir));
+      if (!found) compilerMissing();
       return found && { path: found.path, env: toolEnvironment() };
     },
     jacket: findJacketTool,
@@ -202,21 +214,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<{ clie
     vscode.commands.registerCommand("jai.debugCompileTime", (argument: ProgramArgument) =>
       vscode.debug.startDebugging(vscode.workspace.getWorkspaceFolder(vscode.Uri.file(argument.file)), compileTimeConfiguration(argument)),
     ),
-    vscode.commands.registerCommand("jacket.debugCompileTime", () => {
-      const editor = vscode.window.activeTextEditor;
-      if (!editor || editor.document.languageId !== "jai") {
-        void vscode.window.showWarningMessage("Jacket: open the .jai file whose compile-time code to debug.");
-        return undefined;
-      }
-      const file = editor.document.fileName;
-      return vscode.debug.startDebugging(vscode.workspace.getWorkspaceFolder(editor.document.uri), {
-        type: "jai-compile-time",
-        request: "launch",
-        name: `Debug compile time of ${path.basename(file)}`,
-        file,
-        via: path.basename(file) === "build.jai" ? "script" : "file",
-      });
-    }),
+    vscode.commands.registerCommand("jacket.debugCompileTime", () => debugOpenFile("jai-compile-time")),
+    vscode.commands.registerCommand("jacket.debugFile", () => debugOpenFile("jai")),
     vscode.commands.registerCommand("jai.runProgram", (argument: ProgramArgument) => runProgram(argument, programTools)),
     vscode.commands.registerCommand("jai.debugProgram", (argument: ProgramArgument) =>
       vscode.debug.startDebugging(vscode.workspace.getWorkspaceFolder(vscode.Uri.file(argument.file)), debugConfiguration(argument)),

@@ -478,6 +478,10 @@ impl Parser<'_> {
 
         let cond = self.parse_expr()?;
 
+        if self.at(P::Eq) {
+            return Err(self.comparison_expected());
+        }
+
         if self.at(P::EqEq) {
             return self.parse_switch(start, cond, complete_first);
         }
@@ -783,6 +787,11 @@ impl Parser<'_> {
             label
         };
         let cond = self.parse_expr()?;
+
+        if self.at(P::Eq) {
+            return Err(self.comparison_expected());
+        }
+
         let mut flags = Vec::new();
 
         self.skip_check_flags(&mut flags);

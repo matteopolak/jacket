@@ -143,10 +143,10 @@ Counts are files under `stdlib/` outside `tests/` and `examples/` (1,219 files).
 
 ### Context and `#add_context`
 
-`#add_context` adds members after the base ones of `Context`, in load order, so the Context's layout is a program-wide fact. The base prefix (set by the prelude) does not change when members are added. So:
+`#add_context` adds members after the base ones of `Context`, ordered by member name, so the Context's layout is a program-wide fact. The base prefix (set by the prelude) does not change when members are added. So:
 
 - A body or `#run` that reads a base member records a dependency on the prelude unit's interface only.
-- `size_of(Context)`, a copy of the whole Context, or an added member records a dependency on the **Context fingerprint**: hash of the member list with offsets, in load order.
+- `size_of(Context)`, a copy of the whole Context, or an added member records a dependency on the **Context fingerprint**: hash of the member names, offsets and alignments, and the size.
 - The unit declaring an `#add_context` replays it on load, in the phase where `expand_all` processes imports, so it is in before a `#run` lays out the Context.
 - The fingerprint is checked when the body loads. If the Context is not final then (a later `#add_context`), the body is lowered normally. A hit never relies on a layout that can still change.
 

@@ -137,6 +137,7 @@ pub fn check(cx: &Site, _state: &State, out: &mut Vec<Finding>) {
                     message: format!("unused variable `{}`", name.name),
                     label: None,
                     help: Some(help.clone()),
+                    alternatives: Vec::new(),
                     fix: Some(Fix {
                         title: help,
                         edits,
@@ -149,7 +150,7 @@ pub fn check(cx: &Site, _state: &State, out: &mut Vec<Finding>) {
 }
 
 /// Evaluating `e` has no effect beyond its value.
-fn pure(e: &Expr) -> bool {
+pub(super) fn pure(e: &Expr) -> bool {
     match &e.kind {
         E::Int(..)
         | E::Float(..)

@@ -7,6 +7,9 @@ warning[unused_suppression]: `unused_variable` allows nothing here
  4 |     // jailint: allow(unused_variable)
    |                       ^^^^^^^^^^^^^^^
    |
-   = help: nothing it covers is reported any more; remove it
+help: nothing it covers is reported any more; remove it
+   |
+ 4 -     // jailint: allow(unused_variable)
+   |
    = note: `unused_suppression` is `warn` by default
    = note: see https://jacket.matteopolak.com/lint-rules/unused_suppression

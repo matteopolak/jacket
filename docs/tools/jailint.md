@@ -691,6 +691,8 @@ A statement-level call of a `@Locks` procedure with an argument (`lock(*state.mu
 ### unreachable_declaration
 Off by default. Judges a program's own top-level declarations by following uses from its roots, the programs `jailint` compiles (entries, tests, benches, build files, examples). A file several programs share is reported only when none uses the name. Quiet when the program did not compile cleanly. A module's exported names are never reported. `#run`, `#if`, notes, `#program_export` and the entry point are roots.
 
+The editor offers to delete the declaration with the comments directly above it. `--fix` leaves it, since what is reachable depends on the roots `jailint` was given.
+
 ### unreadable_literal
 Off by default: the standard library alone has thousands of such constants.
 
@@ -711,6 +713,8 @@ Off by default. A note counts as read when compile-time code of the check loaded
 
 A note in a file several programs load counts as read when any of them read it.
 
+The editor offers to remove the note. `--fix` leaves it, since whether the note or the metaprogram is wrong is the author's call.
+
 ### unused_parameter
 `jaic` reports this rule too, from what its own compile recorded; `jailint` runs the same check.
 
@@ -719,11 +723,15 @@ Only for procedures whose every caller is in view: named, only called (never tak
 ### unused_private_declaration
 A procedure, struct, enum, constant or variable declared after `#scope_file` whose name appears nowhere else in its file. Mentions in its own declaration do not count, so a procedure that only calls itself is unused. Mentions in code an `#if` left out do count.
 
+`--fix` deletes the declaration with the comments directly above it and one blank line, except a variable whose initializer calls something, which is left. The editor also offers to export it: `#scope_export` goes before the declaration (in place of a `#scope_file` right above it) and `#scope_file` after it, so no other declaration changes scope. No `#scope_file` is added when the file ends there or another scope directive follows.
+
 ### unused_result
 Procedures declared with `@UseResult` (many in `Basic`, `String` and `Math`). A program's own `trim` is left alone unless it carries the note.
 
 ### unused_suppression
 A name in a `// jailint: allow(...)`, `allow-file(...)` or `@jailint_allow(...)` that no finding was silenced by, reported on the name (or on the whole note).
+
+`--fix` takes the name out of a `//` comment's list, or the whole comment when it lists no other name and has no words after the list. It leaves a `@jailint_allow` note.
 
 ### unused_variable
 `jaic` reports this rule too, from what its own compile recorded; `jailint` runs the same check.
@@ -757,4 +765,4 @@ Only `cast(*T) 0` (also `0x0`) without cast modifiers.
 
 ## In editors
 
-Diagnostics carry the rule as `code` and link to its `### <rule>` section above. `deny` rules are errors. Settings come from the `[lint]` table of the nearest `jacket.toml` ([language server](../maintainers/compiler/language-server.md#lints-and-quick-fixes)).
+Diagnostics carry the rule as `code` and link to its `### <rule>` section above. A finding with a fix gets a quick fix with its title; a fix `--fix` does not apply is offered without being preferred, and a finding can have a second one (`unused_private_declaration` offers to delete the declaration or to export it). `deny` rules are errors. Settings come from the `[lint]` table of the nearest `jacket.toml` ([language server](../maintainers/compiler/language-server.md#lints-and-quick-fixes)).

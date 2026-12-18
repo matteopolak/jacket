@@ -5,6 +5,10 @@
 #import "Extensions/Linear";
 #import "Extensions/Geometry";
 #import "Math";
+Geometry :: #import "Extensions/Geometry";
+
+// `Math` has a `Plane3` of its own; the tests mean the geometry one.
+Plane3 :: Geometry.Plane3;
 
 UNIT_BOX :: Aabb3.{ min = Vec3.{ -1, -1, -1 }, max = Vec3.{ 1, 1, 1 } };
 

@@ -21,9 +21,12 @@ impl Compiler {
         }
 
         let mut c_abi = ir::CAbi::default();
+        // Targets whose C ABI has the caller widen a narrow integer argument need to know how.
+        let extends = p.c_call && self.options.cpu.caller_extends_integers();
 
         if !p.no_context {
             c_abi.params.push(None);
+            c_abi.extend.push(None);
         }
 
         for &t in &p.params {
@@ -34,6 +37,15 @@ impl Compiler {
             } else {
                 None
             });
+            c_abi.extend.push(if extends {
+                self.integer_extension(t)
+            } else {
+                None
+            });
+        }
+
+        if extends && let [t] = p.returns.as_slice() {
+            c_abi.ret_extend = self.integer_extension(*t);
         }
 
         let returns = self.ir_returns(&p.returns);
@@ -54,11 +66,14 @@ impl Compiler {
                 }
 
                 c_abi.params.push(None);
+                c_abi.extend.push(None);
             }
         }
 
-        let needs_abi =
-            p.c_call && (c_abi.ret.is_some() || c_abi.params.iter().any(Option::is_some));
+        let needs_abi = p.c_call
+            && (c_abi.has_aggregates()
+                || c_abi.ret_extend.is_some()
+                || c_abi.extend.iter().any(Option::is_some));
         let c_fixed = params.len() as u32;
 
         Ok(Sig {
@@ -73,6 +88,28 @@ impl Compiler {
             c_fixed,
             c_abi: needs_abi.then(|| Box::new(c_abi)),
         })
+    }
+
+    /// How a C call widens a value of `ty` to a whole register: by sign for a signed integer,
+    /// with zeros for an unsigned one, a `bool` or an enum's integer, and `None` for a 64-bit
+    /// or non-integer type.
+    pub fn integer_extension(&self, ty: TypeId) -> Option<ir::Extend> {
+        match self.ty.types.kind(ty) {
+            TypeKind::Bool => Some(ir::Extend::Zero),
+            TypeKind::Int {
+                bits,
+                signed,
+            } if *bits < 64 => Some(if *signed {
+                ir::Extend::Sign
+            } else {
+                ir::Extend::Zero
+            }),
+            TypeKind::Enum(e) => self.integer_extension(self.ty.types.enum_info(*e).base),
+            TypeKind::Distinct(d) => {
+                self.integer_extension(self.ty.types.distincts[d.0 as usize].base)
+            }
+            _ => None,
+        }
     }
 
     /// The register classes of the results `returns` of a procedure: a `void` result takes no

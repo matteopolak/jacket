@@ -22,6 +22,21 @@ impl Session {
         context: &crate::lints::ActionContext,
     ) -> Result<Vec<CodeAction>, Error> {
         let mut actions = self.all_code_actions(uri, range, context)?;
+        let doc = self.document(uri)?;
+
+        // Whatever an action rewrites, it replaces only the parts that change.
+        for action in &mut actions {
+            if let Some((target, edits)) = action.edit.take() {
+                let edits = if target == uri.as_str() {
+                    crate::minimal_edits::minimize(&doc.text, &doc.index, edits)
+                } else {
+                    edits
+                };
+
+                action.edit = Some((target, edits));
+            }
+        }
+
 
         actions.retain(|a| match a.kind {
             Some(kind) => context.wants(kind),

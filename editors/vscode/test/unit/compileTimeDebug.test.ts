@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import * as path from "node:path";
 import { describe, it } from "node:test";
-import { adapterCommand, attachConfiguration, compileTimeConfiguration, followOn } from "../../src/compileTimeDebug";
+import { adapterCommand, attachConfiguration, compileTimeConfiguration, completeConfiguration, followOn } from "../../src/compileTimeDebug";
 
 const manifest = JSON.parse(readFileSync(path.join(__dirname, "..", "..", "..", "package.json"), "utf8"));
 const debuggers: { type: string; initialConfigurations: Record<string, unknown>[]; configurationAttributes: Record<string, { properties: Record<string, unknown>; required?: string[] }> }[] = manifest.contributes.debuggers;
@@ -85,5 +85,50 @@ describe("the provided launch configurations", () => {
     const config = compileTimeConfiguration({ file: "/p/main.jai", via: "script", target: "/p/build.jai", projectRoot: "/p" });
     assert.equal(config.type, "jai-compile-time");
     assert.equal(adapterCommand(config, config.file as string, []).args[0], "build");
+  });
+});
+
+const none = () => false;
+
+describe("starting without a launch.json", () => {
+
+  it("fills type, request, name and file from the open file when VS Code passes an empty configuration", () => {
+    assert.deepEqual(completeConfiguration({}, "jai-compile-time", "/p/first.jai", none), {
+      type: "jai-compile-time",
+      request: "launch",
+      name: "Debug compile time of first.jai",
+      file: "/p/first.jai",
+      via: "file",
+      target: "/p/first.jai",
+      projectRoot: "/p",
+    });
+    const program = completeConfiguration({}, "jai", "/p/first.jai", none);
+    assert.equal(program.type, "jai");
+    assert.equal(program.name, "Debug first.jai");
+  });
+
+  it("starts a build script through its script, and a file beside a build.jai through the project", () => {
+    assert.equal(completeConfiguration({}, "jai", "/p/build.jai", none).via, "script");
+    const beside = completeConfiguration({}, "jai", "/p/src/main.jai", (candidate) => candidate === "/p/src/build.jai");
+    assert.equal(beside.via, "project");
+    assert.equal(beside.projectRoot, "/p/src");
+  });
+
+  it("leaves a configuration the user wrote alone, filling only what it lacks", () => {
+    const mine = { type: "jai-compile-time", request: "launch", name: "Mine", file: "${file}", via: "file" };
+    assert.deepEqual(completeConfiguration(mine, "jai-compile-time", "/p/open.jai", () => true), mine);
+    assert.equal(completeConfiguration({ type: "jai-compile-time", file: "/q/a.jai" }, "jai-compile-time", "/p/open.jai", none).request, "launch");
+  });
+});
+
+describe("the editor's Run button", () => {
+  const menu: { command: string; group?: string }[] = manifest.contributes.menus["editor/title/run"];
+  const titles = Object.fromEntries(manifest.contributes.commands.map((c: { command: string; title: string }) => [c.command, c.title]));
+
+  it("offers the debug variants after Run, which stays first", () => {
+    assert.deepEqual(menu.map((m) => m.command), ["jacket.runFile", "jacket.debugFile", "jacket.debugCompileTime"]);
+    assert.deepEqual(menu.map((m) => titles[m.command]), ["Run File", "Debug File", "Debug Compile-Time Code"]);
+    const groups = menu.map((m) => m.group ?? "");
+    assert.deepEqual(groups, groups.toSorted());
   });
 });

@@ -7,7 +7,7 @@ import * as path from "node:path";
 import * as vscode from "vscode";
 import { setting } from "./settings";
 import { buildArguments, jacketBuildArguments, programPath, reportedProgram } from "./debugBuild";
-import { adapterCommand, followOn, type CompileTimeConfiguration } from "./compileTimeDebug";
+import { adapterCommand, completeConfiguration, followOn, type CompileTimeConfiguration } from "./compileTimeDebug";
 
 export const LLDB_EXTENSION = "vadimcn.vscode-lldb";
 
@@ -27,7 +27,13 @@ export interface DebugHost {
 export class JaiDebugProvider implements vscode.DebugConfigurationProvider {
   constructor(private readonly host: DebugHost) {}
 
-  async resolveDebugConfiguration(folder: vscode.WorkspaceFolder | undefined, config: vscode.DebugConfiguration): Promise<vscode.DebugConfiguration | undefined> {
+  /** Completes the empty configuration VS Code passes when there is no launch.json. */
+  resolveDebugConfiguration(_folder: vscode.WorkspaceFolder | undefined, config: vscode.DebugConfiguration): vscode.DebugConfiguration {
+    return completeConfiguration(config, "jai", vscode.window.activeTextEditor?.document.fileName, fs.existsSync);
+  }
+
+  /** Builds the program once `${file}` and the other variables are substituted. */
+  async resolveDebugConfigurationWithSubstitutedVariables(folder: vscode.WorkspaceFolder | undefined, config: vscode.DebugConfiguration): Promise<vscode.DebugConfiguration | undefined> {
     if (!vscode.workspace.isTrusted) {
       void vscode.window.showWarningMessage("Jacket: trust this workspace to debug: building runs its compile-time code.");
       return undefined;
@@ -101,7 +107,14 @@ async function buildReporting(tool: string, args: string[], env: Record<string, 
 export class CompileTimeDebugProvider implements vscode.DebugConfigurationProvider, vscode.DebugAdapterDescriptorFactory {
   constructor(private readonly host: DebugHost) {}
 
-  resolveDebugConfiguration(_folder: vscode.WorkspaceFolder | undefined, config: vscode.DebugConfiguration): vscode.DebugConfiguration | undefined {
+  /** Completes the empty configuration VS Code passes when there is no launch.json. */
+  resolveDebugConfiguration(_folder: vscode.WorkspaceFolder | undefined, config: vscode.DebugConfiguration): vscode.DebugConfiguration {
+    if (config.request === "attach") return config;
+    return completeConfiguration(config, "jai-compile-time", vscode.window.activeTextEditor?.document.fileName, fs.existsSync);
+  }
+
+  /** Checks the configuration once `${file}` and the other variables are substituted. */
+  resolveDebugConfigurationWithSubstitutedVariables(_folder: vscode.WorkspaceFolder | undefined, config: vscode.DebugConfiguration): vscode.DebugConfiguration | undefined {
     if (!vscode.workspace.isTrusted) {
       void vscode.window.showWarningMessage("Jacket: trust this workspace to debug: the compiler runs its compile-time code.");
       return undefined;
@@ -121,14 +134,15 @@ export class CompileTimeDebugProvider implements vscode.DebugConfigurationProvid
     return { ...config, file };
   }
 
-  createDebugAdapterDescriptor(session: vscode.DebugSession): vscode.DebugAdapterDescriptor | undefined {
+  createDebugAdapterDescriptor(session: vscode.DebugSession): vscode.DebugAdapterDescriptor {
     const config = session.configuration as CompileTimeConfiguration;
     if (session.configuration.request === "attach") {
       return new vscode.DebugAdapterServer(session.configuration.port, session.configuration.host ?? "127.0.0.1");
     }
     const viaJacket = config.via === "project" || config.via === "script";
     const tool = viaJacket ? this.host.jacket() : this.host.compiler();
-    if (!tool) return undefined;
+    // The host has already told the user which tool is missing and which setting names it.
+    if (!tool) throw new Error(`the ${viaJacket ? "jacket" : "jaic"} tool was not found: set ${viaJacket ? "jacket.jacket.path" : "jacket.compiler.path"}, or put it on PATH`);
     const extra = setting<string[]>("run.arguments", [], session.workspaceFolder?.uri);
     const command = adapterCommand(config, config.file ?? "", extra);
     return new vscode.DebugAdapterExecutable(tool.path, command.args, { cwd: command.cwd, env: { ...process.env, ...tool.env } as Record<string, string> });

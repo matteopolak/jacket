@@ -2122,7 +2122,11 @@ warning[unused_private_declaration]: `LIMIT` is private to this file and nothing
  9 | LIMIT :: 64;
    | ^^^^^
    |
-   = help: delete it, or put it under `#scope_export` if another file should use it
+help: delete it, or put it under `#scope_export` if another file should use it
+   |
+ 8 - 
+ 9 - LIMIT :: 64;
+   |
    = note: `unused_private_declaration` is `warn` by default
 ```
 
@@ -2135,6 +2139,8 @@ main :: () {
 ```
 
 A procedure, struct, enum, constant or variable declared after `#scope_file` whose name appears nowhere else in its file. Mentions in its own declaration do not count, so a procedure that only calls itself is unused. Mentions in code an `#if` left out do count.
+
+`--fix` deletes the declaration with the comments directly above it and one blank line, except a variable whose initializer calls something, which is left. The editor also offers to export it: `#scope_export` goes before the declaration (in place of a `#scope_file` right above it) and `#scope_file` after it, so no other declaration changes scope. No `#scope_file` is added when the file ends there or another scope directive follows.
 
 ### unused_result
 
@@ -2214,7 +2220,10 @@ warning[unused_suppression]: `unused_variable` allows nothing here
  4 |     // jailint: allow(unused_variable)
    |                       ^^^^^^^^^^^^^^^
    |
-   = help: nothing it covers is reported any more; remove it
+help: nothing it covers is reported any more; remove it
+   |
+ 4 -     // jailint: allow(unused_variable)
+   |
    = note: `unused_suppression` is `warn` by default
 ```
 
@@ -2233,6 +2242,8 @@ main :: () {
 ```
 
 A name in a `// jailint: allow(...)`, `allow-file(...)` or `@jailint_allow(...)` that no finding was silenced by, reported on the name (or on the whole note).
+
+`--fix` takes the name out of a `//` comment's list, or the whole comment when it lists no other name and has no words after the list. It leaves a `@jailint_allow` note.
 
 ## Complexity
 
@@ -4896,7 +4907,13 @@ warning[unreachable_declaration]: `describe` is not used by anything reachable f
  3 | describe :: (n: int) -> string {
    | ^^^^^^^^
    |
-   = help: delete it, or use it from code that runs
+help: delete it, or use it from code that runs
+   |
+ 3 - describe :: (n: int) -> string {
+ 4 -     return "number";
+ 5 - }
+ 6 - 
+   |
 ```
 
 ```jai fixed
@@ -4908,6 +4925,8 @@ main :: () {
 ```
 
 Off by default. Judges a program's own top-level declarations by following uses from its roots, the programs `jailint` compiles (entries, tests, benches, build files, examples). A file several programs share is reported only when none uses the name. Quiet when the program did not compile cleanly. A module's exported names are never reported. `#run`, `#if`, notes, `#program_export` and the entry point are roots.
+
+The editor offers to delete the declaration with the comments directly above it. `--fix` leaves it, since what is reachable depends on the roots `jailint` was given.
 
 ### unreadable_literal
 
@@ -5734,7 +5753,10 @@ warning[unused_note]: no compile-time code read the note `@Exported`
  6 | } @Exported
    |   ^^^^^^^^^
    |
-   = help: remove it, or make the metaprogram that reads it part of the check
+help: remove it, or make the metaprogram that reads it part of the check
+   |
+ 6 ~ }
+   |
 ```
 
 ```jai fixed
@@ -5758,3 +5780,5 @@ Off by default. A note counts as read when compile-time code of the check loaded
 - notes in a check that did not finish or ran no compile-time code (untrusted).
 
 A note in a file several programs load counts as read when any of them read it.
+
+The editor offers to remove the note. `--fix` leaves it, since whether the note or the metaprogram is wrong is the author's call.

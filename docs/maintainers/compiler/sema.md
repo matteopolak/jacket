@@ -18,6 +18,7 @@ Sema is demand-driven: a declaration is resolved when something needs it, and ch
 - `load_module` keys a module by path and parameter values. The first `#module_parameters` list is part of the instance key; the second is shared program parameters.
 - All member lookup goes through `module_lookup` (plain `#import`, `M.name`, `using M;`, re-exports). A new kind of module member goes there.
 - `expand_all` first expands imports and `#if` items whose condition is a plain constant, so `#add_context` lands before a `#run` lays out the Context. It reruns after each source a metaprogram adds, visiting only unsettled scopes.
+- `context_type` lays out the Context once: the base members, then every `#add_context` sorted by member name, so the layout depends on which declarations exist, not on load order. Two builds of the same modules (a program and its hot-reload library) agree. A `#add_context` met after the layout is a `struct-context-member-late` error.
 - Queue scope items with `push_pending`/`push_import`, never directly.
 - Import search: `<main file dir>/modules`, `-I` directories, then the stdlib; `<importing file dir>/modules` is tried first.
 - An item that fails mid-lowering is retried; if the program fails first, the error carries the deferred item's error as a note.

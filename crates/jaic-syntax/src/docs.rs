@@ -31,7 +31,7 @@ pub const MAX_LINES: usize = 200;
 const HEADER_LINES: usize = 80;
 
 /// A rule drawn in comments (`// ------`, `//====`): not documentation.
-fn decoration(body: &str) -> bool {
+pub fn decoration(body: &str) -> bool {
     let body = body.trim();
     body.len() >= 4 && body.chars().all(|c| "/=*~#_-+".contains(c))
 }

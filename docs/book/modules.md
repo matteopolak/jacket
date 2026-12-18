@@ -108,7 +108,7 @@ main :: () {
 
 ```console cwd=../examples/modules/calc
 $ jacket run main.jai
-> calc  aarch64-apple-darwin . jaic 0.45.0
+> calc  aarch64-apple-darwin . jaic 0.46.1
   toolchain          custom stdlib, development build
   front end            342 ms   79%
   compile-time code    1.6 ms   <1%
@@ -160,7 +160,7 @@ main :: () {
 
 ```console cwd=../examples/modules/calc
 $ jacket run private.jai
-> calc  aarch64-apple-darwin . jaic 0.45.0
+> calc  aarch64-apple-darwin . jaic 0.46.1
   toolchain          custom stdlib, development build
   front end            162 ms  100%
   compile-time code    0.7 ms   <1%
@@ -190,7 +190,7 @@ main :: () {
 
 ```console cwd=../examples/modules/calc
 $ jacket run tokens.jai
-> calc  aarch64-apple-darwin . jaic 0.45.0
+> calc  aarch64-apple-darwin . jaic 0.46.1
   toolchain          custom stdlib, development build
   front end            216 ms   71%
   compile-time code    1.1 ms   <1%

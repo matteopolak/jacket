@@ -188,10 +188,24 @@ fn place_warns_in_the_program_only_and_names_overlay() {
 
     assert_eq!(found.len(), 1, "{found:?}");
     assert_eq!(found[0].message, "`#place` is a deprecated directive");
-    assert_eq!(
-        found[0].help,
-        ["write `#overlay(member)` before the member that shares the space"]
-    );
+    // `#place a;` is `#overlay(a)`: the suggestion replaces the whole directive.
+    let [suggestion] = found[0].suggestions() else {
+        panic!("{:?}", found[0].suggestions());
+    };
+
+    assert_eq!(suggestion.title, "write `#overlay(a)`");
+    let [
+        jaic::source::Edit::Replace {
+            span,
+            text,
+        },
+    ] = suggestion.edits.as_slice()
+    else {
+        panic!("{:?}", suggestion.edits);
+    };
+
+    assert_eq!(text, "#overlay(a)");
+    assert_eq!(compiler.src.sources.snippet(*span), "#place a;");
 }
 
 /// `#foreign_library` and `#foreign_system_library` still declare a library; the program's own

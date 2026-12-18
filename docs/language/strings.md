@@ -51,6 +51,12 @@ Each `%` in a print format string takes the next argument, and `%0` acts exactly
 print("My favorite fruit is %0%.", "Juice", "Berry");
 ```
 
+A literal percent sign is written `\%` in the string. The escape stores byte 31, which the format procedures print as `%` without taking an argument. `%%` is two value positions, not an escape.
+
+```jai
+print("% is 50\% done\n", "upload");   // upload is 50% done
+```
+
 ## Conversion to code
 
 Compile-time string values can be turned into code, which is then placed in the macro system or other locations. Code composed from a string literal is parsed and type-checked before it is inserted. [@hn-2023-09-03-focus-simple-fast-text-editor-written-37368898] [@wookash-podcast-2026-04-22-valigos-cursed-jai-macros, 0:22:10]

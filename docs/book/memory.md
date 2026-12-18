@@ -116,6 +116,8 @@ The trace from [Switches, loops and `defer`](control-flow.md) was a `trace` para
 #add_context calc_trace: bool;
 ```
 
+Members are laid out in one fixed order: the built-in ones, then each `#add_context` sorted by its name. Programs and libraries built from the same modules therefore share one `Context` layout, whatever order they import in. A member that turns up after the context was first used is a compile error.
+
 Every procedure can read and change it, and a change is seen by everything called afterwards. `evaluate` prints each step when it is set:
 
 ```jai program=calculator/memory.jai

@@ -679,18 +679,18 @@ impl Compiler {
                 self.reject_repeated_context_member(decl)?;
                 self.ns.add_contexts.push((decl.clone(), file_scope));
 
-                // Context already made (a `#run` needed it): extend it while its layout
-                // is still open.
-                if let Some(ty) = self.ty.context_type {
-                    let s = self.ty.types.as_struct(ty).unwrap();
-
-                    if self.ty.types.struct_info(s).layout == crate::types::LayoutState::Pending {
-                        if let Some(src) = self.ty.struct_asts.get_mut(&s) {
-                            src.extra.push((decl.clone(), file_scope));
-                        }
-                    } else {
-                        self.extend_context(ty, decl, file_scope, stmt.span)?;
-                    }
+                // The Context is laid out once, from every `#add_context` loaded by then; one
+                // met after that would have to move members that code already uses.
+                if self.ty.context_type.is_some() {
+                    return Err(Box::new(
+                        crate::sema::Diagnostic::new(
+                            Code::StructContextMemberLate,
+                            stmt.span,
+                            "`#add_context` comes after the `Context` was laid out",
+                        )
+                        .with_label("this member is too late to be part of the `Context`")
+                        .with_help("load the module declaring it before the first use of `context` or `#Context`"),
+                    ));
                 }
             }
             ast::StmtKind::Placeholder(names) => {

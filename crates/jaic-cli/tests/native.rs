@@ -11,6 +11,10 @@ use test_support::repo::root as repo_root;
 mod abi_layout;
 #[path = "native/c_abi.rs"]
 mod c_abi;
+// Linked against the NDK and run on a Linux x86-64 kernel.
+#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+#[path = "native/c_abi_android.rs"]
+mod c_abi_android;
 #[path = "native/checks.rs"]
 mod checks;
 #[path = "native/fibers_and_options.rs"]

@@ -560,6 +560,78 @@ impl<'a> Site<'a> {
 
         (start, end)
     }
+
+    /// Where the comments directly above the statement that starts at line start `at` begin:
+    /// the `//` lines and `/* */` blocks that each stand on their own lines with no blank line
+    /// between them and the statement. A rule drawn in comments (`// -----`) is a section
+    /// heading, not documentation, and stops the run. `at` itself when there are none.
+    pub fn comments_above(&self, at: usize) -> usize {
+        let mut start = at;
+
+        loop {
+            let Some(before) = self.text[..start].strip_suffix('\n') else {
+                return start;
+            };
+            let before = before.strip_suffix('\r').unwrap_or(before);
+            let end = before.trim_end_matches([' ', '\t']).len();
+            let last = self
+                .comments
+                .partition_point(|c| (c.span.end as usize) <= end);
+            let Some(c) = last.checked_sub(1).map(|i| &self.comments[i]) else {
+                return start;
+            };
+            let first = crate::source::line_start(self.text, c.span.start as usize);
+
+            if c.span.end as usize != end
+                || !c.terminated
+                || !self.text[first..c.span.start as usize].trim().is_empty()
+                || crate::docs::decoration(c.body(self.text))
+            {
+                return start;
+            }
+
+            start = first;
+        }
+    }
+
+    /// The bytes that remove the top-level declaration at `span` with the comments written
+    /// above it for it, and leave no hole: the blank lines after it go when it stood after a
+    /// blank line (or at the top), and at the end of the file the blank lines before it go.
+    pub fn declaration_removal(&self, span: Span) -> (usize, usize) {
+        let (mut start, mut end) = self.statement_removal(span);
+
+        if self.line_start(start).0 != start {
+            return (start, end);
+        }
+
+        start = self.comments_above(start);
+        let before = self.text[..start].trim_end_matches([' ', '\t']);
+        let after_blank_line = before.is_empty() || before.ends_with("\n\n");
+
+        if self.text[end..].trim().is_empty() {
+            // The last thing in the file: the blank line before it goes too.
+            start = before.trim_end().len();
+            start += usize::from(start > 0);
+            end = self.text.len();
+
+            return (start, end);
+        }
+
+        if after_blank_line {
+            loop {
+                let rest = &self.text[end..];
+                let trimmed = rest.trim_start_matches([' ', '\t']);
+
+                if !trimmed.starts_with('\n') {
+                    break;
+                }
+
+                end += rest.len() - trimmed.len() + 1;
+            }
+        }
+
+        (start, end)
+    }
 }
 
 /// Is the header polymorphic (`$T` binders, baked parameters)?

@@ -40,6 +40,9 @@ struct Name {
     at: (usize, usize),
     /// Some finding was silenced by it.
     used: Cell<bool>,
+    /// The bytes that take the name out of its comment, and whether that is the whole comment.
+    /// `None` for a note and for a comment with words after its list.
+    removal: Option<((usize, usize), bool)>,
 }
 
 /// A name in a suppression that silenced nothing.
@@ -47,6 +50,29 @@ pub struct Unused {
     pub start: usize,
     pub end: usize,
     pub name: String,
+    removal: Option<((usize, usize), bool)>,
+}
+
+impl Unused {
+    /// The fix that removes the name from its comment (the whole comment when it lists no
+    /// other), if the comment is one this can edit.
+    pub fn fix(&self) -> Option<crate::lints::Fix> {
+        let ((start, end), whole) = self.removal?;
+
+        Some(crate::lints::Fix {
+            title: if whole {
+                "remove the suppression comment".into()
+            } else {
+                format!("remove `{}` from the list", self.name)
+            },
+            edits: vec![crate::lints::Edit {
+                start,
+                end,
+                text: String::new(),
+            }],
+            machine_applicable: true,
+        })
+    }
 }
 
 const MARKER: &str = "jailint:";
@@ -134,6 +160,7 @@ impl Suppressions {
                         start: name.at.0,
                         end: name.at.1,
                         name: name.text.clone(),
+                        removal: name.removal,
                     });
                 }
             }
@@ -152,16 +179,24 @@ impl Suppressions {
             let Some((file_wide, rules)) = directive(comment.body(text)) else {
                 continue;
             };
-            let names = rules
-                .into_iter()
+            let spans: Vec<(usize, usize)> = rules
+                .iter()
                 .map(|r| {
                     let at = offset_in(text, r).unwrap_or(start);
 
-                    Name {
-                        text: r.to_string(),
-                        at: (at, at + r.len()),
-                        used: Cell::new(false),
-                    }
+                    (at, at + r.len())
+                })
+                .collect();
+            // Words after the list explain the comment; they stay unless the names are all of it.
+            let bare = comment.body(text).trim_end().ends_with(')');
+            let names = rules
+                .into_iter()
+                .enumerate()
+                .map(|(i, r)| Name {
+                    text: r.to_string(),
+                    at: spans[i],
+                    used: Cell::new(false),
+                    removal: removal(text, comment, &spans, i, bare),
                 })
                 .collect();
             let scope = if file_wide {
@@ -250,6 +285,7 @@ impl Suppressions {
                             text: r.to_string(),
                             at,
                             used: Cell::new(false),
+                            removal: None,
                         })
                         .collect(),
                     conditional: false,
@@ -337,6 +373,56 @@ pub fn could_judge(name: &str, ran: &[&str]) -> bool {
 
     name != "unused_suppression"
         && covered.all(|r| r.name == "unused_suppression" || ran.contains(&r.name))
+}
+
+/// The bytes that remove name `i` (of `names`, the spans of the comment's list) from `comment`,
+/// and whether they are the whole comment: its own line when it stands alone (and the blank
+/// lines after it when a blank line is before it), else the space before it too. A name in a longer list takes the comma beside it. `None` when the comment
+/// has words after its list and this is the only name.
+fn removal(
+    text: &str,
+    comment: &Comment,
+    names: &[(usize, usize)],
+    i: usize,
+    bare: bool,
+) -> Option<((usize, usize), bool)> {
+    if names.len() > 1 {
+        let at = if i > 0 {
+            (names[i - 1].1, names[i].1)
+        } else {
+            (names[0].0, names[1].0)
+        };
+
+        return Some((at, false));
+    }
+
+    if !bare {
+        return None;
+    }
+
+    let (start, end) = (comment.span.start as usize, comment.span.end as usize);
+    let line = crate::source::line_start(text, start);
+
+    if text[line..start].trim().is_empty() {
+        // Its own line goes, with the line break.
+        let mut stop = text[end..].find('\n').map_or(text.len(), |n| end + n + 1);
+
+        // After a blank line the blank lines that follow go too, so no gap is left.
+        if text[..line].is_empty() || text[..line].ends_with("\n\n") {
+            while let Some(blank) = text[stop..].find('\n')
+                && text[stop..stop + blank].trim().is_empty()
+            {
+                stop += blank + 1;
+            }
+        }
+
+        return Some(((line, stop), true));
+    }
+
+    Some((
+        (text[..start].trim_end_matches([' ', '\t']).len(), end),
+        true,
+    ))
 }
 
 /// Where `part`, a slice of `text`, starts.

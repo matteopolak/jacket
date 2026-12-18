@@ -377,6 +377,7 @@ fn run(work: Work, stop: &Arc<Stop>) -> Output {
             Output::Compiled(compiled.filter(|_| !stop.requested()).map(Box::new))
         }
         Work::Lint(mut analysis, groups) => {
+            let _named = jaic::progress::work("checking lints");
             let settled = super::cache::settle(&mut analysis);
 
             if settled && !stop.requested() {

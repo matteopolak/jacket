@@ -51,6 +51,7 @@ pub fn check(cx: &Site, _: &State, out: &mut Vec<Finding>) {
                         "`--list` shows every rule; `all` and the category names also work".into()
                     }
                 }),
+                alternatives: Vec::new(),
                 fix: near.map(|rule| Fix {
                     title: format!("replace `{name}` with `{rule}`"),
                     edits: vec![Edit {

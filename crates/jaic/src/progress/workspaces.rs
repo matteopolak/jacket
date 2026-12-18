@@ -119,13 +119,20 @@ pub(super) fn phase_changing() {
 
 /// Ends its span when dropped.
 #[must_use]
-pub struct Span(bool);
+pub struct Span {
+    timed: bool,
+    observed: bool,
+}
 
 impl Drop for Span {
     fn drop(&mut self) {
-        if self.0 {
+        if self.timed {
             ledger().close(current(), Instant::now());
             OPEN.fetch_sub(1, Ordering::Relaxed);
+        }
+
+        if self.observed {
+            super::observe::stepped();
         }
     }
 }
@@ -133,13 +140,25 @@ impl Drop for Span {
 /// The time until the guard drops is workspace `id`'s (named `name`), split by phase.
 #[inline]
 pub fn span(id: i64, name: &str) -> Span {
+    let observed = super::observe::observed();
+
+    if observed {
+        super::observe::stepping(id, name);
+    }
+
     if !live() {
-        return Span(false);
+        return Span {
+            timed: false,
+            observed,
+        };
     }
 
     OPEN.fetch_add(1, Ordering::Relaxed);
     ledger().open(id, name, current(), Instant::now());
-    Span(true)
+    Span {
+        timed: true,
+        observed,
+    }
 }
 
 /// The time of every workspace stepped so far, in the order they were first stepped.

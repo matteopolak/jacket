@@ -13,9 +13,14 @@ use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU32, Ordering};
 use std::time::{Duration, Instant};
 
 mod capture;
+mod observe;
 pub mod view;
 mod workspaces;
 
+pub use observe::{
+    ActivityGuard, Observation, RunGuard, Stepping, expect_files, expect_procedures, observe,
+    procedure_queued, reset as reset_observed, run_started, snapshot, work,
+};
 pub use view::Look;
 pub use workspaces::{WorkspaceTime, span as workspace_span, times as workspace_times};
 
@@ -159,10 +164,16 @@ fn live() -> bool {
     LIVE.load(Ordering::Relaxed)
 }
 
+/// Whether the counters are kept: a status is shown, or an observer reads them ([`observe`]).
+#[inline]
+fn counting() -> bool {
+    live() || observe::observed()
+}
+
 /// A source file was read into the program.
 #[inline]
 pub fn file_loaded() {
-    if live() {
+    if counting() {
         FILES.fetch_add(1, Ordering::Relaxed);
     }
 }
@@ -170,7 +181,7 @@ pub fn file_loaded() {
 /// A module was imported for the first time.
 #[inline]
 pub fn module_created() {
-    if live() {
+    if counting() {
         MODULES.fetch_add(1, Ordering::Relaxed);
     }
 }
@@ -178,7 +189,7 @@ pub fn module_created() {
 /// A procedure body was checked.
 #[inline]
 pub fn procedure_checked() {
-    if live() {
+    if counting() {
         PROCEDURES.fetch_add(1, Ordering::Relaxed);
     }
 }
@@ -190,13 +201,22 @@ pub fn set_optimized(optimized: bool) {
 
 /// Puts the previous phase back when dropped.
 #[must_use]
-pub struct PhaseGuard(Option<u8>);
+pub struct PhaseGuard {
+    /// The phase the terminal status goes back to.
+    previous: Option<u8>,
+    /// The phase an observer was told about.
+    observed: Option<(Phase, u32)>,
+}
 
 impl Drop for PhaseGuard {
     fn drop(&mut self) {
-        if let Some(previous) = self.0 {
+        if let Some(previous) = self.previous {
             workspaces::phase_changing();
             PHASE.store(previous, Ordering::Relaxed);
+        }
+
+        if let Some((phase, before)) = self.observed {
+            observe::left(phase, before);
         }
     }
 }
@@ -205,8 +225,20 @@ impl Drop for PhaseGuard {
 /// to checking.
 #[inline]
 pub fn enter(phase: Phase) -> PhaseGuard {
+    if !counting() {
+        return PhaseGuard {
+            previous: None,
+            observed: None,
+        };
+    }
+
+    let observed = observe::observed().then(|| (phase, observe::entered(phase)));
+
     if !live() {
-        return PhaseGuard(None);
+        return PhaseGuard {
+            previous: None,
+            observed,
+        };
     }
 
     let mut phase = phase;
@@ -222,7 +254,10 @@ pub fn enter(phase: Phase) -> PhaseGuard {
     }
 
     workspaces::phase_changing();
-    PhaseGuard(Some(PHASE.swap(phase as u8, Ordering::Relaxed)))
+    PhaseGuard {
+        previous: Some(PHASE.swap(phase as u8, Ordering::Relaxed)),
+        observed,
+    }
 }
 
 /// What the live line shows, sampled from the counters.
@@ -234,7 +269,7 @@ pub struct Status {
 }
 
 /// `1234567` as `1,234,567`.
-fn grouped(n: u32) -> String {
+pub fn grouped(n: u32) -> String {
     let digits = n.to_string();
     let mut out = String::with_capacity(digits.len() + digits.len() / 3);
 
@@ -363,12 +398,14 @@ fn rank(line: &Line) -> u8 {
             "build script" => 1,
             "workspaces" => 2,
             "front end" => 3,
-            "compile-time code" => 4,
-            "prepare output" => 5,
-            "load backend" => 6,
-            "codegen" => 7,
-            "link" => 8,
-            _ => 9,
+            "parse" => 4,
+            "check" => 5,
+            "compile-time code" => 6,
+            "prepare output" => 7,
+            "load backend" => 8,
+            "codegen" => 9,
+            "link" => 10,
+            _ => 11,
         },
         Line::Detail {
             ..
@@ -1124,6 +1161,28 @@ mod tests {
             seconds,
             note: Vec::new(),
         }
+    }
+
+    #[test]
+    fn the_phases_of_one_workspace_show_in_the_order_they_run() {
+        let lines = [
+            phase_line("build script", 0.1),
+            phase_line("compile-time code", 0.1),
+            phase_line("codegen", 0.1),
+            phase_line("link", 0.1),
+            phase_line("parse", 0.1),
+            phase_line("check", 0.1),
+        ];
+        let rows = render_block(&lines, Look::new(false, false));
+        let labels: Vec<&str> = rows
+            .iter()
+            .map(|row| row.split_whitespace().next().unwrap())
+            .collect();
+
+        assert_eq!(
+            labels,
+            ["build", "parse", "check", "compile-time", "codegen", "link"]
+        );
     }
 
     #[test]

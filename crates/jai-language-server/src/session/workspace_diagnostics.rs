@@ -552,6 +552,7 @@ impl Session {
     /// The diagnostics of every workspace file the program `root` holds, none when it is not
     /// compiled or input stops it (see `snapshot_program`).
     fn take_snapshot(&self, root: &Path) -> Option<Snapshot> {
+        let _named = jaic::progress::work("collecting diagnostics");
         let env = &self.environment;
         let buffers = self.open_buffers();
         let dirs = self.import_dirs(root);

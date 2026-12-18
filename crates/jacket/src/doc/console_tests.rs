@@ -348,3 +348,77 @@ fn only_jacket_jaic_and_cat_run() {
         "{err}"
     );
 }
+
+#[cfg(unix)]
+#[test]
+fn a_block_that_becomes_an_image_runs_with_the_unicode_layout() {
+    let dir = test_support::TempDir::new("doc-console");
+    let sh = Tools {
+        jacket: Path::new("/bin/sh"),
+        ..tools()
+    };
+    let mut block = shell_block("echo layout=$JAIC_DIAGNOSTICS");
+    let plain = run_block(&block, &dir, None, &sh).unwrap();
+
+    assert_eq!(plain[0].output, "layout=");
+
+    block.svg = Some("shot".into());
+    let image = run_block(&block, &dir, None, &sh).unwrap();
+
+    assert_eq!(image[0].output, "layout=unicode");
+}
+
+#[test]
+fn a_shown_version_is_the_running_one_without_running_anything_again() {
+    let now = env!("CARGO_PKG_VERSION");
+
+    assert_eq!(
+        current("\x1b[2maarch64 · jaic 0.0.1\x1b[0m"),
+        format!("\x1b[2maarch64 · jaic {now}\x1b[0m")
+    );
+    assert_eq!(current("cranelift 0.0.1"), "cranelift 0.0.1");
+
+    let dir = test_support::TempDir::new("doc-console");
+    let path = dir.join("guide.md");
+
+    std::fs::create_dir_all(dir.join("ex")).unwrap();
+    std::fs::write(dir.join("ex/a.txt"), format!("jaic {now}\n")).unwrap();
+    std::fs::write(
+        &path,
+        format!("```console cwd=ex svg=shot cache\n$ cat a.txt\njaic {now}\n```\n"),
+    )
+    .unwrap();
+    assert!(check(&path, "guide.md", &tools(), true).unwrap().is_empty());
+
+    // Made by other tools: the guide and the capture show an old version. The command would
+    // print something else now, which shows that it is not run.
+    for file in [path.clone(), capture_path(&path)] {
+        let old = std::fs::read_to_string(&file)
+            .unwrap()
+            .replace(now, "0.0.1");
+
+        std::fs::write(file, old).unwrap();
+    }
+
+    std::fs::write(dir.join("ex/a.txt"), "other\n").unwrap();
+    let md = std::fs::read_to_string(&path).unwrap();
+    let html = rendered(&path, &md);
+
+    assert!(html.values().all(|h| h.contains(now)), "{html:?}");
+
+    let problems = check(&path, "guide.md", &tools(), false).unwrap();
+
+    assert!(problems[0].contains("jaic version"), "{problems:?}");
+    assert!(check(&path, "guide.md", &tools(), true).unwrap().is_empty());
+    assert!(
+        check(&path, "guide.md", &tools(), false)
+            .unwrap()
+            .is_empty()
+    );
+    assert!(std::fs::read_to_string(&path).unwrap().contains(now));
+    assert!(
+        std::fs::read_to_string(path.with_file_name("shot.svg"))
+            .unwrap()
+            .contains(now)
+    );
+}

@@ -36,6 +36,14 @@ pub enum TargetCpu {
     Wasm,
 }
 
+impl TargetCpu {
+    /// Whether the C ABI has the caller widen an integer narrower than 64 bits to a whole
+    /// register (by its sign or with zeros), so a callee reads the full register.
+    pub const fn caller_extends_integers(self) -> bool {
+        matches!(self, TargetCpu::S390x | TargetCpu::PowerPc64)
+    }
+}
+
 /// The Android API level programs are built for: the oldest release that has the Vulkan and
 /// native-activity interfaces jaic's Android modules use. Every Android triple carries it
 /// (`aarch64-unknown-linux-android24`).

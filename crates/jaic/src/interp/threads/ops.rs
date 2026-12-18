@@ -255,7 +255,7 @@ impl Interp {
                     && signature.params == [Ty::Ptr]
                     && signature.returns == [result]
                     && !signature.c_varargs
-                    && signature.c_abi.is_none()
+                    && !signature.has_c_aggregates()
             })
     }
 

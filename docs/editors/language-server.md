@@ -15,7 +15,14 @@ Start it with `jacket lsp` or by running `jailsp`; it talks to the editor over s
 - **Rename.** Renames a declaration and every use of it in your project. It refuses declarations outside the project's files.
 - **Inlay hints.** Inferred types of variables and constants, argument names, `#run` results, closing-brace names for long procedures, and the names and types of loop values.
 - **Semantic highlighting.** Colors that depend on what a name refers to, including format strings in `print` calls.
-- **Code actions.** Quick fixes from the compiler and from lint rules, *Add missing cases* and *Add missing fields* with tab stops, and `source.fixAll.jailint` to apply every safe fix at once.
+- **Code actions.** Quick fixes from the compiler and from lint rules, *Add missing cases* and *Add missing fields* with tab stops, and `source.fixAll.jailint` to apply every safe fix at once. The compiler offers a fix where one edit is clear:
+  - a misspelled name, member, named argument, module or `#load` path, when one name is close;
+  - a missing `#import`, `;` or closing `}`;
+  - `and` or `or` for `&&` or `||`, `=` for `==` in a condition, and `x += 1` for `x++`;
+  - a statement after `push_context` put in braces, `#place a;` as `#overlay(a)`, and the older spellings of `#library`, `.*` and `#type`;
+  - a cast, or a value that does not fit its type.
+
+  Lint rules with a fix include the unused ones: *Delete* or *Export* an unused private declaration, remove an unused variable, parameter, import, note or suppression. A fix that changes what the program means is offered but never preferred.
 - **Code lenses.** *Run test* and *Debug test* above `@test` procedures, and *Run* and *Debug* above a program's `main`.
 - **Formatting.** Whole file, a range, or as you type, through [`jaifmt`](../tools/jaifmt.md) with the project's `[format]` settings.
 - **Linked editing.** Edits a local variable, parameter or loop name together with its uses.
@@ -47,6 +54,12 @@ The server reads these settings. Each editor page shows where to set them.
 | `indexing` | asks | `programs` checks the project except its test programs, `all` checks every file and `open` checks only open files. Unset, the editor asks the first time you open a project and remembers the answer. |
 
 Environment variables are in the [reference](../tools/environment.md).
+
+## Indexing progress
+
+During its background checks the server shows what it is doing, for example `checking 3,410/9,800 procedures`, `parsing 212/480 files` or `running #run build() (first.jai:18)`. A build metaprogram that creates workspaces shows as `compiling workspace 2 (name, from build)`. The percentage counts files read and procedures checked out of those found so far, so it can move in uneven steps. It never goes back, and it is left out when compile-time code runs, since nothing says how long that takes. Nothing shows for work that ends within half a second, and updates come at most ten times a second.
+
+VS Code shows this in the status bar item and its tooltip. Editors that show work-done progress, such as Neovim, show it in their own progress area.
 
 ## Updates
 

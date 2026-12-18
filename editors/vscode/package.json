@@ -417,6 +417,12 @@
         "icon": "$(play)"
       },
       {
+        "command": "jacket.debugFile",
+        "title": "Debug File",
+        "category": "Jacket",
+        "icon": "$(debug-alt)"
+      },
+      {
         "command": "jacket.debugCompileTime",
         "title": "Debug Compile-Time Code",
         "category": "Jacket",
@@ -473,6 +479,10 @@
           "when": "editorLangId == jai"
         },
         {
+          "command": "jacket.debugFile",
+          "when": "editorLangId == jai"
+        },
+        {
           "command": "jacket.debugCompileTime",
           "when": "editorLangId == jai"
         }
@@ -480,7 +490,18 @@
       "editor/title/run": [
         {
           "command": "jacket.runFile",
-          "when": "resourceLangId == jai"
+          "when": "resourceLangId == jai",
+          "group": "1_run@1"
+        },
+        {
+          "command": "jacket.debugFile",
+          "when": "resourceLangId == jai",
+          "group": "2_debug@1"
+        },
+        {
+          "command": "jacket.debugCompileTime",
+          "when": "resourceLangId == jai",
+          "group": "2_debug@2"
         }
       ]
     },

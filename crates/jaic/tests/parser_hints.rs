@@ -153,3 +153,64 @@ fn an_unterminated_here_string_gets_its_terminator() {
 
     compile(&closed).unwrap_or_else(|e| panic!("{}", e.message));
 }
+
+#[test]
+fn and_and_or_are_written_as_the_operators() {
+    let fixed = fixes(
+        "main :: () {\n    a := true;\n    b := false;\n    if a and b { }\n}\n",
+        "expected `;` after statement, found `b`",
+        Applicability::MaybeIncorrect,
+    );
+
+    assert!(fixed.contains("if a && b {"), "{fixed}");
+    let fixed = fixes(
+        "main :: () {\n    a := true;\n    b := false;\n    c := a or b;\n}\n",
+        "expected `;` after statement, found `or`",
+        Applicability::MaybeIncorrect,
+    );
+
+    assert!(fixed.contains("c := a || b;"), "{fixed}");
+}
+
+#[test]
+fn an_assignment_in_a_condition_is_a_comparison() {
+    let fixed = fixes(
+        "main :: () {\n    x := 1;\n    if x = 1 { }\n}\n",
+        "expected `==` to compare in the condition, found `=`",
+        Applicability::MaybeIncorrect,
+    );
+
+    assert!(fixed.contains("if x == 1 {"), "{fixed}");
+    let fixed = fixes(
+        "main :: () {\n    x := 1;\n    while x = 1 { x += 1; }\n}\n",
+        "expected `==` to compare in the condition, found `=`",
+        Applicability::MaybeIncorrect,
+    );
+
+    assert!(fixed.contains("while x == 1 {"), "{fixed}");
+}
+
+#[test]
+fn an_increment_statement_is_a_compound_assignment() {
+    let fixed = fixes(
+        "main :: () {\n    x := 1;\n    x++;\n}\n",
+        "expected expression, found `;`",
+        Applicability::MaybeIncorrect,
+    );
+
+    assert!(fixed.contains("x += 1;"), "{fixed}");
+    let fixed = fixes(
+        "main :: () {\n    x := 1;\n    x--;\n}\n",
+        "expected expression, found `;`",
+        Applicability::MaybeIncorrect,
+    );
+
+    assert!(fixed.contains("x -= 1;"), "{fixed}");
+}
+
+#[test]
+fn a_missing_operand_after_other_operators_has_no_fix() {
+    let d = error_of("main :: () {\n    x := 1;\n    y := x + ;\n}\n");
+
+    assert!(d.suggestions().is_empty());
+}

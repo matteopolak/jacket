@@ -7,5 +7,11 @@ warning[unreachable_declaration]: `describe` is not used by anything reachable f
  3 | describe :: (n: int) -> string {
    | ^^^^^^^^
    |
-   = help: delete it, or use it from code that runs
+help: delete it, or use it from code that runs
+   |
+ 3 - describe :: (n: int) -> string {
+ 4 -     return "number";
+ 5 - }
+ 6 - 
+   |
    = note: see https://jacket.matteopolak.com/lint-rules/unreachable_declaration

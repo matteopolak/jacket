@@ -10,7 +10,7 @@ text{font:14px ui-monospace,SFMono-Regular,Menlo,Consolas,'DejaVu Sans Mono',mon
 </style>
 <rect width="704" height="106" rx="6"/>
 <text y="28" xml:space="preserve"><tspan x="16" class="dim">$ </tspan><tspan x="32.8">jacket test</tspan></text>
-<text y="48" xml:space="preserve"><tspan x="16" class="b">&gt; hello</tspan><tspan x="74.80000000000001">  </tspan><tspan x="91.60000000000001" class="dim">test . 1 test . 1 threads</tspan></text>
-<text y="68" xml:space="preserve"><tspan x="16">  </tspan><tspan x="32.8" class="green">+</tspan><tspan x="41.2"> greets_by_name               </tspan><tspan x="293.2" class="dim">63 ms</tspan></text>
-<text y="88" xml:space="preserve"><tspan x="16" class="green">+</tspan><tspan x="24.4"> 1 passed in </tspan><tspan x="133.60000000000002" class="b">0.07 s</tspan></text>
+<text y="48" xml:space="preserve"><tspan x="16" class="b">❯ hello</tspan><tspan x="74.80000000000001">  </tspan><tspan x="91.60000000000001" class="dim">test · 1 test · 1 threads</tspan></text>
+<text y="68" xml:space="preserve"><tspan x="16">  </tspan><tspan x="32.8" class="green">✓</tspan><tspan x="41.2"> greets_by_name               </tspan><tspan x="293.2" class="dim">56 ms</tspan></text>
+<text y="88" xml:space="preserve"><tspan x="16" class="green">✓</tspan><tspan x="24.4"> 1 passed in </tspan><tspan x="133.60000000000002" class="b">0.06 s</tspan></text>
 </svg>

@@ -877,3 +877,64 @@ fn missing_cases_for_flags_nested_enums_and_member_values() {
         "{out}"
     );
 }
+
+// Minimal edits
+
+/// Every edit of the refactoring replaces text that changes: its old and new text do not begin
+/// or end with the same few characters, and an edit that only inserts or only deletes is left as it is.
+fn assert_irreducible(text: &str, range: Range, title: &str) {
+    let list = actions(text, range);
+    let action = titled(&list, title).unwrap_or_else(|| panic!("no {title:?}"));
+    let (_, edits) = action.edit.as_ref().expect("an edit");
+
+    for e in edits {
+        let old = &text[byte(text, e.range.start)..byte(text, e.range.end)];
+        let new = e.new_text.as_str();
+
+        if old.is_empty() || new.is_empty() {
+            continue;
+        }
+
+        let head = old
+            .chars()
+            .zip(new.chars())
+            .take_while(|(a, b)| a == b)
+            .count();
+        let tail = old
+            .chars()
+            .rev()
+            .zip(new.chars().rev())
+            .take_while(|(a, b)| a == b)
+            .count();
+
+        assert!(head < 4 && tail < 4, "{title}: {e:?}");
+    }
+}
+
+#[test]
+fn refactorings_edit_only_what_they_change() {
+    let ifx = "main :: () {\n    n := 4;\n    big := ifx n > 3 then 10 else 20;\n}\n";
+    let if_else = "main :: () {\n    n := 4;\n    big := 0;\n    if n > 3 {\n        big = 10;\n    } else {\n        big = 20;\n    }\n}\n";
+    let inline = "main :: () {\n    n := 4;\n    doubled := n * 2;\n    total := doubled + 1;\n}\n";
+    let procedure = "scaled := sum * base;\n    label := \"total\";";
+
+    assert_irreducible(
+        EXTRACT_VARIABLE,
+        select(EXTRACT_VARIABLE, "n + 1"),
+        "Extract into variable",
+    );
+    assert_irreducible(inline, cursor(inline, "doubled :=", 2), "Inline variable");
+    assert_irreducible(KINDS, cursor(KINDS, "if k ==", 1), "Add missing cases");
+    assert_irreducible(POINTS, cursor(POINTS, "Point.{x", 3), "Add missing fields");
+    assert_irreducible(ifx, cursor(ifx, "big := ifx", 0), "Convert ifx to if/else");
+    assert_irreducible(
+        if_else,
+        cursor(if_else, "if n > 3", 0),
+        "Convert if/else to ifx",
+    );
+    assert_irreducible(
+        EXTRACT_PROCEDURE,
+        select(EXTRACT_PROCEDURE, procedure),
+        "Extract into procedure",
+    );
+}

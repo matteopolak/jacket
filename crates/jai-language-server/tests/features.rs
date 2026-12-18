@@ -538,9 +538,10 @@ fn code_actions_show_and_inline_expansions() {
     assert_eq!(titles, ["Show #insert expansion", "Inline #insert"]);
     let (_, edits) = actions[1].edit.as_ref().unwrap();
 
-    assert_eq!(edits[0].new_text, "inserted := 40 + 2;");
+    // The `;` after the call stays.
+    assert_eq!(edits[0].new_text, "inserted := 40 + 2");
     assert_eq!(edits[0].range.start, at_nth(PROGRAM, "#insert", 0, 0));
-    assert_eq!(edits[0].range.end, at_nth(PROGRAM, "();\n    #if", 0, 3));
+    assert_eq!(edits[0].range.end, at_nth(PROGRAM, "();\n    #if", 0, 2));
     let command = actions[0].command.as_ref().unwrap();
 
     assert_eq!(command.command, "jai.showExpansion");
@@ -849,7 +850,7 @@ fn protocol_exposes_the_new_requests() {
     assert_eq!(show["command"], "jai.showExpansion");
     let inline = &actions["result"][1]["edit"]["changes"][uri().as_str()][0];
 
-    assert_eq!(inline["newText"], "inserted := 40 + 2;");
+    assert_eq!(inline["newText"], "inserted := 40 + 2");
     let executed = send(
         &mut json,
         serde_json::json!({"jsonrpc": "2.0", "id": 4, "method": "workspace/executeCommand", "params": {
@@ -1052,7 +1053,8 @@ fn lints_are_diagnostics_with_quick_fixes() {
     assert_eq!(actions[0].diagnostics, lints);
     let (_, edits) = actions[0].edit.as_ref().unwrap();
 
-    assert_eq!(edits[0].new_text, "ready");
+    // Only ` == true` is removed.
+    assert_eq!(edits[0].new_text, "");
     assert_eq!(actions[1].kind, Some("source.fixAll.jailint"));
     // Over the wire: the rule is the code and jailint the source.
     let mut json = JsonSession::new(Limits::default(), environment());

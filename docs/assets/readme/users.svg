@@ -10,15 +10,15 @@ text{font:14px ui-monospace,SFMono-Regular,Menlo,Consolas,'DejaVu Sans Mono',mon
 </style>
 <rect width="704" height="286" rx="6"/>
 <text y="28" xml:space="preserve"><tspan x="16" class="dim">$ </tspan><tspan x="32.8">jacket run users.jai</tspan></text>
-<text y="48" xml:space="preserve"><tspan x="16" class="b">&gt; users</tspan><tspan x="74.80000000000001">  </tspan><tspan x="91.60000000000001" class="dim">aarch64-apple-darwin . jaic 0.45.0</tspan></text>
-<text y="68" xml:space="preserve"><tspan x="16">  </tspan><tspan x="32.8" class="dim">toolchain         </tspan><tspan x="184"> custom stdlib, development build</tspan></text>
-<text y="88" xml:space="preserve"><tspan x="16">  </tspan><tspan x="32.8" class="dim">front end         </tspan><tspan x="184">   267 ms  </tspan><tspan x="276.40000000000003" class="dim"> 73%</tspan></text>
-<text y="108" xml:space="preserve"><tspan x="16">  </tspan><tspan x="32.8" class="dim">compile-time code </tspan><tspan x="184">   8.1 ms  </tspan><tspan x="276.40000000000003" class="dim">  2%</tspan></text>
-<text y="128" xml:space="preserve"><tspan x="16">  </tspan><tspan x="32.8" class="dim">prepare output    </tspan><tspan x="184">   8.4 ms  </tspan><tspan x="276.40000000000003" class="dim">  2%</tspan></text>
-<text y="148" xml:space="preserve"><tspan x="16">  </tspan><tspan x="32.8" class="dim">codegen           </tspan><tspan x="184">    47 ms  </tspan><tspan x="276.40000000000003" class="dim"> 13%</tspan><tspan x="310">  cranelift 0.134.4 </tspan><tspan x="478" class="dim">.</tspan><tspan x="486.40000000000003"> 10 threads</tspan></text>
-<text y="168" xml:space="preserve"><tspan x="16">  </tspan><tspan x="32.8" class="dim">link              </tspan><tspan x="184">    36 ms  </tspan><tspan x="276.40000000000003" class="dim"> 10%</tspan><tspan x="310">  /usr/bin/cc 21.0.0</tspan></text>
+<text y="48" xml:space="preserve"><tspan x="16" class="b">❯ users</tspan><tspan x="74.80000000000001">  </tspan><tspan x="91.60000000000001" class="dim">aarch64-apple-darwin · jaic 0.46.1</tspan></text>
+<text y="68" xml:space="preserve"><tspan x="16">  </tspan><tspan x="32.8" class="dim">toolchain         </tspan><tspan x="184"> custom stdlib</tspan></text>
+<text y="88" xml:space="preserve"><tspan x="16">  </tspan><tspan x="32.8" class="dim">front end         </tspan><tspan x="184">    56 ms  </tspan><tspan x="276.40000000000003" class="dim"> 34%</tspan></text>
+<text y="108" xml:space="preserve"><tspan x="16">  </tspan><tspan x="32.8" class="dim">compile-time code </tspan><tspan x="184">   1.4 ms  </tspan><tspan x="276.40000000000003" class="dim">  1%</tspan></text>
+<text y="128" xml:space="preserve"><tspan x="16">  </tspan><tspan x="32.8" class="dim">prepare output    </tspan><tspan x="184">   5.5 ms  </tspan><tspan x="276.40000000000003" class="dim">  3%</tspan></text>
+<text y="148" xml:space="preserve"><tspan x="16">  </tspan><tspan x="32.8" class="dim">codegen           </tspan><tspan x="184">    43 ms  </tspan><tspan x="276.40000000000003" class="dim"> 26%</tspan><tspan x="310">  cranelift 0.134.4 </tspan><tspan x="478" class="dim">·</tspan><tspan x="486.40000000000003"> 10 threads</tspan></text>
+<text y="168" xml:space="preserve"><tspan x="16">  </tspan><tspan x="32.8" class="dim">link              </tspan><tspan x="184">    58 ms  </tspan><tspan x="276.40000000000003" class="dim"> 35%</tspan><tspan x="310">  /usr/bin/cc 21.0.0</tspan></text>
 <text y="188" xml:space="preserve"><tspan x="16">  </tspan><tspan x="32.8" class="dim">output            </tspan><tspan x="184"> target/out/host/debug/users</tspan></text>
-<text y="208" xml:space="preserve"><tspan x="16" class="green">+</tspan><tspan x="24.4"> built </tspan><tspan x="83.2" class="b">debug</tspan><tspan x="125.2"> </tspan><tspan x="133.60000000000002" class="dim">[unoptimized]</tspan><tspan x="242.8"> in </tspan><tspan x="276.40000000000003" class="b">0.39 s</tspan></text>
+<text y="208" xml:space="preserve"><tspan x="16" class="green">✓</tspan><tspan x="24.4"> built </tspan><tspan x="83.2" class="b">debug</tspan><tspan x="125.2"> </tspan><tspan x="133.60000000000002" class="dim">[unoptimized]</tspan><tspan x="242.8"> in </tspan><tspan x="276.40000000000003" class="b">0.18 s</tspan></text>
 <text y="228" xml:space="preserve"><tspan x="16">  </tspan><tspan x="32.8" class="dim">running   </tspan><tspan x="116.80000000000001"> target/out/host/debug/users</tspan></text>
 <text y="248" xml:space="preserve"><tspan x="16">Ada writes [&quot;Jai&quot;, &quot;C&quot;]</tspan></text>
 <text y="268" xml:space="preserve"><tspan x="16">{&quot;name&quot;:&quot;Grace&quot;,&quot;languages&quot;:[]}</tspan></text>

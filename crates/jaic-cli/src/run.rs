@@ -142,6 +142,9 @@ fn compile_and_run(mut cli: Cli) -> ExitCode {
     };
     let fs: SharedFs = Arc::new(NativeFs);
 
+    // Files of these folders show from the folder, wherever they are.
+    jaic::set_display_modules(&options.import_paths);
+
     if cli.tuning.unit_store_loaded {
         let Some(store) = cli.tuning.unit_store.as_deref() else {
             print_error("`-dev_unit_store_loaded` needs `-dev_unit_store`");
@@ -160,6 +163,13 @@ fn compile_and_run(mut cli: Cli) -> ExitCode {
     options.unit_store.clone_from(&cli.tuning.unit_store);
 
     let library = options.stdlib_root().unwrap_or(&stdlib).to_path_buf();
+    // Unlike `-dev_unit_store`, a debugger session is fine: it makes everything as a compile with
+    // no cache does (`Compiler::library_epoch`).
+    let kept = cli
+        .tuning
+        .cache
+        .as_deref()
+        .and_then(|root| open_cache(&mut options, root, &library));
 
     if cli.no_check_bindings {
         disable_check_bindings(&mut cli, &options, &library);
@@ -177,6 +187,12 @@ fn compile_and_run(mut cli: Cli) -> ExitCode {
     // compile-time code runs on the sandbox host too.
     shared_sandbox.borrow_mut().set_cpu(options.cpu);
     let narrow = options.layout.is_foreign_memory();
+
+    // Only the memory is emulated: compile-time code of such a native target reads the
+    // variables the compiler was started with, as it does in a build for the host. A wasm
+    // target keeps the sandbox's empty environment.
+    shared_sandbox.borrow_mut().real_environment = narrow && options.os != TargetOs::Wasm;
+
     let sandbox = (options.os == TargetOs::Wasm || narrow).then(|| shared_sandbox.clone());
 
     if cli.mode == Mode::Interp
@@ -294,6 +310,17 @@ fn compile_and_run(mut cli: Cli) -> ExitCode {
     if let Err(diagnostic) = compiler.finalize_runtime_configuration() {
         jaic::progress::report_error(&compiler.render(&diagnostic));
         return ExitCode::from(1);
+    }
+
+    if let Some(cache) = &kept {
+        if cli.verbose {
+            eprintln!("jaic: cache: {:?}", compiler.unit_uses);
+        }
+
+        timings::time("cache", || {
+            compiler.fill_unit_cache();
+            cache.flush_disk(&compiler.library_files());
+        });
     }
 
     if let Some(file) = &cli.deps_file
@@ -1191,3 +1218,27 @@ fn project_lint_levels(
             jaic_cli_args::options::CliError::new(format!("in `{}`, {e}", loaded.file().display()))
         })
 }
+
+/// The cache of `root` for the library at `library`, which `options` then use: what an earlier
+/// compile kept for this build of the compiler, this target and this state of the library.
+/// `None` when the folder cannot be made.
+fn open_cache(
+    options: &mut jaic::sema::Options,
+    root: &std::path::Path,
+    library: &std::path::Path,
+) -> Option<Arc<jaic::sema::unit_cache::UnitCache>> {
+    use jaic::sema::unit_cache::{UnitCache, disk};
+
+    let state = disk::library_key(library);
+    let target = format!("{:?}-{:?}", options.os(), options.cpu()).to_lowercase();
+    let store = disk::DiskStore::open(root, disk::build_stamp(), &target, state, CACHE_LIMIT)?;
+    let cache = Arc::new(UnitCache::default());
+
+    cache.attach_disk(store, state);
+    options.unit_cache = Some(cache.clone());
+    options.library_state = Some(state);
+    Some(cache)
+}
+
+/// About how many bytes a cache folder may hold.
+const CACHE_LIMIT: u64 = 512 << 20;

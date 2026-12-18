@@ -527,3 +527,32 @@ fn a_compile_time_fault_names_the_programs_address() {
         );
     }
 }
+
+/// Compile-time code of a target whose pointers are narrower than the host's, or whose byte
+/// order differs, runs on the interpreter's emulated C library; it still reads the variables
+/// the compiler was started with, like compile-time code of a native build.
+#[test]
+fn compile_time_code_of_a_foreign_memory_target_reads_the_environment() {
+    let source = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../tests/compiler/targets/compile-time-environment.jai");
+
+    for target in [
+        "i686-unknown-linux-gnu",
+        "s390x-unknown-linux-gnu",
+        "powerpc64-unknown-linux-gnu",
+    ] {
+        let output = Command::new(JAIC)
+            .arg("-check")
+            .arg(&source)
+            .args(["-target", target])
+            .env("JAIC_COMPILE_TIME_ENVIRONMENT_TEST", "visible")
+            .output()
+            .unwrap();
+
+        assert!(
+            output.status.success(),
+            "{target}: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+    }
+}

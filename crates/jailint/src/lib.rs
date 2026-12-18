@@ -284,6 +284,7 @@ fn run_meaning_rules(
                 notes: Vec::new(),
                 secondary: Vec::new(),
                 fix: f.fix,
+                alternatives: f.alternatives,
             });
         }
     }
@@ -494,6 +495,7 @@ fn lint_file(
                     })
                     .collect(),
                 fix: f.fix,
+                alternatives: Vec::new(),
             });
         }
     }
@@ -533,7 +535,8 @@ fn lint_file(
                 help: Some("nothing it covers is reported any more; remove it".into()),
                 notes: Vec::new(),
                 secondary: Vec::new(),
-                fix: None,
+                fix: stale.fix(),
+                alternatives: Vec::new(),
             });
         }
     }

@@ -620,6 +620,7 @@ impl Compiler {
             self.pr.procs[id.0 as usize].body_state = BodyState::Queued;
             self.pr.promoted_bodies += 1;
             self.pr.deferred_bodies -= 1;
+            crate::progress::procedure_queued();
             self.pr.body_queue.push(id);
         }
 

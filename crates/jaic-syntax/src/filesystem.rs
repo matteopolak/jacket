@@ -86,6 +86,33 @@ pub fn content_stamp(bytes: &[u8]) -> u64 {
     hasher.finish()
 }
 
+/// How recently a file must have changed for its times not to prove it is unchanged: longer
+/// than the coarsest timestamp granularity in use (two seconds on FAT) and any kernel tick.
+const RACY_WINDOW: std::time::Duration = std::time::Duration::from_secs(2);
+
+/// Whether `meta` was changed so recently (or claims a time in the future) that another write
+/// could still leave its times as they are.
+fn is_racy(meta: &std::fs::Metadata) -> bool {
+    let now = std::time::SystemTime::now();
+    let mut newest = meta.modified().ok();
+
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+
+        let changed = u64::try_from(meta.ctime()).ok().map(|secs| {
+            std::time::UNIX_EPOCH
+                + std::time::Duration::new(secs, u32::try_from(meta.ctime_nsec()).unwrap_or(0))
+        });
+
+        newest = newest.max(changed);
+    }
+
+    newest.is_none_or(|time| {
+        now.duration_since(time).is_ok_and(|age| age < RACY_WINDOW) || time > now
+    })
+}
+
 /// The operating system's files, read directly. Paths are canonicalized with [`crate::canonicalize`].
 pub struct NativeFs;
 
@@ -144,8 +171,10 @@ impl FileSystem for NativeFs {
 
     /// Size, modification time and, where the platform has one, the time its metadata last
     /// changed and its inode: an edit that keeps the size and restores the modification time
-    /// (a checkout or sync that preserves times) still moves them. A path that does not exist
-    /// has a stamp of its own.
+    /// (a checkout or sync that preserves times) still moves them. A file changed within
+    /// [`RACY_WINDOW`] also has its contents hashed, because two writes inside one clock tick
+    /// share the same times (git's "racy" rule). A path that does not exist has a stamp of its
+    /// own.
     fn stamp(&self, path: &Path) -> Option<u64> {
         use std::hash::{Hash, Hasher};
         let mut hasher = crate::fxhash::FxHasher::default();
@@ -164,6 +193,13 @@ impl FileSystem for NativeFs {
                     use std::os::unix::fs::MetadataExt;
 
                     (meta.ctime(), meta.ctime_nsec(), meta.ino()).hash(&mut hasher);
+                }
+
+                if !meta.is_dir() && is_racy(&meta) {
+                    std::fs::read(path)
+                        .ok()
+                        .map(|bytes| content_stamp(&bytes))
+                        .hash(&mut hasher);
                 }
             }
             Err(_) => u64::MAX.hash(&mut hasher),
@@ -289,9 +325,7 @@ mod tests {
         let modified = std::fs::metadata(&path).unwrap().modified().unwrap();
         let before = NativeFs.stamp(&path);
 
-        // The change time follows the kernel's clock tick (some kernels take a few milliseconds
-        // to move it), so an edit within the tick of the first write has the same time.
-        std::thread::sleep(std::time::Duration::from_millis(50));
+        // No pause: a write inside the first write's clock tick has the same times.
         std::fs::write(&path, "x :: 2;").unwrap();
         std::fs::File::options()
             .write(true)
@@ -301,6 +335,32 @@ mod tests {
             .unwrap();
 
         assert_ne!(NativeFs.stamp(&path), before);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// A file changed long ago is stamped from its metadata alone; a recent one also from its
+    /// contents.
+    #[test]
+    fn racy_window_covers_only_recent_changes() {
+        let dir = std::env::temp_dir().join(format!("jaic-racy-{}", std::process::id()));
+
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("a.jai");
+
+        std::fs::write(&path, "x :: 1;").unwrap();
+        assert!(is_racy(&std::fs::metadata(&path).unwrap()));
+
+        let old = std::time::SystemTime::now() - RACY_WINDOW * 10;
+
+        std::fs::File::options()
+            .write(true)
+            .open(&path)
+            .unwrap()
+            .set_modified(old)
+            .unwrap();
+        // The change time is still now on Unix, so only the modification time is checked here.
+        #[cfg(not(unix))]
+        assert!(!is_racy(&std::fs::metadata(&path).unwrap()));
         std::fs::remove_dir_all(&dir).unwrap();
     }
 

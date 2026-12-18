@@ -62,6 +62,3 @@ skip = [
 unknown-registry = "deny"
 unknown-git = "deny"
 allow-registry = ["https://github.com/rust-lang/crates.io-index"]
-# inkwell is a git dependency until a crates.io release supports the pinned LLVM
-# (tools/ci/check_dependency_age.py verifies the commit's age).
-allow-git = ["https://github.com/TheDan64/inkwell"]

@@ -125,7 +125,7 @@ impl Compiler {
         let Some(cache) = self.options.unit_cache.clone() else {
             return;
         };
-        let epoch = self.src.fs.stdlib_epoch().unwrap_or(0);
+        let epoch = self.library_epoch().unwrap_or(0);
         let modules: Vec<(ModuleId, LoadedUnit)> = self
             .ns
             .modules

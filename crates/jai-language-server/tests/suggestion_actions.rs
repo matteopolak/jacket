@@ -200,8 +200,10 @@ fn a_conversion_error_offers_the_cast_as_a_quick_fix() {
     let (_, edits) = fixes[0].edit.as_ref().unwrap();
 
     assert_eq!(edits.len(), 1);
-    assert_eq!(edits[0].new_text, "cast(s32) a");
+    // Only the cast is inserted; the operand stays.
+    assert_eq!(edits[0].new_text, "cast(s32) ");
     assert_eq!(edits[0].range.start, at_nth(text, "a;", 0, 0));
+    assert_eq!(edits[0].range.end, at_nth(text, "a;", 0, 0));
 }
 
 #[test]
@@ -271,7 +273,8 @@ fn a_lexical_error_offers_its_suggestion_as_a_quick_fix() {
     assert!(!fixes[0].is_preferred);
     let (_, edits) = fixes[0].edit.as_ref().unwrap();
 
-    assert_eq!(edits[0].new_text, "\\\\q");
+    // Only the backslash is doubled.
+    assert_eq!(edits[0].new_text, "\\");
 }
 
 #[test]
@@ -296,4 +299,145 @@ fn a_format_argument_warning_offers_to_remove_the_extra_argument() {
 
     assert_eq!(edits[0].new_text, "");
     assert_eq!(edits[0].range.start, at_nth(text, ", 1", 0, 0));
+}
+
+/// The text after applying the edits of `action`.
+fn apply(text: &str, action: &CodeAction) -> String {
+    let (_, edits) = action.edit.as_ref().expect("an edit");
+    let byte = |p: jai_language_server::Position| -> usize {
+        text.split_inclusive('\n')
+            .take(p.line as usize)
+            .map(str::len)
+            .sum::<usize>()
+            + p.character as usize
+    };
+    let mut spans: Vec<(usize, usize, &str)> = edits
+        .iter()
+        .map(|e| (byte(e.range.start), byte(e.range.end), e.new_text.as_str()))
+        .collect();
+    let mut out = text.to_string();
+
+    spans.sort_unstable();
+
+    for (start, end, new) in spans.into_iter().rev() {
+        out.replace_range(start..end, new);
+    }
+
+    out
+}
+
+/// Apply the quick fix `title` offered at `marker` in `text`, and check what it leaves compiles.
+#[track_caller]
+fn fixed_by(text: &str, marker: &str, title: &str) -> String {
+    let mut s = session();
+
+    s.open(uri(), 1, text.into()).unwrap();
+    s.diagnostics(&uri()).unwrap();
+    let list = quick_fixes(&s, text, marker);
+    let action = list
+        .iter()
+        .find(|a| a.title == title)
+        .unwrap_or_else(|| panic!("no {title:?} in {list:?}"));
+    let fixed = apply(text, action);
+    let mut s = session();
+
+    s.open(uri(), 1, fixed.clone()).unwrap();
+    let errors = s
+        .diagnostics(&uri())
+        .unwrap()
+        .into_iter()
+        .filter(|d| d.severity == DiagnosticSeverity::Error)
+        .count();
+
+    assert_eq!(errors, 0, "the fixed text has an error:\n{fixed}");
+    fixed
+}
+
+// A syntax error is blamed on the first token of its line, so the markers below are the
+// start of the statement.
+#[test]
+fn and_and_or_become_the_operators() {
+    let text = "main :: () {\n    a := true;\n    b := false;\n    if a and b {\n        a = b;\n    }\n}\n";
+    let fixed = fixed_by(text, "if a", "Replace `and` with `&&`");
+
+    assert_eq!(fixed, text.replace(" and ", " && "));
+}
+
+#[test]
+fn an_assignment_in_a_condition_becomes_a_comparison() {
+    let text = "main :: () {\n    x := 1;\n    if x = 1 {\n        x = 2;\n    }\n}\n";
+
+    assert_eq!(
+        fixed_by(text, "if x", "Replace `=` with `==`"),
+        text.replace("x = 1", "x == 1")
+    );
+    let text = "main :: () {\n    x := 1;\n    while x = 1 {\n        x += 1;\n    }\n}\n";
+
+    assert_eq!(
+        fixed_by(text, "while x", "Replace `=` with `==`"),
+        text.replace("x = 1", "x == 1")
+    );
+}
+
+#[test]
+fn an_increment_becomes_a_compound_assignment() {
+    let text = "main :: () {\n    x := 1;\n    x++;\n}\n";
+
+    assert_eq!(
+        fixed_by(text, "x++", "Replace `++` with `+= 1`"),
+        text.replace("x++", "x += 1")
+    );
+}
+
+#[test]
+fn a_statement_after_push_context_is_put_in_braces() {
+    let text = "run :: () {}\nmain :: () {\n    c := context;\n    push_context c run();\n}\n";
+    let fixed = fixed_by(
+        text,
+        "run();",
+        "Put the statement in braces: `push_context c { statement; }`",
+    );
+
+    assert_eq!(fixed, text.replace("c run();", "c { run(); }"));
+}
+
+#[test]
+fn place_becomes_overlay() {
+    let text = "S :: struct {\n    a: u16;\n    #place a;\n    b: float64;\n}\nmain :: () {\n    s: S;\n    s.b = 1;\n}\n";
+    let fixed = fixed_by(text, "#place", "Write `#overlay(a)`");
+
+    assert_eq!(fixed, text.replace("#place a;", "#overlay(a)"));
+}
+
+#[test]
+fn a_misspelled_file_name_in_a_load_is_corrected() {
+    let dir = test_support::lsp::project(
+        "suggestion-load",
+        &[
+            ("main.jai", "#load \"helpr.jai\";\nmain :: () { help(); }\n"),
+            ("helper.jai", "help :: () {}\n"),
+        ],
+    );
+    let (s, uri, text) = test_support::lsp::open_file(&dir, "main.jai");
+
+    s.diagnostics(&uri).unwrap();
+    let cursor = at_nth(&text, "helpr", 0, 0);
+    let list = s
+        .code_actions(
+            &uri,
+            Range {
+                start: cursor,
+                end: cursor,
+            },
+        )
+        .unwrap();
+    let action = list
+        .iter()
+        .find(|a| a.title == "Replace with `helper.jai`")
+        .unwrap_or_else(|| panic!("{list:?}"));
+
+    assert_eq!(
+        apply(&text, action),
+        "#load \"helper.jai\";\nmain :: () { help(); }\n"
+    );
 }

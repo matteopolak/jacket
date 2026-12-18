@@ -370,6 +370,12 @@ impl JsonSession {
         self.program_status = (params["initializationOptions"]["programStatus"].as_bool()
             == Some(true))
         .then_some(Value::Null);
+
+        // What the compiler counts is read for the progress a client shows.
+        if self.index_progress.supported || self.program_status.is_some() {
+            jaic::progress::observe(true);
+        }
+
         self.configure(&params["initializationOptions"]);
         self.queue_update_message(&params["initializationOptions"]);
 

@@ -24,7 +24,7 @@ main :: () {
 
 ```console cwd=../examples/build-profiles/primes
 $ jacket run
-> primes  aarch64-apple-darwin . jaic 0.45.0
+> primes  aarch64-apple-darwin . jaic 0.46.1
   toolchain          custom stdlib, development build
   front end            524 ms   88%
   compile-time code    1.5 ms   <1%
@@ -39,7 +39,7 @@ $ jacket run
 
 ```console cwd=../examples/build-profiles/primes
 $ jacket run --release
-> primes  aarch64-apple-darwin . jaic 0.45.0
+> primes  aarch64-apple-darwin . jaic 0.46.1
   toolchain          custom stdlib, development build
   front end            482 ms   38%
   compile-time code    3.0 ms   <1%
@@ -98,7 +98,7 @@ Builds write into `target/`: programs to `target/out/<platform>/<profile>/` and 
 
 ```console cwd=../examples/build-profiles/primes cache
 $ jacket build --release
-> primes  aarch64-apple-darwin . jaic 0.45.0
+> primes  aarch64-apple-darwin . jaic 0.46.1
   toolchain          custom stdlib, development build
   front end            512 ms   41%
   compile-time code    2.0 ms   <1%

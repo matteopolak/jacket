@@ -154,8 +154,12 @@ pub(super) enum ParamAttr {
     Sret(u64),
     ByVal(u64, u64),
     InReg,
-    /// The callee zero-extends a narrow result to 32 bits (see [`RET_INDEX`]).
+    /// The value is zero-extended to the register's width: a narrow Jai-convention result the
+    /// callee extends to 32 bits (see [`RET_INDEX`]), or a C integer on a target whose ABI
+    /// has the caller extend.
     ZeroExt,
+    /// The value is sign-extended to the register's width (a C integer, as above).
+    SignExt,
 }
 
 /// The `attrs` index that stands for the return value instead of a parameter.

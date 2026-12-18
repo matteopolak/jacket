@@ -14,11 +14,13 @@
 //! reported. Neither are notes in a file whose check did not finish, or in an untrusted
 //! workspace, where compile-time code did not all run.
 //!
-//! Off by default: notes read by metaprograms the check does not run are reported too. No fix:
-//! whether the note or the metaprogram is wrong is the author's call.
+//! Off by default: notes read by metaprograms the check does not run are reported too. The
+//! editor offers to remove the note; `--fix` leaves it, since whether the note or the
+//! metaprogram is wrong is the author's call.
 use crate::ast::walk::{Node, walk_node};
 use crate::ast::{EnumItem, ExprKind, Note, ProcHeader, Stmt, StmtKind};
 use crate::fxhash::HashSet;
+use crate::lints::{Edit, Fix};
 use crate::meaning::{Finding, Site, State};
 
 /// The [declaration notes](../../../../docs/tools/jailint.md#declaration-notes) the rules read
@@ -132,13 +134,27 @@ pub fn check(cx: &Site, _state: &State, out: &mut Vec<Finding>) {
             continue;
         }
 
+        // The space before the note goes with it: `x: int @Note,` becomes `x: int,`.
+        let start = cx.text[..note.span.start as usize]
+            .trim_end_matches([' ', '\t'])
+            .len();
+
         out.push(Finding {
             start: note.span.start as usize,
             end: note.span.end as usize,
             message: format!("no compile-time code read the note `@{}`", note.text.trim()),
             label: None,
             help: Some("remove it, or make the metaprogram that reads it part of the check".into()),
-            fix: None,
+            alternatives: Vec::new(),
+            fix: Some(Fix {
+                title: format!("remove the note `@{}`", note.text.trim()),
+                edits: vec![Edit {
+                    start,
+                    end: note.span.end as usize,
+                    text: String::new(),
+                }],
+                machine_applicable: false,
+            }),
         });
     }
 }

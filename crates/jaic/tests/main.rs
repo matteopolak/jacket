@@ -358,6 +358,8 @@ mod ir_codec;
 mod table_memory;
 #[path = "unit_bodies.rs"]
 mod unit_bodies;
+#[path = "unit_disk.rs"]
+mod unit_disk;
 #[path = "unit_import.rs"]
 mod unit_import;
 #[path = "unit_memory.rs"]

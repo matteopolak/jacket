@@ -206,6 +206,23 @@ pub fn ansi_console(env: impl Fn(&str) -> Option<String>) -> bool {
         || env("TERM").is_some()
 }
 
+/// Choose the style of the process's diagnostics on stderr from `choice` (`--color`) and the
+/// environment, and make them link file names where the terminal takes links. A command-line
+/// tool calls this once at start.
+pub fn init(choice: ColorChoice) -> Style {
+    use std::io::IsTerminal;
+
+    let style = detect(choice);
+
+    set_style(style);
+    set_hyperlinks(hyperlinks_with(
+        style,
+        std::io::stderr().is_terminal(),
+        jacket_config::env::lookup,
+    ));
+    style
+}
+
 /// `detect` with the terminal test and the environment given (for tests).
 ///
 /// - Colour: [`color_with`].
@@ -673,7 +690,7 @@ impl Renderer {
         let place = |label: Option<&Label>| {
             label.map_or(String::new(), |l| {
                 let (line, col) = l.index().line_col(l.text, l.start);
-                format!("{}({line},{col}): ", shown(l.path))
+                format!("{}({line},{col}): ", crate::display_path(&l.path.to_path()))
             })
         };
         let flat = |text: &str| text.replace('\n', " ");
@@ -1295,10 +1312,22 @@ fn changed_lines_in(text: &str, edits: &[(usize, usize, String)]) -> Vec<(String
 }
 
 /// A file name as the user sees it: relative to where the command started
-/// (`crate::set_display_base`), when that is near.
+/// (`crate::set_display_base`), when that is near; a link to the file where the terminal
+/// takes them ([`set_hyperlinks`]); the MSVC form never links.
 fn shown(path: &SourcePath) -> String {
-    crate::display_path(&path.to_path())
+    let file = path.to_path();
+    let text = crate::display_path(&file);
+
+    if links::on() {
+        return hyperlink(&file_url(&file), &text);
+    }
+
+    text
 }
+
+pub use links::{file_url, hyperlink, hyperlinks_with, set_hyperlinks, with_hyperlinks};
+
+mod links;
 
 #[cfg(test)]
 mod tests;

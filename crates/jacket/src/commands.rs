@@ -322,6 +322,11 @@ pub(crate) fn clean(args: &crate::cli::CleanArgs, cwd: &Path) -> ExitCode {
         };
 
         total += report_cleaned(&run, &cleaned, &shown);
+
+        if !args.dry_run && kinds_include_builds(options.kinds.as_deref()) {
+            // The compiler's own cache of the library goes with the builds' entries.
+            let _ = std::fs::remove_dir_all(folder.join("cache").join(crate::output::MODULE_CACHE));
+        }
     } else if args.user_cache {
         run.row("output", &format!("none in {shown}"));
     } else {
@@ -654,4 +659,9 @@ pub(crate) fn version() -> ExitCode {
     }
 
     ExitCode::SUCCESS
+}
+
+/// Whether a `jacket clean` that is limited to `kinds` (all, when `None`) removes builds.
+fn kinds_include_builds(kinds: Option<&[jacket_output::Kind]>) -> bool {
+    kinds.is_none_or(|kinds| kinds.contains(&jacket_output::Kind::Build))
 }

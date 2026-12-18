@@ -110,3 +110,89 @@ fn without_shared_the_same_program_has_no_main() {
     assert!(!built.status.success());
     assert!(stderr.contains("no `main`"), "{stderr}");
 }
+
+/// A program and a shared library built from the same modules, which import them in different
+/// orders, lay out `#Context` alike: the library reads what the program put in each member of it.
+#[test]
+fn a_library_reads_the_context_members_its_host_set() {
+    let dir = TempDir::new("shared-library-context");
+    let modules = dir.path().join("modules");
+
+    for (name, members) in [
+        ("Alpha", "#add_context zeta: u8; #add_context mid: u64;"),
+        ("Beta", "#add_context beta_flag: u16;"),
+        ("Gamma", "#add_context alpha_count: u32;"),
+    ] {
+        std::fs::create_dir_all(modules.join(name)).unwrap();
+        std::fs::write(modules.join(name).join("module.jai"), members).unwrap();
+    }
+
+    std::fs::write(
+        dir.path().join("lib.jai"),
+        "#import \"Gamma\"; #import \"Beta\"; #import \"Alpha\";\n\
+         #program_export \"read_context\"\n\
+         read_context :: (host: *#Context) -> s64 #c_call {\n\
+             push_context host.* {\n\
+                 return cast(s64) context.zeta + 10 * cast(s64) context.mid + 1000 * cast(s64) context.beta_flag + 100000 * cast(s64) context.alpha_count;\n\
+             }\n\
+         }\n",
+    )
+    .unwrap();
+    std::fs::write(
+        dir.path().join("host.jai"),
+        "#import \"Basic\";\n\
+         #import \"Alpha\"; #import \"Beta\"; #import \"Gamma\";\n\
+         libc :: #system_library \"libc\";\n\
+         dlopen :: (path: *u8, mode: s32) -> *void #foreign libc;\n\
+         dlsym :: (handle: *void, name: *u8) -> *void #foreign libc;\n\
+         main :: () {\n\
+             context.zeta = 3; context.mid = 5; context.beta_flag = 7; context.alpha_count = 11;\n\
+             library := dlopen(\"./libcontext.so\", 2);\n\
+             assert(library != null, \"cannot load the library\");\n\
+             read := cast((host: *#Context) -> s64 #c_call) dlsym(library, \"read_context\");\n\
+             print(\"%\\n\", read(*context));\n\
+         }\n",
+    )
+    .unwrap();
+
+    let library = Command::new(JAIC)
+        .args(["-shared", "-exe", "libcontext.so", "-import_dir"])
+        .arg(&modules)
+        .arg("lib.jai")
+        .current_dir(dir.path())
+        .output()
+        .unwrap();
+
+    assert!(
+        library.status.success(),
+        "{}",
+        String::from_utf8_lossy(&library.stderr)
+    );
+
+    let host = Command::new(JAIC)
+        .args(["-exe", "host", "-import_dir"])
+        .arg(&modules)
+        .arg("host.jai")
+        .current_dir(dir.path())
+        .output()
+        .unwrap();
+
+    assert!(
+        host.status.success(),
+        "{}",
+        String::from_utf8_lossy(&host.stderr)
+    );
+
+    let run = Command::new(dir.path().join("host"))
+        .current_dir(dir.path())
+        .output()
+        .unwrap();
+
+    assert!(
+        run.status.success(),
+        "{}",
+        String::from_utf8_lossy(&run.stderr)
+    );
+    // 3 + 10 * 5 + 1000 * 7 + 100000 * 11
+    assert_eq!(String::from_utf8_lossy(&run.stdout).trim(), "1107053");
+}

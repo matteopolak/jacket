@@ -100,7 +100,7 @@ That file, `build.jai`, is itself a small Jai program, which the compiler runs w
 
 ```console cwd=../examples/getting-started/hello
 $ jacket run
-> hello  aarch64-apple-darwin . jaic 0.45.0
+> hello  aarch64-apple-darwin . jaic 0.46.1
   toolchain          custom stdlib, development build
   build script         246 ms   40%
   front end            266 ms   43%

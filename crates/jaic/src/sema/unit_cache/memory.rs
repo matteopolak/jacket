@@ -11,6 +11,7 @@ use std::sync::Arc;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, Ordering};
 
+use super::disk::{DiskStore, Kind, Written};
 use super::records::UnitRecords;
 
 /// A unit and the compile configuration its records were made under.
@@ -105,6 +106,7 @@ pub struct UnitCache {
     bodies: Mutex<crate::fxhash::HashMap<String, KeptBody>>,
     runs: Mutex<crate::fxhash::HashMap<String, KeptRun>>,
     modifies: Mutex<crate::fxhash::HashMap<String, KeptModify>>,
+    disk: Mutex<Option<DiskLink>>,
     limit: usize,
     hits: AtomicU64,
     misses: AtomicU64,
@@ -112,6 +114,14 @@ pub struct UnitCache {
     built: AtomicU64,
     refused: AtomicU64,
     evicted: AtomicU64,
+}
+
+/// The files an cache keeps between runs, for the library state `epoch`, and what was made
+/// since they were read and is still to be written.
+struct DiskLink {
+    store: DiskStore,
+    epoch: u64,
+    dirty: Vec<(Kind, String)>,
 }
 
 /// What the answer to a question about a unit is.
@@ -134,6 +144,7 @@ impl UnitCache {
             bodies: Mutex::default(),
             runs: Mutex::default(),
             modifies: Mutex::default(),
+            disk: Mutex::new(None),
             limit,
             hits: AtomicU64::new(0),
             misses: AtomicU64::new(0),
@@ -168,12 +179,155 @@ impl UnitCache {
 
                 held.bytes -= gone;
                 self.stale.fetch_add(1, Ordering::Relaxed);
-                Lookup::Missing
+                drop(held);
+                self.unit_from_disk(key, epoch, false)
             }
             None => {
-                self.misses.fetch_add(1, Ordering::Relaxed);
+                drop(held);
+                self.unit_from_disk(key, epoch, true)
+            }
+        }
+    }
+
+    /// The unit `key` as an earlier run kept it, when there is a disk store for this state.
+    fn unit_from_disk(&self, key: &str, epoch: u64, counted: bool) -> Lookup {
+        let found = self.read_disk(Kind::Unit, key, epoch, |bytes| {
+            super::codec::decode(bytes).map(|records| (Arc::new(records), bytes.len()))
+        });
+
+        match found {
+            Some(Some((records, bytes))) => {
+                self.insert(key, epoch, Some(records.clone()), bytes);
+                self.hits.fetch_add(1, Ordering::Relaxed);
+                Lookup::Records(records)
+            }
+            Some(None) => Lookup::Refused,
+            None => {
+                if counted {
+                    self.misses.fetch_add(1, Ordering::Relaxed);
+                }
+
                 Lookup::Missing
             }
+        }
+    }
+
+    /// Reads what an earlier run kept for `key`: `None` when there is nothing, `Some(None)` when
+    /// it was noted that nothing can be kept, `Some(Some(value))` made from the bytes by `read`.
+    fn read_disk<T>(
+        &self,
+        kind: Kind,
+        key: &str,
+        epoch: u64,
+        read: impl FnOnce(&[u8]) -> Option<T>,
+    ) -> Option<Option<T>> {
+        let link = self
+            .disk
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let link = link.as_ref().filter(|l| l.epoch == epoch)?;
+
+        match link.store.get(kind, key)? {
+            Some(bytes) => read(bytes).map(Some),
+            None => Some(None),
+        }
+    }
+
+    /// Notes that the entry `key` is new and is to be written by [`Self::flush_disk`].
+    fn note_dirty(&self, kind: Kind, key: &str, epoch: u64) {
+        if let Some(link) = self
+            .disk
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .as_mut()
+            .filter(|l| l.epoch == epoch)
+        {
+            link.dirty.push((kind, key.to_owned()));
+        }
+    }
+
+    /// Keeps what this cache makes in the files of `store`, which were read for the library state
+    /// `epoch`, and answers from them what it does not hold.
+    pub fn attach_disk(&self, store: DiskStore, epoch: u64) {
+        *self
+            .disk
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(DiskLink {
+            store,
+            epoch,
+            dirty: Vec::new(),
+        });
+    }
+
+    /// Writes what was made since the files were read as one new file, tied to the files of the
+    /// library that the compile loaded (`library`). A cache with no files, or
+    /// with nothing new, writes nothing; a write that fails is not an error of the compile.
+    pub fn flush_disk(&self, library: &[std::path::PathBuf]) {
+        let (dirty, epoch) = {
+            let mut guard = self
+                .disk
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            let Some(link) = guard.as_mut() else {
+                return;
+            };
+
+            (std::mem::take(&mut link.dirty), link.epoch)
+        };
+        let mut written: Vec<(Kind, String, Option<Vec<u8>>)> = Vec::new();
+
+        for (kind, key) in dirty {
+            let payload = match kind {
+                Kind::Unit => self
+                    .lock()
+                    .entries
+                    .get(&key)
+                    .filter(|e| e.epoch == epoch)
+                    .map(|e| e.records.as_ref().map(|r| super::codec::encode(r))),
+                Kind::Body => self
+                    .bodies
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner)
+                    .get(&key)
+                    .filter(|(at, _)| *at == epoch)
+                    .map(|(_, b)| b.as_ref().map(|b| jaic_codec::to_bytes(&**b))),
+                Kind::Run => self
+                    .runs
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner)
+                    .get(&key)
+                    .filter(|(at, _)| *at == epoch)
+                    .map(|(_, r)| r.as_ref().map(|r| jaic_codec::to_bytes(&**r))),
+                Kind::Modify => self
+                    .modifies
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner)
+                    .get(&key)
+                    .filter(|(at, _)| *at == epoch)
+                    .map(|(_, m)| m.as_ref().map(|m| jaic_codec::to_bytes(&**m))),
+            };
+
+            if let Some(payload) = payload {
+                written.push((kind, key, payload));
+            }
+        }
+
+        let entries: Vec<Written<'_>> = written
+            .iter()
+            .map(|(kind, key, payload)| Written {
+                kind: *kind,
+                key,
+                payload: payload.as_deref(),
+            })
+            .collect();
+
+        if let Some(link) = self
+            .disk
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .as_ref()
+        {
+            let _ = link.store.write(&entries, library);
         }
     }
 
@@ -205,12 +359,14 @@ impl UnitCache {
 
         self.built.fetch_add(1, Ordering::Relaxed);
         self.insert(key, epoch, Some(records), bytes);
+        self.note_dirty(Kind::Unit, key, epoch);
     }
 
     /// Notes that the unit `key` cannot be kept in the library state `epoch`.
     pub fn refuse(&self, key: &str, epoch: u64) {
         self.refused.fetch_add(1, Ordering::Relaxed);
         self.insert(key, epoch, None, 0);
+        self.note_dirty(Kind::Unit, key, epoch);
     }
 
     fn insert(&self, key: &str, epoch: u64, records: Option<Arc<UnitRecords>>, bytes: usize) {
@@ -256,11 +412,24 @@ impl UnitCache {
         let held = self
             .bodies
             .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-
-        held.get(key)
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .get(key)
             .filter(|(at, _)| *at == epoch)
-            .map(|(_, body)| body.clone())
+            .map(|(_, body)| body.clone());
+
+        if held.is_some() {
+            return held;
+        }
+
+        let found = self.read_disk(Kind::Body, key, epoch, |bytes| {
+            jaic_codec::from_bytes::<super::StoredBody>(bytes).map(Arc::new)
+        })?;
+
+        self.bodies
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .insert(key.to_owned(), (epoch, found.clone()));
+        Some(found)
     }
 
     /// The names of the procedures whose bodies were tried and cannot be kept, sorted, once each
@@ -287,18 +456,34 @@ impl UnitCache {
         self.bodies
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .insert(key, (epoch, body));
+            .insert(key.clone(), (epoch, body));
+        self.note_dirty(Kind::Body, &key, epoch);
     }
 
     /// What is kept for the run under `key` in the library state `epoch`: `None` when nothing is,
     /// `Some(None)` when the run cannot be answered from memory.
     pub fn run(&self, key: &str, epoch: u64) -> Option<Option<Arc<Vec<super::StoredValue>>>> {
-        self.runs
+        let held = self
+            .runs
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .get(key)
             .filter(|(at, _)| *at == epoch)
-            .map(|(_, values)| values.clone())
+            .map(|(_, values)| values.clone());
+
+        if held.is_some() {
+            return held;
+        }
+
+        let found = self.read_disk(Kind::Run, key, epoch, |bytes| {
+            jaic_codec::from_bytes::<Vec<super::StoredValue>>(bytes).map(Arc::new)
+        })?;
+
+        self.runs
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .insert(key.to_owned(), (epoch, found.clone()));
+        Some(found)
     }
 
     /// Keeps what a run gave under `key`; `None` notes that it cannot be answered from memory.
@@ -306,17 +491,33 @@ impl UnitCache {
         self.runs
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .insert(key, (epoch, values));
+            .insert(key.clone(), (epoch, values));
+        self.note_dirty(Kind::Run, &key, epoch);
     }
 
     /// What is kept for the `#modify` block under `key` in the library state `epoch`.
     pub fn modify(&self, key: &str, epoch: u64) -> Option<Option<Arc<super::StoredModify>>> {
-        self.modifies
+        let held = self
+            .modifies
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .get(key)
             .filter(|(at, _)| *at == epoch)
-            .map(|(_, answer)| answer.clone())
+            .map(|(_, answer)| answer.clone());
+
+        if held.is_some() {
+            return held;
+        }
+
+        let found = self.read_disk(Kind::Modify, key, epoch, |bytes| {
+            jaic_codec::from_bytes::<super::StoredModify>(bytes).map(Arc::new)
+        })?;
+
+        self.modifies
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .insert(key.to_owned(), (epoch, found.clone()));
+        Some(found)
     }
 
     /// Keeps what a `#modify` block gave under `key`; `None` notes that it cannot be kept.
@@ -324,7 +525,8 @@ impl UnitCache {
         self.modifies
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .insert(key, (epoch, answer));
+            .insert(key.clone(), (epoch, answer));
+        self.note_dirty(Kind::Modify, &key, epoch);
     }
 
     /// Drops the bodies held and keeps the units, to measure what the bodies save.

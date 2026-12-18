@@ -47,7 +47,14 @@ When no overload accepts a call, the message gives the number of overloads and n
 - `JAIC_DIAGNOSTICS=plain|ascii|unicode` forces a layout. A UTF-8 locale or Windows Terminal picks `unicode` on a terminal. `-msvc_format` prints the `file(line,col)` form Visual Studio understands.
 - A pipe gets plain text, and the playground and the editor always do.
 
-File names are relative to the folder you ran the tool in. Files of the standard library print as `<stdlib>/Basic/arrays.jai`.
+Where a message names a file:
+
+- A file inside the folder you ran the tool in prints relative to it (`src/main.jai:4:5`).
+- A file of the standard library prints from the library's root, `<stdlib>/Basic/arrays.jai:280:18`, however far the library is from your project.
+- A file of another module folder (`-import_dir`, a dependency's folder) prints from that folder, named by the folder: `<vendor>/Json/module.jai:12:3`.
+- A file in a folder up to two levels above prints as `../lib/a.jai`; any other file prints with its absolute path.
+
+On a terminal with colors, each file name is a link to the file (OSC 8), so a click or Cmd/Ctrl-click opens it in terminals that support links. The link carries no line or column. With `NO_COLOR`, `--color never`, a pipe, `TERM=dumb` or `-msvc_format` the names are plain text. JSON and language server output keep absolute paths.
 
 ## Exit status
 

@@ -117,6 +117,7 @@ mod tests {
                     .collect(),
                 machine_applicable: true,
             }),
+            alternatives: Vec::new(),
         }
     }
 

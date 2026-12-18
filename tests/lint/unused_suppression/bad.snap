@@ -7,7 +7,11 @@ warning[unused_suppression]: `todo_marker` allows nothing here
  3 | // jailint: allow-file(todo_marker)
    |                        ^^^^^^^^^^^
    |
-   = help: nothing it covers is reported any more; remove it
+help: nothing it covers is reported any more; remove it
+   |
+ 3 - // jailint: allow-file(todo_marker)
+ 4 - 
+   |
    = note: `unused_suppression` is `warn` by default
    = note: see https://jacket.matteopolak.com/lint-rules/unused_suppression
 
@@ -17,7 +21,10 @@ warning[unused_suppression]: `float_equality` allows nothing here
  9 |     // jailint: allow(unused_variable, float_equality)
    |                                        ^^^^^^^^^^^^^^
    |
-   = help: nothing it covers is reported any more; remove it
+help: nothing it covers is reported any more; remove it
+   |
+ 9 ~     // jailint: allow(unused_variable)
+   |
    = note: `unused_suppression` is `warn` by default
    = note: see https://jacket.matteopolak.com/lint-rules/unused_suppression
 
@@ -27,7 +34,10 @@ warning[unused_suppression]: `float_equality` allows nothing here
 12 |     total := a * 2; // jailint: allow(float_equality)
    |                                       ^^^^^^^^^^^^^^
    |
-   = help: nothing it covers is reported any more; remove it
+help: nothing it covers is reported any more; remove it
+   |
+12 ~     total := a * 2;
+   |
    = note: `unused_suppression` is `warn` by default
    = note: see https://jacket.matteopolak.com/lint-rules/unused_suppression
 

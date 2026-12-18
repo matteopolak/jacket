@@ -256,6 +256,7 @@ impl StdlibIndex {
     }
 
     fn build(fs: &dyn FileSystem, stdlib: &Path) -> Self {
+        let _named = crate::progress::work("indexing the standard library");
         let recorder = Recorder::new(fs);
         let listed = modules_under(&recorder, stdlib, "")
             .into_iter()

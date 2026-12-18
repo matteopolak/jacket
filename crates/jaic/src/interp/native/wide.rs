@@ -63,6 +63,8 @@ mod tests {
                 ret: Some(wide_layout(ty)),
                 ret_indirect: false,
                 ret_after_this: false,
+                extend: Vec::new(),
+                ret_extend: None,
             })),
         }
     }

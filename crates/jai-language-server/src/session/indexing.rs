@@ -110,6 +110,7 @@ impl Session {
             return memo.entries.clone();
         }
 
+        let _named = jaic::progress::work("finding the workspace's programs");
         let sources = self.sources(env);
         let open = self
             .documents
@@ -151,6 +152,7 @@ impl Session {
             return reached.clone();
         }
 
+        let _named = jaic::progress::work("finding the files the programs load");
         let sources = self.sources(env);
         let reached = sources
             .reached_files(
@@ -254,9 +256,93 @@ impl Session {
         }
     }
 
+    /// How many programs the progress counts: those finished, the one under way, and those an
+    /// earlier check made bodies for. A candidate with no such record may turn out not to be a
+    /// program (a file another program's build loads), and is counted only when its turn comes.
+    fn counted(&self, state: &WorkspaceIndex) -> usize {
+        let known = self.body_counts();
+
+        if known.is_empty() {
+            return state.entries.len();
+        }
+
+        state
+            .entries
+            .iter()
+            .enumerate()
+            .filter(|(at, entry)| *at <= state.next || known.contains_key(*entry))
+            .count()
+    }
+
+    /// Whether the entries indexed are in the diagnostics stage (the lints and the diagnostics
+    /// of the programs compiled), whose counts `indexing_counts` then gives.
+    pub fn indexing_diagnostics(&self) -> bool {
+        let IndexCounts {
+            semantic,
+            diagnostics,
+        } = self.index_counts.get();
+
+        !(semantic.0 < semantic.1 || diagnostics.1 == 0)
+    }
+
+    /// Whether no program's size is known from an earlier check: the first index of a
+    /// workspace, which has no history to be quick by.
+    pub fn index_is_cold(&self) -> bool {
+        self.body_counts().is_empty()
+    }
+
+    fn body_counts_file(&self) -> Option<PathBuf> {
+        self.index_store.as_ref().map(|dir| dir.join("bodies"))
+    }
+
+    /// How many bodies each program's last check made: kept in the index store, `program`, a
+    /// tab, the count, one line each.
+    fn body_counts(&self) -> BTreeMap<PathBuf, u32> {
+        let mut kept = self.body_counts.borrow_mut();
+
+        kept.get_or_insert_with(|| {
+            let text = self
+                .body_counts_file()
+                .and_then(|file| std::fs::read_to_string(file).ok())
+                .unwrap_or_default();
+
+            text.lines()
+                .filter_map(|line| {
+                    let (count, program) = line.split_once('\t')?;
+
+                    Some((PathBuf::from(program), count.parse().ok()?))
+                })
+                .collect()
+        })
+        .clone()
+    }
+
+    /// Notes that checking `program` made `count` bodies, for the next time it is indexed.
+    fn keep_body_count(&self, program: &std::path::Path, count: u32) {
+        let mut counts = self.body_counts();
+
+        counts.insert(program.to_path_buf(), count);
+
+        if let Some(file) = self.body_counts_file() {
+            let text: String = counts
+                .iter()
+                .map(|(program, count)| format!("{count}\t{}\n", program.display()))
+                .collect();
+
+            if let Some(dir) = file.parent() {
+                let _ = std::fs::create_dir_all(dir);
+            }
+
+            let _ = std::fs::write(file, text);
+        }
+
+        *self.body_counts.borrow_mut() = Some(counts);
+    }
+
     /// Forget the counts when indexing finishes, so the next run starts from zero.
     pub fn reset_indexing_counts(&self) {
         self.index_counts.set(IndexCounts::default());
+        jaic::progress::reset_observed();
     }
 
     pub(super) fn record_diagnostic_counts(&self, counts: (usize, usize)) {
@@ -385,11 +471,17 @@ impl Session {
 
                 state.next += 1;
 
-                return Some((state.next, state.entries.len()));
+                return Some((state.next, self.counted(&state)));
             }
 
             let dirs = self.import_dirs(&root);
             let handed = self.handed_over();
+
+            // The files the programs load are known from a scan before the compile reads them:
+            // the progress shows the files read out of them.
+            if let Some(reached) = self.reached_files(env, &entries) {
+                jaic::progress::expect_files(u32::try_from(reached.len()).unwrap_or(u32::MAX));
+            }
 
             // The lints of the entry before are made on a worker with its compile lent. This
             // entry's compile may be made meanwhile when memory allows, but its own lints
@@ -405,7 +497,18 @@ impl Session {
 
                     self.indexing_held.set(true);
 
-                    return Some((state.next, state.entries.len()));
+                    return Some((state.next, self.counted(&state)));
+                }
+            }
+
+            jaic::progress::expect_procedures(
+                self.body_counts().get(&root).copied().unwrap_or_default(),
+            );
+            {
+                let mut mark = self.body_mark.borrow_mut();
+
+                if mark.as_ref().is_none_or(|(program, _)| *program != root) {
+                    *mark = Some((root.clone(), jaic::progress::snapshot().procedures));
                 }
             }
 
@@ -444,13 +547,23 @@ impl Session {
 
             // Until its compile is back from the workers, the entry stays next.
             if !jaic::interrupt::disarm() && self.handed_over() == handed {
+                let mark = self.body_mark.borrow_mut().take();
+
+                if let Some((_, before)) = mark.filter(|(program, _)| *program == root) {
+                    let made = jaic::progress::snapshot().procedures.saturating_sub(before);
+
+                    if made > 0 {
+                        self.keep_body_count(&root, made);
+                    }
+                }
+
                 self.workspace_index.borrow_mut().next += 1;
                 self.lint_beside(&root);
             }
         }
 
         let state = self.workspace_index.borrow();
-        Some((state.next, state.entries.len()))
+        Some((state.next, self.counted(&state)))
     }
 
     /// The programs in the order they are indexed: those an open document belongs to first (by

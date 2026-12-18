@@ -166,4 +166,29 @@ describe("debugging compile-time code", () => {
       listener.dispose();
     }
   });
+
+  it("starts from the Debug Compile-Time Code command with no launch.json entry", async () => {
+    await vscode.window.showTextDocument(vscode.Uri.file(file()));
+    const started = new Promise<vscode.DebugSession>((resolve) => {
+      const listener = vscode.debug.onDidStartDebugSession((session) => {
+        listener.dispose();
+        resolve(session);
+      });
+    });
+    await vscode.commands.executeCommand("jacket.debugCompileTime");
+    const session = await started;
+    assert.equal(session.type, "jai-compile-time");
+    assert.equal(session.name, "Debug compile time of compile_time.jai");
+    const exit = await until("the compile to exit", () => recording.events("exited")[0]);
+    assert.equal(exit.body?.exitCode, 0);
+    await ended(session);
+  });
+
+  it("names the open file when a configuration has a type but no file", async () => {
+    await vscode.window.showTextDocument(vscode.Uri.file(file()));
+    const session = await start({ name: "Debug compile time (open file)", file: undefined });
+    assert.equal(session.configuration.file, file());
+    await until("the compile to exit", () => recording.events("exited")[0]);
+    await ended(session);
+  });
 });

@@ -534,6 +534,7 @@ pub fn check(cx: &Site, _state: &State, out: &mut Vec<Finding>) {
             message: format!("unused import {}", u.text),
             label: None,
             help: Some("remove it".into()),
+            alternatives: Vec::new(),
             fix: Some(Fix {
                 title: "remove the import".into(),
                 edits: vec![Edit {
