@@ -120,7 +120,7 @@ impl Compiler {
 
     /// Like `entity_is_overloadable`, but `name :: other_proc;` aliases count too
     /// (resolved on demand; an alias that cannot be resolved yet shadows).
-    pub(super) fn overloadable_or_alias(&mut self, id: EntityId) -> bool {
+    pub(in crate::sema) fn overloadable_or_alias(&mut self, id: EntityId) -> bool {
         if self.entity_is_overloadable(id) {
             return true;
         }

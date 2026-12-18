@@ -12,7 +12,7 @@
 use std::cmp::Ordering;
 
 /// A `long double` format wider than `f64`.
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, jaic_codec::Codec)]
 pub enum WideFloat {
     /// x87 extended precision: 64-bit significand with an explicit integer bit, 15-bit
     /// exponent; stored in 16 bytes (10 used).
@@ -49,7 +49,7 @@ impl WideFloat {
 }
 
 /// Operations of the `Wide` IR intrinsic that take two operands.
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Hash, jaic_codec::Codec)]
 pub enum Arith {
     Add,
     Sub,
@@ -260,11 +260,25 @@ fn encode_x87(n: Num) -> u128 {
     ((sign as u128) << 79) | (exp << 64) | sig
 }
 
+/// What an x87 operation gives when no value results from an invalid operation: the "real
+/// indefinite", a negative quiet NaN with no payload.
+const X87_INDEFINITE: Num = Num::Nan(true, 1u128 << 127);
+
+/// Whether `bits` is an encoding the x87 unit rejects as an operand (an invalid operation): an
+/// unnormal, a pseudo-NaN or a pseudo-infinity, all of which have a nonzero exponent field and the
+/// integer bit clear.
+fn x87_unsupported(bits: u128) -> bool {
+    (bits >> 64) & 0x7fff != 0 && (bits >> 63) & 1 == 0
+}
+
 fn decode_x87(bits: u128) -> Num {
     let sign = (bits >> 79) & 1 == 1;
     let exp = ((bits >> 64) & 0x7fff) as i32;
     let sig = bits & u64::MAX as u128;
-    let integer_bit = sig >> 63 == 1;
+
+    if x87_unsupported(bits) {
+        return X87_INDEFINITE;
+    }
 
     if exp == 0x7fff {
         return if sig == 1u128 << 63 {
@@ -281,11 +295,6 @@ fn decode_x87(bits: u128) -> Num {
     if exp == 0 {
         // Denormals (and pseudo-denormals, whose integer bit is set) share the minimum exponent.
         return Num::Fin(sign, sig, P80.min_lsb());
-    }
-
-    if !integer_bit {
-        // Unnormals are invalid operands on every x87 since the 387.
-        return Num::Nan(false, 0);
     }
 
     Num::Fin(sign, sig, exp - P80.emax - 63)
@@ -755,6 +764,11 @@ pub fn compare(fmt: WideFloat, a: &Bytes, b: &Bytes) -> Option<Ordering> {
 pub fn arith(fmt: WideFloat, op: Arith, a: &Bytes, b: &Bytes) -> Bytes {
     let p = prec(fmt);
     let (x, y) = (decode(fmt, a), decode(fmt, b));
+
+    if fmt == WideFloat::X87 {
+        return encode(fmt, x87_arith(op, [a, b], x, y));
+    }
+
     let n = match op {
         Arith::Add => add(x, y, p),
         Arith::Sub => add(x, negate(y), p),
@@ -763,6 +777,59 @@ pub fn arith(fmt: WideFloat, op: Arith, a: &Bytes, b: &Bytes) -> Bytes {
     };
 
     encode(fmt, n)
+}
+
+/// `x op y` as the x87 unit gives it, where it differs from the other formats: an unsupported
+/// operand or an invalid operation gives the real indefinite, and when an operand is a NaN the
+/// result is the one the unit picks (a quiet NaN over a signalling one, else the larger
+/// significand, else the positive one; a signalling NaN becomes quiet).
+fn x87_arith(op: Arith, raw: [&Bytes; 2], x: Num, y: Num) -> Num {
+    let p = P80;
+    let wide = |b: &Bytes| u128::from_le_bytes(*b) & ((1u128 << 80) - 1);
+
+    if raw.iter().any(|b| x87_unsupported(wide(b))) {
+        return X87_INDEFINITE;
+    }
+
+    match (x, y) {
+        (Num::Nan(sa, a), Num::Nan(sb, b)) => {
+            let quiet = |payload: u128| payload >> 127 == 1;
+
+            return if quiet(a) != quiet(b) {
+                if quiet(a) {
+                    x
+                } else {
+                    y
+                }
+            } else if a != b {
+                if b > a {
+                    y
+                } else {
+                    x
+                }
+            } else if sa && !sb {
+                // The same significand: the positive one.
+                y
+            } else {
+                x
+            };
+        }
+        (nan @ Num::Nan(..), _) | (_, nan @ Num::Nan(..)) => return nan,
+        _ => {}
+    }
+
+    let n = match op {
+        Arith::Add => add(x, y, p),
+        Arith::Sub => add(x, negate(y), p),
+        Arith::Mul => mul(x, y, p),
+        Arith::Div => div(x, y, p),
+    };
+
+    if n == DEFAULT_NAN {
+        X87_INDEFINITE
+    } else {
+        n
+    }
 }
 
 fn negate(n: Num) -> Num {

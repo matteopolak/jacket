@@ -187,6 +187,42 @@ fn a_plugin_workspace_reads_files_at_compile_time_on_i686() {
     );
 }
 
+/// Build options that pass through `get_build_options` and `set_build_options` keep their folders
+/// at the target's own string size: an i686 string is 12 bytes, not 16.
+#[test]
+fn build_options_round_trip_their_folders_on_every_target() {
+    let dir = test_support::tmp::TempDir::new("build-options-targets");
+    let source = dir.join("main.jai");
+
+    std::fs::write(
+        &source,
+        "#import \"Basic\";\nC :: #import \"Compiler\";\n#run {\n    options := C.get_build_options();\n    C.set_build_options(options);\n    array_free(options.import_path);\n}\nmain :: () {}\n",
+    )
+    .unwrap();
+
+    for target in [
+        "x86_64-unknown-linux-gnu",
+        "i686-unknown-linux-gnu",
+        "armv7-unknown-linux-gnueabihf",
+        "s390x-unknown-linux-gnu",
+        "powerpc64-unknown-linux-gnu",
+        "wasm32-unknown-unknown",
+    ] {
+        let output = Command::new(JAIC)
+            .arg("-check")
+            .arg(&source)
+            .args(["-target", target])
+            .output()
+            .unwrap();
+
+        assert!(
+            output.status.success(),
+            "{target}: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+    }
+}
+
 /// Type information lists enum names at the target's own string size: i686 strings are 12
 /// bytes, not 16.
 #[test]

@@ -136,7 +136,8 @@ impl Compiler {
                 .filter_map(|p| p.ty.as_ref())
                 .map(|ty| pattern_specificity(ty, &poly_vars))
                 .sum();
-            let bindings = self.infer_bindings(proc, &header, &slots, args, span)?;
+            let (bindings, constant_cost) =
+                self.infer_bindings(proc, &header, &slots, args, span)?;
 
             proc_id = self.instantiate(proc, bindings, span)?;
             let made = self.meta.export.call_instances.entry(span).or_default();
@@ -148,8 +149,9 @@ impl Compiler {
             // Only inferring a type costs; fixing a constant (`$text: string`) infers nothing.
             let inferred = u32::from(!poly_vars.is_empty());
 
-            extra =
-                inferred + self.as_base_matches(proc, &header, &slots, args)? * convert::SUBTYPE;
+            extra = inferred
+                + constant_cost
+                + self.as_base_matches(proc, &header, &slots, args)? * convert::SUBTYPE;
         }
 
         let sig = self.signature(proc_id, span)?;

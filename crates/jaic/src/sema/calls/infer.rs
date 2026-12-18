@@ -14,6 +14,9 @@ use crate::types::Types;
 mod baked;
 mod literals;
 
+/// The values a call binds to the `$name` parameters of a polymorphic procedure.
+type Bindings = Vec<(Sym, Value, TypeId)>;
+
 /// What `infer_bindings` accumulates while it walks the parameters of a polymorphic header.
 struct Inference<'a> {
     header: &'a ast::ProcHeader,
@@ -31,6 +34,9 @@ struct Inference<'a> {
     /// Type variables a typed argument bound before the rest, so that an untyped number given
     /// for `$T` converts to the type instead of binding it.
     prebound: Vec<Sym>,
+    /// What the arguments of constant parameters with a declared type cost to convert: a plain
+    /// overload that converts the same argument pays it too, so it must count here.
+    cost: u32,
 }
 
 impl Compiler {
@@ -42,7 +48,7 @@ impl Compiler {
         slots: &[Slot],
         args: &[CallArg],
         span: Span,
-    ) -> Result<Vec<(Sym, Value, TypeId)>> {
+    ) -> Result<(Bindings, u32)> {
         let mut st = Inference {
             header,
             slots,
@@ -56,6 +62,7 @@ impl Compiler {
             deferred_defaults: Vec::new(),
             binders: Vec::new(),
             prebound: Vec::new(),
+            cost: 0,
         };
 
         self.bind_explicit_poly_args(&mut st)?;
@@ -85,12 +92,14 @@ impl Compiler {
         }
 
         let Inference {
-            bindings, ..
+            bindings,
+            cost,
+            ..
         } = st;
 
         match &header.modify {
-            Some(block) => self.run_modify(proc, header, block, bindings, span),
-            None => Ok(bindings),
+            Some(block) => Ok((self.run_modify(proc, header, block, bindings, span)?, cost)),
+            None => Ok((bindings, cost)),
         }
     }
 

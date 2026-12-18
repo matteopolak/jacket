@@ -1,0 +1,13 @@
+[package]
+name = "jaic-codec"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "Types written to bytes and read back, for what the compiler keeps between runs."
+
+[dependencies]
+jaic-codec-derive = { path = "../jaic-codec-derive" }
+
+[lints]
+workspace = true

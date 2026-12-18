@@ -15,7 +15,10 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import type { HostFunction } from '../browser/play_types.ts';
 import { createEngine } from '../../crates/jai-wasm/js/engine.mjs';
-import { STRUCTS as GENERATED_STRUCTS } from '../../crates/jai-wasm/js/webgpu_bindings.generated.mjs';
+import {
+  RECORD,
+  STRUCTS as GENERATED_STRUCTS,
+} from '../../crates/jai-wasm/js/webgpu_bindings.generated.mjs';
 import { createWebGPUHost } from '../../crates/jai-wasm/js/webgpu_host.mjs';
 
 /** One struct of the generated layout tables: byte size, chain tag and `[name, offset, ...]` members. */
@@ -24,13 +27,16 @@ interface StructLayout {
   sType?: number;
   members: unknown[][];
 }
-const STRUCTS: Record<string, StructLayout> = GENERATED_STRUCTS;
+/** The layouts for each pointer width the host reads (4 for a wasm32 program, 8 for a wasm64 one). */
+const LAYOUTS: Record<string, Record<string, StructLayout>> = GENERATED_STRUCTS;
+/** The byte offsets of the callback record's members, and its size, for each pointer width. */
+const RECORDS: Record<string, Record<string, number>> = RECORD;
 
 /** A call the mock recorded: its name, then the arguments. */
 type Call = [string, ...unknown[]];
 type MockGPU = ReturnType<typeof mockGPU>;
 type Memory = ReturnType<typeof fakeMemory>;
-type Setup = ReturnType<typeof setup>;
+type Setup = ReturnType<typeof setupWith>;
 type MockCanvas = { width?: number; height?: number; getContext(kind?: string): unknown } | null;
 
 /** `createWebGPUHost` is typed for the browser's GPU; the tests hand it partial mocks. */
@@ -39,6 +45,7 @@ interface HostOptions {
   canvas?: unknown;
   onSurface?(surface: unknown): void;
   output?(text: string): void;
+  pointerBytes?: number;
 }
 interface WebGPUHost {
   functions: Record<string, HostFunction>;
@@ -55,7 +62,7 @@ function recorded(gpu: MockGPU, name: string): Call {
 
 /** The `sType` tag of a chained struct. */
 function sTypeOf(struct: string): number {
-  const tag = STRUCTS[struct]?.sType;
+  const tag = LAYOUTS['8'][struct]?.sType;
   assert(tag !== undefined, `${struct} has no sType`);
   return tag;
 }
@@ -185,7 +192,8 @@ function fakeMemory(size = 1 << 16) {
   };
 }
 // Lays out C structs by the generated tables' offsets, so the test follows the bindings.
-function writer(memory: Memory) {
+function writer(memory: Memory, P: number) {
+  const STRUCTS = LAYOUTS[P]!;
   const d = new DataView(memory.buffer);
   let next = 64;
   const at = (size: number) => {
@@ -205,8 +213,13 @@ function writer(memory: Memory) {
     },
     view(p: number, text: string, { nullTerminated = false } = {}) {
       const [data, length] = this.bytes(text, nullTerminated);
-      d.setBigUint64(p, BigInt(data), true);
-      d.setBigUint64(p + 8, nullTerminated ? MAX64 : BigInt(length), true);
+      this.ptr(p, data);
+      this.ptr(p + P, nullTerminated ? maxSize(P) : length);
+    },
+    /** A pointer, or a `size_t`: as wide as the program's pointers. */
+    ptr(p: number, value: number | bigint) {
+      if (P === 8) d.setBigUint64(p, BigInt(value), true);
+      else d.setUint32(p, Number(value), true);
     },
     member(struct: string, name: string) {
       const found = STRUCTS[struct]?.members.find((m) => m[0] === name);
@@ -214,28 +227,32 @@ function writer(memory: Memory) {
       return Number(found[1]);
     },
     callbackInfo(mode: number, callback: bigint, userdata1 = 0n) {
-      const p = at(40);
-      d.setUint32(p + 8, mode, true);
-      d.setBigUint64(p + 16, callback, true);
-      d.setBigUint64(p + 24, userdata1, true);
+      const p = at(5 * P);
+      d.setUint32(p + P, mode, true);
+      this.ptr(p + 2 * P, callback);
+      this.ptr(p + 3 * P, userdata1);
       return p;
     },
   };
 }
 
-function setup({
+/** SIZE_MAX of a program whose pointers are `P` bytes wide. */
+const maxSize = (P: number) => (P === 8 ? MAX64 : 0xffff_ffffn);
+
+function setupWith({
   gpu = mockGPU(),
   canvas = mockCanvas() as MockCanvas,
-}: { gpu?: MockGPU; canvas?: MockCanvas } = {}) {
+  pointerBytes = 8,
+}: { gpu?: MockGPU; canvas?: MockCanvas; pointerBytes?: number } = {}) {
   const memory = fakeMemory();
   const surfaces: unknown[] = [];
-  const host = makeHost({ gpu, canvas, onSurface: (s: unknown) => surfaces.push(s) });
+  const host = makeHost({ gpu, canvas, pointerBytes, onSurface: (s: unknown) => surfaces.push(s) });
   const call = <T = number>(name: string, ...args: (number | bigint)[]) =>
     host.functions[name]!(
       args.map((a) => BigInt(a)),
       memory,
     ) as T;
-  const w = writer(memory);
+  const w = writer(memory, pointerBytes);
   return { gpu, memory, host, call, w, surfaces };
 }
 function mockCanvas() {
@@ -251,18 +268,6 @@ function mockCanvas() {
     }),
   };
 }
-// A callback record (Webgpu_Callback_Record in stdlib/Extensions/WebGPU/wasm.jai) as an object.
-function readRecord(d: DataView, p: number) {
-  return {
-    kind: d.getUint32(p, true),
-    mode: d.getUint32(p + 4, true),
-    future: d.getBigUint64(p + 8, true),
-    callback: d.getBigUint64(p + 16, true),
-    userdata1: d.getBigUint64(p + 24, true),
-    args: [0, 1, 2, 3].map((i) => d.getBigUint64(p + 40 + i * 8, true)),
-    message: [d.getBigUint64(p + 72, true), d.getBigUint64(p + 80, true)],
-  };
-}
 async function requestAdapter({ call, w }: Setup, mode = ALLOW_PROCESS_EVENTS) {
   const instance = call('wgpuCreateInstance', 0);
   const future = w.at(8);
@@ -270,308 +275,328 @@ async function requestAdapter({ call, w }: Setup, mode = ALLOW_PROCESS_EVENTS) {
   return { instance, future: w.d.getBigUint64(future, true) };
 }
 
-test('a request becomes a future whose callback record WaitAny runs', async () => {
-  const s = setup();
-  const { future } = await requestAdapter(s);
-  assert.ok(future > 0n);
-  const waits = s.w.at(16);
-  s.w.d.setBigUint64(waits, future, true);
-  const status = await s.call('jai_webgpu_wait', waits, 1, MAX64);
-  assert.equal(status, 1); // WGPUWaitStatus_Success
-  const record = s.w.at(88);
-  assert.equal(s.call('jai_webgpu_poll', record, waits, 1, WAIT_ANY), 1);
-  assert.equal(s.w.d.getUint32(waits + 8, true), 1, 'the future is marked completed');
-  const r = readRecord(s.w.d, record);
-  assert.equal(r.kind, 8); // RequestAdapter
-  assert.equal(r.mode, ALLOW_PROCESS_EVENTS);
-  assert.equal(r.future, future);
-  assert.equal(r.callback, 0xc0den);
-  assert.equal(r.userdata1, 0x55n);
-  assert.equal(r.args[0], 1n); // WGPURequestAdapterStatus_Success
-  assert.ok(r.args[1] > 0n, 'the adapter handle');
-  assert.deepEqual(r.message, [0n, 0n]);
-  assert.equal(s.call('jai_webgpu_poll', record, waits, 1, WAIT_ANY), 0, 'each record runs once');
-});
+/** The tests that read and write the program's memory, for a program whose pointers are `pointer` bytes wide. */
+function suite(pointer: number) {
+  const STRUCTS = LAYOUTS[pointer]!;
+  const setup = (options: Parameters<typeof setupWith>[0] = {}) =>
+    setupWith({ pointerBytes: pointer, ...options });
 
-test('callback modes decide which dispatch runs a record', async () => {
-  const modes: [number, string[]][] = [
-    [WAIT_ANY_ONLY, ['wait-any']],
-    [ALLOW_PROCESS_EVENTS, ['process-events', 'wait-any']],
-    [ALLOW_SPONTANEOUS, ['process-events', 'wait-any', 'frame']],
-  ];
-  const dispatches: [bigint, string][] = [
-    [PROCESS_EVENTS, 'process-events'],
-    [SPONTANEOUS, 'frame'],
-    [WAIT_ANY, 'wait-any'],
-  ];
-  for (const [mode, runsIn] of modes) {
-    for (const [how, name] of dispatches) {
-      const s = setup();
-      const { future } = await requestAdapter(s, mode);
-      await delay(10);
-      const waits = s.w.at(16);
-      s.w.d.setBigUint64(waits, future, true);
-      const ran = s.call(
-        'jai_webgpu_poll',
-        s.w.at(88),
-        how === WAIT_ANY ? waits : 0,
-        how === WAIT_ANY ? 1 : 0,
-        how,
-      );
-      assert.equal(ran, runsIn.includes(name) ? 1 : 0, `mode ${mode} in ${name}`);
-    }
+  // A callback record (Webgpu_Callback_Record in stdlib/Extensions/WebGPU/wasm.jai) as an object.
+  function readRecord(d: DataView, p: number) {
+    const r = RECORDS[pointer]!;
+    const size = (at: number) =>
+      pointer === 8 ? d.getBigUint64(p + at, true) : BigInt(d.getUint32(p + at, true));
+    return {
+      kind: d.getUint32(p + r.kind, true),
+      mode: d.getUint32(p + r.mode, true),
+      future: d.getBigUint64(p + r.future, true),
+      callback: size(r.callback),
+      userdata1: size(r.userdata1),
+      args: [0, 1, 2, 3].map((i) => d.getBigUint64(p + r.args + i * 8, true)),
+      message: [size(r.message_data), size(r.message_length)],
+    };
   }
-  // WaitAny on another future does not run an AllowProcessEvents callback.
-  const s = setup();
-  await requestAdapter(s, ALLOW_PROCESS_EVENTS);
-  await delay(10);
-  const waits = s.w.at(16);
-  s.w.d.setBigUint64(waits, 999n, true);
-  assert.equal(s.call('jai_webgpu_poll', s.w.at(88), waits, 1, WAIT_ANY), 0);
-});
+  test(`${pointer}-byte pointers: a request becomes a future whose callback record WaitAny runs`, async () => {
+    const s = setup();
+    const { future } = await requestAdapter(s);
+    assert.ok(future > 0n);
+    const waits = s.w.at(16);
+    s.w.d.setBigUint64(waits, future, true);
+    const status = await s.call('jai_webgpu_wait', waits, 1, MAX64);
+    assert.equal(status, 1); // WGPUWaitStatus_Success
+    const record = s.w.at(RECORDS[pointer]!.size);
+    assert.equal(s.call('jai_webgpu_poll', record, waits, 1, WAIT_ANY), 1);
+    assert.equal(s.w.d.getUint32(waits + 8, true), 1, 'the future is marked completed');
+    const r = readRecord(s.w.d, record);
+    assert.equal(r.kind, 8); // RequestAdapter
+    assert.equal(r.mode, ALLOW_PROCESS_EVENTS);
+    assert.equal(r.future, future);
+    assert.equal(r.callback, 0xc0den);
+    assert.equal(r.userdata1, 0x55n);
+    assert.equal(r.args[0], 1n); // WGPURequestAdapterStatus_Success
+    assert.ok(r.args[1] > 0n, 'the adapter handle');
+    assert.deepEqual(r.message, [0n, 0n]);
+    assert.equal(s.call('jai_webgpu_poll', record, waits, 1, WAIT_ANY), 0, 'each record runs once');
+  });
 
-async function openDevice(s: Setup) {
-  const { future } = await requestAdapter(s);
-  await delay(10);
-  const record = s.w.at(88);
-  s.call('jai_webgpu_poll', record, 0, 0, PROCESS_EVENTS);
-  const adapter = readRecord(s.w.d, record).args[1];
-  const out = s.w.at(8);
-  s.call('wgpuAdapterRequestDevice', adapter, 0, s.w.callbackInfo(ALLOW_PROCESS_EVENTS, 1n), out);
-  await delay(15);
-  assert.equal(s.call('jai_webgpu_poll', record, 0, 0, PROCESS_EVENTS), 1);
-  assert.ok(future);
-  return readRecord(s.w.d, record).args[1];
+  test(`${pointer}-byte pointers: callback modes decide which dispatch runs a record`, async () => {
+    const modes: [number, string[]][] = [
+      [WAIT_ANY_ONLY, ['wait-any']],
+      [ALLOW_PROCESS_EVENTS, ['process-events', 'wait-any']],
+      [ALLOW_SPONTANEOUS, ['process-events', 'wait-any', 'frame']],
+    ];
+    const dispatches: [bigint, string][] = [
+      [PROCESS_EVENTS, 'process-events'],
+      [SPONTANEOUS, 'frame'],
+      [WAIT_ANY, 'wait-any'],
+    ];
+    for (const [mode, runsIn] of modes) {
+      for (const [how, name] of dispatches) {
+        const s = setup();
+        const { future } = await requestAdapter(s, mode);
+        await delay(10);
+        const waits = s.w.at(16);
+        s.w.d.setBigUint64(waits, future, true);
+        const ran = s.call(
+          'jai_webgpu_poll',
+          s.w.at(RECORDS[pointer]!.size),
+          how === WAIT_ANY ? waits : 0,
+          how === WAIT_ANY ? 1 : 0,
+          how,
+        );
+        assert.equal(ran, runsIn.includes(name) ? 1 : 0, `mode ${mode} in ${name}`);
+      }
+    }
+    // WaitAny on another future does not run an AllowProcessEvents callback.
+    const s = setup();
+    await requestAdapter(s, ALLOW_PROCESS_EVENTS);
+    await delay(10);
+    const waits = s.w.at(16);
+    s.w.d.setBigUint64(waits, 999n, true);
+    assert.equal(s.call('jai_webgpu_poll', s.w.at(RECORDS[pointer]!.size), waits, 1, WAIT_ANY), 0);
+  });
+
+  async function openDevice(s: Setup) {
+    const { future } = await requestAdapter(s);
+    await delay(10);
+    const record = s.w.at(RECORDS[pointer]!.size);
+    s.call('jai_webgpu_poll', record, 0, 0, PROCESS_EVENTS);
+    const adapter = readRecord(s.w.d, record).args[1];
+    const out = s.w.at(8);
+    s.call('wgpuAdapterRequestDevice', adapter, 0, s.w.callbackInfo(ALLOW_PROCESS_EVENTS, 1n), out);
+    await delay(15);
+    assert.equal(s.call('jai_webgpu_poll', record, 0, 0, PROCESS_EVENTS), 1);
+    assert.ok(future);
+    return readRecord(s.w.d, record).args[1];
+  }
+
+  test(`${pointer}-byte pointers: descriptors: strings, flags, handles and reference counts`, async () => {
+    const s = setup();
+    const dev = await openDevice(s);
+    const desc = s.w.at(STRUCTS.BufferDescriptor.size);
+    s.w.view(desc + s.w.member('BufferDescriptor', 'label'), 'readback');
+    s.w.d.setBigUint64(desc + s.w.member('BufferDescriptor', 'usage'), 9n, true); // MapRead | CopyDst
+    s.w.d.setBigUint64(desc + s.w.member('BufferDescriptor', 'size'), 16n, true);
+    const buffer = s.call('wgpuDeviceCreateBuffer', dev, desc);
+    assert.ok(buffer > 0);
+    assert.deepEqual(recorded(s.gpu, 'createBuffer')[1], {
+      label: 'readback',
+      usage: 9,
+      size: 16,
+      mappedAtCreation: false,
+    });
+    assert.equal(s.call('wgpuBufferGetSize', buffer), 16, 'attribute getters');
+    s.call('wgpuBufferAddRef', buffer);
+    s.call('wgpuBufferRelease', buffer);
+    assert.equal(s.call('wgpuBufferGetSize', buffer), 16, 'alive while referenced');
+    s.call('wgpuBufferRelease', buffer);
+    assert.throws(() => s.call('wgpuBufferGetSize', buffer), /not alive/);
+  });
+
+  test(`${pointer}-byte pointers: chained structs and null-terminated strings`, async () => {
+    const s = setup();
+    const dev = await openDevice(s);
+    const wgsl = s.w.at(STRUCTS.ShaderSourceWGSL.size);
+    s.w.d.setUint32(wgsl + pointer, sTypeOf('ShaderSourceWGSL'), true);
+    s.w.view(wgsl + s.w.member('ShaderSourceWGSL', 'code'), '@compute fn main() {}', {
+      nullTerminated: true,
+    });
+    const desc = s.w.at(STRUCTS.ShaderModuleDescriptor.size);
+    s.w.ptr(desc, wgsl);
+    s.w.view(desc + s.w.member('ShaderModuleDescriptor', 'label'), 'kernel', {
+      nullTerminated: true,
+    });
+    s.call('wgpuDeviceCreateShaderModule', dev, desc);
+    assert.deepEqual(recorded(s.gpu, 'createShaderModule')[1], {
+      label: 'kernel',
+      code: '@compute fn main() {}',
+    });
+  });
+
+  test(`${pointer}-byte pointers: sentinels become undefined and bind group entries become resources`, async () => {
+    const s = setup();
+    const dev = await openDevice(s);
+    const desc = s.w.at(STRUCTS.BufferDescriptor.size);
+    s.w.d.setBigUint64(desc + s.w.member('BufferDescriptor', 'size'), 64n, true);
+    const buffer = s.call('wgpuDeviceCreateBuffer', dev, desc);
+    const entry = s.w.at(STRUCTS.BindGroupEntry.size);
+    s.w.ptr(entry + s.w.member('BindGroupEntry', 'buffer'), buffer);
+    s.w.d.setBigUint64(entry + s.w.member('BindGroupEntry', 'size'), MAX64, true); // WGPU_WHOLE_SIZE
+    const group = s.w.at(STRUCTS.BindGroupDescriptor.size);
+    // An array member: [name, offset of the pointer, ["array", kind, offset of the count]].
+    const found = STRUCTS.BindGroupDescriptor.members.find((m) => m[0] === 'entries');
+    assert(found, 'BindGroupDescriptor has an entries member');
+    const entries = Number(found[1]);
+    const count = Number((found[2] as unknown[])[2]);
+    s.w.ptr(group + entries, entry);
+    s.w.ptr(group + count, 1);
+    s.call('wgpuDeviceCreateBindGroup', dev, group);
+    const made = recorded(s.gpu, 'createBindGroup')[1] as {
+      entries: { resource: { buffer: { size: number }; offset: number; size?: number } }[];
+    };
+    assert.equal(made.entries.length, 1);
+    assert.equal(made.entries[0].resource.buffer.size, 64);
+    assert.equal(made.entries[0].resource.offset, 0);
+    assert.equal(made.entries[0].resource.size, undefined);
+  });
+
+  test(`${pointer}-byte pointers: mapping copies the range into the program's memory and back on unmap`, async () => {
+    const s = setup();
+    const dev = await openDevice(s);
+    const desc = s.w.at(STRUCTS.BufferDescriptor.size);
+    s.w.d.setBigUint64(desc + s.w.member('BufferDescriptor', 'size'), 8n, true);
+    const buffer = s.call('wgpuDeviceCreateBuffer', dev, desc);
+    const out = s.w.at(8);
+    s.call('wgpuBufferMapAsync', buffer, 1, 0, 8, s.w.callbackInfo(ALLOW_PROCESS_EVENTS, 7n), out);
+    assert.deepEqual(recorded(s.gpu, 'mapAsync').slice(1), [1, 0, 8]);
+    const waits = s.w.at(16);
+    s.w.d.setBigUint64(waits, s.w.d.getBigUint64(out, true), true);
+    await s.call('jai_webgpu_wait', waits, 1, MAX64);
+    const record = s.w.at(RECORDS[pointer]!.size);
+    assert.equal(s.call('jai_webgpu_poll', record, 0, 0, PROCESS_EVENTS), 1);
+    assert.equal(readRecord(s.w.d, record).args[0], 1n); // WGPUMapAsyncStatus_Success
+    const range = s.call('wgpuBufferGetMappedRange', buffer, 0, maxSize(pointer));
+    assert.deepEqual([...new Uint8Array(s.memory.buffer, range, 8)], [1, 2, 3, 4, 5, 6, 7, 8]);
+    new Uint8Array(s.memory.buffer, range, 8)[0] = 42;
+    s.call('wgpuBufferUnmap', buffer);
+    assert.deepEqual(recorded(s.gpu, 'unmap')[1], [42, 2, 3, 4, 5, 6, 7, 8]);
+    assert.ok(s.memory.freed.includes(range), 'the copy is freed');
+  });
+
+  test(`${pointer}-byte pointers: error scopes report the error type and message`, async () => {
+    const s = setup();
+    const dev = await openDevice(s);
+    s.call('wgpuDevicePushErrorScope', dev, 1);
+    const wgsl = s.w.at(STRUCTS.ShaderSourceWGSL.size);
+    s.w.d.setUint32(wgsl + pointer, sTypeOf('ShaderSourceWGSL'), true);
+    s.w.view(wgsl + s.w.member('ShaderSourceWGSL', 'code'), 'nonsense');
+    const desc = s.w.at(STRUCTS.ShaderModuleDescriptor.size);
+    s.w.ptr(desc, wgsl);
+    s.call('wgpuDeviceCreateShaderModule', dev, desc);
+    const out = s.w.at(8);
+    s.call('wgpuDevicePopErrorScope', dev, s.w.callbackInfo(ALLOW_PROCESS_EVENTS, 3n), out);
+    await delay(15);
+    const record = s.w.at(RECORDS[pointer]!.size);
+    assert.equal(s.call('jai_webgpu_poll', record, 0, 0, PROCESS_EVENTS), 1);
+    const r = readRecord(s.w.d, record);
+    assert.equal(r.kind, 6); // PopErrorScope
+    assert.equal(r.args[0], 1n); // success
+    assert.equal(r.args[1], 2n); // WGPUErrorType_Validation
+    const [data, length] = r.message;
+    assert.equal(
+      new TextDecoder().decode(new Uint8Array(s.memory.buffer, Number(data), Number(length))),
+      'shader parse error: expected a declaration',
+    );
+  });
+
+  test(`${pointer}-byte pointers: surfaces tell the page when they are configured`, async () => {
+    const s = setup();
+    const dev = await openDevice(s);
+    const surface = s.call('wgpuInstanceCreateSurface', 1, 0);
+    const config = s.w.at(STRUCTS.SurfaceConfiguration.size);
+    s.w.ptr(config + s.w.member('SurfaceConfiguration', 'device'), dev);
+    s.w.d.setUint32(config + s.w.member('SurfaceConfiguration', 'width'), 640, true);
+    s.w.d.setUint32(config + s.w.member('SurfaceConfiguration', 'height'), 480, true);
+    s.call('wgpuSurfaceConfigure', surface, config);
+    s.call('wgpuSurfaceUnconfigure', surface);
+    assert.deepEqual(s.surfaces, [{ width: 640, height: 480 }, null]);
+  });
+
+  test(`${pointer}-byte pointers: headless GPU capability does not advertise a canvas surface`, async () => {
+    const s = setup({ canvas: null });
+    assert.equal(s.call('jai_webgpu_available'), true);
+    assert.equal(s.call('jai_canvas_available'), false);
+    const dev = await openDevice(s);
+    assert(dev > 0, 'headless adapter/device requests remain supported');
+    assert.throws(() => s.call('wgpuInstanceCreateSurface', 1, 0), /no canvas/);
+  });
+
+  test(`${pointer}-byte pointers: canvas capability and surface use the same real context`, async () => {
+    let queried = 0;
+    const context: {
+      config?: { device?: unknown };
+      configure(config: { device?: unknown }): void;
+      unconfigure(): void;
+    } = {
+      configure(config) {
+        this.config = config;
+      },
+      unconfigure() {},
+    };
+    const canvas = {
+      width: 640,
+      height: 480,
+      getContext(kind?: string) {
+        assert.equal(kind, 'webgpu');
+        queried++;
+        return context;
+      },
+    };
+    const s = setup({ canvas });
+    assert.equal(s.call('jai_canvas_available'), true);
+    assert.equal(s.call('jai_canvas_available'), true);
+    const dev = await openDevice(s);
+    const surface = s.call('wgpuInstanceCreateSurface', 1, 0);
+    const config = s.w.at(STRUCTS.SurfaceConfiguration.size);
+    s.w.ptr(config + s.w.member('SurfaceConfiguration', 'device'), dev);
+    s.w.d.setUint32(config + s.w.member('SurfaceConfiguration', 'width'), 640, true);
+    s.w.d.setUint32(config + s.w.member('SurfaceConfiguration', 'height'), 480, true);
+    s.call('wgpuSurfaceConfigure', surface, config);
+    assert.equal(queried, 1);
+    assert.equal(context.config?.device, s.gpu.device);
+    assert.deepEqual(s.surfaces, [{ width: 640, height: 480 }]);
+  });
+
+  test(`${pointer}-byte pointers: an unavailable WebGPU canvas context never becomes a surface handle`, () => {
+    const s = setup({
+      canvas: {
+        getContext() {
+          return null;
+        },
+      },
+    });
+    assert.equal(s.call('jai_webgpu_available'), true);
+    assert.equal(s.call('jai_canvas_available'), false);
+    assert.throws(() => s.call('wgpuInstanceCreateSurface', 1, 0), /no WebGPU context/);
+  });
+
+  test(`${pointer}-byte pointers: host procedures: availability, frames and the canvas size`, async () => {
+    const s = setup();
+    const name = s.w.bytes('jai_webgpu_available');
+    assert.equal(s.call('jai_host_provides', ...name), true);
+    const missing = s.w.bytes('jai_no_such_thing');
+    assert.equal(s.call('jai_host_provides', ...missing), false);
+    assert.equal(s.call('jai_webgpu_available'), true);
+    const frame = s.call('jai_webgpu_request_frame');
+    const waits = s.w.at(16);
+    s.w.d.setBigUint64(waits, BigInt(frame), true);
+    assert.equal(await s.call('jai_webgpu_wait', waits, 1, MAX64), 1);
+    s.host.resize(320, 200);
+    const size = s.w.at(8);
+    s.call('jai_canvas_size', size, size + 4);
+    assert.deepEqual([s.w.d.getUint32(size, true), s.w.d.getUint32(size + 4, true)], [320, 200]);
+    const without = makeHost({ gpu: undefined });
+    assert.equal(without.functions.jai_webgpu_available([], s.memory), false);
+  });
+
+  test(`${pointer}-byte pointers: pointers outside the program's memory are refused`, async () => {
+    const s = setup();
+    const dev = await openDevice(s);
+    const outside = s.memory.buffer.byteLength - 8;
+    assert.throws(() => s.call('wgpuDeviceCreateBuffer', dev, outside), RangeError);
+    assert.throws(
+      () => s.call('wgpuDeviceCreateBuffer', dev, 1n << 40n),
+      /outside the program's memory/,
+    );
+    const desc = s.w.at(STRUCTS.BufferDescriptor.size);
+    s.w.ptr(desc + s.w.member('BufferDescriptor', 'label'), s.memory.buffer.byteLength);
+    s.w.ptr(desc + s.w.member('BufferDescriptor', 'label') + pointer, 4);
+    assert.throws(() => s.call('wgpuDeviceCreateBuffer', dev, desc), /string .* outside/);
+    assert.throws(() => s.call('wgpuQueueWriteBuffer', 1, 1, 0, outside, 64), RangeError);
+  });
 }
 
-test('descriptors: strings, flags, handles and reference counts', async () => {
-  const s = setup();
-  const dev = await openDevice(s);
-  const desc = s.w.at(STRUCTS.BufferDescriptor.size);
-  s.w.view(desc + s.w.member('BufferDescriptor', 'label'), 'readback');
-  s.w.d.setBigUint64(desc + s.w.member('BufferDescriptor', 'usage'), 9n, true); // MapRead | CopyDst
-  s.w.d.setBigUint64(desc + s.w.member('BufferDescriptor', 'size'), 16n, true);
-  const buffer = s.call('wgpuDeviceCreateBuffer', dev, desc);
-  assert.ok(buffer > 0);
-  assert.deepEqual(recorded(s.gpu, 'createBuffer')[1], {
-    label: 'readback',
-    usage: 9,
-    size: 16,
-    mappedAtCreation: false,
-  });
-  assert.equal(s.call('wgpuBufferGetSize', buffer), 16, 'attribute getters');
-  s.call('wgpuBufferAddRef', buffer);
-  s.call('wgpuBufferRelease', buffer);
-  assert.equal(s.call('wgpuBufferGetSize', buffer), 16, 'alive while referenced');
-  s.call('wgpuBufferRelease', buffer);
-  assert.throws(() => s.call('wgpuBufferGetSize', buffer), /not alive/);
-});
-
-test('chained structs and null-terminated strings', async () => {
-  const s = setup();
-  const dev = await openDevice(s);
-  const wgsl = s.w.at(STRUCTS.ShaderSourceWGSL.size);
-  s.w.d.setUint32(wgsl + 8, sTypeOf('ShaderSourceWGSL'), true);
-  s.w.view(wgsl + s.w.member('ShaderSourceWGSL', 'code'), '@compute fn main() {}', {
-    nullTerminated: true,
-  });
-  const desc = s.w.at(STRUCTS.ShaderModuleDescriptor.size);
-  s.w.d.setBigUint64(desc, BigInt(wgsl), true);
-  s.w.view(desc + s.w.member('ShaderModuleDescriptor', 'label'), 'kernel', {
-    nullTerminated: true,
-  });
-  s.call('wgpuDeviceCreateShaderModule', dev, desc);
-  assert.deepEqual(recorded(s.gpu, 'createShaderModule')[1], {
-    label: 'kernel',
-    code: '@compute fn main() {}',
-  });
-});
-
-test('sentinels become undefined and bind group entries become resources', async () => {
-  const s = setup();
-  const dev = await openDevice(s);
-  const desc = s.w.at(STRUCTS.BufferDescriptor.size);
-  s.w.d.setBigUint64(desc + s.w.member('BufferDescriptor', 'size'), 64n, true);
-  const buffer = s.call('wgpuDeviceCreateBuffer', dev, desc);
-  const entry = s.w.at(STRUCTS.BindGroupEntry.size);
-  s.w.d.setBigUint64(entry + s.w.member('BindGroupEntry', 'buffer'), BigInt(buffer), true);
-  s.w.d.setBigUint64(entry + s.w.member('BindGroupEntry', 'size'), MAX64, true); // WGPU_WHOLE_SIZE
-  const group = s.w.at(STRUCTS.BindGroupDescriptor.size);
-  // An array member: [name, offset of the pointer, ["array", kind, offset of the count]].
-  const found = STRUCTS.BindGroupDescriptor.members.find((m) => m[0] === 'entries');
-  assert(found, 'BindGroupDescriptor has an entries member');
-  const entries = Number(found[1]);
-  const count = Number((found[2] as unknown[])[2]);
-  s.w.d.setBigUint64(group + entries, BigInt(entry), true);
-  s.w.d.setBigUint64(group + count, 1n, true);
-  s.call('wgpuDeviceCreateBindGroup', dev, group);
-  const made = recorded(s.gpu, 'createBindGroup')[1] as {
-    entries: { resource: { buffer: { size: number }; offset: number; size?: number } }[];
-  };
-  assert.equal(made.entries.length, 1);
-  assert.equal(made.entries[0].resource.buffer.size, 64);
-  assert.equal(made.entries[0].resource.offset, 0);
-  assert.equal(made.entries[0].resource.size, undefined);
-});
-
-test("mapping copies the range into the program's memory and back on unmap", async () => {
-  const s = setup();
-  const dev = await openDevice(s);
-  const desc = s.w.at(STRUCTS.BufferDescriptor.size);
-  s.w.d.setBigUint64(desc + s.w.member('BufferDescriptor', 'size'), 8n, true);
-  const buffer = s.call('wgpuDeviceCreateBuffer', dev, desc);
-  const out = s.w.at(8);
-  s.call('wgpuBufferMapAsync', buffer, 1, 0, 8, s.w.callbackInfo(ALLOW_PROCESS_EVENTS, 7n), out);
-  assert.deepEqual(recorded(s.gpu, 'mapAsync').slice(1), [1, 0, 8]);
-  const waits = s.w.at(16);
-  s.w.d.setBigUint64(waits, s.w.d.getBigUint64(out, true), true);
-  await s.call('jai_webgpu_wait', waits, 1, MAX64);
-  const record = s.w.at(88);
-  assert.equal(s.call('jai_webgpu_poll', record, 0, 0, PROCESS_EVENTS), 1);
-  assert.equal(readRecord(s.w.d, record).args[0], 1n); // WGPUMapAsyncStatus_Success
-  const range = s.call('wgpuBufferGetMappedRange', buffer, 0, MAX64);
-  assert.deepEqual([...new Uint8Array(s.memory.buffer, range, 8)], [1, 2, 3, 4, 5, 6, 7, 8]);
-  new Uint8Array(s.memory.buffer, range, 8)[0] = 42;
-  s.call('wgpuBufferUnmap', buffer);
-  assert.deepEqual(recorded(s.gpu, 'unmap')[1], [42, 2, 3, 4, 5, 6, 7, 8]);
-  assert.ok(s.memory.freed.includes(range), 'the copy is freed');
-});
-
-test('error scopes report the error type and message', async () => {
-  const s = setup();
-  const dev = await openDevice(s);
-  s.call('wgpuDevicePushErrorScope', dev, 1);
-  const wgsl = s.w.at(STRUCTS.ShaderSourceWGSL.size);
-  s.w.d.setUint32(wgsl + 8, sTypeOf('ShaderSourceWGSL'), true);
-  s.w.view(wgsl + s.w.member('ShaderSourceWGSL', 'code'), 'nonsense');
-  const desc = s.w.at(STRUCTS.ShaderModuleDescriptor.size);
-  s.w.d.setBigUint64(desc, BigInt(wgsl), true);
-  s.call('wgpuDeviceCreateShaderModule', dev, desc);
-  const out = s.w.at(8);
-  s.call('wgpuDevicePopErrorScope', dev, s.w.callbackInfo(ALLOW_PROCESS_EVENTS, 3n), out);
-  await delay(15);
-  const record = s.w.at(88);
-  assert.equal(s.call('jai_webgpu_poll', record, 0, 0, PROCESS_EVENTS), 1);
-  const r = readRecord(s.w.d, record);
-  assert.equal(r.kind, 6); // PopErrorScope
-  assert.equal(r.args[0], 1n); // success
-  assert.equal(r.args[1], 2n); // WGPUErrorType_Validation
-  const [data, length] = r.message;
-  assert.equal(
-    new TextDecoder().decode(new Uint8Array(s.memory.buffer, Number(data), Number(length))),
-    'shader parse error: expected a declaration',
-  );
-});
-
-test('surfaces tell the page when they are configured', async () => {
-  const s = setup();
-  const dev = await openDevice(s);
-  const surface = s.call('wgpuInstanceCreateSurface', 1, 0);
-  const config = s.w.at(STRUCTS.SurfaceConfiguration.size);
-  s.w.d.setBigUint64(config + s.w.member('SurfaceConfiguration', 'device'), BigInt(dev), true);
-  s.w.d.setUint32(config + s.w.member('SurfaceConfiguration', 'width'), 640, true);
-  s.w.d.setUint32(config + s.w.member('SurfaceConfiguration', 'height'), 480, true);
-  s.call('wgpuSurfaceConfigure', surface, config);
-  s.call('wgpuSurfaceUnconfigure', surface);
-  assert.deepEqual(s.surfaces, [{ width: 640, height: 480 }, null]);
-});
-
-test('headless GPU capability does not advertise a canvas surface', async () => {
-  const s = setup({ canvas: null });
-  assert.equal(s.call('jai_webgpu_available'), true);
-  assert.equal(s.call('jai_canvas_available'), false);
-  const dev = await openDevice(s);
-  assert(dev > 0, 'headless adapter/device requests remain supported');
-  assert.throws(() => s.call('wgpuInstanceCreateSurface', 1, 0), /no canvas/);
-});
-
-test('canvas capability and surface use the same real context', async () => {
-  let queried = 0;
-  const context: {
-    config?: { device?: unknown };
-    configure(config: { device?: unknown }): void;
-    unconfigure(): void;
-  } = {
-    configure(config) {
-      this.config = config;
-    },
-    unconfigure() {},
-  };
-  const canvas = {
-    width: 640,
-    height: 480,
-    getContext(kind?: string) {
-      assert.equal(kind, 'webgpu');
-      queried++;
-      return context;
-    },
-  };
-  const s = setup({ canvas });
-  assert.equal(s.call('jai_canvas_available'), true);
-  assert.equal(s.call('jai_canvas_available'), true);
-  const dev = await openDevice(s);
-  const surface = s.call('wgpuInstanceCreateSurface', 1, 0);
-  const config = s.w.at(STRUCTS.SurfaceConfiguration.size);
-  s.w.d.setBigUint64(config + s.w.member('SurfaceConfiguration', 'device'), BigInt(dev), true);
-  s.w.d.setUint32(config + s.w.member('SurfaceConfiguration', 'width'), 640, true);
-  s.w.d.setUint32(config + s.w.member('SurfaceConfiguration', 'height'), 480, true);
-  s.call('wgpuSurfaceConfigure', surface, config);
-  assert.equal(queried, 1);
-  assert.equal(context.config?.device, s.gpu.device);
-  assert.deepEqual(s.surfaces, [{ width: 640, height: 480 }]);
-});
-
-test('an unavailable WebGPU canvas context never becomes a surface handle', () => {
-  const s = setup({
-    canvas: {
-      getContext() {
-        return null;
-      },
-    },
-  });
-  assert.equal(s.call('jai_webgpu_available'), true);
-  assert.equal(s.call('jai_canvas_available'), false);
-  assert.throws(() => s.call('wgpuInstanceCreateSurface', 1, 0), /no WebGPU context/);
-});
-
-test('host procedures: availability, frames and the canvas size', async () => {
-  const s = setup();
-  const name = s.w.bytes('jai_webgpu_available');
-  assert.equal(s.call('jai_host_provides', ...name), true);
-  const missing = s.w.bytes('jai_no_such_thing');
-  assert.equal(s.call('jai_host_provides', ...missing), false);
-  assert.equal(s.call('jai_webgpu_available'), true);
-  const frame = s.call('jai_webgpu_request_frame');
-  const waits = s.w.at(16);
-  s.w.d.setBigUint64(waits, BigInt(frame), true);
-  assert.equal(await s.call('jai_webgpu_wait', waits, 1, MAX64), 1);
-  s.host.resize(320, 200);
-  const size = s.w.at(8);
-  s.call('jai_canvas_size', size, size + 4);
-  assert.deepEqual([s.w.d.getUint32(size, true), s.w.d.getUint32(size + 4, true)], [320, 200]);
-  const without = makeHost({ gpu: undefined });
-  assert.equal(without.functions.jai_webgpu_available([], s.memory), false);
-});
-
-test("pointers outside the program's memory are refused", async () => {
-  const s = setup();
-  const dev = await openDevice(s);
-  const outside = s.memory.buffer.byteLength - 8;
-  assert.throws(() => s.call('wgpuDeviceCreateBuffer', dev, outside), RangeError);
-  assert.throws(
-    () => s.call('wgpuDeviceCreateBuffer', dev, 1n << 40n),
-    /outside the program's memory/,
-  );
-  const desc = s.w.at(STRUCTS.BufferDescriptor.size);
-  s.w.d.setBigUint64(
-    desc + s.w.member('BufferDescriptor', 'label'),
-    BigInt(s.memory.buffer.byteLength),
-    true,
-  );
-  s.w.d.setBigUint64(desc + s.w.member('BufferDescriptor', 'label') + 8, 4n, true);
-  assert.throws(() => s.call('wgpuDeviceCreateBuffer', dev, desc), /string .* outside/);
-  assert.throws(() => s.call('wgpuQueueWriteBuffer', 1, 1, 0, outside, 64), RangeError);
-});
+for (const pointer of [8, 4]) suite(pointer);
 
 // --- The real engine: requests suspend the module (JSPI) until the mock's promises settle. ---
 const bundle = process.env.JAI_WASM_DIR;

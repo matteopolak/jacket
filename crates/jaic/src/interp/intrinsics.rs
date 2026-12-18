@@ -210,14 +210,15 @@ impl Interp {
                 } else {
                     (1u64 << bits) - 1
                 };
-                let (x, y) = ((a[0] & keep) as i128, (a[1] & keep) as i128);
-                let r = match op {
-                    I::UAddOverflow => x + y,
-                    I::USubOverflow => x - y,
-                    _ => x * y,
+                // Two 64-bit operands multiply to at most 128 bits, which `u128` holds exactly.
+                let (x, y) = ((a[0] & keep) as u128, (a[1] & keep) as u128);
+                let over = match op {
+                    I::UAddOverflow => x + y > keep as u128,
+                    I::USubOverflow => x < y,
+                    _ => x * y > keep as u128,
                 };
 
-                Rets::one((r < 0 || r > keep as i128) as u64)
+                Rets::one(over as u64)
             }
             I::Wide(op, fmt) => self.wide(op, fmt, a)?.into(),
             I::WideInt(op, signed) => self.wide_int(op, signed, a)?.into(),
@@ -679,5 +680,75 @@ mod tests {
             assert_eq!(memory[16..18], half_one[..], "{cpu:?}");
             assert_eq!(back.into_vec(), [1.0f64.to_bits()], "{cpu:?}");
         }
+    }
+
+    /// Each overflow intrinsic agrees with the host's checked arithmetic at every width, at the
+    /// edge values: the extremes, zero and one. The product of two maximal 64-bit unsigned
+    /// operands does not fit in 128 bits signed, so it must not be formed there.
+    #[test]
+    fn overflow_intrinsics_match_checked_arithmetic_at_the_edges() {
+        macro_rules! check {
+            ($interp:expr, $t:ty, $signed:expr) => {{
+                let edges: [$t; 8] = [
+                    <$t>::MIN,
+                    <$t>::MIN.wrapping_add(1),
+                    <$t>::MAX,
+                    <$t>::MAX - 1,
+                    0,
+                    1,
+                    <$t>::MAX / 2,
+                    <$t>::MAX / 2 + 1,
+                ];
+                let width = std::mem::size_of::<$t>() as u64;
+                let (add, sub, mul) = if $signed {
+                    (
+                        Intrinsic::SAddOverflow,
+                        Intrinsic::SSubOverflow,
+                        Intrinsic::SMulOverflow,
+                    )
+                } else {
+                    (
+                        Intrinsic::UAddOverflow,
+                        Intrinsic::USubOverflow,
+                        Intrinsic::UMulOverflow,
+                    )
+                };
+
+                for x in edges {
+                    for y in edges {
+                        // A signed operand reaches the intrinsic sign-extended, as a register holds it.
+                        let (ax, ay) = if $signed {
+                            (x as i64 as u64, y as i64 as u64)
+                        } else {
+                            (x as u64, y as u64)
+                        };
+
+                        for (op, want) in [
+                            (add, x.checked_add(y).is_none()),
+                            (sub, x.checked_sub(y).is_none()),
+                            (mul, x.checked_mul(y).is_none()),
+                        ] {
+                            let got = $interp
+                                .intrinsic(op, &[ax, ay, width], None)
+                                .unwrap()
+                                .into_vec();
+
+                            assert_eq!(got, [want as u64], "{op:?} {x} {y} at {width} bytes");
+                        }
+                    }
+                }
+            }};
+        }
+
+        let mut interp = super::super::Interp::native(Target::host().data_layout());
+
+        check!(interp, u8, false);
+        check!(interp, u16, false);
+        check!(interp, u32, false);
+        check!(interp, u64, false);
+        check!(interp, i8, true);
+        check!(interp, i16, true);
+        check!(interp, i32, true);
+        check!(interp, i64, true);
     }
 }

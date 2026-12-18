@@ -66,13 +66,15 @@ def main():
     keywords = {name: keyword for keyword, name in re.findall(r"^(struct|union)\s+(?:__attribute__\(\(packed\)\)\s+)?(Bf\w+)", header.read_text(), re.M)}
     for name, os_name, cpu, triple in TARGETS:
         check = target / f"developer-tools-bitfield-layout-{name}-check.jai"
-        check.write_text(f'G :: #import "developer-tools-bitfield-layout-{name}";\nmain :: () {{}}\n')
+        check.write_text(f'G :: #import "developer-tools-bitfield-layout-{name}";\n'
+                         f"main :: () {{ #assert size_of(G.{next(iter(keywords))}) > 0; }}\n")
         run([JAIC, check, "-check", "-os", os_name, "-cpu", cpu, "-I", target])
         facts = target / f"developer-tools-bitfield-layout-{name}-facts.c"
         facts.write_text(layout_assertions(target / f"developer-tools-bitfield-layout-{name}.jai", keywords))
         run([*clang, "--target=" + triple, "-fsyntax-only", facts])
     plain = target / "developer-tools-bitfield-layout-plain-check.jai"
-    plain.write_text('G :: #import "developer-tools-bitfield-layout-plain";\nmain :: () {}\n')
+    plain.write_text('G :: #import "developer-tools-bitfield-layout-plain";\n'
+                     f"main :: () {{ #assert size_of(G.{next(iter(keywords))}) > 0; }}\n")
     run([JAIC, plain, "-check", "-I", target])
 
     paths = [emitter, consumer, *generated]

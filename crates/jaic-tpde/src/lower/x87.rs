@@ -1,11 +1,11 @@
 //! C's x87 `long double` (`Intrinsic::Wide(_, WideFloat::X87)`), on values in memory: 16 bytes,
 //! the 80-bit value in the first ten. TPDE has no x87 operations, so arithmetic, comparisons and
-//! the `float32`/`float64`/`s64` conversions are small machine-code helpers, and the other
-//! integer conversions call the system runtime's 128-bit routines (`__floatuntixf`,
+//! the conversions from `float32`, `float64` and `s64` are small machine-code helpers, and the
+//! conversions to integers call the system runtime's 128-bit routines (`__floatuntixf`,
 //! `__fixxfti`...) through a helper that moves the value between memory and the x87 stack. The helpers follow System V
 //! (tpde builds x86-64 Linux only); `Runtime_Support` does `ToF16`.
 use jaic::ir::{CmpOp, Val, WideArith, WideOp};
-use tpde_sys::jai::{Bin, Ty};
+use tpde_sys::jai::{Bin, Cmp, Ty};
 
 use super::wide_int::Pair;
 use super::{Fx, R, Target};
@@ -86,21 +86,6 @@ const FROM_S64: [u8; 12] = [
     0x48, 0x89, 0x74, 0x24, 0xf8, // mov [rsp - 8], rsi
     0xdf, 0x6c, 0x24, 0xf8, // fild qword [rsp - 8]
     0xdb, 0x3f, // fstp tbyte [rdi]
-    0xc3,
-];
-
-/// `(a) -> I64`, toward zero: `fistp` rounds as the control word says, so round toward zero
-/// for it and restore the caller's control word after.
-const TO_S64: [u8; 37] = [
-    0xdb, 0x2f, // fld tbyte [rdi]
-    0xd9, 0x7c, 0x24, 0xfe, // fnstcw [rsp - 2]
-    0x0f, 0xb7, 0x44, 0x24, 0xfe, // movzx eax, word [rsp - 2]
-    0x80, 0xcc, 0x0c, // or ah, 0x0c
-    0x66, 0x89, 0x44, 0x24, 0xfc, // mov [rsp - 4], ax
-    0xd9, 0x6c, 0x24, 0xfc, // fldcw [rsp - 4]
-    0xdf, 0x7c, 0x24, 0xf0, // fistp qword [rsp - 16]
-    0xd9, 0x6c, 0x24, 0xfe, // fldcw [rsp - 2]
-    0x48, 0x8b, 0x44, 0x24, 0xf0, // mov rax, [rsp - 16]
     0xc3,
 ];
 
@@ -217,20 +202,30 @@ impl Fx<'_, '_> {
                 self.x87_from(routine, dst, x);
                 vec![]
             }
-            WideOp::ToS64 => {
+            WideOp::ToS64 | WideOp::ToU64 => {
+                // The saturated 128-bit conversion, clamped to the 64-bit range.
                 let a = self.get_i64(args[0])?;
-                let r = self.call_code("jaic.x87_to_s64", &TO_S64, &[a], Some(Ty::I64));
+                let signed = op == WideOp::ToS64;
+                let wide = self.x87_to_wide(a, signed);
+                let f = &mut self.f;
+                let r = if signed {
+                    let shift = f.konst(Ty::I64, 63);
+                    let sign = f.bin(Bin::AShr, Ty::I64, wide.hi, shift);
+                    let low_sign = f.bin(Bin::AShr, Ty::I64, wide.lo, shift);
+                    let fits = f.cmp(Cmp::Eq, Ty::I64, wide.hi, low_sign);
+                    let max = f.konst(Ty::I64, i64::MAX as u64);
+                    let clamped = f.bin(Bin::Xor, Ty::I64, sign, max);
 
-                vec![(r.expect("a result"), Ty::I64)]
-            }
-            WideOp::ToU64 => {
-                // The low half of the 128-bit conversion, which is the value whenever it fits.
-                let a = self.get_i64(args[0])?;
+                    f.select(Ty::I64, fits, wide.lo, clamped)
+                } else {
+                    let zero = f.konst(Ty::I64, 0);
+                    let fits = f.cmp(Cmp::Eq, Ty::I64, wide.hi, zero);
+                    let max = f.konst(Ty::I64, u64::MAX);
 
-                vec![(
-                    self.x87_to("__fixunsxfti", a, &[Ty::I64, Ty::I64])[0],
-                    Ty::I64,
-                )]
+                    f.select(Ty::I64, fits, wide.lo, max)
+                };
+
+                vec![(r, Ty::I64)]
             }
             WideOp::ToS128 | WideOp::ToU128 => {
                 let a = self.get_i64(args[1])?;

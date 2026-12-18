@@ -668,6 +668,7 @@ dependencies = [
  "find-msvc-tools",
  "jacket-config",
  "jaic",
+ "jaic-codec",
  "jaic-syntax",
  "rayon",
  "rustix",
@@ -709,6 +710,22 @@ dependencies = [
  "argdef",
  "jacket-config",
  "jaic",
+]
+
+[[package]]
+name = "jaic-codec"
+version = "0.46.1"
+dependencies = [
+ "jaic-codec-derive",
+]
+
+[[package]]
+name = "jaic-codec-derive"
+version = "0.46.1"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 3.0.9",
 ]
 
 [[package]]

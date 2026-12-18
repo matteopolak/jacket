@@ -46,7 +46,8 @@ fn mnemonics(exe: &std::path::Path) -> Vec<String> {
         .collect()
 }
 
-/// Builds the test for `target` (the host when `None`) with `backend`; Cranelift must not fall back.
+/// Builds the test for `target` (the host when `None`) with `backend`. Cranelift must write the build
+/// where it supports the target; elsewhere (arm64 Windows) LLVM writes it and the build says so.
 fn build(backend: &str, target: Option<&str>, dir: &TempDir, name: &str) -> std::path::PathBuf {
     let source = repo_root().join("stdlib/Extensions/SIMD/tests/sha.jai");
     let exe = exe_path(dir, name);
@@ -70,8 +71,15 @@ fn build(backend: &str, target: Option<&str>, dir: &TempDir, name: &str) -> std:
     let stderr = String::from_utf8_lossy(&build.stderr);
 
     assert!(build.status.success(), "{backend} {target:?}: {stderr}");
+    let falls_back = backend == "cranelift" && target.is_none() && !cranelift_builds_here();
+
+    assert_eq!(
+        stderr.contains("fallback: Cranelift does not support the target"),
+        falls_back,
+        "{backend} {target:?}: {stderr}"
+    );
     assert!(
-        !stderr.contains("fallback"),
+        falls_back || !stderr.contains("fallback"),
         "{backend} {target:?}: {stderr}"
     );
     exe
@@ -93,10 +101,6 @@ fn sha_procedures_pass_and_use_the_instructions() {
     };
 
     for backend in ["llvm", "cranelift"] {
-        if backend == "cranelift" && !cranelift_builds_here() {
-            continue;
-        }
-
         let exe = build(backend, None, &dir, &format!("host-{backend}"));
         let run = Command::new(&exe).output().unwrap();
 

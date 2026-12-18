@@ -8,6 +8,8 @@ pub struct Epochs {
     /// type's size) or a constant made from one. An expression whose check moved it can have
     /// another value on another target.
     pub(in crate::sema) target_reads: u64,
+    /// Whether the last `#if` condition evaluated read the target or the build.
+    pub(crate) condition_read_target: bool,
     /// The declarations whose value was made from a target read: reading one counts as one.
     pub(in crate::sema) target_made: crate::fxhash::HashSet<crate::sema::EntityId>,
     /// Bumped whenever a name, import, `using` or expanded item becomes visible in a scope

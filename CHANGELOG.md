@@ -135,6 +135,7 @@ The language server no longer hangs or reports errors the compiler does not.
 
 - The language server no longer reports errors for code a build program had not finished generating. (#105, @ctzcs)
 - The editor no longer fades code that is unreachable only on some targets, such as `if OS == .WINDOWS`.
+- An `#if` arm that the target or build rules out (`#if OS == .WINDOWS`) is dimmed without a warning.
 - The language server no longer reports errors for bodies checked before a build program added the names they use.
 - A missing-operator error lists three overloads and one help line instead of every `operator` in scope.
 - A build program whose compile-time code fails no longer makes the language server retry it forever.

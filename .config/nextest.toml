@@ -30,6 +30,15 @@ not (
 # at compile time (docs/maintainers/compiler/targets.md). Left out are the tests of what only those can do:
 # native C calls from the interpreter, which compile-time allocation (`malloc`), C library calls,
 # foreign variables and native thread hand-off are, and a 64-bit target's `#run` results.
+#
+# Also left out, with why:
+#   worker_lifetime_tests::a_lock_and_a_thunk_handed_to_c_...: the program calls the C `getpid`.
+#   body_waits::a_body_missing_a_constant_an_insert_declares_...: its compile-time code calls `malloc`.
+#   host_runs::a_plain_run_in_a_cross_build_...: the program's `#run` calls `malloc`.
+#   modules::import_arguments_may_depend_on_a_run_that_allocates: the `#run` allocates with `malloc`.
+#   unit_bodies::a_program_using_linear_and_simd_...: building Linear and SIMD calls `malloc` at compile time.
+#   unit_gaps and unit_roundtrip: they count the library's units that compile, a list for 64-bit hosts;
+#     a 32-bit host loses those whose library has no 32-bit build (mbedTLS, SDL3, Raylib).
 [profile.i686-host]
 fail-fast = false
 default-filter = """
@@ -48,6 +57,13 @@ not (
   | test(=runtime_contract::early_host_query_does_not_poison_later_compile_time_context)
   | test(=storage_aliases::native_c_storage_reads_and_mutations_share_reexported_declarations)
   | test(=raw_pointers::raw_pointer_constants_defaults_globals_and_run_results_are_values)
+  | test(=interp::threads::worker_lifetime_tests::a_lock_and_a_thunk_handed_to_c_keep_the_loop_that_does_not_watch_blocks)
+  | test(=body_waits::a_body_missing_a_constant_an_insert_declares_waits_for_a_struct_to_be_laid_out)
+  | test(=host_runs::a_plain_run_in_a_cross_build_ignores_libraries_only_the_target_has)
+  | test(=modules::import_arguments_may_depend_on_a_run_that_allocates)
+  | test(=unit_bodies::a_program_using_linear_and_simd_lists_the_same_code_from_kept_bodies)
+  | test(=unit_gaps::the_units_of_the_library_that_cannot_be_stored_are_the_ones_listed)
+  | test(=unit_roundtrip::an_imported_standard_library_unit_exports_the_records_it_was_made_from)
 )
 """
 

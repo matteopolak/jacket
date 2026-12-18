@@ -6,7 +6,7 @@ use crate::wide_float::{Arith as WideArith, WideFloat};
 
 /// A float constant, hashed and compared by its bits so a function can be fingerprinted; it
 /// prints as the float does.
-#[derive(Clone, Copy, PartialEq)]
+#[derive(Clone, Copy, PartialEq, jaic_codec::Codec)]
 pub struct FloatBits(pub f64);
 
 impl std::fmt::Debug for FloatBits {
@@ -30,7 +30,7 @@ pub const ORDER_ACQ_REL: u8 = 3;
 pub const ORDER_SEQ_CST: u8 = 4;
 
 /// The operation of an `Intrinsic::AtomicRmw`.
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Hash, jaic_codec::Codec)]
 pub enum AtomicOp {
     Xchg,
     Add,
@@ -41,7 +41,7 @@ pub enum AtomicOp {
 }
 
 /// The fence of an [`Intrinsic::X86Fence`]: `Load` is `lfence`, `Store` is `sfence` and `Full` is `mfence`.
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, jaic_codec::Codec)]
 pub enum X86Fence {
     Load,
     Store,
@@ -49,7 +49,7 @@ pub enum X86Fence {
 }
 
 /// The hint of an [`Intrinsic::X86Prefetch`]: `T0`, `T1` and `T2` are `prefetcht0` to `prefetcht2`, and `NonTemporal` is `prefetchnta`.
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, jaic_codec::Codec)]
 pub enum X86Prefetch {
     T0,
     T1,
@@ -60,7 +60,7 @@ pub enum X86Prefetch {
 /// An x86 SHA extension instruction (`sha256rnds2`, ...), the operation of an
 /// [`Intrinsic::X86Sha`]. The operands are 16-byte values in memory, in the layout of the
 /// instruction's `xmm` registers.
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, jaic_codec::Codec)]
 pub enum X86Sha {
     /// `sha1rnds4` with the function number `0..=3` (the immediate, taken modulo 4).
     Sha1Rnds4(u8),
@@ -96,7 +96,7 @@ impl X86Sha {
 /// operands are in the order of the C intrinsics of the Arm C language extensions
 /// (`vsha256hq_u32(hash_abcd, hash_efgh, wk)`), which is the order of the instruction's registers
 /// (`Vd`, `Vn`, `Vm`). Vectors are 16-byte values in memory, a scalar is 4 bytes.
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, jaic_codec::Codec)]
 pub enum ArmSha {
     /// `(abcd, e: scalar, wk)`: four SHA-1 rounds with the choose, parity and majority functions.
     Sha1c,
@@ -142,7 +142,7 @@ impl ArmSha {
 }
 
 /// Built-in operations with backend-specific implementations.
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Hash, jaic_codec::Codec)]
 pub enum Intrinsic {
     /// `(dst, src, size)`.
     Memcpy,
@@ -292,7 +292,7 @@ pub enum Intrinsic {
 /// Operations on the floats kept in memory (`float16`, `float128`, x87 `long double`). `dst`, `a`
 /// and `b` are addresses of values of the format; scalar operands and results are ordinary
 /// registers.
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Hash, jaic_codec::Codec)]
 pub enum WideOp {
     /// (dst, a, b)
     Arith(WideArith),
@@ -328,7 +328,7 @@ pub enum WideOp {
 /// operands and results are ordinary registers. The semantics are `crate::int_arith`'s at 128
 /// bits: `+ - *` wrap, a shift by 128 or more gives 0 (or the sign for a signed right shift),
 /// `MIN / -1` wraps. A division by zero is the caller's to rule out: sema checks first.
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Hash, jaic_codec::Codec)]
 pub enum WideIntOp {
     /// (dst, a, b)
     Arith(crate::int128::Arith),
@@ -358,7 +358,7 @@ pub enum WideIntOp {
 }
 
 /// The target of a call.
-#[derive(Clone, Debug, Hash)]
+#[derive(Clone, Debug, Hash, jaic_codec::Codec)]
 pub enum Callee {
     Func(FuncId),
     Foreign(ForeignId),
@@ -367,7 +367,7 @@ pub enum Callee {
 }
 
 /// A lowered call signature (scalar parameter/result classes).
-#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+#[derive(Clone, PartialEq, Eq, Hash, Debug, jaic_codec::Codec)]
 pub struct Sig {
     pub params: Vec<Ty>,
     pub returns: Vec<Ty>,
@@ -397,7 +397,7 @@ impl Sig {
 /// C ABI facts for aggregates passed by value to/from foreign code. Index i
 /// describes IR parameter i: `Some(layout)` means the IR passes a pointer to
 /// an aggregate that the C ABI passes by value.
-#[derive(Clone, PartialEq, Eq, Hash, Debug, Default)]
+#[derive(Clone, PartialEq, Eq, Hash, Debug, Default, jaic_codec::Codec)]
 pub struct CAbi {
     /// One entry per IR parameter.
     pub params: Vec<Option<AggLayout>>,
@@ -412,7 +412,7 @@ pub struct CAbi {
 }
 
 /// The size, alignment and scalar fields of an aggregate.
-#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+#[derive(Clone, PartialEq, Eq, Hash, Debug, jaic_codec::Codec)]
 pub struct AggLayout {
     pub size: u64,
     pub align: u64,
@@ -421,7 +421,7 @@ pub struct AggLayout {
 }
 
 /// A call instruction: `results` receive the values the callee returns.
-#[derive(Clone, Debug, Hash)]
+#[derive(Clone, Debug, Hash, jaic_codec::Codec)]
 pub struct CallInst {
     pub results: Vec<Val>,
     pub callee: Callee,
@@ -429,7 +429,7 @@ pub struct CallInst {
 }
 
 /// An intrinsic instruction: `results` receive the values the operation yields.
-#[derive(Clone, Debug, Hash)]
+#[derive(Clone, Debug, Hash, jaic_codec::Codec)]
 pub struct IntrinsicInst {
     pub results: Vec<Val>,
     pub op: Intrinsic,
@@ -437,7 +437,7 @@ pub struct IntrinsicInst {
 }
 
 /// One instruction of a block. Most define the value named `dst`.
-#[derive(Clone, Debug, Hash)]
+#[derive(Clone, Debug, Hash, jaic_codec::Codec)]
 pub enum Inst {
     IConst {
         dst: Val,
@@ -542,7 +542,7 @@ pub enum Inst {
 const _: () = assert!(std::mem::size_of::<Inst>() <= 24);
 
 /// How a block ends.
-#[derive(Clone, Debug, Hash)]
+#[derive(Clone, Debug, Hash, jaic_codec::Codec)]
 pub enum Term {
     Jump(BlockId),
     Branch {

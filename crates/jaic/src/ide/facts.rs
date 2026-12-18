@@ -192,8 +192,9 @@ pub struct IdeFacts {
     /// The code an `#if` on `OS` or `CPU` did not take: another target's compile has its facts.
     pub skipped: OwnedLog<Span>,
     /// Each arm of the `#if`s (header included) and branch of the `ifx`s of the recorded files,
-    /// and whether any evaluation ran it.
-    pub(crate) static_branches: Contributions<Span, bool>,
+    /// whether any evaluation ran it, and whether the choice read what the target or build
+    /// decides (the arm is then another build's code, not dead code).
+    pub(crate) static_branches: Contributions<Span, (bool, bool)>,
     /// What each checked integer or bool expression of the recorded files can evaluate to
     /// (see `reachability.rs`), for the last evaluation of it, while its body is checked (see
     /// `forget_values`).
@@ -637,7 +638,15 @@ impl IdeFacts {
         let mut seen = self.static_branches.contributions(&span).peekable();
 
         seen.peek()?;
-        Some(seen.any(|&ran| ran))
+        Some(seen.any(|&(ran, _)| ran))
+    }
+
+    /// Whether the `#if` that chose between the arms at `span` read the target or the build
+    /// (`OS`, a type's size, a module parameter, or a constant made from one).
+    pub fn branch_follows_target(&self, span: Span) -> bool {
+        self.static_branches
+            .contributions(&span)
+            .any(|&(_, target)| target)
     }
 
     /// Every branch with an evaluation, and whether any ran it.
@@ -648,10 +657,13 @@ impl IdeFacts {
     }
 
     /// Records that the running owner's evaluation of the branch at `span` did (`ran`) or did
-    /// not run it.
-    pub(crate) fn note_branch(&mut self, span: Span, ran: bool) {
+    /// not run it, and whether the choice `by_target`.
+    pub(crate) fn note_branch(&mut self, span: Span, ran: bool, by_target: bool) {
         self.static_branches
-            .record(self.owner, span, ran, |old, new| *old |= new);
+            .record(self.owner, span, (ran, by_target), |old, new| {
+                old.0 |= new.0;
+                old.1 |= new.1;
+            });
     }
 
     /// How many times the body at `body` was analysed for reachability, over every owner.

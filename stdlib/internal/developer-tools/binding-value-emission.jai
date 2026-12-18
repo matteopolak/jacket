@@ -488,6 +488,12 @@ jai_struct_literal_fragment :: (builder: *String_Builder, node: *Struct_Literal,
         // An unsigned value is written with the C type it had, which is not the member's: write it as the member's.
         if index < members.count && value.kind == .LITERAL && (cast(*Literal) value).literal_kind == .UNSIGNED_INTEGER {
             if !jai_target_expression_fragment(builder, value, members[index].type, scope, hexadecimal, enum_printed, depth + 1) return false;
+        } else if index < members.count && value.kind == .STRUCT_LITERAL {
+            // A record inside the record writes its own unsigned values as its members' types too.
+            nested := strip_type(members[index].type, typedefs = true);
+            inner := ifx nested && nested.type_of_struct && !nested.pointer_to && !nested.array_element_type && !(nested.flags & .REFERENCE) then nested.type_of_struct else null;
+
+            if !jai_struct_literal_fragment(builder, cast(*Struct_Literal) value, scope, hexadecimal, enum_printed, depth + 1, false, inner) return false;
         } else if !jai_expression_fragment(builder, value, scope, hexadecimal, enum_printed, depth + 1) return false;
     }
 

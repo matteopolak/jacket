@@ -47,6 +47,9 @@ pub enum DiagnosticCode {
     Rule(&'static jaic::lints::LintInfo),
     /// A problem in a `jacket.toml`.
     Config,
+    /// Code in an `#if` arm this target does not compile. It has no code on the wire: it is a
+    /// faded hint, not a finding.
+    Inactive,
 }
 
 impl DiagnosticCode {
@@ -78,6 +81,7 @@ impl DiagnosticCode {
             Self::NotInProgram => ("not-in-program", "jaic"),
             Self::Rule(rule) => (rule.name, rule.owner.as_str()),
             Self::Config => ("config", "jacket"),
+            Self::Inactive => ("", "jaic"),
         }
     }
 }

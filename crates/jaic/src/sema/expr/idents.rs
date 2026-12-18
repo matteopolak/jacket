@@ -572,6 +572,64 @@ impl Compiler {
         }
     }
 
+    /// The operand for a name that more than one import declares as something other than a
+    /// procedure: the one type or constant when every declaration names it (an alias beside the
+    /// original), otherwise an ambiguity error that points at each declaration.
+    fn rival_declarations_operand(
+        &mut self,
+        f: &mut FnCtx,
+        scope: ScopeId,
+        ids: &[EntityId],
+        span: Span,
+    ) -> Result<Operand> {
+        let mut first: Option<Meaning> = None;
+        let mut same = true;
+
+        for &id in ids {
+            let meaning = match self.resolve_entity(id)? {
+                Resolved::Const {
+                    value,
+                    ty,
+                } => Meaning::Constant(value, ty),
+                Resolved::Module(module) => Meaning::Module(module),
+                _ => {
+                    same = false;
+                    continue;
+                }
+            };
+
+            match &first {
+                Some(earlier) if !earlier.is_same_as(&meaning) => same = false,
+                Some(_) => {}
+                None => first = Some(meaning),
+            }
+        }
+
+        if same {
+            return self.entity_operand(f, scope, ids[0], span);
+        }
+
+        let name = self.entity(ids[0]).name;
+        let mut d = Diagnostic::new(
+            Code::AmbiguousMoreOne,
+            span,
+            format!("`{name}` is ambiguous: more than one imported module declares it"),
+        );
+
+        for &id in ids {
+            let at = self.entity(id).span;
+
+            if at != Span::NONE {
+                d = d.with_note(at, format!("`{name}` is declared here"));
+            }
+        }
+
+        Err(Box::new(d.with_help(
+            "name the module the one you mean comes from (`M :: #import \"M\";`, then `M.{name}`)"
+                .replace("{name}", name.as_str()),
+        )))
+    }
+
     /// Returns what the entities `ids`, all found for one name, denote. If they are all locals, the newest one wins (a macro's backtick redeclaration shadows its parameter). Procedures form an overload set, and overloads with identical parameter types are rejected. Any other mix fails with `DeclaredMoreOnce`.
     pub fn entities_operand(
         &mut self,
@@ -588,6 +646,10 @@ impl Compiler {
                 .all(|&id| matches!(self.entity(id).kind, EntityKind::Local { .. }))
         {
             return self.entity_operand(f, scope, ids[ids.len() - 1], span);
+        }
+
+        if ids.len() > 1 && !ids.iter().all(|&id| self.overloadable_or_alias(id)) {
+            return self.rival_declarations_operand(f, scope, ids, span);
         }
 
         if ids.len() > 1 || self.entity_is_overloadable(ids[0]) {
@@ -1167,6 +1229,32 @@ impl Compiler {
                 span,
                 format!("Preload's `{name}` is not a type"),
             ),
+        }
+    }
+}
+
+/// What a name that more than one import declares stands for, when two declarations can be the
+/// one thing: a scalar, string or type constant, or a module.
+enum Meaning {
+    Constant(Value, TypeId),
+    Module(crate::sema::ModuleId),
+}
+
+impl Meaning {
+    /// Do the two stand for the same thing? Aggregates and the like compare as different, so
+    /// a name for one is its own.
+    fn is_same_as(&self, other: &Meaning) -> bool {
+        match (self, other) {
+            (Meaning::Module(a), Meaning::Module(b)) => a == b,
+            (Meaning::Constant(a, ta), Meaning::Constant(b, tb)) if ta == tb => match (a, b) {
+                (Value::Int(a), Value::Int(b)) => a == b,
+                (Value::Float(a, _), Value::Float(b, _)) => a.to_bits() == b.to_bits(),
+                (Value::Bool(a), Value::Bool(b)) => a == b,
+                (Value::String(a), Value::String(b)) => a == b,
+                (Value::Type(a), Value::Type(b)) => a == b,
+                _ => false,
+            },
+            _ => false,
         }
     }
 }

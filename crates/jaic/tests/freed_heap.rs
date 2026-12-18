@@ -36,6 +36,10 @@ const MALLOC: &str = "libc :: #library,system \"c\";\n\
 
 #[test]
 fn a_block_read_or_written_after_it_was_freed_is_a_runtime_trap() {
+    if !jaic::interp::has_heap_arena() {
+        return;
+    }
+
     for access in ["return q.*;", "q.* = 9; return 0;"] {
         let source = format!(
             "{MALLOC}use :: () -> s64 {{ q := cast(*s64) malloc(16); q.* = 5; free(q); {access} }}\n\
@@ -62,6 +66,10 @@ fn a_live_block_and_a_reused_block_are_fine() {
 
 #[test]
 fn an_access_past_the_end_of_a_live_block_is_a_runtime_trap() {
+    if !jaic::interp::has_heap_arena() {
+        return;
+    }
+
     for access in ["return q[4];", "q[4] = 9; return 0;"] {
         let source = format!(
             "{MALLOC}use :: () -> s64 {{\n\
@@ -101,6 +109,10 @@ const C_STRINGS: &str = "libc :: #library,system \"c\";\n\
 
 #[test]
 fn the_c_string_and_copy_stand_ins_trap_when_they_run_off_the_end_of_a_block() {
+    if !jaic::interp::has_heap_arena() {
+        return;
+    }
+
     for call in [
         "return cast(s64) strlen(block(65));",
         "return cast(s64) strcmp(block(65), block(65));",

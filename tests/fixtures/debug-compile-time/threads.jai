@@ -5,7 +5,7 @@ gate: Thread.Mutex;
 progress := 0;
 
 waiter :: (thread: *Thread.Thread) -> s64 {
-    Thread.lock(*gate);
+    arrived = 1; Thread.lock(*gate);
     progress += 100;
     Thread.unlock(*gate);
     return 0;
@@ -24,7 +24,7 @@ run_threads :: () -> s64 {
     a, b: Thread.Thread;
 
     Thread.thread_init(*a, waiter);
-    Thread.thread_start(*a);
+    Thread.thread_start(*a); for 1..5000 { if arrived break; sleep_milliseconds(1); } sleep_milliseconds(200); // the waiter is blocked on the gate before the worker runs
     Thread.thread_init(*b, worker);
     Thread.thread_start(*b);
     Thread.thread_is_done(*b, milliseconds = 5000);
@@ -42,3 +42,5 @@ TOTAL :: #run run_threads();
 main :: () {
     print("%\n", TOTAL);
 }
+
+arrived := 0;

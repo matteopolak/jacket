@@ -297,9 +297,11 @@ impl Compiler {
             (s.else_arm, Some(s.then_arm), &s.then_branch)
         };
 
+        let by_target = self.epochs.condition_read_target;
+
         for (arm, ran) in [(ran, true), (faded, false)] {
             if let Some(arm) = arm {
-                self.ide_note_ran(arm, ran);
+                self.ide_note_arm(arm, ran, by_target);
             }
         }
 
@@ -310,12 +312,18 @@ impl Compiler {
     /// checked as running (`ran`) or as skipped by a constant condition. Evaluations merge: a
     /// branch is faded only when none of them ran it.
     pub(crate) fn ide_note_ran(&mut self, span: Span, ran: bool) {
+        self.ide_note_arm(span, ran, false);
+    }
+
+    /// `ide_note_ran`, for an arm of an `#if` whose condition did (`by_target`) or did not read
+    /// the target or the build.
+    fn ide_note_arm(&mut self, span: Span, ran: bool, by_target: bool) {
         if self.ed.is_live()
             && !self.ed.sketching()
             && self.ide_wants(span.file)
             && let Some(ide) = self.ed.facts_mut()
         {
-            ide.note_branch(span, ran);
+            ide.note_branch(span, ran, by_target);
         }
     }
 

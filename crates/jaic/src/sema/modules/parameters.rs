@@ -270,6 +270,8 @@ impl Compiler {
         // retain the lexical file environment, just like ordinary declarations.
         self.entity_mut(id).home = eval_scope;
         self.ns.modules[module.0 as usize].param_entities.push(id);
+        // Another build can set it, so a value made from it follows the build.
+        self.epochs.target_made.insert(id);
         self.ns.modules[module.0 as usize].arguments_validated = false;
 
         if let Some((Value::String(text), _)) = &provided

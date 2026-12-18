@@ -1,4 +1,5 @@
 # Stdlib roots whose tests all pass on powerpc64 Linux under qemu-user; CI runs them.
+# Extensions/Desktop is left out: its X11 tests link libX11, which the cross sysroot lacks.
 Adpcm
 Atomics
 Base64
@@ -19,7 +20,6 @@ Extensions/Args
 Extensions/Assets
 Extensions/Text
 Extensions/Csv
-Extensions/Desktop
 Extensions/System
 Extensions/Fuzz
 Extensions/Gltf

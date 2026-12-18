@@ -637,12 +637,15 @@ fn append(cx: &Call, interp: &Interp, ws: i64, list: List, value: String) -> Res
 
 pub(super) fn read_strings(interp: &Interp, at: u64) -> Result<Vec<String>, Trap> {
     let (count, data) = view(interp, at)?;
+    let size = interp.data_layout().builtins().view.size;
 
-    if count > crate::sema::value::MAX_IMAGE / 16 {
+    if count > crate::sema::value::MAX_IMAGE / size {
         return Err(Trap::new("invalid string array count"));
     }
 
-    (0..count).map(|i| string(interp, data + i * 16)).collect()
+    (0..count)
+        .map(|i| string(interp, data + i * size))
+        .collect()
 }
 
 fn snapshot(

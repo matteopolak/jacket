@@ -19,6 +19,7 @@ rayon.workspace = true
 find-msvc-tools.workspace = true
 jacket-config = { path = "../jacket-config" }
 jaic-syntax = { path = "../jaic-syntax" }
+jaic-codec = { path = "../jaic-codec" }
 
 [target.'cfg(unix)'.dependencies]
 rustix = { workspace = true, features = ["event", "fs", "mm", "param", "pipe", "process", "pty", "stdio", "termios", "thread"] }

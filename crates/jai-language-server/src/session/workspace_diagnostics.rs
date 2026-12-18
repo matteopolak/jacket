@@ -201,6 +201,18 @@ impl Session {
             }
         }
 
+        for (start, end) in analysis.inactive(path) {
+            if let Ok(range) = lines.range(text, Span::new(start, end)) {
+                items.push(Diagnostic {
+                    range,
+                    severity: DiagnosticSeverity::Hint,
+                    code: DiagnosticCode::Inactive,
+                    message: "not compiled for this target".into(),
+                    related: Vec::new(),
+                });
+            }
+        }
+
         self.apply_rule_levels(path, items)
     }
 

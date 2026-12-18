@@ -1117,10 +1117,21 @@ X87_FORMAT :: Fused_Format.{ 64, -16445, 16383 };
 // What the x87 gives for an invalid operation: the negative quiet NaN with the empty payload.
 X87_DEFAULT_NAN :: Quad.{ low = 0, high = 0xffff_8000_0000_0000 };
 
-// An x87 value as the binary128 that holds it exactly.
+// An x87 value as the binary128 that holds it exactly. A pseudo-denormal (zero exponent field,
+// leading bit set) is the smallest normal's range, so it takes that exponent.
 x87_widen :: (a: *Long_Double_Bits) -> Quad #no_context {
     fraction := a.significand & ~SIGN_BIT;
-    return .{ low = fraction << 49, high = ((cast(u64) a.sign_exponent) << 48) | (fraction >> 15) };
+    sign_exponent := cast(u64) a.sign_exponent;
+
+    if (sign_exponent & 0x7fff) == 0 && (a.significand & SIGN_BIT) != 0 sign_exponent |= 1;
+
+    return .{ low = fraction << 49, high = (sign_exponent << 48) | (fraction >> 15) };
+}
+
+// Whether the x87 rejects `a` as an operand: a nonzero exponent field with the leading bit clear
+// (an unnormal, a pseudo-NaN or a pseudo-infinity).
+x87_unsupported :: (a: *Long_Double_Bits) -> bool #no_context {
+    return (a.sign_exponent & 0x7fff) != 0 && (a.significand & SIGN_BIT) == 0;
 }
 
 // A binary128 holding a value of the x87's format, as the x87 writes it: the leading bit of the
@@ -1155,6 +1166,11 @@ x87_nan_operands :: (a: Quad, b: Quad) -> Quad, Quad #no_context {
 
 // `operation`: 0 adds, 1 multiplies, 2 divides.
 x87_arithmetic :: (dst: *Long_Double_Bits, a: *Long_Double_Bits, b: *Long_Double_Bits, operation: s64, negate_b: bool) #no_context {
+    if x87_unsupported(a) || x87_unsupported(b) {
+        x87_store(dst, X87_DEFAULT_NAN);
+        return;
+    }
+
     left, right := x87_nan_operands(x87_widen(a), x87_widen(b));
     inputs_nan := is_nan(left) || is_nan(right);
 

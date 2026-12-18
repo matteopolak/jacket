@@ -107,6 +107,12 @@ impl HeapView {
     }
 }
 
+/// Whether this host has the arena. Without it (a 32-bit host has no address space to reserve) a sandboxed
+/// program's blocks are plain host memory, and an access past a block or after a free is not caught.
+pub fn has_heap_arena() -> bool {
+    Arena::shared().is_some()
+}
+
 impl Arena {
     /// The arena every sandbox of this process allocates from; `None` where the host maps no
     /// pages or has no room for it.
@@ -405,7 +411,10 @@ mod tests {
 
     #[test]
     fn a_block_made_from_joined_free_blocks_has_no_guard_left_inside() {
-        let arena = Arena::new().unwrap();
+        // An arena of its own; a 32-bit host has none.
+        let Some(arena) = Arena::new() else {
+            return;
+        };
         let view = arena.view();
         // Blocks of one granule and a guard each, so a guard falls inside the partial shadow byte at either end.
         let blocks: Vec<usize> = (0..16).map(|_| arena.alloc(16, 16).unwrap()).collect();

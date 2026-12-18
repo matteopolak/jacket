@@ -1269,7 +1269,7 @@ main :: () {
 
     if BINDINGS_OS == Operating_System_Tag.LINUX && module.linux_preamble.count append(*header_builder, module.linux_preamble);
     else {
-        if module.pointer_difference append(*header_builder, "#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {\n    ptrdiff_t :: s32;\n} else {\n    ptrdiff_t :: s64;\n}\n");
+        if module.pointer_difference append(*header_builder, "#if size_of(*void) == 4 {\n    ptrdiff_t :: s32;\n} else {\n    ptrdiff_t :: s64;\n}\n");
         append(*header_builder, module.preamble);
     }
 

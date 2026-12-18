@@ -272,7 +272,11 @@ impl serde::Serialize for DiagnosticWire<'_> {
 
         map.serialize_entry("range", &diagnostic.range)?;
         map.serialize_entry("severity", &severity)?;
-        map.serialize_entry("code", code)?;
+
+        if diagnostic.code != DiagnosticCode::Inactive {
+            map.serialize_entry("code", code)?;
+        }
+
         map.serialize_entry("source", source)?;
         map.serialize_entry("message", &diagnostic.message)?;
 
@@ -293,6 +297,11 @@ impl serde::Serialize for DiagnosticWire<'_> {
                 Some(Tag::Deprecated) => map.serialize_entry("tags", &[2])?,
                 None => {}
             }
+        }
+
+        if diagnostic.code == DiagnosticCode::Inactive {
+            // `DiagnosticTag.Unnecessary`: faded, with no squiggle.
+            map.serialize_entry("tags", &[1])?;
         }
 
         if self.hint {
@@ -794,6 +803,28 @@ mod deprecated_tests {
             assert_eq!(wire["codeDescription"]["href"], info.url(), "{}", info.name);
             assert_eq!(wire.get("tags").cloned(), tags, "{}", info.name);
         }
+    }
+
+    #[test]
+    fn an_inactive_arm_is_a_faded_hint_without_a_code() {
+        let at = Position {
+            line: 0,
+            character: 0,
+        };
+        let wire = diagnostic_wire(&Diagnostic {
+            range: Range {
+                start: at,
+                end: at,
+            },
+            severity: DiagnosticSeverity::Hint,
+            code: DiagnosticCode::Inactive,
+            message: "not compiled for this target".into(),
+            related: Vec::new(),
+        });
+
+        assert_eq!(wire["severity"], 4);
+        assert_eq!(wire["tags"], json!([1]));
+        assert!(wire.get("code").is_none(), "{wire}");
     }
 
     #[test]

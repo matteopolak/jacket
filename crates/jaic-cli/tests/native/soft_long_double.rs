@@ -57,3 +57,82 @@ fn soft_long_double_matches_the_x87() {
 
     assert_eq!(hardware.lines().count(), soft.lines().count());
 }
+
+/// The same two builds on the table of hardware results for edge encodings
+/// (`crates/jaic/tests/fixtures/x87-edges.txt`): each must find no result that differs.
+#[test]
+fn soft_long_double_matches_the_x87_edge_table() {
+    let dir = TempDir::new("native-soft-x87-table");
+    let source = repo_root().join("tests/compiler/native/c-long-double/soft-x87-table.jai");
+    let table = repo_root().join("crates/jaic/tests/fixtures/x87-edges.txt");
+
+    for backend in ["llvm", "cranelift"] {
+        let exe = exe_path(&dir, backend);
+        let build = jaic()
+            .env("JAIC_PROGRESS", "plain")
+            .args(["-backend", backend])
+            .arg(&source)
+            .arg("-exe")
+            .arg(&exe)
+            .current_dir(&dir)
+            .output()
+            .unwrap();
+        let stderr = String::from_utf8_lossy(&build.stderr);
+
+        assert!(build.status.success(), "{backend}: {stderr}");
+        let run = Command::new(&exe).arg(&table).output().unwrap();
+        let stdout = String::from_utf8_lossy(&run.stdout);
+
+        assert!(
+            run.status.success() && stdout.ends_with("differ 0\n"),
+            "{backend}: {stdout}"
+        );
+    }
+}
+
+/// A `long double` converted to an integer saturates past the integer's range and gives 0 for NaN.
+/// `precision.jai` and `libm-calls.jai` print and assert the saturated values, so LLVM, Cranelift
+/// and TPDE (where this jaic has it) must print what the interpreter prints.
+#[test]
+fn long_double_to_integer_saturates_on_every_backend() {
+    let dir = TempDir::new("native-long-double-saturate");
+    let mut backends = vec!["llvm", "cranelift"];
+
+    if cfg!(all(feature = "tpde", target_os = "linux")) {
+        backends.push("tpde");
+    }
+
+    for name in ["precision", "libm-calls"] {
+        let source = repo_root().join(format!("tests/compiler/native/c-long-double/{name}.jai"));
+        let interp = jaic().arg("-interp").arg(&source).output().unwrap();
+
+        assert!(interp.status.success(), "{name}: {interp:?}");
+        let expected = String::from_utf8_lossy(&interp.stdout).into_owned();
+
+        for backend in &backends {
+            let exe = exe_path(&dir, &format!("{name}-{backend}"));
+            let build = jaic()
+                .args(["-backend", backend])
+                .arg(&source)
+                .arg("-exe")
+                .arg(&exe)
+                .current_dir(&dir)
+                .output()
+                .unwrap();
+
+            assert!(
+                build.status.success(),
+                "{name} with {backend}: {}",
+                String::from_utf8_lossy(&build.stderr)
+            );
+            let run = Command::new(&exe).output().unwrap();
+
+            assert!(run.status.success(), "{name} with {backend}: {run:?}");
+            assert_eq!(
+                String::from_utf8_lossy(&run.stdout),
+                expected,
+                "{name} with {backend}"
+            );
+        }
+    }
+}

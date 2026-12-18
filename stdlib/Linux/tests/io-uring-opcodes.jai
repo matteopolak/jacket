@@ -14,3 +14,5 @@ main :: () {
     print("close % openat %\n", IORING_OP_CLOSE, IORING_OP_OPENAT);
 }
 // Ours: Linux binding generated from the kernel headers
+//= stdout
+//| close 19 openat 18

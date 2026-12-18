@@ -3,7 +3,7 @@ use super::insts::{Callee, Inst, Sig, Term};
 use super::{FuncId, GlobalId, Ty, Val};
 
 /// A run of instructions that ends in one terminator.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, jaic_codec::Codec)]
 pub struct Block {
     pub insts: Vec<Inst>,
     /// How control leaves the block. `Term::Unreachable` until a terminator is set.
@@ -40,14 +40,14 @@ impl Block {
 }
 
 /// A stack allocation of `size` bytes, aligned to `align`, whose address `Inst::SlotAddr` takes.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, jaic_codec::Codec)]
 pub struct Slot {
     pub size: u64,
     pub align: u64,
 }
 
 /// Whether a function is visible outside the program.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, jaic_codec::Codec)]
 pub enum Linkage {
     Internal,
     /// `#program_export "name"`
@@ -55,7 +55,7 @@ pub enum Linkage {
 }
 
 /// A lowered procedure: its signature, stack slots and control-flow graph.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, jaic_codec::Codec)]
 pub struct Func {
     /// The procedure's name. May be empty, in which case [`Func::listing`] names the function by its `origin`.
     pub name: String,
@@ -102,11 +102,12 @@ pub struct Func {
     pub target_features: Option<String>,
     /// Native debug information (named variables, lexical scopes), recorded only when the
     /// program is built with debug info. Boxed so the interpreter's hot data stays small.
+    #[codec(skip)]
     pub debug: Option<Box<FuncDebug>>,
 }
 
 /// Whether native code inlines a function: `inline` and `no_inline` on its declaration.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, jaic_codec::Codec)]
 pub enum InlineHint {
     #[default]
     Default,
@@ -116,7 +117,7 @@ pub enum InlineHint {
 
 /// What a function was made for. Compile-time code outside a procedure runs in a function of
 /// its own, which reports name by what it is rather than by its `name`.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, jaic_codec::Codec)]
 pub enum FuncOrigin {
     #[default]
     Procedure,
@@ -305,7 +306,7 @@ pub struct DebugField {
 }
 
 /// Name and declaration site of a procedure, for `context.stack_trace` nodes.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, jaic_codec::Codec)]
 pub struct TraceInfo {
     /// Empty for an anonymous procedure.
     pub name: String,

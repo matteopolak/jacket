@@ -73,7 +73,7 @@ perform_build :: (output_basename: string, files: ..string, type: Build_Type, de
 
     if type == .OBJ_FILE {
         success = U.atomic_file_replace_or_just_rename_if_destination_file_does_not_exist(objects[0], output);
-        if !success remember_failure("BuildCpp object output move failed", failure);
+        if !success remember_system_failure("BuildCpp object output move failed", failure);
     } else {
         args: [..] string;
 
@@ -112,7 +112,7 @@ perform_build :: (output_basename: string, files: ..string, type: Build_Type, de
         success = execute(args, directory, failure);
         if success {
             success = U.atomic_file_replace_or_just_rename_if_destination_file_does_not_exist(staged, output);
-            if !success remember_failure("BuildCpp linked output move failed", failure);
+            if !success remember_system_failure("BuildCpp linked output move failed", failure);
 
             #if OS == .WINDOWS {
                 if success && debug {
@@ -124,7 +124,7 @@ perform_build :: (output_basename: string, files: ..string, type: Build_Type, de
                         destination := sprint("%.pdb", basename);
                         defer free(destination);
                         success = U.atomic_file_replace_or_just_rename_if_destination_file_does_not_exist(symbols, destination);
-                        if !success remember_failure("BuildCpp debug symbols output move failed", failure);
+                        if !success remember_system_failure("BuildCpp debug symbols output move failed", failure);
                     }
                 }
 
@@ -137,7 +137,7 @@ perform_build :: (output_basename: string, files: ..string, type: Build_Type, de
                         destination := sprint("%.lib", basename);
                         defer free(destination);
                         success = U.atomic_file_replace_or_just_rename_if_destination_file_does_not_exist(import_library, destination);
-                        if !success remember_failure("BuildCpp import library output move failed", failure);
+                        if !success remember_system_failure("BuildCpp import library output move failed", failure);
                     }
                 }
             }
@@ -243,7 +243,7 @@ perform_universal :: (lib_path: string, files: ..string, type: Build_Type, debug
 
         args := string.["lipo", "-create", arm_output, x64_output, "-output", staged];
         if !execute(args, "", failure) return false;
-        if !U.atomic_file_replace_or_just_rename_if_destination_file_does_not_exist(staged, lib_path) return remember_failure("BuildCpp universal output move failed", failure);
+        if !U.atomic_file_replace_or_just_rename_if_destination_file_does_not_exist(staged, lib_path) return remember_system_failure("BuildCpp universal output move failed", failure);
 
         return true;
     }
@@ -256,6 +256,7 @@ F :: #import "File";
 U :: #import "File_Utilities";
 S :: #import "String";
 Process :: #import "Process";
+Sys :: #import "System";
 
 #if OS == .WINDOWS {
     Windows_Api :: #import "internal/bindings/windows-api";
@@ -350,6 +351,13 @@ is_cpp :: (file: string) -> bool {
 }
 
 #scope_module
+// Like `remember_failure`, with the error the operating system gave to the call that just failed, as in `message (error 13: Permission denied)`.
+remember_system_failure :: (message: string, failure: *string) -> bool {
+    code, description := Sys.get_error_value_and_string();
+
+    return remember_failure(tprint("% (error %: %)", message, cast(s64) code, S.trim(description, " \r\n")), failure);
+}
+
 remember_failure :: (message: string, failure: *string) -> bool {
     next: string;
     if failure.count > 0 next = sprint("%\n%", failure.*, message);
@@ -411,7 +419,7 @@ cleanup_intermediates :: (directory: string, objects: [] string, staged: string,
     }
 
     if !F.delete_directory(directory) {
-        remember_failure("BuildCpp intermediate directory cleanup failed", failure);
+        remember_system_failure("BuildCpp intermediate directory cleanup failed", failure);
         success = false;
     }
 

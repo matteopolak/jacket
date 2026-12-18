@@ -497,10 +497,16 @@ fn keep_string(cx: &Call, interp: &mut Interp, at: u64, text: &[u8]) -> Result<(
 }
 
 pub(super) fn put_strings(interp: &mut Interp, at: u64, strings: &[String]) -> Result<(), Trap> {
-    let array = interp.register_data_global(&vec![0; strings.len() * 16], 8, false, 1)?;
+    let view = interp.data_layout().builtins().view;
+    let array = interp.register_data_global(
+        &vec![0; strings.len() * view.size as usize],
+        view.align,
+        false,
+        1,
+    )?;
 
     for (index, text) in strings.iter().enumerate() {
-        put_string(interp, array + index as u64 * 16, text.as_bytes())?;
+        put_string(interp, array + index as u64 * view.size, text.as_bytes())?;
     }
 
     put_view(interp, at, strings.len() as u64, array)

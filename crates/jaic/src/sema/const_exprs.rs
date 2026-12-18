@@ -108,9 +108,11 @@ impl Compiler {
         what: Option<&'static str>,
     ) -> Result<bool> {
         let outer = std::mem::replace(&mut self.epochs.in_static_condition, true);
+        let target_reads = self.epochs.target_reads;
         let holds = self.static_condition(scope, expr, what);
 
         self.epochs.in_static_condition = outer;
+        self.epochs.condition_read_target = self.epochs.target_reads != target_reads;
 
         if self.ed.is_live()
             && let Ok(holds) = holds

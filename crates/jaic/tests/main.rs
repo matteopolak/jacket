@@ -6,6 +6,8 @@
 
 #[path = "aggregate_dependencies.rs"]
 mod aggregate_dependencies;
+#[path = "ambiguous_imported_types.rs"]
+mod ambiguous_imported_types;
 #[path = "asm_diagnostics.rs"]
 mod asm_diagnostics;
 #[path = "assignment_count.rs"]
@@ -216,6 +218,8 @@ mod operator_literal_operands;
 mod operator_visibility;
 #[path = "overload_code_literals.rs"]
 mod overload_code_literals;
+#[path = "overload_constant_arguments.rs"]
+mod overload_constant_arguments;
 #[path = "overload_defaults.rs"]
 mod overload_defaults;
 #[path = "overload_exact_match.rs"]
@@ -280,6 +284,8 @@ mod same_name_types;
 mod same_named_types;
 #[path = "sema_version_drift.rs"]
 mod sema_version_drift;
+#[path = "soft_x87_edges.rs"]
+mod soft_x87_edges;
 #[path = "stdlib_index_epoch.rs"]
 mod stdlib_index_epoch;
 #[path = "storage_aliases.rs"]
@@ -346,6 +352,8 @@ fn every_test_file_is_built() {
     test_support::layout::assert_every_test_file_is_built(env!("CARGO_MANIFEST_DIR"));
 }
 
+#[path = "ir_codec.rs"]
+mod ir_codec;
 #[path = "table_memory.rs"]
 mod table_memory;
 #[path = "unit_bodies.rs"]

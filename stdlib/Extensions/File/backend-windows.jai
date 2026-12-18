@@ -244,6 +244,25 @@ sys_stat :: (path: string, follow: bool) -> Info, Fs_Failure {
 
     if Windows_Api.GetFileAttributesExW(name, .GetFileExInfoStandard, *data) == 0 return .{}, system_failure(path);
 
+    // The attributes above are the link's own: what it points at, if anything, says what to report.
+    if follow && (data.dwFileAttributes & Windows_Api.FILE_ATTRIBUTE_REPARSE_POINT) != 0 {
+        sharing: u32 = Windows_Api.FILE_SHARE_READ | Windows_Api.FILE_SHARE_WRITE | Windows_Api.FILE_SHARE_DELETE;
+        handle := Windows_Api.CreateFileW(name, Windows_Api.FILE_READ_ATTRIBUTES, sharing, null, Windows_Api.OPEN_EXISTING, Windows_Api.FILE_FLAG_BACKUP_SEMANTICS, null);
+
+        if handle == Windows_Api.INVALID_HANDLE_VALUE return .{}, system_failure(path);
+
+        defer Windows_Api.CloseHandle(handle);
+
+        target: Windows_Api.BY_HANDLE_FILE_INFORMATION;
+
+        if Windows_Api.GetFileInformationByHandle(handle, *target) == 0 return .{}, system_failure(path);
+
+        data.dwFileAttributes = target.dwFileAttributes;
+        data.ftLastWriteTime = target.ftLastWriteTime;
+        data.nFileSizeHigh = target.nFileSizeHigh;
+        data.nFileSizeLow = target.nFileSizeLow;
+    }
+
     info: Info;
 
     info.kind = .FILE;

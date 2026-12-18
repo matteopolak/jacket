@@ -58,31 +58,31 @@ pub use crate::int128::Arith as WideIntArith;
 pub use crate::wide_float::{Arith as WideArith, WideFloat};
 
 /// Index into `Program::funcs`.
-#[derive(Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Debug, jaic_codec::Codec)]
 pub struct FuncId(pub u32);
 
 /// Index into `Program::globals`.
-#[derive(Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Debug, jaic_codec::Codec)]
 pub struct GlobalId(pub u32);
 
 /// Index into `Program::foreigns`.
-#[derive(Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Debug, jaic_codec::Codec)]
 pub struct ForeignId(pub u32);
 
 /// Index into `Func::vals`.
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, jaic_codec::Codec)]
 pub struct Val(pub u32);
 
 /// Index into `Func::blocks`.
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, jaic_codec::Codec)]
 pub struct BlockId(pub u32);
 
 /// Index into `Func::slots`.
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, jaic_codec::Codec)]
 pub struct SlotId(pub u32);
 
 /// Scalar register classes. Booleans are `I8` holding 0 or 1.
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, jaic_codec::Codec)]
 pub enum Ty {
     I8,
     I16,
@@ -167,7 +167,7 @@ impl Ty {
     }
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Hash, jaic_codec::Codec)]
 pub enum BinOp {
     Add,
     Sub,
@@ -190,7 +190,7 @@ pub enum BinOp {
     FDiv,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Hash, jaic_codec::Codec)]
 pub enum CmpOp {
     Eq,
     Ne,
@@ -210,7 +210,7 @@ pub enum CmpOp {
     FGe,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Hash, jaic_codec::Codec)]
 pub enum ConvOp {
     Trunc,
     ZExt,
@@ -225,14 +225,14 @@ pub enum ConvOp {
     Bitcast,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Hash, jaic_codec::Codec)]
 pub enum UnOp {
     Neg,
     Not,
     FNeg,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, jaic_codec::Codec)]
 pub enum Conv {
     Jai,
     C,

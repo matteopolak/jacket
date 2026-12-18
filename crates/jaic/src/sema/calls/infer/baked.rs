@@ -188,7 +188,7 @@ impl Compiler {
                 && dt != TypeId::TYPE
                 && dt != TypeId::CODE
             {
-                self.arg_cost(arg, dt, false)?;
+                st.cost += self.arg_cost(arg, dt, false)?;
             }
 
             let op = match (scalar_declared, &op) {
@@ -199,7 +199,7 @@ impl Compiler {
                     },
                 ) => {
                     if arg.op.is_some() {
-                        self.arg_cost(arg, dt, false)?;
+                        st.cost += self.arg_cost(arg, dt, false)?;
                     }
 
                     let value = self.const_value_of_operand(arg.scope, op.clone(), dt, arg.span)?;

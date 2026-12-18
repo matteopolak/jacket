@@ -369,6 +369,85 @@ main :: () {
     );
 }
 
+/// The SHA block procedures are what an interpreted hash spends its time in (the Monte Carlo tests of
+/// `Digest` run a million blocks), so each costs a bounded number of interpreter
+/// instructions and makes no call per rotation. SHA-256 took 20,600 instructions a block of its own and
+/// SHA-512 28,300, each with a call for every rotation; they take 14,400 and 20,600 now, SHA-1 11,000.
+#[test]
+fn the_sha_blocks_run_within_an_instruction_budget_each() {
+    let dir = TempDir::new("cli-profile-sha-blocks");
+    let source = dir.join("blocks.jai");
+
+    std::fs::write(
+        &source,
+        r#"#import "Basic";
+#import "Extensions/Digest";
+
+main :: () {
+    storage: [128] u8;
+    message: [] u8 = storage;
+
+    for 0..99 {
+        a := digest(.SHA1, message);
+        b := digest(.SHA256, message);
+        c := digest(.SHA512, message);
+
+        message[0] = a.bytes[0] ^ b.bytes[0] ^ c.bytes[0];
+    }
+
+    print("ok\n");
+}
+"#,
+    )
+    .unwrap();
+
+    let output = Command::new(JAIC)
+        .args([source.to_str().unwrap(), "-interp", "-profile", "-no_color"])
+        .env(
+            "JAIC_STDLIB",
+            concat!(env!("CARGO_MANIFEST_DIR"), "/../../stdlib"),
+        )
+        .output()
+        .unwrap();
+    let stderr = String::from_utf8_lossy(&output.stderr);
+
+    assert!(output.status.success(), "{stderr}");
+
+    // The row of a procedure: its instructions and its calls.
+    let row = |name: &str| -> Option<(u64, u64)> {
+        let fields: Vec<&str> = stderr
+            .lines()
+            .map(|line| line.split_whitespace().collect::<Vec<_>>())
+            .find(|fields| fields.len() == 5 && fields[4] == name)?;
+
+        Some((fields[1].parse().ok()?, fields[3].parse().ok()?))
+    };
+
+    for (name, budget) in [
+        ("sha1_block", 12_000),
+        ("sha256_block", 16_000),
+        ("sha512_block", 22_000),
+    ] {
+        let (instructions, calls) =
+            row(name).unwrap_or_else(|| panic!("no row for {name}:\n{stderr}"));
+        let each = instructions / calls;
+
+        println!("{name}: {each} interpreter instructions a block");
+        assert!(
+            each < budget,
+            "{name}: {each} interpreter instructions a block"
+        );
+    }
+
+    assert!(
+        !stderr.lines().any(|line| line
+            .split_whitespace()
+            .last()
+            .is_some_and(|name| name.starts_with("rotate_"))),
+        "a block calls a procedure for each rotation:\n{stderr}"
+    );
+}
+
 /// `s128` and `u128` operations run as ops of their own that read and write the two words in place, not through
 /// the generic path that fetched each number into a list and returned another.
 #[test]
