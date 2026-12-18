@@ -628,7 +628,11 @@ scripting_demo_game_plays_headless :: (t: *Test) {
     defer Scripting_Fs.remove_temp_dir(*project.dir);
 
     program := Scripting_Fs.join(project.dir.path, "demo");
-    build := Scripting_Sys.run("jaic", Scripting_Fs.join(project.dir.path, "demo_build.jai"), "-no_color", "-", program);
+    jaic := Scripting_Sys.environment_variable("JAIC");
+
+    assert(jaic.count > 0, "JAIC names the compiler this test builds with: run the test with `jacket test`, which sets it");
+
+    build := Scripting_Sys.run(jaic, Scripting_Fs.join(project.dir.path, "demo_build.jai"), "-no_color", "-", program);
 
     defer Scripting_Sys.free_run(*build);
     if !Scripting_Sys.succeeded(build) print("%\n%\n", build.out, build.err);

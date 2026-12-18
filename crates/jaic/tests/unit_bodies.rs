@@ -679,6 +679,112 @@ fn a_second_process_reads_what_the_first_one_kept() {
 }
 
 #[test]
+fn bodies_kept_for_the_files_copy_nothing_and_leave_the_code_as_a_compile_with_no_cache_makes_it() {
+    use jaic::sema::unit_cache::disk::DiskStore;
+
+    let dir = test_support::TempDir::new("unit-bodies-straight");
+    let entry = dir.join("program.jai");
+    let stdlib = test_support::repo::root().join("stdlib");
+
+    std::fs::write(&entry, HELLO).unwrap();
+
+    let (plain, ..) = compile_facts(None, &entry, &stdlib, 1, false);
+    let cache = Arc::new(UnitCache::default());
+
+    cache.attach_disk(
+        DiskStore::open(&dir.join("cache"), 1, "test", 1, 1 << 28).unwrap(),
+        1,
+    );
+
+    let (kept, uses, _) = compile_facts(Some(&cache), &entry, &stdlib, 1, false);
+
+    assert!(uses.body_built > 10, "{uses:?}");
+    assert_eq!(jaic::stats::CACHE_BODY_COPIES.get(), 0);
+    assert_eq!(plain, kept);
+
+    // A cache with no files holds the body itself, so it copies the function.
+    let memory = Arc::new(UnitCache::default());
+
+    compile_facts(Some(&memory), &entry, &stdlib, 1, false);
+    assert!(jaic::stats::CACHE_BODY_COPIES.get() > 10);
+}
+
+#[test]
+fn bodies_taken_from_the_store_find_each_unit_they_name_once() {
+    let dir = test_support::TempDir::new("unit-bodies-scans");
+    let cache = Arc::new(UnitCache::default());
+
+    compile(&cache, &dir, HELLO);
+
+    let before = jaic::stats::CACHE_UNIT_SCANS.get();
+    let (_, uses) = compile_with(&cache, &dir, HELLO, false);
+    let scans = jaic::stats::CACHE_UNIT_SCANS.get() - before;
+
+    assert!(uses.body_hit > 100, "{uses:?}");
+    // Each unit is searched for once, however many bodies name it.
+    assert!(scans < 40, "{scans} searches for {} bodies", uses.body_hit);
+}
+
+#[test]
+fn reading_the_numbers_a_function_names_finds_those_writing_them_does() {
+    use jaic::ir::{Ref, RefKind};
+
+    let dir = test_support::TempDir::new("unit-bodies-refs");
+    let entry = dir.join("program.jai");
+    let mut options = Options::host();
+
+    std::fs::write(&entry, HELLO).unwrap();
+    let stdlib = test_support::repo::root().join("stdlib");
+
+    options.import_paths = vec![stdlib.clone()];
+    options.set_stdlib(&NativeFs, &stdlib);
+
+    let mut compiler = Compiler::new(options, Arc::new(Epoch(AtomicU64::new(1))));
+
+    compiler
+        .begin_sources(&[ProgramSource::File(entry)])
+        .and_then(|()| compiler.finish_program())
+        .expect("the program compiles");
+
+    let mut checked = 0;
+
+    for func in compiler.out.program.funcs.iter_mut().flatten() {
+        let mut read = Vec::new();
+        let mut written = Vec::new();
+        let whole = func.each_ref(|kind, n| read.push((kind, n)));
+
+        func.visit_refs(|r| {
+            match r {
+                Ref::Func(f) => written.push((RefKind::Func, f.0)),
+                Ref::Global(g) => written.push((RefKind::Global, g.0)),
+                Ref::Foreign(f) => written.push((RefKind::Foreign, f.0)),
+                Ref::File(f) => written.push((RefKind::File, *f)),
+            }
+
+            true
+        });
+
+        // The functions of a function's own file and `Loc` lines are written too; what is read
+        // must be among them, and every function, global and foreign symbol written is read.
+        assert!(whole);
+
+        for pair in &written {
+            if pair.0 != RefKind::File {
+                assert!(read.contains(pair), "{pair:?} is not read");
+            }
+        }
+
+        for pair in &read {
+            assert!(written.contains(pair), "{pair:?} is not written");
+        }
+
+        checked += 1;
+    }
+
+    assert!(checked > 10);
+}
+
+#[test]
 fn units_kept_as_far_as_a_compile_resolved_them_list_the_code_source_lists() {
     let dir = test_support::TempDir::new("unit-bodies-resolved");
     let entry = dir.join("program.jai");
@@ -760,4 +866,297 @@ fn the_programs_own_bodies_are_kept_for_a_compile_of_the_same_program() {
         with >= none + 2,
         "{with} hits with two procedures of its own, {none} without"
     );
+}
+
+/// The files of a program of several files, by name; `program.jai` is the entry.
+type Files<'a> = &'a [(&'a str, &'a str)];
+
+/// Compiles the program `before` twice into one store and then the program `after`: how many
+/// bodies the compile of `after` took and how many it checked again.
+fn bodies_after_edit(before: Files, after: Files) -> (u32, u32) {
+    let dir = test_support::TempDir::new("unit-bodies-edit");
+    let stdlib = test_support::repo::root().join("stdlib");
+    let cache = Arc::new(UnitCache::default());
+    let write = |files: Files| {
+        for (name, text) in files {
+            std::fs::write(dir.join(name), text).unwrap();
+        }
+    };
+
+    write(before);
+    compile_facts(Some(&cache), &dir.join("program.jai"), &stdlib, 1, false);
+    compile_facts(Some(&cache), &dir.join("program.jai"), &stdlib, 1, false);
+    write(after);
+
+    let (_, uses, _) = compile_facts(Some(&cache), &dir.join("program.jai"), &stdlib, 1, false);
+
+    (uses.body_hit, uses.body_miss)
+}
+
+const ENTRY: &str = "#import \"Basic\";\n#import \"Hash_Table\";\n#load \"a.jai\";\n#load \"b.jai\";\n\
+    main :: () { print(\"%\\n\", from_a(1) + from_b(2)); }\n";
+
+const PLAIN_A: &str = "from_a :: (x: s64) -> s64 { return x + 1; }\n";
+const PLAIN_B: &str = "from_b :: (x: s64) -> s64 { return x * 2; }\n";
+
+#[test]
+fn an_edit_to_one_body_checks_that_body_again_and_keeps_the_other_files() {
+    let (hits, misses) = bodies_after_edit(
+        &[
+            ("program.jai", ENTRY),
+            ("a.jai", PLAIN_A),
+            ("b.jai", PLAIN_B),
+        ],
+        &[
+            ("program.jai", ENTRY),
+            ("a.jai", "from_a :: (x: s64) -> s64 { return x + 3; }\n"),
+            ("b.jai", PLAIN_B),
+        ],
+    );
+    let (unchanged_hits, _) = bodies_after_edit(
+        &[
+            ("program.jai", ENTRY),
+            ("a.jai", PLAIN_A),
+            ("b.jai", PLAIN_B),
+        ],
+        &[
+            ("program.jai", ENTRY),
+            ("a.jai", PLAIN_A),
+            ("b.jai", PLAIN_B),
+        ],
+    );
+
+    assert_eq!(misses, 1, "only the edited body is checked again");
+    assert_eq!(hits + 1, unchanged_hits, "every other body is taken");
+}
+
+#[test]
+fn an_edit_to_a_signature_checks_the_bodies_of_the_other_files_again() {
+    let (_, misses) = bodies_after_edit(
+        &[
+            ("program.jai", ENTRY),
+            ("a.jai", PLAIN_A),
+            ("b.jai", PLAIN_B),
+        ],
+        &[
+            ("program.jai", ENTRY),
+            (
+                "a.jai",
+                "from_a :: (x: s64, y: s64 = 0) -> s64 { return x + 1; }\n",
+            ),
+            ("b.jai", PLAIN_B),
+        ],
+    );
+
+    assert!(misses >= 3, "{misses} bodies checked again");
+}
+
+/// A file with `construct` and a body of its own, edited in the body: the bodies of the other
+/// files are checked again, as what the file declares may reach into them.
+fn a_body_edit_beside(construct: &str) {
+    let a = |n: i32| format!("{construct}\nfrom_a :: (x: s64) -> s64 {{ return x + {n}; }}\n");
+    let (_, misses) = bodies_after_edit(
+        &[("program.jai", ENTRY), ("a.jai", &a(1)), ("b.jai", PLAIN_B)],
+        &[("program.jai", ENTRY), ("a.jai", &a(3)), ("b.jai", PLAIN_B)],
+    );
+
+    // The bodies of the other files, and this file's own unless its metaprogramming keeps them from
+    // being stored at all.
+    assert!(misses >= 2, "{construct}: {misses} bodies checked again");
+}
+
+#[test]
+fn an_edit_in_a_file_with_a_macro_checks_every_body_again() {
+    a_body_edit_beside("twice :: (x: s64) -> s64 #expand { return x * 2; }");
+}
+
+#[test]
+fn an_edit_in_a_file_with_a_polymorphic_procedure_checks_every_body_again() {
+    a_body_edit_beside("same :: (x: $T) -> T { return x; }");
+}
+
+#[test]
+fn an_edit_in_a_file_with_a_top_level_run_checks_every_body_again() {
+    a_body_edit_beside("LIMIT :: #run 3 + 4;");
+}
+
+#[test]
+fn an_edit_in_a_file_with_a_constant_from_a_call_checks_every_body_again() {
+    a_body_edit_beside("Pair :: Table(s64, s64);");
+}
+
+#[test]
+fn an_edit_in_a_file_with_an_insert_checks_every_body_again() {
+    a_body_edit_beside("#insert \"EXTRA :: 5;\";");
+}
+
+#[test]
+fn an_edit_in_a_file_with_an_add_context_checks_every_body_again() {
+    a_body_edit_beside("#add_context mark: s64;");
+}
+
+#[test]
+fn an_edit_in_a_plain_file_beside_a_run_of_the_programs_code_checks_every_body_again() {
+    let a = "LIMIT :: #run from_b(3);\nfrom_a :: (x: s64) -> s64 { return x + LIMIT; }\n";
+    let (_, misses) = bodies_after_edit(
+        &[("program.jai", ENTRY), ("a.jai", a), ("b.jai", PLAIN_B)],
+        &[
+            ("program.jai", ENTRY),
+            ("a.jai", a),
+            ("b.jai", "from_b :: (x: s64) -> s64 { return x * 5; }\n"),
+        ],
+    );
+
+    assert!(misses >= 2, "{misses} bodies checked again");
+}
+
+#[test]
+fn an_edit_in_a_plain_file_beside_a_run_of_library_code_keeps_the_other_files() {
+    let a = "LIMIT :: #run 3 + 4;\nfrom_a :: (x: s64) -> s64 { return x + LIMIT; }\n";
+    let (_, misses) = bodies_after_edit(
+        &[("program.jai", ENTRY), ("a.jai", a), ("b.jai", PLAIN_B)],
+        &[
+            ("program.jai", ENTRY),
+            ("a.jai", a),
+            ("b.jai", "from_b :: (x: s64) -> s64 { return x * 5; }\n"),
+        ],
+    );
+
+    assert_eq!(misses, 1, "only the edited body is checked again");
+}
+
+#[test]
+fn an_edit_in_a_plain_file_beside_a_constant_that_calls_one_of_its_procedures_checks_every_body_again()
+ {
+    let a = "LIMIT :: from_b(3);\nfrom_a :: (x: s64) -> s64 { return x + LIMIT; }\n";
+    let (_, misses) = bodies_after_edit(
+        &[("program.jai", ENTRY), ("a.jai", a), ("b.jai", PLAIN_B)],
+        &[
+            ("program.jai", ENTRY),
+            ("a.jai", a),
+            ("b.jai", "from_b :: (x: s64) -> s64 { return x * 5; }\n"),
+        ],
+    );
+
+    assert!(misses >= 2, "{misses} bodies checked again");
+}
+
+/// Compiles the program at `entry` with debug information and lists what each function says about
+/// its source: its place, scopes and variables with the names of their types, by function key.
+fn debug_listing(
+    cache: Option<&Arc<UnitCache>>,
+    entry: &Path,
+) -> (Vec<(u64, String)>, jaic::sema::unit_cache::UnitUses) {
+    let stdlib = test_support::repo::root().join("stdlib");
+    let mut options = Options::host();
+
+    options.import_paths = vec![stdlib.clone()];
+    options.set_stdlib(&NativeFs, &stdlib);
+    options.unit_cache = cache.cloned();
+    options.debug_info = true;
+
+    let mut compiler = Compiler::new(options, Arc::new(Epoch(AtomicU64::new(1))));
+
+    compiler
+        .begin_sources(&[ProgramSource::File(entry.to_path_buf())])
+        .and_then(|()| compiler.finish_program())
+        .expect("the program compiles");
+    compiler.fill_unit_cache();
+    compiler
+        .prepare_compiled_output()
+        .expect("the output is prepared");
+
+    let p = &compiler.out.program;
+    let mut all = Vec::new();
+
+    for (i, f) in p.funcs.iter().enumerate() {
+        let Some(debug) = f.as_ref().and_then(|f| f.debug.as_ref()) else {
+            continue;
+        };
+        let path = |file: u32| {
+            compiler
+                .src
+                .sources
+                .get(jaic_syntax::source::FileId(file))
+                .path
+                .to_path()
+                .display()
+                .to_string()
+        };
+        let scopes: Vec<_> = debug
+            .scopes
+            .iter()
+            .map(|s| (s.parent, s.line, s.col))
+            .collect();
+        let vars: Vec<_> = debug
+            .vars
+            .iter()
+            .map(|v| {
+                let ty = p
+                    .debug_types
+                    .get(&v.ty)
+                    .map(|t| format!("{} {:?}", t.name, t.size));
+
+                format!(
+                    "{} {} {:?} {} {} {} {ty:?}",
+                    v.name, v.arg, v.addr, v.scope, v.line, v.col
+                )
+            })
+            .collect();
+
+        all.push((
+            p.func_keys[i],
+            format!(
+                "{} {} {} {scopes:?} {vars:?}",
+                debug.name,
+                path(debug.file),
+                debug.line
+            ),
+        ));
+    }
+
+    all.sort();
+    (all, compiler.unit_uses)
+}
+
+#[test]
+fn a_function_with_debug_information_is_kept_and_taken_with_the_same_information() {
+    let dir = test_support::TempDir::new("unit-bodies-debug");
+    let entry = dir.join("program.jai");
+
+    std::fs::write(
+        &entry,
+        "#import \"Basic\";\n\
+         Point :: struct { x: s64; y: s64; }\n\
+         sum :: (p: Point, scale: s64) -> s64 { total := p.x + p.y; { inner := total * scale; return inner; } }\n\
+         main :: () { names := string.[\"a\", \"b\"]; for names print(\"%\\n\", it); print(\"%\\n\", sum(.{1, 2}, 3)); }\n",
+    )
+    .unwrap();
+
+    let cache = Arc::new(UnitCache::default());
+    let (cold, _) = debug_listing(None, &entry);
+    let (first, uses) = debug_listing(Some(&cache), &entry);
+
+    assert!(uses.body_built > 0, "{uses:?}");
+    same_listing(&first, &cold);
+
+    let (warm, uses) = debug_listing(Some(&cache), &entry);
+
+    assert!(uses.body_hit > 100, "{uses:?}");
+    assert_eq!(uses.body_miss, 0, "{uses:?}");
+    assert!(
+        cold.len() > 100,
+        "{} functions with debug information",
+        cold.len()
+    );
+    same_listing(&warm, &cold);
+}
+
+/// Requires the two listings to hold the same entries, and shows the first that differ.
+fn same_listing(a: &[(u64, String)], b: &[(u64, String)]) {
+    assert_eq!(a.len(), b.len(), "functions listed");
+
+    for (x, y) in a.iter().zip(b) {
+        assert_eq!(x, y, "function {:x} differs", x.0);
+    }
 }

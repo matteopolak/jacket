@@ -333,6 +333,12 @@ impl Compiler {
                 }
             }
             TypeKind::Struct(s) => {
+                // A struct nothing laid out yet is described by its members all the same: what is
+                // described must not depend on whether a body happened to need its size.
+                if self.ty.types.struct_info(s).layout != LayoutState::Done {
+                    let _ = self.size_of(ty, Span::NONE);
+                }
+
                 let info = self.ty.types.struct_info(s);
 
                 if info.layout == LayoutState::Done {

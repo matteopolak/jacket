@@ -11,6 +11,7 @@ use std::sync::Arc;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, Ordering};
 
+use super::bodies::Captured;
 use super::disk::{DiskStore, Kind, Written};
 use super::records::UnitRecords;
 
@@ -65,6 +66,41 @@ pub struct UnitUses {
     pub modify_hit: u32,
 }
 
+/// What every compiler of the process used of the cache. A build runs the program in a compiler
+/// of its own workspace, so the counts of the one the command line made would miss it.
+static TOTAL_USES: std::sync::Mutex<UnitUses> = std::sync::Mutex::new(UnitUses {
+    hit: 0,
+    miss: 0,
+    built: 0,
+    refused: 0,
+    body_hit: 0,
+    body_miss: 0,
+    body_built: 0,
+    run_hit: 0,
+    run_miss: 0,
+    run_built: 0,
+    modify_hit: 0,
+});
+
+impl UnitUses {
+    /// What all compilers of this process used so far, a build's workspaces included.
+    pub fn total() -> UnitUses {
+        *TOTAL_USES
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    /// Applies `count` to these counts and to the total of the process.
+    pub(in crate::sema) fn note(&mut self, count: impl Fn(&mut UnitUses)) {
+        count(self);
+        count(
+            &mut TOTAL_USES
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner),
+        );
+    }
+}
+
 impl std::fmt::Display for UnitUses {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(
@@ -75,8 +111,16 @@ impl std::fmt::Display for UnitUses {
     }
 }
 
+/// How a body is held.
+enum HeldBody {
+    Body(Arc<super::StoredBody>),
+    /// The bytes of the body, which a cache with files writes as they are; read as a body when
+    /// something asks for it.
+    Bytes(Vec<u8>),
+}
+
 /// The library state a body was kept in, and the body, or `None` when it cannot be kept.
-type KeptBody = (u64, Option<Arc<super::StoredBody>>);
+type KeptBody = (u64, Option<HeldBody>);
 
 /// What a compile-time run gave, or `None` for a run that cannot be answered from memory.
 /// What a `#modify` block gave, or `None` for one that cannot be answered from memory.
@@ -362,7 +406,12 @@ impl UnitCache {
                     .unwrap_or_else(std::sync::PoisonError::into_inner)
                     .get(&key)
                     .filter(|(at, _)| *at == epoch)
-                    .map(|(_, b)| b.as_ref().map(|b| jaic_codec::to_bytes(&**b))),
+                    .map(|(_, b)| {
+                        b.as_ref().map(|b| match b {
+                            HeldBody::Body(body) => jaic_codec::to_bytes(&**body),
+                            HeldBody::Bytes(bytes) => bytes.clone(),
+                        })
+                    }),
                 Kind::Run => self
                     .runs
                     .lock()
@@ -493,13 +542,33 @@ impl UnitCache {
     /// What is kept under `key` in the library state `epoch`: `None` when nothing is, `Some(None)`
     /// when the body cannot be kept.
     pub fn body(&self, key: &str, epoch: u64) -> Option<Option<Arc<super::StoredBody>>> {
-        let held = self
-            .bodies
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .get(key)
-            .filter(|(at, _)| *at == epoch)
-            .map(|(_, body)| body.clone());
+        let held = {
+            let mut bodies = self
+                .bodies
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+
+            match bodies.get_mut(key).filter(|(at, _)| *at == epoch) {
+                Some((_, Some(HeldBody::Body(body)))) => Some(Some(body.clone())),
+                Some((_, None)) => Some(None),
+                // Kept as bytes: read, and held as the body from then on.
+                Some((_, kept @ Some(HeldBody::Bytes(_)))) => {
+                    let body = match kept {
+                        Some(HeldBody::Bytes(bytes)) => {
+                            jaic_codec::from_bytes::<super::StoredBody>(bytes).map(Arc::new)
+                        }
+                        _ => None,
+                    };
+
+                    if let Some(body) = &body {
+                        *kept = Some(HeldBody::Body(body.clone()));
+                    }
+
+                    Some(body)
+                }
+                None => None,
+            }
+        };
 
         if held.is_some() {
             return held;
@@ -512,7 +581,7 @@ impl UnitCache {
         self.bodies
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .insert(key.to_owned(), (epoch, found.clone()));
+            .insert(key.to_owned(), (epoch, found.clone().map(HeldBody::Body)));
         Some(found)
     }
 
@@ -534,13 +603,27 @@ impl UnitCache {
         names
     }
 
+    /// Whether a body is better given to [`Self::put_body`] as its bytes: the cache has files to
+    /// write them to, which need nothing else of it.
+    pub fn holds_bodies_as_bytes(&self) -> bool {
+        self.disk
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .is_some()
+    }
+
     /// Keeps `body` under `key` in the library state `epoch`; `None` notes that it cannot be
     /// kept, so it is not tried again.
-    pub fn put_body(&self, key: String, epoch: u64, body: Option<Arc<super::StoredBody>>) {
+    pub(in crate::sema) fn put_body(&self, key: String, epoch: u64, body: Option<Captured>) {
+        let held = body.map(|body| match body {
+            Captured::Body(body) => HeldBody::Body(Arc::new(*body)),
+            Captured::Bytes(bytes) => HeldBody::Bytes(bytes),
+        });
+
         self.bodies
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .insert(key.clone(), (epoch, body));
+            .insert(key.clone(), (epoch, held));
         self.note_dirty(Kind::Body, &key, epoch);
     }
 

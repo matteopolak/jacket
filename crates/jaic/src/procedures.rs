@@ -4,7 +4,9 @@
 //!
 //! The files are the `.jai` files below each folder, without hidden folders and folders named
 //! `tests`. A top-level or nested `#if` on `OS` or `CPU` keeps only the branch that holds for the
-//! target; a condition of any other kind keeps both branches.
+//! target; a condition of any other kind keeps both branches. A file that other files `#load`
+//! only inside a branch the target drops is not part of the program for the target, so its
+//! procedures are left out too, as are the files only such files load.
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 
@@ -123,7 +125,7 @@ pub fn library_procedures(dirs: &[PathBuf], os: TargetOs, cpu: TargetCpu) -> Vec
         jai_files(dir, &mut files);
     }
 
-    let mut out = Vec::new();
+    let mut read = Vec::new();
 
     for file in files {
         let Ok(text) = std::fs::read_to_string(&file) else {
@@ -131,18 +133,98 @@ pub fn library_procedures(dirs: &[PathBuf], os: TargetOs, cpu: TargetCpu) -> Vec
         };
         let file = crate::paths::canonicalize(&file).unwrap_or(file);
         let parsed = parse_file_ide(FileId(0), &text);
-        let lines = Lines::new(&text);
+
+        read.push((file, text, parsed));
+    }
+
+    // What each file loads, and whether the target keeps the `#load`.
+    let mut loads: Vec<(usize, PathBuf, bool)> = Vec::new();
+
+    for (index, (file, _, parsed)) in read.iter().enumerate() {
+        let folder = file.parent().unwrap_or(Path::new(""));
+
+        collect_loads(&parsed.file.stmts, &target, true, &mut |path, kept| {
+            let loaded = folder.join(path);
+
+            loads.push((
+                index,
+                crate::paths::canonicalize(&loaded).unwrap_or(loaded),
+                kept,
+            ));
+        });
+    }
+
+    let mut dropped: Vec<bool> = vec![false; read.len()];
+
+    loop {
+        let kept: Vec<&PathBuf> = loads
+            .iter()
+            .filter(|(from, _, kept)| *kept && !dropped[*from])
+            .map(|(_, path, _)| path)
+            .collect();
+        let mut changed = false;
+
+        for (index, (file, ..)) in read.iter().enumerate() {
+            let loaded = loads.iter().any(|(_, path, _)| path == file);
+
+            if loaded && !dropped[index] && !kept.contains(&file) {
+                dropped[index] = true;
+                changed = true;
+            }
+        }
+
+        if !changed {
+            break;
+        }
+    }
+
+    let mut out = Vec::new();
+
+    for (index, (file, text, parsed)) in read.iter().enumerate() {
+        if dropped[index] {
+            continue;
+        }
+
+        let lines = Lines::new(text);
 
         Walk {
             target: &target,
             lines: &lines,
-            file: &file,
+            file,
             out: &mut out,
         }
         .statements(&parsed.file.stmts);
     }
 
     out
+}
+
+/// The `#load`s among `stmts` of a file, with whether the target keeps each one: not when it is
+/// in a branch the target drops.
+fn collect_loads(
+    stmts: &[ast::Stmt],
+    target: &Target,
+    kept: bool,
+    found: &mut impl FnMut(&str, bool),
+) {
+    for stmt in stmts {
+        match &stmt.kind {
+            StmtKind::Load {
+                path, ..
+            } => found(path, kept),
+            StmtKind::StaticIf(branches) => {
+                let (then, other) = match target.holds(&branches.cond) {
+                    Some(true) => (kept, false),
+                    Some(false) => (false, kept),
+                    None => (kept, kept),
+                };
+
+                collect_loads(&branches.then_branch, target, then, found);
+                collect_loads(&branches.else_branch, target, other, found);
+            }
+            _ => {}
+        }
+    }
 }
 
 /// The line of each byte offset of a file.
@@ -400,6 +482,39 @@ mod tests {
             .collect();
 
         assert_eq!(windows, ["win", "both", "maybe"]);
+    }
+
+    #[test]
+    fn a_file_loaded_only_where_the_target_drops_is_left_out() {
+        let dir =
+            std::env::temp_dir().join(format!("jaic-procedures-loads-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            dir.join("module.jai"),
+            "#load \"shared.jai\";\n#if OS == .WINDOWS {\n    #load \"windows.jai\";\n} else {\n    #load \"unix.jai\";\n}\n",
+        )
+        .unwrap();
+        std::fs::write(dir.join("shared.jai"), "common :: () { a := 1; }\n").unwrap();
+        std::fs::write(
+            dir.join("windows.jai"),
+            "#load \"windows_more.jai\";\nonly_windows :: () { a := 1; }\n",
+        )
+        .unwrap();
+        std::fs::write(dir.join("windows_more.jai"), "deeper :: () { a := 1; }\n").unwrap();
+        std::fs::write(dir.join("unix.jai"), "only_unix :: () { a := 1; }\n").unwrap();
+        let names = |os| {
+            library_procedures(std::slice::from_ref(&dir), os, TargetCpu::X64)
+                .into_iter()
+                .map(|p| p.name)
+                .collect::<Vec<_>>()
+        };
+        let (linux, windows) = (names(TargetOs::Linux), names(TargetOs::Windows));
+        let _ = std::fs::remove_dir_all(&dir);
+
+        assert_eq!(linux, ["common", "only_unix"]);
+        assert_eq!(windows, ["common", "only_windows", "deeper"]);
     }
 
     #[test]

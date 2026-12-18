@@ -63,8 +63,22 @@ pub static FILE_PATH_COPIES: Counter = Counter::new();
 /// Files lexed and parsed to read the suppression comments that apply to a warning.
 pub static SUPPRESSION_TABLES: Counter = Counter::new();
 
+/// Types and procedures a unit cache recording named from their declarations, not from what was
+/// found for them earlier in the compile.
+pub static CACHE_NAMES_MADE: Counter = Counter::new();
+
+/// Names in a scope looked at to find the declaration of a type for the unit cache.
+pub static CACHE_NAME_SCANS: Counter = Counter::new();
+
+/// Functions copied to keep a body for the unit cache: a cache with files holds a body as its
+/// bytes and copies nothing.
+pub static CACHE_BODY_COPIES: Counter = Counter::new();
+
+/// Searches of every module of a compile for the one a stored body names as its unit.
+pub static CACHE_UNIT_SCANS: Counter = Counter::new();
+
 /// `jaic-stat: <name> <count>` lines' contents, in the order they print.
-pub fn all() -> [(&'static str, u64); 15] {
+pub fn all() -> [(&'static str, u64); 19] {
     [
         ("pending-expansions", PENDING_EXPANSIONS.get()),
         ("type-table-passes", TYPE_TABLE_PASSES.get()),
@@ -81,5 +95,9 @@ pub fn all() -> [(&'static str, u64); 15] {
         ("file-path-copies", FILE_PATH_COPIES.get()),
         ("host-twins-built", HOST_TWINS_BUILT.get()),
         ("suppression-tables", SUPPRESSION_TABLES.get()),
+        ("cache-names-made", CACHE_NAMES_MADE.get()),
+        ("cache-name-scans", CACHE_NAME_SCANS.get()),
+        ("cache-body-copies", CACHE_BODY_COPIES.get()),
+        ("cache-unit-scans", CACHE_UNIT_SCANS.get()),
     ]
 }

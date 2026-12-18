@@ -68,12 +68,19 @@ impl Toolchain {
         toolchain
     }
 
-    /// What a jaic run is told of its standard library.
+    /// What a jaic run, and a test it runs, is told of the toolchain: the standard library, and
+    /// the compiler itself (`JAIC`), so a test that builds code uses the compiler it runs under,
+    /// not whichever `jaic` is on the path.
     pub(crate) fn jaic_env(&self) -> Vec<(String, String)> {
-        vec![(
-            jacket_config::env::STDLIB.name.into(),
-            self.stdlib.to_string_lossy().into_owned(),
-        )]
+        let jaic = std::path::absolute(&self.jaic).unwrap_or_else(|_| self.jaic.clone());
+
+        vec![
+            (
+                jacket_config::env::STDLIB.name.into(),
+                self.stdlib.to_string_lossy().into_owned(),
+            ),
+            ("JAIC".into(), jaic.to_string_lossy().into_owned()),
+        ]
     }
 
     /// The flags that decide which files a compile reads.
@@ -979,7 +986,16 @@ mod tests {
 
         assert_eq!(
             invocation.env,
-            [("JAIC_STDLIB".to_string(), "/stdlib".to_string())]
+            [
+                ("JAIC_STDLIB".to_string(), "/stdlib".to_string()),
+                (
+                    "JAIC".to_string(),
+                    std::path::absolute("jaic")
+                        .unwrap()
+                        .to_string_lossy()
+                        .into_owned()
+                ),
+            ]
         );
     }
 

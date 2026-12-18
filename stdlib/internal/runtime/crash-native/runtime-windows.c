@@ -236,6 +236,10 @@ static void emit_frame(void *data, platform_stack_frame frame) {
 
 static void walk_stack(const void *source, int skips, HANDLE process) {
     if (source == NULL) return;
+    // Modules are registered when a report is made, not at start-up: listing them then races with
+    // a thread that loads a library, which makes `SymInitialize` fail, and a library loaded after
+    // start-up would otherwise be missing from the report.
+    SymRefreshModuleList(process);
     native_walk walk = {0};
     // Public byte-shaped contexts need not have the SDK's alignment. Copy into
     // aligned native storage; never modify or reinterpret a foreign record.
@@ -354,11 +358,11 @@ __declspec(dllexport) DWORD platform_io_windows_crash_prepare(HANDLE process) {
     }
     AcquireSRWLockExclusive(&symbol_lock);
     DWORD error = ERROR_SUCCESS;
-    // Deferred loads: the modules are registered now, but their symbols are read only when a
-    // crash first looks one up. Loading them all here cost every program ~25 ms and ~10 MiB at
-    // start-up, even one that never crashes.
+    // Deferred loads: a module's symbols are read only when a crash first looks one up. The
+    // modules themselves are listed when a report is made (`walk_stack`), so start-up neither
+    // costs ~25 ms and ~10 MiB for every program nor can fail when another thread loads a library.
     SymSetOptions(SymGetOptions() | SYMOPT_DEFERRED_LOADS);
-    if (!SymInitialize(session, NULL, TRUE)) {
+    if (!SymInitialize(session, NULL, FALSE)) {
         error = GetLastError();
         if (error == ERROR_SUCCESS) error = ERROR_GEN_FAILURE;
         if (!CloseHandle(session))

@@ -163,7 +163,7 @@ test('the context resumes at the first gesture, and the listeners go afterwards'
   assert.equal(context.resumes, 1, 'an open tries to resume at once');
 
   context.state = 'suspended'; // the browser refused: no user gesture yet
-  assert.deepEqual([...events.listeners.keys()].sort(), [...GESTURE_EVENTS].sort());
+  assert.deepEqual([...events.listeners.keys()].toSorted(), [...GESTURE_EVENTS].toSorted());
   events.listeners.get('pointerdown')?.();
   await Promise.resolve();
   assert.equal(context.resumes, 2);

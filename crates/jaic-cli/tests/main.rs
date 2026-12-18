@@ -12,6 +12,8 @@ mod asm_syscall;
 mod avr;
 #[path = "body_allocations.rs"]
 mod body_allocations;
+#[path = "body_cache.rs"]
+mod body_cache;
 #[path = "browser_guard.rs"]
 mod browser_guard;
 #[path = "build_profile.rs"]

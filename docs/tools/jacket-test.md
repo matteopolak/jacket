@@ -269,6 +269,10 @@ A `file` or `module` predicate that rules out a test file also keeps it unbuilt,
 
 `--seed N` sets the property-test seed. Otherwise one number is drawn per run, and each test mixes in its name.
 
+### Which compiler
+
+Tests and the programs they start get `JAIC`, the path of the `jaic` that `jacket test` is running with. A test that builds code with `jaic` reads it, and fails when it is not set: it does not look for `jaic` on the path.
+
 ### Which standard library
 
 Every `jaic` that `jacket test` starts gets `JAIC_STDLIB`. The first of these decides:
@@ -302,7 +306,7 @@ On macOS and Linux the run also builds the small C probe libraries some stdlib t
 - `--coverage-include DIR` adds folders to report (`stdlib` for the whole standard library).
 - Files under `tests` or `benches` are not reported.
 
-Every program the run executes is built with `jaic -coverage` ([coverage](../maintainers/tools/coverage.md)), and lines add up across unit tests, golden programs and doc examples. Native coverage needs `llvm-dwarfdump` (`LLVM_PREFIX`, Homebrew LLVM or `PATH`). With `--interp`, every program runs as `jaic -interp -coverage` and needs no LLVM. Build unoptimized, since `-O2` moves blocks. Procedures nothing references are added as never run. The run also records which tests ran each line ([coverage](../maintainers/tools/coverage.md#which-test-ran-a-line)).
+Every program the run executes is built with `jaic -coverage` ([coverage](../maintainers/tools/coverage.md)), and lines add up across unit tests, golden programs and doc examples. Native coverage needs `llvm-dwarfdump` (`LLVM_PREFIX`, Homebrew LLVM or `PATH`). With `--interp`, every program runs as `jaic -interp -coverage` and needs no LLVM. Build unoptimized, since `-O2` moves blocks. Procedures nothing references are added as never run, except those the target cannot build: code in a branch of `#if OS` or `#if CPU` the target drops, and files that are only `#load`ed there (a `windows.jai` loaded under `#if OS == .WINDOWS`) do not count on Linux. The run also records which tests ran each line ([coverage](../maintainers/tools/coverage.md#which-test-ran-a-line)).
 
 A test process writes its coverage as it exits on its own. One that ends without it (`_exit`, a handler that never returns), or whose file is cut short, makes the run fail with exit code 2 after the report is written. The failure names the processes, and no baseline is compared or recorded. Look at how that program exits before suspecting the report.
 
@@ -400,6 +404,7 @@ Environment variables:
 
 | Variable | Use |
 | --- | --- |
+| `JAIC` | set for tests: the `jaic` `jacket test` runs with |
 | `JAIC_STDLIB` | the standard library to use |
 | `TMPDIR` | the work folder |
 | `JACKET_TEST_DEPS_DIR` | the [dependency store](../maintainers/changing/tools/jacket-test.md#dependency-store) |

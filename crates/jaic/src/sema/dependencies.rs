@@ -168,6 +168,10 @@ impl Compiler {
             // made callable, it needs only what it reaches.
             if callable {
                 if let Some(error) = self.lower_callable(function) {
+                    if error.code == Code::PlaceholderNeverDefined {
+                        return Ok(self.reads_unknown());
+                    }
+
                     return Err(error);
                 }
 
@@ -220,6 +224,18 @@ impl Compiler {
         result
     }
 
+    /// Running code reaches a body that cannot be lowered yet: it waits for a placeholder that
+    /// code defines when it gets there (`init_plugins`). That body is waited for when it is
+    /// called. Until then what it reads of the messages it is handed is not known, so the
+    /// messages leave nothing out (see `Compiler::set_node_reads`). Always true: the request is met.
+    fn reads_unknown(&mut self) -> bool {
+        self.src
+            .sources
+            .note_node_read(jaic_syntax::source::ALL_RECORDS, "*");
+
+        true
+    }
+
     fn satisfy_body_dependency_inner(
         &mut self,
         procedure: ProcId,
@@ -252,6 +268,10 @@ impl Compiler {
 
             if self.ct.traps != traps {
                 return Err(error);
+            }
+
+            if callable && error.code == Code::PlaceholderNeverDefined {
+                return Ok(self.reads_unknown());
             }
 
             let placeholders = self.unresolved_body_placeholders(procedure);

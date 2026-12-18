@@ -7,6 +7,7 @@
 //! entity whose answer the records hold in a form this part reads (an integer, boolean or
 //! string constant) starts resolved; every other entity starts unresolved and resolves from its
 //! syntax when something asks, as for an uncached unit.
+use std::hash::Hash;
 use std::path::Path;
 use std::sync::Arc;
 
@@ -77,16 +78,16 @@ impl Compiler {
 
         match found {
             super::Lookup::Records(records) => {
-                self.unit_uses.hit += 1;
+                self.count_use(|u| u.hit += 1);
                 self.note_unit_files_read(&records, entry);
                 Some(records)
             }
             super::Lookup::Refused => {
-                self.unit_uses.refused += 1;
+                self.count_use(|u| u.refused += 1);
                 None
             }
             super::Lookup::Missing => {
-                self.unit_uses.miss += 1;
+                self.count_use(|u| u.miss += 1);
                 None
             }
         }
@@ -119,20 +120,23 @@ impl Compiler {
             )
         });
 
-        format!(
-            "{unit}\0{params:?}\0{target}\0{:?}",
-            (
-                o.temporary_storage_size,
-                o.stack_trace,
-                o.array_bounds_check,
-                o.null_pointer_check,
-                o.arithmetic_overflow_check,
-                o.cast_bounds_check,
-                o.dead_code,
-                &o.entry_point,
-                o.defer_library_bodies,
-            ),
+        // What the compile may change between calls, as a hash.
+        let mut print = crate::fingerprint::Fingerprint::new("unit options");
+
+        (
+            o.temporary_storage_size,
+            o.stack_trace,
+            o.array_bounds_check,
+            o.null_pointer_check,
+            o.arithmetic_overflow_check,
+            o.cast_bounds_check,
+            o.dead_code,
+            &o.entry_point,
+            o.defer_library_bodies,
         )
+            .hash(&mut print);
+
+        format!("{unit}\0{params:?}\0{target}\0{:032x}", print.finish128())
     }
 
     /// A compile that declared a unit from memory did not read its files, so the file system is

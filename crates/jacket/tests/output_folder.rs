@@ -105,6 +105,11 @@ fn a_build_writes_to_the_project_output_folder() {
 
     assert_eq!(canonical(Path::new(out)), target.join("out/host/debug"));
     assert!(Path::new(objects).starts_with(target.join("cache/build")));
+    // What the compiler keeps about the library sits beside the builds' entries.
+    let units = Path::new(value(&seen, "-cache").unwrap());
+
+    assert_eq!(canonical(units.parent().unwrap()), target.join("cache"));
+    assert_eq!(units.file_name().unwrap(), "units");
     assert!(target.join("out/host/debug/m").is_file());
     assert!(Path::new(objects).join("m.o").is_file());
     assert_eq!(
@@ -197,7 +202,9 @@ fn an_output_the_arguments_place_is_left_to_them() {
         assert!(output.status.success(), "{args:?}: {output:?}");
         assert_eq!(written.len(), expected, "{args:?}: {seen:?}");
         assert!(
-            !seen.iter().any(|a| a == "-intermediate_path"),
+            !seen
+                .iter()
+                .any(|a| a == "-intermediate_path" || a == "-cache"),
             "{args:?}: {seen:?}"
         );
     }

@@ -20,7 +20,7 @@ check_comments :: () {
         text := builder_to_string(*builder);
 
         defer free(text);
-        assert(text == "// - x: (input and output) changed continuation\n//\n// ```c\n//     f();\n// ```\n");
+        assert(text == "// - x: (input and output) changed continuation\n//\n// ```c\n// f();\n// ```\n");
         B.append_prefix_comment(*builder, .{ text = "/* Intro.\n *\n *     f();\n *\n *     g();\n *\n * Done.\n */", location = .{ line = 1 } }, false);
         indented := builder_to_string(*builder);
 

@@ -30,7 +30,7 @@ pub struct Lexed {
 
 /// A call to a `@UseResult` procedure that the compile checked, as the rule that reports a
 /// discarded result reads it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, jaic_codec::Codec)]
 pub struct Discard {
     /// The procedure declares a result.
     pub returns: bool,
@@ -38,6 +38,18 @@ pub struct Discard {
     pub by_pointer: bool,
     /// The first argument has the type of the call's result.
     pub same_type: bool,
+}
+
+/// What lowering one body made the marks hold, for a stored body to replay (see
+/// `unit_cache::marks`): the names it resolved to declarations of covered files, the imports it
+/// went through, the calls whose results it discarded, and where its variables were declared.
+pub(crate) struct MarkLog {
+    pub names: Vec<(Span, Box<[EntityId]>)>,
+    pub imports: Vec<(crate::sema::ScopeId, usize)>,
+    pub discards: Vec<(Span, Discard)>,
+    /// How many entities, and how many note reads, there were when the body began.
+    pub entities_start: usize,
+    pub notes_before: usize,
 }
 
 struct Scan {
@@ -189,6 +201,37 @@ impl Compiler {
         Some(parsed)
     }
 
+    /// A log for a body about to be lowered, when the compile keeps marks.
+    pub(crate) fn marks_new_log(&self) -> Option<MarkLog> {
+        let marks = self.ed.marks.as_ref()?;
+
+        Some(MarkLog {
+            names: Vec::new(),
+            imports: Vec::new(),
+            discards: Vec::new(),
+            entities_start: self.ns.entities.len(),
+            notes_before: marks.note_reads.len(),
+        })
+    }
+
+    /// What the marks keep: whether names and imports are, and whether calls to `@UseResult`
+    /// procedures are, and whether the notes compile-time code reads are.
+    pub(crate) fn marks_kept(&self) -> Option<(bool, bool, bool)> {
+        self.ed.marks.as_ref().map(|m| (m.uses, m.results, m.notes))
+    }
+
+    /// How many note reads the compile has kept.
+    pub(crate) fn marks_note_count(&self) -> usize {
+        self.ed.marks.as_ref().map_or(0, |m| m.note_reads.len())
+    }
+
+    /// Keeps the call at `span` as one whose result is discarded, from a stored body.
+    pub(crate) fn marks_set_discard(&mut self, span: Span, discard: Discard) {
+        if let Some(marks) = &mut self.ed.marks {
+            marks.discards.insert(span, discard);
+        }
+    }
+
     /// Whether the compile watches which notes compile-time code reads.
     pub fn has_note_marks(&self) -> bool {
         self.ed.marks.as_ref().is_some_and(|m| m.notes)
@@ -265,7 +308,13 @@ impl Compiler {
     /// not a look at each member, so a name of a large overload set stays cheap.
     #[inline]
     pub(crate) fn marks_named(&mut self, span: Span, ids: &[EntityId]) {
-        let Some(marks) = self.ed.marks.as_mut().filter(|m| m.uses) else {
+        if !self.ed.marks.as_ref().is_some_and(|m| m.uses) {
+            return;
+        }
+
+        self.marks_log_names(span, ids);
+
+        let Some(marks) = self.ed.marks.as_mut() else {
             return;
         };
 
@@ -275,6 +324,23 @@ impl Compiler {
         }
 
         self.marks_first_mention(span, ids);
+    }
+
+    /// Keeps what the body being lowered resolved a name to, when it is a declaration of a covered
+    /// file.
+    #[inline]
+    fn marks_log_names(&self, span: Span, ids: &[EntityId]) {
+        self.with_mark_log(|held| {
+            let covered: Box<[EntityId]> = ids
+                .iter()
+                .copied()
+                .filter(|&id| self.marks_cover(self.entity(id).span.file))
+                .collect();
+
+            if !covered.is_empty() {
+                held.names.push((span, covered));
+            }
+        });
     }
 
     /// A group of declarations not kept yet is named: marks each used and keeps the group when it
@@ -367,6 +433,8 @@ impl Compiler {
     pub(crate) fn marks_import_used(&self, scope: crate::sema::ScopeId, index: usize) {
         if self.ed.marks.as_ref().is_some_and(|m| m.uses) {
             self.scope(scope).imports[index].used.set();
+
+            self.with_mark_log(|held| held.imports.push((scope, index)));
         }
     }
 
@@ -478,6 +546,8 @@ impl Compiler {
             && span == call
         {
             marks.discards.insert(span, discard);
+
+            self.with_mark_log(|held| held.discards.push((span, discard)));
         }
     }
 

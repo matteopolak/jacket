@@ -165,6 +165,10 @@ pub(crate) fn func_identities(program: &Program) -> Vec<u64> {
         .collect()
 }
 
+/// The tables of one key: the number each outside thing was given, and the things in order.
+#[derive(Default)]
+struct Numbers(HashMap<(RefKind, u32), u32>, Vec<(RefKind, u32)>);
+
 /// Keeps the compiled functions of a build and finds those a later build can use.
 pub(crate) struct CodeCache {
     store: jaic_native::CodeStore,
@@ -213,11 +217,28 @@ impl CodeCache {
     /// code depends on, and nothing about where this compile numbered things. `None` when the
     /// function names something this cannot key.
     pub(crate) fn key(&self, sh: &Shared, func: &Func) -> Option<String> {
-        let program = sh.program;
-        let mut index: HashMap<(RefKind, u32), u32> = HashMap::default();
+        thread_local! {
+            /// The tables of one key, kept between functions so each starts with room.
+            static NUMBERS: std::cell::RefCell<Numbers> = std::cell::RefCell::new(Numbers::default());
+        }
+
+        NUMBERS.with_borrow_mut(|n| {
+            n.0.clear();
+            n.1.clear();
+            self.key_with(sh, func, &mut n.0, &mut n.1)
+        })
+    }
+
+    fn key_with(
+        &self,
+        sh: &Shared,
+        func: &Func,
+        index: &mut HashMap<(RefKind, u32), u32>,
         // What each outside number stands for, in the order the function meets them: the first
         // is 0, the next new one 1, so the instructions hash the same whatever the numbers were.
-        let mut order: Vec<(RefKind, u32)> = Vec::new();
+        order: &mut Vec<(RefKind, u32)>,
+    ) -> Option<String> {
+        let program = sh.program;
         let mut print = Fingerprint::new("function");
 
         self.session.finish128().hash(&mut print);
@@ -254,7 +275,7 @@ impl CodeCache {
             }
         }
 
-        for (kind, id) in order {
+        for &(kind, id) in order.iter() {
             let id = id as usize;
 
             match kind {
@@ -358,10 +379,19 @@ impl CodeCache {
 
     /// Keeps `compiled`, made by compiling the function with `key`, for a later build. A
     /// function with a relocation or an unwind form that cannot be named is not kept.
-    pub(crate) fn keep(&self, sh: &Shared, key: String, compiled: &Compiled) {
-        if let Some(stored) = Stored::new(sh, compiled) {
-            self.store.put(&key, &jaic_codec::to_bytes(&stored));
+    pub(crate) fn keep(&self, sh: &Shared, key: &str, compiled: &Compiled) {
+        thread_local! {
+            /// Where each function is written before it goes to the store, kept between functions.
+            static SCRATCH: std::cell::RefCell<Vec<u8>> = const { std::cell::RefCell::new(Vec::new()) };
         }
+
+        SCRATCH.with_borrow_mut(|out| {
+            out.clear();
+
+            if Stored::encode_from(sh, compiled, out).is_some() {
+                self.store.put(key, out);
+            }
+        });
     }
 }
 
@@ -380,7 +410,11 @@ impl Stored {
         jaic_codec::from_bytes(bytes)
     }
 
-    fn new(sh: &Shared, compiled: &Compiled) -> Option<Stored> {
+    /// Writes what `from_bytes` reads back as `compiled`, without making the record first. Writes
+    /// nothing when the function cannot be kept.
+    fn encode_from(sh: &Shared, compiled: &Compiled, out: &mut Vec<u8>) -> Option<()> {
+        use jaic_codec::Encode;
+
         let idents = &sh.symbols.idents;
         let mut targets: Vec<Ident> = Vec::new();
         let mut relocs = Vec::with_capacity(compiled.relocs.len());
@@ -415,40 +449,55 @@ impl Stored {
 
         let debug = match &compiled.debug {
             Some(d) => {
-                let mut files: Vec<String> = Vec::new();
+                let mut files: Vec<&String> = Vec::new();
                 let mut locs = Vec::with_capacity(d.locs.len());
 
                 for l in &d.locs {
                     let path = sh.program.file_paths.get(l.file as usize)?;
-                    let at = index_of(&mut files, path.clone());
+                    let at = index_of(&mut files, path);
 
                     locs.push((at as u32, l.line, l.col, l.scope));
                 }
 
-                Some(StoredDebug {
-                    files,
-                    locs,
-                    ranges: d.ranges.clone(),
-                    vars: d.vars.clone(),
-                    size: d.size,
-                    frame_size: d.frame_size,
-                })
+                Some((files, locs, d))
             }
             None => None,
         };
         let unwind = match &compiled.unwind {
-            Some(info) => Some(Arc::from(unwind::to_bytes(info)?)),
+            Some(info) => Some(unwind::to_bytes(info)?),
             None => None,
         };
 
-        Some(Stored {
-            alignment: compiled.alignment,
-            code: Arc::from(&*compiled.code),
-            targets,
-            relocs,
-            debug,
-            unwind,
-        })
+        // The layout of `Stored`, field by field.
+        compiled.alignment.encode(out);
+        (compiled.code.len() as u64).encode(out);
+        out.extend_from_slice(&compiled.code);
+        targets.encode(out);
+        relocs.encode(out);
+
+        match debug {
+            Some((files, locs, d)) => {
+                out.push(1);
+                files.encode(out);
+                locs.encode(out);
+                d.ranges.encode(out);
+                d.vars.encode(out);
+                d.size.encode(out);
+                d.frame_size.encode(out);
+            }
+            None => out.push(0),
+        }
+
+        match unwind {
+            Some(bytes) => {
+                out.push(1);
+                (bytes.len() as u64).encode(out);
+                out.extend_from_slice(&bytes);
+            }
+            None => out.push(0),
+        }
+
+        Some(())
     }
 }
 

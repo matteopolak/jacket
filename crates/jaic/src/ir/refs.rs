@@ -104,6 +104,38 @@ impl Func {
         true
     }
 
+    /// Calls `visit` with the kind and number of each function, global, foreign symbol and file
+    /// the instructions name, without changing the function. Answers `false`, visiting nothing,
+    /// for a function with native debug information, as [`Func::visit_refs`] does.
+    ///
+    /// ```ignore
+    /// let mut calls = Vec::new();
+    /// func.each_ref(|kind, n| if kind == RefKind::Func { calls.push(n) });
+    /// ```
+    pub fn each_ref(&self, mut visit: impl FnMut(RefKind, u32)) -> bool {
+        /// A hasher that keeps nothing.
+        struct Nothing;
+
+        impl std::hash::Hasher for Nothing {
+            fn write(&mut self, _: &[u8]) {
+            }
+
+            fn finish(&self) -> u64 {
+                0
+            }
+        }
+
+        if self.debug.is_some() {
+            return false;
+        }
+
+        self.hash_with_refs(&mut Nothing, |kind, n| {
+            visit(kind, n);
+            n
+        });
+        true
+    }
+
     /// Writes the function's instructions and terminators to `state` as `Hash` would, with each
     /// number outside the function replaced by what `number` says for it, so the same function
     /// in a program that numbered things otherwise writes the same bytes. Unlike

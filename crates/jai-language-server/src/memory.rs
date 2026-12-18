@@ -189,7 +189,8 @@ mod tests {
         let memory = super::read().expect("this platform reports it");
 
         assert!(memory.resident > 1 << 20, "{memory:?}");
-        assert!(memory.footprint > 1 << 20, "{memory:?}");
+        // A test process can hold less than a MiB of private memory; the growth test checks size.
+        assert!(memory.footprint > 0, "{memory:?}");
     }
 
     #[cfg(any(target_os = "linux", target_vendor = "apple", windows))]

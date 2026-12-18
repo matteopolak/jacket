@@ -123,7 +123,7 @@ impl Compiler {
             Some(Some(values)) => RunSlot::Kept(values),
             Some(None) => RunSlot::Refused,
             None => {
-                self.unit_uses.run_miss += 1;
+                self.count_use(|u| u.run_miss += 1);
 
                 RunSlot::Missing(key, epoch)
             }
@@ -162,7 +162,7 @@ impl Compiler {
             .filter(|_| self.run_only_computed(mark))
             .map(Arc::new);
 
-        self.unit_uses.run_built += u32::from(kept.is_some());
+        self.count_use(|u| u.run_built += u32::from(kept.is_some()));
         cache.put_run(key, epoch, kept);
     }
 
@@ -231,21 +231,21 @@ impl Compiler {
                 let Some(Some(func)) = self.out.program.funcs.get(f.0 as usize) else {
                     continue;
                 };
-                let (origin, name, mut copy) = (func.origin, func.name.clone(), func.clone());
+                let (origin, name) = (func.origin, func.name.clone());
+                let mut reached: Vec<(ir::RefKind, u32)> = Vec::new();
+                let kept = func.each_ref(|kind, n| reached.push((kind, n)));
 
                 if !self.run_func_is_ours(f, origin, &name) {
                     return false;
                 }
 
-                let kept = copy.visit_refs(|r| {
-                    match r {
-                        ir::Ref::Func(x) => funcs.push(*x),
-                        ir::Ref::Global(g) => globals.push(*g),
-                        ir::Ref::Foreign(_) | ir::Ref::File(_) => {}
+                for (kind, n) in reached {
+                    match kind {
+                        ir::RefKind::Func => funcs.push(ir::FuncId(n)),
+                        ir::RefKind::Global => globals.push(ir::GlobalId(n)),
+                        ir::RefKind::Foreign | ir::RefKind::File => {}
                     }
-
-                    true
-                });
+                }
 
                 if !kept {
                     return false;
@@ -445,21 +445,13 @@ impl Compiler {
             return ModifySlot::None;
         };
         // Only a block of the library: one of the program is not tied to a library state.
-        let Some(file) = self.src.sources.try_get(block_span.file) else {
+        let Some(path) = self.library_block_path(block_span.file) else {
             return ModifySlot::None;
         };
-        let path: std::path::PathBuf = file.path.to_path().to_path_buf();
-        let Some(root) = self.options.stdlib_root() else {
-            return ModifySlot::None;
-        };
-
-        if !self.src.canon(&path).starts_with(self.src.canon(root)) {
-            return ModifySlot::None;
-        }
 
         let mut seen = Vec::new();
 
-        for (group, list) in [("v", inputs), ("c", constants)] {
+        for (group, list) in [(0_u8, inputs), (1_u8, constants)] {
             for (name, value, ty) in list {
                 let Some(arg) = self.sym_arg(value) else {
                     return ModifySlot::None;
@@ -472,12 +464,17 @@ impl Compiler {
             }
         }
 
+        // What the block saw, as a hash of its encoding.
+        let mut print = crate::fingerprint::Fingerprint::new("modify arguments");
+
+        std::hash::Hasher::write(&mut print, &jaic_codec::to_bytes(&seen));
+
         let key = format!(
-            "{}\0{}\0{}\0{}\0{what}\0{seen:?}",
+            "{}\0{path}\0{}\0{}\0{what}\0{:032x}",
             self.unit_cache_key("#modify", &[]),
-            path.display(),
             block_span.start,
-            block_span.end
+            block_span.end,
+            print.finish128()
         );
 
         match cache.modify(&key, epoch) {
@@ -485,6 +482,27 @@ impl Compiler {
             Some(None) => ModifySlot::Refused,
             None => ModifySlot::Missing(key, epoch),
         }
+    }
+
+    /// The path of `file` when it is a file of the library, which is what a `#modify` block of
+    /// the library is told by.
+    fn library_block_path(&mut self, file: crate::source::FileId) -> Option<Arc<str>> {
+        if let Some(known) = self.pr.library_block_paths.get(&file) {
+            return known.clone();
+        }
+
+        let found = (|| {
+            let path = self.src.sources.try_get(file)?.path.to_path().to_path_buf();
+            let root = self.options.stdlib_root()?;
+
+            self.src
+                .canon(&path)
+                .starts_with(self.src.canon(root))
+                .then(|| Arc::<str>::from(path.display().to_string()))
+        })();
+
+        self.pr.library_block_paths.insert(file, found.clone());
+        found
     }
 
     fn sym_arg(&mut self, value: &Value) -> Option<SymArg> {
@@ -578,7 +596,7 @@ impl Compiler {
                     .filter(|_| self.run_only_computed(mark))
                     .map(Arc::new);
 
-                self.unit_uses.run_built += u32::from(kept.is_some());
+                self.count_use(|u| u.run_built += u32::from(kept.is_some()));
                 cache.put_modify(key, epoch, kept);
             }
             ModifySlot::Kept(kept) => {

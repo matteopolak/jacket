@@ -750,7 +750,7 @@ dependencies = [
  "jaic-dwarf",
  "jaic-native",
  "object",
- "serde_json",
+ "serde",
  "test-support",
 ]
 

@@ -314,14 +314,19 @@ fn compile_and_run(mut cli: Cli) -> ExitCode {
 
     if let Some(cache) = &kept {
         if cli.verbose {
-            eprintln!("jaic: cache: {:?}", compiler.unit_uses);
+            eprintln!(
+                "jaic: cache: {:?}",
+                jaic::sema::unit_cache::UnitUses::total()
+            );
         }
 
         timings::time("cache", || {
             // The first build of a program keeps its bodies and functions and nothing else, so it
             // costs little more than a build with no cache; a build that found something kept
             // adds the library's units, a share of them each time.
-            if compiler.unit_uses.body_hit > 0 {
+            // Bodies are lowered by the compiler of the program's workspace, which this one is
+            // not always, so the hits of every compiler of the process count.
+            if jaic::sema::unit_cache::UnitUses::total().body_hit > 0 {
                 compiler.fill_unit_cache_as_resolved(CACHE_FILL_SHARE);
             }
 

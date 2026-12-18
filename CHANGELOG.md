@@ -17,7 +17,7 @@ jaic builds for Android, `Extensions/UI` updates only what changed, Zed gets an 
 - Compile-time code that reads or writes past the end of a heap block stops with an error at that access.
 - A warm compile of a small program replays stored library bodies and costs about 2.25x less.
 - A warm compile of a program using Linear and SIMD costs about 2.85x less.
-- With `-cache`, a rebuild of an unoptimized build compiles only the functions that changed and costs 25% to 40% less.
+- `jacket build` and `jacket run` keep compiled functions between builds, so a rebuild costs 25% to 40% less.
 
 ### Added
 

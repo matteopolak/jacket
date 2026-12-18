@@ -306,7 +306,7 @@ impl Compiler {
         if let (ModifySlot::Kept(answer), false) = (&slot, verify)
             && let Some(result) = self.modify_replay(answer, what, span)
         {
-            self.unit_uses.modify_hit += 1;
+            self.count_use(|u| u.modify_hit += 1);
             return result;
         }
 

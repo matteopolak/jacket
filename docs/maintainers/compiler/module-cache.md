@@ -410,7 +410,14 @@ A record that cannot be written (an unwind form this build does not store) is no
 | `sjorsdonkers--toml-jai/examples/custom_handlers` | 1,510 M | 1,617 M | 855 M | 860 to 900 M |
 | `segcore--jai-protobuf/tools/protoc-jai` | 1,334 M | 1,426 M | 986 M | 990 to 1,024 M |
 
-A cold build costs 6.7% to 8.9% more, of which about 2% is the stored functions and the rest is the library units and bodies the front end records; `-cache` is therefore not on by default in `jacket`. Before it can be: the front end's recording per body (`capture_body` copies each function, and the key of the body), and the unit export of the fill step.
+`-cache` is on by default in `jacket build` and `jacket run`. Final counts on `examples/editor` (x86-64 Linux, `-threads 1`, `valgrind --tool=callgrind`, `I refs`, no cache, then a fresh cache folder, then that folder again):
+
+| `examples/editor` | none | cold | warm |
+| --- | --- | --- | --- |
+| build | 5,612 M | 5,765 M (+2.7%) | 2,769 M (-51%) |
+| `-check` | 2,003 M | 2,061 M (+2.9%) | 1,403 M (-30%) |
+
+On macOS arm64 (`/usr/bin/time -l`, which counts the linker too) a cold build costs 3.7% to 4.7% more on the editor and about 4% to 5% on `toml-jai` and `protoc-jai`; those runs vary by about 1% from one run to the next. What keeps the cold build there: a body is kept as its bytes when the cache has files, written without copying the function (the numbers of the function are rewritten in place and put back); units, types and procedures are named once per compile and by a hash of the unit's key; a `#modify` key hashes the encoding of its arguments instead of formatting them; a function is written straight to the store's buffer, its unwind information in a compact binary form (`jaic-cranelift/src/wire.rs`); the walk that checks what a `#run` reaches reads functions without copying them. A warm `-check` costs less than none because finding the unit a stored body names is a lookup, not a search of every module.
 
 **What it does not cover.** LLVM at `-O2` and `-o` is not cached: its units are chosen by whole-program size and inlined across, so a stored function is not valid after an edit elsewhere. A function the backend refused (`Unsupported`) goes to LLVM as before. Windows unwind information is not stored until it can be checked on that target.
 
@@ -449,7 +456,7 @@ After editing one procedure body of the program's own code at `-O0`: `main` is p
 
 **Open fork.** The measurement above says the cheaper lever for the editor is the 526 refused library bodies (instances with the program's types and the `toml`/`json` metaprogramming), and that a cache of the program's files helps mostly because it makes those instances keyable. The plan builds the cache of the program's files; if the orchestrator prefers, the first step can be only the nameable program types (step 1), which gives the instances without replaying any file.
 
-**Step 1 done: program types are nameable.** A program's own module has no path and no unit key of its own. While no metaprogram may add code and the compile is not an editor's, its key is now a hash of the path and text of every program file loaded so far (a file that arrives later makes another key, and what was made before it is not stored under the new one). A struct, an enum or a procedure of the program is named by that key and its declaration, so a body that names it, and an instance of a library template over it, can be stored and found by a compile of the same program. An instance of a polymorphic struct given types (`Table(String, int)`, `File_Watcher(Editor)`) is named by the polymorphic struct and its types, and the parameter scope a body makes by instantiating one no longer makes the body unstorable. Alike constants that were told apart by the order the compile made them in are now keyed by their users after the dead code is dropped, so a compile that replays bodies and one that lowers them list the same keys. Instruction counts (second compile minus first, in one process):
+**Step 1 done: program types are nameable.** A program's own module has no path and no unit key of its own. While no metaprogram may add code and the compile is not an editor's, its key was a hash of the path and text of every program file loaded so far (now of their interfaces, below) (a file that arrives later makes another key, and what was made before it is not stored under the new one). A struct, an enum or a procedure of the program is named by that key and its declaration, so a body that names it, and an instance of a library template over it, can be stored and found by a compile of the same program. An instance of a polymorphic struct given types (`Table(String, int)`, `File_Watcher(Editor)`) is named by the polymorphic struct and its types, and the parameter scope a body makes by instantiating one no longer makes the body unstorable. Alike constants that were told apart by the order the compile made them in are now keyed by their users after the dead code is dropped, so a compile that replays bodies and one that lowers them list the same keys. Instruction counts (second compile minus first, in one process):
 
 | program | from source | warm before | warm after |
 | --- | --- | --- | --- |
@@ -458,6 +465,32 @@ After editing one procedure body of the program's own code at `-O0`: `main` is p
 | `examples/editor` | 2,295.6 M | 1,344.9 M | 1,315.8 M |
 
 The hello and Linear numbers rise by about 0.5 M, the cost of hashing the program's files. The editor gain is 2% and not the 15% the profile suggested: of the bodies still refused when the editor is lowered, the biggest groups are bodies that made a procedure no unit names (79 procedures with no declaration of their own, 30 instances over a value that is not a type) and 68 that made something the log does not hold. The anonymous procedures are next.
+
+**Body edits keep the other files.** Each program file has an interface key and a text key (`unit_cache/program_files.rs`). The interface key hashes the file's tokens with every procedure body left out, so comments, spacing and the inside of a body do not change it. The program's unit key hashes the path and interface key of every program file, and a body of the program is stored under that key and the text key of the file that declares it. An edit inside one body therefore checks the bodies of that file again and takes every other body, the library's and the other program files'. A signature, a constant, a struct or a `#load` edit changes an interface key, so every body of the program is checked again.
+
+A file counts its whole token list as interface when it has any of these, since its bodies or its values can reach into other files: a macro (`#expand`), a polymorphic procedure or struct (`$`), `#modify`, `#insert`, `#add_context`, `#code`, `#location`, `#bake_arguments`, `#bake_constants`, an `#assert`, a `#run`, a constant whose value is a call or a parenthesis (`Pair :: Table(s64, s64);`), or a `#if` with a call. An edit in such a file checks every body again.
+
+A program also takes every file's text as its interface when some file calls a procedure that a file of the program declares, in the value of a constant, a `#if`, a `#run`, an `#insert` or an `#assert`: that code ran while the program compiled, and what it read can be in any body. The check goes by name, so a call of a library procedure or of a type constructor (`Table(s64, s64)`) does not count.
+
+**Bodies with debug information.** A default build records debug information for every function, and a stored body keeps it (`StoredDebug`): the file as a place in the body's file list, the variables' types as `SymType`s, scopes and variables as numbers. A replay finds the types again in the new compile. Describing a struct for debug information lays it out first, so what is described does not depend on whether a body happened to need its size; before that, a body taken from the cache could describe `Resizable_Array *` as `void *`. A test builds the same program twice with `-cache` and compares `llvm-dwarfdump` of both (data addresses aside: a build that takes the answer of a `#modify` block does not make the variables the block ran with, which a build that ran it leaves in the data).
+
+**Lint marks.** The lint rules read what lowering each body of the program saw: the names it resolved to declarations of the program's files, the imports it went through, the calls whose results it discarded and the variables it declared. A stored body keeps them (`StoredMarks`, `unit_cache/marks.rs`) and a take makes them again: it makes the variables as entities with their used flag, names the declarations (a file, a name and which of that name's declarations in the file), resolves them and marks the imports and discards. A body kept by a compile that kept no marks, or fewer than this compile's rules read, is checked again. A body whose lowering made compile-time code read a note is not stored.
+
+**What keeps a body from being stored.** A body of a file that writes `#insert`, `#modify`, `#code`, `#dynamic_specialize`, `#scope_caller`, `#add_context`, `#bake_*`, `#placeholder` or `#caller_code` is checked each time: such code makes or rewrites declarations while a body is checked, which a stored copy cannot stand for. A body that names a declaration in a struct (`Type.Name`) is not stored.
+
+A library reached through a link (a package manager's symlinked folder) is recognized as the library by its real path; before, every module of it was keyed as part of the program.
+
+`-verbose` prints the cache uses of every compiler of the build, since a build checks the program in the compiler of a workspace.
+
+Instruction counts of a build with `-cache`, `-threads 1`, default lints, after changing one line inside one procedure body of a program file (macOS arm64, in the `tools/bench` sandbox, the executable not linked). Before is the compiler that checked the program's own bodies each time:
+
+| program (file edited) | before, edit | after, warm | after, edit |
+| --- | --- | --- | --- |
+| `examples/editor` (`config.jai`) | 3,115 M | 2,947 M | 2,966 M |
+| `sjorsdonkers--toml-jai/examples/custom_handlers` (`src/data.jai`) | 789 M | 768 M | 780 M |
+| `segcore--jai-protobuf/tools/protoc-jai` (`protoc-jai.jai`) | 930 M | 909 M | 916 M |
+
+An edit in `highlight.jai` of the editor gains nothing: the file has constants made by calls (`COMMENT_COLOR :: hex(0x6A9955FF);`), so its whole text is interface.
 
 **Cold compile with no store.** The recording of a body's effects starts only when a store is attached (`body_slot` returns before `effects_begin` otherwise), and the other bookkeeping is a vector check. Measured with `jaic -check` (instruction counts) against the tree before the body store (`42f83e65`): hello 155.87 M then, 155.84 M now; `examples/editor` 2,315.7 M then, 2,320.2 M now (+0.2%). The one cost that was always paid was settling the keys of alike globals twice, once after lowering and once after the dead code is dropped; the first was removed (+4.9 M on the editor) and the second reads only the globals that need it. The corpus projects are not in this checkout, so the corpus `check` numbers of the CI gate were not measured here.
 

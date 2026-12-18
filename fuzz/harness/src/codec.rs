@@ -25,7 +25,7 @@ pub fn codec(data: &[u8]) {
         return;
     };
 
-    match form % 6 {
+    match form % 7 {
         0 => again::<Func>(rest),
         1 => again::<StoredBody>(rest),
         2 => again::<Vec<StoredValue>>(rest),
@@ -40,6 +40,7 @@ pub fn codec(data: &[u8]) {
                 );
             }
         }
+        5 => jaic_cranelift::check_unwind_bytes(rest),
         _ => {
             let dir = std::env::temp_dir().join(format!("jai-fuzz-codec-{}", std::process::id()));
             let segment = dir.join("0000000000000000000000000000000000000000-seg.jcs");

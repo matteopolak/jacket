@@ -11,6 +11,7 @@
 //! that is not a string) is not stored, and is checked every time.
 use std::sync::Arc;
 
+use super::debug::StoredDebug;
 use crate::ir;
 use crate::sema::procs::ProcTarget;
 use crate::sema::scope::{EntityId, EntityState, Resolved, ScopeKind};
@@ -20,7 +21,7 @@ use crate::sema::{FileId, SourcePath};
 /// A declaration named by where it is made, not by a number of one compile.
 #[derive(Clone, Debug, PartialEq, Eq, jaic_codec::Codec)]
 pub struct NameRef {
-    /// The unit that declares it (`Compiler::unit_cache_key`).
+    /// The unit that declares it (`Compiler::module_unit_key`).
     pub unit: String,
     /// Which of the unit's files declares it, or `u32::MAX` for the unit's own scope.
     pub file: u32,
@@ -63,7 +64,7 @@ pub struct InstArg {
 /// A file a function names, by where it is and not by its number in one compile.
 #[derive(Clone, Debug, PartialEq, Eq, jaic_codec::Codec)]
 pub enum FileRef {
-    /// A file of a unit: the unit (`Compiler::unit_cache_key`) and which of its files.
+    /// A file of a unit: the unit (`Compiler::module_unit_key`) and which of its files.
     Unit {
         unit: String,
         file: u32,
@@ -109,17 +110,84 @@ pub enum GlobalRef {
 /// A lowered body and what lowering it did.
 #[derive(Clone, Debug, jaic_codec::Codec)]
 pub struct StoredBody {
+    /// What the lint rules read of the body, when the compile that kept it kept marks for them.
+    pub marks: Option<super::marks::StoredMarks>,
+    /// The function's debug information, which its own encoding leaves out.
+    pub debug: Option<StoredDebug>,
     /// The files the function names, for its source locations.
     pub files: Vec<FileRef>,
     /// The function. Its function and foreign numbers index `needs`, its global numbers
     /// index `strings` and its file numbers index `files`.
     pub func: ir::Func,
     /// The procedures the body asked for, in order.
-    pub needs: Vec<ProcRef>,
+    pub needs: Vec<Arc<ProcRef>>,
     /// The globals it names.
     pub globals: Vec<GlobalRef>,
     /// What the compile's context looked like: bodies take its size.
     pub context: u64,
+}
+
+/// What a body is made of besides its function, and the numbers of this compile its function
+/// names, in the order the stored one numbers them.
+struct BodyParts {
+    marks: Option<super::marks::StoredMarks>,
+    debug: Option<StoredDebug>,
+    files: Vec<FileRef>,
+    needs: Vec<Arc<ProcRef>>,
+    globals: Vec<GlobalRef>,
+    context: u64,
+    targets: Vec<ProcTarget>,
+    used: Vec<ir::GlobalId>,
+    seen: Vec<FileId>,
+}
+
+impl BodyParts {
+    /// Writes the numbers of `func` as the stored body has them: each function and foreign
+    /// symbol by its place in `needs`, each global by its place in `globals` and each file by
+    /// its place in `files`.
+    fn renumber(&self, func: &mut ir::Func) {
+        func.visit_refs(|r| {
+            match r {
+                ir::Ref::Func(f) => {
+                    if let Some(i) = self
+                        .targets
+                        .iter()
+                        .position(|t| matches!(t, ProcTarget::Func(x) if x == f))
+                    {
+                        *f = ir::FuncId(i as u32);
+                    }
+                }
+                ir::Ref::Foreign(f) => {
+                    if let Some(i) = self
+                        .targets
+                        .iter()
+                        .position(|t| matches!(t, ProcTarget::Foreign(x) if x == f))
+                    {
+                        *f = ir::ForeignId(i as u32);
+                    }
+                }
+                ir::Ref::Global(g) => {
+                    if let Some(i) = self.used.iter().position(|u| u == g) {
+                        *g = ir::GlobalId(i as u32);
+                    }
+                }
+                ir::Ref::File(f) => {
+                    if let Some(i) = self.seen.iter().position(|x| x.0 == *f) {
+                        *f = i as u32;
+                    }
+                }
+            }
+
+            true
+        });
+    }
+}
+
+/// A body ready to be kept: the body, or its bytes.
+pub(in crate::sema) enum Captured {
+    Body(Box<StoredBody>),
+    /// What `jaic_codec::to_bytes` makes of the body.
+    Bytes(Vec<u8>),
 }
 
 /// What a body does while it is lowered, kept by [`Compiler::effects_begin`].
@@ -146,6 +214,8 @@ pub(in crate::sema) struct EffectLog {
     /// this body's to account for, and the variables they named were made by resolving a name.
     pub inner_needs: Vec<ProcId>,
     pub inner_vars: Vec<ir::GlobalId>,
+    /// What the lint rules read of the body, while the compile keeps marks for them.
+    pub marks: std::cell::RefCell<Option<crate::ide::marks::MarkLog>>,
 }
 
 /// The sizes of what lowering can add to, taken before and after a body.
@@ -234,6 +304,7 @@ impl Compiler {
             addr_globals: Vec::new(),
             inner_needs: Vec::new(),
             inner_vars: Vec::new(),
+            marks: std::cell::RefCell::new(self.marks_new_log()),
         });
     }
 
@@ -295,7 +366,7 @@ impl Compiler {
     /// A body lowered inside another has a log of its own, so what it did is accounted for
     /// there: when it is stored, the body it was lowered in takes over what it needs to count
     /// for its own; when it is not, that body is refused too.
-    pub(in crate::sema) fn effects_end(&mut self, id: ProcId, keep: bool) -> Option<StoredBody> {
+    pub(in crate::sema) fn effects_end(&mut self, id: ProcId, keep: bool) -> Option<Captured> {
         let log = self.pr.effects.pop()?;
         let stored = self.effects_finish(id, keep, &log);
 
@@ -320,7 +391,7 @@ impl Compiler {
         stored
     }
 
-    fn effects_finish(&mut self, id: ProcId, keep: bool, log: &EffectLog) -> Option<StoredBody> {
+    fn effects_finish(&mut self, id: ProcId, keep: bool, log: &EffectLog) -> Option<Captured> {
         if !keep || log.tainted {
             return None;
         }
@@ -496,7 +567,20 @@ impl Compiler {
 
     /// The name of `id`: a plain procedure of a unit, or an instance of a polymorphic one with
     /// what it was made with.
-    fn body_proc_ref(&mut self, id: ProcId) -> Option<ProcRef> {
+    fn body_proc_ref(&mut self, id: ProcId) -> Option<Arc<ProcRef>> {
+        if let Some(known) = self.pr.proc_refs.get(&id) {
+            return Some(known.clone());
+        }
+
+        crate::stats::CACHE_NAMES_MADE.bump();
+
+        let made = Arc::new(self.body_proc_ref_made(id)?);
+
+        self.pr.proc_refs.insert(id, made.clone());
+        Some(made)
+    }
+
+    fn body_proc_ref_made(&mut self, id: ProcId) -> Option<ProcRef> {
         let p = self.proc(id);
         let (is_poly, is_macro) = (p.is_poly, p.is_macro);
 
@@ -563,6 +647,19 @@ impl Compiler {
 
     /// `t` without the numbers of this compile, when it can be found again by name.
     pub(in crate::sema) fn sym_type(&mut self, t: TypeId) -> Option<SymType> {
+        if let Some(known) = self.pr.sym_types.get(&t) {
+            return Some(known.clone());
+        }
+
+        crate::stats::CACHE_NAMES_MADE.bump();
+
+        let made = self.sym_type_made(t)?;
+
+        self.pr.sym_types.insert(t, made.clone());
+        Some(made)
+    }
+
+    fn sym_type_made(&mut self, t: TypeId) -> Option<SymType> {
         use crate::types::TypeKind;
 
         Some(match self.ty.types.kind(t).clone() {
@@ -627,6 +724,17 @@ impl Compiler {
 
     /// The declaration in `module` (its scope or a file's) that names the type `t`.
     fn name_ref_in(&mut self, module: ModuleId, t: TypeId) -> Option<NameRef> {
+        if let Some(known) = self.pr.type_names.get(&(module, t)) {
+            return Some(known.clone());
+        }
+
+        let made = self.name_ref_in_scopes(module, t)?;
+
+        self.pr.type_names.insert((module, t), made.clone());
+        Some(made)
+    }
+
+    fn name_ref_in_scopes(&mut self, module: ModuleId, t: TypeId) -> Option<NameRef> {
         let m = &self.ns.modules[module.0 as usize];
         let mut scopes = vec![m.scope];
 
@@ -638,6 +746,8 @@ impl Compiler {
 
         for scope in scopes {
             let found = self.scope_all_names(scope).iter().find_map(|(name, ents)| {
+                crate::stats::CACHE_NAME_SCANS.bump();
+
                 let at = ents.iter().position(|&e| {
                     matches!(
                         &self.ns.entities[e.0 as usize].state,
@@ -740,17 +850,27 @@ impl Compiler {
         Some((self.module_unit_key(s.module)?.to_string(), file))
     }
 
-    /// What a unit is stored under, for a module that is a unit of the library.
+    /// What names a unit of the library in a stored body: a hash of what the unit is stored under.
     pub(in crate::sema) fn module_unit_key(&mut self, module: ModuleId) -> Option<Arc<str>> {
         if let Some(known) = self.pr.unit_keys.get(&module) {
             return known.clone();
         }
 
-        let found = self.module_unit_key_made(module);
+        let found = self.module_unit_key_made(module).map(|full| {
+            // Every name a stored body holds carries its unit, so the key is kept as a hash.
+            let mut print = crate::fingerprint::Fingerprint::new("unit name");
+
+            std::hash::Hasher::write(&mut print, full.as_bytes());
+            Arc::<str>::from(format!("{:032x}", print.finish128()))
+        });
         let own = self.ns.modules[module.0 as usize]
             .path
             .clone()
-            .is_some_and(|p| self.library_platform(&p).is_none());
+            .is_some_and(|p| {
+                let real = self.src.canon(&p);
+
+                self.library_platform(&real).is_none()
+            });
 
         // A module still loading may take its parameters later. A program's own module is asked
         // each time: its key follows the files loaded so far.
@@ -776,7 +896,10 @@ impl Compiler {
         let params = self.ns.modules[module.0 as usize].params.clone();
         let key = self.unit_params(&params)?;
 
-        if self.library_platform(&path).is_none() {
+        // The library may be reached through a link: compare the real places.
+        let real = self.src.canon(&path);
+
+        if self.library_platform(&real).is_none() {
             // A file of the program: it is stored under the program's whole content, so a
             // stored thing is found only by a compile of the same program.
             let program = self.program_key()?;
@@ -813,8 +936,10 @@ impl Compiler {
     }
 
     /// What the program's own files make, as far as they are loaded and while nothing may add
-    /// more code: a hash of the path and text of each of them. A file that arrives later makes
-    /// another key. `None` for a program a metaprogram or an editor shapes.
+    /// more code: a hash of the path and interface of each of them (their text, where any file
+    /// runs code at compile time). An edit inside a procedure body leaves it as it was. A file
+    /// that arrives later makes another key. `None` for a program a metaprogram or an editor
+    /// shapes.
     pub(in crate::sema) fn program_key(&mut self) -> Option<Arc<str>> {
         if self.epochs.code_may_arrive || self.ed.is_live() {
             return None;
@@ -828,7 +953,7 @@ impl Compiler {
             return key.clone();
         }
 
-        let mut own: Vec<(String, FileId)> = Vec::new();
+        let mut own: Vec<(String, Arc<super::ProgramFileKeys>)> = Vec::new();
         let mut closed = true;
 
         let listed: Vec<(SourcePath, FileId)> = self
@@ -844,7 +969,12 @@ impl Compiler {
                     let canonical = self.src.canon(path);
 
                     if self.library_platform(&canonical).is_none() {
-                        own.push((canonical.to_string_lossy().into_owned(), *id));
+                        match self.program_file_keys(*id) {
+                            Some(keys) => {
+                                own.push((canonical.to_string_lossy().into_owned(), keys));
+                            }
+                            None => closed = false,
+                        }
                     }
                 }
                 SourcePath::Virtual(_) => closed = false,
@@ -852,13 +982,21 @@ impl Compiler {
         }
 
         let key = closed.then(|| {
-            own.sort();
+            own.sort_by(|a, b| a.0.cmp(&b.0));
 
+            let executes = super::program_files::runs_own_code(own.iter().map(|(_, keys)| &**keys));
             let mut h = crate::fxhash::FxHasher::default();
 
-            for (path, id) in &own {
+            for (path, keys) in &own {
                 std::hash::Hash::hash(path, &mut h);
-                std::hash::Hash::hash(&*self.src.sources.get(*id).text, &mut h);
+                std::hash::Hash::hash(
+                    &if executes {
+                        keys.text
+                    } else {
+                        keys.interface
+                    },
+                    &mut h,
+                );
             }
 
             Arc::<str>::from(format!("{:x}", std::hash::Hasher::finish(&h)))
@@ -866,6 +1004,19 @@ impl Compiler {
 
         self.pr.program_key = Some((files, key.clone()));
         key
+    }
+
+    /// What the program's file `id` shows the others, read from its text once.
+    fn program_file_keys(&mut self, id: FileId) -> Option<Arc<super::ProgramFileKeys>> {
+        if let Some(known) = self.pr.program_files.get(&id) {
+            return known.clone();
+        }
+
+        let keys =
+            super::program_files::file_keys(id, &self.src.sources.get(id).text).map(Arc::new);
+
+        self.pr.program_files.insert(id, keys.clone());
+        keys
     }
 
     /// A print of the `Context` layout: every member's name, offset and alignment, and the size.
@@ -886,7 +1037,9 @@ impl Compiler {
         Some(std::hash::Hasher::finish(&h))
     }
 
-    fn capture_body(&mut self, id: ProcId, log: &EffectLog) -> Option<StoredBody> {
+    /// What lowering `id` made of its body, as it is to be kept: the body itself, or, when the
+    /// cache keeps its bodies in files, its bytes, made without copying the function.
+    fn capture_body(&mut self, id: ProcId, log: &EffectLog) -> Option<Captured> {
         let p = self.proc(id);
 
         if p.export.is_some() || p.is_poly || p.is_macro {
@@ -897,7 +1050,9 @@ impl Compiler {
             return None;
         };
         let scope = p.scope;
-        let (unit, _) = self.scope_unit(scope)?;
+
+        self.scope_unit(scope)?;
+
         let module = self.scope(scope).module;
         let mut needs = Vec::new();
         let mut targets = Vec::new();
@@ -909,36 +1064,124 @@ impl Compiler {
             needs.push(r);
         }
 
-        let mut func = self.out.program.funcs.get(func_id.0 as usize)?.clone()?;
-        let mut used: Vec<ir::GlobalId> = Vec::new();
-        let mut seen: Vec<FileId> = Vec::new();
+        let by_bytes = self
+            .options
+            .unit_cache
+            .as_ref()
+            .is_some_and(|cache| cache.holds_bodies_as_bytes());
+        let slot = self.out.program.funcs.get_mut(func_id.0 as usize)?;
+        let mut func = if by_bytes {
+            slot.take()?
+        } else {
+            crate::stats::CACHE_BODY_COPIES.bump();
+            slot.clone()?
+        };
+        // The debug information is kept beside the function, which its own encoding leaves out.
+        let debug = func.debug.take();
+        let parts = self.capture_parts(log, &mut func, debug.as_deref(), module, targets, needs);
 
+        // The function goes back to the program as it was.
+        let Some(parts) = parts else {
+            if by_bytes {
+                func.debug = debug;
+                self.out.program.funcs[func_id.0 as usize] = Some(func);
+            }
+
+            return None;
+        };
+
+        parts.renumber(&mut func);
+
+        let body = StoredBody {
+            marks: parts.marks,
+            debug: parts.debug,
+            files: parts.files,
+            func,
+            needs: parts.needs,
+            globals: parts.globals,
+            context: parts.context,
+        };
+
+        if !by_bytes {
+            return Some(Captured::Body(Box::new(body)));
+        }
+
+        let bytes = jaic_codec::to_bytes(&body);
+        let mut func = body.func;
+
+        // Each number goes back to what it was in this compile.
         func.visit_refs(|r| {
-            if let ir::Ref::File(f) = r
-                && !seen.iter().any(|x| x.0 == *f)
-            {
-                seen.push(FileId(*f));
+            match r {
+                ir::Ref::Func(f) => {
+                    if let Some(ProcTarget::Func(x)) = parts.targets.get(f.0 as usize) {
+                        *f = *x;
+                    }
+                }
+                ir::Ref::Foreign(f) => {
+                    if let Some(ProcTarget::Foreign(x)) = parts.targets.get(f.0 as usize) {
+                        *f = *x;
+                    }
+                }
+                ir::Ref::Global(g) => *g = parts.used[g.0 as usize],
+                ir::Ref::File(f) => *f = parts.seen[*f as usize].0,
             }
 
             true
         });
+        func.debug = debug;
+        self.out.program.funcs[func_id.0 as usize] = Some(func);
+
+        Some(Captured::Bytes(bytes))
+    }
+
+    /// Everything about `func` that a stored body holds besides the function, found by reading
+    /// it. The function is not changed.
+    fn capture_parts(
+        &mut self,
+        log: &EffectLog,
+        func: &mut ir::Func,
+        debug: Option<&ir::FuncDebug>,
+        module: ModuleId,
+        targets: Vec<ProcTarget>,
+        needs: Vec<Arc<ProcRef>>,
+    ) -> Option<BodyParts> {
+        let mut used: Vec<ir::GlobalId> = Vec::new();
+        let mut seen: Vec<FileId> = Vec::new();
+
+        if let Some(debug) = debug {
+            seen.push(FileId(debug.file));
+        }
+
+        // Each procedure the function calls is one the body asked for.
+        if !func.visit_refs(|r| match r {
+            ir::Ref::File(f) => {
+                if !seen.iter().any(|x| x.0 == *f) {
+                    seen.push(FileId(*f));
+                }
+
+                true
+            }
+            ir::Ref::Global(g) => {
+                if !used.contains(g) {
+                    used.push(*g);
+                }
+
+                true
+            }
+            ir::Ref::Func(f) => targets
+                .iter()
+                .any(|t| matches!(t, ProcTarget::Func(x) if x == f)),
+            ir::Ref::Foreign(f) => targets
+                .iter()
+                .any(|t| matches!(t, ProcTarget::Foreign(x) if x == f)),
+        }) {
+            return None;
+        }
 
         let mut files = Vec::new();
 
         for file in &seen {
             files.push(self.file_ref(*file)?);
-        }
-
-        if !func.visit_refs(|r| {
-            if let ir::Ref::Global(g) = r
-                && !used.contains(g)
-            {
-                used.push(*g);
-            }
-
-            true
-        }) {
-            return None;
         }
 
         let mut globals = Vec::new();
@@ -1079,41 +1322,26 @@ impl Compiler {
             }
         }
 
-        let whole = func.visit_refs(|r| match r {
-            ir::Ref::Func(f) => targets
-                .iter()
-                .position(|t| matches!(t, ProcTarget::Func(x) if x == f))
-                .map(|i| *f = ir::FuncId(i as u32))
-                .is_some(),
-            ir::Ref::Foreign(f) => targets
-                .iter()
-                .position(|t| matches!(t, ProcTarget::Foreign(x) if x == f))
-                .map(|i| *f = ir::ForeignId(i as u32))
-                .is_some(),
-            ir::Ref::Global(g) => used
-                .iter()
-                .position(|u| u == g)
-                .map(|i| *g = ir::GlobalId(i as u32))
-                .is_some(),
-            ir::Ref::File(f) => seen
-                .iter()
-                .position(|x| x.0 == *f)
-                .map(|i| *f = i as u32)
-                .is_some(),
-        });
+        let debug = match debug {
+            Some(debug) => Some(self.stored_debug(debug, &seen)?),
+            None => None,
+        };
 
-        if !whole {
-            return None;
-        }
+        let marks = match log.marks.borrow_mut().take() {
+            Some(held) => Some(self.capture_marks(held)?),
+            None => None,
+        };
 
-        let _ = unit;
-
-        Some(StoredBody {
+        Some(BodyParts {
+            marks,
+            debug,
             files,
-            func,
             needs,
             globals,
             context: self.context_print()?,
+            targets,
+            used,
+            seen,
         })
     }
 
@@ -1130,8 +1358,19 @@ impl Compiler {
             format!("{:032x}", print.finish128())
         });
 
+        // A procedure of the program is kept for the text of its own file: an edit to a body
+        // makes that file's bodies miss and no other's (the unit holds the interfaces).
+        let owner = self.proc(id).generic.unwrap_or(id);
+        let file = self.proc(owner).span.file;
+        let text = self
+            .pr
+            .program_files
+            .get(&file)
+            .and_then(|keys| keys.as_ref())
+            .map_or(0, |keys| keys.text);
+
         Some(format!(
-            "{}\0{}\0{}\0{}\0{args}",
+            "{}\0{}\0{}\0{}\0{args}\0{text:x}",
             r.at.unit, r.at.file, r.at.name, r.at.ordinal
         ))
     }

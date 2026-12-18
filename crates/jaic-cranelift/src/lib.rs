@@ -18,6 +18,7 @@ mod isa;
 mod record;
 mod unwind;
 mod wide_int;
+mod wire;
 
 use std::path::{Path, PathBuf};
 
@@ -968,7 +969,7 @@ fn compile_body(
     let compiled = stages::time(Stage::Emit, || finish(isa, id, name.clone(), ctx, debug));
 
     if let (Some((cache, key)), true, Ok(compiled)) = (keyed, cacheable, &compiled) {
-        cache.keep(shared, key, compiled);
+        cache.keep(shared, &key, compiled);
     }
 
     if let Some(started) = started {
@@ -1056,6 +1057,19 @@ pub(crate) fn clif_ty(ty: jaic::ir::Ty) -> R<ir::Type> {
         Ty::F64 => ir::types::F64,
         Ty::F80 | Ty::F128 => return Err(unsupported("`long double` values")),
     })
+}
+
+/// For the fuzz targets: bytes that read as System V unwind information are written again as the
+/// same bytes, and no bytes make the reader fail otherwise than by saying `None`.
+#[doc(hidden)]
+pub fn check_unwind_bytes(bytes: &[u8]) {
+    if let Some(info) = unwind::from_bytes(bytes) {
+        assert_eq!(
+            unwind::to_bytes(&info).as_deref(),
+            Some(bytes),
+            "unwind information does not write again as it was read"
+        );
+    }
 }
 
 #[cfg(test)]

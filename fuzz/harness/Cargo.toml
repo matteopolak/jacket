@@ -11,6 +11,7 @@ license = "AGPL-3.0-or-later"
 arbitrary = "1"
 jaic = { path = "../../crates/jaic" }
 jaic-codec = { path = "../../crates/jaic-codec" }
+jaic-cranelift = { path = "../../crates/jaic-cranelift" }
 jaic-debug = { path = "../../crates/jaic-debug" }
 jaic-native = { path = "../../crates/jaic-native" }
 jai-wasm = { path = "../../crates/jai-wasm" }

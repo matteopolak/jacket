@@ -71,7 +71,7 @@ build_hot_library_from :: (project: *Hot_Project, folder: string, source: string
     library := Hot_Fs.join(project.dir.path, tprint("library-%.%", project.builds, HOT_LIBRARY_SUFFIX));
     jaic := Hot_Sys.environment_variable("JAIC");
 
-    if !jaic.count jaic = "jaic";
+    assert(jaic.count > 0, "JAIC names the compiler this test builds with: run the test with `jacket test`, which sets it");
 
     result := Hot_Sys.run(jaic, Hot_Fs.join(project.dir.path, "build.jai"), "-no_color", "-", project.dir.path, folder, library);
 
