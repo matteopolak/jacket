@@ -152,3 +152,126 @@ pub fn term_uses(term: &Term, use_: &mut impl FnMut(Val)) {
         Term::Jump(_) | Term::Unreachable => {}
     }
 }
+
+/// Calls `f` on each value `inst` names, whether it defines or reads it, so a caller can rename
+/// them.
+pub fn inst_vals_mut(inst: &mut Inst, f: &mut impl FnMut(&mut Val)) {
+    match inst {
+        Inst::IConst {
+            dst, ..
+        }
+        | Inst::FConst {
+            dst, ..
+        }
+        | Inst::SlotAddr {
+            dst, ..
+        }
+        | Inst::GlobalAddr {
+            dst, ..
+        }
+        | Inst::FuncAddr {
+            dst, ..
+        }
+        | Inst::ForeignAddr {
+            dst, ..
+        } => f(dst),
+        Inst::Bin {
+            dst,
+            a,
+            b,
+            ..
+        }
+        | Inst::Cmp {
+            dst,
+            a,
+            b,
+            ..
+        } => {
+            f(a);
+            f(b);
+            f(dst);
+        }
+        Inst::Un {
+            dst,
+            a,
+            ..
+        } => {
+            f(a);
+            f(dst);
+        }
+        Inst::Conv {
+            dst,
+            src,
+            ..
+        } => {
+            f(src);
+            f(dst);
+        }
+        Inst::Load {
+            dst,
+            addr,
+            ..
+        } => {
+            f(addr);
+            f(dst);
+        }
+        Inst::Store {
+            addr,
+            value,
+            ..
+        } => {
+            f(addr);
+            f(value);
+        }
+        Inst::PtrAdd {
+            dst,
+            base,
+            offset,
+            ..
+        } => {
+            f(base);
+            f(offset);
+            f(dst);
+        }
+        Inst::Copy {
+            dst,
+            src,
+            ..
+        } => {
+            f(dst);
+            f(src);
+        }
+        Inst::Zero {
+            dst, ..
+        } => f(dst),
+        Inst::Call(call) => {
+            if let Callee::Indirect(target, _) = &mut call.callee {
+                f(target);
+            }
+
+            call.args.iter_mut().for_each(&mut *f);
+            call.results.iter_mut().for_each(f);
+        }
+        Inst::Intrinsic(call) => {
+            call.args.iter_mut().for_each(&mut *f);
+            call.results.iter_mut().for_each(f);
+        }
+        Inst::Loc {
+            ..
+        } => {}
+    }
+}
+
+/// Calls `f` on each value the terminator reads.
+pub fn term_uses_mut(term: &mut Term, f: &mut impl FnMut(&mut Val)) {
+    match term {
+        Term::Branch {
+            cond, ..
+        } => f(cond),
+        Term::Switch {
+            value, ..
+        } => f(value),
+        Term::Ret(values) => values.iter_mut().for_each(f),
+        Term::Jump(_) | Term::Unreachable => {}
+    }
+}

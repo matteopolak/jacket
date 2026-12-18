@@ -13,6 +13,10 @@ use crate::ir::{
 };
 use crate::layout::DataLayout;
 
+mod quiet;
+
+pub use self::quiet::QuietCache;
+
 const HASH_SEED: u64 = 0xcbf2_9ce4_8422_2325;
 const HASH_PRIME: u64 = 0x0100_0000_01b3;
 
@@ -101,43 +105,11 @@ fn scan_bodies(funcs: &[Option<Func>]) -> Vec<Option<Vec<u32>>> {
 /// included. A procedure that calls nothing is quiet; so, in turn, is one that calls only those.
 /// Runtime check failures report their own location, so they don't need a node either.
 fn quiet_funcs(funcs: &[Option<Func>]) -> Vec<bool> {
-    // Each body is scanned once for what it needs of its callees. A procedure is loud when it
-    // looks at its context itself, calls through a value, or reaches a loud procedure; loudness
-    // spreads from those to their callers, and what it never reaches is quiet. That includes
-    // procedures that call only themselves or each other: nothing in such a cycle can read the
-    // stack, so recursion costs no more than a loop.
-    let mut loud = vec![false; funcs.len()];
-    let mut callers: Vec<Vec<u32>> = vec![Vec::new(); funcs.len()];
-    let mut work = Vec::new();
+    let mut quiet = QuietCache::from_scans(funcs, scan_bodies(funcs));
 
-    for (i, callees) in scan_bodies(funcs).into_iter().enumerate() {
-        let Some(callees) = callees else {
-            loud[i] = true;
-            work.push(i as u32);
-
-            continue;
-        };
-
-        for callee in callees {
-            if let Some(list) = callers.get_mut(callee as usize) {
-                list.push(i as u32);
-            } else if !loud[i] {
-                // A callee that does not exist is never quiet.
-                loud[i] = true;
-                work.push(i as u32);
-            }
-        }
-    }
-
-    while let Some(i) = work.pop() {
-        for &caller in &callers[i as usize] {
-            if !std::mem::replace(&mut loud[caller as usize], true) {
-                work.push(caller);
-            }
-        }
-    }
-
-    loud.iter().map(|&l| !l).collect()
+    (0..funcs.len() as u32)
+        .map(|id| quiet.is_quiet(funcs, id))
+        .collect()
 }
 
 /// The procedures `func` calls directly, when nothing else in it makes it loud: it calls

@@ -37,6 +37,7 @@ mod heap_arena;
 mod host;
 mod host_insts;
 mod host_pages;
+mod inline;
 pub mod inspect;
 mod intrinsics;
 use intrinsics::wide_int_is_fast;
@@ -267,6 +268,8 @@ pub struct Interp {
     pub ambient: u64,
     /// `effects` when the current compile-time run started; `None` outside one.
     pub run_effects: Option<u64>,
+    /// The procedures the running program registered with `atexit`, first registered first.
+    exit_hooks: Vec<FuncId>,
     /// Set with a trap when `compiler_get_nodes` needs the compiler to export a code with
     /// resolved names and types (the compiler does, then runs the code again).
     pub export_request: Option<usize>,
@@ -290,6 +293,10 @@ pub struct Interp {
     /// Stack trace node data per procedure (`Stack_Trace_Procedure_Info`), built on first call.
     /// `Stack_Trace_Procedure_Info` addresses by `FuncId` (0 = not made yet).
     trace_infos: Vec<u64>,
+    /// Which procedures need no stack trace node (`stack_trace::QuietCache`).
+    quiet: crate::stack_trace::QuietCache,
+    /// The bodies of `inline` procedures, ready to build into their callers (`inline.rs`).
+    inline_bodies: inline::Bodies,
     /// Threads of the running program and the gate C callbacks enter through: made by the
     /// first thread, lock or thunk (`threads::Shared`).
     native: platform::NativeState,
@@ -542,6 +549,7 @@ impl Interp {
             effects: 0,
             ambient: 0,
             run_effects: None,
+            exit_hooks: Vec::new(),
             export_request: None,
             missing_func: None,
             defer_missing_bodies: false,
@@ -554,6 +562,8 @@ impl Interp {
             code_export_cursor: HashMap::default(),
             forked_child: false,
             trace_infos: Vec::new(),
+            quiet: crate::stack_trace::QuietCache::default(),
+            inline_bodies: inline::Bodies::default(),
             baton_wanted: std::sync::Arc::default(),
             native: platform::NativeState::default(),
             isched: None,

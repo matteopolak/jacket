@@ -128,7 +128,11 @@ impl Session {
                 .literal
                 .clone()
                 .filter(|_| {
-                    e.output.is_empty() && !e.effects.stand_in() && e.effects.clock_at.is_none()
+                    e.output.is_empty()
+                        && !e.effects.stand_in()
+                        && !e.effects.cut_short()
+                        && e.effects.clock_at.is_none()
+                        && e.effects.ran.is_none()
                 })
                 .map(|lit| ("Replace #run with its value", span, lit)),
             _ => None,
@@ -396,7 +400,10 @@ impl Session {
             }
 
             // A value the editor could only fake is not shown as the code's result.
-            let (label, tooltip) = if let Some(why) = super::hovers::needs_build(e.effects) {
+            let (label, tooltip) = if let Some((label, note)) = super::hovers::cut_short(&e.effects)
+            {
+                (format!("= ({label})"), note.to_string())
+            } else if let Some(why) = super::hovers::needs_build(&e.effects) {
                 (
                     format!("= (needs the build: {why})"),
                     super::hovers::needs_build_note(&why),
@@ -404,7 +411,13 @@ impl Session {
             } else {
                 let mut tooltip = format!("computed at compile time ({})", e.detail);
 
-                if let Some(note) = super::hovers::clock_note(e.effects) {
+                for note in [
+                    super::hovers::clock_note(&e.effects),
+                    super::hovers::ran_note(&e.effects),
+                ]
+                .into_iter()
+                .flatten()
+                {
                     tooltip.push_str("\n\n");
                     tooltip.push_str(&note);
                 }

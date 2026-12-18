@@ -46,6 +46,9 @@ pub struct Editor {
     /// Parses shared with other compiles, and this compile's number in it (see
     /// `ParseReuse::begin`). Only read while recording.
     pub parse_reuse: Option<(SharedParseReuse, u64)>,
+    /// What a run answered from a snapshot did when it was made, for the note about the run
+    /// (`ide_note_run`), which the host's own record cannot give.
+    pub(crate) replayed: Option<super::meta::IdeEffects>,
     /// The entry file the editor picked, admitted for inspection without authorising imports.
     pub(crate) selected_entry: Option<PathBuf>,
     /// What the rules `jaic` owns read, when only they ask (`jaic::meaning`).

@@ -5,7 +5,7 @@ Api :: #import "Extensions/Protobuf/Schema"(TEXT = "syntax='proto3'; message M {
 main :: () {}
 
 //= stderr
-//| ../../Schema/module.jai:99:9: error[metaprogram-report]: unknown type 'Missing'
+//| $STDLIB/Extensions/Protobuf/Schema/module.jai:99:9: error[metaprogram-report]: unknown type 'Missing'
 //|     #insert #run proto_generate_schema();
 //|             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 //| note: reported for <text.proto>:1:30

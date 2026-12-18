@@ -96,3 +96,63 @@ main :: () {}
 ",
     );
 }
+
+/// Whether each named procedure of `source` is quiet (needs no stack trace node), as the
+/// interpreter decides it once the program is compiled.
+fn quiet_procedures(source: &str, names: &[&str]) -> Vec<bool> {
+    let stdlib = test_support::repo::stdlib();
+    let mut options = Options::host();
+
+    options.import_paths = vec![stdlib.clone()];
+    options.set_stdlib(&NativeFs, &stdlib);
+    let mut c = Compiler::new(options, Arc::new(NativeFs));
+
+    if let Err(e) = c.compile_sources(&[ProgramSource::String(source.into())]) {
+        panic!("{}", e.render(&c.src.sources));
+    }
+
+    let program = &c.out.program;
+    let mut cache = jaic::stack_trace::QuietCache::default();
+
+    names
+        .iter()
+        .map(|name| {
+            let id = program
+                .func_names
+                .iter()
+                .position(|n| n == name)
+                .unwrap_or_else(|| panic!("no procedure `{name}`"));
+
+            cache.is_quiet(&program.funcs, id as u32)
+        })
+        .collect()
+}
+
+#[test]
+fn procedures_that_cannot_see_the_trace_are_quiet() {
+    let quiet = quiet_procedures(
+        r"
+peek :: () -> u64 { return context.stack_trace.hash; }
+add_one :: (a: s64) -> s64 { return a + 1; }
+twice :: (a: s64) -> s64 { return add_one(add_one(a)); }
+ping :: (n: s64) -> s64 { if n <= 0 return 0; return pong(n - 1); }
+pong :: (n: s64) -> s64 { if n <= 0 return 1; return ping(n - 1); }
+reaches_peek :: () -> u64 { return peek(); }
+cycle_out :: (n: s64) -> u64 { if n <= 0 return peek(); return cycle_back(n - 1); }
+cycle_back :: (n: s64) -> u64 { return cycle_out(n); }
+main :: () { twice(1); ping(2); reaches_peek(); cycle_out(1); }
+",
+        &[
+            "peek",
+            "add_one",
+            "twice",
+            "ping",
+            "pong",
+            "reaches_peek",
+            "cycle_out",
+            "cycle_back",
+        ],
+    );
+
+    assert_eq!(quiet, [false, true, true, true, true, false, false, false]);
+}

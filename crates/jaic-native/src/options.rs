@@ -79,6 +79,69 @@ pub struct Options {
     pub features: Option<String>,
     /// What a metaprogram's `Build_Options` asked of code generation (`None`: jaic's default).
     pub codegen: Codegen,
+    /// Where a backend that can keep compiled functions between builds keeps them.
+    pub code_store: Option<CodeStore>,
+}
+
+/// A place compiled functions are kept between builds, by a key the backend makes from
+/// everything the function's code depends on. A function found under its key is used as it is.
+#[derive(Clone)]
+pub struct CodeStore {
+    cache: std::sync::Arc<jaic::sema::unit_cache::UnitCache>,
+    found: std::sync::Arc<std::sync::atomic::AtomicU64>,
+    missed: std::sync::Arc<std::sync::atomic::AtomicU64>,
+}
+
+impl CodeStore {
+    /// The functions `cache` keeps.
+    #[must_use]
+    pub fn new(cache: std::sync::Arc<jaic::sema::unit_cache::UnitCache>) -> CodeStore {
+        CodeStore {
+            cache,
+            found: std::sync::Arc::default(),
+            missed: std::sync::Arc::default(),
+        }
+    }
+
+    /// The bytes kept under `key`, if any.
+    #[must_use]
+    pub fn get(&self, key: &str) -> Option<Vec<u8>> {
+        use std::sync::atomic::Ordering::Relaxed;
+
+        let bytes = self.cache.code(key);
+
+        if bytes.is_some() {
+            &self.found
+        } else {
+            &self.missed
+        }
+        .fetch_add(1, Relaxed);
+        bytes
+    }
+
+    /// Keeps `bytes` under `key`; they are written to the cache's files when it is flushed.
+    pub fn put(&self, key: &str, bytes: &[u8]) {
+        self.cache.put_code(key, bytes);
+    }
+
+    /// Writes the functions kept since the cache was last written.
+    pub fn flush(&self) {
+        self.cache.flush_code();
+    }
+
+    /// How many functions were found and how many were not, since this store was made.
+    #[must_use]
+    pub fn counts(&self) -> (u64, u64) {
+        use std::sync::atomic::Ordering::Relaxed;
+
+        (self.found.load(Relaxed), self.missed.load(Relaxed))
+    }
+}
+
+impl std::fmt::Debug for CodeStore {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("CodeStore")
+    }
 }
 
 /// Code generation choices from `Build_Options` and its `llvm_options`

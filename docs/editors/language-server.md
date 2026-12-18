@@ -51,7 +51,7 @@ The server reads these settings. Each editor page shows where to set them.
 | `codeLens.run` | `true` | Run and debug lenses over `main`. |
 | `formatter.path` | empty | The `jaifmt` to use. Empty looks next to the server, then on `PATH`. |
 | `trusted` | `true` | `false` runs no compile-time code ([workspace trust](workspace-trust.md)). |
-| `compileTime.runInEditor` | `true` | In a trusted workspace, run compile-time code with the real environment and compile-time services. `false` runs it in a sandbox ([what compile-time code can do](#compile-time-code-in-the-editor)). |
+| `compileTime.runInEditor` | `true` | In a trusted workspace, run compile-time code with the real environment, compile-time services and real processes. `false` runs it in a sandbox ([what compile-time code can do](#compile-time-code-in-the-editor)). |
 | `indexing` | asks | `programs` checks the project except its test programs, `all` checks every file and `open` checks only open files. Unset, the editor asks the first time you open a project and remembers the answer. |
 
 Environment variables are in the [reference](../tools/environment.md).
@@ -61,11 +61,11 @@ Environment variables are in the [reference](../tools/environment.md).
 In a trusted workspace the server runs your `#run` code to show its value as an inlay hint after the `#run`, and to check the code that depends on it.
 
 - **Clock.** Reading the time gives the real time (UTC). A `#run` that reads the clock keeps the value from its last evaluation. It runs again only when its body or something it reads changes, not as time passes. Its hover says when it was evaluated, and the build uses its own time.
-- **Processes.** The editor does not start processes (`run_command`, `create_process`). A `#run` that tries shows `= (needs the build: starts a process)` and no value, even when the code has a fallback for a failed process, because the fallback is not what the build computes. The hover explains it.
+- **Processes.** With `compileTime.runInEditor` on, `run_command` and `create_process` start the program for real, in the project's folder and with the server's environment, so a `#run` that runs `git rev-parse --short HEAD` shows the real revision. The value is a snapshot of that run, and the hover says what ran and when (`Ran git rev-parse --short HEAD at 14:03:22 UTC`). A program may run for five seconds and the code may read one mebibyte of its output; a program that goes over is killed and the hint shows `= (timed out)` or `= (too much output)` with no value. A program the code gives no pipe for its output has its output dropped. Starting programs works on macOS and Linux. On Windows, and with the setting off, a `#run` that tries shows `= (needs the build: starts a process)` and no value, even when the code has a fallback for a failed process, because the fallback is not what the build computes. "Replace #run with its value" is not offered for a value a program produced.
 - **Environment.** With `compileTime.runInEditor` on, `getenv` reads the real environment. Off, the sandbox hides it, and a `#run` that reads a variable shows `(needs the build: reads the environment)`. "Replace #run with its value" is not offered for a value that needed the build or read the clock.
 - **Files.** Reads see your open buffers and the files on disk. Writes stay in memory and never reach the disk, and the editor produces no executables or objects.
 - **Network.** Not available; the code fails at its place.
-- **Edits.** Changing a `#run` block, or a procedure it calls, runs it again, as a fresh check would.
+- **Edits.** Changing a `#run` block, or a procedure it calls, runs it again, as a fresh check would. A `#run` that started a program keeps its value across every other edit: a comment, or a declaration its code does not name directly or through the declarations it names, does not start the program again. Edits made in quick succession are one check, started when typing pauses.
 
 An untrusted workspace runs none of this ([workspace trust](workspace-trust.md)).
 

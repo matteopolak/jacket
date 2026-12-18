@@ -15,6 +15,7 @@ mod function;
 mod inst;
 mod intrinsics;
 mod isa;
+mod record;
 mod unwind;
 mod wide_int;
 
@@ -185,6 +186,7 @@ pub fn emit_objects(program: &mut Program, options: &Options, path: &Path) -> R<
 
     check_program(program, isa::arch(target)?)?;
     let isa = isa::target_isa(target, options)?;
+    let near_isa = isa::near_isa(target, options)?;
     let mut builder = ObjectBuilder::new(
         isa.clone(),
         "jai",
@@ -194,7 +196,11 @@ pub fn emit_objects(program: &mut Program, options: &Options, path: &Path) -> R<
 
     builder.per_function_section(options.codegen.function_sections == Some(true));
     let mut module = ObjectModule::new(builder);
-    let mut symbols = Symbols::declare(&mut module, program, target)?;
+    let func_identities = options
+        .code_store
+        .is_some()
+        .then(|| record::func_identities(program));
+    let mut symbols = Symbols::declare(&mut module, program, target, func_identities.as_deref())?;
     let arch = isa::arch(target)?;
     let layout = target.data_layout();
 
@@ -206,11 +212,13 @@ pub fn emit_objects(program: &mut Program, options: &Options, path: &Path) -> R<
         let shared = Shared {
             program: &*program,
             isa: &*isa,
+            near_isa: near_isa.as_deref(),
             target,
             arch,
             layout,
             symbols: &symbols,
             debug_info: options.debug_info,
+            code_cache: None,
             check_failed_sig: None,
             call_site_sigs: std::sync::Mutex::default(),
         };
@@ -222,6 +230,20 @@ pub fn emit_objects(program: &mut Program, options: &Options, path: &Path) -> R<
     // The functions leave the program, each to be freed as soon as it is compiled. The data does
     // not wait for the code: its bytes go into the object now, and the globals are freed before
     // any function is compiled.
+    // Made while the program still has its functions and globals: it keys each function by the
+    // signatures and globals it names.
+    let code_cache = options
+        .code_store
+        .clone()
+        .zip(func_identities)
+        .map(|(store, funcs)| {
+            record::CodeCache::new(
+                store,
+                program,
+                funcs,
+                session_key(options, target, &*isa, near_isa.as_deref()),
+            )
+        });
     let check_failed_sig = program
         .check_failed
         .and_then(|id| program.func(id))
@@ -235,11 +257,13 @@ pub fn emit_objects(program: &mut Program, options: &Options, path: &Path) -> R<
     let shared = Shared {
         program: &*program,
         isa: &*isa,
+        near_isa: near_isa.as_deref(),
         target,
         arch,
         layout,
         symbols: &symbols,
         debug_info: options.debug_info,
+        code_cache,
         check_failed_sig,
         call_site_sigs,
     };
@@ -249,7 +273,9 @@ pub fn emit_objects(program: &mut Program, options: &Options, path: &Path) -> R<
     // so the code is held once, not once as compiled and once more in the object.
     let mut defined = Defined::default();
 
-    compile_all(&shared, &bodies, |unit| defined.define(&mut module, unit))?;
+    compile_all(&shared, &bodies, |unit| {
+        defined.define(&mut module, &symbols, unit)
+    })?;
 
     if let Some(&id) = symbols.helpers.get(&data::Helper::NullFail) {
         let mut ctx = cranelift_codegen::Context::new();
@@ -258,7 +284,8 @@ pub fn emit_objects(program: &mut Program, options: &Options, path: &Path) -> R<
         ctx.func = checks::null_fail_function(&shared, &mut fb)?;
         defined.define(
             &mut module,
-            finish(&shared, id, "jaic.null_fail".into(), &mut ctx, None)?,
+            &symbols,
+            finish(shared.isa, id, "jaic.null_fail".into(), &mut ctx, None)?,
         )?;
     }
 
@@ -266,6 +293,7 @@ pub fn emit_objects(program: &mut Program, options: &Options, path: &Path) -> R<
         if let Some(code) = helper.machine_code(shared.arch) {
             defined.define(
                 &mut module,
+                &symbols,
                 Compiled {
                     id,
                     name: format!("{helper:?}"),
@@ -314,7 +342,16 @@ struct Defined {
 
 impl Defined {
     /// Puts `unit`'s code and relocations in `module` and keeps what the rest needs.
-    fn define(&mut self, module: &mut ObjectModule, unit: Compiled) -> R<()> {
+    fn define(
+        &mut self,
+        module: &mut ObjectModule,
+        symbols: &Symbols,
+        mut unit: Compiled,
+    ) -> R<()> {
+        for reloc in &mut unit.relocs {
+            symbols.place_global(reloc);
+        }
+
         stages::time(Stage::Emit, || {
             module
                 .define_function_bytes(unit.id, unit.alignment, &unit.code, &unit.relocs)
@@ -756,12 +793,17 @@ type DebugInput = (
 pub(crate) struct Shared<'a> {
     pub(crate) program: &'a Program,
     pub(crate) isa: &'a dyn cranelift_codegen::isa::TargetIsa,
+    /// The target for functions that name no imported symbol's address, where the target has one
+    /// (`isa::near_isa`).
+    pub(crate) near_isa: Option<&'a dyn cranelift_codegen::isa::TargetIsa>,
     pub(crate) target: jaic::target::Target,
     pub(crate) arch: jaic::abi::Arch,
     pub(crate) layout: jaic::layout::DataLayout,
     pub(crate) symbols: &'a Symbols,
     /// Whether to write debug information (`docs/targets/debug-info.md`).
     pub(crate) debug_info: bool,
+    /// The compiled functions of earlier builds, when the build keeps them.
+    pub(crate) code_cache: Option<record::CodeCache>,
     /// The lowering of each signature a call site needs, made once however many sites share it
     /// (a C-variadic call's signature includes its extra arguments' classes).
     /// The signature of `Program::check_failed`, read before the functions leave the program.
@@ -896,9 +938,22 @@ fn compile_body(
         .load(std::sync::atomic::Ordering::Relaxed)
         .then(std::time::Instant::now);
 
+    let legal = function::legalized(shared, func);
+    let keyed = shared.code_cache.as_ref().and_then(|cache| {
+        let key = stages::time(Stage::Lower, || cache.key(shared, &legal))?;
+
+        Some((cache, key))
+    });
+
+    if let Some((cache, key)) = &keyed
+        && let Some(hit) = cache.hit(shared, key, func, index, id, &name)
+    {
+        return Ok(hit);
+    }
+
     ctx.clear();
     let lowered = stages::time(Stage::Lower, || {
-        function::lower(shared, index, func, &mut ctx.func, fb)
+        function::lower(shared, index, &legal, &mut ctx.func, fb)
     })
     .map_err(|e| e.at(|| format!("in '{name}'")))?;
 
@@ -909,7 +964,12 @@ fn compile_body(
         lowered.homes,
     ));
     let instructions = ctx.func.dfg.num_insts();
-    let compiled = stages::time(Stage::Emit, || finish(shared, id, name.clone(), ctx, debug));
+    let (isa, cacheable) = (lowered.isa, lowered.cacheable);
+    let compiled = stages::time(Stage::Emit, || finish(isa, id, name.clone(), ctx, debug));
+
+    if let (Some((cache, key)), true, Ok(compiled)) = (keyed, cacheable, &compiled) {
+        cache.keep(shared, key, compiled);
+    }
 
     if let Some(started) = started {
         record_function(started.elapsed().as_secs_f64(), instructions, &name);
@@ -921,13 +981,13 @@ fn compile_body(
 /// Compile the function in `ctx` to machine code for function `id`; `debug` is program function
 /// index, source positions and variable homes, for its debug information.
 fn finish(
-    shared: &Shared,
+    isa: &dyn cranelift_codegen::isa::TargetIsa,
     id: FuncId,
     name: String,
     ctx: &mut cranelift_codegen::Context,
     debug: Option<DebugInput>,
 ) -> R<Compiled> {
-    ctx.compile(shared.isa, &mut ControlPlane::default())
+    ctx.compile(isa, &mut ControlPlane::default())
         .map_err(|e| format!("in '{name}': Cranelift failed: {:?}", e.inner))?;
     let compiled = ctx.compiled_code().expect("just compiled");
     let alignment = u64::from(compiled.buffer.alignment);
@@ -942,9 +1002,9 @@ fn finish(
         debuginfo::func_debug(index, name.clone(), first_line, locs, &homes, compiled)
     });
 
-    let unwind = if shared.isa.flags().unwind_info() {
+    let unwind = if isa.flags().unwind_info() {
         compiled
-            .create_unwind_info(shared.isa)
+            .create_unwind_info(isa)
             .map_err(|e| format!("in '{name}': unwind information: {e:?}"))?
     } else {
         None
@@ -959,6 +1019,29 @@ fn finish(
         debug,
         unwind,
     })
+}
+
+/// What every function's key starts with: the target, the backend and the options that change
+/// the code it makes.
+fn session_key(
+    options: &Options,
+    target: jaic::target::Target,
+    isa: &dyn cranelift_codegen::isa::TargetIsa,
+    near: Option<&dyn cranelift_codegen::isa::TargetIsa>,
+) -> jaic::fingerprint::Fingerprint {
+    use std::hash::Hash;
+
+    let mut print = jaic::fingerprint::Fingerprint::new("cranelift code");
+
+    VERSION.hash(&mut print);
+    target.to_string().hash(&mut print);
+    options.debug_info.hash(&mut print);
+    options.codegen.function_sections.hash(&mut print);
+    options.codegen.frame_pointers.hash(&mut print);
+    options.codegen.macos_version.hash(&mut print);
+    isa.flags().to_string().hash(&mut print);
+    near.map(|isa| isa.flags().to_string()).hash(&mut print);
+    print
 }
 
 /// The Cranelift type of an IR scalar class.

@@ -446,7 +446,11 @@ impl Compiler {
     /// compared by spelling and not by symbol number (that follows the order names were first
     /// seen). Members named `_` share a name, so they go by their module's name, the path of
     /// their file below the module's folder, and their place in that file.
-    fn context_member_key(&self, decl: &ast::Decl, home: ScopeId) -> (String, String, String, u32) {
+    pub(in crate::sema) fn context_member_key(
+        &self,
+        decl: &ast::Decl,
+        home: ScopeId,
+    ) -> (String, String, String, u32) {
         let name = decl.names.first().map_or("", |n| n.name.as_str());
 
         if name != "_" {
@@ -485,6 +489,82 @@ impl Compiler {
 
             self.entity_mut(id).home = home;
         }
+    }
+
+    /// Add an `#add_context` met after the Context was laid out, because compile-time code
+    /// started before the file declaring it loaded. The member goes after the existing ones, so
+    /// their offsets hold, and fits in the room the compile-time context was allocated with; the
+    /// bytes of the new member in the live context are set to its default.
+    pub fn extend_context(
+        &mut self,
+        context: TypeId,
+        decl: &Arc<ast::Decl>,
+        home: ScopeId,
+        span: Span,
+    ) -> Result<()> {
+        let s = self.ty.types.as_struct(context).unwrap();
+        let struct_scope = self.ty.struct_asts[&s].scope;
+
+        if decl.kind == ast::DeclKind::Const {
+            self.add_context_constant(struct_scope, decl, home);
+            return Ok(());
+        }
+
+        let before = self.ty.types.struct_info(s).fields.len();
+
+        self.ty
+            .struct_asts
+            .get_mut(&s)
+            .unwrap()
+            .extra
+            .push((decl.clone(), home));
+        self.ty.types.struct_info_mut(s).layout = crate::types::LayoutState::Pending;
+        self.ty.default_images.remove(&context);
+        self.layout_struct(s, span)?;
+        let size = self.ty.types.struct_info(s).size;
+        let Some(global) = self.ct.context_global else {
+            return Ok(());
+        };
+        let capacity = self.out.program.globals[global.0 as usize].size;
+
+        if size > capacity {
+            return err_help(
+                Code::StructContextGottenBigger,
+                span,
+                format!(
+                    "the `Context` would grow to {size} bytes, but compile-time code needs it to fit in {capacity}"
+                ),
+                "make this `#add_context` member smaller, or declare it before the first `#run` that uses the context",
+            );
+        }
+
+        let from = self.ty.types.struct_info(s).fields[before..]
+            .iter()
+            .map(|f| f.offset)
+            .min()
+            .unwrap_or(size);
+
+        if let Some(image) = self.default_initializer(context, span)? {
+            let live = &mut self.out.program.globals[global.0 as usize];
+
+            live.init.resize(size as usize, 0);
+            let tail = (from as usize).min(image.bytes.len());
+
+            live.init[tail..image.bytes.len()].copy_from_slice(&image.bytes[tail..]);
+            live.relocs
+                .extend(image.relocs.iter().filter(|r| r.offset >= from).cloned());
+        }
+
+        self.ct
+            .interp
+            .initialize_global_tail(&self.out.program, global, from)
+            .map_err(|t| {
+                Box::new(crate::sema::Diagnostic::new(
+                    Code::RuntimeTrap,
+                    span,
+                    t.into_message(),
+                ))
+            })
     }
 }
 

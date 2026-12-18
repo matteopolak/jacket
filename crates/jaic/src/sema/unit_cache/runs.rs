@@ -9,6 +9,7 @@
 use std::sync::Arc;
 
 use super::bodies::{Counts, InstArg, SymArg};
+use crate::fingerprint::Fingerprint;
 use crate::ide::Recorder;
 use crate::intern::Sym;
 use crate::ir::{self, RelocTarget};
@@ -27,7 +28,7 @@ pub enum StoredValue {
 }
 
 impl StoredValue {
-    pub(in crate::sema) fn of_value(value: &Value) -> Option<StoredValue> {
+    pub(crate) fn of_value(value: &Value) -> Option<StoredValue> {
         Some(match value {
             Value::Int(n) => StoredValue::Int(*n),
             Value::Bool(b) => StoredValue::Bool(*b),
@@ -48,6 +49,18 @@ impl StoredValue {
             })),
         }
     }
+}
+
+/// What an editor keeps of a run that started programs, so a check that changed nothing the run
+/// could have read does not start them again: the values it gave, a print of the source it could
+/// have depended on, and what it did.
+#[derive(Debug)]
+pub struct RunSnapshot {
+    pub depends: u64,
+    pub values: Vec<StoredValue>,
+    /// The last program it started as a command line, and when (seconds since 1970).
+    pub ran: Option<(String, u64)>,
+    pub clock_at: Option<u64>,
 }
 
 /// What the cache holds for a run about to start.
@@ -325,7 +338,7 @@ impl Compiler {
             true
         });
 
-        let mut print = Fingerprint::new();
+        let mut print = Fingerprint::new("run fingerprint");
 
         copy.display_name().hash(&mut print);
         copy.sig.params.hash(&mut print);
@@ -363,41 +376,13 @@ impl Compiler {
     }
 }
 
-/// Two 64-bit hashes of what is written, as one number.
-struct Fingerprint(std::hash::DefaultHasher, std::hash::DefaultHasher);
-
-impl Fingerprint {
-    fn new() -> Fingerprint {
-        let mut second = std::hash::DefaultHasher::new();
-
-        std::hash::Hasher::write(&mut second, b"run fingerprint");
-        Fingerprint(std::hash::DefaultHasher::new(), second)
-    }
-
-    fn finish128(&self) -> u128 {
-        (u128::from(std::hash::Hasher::finish(&self.0)) << 64)
-            | u128::from(std::hash::Hasher::finish(&self.1))
-    }
-}
-
-impl std::hash::Hasher for Fingerprint {
-    fn write(&mut self, bytes: &[u8]) {
-        std::hash::Hasher::write(&mut self.0, bytes);
-        std::hash::Hasher::write(&mut self.1, bytes);
-    }
-
-    fn finish(&self) -> u64 {
-        std::hash::Hasher::finish(&self.0)
-    }
-}
-
 /// What global `n` stands for in a fingerprint: its name and layout, and what its bytes and
 /// pointers are.
 fn global_fingerprint(program: &ir::Program, n: usize) -> Option<u128> {
     use std::hash::Hash;
 
     let g = program.globals.get(n)?;
-    let mut print = Fingerprint::new();
+    let mut print = Fingerprint::new("run fingerprint");
 
     (&g.name, g.size, g.align).hash(&mut print);
     g.init.hash(&mut print);

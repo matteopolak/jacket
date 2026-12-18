@@ -72,10 +72,11 @@ pub struct IdeExpansion {
     pub effects: IdeEffects,
 }
 
-/// What a `#run` asked of its host: the clock, which is read for real and so a snapshot, and
-/// what a sandbox answers with a stand-in. A `#run` that started a process or read an
-/// environment variable the sandbox hides did not compute a value the build would.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+/// What a `#run` asked of its host: the clock, which is read for real and so a snapshot, programs
+/// the editor started for real (also a snapshot), and what a sandbox answers with a stand-in. A
+/// `#run` that tried to start a process the editor refused, or read an environment variable the
+/// sandbox hides, did not compute a value the build would.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct IdeEffects {
     /// Seconds since 1970 when the code read the clock (the last time it was evaluated).
     pub clock_at: Option<u64>,
@@ -83,32 +84,59 @@ pub struct IdeEffects {
     pub process: bool,
     /// It read an environment variable the sandbox hides.
     pub environment: bool,
+    /// The last program it started for real, as a command line, and the seconds since 1970 it
+    /// was started at.
+    pub ran: Option<(String, u64)>,
+    /// A program it started ran past the time limit and was killed.
+    pub timed_out: bool,
+    /// Its programs wrote more than the editor reads, and were killed.
+    pub too_much_output: bool,
 }
 
 impl IdeEffects {
-    /// What the host was asked between the readings `before` and `after`.
-    pub fn between(before: crate::interp::Effects, after: crate::interp::Effects) -> Self {
+    /// What the host was asked between the readings `before` and `after`; `command` is the
+    /// last program the host started.
+    pub fn between(
+        before: crate::interp::Effects,
+        after: crate::interp::Effects,
+        command: Option<String>,
+    ) -> Self {
+        let now = || {
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map_or(0, |d| d.as_secs())
+        };
+
         Self {
-            clock_at: (after.clock != before.clock).then(|| {
-                std::time::SystemTime::now()
-                    .duration_since(std::time::UNIX_EPOCH)
-                    .map_or(0, |d| d.as_secs())
-            }),
+            clock_at: (after.clock != before.clock).then(now),
             process: after.process != before.process,
             environment: after.environment != before.environment,
+            ran: command
+                .filter(|_| after.spawned != before.spawned)
+                .map(|command| (command, now())),
+            timed_out: after.timed_out != before.timed_out,
+            too_much_output: after.capped != before.capped,
         }
     }
 
     /// The value would differ in the build: a stand-in answered for something the sandbox
     /// cannot do.
-    pub fn stand_in(self) -> bool {
+    pub fn stand_in(&self) -> bool {
         self.process || self.environment
+    }
+
+    /// A program it started was stopped before it finished, so the value is not its answer.
+    pub fn cut_short(&self) -> bool {
+        self.timed_out || self.too_much_output
     }
 
     fn merge(&mut self, other: Self) {
         self.clock_at = other.clock_at.or(self.clock_at);
         self.process |= other.process;
         self.environment |= other.environment;
+        self.ran = other.ran.or(self.ran.take());
+        self.timed_out |= other.timed_out;
+        self.too_much_output |= other.too_much_output;
     }
 }
 

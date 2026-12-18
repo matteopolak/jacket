@@ -258,9 +258,20 @@ fn a_breakpoint_in_generated_text_applies_to_the_next_build_with_the_same_text()
         (child, client)
     };
 
-    // Two builds of the same text stop at the same line of it.
-    for _ in 0..2 {
-        let (child, mut client) = build(&address);
+    // VS Code writes the address without the empty host and with an encoded query.
+    let vscode = {
+        let (file, at) = address.rsplit_once('?').unwrap();
+
+        format!(
+            "{}?{}",
+            file.replacen("jai-expansion:///", "jai-expansion:/", 1),
+            at.replace(':', "%3A")
+        )
+    };
+
+    // Two builds of the same text stop at the same line of it, however the editor names it.
+    for named in [&address, &vscode] {
+        let (child, mut client) = build(named);
 
         client.event("stopped");
         assert_eq!(top_frame(&mut client), ("triple".to_string(), 2));
@@ -297,6 +308,43 @@ fn a_breakpoint_in_generated_text_applies_to_the_next_build_with_the_same_text()
         "{changed:?}"
     );
 
+    std::fs::remove_dir_all(&folder).unwrap();
+}
+
+/// The editor may name the file through a symlink; the debugger answers in the editor's spelling.
+#[cfg(unix)]
+#[test]
+fn generated_text_is_answered_in_the_spelling_the_editor_used() {
+    let folder = std::env::temp_dir().join(format!("jaic-spelling-{}", std::process::id()));
+    let link = std::env::temp_dir().join(format!("jaic-spelling-link-{}", std::process::id()));
+
+    std::fs::create_dir_all(&folder).unwrap();
+    std::fs::copy(fixture("insert.jai"), folder.join("insert.jai")).unwrap();
+    std::os::unix::fs::symlink(&folder, &link).unwrap();
+
+    let spelled =
+        jaic::generated::uri(&link.join("insert.jai").to_string_lossy(), 6, 0, &triple(3));
+    let (child, mut client) = stdio(&folder.join("insert.jai").to_string_lossy());
+
+    client.ok("initialize", json!({"adapterID": "jai"}));
+    client.ok("launch", json!({}));
+    client.ok(
+        "setBreakpoints",
+        json!({"source": {"path": spelled}, "breakpoints": [{"line": 2}]}),
+    );
+    client.ok("configurationDone", json!({}));
+    client.event("stopped");
+
+    let trace = client.ok("stackTrace", json!({"threadId": 1}));
+
+    assert_eq!(trace["stackFrames"][0]["source"]["path"], spelled);
+    client.ok(
+        "setBreakpoints",
+        json!({"source": {"path": spelled}, "breakpoints": []}),
+    );
+    client.ok("continue", json!({"threadId": 1}));
+    finish(child, client);
+    std::fs::remove_file(&link).unwrap();
     std::fs::remove_dir_all(&folder).unwrap();
 }
 

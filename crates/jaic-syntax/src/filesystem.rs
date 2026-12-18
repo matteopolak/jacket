@@ -94,10 +94,10 @@ const RACY_WINDOW: std::time::Duration = std::time::Duration::from_secs(2);
 /// could still leave its times as they are.
 fn is_racy(meta: &std::fs::Metadata) -> bool {
     let now = std::time::SystemTime::now();
-    let mut newest = meta.modified().ok();
+    let newest = meta.modified().ok();
 
     #[cfg(unix)]
-    {
+    let newest = {
         use std::os::unix::fs::MetadataExt;
 
         let changed = u64::try_from(meta.ctime()).ok().map(|secs| {
@@ -105,8 +105,8 @@ fn is_racy(meta: &std::fs::Metadata) -> bool {
                 + std::time::Duration::new(secs, u32::try_from(meta.ctime_nsec()).unwrap_or(0))
         });
 
-        newest = newest.max(changed);
-    }
+        newest.max(changed)
+    };
 
     newest.is_none_or(|time| {
         now.duration_since(time).is_ok_and(|age| age < RACY_WINDOW) || time > now

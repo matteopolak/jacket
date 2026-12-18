@@ -30,7 +30,10 @@ mod native {
     /// This build cannot write native output.
     pub(crate) const HAS_NATIVE_BACKEND: bool = false;
 
-    pub(crate) fn native_backend(_cli: &Cli) -> NoBackend {
+    pub(crate) fn native_backend(
+        _cli: &Cli,
+        _cache: Option<std::sync::Arc<jaic::sema::unit_cache::UnitCache>>,
+    ) -> NoBackend {
         NoBackend
     }
 
@@ -160,7 +163,7 @@ pub(super) fn build(
         );
     }
 
-    let mut backend = native_backend(cli);
+    let mut backend = native_backend(cli, compiler.options.unit_cache.clone());
     let caps = backend.capabilities(&settings);
 
     timings::time("prepare output", || {

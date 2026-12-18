@@ -19,6 +19,10 @@ use super::data::{ForeignSym, Helper};
 use super::debuginfo::{Home, SrcLoc};
 use super::{R, Shared, call_site_extra, call_site_sig_of, clif_ty};
 
+/// The namespace of the external names that stand for a program global (`Cx::global_addr`); the
+/// module's own are 0 for functions and 1 for data.
+pub(crate) const GLOBAL_NAMESPACE: u32 = 2;
+
 /// What a call goes through.
 pub(crate) enum Target {
     Direct(ir::FuncRef),
@@ -49,6 +53,8 @@ pub(crate) struct Cx<'a, 'f> {
     /// Imported functions, by Cranelift id (one import per callee and signature).
     func_refs: HashMap<FuncId, ir::FuncRef>,
     data_refs: HashMap<DataId, ir::GlobalValue>,
+    /// The program's globals this function names, by global number (`GLOBAL_NAMESPACE`).
+    global_refs: HashMap<u32, ir::GlobalValue>,
     /// The source positions of the function's code; an instruction's `ir::SourceLoc` indexes this.
     locs: Vec<SrcLoc>,
     /// Per IR slot: its stack slot, unless it is over-aligned and its address is rounded up.
@@ -58,35 +64,53 @@ pub(crate) struct Cx<'a, 'f> {
     watch: Vec<Option<ir::StackSlot>>,
     /// With debug information, per `FuncDebug::vars` entry: where the variable is.
     homes: Vec<Option<Home>>,
+    /// Compiled for `Shared::near_isa`: every function and symbol is one the linker reaches
+    /// directly, and the offset of a constant is the relocation's.
+    pub(crate) near: bool,
 }
 
 /// A lowered function and what its debug information needs.
-pub(crate) struct LoweredFunc {
+pub(crate) struct LoweredFunc<'a> {
+    /// The target to compile it for (`Cx::near`).
+    pub(crate) isa: &'a dyn cranelift_codegen::isa::TargetIsa,
+    /// Its code does not depend on anything of this build but what its key names.
+    pub(crate) cacheable: bool,
     pub(crate) locs: Vec<SrcLoc>,
     pub(crate) homes: Vec<Option<Home>>,
 }
 
-/// Lower program function `index` into `f`, a Cranelift function whose storage is reused.
-pub(crate) fn lower(
-    shared: &Shared,
+/// What the backend lacks is calls to soft-numbers procedures (`ir::legalize_func`); the rest of
+/// the program is read as it is. Lowering takes the function in this form.
+pub(crate) fn legalized<'f>(shared: &Shared, func: &'f Func) -> std::borrow::Cow<'f, Func> {
+    jaic::ir::legalize_func(func, crate::capabilities(shared.arch), true, &|name| {
+        shared.program.soft_float_routines.get(name).copied()
+    })
+}
+
+/// Lower program function `index`, as [`legalized`] made it, into `f`, a Cranelift function whose
+/// storage is reused.
+pub(crate) fn lower<'s>(
+    shared: &Shared<'s>,
     index: usize,
     func: &Func,
     f: &mut ir::Function,
     fb: &mut FunctionBuilderContext,
-) -> R<LoweredFunc> {
-    // What the backend lacks is calls to soft-numbers procedures; the rest of the program is read
-    // as it is.
-    let func = &*jaic::ir::legalize_func(func, crate::capabilities(shared.arch), true, &|name| {
-        shared.program.soft_float_routines.get(name).copied()
-    });
+) -> R<LoweredFunc<'s>> {
     let lowered = shared.symbols.func_sigs[index]
         .as_ref()
         .ok_or("function has no signature")?;
+
+    // Where the target has a second form that reaches the object's own symbols directly, a
+    // function that takes no imported symbol's address is compiled for it.
+    let near = shared.near_isa.filter(|_| !names_imported_address(func));
+    let isa = near.unwrap_or(shared.isa);
 
     f.clear();
     f.signature.clone_from(&lowered.sig);
     let b = FunctionBuilder::new(f, fb);
     let mut cx = Cx::new(shared, func, b);
+
+    cx.near = near.is_some();
 
     cx.body(lowered)?;
     cx.b.seal_all_blocks();
@@ -94,9 +118,21 @@ pub(crate) fn lower(
     let (locs, homes) = (cx.locs, cx.homes);
 
     Ok(LoweredFunc {
+        isa,
+        // A position independent `AArch64` function holds the place of its constants in its code.
+        cacheable: shared.near_isa.is_none() || near.is_some(),
         locs,
         homes,
     })
+}
+
+/// Whether `func` takes the address of a symbol that may be in another object or library: that
+/// address is reached through the GOT, which only the position independent target does.
+fn names_imported_address(func: &Func) -> bool {
+    func.blocks
+        .iter()
+        .flat_map(|b| &b.insts)
+        .any(|i| matches!(i, jaic::ir::Inst::ForeignAddr { .. }))
 }
 
 impl<'a, 'f> Cx<'a, 'f> {
@@ -114,10 +150,12 @@ impl<'a, 'f> Cx<'a, 'f> {
             reg_ret: None,
             func_refs: HashMap::default(),
             data_refs: HashMap::default(),
+            global_refs: HashMap::default(),
             locs: Vec::new(),
             slot_ids: Vec::with_capacity(func.slots.len()),
             watch: Vec::new(),
             homes: Vec::new(),
+            near: false,
         }
     }
 
@@ -527,7 +565,7 @@ impl<'a, 'f> Cx<'a, 'f> {
         let r = self.b.import_function(ir::ExtFuncData {
             name: ir::ExternalName::user(name),
             signature,
-            colocated: self.sh.symbols.is_local(id),
+            colocated: self.near || self.sh.symbols.is_local(id),
             patchable: false,
         });
 
@@ -550,13 +588,54 @@ impl<'a, 'f> Cx<'a, 'f> {
             let gv = self.b.create_global_value(ir::GlobalValueData::Symbol {
                 name: ir::ExternalName::user(name),
                 offset: ir::immediates::Imm64::new(0),
-                colocated: local,
+                colocated: local || self.near,
                 tls: false,
             });
 
             self.data_refs.insert(id, gv);
             gv
         };
+        self.b.ins().symbol_value(types::I64, gv)
+    }
+
+    /// The address of program global `global`. The relocation names the global, not the object it
+    /// lives in, so the code is the same whichever constants share that object; the object and
+    /// the offset in it are found when the function is put in the module (`Symbols::place`).
+    pub(crate) fn global_addr(&mut self, global: u32) -> Value {
+        // A position independent function reaches the object through the GOT, which has
+        // no place for an offset: the constant's place is in its code.
+        if self.sh.near_isa.is_some() && !self.near {
+            let id = self.sh.symbols.globals[global as usize];
+            let mut v = self.data_addr(id, true);
+
+            if let Some(offset) = self.sh.symbols.offsets[global as usize] {
+                v = self.b.ins().iadd_imm_u(v, i64::from(offset));
+            }
+
+            return v;
+        }
+
+        let gv = if let Some(&gv) = self.global_refs.get(&global) {
+            gv
+        } else {
+            let name = self
+                .b
+                .func
+                .declare_imported_user_function(ir::UserExternalName {
+                    namespace: GLOBAL_NAMESPACE,
+                    index: global,
+                });
+            let gv = self.b.create_global_value(ir::GlobalValueData::Symbol {
+                name: ir::ExternalName::user(name),
+                offset: ir::immediates::Imm64::new(0),
+                colocated: true,
+                tls: false,
+            });
+
+            self.global_refs.insert(global, gv);
+            gv
+        };
+
         self.b.ins().symbol_value(types::I64, gv)
     }
 
@@ -800,21 +879,47 @@ impl<'a, 'f> Cx<'a, 'f> {
         self.coerce(v, want)
     }
 
+    /// How `size` bytes are accessed as loads and stores: the widest integer (at most 8 bytes)
+    /// that divides `size` and how many of them, or `None` where a call to the C library is
+    /// cheaper (more than four accesses). The frontend's own helpers for this make that call
+    /// themselves, as a call to a function that may be far away; a function compiled for
+    /// `Shared::near_isa` cannot make one without a text relocation (`Cx::call_mem`).
+    fn small_accesses(size: u64) -> Option<(ir::Type, u64, u64)> {
+        let width = (size & size.wrapping_neg()).min(8);
+        let ty = ir::Type::int((width * 8) as u16).expect("an integer width");
+        let count = size / width;
+
+        (count <= 4).then_some((ty, width, count))
+    }
+
     /// Copy `size` bytes from `src` to `dst` (non-overlapping).
     pub(crate) fn copy(&mut self, dst: Value, src: Value, size: u64) {
         if size == 0 {
             return;
         }
 
-        let config = self.sh.isa.frontend_config();
+        if size <= INLINE_COPY_MAX
+            && let Some((ty, width, count)) = Self::small_accesses(size)
+        {
+            // All the loads first, as the frontend's copy does.
+            let loaded: Vec<(Value, i32)> = (0..count)
+                .map(|i| {
+                    let offset = (width * i) as i32;
 
-        if size <= INLINE_COPY_MAX {
-            self.b
-                .emit_small_memory_copy(config, dst, src, size, 1, 1, true, MemFlagsData::new());
+                    (
+                        self.b.ins().load(ty, MemFlagsData::new(), src, offset),
+                        offset,
+                    )
+                })
+                .collect();
+
+            for (value, offset) in loaded {
+                self.b.ins().store(MemFlagsData::new(), value, dst, offset);
+            }
         } else {
             let n = self.b.ins().iconst(types::I64, size as i64);
 
-            self.b.call_memcpy(config, dst, src, n);
+            self.call_mem(ir::LibCall::Memcpy, &[dst, src, n]);
         }
     }
 
@@ -824,17 +929,51 @@ impl<'a, 'f> Cx<'a, 'f> {
             return;
         }
 
-        let config = self.sh.isa.frontend_config();
+        if size <= INLINE_COPY_MAX
+            && let Some((ty, width, count)) = Self::small_accesses(size)
+        {
+            let zero = self.b.ins().iconst(ty, 0);
 
-        if size <= INLINE_COPY_MAX {
-            self.b
-                .emit_small_memset(config, dst, 0, size, 1, MemFlagsData::new());
+            for i in 0..count {
+                self.b
+                    .ins()
+                    .store(MemFlagsData::new(), zero, dst, (width * i) as i32);
+            }
         } else {
             let zero = self.b.ins().iconst(types::I8, 0);
             let n = self.b.ins().iconst(types::I64, size as i64);
 
-            self.b.call_memset(config, dst, zero, n);
+            self.call_mem(ir::LibCall::Memset, &[dst, zero, n]);
         }
+    }
+
+    /// Calls the C library's `memcpy`, `memmove` or `memset` with the arguments `args` (the
+    /// byte of a `memset` as an 8-bit value). The frontend's own calls to them name the function
+    /// as one that may be far away, which a function compiled for `Shared::near_isa` cannot
+    /// do without a text relocation.
+    pub(crate) fn call_mem(&mut self, lib: ir::LibCall, args: &[Value]) {
+        let ptr = types::I64;
+        let mut sig = ir::Signature::new(self.sh.symbols.call_conv);
+        let mut args = args.to_vec();
+
+        if lib == ir::LibCall::Memset {
+            args[1] = self.b.ins().uextend(types::I32, args[1]);
+            sig.params
+                .extend([ptr, types::I32, ptr].map(ir::AbiParam::new));
+        } else {
+            sig.params.extend([ptr; 3].map(ir::AbiParam::new));
+        }
+
+        sig.returns.push(ir::AbiParam::new(ptr));
+        let signature = self.b.import_signature(sig);
+        let callee = self.b.import_function(ir::ExtFuncData {
+            name: ir::ExternalName::LibCall(lib),
+            signature,
+            colocated: self.near,
+            patchable: false,
+        });
+
+        self.b.ins().call(callee, &args);
     }
 
     /// `x != 0` for a branch condition built here.

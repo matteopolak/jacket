@@ -338,6 +338,18 @@ def workspace_flags(mode, windowed, metadata):
     return ["-no_workspace_output"] if quiet else []
 
 
+# Seconds one case may take. Upstream projects run whole test suites (the interpreted run of
+# `star-math-extensions-test` alone takes about 20 s), which a loaded machine stretches past a minute;
+# the nightly sweep gives them 600.
+CASE_TIMEOUT = 60.0
+UPSTREAM_TIMEOUT = 600.0
+
+
+def default_timeout(sets: list[str]) -> float:
+    """The per-case limit when `--timeout` is not given: the upstream limit if any set is `upstream`."""
+    return UPSTREAM_TIMEOUT if "upstream" in sets else CASE_TIMEOUT
+
+
 def run_limited(command, cwd, timeout, limit_bytes, jaic=True, environment=None):
     """Runs `command` with jaic's exact allocation limit armed, killing it on timeout. Returns
     (stdout, stderr, code), with code -1 and a one-line verdict as stderr when a limit stopped it.
@@ -612,7 +624,12 @@ def main():
         help="run upstream cases without the sandbox (otherwise refused where none exists, except on CI)",
     )
     ap.add_argument("--verbose", "-v", action="store_true")
-    ap.add_argument("--timeout", type=float, default=60)
+    ap.add_argument(
+        "--timeout",
+        type=float,
+        default=None,
+        help=f"seconds a case may take (default: {UPSTREAM_TIMEOUT:g} for `upstream`, {CASE_TIMEOUT:g} for the others)",
+    )
     ap.add_argument(
         "--memory-limit",
         type=float,
@@ -673,6 +690,8 @@ def main():
         "(report with tools/coverage/report.py); implies --native",
     )
     a = ap.parse_args()
+    if a.timeout is None:
+        a.timeout = default_timeout(a.sets)
     # Cases run in their own directory, so a relative path would not resolve there.
     a.jaic = str(Path(a.jaic).resolve())
     if a.sanitize or a.opt or a.coverage or a.backend:

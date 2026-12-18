@@ -196,7 +196,9 @@ impl Session {
         };
         let body = match e.kind {
             IdeExpansionKind::Run => {
-                let mut out = if let Some(why) = super::hovers::needs_build(e.effects) {
+                let mut out = if let Some((label, note)) = super::hovers::cut_short(&e.effects) {
+                    format!("// {what} ({label}).\n// {note}\n")
+                } else if let Some(why) = super::hovers::needs_build(&e.effects) {
                     format!(
                         "// {what} needs the build ({why}).\n// {}\n",
                         super::hovers::needs_build_note(&why)
@@ -204,7 +206,13 @@ impl Session {
                 } else {
                     let mut value = format!("// Value of {what} ({}):\n", e.detail);
 
-                    if let Some(note) = super::hovers::clock_note(e.effects) {
+                    for note in [
+                        super::hovers::clock_note(&e.effects),
+                        super::hovers::ran_note(&e.effects),
+                    ]
+                    .into_iter()
+                    .flatten()
+                    {
                         value.push_str(&format!("// {note}\n"));
                     }
 

@@ -103,4 +103,118 @@ impl Func {
 
         true
     }
+
+    /// Writes the function's instructions and terminators to `state` as `Hash` would, with each
+    /// number outside the function replaced by what `number` says for it, so the same function
+    /// in a program that numbered things otherwise writes the same bytes. Unlike
+    /// [`Func::visit_refs`] it changes nothing, so the function need not be copied, and it
+    /// reads the function with native debug information too.
+    pub fn hash_with_refs<H: std::hash::Hasher>(
+        &self,
+        state: &mut H,
+        mut number: impl FnMut(RefKind, u32) -> u32,
+    ) {
+        use std::hash::Hash;
+
+        for block in &self.blocks {
+            for inst in &block.insts {
+                match inst {
+                    Inst::GlobalAddr {
+                        dst,
+                        global,
+                    } => {
+                        std::mem::discriminant(inst).hash(state);
+                        dst.hash(state);
+                        number(RefKind::Global, global.0).hash(state);
+                    }
+                    Inst::FuncAddr {
+                        dst,
+                        func,
+                    } => {
+                        std::mem::discriminant(inst).hash(state);
+                        dst.hash(state);
+                        number(RefKind::Func, func.0).hash(state);
+                    }
+                    Inst::ForeignAddr {
+                        dst,
+                        foreign,
+                    } => {
+                        std::mem::discriminant(inst).hash(state);
+                        dst.hash(state);
+                        number(RefKind::Foreign, foreign.0).hash(state);
+                    }
+                    Inst::Call(call) => {
+                        std::mem::discriminant(inst).hash(state);
+                        call.results.hash(state);
+
+                        match &call.callee {
+                            Callee::Func(f) => (0_u8, number(RefKind::Func, f.0)).hash(state),
+                            Callee::Foreign(f) => (1_u8, number(RefKind::Foreign, f.0)).hash(state),
+                            Callee::Indirect(value, sig) => (2_u8, value, sig).hash(state),
+                        }
+
+                        call.args.hash(state);
+                    }
+                    Inst::Loc {
+                        line,
+                        col,
+                        file,
+                        scope,
+                    } => {
+                        std::mem::discriminant(inst).hash(state);
+                        (line, col, number(RefKind::File, *file), scope).hash(state);
+                    }
+                    Inst::IConst {
+                        ..
+                    }
+                    | Inst::FConst {
+                        ..
+                    }
+                    | Inst::Bin {
+                        ..
+                    }
+                    | Inst::Un {
+                        ..
+                    }
+                    | Inst::Cmp {
+                        ..
+                    }
+                    | Inst::Conv {
+                        ..
+                    }
+                    | Inst::SlotAddr {
+                        ..
+                    }
+                    | Inst::Load {
+                        ..
+                    }
+                    | Inst::Store {
+                        ..
+                    }
+                    | Inst::PtrAdd {
+                        ..
+                    }
+                    | Inst::Copy {
+                        ..
+                    }
+                    | Inst::Zero {
+                        ..
+                    }
+                    | Inst::Intrinsic(_) => inst.hash(state),
+                }
+            }
+
+            block.term.hash(state);
+        }
+    }
+}
+
+/// What kind of thing a number outside a function names (`Func::hash_with_refs`).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum RefKind {
+    Func,
+    Global,
+    Foreign,
+    /// An index into `Program::file_paths`.
+    File,
 }

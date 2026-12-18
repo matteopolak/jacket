@@ -382,6 +382,7 @@ impl Cache {
     /// kept: its values were those of the other setting.
     pub(crate) fn set_run_in_editor(&mut self, on: bool) {
         if self.run_in_editor != on {
+            super::units::shared().clear_snapshots();
             self.forget_compiles();
             self.run_in_editor = on;
         }

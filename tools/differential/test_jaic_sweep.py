@@ -18,6 +18,13 @@ class ExampleCaseTests(unittest.TestCase):
                 self.assertIn("contains", expect, cid)
 
 
+class DefaultTimeoutTests(unittest.TestCase):
+    def test_upstream_projects_get_the_nightly_limit_and_other_sets_a_minute(self):
+        self.assertEqual(jaic_sweep.default_timeout(["upstream"]), 600)
+        self.assertEqual(jaic_sweep.default_timeout(["corpus", "upstream"]), 600)
+        self.assertEqual(jaic_sweep.default_timeout(["corpus", "negative"]), 60)
+
+
 class WorkspaceFlagsTests(unittest.TestCase):
     def test_an_interpreted_run_writes_no_workspace_output_unless_the_case_tests_the_write_phases(self):
         quiet = ["-no_workspace_output"]

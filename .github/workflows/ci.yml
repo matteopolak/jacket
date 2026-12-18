@@ -334,6 +334,7 @@ jobs:
           leg: ${{ strategy.job-index }}
           lld: 'true'
           font: 'false'
+          brew: mingw-w64
       - uses: ./.github/actions/native-libs-cache
       - name: Build the native helper libraries
         run: bash tools/native_libs/ci_native_deps.sh developer

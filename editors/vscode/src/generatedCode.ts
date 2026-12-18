@@ -3,7 +3,7 @@
 // for an `#insert` is the document the debugger stops in, and a breakpoint set in it applies to the
 // next build that makes the same text. Pure, so the unit tests can load it without the editor.
 
-export const EXPANSION_PREFIX = "jai-expansion://";
+export const EXPANSION_SCHEME = "jai-expansion:";
 
 /** Where a generated text was inserted: the `#insert`'s file, line and column (from 0), and a hash of the text. */
 export interface GeneratedSite {
@@ -15,8 +15,10 @@ export interface GeneratedSite {
 
 /** The site an address names, or undefined when it is not the address of generated text. */
 export function parseGenerated(address: string): GeneratedSite | undefined {
-  if (!address.startsWith(EXPANSION_PREFIX)) return undefined;
-  const rest = decoded(address.slice(EXPANSION_PREFIX.length));
+  // VS Code drops the empty host (`jai-expansion:/app/x.jai`).
+  if (!address.startsWith(EXPANSION_SCHEME)) return undefined;
+  const path = address.slice(EXPANSION_SCHEME.length);
+  const rest = decoded(path.startsWith("//") ? path.slice(2) : path);
   const mark = rest.lastIndexOf("?");
   if (mark < 0) return undefined;
   const [line, character, hash] = rest.slice(mark + 1).split(":");

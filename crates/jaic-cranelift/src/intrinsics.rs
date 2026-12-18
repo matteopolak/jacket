@@ -221,9 +221,8 @@ impl Cx<'_, '_> {
         Ok(match op {
             Intrinsic::Memcpy => {
                 let (d, s, n) = (ptr(self, 0)?, ptr(self, 1)?, ptr(self, 2)?);
-                let config = self.sh.isa.frontend_config();
 
-                self.b.call_memmove(config, d, s, n);
+                self.call_mem(cranelift_codegen::ir::LibCall::Memmove, &[d, s, n]);
                 vec![]
             }
             Intrinsic::Memset => {
@@ -231,9 +230,8 @@ impl Cx<'_, '_> {
                 let byte = arg(self, 1)?;
                 let byte = self.coerce(byte, types::I8);
                 let n = ptr(self, 2)?;
-                let config = self.sh.isa.frontend_config();
 
-                self.b.call_memset(config, d, byte, n);
+                self.call_mem(cranelift_codegen::ir::LibCall::Memset, &[d, byte, n]);
                 vec![]
             }
             Intrinsic::Memcmp => {

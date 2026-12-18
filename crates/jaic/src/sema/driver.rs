@@ -1206,7 +1206,17 @@ impl Compiler {
             return Err(Box::new(self.runtime_error(&trap)));
         }
 
-        let result = self.ct.interp.call(&self.out.program, main, &[argc, argv]);
+        let mut result = self.ct.interp.call(&self.out.program, main, &[argc, argv]);
+
+        // The program is over: what it registered with `atexit` runs, as the C runtime would.
+        let ended = match &result {
+            Ok(_) => true,
+            Err(trap) => matches!(trap.kind, Some(crate::interp::TrapKind::Exit(_))),
+        };
+
+        if ended && let Err(trap) = self.ct.interp.run_exit_hooks(&self.out.program) {
+            result = Err(trap);
+        }
 
         match result {
             Ok(values) => Ok(values.first().map_or(0, |&v| v as u32 as i32)),

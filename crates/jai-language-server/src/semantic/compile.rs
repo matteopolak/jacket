@@ -298,6 +298,9 @@ pub(super) fn compile(
 
         host.services.clone_from(&env.services);
         host.real_environment = true;
+        // Programs the code starts run for real, on the host's own descriptors and with a time
+        // limit and an output cap (`sandbox/children.rs`).
+        host.run_processes = true;
     }
 
     // Spelled like the compiler's source paths, which come through the overlay's keys.

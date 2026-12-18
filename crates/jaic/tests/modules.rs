@@ -1224,24 +1224,25 @@ fn context_members_named_underscore_keep_their_place_whatever_the_load_order() {
 }
 
 #[test]
-fn a_context_member_declared_after_the_layout_was_used_is_an_error() {
+fn a_context_member_declared_after_the_layout_was_used_goes_after_the_others() {
     let mut c = compiler(
         &with_main("B :: #import \"Beta\"; #assert size_of(#Context)>0; main :: () {}"),
         false,
     );
 
     succeeds(&mut c);
-    let error = c
-        .add_source(&jaic::sema::ProgramSource::String(
-            "#add_context late: bool;".into(),
-        ))
-        .expect_err("the Context layout is final");
+    let before = context_layout(&c);
 
-    assert!(
-        error
-            .render(&c.src.sources)
-            .contains("struct-context-member-late"),
-        "{}",
-        error.render(&c.src.sources)
+    c.add_source(&jaic::sema::ProgramSource::String(
+        "#add_context late: bool;".into(),
+    ))
+    .expect("a late member extends the Context");
+    let after = context_layout(&c);
+
+    assert_eq!(
+        &after[..before.len()],
+        &before[..],
+        "offsets of earlier members hold"
     );
+    assert_eq!(after.last().map(|(name, _)| name.as_str()), Some("late"));
 }

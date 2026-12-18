@@ -5,7 +5,7 @@ Api :: #import "Extensions/Protobuf/Schema"(TEXT = "edition='2023'; message M { 
 main :: () {}
 
 //= stderr
-//| ../../Schema/module.jai:99:9: error[metaprogram-report]: invalid value for 'features.field_presence'
+//| $STDLIB/Extensions/Protobuf/Schema/module.jai:99:9: error[metaprogram-report]: invalid value for 'features.field_presence'
 //|     #insert #run proto_generate_schema();
 //|             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 //| note: reported for <text.proto>:1:64

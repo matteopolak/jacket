@@ -261,3 +261,140 @@ fn a_rebuilt_compiler_is_another_build_whatever_the_size_and_time_of_its_file() 
             .is_empty()
     );
 }
+
+#[test]
+fn compiled_code_made_by_one_run_is_read_by_the_next() {
+    use jaic::sema::unit_cache::UnitCache;
+
+    let dir = test_support::TempDir::new("unit-disk-code");
+    let attach = |cache: &UnitCache| cache.attach_disk(open(&dir, 1, 1 << 20), 1);
+    let first = UnitCache::default();
+
+    attach(&first);
+    assert_eq!(first.code("f"), None);
+    first.put_code("f", &[1, 2, 3]);
+    // One key is written once.
+    first.put_code("f", &[9]);
+    first.flush_disk(&[]);
+
+    let second = UnitCache::default();
+
+    attach(&second);
+    assert_eq!(second.code("f"), Some(vec![1, 2, 3]));
+    assert_eq!(second.code("g"), None);
+
+    // One run's flush writes only what was made since the last.
+    second.put_code("g", &[4]);
+    second.flush_disk(&[]);
+    second.put_code("h", &[5]);
+    second.flush_disk(&[]);
+
+    let third = UnitCache::default();
+
+    attach(&third);
+    assert_eq!(third.code("g"), Some(vec![4]));
+    assert_eq!(third.code("h"), Some(vec![5]));
+}
+
+#[test]
+fn a_compilers_stamp_is_made_once_and_remembered_by_its_path_size_and_time() {
+    use jaic::sema::unit_cache::disk::remembered_stamp;
+
+    let dir = test_support::TempDir::new("unit-disk-remembered");
+    let root = dir.join("cache");
+    let exe = dir.join("jaic");
+
+    std::fs::write(&exe, vec![1_u8; 1 << 16]).unwrap();
+
+    let first = remembered_stamp(&root, &exe).unwrap();
+
+    assert_eq!(remembered_stamp(&root, &exe), Some(first));
+
+    // Remembered: the same size and time with other bytes is the file the list names. A file of
+    // another size or time is read again.
+    let time = std::fs::metadata(&exe).unwrap().modified().unwrap();
+
+    std::fs::write(&exe, vec![2_u8; 1 << 16]).unwrap();
+    std::fs::File::options()
+        .write(true)
+        .open(&exe)
+        .unwrap()
+        .set_modified(time)
+        .unwrap();
+    assert_eq!(remembered_stamp(&root, &exe), Some(first));
+
+    std::fs::write(&exe, vec![2_u8; (1 << 16) + 1]).unwrap();
+
+    let second = remembered_stamp(&root, &exe).unwrap();
+
+    assert_ne!(first, second);
+    assert_eq!(remembered_stamp(&root, &exe), Some(second));
+    assert_eq!(remembered_stamp(&root, &dir.join("missing")), None);
+}
+
+#[test]
+fn adding_to_a_large_store_does_not_rewrite_what_it_holds() {
+    let dir = test_support::TempDir::new("unit-disk-growth");
+    let big = vec![7_u8; 1 << 20];
+
+    open(&dir, 1, 1 << 30)
+        .write(&[entry(Kind::Body, "big", Some(&big))], &[])
+        .unwrap();
+
+    let segments = |dir: &std::path::Path| -> Vec<(std::path::PathBuf, u64)> {
+        let folder = std::fs::read_dir(dir)
+            .unwrap()
+            .next()
+            .unwrap()
+            .unwrap()
+            .path();
+        let state = std::fs::read_dir(folder)
+            .unwrap()
+            .next()
+            .unwrap()
+            .unwrap()
+            .path();
+        let mut found: Vec<_> = std::fs::read_dir(state)
+            .unwrap()
+            .map(|e| e.unwrap().path())
+            .filter(|p| p.extension().is_some_and(|x| x == "jcs"))
+            .map(|p| {
+                let size = std::fs::metadata(&p).unwrap().len();
+
+                (p, size)
+            })
+            .collect();
+
+        found.sort();
+        found
+    };
+    let before = segments(&dir);
+
+    for n in 0..40 {
+        let key = format!("small-{n}");
+
+        open(&dir, 1, 1 << 30)
+            .write(&[entry(Kind::Body, &key, Some(b"x"))], &[])
+            .unwrap();
+    }
+
+    let after = segments(&dir);
+
+    // The large segment is still the file it was, and the small ones were merged.
+    assert!(after.contains(&before[0]));
+    assert!(after.len() <= 13, "{} segments", after.len());
+
+    let last = open(&dir, 1, 1 << 30);
+
+    assert_eq!(
+        last.get(Kind::Body, "big").map(|v| v.map(<[u8]>::len)),
+        Some(Some(1 << 20))
+    );
+
+    for n in 0..40 {
+        assert_eq!(
+            last.get(Kind::Body, &format!("small-{n}")),
+            Some(Some(&b"x"[..]))
+        );
+    }
+}

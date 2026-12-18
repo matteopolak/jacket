@@ -30,6 +30,7 @@ pub use self::rebase::RebaseRefused;
 mod ran;
 mod recorder;
 mod replace;
+mod snapshot;
 pub use self::replace::{EditParse, Refused, Replaced};
 mod recording;
 mod references_out;

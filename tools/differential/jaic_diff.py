@@ -191,8 +191,10 @@ class WasmPool:
 class Runner:
     """Runs a case through the chosen backends; shared by main() and tools/differential/jaic_reduce.py."""
 
-    def __init__(self, jaic, backends, work, wasm_bundle=None, timeout=120, memory_gib=3):
+    def __init__(self, jaic, backends, work, wasm_bundle=None, timeout=120, memory_gib=3, cache=None):
         self.jaic, self.backends, self.work = Path(jaic).resolve(), backends, Path(work)
+        # `-cache DIR` for the native builds: the library and the functions compiled before are kept in it.
+        self.cache = ["-cache", str(Path(cache).resolve())] if cache else []
         self.timeout, self.limit_bytes = timeout, int(memory_gib * 2**30)
         self.wasm = WasmPool(Path(wasm_bundle).resolve(), timeout) if "wasm" in backends else None
 
@@ -221,7 +223,7 @@ class Runner:
         exe = self.work / "bin" / f"{re.sub(r'[^A-Za-z0-9_.-]', '_', case.id)}-{opt}{'.wasm' if wasm else ''}"
         exe.parent.mkdir(parents=True, exist_ok=True)
         target = ["-os", "wasm"] if wasm else []
-        bout, berr, bcode = self.capped([self.jaic, case.path, "-exe", exe, f"-{opt}", *target], case.path.parent)
+        bout, berr, bcode = self.capped([self.jaic, case.path, "-exe", exe, f"-{opt}", *target, *self.cache], case.path.parent)
         berr = COMPILE_WARNING.sub("", berr)
         if bcode != 0:
             if bcode == -1:
@@ -344,6 +346,9 @@ def add_backend_arguments(ap):
     ap.add_argument("--memory-limit", type=float, default=3, help="GiB per process (default 3)")
     ap.add_argument("--allow-stale", action="store_true",
                     help="run even if the jaic binary is older than the compiler sources")
+    ap.add_argument("--cache", metavar="DIR",
+                    help="build the native backends with `-cache DIR`, so every program after the first reuses "
+                         "the library and the compiled functions kept in it")
 
 
 def chosen_backends(a):
@@ -402,7 +407,7 @@ def main():
     if any(not (s == "corpus" or s.startswith("gen:")) for s in a.sets):
         sweep.use_native_libs()
     work = work_dir(a.keep)
-    runner = Runner(a.jaic, backends, work, a.wasm, a.timeout, a.memory_limit)
+    runner = Runner(a.jaic, backends, work, a.wasm, a.timeout, a.memory_limit, a.cache)
     started = time.monotonic()
     todo = [c for s in a.sets for c in cases(s, work / "programs", a.gen_size) if a.filter in c.id]
     deadline = started + a.time_budget if a.time_budget is not None else None

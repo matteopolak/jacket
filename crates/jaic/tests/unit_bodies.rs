@@ -677,3 +677,87 @@ fn a_second_process_reads_what_the_first_one_kept() {
         assert_eq!(a, b, "function {:x} differs", a.0);
     }
 }
+
+#[test]
+fn units_kept_as_far_as_a_compile_resolved_them_list_the_code_source_lists() {
+    let dir = test_support::TempDir::new("unit-bodies-resolved");
+    let entry = dir.join("program.jai");
+    let stdlib = test_support::repo::root().join("stdlib");
+    let run = |cache: Option<&Arc<UnitCache>>| {
+        let mut options = Options::host();
+
+        options.import_paths = vec![stdlib.clone()];
+        options.set_stdlib(&NativeFs, &stdlib);
+        options.unit_cache = cache.cloned();
+
+        let mut compiler = Compiler::new(options, Arc::new(Epoch(AtomicU64::new(1))));
+
+        compiler
+            .begin_sources(&[ProgramSource::File(entry.clone())])
+            .and_then(|()| compiler.finish_program())
+            .expect("the program compiles");
+
+        if cache.is_some() {
+            // Every unit of the compile, as far as the compile went.
+            compiler.fill_unit_cache_as_resolved(1);
+        }
+
+        compiler
+            .prepare_compiled_output()
+            .expect("the output is prepared");
+
+        let uses = compiler.unit_uses;
+
+        (listings(&compiler), uses)
+    };
+
+    std::fs::write(&entry, HELLO).unwrap();
+
+    let (cold, _) = run(None);
+    let cache = Arc::new(UnitCache::default());
+
+    run(Some(&cache));
+
+    let (warm, uses) = run(Some(&cache));
+
+    assert!(uses.hit > 0, "{uses:?}");
+    assert_eq!(cold.len(), warm.len());
+
+    for (a, b) in cold.iter().zip(&warm) {
+        assert_eq!(a, b, "function {:x} differs", a.0);
+    }
+}
+
+#[test]
+fn the_programs_own_bodies_are_kept_for_a_compile_of_the_same_program() {
+    let dir = test_support::TempDir::new("unit-bodies-own");
+    let entry = dir.join("program.jai");
+    let stdlib = test_support::repo::root().join("stdlib");
+    let program = |extra: &str| {
+        format!(
+            "#import \"Basic\";\n{extra}main :: () {{ x := add(1, 2); print(\"%\\n\", twice(x)); }}\n"
+        )
+    };
+    let helpers = "add :: (a: s64, b: s64) -> s64 { return a + b; }\n\
+                   twice :: (a: s64) -> s64 { return a * 2; }\n";
+    let hits = |source: &str| {
+        std::fs::write(&entry, source).unwrap();
+
+        let cache = Arc::new(UnitCache::default());
+
+        compile_facts(Some(&cache), &entry, &stdlib, 1, false);
+
+        let (_, uses, _) = compile_facts(Some(&cache), &entry, &stdlib, 1, false);
+
+        uses.body_hit
+    };
+
+    // Two procedures of the program's own are kept besides what hello keeps of the library.
+    let with = hits(&program(helpers));
+    let none = hits("#import \"Basic\";\nmain :: () { print(\"%\\n\", 3); }\n");
+
+    assert!(
+        with >= none + 2,
+        "{with} hits with two procedures of its own, {none} without"
+    );
+}

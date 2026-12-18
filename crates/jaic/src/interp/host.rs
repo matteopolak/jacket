@@ -170,6 +170,16 @@ pub trait Host: Send {
         Effects::default()
     }
 
+    /// Whether programs the code starts run for real.
+    fn spawns_processes(&self) -> bool {
+        false
+    }
+
+    /// How the last program compile-time code started was spelled, when the host starts them.
+    fn last_command(&self) -> Option<String> {
+        None
+    }
+
     /// The directory relative paths start from, when the host keeps its own (`chdir` in a
     /// sandbox); `None` is the process's.
     fn working_directory(&self) -> Option<String> {
@@ -193,6 +203,12 @@ pub struct Effects {
     pub process: u64,
     /// Reads of the environment the sandbox answered as unset.
     pub environment: u64,
+    /// Programs started for real.
+    pub spawned: u64,
+    /// Programs the host killed for running too long.
+    pub timed_out: u64,
+    /// Runs the host ended because their programs wrote more than it reads.
+    pub capped: u64,
 }
 
 /// Writes to the process's stdout/stderr and links natively.

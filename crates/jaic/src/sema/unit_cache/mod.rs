@@ -21,7 +21,7 @@ pub use export::{
 };
 pub use memory::{CacheStats, Lookup, UnitCache, UnitKey, UnitUses};
 pub(in crate::sema) use runs::{ModifySlot, RunSlot};
-pub use runs::{StoredModify, StoredValue};
+pub use runs::{RunSnapshot, StoredModify, StoredValue};
 pub(in crate::sema) use slots::BodySlot;
 
 /// The file of the unit whose path (as `UnitRef::path` writes it) is `unit` and whose parameters

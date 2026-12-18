@@ -6,6 +6,10 @@ use crate::interp::Interp;
 use crate::ir;
 use crate::sema::{Compiler, ScopeId};
 
+/// The bytes a build's `#Context` may grow to (`context_size_max`'s default). The compile-time
+/// context is allocated this large, so an `#add_context` met while it is in use fits in place.
+pub(super) const CONTEXT_CAPACITY: u64 = 4096;
+
 /// A top-level `#assert`, shared with the file's tree, and the scope it is checked in.
 pub(super) type TopLevelAssert = (std::sync::Arc<ast::AssertStmt>, ScopeId);
 
@@ -15,6 +19,8 @@ pub struct CompileTime {
     pub interp: Interp,
     /// Interpreter address of the compile-time `#Context`.
     pub context: Option<u64>,
+    /// The global behind `context`, which has room for `#add_context`s met after it was made.
+    pub context_global: Option<ir::GlobalId>,
     /// The `#Context`'s defaults are being computed for `context`. Code they run (a default
     /// `*global` is run to get its address) runs with no context, as early bootstrap code does.
     pub(crate) context_building: bool,
@@ -50,6 +56,7 @@ impl CompileTime {
         Self {
             interp: (Interp::native(layout)),
             context: None,
+            context_global: None,
             context_building: false,
             temporary_buffer: None,
             executions: 0,

@@ -5,8 +5,8 @@
 //! Its own test binary: the global allocator counts the live bytes.
 #![allow(unsafe_code)]
 use std::alloc::{GlobalAlloc, Layout, System};
-use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
+use std::sync::{Arc, Mutex, MutexGuard};
 
 use jaic::sema::{Compiler, Options, ProgramSource, VirtualFs};
 use jaic::target::TargetCpu;
@@ -60,12 +60,24 @@ static ALLOCATOR: Tracking = Tracking;
 
 const MIB: usize = 1 << 20;
 
+static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
+
+/// The counters cover the whole process, so the tests of this file run one at a time: a test
+/// run beside another would count the other's allocations as its own.
+fn alone() -> MutexGuard<'static, ()> {
+    ONE_AT_A_TIME
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
 fn live() -> usize {
     LIVE.load(Relaxed)
 }
 
 #[test]
 fn bodies_and_globals_are_freed_once_the_object_has_them() {
+    let _alone = alone();
+
     // 32 strings of 64 KiB, and 200 procedures with a body each.
     let mut source =
         String::from("libc :: #system_library \"libc\";\nputs :: (s: *u8) -> s32 #foreign libc;\n");
@@ -174,6 +186,8 @@ fn many_procedures(count: usize) -> Compiler {
 /// order whatever the threads finish in.
 #[test]
 fn functions_go_into_the_object_one_at_a_time_in_a_fixed_order() {
+    let _alone = alone();
+
     const COUNT: usize = 3000;
 
     jaic::pool::configure(4);
@@ -223,6 +237,8 @@ fn functions_go_into_the_object_one_at_a_time_in_a_fixed_order() {
 /// keeps none, where it kept two copies of it.
 #[test]
 fn a_function_name_is_held_once_while_the_object_is_built() {
+    let _alone = alone();
+
     const COUNT: usize = 400;
     const LONG: usize = 4000;
 
