@@ -35,7 +35,7 @@ Extensions/SIMD
 Extensions/String_Literal
 Extensions/Text_Buffer
 Extensions/Toml
-Extensions/Unicode_Text
+Extensions/Unicode
 Extensions/Vt
 File
 File_Utilities

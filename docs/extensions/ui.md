@@ -43,12 +43,11 @@ The module needs the wgpu-native library in `native-libs`. The options types are
 
 ## Text
 
-Text uses FreeType glyphs in a 1024x1024 shelf-packed atlas.
+Text comes from [Font](font.md): `ui.text` is a `Text_System`, and a program that calls its procedures imports `Extensions/Font` too.
 
 - `load_system_fonts` picks the platform's fonts. Override them with `JAI_UI_FONT` and `JAI_UI_MONO_FONT`. If no sans or no monospace font exists, it adds nothing and returns an error text; `run_app` then returns false with that text and `headless` with `system_fonts` stops.
-- A font without a face has fixed synthetic metrics, which `headless` uses, so layout tests need no font file.
-- The SANS slot applies FreeType pair kerning (`pair_kerning`, cached per pixel size and pair) in measuring, drawing, selection and hit testing. MONO is never kerned.
-- There is no shaping or bidirectional text.
+- `headless` uses synthetic fixed metrics, so layout tests need no font file.
+- Kerning applies in measuring, drawing, selection and hit testing alike.
 
 `Text_Edit` wraps a [`Text_Buffer`](text-buffer.md) with a caret, an anchor and a scroll position. `handle_key` maps keys to it. `text_editor` is the multi-line widget, with line numbers and `Editor_Options.highlight`; `set_marks(edit, marks)` sets its squiggles. `text_field` is the single-line one. Both repaint when the `Text_Edit` changes, and one `Text_Edit` shows in one widget at a time.
 

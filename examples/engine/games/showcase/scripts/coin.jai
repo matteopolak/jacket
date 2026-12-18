@@ -22,7 +22,7 @@ update :: (coin: *Coin, entity: Entity, game: *Game, dt: float) {
         despawn_tree(*game.world, sensor);
 
         // The score is shown by the entity named "Score".
-        label := get(*game.world, find_named(game, "Score"), Text_Label);
+        label := get(*game.world, find_named(game, "Score"), Text);
         if label label.text = intern(tprint("Coins %", hero.score));
 
         return;

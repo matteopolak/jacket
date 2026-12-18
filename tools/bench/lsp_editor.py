@@ -166,33 +166,20 @@ def work(editor: Editor) -> tuple[int, int]:
     return stats['compiles'], stats['bodies']
 
 
-def settle(editor: Editor) -> tuple[int, int]:
-    """What `work` reports once it has stopped moving: the opening check, the edits' background work and the compiles
-    after them are done, so nothing that lands later is counted as a request's."""
+def settle(editor: Editor, steady: int = 1) -> tuple[int, int]:
+    """What `work` reports once it has stopped moving for `steady` checks two seconds apart: the opening check, the
+    edits' background work and the compiles after them are done, so nothing that lands later is counted as a
+    request's."""
     seen = work(editor)
-    while True:
+    held = 0
+    for _ in range(300):
         time.sleep(2)
         now = work(editor)
-        if now == seen:
+        held = held + 1 if now == seen else 0
+        if held >= steady:
             return now
         seen = now
-
-
-def quiet(editor: Editor, polls: int = 3, limit: float = 60) -> None:
-    """Returns once the server has stopped compiling and replacing bodies for `polls` checks in a row (or after
-    `limit` seconds). An edit's bodies are replaced in the background after it, so what lands during the next
-    request is not that request's work."""
-    seen = work(editor)
-    steady = 0
-    deadline = time.monotonic() + limit
-
-    for _ in range(int(limit / 0.2)):
-        if steady >= polls or time.monotonic() > deadline:
-            return
-        time.sleep(0.2)
-        now = work(editor)
-        steady = steady + 1 if now == seen else 0
-        seen = now
+    raise RuntimeError('the server never stopped working')
 
 
 def run(server: str, spec: str, keys: int, rounds: int, timeout: float) -> dict:
@@ -389,7 +376,9 @@ def navigation(editor: Editor, doc: Path, rounds: int, times: dict, asked: dict)
         times['completion name'].append(editor.request('textDocument/completion', at(
             {'line': line, 'character': len(indent) + len(prefix)}, context={'triggerKind': 1}))[0])
         editor.change(doc, replace_edit(line, 0, line + 1, 0, ''), text)
-        quiet(editor)
+        # Those edits are replaced in the background, behind lints and publishes that take longer on a slow
+        # machine: the next round's first request must not be charged with them.
+        settle(editor, steady=2)
 
 
 def percentile(samples: list[float], fraction: float) -> float:

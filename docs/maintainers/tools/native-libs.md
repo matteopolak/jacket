@@ -16,11 +16,15 @@ PYTHONPATH=tools python3 tools/native_libs/build_native_libs.py mbedtls --platfo
 
 Building needs `cc`, `c++` and `ar` on macOS and Linux, and `clang`, `llvm-lib` and `llvm-nm` on Windows. The first build needs network access.
 
+`--platform wasm-wasm32` and `--platform wasm-wasm64` build static archives with the pinned LLVM's `clang` and `llvm-ar`, on any host, for the libraries whose entry in `sources.json` has a `wasm` section (FreeType). A wasm build has no C library headers: it compiles freestanding against `tools/native_libs/wasm/`, whose C functions jaic's wasm runtime (`stdlib/internal/wasi-runtime`) defines, plus the `defines` and `units` of the `wasm` section. Setjmp and longjmp become WebAssembly exceptions ([C libraries](../../targets/wasm-target.md#c-libraries)), so a library that uses them adds `sjlj.c` as a unit.
+
 Output goes to the main checkout's `target/` even from a worktree, and `jaic` looks there too. After switching revisions, run `build_native_libs.py --missing`: it rebuilds a library whose sources changed, so a worktree at another revision does not use another's build. `dev.py setup`, the stdlib runner and the upstream smoke do the same. `jaic` itself does not check.
 
 ## Where jaic looks
 
 `jaic` searches `target/native-libs/<os>-<arch>/` when it resolves a library name, for foreign calls under `-interp` and when linking. `JAIC_NATIVE_LIBS` replaces that directory. Each folder it lists must exist. One that does not is an error before the program runs.
+
+A build for another target links `lib<name>.a` from that target's own folder: `windows-x64-mingw`, `linux-arm64` and the like, and `wasm-wasm32` or `wasm-wasm64` for WebAssembly, by memory width. Nothing from the host's folder is linked into it.
 
 The stb libraries in `target/production-bindings/native` (built by `tools/binding_providers/build_dependencies.py`) use the same `code` strings from the `libraries` of `sources.json`. Both directories export the same symbols, such as `jai_stbiw_free`.
 

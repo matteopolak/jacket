@@ -28,6 +28,12 @@ class SettleTests(unittest.TestCase):
         self.assertEqual(settled, lsp_editor.work(editor))
         self.assertEqual(settled, (1, 1))
 
+    def test_settle_can_require_several_steady_checks(self):
+        # A body is replaced after one check that saw nothing move: one steady check is fooled, two are not.
+        with mock.patch('time.sleep'):
+            self.assertEqual(lsp_editor.settle(FakeEditor([(1, 0), (0, 0), (0, 1)])), (1, 0))
+            self.assertEqual(lsp_editor.settle(FakeEditor([(1, 0), (0, 0), (0, 1)]), steady=2), (1, 1))
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -366,7 +366,7 @@ struct Sprite {
     axis_y: vec4<f32>,
     uv: vec4<f32>,     // x, y, w, h
     color: vec4<f32>,
-    params: vec4<u32>, // layer, flags (1 font, 2 nearest, 4 screen space, 8 encode to sRGB)
+    params: vec4<u32>, // layer, flags (1 font, 2 nearest, 4 screen space, 8 encode to sRGB, 16 SDF glyph), SDF edge bits
 }
 
 @group(0) @binding(0) var<uniform> frame: Frame;
@@ -375,12 +375,13 @@ struct Sprite {
 @group(0) @binding(3) var font: texture_2d<f32>;
 @group(0) @binding(4) var linear_sampler: sampler;
 @group(0) @binding(5) var nearest_sampler: sampler;
+@group(0) @binding(6) var sdf: texture_2d<f32>;
 
 struct Sprite_Out {
     @builtin(position) clip: vec4<f32>,
     @location(0) uv: vec2<f32>,
     @location(1) color: vec4<f32>,
-    @location(2) @interpolate(flat) params: vec2<u32>,
+    @location(2) @interpolate(flat) params: vec3<u32>,
 }
 
 @vertex
@@ -398,7 +399,7 @@ fn vs(@builtin(vertex_index) i: u32) -> Sprite_Out {
     }
     out.uv = s.uv.xy + vec2<f32>(c.x, 1.0 - c.y) * s.uv.zw;
     out.color = s.color;
-    out.params = s.params.xy;
+    out.params = s.params.xyz;
     return out;
 }
 
@@ -407,8 +408,14 @@ fn fs(in: Sprite_Out) -> @location(0) vec4<f32> {
     let smooth_texel = textureSample(textures, linear_sampler, in.uv, in.params.x);
     let crisp_texel = textureSample(textures, nearest_sampler, in.uv, in.params.x);
     let glyph = textureSample(font, nearest_sampler, in.uv);
+    // A distance field: covered above the edge, smoothed over about a pixel at any size.
+    let field = textureSample(sdf, linear_sampler, in.uv).r;
+    let blur = max(fwidth(field) * 0.6, 1.0e-4);
+    let edge = bitcast<f32>(in.params.z);
+    let coverage = smoothstep(edge - blur, edge + blur, field);
     var texel = select(smooth_texel, crisp_texel, (in.params.y & 2u) != 0u);
     texel = select(texel, vec4<f32>(1.0, 1.0, 1.0, glyph.r), (in.params.y & 1u) != 0u);
+    texel = select(texel, vec4<f32>(1.0, 1.0, 1.0, coverage), (in.params.y & 16u) != 0u);
     let c = texel * in.color;
     if (c.a <= 0.001) {
         discard;

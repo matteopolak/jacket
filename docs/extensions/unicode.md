@@ -1,12 +1,12 @@
-# Unicode text
+# Unicode
 
-`Extensions/Unicode_Text` implements NFC, NFD, NFKC and NFKD normalization, and the default extended grapheme, word and sentence rules, for UCD 17.0.0. It follows the [normalization](https://www.unicode.org/reports/tr15/tr15-57.html) and [segmentation](https://www.unicode.org/reports/tr29/tr29-47.html) specifications.
+`Extensions/Unicode` implements NFC, NFD, NFKC and NFKD normalization, and the default extended grapheme, word and sentence rules, for UCD 17.0.0. It follows the [normalization](https://www.unicode.org/reports/tr15/tr15-57.html) and [segmentation](https://www.unicode.org/reports/tr29/tr29-47.html) specifications.
 
 Line breaking, locale tailoring, dictionary segmentation, collation, case folding, BiDi and IDNA are outside this module.
 
 ```jai
 #import "Basic";
-#import "Extensions/Unicode_Text";
+#import "Extensions/Unicode";
 
 builder: String_Builder;
 defer free_buffers(*builder);
@@ -35,7 +35,7 @@ Errors contain a kind, a static message and a byte offset, and need no freeing.
 
 ### Limits and stream-safe output
 
-`Unicode_Text_Options` defaults to 16 MiB of input and 64 MiB of output. `max_output` bounds both the intermediate decomposed scalar count and the final byte count, excluding bytes already in the builder. Negative limits and invalid enum values return `INVALID_ARGUMENT`.
+`Unicode_Options` defaults to 16 MiB of input and 64 MiB of output. `max_output` bounds both the intermediate decomposed scalar count and the final byte count, excluding bytes already in the builder. Negative limits and invalid enum values return `INVALID_ARGUMENT`.
 
 Ordinary normalization preserves canonical equivalence, including arbitrarily long combining sequences within those limits.
 
@@ -62,7 +62,7 @@ Ordinary normalization preserves canonical equivalence, including arbitrarily lo
 
 The runtime uses `Basic` for builders, arrays and allocation, and `Unicode` for strict UTF-8 decoding and encoding into caller storage. It needs no external runtime libraries.
 
-Table generation and suite extraction use Python's standard library, `tools/toolkit/download.py` through the Regex generator, and the pinned UCD archive. Unicode data notices are in `stdlib/Extensions/Unicode_Text/LICENSE.txt`. Downloads live in the toolkit cache (`XDG_CACHE_HOME`); the suites live under `target/`, or `JACKET_OUTPUT_DIR`.
+Table generation and suite extraction use Python's standard library, `tools/toolkit/download.py` through the Regex generator, and the pinned UCD archive. Unicode data notices are in `stdlib/Extensions/Unicode/LICENSE.txt`. Downloads live in the toolkit cache (`XDG_CACHE_HOME`); the suites live under `target/`, or `JACKET_OUTPUT_DIR`.
 
 ## Normalization and segmentation cost
 

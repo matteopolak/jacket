@@ -11,7 +11,7 @@
 | Building | `replace`, `repeat`, `lower`, `upper` (ASCII only) |
 | Whole numbers | `parse_int`, `parse_uint`, `format_int`, `format_uint` (bases 2 to 36, strict) |
 
-Results that are pieces of the input are slices of it. New text is allocated with `context.allocator` and freed by the caller; `split` and `split_lines` return an array of slices to free with `free_parts`. Not here yet: Unicode case mapping and normalization (see `Unicode_Text`), and floating-point parsing and formatting.
+Results that are pieces of the input are slices of it. New text is allocated with `context.allocator` and freed by the caller; `split` and `split_lines` return an array of slices to free with `free_parts`. Not here yet: Unicode case mapping and normalization (see `Unicode`), and floating-point parsing and formatting.
 
 ## Searching
 

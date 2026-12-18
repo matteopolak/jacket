@@ -75,6 +75,7 @@ Game :: struct {
     options: Game_Options;
     world: World;
     assets: Assets;
+    fonts: Game_Fonts; // the fonts `Text` is drawn with
     input: Input_State;
     time: Game_Time;
     jobs: Jobs;
@@ -122,6 +123,7 @@ create_game :: (options := Game_Options.{}) -> *Game {
     game.rng.state = ifx options.seed then options.seed else 1;
     game.view_size = .{ cast(float) options.width, cast(float) options.height };
     game.assets.root = options.asset_root;
+    game.fonts.root = options.asset_root;
 
     init(*game.memory);
     start(*game.jobs, options.threads);
@@ -145,6 +147,7 @@ destroy_game :: (game: *Game) {
     close(*game.jobs);
     free(*game.world);
     free(*game.assets);
+    free(*game.fonts);
     free(*game.input);
     free(*game.debug);
     free(*game.profiler);

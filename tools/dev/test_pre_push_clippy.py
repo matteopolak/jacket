@@ -159,7 +159,7 @@ class NativeProbeTests(unittest.TestCase):
     def test_a_probe_is_built_only_when_its_sources_changed(self):
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp) / "audio-native"
-            probes = (("audio output", "audio-native", "tools/native_libs/audio_build_native.py", (), ("tools/native_libs/audio_native_plan.json",)),)
+            probes = (("audio output", "audio-native", "tools/native_libs/audio_build_native.py", (), ("tools/native_libs/audio_native_plan.json",), None),)
             calls = []
 
             def run(command, **_):
@@ -169,20 +169,68 @@ class NativeProbeTests(unittest.TestCase):
             with mock.patch.object(pre_push_clippy, "NATIVE_PROBES", probes), \
                     mock.patch.object(pre_push_clippy, "cargo_target_dir", return_value=Path(tmp)), \
                     mock.patch("subprocess.run", side_effect=run):
-                self.assertEqual(pre_push_clippy.native_probe_dirs(), [out])
-                self.assertEqual(pre_push_clippy.native_probe_dirs(), [out])
+                self.assertEqual(pre_push_clippy.native_probe_dirs([]), [out])
+                self.assertEqual(pre_push_clippy.native_probe_dirs([]), [out])
             self.assertEqual(len(calls), 1)
 
     def test_a_failed_probe_build_stops_the_tests(self):
         with tempfile.TemporaryDirectory() as tmp:
-            probes = (("audio output", "audio-native", "tools/native_libs/audio_build_native.py", (), ("tools/native_libs/audio_native_plan.json",)),)
+            probes = (("audio output", "audio-native", "tools/native_libs/audio_build_native.py", (), ("tools/native_libs/audio_native_plan.json",), None),)
             failed = subprocess.CompletedProcess([], 1)
             with mock.patch.object(pre_push_clippy, "NATIVE_PROBES", probes), \
                     mock.patch.object(pre_push_clippy, "cargo_target_dir", return_value=Path(tmp)), \
                     mock.patch("subprocess.run", return_value=failed):
-                self.assertIsNone(pre_push_clippy.native_probe_dirs())
+                self.assertIsNone(pre_push_clippy.native_probe_dirs([]))
 
 
+
+
+class BindingProbeTests(unittest.TestCase):
+    def probes(self, wanted):
+        return (("binding probes", "x", "tools/native_libs/build_ci_native_bindings.py", ("--output", "{out}"), (), lambda roots: wanted),)
+
+    def test_a_root_that_links_no_probe_builds_none(self):
+        with mock.patch.object(pre_push_clippy, "NATIVE_PROBES", self.probes([])), mock.patch("subprocess.run") as run:
+            self.assertEqual(pre_push_clippy.native_probe_dirs(["stdlib/Extensions/UI"]), [])
+        run.assert_not_called()
+
+    def test_only_the_probes_a_root_links_are_built_and_a_later_push_adds_to_them(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "native"
+            calls = []
+
+            def build(command, **_):
+                calls.append(command)
+                return subprocess.CompletedProcess(command, 0)
+
+            for wanted, built in [(["lz4"], 1), (["lz4"], 1), (["stb_image"], 2), (["lz4", "stb_image"], 2)]:
+                with mock.patch.object(pre_push_clippy, "NATIVE_PROBES", self.probes(wanted)), mock.patch.object(
+                    pre_push_clippy, "output_dir", return_value=out
+                ), mock.patch("subprocess.run", side_effect=build):
+                    self.assertEqual(pre_push_clippy.native_probe_dirs([]), [out])
+                self.assertEqual(len(calls), built)
+            self.assertEqual([c for c in calls[-1] if not c.startswith("/")][-4:], ["--library", "lz4", "--library", "stb_image"])
+
+    def test_a_root_is_checked_through_the_modules_it_imports(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            stdlib = Path(tmp) / "stdlib"
+            (stdlib / "App" / "tests").mkdir(parents=True)
+            (stdlib / "Dep" / "tests").mkdir(parents=True)
+            (stdlib / "App" / "module.jai").write_text('#import "Dep";\n')
+            (stdlib / "Dep" / "module.jai").write_text('lib :: #library,system "probe_a";\n')
+            (stdlib / "Dep" / "tests" / "t.jai").write_text('x :: #library,system "probe_b";\n')
+            (stdlib / "Other").mkdir()
+            (stdlib / "Other" / "module.jai").write_text("main :: () {}\n")
+            names = {"probe_a", "probe_b"}
+            with mock.patch.object(pre_push_clippy, "ROOT", Path(tmp)):
+                self.assertEqual(pre_push_clippy.used_names(["stdlib/App"], names), {"probe_a"})
+                self.assertEqual(pre_push_clippy.used_names(["stdlib/Dep"], names), {"probe_a", "probe_b"})
+                self.assertEqual(pre_push_clippy.used_names(["stdlib/Other"], names), set())
+
+    def test_the_ui_module_links_the_stb_and_lz4_probes_and_no_sdl_probe(self):
+        used = pre_push_clippy.used_names(["stdlib/Extensions/UI"], pre_push_clippy.binding_probe_names())
+        self.assertLessEqual({"stb_image", "lz4"}, used)
+        self.assertFalse({name for name in used if name.startswith(("sdl", "rpmalloc", "binding_rpmalloc"))})
 
 
 class ActionPinTests(unittest.TestCase):
@@ -219,7 +267,7 @@ class NativeLibraryTests(unittest.TestCase):
             out = Path(tmp) / "native"
             out.mkdir()
             (out / "stale.o").write_text("")
-            probes = (("binding probes", "x", "tools/native_libs/build_ci_native_bindings.py", ("--output", "{out}"), ()),)
+            probes = (("binding probes", "x", "tools/native_libs/build_ci_native_bindings.py", ("--output", "{out}"), (), None),)
             seen = []
 
             def build(command, **kwargs):
@@ -229,7 +277,7 @@ class NativeLibraryTests(unittest.TestCase):
             with mock.patch.object(pre_push_clippy, "NATIVE_PROBES", probes), mock.patch.object(
                 pre_push_clippy, "output_dir", return_value=out
             ), mock.patch("subprocess.run", side_effect=build):
-                self.assertEqual(pre_push_clippy.native_probe_dirs(), [out])
+                self.assertEqual(pre_push_clippy.native_probe_dirs([]), [out])
         self.assertEqual(seen, [False])
 
 

@@ -31,7 +31,7 @@ Supported controls: CR, LF/VT/FF, BS and tab; ESC index/reverse index/next line,
 
 Add sequences in `vt/parser.jai`, with byte-stream snapshots in `tests/parser.jai`. Grid operations and wide-cell invariants belong in `vt/grid.jai`. Add keys, painting and selection behavior in `terminal.jai`; `tests/interface.jai` exercises the actual custom leaf with synthetic input and clipboard hooks. Keep PTY lifecycle changes in `stdlib/Extensions/Pty`, with tests in that module. Its allocation is intended before other threads start because `ptsname` and inherited environment strings are borrowed during setup.
 
-Resize preserves overlapping cells, clamps cursors and clears scrollback rather than reflowing old lines. Cell widths come from `Extensions/Unicode_Text` (`code_point_width`): East Asian wide and emoji characters take two cells and combining marks none. Combining marks are dropped rather than drawn on the previous cell, and grapheme clusters such as flags and joined emoji are not merged.
+Resize preserves overlapping cells, clamps cursors and clears scrollback rather than reflowing old lines. Cell widths come from `Extensions/Unicode` (`code_point_width`): East Asian wide and emoji characters take two cells and combining marks none. Combining marks are dropped rather than drawn on the previous cell, and grapheme clusters such as flags and joined emoji are not merged.
 
 ## Configuration and dependencies
 

@@ -52,7 +52,6 @@ headless :: (options: Headless_Options = .{}) -> UI_State {
         assert(error == "", error);
     } else {
         add_synthetic_font(*ui.text);
-        add_synthetic_font(*ui.text);
     }
 
     return ui;

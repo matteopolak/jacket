@@ -1,7 +1,7 @@
 // Terminal column widths of well-known code points and strings: controls and combining marks take
 // no column, East Asian wide and fullwidth characters and emoji presentation take two, the rest one.
 #import "Basic";
-UT :: #import "Extensions/Unicode_Text";
+UT :: #import "Extensions/Unicode";
 
 failures := 0;
 

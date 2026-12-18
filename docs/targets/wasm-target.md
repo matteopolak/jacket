@@ -47,6 +47,12 @@ A build file (`build.jai`) that makes one program works too: `jacket build --tar
 
 The module is 32-bit (`wasm32-unknown-web`), which every browser with WebGPU and JSPI runs, Safari included. `jacket build --target web64` builds a Memory64 module (`wasm64-unknown-web`) for browsers that have it (Chrome 137 or later). The page reads the program's pointer width from its memory, and the WebGPU host reads struct layouts for that width ([WebGPU](../extensions/webgpu.md#pointer-width)). A program that must build for both casts sizes and counts of the C API to `Webgpu_Size`, not `u64`. The program waits for the page without blocking it: the next frame, a fetch and a sleep suspend it. The `assets/` folder of the project (else beside the program) is copied to the site, and `Extensions/Assets` fetches from it. The page keeps `window.jacket` (`state`, `exitCode`, `output`) for tests. The engine's games build this way; see [the engine docs](../engine.md#in-the-browser).
 
+## C libraries
+
+A wasm program links C libraries built for its memory width from `target/native-libs/wasm-wasm32` or `wasm-wasm64` ([native libraries](../maintainers/tools/native-libs.md)). The runtime gives their C code the C library functions they call: memory, strings, `qsort`, `strtol`, `getenv`.
+
+C code that uses setjmp and longjmp (FreeType) is compiled with `-mexception-handling -mllvm -wasm-enable-sjlj -mllvm -wasm-use-legacy-eh=true`, so a longjmp is a WebAssembly exception in the encoding Node 24 and current Chrome, Firefox and Safari all run. A module that links such a library needs exception handling: a runtime without it refuses to load the module, and there is no build without it.
+
 ## Requirements
 
 LLVM with the WebAssembly target, `wasm-ld`, node 24 for tests. Internal: `crates/jaic-llvm` (`lower.rs`, `wasm.rs`, `green.rs`), `crates/jaic/src/abi.rs`, `stdlib/internal/wasi-runtime`.

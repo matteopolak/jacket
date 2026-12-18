@@ -1,7 +1,7 @@
 // NFC, NFD, NFKC and NFKD of known strings (composition, reordering, Hangul, compatibility), is_normalized,
 // and the errors for invalid UTF-8 and for limits.
 #import "Basic";
-UT :: #import "Extensions/Unicode_Text";
+UT :: #import "Extensions/Unicode";
 
 failures := 0;
 
@@ -38,7 +38,7 @@ cps :: (values: [] u32) -> string {
 }
 
 // The normalized text and the error from normalize.
-normalized :: (text: string, form: UT.Normalization_Form, options: UT.Unicode_Text_Options = .{}) -> string, UT.Unicode_Text_Error {
+normalized :: (text: string, form: UT.Normalization_Form, options: UT.Unicode_Options = .{}) -> string, UT.Unicode_Error {
     builder: String_Builder;
     error := UT.normalize(text, form, *builder, options);
     return builder_to_string(*builder), error;
@@ -127,12 +127,12 @@ main :: () {
     expect(builder_string_length(*builder) == 0, "builder is unchanged after invalid input");
 
     // Limits: input size and output size.
-    small_input := UT.Unicode_Text_Options.{ max_size = 4 };
+    small_input := UT.Unicode_Options.{ max_size = 4 };
     _, input_error := normalized("abcdefgh", .NFC, small_input);
 
     expect(input_error.kind == .LIMIT, "input over max_size is a LIMIT error");
 
-    small_output := UT.Unicode_Text_Options.{ max_output = 1 };
+    small_output := UT.Unicode_Options.{ max_output = 1 };
     _, output_error := normalized(cps(.[0x65, 0x301]), .NFC, small_output);
 
     expect(output_error.kind == .LIMIT, "output over max_output is a LIMIT error");

@@ -15,6 +15,6 @@ update :: (zone: *Goal_Zone, entity: Entity, game: *Game, dt: float) {
         }
     }
 
-    label := get(*game.world, entity, Text_Label);
+    label := get(*game.world, entity, Text);
     if label && (changed || !label.text.count) label.text = intern(tprint("% %", zone.title, zone.caught));
 }

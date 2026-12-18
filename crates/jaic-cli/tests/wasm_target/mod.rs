@@ -399,6 +399,138 @@ fn threads_runtime_provider_runs_as_wasi_with_real_workers() {
     }
 }
 
+/// Compiles the C `sources` for `cpu` (`wasm32` or `wasm64`) with `flags` into the archive
+/// `out/native-libs/wasm-<cpu>/lib<name>.a` under `dir`, where a build with `JACKET_OUTPUT_DIR`
+/// set to `dir/out` finds it. `false` (the test is skipped) when the pinned LLVM is missing.
+fn c_archive(dir: &Path, sources: &[&Path], flags: &[&str], name: &str, cpu: &str) -> bool {
+    let (Some(clang), Some(ar)) = (
+        toolchain::require_pinned_llvm("clang"),
+        toolchain::require_pinned_llvm("llvm-ar"),
+    ) else {
+        return false;
+    };
+    let libs = dir.join(format!("out/native-libs/wasm-{cpu}"));
+    let mut objects = Vec::new();
+
+    std::fs::create_dir_all(&libs).unwrap();
+
+    for (i, source) in sources.iter().enumerate() {
+        // Not beside the program, where jaic would link `<name>.o` as the library's own object.
+        let object = dir.join(format!("out/{name}-{cpu}-{i}.o"));
+        let compile = Command::new(&clang)
+            .arg(format!("--target={cpu}"))
+            .args(["-O2", "-ffreestanding", "-nostdlib"])
+            .args(flags)
+            .arg("-c")
+            .arg(source)
+            .arg("-o")
+            .arg(&object)
+            .output()
+            .unwrap();
+
+        assert!(compile.status.success(), "{}", text(&compile.stderr));
+        objects.push(object);
+    }
+
+    let archive = Command::new(ar)
+        .arg("rcs")
+        .arg(libs.join(format!("lib{name}.a")))
+        .args(&objects)
+        .output()
+        .unwrap();
+
+    assert!(archive.status.success(), "{}", text(&archive.stderr));
+    true
+}
+
+/// Builds `program` for `triple` with `dir/out` as the output folder, so it links the archives
+/// [`c_archive`] put there. `None` (skipped) without node or wasm-ld.
+fn build_with_archives(dir: &Path, program: &Path, triple: &str) -> Option<std::path::PathBuf> {
+    if node().is_none() || !toolchain::buildable(triple) {
+        return None;
+    }
+
+    let module = dir.join(format!("{triple}.wasm"));
+    let build = Command::new(JAIC)
+        .arg(program)
+        .args(["-target", triple, "-exe"])
+        .arg(&module)
+        .env("JACKET_OUTPUT_DIR", dir.join("out"))
+        .current_dir(dir)
+        .output()
+        .unwrap();
+
+    assert!(build.status.success(), "{}", text(&build.stderr));
+    Some(module)
+}
+
+/// A wasm program links a C library built for its memory width from that target's `native-libs`
+/// folder (`wasm-wasm32` here), the way cross builds link theirs, and its C calls reach the
+/// runtime's C functions (`strlen`).
+#[test]
+fn a_wasm_program_links_a_c_library_built_for_its_target() {
+    let dir = TempDir::new("wasm-native-lib");
+
+    std::fs::write(
+        dir.join("measure.c"),
+        "unsigned long strlen(const char *s);\nint measure(const char *s) { return (int) strlen(s) * 10; }\n",
+    )
+    .unwrap();
+    std::fs::write(
+        dir.join("main.jai"),
+        "#import \"Basic\";\n\nmeasure_lib :: #library,system \"measure\";\nmeasure :: (s: *u8) -> s32 #foreign measure_lib;\n\nmain :: () {\n    print(\"%\\n\", measure(\"wasm\"));\n}\n",
+    )
+    .unwrap();
+
+    if !c_archive(&dir, &[&dir.join("measure.c")], &[], "measure", "wasm32") {
+        return;
+    }
+
+    let Some(module) = build_with_archives(&dir, &dir.join("main.jai"), "wasm32-unknown-wasi")
+    else {
+        return;
+    };
+
+    assert!(
+        !imports(&module).iter().any(|i| i.ends_with(".measure")),
+        "measure is linked, not imported: {:?}",
+        imports(&module)
+    );
+
+    let run = wasi_run(&module, &[], "");
+
+    assert!(run.status.success(), "{}", text(&run.stderr));
+    assert_eq!(text(&run.stdout), "40\n");
+}
+
+/// C code linked into a wasm program gets the C library's string, search and sort functions from
+/// the runtime (`stdlib/internal/wasi-runtime/strings.jai`), at either memory width, and its
+/// `memcmp` is the one the program's own `memcmp` calls:
+/// `tests/compiler/native/wasm/c_strings.c` checks each.
+#[test]
+fn c_code_in_a_wasm_program_gets_the_string_functions() {
+    let wasm = repo_root().join("tests/compiler/native/wasm");
+
+    for (cpu, triple) in [
+        ("wasm32", "wasm32-unknown-wasi"),
+        ("wasm64", "wasm64-unknown-wasi"),
+    ] {
+        let dir = TempDir::new("wasm-c-strings");
+
+        if !c_archive(&dir, &[&wasm.join("c_strings.c")], &[], "c_strings", cpu) {
+            return;
+        }
+
+        let Some(module) = build_with_archives(&dir, &wasm.join("c_strings.jai"), triple) else {
+            return;
+        };
+        let run = wasi_run(&module, &[], "");
+
+        assert!(run.status.success(), "{triple}: {}", text(&run.stderr));
+        assert_eq!(text(&run.stdout), "all passed\n", "{triple}");
+    }
+}
+
 /// A metaprogram targets wasm the way it would in Jai: `os_target` .WASM, `cpu_target` .CUSTOM,
 /// an LLVM triple and features, and extra wasm-ld arguments.
 #[test]
@@ -630,5 +762,46 @@ fn wasm_wide_scalars_agree_with_folded_constants() {
             "{flag}: {}",
             text(&output.stderr)
         );
+    }
+}
+
+/// C code that uses setjmp and longjmp runs in a wasm program at either memory width when it is
+/// compiled with the exception-handling flags `build_native_libs.py` pins for wasm and linked
+/// with `tools/native_libs/wasm/sjlj.c`: `tests/compiler/native/wasm/c_jumps.c` checks jumps
+/// down a deep call chain, past another function's env and back to the same env.
+#[test]
+fn c_code_in_a_wasm_program_can_longjmp() {
+    let root = repo_root();
+    let checks = root.join("tests/compiler/native/wasm/c_jumps.c");
+    let support = root.join("tools/native_libs/wasm/sjlj.c");
+    let flags = [
+        "-mexception-handling",
+        "-mllvm",
+        "-wasm-enable-sjlj",
+        "-mllvm",
+        "-wasm-use-legacy-eh=true",
+    ];
+
+    for (cpu, triple) in [
+        ("wasm32", "wasm32-unknown-wasi"),
+        ("wasm64", "wasm64-unknown-wasi"),
+    ] {
+        let dir = TempDir::new("wasm-c-jumps");
+
+        if !c_archive(&dir, &[&checks, &support], &flags, "c_jumps", cpu) {
+            return;
+        }
+
+        let Some(module) = build_with_archives(
+            &dir,
+            &root.join("tests/compiler/native/wasm/c_jumps.jai"),
+            triple,
+        ) else {
+            return;
+        };
+        let run = wasi_run(&module, &[], "");
+
+        assert!(run.status.success(), "{triple}: {}", text(&run.stderr));
+        assert_eq!(text(&run.stdout), "all passed\n", "{triple}");
     }
 }

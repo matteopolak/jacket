@@ -238,7 +238,7 @@
             1.0
           ]
         },
-        "Text_Label": {
+        "Text": {
           "text": "Terrain: hills from fractal noise (the same seed always grows the same land), a triangle-mesh collider, trees scattered by noise, a sun that follows the clock (Day_Cycle) and balls that roll over the heightfield.\n1 Gallery   2 Terrain   3 Physics   4 Town   5 Platformer   6 Network lab",
           "size": 15,
           "color": "#ffffffff",

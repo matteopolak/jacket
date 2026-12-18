@@ -130,14 +130,15 @@ PARALLEL = 3
 # The condition that selects a CPU's file: the compiler constant that tells it apart.
 CPU_CONDITIONS = {'x64': 'CPU == .X64', 'arm64': 'CPU == .ARM64', 'x86': 'ARCHITECTURE == .X86',
                   'arm': 'ARCHITECTURE == .ARM', 'powerpc64': 'ARCHITECTURE == .POWERPC64',
-                  's390x': 'ARCHITECTURE == .S390X', 'wasm32': 'ARCHITECTURE == .WASM32'}
+                  's390x': 'ARCHITECTURE == .S390X', 'wasm32': 'ARCHITECTURE == .WASM32',
+                  'wasm64': 'ARCHITECTURE == .WASM64'}
 
 # Modules read once for each CPU, written as one file with each difference in an `#if CPU` block, so what the CPUs
 # share is stored once (`merge_systems.fold`): `declarations/linux-x64.jai`, `-arm64.jai` and the rest of X11 become
 # `declarations/linux.jai`. A module that is read for a CPU and has no difference gets the text itself.
 CPU_MERGED = {'X11', 'Windows', 'Curl', 'freetype', 'POSIX_macos', 'POSIX_linux', 'POSIX_android', 'WebGPU'}
-CPU_ORDER = ['x64', 'arm64', 'x86', 'arm', 'powerpc64', 's390x', 'wasm32']
-CPU_FILE = re.compile(r'^(?P<stem>.+)-(?P<cpu>x64|arm64|x86|arm|powerpc64|s390x|wasm32)(?P<group>-[a-z0-9_]+)?\.jai$')
+CPU_ORDER = ['x64', 'arm64', 'x86', 'arm', 'powerpc64', 's390x', 'wasm32', 'wasm64']
+CPU_FILE = re.compile(r'^(?P<stem>.+)-(?P<cpu>x64|arm64|x86|arm|powerpc64|s390x|wasm32|wasm64)(?P<group>-[a-z0-9_]+)?\.jai$')
 
 # Modules read for Windows, for each Linux CPU and for the host, written as one file: what every reading declares alike
 # once, and each difference in an `#if` block. The files that start with the name here are the Windows reading of the
@@ -216,6 +217,12 @@ LINUX_CPUS = {
 HOST_AND_LINUX = {'Curl', 'freetype', 'Vulkan', 'ImGui', 'nvidia_aftermath'}
 LINUX_MODULES = {'POSIX_linux': 'POSIX', 'Curl': 'Curl', 'freetype': 'freetype', 'Vulkan': 'Vulkan', 'ImGui': 'ImGui',
                  'nvidia_aftermath': 'nvidia_aftermath', 'X11': 'X11'}
+
+# Modules with a WebAssembly file, `declarations/wasm.jai`, and the library of tools/bindings/sources.json they bind.
+# Their headers are read for each memory width as `build_native_libs.py` compiles the library for it: freestanding,
+# against the C library header of tools/native_libs/wasm, with the defines of the library's `wasm` section.
+WASM_MODULES = {'freetype': 'freetype'}
+WASM_SUPPORT = ROOT / 'tools' / 'native_libs' / 'wasm'
 
 # `POSIX_android` is one file per CPU, each read from the NDK sysroot (the `android_ndk` pin): the clang target (the
 # lowest API level the stdlib supports) and the folder of the sysroot that holds that CPU's headers.
@@ -940,6 +947,11 @@ def main():
                 outputs = [('declarations.jai', 'Operating_System_Tag.LINUX',
                             [f'--target={triple}', '-nostdlibinc', f'-isystem{root / "usr/include"}'])]
                 sysroots['declarations.jai'] = root
+            if module in WASM_MODULES:
+                defines = MANIFEST.data['libraries'][WASM_MODULES[module]]['wasm'].get('defines', [])
+                for cpu in ('wasm32', 'wasm64'):
+                    outputs.append((f'declarations/wasm-{cpu}.jai', 'OS', [f'--target={cpu}-unknown-unknown', '-nostdlibinc',
+                                                                         f'-isystem{WASM_SUPPORT}', *(f'-D{d}' for d in defines)]))
             if module in WINDOWS:
                 outputs.append(('declarations/windows.jai', 'Operating_System_Tag.WINDOWS',
                                 msvc_arguments(windows) if module in MSVC_CXX else windows))

@@ -1,8 +1,8 @@
-// Shows the player's health and score in the entity's Text_Label.
+// Shows the player's health and score in the entity's Text.
 Hud :: struct @Script {}
 
 update :: (hud: *Hud, entity: Entity, game: *Game, dt: float) {
-    label := get(*game.world, entity, Text_Label);
+    label := get(*game.world, entity, Text);
     if !label return;
 
     for view: query(*game.world, .[Player, Health]) {

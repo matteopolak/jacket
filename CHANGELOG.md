@@ -2,22 +2,18 @@
 
 ## [Unreleased]
 
-jaic builds for Android, `Extensions/UI` updates only what changed, Zed gets an extension, checks are faster and lighter, and the language server no longer hangs on failing build programs.
+The language server, incremental builds and a game engine lead this release, which also builds for Android and adds a Zed extension.
 
 ### Highlights
 
+- The language server rechecks edits in projects with a build program over 100x cheaper and holds 1.5x less memory.
+- VS Code debugs `#run` code, metaprograms and `#insert` text with breakpoints.
+- `jacket build` and `jacket run` are incremental: a warm build of the editor example costs 51% fewer instructions.
+- `examples/engine` is a 3D game engine and editor in Jai with hot reload, scripting, plugins, multiplayer and web builds.
+- Compile-time code runs faster: programs that lean on `#run` cost 1.3x to 1.6x fewer instructions to check.
 - `-os android` builds Android programs and `jacket build --target android` packages an APK.
-- `Extensions/UI` builds widgets once and repaints only the nodes a change touches.
 - A Zed extension highlights Jai and starts `jailsp`.
-- `examples/engine` is a game engine and editor in Jai, and `jacket build --target web` builds its games for the browser.
 - Checks parse less, lex less and use less memory on Linux.
-- The language server answers on projects whose build program runs compile-time code that fails, where it used to hang.
-- Calls into overload sets with hundreds of members resolve much faster.
-- Cross-target builds of programs with many `#run` blocks, such as Protobuf schemas, are many times faster.
-- Compile-time code that reads or writes past the end of a heap block stops with an error at that access.
-- A warm compile of a small program replays stored library bodies and costs about 2.25x less.
-- A warm compile of a program using Linear and SIMD costs about 2.85x less.
-- `jacket build` and `jacket run` keep compiled functions between builds, so a rebuild costs 25% to 40% less.
 
 ### Added
 
@@ -35,6 +31,8 @@ UI signals, and one module each for files, digests, text and the system.
 - `Extensions/Pty` runs sessions on Windows through ConPTY, and the terminal example runs there.
 - `show` and `each` build and free dynamic structure, `after` sets a timer, and `bind` ties any node property to signals.
 - `Extensions/UI` has `dock_remove_pane`, which forgets a pane whose code is gone.
+- `Extensions/Font` holds the text stack from `Extensions/UI` and runs on WebAssembly: fonts, glyphs, measuring, `font_info`, `scan_system_fonts` and `get_sdf_glyph`.
+- `Extensions/Font` reads names, weight and license from a font's tables, so scanning works at compile time for any target.
 - `Basic` has `U128` arithmetic, comparisons and shifts.
 - `multiply_64bits_with_overflow` is one widening multiply instead of four 32-bit ones.
 - `Extensions/SIMD` has the arm64 and x86-64 SHA-1, SHA-256 and SHA-512 instructions as procedures, and `cpu_features` reports them.
@@ -57,15 +55,20 @@ Compile-time code catches heap overruns.
 #### Targets
 
 - `-os android` builds for arm64 and x86-64 Android, and `jacket build --target android` writes an APK.
-- `jacket build --target web` builds a wasm32 program with its page and loader; `--target web64` uses Memory64.
+- `jacket build --target web` builds a wasm32 program or a build file's program with its page; `--target web64` uses Memory64.
 - `Input` reads keys, text and wheel from the page's canvas on wasm, and `get_mouse_pointer_position` reads the pointer.
+- FreeType works in wasm32 and wasm64 programs, and a wasm build links C libraries built for its memory width.
 
 #### Tools and editors
 
 - VS Code, `jaic -debug_compile_time` and `jacket watch --debug-meta` stop at breakpoints, conditions and logpoints in `#run` code and metaprograms.
 - Compile-time debugging names the text an `#insert` made by its place and content, so breakpoints in it survive a rebuild.
 - The language server puts *Show generated code* above each `#insert`, opening the text the compile made.
-- In a trusted workspace a `#run` can run programs, so a `git rev-parse` shows the real revision.
+- In a trusted workspace a `#run` can run programs on every OS, so a `git rev-parse` shows the real revision.
+- `jacket build` and `jacket run` rebuild only what changed: warm editor builds cost 51% fewer instructions.
+- Incremental builds keep units and compiled functions in `target/cache/units`; `jacket clean` removes them, and `-O2` LLVM builds are not kept.
+- `examples/engine` is a 3D game engine and editor in Jai with physics, audio, multiplayer, scripting, editor plugins and hot reload.
+- The engine's `Text` draws real fonts; builds embed them and refuse fonts whose license forbids shipping.
 - VS Code shows an `#insert`'s generated code as a peek under it, and where the debugger stops in it.
 - The VS Code Run button has *Debug File* and *Debug Compile-Time Code* next to *Run File*.
 - A [Zed extension](docs/editors/zed-extension.md) highlights Jai with a Tree-sitter grammar and starts `jailsp`.
@@ -85,7 +88,8 @@ Compile-time code catches heap overruns.
 Top-level directives see what a build program adds, and large builds use less memory.
 
 - Large builds peak 80 to 100 MiB lower on Linux.
-
+- Compile-time code runs faster: `#run`-heavy programs cost 1.3x to 1.6x fewer instructions to check.
+- Warm checks replay stored library bodies: a small program costs 2.25x fewer instructions, one using Linear and SIMD 2.85x.
 - A top-level `#run`, `#assert` or `#code` waits for names a build program may still add with `add_build_string`.
 - Declarations made by a static `#if` keep their source order.
 - A name nothing declares is a member of the enum the context wants: `c: Cursor = ARROW;`, `f(IBEAM)`.
@@ -105,12 +109,15 @@ Format values have one release procedure, so `free` can no longer pick the wrong
 - `Frame_Arena`, `Stack_Allocator`, `Tlsf` and `Mimalloc` are one module, `Extensions/Allocators`; `fini` and `release` are now `free`.
 - `Audio_Stream`, `Audio_Output` and `Audio_Device` are one module, `Extensions/Audio`; `free_package` is in `Extensions/Assets`.
 - `Spatial`'s `deinit` is now `free`.
+- `Extensions/Unicode_Text` is `Extensions/Unicode`, and `Unicode_Text_Options`, `Unicode_Text_Error` and `Unicode_Text_Error_Kind` are `Unicode_Options`, `Unicode_Error` and `Unicode_Error_Kind`.
 - `Extensions/UI` replaces `begin_frame`, `end_frame`, `key` and `state` with `mount`, `frame`, signals and handlers ([ui-reactive](docs/stdlib/ui-reactive.md)).
 
 #### Tools and editors
 
 - Symbols in backtraces and debuggers are named `name.<hash>` instead of `name.12`.
 - The editor no longer stops checks after a fixed time by default; `checkTimeLimit` opts in.
+- In projects with a build program, an edit costs the language server over 100x fewer instructions.
+- Its first check there uses 35% fewer instructions and 1.5x less memory.
 - `magic_number` skips the bodies of `@test` and `@bench` procedures, not files in `tests` folders.
 - `jacket migrate` no longer renames `bubble_sort`, which `Sort` provides again.
 - Golden and compile-fail tests end with their expected output as `//= stdout`, `//= stderr` and `//= exit` sections.
@@ -127,6 +134,8 @@ Large projects no longer slow down with their size.
 - The language server finishes indexing projects whose build program adds code, such as the Focus editor.
 - The language server's indexing progress names what it is doing and moves with the work, not stuck at 0%.
 - A cross-target build compiles its host-side compile-time code once, not once per `#run`.
+- A build program's workspaces use the `-target` given on the command line.
+- A compile-time call to a procedure whose body never arrives stops with an error naming it, where it waited forever.
 - A file saved twice within one clock tick is seen as changed, so builds no longer reuse old contents.
 - Compile-time code of an s390x, powerpc64 or i686 build reads the environment variables.
 - C calls on s390x and powerpc64 widen narrow integers, as that ABI requires.

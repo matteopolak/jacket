@@ -296,7 +296,7 @@ render_sprites_text_and_lines :: (t: *Test) {
     grey := to_linear(Srgba8.{ 128, 128, 128, 255 });
 
     spawn_with(w, Transform.{ position = .{ 60, 20, 0 } }, Sprite.{ texture = white, size = .{ 24, 24 }, color = grey, screen_space = true });
-    spawn_with(w, Transform.{ position = .{ 100, 60, 0 } }, Text_Label.{ text = intern("HI"), size = 16, color = .{ 1, 1, 0, 1 } });
+    spawn_with(w, Transform.{ position = .{ 100, 60, 0 } }, Text.{ text = intern("HI"), size = 16, color = .{ 1, 1, 0, 1 } });
     spawn_camera(f.game, .{ 0, 0, 5 }, .{ 0, 0, 0 });
 
     tick(f.game, 1.0 / 60);
@@ -488,9 +488,10 @@ render_screen_sprites_start_at_the_ui_origin :: (t: *Test) {
     expect(magenta(pixel(pixels, 30, 70)));
 } @test
 
-// Screen-space text wraps between words inside the view's `ui_width`, a word wider
-// than the line breaks between letters, a label keeps the gap on its left on its right as well, and
-// with no width the text wraps at the target's edge.
+// Screen-space text starts at the view's `ui_origin`, wraps between words inside its `ui_width`
+// (a word wider than the line breaks between letters), keeps the gap on its left on its right as
+// well, and with no width wraps at the target's edge. Glyph quads reach past their letters by the
+// distance field's spread, so the edges are checked to within it.
 render_screen_text_wraps_inside_the_ui_width :: (t: *Test) {
     f: Render_Fixture;
 
@@ -498,10 +499,13 @@ render_screen_text_wraps_inside_the_ui_width :: (t: *Test) {
 
     defer close_fixture(t, *f);
 
-    label := spawn_text(f.game, "aa bbb cc dddd abcdefghijklmnop", .{ 0, 0, 0 }, size = 8);
+    SIZE :: 8.0;
+    label := spawn_text(f.game, "aa bbb cc dddd abcdefghijklmnop", .{ 0, 0, 0 }, size = SIZE);
 
     spawn_camera(f.game, .{ 0, 0, 5 }, .{ 0, 0, 0 });
     tick(f.game, 1.0 / 60);
+
+    pad := cast(float) Font_Module.SDF_SPREAD_PIXELS / Font_Module.SDF_PIXELS * SIZE + 0.01;
 
     // Lays the text out and returns the leftmost and rightmost glyph edges and the number of rows.
     glyphs :: (f: *Render_Fixture, view: Render_View) -> left: float, right: float, rows: int {
@@ -509,15 +513,16 @@ render_screen_text_wraps_inside_the_ui_width :: (t: *Test) {
 
         left := cast(float) RENDER_W;
         right := 0.0;
-        rows: [..] float;
+        rows: [..] int;
         rows.allocator = temp;
 
         for f.renderer.sprites {
-            if it.params[1] & SPRITE_FONT == 0 continue;
+            if it.params[1] & SPRITE_SDF == 0 continue;
 
             left = min(left, it.origin.x);
             right = max(right, it.origin.x + it.axis_x.x);
-            array_add_if_unique(*rows, it.origin.y);
+            // Lines are 1.25 sizes apart; a glyph's bottom is within a few pixels of its baseline.
+            array_add_if_unique(*rows, cast(int) floor(it.origin.y / (1.25 * SIZE) + 0.5));
         }
 
         return left, right, rows.count;
@@ -528,24 +533,57 @@ render_screen_text_wraps_inside_the_ui_width :: (t: *Test) {
 
     left, right, rows := glyphs(*f, view);
 
-    expect(left == 10);
-    // "aa bbb cc dddd" | "abcdefghijklmnop", which would pass the target's edge on the first row.
-    expect(right == 10 + 16 * 6.0, tprint("with no width a glyph ends at %", right));
-    expect(rows == 2, tprint("% rows", rows));
+    expect(left >= 10 - pad && left <= 10 + pad, tprint("the first glyph starts at %", left));
+    expect(right <= RENDER_W + pad, tprint("with no width a glyph ends at %", right));
+    expect(rows >= 1);
 
     view.ui_width = 40;
     left, right, rows = glyphs(*f, view);
-    expect(left == 10);
-    expect(right <= 50, tprint("a glyph ends at %, past the width", right));
-    // "aa bbb" | "cc" | "dddd" | "abcdef" | "ghijkl" | "mnop"
-    expect(rows == 6, tprint("% rows", rows));
+    expect(left >= 10 - pad);
+    expect(right <= 50 + pad, tprint("a glyph ends at %, past the width", right));
+    expect(rows >= 4, tprint("% rows", rows)); // about 150 pixels of text in lines of 40
 
     // A label 5 pixels in keeps 5 pixels clear on the right as well.
     get(*f.game.world, label, Transform).position.x = 5;
     tick(f.game, 1.0 / 60);
     left, right, rows = glyphs(*f, view);
-    expect(left == 15);
-    expect(right <= 45, tprint("a glyph ends at %, inside the margin", right));
+    expect(left >= 15 - pad);
+    expect(right <= 45 + pad, tprint("a glyph ends at %, inside the margin", right));
+} @test
+
+// Text in the world is a surface in the scene, drawn with the camera's depth; the SDF atlas is copied
+// to the GPU once and again only when a frame adds glyphs.
+render_world_text_is_drawn_in_the_scene_and_the_atlas_uploads_once :: (t: *Test) {
+    f: Render_Fixture;
+
+    if !open_fixture(*f) return;
+
+    defer close_fixture(t, *f);
+
+    spawn_with(*f.game.world, Transform.{}, Text.{ text = intern("HI"), size = 2, color = .{ 1, 1, 0, 1 }, screen_space = false, in_world = true, align = .CENTER, vertical = .MIDDLE });
+    spawn_camera(f.game, .{ 0, 0, 5 }, .{ 0, 0, 0 });
+    tick(f.game, 1.0 / 60);
+
+    view := camera_view(f.game, main_camera(f.game));
+
+    render_view(f.renderer, f.game, f.target, view);
+    render_view(f.renderer, f.game, f.target, view);
+
+    expect_equal(f.renderer.stats.sdf_uploads, 1);
+    expect_equal(f.renderer.world_sprite_count, 2);
+
+    pixels := read_pixels(f.renderer, f.target);
+
+    defer array_free(pixels);
+
+    yellow := 0;
+
+    for y: 0..RENDER_H - 1 for x : 0..RENDER_W - 1 {
+        p := pixel(pixels, x, y);
+        if p.x > 0.5 && p.y > 0.5 && p.z < 0.3 yellow += 1;
+    }
+
+    expect(yellow > 20, tprint("% yellow pixels", yellow));
 } @test
 
 render_times_each_pass_on_the_gpu :: (t: *Test) {

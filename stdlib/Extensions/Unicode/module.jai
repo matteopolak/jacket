@@ -18,7 +18,7 @@
 //
 // Offsets are bytes, and every procedure borrows its input. Nothing allocates except `normalize`,
 // which appends to the caller's builder. Inputs and outputs are bounded by
-// [Unicode_Text_Options]; error messages are static.
+// [Unicode_Options]; error messages are static.
 
 // A Unicode normalization form: canonical composition (`NFC`) or decomposition (`NFD`), or the
 // compatibility variants (`NFKC`, `NFKD`).
@@ -32,10 +32,10 @@ Normalization_Form :: enum u8 {
 // Why a text operation failed.
 //
 // - `INVALID_UTF8`: the input is not valid UTF-8.
-// - `LIMIT`: an input or output limit from [Unicode_Text_Options] was exceeded.
+// - `LIMIT`: an input or output limit from [Unicode_Options] was exceeded.
 // - `INVALID_ARGUMENT`: a bad form, kind, offset or negative limit.
 // - `ALLOCATION`: the builder could not grow.
-Unicode_Text_Error_Kind :: enum u8 {
+Unicode_Error_Kind :: enum u8 {
     NONE;
     INVALID_UTF8;
     LIMIT;
@@ -45,15 +45,15 @@ Unicode_Text_Error_Kind :: enum u8 {
 
 // The outcome of a text operation; `kind` is `.NONE` on success. `message` is static and `offset` is
 // the byte offset of the problem.
-Unicode_Text_Error :: struct {
-    kind: Unicode_Text_Error_Kind;
+Unicode_Error :: struct {
+    kind: Unicode_Error_Kind;
     message: string;
     offset: int;
 }
 
 // Limits for normalization and segmentation. Exceeding one fails with `.LIMIT`; a negative one with
 // `.INVALID_ARGUMENT`.
-Unicode_Text_Options :: struct {
+Unicode_Options :: struct {
     max_size := 16 * 1024 * 1024; // input bytes
     max_output := 64 * 1024 * 1024; // output bytes
     stream_safe := false; // Insert CGJ before an NFKD nonstarter sequence would exceed 30.
@@ -69,7 +69,7 @@ Unicode_Text_Options :: struct {
 // defer free(text);
 // assert(text == "\xc3\xa9");
 // ```
-normalize :: (text: string, form: Normalization_Form, builder: *String_Builder, options: Unicode_Text_Options = .{}) -> Unicode_Text_Error {
+normalize :: (text: string, form: Normalization_Form, builder: *String_Builder, options: Unicode_Options = .{}) -> Unicode_Error {
     error := arguments_error(text, form, options);
     if error.kind != .NONE return error;
 
@@ -221,7 +221,7 @@ normalize :: (text: string, form: Normalization_Form, builder: *String_Builder, 
 // yes, error = is_normalized("e\xcc\x81", .NFC);
 // assert(!yes);
 // ```
-is_normalized :: (text: string, form: Normalization_Form, options: Unicode_Text_Options = .{}) -> bool, Unicode_Text_Error {
+is_normalized :: (text: string, form: Normalization_Form, options: Unicode_Options = .{}) -> bool, Unicode_Error {
     error := arguments_error(text, form, options);
     if error.kind != .NONE return false, error;
 
@@ -272,7 +272,7 @@ is_normalized :: (text: string, form: Normalization_Form, options: Unicode_Text_
 // - 1: everything else, including East Asian Ambiguous characters, the soft hyphen, private use,
 //   unassigned code points, and values that are not Unicode scalar values.
 //
-// The table is generated from the Unicode data files by `tools/generators/gen_unicode_text.py`.
+// The table is generated from the Unicode data files by `tools/generators/gen_unicode.py`.
 //
 // ```jai
 // assert(code_point_width(0x41) == 1);
@@ -294,7 +294,7 @@ code_point_width :: (cp: u32) -> s32 {
 // width, error := string_width("a\xe4\xb8\xadb");
 // assert(width == 4 && error.kind == .NONE);
 // ```
-string_width :: (text: string, options: Unicode_Text_Options = .{}) -> s64, Unicode_Text_Error {
+string_width :: (text: string, options: Unicode_Options = .{}) -> s64, Unicode_Error {
     if options.max_size < 0 return 0, .{ .INVALID_ARGUMENT, "negative limit", 0 };
     if text.count > options.max_size return 0, .{ .LIMIT, "input limit exceeded", 0 };
 
@@ -337,7 +337,7 @@ utf8_size :: (cp: u32) -> int {
     return 4;
 }
 
-arguments_error :: (text: string, form: Normalization_Form, options: Unicode_Text_Options) -> Unicode_Text_Error {
+arguments_error :: (text: string, form: Normalization_Form, options: Unicode_Options) -> Unicode_Error {
     if cast(int) form > 3 return .{ .INVALID_ARGUMENT, "invalid normalization form", 0 };
     if options.max_size < 0 || options.max_output < 0 return .{ .INVALID_ARGUMENT, "negative limit", 0 };
     if text.count > options.max_size return .{ .LIMIT, "input limit exceeded", 0 };

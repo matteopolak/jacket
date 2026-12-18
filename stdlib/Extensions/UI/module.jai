@@ -50,7 +50,7 @@
 #import "Flat_Pool";
 #import "File";
 #import "Input";
-#import "freetype";
+#import "Extensions/Font";
 #import "Extensions/System";
 #import "Extensions/Text_Buffer";
 Utf8 :: #import "Extensions/Text";
@@ -70,7 +70,6 @@ Json :: #import "Extensions/Json";
 #load "reactive.jai";
 #load "types.jai";
 #load "theme.jai";
-#load "text.jai";
 #load "input.jai";
 #load "tree.jai";
 #load "animate.jai";

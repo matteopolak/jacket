@@ -1,7 +1,7 @@
-// Run with jacket bench --path stdlib/Extensions/Unicode_Text.
+// Run with jacket bench --path stdlib/Extensions/Unicode.
 #import "Extensions/Testing";
 #import "Basic";
-#import "Extensions/Unicode_Text";
+#import "Extensions/Unicode";
 
 nfc :: (b: *Bench) {
     source: String_Builder;

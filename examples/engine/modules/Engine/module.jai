@@ -18,6 +18,7 @@ Instructions :: #import "Extensions/System";
 #load "memory.jai";
 #load "profiler.jai";
 #load "components.jai";
+#load "text.jai";
 #load "assets.jai";
 #load "procedural.jai";
 #load "input.jai";
@@ -59,4 +60,6 @@ Instructions :: #import "Extensions/System";
 
 Ease :: #import "Extensions/Ease";
 Noise_Module :: #import "Extensions/Noise";
+Font_Module :: #import "Extensions/Font";
+Utf8 :: #import "Extensions/Text";
 Pack :: #import "Extensions/Pack";

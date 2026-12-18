@@ -2,6 +2,8 @@ name: Cache the native libraries
 description: >-
   Restores target/native-libs (tools/native_libs/build_native_libs.py) for this runner; on main a new key is
   also saved when the job succeeds. tools/native_libs/build_native_libs.py builds only the libraries missing there.
+  The pinned wgpu-native (tools/bindings/fetch_wgpu_native.py) is fetched into the same folder, so every job
+  that links WebGPU or the UI module finds it.
   With `helpers`, the helper libraries tools/native_libs/ci_native_deps.sh full builds are kept in a second entry
   whose newest older version is restored when its key changed: each library has a stamp of its inputs that the
   script checks before reusing it.
@@ -39,6 +41,15 @@ runs:
     # The helper libraries are entries of their own, so a job that does not build them never saves an
     # incomplete one. Their stamps, not this key, decide whether each is reused (ci_native_deps.sh),
     # so a changed input restores the newest entry and rebuilds only the helper it affects.
+    # The MinGW cross-builds link none of it. Windows names its CPU, since `python` may be an x64 build on arm64.
+    - if: inputs.variant == 'host'
+      shell: bash
+      run: |
+        platform=()
+        if [ "$RUNNER_OS" = Windows ]; then
+          platform=(--platform "windows-$([ "$RUNNER_ARCH" = ARM64 ] && echo arm64 || echo x64)")
+        fi
+        PYTHONPATH=tools python3 tools/bindings/fetch_wgpu_native.py "${platform[@]}"
     - if: inputs.helpers == 'true' && github.ref == 'refs/heads/main'
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:

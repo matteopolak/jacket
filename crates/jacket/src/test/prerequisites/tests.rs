@@ -185,13 +185,13 @@ fn a_missing_fixture_or_helper_is_built_only_for_the_tests_that_read_it() {
         ),
         (
             "unicode.jai",
-            "%/unicode-text-conformance/%",
+            "%/unicode-conformance/%",
             "the Unicode text conformance data",
             &[
-                "unicode-text-conformance/NormalizationTest.txt",
-                "unicode-text-conformance/GraphemeBreakTest.txt",
-                "unicode-text-conformance/WordBreakTest.txt",
-                "unicode-text-conformance/SentenceBreakTest.txt",
+                "unicode-conformance/NormalizationTest.txt",
+                "unicode-conformance/GraphemeBreakTest.txt",
+                "unicode-conformance/WordBreakTest.txt",
+                "unicode-conformance/SentenceBreakTest.txt",
             ],
         ),
         (

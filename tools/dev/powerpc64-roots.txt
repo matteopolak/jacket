@@ -37,7 +37,7 @@ Extensions/SIMD
 Extensions/String_Literal
 Extensions/Text_Buffer
 Extensions/Toml
-Extensions/Unicode_Text
+Extensions/Unicode
 Extensions/Variant
 Extensions/Vt
 Extensions/WebGPU

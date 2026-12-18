@@ -7,6 +7,7 @@
     #import "Input";
     #import "Extensions/Testing";
     #import "Extensions/UI";
+    #import "Extensions/Font";
     #import "Extensions/WebGPU";
 
     Pane_Probe :: struct {

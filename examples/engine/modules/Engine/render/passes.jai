@@ -28,6 +28,9 @@ create_fixed_resources :: (r: *Renderer) {
     r.font = create_texture(gpu, width, height, .RGBA8Unorm, usage, label = "font");
     write_texture(gpu, *r.font, pixels.data, width, height, 4);
 
+    // Filled by `upload_sdf_atlas` as text needs glyphs.
+    r.sdf = create_texture(gpu, Font_Module.SDF_ATLAS_SIZE, Font_Module.SDF_ATLAS_SIZE, .R8Unorm, usage, label = "sdf glyphs");
+
     r.cull_stats_readback = create_readback(gpu, 16);
 }
 
@@ -218,7 +221,8 @@ create_pipelines :: (r: *Renderer) {
         bind(2, .TEXTURE, F, dimension = ._2DArray),
         bind(3, .TEXTURE, F),
         bind(4, .SAMPLER, F),
-        bind(5, .SAMPLER, F));
+        bind(5, .SAMPLER, F),
+        bind(6, .TEXTURE, F));
     sprite_shader := create_shader(gpu, tprint("%\n%", COMMON_WGSL, SPRITE_WGSL), "sprites");
 
     defer wgpuShaderModuleRelease(sprite_shader);
@@ -560,6 +564,7 @@ rebuild_bind_groups :: (r: *Renderer, target: Gpu_Texture) {
         .{ slot = 3, view = r.font.view },
         .{ slot = 4, sampler = r.samplers.material },
         .{ slot = 5, sampler = r.samplers.nearest },
+        .{ slot = 6, view = r.sdf.view },
     ], "sprites");
 
     create_gi_bind_groups(r);

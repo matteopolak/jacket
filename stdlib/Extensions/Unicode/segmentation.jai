@@ -10,7 +10,7 @@ Segment_Iterator :: struct {
     text: string;
     kind: Segmentation;
     offset: int;
-    error: Unicode_Text_Error;
+    error: Unicode_Error;
     lookahead := -1;
     lookahead_class: S;
 }
@@ -32,7 +32,7 @@ Segment_Iterator :: struct {
 // }
 // assert(iter.error.kind == .NONE && words.count == 3 && words[1] == " ");
 // ```
-segments :: (text: string, kind: Segmentation, options: Unicode_Text_Options = .{}) -> Segment_Iterator {
+segments :: (text: string, kind: Segmentation, options: Unicode_Options = .{}) -> Segment_Iterator {
     result := Segment_Iterator.{ text = text, kind = kind };
     result.error = arguments_error(text, .NFC, options);
     if cast(int) kind > 2 result.error = .{ .INVALID_ARGUMENT, "invalid segmentation kind", 0 };
@@ -80,7 +80,7 @@ next_segment :: (iter: *Segment_Iterator) -> start: int, end: int, more: bool {
 // end, error := next_grapheme("e\xcc\x81x", 0);
 // assert(end == 3 && error.kind == .NONE);
 // ```
-next_grapheme :: (text: string, index: int, options: Unicode_Text_Options = .{}) -> int, Unicode_Text_Error {
+next_grapheme :: (text: string, index: int, options: Unicode_Options = .{}) -> int, Unicode_Error {
     if index < 0 || index > text.count return index, .{ .INVALID_ARGUMENT, "invalid byte offset", index };
 
     iter := segments(text, .GRAPHEME, options);
@@ -98,7 +98,7 @@ next_grapheme :: (text: string, index: int, options: Unicode_Text_Options = .{})
 // start, error := previous_grapheme("e\xcc\x81x", 3);
 // assert(start == 0 && error.kind == .NONE);
 // ```
-previous_grapheme :: (text: string, index: int, options: Unicode_Text_Options = .{}) -> int, Unicode_Text_Error {
+previous_grapheme :: (text: string, index: int, options: Unicode_Options = .{}) -> int, Unicode_Error {
     if index < 0 || index > text.count return index, .{ .INVALID_ARGUMENT, "invalid byte offset", index };
 
     iter := segments(text, .GRAPHEME, options);
@@ -143,7 +143,7 @@ previous_grapheme :: (text: string, index: int, options: Unicode_Text_Options = 
 // count, error := grapheme_count("e\xcc\x81x");
 // assert(count == 2 && error.kind == .NONE);
 // ```
-grapheme_count :: (text: string, options: Unicode_Text_Options = .{}) -> int, Unicode_Text_Error {
+grapheme_count :: (text: string, options: Unicode_Options = .{}) -> int, Unicode_Error {
     iter := segments(text, .GRAPHEME, options);
     count := 0;
 

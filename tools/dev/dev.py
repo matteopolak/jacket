@@ -244,7 +244,9 @@ def build_native() -> int:
     """What a release archive carries beside stdlib/ and a checkout builds itself: the
     third-party libraries under target/native-libs (only the missing ones) and the
     Bindings_Generator helpers in stdlib/internal/developer-tools (only when stale)."""
-    if run([sys.executable, str(ROOT / "tools" / "native_libs" / "build_native_libs.py"), "--missing"]):
+    build = [sys.executable, str(ROOT / "tools" / "native_libs" / "build_native_libs.py"), "--missing"]
+    # The wasm programs' libraries too (FreeType), which the pinned LLVM builds on any host.
+    if any(run(build + platform) for platform in ([], ["--platform", "wasm-wasm32"], ["--platform", "wasm-wasm64"])):
         return 1
     checks = ROOT / "tools" / "developer_checks"
     platform_lib = DEVELOPER_TOOLS / f"libgenerator_platform.{HELPER_SUFFIX}"

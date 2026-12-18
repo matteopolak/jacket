@@ -7248,7 +7248,7 @@
             1.0
           ]
         },
-        "Text_Label": {
+        "Text": {
           "text": "Coins 0",
           "size": 22,
           "color": "#fff395ff",
@@ -7280,7 +7280,7 @@
             1.0
           ]
         },
-        "Text_Label": {
+        "Text": {
           "text": "Platformer: the 2D physics world with sprites painted in code. A and D run, Space jumps (the hero asks a raycast whether there is ground underfoot), coins are sensors, the platform is kinematic. F2 draws the 2D wireframes.\n1 Gallery   2 Terrain   3 Physics   4 Town   5 Platformer   6 Network lab",
           "size": 15,
           "color": "#ffffffff",

@@ -1,3 +1,4 @@
+// test: skip_on(.ANDROID, .WASM, reason = "Sound_Player has an audio backend on Windows, macOS and Linux only")
 // Starting and stopping the player through its public calls, and one producer turn refilling the output.
 #import "Basic";
 #import "Sound_Player";

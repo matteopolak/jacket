@@ -10,7 +10,9 @@
 // (threads.jai), a libm (math.jai, elementary.jai), the compiler-rt binary128 helpers
 // C code calls for `long double` (quad.jai), plus Runtime_Support's
 // `wasm_write_string` and `wasm_debug_break`, and `_start`, which collects the WASI arguments and
-// calls `main`. Every definition is a `#program_export` under its C name; jaic's LLVM backend
+// calls `main`. For C libraries linked into the program (FreeType) it also has the C string,
+// search and sort functions they call (strings.jai); the interpreter runs no C code, so its
+// sandbox has no need of them. Every definition is a `#program_export` under its C name; jaic's LLVM backend
 // binds the program's `#foreign` references to them without exporting them from the module, so
 // the linker drops the ones a program never calls and the module imports nothing but the
 // `wasi_snapshot_preview1` calls it uses.
@@ -40,6 +42,7 @@ Libc :: #import "internal/libc";
 #load "quad.jai";
 #load "threads.jai";
 #load "sockets.jai";
+#load "strings.jai";
 
 c_runtime :: #system_library "libc"; @native(external)
 wasi :: #system_library "wasi_snapshot_preview1"; @native(external)
@@ -595,13 +598,13 @@ wasi_memset :: (destination: *void, value: s32, count: C_Size) -> *void #c_call 
     return destination;
 }
 
-// The signature the backend's `memcmp` intrinsic calls with.
+// C's `memcmp`, which the backend's `memcmp` intrinsic calls too.
 #program_export "memcmp"
-wasi_memcmp :: (a: *void, b: *void, count: s64) -> s32 #c_call {
+wasi_memcmp :: (a: *void, b: *void, count: C_Size) -> s32 #c_call {
     left := cast(*u8) a;
     right := cast(*u8) b;
 
-    for 0..count - 1 {
+    for 0..cast(s64) count - 1 {
         if left[it] != right[it] return cast(s32) left[it] - cast(s32) right[it];
     }
 

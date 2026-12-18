@@ -20,7 +20,7 @@
 
 #import "Basic";
 
-using,only(next_grapheme, previous_grapheme, grapheme_count) #import "Extensions/Unicode_Text";
+using,only(next_grapheme, previous_grapheme, grapheme_count) #import "Extensions/Unicode";
 
 #load "graphemes.jai";
 #load "history.jai";

@@ -58,7 +58,7 @@ spawn_sprite :: (game: *Game, texture: Texture_Handle, position: Vec3, size := V
 
 // Text. With `screen_space` (the default), `position` is in pixels from the top left.
 spawn_text :: (game: *Game, text: string, position: Vec3, size := 16.0, color := Color.{ 1, 1, 1, 1 }, screen_space := true) -> Entity {
-    return spawn_with(*game.world, Transform.{ position = position }, Text_Label.{ text = intern(text), size = size, color = color, screen_space = screen_space });
+    return spawn_with(*game.world, Transform.{ position = position }, Text.{ text = intern(text), size = size, color = color, screen_space = screen_space });
 }
 
 // Gives an entity a name, shown in the editor and found with `find_named`.

@@ -347,7 +347,7 @@ arena_visuals :: (game: *Game) {
     if text != arena.hud_text {
         free(arena.hud_text.data);
         arena.hud_text = copy_string(text);
-        label := get(*game.world, arena.hud, Text_Label);
+        label := get(*game.world, arena.hud, Text);
         label.text = intern(text);
     }
 }

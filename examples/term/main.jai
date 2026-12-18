@@ -3,6 +3,7 @@
 #import "Extensions/System";
 #import "String";
 #import "Extensions/UI";
+#import "Extensions/Font";
 #import "Input";
 #import,dir "vt";
 Pty :: #import "Extensions/Pty";

@@ -79,7 +79,7 @@
     "stdlib/Extensions/Tls": {"hit":548,"total":890},
     "stdlib/Extensions/Toml": {"hit":2599,"total":3047},
     "stdlib/Extensions/UI": {"hit":1331,"total":2021},
-    "stdlib/Extensions/Unicode_Text": {"hit":350,"total":361},
+    "stdlib/Extensions/Unicode": {"hit":350,"total":361},
     "stdlib/Extensions/Uuid": {"hit":116,"total":124},
     "stdlib/Extensions/Variant": {"hit":335,"total":375},
     "stdlib/Extensions/Vt": {"hit":180,"total":181},

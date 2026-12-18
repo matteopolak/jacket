@@ -30,6 +30,7 @@
 
 #load "files.jai";
 #load "plugins.jai";
+#load "fonts.jai";
 
 // What to build. Relative paths are relative to the build file's folder, where `#run` code runs.
 Script_Build_Options :: struct {
@@ -40,10 +41,17 @@ Script_Build_Options :: struct {
 }
 
 // Compiles `options.root` with the project's scripts and a generated `register_scripts`, writing an
-// executable. Call it at compile time. Errors (in scripts or anywhere) are reported the usual way,
+// executable. The fonts the project's scenes use are built in (fonts.jai); a font whose license forbids that
+// fails the build. Call it at compile time. Errors (in scripts or anywhere) are reported the usual way,
 // as `file:line:column: error...`; returns whether the build succeeded.
 build_with_scripts :: (options: Script_Build_Options) -> bool {
-    return build_program(options.root, options.project, "scripts", options.output, false, options.editor_plugins);
+    fonts, error, file := packaged_fonts(options.project);
+    if error.count {
+        compiler_report(file, 1, 1, error);
+        return false;
+    }
+
+    return build_program(options.root, options.project, "scripts", options.output, false, options.editor_plugins, packaged_fonts_code(fonts));
 }
 
 // What to build as a hot-reload library: the same program as `build_with_scripts` would make, without a `main`,
@@ -70,8 +78,8 @@ build_hot_library :: (options: Hot_Library_Options) -> bool {
 #scope_file
 
 // Both builds: the root file and the project's files of one folder, a `register_scripts` written from what the
-// compiler saw, an executable or a library out.
-build_program :: (root: string, project_dir: string, folder: string, output_name: string, library: bool, plugins: bool) -> bool {
+// compiler saw (with `fonts_code` from `packaged_fonts_code` in it), an executable or a library out.
+build_program :: (root: string, project_dir: string, folder: string, output_name: string, library: bool, plugins: bool, fonts_code := "") -> bool {
     output := output_name;
     workspace := compiler_create_workspace("scripts");
 
@@ -131,7 +139,7 @@ build_program :: (root: string, project_dir: string, folder: string, output_name
 
             if phase.phase == .TYPECHECKED_ALL_WE_CAN && !generated {
                 generated = true;
-                code := registration_code(*seen, project, stamp, folder == "scripts");
+                code := registration_code(*seen, project, stamp, folder == "scripts", fonts_code);
                 add_build_string(code, workspace);
                 if plugins add_build_string(plugin_registration_code(*plugin_seen, project), workspace);
             }
@@ -202,7 +210,7 @@ from_main_program :: (node: *Code_Node) -> bool {
 #scope_file
 
 // The source of `register_scripts`. Procedures of the wrong shape are reported and left out.
-registration_code :: (seen: *Seen, project: string, stamp: u64, with_source: bool) -> string {
+registration_code :: (seen: *Seen, project: string, stamp: u64, with_source: bool, fonts_code: string) -> string {
     builder: String_Builder;
 
     append(*builder, "// Written by modules/Script_Build: registers every @Script struct and its procedures.\n");
@@ -231,7 +239,9 @@ registration_code :: (seen: *Seen, project: string, stamp: u64, with_source: boo
         append(*builder, ");\n");
     }
 
+    append(*builder, fonts_code);
     append(*builder, "}\n");
+    if fonts_code.count append(*builder, PACKAGED_FONT_READER);
 
     return builder_to_string(*builder);
 }

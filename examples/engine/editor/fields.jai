@@ -20,6 +20,7 @@ Field_Kind :: enum u8 {
     ENTITY; // an entity reference
     COMPONENT; // a `Component_Handle(T)`: an entity that has a `T`
     HANDLE; // an asset handle (shown by name)
+    FONT; // a `string` marked `@font`: a font family, chosen from a list
 }
 
 // One editable member of a component (or of any struct): where it sits and how to show it.
@@ -117,7 +118,10 @@ field_kind_of :: (member: *Type_Info_Struct_Member) -> Field_Kind {
         case .BOOL; return .BOOL;
         case .INTEGER; return .INT;
         case .FLOAT; return .FLOAT;
-        case .STRING; return .STRING;
+        case .STRING;
+            if member_has_note(member, "font") return .FONT;
+
+            return .STRING;
         case .ENUM;
             if (cast(*Type_Info_Enum) type).enum_type_flags & .FLAGS return .FLAGS;
 
@@ -269,6 +273,7 @@ field_text :: (game: *Game, field: Field, base: *u8) -> string {
             v := (cast(*Quat) p).*;
 
             return tprint("(%, %, %, %)", v.x, v.y, v.z, v.w);
+        case .FONT; #through;
         case .STRING; return (cast(*string) p).*;
         case .ENTITY; #through;
         case .COMPONENT;

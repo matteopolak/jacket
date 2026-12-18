@@ -7,6 +7,7 @@ __all__ = [
     "PLATFORMS",
     "TRIPLES",
     "WINDOWS",
+    "WASM_TARGETS",
     "WINDOWS_TRIPLES",
 ]
 
@@ -36,4 +37,10 @@ LINUX_CROSS_PREFIXES = {
     "linux-arm": "arm-linux-gnueabihf",
     "linux-s390x": "s390x-linux-gnu",
     "linux-ppc64": "powerpc64-linux-gnu",
+}
+# The Clang target of each WebAssembly platform, one folder per memory width (`jaic -target
+# wasm32-...` or `wasm64-...`). These get static archives only, built with the pinned LLVM.
+WASM_TARGETS = {
+    "wasm-wasm32": "wasm32",
+    "wasm-wasm64": "wasm64",
 }

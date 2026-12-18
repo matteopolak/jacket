@@ -70,7 +70,7 @@ The renderer is GPU-driven and goes through WebGPU:
 - **Global illumination:** DDGI probes traced in compute against a BVH, plus SSAO and SSR. Each has quality settings.
 - **Post:** FXAA, ACES tone mapping and an overlay for sprites, text and debug lines. Screen-space sprites and text
   count from the view's `ui_origin`; the editor sets it below the viewport's toolbar. Screen-space text wraps between
-  words inside the view's `ui_width`, as far from the right side as the label is from the left; the editor stops it
+  words inside the view's `ui_width`, as far from the right side as the text is from the left; the editor stops it
   before the orientation widget.
 - **Frame graph:** passes declare what they read and write. The graph orders them, drops passes nobody needs, and lets
   transient textures with separate lifetimes share memory.
@@ -78,6 +78,26 @@ The renderer is GPU-driven and goes through WebGPU:
 - **Reuse:** a frame drawn into the same texture as the last one is skipped when nothing it would write has changed
   (`reuse_frames`). Global illumination stops tracing once a still scene has converged, so a still view costs almost
   nothing.
+
+## Text
+
+A `Text` component draws a string with a real font, on the screen, at a point in the world, or in the world as a
+billboard or along the entity's rotation. It has a font family, weight and slant, size, color and opacity, alignment
+in a box, wrapping, line height, letter spacing, an outline and a shadow. A box can clip the text, end it with an
+ellipsis or shrink it to fit. With `rich`, `[b]`, `[i]` and `[color=#rrggbb]` style parts of it, and `[[` is a bracket.
+
+- **Glyphs** are signed distance fields from `Extensions/Font` (`get_sdf_glyph`), in one atlas that is uploaded when it
+  changes, so text stays sharp at any size and outlines cost nothing extra. Layout needs no GPU (`layout_text`).
+- **Fonts** are found by family name: the project's font files under `assets/` first, then the installed ones. ""
+  is the default font. The nearest weight the family has is used.
+- **Picking a font.** The inspector's font field lists the project's families, then the installed ones, each in its
+  own face, with a face menu for the weight and slant. A font whose license forbids embedding it in a program is marked.
+- **Shipping fonts.** A game built with `Script_Build` has the fonts its scenes and prefabs use built into the
+  program, so they work on any machine and in the browser, where there are no installed fonts. A font whose license
+  (its OS/2 `fsType`) forbids that stops the build with the font's name and why. Nothing is downloaded. A font that
+  only a script picks is not seen, so name it in a scene.
+
+Scenes saved with the old `Text_Label` component load as `Text`.
 
 ## Simulation
 

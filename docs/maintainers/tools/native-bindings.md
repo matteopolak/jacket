@@ -90,11 +90,12 @@ A module read for several CPUs, or for Windows and for the host, is written once
 | `POSIX_macos` parts (`mach` and the rest) | arm64, x64 | `<part>/declarations/macos.jai`, `#if CPU` blocks |
 | `Curl` on Linux | x64, arm64, x86, arm, powerpc64, s390x | `declarations/linux.jai`, `#if CPU` and `#if ARCHITECTURE` blocks |
 | `freetype` on Linux | the same six CPUs | `declarations/linux.jai`, `#if CPU` and `#if ARCHITECTURE` blocks |
+| `freetype` on WebAssembly | wasm32, wasm64 | `declarations/wasm.jai`, `#if ARCHITECTURE` blocks |
 | `POSIX_linux` parts | the same six CPUs | `<part>/declarations/linux.jai` |
 | `POSIX_android` parts | arm64, x64 | `<part>/declarations/android.jai` |
 | `ImGui`, `nvidia_aftermath` | Windows, the six Linux CPUs, other systems | `declarations.jai`, `#if OS` and `#if CPU` blocks |
 
-`CPU_MERGED` and `OS_MERGED` in `generate.py` list them. A run removes the files of the old layout (`--check` reports them as stale). `Curl`'s and `freetype`'s Windows files and their `declarations.jai` (only a Mac regenerates it) stay as they are.
+`CPU_MERGED` and `OS_MERGED` in `generate.py` list them. A module in `WASM_MODULES` is read for WebAssembly as `build_native_libs.py` compiles its library there: freestanding, with `tools/native_libs/wasm` as the C library headers and the defines of the library's `wasm` section. A run removes the files of the old layout (`--check` reports them as stale). `Curl`'s and `freetype`'s Windows files and their `declarations.jai` (only a Mac regenerates it) stay as they are.
 
 A function a header defines `static`, such as an `SDL_FORCE_INLINE` helper, has no symbol. With `static_wrapper_prefix` (a module's `wrapper_prefix`), `Bindings_Generator` binds each one to a symbol named `<prefix><name>`, and `generate_static_wrappers` writes the C source that exports them, with `static_wrapper_specifiers` before the return type and `static_wrapper_convention` before the name. The library is built with that source. A function the module's own C file of wrappers declares under the prefix, which `generate.jai` reads as one more header (`@repo/tools/native_libs/sdl3/macros.c`), is written without the prefix: that is how a function-like macro is bound. When a header defines a helper that the file also wraps, because it is a macro on another system, the file's wrapper is the one bound.
 

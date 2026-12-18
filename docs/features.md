@@ -91,8 +91,9 @@ New here? [Install Jacket](#installing), then read [the book](book/README.md).
 
 - [`File`](extensions/file.md): files, folders, paths, atomic writes, listings, temp files, memory mapping, locks and disk space.
 - [`Text`](extensions/text.md): strict UTF-8, search, split, trim, replace and number parsing.
-- [`Unicode_Text`](extensions/unicode-text.md): normalization and grapheme, word and sentence boundaries.
+- [`Unicode`](extensions/unicode.md): normalization and grapheme, word and sentence boundaries.
 - [`Text_Buffer`](extensions/text-buffer.md): a piece-table buffer with undo and redo.
+- [`Font`](extensions/font.md): font files, FreeType glyphs, measuring, scalable SDF glyphs and embedding permissions.
 - [`System`](extensions/system.md): environment variables, running programs and capturing their output, host and user name.
 - [`Time`](extensions/time.md): civil time, instants, time zones and calendar-aware spans.
 - [`Digest`](extensions/digest.md): MD5, SHA-1, SHA-2, CRC, xxHash, HMAC and HKDF.
