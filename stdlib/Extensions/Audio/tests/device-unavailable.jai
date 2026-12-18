@@ -1,3 +1,4 @@
+// test: skip_on(.ANDROID, .WASM, reason = "SDL3 is built for x64 and arm64 desktops only")
 // Ours: the SDL device on a machine with no usable audio driver. Opening fails with a reason, leaves
 // nothing to release, and closing afterwards is safe, as on a host with no sound output.
 #import "Basic";

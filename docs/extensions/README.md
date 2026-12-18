@@ -50,11 +50,12 @@
 | `Digest` | MD5, SHA-1 and SHA-2 in Jai, CRC-32/32C, Adler-32, FNV-1a, xxHash and Meow, with one shape for one-shot, incremental and file digests | [digest](digest.md) |
 | `Hash_Map` | opt-in SwissTable hash map: single-key, 16-slot SIMD group probing | [hash-map](hash-map.md) |
 | `Text` | strict UTF-8, vectorized search, trim, split, join, replace, ASCII case and whole-number parsing | [text](text.md) |
+| `Font` | font files, FreeType glyphs in an atlas, measuring, scalable SDF glyphs, embedding permissions and system font lists; runs on WebAssembly | [font](font.md) |
 | `Jai_Format` | the formatter behind `jaifmt` and the playground's Format button | [jaifmt](../tools/jaifmt.md) |
 | `WebGPU` | the standard `webgpu.h` API: wgpu-native natively, the page's WebGPU in the playground | [webgpu](webgpu.md) |
-| `Unicode_Text` | UCD 17.0.0 normalization and extended grapheme, word and sentence boundaries | [unicode-text](unicode-text.md) |
+| `Unicode` | UCD 17.0.0 normalization and extended grapheme, word and sentence boundaries | [unicode](unicode.md) |
 | `Text_Buffer` | piece-table text buffer with lines, undo and redo, grapheme and word movement | [text-buffer](text-buffer.md) |
-| `UI` | native windows with our own WebGPU rendering, FreeType text, layout and a retained widget tree built once and updated by signals, with `for` containers; headless for tests | [ui](ui.md), [editor example](../../examples/editor/README.md) |
+| `UI` | native windows with our own WebGPU rendering, text from `Font`, layout and a retained widget tree built once and updated by signals, with `for` containers; headless for tests | [ui](ui.md), [editor example](../../examples/editor/README.md) |
 | `Desktop` | native menus, file dialogs and IME composition for `Window_Creation` windows on macOS and Windows; `@experimental` | [desktop](desktop.md) |
 | `SDL3` | the SDL3 C API (`SDL` stays SDL2) | [sdl3](sdl3.md) |
 | `Raylib` | raylib 6.2: windows, input, 2D and 3D drawing, text, models, shaders and audio, with raylib's C names | [raylib](raylib.md) |

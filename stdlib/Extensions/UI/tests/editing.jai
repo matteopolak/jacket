@@ -6,6 +6,7 @@
     #import "Input";
     #import "Extensions/Testing";
     #import "Extensions/UI";
+    #import "Extensions/Font";
 
     Editor_App :: struct {
         edit: Text_Edit;

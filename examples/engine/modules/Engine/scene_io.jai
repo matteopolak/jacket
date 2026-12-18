@@ -35,7 +35,7 @@
 // Registers the engine's own component types, so scenes can name them before anything has used them.
 // `load_scene` calls it; games may call it at startup to give the components fixed ids.
 register_builtin_components :: () {
-    register_components(.[Name, Parent, World_Matrix, Transform, Camera, Light, Mesh_Renderer, Sprite, Text_Label, Rigid_Body,
+    register_components(.[Name, Parent, World_Matrix, Transform, Camera, Light, Mesh_Renderer, Sprite, Text, Rigid_Body,
                           Collider, Character_Controller, Rigid_Body_2D, Collider_2D, Audio_Source, Audio_Listener, Behaviour,
                           Spin, Editor_Only, Particle_Emitter, Property_Animator, Prefab_Instance]);
 }

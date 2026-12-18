@@ -11,6 +11,17 @@ use crate::host::Host;
 /// The folder name `tools/native_libs/build_native_libs.py` gives the libraries built for `target`:
 /// `<os>-<cpu>`, with `-mingw` for a Windows target linked by MinGW.
 fn platform_name(target: Target) -> String {
+    // One wasm folder per memory width: an archive holds code for one of them only.
+    if target.is_wasm() {
+        let cpu = if target.memory32 {
+            "wasm32"
+        } else {
+            "wasm64"
+        };
+
+        return format!("{}-{cpu}", jaic::target::os_name(target.os));
+    }
+
     let mingw = if target.os == jaic::target::TargetOs::Windows
         && target.abi == jaic::target::TargetAbi::Gnu
     {
@@ -26,10 +37,11 @@ fn platform_name(target: Target) -> String {
     )
 }
 
-/// Where the libraries built for a cross `target` are: the target's own folder beside the host's.
-/// Empty when none was built, so a cross link finds none of the host's archives.
+/// Where the libraries built for a cross `target` are: the target's own folder beside the host's
+/// (`wasm-wasm32` or `wasm-wasm64` for WebAssembly). Empty when none was built, so a cross link
+/// finds none of the host's archives.
 pub fn cross_lib_dirs(host: &dyn Host, stdlib: &Path, target: Target) -> Vec<PathBuf> {
-    if target.is_wasm() || target.is_freestanding() {
+    if target.is_freestanding() {
         return Vec::new();
     }
 
@@ -261,6 +273,25 @@ mod tests {
             [PathBuf::from("/jacket/native-libs/windows-x64")]
         );
         assert!(dirs("aarch64-unknown-linux-gnu").is_empty(), "none built");
-        assert!(dirs("wasm32-unknown-unknown").is_empty());
+        assert!(dirs("wasm32-unknown-unknown").is_empty(), "none built");
+    }
+
+    #[test]
+    fn each_wasm_memory_width_has_its_own_folder() {
+        let mut host = FakeHost::new(Os::Linux, "x86_64");
+
+        host.dir("/jacket/native-libs/wasm-wasm32");
+        host.dir("/jacket/native-libs/wasm-wasm64");
+        let dirs =
+            |triple: &str| cross_lib_dirs(&host, Path::new(STDLIB), Target::parse(triple).unwrap());
+
+        assert_eq!(
+            dirs("wasm32-unknown-web"),
+            [PathBuf::from("/jacket/native-libs/wasm-wasm32")]
+        );
+        assert_eq!(
+            dirs("wasm64-unknown-wasi"),
+            [PathBuf::from("/jacket/native-libs/wasm-wasm64")]
+        );
     }
 }

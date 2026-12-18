@@ -13,7 +13,7 @@ Algorithms and file formats that are published openly (RFCs, papers, the Unicode
 | SDL3 declarations | `stdlib/Extensions/SDL3/` (`LICENSE.txt`, `NOTICES.txt`, `THIRD-PARTY-NOTICES.txt`) | libsdl-org/SDL, release 3.4.18 | zlib; bundled HIDAPI and yuv2rgb under their own licenses | Declarations translated from the public headers, notices kept; the native library ships in archives |
 | SDL controller mappings | `stdlib/Gamepad/SDL_Input_Map/database.jai` | SDL | zlib (header kept in the file) | Copied data table |
 | Noto Sans | `stdlib/internal/fonts/` (`OFL.txt`) | Noto Project Authors | SIL Open Font License 1.1 | Bundled font |
-| Unicode data | `stdlib/Extensions/Unicode_Text/LICENSE.txt`, `Regex/LICENSE-unicode.txt`, `Postgres/LICENSE-unicode.txt` | Unicode, Inc. | Unicode License v3 | Tables generated from the Unicode Character Database |
+| Unicode data | `stdlib/Extensions/Unicode/LICENSE.txt`, `Regex/LICENSE-unicode.txt`, `Postgres/LICENSE-unicode.txt` | Unicode, Inc. | Unicode License v3 | Tables generated from the Unicode Character Database |
 | Lucide icons | `crates/jacket/src/doc/site/assets/icons.svg`, `site.css` | lucide-static 0.468.0 | ISC (notice in `icons.svg`) | Copied icons in the docs site |
 | Raylib declarations | `stdlib/Extensions/Raylib/` (`LICENSE.txt`) | raysan5/raylib, release 6.2 | zlib | Declarations generated from the public headers; the native library, with its bundled GLFW, ships in archives |
 | Native libraries | `tools/bindings/sources.json` | SDL3, raylib, stb, mimalloc, rpmalloc, xxHash, lz4, mbedtls, meshoptimizer, meow_hash, FreeType, Dear ImGui, MojoShader, wgpu-native, each at a pinned revision | Each project's own, copied to `licenses/<name>/` in every archive | Built or downloaded at release time and shipped in `native-libs/`; `licenses/wgpu-native/THIRD_PARTY_RUST.txt` holds the notices of wgpu-native's Rust crates |
@@ -92,7 +92,7 @@ These are downloaded from a pinned revision into `target/` or a cache, checked a
 | WebSocket peer | `tools/conformance/websocket/fetch.py` | python-websockets | BSD 3-Clause |
 | Protobuf conformance runner | `tools/conformance/protobuf/run.py` | protocolbuffers/protobuf, abseil-cpp, jsoncpp (built in the sandbox) | BSD 3-Clause; Apache-2.0; MIT |
 | Protobuf schema sets | `tools/protobuf_schemas/fetch.py` | Real-world `.proto` files, one pin each | Per project |
-| Unicode test suites | `tools/conformance/unicode_text/fetch.py` | Unicode, Inc. | Unicode License v3 |
+| Unicode test suites | `tools/conformance/unicode/fetch.py` | Unicode, Inc. | Unicode License v3 |
 | vte test source | `tools/conformance/vt/fetch.py` | alacritty/vte | MIT |
 | gRPC and HTTP/2 test peers and HPACK stories | `tools/grpc/conformance/` | grpc, grpc-go, http2jp/hpack-test-case | Apache-2.0; MIT |
 | PNG, BMP and JPEG test suites | `tools/portable/image_conformance/` | PngSuite, bmpsuite, libjpeg-turbo and others listed in `manifest.json` | Per suite; fetched with its license file |

@@ -18,6 +18,9 @@ Pick_Item :: struct {
     index: u32;
     generation: u32;
     none: bool; // "None": clears the value
+    font_file: string; // owned by the request: the row's name is drawn in this font
+    face_index: s32;
+    warning: string; // owned by the request: why the choice is marked (a font that may not be shipped)
 }
 
 // What a list popup shows and does. Allocate it with `New`: closing the popup frees it, and `data`.
@@ -55,6 +58,8 @@ pick_add :: (request: *Pick_Request, item: Pick_Item) {
     copy := item;
     copy.name = copy_string(item.name);
     copy.category = copy_string(item.category);
+    copy.font_file = copy_string(item.font_file);
+    copy.warning = copy_string(item.warning);
     array_add(*request.items, copy);
 }
 
@@ -62,6 +67,8 @@ free_pick_request :: (request: *Pick_Request) {
     for request.items {
         Basic.free(it.name.data);
         Basic.free(it.category.data);
+        Basic.free(it.font_file.data);
+        Basic.free(it.warning.data);
     }
 
     array_free(request.items);
@@ -78,7 +85,7 @@ pick_filter :: (state: *Pick_State) {
     first_item := -1;
 
     for *state.request.items {
-        if query.count && !contains_nocase(it.name, query) && !contains_nocase(it.category, query) continue;
+        if !pick_matches(it, query) continue;
 
         if it.category.count && it.category != last_category {
             array_add(*state.rows, .{ header = true, text = it.category });
@@ -93,6 +100,16 @@ pick_filter :: (state: *Pick_State) {
     state.highlight = ifx first_item >= 0 then first_item else 0;
     state.epoch += 1;
     set(state.version, cast(int) state.epoch);
+}
+
+// Whether an item's name or category has `query` in it, whatever the case. Everything matches "".
+//
+// ```jai
+// assert(pick_matches(.{ name = "DejaVu Sans", category = "Installed fonts" }, "deja"));
+// assert(!pick_matches(.{ name = "DejaVu Sans" }, "serif"));
+// ```
+pick_matches :: (item: Pick_Item, query: string) -> bool {
+    return !query.count || contains_nocase(item.name, query) || contains_nocase(item.category, query);
 }
 
 pick_refilter :: (state: *Pick_State) {
@@ -214,7 +231,19 @@ pick_row_paint :: (ui: *UI_State, node: *Node) {
 
     if !drawn draw_icon_tile(ui, tile, item.icon, item.tint);
 
-    draw_text_in(ui, .{ r.x, r.y, r.w - 26, r.h }, tile.x + tile.w + 8, row.text, control_text(item.none));
+    style := control_text(item.none || item.warning.count > 0);
+
+    // A font is shown in its own face.
+    if item.font_file.count style.font = preview_font(ui, item.font_file, item.face_index);
+
+    right := r.x + r.w - 26;
+
+    if item.warning.count {
+        draw_icon(ui, .WARNING, .{ right - 18, r.y + 5, 16, r.h - 10 }, t.warning);
+        right -= 22;
+    }
+
+    draw_text_in(ui, .{ r.x, r.y, right - r.x, r.h }, tile.x + tile.w + 8, row.text, style);
 
     if item.id == state.request.current && !item.none {
         draw_icon(ui, .CHECK, .{ r.x + r.w - 22, r.y + 5, 16, r.h - 10 }, t.accent);
@@ -272,6 +301,11 @@ build_pick_list :: (request: *Pick_Request) {
                     node.paint_data = data;
                     node.on_click = handler(data, pick_row_click);
                     if index < state.rows.count set_label(node, state.rows[index].text);
+
+                    // A marked choice says why.
+                    if !header && index < state.rows.count && state.rows[index].item.warning.count {
+                        tooltip(node, tprint("%\n%", state.rows[index].text, state.rows[index].item.warning));
+                    }
                 });
             }
         }

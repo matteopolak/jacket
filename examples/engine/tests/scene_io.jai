@@ -91,7 +91,7 @@ scene_build :: (game: *Game) -> Entity {
                        Rigid_Body.{ kind = .KINEMATIC, mass = 3, layer = 4, mask = 0xF0F0, continuous = true, handle = 99 },
                        Collider.{ shape = .CAPSULE, radius = 0.25, height = 2, mesh = crate, offset = Vec3.{ 0, 0.5, 0 } });
     label := spawn_with(world, Name.{ intern("label") }, Sprite.{ texture = find(*assets.textures, "checker"), region = .{ 0, 0, 0.5, 0.5 }, layer = 3, flip_x = true },
-                        Text_Label.{ text = intern("hello \"world\"\n"), size = 24 }, Audio_Source.{ clip = find(*assets.clips, "beep"), looping = true, volume = 0.5 });
+                        Text.{ text = intern("hello \"world\"\n"), size = 24 }, Audio_Source.{ clip = find(*assets.clips, "beep"), looping = true, volume = 0.5 });
 
     set_parent(world, camera, root);
     set_parent(world, sun, root);
@@ -172,7 +172,7 @@ scene_round_trips_every_builtin_component :: (t: *Test) {
     sprite := get(b, label, Sprite);
 
     assert(sprite.texture == find(*target.assets.textures, "checker") && sprite.region.z == 0.5 && sprite.layer == 3 && sprite.flip_x && !sprite.flip_y);
-    assert(get(b, label, Text_Label).text == "hello \"world\"\n" && get(b, label, Text_Label).size == 24);
+    assert(get(b, label, Text).text == "hello \"world\"\n" && get(b, label, Text).size == 24);
     audio := get(b, label, Audio_Source);
 
     assert(audio.clip == find(*target.assets.clips, "beep") && audio.looping && audio.volume == 0.5 && audio.voice == -1);

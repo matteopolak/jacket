@@ -1031,6 +1031,7 @@ field_row :: (ed: *Editor, target: Edit_Target, field: Field) {
                 case .ENTITY; #through;
                 case .COMPONENT; entity_widget(ed, target, field);
                 case .HANDLE; handle_widget(ed, target, field);
+                case .FONT; font_widget(ed, target, field);
                 case; label(ifx target_base(ed.game, target) != null then field_text(ed.game, field, target_base(ed.game, target)) else "", .{ muted = true });
             }
         }

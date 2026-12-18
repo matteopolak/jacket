@@ -3391,7 +3391,7 @@
         "Goal_Zone": {
           "title": "Goal"
         },
-        "Text_Label": {
+        "Text": {
           "text": "Goal 0",
           "size": 18,
           "color": "#fff395ff",
@@ -3494,7 +3494,7 @@
             1.0
           ]
         },
-        "Text_Label": {
+        "Text": {
           "text": "Physics: stacks, dominoes, a rope and a wrecking ball, hanging chains, a swing door, a kinematic lift, a sensor, a character controller, raycasts (the red laser and the cannon's aim line) and collision events that ring the xylophone.\nWASD walks the yellow capsule, Space fires the cannon, F1 draws the wireframes.\n1 Gallery   2 Terrain   3 Physics   4 Town   5 Platformer   6 Network lab",
           "size": 15,
           "color": "#ffffffff",

@@ -673,6 +673,7 @@ jobs:
         # Every stdlib test built for wasm32-wasi (4-byte pointers) and run under node.
         run: |
           cargo build --locked -p jaic-cli -p jacket
+          bash tools/native_libs/ci_native_deps.sh wasm
           cd stdlib
           ../target/debug/jacket test --runner "node --no-warnings $PWD/../tools/wasi_run.ts" -- -target wasm32-wasi
       - name: Linux i686 stdlib
@@ -2257,7 +2258,7 @@ jobs:
       - name: Audio output harness
         # Builds the audio output library with warnings denied and runs the WASAPI harness; a runner
         # with no audio endpoint reports the device unavailable and still passes.
-        if: ${{ !cancelled() && startsWith(matrix.shard, '1/') }}
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && startsWith(matrix.shard, '1/') }}
         run: python -u tools/native_libs/audio_build_native.py --test-runtime
       - name: Stdlib runtime tests (interpreter and native)
         # The third-party libraries (FreeType, stb_*, rpmalloc...) are built first (tools/native_libs/build_native_libs.py).

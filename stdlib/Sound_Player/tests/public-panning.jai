@@ -1,3 +1,4 @@
+// test: skip_on(.ANDROID, .WASM, reason = "Sound_Player has an audio backend on Windows, macOS and Linux only")
 // Panning and repeat flags through the public calls: a stream's per-channel gains after `post_entity_update`.
 #import "Basic";
 #import "Math";

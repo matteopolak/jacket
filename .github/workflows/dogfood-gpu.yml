@@ -66,7 +66,6 @@ jobs:
       - name: Prepare software WebGPU
         if: matrix.app == 'game3d'
         run: |
-          python3 tools/bindings/fetch_wgpu_native.py
           if [[ "$RUNNER_OS" == Linux ]]; then
             sudo apt-get install -y mesa-vulkan-drivers
             icd=$(find /usr/share/vulkan/icd.d -name 'lvp_icd*.json' -print -quit)

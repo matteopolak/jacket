@@ -82,12 +82,69 @@ Sprite :: struct {
     screen_space: bool;
 }
 
-// A piece of text drawn in world or screen space by the 2D layer.
-Text_Label :: struct {
+// Text drawn with a real font, sharp at any size: on the screen, at a point in the world, or as a surface
+// in the world. The entity's position is the text's anchor; `align` and `vertical` say which side of the
+// block it is.
+//
+// - text: the words, interned. With `rich`, `[b]`, `[i]` and `[color=#rrggbb]` (each closed by `[/b]`,
+//   `[/i]` or `[/color]`) style parts of it, and `[[` is a literal `[`.
+// - font: a font family, looked for among the project's font files first, then the installed ones. ""
+//   is the default font.
+// - weight, italic: which face of the family; the nearest one it has is used.
+// - size: the font size: pixels, or world units for `in_world` text.
+// - box: the area the text lays out in. A width wraps lines, a height limits them; 0 is unbounded.
+// - overflow: what happens to text that does not fit the box.
+// - line_height: the distance between baselines, as a multiple of the size.
+// - letter_spacing: extra space after each character, as a fraction of the size.
+// - outline_width, shadow_offset: as fractions of the size.
+// - screen_space: `position` is pixels from the top left of the view. Off, the text is drawn at the
+//   position's place on the screen at its pixel size, unless `in_world`.
+// - in_world: the text is a surface in the scene, hidden by what is in front of it.
+// - billboard: `in_world` text turns to face the camera; off, it lies in the entity's XY plane.
+Text :: struct {
     text: string; // interned
-    size: float = 16; @range(4,128)
+    font: string; @font // interned
+    weight: s32 = 400; @range(100,900)
+    italic: bool;
+    size: float = 16; @range(1,256)
     color: Color = .{ 1, 1, 1, 1 };
+    opacity: float = 1; @range(0,1)
+    align: Text_Align;
+    vertical: Text_Vertical;
+    box: Vec2;
+    overflow: Text_Overflow;
+    line_height: float = 1.25; @range(0.5,4)
+    letter_spacing: float; @range(-0.5,1)
+    outline_width: float; @range(0,0.3)
+    outline_color: Color = .{ 0, 0, 0, 1 };
+    shadow_offset: Vec2;
+    shadow_color: Color = .{ 0, 0, 0, 0.6 };
+    rich: bool;
     screen_space: bool = true;
+    in_world: bool;
+    billboard: bool = true;
+}
+
+// Where lines sit across the text's block, and which side of the block the anchor is on.
+Text_Align :: enum u8 {
+    LEFT;
+    CENTER;
+    RIGHT;
+}
+
+// Where the lines sit in the block's height, and which edge of the block the anchor is on.
+Text_Vertical :: enum u8 {
+    TOP;
+    MIDDLE;
+    BOTTOM;
+}
+
+// What happens to text that does not fit its box.
+Text_Overflow :: enum u8 {
+    VISIBLE; // drawn anyway
+    CLIP; // cut at the box's edges
+    ELLIPSIS; // the last line that fits ends with "…"
+    SHRINK; // the size goes down until it fits
 }
 
 // A rigid body simulated by the physics world. The body follows the entity's `Transform` when

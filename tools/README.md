@@ -170,7 +170,7 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | `stdlib/word_boundary.py` | Write the expected values for the Basic S128 comparison test, computed without the module. | - |
 | `time/fetch.py` | Pinned TZif fixtures and zoneinfo vectors; run through build_portable.py data. | - |
 | `time/text_suite.py` | Write the RFC 3339 date and time text cases of Extensions/Time. | - |
-| `unicode_text/fetch.py` | Extract the four Unicode_Text conformance suites, and the property files its column width test reads, from the Regex generator's pinned UCD into | - |
+| `unicode/fetch.py` | Extract the four Unicode conformance suites, and the property files its column width test reads, from the Regex generator's pinned UCD into | - |
 | `utf8/fetch.py` | Write the cases of Markus Kuhn's UTF-8 decoder stress test with the expected decoding. | - |
 | `uuid/fetch.py` | Fetch RFC 9562 and write its UUID examples, with the UUID strings of the JSON Schema Test Suite. | - |
 | `vt/fetch.py` | Fetch the vte parser expectations used by Extensions/Vt/tests/conformance.jai. | - |
@@ -293,7 +293,7 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | `check_generated.py` | Run every generator of checked-in files with --check: each must reproduce its output exactly. | CI, tools |
 | `gen_io_uring.py` | Generate stdlib/Extensions/Io_Uring/bindings.jai from the kernel's UAPI header linux/io_uring.h. | tools |
 | `gen_regex_unicode.py` | Generate stdlib/Extensions/Regex/unicode_data.jai from the Unicode Character Database. | tools |
-| `gen_unicode_text.py` | Generate compact normalization, segmentation and terminal column width tables from the shared pinned UCD. | tools |
+| `gen_unicode.py` | Generate compact normalization, segmentation and terminal column width tables from the shared pinned UCD. | tools |
 | `generate_doc_since.py` | Record the release each documented standard-library item first appeared in, for `jacket doc`. | tools |
 | `generate_float_powers.py` | Emit the 128-bit significands of the powers of five used by float parsing. | tools |
 | `generate_jai_lexer_contract.py` | Emit the Jai_Lexer module's token types and its keyword and punctuation tables from the compiler's lexer. | tools |

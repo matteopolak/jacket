@@ -943,6 +943,10 @@
       "source": "freetype",
       "include": ["include"],
       "defines": ["FT2_BUILD_LIBRARY"],
+      "wasm": {
+        "defines": ["FT_CONFIG_STANDARD_LIBRARY_H=<ftstdlib.h>", "FT_CONFIG_OPTION_DISABLE_STREAM_SUPPORT"],
+        "units": ["sjlj.c"]
+      },
       "units": [
         "src/autofit/autofit.c",
         "src/base/ftbase.c",

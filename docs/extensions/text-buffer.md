@@ -16,7 +16,7 @@ Each edit is recorded as `(offset, removed, inserted, group)`. Adjacent typing o
 
 ## Grapheme and word movement
 
-Grapheme helpers are re-exported from [Unicode_Text](unicode-text.md) and follow its extended cluster rules. Their second result reports invalid UTF-8 or limits. Reverse movement backs up to a guaranteed boundary, which preserves regional-indicator parity and long combining sequences. Word movement goes by character class. Replacement decoding for rendering is in `graphemes.jai`.
+Grapheme helpers are re-exported from [Unicode](unicode.md) and follow its extended cluster rules. Their second result reports invalid UTF-8 or limits. Reverse movement backs up to a guaranteed boundary, which preserves regional-indicator parity and long combining sequences. Word movement goes by character class. Replacement decoding for rendering is in `graphemes.jai`.
 
 ## Storage layout
 

@@ -102,32 +102,28 @@ gather_overlay :: (r: *Renderer, game: *Game) {
 
     for world_sprites array_add(*r.sprites, it.sprite);
 
+    // Text in the world is drawn with the scene, after the sprites.
+    world_sprites_text: [..] Gpu_Sprite;
+    world_sprites_text.allocator = frame_allocator(r.frame_memory);
+    screen_text_start := r.sprites.count;
+
+    gather_text(r, game, *world_sprites_text);
+
+    // `gather_text` put screen text in `r.sprites`; the world text goes before it.
+    screen_text: [] Gpu_Sprite = .{ r.sprites.count - screen_text_start, r.sprites.data + screen_text_start };
+    screen_copy := array_copy(screen_text,, frame_allocator(r.frame_memory));
+
+    r.sprites.count = screen_text_start;
+    for world_sprites_text array_add(*r.sprites, it);
+
     r.world_sprite_count = cast(s32) r.sprites.count;
     for screen_sprites array_add(*r.sprites, it.sprite);
+    for screen_copy array_add(*r.sprites, it);
 
-    // Text labels and debug text: screen space, from their projected position when in the world.
+    // Debug text: the pixel font, at its projected position.
     vp := r.frame_view_proj;
     width := r.frame.screen.x;
     height := r.frame.screen.y;
-
-    q2 := query(*game.world, .[Text_Label, World_Matrix]);
-
-    for view: q2 {
-        labels := column(view, Text_Label);
-        matrices := column(view, World_Matrix);
-
-        for label, i: labels {
-            p := matrices[i].transform.position;
-
-            if label.screen_space {
-                // It wraps as far from the right side as it is from the left.
-                add_text(r, label.text, truncate(p) + r.frame_ui_origin, label.size, label.color, right = r.frame_ui_right - p.x);
-            } else {
-                pixel, visible := project_to_screen(vp, p, width, height);
-                if visible add_text(r, label.text, pixel, label.size, label.color);
-            }
-        }
-    }
 
     for game.debug.texts {
         pixel, visible := project_to_screen(vp, it.position, width, height);
@@ -136,6 +132,103 @@ gather_overlay :: (r: *Renderer, game: *Game) {
 
     r.stats.sprites = r.sprites.count;
     r.stats.lines = r.line_vertices.count / 2;
+}
+
+// Lays out every `Text` and adds its glyphs: text in the world goes to `world` (drawn with the scene),
+// screen text to `r.sprites`. Then uploads the SDF atlas if the glyphs changed it.
+gather_text :: (r: *Renderer, game: *Game, world: *[..] Gpu_Sprite) {
+    fonts := *game.fonts;
+
+    // An atlas that filled up last frame starts over; this frame's layouts fill it again.
+    Font_Module.reset_atlas_if_full(*fonts.text);
+
+    vp := r.frame_view_proj;
+    width := r.frame.screen.x;
+    height := r.frame.screen.y;
+    camera_right := r.frame_camera_rotation * Vec3.{ 1, 0, 0 };
+    camera_up := r.frame_camera_rotation * Vec3.{ 0, 1, 0 };
+
+    layout: Text_Layout;
+    layout.quads.allocator = frame_allocator(r.frame_memory);
+
+    q := query(*game.world, .[Text, World_Matrix]);
+
+    for view: q {
+        texts := column(view, Text);
+        matrices := column(view, World_Matrix);
+
+        for text, i: texts {
+            if !text.text.count continue;
+
+            t := matrices[i].transform;
+
+            if text.in_world && !text.screen_space {
+                layout_text(fonts, text, 0, *layout);
+
+                right := ifx text.billboard then camera_right else t.rotation * Vec3.{ 1, 0, 0 };
+                up := ifx text.billboard then camera_up else t.rotation * Vec3.{ 0, 1, 0 };
+
+                right *= t.scale.x;
+                up *= t.scale.y;
+
+                for layout.quads {
+                    // The quad's first corner is its bottom left; layout y runs down, the world's up.
+                    corner := t.position + right * it.x - up * (it.y + it.h);
+                    array_add(world, glyph_sprite(it, corner, right * it.w, up * it.h, 0));
+                }
+
+                continue;
+            }
+
+            anchor: Vec2;
+            wrap: float;
+
+            if text.screen_space {
+                anchor = truncate(t.position) + r.frame_ui_origin;
+                // Without a box it wraps as far from the right side as it is from the left.
+                if text.align == .LEFT wrap = r.frame_ui_right - t.position.x - anchor.x;
+            } else {
+                visible: bool;
+                anchor, visible = project_to_screen(vp, t.position, width, height);
+                if !visible continue;
+            }
+
+            layout_text(fonts, text, max(wrap, 0), *layout);
+
+            for layout.quads {
+                corner := Vec3.{ anchor.x + it.x, anchor.y + it.y + it.h, 0 };
+                array_add(*r.sprites, glyph_sprite(it, corner, .{ it.w, 0, 0 }, .{ 0, -it.h, 0 }, screen_flags(r)));
+            }
+        }
+    }
+
+    upload_sdf_atlas(r, fonts);
+}
+
+// A glyph quad as a sprite: `corner` is its bottom-left, the axes its width and height.
+glyph_sprite :: (quad: Text_Quad, corner: Vec3, axis_x: Vec3, axis_y: Vec3, flags: u32) -> Gpu_Sprite {
+    g: Gpu_Sprite;
+    edge := quad.edge;
+
+    g.origin = .{ corner.x, corner.y, corner.z, 0 };
+    g.axis_x = .{ axis_x.x, axis_x.y, axis_x.z, 0 };
+    g.axis_y = .{ axis_y.x, axis_y.y, axis_y.z, 0 };
+    g.uv = .{ quad.uv.x, quad.uv.y, quad.uv.z - quad.uv.x, quad.uv.w - quad.uv.y };
+    g.color = quad.color;
+    g.params = .[0, SPRITE_SDF | flags, (cast(*u32) *edge).*, 0];
+
+    return g;
+}
+
+// Copies the SDF atlas to its texture when glyphs were added since the last copy.
+upload_sdf_atlas :: (r: *Renderer, fonts: *Game_Fonts) {
+    pixels, width, height, version := Font_Module.sdf_atlas_image(*fonts.text);
+
+    if version == r.sdf_version || !pixels.count return;
+
+    write_texture(*r.gpu, *r.sdf, pixels.data, cast(s32) width, cast(s32) height, 1);
+    r.sdf_version = version;
+    r.stats.sdf_uploads += 1;
 }
 
 // Adds text as glyph quads, its top-left corner at `pixel`. `size` is the height in pixels; the font

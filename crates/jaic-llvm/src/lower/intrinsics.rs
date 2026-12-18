@@ -165,7 +165,6 @@ impl<'ctx> Backend<'ctx, '_> {
         want: &[Ty],
     ) -> R<Vec<BasicValueEnum<'ctx>>> {
         let b = &self.builder;
-        let i64t = self.ctx.i64_type();
         let ptr_arg = |i: usize| {
             self.coerce(args[i], Ty::Ptr)
                 .map(|v| v.into_pointer_value())
@@ -188,14 +187,18 @@ impl<'ctx> Backend<'ctx, '_> {
                 Ok(vec![])
             }
             Intrinsic::Memcmp => {
+                // C's `memcmp`: the count is a `size_t`, as wide as a pointer. Where calls are
+                // checked against the definition (wasm32), any other width fails to link.
+                let word = self.word_ty();
+                let count = b.build_int_cast_sign_flag(size_arg(2)?, word, false, "")?;
                 let ty = self.ctx.i32_type().fn_type(
-                    &[self.ptr_ty().into(), self.ptr_ty().into(), i64t.into()],
+                    &[self.ptr_ty().into(), self.ptr_ty().into(), word.into()],
                     false,
                 );
                 let r = basic(self.libc_call(
                     "memcmp",
                     ty,
-                    &[ptr_arg(0)?.into(), ptr_arg(1)?.into(), size_arg(2)?.into()],
+                    &[ptr_arg(0)?.into(), ptr_arg(1)?.into(), count.into()],
                 )?)
                 .ok_or("memcmp returned no value")?
                 .into_int_value();

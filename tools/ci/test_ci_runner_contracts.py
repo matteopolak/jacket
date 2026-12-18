@@ -30,6 +30,14 @@ class RunnerContracts(unittest.TestCase):
                 if "!cancelled()" in line:
                     self.assertIn("steps.build.outcome == 'success'", line)
 
+    def test_wgpu_native_is_fetched_only_by_the_native_libs_cache_action(self):
+        # Every job that runs WebGPU or UI tests gets it from the action; a job's own fetch would drift from it.
+        action = (ROOT / ".github/actions/native-libs-cache/action.yml").read_text()
+        self.assertIn("tools/bindings/fetch_wgpu_native.py", action)
+        for workflow in sorted((ROOT / ".github/workflows").glob("*.yml")):
+            with self.subTest(workflow=workflow.name):
+                self.assertNotIn("fetch_wgpu_native", workflow.read_text())
+
     def test_workflows_that_run_rust_tests_have_no_check_time_limit(self):
         # The language server's and linter's checks stop after 10 s of wall clock by default;
         # instrumented or shared runners pass that on a sound program, so every workflow whose

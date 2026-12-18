@@ -1,7 +1,7 @@
 // Grapheme cluster counts and boundaries for combining marks, CR LF, regional indicator pairs, emoji
 // modifiers and ZWJ sequences, Hangul jamo, and invalid input.
 #import "Basic";
-UT :: #import "Extensions/Unicode_Text";
+UT :: #import "Extensions/Unicode";
 
 failures := 0;
 

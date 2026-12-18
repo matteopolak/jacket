@@ -96,7 +96,6 @@ run_app :: (options: App_Options, app: *$T, build: (app: *T), custom_ui: *UI_Sta
         }
     } else {
         add_synthetic_font(*ui.text);
-        add_synthetic_font(*ui.text);
     }
 
     clipboard_window = window;

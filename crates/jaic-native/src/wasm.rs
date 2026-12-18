@@ -22,6 +22,8 @@ pub struct WasmLink<'a> {
     /// Memory64 (`wasm64`) rather than 32-bit memory.
     pub memory64: bool,
     pub libraries: &'a [Library],
+    /// Where third-party archives built for this wasm target are (`native-libs/wasm-wasm32`).
+    pub library_dirs: &'a [PathBuf],
     pub output: &'a Path,
     /// Whether the program defines `_start` (a WASI command, as `Wasi_Runtime` provides).
     /// Without one the module is a library (`--no-entry`) the host calls through its exports.
@@ -67,8 +69,12 @@ pub fn link_wasm(link: &WasmLink) -> Result<(), String> {
         cmd.arg("--strip-debug");
     }
 
+    // A library beside its module, else one built for this target. Any other (the WASI calls,
+    // the page's host procedures) is imported by name and has no archive.
     for lib in link.libraries {
-        if let Some(path) = crate::linker::static_library_file(lib) {
+        if let Some(path) = crate::linker::static_library_file(lib)
+            .or_else(|| built_archive(lib, link.library_dirs))
+        {
             cmd.arg(path);
         }
     }
@@ -82,4 +88,18 @@ pub fn link_wasm(link: &WasmLink) -> Result<(), String> {
     } else {
         Err(crate::link_failure(&wasm_ld.program, &out))
     }
+}
+
+/// The archive `lib<name>.a` of a library built for the target (`build_native_libs.py --platform
+/// wasm-wasm32`), from the first of `dirs` that has it.
+fn built_archive(lib: &Library, dirs: &[PathBuf]) -> Option<PathBuf> {
+    let name = Path::new(&lib.name)
+        .file_name()?
+        .to_string_lossy()
+        .into_owned();
+    let bare = name.strip_prefix("lib").unwrap_or(&name);
+
+    dirs.iter()
+        .map(|dir| dir.join(format!("lib{bare}.a")))
+        .find(|path| path.is_file())
 }

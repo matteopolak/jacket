@@ -3,7 +3,7 @@
 #import "File";
 #import "Unicode";
 #import "Extensions/System";
-#import "Extensions/Unicode_Text";
+#import "Extensions/Unicode";
 #import "Extensions/Testing";
 
 hex :: (s: string) -> u32 {
@@ -37,7 +37,7 @@ codepoints :: (field: string) -> string {
 suite :: (name: string) -> string {
     base := output_directory();
 
-    text, ok := read_entire_file(tprint("%/unicode-text-conformance/%", base, name));
+    text, ok := read_entire_file(tprint("%/unicode-conformance/%", base, name));
 
     expect(ok, "run `PYTHONPATH=tools python3 tools/portable/build_portable.py data` first");
 

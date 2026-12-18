@@ -191,6 +191,7 @@ UI_State :: struct {
     ime_active: bool;
     ime_rect: UI_Rect; // focused editable caret in logical window points
     text: Text_System;
+    text_pool: Small_Pool; // where the text system's shaped runs live
     reactive: Reactive;
     theme_value: Theme; // the theme until the UI is first made current
     theme_cell: Signal(Theme);
@@ -328,6 +329,7 @@ free :: (ui: *UI_State) {
     array_free(ui.dirty_paint);
     array_free(ui.local_clips);
     free(*ui.text);
+    pool_release(*ui.text_pool);
     free(*ui.draw);
     free_input(*ui.input);
     array_free(ui.gpu_views);
@@ -380,6 +382,8 @@ push_ui :: (ui: *UI_State) {
 
     if !ui.initialized {
         ui.initialized = true;
+        // The UI stays put from here on, so its pool can be handed out.
+        if !ui.text.run_allocator.proc ui.text.run_allocator = pool_allocator(*ui.text_pool);
         if !ui.owner embed_signal(*ui.theme_cell, *ui.reactive, ui.theme_value);
 
         root := create_node(ui, .CONTAINER, .GROUP, .{});

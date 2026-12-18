@@ -2,6 +2,7 @@
     #import "Basic";
     #import "Input";
     #import "Extensions/UI";
+    #import "Extensions/Font";
     #import "Extensions/Testing";
 
     build_composition :: (edit: *Text_Edit) {

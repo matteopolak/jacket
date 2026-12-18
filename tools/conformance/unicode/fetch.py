@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Extract the four Unicode_Text conformance suites, and the property files its column width test reads, from the Regex generator's pinned UCD into
-`target/unicode-text-conformance/`, where `stdlib/Extensions/Unicode_Text/tests/conformance.jai` reads them.
+"""Extract the four Unicode conformance suites, and the property files its column width test reads, from the Regex generator's pinned UCD into
+`target/unicode-conformance/`, where `stdlib/Extensions/Unicode/tests/conformance.jai` reads them.
 `tools/portable/build_portable.py data` runs this too.
 
-Example: PYTHONPATH=tools python3 tools/conformance/unicode_text/fetch.py
+Example: PYTHONPATH=tools python3 tools/conformance/unicode/fetch.py
 """
 import argparse
 from types import SimpleNamespace
@@ -16,7 +16,7 @@ SUITES = ("NormalizationTest.txt", "auxiliary/GraphemeBreakTest.txt", "auxiliary
 PROPERTY_FILES = ("EastAsianWidth.txt", "emoji/emoji-data.txt", "UnicodeData.txt", "auxiliary/GraphemeBreakProperty.txt")
 
 
-def write_suites(output: Path = output_dir("unicode-text-conformance")) -> Path:
+def write_suites(output: Path = output_dir("unicode-conformance")) -> Path:
     """Write the suites to `output` (downloaded once, then read from the pinned-download cache)."""
     source = open_source(SimpleNamespace(ucd=None, zip=None))
     output.mkdir(parents=True, exist_ok=True)
@@ -27,7 +27,7 @@ def write_suites(output: Path = output_dir("unicode-text-conformance")) -> Path:
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--output", type=Path, default=output_dir("unicode-text-conformance"))
+    parser.add_argument("--output", type=Path, default=output_dir("unicode-conformance"))
     print(write_suites(parser.parse_args().output))
 
 

@@ -249,7 +249,7 @@
         "Name": {
           "text": "HUD"
         },
-        "Text_Label": {
+        "Text": {
           "text": "Health",
           "size": 18.0,
           "color": "#ffffffff",

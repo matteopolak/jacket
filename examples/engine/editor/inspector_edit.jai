@@ -335,7 +335,7 @@ component_look :: (name: string) -> Icon, Color, string {
         case "Light"; return .LIGHT, TINT_LIGHT, "Rendering";
         case "Mesh_Renderer"; return .MESH, TINT_MESH, "Rendering";
         case "Sprite"; return .SPRITE, TINT_MESH, "Rendering";
-        case "Text_Label"; return .TEXT_UI, TINT_MESH, "Rendering";
+        case "Text"; return .TEXT_UI, TINT_MESH, "Rendering";
         case "Particle_Emitter"; return .PARTICLES, TINT_PARTICLES, "Effects";
         case "Rigid_Body"; return .RIGID_BODY, TINT_PHYSICS, "Physics";
         case "Collider"; return .COLLIDER, TINT_PHYSICS, "Physics";

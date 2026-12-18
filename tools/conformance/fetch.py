@@ -17,7 +17,7 @@ import sys
 
 # suite: (module, function). The functions take no arguments and write under target/.
 SUITES = {
-    "unicode_text": ("conformance.unicode_text.fetch", "write_suites"),
+    "unicode": ("conformance.unicode.fetch", "write_suites"),
     "archive": ("conformance.archive.fetch", "fetch"),
     "gltf": ("conformance.gltf.fetch", "fetch"),
     "csv": ("conformance.csv.fetch", "fetch"),

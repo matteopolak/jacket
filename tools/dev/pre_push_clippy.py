@@ -277,16 +277,62 @@ def repo_checks() -> int:
     return 1 if failures else 0
 
 
+IMPORT = re.compile(r'#import(?:,\w+)*\s*"([^"]+)"')
+WORD = re.compile(r'"([A-Za-z0-9_]+)"')
+
+
+def binding_probe_names() -> set[str]:
+    """The libraries `tools/native_libs/build_ci_native_bindings.py` builds as test probes."""
+    from native_libs import build_ci_native_bindings
+
+    return build_ci_native_bindings.provided_names()
+
+
+def used_names(roots: list[str], names: set[str]) -> set[str]:
+    """The `names` the sources of `roots`, or of the stdlib modules they import, hold as strings.
+
+    A library a test links is named in a string (`#library,system "name"`) in the root or in a module it
+    imports, which is followed through `#import "<module>"`. The `tests/` folder of an imported module is not
+    read: only the tested roots' own tests are run.
+
+        >>> used_names(["stdlib/freetype"], {"no_such_library_name"})
+        set()
+    """
+    stdlib = ROOT / "stdlib"
+    wanted = [(ROOT / root, True) for root in roots]
+    seen = set()
+    found = set()
+    for base, tested in wanted:  # grows as imports are found
+        if base in seen:
+            continue
+        seen.add(base)
+        for file in [base] if base.is_file() else sorted(base.rglob("*.jai")):
+            if not tested and "tests" in file.relative_to(base).parts:
+                continue
+            text = file.read_text(errors="replace")
+            found |= names & set(WORD.findall(text))
+            for module in IMPORT.findall(text):
+                for candidate in (stdlib / module, (stdlib / module).with_suffix(".jai")):
+                    if candidate.exists():
+                        wanted.append((candidate, False))
+    return found
+
+
 # Native test-probe libraries the stdlib tests link against: (what they are, where they are built, the script that
-# builds them, and the files whose contents decide when they are stale). `jacket test` also reads them through
-# JAIC_NATIVE_LIBS.
+# builds them, the files whose contents decide when they are stale, and, when a build can be limited, the function
+# from the tested roots to the `--library` names they link, none meaning the build is skipped).
+# `jacket test` also reads them through JAIC_NATIVE_LIBS.
+#
+# The binding probes build from the pinned source archives of the bindings (SDL, LZ4, ...), which are
+# downloaded, so only the probes the roots link are built, with the archives they are built from.
 NATIVE_PROBES = (
     ("binding probes", "production-bindings/native", "tools/native_libs/build_ci_native_bindings.py", ("--output", "{out}"),
-     ("tools/binding_providers", "tools/native_libs/build_ci_native_bindings.py", "stdlib/Bindings_Generator/tests/driven/sdk")),
+     ("tools/binding_providers", "tools/native_libs/build_ci_native_bindings.py", "stdlib/Bindings_Generator/tests/driven/sdk"),
+     lambda roots: sorted(used_names(roots, binding_probe_names()))),
     ("window drivers", "window-native", "tools/window_render/window_render_native.py", (),
-     ("tools/window_render/window_render_native.py", "tools/window_render/window-render-sdl-database.json")),
+     ("tools/window_render/window_render_native.py", "tools/window_render/window-render-sdl-database.json"), None),
     ("audio output", "audio-native", "tools/native_libs/audio_build_native.py", (),
-     ("tools/native_libs/audio_build_native.py", "tools/native_libs/audio_native_plan.json", "stdlib/internal/audio/native")),
+     ("tools/native_libs/audio_build_native.py", "tools/native_libs/audio_native_plan.json", "stdlib/internal/audio/native"), None),
 )
 
 
@@ -303,27 +349,40 @@ def tree_digest(paths: tuple[str, ...]) -> str:
     return digest.hexdigest()
 
 
-def native_probe_dirs() -> list[Path] | None:
-    """Builds the native probe libraries whose sources changed since they were last built (nothing when they are
-    current) and returns the folders that hold them, or None when a build failed.
+def native_probe_dirs(roots: list[str]) -> list[Path] | None:
+    """Builds the native probe libraries the tested `roots` link, when their sources changed since they were last
+    built or the probes they need were not (nothing when they are current), and returns the folders that hold them, or None when a build failed.
 
     A folder that is not marked as built for the current sources (an earlier build that stopped halfway, or one made
     by hand) is deleted first: the binding probe builder only writes into a fresh folder."""
     dirs = []
-    for name, folder, script, args, sources in NATIVE_PROBES:
+    for name, folder, script, args, sources, selector in NATIVE_PROBES:
+        wanted = selector(roots) if selector else None
+        if wanted == []:
+            continue
         out = cargo_target_dir(resolve=True) / folder if folder == "audio-native" else output_dir(folder)
         marker = out / ".built-for"
         digest = tree_digest(sources)
-        if not (marker.is_file() and marker.read_text().strip() == digest):
-            print(f"pre-push: building the {name}", file=sys.stderr)
-            if any("{out}" in arg for arg in args):
-                shutil.rmtree(out, ignore_errors=True)
-            command = [sys.executable, str(ROOT / script), *(arg.format(out=out) for arg in args)]
-            if subprocess.run(command, cwd=ROOT, env=dict(os.environ, PYTHONPATH=str(ROOT / "tools"))).returncode:
-                print(f"pre-push: building the {name} failed: {' '.join(command)}", file=sys.stderr)
-                return None
-            out.mkdir(parents=True, exist_ok=True)
-            marker.write_text(digest + "\n")
+        built = set()
+        if marker.is_file():
+            first, *rest = marker.read_text().splitlines() or [""]
+            if first == digest:
+                built = set(",".join(rest).split(",")) - {""}
+                if wanted is None or set(wanted) <= built:
+                    dirs.append(out)
+                    continue
+        if wanted is not None:
+            wanted = sorted(built | set(wanted))  # what an earlier push built stays built
+        print(f"pre-push: building the {name}" + (f" ({', '.join(wanted)})" if wanted else ""), file=sys.stderr)
+        if any("{out}" in arg for arg in args):
+            shutil.rmtree(out, ignore_errors=True)
+        command = [sys.executable, str(ROOT / script), *(arg.format(out=out) for arg in args)]
+        command += [arg for library in wanted or () for arg in ("--library", library)]
+        if subprocess.run(command, cwd=ROOT, env=dict(os.environ, PYTHONPATH=str(ROOT / "tools"))).returncode:
+            print(f"pre-push: building the {name} failed: {' '.join(command)}", file=sys.stderr)
+            return None
+        out.mkdir(parents=True, exist_ok=True)
+        marker.write_text("\n".join([digest, *([",".join(wanted)] if wanted else [])]) + "\n")
         dirs.append(out)
     return dirs
 
@@ -361,7 +420,7 @@ link error."""
         return build.returncode
     if dev.build_native():
         return 1
-    probes = native_probe_dirs()
+    probes = native_probe_dirs(roots)
     if probes is None:
         return 1
     folders = native_lib_folders(probes)

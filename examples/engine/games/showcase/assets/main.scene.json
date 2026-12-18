@@ -1348,7 +1348,7 @@
             1.0
           ]
         },
-        "Text_Label": {
+        "Text": {
           "text": "Gallery: physically based materials, a cascaded shadow sun, a shadow-casting spot, probe global illumination, particles, easing, noise flicker, property animation and a synthesized ambience.\n1 Gallery   2 Terrain   3 Physics   4 Town   5 Platformer   6 Network lab",
           "size": 15,
           "color": "#ffffffff",

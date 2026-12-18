@@ -4,6 +4,7 @@
     #import "Extensions/Linear";
     #import "Extensions/Testing";
     #import "Extensions/UI";
+    #import "Extensions/Font";
 
     long_labels_end_in_an_ellipsis_in_a_narrow_cell :: () {
         ui := headless();

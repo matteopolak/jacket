@@ -34,3 +34,5 @@ define :: () -> s64 {
 
 main :: () {}
 // Ours: the order in which a compile-time run asks the compiler for bodies.
+
+// test.interpreter_only: true

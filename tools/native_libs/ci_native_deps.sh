@@ -3,6 +3,7 @@
 #   ci_native_deps.sh developer   the Debug, bindings and generator helpers
 #   ci_native_deps.sh clipboard   Linux: the stdlib's native libraries plus the clipboard provider
 #   ci_native_deps.sh full        everything the stdlib runtime and sanitizer jobs link
+#   ci_native_deps.sh wasm        the libraries wasm programs link
 # Under GitHub Actions it appends JAIC_NATIVE_LIBS (and JAIC_CLIPBOARD_GUARD) to $GITHUB_ENV.
 set -euo pipefail
 
@@ -50,6 +51,12 @@ developer() {
   python3 tools/developer_checks/build_generator_platform.py --output-dir stdlib/internal/developer-tools
 }
 
+# The libraries wasm programs link (FreeType), for both memory widths, with the pinned LLVM.
+wasm() {
+  python3 tools/native_libs/build_native_libs.py --platform wasm-wasm32 --missing
+  python3 tools/native_libs/build_native_libs.py --platform wasm-wasm64 --missing
+}
+
 # $1: the JAIC_NATIVE_LIBS value to extend; empty builds the stdlib's native libraries first.
 clipboard() {
   local libs=${1:-}
@@ -67,6 +74,7 @@ full() {
     stdlib/Clipboard/tests/native stdlib/GL/tests/native stdlib/Unmapping_Allocator/tests/native stdlib/Thread/tests/sdk-identity.c \
     -- python3 tools/window_render/window_render_native.py
   python3 tools/native_libs/build_native_libs.py --missing
+  wasm
   developer
   local audio=(--test-runtime)
   [[ "$os" == Linux ]] && audio+=(--require-device)
@@ -91,5 +99,6 @@ case ${1:-} in
   developer) developer ;;
   clipboard) clipboard ;;
   full) full ;;
-  *) echo "usage: ci_native_deps.sh developer|clipboard|full" >&2; exit 2 ;;
+  wasm) wasm ;;
+  *) echo "usage: ci_native_deps.sh developer|clipboard|full|wasm" >&2; exit 2 ;;
 esac

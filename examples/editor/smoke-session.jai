@@ -5,6 +5,7 @@
 
 #import "String";
 Files :: #import "Extensions/File";
+#import "Extensions/Font";
 #load "editor.jai";
 
 failures := 0;
@@ -255,8 +256,9 @@ run_smoke :: (gpu_frame: bool = false) {
     free(*metrics.text);
 
     #if OS == .MACOS {
-        loaded_font := load_font(*metrics.text, "/System/Library/Fonts/Supplemental/Arial.ttf");
+        arial, loaded_font := load_font(*metrics.text, "/System/Library/Fonts/Supplemental/Arial.ttf");
         check(loaded_font, "proportional kerning font loads");
+        set_default_font(*metrics.text, .SANS, arial);
     } else check(load_system_fonts(*metrics.text) == "", "system fonts load (set JAI_UI_FONT and JAI_UI_MONO_FONT if not)");
 
     style := Text_Style.{ size = 48 };

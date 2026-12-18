@@ -1,5 +1,5 @@
 #import "Basic";
-#import "Extensions/Unicode_Text";
+#import "Extensions/Unicode";
 CT :: #import "Extensions/Testing";
 
 invalid_utf8_and_limits :: () {

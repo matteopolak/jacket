@@ -176,7 +176,8 @@ component_id :: inline ($T: Type) -> s32 {
     return component_info_of(T).id;
 }
 
-// The registry entry with this name, or null. Used by scene loading and the editor.
+// The registry entry with this name, or null. Used by scene loading and the editor. A component's
+// old name (`COMPONENT_RENAMES`) finds it too, so files saved before a rename still load.
 //
 // ```jai
 // Tagged :: struct {
@@ -187,8 +188,25 @@ component_id :: inline ($T: Type) -> s32 {
 // ```
 find_component :: (name: string) -> *Component_Info {
     for *component_registry if it.name == name return it;
+
+    for COMPONENT_RENAMES {
+        if it.old == name return find_component(it.new);
+    }
+
     return null;
 }
+
+// A component's old name and the name it has now. The new component keeps the old one's field names,
+// so its values carry over.
+Component_Rename :: struct {
+    old: string;
+    new: string;
+}
+
+// Components that were renamed: files that use the old name load as the new one.
+COMPONENT_RENAMES :: Component_Rename.[
+    .{ "Text_Label", "Text" },
+];
 
 // One packed array of a component, inside an archetype.
 Column :: struct {

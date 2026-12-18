@@ -1,0 +1,91 @@
+/* C code linked into a wasm program calls the runtime's C library: each line is one check. */
+typedef unsigned long size_t;
+
+void *memchr(const void *s, int c, size_t n);
+int memcmp(const void *a, const void *b, size_t n);
+int strcmp(const char *a, const char *b);
+int strncmp(const char *a, const char *b, size_t n);
+char *strcpy(char *to, const char *from);
+char *strncpy(char *to, const char *from, size_t n);
+char *strcat(char *to, const char *from);
+char *strrchr(const char *s, int c);
+char *strstr(const char *haystack, const char *needle);
+long strtol(const char *s, char **end, int base);
+void qsort(void *base, size_t count, size_t size, int (*compare)(const void *, const void *));
+int *__errno_location(void);
+
+static int by_value(const void *a, const void *b) {
+    int x = *(const int *) a, y = *(const int *) b;
+    return (x > y) - (x < y);
+}
+
+/* How many of the checks failed; `first` gets the number of the first that did. */
+int c_strings_failures(int *first) {
+    int failures = 0;
+    int n = 0;
+#define CHECK(condition) do { n += 1; if (!(condition)) { if (!failures) *first = n; failures += 1; } } while (0)
+
+    const char *text = "font\0face";
+    CHECK(memchr(text, 'n', 9) == text + 2);
+    CHECK(memchr(text, 'e', 9) == text + 8);
+    CHECK(memchr(text, 'z', 9) == 0);
+    CHECK(memchr(text, 0x16e, 4) == text + 2); /* compared as unsigned char */
+    CHECK(memcmp("glyph", "glyph", 5) == 0);
+    CHECK(memcmp("glyph", "glyps", 5) < 0);
+    CHECK(memcmp("\xff", "a", 1) > 0); /* unsigned */
+    CHECK(memcmp("a", "b", 0) == 0);
+
+    CHECK(strcmp("abc", "abc") == 0);
+    CHECK(strcmp("abc", "abd") < 0);
+    CHECK(strcmp("abc", "ab") > 0);
+    CHECK(strcmp("\xff", "a") > 0); /* unsigned */
+    CHECK(strncmp("glyph", "glyphs", 5) == 0);
+    CHECK(strncmp("glyph", "glyphs", 6) < 0);
+    CHECK(strncmp("a", "b", 0) == 0);
+
+    char buffer[16];
+    CHECK(strcpy(buffer, "cmap") == buffer && strcmp(buffer, "cmap") == 0);
+    CHECK(strcat(buffer, " table") == buffer && strcmp(buffer, "cmap table") == 0);
+    char padded[6] = { 'x', 'x', 'x', 'x', 'x', 'x' };
+    strncpy(padded, "ab", 5);
+    CHECK(padded[0] == 'a' && padded[1] == 'b' && padded[2] == 0 && padded[4] == 0 && padded[5] == 'x');
+    strncpy(padded, "abcdef", 3);
+    CHECK(padded[2] == 'c' && padded[3] == 0);
+
+    const char *path = "fonts/sans/regular.ttf";
+    CHECK(strrchr(path, '/') == path + 10);
+    CHECK(strrchr(path, 0) == path + 22);
+    CHECK(strrchr(path, 'z') == 0);
+    CHECK(strstr(path, "sans") == path + 6);
+    CHECK(strstr(path, "") == path);
+    CHECK(strstr(path, "serif") == 0);
+    CHECK(strstr("aaab", "aab") != 0);
+
+    char *end;
+    CHECK(strtol("  -42px", &end, 10) == -42 && *end == 'p');
+    CHECK(strtol("0x1F", &end, 0) == 31 && *end == 0);
+    CHECK(strtol("0x1F", &end, 16) == 31);
+    CHECK(strtol("017", &end, 0) == 15);
+    CHECK(strtol("z", &end, 36) == 35);
+    CHECK(strtol("+7", &end, 10) == 7);
+    const char *none = "  px";
+    CHECK(strtol(none, &end, 10) == 0 && end == none);
+    CHECK(strtol("0x", &end, 16) == 0 && *end == 'x'); /* "0", then not a hex prefix */
+    *__errno_location() = 0;
+    long big = strtol("99999999999999999999", &end, 10);
+    CHECK(big == (long) (~0ul >> 1) && *__errno_location() == 34);
+    *__errno_location() = 0;
+    long small = strtol("-99999999999999999999", &end, 10);
+    CHECK(small == -(long) (~0ul >> 1) - 1 && *__errno_location() == 34 && *end == 0);
+
+    int values[9] = { 5, -1, 9, 3, 3, 0, 12, -7, 8 };
+    qsort(values, 9, sizeof(int), by_value);
+    int sorted = 1;
+    for (int i = 1; i < 9; i += 1) if (values[i - 1] > values[i]) sorted = 0;
+    CHECK(sorted && values[0] == -7 && values[8] == 12);
+    qsort(values, 0, sizeof(int), by_value);
+    qsort(values, 1, sizeof(int), by_value);
+    CHECK(values[0] == -7);
+
+    return failures;
+}

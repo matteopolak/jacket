@@ -726,5 +726,4 @@ load_window_fonts :: (child: *UI_State) {
     }
 
     add_synthetic_font(*child.text);
-    add_synthetic_font(*child.text);
 }

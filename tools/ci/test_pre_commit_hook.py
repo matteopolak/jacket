@@ -283,7 +283,9 @@ class PreCommitHookTests(unittest.TestCase):
         self.assertEqual(self.commit().returncode, 0)
         self.write("a.jai", "BAD\n")
         (self.repo / "a.jai").unlink()
-        sh(["git", "add", "-A"], self.repo)
+        # Only the deletion: the stand-in repository's copies of tools/ are untracked, and staging them would make
+        # the hook run its Python check on them.
+        sh(["git", "add", "-A", "--", "a.jai"], self.repo)
         result = self.commit()
         self.assertEqual(result.returncode, 0, result.stderr)
 

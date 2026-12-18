@@ -29,7 +29,7 @@
 
 ## Modules that stand alone
 
-A format, a protocol or a library is not part of a regrouping: `Archive`, `Assets`, `Args`, `Csv`, `Deflate`, `Gltf`, `Grpc`, `Http`, `Image`, `Json`, `Postgres`, `Protobuf`, `Regex`, `Toml`, `Tls`, `Uuid`, `Variant`, `Vt`, `WebSocket`, `Web`, `Jai_Format`, `Raylib`, `SDL3`, `WebGPU`, `Wasi_Runtime`, `Embedded`, `Service`. The same goes for the math and layout family (`Linear`, `Geometry`, `Color`, `Ease`, `Noise`, `Spatial`, `Pack`, `SIMD`), the allocators (`Allocators`: arenas, a stack, `Tlsf` and mimalloc), the audio modules (`Audio`: output, device and file decoding), `Unicode_Text` (large, with its own tables), `Pty`, `UI`, `Desktop` and `Bindings_Generator`.
+A format, a protocol or a library is not part of a regrouping: `Archive`, `Assets`, `Args`, `Csv`, `Deflate`, `Gltf`, `Grpc`, `Http`, `Image`, `Json`, `Postgres`, `Protobuf`, `Regex`, `Toml`, `Tls`, `Uuid`, `Variant`, `Vt`, `WebSocket`, `Web`, `Jai_Format`, `Raylib`, `SDL3`, `WebGPU`, `Wasi_Runtime`, `Embedded`, `Service`. The same goes for the math and layout family (`Linear`, `Geometry`, `Color`, `Ease`, `Noise`, `Spatial`, `Pack`, `SIMD`), the allocators (`Allocators`: arenas, a stack, `Tlsf` and mimalloc), the audio modules (`Audio`: output, device and file decoding), `Unicode` (large, with its own tables), `Pty`, `UI`, `Desktop` and `Bindings_Generator`.
 
 ## Not built
 

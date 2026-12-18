@@ -1,4 +1,4 @@
-// Word movement is an editor policy; Unicode grapheme boundaries are shared with Unicode_Text.
+// Word movement is an editor policy; Unicode grapheme boundaries are shared with Unicode.
 
 // What a code point counts as when moving by words.
 Word_Class :: enum u8 {

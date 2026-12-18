@@ -1,6 +1,7 @@
 #if OS != .WASM {
     #import "Basic";
     #import "Extensions/UI";
+    #import "Extensions/Font";
     #import "Extensions/Testing";
 
     pair_width_drawing_and_hit_testing_agree :: () {
@@ -10,8 +11,12 @@
         #if OS == .MACOS free(*ui.text);
 
         #if OS == .MACOS {
-            expect(load_font(*ui.text, "/System/Library/Fonts/Supplemental/Arial.ttf"));
-            expect(load_font(*ui.text, "/System/Library/Fonts/Menlo.ttc"));
+            sans, sans_ok := load_font(*ui.text, "/System/Library/Fonts/Supplemental/Arial.ttf");
+            mono, mono_ok := load_font(*ui.text, "/System/Library/Fonts/Menlo.ttc");
+
+            expect(sans_ok && mono_ok);
+            set_default_font(*ui.text, .SANS, sans);
+            set_default_font(*ui.text, .MONO, mono);
         } else expect_equal(load_system_fonts(*ui.text), "");
 
         style := Text_Style.{ size = 48 };

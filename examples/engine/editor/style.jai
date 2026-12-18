@@ -52,7 +52,7 @@ entity_icon :: (game: *Game, e: Entity) -> Icon, Color {
 
     if has(world, e, Prefab_Instance) return .PREFAB, TINT_PREFAB;
     if has(world, e, Sprite) return .SPRITE, TINT_MESH;
-    if has(world, e, Text_Label) return .TEXT_UI, TINT_MESH;
+    if has(world, e, Text) return .TEXT_UI, TINT_MESH;
     if has(world, e, Character_Controller) return .CHARACTER, TINT_PHYSICS;
     if has(world, e, Rigid_Body) return .RIGID_BODY, TINT_PHYSICS;
     if has(world, e, Collider) return .COLLIDER, TINT_PHYSICS;

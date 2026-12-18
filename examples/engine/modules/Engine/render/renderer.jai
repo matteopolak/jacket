@@ -101,6 +101,7 @@ Render_Stats :: struct {
     visible: s64;
     shadow_draws: s64;
     sprites: s64;
+    sdf_uploads: s64; // copies of the SDF glyph atlas to the GPU
     lines: s64;
     frames: s64;
     gpu_stats_frames: s64; // frames whose GPU counts were read back
@@ -157,6 +158,8 @@ Renderer :: struct {
     white: Gpu_Texture;
     black: Gpu_Texture;
     font: Gpu_Texture;
+    sdf: Gpu_Texture; // the SDF glyph atlas of the game's fonts
+    sdf_version := -1; // the atlas version last uploaded
     no_shadows: Gpu_Texture; // bound when shadows are off
 
     // Buffers.
@@ -253,6 +256,7 @@ Renderer :: struct {
     camera_moved_far: bool;
     frame_last_position: Vec3;
     frame_view_proj: Mat4;
+    frame_camera_rotation: Quat; // which way the camera faces: billboarded text turns to it
     frame_ui_origin: Vec2; // the view's `ui_origin`, in the render's pixels
     frame_ui_right: float; // where screen-space text wraps, in the render's pixels
     sun_found: bool;
@@ -325,13 +329,14 @@ Gpu_Sprite :: struct {
     axis_y: Vec4;
     uv: Vec4;
     color: Color;
-    params: [4] u32; // layer, flags
+    params: [4] u32; // layer, flags, and for SDF text the edge (a float's bits)
 }
 
 SPRITE_FONT :: 1;
 SPRITE_NEAREST :: 2;
 SPRITE_SCREEN :: 4;
 SPRITE_ENCODE :: 8; // encode to sRGB in the shader: the overlay target is not an sRGB format
+SPRITE_SDF :: 16; // a glyph from the SDF atlas, covered where the field is above the edge in params[2]
 
 Gpu_Zone :: struct {
     name: string;
@@ -377,6 +382,7 @@ destroy_renderer :: (r: *Renderer) {
     release(*r.white);
     release(*r.black);
     release(*r.font);
+    release(*r.sdf);
 
     release(*r.frame_buffer);
     release(*r.view_buffer);
@@ -641,6 +647,7 @@ prepare_frame :: (r: *Renderer, view: Render_View, width: s32, height: s32, targ
     vp := proj * v;
 
     r.frame_view_proj = vp;
+    r.frame_camera_rotation = view.rotation;
     to_render := cast(float) width / target.width;
 
     r.frame_ui_origin = view.ui_origin * to_render;

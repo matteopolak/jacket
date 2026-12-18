@@ -92,7 +92,7 @@ Text_Mark :: struct {
 // options := Editor_Options.{ line_numbers = true, tab_width = 2 };
 // ```
 Editor_Options :: struct {
-    font: Font_Slot = .MONO;
+    font: Font_Id = .MONO;
     size: float; // 0: the theme's code size
     line_numbers: bool;
     highlight: Highlight_Proc;

@@ -1,6 +1,8 @@
 // The editor's chrome driven through the UI: hierarchy rows dragged and dropped, their context
 // menu, renaming in place, the visibility eye, the menu bar and scene files.
 
+#import "Extensions/Font";
+
 // Runs one editor frame (which publishes what changed to the panes) and lets the UI settle.
 chrome_settle :: (rig: *Editor_Rig) {
     frame_all(*rig.ui);

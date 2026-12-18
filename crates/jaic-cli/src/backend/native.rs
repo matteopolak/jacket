@@ -661,6 +661,7 @@ impl OutputBackend for NativeBackend {
                     objects: &objects,
                     memory64: target.is_none_or(|t| !t.memory32),
                     libraries: &libraries,
+                    library_dirs: &cross_library_dirs,
                     output,
                     has_start: settings.output_type == OutputType::Executable
                         && program.funcs.iter().flatten().any(|f| f.linkage == start),

@@ -160,7 +160,7 @@ scroll :: (style: Node_Style = .{}, axis: Layout_Axis = .VERTICAL) -> Widget_Con
 Text_Options :: struct {
     size: float; // points; 0 is the theme's size
     color: Color; // alpha 0 is the theme's text colour
-    font: Font_Slot;
+    font: Font_Id;
     grow: float;
     muted: bool; // use the theme's muted text colour
     padding: float;

@@ -6,7 +6,9 @@ Output: target/native-libs/<os>-<arch>/ (see tools/repo_output.py), which `jaic`
 and Linux, <name>.lib and <name>.dll on Windows (built with Clang for the MSVC toolchain).
 `--platform windows-<cpu>-mingw` cross-builds lib<name>.a for `jaic -os windows` (MinGW-w64
 or llvm-mingw on the build host; `jaic` links from that folder for a MinGW target).
-`--platform linux-<x86|arm|s390x|ppc64>` does the same with Debian's `gcc-<cpu>-linux-gnu`.
+`--platform linux-<x86|arm|s390x|ppc64>` does the same with Debian's `gcc-<cpu>-linux-gnu`, and
+`--platform wasm-<wasm32|wasm64>` with the pinned Clang, for the libraries whose manifest entry has
+a `wasm` section.
 """
 from __future__ import annotations
 
@@ -23,17 +25,27 @@ from pathlib import Path
 
 from repo_output import host_platform, output_dir as repo_output_dir, shared_output_dir
 from toolkit.hashing import sha256_bytes, sha256_file
-from toolkit.platforms import LINUX_CROSS_PREFIXES, MINGW_PREFIXES, WINDOWS_TRIPLES
-from toolkit import upstream
+from toolkit.platforms import LINUX_CROSS_PREFIXES, MINGW_PREFIXES, WASM_TARGETS, WINDOWS_TRIPLES
+from toolkit import llvm, upstream
 from toolkit.repo import ROOT
 
 # Platforms that get static archives only, from `<prefix>-gcc` and `<prefix>-ar`.
 CROSS_PREFIXES = {**MINGW_PREFIXES, **LINUX_CROSS_PREFIXES}
 
 
+# The C library and setjmp support (sjlj.c) a wasm build of a library compiles against, with no
+# system headers: see docs/maintainers/tools/native-libs.md.
+WASM_SUPPORT = Path(__file__).resolve().parent / 'wasm'
+# Clang flags of every wasm unit. A library's exceptions and setjmp become WebAssembly exception
+# handling in the encoding every runtime jaic's wasm output targets runs (Node 24 and current
+# browsers), pinned so a newer Clang does not pick another (docs/targets/wasm-target.md).
+WASM_CFLAGS = ['-ffreestanding', '-nostdlibinc', '-mexception-handling',
+               '-mllvm', '-wasm-enable-sjlj', '-mllvm', '-wasm-use-legacy-eh=true']
+
+
 def is_cross_platform(plat: str) -> bool:
     """Whether `plat` is built by a cross compiler, whatever the host."""
-    return plat in CROSS_PREFIXES
+    return plat in CROSS_PREFIXES or plat in WASM_TARGETS
 
 MANIFEST = upstream.MANIFEST
 
@@ -54,7 +66,10 @@ def static_name(name: str, plat: str) -> str:
 def wanted(lib: dict, plat: str) -> bool:
     """Whether `lib` is built (or, for a `prebuilt` one, installed) for `plat`. A manifest entry
     may name the OSes it is for (`platforms`), exact platform directories it is not for
-    (`except`) and, when it ships official binaries, the platforms it has them for."""
+    (`except`) and, when it ships official binaries, the platforms it has them for. Only an entry
+    with a `wasm` section (what its wasm build adds) is built for wasm."""
+    if plat in WASM_TARGETS:
+        return 'wasm' in lib
     if plat in LINUX_CROSS_PREFIXES and ('builder' in lib or 'prebuilt' in lib):
         return False  # these have their own build or official binaries for the CPUs they ship on
     if plat in lib.get('except', []):
@@ -87,6 +102,8 @@ def library_key(name: str, manifest: dict) -> str:
     scripts = [Path(__file__).resolve(), *([BUILDER_SCRIPTS[lib['builder']]] if 'builder' in lib else [])]
     record = {'library': lib, 'sources': {s: manifest['sources'].get(s) for s in sources}, 'local': local,
               'scripts': [sha256_file(script) for script in scripts]}
+    if 'wasm' in lib:
+        record['wasm'] = {path.name: sha256_file(path) for path in sorted(WASM_SUPPORT.iterdir()) if path.is_file()}
     return sha256_bytes(json.dumps(record, sort_keys=True).encode())
 
 
@@ -279,6 +296,8 @@ def compile_units(name: str, lib: dict, src: Path, tmp: Path, plat: str) -> list
         # or all of it for a `source: repo` library), plus those only one OS compiles.
         units += [ROOT / lib['local'] / rel for rel in lib.get('local_units', [])]
         units += [ROOT / lib['local'] / rel for rel in lib.get('platform_units', {}).get(plat.split('-')[0], [])]
+    if plat in WASM_TARGETS:
+        units += [WASM_SUPPORT / rel for rel in lib['wasm'].get('units', [])]
     if 'support' in lib:
         # Glue the library's own sources lack (see tools/bindings/sources.json), as one more unit.
         support = tmp / f'jai_{name}_support.{lib.get("support_suffix", "cpp")}'
@@ -293,7 +312,14 @@ def compile_units(name: str, lib: dict, src: Path, tmp: Path, plat: str) -> list
         flags.append(f'-I{generate_parser(lib, src, tmp, plat)}')
     flags += [f'-D{d}' for d in lib.get('defines', [])]
     flags += lib.get('cflags', [])
-    if plat in CROSS_PREFIXES:
+    if plat in WASM_TARGETS:
+        # Freestanding: Clang's own headers (stddef.h, limits.h, stdarg.h) and WASM_SUPPORT's,
+        # whose C functions jaic's wasm runtime defines (stdlib/internal/wasi-runtime).
+        flags += [*WASM_CFLAGS, f'-I{WASM_SUPPORT}', *(f'-D{d}' for d in lib['wasm'].get('defines', []))]
+        compiler = [llvm.require('clang'), f'--target={WASM_TARGETS[plat]}']
+        cxx = compiler
+        suffix = 'o'
+    elif plat in CROSS_PREFIXES:
         # Static archives for a cross link (`-l<name>`), built by the cross toolchain; a MinGW
         # executable runs on Windows with no DLL beside it.
         windows = ['-D_CRT_SECURE_NO_WARNINGS'] if plat in MINGW_PREFIXES else ['-fPIC']
@@ -426,6 +452,9 @@ def build(name: str, lib: dict, src: Path, out: Path, plat: str) -> None:
         objects = compile_units(name, lib, src, tmp, plat)
         static = out / static_name(name, plat)
         static.unlink(missing_ok=True)
+        if plat in WASM_TARGETS:
+            subprocess.run([llvm.require('llvm-ar'), 'rcs', str(static), *map(str, objects)], check=True)
+            return
         if plat in CROSS_PREFIXES:
             subprocess.run([f'{CROSS_PREFIXES[plat]}-ar', 'rcs', str(static), *map(str, objects)], check=True)
             return
@@ -482,7 +511,7 @@ def shipped_files(manifest: dict, plat: str) -> list[str]:
             files.append(f'{name}.dll')
             if lib.get('builder') != 'sdl3':
                 files.append(f'dynamic-imports/{name}.lib')
-        elif plat not in CROSS_PREFIXES:
+        elif not is_cross_platform(plat):
             files.append(f'lib{name}.{"dylib" if plat.startswith("macos") else "so"}')
         if lib.get('builder') == 'sdl3':
             files += ['sdl3/build.json', 'sdl3/static-link-libraries.txt', 'sdl3/SDL_build_config.h', 'sdl3/installed-headers.json', 'sdl3/sdk/include/SDL3/SDL.h', 'licenses/sdl3/THIRD-PARTY-NOTICES.txt']
@@ -544,7 +573,7 @@ def main() -> None:
     plat = args.platform or host_platform()
     if not is_cross_platform(plat) and plat.split('-')[0] != host_platform().split('-')[0]:
         sys.exit(f'{plat}: libraries are built on the platform they are for '
-                 f'(or cross-built for {", ".join(CROSS_PREFIXES)})')
+                 f'(or cross-built for {", ".join([*CROSS_PREFIXES, *WASM_TARGETS])})')
     if plat.startswith('windows') and plat not in WINDOWS_TRIPLES and plat not in MINGW_PREFIXES:
         sys.exit(f'{plat}: not one of {", ".join([*WINDOWS_TRIPLES, *MINGW_PREFIXES])}')
     manifest = load_manifest()

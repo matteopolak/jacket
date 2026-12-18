@@ -1,20 +1,20 @@
-# Changing Unicode text
+# Changing Unicode
 
-Notes for changing the code behind [Unicode text](../../../extensions/unicode-text.md).
+Notes for changing the code behind [Unicode](../../../extensions/unicode.md).
 
 Keep rule changes in `segmentation.jai` and normalization in `module.jai`.
 
 Generated files use deduplicated 256-code-point blocks, a first-stage block index and a second-stage payload, with composition pairs sorted for binary search. The shared Regex generator's `open_source` owns UCD URL and SHA-256 pinning; do not add another downloader.
 
-Regenerate the tables and fetch the conformance suites (written to `target/unicode-text-conformance/`), then test:
+Regenerate the tables and fetch the conformance suites (written to `target/unicode-conformance/`), then test:
 
 ```sh
 export PYTHONPATH=tools
-python3 tools/generators/gen_unicode_text.py --formatter target/jaifmt
-python3 tools/conformance/unicode_text/fetch.py   # also part of tools/portable/build_portable.py data
-jacket test --path stdlib/Extensions/Unicode_Text
+python3 tools/generators/gen_unicode.py --formatter target/jaifmt
+python3 tools/conformance/unicode/fetch.py   # also part of tools/portable/build_portable.py data
+jacket test --path stdlib/Extensions/Unicode
 ```
 
 Missing suites fail the conformance tests with the command to run. The tests check every row of all four suites, the width of every code point, the normalization-form invariants, quick-check answers, and unchanged scalars omitted from normalization Part 1 (surrogates excepted, since they are not valid UTF-8). Safety tests cover malformed input, limits, long sequences, stream-safe idempotence and allocation balance.
 
-`jacket bench --path stdlib/Extensions/Unicode_Text` runs separate NFC and grapheme cases over the generated mixed-script corpus. `bench/reference.py` uses Python's `unicodedata` on the same corpus. Run measurements after builds finish.
+`jacket bench --path stdlib/Extensions/Unicode` runs separate NFC and grapheme cases over the generated mixed-script corpus. `bench/reference.py` uses Python's `unicodedata` on the same corpus. Run measurements after builds finish.
